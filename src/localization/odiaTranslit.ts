@@ -63,6 +63,9 @@ export function devanagariToOdia(input: string): string {
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i];
 
+    // Sacred Pranava Om symbol
+    if (ch === 'ॐ') { out += 'ଓଁ'; continue; }
+
     // Vowels
     if (VOWELS[ch]) { out += VOWELS[ch]; continue; }
 

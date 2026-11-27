@@ -18,12 +18,16 @@ export const KP_DASHA_YEARS: Record<PlanetName, number> = {
   Budha: 17
 };
 
+// Krishnamurti Newcomb Ayanamsha is ~0°06' (0.10°) smaller than Lahiri,
+// so KP Nirayana longitude = Lahiri longitude + 0.10°.
+const KP_AYANAMSHA_DELTA_DEG = 0.10;
+
 /**
  * Calculates the exact KP Sign Lord, Star (Nakshatra) Lord, and Sub Lord (249 table)
- * for any given sidereal longitude.
+ * for any given Lahiri sidereal longitude (converted to KP Ayanamsha).
  */
 export function calculateKpEntity(longitude: number, name: string): KpEntityInfo {
-  const normDeg = normalizeDegrees(longitude);
+  const normDeg = normalizeDegrees(longitude + KP_AYANAMSHA_DELTA_DEG);
   const signIndex = Math.min(11, Math.floor(normDeg / 30));
   const sign = ZODIAC_SIGNS[signIndex];
   const signLord = RASHI_LORDS[sign];
@@ -33,18 +37,18 @@ export function calculateKpEntity(longitude: number, name: string): KpEntityInfo
   const starLordIndex = nakIndex % 9;
   const starLord = KP_VIMSHOTTARI_LORDS[starLordIndex];
 
-  // Minutes inside the nakshatra (0 to 800 arcminutes)
-  const degInNak = normDeg % nakSpanDeg;
+  // Minutes inside the nakshatra [0, 800) arcminutes
+  const degInNak = normDeg - nakIndex * nakSpanDeg;
   const minInNak = degInNak * 60;
 
-  // Find sub-lord proportional to 120 Vimshottari years
+  // Find sub-lord proportional to 120 Vimshottari years using half-open intervals [start, end)
   let currentMin = 0;
-  let subLord: PlanetName = starLord;
+  let subLord: PlanetName = KP_VIMSHOTTARI_LORDS[(starLordIndex + 8) % 9];
 
   for (let step = 0; step < 9; step++) {
     const currentLord = KP_VIMSHOTTARI_LORDS[(starLordIndex + step) % 9];
     const subSpanMinutes = (KP_DASHA_YEARS[currentLord] / 120) * 800; // 800' in a nakshatra
-    if (minInNak <= currentMin + subSpanMinutes + 0.0001) {
+    if (step === 8 || minInNak < currentMin + subSpanMinutes) {
       subLord = currentLord;
       break;
     }
@@ -53,7 +57,7 @@ export function calculateKpEntity(longitude: number, name: string): KpEntityInfo
 
   return {
     name,
-    longitude: Math.round(normDeg * 1000) / 1000,
+    longitude: Math.min(359.999, Math.round(normDeg * 1000) / 1000),
     sign,
     signLord,
     starLord,

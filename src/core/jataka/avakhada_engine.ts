@@ -6,8 +6,8 @@ const NAKSHATRA_PADA_SYLLABLES: string[][] = [
   ['ଚୁ', 'ଚେ', 'ଚୋ', 'ଲା'], // 1. Ashwini (Chu, Che, Cho, La)
   ['ଲୀ', 'ଲୁ', 'ଲେ', 'ଲୋ'], // 2. Bharani (Li, Lu, Le, Lo)
   ['ଅ', 'ଇ', 'ଉ', 'ଏ'],   // 3. Krittika (A, I, U, E)
-  ['ଓ', 'ଭା', 'ଭୀ', 'ଭୁ'], // 4. Rohini (O, Va, Vi, Vu)
-  ['ଭେ', 'ଭୋ', 'କା', 'କୀ'], // 5. Mrigashira (Ve, Vo, Ka, Ki)
+  ['ଓ', 'ବା', 'ବୀ', 'ବୁ'], // 4. Rohini (O, Va, Vi, Vu)
+  ['ବେ', 'ବୋ', 'କା', 'କୀ'], // 5. Mrigashira (Ve, Vo, Ka, Ki)
   ['କୁ', 'ଘ', 'ଙ', 'ଛ'],   // 6. Ardra (Ku, Gha, Nga, Chha)
   ['କେ', 'କୋ', 'ହା', 'ହୀ'], // 7. Punarvasu (Ke, Ko, Ha, Hi)
   ['ହୁ', 'ହେ', 'ହୋ', 'ଡା'], // 8. Pushya (Hu, He, Ho, Da)
@@ -30,6 +30,66 @@ const NAKSHATRA_PADA_SYLLABLES: string[][] = [
   ['ସେ', 'ସୋ', 'ଦା', 'ଦୀ'], // 25. Purva Bhadrapada (Se, So, Da, Di)
   ['ଦୁ', 'ଥ', 'ଝ', 'ଞ'],   // 26. Uttara Bhadrapada (Du, Tha, Jha, Nya)
   ['ଦେ', 'ଦୋ', 'ଚା', 'ଚୀ']  // 27. Revati (De, Do, Cha, Chi)
+];
+
+const NAKSHATRA_PADA_SYLLABLES_HI: string[][] = [
+  ['चु', 'चे', 'चो', 'ला'],
+  ['ली', 'लू', 'ले', 'लो'],
+  ['अ', 'इ', 'उ', 'ए'],
+  ['ओ', 'वा', 'वी', 'वु'],
+  ['वे', 'वो', 'का', 'की'],
+  ['कु', 'घ', 'ङ', 'छ'],
+  ['के', 'को', 'हा', 'ही'],
+  ['हु', 'हे', 'हो', 'डा'],
+  ['डी', 'डू', 'डे', 'डो'],
+  ['मा', 'मी', 'मू', 'मे'],
+  ['मो', 'टा', 'टी', 'टू'],
+  ['टे', 'टो', 'पा', 'पी'],
+  ['पू', 'ष', 'ण', 'ठ'],
+  ['पे', 'पो', 'रा', 'री'],
+  ['रु', 'रे', 'रो', 'ता'],
+  ['ती', 'तू', 'ते', 'तो'],
+  ['ना', 'नी', 'नू', 'ने'],
+  ['नो', 'या', 'यी', 'यू'],
+  ['ये', 'यो', 'भा', 'भी'],
+  ['भू', 'धा', 'फा', 'ढा'],
+  ['भे', 'भो', 'जा', 'जी'],
+  ['खी', 'खू', 'खे', 'खो'],
+  ['गा', 'गी', 'गू', 'गे'],
+  ['गो', 'सा', 'सी', 'सू'],
+  ['से', 'सो', 'दा', 'दी'],
+  ['दु', 'थ', 'झ', 'ञ'],
+  ['दे', 'दो', 'चा', 'ची']
+];
+
+const NAKSHATRA_PADA_SYLLABLES_EN: string[][] = [
+  ['Chu', 'Che', 'Cho', 'La'],
+  ['Li', 'Lu', 'Le', 'Lo'],
+  ['A', 'I', 'U', 'E'],
+  ['O', 'Va', 'Vi', 'Vu'],
+  ['Ve', 'Vo', 'Ka', 'Ki'],
+  ['Ku', 'Gha', 'Nga', 'Chha'],
+  ['Ke', 'Ko', 'Ha', 'Hi'],
+  ['Hu', 'He', 'Ho', 'Da'],
+  ['Di', 'Du', 'De', 'Do'],
+  ['Ma', 'Mi', 'Mu', 'Me'],
+  ['Mo', 'Ta', 'Ti', 'Tu'],
+  ['Te', 'To', 'Pa', 'Pi'],
+  ['Pu', 'Sha', 'Na', 'Tha'],
+  ['Pe', 'Po', 'Ra', 'Ri'],
+  ['Ru', 'Re', 'Ro', 'Ta'],
+  ['Ti', 'Tu', 'Te', 'To'],
+  ['Na', 'Ni', 'Nu', 'Ne'],
+  ['No', 'Ya', 'Yi', 'Yu'],
+  ['Ye', 'Yo', 'Bha', 'Bhi'],
+  ['Bhu', 'Dha', 'Pha', 'Dha'],
+  ['Bhe', 'Bho', 'Ja', 'Ji'],
+  ['Khi', 'Khu', 'Khe', 'Kho'],
+  ['Ga', 'Gi', 'Gu', 'Ge'],
+  ['Go', 'Sa', 'Si', 'Su'],
+  ['Se', 'So', 'Da', 'Di'],
+  ['Du', 'Tha', 'Jha', 'Nya'],
+  ['De', 'Do', 'Cha', 'Chi']
 ];
 
 // Yoni Animals and Natural Enemies
@@ -81,8 +141,10 @@ const NAKSHATRA_NADIS = [
  * Calculates Avakhada Chakra Data based on Natal Moon Position
  */
 export function calculateAvakhadaChakra(moonDegree: number, moonSign: ZodiacSign): AvakhadaData {
-  const nakIndex = Math.min(26, Math.max(0, Math.floor(moonDegree / (360 / 27))));
-  const degInNak = moonDegree % (360 / 27);
+  const normMoon = ((moonDegree % 360) + 360) % 360;
+  const nakIndex = Math.min(26, Math.max(0, Math.floor(normMoon / (360 / 27))));
+  const degInNak = normMoon % (360 / 27);
+  const degInSign = normMoon % 30;
   const pada = Math.min(4, Math.floor(degInNak / (360 / 108)) + 1);
 
   // Varna (Brahmin, Kshatriya, Vaishya, Shudra)
@@ -97,7 +159,7 @@ export function calculateAvakhadaChakra(moonDegree: number, moonSign: ZodiacSign
     varna = { en: 'Shudra (Diligence & Service)', hi: 'शूद्र (कर्मठता एवं सेवा)', or: 'ଶୂଦ୍ର (କର୍ମଠତା ଓ ନିଷ୍ଠା)' };
   }
 
-  // Vashya
+  // Vashya (Dhanu & Makara split at 15° of the sign, NOT Nakshatra)
   let vashya = { en: 'Manava (Human)', hi: 'मानव', or: 'ମାନବ' };
   if (['Mesha', 'Vrishabha'].includes(moonSign)) {
     vashya = { en: 'Chatushpada (Quadruped)', hi: 'चतुष्पद (पशु)', or: 'ଚତୁଷ୍ପଦ (ପଶୁ)' };
@@ -110,11 +172,11 @@ export function calculateAvakhadaChakra(moonDegree: number, moonSign: ZodiacSign
   } else if (moonSign === 'Vrischika') {
     vashya = { en: 'Keeta (Insect / Scorpion)', hi: 'कीट (वृश्चिक)', or: 'କୀଟ (ବିଚ୍ଛା)' };
   } else if (moonSign === 'Dhanu') {
-    vashya = degInNak < 15
+    vashya = degInSign < 15
       ? { en: 'Dvipada / Manava (Human First Half)', hi: 'द्विपद (मानव पूर्वार्ध)', or: 'ଦ୍ୱିପଦ (ମାନବ ପ୍ରଥମାର୍ଦ୍ଧ)' }
       : { en: 'Chatushpada (Quadruped Second Half)', hi: 'चतुष्पद (पशु उत्तरार्ध)', or: 'ଚତୁଷ୍ପଦ (ପଶୁ ଦ୍ୱିତୀୟାର୍ଦ୍ଧ)' };
   } else if (moonSign === 'Makara') {
-    vashya = degInNak < 15
+    vashya = degInSign < 15
       ? { en: 'Chatushpada (Quadruped First Half)', hi: 'चतुष्पद (पशु पूर्वार्ध)', or: 'ଚତୁଷ୍ପଦ (ପଶୁ ପ୍ରଥମାର୍ଦ୍ଧ)' }
       : { en: 'Jalachara (Aquatic Crocodile Second Half)', hi: 'जलचर (मकर उत्तरार्ध)', or: 'ଜଳଚର (ମକର ଦ୍ୱିତୀୟାର୍ଦ୍ଧ)' };
   }
@@ -209,13 +271,18 @@ export function calculateAvakhadaChakra(moonDegree: number, moonSign: ZodiacSign
   if (['Vrishabha', 'Kanya', 'Makara'].includes(moonSign)) {
     tatwa = { en: 'Prithvi (Earth)', hi: 'पृथ्वी तत्त्व', or: 'ପୃଥିବୀ ତତ୍ତ୍ୱ' };
   } else if (['Mithuna', 'Tula', 'Kumbha'].includes(moonSign)) {
-    tatwa = { en: 'Vayu (Air)', hi: 'वायु तत्ତ୍व', or: 'ବାୟୁ ତତ୍ତ୍ୱ' };
+    tatwa = { en: 'Vayu (Air)', hi: 'वायु तत्त्व', or: 'ବାୟୁ ତତ୍ତ୍ୱ' };
   } else if (['Karka', 'Vrischika', 'Meena'].includes(moonSign)) {
     tatwa = { en: 'Jala (Water)', hi: 'जल तत्त्व', or: 'ଜଳ ତତ୍ତ୍ୱ' };
   }
 
   // Nama Aksharas
   const namaAksharas = NAKSHATRA_PADA_SYLLABLES[nakIndex] || ['ଓଁ', 'ଶ୍ରୀ', 'ରା', 'ମ'];
+  const namaAksharasLocalized = {
+    or: namaAksharas,
+    hi: NAKSHATRA_PADA_SYLLABLES_HI[nakIndex] || ['ॐ', 'श्री', 'रा', 'म'],
+    en: NAKSHATRA_PADA_SYLLABLES_EN[nakIndex] || ['Om', 'Shri', 'Ra', 'Ma'],
+  };
 
   return {
     varna,
@@ -225,6 +292,7 @@ export function calculateAvakhadaChakra(moonDegree: number, moonSign: ZodiacSign
     nadi,
     tatwa,
     namaAksharas,
+    namaAksharasLocalized,
     pada
   };
 }
@@ -234,187 +302,212 @@ export function calculateAvakhadaChakra(moonDegree: number, moonSign: ZodiacSign
  * Inauspicious times and configurations specific to the native's Janma Rashi
  */
 export function calculateGhatakaChakra(moonSign: ZodiacSign): GhatakaData {
+  const buildGhataka = (
+    ghatakaRashi: ZodiacSign,
+    masa: { en: string; hi: string; or: string },
+    tithi: { en: string; hi: string; or: string },
+    vara: { en: string; hi: string; or: string },
+    nakshatra: { en: string; hi: string; or: string },
+    ghatakaLagna: ZodiacSign,
+    prahar: { en: string; hi: string; or: string },
+    cautionGuidance: { en: string; hi: string; or: string }
+  ): GhatakaData => ({
+    ghatakaRashi,
+    ghatakaMasa: `${masa.or} (${masa.en})`,
+    ghatakaTithi: `${tithi.or} (${tithi.en})`,
+    ghatakaVara: `${vara.or} (${vara.en})`,
+    ghatakaNakshatra: `${nakshatra.or} (${nakshatra.en})`,
+    ghatakaLagna,
+    ghatakaPrahar: `${prahar.or} (${prahar.en})`,
+    ghatakaMasaLocalized: masa,
+    ghatakaTithiLocalized: tithi,
+    ghatakaVaraLocalized: vara,
+    ghatakaNakshatraLocalized: nakshatra,
+    ghatakaPraharLocalized: prahar,
+    cautionGuidance
+  });
+
   switch (moonSign) {
     case 'Mesha':
-      return {
-        ghatakaRashi: 'Vrischika',
-        ghatakaMasa: 'କାର୍ତ୍ତିକ (Kartika)',
-        ghatakaTithi: '୧, ୬, ୧୧ (ନନ୍ଦା ତିଥି / Nanda)',
-        ghatakaVara: 'ରବିବାର (Sunday)',
-        ghatakaNakshatra: 'ମଘା (Magha)',
-        ghatakaLagna: 'Mesha',
-        ghatakaPrahar: '୧ମ ପ୍ରହର (First Prahar, Morning)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Vrischika',
+        { en: 'Kartika', hi: 'कार्तिक', or: 'କାର୍ତ୍ତିକ' },
+        { en: '1, 6, 11 (Nanda Tithi)', hi: '१, ६, ११ (नंदा तिथि)', or: '୧, ୬, ୧୧ (ନନ୍ଦା ତିଥି)' },
+        { en: 'Sunday', hi: 'रविवार', or: 'ରବିବାର' },
+        { en: 'Magha', hi: 'मघा', or: 'ମଘା' },
+        'Mesha',
+        { en: '1st Prahar (Morning)', hi: 'प्रथम प्रहर (प्रातः)', or: '୧ମ ପ୍ରହର (ପ୍ରାତଃ)' },
+        {
           en: 'Exercise caution on Sundays and during Moon transit in Scorpio. Avoid initiating major legal or financial commitments on Nanda tithis.',
           hi: 'रविवार और वृश्चिक राशि के चंद्र गोचर में सतर्क रहें। नंदा तिथियों में महत्वपूर्ण अनुबंधों से बचें।',
           or: 'ରବିବାର ଓ ବିଛା ରାଶିର ଚନ୍ଦ୍ର ଚଳନ ସମୟରେ ସତର୍କ ରୁହନ୍ତୁ। ନନ୍ଦା ତିଥିରେ ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ ଚୁକ୍ତି କରନ୍ତୁ ନାହିଁ।'
         }
-      };
+      );
     case 'Vrishabha':
-      return {
-        ghatakaRashi: 'Kanya',
-        ghatakaMasa: 'ମାଘ (Magha)',
-        ghatakaTithi: '୫, ୧୦, ୧୫ (ପୂର୍ଣ୍ଣା ତିଥି / Purna)',
-        ghatakaVara: 'ଶନିବାର (Saturday)',
-        ghatakaNakshatra: 'ହସ୍ତା (Hasta)',
-        ghatakaLagna: 'Vrishabha',
-        ghatakaPrahar: '୨ୟ ପ୍ରହର (Second Prahar, Midday)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Kanya',
+        { en: 'Magha', hi: 'माघ', or: 'ମାଘ' },
+        { en: '5, 10, 15 (Purna Tithi)', hi: '५, १०, १५ (पूर्णा तिथि)', or: '୫, ୧୦, ୧୫ (ପୂର୍ଣ୍ଣା ତିଥି)' },
+        { en: 'Saturday', hi: 'शनिवार', or: 'ଶନିବାର' },
+        { en: 'Hasta', hi: 'हस्त', or: 'ହସ୍ତା' },
+        'Vrishabha',
+        { en: '2nd Prahar (Midday)', hi: 'द्वितीय प्रहर (मध्याह्न)', or: '୨ୟ ପ୍ରହର (ମଧ୍ୟାହ୍ନ)' },
+        {
           en: 'Moon transit in Virgo and Saturdays require deliberate decisions. Take extra care with financial speculations during Hasta Nakshatra.',
           hi: 'कन्या राशि में चंद्र गोचर और शनिवार को धैर्य रखें। हस्ता नक्षत्र में आर्थिक जोखिमों से बचें।',
           or: 'କନ୍ୟା ରାଶିର ଚନ୍ଦ୍ର ଓ ଶନିବାର ଦିନ ଧୈର୍ଯ୍ୟ ରଖନ୍ତୁ। ହସ୍ତା ନକ୍ଷତ୍ରରେ ଆର୍ଥିକ ବିପଦ ଠାରୁ ଦୂରେଇ ରୁହନ୍ତୁ।'
         }
-      };
+      );
     case 'Mithuna':
-      return {
-        ghatakaRashi: 'Dhanu',
-        ghatakaMasa: 'ଆଷାଢ଼ (Asadha)',
-        ghatakaTithi: '୨, ୭, ୧୨ (ଭଦ୍ରା ତିଥି / Bhadra)',
-        ghatakaVara: 'ସୋମବାର (Monday)',
-        ghatakaNakshatra: 'ସ୍ୱାତୀ (Swati)',
-        ghatakaLagna: 'Mithuna',
-        ghatakaPrahar: '୩ୟ ପ୍ରହର (Third Prahar, Afternoon)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Dhanu',
+        { en: 'Ashadha', hi: 'आषाढ़', or: 'ଆଷାଢ଼' },
+        { en: '2, 7, 12 (Bhadra Tithi)', hi: '२, ७, १२ (भद्रा तिथि)', or: '୨, ୭, ୧୨ (ଭଦ୍ରା ତିଥି)' },
+        { en: 'Monday', hi: 'सोमवार', or: 'ସୋମବାର' },
+        { en: 'Swati', hi: 'स्वाती', or: 'ସ୍ୱାତୀ' },
+        'Mithuna',
+        { en: '3rd Prahar (Afternoon)', hi: 'तृतीय प्रहर (अपराह्न)', or: '୩ୟ ପ୍ରହର (ଅପରାହ୍ନ)' },
+        {
           en: 'Sagittarius Moon transit and Swati nakshatra can bring restlessness. Avoid hasty journeys or partnerships on Bhadra tithis.',
           hi: 'धनु चंद्र गोचर और स्वाति नक्षत्र में मानसिक चंचलता से बचें। सोमवार को नए व्यापारिक साझेदारी में सावधानी रखें।',
           or: 'ଧନୁ ଚନ୍ଦ୍ର ଓ ସ୍ୱାତୀ ନକ୍ଷତ୍ରରେ ମନ ଅସ୍ଥିର ହୋଇପାରେ। ଭଦ୍ରା ତିଥିରେ ବ୍ୟବସାୟିକ ଚୁକ୍ତି ପ୍ରତି ସଜାଗ ରୁହନ୍ତୁ।'
         }
-      };
+      );
     case 'Karka':
-      return {
-        ghatakaRashi: 'Kumbha',
-        ghatakaMasa: 'ପୌଷ (Pausha)',
-        ghatakaTithi: '୨, ୭, ୧୨ (ଭଦ୍ରା ତିଥି / Bhadra)',
-        ghatakaVara: 'ବୁଧବାର (Wednesday)',
-        ghatakaNakshatra: 'ଅନୁରାଧା (Anuradha)',
-        ghatakaLagna: 'Karka',
-        ghatakaPrahar: '୪ର୍ଥ ପ୍ରହର (Fourth Prahar, Evening)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Kumbha',
+        { en: 'Pausha', hi: 'पौष', or: 'ପୌଷ' },
+        { en: '2, 7, 12 (Bhadra Tithi)', hi: '२, ७, १२ (भद्रा तिथि)', or: '୨, ୭, ୧୨ (ଭଦ୍ରା ତିଥି)' },
+        { en: 'Wednesday', hi: 'बुधवार', or: 'ବୁଧବାର' },
+        { en: 'Anuradha', hi: 'अनुराधा', or: 'ଅନୁରାଧା' },
+        'Karka',
+        { en: '4th Prahar (Evening)', hi: 'चतुर्थ प्रहर (सायं)', or: '୪ର୍ଥ ପ୍ରହର (ସନ୍ଧ୍ୟା)' },
+        {
           en: 'Aquarius transit (Ashtama Chandra) and Wednesdays require emotional calm. Guard health and avoid emotional confrontations.',
           hi: 'कुंभ राशि का अष्टम चंद्र गोचर एवं बुधवार को भावनात्मक संतुलन बनाए रखें। स्वास्थ्य के प्रति सचेत रहें।',
           or: 'କୁମ୍ଭ ରାଶିର ଅଷ୍ଟମ ଚନ୍ଦ୍ର ଓ ବୁଧବାର ଦିନ ମାନସିକ ସ୍ଥିରତା ରଖନ୍ତୁ। ସ୍ୱାସ୍ଥ୍ୟ ପ୍ରତି ଯତ୍ନବାନ ହୁଅନ୍ତୁ।'
         }
-      };
+      );
     case 'Simha':
-      return {
-        ghatakaRashi: 'Makara',
-        ghatakaMasa: 'ଜ୍ୟେଷ୍ଠ (Jyeshtha)',
-        ghatakaTithi: '୩, ୮, ୧୩ (ଜୟା ତିଥି / Jaya)',
-        ghatakaVara: 'ଗୁରୁବାର (Thursday)',
-        ghatakaNakshatra: 'ମୂଳା (Mula)',
-        ghatakaLagna: 'Simha',
-        ghatakaPrahar: '୧ମ ପ୍ରହର (First Prahar, Morning)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Makara',
+        { en: 'Jyeshtha', hi: 'ज्येष्ठ', or: 'ଜ୍ୟେଷ୍ଠ' },
+        { en: '3, 8, 13 (Jaya Tithi)', hi: '३, ८, १३ (जया तिथि)', or: '୩, ୮, ୧୩ (ଜୟା ତିଥି)' },
+        { en: 'Thursday', hi: 'गुरुवार', or: 'ଗୁରୁବାର' },
+        { en: 'Mula', hi: 'मूल', or: 'ମୂଳା' },
+        'Simha',
+        { en: '1st Prahar (Morning)', hi: 'प्रथम प्रहर (प्रातः)', or: '୧ମ ପ୍ରହର (ପ୍ରାତଃ)' },
+        {
           en: 'Capricorn Moon transit and Thursdays bring potential professional friction. Practice humility in leadership disputes.',
           hi: 'मकर चंद्र गोचर और गुरुवार के दिन वरिष्ठों से विवाद से बचें। मूला नक्षत्र में संयम बरतें।',
           or: 'ମକର ଚନ୍ଦ୍ର ଓ ଗୁରୁବାର ଦିନ ଉଚ୍ଚପଦସ୍ଥଙ୍କ ସହ ବିବାଦରୁ ବଞ୍ଚନ୍ତୁ। ମୂଳା ନକ୍ଷତ୍ରରେ ଶାନ୍ତ ରୁହନ୍ତୁ।'
         }
-      };
+      );
     case 'Kanya':
-      return {
-        ghatakaRashi: 'Meena',
-        ghatakaMasa: 'ଚୈତ୍ର (Chaitra)',
-        ghatakaTithi: '୫, ୧୦, ୧୫ (ପୂର୍ଣ୍ଣା ତିଥି / Purna)',
-        ghatakaVara: 'ଶନିବାର (Saturday)',
-        ghatakaNakshatra: 'ଶ୍ରବଣା (Shravana)',
-        ghatakaLagna: 'Kanya',
-        ghatakaPrahar: '୨ୟ ପ୍ରହର (Second Prahar, Midday)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Meena',
+        { en: 'Chaitra', hi: 'चैत्र', or: 'ଚୈତ୍ର' },
+        { en: '5, 10, 15 (Purna Tithi)', hi: '५, १०, १५ (पूर्णा तिथि)', or: '୫, ୧୦, ୧୫ (ପୂର୍ଣ୍ଣା ତିଥି)' },
+        { en: 'Saturday', hi: 'शनिवार', or: 'ଶନିବାର' },
+        { en: 'Shravana', hi: 'श्रवण', or: 'ଶ୍ରବଣା' },
+        'Kanya',
+        { en: '2nd Prahar (Midday)', hi: 'द्वितीय प्रहर (मध्याह्न)', or: '୨ୟ ପ୍ରହର (ମଧ୍ୟାହ୍ନ)' },
+        {
           en: 'Pisces Moon transit and Saturdays can cloud analytical clarity. Avoid overanalyzing or entering speculative agreements.',
           hi: 'मीन राशि के चंद्र गोचर और शनिवार को महत्वपूर्ण निर्णयों में किसी विश्वसनीय व्यक्ति की सलाह लें।',
           or: 'ମୀନ ଚନ୍ଦ୍ର ଓ ଶନିବାର ଦିନ ଦ୍ୱନ୍ଦ୍ୱରେ ପଡ଼ନ୍ତୁ ନାହିଁ। ବୁଝିବିଚାରି ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ।'
         }
-      };
+      );
     case 'Tula':
-      return {
-        ghatakaRashi: 'Dhanu',
-        ghatakaMasa: 'ବୈଶାଖ (Baisakha)',
-        ghatakaTithi: '୪, ୯, ୧୪ (ରିକ୍ତା ତିଥି / Rikta)',
-        ghatakaVara: 'ଗୁରୁବାର (Thursday)',
-        ghatakaNakshatra: 'ଶତଭିଷା (Shatabhisha)',
-        ghatakaLagna: 'Tula',
-        ghatakaPrahar: '୩ୟ ପ୍ରହର (Third Prahar, Afternoon)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Dhanu',
+        { en: 'Vaishakha', hi: 'वैशाख', or: 'ବୈଶାଖ' },
+        { en: '4, 9, 14 (Rikta Tithi)', hi: '४, ९, १४ (रिक्ता तिथि)', or: '୪, ୯, ୧୪ (ରିକ୍ତା ତିଥି)' },
+        { en: 'Thursday', hi: 'गुरुवार', or: 'ଗୁରୁବାର' },
+        { en: 'Shatabhisha', hi: 'शतभिषा', or: 'ଶତଭିଷା' },
+        'Tula',
+        { en: '3rd Prahar (Afternoon)', hi: 'तृतीय प्रहर (अपराह्न)', or: '୩ୟ ପ୍ରହର (ଅପରାହ୍ନ)' },
+        {
           en: 'Sagittarius transit and Rikta tithis (4th, 9th, 14th) are prone to expenditure. Refrain from signing heavy purchase deeds.',
           hi: 'धनु चंद्र गोचर और रिक्ता तिथियों में व्यर्थ खर्चों और विवादों से बचें। गुरुवार को संयम रखें।',
           or: 'ଧନୁ ଚନ୍ଦ୍ର ଓ ରିକ୍ତା ତିଥିରେ ଅଯଥା ଖର୍ଚ୍ଚ ଓ କଳହରୁ ବଞ୍ଚନ୍ତୁ। ଗୁରୁବାର ଦିନ ଶାନ୍ତ ରୁହନ୍ତୁ।'
         }
-      };
+      );
     case 'Vrischika':
-      return {
-        ghatakaRashi: 'Vrishabha',
-        ghatakaMasa: 'ଆଶ୍ୱିନ (Aswina)',
-        ghatakaTithi: '୫, ୧୦, ୧୫ (ପୂର୍ଣ୍ଣା ତିଥି / Purna)',
-        ghatakaVara: 'ଶୁକ୍ରବାର (Friday)',
-        ghatakaNakshatra: 'ରେବତୀ (Revati)',
-        ghatakaLagna: 'Vrischika',
-        ghatakaPrahar: '୪ର୍ଥ ପ୍ରହର (Fourth Prahar, Evening)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Vrishabha',
+        { en: 'Ashwina', hi: 'आश्विन', or: 'ଆଶ୍ୱିନ' },
+        { en: '5, 10, 15 (Purna Tithi)', hi: '५, १०, १५ (पूर्णा तिथि)', or: '୫, ୧୦, ୧୫ (ପୂର୍ଣ୍ଣା ତିଥି)' },
+        { en: 'Friday', hi: 'शुक्रवार', or: 'ଶୁକ୍ରବାର' },
+        { en: 'Revati', hi: 'रेवती', or: 'ରେବତୀ' },
+        'Vrischika',
+        { en: '4th Prahar (Evening)', hi: 'चतुर्थ प्रहर (सायं)', or: '୪ର୍ଥ ପ୍ରହର (ସନ୍ଧ୍ୟା)' },
+        {
           en: 'Taurus Moon transit opposite natal moon can amplify emotional tension. Maintain balance with spouse and partners on Fridays.',
           hi: 'वृषभ चंद्र गोचर और शुक्रवार को दाम्पत्य एवं व्यापारिक साझेदारों के साथ शांति बनाए रखें।',
           or: 'ବୃଷ ଚନ୍ଦ୍ର ଓ ଶୁକ୍ରବାର ଦିନ ପାରିବାରିକ ଓ ବ୍ୟବସାୟିକ ସମ୍ପର୍କରେ ଧୈର୍ଯ୍ୟ ରଖନ୍ତୁ।'
         }
-      };
+      );
     case 'Dhanu':
-      return {
-        ghatakaRashi: 'Mithuna',
-        ghatakaMasa: 'ଶ୍ରାବଣ (Sravana)',
-        ghatakaTithi: '୧, ୬, ୧୧ (ନନ୍ଦା ତିଥି / Nanda)',
-        ghatakaVara: 'ଶୁକ୍ରବାର (Friday)',
-        ghatakaNakshatra: 'ଭରଣୀ (Bharani)',
-        ghatakaLagna: 'Dhanu',
-        ghatakaPrahar: '୧ମ ପ୍ରହର (First Prahar, Morning)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Mithuna',
+        { en: 'Shravana', hi: 'श्रावण', or: 'ଶ୍ରାବଣ' },
+        { en: '1, 6, 11 (Nanda Tithi)', hi: '१, ६, ११ (नंदा तिथि)', or: '୧, ୬, ୧୧ (ନନ୍ଦା ତିଥି)' },
+        { en: 'Friday', hi: 'शुक्रवार', or: 'ଶୁକ୍ରବାର' },
+        { en: 'Bharani', hi: 'भरणी', or: 'ଭରଣୀ' },
+        'Dhanu',
+        { en: '1st Prahar (Morning)', hi: 'प्रथम प्रहर (प्रातः)', or: '୧ମ ପ୍ରହର (ପ୍ରାତଃ)' },
+        {
           en: 'Gemini Moon transit and Fridays may bring mixed communications. Verify all written words and contractual clauses.',
           hi: 'मिथुन चंद्र गोचर और शुक्रवार को संवाद में स्पष्टता रखें। भरणी नक्षत्र में विवाद से बचें।',
           or: 'ମିଥୁନ ଚନ୍ଦ୍ର ଓ ଶୁକ୍ରବାର ଦିନ କଥାବାର୍ତ୍ତାରେ ସତର୍କ ରୁହନ୍ତୁ। ଭରଣୀ ନକ୍ଷତ୍ରରେ ବିବାଦରୁ ଦୂରେଇ ରୁହନ୍ତୁ।'
         }
-      };
+      );
     case 'Makara':
-      return {
-        ghatakaRashi: 'Simha',
-        ghatakaMasa: 'ଭାଦ୍ରବ (Bhadraba)',
-        ghatakaTithi: '୪, ୯, ୧୪ (ରିକ୍ତା ତିଥି / Rikta)',
-        ghatakaVara: 'ମଙ୍ଗଳବାର (Tuesday)',
-        ghatakaNakshatra: 'ରୋହିଣୀ (Rohini)',
-        ghatakaLagna: 'Makara',
-        ghatakaPrahar: '୨ୟ ପ୍ରହର (Second Prahar, Midday)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Simha',
+        { en: 'Bhadrapada', hi: 'भाद्रपद', or: 'ଭାଦ୍ରବ' },
+        { en: '4, 9, 14 (Rikta Tithi)', hi: '४, ९, १४ (रिक्ता तिथि)', or: '୪, ୯, ୧୪ (ରିକ୍ତା ତିଥି)' },
+        { en: 'Tuesday', hi: 'मंगलवार', or: 'ମଙ୍ଗଳବାର' },
+        { en: 'Rohini', hi: 'रोहिणी', or: 'ରୋହିଣୀ' },
+        'Makara',
+        { en: '2nd Prahar (Midday)', hi: 'द्वितीय प्रहर (मध्याह्न)', or: '୨ୟ ପ୍ରହର (ମଧ୍ୟାହ୍ନ)' },
+        {
           en: 'Leo transit (Ashtama Chandra) and Tuesdays necessitate caution in health, travel, and dealings with authority.',
           hi: 'सिंह राशि का अष्टम चंद्र गोचर और मंगलवार को यात्रा व स्वास्थ्य में विशेष सावधानी रखें।',
           or: 'ସିଂହ ରାଶିର ଅଷ୍ଟମ ଚନ୍ଦ୍ର ଓ ମଙ୍ଗଳବାର ଦିନ ଯାତ୍ରା ଓ ସ୍ୱାସ୍ଥ୍ୟ ପ୍ରତି ବିଶେଷ ସାବଧାନ ରୁହନ୍ତୁ।'
         }
-      };
+      );
     case 'Kumbha':
-      return {
-        ghatakaRashi: 'Mesha',
-        ghatakaMasa: 'ମାର୍ଗଶିର (Margasira)',
-        ghatakaTithi: '୩, ୮, ୧୩ (ଜୟା ତିଥି / Jaya)',
-        ghatakaVara: 'ଗୁରୁବାର (Thursday)',
-        ghatakaNakshatra: 'ଆର୍ଦ୍ରା (Ardra)',
-        ghatakaLagna: 'Kumbha',
-        ghatakaPrahar: '୩ୟ ପ୍ରହର (Third Prahar, Afternoon)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Mesha',
+        { en: 'Margashirsha', hi: 'मार्गशीर्ष', or: 'ମାର୍ଗଶିର' },
+        { en: '3, 8, 13 (Jaya Tithi)', hi: '३, ८, १३ (जया तिथि)', or: '୩, ୮, ୧୩ (ଜୟା ତିଥି)' },
+        { en: 'Thursday', hi: 'गुरुवार', or: 'ଗୁରୁବାର' },
+        { en: 'Ardra', hi: 'आर्द्रा', or: 'ଆର୍ଦ୍ରା' },
+        'Kumbha',
+        { en: '3rd Prahar (Afternoon)', hi: 'तृतीय प्रहर (अपराह्न)', or: '୩ୟ ପ୍ରହର (ଅପରାହ୍ନ)' },
+        {
           en: 'Aries Moon transit and Thursdays bring impulse. Avoid risky physical endeavors or hasty financial bets during Ardra.',
           hi: 'मेष चंद्र गोचर और गुरुवार को जल्दबाजी में निर्णय न लें। आर्द्रा नक्षत्र में मानसिक शांति रखें।',
           or: 'ମେଷ ଚନ୍ଦ୍ର ଓ ଗୁରୁବାର ଦିନ ହଠାତ୍ ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ ନାହିଁ। ଆର୍ଦ୍ରା ନକ୍ଷତ୍ରରେ ଶାନ୍ତ ରୁହନ୍ତୁ।'
         }
-      };
+      );
     case 'Meena':
     default:
-      return {
-        ghatakaRashi: 'Karka',
-        ghatakaMasa: 'ଆଶ୍ୱିନ (Aswina)',
-        ghatakaTithi: '୩, ୮, ୧୩ (ଜୟା ତିଥି / Jaya)',
-        ghatakaVara: 'ଶୁକ୍ରବାର (Friday)',
-        ghatakaNakshatra: 'ଆଶ୍ଲେଷା (Ashlesha)',
-        ghatakaLagna: 'Meena',
-        ghatakaPrahar: '୪ର୍ଥ ପ୍ରହର (Fourth Prahar, Evening)',
-        cautionGuidance: {
+      return buildGhataka(
+        'Karka',
+        { en: 'Phalguna', hi: 'फाल्गुन', or: 'ଫାଲ୍ଗୁନ' },
+        { en: '3, 8, 13 (Jaya Tithi)', hi: '३, ८, १३ (जया तिथि)', or: '୩, ୮, ୧୩ (ଜୟା ତିଥି)' },
+        { en: 'Friday', hi: 'शुक्रवार', or: 'ଶୁକ୍ରବାର' },
+        { en: 'Ashlesha', hi: 'अश्लेषा', or: 'ଆଶ୍ଲେଷା' },
+        'Meena',
+        { en: '4th Prahar (Evening)', hi: 'चतुर्थ प्रहर (सायं)', or: '୪ର୍ଥ ପ୍ରହର (ସନ୍ଧ୍ୟା)' },
+        {
           en: 'Cancer Moon transit and Ashlesha nakshatra heighten sensitivity. Do not lend uncollateralized money or sign major deeds on Fridays.',
           hi: 'कर्क चंद्र गोचर और अश्लेषा नक्षत्र में अत्यधिक भावुकता से बचें। शुक्रवार को धन उधार न दें।',
           or: 'କର୍କଟ ଚନ୍ଦ୍ର ଓ ଅଶ୍ଳେଷା ନକ୍ଷତ୍ରରେ ଭାବପ୍ରବଣ ହୁଅନ୍ତୁ ନାହିଁ। ଶୁକ୍ରବାର ଦିନ ଧନ ଉଧାର ଦିଅନ୍ତୁ ନାହିଁ।'
         }
-    }
-  };
+      );
+  }
 }

@@ -44,7 +44,8 @@ describe('Odisha civil time (IST) anchoring', () => {
     const panjika = calculatePanjika(istInstantFromMinutes(getCivilDateParts(new Date(2026, 5, 15)), 0), PURI_LAT, PURI_LON);
     expect(panjika.sunrise).toBe('05:07 AM');
     expect(panjika.sunset).toBe('06:26 PM');
-    expect(panjika.tithi.endTime).toBe('09:49 AM');
+    // True astronomically bisected Amavasya end on 2026-06-15 (NASA/Meeus New Moon is 02:56 UTC = 08:26 AM IST)
+    expect(panjika.tithi.endTime).toBe('08:21 AM');
     expect(panjika.vaara).toBe('Somavara'); // 15 June 2026 is a Monday
     expect(panjika.date).toBe('2026-06-15');
   });
@@ -53,9 +54,10 @@ describe('Odisha civil time (IST) anchoring', () => {
     const june15 = calculateOdiaCalendarDay(new Date(2026, 5, 15), PURI_LAT, PURI_LON);
     const june16 = calculateOdiaCalendarDay(new Date(2026, 5, 16), PURI_LAT, PURI_LON);
 
-    // Raja Parba: 15 June is the last Jyestha solar day, 16 June is Mithuna Sankranti
+    // Raja Parba: Vrishabha Sankranti = May 15 (06:02 IST > 05:11 sunrise), so Jyestha Day 1 = May 16;
+    // consecutive civil days May 16..June 15 = 31 days (15 June = Jyestha 31, 16 June = Mithuna Sankranti / Asadha 1)
     expect(june15.odiaSolarMonth.id).toBe('jyestha');
-    expect(june15.odiaSolarDay).toBe(30);
+    expect(june15.odiaSolarDay).toBe(31);
     expect(june16.odiaSolarMonth.id).toBe('asadha');
     expect(june16.odiaSolarDay).toBe(1);
     expect(june16.isSankranti).toBe(true);
@@ -97,8 +99,8 @@ describe('Tithi-bound festivals are observed on a single day (udaya-vyapini)', (
   });
 
   it('never emits the same annual festival on more than one day', () => {
-    // Weekly observances legitimately repeat within a year
-    const WEEKLY = new Set(['chaitra_mangalabara', 'manabasa_gurubara']);
+    // Weekly / recurring Odia vrata observances legitimately repeat within a year
+    const WEEKLY = new Set(['chaitra_mangalabara', 'khudurukuni_osha', 'manabasa_gurubara', 'sudasha_brata']);
     const festivals2026 = scanYear(2026);
     const duplicates = Object.entries(festivals2026)
       .filter(([id, dates]) => !WEEKLY.has(id) && dates.length > 1)

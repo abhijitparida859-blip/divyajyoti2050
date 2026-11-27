@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
+import { useI18n } from '../../localization/i18n';
 import {
   RotateCw,
   Sparkles,
@@ -133,6 +134,9 @@ export const CosmicEvolution3DViewer: React.FC<CosmicEvolution3DViewerProps> = (
   redshiftZ,
   onSelectEpoch
 }) => {
+  const { language, formatNumber } = useI18n();
+  const tr = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
   const mountRef = useRef<HTMLDivElement>(null);
   const [viewMode, setViewMode] = useState<'explosion' | 'funnel' | 'cosmic_web'>('funnel');
   const [autoRotate, setAutoRotate] = useState(true);
@@ -976,12 +980,12 @@ export const CosmicEvolution3DViewer: React.FC<CosmicEvolution3DViewerProps> = (
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-mono font-bold px-3 py-1.5 rounded-full bg-cosmic-gold/20 border border-cosmic-gold/40 text-amber-300 backdrop-blur-md flex items-center gap-1.5 shadow-lg">
             <Sparkles className="w-3.5 h-3.5 text-cosmic-gold animate-pulse" />
-            3D Cosmic Evolution Laboratory
+            {tr('3D ବ୍ରହ୍ମାଣ୍ଡ ବିବର୍ତ୍ତନ ଲାବ୍', '3D ब्रह्मांड विकास प्रयोगशाला', '3D Cosmic Evolution Laboratory')}
           </span>
 
           <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 backdrop-blur-md hidden md:inline-flex items-center gap-1">
             <Atom className="w-3 h-3 text-cyan-400" />
-            Planck 2018 ΛCDM • Photorealistic
+            {tr('ପ୍ଲାଙ୍କ୍ ୨୦୧୮ ΛCDM • ଫଟୋରିଆଲିଷ୍ଟିକ୍', 'प्लैंक 2018 ΛCDM • फोटोरियलिस्टिक', 'Planck 2018 ΛCDM • Photorealistic')}
           </span>
         </div>
 
@@ -996,10 +1000,10 @@ export const CosmicEvolution3DViewer: React.FC<CosmicEvolution3DViewerProps> = (
                 ? 'bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-500 text-white border-white scale-105 shadow-cyan-500/25'
                 : 'bg-slate-900/80 hover:bg-slate-800 text-slate-300 border-slate-700'
             }`}
-            title="NASA WMAP / ESA Planck Spacetime Lightcone Horn"
+            title={tr('NASA WMAP / ESA ପ୍ଲାଙ୍କ୍ ସ୍ପେସଟାଇମ୍ ହର୍ଣ୍ଣ', 'NASA WMAP / ESA प्लैंक स्पेसटाइम हॉर्न', 'NASA WMAP / ESA Planck Spacetime Lightcone Horn')}
           >
             <Compass className="w-3.5 h-3.5" />
-            <span>Spacetime Funnel</span>
+            <span>{tr('ସ୍ପେସଟାଇମ୍ ଫନେଲ୍', 'स्पेसटाइम फ़नल', 'Spacetime Funnel')}</span>
           </button>
 
           {/* Mode 2: Cosmic Web */}
@@ -1011,10 +1015,10 @@ export const CosmicEvolution3DViewer: React.FC<CosmicEvolution3DViewerProps> = (
                 ? 'bg-gradient-to-r from-purple-500 via-indigo-500 to-pink-500 text-white border-white scale-105 shadow-purple-500/25'
                 : 'bg-slate-900/80 hover:bg-slate-800 text-slate-300 border-slate-700'
             }`}
-            title="Millennium Simulation Dark Matter Filaments & Superclusters"
+            title={tr('ଡାର୍କ ମ୍ୟାଟର୍ ଫିଲାମେଣ୍ଟ ଓ ସୁପରକ୍ଲଷ୍ଟର', 'डार्क मैटर फिलामेंट व सुपरक्लस्टर', 'Millennium Simulation Dark Matter Filaments & Superclusters')}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Cosmic Web</span>
+            <span>{tr('ବ୍ରହ୍ମାଣ୍ଡ ଜାଲ', 'ब्रह्मांडीय जाल', 'Cosmic Web')}</span>
           </button>
 
           {/* Mode 3: Explosion */}
@@ -1026,10 +1030,10 @@ export const CosmicEvolution3DViewer: React.FC<CosmicEvolution3DViewerProps> = (
                 ? 'bg-gradient-to-r from-rose-500 via-amber-500 to-yellow-500 text-cosmic-950 font-black border-white scale-105 shadow-rose-500/25'
                 : 'bg-slate-900/80 hover:bg-slate-800 text-slate-300 border-slate-700'
             }`}
-            title="3D Volumetric Spacetime Explosion & Relativistic Blast"
+            title={tr('3D ସ୍ପେସଟାଇମ୍ ବିସ୍ଫୋରଣ', '3D स्पेसटाइम विस्फोट', '3D Volumetric Spacetime Explosion & Relativistic Blast')}
           >
             <Flame className="w-3.5 h-3.5" />
-            <span>3D Explosion</span>
+            <span>{tr('3D ବିସ୍ଫୋରଣ', '3D विस्फोट', '3D Explosion')}</span>
           </button>
 
           {/* Auto Spin Toggle */}
@@ -1037,7 +1041,7 @@ export const CosmicEvolution3DViewer: React.FC<CosmicEvolution3DViewerProps> = (
             type="button"
             onClick={() => setAutoRotate(!autoRotate)}
             className="p-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700 backdrop-blur-md transition-all cursor-pointer"
-            title="Toggle 360° Orbit Rotation"
+            title={tr('୩୬୦° ଘୂର୍ଣ୍ଣନ ବଦଳାନ୍ତୁ', '360° घूर्णन बदलें', 'Toggle 360° Orbit Rotation')}
           >
             <RotateCw className={`w-3.5 h-3.5 text-emerald-400 ${autoRotate ? 'animate-spin' : ''}`} />
           </button>
@@ -1047,19 +1051,19 @@ export const CosmicEvolution3DViewer: React.FC<CosmicEvolution3DViewerProps> = (
       {/* Floating Telemetry Box (Top Left) */}
       <div className="relative z-10 mx-3 sm:mx-4 bg-cosmic-950/90 border border-cosmic-gold/40 p-3.5 rounded-2xl font-mono text-xs backdrop-blur-md shadow-2xl space-y-1.5 pointer-events-none max-w-xs">
         <div className="flex items-center justify-between text-[10px] text-slate-400">
-          <span>COSMIC TIME (ବ୍ରହ୍ମାଣ୍ଡ ସମୟ)</span>
+          <span>{tr('ବ୍ରହ୍ମାଣ୍ଡ ସମୟ (COSMIC TIME)', 'ब्रह्मांडीय समय (COSMIC TIME)', 'COSMIC TIME')}</span>
           <span className="text-cyan-400 font-bold">{redshiftZ}</span>
         </div>
         <div className="text-lg font-black text-cosmic-gold flex items-center gap-2">
           <span>{timeLabel}</span>
         </div>
         <div className="flex items-center justify-between text-[11px]">
-          <span className="text-slate-400">Temperature (T):</span>
+          <span className="text-slate-400">{tr('ତାପମାତ୍ରା (T):', 'तापमान (T):', 'Temperature (T):')}</span>
           <span className="font-bold text-rose-400">{tempKelvin}</span>
         </div>
         <div className="flex items-center justify-between text-[10px] text-slate-400">
-          <span>Scale Factor a(t):</span>
-          <span className="text-emerald-400 font-bold">{(scaleFactor * 100).toFixed(1)}%</span>
+          <span>{tr('ସ୍କେଲ୍ ଫ୍ୟାକ୍ଟର୍ a(t):', 'स्केल फैक्टर a(t):', 'Scale Factor a(t):')}</span>
+          <span className="text-emerald-400 font-bold">{formatNumber((scaleFactor * 100).toFixed(1))}%</span>
         </div>
       </div>
 
@@ -1069,7 +1073,7 @@ export const CosmicEvolution3DViewer: React.FC<CosmicEvolution3DViewerProps> = (
           <div className="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-1.5">
             <span className="text-purple-300 font-bold flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5 text-purple-400" />
-              <span>Real Astronomical Superclusters:</span>
+              <span>{tr('ବାସ୍ତବ ଜ୍ୟୋତିର୍ବିଜ୍ଞାନ ସୁପରକ୍ଲଷ୍ଟର:', 'वास्तविक खगोलीय सुपरक्लस्टर:', 'Real Astronomical Superclusters:')}</span>
             </span>
           </div>
           <div className="flex flex-wrap gap-1">
@@ -1090,12 +1094,14 @@ export const CosmicEvolution3DViewer: React.FC<CosmicEvolution3DViewerProps> = (
           </div>
           {selectedStructure && (
             <div className="mt-2 pt-2 border-t border-slate-800/80 text-[11px] space-y-1">
-              <div className="text-cosmic-gold font-bold">{selectedStructure.nameOr}</div>
+              <div className="text-cosmic-gold font-bold">
+                {language === 'or' ? selectedStructure.nameOr : selectedStructure.name}
+              </div>
               <div className="text-slate-300 text-[10px]">{selectedStructure.description}</div>
               <div className="flex justify-between text-[9px] text-cyan-300">
-                <span>Dist: {selectedStructure.distanceMpc} Mpc</span>
-                <span>Mass: {selectedStructure.massSolar}</span>
-                <span>z = {selectedStructure.redshiftZ}</span>
+                <span>{tr('ଦୂରତା:', 'दूरी:', 'Dist:')} {formatNumber(selectedStructure.distanceMpc)} Mpc</span>
+                <span>{tr('ବସ୍ତୁତ୍ୱ:', 'द्रव्यमान:', 'Mass:')} {formatNumber(selectedStructure.massSolar)}</span>
+                <span>z = {formatNumber(selectedStructure.redshiftZ)}</span>
               </div>
             </div>
           )}
@@ -1105,32 +1111,32 @@ export const CosmicEvolution3DViewer: React.FC<CosmicEvolution3DViewerProps> = (
       {/* Bottom Camera Angle Presets & Navigation Aid */}
       <div className="relative z-10 p-3 sm:p-4 bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-transparent flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         <div className="flex items-center gap-1.5 pointer-events-auto text-[10px] font-mono">
-          <span className="text-slate-400 hidden sm:inline mr-1">Camera:</span>
+          <span className="text-slate-400 hidden sm:inline mr-1">{tr('କ୍ୟାମେରା:', 'कैमरा:', 'Camera:')}</span>
           <button
             type="button"
             onClick={() => setCameraPreset('isometric')}
             className="px-2 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer"
           >
-            3D Orbit
+            {tr('3D କକ୍ଷପଥ', '3D ऑर्बिट', '3D Orbit')}
           </button>
           <button
             type="button"
             onClick={() => setCameraPreset('side')}
             className="px-2 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer"
           >
-            Side Profile
+            {tr('ପାର୍ଶ୍ୱ ଦୃଶ୍ୟ', 'साइड व्यू', 'Side Profile')}
           </button>
           <button
             type="button"
             onClick={() => setCameraPreset('top')}
             className="px-2 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer"
           >
-            Top View
+            {tr('ଶୀର୍ଷ ଦୃଶ୍ୟ', 'शीर्ष दृश्य', 'Top View')}
           </button>
         </div>
 
         <span className="text-[10px] text-slate-400 font-mono hidden md:inline">
-          🖱️ Drag mouse to orbit 3D • Scroll to zoom
+          {tr('🖱️ 3D ଘୂରାଇବା ପାଇଁ ଡ୍ରାଗ୍ କରନ୍ତୁ • ଜୁମ୍ ପାଇଁ ସ୍କ୍ରୋଲ୍ କରନ୍ତୁ', '🖱️ 3D घुमाने के लिए ड्रैग करें • ज़ूम के लिए स्क्रॉल करें', '🖱️ Drag mouse to orbit 3D • Scroll to zoom')}
         </span>
       </div>
     </div>

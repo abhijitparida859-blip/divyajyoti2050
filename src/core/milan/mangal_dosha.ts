@@ -5,7 +5,11 @@ const DOSHA_HOUSES = [1, 2, 4, 7, 8, 12];
 /**
  * Classical Manglik (Kuja) Dosha Evaluation with Cancellations
  */
-export function calculateMangalDosha(marsHouses: number[], moonSignIndex: number): MangalDoshaResult {
+export function calculateMangalDosha(
+  marsHouses: number[],
+  moonSignIndex: number,
+  marsSignIndex?: number
+): MangalDoshaResult {
   const affected = marsHouses.filter(h => DOSHA_HOUSES.includes(h));
   const hasDosha = affected.length > 0;
 
@@ -18,8 +22,9 @@ export function calculateMangalDosha(marsHouses: number[], moonSignIndex: number
     };
   }
 
-  // Check classical cancellation: Mars in Aries (0), Scorpio (7), or Capricorn (9)
-  const isOwnOrExalted = moonSignIndex === 0 || moonSignIndex === 7 || moonSignIndex === 9;
+  // Classical cancellation: Mars in own (Aries 0, Scorpio 7) or exalted (Capricorn 9) sign
+  const checkSign = marsSignIndex ?? moonSignIndex;
+  const isOwnOrExalted = checkSign === 0 || checkSign === 7 || checkSign === 9;
   const isCancelled = isOwnOrExalted;
 
   let intensity: MangalDoshaResult['intensity'] = 'Low';

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Navigation,
   MapPin,
@@ -6,41 +6,28 @@ import {
   Car,
   Footprints,
   ExternalLink,
-  Clock,
-  Milestone,
-  RotateCcw,
   Sparkles,
   AlertTriangle,
-  CheckCircle2,
-  ChevronRight,
-  ShieldCheck,
   LocateFixed,
   X,
-  Layers,
   Play,
   Search,
   Crosshair,
-  Thermometer,
-  Wind,
-  Mountain,
   ArrowUpDown,
   Loader2,
   Globe,
-  Flame,
-  Activity,
-  Zap
+  Zap,
+  Sun
 } from 'lucide-react';
 import { useI18n, Language } from '../../localization/i18n';
+import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import {
   searchGlobalLocations,
-  fetchLocationTelemetry,
-  GeoSearchResult,
-  LocationWeatherTelemetry
+  GeoSearchResult
 } from '../../services/globalGeoService';
 import {
   calculateMultiRoutes,
   computeDistanceKm,
-  formatDurationHuman,
   RouteOption
 } from '../../services/routeEngineService';
 import { requestMobileGPSLocation } from '../../core/geo/mobileLocationService';
@@ -59,11 +46,12 @@ export interface RoutePoint {
 
 export interface RouteResult {
   distanceKm: number;
+  straightLineKm?: number;
   durationMinutes: number;
   formattedDurationOr?: string;
   formattedDurationHi?: string;
   formattedDurationEn?: string;
-  coordinates: [number, number][]; // [lat, lon] array for Leaflet
+  coordinates: [number, number][]; // [lat, lon] array along geodesic arc
   alternateCoordinates?: [number, number][]; // Secondary route coordinates
   steps: { instruction: string; distanceM: number }[];
   bearingDegrees: number;
@@ -96,8 +84,8 @@ export const PRESET_DESTINATIONS: RoutePoint[] = [
   { nameOr: 'ପୁରୀ ଶ୍ରୀଜଗନ୍ନାଥ ମନ୍ଦିର', nameHi: 'पुरी श्री जगन्नाथ मंदिर', nameEn: 'Puri Shree Jagannath Temple', shortNameOr: 'ପୁରୀ (ଜଗନ୍ନାଥ)', shortNameHi: 'पुरी (जगन्नाथ)', shortNameEn: 'Puri', lat: 19.8049, lon: 85.8179, category: 'temple' },
   { nameOr: 'କୋଣାର୍କ ସୂର୍ଯ୍ୟ ମନ୍ଦିର', nameHi: 'कोणार्क सूर्य मंदिर', nameEn: 'Konark Sun Temple', shortNameOr: 'କୋଣାର୍କ', shortNameHi: 'कोणार्क', shortNameEn: 'Konark', lat: 19.8876, lon: 86.0945, category: 'temple' },
   { nameOr: 'ଭୁବନେଶ୍ୱର ଏକାମ୍ର କ୍ଷେତ୍ର ଲିଙ୍ଗରାଜ', nameHi: 'लिंगराज मंदिर भुवनेश्वर', nameEn: 'Lingaraj Temple, Bhubaneswar', shortNameOr: 'ଲିଙ୍ଗରାଜ', shortNameHi: 'लिंगराज', shortNameEn: 'Lingaraj', lat: 20.2382, lon: 85.8336, category: 'temple' },
-  { nameOr: 'ମା’ ତାରାତାରିଣୀ ଶକ୍ତିପୀଠ (ଗଞ୍ଜାମ)', nameHi: 'माँ तारातारिणी शक्तिपीठ (गंजम)', nameEn: 'Maa Taratarini Shaktipeetha, Ganjam', shortNameOr: 'ତାରାତାରିଣୀ', shortNameHi: 'तारातारिणी', shortNameEn: 'Taratarini', lat: 19.4939, lon: 84.8988, category: 'temple' },
-  { nameOr: 'ମା’ ସମଲେଶ୍ୱରୀ ପୀଠ (ସମ୍ବଲପୁର)', nameHi: 'माँ समलेश्वरी (संबलपुर)', nameEn: 'Maa Samaleswari, Sambalpur', shortNameOr: 'ସମଲେଶ୍ୱରୀ', shortNameHi: 'समलेश्वरी', shortNameEn: 'Samaleswari', lat: 21.4646, lon: 83.9664, category: 'temple' },
+  { nameOr: 'ମା’ ତାରାତାରିଣୀ ଶକ୍ତିପୀଠ (ଗଞ୍ଜାମ)', nameHi: 'माँ तारातारिणी शक्तिपीठ (गंजम)', nameEn: 'Maa Taratarini Shaktipeetha, Ganjam', shortNameOr: 'ତାରାତାରିଣୀ', shortNameHi: 'तारातारिणी', shortNameEn: 'Taratarini', lat: 19.4905, lon: 84.8967, category: 'temple' },
+  { nameOr: 'ମା’ ସମଲେଶ୍ୱରୀ ପୀଠ (ସମ୍ବଲପୁର)', nameHi: 'माँ समलेश्वरी (संबलपुर)', nameEn: 'Maa Samaleswari, Sambalpur', shortNameOr: 'ସମଲେଶ୍ୱରୀ', shortNameHi: 'समलेश्वरी', shortNameEn: 'Samaleswari', lat: 21.4673, lon: 83.9634, category: 'temple' },
   { nameOr: 'ମା’ ବିରଜା କ୍ଷେତ୍ର (ଯାଜପୁର)', nameHi: 'माँ बिरजा क्षेत्र (जाजपुर)', nameEn: 'Maa Biraja Kshetra, Jajpur', shortNameOr: 'ବିରଜା (ଯାଜପୁର)', shortNameHi: 'बिरजा (जाजपुर)', shortNameEn: 'Biraja', lat: 20.8497, lon: 86.3402, category: 'temple' },
   { nameOr: 'ମା’ ଶାରଳା ପୀଠ (ଝଙ୍କଡ଼, ଜଗତସିଂହପୁର)', nameHi: 'माँ शारला पीठ (झंकड़)', nameEn: 'Maa Sarala, Jhankada', shortNameOr: 'ଶାରଳା (ଝଙ୍କଡ଼)', shortNameHi: 'शारला', shortNameEn: 'Sarala', lat: 20.2936, lon: 86.3045, category: 'temple' },
   { nameOr: 'ଘଟଗାଁ ମା’ ତାରିଣୀ (କେନ୍ଦୁଝର)', nameHi: 'घटगाँव माँ तारिणी', nameEn: 'Ghatagaon Maa Tarini, Keonjhar', shortNameOr: 'ମା’ ତାରିଣୀ', shortNameHi: 'माँ तारिणी', shortNameEn: 'Tarini', lat: 21.5642, lon: 85.8972, category: 'temple' },
@@ -139,14 +127,14 @@ export function calculateBearingDegrees(lat1: number, lon1: number, lat2: number
 export function getCompassDirection(bearing: number): { or: string; hi: string; en: string } {
   const val = Math.floor(bearing / 45 + 0.5) % 8;
   const directions = [
-    { or: 'ଉତ୍ତର (North)', hi: 'उत्तर (North)', en: 'North' },
-    { or: 'ଐଶାନ୍ୟ (North-East)', hi: 'ईशान (North-East)', en: 'North-East' },
-    { or: 'ପୂର୍ବ (East)', hi: 'पूर्व (East)', en: 'East' },
-    { or: 'ଆଗ୍ନେୟ (South-East)', hi: 'आग्नेय (South-East)', en: 'South-East' },
-    { or: 'ଦକ୍ଷିଣ (South)', hi: 'दक्षिण (South)', en: 'South' },
-    { or: 'ନୈରୃତ (South-West)', hi: 'नैऋत्य (South-West)', en: 'South-West' },
-    { or: 'ପଶ୍ଚିମ (West)', hi: 'पश्चिम (West)', en: 'West' },
-    { or: 'ବାୟବ୍ୟ (North-West)', hi: 'वायव्य (North-West)', en: 'North-West' }
+    { or: 'ଉତ୍ତର ଦିଗ', hi: 'उत्तर दिशा', en: 'North' },
+    { or: 'ଐଶାନ୍ୟ (ଉତ୍ତର-ପୂର୍ବ)', hi: 'ईशान कोण (उत्तर-पूर्व)', en: 'North-East' },
+    { or: 'ପୂର୍ବ ଦିଗ', hi: 'पूर्व दिशा', en: 'East' },
+    { or: 'ଆଗ୍ନେୟ (ଦକ୍ଷିଣ-ପୂର୍ବ)', hi: 'आग्नेय कोण (दक्षिण-पूर्व)', en: 'South-East' },
+    { or: 'ଦକ୍ଷିଣ ଦିଗ', hi: 'दक्षिण दिशा', en: 'South' },
+    { or: 'ନୈରୃତ (ଦକ୍ଷିଣ-ପଶ୍ଚିମ)', hi: 'नैऋत्य कोण (दक्षिण-पश्चिम)', en: 'South-West' },
+    { or: 'ପଶ୍ଚିମ ଦିଗ', hi: 'पश्चिम दिशा', en: 'West' },
+    { or: 'ବାୟବ୍ୟ (ଉତ୍ତର-ପଶ୍ଚିମ)', hi: 'वायव्य कोण (उत्तर-पश्चिम)', en: 'North-West' }
   ];
   return directions[val];
 }
@@ -248,7 +236,7 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
   pickedMapPoint,
   onClose
 }) => {
-  const { language } = useI18n();
+  const { language, formatNumber, formatTime, tTithiFromKey, tNakshatra } = useI18n();
 
   const getLocalizedName = (pt: RoutePoint, lang: Language) => {
     if (lang === 'or') return pt.nameOr;
@@ -280,10 +268,6 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
   const [isSearchingDestination, setIsSearchingDestination] = useState<boolean>(false);
   const [activeDropdown, setActiveDropdown] = useState<'origin' | 'destination' | null>(null);
 
-  // Real Destination Weather & Elevation Telemetry
-  const [weatherTelemetry, setWeatherTelemetry] = useState<LocationWeatherTelemetry | null>(null);
-  const [isLoadingWeather, setIsLoadingWeather] = useState<boolean>(false);
-
   // GPS state
   const [isLocatingGPS, setIsLocatingGPS] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
@@ -292,7 +276,7 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
   const [isCalculating, setIsCalculating] = useState(false);
   const [calculatedRoute, setCalculatedRoute] = useState<RouteResult | null>(null);
 
-  // Listen to point picked directly on Leaflet map
+  // Sync picked point if passed
   useEffect(() => {
     if (!pickedMapPoint) return;
     const localizedPicked = getLocalizedName(pickedMapPoint.point, language);
@@ -304,25 +288,21 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
       setDestination(pickedMapPoint.point);
       setDestinationQuery(localizedPicked);
       executeRouteComputation(origin, pickedMapPoint.point, travelMode);
-      loadDestinationTelemetry(pickedMapPoint.point.lat, pickedMapPoint.point.lon);
     }
   }, [pickedMapPoint]);
+
+  // Real Astronomical Panchanga computed specifically for destination coordinates
+  const destPanchanga = useMemo(
+    () => calculatePanjika(new Date(), destination.lat, destination.lon),
+    [destination.lat, destination.lon]
+  );
 
   // Sync localized queries if language changes
   useEffect(() => {
     setOriginQuery(getLocalizedName(origin, language));
     setDestinationQuery(getLocalizedName(destination, language));
     executeRouteComputation(origin, destination, travelMode);
-    loadDestinationTelemetry(destination.lat, destination.lon);
   }, [language]);
-
-  // Fetch real atmospheric weather & elevation
-  const loadDestinationTelemetry = async (lat: number, lon: number) => {
-    setIsLoadingWeather(true);
-    const telemetry = await fetchLocationTelemetry(lat, lon);
-    setWeatherTelemetry(telemetry);
-    setIsLoadingWeather(false);
-  };
 
   // Debounced search for Origin
   useEffect(() => {
@@ -367,9 +347,9 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
       const res = await requestMobileGPSLocation();
       if (res.success) {
         const userLoc: RoutePoint = {
-          nameOr: res.isExactGps ? 'ମୋର ବର୍ତ୍ତମାନ GPS ଅବସ୍ଥାନ (Live Location)' : `${res.location.nameOr} (ନେଟୱର୍କ ସ୍ଥିତି)`,
-          nameHi: res.isExactGps ? 'मेरी वर्तमान जीपीएस स्थिति (Live Location)' : `${res.location.nameHi} (नेटवर्क स्थान)`,
-          nameEn: res.isExactGps ? 'My Live GPS Location' : `${res.location.nameEn} (Network Location)`,
+          nameOr: res.isExactGps ? 'ମୋର ବର୍ତ୍ତମାନ GPS ଅବସ୍ଥାନ' : `${res.location.nameOr} (ସଂରକ୍ଷିତ ସ୍ଥାନ)`,
+          nameHi: res.isExactGps ? 'मेरी वर्तमान जीपीएस स्थिति' : `${res.location.nameHi} (सहेजा गया स्थान)`,
+          nameEn: res.isExactGps ? 'My Live GPS Location' : `${res.location.nameEn} (Saved Location)`,
           lat: res.location.lat,
           lon: res.location.lon,
           category: 'gps'
@@ -394,7 +374,7 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
     }
   };
 
-  // Compute Multi-Routes with Real Google Maps-Grade Kinematics
+  // Compute 100% Offline Haversine Multi-Route Estimates + Google Maps Deep Link
   const executeRouteComputation = async (
     orig: RoutePoint,
     dest: RoutePoint,
@@ -402,6 +382,7 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
   ) => {
     setIsCalculating(true);
 
+    const straightLineKm = Number(calculateHaversineKm(orig.lat, orig.lon, dest.lat, dest.lon).toFixed(1));
     const bearing = calculateBearingDegrees(orig.lat, orig.lon, dest.lat, dest.lon);
     const compDir = getCompassDirection(bearing);
     const shula = getVedicDishaShula(new Date(), bearing);
@@ -419,6 +400,7 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
 
     const result: RouteResult = {
       distanceKm: activeOption.distanceKm,
+      straightLineKm,
       durationMinutes: activeOption.durationMinutes,
       formattedDurationOr: activeOption.formattedDurationOr,
       formattedDurationHi: activeOption.formattedDurationHi,
@@ -454,6 +436,7 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
     const updated: RouteResult = {
       ...calculatedRoute,
       distanceKm: chosen.distanceKm,
+      straightLineKm: chosen.straightLineKm ?? calculatedRoute.straightLineKm,
       durationMinutes: chosen.durationMinutes,
       formattedDurationOr: chosen.formattedDurationOr,
       formattedDurationHi: chosen.formattedDurationHi,
@@ -482,7 +465,6 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
     setOriginSuggestions([]);
     setDestinationSuggestions([]);
     executeRouteComputation(tempD, tempO, travelMode);
-    loadDestinationTelemetry(tempO.lat, tempO.lon);
   };
 
   return (
@@ -496,10 +478,10 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
           <div>
             <h3 className="text-sm font-bold text-cosmic-gold font-serif">
               {language === 'or'
-                ? 'ଗୁଗୁଲ୍ ମ୍ୟାପ୍‌ସ ମଲ୍ଟି-ରୁଟ୍ ନେଭିଗେସନ୍'
+                ? 'ଦିବ୍ୟଜ୍ୟୋତି ମଲ୍ଟି-ରୁଟ୍ ଓ GPS ନେଭିଗେଟର୍'
                 : language === 'hi'
-                ? 'गूगल मैप्स मल्टी-रूट नेविगेशन'
-                : 'Google Maps Multi-Route Navigator'}
+                ? 'दिव्यज्योति मल्टी-रूट व जीपीएस नेविगेटर'
+                : 'DivyaJyoti Multi-Route & GPS Navigator'}
             </h3>
             <span className="text-[10px] text-slate-400 block font-mono">
               {language === 'or'
@@ -757,7 +739,6 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
                       setDestinationQuery(top.name);
                       setActiveDropdown(null);
                       executeRouteComputation(origin, newPt, travelMode);
-                      loadDestinationTelemetry(newPt.lat, newPt.lon);
                     } else if (destinationQuery.trim().length >= 2) {
                       setIsSearchingDestination(true);
                       const results = await searchGlobalLocations(destinationQuery, language);
@@ -776,7 +757,6 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
                         setDestinationQuery(top.name);
                         setActiveDropdown(null);
                         executeRouteComputation(origin, newPt, travelMode);
-                        loadDestinationTelemetry(newPt.lat, newPt.lon);
                       }
                     }
                   }
@@ -816,7 +796,6 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
                       setDestinationQuery(item.name);
                       setActiveDropdown(null);
                       executeRouteComputation(origin, newPt, travelMode);
-                      loadDestinationTelemetry(newPt.lat, newPt.lon);
                     }}
                     className="w-full text-left p-2 hover:bg-amber-950/40 text-xs transition-colors cursor-pointer flex items-start gap-2"
                   >
@@ -849,7 +828,6 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
                     setDestination(p);
                     setDestinationQuery(getLocalizedName(p, language));
                     executeRouteComputation(origin, p, travelMode);
-                    loadDestinationTelemetry(p.lat, p.lon);
                   }}
                   className={`px-2 py-0.5 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all border cursor-pointer ${
                     destination.lat === p.lat && destination.lon === p.lon
@@ -880,25 +858,25 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
             </div>
             <p className="text-slate-300 font-medium text-[11px]">
               {language === 'or'
-                ? 'ଗୁଗୁଲ୍ ମ୍ୟାପ୍‌ସ ମଲ୍ଟି-ରୁଟ୍ ଓ ଗତିବିଧି ଗଣନା ଚାଲିଛି...'
+                ? 'ଅଫ୍‌ଲାଇନ୍ Haversine ଗଣିତ ଦ୍ୱାରା ଦୂରତା, ସମୟ ଓ ଦିଗ ଗଣନା ଚାଲିଛି...'
                 : language === 'hi'
-                ? 'गूगल मैप्स मल्टी-रूट व वास्तविक गति गणना जारी है...'
-                : 'Calculating Google Maps routes & realistic ETAs...'}
+                ? 'ऑफ़लाइन Haversine गणित द्वारा दूरी, समय व दिशा की गणना हो रही है...'
+                : 'Calculating offline Haversine distance, ETA & direction...'}
             </p>
           </div>
         )}
 
-        {/* Google Maps-Grade Multi-Route Comparison Selector */}
+        {/* Multi-Route Comparison Selector */}
         {!isCalculating && availableRoutes.length > 0 && (
           <div className="space-y-2">
             <span className="text-[10px] font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1">
               <Zap className="w-3 h-3 text-cosmic-gold" />
               <span>
                 {language === 'or'
-                  ? 'ରୁଟ୍ ଚୟନ (Route Options):'
+                  ? 'ରୁଟ୍ ବିକଳ୍ପ ଚୟନ:'
                   : language === 'hi'
-                  ? 'रूट चयन (Route Options):'
-                  : 'Route Selection:'}
+                  ? 'रूट विकल्प चयन:'
+                  : 'Route Options:'}
               </span>
             </span>
 
@@ -921,10 +899,12 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
                         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
                           {language === 'or' ? r.badgeOr : language === 'hi' ? r.badgeHi : r.badgeEn}
                         </span>
-                        <span className="text-xs font-black text-white font-mono">{r.distanceKm} km</span>
+                        <span className="text-xs font-black text-white font-mono">
+                          {formatNumber(r.distanceKm)} {language === 'or' ? 'କି.ମି.' : language === 'hi' ? 'किमी' : 'km'}
+                        </span>
                       </div>
                       <span className="text-sm font-black text-emerald-300 block">
-                        {language === 'or' ? r.formattedDurationOr : language === 'hi' ? r.formattedDurationHi : r.formattedDurationEn}
+                        {formatNumber(language === 'or' ? r.formattedDurationOr : language === 'hi' ? r.formattedDurationHi : r.formattedDurationEn)}
                       </span>
                       <span className="text-[9px] text-slate-400 line-clamp-1">
                         {language === 'or' ? r.viaRoadOr : language === 'hi' ? r.viaRoadHi : r.viaRoadEn}
@@ -948,10 +928,12 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
                         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">
                           {language === 'or' ? r.badgeOr : language === 'hi' ? r.badgeHi : r.badgeEn}
                         </span>
-                        <span className="text-xs font-black text-white font-mono">{r.distanceKm} km</span>
+                        <span className="text-xs font-black text-white font-mono">
+                          {formatNumber(r.distanceKm)} {language === 'or' ? 'କି.ମି.' : language === 'hi' ? 'किमी' : 'km'}
+                        </span>
                       </div>
                       <span className="text-sm font-black text-amber-300 block">
-                        {language === 'or' ? r.formattedDurationOr : language === 'hi' ? r.formattedDurationHi : r.formattedDurationEn}
+                        {formatNumber(language === 'or' ? r.formattedDurationOr : language === 'hi' ? r.formattedDurationHi : r.formattedDurationEn)}
                       </span>
                       <span className="text-[9px] text-slate-400 line-clamp-1">
                         {language === 'or' ? r.viaRoadOr : language === 'hi' ? r.viaRoadHi : r.viaRoadEn}
@@ -973,7 +955,9 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
                           {language === 'or' ? r.titleOr : language === 'hi' ? r.titleHi : r.titleEn}
                         </span>
                       </div>
-                      <span className="text-sm font-black text-white font-mono">{r.distanceKm} KM</span>
+                      <span className="text-sm font-black text-white font-mono">
+                        {formatNumber(r.distanceKm)} {language === 'or' ? 'କି.ମି.' : language === 'hi' ? 'किमी' : 'KM'}
+                      </span>
                     </div>
 
                     <div className="flex items-center justify-between border-y border-emerald-500/20 py-1.5">
@@ -982,7 +966,7 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
                           {language === 'or' ? 'ପଦଯାତ୍ରା ପ୍ରକୃତ ସମୟ' : language === 'hi' ? 'पदयात्रा वास्तविक समय' : 'Walking Duration'}
                         </span>
                         <span className="text-lg font-black text-emerald-300">
-                          {language === 'or' ? r.formattedDurationOr : language === 'hi' ? r.formattedDurationHi : r.formattedDurationEn}
+                          {formatNumber(language === 'or' ? r.formattedDurationOr : language === 'hi' ? r.formattedDurationHi : r.formattedDurationEn)}
                         </span>
                       </div>
                       <div className="text-right">
@@ -990,7 +974,7 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
                           {language === 'or' ? 'କ୍ୟାଲୋରୀ ଶକ୍ତି ବ୍ୟୟ' : language === 'hi' ? 'कैलोरी ऊर्जा व्यय' : 'Calories Burned'}
                         </span>
                         <span className="text-sm font-bold text-orange-400 font-mono">
-                          🔥 ~{r.walkingStats?.caloriesKcal} kcal
+                          🔥 ~{formatNumber(r.walkingStats?.caloriesKcal || 0)} {language === 'or' ? 'କି.କାଲୋରୀ' : language === 'hi' ? 'कि.कैलोरी' : 'kcal'}
                         </span>
                       </div>
                     </div>
@@ -1011,52 +995,48 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
           </div>
         )}
 
-        {/* Real Live Weather & Elevation Telemetry Badge */}
-        {weatherTelemetry && !isCalculating && (
-          <div className="bg-gradient-to-r from-sky-950/50 to-indigo-950/50 border border-sky-500/40 p-2 rounded-2xl flex items-center justify-between text-[11px] text-white">
-            <div className="flex items-center gap-2">
-              <span className="text-base">{weatherTelemetry.icon}</span>
-              <div>
-                <span className="font-bold block text-sky-200 text-xs">
-                  {weatherTelemetry.temperatureC}°C • {language === 'or' ? weatherTelemetry.conditionOr : language === 'hi' ? (weatherTelemetry.conditionHi || weatherTelemetry.conditionEn) : weatherTelemetry.conditionEn}
-                </span>
-                <span className="text-[9px] text-slate-400 font-mono">
-                  {language === 'or'
-                    ? `ପବନ: ${weatherTelemetry.windSpeedKmh} km/h • ଆର୍ଦ୍ରତା: ${weatherTelemetry.humidityPercent}%`
-                    : language === 'hi'
-                    ? `हवा: ${weatherTelemetry.windSpeedKmh} km/h • नमी: ${weatherTelemetry.humidityPercent}%`
-                    : `Wind: ${weatherTelemetry.windSpeedKmh} km/h • Humidity: ${weatherTelemetry.humidityPercent}%`}
-                </span>
-              </div>
-            </div>
-            <div className="text-right">
-              <span className="text-[9px] text-slate-400 block font-mono">
-                {language === 'or' ? 'ଉଚ୍ଚତା (Elevation)' : language === 'hi' ? 'ऊंचाई (Elevation)' : 'Elevation'}
-              </span>
-              <span className="font-bold text-cosmic-gold font-mono text-xs">
-                {weatherTelemetry.elevationM > 0 ? `+${weatherTelemetry.elevationM}m` : `${weatherTelemetry.elevationM}m`}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Vedic Astrology: Compass Direction & Disha Shula Card */}
+        {/* Vedic Astrology: Haversine Distance, Compass Direction, Destination Panchanga & Disha Shula Card */}
         {calculatedRoute && !isCalculating && (
-          <div className="bg-cosmic-900/80 border border-slate-800 p-2.5 rounded-2xl space-y-1 text-[11px]">
-            <div className="flex items-center justify-between border-b border-slate-800/80 pb-1">
+          <div className="bg-cosmic-900/80 border border-slate-800 p-2.5 rounded-2xl space-y-1.5 text-[11px]">
+            <div className="flex items-center justify-between border-b border-slate-800/80 pb-1 gap-2">
               <span className="text-slate-400 flex items-center gap-1 font-mono text-[10px]">
                 <Compass className="w-3 h-3 text-sky-400" />
                 <span>
                   {language === 'or' ? 'ଯାତ୍ରା ଦିଗ:' : language === 'hi' ? 'यात्रा दिशा:' : 'Direction:'}
                 </span>
               </span>
-              <span className="font-bold text-sky-300">
+              <span className="font-bold text-sky-300 text-right">
                 {language === 'or'
                   ? calculatedRoute.compassDirectionOr
                   : language === 'hi'
                   ? (calculatedRoute.compassDirectionHi || calculatedRoute.compassDirectionEn)
                   : calculatedRoute.compassDirectionEn}{' '}
-                ({calculatedRoute.bearingDegrees}°)
+                ({formatNumber(calculatedRoute.bearingDegrees)}°)
+              </span>
+            </div>
+            {typeof calculatedRoute.straightLineKm === 'number' && (
+              <div className="flex items-center justify-between text-[10px] text-cyan-300/90 border-b border-slate-800/60 pb-1 font-mono">
+                <span>
+                  {language === 'or'
+                    ? 'ସିଧା ହାଭରସାଇନ୍ ଦୂରତା:'
+                    : language === 'hi'
+                    ? 'सीधी हवरसाइन दूरी:'
+                    : 'Direct Haversine:'}
+                </span>
+                <span className="font-bold">
+                  {formatNumber(calculatedRoute.straightLineKm)} {language === 'or' ? 'କି.ମି.' : language === 'hi' ? 'किमी' : 'km'}
+                </span>
+              </div>
+            )}
+            <div className="flex items-center justify-between text-[10px] text-amber-200/90 border-b border-slate-800/60 pb-1 font-mono">
+              <span className="flex items-center gap-1">
+                <Sun className="w-3 h-3 text-amber-400" />
+                <span>
+                  {tTithiFromKey(destPanchanga.tithi.nameKey)} • {tNakshatra(destPanchanga.nakshatra.nameKey)}
+                </span>
+              </span>
+              <span>
+                ☀ {formatTime(destPanchanga.sunrise)} – {formatTime(destPanchanga.sunset)}
               </span>
             </div>
             <p className="text-slate-300 font-medium text-[10px] leading-snug">
@@ -1071,66 +1051,76 @@ export const PilgrimageRouteNavigator: React.FC<Props> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* GOOGLE MAPS-STYLE ALWAYS-VISIBLE PROMINENT STICKY BOTTOM ACTION CONTROLS */}
+      {/* ALWAYS-VISIBLE PROMINENT STICKY BOTTOM ACTION CONTROLS */}
       {/* ========================================================================= */}
       {calculatedRoute && !isCalculating && (
         <div className="pt-2 border-t border-slate-800 flex-shrink-0 space-y-2">
-          {onStartLiveNavigation && (
-            <div className="grid grid-cols-2 gap-2">
-              {/* PRIMARY PROMINENT START BUTTON */}
-              <button
-                type="button"
-                onClick={() => onStartLiveNavigation(calculatedRoute, false)}
-                className="col-span-2 py-3 px-4 rounded-2xl font-black bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 flex items-center justify-center gap-2 text-sm shadow-xl shadow-emerald-950/60 border-2 border-white hover:scale-[1.02] active:scale-95 transition-all cursor-pointer tracking-wider animate-pulse"
-              >
-                <Navigation className="w-5 h-5 text-slate-950 fill-slate-950" />
-                <span>
-                  {language === 'or'
-                    ? '🚀 ଷ୍ଟାର୍ଟ ନେଭିଗେସନ୍ (START)'
-                    : language === 'hi'
-                    ? '🚀 नेविगेशन शुरू करें (START)'
-                    : 'START LIVE NAVIGATION'}
-                </span>
-              </button>
+          <div className="grid grid-cols-2 gap-2">
+            {/* PRIMARY PROMINENT BUTTON: OPEN IN GOOGLE MAPS (Real Turn-by-Turn Navigation) */}
+            <a
+              href={calculatedRoute.googleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="col-span-2 py-3 px-4 rounded-2xl font-black bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 flex items-center justify-center gap-2 text-sm shadow-xl shadow-emerald-950/60 border-2 border-white hover:scale-[1.02] active:scale-95 transition-all cursor-pointer tracking-wide"
+              title="Launch turn-by-turn road navigation in Google Maps"
+            >
+              <ExternalLink className="w-4 h-4 text-slate-950" />
+              <span>
+                {language === 'or'
+                  ? '🗺️ Google Maps ରେ ନେଭିଗେସନ୍ ଖୋଲନ୍ତୁ'
+                  : language === 'hi'
+                  ? '🗺️ Google Maps में नेविगेशन खोलें'
+                  : '🗺️ Open in Google Maps'}
+              </span>
+            </a>
 
-              {/* SIMULATE TEST DRIVE */}
-              <button
-                type="button"
-                onClick={() => onStartLiveNavigation(calculatedRoute, true)}
-                className="py-2 px-2.5 rounded-xl font-bold bg-cosmic-900 hover:bg-cosmic-800 text-amber-300 border border-amber-500/50 flex items-center justify-center gap-1 text-[11px] shadow-md hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
-                title="Simulate trip along the chosen route"
-              >
-                <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                <span>
-                  {language === 'or' ? '🎮 ଡ୍ରାଇଭ୍ ଡେମୋ' : language === 'hi' ? '🎮 ड्राइव डेमो' : 'Simulate'}
-                </span>
-              </button>
+            {onStartLiveNavigation && (
+              <>
+                {/* SECONDARY: OFFLINE GPS COMPASS TRACKER */}
+                <button
+                  type="button"
+                  onClick={() => onStartLiveNavigation(calculatedRoute, false)}
+                  className="py-2 px-2.5 rounded-xl font-bold bg-cosmic-900 hover:bg-cosmic-800 text-sky-300 border border-sky-500/50 flex items-center justify-center gap-1 text-[11px] shadow-md hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
+                  title="Track live offline GPS distance & compass bearing"
+                >
+                  <Navigation className="w-3.5 h-3.5 text-sky-400" />
+                  <span>
+                    {language === 'or'
+                      ? '🧭 ଅଫ୍‌ଲାଇନ୍ GPS କମ୍ପାସ୍'
+                      : language === 'hi'
+                      ? '🧭 ऑफ़लाइन GPS कम्पास'
+                      : '🧭 Offline GPS Compass'}
+                  </span>
+                </button>
 
-              {/* EXTERNAL GOOGLE MAPS LINK */}
-              <a
-                href={calculatedRoute.googleMapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="py-2 px-2.5 rounded-xl font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center gap-1 text-[11px] border border-slate-700 transition-all cursor-pointer text-center"
-              >
-                <ExternalLink className="w-3 h-3 text-slate-400" />
-                <span>Google Maps App</span>
-              </a>
-            </div>
-          )}
+                {/* SECONDARY: ROUTE PREVIEW ON 3D GLOBE */}
+                <button
+                  type="button"
+                  onClick={() => onStartLiveNavigation(calculatedRoute, true)}
+                  className="py-2 px-2.5 rounded-xl font-bold bg-cosmic-900 hover:bg-cosmic-800 text-amber-300 border border-amber-500/50 flex items-center justify-center gap-1 text-[11px] shadow-md hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
+                  title="Preview route along 3D Earth geodesic"
+                >
+                  <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                  <span>
+                    {language === 'or' ? '🎮 ମାର୍ଗ ପୂର୍ବାବଲୋକନ' : language === 'hi' ? '🎮 मार्ग पूर्वावलोकन' : '🎮 Preview Route'}
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
 
           <div className="flex items-center justify-between text-[9px] text-slate-400 px-1 font-mono">
             <span>
               {language === 'or'
-                ? '✓ ୧୦୦% Google Maps ନେଭିଗେସନ୍'
+                ? '✓ ୧୦୦% ଅଫ୍‌ଲାଇନ୍ Haversine ଦୂରତା ଓ ଦିଗ'
                 : language === 'hi'
-                ? '✓ १००% Google Maps नेविगेशन'
-                : '✓ 100% Google Maps Navigation'}
+                ? '✓ 100% ऑफ़लाइन Haversine दूरी व दिशा'
+                : '✓ 100% Offline Haversine Distance & Direction'}
             </span>
             <span>
               {travelMode === 'driving'
-                ? `${calculatedRoute.distanceKm} km • ${language === 'or' ? calculatedRoute.formattedDurationOr : language === 'hi' ? calculatedRoute.formattedDurationHi : calculatedRoute.formattedDurationEn}`
-                : `${calculatedRoute.distanceKm} km ${language === 'or' ? 'ପଦଯାତ୍ରା' : language === 'hi' ? 'पदयात्रा' : 'Walking'}`}
+                ? `${formatNumber(calculatedRoute.distanceKm)} ${language === 'or' ? 'କି.ମି.' : language === 'hi' ? 'किमी' : 'km'} • ${formatNumber(language === 'or' ? (calculatedRoute.formattedDurationOr || '') : language === 'hi' ? (calculatedRoute.formattedDurationHi || '') : (calculatedRoute.formattedDurationEn || ''))}`
+                : `${formatNumber(calculatedRoute.distanceKm)} ${language === 'or' ? 'କି.ମି.' : language === 'hi' ? 'किमी' : 'km'} ${language === 'or' ? 'ପଦଯାତ୍ରା' : language === 'hi' ? 'पदयात्रा' : 'Walking'}`}
             </span>
           </div>
         </div>

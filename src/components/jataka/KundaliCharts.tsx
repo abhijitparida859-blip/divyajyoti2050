@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../localization/i18n';
 import { HouseInfo, PlanetName, PlanetPosition, VargaType } from '../../types/jataka';
+import { getPlanetShortCode, JatakaLang } from '../../core/jataka/jataka_localization';
 import { Kundali3DView } from './Kundali3DView';
 
 interface Props {
@@ -9,35 +10,25 @@ interface Props {
   vargaCode?: VargaType;
   planetsRecord?: Record<PlanetName, PlanetPosition>;
   ascendantDegree?: number;
+  compact3D?: boolean;
+  onOpenFull3D?: () => void;
 }
 
 const ZODIAC_GLYPHS = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
-const ZODIAC_OR = ['ମେଷ', 'ବୃଷ', 'ମିଥୁ', 'କର୍କ', 'ସିଂହ', 'କନ୍ୟା', 'ତୁଳା', 'ବିଛା', 'ଧନୁ', 'ମକର', 'କୁମ୍ଭ', 'ମୀନ'];
 
 export const KundaliCharts: React.FC<Props> = ({
   chartStyle,
   houses,
   vargaCode = 'D1',
   planetsRecord,
-  ascendantDegree = 0
+  ascendantDegree = 0,
+  compact3D = false,
+  onOpenFull3D
 }) => {
   const { t, formatNumber, language } = useI18n();
 
   const getPlanetLabel = (p: PlanetName): string => {
-    let glyph = p.substring(0, 2);
-    if (language === 'or') {
-      const orMap: Record<PlanetName, string> = {
-        Surya: 'ସୂ', Chandra: 'ଚଂ', Mangala: 'ମଂ', Budha: 'ବୁ',
-        Guru: 'ଗୁ', Shukra: 'ଶୁ', Shani: 'ଶ', Rahu: 'ରା', Ketu: 'କେ'
-      };
-      glyph = orMap[p] || p;
-    } else if (language === 'hi') {
-      const hiMap: Record<PlanetName, string> = {
-        Surya: 'सू', Chandra: 'चं', Mangala: 'मं', Budha: 'बु',
-        Guru: 'गु', Shukra: 'शु', Shani: 'श', Rahu: 'रा', Ketu: 'के'
-      };
-      glyph = hiMap[p] || p;
-    }
+    const glyph = getPlanetShortCode(p, language as JatakaLang);
 
     if (planetsRecord && planetsRecord[p] && vargaCode === 'D1') {
       const pos = planetsRecord[p];
@@ -51,10 +42,10 @@ export const KundaliCharts: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex flex-col items-center justify-center p-2">
+    <div className="w-full flex flex-col items-center justify-center p-2">
       {/* 1. East Indian / Odia Panjika Crossed-Box Format */}
       {chartStyle === 'east' && (
-        <div className="relative w-80 h-80 sm:w-96 sm:h-96 border-2 border-cosmic-gold/90 bg-cosmic-950 rounded-3xl shadow-2xl p-2 flex items-center justify-center overflow-hidden">
+        <div className="relative w-full max-w-[336px] sm:max-w-[384px] aspect-square border-2 border-cosmic-gold/90 bg-cosmic-950 rounded-3xl shadow-2xl p-2 flex items-center justify-center overflow-hidden">
           <svg className="absolute inset-0 w-full h-full stroke-cosmic-gold/50 stroke-[1.5]" viewBox="0 0 400 400">
             <rect x="0" y="0" width="400" height="400" fill="none" />
             <line x1="0" y1="0" x2="400" y2="400" />
@@ -65,75 +56,85 @@ export const KundaliCharts: React.FC<Props> = ({
 
           {/* House 1 (Lagna - Top Center) */}
           <div className="absolute top-4 inset-x-0 mx-auto text-center w-24">
-            <span className="text-[9px] text-cosmic-gold font-bold">1 ({t('ascendant')}) • R{formatNumber(houses[0]?.signIndex + 1)}</span>
+            <span className="text-[9px] text-cosmic-gold font-bold">{formatNumber(1)} ({t('ascendant')})</span>
             <div className="text-[11px] text-amber-300 font-bold leading-tight mt-0.5">
               {houses[0]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}
             </div>
           </div>
 
           {/* House 12 (Top Left) */}
-          <div className="absolute top-6 left-6 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">12 • R{formatNumber(houses[11]?.signIndex + 1)}</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[11]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          <div className="absolute top-[5%] left-[6%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(12)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[11]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 2 (Top Right) */}
-          <div className="absolute top-6 right-6 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">2 • R{formatNumber(houses[1]?.signIndex + 1)}</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[1]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          <div className="absolute top-[5%] right-[6%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(2)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[1]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 11 (Upper Left) */}
-          <div className="absolute top-24 left-4 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">11</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[10]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          <div className="absolute top-[22%] left-[2.5%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(11)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[10]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 3 (Upper Right) */}
-          <div className="absolute top-24 right-4 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">3</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[2]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          <div className="absolute top-[22%] right-[2.5%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(3)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[2]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 10 (Left Center) */}
-          <div className="absolute inset-y-0 left-2 my-auto h-12 text-center w-16">
-            <span className="text-[9px] text-cosmic-gold font-bold">10 (Karma)</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[9]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          <div className="absolute top-1/2 -translate-y-1/2 left-[2%] text-center w-[23%] leading-tight">
+            <span className="text-[9px] text-cosmic-gold font-bold">
+              {formatNumber(10)} ({language === 'or' ? 'କର୍ମ' : language === 'hi' ? 'कर्म' : 'Karma'})
+            </span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[9]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 4 (Right Center) */}
-          <div className="absolute inset-y-0 right-2 my-auto h-12 text-center w-16">
-            <span className="text-[9px] text-cosmic-gold font-bold">4 (Sukha)</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[3]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          <div className="absolute top-1/2 -translate-y-1/2 right-[2%] text-center w-[23%] leading-tight">
+            <span className="text-[9px] text-cosmic-gold font-bold">
+              {formatNumber(4)} ({language === 'or' ? 'ସୁଖ' : language === 'hi' ? 'सुख' : 'Sukha'})
+            </span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[3]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 9 (Lower Left) */}
-          <div className="absolute bottom-24 left-4 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">9 (Bhagya)</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[8]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          <div className="absolute bottom-[20%] left-[2.5%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">
+              {formatNumber(9)} ({language === 'or' ? 'ଭାଗ୍ୟ' : language === 'hi' ? 'भाग्य' : 'Bhagya'})
+            </span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[8]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 5 (Lower Right) */}
-          <div className="absolute bottom-24 right-4 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">5 (Putra)</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[4]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          <div className="absolute bottom-[20%] right-[2.5%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">
+              {formatNumber(5)} ({language === 'or' ? 'ପୁତ୍ର' : language === 'hi' ? 'पुत्र' : 'Putra'})
+            </span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[4]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 8 (Bottom Left) */}
-          <div className="absolute bottom-6 left-6 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">8</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[7]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          <div className="absolute bottom-[5%] left-[6%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(8)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[7]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 6 (Bottom Right) */}
-          <div className="absolute bottom-6 right-6 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">6</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[5]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          <div className="absolute bottom-[5%] right-[6%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(6)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[5]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 7 (Bottom Center) */}
           <div className="absolute bottom-4 inset-x-0 mx-auto text-center w-24">
-            <span className="text-[9px] text-cosmic-gold font-bold">7 (Kalatra)</span>
+            <span className="text-[9px] text-cosmic-gold font-bold">
+              {formatNumber(7)} ({language === 'or' ? 'କଳତ୍ର' : language === 'hi' ? 'कलत्र' : 'Kalatra'})
+            </span>
             <div className="text-[11px] text-amber-300 font-bold leading-tight mt-0.5">
               {houses[6]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}
             </div>
@@ -141,15 +142,17 @@ export const KundaliCharts: React.FC<Props> = ({
 
           {/* Center Brand */}
           <div className="text-center z-10 pointer-events-none">
-            <span className="text-xl">🛕</span>
-            <div className="text-[10px] text-cosmic-gold font-bold font-serif">ଦିବ୍ୟଜ୍ୟୋତି କାଳିଆ ପାଞ୍ଜି</div>
+            <span className="text-xl">☸️</span>
+            <div className="text-[10px] text-cosmic-gold font-bold font-serif">
+              {language === 'or' ? 'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ କୁଣ୍ଡଳୀ' : language === 'hi' ? 'दिव्यज्योति वैदिक कुण्डली' : 'DivyaJyoti Vedic Kundali'}
+            </div>
           </div>
         </div>
       )}
 
       {/* 2. North Indian Diamond Format */}
       {chartStyle === 'north' && (
-        <div className="relative w-80 h-80 sm:w-96 sm:h-96 border-2 border-cosmic-gold/90 bg-cosmic-950 rounded-3xl shadow-2xl p-2 flex items-center justify-center overflow-hidden">
+        <div className="relative w-full max-w-[336px] sm:max-w-[384px] aspect-square border-2 border-cosmic-gold/90 bg-cosmic-950 rounded-3xl shadow-2xl p-2 flex items-center justify-center overflow-hidden">
           <svg className="absolute inset-0 w-full h-full stroke-cosmic-gold/50 stroke-[1.5]" viewBox="0 0 400 400">
             <line x1="0" y1="0" x2="400" y2="400" />
             <line x1="400" y1="0" x2="0" y2="400" />
@@ -159,83 +162,85 @@ export const KundaliCharts: React.FC<Props> = ({
             <line x1="400" y1="200" x2="200" y2="0" />
           </svg>
 
-          {/* H1 */}
-          <div className="absolute top-12 inset-x-0 mx-auto text-center w-24">
-            <span className="text-[10px] text-cosmic-gold font-bold">1 • R{formatNumber(houses[0]?.signIndex + 1)}</span>
-            <div className="text-xs font-bold text-amber-300">{houses[0]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H1 — Top center diamond */}
+          <div className="absolute top-[16%] inset-x-0 mx-auto text-center w-[32%] leading-tight">
+            <span className="text-[10px] text-cosmic-gold font-bold">
+              {formatNumber(1)} • {language === 'or' ? 'ରା' : language === 'hi' ? 'रा' : 'R'}{formatNumber((houses[0]?.signIndex ?? 0) + 1)}
+            </span>
+            <div className="text-[11px] sm:text-xs font-bold text-amber-300">{houses[0]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
-          {/* H2 */}
-          <div className="absolute top-8 left-12 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">2</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[1]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H2 — Top-left upper triangle centroid */}
+          <div className="absolute top-[4.5%] left-[14%] text-center w-[24%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(2)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[1]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
-          {/* H12 */}
-          <div className="absolute top-8 right-12 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">12</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[11]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H12 — Top-right upper triangle centroid */}
+          <div className="absolute top-[4.5%] right-[14%] text-center w-[24%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(12)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[11]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
-          {/* H3 */}
-          <div className="absolute top-24 left-4 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">3</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[2]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H3 — Upper-left side triangle */}
+          <div className="absolute top-[22%] left-[2%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(3)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[2]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
-          {/* H4 */}
-          <div className="absolute inset-y-0 left-8 my-auto h-12 text-center w-16">
-            <span className="text-[10px] text-cosmic-gold font-bold">4</span>
-            <div className="text-xs font-bold text-amber-300">{houses[3]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H4 — Left center diamond */}
+          <div className="absolute top-1/2 -translate-y-1/2 left-[14%] text-center w-[24%] leading-tight">
+            <span className="text-[10px] text-cosmic-gold font-bold">{formatNumber(4)}</span>
+            <div className="text-[11px] sm:text-xs font-bold text-amber-300">{houses[3]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
-          {/* H5 */}
-          <div className="absolute bottom-24 left-4 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">5</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[4]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H5 — Lower-left side triangle */}
+          <div className="absolute bottom-[22%] left-[2%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(5)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[4]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
-          {/* H6 */}
-          <div className="absolute bottom-8 left-12 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">6</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[5]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H6 — Bottom-left lower triangle centroid */}
+          <div className="absolute bottom-[4.5%] left-[14%] text-center w-[24%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(6)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[5]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
-          {/* H7 */}
-          <div className="absolute bottom-12 inset-x-0 mx-auto text-center w-24">
-            <span className="text-[10px] text-cosmic-gold font-bold">7</span>
-            <div className="text-xs font-bold text-amber-300">{houses[6]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H7 — Bottom center diamond */}
+          <div className="absolute bottom-[16%] inset-x-0 mx-auto text-center w-[32%] leading-tight">
+            <span className="text-[10px] text-cosmic-gold font-bold">{formatNumber(7)}</span>
+            <div className="text-[11px] sm:text-xs font-bold text-amber-300">{houses[6]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
-          {/* H8 */}
-          <div className="absolute bottom-8 right-12 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">8</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[7]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H8 — Bottom-right lower triangle centroid */}
+          <div className="absolute bottom-[4.5%] right-[14%] text-center w-[24%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(8)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[7]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
-          {/* H9 */}
-          <div className="absolute bottom-24 right-4 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">9</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[8]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H9 — Lower-right side triangle */}
+          <div className="absolute bottom-[22%] right-[2%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(9)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[8]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
-          {/* H10 */}
-          <div className="absolute inset-y-0 right-8 my-auto h-12 text-center w-16">
-            <span className="text-[10px] text-cosmic-gold font-bold">10</span>
-            <div className="text-xs font-bold text-amber-300">{houses[9]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H10 — Right center diamond */}
+          <div className="absolute top-1/2 -translate-y-1/2 right-[14%] text-center w-[24%] leading-tight">
+            <span className="text-[10px] text-cosmic-gold font-bold">{formatNumber(10)}</span>
+            <div className="text-[11px] sm:text-xs font-bold text-amber-300">{houses[9]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
-          {/* H11 */}
-          <div className="absolute top-24 right-4 text-center w-16">
-            <span className="text-[9px] text-slate-400 font-bold">11</span>
-            <div className="text-[10px] text-amber-300 font-bold">{houses[10]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+          {/* H11 — Upper-right side triangle */}
+          <div className="absolute top-[22%] right-[2%] text-center w-[20%] leading-tight">
+            <span className="text-[9px] text-slate-400 font-bold">{formatNumber(11)}</span>
+            <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[10]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
         </div>
       )}
 
       {/* 3. South Indian Box Format */}
       {chartStyle === 'south' && (
-        <div className="grid grid-cols-4 grid-rows-4 w-80 h-80 sm:w-96 sm:h-96 border-2 border-cosmic-gold/90 bg-cosmic-950 rounded-3xl shadow-2xl p-1 gap-1">
+        <div className="grid grid-cols-4 grid-rows-4 w-full max-w-[336px] sm:max-w-[384px] aspect-square border-2 border-cosmic-gold/90 bg-cosmic-950 rounded-3xl shadow-2xl p-1 gap-1">
           {Array.from({ length: 16 }).map((_, i) => {
             const isCenter = [5, 6, 9, 10].includes(i);
             if (isCenter) {
@@ -243,7 +248,9 @@ export const KundaliCharts: React.FC<Props> = ({
                 return (
                   <div key={i} className="col-span-2 row-span-2 flex flex-col items-center justify-center border border-cosmic-gold/30 bg-cosmic-900/60 rounded-2xl text-center">
                     <span className="text-2xl">🕉️</span>
-                    <span className="text-xs font-bold text-cosmic-gold font-serif">SOUTH INDIAN</span>
+                    <span className="text-xs font-bold text-cosmic-gold font-serif">
+                      {language === 'or' ? 'ଦକ୍ଷିଣ ଭାରତୀୟ' : language === 'hi' ? 'दक्षिण भारतीय' : 'South Indian'}
+                    </span>
                   </div>
                 );
               }
@@ -265,7 +272,11 @@ export const KundaliCharts: React.FC<Props> = ({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 font-bold">{formatNumber(signIdx + 1)}</span>
-                  {isLagna && <span className="text-[9px] bg-cosmic-gold text-cosmic-950 px-1 rounded font-bold">LAG</span>}
+                  {isLagna && (
+                    <span className="text-[9px] bg-cosmic-gold text-cosmic-950 px-1 rounded font-bold">
+                      {language === 'or' ? 'ଲଗ୍ନ' : language === 'hi' ? 'लग्न' : 'ASC'}
+                    </span>
+                  )}
                 </div>
                 <div className="text-amber-300 font-bold text-center leading-tight">
                   {houseObj?.planets.map(p => getPlanetLabel(p)).join(' ') || ''}
@@ -278,7 +289,7 @@ export const KundaliCharts: React.FC<Props> = ({
 
       {/* 4. Western / West Indian 360° Circular Bhachakra Wheel */}
       {chartStyle === 'west' && (
-        <div className="relative w-80 h-80 sm:w-96 sm:h-96 border-2 border-cosmic-gold/90 bg-cosmic-950 rounded-3xl shadow-2xl p-2 flex items-center justify-center overflow-hidden">
+        <div className="relative w-full max-w-[336px] sm:max-w-[384px] aspect-square border-2 border-cosmic-gold/90 bg-cosmic-950 rounded-3xl shadow-2xl p-2 flex items-center justify-center overflow-hidden">
           <svg className="w-full h-full" viewBox="0 0 400 400">
             <defs>
               <radialGradient id="cosmicHub" cx="50%" cy="50%" r="50%">
@@ -292,10 +303,9 @@ export const KundaliCharts: React.FC<Props> = ({
             <circle cx="200" cy="200" r="150" fill="none" stroke="#eab308" strokeWidth="1" strokeOpacity="0.4" />
             <circle cx="200" cy="200" r="55" fill="url(#cosmicHub)" stroke="#eab308" strokeWidth="1.5" strokeOpacity="0.7" />
 
-            {/* 12 House Radial Spokes */}
+            {/* 12 House Radial Spokes (True counter-clockwise from 180° East Horizon: H1 below East, H10 at MC top) */}
             {Array.from({ length: 12 }).map((_, i) => {
-              // 1st house begins at 180 deg (East Horizon / left) and proceeds counter-clockwise
-              const angleDeg = 180 + i * 30;
+              const angleDeg = 180 - i * 30;
               const angleRad = (angleDeg * Math.PI) / 180;
               const x1 = 200 + 55 * Math.cos(angleRad);
               const y1 = 200 + 55 * Math.sin(angleRad);
@@ -319,9 +329,8 @@ export const KundaliCharts: React.FC<Props> = ({
 
             {/* 12 Zodiac Ring Glyphs in Outer Band */}
             {Array.from({ length: 12 }).map((_, i) => {
-              // Align with signs from ascendant sign
-              const signIdx = (houses[0]?.signIndex + i) % 12;
-              const midAngleDeg = 180 + i * 30 + 15;
+              const signIdx = ((houses[0]?.signIndex ?? 0) + i) % 12;
+              const midAngleDeg = 180 - i * 30 - 15;
               const midRad = (midAngleDeg * Math.PI) / 180;
               const x = 200 + 167 * Math.cos(midRad);
               const y = 200 + 167 * Math.sin(midRad);
@@ -344,8 +353,7 @@ export const KundaliCharts: React.FC<Props> = ({
 
             {/* House Numbers & Occupant Planets inside the 12 Sectors */}
             {houses.map((h, i) => {
-              const startAngle = 180 + i * 30;
-              const midAngle = startAngle + 15;
+              const midAngle = 180 - i * 30 - 15;
               const midRad = (midAngle * Math.PI) / 180;
 
               // House number placement (near inner hub)
@@ -353,8 +361,8 @@ export const KundaliCharts: React.FC<Props> = ({
               const hNumY = 200 + 72 * Math.sin(midRad);
 
               // House planets placement (midway)
-              const pX = 200 + 112 * Math.cos(midRad);
-              const pY = 200 + 112 * Math.sin(midRad);
+              const pX = 200 + 114 * Math.cos(midRad);
+              const pY = 200 + 114 * Math.sin(midRad);
 
               return (
                 <g key={i}>
@@ -368,7 +376,7 @@ export const KundaliCharts: React.FC<Props> = ({
                     fontWeight="bold"
                     className="select-none font-mono"
                   >
-                    H{formatNumber(h.houseNumber)}
+                    {language === 'or' ? 'ଭ' : language === 'hi' ? 'भा' : 'H'}{formatNumber(h.houseNumber)}
                   </text>
 
                   {/* Planets text in this sector */}
@@ -378,7 +386,7 @@ export const KundaliCharts: React.FC<Props> = ({
                       y={pY + 3}
                       textAnchor="middle"
                       fill="#fde047"
-                      fontSize="10"
+                      fontSize="9.5"
                       fontWeight="bold"
                       className="select-none"
                     >
@@ -393,8 +401,8 @@ export const KundaliCharts: React.FC<Props> = ({
             <g>
               <line x1="10" y1="200" x2="45" y2="200" stroke="#f59e0b" strokeWidth="2.5" />
               <polygon points="45,196 55,200 45,204" fill="#f59e0b" />
-              <text x="32" y="192" fill="#fbbf24" fontSize="9" fontWeight="black" textAnchor="middle">
-                ASC
+              <text x="32" y="192" fill="#fbbf24" fontSize="9" fontWeight="900" textAnchor="middle">
+                {language === 'or' ? 'ଲଗ୍ନ' : language === 'hi' ? 'लग्न' : 'ASC'}
               </text>
             </g>
 
@@ -404,7 +412,7 @@ export const KundaliCharts: React.FC<Props> = ({
               ☸️
             </text>
             <text x="200" y="214" textAnchor="middle" fill="#fcd34d" fontSize="8" fontWeight="bold" className="font-serif">
-              ପଶ୍ଚିମାତ୍ୟ ଭାଚକ୍ର
+              {language === 'or' ? 'ପାଶ୍ଚାତ୍ୟ ଭାଚକ୍ର' : language === 'hi' ? 'पाश्चात्य भचक्र' : 'Western Bhachakra'}
             </text>
           </svg>
         </div>
@@ -418,6 +426,8 @@ export const KundaliCharts: React.FC<Props> = ({
             houses={houses}
             ascendantDegree={ascendantDegree}
             vargaCode={vargaCode}
+            compact={compact3D}
+            onOpenFull3D={onOpenFull3D}
           />
         </div>
       )}

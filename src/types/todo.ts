@@ -1,16 +1,30 @@
 export type PriorityLevel = 'high' | 'medium' | 'low';
 
-export type MuhurtaKey = 'brahma' | 'abhijit' | 'any';
+export type MuhurtaKey = 'brahma' | 'abhijit' | 'vijaya' | 'any';
 
 export type TaskFrequency = 'daily' | 'weekly' | 'specific_date' | 'muhurta_sync';
+
+export type TaskCategory = 'sadhana' | 'work' | 'study' | 'health' | 'family' | 'finance';
+
+export interface TaskSubtask {
+  id: string;
+  text: string;
+  textI18n?: { or: string; hi: string; en: string };
+  done: boolean;
+}
 
 export interface VedicTask {
   id: string;
   title: string;
+  /** Optional trilingual title for system/preset tasks so UI updates when switching language */
+  titleI18n?: { or: string; hi: string; en: string };
   description?: string;
   completed: boolean;
   completedAt?: string;
+  /** Per-date YYYY-MM-DD completion log for recurring tasks */
+  completedDates?: string[];
   priority: PriorityLevel;
+  category?: TaskCategory;
   dueDate?: string;
   dueTime?: string;
   muhurtaKey?: MuhurtaKey;
@@ -23,18 +37,27 @@ export interface VedicTask {
   frequency?: TaskFrequency;
   /** Days of week for 'weekly' frequency (0 = Sunday, 1 = Monday, ..., 6 = Saturday) */
   weekdays?: number[];
+  subtasks?: TaskSubtask[];
+  /** Suggested focus timer target in minutes (e.g. 24 = 1 Ghati, 25 = Pomodoro, 48 = 1 Muhurta) */
+  estimatedMinutes?: number;
 
   // ── Alarm & Ringtone Configuration ──
   alarmEnabled?: boolean;
-  ringtoneId?: string; // 'bell' | 'shankha' | 'om' | 'damaru' | 'flute' | 'bowl' | 'chime' | 'custom'
+  ringtoneId?: string; // Built-in ID (e.g. 'raga_bhupali', 'bell', 'aurora_harp', ...) or 'custom:<id>' / 'custom'
+  customRingtoneId?: string; // IndexedDB custom song key (supports large MP3/WAV/M4A without localStorage quota overflow)
   customAudioName?: string;
-  customAudioData?: string; // Base64 data URI
+  customAudioData?: string; // Legacy fallback data URI
   snoozeUntil?: number; // epoch ms
 }
 
 export interface CustomRingtoneRecord {
   id: string;
   name: string;
-  dataUri: string;
+  dataUri?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  durationSec?: number;
+  clipStartSec?: number;
+  clipEndSec?: number;
   uploadedAt: number;
 }

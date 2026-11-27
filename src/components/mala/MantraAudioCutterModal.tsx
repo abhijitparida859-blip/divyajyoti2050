@@ -9,11 +9,12 @@
  * ============================================================================
  */
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import {
   X, Upload, Play, Pause, RotateCcw, Check, Trash2,
-  Volume2, Music, Scissors, Sparkles, AlertCircle
+  Music, Scissors, Sparkles, AlertCircle, Mic, Square
 } from 'lucide-react';
 import type { Mantra } from '../../core/japa/mantra_types';
 import {
@@ -59,13 +60,15 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
   const [cutStart, setCutStart] = useState<number>(0);
   const [cutEnd, setCutEnd] = useState<number>(4.0);
 
-  // Testing cycle loop mode
+  // Testing cycle loop mode & Built-in Offline Microphone Recorder
   const [isTestingCycle, setIsTestingCycle] = useState<boolean>(false);
+  const [isRecording, setIsRecording] = useState<boolean>(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const testLoopTimerRef = useRef<number | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<BlobPart[]>([]);
 
   // Initialize or reset when modal opens
   useEffect(() => {
@@ -93,7 +96,71 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
     setStatusMsg(null);
   }, [isOpen, currentCustomAudio]);
 
-  // Handle local audio file selection
+  // Handle local audio file selection or offline microphone recording
+  const toggleMicRecording = async () => {
+    if (isRecording) {
+      try {
+        mediaRecorderRef.current?.stop();
+      } catch {
+        /* ignore */
+      }
+      setIsRecording(false);
+      return;
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setStatusMsg(
+        language === 'or'
+          ? 'ଏହି ବ୍ରାଉଜରରେ ମାଇକ୍ରୋଫୋନ୍ ରେକର୍ଡିଂ ସମର୍ଥିତ ନୁହେଁ — ଅଡିଓ ଫାଇଲ୍ ବାଛନ୍ତୁ।'
+          : language === 'hi'
+          ? 'इस डिवाइस में माइक्रोफ़ोन रिकॉर्डिंग समर्थित नहीं है — कृपया ऑडियो फ़ाइल चुनें।'
+          : 'Microphone recording unavailable here — please select an audio file instead.'
+      );
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordedChunksRef.current = [];
+      const rec = new MediaRecorder(stream);
+      rec.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunksRef.current.push(ev.data);
+      };
+      rec.onstop = () => {
+        stream.getTracks().forEach(tr => tr.stop());
+        const recBlob = new Blob(recordedChunksRef.current, { type: rec.mimeType || 'audio/webm' });
+        const recordedFile = new File([recBlob], `my_chant_${mantra.id}.webm`, { type: recBlob.type });
+        setSelectedFile(recordedFile);
+        const newUrl = URL.createObjectURL(recordedFile);
+        setAudioUrl(newUrl);
+        setCutStart(0);
+        setCurrentTime(0);
+        setIsPlaying(false);
+        setIsTestingCycle(false);
+        setStatusMsg(null);
+      };
+      mediaRecorderRef.current = rec;
+      rec.start();
+      setIsRecording(true);
+      setStatusMsg(
+        language === 'or'
+          ? '🎙️ ୧ ଥର ମନ୍ତ୍ର ଉଚ୍ଚାରଣ କରନ୍ତୁ, ତାପରେ Stop ଦବାନ୍ତୁ...'
+          : language === 'hi'
+          ? '🎙️ १ बार मंत्र का स्पष्ट उच्चारण करें, फिर Stop दबाएँ...'
+          : '🎙️ Chant the mantra ONCE clearly, then tap Stop Recording...'
+      );
+    } catch {
+      setIsRecording(false);
+      setStatusMsg(
+        language === 'or'
+          ? 'ମାଇକ୍ରୋଫୋନ୍ ଅନୁମତି ମିଳିଲା ନାହିଁ — ଅଡିଓ ଫାଇଲ୍ ଅପଲୋଡ୍ କରନ୍ତୁ।'
+          : language === 'hi'
+          ? 'माइक्रोफ़ोन अनुमति नहीं मिली — कृपया ऑडियो फ़ाइल चुनें।'
+          : 'Microphone permission denied — please upload a local audio file instead.'
+      );
+    }
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -237,13 +304,19 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const cycleDuration = Math.max(0, cutEnd - cutStart);
   const mantraTitle = mantra.name[language as 'or' | 'hi' | 'en'] || mantra.name.en;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+  return createPortal(
+    <div
+      style={{ zIndex: 10015 }}
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[10015] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200"
+    >
       <div className="relative w-full max-w-xl bg-cosmic-950 border border-cosmic-gold/40 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
@@ -316,6 +389,24 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                 className="hidden"
               />
             </label>
+
+            <button
+              type="button"
+              data-testid="japa-mic-record-btn"
+              onClick={() => void toggleMicRecording()}
+              className={`px-3.5 py-3 rounded-2xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+                isRecording
+                  ? 'bg-rose-600/80 border-rose-300 text-white animate-pulse'
+                  : 'bg-emerald-950/60 border-emerald-400/45 text-emerald-200 hover:bg-emerald-900/60'
+              }`}
+            >
+              {isRecording ? <Square className="w-3.5 h-3.5 fill-current" /> : <Mic className="w-3.5 h-3.5" />}
+              <span>
+                {isRecording
+                  ? (language === 'or' ? 'ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'रोकें' : 'Stop Rec')
+                  : (language === 'or' ? 'ସ୍ୱର ରେକର୍ଡ' : language === 'hi' ? 'निज स्वर रिकॉर्ड' : 'Record My Voice')}
+              </span>
+            </button>
 
             {currentCustomAudio && !selectedFile && (
               <button
@@ -522,6 +613,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

@@ -1,0 +1,437 @@
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useI18n } from '../../localization/i18n';
+import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
+import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
+import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
+
+export type ViralDhyanaTheme = 'cosmic_indigo' | 'kashi_saffron' | 'tapovan_emerald';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  practiceTitle: string;
+  soundLabel: string;
+  sessionMinutes: number;
+  totalMinutes: number;
+  streakDays: number;
+  sankalpaDays: number;
+  cityLabel: string;
+  tithiLabel: string;
+  nakshatraLabel: string;
+  dateLabel: string;
+}
+
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+
+const CARD_THEMES: Record<
+  ViralDhyanaTheme,
+  {
+    bgTop: string;
+    bgMid: string;
+    bgBot: string;
+    borderOuter: string;
+    borderInner: string;
+    accent: string;
+    cardFill: string;
+    cardStroke: string;
+    swatch: string;
+    label: { or: string; hi: string; en: string };
+  }
+> = {
+  cosmic_indigo: {
+    bgTop: '#070b1e',
+    bgMid: '#181a4a',
+    bgBot: '#040610',
+    borderOuter: '#fde047',
+    borderInner: '#38bdf8',
+    accent: '#fde047',
+    cardFill: 'rgba(15, 23, 54, 0.88)',
+    cardStroke: 'rgba(56, 189, 248, 0.45)',
+    swatch: 'from-indigo-950 via-blue-900 to-amber-300',
+    label: { or: 'କସ୍ମିକ୍ ନୀଳ', hi: 'कॉस्मिक नील', en: 'Cosmic Indigo' },
+  },
+  kashi_saffron: {
+    bgTop: '#2a0f04',
+    bgMid: '#5c2008',
+    bgBot: '#160602',
+    borderOuter: '#fed7aa',
+    borderInner: '#f59e0b',
+    accent: '#fde047',
+    cardFill: 'rgba(56, 18, 6, 0.88)',
+    cardStroke: 'rgba(245, 158, 11, 0.5)',
+    swatch: 'from-orange-950 via-amber-700 to-yellow-300',
+    label: { or: 'କାଶୀ ପ୍ରଭାତ', hi: 'काशी प्रभात', en: 'Kashi Dawn' },
+  },
+  tapovan_emerald: {
+    bgTop: '#061a14',
+    bgMid: '#0e3a2b',
+    bgBot: '#03100b',
+    borderOuter: '#a7f3d0',
+    borderInner: '#10b981',
+    accent: '#fde68a',
+    cardFill: 'rgba(6, 44, 32, 0.88)',
+    cardStroke: 'rgba(52, 211, 153, 0.45)',
+    swatch: 'from-emerald-950 via-teal-700 to-emerald-300',
+    label: { or: 'ତପୋବନ ହରିତ', hi: 'तपोवन हरित', en: 'Tapovan Forest' },
+  },
+};
+
+export const ViralDhyanaCardModal: React.FC<Props> = ({
+  open,
+  onClose,
+  practiceTitle,
+  soundLabel,
+  sessionMinutes,
+  totalMinutes,
+  streakDays,
+  sankalpaDays,
+  cityLabel,
+  tithiLabel,
+  nakshatraLabel,
+  dateLabel,
+}) => {
+  const { language, formatNumber } = useI18n();
+  const L = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
+
+  const [theme, setTheme] = useState<ViralDhyanaTheme>('cosmic_indigo');
+  const [dataUrl, setDataUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    let cancelled = false;
+
+    const renderCard = async () => {
+      const W = 1080;
+      const H = 1350;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const pal = CARD_THEMES[theme];
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, pal.bgTop);
+      bg.addColorStop(0.5, pal.bgMid);
+      bg.addColorStop(1, pal.bgBot);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = pal.borderOuter;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(28, 28, W - 56, H - 56);
+      ctx.strokeStyle = pal.borderInner;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(42, 42, W - 84, H - 84);
+
+      const fontSans = 'system-ui, "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif';
+      const fontSerif = 'Georgia, "Noto Serif Oriya", "Noto Serif Devanagari", serif';
+
+      const drawFitted = (
+        text: string,
+        x: number,
+        y: number,
+        maxWidth: number,
+        basePx: number,
+        weight: number | string,
+        family: string
+      ) => {
+        let px = basePx;
+        ctx.font = `${weight} ${px}px ${family}`;
+        while (px > 14 && ctx.measureText(text).width > maxWidth) {
+          px -= 1;
+          ctx.font = `${weight} ${px}px ${family}`;
+        }
+        ctx.fillText(text, x, y, maxWidth);
+      };
+
+      const drawBox = (x: number, y: number, w: number, h: number, stroke = pal.cardStroke, fill = pal.cardFill) => {
+        ctx.save();
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 24);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise<void>(resolve => {
+        img.onload = () => resolve();
+        img.onerror = () => resolve();
+        img.src = brandLogoUrl;
+      });
+      if (img.complete && img.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(W / 2, 130, 54, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(img, W / 2 - 54, 76, 108, 108);
+        ctx.restore();
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(W / 2, 130, 56, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const safeW = W - 180;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde68a';
+      drawFitted(
+        L('ଓଁ ଶାନ୍ତି • ଆଜିର ଧ୍ୟାନ ଓ ପ୍ରାଣାୟାମ ସାଧନା', 'ॐ शांति • आज की ध्यान व प्राणायाम साधना', 'SACRED DHYANA & PRANAYAMA SADHANA'),
+        W / 2,
+        226,
+        safeW,
+        24,
+        700,
+        fontSans
+      );
+
+      ctx.fillStyle = '#ffffff';
+      drawFitted(practiceTitle, W / 2, 290, safeW, 44, 900, fontSerif);
+
+      ctx.fillStyle = '#bae6fd';
+      drawFitted(`${cityLabel} • ${formatNumber(dateLabel)}`, W / 2, 340, safeW, 23, 700, fontSans);
+
+      drawBox(72, 382, W - 144, 240);
+      ctx.fillStyle = pal.accent;
+      drawFitted(
+        `🧘 ${formatNumber(sessionMinutes)} ${L('ମିନିଟ୍ ଧ୍ୟାନ ସାଧନା ସମ୍ପୂର୍ଣ୍ଣ!', 'मिनट ध्यान साधना पूर्ण!', 'Minutes Dhyana Completed!')}`,
+        W / 2,
+        462,
+        safeW,
+        39,
+        900,
+        fontSerif
+      );
+      ctx.fillStyle = '#e2e8f0';
+      drawFitted(
+        `${L('ମୋଟ ଧ୍ୟାନ:', 'कुल ध्यान:', 'Total Minutes:')} ${formatNumber(totalMinutes)}   •   🔥 ${formatNumber(streakDays)}/${formatNumber(sankalpaDays)} ${L('ଦିନ ସଂକଳ୍ପ', 'दिन संकल्प', 'Day Goal')}`,
+        W / 2,
+        526,
+        safeW,
+        25,
+        800,
+        fontSans
+      );
+      ctx.fillStyle = '#a7f3d0';
+      drawFitted(`${tithiLabel}   •   ${nakshatraLabel}`, W / 2, 578, safeW, 22, 700, fontSans);
+
+      drawBox(72, 650, W - 144, 390, pal.cardStroke, 'rgba(8, 12, 26, 0.72)');
+      ctx.fillStyle = '#fcd34d';
+      drawFitted(
+        L('🎧 ଆଜିର ନାଦ ଓ ସ୍ୱର ତରଙ୍ଗ', '🎧 आज का पावन नाद व स्वर तरंग', '🎧 SACRED FREQUENCY RESONATED'),
+        W / 2,
+        718,
+        safeW,
+        25,
+        800,
+        fontSans
+      );
+      ctx.fillStyle = '#ffffff';
+      drawFitted(soundLabel, W / 2, 796, safeW, 38, 800, fontSerif);
+      ctx.fillStyle = '#cbd5e1';
+      drawFitted(
+        L(
+          'ଶାନ୍ତ ଶ୍ୱାସ, ସ୍ଥିର ମନ ଏବଂ ଆନ୍ତରିକ ପ୍ରଶାନ୍ତିର ଆଶୀର୍ବାଦ ସବୁ ଘରେ ବ୍ୟାପ୍ତ ହେଉ।',
+          'शांत श्वास, स्थिर चित्त और आंतरिक शांति का प्रकाश प्रत्येक घर में फैले।',
+          'May steady breath, calm clarity, and inner peace illuminate every home.'
+        ),
+        W / 2,
+        910,
+        safeW,
+        22,
+        600,
+        fontSans
+      );
+
+      drawBox(72, 1080, W - 144, 200);
+      const coW = 700;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = pal.accent;
+      drawFitted(
+        L('ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ଷ୍ଟୁଡିଓ ଓ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति ध्यान स्टूडियो व पंचांग', 'DivyaJyoti Dhyana Studio & Panchang'),
+        106,
+        1148,
+        coW,
+        32,
+        900,
+        fontSerif
+      );
+      ctx.fillStyle = '#e2e8f0';
+      drawFitted(
+        L('୧୦ ପ୍ରାଣାୟାମ • ଗଙ୍ଗା-ବର୍ଷା ନାଦ • ନବଗ୍ରହ ଧ୍ୟାନ • କୁଣ୍ଡଳୀ', '१० प्राणायाम • गंगा-वर्षा नाद • नवग्रह ध्यान • कुण्डली', '10 Pranayamas • Rain & Ganga Mixer • Graha-Shanti Sound Rx'),
+        106,
+        1194,
+        coW,
+        22,
+        700,
+        fontSans
+      );
+      ctx.fillStyle = '#6ee7b7';
+      drawFitted(
+        L('ମାଗଣା ଆପ୍ ପାଇଁ QR ସ୍କାନ୍ କରନ୍ତୁ ->', 'निःशुल्क ऐप हेतु QR स्कैन करें ->', 'Scan QR on right for the FREE App ->'),
+        106,
+        1238,
+        coW,
+        21,
+        800,
+        fontSans
+      );
+
+      const qr = generateQrMatrix(PLAY_STORE_URL);
+      const qrN = qr.length || 1;
+      const qrBoxSize = 148;
+      const qx = W - 72 - qrBoxSize - 26;
+      const qy = 1106;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(qx, qy, qrBoxSize, qrBoxSize, 14);
+      ctx.fill();
+      const pad = 10;
+      const cell = (qrBoxSize - pad * 2) / qrN;
+      ctx.fillStyle = '#090d16';
+      for (let r = 0; r < qrN; r++) {
+        for (let c = 0; c < qrN; c++) {
+          if (qr[r][c]) {
+            ctx.fillRect(qx + pad + c * cell, qy + pad + r * cell, Math.ceil(cell), Math.ceil(cell));
+          }
+        }
+      }
+
+      if (!cancelled) setDataUrl(canvas.toDataURL('image/png'));
+    };
+
+    void renderCard();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, theme, practiceTitle, soundLabel, sessionMinutes, totalMinutes, streakDays, sankalpaDays, cityLabel, tithiLabel, nakshatraLabel, dateLabel, language]);
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open || typeof document === 'undefined') return null;
+
+  const handleDownload = () => {
+    if (!dataUrl) return;
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `DivyaJyoti_Dhyana_Card_${dateLabel}.png`;
+    a.click();
+  };
+
+  const handleWhatsAppShare = async () => {
+    setBusy(true);
+    try {
+      const caption = `${L('🧘 ଆଜିର ଧ୍ୟାନ ସାଧନା ସମ୍ପୂର୍ଣ୍ଣ ହେଲା:', '🧘 आज की ध्यान साधना पूर्ण हुई:', '🧘 Completed Today’s Sacred Dhyana:')} *${practiceTitle}* (${formatNumber(sessionMinutes)} min • 🔥 ${formatNumber(streakDays)}d) — ${cityLabel}\n📲 DivyaJyoti App: ${PLAY_STORE_URL}`;
+      if (dataUrl && navigator.share && typeof File === 'function') {
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], `DivyaJyoti_Dhyana_Card_${dateLabel}.png`, { type: 'image/png' });
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: practiceTitle, text: caption, files: [file] });
+          setBusy(false);
+          return;
+        }
+      }
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(caption)}`, '_blank', 'noopener,noreferrer');
+    } catch {
+      /* cancelled */
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      style={{ zIndex: 10025 }}
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[10025] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+    >
+      <div className="w-full max-w-lg rounded-3xl bg-slate-950 border border-amber-400/40 p-4 sm:p-5 shadow-2xl space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-amber-300 font-black text-sm">
+            <Sparkles className="w-4 h-4" />
+            <span>{L('ଧ୍ୟାନ ସାଧନା ସେୟାର୍ କାର୍ଡ', 'ध्यान साधना शेयर कार्ड', 'Sadhana WhatsApp Status Card')}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-xl bg-white/10 text-slate-300 hover:bg-rose-500/30 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 justify-center">
+          {(Object.keys(CARD_THEMES) as ViralDhyanaTheme[]).map(tk => (
+            <button
+              key={tk}
+              type="button"
+              onClick={() => setTheme(tk)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${
+                theme === tk
+                  ? 'border-amber-300 bg-amber-400/20 text-amber-100'
+                  : 'border-white/15 bg-white/5 text-slate-300'
+              }`}
+            >
+              <span className={`w-2.5 h-2.5 rounded-full bg-gradient-to-br ${CARD_THEMES[tk].swatch}`} />
+              <span>{CARD_THEMES[tk].label[language]}</span>
+            </button>
+          ))}
+        </div>
+
+        {dataUrl ? (
+          <img
+            src={dataUrl}
+            alt={practiceTitle}
+            className="w-full max-h-[55vh] object-contain rounded-2xl border border-amber-400/30 bg-black"
+          />
+        ) : (
+          <div className="h-64 rounded-2xl bg-slate-900/70 grid place-items-center text-xs text-slate-400">
+            {L('କାର୍ଡ ପ୍ରସ୍ତୁତ ହେଉଛି...', 'कार्ड तैयार हो रहा है...', 'Rendering Sacred Card...')}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            disabled={!dataUrl}
+            onClick={handleDownload}
+            className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>{L('PNG ସେଭ୍', 'PNG सेव', 'Save Status PNG')}</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy || !dataUrl}
+            onClick={() => void handleWhatsAppShare()}
+            className="py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>WhatsApp</span>
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+};

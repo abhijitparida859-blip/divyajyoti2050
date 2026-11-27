@@ -10,7 +10,8 @@ import {
   EARTH_INTERIOR_LAYERS,
   ATMOSPHERE_LAYERS
 } from '../components/3d/GoogleEarthGlobeExplorer';
-import { NASA_SOLAR_PHYSICS } from '../components/3d/nasaPhysicsData';
+import { NASA_SOLAR_PHYSICS, computeHeliocentricState } from '../components/3d/nasaPhysicsData';
+import { computeLambdaCdmDistance } from '../components/3d/LiveBigBangSimulator';
 import { CosmosView } from '../components/cosmos/CosmosView';
 import orTranslations from '../localization/or.json';
 import hiTranslations from '../localization/hi.json';
@@ -116,7 +117,7 @@ describe('Brahmanda Darshan 3D (Cosmos & Earth) Feature Regression Suite', () =>
     );
     expect(html).toContain('ବ୍ରହ୍ମାଣ୍ଡ ଦର୍ଶନ ୩D');
     expect(html).toContain('ସୌରମଣ୍ଡଳ');
-    expect(html).toContain('ଗୁଗୁଲ୍ ଆର୍ଥ୍');
+    expect(html).toContain('୩D ଗ୍ଲୋବ୍ ଏକ୍ସପ୍ଲୋରର୍');
   });
 
   it('renders CosmosView in Hindi without crashing and displays updated Brahmanda title', () => {
@@ -129,7 +130,7 @@ describe('Brahmanda Darshan 3D (Cosmos & Earth) Feature Regression Suite', () =>
     );
     expect(html).toContain('ब्रह्माण्ड दर्शन 3D');
     expect(html).toContain('सौर मंडल');
-    expect(html).toContain('गूगल अर्थ');
+    expect(html).toContain('3D ग्लोब एक्सप्लोरर');
   });
 
   it('renders CosmosView in English without crashing and displays updated Brahmanda title', () => {
@@ -142,7 +143,44 @@ describe('Brahmanda Darshan 3D (Cosmos & Earth) Feature Regression Suite', () =>
     );
     expect(html).toContain('Brahmanda 3D');
     expect(html).toContain('Solar System');
-    expect(html).toContain('Google Earth');
+    expect(html).toContain('3D Globe Explorer');
+  });
+
+  it('computes accurate NASA JPL J2000 heliocentric states including Prithvi perihelion/aphelion and outer ice giants', () => {
+    const perihelion = computeHeliocentricState('Prithvi', new Date('2000-01-03T00:00:00Z'));
+    const aphelion = computeHeliocentricState('Prithvi', new Date('2000-07-04T00:00:00Z'));
+    expect(perihelion).not.toBeNull();
+    expect(aphelion).not.toBeNull();
+    expect(perihelion!.radiusAU).toBeLessThan(aphelion!.radiusAU);
+    expect(perihelion!.radiusAU).toBeGreaterThan(0.98);
+    expect(perihelion!.radiusAU).toBeLessThan(0.99);
+    expect(aphelion!.radiusAU).toBeGreaterThan(1.01);
+    expect(aphelion!.radiusAU).toBeLessThan(1.02);
+
+    const aruna = computeHeliocentricState('Aruna', new Date('2025-01-01T00:00:00Z'));
+    const varuna = computeHeliocentricState('Varuna', new Date('2025-01-01T00:00:00Z'));
+    expect(aruna).not.toBeNull();
+    expect(varuna).not.toBeNull();
+    expect(aruna!.radiusAU).toBeGreaterThan(18.0);
+    expect(aruna!.radiusAU).toBeLessThan(20.5);
+    expect(aruna!.longitudeDeg).toBeGreaterThanOrEqual(0);
+    expect(aruna!.longitudeDeg).toBeLessThan(360);
+    expect(varuna!.radiusAU).toBeGreaterThan(29.5);
+    expect(varuna!.radiusAU).toBeLessThan(30.5);
+    expect(varuna!.speedKmS).toBeGreaterThan(5.0);
+    expect(varuna!.speedKmS).toBeLessThan(6.0);
+  });
+
+  it('integrates flat FLRW Lambda-CDM comoving distance and lookback time accurately across redshift z=0..1090', () => {
+    const zero = computeLambdaCdmDistance(0, 67.4, 0.315, 0.685);
+    expect(zero.comovingMpc).toBe(0);
+    expect(zero.lookbackGyr).toBe(0);
+
+    const cmb = computeLambdaCdmDistance(1090, 67.4, 0.315, 0.685);
+    expect(cmb.comovingMpc).toBeGreaterThan(13500);
+    expect(cmb.comovingMpc).toBeLessThan(14200);
+    expect(cmb.lookbackGyr).toBeGreaterThan(13.7);
+    expect(cmb.lookbackGyr).toBeLessThan(13.85);
   });
 });
 

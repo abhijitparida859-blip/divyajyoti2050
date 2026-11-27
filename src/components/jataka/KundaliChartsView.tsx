@@ -3,24 +3,57 @@ import { useI18n } from '../../localization/i18n';
 import { BirthChartData, PlanetName } from '../../types/jataka';
 import { calculateYearlyForecast } from '../../core/jataka/yearly_forecast_engine';
 
-interface Props { chartData: BirthChartData; printMode?: boolean; }
+interface Props { chartData: BirthChartData; printMode?: boolean; subset?: 'all' | 'part1' | 'part2'; }
 
 const PLANETS: PlanetName[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'];
-const PS: Record<string, string> = { Surya: 'सू', Chandra: 'च', Mangala: 'म', Budha: 'बु', Guru: 'गु', Shukra: 'श', Shani: 'श' };
+const PS_LOCAL: Record<'en' | 'hi' | 'or', Record<string, string>> = {
+  en: { Surya: 'Su', Chandra: 'Mo', Mangala: 'Ma', Budha: 'Me', Guru: 'Ju', Shukra: 'Ve', Shani: 'Sa' },
+  hi: { Surya: 'सू', Chandra: 'चं', Mangala: 'मं', Budha: 'बु', Guru: 'गु', Shukra: 'शु', Shani: 'श' },
+  or: { Surya: 'ସୂ', Chandra: 'ଚ', Mangala: 'ମ', Budha: 'ବୁ', Guru: 'ଗୁ', Shukra: 'ଶୁ', Shani: 'ଶ' },
+};
 const RATING_COLOR: Record<string, string> = { Excellent: '#15803d', Good: '#65a30d', Average: '#ca8a04', Caution: '#ea580c', Avoid: '#b91c1c' };
-const RATING_HI: Record<string, string> = { Excellent: 'उत्तम', Good: 'शुभ', Average: 'मध्यम', Caution: 'सावधान', Avoid: 'टालें' };
+const RATING_LOCAL: Record<'en' | 'hi' | 'or', Record<string, string>> = {
+  en: { Excellent: 'Excellent', Good: 'Good', Average: 'Average', Caution: 'Caution', Avoid: 'Avoid' },
+  hi: { Excellent: 'उत्तम', Good: 'शुभ', Average: 'मध्यम', Caution: 'सावधान', Avoid: 'टालें' },
+  or: { Excellent: 'ଉତ୍ତମ', Good: 'ଶୁଭ', Average: 'ମଧ୍ୟମ', Caution: 'ସତର୍କ', Avoid: 'ବର୍ଜନ' },
+};
+const MONTH_SHORT: Record<'en' | 'hi' | 'or', string[]> = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  hi: ['जन', 'फर', 'मार', 'अप्र', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्ट', 'नव', 'दिस'],
+  or: ['ଜାନୁ', 'ଫେବୃ', 'ମାର୍ଚ୍ଚ', 'ଏପ୍ରି', 'ମେ', 'ଜୁନ', 'ଜୁଲା', 'ଅଗ', 'ସେପ୍ଟେ', 'ଅକ୍ଟୋ', 'ନଭେ', 'ଡିସେ'],
+};
+
+const GRADE_LOCAL: Record<'en' | 'hi' | 'or', Record<string, string>> = {
+  en: { Purna: 'Purna', Uttama: 'Uttama', Madhyama: 'Madhyama', Heena: 'Heena' },
+  hi: { Purna: 'पूर्ण', Uttama: 'उत्तम', Madhyama: 'मध्यम', Heena: 'हीन' },
+  or: { Purna: 'ପୂର୍ଣ୍ଣ', Uttama: 'ଉତ୍ତମ', Madhyama: 'ମଧ୍ୟମ', Heena: 'ହୀନ' },
+};
 
 /** Pure-SVG chart gallery — renders identically on screen and in print. */
-export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = false }) => {
+export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = false, subset = 'all' }) => {
+  const showPart1 = subset !== 'part2';
+  const showPart2 = subset !== 'part1';
   const { language, formatNumber } = useI18n();
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const PS = PS_LOCAL[language];
   const year = useMemo(
     () => calculateYearlyForecast(
       chartData.planets.Chandra.signIndex,
       chartData.planets.Chandra.nakshatraIndex - 1,
       chartData.dashas as any[],
       new Date(),
+      chartData.latitude,
+      chartData.longitude,
+      chartData.timezone,
     ),
-    [chartData],
+    [
+      chartData.planets.Chandra.signIndex,
+      chartData.planets.Chandra.nakshatraIndex,
+      chartData.dashas,
+      chartData.latitude,
+      chartData.longitude,
+      chartData.timezone,
+    ],
   );
 
   const ink = printMode ? '#78350f' : '#f8fafc';
@@ -33,12 +66,16 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
 
   const shadbalaRows = PLANETS.map((p) => ({
     p,
-    pct: Math.min(100, Math.round(chartData.shadbala.planets[p].strengthPercentage)),
+    pct: Math.round(chartData.shadbala.planets[p].strengthPercentage),
     rupas: Math.round(chartData.shadbala.planets[p].totalRupas * 100) / 100,
     rank: chartData.shadbala.planets[p].rank,
   })).sort((a, b) => a.rank - b.rank);
 
-  const sav = chartData.ashtakavarga.sarvashtakavarga;
+  // Align SAV bindus to House 1..12 starting from Native's Ascendant Sign
+  const savByHouse = chartData.houses.map((h) => ({
+    houseNumber: h.houseNumber,
+    bindus: chartData.ashtakavarga.sarvashtakavarga[h.signIndex] ?? 0,
+  }));
 
   const vimRows = PLANETS.map((p) => ({
     p,
@@ -80,27 +117,42 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
   return (
     <div className={printMode ? 'book-charts-grid' : 'grid grid-cols-1 xl:grid-cols-2 gap-4'}>
 
+      {showPart1 && (<>
       {/* ===== 1. SHADBALA BAR CHART ===== */}
       <div className={boxCls}>
-        <div className={titleCls}>षड्बल ग्राफ — Planetary Strength</div>
-        <div className={subCls}>Strength % vs required rupas • rank 1 = strongest</div>
-        <svg viewBox="0 0 340 200" className="w-full h-auto">
-          {[0, 25, 50, 75, 100].map((g) => (
-            <g key={g}>
-              <line x1={42} y1={16 + g * 1.7} x2={330} y2={16 + g * 1.7} stroke={grid} />
-              <text x={38} y={20 + g * 1.7} fontSize="8" fill={axis} textAnchor="end">{g}</text>
-            </g>
-          ))}
+        <div className={titleCls}>{L('ଷଡ଼ବଳ ଗ୍ରାଫ୍ — ଗ୍ରହ ଶକ୍ତି', 'षड्बल ग्राफ — ग्रह शक्ति', 'Shadbala Graph — Planetary Strength')}</div>
+        <div className={subCls}>{L('ଆବଶ୍ୟକ ରୂପ ତୁଳନାରେ ଶକ୍ତି % • ମାନ୍ୟତା ୧ = ସର୍ବବଳବାନ', 'आवश्यक रूप तुलना में शक्ति % • रैंक १ = सर्वाधिक बली', 'Strength % vs required rupas • Rank 1 = strongest')}</div>
+        <svg viewBox="0 0 340 205" className="w-full h-auto">
+          {[0, 25, 50, 75, 100].map((g) => {
+            const x = 42 + (g / 100) * 238;
+            return (
+              <g key={g}>
+                <line x1={x} y1={12} x2={x} y2={182} stroke={grid} strokeDasharray={g === 0 ? undefined : '2 2'} />
+                <text x={x} y={195} fontSize="7.5" fill={axis} textAnchor="middle">{formatNumber(g)}%</text>
+              </g>
+            );
+          })}
           {shadbalaRows.map((r, i) => {
-            const y = 16 + i * 25;
-            const w = Math.max(2, (r.pct / 100) * 280);
+            const y = 14 + i * 24;
+            const cappedPct = Math.max(0, Math.min(100, r.pct));
+            const w = Math.max(3, (cappedPct / 100) * 238);
+            const labelInside = w >= 42;
             return (
               <g key={r.p}>
-                <text x={38} y={y + 13} fontSize="9" fill={ink} fontWeight="700" textAnchor="end">{PS[r.p]}</text>
-                <rect x={42} y={y} width={280} height={17} fill={printMode ? '#fafaf9' : '#0f172a'} stroke={grid} />
-                <rect x={42} y={y} width={w} height={17} fill={barCol(r.pct)} opacity="0.88" rx="2" />
-                <text x={46 + Math.min(w, 232)} y={y + 12} fontSize="8" fill="#ffffff" fontWeight="700">{r.pct}%</text>
-                <text x={330} y={y + 12} fontSize="7" fill={axis} textAnchor="end">#{r.rank} • {formatNumber(r.rupas)}Ṛ</text>
+                <text x={36} y={y + 12} fontSize="9" fill={ink} fontWeight="700" textAnchor="end">{PS[r.p]}</text>
+                <rect x={42} y={y} width={238} height={17} fill={printMode ? '#f5f5f4' : '#0f172a'} stroke={grid} rx="2" />
+                <rect x={42} y={y} width={w} height={17} fill={barCol(r.pct)} opacity="0.9" rx="2" />
+                <text
+                  x={labelInside ? 42 + w - 4 : 42 + w + 4}
+                  y={y + 11.5}
+                  fontSize="8"
+                  fill={labelInside ? '#ffffff' : ink}
+                  fontWeight="800"
+                  textAnchor={labelInside ? 'end' : 'start'}
+                >
+                  {formatNumber(r.pct)}%
+                </text>
+                <text x={336} y={y + 11.5} fontSize="7.5" fill={axis} textAnchor="end">#{formatNumber(r.rank)} • {formatNumber(r.rupas)}</text>
               </g>
             );
           })}
@@ -108,54 +160,66 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
       </div>
       {/* ===== 2. SAV COLUMN CHART ===== */}
       <div className={boxCls}>
-        <div className={titleCls}>सर्वाष्टकवर्ग ग्राफ — House Bindus</div>
-        <div className={subCls}>12-house bindu columns • total 337 • green ≥30 • red ≤24</div>
+        <div className={titleCls}>{L('ସର୍ବାଷ୍ଟକବର୍ଗ ଗ୍ରାଫ୍ — ଭାବ ବିନ୍ଦୁ', 'सर्वाष्टकवर्ग ग्राफ — भाव बिंदु', 'Sarvashtakavarga Graph — House Bindus')}</div>
+        <div className={subCls}>{L('୧୨-ଭାବ ବିନ୍ଦୁ ସ୍ତମ୍ଭ • ମୋଟ ୩୩୭ • ସବୁଜ ≥୩୦ • ଲାଲ ≤୨୪', '१२-भाव बिंदु स्तंभ • कुल ३३७ • हरा ≥३० • लाल ≤२४', '12-house bindu columns • total 337 • green ≥30 • red ≤24')}</div>
         <svg viewBox="0 0 340 210" className="w-full h-auto">
           {[0, 25, 50].map((g) => {
             const y = 175 - (g / 50) * 155;
             return <g key={g}>
               <line x1={30} y1={y} x2={335} y2={y} stroke={grid} />
-              <text x={26} y={y + 3} fontSize="8" fill={axis} textAnchor="end">{g}</text>
+              <text x={26} y={y + 3} fontSize="8" fill={axis} textAnchor="end">{formatNumber(g)}</text>
             </g>;
           })}
           <line x1={30} y1={175} x2={335} y2={175} stroke={axis} strokeWidth="1.5" />
-          {sav.map((v, i) => {
+          {savByHouse.map((item, i) => {
+            const v = item.bindus;
             const x = 34 + i * 25;
             const h = Math.max(2, (v / 50) * 155);
             const col = v >= 30 ? '#15803d' : v >= 25 ? '#65a30d' : '#b91c1c';
             return (
-              <g key={i}>
-                <rect x={x} y={175 - h} width={19} height={h} fill={col} opacity="0.85" rx="2" />
-                <text x={x + 9.5} y={171 - h} fontSize="8.5" fill={ink} fontWeight="800" textAnchor="middle">{v}</text>
-                <text x={x + 9.5} y={186} fontSize="8" fill={axis} textAnchor="middle">{i + 1}</text>
+              <g key={item.houseNumber}>
+                <rect x={x} y={175 - h} width={19} height={h} fill={col} opacity="0.88" rx="2" />
+                <text x={x + 9.5} y={171 - h} fontSize="8.5" fill={ink} fontWeight="800" textAnchor="middle">{formatNumber(v)}</text>
+                <text x={x + 9.5} y={186} fontSize="8" fill={axis} textAnchor="middle">{formatNumber(item.houseNumber)}</text>
               </g>
             );
           })}
-          <text x={182} y={201} fontSize="8" fill={axis} textAnchor="middle">भाव / House →</text>
+          <text x={182} y={201} fontSize="8" fill={axis} textAnchor="middle">{L('ଭାବ (୧–୧୨)', 'भाव (१–१२)', 'House (1–12)')}</text>
         </svg>
       </div>
 
       {/* ===== 3. VIMSHOPAK BAR CHART ===== */}
       <div className={boxCls}>
-        <div className={titleCls}>विंशोपक बल ग्राफ — Composite Strength</div>
-        <div className={subCls}>Out of 20 rupas • sorted highest first</div>
+        <div className={titleCls}>{L('ବିଂଶୋପକ ବଳ ଗ୍ରାଫ୍ — ସଂଯୁକ୍ତ ଶକ୍ତି', 'विंशोपक बल ग्राफ — संयुक्त शक्ति', 'Vimsopaka Graph — Composite Strength')}</div>
+        <div className={subCls}>{L('୨୦ ବିନ୍ଦୁ ମଧ୍ୟରୁ • ଉଚ୍ଚତମ ପ୍ରଥମ', '२० में से अंक • उच्चतम प्रथम', 'Out of 20 rupas • sorted highest first')}</div>
         <svg viewBox="0 0 340 190" className="w-full h-auto">
           {[0, 5, 10, 15, 20].map((g) => {
-            const x = 42 + (g / 20) * 280;
+            const x = 42 + (g / 20) * 238;
             return <g key={g}>
-              <line x1={x} y1={12} x2={x} y2={158} stroke={grid} />
-              <text x={x} y={168} fontSize="8" fill={axis} textAnchor="middle">{g}</text>
+              <line x1={x} y1={12} x2={x} y2={162} stroke={grid} strokeDasharray={g === 0 ? undefined : '2 2'} />
+              <text x={x} y={174} fontSize="8" fill={axis} textAnchor="middle">{formatNumber(g)}</text>
             </g>;
           })}
           {vimRows.map((r, i) => {
             const y = 12 + i * 21;
-            const w = Math.max(2, (r.score / 20) * 280);
+            const w = Math.max(3, (r.score / 20) * 238);
+            const labelInside = w >= 36;
             return (
               <g key={r.p}>
-                <text x={38} y={y + 12} fontSize="8.5" fill={ink} fontWeight="700" textAnchor="end">{PS[r.p]}</text>
-                <rect x={42} y={y} width={w} height={16} fill={gradeCol(r.grade)} opacity="0.85" rx="2" />
-                <text x={46 + Math.min(w, 250)} y={y + 12} fontSize="8" fill="#ffffff" fontWeight="700">{r.score}</text>
-                <text x={330} y={y + 12} fontSize="7" fill={axis} textAnchor="end">{r.grade}</text>
+                <text x={36} y={y + 12} fontSize="8.5" fill={ink} fontWeight="700" textAnchor="end">{PS[r.p]}</text>
+                <rect x={42} y={y} width={238} height={16} fill={printMode ? '#f5f5f4' : '#0f172a'} stroke={grid} rx="2" />
+                <rect x={42} y={y} width={w} height={16} fill={gradeCol(r.grade)} opacity="0.88" rx="2" />
+                <text
+                  x={labelInside ? 42 + w - 4 : 42 + w + 4}
+                  y={y + 11.5}
+                  fontSize="8"
+                  fill={labelInside ? '#ffffff' : ink}
+                  fontWeight="800"
+                  textAnchor={labelInside ? 'end' : 'start'}
+                >
+                  {formatNumber(r.score)}
+                </text>
+                <text x={336} y={y + 11.5} fontSize="7.5" fill={axis} textAnchor="end">{GRADE_LOCAL[language][r.grade] ?? r.grade}</text>
               </g>
             );
           })}
@@ -163,8 +227,8 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
       </div>
       {/* ===== 4. 365-DAY SCORE LINE CHART ===== */}
       <div className={boxCls}>
-        <div className={titleCls}>३६५-दिन स्कोर रेखा — Yearly Trend</div>
-        <div className={subCls}>Daily luck score 0-100 from today • ● best days • ● tough days</div>
+        <div className={titleCls}>{L('୩୬୫-ଦିନ ସ୍କୋର ରେଖା — ବାର୍ଷିକ ଧାରା', '३६५-दिन स्कोर रेखा — वार्षिक प्रवृत्ति', '365-Day Score Trend — Yearly Forecast')}</div>
+        <div className={subCls}>{L('ଆଜିଠାରୁ ଦୈନିକ ଶୁଭ ସ୍କୋର ୦–୧୦୦ • ● ଶ୍ରେଷ୍ଠ • ● ସତର୍କ', 'दैनिक स्कोर ०–१०० • ● श्रेष्ठ दिवस • ● कठिन दिवस', 'Daily auspicious score 0-100 • ● best • ● tough')}</div>
         <svg viewBox="0 0 340 190" className="w-full h-auto">
           <rect x={30} y={12} width={305} height={41} fill="#15803d" opacity="0.10" />
           <rect x={30} y={53} width={305} height={41} fill="#65a30d" opacity="0.08" />
@@ -173,7 +237,7 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
             const y = 156 - (g / 100) * 144;
             return <g key={g}>
               <line x1={30} y1={y} x2={335} y2={y} stroke={grid} strokeWidth="0.8" />
-              <text x={26} y={y + 3} fontSize="8" fill={axis} textAnchor="end">{g}</text>
+              <text x={26} y={y + 3} fontSize="8" fill={axis} textAnchor="end">{formatNumber(g)}</text>
             </g>;
           })}
           <polyline
@@ -186,33 +250,38 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
           {year.toughDays.slice(0, 4).map((d) => (
             <circle key={`t${d.dateStr}`} cx={30 + ((d.dayIndex - 1) / Math.max(1, scores.length - 1)) * 305} cy={156 - (d.score / 100) * 144} r="2.6" fill="#b91c1c" />
           ))}
-          <text x={182} y={184} fontSize="8" fill={axis} textAnchor="middle">● श्रेष्ठ दिवस / Best days • ● कठिन दिवस / Tough days</text>
+          <text x={182} y={184} fontSize="8" fill={axis} textAnchor="middle">{L('● ଶ୍ରେଷ୍ଠ ଦିବସ • ● କଠିନ ଦିବସ', '● श्रेष्ठ दिवस • ● कठिन दिवस', '● Best days • ● Tough days')}</text>
         </svg>
       </div>
+      </>)}
 
+      {showPart2 && (<>
       {/* ===== 5. MONTHLY AVG BAR CHART ===== */}
       <div className={boxCls}>
-        <div className={titleCls}>मासिक औसत स्कोर — Monthly Average</div>
-        <div className={subCls}>Average daily score for each of the 12 months</div>
+        <div className={titleCls}>{L('ମାସିକ ହାରାହାରି ସ୍କୋର', 'मासिक औसत स्कोर', 'Monthly Average Score')}</div>
+        <div className={subCls}>{L('୧୨ ମାସର ହାରାହାରି ଦୈନିକ ସ୍କୋର', 'सभी १२ महीनों का औसत दैनिक स्कोर', 'Average daily score across all 12 months')}</div>
         <svg viewBox="0 0 340 180" className="w-full h-auto">
           <line x1={30} y1={150} x2={335} y2={150} stroke={axis} strokeWidth="1.5" />
           {[50, 100].map((g) => {
             const y = 150 - (g / 100) * 138;
             return <g key={g}>
               <line x1={30} y1={y} x2={335} y2={y} stroke={grid} />
-              <text x={26} y={y + 3} fontSize="8" fill={axis} textAnchor="end">{g}</text>
+              <text x={26} y={y + 3} fontSize="8" fill={axis} textAnchor="end">{formatNumber(g)}</text>
             </g>;
           })}
           {monthAvg.map((m, i) => {
-            const x = 34 + i * 25;
+            const pitch = Math.min(25, Math.floor(302 / Math.max(1, monthAvg.length)));
+            const barW = Math.max(12, pitch - 5);
+            const x = 34 + i * pitch;
             const h = Math.max(2, (m.avg / 100) * 138);
             const col = m.avg >= 78 ? '#15803d' : m.avg >= 62 ? '#65a30d' : m.avg >= 45 ? '#ca8a04' : m.avg >= 30 ? '#ea580c' : '#b91c1c';
-            const lbl = ['जन', 'फर', 'मा', 'अ', 'मा', 'जू', 'जु', 'अ', 'सि', 'अ', 'न', 'द'][i] ?? String(i + 1);
+            const calMonthIdx = Math.max(0, Math.min(11, (parseInt(m.month.slice(5, 7), 10) || (i + 1)) - 1));
+            const lbl = MONTH_SHORT[language][calMonthIdx] ?? formatNumber(calMonthIdx + 1);
             return (
               <g key={m.month}>
-                <rect x={x} y={150 - h} width={19} height={h} fill={col} opacity="0.85" rx="2" />
-                <text x={x + 9.5} y={146 - h} fontSize="8" fill={ink} fontWeight="700" textAnchor="middle">{m.avg}</text>
-                <text x={x + 9.5} y={161} fontSize="7" fill={axis} textAnchor="middle">{lbl}</text>
+                <rect x={x} y={150 - h} width={barW} height={h} fill={col} opacity="0.88" rx="2" />
+                <text x={x + barW / 2} y={146 - h} fontSize="7.5" fill={ink} fontWeight="700" textAnchor="middle">{formatNumber(m.avg)}</text>
+                <text x={x + barW / 2} y={162} fontSize="6.5" fill={axis} textAnchor="middle">{lbl}</text>
               </g>
             );
           })}
@@ -220,9 +289,9 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
       </div>
       {/* ===== 6. LIFE DOMAIN RADAR ===== */}
       <div className={boxCls}>
-        <div className={titleCls}>जीवन क्षेत्र रडार — Life Domain Radar</div>
-        <div className={subCls}>{formatNumber(domains.length)} domains rated 1-5★ from natal chart lords</div>
-        <svg viewBox="0 0 200 210" className="w-full h-auto max-h-[260px]">
+        <div className={titleCls}>{L('ଜୀବନ କ୍ଷେତ୍ର ରଡାର୍', 'जीवन क्षेत्र रडार', 'Life Domain Radar')}</div>
+        <div className={subCls}>{L(`${formatNumber(domains.length)}ଟି କ୍ଷେତ୍ର (୧–୫★ ରେଟିଂ)`, `${formatNumber(domains.length)} क्षेत्र (१–५★ रेटिंग)`, `${domains.length} domains rated 1-5★ from natal chart lords`)}</div>
+        <svg viewBox="-65 0 330 212" className="w-full h-auto max-h-[260px]">
           {[1, 2, 3, 4, 5].map((lv) => {
             const R = (lv / 5) * 68;
             const pts = radarPts.map((p) => `${p.cx + R * Math.cos(p.ang)},${p.cy + R * Math.sin(p.ang)}`).join(' ');
@@ -232,24 +301,27 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
             <line key={`a${p.d.domainId}`} x1={p.cx} y1={p.cy} x2={p.cx + p.R * Math.cos(p.ang)} y2={p.cy + p.R * Math.sin(p.ang)} stroke={grid} strokeWidth="0.8" />
           ))}
           <polygon points={radarPts.map((p) => `${p.x},${p.y}`).join(' ')} fill={gold} fillOpacity="0.3" stroke={gold} strokeWidth="2" />
-          {radarPts.map((p) => (
-            <g key={`p${p.d.domainId}`}>
-              <circle cx={p.x} cy={p.y} r="3" fill={gold} />
-              <text
-                x={p.cx + 84 * Math.cos(p.ang)} y={p.cy + 84 * Math.sin(p.ang)}
-                fontSize="7.5" fill={ink} fontWeight="700"
-                textAnchor={Math.abs(Math.cos(p.ang)) < 0.3 ? 'middle' : Math.cos(p.ang) > 0 ? 'start' : 'end'}
-                dominantBaseline="middle"
-              >{p.d.title[language]} {p.d.rating}★</text>
-            </g>
-          ))}
+          {radarPts.map((p) => {
+            const shortTitle = p.d.title[language].split(/[,&]/)[0].trim();
+            return (
+              <g key={`p${p.d.domainId}`}>
+                <circle cx={p.x} cy={p.y} r="3" fill={gold} />
+                <text
+                  x={p.cx + 80 * Math.cos(p.ang)} y={p.cy + 80 * Math.sin(p.ang)}
+                  fontSize="7.5" fill={ink} fontWeight="700"
+                  textAnchor={Math.abs(Math.cos(p.ang)) < 0.3 ? 'middle' : Math.cos(p.ang) > 0 ? 'start' : 'end'}
+                  dominantBaseline="middle"
+                >{shortTitle} {formatNumber(p.d.rating)}★</text>
+              </g>
+            );
+          })}
         </svg>
       </div>
 
       {/* ===== 7. RATING DONUT ===== */}
       <div className={boxCls}>
-        <div className={titleCls}>३६५-दिन रेटिंग वितरण — Rating Distribution</div>
-        <div className={subCls}>Days falling in each rating band out of {formatNumber(donutTotal)}</div>
+        <div className={titleCls}>{L('୩୬୫-ଦିନ ଶୁଭାଶୁଭ ବିଭାଜନ', '३६५-दिन रेटिंग वितरण', '365-Day Rating Distribution')}</div>
+        <div className={subCls}>{L(`${formatNumber(donutTotal)} ଦିନର ବର୍ଗୀକରଣ`, `कुल ${formatNumber(donutTotal)} दिनों का वितरण`, `Days falling in each rating band out of ${donutTotal}`)}</div>
         <svg viewBox="0 0 340 180" className="w-full h-auto">
           <g transform="translate(85,90)">
             {(() => {
@@ -273,21 +345,22 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
               });
             })()}
             <text x={0} y={-2} fontSize="13" fill={ink} fontWeight="900" textAnchor="middle">{formatNumber(donutTotal)}</text>
-            <text x={0} y={12} fontSize="8" fill={axis} textAnchor="middle">days</text>
+            <text x={0} y={12} fontSize="8" fill={axis} textAnchor="middle">{L('ଦିନ', 'दिन', 'days')}</text>
           </g>
           <g transform="translate(165,32)">
             {ratingCounts.map((rc, i) => (
               <g key={`l${rc.r}`} transform={`translate(0,${i * 24})`}>
                 <rect width="12" height="12" fill={RATING_COLOR[rc.r]} rx="2" />
                 <text x={18} y={10} fontSize="9" fill={ink} fontWeight="700">
-                  {language === 'hi' || language === 'or' ? RATING_HI[rc.r] : rc.r}
+                  {RATING_LOCAL[language][rc.r] ?? rc.r}
                 </text>
-                <text x={165} y={10} fontSize="9" fill={axis} textAnchor="end">{formatNumber(rc.v)} • {Math.round((rc.v / donutTotal) * 100)}%</text>
+                <text x={165} y={10} fontSize="9" fill={axis} textAnchor="end">{formatNumber(rc.v)} • {formatNumber(Math.round((rc.v / donutTotal) * 100))}%</text>
               </g>
             ))}
           </g>
         </svg>
       </div>
+      </>)}
     </div>
   );
 };

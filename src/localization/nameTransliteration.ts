@@ -27,6 +27,42 @@ const NAME_DICTIONARY: Record<string, { hi: string; or: string; enCanonical?: st
   kumari: { hi: 'कुमारी', or: 'କୁମାରୀ', enCanonical: 'Kumari' },
   dr: { hi: 'डॉ.', or: 'ଡା.', enCanonical: 'Dr.' },
 
+  // --- Geographic Directions & Common Indian Place Components ---
+  east: { hi: 'पूर्व', or: 'ପୂର୍ବ', enCanonical: 'East' },
+  west: { hi: 'पश्चिम', or: 'ପଶ୍ଚିମ', enCanonical: 'West' },
+  north: { hi: 'उत्तर', or: 'ଉତ୍ତର', enCanonical: 'North' },
+  south: { hi: 'दक्षिण', or: 'ଦକ୍ଷିଣ', enCanonical: 'South' },
+  central: { hi: 'मध्य', or: 'ମଧ୍ୟ', enCanonical: 'Central' },
+  upper: { hi: 'ऊपरी', or: 'ଉଚ୍ଚ', enCanonical: 'Upper' },
+  lower: { hi: 'निचला', or: 'ନିମ୍ନ', enCanonical: 'Lower' },
+  new: { hi: 'नया', or: 'ନୂଆ', enCanonical: 'New' },
+  old: { hi: 'पुराना', or: 'ପୁରୁଣା', enCanonical: 'Old' },
+  nagar: { hi: 'नगर', or: 'ନଗର', enCanonical: 'Nagar' },
+  garh: { hi: 'गढ़', or: 'ଗଡ଼', enCanonical: 'Garh' },
+  ganj: { hi: 'गंज', or: 'ଗଞ୍ଜ', enCanonical: 'Ganj' },
+  bazar: { hi: 'बाज़ार', or: 'ବଜାର', enCanonical: 'Bazar' },
+  bazaar: { hi: 'बाज़ार', or: 'ବଜାର', enCanonical: 'Bazaar' },
+  road: { hi: 'रोड', or: 'ରୋଡ୍', enCanonical: 'Road' },
+  colony: { hi: 'कॉलोनी', or: 'କଲୋନୀ', enCanonical: 'Colony' },
+  market: { hi: 'मार्केट', or: 'ମାର୍କେଟ୍', enCanonical: 'Market' },
+  station: { hi: 'स्टेशन', or: 'ଷ୍ଟେସନ', enCanonical: 'Station' },
+  cantt: { hi: 'कैंट', or: 'କ୍ୟାଣ୍ଟ୍', enCanonical: 'Cantt' },
+  fort: { hi: 'फोर्ट', or: 'ଫୋର୍ଟ୍', enCanonical: 'Fort' },
+  hill: { hi: 'हिल', or: 'ହିଲ୍', enCanonical: 'Hill' },
+  hills: { hi: 'हिल्स', or: 'ହିଲ୍ସ', enCanonical: 'Hills' },
+  valley: { hi: 'घाटी', or: 'ଉପତ୍ୟକା', enCanonical: 'Valley' },
+  island: { hi: 'द्वीप', or: 'ଦ୍ୱୀପ', enCanonical: 'Island' },
+  islands: { hi: 'द्वीप समूह', or: 'ଦ୍ୱୀପପୁଞ୍ଜ', enCanonical: 'Islands' },
+  district: { hi: 'ज़िला', or: 'ଜିଲ୍ଲା', enCanonical: 'District' },
+  town: { hi: 'टाउन', or: 'ଟାଉନ୍', enCanonical: 'Town' },
+  city: { hi: 'सिटी', or: 'ସିଟି', enCanonical: 'City' },
+  buxar: { hi: 'बक्सर', or: 'ବକ୍ସର', enCanonical: 'Buxar' },
+  khordha: { hi: 'खोर्धा', or: 'ଖୋର୍ଦ୍ଧା', enCanonical: 'Khordha' },
+  angul: { hi: 'अनुगुल', or: 'ଅନୁଗୋଳ', enCanonical: 'Angul' },
+  cuttack: { hi: 'कटक', or: 'କଟକ', enCanonical: 'Cuttack' },
+  rourkela: { hi: 'राउरकेला', or: 'ରାଉରକେଲା', enCanonical: 'Rourkela' },
+  chandigarh: { hi: 'चंडीगढ़', or: 'ଚଣ୍ଡିଗଡ଼', enCanonical: 'Chandigarh' },
+
   // --- Surnames (Odisha & Pan-India) ---
   parida: { hi: 'परिडा', or: 'ପରିଡ଼ା', enCanonical: 'Parida' },
   mohanty: { hi: 'मोहंती', or: 'ମହାନ୍ତି', enCanonical: 'Mohanty' },
@@ -57,6 +93,23 @@ const NAME_DICTIONARY: Record<string, { hi: string; or: string; enCanonical?: st
   swain: { hi: 'स्वांई', or: 'ସ୍ୱାଇଁ', enCanonical: 'Swain' },
   barik: { hi: 'बारिक', or: 'ବାରିକ', enCanonical: 'Barik' },
   biswal: { hi: 'बिश्वाल', or: 'ବିଶ୍ୱାଳ', enCanonical: 'Biswal' },
+  biswala: { hi: 'बिश्वाल', or: 'ବିଶ୍ୱାଳ', enCanonical: 'Biswala' },
+  prusty: { hi: 'पृष्टि', or: 'ପୃଷ୍ଟି', enCanonical: 'Prusty' },
+  sutar: { hi: 'सुतार', or: 'ସୁତାର', enCanonical: 'Sutar' },
+  puhan: { hi: 'पुहान', or: 'ପୁହାଣ', enCanonical: 'Puhan' },
+  kandi: { hi: 'कांडी', or: 'କାଣ୍ଡି', enCanonical: 'Kandi' },
+  bhoi: { hi: 'भोई', or: 'ଭୋଇ', enCanonical: 'Bhoi' },
+  nayaka: { hi: 'नायक', or: 'ନାୟକ', enCanonical: 'Nayaka' },
+  swapna: { hi: 'स्वप्ना', or: 'ସ୍ୱପ୍ନା', enCanonical: 'Swapna' },
+  swapnarani: { hi: 'स्वप्नारानी', or: 'ସ୍ୱପ୍ନାରାଣୀ', enCanonical: 'Swapnarani' },
+  abhijeet: { hi: 'अभिजीत', or: 'ଅଭିଜିତ୍', enCanonical: 'Abhijeet' },
+  subhasmita: { hi: 'शुभस्मिता', or: 'ଶୁଭସ୍ମିତା', enCanonical: 'Subhasmita' },
+  madhusmita: { hi: 'मधुस्मिता', or: 'ମଧୁସ୍ମିତା', enCanonical: 'Madhusmita' },
+  suchismita: { hi: 'शुचिस्मिता', or: 'ଶୁଚିସ୍ମିତା', enCanonical: 'Suchismita' },
+  sasmita: { hi: 'सस्मिता', or: 'ସସ୍ମିତା', enCanonical: 'Sasmita' },
+  jyotirmayee: { hi: 'ज्योतिर्मयी', or: 'ଜ୍ୟୋତିର୍ମୟୀ', enCanonical: 'Jyotirmayee' },
+  chinmaya: { hi: 'चिन्मय', or: 'ଚିନ୍ମୟ', enCanonical: 'Chinmaya' },
+  raghunathpur: { hi: 'रघुनाथपुर', or: 'ରଘୁନାଥପୁର', enCanonical: 'Raghunathpur' },
   majhi: { hi: 'माझी', or: 'ମାଝି', enCanonical: 'Majhi' },
   mallik: { hi: 'मल्लिक', or: 'ମଲ୍ଲିକ', enCanonical: 'Mallik' },
   malik: { hi: 'मलिक', or: 'ମଲିକ', enCanonical: 'Malik' },
@@ -351,6 +404,63 @@ const NAME_DICTIONARY: Record<string, { hi: string; or: string; enCanonical?: st
   gandhari: { hi: 'गांधारी', or: 'ଗାନ୍ଧାରୀ', enCanonical: 'Gandhari' },
   kunti: { hi: 'कुंती', or: 'କୁନ୍ତୀ', enCanonical: 'Kunti' },
   draupadi: { hi: 'द्रौपदी', or: 'ଦ୍ରୌପଦୀ', enCanonical: 'Draupadi' },
+
+  // --- Popular Pan-India Modern First Names & Surnames ---
+  rahul: { hi: 'राहुल', or: 'ରାହୁଲ', enCanonical: 'Rahul' },
+  rohit: { hi: 'रोहित', or: 'ରୋହିତ', enCanonical: 'Rohit' },
+  rohan: { hi: 'रोहन', or: 'ରୋହନ', enCanonical: 'Rohan' },
+  aarav: { hi: 'आरव', or: 'ଆରବ', enCanonical: 'Aarav' },
+  arav: { hi: 'आरव', or: 'ଆରବ', enCanonical: 'Arav' },
+  aditya: { hi: 'आदित्य', or: 'ଆଦିତ୍ୟ', enCanonical: 'Aditya' },
+  aryan: { hi: 'आर्यन', or: 'ଆର୍ଯ୍ୟନ', enCanonical: 'Aryan' },
+  ayush: { hi: 'आयुष', or: 'ଆୟୁଷ', enCanonical: 'Ayush' },
+  aayush: { hi: 'आयुष', or: 'ଆୟୁଷ', enCanonical: 'Aayush' },
+  ishaan: { hi: 'ईशान', or: 'ଈଶାନ', enCanonical: 'Ishaan' },
+  ishan: { hi: 'ईशान', or: 'ଈଶାନ', enCanonical: 'Ishan' },
+  vihaan: { hi: 'विहान', or: 'ବିହାନ', enCanonical: 'Vihaan' },
+  karan: { hi: 'करण', or: 'କରଣ', enCanonical: 'Karan' },
+  nikhil: { hi: 'निखिल', or: 'ନିଖିଳ', enCanonical: 'Nikhil' },
+  varun: { hi: 'वरुण', or: 'ବରୁଣ', enCanonical: 'Varun' },
+  vivek: { hi: 'विवेक', or: 'ବିବେକ', enCanonical: 'Vivek' },
+  vikram: { hi: 'विक्रम', or: 'ବିକ୍ରମ', enCanonical: 'Vikram' },
+  gaurav: { hi: 'गौरव', or: 'ଗୌରବ', enCanonical: 'Gaurav' },
+  saurabh: { hi: 'सौरभ', or: 'ସୌରଭ', enCanonical: 'Saurabh' },
+  ankit: { hi: 'अंकित', or: 'ଅଙ୍କିତ', enCanonical: 'Ankit' },
+  subham: { hi: 'शुभम', or: 'ଶୁଭମ', enCanonical: 'Subham' },
+  shubham: { hi: 'शुभम', or: 'ଶୁଭମ', enCanonical: 'Shubham' },
+  ananya: { hi: 'अनन्या', or: 'ଅନନ୍ୟା', enCanonical: 'Ananya' },
+  riya: { hi: 'रिया', or: 'ରିୟା', enCanonical: 'Riya' },
+  priya: { hi: 'प्रिया', or: 'ପ୍ରିୟା', enCanonical: 'Priya' },
+  sneha: { hi: 'स्नेहा', or: 'ସ୍ନେହା', enCanonical: 'Sneha' },
+  kavya: { hi: 'काव्या', or: 'କାବ୍ୟା', enCanonical: 'Kavya' },
+  neha: { hi: 'नेहा', or: 'ନେହା', enCanonical: 'Neha' },
+  swati: { hi: 'स्वाति', or: 'ସ୍ୱାତୀ', enCanonical: 'Swati' },
+  shreya: { hi: 'श्रेया', or: 'ଶ୍ରେୟା', enCanonical: 'Shreya' },
+  divya: { hi: 'दिव्या', or: 'ଦିବ୍ୟା', enCanonical: 'Divya' },
+  nisha: { hi: 'निशा', or: 'ନିଶା', enCanonical: 'Nisha' },
+  meera: { hi: 'मीरा', or: 'ମୀରା', enCanonical: 'Meera' },
+  isha: { hi: 'ईशा', or: 'ଈଶା', enCanonical: 'Isha' },
+  khushi: { hi: 'खुशी', or: 'ଖୁସି', enCanonical: 'Khushi' },
+  sakshi: { hi: 'साक्षी', or: 'ସାକ୍ଷୀ', enCanonical: 'Sakshi' },
+  patel: { hi: 'पटेल', or: 'ପଟେଲ', enCanonical: 'Patel' },
+  reddy: { hi: 'रेड्डी', or: 'ରେଡ୍ଡୀ', enCanonical: 'Reddy' },
+  nair: { hi: 'नायर', or: 'ନାୟର', enCanonical: 'Nair' },
+  iyer: { hi: 'अय्यर', or: 'ଆୟର', enCanonical: 'Iyer' },
+  menon: { hi: 'मेनन', or: 'ମେନନ', enCanonical: 'Menon' },
+  pillai: { hi: 'पिल्लई', or: 'ପିଲ୍ଲାଇ', enCanonical: 'Pillai' },
+  deshmukh: { hi: 'देशमुख', or: 'ଦେଶମୁଖ', enCanonical: 'Deshmukh' },
+  kulkarni: { hi: 'कुलकर्णी', or: 'କୁଲକର୍ଣ୍ଣୀ', enCanonical: 'Kulkarni' },
+  chauhan: { hi: 'चौहान', or: 'ଚୌହାନ', enCanonical: 'Chauhan' },
+  rathore: { hi: 'राठौड़', or: 'ରାଠୋର', enCanonical: 'Rathore' },
+  bansal: { hi: 'बंसल', or: 'ବନ୍ସଲ', enCanonical: 'Bansal' },
+  mittal: { hi: 'मित्तल', or: 'ମିତ୍ତଲ', enCanonical: 'Mittal' },
+  mehta: { hi: 'मेहता', or: 'ମେହେତା', enCanonical: 'Mehta' },
+  jain: { hi: 'जैन', or: 'ଜୈନ', enCanonical: 'Jain' },
+  kaur: { hi: 'कौर', or: 'କୌର', enCanonical: 'Kaur' },
+  mukherjee: { hi: 'मुखर्जी', or: 'ମୁଖାର୍ଜୀ', enCanonical: 'Mukherjee' },
+  banerjee: { hi: 'बनर्जी', or: 'ବାନାର୍ଜୀ', enCanonical: 'Banerjee' },
+  chatterjee: { hi: 'चटर्जी', or: 'ଚାଟାର୍ଜୀ', enCanonical: 'Chatterjee' },
+  bose: { hi: 'बोस', or: 'ବୋଷ', enCanonical: 'Bose' },
 };
 
 // Build reverse indexes for Hindi and Odia lookup
@@ -362,6 +472,10 @@ for (const [key, val] of Object.entries(NAME_DICTIONARY)) {
   const entry = { en, hi: val.hi, or: val.or };
   HINDI_MAP.set(val.hi, entry);
   ODIA_MAP.set(val.or, entry);
+  const noViramaOr = val.or.replace(/୍$/u, '');
+  if (noViramaOr !== val.or && !ODIA_MAP.has(noViramaOr)) {
+    ODIA_MAP.set(noViramaOr, entry);
+  }
 }
 
 // Check if string contains Devanagari script
@@ -407,8 +521,8 @@ function phoneticEnglishToDevanagari(text: string): string {
     bh: 'भ',
     sh: 'श',
     wh: 'व',
-    ng: 'ङ',
-    ny: 'ञ',
+    ng: 'ंग',
+    ny: 'न्य',
     k: 'क',
     g: 'ग',
     c: 'क',
@@ -429,6 +543,7 @@ function phoneticEnglishToDevanagari(text: string): string {
     s: 'स',
     h: 'ह',
     q: 'क',
+    x: 'क्स',
   };
 
   const VOWEL_INDEP: Record<string, string> = {
@@ -490,15 +605,16 @@ function phoneticEnglishToDevanagari(text: string): string {
     }
 
     let matchedConsonant = '';
-    for (const c of ['ksh', 'gny', 'dny', 'gya', 'shh', 'chh', 'kh', 'gh', 'ch', 'jh', 'th', 'dh', 'ph', 'bh', 'sh', 'wh', 'ng', 'ny', 'k', 'g', 'c', 'j', 'z', 't', 'd', 'n', 'p', 'f', 'b', 'm', 'y', 'r', 'l', 'v', 'w', 's', 'h', 'q']) {
+    for (const c of ['ksh', 'gny', 'dny', 'gya', 'shh', 'chh', 'kh', 'gh', 'ch', 'jh', 'th', 'dh', 'ph', 'bh', 'sh', 'wh', 'ng', 'ny', 'k', 'g', 'c', 'j', 'z', 't', 'd', 'n', 'p', 'f', 'b', 'm', 'y', 'r', 'l', 'v', 'w', 's', 'h', 'q', 'x']) {
       if (s.startsWith(c, i)) {
+        if (c === 'ng' && i === 0) continue;
         matchedConsonant = c;
         break;
       }
     }
 
     if (matchedConsonant) {
-      if (prevWasConsonant) {
+      if (prevWasConsonant && matchedConsonant !== 'ng') {
         out += '्';
       }
       out += CONSONANT_MAP[matchedConsonant];
@@ -521,8 +637,173 @@ function phoneticEnglishToDevanagari(text: string): string {
   return out;
 }
 
+// Check if string contains any non-Devanagari/non-Odia Indic Brahmic script
+// (Bengali 0980, Gurmukhi 0A00, Gujarati 0A80, Tamil 0B80, Telugu 0C00, Kannada 0C80, Malayalam 0D00)
+function containsOtherIndicScript(s: string): boolean {
+  for (const ch of s) {
+    const c = ch.charCodeAt(0);
+    if (
+      (c >= 0x0980 && c <= 0x0aff) ||
+      (c >= 0x0b80 && c <= 0x0d7f)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
- * Transliterates a single name token (e.g. "Abhijit" or "Parida")
+ * Converts Odia or any Unicode ISCII-aligned Brahmic script (Bengali, Assamese, Gujarati,
+ * Gurmukhi, Tamil, Telugu, Kannada, Malayalam) into canonical Devanagari (0900..097F).
+ */
+export function anyIndicToDevanagari(input: string): string {
+  if (!input) return '';
+  let out = '';
+  for (const ch of Array.from(input)) {
+    const c = ch.charCodeAt(0);
+    if (c >= 0x0900 && c <= 0x097f) {
+      out += ch;
+      continue;
+    }
+    // Odia special characters outside direct 1:1 offset
+    if (ch === 'ଡ଼') { out += 'ड'; continue; }
+    if (ch === 'ଢ଼') { out += 'ढ'; continue; }
+    if (ch === 'ୟ') { out += 'य'; continue; }
+    if (ch === 'ୱ') { out += 'व'; continue; }
+    if (ch === 'ଳ') { out += 'ल'; continue; }
+    if (ch === 'କ୍ଷ') { out += 'क्ष'; continue; }
+    // Bengali/Assamese specials
+    if (ch === 'ৎ') { out += 'त्'; continue; }
+    if (ch === 'য়') { out += 'य'; continue; }
+    if (ch === 'ড়') { out += 'ड'; continue; }
+    if (ch === 'ঢ়') { out += 'ढ'; continue; }
+    if (ch === 'ৰ' || ch === 'ৱ') { out += ch === 'ৰ' ? 'र' : 'व'; continue; }
+    // Tamil specials
+    if (ch === 'ழ') { out += 'ळ'; continue; }
+    if (ch === 'ற') { out += 'र'; continue; }
+    if (ch === 'ன') { out += 'न'; continue; }
+
+    // Parallel ISCII-aligned Unicode Brahmic blocks: 0980..0D7F (each 0x80 block mirrors 0900..097F)
+    if (c >= 0x0980 && c <= 0x0d7f) {
+      let offset = c & 0x7f;
+      // Normalize Dravidian short e/o vowels & matras to standard Devanagari e/o
+      if (offset === 0x0e) offset = 0x0f;
+      else if (offset === 0x12) offset = 0x13;
+      else if (offset === 0x46) offset = 0x47;
+      else if (offset === 0x4a) offset = 0x4b;
+      if (offset >= 0x01 && offset <= 0x7f) {
+        out += String.fromCharCode(0x0900 + offset);
+        continue;
+      }
+    }
+    out += ch;
+  }
+  // Clean nukta combinations produced from Odia/Bengali
+  return out
+    .replace(/ड\u093c/g, 'ड')
+    .replace(/ढ\u093c/g, 'ढ')
+    .replace(/य\u093c/g, 'य');
+}
+
+const DEVA_CONSONANT_ROMAN: Record<string, string> = {
+  'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'ng',
+  'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'ny',
+  'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n',
+  'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+  'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
+  'य': 'y', 'र': 'r', 'ल': 'l', 'ळ': 'l', 'व': 'v',
+  'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h',
+  'क़': 'q', 'ख़': 'kh', 'ग़': 'gh', 'ज़': 'z', 'ड़': 'd', 'ढ़': 'dh', 'फ़': 'f',
+};
+
+const DEVA_VOWEL_ROMAN: Record<string, string> = {
+  'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo',
+  'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऑ': 'o', 'ऍ': 'e',
+};
+
+const DEVA_MATRA_ROMAN: Record<string, string> = {
+  'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u',
+  'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o', 'ॅ': 'e',
+};
+
+/**
+ * Converts a Devanagari name token into natural Title-Case English (e.g. राहुल -> Rahul, अनन्या -> Ananya).
+ */
+export function devanagariToEnglish(token: string): string {
+  if (!token) return '';
+  if (HINDI_MAP.has(token)) return HINDI_MAP.get(token)!.en;
+
+  const chars = Array.from(token.normalize('NFC'));
+  let rom = '';
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    const next = i + 1 < chars.length ? chars[i + 1] : '';
+
+    // Consonant + nukta
+    if (next === '़' && DEVA_CONSONANT_ROMAN[ch + next]) {
+      const base = DEVA_CONSONANT_ROMAN[ch + next];
+      const after = i + 2 < chars.length ? chars[i + 2] : '';
+      i += 1;
+      if (after === '्') {
+        rom += base;
+        i += 1;
+      } else if (DEVA_MATRA_ROMAN[after] !== undefined) {
+        rom += base + DEVA_MATRA_ROMAN[after];
+        i += 1;
+      } else {
+        const isWordEnd = i === chars.length - 1;
+        rom += base + (isWordEnd && chars.length > 2 ? '' : 'a');
+      }
+      continue;
+    }
+
+    if (DEVA_CONSONANT_ROMAN[ch]) {
+      const base = DEVA_CONSONANT_ROMAN[ch];
+      if (next === '्') {
+        rom += base;
+        i += 1;
+      } else if (DEVA_MATRA_ROMAN[next] !== undefined) {
+        rom += base + DEVA_MATRA_ROMAN[next];
+        i += 1;
+      } else {
+        // Natural Indian name word-final schwa deletion (e.g. रोहन -> Rohan, आरव -> Arav)
+        const isWordEnd = i === chars.length - 1;
+        const prevWasVirama = i >= 1 && chars[i - 1] === '्';
+        rom += base + (isWordEnd && chars.length > 2 && !prevWasVirama ? '' : 'a');
+      }
+      continue;
+    }
+
+    if (DEVA_VOWEL_ROMAN[ch]) {
+      rom += i === 0 && ch === 'आ' ? 'aa' : DEVA_VOWEL_ROMAN[ch];
+      continue;
+    }
+
+    if (ch === 'ं' || ch === 'ँ') {
+      const nextRom = DEVA_CONSONANT_ROMAN[next] || '';
+      rom += nextRom.startsWith('p') || nextRom.startsWith('b') || nextRom.startsWith('m') ? 'm' : 'n';
+      continue;
+    }
+    if (ch === 'ः') {
+      rom += 'h';
+      continue;
+    }
+    const code = ch.charCodeAt(0);
+    if (code >= 0x0966 && code <= 0x096f) {
+      rom += String(code - 0x0966);
+      continue;
+    }
+    if (ch !== '्' && ch !== '़') {
+      rom += ch;
+    }
+  }
+
+  if (!rom) return token;
+  return rom.charAt(0).toUpperCase() + rom.slice(1);
+}
+
+/**
+ * Transliterates a single name token (e.g. "Abhijit", "राहुल", "ଅଭିଜିତ", "অভিজিৎ", "రవి")
  */
 function transliterateToken(rawToken: string): { hi: string; or: string; en: string } {
   const token = rawToken.trim();
@@ -533,7 +814,16 @@ function transliterateToken(rawToken: string): { hi: string; or: string; en: str
     if (ODIA_MAP.has(token)) {
       return ODIA_MAP.get(token)!;
     }
-    return { en: token, hi: token, or: token };
+    const deva = anyIndicToDevanagari(token);
+    if (HINDI_MAP.has(deva)) {
+      const hit = HINDI_MAP.get(deva)!;
+      return { en: hit.en, hi: hit.hi, or: token };
+    }
+    return {
+      en: devanagariToEnglish(deva),
+      hi: deva,
+      or: token,
+    };
   }
 
   // 2. If token is in Devanagari script
@@ -541,7 +831,24 @@ function transliterateToken(rawToken: string): { hi: string; or: string; en: str
     if (HINDI_MAP.has(token)) {
       return HINDI_MAP.get(token)!;
     }
-    return { en: token, hi: token, or: devanagariToOdia(token) };
+    return {
+      en: devanagariToEnglish(token),
+      hi: token,
+      or: devanagariToOdia(token),
+    };
+  }
+
+  // 3. If token is in any other Indian Brahmic script (Bengali, Telugu, Tamil, Gujarati, Punjabi, Kannada, Malayalam)
+  if (containsOtherIndicScript(token)) {
+    const deva = anyIndicToDevanagari(token);
+    if (HINDI_MAP.has(deva)) {
+      return HINDI_MAP.get(deva)!;
+    }
+    return {
+      en: devanagariToEnglish(deva),
+      hi: deva,
+      or: devanagariToOdia(deva),
+    };
   }
 
   const cleanKey = token.toLowerCase().replace(/[^a-z]/g, '');
@@ -556,9 +863,18 @@ function transliterateToken(rawToken: string): { hi: string; or: string; en: str
     };
   }
 
-  // 4. Phonetic fallback
-  const devanagari = phoneticEnglishToDevanagari(token);
-  let odia = devanagariToOdia(devanagari);
+  // 4. Phonetic fallback (clean trailing -garh suffix -> गढ़ / ଗଡ଼ for rural towns)
+  let devanagari: string;
+  let odia: string;
+  if (cleanKey.length > 4 && cleanKey.endsWith('garh')) {
+    const stemHi = phoneticEnglishToDevanagari(cleanKey.slice(0, -4));
+    const stemOr = devanagariToOdia(stemHi);
+    devanagari = `${stemHi}गढ़`;
+    odia = `${stemOr}ଗଡ଼`;
+  } else {
+    devanagari = phoneticEnglishToDevanagari(token);
+    odia = devanagariToOdia(devanagari);
+  }
 
   // Odia refinement: surnames ending in 'da' like 'pada' often use 'ଡ଼ା'
   if (cleanKey.endsWith('da') && odia.endsWith('ଦା')) {
@@ -626,4 +942,50 @@ export function getLocalizedNativeName(rawName: string, lang: 'en' | 'hi' | 'or'
   if (lang === 'or') return translit.or || rawName;
   if (lang === 'hi') return translit.hi || rawName;
   return translit.en || rawName;
+}
+
+/**
+ * Cleans spoken voice input (removing filler phrases like "My name is", "मेरा नाम ... है", "ମୋ ନାମ ... ଅଟେ")
+ * from ANY spoken Indian/English language and converts the person's name directly into the active App Language!
+ */
+export function cleanAndConvertSpokenName(
+  rawTranscript: string,
+  targetLang: 'en' | 'hi' | 'or'
+): string {
+  if (!rawTranscript) return '';
+  let cleaned = rawTranscript
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/[।॥,!?;"'()[\]{}]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Strip common multilingual voice introduction prefixes
+  const prefixPatterns = [
+    /^(?:hello|hi|namaste|namaskar|pranam)\s+/i,
+    /^(?:my\s+name\s+is|i\s+am|this\s+is|name\s+is|name)\s+/i,
+    /^(?:mera\s+naam|मेरा\s+नाम|नाम\s+है|मेरा\s+नाम\s+है|नाम)\s+/i,
+    /^(?:mo\s+nama|mora\s+nama|ମୋ\s+ନାମ|ମୋର\s+ନାମ|ନାମ)\s+/i,
+    /^(?:amar\s+naam|আমার\s+নাম|माझं\s+नाव|माझे\s+नाव|મારું\s+નામ|నా\s+పేరు|என்\s+பெயர்)\s+/i,
+  ];
+  for (const rx of prefixPatterns) {
+    cleaned = cleaned.replace(rx, '').trim();
+  }
+
+  // Strip trailing copula / polite fillers ("hai", "है", "ଅଟେ", "अछी")
+  cleaned = cleaned
+    .replace(/\s+(?:hai|he|hain|है|हैं|जी|ଅଟେ|ଅଛି|आहे|છે)$/i, '')
+    .replace(/\.+$/g, '')
+    .trim();
+
+  if (!cleaned) return '';
+
+  // Normalize Latin title-casing before transliteration
+  if (/^[a-zA-Z.\s-]+$/.test(cleaned)) {
+    cleaned = cleaned
+      .split(/\s+/)
+      .map((w) => (w.length > 0 ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w))
+      .join(' ');
+  }
+
+  return getLocalizedNativeName(cleaned, targetLang).slice(0, 80);
 }

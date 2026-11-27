@@ -1,4 +1,5 @@
 import { PlanetName, PlanetPosition, PlanetAvastha, PlanetaryAvasthasData } from '../../types/jataka';
+import { getLocalizedPlanet } from './jataka_localization';
 
 export function calculatePlanetaryAvasthas(
   typedPlanets: Record<PlanetName, PlanetPosition>
@@ -88,22 +89,25 @@ export function calculatePlanetaryAvasthas(
       deeptadiName = { en: 'Dina (Anxious / In Enemy Sign)', hi: 'दीन (चिंतित / शत्रुगृही)', or: 'ଦୀନ (ଚିନ୍ତିତ / ଶତ୍ରୁକ୍ଷେତ୍ରୀ)' };
     }
 
-    // 3. Jagradadi Avastha (Awakening / Consciousness)
+    // 3. Jagradadi Avastha (Awakening / Consciousness — governed by sign dignity per BPHS Ch. 45)
     let jagradadiAvastha: 'Jagrata' | 'Swapna' | 'Sushupti' = 'Swapna';
     let jagradadiName = { en: 'Swapna (Dreaming / 50% Active)', hi: 'स्वप्नावस्था (50% सक्रिय)', or: 'ସ୍ୱପ୍ନାବସ୍ଥା (୫୦% ସକ୍ରିୟ)' };
 
-    if (['Deepta', 'Swastha'].includes(deeptadiAvastha)) {
+    if (['Exalted', 'Moolatrikona', 'Own'].includes(p.dignity)) {
       jagradadiAvastha = 'Jagrata';
       jagradadiName = { en: 'Jagrata (Awake / 100% Fully Conscious)', hi: 'जागृत अवस्था (100% पूर्ण जाग्रत)', or: 'ଜାଗ୍ରତ ଅବସ୍ଥା (୧୦୦% ପୂର୍ଣ୍ଣ ଜାଗ୍ରତ)' };
-    } else if (['Khala', 'Dina'].includes(deeptadiAvastha)) {
+    } else if (['Debilitated', 'Enemy'].includes(p.dignity)) {
       jagradadiAvastha = 'Sushupti';
       jagradadiName = { en: 'Sushupti (Deep Sleep / Dormant)', hi: 'सुषुप्ति अवस्था (सुप्त / विश्रामरत)', or: 'ସୁଷୁପ୍ତି ଅବସ୍ଥା (ସୁପ୍ତ / ବିଶ୍ରାମରତ)' };
     }
 
-    // Multilingual Interpretation
-    const interpEn = `${pName} is in ${baladiName.en} conferring approximately ${fruitPercentage}% capacity. Through its ${deeptadiName.en} dignity and ${jagradadiName.en} consciousness, its planetary rays express with focused clarity.`;
-    const interpHi = `${pName} ${baladiName.hi} में स्थित होकर लगभग ${fruitPercentage}% फल देने में समर्थ है। ${deeptadiName.hi} और ${jagradadiName.hi} के प्रभाव से इसके परिणामों में स्थायित्व रहेगा।`;
-    const interpOr = `${pName} ${baladiName.or}ରେ ପ୍ରାୟ ${fruitPercentage}% ଫଳ ଦେବାର କ୍ଷମତା ରଖନ୍ତି। ${deeptadiName.or} ଓ ${jagradadiName.or} ଯୋଗୁଁ ଏହାର ଫଳାଫଳ ଅନୁଭୂତ ହେବ।`;
+    // Multilingual Interpretation using localized planet names
+    const pEn = getLocalizedPlanet(pName, 'en');
+    const pHi = getLocalizedPlanet(pName, 'hi');
+    const pOr = getLocalizedPlanet(pName, 'or');
+    const interpEn = `${pEn} is in ${baladiName.en} conferring approximately ${fruitPercentage}% capacity. Through its ${deeptadiName.en} dignity and ${jagradadiName.en} consciousness, its planetary rays express with focused clarity.`;
+    const interpHi = `${pHi} ${baladiName.hi} में स्थित होकर लगभग ${fruitPercentage}% फल देने में समर्थ है। ${deeptadiName.hi} और ${jagradadiName.hi} के प्रभाव से इसके परिणामों में स्थायित्व रहेगा।`;
+    const interpOr = `${pOr} ${baladiName.or}ରେ ପ୍ରାୟ ${fruitPercentage}% ଫଳ ଦେବାର କ୍ଷମତା ରଖନ୍ତି। ${deeptadiName.or} ଓ ${jagradadiName.or} ଯୋଗୁଁ ଏହାର ଫଳାଫଳ ଅନୁଭୂତ ହେବ।`;
 
     avasthas[pName] = {
       planet: pName,

@@ -1,48 +1,102 @@
 // ============================================================================
-//  DAILY SHLOKA CARD — Gita verse of the day (rotates by day-of-year)
-//  Real verses, trilingual essence. Keeps users coming back daily.
+//  DAILY COMPLETE BHAGAVAD GITA SHLOKA CARD
+//  • 36 Complete 4-Pada (2-Line) Authentic Gita Shlokas rotating automatically daily
+//  • Synchronized with Hero Shloka & responds live to selectedDate (1950–2100+)
+//  • Pure Odia Sanskrit, Devanagari Sanskrit, and Romanized Sanskrit + Full Meaning
 // ============================================================================
 import React, { useMemo } from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Share2, Sparkles } from 'lucide-react';
+import { useI18n } from '../../localization/i18n';
+import { formatGitaReference, getDailyGitaShloka } from '../../core/panjika/daily_gita_shlokas';
 
-interface Verse {
-  chap: number; verse: number;
-  sa: string;
-  or: string; hi: string; en: string;
+interface Props {
+  language: 'or' | 'hi' | 'en';
+  selectedDate?: string;
+  onSharePoster?: () => void;
 }
 
-const VERSES: Verse[] = [
-  { chap: 2, verse: 47, sa: 'कर्मण्येवाधिकारस्ते मा फलेषु कदाचन।', or: 'କର୍ମରେ ତୁମର ଅଧିକାର, ଫଳରେ କେବେ ନୁହେଁ।', hi: 'कर्म में तुम्हारा अधिकार है, फल में कभी नहीं।', en: 'You have a right to action alone, never to its fruits.' },
-  { chap: 2, verse: 48, sa: 'योगस्थः कुरु कर्माणि सङ्गं त्यक्त्वा धनञ्जय।', or: 'ଆସକ୍ତି ଛାଡ଼ି ଯୋଗସ୍ଥ ହୋଇ କର୍ମ କର।', hi: 'आसक्ति छोड़कर योगस्थ होकर कर्म करो।', en: 'Abandon attachment; act established in equanimity.' },
-  { chap: 4, verse: 7, sa: 'यदा यदा हि धर्मस्य ग्लानिर्भवति भारत।', or: 'ଯେବେ ଯେବେ ଧର୍ମର ହାନି ହୁଏ, ମୁଁ ଅବତରଣ କରେ।', hi: 'जब-जब धर्म की हानि होती है, मैं अवतरण करता हूँ।', en: 'Whenever righteousness declines, I manifest Myself.' },
-  { chap: 6, verse: 5, sa: 'उद्धरेदात्मनात्मानं नात्मानमवसादयेत्।', or: 'ନିଜେ ନିଜକୁ ଉଦ୍ଧାର କର, ଅଧୋଗତି କର ନାହିଁ।', hi: 'स्वयं अपना उद्धार करो, अधोगति मत करो।', en: 'Uplift yourself — never degrade yourself.' },
-  { chap: 18, verse: 66, sa: 'सर्वधर्मान्परित्यज्य मामेकं शरणं व्रज।', or: 'ସମସ୍ତ ଧର୍ମ ଛାଡ଼ି କେବଳ ମୋର ଶରଣ ନିଅ।', hi: 'सब धर्म छोड़कर केवल मेरी शरण लो।', en: 'Abandon all duties; take refuge in Me alone.' },
-  { chap: 3, verse: 21, sa: 'यद्यदाचरति श्रेष्ठस्तत्तदेवेतरो जनः।', or: 'ଶ୍ରେଷ୍ଠ ଯାହା କରନ୍ତି, ଅନ୍ୟେ ତାହା ଅନୁସରଣ କରନ୍ତି।', hi: 'श्रेष्ठ जो करता है, अन्य वही अनुसरण करते हैं।', en: 'What the great do, others follow.' },
-  { chap: 2, verse: 20, sa: 'न जायते म्रियते वा कदाचिन्नायं भूत्वा भविता वा न भूयः।', or: 'ଆତ୍ମା କେବେ ଜନ୍ମେ ନାହିଁ କି ମରେ ନାହିଁ।', hi: 'आत्मा न कभी जन्मती है न मरती है।', en: 'The soul is never born, nor does it ever die.' },
-];
+export const DailyShlokaCard: React.FC<Props> = React.memo(({ language, selectedDate, onSharePoster }) => {
+  const { formatNumber } = useI18n();
+  const L = (or: string, hi: string, en: string) =>
+    language === 'or' ? or : language === 'hi' ? hi : en;
 
-export const DailyShlokaCard: React.FC<{ language: 'or' | 'hi' | 'en' }> = ({ language }) => {
-  const v = useMemo(() => {
-    const now = new Date();
-    const start = new Date(now.getFullYear(), 0, 0);
-    const doy = Math.floor((now.getTime() - start.getTime()) / 86400000);
-    return VERSES[doy % VERSES.length];
-  }, []);
-  const essence = language === 'or' ? v.or : language === 'hi' ? v.hi : v.en;
+  const shloka = useMemo(() => getDailyGitaShloka(selectedDate), [selectedDate]);
+
+  const sanskritVerse =
+    language === 'or' ? shloka.saOr : language === 'hi' ? shloka.saHi : shloka.saEn;
+  const meaning =
+    language === 'or'
+      ? shloka.meaningOr
+      : language === 'hi'
+        ? shloka.meaningHi
+        : shloka.meaningEn;
+  const refBadge = formatGitaReference(shloka, language, formatNumber);
+
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-fuchsia-400/25 bg-gradient-to-br from-[#1c1030]/90 to-[#0b0d21]/90 p-4">
-      <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-fuchsia-600/20 blur-3xl" />
-      <div className="flex items-center gap-2">
-        <BookOpen className="h-4 w-4 text-fuchsia-300" />
-        <h3 className="text-[11px] font-black uppercase tracking-[0.25em] text-fuchsia-200">
-          {language === 'or' ? 'ଆଜିର ଶ୍ଳୋକ' : language === 'hi' ? 'आज का श्लोक' : 'Verse of the Day'}
-        </h3>
-        <span className="ml-auto rounded-full border border-fuchsia-400/30 px-2 py-0.5 text-[10px] font-bold text-fuchsia-200">
-          ଗୀତା {v.chap}.{v.verse}
+    <section
+      data-testid="daily-gita-shloka-card"
+      className="relative overflow-hidden rounded-3xl border border-amber-300/25 p-5 sm:p-6 shadow-[0_18px_48px_-20px_rgba(3,6,20,0.92)]"
+      style={{
+        background:
+          'radial-gradient(ellipse 55% 60% at 92% 10%, rgba(168, 85, 247, 0.16), transparent 65%), radial-gradient(ellipse 45% 50% at 10% 90%, rgba(245, 158, 11, 0.12), transparent 65%), linear-gradient(145deg, #0f0d24 0%, #090b1d 100%)',
+      }}
+    >
+      {/* Top Champagne-Gold Hairline */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px]"
+        style={{
+          background:
+            'linear-gradient(90deg, transparent 5%, rgba(251,191,36,0.5) 35%, rgba(232,121,249,0.55) 65%, transparent 95%)',
+        }}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+        <div className="flex items-center gap-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-amber-300/35 bg-amber-400/10">
+            <BookOpen className="h-3.5 w-3.5 text-amber-300" />
+          </div>
+          <h3 className="text-xs font-black uppercase tracking-[0.2em] text-amber-200">
+            {L('ଆଜିର ସମ୍ପୂର୍ଣ୍ଣ ଗୀତା ଶ୍ଳୋକ', 'आज का पूर्ण गीता श्लोक', 'Daily Complete Gita Shloka')}
+          </h3>
+        </div>
+
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-500/12 px-3 py-0.5 text-[11px] font-bold text-amber-200">
+          <Sparkles className="h-3 w-3 text-amber-300" />
+          <span>{refBadge}</span>
         </span>
       </div>
-      <p className="mt-2 font-serif text-base sm:text-lg leading-relaxed text-amber-100">{v.sa}</p>
-      <p className="mt-1 text-xs sm:text-sm text-slate-300">“{essence}”</p>
+
+      {/* Full Complete 4-Pada (2-Line) Shloka */}
+      <p className="mt-3.5 whitespace-pre-line font-serif text-base sm:text-lg leading-[1.8] text-amber-100 tracking-wide">
+        {sanskritVerse}
+      </p>
+
+      {/* Complete Meaning */}
+      <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-slate-300 border-l-2 border-amber-400/60 pl-3">
+        “{meaning}”
+      </p>
+
+      <div className="mt-3 pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400">
+        <span>
+          ✦{' '}
+          {L(
+            'ପ୍ରତିଦିନ ସ୍ୱତଃ ନୂତନ ପୂର୍ଣ୍ଣ ଶ୍ରୀମଦ୍ଭଗବଦ୍ଗୀତା ଶ୍ଳୋକ',
+            'प्रतिदिन स्वतः नवीन पूर्ण श्रीमद्भगवद्गीता श्लोक',
+            'Automatically rotates to a fresh complete Bhagavad Gita verse every day'
+          )}
+        </span>
+        {onSharePoster && (
+          <button
+            type="button"
+            onClick={onSharePoster}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1 text-[10.5px] font-black text-emerald-200 cursor-pointer transition-colors"
+          >
+            <Share2 className="h-3 w-3" />
+            <span>{L('WhatsApp ଶ୍ଳୋକ ଓ ପଞ୍ଚାଙ୍ଗ ଶେୟାର', 'WhatsApp श्लोक व पंचांग शेयर', 'Share Gita & Panchang Poster')}</span>
+          </button>
+        )}
+      </div>
     </section>
   );
-};
+});
+export default DailyShlokaCard;

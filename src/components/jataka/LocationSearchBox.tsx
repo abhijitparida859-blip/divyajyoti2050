@@ -1,43 +1,121 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useI18n } from '../../localization/i18n';
-import { PlaceLocation, searchLocalLocations, searchOnlineGeocoding, ODISHA_COMPREHENSIVE_LOCATIONS } from '../../core/jataka/odisha_geography_db';
-import { requestMobileGPSLocation, findNearestOdishaCity } from '../../core/geo/mobileLocationService';
-import { MapPin, Search, Navigation, PlusCircle, CheckCircle2, Loader2, X, Compass, Globe2 } from 'lucide-react';
+import {
+  PlaceLocation,
+  searchLocalLocations,
+  searchAllIndiaLocationsAsync,
+  findNearestAllIndiaLocationAsync,
+  saveCustomLocation,
+  estimateTimezoneOffset,
+  ODISHA_COMPREHENSIVE_LOCATIONS
+} from '../../core/jataka/odisha_geography_db';
+import {
+  getAllIndiaStatesSync,
+  getDistrictsForStateSync,
+  getStateTrilingualLabelSync,
+  localizeGeoText
+} from '../../core/geo/indiaOfflineSearch';
+import {
+  requestMobileGPSLocation,
+  getRepresentativeLocationForState
+} from '../../core/geo/mobileLocationService';
+import {
+  inferStateFromLocation,
+  getStateTrilingualName,
+  buildDistrictLocationId,
+  formatCityWithState,
+  stripStateSuffix
+} from '../../core/panjika/odia_calendar_engine';
+import { formatLatLonHemisphere } from '../../core/jataka/jataka_localization';
+import { MapPin, Search, Navigation, PlusCircle, CheckCircle2, X, Compass, Globe2, Loader2 } from 'lucide-react';
 
 interface Props {
   selectedLocation: PlaceLocation;
   onSelectLocation: (loc: PlaceLocation) => void;
+  embedded?: boolean;
 }
 
-export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectLocation }) => {
+const byId = (id: string) => ODISHA_COMPREHENSIVE_LOCATIONS.find(l => l.id === id);
+
+const NATIONAL_QUICK_PLACES: PlaceLocation[] = [
+  byId('puri'),
+  byId('bhubaneswar'),
+  byId('cuttack'),
+  byId('delhi'),
+  byId('mumbai'),
+  byId('kolkata'),
+  byId('bengaluru'),
+  { id: 'chennai_qp', name: { en: 'Chennai', hi: 'चेन्नई', or: 'ଚେନ୍ନାଇ' }, state: { en: 'Tamil Nadu', hi: 'तमिलनाडु', or: 'ତାମିଲନାଡ଼ୁ' }, latitude: 13.0827, longitude: 80.2707, timezone: 5.5, pincode: '600001' },
+  { id: 'hyderabad_qp', name: { en: 'Hyderabad', hi: 'हैदराबाद', or: 'ହାଇଦ୍ରାବାଦ' }, state: { en: 'Telangana', hi: 'तेलंगाना', or: 'ତେଲେଙ୍ଗାନା' }, latitude: 17.3850, longitude: 78.4867, timezone: 5.5, pincode: '500001' },
+  byId('varanasi'),
+  { id: 'jaipur_qp', name: { en: 'Jaipur', hi: 'जयपुर', or: 'ଜୟପୁର' }, state: { en: 'Rajasthan', hi: 'राजस्थान', or: 'ରାଜସ୍ଥାନ' }, latitude: 26.9196, longitude: 75.7878, timezone: 5.5, pincode: '302001' },
+  { id: 'patna_qp', name: { en: 'Patna', hi: 'पटना', or: 'ପାଟନା' }, state: { en: 'Bihar', hi: 'बिहार', or: 'ବିହାର' }, latitude: 25.5941, longitude: 85.1356, timezone: 5.5, pincode: '800001' },
+].filter(Boolean) as PlaceLocation[];
+
+export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectLocation, embedded = false }) => {
   const { formatNumber, language } = useI18n();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [results, setResults] = useState<PlaceLocation[]>(() => searchLocalLocations(''));
-  const [isSearchingOnline, setIsSearchingOnline] = useState(false);
+  const [isSearchingPanIndia, setIsSearchingPanIndia] = useState(false);
+  const [isLocatingGps, setIsLocatingGps] = useState(false);
   const [showCustomModal, setShowCustomModal] = useState(false);
 
-  // Custom Village Form State
+  // Custom Village Form State (All-India State + District + PIN Auto-Fill)
   const [customName, setCustomName] = useState('');
+  const [customStateEn, setCustomStateEn] = useState('Odisha');
   const [customDistrict, setCustomDistrict] = useState('');
+  const [customPincode, setCustomPincode] = useState('');
   const [customLat, setCustomLat] = useState('20.2961');
   const [customLon, setCustomLon] = useState('85.8245');
+  const [customLookupBusy, setCustomLookupBusy] = useState(false);
+  const [customLookupStatus, setCustomLookupStatus] = useState<string | null>(null);
+
+  const statesList = useMemo(() => getAllIndiaStatesSync(), []);
+  const districtsList = useMemo(() => getDistrictsForStateSync(customStateEn), [customStateEn]);
+
+  const activeStateEn = useMemo(() => {
+    const raw = selectedLocation.state?.en;
+    if (raw && raw !== 'India' && raw !== 'Custom' && raw !== 'GPS Anchor') {
+      return inferStateFromLocation({
+        id: selectedLocation.id,
+        nameEn: selectedLocation.name.en,
+        lat: selectedLocation.latitude,
+        lon: selectedLocation.longitude,
+        stateEn: raw,
+      });
+    }
+    return inferStateFromLocation({
+      id: selectedLocation.id,
+      nameEn: selectedLocation.name.en,
+      lat: selectedLocation.latitude,
+      lon: selectedLocation.longitude,
+    });
+  }, [selectedLocation]);
+  const activeStateObj = useMemo(() => getStateTrilingualName(activeStateEn), [activeStateEn]);
+  const activeStateDistricts = useMemo(() => getDistrictsForStateSync(activeStateEn), [activeStateEn]);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Quick select popular places in Odisha
-  const QUICK_PLACES = [
-    ODISHA_COMPREHENSIVE_LOCATIONS[1], // Puri
-    ODISHA_COMPREHENSIVE_LOCATIONS[0], // Bhubaneswar
-    ODISHA_COMPREHENSIVE_LOCATIONS[2], // Cuttack
-    ODISHA_COMPREHENSIVE_LOCATIONS[3], // Raghunathpur
-    ODISHA_COMPREHENSIVE_LOCATIONS[4], // Jagatsinghpur
-    ODISHA_COMPREHENSIVE_LOCATIONS[6], // Berhampur
-    ODISHA_COMPREHENSIVE_LOCATIONS[7], // Sambalpur
-    ODISHA_COMPREHENSIVE_LOCATIONS[8], // Rourkela
-    ODISHA_COMPREHENSIVE_LOCATIONS[9], // Balasore
-  ];
+  // Quick select: Odisha hubs first only for Odia / Odisha users; Pan-India metros first for all other Indian users
+  const QUICK_PLACES = useMemo(() => {
+    const isOdishaFirst = language === 'or' || activeStateEn === 'Odisha';
+    if (isOdishaFirst) return NATIONAL_QUICK_PLACES;
+    const nonOdisha = NATIONAL_QUICK_PLACES.filter(p => p.state.en !== 'Odisha');
+    const odisha = NATIONAL_QUICK_PLACES.filter(p => p.state.en === 'Odisha');
+    return [...nonOdisha, ...odisha];
+  }, [language, activeStateEn]);
+
+  // Close custom modal on Escape key
+  useEffect(() => {
+    if (!showCustomModal || typeof window === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowCustomModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showCustomModal]);
 
   // Close dropdown on outside click or mobile touch
   useEffect(() => {
@@ -54,73 +132,132 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
     };
   }, []);
 
-  // Search logic: instant local + debounced online API
+  // 100% Offline Pan-India Location Search (0ms sync curated + 75ms debounced lazy GeoNames Pan-India index)
   useEffect(() => {
-    const local = searchLocalLocations(searchQuery);
-    setResults(local);
-
-    if (searchQuery.trim().length >= 3) {
-      setIsSearchingOnline(true);
-      const timer = setTimeout(async () => {
-        const online = await searchOnlineGeocoding(searchQuery);
-        if (online.length > 0) {
-          setResults(prev => {
-            const ids = new Set(prev.map(p => p.name.en.toLowerCase()));
-            const merged = [...prev];
-            for (const o of online) {
-              if (!ids.has(o.name.en.toLowerCase())) {
-                merged.push(o);
-                ids.add(o.name.en.toLowerCase());
-              }
-            }
-            return merged;
-          });
-        }
-        setIsSearchingOnline(false);
-      }, 500);
-      return () => clearTimeout(timer);
-    } else {
-      setIsSearchingOnline(false);
+    setResults(searchLocalLocations(searchQuery));
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) {
+      setIsSearchingPanIndia(false);
+      return;
     }
+
+    let cancelled = false;
+    setIsSearchingPanIndia(true);
+    const timer = setTimeout(async () => {
+      try {
+        const panResults = await searchAllIndiaLocationsAsync(trimmed, 25);
+        if (!cancelled) {
+          setResults(panResults);
+        }
+      } catch {
+        /* keep sync curated results */
+      } finally {
+        if (!cancelled) {
+          setIsSearchingPanIndia(false);
+        }
+      }
+    }, 75);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [searchQuery]);
 
-  // GPS Current Location Button (Flipkart "Use Current Location" style)
+  // GPS Current Location Button (device GPS + Pan-India offline Haversine nearest city/village lookup)
   const handleUseDeviceGPS = async () => {
-    setIsSearchingOnline(true);
+    setIsLocatingGps(true);
     try {
       const res = await requestMobileGPSLocation();
-      const nearest = findNearestOdishaCity(res.location.lat, res.location.lon);
+      const nearestOffline = await findNearestAllIndiaLocationAsync(res.location.lat, res.location.lon);
+      const isNearKnownPlace = nearestOffline.distanceKm < 250;
+      const inIndiaBounds = res.location.lat >= 6 && res.location.lat <= 37.5 && res.location.lon >= 68 && res.location.lon <= 97.5;
+      const tz = inIndiaBounds ? 5.5 : (nearestOffline.place.timezone ?? estimateTimezoneOffset(res.location.lon));
+
+      const matchedPlace = nearestOffline.place;
       const gpsPlace: PlaceLocation = {
         id: res.location.id,
-        name: {
-          en: `${nearest.nameEn.split(' ')[0]} (Live GPS)`,
-          hi: `${nearest.nameHi.split(' ')[0]} (लाइव GPS)`,
-          or: `${nearest.districtOr} (${nearest.nameOr.split(' ')[0]} GPS)`
-        },
-        district: {
-          en: nearest.districtOr,
-          hi: nearest.districtOr,
-          or: nearest.districtOr
-        },
-        state: {
-          en: 'Odisha',
-          hi: 'ओडिशा',
-          or: 'ଓଡ଼ିଶା'
-        },
+        name: isNearKnownPlace
+          ? {
+              en: `${matchedPlace.name.en.split(' (')[0]} (${res.isExactGps ? 'Live GPS' : 'Saved'})`,
+              hi: `${matchedPlace.name.hi.split(' (')[0]} (${res.isExactGps ? 'लाइव GPS' : 'सहेजा गया'})`,
+              or: `${matchedPlace.name.or.split(' (')[0]} (${res.isExactGps ? 'GPS' : 'ସଂରକ୍ଷିତ'})`
+            }
+          : {
+              en: 'Current GPS Location',
+              hi: 'वर्तमान GPS स्थान',
+              or: 'ବର୍ତ୍ତମାନ GPS ସ୍ଥାନ'
+            },
+        district: isNearKnownPlace && matchedPlace.district
+          ? matchedPlace.district
+          : isNearKnownPlace
+          ? {
+              en: matchedPlace.name.en.split(' (')[0],
+              hi: matchedPlace.name.hi.split(' (')[0],
+              or: matchedPlace.name.or.split(' (')[0]
+            }
+          : undefined,
+        state: isNearKnownPlace
+          ? matchedPlace.state
+          : inIndiaBounds
+          ? getStateTrilingualName(
+              inferStateFromLocation({ lat: res.location.lat, lon: res.location.lon })
+            )
+          : { en: 'GPS Anchor', hi: 'GPS निर्देशांक', or: 'GPS ସ୍ଥିତି' },
         latitude: res.location.lat,
         longitude: res.location.lon,
-        timezone: 5.5
+        timezone: tz,
+        pincode: matchedPlace.pincode
       };
       onSelectLocation(gpsPlace);
       setIsDropdownOpen(false);
       setSearchQuery('');
     } catch (err) {
       console.warn('Geolocation error:', err);
-      // Soft fallback to Puri without breaking UX
-      onSelectLocation(ODISHA_COMPREHENSIVE_LOCATIONS[1]);
+      // Keep user's current selectedLocation instead of forcibly resetting to Odisha/Bhubaneswar
       setIsDropdownOpen(false);
     } finally {
-      setIsSearchingOnline(false);
+      setIsLocatingGps(false);
+    }
+  };
+
+  const handleAutoFillCustom = async () => {
+    const qPin = customPincode.trim();
+    const qName = customName.trim();
+    const q = qPin || qName;
+    if (!q) return;
+    setCustomLookupBusy(true);
+    setCustomLookupStatus(null);
+    try {
+      const hits = await searchAllIndiaLocationsAsync(q, 8);
+      const best =
+        hits.find(h => (qPin && h.pincode === qPin) || (qName && h.name.en.toLowerCase() === qName.toLowerCase())) ||
+        hits[0];
+      if (best) {
+        setCustomLat(best.latitude.toFixed(4));
+        setCustomLon(best.longitude.toFixed(4));
+        if (best.pincode) setCustomPincode(best.pincode);
+        if (best.district?.en) setCustomDistrict(best.district[language] || best.district.en);
+        if (best.state?.en) setCustomStateEn(best.state.en);
+        if (!customName.trim()) setCustomName(best.name[language] || best.name.en);
+        setCustomLookupStatus(
+          language === 'or'
+            ? `✓ ଅଫ୍‌ଲାଇନ୍ ଡାଟାବେସ୍‌ରୁ ମିଳିଲା: ${best.name.or} (${best.state.or})`
+            : language === 'hi'
+            ? `✓ ऑफ़लाइन डेटाबेस से मिला: ${best.name.hi} (${best.state.hi})`
+            : `✓ Matched offline: ${best.name.en}, ${best.state.en} (${best.latitude.toFixed(4)}°N, ${best.longitude.toFixed(4)}°E)`
+        );
+      } else {
+        setCustomLookupStatus(
+          language === 'or'
+            ? 'ମିଳିଲା ନାହିଁ — ରାଜ୍ୟ ଓ ଜିଲ୍ଲା ପ୍ରିସେଟ୍ ବାଛନ୍ତୁ।'
+            : language === 'hi'
+            ? 'नहीं मिला — कृपया राज्य व ज़िला प्रीसेट चुनें।'
+            : 'No exact match — select State & District preset below.'
+        );
+      }
+    } finally {
+      setCustomLookupBusy(false);
     }
   };
 
@@ -128,61 +265,97 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
     e.preventDefault();
     if (!customName.trim()) return;
 
+    const parsedLat = Number.parseFloat(customLat);
+    const parsedLon = Number.parseFloat(customLon);
+    const lat = Number.isFinite(parsedLat) ? Math.max(-89.9, Math.min(89.9, parsedLat)) : 20.2961;
+    const lon = Number.isFinite(parsedLon) ? Math.max(-180, Math.min(180, parsedLon)) : 85.8245;
+    const inIndiaBounds = lat >= 6 && lat <= 37.5 && lon >= 68 && lon <= 97.5;
+    const tz = inIndiaBounds ? 5.5 : estimateTimezoneOffset(lon);
+    const trimmedCustomName = customName.trim();
+    const trimmedDist = customDistrict.trim();
+    const tName = localizeGeoText(trimmedCustomName);
+    const matchedDistPreset = trimmedDist
+      ? districtsList.find(
+          d =>
+            d.en.toLowerCase() === trimmedDist.toLowerCase() ||
+            d.hi === trimmedDist ||
+            d.or === trimmedDist
+        )
+      : undefined;
+    const tDist = matchedDistPreset
+      ? { en: matchedDistPreset.en, hi: matchedDistPreset.hi, or: matchedDistPreset.or }
+      : trimmedDist
+      ? localizeGeoText(trimmedDist)
+      : null;
+    const matchedState = statesList.find(s => s.en === customStateEn);
+    const stateObj =
+      matchedState ||
+      (inIndiaBounds
+        ? getStateTrilingualLabelSync(customStateEn || 'India')
+        : { en: 'Custom', hi: 'कस्टम', or: 'କଷ୍ଟମ' });
+
     const place: PlaceLocation = {
       id: `custom_${Date.now()}`,
-      name: { en: customName, hi: customName, or: customName },
-      district: { en: customDistrict || 'Odisha', hi: customDistrict || 'ओडिशा', or: customDistrict || 'ଓଡ଼ିଶା' },
-      state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' },
-      latitude: parseFloat(customLat) || 20.2961,
-      longitude: parseFloat(customLon) || 85.8245,
-      timezone: 5.5
+      name: tName,
+      district: tDist || undefined,
+      state: stateObj,
+      latitude: lat,
+      longitude: lon,
+      timezone: tz,
+      pincode: customPincode.trim() || undefined,
     };
+    saveCustomLocation(place);
     onSelectLocation(place);
     setShowCustomModal(false);
     setIsDropdownOpen(false);
+    setCustomLookupStatus(null);
   };
 
+  const wrapperCls = embedded
+    ? 'relative rounded-2xl bg-[#0c1428] border border-slate-700/75 p-3.5 sm:p-4'
+    : 'relative bg-gradient-to-b from-[#0b1224] to-[#050811] border border-cosmic-gold/35 border-t-cosmic-gold/55 rounded-3xl p-4 sm:p-5 shadow-[0_14px_35px_rgba(0,0,0,0.65)]';
+
   return (
-    <div className="relative bg-cosmic-950/90 border-2 border-cosmic-gold/40 rounded-3xl p-4 sm:p-5 shadow-2xl backdrop-blur-2xl" ref={containerRef}>
+    <div className={wrapperCls} ref={containerRef}>
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3 mb-3.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-2.5 mb-3">
         <div className="flex items-center gap-2">
-          <div className="p-2 rounded-xl bg-cosmic-gold/20 border border-cosmic-gold/40 text-cosmic-gold">
-            <Compass className="w-4 h-4 text-cosmic-saffron animate-spin-slow" />
+          <div className="p-1.5 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-300">
+            <Compass className="w-3.5 h-3.5" />
           </div>
           <div>
-            <h4 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5 font-serif">
-              <span>{language === 'or' ? 'ଜନ୍ମ ସ୍ଥାନ ଓ ପ୍ରାମାଣିକ ଭୌଗୋଳିକ ସ୍ଥିତି' : language === 'hi' ? 'जन्म स्थान एवं प्रामाणिक भौगोलिक निर्देशांक' : 'Place of Birth & Authentic Geolocation'}</span>
+            <h4 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5">
+              <span>{language === 'or' ? 'ଜନ୍ମ ସ୍ଥାନ ଓ ଭୌଗୋଳିକ ସ୍ଥିତି' : language === 'hi' ? 'जन्म स्थान व भौगोलिक निर्देशांक' : 'Birthplace & Coordinates'}</span>
             </h4>
-            <p className="text-[10px] text-slate-400">
-              {language === 'or' ? 'ଓଡ଼ିଶାର ପ୍ରତିଟି ଗ୍ରାମ, ପଞ୍ଚାୟତ, ବ୍ଲକ୍ ଓ ସହର ସନ୍ଧାନ କରନ୍ତୁ' : 'ओडिशा का कोई भी गांव, ब्लॉक या शहर खोजें'}
-            </p>
           </div>
         </div>
 
         {/* Live GPS Telemetry Badge */}
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono text-cosmic-gold bg-cosmic-gold/15 px-3 py-1 rounded-xl border border-cosmic-gold/30 flex items-center gap-1.5 shadow-inner">
-            <Globe2 className="w-3.5 h-3.5 text-cosmic-saffron" />
-            <span>{formatNumber(selectedLocation.latitude.toFixed(4))}°N, {formatNumber(selectedLocation.longitude.toFixed(4))}°E</span>
-            <span className="text-slate-400">• IST +5.5h</span>
+          <span className="text-[11px] font-mono text-amber-200 bg-[#060b17] px-2.5 py-1 rounded-lg border border-amber-400/30 flex items-center gap-1.5">
+            <Globe2 className="w-3 h-3 text-amber-400 shrink-0" />
+            <span>{formatLatLonHemisphere(selectedLocation.latitude, selectedLocation.longitude, 4, formatNumber)}</span>
+            <span className="text-slate-300">
+              • {selectedLocation.timezone === 5.5
+                ? `IST +${formatNumber('5.5')}h`
+                : `UTC${selectedLocation.timezone >= 0 ? '+' : ''}${formatNumber(selectedLocation.timezone)}h`}
+            </span>
           </span>
         </div>
       </div>
 
-      {/* Flipkart / Amazon Style Wide Search Input + Action Buttons */}
+      {/* Wide Search Input + Action Buttons */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-        {/* Search Input */}
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-cosmic-gold absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-amber-400/80 absolute left-3.5 top-3" />
           <input
             type="text"
             placeholder={
               language === 'or'
-                ? '🔍 ଗ୍ରାମ, ପଞ୍ଚାୟତ, ବ୍ଲକ୍, ସହର ବା ପିନ୍‌କୋଡ୍ ଖୋଜନ୍ତୁ (Search Village, Block, Town, Pincode)...'
+                ? 'ସମଗ୍ର ଭାରତ: ଗାଁ, ସହର, ଜିଲ୍ଲା ବା ପିନ୍‌କୋଡ୍ ଖୋଜନ୍ତୁ...'
                 : language === 'hi'
-                ? '🔍 गांव, पंचायत, ब्लॉक, शहर या पिनकोड खोजें...'
-                : '🔍 Search any village, panchayat, block, town or pincode in Odisha...'
+                ? 'संपूर्ण भारत: गाँव, शहर, ज़िला या पिनकोड खोजें...'
+                : 'Search All India: village, town, city or 6-digit PIN...'
             }
             value={searchQuery}
             onFocus={() => setIsDropdownOpen(true)}
@@ -190,48 +363,136 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
               setSearchQuery(e.target.value);
               setIsDropdownOpen(true);
             }}
-            className="w-full bg-cosmic-900/90 border border-slate-700/90 focus:border-cosmic-gold rounded-2xl pl-10 pr-9 py-2.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none shadow-inner"
+            className="w-full min-h-[40px] bg-[#060b17] border border-slate-700 focus:border-amber-400 rounded-xl pl-10 pr-10 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none transition-colors"
           />
-          {searchQuery && (
+          {isSearchingPanIndia ? (
+            <Loader2 className="w-4 h-4 text-amber-400 animate-spin absolute right-3 top-3" />
+          ) : searchQuery ? (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-200"
+              className="absolute right-3 top-3 text-slate-400 hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
-          )}
-          {isSearchingOnline && (
-            <Loader2 className="w-4 h-4 text-cosmic-gold animate-spin absolute right-3 top-2.5" />
-          )}
+          ) : null}
         </div>
 
-        {/* 1-Click GPS Button (Flipkart "Use Current Location" style) */}
         <button
           type="button"
           onClick={handleUseDeviceGPS}
-          title={language === 'or' ? 'ମୋର ପ୍ରକୃତ GPS ସ୍ଥାନ ନିଅନ୍ତୁ' : 'मेरा वास्तविक GPS स्थान लें'}
-          className="px-4 py-2.5 bg-emerald-950/80 border border-emerald-500/50 hover:bg-emerald-900 text-emerald-300 rounded-2xl text-xs font-bold transition-all shadow-md active:scale-95 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+          disabled={isLocatingGps}
+          title={language === 'or' ? 'ମୋର ପ୍ରକୃତ GPS ସ୍ଥାନ ନିଅନ୍ତୁ' : language === 'hi' ? 'मेरा वास्तविक GPS स्थान लें' : 'Use device GPS coordinates'}
+          className="px-3.5 py-2 bg-emerald-500/15 border border-emerald-500/40 hover:bg-emerald-500/25 disabled:opacity-60 text-emerald-300 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
         >
-          <Navigation className="w-4 h-4 animate-pulse" />
-          <span>{language === 'or' ? '📍 ମୋର GPS ସ୍ଥାନ' : language === 'hi' ? '📍 मेरा GPS स्थान' : '📍 Use My GPS'}</span>
+          <Navigation className="w-3.5 h-3.5" />
+          <span>{isLocatingGps ? (language === 'or' ? 'ଖୋଜୁଛି...' : language === 'hi' ? 'खोज रहा है...' : 'Locating...') : (language === 'or' ? 'ମୋର GPS' : language === 'hi' ? 'मेरा GPS' : 'Use GPS')}</span>
         </button>
 
-        {/* Custom Village Modal Trigger */}
         <button
           type="button"
-          onClick={() => setShowCustomModal(true)}
-          title={language === 'or' ? 'ନିଜ ଗାଁ ଯୋଡ଼ନ୍ତୁ' : 'कस्टम गांव जोड़ें'}
-          className="px-4 py-2.5 bg-cosmic-900 border border-cosmic-gold/50 hover:bg-cosmic-850 text-cosmic-gold rounded-2xl text-xs font-bold transition-all shadow-md active:scale-95 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+          onClick={() => {
+            setCustomLookupStatus(null);
+            setCustomStateEn(activeStateEn || selectedLocation.state?.en || 'Delhi');
+            setCustomLat(selectedLocation.latitude.toFixed(4));
+            setCustomLon(selectedLocation.longitude.toFixed(4));
+            setCustomDistrict(selectedLocation.district?.[language] || '');
+            setShowCustomModal(true);
+          }}
+          title={language === 'or' ? 'ନିଜ ଗାଁ ଯୋଡ଼ନ୍ତୁ' : language === 'hi' ? 'कस्टम गांव जोड़ें' : 'Add custom village coordinates'}
+          className="px-3.5 py-2 bg-amber-500/10 border border-amber-400/35 hover:bg-amber-500/20 text-amber-300 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
         >
-          <PlusCircle className="w-4 h-4" />
-          <span>{language === 'or' ? '➕ ଗାଁ ଯୋଡ଼ନ୍ତୁ' : language === 'hi' ? '➕ गांव जोड़ें' : '➕ Add Village'}</span>
+          <PlusCircle className="w-3.5 h-3.5" />
+          <span>{language === 'or' ? 'ଗାଁ ଯୋଡ଼ନ୍ତୁ' : language === 'hi' ? 'गांव जोड़ें' : 'Custom Place'}</span>
         </button>
       </div>
 
-      {/* Quick Select Popular Places in Odisha */}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 py-1">
+      {/* Direct All-India 36 States/UTs + 778 Districts Instant Selector Row */}
+      <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="flex items-center gap-1.5 bg-[#060b17] border border-cyan-500/35 rounded-xl px-2.5 py-1.5">
+          <span className="text-[10px] font-bold text-cyan-300 shrink-0">
+            🏛️ {language === 'or' ? 'ରାଜ୍ୟ:' : language === 'hi' ? 'राज्य:' : 'State:'}
+          </span>
+          <select
+            data-testid="locbox-state-select"
+            aria-label={language === 'or' ? 'ରାଜ୍ୟ ବାଛନ୍ତୁ (୩୬)' : language === 'hi' ? 'राज्य चुनें (36)' : 'Select State or UT (All 36)'}
+            value={activeStateEn}
+            onChange={(e) => {
+              const nextStEn = e.target.value;
+              const rep = getRepresentativeLocationForState(nextStEn);
+              const stLabel = getStateTrilingualName(nextStEn);
+              const cleanEn = stripStateSuffix(rep.nameEn, stLabel.en) || rep.nameEn;
+              const cleanHi = stripStateSuffix(rep.nameHi, stLabel.hi) || rep.nameHi;
+              const cleanOr = stripStateSuffix(rep.nameOr, stLabel.or) || rep.nameOr;
+              onSelectLocation({
+                id: rep.id,
+                name: { en: cleanEn, hi: cleanHi, or: cleanOr },
+                district: { en: cleanEn, hi: cleanHi, or: rep.districtOr || cleanOr },
+                state: { en: stLabel.en, hi: stLabel.hi, or: stLabel.or },
+                latitude: rep.lat,
+                longitude: rep.lon,
+                timezone: 5.5,
+              });
+              setIsDropdownOpen(false);
+            }}
+            className="flex-1 min-w-0 bg-transparent text-xs font-bold text-cyan-100 focus:outline-none cursor-pointer truncate"
+          >
+            {statesList.map((st) => (
+              <option key={st.en} value={st.en} className="bg-[#060b17] text-slate-100">
+                {st[language]}
+                {language !== 'en' ? ` (${st.en})` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-1.5 bg-[#060b17] border border-amber-400/35 rounded-xl px-2.5 py-1.5">
+          <span className="text-[10px] font-bold text-amber-300 shrink-0">
+            📍 {language === 'or' ? 'ଜିଲ୍ଲା:' : language === 'hi' ? 'ज़िला:' : 'District:'}
+          </span>
+          <select
+            data-testid="locbox-district-select"
+            aria-label={language === 'or' ? 'ଜିଲ୍ଲା ବାଛନ୍ତୁ' : language === 'hi' ? 'ज़िला चुनें' : 'Select District'}
+            value={
+              activeStateDistricts.find(
+                (d) =>
+                  selectedLocation.id === buildDistrictLocationId(activeStateEn, d.en) ||
+                  selectedLocation.district?.en?.toLowerCase() === d.en.toLowerCase() ||
+                  selectedLocation.name.en.split(' (')[0].toLowerCase() === d.en.toLowerCase()
+              )?.en || ''
+            }
+            onChange={(e) => {
+              const d = activeStateDistricts.find((x) => x.en === e.target.value);
+              if (!d) return;
+              onSelectLocation({
+                id: buildDistrictLocationId(activeStateEn, d.en),
+                name: { en: d.en, hi: d.hi, or: d.or },
+                district: { en: d.en, hi: d.hi, or: d.or },
+                state: { en: activeStateObj.en, hi: activeStateObj.hi, or: activeStateObj.or },
+                latitude: d.lat,
+                longitude: d.lon,
+                timezone: 5.5,
+              });
+              setIsDropdownOpen(false);
+            }}
+            className="flex-1 min-w-0 bg-transparent text-xs font-bold text-amber-100 focus:outline-none cursor-pointer truncate"
+          >
+            <option value="" className="bg-[#060b17] text-slate-300">
+              {selectedLocation.name[language]} ({activeStateObj[language]})
+            </option>
+            {activeStateDistricts.map((d) => (
+              <option key={d.en} value={d.en} className="bg-[#060b17] text-slate-100">
+                {d[language]} ({activeStateObj[language]})
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Quick Select Popular Places (single horizontal swipe row on mobile to save vertical space) */}
+      <div className="mt-2.5 flex flex-nowrap sm:flex-wrap items-center gap-1.5 py-0.5 overflow-x-auto mobile-touch-scroll no-scrollbar">
         <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider shrink-0 mr-1">
-          {language === 'or' ? 'ଶୀଘ୍ର ଚୟନ:' : 'त्वरित चयन:'}
+          {language === 'or' ? 'ଶୀଘ୍ର ଚୟନ:' : language === 'hi' ? 'त्वरित चयन:' : 'Quick:'}
         </span>
         {QUICK_PLACES.map((p) => {
           const isSelected = selectedLocation.id === p.id;
@@ -243,10 +504,10 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 onSelectLocation(p);
                 setIsDropdownOpen(false);
               }}
-              className={`px-3 py-1 rounded-xl text-[11px] font-semibold transition-all whitespace-nowrap border shrink-0 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap border shrink-0 cursor-pointer ${
                 isSelected
-                  ? 'bg-cosmic-gold text-cosmic-950 font-bold border-cosmic-gold shadow-md'
-                  : 'bg-cosmic-900/60 text-slate-300 border-slate-800 hover:border-cosmic-gold/50 hover:text-cosmic-gold'
+                  ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-cosmic-950 font-black border-amber-300 shadow-sm'
+                  : 'bg-black/30 text-slate-300 border-white/10 hover:border-amber-400/40 hover:text-amber-200'
               }`}
             >
               {p.name[language]}
@@ -255,44 +516,45 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
         })}
       </div>
 
-      {/* Selected Location Full Telemetry Banner */}
-      <div className="mt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-gradient-to-r from-cosmic-900/90 via-cosmic-850/80 to-cosmic-900/90 border border-cosmic-gold/30 rounded-2xl p-3 text-xs shadow-inner">
-        <div className="flex items-center gap-2.5 truncate">
-          <div className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 shrink-0">
-            <CheckCircle2 className="w-4 h-4" />
-          </div>
-          <div className="truncate">
-            <div className="font-bold text-slate-100 flex items-center gap-1.5 truncate">
-              <span>{selectedLocation.name[language]}</span>
-              {selectedLocation.district && (
-                <span className="text-cosmic-gold font-medium">({selectedLocation.district[language]})</span>
-              )}
-              {selectedLocation.pincode && (
-                <span className="text-slate-400 text-[10px] font-mono bg-slate-800 px-1.5 py-0.5 rounded">PIN: {selectedLocation.pincode}</span>
-              )}
-            </div>
-            <div className="text-[10px] text-slate-400">
-              {selectedLocation.state[language]} • {language === 'or' ? 'ପ୍ରାମାଣିକ ଭୌଗୋଳିକ ସ୍ଥାନ ସକ୍ରିୟ' : 'प्रमाणित भौगोलिक स्थान सक्रिय'}
-            </div>
-          </div>
+      {/* Selected Location Summary Line (Always shows City/District AND State clearly) */}
+      <div
+        data-testid="locbox-selected-summary"
+        className="mt-2.5 flex flex-wrap items-center justify-between gap-2 bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-xs"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span className="font-bold text-slate-100 truncate">
+            {formatCityWithState(
+              `${selectedLocation.name[language]}${
+                selectedLocation.district &&
+                selectedLocation.district[language] !== selectedLocation.name[language]
+                  ? ` (${selectedLocation.district[language]})`
+                  : ''
+              }`,
+              activeStateObj[language]
+            )}
+          </span>
+          {selectedLocation.pincode && (
+            <span className="text-slate-400 text-[10px] font-mono bg-white/5 px-1.5 py-0.5 rounded">PIN: {selectedLocation.pincode}</span>
+          )}
         </div>
-
-        <div className="text-right shrink-0">
-          <div className="text-[11px] font-mono font-bold text-cosmic-gold">
-            {formatNumber(selectedLocation.latitude.toFixed(2))}°N, {formatNumber(selectedLocation.longitude.toFixed(2))}°E
-          </div>
-          <div className="text-[10px] text-emerald-400 font-semibold">
-            ● 100% Real Geocentric Math
-          </div>
-        </div>
+        <span className="text-[10.5px] text-emerald-300/90 font-bold">
+          🏛️ {activeStateObj[language]} • {language === 'or' ? 'ପ୍ରକୃତ ଭୂ-କେନ୍ଦ୍ରିକ ଗଣନା' : language === 'hi' ? 'सटीक भू-केंद्रिक गणना' : 'Verified Sidereal Anchor'}
+        </span>
       </div>
 
       {/* Autocomplete Search Dropdown */}
       {isDropdownOpen && (
-        <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-cosmic-950 border-2 border-cosmic-gold/60 rounded-3xl shadow-2xl p-3 backdrop-blur-2xl animate-in fade-in max-h-72 overflow-y-auto mobile-touch-scroll-y touch-pan-y cosmic-visible-scrollbar pr-2">
-          <div className="text-[10px] text-slate-400 font-semibold px-2 pb-2 uppercase tracking-wider flex items-center justify-between border-b border-slate-800">
-            <span>{language === 'or' ? 'ଓଡ଼ିଶା ଓ ଭାରତର ଉପଲବ୍ଧ ସ୍ଥାନ (Matching Locations)' : 'सुझाए गए स्थान'}</span>
-            <span className="text-cosmic-gold font-mono">{formatNumber(results.length)}</span>
+        <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-[#080e1e] border-2 border-cosmic-gold/60 rounded-3xl shadow-2xl p-3 max-h-72 overflow-y-auto mobile-touch-scroll-y touch-pan-y cosmic-visible-scrollbar pr-2">
+          <div className="text-[10px] text-slate-400 font-semibold px-2 pb-2 uppercase tracking-wider flex items-center justify-between gap-2 border-b border-slate-800">
+            <span className="truncate">
+              {language === 'or'
+                ? 'ସମଗ୍ର ଭାରତ • ୧୯,୨୦୦+ ପିନ୍ ଓ ୬,୫୦୦+ ସହର'
+                : language === 'hi'
+                ? 'संपूर्ण भारत • 19,200+ पिन व 6,500+ शहर'
+                : 'All India • 19,200+ PINs & 6,500+ Cities • Offline'}
+            </span>
+            <span className="text-cosmic-gold font-mono shrink-0">{formatNumber(results.length)}</span>
           </div>
 
           <div className="space-y-1.5 mt-2">
@@ -324,8 +586,8 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                       </div>
                     </div>
                   </div>
-                  <span className="text-[10px] text-slate-400 font-mono shrink-0 ml-2 bg-slate-900 px-2 py-1 rounded-lg border border-slate-800">
-                    {formatNumber(loc.latitude.toFixed(2))}°, {formatNumber(loc.longitude.toFixed(2))}°
+                  <span className="text-[10px] text-slate-300 font-mono shrink-0 ml-2 bg-slate-900 px-2 py-1 rounded-lg border border-slate-800">
+                    {formatLatLonHemisphere(loc.latitude, loc.longitude, 2, formatNumber)}
                   </span>
                 </div>
               );
@@ -334,17 +596,28 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
         </div>
       )}
 
-      {/* Custom Village Modal */}
+      {/* Custom Village Modal (All-India 36 States/UTs + 778 Districts + PIN Auto-Fill) */}
       {showCustomModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowCustomModal(false); }}
+        >
           <form
             onSubmit={handleSaveCustom}
-            className="w-full max-w-md bg-cosmic-950 border-2 border-cosmic-gold rounded-3xl p-6 shadow-2xl space-y-4"
+            className="w-full max-w-md bg-[#080e1e] border-2 border-cosmic-gold rounded-3xl p-5 sm:p-6 shadow-2xl space-y-3.5 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h4 className="text-sm font-bold text-cosmic-gold flex items-center gap-2 font-serif">
                 <PlusCircle className="w-4 h-4" />
-                <span>{language === 'or' ? 'ନିଜ ଗ୍ରାମ କିମ୍ବା କଷ୍ଟମ ସ୍ଥାନ ଯୋଡ଼ନ୍ତୁ' : 'कस्टम गांव या स्थान जोड़ें'}</span>
+                <span>
+                  {language === 'or'
+                    ? 'ସମଗ୍ର ଭାରତ: କଷ୍ଟମ ଗ୍ରାମ / ସ୍ଥାନ ଯୋଡ଼ନ୍ତୁ'
+                    : language === 'hi'
+                    ? 'संपूर्ण भारत: कस्टम गांव या स्थान जोड़ें'
+                    : 'All India: Add Custom Village or Place'}
+                </span>
               </h4>
               <button
                 type="button"
@@ -355,27 +628,96 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
               </button>
             </div>
 
-            <div>
-              <label className="text-xs text-slate-300 block mb-1">
-                {language === 'or' ? 'ଗ୍ରାମ / ସହରର ନାମ (Village / Town Name)' : 'गांव / शहर का नाम'}
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Birapratappur, Sakhigopal, Nimapara..."
-                value={customName}
-                onChange={(e) => setCustomName(e.target.value)}
-                required
-                className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="sm:col-span-2">
+                <label className="text-xs text-slate-300 block mb-1">
+                  {language === 'or'
+                    ? 'ଗ୍ରାମ / ସହରର ନାମ *'
+                    : language === 'hi'
+                    ? 'गांव / शहर का नाम *'
+                    : 'Village / Town Name *'}
+                </label>
+                <input
+                  type="text"
+                  placeholder={language === 'or' ? 'ଯଥା: କଳାରାବାଙ୍କ, ବାରଣାସୀ, ପୁଣେ...' : language === 'hi' ? 'जैसे: रामपुर, वाराणसी, पुणे...' : 'e.g. Rampur, Kalarabank, Varanasi...'}
+                  value={customName}
+                  onChange={(e) => setCustomName(e.target.value)}
+                  required
+                  className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-slate-300 block mb-1">
+                  {language === 'or' ? 'ପିନ୍‌କୋଡ୍' : language === 'hi' ? 'पिनकोड' : 'PIN Code'}
+                </label>
+                <input
+                  type="text"
+                  maxLength={6}
+                  placeholder={language === 'or' ? 'ଯଥା: ୭୫୨୦୦୧' : language === 'hi' ? 'जैसे: ११०००१' : 'e.g. 110001'}
+                  value={customPincode}
+                  onChange={(e) => setCustomPincode(e.target.value)}
+                  className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none"
+                />
+              </div>
             </div>
+
+            {/* State + District Preset Selectors (All 36 States/UTs & 778 Districts) */}
+            {statesList.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-xs text-slate-300 block mb-1">
+                    {language === 'or' ? 'ରାଜ୍ୟ / କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ' : language === 'hi' ? 'राज्य / केंद्रशासित प्रदेश' : 'State / UT (All 36)'}
+                  </label>
+                  <select
+                    value={customStateEn}
+                    onChange={(e) => setCustomStateEn(e.target.value)}
+                    className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none cursor-pointer"
+                  >
+                    {statesList.map(st => (
+                      <option key={st.en} value={st.en} className="bg-cosmic-950 text-slate-100">
+                        {st[language]} ({st.en})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs text-slate-300 block mb-1">
+                    {language === 'or' ? 'ଜିଲ୍ଲା ପ୍ରିସେଟ୍' : language === 'hi' ? 'ज़िला प्रीसेट' : 'District Preset'}
+                  </label>
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const d = districtsList.find(x => x.en === e.target.value);
+                      if (d) {
+                        setCustomDistrict(d[language] || d.en);
+                        setCustomLat(d.lat.toFixed(4));
+                        setCustomLon(d.lon.toFixed(4));
+                      }
+                    }}
+                    className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none cursor-pointer"
+                  >
+                    <option value="" className="bg-cosmic-950 text-slate-400">
+                      {language === 'or' ? 'ଜିଲ୍ଲା ବାଛନ୍ତୁ...' : language === 'hi' ? 'ज़िला चुनें...' : 'Pick district centroid...'}
+                    </option>
+                    {districtsList.map(d => (
+                      <option key={d.en} value={d.en} className="bg-cosmic-950 text-slate-100">
+                        {d[language]} ({d.en})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="text-xs text-slate-300 block mb-1">
-                {language === 'or' ? 'ଜିଲ୍ଲା (District)' : 'जिला (District)'}
+                {language === 'or' ? 'ଜିଲ୍ଲା ନାମ' : language === 'hi' ? 'ज़िला' : 'District / Region'}
               </label>
               <input
                 type="text"
-                placeholder="e.g. Puri, Cuttack, Ganjam..."
+                placeholder={language === 'or' ? 'ଯଥା: ପୁରୀ, ପାଟନା, ବାରଣାସୀ, ଜୟପୁର...' : language === 'hi' ? 'जैसे: जयपुर, पटना, वाराणसी, पुणे...' : 'e.g. Jaipur, Varanasi, Patna, Pune...'}
                 value={customDistrict}
                 onChange={(e) => setCustomDistrict(e.target.value)}
                 className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none"
@@ -385,7 +727,11 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs text-slate-300 block mb-1">
-                  {language === 'or' ? 'ଅକ୍ଷାଂଶ (Latitude °N)' : 'अक्षांश (Latitude °N)'}
+                  {language === 'or'
+                    ? 'ଅକ୍ଷାଂଶ (Latitude, +N/-S)'
+                    : language === 'hi'
+                    ? 'अक्षांश (Latitude, +N/-S)'
+                    : 'Latitude (+N / -S)'}
                 </label>
                 <input
                   type="number"
@@ -399,7 +745,11 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
 
               <div>
                 <label className="text-xs text-slate-300 block mb-1">
-                  {language === 'or' ? 'ଦ୍ରାଘିମାଂଶ (Longitude °E)' : 'देशांतर (Longitude °E)'}
+                  {language === 'or'
+                    ? 'ଦ୍ରାଘିମାଂଶ (Longitude, +E/-W)'
+                    : language === 'hi'
+                    ? 'देशांतर (Longitude, +E/-W)'
+                    : 'Longitude (+E / -W)'}
                 </label>
                 <input
                   type="number"
@@ -412,19 +762,40 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
               </div>
             </div>
 
+            <div>
+              <button
+                type="button"
+                onClick={handleAutoFillCustom}
+                disabled={customLookupBusy || (!customPincode.trim() && !customName.trim())}
+                className="w-full py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {customLookupBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Compass className="w-3.5 h-3.5 text-sky-300" />}
+                <span>
+                  {language === 'or'
+                    ? 'ପିନ୍‌କୋଡ୍ / ସହରରୁ ସଠିକ୍ ସ୍ଥାନ ଅଫ୍‌ଲାଇନ୍ ପୂରଣ କରନ୍ତୁ'
+                    : language === 'hi'
+                    ? 'पिनकोड / शहर से सटीक स्थान ऑफ़लाइन भरें'
+                    : 'Auto-Fill Real Coords from PIN / Town (Offline)'}
+                </span>
+              </button>
+              {customLookupStatus && (
+                <p className="text-[11px] font-semibold text-emerald-300 text-center mt-1.5">{customLookupStatus}</p>
+              )}
+            </div>
+
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
               <button
                 type="button"
                 onClick={() => setShowCustomModal(false)}
                 className="px-4 py-2 text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
               >
-                {language === 'or' ? 'ବାତିଲ୍' : 'रद्द'}
+                {language === 'or' ? 'ବାତିଲ୍' : language === 'hi' ? 'रद्द करें' : 'Cancel'}
               </button>
               <button
                 type="submit"
                 className="px-5 py-2 bg-cosmic-gold hover:bg-yellow-400 text-cosmic-950 rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer"
               >
-                {language === 'or' ? 'ସୁନିଶ୍ଚିତ କରନ୍ତୁ' : 'जोड़ें'}
+                {language === 'or' ? 'ସୁନିଶ୍ଚିତ କରନ୍ତୁ' : language === 'hi' ? 'सहेजें' : 'Save Place'}
               </button>
             </div>
           </form>

@@ -1,21 +1,44 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState, useTransition } from 'react';
 import { I18nProvider, useI18n } from './localization/i18n';
+import { useAntiScreenshotGuard } from './core/security/screenCaptureGuard';
 import { Header } from './components/layout/Header';
 import { NavigationBar, NavTab } from './components/layout/NavigationBar';
 import { PanjikaView } from './components/panjika/PanjikaView';
 import { OdiaCalendarView } from './components/calendar/OdiaCalendarView';
-import { KundaliRenderer } from './components/jataka/KundaliRenderer';
-import { CosmosView } from './components/3d/CosmosView';
-import { MilanMatchView } from './components/milan/MilanMatchView';
-import { DigitalMala108 } from './components/mala/DigitalMala108';
-import { CalmStudio } from './components/meditation/CalmStudio';
-import { SmartVedicTodo } from './components/todo/SmartVedicTodo';
-import { AdvancePalmReader } from './components/palm/AdvancePalmReader';
-import { calculatePanjika } from './core/panjika/panjika_engine';
-import { getSavedUserLocation } from './core/geo/mobileLocationService';
+import { AccountVaultModal } from './components/commerce/AccountVaultModal';
+import { LaunchSessionAdModal } from './components/commerce/LaunchSessionAdModal';
+import { SmartBannerAd } from './components/commerce/SmartBannerAd';
+import { entitlementService } from './core/commerce/entitlementService';
+import {
+  LAUNCH_AD_DELAY_MS,
+  hasNativeAndroidAds,
+  markSessionLaunchAdShown,
+  shouldScheduleLaunchAd,
+  showNativeLaunchAdAsync,
+} from './core/commerce/adManager';
+import {
+  buildBriefingFromSavedProfile,
+  fireDailyHoroscopeAlert,
+  loadDailyNotifPrefs,
+  loadPrimaryDailyProfile,
+  shouldFireTodayNotification,
+} from './core/jataka/daily_horoscope_service';
+import { useVisibilitySafeInterval } from './core/perf/useFrameThrottle';
+import { getSavedUserLocation, LOCATION_CHANGED_EVENT } from './core/geo/mobileLocationService';
+import { inferStateFromLocation, ODISHA_CITIES } from './core/panjika/odia_calendar_engine';
+
+// Code-split heavy secondary suites so initial PC & Mobile boot parses <40% JS and uses minimal RAM
+const KundaliRenderer = lazy(() => import('./components/jataka/KundaliRenderer').then(m => ({ default: m.KundaliRenderer })));
+const CosmosView = lazy(() => import('./components/3d/CosmosView').then(m => ({ default: m.CosmosView })));
+const MilanMatchView = lazy(() => import('./components/milan/MilanMatchView').then(m => ({ default: m.MilanMatchView })));
+const DigitalMala108 = lazy(() => import('./components/mala/DigitalMala108').then(m => ({ default: m.DigitalMala108 })));
+const CalmStudio = lazy(() => import('./components/meditation/CalmStudio').then(m => ({ default: m.CalmStudio })));
+const SmartVedicTodo = lazy(() => import('./components/todo/SmartVedicTodo').then(m => ({ default: m.SmartVedicTodo })));
+const AdvancePalmReader = lazy(() => import('./components/palm/AdvancePalmReader').then(m => ({ default: m.AdvancePalmReader })));
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
+  language?: 'or' | 'hi' | 'en';
 }
 
 interface ErrorBoundaryState {
@@ -39,10 +62,26 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
 
   render() {
     if (this.state.hasError) {
+      const lang =
+        this.props.language ||
+        (typeof localStorage !== 'undefined' ? (localStorage.getItem('divyajyoti_lang') as 'or' | 'hi' | 'en' | null) : null) ||
+        'hi';
+      const title =
+        lang === 'or'
+          ? 'ପ୍ରଦର୍ଶନରେ ତ୍ରୁଟି ଦେଖାଦେଇଛି'
+          : lang === 'hi'
+          ? 'प्रदर्शन में त्रुटि आई है'
+          : 'Display Error Encountered';
+      const retryLabel =
+        lang === 'or'
+          ? '🔄 ପୁନର୍ବାର ଚେଷ୍ଟା କରନ୍ତୁ'
+          : lang === 'hi'
+          ? '🔄 पुनः प्रयास करें'
+          : '🔄 Try Again';
       return (
         <div className="p-8 bg-cosmic-950/90 border border-rose-500/40 rounded-3xl text-center space-y-4 my-8 max-w-2xl mx-auto">
           <div className="text-4xl">⚠️</div>
-          <h2 className="text-xl font-bold text-rose-300 font-serif">ପ୍ରଦର୍ଶନରେ ତ୍ରୁଟି ଦେଖାଦେଇଛି (Rendering Error)</h2>
+          <h2 className="text-xl font-bold text-rose-300 font-serif">{title}</h2>
           <p className="text-xs text-slate-300 font-mono bg-black/50 p-3 rounded-xl max-w-xl mx-auto overflow-x-auto text-left">
             {this.state.error?.message || 'Unknown error occurred'}
           </p>
@@ -51,7 +90,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
             onClick={() => this.setState({ hasError: false, error: null })}
             className="px-5 py-2.5 bg-gradient-to-r from-cosmic-gold to-amber-500 text-cosmic-950 font-bold text-xs rounded-xl cursor-pointer hover:shadow-lg transition-all"
           >
-            🔄 ପୁନର୍ବାର ଚେଷ୍ଟା କରନ୍ତୁ (Retry)
+            {retryLabel}
           </button>
         </div>
       );
@@ -60,84 +99,307 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
   }
 }
 
+const VALID_TABS: NavTab[] = [
+  'panjika',
+  'calendar',
+  'jataka',
+  'cosmos',
+  'milan',
+  'mala',
+  'meditation',
+  'todo',
+  'palm',
+];
+
 const MainAppContent: React.FC = () => {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const [, startTabTransition] = useTransition();
+  const { captureAlertVisible, dismissCaptureAlert } = useAntiScreenshotGuard(true);
+  const [morningBanner, setMorningBanner] = useState<{ title: string; body: string } | null>(null);
+  const [launchAdOpen, setLaunchAdOpen] = useState(false);
+  const [isOdishaState, setIsOdishaState] = useState<boolean>(() => {
+    const savedLoc = getSavedUserLocation() || ODISHA_CITIES[0];
+    return inferStateFromLocation(savedLoc) === 'Odisha';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const syncFooterState = () => {
+      const savedLoc = getSavedUserLocation() || ODISHA_CITIES[0];
+      setIsOdishaState(inferStateFromLocation(savedLoc) === 'Odisha');
+    };
+    window.addEventListener(LOCATION_CHANGED_EVENT, syncFooterState);
+    window.addEventListener('storage', syncFooterState);
+    return () => {
+      window.removeEventListener(LOCATION_CHANGED_EVENT, syncFooterState);
+      window.removeEventListener('storage', syncFooterState);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.title = isOdishaState
+      ? language === 'or'
+        ? 'ଦିବ୍ୟଜ୍ୟୋତି କାଳିଆ ପାଞ୍ଜି | DivyaJyoti Kalia Panjika'
+        : language === 'hi'
+        ? 'दिव्यज्योति कालिया पंचांग | DivyaJyoti Kalia Panjika'
+        : 'DivyaJyoti Kalia Panjika • Official Odia Almanac'
+      : language === 'or'
+      ? 'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ | DivyaJyoti Vedic Panchang'
+      : language === 'hi'
+      ? 'दिव्यज्योति वैदिक पंचांग | DivyaJyoti Vedic Panchang'
+      : 'DivyaJyoti Vedic Panchang • All-India Almanac';
+  }, [isOdishaState, language]);
   const [activeTab, setActiveTab] = useState<NavTab>(() => {
     if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = (params.get('tab') || '').toLowerCase();
+      if (VALID_TABS.includes(tabParam as NavTab)) {
+        return tabParam as NavTab;
+      }
       const hash = window.location.hash.replace('#', '').toLowerCase();
-      const validTabs: NavTab[] = ['panjika', 'calendar', 'jataka', 'cosmos', 'milan', 'mala', 'meditation', 'todo', 'palm'];
-      if (validTabs.includes(hash as NavTab)) {
+      if (VALID_TABS.includes(hash as NavTab)) {
         return hash as NavTab;
       }
     }
-    return 'calendar';
+    return 'panjika';
   });
 
-  const handleTabChange = (tab: NavTab) => {
-    setActiveTab(tab);
+  // Cold-Launch Session Ad (5s after opening app, strictly once per app session for Free users)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !shouldScheduleLaunchAd()) return;
+    const timer = window.setTimeout(async () => {
+      if (!shouldScheduleLaunchAd()) return;
+      markSessionLaunchAdShown();
+      if (hasNativeAndroidAds()) {
+        await showNativeLaunchAdAsync();
+      } else {
+        setLaunchAdOpen(true);
+      }
+    }, LAUNCH_AD_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const handleTabChange = useCallback((tab: NavTab) => {
+    startTabTransition(() => {
+      setActiveTab(tab);
+    });
     if (typeof window !== 'undefined') {
-      window.location.hash = tab;
+      if (window.location.hash.replace('#', '').toLowerCase() !== tab) {
+        window.location.hash = tab;
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  };
+  }, [startTabTransition]);
 
   // Deep-link support: SevaMandala cards & any hash navigation switch tabs live.
   React.useEffect(() => {
-    const VALID_TABS: NavTab[] = ['panjika', 'calendar', 'jataka', 'cosmos', 'milan', 'mala', 'meditation', 'todo', 'palm'];
     const onHashChange = () => {
       const h = window.location.hash.replace('#', '').toLowerCase();
       if (VALID_TABS.includes(h as NavTab)) {
-        setActiveTab(h as NavTab);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        startTabTransition(() => {
+          setActiveTab(h as NavTab);
+        });
+        window.scrollTo({ top: 0, behavior: 'auto' });
       }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [startTabTransition]);
 
-  const todayPanjika = React.useMemo(() => {
-    const savedLoc = getSavedUserLocation();
-    const lat = savedLoc?.lat ?? 19.8135; // Default: Srikshetra Puri
-    const lon = savedLoc?.lon ?? 85.8312;
-    return calculatePanjika(new Date(), lat, lon);
+  const handleNavigateJataka = useCallback(() => handleTabChange('jataka'), [handleTabChange]);
+
+  // Daily Horoscope Notification Scheduler (runs cleanly when app opens or minute passes configured alarm time)
+  const checkDailyHoroscopeAlarm = useCallback(async () => {
+    const profile = loadPrimaryDailyProfile();
+    if (!profile) return;
+    const prefs = loadDailyNotifPrefs();
+    if (!shouldFireTodayNotification(prefs)) return;
+    try {
+      const { briefing } = buildBriefingFromSavedProfile(profile, new Date());
+      const langKey = (language === 'or' || language === 'hi' ? language : 'en') as 'or' | 'hi' | 'en';
+      const payload = await fireDailyHoroscopeAlert(briefing, profile.nativeName, prefs, langKey, true);
+      setMorningBanner(payload);
+    } catch { /* ignore */ }
+  }, [language]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => { void checkDailyHoroscopeAlarm(); }, 2200);
+    return () => clearTimeout(timer);
+  }, [checkDailyHoroscopeAlarm]);
+
+  useVisibilitySafeInterval(() => {
+    void checkDailyHoroscopeAlarm();
+  }, 60000);
+
+  // Measure the fixed top bar height dynamically so content never slips underneath it
+  const headerShellRef = React.useRef<HTMLDivElement | null>(null);
+  const [headerHeight, setHeaderHeight] = useState<number>(126);
+
+  React.useEffect(() => {
+    const el = headerShellRef.current;
+    if (!el) return;
+    const syncHeight = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) setHeaderHeight(h);
+    };
+    syncHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   return (
-    <div className="min-h-screen bg-cosmic-950 text-slate-100 flex flex-col font-sans selection:bg-cosmic-gold selection:text-cosmic-950">
-      {/* Background Cosmic Star Glows */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div className="absolute -top-40 -left-40 w-96 h-96 bg-cosmic-saffron/10 rounded-full blur-3xl" />
-        <div className="absolute top-1/3 -right-40 w-96 h-96 bg-cosmic-gold/10 rounded-full blur-3xl" />
-        <div className="absolute -bottom-40 left-1/3 w-96 h-96 bg-cosmic-amethyst/10 rounded-full blur-3xl" />
+    <div
+      className="min-h-screen overflow-x-clip text-slate-100 flex flex-col font-sans selection:bg-cosmic-gold selection:text-cosmic-950"
+      style={{
+        background:
+          'radial-gradient(ellipse 65% 40% at 10% 0%, rgba(255, 111, 0, 0.08), transparent 60%), radial-gradient(ellipse 60% 45% at 92% 35%, rgba(255, 215, 0, 0.06), transparent 60%), radial-gradient(ellipse 65% 45% at 40% 100%, rgba(168, 85, 247, 0.08), transparent 60%), #060714',
+      }}
+    >
+      {/* Unified Rock-Solid Fixed Top Shell (Brand Heading + Navigation Tabs stay locked at top:0 on EVERY page!) */}
+      <div
+        ref={headerShellRef}
+        data-testid="app-sticky-header"
+        className="fixed top-0 left-0 right-0 z-50 w-full overflow-x-hidden bg-[#060816] border-b border-cosmic-gold/25 shadow-[0_10px_30px_-10px_rgba(2,4,16,0.96)] print:hidden"
+        style={{ transform: 'translateZ(0)', willChange: 'transform' }}
+      >
+        <Header activeTab={activeTab} onSelectTab={handleTabChange} />
+        <NavigationBar activeTab={activeTab} setActiveTab={handleTabChange} />
       </div>
 
-      {/* Header */}
-      <Header currentTithi={todayPanjika.tithi.nameKey} />
-
-      {/* Navigation */}
-      <NavigationBar activeTab={activeTab} setActiveTab={handleTabChange} />
+      {/* Exact flow spacer matching the fixed header height so top content is never overlapped */}
+      <div
+        aria-hidden="true"
+        className="shrink-0 w-full print:hidden"
+        style={{ height: `${headerHeight}px` }}
+      />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 md:p-8 pb-28 md:pb-12">
-        <ErrorBoundary key={activeTab}>
-          {activeTab === 'panjika' && <PanjikaView />}
-          {activeTab === 'calendar' && <OdiaCalendarView />}
-          {activeTab === 'jataka' && <KundaliRenderer />}
-          {activeTab === 'cosmos' && <CosmosView />}
-          {activeTab === 'milan' && <MilanMatchView />}
-          {activeTab === 'mala' && <DigitalMala108 />}
-          {activeTab === 'meditation' && <CalmStudio />}
-          {activeTab === 'todo' && <SmartVedicTodo />}
-          {activeTab === 'palm' && <AdvancePalmReader />}
+      <main className="flex-1 max-w-[1440px] w-full min-w-0 mx-auto p-3 sm:p-5 md:p-7 pb-16 md:pb-12 relative z-10">
+        <ErrorBoundary key={activeTab} language={language}>
+          <Suspense
+            fallback={
+              <div className="min-h-[420px] flex flex-col items-center justify-center gap-3 text-amber-200/90 py-16">
+                <div className="w-9 h-9 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin" />
+                <span className="text-xs font-bold tracking-wider uppercase text-amber-300/80">
+                  Loading Sacred Studio...
+                </span>
+              </div>
+            }
+          >
+            {activeTab === 'panjika' && <PanjikaView onNavigate={handleTabChange} />}
+            {activeTab === 'calendar' && <OdiaCalendarView onNavigate={handleTabChange} />}
+            {activeTab === 'jataka' && <KundaliRenderer onNavigate={handleTabChange} />}
+            {activeTab === 'cosmos' && <CosmosView />}
+            {activeTab === 'milan' && <MilanMatchView />}
+            {activeTab === 'mala' && <DigitalMala108 />}
+            {activeTab === 'meditation' && <CalmStudio />}
+            {activeTab === 'todo' && <SmartVedicTodo />}
+            {activeTab === 'palm' && <AdvancePalmReader />}
+          </Suspense>
         </ErrorBoundary>
+
+        {/* Polite Non-Intrusive Bottom Strip for Free Users (Zero Ads on Japa Mala, Meditation, or PRO) */}
+        <SmartBannerAd activeTab={activeTab} />
       </main>
 
-      {/* 2050 Futuristic Footer */}
-      <footer className="border-t border-cosmic-gold/15 bg-cosmic-950/80 backdrop-blur-md py-4 px-6 text-center text-[11px] text-slate-400 z-10">
+      {/* Unified Account, Family Vault, Pricing Store & Acharya Studio Modal */}
+      <AccountVaultModal onNavigateJataka={handleNavigateJataka} />
+
+      {/* Once-per-session Cold Launch Sponsored Interstitial Preview (Web/PC fallback when native AdMob absent) */}
+      <LaunchSessionAdModal open={launchAdOpen} onClose={() => setLaunchAdOpen(false)} />
+
+      {/* Anti-Screenshot Privacy Shield Curtain (Blocks PrintScreen / Right-Click Capture on Protected Previews) */}
+      {captureAlertVisible && (
+        <div
+          data-testid="anti-screenshot-shield"
+          onClick={dismissCaptureAlert}
+          className="fixed inset-0 z-[130000] bg-[#040612]/96 flex items-center justify-center p-6 text-center print:hidden"
+        >
+          <div className="max-w-sm w-full rounded-3xl border-2 border-amber-400/60 bg-slate-950 p-6 shadow-2xl space-y-3">
+            <div className="text-4xl">🔒</div>
+            <h3 className="text-base font-black text-amber-300">
+              {language === 'or'
+                ? 'ସ୍କ୍ରିନସଟ୍ ସୁରକ୍ଷା ସକ୍ରିୟ'
+                : language === 'hi'
+                ? 'स्क्रीनशॉट सुरक्षा सक्रिय है'
+                : 'Screenshot Protection Active'}
+            </h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {language === 'or'
+                ? 'ସୁରକ୍ଷିତ କ୍ୟାଲେଣ୍ଡର ଓ HD ପୋଷ୍ଟର ସୁରକ୍ଷା ପାଇଁ ସ୍କ୍ରିନସଟ୍ ବନ୍ଦ ଅଛି। କ୍ଲିନ୍ A4 PDF ବା HD PNG ପାଇଁ ଡାଉନଲୋଡ଼ / ସେୟାର୍ ବଟନ୍ ବ୍ୟବହାର କରନ୍ତୁ।'
+                : language === 'hi'
+                ? 'प्रीमियम कैलेंडर व HD पोस्टर की सुरक्षा हेतु स्क्रीनशॉट प्रतिबंधित है। साफ़ A4 PDF या HD PNG पाने के लिए डाउनलोड / शेयर बटन का उपयोग करें।'
+                : 'Screen capture is protected to preserve high-DPI artwork. Please use the official Download PDF / HD PNG button to save clean watermark-free files.'}
+            </p>
+            <button
+              type="button"
+              onClick={dismissCaptureAlert}
+              className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
+            >
+              {language === 'or' ? 'ବୁଝିଲି' : language === 'hi' ? 'ठीक है' : 'Got It'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Footer */}
+      <footer className="border-t border-cosmic-gold/15 bg-[#060816]/95 py-4 px-6 text-center text-[11px] text-slate-400 z-10 print:hidden">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>✨ <strong>{t('app_name')}</strong> • {t('footer_credit')}</span>
-          <span className="text-slate-400">{t('footer_sub')}</span>
+          <span>
+            ✨{' '}
+            <strong>
+              {isOdishaState
+                ? t('app_name')
+                : language === 'or'
+                ? 'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ'
+                : language === 'hi'
+                ? 'दिव्यज्योति वैदिक पंचांग'
+                : 'DivyaJyoti Vedic Panchang'}
+            </strong>{' '}
+            • {t('footer_credit')}
+          </span>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <span className="text-slate-400">{t('footer_sub')}</span>
+            <button
+              type="button"
+              onClick={() => entitlementService.openModal({ tab: 'about' })}
+              className="text-cosmic-gold/90 hover:text-cosmic-gold underline underline-offset-2 font-semibold cursor-pointer"
+            >
+              {language === 'or' ? 'ଲାଇସେନ୍ସ ଓ କ୍ରେଡିଟ୍' : language === 'hi' ? 'लाइसेंस व क्रेडिट' : 'Licenses & Credits'}
+            </button>
+          </div>
         </div>
       </footer>
+
+      {/* Daily Morning Rashifala Banner Toast */}
+      {morningBanner && (
+        <div className="fixed bottom-4 right-4 z-[9998] max-w-sm rounded-2xl border-2 border-amber-400/70 bg-[#0b1228]/95 p-4 shadow-2xl space-y-2 print:hidden">
+          <div className="flex items-start justify-between gap-2">
+            <div className="text-xs font-black text-amber-300">{morningBanner.title}</div>
+            <button
+              type="button"
+              onClick={() => setMorningBanner(null)}
+              className="text-slate-400 hover:text-white text-xs font-bold cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-200 leading-snug">{morningBanner.body}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setMorningBanner(null);
+              handleTabChange('jataka');
+            }}
+            className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 py-1.5 text-[11px] font-black text-slate-950 cursor-pointer"
+          >
+            {language === 'or' ? 'ଆଜିର ସମ୍ପୂର୍ଣ୍ଣ ରାଶିଫଳ ଦେଖନ୍ତୁ →' : language === 'hi' ? 'आज का पूरा राशिफल देखें →' : 'Open My Daily Horoscope →'}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

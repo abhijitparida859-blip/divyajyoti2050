@@ -1,0 +1,791 @@
+export type CurrencyCode = 'INR' | 'USD';
+
+export type SubscriptionTier = 'free' | 'pro' | 'acharya';
+
+export type PlanSku =
+  | 'pdf_full_life'
+  | 'pdf_year_365'
+  | 'pdf_milan_3p'
+  | 'muhurta_pack'
+  | 'calendar_print_personal_5'
+  | 'calendar_print_business_5'
+  | 'poster_pack_10_rs2'
+  | 'festival_poster_annual'
+  | 'video_pack_10_rs5'
+  | 'royal_video_annual_501'
+  | 'family_tithi_sheet_29'
+  | 'kundali_short_pdf_29'
+  | 'kundali_pandit_print_5'
+  | 'milan_love_cert_29'
+  | 'muhurta_cert_19'
+  | 'japa_cert_19'
+  | 'japa_sadhana_29'
+  | 'dhyana_cert_19'
+  | 'dhyana_pack_29'
+  | 'graha_dhyana_49'
+  | 'palm_cert_19'
+  | 'palm_studio_29'
+  | 'palm_couple_kundali_49'
+  | 'pro_monthly'
+  | 'pro_quarterly'
+  | 'pro_annual'
+  | 'founder_lifetime'
+  | 'acharya_monthly'
+  | 'acharya_annual';
+
+export type CalendarPrintPackSku = 'calendar_print_personal_5' | 'calendar_print_business_5';
+export type KundaliPrintPackSku = 'kundali_short_pdf_29' | 'kundali_pandit_print_5';
+export type MeditationPrintPackSku = 'dhyana_cert_19' | 'dhyana_pack_29' | 'graha_dhyana_49';
+export type PalmPrintPackSku = 'palm_cert_19' | 'palm_studio_29' | 'palm_couple_kundali_49';
+
+export type PlanCategory = 'sachet' | 'pro' | 'acharya';
+
+export interface TrilingualText {
+  or: string;
+  hi: string;
+  en: string;
+}
+
+export interface CommercialPlan {
+  sku: PlanSku;
+  playProductId: string;
+  category: PlanCategory;
+  isSubscription: boolean;
+  durationDays: number | null; // null = one-time / lifetime
+  priceInr: number;
+  priceUsd: number;
+  badge?: TrilingualText;
+  highlight?: boolean;
+  title: TrilingualText;
+  subtitle: TrilingualText;
+  features: TrilingualText[];
+}
+
+export const COMMERCIAL_PLANS: CommercialPlan[] = [
+  // ---- SACHET ONE-TIME UNLOCKS (UPI Impulse Buyers) ----
+  {
+    sku: 'pdf_full_life',
+    playProductId: 'dj_sachet_pdf_full_life',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 99,
+    priceUsd: 4.99,
+    title: {
+      or: 'ସମ୍ପୂର୍ଣ୍ଣ ୨୯-ପୃଷ୍ଠା ଜାତକ ଗ୍ରନ୍ଥ PDF',
+      hi: 'संपूर्ण २९-पृष्ठ जन्म कुण्डली ग्रंथ PDF',
+      en: '29-Page Full Life Kundali Grantha PDF',
+    },
+    subtitle: {
+      or: '୧୮ ଅଧ୍ୟାୟ • ଜୀବନବ୍ୟାପୀ ଡାଉନଲୋଡ୍ • ବିନା ୱାଟରମାର୍କ',
+      hi: '१८ अध्याय • लाइफटाइम डाउनलोड • बिना वॉटरमार्क',
+      en: '18 Chapters • Lifetime Re-Download • Zero Watermark',
+    },
+    features: [
+      { or: 'ସମ୍ପୂର୍ଣ୍ଣ ୧୮ ଅଧ୍ୟାୟ + SVG ଗ୍ରାଫ୍ + ୩୬୫ ଦିନ ଫଳ', hi: 'सभी १८ अध्याय + SVG ग्राफ + ३६५ दिन फल', en: 'All 18 Chapters + SVG Graphs + 365-Day Outlook' },
+      { or: 'ଭୂଲମ୍ବ ଓ ଭୂସମାନ୍ତର A4 ପ୍ରିଣ୍ଟ ଫିଟ୍', hi: 'पोर्ट्रेट व लैंडस्केप A4 प्रिंट फिट', en: 'Portrait & Landscape crisp A4 fit' },
+    ],
+  },
+  {
+    sku: 'pdf_year_365',
+    playProductId: 'dj_sachet_pdf_year_365',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 49,
+    priceUsd: 2.99,
+    title: {
+      or: '୩୬୫-ଦିନ ବାର୍ଷିକ ଫଳ PDF',
+      hi: '३६५-दिन वार्षिक फल PDF',
+      en: '365-Day Yearly Varshaphala PDF',
+    },
+    subtitle: {
+      or: 'ଯେକୌଣସି ଚୟନିତ ବର୍ଷର ପ୍ରତିଦିନ ସ୍କୋର, ଦଶା ଓ ଉପାୟ',
+      hi: 'किसी भी चुने हुए वर्ष के हर दिन का स्कोर, दशा व उपाय',
+      en: 'Every single day score, Dasha & remedy for chosen year',
+    },
+    features: [
+      { or: '୧୨ ମାସର ଦୈନିକ ଶୁଭ-ଅଶୁଭ ତାଲିକା', hi: '१२ माह की दैनिक शुभ-अशुभ तालिका', en: '12-month day-by-day auspiciousness ledger' },
+    ],
+  },
+  {
+    sku: 'pdf_milan_3p',
+    playProductId: 'dj_sachet_pdf_milan_3p',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 79,
+    priceUsd: 3.99,
+    title: {
+      or: 'ବିବାହ ଯୋଟକ ମେଳକ ୪-ପୃଷ୍ଠା ଗ୍ରନ୍ଥ PDF',
+      hi: 'विवाह कुण्डली मिलान ४-पृष्ठ ग्रंथ PDF',
+      en: 'Marriage Milan 4-Page Royal Grantha PDF',
+    },
+    subtitle: {
+      or: '୩୬-ଗୁଣ ଅଷ୍ଟକୂଟ, D9, ମାଙ୍ଗଳିକ, ଦାମ୍ପତ୍ୟ ଫଳ ଓ ଶୁଦ୍ଧ ମୁହୂର୍ତ୍ତ',
+      hi: '३६-गुण अष्टकूट, D9, मांगलिक, दांपत्य फल व शुद्ध मुहूर्त',
+      en: '36-Guna Ashtakoota, D9, Manglik, 20-Yr Forecast & Pure Muhurtas',
+    },
+    features: [
+      { or: '୪ଟି ରଙ୍ଗ ଥିମ୍ • ପରିବାର ସହ WhatsApp ସେୟାର ଓ ପ୍ରିଣ୍ଟ ଯୋଗ୍ୟ', hi: '४ रंग थीम • परिवार के साथ WhatsApp शेयर व प्रिंट योग्य', en: '4 Royal Themes • Ready to print & share with family on WhatsApp' },
+    ],
+  },
+  {
+    sku: 'muhurta_pack',
+    playProductId: 'dj_sachet_muhurta_pack',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: 180,
+    priceInr: 49,
+    priceUsd: 2.99,
+    title: {
+      or: 'ବ୍ୟକ୍ତିଗତ ଶୁଭ ମୁହୂର୍ତ୍ତ ପ୍ୟାକ୍ (୬ ମାସ)',
+      hi: 'व्यक्तिगत शुभ मुहूर्त पैक (६ माह)',
+      en: 'Personal Muhurta Pack (6 Months)',
+    },
+    subtitle: {
+      or: 'ବିବାହ, ଗୃହପ୍ରବେଶ, ଯାନବାହାନ, ବ୍ୟବସାୟ ଓ ନାମକରଣ',
+      hi: 'विवाह, गृह प्रवेश, वाहन, व्यवसाय व नामकरण',
+      en: 'Marriage, Housewarming, Vehicle, Business & Naming',
+    },
+    features: [
+      { or: 'ଆପଣଙ୍କ ଜନ୍ମ ନକ୍ଷତ୍ର ତାରାବଳ-ଚନ୍ଦ୍ରବଳ ଅନୁସାରେ ଗଣନା', hi: 'आपके जन्म नक्षत्र ताराबल-चन्द्रबल अनुसार गणना', en: 'Computed against your own Janma Nakshatra & Moon' },
+    ],
+  },
+
+  // ---- DIVYAJYOTI PRO SUBSCRIPTIONS (Individual & Family) ----
+  {
+    sku: 'pro_annual',
+    playProductId: 'dj_pro_annual_499',
+    category: 'pro',
+    isSubscription: true,
+    durationDays: 365,
+    priceInr: 499,
+    priceUsd: 24.99,
+    highlight: true,
+    badge: { or: 'ସର୍ବଶ୍ରେଷ୍ଠ • ୫୮% ରିହାତି', hi: 'सर्वश्रेष्ठ • ५८% बचत', en: 'BEST SELLER • SAVE 58%' },
+    title: { or: 'ଦିବ୍ୟଜ୍ୟୋତି PRO (ବାର୍ଷିକ)', hi: 'दिव्यज्योति PRO (वार्षिक)', en: 'DivyaJyoti PRO (Annual)' },
+    subtitle: { or: 'ମାତ୍ର ₹୪୧/ମାସ • ବିନା ବିଜ୍ଞାପନ • ୧୫ ପରିବାର କୁଣ୍ଡଳୀ', hi: 'मात्र ₹४१/माह • विज्ञापन-मुक्त • १५ पारिवारिक कुण्डली', en: 'Only ₹41/mo • Ad-Free • 15 Family Profiles' },
+    features: [
+      { or: '୧୦୦% ବିଜ୍ଞାପନ-ମୁକ୍ତ (Ad-Free) ସମ୍ପୂର୍ଣ୍ଣ ଆପ୍', hi: '१००% विज्ञापन-मुक्त (Ad-Free) संपूर्ण ऐप', en: '100% Ad-Free across every module' },
+      { or: 'ସମସ୍ତ ୨୭ ଆଡଭାନ୍ସ ଜାତକ ବିଭାଗ (KP, ଜୈମିନୀ, ନାଡ଼ୀ, ଷଡ଼ବଳ, D1-D60)', hi: 'सभी २७ एडवांस जातक विभाग (KP, जैमिनी, नाड़ी, षड्बल, D1-D60)', en: 'All 27 Advance Astro Sections (KP, Jaimini, Nadi, Shadbala, D1-D60)' },
+      { or: 'ଅସୀମିତ A4 PDF ଗ୍ରନ୍ଥ (ସଂକ୍ଷିପ୍ତ, ୨୯-ପୃଷ୍ଠା ସମ୍ପୂର୍ଣ୍ଣ, ୩୬୫-ଦିନ, ମେଳକ)', hi: 'असीमित A4 PDF ग्रंथ (संक्षिप्त, २९-पृष्ठ पूर्ण, ३६५-दिन, मिलान)', en: 'Unlimited Watermark-Free A4 PDFs (Short, Full 29p, Year, Milan)' },
+      { or: '୧୫ଟି ପରିବାର କୁଣ୍ଡଳୀ କ୍ଲାଉଡ୍ ଭଲ୍ଟ + ୩୬୫-ଦିନ ବ୍ୟକ୍ତିଗତ ମୁହୂର୍ତ୍ତ ସନ୍ଧାନ', hi: '१५ पारिवारिक कुण्डली क्लाउड वॉल्ट + ३६५-दिन व्यक्तिगत मुहूर्त खोज', en: '15 Family Profiles Cloud Vault + 365-Day Personal Muhurta Finder' },
+    ],
+  },
+  {
+    sku: 'pro_monthly',
+    playProductId: 'dj_pro_monthly_99',
+    category: 'pro',
+    isSubscription: true,
+    durationDays: 30,
+    priceInr: 99,
+    priceUsd: 4.99,
+    title: { or: 'ଦିବ୍ୟଜ୍ୟୋତି PRO (ମାସିକ)', hi: 'दिव्यज्योति PRO (मासिक)', en: 'DivyaJyoti PRO (Monthly)' },
+    subtitle: { or: 'ବିନା ବିଜ୍ଞାପନ • ସମସ୍ତ ୨୭ ବିଭାଗ ଓ PDF ଅନଲକ୍', hi: 'विज्ञापन-मुक्त • सभी २७ विभाग व PDF अनलॉक', en: 'Ad-Free • All 27 Sections & Unlimited PDFs' },
+    features: [
+      { or: 'ଯେକୌଣସି ସମୟରେ ବାତିଲ୍ କରିବାର ସୁବିଧା', hi: 'कभी भी रद्द करने की सुविधा', en: 'Flexible monthly access, cancel anytime' },
+      { or: '୧୫ ପରିବାର କୁଣ୍ଡଳୀ ଭଲ୍ଟ ଓ ବ୍ୟକ୍ତିଗତ ମୁହୂର୍ତ୍ତ', hi: '१५ पारिवारिक कुण्डली वॉल्ट व व्यक्तिगत मुहूर्त', en: '15 Family Vault profiles & Personal Muhurta' },
+    ],
+  },
+  {
+    sku: 'pro_quarterly',
+    playProductId: 'dj_pro_quarterly_249',
+    category: 'pro',
+    isSubscription: true,
+    durationDays: 90,
+    priceInr: 249,
+    priceUsd: 11.99,
+    title: { or: 'ଦିବ୍ୟଜ୍ୟୋତି PRO (୩ ମାସ)', hi: 'दिव्यज्योति PRO (३ माह)', en: 'DivyaJyoti PRO (Quarterly)' },
+    subtitle: { or: 'ପର୍ବପର୍ବାଣି ଓ ବିବାହ ଋତୁ ପାଇଁ ଉତ୍ତମ (₹୮୩/ମାସ)', hi: 'त्योहार व विवाह सीजन हेतु उत्तम (₹८३/माह)', en: 'Ideal for Wedding & Festival Season' },
+    features: [
+      { or: 'ସମ୍ପୂର୍ଣ୍ଣ PRO ସୁବିଧା • ୯୦ ଦିନ ଅସୀମିତ PDF', hi: 'संपूर्ण PRO सुविधाएँ • ९० दिन असीमित PDF', en: 'Full PRO access & unlimited exports for 90 days' },
+    ],
+  },
+  {
+    sku: 'founder_lifetime',
+    playProductId: 'dj_founder_lifetime_1499',
+    category: 'pro',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 1499,
+    priceUsd: 59.99,
+    badge: { or: 'ସୀମିତ ଲଞ୍ଚ୍ ଅଫର୍', hi: 'सीमित लॉन्च ऑफर', en: 'FOUNDER PASS' },
+    title: { or: 'ଆଜୀବନ PRO ପାସ୍ (Lifetime)', hi: 'आजीवन PRO पास (Lifetime)', en: 'Founder Lifetime PRO Pass' },
+    subtitle: { or: 'ଥରେ ମାତ୍ର ପେମେଣ୍ଟ • ସବୁଦିନ ପାଇଁ PRO ଓ ନୂଆ ଅପଡେଟ୍', hi: 'एक बार भुगतान • आजीवन PRO व नए अपडेट', en: 'Pay once • Lifetime PRO access & zero renewals' },
+    features: [
+      { or: 'କୌଣସି ମାସିକ ବା ବାର୍ଷିକ ରିନ୍ୟୁଆଲ୍ ନାହିଁ', hi: 'कोई मासिक या वार्षिक रिन्यूअल नहीं', en: 'Zero recurring charges forever' },
+      { or: '୧୫ ପରିବାର କୁଣ୍ଡଳୀ ଭଲ୍ଟ + ଅସୀମିତ PDF ଗ୍ରନ୍ଥ', hi: '१५ पारिवारिक कुण्डली वॉल्ट + असीमित PDF ग्रंथ', en: '15 Family Profiles Vault + Unlimited Grantha PDFs' },
+    ],
+  },
+
+  // ---- ACHARYA / JYOTISHI B2B STUDIO ----
+  {
+    sku: 'acharya_annual',
+    playProductId: 'dj_acharya_annual_2999',
+    category: 'acharya',
+    isSubscription: true,
+    durationDays: 365,
+    priceInr: 2999,
+    priceUsd: 99.99,
+    highlight: true,
+    badge: { or: 'ଜ୍ୟୋତିଷୀ ଓ ପୁରୋହିତ B2B', hi: 'ज्योतिषी व पुरोहित B2B', en: 'B2B ASTROLOGER STUDIO' },
+    title: { or: 'ଆଚାର୍ଯ୍ୟ ଷ୍ଟୁଡିଓ PRO (ବାର୍ଷିକ)', hi: 'आचार्य स्टूडियो PRO (वार्षिक)', en: 'Acharya Studio PRO (Annual)' },
+    subtitle: { or: '୫୦୦+ ଗ୍ରାହକ ଭଲ୍ଟ • PDF ରେ ଆପଣଙ୍କ ନାମ, ଫୋନ୍ ଓ ଲୋଗୋ', hi: '५००+ क्लाइंट वॉल्ट • PDF पर आपका नाम, फोन व लोगो', en: '500+ Client Vault • Custom White-Label PDF Branding' },
+    features: [
+      { or: 'ପ୍ରତିଟି କୁଣ୍ଡଳୀ ଓ ମେଳକ PDF ରେ ନିଜ ଜ୍ୟୋତିଷ କେନ୍ଦ୍ରର ନାମ, ଲୋଗୋ, ଠିକଣା ଓ ଫୋନ୍', hi: 'प्रत्येक कुण्डली व मिलान PDF पर अपने केंद्र का नाम, लोगो, पता व फोन', en: 'Custom Studio Name, Logo, Address & Phone on every exported PDF' },
+      { or: '୫୦୦+ ଗ୍ରାହକ କୁଣ୍ଡଳୀ ଭଲ୍ଟ + ଦ୍ରୁତ ସନ୍ଧାନ', hi: '५००+ क्लाइंट कुण्डली वॉल्ट + त्वरित खोज', en: '500+ Client Profiles Vault with instant search' },
+      { or: 'ସମସ୍ତ PRO ସୁବିଧା + ଅସୀମିତ ୨୯-ପୃଷ୍ଠା ଗ୍ରନ୍ଥ ଓ ୩୬୫-ଦିନ ମୁହୂର୍ତ୍ତ', hi: 'सभी PRO सुविधाएँ + असीमित २९-पृष्ठ ग्रंथ व ३६५-दिन मुहूर्त', en: 'Everything in PRO + unlimited commercial client PDFs' },
+    ],
+  },
+  {
+    sku: 'acharya_monthly',
+    playProductId: 'dj_acharya_monthly_399',
+    category: 'acharya',
+    isSubscription: true,
+    durationDays: 30,
+    priceInr: 399,
+    priceUsd: 14.99,
+    title: { or: 'ଆଚାର୍ଯ୍ୟ ଷ୍ଟୁଡିଓ PRO (ମାସିକ)', hi: 'आचार्य स्टूडियो PRO (मासिक)', en: 'Acharya Studio PRO (Monthly)' },
+    subtitle: { or: 'ହ୍ୱାଇଟ୍-ଲେବଲ୍ PDF ବ୍ରାଣ୍ଡିଂ ଓ ୫୦୦ ଗ୍ରାହକ ଭଲ୍ଟ', hi: 'व्हाइट-लेबल PDF ब्रांडिंग व ५०० क्लाइंट वॉल्ट', en: 'White-Label PDF Branding & 500 Client Vault' },
+    features: [
+      { or: 'ନିଜ ନାମ ଓ ଠିକଣା ସହିତ ଗ୍ରାହକଙ୍କ ପାଇଁ ପ୍ରଫେସନାଲ୍ PDF ପ୍ରିଣ୍ଟ', hi: 'अपने नाम व पते के साथ क्लाइंट हेतु प्रोफेशनल PDF प्रिंट', en: 'Deliver branded A4 Kundali & Milan PDFs to clients' },
+    ],
+  },
+];
+
+// Core Jataka Tabs remain 100% Free forever (Traffic Engine); Advance Deep Analysis tabs are PRO / Rewarded Preview
+export const FREE_JATAKA_TABS = new Set<string>([
+  'overview',
+  'chart',
+  'planets',
+  'panchanga',
+  'dashas',
+  'yogas',
+  'gochara',
+  'print',
+]);
+
+export const VAULT_LIMITS: Record<SubscriptionTier, number> = {
+  free: 1,
+  pro: 15,
+  acharya: 500,
+};
+
+export function detectDefaultCurrency(): CurrencyCode {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (tz.includes('Kolkata') || tz.includes('Calcutta') || tz.startsWith('Asia/')) {
+      return 'INR';
+    }
+    const lang = (navigator.language || '').toLowerCase();
+    if (lang.endsWith('-in') || lang.startsWith('or') || lang.startsWith('hi')) {
+      return 'INR';
+    }
+  } catch {
+    /* default INR */
+  }
+  return 'INR';
+}
+
+export function formatPlanPrice(plan: CommercialPlan, currency: CurrencyCode): string {
+  if (currency === 'USD') {
+    return `$${plan.priceUsd.toFixed(2)}`;
+  }
+  return `₹${plan.priceInr.toLocaleString('en-IN')}`;
+}
+
+export const CALENDAR_PRINT_PACKS: CommercialPlan[] = [
+  {
+    sku: 'calendar_print_personal_5',
+    playProductId: 'dj_cal_print_personal_20',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 20,
+    priceUsd: 0.99,
+    title: {
+      or: 'ବ୍ୟକ୍ତିଗତ କ୍ୟାଲେଣ୍ଡର ପ୍ରିଣ୍ଟ ପ୍ୟାକ୍ (୫ ପ୍ରିଣ୍ଟ)',
+      hi: 'व्यक्तिगत कैलेंडर प्रिंट पैक (५ प्रिंट)',
+      en: 'Personal Wall Calendar Print Pack (5 Prints)',
+    },
+    subtitle: {
+      or: '୧ ମାସ କିମ୍ବା ସମ୍ପୂର୍ଣ୍ଣ ୧୨ ମାସ • ପର୍ବପର୍ବାଣୀ ସୂଚୀ ଓ ଦିବ୍ୟଜ୍ୟୋତି ଅଫିସିଆଲ୍ ଲୋଗୋ',
+      hi: '१ माह या संपूर्ण १२ माह • पर्व-त्योहार सूची व दिव्यज्योति ऑफ़िशियल लोगो',
+      en: 'Single Month or Full 12-Month Year + Festivals Index + Official App Logo',
+    },
+    features: [
+      { or: '୫ ଥର ହାଇ-କ୍ୱାଲିଟି A4 କାନ୍ଥ କ୍ୟାଲେଣ୍ଡର ପ୍ରିଣ୍ଟ / PDF', hi: '५ बार हाई-क्वालिटी A4 वॉल कैलेंडर प्रिंट / PDF', en: '5 High-Resolution A4 Wall Calendar Prints / PDFs' },
+      { or: 'ଡ଼ାହାଣ ପାର୍ଶ୍ୱରେ ସମ୍ପୂର୍ଣ୍ଣ ପର୍ବପର୍ବାଣୀ ସୂଚୀ', hi: 'दाईं ओर संपूर्ण पर्व-त्योहार सूची', en: 'Right-hand Complete Monthly Festivals & Muhurta Index' },
+    ],
+  },
+  {
+    sku: 'calendar_print_business_5',
+    playProductId: 'dj_cal_print_business_99',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 99,
+    priceUsd: 4.99,
+    badge: { or: 'ଦୋକାନ / ଏଜେଣ୍ଟ / ବିଜ୍ଞାପନ', hi: 'दुकान / एजेंट / विज्ञापन', en: 'CUSTOM AD BANNER' },
+    title: {
+      or: 'ବିଜନେସ୍ ଓ ବିଜ୍ଞାପନ କ୍ୟାଲେଣ୍ଡର ପ୍ୟାକ୍ (୫ ପ୍ରିଣ୍ଟ)',
+      hi: 'बिज़नेस व विज्ञापन कैलेंडर पैक (५ प्रिंट)',
+      en: 'Business / Shop / Agent Custom Ad Calendar Pack (5 Prints)',
+    },
+    subtitle: {
+      or: 'ଆପଣଙ୍କ ନାମ, ଫଟୋ, ଲୋଗୋ, ଠିକଣା ଓ ଫୋନ୍ ନମ୍ବର ସହିତ ୧୨-ମାସ କାନ୍ଥ କ୍ୟାଲେଣ୍ଡର',
+      hi: 'आपके नाम, फ़ोटो, लोगो, पता व फ़ोन नंबर सहित १२-माह वॉल कैलेंडर',
+      en: 'Custom Shop / LIC / Business Header, Owner Photo, Logo & Footer Promo + Full Year',
+    },
+    features: [
+      { or: '୫ ଥର କଷ୍ଟମ୍ ବିଜ୍ଞାପନ-ଯୁକ୍ତ ୧୨-ମାସ କ୍ୟାଲେଣ୍ଡର ପ୍ରିଣ୍ଟ', hi: '५ बार कस्टम विज्ञापन-युक्त १२-माह कैलेंडर प्रिंट', en: '5 Full-Year or Month Prints with Custom Header & Footer Ad Space' },
+      { or: 'ନିଜ ଲୋଗୋ ଓ ଫଟୋ ଅପଲୋଡ୍ + ୪ଟି ପ୍ରିଣ୍ଟ ରଙ୍ଗ ଥିମ୍', hi: 'अपना लोगो व फ़ोटो अपलोड + ४ प्रिंट रंग थीम', en: 'Custom Logo & Photo Upload + 4 Commercial Color Themes' },
+    ],
+  },
+];
+
+export const CALENDAR_VALUE_PACKS: CommercialPlan[] = [
+  {
+    sku: 'poster_pack_10_rs2',
+    playProductId: 'dj_poster_pack_10_rs2',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 2,
+    priceUsd: 0.49,
+    badge: { or: 'ମାତ୍ର ₹୨ • ୧୦ଟି ପୋଷ୍ଟର', hi: 'मात्र ₹२ • १० HD पोस्टर', en: '₹2 MICRO PACK • 10 POSTERS' },
+    title: {
+      or: '୧୦ଟି HD ପୋଷ୍ଟର ପ୍ୟାକ୍ (₹୨)',
+      hi: '१० HD पोस्टर पैक (₹२)',
+      en: '10 HD Greeting Posters Pack (₹2)',
+    },
+    subtitle: {
+      or: 'ମାତ୍ର ₹୨ ରେ ୧୦ଟି ବିନା ୱାଟରମାର୍କ HD ଜନ୍ମଦିନ, ପର୍ବ, ଦୋକାନ ଓ ଗୀତା ପୋଷ୍ଟର',
+      hi: 'मात्र ₹२ में १० बिना वॉटरमार्क HD जन्मदिन, पर्व, दुकान व गीता पोस्टर',
+      en: '10 Watermark-Free HD Birthday, Festival, Shop & Daily Gita Posters for ₹2',
+    },
+    features: [
+      { or: '୧୦ଟି ବିନା ୱାଟରମାର୍କ 1080×1350 HD ପୋଷ୍ଟର କ୍ରେଡିଟ୍', hi: '१० बिना वॉटरमार्क 1080×1350 HD पोस्टर क्रेडिट', en: '10 Watermark-Free 1080×1350 HD Poster Exports' },
+      { or: 'ସମସ୍ତ ୧୦ଟି ଶୁଭେଚ୍ଛା ବର୍ଗ ଓ ୫ଟି ରାଜକୀୟ ଥିମ୍', hi: 'सभी १० शुभकामना वर्ग व ५ शाही थीम', en: 'All 10 Wish Categories & 5 Royal Themes' },
+    ],
+  },
+  {
+    sku: 'festival_poster_annual',
+    playProductId: 'dj_poster_annual_101',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: 365,
+    priceInr: 101,
+    priceUsd: 4.99,
+    badge: { or: '୧ ବର୍ଷ ଅସୀମିତ ପୋଷ୍ଟର', hi: '१ वर्ष असीमित पोस्टर', en: '1-YEAR UNLIMITED POSTERS' },
+    title: {
+      or: '୧-ବର୍ଷ ଅସୀମିତ HD ପୋଷ୍ଟର ପାସ୍ (₹୧୦୧)',
+      hi: '१-वर्ष असीमित HD पोस्टर पास (₹१०१)',
+      en: '1-Year Unlimited HD Posters Pass (₹101)',
+    },
+    subtitle: {
+      or: 'ପୂରା ୩୬୫ ଦିନ ଅସୀମିତ ଜନ୍ମଦିନ, ପର୍ବ, ଦୋକାନ ଓ ଦୈନିକ ଗୀତା HD ପୋଷ୍ଟର',
+      hi: 'पूरे ३६५ दिन असीमित जन्मदिन, पर्व, दुकान व दैनिक गीता HD पोस्टर',
+      en: '365 Days Unlimited Watermark-Free HD Festival, Birthday & Daily Gita Posters',
+    },
+    features: [
+      { or: 'ଅସୀମିତ HD PNG ଡାଉନଲୋଡ଼ ଓ WhatsApp Status ସେୟାର୍ (୩୬୫ ଦିନ)', hi: 'असीमित HD PNG डाउनलोड व WhatsApp स्टेटस शेयर (३६५ दिन)', en: 'Unlimited HD PNG Downloads & Direct WhatsApp Status Share (365 Days)' },
+      { or: '୫ଟି ରାଜକୀୟ ଥିମ୍ + ଦୈନିକ ଗୀତା ଶ୍ଳୋକ + ନିଜ ଫଟୋ ଓ ନାମ', hi: '५ शाही थीम + दैनिक गीता श्लोक + अपनी फ़ोटो व नाम', en: '5 Royal Themes + Auto Daily Gita Shloka + Your Photo & Shop Name' },
+    ],
+  },
+  {
+    sku: 'video_pack_10_rs5',
+    playProductId: 'dj_video_pack_10_rs5',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 5,
+    priceUsd: 0.99,
+    badge: { or: 'ମାତ୍ର ₹୫ • ୧୦ଟି ଭିଡିଓ', hi: 'मात्र ₹५ • १० शाही वीडियो', en: '₹5 SACHET • 10 VIDEOS' },
+    title: {
+      or: '୧୦ଟି ଶାହୀ 9:16 ଭିଡିଓ ନିମନ୍ତ୍ରଣ ପ୍ୟାକ୍ (₹୫)',
+      hi: '१० शाही 9:16 वीडियो निमंत्रण पैक (₹५)',
+      en: '10 Royal 9:16 Animated Video Pack (₹5)',
+    },
+    subtitle: {
+      or: 'ମାତ୍ର ₹୫ ରେ ୧୦ଟି ବିବାହ, ଜନ୍ମଦିନ, ଗୃହପ୍ରବେଶ ଓ ପର୍ବ 9:16 ଭିଡିଓ (୩୦ ସଙ୍ଗୀତ ସହ)',
+      hi: 'मात्र ₹५ में १० शादी, जन्मदिन, गृह प्रवेश व पर्व 9:16 वीडियो (३० म्यूज़िक ट्रैक सहित)',
+      en: '10 Watermark-Free 9:16 Animated Wedding, Birthday & Festival Videos with 30 Music Tracks',
+    },
+    features: [
+      { or: '୧୦ଟି 720×1280 9:16 Reels/Status ଭିଡିଓ କ୍ରେଡିଟ୍ (ମାତ୍ର ୫୦ ପଇସା/ଭିଡିଓ)', hi: '१० 720×1280 9:16 Reels/Status वीडियो क्रेडिट (सिर्फ ५० पैसे/वीडियो)', en: '10 Full 720×1280 9:16 Reels/Status Video Exports (just ₹0.50 each)' },
+      { or: '୩୦ଟି କପିରାଇଟ୍-ମୁକ୍ତ ଆଧୁନିକ ଓ ଭାରତୀୟ ବାଦ୍ୟ ସଙ୍ଗୀତ ସହିତ', hi: '३० कॉपीराइट-मुक्त आधुनिक व भारतीय इंस्ट्रुमेंटल संगीत सहित', en: 'Includes all 30 Royalty-Free Modern & Indian Instrumental Tracks' },
+    ],
+  },
+  {
+    sku: 'royal_video_annual_501',
+    playProductId: 'dj_video_annual_501',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: 365,
+    priceInr: 501,
+    priceUsd: 19.99,
+    highlight: true,
+    badge: { or: 'VIP • ୧ ବର୍ଷ ଅସୀମିତ ଭିଡିଓ', hi: 'VIP • १ वर्ष असीमित वीडियो', en: 'VIP • 1-YEAR UNLIMITED VIDEO' },
+    title: {
+      or: '୧-ବର୍ଷ ଅସୀମିତ ଶାହୀ 9:16 ଭିଡିଓ ପାସ୍ (₹୫୦୧)',
+      hi: '१-वर्ष असीमित शाही 9:16 वीडियो पास (₹५०१)',
+      en: '1-Year Unlimited Royal 9:16 Video Pass (₹501)',
+    },
+    subtitle: {
+      or: 'ପୂରା ୩୬୫ ଦିନ ଅସୀମିତ ବିବାହ, ଜନ୍ମଦିନ, ପର୍ବ ଓ ଗୀତା 9:16 ଭିଡିଓ (ବିନା ବିଜ୍ଞାପନ)',
+      hi: 'पूरे ३६५ दिन असीमित शाही विवाह, जन्मदिन, पर्व व गीता 9:16 वीडियो (विज्ञापन-मुक्त)',
+      en: '365 Days Unlimited Watermark-Free 9:16 Wedding, Birthday, Festival & Business Videos',
+    },
+    features: [
+      { or: '୩୬୫ ଦିନ ଅସୀମିତ 9:16 ଭିଡିଓ ଓ HD ପୋଷ୍ଟର (୩୦ଟି ସଙ୍ଗୀତ + ୫ ଥିମ୍)', hi: '३६५ दिन असीमित 9:16 वीडियो व HD पोस्टर (३० म्यूज़िक + ५ थीम)', en: 'Unlimited 9:16 Videos + HD Posters for 365 Days (All 30 Music Tracks + 5 Themes)' },
+      { or: 'ବିବାହ ସମାରୋହ (ହଳଦୀ-ବରଯାତ୍ରୀ-ରିସେପ୍ସନ୍), ଜନ୍ମଦିନ ଓ ବିଜ୍ଞାପନ-ମୁକ୍ତ ସେୟାର୍', hi: 'विवाह समारोह (हल्दी-बारात-रिसेप्शन), जन्मदिन व विज्ञापन-मुक्त शेयर', en: 'Wedding Festivities Timeline, Rose Petals Reveal & Direct WhatsApp Share' },
+    ],
+  },
+  {
+    sku: 'family_tithi_sheet_29',
+    playProductId: 'dj_family_tithi_sheet_29',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 29,
+    priceUsd: 1.49,
+    badge: { or: 'ପରିବାର ତିଥି ଓ ଶ୍ରାଦ୍ଧ PDF', hi: 'परिवार तिथि व श्राद्ध PDF', en: 'FAMILY TITHI PDF' },
+    title: {
+      or: 'ପରିବାରର ବାର୍ଷିକ ଜନ୍ମତିଥି, ବ୍ରତ ଓ ପିତୃ ଶ୍ରାଦ୍ଧ A4 PDF (ଆଜୀବନ)',
+      hi: 'परिवार वार्षिक जन्मतिथि, व्रत व पितृ श्राद्ध A4 PDF (आजीवन)',
+      en: 'Family Annual Janmatithi & Pitru Shraddha A4 PDF (Lifetime)',
+    },
+    subtitle: {
+      or: 'ପରିବାରର ୧୦ ସଦସ୍ୟଙ୍କ ବୈଦିକ ଜନ୍ମତିଥି ଓ ପିତୃ ଶ୍ରାଦ୍ଧ ତାରିଖ ଏକ ସୁନ୍ଦର A4 ପ୍ରିଣ୍ଟ ସିଟ୍‌ରେ',
+      hi: 'परिवार के १० सदस्यों की वैदिक जन्मतिथि व पितृ श्राद्ध तिथि एक सुंदर A4 प्रिंट शीट में',
+      en: 'Up to 10 family birthdays & Pitru Shraddha dates in a crisp 1-Page Royal A4 PDF',
+    },
+    features: [
+      { or: '୧୯୦୦–୨୧୫୦ ଯେକୌଣସି ବର୍ଷ ପାଇଁ ସ୍ୱୟଂକ୍ରିୟ ଗଣନା ଓ A4 PDF ପ୍ରିଣ୍ଟ', hi: '१९००–२१५० किसी भी वर्ष हेतु स्वतः गणना व A4 PDF प्रिंट', en: 'Instant 1900–2150 Astronomical Calculation + WhatsApp PDF Share' },
+    ],
+  },
+];
+
+export const KUNDALI_PRINT_PACKS: CommercialPlan[] = [
+  {
+    sku: 'kundali_short_pdf_29',
+    playProductId: 'dj_kundali_short_pdf_29',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 29,
+    priceUsd: 1.49,
+    badge: { or: 'ତୁରନ୍ତ ଡାଉନଲୋଡ୍', hi: 'तुरंत डाउनलोड', en: 'INSTANT PDF' },
+    title: {
+      or: '୫-ପୃଷ୍ଠା ରଙ୍ଗୀନ ଜନ୍ମ କୁଣ୍ଡଳୀ PDF (ବିନା ବିଜ୍ଞାପନ)',
+      hi: '५-पृष्ठ रंगीन जन्म कुण्डली PDF (बिना विज्ञापन)',
+      en: '5-Page Royal Color Kundali PDF (Ad-Free)',
+    },
+    subtitle: {
+      or: '୪ଟି ରାଜକୀୟ ରଙ୍ଗ ଥିମ୍ • ବିନା ବିଜ୍ଞାପନ • ଆଜୀବନ ପୁନଃ ଡାଉନଲୋଡ୍',
+      hi: '४ राजसी रंग थीम • बिना विज्ञापन • आजीवन पुनः डाउनलोड',
+      en: '4 Royal Color Themes • Zero Ads • Lifetime Re-Download',
+    },
+    features: [
+      { or: '୫-ପୃଷ୍ଠା ସମ୍ପୂର୍ଣ୍ଣ A4 ରଙ୍ଗୀନ କୁଣ୍ଡଳୀ (D1, D9, ଦଶା, ଯୋଗ ଓ ରତ୍ନ)', hi: '५-पृष्ठ संपूर्ण A4 रंगीन कुण्डली (D1, D9, दशा, योग व रत्न)', en: '5-Page Crisp A4 Color Kundali (D1, D9, Dasha, Yogas & Safe Gems)' },
+      { or: 'WhatsApp ଓ ପ୍ରିଣ୍ଟ ପାଇଁ ଉଚ୍ଚ-ଗୁଣବତ୍ତା PDF', hi: 'WhatsApp शेयर व प्रिंट हेतु हाई-क्वालिटी PDF', en: 'High-DPI Print & WhatsApp Ready PDF' },
+    ],
+  },
+  {
+    sku: 'kundali_pandit_print_5',
+    playProductId: 'dj_kundali_pandit_print_99',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 99,
+    priceUsd: 4.99,
+    badge: { or: 'ପଣ୍ଡିତ / ଜ୍ୟୋତିଷୀ / ଦୋକାନ', hi: 'पंडित / ज्योतिषी / दुकान', en: 'PANDIT / SHOP B2B' },
+    title: {
+      or: 'ପଣ୍ଡିତ ଓ ଜ୍ୟୋତିଷ କେନ୍ଦ୍ର କୁଣ୍ଡଳୀ ପ୍ୟାକ୍ (୫ ଗ୍ରାହକ ପ୍ରିଣ୍ଟ)',
+      hi: 'पंडित व ज्योतिष केंद्र कुण्डली पैक (५ ग्राहक प्रिंट)',
+      en: 'Pandit & Astro Shop Kundali Pack (5 Client Prints)',
+    },
+    subtitle: {
+      or: 'ଆପଣଙ୍କ ଜ୍ୟୋତିଷ କେନ୍ଦ୍ର ନାମ, ଫୋନ୍, ଠିକଣା ଓ QR ସହିତ ୫ଟି ଗ୍ରାହକ କୁଣ୍ଡଳୀ PDF (୫P ବା ୨୯P)',
+      hi: 'आपके ज्योतिष केंद्र के नाम, फ़ोन, पता व QR सहित ५ ग्राहक कुण्डली PDF (५P या २९P)',
+      en: '5 Client Kundali PDFs (5P or 29P Grantha) with Your Name, Phone, Address & QR',
+    },
+    features: [
+      { or: '୫ ଜଣ ଗ୍ରାହକଙ୍କ ସମ୍ପୂର୍ଣ୍ଣ ୨୯-ପୃଷ୍ଠା କିମ୍ବା ୫-ପୃଷ୍ଠା କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ (ମାତ୍ର ₹୨୦/କୁଣ୍ଡଳୀ)', hi: '५ ग्राहकों की संपूर्ण २९-पृष्ठ या ५-पृष्ठ कुण्डली प्रिंट (मात्र ₹२०/कुण्डली)', en: 'Print 5 Full 29-Page or 5-Page Client Kundalis (only ₹20/chart)' },
+      { or: 'ନିଜ କେନ୍ଦ୍ରର ନାମ, ଲୋଗୋ, ଫୋନ୍ ଓ ଦିବ୍ୟଜ୍ୟୋତି ପ୍ରମାଣିତ ମୋହର', hi: 'अपने केंद्र का नाम, लोगो, फ़ोन व दिव्यज्योति प्रमाणित मुहर', en: 'Custom Astrologer Header, Logo, WhatsApp QR + Certified DivyaJyoti Seal' },
+    ],
+  },
+];
+
+export const MILAN_PRINT_PACKS: CommercialPlan[] = [
+  {
+    sku: 'milan_love_cert_29',
+    playProductId: 'dj_milan_love_cert_29',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 29,
+    priceUsd: 1.49,
+    badge: { or: 'ପ୍ରେମ ବିବାହ / ପରିବାର ସମ୍ମତି', hi: 'प्रेम विवाह / परिवार सहमति', en: 'LOVE & FAMILY PDF' },
+    title: {
+      or: '୨-ପୃଷ୍ଠା ପ୍ରେମ ବିବାହ ଓ ପରିବାର ସମ୍ମତି ପ୍ରମାଣପତ୍ର PDF',
+      hi: '२-पृष्ठ प्रेम विवाह व परिवार सहमति प्रमाणपत्र PDF',
+      en: '2-Page Love Marriage & Family-Approval Certificate PDF',
+    },
+    subtitle: {
+      or: 'ନବାଂଶ D9, ଦୋଷ ପରିହାର, ସରଳ ଉପାୟ ଓ ଶୁଦ୍ଧ ବିବାହ ତାରିଖ (ବିନା ବିଜ୍ଞାପନ)',
+      hi: 'नवांश D9, दोष परिहार, सरल उपाय व शुद्ध विवाह तिथि (बिना विज्ञापन)',
+      en: 'D9 Soulmate Score, Dosha Parihara, Peace Remedies & Pure Dates (Ad-Free)',
+    },
+    features: [
+      { or: 'ମାତା-ପିତା ଓ ପରିବାରଙ୍କୁ ଦେଖାଇବା ପାଇଁ ସକାରାତ୍ମକ ଶାସ୍ତ୍ରୀୟ ରିପୋର୍ଟ', hi: 'माता-पिता व परिवार को दिखाने हेतु सकारात्मक शास्त्रीय रिपोर्ट', en: 'Positive Shastra-backed dossier designed to reassure parents & elders' },
+      { or: '୪ଟି ରାଜକୀୟ ରଙ୍ଗ ଥିମ୍ • WhatsApp ଓ A4 ପ୍ରିଣ୍ଟ ଯୋଗ୍ୟ', hi: '४ शाही रंग थीम • WhatsApp शेयर व A4 प्रिंट योग्य', en: '4 Royal Color Themes • High-DPI WhatsApp & A4 Print Ready' },
+    ],
+  },
+];
+
+export const MUHURTA_PRINT_PACKS: CommercialPlan[] = [
+  {
+    sku: 'muhurta_cert_19',
+    playProductId: 'dj_muhurta_cert_19',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 19,
+    priceUsd: 0.99,
+    badge: { or: 'ଶୁଭ ମୁହୂର୍ତ୍ତ ପ୍ରମାଣପତ୍ର', hi: 'शुभ मुहूर्त प्रमाणपत्र', en: 'MUHURTA CERTIFICATE' },
+    title: {
+      or: '୧-ପୃଷ୍ଠା ଶାସ୍ତ୍ରୀୟ ଶୁଭ ମୁହୂର୍ତ୍ତ ପ୍ରମାଣପତ୍ର PDF',
+      hi: '१-पृष्ठ शास्त्रीय शुभ मुहूर्त प्रमाणपत्र PDF',
+      en: '1-Page Royal Shubha Muhurta Certificate PDF',
+    },
+    subtitle: {
+      or: 'ଗୃହପ୍ରବେଶ, ଯାନବାହାନ, ସୁନା, ଜମି ଓ ବ୍ୟବସାୟ ପାଇଁ ବିନା ୱାଟରମାର୍କ A4 PDF',
+      hi: 'गृह प्रवेश, वाहन, स्वर्ण, भूमि व व्यापार हेतु बिना वॉटरमार्क A4 PDF',
+      en: 'Clean A4 Certificate for Vehicle, Housewarming, Gold, Property & Business',
+    },
+    features: [
+      { or: '୪ଟି ରାଜକୀୟ ରଙ୍ଗ ଥିମ୍ • WhatsApp ଓ ପ୍ରିଣ୍ଟ ଯୋଗ୍ୟ', hi: '४ शाही रंग थीम • WhatsApp शेयर व प्रिंट योग्य', en: '4 Royal Themes • High-DPI WhatsApp & Print Ready' },
+    ],
+  },
+];
+
+export const JAPA_PRINT_PACKS: CommercialPlan[] = [
+  {
+    sku: 'japa_cert_19',
+    playProductId: 'dj_japa_cert_19',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 19,
+    priceUsd: 0.99,
+    badge: { or: 'ଜପ ସିଦ୍ଧି ପ୍ରମାଣପତ୍ର', hi: 'जप सिद्धि प्रमाणपत्र', en: 'JAPA CERTIFICATE' },
+    title: {
+      or: '୧-ପୃଷ୍ଠା ସଂସ୍କୃତ ଜପ ସିଦ୍ଧି ଓ ଅନୁଷ୍ଠାନ ପ୍ରମାଣପତ୍ର PDF',
+      hi: '१-पृष्ठ संस्कृत जप सिद्धि व अनुष्ठान प्रमाणपत्र PDF',
+      en: '1-Page Royal Sanskrit Japa Siddhi Certificate PDF',
+    },
+    subtitle: {
+      or: 'ଆପଣଙ୍କ ନାମ, ଗୋତ୍ର, ଜନ୍ମ ନକ୍ଷତ୍ର ଓ ଜପ ସଂଖ୍ୟା ସହିତ ବିନା ୱାଟରମାର୍କ A4 PDF',
+      hi: 'आपके नाम, गोत्र, जन्म नक्षत्र व जप संख्या सहित बिना वॉटरमार्क A4 PDF',
+      en: 'Clean A4 Certificate with Name, Gotra, Nakshatra & Verified Mantra Count',
+    },
+    features: [
+      { or: '୪ଟି ରାଜକୀୟ ରଙ୍ଗ ଥିମ୍ • WhatsApp ଓ ପ୍ରିଣ୍ଟ ଯୋଗ୍ୟ', hi: '४ शाही रंग थीम • WhatsApp शेयर व प्रिंट योग्य', en: '4 Royal Themes • High-DPI WhatsApp & Print Ready' },
+    ],
+  },
+  {
+    sku: 'japa_sadhana_29',
+    playProductId: 'dj_japa_sadhana_29',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 29,
+    priceUsd: 1.49,
+    badge: { or: 'ସମ୍ପୂର୍ଣ୍ଣ ସାଧନା ଷ୍ଟୁଡିଓ', hi: 'संपूर्ण साधना स्टूडियो', en: 'SADHANA PRO PASS' },
+    title: {
+      or: '୧୦୮ ଜପ ମାଳା ସାଧନା ପ୍ରୋ ପ୍ୟାକ୍ (ଆଜୀବନ)',
+      hi: '१०८ जप माला साधना प्रो पैक (आजीवन)',
+      en: '108 Japa Mala Sadhana Pro Pass (Lifetime)',
+    },
+    subtitle: {
+      or: 'ସମସ୍ତ ୬ ମାଳା ଥିମ୍ • 136.1Hz/432Hz ନାଦ • ନିଜ ସ୍ୱର 108× ଲୁପର୍ ଓ ଅସୀମିତ ଅନୁଷ୍ଠାନ',
+      hi: 'सभी ६ माला थीम • 136.1Hz/432Hz नाद • निज स्वर 108× लूपर व असीमित अनुष्ठान',
+      en: 'All 6 Sacred Mala Skins • Temple Soundscapes • Voice 108× Loop & Unlimited Vows',
+    },
+    features: [
+      { or: 'ସ୍ଫଟିକ, କମଳଗଟ୍ଟା, ରକ୍ତଚନ୍ଦନ ଓ ନବରତ୍ନ ମାଳା ଅନଲକ୍', hi: 'स्फटिक, कमलगट्टा, रक्तचंदन व नवरत्न माला अनलॉक', en: 'Unlock Sphatika, Kamal Gatta, Rakta-Chandan & Navaratna Beads' },
+      { or: 'ଅସୀମିତ ନବଗ୍ରହ ଅନୁଷ୍ଠାନ ସଂକଳ୍ପ ଓ ବ୍ୟକ୍ତିଗତ ଗୁରୁ ମନ୍ତ୍ର', hi: 'असीमित नवग्रह अनुष्ठान संकल्प व व्यक्तिगत गुरु मंत्र', en: 'Unlimited Navagraha Anushthana Vows & Personal Guru Mantras' },
+    ],
+  },
+];
+
+export const MEDITATION_PRINT_PACKS: CommercialPlan[] = [
+  {
+    sku: 'dhyana_cert_19',
+    playProductId: 'dj_dhyana_cert_19',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 19,
+    priceUsd: 0.99,
+    badge: { or: 'ଧ୍ୟାନ ସାଧନା ପ୍ରମାଣପତ୍ର', hi: 'ध्यान साधना प्रमाणपत्र', en: 'SADHANA DIPLOMA' },
+    title: {
+      or: '୨୧/୪୦-ଦିନ ଧ୍ୟାନ ସାଧନା ଡିପ୍ଲୋମା PDF (QR ମୋହର)',
+      hi: '२१/४०-दिन ध्यान साधना डिप्लोमा PDF (QR मुहर)',
+      en: '21/40-Day Verified Dhyana Sadhana Diploma PDF',
+    },
+    subtitle: {
+      or: 'ସାଧକଙ୍କ ନାମ, ସହର, ମୋଟ ଧ୍ୟାନ ମିନିଟ୍, ପ୍ରାଣାୟାମ ଓ ନକ୍ଷତ୍ର ଆଶୀର୍ବାଦ ସହିତ କ୍ଲିନ୍ A4 PDF',
+      hi: 'साधक के नाम, शहर, कुल ध्यान मिनट, प्राणायाम व नक्षत्र आशीर्वाद सहित क्लीन A4 PDF',
+      en: 'Clean A4 Certificate with Name, City, Total Meditation Minutes, Breathwork & QR Seal',
+    },
+    features: [
+      { or: '୪ଟି ରାଜକୀୟ ରଙ୍ଗ ଥିମ୍ • WhatsApp ସେୟାର୍ ଓ A4 ପ୍ରିଣ୍ଟ ଯୋଗ୍ୟ', hi: '४ शाही रंग थीम • WhatsApp शेयर व A4 प्रिंट योग्य', en: '4 Royal Themes • WhatsApp & Crisp A4 Print Ready' },
+    ],
+  },
+  {
+    sku: 'dhyana_pack_29',
+    playProductId: 'dj_dhyana_pack_29',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 29,
+    priceUsd: 1.49,
+    badge: { or: 'ନିଦ୍ରା ଓ ଡୁଆଲ୍ ମିକ୍ସର୍', hi: 'निद्रा व डुअल मिक्सर', en: 'SLEEP & MIXER PACK' },
+    title: {
+      or: 'ଧ୍ୟାନ, ଯୋଗନିଦ୍ରା ଓ ପ୍ରକୃତି ଧ୍ୱନି ମିକ୍ସର୍ ପ୍ୟାକ୍ (ଆଜୀବନ)',
+      hi: 'ध्यान, योगनिद्रा व प्रकृति ध्वनि मिक्सर पैक (आजीवन)',
+      en: 'Dhyana, Sleep Fade-Out & Dual-Layer Nature Mixer Pack',
+    },
+    subtitle: {
+      or: 'ବର୍ଷା, ଗଙ୍ଗା ପ୍ରବାହ, ତାନପୁରା, ତ୍ରାତକ ଅଗ୍ନି/ଶ୍ରୀଯନ୍ତ୍ର ୩ଡି ଓ ସମସ୍ତ ୧୨ ସୋଲଫେଜିଓ ସ୍ୱର',
+      hi: 'वर्षा, गंगा प्रवाह, तानपुरा, त्राटक अग्नि/श्रीयंत्र ३डी व सभी १२ सोलफेजियो स्वर',
+      en: 'Rain, Ganga Flow, Tanpura + Trataka Flame/Sri Yantra 3D + Sleep Auto-Fade',
+    },
+    features: [
+      { or: 'ବିନା ବିଜ୍ଞାପନ ଡୁଆଲ୍-ଲେୟାର ମିକ୍ସର୍ ଓ ୪୫/୬୦ ମିନିଟ୍ ଶୟନ ଟାଇମର୍', hi: 'बिना विज्ञापन डुअल-लेयर मिक्सर व ४५/६० मिनट योगनिद्रा टाइमर', en: 'Zero-Ad Dual-Layer Soundscapes & 45/60m Sleep Auto-Fade' },
+      { or: 'ସମସ୍ତ ୧୦ ପ୍ରାଣାୟାମ ଓ ୪ଟି ୩ଡି ପବିତ୍ର ମଣ୍ଡଳ ଥିମ୍ ଅନଲକ୍', hi: 'सभी १० प्राणायाम व ४ ३डी पवित्र मंडल थीम अनलॉक', en: 'All 10 Pranayamas & 4 Sacred 3D Visualizer Themes' },
+    ],
+  },
+  {
+    sku: 'graha_dhyana_49',
+    playProductId: 'dj_graha_dhyana_49',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 49,
+    priceUsd: 2.99,
+    badge: { or: 'କୁଣ୍ଡଳୀ ଗ୍ରହ-ଶାନ୍ତି ନାଦ', hi: 'कुण्डली ग्रह-शांति नाद', en: 'GRAHA SOUND RX' },
+    title: {
+      or: 'ଜନ୍ମ କୁଣ୍ଡଳୀ ନବଗ୍ରହ ଧ୍ୱନି ଚିକିତ୍ସା ଓ ଚକ୍ର ରିପୋର୍ଟ PDF',
+      hi: 'जन्म कुण्डली नवग्रह ध्वनि चिकित्सा व चक्र रिपोर्ट PDF',
+      en: 'Kundali Graha-Shanti 9-Planet Sound Therapy & Chakra Rx PDF',
+    },
+    subtitle: {
+      or: 'ଆପଣଙ୍କ ଜନ୍ମ ରାଶି, ନକ୍ଷତ୍ର ଓ ଷଡ଼ବଳ ଅନୁସାରେ ସୂର୍ଯ୍ୟ-ଚନ୍ଦ୍ର-ଶନି-ରାହୁ ନାଦ ଓ A4 ପ୍ରେସକ୍ରିପସନ୍ PDF',
+      hi: 'आपकी जन्म राशि, नक्षत्र व षड्बल अनुसार सूर्य-चंद्र-शनि-राहु नाद व A4 प्रिंट PDF',
+      en: 'Personalized Cosmic Octave frequencies matched to your chart + Printable Chakra Rx PDF',
+    },
+    features: [
+      { or: 'ସମସ୍ତ ୯ ଗ୍ରହ ଶାନ୍ତି ସ୍ୱର (126.22Hz–221.23Hz) ଓ ବିଶେଷ ପ୍ରାଣାୟାମ ସୂଚୀ', hi: 'सभी ९ ग्रह शांति स्वर (126.22Hz–221.23Hz) व विशेष प्राणायाम सूची', en: 'All 9 Graha Cosmic Frequencies + Tailored Breath Routine' },
+      { or: 'ବ୍ୟକ୍ତିଗତ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ ରିପୋର୍ଟ PDF (ଆଜୀବନ ଅନଲକ୍)', hi: 'व्यक्तिगत ग्रह-शांति ध्यान रिपोर्ट PDF (आजीवन अनलॉक)', en: 'Personal Graha-Shanti Dhyana Prescription PDF (Lifetime)' },
+    ],
+  },
+];
+
+export const PALM_PRINT_PACKS: CommercialPlan[] = [
+  {
+    sku: 'palm_cert_19',
+    playProductId: 'dj_palm_cert_19',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 19,
+    priceUsd: 0.99,
+    badge: { or: 'ସାମୁଦ୍ରିକ ପତ୍ରିକା PDF', hi: 'सामुद्रिक पत्रिका PDF', en: 'PALM PATRIKA PDF' },
+    title: {
+      or: 'ରାଜକୀୟ A4 ହସ୍ତରେଖା ସାମୁଦ୍ରିକ ପତ୍ରିକା PDF (QR ମୋହର)',
+      hi: 'शाही A4 हस्तरेखा सामुद्रिक पत्रिका PDF (QR मुहर)',
+      en: 'Royal A4 Samudrika Hasta-Rekha Patrika PDF',
+    },
+    subtitle: {
+      or: 'ସ୍କାନ୍ ଫଟୋ ଓ AI ରେଖା ଓଭରଲେ, ୭ ରେଖା, ୯ ପର୍ବତ, ରାଜଯୋଗ ଓ କ୍ଲିନ୍ QR ପ୍ରିଣ୍ଟ',
+      hi: 'स्कैन फोटो व AI रेखा ओवरले, ७ रेखा, ९ पर्वत, राजयोग व क्लीन QR प्रिंट',
+      en: 'Clean A4 Dossier with Scanned AI Palm Overlay, 7 Lines, 9 Mounts & QR Seal',
+    },
+    features: [
+      { or: '୪ଟି ରାଜକୀୟ ରଙ୍ଗ ଥିମ୍ • WhatsApp ସେୟାର୍ ଓ A4 ପ୍ରିଣ୍ଟ ଯୋଗ୍ୟ', hi: '४ शाही रंग थीम • WhatsApp शेयर व A4 प्रिंट योग्य', en: '4 Royal Themes • WhatsApp & Crisp A4 Print Ready' },
+    ],
+  },
+  {
+    sku: 'palm_studio_29',
+    playProductId: 'dj_palm_studio_29',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 29,
+    priceUsd: 1.49,
+    badge: { or: 'ସମ୍ପୂର୍ଣ୍ଣ ସାମୁଦ୍ରିକ ପ୍ରୋ', hi: 'संपूर्ण सामुद्रिक प्रो', en: 'FULL SAMUDRIKA PRO' },
+    title: {
+      or: '୭ ରେଖା, ୯ ପର୍ବତ, ବାମ-ଡାହାଣ ହାତ ଓ 3D X-Ray ପ୍ରୋ ପ୍ୟାକ୍ (ଆଜୀବନ)',
+      hi: '७ रेखा, ९ पर्वत, बायाँ-दायाँ हाथ व 3D X-Ray प्रो पैक (आजीवन)',
+      en: 'All 7 Lines, 9 Mounts, Left-vs-Right & 3D Relief/Holo Pack',
+    },
+    subtitle: {
+      or: 'ଭାଗ୍ୟ-ବିବାହ-ସୂର୍ଯ୍ୟ ରେଖା, ୫ ରାଜଯୋଗ, ବାମ/ଡାହାଣ କର୍ମ ତୁଳନା ଓ ଜୀବନ ପ୍ରଶ୍ନ ଉତ୍ତର',
+      hi: 'भाग्य-विवाह-सूर्य रेखा, ५ राजयोग, बाएँ-दाएँ कर्म तुलना व जीवन प्रश्न उत्तर',
+      en: 'Unlock Fate/Sun/Marriage Lines, 5 Raja Yogas, Left-vs-Right & Career/Vivaha Q&A',
+    },
+    features: [
+      { or: '3D ସ୍କଲ୍ପଟ୍ ଓ Holoscan X-Ray ମୋଡ୍ + ଅସୀମିତ ପଠନ ଇତିହାସ', hi: '3D स्कल्प्ट व Holoscan X-Ray मोड + असीमित पठन इतिहास', en: '3D Sculpt & Holoscan X-Ray Viewer + Unlimited Scan History' },
+    ],
+  },
+  {
+    sku: 'palm_couple_kundali_49',
+    playProductId: 'dj_palm_couple_kundali_49',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 49,
+    priceUsd: 2.99,
+    badge: { or: 'ଦମ୍ପତି ମିଳନ + କୁଣ୍ଡଳୀ', hi: 'दंपति मिलन + कुण्डली', en: 'COUPLE & KUNDALI SYNC' },
+    title: {
+      or: 'ଦମ୍ପତି ୨-ହସ୍ତ ମିଳନ + ହସ୍ତ-କୁଣ୍ଡଳୀ ଷଡ଼ବଳ ସମନ୍ୱୟ PDF',
+      hi: 'दंपति २-हस्त मिलन + हस्त-कुण्डली षड्बल समन्वय PDF',
+      en: 'Couple 2-Palm Hasta Milan + Palm-to-Kundali Cross-Check PDF',
+    },
+    subtitle: {
+      or: 'ପାର୍ଟନରଙ୍କ ସହ ହୃଦୟ-ବିବାହ ରେଖା ମିଳନ ଏବଂ ନିଜ ଜନ୍ମ କୁଣ୍ଡଳୀ ଷଡ଼ବଳ ସହ ୯ ପର୍ବତ ମିଳାନ',
+      hi: 'पार्टनर संग हृदय-विवाह रेखा मिलान तथा जन्म कुण्डली षड्बल से ९ पर्वत मिलान',
+      en: 'Compare 2 Palms for Love/Marriage Harmony + Cross-Verify Palm vs Birth Chart',
+    },
+    features: [
+      { or: '୨-ହସ୍ତ ମିଳନ ରିପୋର୍ଟ ଓ କୁଣ୍ଡଳୀ ଗ୍ରହ ସମନ୍ୱୟ A4 PDF (ଆଜୀବନ ଅନଲକ୍)', hi: '२-हस्त मिलान रिपोर्ट व कुण्डली ग्रह समन्वय A4 PDF (आजीवन अनलॉक)', en: '2-Palm Couple Compatibility & Kundali Shadbala Match PDF (Lifetime)' },
+    ],
+  },
+];
+
+export function getAllBillingPlans(): CommercialPlan[] {
+  return [
+    ...COMMERCIAL_PLANS,
+    ...CALENDAR_PRINT_PACKS,
+    ...CALENDAR_VALUE_PACKS,
+    ...KUNDALI_PRINT_PACKS,
+    ...MILAN_PRINT_PACKS,
+    ...MUHURTA_PRINT_PACKS,
+    ...JAPA_PRINT_PACKS,
+    ...MEDITATION_PRINT_PACKS,
+    ...PALM_PRINT_PACKS,
+  ];
+}
+
+export function findPlanByPlayProductId(playProductId: string): CommercialPlan | undefined {
+  return getAllBillingPlans().find(p => p.playProductId === playProductId);
+}
+
+export function getPlanBySku(sku: PlanSku): CommercialPlan | undefined {
+  return getAllBillingPlans().find(p => p.sku === sku);
+}

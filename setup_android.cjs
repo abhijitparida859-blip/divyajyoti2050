@@ -6,36 +6,50 @@ const dirs = [
   'app/src/main/java/in/kaliapanjika/pro',
   'app/src/main/assets/public',
   'app/src/main/res/values',
+  'app/src/main/res/mipmap-mdpi',
   'app/src/main/res/mipmap-hdpi',
+  'app/src/main/res/mipmap-xhdpi',
+  'app/src/main/res/mipmap-xxhdpi',
+  'app/src/main/res/mipmap-xxxhdpi',
+  'app/src/main/res/mipmap-anydpi-v26',
   'app/src/main/res/xml'
 ];
 
 dirs.forEach(d => fs.mkdirSync(path.join(base, d), { recursive: true }));
 
-// AndroidManifest.xml
+// AndroidManifest.xml — Google Play API 35 Compliant (Zero cleartext traffic, WebViewAssetLoader HTTPS)
 const manifest = `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="in.kaliapanjika.pro"
-    android:versionCode="300"
-    android:versionName="3.0.0">
+    android:versionCode="301"
+    android:versionName="3.1.0">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="com.android.vending.BILLING" />
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+        android:theme="@android:style/Theme.Black.NoTitleBar"
         android:hardwareAccelerated="true"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="false">
+        <!-- Official Google AdMob Test App ID — Replace with your live AdMob App ID before Play Store release -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+            android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -45,45 +59,931 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
 </manifest>`;
 fs.writeFileSync(path.join(base, 'app/src/main/AndroidManifest.xml'), manifest);
 
-// MainActivity.java
+// AdMobConfig.java
+const adMobConfig = `package in.kaliapanjika.pro;
+
+/**
+ * Central Google AdMob Unit ID Configuration.
+ * Configured with Official Google AdMob Test IDs for 100% policy-safe testing.
+ * Swap these 4 IDs (and APPLICATION_ID in AndroidManifest.xml) with your live AdMob IDs before publishing.
+ */
+public final class AdMobConfig {
+    private AdMobConfig() {}
+
+    public static final String APP_OPEN_AD_UNIT_ID = "ca-app-pub-3940256099942544/9257395921";
+    public static final String INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-3940256099942544/1033173712";
+    public static final String REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917";
+    public static final String BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/6300978111";
+}`;
+fs.writeFileSync(path.join(base, 'app/src/main/java/in/kaliapanjika/pro/AdMobConfig.java'), adMobConfig);
+
+// MainActivity.java — Complete 4-Pillar Google Play Store Native Host:
+// 1. WebViewAssetLoader (https://appassets.androidplatform.net — passes Play Console Security scan!)
+// 2. Google Play Billing v7.1.1 (Subscriptions, One-Time Unlocks, Consumable Print Packs & Restore Purchases)
+// 3. Android PrintManager (Save as A4 PDF / Print Wall Calendar, 29p Kundali & 4p Milan)
+// 4. WebChromeClient.onShowFileChooser (Upload Studio/Business Logos, Palm Photos & Custom Mantra Audio)
 const mainActivity = `package in.kaliapanjika.pro;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.View;
+import android.view.WindowManager;
+import android.widget.Toast;
+import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-public class MainActivity extends Activity {
+import androidx.webkit.WebViewAssetLoader;
+
+import com.android.billingclient.api.AcknowledgePurchaseParams;
+import com.android.billingclient.api.BillingClient;
+import com.android.billingclient.api.BillingClientStateListener;
+import com.android.billingclient.api.BillingFlowParams;
+import com.android.billingclient.api.BillingResult;
+import com.android.billingclient.api.ConsumeParams;
+import com.android.billingclient.api.PendingPurchasesParams;
+import com.android.billingclient.api.ProductDetails;
+import com.android.billingclient.api.Purchase;
+import com.android.billingclient.api.PurchasesUpdatedListener;
+import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryPurchasesParams;
+
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.OnUserEarnedRewardListener;
+import com.google.android.gms.ads.appopen.AppOpenAd;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+import com.google.android.gms.ads.rewarded.RewardItem;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+public class MainActivity extends Activity implements PurchasesUpdatedListener {
+    private static final int LOCATION_PERMISSION_REQUEST_CODE = 1001;
+    private static final int FILE_CHOOSER_REQUEST_CODE = 1002;
+    private static final int AUDIO_PERMISSION_REQUEST_CODE = 1003;
+    private static final String APP_ORIGIN = "https://appassets.androidplatform.net";
+
     private WebView webView;
+    private WebViewAssetLoader assetLoader;
+    private String pendingGeoOrigin;
+    private GeolocationPermissions.Callback pendingGeoCallback;
+    private PermissionRequest pendingWebAudioRequest;
+    private ValueCallback<Uri[]> fileUploadCallback;
+
+    // AdMob instances
+    private AppOpenAd appOpenAd;
+    private boolean isLoadingAppOpen = false;
+    private InterstitialAd interstitialAd;
+    private boolean isLoadingInterstitial = false;
+    private RewardedAd rewardedAd;
+    private boolean isLoadingRewarded = false;
+
+    // Google Play Billing v7 state
+    private BillingClient billingClient;
+    private String pendingBillingReqId = null;
+    private boolean pendingBillingConsumable = false;
+
+    private boolean isSecureScreenActive = true;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // OS-level Anti-Screenshot & Screen-Recording Protection (FLAG_SECURE) for Play Store APK
+        getWindow().setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE
+        );
         webView = new WebView(this);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(webView);
+
+        assetLoader = new WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .build();
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(true);
+        settings.setGeolocationEnabled(true);
+        settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
-        settings.setAllowFileAccessFromFileURLs(true);
-        settings.setAllowUniversalAccessFromFileURLs(true);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setBuiltInZoomControls(false);
 
-        webView.setWebViewClient(new WebViewClient());
-        webView.setWebChromeClient(new WebChromeClient());
-        webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        webView.addJavascriptInterface(new AndroidAdBridge(), "AndroidAdBridge");
+        webView.addJavascriptInterface(new AndroidPlayBillingBridge(), "AndroidPlayBilling");
+        webView.addJavascriptInterface(new AndroidPrintBridge(), "AndroidPrintBridge");
+        webView.addJavascriptInterface(new AndroidShareBridge(), "AndroidShareBridge");
+        webView.addJavascriptInterface(new AndroidSecurityBridge(), "AndroidSecurityBridge");
 
-        webView.loadUrl("file:///android_asset/public/index.html");
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri != null && "appassets.androidplatform.net".equals(uri.getHost())) {
+                    String p = uri.getPath() != null ? uri.getPath() : "/";
+                    if (!p.startsWith("/assets/")) {
+                        Uri rewritten = Uri.parse(APP_ORIGIN + "/assets/public" + (p.startsWith("/") ? p : "/" + p));
+                        return assetLoader.shouldInterceptRequest(rewritten);
+                    }
+                    return assetLoader.shouldInterceptRequest(uri);
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
+            private boolean handleExternalUrl(String url) {
+                if (url == null) return false;
+                if (url.startsWith(APP_ORIGIN)) return false;
+                if (url.startsWith("http://") || url.startsWith("https://")
+                        || url.startsWith("upi://") || url.startsWith("mailto:")
+                        || url.startsWith("tel:") || url.startsWith("geo:")) {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                        startActivity(intent);
+                        return true;
+                    } catch (Exception ignored) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return handleExternalUrl(request.getUrl().toString());
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    boolean hasFine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                    boolean hasCoarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                    if (hasFine || hasCoarse) {
+                        callback.invoke(origin, true, false);
+                    } else {
+                        if (pendingGeoCallback != null) {
+                            pendingGeoCallback.invoke(pendingGeoOrigin, false, false);
+                        }
+                        pendingGeoOrigin = origin;
+                        pendingGeoCallback = callback;
+                        requestPermissions(
+                            new String[]{
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            },
+                            LOCATION_PERMISSION_REQUEST_CODE
+                        );
+                    }
+                } else {
+                    callback.invoke(origin, true, false);
+                }
+            }
+
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> {
+                    boolean wantsAudio = false;
+                    for (String res : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
+                            wantsAudio = true;
+                            break;
+                        }
+                    }
+                    if (!wantsAudio) {
+                        request.deny();
+                        return;
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                            && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        if (pendingWebAudioRequest != null) {
+                            pendingWebAudioRequest.deny();
+                        }
+                        pendingWebAudioRequest = request;
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, AUDIO_PERMISSION_REQUEST_CODE);
+                    } else {
+                        request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    }
+                });
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                if (fileUploadCallback != null) {
+                    fileUploadCallback.onReceiveValue(null);
+                }
+                fileUploadCallback = filePathCallback;
+                try {
+                    Intent intent = fileChooserParams.createIntent();
+                    startActivityForResult(intent, FILE_CHOOSER_REQUEST_CODE);
+                    return true;
+                } catch (Exception e) {
+                    fileUploadCallback = null;
+                    return false;
+                }
+            }
+        });
+
+        webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        webView.loadUrl(APP_ORIGIN + "/assets/public/index.html");
+
+        initPlayBilling();
+
+        MobileAds.initialize(this, initializationStatus -> {
+            preloadAppOpenAd();
+            preloadInterstitialAd();
+            preloadRewardedAd();
+        });
+    }
+
+    private void initPlayBilling() {
+        billingClient = BillingClient.newBuilder(this)
+            .setListener(this)
+            .enablePendingPurchases(
+                PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()
+            )
+            .build();
+        billingClient.startConnection(new BillingClientStateListener() {
+            @Override
+            public void onBillingSetupFinished(BillingResult billingResult) {}
+
+            @Override
+            public void onBillingServiceDisconnected() {}
+        });
+    }
+
+    private void sendBillingJsonToJs(final String reqId, final JSONObject payload) {
+        if (webView == null || reqId == null) return;
+        webView.post(() -> {
+            String safeId = JSONObject.quote(reqId);
+            String safeJson = JSONObject.quote(payload.toString());
+            String script = "if (window.__djOnPlayBillingResult) { window.__djOnPlayBillingResult("
+                    + safeId + "," + safeJson + "); }";
+            webView.evaluateJavascript(script, null);
+        });
+    }
+
+    @Override
+    public void onPurchasesUpdated(BillingResult billingResult, List<Purchase> purchases) {
+        final String reqId = pendingBillingReqId;
+        final boolean isConsumable = pendingBillingConsumable;
+        pendingBillingReqId = null;
+
+        try {
+            JSONObject out = new JSONObject();
+            int code = billingResult.getResponseCode();
+            if (code == BillingClient.BillingResponseCode.OK && purchases != null && !purchases.isEmpty()) {
+                Purchase p = purchases.get(0);
+                if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                    if (isConsumable) {
+                        ConsumeParams cp = ConsumeParams.newBuilder()
+                            .setPurchaseToken(p.getPurchaseToken())
+                            .build();
+                        billingClient.consumeAsync(cp, (r, token) -> {});
+                    } else if (!p.isAcknowledged()) {
+                        AcknowledgePurchaseParams ap = AcknowledgePurchaseParams.newBuilder()
+                            .setPurchaseToken(p.getPurchaseToken())
+                            .build();
+                        billingClient.acknowledgePurchase(ap, r -> {});
+                    }
+                    out.put("success", true);
+                    out.put("orderId", p.getOrderId());
+                    out.put("purchaseToken", p.getPurchaseToken());
+                } else {
+                    out.put("success", false);
+                    out.put("error", "purchase_pending");
+                }
+            } else if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
+                out.put("success", false);
+                out.put("cancelled", true);
+            } else {
+                out.put("success", false);
+                out.put("error", billingResult.getDebugMessage());
+            }
+            sendBillingJsonToJs(reqId, out);
+        } catch (Exception ignored) {}
+    }
+
+    public class AndroidPlayBillingBridge {
+        @JavascriptInterface
+        public void purchaseProduct(
+            final String requestId,
+            final String productId,
+            final boolean isSubscription,
+            final String obfuscatedAccountId,
+            final boolean isConsumable
+        ) {
+            runOnUiThread(() -> {
+                if (billingClient == null || !billingClient.isReady()) {
+                    initPlayBilling();
+                    try {
+                        JSONObject err = new JSONObject();
+                        err.put("success", false);
+                        err.put("error", "Google Play Store billing connecting — please tap again.");
+                        sendBillingJsonToJs(requestId, err);
+                    } catch (Exception ignored) {}
+                    return;
+                }
+
+                String productType = isSubscription
+                    ? BillingClient.ProductType.SUBS
+                    : BillingClient.ProductType.INAPP;
+
+                QueryProductDetailsParams.Product prod = QueryProductDetailsParams.Product.newBuilder()
+                    .setProductId(productId)
+                    .setProductType(productType)
+                    .build();
+
+                QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder()
+                    .setProductList(Collections.singletonList(prod))
+                    .build();
+
+                billingClient.queryProductDetailsAsync(params, (billingResult, productDetailsList) -> {
+                    if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK
+                            || productDetailsList == null || productDetailsList.isEmpty()) {
+                        try {
+                            JSONObject err = new JSONObject();
+                            err.put("success", false);
+                            err.put("error", "Product not active yet in Google Play Console: " + productId);
+                            sendBillingJsonToJs(requestId, err);
+                        } catch (Exception ignored) {}
+                        return;
+                    }
+
+                    ProductDetails pd = productDetailsList.get(0);
+                    BillingFlowParams.ProductDetailsParams.Builder pdBuilder =
+                        BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(pd);
+
+                    if (isSubscription && pd.getSubscriptionOfferDetails() != null
+                            && !pd.getSubscriptionOfferDetails().isEmpty()) {
+                        pdBuilder.setOfferToken(pd.getSubscriptionOfferDetails().get(0).getOfferToken());
+                    }
+
+                    BillingFlowParams.Builder flowBuilder = BillingFlowParams.newBuilder()
+                        .setProductDetailsParamsList(Collections.singletonList(pdBuilder.build()));
+                    if (obfuscatedAccountId != null && !obfuscatedAccountId.isEmpty()) {
+                        flowBuilder.setObfuscatedAccountId(obfuscatedAccountId);
+                    }
+
+                    pendingBillingReqId = requestId;
+                    pendingBillingConsumable = isConsumable;
+                    runOnUiThread(() -> billingClient.launchBillingFlow(MainActivity.this, flowBuilder.build()));
+                });
+            });
+        }
+
+        @JavascriptInterface
+        public void restorePurchases(final String requestId) {
+            if (billingClient == null || !billingClient.isReady()) {
+                try {
+                    JSONObject empty = new JSONObject();
+                    empty.put("productIds", new JSONArray());
+                    sendBillingJsonToJs(requestId, empty);
+                } catch (Exception ignored) {}
+                return;
+            }
+            final List<String> ownedIds = new ArrayList<>();
+            billingClient.queryPurchasesAsync(
+                QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(),
+                (res1, subsList) -> {
+                    if (subsList != null) {
+                        for (Purchase p : subsList) {
+                            if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                                ownedIds.addAll(p.getProducts());
+                            }
+                        }
+                    }
+                    billingClient.queryPurchasesAsync(
+                        QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
+                        (res2, inappList) -> {
+                            if (inappList != null) {
+                                for (Purchase p : inappList) {
+                                    if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                                        ownedIds.addAll(p.getProducts());
+                                    }
+                                }
+                            }
+                            try {
+                                JSONObject out = new JSONObject();
+                                out.put("productIds", new JSONArray(ownedIds));
+                                sendBillingJsonToJs(requestId, out);
+                            } catch (Exception ignored) {}
+                        }
+                    );
+                }
+            );
+        }
+    }
+
+    public class AndroidSecurityBridge {
+        @JavascriptInterface
+        public boolean setSecureScreen(final boolean enabled) {
+            isSecureScreenActive = enabled;
+            runOnUiThread(() -> {
+                try {
+                    if (enabled) {
+                        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    } else {
+                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    }
+                } catch (Exception ignored) {}
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean isSecureScreenEnabled() {
+            return isSecureScreenActive;
+        }
+    }
+
+    public class AndroidPrintBridge {
+        @JavascriptInterface
+        public void printCurrentPage(final String jobName) {
+            runOnUiThread(() -> {
+                try {
+                    PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                    if (pm == null || webView == null) return;
+                    String safeName = (jobName != null && !jobName.isEmpty()) ? jobName : "DivyaJyoti_Print";
+                    PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(safeName);
+                    PrintAttributes attrs = new PrintAttributes.Builder()
+                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                        .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+                        .build();
+                    pm.print(safeName, adapter, attrs);
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void triggerPrint() {
+            printCurrentPage("DivyaJyoti_Kundali_Print");
+        }
+    }
+
+    public class AndroidShareBridge {
+        private Uri insertPngIntoMediaStore(String base64Png, String fileName) {
+            try {
+                if (base64Png == null || base64Png.isEmpty()) return null;
+                byte[] bytes = Base64.decode(base64Png, Base64.DEFAULT);
+                Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bmp == null) return null;
+                String cleanName = (fileName != null && !fileName.isEmpty()) ? fileName : ("DivyaJyoti_" + System.currentTimeMillis() + ".png");
+                if (!cleanName.toLowerCase().endsWith(".png")) cleanName = cleanName + ".png";
+
+                ContentResolver resolver = getContentResolver();
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Images.Media.DISPLAY_NAME, cleanName);
+                values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/DivyaJyoti");
+                    values.put(MediaStore.Images.Media.IS_PENDING, 1);
+                }
+                Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) return null;
+                try (java.io.OutputStream out = resolver.openOutputStream(uri)) {
+                    if (out == null) return null;
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.Images.Media.IS_PENDING, 0);
+                    resolver.update(uri, done, null, null);
+                }
+                return uri;
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        private Uri insertPdfIntoDownloads(String base64Pdf, String fileName) {
+            try {
+                if (base64Pdf == null || base64Pdf.isEmpty()) return null;
+                byte[] bytes = Base64.decode(base64Pdf, Base64.DEFAULT);
+                if (bytes == null || bytes.length == 0) return null;
+                String cleanName = (fileName != null && !fileName.isEmpty()) ? fileName : ("DivyaJyoti_" + System.currentTimeMillis() + ".pdf");
+                if (!cleanName.toLowerCase().endsWith(".pdf")) cleanName = cleanName + ".pdf";
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentResolver resolver = getContentResolver();
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, cleanName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/DivyaJyoti");
+                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+                    Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) return null;
+                    try (java.io.OutputStream out = resolver.openOutputStream(uri)) {
+                        if (out == null) return null;
+                        out.write(bytes);
+                        out.flush();
+                    }
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.Downloads.IS_PENDING, 0);
+                    resolver.update(uri, done, null, null);
+                    return uri;
+                } else {
+                    java.io.File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    if (dir == null) dir = getCacheDir();
+                    java.io.File outFile = new java.io.File(dir, cleanName);
+                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile)) {
+                        fos.write(bytes);
+                        fos.flush();
+                    }
+                    return Uri.fromFile(outFile);
+                }
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean savePngToGallery(final String base64Png, final String fileName) {
+            final Uri uri = insertPngIntoMediaStore(base64Png, fileName);
+            if (uri != null) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saved to Gallery (Pictures/DivyaJyoti)", Toast.LENGTH_SHORT).show());
+                return true;
+            }
+            return false;
+        }
+
+        @JavascriptInterface
+        public boolean sharePngImage(final String base64Png, final String fileName, final String caption) {
+            final Uri uri = insertPngIntoMediaStore(base64Png, fileName);
+            if (uri == null) return false;
+            runOnUiThread(() -> {
+                try {
+                    Intent share = new Intent(Intent.ACTION_SEND);
+                    share.setType("image/png");
+                    share.putExtra(Intent.EXTRA_STREAM, uri);
+                    if (caption != null && !caption.isEmpty()) {
+                        share.putExtra(Intent.EXTRA_TEXT, caption);
+                    }
+                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(share, "Share Sacred Card"));
+                } catch (Exception ignored) {}
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean savePdfToDownloads(final String base64Pdf, final String fileName) {
+            final Uri uri = insertPdfIntoDownloads(base64Pdf, fileName);
+            if (uri != null) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saved PDF (Downloads/DivyaJyoti)", Toast.LENGTH_SHORT).show());
+                return true;
+            }
+            return false;
+        }
+
+        @JavascriptInterface
+        public boolean sharePdfFile(final String base64Pdf, final String fileName, final String caption) {
+            final Uri uri = insertPdfIntoDownloads(base64Pdf, fileName);
+            if (uri == null) return false;
+            runOnUiThread(() -> {
+                try {
+                    Intent share = new Intent(Intent.ACTION_SEND);
+                    share.setType("application/pdf");
+                    share.putExtra(Intent.EXTRA_STREAM, uri);
+                    if (caption != null && !caption.isEmpty()) {
+                        share.putExtra(Intent.EXTRA_TEXT, caption);
+                    }
+                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(share, "Share Kundali PDF"));
+                } catch (Exception ignored) {}
+            });
+            return true;
+        }
+
+        private Uri insertVideoIntoGallery(String base64Video, String fileName, String mimeType) {
+            try {
+                if (base64Video == null || base64Video.isEmpty()) return null;
+                byte[] bytes = Base64.decode(base64Video, Base64.DEFAULT);
+                String safeMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "video/webm";
+                String ext = safeMime.contains("mp4") ? ".mp4" : ".webm";
+                String cleanName = (fileName != null && !fileName.isEmpty()) ? fileName : ("DivyaJyoti_Royal_" + System.currentTimeMillis() + ext);
+                if (!cleanName.toLowerCase().endsWith(".mp4") && !cleanName.toLowerCase().endsWith(".webm")) {
+                    cleanName = cleanName + ext;
+                }
+                ContentResolver resolver = getContentResolver();
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Video.Media.DISPLAY_NAME, cleanName);
+                values.put(MediaStore.Video.Media.MIME_TYPE, safeMime);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    values.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/DivyaJyoti");
+                    values.put(MediaStore.Video.Media.IS_PENDING, 1);
+                }
+                Uri uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) return null;
+                try (OutputStream out = resolver.openOutputStream(uri)) {
+                    if (out == null) return null;
+                    out.write(bytes);
+                    out.flush();
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    values.clear();
+                    values.put(MediaStore.Video.Media.IS_PENDING, 0);
+                    resolver.update(uri, values, null, null);
+                }
+                return uri;
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean saveVideoToGallery(final String base64Video, final String fileName, final String mimeType) {
+            final Uri uri = insertVideoIntoGallery(base64Video, fileName, mimeType);
+            if (uri != null) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saved Royal Video (Movies/DivyaJyoti)", Toast.LENGTH_SHORT).show());
+                return true;
+            }
+            return false;
+        }
+
+        @JavascriptInterface
+        public boolean shareVideoFile(final String base64Video, final String fileName, final String mimeType, final String caption) {
+            final Uri uri = insertVideoIntoGallery(base64Video, fileName, mimeType);
+            if (uri == null) return false;
+            final String safeMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "video/webm";
+            runOnUiThread(() -> {
+                try {
+                    Intent share = new Intent(Intent.ACTION_SEND);
+                    share.setType(safeMime);
+                    share.putExtra(Intent.EXTRA_STREAM, uri);
+                    if (caption != null && !caption.isEmpty()) {
+                        share.putExtra(Intent.EXTRA_TEXT, caption);
+                    }
+                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(share, "Share Royal Greeting Video"));
+                } catch (Exception ignored) {}
+            });
+            return true;
+        }
+    }
+
+    private void preloadAppOpenAd() {
+        if (isLoadingAppOpen || appOpenAd != null) return;
+        isLoadingAppOpen = true;
+        AdRequest request = new AdRequest.Builder().build();
+        AppOpenAd.load(
+            this,
+            AdMobConfig.APP_OPEN_AD_UNIT_ID,
+            request,
+            new AppOpenAd.AppOpenAdLoadCallback() {
+                @Override
+                public void onAdLoaded(AppOpenAd ad) {
+                    appOpenAd = ad;
+                    isLoadingAppOpen = false;
+                }
+
+                @Override
+                public void onAdFailedToLoad(LoadAdError loadAdError) {
+                    appOpenAd = null;
+                    isLoadingAppOpen = false;
+                }
+            }
+        );
+    }
+
+    private void preloadInterstitialAd() {
+        if (isLoadingInterstitial || interstitialAd != null) return;
+        isLoadingInterstitial = true;
+        AdRequest request = new AdRequest.Builder().build();
+        InterstitialAd.load(
+            this,
+            AdMobConfig.INTERSTITIAL_AD_UNIT_ID,
+            request,
+            new InterstitialAdLoadCallback() {
+                @Override
+                public void onAdLoaded(InterstitialAd ad) {
+                    interstitialAd = ad;
+                    isLoadingInterstitial = false;
+                }
+
+                @Override
+                public void onAdFailedToLoad(LoadAdError loadAdError) {
+                    interstitialAd = null;
+                    isLoadingInterstitial = false;
+                }
+            }
+        );
+    }
+
+    private void preloadRewardedAd() {
+        if (isLoadingRewarded || rewardedAd != null) return;
+        isLoadingRewarded = true;
+        AdRequest request = new AdRequest.Builder().build();
+        RewardedAd.load(
+            this,
+            AdMobConfig.REWARDED_AD_UNIT_ID,
+            request,
+            new RewardedAdLoadCallback() {
+                @Override
+                public void onAdLoaded(RewardedAd ad) {
+                    rewardedAd = ad;
+                    isLoadingRewarded = false;
+                }
+
+                @Override
+                public void onAdFailedToLoad(LoadAdError loadAdError) {
+                    rewardedAd = null;
+                    isLoadingRewarded = false;
+                }
+            }
+        );
+    }
+
+    private void notifyJsAdResult(final String requestId, final boolean success, final String error) {
+        if (webView == null) return;
+        webView.post(() -> {
+            String safeId = JSONObject.quote(requestId != null ? requestId : "");
+            String safeErr = JSONObject.quote(error != null ? error : "");
+            String script = "if (window.__djOnNativeAdResult) { window.__djOnNativeAdResult("
+                    + safeId + "," + safeErr.equals("\\"\\"") + "); }";
+            String fullScript = "if (window.__djOnNativeAdResult) { window.__djOnNativeAdResult("
+                    + safeId + "," + success + "," + safeErr + "); }";
+            webView.evaluateJavascript(fullScript, null);
+        });
+    }
+
+    public class AndroidAdBridge {
+        @JavascriptInterface
+        public boolean isLaunchAdReady() {
+            return appOpenAd != null || interstitialAd != null;
+        }
+
+        @JavascriptInterface
+        public void showLaunchAd(final String requestId) {
+            runOnUiThread(() -> {
+                if (appOpenAd != null) {
+                    final AppOpenAd ad = appOpenAd;
+                    appOpenAd = null;
+                    ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                        @Override
+                        public void onAdDismissedFullScreenContent() {
+                            preloadAppOpenAd();
+                            notifyJsAdResult(requestId, true, "");
+                        }
+
+                        @Override
+                        public void onAdFailedToShowFullScreenContent(AdError adError) {
+                            preloadAppOpenAd();
+                            showInterstitialFallbackOrFinish(requestId, adError.getMessage());
+                        }
+                    });
+                    ad.show(MainActivity.this);
+                } else {
+                    preloadAppOpenAd();
+                    showInterstitialFallbackOrFinish(requestId, "app_open_not_ready");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void showInterstitialAd(final String requestId, final String placement) {
+            runOnUiThread(() -> showInterstitialFallbackOrFinish(requestId, "interstitial_not_ready"));
+        }
+
+        @JavascriptInterface
+        public void showRewardedAd(final String requestId, final String placement) {
+            runOnUiThread(() -> {
+                if (rewardedAd != null) {
+                    final RewardedAd ad = rewardedAd;
+                    rewardedAd = null;
+                    final boolean[] earned = new boolean[]{false};
+                    ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                        @Override
+                        public void onAdDismissedFullScreenContent() {
+                            preloadRewardedAd();
+                            notifyJsAdResult(requestId, earned[0], earned[0] ? "" : "ad_dismissed_early");
+                        }
+
+                        @Override
+                        public void onAdFailedToShowFullScreenContent(AdError adError) {
+                            preloadRewardedAd();
+                            notifyJsAdResult(requestId, false, adError.getMessage());
+                        }
+                    });
+                    ad.show(MainActivity.this, new OnUserEarnedRewardListener() {
+                        @Override
+                        public void onUserEarnedReward(RewardItem rewardItem) {
+                            earned[0] = true;
+                        }
+                    });
+                } else {
+                    preloadRewardedAd();
+                    notifyJsAdResult(requestId, false, "offline_or_not_ready");
+                }
+            });
+        }
+    }
+
+    private void showInterstitialFallbackOrFinish(final String requestId, final String prevReason) {
+        if (interstitialAd != null) {
+            final InterstitialAd ad = interstitialAd;
+            interstitialAd = null;
+            ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                @Override
+                public void onAdDismissedFullScreenContent() {
+                    preloadInterstitialAd();
+                    notifyJsAdResult(requestId, true, "");
+                }
+
+                @Override
+                public void onAdFailedToShowFullScreenContent(AdError adError) {
+                    preloadInterstitialAd();
+                    notifyJsAdResult(requestId, false, adError.getMessage());
+                }
+            });
+            ad.show(MainActivity.this);
+        } else {
+            preloadInterstitialAd();
+            notifyJsAdResult(requestId, false, prevReason != null ? prevReason : "offline_or_not_ready");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == FILE_CHOOSER_REQUEST_CODE && fileUploadCallback != null) {
+            Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+            fileUploadCallback.onReceiveValue(results);
+            fileUploadCallback = null;
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == LOCATION_PERMISSION_REQUEST_CODE && pendingGeoCallback != null) {
+            boolean granted = false;
+            for (int result : grantResults) {
+                if (result == PackageManager.PERMISSION_GRANTED) {
+                    granted = true;
+                    break;
+                }
+            }
+            pendingGeoCallback.invoke(pendingGeoOrigin, granted, false);
+            pendingGeoCallback = null;
+            pendingGeoOrigin = null;
+        } else if (requestCode == AUDIO_PERMISSION_REQUEST_CODE && pendingWebAudioRequest != null) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted) {
+                pendingWebAudioRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            } else {
+                pendingWebAudioRequest.deny();
+            }
+            pendingWebAudioRequest = null;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (billingClient != null) {
+            billingClient.endConnection();
+        }
+        super.onDestroy();
     }
 
     @Override
@@ -97,14 +997,36 @@ public class MainActivity extends Activity {
 }`;
 fs.writeFileSync(path.join(base, 'app/src/main/java/in/kaliapanjika/pro/MainActivity.java'), mainActivity);
 
-// strings.xml
+// strings.xml & adaptive launcher icon XMLs
 const strings = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">DivyaJyoti Kalia Panjika 2050</string>
+    <string name="app_name">DivyaJyoti: Panchang &amp; Kundali</string>
 </resources>`;
 fs.writeFileSync(path.join(base, 'app/src/main/res/values/strings.xml'), strings);
 
-// build.gradle (project level)
+const launcherBgXml = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#050738</color>
+</resources>`;
+fs.writeFileSync(path.join(base, 'app/src/main/res/values/ic_launcher_background.xml'), launcherBgXml);
+
+const adaptiveIconXml = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>`;
+fs.writeFileSync(path.join(base, 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml'), adaptiveIconXml);
+fs.writeFileSync(path.join(base, 'app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml'), adaptiveIconXml);
+
+// proguard-rules.pro (Keep JavascriptInterface methods safe in minified AAB release builds)
+const proguardRules = `-keepattributes JavascriptInterface
+-keepclassmembers class in.kaliapanjika.pro.MainActivity$* {
+    @android.webkit.JavascriptInterface <methods>;
+}
+`;
+fs.writeFileSync(path.join(base, 'app/proguard-rules.pro'), proguardRules);
+
+// build.gradle (project level — AGP 8.5+ for API 35)
 const rootGradle = `// Top-level build file
 buildscript {
     repositories {
@@ -112,7 +1034,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.2.2'
+        classpath 'com.android.tools.build:gradle:8.5.2'
     }
 }
 allprojects {
@@ -123,32 +1045,50 @@ allprojects {
 }`;
 fs.writeFileSync(path.join(base, 'build.gradle'), rootGradle);
 
-// build.gradle (app level)
+// gradle.properties (AndroidX required by androidx.webkit & Play Billing v7)
+const gradleProps = `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+`;
+fs.writeFileSync(path.join(base, 'gradle.properties'), gradleProps);
+
+// build.gradle (app level — Target SDK 35, Play Billing v7.1.1, WebViewAssetLoader, AdMob)
 const appGradle = `plugins {
     id 'com.android.application'
 }
 android {
     namespace 'in.kaliapanjika.pro'
-    compileSdk 34
+    compileSdk 35
     defaultConfig {
         applicationId "in.kaliapanjika.pro"
         minSdk 24
-        targetSdk 34
-        versionCode 300
-        versionName "3.0.0"
+        targetSdk 35
+        versionCode 301
+        versionName "3.1.0"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+}
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'com.android.billingclient:billing:7.1.1'
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
 }`;
 fs.writeFileSync(path.join(base, 'app/build.gradle'), appGradle);
 
-// Copy dist into assets/public
+// Clean stale assets before copying fresh production dist into assets/public
 const distDir = path.join(__dirname, 'dist');
 const assetsPublicDir = path.join(base, 'app/src/main/assets/public');
+fs.rmSync(assetsPublicDir, { recursive: true, force: true });
 
 function copyRecursive(src, dest) {
   if (!fs.existsSync(src)) return;
@@ -166,4 +1106,4 @@ function copyRecursive(src, dest) {
 }
 copyRecursive(distDir, assetsPublicDir);
 
-console.log('Android project setup complete and bundled with latest production dist!');
+console.log('Android project setup complete (API 35 + Play Billing v7 + PrintManager + WebViewAssetLoader) and bundled with latest production dist!');

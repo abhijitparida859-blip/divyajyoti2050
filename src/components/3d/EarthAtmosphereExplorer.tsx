@@ -8,6 +8,7 @@ import {
   AtmosphericLayer
 } from '../../data/earthAtmosphereData';
 import { EarthAtmosphere3DViewer } from './EarthAtmosphere3DViewer';
+import { SafeErrorBoundary } from '../common/SafeErrorBoundary';
 import {
   Compass,
   Gauge,
@@ -28,7 +29,9 @@ import {
 } from 'lucide-react';
 
 export const EarthAtmosphereExplorer: React.FC = () => {
-  const { language } = useI18n();
+  const { language, formatNumber } = useI18n();
+  const tr = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
   const [currentAltKm, setCurrentAltKm] = useState<number>(0);
   const [selectedLayerId, setSelectedLayerId] = useState<string>('troposphere');
   const [activeSubTab, setActiveSubTab] = useState<'simulator' | 'layers' | 'gases' | 'milestones'>('simulator');
@@ -67,45 +70,49 @@ export const EarthAtmosphereExplorer: React.FC = () => {
       {/* Header Banner with NASA JPL & NOAA Verification Seal */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-5">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-[10px] font-bold uppercase tracking-widest font-mono px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5 text-indigo-400" />
-              NASA US Standard Atmosphere (1976) • NOAA Verified
+              {tr('NASA US ମାନକ ବାୟୁମଣ୍ଡଳ (1976) • NOAA ସତ୍ୟାପିତ', 'NASA US मानक वायुमंडल (1976) • NOAA सत्यापित', 'NASA US Standard Atmosphere (1976) • NOAA Verified')}
             </span>
             <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-              ୧୦୦% ପ୍ରକୃତ ବୈଜ୍ଞାନିକ ତଥ୍ୟ
+              {tr('୧୦୦% ପ୍ରକୃତ ବୈଜ୍ଞାନିକ ତଥ୍ୟ', '100% वास्तविक वैज्ञानिक डेटा', '100% Verified Scientific Data')}
             </span>
           </div>
 
           <h3 className="text-xl sm:text-2xl font-bold text-white font-serif flex items-center gap-2">
             <span>🌍</span>
             <span>
-              {language === 'or'
-                ? 'ପୃଥିବୀ ବାୟୁମଣ୍ଡଳୀୟ ବିଜ୍ଞାନ ଓ ୩D ଉଚ୍ଚତା ଲାବୋରେଟୋରୀ'
-                : 'Earth Atmospheric Physics & 3D Flight Simulator'}
+              {tr(
+                'ପୃଥିବୀ ବାୟୁମଣ୍ଡଳୀୟ ବିଜ୍ଞାନ ଓ ୩D ଉଚ୍ଚତା ଲାବୋରେଟୋରୀ',
+                'पृथ्वी वायुमंडलीय विज्ञान एवं 3D ऊँचाई प्रयोगशाला',
+                'Earth Atmospheric Physics & 3D Flight Simulator'
+              )}
             </span>
           </h3>
 
           <p className="text-xs text-slate-300">
-            {language === 'or'
-              ? 'ସମୁଦ୍ର ପତ୍ତନ (0 km) ରୁ ମହାକାଶ ସୀମା (10,000 km) ପର୍ଯ୍ୟନ୍ତ ବାୟୁ ଚାପ, ତାପମାତ୍ରା, ବସ୍ତୁତ୍ୱ ଓ ପ୍ରାଣବାୟୁର ପ୍ରକୃତ ନାସା ଗଣିତ।'
-              : 'Real NASA barometric altitude profiling, thermodynamic lapse rates, molecular gas fractions, and space transition dynamics.'}
+            {tr(
+              'ସମୁଦ୍ର ପତ୍ତନ (0 km) ରୁ ମହାକାଶ ସୀମା (10,000 km) ପର୍ଯ୍ୟନ୍ତ ବାୟୁ ଚାପ, ତାପମାତ୍ରା, ବସ୍ତୁତ୍ୱ ଓ ପ୍ରାଣବାୟୁର ପ୍ରକୃତ ନାସା ଗଣିତ।',
+              'समुद्र तल (0 km) से अंतरिक्ष सीमा (10,000 km) तक वायु दाब, तापमान, घनत्व और ऑक्सीजन अंश का वास्तविक NASA मानक गणित।',
+              'Real NASA barometric altitude profiling, thermodynamic lapse rates, molecular gas fractions, and space transition dynamics.'
+            )}
           </p>
         </div>
 
         {/* Real Reference Constants HUD */}
-        <div className="flex items-center gap-2 font-mono text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
           <div className="bg-slate-900/90 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
-            <span className="text-[9px] text-slate-400 block">Sea Level Pressure</span>
-            <span className="text-xs font-bold text-cyan-300">1013.25 hPa</span>
+            <span className="text-[9px] text-slate-400 block">{tr('ସମୁଦ୍ର ପତ୍ତନ ଚାପ', 'समुद्र तल दाब', 'Sea Level Pressure')}</span>
+            <span className="text-xs font-bold text-cyan-300">{formatNumber('1013.25')} hPa</span>
           </div>
           <div className="bg-slate-900/90 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
-            <span className="text-[9px] text-slate-400 block">Standard Temp</span>
-            <span className="text-xs font-bold text-emerald-400">+15.0°C</span>
+            <span className="text-[9px] text-slate-400 block">{tr('ମାନକ ତାପମାତ୍ରା', 'मानक तापमान', 'Standard Temp')}</span>
+            <span className="text-xs font-bold text-emerald-400">+{formatNumber('15.0')}°C</span>
           </div>
           <div className="bg-slate-900/90 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
-            <span className="text-[9px] text-slate-400 block">Air Density (ρ)</span>
-            <span className="text-xs font-bold text-amber-300">1.225 kg/m³</span>
+            <span className="text-[9px] text-slate-400 block">{tr('ବାୟୁ ଘନତ୍ୱ (ρ)', 'वायु घनत्व (ρ)', 'Air Density (ρ)')}</span>
+            <span className="text-xs font-bold text-amber-300">{formatNumber('1.225')} kg/m³</span>
           </div>
         </div>
       </div>
@@ -122,7 +129,7 @@ export const EarthAtmosphereExplorer: React.FC = () => {
           }`}
         >
           <Rocket className="w-4 h-4" />
-          <span>{language === 'or' ? '🚀 3D ଲାଇଭ୍ ଉଚ୍ଚତା ଓ ବାୟୁ ଚାପ ସିମୁଲେଟର୍' : '🚀 3D Live Flight Simulator'}</span>
+          <span>{tr('🚀 3D ଲାଇଭ୍ ଉଚ୍ଚତା ଓ ବାୟୁ ଚାପ ସିମୁଲେଟର୍', '🚀 3D लाइव ऊँचाई एवं वायुदाब सिम्युलेटर', '🚀 3D Live Flight Simulator')}</span>
         </button>
 
         <button
@@ -135,7 +142,7 @@ export const EarthAtmosphereExplorer: React.FC = () => {
           }`}
         >
           <Layers className="w-4 h-4" />
-          <span>{language === 'or' ? '📊 ୫ଟି ସ୍ତରର ବିସ୍ତୃତ ପଦାର୍ଥ ବିଜ୍ଞାନ' : '📊 5 Atmospheric Layers Deep Dive'}</span>
+          <span>{tr('📊 ୫ଟି ସ୍ତରର ବିସ୍ତୃତ ପଦାର୍ଥ ବିଜ୍ଞାନ', '📊 5 वायुमंडलीय परतों का विश्लेषण', '📊 5 Atmospheric Layers Deep Dive')}</span>
         </button>
 
         <button
@@ -148,7 +155,7 @@ export const EarthAtmosphereExplorer: React.FC = () => {
           }`}
         >
           <Wind className="w-4 h-4" />
-          <span>{language === 'or' ? '🧪 ବାୟୁମଣ୍ଡଳୀୟ ଗ୍ୟାସ୍ ଗଠନ (Gas Composition)' : '🧪 Chemical Gas Composition (NOAA)'}</span>
+          <span>{tr('🧪 ବାୟୁମଣ୍ଡଳୀୟ ଗ୍ୟାସ୍ ଗଠନ (NOAA)', '🧪 रासायनिक गैस संरचना (NOAA)', '🧪 Chemical Gas Composition (NOAA)')}</span>
         </button>
 
         <button
@@ -161,7 +168,7 @@ export const EarthAtmosphereExplorer: React.FC = () => {
           }`}
         >
           <Sparkles className="w-4 h-4" />
-          <span>{language === 'or' ? '⭐ ଉଡ଼ାଣ ରେକର୍ଡ ଓ ଲ୍ୟାଣ୍ଡମାର୍କ (Milestones)' : '⭐ Flight Altitude Milestones'}</span>
+          <span>{tr('⭐ ଉଡ଼ାଣ ରେକର୍ଡ ଓ ଲ୍ୟାଣ୍ଡମାର୍କ (Milestones)', '⭐ ऊँचाई मील के पत्थर और रिकॉर्ड', '⭐ Flight Altitude Milestones')}</span>
         </button>
       </div>
 
@@ -171,19 +178,25 @@ export const EarthAtmosphereExplorer: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Column: 3D Earth Atmosphere Flight Globe */}
             <div className="lg:col-span-6 space-y-4">
-              <EarthAtmosphere3DViewer
-                currentAltKm={currentAltKm}
-                selectedLayerId={telemetry.layerId}
-                onSelectMilestone={(alt) => setCurrentAltKm(alt)}
-              />
+              <SafeErrorBoundary fallbackTitle={tr('3D ବାୟୁମଣ୍ଡଳ ଗୋଲକ', '3D वायुमंडल ग्लोब', '3D Atmospheric Globe')}>
+                <EarthAtmosphere3DViewer
+                  currentAltKm={currentAltKm}
+                  selectedLayerId={telemetry.layerId}
+                  onSelectMilestone={(alt) => setCurrentAltKm(alt)}
+                />
+              </SafeErrorBoundary>
 
               <div className="bg-cosmic-950/80 border border-slate-800 p-4 rounded-2xl text-xs space-y-2">
                 <span className="text-cosmic-gold font-bold flex items-center gap-1.5">
                   <Compass className="w-4 h-4 text-sky-400" />
-                  ବାୟୁମଣ୍ଡଳୀୟ ସୀମା ଓ କାର୍ମାନ୍ ରେଖା (100 km Boundary):
+                  {tr('ବାୟୁମଣ୍ଡଳୀୟ ସୀମା ଓ କାର୍ମାନ୍ ରେଖା (100 km Boundary):', 'वायुमंडलीय सीमा और कारमान रेखा (100 km):', 'Atmospheric Limit & The Kármán Line (100 km):')}
                 </span>
                 <p className="text-slate-300 leading-relaxed text-[11px]">
-                  ସମୁଦ୍ର ପତ୍ତନରୁ ୧୦୦ କିଲୋମିଟର ଉଚ୍ଚତାରେ ଥିବା ସ୍ୱର୍ଣ୍ଣିମ ଚକ୍ର ହେଉଛି ଆନ୍ତର୍ଜାତୀୟ ବୈମାନିକ ଫେଡେରେସନ୍ (FAI) ଦ୍ୱାରା ନିର୍ଦ୍ଧାରିତ ମହାକାଶ ସୀମା "କାର୍ମାନ୍ ରେଖା"। ଏହା ଉପରକୁ ବିମାନ ପବନର ଲିଫ୍ଟ୍ ପାଇପାରେ ନାହିଁ ଏବଂ କେବଳ ରକେଟ୍ ପ୍ରପଲ୍‌ସନ୍ ଚାଲିଥାଏ।
+                  {tr(
+                    'ସମୁଦ୍ର ପତ୍ତନରୁ ୧୦୦ କିଲୋମିଟର ଉଚ୍ଚତାରେ ଥିବା ସ୍ୱର୍ଣ୍ଣିମ ଚକ୍ର ହେଉଛି ଆନ୍ତର୍ଜାତୀୟ ବୈମାନିକ ଫେଡେରେସନ୍ (FAI) ଦ୍ୱାରା ନିର୍ଦ୍ଧାରିତ ମହାକାଶ ସୀମା "କାର୍ମାନ୍ ରେଖା"। ଏହା ଉପରକୁ ବିମାନ ପବନର ଲିଫ୍ଟ୍ ପାଇପାରେ ନାହିଁ ଏବଂ କେବଳ ରକେଟ୍ ପ୍ରପଲ୍‌ସନ୍ ଚାଲିଥାଏ।',
+                    'समुद्र तल से 100 किलोमीटर की ऊँचाई पर स्थित स्वर्णिम वृत्त अंतर्राष्ट्रीय वैमानिकी महासंघ (FAI) द्वारा निर्धारित अंतरिक्ष सीमा "कारमान रेखा" है। इसके ऊपर वायुगतिकीय उड़ान संभव नहीं होती और केवल रॉकेट प्रणोदन कार्य करता है।',
+                    'At 100 km above sea level, the golden ring marks the FAI-recognized Kármán Line—the official boundary of outer space where aerodynamic lift ceases and orbital rocketry takes over.'
+                  )}
                 </p>
               </div>
             </div>
@@ -194,16 +207,16 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
                   <div>
                     <span className="text-[10px] font-mono text-indigo-400 uppercase tracking-wider block">
-                      Current Atmospheric Altitude Zone
+                      {tr('ବର୍ତ୍ତମାନ ବାୟୁମଣ୍ଡଳୀୟ ଉଚ୍ଚତା କ୍ଷେତ୍ର', 'वर्तमान वायुमंडलीय ऊँचाई क्षेत्र', 'Current Atmospheric Altitude Zone')}
                     </span>
                     <h4 className="text-lg font-bold text-white font-serif">
-                      {telemetry.layerNameOr}
+                      {language === 'or' ? telemetry.layerNameOr : telemetry.layerNameEn}
                     </h4>
                   </div>
 
                   <div className="flex items-center gap-2">
                     <span className="px-3 py-1 rounded-xl text-xs font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
-                      Altitude: {currentAltKm.toFixed(2)} km ({(currentAltKm * 3280.84).toLocaleString(undefined, { maximumFractionDigits: 0 })} ft)
+                      {tr('ଉଚ୍ଚତା:', 'ऊँचाई:', 'Altitude:')} {formatNumber(currentAltKm.toFixed(2))} km ({formatNumber(Math.round(currentAltKm * 3280.84).toLocaleString('en-US'))} ft)
                     </span>
                   </div>
                 </div>
@@ -211,9 +224,9 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                 {/* Altitude Slider Control */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-                    <span>0 km (Sea Level)</span>
-                    <span className="text-cosmic-gold font-bold">କ୍ରମାଗତ ଉଚ୍ଚତା ନିୟନ୍ତ୍ରଣ (Slide Altitude)</span>
-                    <span>600 km (Thermosphere / Space)</span>
+                    <span>{tr('୦ କି.ମି. (ସମୁଦ୍ର ପତ୍ତନ)', '0 km (समुद्र तल)', '0 km (Sea Level)')}</span>
+                    <span className="text-cosmic-gold font-bold">{tr('କ୍ରମାଗତ ଉଚ୍ଚତା ନିୟନ୍ତ୍ରଣ (ସ୍ଲାଇଡ୍ କରନ୍ତୁ)', 'ऊँचाई नियंत्रण (स्लाइड करें)', 'Continuous Altitude Control')}</span>
+                    <span>{tr('୬୦୦ କି.ମି. (ଥର୍ମୋସ୍ଫିଅର୍ / ମହାକାଶ)', '600 km (थर्मोस्फीयर / अंतरिक्ष)', '600 km (Space)')}</span>
                   </div>
 
                   <input
@@ -232,27 +245,27 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                   />
                 </div>
 
-                {/* 3D Tactile Aerospace Quick Jump Cards (Redesigned with 3D Depth) */}
+                {/* 3D Tactile Aerospace Quick Jump Cards */}
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between text-[11px] font-mono">
                     <span className="text-slate-300 font-bold flex items-center gap-1.5">
                       <Rocket className="w-3.5 h-3.5 text-indigo-400" />
-                      ପ୍ରମୁଖ ଉଡ଼ାଣ ଲ୍ୟାଣ୍ଡମାର୍କ (Aerospace Quick Jump):
+                      {tr('ପ୍ରମୁଖ ଉଡ଼ାଣ ଲ୍ୟାଣ୍ଡମାର୍କ:', 'प्रमुख उड़ान स्तर:', 'Aerospace Quick Jump:')}
                     </span>
-                    <span className="text-[10px] text-slate-400">Click to Fly</span>
+                    <span className="text-[10px] text-slate-400">{tr('କ୍ଲିକ୍ କରି ଉଡ଼ନ୍ତୁ', 'चयन करें', 'Click to Fly')}</span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {[
-                      { alt: 0, label: 'Sea Level', icon: '🌊', badge: '0 km', color: '#0ea5e9' },
-                      { alt: 8.849, label: 'Mt. Everest', icon: '🏔️', badge: '8.85 km', color: '#10b981' },
-                      { alt: 11.5, label: 'Jet Cruise', icon: '✈️', badge: '11.5 km', color: '#38bdf8' },
-                      { alt: 25, label: 'Ozone Shield', icon: '🛡️', badge: '25 km', color: '#6366f1' },
-                      { alt: 39, label: 'Felix Jump', icon: '🪂', badge: '39 km', color: '#ef4444' },
-                      { alt: 80, label: 'Meteor Burn', icon: '☄️', badge: '80 km', color: '#f97316' },
-                      { alt: 100, label: 'Kármán Line', icon: '🚀', badge: '100 km', color: '#f59e0b' },
-                      { alt: 150, label: 'Aurora Realm', icon: '✨', badge: '150 km', color: '#a855f7' },
-                      { alt: 408, label: 'ISS Orbit', icon: '🛰️', badge: '408 km', color: '#ec4899' }
+                      { alt: 0, labelOr: 'ସମୁଦ୍ର ପତ୍ତନ', labelHi: 'समुद्र तल', labelEn: 'Sea Level', icon: '🌊', badge: '0 km', color: '#0ea5e9' },
+                      { alt: 8.849, labelOr: 'ଏଭରେଷ୍ଟ ଶିଖର', labelHi: 'माउंट एवरेस्ट', labelEn: 'Mt. Everest', icon: '🏔️', badge: '8.85 km', color: '#10b981' },
+                      { alt: 11.5, labelOr: 'ଜେଟ୍ ଉଡ଼ାଣ', labelHi: 'जेट क्रूज़', labelEn: 'Jet Cruise', icon: '✈️', badge: '11.5 km', color: '#38bdf8' },
+                      { alt: 25, labelOr: 'ଓଜୋନ୍ ସ୍ତର', labelHi: 'ओज़ोन परत', labelEn: 'Ozone Shield', icon: '🛡️', badge: '25 km', color: '#6366f1' },
+                      { alt: 39, labelOr: 'ଫେଲିକ୍ସ ଜମ୍ପ୍', labelHi: 'फेलिक्स जंप', labelEn: 'Felix Jump', icon: '🪂', badge: '39 km', color: '#ef4444' },
+                      { alt: 80, labelOr: 'ଉଲ୍‌କା ଦହନ', labelHi: 'उल्का दहन', labelEn: 'Meteor Burn', icon: '☄️', badge: '80 km', color: '#f97316' },
+                      { alt: 100, labelOr: 'କାର୍ମାନ୍ ସୀମା', labelHi: 'कर्मन रेखा', labelEn: 'Kármán Line', icon: '🚀', badge: '100 km', color: '#f59e0b' },
+                      { alt: 150, labelOr: 'ମେରୁଜ୍ୟୋତି କ୍ଷେତ୍ର', labelHi: 'ध्रुवीय ज्योति', labelEn: 'Aurora Realm', icon: '✨', badge: '150 km', color: '#a855f7' },
+                      { alt: 408, labelOr: 'ISS କକ୍ଷପଥ', labelHi: 'ISS कक्षा', labelEn: 'ISS Orbit', icon: '🛰️', badge: '408 km', color: '#ec4899' }
                     ].map((item) => {
                       const isActive = Math.abs(currentAltKm - item.alt) < 1.5;
                       return (
@@ -278,10 +291,10 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                                 isActive ? 'bg-black/30 text-white font-bold' : 'bg-slate-800 text-slate-300'
                               }`}
                             >
-                              {item.badge}
+                              {formatNumber(item.badge)}
                             </span>
                           </div>
-                          <span className="text-xs font-serif font-bold truncate block">{item.label}</span>
+                          <span className="text-xs font-serif font-bold truncate block">{tr(item.labelOr, item.labelHi, item.labelEn)}</span>
                         </button>
                       );
                     })}
@@ -294,17 +307,17 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                   <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800 space-y-1">
                     <span className="text-[10px] text-slate-400 block flex items-center gap-1">
                       <Gauge className="w-3.5 h-3.5 text-cyan-400" />
-                      ଚାପ (Pressure)
+                      {tr('ବାୟୁ ଚାପ', 'वायु दाब', 'Pressure')}
                     </span>
                     <span className="font-bold text-cyan-300 block text-xs">
                       {telemetry.pressureHpa < 0.001
                         ? `${telemetry.pressureHpa.toExponential(2)} hPa`
-                        : `${telemetry.pressureHpa.toFixed(2)} hPa`}
+                        : `${formatNumber(telemetry.pressureHpa.toFixed(2))} hPa`}
                     </span>
                     <span className="text-[9px] text-slate-400 block">
                       {telemetry.pressureAtm < 0.0001
                         ? `${telemetry.pressureAtm.toExponential(2)} atm`
-                        : `${telemetry.pressureAtm.toFixed(4)} atm`}
+                        : `${formatNumber(telemetry.pressureAtm.toFixed(4))} atm`}
                     </span>
                   </div>
 
@@ -312,13 +325,13 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                   <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800 space-y-1">
                     <span className="text-[10px] text-slate-400 block flex items-center gap-1">
                       <Thermometer className="w-3.5 h-3.5 text-rose-400" />
-                      ତାପମାତ୍ରା (Temperature)
+                      {tr('ତାପମାତ୍ରା', 'तापमान', 'Temperature')}
                     </span>
                     <span className="font-bold text-rose-300 block text-xs">
-                      {telemetry.tempC > 0 ? `+${telemetry.tempC.toFixed(1)}°C` : `${telemetry.tempC.toFixed(1)}°C`}
+                      {telemetry.tempC > 0 ? `+${formatNumber(telemetry.tempC.toFixed(1))}°C` : `${formatNumber(telemetry.tempC.toFixed(1))}°C`}
                     </span>
                     <span className="text-[9px] text-slate-400 block">
-                      {telemetry.tempK.toFixed(1)} Kelvin
+                      {formatNumber(telemetry.tempK.toFixed(1))} K
                     </span>
                   </div>
 
@@ -326,15 +339,15 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                   <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800 space-y-1">
                     <span className="text-[10px] text-slate-400 block flex items-center gap-1">
                       <Layers className="w-3.5 h-3.5 text-amber-400" />
-                      ଘନତ୍ୱ (Density)
+                      {tr('ଘନତ୍ୱ', 'घनत्व', 'Density')}
                     </span>
                     <span className="font-bold text-amber-300 block text-xs">
                       {telemetry.densityKgM3 < 0.001
                         ? `${telemetry.densityKgM3.toExponential(2)} kg/m³`
-                        : `${telemetry.densityKgM3.toFixed(3)} kg/m³`}
+                        : `${formatNumber(telemetry.densityKgM3.toFixed(3))} kg/m³`}
                     </span>
                     <span className="text-[9px] text-slate-400 block">
-                      {((telemetry.densityKgM3 / 1.225) * 100).toFixed(1)}% of sea level
+                      {formatNumber(((telemetry.densityKgM3 / 1.225) * 100).toFixed(1))}% {tr('ସମୁଦ୍ର ପତ୍ତନର', 'समुद्र तल का', 'of sea level')}
                     </span>
                   </div>
 
@@ -342,17 +355,17 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                   <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800 space-y-1">
                     <span className="text-[10px] text-slate-400 block flex items-center gap-1">
                       <Wind className="w-3.5 h-3.5 text-emerald-400" />
-                      ଶବ୍ଦର ବେଗ (Sound)
+                      {tr('ଶବ୍ଦର ବେଗ', 'ध्वनि की गति', 'Speed of Sound')}
                     </span>
                     <span className="font-bold text-emerald-300 block text-xs">
                       {telemetry.speedOfSoundMs > 0
-                        ? `${telemetry.speedOfSoundMs.toFixed(1)} m/s`
-                        : 'ଅପ୍ରଯୁଜ୍ୟ (Vacuum)'}
+                        ? `${formatNumber(telemetry.speedOfSoundMs.toFixed(1))} m/s`
+                        : tr('ଶୂନ୍ୟସ୍ଥାନ', 'निर्वात', 'Vacuum')}
                     </span>
                     <span className="text-[9px] text-slate-400 block">
                       {telemetry.speedOfSoundMs > 0
-                        ? `${(telemetry.speedOfSoundMs * 3.6).toFixed(0)} km/h (Mach 1)`
-                        : 'ଶୂନ୍ୟତାରେ ଶବ୍ଦ ଗତି କରେ ନାହିଁ'}
+                        ? `${formatNumber((telemetry.speedOfSoundMs * 3.6).toFixed(0))} km/h`
+                        : tr('ଶୂନ୍ୟତାରେ ଶବ୍ଦ ଗତି କରେ ନାହିଁ', 'निर्वात में ध्वनि नहीं चलती', 'No sound in vacuum')}
                     </span>
                   </div>
 
@@ -360,7 +373,7 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                   <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800 space-y-1">
                     <span className="text-[10px] text-slate-400 block flex items-center gap-1">
                       <Activity className="w-3.5 h-3.5 text-teal-400" />
-                      ପ୍ରାଣବାୟୁ ସ୍ତର (Oxygen)
+                      {tr('ପ୍ରାଣବାୟୁ ସ୍ତର', 'ऑक्सीजन स्तर', 'Oxygen Level')}
                     </span>
                     <span
                       className={`font-bold block text-xs ${
@@ -371,14 +384,14 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                           : 'text-rose-400'
                       }`}
                     >
-                      {(telemetry.oxygenFractionRelative * 100).toFixed(1)}%
+                      {formatNumber((telemetry.oxygenFractionRelative * 100).toFixed(1))}%
                     </span>
                     <span className="text-[9px] text-slate-400 block">
                       {telemetry.oxygenFractionRelative > 0.6
-                        ? 'ନିରାପଦ ଶ୍ୱାସକ୍ରିୟା'
+                        ? tr('ନିରାପଦ ଶ୍ୱାସକ୍ରିୟା', 'सुरक्षित श्वसन', 'Safe Breathing')
                         : telemetry.oxygenFractionRelative > 0.3
-                        ? 'ଅମ୍ଳଜାନ ମାସ୍କ ଆବଶ୍ୟକ'
-                        : 'ଅକ୍ସିଜେନ୍ ଶୂନ୍ୟ (Hypoxia)'}
+                        ? tr('ଅମ୍ଳଜାନ ମାସ୍କ ଆବଶ୍ୟକ', 'ऑक्सीजन मास्क आवश्यक', 'Mask Required')
+                        : tr('ଅକ୍ସିଜେନ୍ ଶୂନ୍ୟ (ହାଇପୋକ୍ସିଆ)', 'ऑक्सीजन शून्य (हाइपोक्सिया)', 'Hypoxia Zone')}
                     </span>
                   </div>
 
@@ -386,13 +399,15 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                   <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800 space-y-1">
                     <span className="text-[10px] text-slate-400 block flex items-center gap-1">
                       <Rocket className="w-3.5 h-3.5 text-purple-400" />
-                      ମହାକାଶ ସ୍ଥିତି (Realm)
+                      {tr('ମହାକାଶ ସ୍ଥିତି', 'वायुमंडल क्षेत्र', 'Space Realm')}
                     </span>
                     <span className="font-bold text-purple-300 block text-xs">
-                      {currentAltKm < 100 ? 'ବାୟୁମଣ୍ଡଳ' : 'ବାହ୍ୟ ମହାକାଶ'}
+                      {currentAltKm < 100 ? tr('ବାୟୁମଣ୍ଡଳ', 'वायुमंडल', 'Atmosphere') : tr('ବାହ୍ୟ ମହାକାଶ', 'बाह्य अंतरिक्ष', 'Outer Space')}
                     </span>
                     <span className="text-[9px] text-slate-400 block">
-                      {currentAltKm < 100 ? 'ବାୟୁଗତିକ ଉଡ଼ାଣ' : 'କକ୍ଷୀୟ ପଦାର୍ଥ ବିଜ୍ଞାନ'}
+                      {currentAltKm < 100
+                        ? tr('ବାୟୁଗତିକ ଉଡ଼ାଣ', 'वायुगतिकी उड़ान', 'Aerodynamic Flight')
+                        : tr('କକ୍ଷୀୟ ପଦାର୍ଥ ବିଜ୍ଞାନ', 'कक्षीय यांत्रिकी', 'Orbital Mechanics')}
                     </span>
                   </div>
                 </div>
@@ -429,7 +444,7 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                   }`}
                 >
                   <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
-                  <span>{layer.nameOr.split('(')[0]}</span>
+                  <span>{(language === 'or' ? layer.nameOr : layer.nameEn).split('(')[0]}</span>
                   <span className="text-[10px] opacity-75 font-mono">({layer.altitudeRangeKm.split('(')[0]})</span>
                 </button>
               );
@@ -440,20 +455,22 @@ export const EarthAtmosphereExplorer: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left 3D Atmosphere Panel */}
             <div className="lg:col-span-5 space-y-4">
-              <EarthAtmosphere3DViewer
-                selectedLayerId={activeLayer.id}
-                currentAltKm={
-                  activeLayer.id === 'troposphere'
-                    ? 6
-                    : activeLayer.id === 'stratosphere'
-                    ? 30
-                    : activeLayer.id === 'mesosphere'
-                    ? 65
-                    : activeLayer.id === 'thermosphere'
-                    ? 250
-                    : 500
-                }
-              />
+              <SafeErrorBoundary fallbackTitle={tr('3D ବାୟୁମଣ୍ଡଳ ଦର୍ଶକ', '3D वायुमंडल दर्शक', '3D Atmosphere Viewer')}>
+                <EarthAtmosphere3DViewer
+                  selectedLayerId={activeLayer.id}
+                  currentAltKm={
+                    activeLayer.id === 'troposphere'
+                      ? 6
+                      : activeLayer.id === 'stratosphere'
+                      ? 30
+                      : activeLayer.id === 'mesosphere'
+                      ? 65
+                      : activeLayer.id === 'thermosphere'
+                      ? 250
+                      : 500
+                  }
+                />
+              </SafeErrorBoundary>
 
               {/* Action Button: Fly to this Layer in 3D */}
               <button
@@ -461,14 +478,20 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                 onClick={() => handleFlyToLayer(activeLayer)}
                 className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-indigo-400 hover:to-sky-400 text-white font-bold text-xs font-mono shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>🚀 ଏହି ସ୍ତରକୁ 3D ରେ ଉଡ଼ନ୍ତୁ (Fly to {activeLayer.nameEn.split('(')[0]})</span>
+                <span>
+                  {tr(
+                    '🚀 ଏହି ସ୍ତରକୁ 3D ରେ ଉଡ଼ନ୍ତୁ',
+                    '🚀 इस परत में 3D उड़ान भरें',
+                    `🚀 Fly to ${activeLayer.nameEn.split('(')[0]}`
+                  )}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
               {/* Mini Stratospheric Altitude Scale */}
               <div className="bg-cosmic-950/80 border border-slate-800 p-4 rounded-2xl space-y-2 text-xs">
                 <span className="font-mono text-slate-400 text-[10px] uppercase tracking-wider block">
-                  Atmospheric Altitude Scale (0 to 600 km)
+                  {tr('ବାୟୁମଣ୍ଡଳୀୟ ଉଚ୍ଚତା ମାପକାଠି (୦-୬୦୦ କି.ମି.)', 'वायुमंडलीय ऊँचाई पैमाना (0 से 600 km)', 'Atmospheric Altitude Scale (0 to 600 km)')}
                 </span>
                 <div className="w-full h-3 rounded-lg overflow-hidden flex border border-slate-800 shadow-inner">
                   {DETAILED_ATMOSPHERE_LAYERS.map((l) => (
@@ -498,14 +521,16 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                         opacity: l.id === activeLayer.id ? 1 : 0.4
                       }}
                       className="h-full transition-all"
-                      title={`${l.nameEn}: ${l.altitudeRangeKm}`}
+                      title={`${language === 'or' ? l.nameOr : l.nameEn}: ${l.altitudeRangeKm}`}
                     />
                   ))}
                 </div>
                 <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                  <span>Sea Level 0 km</span>
-                  <span className="text-sky-300 font-bold">Active: {activeLayer.nameOr.split('(')[0]}</span>
-                  <span>Space 600 km</span>
+                  <span>{tr('ସମୁଦ୍ର ପତ୍ତନ ୦ କି.ମି.', 'समुद्र तल 0 km', 'Sea Level 0 km')}</span>
+                  <span className="text-sky-300 font-bold">
+                    {tr('ସକ୍ରିୟ:', 'सक्रिय:', 'Active:')} {(language === 'or' ? activeLayer.nameOr : activeLayer.nameEn).split('(')[0]}
+                  </span>
+                  <span>{tr('ମହାକାଶ ୬୦୦ କି.ମି.', 'अंतरिक्ष 600 km', 'Space 600 km')}</span>
                 </div>
               </div>
             </div>
@@ -516,22 +541,19 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
                   <div>
                     <span className="text-[10px] font-mono text-indigo-400 uppercase tracking-widest block">
-                      Atmospheric Stratum Profile
+                      {tr('ବାୟୁମଣ୍ଡଳୀୟ ସ୍ତର ବିବରଣୀ', 'वायुमंडलीय परत प्रोफ़ाइल', 'Atmospheric Stratum Profile')}
                     </span>
                     <h4 className="text-xl sm:text-2xl font-bold text-white font-serif">
-                      {activeLayer.nameOr}
+                      {language === 'or' ? activeLayer.nameOr : activeLayer.nameEn}
                     </h4>
-                    <span className="text-xs text-slate-300 font-mono">
-                      {activeLayer.nameEn}
-                    </span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
                     <span className="px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-cyan-300 font-bold">
-                      ଉଚ୍ଚତା: {activeLayer.altitudeRangeKm}
+                      {tr('ଉଚ୍ଚତା:', 'ऊँचाई:', 'Alt:')} {activeLayer.altitudeRangeKm}
                     </span>
                     <span className="px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-amber-300 font-bold">
-                      ବସ୍ତୁତ୍ୱ: {activeLayer.massPercent}
+                      {tr('ବସ୍ତୁତ୍ୱ:', 'द्रव्यमान:', 'Mass:')} {activeLayer.massPercent}
                     </span>
                   </div>
                 </div>
@@ -539,21 +561,21 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                 {/* 4-Stat Physical Spec Box */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
                   <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800 space-y-1">
-                    <span className="text-[10px] text-slate-400 block">ତାପମାତ୍ରା ପରିସର:</span>
+                    <span className="text-[10px] text-slate-400 block">{tr('ତାପମାତ୍ରା ପରିସର:', 'तापमान सीमा:', 'Temperature Range:')}</span>
                     <span className="font-bold text-rose-300 text-xs">{activeLayer.tempRangeC}</span>
                   </div>
                   <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800 space-y-1">
-                    <span className="text-[10px] text-slate-400 block">ବାୟୁ ଚାପ:</span>
+                    <span className="text-[10px] text-slate-400 block">{tr('ବାୟୁ ଚାପ:', 'वायु दाब:', 'Pressure Range:')}</span>
                     <span className="font-bold text-cyan-300 text-xs">{activeLayer.pressureRangeHpa}</span>
                   </div>
                   <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800 space-y-1">
-                    <span className="text-[10px] text-slate-400 block">ଉର୍ଦ୍ଧ୍ୱ ସୀମା:</span>
-                    <span className="font-bold text-yellow-300 text-xs">{activeLayer.boundaryNameOr}</span>
-                    <span className="text-[9px] text-slate-400 block">Temp: {activeLayer.boundaryTempC}</span>
+                    <span className="text-[10px] text-slate-400 block">{tr('ଉର୍ଦ୍ଧ୍ୱ ସୀମା:', 'ऊपरी सीमा:', 'Upper Boundary:')}</span>
+                    <span className="font-bold text-yellow-300 text-xs">{language === 'or' ? activeLayer.boundaryNameOr : activeLayer.boundaryNameEn}</span>
+                    <span className="text-[9px] text-slate-400 block">{tr('ତାପମାତ୍ରା:', 'ताप:', 'Temp:')} {activeLayer.boundaryTempC}</span>
                   </div>
                   <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800 space-y-1">
-                    <span className="text-[10px] text-slate-400 block">ତାପ ପରିବର୍ତ୍ତନ ହାର:</span>
-                    <span className="font-bold text-emerald-300 text-[11px]">{activeLayer.lapserateOr}</span>
+                    <span className="text-[10px] text-slate-400 block">{tr('ତାପ ପରିବର୍ତ୍ତନ ହାର:', 'ताप ह्रास दर:', 'Lapse Rate:')}</span>
+                    <span className="font-bold text-emerald-300 text-[11px]">{language === 'or' ? activeLayer.lapserateOr : activeLayer.lapserateEn}</span>
                   </div>
                 </div>
 
@@ -561,7 +583,7 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                 <div className="bg-cosmic-950/80 border border-slate-800 p-4 rounded-2xl space-y-2 text-xs">
                   <span className="text-cosmic-gold font-bold flex items-center gap-1.5 text-xs">
                     <Info className="w-4 h-4 text-cosmic-gold" />
-                    ନାସା ବାୟୁମଣ୍ଡଳୀୟ ପଦାର୍ଥ ବିଜ୍ଞାନ ବିଶ୍ଳେଷଣ (Scientific Physics Insight):
+                    {tr('ନାସା ବାୟୁମଣ୍ଡଳୀୟ ପଦାର୍ଥ ବିଜ୍ଞାନ ବିଶ୍ଳେଷଣ:', 'नासा वायुमंडलीय भौतिकी विश्लेषण:', 'NASA Atmospheric Physics Analysis:')}
                   </span>
                   <p className="text-slate-200 leading-relaxed text-xs">
                     {language === 'or' ? activeLayer.scientificDescriptionOr : activeLayer.scientificDescriptionEn}
@@ -573,10 +595,10 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                   <div className="bg-cosmic-950/80 border border-slate-800 p-4 rounded-2xl space-y-2">
                     <span className="text-cyan-300 font-bold flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-cyan-400" />
-                      ପ୍ରମୁଖ ପ୍ରାକୃତିକ ଘଟଣାବଳୀ:
+                      {tr('ପ୍ରମୁଖ ପ୍ରାକୃତିକ ଘଟଣାବଳୀ:', 'प्रमुख प्राकृतिक घटनाएँ:', 'Key Atmospheric Phenomena:')}
                     </span>
                     <ul className="space-y-1.5 text-slate-300 text-[11px] list-disc list-inside">
-                      {activeLayer.keyPhenomenaOr.map((p, idx) => (
+                      {(language === 'or' ? activeLayer.keyPhenomenaOr : activeLayer.keyPhenomenaEn).map((p, idx) => (
                         <li key={idx} className="leading-relaxed">{p}</li>
                       ))}
                     </ul>
@@ -585,7 +607,7 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                   <div className="bg-cosmic-950/80 border border-slate-800 p-4 rounded-2xl space-y-2">
                     <span className="text-amber-300 font-bold flex items-center gap-1.5">
                       <Plane className="w-4 h-4 text-amber-400" />
-                      ଏଠାରେ ଉଡ଼ୁଥିବା ବିମାନ ଓ ଯାନ:
+                      {tr('ଏଠାରେ ଉଡ଼ୁଥିବା ବିମାନ ଓ ଯାନ:', 'यहाँ उड़ने वाले यान एवं उपग्रह:', 'Flight Vehicles & Craft:')}
                     </span>
                     <p className="text-slate-300 text-[11px] leading-relaxed bg-slate-900/60 p-3 rounded-xl border border-slate-800">
                       {language === 'or' ? activeLayer.flightVehiclesOr : activeLayer.flightVehiclesEn}
@@ -604,9 +626,9 @@ export const EarthAtmosphereExplorer: React.FC = () => {
           <div className="text-xs text-slate-300 border-b border-slate-800 pb-2 flex items-center justify-between">
             <span className="font-bold text-white flex items-center gap-1.5">
               <Wind className="w-4 h-4 text-cyan-400" />
-              ପୃଥିବୀର ଶୁଷ୍କ ବାୟୁର ରାସାୟନିକ ଅନୁପାତ (NOAA Mauna Loa 2024 Standards)
+              {tr('ପୃଥିବୀର ଶୁଷ୍କ ବାୟୁର ରାସାୟନିକ ଅନୁପାତ (NOAA Mauna Loa)', 'पृथ्वी की शुष्क वायु का रासायनिक अनुपात (NOAA)', 'Dry Atmospheric Gas Composition (NOAA)')}
             </span>
-            <span className="font-mono text-cyan-300">Total: 100.00% Clean Dry Air</span>
+            <span className="font-mono text-cyan-300">{tr('ମୋଟ: ୧୦୦.୦୦% ଶୁଷ୍କ ବାୟୁ', 'कुल: 100.00% शुष्क वायु', 'Total: 100.00% Clean Dry Air')}</span>
           </div>
 
           {/* Proportional Stack Bar */}
@@ -626,7 +648,7 @@ export const EarthAtmosphereExplorer: React.FC = () => {
               {ATMOSPHERIC_GASES.map((g) => (
                 <div key={g.name} className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: g.color }} />
-                  <span>{g.chemicalFormula} ({g.percentVolume}%)</span>
+                  <span>{g.chemicalFormula} ({formatNumber(g.percentVolume)}%)</span>
                 </div>
               ))}
             </div>
@@ -643,7 +665,7 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                   <span className="text-sm font-bold font-mono px-2 py-0.5 rounded-lg bg-slate-900 border" style={{ borderColor: `${gas.color}60`, color: gas.color }}>
                     {gas.chemicalFormula}
                   </span>
-                  <span className="text-xs font-mono font-bold text-white">{gas.percentVolume}%</span>
+                  <span className="text-xs font-mono font-bold text-white">{formatNumber(gas.percentVolume)}%</span>
                 </div>
 
                 <h5 className="font-bold text-white font-serif">{gas.name}</h5>
@@ -667,9 +689,11 @@ export const EarthAtmosphereExplorer: React.FC = () => {
           <div className="text-xs text-slate-300 border-b border-slate-800 pb-2 flex items-center justify-between">
             <span className="font-bold text-white flex items-center gap-1.5">
               <Award className="w-4 h-4 text-amber-400" />
-              ପୃଥିବୀ ବାୟୁମଣ୍ଡଳର ଐତିହାସିକ ଉଚ୍ଚତା ମାଇଲଖୁଣ୍ଟ ଓ ଉଡ଼ାଣ ରେକର୍ଡ
+              {tr('ପୃଥିବୀ ବାୟୁମଣ୍ଡଳର ଐତିହାସିକ ଉଚ୍ଚତା ମାଇଲଖୁଣ୍ଟ ଓ ଉଡ଼ାଣ ରେକର୍ଡ', 'वायुमंडल के ऐतिहासिक ऊँचाई मील के पत्थर', 'Historical Flight Altitude Milestones')}
             </span>
-            <span className="font-mono text-amber-300">{ALTITUDE_MILESTONES.length} Verified Landmarks</span>
+            <span className="font-mono text-amber-300">
+              {formatNumber(ALTITUDE_MILESTONES.length)} {tr('ପ୍ରାମାଣିକ ଲ୍ୟାଣ୍ଡମାର୍କ', 'सत्यापित मानक', 'Verified Landmarks')}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -681,19 +705,19 @@ export const EarthAtmosphereExplorer: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-xl">{m.icon}</span>
-                    <span className="font-bold text-white font-serif text-sm">{m.titleOr}</span>
+                    <span className="font-bold text-white font-serif text-sm">{language === 'or' ? m.titleOr : m.titleEn}</span>
                   </div>
                   <span className="text-xs font-mono font-bold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20">
-                    {m.altitudeKm} km
+                    {formatNumber(m.altitudeKm)} km
                   </span>
                 </div>
 
                 <div className="flex items-center gap-3 text-[10px] font-mono text-slate-400">
-                  <span>Layer: <strong className="text-slate-200">{m.layer}</strong></span>
+                  <span>{tr('ସ୍ତର:', 'परत:', 'Layer:')} <strong className="text-slate-200">{m.layer}</strong></span>
                   <span>•</span>
-                  <span>Temp: <strong className="text-rose-300">{m.tempC}°C</strong></span>
+                  <span>{tr('ତାପ:', 'ताप:', 'Temp:')} <strong className="text-rose-300">{formatNumber(m.tempC)}°C</strong></span>
                   <span>•</span>
-                  <span>Pressure: <strong className="text-cyan-300">{m.pressureHpa} hPa</strong></span>
+                  <span>{tr('ଚାପ:', 'दाब:', 'Pressure:')} <strong className="text-cyan-300">{m.pressureHpa} hPa</strong></span>
                 </div>
 
                 <p className="text-[11px] text-slate-300 leading-relaxed bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">

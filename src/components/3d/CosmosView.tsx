@@ -6,6 +6,7 @@ import { LiveBigBangSimulator } from './LiveBigBangSimulator';
 import { CosmicEncyclopedia } from './CosmicEncyclopedia';
 import { SafeErrorBoundary } from '../common/SafeErrorBoundary';
 import { calculateBirthChart } from '../../core/jataka/kundali_engine';
+import { ALL_30_ODISHA_DISTRICTS, LOCATION_CHANGED_EVENT, getSavedUserLocation } from '../../core/geo/mobileLocationService';
 import {
   Globe2,
   Sparkles,
@@ -22,23 +23,35 @@ export const CosmosView: React.FC = () => {
   const { language } = useI18n();
   const [activeSubTab, setActiveSubTab] = useState<'solar' | 'globe' | 'bigbang' | 'encyclopedia'>('solar');
   const [now, setNow] = useState(new Date());
+  const [locTick, setLocTick] = useState(0);
 
   useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 60000); // update every minute
-    return () => clearInterval(interval);
+    const interval = setInterval(() => setNow(new Date()), 60000);
+    const onLoc = () => setLocTick(v => v + 1);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener(LOCATION_CHANGED_EVENT, onLoc);
+    }
+    return () => {
+      clearInterval(interval);
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener(LOCATION_CHANGED_EVENT, onLoc);
+      }
+    };
   }, []);
 
-  // Real-time planetary positions for Puri (19.8135°N, 85.8312°E)
+  // Real-time planetary positions synced to user's saved All-India city (fallback Puri)
   const currentChartData = useMemo(() => {
+    void locTick;
+    const loc = getSavedUserLocation() ?? ALL_30_ODISHA_DISTRICTS[0];
     return calculateBirthChart(
       'Live Space Telemetry',
       now,
-      19.8135,
-      85.8312,
-      'Puri Jagannath Dham',
+      loc.lat,
+      loc.lon,
+      loc.nameEn,
       'neutral'
     );
-  }, [now]);
+  }, [now, locTick]);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-in fade-in duration-300">
@@ -51,7 +64,7 @@ export const CosmosView: React.FC = () => {
           <div className="w-full min-w-0 space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cosmic-gold/15 border border-cosmic-gold/30 text-xs font-bold text-cosmic-gold">
               <Sparkles className="w-3.5 h-3.5 animate-pulse text-amber-400" />
-              <span>{language === 'or' ? 'ଦିବ୍ୟଜ୍ୟୋତି କାଳିଆ ପାଞ୍ଜି • ବ୍ରହ୍ମାଣ୍ଡ ଦର୍ଶନ' : language === 'hi' ? 'दिव्यज्योति कालिया पंचांग • ब्रह्माण्ड दर्शन' : 'DivyaJyoti Kalia Panjika • Brahmanda 3D'}</span>
+              <span>{language === 'or' ? 'ଦିବ୍ୟଜ୍ୟୋତି • ବ୍ରହ୍ମାଣ୍ଡ ଦର୍ଶନ ୩D' : language === 'hi' ? 'दिव्यज्योति • ब्रह्माण्ड दर्शन 3D' : 'DivyaJyoti • Brahmanda 3D'}</span>
             </div>
             <h1
               className="text-2xl sm:text-3xl md:text-4xl font-black leading-[1.45] break-words bg-gradient-to-r from-amber-300 via-cosmic-gold to-yellow-100 bg-clip-text text-transparent font-serif"
@@ -63,7 +76,7 @@ export const CosmosView: React.FC = () => {
                   }
                 : undefined}
             >
-              {language === 'or' ? 'ବ୍ରହ୍ମାଣ୍ଡ ଦର୍ଶନ ୩D — ସୌରମଣ୍ଡଳ, ଗୁଗୁଲ୍ ଆର୍ଥ୍ ଓ ବିଗ୍ ବ୍ୟାଙ୍ଗ୍' : language === 'hi' ? 'ब्रह्माण्ड दर्शन 3D — सौर मंडल, गूगल अर्थ और बिग बैंग' : 'Brahmanda 3D — Solar System, Google Earth & Big Bang'}
+              {language === 'or' ? 'ବ୍ରହ୍ମାଣ୍ଡ ଦର୍ଶନ ୩D — ସୌରମଣ୍ଡଳ, ୩D ଗ୍ଲୋବ୍ ଏକ୍ସପ୍ଲୋରର୍ ଓ ବିଗ୍ ବ୍ୟାଙ୍ଗ୍' : language === 'hi' ? 'ब्रह्माण्ड दर्शन 3D — सौर मंडल, 3D ग्लोब एक्सप्लोरर और बिग बैंग' : 'Brahmanda 3D — Solar System, 3D Globe Explorer & Big Bang'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">
               {language === 'or'
@@ -99,7 +112,7 @@ export const CosmosView: React.FC = () => {
               }`}
             >
               <Globe2 className="w-4 h-4" />
-              <span>{language === 'or' ? '🌍 ଗୁଗୁଲ୍ ଆର୍ଥ୍' : language === 'hi' ? '🌍 गूगल अर्थ' : '🌍 Google Earth'}</span>
+              <span>{language === 'or' ? '🌍 ୩D ଗ୍ଲୋବ୍ ଏକ୍ସପ୍ଲୋରର୍' : language === 'hi' ? '🌍 3D ग्लोब एक्सप्लोरर' : '🌍 3D Globe Explorer'}</span>
             </button>
 
             <button
@@ -143,9 +156,9 @@ export const CosmosView: React.FC = () => {
         </SafeErrorBoundary>
       )}
 
-      {/* SUB-VIEW 2: GOOGLE EARTH & PLANETARY GLOBE EXPLORER */}
+      {/* SUB-VIEW 2: 3D GLOBE EXPLORER */}
       {activeSubTab === 'globe' && (
-        <SafeErrorBoundary fallbackTitle={language === 'or' ? 'ଗୁଗୁଲ୍ ଆର୍ଥ୍ ଓ ପ୍ଲାନେଟାରୀ ଗ୍ଲୋବ୍' : language === 'hi' ? 'गूगल अर्थ और ग्रहीय ग्लोब' : 'Google Earth & Globe View'}>
+        <SafeErrorBoundary fallbackTitle={language === 'or' ? '୩D ଗ୍ଲୋବ୍ ଏକ୍ସପ୍ଲୋରର୍' : language === 'hi' ? '3D ग्लोब एक्सप्लोरर' : '3D Globe Explorer'}>
           <div className="space-y-6 animate-in fade-in duration-300">
             <GoogleEarthGlobeExplorer />
           </div>

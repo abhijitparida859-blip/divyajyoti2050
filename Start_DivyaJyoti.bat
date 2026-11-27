@@ -1,3 +1,3 @@
 @echo off
-cd /d "C:\Users\ABHIJIT\.gemini\antigravity\scratch\divyajyoti2050"
+cd /d "%~dp0"
 start "" wscript.exe "launch_silent.vbs"

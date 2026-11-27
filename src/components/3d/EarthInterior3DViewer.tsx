@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { loadRealPlanetTexture } from './planetTextures';
+import { useI18n } from '../../localization/i18n';
 import { RotateCw, Eye, Layers, Maximize2, Zap, ArrowDown } from 'lucide-react';
 
 interface EarthInterior3DViewerProps {
@@ -14,6 +15,10 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
   selectedLayerId = 'crust',
   onSelectLayer
 }) => {
+  const { language, formatNumber } = useI18n();
+  const tr = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
+
   const mountRef = useRef<HTMLDivElement>(null);
   const [autoRotate, setAutoRotate] = useState(true);
   const [cutawayMode, setCutawayMode] = useState<'wedge90' | 'half180' | 'full'>('wedge90');
@@ -28,13 +33,23 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
     crust?: THREE.Mesh;
     depthRing?: THREE.Mesh;
     earthGroup?: THREE.Group;
+    fieldLinesGroup?: THREE.Group;
   }>({});
 
   const currentDepthRef = useRef(currentDepthKm);
   currentDepthRef.current = currentDepthKm;
-  
+
   const selectedLayerRef = useRef(selectedLayerId);
   selectedLayerRef.current = selectedLayerId;
+
+  const autoRotateRef = useRef(autoRotate);
+  autoRotateRef.current = autoRotate;
+
+  const showMagneticLinesRef = useRef(showMagneticLines);
+  showMagneticLinesRef.current = showMagneticLines;
+
+  const explodedRef = useRef(exploded);
+  explodedRef.current = exploded;
 
   useEffect(() => {
     const container = mountRef.current;
@@ -172,16 +187,35 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
     earthGroup.add(crustMesh);
     meshesRef.current.crust = crustMesh;
 
-    // 5. Flat Wedge Face Caps showing layered colors if cutaway
+    // 5. Layered Cutaway Cross-Section Wedge Caps (aligned cleanly to phi=0 and phi=thetaLength cut planes)
     if (cutawayMode !== 'full' && !exploded) {
-      const capGeo = new THREE.CircleGeometry(1.18, 48, 0, Math.PI);
-      const capMat = new THREE.MeshBasicMaterial({
-        color: 0x090d16,
-        side: THREE.DoubleSide
+      const capBands = [
+        { innerR: 0, outerR: 0.32, color: 0xfef08a, emissive: 0xf59e0b },
+        { innerR: 0.32, outerR: 0.68, color: 0xdc2626, emissive: 0x991b1b },
+        { innerR: 0.68, outerR: 1.14, color: 0xea580c, emissive: 0x7c2d12 },
+        { innerR: 1.14, outerR: 1.18, color: 0x475569, emissive: 0x1e293b }
+      ];
+      const cutAngles = [0, thetaLength];
+      cutAngles.forEach((angle) => {
+        const planeGroup = new THREE.Group();
+        planeGroup.rotation.y = angle;
+        capBands.forEach((band) => {
+          const geo =
+            band.innerR === 0
+              ? new THREE.CircleGeometry(band.outerR, 32, Math.PI * 0.5, Math.PI)
+              : new THREE.RingGeometry(band.innerR, band.outerR, 48, 1, Math.PI * 0.5, Math.PI);
+          const mat = new THREE.MeshStandardMaterial({
+            color: band.color,
+            emissive: band.emissive,
+            emissiveIntensity: 0.35,
+            roughness: 0.45,
+            metalness: 0.15,
+            side: THREE.DoubleSide
+          });
+          planeGroup.add(new THREE.Mesh(geo, mat));
+        });
+        earthGroup.add(planeGroup);
       });
-      const capMesh1 = new THREE.Mesh(capGeo, capMat);
-      capMesh1.rotation.y = Math.PI * 0.5;
-      earthGroup.add(capMesh1);
     }
 
     // 6. Real-time Depth Laser Disc (Shows exact drill penetration in 3D!)
@@ -204,29 +238,29 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
     earthGroup.add(depthDiscMesh);
     meshesRef.current.depthRing = depthDiscMesh;
 
-    // 7. Geomagnetic Field Lines (Dipole Arcs)
-    if (showMagneticLines && !exploded) {
-      const fieldLinesGroup = new THREE.Group();
-      const arcPoints: THREE.Vector3[] = [];
-      const rArc = 1.65;
-      for (let i = 0; i <= 64; i++) {
-        const theta = (i / 64) * Math.PI;
-        arcPoints.push(new THREE.Vector3(Math.sin(theta) * rArc, Math.cos(theta) * 1.45, 0));
-      }
-      const arcGeo = new THREE.BufferGeometry().setFromPoints(arcPoints);
-      const arcMat = new THREE.LineBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.3
-      });
-
-      for (let rot = 0; rot < Math.PI * 2; rot += Math.PI / 4) {
-        const line = new THREE.Line(arcGeo, arcMat);
-        line.rotation.y = rot;
-        fieldLinesGroup.add(line);
-      }
-      earthGroup.add(fieldLinesGroup);
+    // 7. Geomagnetic Field Lines (Dipole Arcs - always created so toggle never recreates WebGL context)
+    const fieldLinesGroup = new THREE.Group();
+    const arcPoints: THREE.Vector3[] = [];
+    const rArc = 1.65;
+    for (let i = 0; i <= 64; i++) {
+      const theta = (i / 64) * Math.PI;
+      arcPoints.push(new THREE.Vector3(Math.sin(theta) * rArc, Math.cos(theta) * 1.45, 0));
     }
+    const arcGeo = new THREE.BufferGeometry().setFromPoints(arcPoints);
+    const arcMat = new THREE.LineBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.3
+    });
+
+    for (let rot = 0; rot < Math.PI * 2; rot += Math.PI / 4) {
+      const line = new THREE.Line(arcGeo, arcMat);
+      line.rotation.y = rot;
+      fieldLinesGroup.add(line);
+    }
+    fieldLinesGroup.visible = showMagneticLinesRef.current && !exploded;
+    earthGroup.add(fieldLinesGroup);
+    meshesRef.current.fieldLinesGroup = fieldLinesGroup;
 
     scene.add(earthGroup);
 
@@ -330,7 +364,11 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
         lastLayer = currentLayer;
       }
 
-      if (autoRotate && !isDragging) {
+      if (meshesRef.current.fieldLinesGroup) {
+        meshesRef.current.fieldLinesGroup.visible = showMagneticLinesRef.current && !explodedRef.current;
+      }
+
+      if (autoRotateRef.current && !isDragging) {
         rotY += 0.0035;
       }
 
@@ -380,7 +418,7 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
         container.removeChild(domEl);
       }
     };
-  }, [autoRotate, cutawayMode, exploded, showMagneticLines]);
+  }, [cutawayMode, exploded]);
 
   return (
     <div className="relative w-full h-[360px] sm:h-[400px] rounded-3xl overflow-hidden bg-gradient-to-b from-[#020617] via-[#050b1a] to-[#020617] border-2 border-slate-800/90 shadow-2xl flex flex-col justify-between group">
@@ -392,13 +430,13 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-mono font-bold px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 backdrop-blur-md flex items-center gap-1.5 shadow-lg">
             <Layers className="w-3.5 h-3.5 text-rose-400" />
-            3D Cutaway Geodynamics Lab
+            {tr('3D କଟ୍‌ୱେ ଭୂଗତିଜ ଲାବ୍', '3D कटअवे भूगतिकी लैब', '3D Cutaway Geodynamics Lab')}
           </span>
 
           {currentDepthKm > 0 && (
             <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 backdrop-blur-md flex items-center gap-1 animate-pulse">
               <ArrowDown className="w-3 h-3 text-cyan-400" />
-              Laser Slice: {currentDepthKm.toLocaleString()} km
+              {tr('ଲେଜର୍ ସ୍ତର:', 'लेज़र कट:', 'Laser Slice:')} {formatNumber(currentDepthKm.toLocaleString('en-US'))} km
             </span>
           )}
         </div>
@@ -414,10 +452,10 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
                 ? 'bg-amber-500 text-cosmic-950 border-white shadow-lg'
                 : 'bg-slate-900/80 hover:bg-slate-800 text-slate-200 border-slate-700'
             }`}
-            title="Explode/Peel Concentric Layers in 3D"
+            title={tr('ସ୍ତରଗୁଡ଼ିକୁ ଅଲଗା କରି ଦେଖନ୍ତୁ', 'परतों को अलग करके देखें', 'Explode/Peel Concentric Layers in 3D')}
           >
             <Maximize2 className="w-3 h-3" />
-            <span>{exploded ? 'Collapse' : 'Explode 3D'}</span>
+            <span>{exploded ? tr('ସଙ୍କୁଚିତ', 'संकुचित करें', 'Collapse') : tr('3D ଖୋଲନ୍ତୁ', '3D विस्तार', 'Explode 3D')}</span>
           </button>
 
           {/* Cutaway Mode */}
@@ -429,15 +467,15 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
               else setCutawayMode('wedge90');
             }}
             className="px-2.5 py-1 rounded-xl text-[10px] font-mono font-bold bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700 backdrop-blur-md transition-all flex items-center gap-1 cursor-pointer"
-            title="Cycle Cutaway: 90° Wedge -> 180° Half -> Full Sphere"
+            title={tr('କଟ୍‌ୱେ କୋଣ ବଦଳାନ୍ତୁ', 'कटअवे कोण बदलें', 'Cycle Cutaway: 90° Wedge -> 180° Half -> Full Sphere')}
           >
             <Eye className="w-3 h-3 text-cyan-400" />
             <span>
               {cutawayMode === 'wedge90'
-                ? '90° Wedge'
+                ? tr('୯୦° କଟ୍', '90° कट', '90° Wedge')
                 : cutawayMode === 'half180'
-                ? '180° Half'
-                : 'Full Globe'}
+                ? tr('୧୮୦° ଅର୍ଦ୍ଧ', '180° अर्ध', '180° Half')
+                : tr('ପୂର୍ଣ୍ଣ ଗୋଲକ', 'पूर्ण ग्लोब', 'Full Globe')}
             </span>
           </button>
 
@@ -450,7 +488,7 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
                 ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
                 : 'bg-slate-900/80 text-slate-400 border-slate-700'
             }`}
-            title="Toggle Geomagnetic Field Lines"
+            title={tr('ଭୂ-ଚୁମ୍ବକୀୟ ରେଖା ଦେଖାନ୍ତୁ/ଲୁଚାନ୍ତୁ', 'भू-चुंबकीय क्षेत्र रेखाएँ', 'Toggle Geomagnetic Field Lines')}
           >
             <Zap className="w-3 h-3 text-cyan-400" />
           </button>
@@ -460,7 +498,7 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
             type="button"
             onClick={() => setAutoRotate(!autoRotate)}
             className="px-2 py-1 rounded-xl text-[10px] font-mono font-bold bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700 backdrop-blur-md transition-all flex items-center gap-1 cursor-pointer"
-            title="Toggle Auto Spin"
+            title={tr('ସ୍ୱୟଂ ଘୂର୍ଣ୍ଣନ', 'ऑटो रोटेट बदलें', 'Toggle Auto Spin')}
           >
             <RotateCw className={`w-3 h-3 text-emerald-400 ${autoRotate ? 'animate-spin' : ''}`} />
           </button>
@@ -479,7 +517,7 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
                 : 'bg-emerald-950/60 text-emerald-300 border-emerald-500/30 hover:border-emerald-400'
             }`}
           >
-            🟢 Crust (0-35 km)
+            🟢 {tr(`ଭୂତ୍ୱକ୍ (${formatNumber('0-35')} km)`, `भूपर्पटी (${formatNumber('0-35')} km)`, 'Crust (0-35 km)')}
           </button>
 
           <button
@@ -491,7 +529,7 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
                 : 'bg-amber-950/60 text-amber-300 border-amber-500/30 hover:border-amber-400'
             }`}
           >
-            🟡 Mantle (35-2,891 km)
+            🟡 {tr(`ପ୍ରାବାର (${formatNumber('35-2,891')} km)`, `मैंटल (${formatNumber('35-2,891')} km)`, 'Mantle (35-2,891 km)')}
           </button>
 
           <button
@@ -503,7 +541,7 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
                 : 'bg-rose-950/60 text-rose-300 border-rose-500/30 hover:border-rose-400'
             }`}
           >
-            🔴 Outer Core (2,891-5,150 km)
+            🔴 {tr(`ବାହ୍ୟ କୋର୍ (${formatNumber('2,891-5,150')} km)`, `बाह्य कोर (${formatNumber('2,891-5,150')} km)`, 'Outer Core (2,891-5,150 km)')}
           </button>
 
           <button
@@ -515,12 +553,12 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
                 : 'bg-yellow-950/60 text-yellow-300 border-yellow-500/30 hover:border-yellow-400'
             }`}
           >
-            ⭐ Inner Core (5,150-6,371 km)
+            ⭐ {tr(`ଅନ୍ତଃ କୋର୍ (${formatNumber('5,150-6,371')} km)`, `आंतरिक कोर (${formatNumber('5,150-6,371')} km)`, 'Inner Core (5,150-6,371 km)')}
           </button>
         </div>
 
         <span className="text-[10px] text-slate-400 font-mono hidden md:inline">
-          Drag to orbit 360°
+          {tr('୩୬୦° ଘୂରାଇବା ପାଇଁ ଡ୍ରାଗ୍ କରନ୍ତୁ', '360° घुमाने के लिए ड्रैग करें', 'Drag to orbit 360°')}
         </span>
       </div>
     </div>

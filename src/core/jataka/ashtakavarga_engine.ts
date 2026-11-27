@@ -48,7 +48,7 @@ const BAV_RULES: Record<string, Record<Contributor, number[]>> = {
     Chandra: [2, 4, 6, 8, 10, 11],
     Mangala: [1, 2, 4, 7, 8, 9, 10, 11],
     Budha: [1, 3, 5, 6, 9, 10, 11, 12],
-    Guru: [6, 8, 10, 11],
+    Guru: [6, 8, 11, 12],
     Shukra: [1, 2, 3, 4, 5, 8, 9, 11],
     Shani: [1, 2, 4, 7, 8, 9, 10, 11],
     Lagna: [1, 2, 4, 6, 8, 10, 11],
@@ -66,21 +66,21 @@ const BAV_RULES: Record<string, Record<Contributor, number[]>> = {
   Shukra: {
     Surya: [8, 11, 12],
     Chandra: [1, 2, 3, 4, 5, 8, 9, 11, 12],
-    Mangala: [3, 4, 6, 9, 11, 12],
-    Budha: [3, 4, 6, 9, 11, 12],
+    Mangala: [3, 5, 6, 9, 11, 12],
+    Budha: [3, 5, 6, 9, 11],
     Guru: [5, 8, 9, 10, 11],
     Shukra: [1, 2, 3, 4, 5, 8, 9, 10, 11],
     Shani: [3, 4, 5, 8, 9, 10, 11],
-    Lagna: [1, 2, 3, 4, 5, 8, 9],
+    Lagna: [1, 2, 3, 4, 5, 8, 9, 11],
   },
   Shani: {
     Surya: [1, 2, 4, 7, 8, 10, 11],
     Chandra: [3, 6, 11],
     Mangala: [3, 5, 6, 10, 11, 12],
-    Budha: [6, 8, 9, 10, 11],
+    Budha: [6, 8, 9, 10, 11, 12],
     Guru: [5, 6, 11, 12],
     Shukra: [6, 11, 12],
-    Shani: [3, 4, 6, 10, 11],
+    Shani: [3, 5, 6, 11],
     Lagna: [1, 3, 4, 6, 10, 11],
   },
 };
@@ -117,8 +117,11 @@ export function calculateFullAshtakavarga(
   lagnaSignIndex?: number
 ): FullAshtakavargaData {
   const mainPlanets: PlanetName[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'];
-  // Derive lagna sign from houses: house 1 sign = lagna
-  let lagna = lagnaSignIndex ?? 0;
+  // Derive lagna sign reliably from Surya's signIndex and house if not explicitly supplied
+  const derivedLagna = planets.Surya
+    ? ((planets.Surya.signIndex - (planets.Surya.house - 1)) % 12 + 12) % 12
+    : 0;
+  const lagna = lagnaSignIndex !== undefined ? ((lagnaSignIndex % 12) + 12) % 12 : derivedLagna;
   const bavRecord: Partial<Record<PlanetName, BhinnaAshtakavarga>> = {};
   const sarvashtakavarga: number[] = new Array(12).fill(0);
 
@@ -129,24 +132,58 @@ export function calculateFullAshtakavarga(
     for (let h = 0; h < 12; h++) sarvashtakavarga[h] += bindus[h];
   }
 
-  // Trikona Shodhana (Reduction of Triplicities: 1-5-9, 2-6-10, 3-7-11, 4-8-12)
+  // Trikona Shodhana (BPHS Ch. 67: Reduction of Triplicities 1-5-9, 2-6-10, 3-7-11, 4-8-12)
   const trikonaShodhana = [...sarvashtakavarga];
   const trines = [[0, 4, 8], [1, 5, 9], [2, 6, 10], [3, 7, 11]];
   for (const group of trines) {
-    const minVal = Math.min(...group.map(idx => trikonaShodhana[idx]));
-    for (const idx of group) trikonaShodhana[idx] = Math.max(0, trikonaShodhana[idx] - minVal);
+    const vals = group.map(idx => trikonaShodhana[idx]);
+    const zeroCount = vals.filter(v => v === 0).length;
+    if (zeroCount === 2) {
+      // BPHS rule: if two signs in a trine already have 0, reduce the third to 0
+      for (const idx of group) trikonaShodhana[idx] = 0;
+    } else if (zeroCount === 0) {
+      const minVal = Math.min(...vals);
+      for (const idx of group) trikonaShodhana[idx] = Math.max(0, trikonaShodhana[idx] - minVal);
+    }
+    // If exactly one sign is 0, no Trikona reduction is performed
   }
 
-  // Ekadhipatya Shodhana (Dual lordship reduction)
+  // Ekadhipatya Shodhana (BPHS Ch. 67: Dual lordship reduction respecting planetary occupancy)
+  const occupiedSigns = new Set<number>(mainPlanets.map(p => planets[p].signIndex));
   const ekadhipatyaShodhana = [...trikonaShodhana];
-  const dualPairs = [[0, 7], [1, 6], [2, 5], [8, 11], [9, 10]];
+  const dualPairs: [number, number][] = [[0, 7], [1, 6], [2, 5], [8, 11], [9, 10]];
   for (const [s1, s2] of dualPairs) {
     const v1 = ekadhipatyaShodhana[s1];
     const v2 = ekadhipatyaShodhana[s2];
-    if (v1 > 0 && v2 > 0) {
-      const minVal = Math.min(v1, v2);
-      ekadhipatyaShodhana[s1] = Math.max(0, v1 - minVal);
-      ekadhipatyaShodhana[s2] = Math.max(0, v2 - minVal);
+    if (v1 === 0 || v2 === 0) continue;
+    const occ1 = occupiedSigns.has(s1);
+    const occ2 = occupiedSigns.has(s2);
+    if (occ1 && occ2) {
+      // Both occupied: no reduction
+      continue;
+    } else if (!occ1 && !occ2) {
+      // Both unoccupied: if equal -> both 0; else reduce both to the smaller value
+      if (v1 === v2) {
+        ekadhipatyaShodhana[s1] = 0;
+        ekadhipatyaShodhana[s2] = 0;
+      } else {
+        const minVal = Math.min(v1, v2);
+        ekadhipatyaShodhana[s1] = minVal;
+        ekadhipatyaShodhana[s2] = minVal;
+      }
+    } else {
+      // One occupied, one unoccupied
+      const occIdx = occ1 ? s1 : s2;
+      const empIdx = occ1 ? s2 : s1;
+      const vOcc = ekadhipatyaShodhana[occIdx];
+      const vEmp = ekadhipatyaShodhana[empIdx];
+      if (vEmp <= vOcc) {
+        // Unoccupied has fewer or equal bindus -> unoccupied becomes 0
+        ekadhipatyaShodhana[empIdx] = 0;
+      } else {
+        // Unoccupied has more bindus -> unoccupied reduced to equal occupied
+        ekadhipatyaShodhana[empIdx] = vOcc;
+      }
     }
   }
 

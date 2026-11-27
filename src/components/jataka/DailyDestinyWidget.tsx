@@ -1,0 +1,848 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { useI18n } from '../../localization/i18n';
+import { BirthChartData } from '../../types/jataka';
+import { PlaceLocation } from '../../core/jataka/odisha_geography_db';
+import {
+  buildDailyDestinyBriefing,
+  DailyDestinyBriefing,
+  DailyNotificationPrefs,
+  downloadDailyReminderIcs,
+  fireDailyHoroscopeAlert,
+  getNotificationPermissionState,
+  loadDailyNotifPrefs,
+  PrimaryDailyProfile,
+  requestDailyNotificationPermission,
+  saveDailyNotifPrefs,
+} from '../../core/jataka/daily_horoscope_service';
+import { playRingtone, RINGTONE_CATALOG, RingtoneId, stopRingtone } from '../../core/audio/daily_ringtone_synth';
+import {
+  Bell,
+  BellRing,
+  BookmarkCheck,
+  BookmarkPlus,
+  CalendarPlus,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Compass,
+  Heart,
+  Music2,
+  Play,
+  Shirt,
+  ShieldAlert,
+  Sparkles,
+  Square,
+  Sun,
+  Trash2,
+  TrendingUp,
+  Upload,
+  Volume2,
+  Wallet,
+  Briefcase,
+  XCircle,
+} from 'lucide-react';
+
+interface Props {
+  chartData: BirthChartData;
+  nativeName: string;
+  birthDateStr: string;
+  birthTimeStr: string;
+  gender: 'male' | 'female' | 'other';
+  selectedLocation: PlaceLocation;
+  savedProfile: PrimaryDailyProfile | null;
+  onSaveAsPrimary: () => void;
+  onClearPrimary: () => void;
+  compact?: boolean;
+}
+
+const WEEKDAY_SHORT: Record<'or' | 'hi' | 'en', string[]> = {
+  or: ['ରବି', 'ସୋମ', 'ମଙ୍ଗଳ', 'ବୁଧ', 'ଗୁରୁ', 'ଶୁକ୍ର', 'ଶନି'],
+  hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+};
+
+const RATING_BADGE: Record<string, { or: string; hi: string; en: string; cls: string }> = {
+  Excellent: { or: 'ଅତ୍ୟନ୍ତ ଶୁଭ', hi: 'अति उत्तम', en: 'Excellent', cls: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200' },
+  Good:      { or: 'ଶୁଭ ଦିବସ', hi: 'शुभ दिवस', en: 'Good Day', cls: 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200' },
+  Average:   { or: 'ମଧ୍ୟମ ଫଳ', hi: 'मध्यम फल', en: 'Balanced', cls: 'bg-amber-500/20 border-amber-400/50 text-amber-200' },
+  Caution:   { or: 'ସତର୍କ ରୁହନ୍ତୁ', hi: 'सावधान रहें', en: 'Caution', cls: 'bg-orange-500/20 border-orange-400/50 text-orange-200' },
+  Avoid:     { or: 'ଶାନ୍ତ ରୁହନ୍ତୁ', hi: 'शांत रहें', en: 'Take Care', cls: 'bg-rose-500/20 border-rose-400/50 text-rose-200' },
+};
+
+export const DailyDestinyWidget: React.FC<Props> = ({
+  chartData,
+  nativeName,
+  birthDateStr,
+  birthTimeStr,
+  gender,
+  selectedLocation,
+  savedProfile,
+  onSaveAsPrimary,
+  onClearPrimary,
+  compact = false,
+}) => {
+  const { language, tRashi, tNakshatra, tGraha, formatNumber } = useI18n();
+  const langKey = (language === 'or' || language === 'hi' ? language : 'en') as 'or' | 'hi' | 'en';
+  const L = (orText: string, hiText: string, enText: string) =>
+    langKey === 'or' ? orText : langKey === 'hi' ? hiText : enText;
+
+  const [expanded, setExpanded] = useState(Boolean(savedProfile) || compact);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [watchOpen, setWatchOpen] = useState(false);
+  const [watchDialMode, setWatchDialMode] = useState<'hour' | 'minute'>('hour');
+  const [prefs, setPrefs] = useState<DailyNotificationPrefs>(() => loadDailyNotifPrefs());
+  const [permState, setPermState] = useState(() => getNotificationPermissionState());
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [statusToast, setStatusToast] = useState('');
+  const audioUploadRef = useRef<HTMLInputElement>(null);
+
+  const [rawH24, rawMin] = (prefs.timeHHMM || '07:00').split(':').map(n => Number(n));
+  const safeH24 = Number.isFinite(rawH24) ? Math.max(0, Math.min(23, rawH24)) : 7;
+  const safeMin = Number.isFinite(rawMin) ? Math.max(0, Math.min(59, rawMin)) : 0;
+  const isAlarmPM = safeH24 >= 12;
+  const alarmH12 = safeH24 % 12 || 12;
+
+  const setAlarmParts = (newH12: number, newMin: number, pm: boolean) => {
+    const h24 = pm ? (newH12 === 12 ? 12 : newH12 + 12) : (newH12 === 12 ? 0 : newH12);
+    const nextHHMM = `${String(h24).padStart(2, '0')}:${String(newMin).padStart(2, '0')}`;
+    updatePrefs({ ...prefs, timeHHMM: nextHHMM });
+  };
+
+  const formattedAlarmLabel = `${formatNumber(String(alarmH12).padStart(2, '0'))}:${formatNumber(String(safeMin).padStart(2, '0'))} ${
+    isAlarmPM ? L('ଅପରାହ୍ନ (PM)', 'अपराह्न (PM)', 'PM') : L('ପୂର୍ବାହ୍ନ (AM)', 'पूर्वाह्न (AM)', 'AM')
+  }`;
+
+  // Light real-time today briefing (only computes 7 days via numDays=7, <2ms; decoupled from name typing!)
+  const briefing: DailyDestinyBriefing = useMemo(
+    () =>
+      buildDailyDestinyBriefing(chartData, new Date()),
+    [
+      chartData.planets.Chandra.signIndex,
+      chartData.planets.Chandra.nakshatraIndex,
+      chartData.dashas,
+      chartData.latitude,
+      chartData.longitude,
+      chartData.timezone,
+    ]
+  );
+
+  const isCurrentSavedAsPrimary = Boolean(
+    savedProfile &&
+      savedProfile.dob === birthDateStr &&
+      savedProfile.tob === birthTimeStr &&
+      savedProfile.gender === gender &&
+      Math.abs(savedProfile.lat - selectedLocation.latitude) < 0.01 &&
+      Math.abs(savedProfile.lon - selectedLocation.longitude) < 0.01
+  );
+
+  const updatePrefs = (next: DailyNotificationPrefs) => {
+    setPrefs(next);
+    saveDailyNotifPrefs(next);
+  };
+
+  const handleToggleNotif = async () => {
+    const nextEnabled = !prefs.enabled;
+    if (nextEnabled && permState === 'default') {
+      const res = await requestDailyNotificationPermission();
+      setPermState(res);
+    }
+    updatePrefs({ ...prefs, enabled: nextEnabled });
+    if (nextEnabled && !savedProfile) {
+      onSaveAsPrimary();
+    }
+    setStatusToast(
+      nextEnabled
+        ? L(
+            `✓ ଦୈନିକ ${formatNumber(prefs.timeHHMM)} ରେ ରାଶିଫଳ ଆଲାର୍ମ ସେଟ୍ ହେଲା!`,
+            `✓ प्रतिदिन ${formatNumber(prefs.timeHHMM)} का राशिफल अलार्म चालू!`,
+            `✓ Daily ${prefs.timeHHMM} horoscope alert enabled!`
+          )
+        : L('ଦୈନିକ ନୋଟିଫିକେସନ୍ ବନ୍ଦ ହେଲା।', 'दैनिक सूचना बंद की गई।', 'Daily notification paused.')
+    );
+    setTimeout(() => setStatusToast(''), 3200);
+  };
+
+  const handlePreviewTone = async (id: RingtoneId | 'custom') => {
+    if (playingId === id) {
+      stopRingtone();
+      setPlayingId(null);
+      return;
+    }
+    setPlayingId(id);
+    await playRingtone(id, prefs.customRingtoneDataUrl);
+    setTimeout(() => {
+      setPlayingId(curr => (curr === id ? null : curr));
+    }, 3000);
+  };
+
+  const handleCustomAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setStatusToast(L('ଅଡିଓ ଫାଇଲ୍ 2MB ରୁ କମ୍ ହେବା ଦରକାର।', 'ऑडियो फ़ाइल 2MB से कम होनी चाहिए।', 'Audio file must be under 2 MB.'));
+      setTimeout(() => setStatusToast(''), 3000);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) return;
+      const next: DailyNotificationPrefs = {
+        ...prefs,
+        ringtoneId: 'custom',
+        customRingtoneName: file.name,
+        customRingtoneDataUrl: dataUrl,
+      };
+      updatePrefs(next);
+      void handlePreviewTone('custom');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleTestAlertNow = async () => {
+    if (permState === 'default') {
+      const p = await requestDailyNotificationPermission();
+      setPermState(p);
+    }
+    const payload = await fireDailyHoroscopeAlert(briefing, chartData.nativeName, prefs, langKey, false);
+    setStatusToast(`🔔 ${payload.title} — ${payload.body}`);
+    setTimeout(() => setStatusToast(''), 6500);
+  };
+
+  const ratingMeta = RATING_BADGE[briefing.rating] || RATING_BADGE.Average;
+  const ringOffset = 2 * Math.PI * 26 * (1 - briefing.score / 100);
+
+  return (
+    <div className="print:hidden rounded-3xl border border-amber-400/40 bg-gradient-to-br from-[#121936] via-[#0b1024] to-[#080b18] p-4 sm:p-5 shadow-[0_18px_45px_rgba(0,0,0,0.65)] space-y-4">
+      {/* Top Bar: Profile Save CTA + Notification Studio Trigger + Score */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          {/* Circular Energy Ring */}
+          <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
+            <svg viewBox="0 0 64 64" className="w-14 h-14 -rotate-90">
+              <circle cx="32" cy="32" r="26" fill="none" stroke="#1e293b" strokeWidth="5" />
+              <circle
+                cx="32"
+                cy="32"
+                r="26"
+                fill="none"
+                stroke={briefing.score >= 70 ? '#10b981' : briefing.score >= 48 ? '#fbbf24' : '#f43f5e'}
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 26}
+                strokeDashoffset={ringOffset}
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-sm font-black text-amber-300 leading-none">{formatNumber(briefing.score)}</span>
+              <span className="text-[8px] font-bold text-slate-400">/{formatNumber(100)}</span>
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/35 px-2.5 py-0.5 text-[10px] font-black text-amber-200">
+                <Sun className="w-3 h-3 text-amber-300" />
+                {L('ଆଜିର ବ୍ୟକ୍ତିଗତ ରାଶିଫଳ', 'आज का व्यक्तिगत राशिफल', "Today's Personal Rashifala")}
+              </span>
+              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-black ${ratingMeta.cls}`}>
+                {ratingMeta[langKey]}
+              </span>
+              {briefing.isChandrashtama && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-400/50 px-2 py-0.5 text-[10px] font-black text-rose-200">
+                  <ShieldAlert className="w-3 h-3" />
+                  {L('ଅଷ୍ଟମ ଚନ୍ଦ୍ର ସତର୍କତା', 'अष्टम चंद्र सतर्कता', 'Chandrashtama Alert')}
+                </span>
+              )}
+            </div>
+
+            <h3 className="text-xs sm:text-base font-black text-white mt-1 leading-snug break-words">
+              {chartData.nativeName} • {formatNumber(briefing.dateStr)} • {tRashi(briefing.transitMoonSign)} ({tNakshatra(briefing.transitMoonNakshatra)})
+            </h3>
+            <p className="text-[11px] text-slate-300 leading-snug break-words">{formatNumber(briefing.headline[langKey])}</p>
+          </div>
+        </div>
+
+        {/* Action Buttons: Save Daily Profile + Ringtone/Notification Studio + Expand */}
+        <div className="flex flex-wrap items-center gap-2">
+          {isCurrentSavedAsPrimary ? (
+            <div className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-black text-emerald-200">
+              <BookmarkCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{L('ଦୈନିକ ପ୍ରୋଫାଇଲ୍ ସେଭ୍ ଅଛି', 'दैनिक प्रोफ़ाइल सहेजी है', 'Daily Profile Saved')}</span>
+              <button
+                type="button"
+                onClick={onClearPrimary}
+                title={L('ସେଭ୍ ହଟାନ୍ତୁ', 'सहेजी प्रोफ़ाइल हटाएं', 'Clear saved profile')}
+                className="ml-1 text-slate-400 hover:text-rose-300 cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onSaveAsPrimary}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105 transition cursor-pointer active:scale-95"
+            >
+              <BookmarkPlus className="w-3.5 h-3.5" />
+              <span>{L('ମୋର ଦୈନିକ ରାଶିଫଳ ପାଇଁ ସେଭ୍', 'दैनिक राशिफल हेतु सहेजें', 'Save for Daily Horoscope')}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setNotifOpen(v => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-black transition cursor-pointer ${
+              prefs.enabled
+                ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                : 'border-white/15 bg-white/5 text-slate-200 hover:border-amber-400/45'
+            }`}
+          >
+            {prefs.enabled ? <BellRing className="w-3.5 h-3.5 text-amber-300 animate-pulse" /> : <Bell className="w-3.5 h-3.5 text-amber-400" />}
+            <span>{L(`ନୋଟିଫିକେସନ୍ ଓ ୧୦ ରିଙ୍ଗଟୋନ୍`, `सूचना व १० रिंगटोन`, `Alerts & 10 Ringtones`)}</span>
+          </button>
+
+          {!compact && (
+            <button
+              type="button"
+              onClick={() => setExpanded(e => !e)}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900/80 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 hover:border-amber-400/50 cursor-pointer"
+            >
+              <span>{expanded ? L('ସଂକ୍ଷିପ୍ତ', 'छोटा करें', 'Hide') : L('ଆଜିର ବିସ୍ତୃତ ଫଳ', 'विस्तार देखें', 'Today Guide')}</span>
+              {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {statusToast && (
+        <div className="rounded-2xl border border-amber-400/45 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-100">
+          {statusToast}
+        </div>
+      )}
+
+      {/* ============ 10 MODERN RINGTONES & DAILY NOTIFICATION STUDIO DRAWER ============ */}
+      {notifOpen && (
+        <div className="rounded-2xl border border-amber-400/40 bg-[#070b1a] p-4 space-y-4 shadow-inner">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2">
+              <Volume2 className="w-4 h-4 text-amber-300" />
+              <div>
+                <h4 className="text-xs sm:text-sm font-black text-white">
+                  {L('ଦୈନିକ ରାଶିଫଳ ଆଲାର୍ମ ଓ ୧୦ଟି ମଡର୍ଣ୍ଣ ରିଙ୍ଗଟୋନ୍ ଷ୍ଟୁଡିଓ', 'दैनिक राशिफल नोटिफिकेशन व १० आधुनिक रिंगटोन', 'Daily Horoscope Notification & 10 Modern Ringtones')}
+                </h4>
+                <p className="text-[10.5px] text-slate-400">
+                  {L(
+                    'ପ୍ରତିଦିନ ନିର୍ଦ୍ଧାରିତ ସମୟରେ ଆପଣଙ୍କ ଚୟନିତ ରିଙ୍ଗଟୋନ୍ ସହ ଆଜିର ରାଶିଫଳ ସୂଚନା ପାଇବେ।',
+                    'रोज़ तय समय पर आपकी चुनी हुई रिंगटोन के साथ आज का राशिफल नोटिफिकेशन मिलेगा।',
+                    'Get daily horoscope alerts at your chosen time with your preferred ringtone.'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-alarm-watch-trigger="true"
+                onClick={() => setWatchOpen(w => !w)}
+                title={L('ଆଲାର୍ମ ଘଣ୍ଟା ଖୋଲନ୍ତୁ', 'अलार्म घड़ी खोलें', 'Open Exact Alarm Watch')}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-black transition cursor-pointer ${
+                  watchOpen
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-200 shadow'
+                    : 'border-amber-400/45 bg-slate-950 text-white hover:border-amber-400'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5 text-amber-300" />
+                <span>{formattedAlarmLabel}</span>
+                {watchOpen ? <ChevronUp className="w-3.5 h-3.5 text-amber-300" /> : <ChevronDown className="w-3.5 h-3.5 text-amber-300" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleNotif}
+                className={`rounded-xl px-3.5 py-2 text-xs font-black transition cursor-pointer ${
+                  prefs.enabled
+                    ? 'bg-emerald-500 text-slate-950 shadow'
+                    : 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950'
+                }`}
+              >
+                {prefs.enabled
+                  ? L('✓ ଦୈନିକ ସୂଚନା ଚାଲୁ ଅଛି', '✓ नोटिफिकेशन चालू है', '✓ Alert Active')
+                  : L('🔔 ଦୈନିକ ସୂଚନା ଚାଲୁ କରନ୍ତୁ', '🔔 नोटिफिकेशन चालू करें', '🔔 Enable Daily Alert')}
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Luxury Analog Watch + Exact 1-Minute Alarm Picker */}
+          {watchOpen && (
+            <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-[#0b1228] via-[#070b1a] to-[#111834] p-3.5 sm:p-4 shadow-xl">
+              <div className="grid grid-cols-1 md:grid-cols-[172px_1fr] gap-4 items-center">
+                {/* Interactive Analog Golden Watch */}
+                <div className="flex flex-col items-center gap-2">
+                  <div className="flex rounded-lg overflow-hidden border border-amber-400/35 text-[10px] font-black">
+                    <button
+                      type="button"
+                      onClick={() => setWatchDialMode('hour')}
+                      className={`px-2.5 py-1 cursor-pointer ${
+                        watchDialMode === 'hour' ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-300'
+                      }`}
+                    >
+                      {L('ଘଣ୍ଟା', 'घंटा', 'Hour')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWatchDialMode('minute')}
+                      className={`px-2.5 py-1 cursor-pointer ${
+                        watchDialMode === 'minute' ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-300'
+                      }`}
+                    >
+                      {L('ମିନିଟ୍', 'मिनट', 'Min')}
+                    </button>
+                  </div>
+
+                  <svg viewBox="0 0 148 148" width="148" height="148" className="select-none drop-shadow-[0_6px_18px_rgba(245,158,11,0.18)]">
+                    <defs>
+                      <radialGradient id="watchDialBg" cx="50%" cy="45%" r="55%">
+                        <stop offset="0%" stopColor="#172042" />
+                        <stop offset="100%" stopColor="#050814" />
+                      </radialGradient>
+                    </defs>
+                    <circle cx="74" cy="74" r="70" fill="url(#watchDialBg)" stroke="#f59e0b" strokeWidth="2.4" />
+                    <circle cx="74" cy="74" r="64" fill="none" stroke="#d97706" strokeWidth="0.7" strokeDasharray="2 2.5" strokeOpacity="0.65" />
+
+                    {/* Live Hour & Minute Hands */}
+                    {(() => {
+                      const hourAngle = (((alarmH12 % 12) + safeMin / 60) * 30 - 90) * (Math.PI / 180);
+                      const minAngle = (safeMin * 6 - 90) * (Math.PI / 180);
+                      return (
+                        <>
+                          <line
+                            x1="74"
+                            y1="74"
+                            x2={74 + 31 * Math.cos(hourAngle)}
+                            y2={74 + 31 * Math.sin(hourAngle)}
+                            stroke="#fbbf24"
+                            strokeWidth="3.4"
+                            strokeLinecap="round"
+                          />
+                          <line
+                            x1="74"
+                            y1="74"
+                            x2={74 + 46 * Math.cos(minAngle)}
+                            y2={74 + 46 * Math.sin(minAngle)}
+                            stroke="#38bdf8"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                          />
+                        </>
+                      );
+                    })()}
+                    <circle cx="74" cy="74" r="4" fill="#f59e0b" stroke="#0f172a" strokeWidth="1.2" />
+
+                    {/* 12 Interactive Dial Markers */}
+                    {Array.from({ length: 12 }).map((_, i) => {
+                      const valHour = i === 0 ? 12 : i;
+                      const valMin = i * 5;
+                      const angleRad = ((i * 30 - 90) * Math.PI) / 180;
+                      const mx = 74 + 52 * Math.cos(angleRad);
+                      const my = 74 + 52 * Math.sin(angleRad);
+                      const isActive =
+                        watchDialMode === 'hour'
+                          ? alarmH12 === valHour
+                          : Math.floor(safeMin / 5) * 5 === valMin;
+                      const label = watchDialMode === 'hour'
+                        ? formatNumber(valHour)
+                        : formatNumber(String(valMin).padStart(2, '0'));
+                      return (
+                        <g
+                          key={i}
+                          className="cursor-pointer"
+                          onClick={() => {
+                            if (watchDialMode === 'hour') {
+                              setAlarmParts(valHour, safeMin, isAlarmPM);
+                              setWatchDialMode('minute');
+                            } else {
+                              setAlarmParts(alarmH12, valMin, isAlarmPM);
+                            }
+                          }}
+                        >
+                          <circle
+                            cx={mx}
+                            cy={my}
+                            r="10.5"
+                            fill={isActive ? '#f59e0b' : 'rgba(15,23,42,0.75)'}
+                            stroke={isActive ? '#fef3c7' : 'rgba(245,158,11,0.22)'}
+                            strokeWidth="1"
+                          />
+                          <text
+                            x={mx}
+                            y={my + 3.2}
+                            textAnchor="middle"
+                            fontSize={watchDialMode === 'minute' ? '7.5' : '8.5'}
+                            fontWeight="800"
+                            fill={isActive ? '#0f172a' : '#fef3c7'}
+                          >
+                            {label}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+
+                {/* Exact 1-Minute Dropdowns, AM/PM Segmented Toggle & Quick Vedic Presets */}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-black text-amber-200">
+                        {L('ସଠିକ୍ ଆଲାର୍ମ ସମୟ ବାଛନ୍ତୁ', 'सटीक अलार्म समय चुनें', 'Set Exact Daily Alarm Watch')}
+                      </div>
+                      <div className="text-[10.5px] text-slate-400">
+                        {L('ଘଣ୍ଟା-ମିନିଟ୍ ଡାଏଲ୍ ଉପରେ କ୍ଲିକ୍ କରନ୍ତୁ କିମ୍ବା ତଳୁ ସଠିକ୍ ମିନିଟ୍ ବାଛନ୍ତୁ', 'घड़ी डायल पर क्लिक करें या नीचे से सटीक समय चुनें', 'Tap watch dial numbers or dial exact Hour : Minute & AM/PM')}
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-amber-300">
+                      {formatNumber(prefs.timeHHMM)} ({L('୨୪ଘ', '२४घं', '24h')})
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label={L('ଘଣ୍ଟା', 'घंटा', 'Hour')}
+                      value={alarmH12}
+                      onChange={e => setAlarmParts(Number(e.target.value), safeMin, isAlarmPM)}
+                      className="rounded-xl border border-amber-400/40 bg-slate-950 px-3 py-2 text-sm font-black text-amber-200 cursor-pointer outline-none"
+                    >
+                      {Array.from({ length: 12 }, (_, k) => k + 1).map(h => (
+                        <option key={h} value={h}>{formatNumber(String(h).padStart(2, '0'))}</option>
+                      ))}
+                    </select>
+                    <span className="text-lg font-black text-amber-300">:</span>
+                    <select
+                      aria-label={L('ମିନିଟ୍', 'मिनट', 'Minute')}
+                      value={safeMin}
+                      onChange={e => setAlarmParts(alarmH12, Number(e.target.value), isAlarmPM)}
+                      className="rounded-xl border border-amber-400/40 bg-slate-950 px-3 py-2 text-sm font-black text-amber-200 cursor-pointer outline-none"
+                    >
+                      {Array.from({ length: 60 }, (_, m) => (
+                        <option key={m} value={m}>{formatNumber(String(m).padStart(2, '0'))}</option>
+                      ))}
+                    </select>
+
+                    <div className="flex rounded-xl overflow-hidden border border-amber-400/45">
+                      <button
+                        type="button"
+                        onClick={() => setAlarmParts(alarmH12, safeMin, false)}
+                        className={`px-3 py-2 text-xs font-black cursor-pointer transition ${
+                          !isAlarmPM ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-300'
+                        }`}
+                      >
+                        {L('ପୂର୍ବାହ୍ନ', 'पूर्वाह्न', 'AM')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAlarmParts(alarmH12, safeMin, true)}
+                        className={`px-3 py-2 text-xs font-black cursor-pointer transition ${
+                          isAlarmPM ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-300'
+                        }`}
+                      >
+                        {L('ଅପରାହ୍ନ', 'अपराह्न', 'PM')}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Quick Vedic Time Presets */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { t: '05:30', label: L('୦୫:୩୦ ବ୍ରହ୍ମ', '०५:३० ब्रह्म', '5:30 AM Brahma') },
+                      { t: '06:00', label: L('୦୬:୦୦ ସୂର୍ଯ୍ୟୋଦୟ', '०६:०० सूर्योदय', '6:00 AM Sunrise') },
+                      { t: '07:00', label: L('୦୭:୦୦ ପ୍ରାତଃ', '०७:०० प्रातः', '7:00 AM Morning') },
+                      { t: '08:30', label: L('୦୮:୩୦ କାର୍ଯ୍ୟ', '०८:३० कार्य', '8:30 AM Work') },
+                      { t: '21:00', label: L('୦୯:୦୦ ରାତି', '०९:०० रात्रि', '9:00 PM Night') },
+                    ].map(preset => (
+                      <button
+                        key={preset.t}
+                        type="button"
+                        onClick={() => updatePrefs({ ...prefs, timeHHMM: preset.t })}
+                        className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold border cursor-pointer transition ${
+                          prefs.timeHHMM === preset.t
+                            ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                            : 'border-white/10 bg-slate-900/90 text-slate-300 hover:border-amber-400/40'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+
+                    <button
+                      type="button"
+                      onClick={() => setWatchOpen(false)}
+                      className="ml-auto px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[10.5px] font-black cursor-pointer"
+                    >
+                      ✓ {L('ସେଟ୍ ହେଲା', 'सेट हो गया', 'Done')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 10 Studio Modern Ringtones Selector */}
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span className="text-[11px] font-extrabold text-amber-200 flex items-center gap-1.5">
+                <Music2 className="w-3.5 h-3.5" />
+                {L('୧୦ଟି ସୁମଧୁର ମଡର୍ଣ୍ଣ ରିଙ୍ଗଟୋନ୍ (କ୍ଲିକ୍ କରି ଶୁଣନ୍ତୁ ଓ ବାଛନ୍ତୁ):', '१० आधुनिक मधुर रिंगटोन (सुनें और चुनें):', '10 Modern Melodic Ringtones (Click Play to Preview & Select):')}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={audioUploadRef}
+                  type="file"
+                  accept="audio/*"
+                  onChange={handleCustomAudioUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => audioUploadRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-[10.5px] font-bold text-cyan-200 hover:bg-cyan-500/25 cursor-pointer"
+                >
+                  <Upload className="w-3 h-3" />
+                  <span>{L('ନିଜ ରିଙ୍ଗଟୋନ୍ ଅପଲୋଡ୍', 'अपनी रिंगटोन अपलोड', 'Upload Own Audio')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTestAlertNow}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/45 bg-emerald-500/20 px-2.5 py-1 text-[10.5px] font-black text-emerald-200 hover:bg-emerald-500/30 cursor-pointer"
+                >
+                  <BellRing className="w-3 h-3" />
+                  <span>{L('ଟେଷ୍ଟ ସୂଚନା + ଶବ୍ଦ', 'टेस्ट अलर्ट चलाएं', 'Test Alert + Sound')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadDailyReminderIcs(prefs, nativeName, langKey)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[10.5px] font-bold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+                >
+                  <CalendarPlus className="w-3 h-3" />
+                  <span>{L('ଦୈନିକ କ୍ୟାଲେଣ୍ଡର ଆଲାର୍ମ (Google Cal)', 'दैनिक कैलेंडर अलार्म (Google Cal)', 'Daily Calendar Alarm (Google Cal)')}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              {RINGTONE_CATALOG.map(tone => {
+                const selected = prefs.ringtoneId === tone.id;
+                const playing = playingId === tone.id;
+                return (
+                  <div
+                    key={tone.id}
+                    onClick={() => updatePrefs({ ...prefs, ringtoneId: tone.id })}
+                    className={`rounded-xl border p-2.5 flex items-center justify-between gap-2 cursor-pointer transition ${
+                      selected
+                        ? 'border-amber-400 bg-amber-500/15 shadow-md'
+                        : 'border-white/10 bg-slate-900/80 hover:border-amber-400/40'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-extrabold text-white truncate">{tone.title[langKey]}</div>
+                      <div className="text-[9.5px] text-amber-300/90 font-semibold">{tone.mood[langKey]}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updatePrefs({ ...prefs, ringtoneId: tone.id });
+                        void handlePreviewTone(tone.id);
+                      }}
+                      title={playing ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଚଲାନ୍ତୁ', 'चलाएँ', 'Play')}
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 cursor-pointer transition ${
+                        playing
+                          ? 'bg-rose-500 text-white'
+                          : selected
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'bg-white/10 text-slate-200 hover:bg-amber-400 hover:text-slate-950'
+                      }`}
+                    >
+                      {playing ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {prefs.customRingtoneDataUrl && (
+              <div className="mt-2 flex items-center justify-between rounded-xl border border-cyan-400/40 bg-cyan-950/30 px-3 py-2 text-xs">
+                <span className="text-cyan-200 font-bold truncate">
+                  🎵 {L('ଆପଣଙ୍କ କଷ୍ଟମ୍ ରିଙ୍ଗଟୋନ୍:', 'आपकी कस्टम रिंगटोन:', 'Your Custom Ringtone:')} {prefs.customRingtoneName || 'Custom Audio'}
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => updatePrefs({ ...prefs, ringtoneId: 'custom' })}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                      prefs.ringtoneId === 'custom' ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-cyan-200'
+                    }`}
+                  >
+                    {prefs.ringtoneId === 'custom' ? L('ବ୍ୟବହୃତ', 'चयनित', 'Selected') : L('ବାଛନ୍ତୁ', 'चुनें', 'Select')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handlePreviewTone('custom')}
+                    className="p-1.5 rounded-lg bg-cyan-500/20 text-cyan-200 cursor-pointer"
+                  >
+                    <Play className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {permState === 'denied' && (
+              <p className="mt-2 text-[10.5px] text-rose-300">
+                ⚠ {L('ବ୍ରାଉଜର୍ ନୋଟିଫିକେସନ୍ ଅନୁମତି ବ୍ଲକ୍ ଅଛି — ବ୍ରାଉଜର୍ ଲକ୍ ଆଇକନ୍ ରୁ Allow କରନ୍ତୁ କିମ୍ବା .ics କ୍ୟାଲେଣ୍ଡର ଆଲାର୍ମ ଡାଉନଲୋଡ୍ କରନ୍ତୁ।', 'ब्राउज़र नोटिफिकेशन अनुमति ब्लॉक है — ब्राउज़र से Allow करें या .ics कैलेंडर अलार्म डाउनलोड करें।', 'Browser notifications blocked — enable in browser settings or download the .ics Calendar Alarm.')}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ============ EXPANDED DAILY RASHIFALA BRIEFING (WHAT TO WEAR, DO, AVOID, TIMINGS) ============ */}
+      {expanded && (
+        <div className="space-y-3 pt-1 border-t border-white/10">
+          {/* 5 Action Telemetry Pills: Wear Color, Best Window, Avoid Rahu Kaal, Lucky No & Direction */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+            <div className="rounded-2xl border border-amber-400/25 bg-slate-950/80 p-3">
+              <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
+                <Shirt className="w-3 h-3 text-amber-300" />
+                {L('ଆଜି କ’ଣ ପିନ୍ଧିବେ', 'आज क्या पहनें', 'Wear Today')}
+              </div>
+              <div className="flex items-center gap-1.5 font-extrabold text-amber-200">
+                <span className="w-3 h-3 rounded-full border border-white/40 shrink-0" style={{ backgroundColor: briefing.wearColor.hex }} />
+                <span className="truncate">{briefing.wearColor[langKey]}</span>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-emerald-400/25 bg-slate-950/80 p-3">
+              <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
+                <Clock className="w-3 h-3 text-emerald-400" />
+                {L('ଶୁଭ ସମୟ (ଅଭିଜିତ୍)', 'शुभ समय (अभिजित्)', 'Best Time (Abhijit)')}
+              </div>
+              <div className="font-mono font-black text-emerald-300">{formatNumber(briefing.bestTimeWindow)}</div>
+            </div>
+
+            <div className="rounded-2xl border border-rose-400/25 bg-slate-950/80 p-3">
+              <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
+                <ShieldAlert className="w-3 h-3 text-rose-400" />
+                {L('ବର୍ଜନୀୟ (ରାହୁକାଳ)', 'वर्जित समय (राहुकाल)', 'Avoid (Rahu Kaal)')}
+              </div>
+              <div className="font-mono font-black text-rose-300">{formatNumber(briefing.avoidTimeWindow)}</div>
+            </div>
+
+            <div className="rounded-2xl border border-cyan-400/25 bg-slate-950/80 p-3">
+              <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
+                <Compass className="w-3 h-3 text-cyan-400" />
+                {L('ଶୁଭ ଦିଗ', 'शुभ दिशा', 'Lucky Direction')}
+              </div>
+              <div className="font-extrabold text-cyan-200 truncate">{briefing.luckyDirection[langKey]}</div>
+            </div>
+
+            <div className="rounded-2xl border border-indigo-400/25 bg-slate-950/80 p-3">
+              <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
+                <Sparkles className="w-3 h-3 text-indigo-300" />
+                {L('ଶୁଭ ଅଙ୍କ ଓ ଦଶା', 'शुभ अंक व दशा', 'Lucky No & Dasha')}
+              </div>
+              <div className="font-black text-indigo-200">
+                #{formatNumber(briefing.luckyNumber)} · {tGraha(briefing.activeAntar)}
+              </div>
+            </div>
+          </div>
+
+          {/* Side-by-Side: What to Do Today vs What NOT to Do Today */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/25 p-3.5 space-y-1">
+              <div className="font-black text-emerald-300 flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{L('ଆଜି ନିଶ୍ଚୟ କରନ୍ତୁ', 'आज अवश्य करें', 'What To Do Today')}</span>
+              </div>
+              <p className="text-slate-200 leading-relaxed">{formatNumber(briefing.whatToDo[langKey])}</p>
+            </div>
+
+            <div className="rounded-2xl border border-rose-500/35 bg-rose-950/25 p-3.5 space-y-1">
+              <div className="font-black text-rose-300 flex items-center gap-1.5">
+                <XCircle className="w-4 h-4 shrink-0" />
+                <span>{L('ଆଜି କ’ଣ କରିବେ ନାହିଁ', 'आज क्या न करें', 'What To Avoid Today')}</span>
+              </div>
+              <p className="text-slate-200 leading-relaxed">{formatNumber(briefing.whatToAvoid[langKey])}</p>
+            </div>
+          </div>
+
+          {/* 4 Pillar Cards: Career, Wealth, Health, Relations */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px]">
+            <div className="rounded-xl border border-white/10 bg-slate-950/70 p-3">
+              <div className="font-bold text-sky-300 flex items-center gap-1.5 mb-1">
+                <Briefcase className="w-3.5 h-3.5" /> {L('କର୍ମ ଓ କ୍ୟାରିଅର୍', 'करियर व कार्य', 'Career')}
+              </div>
+              <p className="text-slate-300 leading-snug">{briefing.career[langKey]}</p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-slate-950/70 p-3">
+              <div className="font-bold text-amber-300 flex items-center gap-1.5 mb-1">
+                <Wallet className="w-3.5 h-3.5" /> {L('ଧନ ଓ ଆର୍ଥିକ', 'धन व निवेश', 'Wealth')}
+              </div>
+              <p className="text-slate-300 leading-snug">{briefing.wealth[langKey]}</p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-slate-950/70 p-3">
+              <div className="font-bold text-emerald-300 flex items-center gap-1.5 mb-1">
+                <TrendingUp className="w-3.5 h-3.5" /> {L('ସ୍ୱାସ୍ଥ୍ୟ ଓ ଶକ୍ତି', 'स्वास्थ्य व ऊर्जा', 'Health')}
+              </div>
+              <p className="text-slate-300 leading-snug">{briefing.health[langKey]}</p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-slate-950/70 p-3">
+              <div className="font-bold text-pink-300 flex items-center gap-1.5 mb-1">
+                <Heart className="w-3.5 h-3.5" /> {L('ପରିବାର ଓ ସମ୍ପର୍କ', 'परिवार व संबंध', 'Relations')}
+              </div>
+              <p className="text-slate-300 leading-snug">{briefing.relation[langKey]}</p>
+            </div>
+          </div>
+
+          {/* Mantra + Upaya + 7-Day Real Planner Strip */}
+          <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-3 items-stretch">
+            <div className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.08] px-3.5 py-2.5 flex flex-col justify-center gap-1 text-xs">
+              <div className="text-amber-200 font-bold">
+                🪔 {L('ଆଜିର ମନ୍ତ୍ର ଓ ଉପଚାର:', 'आज का मंत्र व उपाय:', 'Today Mantra & Remedy:')}
+              </div>
+              <div className="text-slate-100 font-semibold">
+                {briefing.mantra[langKey]} • {briefing.remedy[langKey]}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-slate-950/75 px-3 py-2 flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar">
+              {briefing.next7Days.map((d, i) => (
+                <div
+                  key={d.dateStr}
+                  className={`flex flex-col items-center rounded-xl px-2 py-1 min-w-[44px] border ${
+                    i === 0
+                      ? 'border-amber-400/60 bg-amber-500/15'
+                      : d.isChandrashtama
+                      ? 'border-rose-500/40 bg-rose-950/30'
+                      : 'border-white/5 bg-white/[0.03]'
+                  }`}
+                >
+                  <span className="text-[9px] font-bold text-slate-400">{WEEKDAY_SHORT[langKey][d.weekday]}</span>
+                  <span className="text-[11px] font-black text-white">{formatNumber(d.dateStr.slice(8))}</span>
+                  <span
+                    className={`text-[10px] font-black ${
+                      d.score >= 70 ? 'text-emerald-300' : d.score >= 48 ? 'text-amber-300' : 'text-rose-300'
+                    }`}
+                  >
+                    {formatNumber(d.score)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

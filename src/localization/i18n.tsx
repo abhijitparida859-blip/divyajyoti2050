@@ -169,6 +169,7 @@ export const TITHI_NAME_MAP: Record<string, Record<Language, string>> = {
 
 export const DIGNITY_MAP: Record<string, Record<Language, string>> = {
   'Exalted': { en: 'Exalted (Uccha)', hi: 'उच्च', or: 'ଉଚ୍ଚ' },
+  'Moolatrikona': { en: 'Moolatrikona', hi: 'मूलत्रिकोण', or: 'ମୂଳତ୍ରିକୋଣ' },
   'Own': { en: 'Own Sign (Swakshetra)', hi: 'स्वक्षेत्री', or: 'ସ୍ୱକ୍ଷେତ୍ରୀ' },
   'Friendly': { en: 'Friendly (Mitra)', hi: 'मित्र', or: 'ମିତ୍ର' },
   'Neutral': { en: 'Neutral (Sama)', hi: 'सम', or: 'ସମ' },
@@ -233,18 +234,26 @@ const OdiaScriptGuard: React.FC<{ language: Language }> = ({ language }) => {
     if (language !== 'or') return;
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
 
+    const mutatedNodes = new Map<Text, string>();
+
     const isSkippable = (el: Element | null): boolean => {
       if (!el) return true;
       const tag = el.tagName.toLowerCase();
-      return tag === 'script' || tag === 'style' || tag === 'textarea' || tag === 'code';
+      if (tag === 'script' || tag === 'style' || tag === 'textarea' || tag === 'code') return true;
+      if (typeof el.closest === 'function' && el.closest('[data-no-translit="true"]')) return true;
+      return false;
     };
 
     const convertTextNode = (node: Text) => {
       if (!node.nodeValue) return;
-      // Skip nodes inside inputs/scripts/styles.
+      // Skip nodes inside inputs/scripts/styles/language-selector.
       if (isSkippable(node.parentElement)) return;
-      const converted = devanagariToOdia(node.nodeValue);
-      if (converted !== node.nodeValue) {
+      const orig = node.nodeValue;
+      const converted = devanagariToOdia(orig);
+      if (converted !== orig) {
+        if (!mutatedNodes.has(node)) {
+          mutatedNodes.set(node, orig);
+        }
         node.nodeValue = converted;
       }
     };
@@ -287,7 +296,15 @@ const OdiaScriptGuard: React.FC<{ language: Language }> = ({ language }) => {
       characterData: true,
     });
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      mutatedNodes.forEach((orig, n) => {
+        if (n.nodeValue === devanagariToOdia(orig)) {
+          n.nodeValue = orig;
+        }
+      });
+      mutatedNodes.clear();
+    };
   }, [language]);
 
   return null;

@@ -12,9 +12,11 @@ interface Props {
 export const AshtakavargaView: React.FC<Props> = ({ houses, planets }) => {
   const { t, formatNumber, tRashi, tGraha, language } = useI18n();
 
+  const lagnaSignIndex = houses[0]?.signIndex ?? 0;
+
   const savPoints = React.useMemo(() => {
-    return calculateAshtakavarga(planets);
-  }, [planets]);
+    return calculateAshtakavarga(planets, lagnaSignIndex);
+  }, [planets, lagnaSignIndex]);
 
   const aspects = React.useMemo(() => {
     return calculatePlanetaryAspects(planets);
@@ -47,7 +49,7 @@ export const AshtakavargaView: React.FC<Props> = ({ houses, planets }) => {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
           {houses.map((h, idx) => {
-            const pts = savPoints[idx];
+            const pts = savPoints[h.signIndex] ?? 28;
             const isHigh = pts >= 30;
             const isMid = pts >= 26 && pts < 30;
 

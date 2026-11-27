@@ -1,31 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import type * as LeafletNS from 'leaflet';
 import { useI18n } from '../../localization/i18n';
 import {
   Globe2,
   Compass,
   MapPin,
-  Layers,
   Sparkles,
   RotateCcw,
   Play,
   Pause,
   ZoomIn,
   ZoomOut,
-  Maximize2,
   Search,
   ExternalLink,
   Flame,
-  Satellite,
-  Mountain,
   Navigation,
   CheckCircle2,
   Tag,
   Loader2,
   X,
-  Crosshair,
-  Globe,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
@@ -38,12 +31,10 @@ import {
 import { EarthAtmosphereExplorer } from './EarthAtmosphereExplorer';
 import { EarthInteriorExplorer } from './EarthInteriorExplorer';
 import { SafeErrorBoundary } from '../common/SafeErrorBoundary';
-import { PilgrimageRouteNavigator, RouteResult, RoutePoint } from './PilgrimageRouteNavigator';
+import { PilgrimageRouteNavigator, RouteResult } from './PilgrimageRouteNavigator';
 import { LiveNavigationCockpit } from './LiveNavigationCockpit';
 import {
   searchGlobalLocations,
-  reverseGeocodeCoord,
-  fetchLocationTelemetry,
   GeoSearchResult
 } from '../../services/globalGeoService';
 
@@ -86,7 +77,7 @@ export const REAL_LANDMARKS: LandmarkPoint[] = [
     category: 'vedic',
     descriptionOr: 'ମହାପ୍ରଭୁ ଶ୍ରୀଜଗନ୍ନାଥଙ୍କ ପବିତ୍ର ଶ୍ରୀକ୍ଷେତ୍ର ଧାମ। ନୀଳଚକ୍ର, ସିଂହଦ୍ୱାର, ବଡ଼ଦାଣ୍ଡ ଏବଂ ବଙ୍ଗୋପସାଗର ଉପକୂଳର ପ୍ରତ୍ୟକ୍ଷ ସାଟେଲାଇଟ୍ ଫଟୋଚିତ୍ର।',
     descriptionEn: 'Sacred abode of Lord Jagannath on the Bay of Bengal coastline, featuring the ancient Neelachakra and Bada Danda.',
-    facts: ['Latitude: 19.8049° N', 'Longitude: 85.8179° E', 'Elevation: 9 m', 'Direct Google Satellite HD Aerial Photography']
+    facts: ['Latitude: 19.8049° N', 'Longitude: 85.8179° E', 'Elevation: 9 m', 'High-Res Satellite HD Aerial Imagery']
   },
   {
     id: 'konark',
@@ -506,7 +497,7 @@ export const GEO_LOD_LABELS: GeoLODLabel[] = [
   { id: 'western_ghats', body: 'Earth', nameOr: 'ପଶ୍ଚିମ ଘାଟ', nameEn: 'Western Ghats', lat: 14.0, lon: 74.5, tier: 2, type: 'mountain' },
 
   // --- EARTH TIER 3: MICRO-LOCATIONS, CITIES & TEMPLES (Micro View: distance <= 5.5) ---
-  { id: 'lbl_puri', body: 'Earth', nameOr: 'ଶ୍ରୀକ୍ଷେତ୍ର ପୁରୀ', nameEn: 'Puri Jagannath (+9m)', lat: 19.8135, lon: 85.8312, tier: 3, type: 'temple', badge: 'Vedic' },
+  { id: 'lbl_puri', body: 'Earth', nameOr: 'ଶ୍ରୀକ୍ଷେତ୍ର ପୁରୀ', nameEn: 'Puri Jagannath (+9m)', lat: 19.8049, lon: 85.8179, tier: 3, type: 'temple', badge: 'Vedic' },
   { id: 'lbl_konark', body: 'Earth', nameOr: 'କୋଣାର୍କ ସୂର୍ଯ୍ୟ ମନ୍ଦିର', nameEn: 'Konark Sun Temple', lat: 19.8876, lon: 86.0945, tier: 3, type: 'temple', badge: 'UNESCO' },
   { id: 'lbl_bbsr', body: 'Earth', nameOr: 'ଭୁବନେଶ୍ୱର ଲିଙ୍ଗରାଜ', nameEn: 'Bhubaneswar Lingaraj', lat: 20.2382, lon: 85.8336, tier: 3, type: 'temple', badge: 'Ekamra' },
   { id: 'lbl_cuttack', body: 'Earth', nameOr: 'କଟକ ବାରବାଟୀ ଦୁର୍ଗ', nameEn: 'Cuttack Barabati', lat: 20.4855, lon: 85.8677, tier: 3, type: 'city', badge: 'Historic' },
@@ -625,6 +616,7 @@ export const ATMOSPHERE_LAYERS = [
 
 export const PLANET_PHYSICAL_DATA: Record<string, {
   nameOr: string;
+  nameHi: string;
   nameEn: string;
   diameter: string;
   mass: string;
@@ -638,6 +630,7 @@ export const PLANET_PHYSICAL_DATA: Record<string, {
 }> = {
   Earth: {
     nameOr: 'ପୃଥିବୀ (Earth)',
+    nameHi: 'पृथ्वी',
     nameEn: 'Earth (Terra)',
     diameter: '12,756.2 km (Equatorial) / 12,713.6 km (Polar)',
     mass: '5.972 × 10²⁴ kg',
@@ -651,6 +644,7 @@ export const PLANET_PHYSICAL_DATA: Record<string, {
   },
   Moon: {
     nameOr: 'ଚନ୍ଦ୍ର (Moon)',
+    nameHi: 'चन्द्रमा',
     nameEn: 'Moon (Luna)',
     diameter: '3,474.8 km (0.272 Earths)',
     mass: '7.342 × 10²² kg (0.0123 Earths)',
@@ -664,6 +658,7 @@ export const PLANET_PHYSICAL_DATA: Record<string, {
   },
   Mars: {
     nameOr: 'ମଙ୍ଗଳ (Mars)',
+    nameHi: 'मंगल ग्रह',
     nameEn: 'Mars (The Red Planet)',
     diameter: '6,779.0 km (0.532 Earths)',
     mass: '6.417 × 10²³ kg (0.107 Earths)',
@@ -677,6 +672,7 @@ export const PLANET_PHYSICAL_DATA: Record<string, {
   },
   Jupiter: {
     nameOr: 'ବୃହସ୍ପତି (Jupiter)',
+    nameHi: 'बृहस्पति (गुरु)',
     nameEn: 'Jupiter (King of Planets)',
     diameter: '139,820 km (10.97 Earths / Jovian Giant)',
     mass: '1.898 × 10²⁷ kg (317.8 Earths / 2.5× All Planets Combined)',
@@ -690,6 +686,7 @@ export const PLANET_PHYSICAL_DATA: Record<string, {
   },
   Saturn: {
     nameOr: 'ଶନି (Saturn)',
+    nameHi: 'शनि ग्रह',
     nameEn: 'Saturn (Ringed Wonder)',
     diameter: '116,460 km (9.14 Earths, rings span 282,000 km)',
     mass: '5.683 × 10²⁶ kg (95.16 Earths)',
@@ -703,6 +700,7 @@ export const PLANET_PHYSICAL_DATA: Record<string, {
   },
   Sun: {
     nameOr: 'ସୂର୍ଯ୍ୟ (Sun)',
+    nameHi: 'सूर्य (तारा)',
     nameEn: 'The Sun (Sol)',
     diameter: '1,392,700 km (109.3 Earths)',
     mass: '1.989 × 10³⁰ kg (333,000 Earths / 99.86% Solar System)',
@@ -718,10 +716,12 @@ export const PLANET_PHYSICAL_DATA: Record<string, {
 
 export const GoogleEarthGlobeExplorer: React.FC = () => {
   const mountRef = useRef<HTMLDivElement>(null);
-  const { language } = useI18n();
+  const { language, formatNumber } = useI18n();
+  const tr = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
-  // Primary Explorer Mode: 'google_earth' is the 100% authentic interactive satellite GIS map
-  const [displayMode, setDisplayMode] = useState<'google_earth' | '3d_globe' | 'interior' | 'atmosphere'>('google_earth');
+  // Primary Explorer Mode: '3d_globe' uses offline Three.js NASA-textured planetary globe
+  const [displayMode, setDisplayMode] = useState<'3d_globe' | 'interior' | 'atmosphere'>('3d_globe');
   const [activeBody, setActiveBody] = useState<'Earth' | 'Moon' | 'Mars' | 'Sun' | 'Jupiter' | 'Saturn'>('Earth');
   const [currentLandmark, setCurrentLandmark] = useState<LandmarkPoint>(REAL_LANDMARKS[0]);
   const [selectedHotspot, setSelectedHotspot] = useState<LandmarkPoint | null>(null);
@@ -730,50 +730,40 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
   const [showLabels, setShowLabels] = useState<boolean>(true);
   const [currentLODTier, setCurrentLODTier] = useState<1 | 2 | 3>(2);
 
-  // Label Canvas Overlay Reference for 2D Progressive Labels on 3D Globe
+  // Refs synced cleanly so interactive UI toggles do NOT destroy/recreate the WebGL context
+  const isRotatingRef = useRef(isRotating);
+  isRotatingRef.current = isRotating;
+  const showGridRef = useRef(showGrid);
+  showGridRef.current = showGrid;
+  const showLabelsRef = useRef(showLabels);
+  showLabelsRef.current = showLabels;
+  const languageRef = useRef(language);
+  languageRef.current = language;
+  const currentLandmarkRef = useRef(currentLandmark);
+  currentLandmarkRef.current = currentLandmark;
+  const selectedHotspotRef = useRef(selectedHotspot);
+  selectedHotspotRef.current = selectedHotspot;
+
+  // Label Canvas Overlay & 3D Route Group References
   const labelCanvasRef = useRef<HTMLCanvasElement>(null);
+  const threeRouteGroupRef = useRef<THREE.Group | null>(null);
+  const threeVehicleMeshRef = useRef<THREE.Mesh | null>(null);
 
-  // Native Leaflet Real Satellite Map States
-  const [L, setL] = useState<typeof LeafletNS | null>(null);
-  const mapContainerRef = useRef<HTMLDivElement>(null);
-  const leafletMapRef = useRef<LeafletNS.Map | null>(null);
-  const tileLayerRef = useRef<LeafletNS.TileLayer | null>(null);
-  const markersLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
-  const routeLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
-
-  // 100% Real Pilgrimage GPS Route & In-App Navigation States
+  // 100% Offline Haversine Route & GPS Compass Navigator States
   const [showRouteNavigator, setShowRouteNavigator] = useState<boolean>(false);
   const [activeRoute, setActiveRoute] = useState<RouteResult | null>(null);
+  const activeRouteRef = useRef<RouteResult | null>(null);
+  activeRouteRef.current = activeRoute;
   const [isNavigating, setIsNavigating] = useState<boolean>(false);
   const [isSimulatedNavigation, setIsSimulatedNavigation] = useState<boolean>(false);
-  const vehicleMarkerRef = useRef<LeafletNS.Marker | null>(null);
 
-  // Interactive "Drop Pin on Map" Mode States
-  const [pickingMode, setPickingMode] = useState<'origin' | 'destination' | null>(null);
-  const pickingModeRef = useRef<'origin' | 'destination' | null>(null);
-  pickingModeRef.current = pickingMode;
-  const [pickedMapPoint, setPickedMapPoint] = useState<{ target: 'origin' | 'destination'; point: RoutePoint } | null>(null);
-
-  // Global Map Search Autocomplete States
+  // Offline Map Search Autocomplete States
   const [searchSuggestions, setSearchSuggestions] = useState<GeoSearchResult[]>([]);
   const [isSearchingSuggestions, setIsSearchingSuggestions] = useState<boolean>(false);
   const [showSearchDropdown, setShowSearchDropdown] = useState<boolean>(false);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      import('leaflet').then((mod) => {
-        setL((mod.default ? (mod.default as any) : mod) as typeof LeafletNS);
-      });
-    }
-  }, []);
-
-  const [mapCenter, setMapCenter] = useState<{ lat: number; lon: number }>({ lat: 19.8049, lon: 85.8179 });
-  const [currentMapZoom, setCurrentMapZoom] = useState<number>(18);
-  const [satelliteLayer, setSatelliteLayer] = useState<'h' | 's' | 'esri' | 'p' | 'm'>('h');
-  const [showPins, setShowPins] = useState<boolean>(true);
-  const [googleEarthCategory, setGoogleEarthCategory] = useState<'all' | 'odisha' | 'india' | 'world'>('odisha');
+  const [landmarkCategory, setLandmarkCategory] = useState<'all' | 'odisha' | 'india' | 'world'>('odisha');
   const [customSearchQuery, setCustomSearchQuery] = useState<string>('');
-  const [activeSearchLocation, setActiveSearchLocation] = useState<string>('Shree Jagannath Temple, Puri, Odisha');
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [searchFeedback, setSearchFeedback] = useState<string | null>(null);
 
@@ -808,7 +798,7 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
     updateLandmarksScrollStatus();
     const timer = setTimeout(updateLandmarksScrollStatus, 150);
     return () => clearTimeout(timer);
-  }, [googleEarthCategory]);
+  }, [landmarkCategory]);
 
   // Smooth scroll left/right by direction
   const handleScrollLandmarks = (direction: 'left' | 'right') => {
@@ -916,9 +906,24 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
     const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.85 });
     scene.add(new THREE.Points(starGeo, starMat));
 
-    // Directional Sunlight & Cosmic Ambient
+    // Directional Sunlight (real UTC solar declination) & Cosmic Ambient
     const sunLight = new THREE.DirectionalLight(0xffffff, 2.5);
-    sunLight.position.set(14, 5, 12);
+    const computeUtcSunPosition = (r = 20): THREE.Vector3 => {
+      const now = new Date();
+      const startOfYear = Date.UTC(now.getUTCFullYear(), 0, 0);
+      const dayOfYear = Math.floor((now.getTime() - startOfYear) / 86400000);
+      const declRad = -THREE.MathUtils.degToRad(23.44 * Math.cos((2 * Math.PI * (dayOfYear + 10)) / 365.25));
+      const utcHours = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
+      const subsolarLonDeg = (12 - utcHours) * 15;
+      const phi = Math.PI / 2 - declRad;
+      const theta = THREE.MathUtils.degToRad(subsolarLonDeg + 180);
+      return new THREE.Vector3(
+        -r * Math.sin(phi) * Math.cos(theta),
+        r * Math.cos(phi),
+        r * Math.sin(phi) * Math.sin(theta)
+      );
+    };
+    sunLight.position.copy(computeUtcSunPosition(20));
     scene.add(sunLight);
 
     const ambientLight = new THREE.AmbientLight(0x1a2638, 0.65);
@@ -1073,6 +1078,12 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
       pinGroup.add(pinMesh);
     });
 
+    // Offline 3D Geodesic Route Group on Globe
+    const threeRouteGroup = new THREE.Group();
+    globeGroup.add(threeRouteGroup);
+    threeRouteGroupRef.current = threeRouteGroup;
+    threeVehicleMeshRef.current = null;
+
     // Mouse / Touch Drag Controls
     let isDragging = false;
     let prevX = 0;
@@ -1197,19 +1208,27 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
     const animate = () => {
       animId = requestAnimationFrame(animate);
 
-      if (isRotating && !isDragging) {
+      if (isRotatingRef.current && !isDragging) {
         targetRotationY += 0.0018;
       }
 
       globeGroup.rotation.y = THREE.MathUtils.lerp(globeGroup.rotation.y, targetRotationY, 0.08);
       globeGroup.rotation.x = THREE.MathUtils.lerp(globeGroup.rotation.x, targetRotationX, 0.08);
 
+      if (activeBody === 'Earth' && !isRotatingRef.current) {
+        // Real UTC subsolar vector locked in Earth coordinates when inspected statically
+        const subsolarWorld = computeUtcSunPosition(20).applyEuler(globeGroup.rotation);
+        sunLight.position.copy(subsolarWorld);
+      } else {
+        sunLight.position.copy(computeUtcSunPosition(20));
+      }
+
       if (cloudMesh) {
         cloudMesh.rotation.y += 0.0003;
       }
 
       camera.position.z = THREE.MathUtils.lerp(camera.position.z, camDist, 0.08);
-      gridGroup.visible = showGrid;
+      gridGroup.visible = showGridRef.current;
 
       renderer.render(scene, camera);
 
@@ -1228,7 +1247,7 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
         labelCtx.clearRect(0, 0, labelCanvas.width, labelCanvas.height);
         labelCtx.scale(dpr, dpr);
 
-        if (showLabels) {
+        if (showLabelsRef.current) {
           const w = mount.clientWidth || 500;
           const h = mount.clientHeight || 580;
 
@@ -1236,11 +1255,13 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
           const occupiedAreas: { x1: number; y1: number; x2: number; y2: number }[] = [];
 
           // Sort labels so selected landmark and higher tiers render first
+          const activeSelId = currentLandmarkRef.current.id;
+          const activeHotspotId = selectedHotspotRef.current?.id;
           const sortedLabels = [...GEO_LOD_LABELS]
             .filter(lbl => lbl.body === activeBody && lbl.tier <= tier)
             .sort((a, b) => {
-              const aSel = a.id === currentLandmark.id || a.id === selectedHotspot?.id;
-              const bSel = b.id === currentLandmark.id || b.id === selectedHotspot?.id;
+              const aSel = a.id === activeSelId || a.id === activeHotspotId;
+              const bSel = b.id === activeSelId || b.id === activeHotspotId;
               if (aSel) return -1;
               if (bSel) return 1;
               return a.tier - b.tier;
@@ -1267,8 +1288,8 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
             const sx = (p.x * 0.5 + 0.5) * w;
             const sy = (-p.y * 0.5 + 0.5) * h;
 
-            const isSelected = currentLandmark.id === lbl.id || selectedHotspot?.id === lbl.id;
-            const displayName = language === 'or' ? lbl.nameOr : lbl.nameEn;
+            const isSelected = activeSelId === lbl.id || activeHotspotId === lbl.id;
+            const displayName = languageRef.current === 'or' ? lbl.nameOr : lbl.nameEn;
 
             let dotColor = '#38bdf8'; // cyan
             if (lbl.type === 'temple') dotColor = '#f59e0b'; // gold
@@ -1358,6 +1379,11 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
     };
     animate();
 
+    // Render initial active route if Earth is mounted while a route is active
+    if (activeRouteRef.current && activeBody === 'Earth') {
+      renderRouteOnThreeGlobe(threeRouteGroup, activeRouteRef.current);
+    }
+
     const handleResize = () => {
       updateCanvasSizes();
     };
@@ -1371,440 +1397,166 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
       mount.removeEventListener('wheel', onWheel);
       mount.removeEventListener('click', onCanvasClick);
       cancelAnimationFrame(animId);
+      threeRouteGroupRef.current = null;
+      threeVehicleMeshRef.current = null;
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        if (mesh.material) {
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((m: any) => {
+            if (m.map) m.map.dispose();
+            if (m.roughnessMap) m.roughnessMap.dispose();
+            m.dispose();
+          });
+        }
+      });
       if (mount.contains(renderer.domElement)) {
         mount.removeChild(renderer.domElement);
       }
       renderer.dispose();
     };
-  }, [displayMode, activeBody, showGrid, isRotating, showLabels, language]);
+  }, [displayMode, activeBody]);
 
-  // Tile config helper for Google Earth & Esri
-  const getTileLayerConfig = (layer: 'h' | 's' | 'esri' | 'p' | 'm') => {
-    switch (layer) {
-      case 'h':
-        return {
-          url: 'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-          options: {
-            subdomains: ['1', '2', '3'],
-            maxZoom: 21,
-            maxNativeZoom: 19,
-            keepBuffer: 12,
-            updateWhenIdle: false,
-            updateWhenZooming: true,
-            crossOrigin: true,
-            attribution: '© Google Earth Satellite Hybrid'
-          }
-        };
-      case 's':
-        return {
-          url: 'https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
-          options: {
-            subdomains: ['1', '2', '3'],
-            maxZoom: 21,
-            maxNativeZoom: 19,
-            keepBuffer: 12,
-            updateWhenIdle: false,
-            updateWhenZooming: true,
-            crossOrigin: true,
-            attribution: '© Google Pure Satellite'
-          }
-        };
-      case 'esri':
-        return {
-          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-          options: {
-            maxZoom: 21,
-            maxNativeZoom: 19,
-            keepBuffer: 12,
-            updateWhenIdle: false,
-            updateWhenZooming: true,
-            crossOrigin: true,
-            attribution: '© Esri, Maxar Earthstar Geographics'
-          }
-        };
-      case 'p':
-        return {
-          url: 'https://mt{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}',
-          options: {
-            subdomains: ['1', '2', '3'],
-            maxZoom: 20,
-            maxNativeZoom: 17,
-            keepBuffer: 12,
-            updateWhenIdle: false,
-            updateWhenZooming: true,
-            crossOrigin: true,
-            attribution: '© Google Terrain Relief'
-          }
-        };
-      case 'm':
-      default:
-        return {
-          url: 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
-          options: {
-            subdomains: ['1', '2', '3'],
-            maxZoom: 21,
-            maxNativeZoom: 19,
-            keepBuffer: 12,
-            updateWhenIdle: false,
-            updateWhenZooming: true,
-            crossOrigin: true,
-            attribution: '© Google Maps'
-          }
-        };
+  // Convert Lat/Lon to 3D Cartesian coordinates matching the Three.js planet sphere
+  const latLonToGlobeVec3 = (lat: number, lon: number, radius: number = 2.64): THREE.Vector3 => {
+    const phi = THREE.MathUtils.degToRad(90 - lat);
+    const theta = THREE.MathUtils.degToRad(lon + 180);
+    return new THREE.Vector3(
+      -radius * Math.sin(phi) * Math.cos(theta),
+      radius * Math.cos(phi),
+      radius * Math.sin(phi) * Math.sin(theta)
+    );
+  };
+
+  // Dispose children of a Three.js group cleanly
+  const clearThreeGroup = (group: THREE.Group) => {
+    while (group.children.length > 0) {
+      const child = group.children[0];
+      group.remove(child);
+      const anyChild = child as any;
+      if (anyChild.geometry) anyChild.geometry.dispose();
+      if (anyChild.material) {
+        const mats = Array.isArray(anyChild.material) ? anyChild.material : [anyChild.material];
+        mats.forEach((m: any) => m.dispose());
+      }
     }
   };
 
-  const attachTileRetryListener = (layer: LeafletNS.TileLayer) => {
-    layer.on('tileerror', (event: any) => {
-      const tile = event.tile as HTMLImageElement;
-      if (!tile) return;
-      const currentRetry = Number(tile.getAttribute('data-retry') || '0');
-      if (currentRetry < 3) {
-        tile.setAttribute('data-retry', String(currentRetry + 1));
-        const nextSub = ((currentRetry + 1) % 3) + 1;
-        setTimeout(() => {
-          tile.src = event.url.replace(/mt[0-3]\.google\.com/, `mt${nextSub}.google.com`);
-        }, 300 * (currentRetry + 1));
-      } else {
-        tile.style.display = 'none';
-      }
+  // Draw 3D geodesic arc + origin/destination orbs on the offline Three.js Earth globe
+  const renderRouteOnThreeGlobe = (group: THREE.Group, route: RouteResult | null) => {
+    clearThreeGroup(group);
+    threeVehicleMeshRef.current = null;
+    if (!route || !route.coordinates || route.coordinates.length < 2) return;
+
+    const coords = route.coordinates;
+    const pts: THREE.Vector3[] = coords.map((c, idx) => {
+      const t = coords.length > 1 ? idx / (coords.length - 1) : 0;
+      const lift = Math.sin(t * Math.PI) * Math.min(0.28, route.distanceKm > 500 ? 0.22 : 0.08);
+      return latLonToGlobeVec3(c[0], c[1], 2.645 + lift);
     });
+
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
+    group.add(new THREE.Line(lineGeo, lineMat));
+
+    const startGeo = new THREE.SphereGeometry(0.032, 16, 16);
+    const startMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+    const startOrb = new THREE.Mesh(startGeo, startMat);
+    startOrb.position.copy(latLonToGlobeVec3(coords[0][0], coords[0][1], 2.655));
+    group.add(startOrb);
+
+    const endGeo = new THREE.SphereGeometry(0.035, 16, 16);
+    const endMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+    const endOrb = new THREE.Mesh(endGeo, endMat);
+    const last = coords[coords.length - 1];
+    endOrb.position.copy(latLonToGlobeVec3(last[0], last[1], 2.655));
+    group.add(endOrb);
   };
 
-  // Leaflet Interactive Real Satellite Map Setup
+  // Sync 3D geodesic route arc whenever activeRoute changes
   useEffect(() => {
-    if (displayMode !== 'google_earth' || !L) return;
-    const container = mapContainerRef.current;
-    if (!container) return;
-
-    if (leafletMapRef.current) {
-      leafletMapRef.current.invalidateSize();
+    if (!threeRouteGroupRef.current) return;
+    if (displayMode !== '3d_globe' || activeBody !== 'Earth') {
+      clearThreeGroup(threeRouteGroupRef.current);
+      threeVehicleMeshRef.current = null;
       return;
     }
-
-    const map = L.map(container, {
-      center: [currentLandmark.lat, currentLandmark.lon],
-      zoom: currentLandmark.zoom || 18,
-      maxZoom: 21,
-      minZoom: 2,
-      zoomControl: false,
-      attributionControl: false
-    });
-
-    const cfg = getTileLayerConfig(satelliteLayer);
-    const tileLayer = L.tileLayer(cfg.url, cfg.options).addTo(map);
-    attachTileRetryListener(tileLayer);
-    tileLayerRef.current = tileLayer;
-
-    const markersGroup = L.layerGroup().addTo(map);
-    markersLayerRef.current = markersGroup;
-
-    const routeGroup = L.layerGroup().addTo(map);
-    routeLayerRef.current = routeGroup;
-
-    map.on('move', () => {
-      const center = map.getCenter();
-      setMapCenter({ lat: Number(center.lat.toFixed(4)), lon: Number(center.lng.toFixed(4)) });
-      setCurrentMapZoom(map.getZoom());
-    });
-
-    map.on('click', async (e: any) => {
-      const mode = pickingModeRef.current;
-      if (!mode) return;
-
-      const clickLat = Number(e.latlng.lat.toFixed(5));
-      const clickLon = Number(e.latlng.lng.toFixed(5));
-
-      // Instant Visual Pin Badge on Map
-      if (routeLayerRef.current) {
-        const pinIcon = L.divIcon({
-          className: 'dropped-pin-badge',
-          html: `<div style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:${mode === 'origin' ? '#10b981' : '#f59e0b'};color:#000;font-size:16px;box-shadow:0 0 16px ${mode === 'origin' ? '#10b981' : '#f59e0b'};border:2px solid #ffffff;">${mode === 'origin' ? '🟢' : '🚩'}</div>`,
-          iconSize: [34, 34],
-          iconAnchor: [17, 17]
-        });
-        L.marker([clickLat, clickLon], { icon: pinIcon }).addTo(routeLayerRef.current);
-      }
-
-      const placeName = await reverseGeocodeCoord(clickLat, clickLon, language);
-
-      const point: RoutePoint = {
-        nameOr: placeName,
-        nameEn: placeName,
-        lat: clickLat,
-        lon: clickLon,
-        category: 'custom'
-      };
-
-      setPickedMapPoint({ target: mode, point });
-      setPickingMode(null);
-      setShowRouteNavigator(true);
-    });
-
-    leafletMapRef.current = map;
-
-    setTimeout(() => {
-      map.invalidateSize();
-    }, 150);
-
-    return () => {
-      map.remove();
-      leafletMapRef.current = null;
-      tileLayerRef.current = null;
-      markersLayerRef.current = null;
-      routeLayerRef.current = null;
-    };
-  }, [displayMode, L]);
-
-  // Handle Satellite Layer Change
-  useEffect(() => {
-    if (!leafletMapRef.current || !L) return;
-    if (tileLayerRef.current) {
-      leafletMapRef.current.removeLayer(tileLayerRef.current);
-    }
-    const cfg = getTileLayerConfig(satelliteLayer);
-    const newLayer = L.tileLayer(cfg.url, cfg.options).addTo(leafletMapRef.current);
-    attachTileRetryListener(newLayer);
-    tileLayerRef.current = newLayer;
-  }, [satelliteLayer, L]);
-
-  // Handle Markers on Map
-  useEffect(() => {
-    if (!leafletMapRef.current || !markersLayerRef.current || !L) return;
-    markersLayerRef.current.clearLayers();
-    if (!showPins) return;
-
-    const earthLandmarks = REAL_LANDMARKS.filter(l => !l.body || l.body === 'Earth');
-    earthLandmarks.forEach((l) => {
-      const isSelected = currentLandmark.id === l.id;
-      const dotColor = l.category === 'vedic' ? '#f59e0b' : l.category === 'scientific' ? '#06b6d4' : '#10b981';
-      const labelText = language === 'or' ? l.nameOr.split('(')[0].trim() : l.nameEn.split('(')[0].trim();
-
-      const customIcon = L.divIcon({
-        className: 'custom-map-pin',
-        html: `
-          <div style="position: relative; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); cursor: pointer;">
-            <div style="
-              display: flex;
-              align-items: center;
-              gap: 5px;
-              padding: 3px 8px;
-              border-radius: 9px;
-              font-size: 11px;
-              font-weight: 700;
-              white-space: nowrap;
-              background: ${isSelected ? 'rgba(245, 158, 11, 0.96)' : 'rgba(2, 6, 23, 0.90)'};
-              color: ${isSelected ? '#020617' : '#ffffff'};
-              border: 1.5px solid ${isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.3)'};
-              box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
-            ">
-              <span style="width: 7px; height: 7px; border-radius: 50%; background: ${dotColor}; display: inline-block;"></span>
-              <span>${labelText}</span>
-            </div>
-            <div style="
-              width: 6px;
-              height: 6px;
-              transform: rotate(45deg);
-              margin-top: -3px;
-              background: ${isSelected ? '#f59e0b' : '#020617'};
-              border-right: 1.5px solid ${isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.3)'};
-              border-bottom: 1.5px solid ${isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.3)'};
-            "></div>
-          </div>
-        `,
-        iconSize: [120, 36],
-        iconAnchor: [60, 36]
-      });
-
-      const marker = L.marker([l.lat, l.lon], { icon: customIcon }).addTo(markersLayerRef.current!);
-      marker.on('click', () => {
-        handleSelectLandmark(l);
-      });
-    });
-  }, [language, currentLandmark, displayMode, showPins, L]);
+    renderRouteOnThreeGlobe(threeRouteGroupRef.current, activeRoute);
+  }, [activeRoute, displayMode, activeBody]);
 
   const handleSelectLandmark = (l: LandmarkPoint) => {
     setCurrentLandmark(l);
     setSelectedHotspot(l);
-    setActiveSearchLocation(`${l.lat},${l.lon}`);
-    setMapCenter({ lat: l.lat, lon: l.lon });
-    setCurrentMapZoom(l.zoom);
-    if (leafletMapRef.current) {
-      leafletMapRef.current.flyTo([l.lat, l.lon], l.zoom, {
-        duration: 1.8,
-        easeLinearity: 0.25
-      });
-    }
-    if (controlsRef.current) {
+    const targetBody = l.body || 'Earth';
+    if (targetBody !== activeBody) {
+      setActiveBody(targetBody);
+      setTimeout(() => controlsRef.current?.flyTo(l.lat, l.lon), 80);
+    } else if (controlsRef.current) {
       controlsRef.current.flyTo(l.lat, l.lon);
     }
   };
 
   const handleRouteCalculated = (route: RouteResult) => {
     setActiveRoute(route);
-    if (!leafletMapRef.current || !routeLayerRef.current || !L) return;
-
-    routeLayerRef.current.clearLayers();
-
-    if (route.coordinates && route.coordinates.length > 1) {
-      // 1. Draw Alternate Route if available (Grey dashed line)
-      if (route.alternateCoordinates && route.alternateCoordinates.length > 1) {
-        const altPolyline = L.polyline(route.alternateCoordinates, {
-          color: '#64748b',
-          weight: 4,
-          opacity: 0.65,
-          dashArray: '6, 8',
-          lineCap: 'round'
-        });
-        routeLayerRef.current.addLayer(altPolyline);
-      }
-
-      // 2. Glowing outer border polyline
-      const glowPolyline = L.polyline(route.coordinates, {
-        color: '#0284c7',
-        weight: 8,
-        opacity: 0.65,
-        lineCap: 'round',
-        lineJoin: 'round'
-      });
-      routeLayerRef.current.addLayer(glowPolyline);
-
-      // 3. High-contrast inner neon polyline
-      const neonPolyline = L.polyline(route.coordinates, {
-        color: '#38bdf8',
-        weight: 4,
-        opacity: 0.95,
-        lineCap: 'round',
-        lineJoin: 'round'
-      });
-      routeLayerRef.current.addLayer(neonPolyline);
-
-      // 4. Start Pin with Google Maps-Style pulsating "START ▶️" badge
-      const startCoord = route.coordinates[0];
-      const startIcon = L.divIcon({
-        className: 'route-start-pin',
-        html: `
-          <div style="display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); cursor: pointer;">
-            <div style="display: flex; align-items: center; gap: 5px; background: #052e16; color: #4ade80; border: 2px solid #22c55e; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 900; box-shadow: 0 4px 16px rgba(34, 197, 94, 0.6); white-space: nowrap;">
-              <span style="background: #22c55e; color: #052e16; padding: 1.5px 6px; border-radius: 10px; font-size: 10px; font-weight: 900;">▶ START</span>
-              <span>${language === 'or' ? 'ଆରମ୍ଭ' : language === 'hi' ? 'प्रारंभ' : 'Start'}</span>
-            </div>
-            <div style="width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid #22c55e; margin-top: -1px;"></div>
-          </div>
-        `,
-        iconSize: [120, 42],
-        iconAnchor: [60, 42]
-      });
-      const startMarker = L.marker(startCoord, { icon: startIcon });
-      startMarker.on('click', () => {
-        handleStartLiveNavigation(route, false);
-      });
-      routeLayerRef.current.addLayer(startMarker);
-
-      // 5. Destination Pin (Destination: Saffron Flag Badge)
-      const endCoord = route.coordinates[route.coordinates.length - 1];
-      const endIcon = L.divIcon({
-        className: 'route-end-pin',
-        html: `
-          <div style="display: flex; align-items: center; gap: 4px; transform: translate(-50%, -100%); background: #451a03; color: #fbbf24; border: 1.5px solid #f59e0b; padding: 3px 8px; border-radius: 10px; font-size: 11px; font-weight: 800; box-shadow: 0 4px 12px rgba(0,0,0,0.6); white-space: nowrap;">
-            <span>🚩</span>
-            <span>${language === 'or' ? 'ଗନ୍ତବ୍ୟ' : language === 'hi' ? 'गंतव्य' : 'Destination'}</span>
-          </div>
-        `,
-        iconSize: [120, 28],
-        iconAnchor: [60, 28]
-      });
-      const endMarker = L.marker(endCoord, { icon: endIcon });
-      routeLayerRef.current.addLayer(endMarker);
-
-      // 6. Fit bounds with smooth padding
-      leafletMapRef.current.fitBounds(neonPolyline.getBounds(), {
-        padding: [70, 70],
-        maxZoom: 16
-      });
+    if (activeBody !== 'Earth') {
+      setActiveBody('Earth');
+    }
+    if (route.coordinates && route.coordinates.length > 0) {
+      const midIdx = Math.floor(route.coordinates.length / 2);
+      const focusPt = route.coordinates[midIdx] || route.coordinates[0];
+      controlsRef.current?.flyTo(focusPt[0], focusPt[1]);
     }
   };
 
-  // Launch In-App Live Turn-by-Turn GPS or Simulated Navigation
+  // Launch Offline GPS Compass & Route Preview over the 3D Earth Globe
   const handleStartLiveNavigation = (route: RouteResult, isSimulated: boolean) => {
     setActiveRoute(route);
     setIsSimulatedNavigation(isSimulated);
     setIsNavigating(true);
     setShowRouteNavigator(false);
+    if (activeBody !== 'Earth') setActiveBody('Earth');
 
-    if (!leafletMapRef.current || !L) return;
-
-    setTimeout(() => {
-      leafletMapRef.current?.invalidateSize();
-    }, 250);
-
-    // Zoom and center on vehicle start position at street level (Zoom 17x)
     const startCoord = route.coordinates[0];
     if (startCoord) {
-      leafletMapRef.current.flyTo([startCoord[0], startCoord[1]], 17, {
-        duration: 1.6,
-        easeLinearity: 0.25
-      });
+      setTimeout(() => controlsRef.current?.flyTo(startCoord[0], startCoord[1]), 80);
     }
   };
 
-  // Update Dynamic Driver Marker and Camera Follow-Me
+  // Update Moving Marker on the Three.js 3D Globe
   const handleVehiclePositionUpdate = (pos: { lat: number; lon: number; heading: number }) => {
-    if (!leafletMapRef.current || !routeLayerRef.current || !L) return;
+    const group = threeRouteGroupRef.current;
+    if (!group || activeBody !== 'Earth') return;
 
-    if (!vehicleMarkerRef.current) {
-      const vehicleIcon = L.divIcon({
-        className: 'live-vehicle-marker',
-        html: `
-          <div id="vehicle-cursor-wrapper" style="transform: rotate(${pos.heading}deg); transform-origin: center; transition: transform 0.2s linear;">
-            <div style="position: relative; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center;">
-              <!-- Navigation Directional Radar Cone Beam -->
-              <div style="position: absolute; top: -14px; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 24px solid rgba(56, 189, 248, 0.45); filter: blur(1px);"></div>
-              <!-- Pulsing GPS Radar Ring -->
-              <div style="position: absolute; width: 36px; height: 36px; border-radius: 50%; background: rgba(56, 189, 248, 0.25); animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
-              <!-- Driver Core Blue Orb -->
-              <div style="width: 22px; height: 22px; border-radius: 50%; background: #0284c7; border: 3.5px solid #ffffff; box-shadow: 0 0 16px #38bdf8; display: flex; align-items: center; justify-content: center; z-index: 2;">
-                <div style="width: 6px; height: 6px; border-radius: 50%; background: #ffffff;"></div>
-              </div>
-            </div>
-          </div>
-        `,
-        iconSize: [48, 48],
-        iconAnchor: [24, 24]
-      });
-      const marker = L.marker([pos.lat, pos.lon], { icon: vehicleIcon, zIndexOffset: 1000 }).addTo(routeLayerRef.current);
-      vehicleMarkerRef.current = marker;
+    const vec = latLonToGlobeVec3(pos.lat, pos.lon, 2.67);
+    if (!threeVehicleMeshRef.current) {
+      const orbGeo = new THREE.SphereGeometry(0.042, 16, 16);
+      const orbMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const orbMesh = new THREE.Mesh(orbGeo, orbMat);
+      orbMesh.position.copy(vec);
+      group.add(orbMesh);
+      threeVehicleMeshRef.current = orbMesh;
     } else {
-      vehicleMarkerRef.current.setLatLng([pos.lat, pos.lon]);
-      const el = document.getElementById('vehicle-cursor-wrapper');
-      if (el) {
-        el.style.transform = `rotate(${pos.heading}deg)`;
-      }
+      threeVehicleMeshRef.current.position.copy(vec);
     }
-
-    // Follow vehicle smoothly
-    leafletMapRef.current.panTo([pos.lat, pos.lon], { animate: true, duration: 0.35 });
   };
 
-  // Close Live Navigation Cockpit and Restore Map Overview
+  // Close Offline GPS Compass Cockpit and Restore Overview
   const handleCloseLiveNavigation = () => {
     setIsNavigating(false);
-    if (vehicleMarkerRef.current && routeLayerRef.current) {
-      routeLayerRef.current.removeLayer(vehicleMarkerRef.current);
-      vehicleMarkerRef.current = null;
+    if (threeVehicleMeshRef.current && threeRouteGroupRef.current) {
+      threeRouteGroupRef.current.remove(threeVehicleMeshRef.current);
+      threeVehicleMeshRef.current.geometry.dispose();
+      (threeVehicleMeshRef.current.material as THREE.Material).dispose();
+      threeVehicleMeshRef.current = null;
     }
-
-    setTimeout(() => {
-      leafletMapRef.current?.invalidateSize();
-    }, 250);
-
-    if (activeRoute && leafletMapRef.current && L && activeRoute.coordinates.length > 1) {
-      const poly = L.polyline(activeRoute.coordinates);
-      leafletMapRef.current.fitBounds(poly.getBounds(), { padding: [70, 70] });
+    if (activeRoute && activeRoute.coordinates.length > 0) {
+      const mid = activeRoute.coordinates[Math.floor(activeRoute.coordinates.length / 2)];
+      controlsRef.current?.flyTo(mid[0], mid[1]);
     }
   };
 
-  // Debounced search autocomplete for global search
+  // Debounced offline search autocomplete
   useEffect(() => {
     const timer = setTimeout(async () => {
       if (customSearchQuery && customSearchQuery.length >= 2) {
@@ -1817,31 +1569,31 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
         setSearchSuggestions([]);
         setShowSearchDropdown(false);
       }
-    }, 320);
+    }, 180);
     return () => clearTimeout(timer);
   }, [customSearchQuery, language]);
 
-  const handleSelectSearchResult = async (item: GeoSearchResult) => {
-    const telemetry = await fetchLocationTelemetry(item.lat, item.lon);
-    const elev = telemetry?.elevationM || 0;
+  const handleSelectSearchResult = (item: GeoSearchResult) => {
     const newPoint: LandmarkPoint = {
       id: item.id,
+      body: 'Earth',
       nameOr: item.name,
       nameEn: item.name,
       lat: item.lat,
       lon: item.lon,
       zoom: 17,
-      elevationM: elev,
-      category: 'geographic',
-      descriptionOr: `ସନ୍ଧାନ ଠିକଣା: ${item.fullName}${telemetry ? ` | ତାପମାତ୍ରା: ${telemetry.temperatureC}°C, ${telemetry.conditionOr}` : ''}`,
-      descriptionEn: `Live Geocoded Search Result: ${item.fullName}${telemetry ? ` | Temp: ${telemetry.temperatureC}°C, ${telemetry.conditionEn}` : ''}`,
+      elevationM: 0,
+      category: item.category === 'temple' ? 'vedic' : 'geographic',
+      descriptionOr: `ଅଫ୍‌ଲାଇନ୍ ସ୍ଥାନ ତଥ୍ୟ: ${item.fullName}`,
+      descriptionEn: `Offline Geographic Entry: ${item.fullName}`,
       facts: [
         `Lat: ${item.lat.toFixed(4)}° N`,
         `Lon: ${item.lon.toFixed(4)}° E`,
-        `Elevation: ${elev > 0 ? `+${elev}m` : `${elev}m`}`,
-        telemetry ? `Weather: ${telemetry.temperatureC}°C ${telemetry.icon}` : '100% Real Satellite Imagery'
+        item.address?.state ? `State: ${item.address.state}` : 'Verified Offline DB',
+        '100% Offline 3D Globe'
       ]
     };
+    setActiveBody('Earth');
     handleSelectLandmark(newPoint);
     setShowSearchDropdown(false);
     setCustomSearchQuery(item.name);
@@ -1868,23 +1620,18 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
       return;
     }
 
-    // 2. Dual-Engine Real Live Geocoding for ANY place on Earth
+    // 2. Search offline India / Odisha / World catalog
     try {
       const results = await searchGlobalLocations(query, language);
       if (results && results.length > 0) {
-        const item = results[0];
-        await handleSelectSearchResult(item);
+        handleSelectSearchResult(results[0]);
       } else {
-        setSearchFeedback(language === 'or' ? 'ସ୍ଥାନ ମିଳିଲା ନାହିଁ। ଦୟାକରି ସଠିକ୍ ନାମ ଲେଖନ୍ତୁ।' : 'Place not found. Please verify spelling.');
+        setSearchFeedback(tr('ଅଫ୍‌ଲାଇନ୍ ତାଲିକାରେ ସ୍ଥାନ ମିଳିଲା ନାହିଁ।', 'ऑफ़लाइन सूची में स्थान नहीं मिला।', 'Place not found in offline database.'));
       }
-    } catch {
-      setSearchFeedback(language === 'or' ? 'ସନ୍ଧାନ ସମୟରେ ତ୍ରୁଟି ହେଲା।' : 'Network error during search.');
     } finally {
       setIsSearching(false);
     }
   };
-
-  const officialGoogleEarthWebUrl = `https://earth.google.com/web/@${currentLandmark.lat},${currentLandmark.lon},${currentLandmark.elevationM + 250}a,1200d,35y,0h,45t,0r`;
 
   // Active body physical specs
   const activeSpecs = PLANET_PHYSICAL_DATA[activeBody] || PLANET_PHYSICAL_DATA.Earth;
@@ -1896,34 +1643,27 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold border border-cyan-500/30">
-              <Satellite className="w-4 h-4 text-cyan-400 animate-pulse" />
+              <Globe2 className="w-4 h-4 text-cyan-400 animate-pulse" />
             </div>
             <h2 className="text-lg sm:text-xl font-bold bg-gradient-to-r from-cyan-300 via-cosmic-gold to-yellow-200 bg-clip-text text-transparent font-serif">
-              {language === 'or' ? '୧୦୦% ପ୍ରକୃତ ଗୁଗୁଲ୍ ଆର୍ଥ୍ ଓ ସାଟେଲାଇଟ୍ ଏକ୍ସପ୍ଲୋରର୍' : '100% Real Google Earth Satellite & Geographic Explorer'}
+              {tr(
+                '୩D ଗ୍ଲୋବ୍ ଏକ୍ସପ୍ଲୋରର୍ ଓ ମହାଜାଗତିକ ଭୂଗୋଳ',
+                '3D ग्लोब एक्सप्लोरर व ग्रहीय भूगोल',
+                '3D Globe Explorer & Planetary Geography'
+              )}
             </h2>
           </div>
           <p className="text-xs text-slate-300">
-            {language === 'or'
-              ? 'ପ୍ରତ୍ୟକ୍ଷ ଗୁଗୁଲ୍ ଆର୍ଥ୍ ସାଟେଲାଇଟ୍ ଫଟୋଚିତ୍ର (ପୁରୀ ଶ୍ରୀମନ୍ଦିର, କୋଣାର୍କ, ଉଜ୍ଜୟିନୀ, ଏଭରେଷ୍ଟ), ପ୍ରକୃତ ଭୌଗୋଳିକ ଡାଟା ଓ ୩D ବିଜ୍ଞାନ'
-              : 'Direct Google Earth Orbital Satellite Imagery (Puri Jagannath, Konark, Ujjain, Everest), Real Geographic Telemetry & 3D Science'}
+            {tr(
+              '୧୦୦% ଅଫ୍‌ଲାଇନ୍ Three.js ୩D ପୃଥିବୀ ଗୋଲକ (NASA ପବ୍ଲିକ୍ ଡୋମେନ୍ ଟେକ୍ସଚର୍), ଓଡ଼ିଶା-ଭାରତ ତୀର୍ଥସ୍ଥଳ ଓ ଅଫ୍‌ଲାଇନ୍ ଦୂରତା-ଦିଗ ନେଭିଗେଟର୍',
+              '100% ऑफ़लाइन Three.js 3D पृथ्वी ग्लोब (NASA पब्लिक डोमेन टेक्सचर), तीर्थ स्थल व ऑफ़लाइन दूरी-दिशा नेविगेटर',
+              '100% Offline Three.js 3D Planetary Globe (NASA Public Domain Textures), Sacred Landmarks & Offline Route Navigator'
+            )}
           </p>
         </div>
 
-        {/* 4 Primary Navigation View Modes */}
+        {/* 3 Offline Explorer View Modes */}
         <div className="flex flex-wrap items-center gap-2 bg-cosmic-900/90 border border-slate-800 p-1.5 rounded-2xl">
-          <button
-            type="button"
-            onClick={() => setDisplayMode('google_earth')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
-              displayMode === 'google_earth'
-                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-white shadow-lg shadow-cyan-500/30'
-                : 'bg-cosmic-950/70 text-slate-300 border-slate-800 hover:text-white hover:border-slate-700'
-            }`}
-          >
-            <Satellite className="w-3.5 h-3.5" />
-            <span>{language === 'or' ? '🛰️ ଅସଲି ଗୁଗୁଲ୍ ଆର୍ଥ୍' : '🛰️ Real Google Earth'}</span>
-          </button>
-
           <button
             type="button"
             onClick={() => setDisplayMode('3d_globe')}
@@ -1934,7 +1674,7 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
             }`}
           >
             <Globe2 className="w-3.5 h-3.5" />
-            <span>{language === 'or' ? '🌐 ୩D ମହାଜାଗତିକ ଗୋଲକ' : '🌐 3D NASA Globe'}</span>
+            <span>{tr('🌐 ୩D ଗ୍ଲୋବ୍ ଏକ୍ସପ୍ଲୋରର୍', '🌐 3D ग्लोब एक्सप्लोरर', '🌐 3D Globe Explorer')}</span>
           </button>
 
           <button
@@ -1947,7 +1687,7 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
             }`}
           >
             <Flame className="w-3.5 h-3.5" />
-            <span>{language === 'or' ? '🏛️ ଭୂଗର୍ଭ ସ୍ତର' : '🏛️ Earth Interior'}</span>
+            <span>{tr('🏛️ ଭୂଗର୍ଭ ସ୍ତର', '🏛️ भूगर्भ स्तर', '🏛️ Earth Interior')}</span>
           </button>
 
           <button
@@ -1960,18 +1700,18 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
             }`}
           >
             <Compass className="w-3.5 h-3.5" />
-            <span>{language === 'or' ? '☁️ ବାୟୁମଣ୍ଡଳ' : '☁️ Atmosphere'}</span>
+            <span>{tr('☁️ ବାୟୁମଣ୍ଡଳ', '☁️ वायुमंडल', '☁️ Atmosphere')}</span>
           </button>
         </div>
       </div>
 
-      {/* VIEW MODE 1: 100% REAL GOOGLE EARTH SATELLITE LIVE STREAM */}
-      {displayMode === 'google_earth' && (
+      {/* VIEW MODE 1: 100% OFFLINE 3D GLOBE EXPLORER & PILGRIMAGE NAVIGATOR */}
+      {displayMode === '3d_globe' && (
         <div className="space-y-4 animate-in fade-in duration-300">
-          {/* Real Google Earth Controls Toolbar */}
-          <div className="bg-cosmic-950/90 border border-cosmic-gold/30 p-4 rounded-3xl backdrop-blur-xl shadow-xl space-y-3">
+          {/* Search & Pilgrimage Route Toolbar */}
+          <div className="bg-cosmic-950/90 border border-cosmic-gold/30 p-3.5 sm:p-4 rounded-3xl backdrop-blur-xl shadow-xl space-y-3">
             <div className="flex flex-col md:flex-row items-center justify-between gap-3">
-              {/* Custom Search Form: Search ANY place on Earth */}
+              {/* Offline Place Search Form */}
               <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 w-full md:w-auto flex-1 max-w-lg">
                 <div className="relative w-full">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1982,18 +1722,18 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
                     onFocus={() => {
                       if (searchSuggestions.length > 0) setShowSearchDropdown(true);
                     }}
-                    placeholder={
-                      language === 'or'
-                        ? 'ପୃଥିବୀର ଯେକୌଣସି ସହର, ମନ୍ଦିର ବା ସ୍ଥାନ ଖୋଜନ୍ତୁ (ଯଥା: Puri, Konark, Bhubaneswar, Kedarnath, New York)...'
-                        : 'Search any city, temple, or landmark on Earth (e.g. Puri, Konark, Mount Everest, Paris)...'
-                    }
+                    placeholder={tr(
+                      'ଓଡ଼ିଶା, ଭାରତ ବା ବିଶ୍ୱର ସହର-ମନ୍ଦିର ଖୋଜନ୍ତୁ (ଯଥା: Puri, Konark, Kedarnath)...',
+                      'ओडिशा, भारत या विश्व का शहर-मंदिर खोजें (जैसे: Puri, Konark, Kedarnath)...',
+                      'Search offline Odisha, India & world places (e.g. Puri, Konark, Mount Everest)...'
+                    )}
                     className="w-full pl-9 pr-8 py-2 bg-cosmic-900 border border-slate-700 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
                   />
                   {isSearchingSuggestions && (
                     <Loader2 className="w-3.5 h-3.5 text-cyan-400 absolute right-3 top-1/2 -translate-y-1/2 animate-spin" />
                   )}
 
-                  {/* Live Search Autocomplete Dropdown */}
+                  {/* Offline Search Autocomplete Dropdown */}
                   {showSearchDropdown && searchSuggestions.length > 0 && (
                     <div className="absolute top-full left-0 right-0 mt-1 bg-cosmic-950 border border-cyan-500/50 rounded-2xl shadow-2xl z-[1050] max-h-56 overflow-y-auto no-scrollbar backdrop-blur-2xl divide-y divide-slate-800">
                       {searchSuggestions.map((item) => (
@@ -2019,144 +1759,70 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
                   className="px-4 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 text-white rounded-xl text-xs font-bold cursor-pointer hover:shadow-lg shadow-cyan-500/25 whitespace-nowrap flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {isSearching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                  <span>{language === 'or' ? 'ଖୋଜନ୍ତୁ' : 'Search'}</span>
+                  <span>{tr('ଖୋଜନ୍ତୁ', 'खोजें', 'Search')}</span>
                 </button>
               </form>
 
-              {/* Layer Style Switchers */}
+              {/* Route & GPS Navigator Toggle Button */}
               <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-                <div className="flex items-center bg-cosmic-900 border border-slate-800 p-1 rounded-xl text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setSatelliteLayer('h')}
-                    className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                      satelliteLayer === 'h' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-white'
-                    }`}
-                    title="Google Satellite Hybrid (Satellite with high-res place and street names)"
-                  >
-                    {language === 'or' ? '🗺️ ହାଇବ୍ରିଡ୍' : '🗺️ Hybrid'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSatelliteLayer('s')}
-                    className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                      satelliteLayer === 's' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-white'
-                    }`}
-                    title="Google Pure Satellite (No labels)"
-                  >
-                    {language === 'or' ? '🛰️ ସାଟେଲାଇଟ୍' : '🛰️ Satellite'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSatelliteLayer('esri')}
-                    className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                      satelliteLayer === 'esri' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-white'
-                    }`}
-                    title="Esri Maxar 30cm Resolution (Professional GIS Satellite)"
-                  >
-                    {language === 'or' ? '📷 Esri 30cm' : '📷 Esri 30cm'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSatelliteLayer('p')}
-                    className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                      satelliteLayer === 'p' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-white'
-                    }`}
-                    title="Google Terrain Relief"
-                  >
-                    {language === 'or' ? '⛰️ ଭୂଭାଗ' : '⛰️ Terrain'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSatelliteLayer('m')}
-                    className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                      satelliteLayer === 'm' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-white'
-                    }`}
-                    title="Google Roadmap Streets"
-                  >
-                    {language === 'or' ? '🛣️ ରାସ୍ତା' : '🛣️ Streets'}
-                  </button>
-                </div>
-
-                {/* Pins Toggle */}
                 <button
                   type="button"
-                  onClick={() => setShowPins(!showPins)}
-                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                    showPins ? 'bg-amber-500/20 text-amber-300 border-amber-500/50' : 'bg-cosmic-900 text-slate-400 border-slate-800'
-                  }`}
-                  title="Toggle Landmark Pins"
-                >
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>{showPins ? (language === 'or' ? 'ପିନ୍: ON' : 'Pins: ON') : (language === 'or' ? 'ପିନ୍: OFF' : 'Pins: OFF')}</span>
-                </button>
-
-                {/* 100% Real Pilgrimage Route & Navigation Toggle Button */}
-                <button
-                  type="button"
-                  onClick={() => setShowRouteNavigator(!showRouteNavigator)}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-md ${
+                  onClick={() => {
+                    if (activeBody !== 'Earth') setActiveBody('Earth');
+                    setShowRouteNavigator(!showRouteNavigator);
+                  }}
+                  className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-md ${
                     showRouteNavigator
-                      ? 'bg-gradient-to-r from-blue-600 to-sky-500 text-white border-white shadow-sky-500/30 ring-2 ring-sky-300 scale-105'
+                      ? 'bg-gradient-to-r from-blue-600 to-sky-500 text-white border-white shadow-sky-500/30 ring-2 ring-sky-300'
                       : 'bg-cosmic-900 text-sky-300 border-sky-500/50 hover:bg-sky-950/60 hover:text-white'
                   }`}
-                  title="Pilgrimage Route Finder & 100% Real Live Google Navigation"
+                  title="Offline Distance & Direction Calculator + Google Maps Navigation"
                 >
                   <Navigation className="w-3.5 h-3.5 text-sky-400" />
-                  <span>{language === 'or' ? '🚗 ତୀର୍ଥଯାତ୍ରା ନେଭିଗେସନ୍' : '🚗 Route & GPS'}</span>
+                  <span>{tr('🚗 ତୀର୍ଥଯାତ୍ରା ଦୂରତା ଓ GPS', '🚗 तीर्थयात्रा दूरी व GPS', '🚗 Route & GPS')}</span>
                 </button>
-
-                {/* Official Google Earth 3D Web External Link */}
-                <a
-                  href={officialGoogleEarthWebUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-cosmic-950 font-bold text-xs rounded-xl flex items-center gap-1.5 shadow hover:shadow-emerald-500/25 transition-all"
-                >
-                  <span>Google Earth 3D</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
               </div>
             </div>
 
-            {/* Category Tabs & Quick Landmark Presets Pills */}
+            {/* Category Tabs (Earth) & Quick Scrollable Landmark Presets */}
             <div className="space-y-1.5 pt-1">
-              <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold text-cosmic-gold uppercase tracking-wider whitespace-nowrap mr-1">
-                    {language === 'or' ? 'ଶ୍ରେଣୀ:' : 'Category:'}
-                  </span>
-                  {[
-                    { id: 'odisha', label: '🏛️ ଓଡ଼ିଶାର ଧାମ ଓ ସ୍ଥଳ', en: '🏛️ Odisha Heritage' },
-                    { id: 'india', label: '🇮🇳 ଭାରତ ଓ ଜ୍ୟୋତିର୍ବିଜ୍ଞାନ', en: '🇮🇳 India & Astronomy' },
-                    { id: 'world', label: '🌐 ବିଶ୍ୱ ଆଶ୍ଚର୍ଯ୍ୟ', en: '🌐 World Landmarks' },
-                    { id: 'all', label: 'ସମସ୍ତ', en: 'All' }
-                  ].map(cat => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setGoogleEarthCategory(cat.id as any)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all border ${
-                        googleEarthCategory === cat.id
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow'
-                          : 'bg-cosmic-950/60 text-slate-400 border-slate-800 hover:text-slate-200'
-                      }`}
-                    >
-                      {language === 'or' ? cat.label : cat.en}
-                    </button>
-                  ))}
-                </div>
+              {activeBody === 'Earth' && (
+                <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold text-cosmic-gold uppercase tracking-wider whitespace-nowrap mr-1">
+                      {tr('ଶ୍ରେଣୀ:', 'श्रेणी:', 'Category:')}
+                    </span>
+                    {[
+                      { id: 'odisha', or: '🏛️ ଓଡ଼ିଶାର ଧାମ ଓ ସ୍ଥଳ', hi: '🏛️ ओडिशा धाम व स्थल', en: '🏛️ Odisha Heritage' },
+                      { id: 'india', or: '🇮🇳 ଭାରତ ଓ ଜ୍ୟୋତିର୍ବିଜ୍ଞାନ', hi: '🇮🇳 भारत व खगोल स्थल', en: '🇮🇳 India & Astronomy' },
+                      { id: 'world', or: '🌐 ବିଶ୍ୱ ଆଶ୍ଚର୍ଯ୍ୟ', hi: '🌐 विश्व प्रसिद्ध स्थल', en: '🌐 World Landmarks' },
+                      { id: 'all', or: 'ସମସ୍ତ', hi: 'सभी', en: 'All' }
+                    ].map(cat => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setLandmarkCategory(cat.id as any)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all border ${
+                          landmarkCategory === cat.id
+                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow'
+                            : 'bg-cosmic-950/60 text-slate-400 border-slate-800 hover:text-slate-200'
+                        }`}
+                      >
+                        {tr(cat.or, cat.hi, cat.en)}
+                      </button>
+                    ))}
+                  </div>
 
-                {searchFeedback && (
-                  <span className="text-[11px] text-rose-400 font-mono px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/30">
-                    {searchFeedback}
-                  </span>
-                )}
-              </div>
+                  {searchFeedback && (
+                    <span className="text-[11px] text-rose-400 font-mono px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/30">
+                      {searchFeedback}
+                    </span>
+                  )}
+                </div>
+              )}
 
               {/* Quick Landmark Presets Pills with Complete Scrolling System */}
               <div className="relative flex items-center bg-cosmic-950/70 border border-slate-800/80 rounded-2xl p-1 gap-1 group/landmarks">
-                {/* Scroll Left Button */}
                 <button
                   type="button"
                   onClick={() => handleScrollLandmarks('left')}
@@ -2171,7 +1837,6 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
                   <ChevronLeft className="w-4 h-4" />
                 </button>
 
-                {/* Scrollable Track with Drag, Wheel, Touch and Auto-scroll */}
                 <div
                   ref={landmarksScrollRef}
                   onScroll={updateLandmarksScrollStatus}
@@ -2183,9 +1848,9 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
                   className="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar select-none py-0.5 cursor-grab active:cursor-grabbing scroll-smooth"
                 >
                   {REAL_LANDMARKS.filter(l => {
-                    if (l.body && l.body !== 'Earth') return false;
-                    if (googleEarthCategory === 'all') return true;
-                    if (googleEarthCategory === 'odisha') {
+                    if ((l.body || 'Earth') !== activeBody) return false;
+                    if (activeBody !== 'Earth' || landmarkCategory === 'all') return true;
+                    if (landmarkCategory === 'odisha') {
                       return [
                         'puri',
                         'konark',
@@ -2199,7 +1864,7 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
                         'taratarini_temple'
                       ].includes(l.id);
                     }
-                    if (googleEarthCategory === 'india') {
+                    if (landmarkCategory === 'india') {
                       return [
                         'ujjain',
                         'varanasi_kashi',
@@ -2212,7 +1877,7 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
                         'everest'
                       ].includes(l.id);
                     }
-                    if (googleEarthCategory === 'world') {
+                    if (landmarkCategory === 'world') {
                       return ['greenwich', 'nasa_ksc', 'mariana'].includes(l.id);
                     }
                     return true;
@@ -2233,7 +1898,6 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
                   ))}
                 </div>
 
-                {/* Scroll Right Button */}
                 <button
                   type="button"
                   onClick={() => handleScrollLandmarks('right')}
@@ -2251,227 +1915,16 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
             </div>
           </div>
 
-          {/* Real Google Earth Interactive Native Satellite Viewport */}
-          <div
-            className={`transition-all duration-300 ${
-              isNavigating
-                ? 'fixed inset-0 z-[2000] w-screen h-screen rounded-none border-none bg-slate-950'
-                : 'relative w-full h-[62vh] min-h-[520px] sm:h-[680px] rounded-3xl overflow-hidden border-2 border-cyan-500/40 shadow-2xl bg-slate-900 group'
-            }`}
-          >
-            {/* Native Leaflet Map Container */}
-            <div ref={mapContainerRef} className="w-full h-full z-0" style={{ background: '#1e293b' }} />
-
-            {/* Full-Screen In-App Turn-by-Turn Live Navigation Cockpit */}
-            {isNavigating && activeRoute && (
-              <LiveNavigationCockpit
-                route={activeRoute}
-                isSimulated={isSimulatedNavigation}
-                onVehiclePositionUpdate={handleVehiclePositionUpdate}
-                onClose={handleCloseLiveNavigation}
-              />
-            )}
-
-            {/* Interactive Drop Pin on Map Active Top Banner */}
-            {pickingMode && (
-              <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1002] bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 px-4 py-2 rounded-2xl font-bold text-xs shadow-2xl flex items-center gap-2 animate-bounce border-2 border-white">
-                <Crosshair className="w-4 h-4 text-slate-950 animate-spin" />
-                <span>
-                  {language === 'or'
-                    ? `ମ୍ୟାପ୍ ଉପରେ ଯେକୌଣସି ସ୍ଥାନରେ କ୍ଲିକ୍ କରି ${pickingMode === 'origin' ? 'ଆରମ୍ଭ' : 'ଗନ୍ତବ୍ୟ'} ପିନ୍ ବସାନ୍ତୁ`
-                    : language === 'hi'
-                    ? `मैप पर कहीं भी क्लिक करके ${pickingMode === 'origin' ? 'प्रारंभ' : 'गंतव्य'} पिन लगाएं`
-                    : `Click anywhere on map to drop ${pickingMode === 'origin' ? 'Origin' : 'Destination'} pin`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPickingMode(null);
-                    setShowRouteNavigator(true);
-                  }}
-                  className="ml-2 px-2 py-0.5 rounded-lg bg-slate-950 text-white text-[10px] cursor-pointer"
-                >
-                  ✕ {language === 'or' ? 'ବାତିଲ୍' : language === 'hi' ? 'रद्द करें' : 'Cancel'}
-                </button>
-              </div>
-            )}
-
-            {/* Floating Pilgrimage Route Navigator HUD Panel */}
-            {showRouteNavigator && !isNavigating && !pickingMode && (
-              <div className="absolute inset-x-2 top-2 sm:inset-x-auto sm:top-4 sm:right-16 z-[1001] max-w-sm sm:max-w-md w-auto sm:w-full max-h-[92%] overflow-y-auto no-scrollbar shadow-2xl">
-                <PilgrimageRouteNavigator
-                  onRouteCalculated={handleRouteCalculated}
-                  onStartLiveNavigation={handleStartLiveNavigation}
-                  onStartPickOnMap={(target) => {
-                    setPickingMode(target);
-                  }}
-                  pickedMapPoint={pickedMapPoint}
-                  onClose={() => setShowRouteNavigator(false)}
-                />
-              </div>
-            )}
-
-            {/* Active Route Floating Telemetry Pill */}
-            {activeRoute && !showRouteNavigator && !isNavigating && (
-              <div className="absolute top-16 left-4 bg-cosmic-950/95 border-2 border-sky-500/60 px-4 py-2 rounded-2xl text-xs backdrop-blur-2xl shadow-2xl flex items-center gap-3 z-[1000] animate-in fade-in">
-                <Navigation className="w-4 h-4 text-sky-400 animate-pulse" />
-                <div>
-                  <span className="font-bold text-white block font-mono">
-                    {activeRoute.distanceKm} km • {language === 'or' ? (activeRoute.formattedDurationOr || `${activeRoute.durationMinutes}m`) : language === 'hi' ? (activeRoute.formattedDurationHi || `${activeRoute.durationMinutes}m`) : (activeRoute.formattedDurationEn || `${activeRoute.durationMinutes}m`)}
-                  </span>
-                  <span className="text-[10px] text-sky-300">
-                    {activeRoute.routeTitleOr ? `${language === 'or' ? activeRoute.routeTitleOr : language === 'hi' ? (activeRoute.routeTitleHi || activeRoute.routeTitleEn) : activeRoute.routeTitleEn} • ` : ''}
-                    {language === 'or' ? activeRoute.compassDirectionOr : language === 'hi' ? (activeRoute.compassDirectionHi || activeRoute.compassDirectionEn) : activeRoute.compassDirectionEn}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleStartLiveNavigation(activeRoute, false)}
-                  className="px-3 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl text-xs cursor-pointer shadow-lg transition-all animate-pulse flex items-center gap-1 border border-white"
-                  title="Launch In-App Live Turn-by-Turn Navigation"
-                >
-                  <Navigation className="w-3.5 h-3.5 fill-slate-950" />
-                  <span>{language === 'or' ? '🚀 START ନେଭିଗେସନ୍' : language === 'hi' ? '🚀 नेविगेशन शुरू करें' : 'START NAV'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowRouteNavigator(true)}
-                  className="px-2.5 py-1 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-[10px] cursor-pointer shadow transition-all"
-                >
-                  {language === 'or' ? 'ଦେଖନ୍ତୁ' : language === 'hi' ? 'विवरण' : 'Details'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    routeLayerRef.current?.clearLayers();
-                    setActiveRoute(null);
-                  }}
-                  className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
-                  title="Clear Route"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Live GPS Coordinates & Real Resolution Telemetry HUD (Top Left) */}
-            {!isNavigating && (
-              <div className="absolute top-4 left-4 bg-cosmic-950/95 border border-cyan-500/40 px-3.5 py-2 rounded-2xl text-xs backdrop-blur-md shadow-2xl space-y-1 pointer-events-none z-[1000]">
-                <div className="flex items-center gap-2 font-mono text-cyan-300 font-bold text-xs">
-                  <Satellite className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
-                <span>
-                  {language === 'or' ? 'ଅକ୍ଷାଂଶ:' : language === 'hi' ? 'अक्षांश:' : 'Lat:'} {mapCenter.lat}° N • {language === 'or' ? 'ଦ୍ରାଘିମା:' : language === 'hi' ? 'देशांतर:' : 'Lon:'} {mapCenter.lon}° E
-                </span>
-              </div>
-              <div className="text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                <span>
-                  {currentMapZoom >= 19
-                    ? (language === 'or' ? 'ଜୁମ୍: ୧୯x • ଉପ-ମିଟର ରେଜୋଲ୍ୟୁସନ୍: ~୦.୩ ମି./ପିକ୍ସେଲ (ଭବନ ଓ ମନ୍ଦିର ଚୂଳ)' : language === 'hi' ? 'ज़ूम: 19x • उप-मीटर: ~0.3 मी./पिक्सेल (भवन व शिखर स्तर)' : 'Zoom: 19x • Sub-meter: ~0.3 m/px (Building Level)')
-                    : currentMapZoom >= 17
-                    ? (language === 'or' ? 'ଜୁମ୍: ୧୭x • ଅଲ୍ଟ୍ରା HD ରେଜୋଲ୍ୟୁସନ୍: ~୧.୨ ମି./ପିକ୍ସେଲ (ରାସ୍ତା ଓ ଗାଁ)' : language === 'hi' ? 'ज़ूम: 17x • अल्ट्रा HD: ~1.2 मी./पिक्सेल (सड़क व ग्राम स्तर)' : 'Zoom: 17x • Ultra-HD: ~1.2 m/px (Street Level)')
-                    : currentMapZoom >= 14
-                    ? (language === 'or' ? 'ଜୁମ୍: ୧୪x • ହାଇ-ରେଜୋଲ୍ୟୁସନ୍: ~୯.୫ ମି./ପିକ୍ସେଲ (ସହର)' : language === 'hi' ? 'ज़ूम: 14x • हाई रेज़ोल्यूशन: ~9.5 मी./पिक्सेल (शहर स्तर)' : 'Zoom: 14x • High Res: ~9.5 m/px (Town Level)')
-                    : currentMapZoom >= 10
-                    ? (language === 'or' ? 'ଜୁମ୍: ୧୦x • ଆଞ୍ଚଳିକ ରେଜୋଲ୍ୟୁସନ୍: ~୧୫୦ ମି./ପିକ୍ସେଲ (ଜିଲ୍ଲା ଓ ହ୍ରଦ)' : language === 'hi' ? 'ज़ूम: 10x • क्षेत्रीय रेज़ोल्यूशन: ~150 मी./पिक्सेल' : 'Zoom: 10x • Regional: ~150 m/px')
-                    : (language === 'or' ? `ଜୁମ୍: ${currentMapZoom}x • ମହାକାଶ କକ୍ଷପଥ ଦୃଶ୍ୟ` : language === 'hi' ? `ज़ूम: ${currentMapZoom}x • महाद्वीपीय दृश्य` : `Zoom: ${currentMapZoom}x • Continental View`)}
-                </span>
-              </div>
-            </div>
-          )}
-
-            {/* Static Overlays - Only displayed when not in active turn-by-turn navigation */}
-            {!isNavigating && (
-              <>
-                {/* Floating Navigation Controls (Top Right) */}
-                <div className="absolute top-4 right-4 flex flex-col gap-1.5 z-[1000]">
-                  <button
-                    type="button"
-                    onClick={() => leafletMapRef.current?.zoomIn()}
-                    className="p-2 rounded-xl bg-cosmic-950/90 border border-slate-700 text-slate-200 hover:text-white hover:border-cyan-400 backdrop-blur-md shadow-xl cursor-pointer"
-                    title="Zoom In (Sub-meter)"
-                  >
-                    <ZoomIn className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => leafletMapRef.current?.zoomOut()}
-                    className="p-2 rounded-xl bg-cosmic-950/90 border border-slate-700 text-slate-200 hover:text-white hover:border-cyan-400 backdrop-blur-md shadow-xl cursor-pointer"
-                    title="Zoom Out"
-                  >
-                    <ZoomOut className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (leafletMapRef.current) {
-                        leafletMapRef.current.flyTo([currentLandmark.lat, currentLandmark.lon], currentLandmark.zoom || 18, { duration: 1.5 });
-                      }
-                    }}
-                    className="p-2 rounded-xl bg-cosmic-950/90 border border-slate-700 text-slate-200 hover:text-white hover:border-amber-400 backdrop-blur-md shadow-xl cursor-pointer"
-                    title="Reset to Landmark"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Docked Geographic Telemetry Badge (Bottom Left) */}
-                {!showRouteNavigator && (
-                  <div className="absolute bottom-4 left-4 max-w-sm sm:max-w-md bg-cosmic-950/95 border-2 border-cosmic-gold/60 p-4 rounded-3xl text-xs backdrop-blur-2xl shadow-2xl space-y-2 pointer-events-auto z-[1000]">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
-                    <span className="font-bold text-white flex items-center gap-1.5 text-xs">
-                      <MapPin className="w-4 h-4 text-cyan-400 animate-bounce" />
-                      <span>{language === 'or' ? currentLandmark.nameOr : language === 'hi' ? ((currentLandmark as any).nameHi || currentLandmark.nameEn) : currentLandmark.nameEn}</span>
-                    </span>
-                    <span className="text-[10px] font-mono text-cosmic-gold">
-                      {currentLandmark.elevationM > 0 ? `+${currentLandmark.elevationM}m` : `${currentLandmark.elevationM}m`}
-                    </span>
-                  </div>
-                  <p className="text-slate-300 text-[11px] leading-relaxed">
-                    {language === 'or' ? currentLandmark.descriptionOr : language === 'hi' ? ((currentLandmark as any).descriptionHi || currentLandmark.descriptionEn) : currentLandmark.descriptionEn}
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5 pt-1 text-[10px] font-mono">
-                    {currentLandmark.facts.map((f, i) => (
-                      <div key={i} className="bg-cosmic-900 px-2 py-1 rounded-lg text-slate-300 border border-slate-800 flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
-                        <span className="truncate">{f}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                )}
-
-                {/* Bottom Right Fullscreen / Official 3D Link */}
-                <div className="absolute bottom-4 right-4 z-[1000] flex items-center gap-2">
-                  <a
-                    href={officialGoogleEarthWebUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3.5 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-xl hover:shadow-emerald-500/25 transition-all cursor-pointer"
-                  >
-                    <span>Google Earth 3D</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* VIEW MODE 2: 3D NASA PLANETARY SPHERE (Clean, accurate continents, NO polka dots!) */}
-      {displayMode === '3d_globe' && (
-        <div className="space-y-4 animate-in fade-in duration-300">
-          {/* Planet Switcher & Controls */}
+          {/* Planet Switcher & 3D Controls */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-cosmic-950/90 border border-cosmic-gold/30 p-3 rounded-2xl">
             <div className="flex flex-wrap items-center gap-1.5">
               {[
-                { id: 'Earth', label: '🌍 Earth', or: 'ପୃଥିବୀ' },
-                { id: 'Moon', label: '🌙 Moon', or: 'ଚନ୍ଦ୍ର' },
-                { id: 'Mars', label: '♂ Mars', or: 'ମଙ୍ଗଳ' },
-                { id: 'Jupiter', label: '♃ Jupiter', or: 'ବୃହସ୍ପତି' },
-                { id: 'Saturn', label: '♄ Saturn', or: 'ଶନି' },
-                { id: 'Sun', label: '☀️ Sun', or: 'ସୂର୍ଯ୍ୟ' }
+                { id: 'Earth', en: '🌍 Earth', hi: '🌍 पृथ्वी', or: '🌍 ପୃଥିବୀ' },
+                { id: 'Moon', en: '🌙 Moon', hi: '🌙 चन्द्रमा', or: '🌙 ଚନ୍ଦ୍ର' },
+                { id: 'Mars', en: '♂ Mars', hi: '♂ मंगल', or: '♂ ମଙ୍ଗଳ' },
+                { id: 'Jupiter', en: '♃ Jupiter', hi: '♃ बृहस्पति', or: '♃ ବୃହସ୍ପତି' },
+                { id: 'Saturn', en: '♄ Saturn', hi: '♄ शनि', or: '♄ ଶନି' },
+                { id: 'Sun', en: '☀️ Sun', hi: '☀️ सूर्य', or: '☀️ ସୂର୍ଯ୍ୟ' }
               ].map((item) => (
                 <button
                   key={item.id}
@@ -2486,7 +1939,7 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
                       : 'bg-cosmic-950/70 text-slate-400 border-slate-800 hover:text-slate-200'
                   }`}
                 >
-                  <span>{language === 'or' ? item.or : item.label}</span>
+                  <span>{tr(item.or, item.hi, item.en)}</span>
                 </button>
               ))}
             </div>
@@ -2510,7 +1963,7 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
                   showGrid ? 'bg-sky-600 text-white border-sky-400' : 'bg-cosmic-950/80 text-slate-400 border-slate-800'
                 }`}
               >
-                Grid: {showGrid ? 'ON' : 'OFF'}
+                {tr('ଗ୍ରିଡ୍:', 'ग्रिड:', 'Grid:')} {showGrid ? tr('ON', 'चालू', 'ON') : tr('OFF', 'बंद', 'OFF')}
               </button>
 
               <button
@@ -2519,10 +1972,10 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
                 className={`px-2.5 py-1 text-xs rounded-xl font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
                   showLabels ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-cosmic-950/80 text-slate-400 border-slate-800'
                 }`}
-                title="Toggle Place Names (ସ୍ଥାନ ନାମ)"
+                title="Toggle Place Names"
               >
                 <Tag className="w-3.5 h-3.5" />
-                <span>{language === 'or' ? 'ସ୍ଥାନ ନାମ: ' : 'Labels: '}{showLabels ? 'ON' : 'OFF'}</span>
+                <span>{tr('ସ୍ଥାନ ନାମ: ', 'स्थान नाम: ', 'Labels: ')}{showLabels ? tr('ON', 'चालू', 'ON') : tr('OFF', 'बंद', 'OFF')}</span>
               </button>
 
               <button
@@ -2554,67 +2007,131 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
             </div>
           </div>
 
-          {/* Planetary Landmark Hotspots Quick-Fly Bar */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
-            <span className="text-[11px] font-mono text-cosmic-gold uppercase tracking-wider shrink-0 pl-1">
-              {language === 'or' ? 'ପ୍ରମୁଖ ସ୍ଥାନ (Fly To):' : 'Key Hotspots:'}
-            </span>
-            {REAL_LANDMARKS.filter(l => (l.body || 'Earth') === activeBody).map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                onClick={() => handleSelectLandmark(l)}
-                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 border shrink-0 ${
-                  currentLandmark.id === l.id
-                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400 font-bold shadow-md shadow-cyan-500/20'
-                    : 'bg-cosmic-900/70 text-slate-300 border-slate-800 hover:border-slate-700'
-                }`}
-              >
-                <MapPin className={`w-3 h-3 ${currentLandmark.id === l.id ? 'text-cyan-400' : 'text-slate-500'}`} />
-                <span>{language === 'or' ? l.nameOr.split('(')[0].trim() : l.nameEn.split('(')[0].trim()}</span>
-              </button>
-            ))}
-          </div>
-
           {/* 3D Canvas Viewport */}
-          <div className="relative w-full h-[520px] sm:h-[620px] rounded-3xl overflow-hidden bg-gradient-to-b from-[#010409] via-[#050b18] to-[#02040a] border-2 border-cosmic-gold/40 shadow-2xl backdrop-blur-2xl select-none group">
+          <div
+            className={`transition-all duration-300 ${
+              isNavigating
+                ? 'fixed inset-0 z-[2000] w-screen h-screen rounded-none border-none bg-[#010409]'
+                : 'relative w-full h-[540px] sm:h-[640px] rounded-3xl overflow-hidden bg-gradient-to-b from-[#010409] via-[#050b18] to-[#02040a] border-2 border-cosmic-gold/40 shadow-2xl backdrop-blur-2xl select-none group'
+            }`}
+          >
             <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
             <canvas
               ref={labelCanvasRef}
               className="absolute inset-0 w-full h-full pointer-events-none"
             />
 
-            {/* NASA High-Res Badge */}
-            <div className="absolute top-4 left-4 bg-cosmic-950/80 border border-emerald-500/40 px-3 py-1 rounded-full text-[11px] font-mono text-emerald-300 backdrop-blur-md flex items-center gap-1.5 pointer-events-none">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              <span>100% NASA Satellite 4K Photography • True Axial Tilt</span>
-            </div>
+            {/* Full-Screen Offline GPS Compass & Route Preview HUD */}
+            {isNavigating && activeRoute && (
+              <LiveNavigationCockpit
+                route={activeRoute}
+                isSimulated={isSimulatedNavigation}
+                onVehiclePositionUpdate={handleVehiclePositionUpdate}
+                onClose={handleCloseLiveNavigation}
+              />
+            )}
+
+            {/* Floating Offline Pilgrimage Route Navigator HUD Panel */}
+            {showRouteNavigator && !isNavigating && (
+              <div className="absolute inset-x-2 top-2 sm:inset-x-auto sm:top-4 sm:right-4 z-[1001] max-w-sm sm:max-w-md w-auto sm:w-full max-h-[92%] overflow-y-auto no-scrollbar shadow-2xl">
+                <PilgrimageRouteNavigator
+                  onRouteCalculated={handleRouteCalculated}
+                  onStartLiveNavigation={handleStartLiveNavigation}
+                  onClose={() => setShowRouteNavigator(false)}
+                />
+              </div>
+            )}
+
+            {/* Active Route Floating Telemetry Pill */}
+            {activeRoute && !showRouteNavigator && !isNavigating && (
+              <div className="absolute top-14 left-4 bg-cosmic-950/95 border-2 border-sky-500/60 px-3.5 py-2 rounded-2xl text-xs backdrop-blur-2xl shadow-2xl flex flex-wrap items-center gap-2.5 z-[1000] animate-in fade-in max-w-[92%]">
+                <Navigation className="w-4 h-4 text-sky-400 animate-pulse shrink-0" />
+                <div>
+                  <span className="font-bold text-white block font-mono">
+                    {formatNumber(activeRoute.distanceKm)} km • {formatNumber(language === 'or' ? (activeRoute.formattedDurationOr || `${activeRoute.durationMinutes}m`) : language === 'hi' ? (activeRoute.formattedDurationHi || `${activeRoute.durationMinutes}m`) : (activeRoute.formattedDurationEn || `${activeRoute.durationMinutes}m`))}
+                  </span>
+                  <span className="text-[10px] text-sky-300">
+                    {activeRoute.routeTitleOr ? `${language === 'or' ? activeRoute.routeTitleOr : language === 'hi' ? (activeRoute.routeTitleHi || activeRoute.routeTitleEn) : activeRoute.routeTitleEn} • ` : ''}
+                    {language === 'or' ? activeRoute.compassDirectionOr : language === 'hi' ? (activeRoute.compassDirectionHi || activeRoute.compassDirectionEn) : activeRoute.compassDirectionEn}
+                  </span>
+                </div>
+                <a
+                  href={activeRoute.googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl text-xs cursor-pointer shadow-lg transition-all flex items-center gap-1 border border-white"
+                  title="Open Turn-by-Turn Navigation in Google Maps"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{tr('🗺️ Google Maps', '🗺️ Google Maps', '🗺️ Google Maps')}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleStartLiveNavigation(activeRoute, false)}
+                  className="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-[10px] cursor-pointer shadow transition-all"
+                  title="Launch Offline GPS Compass"
+                >
+                  {tr('🧭 କମ୍ପାସ୍', '🧭 कम्पास', 'Compass')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowRouteNavigator(true)}
+                  className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl text-[10px] cursor-pointer shadow transition-all"
+                >
+                  {language === 'or' ? 'ଦେଖନ୍ତୁ' : language === 'hi' ? 'विवरण' : 'Details'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (threeRouteGroupRef.current) clearThreeGroup(threeRouteGroupRef.current);
+                    threeVehicleMeshRef.current = null;
+                    setActiveRoute(null);
+                  }}
+                  className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
+                  title="Clear Route"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* 100% Offline 3D Globe Badge */}
+            {!isNavigating && (
+              <div className="absolute top-4 left-4 bg-cosmic-950/85 border border-emerald-500/40 px-3 py-1 rounded-full text-[11px] font-mono text-emerald-300 backdrop-blur-md flex items-center gap-1.5 pointer-events-none">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span>{tr('୧୦୦% ଅଫ୍‌ଲାଇନ୍ ୩D ଗ୍ଲୋବ୍ • NASA 4K ଟେକ୍ସଚର୍', '100% ऑफ़लाइन 3D ग्लोब • NASA 4K टेक्सचर', '100% Offline 3D Globe • NASA Public Domain 4K')}</span>
+              </div>
+            )}
 
             {/* Dynamic Zoom Level of Detail (LOD) Indicator */}
-            <div className="absolute top-4 right-4 bg-cosmic-950/90 border border-cyan-500/40 px-3.5 py-1.5 rounded-2xl text-[11px] font-mono text-cyan-300 backdrop-blur-md flex items-center gap-2 pointer-events-none shadow-xl">
-              <span className={`w-2 h-2 rounded-full ${currentLODTier === 3 ? 'bg-amber-400 animate-ping' : currentLODTier === 2 ? 'bg-cyan-400 animate-pulse' : 'bg-blue-400'}`} />
-              <span>
-                {currentLODTier === 1
-                  ? (language === 'or' ? '🔭 ମହାକାଶ କକ୍ଷପଥ (LOD 1: ମହାଦେଶ ଓ ସାଗର)' : '🔭 Deep Orbit (LOD 1: Continents & Oceans)')
-                  : currentLODTier === 2
-                  ? (language === 'or' ? '🛰️ ଆଞ୍ଚଳିକ ସ୍ତର (LOD 2: ହିମାଳୟ, ଉପକୂଳ ଓ ଦେଶ)' : '🛰️ Regional View (LOD 2: Seas & Mountains)')
-                  : (language === 'or' ? '🔬 ଅଲ୍ଟ୍ରା HD ମାଇକ୍ରୋ (LOD 3: ସହର, ମନ୍ଦିର ଓ ସ୍ଥଳ)' : '🔬 Ultra HD Micro (LOD 3: Towns & Temples)')}
-              </span>
-            </div>
+            {!isNavigating && !showRouteNavigator && (
+              <div className="absolute top-4 right-4 bg-cosmic-950/90 border border-cyan-500/40 px-3.5 py-1.5 rounded-2xl text-[11px] font-mono text-cyan-300 backdrop-blur-md flex items-center gap-2 pointer-events-none shadow-xl">
+                <span className={`w-2 h-2 rounded-full ${currentLODTier === 3 ? 'bg-amber-400 animate-ping' : currentLODTier === 2 ? 'bg-cyan-400 animate-pulse' : 'bg-blue-400'}`} />
+                <span>
+                  {currentLODTier === 1
+                    ? tr('🔭 ମହାକାଶ କକ୍ଷପଥ (LOD ୧: ମହାଦେଶ ଓ ସାଗର)', '🔭 गहन कक्षा (LOD 1: महाद्वीप व महासागर)', '🔭 Deep Orbit (LOD 1: Continents & Oceans)')
+                    : currentLODTier === 2
+                    ? tr('🛰️ ଆଞ୍ଚଳିକ ସ୍ତର (LOD ୨: ହିମାଳୟ, ଉପକୂଳ ଓ ଦେଶ)', '🛰️ क्षेत्रीय स्तर (LOD 2: समुद्र व पर्वत)', '🛰️ Regional View (LOD 2: Seas & Mountains)')
+                    : tr('🔬 ଅଲ୍ଟ୍ରା HD ମାଇକ୍ରୋ (LOD ୩: ସହର, ମନ୍ଦିର ଓ ସ୍ଥଳ)', '🔬 अल्ट्रा HD सूक्ष्म (LOD 3: शहर व मंदिर)', '🔬 Ultra HD Micro (LOD 3: Towns & Temples)')}
+                </span>
+              </div>
+            )}
 
             {/* Micro Zoom Info Hint */}
-            <div className="absolute bottom-4 right-4 bg-cosmic-950/80 border border-slate-800 px-3 py-1.5 rounded-xl text-[10px] text-slate-400 backdrop-blur-sm pointer-events-none hidden sm:flex items-center gap-2">
-              <ZoomIn className="w-3 h-3 text-cyan-400" />
-              <span>{language === 'or' ? 'ଅଧିକ ଜୁମ୍ କଲେ ଛୋଟ ଛୋଟ ସହର, ମନ୍ଦିର ଓ ସ୍ଥଳର ନାମ ଦୃଶ୍ୟମାନ ହେବ' : 'Zoom in closer to reveal micro-towns & sacred temples'}</span>
-            </div>
+            {!isNavigating && !showRouteNavigator && (
+              <div className="absolute bottom-4 right-4 bg-cosmic-950/80 border border-slate-800 px-3 py-1.5 rounded-xl text-[10px] text-slate-400 backdrop-blur-sm pointer-events-none hidden sm:flex items-center gap-2">
+                <ZoomIn className="w-3 h-3 text-cyan-400" />
+                <span>{tr('ଅଧିକ ଜୁମ୍ କଲେ ଛୋଟ ଛୋଟ ସହର, ମନ୍ଦିର ଓ ସ୍ଥଳର ନାମ ଦୃଶ୍ୟମାନ ହେବ', 'अधिक ज़ूम करने पर छोटे शहर, मंदिर और स्थल दिखेंगे', 'Zoom in closer to reveal micro-towns & sacred temples')}</span>
+              </div>
+            )}
 
             {/* Selected Landmark Science Card (Docked Bottom Left) */}
-            {selectedHotspot && (
+            {selectedHotspot && !isNavigating && !showRouteNavigator && (
               <div className="absolute bottom-4 left-4 max-w-sm sm:max-w-md bg-cosmic-950/95 border-2 border-cosmic-gold/60 p-4 rounded-3xl text-xs backdrop-blur-2xl shadow-2xl space-y-2 pointer-events-auto animate-in fade-in duration-200">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
                   <span className="font-bold text-white flex items-center gap-1.5 text-xs">
                     <MapPin className="w-4 h-4 text-cyan-400 animate-bounce" />
-                    <span>{language === 'or' ? selectedHotspot.nameOr : selectedHotspot.nameEn}</span>
+                    <span>{tr(selectedHotspot.nameOr, selectedHotspot.nameEn, selectedHotspot.nameEn)}</span>
                   </span>
                   <button
                     type="button"
@@ -2625,11 +2142,11 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
                   </button>
                 </div>
                 <div className="text-[11px] font-mono text-cosmic-gold flex items-center gap-2">
-                  <span>Lat: {selectedHotspot.lat}°</span>
+                  <span>{tr('ଅକ୍ଷାଂଶ:', 'अक्षांश:', 'Lat:')} {formatNumber(selectedHotspot.lat)}°</span>
                   <span>•</span>
-                  <span>Lon: {selectedHotspot.lon}°</span>
+                  <span>{tr('ଦ୍ରାଘିମା:', 'देशांतर:', 'Lon:')} {formatNumber(selectedHotspot.lon)}°</span>
                   <span>•</span>
-                  <span>Elev: {selectedHotspot.elevationM > 0 ? `+${selectedHotspot.elevationM}m` : `${selectedHotspot.elevationM}m`}</span>
+                  <span>{tr('ଉଚ୍ଚତା:', 'ऊंचाई:', 'Elev:')} {selectedHotspot.elevationM > 0 ? `+${formatNumber(selectedHotspot.elevationM)}` : formatNumber(selectedHotspot.elevationM)}{tr(' ମି.', ' मी.', 'm')}</span>
                 </div>
                 <p className="text-slate-300 text-[11px] leading-relaxed">
                   {language === 'or' ? selectedHotspot.descriptionOr : selectedHotspot.descriptionEn}
@@ -2650,14 +2167,14 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
 
       {/* VIEW MODE 3: EARTH INTERIOR 3D CUTAWAY & GEOPHYSICS DRILL SIMULATOR */}
       {displayMode === 'interior' && (
-        <SafeErrorBoundary fallbackTitle="ଭୂଗର୍ଭ ସ୍ତର ୩D ଗବେଷଣାଗାର (Earth Interior 3D View)">
+        <SafeErrorBoundary fallbackTitle={tr('ଭୂଗର୍ଭ ସ୍ତର ୩D ଗବେଷଣାଗାର', 'भूगर्भ स्तर 3D प्रयोगशाला', 'Earth Interior 3D Lab')}>
           <EarthInteriorExplorer />
         </SafeErrorBoundary>
       )}
 
       {/* VIEW MODE 4: ATMOSPHERE LAYERS & REAL NASA PHYSICS SIMULATOR */}
       {displayMode === 'atmosphere' && (
-        <SafeErrorBoundary fallbackTitle="ବାୟୁମଣ୍ଡଳ ୩D ଉଡ଼ାଣ ଲାବ୍ (Atmosphere 3D Flight View)">
+        <SafeErrorBoundary fallbackTitle={tr('ବାୟୁମଣ୍ଡଳ ୩D ଉଡ଼ାଣ ଲାବ୍', 'वायुमंडल 3D प्रयोगशाला', 'Atmosphere 3D Flight Lab')}>
           <EarthAtmosphereExplorer />
         </SafeErrorBoundary>
       )}
@@ -2668,47 +2185,49 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
           <h4 className="text-base sm:text-lg font-bold text-white font-serif flex items-center gap-2">
             <Globe2 className="w-5 h-5 text-cyan-400" />
             <span>
-              {language === 'or'
-                ? `${activeSpecs.nameOr} ବାସ୍ତବ ଭୌଗୋଳିକ ଓ ଭୌତିକ ଡାଟା (NASA JPL Standard)`
-                : `${activeSpecs.nameEn} Geophysical & Astrophysics Master Matrix (NASA Standards)`}
+              {tr(
+                `${activeSpecs.nameOr} ବାସ୍ତବ ଭୌଗୋଳିକ ଓ ଭୌତିକ ଡାଟା (NASA JPL ମାନକ)`,
+                `${activeSpecs.nameHi} वास्तविक भौगोलिक व भौतिक डेटा (NASA JPL मानक)`,
+                `${activeSpecs.nameEn} Geophysical & Astrophysics Master Matrix (NASA Standards)`
+              )}
             </span>
           </h4>
           <span className="text-xs font-mono text-emerald-400 bg-emerald-950/50 px-2.5 py-1 rounded-full border border-emerald-500/30">
-            NASA Horizons Verified Telemetry
+            NASA Horizons Telemetry
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
           <div className="p-3 rounded-2xl bg-cosmic-900/80 border border-slate-800">
-            <span className="text-[10px] text-slate-400 block">Diameter / Size:</span>
+            <span className="text-[10px] text-slate-400 block">{tr('ବ୍ୟାସ / ଆକାର:', 'व्यास / आकार:', 'Diameter / Size:')}</span>
             <span className="text-sm font-bold text-cyan-300">{activeSpecs.diameter}</span>
           </div>
           <div className="p-3 rounded-2xl bg-cosmic-900/80 border border-slate-800">
-            <span className="text-[10px] text-slate-400 block">Mass:</span>
+            <span className="text-[10px] text-slate-400 block">{tr('ବସ୍ତୁତ୍ୱ (Mass):', 'द्रव्यमान:', 'Mass:')}</span>
             <span className="text-sm font-bold text-cosmic-gold">{activeSpecs.mass}</span>
           </div>
           <div className="p-3 rounded-2xl bg-cosmic-900/80 border border-slate-800">
-            <span className="text-[10px] text-slate-400 block">Surface Gravity (g):</span>
+            <span className="text-[10px] text-slate-400 block">{tr('ପୃଷ୍ଠ ମାଧ୍ୟାକର୍ଷଣ (g):', 'पृष्ठ गुरुत्वाकर्षण (g):', 'Surface Gravity (g):')}</span>
             <span className="text-sm font-bold text-emerald-400">{activeSpecs.gravity}</span>
           </div>
           <div className="p-3 rounded-2xl bg-cosmic-900/80 border border-slate-800">
-            <span className="text-[10px] text-slate-400 block">Escape Velocity (v_esc):</span>
+            <span className="text-[10px] text-slate-400 block">{tr('ପଳାୟନ ବେଗ:', 'पलायन वेग:', 'Escape Velocity (v_esc):')}</span>
             <span className="text-sm font-bold text-sky-400">{activeSpecs.escapeVel}</span>
           </div>
           <div className="p-3 rounded-2xl bg-cosmic-900/80 border border-slate-800">
-            <span className="text-[10px] text-slate-400 block">Orbital Velocity:</span>
+            <span className="text-[10px] text-slate-400 block">{tr('କକ୍ଷୀୟ ବେଗ:', 'कक्षीय वेग:', 'Orbital Velocity:')}</span>
             <span className="text-sm font-bold text-amber-300">{activeSpecs.orbitalSpeed}</span>
           </div>
           <div className="p-3 rounded-2xl bg-cosmic-900/80 border border-slate-800">
-            <span className="text-[10px] text-slate-400 block">Axial Obliquity (Tilt):</span>
+            <span className="text-[10px] text-slate-400 block">{tr('ଅକ୍ଷୀୟ ଢାଲ:', 'अक्षीय झुकाव:', 'Axial Obliquity (Tilt):')}</span>
             <span className="text-sm font-bold text-rose-300">{activeSpecs.axialTilt}</span>
           </div>
           <div className="p-3 rounded-2xl bg-cosmic-900/80 border border-slate-800">
-            <span className="text-[10px] text-slate-400 block">Day Length (Rotation):</span>
+            <span className="text-[10px] text-slate-400 block">{tr('ଦିନର ଅବଧି (ଆବର୍ତ୍ତନ):', 'दिन की अवधि (घूर्णन):', 'Day Length (Rotation):')}</span>
             <span className="text-sm font-bold text-violet-300">{activeSpecs.dayLength}</span>
           </div>
           <div className="p-3 rounded-2xl bg-cosmic-900/80 border border-slate-800">
-            <span className="text-[10px] text-slate-400 block">Surface Temperature:</span>
+            <span className="text-[10px] text-slate-400 block">{tr('ପୃଷ୍ଠ ତାପମାତ୍ରା:', 'पृष्ठ तापमान:', 'Surface Temperature:')}</span>
             <span className="text-sm font-bold text-orange-300">{activeSpecs.temperature}</span>
           </div>
         </div>
@@ -2716,7 +2235,7 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
         {/* Atmospheric Composition Banner */}
         <div className="p-3 rounded-2xl bg-cosmic-900/90 border border-slate-800 text-xs font-mono flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="text-slate-400">
-            <strong className="text-slate-200">Atmosphere / Chemical Chemistry:</strong> {activeSpecs.atmosphere}
+            <strong className="text-slate-200">{tr('ବାୟୁମଣ୍ଡଳ ରାସାୟନିକ ସଂରଚନା:', 'वायुमंडल रासायनिक संरचना:', 'Atmosphere Composition:')}</strong> {activeSpecs.atmosphere}
           </div>
         </div>
       </div>

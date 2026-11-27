@@ -61,10 +61,10 @@ export function calculateJaiminiAstrology(
   }
   const ulSignIndex = (ascSignIndex + ulHouse - 1) % 12;
 
-  // Karakamsha Lagna: Navamsha sign of Atmakaraka
+  // Karakamsha Lagna: Navamsha sign of Atmakaraka (read directly from precomputed high-precision Navamsha sign)
   const atmakarakaPlanet = charaKarakas[0].planet;
-  const akLong = planets[atmakarakaPlanet].longitude;
-  const akNavamsha = calculateNavamshaSign(akLong);
+  const akNavSign = planets[atmakarakaPlanet].navamshaSign || calculateNavamshaSign(planets[atmakarakaPlanet].longitude).sign;
+  const akNavSignIdx = Math.max(0, ZODIAC_SIGNS.indexOf(akNavSign));
 
   return {
     charaKarakas,
@@ -79,9 +79,9 @@ export function calculateJaiminiAstrology(
       house: ulHouse
     },
     karakamsha: {
-      sign: akNavamsha.sign,
-      signIndex: akNavamsha.signIndex,
-      navamshaSign: akNavamsha.sign
+      sign: akNavSign,
+      signIndex: akNavSignIdx,
+      navamshaSign: akNavSign
     }
   };
 }

@@ -1,6 +1,14 @@
 import React, { useMemo } from 'react';
 import { useI18n } from '../../localization/i18n';
 import {
+  getTithiFoodRestrictionI18n,
+  getTarabalaChandrabalaI18n,
+  getPanjikaEditionMetaI18n,
+  getStateTrilingualName,
+  inferStateFromLocation,
+  isPanIndiaPanchangId,
+} from '../../core/panjika/odia_calendar_engine';
+import {
   DynamicOdiaDayInfo,
   OdiaPanjikaEdition,
   OdishaCityLocation
@@ -42,7 +50,7 @@ interface ActionSuitabilityItem {
   bestWindow: { or: string; hi: string; en: string };
 }
 
-export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps> = ({
+export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps> = React.memo(({
   dayInfo,
   language,
   selectedPanjika,
@@ -64,9 +72,11 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     return `${formatTime(start)} - ${formatTime(end)}`;
   }, [dayInfo, formatTime]);
 
-  // Format Amrita Bela
+  // Format Amrita Bela cleanly per selected language (no Odia leak in Hindi/English)
   const amritaBelaStr = useMemo(() => {
-    return dayInfo.belas?.amritaOr || dayInfo.belas?.amrita || (language === 'or' ? 'ଅମୃତ ବେଳା' : 'Amrita Bela');
+    if (language === 'or') return dayInfo.belas?.amritaOr || dayInfo.belas?.amrita || 'ଅମୃତ ବେଳା';
+    if (language === 'hi') return dayInfo.belas?.amritaHi || dayInfo.belas?.amrita || 'अमृत वेला';
+    return dayInfo.belas?.amritaEn || dayInfo.belas?.amrita || 'Amrita Bela';
   }, [dayInfo, language]);
 
   // Practical Daily Action Suitability Evaluator (Calculated strictly from Shastric astronomical parameters)
@@ -310,9 +320,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         hi: 'शरद ऋतु: पित्त शांत करने हेतु गाय का घी, मिश्री, दूध एवं मधुर सात्विक भोजन उत्तम है।',
         en: 'Autumn Season: Pacify pitta dosha with cow ghee, milk, rock sugar and light sweet foods.'
       };
-    } else if (ritu.includes('ହେମନ୍ତ') || ritu.includes('ଶିଶିର')) {
+    } else if (ritu.includes('ହେମନ୍ତ') || ritu.includes('ଶିଶିର') || ritu.includes('ଶୀତ')) {
       return {
-        or: 'ହେମନ୍ତ/ଶିଶିର ଋତୁ: ଜଠରାଗ୍ନି ପ୍ରବଳ ଥାଏ; ରାଶି ତେଲ, ଗୁଡ଼, ତିଳ ଲଡୁ, କ୍ଷୀର ଓ ପୃଷ୍ଟିକର ଆହାର ଶରୀରକୁ ବଳ ପ୍ରଦାନ କରେ।',
+        or: 'ହେମନ୍ତ/ଶିଶିର ଋତୁ: ଜଠରାଗ୍ନି ପ୍ରବଳ ଥାଏ; ରାଶି ତେଲ, ଗୁଡ଼, ତିଳ ଲଡୁ, କ୍ଷୀର ଓ ପୁଷ୍ଟିକର ଆହାର ଶରୀରକୁ ବଳ ପ୍ରଦାନ କରେ।',
         hi: 'हेमंत/शिशिर ऋतु: जठराग्नि प्रदीप्त रहती है; तिल, गुड़, दूध एवं पौष्टिक आहार बलवर्धक है।',
         en: 'Winter Season: Digestive fire is strong; consume sesame, jaggery, milk and nourishing foods.'
       };
@@ -325,16 +335,21 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     }
   }, [dayInfo]);
 
+  const foodRestrictionI18n = useMemo(() => getTithiFoodRestrictionI18n(dayInfo.tithiNumber), [dayInfo.tithiNumber]);
+  const taraChandraI18n = useMemo(() => getTarabalaChandrabalaI18n(dayInfo), [dayInfo]);
+  const localizedCityName = language === 'or' ? selectedCity.nameOr : language === 'hi' ? selectedCity.nameHi : selectedCity.nameEn;
+  const localizedPanjikaName = language === 'or' ? selectedPanjika.nameOr : language === 'hi' ? selectedPanjika.nameHi : selectedPanjika.nameEn;
+
   return (
     <div className="mt-5 pt-4 border-t border-amber-500/30 space-y-4">
-      {/* SECTION HEADER: Royal Masthead */}
-      <div className="p-3 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-950/40 via-cosmic-950 to-amber-950/30 border border-amber-500/35 shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+      {/* SECTION HEADER: 3D Royal Masthead */}
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-950/45 via-cosmic-950 to-amber-950/35 border border-amber-500/40 shadow-[0_14px_34px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="p-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/35 shadow-xs">
               <Sparkles className="w-4 h-4 text-amber-400" />
             </span>
-            <h3 className="text-sm sm:text-base font-black text-amber-200 tracking-wide font-serif">
+            <h3 className="text-sm sm:text-base font-black text-amber-200 tracking-wide font-serif py-0.5 leading-snug">
               {language === 'or'
                 ? 'ଆଜିର ଉନ୍ନତ ଦୈନିକ ମାର୍ଗଦର୍ଶିକା ଓ ଶାସ୍ତ୍ରୀୟ ବିଧି'
                 : language === 'hi'
@@ -342,20 +357,23 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                 : 'Advanced Daily Shastric & Life Guidance'}
             </h3>
           </div>
-          <p className="text-[11px] text-slate-400 font-medium">
+          <p className="text-[11px] text-slate-400 font-medium leading-relaxed">
             {language === 'or'
-              ? 'କ୍ୟାଲେଣ୍ଡରର ଯେକୌଣସି ତାରିଖ କ୍ଲିକ୍ କଲେ ଖାଦ୍ୟ ନିଷେଧ, ଯାତ୍ରା ପ୍ରତୀକାର, ଚନ୍ଦ୍ରବଳ ଓ କର୍ମ ଅନୁକୂଳତା ସ୍ୱୟଂକ୍ରିୟ ଭାବେ ଅଦ୍ୟତନ ହୁଏ।'
+              ? 'କ୍ୟାଲେଣ୍ଡରର ଯେକୌଣସି ତାରିଖ ବାଛିଲେ ଖାଦ୍ୟ ନିଷେଧ, ଯାତ୍ରା ପ୍ରତିକାର, ଚନ୍ଦ୍ରବଳ ଓ କର୍ମ ଅନୁକୂଳତା ସ୍ୱୟଂକ୍ରିୟ ଭାବେ ଅଦ୍ୟତନ ହୁଏ।'
               : language === 'hi'
               ? 'कैलेंडर की किसी भी तारीख पर क्लिक करने पर भोजन निषेध, यात्रा उपाय, चंद्रबल एवं कर्म अनुकूलता स्वतः अपडेट होती है।'
-              : 'Click any calendar date to dynamically view dietary rules, travel remedies, Chandrabala & action suitability.'}
+              : 'Select any calendar date to dynamically view dietary rules, travel remedies, Chandrabala & action suitability.'}
           </p>
         </div>
 
         {/* Selected Day Quick Badges */}
         <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-          <span className="text-[11px] font-bold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 rounded-xl flex items-center gap-1">
+          <span className="text-[11px] font-bold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 rounded-xl flex items-center gap-1 shadow-inner">
             <Calendar className="w-3 h-3 text-amber-400" />
-            <span>{formatNumber(dayInfo.dayOfMonth)} ତାରିଖ ({tVaara(dayInfo.panjika.vaara)})</span>
+            <span>
+              {formatNumber(dayInfo.dayOfMonth)}
+              {language === 'or' ? ' ତାରିଖ' : language === 'hi' ? ' तारीख' : ''} ({tVaara(dayInfo.panjika.vaara)})
+            </span>
           </span>
           <span className="text-[10px] font-bold text-sky-300 bg-sky-500/15 border border-sky-500/30 px-2 py-1 rounded-xl">
             {tTithiFromKey(dayInfo.panjika.tithi.nameKey)}
@@ -368,32 +386,32 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
 
       {/* TOP 4 CARDS GRID: Dietary, Travel Direction, Astro Harmony, Astronomical Length */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-        {/* CARD 1: 🥗 ତିଥି ଖାଦ୍ୟ ନିଷେଧ ଓ ଆୟୁର୍ବେଦ ବିଧି */}
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-cosmic-950 via-[#120e06] to-cosmic-950 border border-amber-500/30 shadow-md space-y-3 flex flex-col justify-between">
+        {/* CARD 1: ତିଥି ଖାଦ୍ୟ ନିଷେଧ ଓ ଆୟୁର୍ବେଦ ବିଧି */}
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-cosmic-950 via-[#150f06] to-cosmic-950 border border-amber-500/35 shadow-[0_14px_32px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.08)] hover:-translate-y-0.5 hover:border-amber-400/50 transition-all duration-300 space-y-3 flex flex-col justify-between">
           <div className="space-y-2">
             <div className="flex items-center justify-between border-b border-amber-500/20 pb-2">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300">
+                <div className="w-7 h-7 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300 shadow-inner">
                   <Utensils className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-xs font-bold text-amber-200">
                   {language === 'or' ? 'ତିଥି ଖାଦ୍ୟ ନିଷେଧ ଓ ସ୍ୱାସ୍ଥ୍ୟ ବିଧି' : language === 'hi' ? 'तिथि भोजन निषेध एवं स्वास्थ्य' : 'Dietary Injunctions & Health'}
                 </span>
               </div>
-              <span className="text-[10px] text-amber-400/80 font-mono bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-                ପଦ୍ମ ପୁରାଣ ବିଧି
+              <span className="text-[10px] text-amber-300 font-semibold bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/25">
+                {language === 'or' ? 'ପଦ୍ମ ପୁରାଣ ବିଧି' : language === 'hi' ? 'पद्म पुराण विधि' : 'Padma Purana Rule'}
               </span>
             </div>
 
             {/* Injunction Banner */}
-            <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/35 flex items-start gap-2">
+            <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/35 flex items-start gap-2 shadow-inner">
               <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <span className="text-[10px] font-bold text-rose-400 block uppercase tracking-wider">
-                  {language === 'or' ? 'ଅଦ୍ୟ ଶାସ୍ତ୍ରୀୟ ଭକ୍ଷଣ ନିଷେଧ' : language === 'hi' ? 'आज का शास्त्रीय भोजन निषेध' : 'Today\'s Prohibited Food'}
+                <span className="text-[10px] font-bold text-rose-400 block tracking-wider">
+                  {language === 'or' ? 'ଅଦ୍ୟ ଶାସ୍ତ୍ରୀୟ ଭକ୍ଷଣ ନିଷେଧ' : language === 'hi' ? 'आज का शास्त्रीय भोजन निषेध' : "Today's Prohibited Food"}
                 </span>
-                <p className="text-xs sm:text-sm font-black text-rose-200 mt-0.5">
-                  {dayInfo.foodRestrictionOr}
+                <p className="text-xs sm:text-sm font-black text-rose-200 mt-0.5 leading-snug">
+                  {foodRestrictionI18n[language]}
                 </p>
               </div>
             </div>
@@ -405,7 +423,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                 <span>
                   {language === 'or'
                     ? 'ଆଜି ପବିତ୍ର ଏକାଦଶୀ ମହାବ୍ରତ: ସର୍ବବିଧ ଅନ୍ନ ଓ ଶସ୍ୟ ଭକ୍ଷଣ ନିଷେଧ; ଫଳାହାର ବା ନିର୍ଜଳା ଉପବାସ ପରମ କଲ୍ୟାଣକାରୀ।'
-                    : 'आज एकादशी महाव्रत है: अन्न सेवन सर्वथा वर्जित; फलाहार अथवा निर्जला उपवास करें।'}
+                    : language === 'hi'
+                    ? 'आज एकादशी महाव्रत है: अन्न सेवन सर्वथा वर्जित; फलाहार अथवा निर्जला उपवास करें।'
+                    : 'Sacred Ekadashi Vrata today: Avoid grains and cereals; fruit fast or Sattvic observance recommended.'}
                 </span>
               </div>
             )}
@@ -415,7 +435,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                 <span>
                   {language === 'or'
                     ? 'ଆଜି ସୌର ସଂକ୍ରାନ୍ତି: ତୈଳ ମର୍ଦ୍ଦନ, ଆମିଷ ଓ ପିଆଜ-ରସୁଣ ବର୍ଜନ କରି ସାତ୍ତ୍ୱିକ ହବିଷ୍ୟାନ୍ନ ଗ୍ରହଣ କରନ୍ତୁ।'
-                    : 'आज संक्रांति है: तेल मालिश एवं तामसिक भोजन त्याग कर सात्विक आहार लें।'}
+                    : language === 'hi'
+                    ? 'आज संक्रांति है: तेल मालिश एवं तामसिक भोजन त्याग कर सात्विक आहार लें।'
+                    : 'Solar Sankranti today: Avoid non-veg, onion/garlic and oil massage; embrace Sattvic meals.'}
                 </span>
               </div>
             )}
@@ -424,8 +446,16 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                 <span>{dayInfo.isPurnima ? '🌕' : '🌑'}</span>
                 <span>
                   {dayInfo.isPurnima
-                    ? (language === 'or' ? 'ପୂର୍ଣ୍ଣିମା ତିଥି: ସାତ୍ତ୍ୱିକ କ୍ଷୀର-ଫଳାହାର ଓ ଭଗବତ୍ ଆରାଧନା ଅନୁକୂଳ।' : 'पूर्णिमा तिथि: सात्विक आहार एवं भगवत् पूजा करें।')
-                    : (language === 'or' ? 'ଅମାବାସ୍ୟା ତିଥି: ପିତୃ ତର୍ପଣ ଓ ଶୁଦ୍ଧ ନିରାମିଷ ସାତ୍ତ୍ୱିକ ଭୋଜନ ବିଧେୟ।' : 'अमावस्या तिथि: पितृ तर्पण एवं शुद्ध निरामिष भोजन करें।')}
+                    ? (language === 'or'
+                        ? 'ପୂର୍ଣ୍ଣିମା ତିଥି: ସାତ୍ତ୍ୱିକ କ୍ଷୀର-ଫଳାହାର ଓ ଭଗବତ୍ ଆରାଧନା ଅନୁକୂଳ।'
+                        : language === 'hi'
+                        ? 'पूर्णिमा तिथि: सात्विक आहार एवं भगवत् पूजा करें।'
+                        : 'Purnima Tithi: Favor milk, fruits and spiritual prayers.')
+                    : (language === 'or'
+                        ? 'ଅମାବାସ୍ୟା ତିଥି: ପିତୃ ତର୍ପଣ ଓ ଶୁଦ୍ଧ ନିରାମିଷ ସାତ୍ତ୍ୱିକ ଭୋଜନ ବିଧେୟ।'
+                        : language === 'hi'
+                        ? 'अमावस्या तिथि: पितृ तर्पण एवं शुद्ध निरामिष भोजन करें।'
+                        : 'Amavasya Tithi: Perform Pitru Tarpana and consume pure vegetarian Sattvic meals.')}
                 </span>
               </div>
             )}
@@ -433,40 +463,42 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
 
           {/* Ayurvedic Seasonal Rule */}
           <div className="pt-2 border-t border-slate-800/80 text-[10.5px] text-slate-300 flex items-start gap-1.5">
-            <span className="text-amber-400 shrink-0 font-bold">🌿 {dayInfo.rituInfo?.or || 'ଋତୁ'}:</span>
+            <span className="text-amber-400 shrink-0 font-bold">
+              🌿 {dayInfo.rituInfo?.[language] || dayInfo.rituInfo?.or || (language === 'or' ? 'ଋତୁ' : 'Season')}:
+            </span>
             <span className="text-slate-300 leading-relaxed">{seasonalHealthWisdom[language]}</span>
           </div>
         </div>
 
-        {/* CARD 2: 🧭 ଦିଗଶୂଳ ଓ ଯାତ୍ରା ପ୍ରତୀକାର */}
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-cosmic-950 via-[#0a162b] to-cosmic-950 border border-sky-500/30 shadow-md space-y-3 flex flex-col justify-between">
+        {/* CARD 2: ଦିଗଶୂଳ ଓ ଯାତ୍ରା ପ୍ରତୀକାର */}
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-cosmic-950 via-[#0a162b] to-cosmic-950 border border-sky-500/35 shadow-[0_14px_32px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.08)] hover:-translate-y-0.5 hover:border-sky-400/50 transition-all duration-300 space-y-3 flex flex-col justify-between">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between border-b border-sky-500/20 pb-2">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-xl bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-300">
+                <div className="w-7 h-7 rounded-xl bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-300 shadow-inner">
                   <Compass className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-xs font-bold text-sky-200">
-                  {language === 'or' ? 'ଦିଗଶୂଳ ଓ ଯାତ୍ରା ପ୍ରତୀକାର' : language === 'hi' ? 'दिशाशूल एवं यात्रा उपाय' : 'Directional Travel & Remedy'}
+                  {language === 'or' ? 'ଦିଗଶୂଳ ଓ ଯାତ୍ରା ପ୍ରତିକାର' : language === 'hi' ? 'दिशाशूल एवं यात्रा उपाय' : 'Directional Travel & Remedy'}
                 </span>
               </div>
-              <span className="text-[10px] text-sky-300 font-mono bg-sky-500/10 px-2 py-0.5 rounded-full border border-sky-500/20">
-                {selectedCity.nameOr} ସ୍ଥିତି
+              <span className="text-[10px] text-sky-300 font-semibold bg-sky-500/10 px-2 py-0.5 rounded-full border border-sky-500/25">
+                {localizedCityName}{language === 'or' ? ' ସ୍ଥିତି' : language === 'hi' ? ' स्थिति' : ''}
               </span>
             </div>
 
             {/* Digashula Direction Alert */}
             <div className="p-2.5 rounded-xl bg-amber-950/35 border border-amber-500/35 flex items-start justify-between gap-2">
               <div className="space-y-0.5">
-                <span className="text-[10px] font-bold text-amber-400 block uppercase tracking-wider">
+                <span className="text-[10px] font-bold text-amber-400 block tracking-wider">
                   {language === 'or' ? 'ଅଦ୍ୟ ନିଷିଦ୍ଧ ଯାତ୍ରା ଦିଗ (ଦିଗଶୂଳ)' : language === 'hi' ? 'आज का दिशाशूल' : 'Forbidden Direction Today'}
                 </span>
                 <span className="text-xs sm:text-sm font-black text-amber-200 block">
-                  🧭 {dayInfo.digashula?.directionOr || 'କିଛି ନାହିଁ'}
+                  🧭 {language === 'or' ? dayInfo.digashula?.directionOr : language === 'hi' ? dayInfo.digashula?.directionHi : dayInfo.digashula?.directionEn}
                 </span>
               </div>
               <span className="text-[9.5px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30 shrink-0">
-                {language === 'or' ? 'ଅତି ଜରୁରୀ ନହେଲେ ତ୍ୟାଗ କରନ୍ତୁ' : 'अति आवश्यक न हो तो टालें'}
+                {language === 'or' ? 'ଅତି ଜରୁରୀ ନହେଲେ ତ୍ୟାଗ କରନ୍ତୁ' : language === 'hi' ? 'अति आवश्यक न हो तो टालें' : 'Avoid Unless Urgent'}
               </span>
             </div>
 
@@ -475,11 +507,11 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
               <div className="p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/35 flex items-start gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-[10px] font-bold text-emerald-400 block uppercase tracking-wider">
-                    {language === 'or' ? 'ଦିଗଶୂଳ ଦୋଷ ଖଣ୍ଡନ ପ୍ରତୀକାର (Shastric Remedy)' : language === 'hi' ? 'दिशाशूल निवारण उपाय' : 'Remedy Before Journey'}
+                  <span className="text-[10px] font-bold text-emerald-400 block tracking-wider">
+                    {language === 'or' ? 'ଦିଗଶୂଳ ଦୋଷ ଖଣ୍ଡନ ପ୍ରତିକାର' : language === 'hi' ? 'दिशाशूल निवारण उपाय' : 'Shastric Travel Remedy'}
                   </span>
-                  <p className="text-xs font-semibold text-emerald-200 mt-0.5">
-                    {dayInfo.digashula.remedyOr}
+                  <p className="text-xs font-semibold text-emerald-200 mt-0.5 leading-snug">
+                    {language === 'or' ? dayInfo.digashula.remedyOr : language === 'hi' ? dayInfo.digashula.remedyHi : dayInfo.digashula.remedyEn}
                   </p>
                 </div>
               </div>
@@ -489,62 +521,74 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
           {/* Auspicious Travel Windows */}
           <div className="pt-2 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-[10px]">
             <div className="p-1.5 rounded-lg bg-white/5 border border-white/5">
-              <span className="text-emerald-400 font-bold block">✨ ଶୁଭ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ:</span>
-              <span className="text-slate-200 font-mono font-bold">{abhijitStr || 'ଉପଲବ୍ଧ'}</span>
+              <span className="text-emerald-400 font-bold block">
+                {language === 'or' ? '✨ ଶୁଭ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ:' : language === 'hi' ? '✨ शुभ अभिजित मुहूर्त:' : '✨ Auspicious Abhijit:'}
+              </span>
+              <span className="text-slate-200 font-mono font-bold">
+                {language === 'or' ? formatNumber(abhijitStr || 'ଉପଲବ୍ଧ') : abhijitStr || (language === 'hi' ? 'उपलब्ध' : 'Available')}
+              </span>
             </div>
             <div className="p-1.5 rounded-lg bg-rose-950/30 border border-rose-500/20">
-              <span className="text-rose-400 font-bold block">⚠️ ରାହୁ କାଳ (ଯାତ୍ରା ନିଷେଧ):</span>
-              <span className="text-rose-200 font-mono font-bold">{rahuKaalStr || 'ବର୍ଜିତ'}</span>
+              <span className="text-rose-400 font-bold block">
+                {language === 'or' ? '⚠️ ରାହୁ କାଳ (ଯାତ୍ରା ନିଷେଧ):' : language === 'hi' ? '⚠️ राहु काल (यात्रा निषेध):' : '⚠️ Rahu Kaal (Avoid):'}
+              </span>
+              <span className="text-rose-200 font-mono font-bold">
+                {language === 'or' ? formatNumber(rahuKaalStr || 'ବର୍ଜିତ') : rahuKaalStr || (language === 'hi' ? 'वर्जित' : 'Avoid')}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* CARD 3: 🌙 ଚନ୍ଦ୍ରବଳ ଓ ତାରାବଳ ଭାଗ୍ୟ ଚକ୍ର */}
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-cosmic-950 via-[#1a132b] to-cosmic-950 border border-purple-500/30 shadow-md space-y-3 flex flex-col justify-between">
+        {/* CARD 3: ଚନ୍ଦ୍ରବଳ ଓ ତାରାବଳ ଭାଗ୍ୟ ଚକ୍ର */}
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-cosmic-950 via-[#1a132b] to-cosmic-950 border border-purple-500/35 shadow-[0_14px_32px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.08)] hover:-translate-y-0.5 hover:border-purple-400/50 transition-all duration-300 space-y-3 flex flex-col justify-between">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between border-b border-purple-500/20 pb-2">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-300">
+                <div className="w-7 h-7 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-300 shadow-inner">
                   <Sparkles className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-xs font-bold text-purple-200">
                   {language === 'or' ? 'ଚନ୍ଦ୍ରବଳ ଓ ତାରାବଳ ଭାଗ୍ୟ ଚକ୍ର' : language === 'hi' ? 'चंद्रबल एवं ताराबल चक्र' : 'Chandrabala & Tarabala Fortune'}
                 </span>
               </div>
-              <span className="text-[10px] text-purple-300 font-mono bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
-                ନବତାରା ଗଣନା
+              <span className="text-[10px] text-purple-300 font-semibold bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/25">
+                {language === 'or' ? 'ନବତାରା ଗଣନା' : language === 'hi' ? 'नवतारा गणना' : 'Navatara Math'}
               </span>
             </div>
 
             {/* Tarabala Auspicious Nakshatras */}
             <div className="p-2.5 rounded-xl bg-cosmic-900/80 border border-purple-500/25 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-purple-300 uppercase tracking-wider flex items-center gap-1">
+              <div className="flex items-center justify-between gap-1 flex-wrap">
+                <span className="text-[10px] font-bold text-purple-300 tracking-wider flex items-center gap-1">
                   <span>⭐</span>
-                  <span>{language === 'or' ? 'ଅଦ୍ୟ ଶୁଭ ତାରାବଳ ଜନ୍ମ ନକ୍ଷତ୍ର' : 'आज के शुभ ताराबल नक्षत्र'}</span>
+                  <span>
+                    {language === 'or' ? 'ଅଦ୍ୟ ଶୁଭ ତାରାବଳ ଜନ୍ମ ନକ୍ଷତ୍ର' : language === 'hi' ? 'आज के शुभ ताराबल नक्षत्र' : 'Favorable Birth Stars (Tarabala)'}
+                  </span>
                 </span>
-                <span className="text-[9px] text-emerald-400 font-semibold bg-emerald-500/15 px-1.5 py-0.2 rounded">
-                  ସମ୍ପତ୍, କ୍ଷେମ, ସାଧକ, ମିତ୍ର
+                <span className="text-[9px] text-emerald-400 font-semibold bg-emerald-500/15 px-1.5 py-0.5 rounded">
+                  {language === 'or' ? 'ସମ୍ପତ୍, କ୍ଷେମ, ସାଧକ, ମିତ୍ର' : language === 'hi' ? 'सम्पत्, क्षेम, साधक, मित्र' : 'Sampat • Kshema • Mitra'}
                 </span>
               </div>
               <p className="text-xs text-slate-200 leading-relaxed font-medium">
-                {dayInfo.tarabalaSummaryOr}
+                {taraChandraI18n.tarabala[language]}
               </p>
             </div>
 
             {/* Chandrabala Auspicious Rashis */}
             <div className="p-2.5 rounded-xl bg-cosmic-900/80 border border-cyan-500/25 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1">
+              <div className="flex items-center justify-between gap-1 flex-wrap">
+                <span className="text-[10px] font-bold text-cyan-300 tracking-wider flex items-center gap-1">
                   <span>🌙</span>
-                  <span>{language === 'or' ? 'ଅଦ୍ୟ ଅନୁକୂଳ ଚନ୍ଦ୍ରବଳ ରାଶି' : 'आज के शुभ चंद्रबल राशि'}</span>
+                  <span>
+                    {language === 'or' ? 'ଅଦ୍ୟ ଅନୁକୂଳ ଚନ୍ଦ୍ରବଳ ରାଶି' : language === 'hi' ? 'आज की शुभ चंद्रबल राशियाँ' : 'Favorable Moon Signs (Chandrabala)'}
+                  </span>
                 </span>
-                <span className="text-[9px] text-cyan-400 font-semibold bg-cyan-500/15 px-1.5 py-0.2 rounded">
-                  ଅନୁକୂଳ ଗୋଚର
+                <span className="text-[9px] text-cyan-400 font-semibold bg-cyan-500/15 px-1.5 py-0.5 rounded">
+                  {language === 'or' ? 'ଅନୁକୂଳ ଗୋଚର' : language === 'hi' ? 'अनुकूल गोचर' : 'Favorable Transit'}
                 </span>
               </div>
               <p className="text-xs text-slate-200 leading-relaxed font-medium">
-                {dayInfo.chandrabalaSummaryOr}
+                {taraChandraI18n.chandrabala[language]}
               </p>
             </div>
           </div>
@@ -554,51 +598,57 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
             <span>
               {language === 'or'
                 ? 'ଉପରୋକ୍ତ ରାଶି ଓ ନକ୍ଷତ୍ରଧାରୀ ବ୍ୟକ୍ତିବିଶେଷଙ୍କ ପାଇଁ ଆଜି ନୂଆ କାର୍ଯ୍ୟ, ପରୀକ୍ଷା ଓ ବାର୍ତ୍ତାଳାପରେ ଉଚ୍ଚ ସଫଳତା ପ୍ରାପ୍ତ ହେବ।'
-                : 'उपरोक्त राशि व नक्षत्र वालों के लिए आज का दिन कार्यसिद्धि व सफलता हेतु विशेष फलदायी है।'}
+                : language === 'hi'
+                ? 'उपरोक्त राशि व नक्षत्र वालों के लिए आज का दिन कार्यसिद्धि व सफलता हेतु विशेष फलदायी है।'
+                : 'Individuals born under the above Nakshatras or Moon signs enjoy strong lunar support today.'}
             </span>
           </div>
         </div>
 
-        {/* CARD 4: ⏱️ ସୌର ଦିନମାନ, ରାତ୍ରିମାନ ଓ ସ୍ଫୁଟ ତଥ୍ୟ */}
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-cosmic-950 via-[#1c1808] to-cosmic-950 border border-amber-500/30 shadow-md space-y-3 flex flex-col justify-between">
+        {/* CARD 4: ସୌର ଦିନମାନ, ରାତ୍ରିମାନ ଓ ସ୍ଫୁଟ ତଥ୍ୟ */}
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-cosmic-950 via-[#1c1808] to-cosmic-950 border border-amber-500/35 shadow-[0_14px_32px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.08)] hover:-translate-y-0.5 hover:border-amber-400/50 transition-all duration-300 space-y-3 flex flex-col justify-between">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between border-b border-amber-500/20 pb-2">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300">
+                <div className="w-7 h-7 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300 shadow-inner">
                   <Sun className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-xs font-bold text-amber-200">
                   {language === 'or' ? 'ଦିନମାନ, ରାତ୍ରିମାନ ଓ ସ୍ଫୁଟ ମାନ' : language === 'hi' ? 'दिनमान, रात्रिमान एवं स्फुट' : 'Astronomical Day-Night Length'}
                 </span>
               </div>
-              <span className="text-[10px] text-amber-300 font-mono bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-                ୬୦ ଘଟୀ-ଦଣ୍ଡ ସିଦ୍ଧାନ୍ତ
+              <span className="text-[10px] text-amber-300 font-semibold bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/25">
+                {language === 'or' ? '୬୦ ଘଟୀ-ଦଣ୍ଡ ସିଦ୍ଧାନ୍ତ' : language === 'hi' ? '६० घटी-दंड सिद्धांत' : '60 Ghati System'}
               </span>
             </div>
 
             {/* Dinamana & Ratrimana Matrix */}
             <div className="grid grid-cols-2 gap-2">
               <div className="p-2.5 rounded-xl bg-amber-950/30 border border-amber-500/25">
-                <span className="text-[9.5px] font-bold text-amber-400 block uppercase">
-                  ☀️ ସୌର ଦିନମାନ (Daylight)
+                <span className="text-[9.5px] font-bold text-amber-400 block">
+                  {language === 'or' ? '☀️ ସୌର ଦିନମାନ' : language === 'hi' ? '☀️ सौर दिनमान' : '☀️ Solar Daylight (Dinamana)'}
                 </span>
                 <span className="text-xs sm:text-sm font-black text-amber-200 mt-1 block">
-                  {dayInfo.dinamana?.strOr || `${formatNumber(dayInfo.dinamana?.danda || 30)} ଦଣ୍ଡ ${formatNumber(dayInfo.dinamana?.pala || 0)} ପଳ`}
+                  {language === 'or'
+                    ? (dayInfo.dinamana?.strOr || `${formatNumber(dayInfo.dinamana?.danda || 30)} ଦଣ୍ଡ ${formatNumber(dayInfo.dinamana?.pala || 0)} ପଳ`)
+                    : `${formatNumber(dayInfo.dinamana?.danda || 30)} ${language === 'hi' ? 'दंड' : 'Danda'} ${formatNumber(dayInfo.dinamana?.pala || 0)} ${language === 'hi' ? 'पल' : 'Pala'}`}
                 </span>
                 <span className="text-[9.5px] text-slate-400 block mt-0.5">
-                  ({formatNumber(dayInfo.dinamana?.hours || 12)} ଘଣ୍ଟା {formatNumber(dayInfo.dinamana?.minutes || 0)} ମି.)
+                  ({formatNumber(dayInfo.dinamana?.hours || 12)} {language === 'or' ? 'ଘଣ୍ଟା' : language === 'hi' ? 'घंटे' : 'hrs'} {formatNumber(dayInfo.dinamana?.minutes || 0)} {language === 'or' ? 'ମି.' : language === 'hi' ? 'मि.' : 'min'})
                 </span>
               </div>
 
               <div className="p-2.5 rounded-xl bg-indigo-950/30 border border-indigo-500/25">
-                <span className="text-[9.5px] font-bold text-indigo-300 block uppercase">
-                  🌙 ସୌର ରାତ୍ରିମାନ (Night)
+                <span className="text-[9.5px] font-bold text-indigo-300 block">
+                  {language === 'or' ? '🌙 ସୌର ରାତ୍ରିମାନ' : language === 'hi' ? '🌙 सौर रात्रिमान' : '🌙 Solar Night (Ratrimana)'}
                 </span>
                 <span className="text-xs sm:text-sm font-black text-indigo-200 mt-1 block">
-                  {dayInfo.ratrimana?.strOr || `${formatNumber(dayInfo.ratrimana?.danda || 30)} ଦଣ୍ଡ ${formatNumber(dayInfo.ratrimana?.pala || 0)} ପଳ`}
+                  {language === 'or'
+                    ? (dayInfo.ratrimana?.strOr || `${formatNumber(dayInfo.ratrimana?.danda || 30)} ଦଣ୍ଡ ${formatNumber(dayInfo.ratrimana?.pala || 0)} ପଳ`)
+                    : `${formatNumber(dayInfo.ratrimana?.danda || 30)} ${language === 'hi' ? 'दंड' : 'Danda'} ${formatNumber(dayInfo.ratrimana?.pala || 0)} ${language === 'hi' ? 'पल' : 'Pala'}`}
                 </span>
                 <span className="text-[9.5px] text-slate-400 block mt-0.5">
-                  ({formatNumber(dayInfo.ratrimana?.hours || 12)} ଘଣ୍ଟା {formatNumber(dayInfo.ratrimana?.minutes || 0)} ମି.)
+                  ({formatNumber(dayInfo.ratrimana?.hours || 12)} {language === 'or' ? 'ଘଣ୍ଟା' : language === 'hi' ? 'घंटे' : 'hrs'} {formatNumber(dayInfo.ratrimana?.minutes || 0)} {language === 'or' ? 'ମି.' : language === 'hi' ? 'मि.' : 'min'})
                 </span>
               </div>
             </div>
@@ -606,32 +656,50 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
             {/* Sun & Moon Precise Zodiac Positions */}
             <div className="p-2 rounded-xl bg-white/5 border border-white/5 grid grid-cols-2 gap-2 text-[10.5px]">
               <div>
-                <span className="text-amber-400 font-bold block">☀️ ସୂର୍ଯ୍ୟ ରାଶି ସ୍ଫୁଟ:</span>
-                <span className="text-slate-200 font-semibold">{dayInfo.suryaRashiInfo.rashiOr} ({dayInfo.suryaRashiInfo.degreesStrOr})</span>
+                <span className="text-amber-400 font-bold block">
+                  {language === 'or' ? '☀️ ସୂର୍ଯ୍ୟ ରାଶି ସ୍ଫୁଟ:' : language === 'hi' ? '☀️ सूर्य राशि स्फुट:' : '☀️ Sun Longitude:'}
+                </span>
+                <span className="text-slate-200 font-semibold">
+                  {language === 'or' ? dayInfo.suryaRashiInfo.rashiOr : language === 'hi' ? dayInfo.suryaRashiInfo.rashiHi : dayInfo.suryaRashiInfo.rashiEn} (
+                  {language === 'or' ? dayInfo.suryaRashiInfo.degreesStrOr : dayInfo.suryaRashiInfo.degreesStrEn})
+                </span>
               </div>
               <div>
-                <span className="text-sky-300 font-bold block">🌙 ଚନ୍ଦ୍ର ରାଶି ସ୍ଫୁଟ:</span>
-                <span className="text-slate-200 font-semibold">{dayInfo.chandraRashiInfo.rashiOr} ({dayInfo.chandraRashiInfo.degreesStrOr})</span>
+                <span className="text-sky-300 font-bold block">
+                  {language === 'or' ? '🌙 ଚନ୍ଦ୍ର ରାଶି ସ୍ଫୁଟ:' : language === 'hi' ? '🌙 चंद्र राशि स्फुट:' : '🌙 Moon Longitude:'}
+                </span>
+                <span className="text-slate-200 font-semibold">
+                  {language === 'or' ? dayInfo.chandraRashiInfo.rashiOr : language === 'hi' ? dayInfo.chandraRashiInfo.rashiHi : dayInfo.chandraRashiInfo.rashiEn} (
+                  {language === 'or' ? dayInfo.chandraRashiInfo.degreesStrOr : dayInfo.chandraRashiInfo.degreesStrEn})
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="pt-2 border-t border-slate-800/80 text-[10px] text-slate-400 flex items-center justify-between">
-            <span>ଅୟନାଂଶ: {dayInfo.panjika.ayanamsa.toFixed(2)}° ଲାହିଡ଼ୀ</span>
-            <span className="text-amber-400/90 font-medium">୧ ଦିବାରାତ୍ର = ୬୦ ଦଣ୍ଡ = ୩୬୦୦ ପଳ</span>
+          <div className="pt-2 border-t border-slate-800/80 text-[10px] text-slate-400 flex items-center justify-between gap-2 flex-wrap">
+            <span>
+              {language === 'or'
+                ? `ଅୟନାଂଶ: ${formatNumber(dayInfo.panjika.ayanamsa.toFixed(2))}° ଲାହିଡ଼ୀ`
+                : language === 'hi'
+                ? `अयनांश: ${dayInfo.panjika.ayanamsa.toFixed(2)}° लाहिड़ी`
+                : `Lahiri Ayanamsha: ${dayInfo.panjika.ayanamsa.toFixed(2)}°`}
+            </span>
+            <span className="text-amber-400/90 font-medium">
+              {language === 'or' ? '୧ ଦିବାରାତ୍ର = ୬୦ ଦଣ୍ଡ = ୩୬୦୦ ପଳ' : language === 'hi' ? '१ अहोरात्र = ६० दंड = ३६०० पल' : '1 Day-Night = 60 Danda = 3600 Pala'}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* FULL-WIDTH SECTION: ⚡ ଦୈନିକ କର୍ମ ଅନୁକୂଳତା ସୂଚକ (Daily Practical Action Suitability Matrix) */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-cosmic-950 via-[#0e1626] to-cosmic-950 border border-emerald-500/30 shadow-xl space-y-3">
+      {/* FULL-WIDTH SECTION: ଦୈନିକ କର୍ମ ଅନୁକୂଳତା ସୂଚକ (Daily Practical Action Suitability Matrix) */}
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-cosmic-950 via-[#0e1626] to-cosmic-950 border border-emerald-500/35 shadow-[0_16px_36px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] space-y-3">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-emerald-500/20 pb-2.5">
           <div className="flex items-center gap-2">
             <span className="p-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-xs">
               <Award className="w-4 h-4 text-emerald-400" />
             </span>
             <div>
-              <h4 className="text-xs sm:text-sm font-black text-emerald-200">
+              <h4 className="text-xs sm:text-sm font-black text-emerald-200 py-0.5 leading-snug">
                 {language === 'or'
                   ? 'ଦୈନିକ କର୍ମ ଅନୁକୂଳତା ସୂଚକ (ଶୁଭ-ଅଶୁଭ କର୍ମ ବିଚାର)'
                   : language === 'hi'
@@ -641,12 +709,14 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
               <p className="text-[10px] text-slate-400 font-medium">
                 {language === 'or'
                   ? 'ଆଜିର ତିଥି, ବାର, ନକ୍ଷତ୍ର ଓ ଯୋଗ ଆଧାରରେ ୫ଟି ମୁଖ୍ୟ ସାଂସାରିକ କାର୍ଯ୍ୟର ଶାସ୍ତ୍ରୀୟ ବିଶ୍ଳେଷଣ'
-                  : '5 essential life actions analyzed using today\'s authentic Tithi, Vaara, Nakshatra & Yoga.'}
+                  : language === 'hi'
+                  ? 'आज की तिथि, वार, नक्षत्र व योग पर आधारित ५ प्रमुख कार्यों का शास्त्रीय विश्लेषण'
+                  : "5 essential life actions analyzed using today's authentic Tithi, Vaara, Nakshatra & Yoga."}
               </p>
             </div>
           </div>
           <span className="text-[10px] font-bold text-emerald-300 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/25 shrink-0">
-            ଶାସ୍ତ୍ରୀୟ ସିଦ୍ଧାନ୍ତ ଗଣନା
+            {language === 'or' ? 'ଶାସ୍ତ୍ରୀୟ ସିଦ୍ଧାନ୍ତ ଗଣନା' : language === 'hi' ? 'शास्त्रीय सिद्धांत गणना' : 'Shastric Muhurta Math'}
           </span>
         </div>
 
@@ -657,21 +727,21 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
             return (
               <div
                 key={act.id}
-                className={`p-3 rounded-xl border flex flex-col justify-between space-y-2 transition-all ${
+                className={`p-3 rounded-xl border flex flex-col justify-between space-y-2 transition-all duration-300 shadow-[0_8px_18px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.06)] hover:-translate-y-0.5 ${
                   act.status === 'shubha'
-                    ? 'bg-emerald-950/20 border-emerald-500/30 hover:border-emerald-400/50'
+                    ? 'bg-emerald-950/25 border-emerald-500/35 hover:border-emerald-400/60'
                     : act.status === 'varjita'
-                    ? 'bg-rose-950/20 border-rose-500/30 hover:border-rose-400/50'
-                    : 'bg-amber-950/20 border-amber-500/30 hover:border-amber-400/50'
+                    ? 'bg-rose-950/25 border-rose-500/35 hover:border-rose-400/60'
+                    : 'bg-amber-950/25 border-amber-500/35 hover:border-amber-400/60'
                 }`}
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-1.5">
-                      <div className="p-1 rounded-lg bg-white/10 text-white">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="p-1 rounded-lg bg-white/10 text-white shrink-0">
                         <Icon className="w-3.5 h-3.5" />
                       </div>
-                      <span className="text-[11px] font-bold text-slate-100 line-clamp-1">
+                      <span className="text-[11px] font-bold text-slate-100 leading-snug">
                         {act.title[language]}
                       </span>
                     </div>
@@ -692,8 +762,12 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
 
                 {/* Best Recommended Timing */}
                 <div className="pt-1.5 border-t border-white/5 text-[9.5px] text-amber-300/90 font-mono">
-                  <span className="text-slate-400 block text-[8.5px] font-sans uppercase">ପ୍ରଶସ୍ତ ସମୟ:</span>
-                  <span className="font-bold">{act.bestWindow[language]}</span>
+                  <span className="text-slate-400 block text-[8.5px] font-sans">
+                    {language === 'or' ? 'ପ୍ରଶସ୍ତ ସମୟ:' : language === 'hi' ? 'प्रशस्त समय:' : 'Recommended Window:'}
+                  </span>
+                  <span className="font-bold">
+                    {language === 'or' ? formatNumber(act.bestWindow[language]) : act.bestWindow[language]}
+                  </span>
                 </div>
               </div>
             );
@@ -701,43 +775,90 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         </div>
       </div>
 
-      {/* SRIMANDIR SACRED HERITAGE & PANJIKA TRADITION CALLOUT */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-[#1a1104] via-cosmic-950 to-[#120803] border border-amber-500/40 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div className="space-y-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-base sm:text-lg">🛕</span>
-            <h4 className="text-xs sm:text-sm font-black text-amber-200 font-serif">
-              {language === 'or' ? 'ଶ୍ରୀମନ୍ଦିର ପରମ୍ପରା ଓ ପାଞ୍ଜି ପରାମର୍ଶ' : 'श्रीक्षेत्र जगन्नाथ परंपरा एवं पंचांग निर्देश'}
-            </h4>
-          </div>
-          {dayInfo.jagannathBesha ? (
-            <div className="text-xs text-amber-300 font-medium leading-relaxed">
-              <span className="font-bold text-amber-100">👑 ଅଦ୍ୟ ମହାପ୍ରଭୁଙ୍କ ବେଶ: {dayInfo.jagannathBesha.or}</span>
-              {dayInfo.jagannathBesha.descriptionOr && (
-                <span className="block text-[11px] text-slate-300 mt-0.5">{dayInfo.jagannathBesha.descriptionOr}</span>
+      {/* REGIONAL PANCHANG GUIDANCE OR ODISHAS SRIMANDIR HERITAGE CALLOUT */}
+      {(() => {
+        const activeStateEn = dayInfo.stateEn || inferStateFromLocation(selectedCity);
+        const isOdishaContext = activeStateEn === 'Odisha' && !isPanIndiaPanchangId(selectedPanjika.id);
+        const stateName = getStateTrilingualName(activeStateEn);
+        const editionMeta = getPanjikaEditionMetaI18n(selectedPanjika, language);
+
+        return (
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-[#1a1104] via-cosmic-950 to-[#120803] border border-amber-500/40 shadow-[0_14px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-base sm:text-lg">{isOdishaContext ? '🛕' : '🏛️'}</span>
+                <h4 className="text-xs sm:text-sm font-black text-amber-200 font-serif py-0.5 leading-snug">
+                  {isOdishaContext
+                    ? language === 'or'
+                      ? 'ଶ୍ରୀମନ୍ଦିର ପରମ୍ପରା ଓ ପାଞ୍ଜି ପରାମର୍ଶ'
+                      : language === 'hi'
+                      ? 'श्रीक्षेत्र जगन्नाथ परंपरा एवं पंचांग निर्देश'
+                      : 'Srimandir Heritage & Panjika Guidance'
+                    : language === 'or'
+                    ? `${stateName.or} ଆଞ୍ଚଳିକ ପଞ୍ଚାଙ୍ଗ ଓ ପରମ୍ପରା ନିର୍ଦ୍ଦେଶ`
+                    : language === 'hi'
+                    ? `${stateName.hi} क्षेत्रीय पंचांग एवं परंपरा निर्देश`
+                    : `${stateName.en} Regional Panchang & Tradition Guidance`}
+                </h4>
+              </div>
+
+              {isOdishaContext ? (
+                dayInfo.jagannathBesha ? (
+                  <div className="text-xs text-amber-300 font-medium leading-relaxed">
+                    <span className="font-bold text-amber-100">
+                      👑{' '}
+                      {language === 'or'
+                        ? `ଅଦ୍ୟ ମହାପ୍ରଭୁଙ୍କ ବେଶ: ${dayInfo.jagannathBesha.or}`
+                        : language === 'hi'
+                        ? `आज का वेश: ${dayInfo.jagannathBesha.hi}`
+                        : `Today's Sacred Besha: ${dayInfo.jagannathBesha.en}`}
+                    </span>
+                    <span className="block text-[11px] text-slate-300 mt-0.5">
+                      {language === 'or'
+                        ? dayInfo.jagannathBesha.descriptionOr
+                        : language === 'hi'
+                        ? dayInfo.jagannathBesha.descriptionHi || dayInfo.jagannathBesha.en
+                        : dayInfo.jagannathBesha.descriptionEn || dayInfo.jagannathBesha.en}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    {language === 'or'
+                      ? 'ଶ୍ରୀମନ୍ଦିର ନିତ୍ୟ ସେବା: ସକାଳେ ସାଧା ବେଶ, ମଧ୍ୟାହ୍ନରେ ଚନ୍ଦନ ବେଶ ଏବଂ ରାତ୍ରି ପହୁଡ଼ରେ ପାଟବସ୍ତ୍ର-କୁସୁମ ସୁଶୋଭିତ ବଡ଼ସିଂହାର ବେଶ।'
+                      : language === 'hi'
+                      ? 'श्रीमंदिर नित्य सेवा: प्रातः सादा वेश, मध्याह्न चंदन वेश एवं रात्रि शयन में बड़सिंघार पुष्प वेश।'
+                      : 'Daily Srimandir Niti: Sadha Besha at dawn, Chandan Lagi at midday, and Badasinghara floral adornment at night.'}
+                  </p>
+                )
+              ) : (
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  {language === 'or'
+                    ? `${stateName.or} (${localizedCityName}) ପାଇଁ ${editionMeta.tradition}। ସୂର୍ଯ୍ୟୋଦୟ, ତିଥି, ନକ୍ଷତ୍ର ଓ ରାଜ୍ୟ ପର୍ବ ସ୍ଥାନୀୟ ଅକ୍ଷାଂଶ-ଦ୍ରାଘିମାରୁ ଗଣିତ।`
+                    : language === 'hi'
+                    ? `${stateName.hi} (${localizedCityName}) हेतु ${editionMeta.tradition}। सूर्योदय, तिथि, नक्षत्र व राजकीय पर्व स्थानीय अक्षांश-देशांतर पर आधारित हैं।`
+                    : `${editionMeta.tradition} for ${stateName.en} (${localizedCityName}). Local sunrise, Tithi, Nakshatra, and regional festivals are computed astronomically for your coordinates.`}
+                </p>
+              )}
+
+              {dayInfo.panjikaNotes && (
+                <p className="text-[10px] text-amber-400/90 mt-0.5">
+                  📜 {localizedPanjikaName} {language === 'or' ? 'ଟିପ୍ପଣୀ:' : language === 'hi' ? 'टिप्पणी:' : 'Note:'}{' '}
+                  {dayInfo.panjikaNotes[language] || dayInfo.panjikaNotes.en}
+                </p>
               )}
             </div>
-          ) : (
-            <p className="text-[11px] text-slate-300 leading-relaxed">
-              ଶ୍ରୀମନ୍ଦିର ନିତ୍ୟ ସେବା: ସକାଳେ ସାଧା ବେଶ, ମଧ୍ୟାହ୍ନରେ ଚନ୍ଦନ ବେଶ ଏବଂ ରାତ୍ରି ପହୁଡ଼ରେ ପାଟବସ୍ତ୍ର-କୁସୁମ ସୁଶୋଭିତ ବଡ଼ସିଂହାର ବେଶ।
-            </p>
-          )}
-          {dayInfo.panjikaNotes && (
-            <p className="text-[10px] text-amber-400/90 font-mono mt-0.5">
-              📜 {selectedPanjika.nameOr} ଟିପ୍ପଣୀ: {dayInfo.panjikaNotes.or}
-            </p>
-          )}
-        </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[10px] text-slate-400 bg-white/5 border border-white/10 px-2.5 py-1 rounded-xl">
-            {selectedPanjika.nameOr}
-          </span>
-          <span className="text-[10px] text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2.5 py-1 rounded-xl">
-            {selectedCity.nameOr}
-          </span>
-        </div>
-      </div>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <span className="text-[10px] text-slate-300 bg-white/5 border border-white/10 px-2.5 py-1 rounded-xl">
+                {localizedPanjikaName}
+              </span>
+              <span className="text-[10px] text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2.5 py-1 rounded-xl">
+                {localizedCityName}
+              </span>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
-};
+});

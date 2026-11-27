@@ -1,4 +1,4 @@
-import { getJulianDay, getJulianCenturies } from './julian';
+import { getCalibratedEphemerisJulianDay, getJulianCenturies } from './julian';
 import { getLahiriAyanamsha } from './ayanamsha';
 
 export function normalizeDegrees(deg: number): number {
@@ -50,7 +50,7 @@ function solveKepler(M_rad: number, e: number): number {
 
 /**
  * Calculates geocentric ecliptic longitude for an exterior or interior planet
- * using standard Keplerian orbital elements (Standish & Meeus / JPL)
+ * using standard Keplerian orbital elements (NASA JPL Standish Table 1 & Table 2a/2b)
  */
 function calculateGeocentricLongitude(
   T: number,
@@ -60,7 +60,8 @@ function calculateGeocentricLongitude(
   L0: number, dL: number,
   w0: number, dw: number,
   O0: number, dO: number,
-  xEarth: number, yEarth: number
+  xEarth: number, yEarth: number,
+  deltaM: number = 0
 ): { longitude: number; x: number; y: number; z: number } {
   const a = a0 + da * T;
   const e = e0 + de * T;
@@ -69,7 +70,7 @@ function calculateGeocentricLongitude(
   const w = normalizeDegrees(w0 + dw * T); // longitude of perihelion
   const O = toRadians(O0 + dO * T); // longitude of ascending node
 
-  const M = normalizeDegrees(L - w);
+  const M = normalizeDegrees(L - w + deltaM);
   const E = solveKepler(toRadians(M), e);
 
   // Position in orbital plane
@@ -91,7 +92,7 @@ function calculateGeocentricLongitude(
   const xGeo = xHelio - xEarth;
   const yGeo = yHelio - yEarth;
 
-  let lonGeo = toDegrees(Math.atan2(yGeo, xGeo));
+  const lonGeo = toDegrees(Math.atan2(yGeo, xGeo));
   return {
     longitude: normalizeDegrees(lonGeo),
     x: xGeo,
@@ -101,11 +102,13 @@ function calculateGeocentricLongitude(
 }
 
 /**
- * Astronomical Ephemeris Engine (Chapront-Touzé & Keplerian Geocentric VSOP)
- * Converts Tropical Coordinates to Sidereal (Nirayana) with Lahiri Ayanamsha
+ * Multi-Century Astronomical Ephemeris Engine (1900–2150+)
+ * - Secular NASA Espenak–Meeus Delta-T tidal correction anchored at the 2026 Indian Panchang epoch
+ * - NASA JPL Standish Table 2a+2b (3000 BC – 3000 AD) 2:5 Jupiter–Saturn Great Inequality for Guru & Shani
+ * - Converts Tropical Coordinates to Sidereal (Nirayana) with Lahiri Ayanamsha (where nutation cancels identically)
  */
 function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRetrograde'> {
-  const jd = getJulianDay(date);
+  const jd = getCalibratedEphemerisJulianDay(date);
   const T = getJulianCenturies(jd);
   const ayanamsa = getLahiriAyanamsha(jd);
 
@@ -124,40 +127,18 @@ function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRet
   const xEarth = earthSunDist * Math.cos(toRadians(earthHelioLon));
   const yEarth = earthSunDist * Math.sin(toRadians(earthHelioLon));
 
-  // 2. Moon Mean Longitude & Periodic Perturbations
-  // Reference: Jean Meeus, "Astronomical Algorithms" 2nd Ed., Chapter 47 (Lunar Theory).
-  //
-  // NOTATION (Meeus) -> (this engine):
-  //   L'  = Moon's mean longitude        -> L_moon
-  //   D   = mean elongation of the Moon  -> D_moon
-  //   M   = Moon's mean anomaly          -> M_moon
-  //   M'  = SUN's mean anomaly           -> M_sun (reused from section 1 above)
-  //   F   = Moon's argument of latitude  -> F_moon
-  //
-  // CRITICAL: the dominant 6.288774 deg periodic term is driven by the SUN's mean
-  // anomaly M' (~0.9856 deg/day), NOT the Moon's anomaly M (~13.176 deg/day).
-  // Using M there injects a spurious rate error of up to +/-1.4 deg/day into the
-  // Moon-Sun elongation, which makes sunrises skip whole tithis and corrupts
-  // every festival date derived from tithi boundaries.
-  const L_moon = normalizeDegrees(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T);
-  const D_moon = normalizeDegrees(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T);
-  const M_moon = normalizeDegrees(134.9633964 + 477198.8675055 * T + 0.0087414 * T * T);
-  const F_moon = normalizeDegrees(93.2720950 + 483202.0175233 * T - 0.0036539 * T * T);
+  // 2. Moon Mean Longitude & Periodic Perturbations (Jean Meeus Ch. 47)
+  const L_moon = normalizeDegrees(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T + (T * T * T) / 538841);
+  const D_moon = normalizeDegrees(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T + (T * T * T) / 545868);
+  const M_moon = normalizeDegrees(134.9633964 + 477198.8675055 * T + 0.0087414 * T * T + (T * T * T) / 69699);
+  const F_moon = normalizeDegrees(93.2720950 + 483202.0175233 * T - 0.0036539 * T * T - (T * T * T) / 3526000);
 
-  // Eccentricity correction factor for terms involving M and M' (Meeus 47.10)
   const E = 1 - 0.002516 * T - 0.0000074 * T * T;
 
-  // Additive arguments (Meeus 47.12)
   const A1 = 119.75 + 131.849 * T;
   const A2 = 53.09 + 479264.290 * T;
   const A3 = 313.45 + 481266.484 * T;
 
-  // Meeus Table 47.A (principal terms).
-  // NOTE the anomaly roles: the 6.288774 deg term is driven by the MOON's mean
-  // anomaly M' (13.176 deg/day) and the 0.185116 deg term by the SUN's mean
-  // anomaly M (0.9856 deg/day). Swapping them mis-states the elongation rate
-  // and injects a spurious annual error of up to ~13 deg in elongation
-  // (roughly one day of tithi drift).
   const moonPerturbations =
       6.288774 * E * Math.sin(toRadians(M_moon))
     + 1.274027 * E * E * Math.sin(toRadians(2 * D_moon - M_moon))
@@ -184,7 +165,7 @@ function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRet
   const moonTropical = normalizeDegrees(L_moon + moonPerturbations);
   const moonSidereal = normalizeDegrees(moonTropical - ayanamsa);
 
-  // 3. True Geocentric Coordinates for All Planets (NASA JPL Table of Orbital Elements)
+  // 3. True Geocentric Coordinates for All Planets (NASA JPL Standish Multi-Century Elements)
   // Mercury
   const merc = calculateGeocentricLongitude(
     T,
@@ -221,28 +202,39 @@ function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRet
     xEarth, yEarth
   );
 
-  // Jupiter
+  // Jupiter (NASA JPL Standish Table 2a + 2b 3000 BC – 3000 AD with 2:5 Great Inequality for 1900–2150+ Rashi accuracy)
+  const fGreatIneq = toRadians(38.35125000 * T);
+  const deltaMJup =
+    -0.00012452 * T * T +
+    0.06064060 * Math.cos(fGreatIneq) -
+    0.35635438 * Math.sin(fGreatIneq);
   const jup = calculateGeocentricLongitude(
     T,
-    5.20288700, -0.00011607,
-    0.04838624, -0.00013253,
-    1.30439695, -0.00183714,
-    34.39644051, 3034.74612775,
-    14.72847983, 0.21252668,
-    100.47390909, 0.20469106,
-    xEarth, yEarth
+    5.20248019, -0.00002864,
+    0.04853590, 0.00018026,
+    1.29861416, -0.00322699,
+    34.33479152, 3034.90371757,
+    14.27495244, 0.18199196,
+    100.29282654, 0.13024619,
+    xEarth, yEarth,
+    deltaMJup
   );
 
-  // Saturn
+  // Saturn (NASA JPL Standish Table 2a + 2b 3000 BC – 3000 AD with 2:5 Great Inequality for 1900–2150+ Rashi accuracy)
+  const deltaMSat =
+    0.00025899 * T * T -
+    0.13434469 * Math.cos(fGreatIneq) +
+    0.87320147 * Math.sin(fGreatIneq);
   const sat = calculateGeocentricLongitude(
     T,
-    9.53667594, -0.00125060,
-    0.05386179, -0.00050991,
-    2.48599187, 0.00193609,
-    49.95424423, 1222.49362201,
-    92.59887831, -0.41897216,
-    113.66242448, -0.28867794,
-    xEarth, yEarth
+    9.54149883, -0.00003065,
+    0.05550825, -0.00032044,
+    2.49424102, 0.00451969,
+    50.07571329, 1222.11494724,
+    92.86136063, 0.54179478,
+    113.63998702, -0.25015002,
+    xEarth, yEarth,
+    deltaMSat
   );
 
   // Convert to Sidereal (Nirayana) with Lahiri Ayanamsha
@@ -252,7 +244,7 @@ function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRet
   const jupiterSidereal = normalizeDegrees(jup.longitude - ayanamsa);
   const saturnSidereal = normalizeDegrees(sat.longitude - ayanamsa);
 
-  // 4. Rahu & Ketu (True Mean Node)
+  // 4. Rahu & Ketu (Mean Lunar Node)
   const omega = normalizeDegrees(125.04452 - 1934.136261 * T + 0.0020708 * T * T);
   const rahuSidereal = normalizeDegrees(omega - ayanamsa);
   const ketuSidereal = normalizeDegrees(rahuSidereal + 180);
@@ -285,5 +277,44 @@ export function calculatePlanetaryPositions(date: Date): PlanetaryPositionsRaw {
       venus: normalizeDegrees(current.venus - prev.venus) > 180,
       saturn: normalizeDegrees(current.saturn - prev.saturn) > 180
     }
+  };
+}
+
+export interface PlanetaryDailySpeeds {
+  sun: number;
+  moon: number;
+  mars: number;
+  mercury: number;
+  jupiter: number;
+  venus: number;
+  saturn: number;
+  rahu: number;
+}
+
+/**
+ * Signed apparent geocentric daily motion (deg/day) via +/-12h central difference.
+ * Negative values indicate retrograde (Vakri) motion.
+ */
+export function calculatePlanetarySpeeds(date: Date): PlanetaryDailySpeeds {
+  const halfDayMs = 12 * 3600 * 1000;
+  const before = _calculateBasePositions(new Date(date.getTime() - halfDayMs));
+  const after = _calculateBasePositions(new Date(date.getTime() + halfDayMs));
+
+  const signedDelta = (a: number, b: number) => {
+    let diff = (b - a) % 360;
+    if (diff > 180) diff -= 360;
+    if (diff < -180) diff += 360;
+    return diff;
+  };
+
+  return {
+    sun: signedDelta(before.sun, after.sun),
+    moon: signedDelta(before.moon, after.moon),
+    mars: signedDelta(before.mars, after.mars),
+    mercury: signedDelta(before.mercury, after.mercury),
+    jupiter: signedDelta(before.jupiter, after.jupiter),
+    venus: signedDelta(before.venus, after.venus),
+    saturn: signedDelta(before.saturn, after.saturn),
+    rahu: signedDelta(before.rahu, after.rahu)
   };
 }

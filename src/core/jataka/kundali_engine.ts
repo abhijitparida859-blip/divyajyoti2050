@@ -22,6 +22,8 @@ import { calculateBhriguNandiNadi } from './bhrigu_nandi_nadi_engine';
 import { calculateNakshatraSacredLore } from './nakshatra_sacred_engine';
 import { calculateComprehensiveLifeDomains } from './life_domains_engine';
 import { calculateSpecialLagnas } from './special_lagnas_engine';
+import { evaluatePlanetSignDignity, formatHouseOrdinal, getLocalizedPlanet, getLocalizedSign } from './jataka_localization';
+import { inferStateFromLocation } from '../panjika/odia_calendar_engine';
 
 export const ZODIAC_SIGNS: ZodiacSign[] = [
   'Mesha', 'Vrishabha', 'Mithuna', 'Karka',
@@ -49,12 +51,34 @@ export const RASHI_LORDS: Record<ZodiacSign, PlanetName> = {
  * converting accurately to true UTC for Julian Day Ephemeris calculations.
  */
 export function parseDateTimeWithTimezone(dateStr: string, timeStr: string, tzOffsetHours: number = 5.5): Date {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  const [hours, minutes] = timeStr.split(':').map(Number);
-  // Construct UTC date object
-  const d = new Date(Date.UTC(year, month - 1, day, hours, minutes, 0));
+  const safeTz = Number.isFinite(tzOffsetHours) ? tzOffsetHours : 5.5;
+  const dateParts = typeof dateStr === 'string' ? dateStr.trim().split('-').map(Number) : [];
+  const rawY = dateParts[0];
+  const rawM = dateParts[1];
+  const rawD = dateParts[2];
+  const isValidDateParts =
+    dateParts.length === 3 &&
+    Number.isFinite(rawY) && rawY >= 1900 && rawY <= 2150 &&
+    Number.isFinite(rawM) && rawM >= 1 && rawM <= 12 &&
+    Number.isFinite(rawD) && rawD >= 1 && rawD <= 31;
+
+  const now = new Date();
+  const year = isValidDateParts ? Math.trunc(rawY) : now.getFullYear();
+  const month = isValidDateParts ? Math.trunc(rawM) : (now.getMonth() + 1);
+  const day = isValidDateParts ? Math.trunc(rawD) : now.getDate();
+
+  const timeParts = typeof timeStr === 'string' ? timeStr.trim().split(':').map(Number) : [];
+  const hours = Number.isFinite(timeParts[0]) && timeParts[0] >= 0 && timeParts[0] <= 23 ? Math.trunc(timeParts[0]) : 6;
+  const minutes = Number.isFinite(timeParts[1]) && timeParts[1] >= 0 && timeParts[1] <= 59 ? Math.trunc(timeParts[1]) : 0;
+  const seconds = Number.isFinite(timeParts[2]) && timeParts[2] >= 0 && timeParts[2] <= 59 ? Math.trunc(timeParts[2]) : 0;
+
+  // Construct UTC date object (exact 1-second resolution for Lagna, KP Sub-Lord & D60 Shashtiamsha)
+  const d = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds));
+  if (!Number.isFinite(d.getTime())) {
+    return new Date();
+  }
   // Subtract timezone offset to get real UTC time
-  d.setTime(d.getTime() - Math.round(tzOffsetHours * 60 * 60 * 1000));
+  d.setTime(d.getTime() - Math.round(safeTz * 60 * 60 * 1000));
   return d;
 }
 
@@ -77,21 +101,34 @@ export function calculateAscendant(dateUTC: Date, latitude: number, longitude: n
   const lstRad = toRadians(lst);
   const latRad = toRadians(latitude);
 
-  // Trigonometric Ascendant formula
+  // Trigonometric Ascendant formula (Meeus / Surya Siddhanta exact Eastern horizon ecliptic longitude)
   const y = Math.cos(lstRad);
   const x = -Math.sin(lstRad) * Math.cos(epsRad) - Math.tan(latRad) * Math.sin(epsRad);
-  let ascTropical = toDegrees(Math.atan2(y, x));
-  ascTropical = normalizeDegrees(ascTropical + 90);
+  const ascTropical = normalizeDegrees(toDegrees(Math.atan2(y, x)));
 
   // Convert to Sidereal (Nirayana) with Lahiri Ayanamsha
   const ascSidereal = normalizeDegrees(ascTropical - ayanamsa);
-  const signIndex = Math.floor(ascSidereal / 30);
+  const signIndex = Math.floor(ascSidereal / 30) % 12;
 
   return {
     degree: ascSidereal,
     sign: ZODIAC_SIGNS[signIndex],
     signIndex
   };
+}
+
+/**
+ * Calculates Sidereal Midheaven (MC / Dashama Bhava Madhya) for authentic Sripati cusps.
+ */
+export function calculateMidheaven(dateUTC: Date, longitude: number): number {
+  const jd = getJulianDay(dateUTC);
+  const T = getJulianCenturies(jd);
+  const ayanamsa = getLahiriAyanamsha(jd);
+  const gmst = normalizeDegrees(280.46061837 + 360.98564736629 * (jd - 2451545.0) + 0.000387933 * T * T);
+  const lstRad = toRadians(normalizeDegrees(gmst + longitude));
+  const epsRad = toRadians(23.4392911 - 0.0130042 * T);
+  const mcTropical = normalizeDegrees(toDegrees(Math.atan2(Math.sin(lstRad), Math.cos(lstRad) * Math.cos(epsRad))));
+  return normalizeDegrees(mcTropical - ayanamsa);
 }
 
 /**
@@ -131,6 +168,7 @@ export function calculateAshtakavarga(planets: Record<PlanetName, PlanetPosition
  */
 export function calculatePlanetaryAspects(planets: Record<PlanetName, PlanetPosition>): { planet: PlanetName; aspectedHouses: number[] }[] {
   const result: { planet: PlanetName; aspectedHouses: number[] }[] = [];
+  const nthFrom = (house: number, n: number) => ((house + n - 2) % 12) + 1;
 
   for (const [pName, pPos] of Object.entries(planets)) {
     const p = pName as PlanetName;
@@ -138,18 +176,18 @@ export function calculatePlanetaryAspects(planets: Record<PlanetName, PlanetPosi
     const aspects: number[] = [];
 
     // All planets aspect 7th from their position
-    aspects.push(((h + 6 - 1) % 12) + 1);
+    aspects.push(nthFrom(h, 7));
 
-    // Special aspects
+    // Special Parashari aspects (inclusive counting: 1 = self)
     if (p === 'Mangala') {
-      aspects.push(((h + 4 - 1) % 12) + 1); // 4th
-      aspects.push(((h + 8 - 1) % 12) + 1); // 8th
+      aspects.push(nthFrom(h, 4)); // 4th
+      aspects.push(nthFrom(h, 8)); // 8th
     } else if (p === 'Guru' || p === 'Rahu' || p === 'Ketu') {
-      aspects.push(((h + 5 - 1) % 12) + 1); // 5th
-      aspects.push(((h + 9 - 1) % 12) + 1); // 9th
+      aspects.push(nthFrom(h, 5)); // 5th
+      aspects.push(nthFrom(h, 9)); // 9th
     } else if (p === 'Shani') {
-      aspects.push(((h + 3 - 1) % 12) + 1); // 3rd
-      aspects.push(((h + 10 - 1) % 12) + 1); // 10th
+      aspects.push(nthFrom(h, 3)); // 3rd
+      aspects.push(nthFrom(h, 10)); // 10th
     }
 
     result.push({
@@ -179,22 +217,32 @@ export function detectVedicYogas(
   const saturnHouse = planets.Shani.house;
   const rahuHouse = planets.Rahu.house;
 
-  // 1. Budhaditya Yoga
+  // 1. Budhaditya Yoga (checks Mercury combustion & Dusthana house)
   if (sunHouse === mercuryHouse) {
+    const isMercCombust = planets.Budha.isCombust;
+    const isFullRajayoga = !isMercCombust && ![6, 8, 12].includes(sunHouse);
     yogas.push({
       id: 'budhaditya',
-      name: { en: 'Budhaditya Yoga', hi: 'बुधादित्य राजयोग', or: 'ବୁଧାଦିତ୍ୟ ରାଜଯୋଗ' },
-      type: 'Rajayoga',
+      name: isFullRajayoga
+        ? { en: 'Budhaditya Yoga', hi: 'बुधादित्य राजयोग', or: 'ବୁଧାଦିତ୍ୟ ରାଜଯୋଗ' }
+        : { en: 'Budhaditya Yoga (Mild)', hi: 'बुधादित्य निपुण योग (सौम्य)', or: 'ବୁଧାଦିତ୍ୟ ନିପୁଣ ଯୋଗ (ସୌମ୍ୟ)' },
+      type: isFullRajayoga ? 'Rajayoga' : 'Auspicious',
       description: {
-        en: 'Conjunction of Sun and Mercury in house ' + sunHouse + ' creates supreme intellect, administrative acumen, and public honor.',
-        hi: 'सूर्य एवं बुध की युति तीक्ष्ण बुद्धि, प्रशासनिक कुशलता और मान-प्रतिष्ठा प्रदान करती है।',
-        or: 'ସୂର୍ଯ୍ୟ ଏବଂ ବୁଧଙ୍କ ଏକତ୍ର ଅବସ୍ଥାନ ଉଚ୍ଚ ବୁଦ୍ଧିମତ୍ତା, ପ୍ରଶାସନିକ ସଫଳତା ଓ ସମ୍ମାନ ପ୍ରଦାନ କରେ।'
+        en: isFullRajayoga
+          ? 'Uncombust Sun and Mercury conjunction in house ' + sunHouse + ' creates supreme intellect, administrative acumen, and public honor.'
+          : 'Sun and Mercury unite in house ' + sunHouse + (isMercCombust ? ' (Mercury combust)' : '') + ', granting analytical skill perfected through steady practice.',
+        hi: isFullRajayoga
+          ? 'सूर्य एवं अस्त-मुक्त बुध की युति तीक्ष्ण बुद्धि, प्रशासनिक कुशलता और मान-प्रतिष्ठा प्रदान करती है।'
+          : 'सूर्य एवं बुध की युति विश्लेषणात्मक क्षमता देती है जो धैर्य व अभ्यास से फलित होती है।',
+        or: isFullRajayoga
+          ? 'ସୂର୍ଯ୍ୟ ଏବଂ ଅସ୍ତ-ମୁକ୍ତ ବୁଧଙ୍କ ଏକତ୍ର ଅବସ୍ଥାନ ଉଚ୍ଚ ବୁଦ୍ଧିମତ୍ତା, ପ୍ରଶାସନିକ ସଫଳତା ଓ ସମ୍ମାନ ପ୍ରଦାନ କରେ।'
+          : 'ସୂର୍ଯ୍ୟ ଓ ବୁଧଙ୍କ ଯୁତି ବିଶ୍ଳେଷଣ କ୍ଷମତା ଦିଏ ଯାହା ନିରନ୍ତର ଅଭ୍ୟାସ ଦ୍ୱାରା ସଫଳତା ଆଣେ।'
       },
       planetsInvolved: ['Surya', 'Budha'],
       effect: {
-        en: 'High intellectual acumen, government favor, and career prosperity.',
-        hi: 'उच्च बौद्धिक क्षमता एवं शासकीय कार्यों में विशेष सफलता।',
-        or: 'ଉଚ୍ଚ ବିଦ୍ୟା, ବିଶ୍ଳେଷଣ କ୍ଷମତା ଓ ସରକାରୀ ସମ୍ମାନ।'
+        en: 'High intellectual acumen, analytical clarity, and career progress.',
+        hi: 'उच्च बौद्धिक क्षमता एवं शासकीय/बौद्धिक कार्यों में सफलता।',
+        or: 'ଉଚ୍ଚ ବିଦ୍ୟା, ବିଶ୍ଳେଷଣ କ୍ଷମତା ଓ କର୍ମ ସଫଳତା।'
       }
     });
   }
@@ -207,7 +255,7 @@ export function detectVedicYogas(
       name: { en: 'Gaja Kesari Yoga', hi: 'गजकेसरी महायोग', or: 'ଗଜକେଶରୀ ମହାଯୋଗ' },
       type: 'Rajayoga',
       description: {
-        en: 'Jupiter in Kendra (' + jupFromMoon + 'th) from Moon grants high wisdom, noble status, enduring wealth, and spiritual grace.',
+        en: `Jupiter in Kendra (${formatHouseOrdinal(jupFromMoon, 'en')}) from Moon grants high wisdom, noble status, enduring wealth, and spiritual grace.`,
         hi: 'चन्द्रमा से केंद्र में गुरु की स्थिति उत्तम यश, सद्बुद्धि और अखण्ड ऐश्वर्य देती है।',
         or: 'ଚନ୍ଦ୍ରଙ୍କ ଠାରୁ କେନ୍ଦ୍ରରେ ଗୁରୁ ବିଦ୍ୟମାନ। ଏହା ସମାଜରେ ଉଚ୍ଚ ପ୍ରତିଷ୍ଠା ଓ ଐଶ୍ୱର୍ଯ୍ୟ ଦିଏ।'
       },
@@ -220,36 +268,39 @@ export function detectVedicYogas(
     });
   }
 
-  // 3. Pancha Mahapurusha Yogas
+  // 3. Pancha Mahapurusha Yogas (Exalted, Moolatrikona, or Own in Kendra)
   const kendras = [1, 4, 7, 10];
-  if (kendras.includes(marsHouse) && (planets.Mangala.dignity === 'Exalted' || planets.Mangala.dignity === 'Own')) {
+  const isMahapurushaDignity = (d: PlanetPosition['dignity']) =>
+    d === 'Exalted' || d === 'Moolatrikona' || d === 'Own';
+
+  if (kendras.includes(marsHouse) && isMahapurushaDignity(planets.Mangala.dignity)) {
     yogas.push({
       id: 'ruchaka',
       name: { en: 'Ruchaka Mahapurusha Yoga', hi: 'रुचक महापुरुष योग', or: 'ରୁଚକ ମହାପୁରୁଷ ଯୋଗ' },
       type: 'Rajayoga',
-      description: { en: 'Mars in Kendra in own/exalted sign grants supreme courage, leadership, and landed property.', hi: 'मंगल का केंद्र में स्वराशि/उच्च होना शौर्य और भूमि लाभ देता है।', or: 'ମଙ୍ଗଳଙ୍କ କେନ୍ଦ୍ରରେ ଶକ୍ତିଶାଳୀ ସ୍ଥିତି ଯୋଗୁଁ ଅପାର ସାହସ ଓ ଭୂସମ୍ପତ୍ତି ଲାଭ।' },
+      description: { en: 'Mars in Kendra in own/moolatrikona/exalted sign grants supreme courage, leadership, and landed property.', hi: 'मंगल का केंद्र में स्वराशि/मूलत्रिकोण/उच्च होना शौर्य और भूमि लाभ देता है।', or: 'ମଙ୍ଗଳଙ୍କ କେନ୍ଦ୍ରରେ ଶକ୍ତିଶାଳୀ ସ୍ଥିତି ଯୋଗୁଁ ଅପାର ସାହସ ଓ ଭୂସମ୍ପତ୍ତି ଲାଭ।' },
       planetsInvolved: ['Mangala'],
       effect: { en: 'Fearless executive leader, victory over rivals.', hi: 'साहसी नेतृत्व एवं पराक्रम।', or: 'ସାହସିକ ନେତୃତ୍ୱ ଓ ବିଜୟ।' }
     });
   }
 
-  if (kendras.includes(jupiterHouse) && (planets.Guru.dignity === 'Exalted' || planets.Guru.dignity === 'Own')) {
+  if (kendras.includes(jupiterHouse) && isMahapurushaDignity(planets.Guru.dignity)) {
     yogas.push({
       id: 'hamsa',
       name: { en: 'Hamsa Mahapurusha Yoga', hi: 'हंस महापुरुष योग', or: 'ହଂସ ମହାପୁରୁଷ ଯୋଗ' },
       type: 'Rajayoga',
-      description: { en: 'Jupiter in Kendra in own/exalted sign bestows spiritual majesty, ethical purity, and supreme counsel.', hi: 'बृहस्पति की केंद्र में उच्च/स्वक्षेत्री स्थिति अध्यात्म और सात्विक तेज देती है।', or: 'ଗୁରୁଙ୍କ କେନ୍ଦ୍ରରେ ଉଚ୍ଚ/ସ୍ୱକ୍ଷେତ୍ରୀ ଅବସ୍ଥାନ ହେତୁ ସାତ୍ତ୍ୱିକ ଜ୍ଞାନ ଓ ଧର୍ମନିଷ୍ଠା।' },
+      description: { en: 'Jupiter in Kendra in own/moolatrikona/exalted sign bestows spiritual majesty, ethical purity, and supreme counsel.', hi: 'बृहस्पति की केंद्र में उच्च/मूलत्रिकोण/स्वक्षेत्री स्थिति अध्यात्म और सात्विक तेज देती है।', or: 'ଗୁରୁଙ୍କ କେନ୍ଦ୍ରରେ ଉଚ୍ଚ/ସ୍ୱକ୍ଷେତ୍ରୀ ଅବସ୍ଥାନ ହେତୁ ସାତ୍ତ୍ୱିକ ଜ୍ଞାନ ଓ ଧର୍ମନିଷ୍ଠା।' },
       planetsInvolved: ['Guru'],
       effect: { en: 'Revered scholar, righteous conduct, spiritual awakening.', hi: 'विद्वान एवं धर्मात्मा व्यक्तित्व।', or: 'ଜ୍ଞାନୀ, ବିଦ୍ୱାନ ଓ ଧାର୍ମିକ ଜୀବନ।' }
     });
   }
 
-  if (kendras.includes(venusHouse) && (planets.Shukra.dignity === 'Exalted' || planets.Shukra.dignity === 'Own')) {
+  if (kendras.includes(venusHouse) && isMahapurushaDignity(planets.Shukra.dignity)) {
     yogas.push({
       id: 'malavya',
       name: { en: 'Malavya Mahapurusha Yoga', hi: 'मालव्य महापुरुष योग', or: 'ମାଲବ୍ୟ ମହାପୁରୁଷ ଯୋଗ' },
       type: 'Rajayoga',
-      description: { en: 'Venus in Kendra in own/exalted sign brings artistic genius, luxuries, and matrimonial bliss.', hi: 'शुक्र का केंद्र में बलवान होना कला, ऐश्वर्य और दांपत्य सुख प्रदान करता है।', or: 'ଶୁକ୍ରଙ୍କ କେନ୍ଦ୍ରରେ ସ୍ୱକ୍ଷେତ୍ରୀ ହେବା ଦ୍ୱାରା କଳାତ୍ମକ ପ୍ରତିଭା ଓ ଭୋଗବିଳାସ ପ୍ରାପ୍ତି।' },
+      description: { en: 'Venus in Kendra in own/moolatrikona/exalted sign brings artistic genius, luxuries, and matrimonial bliss.', hi: 'शुक्र का केंद्र में बलवान होना कला, ऐश्वर्य और दांपत्य सुख प्रदान करता है।', or: 'ଶୁକ୍ରଙ୍କ କେନ୍ଦ୍ରରେ ସ୍ୱକ୍ଷେତ୍ରୀ ହେବା ଦ୍ୱାରା କଳାତ୍ମକ ପ୍ରତିଭା ଓ ଭୋଗବିଳାସ ପ୍ରାପ୍ତି।' },
       planetsInvolved: ['Shukra'],
       effect: { en: 'Artistic mastery, comfortable lifestyle, charismatic presence.', hi: 'समृद्ध एवं कलात्मक जीवन।', or: 'ସୁନ୍ଦର ବ୍ୟକ୍ତିତ୍ୱ ଓ ପ୍ରଚୁର ଐଶ୍ୱର୍ଯ୍ୟ।' }
     });
@@ -283,50 +334,97 @@ export function detectVedicYogas(
 export function generateLifePredictions(
   ascSign: ZodiacSign,
   moonSign: ZodiacSign,
-  currentMahadasha: PlanetName
+  currentMahadasha: PlanetName,
+  planets?: Record<PlanetName, PlanetPosition>,
+  ascSignIndex?: number,
+  isOdishaRegion: boolean = false
 ): LifePredictions {
+  const ascEn = getLocalizedSign(ascSign, 'en');
+  const ascHi = getLocalizedSign(ascSign, 'hi');
+  const ascOr = getLocalizedSign(ascSign, 'or');
+  const moonEn = getLocalizedSign(moonSign, 'en');
+  const moonHi = getLocalizedSign(moonSign, 'hi');
+  const moonOr = getLocalizedSign(moonSign, 'or');
+  const mdEn = getLocalizedPlanet(currentMahadasha, 'en');
+  const mdHi = getLocalizedPlanet(currentMahadasha, 'hi');
+  const mdOr = getLocalizedPlanet(currentMahadasha, 'or');
+
+  const ascIdx = ascSignIndex ?? ZODIAC_SIGNS.indexOf(ascSign);
+  const lordOfHouse = (h: number): PlanetName => RASHI_LORDS[ZODIAC_SIGNS[(ascIdx + h - 1) % 12]];
+  const l1 = lordOfHouse(1);
+  const l2 = lordOfHouse(2);
+  const l7 = lordOfHouse(7);
+  const l9 = lordOfHouse(9);
+  const l10 = lordOfHouse(10);
+  const l11 = lordOfHouse(11);
+
+  const pHouse = (p: PlanetName) => planets?.[p]?.house ?? 1;
+  const pSign = (p: PlanetName) => planets?.[p]?.sign ?? ascSign;
+
+  const l10H = pHouse(l10);
+  const l2H = pHouse(l2);
+  const l11H = pHouse(l11);
+  const l7H = pHouse(l7);
+  const l1H = pHouse(l1);
+  const l9H = pHouse(l9);
+
   return {
     personality: {
-      en: `Born in ${ascSign} Lagna and ${moonSign} Rashi, you possess innate magnetism, analytical precision, and deep Vedic moral intuition. Your soul seeks balance between worldly achievements and internal peace.`,
-      hi: `${ascSign} लग्न एवं ${moonSign} राशि में जन्म होने से आपमें स्वाभाविक नेतृत्व, तीक्ष्ण विवेक और आध्यात्मिक जिज्ञासा का अनुपम संगम है। आपका दृष्टिकोण सदा दूरगामी होता है।`,
-      or: `${ascSign} ଲଗ୍ନ ଏବଂ ${moonSign} ରାଶିରେ ଜନ୍ମ ହୋଇଥିବାରୁ ଆପଣଙ୍କ ଠାରେ ଉଚ୍ଚ ବ୍ୟକ୍ତିତ୍ୱ, ନ୍ୟାୟନିଷ୍ଠା ଓ ବୈଦିକ ସଂସ୍କାର ରହିଛି। ଆପଣ ସମାଜରେ ଆଦର୍ଶ ସ୍ଥାପନ କରିବାକୁ ଭଲପାଆନ୍ତି।`
+      en: `Born in ${ascEn} Lagna (Lagna Lord ${getLocalizedPlanet(l1, 'en')} in ${formatHouseOrdinal(l1H, 'en')} house) and ${moonEn} Rashi, you possess innate magnetism, analytical precision, and deep Vedic moral intuition. Your soul seeks balance between worldly achievements and internal peace.`,
+      hi: `${ascHi} लग्न (लग्नेश ${getLocalizedPlanet(l1, 'hi')} ${formatHouseOrdinal(l1H, 'hi')} भाव में) एवं ${moonHi} में जन्म होने से आपमें स्वाभाविक नेतृत्व, तीक्ष्ण विवेक और आध्यात्मिक जिज्ञासा का अनुपम संगम है। आपका दृष्टिकोण सदा दूरगामी होता है।`,
+      or: `${ascOr} ଲଗ୍ନ (ଲଗ୍ନେଶ ${getLocalizedPlanet(l1, 'or')} ${formatHouseOrdinal(l1H, 'or')} ଭାବରେ) ଏବଂ ${moonOr}ରେ ଜନ୍ମ ହୋଇଥିବାରୁ ଆପଣଙ୍କ ଠାରେ ଉଚ୍ଚ ବ୍ୟକ୍ତିତ୍ୱ, ନ୍ୟାୟନିଷ୍ଠା ଓ ବୈଦିକ ସଂସ୍କାର ରହିଛି।`
     },
     career: {
-      en: `High potential in executive leadership, engineering, consultancy, astrology, law, and creative technologies. Under the influence of ${currentMahadasha} Mahadasha, major career breakthroughs occur through structured discipline.`,
-      hi: `प्रशासन, विधि, उच्च तकनीक, परामर्श, एवं व्यापारिक उपक्रमों में उच्च सफलता का योग है। वर्तमान ${currentMahadasha} की दशा में कार्यक्षेत्र में विशिष्ट उन्नति होगी।`,
-      or: `ପ୍ରଶାସନିକ ସେବା, ଆଇନ, ବୈଷୟିକ ଗବେଷଣା, କିମ୍ବା ବ୍ୟବସାୟରେ ଶୀର୍ଷ ସଫଳତା ପ୍ରାପ୍ତିର ଯୋଗ। ବର୍ତ୍ତମାନର ${currentMahadasha} ମହାଦଶା କର୍ମକ୍ଷେତ୍ରରେ ନୂତନ ସମ୍ଭାବନା ଆଣିଦେବ।`
+      en: `10th Lord ${getLocalizedPlanet(l10, 'en')} placed in ${formatHouseOrdinal(l10H, 'en')} house (${getLocalizedSign(pSign(l10), 'en')}) guides your karmic stature toward leadership, advisory, engineering, or independent enterprise. Under ${mdEn} Mahadasha, structured discipline brings enduring breakthroughs.`,
+      hi: `दशमेश ${getLocalizedPlanet(l10, 'hi')} के ${formatHouseOrdinal(l10H, 'hi')} भाव (${getLocalizedSign(pSign(l10), 'hi')}) में स्थित होने से प्रशासन, तकनीक, परामर्श अथवा व्यापार में विशेष उत्कर्ष के योग हैं। वर्तमान ${mdHi} महादशा में कार्यक्षेत्र में विशिष्ट उन्नति होगी।`,
+      or: `ଦଶମେଶ ${getLocalizedPlanet(l10, 'or')} ${formatHouseOrdinal(l10H, 'or')} ଭାବରେ (${getLocalizedSign(pSign(l10), 'or')}) ରହିଥିବାରୁ ପ୍ରଶାସନ, ଗବେଷଣା କିମ୍ବା ବ୍ୟବସାୟରେ ଉଚ୍ଚ ସଫଳତା ମିଳିବ। ବର୍ତ୍ତମାନର ${mdOr} ମହାଦଶା କର୍ମକ୍ଷେତ୍ରରେ ନୂତନ ସମ୍ଭାବନା ଆଣିଦେବ।`
     },
     wealth: {
-      en: `Strong 2nd and 11th house associations ensure diversified assets, real estate holdings, and generational prosperity through patient compounding.`,
-      hi: `स्थायी संपत्ति, भूमि-भवन तथा ज्ञान आधारित कार्यों से निरंतर धन लाभ। दीर्घकालीन निवेश आपके लिए अत्यंत फलदायी रहेंगे।`,
-      or: `ସ୍ଥାବର ଭୂସମ୍ପତ୍ତି, ବ୍ୟବସାୟ ଓ ସ୍ୱାର୍ଜିତ ଉଦ୍ୟମରୁ ପ୍ରଚୁର ଆର୍ଥିକ ଲାଭ। ଦୀର୍ଘମିଆଦୀ ନିବେଶ ଶୁଭ ଫଳ ପ୍ରଦାନ କରିବ।`
+      en: `2nd Lord ${getLocalizedPlanet(l2, 'en')} in ${formatHouseOrdinal(l2H, 'en')} house and 11th Lord ${getLocalizedPlanet(l11, 'en')} in ${formatHouseOrdinal(l11H, 'en')} house govern your financial compounding, diversified reserves, and long-term asset security.`,
+      hi: `धनेश ${getLocalizedPlanet(l2, 'hi')} (${formatHouseOrdinal(l2H, 'hi')} भाव) एवं लाभेश ${getLocalizedPlanet(l11, 'hi')} (${formatHouseOrdinal(l11H, 'hi')} भाव) के प्रभाव से स्थायी संपत्ति, दीर्घकालीन निवेश एवं स्वप्रयासों से निरंतर आर्थिक सुदृढ़ता प्राप्त होगी।`,
+      or: `ଧନେଶ ${getLocalizedPlanet(l2, 'or')} (${formatHouseOrdinal(l2H, 'or')} ଭାବ) ଓ ଲାଭେଶ ${getLocalizedPlanet(l11, 'or')} (${formatHouseOrdinal(l11H, 'or')} ଭାବ)ଙ୍କ ପ୍ରଭାବରେ ସ୍ଥାୟୀ ସମ୍ପତ୍ତି, ଦୀର୍ଘମିଆଦୀ ନିବେଶ ଓ ସ୍ୱାର୍ଜିତ ଉଦ୍ୟମରୁ ଆର୍ଥିକ ସମୃଦ୍ଧି ଘଟିବ।`
     },
     relationships: {
-      en: `Seek a partner with high emotional intellect and shared dharmic values. Marital harmony flourishes when mutual space and open communication are preserved.`,
-      hi: `धार्मिक एवं बौद्धिक रूप से सामंजस्य रखने वाले जीवनसाथी का सान्निध्य मिलेगा। परस्पर सम्मान से दांपत्य जीवन सुखमय रहेगा।`,
-      or: `ଧାର୍ମିକ ଓ ସ୍ନେହଶୀଳ ଜୀବନସାଥୀଙ୍କ ସହଯୋଗ ମିଳିବ। ପାରସ୍ପରିକ ବୁଝାମଣା ରଖିଲେ ଦାମ୍ପତ୍ୟ ଜୀବନ ଅତ୍ୟନ୍ତ ଆନନ୍ଦଦାୟକ ହେବ।`
+      en: `7th Lord ${getLocalizedPlanet(l7, 'en')} positioned in ${formatHouseOrdinal(l7H, 'en')} house (${getLocalizedSign(pSign(l7), 'en')}) shapes partnership dynamics. Mutual transparency, shared dharmic values, and Venus/Jupiter harmony nurture lasting domestic joy.`,
+      hi: `सप्तमेश ${getLocalizedPlanet(l7, 'hi')} के ${formatHouseOrdinal(l7H, 'hi')} भाव (${getLocalizedSign(pSign(l7), 'hi')}) में स्थित होने से विचारशील एवं सहयोगी जीवनसाथी का योग बनता है। परस्पर सम्मान व स्पष्ट संवाद से दांपत्य जीवन सुखमय रहेगा।`,
+      or: `ସପ୍ତମେଶ ${getLocalizedPlanet(l7, 'or')} ${formatHouseOrdinal(l7H, 'or')} ଭାବରେ (${getLocalizedSign(pSign(l7), 'or')}) ଅବସ୍ଥିତ। ପାରସ୍ପରିକ ବିଶ୍ୱାସ, ଧାର୍ମିକ ମୂଲ୍ୟବୋଧ ଓ ଉତ୍ତମ ବୁଝାମଣା ଦାମ୍ପତ୍ୟ ଜୀବନକୁ ମଧୁର କରିବ।`
     },
     health: {
-      en: `Generally robust vital constitution (Ojas). Maintain regular Pranayama, Surya Namaskar, and wholesome Sattvic nourishment to protect digestive fire (Agni).`,
-      hi: `रोग प्रतिरोधक क्षमता उत्तम है। सूर्य नमस्कार, प्राणायाम एवं सात्विक आहार द्वारा उदर एवं नेत्रों का विशेष ध्यान रखें।`,
-      or: `ଉତ୍ତମ ଶରୀର ଓ ଆୟୁଷ। ପ୍ରତିଦିନ ସୂର୍ଯ୍ୟ ନମସ୍କାର, ପ୍ରାଣାୟାମ ଓ ସାତ୍ତ୍ୱିକ ଆହାର ଗ୍ରହଣ କଲେ ସ୍ୱାସ୍ଥ୍ୟ ସର୍ବଦା ତେଜୋମୟ ରହିବ।`
+      en: `Vital constitution (Ojas) is anchored by Lagna Lord ${getLocalizedPlanet(l1, 'en')} in ${getLocalizedSign(pSign(l1), 'en')} and Sun in ${getLocalizedSign(pSign('Surya'), 'en')}. Consistent Pranayama, Surya Namaskar, and timely Sattvic nourishment safeguard immunity and digestion.`,
+      hi: `लग्नेश ${getLocalizedPlanet(l1, 'hi')} (${getLocalizedSign(pSign(l1), 'hi')}) एवं सूर्य (${getLocalizedSign(pSign('Surya'), 'hi')}) आपके शारीरिक ओज के संरक्षक हैं। नियमित प्राणायाम, सूर्य नमस्कार एवं सात्विक दिनचर्या से स्वास्थ्य उत्तम बना रहेगा।`,
+      or: `ଲଗ୍ନେଶ ${getLocalizedPlanet(l1, 'or')} (${getLocalizedSign(pSign(l1), 'or')}) ଓ ସୂର୍ଯ୍ୟ (${getLocalizedSign(pSign('Surya'), 'or')}) ଆପଣଙ୍କ ଶାରୀରିକ ଓଜ ରକ୍ଷା କରନ୍ତି। ନିୟମିତ ପ୍ରାଣାୟାମ, ସୂର୍ଯ୍ୟ ନମସ୍କାର ଓ ସାତ୍ତ୍ୱିକ ଆହାର ସ୍ୱାସ୍ଥ୍ୟକୁ ସୁଦୃଢ଼ ରଖିବ।`
     },
     spirituality: {
-      en: `Deep affinity for Lord Jagannath, Shiva, and Gayatri sadhana. Chanting 108 Maha Mrityunjaya and lighting a ghee lamp at Sandhya elevates consciousness.`,
-      hi: `महाप्रभु श्री जगन्नाथ एवं भगवान शिव की अनन्य कृपा। प्रतिदिन 108 बार ओंकार अथवा महामृत्युंजय जप आपके ओज को जागृत रखेगा।`,
-      or: `ମହାପ୍ରଭୁ ଶ୍ରୀଜଗନ୍ନାଥ ଓ ମହାଦେବଙ୍କ ବିଶେଷ କୃପା। ନିୟମିତ ୧୦୮ ମନ୍ତ୍ର ଜପ ଓ ସନ୍ଧ୍ୟା ଦୀପାରାଧନା ଆପଣଙ୍କୁ ପରମ ଶାନ୍ତି ପ୍ରଦାନ କରିବ।`
+      en: `9th Lord ${getLocalizedPlanet(l9, 'en')} in ${formatHouseOrdinal(l9H, 'en')} house alongside Ketu in ${formatHouseOrdinal(pHouse('Ketu'), 'en')} house guides your spiritual sadhana. Regular Gayatri Japa, Ishta Devata worship, and evening lamp lighting elevate inner stillness.`,
+      hi: `भाग्येश ${getLocalizedPlanet(l9, 'hi')} (${formatHouseOrdinal(l9H, 'hi')} भाव) एवं केतु (${formatHouseOrdinal(pHouse('Ketu'), 'hi')} भाव) आध्यात्मिक उन्नति के प्रेरक हैं। इष्ट देव आराधना, गायत्री जप तथा नियमित संध्या दीप से परम शांति मिलेगी।`,
+      or: isOdishaRegion
+        ? `ଭାଗ୍ୟେଶ ${getLocalizedPlanet(l9, 'or')} (${formatHouseOrdinal(l9H, 'or')} ଭାବ) ଓ କେତୁ (${formatHouseOrdinal(pHouse('Ketu'), 'or')} ଭାବ) ଆଧ୍ୟାତ୍ମିକ ଉନ୍ନତିର ପଥପ୍ରଦର୍ଶକ। ଇଷ୍ଟଦେବ ଓ ଶ୍ରୀଜଗନ୍ନାଥ ଉପାସନା ତଥା ନିୟମିତ ଜପ-ଧ୍ୟାନ ପରମ ଶାନ୍ତି ପ୍ରଦାନ କରିବ।`
+        : `ଭାଗ୍ୟେଶ ${getLocalizedPlanet(l9, 'or')} (${formatHouseOrdinal(l9H, 'or')} ଭାବ) ଓ କେତୁ (${formatHouseOrdinal(pHouse('Ketu'), 'or')} ଭାବ) ଆଧ୍ୟାତ୍ମିକ ଉନ୍ନତିର ପଥପ୍ରଦର୍ଶକ। ଇଷ୍ଟଦେବ ଉପାସନା, ଗାୟତ୍ରୀ ଜପ ଓ ନିୟମିତ ସନ୍ଧ୍ୟା ଦୀପ ଦାନ ପରମ ଶାନ୍ତି ପ୍ରଦାନ କରିବ।`
     }
   };
 }
 
 export function calculateBirthChart(
-  nativeName: string = 'Satyajit',
-  birthDateLocal: Date = new Date('1998-08-15T01:00:00Z'),
-  latitude: number = 20.2961,
-  longitude: number = 85.8245,
-  birthPlace: string = 'Bhubaneswar, Odisha',
-  gender: string = 'male'
+  nativeName: string = 'Native',
+  birthDateLocal: Date = new Date(),
+  latitude: number = 28.6139,
+  longitude: number = 77.2090,
+  birthPlace: string = 'New Delhi, Delhi',
+  gender: string = 'male',
+  timezoneOffsetHours: number = 5.5
 ): BirthChartData {
+  const safeBirthDate =
+    birthDateLocal instanceof Date && Number.isFinite(birthDateLocal.getTime())
+      ? birthDateLocal
+      : new Date();
+  const safeLat = Number.isFinite(latitude) ? Math.max(-89.9, Math.min(89.9, latitude)) : 28.6139;
+  const safeLon = Number.isFinite(longitude) ? Math.max(-180, Math.min(180, longitude)) : 77.2090;
+  const safeTz = Number.isFinite(timezoneOffsetHours) ? timezoneOffsetHours : 5.5;
+  birthDateLocal = safeBirthDate;
+  latitude = safeLat;
+  longitude = safeLon;
+  timezoneOffsetHours = safeTz;
+
   const jd = getJulianDay(birthDateLocal);
   const ayanamsa = getLahiriAyanamsha(jd);
   const asc = calculateAscendant(birthDateLocal, latitude, longitude);
@@ -372,90 +470,64 @@ export function calculateBirthChart(
   }
 
   for (const p of planetList) {
-    const signIndex = Math.floor(p.long / 30);
-    const degreeInSign = p.long % 30;
-    const deg = Math.floor(degreeInSign);
-    const minFloat = (degreeInSign - deg) * 60;
-    const min = Math.floor(minFloat);
-    const sec = Math.floor((minFloat - min) * 60);
+    const normLong = normalizeDegrees(p.long);
+    const signIndex = Math.floor(normLong / 30) % 12;
+    const degreeInSign = normLong % 30;
+    let totalSec = Math.round(degreeInSign * 3600);
+    if (totalSec >= 30 * 3600) totalSec = 30 * 3600 - 1;
+    const deg = Math.floor(totalSec / 3600);
+    const min = Math.floor((totalSec % 3600) / 60);
+    const sec = totalSec % 60;
 
-    const nakshatraExact = p.long / (360 / 27);
-    const nakIndex = Math.floor(nakshatraExact);
-    const pada = Math.floor((nakshatraExact - nakIndex) * 4) + 1;
+    const nakshatraExact = normLong / (360 / 27);
+    const nakIndex = ((Math.floor(nakshatraExact) % 27) + 27) % 27;
+    const pada = Math.min(4, Math.floor((nakshatraExact - Math.floor(nakshatraExact)) * 4) + 1);
 
     const houseNumber = ((signIndex - asc.signIndex + 12) % 12) + 1;
     houses[houseNumber - 1].planets.push(p.name);
 
-    const navSign = calculateNavamshaSign(p.long);
+    const navSign = calculateNavamshaSign(normLong);
     const navHouseNumber = ((navSign.signIndex - navamshaAsc.signIndex + 12) % 12) + 1;
     navamshaHouses[navHouseNumber - 1].planets.push(p.name);
 
+    const isRetrograde = p.name === 'Rahu' || p.name === 'Ketu'
+      ? true // lunar nodes are always mean-retrograde
+      : ((rawPlanets.isRetrograde as any)?.[{ Surya: 'sun', Chandra: 'moon', Mangala: 'mars', Budha: 'mercury', Guru: 'jupiter', Shukra: 'venus', Shani: 'saturn' }[p.name as 'Surya' | 'Chandra' | 'Mangala' | 'Budha' | 'Guru' | 'Shukra' | 'Shani']] ?? false);
+
+    // Surya Siddhanta combustion (Astangata) orbs — narrower for retrograde Mercury (12°) & Venus (8°)
     let isCombust = false;
     if (p.name !== 'Surya' && p.name !== 'Rahu' && p.name !== 'Ketu') {
-      const sunDist = Math.abs(normalizeDegrees(p.long - rawPlanets.sun));
+      const sunDist = Math.abs(normalizeDegrees(normLong - rawPlanets.sun));
       const minSunDist = Math.min(sunDist, 360 - sunDist);
       const combustionLimits: Record<string, number> = {
-        Chandra: 12, Mangala: 17, Budha: 14, Guru: 11, Shukra: 10, Shani: 15
+        Chandra: 12,
+        Mangala: 17,
+        Budha: isRetrograde ? 12 : 14,
+        Guru: 11,
+        Shukra: isRetrograde ? 8 : 10,
+        Shani: 15
       };
       if (minSunDist <= (combustionLimits[p.name] || 10)) {
         isCombust = true;
       }
     }
 
-    let dignity: PlanetPosition['dignity'] = 'Neutral';
-    if (p.name === 'Surya') {
-      if (signIndex === 0) dignity = 'Exalted';
-      else if (signIndex === 6) dignity = 'Debilitated';
-      else if (signIndex === 4) dignity = 'Own';
-      else if ([8, 11, 7].includes(signIndex)) dignity = 'Friendly';
-    } else if (p.name === 'Chandra') {
-      if (signIndex === 1) dignity = 'Exalted';
-      else if (signIndex === 7) dignity = 'Debilitated';
-      else if (signIndex === 3) dignity = 'Own';
-      else if ([0, 4].includes(signIndex)) dignity = 'Friendly';
-    } else if (p.name === 'Mangala') {
-      if (signIndex === 9) dignity = 'Exalted';
-      else if (signIndex === 3) dignity = 'Debilitated';
-      else if (signIndex === 0 || signIndex === 7) dignity = 'Own';
-      else if ([4, 8, 11].includes(signIndex)) dignity = 'Friendly';
-    } else if (p.name === 'Budha') {
-      if (signIndex === 5 && degreeInSign <= 15) dignity = 'Exalted';
-      else if (signIndex === 11) dignity = 'Debilitated';
-      else if (signIndex === 2 || signIndex === 5) dignity = 'Own';
-      else if ([0, 4, 6].includes(signIndex)) dignity = 'Friendly';
-    } else if (p.name === 'Guru') {
-      if (signIndex === 3) dignity = 'Exalted';
-      else if (signIndex === 9) dignity = 'Debilitated';
-      else if (signIndex === 8 || signIndex === 11) dignity = 'Own';
-      else if ([0, 4, 7].includes(signIndex)) dignity = 'Friendly';
-    } else if (p.name === 'Shukra') {
-      if (signIndex === 11) dignity = 'Exalted';
-      else if (signIndex === 5) dignity = 'Debilitated';
-      else if (signIndex === 1 || signIndex === 6) dignity = 'Own';
-      else if ([2, 9, 10].includes(signIndex)) dignity = 'Friendly';
-    } else if (p.name === 'Shani') {
-      if (signIndex === 6) dignity = 'Exalted';
-      else if (signIndex === 0) dignity = 'Debilitated';
-      else if (signIndex === 9 || signIndex === 10) dignity = 'Own';
-      else if ([1, 2, 5].includes(signIndex)) dignity = 'Friendly';
-    }
+    const dignity = evaluatePlanetSignDignity(p.name, signIndex, degreeInSign);
 
     planetsRecord[p.name] = {
       planet: p.name,
       sign: ZODIAC_SIGNS[signIndex],
       signIndex,
-      longitude: Math.round(p.long * 100) / 100,
-      degreeInSign: Math.round(degreeInSign * 100) / 100,
+      longitude: Math.min(359.99, Math.round(normLong * 100) / 100),
+      degreeInSign: Math.min(29.99, Math.round(degreeInSign * 100) / 100),
       deg,
       min,
       sec,
-      nakshatra: NAKSHATRA_NAMES[nakIndex],
+      nakshatra: NAKSHATRA_NAMES[nakIndex] || NAKSHATRA_NAMES[0],
       nakshatraIndex: nakIndex + 1,
       pada,
       house: houseNumber,
-      isRetrograde: p.name === 'Rahu' || p.name === 'Ketu'
-        ? true // nodes are always retrograde
-        : ((rawPlanets.isRetrograde as any)?.[{ Surya: 'sun', Chandra: 'moon', Mangala: 'mars', Budha: 'mercury', Guru: 'jupiter', Shukra: 'venus', Shani: 'saturn' }[p.name as 'Surya' | 'Chandra' | 'Mangala' | 'Budha' | 'Guru' | 'Shukra' | 'Shani']] ?? false),
+      isRetrograde,
       isCombust,
       dignity,
       navamshaSign: navSign.sign
@@ -463,8 +535,9 @@ export function calculateBirthChart(
   }
 
   const typedPlanets = planetsRecord as Record<PlanetName, PlanetPosition>;
-  const dashas = calculateVimshottariDashas(rawPlanets.moon, birthDateLocal);
+  const dashas = calculateVimshottariDashas(rawPlanets.moon, birthDateLocal, timezoneOffsetHours);
   const now = new Date();
+  const nowMs = now.getTime();
   let currentMahadasha = dashas[0]?.planet || 'Guru';
   let currentAntardasha = dashas[0]?.subDashas?.[0]?.planet || 'Shani';
   let currentPratyantardasha: PlanetName = dashas[0]?.subDashas?.[0]?.subDashas?.[0]?.planet || 'Budha';
@@ -472,38 +545,45 @@ export function calculateBirthChart(
   let currentPranadasha: PlanetName | undefined = undefined;
   let activeDashaStart = dashas[0]?.startDate || '';
   let activeDashaEnd = dashas[0]?.endDate || '';
+  let activeDashaStartMs = dashas[0]?.startMs ?? Date.parse((dashas[0]?.startDate || '1970-01-01') + 'T00:00:00Z');
+  let activeDashaEndMs = dashas[0]?.endMs ?? Date.parse((dashas[0]?.endDate || '1970-01-01') + 'T23:59:59Z');
+
+  const getMsBounds = (p: { startDate: string; endDate: string; startMs?: number; endMs?: number }): [number, number] => [
+    typeof p.startMs === 'number' ? p.startMs : Date.parse(p.startDate + 'T00:00:00Z'),
+    typeof p.endMs === 'number' ? p.endMs : Date.parse(p.endDate + 'T23:59:59Z')
+  ];
 
   for (const d of dashas) {
-    const s = new Date(d.startDate).getTime();
-    const e = new Date(d.endDate).getTime();
-    const n = now.getTime();
-    if (n >= s && n <= e) {
+    const [s, e] = getMsBounds(d);
+    if (nowMs >= s && nowMs <= e) {
       currentMahadasha = d.planet;
       activeDashaStart = d.startDate;
       activeDashaEnd = d.endDate;
+      activeDashaStartMs = s;
+      activeDashaEndMs = e;
       if (d.subDashas) {
         for (const sub of d.subDashas) {
-          const subs = new Date(sub.startDate).getTime();
-          const sube = new Date(sub.endDate).getTime();
-          if (n >= subs && n <= sube) {
+          const [subs, sube] = getMsBounds(sub);
+          if (nowMs >= subs && nowMs <= sube) {
             currentAntardasha = sub.planet;
+            activeDashaStart = sub.startDate;
+            activeDashaEnd = sub.endDate;
+            activeDashaStartMs = subs;
+            activeDashaEndMs = sube;
             if (sub.subDashas) {
               for (const pSub of sub.subDashas) {
-                const ps = new Date(pSub.startDate).getTime();
-                const pe = new Date(pSub.endDate).getTime();
-                if (n >= ps && n <= pe) {
+                const [ps, pe] = getMsBounds(pSub);
+                if (nowMs >= ps && nowMs <= pe) {
                   currentPratyantardasha = pSub.planet;
                   if (pSub.subDashas) {
                     for (const sSub of pSub.subDashas) {
-                      const ss = new Date(sSub.startDate).getTime();
-                      const se = new Date(sSub.endDate).getTime();
-                      if (n >= ss && n <= se) {
+                      const [ss, se] = getMsBounds(sSub);
+                      if (nowMs >= ss && nowMs <= se) {
                         currentSookshmasha = sSub.planet;
                         if (sSub.subDashas) {
                           for (const nSub of sSub.subDashas) {
-                            const ns = new Date(nSub.startDate).getTime();
-                            const ne = new Date(nSub.endDate).getTime();
-                            if (n >= ns && n <= ne) {
+                            const [ns, ne] = getMsBounds(nSub);
+                            if (nowMs >= ns && nowMs <= ne) {
                               currentPranadasha = nSub.planet;
                               break;
                             }
@@ -529,7 +609,15 @@ export function calculateBirthChart(
   const vargas = calculateAllShodashavargas(asc.degree, planetList);
 
   // 2. Classical Shadbala (6-Fold Planetary Strength)
-  const shadbala = calculateShadbala(typedPlanets, birthDateLocal, asc.degree);
+  const shadbala = calculateShadbala(
+    typedPlanets,
+    birthDateLocal,
+    asc.degree,
+    latitude,
+    longitude,
+    timezoneOffsetHours,
+    vargas
+  );
 
   // 3. Full Bhinna & Sarva Ashtakavarga Matrix (337 Bindus) — authentic BPHS Ch.66
   const ashtakavarga = calculateFullAshtakavarga(typedPlanets, asc.signIndex);
@@ -537,8 +625,9 @@ export function calculateBirthChart(
   // 4. Jaimini Astrology (Chara Karakas, Arudha Lagna, Upapada Lagna, Karakamsha)
   const jaimini = calculateJaiminiAstrology(typedPlanets, asc.signIndex);
 
-  // 5. Bhava Chalit Sripati Cuspal Bounds & Shifted Planets
-  const bhavaChalit = calculateBhavaChalit(asc.degree, typedPlanets);
+  // 5. Bhava Chalit Sripati Cuspal Bounds & Shifted Planets (using true Sidereal Midheaven MC)
+  const mcSidereal = calculateMidheaven(birthDateLocal, longitude);
+  const bhavaChalit = calculateBhavaChalit(asc.degree, typedPlanets, mcSidereal);
 
   // 6. 50+ Classical Yogas, Kala Sarpa, Manglik Dosha, Sade Sati Chronometer
   const { yogas: advYogas, kalaSarpa, manglik, sadeSati } = calculateAdvancedYogasAndDoshas(
@@ -556,15 +645,43 @@ export function calculateBirthChart(
   }
   const allYogas = Array.from(combinedYogasMap.values());
 
-  // 7. Authentic Vedic & Srimandir Remedies (Ratna, Rudraksha, Mantras, Beshas)
-  const remedies = calculateVedicRemedies(asc.signIndex, typedPlanets);
+  // 7. Authentic Vedic & Regional Remedies (State-accurate: prevents Chhattisgarh/AP/WB/JH false Odisha positives)
+  const inferredBirthState = inferStateFromLocation({
+    nameEn: birthPlace,
+    lat: latitude,
+    lon: longitude,
+  });
+  const explicitOdisha =
+    /odisha|orissa|puri|bhubaneswar|cuttack|sambalpur|berhampur|rourkela|balasore|jajpur|bhadrak|baripada|koraput|balangir|kendrapara|raghunathpur|ଓଡ଼ିଶା|ପୁରୀ|ଭୁବନେଶ୍ୱର|କଟକ|ରଘୁନାଥପୁର|ओडिशा|पुरी|भुवनेश्वर|कटक/i.test(
+      birthPlace
+    );
+  const explicitNonOdisha =
+    /chhattisgarh|raipur|bilaspur|andhra|srikakulam|vizianagaram|visakhapatnam|west bengal|kolkata|kharagpur|midnapore|digha|jharkhand|ranchi|jamshedpur|chaibasa|rajasthan|jaipur|delhi|mumbai|maharashtra|pune|chennai|tamil nadu|karnataka|bengaluru|telangana|hyderabad|uttar pradesh|varanasi|lucknow|bihar|patna|gujarat|ahmedabad|kerala|kochi|madhya pradesh|bhopal|indore|punjab|haryana|assam|guwahati/i.test(
+      birthPlace
+    );
+  const isOdishaRegion = explicitNonOdisha ? false : (explicitOdisha || inferredBirthState === 'Odisha');
+  const remedies = calculateVedicRemedies(
+    asc.signIndex,
+    typedPlanets,
+    shadbala,
+    kalaSarpa,
+    manglik,
+    sadeSati,
+    isOdishaRegion
+  );
 
   // 8. Gochara (Live Transit) Overlay on Natal Chart
-  const gochara = calculateLiveGochara(birthDateLocal, asc.signIndex, typedPlanets.Chandra.signIndex, ashtakavarga.sarvashtakavarga);
+  const gochara = calculateLiveGochara(
+    birthDateLocal,
+    asc.signIndex,
+    typedPlanets.Chandra.signIndex,
+    ashtakavarga.sarvashtakavarga,
+    timezoneOffsetHours
+  );
   gochara.sadeSati = sadeSati; // Keep sync with exact Sade Sati status
 
   const moonSign = typedPlanets.Chandra.sign;
-  const predictions = generateLifePredictions(asc.sign, moonSign, currentMahadasha);
+  const predictions = generateLifePredictions(asc.sign, moonSign, currentMahadasha, typedPlanets, asc.signIndex, isOdishaRegion);
 
   // 9. Authentic Avakhada Chakra & Ghataka Warnings
   const avakhada = calculateAvakhadaChakra(typedPlanets.Chandra.longitude, moonSign);
@@ -591,18 +708,27 @@ export function calculateBirthChart(
     typedPlanets.Chandra.longitude,
     moonSign,
     transitMoonLon,
-    chandraTransit.sign
+    chandraTransit.sign,
+    timezoneOffsetHours,
+    undefined,
+    latitude,
+    longitude
   );
 
-  // 14. Janma Panchanga 5 Primordial Birth Pillars
+  // 14. Janma Panchanga 5 Primordial Birth Pillars + Real 9-Graha Elemental Tattva Balance
   const janmaPanchanga = calculateJanmaPanchanga(
     typedPlanets.Surya.longitude,
     typedPlanets.Chandra.longitude,
-    birthDateLocal
+    birthDateLocal,
+    latitude,
+    longitude,
+    timezoneOffsetHours,
+    typedPlanets,
+    asc.signIndex
   );
 
   // 15. Parashari Vimsopaka Bala (20-Point Divisional Strength) & Ishta/Kashta Phala
-  const vimsopakaBala = calculateVimsopakaBala(typedPlanets, vargas);
+  const vimsopakaBala = calculateVimsopakaBala(typedPlanets, vargas, shadbala);
 
   // 16. Bhrigu Nandi Nadi (BNN) Conjunctions & Trinal Karmic Combinations
   const nadiAstrology = calculateBhriguNandiNadi(typedPlanets);
@@ -615,23 +741,39 @@ export function calculateBirthChart(
     typedPlanets,
     houses,
     asc.signIndex,
-    ashtakavarga.sarvashtakavarga
+    ashtakavarga.sarvashtakavarga,
+    dashas,
+    birthDateLocal,
+    gender
   );
 
   // 19. Special Lagnas & Upagrahas (Śrī, Indu, Hora, Ghāti, Prānapada, Karakamsha, Mandi, Gulika)
   const specialLagnas = calculateSpecialLagnas(
     birthDateLocal,
-    asc.degree + asc.signIndex * 30,
-    typedPlanets
+    asc.degree,
+    typedPlanets,
+    undefined,
+    latitude,
+    longitude,
+    timezoneOffsetHours
   );
+
+  const tzMins = Math.round(timezoneOffsetHours * 60);
+  const tzSign = tzMins >= 0 ? '+' : '-';
+  const absTzMins = Math.abs(tzMins);
+  const tzHH = String(Math.floor(absTzMins / 60)).padStart(2, '0');
+  const tzMM = String(absTzMins % 60).padStart(2, '0');
+  const localCivilDate = new Date(birthDateLocal.getTime() + tzMins * 60000);
+  const localIsoDateTime = `${localCivilDate.toISOString().slice(0, 19)}${tzSign}${tzHH}:${tzMM}`;
 
   return {
     nativeName,
     gender,
-    dateTime: birthDateLocal.toISOString(),
+    dateTime: localIsoDateTime,
     birthPlace,
     latitude,
     longitude,
+    timezone: timezoneOffsetHours,
     ayanamsa: Math.round(ayanamsa * 1000) / 1000,
     ascendantDegree: Math.round(asc.degree * 100) / 100,
     ascendantSign: asc.sign,
@@ -669,15 +811,10 @@ export function calculateBirthChart(
       startDate: activeDashaStart,
       endDate: activeDashaEnd,
       progressPercentage: (() => {
-        // REAL progress of active Antardasha (0-100), not a placeholder
-        try {
-          const ps = new Date(activeDashaStart + 'T00:00:00').getTime();
-          const pe = new Date(activeDashaEnd + 'T00:00:00').getTime();
-          const n = now.getTime();
-          if (pe > ps && n >= ps && n <= pe) return Math.round(((n - ps) / (pe - ps)) * 100);
-          if (n > pe) return 100;
-          return 0;
-        } catch { return 0; }
+        if (activeDashaEndMs > activeDashaStartMs && nowMs >= activeDashaStartMs && nowMs <= activeDashaEndMs) {
+          return Math.round(((nowMs - activeDashaStartMs) / (activeDashaEndMs - activeDashaStartMs)) * 100);
+        }
+        return nowMs > activeDashaEndMs ? 100 : 0;
       })()
     },
     dashas,

@@ -3,11 +3,13 @@ export type BreathPhaseKind = 'inhale' | 'hold' | 'exhale' | 'holdEmpty' | 'rest
 export interface BreathProgram {
   id: string;
   rounds: number;
+  cyclesPerRound?: number;
+  holdAfterCyclesSec?: number;
   restSec: number;
   phases: { kind: BreathPhaseKind; seconds: number }[];
   name: Record<'or' | 'hi' | 'en', string>;
   goal: Record<'or' | 'hi' | 'en', string>;
-  source: string;
+  source: Record<'or' | 'hi' | 'en', string>;
   caution?: Record<'or' | 'hi' | 'en', string>;
   posture?: Record<'or' | 'hi' | 'en', string>;
   bestTime?: Record<'or' | 'hi' | 'en', string>;
@@ -22,11 +24,12 @@ export interface SoundProgram {
   volume: number;
   name: Record<'or' | 'hi' | 'en', string>;
   desc: Record<'or' | 'hi' | 'en', string>;
-  source: string;
+  source: Record<'or' | 'hi' | 'en', string>;
   category?: 'cosmic' | 'chakra' | 'healing';
   chakra?: Record<'or' | 'hi' | 'en', string>;
   benefit?: Record<'or' | 'hi' | 'en', string>;
   color?: string;
+  icon?: string;
 }
 
 export const BREATH_PROGRAMS: BreathProgram[] = [
@@ -41,7 +44,7 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
     ],
     name: { or: 'ନାଡ଼ୀ ଶୋଧନ (ଅନୁଲୋମ-ବିଲୋମ)', hi: 'नाड़ी शोधन (अनुलोम-विलोम)', en: 'Nadi-Shodhana (Alternate Nostril)' },
     goal: { or: 'ଇଡ଼ା-ପିଙ୍ଗଳା ନାଡ଼ୀ ଓ ମନର ପୂର୍ଣ୍ଣ ସନ୍ତୁଳନ।', hi: 'इड़ा-पिंगला नाड़ी एवं मन का पूर्ण संतुलन।', en: 'Balance Ida-Pingala subtle channels and calm the mind.' },
-    source: 'Hatha-Yoga-Pradipika 2.7-2.30',
+    source: { or: 'ହଠଯୋଗ ପ୍ରଦୀପିକା ୨.୭–୨.୩୦', hi: 'हठयोग प्रदीपिका २.७–२.३०', en: 'Hatha-Yoga-Pradipika 2.7–2.30' },
     posture: {
       or: 'ସୁଖାସନ, ପଦ୍ମାସନ କିମ୍ବା ଚେୟାରରେ ମେରୁଦଣ୍ଡ ସଳଖ କରି ବସନ୍ତୁ।',
       hi: 'सुखासन, पद्मासन या कुर्सी पर रीढ़ की हड्डी सीधी रखकर बैठें।',
@@ -57,7 +60,7 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
         '୧. ଡାହାଣ ହାତରେ ବିଷ୍ଣୁ ମୁଦ୍ରା (ତର୍ଜନୀ ଓ ମଧ୍ୟମା ବନ୍ଦ) ଧରନ୍ତୁ ଏବଂ ବାମ ହାତ ଜ୍ଞାନ ମୁଦ୍ରାରେ ଆଣ୍ଠୁ ଉପରେ ରଖନ୍ତୁ।',
         '୨. ଡାହାଣ ବୁଢ଼ା ଆଙ୍ଗୁଠିରେ ଡାହାଣ ନାକପୁଡ଼ା ବନ୍ଦ କରି ବାମ ନାକପୁଡ଼ା ଦେଇ ୪ ସେକେଣ୍ଡ ଧୀରେ ଶ୍ୱାସ ଭିତରକୁ ନିଅନ୍ତୁ (ପୂରକ)।',
         '୩. ଅନାମିକା ଓ ବୁଢ଼ା ଆଙ୍ଗୁଠି ଦ୍ୱାରା ଉଭୟ ନାକପୁଡ଼ା ବନ୍ଦ କରି ୮ ସେକେଣ୍ଡ ଶ୍ୱାସ ଧରି ରଖନ୍ତୁ (କୁମ୍ଭକ)।',
-        '୪. ଡାହାଣ ନାକପୁଡ଼ା ଖୋଲି ୮ ସେକେଣ୍ଡରେ ନିୟନ୍ତ୍ରିତ ଭାବେ ଶ୍ୱାସ ସମ୍ପୂର୍ଣ୍ଣ ଛାଡ଼ନ୍ତୁ (ରେଚକ)। ପରବର୍ତ୍ତୀ ରାଉଣ୍ଡରେ ଡାହାଣରୁ ନେଇ ବାମରେ ଛାଡ଼ନ୍ତୁ।',
+        '୪. ଡାହାଣ ନାକପୁଡ଼ା ଖୋଲି ୮ ସେକେଣ୍ଡରେ ନିୟନ୍ତ୍ରିତ ଭାବେ ଶ୍ୱାସ ସମ୍ପୂର୍ଣ୍ଣ ଛାଡ଼ନ୍ତୁ (ରେଚକ)। ପରବର୍ତ୍ତୀ ଚକ୍ରରେ ଡାହାଣରୁ ନେଇ ବାମରେ ଛାଡ଼ନ୍ତୁ।',
       ],
       hi: [
         '१. दाहिने हाथ से विष्णु मुद्रा बनाएं तथा बाएं हाथ को ज्ञान मुद्रा में घुटने पर रखें।',
@@ -74,19 +77,19 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
     },
     benefits: {
       or: [
-        'ମସ୍ତିଷ୍କର ଉଭୟ ଗୋଲାର୍ଦ୍ଧରେ ସନ୍ତୁଳନ ଆଣି ଚିନ୍ତା ଓ ମାନସିକ ଚାପ ଦୂର କରେ।',
-        'ରକ୍ତଚାପ ନିୟନ୍ତ୍ରଣ କରି ହୃଦ୍‌ସ୍ପନ୍ଦନକୁ ସ୍ଥିର ରଖେ।',
-        '୭୨,୦୦୦ ସୂକ୍ଷ୍ମ ପ୍ରାଣ ନାଡ଼ୀର ଶୋଧନ କରି ଆତ୍ମିକ ଊର୍ଜା ଜାଗ୍ରତ କରେ।',
+        'ମାନସିକ ଚଞ୍ଚଳତା, ଚିନ୍ତା ଓ ଅସ୍ଥିରତାକୁ ଶାନ୍ତ କରି ଏକାଗ୍ରତା ବଢ଼ାଏ।',
+        'ଶ୍ୱାସକ୍ରିୟା ଓ ହୃଦ୍‌ସ୍ପନ୍ଦନର ଲୟକୁ ଧୀର ଓ ସ୍ଥିର କରିବାରେ ସହାୟକ।',
+        'ଯୋଗ ପରମ୍ପରା ଅନୁଯାୟୀ ନାଡ଼ୀ ସନ୍ତୁଳନ ଓ ପ୍ରାଣ ଶକ୍ତି ସଞ୍ଚାର କରେ।',
       ],
       hi: [
-        'मस्तिष्क के दोनों गोलार्धों को संतुलित कर तनाव और घबराहट दूर करता है।',
-        'रक्तचाप को नियंत्रित कर हृदय गति को शांत व स्थिर बनाता है।',
-        'शरीर की ७२,००० सूक्ष्म नाड़ियों का शोधन कर प्राण ऊर्जा का संचार करता है।',
+        'मानसिक चंचलता, तनाव और घबराहट शांत कर एकाग्रता बढ़ाता है।',
+        'श्वसन लय और हृदय गति को शांत व स्थिर बनाने में सहायक है।',
+        'योग परंपरा के अनुसार नाड़ी संतुलन और प्राण ऊर्जा का संचार करता है।',
       ],
       en: [
-        'Balances left and right brain hemispheres, dissolving anxiety and mental restlessness.',
-        'Regulates blood pressure and stabilizes resting heart rate.',
-        'Purifies the 72,000 subtle energy channels, revitalizing vital pranic force.',
+        'Calms mental restlessness and encourages balanced, focused awareness.',
+        'Supports a slower breathing cadence and steady resting heart rhythm.',
+        'Tradition holds it harmonizes subtle Ida-Pingala breath channels.',
       ],
     },
   },
@@ -100,7 +103,7 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
     ],
     name: { or: 'ଭ୍ରାମରୀ (ଗୁଞ୍ଜନ ପ୍ରାଣାୟାମ)', hi: 'भ्रामरी (गुंजन प्राणायाम)', en: 'Bhramari (Humming Bee Breath)' },
     goal: { or: 'ସ୍ନାୟୁ ମଣ୍ଡଳକୁ ତତକ୍ଷଣାତ୍ ଶାନ୍ତ କରିବା ଓ ମସ୍ତିଷ୍କ କମ୍ପନ।', hi: 'तंत्रिका तंत्र को तुरंत शांत करना व मानसिक शांति।', en: 'Instantly soothe nerves and induce deep vibrational calm.' },
-    source: 'Hatha-Yoga-Pradipika 2.68',
+    source: { or: 'ହଠଯୋଗ ପ୍ରଦୀପିକା ୨.୬୮', hi: 'हठयोग प्रदीपिका २.६८', en: 'Hatha-Yoga-Pradipika 2.68' },
     posture: {
       or: 'ପଦ୍ମାସନ ବା ସୁଖାସନରେ ସଳଖ ବସନ୍ତୁ। କାନ୍ଧ ଢିଲା ଓ ଆଖି ବନ୍ଦ ରଖନ୍ତୁ।',
       hi: 'पद्मासन या सुखासन में बैठें। कंधे ढीले और आंखें कोमलता से बंद रखें।',
@@ -109,11 +112,11 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
     bestTime: {
       or: 'ରାତ୍ରିରେ ଶୋଇବା ପୂର୍ବରୁ କିମ୍ବା ଯେକୌଣସି ସମୟରେ ମାନସିକ ଚାପ ଥିଲେ।',
       hi: 'रात को सोने से पूर्व या मानसिक तनाव होने पर कभी भी।',
-      en: 'Before bedtime for sound sleep, or whenever feeling overwhelmed.',
+      en: 'Before bedtime for restful relaxation, or whenever feeling overwhelmed.',
     },
     steps: {
       or: [
-        '୧. ଦୁଇ ହାତର ବୁଢ଼ା ଆଙ୍ଗୁଠି ଦ୍ୱାରା ଦୁଇ କାନର ଟ୍ରାଗସ୍ (କାନର ଛୋଟ ପରଦା) କୁ ହାଲୁକା ଭାବେ ଚାପି ବାହ୍ୟ ଶବ୍ଦ ବନ୍ଦ କରନ୍ତୁ।',
+        '୧. ଦୁଇ ହାତର ବୁଢ଼ା ଆଙ୍ଗୁଠି ଦ୍ୱାରା ଦୁଇ କାନର ବାହ୍ୟ ଛୋଟ ପରଦାକୁ ହାଲୁକା ଭାବେ ଚାପି ବାହ୍ୟ ଶବ୍ଦ କମାନ୍ତୁ।',
         '୨. ନାକ ଦ୍ୱାରା ୪ ସେକେଣ୍ଡ ଗଭୀର ଶ୍ୱାସ ଭିତରକୁ ନିଅନ୍ତୁ।',
         '୩. ମୁହଁ ବନ୍ଦ ରଖି ଶ୍ୱାସ ଛାଡ଼ିବା ସମୟରେ ୮ ସେକେଣ୍ଡ ପର୍ଯ୍ୟନ୍ତ ମହୁମାଛି ପରି ମଧୁର "ମ୍‌ମ୍‌ମ୍‌ମ୍..." ଗୁଞ୍ଜନ ନାଦ କରନ୍ତୁ।',
         '୪. ସେହି କମ୍ପନକୁ ମସ୍ତିଷ୍କ ଓ ଆଜ୍ଞା ଚକ୍ରରେ ଅନୁଭବ କରନ୍ତୁ।',
@@ -128,24 +131,24 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
         '1. Close your ears gently with your thumbs to block outside noise.',
         '2. Inhale deeply through your nose for 4s.',
         '3. Keeping lips gently closed, exhale over 8s while making a resonant humming "Mmmmmm" sound.',
-        '4. Feel the soothing vibration reverberate through your skull and third eye.',
+        '4. Feel the soothing vibration reverberate through your head and third eye.',
       ],
     },
     benefits: {
       or: [
-        'ଅନିଦ୍ରା (Insomnia) ଦୂର କରି ଗାଢ଼ ଓ ଶାନ୍ତିପୂର୍ଣ୍ଣ ନିଦ୍ରା ପ୍ରଦାନ କରେ।',
-        'ନାକ ଗହ୍ୱରରେ ନାଇଟ୍ରିକ୍ ଅକ୍ସାଇଡ୍ (Nitric Oxide) ବୃଦ୍ଧି କରି ରୋଗ ପ୍ରତିରୋଧକ ଶକ୍ତି ବଢ଼ାଏ।',
-        'କ୍ରୋଧ, ଭୟ ଓ ଉଚ୍ଚ ରକ୍ତଚାପରୁ ତୁରନ୍ତ ଆଶ୍ୱସ୍ତି ଦିଏ।',
+        'ମାନସିକ ଚଞ୍ଚଳତା କମାଇ ଗାଢ଼ ଓ ଶାନ୍ତିପୂର୍ଣ୍ଣ ନିଦ୍ରାରେ ସହାୟକ ହୁଏ।',
+        'ନାକ ଗହ୍ୱରରେ ପ୍ରାକୃତିକ ନାଇଟ୍ରିକ୍ ଅକ୍ସାଇଡ୍ ପ୍ରବାହ ବୃଦ୍ଧି କରି ଶ୍ୱାସପଥ ସୁଗମ କରେ।',
+        'କ୍ରୋଧ, ଭୟ ଓ ମାନସିକ ଚାପରୁ ଶୀଘ୍ର ଆଶ୍ୱସ୍ତି ଦିଏ।',
       ],
       hi: [
-        'अनिद्रा दूर करके गहरी और सुकून भरी नींद लाने में रामबाण।',
-        'नासा मार्ग में नाइट्रिक ऑक्साइड बढ़ाकर रोग प्रतिरोधक क्षमता बढ़ाता है।',
-        'क्रोध, बेचैनी और उच्च रक्तचाप को तत्काल शांत करता है।',
+        'मानसिक अशांति कम कर गहरी और सुकून भरी नींद में सहायक होता है।',
+        'नासा मार्ग में नाइट्रिक ऑक्साइड का प्राकृतिक प्रवाह बढ़ाकर श्वसन मार्ग सुगम बनाता है।',
+        'क्रोध, बेचैनी और मानसिक तनाव को शीघ्र शांत करता है।',
       ],
       en: [
-        'Natural cure for insomnia, preparing brain for deep restorative sleep.',
-        'Boosts nasal nitric oxide production by up to 15x, improving immunity.',
-        'Instantly dissipates anger, hyperactive thoughts, and tension headaches.',
+        'Calms rapid thoughts and prepares mind and body for restful sleep.',
+        'Supports healthy sinus airflow and natural nasal nitric oxide release during humming.',
+        'Helps ease anger, agitation, and mental fatigue through resonant sound.',
       ],
     },
   },
@@ -159,7 +162,7 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
     ],
     name: { or: 'ଉଜ୍ଜାୟୀ (ସମୁଦ୍ର ଶ୍ୱାସ)', hi: 'उज्जायी (विजयी / समुद्र श्वास)', en: 'Ujjayi (Victorious / Ocean Breath)' },
     goal: { or: 'ଧ୍ୟାନରେ ଗଭୀର ଏକାଗ୍ରତା ଓ କଣ୍ଠ ବିଶୁଦ୍ଧି।', hi: 'ध्यान में गहरा ठहराव व कंठ विशुद्धि।', en: 'Deep meditative absorption and throat chakra purification.' },
-    source: 'Hatha-Yoga-Pradipika 2.51-2.53',
+    source: { or: 'ହଠଯୋଗ ପ୍ରଦୀପିକା ୨.୫୧–୨.୫୩', hi: 'हठयोग प्रदीपिका २.५१–२.५३', en: 'Hatha-Yoga-Pradipika 2.51–2.53' },
     posture: {
       or: 'ଯେକୌଣସି ଆରାମଦାୟକ ଧ୍ୟାନ ଆସନରେ ସିଧା ବସନ୍ତୁ।',
       hi: 'किसी भी आरामदायक ध्यानात्मक आसन में सीधे बैठें।',
@@ -172,8 +175,8 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
     },
     steps: {
       or: [
-        '୧. ମୁହଁ ବନ୍ଦ ରଖନ୍ତୁ। କଣ୍ଠନଳୀର ପଛ ଭାଗ (Glottis) କୁ ସାମାନ୍ୟ ସଙ୍କୁଚିତ କରନ୍ତୁ।',
-        '୨. ନାକ ଦ୍ୱାରା ୫ ସେକେଣ୍ଡ ଧୀରେ ଶ୍ୱାସ ନିଅନ୍ତୁ, ଯେପରି ସମୁଦ୍ର ଢେଉ ପରି ଏକ ମୃଦୁ ଫୁସ୍‌ଫୁସ୍ ଶବ୍ଦ ହେବ।',
+        '୧. ମୁହଁ ବନ୍ଦ ରଖନ୍ତୁ। କଣ୍ଠନଳୀର ପଛ ଭାଗ (ସ୍ୱରଯନ୍ତ୍ର) କୁ ସାମାନ୍ୟ ସଙ୍କୁଚିତ କରନ୍ତୁ।',
+        '୨. ନାକ ଦ୍ୱାରା ୫ ସେକେଣ୍ଡ ଧୀରେ ଶ୍ୱାସ ନିଅନ୍ତୁ, ଯେପରି ସମୁଦ୍ର ଢେଉ ପରି ଏକ ମୃଦୁ ଶବ୍ଦ ହେବ।',
         '୩. ସମାନ କଣ୍ଠ ସଙ୍କୋଚନ ସହ ନାକ ଦ୍ୱାରା ୫ ସେକେଣ୍ଡରେ ଧୀରେ ଶ୍ୱାସ ଛାଡ଼ନ୍ତୁ।',
       ],
       hi: [
@@ -189,18 +192,18 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
     },
     benefits: {
       or: [
-        'ଥାଇରଏଡ୍ (Thyroid) ଗ୍ରନ୍ଥିକୁ ସନ୍ତୁଳିତ ଓ ସୁସ୍ଥ ରଖେ।',
-        'ହୃଦୟ ଓ ମନର ଗତିକୁ ତତକ୍ଷଣାତ୍ ସ୍ଥିର କରି ଧ୍ୟାନରେ ଲୀନ କରେ।',
-        'ଫୁସଫୁସର ଅମ୍ଳଜାନ ଗ୍ରହଣ କ୍ଷମତା ବୃଦ୍ଧି କରେ।',
+        'କଣ୍ଠ (ବିଶୁଦ୍ଧ ଚକ୍ର) ଅଞ୍ଚଳରେ ମୃଦୁ କମ୍ପନ ସୃଷ୍ଟି କରି ଶ୍ୱାସ ଲୟକୁ ସୁଗମ ରଖେ।',
+        'ହୃଦୟ ଓ ମନର ଗତିକୁ ଶାନ୍ତ କରି ଗଭୀର ଧ୍ୟାନରେ ସହାୟକ ହୁଏ।',
+        'ଧୀର ଓ ଗଭୀର ଶ୍ୱାସକ୍ରିୟା ମାଧ୍ୟମରେ ଫୁସଫୁସର କାର୍ଯ୍ୟକ୍ଷମତା ବଢ଼ାଏ।',
       ],
       hi: [
-        'थायराइड ग्रंथि को सक्रिय और संतुलित रखता है।',
+        'कंठ (विशुद्ध चक्र) क्षेत्र में कोमल स्पंदन कर श्वसन गति को संतुलित रखता है।',
         'हृदय गति को स्थिर कर मन को एकाग्र व अंतर्मुखी बनाता है।',
-        'फेफड़ों की ऑक्सीजन अवशोषण क्षमता में उल्लेखनीय वृद्धि करता है।',
+        'धीमी व गहरी सांस द्वारा फेफड़ों की कार्यक्षमता बढ़ाने में सहायक है।',
       ],
       en: [
-        'Nourishes and regulates thyroid and throat (Vishuddha) chakra functions.',
-        'Slows respiratory frequency and aligns heart rate variability.',
+        'Gently stimulates the throat region (Vishuddha) and encourages mindful breath rhythm.',
+        'Slows respiratory frequency and supports calm mental absorption.',
         'Anchors the wandering mind effortlessly into meditative stillness.',
       ],
     },
@@ -215,17 +218,17 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
       { kind: 'exhale', seconds: 8 },
     ],
     name: { or: '୪-୭-୮ ଛନ୍ଦ (ପ୍ରଶାନ୍ତ ଶ୍ୱାସ)', hi: '४-७-८ लय (प्रशांत श्वास)', en: '4-7-8 Relaxing Breath' },
-    goal: { or: 'ସ୍ନାୟୁ ମଣ୍ଡଳକୁ ପ୍ରଶାନ୍ତ କରି ତୁରନ୍ତ ନିଦ୍ରା ଓ ଚିନ୍ତାମୁକ୍ତି।', hi: 'तंत्रिका तंत्र को शांत कर त्वरित नींद व चिंतामुक्ति।', en: 'Reset the autonomic nervous system for sleep and anxiety relief.' },
-    source: 'Dr. Andrew Weil (Vedic Pranayama Adaptation)',
+    goal: { or: 'ସ୍ନାୟୁ ମଣ୍ଡଳକୁ ପ୍ରଶାନ୍ତ କରି ଶାନ୍ତି ଓ ଚିନ୍ତାମୁକ୍ତି।', hi: 'तंत्रिका तंत्र को शांत कर विश्राम व चिंतामुक्ति।', en: 'Activate calming parasympathetic breath rhythm before sleep or rest.' },
+    source: { or: 'ଡା. ଆଣ୍ଡ୍ରୁ ୱେଲ୍ (ପ୍ରାଣାୟାମ ଆଧାରିତ)', hi: 'डॉ. एंड्रयू वेल (प्राणायाम आधारित)', en: 'Dr. Andrew Weil (Pranayama-Inspired Adaptation)' },
     posture: {
       or: 'ବିଛଣାରେ ଶୋଇ କିମ୍ବା ଚେୟାରରେ ଆରାମରେ ବସି କାନ୍ଧ ଢିଲା ରଖନ୍ତୁ।',
       hi: 'बिस्तर पर लेटकर या कुर्सी पर पीठ सीधी और कंधे शिथिल रखकर बैठें।',
       en: 'Sit comfortably upright or lie on your bed with relaxed shoulders.',
     },
     bestTime: {
-      or: 'ରାତ୍ରିରେ ଶୋଇବା ପୂର୍ବରୁ କିମ୍ବା ଉଦ୍‌ବେଗ/ଘବରାହଟ ସମୟରେ।',
+      or: 'ରାତ୍ରିରେ ଶୋଇବା ପୂର୍ବରୁ କିମ୍ବା ଉଦ୍‌ବେଗ/ଅସ୍ଥିରତା ସମୟରେ।',
       hi: 'रात को सोने से तुरंत पहले या घबराहट/तनाव के समय।',
-      en: 'Right before going to sleep, or whenever experiencing acute stress.',
+      en: 'Before going to sleep, or whenever experiencing restlessness or tension.',
     },
     steps: {
       or: [
@@ -249,19 +252,19 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
     },
     benefits: {
       or: [
-        'ପାରାସିମ୍ପାଥେଟିକ୍ (Vagus Nerve) ସ୍ନାୟୁକୁ ସକ୍ରିୟ କରି ୨-୩ ମିନିଟ୍‌ରେ ଘୁମେଇବାରେ ସାହାଯ୍ୟ କରେ।',
-        'ରକ୍ତଚାପ ଓ ହୃଦ୍‌ସ୍ପନ୍ଦନକୁ ହ୍ରାସ କରି ମାନସିକ ଉଦ୍‌ବେଗ ଶେଷ କରେ।',
-        'ମନର ଅତ୍ୟଧିକ ଚିନ୍ତା (Overthinking) କୁ ତତକ୍ଷଣାତ୍ ବନ୍ଦ କରେ।',
+        'ପାରାସିମ୍ପାଥେଟିକ୍ ସ୍ନାୟୁତନ୍ତ୍ରକୁ ସକ୍ରିୟ କରି ଶରୀରକୁ ଶିଥିଳ ଓ ଶାନ୍ତ ନିଦ୍ରାରେ ସହାୟକ ହୁଏ।',
+        'ଦୀର୍ଘ ରେଚକ ଦ୍ୱାରା ହୃଦ୍‌ସ୍ପନ୍ଦନ ଧୀର କରି ମାନସିକ ଉଦ୍‌ବେଗ କମାଏ।',
+        'ମନର ଅତ୍ୟଧିକ ଚିନ୍ତାଧାରାକୁ ଶାନ୍ତ କରି ବର୍ତ୍ତମାନରେ ସ୍ଥିର କରେ।',
       ],
       hi: [
-        'पैरासिम्पेथेटिक नर्वस सिस्टम को सक्रिय कर २-३ मिनट में प्राकृतिक नींद लाता है।',
-        'रक्तचाप व हृदय की गति को कम कर बेचैनी को समाप्त करता है।',
-        'अत्यधिक मानसिक विचारों (Overthinking) को तुरंत शांत करता है।',
+        'पैरासिम्पेथेटिक तंत्रिका तंत्र को सक्रिय कर विश्राम व शांतिपूर्ण नींद में सहायक होता है।',
+        'धीमे रेचक से हृदय की गति व बेचैनी को शांत करने में मदद मिलती है।',
+        'अत्यधिक मानसिक विचारों को शांत कर मन को वर्तमान में स्थिर करता है।',
       ],
       en: [
-        'Triggers the parasympathetic relaxation response via vagus nerve stimulation.',
-        'Proven natural sleep aid that resets heart rate and eases racing thoughts.',
-        'Lowers elevated blood pressure and acute adrenaline surges within minutes.',
+        'Encourages the parasympathetic relaxation response to ease evening restlessness.',
+        'Longer exhalation helps slow breathing cadence and calm racing thoughts.',
+        'A simple paced breath count useful before rest or after stressful moments.',
       ],
     },
   },

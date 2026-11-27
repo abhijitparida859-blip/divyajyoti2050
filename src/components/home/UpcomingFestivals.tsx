@@ -1,110 +1,229 @@
 // ============================================================================
-//  UPCOMING FESTIVALS — scans the next 30 days with live countdown badges.
-//  Real panchang engine data, respects selected location.
+//  UPCOMING FESTIVALS — 100% Real Odia Panjika & Srimandir Festival Scanner
+//  Uses the canonical `calculateOdiaCalendarDay` engine (76 authentic Odisha
+//  festivals, Ekadashis, Sankrantis & Jatras) for the selected location & edition.
 // ============================================================================
 import React, { useMemo } from 'react';
 import { useI18n } from '../../localization/i18n';
-import { calculatePanjika } from '../../core/panjika/panjika_engine';
-import { getCivilDateParts, istInstantFromMinutes } from '../../core/astronomy/istTime';
-import { Sparkles } from 'lucide-react';
+import {
+  calculateOdiaCalendarDay,
+  getStateTrilingualName,
+} from '../../core/panjika/odia_calendar_engine';
+import { formatShortDateI18n } from '../../core/perf/useFrameThrottle';
+import { Sparkles, Calendar, Award, ArrowUpRight } from 'lucide-react';
+import type { NavTab } from '../layout/NavigationBar';
 
 interface Props {
   latitude: number;
   longitude: number;
+  selectedDate?: string;
+  editionId?: string;
+  stateEn?: string;
+  onNavigate?: (tab: NavTab) => void;
 }
 
-interface Fest {
+interface UpcomingFestivalCard {
   date: Date;
-  names: string[];
+  dateStr: string;
   daysAway: number;
+  titleOr: string;
+  titleHi: string;
+  titleEn: string;
+  descOr: string;
+  descHi: string;
+  descEn: string;
+  solarLabelOr: string;
+  solarLabelHi: string;
+  solarLabelEn: string;
+  lunarLabelOr: string;
+  lunarLabelHi: string;
+  lunarLabelEn: string;
+  extraCount: number;
+  tithiKey: string;
+  type: 'major' | 'puja' | 'jatra' | 'vrata' | 'sankranti' | 'holiday';
+  isHoliday: boolean;
 }
 
-/** Engine emits festival names in English — trilingual display names for the front page. */
-const FEST_NAMES: Record<string, { or: string; hi: string; en: string }> = {
-  'Ekadashi Vrata': { or: 'ଏକାଦଶୀ ବ୍ରତ', hi: 'एकादशी व्रत', en: 'Ekadashi Vrata' },
-  'Pradosha Vrata': { or: 'ପ୍ରଦୋଷ ବ୍ରତ', hi: 'प्रदोष व्रत', en: 'Pradosha Vrata' },
-  'Maha Shivaratri / Masik Shivaratri': { or: 'ମହାଶିବରାତ୍ରୀ / ମାସିକ ଶିବରାତ୍ରୀ', hi: 'महाशिवरात्रि / मासिक शिवरात्रि', en: 'Maha Shivaratri / Masik Shivaratri' },
-  'Satyanarayan Purnima': { or: 'ସତ୍ୟନାରାୟଣ ପୂର୍ଣ୍ଣିମା', hi: 'सत्यनारायण पूर्णिमा', en: 'Satyanarayan Purnima' },
-  'Darsha Amavasya': { or: 'ଦର୍ଶା ଅମାବାସ୍ୟା', hi: 'दर्शा अमावस्या', en: 'Darsha Amavasya' },
-};
+export const UpcomingFestivals: React.FC<Props> = React.memo(({
+  latitude,
+  longitude,
+  selectedDate,
+  editionId = 'srimandir',
+  stateEn = 'Odisha',
+  onNavigate,
+}) => {
+  const { language, formatNumber, tTithiFromKey } = useI18n();
+  const isOdishaState = !stateEn || stateEn === 'Odisha';
+  const stateLabel = getStateTrilingualName(stateEn);
+  const L = (or: string, hi: string, en: string) =>
+    language === 'or' ? or : language === 'hi' ? hi : en;
 
-export const UpcomingFestivals: React.FC<Props> = ({ latitude, longitude }) => {
-  const { language, formatNumber } = useI18n();
-  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
-  const festLabel = (name: string) => {
-    const e = FEST_NAMES[name];
-    if (!e) return name;
-    return language === 'or' ? e.or : language === 'hi' ? e.hi : e.en;
-  };
+  const upcoming = useMemo<UpcomingFestivalCard[]>(() => {
+    const out: UpcomingFestivalCard[] = [];
+    const baseDate = selectedDate
+      ? (() => {
+          const [y, m, d] = selectedDate.split('-').map(Number);
+          return y && m && d ? new Date(y, m - 1, d) : new Date();
+        })()
+      : new Date();
+    baseDate.setHours(0, 0, 0, 0);
 
-  const upcoming = useMemo<Fest[]>(() => {
-    const out: Fest[] = [];
-    const today = new Date();
-    today.setHours(12, 0, 0, 0);
-    const lastSeen: Record<string, number> = {};
-    for (let i = 0; i <= 30 && out.length < 6; i++) {
-      const d = new Date(today);
-      d.setDate(d.getDate() + i);
+    const seenIds = new Set<string>();
+
+    for (let i = 0; i <= 45 && out.length < 6; i++) {
+      const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + i);
       try {
-        // Probe at IST noon of the civil day so the festival labels do not shift
-        // with the host timezone (Odisha panjika is always resolved in IST).
-        const p = calculatePanjika(istInstantFromMinutes(getCivilDateParts(d), 720), latitude, longitude);
-        // A long tithi can mark the same vrata on two civil days — show it once.
-        const names = (p.festivals ?? []).filter((n) => lastSeen[n] === undefined || i - lastSeen[n] >= 3);
-        if (names.length > 0) {
-          names.forEach((n) => { lastSeen[n] = i; });
-          out.push({ date: d, names, daysAway: i });
+        const dayInfo = calculateOdiaCalendarDay(d, latitude, longitude, editionId, stateEn);
+
+        if (dayInfo.festivals && dayInfo.festivals.length > 0) {
+          // Pick primary festival(s) not yet shown in this window
+          const fresh = dayInfo.festivals.filter((f) => !seenIds.has(f.id));
+          if (fresh.length > 0) {
+            fresh.forEach((f) => seenIds.add(f.id));
+            const primary = fresh[0];
+            const extraCount = fresh.length - 1;
+
+            out.push({
+              date: d,
+              dateStr: dayInfo.dateStr,
+              daysAway: i,
+              titleOr: primary.nameOr,
+              titleHi: primary.nameHi || primary.nameOr,
+              titleEn: primary.nameEn,
+              descOr: primary.descriptionOr,
+              descHi: primary.descriptionHi || primary.descriptionEn,
+              descEn: primary.descriptionEn,
+              solarLabelOr: `${dayInfo.odiaSolarMonth.nameOr} ${dayInfo.odiaSolarDay} ଦିନ`,
+              solarLabelHi: `${dayInfo.odiaSolarMonth.nameHi} ${dayInfo.odiaSolarDay} दिन`,
+              solarLabelEn: `${dayInfo.odiaSolarMonth.nameEn} Day ${dayInfo.odiaSolarDay}`,
+              lunarLabelOr: dayInfo.lunarMonthName.or,
+              lunarLabelHi: dayInfo.lunarMonthName.hi,
+              lunarLabelEn: dayInfo.lunarMonthName.en,
+              extraCount,
+              tithiKey: dayInfo.panjika.tithi.nameKey,
+              type: primary.type,
+              isHoliday: !!primary.isGovernmentHoliday,
+            });
+          }
         }
       } catch {
-        // Skip days the engine can't compute — never break the front page.
+        // Ignore individual date failure
       }
     }
     return out;
-  }, [latitude, longitude]);
+  }, [latitude, longitude, selectedDate, editionId, stateEn]);
 
   if (!upcoming.length) return null;
-  const dateLocale = language === 'or' ? 'or-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
 
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-rose-300/25 bg-[#0b0d21]/85 backdrop-blur-xl p-4 sm:p-5">
-      <div className="flex items-center justify-between mb-3">
-        <span className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.3em] text-rose-200">
-          <Sparkles className="h-3.5 w-3.5 text-amber-300 animate-pulse" />
-          {L('ଆଗାମୀ ପର୍ବଗୁଡ଼ିକ', 'आगामी पर्व', 'Upcoming Festivals')}
+    <section
+      className="relative overflow-hidden rounded-3xl border border-amber-400/35 p-4 sm:p-5 shadow-2xl"
+      style={{
+        background:
+          'radial-gradient(ellipse at 80% 10%, rgba(244,63,94,0.14), transparent 60%), radial-gradient(ellipse at 20% 90%, rgba(245,158,11,0.14), transparent 55%), linear-gradient(145deg, #090c1e, #100e26)',
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-amber-400/20 pb-2.5">
+        <span className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.22em] text-amber-200">
+          <Sparkles className="h-4 w-4 text-amber-300" />
+          {isOdishaState
+            ? L('ଆଗାମୀ ଓଡ଼ିଆ ପର୍ବପର୍ବାଣି ଓ ଯାତ୍ରା (ପ୍ରାମାଣିକ ପାଞ୍ଜି)', 'आगामी ओड़िया पर्व व यात्रा (प्रामाणिक पंचांग)', 'Upcoming Authentic Odia Festivals & Jatras')
+            : L(`${stateLabel.or} ଆଗାମୀ ପର୍ବପର୍ବାଣି ଓ ବ୍ରତ`, `${stateLabel.hi} आगामी पर्व एवं व्रत`, `Upcoming ${stateLabel.en} Festivals & Vratas`)}
         </span>
-        <span className="rounded-full border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-rose-200">
-          {L(`ପରବର୍ତ୍ତୀ ${formatNumber(upcoming.length)} ଦିନ`, `अगले ${formatNumber(upcoming.length)}`, `Next ${formatNumber(upcoming.length)}`)}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full border border-rose-400/40 bg-rose-500/15 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-rose-200">
+            {L(
+              `ଆଗାମୀ ${formatNumber(upcoming.length)} ପ୍ରମୁଖ ପର୍ବ`,
+              `आगामी ${formatNumber(upcoming.length)} प्रमुख पर्व`,
+              `Next ${formatNumber(upcoming.length)} Major Festivals`
+            )}
+          </span>
+          {onNavigate && (
+            <button
+              type="button"
+              data-testid="festivals-bridge-calendar"
+              onClick={() => onNavigate('calendar')}
+              className="inline-flex items-center gap-1 rounded-full border border-teal-400/45 bg-teal-500/15 hover:bg-teal-500/28 px-3 py-1 text-[10.5px] font-black text-teal-200 transition-colors cursor-pointer"
+            >
+              <span>🗓️ {L('ସମ୍ପୂର୍ଣ୍ଣ ମାସିକ କ୍ୟାଲେଣ୍ଡର', 'पूरा मासिक कैलेंडर', 'Full Monthly Calendar')}</span>
+              <ArrowUpRight className="h-3 w-3" />
+            </button>
+          )}
+        </div>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {upcoming.map((f) => (
-          <div
-            key={f.date.toISOString()}
-            className="rounded-2xl border border-slate-700/60 bg-gradient-to-b from-slate-900/80 to-[#0b0d21] p-3 hover:-translate-y-1.5 hover:border-amber-400/50 hover:shadow-[0_16px_40px_-18px_rgba(255,190,0,0.5)] transition-all duration-300"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-lg leading-none">{f.daysAway === 0 ? '🎉' : '📅'}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[9px] font-black uppercase ${
-                  f.daysAway === 0
-                    ? 'border border-amber-400/50 bg-amber-500/25 text-amber-100 animate-pulse'
-                    : 'bg-slate-700/60 text-slate-300'
-                }`}
-              >
-                {f.daysAway === 0
-                  ? L('ଆଜି', 'आज', 'Today')
-                  : `${formatNumber(f.daysAway)} ${L('ଦିନ', 'दिन', 'days')}`}
-              </span>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {upcoming.map((f) => {
+          const extraSuffix = f.extraCount > 0 ? ` (+${formatNumber(f.extraCount)})` : '';
+          const title =
+            (language === 'or' ? f.titleOr : language === 'hi' ? f.titleHi : f.titleEn) + extraSuffix;
+          const desc = language === 'or' ? f.descOr : language === 'hi' ? f.descHi : f.descEn;
+          const secondaryDateLabel = isOdishaState
+            ? language === 'or'
+              ? formatNumber(f.solarLabelOr)
+              : language === 'hi'
+                ? formatNumber(f.solarLabelHi)
+                : f.solarLabelEn
+            : language === 'or'
+              ? f.lunarLabelOr
+              : language === 'hi'
+                ? f.lunarLabelHi
+                : f.lunarLabelEn;
+
+          return (
+            <div
+              key={f.dateStr}
+              className="group relative overflow-hidden rounded-2xl border border-amber-400/25 bg-gradient-to-b from-slate-900/90 to-[#080b1c] p-3.5 hover:-translate-y-0.5 hover:border-amber-400/60 transition-all duration-200 flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300">
+                    <Calendar className="h-3.5 w-3.5 text-amber-400" />
+                    <span>{formatShortDateI18n(f.date, language, formatNumber)}</span>
+                  </span>
+
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase ${
+                      f.daysAway === 0
+                        ? 'border border-emerald-400/60 bg-emerald-500/25 text-emerald-200'
+                        : 'border border-amber-400/35 bg-amber-500/15 text-amber-200'
+                    }`}
+                  >
+                    {f.daysAway === 0
+                      ? L('🎉 ଆଜି', '🎉 आज', '🎉 Today')
+                      : `${formatNumber(f.daysAway)} ${L('ଦିନ ବାକି', 'दिन शेष', 'days left')}`}
+                  </span>
+                </div>
+
+                <h4 className="mt-2 font-serif text-sm sm:text-base font-black text-amber-100 leading-snug group-hover:text-amber-300 transition-colors">
+                  {title}
+                </h4>
+
+                <p className="mt-1 text-[11px] text-slate-300/85 line-clamp-2 leading-relaxed">
+                  {desc}
+                </p>
+              </div>
+
+              <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[10px]">
+                <span className="font-semibold text-cyan-300 truncate">
+                  🌙 {tTithiFromKey(f.tithiKey)}
+                </span>
+                {f.isHoliday ? (
+                  <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-400/40 px-2 py-0.5 text-[9px] font-bold text-rose-200">
+                    <Award className="h-2.5 w-2.5" />
+                    {L('ସରକାରୀ ଛୁଟି', 'सरकारी अवकाश', 'Govt Holiday')}
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-amber-300/80 font-medium">
+                    {secondaryDateLabel}
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="mt-1.5 text-[10px] font-bold text-amber-300/90">
-              {formatNumber(f.date.getDate())} {f.date.toLocaleDateString(dateLocale, { month: 'short' })}
-            </div>
-            <div className="mt-0.5 max-h-[2.7em] overflow-hidden text-[11px] font-semibold leading-snug text-slate-200">
-              {f.names.map(festLabel).join(', ')}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
-};
+});
+export default UpcomingFestivals;

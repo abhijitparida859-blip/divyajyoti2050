@@ -6,6 +6,9 @@ export interface SunTimes {
   sunset: string;
   solarNoon: string;
   dayLengthMinutes: number;
+  sunriseMinutes: number;
+  sunsetMinutes: number;
+  solarNoonMinutes: number;
 }
 
 /**
@@ -84,10 +87,98 @@ export function calculateSunTimes(
     return `${displayHours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')} ${period}`;
   }
 
+  const normMod = (m: number) => ((m % 1440) + 1440) % 1440;
+
   return {
     sunrise: minutesToTimeString(sunriseMinutes),
     sunset: minutesToTimeString(sunsetMinutes),
     solarNoon: minutesToTimeString(noonMinutes),
-    dayLengthMinutes: Math.round(haDeg * 8)
+    dayLengthMinutes: Math.round(haDeg * 8),
+    sunriseMinutes: normMod(sunriseMinutes),
+    sunsetMinutes: normMod(sunsetMinutes),
+    solarNoonMinutes: normMod(noonMinutes)
+  };
+}
+
+export interface LocalSolarDayInfo {
+  sunrise: string;
+  sunset: string;
+  sunriseMinutes: number;
+  sunsetMinutes: number;
+  dayLengthMinutes: number;
+  nightLengthMinutes: number;
+  birthMinutesInTz: number;
+  minutesFromSunrise: number;
+  isDayBirth: boolean;
+  praharIndex: number;
+  ghati: number;
+  pala: number;
+  vipala: number;
+  civilWeekday: number;
+  vedicWeekday: number;
+}
+
+/**
+ * Resolves exact local Sunrise, Sunset, Vedic Ishtakala (Ghati/Pala/Vipala),
+ * Day/Night status, proportional Prahar, and sunrise-anchored Vedic Vara
+ * for an astronomical instant at a given birth coordinate and timezone offset.
+ */
+export function getLocalSolarDayInfo(
+  instant: Date,
+  latitude: number,
+  longitude: number,
+  timezoneOffsetHours: number = 5.5
+): LocalSolarDayInfo {
+  const tzOffsetMinutes = Math.round(timezoneOffsetHours * 60);
+  const sunTimes = calculateSunTimes(instant, latitude, longitude, tzOffsetMinutes);
+
+  const sunriseMin = sunTimes.sunriseMinutes;
+  const sunsetMin = sunTimes.sunsetMinutes;
+  const birthMinutesInTz = getClockMinutesIn(instant, tzOffsetMinutes);
+  const minutesFromSunrise = ((birthMinutesInTz - sunriseMin) % 1440 + 1440) % 1440;
+
+  // Determine Day vs Night & proportional duration using actual solar day arc
+  const dayLen = sunTimes.dayLengthMinutes > 0 ? sunTimes.dayLengthMinutes : 720;
+  const nightLen = 1440 - dayLen;
+  const isDayBirth = birthMinutesInTz >= sunriseMin && birthMinutesInTz < sunsetMin;
+
+  let praharIndex = 1;
+  if (isDayBirth) {
+    const dayQuarter = Math.max(1, dayLen / 4);
+    praharIndex = Math.min(4, Math.floor((birthMinutesInTz - sunriseMin) / dayQuarter) + 1);
+  } else {
+    const minsSinceSunset = ((birthMinutesInTz - sunsetMin) % 1440 + 1440) % 1440;
+    const nightQuarter = Math.max(1, nightLen / 4);
+    praharIndex = Math.min(4, Math.floor(minsSinceSunset / nightQuarter) + 1);
+  }
+
+  // Exact Vedic Ishtakala from astronomical Sunrise: 1 Ghati = 24 min, 1 Pala = 0.4 min, 1 Vipala = 1/150 min
+  const ghati = Math.floor(minutesFromSunrise / 24);
+  const remMinAfterGhati = minutesFromSunrise - ghati * 24;
+  const rawPalas = remMinAfterGhati * 2.5;
+  const pala = Math.floor(rawPalas);
+  const vipala = Math.min(59, Math.floor((rawPalas - pala) * 60));
+
+  // Weekday in birth timezone & Classical Vedic Vara (day begins at local Sunrise)
+  const civilParts = getCivilDatePartsIn(instant, tzOffsetMinutes);
+  const civilWeekday = new Date(Date.UTC(civilParts.year, civilParts.month, civilParts.day)).getUTCDay();
+  const vedicWeekday = birthMinutesInTz < sunriseMin ? (civilWeekday + 6) % 7 : civilWeekday;
+
+  return {
+    sunrise: sunTimes.sunrise,
+    sunset: sunTimes.sunset,
+    sunriseMinutes: sunriseMin,
+    sunsetMinutes: sunsetMin,
+    dayLengthMinutes: dayLen,
+    nightLengthMinutes: nightLen,
+    birthMinutesInTz,
+    minutesFromSunrise,
+    isDayBirth,
+    praharIndex,
+    ghati,
+    pala,
+    vipala,
+    civilWeekday,
+    vedicWeekday
   };
 }

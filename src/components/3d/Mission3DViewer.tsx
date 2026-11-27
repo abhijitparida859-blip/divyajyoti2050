@@ -1,12 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import {
-  createSunTexture,
-  createEarthTexture,
-  createMoonTexture,
-  createMarsTexture,
-  createJupiterTexture
-} from './planetTextures';
+import { loadRealPlanetTexture, createSaturnRingTexture } from './planetTextures';
+import { useI18n } from '../../localization/i18n';
 import { Play, Pause, Eye, Radio } from 'lucide-react';
 
 interface Mission3DViewerProps {
@@ -26,6 +21,9 @@ export const Mission3DViewer: React.FC<Mission3DViewerProps> = ({
   signalDelay,
   themeColor
 }) => {
+  const { language, formatNumber } = useI18n();
+  const tr = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
   const mountRef = useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [viewMode, setViewMode] = useState<'trajectory' | 'spacecraft'>('trajectory');
@@ -68,25 +66,72 @@ export const Mission3DViewer: React.FC<Mission3DViewerProps> = ({
     dirLight.position.set(5, 5, 5);
     scene.add(dirLight);
 
-    // 3. Central Celestial Body (Earth or Target)
-    let bodyTexture: THREE.Texture;
+    // 3. Central Celestial Body (Earth, Target Planet/Moon/Sun, or Deep Space Core)
     let bodyRadius = 0.8;
-    if (target === 'Moon') bodyTexture = createMoonTexture();
-    else if (target === 'Mars') bodyTexture = createMarsTexture();
+    const isSun = target === 'Sun';
+    const isDeepSpace = target === 'Deep Space';
+    let bodyTexture: THREE.Texture | null = null;
+    if (target === 'Moon') bodyTexture = loadRealPlanetTexture('Chandra');
+    else if (target === 'Mars') bodyTexture = loadRealPlanetTexture('Mangala');
     else if (target === 'Sun') {
-      bodyTexture = createSunTexture();
+      bodyTexture = loadRealPlanetTexture('Surya');
       bodyRadius = 1.0;
-    } else if (target === 'Jupiter') bodyTexture = createJupiterTexture();
-    else bodyTexture = createEarthTexture();
+    } else if (target === 'Jupiter') bodyTexture = loadRealPlanetTexture('Guru');
+    else if (target === 'Saturn') bodyTexture = loadRealPlanetTexture('Shani');
+    else if (target === 'Earth') bodyTexture = loadRealPlanetTexture('Prithvi');
+    else bodyRadius = 0.35;
 
-    const bodyGeo = new THREE.SphereGeometry(bodyRadius, 32, 32);
-    const bodyMat = new THREE.MeshStandardMaterial({
-      map: bodyTexture,
-      roughness: 0.7,
-      metalness: 0.1
-    });
+    const bodyGeo = new THREE.SphereGeometry(bodyRadius, 36, 36);
+    const bodyMat = isDeepSpace
+      ? new THREE.MeshBasicMaterial({ color: 0xfde68a })
+      : new THREE.MeshStandardMaterial({
+          map: bodyTexture,
+          roughness: isSun ? 0.35 : 0.72,
+          metalness: 0.08,
+          emissive: isSun ? new THREE.Color(0xf59e0b) : new THREE.Color(0x000000),
+          emissiveIntensity: isSun ? 0.45 : 0
+        });
     const centralBody = new THREE.Mesh(bodyGeo, bodyMat);
     scene.add(centralBody);
+
+    if (target === 'Saturn') {
+      const satRingGeo = new THREE.RingGeometry(bodyRadius * 1.28, bodyRadius * 2.25, 64);
+      const satRingMat = new THREE.MeshBasicMaterial({
+        map: createSaturnRingTexture(),
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9
+      });
+      const satRing = new THREE.Mesh(satRingGeo, satRingMat);
+      satRing.rotation.x = Math.PI * 0.42;
+      centralBody.add(satRing);
+    }
+
+    if (isDeepSpace) {
+      const haloGeo = new THREE.SphereGeometry(0.75, 24, 24);
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.2,
+        wireframe: true
+      });
+      centralBody.add(new THREE.Mesh(haloGeo, haloMat));
+
+      const dsCount = 500;
+      const dsPos = new Float32Array(dsCount * 3);
+      for (let i = 0; i < dsCount; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const r = 1.8 + Math.random() * 6.5;
+        dsPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        dsPos[i * 3 + 1] = r * Math.cos(phi);
+        dsPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      }
+      const dsGeo = new THREE.BufferGeometry();
+      dsGeo.setAttribute('position', new THREE.BufferAttribute(dsPos, 3));
+      const dsMat = new THREE.PointsMaterial({ color: 0xa5f3fc, size: 0.035, transparent: true, opacity: 0.85 });
+      scene.add(new THREE.Points(dsGeo, dsMat));
+    }
 
     // Subtle atmospheric glow ring
     const atmosGeo = new THREE.SphereGeometry(bodyRadius * 1.03, 32, 32);
@@ -311,7 +356,7 @@ export const Mission3DViewer: React.FC<Mission3DViewerProps> = ({
             style={{ borderColor: `${themeColor}60`, color: themeColor, backgroundColor: `${themeColor}15` }}
           >
             <Radio className="w-3.5 h-3.5 animate-pulse" />
-            3D Orbit Flight Telemetry
+            {tr('3D କକ୍ଷପଥ ଉଡ଼ାଣ ଟେଲିମେଟ୍ରି', '3D कक्षीय उड़ान टेलीमेट्री', '3D Orbit Flight Telemetry')}
           </span>
         </div>
 
@@ -321,17 +366,21 @@ export const Mission3DViewer: React.FC<Mission3DViewerProps> = ({
             type="button"
             onClick={() => setViewMode(viewMode === 'trajectory' ? 'spacecraft' : 'trajectory')}
             className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700 backdrop-blur-md transition-all flex items-center gap-1 cursor-pointer"
-            title="Toggle Spacecraft Close-up"
+            title={tr('ମହାକାଶଯାନ ଦୃଶ୍ୟ ବଦଳାନ୍ତୁ', 'अंतरिक्ष यान दृश्य बदलें', 'Toggle Spacecraft Close-up')}
           >
             <Eye className="w-3 h-3 text-cyan-400" />
-            <span>{viewMode === 'trajectory' ? 'Trajectory View' : 'Probe Cam'}</span>
+            <span>
+              {viewMode === 'trajectory'
+                ? tr('କକ୍ଷପଥ ଦୃଶ୍ୟ', 'प्रक्षेपपथ दृश्य', 'Trajectory View')
+                : tr('ପ୍ରୋବ୍ କ୍ୟାମେରା', 'प्रोब कैमरा', 'Probe Cam')}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsPlaying(!isPlaying)}
             className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700 backdrop-blur-md transition-all flex items-center gap-1 cursor-pointer"
-            title={isPlaying ? 'Pause Simulation' : 'Resume Simulation'}
+            title={isPlaying ? tr('ବିରତି ଦିଅନ୍ତୁ', 'रोकें', 'Pause Simulation') : tr('ଚାଲୁ କରନ୍ତୁ', 'पुनः प्रारंभ करें', 'Resume Simulation')}
           >
             {isPlaying ? <Pause className="w-3 h-3 text-amber-400" /> : <Play className="w-3 h-3 text-emerald-400" />}
           </button>
@@ -342,7 +391,7 @@ export const Mission3DViewer: React.FC<Mission3DViewerProps> = ({
       <div className="relative z-10 p-3.5 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent flex flex-col sm:flex-row sm:items-end justify-between gap-2 pointer-events-none">
         <div className="space-y-1">
           <span className="text-[10px] text-slate-400 font-mono block">
-            Target: <strong className="text-white">{target}</strong> • Flight Speed: <strong ref={speedDisplayRef} className="text-emerald-400 font-mono">{telemetrySpeed}</strong>
+            {tr('ଲକ୍ଷ୍ୟ:', 'लक्ष्य:', 'Target:')} <strong className="text-white">{target}</strong> • {tr('ବେଗ:', 'उड़ान वेग:', 'Flight Speed:')} <strong ref={speedDisplayRef} className="text-emerald-400 font-mono">{formatNumber(telemetrySpeed)}</strong>
           </span>
           <p className="text-xs text-slate-200 font-bold font-serif">
             {missionName}
@@ -351,13 +400,13 @@ export const Mission3DViewer: React.FC<Mission3DViewerProps> = ({
 
         <div className="flex items-center gap-2 font-mono text-[10px]">
           <div className="bg-slate-900/90 border border-slate-800 px-2.5 py-1 rounded-lg">
-            <span className="text-slate-400 block text-[9px]">Earth Dist:</span>
-            <span className="text-cyan-300 font-bold">{distanceFromEarth}</span>
+            <span className="text-slate-400 block text-[9px]">{tr('ପୃଥିବୀରୁ ଦୂରତା:', 'पृथ्वी से दूरी:', 'Earth Dist:')}</span>
+            <span className="text-cyan-300 font-bold">{formatNumber(distanceFromEarth)}</span>
           </div>
 
           <div className="bg-slate-900/90 border border-slate-800 px-2.5 py-1 rounded-lg">
-            <span className="text-slate-400 block text-[9px]">Signal Delay:</span>
-            <span className="text-amber-300 font-bold">{signalDelay}</span>
+            <span className="text-slate-400 block text-[9px]">{tr('ସଙ୍କେତ ବିଳମ୍ବ:', 'सिग्नल विलंब:', 'Signal Delay:')}</span>
+            <span className="text-amber-300 font-bold">{formatNumber(signalDelay)}</span>
           </div>
         </div>
       </div>

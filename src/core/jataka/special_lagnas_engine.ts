@@ -7,7 +7,9 @@ import {
   InduLagnaDetails,
   UpagrahaItem
 } from '../../types/jataka';
-import { ZODIAC_SIGNS } from './kundali_engine';
+import { ZODIAC_SIGNS, calculateAscendant } from './kundali_engine';
+import { getLocalSolarDayInfo } from '../astronomy/solar_lunar';
+import { formatHouseOrdinal, getLocalizedPlanet, getLocalizedSign } from './jataka_localization';
 
 const SIGN_LORDS: Record<ZodiacSign, PlanetName> = {
   Mesha: 'Mangala',
@@ -44,15 +46,31 @@ export function calculateSpecialLagnas(
   birthDate: Date,
   ascendantLongitude: number,
   planets: Record<PlanetName, PlanetPosition>,
-  sunriseMinutes: number = 330 // approx 05:30 AM (330 min from midnight)
+  sunriseMinutesOverride?: number,
+  latitude: number = 20.2961,
+  longitude: number = 85.8245,
+  tzOffsetHours: number = 5.5
 ): SpecialLagnasData {
-  const ascSignIndex = Math.floor(ascendantLongitude / 30);
-  const ascDegreeInSign = ascendantLongitude % 30;
+  const ascSignIndex = Math.floor(normalizeDegrees(ascendantLongitude) / 30);
 
   const sunLong = planets.Surya ? planets.Surya.longitude : 120;
   const moonLong = planets.Chandra ? planets.Chandra.longitude : 30;
   const moonSignIndex = Math.floor(moonLong / 30);
   const moonDegreeInSign = moonLong % 30;
+
+  const solarDay = getLocalSolarDayInfo(birthDate, latitude, longitude, tzOffsetHours);
+  const effectiveSunriseMinutes = sunriseMinutesOverride ?? solarDay.sunriseMinutes;
+  const localClockMinutes = (((birthDate.getTime() / 60000 + tzOffsetHours * 60) % 1440) + 1440) % 1440;
+  const minutesFromSunrise = sunriseMinutesOverride !== undefined
+    ? ((localClockMinutes - effectiveSunriseMinutes) + 1440) % 1440
+    : solarDay.minutesFromSunrise;
+
+  const signEn = (s: ZodiacSign) => getLocalizedSign(s, 'en');
+  const signHi = (s: ZodiacSign) => getLocalizedSign(s, 'hi');
+  const signOr = (s: ZodiacSign) => getLocalizedSign(s, 'or');
+  const planetEn = (p: PlanetName) => getLocalizedPlanet(p, 'en');
+  const planetHi = (p: PlanetName) => getLocalizedPlanet(p, 'hi');
+  const planetOr = (p: PlanetName) => getLocalizedPlanet(p, 'or');
 
   // 1. Śrī Lagna (Sri Lagna - Prosperity & Lakshmi Kripa)
   // Moon nakshatra fraction multiplied by 360 added to Lagna
@@ -81,9 +99,9 @@ export function calculateSpecialLagnas(
       or: 'ଜନ୍ମଜାତ ସମୃଦ୍ଧି, ଆର୍ଥିକ ସ୍ଥିରତା ଓ ମା’ ମହାଲକ୍ଷ୍ମୀଙ୍କ ଅପାର କୃପାର ପ୍ରତୀକ।'
     },
     prediction: {
-      en: `Śrī Lagna placed in ${sriSign} (House ${sriHouse}) governed by ${SIGN_LORDS[sriSign]}. Indicates strong financial fortune through perseverance.`,
-      hi: `श्री लग्न ${sriSign} राशि (भाव ${sriHouse}) में स्थित है जिसके स्वामी ${SIGN_LORDS[sriSign]} हैं। निरंतर प्रयास से धन लाभ होगा।`,
-      or: `ଶ୍ରୀ ଲଗ୍ନ ${sriSign} ରାଶି (${sriHouse}ର୍ଥ ଭାବ) ରେ ଅବସ୍ଥିତ ଏବଂ ଏହାର ଅଧିପତି ${SIGN_LORDS[sriSign]} ଅଟନ୍ତି। ଧୈର୍ଯ୍ୟପୂର୍ବକ କର୍ମ ଦ୍ୱାରା ଉତ୍ତମ ଧନ ପ୍ରାପ୍ତି ହେବ।`
+      en: `Śrī Lagna placed in ${signEn(sriSign)} (House ${sriHouse}) governed by ${planetEn(SIGN_LORDS[sriSign])}. Indicates strong financial fortune through perseverance.`,
+      hi: `श्री लग्न ${signHi(sriSign)} (भाव ${sriHouse}) में स्थित है जिसके स्वामी ${planetHi(SIGN_LORDS[sriSign])} हैं। निरंतर प्रयास से धन लाभ होगा।`,
+      or: `ଶ୍ରୀ ଲଗ୍ନ ${signOr(sriSign)} (${formatHouseOrdinal(sriHouse, 'or')} ଭାବ) ରେ ଅବସ୍ଥିତ ଏବଂ ଏହାର ଅଧିପତି ${planetOr(SIGN_LORDS[sriSign])} ଅଟନ୍ତି। ଧୈର୍ଯ୍ୟପୂର୍ବକ କର୍ମ ଦ୍ୱାରା ଉତ୍ତମ ଧନ ପ୍ରାପ୍ତି ହେବ।`
     }
   };
 
@@ -104,16 +122,21 @@ export function calculateSpecialLagnas(
   const induHouseFromLagna = ((induSignIndex - ascSignIndex + 12) % 12) + 1;
   const induHouseFromMoon = remainder;
 
-  // Occupants of Indu Lagna
+  // Occupants & Classical Parashari Aspecting Planets of Indu Lagna (7th + Mars 4/8, Guru/Rahu/Ketu 5/9, Shani 3/10)
   const occupants: PlanetName[] = [];
   const aspectingPlanets: PlanetName[] = [];
   Object.values(planets).forEach(p => {
-    if (p.sign === induSign) {
+    if (p.signIndex === induSignIndex) {
       occupants.push(p.planet);
+      return;
     }
-    // 7th aspect check
-    const oppSign = ZODIAC_SIGNS[(induSignIndex + 6) % 12];
-    if (p.sign === oppSign && !aspectingPlanets.includes(p.planet)) {
+    const houseFromPlanet = ((induSignIndex - p.signIndex + 12) % 12) + 1;
+    const aspectsIndu =
+      houseFromPlanet === 7 ||
+      (p.planet === 'Mangala' && (houseFromPlanet === 4 || houseFromPlanet === 8)) ||
+      ((p.planet === 'Guru' || p.planet === 'Rahu' || p.planet === 'Ketu') && (houseFromPlanet === 5 || houseFromPlanet === 9)) ||
+      (p.planet === 'Shani' && (houseFromPlanet === 3 || houseFromPlanet === 10));
+    if (aspectsIndu && !aspectingPlanets.includes(p.planet)) {
       aspectingPlanets.push(p.planet);
     }
   });
@@ -133,6 +156,13 @@ export function calculateSpecialLagnas(
     wealthTier = 'Alpa Dhana (Ordinary)';
   }
 
+  const WEALTH_TIER_LOCAL: Record<InduLagnaDetails['wealthTier'], { hi: string; or: string }> = {
+    'Koti Yoga (Billionaire)': { hi: 'कोटि धन योग (अत्युत्तम समृद्धि)', or: 'କୋଟି ଧନ ଯୋଗ (ଅତ୍ୟୁତ୍ତମ ସମୃଦ୍ଧି)' },
+    'Maha Dhana (High Wealth)': { hi: 'महाधन योग (उच्च संपन्नता)', or: 'ମହାଧନ ଯୋଗ (ଉଚ୍ଚ ସମ୍ପନ୍ନତା)' },
+    'Madhyama Dhana (Comfortable)': { hi: 'मध्यम धन योग (सुखद समृद्धि)', or: 'ମଧ୍ୟମ ଧନ ଯୋଗ (ସୁଖଦ ସମୃଦ୍ଧି)' },
+    'Alpa Dhana (Ordinary)': { hi: 'सामान्य धन योग (परिश्रम से वृद्धि)', or: 'ସାଧାରଣ ଧନ ଯୋଗ (ପରିଶ୍ରମରେ ବୃଦ୍ଧି)' }
+  };
+
   const induLagna: InduLagnaDetails = {
     sign: induSign,
     degreeInSign: induDegreeInSign,
@@ -148,16 +178,14 @@ export function calculateSpecialLagnas(
     aspectingPlanets,
     wealthTier,
     wealthPrediction: {
-      en: `Indu Lagna falls in ${induSign} (House ${induHouseFromLagna} from Lagna) with total ${totalRays} rays. Status: ${wealthTier}.`,
-      hi: `इन्दु लग्न ${induSign} राशि (लग्न से ${induHouseFromLagna} भाव) में कुल ${totalRays} किरणों के साथ स्थित है। योग: ${wealthTier}।`,
-      or: `ଇନ୍ଦୁ ଲଗ୍ନ ${induSign} ରାଶିରେ (ଲଗ୍ନରୁ ${induHouseFromLagna}ର୍ଥ ଭାବ) ସମୁଦାୟ ${totalRays} ରଶ୍ମି ସହିତ ସ୍ଥିତ। ସ୍ଥିତି: ${wealthTier}।`
+      en: `Indu Lagna falls in ${signEn(induSign)} (House ${induHouseFromLagna} from Lagna) with total ${totalRays} rays. Status: ${wealthTier}.`,
+      hi: `इन्दु लग्न ${signHi(induSign)} (लग्न से ${induHouseFromLagna} भाव) में कुल ${totalRays} किरणों के साथ स्थित है। योग: ${WEALTH_TIER_LOCAL[wealthTier].hi}।`,
+      or: `ଇନ୍ଦୁ ଲଗ୍ନ ${signOr(induSign)}ରେ (ଲଗ୍ନରୁ ${induHouseFromLagna}ମ ଭାବ) ସମୁଦାୟ ${totalRays} ରଶ୍ମି ସହିତ ସ୍ଥିତ। ସ୍ଥିତି: ${WEALTH_TIER_LOCAL[wealthTier].or}।`
     }
   };
 
   // 3. Hora Lagna (HL - Financial Velocity & Liquid Assets)
-  // Advances 30 deg per hour from sunrise
-  const birthHours = birthDate.getUTCHours() + 5.5 + birthDate.getUTCMinutes() / 60;
-  const minutesFromSunrise = ((birthHours * 60 - sunriseMinutes) + 1440) % 1440;
+  // Advances 30 deg per hour from actual NOAA sunrise
   const hoursFromSunrise = minutesFromSunrise / 60;
   const horaLagnaLong = normalizeDegrees(sunLong + hoursFromSunrise * 30);
   const horaSignIndex = Math.floor(horaLagnaLong / 30);
@@ -182,9 +210,9 @@ export function calculateSpecialLagnas(
       or: 'ନଗଦ ଧନର ପ୍ରବାହ, ଆର୍ଥିକ ତରଳତା ଏବଂ ସମ୍ପତ୍ତି ସଞ୍ଚୟ କ୍ଷମତାର ସୂଚକ।'
     },
     prediction: {
-      en: `Hora Lagna in ${horaSign} indicates financial growth activated through partnerships and skilled investments.`,
-      hi: `होरा लग्न ${horaSign} में स्थित होने से साझेदारी एवं विवेकपूर्ण निवेश से धन लाभ होगा।`,
-      or: `ହୋରା ଲଗ୍ନ ${horaSign} ରାଶିରେ ଥିବାରୁ ବ୍ୟବସାୟିକ ସହଯୋଗିତା ଓ ସଠିକ୍ ନିବେଶ ଦ୍ୱାରା ଧନ ବୃଦ୍ଧି ଘଟିବ।`
+      en: `Hora Lagna in ${signEn(horaSign)} indicates financial growth activated through partnerships and skilled investments.`,
+      hi: `होरा लग्न ${signHi(horaSign)} में स्थित होने से साझेदारी एवं विवेकपूर्ण निवेश से धन लाभ होगा।`,
+      or: `ହୋରା ଲଗ୍ନ ${signOr(horaSign)}ରେ ଥିବାରୁ ବ୍ୟବସାୟିକ ସହଯୋଗିତା ଓ ସଠିକ୍ ନିବେଶ ଦ୍ୱାରା ଧନ ବୃଦ୍ଧି ଘଟିବ।`
     }
   };
 
@@ -214,15 +242,17 @@ export function calculateSpecialLagnas(
       or: 'ପ୍ରଶାସନିକ କ୍ଷମତା, ରାଜକୀୟ ସମ୍ମାନ, ସାମାଜିକ ପ୍ରଭାବ ଓ ଉଚ୍ଚ ପଦବୀର ନିର୍ଦ୍ଧାରକ।'
     },
     prediction: {
-      en: `Ghāti Lagna in ${ghatiSign} grants commanding presence and career recognition from seniors.`,
-      hi: `घटी लग्न ${ghatiSign} में स्थित होने से नेतृत्व क्षमता एवं उच्चाधिकारियों से सम्मान प्राप्त होगा।`,
-      or: `ଘାଟୀ ଲଗ୍ନ ${ghatiSign} ରାଶିରେ ଥିବାରୁ ପ୍ରଭାବଶାଳୀ ନେତୃତ୍ୱ ଓ କର୍ମକ୍ଷେତ୍ରରେ ଉଚ୍ଚପଦସ୍ଥ ବ୍ୟକ୍ତିଙ୍କ ଠାରୁ ପ୍ରଶଂସା ମିଳିବ।`
+      en: `Ghāti Lagna in ${signEn(ghatiSign)} grants commanding presence and career recognition from seniors.`,
+      hi: `घटी लग्न ${signHi(ghatiSign)} में स्थित होने से नेतृत्व क्षमता एवं उच्चाधिकारियों से सम्मान प्राप्त होगा।`,
+      or: `ଘାଟୀ ଲଗ୍ନ ${signOr(ghatiSign)}ରେ ଥିବାରୁ ପ୍ରଭାବଶାଳୀ ନେତୃତ୍ୱ ଓ କର୍ମକ୍ଷେତ୍ରରେ ଉଚ୍ଚପଦସ୍ଥ ବ୍ୟକ୍ତିଙ୍କ ଠାରୁ ପ୍ରଶଂସା ମିଳିବ।`
     }
   };
 
-  // 5. Prānapada Lagna (PP - Biological Life Force & Vitality)
-  const vighatis = (minutesFromSunrise * 2.5) % 360;
-  const pranapadaLong = normalizeDegrees(sunLong + vighatis);
+  // 5. Prānapada Lagna (PP - BPHS Ch. 3: Vighatis/15 signs = minutesFromSunrise * 5° + Sun modality offset)
+  const sunSignIndex = Math.floor(normalizeDegrees(sunLong) / 30) % 12;
+  const sunModality = sunSignIndex % 3; // 0: Chara (+0°), 1: Sthira (+240°), 2: Dwiswabhava (+120°)
+  const modalityOffset = sunModality === 0 ? 0 : sunModality === 1 ? 240 : 120;
+  const pranapadaLong = normalizeDegrees(sunLong + modalityOffset + minutesFromSunrise * 5);
   const pranapadaSignIndex = Math.floor(pranapadaLong / 30);
   const pranapadaSign = ZODIAC_SIGNS[pranapadaSignIndex];
   const pranapadaHouse = ((pranapadaSignIndex - ascSignIndex + 12) % 12) + 1;
@@ -245,9 +275,9 @@ export function calculateSpecialLagnas(
       or: 'ଶାରୀରିକ ପ୍ରାଣ ଶକ୍ତି, ଆୟୁଷର ସାମଞ୍ଜସ୍ୟ ଓ ଜନ୍ମ ସମୟର ସଠିକ୍ ପରୀକ୍ଷଣ ପଦ୍ଧତି।'
     },
     prediction: {
-      en: `Prānapada in ${pranapadaSign} harmonizes with vital energy, assuring resilient health.`,
-      hi: `प्राणपद ${pranapadaSign} में होने से जीवन शक्ति सशक्त बनी रहती है।`,
-      or: `ପ୍ରାଣପଦ ${pranapadaSign} ରେ ଥିବାରୁ ପ୍ରାଣବାୟୁ ଓ ଶାରୀରିକ ରୋଗ ପ୍ରତିରୋଧକ ଶକ୍ତି ବଳବାନ ରହିବ।`
+      en: `Prānapada in ${signEn(pranapadaSign)} harmonizes with vital energy, assuring resilient health.`,
+      hi: `प्राणपद ${signHi(pranapadaSign)} में होने से जीवन शक्ति सशक्त बनी रहती है।`,
+      or: `ପ୍ରାଣପଦ ${signOr(pranapadaSign)}ରେ ଥିବାରୁ ପ୍ରାଣବାୟୁ ଓ ଶାରୀରିକ ରୋଗ ପ୍ରତିରୋଧକ ଶକ୍ତି ବଳବାନ ରହିବ।`
     }
   };
 
@@ -275,7 +305,7 @@ export function calculateSpecialLagnas(
     },
     shortName: 'KL',
     sign: akNavamshaSign,
-    degreeInSign: Number(maxDegInSign.toFixed(2)),
+    degreeInSign: Number(Math.max(0, maxDegInSign).toFixed(2)),
     house: karakamshaHouse,
     signLord: SIGN_LORDS[akNavamshaSign],
     significance: {
@@ -284,25 +314,39 @@ export function calculateSpecialLagnas(
       or: 'ନବାଂଶ କୁଣ୍ଡଳୀରେ ଆତ୍ମକାରକ ଗ୍ରହଙ୍କ ଅବସ୍ଥିତି, ଯାହା ଆତ୍ମାର ଚରମ ଲକ୍ଷ୍ୟ ଓ ଆଧ୍ୟାତ୍ମିକ ସାଧନା ଦର୍ଶାଏ।'
     },
     prediction: {
-      en: `Karakamsha in ${akNavamshaSign} reveals highest talent in research, advisory, and spiritual wisdom.`,
-      hi: `कारकांश ${akNavamshaSign} में होने से मार्गदर्शन, शोध एवं दार्शनिक ज्ञान में अद्वितीय सफलता मिलेगी।`,
-      or: `କାରକାଂଶ ${akNavamshaSign} ରେ ଥିବାରୁ ଗବେଷଣା, ପରାମର୍ଶ ଏବଂ ତାତ୍ତ୍ୱିକ ଜ୍ଞାନରେ ବିଶେଷ ସଫଳତା ପ୍ରାପ୍ତ ହେବ।`
+      en: `Karakamsha in ${signEn(akNavamshaSign)} reveals highest talent in research, advisory, and spiritual wisdom.`,
+      hi: `कारकांश ${signHi(akNavamshaSign)} में होने से मार्गदर्शन, शोध एवं दार्शनिक ज्ञान में अद्वितीय सफलता मिलेगी।`,
+      or: `କାରକାଂଶ ${signOr(akNavamshaSign)}ରେ ଥିବାରୁ ଗବେଷଣା, ପରାମର୍ଶ ଏବଂ ତାତ୍ତ୍ୱିକ ଜ୍ଞାନରେ ବିଶେଷ ସଫଳତା ପ୍ରାପ୍ତ ହେବ।`
     }
   };
 
-  // 7. Mandi & Gulika (Saturn's Sons - Critical Karmic Shadow Points)
-  // Day of week offsets in ghatis for day birth:
-  // Sun: 26, Mon: 22, Tue: 18, Wed: 14, Thu: 10, Fri: 6, Sat: 2
-  const dayOfWeek = birthDate.getUTCDay();
-  const gulikaDayGhatis = [26, 22, 18, 14, 10, 6, 2][dayOfWeek];
-  const mandiDayGhatis = (gulikaDayGhatis - 1.5 + 60) % 60;
+  // 7. Mandi & Gulika (Saturn's Sons - Classical BPHS Ch. 3 Day/Night Yamardha & 30-Ghati Formulas)
+  // Using sunrise-anchored Vedic weekday and true NOAA day/night arc duration.
+  const dayDur = Math.max(360, solarDay.dayLengthMinutes);
+  const nightDur = Math.max(360, solarDay.nightLengthMinutes);
+  // Mandi: 26, 22, 18, 14, 10, 6, 2 ghatis (out of 30) for Sun..Sat daytime; shifted for night
+  const mandiDayGhatis30 = [26, 22, 18, 14, 10, 6, 2][solarDay.vedicWeekday];
+  const mandiNightGhatis30 = [10, 6, 2, 26, 22, 18, 14][solarDay.vedicWeekday];
+  // Gulika: Start of Saturn's 1/8th segment (portions 6, 5, 4, 3, 2, 1, 0 for Sun..Sat daytime)
+  const gulikaDaySegment = [6, 5, 4, 3, 2, 1, 0][solarDay.vedicWeekday];
+  const gulikaNightSegment = [2, 1, 0, 6, 5, 4, 3][solarDay.vedicWeekday];
 
-  const gulikaLong = normalizeDegrees(sunLong + (gulikaDayGhatis / 60) * 360);
+  const mandiOffsetFromSunriseMin = solarDay.isDayBirth
+    ? (mandiDayGhatis30 / 30) * dayDur
+    : dayDur + (mandiNightGhatis30 / 30) * nightDur;
+  const gulikaOffsetFromSunriseMin = solarDay.isDayBirth
+    ? (gulikaDaySegment / 8) * dayDur
+    : dayDur + (gulikaNightSegment / 8) * nightDur;
+
+  const gulikaInstant = new Date(birthDate.getTime() + (gulikaOffsetFromSunriseMin - solarDay.minutesFromSunrise) * 60000);
+  const mandiInstant = new Date(birthDate.getTime() + (mandiOffsetFromSunriseMin - solarDay.minutesFromSunrise) * 60000);
+
+  const gulikaLong = normalizeDegrees(calculateAscendant(gulikaInstant, latitude, longitude).degree);
   const gulikaSignIndex = Math.floor(gulikaLong / 30);
   const gulikaSign = ZODIAC_SIGNS[gulikaSignIndex];
   const gulikaHouse = ((gulikaSignIndex - ascSignIndex + 12) % 12) + 1;
 
-  const mandiLong = normalizeDegrees(sunLong + (mandiDayGhatis / 60) * 360);
+  const mandiLong = normalizeDegrees(calculateAscendant(mandiInstant, latitude, longitude).degree);
   const mandiSignIndex = Math.floor(mandiLong / 30);
   const mandiSign = ZODIAC_SIGNS[mandiSignIndex];
   const mandiHouse = ((mandiSignIndex - ascSignIndex + 12) % 12) + 1;
@@ -327,7 +371,7 @@ export function calculateSpecialLagnas(
     prediction: {
       en: `Gulika in House ${gulikaHouse} requires disciplined karma and regular Shiva/Hanuman worship.`,
       hi: `गुलिक ${gulikaHouse} भाव में होने से नियमित शिव/हनुमान आराधना एवं संयमित आचरण श्रेयस्कर है।`,
-      or: `ଗୁଳିକା ${gulikaHouse}ର୍ଥ ଭାବରେ ଥିବାରୁ ନିୟମିତ ଶିବ ଓ ହନୁମାନ ଆରାଧନା ଏବଂ ନ୍ୟାୟନିଷ୍ଠ କର୍ମ ଆବଶ୍ୟକ।`
+      or: `ଗୁଳିକା ${formatHouseOrdinal(gulikaHouse, 'or')} ଭାବରେ ଥିବାରୁ ନିୟମିତ ଶିବ ଓ ହନୁମାନ ଆରାଧନା ଏବଂ ନ୍ୟାୟନିଷ୍ଠ କର୍ମ ଆବଶ୍ୟକ।`
     }
   };
 
@@ -351,7 +395,7 @@ export function calculateSpecialLagnas(
     prediction: {
       en: `Mandi placed in House ${mandiHouse}. Auspicious in 3, 6, 11 for annihilating competition.`,
       hi: `मान्दि ${mandiHouse} भाव में स्थित है। ३, ६, ११ भावों में यह विरोधियों पर विजय दिलाता है।`,
-      or: `ମାନ୍ଦି ${mandiHouse}ର୍ଥ ଭାବରେ ଅବସ୍ଥିତ। ୩, ୬, ୧୧ ଭାବରେ ଏହା ପ୍ରତିଦ୍ୱନ୍ଦ୍ୱୀମାନଙ୍କୁ ପରାସ୍ତ କରିବାରେ ସହାୟକ ହୁଏ।`
+      or: `ମାନ୍ଦି ${formatHouseOrdinal(mandiHouse, 'or')} ଭାବରେ ଅବସ୍ଥିତ। ୩, ୬, ୧୧ ଭାବରେ ଏହା ପ୍ରତିଦ୍ୱନ୍ଦ୍ୱୀମାନଙ୍କୁ ପରାସ୍ତ କରିବାରେ ସହାୟକ ହୁଏ।`
     }
   };
 
@@ -365,7 +409,7 @@ export function calculateSpecialLagnas(
 
   const upagrahaRaw = [
     {
-      name: { en: 'Dhuma (ଧୂମ)', hi: 'धूम', or: 'ଧୂମ' },
+      name: { en: 'Dhuma', hi: 'धूम', or: 'ଧୂମ' },
       long: dhumaLong,
       effect: {
         en: 'Induces fiery determination; caution against impatience.',
@@ -374,7 +418,7 @@ export function calculateSpecialLagnas(
       }
     },
     {
-      name: { en: 'Vyatipata (ବ୍ୟତୀପାତ)', hi: 'व्यतीपात', or: 'ବ୍ୟତୀପାତ' },
+      name: { en: 'Vyatipata', hi: 'व्यतीपात', or: 'ବ୍ୟତୀପାତ' },
       long: vyatipataLong,
       effect: {
         en: 'Creates sudden reversals; mitigated by charity on New Moon.',
@@ -383,7 +427,7 @@ export function calculateSpecialLagnas(
       }
     },
     {
-      name: { en: 'Parivesha (ପରିବେଷ)', hi: 'परिवेष', or: 'ପରିବେଷ' },
+      name: { en: 'Parivesha', hi: 'परिवेष', or: 'ପରିବେଷ' },
       long: pariveshaLong,
       effect: {
         en: 'Aura of protection against unseen psychological attacks.',
@@ -392,7 +436,7 @@ export function calculateSpecialLagnas(
       }
     },
     {
-      name: { en: 'Indrachapa (ଇନ୍ଦ୍ରଚାପ)', hi: 'इन्द्रचाप', or: 'ଇନ୍ଦ୍ରଚାପ (କୋଦଣ୍ଡ)' },
+      name: { en: 'Indrachapa', hi: 'इन्द्रचाप', or: 'ଇନ୍ଦ୍ରଚାପ (କୋଦଣ୍ଡ)' },
       long: indrachapaLong,
       effect: {
         en: 'Celestial rainbow of artistic and spiritual synthesis.',
@@ -401,7 +445,7 @@ export function calculateSpecialLagnas(
       }
     },
     {
-      name: { en: 'Upaketu (ଉପକେତୁ)', hi: 'उपकेतु', or: 'ଉପକେତୁ' },
+      name: { en: 'Upaketu', hi: 'उपकेतु', or: 'ଉପକେତୁ' },
       long: upaketuLong,
       effect: {
         en: 'Mystic detachment node inspiring transcendental wisdom.',

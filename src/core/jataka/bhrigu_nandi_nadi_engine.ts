@@ -195,36 +195,68 @@ export function calculateBhriguNandiNadi(
     });
   }
 
-  // Fallback if no specific conjunction/trine formed
-  if (combinations.length === 0) {
+  // 8. Shukra + Mangala (Bhrigu-Mangala Passionate Enterprise Nadi)
+  const relShukraMangala = getRelation('Shukra', 'Mangala');
+  if (relShukraMangala !== 'None') {
     combinations.push({
-      id: 'jiva_balance',
+      id: 'shukra_mangala',
       title: {
-        en: 'Balanced Jiva-Karma Nadi Architecture',
-        hi: 'संतुलित जीव-कर्म नाड़ी संरचना',
-        or: 'ସନ୍ତୁଳିତ ଜୀବ-କର୍ମ ନାଡ଼ୀ ସ୍ଥିତି'
+        en: 'Shukra - Mangala Confluence (Creative Enterprise Nadi)',
+        hi: 'शुक्र - मंगल संबंध (भृगु-मंगल सृजन एवं वैभव योग)',
+        or: 'ଶୁକ୍ର - ମଙ୍ଗଳ ସମ୍ପର୍କ (ଭୃଗୁ-ମଙ୍ଗଳ ସୃଜନ ଓ ଐଶ୍ୱର୍ଯ୍ୟ ଯୋଗ)'
       },
-      planets: ['Guru', 'Surya'],
-      type: 'Trinal',
+      planets: ['Shukra', 'Mangala'],
+      type: relShukraMangala,
       karmicManifestation: {
-        en: 'Your planetary energies are evenly dispersed across cosmic elements, promoting multifaceted development and adaptable wisdom.',
-        hi: 'आपके ग्रह विभिन्न तत्त्वों में संतुलित हैं, जो जीवन में समग्र विकास और अनुकूलनशीलता प्रदान करते हैं।',
-        or: 'ଆପଣଙ୍କ ଗ୍ରହମାନେ ପୃଥକ ତତ୍ତ୍ୱରେ ସନ୍ତୁଳିତ ଭାବେ ଅବସ୍ଥିତ, ଯାହା ଜୀବନରେ ସର୍ବାଙ୍ଗୀନ ବିକାଶ ଆଣିଦିଏ।'
+        en: 'Dynamic drive unites with aesthetic wealth (Lakshmi-Bhumi energy), sparking entrepreneurship, design flair, and property accumulation.',
+        hi: 'ऊर्जा और ऐश्वर्य का संयोग उद्यमिता, भूमि-भवन निर्माण तथा रचनात्मक समृद्धि प्रदान करता है।',
+        or: 'ଉତ୍ସାହ ଓ ଐଶ୍ୱର୍ଯ୍ୟର ମିଳନ ଉଦ୍ୟୋଗଶୀଳତା, ଗୃହ-ଭୂମି ଲାଭ ଓ କଳାତ୍ମକ ସମୃଦ୍ଧି ଦିଏ।'
       },
       destinyPattern: {
-        en: 'Harmonious self-reliance, steady professional advancement, and balanced domestic life.',
-        hi: 'संतुलित व्यक्तिगत विकास और निरंतर प्रगति।',
-        or: 'ସନ୍ତୁଳିତ ବ୍ୟକ୍ତିଗତ ବିକାଶ ଓ ନିରନ୍ତର ସଫଳତା।'
+        en: 'Strong partnership initiative and rapid material progress when passion is balanced with patience.',
+        hi: 'संयम व साझेदारी से तीव्र भौतिक उन्नति एवं पारिवारिक वैभव।',
+        or: 'ସଂଯମ ଓ ସହଭାଗିତା ଦ୍ୱାରା ଦ୍ରୁତ ଭୌତିକ ଉନ୍ନତି ଓ ପାରିବାରିକ ବୈଭବ।'
+      }
+    });
+  }
+
+  // 9. Chandra + Guru (Manas-Jiva Wisdom Nadi)
+  const relChandraGuru = getRelation('Chandra', 'Guru');
+  if (relChandraGuru !== 'None') {
+    combinations.push({
+      id: 'chandra_guru',
+      title: {
+        en: 'Chandra - Guru Confluence (Jiva-Manas Grace Nadi)',
+        hi: 'चन्द्र - गुरु संबंध (जीव-मनस सौम्य नाड़ी योग)',
+        or: 'ଚନ୍ଦ୍ର - ଗୁରୁ ସମ୍ପର୍କ (ଜୀବ-ମନସ ସୌମ୍ୟ ନାଡ଼ୀ ଯୋଗ)'
+      },
+      planets: ['Chandra', 'Guru'],
+      type: relChandraGuru,
+      karmicManifestation: {
+        en: 'Mind (Chandra) aligns with Jiva (Guru), fostering emotional resilience, empathy, hospitality, and benevolent guidance.',
+        hi: 'मन (चन्द्र) और जीव (गुरु) का त्रिकोण/युति संयोग करुणा, भावनात्मक स्थिरता और सद्मार्ग देता है।',
+        or: 'ମନ (ଚନ୍ଦ୍ର) ଓ ଜୀବ (ଗୁରୁ)ଙ୍କ ମିଳନ ଦୟା, ମାନସିକ ସ୍ଥିରତା ଓ ସଦବୁଦ୍ଧି ପ୍ରଦାନ କରେ।'
+      },
+      destinyPattern: {
+        en: 'Public trust, peaceful travels, and enduring goodwill in family and advisory spheres.',
+        hi: 'जन-विश्वास, सुखद यात्राएं एवं पारिवारिक सौहार्द।',
+        or: 'ଜନବିଶ୍ୱାସ, ସୁଖଦ ଯାତ୍ରା ଓ ପାରିବାରିକ ସୌହାର୍ଦ୍ଦ୍ୟ।'
       }
     });
   }
 
   return {
     combinations,
-    karmicMissionSummary: {
-      en: `Bhrigu Nandi Nadi highlights ${combinations.length} core karmic confluence(s). Your primary soul mission pivots on synthesizing spiritual integrity with practical leadership.`,
-      hi: `भृगु नंदी नाड़ी के अनुसार आपकी कुंडली में ${combinations.length} मुख्य कर्म संबंध सक्रिय हैं। आपका मुख्य उद्देश्य सत्यनिष्ठा और व्यावहारिक कर्म का संतुलन साधना है।`,
-      or: `ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ ଅନୁଯାୟୀ ଆପଣଙ୍କ କୁଣ୍ଡଳୀରେ ${combinations.length} ଟି ମୁଖ୍ୟ କାର୍ମିକ ଯୋଗ ସକ୍ରିୟ ଅଛି। ନୈତିକ ଆଦର୍ଶ ଓ ବ୍ୟାବହାରିକ କର୍ମର ସମନ୍ୱୟ ଆପଣଙ୍କ ଜୀବନର ମୁଖ୍ୟ ଉଦ୍ଦେଶ୍ୟ।`
-    }
+    karmicMissionSummary: combinations.length > 0
+      ? {
+          en: `Bhrigu Nandi Nadi highlights ${combinations.length} genuine planetary confluence(s). Your primary soul mission pivots on synthesizing spiritual integrity with practical leadership.`,
+          hi: `भृगु नंदी नाड़ी के अनुसार आपकी कुंडली में ${combinations.length} वास्तविक ग्रह संबंध सक्रिय हैं। आपका मुख्य उद्देश्य सत्यनिष्ठा और व्यावहारिक कर्म का संतुलन साधना है।`,
+          or: `ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ ଅନୁଯାୟୀ ଆପଣଙ୍କ କୁଣ୍ଡଳୀରେ ${combinations.length} ଟି ପ୍ରକୃତ କାର୍ମିକ ଯୋଗ ସକ୍ରିୟ ଅଛି। ନୈତିକ ଆଦର୍ଶ ଓ ବ୍ୟାବହାରିକ କର୍ମର ସମନ୍ୱୟ ଆପଣଙ୍କ ଜୀବନର ମୁଖ୍ୟ ଉଦ୍ଦେଶ୍ୟ।`
+        }
+      : {
+          en: 'No major Bhrigu Nandi Nadi conjunctions or trinal confluences appear among the primary karmic pairs; planetary energies operate independently across distinct zodiacal elements.',
+          hi: 'प्रमुख कर्म कारक ग्रहों में कोई प्रत्यक्ष युति अथवा त्रिकोण संबंध नहीं है; ग्रह अपनी स्वतंत्र राशियों के अनुसार संतुलित फल प्रदान करते हैं।',
+          or: 'ମୁଖ୍ୟ କର୍ମକାରକ ଗ୍ରହମାନଙ୍କ ମଧ୍ୟରେ ପ୍ରତ୍ୟକ୍ଷ ଯୁତି ବା ତ୍ରିକୋଣ ସମ୍ପର୍କ ନାହିଁ; ଗ୍ରହମାନେ ନିଜ ନିଜ ରାଶି ଅନୁଯାୟୀ ସ୍ୱତନ୍ତ୍ର ଓ ସନ୍ତୁଳିତ ଫଳ ଦିଅନ୍ତି।'
+        }
   };
 }

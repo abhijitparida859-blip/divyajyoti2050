@@ -1,11 +1,29 @@
 import { createPortal } from 'react-dom';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
 import { calculateBirthChart, parseDateTimeWithTimezone } from '../../core/jataka/kundali_engine';
-import { ODISHA_COMPREHENSIVE_LOCATIONS, PlaceLocation } from '../../core/jataka/odisha_geography_db';
+import { formatLatLonHemisphere, formatSignDMS } from '../../core/jataka/jataka_localization';
+import { getSavedCustomLocations, ODISHA_COMPREHENSIVE_LOCATIONS, PlaceLocation } from '../../core/jataka/odisha_geography_db';
+import {
+  getRepresentativeLocationForState,
+  getSavedUserLocation,
+  LOCATION_CHANGED_EVENT,
+} from '../../core/geo/mobileLocationService';
+import {
+  getStateTrilingualName,
+  inferStateFromLocation,
+  OdishaCityLocation,
+} from '../../core/panjika/odia_calendar_engine';
+import {
+  clearPrimaryDailyProfile,
+  loadPrimaryDailyProfile,
+  PrimaryDailyProfile,
+  savePrimaryDailyProfile,
+} from '../../core/jataka/daily_horoscope_service';
 import { BirthChartData, VargaType } from '../../types/jataka';
 import { JatakaInputForm } from './JatakaInputForm';
+import { DailyDestinyWidget } from './DailyDestinyWidget';
 import { KundaliCharts } from './KundaliCharts';
 import { NavagrahaTable } from './NavagrahaTable';
 import { ShodashavargaSelector } from './ShodashavargaSelector';
@@ -30,16 +48,61 @@ import { LifeDomainPredictionsView } from './LifeDomainPredictionsView';
 import { SpecialLagnasView } from './SpecialLagnasView';
 import { YearlyForecastView } from './YearlyForecastView';
 import { KundaliOverviewDashboard } from './KundaliOverviewDashboard';
-import { KundaliPrintView } from './KundaliPrintView';
-import { PrintControls, PrintMode } from './PrintControls';
+import { KundaliPdfTheme, KundaliPrintView, PrintOrientation } from './KundaliPrintView';
+import { PrintControls, PrintMode, ShareProfileMeta } from './PrintControls';
+import { ViralKundaliCardModal } from './ViralKundaliCardModal';
 import { KundaliChartsView } from './KundaliChartsView';
 import { VargottamaPowerMatrixView } from './VargottamaPowerMatrixView';
+import { useCommerce } from '../../core/commerce/useCommerce';
+import { entitlementService } from '../../core/commerce/entitlementService';
+import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
+import { localizeGeoText } from '../../core/geo/indiaOfflineSearch';
+import type { NavTab } from '../layout/NavigationBar';
 import {
   Compass, Sparkles, Award, Clock, ShieldCheck,
   BookOpen, Layers, Zap, Eye, Printer, HeartHandshake,
   Building2, Star, TreePine, Orbit, Shield, Briefcase,
-  ChevronLeft, ChevronRight, Grid, Coins, X, CalendarDays, BarChart3, Gem
+  ChevronLeft, ChevronRight, Grid, Coins, X, CalendarDays, BarChart3, Gem,
+  Share2, BookmarkPlus, Lock, Crown, Play, MessageCircle, RotateCcw
 } from 'lucide-react';
+
+export function inferRegionalChartStyle(stateEn: string): 'north' | 'south' | 'east' {
+  const clean = (stateEn || '').trim().toLowerCase();
+  if (['odisha', 'west bengal', 'assam', 'tripura', 'manipur', 'meghalaya'].includes(clean)) {
+    return 'east';
+  }
+  if (['tamil nadu', 'kerala', 'karnataka', 'andhra pradesh', 'telangana', 'puducherry'].includes(clean)) {
+    return 'south';
+  }
+  return 'north';
+}
+
+function cityToPlaceLocation(loc: OdishaCityLocation): PlaceLocation {
+  const stateEn = inferStateFromLocation(loc);
+  const st = getStateTrilingualName(stateEn);
+  const stripParen = (s: string) => (s || '').replace(/\s*\([^)]+\)\s*$/, '').trim() || s;
+  return {
+    id: loc.id,
+    name: {
+      or: stripParen(loc.nameOr),
+      hi: stripParen(loc.nameHi),
+      en: stripParen(loc.nameEn),
+    },
+    district: loc.districtOr
+      ? { or: loc.districtOr, hi: stripParen(loc.nameHi), en: stripParen(loc.nameEn) }
+      : undefined,
+    state: { or: st.or, hi: st.hi, en: st.en },
+    latitude: loc.lat,
+    longitude: loc.lon,
+    timezone: 5.5,
+  };
+}
+
+function getTodayIstDateStr(): string {
+  const istMs = Date.now() + 5.5 * 3600 * 1000;
+  return new Date(istMs).toISOString().slice(0, 10);
+}
 
 export type KundaliTab =
   | 'overview'
@@ -75,48 +138,381 @@ interface TabCategory {
   tabs: { id: KundaliTab; label: { en: string; hi: string; or: string }; icon: React.FC<{ className?: string }> }[];
 }
 
-export const KundaliRenderer: React.FC = () => {
+export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> = ({ onNavigate }) => {
   const { t, formatNumber, tRashi, tGraha, tNakshatra, language } = useI18n();
+  useCommerce();
+  const [vaultToast, setVaultToast] = useState('');
+  const [rewardModalState, setRewardModalState] = useState<{ open: boolean; passKey: string; title: string }>({
+    open: false,
+    passKey: '',
+    title: '',
+  });
 
-  const [nativeName, setNativeName] = useState('Abhijit Parida');
-  const [gender, setGender] = useState<'male' | 'female' | 'other'>('male');
-  const [birthDateStr, setBirthDateStr] = useState('1998-08-15');
-  const [birthTimeStr, setBirthTimeStr] = useState('06:30');
-  const [selectedLocation, setSelectedLocation] = useState<PlaceLocation>(() => ODISHA_COMPREHENSIVE_LOCATIONS[1]); // Default to Puri
-  const [chartStyle, setChartStyle] = useState<'north' | 'south' | 'east' | 'west' | '3d'>('east');
+  const [savedPrimaryProfile, setSavedPrimaryProfile] = useState<PrimaryDailyProfile | null>(() =>
+    loadPrimaryDailyProfile()
+  );
+
+  const pendingInitVaultProf = useMemo(() => entitlementService.consumePendingVaultProfile(), []);
+  const initialVaultProfile = useMemo(
+    () => pendingInitVaultProf || entitlementService.getState().vault[0] || null,
+    [pendingInitVaultProf]
+  );
+
+  const [nativeName, setNativeName] = useState(() => {
+    if (pendingInitVaultProf) return pendingInitVaultProf.nativeName || '';
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('name')) return p.get('name')!;
+    }
+    return savedPrimaryProfile?.nativeName || initialVaultProfile?.nativeName || '';
+  });
+  const [nativePhotoUrl, setNativePhotoUrl] = useState<string>(() => {
+    if (pendingInitVaultProf) return pendingInitVaultProf.photoDataUrl || '';
+    return savedPrimaryProfile?.photoDataUrl || initialVaultProfile?.photoDataUrl || '';
+  });
+  const [gender, setGender] = useState<'male' | 'female' | 'other'>(() => {
+    if (pendingInitVaultProf) return pendingInitVaultProf.gender || 'male';
+    if (typeof window !== 'undefined') {
+      const g = new URLSearchParams(window.location.search).get('gender');
+      if (g === 'male' || g === 'female' || g === 'other') return g;
+    }
+    return savedPrimaryProfile?.gender || initialVaultProfile?.gender || 'male';
+  });
+  const [birthDateStr, setBirthDateStr] = useState(() => {
+    if (pendingInitVaultProf?.dob) return pendingInitVaultProf.dob;
+    if (typeof window !== 'undefined') {
+      const d = new URLSearchParams(window.location.search).get('dob');
+      if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+    }
+    return savedPrimaryProfile?.dob || initialVaultProfile?.dob || getTodayIstDateStr();
+  });
+  const [birthTimeStr, setBirthTimeStr] = useState(() => {
+    if (pendingInitVaultProf?.tob) return pendingInitVaultProf.tob;
+    if (typeof window !== 'undefined') {
+      const tb = new URLSearchParams(window.location.search).get('tob');
+      if (tb && /^\d{2}:\d{2}(:\d{2})?$/.test(tb)) return tb;
+    }
+    return savedPrimaryProfile?.tob || initialVaultProfile?.tob || '06:30';
+  });
+  const [selectedLocation, setSelectedLocation] = useState<PlaceLocation>(() => {
+    const findSavedOrDbLoc = (locId?: string, locName?: string): PlaceLocation | undefined => {
+      const all = [...ODISHA_COMPREHENSIVE_LOCATIONS, ...getSavedCustomLocations()];
+      if (locId) {
+        const hit = all.find(c => c.id.toLowerCase() === locId.toLowerCase());
+        if (hit) return hit;
+      }
+      if (locName) {
+        const hit = all.find(c => c.name.en.toLowerCase() === locName.toLowerCase());
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      const locParam = p.get('loc');
+      const lat = Number(p.get('lat'));
+      const lon = Number(p.get('lon'));
+      const tz = Number(p.get('tz'));
+      if (locParam) {
+        const hit = findSavedOrDbLoc(locParam, locParam);
+        if (hit) return hit;
+      }
+      if (Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)) {
+        const label = locParam || 'Birth Place';
+        const inferredSt = inferStateFromLocation({
+          id: locParam || 'shared-custom',
+          nameEn: label,
+          nameHi: label,
+          nameOr: label,
+          lat,
+          lon,
+          districtOr: label,
+        });
+        const stTri = getStateTrilingualName(inferredSt);
+        return {
+          id: locParam || 'shared-custom',
+          name: { en: label, hi: label, or: label },
+          state: { en: stTri.en, hi: stTri.hi, or: stTri.or },
+          latitude: lat,
+          longitude: lon,
+          timezone: Number.isFinite(tz) ? tz : 5.5,
+        };
+      }
+    }
+    const profSource = pendingInitVaultProf || savedPrimaryProfile || initialVaultProfile;
+    if (profSource) {
+      const hit = findSavedOrDbLoc(profSource.locId, profSource.locName);
+      if (hit) return hit;
+      const inferredSt = inferStateFromLocation({
+        id: profSource.locId || 'saved-loc',
+        nameEn: profSource.locName,
+        nameHi: profSource.locName,
+        nameOr: profSource.locName,
+        lat: profSource.lat,
+        lon: profSource.lon,
+        districtOr: profSource.locName,
+      });
+      const stTri = getStateTrilingualName(inferredSt);
+      return {
+        id: profSource.locId || 'saved-daily-loc',
+        name: { en: profSource.locName, hi: profSource.locName, or: profSource.locName },
+        state: { en: stTri.en, hi: stTri.hi, or: stTri.or },
+        latitude: profSource.lat,
+        longitude: profSource.lon,
+        timezone: profSource.tz || 5.5,
+      };
+    }
+
+    const appSavedLoc = getSavedUserLocation();
+    if (appSavedLoc) {
+      return cityToPlaceLocation(appSavedLoc);
+    }
+
+    const fallbackState = language === 'or' ? 'Odisha' : 'Delhi';
+    return cityToPlaceLocation(getRepresentativeLocationForState(fallbackState));
+  });
+
+  const userPickedChartStyleRef = useRef(false);
+  const [chartStyle, setChartStyle] = useState<'north' | 'south' | 'east' | 'west' | '3d'>(() =>
+    inferRegionalChartStyle(selectedLocation.state?.en || '')
+  );
   const [selectedVarga, setSelectedVarga] = useState<VargaType>('D1');
   const [activeTab, setActiveTab] = useState<KundaliTab>('overview');
   const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
   const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
+  const [isViralCardOpen, setIsViralCardOpen] = useState(false);
+  const [isSampleActive, setIsSampleActive] = useState(false);
   // 3 print editions: short (essentials) • full (whole life book) • year (chosen year, day-by-day)
-  const [printMode, setPrintMode] = useState<PrintMode>('full');
+  const [printMode, setPrintMode] = useState<PrintMode>('short');
   const [printYear, setPrintYear] = useState<number>(new Date().getFullYear());
+  const [printOrientation, setPrintOrientation] = useState<PrintOrientation>('portrait');
+  const [pdfTheme, setPdfTheme] = useState<KundaliPdfTheme>(() => {
+    try {
+      const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('divyajyoti_kundali_pdf_theme') : null;
+      if (stored === 'sindoor_gold' || stored === 'kashi_saffron' || stored === 'royal_indigo' || stored === 'ivory_maroon') {
+        return stored;
+      }
+    } catch {
+      /* ignore */
+    }
+    return 'sindoor_gold';
+  });
+  const [previewZoom, setPreviewZoom] = useState<'auto' | '75' | '100'>('auto');
+  const [offscreenCaptureOpen, setOffscreenCaptureOpen] = useState(false);
+
+  const handlePdfThemeChange = (nextTheme: KundaliPdfTheme) => {
+    setPdfTheme(nextTheme);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('divyajyoti_kundali_pdf_theme', nextTheme);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
+
+  // Auto-sync regional chart style when state changes (unless user manually picked a chart style)
+  useEffect(() => {
+    if (!userPickedChartStyleRef.current) {
+      setChartStyle(inferRegionalChartStyle(selectedLocation.state?.en || ''));
+    }
+  }, [selectedLocation.state?.en]);
+
+  // Sync with global app State/District selector when user hasn't entered a custom birth profile yet
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onGlobalLoc = (ev: Event) => {
+      if (savedPrimaryProfile || nativeName.trim() !== '') return;
+      const detail = (ev as CustomEvent<OdishaCityLocation>).detail || getSavedUserLocation();
+      if (detail) {
+        setSelectedLocation(cityToPlaceLocation(detail));
+      }
+    };
+    window.addEventListener(LOCATION_CHANGED_EVENT, onGlobalLoc);
+    return () => window.removeEventListener(LOCATION_CHANGED_EVENT, onGlobalLoc);
+  }, [savedPrimaryProfile, nativeName]);
 
   const tabScrollRef = useRef<HTMLDivElement>(null);
   const activeTabRef = useRef<HTMLButtonElement | null>(null);
 
-  // Real 100% dynamic calculation with exact local timezone conversion
-  const chartData: BirthChartData = React.useMemo(() => {
-    const trueUTC = parseDateTimeWithTimezone(birthDateStr, birthTimeStr, selectedLocation.timezone);
-    const localizedName = getLocalizedNativeName(nativeName, language) || nativeName;
+  const shareProfileMeta: ShareProfileMeta = {
+    dob: birthDateStr,
+    tob: birthTimeStr,
+    gender,
+    locId: selectedLocation.id,
+    lat: selectedLocation.latitude,
+    lon: selectedLocation.longitude,
+    tz: selectedLocation.timezone,
+    locName: selectedLocation.name.en,
+  };
+
+  const ensureOffscreenSheet = async (): Promise<HTMLElement | null> => {
+    setOffscreenCaptureOpen(true);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))));
+    return document.querySelector<HTMLElement>('#kundali-offscreen-print-wrapper .kundali-report-sheet');
+  };
+
+  const releaseOffscreenSheet = () => setOffscreenCaptureOpen(false);
+
+  const activeBirthPlaceLabel = useMemo(() => {
+    const cName = (selectedLocation.name[language] || selectedLocation.name.en || '').trim();
+    const sName = (selectedLocation.state?.[language] || selectedLocation.state?.en || '').trim();
+    if (!sName || cName.toLowerCase().includes(sName.toLowerCase())) return cName;
+    return `${cName}, ${sName}`;
+  }, [selectedLocation, language]);
+
+  // Keep last valid birthDateStr so mid-typing/clearing <input type="date"> never crashes or jumps to today
+  const lastValidDateRef = useRef<string>(birthDateStr || '1995-01-01');
+  const effectiveBirthDateStr = useMemo(() => {
+    const parts = (birthDateStr || '').trim().split('-').map(Number);
+    const valid =
+      parts.length === 3 &&
+      Number.isFinite(parts[0]) && parts[0] >= 1900 && parts[0] <= 2150 &&
+      Number.isFinite(parts[1]) && parts[1] >= 1 && parts[1] <= 12 &&
+      Number.isFinite(parts[2]) && parts[2] >= 1 && parts[2] <= 31;
+    if (valid) {
+      lastValidDateRef.current = birthDateStr;
+      return birthDateStr;
+    }
+    return lastValidDateRef.current;
+  }, [birthDateStr]);
+
+  // REAL charts — DECOUPLED from name typing/deleting so keystrokes NEVER recompute ephemeris or rebuild 3D WebGL!
+  const baseChartData: BirthChartData = useMemo(() => {
+    const trueUTC = parseDateTimeWithTimezone(effectiveBirthDateStr, birthTimeStr, selectedLocation.timezone);
     return calculateBirthChart(
-      localizedName,
+      'Native',
       trueUTC,
       selectedLocation.latitude,
       selectedLocation.longitude,
-      selectedLocation.name[language],
-      gender
+      activeBirthPlaceLabel,
+      gender,
+      selectedLocation.timezone
     );
-  }, [nativeName, birthDateStr, birthTimeStr, selectedLocation, language, gender]);
+  }, [
+    effectiveBirthDateStr,
+    birthTimeStr,
+    selectedLocation.latitude,
+    selectedLocation.longitude,
+    selectedLocation.timezone,
+    selectedLocation.id,
+    activeBirthPlaceLabel,
+    gender,
+  ]);
 
-  // Prevent body scroll and handle Escape key when modal is open
+  const localizedNativeName = useMemo(() => {
+    const trimmed = nativeName.trim();
+    if (!trimmed) {
+      return language === 'or'
+        ? 'ଆପଣଙ୍କ ଜନ୍ମ କୁଣ୍ଡଳୀ'
+        : language === 'hi'
+        ? 'आपकी जन्म कुण्डली'
+        : 'Your Birth Horoscope';
+    }
+    return getLocalizedNativeName(trimmed, language) || trimmed;
+  }, [nativeName, language]);
+
+  // O(1) shallow spread preserving identical nested references for planets, dashas, shadbala, etc.!
+  const chartData: BirthChartData = useMemo(
+    () => ({
+      ...baseChartData,
+      nativeName: localizedNativeName,
+      photoDataUrl: nativePhotoUrl || undefined,
+    }),
+    [baseChartData, localizedNativeName, nativePhotoUrl]
+  );
+
+  const deferredChartData = useDeferredValue(chartData);
+
+  const handleSavePrimaryProfile = () => {
+    const profile: PrimaryDailyProfile = {
+      nativeName: nativeName.trim() || (language === 'or' ? 'ଜାତକ' : language === 'hi' ? 'जातक' : 'Native'),
+      dob: effectiveBirthDateStr,
+      tob: birthTimeStr,
+      gender,
+      locId: selectedLocation.id,
+      locName: selectedLocation.name.en,
+      lat: selectedLocation.latitude,
+      lon: selectedLocation.longitude,
+      tz: selectedLocation.timezone,
+      photoDataUrl: nativePhotoUrl || undefined,
+      savedAt: new Date().toISOString().slice(0, 10),
+    };
+    savePrimaryDailyProfile(profile);
+    setSavedPrimaryProfile(profile);
+    setVaultToast(
+      language === 'or'
+        ? '✓ ଦୈନିକ ରାଶିଫଳ ପ୍ରୋଫାଇଲ୍ ସେଭ୍ ହେଲା! ପ୍ରତିଦିନ ଆପ୍ ଖୋଲିଲେ ଆଜିର ଫଳ ଦେଖିବେ।'
+        : language === 'hi'
+        ? '✓ दैनिक राशिफल प्रोफ़ाइल सहेजी गई! रोज़ खोलने पर आज का पूरा फलादेश दिखेगा।'
+        : '✓ Daily Profile Saved! Open #jataka any day for fresh personalized Rashifala.'
+    );
+    setTimeout(() => setVaultToast(''), 4000);
+  };
+
+  const handleClearPrimaryProfile = () => {
+    clearPrimaryDailyProfile();
+    setSavedPrimaryProfile(null);
+  };
+
+  // Load saved Vault profile cleanly across all 36 Indian States/UTs without corrupting state or chartStyle
   useEffect(() => {
-    if (!isQuickJumpOpen && !isPrintPreviewOpen) return;
+    return entitlementService.onLoadVaultProfile((prof) => {
+      setIsSampleActive(false);
+      setNativeName(prof.nativeName);
+      setNativePhotoUrl(prof.photoDataUrl || '');
+      setBirthDateStr(prof.dob);
+      setBirthTimeStr(prof.tob);
+      setGender(prof.gender);
+      const allKnown = [...ODISHA_COMPREHENSIVE_LOCATIONS, ...getSavedCustomLocations()];
+      const qLower = (prof.locName || '').trim().toLowerCase();
+      const matched = allKnown.find(
+        c =>
+          (prof.locId && c.id === prof.locId) ||
+          c.name.en.toLowerCase() === qLower ||
+          c.name.hi.toLowerCase() === qLower ||
+          c.name.or.toLowerCase() === qLower
+      );
+      if (matched) {
+        setSelectedLocation(matched);
+        if (!userPickedChartStyleRef.current) {
+          setChartStyle(inferRegionalChartStyle(matched.state.en));
+        }
+      } else {
+        const cleanCity = (prof.locName || 'India').split(',')[0].trim() || 'India';
+        const inferredStEn = inferStateFromLocation({
+          id: prof.locId,
+          nameEn: prof.locName,
+          lat: prof.lat,
+          lon: prof.lon,
+        });
+        const stObj = getStateTrilingualName(inferredStEn);
+        const locNameTri = localizeGeoText(cleanCity);
+        setSelectedLocation({
+          id: prof.locId || 'vault-loc',
+          name: locNameTri,
+          state: { en: stObj.en, hi: stObj.hi, or: stObj.or },
+          latitude: prof.lat,
+          longitude: prof.lon,
+          timezone: prof.tz || 5.5,
+        });
+        if (!userPickedChartStyleRef.current) {
+          setChartStyle(inferRegionalChartStyle(stObj.en));
+        }
+      }
+      setActiveTab('overview');
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isQuickJumpOpen && !isPrintPreviewOpen && !isViralCardOpen) return;
     document.body.style.overflow = 'hidden';
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsQuickJumpOpen(false);
         setIsPrintPreviewOpen(false);
+        setIsViralCardOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -124,7 +520,7 @@ export const KundaliRenderer: React.FC = () => {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isQuickJumpOpen, isPrintPreviewOpen]);
+  }, [isQuickJumpOpen, isPrintPreviewOpen, isViralCardOpen]);
 
   const activeHouses = chartData.vargas[selectedVarga]?.houses || chartData.houses;
 
@@ -134,7 +530,8 @@ export const KundaliRenderer: React.FC = () => {
   };
 
   const executePrint = () => {
-    window.print();
+    const cleanName = (nativeName.trim() || 'Kundali').replace(/[^\w-]+/g, '_');
+    triggerNativeOrBrowserPrint(`DivyaJyoti_Kundali_${cleanName}`, () => window.print());
   };
 
   const scrollTabs = (direction: 'left' | 'right') => {
@@ -159,7 +556,7 @@ export const KundaliRenderer: React.FC = () => {
         or: '୧. ମୁଖ୍ୟ କୁଣ୍ଡଳୀ ଓ ଗ୍ରହ ସ୍ଫୁଟ'
       },
       tabs: [
-        { id: 'overview', label: { en: 'Horoscope Summary (AstroSage style)', hi: 'कुंडली सारांश', or: 'କୁଣ୍ଡଳୀ ସାରାଂଶ' }, icon: Star },
+        { id: 'overview', label: { en: 'Horoscope Summary', hi: 'कुंडली सारांश', or: 'କୁଣ୍ଡଳୀ ସାରାଂଶ' }, icon: Star },
         { id: 'chart', label: { en: 'Kundali (D1-D60)', hi: 'कुंडली चक्र', or: 'କୁଣ୍ଡଳୀ ଚକ୍ର' }, icon: Compass },
         { id: 'planets', label: { en: 'Planetary Sphutas (DMS)', hi: 'ग्रह स्फुट (DMS)', or: 'ଗ୍ରହ ସ୍ଫୁଟ (DMS)' }, icon: Award },
         { id: 'specialLagnas', label: { en: 'Special & Indu Lagna', hi: 'विशेष एवं इन्दु लग्न', or: 'ବିଶେଷ ଓ ଇନ୍ଦୁ ଲଗ୍ନ' }, icon: Coins },
@@ -231,38 +628,227 @@ export const KundaliRenderer: React.FC = () => {
     String(n).replace(/[0-9]/g, (d) => '୦୧୨୩୪୫୬୭୮୯'[Number(d)]);
   const TOTAL_SECTIONS = TAB_CATEGORIES.reduce((sum, cat) => sum + cat.tabs.length, 0);
 
+  const handleLoadFamousSample = () => {
+    userPickedChartStyleRef.current = false;
+    setNativeName('Dr. A.P.J. Abdul Kalam');
+    setNativePhotoUrl('');
+    setGender('male');
+    setBirthDateStr('1931-10-15');
+    setBirthTimeStr('01:15:00');
+    setSelectedLocation({
+      id: 'sample-rameswaram',
+      name: {
+        or: 'ରାମେଶ୍ୱରମ୍',
+        hi: 'रामेश्वरम्',
+        en: 'Rameswaram',
+      },
+      state: {
+        or: 'ତାମିଲନାଡ଼ୁ',
+        hi: 'तमिलनाडु',
+        en: 'Tamil Nadu',
+      },
+      latitude: 9.2876,
+      longitude: 79.3129,
+      timezone: 5.5,
+    });
+    setIsSampleActive(true);
+  };
+
+  const handleResetToFreshForm = () => {
+    setNativeName('');
+    setNativePhotoUrl('');
+    setBirthDateStr(getTodayIstDateStr());
+    setBirthTimeStr('06:30:00');
+    const savedLoc = getSavedUserLocation();
+    if (savedLoc) {
+      setSelectedLocation(cityToPlaceLocation(savedLoc));
+    }
+    setIsSampleActive(false);
+  };
+
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12 print:p-0 print:max-w-none">
-      {/* ★ ADVANCE v2.0 Update Badge — 5-Tier Dasha + Authentic BPHS Ashtakavarga */}
-      <div className="print:hidden flex flex-wrap items-center justify-center gap-2 text-center">
-        <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full bg-gradient-to-r from-cosmic-gold via-yellow-400 to-cosmic-gold text-cosmic-950 shadow-lg shadow-cosmic-gold/30 animate-pulse">
-          ✦ Advance v4.0 • REAL Ephemeris (no fake data) + Book-Style Kundali Grantha Print ✦
-        </span>
-      </div>
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6 max-w-5xl mx-auto pb-12 print:p-0 print:max-w-none">
+      {/* Clean All-India First-Visit Onboarding & 1-Click Historical Sample Strip */}
+      {!savedPrimaryProfile && (nativeName.trim() === '' || isSampleActive) && (
+        <div
+          data-testid="jataka-onboarding-banner"
+          className="print:hidden rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-500/10 via-cosmic-900/90 to-emerald-500/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-lg"
+        >
+          <div className="flex items-center gap-2 text-xs text-slate-200">
+            <Sparkles className="w-4 h-4 text-cosmic-gold shrink-0" />
+            <span>
+              {isSampleActive
+                ? language === 'or'
+                  ? 'ଉଦାହରଣ କୁଣ୍ଡଳୀ: ଡ. ଏ.ପି.ଜେ. ଅବଦୁଲ କଲାମ (ରାମେଶ୍ୱରମ୍) • ନିଜ କୁଣ୍ଡଳୀ ପାଇଁ ତଳେ ନାମ ଓ ଜନ୍ମ ତାରିଖ ବଦଳାନ୍ତୁ'
+                  : language === 'hi'
+                  ? 'उदाहरण कुण्डली: डॉ. ए.पी.जे. अब्दुल कलाम (रामेश्वरम्) • अपनी कुण्डली हेतु नीचे नाम व जन्म विवरण भरें'
+                  : 'Sample Chart: Dr. A.P.J. Abdul Kalam (Rameswaram) • Edit details below for your own horoscope'
+                : language === 'or'
+                ? 'ନିଜର ନାମ, ଜନ୍ମ ତାରିଖ, ସମୟ ଓ ଭାରତର ଯେକୌଣସି ଗ୍ରାମ/ସହର ବାଛନ୍ତୁ (୧୯୦୦–୨୧୫୦ ଶୁଦ୍ଧ ଲାହିରି ଗଣନା)'
+                : language === 'hi'
+                ? 'अपना नाम, जन्म तिथि, समय व भारत का कोई भी गाँव/शहर चुनें (१९००–२१५० शुद्ध लाहिड़ी गणना)'
+                : 'Enter your Name, Birth Date, Time & any Indian City/Village below (1900–2150 True Lahiri Ephemeris)'}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {!isSampleActive ? (
+              <button
+                type="button"
+                data-testid="jataka-try-sample-btn"
+                onClick={handleLoadFamousSample}
+                className="text-[11px] font-extrabold px-3 py-1 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/45 text-amber-200 transition-all cursor-pointer"
+              >
+                {language === 'or'
+                  ? '✦ ଉଦାହରଣ ଦେଖନ୍ତୁ (ଡ. କଲାମ)'
+                  : language === 'hi'
+                  ? '✦ उदाहरण देखें (डॉ. कलाम)'
+                  : '✦ Try Sample (Dr. Kalam)'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-testid="jataka-reset-form-btn"
+                onClick={handleResetToFreshForm}
+                className="inline-flex items-center gap-1 text-[11px] font-extrabold px-3 py-1 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-slate-200 transition-all cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>
+                  {language === 'or' ? 'ନୂଆ / ମୋ କୁଣ୍ଡଳୀ' : language === 'hi' ? 'नई / मेरी कुण्डली' : 'Clear / My Kundali'}
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* 1. Advanced Interactive Profile Form */}
       <div className="print:hidden">
         <JatakaInputForm
-          nativeName={nativeName} setNativeName={setNativeName}
+          nativeName={nativeName} setNativeName={(n) => { setIsSampleActive(false); setNativeName(n); }}
+          nativePhotoUrl={nativePhotoUrl} setNativePhotoUrl={(u) => { setIsSampleActive(false); setNativePhotoUrl(u); }}
           gender={gender} setGender={setGender}
-          birthDateStr={birthDateStr} setBirthDateStr={setBirthDateStr}
-          birthTimeStr={birthTimeStr} setBirthTimeStr={setBirthTimeStr}
-          selectedLocation={selectedLocation} onSelectLocation={setSelectedLocation}
-          chartStyle={chartStyle} setChartStyle={setChartStyle}
+          birthDateStr={birthDateStr} setBirthDateStr={(d) => { setIsSampleActive(false); setBirthDateStr(d); }}
+          birthTimeStr={birthTimeStr} setBirthTimeStr={(tVal) => { setIsSampleActive(false); setBirthTimeStr(tVal); }}
+          selectedLocation={selectedLocation} onSelectLocation={(loc) => { setIsSampleActive(false); setSelectedLocation(loc); }}
+          chartStyle={chartStyle}
+          setChartStyle={(s) => {
+            userPickedChartStyleRef.current = true;
+            setChartStyle(s);
+            setActiveTab('chart');
+          }}
           divisionalChart={selectedVarga === 'D9' ? 'D9' : 'D1'}
           setDivisionalChart={(c) => setSelectedVarga(c)}
           ascSign={chartData.ascendantSign}
           ascDegree={chartData.ascendantDegree}
+          moonSign={chartData.planets.Chandra.sign}
         />
       </div>
 
+      {/* Quick Save to Vault, Viral WhatsApp Card, Print Preview & Share Bar */}
+      <div className="print:hidden flex flex-wrap items-center justify-end gap-2">
+        {vaultToast && (
+          <span className="text-[11px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/35 px-3 py-1.5 rounded-xl">
+            {vaultToast}
+          </span>
+        )}
+        <button
+          type="button"
+          data-testid="open-viral-kundali-card-btn"
+          onClick={() => setIsViralCardOpen(true)}
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 text-slate-950 text-xs font-black shadow-md transition-all cursor-pointer active:scale-95"
+        >
+          <MessageCircle className="w-3.5 h-3.5" />
+          <span>
+            {language === 'or'
+              ? 'WhatsApp କୁଣ୍ଡଳୀ କାର୍ଡ'
+              : language === 'hi'
+              ? 'WhatsApp शुभ कुण्डली कार्ड'
+              : 'WhatsApp Destiny Card'}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const res = entitlementService.saveVaultProfile({
+              nativeName: nativeName.trim() || (language === 'or' ? 'ଜାତକ' : language === 'hi' ? 'जातक' : 'Native'),
+              dob: effectiveBirthDateStr,
+              tob: birthTimeStr,
+              gender,
+              locId: selectedLocation.id,
+              locName: `${selectedLocation.name.en}${selectedLocation.state?.en ? `, ${selectedLocation.state.en}` : ''}`,
+              lat: selectedLocation.latitude,
+              lon: selectedLocation.longitude,
+              tz: selectedLocation.timezone,
+              photoDataUrl: nativePhotoUrl || undefined,
+            });
+            if (res.ok) {
+              setVaultToast(
+                language === 'or'
+                  ? 'କୁଣ୍ଡଳୀ ଭଲ୍ଟରେ ସେଭ୍ ହେଲା!'
+                  : language === 'hi'
+                  ? 'कुण्डली वॉल्ट में सहेजी गई!'
+                  : 'Saved to Family Vault!'
+              );
+              setTimeout(() => setVaultToast(''), 3000);
+            } else {
+              entitlementService.openModal({
+                tab: 'plans',
+                focusSku: 'pro_annual',
+                reason:
+                  language === 'or'
+                    ? 'ମାଗଣା ପ୍ଲାନ୍ ରେ ୧ଟି କୁଣ୍ଡଳୀ ସୀମା ପୂର୍ଣ୍ଣ ହେଲା — PRO ରେ ୧୫ଟି ପରିବାର କୁଣ୍ଡଳୀ ସେଭ୍ କରନ୍ତୁ।'
+                    : language === 'hi'
+                    ? 'फ्री प्लान की १ कुण्डली सीमा पूर्ण हो गई — PRO में १५ पारिवारिक कुण्डलियाँ सहेजें।'
+                    : 'Free plan 1-profile limit reached — upgrade to PRO to store 15 family charts in your vault.',
+              });
+            }
+          }}
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition-all cursor-pointer active:scale-95"
+        >
+          <BookmarkPlus className="w-3.5 h-3.5 text-emerald-400" />
+          <span>{language === 'or' ? 'ଭଲ୍ଟରେ ସେଭ୍' : language === 'hi' ? 'वॉल्ट में सहेजें' : 'Save to Vault'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handlePrint}
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-cosmic-gold to-amber-400 text-cosmic-950 text-xs font-black shadow-md transition-all cursor-pointer active:scale-95"
+        >
+          <Printer className="w-3.5 h-3.5" />
+          <span>{language === 'or' ? 'A4 ପ୍ରିଣ୍ଟ / PDF' : language === 'hi' ? 'A4 प्रिंट / PDF' : 'A4 Grantha PDF'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('print')}
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-bold transition-all cursor-pointer active:scale-95"
+        >
+          <Share2 className="w-3.5 h-3.5 text-cosmic-gold" />
+          <span>{language === 'or' ? 'PDF ସେୟାର' : language === 'hi' ? 'PDF शेयर' : 'Share PDF'}</span>
+        </button>
+      </div>
+
+      {/* Personalized Live Daily Rashifala & 10-Ringtone Notification Dashboard */}
+      <DailyDestinyWidget
+        chartData={chartData}
+        nativeName={nativeName}
+        birthDateStr={birthDateStr}
+        birthTimeStr={birthTimeStr}
+        gender={gender}
+        selectedLocation={selectedLocation}
+        savedProfile={savedPrimaryProfile}
+        onSaveAsPrimary={handleSavePrimaryProfile}
+        onClearPrimary={handleClearPrimaryProfile}
+      />
+
       {/* 2. World-Class Tab Navigation Bar with Smooth Scroll Arrows and Quick Jump Drawer */}
-      <div className="relative bg-cosmic-950/80 border border-cosmic-gold/30 rounded-2xl p-1.5 shadow-xl backdrop-blur-md print:hidden">
+      <div className="relative bg-[#080d1d] border border-cosmic-gold/30 rounded-2xl p-1.5 shadow-xl print:hidden">
         <div className="flex items-center gap-1 sm:gap-2">
           {/* Scroll Left Button */}
           <button
             onClick={() => scrollTabs('left')}
             className="p-2 rounded-xl bg-cosmic-900 border border-slate-700/80 text-amber-300 hover:bg-cosmic-800 hover:border-amber-400 active:scale-95 transition-all shrink-0 cursor-pointer shadow-md"
-            title="Scroll Left"
+            title={language === 'or' ? 'ବାମକୁ ସ୍କ୍ରୋଲ୍' : language === 'hi' ? 'बाएँ स्क्रॉल करें' : 'Scroll Left'}
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -275,6 +861,7 @@ export const KundaliRenderer: React.FC = () => {
             {TAB_CATEGORIES.flatMap(cat => cat.tabs).map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
+              const isLocked = !entitlementService.canAccessJatakaTab(tab.id);
 
               return (
                 <button
@@ -289,6 +876,9 @@ export const KundaliRenderer: React.FC = () => {
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{tab.label[language]}</span>
+                  {isLocked && (
+                    <Lock className={`w-3 h-3 shrink-0 ${isActive ? 'text-cosmic-950' : 'text-amber-400/80'}`} />
+                  )}
                 </button>
               );
             })}
@@ -298,7 +888,7 @@ export const KundaliRenderer: React.FC = () => {
           <button
             onClick={() => scrollTabs('right')}
             className="p-2 rounded-xl bg-cosmic-900 border border-slate-700/80 text-amber-300 hover:bg-cosmic-800 hover:border-amber-400 active:scale-95 transition-all shrink-0 cursor-pointer shadow-md"
-            title="Scroll Right"
+            title={language === 'or' ? 'ଡ଼ାହାଣକୁ ସ୍କ୍ରୋଲ୍' : language === 'hi' ? 'दाएँ स्क्रॉल करें' : 'Scroll Right'}
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -311,14 +901,20 @@ export const KundaliRenderer: React.FC = () => {
                 ? 'bg-cosmic-gold text-cosmic-950 border-amber-300 shadow-md'
                 : 'bg-cosmic-900 text-amber-300 border-slate-700 hover:border-amber-400'
             }`}
-            title={`Quick Jump to any of ${TOTAL_SECTIONS} Advance Sections`}
+            title={
+              language === 'or'
+                ? `ସମସ୍ତ ${formatNumber(TOTAL_SECTIONS)}ଟି ଜ୍ୟୋତିଷ ବିଭାଗ`
+                : language === 'hi'
+                ? `सभी ${formatNumber(TOTAL_SECTIONS)} एडवांस ज्योतिष अनुभाग`
+                : `Quick Jump to any of ${TOTAL_SECTIONS} Advance Sections`
+            }
           >
             <Grid className="w-4 h-4" />
             <span className="hidden sm:inline">
               {language === 'or'
-                ? `${toOdiaDigits(TOTAL_SECTIONS)} ଆଡଭାନ୍ସ`
+                ? `${formatNumber(TOTAL_SECTIONS)} ଆଡଭାନ୍ସ`
                 : language === 'hi'
-                ? `${TOTAL_SECTIONS} एडवांस`
+                ? `${formatNumber(TOTAL_SECTIONS)} एडवांस`
                 : `${TOTAL_SECTIONS} Advance`}
             </span>
           </button>
@@ -327,7 +923,7 @@ export const KundaliRenderer: React.FC = () => {
           <button
             onClick={handlePrint}
             className="p-2 rounded-xl bg-cosmic-900 text-slate-300 border border-slate-700 hover:text-amber-300 hover:border-amber-400 transition-all shrink-0 cursor-pointer shadow-md"
-            title="Print Complete Kundali Report"
+            title={language === 'or' ? 'ସମ୍ପୂର୍ଣ୍ଣ କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ / PDF' : language === 'hi' ? 'संपूर्ण कुण्डली प्रिंट / PDF' : 'Print Complete Kundali Report'}
           >
             <Printer className="w-4 h-4" />
           </button>
@@ -338,6 +934,9 @@ export const KundaliRenderer: React.FC = () => {
       {/* Quick Jump Categorized Modal Dialog rendered at document.body via Portal */}
       {isQuickJumpOpen && typeof document !== 'undefined' && createPortal(
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={language === 'or' ? 'ସମସ୍ତ ଜ୍ୟୋତିଷ ବିଭାଗ' : language === 'hi' ? 'सभी ज्योतिष अनुभाग' : 'All Advance Astro Sections'}
           className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
           onClick={() => setIsQuickJumpOpen(false)}
         >
@@ -352,16 +951,20 @@ export const KundaliRenderer: React.FC = () => {
                   <Grid className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-base sm:text-lg font-bold text-slate-100 font-serif flex items-center gap-2">
+                  <h4 className="text-base sm:text-lg font-bold text-slate-100 font-serif flex flex-wrap items-center gap-2">
                     <span>
                       {language === 'or'
-                        ? `ସମସ୍ତ ${toOdiaDigits(TOTAL_SECTIONS)}ଟି ଆଡଭାନ୍ସ ଜ୍ୟୋତିଷ ବିଭାଗ`
+                        ? `ସମସ୍ତ ${formatNumber(TOTAL_SECTIONS)}ଟି ଆଡଭାନ୍ସ ଜ୍ୟୋତିଷ ବିଭାଗ`
                         : language === 'hi'
-                        ? `सभी ${TOTAL_SECTIONS} एडवांस ज्योतिष अनुभाग`
+                        ? `सभी ${formatNumber(TOTAL_SECTIONS)} एडवांस ज्योतिष अनुभाग`
                         : `All ${TOTAL_SECTIONS} Advance Astro Sections`}
                     </span>
                     <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-cosmic-gold text-cosmic-950 font-sans font-black uppercase tracking-wider">
-                      {TOTAL_SECTIONS} Advance Sections
+                      {language === 'or'
+                        ? `${formatNumber(TOTAL_SECTIONS)} ବିଭାଗ`
+                        : language === 'hi'
+                        ? `${formatNumber(TOTAL_SECTIONS)} अनुभाग`
+                        : `${TOTAL_SECTIONS} Sections`}
                     </span>
                   </h4>
                   <p className="text-xs text-slate-300">
@@ -376,7 +979,7 @@ export const KundaliRenderer: React.FC = () => {
               <button
                 onClick={() => setIsQuickJumpOpen(false)}
                 className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer border border-slate-700/60"
-                title="Close"
+                title={language === 'or' ? 'ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'बंद करें' : 'Close'}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -394,6 +997,7 @@ export const KundaliRenderer: React.FC = () => {
                     {cat.tabs.map((tab) => {
                       const Icon = tab.icon;
                       const isActive = activeTab === tab.id;
+                      const isLocked = !entitlementService.canAccessJatakaTab(tab.id);
                       return (
                         <button
                           key={tab.id}
@@ -401,14 +1005,19 @@ export const KundaliRenderer: React.FC = () => {
                             setActiveTab(tab.id);
                             setIsQuickJumpOpen(false);
                           }}
-                          className={`flex items-center gap-2.5 p-2.5 rounded-xl text-left text-xs font-semibold transition-all cursor-pointer ${
+                          className={`flex items-center justify-between gap-2 p-2.5 rounded-xl text-left text-xs font-semibold transition-all cursor-pointer ${
                             isActive
                               ? 'bg-gradient-to-r from-cosmic-gold to-yellow-400 text-cosmic-950 font-bold shadow-lg shadow-cosmic-gold/25 scale-[1.02]'
                               : 'bg-cosmic-900/90 text-slate-200 hover:bg-cosmic-800 hover:text-white border border-slate-800/90 hover:border-cosmic-gold/40'
                           }`}
                         >
-                          <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-cosmic-950' : 'text-cosmic-gold'}`} />
-                          <span className="truncate">{tab.label[language]}</span>
+                          <span className="flex items-center gap-2 min-w-0">
+                            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-cosmic-950' : 'text-cosmic-gold'}`} />
+                            <span className="truncate">{tab.label[language]}</span>
+                          </span>
+                          {isLocked && (
+                            <Lock className={`w-3 h-3 shrink-0 ${isActive ? 'text-cosmic-950' : 'text-amber-400/80'}`} />
+                          )}
                         </button>
                       );
                     })}
@@ -421,13 +1030,19 @@ export const KundaliRenderer: React.FC = () => {
             <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 shrink-0">
               <span className="flex items-center gap-1.5 text-cosmic-gold font-medium">
                 <Sparkles className="w-3.5 h-3.5 text-cosmic-saffron" />
-                <span>୧୦୦% ପ୍ରାମାଣିକ ବୈଦିକ ଜ୍ୟୋତିଷ ଗଣନା</span>
+                <span>
+                  {language === 'or'
+                    ? '୧୦୦% ପ୍ରାମାଣିକ ବୈଦିକ ଜ୍ୟୋତିଷ ଗଣନା'
+                    : language === 'hi'
+                    ? '१००% प्रामाणिक वैदिक ज्योतिष गणना'
+                    : '100% Authentic Vedic Jyotish Calculation'}
+                </span>
               </span>
               <button
                 onClick={() => setIsQuickJumpOpen(false)}
                 className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition-all cursor-pointer border border-slate-700"
               >
-                ବନ୍ଦ କରନ୍ତୁ (Close)
+                {language === 'or' ? 'ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'बंद करें' : 'Close'}
               </button>
             </div>
           </div>
@@ -438,72 +1053,110 @@ export const KundaliRenderer: React.FC = () => {
       {/* Modern Full-Screen Print Preview Modal (portal) */}
       {isPrintPreviewOpen && typeof document !== 'undefined' && createPortal(
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={language === 'or' ? 'A4 କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ ଓ PDF ଷ୍ଟୁଡିଓ' : language === 'hi' ? 'A4 कुण्डली प्रिंट व PDF स्टूडियो' : 'A4 Kundali Print & PDF Studio'}
           className="odia-print-modal-overlay fixed inset-0 z-[9999] flex flex-col bg-black/90 backdrop-blur-md animate-in fade-in duration-200"
           onClick={(e) => { if (e.target === e.currentTarget) setIsPrintPreviewOpen(false); }}
         >
-          {/* Floating Action Toolbar (hidden on print) */}
-          <div className="print:hidden shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-cosmic-gold/30 bg-gradient-to-r from-cosmic-950 via-cosmic-900 to-cosmic-950 shadow-2xl">
+          {/* Compact Preview Modal Header (Zero duplicate print buttons; zoom controls + Close) */}
+          <div className="print:hidden shrink-0 flex items-center justify-between gap-2 px-4 sm:px-6 py-2.5 border-b border-cosmic-gold/30 bg-gradient-to-r from-cosmic-950 via-cosmic-900 to-cosmic-950 shadow-2xl">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-cosmic-gold/20 border border-cosmic-gold/50 flex items-center justify-center text-cosmic-gold shadow-lg shrink-0">
-                <Printer className="w-5 h-5" />
+              <div className="w-8 h-8 rounded-xl bg-cosmic-gold/20 border border-cosmic-gold/50 flex items-center justify-center text-cosmic-gold shrink-0">
+                <Printer className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <h4 className="text-sm sm:text-base font-black text-slate-100 font-serif truncate flex items-center gap-2">
-                  {language === 'or' ? 'ପ୍ରିଣ୍ଟ ପୂର୍ବାବଲୋକନ' : language === 'hi' ? 'प्रिंट पूर्वावलोकन' : 'Print Preview'}
-                  <span className="hidden sm:inline text-[10px] px-2 py-0.5 rounded-full bg-cosmic-gold text-cosmic-950 font-sans font-black uppercase tracking-wider">A4 Book</span>
+                  <span>{language === 'or' ? 'A4 କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ ଓ PDF ଷ୍ଟୁଡିଓ' : language === 'hi' ? 'A4 कुण्डली प्रिंट व PDF स्टूडियो' : 'A4 Kundali Print & PDF Studio'}</span>
+                  <span className="hidden sm:inline text-[10px] px-2 py-0.5 rounded-full bg-cosmic-gold text-cosmic-950 font-sans font-black uppercase tracking-wider">A4</span>
                 </h4>
-                <p className="text-[11px] text-slate-400 truncate">
-                  {printMode === 'short'
-                    ? (language === 'or' ? 'ସଂକ୍ଷିପ୍ତ ସଂସ୍କରଣ — ଜରୁରୀ ଅଧ୍ୟାୟ' : language === 'hi' ? 'संक्षिप्त संस्करण — आवश्यक अध्याय' : 'Short edition — essential chapters')
-                    : printMode === 'year'
-                    ? (language === 'or' ? `ସନ୍ ${printYear} — ପ୍ରତିଟି ଦିନ` : language === 'hi' ? `सन् ${printYear} — हर एक दिन` : `Year ${printYear} — every single day`)
-                    : (language === 'or' ? '୧୮ ଅଧ୍ୟାୟ + ୩୬୫ ଦିନ • ନିଚରୁ ସ୍କ୍ରୋଲ୍ କରି ଦେଖନ୍ତୁ' : language === 'hi' ? '18 अध्याय + 365 दिन • नीचे स्क्रॉल करके देखें' : '18 Chapters + 365 Days • Scroll down to review')}
-                </p>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden sm:flex rounded-lg overflow-hidden border border-slate-700/80 bg-cosmic-950 text-[11px] font-bold">
+                {(['auto', '75', '100'] as const).map(z => (
+                  <button
+                    key={z}
+                    type="button"
+                    onClick={() => setPreviewZoom(z)}
+                    className={`px-2.5 py-1 cursor-pointer transition-colors ${
+                      previewZoom === z ? 'bg-cosmic-gold text-cosmic-950 font-black' : 'text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {z === 'auto' ? (language === 'or' ? 'ଫିଟ୍' : language === 'hi' ? 'फिट' : 'Fit') : `${z}%`}
+                  </button>
+                ))}
+              </div>
               <button
-                onClick={executePrint}
-                className="flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl bg-gradient-to-r from-cosmic-gold to-yellow-400 text-cosmic-950 font-black text-xs sm:text-sm cursor-pointer shadow-lg hover:shadow-cosmic-gold/30 hover:scale-[1.03] transition-all"
-              >
-                <Printer className="w-4 h-4" />
-                <span className="hidden sm:inline">{language === 'or' ? 'ପ୍ରିଣ୍ଟ / PDF' : language === 'hi' ? 'प्रिंट / PDF' : 'Print / Save PDF'}</span>
-              </button>
-              <button
+                type="button"
                 onClick={() => setIsPrintPreviewOpen(false)}
                 className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer border border-slate-700/60"
                 title={language === 'or' ? 'ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'बंद करें' : 'Close'}
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* Edition Selector + Share Suite (3 editions • WhatsApp/Telegram/Gmail/...) */}
-          <div className="print:hidden shrink-0 px-4 sm:px-6 py-2.5 border-b border-slate-700/60 bg-cosmic-950/80">
+          {/* Edition Selector + A4 Orientation + Export & Share Suite */}
+          <div className="print:hidden shrink-0 px-4 sm:px-6 py-2.5 border-b border-slate-700/60 bg-cosmic-950/90">
             <PrintControls
               chartData={chartData}
               mode={printMode}
               year={printYear}
+              orientation={printOrientation}
+              pdfTheme={pdfTheme}
               onModeChange={setPrintMode}
               onYearChange={setPrintYear}
+              onOrientationChange={setPrintOrientation}
+              onPdfThemeChange={handlePdfThemeChange}
+              onOpenViralCard={() => setIsViralCardOpen(true)}
               onPrint={executePrint}
+              shareProfile={shareProfileMeta}
+              ensureOffscreenSheet={ensureOffscreenSheet}
+              releaseOffscreenSheet={releaseOffscreenSheet}
             />
           </div>
 
-          {/* Scrollable Grantha Preview Body */}
-          <div className="odia-print-inner-scroll odia-print-viewport-wrapper flex-1 overflow-y-auto custom-scrollbar bg-slate-800/40 px-2 sm:px-6 py-4">
-            <div className="mx-auto w-full max-w-[210mm]">
-              <KundaliPrintView chartData={chartData} onPrint={executePrint} hideHeader mode={printMode} year={printYear} />
+          {/* Scrollable Paper Desk Preview Body */}
+          <div className="odia-print-inner-scroll odia-print-viewport-wrapper flex-1 overflow-y-auto custom-scrollbar bg-[#090e1a] px-2 sm:px-6 py-5">
+            <div
+              className={`mx-auto w-full ${printOrientation === 'landscape' ? 'max-w-[297mm]' : 'max-w-[210mm]'}`}
+              style={previewZoom === 'auto' ? undefined : { zoom: previewZoom === '75' ? 0.75 : 1 }}
+            >
+              <KundaliPrintView
+                chartData={deferredChartData}
+                onPrint={executePrint}
+                hideHeader
+                mode={printMode}
+                year={printYear}
+                orientation={printOrientation}
+                chartStyle={chartStyle}
+                pdfTheme={pdfTheme}
+                disableAutoViewportScale={previewZoom !== 'auto'}
+              />
             </div>
           </div>
         </div>,
         document.body
       )}
 
-      {/* Tab 0: AstroSage-style Horoscope Summary Dashboard */}
+      {/* Tab 0: Horoscope Summary + Crisp 2D/3D Cosmic Observatory */}
       {activeTab === 'overview' && (
-        <KundaliOverviewDashboard chartData={chartData} onGo={(tb) => setActiveTab(tb as KundaliTab)} />
+        <KundaliOverviewDashboard
+          chartData={chartData}
+          onGo={(tb) => setActiveTab(tb as KundaliTab)}
+          onGo3D={() => {
+            userPickedChartStyleRef.current = true;
+            setChartStyle('3d');
+            setActiveTab('chart');
+          }}
+          onUnlockViaAd={(passKey, title) => setRewardModalState({ open: true, passKey, title })}
+          activeHouses={activeHouses}
+          selectedVarga={selectedVarga}
+          chartStyle={chartStyle}
+          onNavigate={onNavigate}
+        />
       )}
 
       {/* Tab 1: Visual Chart with Shodashavarga 16 Divisional Charts Selector */}
@@ -518,14 +1171,14 @@ export const KundaliRenderer: React.FC = () => {
           {chartStyle === '3d' ? (
             <div className="space-y-6">
               {/* Full-Width 3D Cosmos Card */}
-              <div className="bg-cosmic-900/70 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl backdrop-blur-md">
+              <div className="bg-[#0b1224] border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl">
                 <div className="flex items-center justify-between w-full mb-3">
                   <span className="text-xs font-bold text-cosmic-gold uppercase tracking-wider flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-cosmic-saffron animate-spin-slow" />
+                    <Sparkles className="w-4 h-4 text-cosmic-saffron" />
                     <span>{chartData.vargas[selectedVarga]?.name[language]} ({selectedVarga})</span>
                   </span>
                   <span className="text-[11px] text-amber-300 font-bold bg-amber-500/15 px-3 py-1 rounded-full border border-amber-500/30">
-                    ୩D ଭାଚକ୍ର ଗୋଳକ (3D Celestial Orbit)
+                    {language === 'or' ? '୩D ଭାଚକ୍ର ଗୋଳକ' : language === 'hi' ? '३D खगोल भचक्र' : '3D Celestial Orbit'}
                   </span>
                 </div>
 
@@ -543,7 +1196,7 @@ export const KundaliRenderer: React.FC = () => {
               </div>
 
               {/* Full-Width 6-Column Astrometric Ledger Strip */}
-              <div className="bg-cosmic-900/70 border border-cosmic-gold/30 rounded-3xl p-5 sm:p-6 shadow-2xl backdrop-blur-md space-y-4">
+              <div className="bg-[#0b1224] border border-cosmic-gold/30 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
                   <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 font-serif">
                     <Sparkles className="w-4 h-4 text-cosmic-gold" />
@@ -552,7 +1205,7 @@ export const KundaliRenderer: React.FC = () => {
                     </span>
                   </h3>
                   <span className="text-xs text-cosmic-gold font-medium bg-cosmic-gold/10 px-3 py-1 rounded-full border border-cosmic-gold/25">
-                    {selectedLocation.name[language]} ({formatNumber(selectedLocation.latitude.toFixed(2))}°N, {formatNumber(selectedLocation.longitude.toFixed(2))}°E) • 100% Real Ephemeris
+                    {selectedLocation.name[language]} ({formatLatLonHemisphere(selectedLocation.latitude, selectedLocation.longitude, 2, formatNumber)}) • {language === 'or' ? 'ପ୍ରାମାଣିକ ସ୍ଫୁଟ' : language === 'hi' ? 'प्रामाणिक स्पष्ट' : '100% Real Ephemeris'}
                   </span>
                 </div>
 
@@ -565,8 +1218,8 @@ export const KundaliRenderer: React.FC = () => {
                     <span className="font-bold text-cosmic-gold text-sm mt-1">
                       {tRashi(chartData.ascendantSign)}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-mono mt-0.5">
-                      {formatNumber(chartData.ascendantDegree.toFixed(2))}°
+                    <span className="text-[10px] text-slate-300 font-mono mt-0.5">
+                      {formatSignDMS(chartData.ascendantDegree, false, formatNumber)}
                     </span>
                   </div>
 
@@ -578,8 +1231,8 @@ export const KundaliRenderer: React.FC = () => {
                     <span className="font-bold text-cyan-300 text-sm mt-1">
                       {tRashi(chartData.planets.Chandra.sign)}
                     </span>
-                    <span className="text-[10px] text-slate-400 mt-0.5">
-                      {language === 'or' ? `${formatNumber(chartData.planets.Chandra.signIndex + 1)}ମ ରାଶି` : `Sign ${chartData.planets.Chandra.signIndex + 1}`}
+                    <span className="text-[10px] text-slate-300 mt-0.5">
+                      {language === 'or' ? `${formatNumber(chartData.planets.Chandra.signIndex + 1)}ମ ରାଶି` : language === 'hi' ? `राशि ${formatNumber(chartData.planets.Chandra.signIndex + 1)}` : `Sign ${chartData.planets.Chandra.signIndex + 1}`}
                     </span>
                   </div>
 
@@ -631,7 +1284,7 @@ export const KundaliRenderer: React.FC = () => {
                       {formatNumber(chartData.ayanamsa.toFixed(3))}°
                     </span>
                     <span className="text-[10px] text-cosmic-gold mt-0.5">
-                      Chitra-Paksha
+                      {language === 'or' ? 'ଚିତ୍ରପକ୍ଷ' : language === 'hi' ? 'चित्रपक्ष' : 'Chitra-Paksha'}
                     </span>
                   </div>
                 </div>
@@ -640,7 +1293,7 @@ export const KundaliRenderer: React.FC = () => {
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* 2D Chart View */}
-              <div className="bg-cosmic-900/70 border border-cosmic-gold/30 rounded-3xl p-6 shadow-2xl backdrop-blur-md">
+              <div className="bg-[#0b1224] border border-cosmic-gold/30 rounded-3xl p-6 shadow-2xl">
                 <div className="flex items-center justify-between w-full mb-2">
                   <span className="text-xs font-bold text-cosmic-gold uppercase tracking-wider flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-cosmic-saffron" />
@@ -648,12 +1301,12 @@ export const KundaliRenderer: React.FC = () => {
                   </span>
                   <span className="text-[11px] text-slate-400 bg-cosmic-950 px-2.5 py-1 rounded-full border border-slate-800">
                     {chartStyle === 'east'
-                      ? (language === 'or' ? 'ପୂର୍ବ / ଓଡ଼ିଆ ପାଞ୍ଜି' : 'East / Odia Panjika')
+                      ? (language === 'or' ? 'ପୂର୍ବ ଭାରତୀୟ ଚକ୍ର' : language === 'hi' ? 'पूर्व भारतीय चक्र' : 'East-Indian Chart')
                       : chartStyle === 'north'
-                      ? (language === 'or' ? 'ଉତ୍ତର ହୀରା ଚକ୍ର' : 'North Diamond')
+                      ? (language === 'or' ? 'ଉତ୍ତର ହୀରା ଚକ୍ର' : language === 'hi' ? 'उत्तर भारतीय चक्र' : 'North Diamond')
                       : chartStyle === 'south'
-                      ? (language === 'or' ? 'ଦକ୍ଷିଣ ଚୌକା ଚକ୍ର' : 'South Box')
-                      : (language === 'or' ? 'ପଶ୍ଚିମାତ୍ୟ ୩୬୦° ଚକ୍ର' : 'Western 360° Wheel')}
+                      ? (language === 'or' ? 'ଦକ୍ଷିଣ ଚୌକା ଚକ୍ର' : language === 'hi' ? 'दक्षिण भारतीय चक्र' : 'South Box')
+                      : (language === 'or' ? 'ପାଶ୍ଚାତ୍ୟ ୩୬୦° ଚକ୍ର' : language === 'hi' ? 'पाश्चात्य ३६०° चक्र' : 'Western 360° Wheel')}
                   </span>
                 </div>
 
@@ -671,7 +1324,7 @@ export const KundaliRenderer: React.FC = () => {
               </div>
 
               {/* Core Astrological Elements in 2D Mode */}
-              <div className="bg-cosmic-900/70 border border-cosmic-gold/30 rounded-3xl p-6 shadow-2xl backdrop-blur-md flex flex-col justify-between">
+              <div className="bg-[#0b1224] border border-cosmic-gold/30 rounded-3xl p-6 shadow-2xl flex flex-col justify-between">
                 <div>
                   <h3 className="text-base font-bold text-slate-100 mb-4 flex items-center gap-2 font-serif">
                     <Sparkles className="w-4 h-4 text-cosmic-gold" />
@@ -682,8 +1335,8 @@ export const KundaliRenderer: React.FC = () => {
 
                   <div className="space-y-3 text-xs">
                     <div className="p-3 bg-cosmic-950/70 border border-slate-800 rounded-2xl flex items-center justify-between">
-                      <span className="text-slate-400">{t('ascendant')} (Lagna)</span>
-                      <span className="font-bold text-cosmic-gold">{tRashi(chartData.ascendantSign)} ({formatNumber(chartData.ascendantDegree.toFixed(2))}°)</span>
+                      <span className="text-slate-400">{t('ascendant')}</span>
+                      <span className="font-bold text-cosmic-gold">{tRashi(chartData.ascendantSign)} ({formatSignDMS(chartData.ascendantDegree, false, formatNumber)})</span>
                     </div>
 
                     <div className="p-3 bg-cosmic-950/70 border border-slate-800 rounded-2xl flex items-center justify-between">
@@ -713,14 +1366,18 @@ export const KundaliRenderer: React.FC = () => {
 
                     <div className="p-3 bg-cosmic-950/70 border border-slate-800 rounded-2xl flex items-center justify-between">
                       <span className="text-slate-400">{t('lahiri_ayanamsa')}</span>
-                      <span className="font-semibold text-slate-200">{formatNumber(chartData.ayanamsa.toFixed(3))}° (Chitra-Paksha)</span>
+                      <span className="font-semibold text-slate-200">
+                        {formatNumber(chartData.ayanamsa.toFixed(3))}° ({language === 'or' ? 'ଚିତ୍ରପକ୍ଷ' : language === 'hi' ? 'चित्रपक्ष' : 'Chitra-Paksha'})
+                      </span>
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between">
-                  <span>{selectedLocation.name[language]} ({formatNumber(selectedLocation.latitude.toFixed(2))}°N, {formatNumber(selectedLocation.longitude.toFixed(2))}°E)</span>
-                  <span className="text-cosmic-gold font-semibold">{language === 'or' ? '୧୦୦% ସଠିକ୍ ଜ୍ୟୋତିର୍ବୈଜ୍ଞାନିକ ସ୍ଥିତି' : '100% Real Coordinates'}</span>
+                  <span>{selectedLocation.name[language]} ({formatLatLonHemisphere(selectedLocation.latitude, selectedLocation.longitude, 2, formatNumber)})</span>
+                  <span className="text-cosmic-gold font-semibold">
+                    {language === 'or' ? '୧୦୦% ସଠିକ୍ ଜ୍ୟୋତିର୍ବୈଜ୍ଞାନିକ ସ୍ଥିତି' : language === 'hi' ? '१००% सटीक खगोलीय स्थिति' : '100% Real Coordinates'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -738,6 +1395,56 @@ export const KundaliRenderer: React.FC = () => {
         />
       )}
 
+      {/* Advance PRO Tab Gate (Shown ONLY for locked advance modules when Free & without active 24h Rewarded Pass) */}
+      {!entitlementService.canAccessJatakaTab(activeTab) ? (
+        <div className="rounded-3xl border border-amber-400/40 bg-gradient-to-br from-[#0e1730] via-[#090e1f] to-[#050814] p-6 sm:p-10 text-center shadow-2xl space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-400/45 flex items-center justify-center text-amber-300 shadow-lg">
+            <Crown className="w-7 h-7" />
+          </div>
+          <div className="space-y-1.5 max-w-lg mx-auto">
+            <span className="inline-block text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300">
+              {language === 'or' ? 'ଆଡଭାନ୍ସ ବୈଦିକ ଜ୍ୟୋତିଷ ବିଭାଗ' : language === 'hi' ? 'एडवांस वैदिक ज्योतिष विभाग' : 'Advance Jyotish Module'}
+            </span>
+            <h3 className="text-lg sm:text-xl font-extrabold text-amber-100">
+              {TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === activeTab)?.label[language]}
+            </h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {language === 'or'
+                ? 'ଏକ ଛୋଟ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ପାଇଁ ମାଗଣାରେ ଦେଖନ୍ତୁ, କିମ୍ବା ଦିବ୍ୟଜ୍ୟୋତି PRO ନେଇ ସମସ୍ତ ୨୭ ବିଭାଗ, ସମ୍ପୂର୍ଣ୍ଣ A4 ଗ୍ରନ୍ଥ PDF ଏବଂ ୧୫ ପରିବାର ଭଲ୍ଟ ଅନଲକ୍ କରନ୍ତୁ।'
+                : language === 'hi'
+                ? 'एक छोटा विज्ञापन देखकर २४ घंटे के लिए मुफ्त पूर्वावलोकन करें, या दिव्यज्योति PRO लेकर सभी २७ विभाग, संपूर्ण A4 ग्रंथ PDF और १५ परिवार वॉल्ट अनलॉक करें।'
+                : 'Watch one short opt-in ad to unlock a free 24-hour preview, or upgrade to DivyaJyoti PRO for all 27 modules, unlimited A4 Grantha PDFs, and 15 Family Profiles.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() =>
+                setRewardModalState({
+                  open: true,
+                  passKey: `jataka_tab:${activeTab}`,
+                  title:
+                    TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === activeTab)?.label[language] ||
+                    activeTab,
+                })
+              }
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black text-xs shadow-lg cursor-pointer hover:brightness-105"
+            >
+              <Play className="w-3.5 h-3.5 fill-slate-950" />
+              <span>{language === 'or' ? 'ଛୋଟ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ଅନଲକ୍' : language === 'hi' ? 'विज्ञापन देखकर २४ घंटे मुफ्त अनलॉक' : 'Watch Short Ad (24h Free)'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => entitlementService.openModal({ tab: 'plans', focusSku: 'pro_annual' })}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cosmic-gold to-amber-400 text-cosmic-950 font-black text-xs shadow-lg cursor-pointer hover:brightness-105"
+            >
+              <Crown className="w-3.5 h-3.5" />
+              <span>{language === 'or' ? 'PRO ଅନଲକ୍ (₹୪୯୯/ବର୍ଷ)' : language === 'hi' ? 'PRO अनलॉक (₹४९९/वर्ष)' : 'Go PRO (₹499/yr)'}</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
       {/* Tab 3: Special Lagnas & Upagrahas (Śrī, Indu, Hora, Ghāti, Mandi, Gulika) */}
       {activeTab === 'specialLagnas' && (
         <SpecialLagnasView specialLagnas={chartData.specialLagnas} />
@@ -790,12 +1497,21 @@ export const KundaliRenderer: React.FC = () => {
 
       {/* Tab: Daily Personal Astro-Guide */}
       {activeTab === 'dailyGuide' && (
-        <PersonalDailyAuspiciousView dailyGuide={chartData.dailyGuide} />
+        <div className="space-y-5">
+          <PersonalDailyAuspiciousView dailyGuide={chartData.dailyGuide} chartData={chartData} />
+        </div>
       )}
 
       {/* Tab: 365-Day Yearly Forecast (every single day) */}
       {activeTab === 'yearly' && (
-        <YearlyForecastView chartData={chartData} />
+        <YearlyForecastView
+          chartData={chartData}
+          onExportYearPdf={(yr) => {
+            setPrintMode('year');
+            setPrintYear(yr);
+            setIsPrintPreviewOpen(true);
+          }}
+        />
       )}
 
       {/* Tab: Advance Charts & Graphs */}
@@ -810,7 +1526,7 @@ export const KundaliRenderer: React.FC = () => {
               {language === 'or'
                 ? 'ଷଡ଼ବଳ, ଅଷ୍ଟକବର୍ଗ, ବିଂଶୋପକ, ୩୬୫-ଦିନ ଟ୍ରେଣ୍ଡ, ଜୀବନ କ୍ଷେତ୍ର ରଡାର — ସବୁ ଏଠାରେ ଗ୍ରାଫ୍ ରୂପେ।'
                 : language === 'hi'
-                ? 'षड्बल, अष्टकवर्ग, विंशोपक, 365-दिन ट्रेंड, जीवन क्षेत्र रडार — सब यहाँ ग्राफ रूप में।'
+                ? 'षड्बल, अष्टकवर्ग, विंशोपक, ३६५-दिन ट्रेंड, जीवन क्षेत्र रडार — सब यहाँ ग्राफ रूप में।'
                 : 'Shadbala, Ashtakavarga, Vimsopaka, 365-day trend, Life-domain radar — all as visual graphs.'}
             </p>
           </div>
@@ -820,24 +1536,44 @@ export const KundaliRenderer: React.FC = () => {
 
       {/* Tab: 1-Click Full Kundali Print */}
       {activeTab === 'print' && (
-        <div className="space-y-4">
+        <div className="space-y-4 w-full max-w-full overflow-x-hidden">
           <div className="rounded-3xl border border-cosmic-gold/40 bg-cosmic-900/60 p-4 sm:p-6 print:hidden">
             <h3 className="text-base font-black text-slate-100 flex items-center gap-2">
-              🖨 {language === 'or' ? 'କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ — ୩ଟି ସଂସ୍କରଣ' : language === 'hi' ? 'कुंडली प्रिंट — 3 संस्करण' : 'Kundali Print — 3 Editions'}
+              🖨 {language === 'or' ? 'କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ — ୩ଟି ସଂସ୍କରଣ' : language === 'hi' ? 'कुण्डली प्रिंट — ३ संस्करण' : 'Kundali Print — 3 Editions'}
             </h3>
             <p className="text-xs text-slate-400 mt-1 mb-3">
-              {language === 'or' ? 'ସଂକ୍ଷିପ୍ତ (ଜରୁରୀ) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ଚୟନିତ ବର୍ଷର ପ୍ରତିଟି ଦିନ) — ସହ ସେୟାର: WhatsApp, Telegram, Gmail, Facebook, X, LinkedIn, ଲିଙ୍କ କପି' : language === 'hi' ? 'संक्षिप्त (आवश्यक) • संपूर्ण जीवन (18 अध्याय) • वर्ष (चयनित वर्ष का हर दिन) — साथ शेयर: WhatsApp, Telegram, Gmail, Facebook, X, LinkedIn, लिंक कॉपी' : 'Short (essentials) • Full Life (18 chapters) • Year (every day of chosen year) — plus Share: WhatsApp, Telegram, Gmail, Facebook, X, LinkedIn, Copy Link'}
+              {language === 'or'
+                ? 'ସଂକ୍ଷିପ୍ତ (୫ ପୃଷ୍ଠା) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୨୦-ବର୍ଷ ଓ ୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ଚୟନିତ ବର୍ଷର ପ୍ରତିଟି ଦିନ) — ସିଧାସଳଖ PDF ସେୟାର: WhatsApp, Telegram, Gmail'
+                : language === 'hi'
+                ? 'संक्षिप्त (५ पृष्ठ) • संपूर्ण जीवन (१२०-वर्ष व १८ अध्याय) • वर्ष (चयनित वर्ष का हर दिन) — सीधा PDF शेयर: WhatsApp, Telegram, Gmail'
+                : 'Short (5P essentials) • Full Life (120-Yr & 18 chapters) • Year (every day of chosen year) — direct A4 PDF sharing via WhatsApp, Telegram & Gmail'}
             </p>
             <PrintControls
               chartData={chartData}
               mode={printMode}
               year={printYear}
+              orientation={printOrientation}
+              pdfTheme={pdfTheme}
               onModeChange={setPrintMode}
               onYearChange={setPrintYear}
+              onOrientationChange={setPrintOrientation}
+              onPdfThemeChange={handlePdfThemeChange}
+              onOpenViralCard={() => setIsViralCardOpen(true)}
               onPrint={handlePrint}
+              shareProfile={shareProfileMeta}
+              ensureOffscreenSheet={ensureOffscreenSheet}
+              releaseOffscreenSheet={releaseOffscreenSheet}
             />
           </div>
-          <KundaliPrintView chartData={chartData} onPrint={handlePrint} mode={printMode} year={printYear} />
+          <KundaliPrintView
+            chartData={deferredChartData}
+            onPrint={handlePrint}
+            mode={printMode}
+            year={printYear}
+            orientation={printOrientation}
+            chartStyle={chartStyle}
+            pdfTheme={pdfTheme}
+          />
         </div>
       )}
 
@@ -846,7 +1582,12 @@ export const KundaliRenderer: React.FC = () => {
       {activeTab === 'vargottama' && <VargottamaPowerMatrixView chartData={chartData} />}
 
       {/* Tab: Ashtakavarga 8x12 Matrix */}
-      {activeTab === 'ashtakavarga' && <AshtakavargaMatrixView ashtakavarga={chartData.ashtakavarga} />}
+      {activeTab === 'ashtakavarga' && (
+        <AshtakavargaMatrixView
+          ashtakavarga={chartData.ashtakavarga}
+          ascendantSignIndex={chartData.ascendantSignIndex}
+        />
+      )}
 
       {/* Tab: 3-Tier Vimshottari Dashas Timeline */}
       {activeTab === 'dashas' && (
@@ -865,6 +1606,7 @@ export const KundaliRenderer: React.FC = () => {
           kalaSarpa={chartData.kalaSarpa}
           manglik={chartData.manglik}
           sadeSati={chartData.gochara.sadeSati}
+          onNavigate={onNavigate}
         />
       )}
 
@@ -878,7 +1620,7 @@ export const KundaliRenderer: React.FC = () => {
       {activeTab === 'gochara' && <GocharaTransitView gochara={chartData.gochara} />}
 
       {/* Tab: Vedic Remedies & Srimandir Seva */}
-      {activeTab === 'remedies' && <VedicRemediesView remedies={chartData.remedies} />}
+      {activeTab === 'remedies' && <VedicRemediesView remedies={chartData.remedies} onNavigate={onNavigate} />}
 
       {/* Tab: Classical Life Predictions */}
       {activeTab === 'predictions' && (
@@ -887,6 +1629,55 @@ export const KundaliRenderer: React.FC = () => {
           yogas={chartData.yogas}
           predictions={chartData.predictions}
         />
+      )}
+        </>
+      )}
+
+      <ViralKundaliCardModal
+        open={isViralCardOpen}
+        onClose={() => setIsViralCardOpen(false)}
+        chartData={chartData}
+        birthPlaceLabel={activeBirthPlaceLabel}
+      />
+
+      <RewardedAdModal
+        open={rewardModalState.open}
+        passKey={rewardModalState.passKey}
+        rewardTitle={rewardModalState.title}
+        onClose={() => setRewardModalState(prev => ({ ...prev, open: false }))}
+        onUnlocked={() => { /* reactive useCommerce updates tab automatically */ }}
+      />
+
+      <style>{`@media print { @page { size: A4 ${printOrientation}; margin: 4mm; } }`}</style>
+
+      {/* On-demand Offscreen A4 Capture Portal for zero-scroll 1:1 rasterization from any viewport/tab */}
+      {offscreenCaptureOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          id="kundali-offscreen-print-wrapper"
+          className="kundali-offscreen-capture"
+          style={{
+            position: 'fixed',
+            left: '-12000px',
+            top: 0,
+            width: printOrientation === 'landscape' ? '1123px' : '794px',
+            pointerEvents: 'none',
+            zIndex: -1,
+            background: '#ffffff',
+          }}
+        >
+          <KundaliPrintView
+            chartData={chartData}
+            onPrint={executePrint}
+            hideHeader
+            mode={printMode}
+            year={printYear}
+            orientation={printOrientation}
+            chartStyle={chartStyle}
+            pdfTheme={pdfTheme}
+            disableAutoViewportScale
+          />
+        </div>,
+        document.body
       )}
     </div>
   );

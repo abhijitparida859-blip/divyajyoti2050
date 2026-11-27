@@ -1,0 +1,229 @@
+import type { Mantra } from './mantra_types';
+
+export interface AnushthanaVow {
+  id: string;
+  title: string;
+  mantraId: string;
+  mantraName: string;
+  targetDays: number;
+  targetChants: number;
+  completedChants: number;
+  startDateKey: string;
+  daysLogged: string[];
+  kind: 'mandala' | 'navagraha' | 'custom';
+}
+
+export interface CustomGuruMantraRecord {
+  id: string;
+  name: string;
+  devata: string;
+  sanskrit: string;
+  meaning: string;
+  targetCount: number;
+  createdAt: number;
+}
+
+export interface AnushthanaTemplate {
+  id: string;
+  days: number;
+  chants: number;
+  mantraId?: string;
+  kind: 'mandala' | 'navagraha';
+  title: { or: string; hi: string; en: string };
+  subtitle: { or: string; hi: string; en: string };
+}
+
+export const ANUSHTHANA_TEMPLATES: AnushthanaTemplate[] = [
+  {
+    id: 'mandala_11',
+    days: 11,
+    chants: 1188,
+    kind: 'mandala',
+    title: { or: '୧୧-ଦିନ ସଂକଳ୍ପ ଅନୁଷ୍ଠାନ', hi: '११-दिन संकल्प अनुष्ठान', en: '11-Day Sankalpa Vow' },
+    subtitle: { or: '୧,୧୮୮ ଜପ (ଦୈନିକ ୧ ମାଳା × ୧୧ ଦିନ)', hi: '१,१८८ जप (दैनिक १ माला × ११ दिन)', en: '1,188 Chants (1 Mala/day × 11 Days)' },
+  },
+  {
+    id: 'mandala_21',
+    days: 21,
+    chants: 2268,
+    kind: 'mandala',
+    title: { or: '୨୧-ଦିନ ସିଦ୍ଧି ଅନୁଷ୍ଠାନ', hi: '२१-दिन सिद्धि अनुष्ठान', en: '21-Day Siddhi Anushthana' },
+    subtitle: { or: '୨,୨୬୮ ଜପ (ଦୈନିକ ୧ ମାଳା × ୨୧ ଦିନ)', hi: '२,२६८ जप (दैनिक १ माला × २१ दिन)', en: '2,268 Chants (1 Mala/day × 21 Days)' },
+  },
+  {
+    id: 'mandala_40',
+    days: 40,
+    chants: 4320,
+    kind: 'mandala',
+    title: { or: '୪୦-ଦିନ ମହାମଣ୍ଡଳ ସାଧନା', hi: '४०-दिन महामंडल साधना', en: '40-Day Maha Mandala Vow' },
+    subtitle: { or: '୪,୩୨୦ ଜପ (ଦୈନିକ ୧ ମାଳା × ୪୦ ଦିନ)', hi: '४,३२० जप (दैनिक १ माला × ४० दिन)', en: '4,320 Chants (1 Mala/day × 40 Days)' },
+  },
+  {
+    id: 'graha_shani_23k',
+    days: 43,
+    chants: 23000,
+    mantraId: 'graha-shani',
+    kind: 'navagraha',
+    title: { or: 'ଶନି ଶାନ୍ତି ୨୩,୦୦୦ ଜପ', hi: 'शनि शांति २३,००० जप', en: 'Shani Shanti 23,000 Japa' },
+    subtitle: { or: 'ସାଢ଼େସାତୀ ଉପାୟ (~୫ ମାଳା/ଦିନ)', hi: 'साढ़ेसाती उपाय (~५ माला/दिन)', en: 'Sade-Sati Remedy (~5 Malas/day)' },
+  },
+  {
+    id: 'graha_rahu_18k',
+    days: 34,
+    chants: 18000,
+    mantraId: 'graha-rahu',
+    kind: 'navagraha',
+    title: { or: 'ରାହୁ ଶାନ୍ତି ୧୮,୦୦୦ ଜପ', hi: 'राहु शांति १८,००० जप', en: 'Rahu Shanti 18,000 Japa' },
+    subtitle: { or: 'ରାହୁ ମହାଦଶା ଶାନ୍ତି (~୫ ମାଳା/ଦିନ)', hi: 'राहु महादशा शांति (~५ माला/दिन)', en: 'Rahu Remedy (~5 Malas/day)' },
+  },
+  {
+    id: 'graha_guru_19k',
+    days: 35,
+    chants: 19000,
+    mantraId: 'graha-guru',
+    kind: 'navagraha',
+    title: { or: 'ଗୁରୁ ବୃହସ୍ପତି ୧୯,୦୦୦ ଜପ', hi: 'गुरु बृहस्पति १९,००० जप', en: 'Guru Brihaspati 19,000' },
+    subtitle: { or: 'ବିଦ୍ୟା-ବିବାହ ଓ ଧନ ବୃଦ୍ଧି (~୫ ମାଳା/ଦିନ)', hi: 'विद्या, विवाह व सौभाग्य (~५ माला/दिन)', en: 'Wisdom & Grace (~5 Malas/day)' },
+  },
+  {
+    id: 'graha_mangala_10k',
+    days: 20,
+    chants: 10000,
+    mantraId: 'graha-mangala',
+    kind: 'navagraha',
+    title: { or: 'ମଙ୍ଗଳ ଶାନ୍ତି ୧୦,୦୦୦ ଜପ', hi: 'मंगल शांति १०,००० जप', en: 'Mangala Shanti 10,000' },
+    subtitle: { or: 'ମାଙ୍ଗଳିକ ଦୋଷ ଶାନ୍ତି (~୫ ମାଳା/ଦିନ)', hi: 'मांगलिक दोष शांति (~५ माला/दिन)', en: 'Mangalik Relief (~5 Malas/day)' },
+  },
+];
+
+const VOWS_KEY = 'divyajyoti_anushthana_vows_v1';
+const CUSTOM_MANTRAS_KEY = 'divyajyoti_custom_guru_mantras_v1';
+const HISTORY_KEY = 'divyajyoti_japa_daily_history_v1';
+
+export function formatLocalDateKey(d = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function loadAnushthanaVows(): AnushthanaVow[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(VOWS_KEY);
+    return raw ? (JSON.parse(raw) as AnushthanaVow[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveAnushthanaVows(vows: AnushthanaVow[]): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(VOWS_KEY, JSON.stringify(vows));
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+export function loadCustomGuruMantras(): CustomGuruMantraRecord[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(CUSTOM_MANTRAS_KEY);
+    return raw ? (JSON.parse(raw) as CustomGuruMantraRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomGuruMantras(list: CustomGuruMantraRecord[]): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(CUSTOM_MANTRAS_KEY, JSON.stringify(list));
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+export function customRecordToMantra(rec: CustomGuruMantraRecord): Mantra {
+  return {
+    id: rec.id,
+    category: 'deity',
+    name: { or: rec.name, hi: rec.name, en: rec.name },
+    devata: { or: rec.devata || 'ଇଷ୍ଟଦେବ / ଗୁରୁଦେବ', hi: rec.devata || 'इष्टदेव / गुरुदेव', en: rec.devata || 'Personal Ishta Devata' },
+    rishi: { or: 'ଗୁରୁ ପରମ୍ପରା', hi: 'गुरु परंपरा', en: 'Guru Parampara' },
+    chhanda: { or: 'ବ୍ୟକ୍ତିଗତ ଦୀକ୍ଷା ମନ୍ତ୍ର', hi: 'व्यक्तिगत दीक्षा मंत्र', en: 'Personal Diksha Mantra' },
+    shastraSource: { or: 'ସ୍ୱ-ସଂକଳ୍ପିତ ଗୁରୁ ମନ୍ତ୍ର', hi: 'स्व-संकल्पित गुरु मंत्र', en: 'Personal Sadhana Collection' },
+    rudrakshaMukhi: { or: '୫ ମୁଖୀ ରୁଦ୍ରାକ୍ଷ / ତୁଳସୀ', hi: '५ मुखी रुद्राक्ष / तुलसी', en: '5 Mukhi Rudraksha / Tulasi' },
+    sankalpaMudra: { or: 'ଧ୍ୟାନ ମୁଦ୍ରା (ପୂର୍ବ-ଉତ୍ତର ମୁଖ)', hi: 'ध्यान मुद्रा (ईशान मुख)', en: 'Dhyana Mudra (Face North-East)' },
+    bestTime: { or: 'ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ ଓ ସନ୍ଧ୍ୟା', hi: 'ब्रह्म मुहूर्त व संध्या', en: 'Brahma Muhurta & dusk' },
+    recommendedCount: rec.targetCount || 108,
+    benefit: { or: rec.meaning || 'ଆତ୍ମିକ ଉନ୍ନତି ଓ ଗୁରୁ କୃପା', hi: rec.meaning || 'आत्मिक उन्नति व गुरु कृपा', en: rec.meaning || 'Spiritual growth & Guru grace' },
+    text: {
+      original: rec.sanskrit,
+      translit: rec.sanskrit,
+      meaningOr: rec.meaning || 'ଆତ୍ମିକ ସାଧନା ଓ ଭକ୍ତି।',
+      meaningHi: rec.meaning || 'आत्मिक साधना एवं भक्ति।',
+      meaningEn: rec.meaning || 'Personal mantra practice.',
+    },
+    verses: [
+      {
+        verseNumber: 1,
+        label: { or: 'ଗୁରୁ ମନ୍ତ୍ର', hi: 'गुरु मंत्र', en: 'Personal Mantra' },
+        sanskrit: rec.sanskrit,
+        translit: rec.sanskrit,
+        meaningOr: rec.meaning || 'ଆତ୍ମିକ ସାଧନା ଓ ଭକ୍ତି।',
+        meaningHi: rec.meaning || 'आत्मिक साधना एवं भक्ति।',
+        meaningEn: rec.meaning || 'Personal mantra practice.',
+      },
+    ],
+  };
+}
+
+export function loadJapaDailyHistory(): Record<string, number> {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = localStorage.getItem(HISTORY_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function recordDailyJapaHistory(chantsDelta = 1, todayKey = formatLocalDateKey()): Record<string, number> {
+  const hist = loadJapaDailyHistory();
+  const next = {
+    ...hist,
+    [todayKey]: (hist[todayKey] || 0) + chantsDelta,
+  };
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+    }
+  } catch {
+    /* ignore */
+  }
+  return next;
+}
+
+export function computeJapaStreakDays(history: Record<string, number>, refDate = new Date()): number {
+  let streak = 0;
+  const cursor = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+  // Allow streak to continue if today hasn't started yet but yesterday was active
+  const todayK = formatLocalDateKey(cursor);
+  if ((history[todayK] || 0) === 0) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (streak < 1000) {
+    const k = formatLocalDateKey(cursor);
+    if ((history[k] || 0) > 0) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+  return streak;
+}

@@ -1,5 +1,10 @@
-// Shared clock helpers for the advanced front-page widgets
-// (command center + choghadiya). Solar engine emits "05:40 AM" strings.
+// Shared IST-anchored clock helpers for front-page observatory widgets
+// (DivineCommandCenter + ChoghadiyaHUD). Solar engine emits IST "05:40 AM" strings.
+import {
+  CivilDateParts,
+  IST_OFFSET_MS,
+  istInstantFromTotalMinutes,
+} from '../../core/astronomy/istTime';
 
 /** Parses "05:40 AM" style strings into 24h parts. */
 export function parseClock(timeStr: string): { h: number; m: number } | null {
@@ -10,7 +15,7 @@ export function parseClock(timeStr: string): { h: number; m: number } | null {
   return { h, m: parseInt(match[2], 10) };
 }
 
-/** Converts a same-day "hh:mm AM" string into a Date on the given base day. */
+/** Converts a same-day "hh:mm AM" string into a Date on the given base day (legacy local). */
 export function clockToDate(base: Date, timeStr: string): Date | null {
   const c = parseClock(timeStr);
   if (!c) return null;
@@ -19,12 +24,24 @@ export function clockToDate(base: Date, timeStr: string): Date | null {
   return d;
 }
 
-/** Formats a Date back into "hh:mm AM" (for choghadiya slot labels). */
+/** Converts an IST "hh:mm AM" string on a civil date into an exact UTC-backed Date instant. */
+export function clockToIstInstant(
+  parts: CivilDateParts,
+  timeStr: string,
+  dayOffset: number = 0
+): Date | null {
+  const c = parseClock(timeStr);
+  if (!c) return null;
+  return istInstantFromTotalMinutes(parts, dayOffset * 1440 + c.h * 60 + c.m);
+}
+
+/** Formats an instant into IST "hh:mm AM" (host-timezone independent). */
 export function toClockLabel(d: Date): string {
-  const h24 = d.getHours();
+  const shifted = new Date(d.getTime() + IST_OFFSET_MS);
+  const h24 = shifted.getUTCHours();
   const period = h24 >= 12 ? 'PM' : 'AM';
   const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${String(h12).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} ${period}`;
+  return `${String(h12).padStart(2, '0')}:${String(shifted.getUTCMinutes()).padStart(2, '0')} ${period}`;
 }
 
 export function pad2(n: number): string {

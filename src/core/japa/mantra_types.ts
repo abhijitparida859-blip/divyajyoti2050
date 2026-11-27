@@ -46,6 +46,16 @@ export interface MantraText {
   meaningEn: string;
 }
 
+export interface MantraVerse {
+  verseNumber: number;
+  label?: { or: string; hi: string; en: string };
+  sanskrit: string;
+  translit: string;
+  meaningOr: string;
+  meaningHi: string;
+  meaningEn: string;
+}
+
 export interface Mantra {
   id: string;
   category: MantraCategory;
@@ -60,9 +70,25 @@ export interface Mantra {
   recommendedCount: number;
   /** Primary benefit / phala (localized). */
   benefit: { or: string; hi: string; en: string };
+  /** Vedic/Puranic Seer (Rishi) of the mantra. */
+  rishi?: { or: string; hi: string; en: string };
+  /** Poetic meter (Chhanda). */
+  chhanda?: { or: string; hi: string; en: string };
+  /** Scriptural reference (e.g. Rigveda 3.62.10). */
+  shastraSource?: { or: string; hi: string; en: string };
+  /** Recommended Rudraksha bead mukhi. */
+  rudrakshaMukhi?: { or: string; hi: string; en: string };
+  /** Recommended Mudra & sitting direction. */
+  sankalpaMudra?: { or: string; hi: string; en: string };
   /** The actual mantra line(s). */
   text: MantraText;
-  /** Audio metadata for the 108× auto-repeat engine. */
+  /** Natural recitation time (seconds) for one Mula mantra repetition at 1.0x speed. */
+  mulaRecitationSeconds?: number;
+  /** Natural recitation time (seconds) for full verses/stotra at 1.0x speed. */
+  fullRecitationSeconds?: number;
+  /** Complete verse-by-verse breakdown (all stanzas of Stotra/Sukta, or Mula + Dhyana + Gayatri). */
+  verses?: MantraVerse[];
+  /** Audio metadata (optional, deprecated when silent mode is active). */
   audio?: MantraAudio;
 }
 

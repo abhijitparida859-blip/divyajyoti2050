@@ -1,154 +1,271 @@
-import React, { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
+import React from 'react';
+import { useI18n } from '../../localization/i18n';
 
-/** Karma Chakra — 3D completion mandala. Gold arc fill = completion fraction,
- *  12 orbiting orbs = rashi wheel, ember core. SSR-safe with glow fallback. */
-export const KarmaChakra3D: React.FC<{ progress: number; pulse?: boolean }> = ({ progress, pulse }) => {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const [failed, setFailed] = useState(false);
-  const progressRef = useRef(progress);
-  progressRef.current = progress;
-  const pulseRef = useRef(!!pulse);
-  pulseRef.current = !!pulse;
+interface KarmaChakra3DProps {
+  /** 0..100 overall completion percentage */
+  progress: number;
+  /** Incrementing pulse counter for celebration glow when a task is completed */
+  pulse?: number;
+  /** Real Sattva completion percentage (0..100) */
+  sattvaPct?: number;
+  /** Real Rajas completion percentage (0..100) */
+  rajasPct?: number;
+  /** Real Tamas completion percentage (0..100) */
+  tamasPct?: number;
+  /** Real completed task count on active date */
+  doneCount?: number;
+  /** Real total scheduled task count on active date */
+  totalCount?: number;
+}
 
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host || typeof window === 'undefined') return;
-    let renderer: THREE.WebGLRenderer | null = null;
-    let raf = 0;
-    let ro: ResizeObserver | null = null;
-    let group: THREE.Group | null = null;
-    const disposables: THREE.BufferGeometry[] = [];
-    const materials: THREE.Material[] = [];
-    const track = (g: THREE.BufferGeometry) => { disposables.push(g); return g; };
-    const trackMat = <M extends THREE.Material>(m: M): M => { materials.push(m); return m; };
-    let arc: THREE.Mesh | null = null;
-    let core: THREE.Mesh | null = null;
-    let shell: THREE.Mesh | null = null;
-    let orbs: THREE.Mesh[] = [];
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      const w0 = host.clientWidth || 220;
-      const h0 = host.clientHeight || 220;
-      renderer.setSize(w0, h0, false);
-      renderer.domElement.style.width = '100%';
-      renderer.domElement.style.height = '100%';
-      renderer.domElement.style.display = 'block';
-      host.appendChild(renderer.domElement);
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(40, w0 / h0, 0.1, 50);
-      camera.position.set(0, 0, 6.2);
-      group = new THREE.Group();
-      scene.add(group);
-      // Completion arc — torus sweep rebuilt as progress changes
-      arc = new THREE.Mesh(
-        track(new THREE.TorusGeometry(1.7, 0.09, 12, 96, Math.max(0.02, progressRef.current * Math.PI * 2))),
-        trackMat(new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.95 }))
-      );
-      group.add(arc);
-      // Faint full-circle track behind the arc
-      const trackRing = new THREE.Mesh(
-        track(new THREE.TorusGeometry(1.7, 0.02, 8, 96)),
-        trackMat(new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.14 }))
-      );
-      group.add(trackRing);
-      // 12 rashi orbs on the wheel
-      const orbGeo = track(new THREE.SphereGeometry(0.07, 12, 12));
-      for (let i = 0; i < 12; i++) {
-        const orb = new THREE.Mesh(
-          orbGeo,
-          trackMat(new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 }))
-        );
-        group.add(orb);
-        orbs.push(orb);
-      }
-      // Ember core — completion glows through opacity
-      core = new THREE.Mesh(
-        track(new THREE.SphereGeometry(0.55, 32, 32)),
-        trackMat(new THREE.MeshStandardMaterial({ color: 0xff6f00, emissive: 0xcc4400, emissiveIntensity: 0.8, roughness: 0.4, metalness: 0.2, transparent: true, opacity: 0.9 }))
-      );
-      group.add(core);
-      // Inner wire shell
-      shell = new THREE.Mesh(
-        track(new THREE.SphereGeometry(0.95, 20, 20)),
-        trackMat(new THREE.MeshBasicMaterial({ color: 0xa855f7, wireframe: true, transparent: true, opacity: 0.2 }))
-      );
-      group.add(shell);
-      scene.add(new THREE.AmbientLight(0x33405c, 1.0));
-      const key = new THREE.DirectionalLight(0xfff2cc, 2.0);
-      key.position.set(2.5, 2, 4);
-      scene.add(key);
-      const clock = new THREE.Clock();
-      const tmp = new THREE.Vector3();
-      const arcMesh = arc;
-      const coreMesh = core;
-      const shellMesh = shell;
-      const orbMeshes = orbs;
-      const render = () => {
-        raf = requestAnimationFrame(render);
-        if (!group) return;
-        const t = clock.getElapsedTime();
-        const p = Math.max(0, Math.min(1, progressRef.current));
-        const beat = pulseRef.current ? 1 + Math.sin(t * 6) * 0.02 : 1;
-        group.scale.setScalar(beat);
-        group.rotation.z += 0.0016;
-        // Rebuild arc sweep only when it changed materially
-        const want = Math.max(0.02, p * Math.PI * 2);
-        const arcGeo = arcMesh.geometry as THREE.TorusGeometry;
-        const cur = (arcGeo.parameters as { arc?: number }).arc ?? 0;
-        if (Math.abs(cur - want) > 0.01) {
-          const old = arcMesh.geometry;
-          arcMesh.geometry = new THREE.TorusGeometry(1.7, 0.09, 12, 96, want);
-          old.dispose();
-        }
-        (arcMesh.material as THREE.MeshBasicMaterial).opacity = 0.55 + p * 0.45;
-        for (let i = 0; i < 12; i++) {
-          const a = (i / 12) * Math.PI * 2 + t * 0.12;
-          tmp.set(Math.cos(a) * 2.15, Math.sin(a) * 2.15, 0);
-          orbMeshes[i].position.copy(tmp);
-          const lit = (i / 12) <= p;
-          (orbMeshes[i].material as THREE.MeshBasicMaterial).color.setHex(lit ? 0xffd700 : 0x38bdf8);
-        }
-        (coreMesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.5 + p * 1.1 + Math.sin(t * 2.4) * 0.15;
-        shellMesh.rotation.x = t * 0.15;
-        shellMesh.rotation.y = t * 0.22;
-        renderer!.render(scene, camera);
-      };
-      render();
-      ro = new ResizeObserver(() => {
-        const nw = host.clientWidth;
-        const nh = host.clientHeight;
-        if (nw > 0 && nh > 0) {
-          renderer!.setSize(nw, nh, false);
-          camera.aspect = nw / nh;
-          camera.updateProjectionMatrix();
-        }
-      });
-      ro.observe(host);
-    } catch {
-      setFailed(true);
-    }
-    return () => {
-      cancelAnimationFrame(raf);
-      if (ro) ro.disconnect();
-      disposables.forEach(g => g.dispose());
-      materials.forEach(m => m.dispose());
-      // Current arc sweep geometry is rebuilt on the fly, so dispose it directly.
-      if (arc) arc.geometry.dispose();
-      if (renderer) {
-        renderer.dispose();
-        if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);
-      }
-    };
-  }, []);
+const RingArc: React.FC<{
+  radius: number;
+  strokeWidth: number;
+  pct: number;
+  gradientId: string;
+  trackColor: string;
+  showTip?: boolean;
+  tipColor?: string;
+}> = ({ radius, strokeWidth, pct, gradientId, trackColor, showTip = false, tipColor = '#FDE047' }) => {
+  const clamped = Math.max(0, Math.min(100, pct));
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - clamped / 100);
+  // Tip coordinates on circle starting at 12 o'clock (-90 deg)
+  const angleRad = ((clamped / 100) * 360 - 90) * (Math.PI / 180);
+  const tipX = 130 + Math.cos(angleRad) * radius;
+  const tipY = 130 + Math.sin(angleRad) * radius;
 
   return (
-    <div ref={hostRef} className="relative h-[190px] w-full sm:h-[220px]">
-      {failed && (
-        <div className="absolute left-1/2 top-1/2 h-36 w-36 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_50%_40%,rgba(255,215,0,0.5),rgba(56,189,248,0.18)_55%,transparent_75%)] blur-[1px]" />
+    <g>
+      <circle
+        cx="130"
+        cy="130"
+        r={radius}
+        fill="none"
+        stroke={trackColor}
+        strokeWidth={strokeWidth}
+      />
+      <circle
+        cx="130"
+        cy="130"
+        r={radius}
+        fill="none"
+        stroke={`url(#${gradientId})`}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        strokeDashoffset={dashOffset}
+        transform="rotate(-90 130 130)"
+        style={{
+          transition: 'stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      />
+      {showTip && clamped > 1 && (
+        <circle
+          cx={tipX}
+          cy={tipY}
+          r={strokeWidth * 0.42}
+          fill="#FFFFFF"
+          stroke={tipColor}
+          strokeWidth={2}
+          style={{
+            filter: `drop-shadow(0 0 6px ${tipColor})`,
+            transition: 'cx 700ms cubic-bezier(0.22, 1, 0.36, 1), cy 700ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        />
       )}
-    </div>
+    </g>
   );
 };
 
+/**
+ * Luxury Precision Multi-Ring Daily Karma Telemetry Dial
+ * Displays 100% real overall daily completion + concentric Sattva/Rajas/Tamas Guna rings
+ * framed by a 27-Nakshatra architectural precision scale.
+ */
+export const KarmaChakra3D: React.FC<KarmaChakra3DProps> = ({
+  progress,
+  pulse = 0,
+  sattvaPct = 0,
+  rajasPct = 0,
+  tamasPct = 0,
+  doneCount = 0,
+  totalCount = 0,
+}) => {
+  const { language, formatNumber } = useI18n();
+  const L = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
+
+  const pct = Math.max(0, Math.min(100, Math.round(progress)));
+  const activeTicks = Math.round((pct / 100) * 27);
+
+  const stageLabel =
+    pct === 100 && totalCount > 0
+      ? L('ଆଜିର କର୍ମ ସିଦ୍ଧି!', 'आज का कर्म पूर्ण!', 'Day Mastered!')
+      : pct >= 70
+        ? L('ଉତ୍କୃଷ୍ଟ ପ୍ରଗତି', 'उत्कृष्ट प्रगति', 'Strong Momentum')
+        : pct >= 35
+          ? L('ସୁନ୍ଦର ଗତିରେ ଅଗ୍ରସର', 'अच्छी गति में', 'Building Flow')
+          : pct > 0
+            ? L('ଶୁଭାରମ୍ଭ ହୋଇଛି', 'शुभ आरंभ हुआ', 'Underway')
+            : L('ଆଜିର ଯାତ୍ରା ଆରମ୍ଭ କରନ୍ତୁ', 'आज की यात्रा शुरू करें', 'Ready to Begin');
+
+  return (
+    <div className="w-full flex flex-col items-center justify-center py-1 select-none">
+      <div className="relative w-[224px] h-[224px] sm:w-[244px] sm:h-[244px] flex items-center justify-center">
+        {/* Soft ambient aura that intensifies as daily karma completes */}
+        <div
+          key={pulse}
+          className="absolute inset-4 rounded-full pointer-events-none transition-all duration-700"
+          style={{
+            background:
+              pct >= 75
+                ? 'radial-gradient(circle, rgba(16,185,129,0.22) 0%, rgba(245,158,11,0.08) 55%, transparent 72%)'
+                : 'radial-gradient(circle, rgba(245,158,11,0.16) 0%, rgba(56,189,248,0.06) 55%, transparent 72%)',
+          }}
+        />
+
+        <svg
+          viewBox="0 0 260 260"
+          className="w-full h-full drop-shadow-[0_12px_32px_rgba(2,6,23,0.65)]"
+          role="img"
+          aria-label={`${pct}%`}
+        >
+          <defs>
+            <linearGradient id="karmaOverallGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FEF08A" />
+              <stop offset="50%" stopColor="#F59E0B" />
+              <stop offset="100%" stopColor="#10B981" />
+            </linearGradient>
+            <linearGradient id="karmaSattvaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#7DD3FC" />
+              <stop offset="100%" stopColor="#3B82F6" />
+            </linearGradient>
+            <linearGradient id="karmaRajasGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FDE047" />
+              <stop offset="100%" stopColor="#F97316" />
+            </linearGradient>
+            <linearGradient id="karmaTamasGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#DDD6FE" />
+              <stop offset="100%" stopColor="#8B5CF6" />
+            </linearGradient>
+            <radialGradient id="karmaCenterBg" cx="50%" cy="40%" r="60%">
+              <stop offset="0%" stopColor="#131F3D" />
+              <stop offset="100%" stopColor="#050914" />
+            </radialGradient>
+          </defs>
+
+          {/* Outer 27-Nakshatra Precision Tick Scale */}
+          {Array.from({ length: 27 }).map((_, i) => {
+            const angle = ((i * 360) / 27 - 90) * (Math.PI / 180);
+            const isLit = i < activeTicks;
+            const isMajor = i % 9 === 0;
+            const rOuter = 123;
+            const rInner = isMajor ? 114 : 117;
+            return (
+              <line
+                key={i}
+                x1={130 + Math.cos(angle) * rInner}
+                y1={130 + Math.sin(angle) * rInner}
+                x2={130 + Math.cos(angle) * rOuter}
+                y2={130 + Math.sin(angle) * rOuter}
+                stroke={isLit ? '#FDE047' : 'rgba(148, 163, 184, 0.25)'}
+                strokeWidth={isMajor ? 2.2 : 1.4}
+                strokeLinecap="round"
+              />
+            );
+          })}
+
+          {/* Primary Overall Karma Ring */}
+          <RingArc
+            radius={101}
+            strokeWidth={11}
+            pct={pct}
+            gradientId="karmaOverallGrad"
+            trackColor="rgba(255, 255, 255, 0.065)"
+            showTip={true}
+            tipColor="#FDE047"
+          />
+
+          {/* Concentric Sattva Ring */}
+          <RingArc
+            radius={84}
+            strokeWidth={6}
+            pct={sattvaPct}
+            gradientId="karmaSattvaGrad"
+            trackColor="rgba(56, 189, 248, 0.1)"
+          />
+
+          {/* Concentric Rajas Ring */}
+          <RingArc
+            radius={72}
+            strokeWidth={6}
+            pct={rajasPct}
+            gradientId="karmaRajasGrad"
+            trackColor="rgba(245, 158, 11, 0.1)"
+          />
+
+          {/* Concentric Tamas Ring */}
+          <RingArc
+            radius={60}
+            strokeWidth={6}
+            pct={tamasPct}
+            gradientId="karmaTamasGrad"
+            trackColor="rgba(167, 139, 250, 0.1)"
+          />
+
+          {/* Crisp Obsidian Center Medallion (Zero Visual Collision with Text!) */}
+          <circle
+            cx="130"
+            cy="130"
+            r="49"
+            fill="url(#karmaCenterBg)"
+            stroke="rgba(245, 198, 72, 0.32)"
+            strokeWidth="1.2"
+          />
+        </svg>
+
+        {/* Centered Razor-Sharp Numeric Readout */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+          <div className="text-3xl sm:text-[34px] font-black font-mono tabular-nums tracking-tight bg-gradient-to-b from-white via-amber-100 to-amber-300 bg-clip-text text-transparent leading-none">
+            {formatNumber(pct)}%
+          </div>
+          <div className="mt-1 text-[10.5px] font-bold text-slate-300 tracking-wide">
+            {formatNumber(doneCount)} / {formatNumber(totalCount)}{' '}
+            {L('ସମ୍ପୂର୍ଣ୍ଣ', 'पूर्ण', 'Done')}
+          </div>
+        </div>
+      </div>
+
+      {/* Stage Status Pill + 3-Guna Concentric Ring Legend */}
+      <div className="mt-1 flex flex-col items-center gap-2">
+        <span
+          className={`px-3 py-0.5 rounded-full text-[11px] font-bold border ${
+            pct === 100 && totalCount > 0
+              ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+              : pct > 0
+                ? 'bg-amber-500/12 border-amber-400/30 text-amber-200'
+                : 'bg-white/[0.04] border-white/10 text-slate-300'
+          }`}
+        >
+          {stageLabel}
+        </span>
+
+        <div className="flex items-center justify-center gap-3 text-[10px] font-semibold text-slate-400">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-sky-400" />
+            {L('ସତ୍ତ୍ୱ', 'सत्त्व', 'Sattva')} {formatNumber(Math.round(sattvaPct))}%
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-amber-400" />
+            {L('ରଜଃ', 'रजः', 'Rajas')} {formatNumber(Math.round(rajasPct))}%
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-violet-400" />
+            {L('ତମଃ', 'तमः', 'Tamas')} {formatNumber(Math.round(tamasPct))}%
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};

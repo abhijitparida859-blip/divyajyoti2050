@@ -51,10 +51,17 @@ export interface BookChapter {
   }[];
   vedicParallel?: {
     verseText: string;
+    verseTextHi?: string;
+    verseTextEn?: string;
     source: string;
+    sourceHi?: string;
+    sourceEn?: string;
     meaningOr: string;
+    meaningHi?: string;
     meaningEn: string;
     philosophicalSynthesis: string;
+    philosophicalSynthesisHi?: string;
+    philosophicalSynthesisEn?: string;
   };
 }
 
@@ -130,10 +137,17 @@ export const COSMOLOGY_TEXTBOOK: BookChapter[] = [
     ],
     vedicParallel: {
       verseText: 'ନାସଦାସୀନ୍ନୋ ସଦାସୀତ୍ତଦାନୀଂ ନାସୀଦ୍ରଜୋ ନୋ ବ୍ୟୋମା ପରୋ ୟତ୍ । କିମାବରୀବଃ କୁହ କସ୍ୟ ଶର୍ମନ୍ନମ୍ଭଃ କିମାସୀଦ୍ଗହନଂ ଗଭୀରମ୍ ॥',
+      verseTextHi: 'नासदासीन्नो सदासीत्तदानीं नासीद्रजो नो व्योमा परो यत् । किमावरीवः कुह कस्य शर्मन्नम्भः किमासीद्गहनं गभीरम् ॥',
+      verseTextEn: 'Nāsad āsīn no sad āsīt tadānīṁ nāsīd rajo no vyomā paro yat | Kim āvarīvaḥ kuha kasya śarmann ambhaḥ kim āsīd gahanaṁ gabhīram ||',
       source: 'ଋଗ୍‌ବେଦ ୧୦.୧୨୯.୧ (ନାସଦୀୟ ସୂକ୍ତ - ନାସ୍ତିତ୍ୱ ଓ ସୃଷ୍ଟି ରହସ୍ୟ)',
+      sourceHi: 'ऋग्वेद 10.129.1 (नासदीय सूक्त - अस्तित्व एवं सृष्टि रहस्य)',
+      sourceEn: 'Rigveda 10.129.1 (Nasadiya Sukta - Hymn of Cosmic Creation)',
       meaningOr: 'ସେତେବେଳେ ନା ଅସତ୍ (ଅଭାବ) ଥିଲା, ନା ସତ୍ (ପଦାର୍ଥ) ଥିଲା; ନା ଆଲୋକ ଥିଲା, ନା ମହାକାଶ ଥିଲା। ସେହି ଅବ୍ୟକ୍ତ ଅବସ୍ଥାରେ ସବୁକିଛି ଅତି ଗଭୀର, ଅନନ୍ତ ଗୁପ୍ତ ତତ୍ତ୍ୱରେ ନିହିତ ଥିଲା।',
+      meaningHi: 'उस समय न असत् था और न सत् था; न अंतरिक्ष था और न उसके परे आकाश। तब क्या आच्छादित था, कहाँ और किसके आश्रय में? क्या वहाँ गहन और गंभीर जल (अव्यक्त ऊर्जा) था?',
       meaningEn: 'Then was not non-existence nor existence; there was no realm of air, no sky beyond it. What was concealed, and where, and in whose protection? Was there water, deep and unfathomable?',
-      philosophicalSynthesis: 'ଋଗ୍‌ବେଦର ନାସଦୀୟ ସୂକ୍ତ ବିଗ୍ ବ୍ୟାଙ୍ଗ୍ ପୂର୍ବର କ୍ୱାଣ୍ଟମ୍ ସିଙ୍ଗୁଲାରିଟିକୁ "ଅସତ୍ ମଧ୍ୟ ନୁହେଁ, ସତ୍ ମଧ୍ୟ ନୁହେଁ" ବୋଲି ବର୍ଣ୍ଣନା କରିଛି, ଯାହା ଆଧୁନିକ ପ୍ଲାଙ୍କ ଯୁଗର ଅବ୍ୟକ୍ତ ଶକ୍ତି ଅବସ୍ଥା ସହ ଆଶ୍ଚର୍ଯ୍ୟଜନକ ଭାବେ ମେଳ ଖାଏ।'
+      philosophicalSynthesis: 'ଋଗ୍‌ବେଦର ନାସଦୀୟ ସୂକ୍ତ ବିଗ୍ ବ୍ୟାଙ୍ଗ୍ ପୂର୍ବର କ୍ୱାଣ୍ଟମ୍ ସିଙ୍ଗୁଲାରିଟିକୁ "ଅସତ୍ ମଧ୍ୟ ନୁହେଁ, ସତ୍ ମଧ୍ୟ ନୁହେଁ" ବୋଲି ବର୍ଣ୍ଣନା କରିଛି, ଯାହା ଆଧୁନିକ ପ୍ଲାଙ୍କ ଯୁଗର ଅବ୍ୟକ୍ତ ଶକ୍ତି ଅବସ୍ଥା ସହ ଆଶ୍ଚର୍ଯ୍ୟଜନକ ଭାବେ ମେଳ ଖାଏ।',
+      philosophicalSynthesisHi: 'ऋग्वेद का नासदीय सूक्त बिग बैंग से पूर्व की क्वांटम सिंगुलैरिटी को "न असत्, न सत्" के रूप में वर्णित करता है, जो आधुनिक प्लैंक युग की अव्यक्त क्वांटम ऊर्जा अवस्था से अद्भुत रूप से मेल खाता है।',
+      philosophicalSynthesisEn: 'The Rigvedic Nasadiya Sukta describes the pre-Big Bang quantum singularity as "neither non-existence nor existence," closely paralleling the undifferentiated quantum vacuum state of the Planck epoch.'
     }
   },
   {
@@ -207,10 +221,17 @@ export const COSMOLOGY_TEXTBOOK: BookChapter[] = [
     ],
     vedicParallel: {
       verseText: 'ଆନୀଦବାତଂ ସ୍ୱଧୟା ତଦେକଂ ତସ୍ମାଦ୍ଧାନ୍ୟନ୍ନ ପରଃ କିଞ୍ଚନାସ ॥',
+      verseTextHi: 'आनीदवातं स्वधया तदेकं तस्माद्धान्यन्न परः किञ्चनास ॥',
+      verseTextEn: 'Ānīd avātaṁ svadhayā tad ekaṁ tasmād dhānyan na paraḥ kiṁcanāsa ||',
       source: 'ଋଗ୍‌ବେଦ ୧୦.୧୨୯.୨ (ନାସଦୀୟ ସୂକ୍ତ)',
+      sourceHi: 'ऋग्वेद 10.129.2 (नासदीय सूक्त)',
+      sourceEn: 'Rigveda 10.129.2 (Nasadiya Sukta)',
       meaningOr: 'ସେହି ଏକମାତ୍ର ତତ୍ତ୍ୱ ନିଜ ସ୍ୱଧା (ଆଭ୍ୟନ୍ତରୀଣ ଶକ୍ତି) ବଳରେ ବାୟୁ ବିନା ମଧ୍ୟ ଶ୍ୱାସ ଗ୍ରହଣ କରୁଥିଲା (କମ୍ପିତ ହେଉଥିଲା); ତାହା ବ୍ୟତୀତ ଆଉ କିଛି ନଥିଲା।',
+      meaningHi: 'वह एकमात्र तत्त्व अपनी स्वधा (आंतरिक शक्ति) से वायु के बिना भी स्पंदित हो रहा था; उसके अतिरिक्त अन्य कुछ भी नहीं था।',
       meaningEn: 'That One Thing, breathless, breathed by its own intrinsic impulse; other than that there was nothing whatsoever beyond.',
-      philosophicalSynthesis: 'ବିନା ବାୟୁରେ ନିଜ ଅନ୍ତର୍ନିହିତ ଶକ୍ତି ଦ୍ୱାରା ପ୍ରସାରିତ ହେବାର ଏହି ବର୍ଣ୍ଣନା ଇନ୍‌ଫ୍ଲାଟନ୍ ଫିଲ୍ଡ୍‌ର ଭ୍ୟାକ୍ୟୁମ୍ ଏନର୍ଜି (Vacuum Energy Density) ସହ ଅବିକଳ ସମାନ।'
+      philosophicalSynthesis: 'ବିନା ବାୟୁରେ ନିଜ ଅନ୍ତର୍ନିହିତ ଶକ୍ତି ଦ୍ୱାରା ପ୍ରସାରିତ ହେବାର ଏହି ବର୍ଣ୍ଣନା ଇନ୍‌ଫ୍ଲାଟନ୍ ଫିଲ୍ଡ୍‌ର ଭ୍ୟାକ୍ୟୁମ୍ ଏନର୍ଜି (Vacuum Energy Density) ସହ ଅବିକଳ ସମାନ।',
+      philosophicalSynthesisHi: 'बिना वायु के अपनी अंतर्निहित ऊर्जा से स्वतः प्रसारित होने का यह वैदिक वर्णन इन्फ्लेटन फील्ड की वैक्यूम ऊर्जा (Vacuum Energy Density) के समान है।',
+      philosophicalSynthesisEn: 'This Vedic description of self-driven expansion without external medium mirrors the intrinsic vacuum energy density of the scalar inflaton field.'
     }
   },
   {
@@ -272,10 +293,17 @@ export const COSMOLOGY_TEXTBOOK: BookChapter[] = [
     ],
     vedicParallel: {
       verseText: 'ତମ ଆସୀତ୍ତମସା ଗୂଳ୍ହମଗ୍ରେଽପ୍ରକେତଂ ସଲିଲଂ ସର୍ବମା ଇଦମ୍ ।',
+      verseTextHi: 'तम आसीत्तमसा गूळ्हमग्रेऽप्रकेतं सलिलं सर्वमा इदम् ।',
+      verseTextEn: 'Tama āsīt tamasā gūḷham agre ’praketaṁ salilaṁ sarvam ā idam |',
       source: 'ଋଗ୍‌ବେଦ ୧୦.୧୨୯.୩ (ନାସଦୀୟ ସୂକ୍ତ)',
+      sourceHi: 'ऋग्वेद 10.129.3 (नासदीय सूक्त)',
+      sourceEn: 'Rigveda 10.129.3 (Nasadiya Sukta)',
       meaningOr: 'ପ୍ରାରମ୍ଭରେ ସର୍ବତ୍ର ଅନ୍ଧକାର ଗୂଢ଼ ଭାବେ ଲୁକ୍କାୟିତ ଥିଲା, ଏବଂ ସମଗ୍ର ବ୍ରହ୍ମାଣ୍ଡ ଏକ ଅବିଭକ୍ତ ଅଥାହ ଜଳରାଶି (ପ୍ଲାଜ୍ମା ସାଗର) ସଦୃଶ ଥିଲା।',
+      meaningHi: 'प्रारंभ में अंधकार से आच्छादित गहन अंधकार था, और यह संपूर्ण ब्रह्मांड बिना किसी चिह्न के एक अविभाजित तरल महासागर (सलिल) के समान था।',
       meaningEn: 'Darkness there was at first, by darkness hidden; without distinguishing marks, this all was water.',
-      philosophicalSynthesis: 'ବିଗ୍ ବ୍ୟାଙ୍ଗ୍‌ର ପ୍ରାରମ୍ଭିକ କ୍ୱାର୍କ-ଗ୍ଲୁଅନ୍ ପ୍ଲାଜ୍ମା ଅବସ୍ଥା ଏକ ଅତି ତରଳ ଦ୍ରବ୍ୟ (Superfluid with near zero viscosity) ପରି ପ୍ରବାହିତ ହେଉଥିଲା, ଯାହାକୁ ଋଗ୍‌ବେଦ "ସଲିଲମ୍" (ଶକ୍ତିର ସାଗର) ବୋଲି ବର୍ଣ୍ଣନା କରିଛି।'
+      philosophicalSynthesis: 'ବିଗ୍ ବ୍ୟାଙ୍ଗ୍‌ର ପ୍ରାରମ୍ଭିକ କ୍ୱାର୍କ-ଗ୍ଲୁଅନ୍ ପ୍ଲାଜ୍ମା ଅବସ୍ଥା ଏକ ଅତି ତରଳ ଦ୍ରବ୍ୟ (Superfluid with near zero viscosity) ପରି ପ୍ରବାହିତ ହେଉଥିଲା, ଯାହାକୁ ଋଗ୍‌ବେଦ "ସଲିଲମ୍" (ଶକ୍ତିର ସାଗର) ବୋଲି ବର୍ଣ୍ଣନା କରିଛି।',
+      philosophicalSynthesisHi: 'बिग बैंग का प्रारंभिक क्वार्क-ग्लूऑन प्लाज्मा एक अति-तरल द्रव (Superfluid) की तरह प्रवाहित होता था, जिसे ऋग्वेद में "सलिलम्" (आद्य ऊर्जा महासागर) कहा गया है।',
+      philosophicalSynthesisEn: 'The primordial Quark-Gluon Plasma behaved as a nearly frictionless relativistic superfluid liquid, poetically envisioned in the Rigveda as "Salilam" (the undifferentiated cosmic ocean).'
     }
   },
   {
@@ -337,10 +365,17 @@ export const COSMOLOGY_TEXTBOOK: BookChapter[] = [
     ],
     vedicParallel: {
       verseText: 'ତୁଚ୍ଛେନାଭ୍ୱପିହିତଂ ୟଦାସୀତ୍ ତପସସ୍ତନ୍ମହିନା ଜାୟତୈକମ୍ ॥',
+      verseTextHi: 'तुच्छेनाभ्वपिहितं यदासीत् तपसस्तन्महिना जायतैकम् ॥',
+      verseTextEn: 'Tucchenābhv apihitaṁ yad āsīt tapasas tan mahinā jāyataikam ||',
       source: 'ଋଗ୍‌ବେଦ ୧୦.୧୨୯.୩ (ନାସଦୀୟ ସୂକ୍ତ)',
+      sourceHi: 'ऋग्वेद 10.129.3 (नासदीय सूक्त)',
+      sourceEn: 'Rigveda 10.129.3 (Nasadiya Sukta)',
       meaningOr: 'ଯାହା ଶୂନ୍ୟତା ଦ୍ୱାରା ଆବୃତ ଥିଲା, ତାହା ଉଚ୍ଚ ତାପ (ତପସ - Primordial Heat) ର ପ୍ରଭାବରେ ସେହି ଏକମାତ୍ର ଶକ୍ତି ରୂପେ ବିକଶିତ ହେଲା।',
+      meaningHi: 'जो शून्यता से आच्छादित था, वह प्रचंड आद्य ताप (तपस्) की महिमा से उस एकमात्र परम सत्ता के रूप में प्रकट हुआ।',
       meaningEn: 'That which had been covered by the void, that One came to exist through the supreme power of fervent primal heat (Tapas).',
-      philosophicalSynthesis: 'ଋଗ୍‌ବେଦରେ "ତପସ" (ପ୍ରଚଣ୍ଡ ତାପ) ରୁ ପଦାର୍ଥ ଓ ମୌଳିକ ତତ୍ତ୍ୱ ନିର୍ମାଣର ଉଲ୍ଲେଖ ନ୍ୟୁକ୍ଲିଓସିନ୍ଥେସିସ୍‌ର ୧ ବିଲିୟନ କେଲ୍‌ଭିନ୍ ତାପମାତ୍ରା ସହିତ ସମାନ।'
+      philosophicalSynthesis: 'ଋଗ୍‌ବେଦରେ "ତପସ" (ପ୍ରଚଣ୍ଡ ତାପ) ରୁ ପଦାର୍ଥ ଓ ମୌଳିକ ତତ୍ତ୍ୱ ନିର୍ମାଣର ଉଲ୍ଲେଖ ନ୍ୟୁକ୍ଲିଓସିନ୍ଥେସିସ୍‌ର ୧ ବିଲିୟନ କେଲ୍‌ଭିନ୍ ତାପମାତ୍ରା ସହିତ ସମାନ।',
+      philosophicalSynthesisHi: 'ऋग्वेद में "तपस्" (प्रचंड आद्य ताप) से पदार्थ और मूल तत्त्वों की उत्पत्ति का उल्लेख बिग बैंग न्यूक्लियोसिंथेसिस के 1 बिलियन केल्विन ताप से सीधा साम्य रखता है।',
+      philosophicalSynthesisEn: 'The Rigvedic emergence of matter from "Tapas" (intense primordial heat) directly parallels Big Bang Nucleosynthesis forging atomic nuclei at ~1 billion Kelvin.'
     }
   },
   {
@@ -414,10 +449,17 @@ export const COSMOLOGY_TEXTBOOK: BookChapter[] = [
     ],
     vedicParallel: {
       verseText: 'କାମସ୍ତଦଗ୍ରେ ସମବର୍ତ୍ତତାଧି ମନସୋ ରେତଃ ପ୍ରଥମଂ ୟଦାସୀତ୍ । ସତୋ ବନ୍ଧୁମସତି ନିରବିନ୍ଦନ୍ ହୃଦି ପ୍ରତୀଷ୍ୟା କବୟୋ ମନୀଷା ॥',
+      verseTextHi: 'कामस्तदग्रे समवर्तताधि मनसो रेतः प्रथमं यदासीत् । सतो बन्धुमसति निरविन्दन् हृदि प्रतीष्या कवयो मनीषा ॥',
+      verseTextEn: 'Kāmas tad agre samavartatādhi manaso retaḥ prathamaṁ yad āsīt | Sato bandhum asati niravindan hṛdi pratīṣyā kavayo manīṣā ||',
       source: 'ଋଗ୍‌ବେଦ ୧୦.୧୨୯.୪ (ନାସଦୀୟ ସୂକ୍ତ)',
+      sourceHi: 'ऋग्वेद 10.129.4 (नासदीय सूक्त)',
+      sourceEn: 'Rigveda 10.129.4 (Nasadiya Sukta)',
       meaningOr: 'ସୃଷ୍ଟିର ଆରମ୍ଭରେ କାମନା (ପ୍ରସାରଣ ଓ ମିଳନର ଇଚ୍ଛାଶକ୍ତି) ଜାଗ୍ରତ ହେଲା, ଯାହା ଚେତନାର ପ୍ରଥମ ବୀଜ ଥିଲା। ମନୀଷୀମାନେ ନିଜ ହୃଦୟରେ ଧ୍ୟାନ କରି ଅସତ୍‌ରୁ ସତ୍‌ର ସମ୍ପର୍କ ଆବିଷ୍କାର କଲେ।',
+      meaningHi: 'सृष्टि के प्रारंभ में सर्वप्रथम कामना (सृजन एवं आकर्षण की आद्य शक्ति) उत्पन्न हुई, जो चेतना का प्रथम बीज थी। मनीषी ऋषियों ने अपने हृदय में ध्यान द्वारा असत् में सत् के सूत्र को जाना।',
       meaningEn: 'Desire descended upon it in the beginning; that was the primal seed of mind. Sages seeking in their hearts with wisdom found the bond of being in non-being.',
-      philosophicalSynthesis: 'ଅଣୁ-ପରମାଣୁ ମାନଙ୍କର ପରସ୍ପର ଆକର୍ଷଣ ଏବଂ ଆଲୋକ ମୁକ୍ତିକୁ ବେଦରେ "କାମ" ବା ଆଦ୍ୟ ସୃଷ୍ଟିର ଆକର୍ଷଣ ଶକ୍ତି ବୋଲି ବୁଝାଯାଇଛି।'
+      philosophicalSynthesis: 'ଅଣୁ-ପରମାଣୁ ମାନଙ୍କର ପରସ୍ପର ଆକର୍ଷଣ ଏବଂ ଆଲୋକ ମୁକ୍ତିକୁ ବେଦରେ "କାମ" ବା ଆଦ୍ୟ ସୃଷ୍ଟିର ଆକର୍ଷଣ ଶକ୍ତି ବୋଲି ବୁଝାଯାଇଛି।',
+      philosophicalSynthesisHi: 'इलेक्ट्रॉन और नाभिक के पारस्परिक विद्युत-चुंबकीय आकर्षण तथा प्रथम प्रकाश (CMBR) की मुक्ति को वैदिक दर्शन में आद्य आकर्षण शक्ति के रूप में देखा गया है।',
+      philosophicalSynthesisEn: 'The electromagnetic binding of electrons to nuclei during Recombination and the decoupling of the first cosmic light mirror the primal attractive impulse described in the hymn.'
     }
   },
   {
@@ -665,10 +707,17 @@ export const COSMOLOGY_TEXTBOOK: BookChapter[] = [
     ],
     vedicParallel: {
       verseText: 'ସୂର୍ଯ୍ୟାଚନ୍ଦ୍ରମସୌ ଧାତା ୟଥାପୂର୍ବମକଳ୍ପୟତ୍ । ଦିବଂ ଚ ପୃଥିବୀଂ ଚାନ୍ତରିକ୍ଷମଥୋ ସ୍ୱଃ ॥',
+      verseTextHi: 'सूर्याचन्द्रमसौ धाता यथापूर्वमकल्पयत् । दिवं च पृथिवीं चान्तरिक्षमथो स्वः ॥',
+      verseTextEn: 'Sūryācandramasau dhātā yathāpūrvam akalpayat | Divaṁ ca pṛthivīṁ cāntarikṣam atho svaḥ ||',
       source: 'ଋଗ୍‌ବେଦ ୧୦.୧୯୦.୩ (ଋତଂ ଚ ସତ୍ୟଂ ଚାଭୀଦ୍ଧାତ୍ସୂକ୍ତ)',
+      sourceHi: 'ऋग्वेद 10.190.3 (अघमर्षण सूक्त - ऋत एवं सत्य)',
+      sourceEn: 'Rigveda 10.190.3 (Aghamarsana Sukta - Cosmic Order)',
       meaningOr: 'ପରମ ସ୍ରଷ୍ଟା ସୂର୍ଯ୍ୟ, ଚନ୍ଦ୍ର, ସ୍ୱର୍ଗ, ପୃଥିବୀ ଏବଂ ମହାକାଶକୁ ଠିକ୍ ସେହିପରି ପୁନଃ ନିର୍ମାଣ କଲେ ଯେପରି ସେ ପୂର୍ବ କଳ୍ପରେ (ପୂର୍ବ ବ୍ରହ୍ମାଣ୍ଡରେ) ନିର୍ମାଣ କରିଥିଲେ।',
+      meaningHi: 'परम विधाता ने सूर्य, चंद्रमा, द्युलोक, पृथ्वी और अंतरिक्ष को ठीक उसी प्रकार पुनः निर्मित किया, जैसे उन्होंने पूर्व कल्प (पिछले ब्रह्मांडीय चक्र) में रचा था।',
       meaningEn: 'The Creator fashioned the sun and the moon, the heavens, the earth, and the intermediate realm of light, exactly as He had fashioned them in the previous cosmic cycle (Kalpa).',
-      philosophicalSynthesis: 'ଋଗ୍‌ବେଦର "ୟଥାପୂର୍ବମକଳ୍ପୟତ୍" (ପୂର୍ବ କଳ୍ପ ପରି ପୁନଃ ନିର୍ମାଣ) ବାକ୍ୟାଂଶ ସ୍ପଷ୍ଟ ଭାବେ ପ୍ରମାଣ କରେ ଯେ ବିଗ୍ ବ୍ୟାଙ୍ଗ୍ ଏକ ନିରନ୍ତର ଚକ୍ରୀୟ ପ୍ରକ୍ରିୟା, ଯାହା ଆଧୁନିକ ଚକ୍ରୀୟ ବ୍ରହ୍ମାଣ୍ଡ ବିଜ୍ଞାନ (Cyclic Universe) ସହ ସମ୍ପୂର୍ଣ୍ଣ ସୁସଙ୍ଗତ।'
+      philosophicalSynthesis: 'ଋଗ୍‌ବେଦର "ୟଥାପୂର୍ବମକଳ୍ପୟତ୍" (ପୂର୍ବ କଳ୍ପ ପରି ପୁନଃ ନିର୍ମାଣ) ବାକ୍ୟାଂଶ ସ୍ପଷ୍ଟ ଭାବେ ପ୍ରମାଣ କରେ ଯେ ବିଗ୍ ବ୍ୟାଙ୍ଗ୍ ଏକ ନିରନ୍ତର ଚକ୍ରୀୟ ପ୍ରକ୍ରିୟା, ଯାହା ଆଧୁନିକ ଚକ୍ରୀୟ ବ୍ରହ୍ମାଣ୍ଡ ବିଜ୍ଞାନ (Cyclic Universe) ସହ ସମ୍ପୂର୍ଣ୍ଣ ସୁସଙ୍ଗତ।',
+      philosophicalSynthesisHi: 'ऋग्वेद का "यथापूर्वमकल्पयत्" (पूर्व कल्प के समान पुनः सृजन) स्पष्ट करता है कि ब्रह्मांड की उत्पत्ति और प्रलय एक चक्रीय प्रक्रिया है, जो आधुनिक चक्रीय ब्रह्मांड विज्ञान (Cyclic Cosmology) के अनुरूप है।',
+      philosophicalSynthesisEn: 'The Rigvedic phrase "Yathā-pūrvam akalpayat" (fashioned as in previous cycles) articulates a cyclic universe undergoing repeated epochs of expansion and renewal.'
     }
   }
 ];

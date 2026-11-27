@@ -1,0 +1,397 @@
+rules_version = '2';
+
+// =============================================================================
+// DivyaJyoti Kalia Panjika — Cloud Firestore Security Rules (Prototype)
+// =============================================================================
+//
+// Assumed Data Model
+// =============================================================================
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID)
+// Access: Owner-only get, create, update, delete (delete allowed for Google Play
+//         Account Deletion compliance). Collection `list` is strictly denied to
+//         prevent PII enumeration.
+// Fields (strictly enforced via hasOnly — no tier/role/credits/admin fields):
+//   - displayName: string (required, 0..100 chars) - User display name
+//   - email: string | null (optional, <= 160 chars, valid email if non-empty) - PII
+//   - phone: string | null (optional, <= 32 chars) - PII
+//   - language: string (required, enum: 'or' | 'hi' | 'en') - UI language
+//   - referralCode: string (required, 1..24 chars, immutable after create) - User's invite code
+//   - referredBy: string | null (optional, <= 24 chars, immutable once set to non-empty,
+//                 cannot equal referralCode) - Inviter's referral code
+//   - acharyaBranding: map | null (optional, strict 6-key schema) - Branding preferences only;
+//                      entitlement to export Acharya-branded output is enforced via entitlements/{uid}
+//       - enabled: bool (required when map present)
+//       - studioName: string | null (optional, <= 120 chars)
+//       - astrologerName: string | null (optional, <= 100 chars)
+//       - phone: string | null (optional, <= 40 chars)
+//       - address: string | null (optional, <= 200 chars)
+//       - tagline: string | null (optional, <= 140 chars)
+//   - createdAt: timestamp (required, recent on create, immutable on update)
+//   - updatedAt: timestamp (required, recent on create and update)
+//
+// Collection: entitlements
+// Document ID: {uid} (Firebase Auth UID)
+// Access: Owner-only `get`. Collection `list` and ALL client writes are DENIED.
+//         Written exclusively by trusted Cloud Functions / Firebase Admin SDK
+//         after Google Play Billing or Razorpay/Stripe webhook verification.
+// Server-managed fields (reference only):
+//   - tier: string ('free' | 'pro' | 'acharya')
+//   - expiresAt: timestamp | null
+//   - lifetime: bool
+//   - pdfCredits: int
+//   - unlockedProfileKeys: list<string>
+//   - referralCount: int
+//   - updatedAt: timestamp
+//
+// Subcollection: users/{uid}/kundalis
+// Document ID: {profileId} (1..64 chars, must equal data.id)
+// Access: Owner-only read (get + list), create, update, delete.
+//         Create requires parent users/{uid} to exist (existsAfter supports
+//         atomic batch creation); update requires parent users/{uid} to exist.
+//         Read/delete remain owner-accessible so account-deletion cleanup works
+//         regardless of deletion order.
+// Tier Quota Note:
+//         Firestore Security Rules cannot execute subcollection count() queries.
+//         Enforce tier-based profile creation caps server-side (via Cloud Function
+//         callable or onDocumentCreated trigger checking entitlements/{uid}.tier)
+//         in addition to client UX gating.
+// Fields (strictly enforced via hasOnly):
+//   - id: string (required, 1..64 chars, must match {profileId}, immutable)
+//   - nativeName: string (required, 1..80 chars)
+//   - dob: string (required, 10 chars, YYYY-MM-DD regex)
+//   - tob: string (required, 5 chars, HH:MM 24-hour regex)
+//   - gender: string (required, enum: 'male' | 'female' | 'other')
+//   - locId: string (required, 1..80 chars)
+//   - locName: string (required, 1..120 chars)
+//   - lat: int | float (required, -90..90)
+//   - lon: int | float (required, -180..180)
+//   - tz: int | float (required, -12..14)
+//   - relation: string | null (optional, <= 40 chars)
+//   - notes: string | null (optional, <= 500 chars)
+//   - createdAt: timestamp (required, recent on create, immutable on update)
+//   - updatedAt: timestamp (required, recent on create and update)
+//
+// Subcollection: users/{uid}/orders
+// Document ID: {orderId}
+// Access: Owner-only read (get + list). ALL client writes are strictly DENIED.
+//         Written exclusively by backend billing verification webhooks.
+//
+// Collection: referrals
+// Document ID: {code} (1..24 chars)
+// Access: Authenticated single-document `get` only. Collection `list` and ALL
+//         client writes are strictly DENIED to prevent scraping or tampering.
+// PII Boundary (CRITICAL):
+//         Documents in referrals/{code} MUST contain ONLY non-PII validation
+//         metadata (e.g., active flag, reward metadata). NEVER store referrer
+//         email, phone, address, or sensitive PII here.
+//
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    // Check if the request is from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the target resource UID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Enforce strict schema: document contains ONLY the whitelisted fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Enforce required fields exist after the write completes
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Ensure specified immutable fields were not modified, added, or deleted
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Strict numeric type check (matches CEL int or float; rejects strings/bools)
+    function isNumber(val) {
+      return val is int || val is float;
+    }
+
+    // Strict bounded string check
+    function isValidString(val, minLen, maxLen) {
+      return val is string &&
+             val.size() >= minLen &&
+             val.size() <= maxLen;
+    }
+
+    // Optional bounded string field inside a map (omitted, null, or bounded string)
+    function isValidOptionalMapString(mapData, field, maxLen) {
+      return !(field in mapData) ||
+             mapData[field] == null ||
+             (mapData[field] is string && mapData[field].size() <= maxLen);
+    }
+
+    // Validate email format and maximum length
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 160 &&
+             email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    // Validate optional email field (omitted, null, empty string, or valid email <= 160)
+    function isValidOptionalEmail(data) {
+      return !('email' in data) ||
+             data.email == null ||
+             (data.email is string &&
+              (data.email.size() == 0 || isValidEmail(data.email)));
+    }
+
+    // Validate YYYY-MM-DD birth date string (format + 01-12 month + 01-31 day bounds;
+    // exact calendar/leap-year validity is enforced by application logic)
+    function isValidDobString(dob) {
+      return dob is string &&
+             dob.size() == 10 &&
+             dob.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    // Validate 24-hour HH:MM birth time string (00:00..23:59)
+    function isValidTobString(tob) {
+      return tob is string &&
+             tob.size() == 5 &&
+             tob.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    // Validate timestamp is close to server request.time (+/- 5 minutes).
+    // Supports both serverTimestamp() (exact match) and modest client clock skew
+    // while blocking distant past/future timestamp manipulation.
+    function isRecentTimestamp(ts) {
+      return ts is timestamp &&
+             ts >= request.time - duration.value(5, 'm') &&
+             ts <= request.time + duration.value(5, 'm');
+    }
+
+    // Validate referral code document ID length
+    function isValidReferralCodeId(code) {
+      return code is string && code.size() >= 1 && code.size() <= 24;
+    }
+
+    // Check parent user profile existence to prevent orphaned subcollection writes
+    function parentUserExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    // Check parent user profile exists now or is created in the same atomic batch
+    function parentUserExistsAfter(uid) {
+      return existsAfter(/databases/$(database)/documents/users/$(uid));
+    }
+
+    // =========================================================================
+    // Domain Validators (Mandatory: called in BOTH create and update rules)
+    // =========================================================================
+
+    // Validate optional referredBy field and block trivial self-referral
+    function isValidReferredBy(data) {
+      return !('referredBy' in data) ||
+             data.referredBy == null ||
+             (data.referredBy is string &&
+              data.referredBy.size() <= 24 &&
+              (data.referredBy.size() == 0 || data.referredBy != data.referralCode));
+    }
+
+    // Enforce that referredBy cannot be altered, cleared, or removed once set
+    function isReferredByImmutableOnceSet() {
+      let hadRef = ('referredBy' in resource.data) &&
+                   resource.data.referredBy is string &&
+                   resource.data.referredBy.size() > 0;
+      return !hadRef ||
+             (('referredBy' in request.resource.data) &&
+              request.resource.data.referredBy == resource.data.referredBy);
+    }
+
+    // Validate nested acharyaBranding map with strict allowed keys and size limits
+    function isValidAcharyaBranding(branding) {
+      return branding is map &&
+             branding.keys().hasOnly([
+               'enabled',
+               'studioName',
+               'astrologerName',
+               'phone',
+               'address',
+               'tagline'
+             ]) &&
+             ('enabled' in branding) && branding.enabled is bool &&
+             isValidOptionalMapString(branding, 'studioName', 120) &&
+             isValidOptionalMapString(branding, 'astrologerName', 100) &&
+             isValidOptionalMapString(branding, 'phone', 40) &&
+             isValidOptionalMapString(branding, 'address', 200) &&
+             isValidOptionalMapString(branding, 'tagline', 140);
+    }
+
+    // Full domain validator for users/{uid}.
+    // Explicitly rejects any privileged or billing fields (tier, isPro, isAcharya,
+    // credits, role, admin, etc.) via hasOnlyAllowedFields.
+    function isValidUser(data) {
+      return hasOnlyAllowedFields([
+               'displayName',
+               'email',
+               'phone',
+               'language',
+               'referralCode',
+               'referredBy',
+               'acharyaBranding',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'displayName',
+               'language',
+               'referralCode',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             isValidString(data.displayName, 0, 100) &&
+             isValidOptionalEmail(data) &&
+             isValidOptionalMapString(data, 'phone', 32) &&
+             data.language is string &&
+             data.language in ['or', 'hi', 'en'] &&
+             isValidString(data.referralCode, 1, 24) &&
+             isValidReferredBy(data) &&
+             (!('acharyaBranding' in data) ||
+              data.acharyaBranding == null ||
+              isValidAcharyaBranding(data.acharyaBranding)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // Full domain validator for users/{uid}/kundalis/{profileId}
+    function isValidKundali(data, profileId) {
+      return hasOnlyAllowedFields([
+               'id',
+               'nativeName',
+               'dob',
+               'tob',
+               'gender',
+               'locId',
+               'locName',
+               'lat',
+               'lon',
+               'tz',
+               'relation',
+               'notes',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'id',
+               'nativeName',
+               'dob',
+               'tob',
+               'gender',
+               'locId',
+               'locName',
+               'lat',
+               'lon',
+               'tz',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             isValidString(data.id, 1, 64) &&
+             data.id == profileId &&
+             isValidString(data.nativeName, 1, 80) &&
+             isValidDobString(data.dob) &&
+             isValidTobString(data.tob) &&
+             data.gender is string &&
+             data.gender in ['male', 'female', 'other'] &&
+             isValidString(data.locId, 1, 80) &&
+             isValidString(data.locName, 1, 120) &&
+             isNumber(data.lat) && data.lat >= -90 && data.lat <= 90 &&
+             isNumber(data.lon) && data.lon >= -180 && data.lon <= 180 &&
+             isNumber(data.tz) && data.tz >= -12 && data.tz <= 14 &&
+             isValidOptionalMapString(data, 'relation', 40) &&
+             isValidOptionalMapString(data, 'notes', 500) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // 1. User Profiles (PII-protected, owner-only, no billing/role fields allowed)
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      allow create: if isOwner(uid) &&
+                       isValidUser(request.resource.data) &&
+                       isRecentTimestamp(request.resource.data.createdAt) &&
+                       isRecentTimestamp(request.resource.data.updatedAt);
+
+      allow update: if isOwner(uid) &&
+                       isValidUser(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['createdAt', 'referralCode']) &&
+                       isReferredByImmutableOnceSet() &&
+                       isRecentTimestamp(request.resource.data.updatedAt);
+
+      // Owner deletion enabled for Google Play Account Deletion policy compliance
+      allow delete: if isOwner(uid);
+
+      // 3. Family / Client Kundali Vault (owner-only CRUD with strict schema validation)
+      // Note: Tier-based profile count caps cannot be evaluated via count() in
+      // Firestore Security Rules; enforce authoritative caps via Cloud Functions
+      // (callable creation or onDocumentCreated trigger checking entitlements/{uid}.tier).
+      match /kundalis/{profileId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid) &&
+                         parentUserExistsAfter(uid) &&
+                         isValidKundali(request.resource.data, profileId) &&
+                         isRecentTimestamp(request.resource.data.createdAt) &&
+                         isRecentTimestamp(request.resource.data.updatedAt);
+
+        allow update: if isOwner(uid) &&
+                         parentUserExists(uid) &&
+                         isValidKundali(request.resource.data, profileId) &&
+                         areImmutableFieldsUnchanged(['id', 'createdAt']) &&
+                         isRecentTimestamp(request.resource.data.updatedAt);
+
+        allow delete: if isOwner(uid);
+      }
+
+      // 4. Verified Purchase Ledger (owner-only read; server-only writes via webhooks)
+      match /orders/{orderId} {
+        allow read: if isOwner(uid);
+        allow create, update, delete: if false;
+      }
+    }
+
+    // 2. Server-Verified Billing Entitlements (owner get only; NO list, NO client writes)
+    match /entitlements/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // 5. Referral Code Lookup (authenticated single-doc get only; NO list, NO client writes)
+    // IMPORTANT: Store ONLY non-PII validation metadata in these documents.
+    match /referrals/{code} {
+      allow get: if isAuthenticated() && isValidReferralCodeId(code);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // 6. Default Deny-All Fallback (blocks all undocumented collections/paths)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

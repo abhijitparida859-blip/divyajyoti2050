@@ -11,9 +11,11 @@ export interface VargaSignResult {
  */
 export function calculateVargaSign(longitude: number, varga: VargaType): VargaSignResult {
   const normLong = ((longitude % 360) + 360) % 360;
-  const signIndex = Math.floor(normLong / 30); // 0 to 11
+  const signIndex = Math.floor(normLong / 30) % 12; // 0 to 11
   const degreeInSign = normLong % 30; // 0 to 30
   const isOddSign = signIndex % 2 === 0; // 0-indexed: 0=Mesha (Odd), 1=Vrishabha (Even)
+  // Exact IEEE-754 safe division index in [0, N-1]
+  const divPart = (n: number) => Math.min(n - 1, Math.floor((degreeInSign * n) / 30));
 
   let resultSignIndex = signIndex;
 
@@ -35,27 +37,27 @@ export function calculateVargaSign(longitude: number, varga: VargaType): VargaSi
     }
 
     case 'D3': { // Drekkana (10 deg each)
-      const part = Math.floor(degreeInSign / 10);
+      const part = divPart(3);
       const offset = part === 0 ? 0 : part === 1 ? 4 : 8;
       resultSignIndex = (signIndex + offset) % 12;
       break;
     }
 
     case 'D4': { // Chaturthamsha (7 deg 30 min each)
-      const part = Math.floor(degreeInSign / 7.5);
+      const part = divPart(4);
       resultSignIndex = (signIndex + part * 3) % 12;
       break;
     }
 
     case 'D7': { // Saptamsha (30/7 deg each)
-      const part = Math.floor(degreeInSign / (30 / 7));
+      const part = divPart(7);
       const startSign = isOddSign ? signIndex : (signIndex + 6) % 12;
       resultSignIndex = (startSign + part) % 12;
       break;
     }
 
     case 'D9': { // Navamsha (3 deg 20 min each)
-      const part = Math.floor(degreeInSign / (30 / 9));
+      const part = divPart(9);
       let startingSign = 0;
       if ([0, 4, 8].includes(signIndex)) startingSign = 0; // Fire -> Mesha
       else if ([1, 5, 9].includes(signIndex)) startingSign = 9; // Earth -> Makara
@@ -66,20 +68,20 @@ export function calculateVargaSign(longitude: number, varga: VargaType): VargaSi
     }
 
     case 'D10': { // Dashamsha (3 deg each)
-      const part = Math.floor(degreeInSign / 3);
+      const part = divPart(10);
       const startSign = isOddSign ? signIndex : (signIndex + 8) % 12;
       resultSignIndex = (startSign + part) % 12;
       break;
     }
 
     case 'D12': { // Dwadashamsha (2 deg 30 min each)
-      const part = Math.floor(degreeInSign / 2.5);
+      const part = divPart(12);
       resultSignIndex = (signIndex + part) % 12;
       break;
     }
 
     case 'D16': { // Shodashamsha (1 deg 52.5 min each)
-      const part = Math.floor(degreeInSign / (30 / 16));
+      const part = divPart(16);
       const modality = signIndex % 3; // 0=Movable, 1=Fixed, 2=Dual
       const startSign = modality === 0 ? 0 : modality === 1 ? 4 : 8;
       resultSignIndex = (startSign + part) % 12;
@@ -87,7 +89,7 @@ export function calculateVargaSign(longitude: number, varga: VargaType): VargaSi
     }
 
     case 'D20': { // Vimshamsha (1 deg 30 min each)
-      const part = Math.floor(degreeInSign / 1.5);
+      const part = divPart(20);
       const modality = signIndex % 3;
       const startSign = modality === 0 ? 0 : modality === 1 ? 8 : 4;
       resultSignIndex = (startSign + part) % 12;
@@ -95,14 +97,14 @@ export function calculateVargaSign(longitude: number, varga: VargaType): VargaSi
     }
 
     case 'D24': { // Chaturvimshamsha / Siddhamsa (1 deg 15 min each)
-      const part = Math.floor(degreeInSign / 1.25);
+      const part = divPart(24);
       const startSign = isOddSign ? 4 : 3;
       resultSignIndex = (startSign + part) % 12;
       break;
     }
 
     case 'D27': { // Saptavimshamsha / Bhamsha (30/27 deg each)
-      const part = Math.floor(degreeInSign / (30 / 27));
+      const part = divPart(27);
       const element = signIndex % 4; // 0=Fire, 1=Earth, 2=Air, 3=Water
       const startSign = element === 0 ? 0 : element === 1 ? 3 : element === 2 ? 6 : 9;
       resultSignIndex = (startSign + part) % 12;
@@ -127,14 +129,14 @@ export function calculateVargaSign(longitude: number, varga: VargaType): VargaSi
     }
 
     case 'D40': { // Khavedamsha (45 min = 0.75 deg each)
-      const part = Math.floor(degreeInSign / 0.75);
+      const part = divPart(40);
       const startSign = isOddSign ? 0 : 6;
       resultSignIndex = (startSign + part) % 12;
       break;
     }
 
     case 'D45': { // Akshavedamsha (40 min = 2/3 deg each)
-      const part = Math.floor(degreeInSign / (2 / 3));
+      const part = divPart(45);
       const modality = signIndex % 3;
       const startSign = modality === 0 ? 0 : modality === 1 ? 4 : 8;
       resultSignIndex = (startSign + part) % 12;
@@ -142,7 +144,7 @@ export function calculateVargaSign(longitude: number, varga: VargaType): VargaSi
     }
 
     case 'D60': { // Shashtiamsha (30 min = 0.5 deg each)
-      const part = Math.floor(degreeInSign / 0.5);
+      const part = divPart(60);
       resultSignIndex = (signIndex + part) % 12;
       break;
     }

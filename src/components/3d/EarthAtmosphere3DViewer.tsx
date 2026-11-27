@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { loadRealPlanetTexture, loadEarthCloudsTexture } from './planetTextures';
+import { useI18n } from '../../localization/i18n';
 import { RotateCw, Compass, Eye, Sparkles, Layers, Rocket } from 'lucide-react';
 
 interface EarthAtmosphere3DViewerProps {
@@ -14,15 +15,33 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
   selectedLayerId = 'troposphere',
   onSelectMilestone
 }) => {
+  const { language, formatNumber } = useI18n();
+  const tr = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
+
   const mountRef = useRef<HTMLDivElement>(null);
   const [autoRotate, setAutoRotate] = useState(true);
   const [cameraMode, setCameraMode] = useState<'global' | 'vehicle'>('global');
   const [showShells, setShowShells] = useState(true);
   const [showAuroras, setShowAuroras] = useState(true);
 
-  // References for live updates
+  // References for live updates without WebGL scene rebuild
   const sceneRef = useRef<{
     vehicleGroup?: THREE.Group;
+    shellsGroup?: THREE.Group;
+    aurorasGroup?: THREE.Group;
+    tropoMat?: THREE.MeshBasicMaterial;
+    stratoMat?: THREE.MeshBasicMaterial;
+    mesoMat?: THREE.MeshBasicMaterial;
+    thermoMat?: THREE.MeshBasicMaterial;
+    vehicleMeshes?: {
+      ground: THREE.Object3D;
+      jet: THREE.Object3D;
+      balloon: THREE.Object3D;
+      meteor: THREE.Object3D;
+      rocket: THREE.Object3D;
+      iss: THREE.Object3D;
+    };
     cloudsMesh?: THREE.Mesh;
     earthMesh?: THREE.Mesh;
     beaconLine?: THREE.Line;
@@ -32,6 +51,21 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
 
   const currentAltRef = useRef(currentAltKm);
   currentAltRef.current = currentAltKm;
+
+  const selectedLayerRef = useRef(selectedLayerId);
+  selectedLayerRef.current = selectedLayerId;
+
+  const autoRotateRef = useRef(autoRotate);
+  autoRotateRef.current = autoRotate;
+
+  const cameraModeRef = useRef(cameraMode);
+  cameraModeRef.current = cameraMode;
+
+  const showShellsRef = useRef(showShells);
+  showShellsRef.current = showShells;
+
+  const showAurorasRef = useRef(showAuroras);
+  showAurorasRef.current = showAuroras;
 
   useEffect(() => {
     const container = mountRef.current;
@@ -109,159 +143,165 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
       return 1.0 + Math.min(0.7, Math.pow(safeAlt / 600, 0.45) * 0.7);
     };
 
-    if (showShells) {
-      // Troposphere (0-12 km, Cyan Glow)
-      const tropoGeo = new THREE.SphereGeometry(getScaledRadius(12), 48, 48);
-      const tropoMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: selectedLayerId === 'troposphere' ? 0.28 : 0.08,
-        side: THREE.BackSide
-      });
-      globeGroup.add(new THREE.Mesh(tropoGeo, tropoMat));
+    // 3. Concentric Atmospheric Layer Shells (Always constructed; toggled cleanly via refs)
+    const shellsGroup = new THREE.Group();
 
-      // Stratosphere & Ozone Shield (12-50 km, Deep Blue)
-      const stratoGeo = new THREE.SphereGeometry(getScaledRadius(50), 48, 48);
-      const stratoMat = new THREE.MeshBasicMaterial({
-        color: 0x6366f1,
-        transparent: true,
-        opacity: selectedLayerId === 'stratosphere' ? 0.25 : 0.07,
-        side: THREE.BackSide
-      });
-      globeGroup.add(new THREE.Mesh(stratoGeo, stratoMat));
+    const tropoGeo = new THREE.SphereGeometry(getScaledRadius(12), 48, 48);
+    const tropoMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: selectedLayerRef.current === 'troposphere' ? 0.28 : 0.08,
+      side: THREE.BackSide
+    });
+    shellsGroup.add(new THREE.Mesh(tropoGeo, tropoMat));
+    sceneRef.current.tropoMat = tropoMat;
 
-      // Mesosphere (50-85 km, Violet / Meteor Burn)
-      const mesoGeo = new THREE.SphereGeometry(getScaledRadius(85), 48, 48);
-      const mesoMat = new THREE.MeshBasicMaterial({
-        color: 0xa855f7,
-        transparent: true,
-        opacity: selectedLayerId === 'mesosphere' ? 0.25 : 0.06,
-        side: THREE.BackSide
-      });
-      globeGroup.add(new THREE.Mesh(mesoGeo, mesoMat));
+    const stratoGeo = new THREE.SphereGeometry(getScaledRadius(50), 48, 48);
+    const stratoMat = new THREE.MeshBasicMaterial({
+      color: 0x6366f1,
+      transparent: true,
+      opacity: selectedLayerRef.current === 'stratosphere' ? 0.25 : 0.07,
+      side: THREE.BackSide
+    });
+    shellsGroup.add(new THREE.Mesh(stratoGeo, stratoMat));
+    sceneRef.current.stratoMat = stratoMat;
 
-      // Kármán Line 100 km Ring (Golden Space Boundary)
-      const karmanR = getScaledRadius(100);
-      const karmanGeo = new THREE.RingGeometry(karmanR - 0.005, karmanR + 0.005, 64);
-      const karmanMat = new THREE.MeshBasicMaterial({
-        color: 0xf59e0b,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.6
-      });
-      const karmanMesh = new THREE.Mesh(karmanGeo, karmanMat);
-      karmanMesh.rotation.x = Math.PI * 0.5;
-      globeGroup.add(karmanMesh);
+    const mesoGeo = new THREE.SphereGeometry(getScaledRadius(85), 48, 48);
+    const mesoMat = new THREE.MeshBasicMaterial({
+      color: 0xa855f7,
+      transparent: true,
+      opacity: selectedLayerRef.current === 'mesosphere' ? 0.25 : 0.06,
+      side: THREE.BackSide
+    });
+    shellsGroup.add(new THREE.Mesh(mesoGeo, mesoMat));
+    sceneRef.current.mesoMat = mesoMat;
 
-      // Thermosphere (85-600 km, Aurora / Space Station Realm)
-      const thermoGeo = new THREE.SphereGeometry(getScaledRadius(450), 48, 48);
-      const thermoMat = new THREE.MeshBasicMaterial({
-        color: 0xec4899,
-        transparent: true,
-        opacity: selectedLayerId === 'thermosphere' ? 0.22 : 0.04,
-        side: THREE.BackSide
-      });
-      globeGroup.add(new THREE.Mesh(thermoGeo, thermoMat));
-    }
+    const karmanR = getScaledRadius(100);
+    const karmanGeo = new THREE.RingGeometry(karmanR - 0.005, karmanR + 0.005, 64);
+    const karmanMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.6
+    });
+    const karmanMesh = new THREE.Mesh(karmanGeo, karmanMat);
+    karmanMesh.rotation.x = Math.PI * 0.5;
+    shellsGroup.add(karmanMesh);
 
-    // 4. Polar Auroras (Northern & Southern Shimmering Rings)
-    if (showAuroras) {
-      const auroraGeo = new THREE.RingGeometry(0.35, 0.52, 48);
-      const auroraMat = new THREE.MeshBasicMaterial({
-        color: 0x34d399,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.45,
-        blending: THREE.AdditiveBlending
-      });
-      // North Aurora
-      const northAurora = new THREE.Mesh(auroraGeo, auroraMat);
-      northAurora.position.y = 0.95;
-      northAurora.rotation.x = Math.PI * 0.5;
-      globeGroup.add(northAurora);
+    const thermoGeo = new THREE.SphereGeometry(getScaledRadius(450), 48, 48);
+    const thermoMat = new THREE.MeshBasicMaterial({
+      color: 0xec4899,
+      transparent: true,
+      opacity: selectedLayerRef.current === 'thermosphere' ? 0.22 : 0.04,
+      side: THREE.BackSide
+    });
+    shellsGroup.add(new THREE.Mesh(thermoGeo, thermoMat));
+    sceneRef.current.thermoMat = thermoMat;
 
-      // South Aurora
-      const southAurora = new THREE.Mesh(auroraGeo, auroraMat);
-      southAurora.position.y = -0.95;
-      southAurora.rotation.x = Math.PI * 0.5;
-      globeGroup.add(southAurora);
-    }
+    shellsGroup.visible = showShellsRef.current;
+    globeGroup.add(shellsGroup);
+    sceneRef.current.shellsGroup = shellsGroup;
 
-    // 5. Active Flight Vehicle / Probe Group
+    // 4. Polar Auroras (Always constructed; toggled cleanly via refs)
+    const aurorasGroup = new THREE.Group();
+    const auroraGeo = new THREE.RingGeometry(0.35, 0.52, 48);
+    const auroraMat = new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending
+    });
+    const northAurora = new THREE.Mesh(auroraGeo, auroraMat);
+    northAurora.position.y = 0.95;
+    northAurora.rotation.x = Math.PI * 0.5;
+    aurorasGroup.add(northAurora);
+
+    const southAurora = new THREE.Mesh(auroraGeo, auroraMat);
+    southAurora.position.y = -0.95;
+    southAurora.rotation.x = Math.PI * 0.5;
+    aurorasGroup.add(southAurora);
+
+    aurorasGroup.visible = showAurorasRef.current;
+    globeGroup.add(aurorasGroup);
+    sceneRef.current.aurorasGroup = aurorasGroup;
+
+    // 5. Active Flight Vehicle / Probe Group (All 6 regime meshes pre-built once)
     const vehicleGroup = new THREE.Group();
-    const vehR = getScaledRadius(currentAltKm);
+    const initAlt = currentAltRef.current || 0;
+    const vehR = getScaledRadius(initAlt);
     vehicleGroup.position.set(0, vehR, 0);
 
-    // Build vehicle according to altitude regime
-    if (currentAltKm <= 9) {
-      // Mountain Peak Pin / Ground Station (Mt. Everest regime)
-      const pinGeo = new THREE.ConeGeometry(0.04, 0.1, 8);
-      const pinMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669 });
-      const pin = new THREE.Mesh(pinGeo, pinMat);
-      pin.rotation.x = Math.PI;
-      vehicleGroup.add(pin);
-    } else if (currentAltKm <= 20) {
-      // Commercial Jet Airliner
-      const fuselageGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.12, 12);
-      const jetMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.8, roughness: 0.2 });
-      const fuselage = new THREE.Mesh(fuselageGeo, jetMat);
-      fuselage.rotation.z = Math.PI * 0.5;
-      vehicleGroup.add(fuselage);
+    const groundPin = new THREE.Mesh(
+      new THREE.ConeGeometry(0.04, 0.1, 8),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669 })
+    );
+    groundPin.rotation.x = Math.PI;
+    vehicleGroup.add(groundPin);
 
-      const wingGeo = new THREE.BoxGeometry(0.18, 0.005, 0.04);
-      const wing = new THREE.Mesh(wingGeo, jetMat);
-      vehicleGroup.add(wing);
-    } else if (currentAltKm <= 50) {
-      // Weather Balloon / Felix Baumgartner Capsule
-      const balloonGeo = new THREE.SphereGeometry(0.06, 16, 16);
-      const balloonMat = new THREE.MeshStandardMaterial({
-        color: 0xef4444,
-        emissive: 0xb91c1c,
-        emissiveIntensity: 0.5
-      });
-      const balloon = new THREE.Mesh(balloonGeo, balloonMat);
-      vehicleGroup.add(balloon);
-    } else if (currentAltKm <= 95) {
-      // Shooting Star / Burning Meteor
-      const meteorGeo = new THREE.DodecahedronGeometry(0.04);
-      const meteorMat = new THREE.MeshStandardMaterial({
-        color: 0xf97316,
-        emissive: 0xea580c,
-        emissiveIntensity: 1.2
-      });
-      const meteor = new THREE.Mesh(meteorGeo, meteorMat);
-      vehicleGroup.add(meteor);
+    const jetGroup = new THREE.Group();
+    const jetMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.8, roughness: 0.2 });
+    const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.12, 12), jetMat);
+    fuselage.rotation.z = Math.PI * 0.5;
+    jetGroup.add(fuselage);
+    jetGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.005, 0.04), jetMat));
+    vehicleGroup.add(jetGroup);
 
-      // Tail flame
-      const tailGeo = new THREE.ConeGeometry(0.03, 0.14, 8);
-      const tailMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.8 });
-      const tail = new THREE.Mesh(tailGeo, tailMat);
-      tail.position.y = -0.07;
-      vehicleGroup.add(tail);
-    } else if (currentAltKm <= 200) {
-      // Rocket Capsule (Kármán Space Boundary)
-      const rocketGeo = new THREE.CylinderGeometry(0.02, 0.03, 0.14, 12);
-      const rocketMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.9, roughness: 0.1 });
-      const rocket = new THREE.Mesh(rocketGeo, rocketMat);
-      vehicleGroup.add(rocket);
-    } else {
-      // ISS / Satellite (Orbital space)
-      const issHubGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.1, 12);
-      const issMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9 });
-      const issHub = new THREE.Mesh(issHubGeo, issMat);
-      vehicleGroup.add(issHub);
+    const balloonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.06, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.5 })
+    );
+    vehicleGroup.add(balloonMesh);
 
-      // Solar panels
-      const panelGeo = new THREE.BoxGeometry(0.24, 0.005, 0.06);
-      const panelMat = new THREE.MeshStandardMaterial({
-        color: 0x0284c7,
-        emissive: 0x0369a1,
-        emissiveIntensity: 0.6,
-        metalness: 0.9
-      });
-      const panel = new THREE.Mesh(panelGeo, panelMat);
-      vehicleGroup.add(panel);
-    }
+    const meteorGroup = new THREE.Group();
+    meteorGroup.add(
+      new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.04),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.2 })
+      )
+    );
+    const tail = new THREE.Mesh(
+      new THREE.ConeGeometry(0.03, 0.14, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.8 })
+    );
+    tail.position.y = -0.07;
+    meteorGroup.add(tail);
+    vehicleGroup.add(meteorGroup);
+
+    const rocketMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02, 0.03, 0.14, 12),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.9, roughness: 0.1 })
+    );
+    vehicleGroup.add(rocketMesh);
+
+    const issGroup = new THREE.Group();
+    issGroup.add(
+      new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, 0.02, 0.1, 12),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9 })
+      )
+    );
+    issGroup.add(
+      new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.005, 0.06),
+        new THREE.MeshStandardMaterial({
+          color: 0x0284c7,
+          emissive: 0x0369a1,
+          emissiveIntensity: 0.6,
+          metalness: 0.9
+        })
+      )
+    );
+    vehicleGroup.add(issGroup);
+
+    sceneRef.current.vehicleMeshes = {
+      ground: groundPin,
+      jet: jetGroup,
+      balloon: balloonMesh,
+      meteor: meteorGroup,
+      rocket: rocketMesh,
+      iss: issGroup
+    };
 
     // Glowing Halo Beacon around the vehicle
     const beaconGeo = new THREE.RingGeometry(0.07, 0.09, 32);
@@ -351,20 +391,42 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
       animId = requestAnimationFrame(animate);
       clock += 0.02;
 
-      const currentAlt = currentAltRef.current;
+      const currentAlt = currentAltRef.current || 0;
       const currentVehR = getScaledRadius(currentAlt);
+      const layer = selectedLayerRef.current;
+
+      if (sceneRef.current.shellsGroup) {
+        sceneRef.current.shellsGroup.visible = showShellsRef.current;
+      }
+      if (sceneRef.current.aurorasGroup) {
+        sceneRef.current.aurorasGroup.visible = showAurorasRef.current;
+      }
+      if (sceneRef.current.tropoMat) sceneRef.current.tropoMat.opacity = layer === 'troposphere' ? 0.28 : 0.08;
+      if (sceneRef.current.stratoMat) sceneRef.current.stratoMat.opacity = layer === 'stratosphere' ? 0.25 : 0.07;
+      if (sceneRef.current.mesoMat) sceneRef.current.mesoMat.opacity = layer === 'mesosphere' ? 0.25 : 0.06;
+      if (sceneRef.current.thermoMat) sceneRef.current.thermoMat.opacity = layer === 'thermosphere' ? 0.22 : 0.04;
+
+      const vm = sceneRef.current.vehicleMeshes;
+      if (vm) {
+        vm.ground.visible = currentAlt <= 9;
+        vm.jet.visible = currentAlt > 9 && currentAlt <= 20;
+        vm.balloon.visible = currentAlt > 20 && currentAlt <= 50;
+        vm.meteor.visible = currentAlt > 50 && currentAlt <= 95;
+        vm.rocket.visible = currentAlt > 95 && currentAlt <= 200;
+        vm.iss.visible = currentAlt > 200;
+      }
 
       if (vehicleGroup) {
         vehicleGroup.position.set(0, currentVehR, 0);
       }
-      
+
       if (beaconLine) {
         const linePoints = [new THREE.Vector3(0, 1.0, 0), new THREE.Vector3(0, currentVehR, 0)];
         beaconLine.geometry.setFromPoints(linePoints);
         beaconLine.computeLineDistances();
       }
 
-      if (autoRotate && !isDragging) {
+      if (autoRotateRef.current && !isDragging) {
         rotY += 0.003;
       }
 
@@ -380,7 +442,7 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
       }
 
       // Camera position
-      if (cameraMode === 'vehicle' && vehicleGroup) {
+      if (cameraModeRef.current === 'vehicle' && vehicleGroup) {
         // Cockpit / Follow probe camera
         camera.position.x = 0.4;
         camera.position.y = currentVehR + 0.35;
@@ -434,7 +496,7 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
         container.removeChild(domEl);
       }
     };
-  }, [selectedLayerId, cameraMode, showShells, showAuroras, autoRotate]);
+  }, []);
 
   return (
     <div className="relative w-full h-[360px] sm:h-[400px] rounded-3xl overflow-hidden bg-gradient-to-b from-[#020617] via-[#050b1a] to-[#020617] border-2 border-slate-800/90 shadow-2xl flex flex-col justify-between group">
@@ -446,12 +508,12 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-mono font-bold px-3 py-1 rounded-full bg-sky-500/20 border border-sky-500/40 text-sky-300 backdrop-blur-md flex items-center gap-1.5 shadow-lg">
             <Compass className="w-3.5 h-3.5 text-sky-400" />
-            3D Atmospheric Flight Simulator
+            {tr('3D ବାୟୁମଣ୍ଡଳୀୟ ଉଡ଼ାଣ ସିମୁଲେଟର୍', '3D वायुमंडलीय उड़ान सिम्युलेटर', '3D Atmospheric Flight Simulator')}
           </span>
 
           <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 backdrop-blur-md flex items-center gap-1 animate-pulse">
             <Rocket className="w-3 h-3 text-emerald-400" />
-            Alt: {currentAltKm.toFixed(1)} km
+            {tr('ଉଚ୍ଚତା:', 'ऊँचाई:', 'Alt:')} {formatNumber(currentAltKm.toFixed(1))} km
           </span>
         </div>
 
@@ -466,10 +528,10 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
                 ? 'bg-sky-500 text-cosmic-950 border-white shadow-lg'
                 : 'bg-slate-900/80 hover:bg-slate-800 text-slate-200 border-slate-700'
             }`}
-            title="Toggle Global Orbit vs Probe Follow Camera"
+            title={tr('ଗ୍ଲୋବାଲ୍ ଓ ପ୍ରୋବ୍ କ୍ୟାମେରା ବଦଳାନ୍ତୁ', 'ग्लोबल व यान कैमरा बदलें', 'Toggle Global Orbit vs Probe Follow Camera')}
           >
             <Eye className="w-3 h-3" />
-            <span>{cameraMode === 'vehicle' ? 'Vehicle View' : 'Global Orbit'}</span>
+            <span>{cameraMode === 'vehicle' ? tr('ଯାନ ଦୃଶ୍ୟ', 'यान दृश्य', 'Vehicle View') : tr('ବିଶ୍ୱ କକ୍ଷପଥ', 'वैश्विक ऑर्बिट', 'Global Orbit')}</span>
           </button>
 
           {/* Toggle Atmosphere Shells */}
@@ -481,7 +543,7 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
                 ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
                 : 'bg-slate-900/80 text-slate-400 border-slate-700'
             }`}
-            title="Toggle Atmosphere Concentric Shells"
+            title={tr('ବାୟୁମଣ୍ଡଳ ସ୍ତର ଦେଖାନ୍ତୁ/ଲୁଚାନ୍ତୁ', 'वायुमंडलीय परतें दिखाएँ/छिपाएँ', 'Toggle Atmosphere Concentric Shells')}
           >
             <Layers className="w-3 h-3" />
           </button>
@@ -495,7 +557,7 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
                 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                 : 'bg-slate-900/80 text-slate-400 border-slate-700'
             }`}
-            title="Toggle Polar Auroras"
+            title={tr('ଧ୍ରୁବୀୟ ମେରୁପ୍ରଭା (ଅରୋରା)', 'ध्रुवीय अरोरा', 'Toggle Polar Auroras')}
           >
             <Sparkles className="w-3 h-3 text-emerald-400" />
           </button>
@@ -505,7 +567,7 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
             type="button"
             onClick={() => setAutoRotate(!autoRotate)}
             className="px-2 py-1 rounded-xl text-[10px] font-mono font-bold bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700 backdrop-blur-md transition-all flex items-center gap-1 cursor-pointer"
-            title="Toggle Auto Spin"
+            title={tr('ସ୍ୱୟଂ ଘୂର୍ଣ୍ଣନ', 'ऑटो रोटेट', 'Toggle Auto Spin')}
           >
             <RotateCw className={`w-3 h-3 text-emerald-400 ${autoRotate ? 'animate-spin' : ''}`} />
           </button>
@@ -520,7 +582,7 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
             onClick={() => onSelectMilestone && onSelectMilestone(8.849)}
             className="px-2 py-1 rounded-lg bg-emerald-950/60 text-emerald-300 border border-emerald-500/30 hover:border-emerald-400 transition-all cursor-pointer"
           >
-            🏔️ Everest (8.85 km)
+            🏔️ {tr(`ଏଭରେଷ୍ଟ (${formatNumber('8.85')} km)`, `एवरेस्ट (${formatNumber('8.85')} km)`, 'Everest (8.85 km)')}
           </button>
 
           <button
@@ -528,7 +590,7 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
             onClick={() => onSelectMilestone && onSelectMilestone(11.5)}
             className="px-2 py-1 rounded-lg bg-sky-950/60 text-sky-300 border border-sky-500/30 hover:border-sky-400 transition-all cursor-pointer"
           >
-            ✈️ Jet (11.5 km)
+            ✈️ {tr(`ଜେଟ୍ (${formatNumber('11.5')} km)`, `जेट (${formatNumber('11.5')} km)`, 'Jet (11.5 km)')}
           </button>
 
           <button
@@ -536,7 +598,7 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
             onClick={() => onSelectMilestone && onSelectMilestone(25)}
             className="px-2 py-1 rounded-lg bg-indigo-950/60 text-indigo-300 border border-indigo-500/30 hover:border-indigo-400 transition-all cursor-pointer"
           >
-            🛡️ Ozone (25 km)
+            🛡️ {tr(`ଓଜୋନ୍ (${formatNumber('25')} km)`, `ओज़ोन (${formatNumber('25')} km)`, 'Ozone (25 km)')}
           </button>
 
           <button
@@ -544,7 +606,7 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
             onClick={() => onSelectMilestone && onSelectMilestone(80)}
             className="px-2 py-1 rounded-lg bg-purple-950/60 text-purple-300 border border-purple-500/30 hover:border-purple-400 transition-all cursor-pointer"
           >
-            ☄️ Meteor (80 km)
+            ☄️ {tr(`ଉଲ୍‌କା (${formatNumber('80')} km)`, `उल्का (${formatNumber('80')} km)`, 'Meteor (80 km)')}
           </button>
 
           <button
@@ -552,7 +614,7 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
             onClick={() => onSelectMilestone && onSelectMilestone(100)}
             className="px-2 py-1 rounded-lg bg-amber-950/60 text-amber-300 border border-amber-500/30 hover:border-amber-400 transition-all cursor-pointer"
           >
-            🚀 Space (100 km)
+            🚀 {tr(`ମହାକାଶ (${formatNumber('100')} km)`, `अंतरिक्ष (${formatNumber('100')} km)`, 'Space (100 km)')}
           </button>
 
           <button
@@ -560,12 +622,12 @@ export const EarthAtmosphere3DViewer: React.FC<EarthAtmosphere3DViewerProps> = (
             onClick={() => onSelectMilestone && onSelectMilestone(408)}
             className="px-2 py-1 rounded-lg bg-rose-950/60 text-rose-300 border border-rose-500/30 hover:border-rose-400 transition-all cursor-pointer"
           >
-            🛰️ ISS (408 km)
+            🛰️ {tr(`ISS (${formatNumber('408')} km)`, `ISS (${formatNumber('408')} km)`, 'ISS (408 km)')}
           </button>
         </div>
 
         <span className="text-[10px] text-slate-400 font-mono hidden md:inline">
-          Drag to orbit 360°
+          {tr('୩୬୦° ଘୂରାଇବା ପାଇଁ ଡ୍ରାଗ୍ କରନ୍ତୁ', '360° घुमाने के लिए ड्रैग करें', 'Drag to orbit 360°')}
         </span>
       </div>
     </div>

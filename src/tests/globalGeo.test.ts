@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { decodeWmoWeatherCode, formatOsrmManeuver } from '../services/globalGeoService';
+import { searchGlobalLocations, reverseGeocodeCoord } from '../services/globalGeoService';
 import {
   calculateHaversineKm,
   calculateBearingDegrees,
@@ -7,28 +7,24 @@ import {
   getVedicDishaShula
 } from '../components/3d/PilgrimageRouteNavigator';
 
-describe('Global Geographic Geocoding & Weather Telemetry Engine', () => {
-  it('correctly decodes WMO weather codes into descriptive Odia, English, and iconography', () => {
-    // Clear Sky
-    const clear = decodeWmoWeatherCode(0);
-    expect(clear.icon).toBe('☀️');
-    expect(clear.en).toBe('Clear Sky');
-    expect(clear.or).toContain('ନିର୍ମଳ');
+describe('Offline Geographic Search, Reverse Lookup & Spherical Navigation Engine', () => {
+  it('resolves Odisha, national, and sacred places completely offline without network calls', async () => {
+    const puriResults = await searchGlobalLocations('Puri', 'en');
+    expect(puriResults.length).toBeGreaterThan(0);
+    expect(puriResults[0].lat).toBeGreaterThan(19);
+    expect(puriResults[0].lat).toBeLessThan(21);
 
-    // Overcast
-    const overcast = decodeWmoWeatherCode(3);
-    expect(overcast.icon).toBe('☁️');
-    expect(overcast.en).toBe('Overcast');
+    const kedarnathResults = await searchGlobalLocations('Kedarnath', 'hi');
+    expect(kedarnathResults.length).toBeGreaterThan(0);
+    expect(kedarnathResults[0].name).toContain('केदारनाथ');
+  });
 
-    // Rainy
-    const rain = decodeWmoWeatherCode(61);
-    expect(rain.icon).toBe('🌧️');
-    expect(rain.en).toBe('Rainy');
+  it('performs pure offline Haversine reverse coordinate lookup with clean ocean coordinate fallback', async () => {
+    const puriReverse = await reverseGeocodeCoord(19.8135, 85.8312, 'en');
+    expect(puriReverse.toLowerCase()).toContain('puri');
 
-    // Thunderstorm
-    const storm = decodeWmoWeatherCode(95);
-    expect(storm.icon).toBe('⚡');
-    expect(storm.en).toBe('Thunderstorm');
+    const oceanReverse = await reverseGeocodeCoord(0, 0, 'en');
+    expect(oceanReverse).toBe('0.0000° N, 0.0000° E');
   });
 
   it('accurately calculates global distances across continents', () => {
@@ -54,23 +50,5 @@ describe('Global Geographic Geocoding & Weather Telemetry Engine', () => {
     const tuesdayShula = getVedicDishaShula(tuesday, nwBearing);
     expect(tuesdayShula.isShula).toBe(true);
     expect(tuesdayShula.adviceOr).toContain('ଦିଗଶୂଳ');
-  });
-
-  it('formats turn-by-turn road maneuvers into authentic instructions in Odia and English', () => {
-    // Turn right on NH16
-    const turnRightOr = formatOsrmManeuver({ type: 'turn', modifier: 'right' }, 'NH 16', 'or');
-    expect(turnRightOr).toContain('NH 16');
-    expect(turnRightOr).toContain('ଡାହାଣକୁ ବୁଲନ୍ତୁ');
-
-    const turnRightEn = formatOsrmManeuver({ type: 'turn', modifier: 'right' }, 'NH 16', 'en');
-    expect(turnRightEn).toContain('Turn right onto NH 16');
-
-    // Roundabout
-    const roundaboutOr = formatOsrmManeuver({ type: 'roundabout' }, 'Grand Road', 'or');
-    expect(roundaboutOr).toContain('ଗୋଲଚକ୍କର');
-
-    // Arrive
-    const arriveOr = formatOsrmManeuver({ type: 'arrive' }, '', 'or');
-    expect(arriveOr).toContain('ପହଞ୍ଚିଗଲେ');
   });
 });

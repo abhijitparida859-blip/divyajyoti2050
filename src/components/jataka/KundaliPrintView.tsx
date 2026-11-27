@@ -1,462 +1,2904 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import { useI18n } from '../../localization/i18n';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
-import { BirthChartData } from '../../types/jataka';
-import { calculateYearlyForecast } from '../../core/jataka/yearly_forecast_engine';
-import { getDashaPhala } from '../../core/jataka/yearly_forecast_engine';
+import { BirthChartData, PlanetName } from '../../types/jataka';
+import {
+  buildLifetimeRoadmap,
+  calculateTajikaVarshaphala,
+  calculateYearlyForecast,
+  getDashaPhala,
+} from '../../core/jataka/yearly_forecast_engine';
+import {
+  formatHouseOrdinal,
+  formatLatLonHemisphere,
+  formatSignDMS,
+  TITHI_NAMES_TRILINGUAL
+} from '../../core/jataka/jataka_localization';
 import { KundaliChartsView } from './KundaliChartsView';
+import { RashiEmblem } from './RashiEmblem';
+import { useCommerce } from '../../core/commerce/useCommerce';
+import { entitlementService } from '../../core/commerce/entitlementService';
+import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
+import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
+import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 import { Printer } from 'lucide-react';
 import { PrintMode } from './PrintControls';
+
+export type PrintOrientation = 'portrait' | 'landscape';
+export type PrintChartStyle = 'east' | 'north' | 'south' | 'west' | '3d';
+export type KundaliPdfTheme = 'sindoor_gold' | 'kashi_saffron' | 'royal_indigo' | 'ivory_maroon';
+
+const PLAY_STORE_QR_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
 
 interface Props {
   chartData: BirthChartData;
   onPrint: () => void;
   hideHeader?: boolean;
-  /** short = essentials only • full = all 18 chapters • year = chosen year's complete data */
+  /** short = 5-page essentials • full = complete 18-chapter Grantha • year = chosen year's day-by-day calendar */
   mode?: PrintMode;
-  /** chosen year (used when mode === 'year') */
   year?: number;
+  orientation?: PrintOrientation;
+  /** Exact chart diagram style selected by the user (East/North/South/West/3D) */
+  chartStyle?: PrintChartStyle;
+  /** Royal A4 color theme */
+  pdfTheme?: KundaliPdfTheme;
+  /** Disable responsive viewport zoom inside offscreen 1:1 capture portal or manual zoom */
+  disableAutoViewportScale?: boolean;
 }
 
-export const KundaliPrintView: React.FC<Props> = ({ chartData, hideHeader = false, mode = 'full', year: chosenYear }) => {
+const PLANET_ORDER: PlanetName[] = [
+  'Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu',
+];
+
+const VIM_ORDER: PlanetName[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'];
+
+const DIGNITY_LABELS: Record<string, { or: string; hi: string; en: string }> = {
+  Exalted: { or: 'ଉଚ୍ଚ', hi: 'उच्च', en: 'Exalted' },
+  Moolatrikona: { or: 'ମୂଳତ୍ରିକୋଣ', hi: 'मूलत्रिकोण', en: 'Moolatrikona' },
+  Own: { or: 'ସ୍ୱଗୃହୀ', hi: 'स्वगृही', en: 'Own' },
+  Friendly: { or: 'ମିତ୍ର', hi: 'मित्र', en: 'Friendly' },
+  Neutral: { or: 'ସମ', hi: 'सम', en: 'Neutral' },
+  Enemy: { or: 'ଶତ୍ରୁ', hi: 'शत्रु', en: 'Enemy' },
+  Debilitated: { or: 'ନୀଚ', hi: 'नीच', en: 'Debilitated' },
+};
+
+const YOGA_TYPE_LABELS: Record<string, { or: string; hi: string; en: string }> = {
+  Auspicious: { or: 'ଶୁଭ ଯୋଗ', hi: 'शुभ योग', en: 'Auspicious' },
+  Inauspicious: { or: 'ଦୋଷ / ଅଶୁଭ', hi: 'दोष / अशुभ', en: 'Dosha' },
+  Rajayoga: { or: 'ରାଜଯୋଗ', hi: 'राजयोग', en: 'Rajayoga' },
+};
+
+const TRANSIT_EFFECT_LABELS: Record<string, { or: string; hi: string; en: string }> = {
+  Auspicious: { or: 'ଶୁଭ', hi: 'शुभ', en: 'Auspicious' },
+  Neutral: { or: 'ମଧ୍ୟମ', hi: 'मध्यम', en: 'Neutral' },
+  Inauspicious: { or: 'ସତର୍କ', hi: 'सतर्क', en: 'Caution' },
+};
+
+const RATING_LABELS: Record<string, { or: string; hi: string; en: string }> = {
+  Excellent: { or: 'ଅତି ଉତ୍ତମ', hi: 'अति उत्तम', en: 'Excellent' },
+  Good: { or: 'ଉତ୍ତମ', hi: 'उत्तम', en: 'Good' },
+  Average: { or: 'ମଧ୍ୟମ', hi: 'मध्यम', en: 'Average' },
+  Caution: { or: 'ସତର୍କ', hi: 'सतर्क', en: 'Caution' },
+  Avoid: { or: 'ଅଶୁଭ', hi: 'अशुभ', en: 'Avoid' },
+};
+
+const TARA_TYPE_LABELS: Record<string, { or: string; hi: string; en: string }> = {
+  Janma: { or: 'ଜନ୍ମ', hi: 'जन्म', en: 'Janma' },
+  Sampat: { or: 'ସମ୍ପତ୍', hi: 'सम्पत्', en: 'Sampat' },
+  Vipat: { or: 'ବିପତ୍', hi: 'विपत्', en: 'Vipat' },
+  Kshema: { or: 'କ୍ଷେମ', hi: 'क्षेम', en: 'Kshema' },
+  Pratyak: { or: 'ପ୍ରତ୍ୟକ୍', hi: 'प्रत्यक्', en: 'Pratyak' },
+  Pratyari: { or: 'ପ୍ରତ୍ୟରି', hi: 'प्रत्यरि', en: 'Pratyari' },
+  Sadhaka: { or: 'ସାଧକ', hi: 'साधक', en: 'Sadhaka' },
+  Naidhana: { or: 'ନୈଧନ', hi: 'नैधन', en: 'Naidhana' },
+  Vadha: { or: 'ବଧ', hi: 'वध', en: 'Vadha' },
+  Mitra: { or: 'ମିତ୍ର', hi: 'मित्र', en: 'Mitra' },
+  ParamaMitra: { or: 'ପରମ ମିତ୍ର', hi: 'परम मित्र', en: 'Parama Mitra' },
+  'Parama Mitra': { or: 'ପରମ ମିତ୍ର', hi: 'परम मित्र', en: 'Parama Mitra' },
+};
+
+const WEALTH_TIER_LABELS: Record<string, { or: string; hi: string; en: string }> = {
+  'Koti Yoga (Billionaire)': { or: 'କୋଟି ଯୋଗ (ମହାଧନୀ)', hi: 'कोटि योग (महादानी/धनी)', en: 'Koti Yoga' },
+  'Maha Dhana (High Wealth)': { or: 'ମହାଧନ ଯୋଗ', hi: 'महाधन योग', en: 'Maha Dhana' },
+  'Madhyama Dhana (Comfortable)': { or: 'ମଧ୍ୟମ ଧନ (ସୁଖମୟ)', hi: 'मध्यम धन (सुखमय)', en: 'Madhyama Dhana' },
+  'Alpa Dhana (Ordinary)': { or: 'ସାଧାରଣ ଧନ', hi: 'साधारण धन', en: 'Ordinary Wealth' },
+};
+
+const COMPACT_GRAHA: Record<PlanetName, { or: string; hi: string; en: string }> = {
+  Surya: { or: 'ସୂର୍ଯ୍ୟ', hi: 'सूर्य', en: 'Sun' },
+  Chandra: { or: 'ଚନ୍ଦ୍ର', hi: 'चन्द्र', en: 'Moon' },
+  Mangala: { or: 'ମଙ୍ଗଳ', hi: 'मंगल', en: 'Mars' },
+  Budha: { or: 'ବୁଧ', hi: 'बुध', en: 'Merc' },
+  Guru: { or: 'ଗୁରୁ', hi: 'गुरु', en: 'Jup' },
+  Shukra: { or: 'ଶୁକ୍ର', hi: 'शुक्र', en: 'Ven' },
+  Shani: { or: 'ଶନି', hi: 'शनि', en: 'Sat' },
+  Rahu: { or: 'ରାହୁ', hi: 'राहु', en: 'Rahu' },
+  Ketu: { or: 'କେତୁ', hi: 'केतु', en: 'Ketu' },
+};
+
+const COMPACT_RASHI_EN: Record<string, string> = {
+  Mesha: 'Mesha', Vrishabha: 'Vrishabha', Mithuna: 'Mithuna', Karka: 'Karka',
+  Simha: 'Simha', Kanya: 'Kanya', Tula: 'Tula', Vrischika: 'Vrischika',
+  Dhanu: 'Dhanu', Makara: 'Makara', Kumbha: 'Kumbha', Meena: 'Meena',
+};
+
+const CHOUKA_CELLS = [
+  { h: 1, r: 1, c: 1 }, { h: 2, r: 1, c: 2 }, { h: 3, r: 1, c: 3 }, { h: 4, r: 1, c: 4 },
+  { h: 5, r: 2, c: 4 }, { h: 6, r: 3, c: 4 }, { h: 7, r: 4, c: 4 }, { h: 8, r: 4, c: 3 },
+  { h: 9, r: 4, c: 2 }, { h: 10, r: 4, c: 1 }, { h: 11, r: 3, c: 1 }, { h: 12, r: 2, c: 1 },
+];
+
+export const KundaliPrintView: React.FC<Props> = ({
+  chartData,
+  hideHeader = false,
+  mode = 'full',
+  year: chosenYear,
+  orientation = 'portrait',
+  chartStyle = 'east',
+  pdfTheme = 'sindoor_gold',
+  disableAutoViewportScale = false,
+}) => {
   const { language, tRashi, tGraha, tNakshatra, formatNumber } = useI18n();
+  useCommerce();
+  const acharyaBrand = entitlementService.getActiveAcharyaBranding();
+  const L = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
+
+  const isLandscape = orientation === 'landscape';
   const displayNativeName = getLocalizedNativeName(chartData.nativeName, language) || chartData.nativeName;
   const selYear = chosenYear ?? new Date().getFullYear();
-  // Full/short editions start from today; the "year" edition covers the chosen calendar year Jan-01 → Dec-31
-  const yearData = useMemo(
-    () => calculateYearlyForecast(
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [screenScale, setScreenScale] = useState<number>(() => {
+    if (disableAutoViewportScale || typeof window === 'undefined') return 1;
+    const targetW = isLandscape ? 1123 : 794;
+    const availW = Math.max(240, window.innerWidth - 28);
+    return availW < targetW + 10 ? Math.max(0.32, Number(((availW - 8) / targetW).toFixed(4))) : 1;
+  });
+
+  // Scale screen preview proportionally inside narrower containers so Landscape (1123px) NEVER clips on the right!
+  useIsomorphicLayoutEffect(() => {
+    if (disableAutoViewportScale || typeof window === 'undefined') {
+      setScreenScale(1);
+      return;
+    }
+    const vp = viewportRef.current;
+    if (!vp || vp.closest('.kundali-offscreen-capture')) {
+      setScreenScale(1);
+      return;
+    }
+    const targetW = isLandscape ? 1123 : 794;
+    const updateScale = () => {
+      const vpW = vp.clientWidth || 0;
+      const winW = typeof window !== 'undefined' ? Math.max(240, window.innerWidth - 28) : vpW;
+      const availW = vpW > 80 ? Math.min(vpW, winW) : winW;
+      if (!availW || availW < 80) return;
+      if (availW < targetW + 10) {
+        const next = Math.max(0.32, Number(((availW - 8) / targetW).toFixed(4)));
+        setScreenScale(next);
+      } else {
+        setScreenScale(1);
+      }
+    };
+    updateScale();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateScale);
+      ro.observe(vp);
+    }
+    window.addEventListener('resize', updateScale);
+    return () => {
+      window.removeEventListener('resize', updateScale);
+      ro?.disconnect();
+    };
+  }, [isLandscape, disableAutoViewportScale]);
+
+  // Smart two-pass live A4 auto-balance + auto-fit: fills sparse pages cleanly AND eliminates bottom/right clipping
+  useIsomorphicLayoutEffect(() => {
+    const root = sheetRef.current;
+    if (!root || typeof window === 'undefined') return;
+
+    const applyFit = () => {
+      const pages = Array.from(root.querySelectorAll<HTMLElement>('.kundali-sheet-page'));
+      pages.forEach((pg) => {
+        const frame = pg.querySelector<HTMLElement>('.kundali-page-border-frame');
+        const fit = pg.querySelector<HTMLElement>('.kundali-page-content-fit');
+        const inner = pg.querySelector<HTMLElement>('.kundali-page-inner');
+        const footer = pg.querySelector<HTMLElement>('.kundali-page-footer');
+        if (!frame || !fit) return;
+
+        pg.classList.remove('kundali-page-spacious');
+        fit.style.transform = '';
+        fit.style.transformOrigin = 'top left';
+        fit.style.width = '';
+        fit.style.marginBottom = '';
+
+        if (frame.clientHeight < 250 || frame.clientWidth < 250) return;
+        const cs = window.getComputedStyle(frame);
+        const padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+        const padH = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+        const footerH = footer ? footer.offsetHeight + 10 : 28;
+        const availH = Math.max(120, frame.clientHeight - padV - footerH);
+        const availW = Math.max(120, frame.clientWidth - padH);
+
+        const naturalH = inner ? inner.scrollHeight : fit.scrollHeight;
+        if (pg.dataset.pageId !== 'cover' && naturalH < availH * 0.80) {
+          pg.classList.add('kundali-page-spacious');
+        }
+
+        let scale = Math.min(
+          1,
+          (availH - 4) / Math.max(1, fit.scrollHeight),
+          (availW - 2) / Math.max(1, fit.scrollWidth)
+        );
+        if (scale < 0.995) {
+          fit.style.transform = `scale(${scale.toFixed(4)})`;
+          fit.style.width = `${(100 / scale).toFixed(3)}%`;
+          // Second reflow pass: shrinking width or font wrapping can adjust natural scrollHeight
+          const reflowH = fit.scrollHeight * scale;
+          const reflowW = fit.scrollWidth * scale;
+          if (reflowH > availH - 2 || reflowW > availW - 1) {
+            const corr = Math.min((availH - 3) / Math.max(1, fit.scrollHeight), (availW - 2) / Math.max(1, fit.scrollWidth));
+            if (corr < scale) {
+              scale = corr;
+              fit.style.transform = `scale(${scale.toFixed(4)})`;
+              fit.style.width = `${(100 / scale).toFixed(3)}%`;
+            }
+          }
+          fit.style.marginBottom = `-${Math.ceil(fit.scrollHeight * (1 - scale))}px`;
+        }
+      });
+    };
+
+    applyFit();
+    let cancelled = false;
+    const fontsObj = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts;
+    if (fontsObj?.ready) {
+      fontsObj.ready.then(() => {
+        if (!cancelled) applyFit();
+      }).catch(() => {});
+    }
+    window.addEventListener('beforeprint', applyFit);
+    window.addEventListener('resize', applyFit);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('beforeprint', applyFit);
+      window.removeEventListener('resize', applyFit);
+    };
+  }, [mode, orientation, selYear, chartStyle, language, chartData.dateTime, chartData.ascendantDegree, displayNativeName]);
+
+  // Skip heavy 365-day calculation in Short mode (10x faster PDF & preview); decoupled from nativeName!
+  const year = useMemo(() => {
+    if (mode === 'short') return null;
+    return calculateYearlyForecast(
       chartData.planets.Chandra.signIndex,
       chartData.planets.Chandra.nakshatraIndex - 1,
       chartData.dashas as any[],
-      mode === 'year' ? new Date(selYear, 0, 1) : new Date()
-    ),
-    [chartData, mode, selYear]
+      mode === 'year' ? new Date(selYear, 0, 1) : new Date(),
+      chartData.latitude,
+      chartData.longitude,
+      chartData.timezone,
+      365
+    );
+  }, [
+    chartData.planets.Chandra.signIndex,
+    chartData.planets.Chandra.nakshatraIndex,
+    chartData.dashas,
+    chartData.latitude,
+    chartData.longitude,
+    chartData.timezone,
+    mode,
+    selYear,
+  ]);
+
+  const tajikaYear = useMemo(
+    () => (mode === 'short' ? null : calculateTajikaVarshaphala(chartData, selYear)),
+    [chartData.ascendantSignIndex, chartData.planets.Chandra.signIndex, chartData.dateTime, chartData.dashas, mode, selYear]
   );
-  const year = yearData;
-  const maha = chartData.currentDasha.mahadasha;
-  const order: (keyof typeof chartData.planets)[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'];
-  const genDate = new Date().toLocaleDateString('en-GB');
-  const rashiGlyph = { Mesha: '♈', Vrishabha: '♉', Mithuna: '♊', Karka: '♋', Simha: '♌', Kanya: '♍', Tula: '♎', Vrischika: '♏', Dhanu: '♐', Makara: '♑', Kumbha: '♒', Meena: '♓' } as Record<string, string>;
-  const monthLabel = (ym: string) => { try { return new Date(ym + '-01T00:00:00').toLocaleDateString(language === 'or' ? 'or-IN' : language === 'hi' ? 'hi-IN' : 'en-GB', { month: 'long', year: 'numeric' }); } catch { return ym; } };
-  const monthGroups = (() => {
+
+  const lifetimeRoadmap = useMemo(
+    () => (mode === 'full' ? buildLifetimeRoadmap(chartData) : []),
+    [chartData.dashas, chartData.planets, chartData.shadbala, chartData.dateTime, mode]
+  );
+
+  const monthGroups = useMemo(() => {
+    if (!year) return [] as [string, typeof year extends null ? never : NonNullable<typeof year>['days']][];
     const g: Record<string, typeof year.days> = {};
-    for (const d of year.days) { const k = d.dateStr.slice(0, 7); (g[k] = g[k] ?? []).push(d); }
+    for (const d of year.days) {
+      const k = d.dateStr.slice(0, 7);
+      (g[k] = g[k] ?? []).push(d);
+    }
     return Object.entries(g);
+  }, [year]);
+
+  const monthLabel = (ym: string) => {
+    try {
+      return new Date(ym + '-01T00:00:00').toLocaleDateString(
+        language === 'or' ? 'or-IN' : language === 'hi' ? 'hi-IN' : 'en-GB',
+        { month: 'long', year: 'numeric' }
+      );
+    } catch {
+      return ym;
+    }
+  };
+
+  const mapTok = (dict: Record<string, { or: string; hi: string; en: string }>, key: string) =>
+    dict[key]?.[language] ?? key;
+
+  const genderLabel =
+    chartData.gender === 'female'
+      ? L('ମହିଳା', 'महिला', 'Female')
+      : chartData.gender === 'other'
+      ? L('ଅନ୍ୟ', 'अन्य', 'Other')
+      : L('ପୁରୁଷ', 'पुरुष', 'Male');
+
+  const maha = chartData.currentDasha.mahadasha;
+  const genDate = formatNumber(new Date().toLocaleDateString('en-GB'));
+  const yesNo = (flag: boolean) => (flag ? L('ହଁ', 'हाँ', 'Yes') : L('ନାହିଁ', 'नहीं', 'No'));
+  const birthDateRaw = chartData.dateTime.slice(0, 10);
+  const birthTimeRaw = chartData.dateTime.length >= 16 ? chartData.dateTime.slice(11, 16) : '';
+  const birthSecNum = chartData.dateTime.length >= 19 ? Number(chartData.dateTime.slice(17, 19)) || 0 : 0;
+  const birthTzRaw = chartData.dateTime.length >= 25 ? chartData.dateTime.slice(19) : '';
+  const birthTimeFormatted = (() => {
+    if (!birthTimeRaw) return '';
+    const [hhStr, mmStr] = birthTimeRaw.split(':');
+    const hh = Number(hhStr);
+    const mm = Number(mmStr);
+    if (!Number.isFinite(hh) || !Number.isFinite(mm)) return birthTimeRaw;
+    const isPM = hh >= 12;
+    const h12 = hh % 12 || 12;
+    const suffix = isPM ? L('ଅପରାହ୍ନ', 'अपराह्न', 'PM') : L('ପୂର୍ବାହ୍ନ', 'पूर्वाह्न', 'AM');
+    const tzTag = birthTzRaw === '+05:30' ? 'IST' : birthTzRaw ? `UTC${birthTzRaw}` : '';
+    const secPart = birthSecNum > 0 ? `:${formatNumber(String(birthSecNum).padStart(2, '0'))}` : '';
+    return `${formatNumber(String(h12).padStart(2, '0'))}:${formatNumber(String(mm).padStart(2, '0'))}${secPart} ${suffix}${tzTag ? ` (${tzTag})` : ''}`;
   })();
+  const ascDMS = formatSignDMS(chartData.ascendantDegree, false, formatNumber);
+  const latStr = `${formatNumber(Math.abs(chartData.latitude).toFixed(4))}° ${chartData.latitude >= 0 ? 'N' : 'S'}`;
+  const lonStr = `${formatNumber(Math.abs(chartData.longitude).toFixed(4))}° ${chartData.longitude >= 0 ? 'E' : 'W'}`;
+  const sadeSatiPhaseText = chartData.gochara.sadeSati.isActive
+    ? (chartData.gochara.sadeSati.phaseLocalized?.[language] ?? (language === 'or' ? chartData.gochara.sadeSati.phaseOr : chartData.gochara.sadeSati.phase))
+    : L('ନାହିଁ', 'नहीं', 'Not Active');
+
+  const isOdishaSeva = /besha|jagannath|srimandir|ବେଶ|ଜଗନ୍ନାଥ/i.test(
+    `${chartData.remedies.jagannathRemedy.beshaLocalized?.en || ''} ${chartData.remedies.jagannathRemedy.stotraLocalized?.en || ''} ${chartData.remedies.jagannathRemedy.besha || ''}`
+  );
+  const acharyaQrTarget = acharyaBrand
+    ? resolveSmartQrTarget(acharyaBrand.qrLink, acharyaBrand.phone)
+    : '';
+
+  const brandHeaderText = acharyaBrand
+    ? acharyaBrand.studioName
+    : L(
+        'ଦିବ୍ୟଜ୍ୟୋତି • ବୈଦିକ ଜନ୍ମ କୁଣ୍ଡଳୀ ଗ୍ରନ୍ଥ',
+        'दिव्यज्योति • वैदिक जन्म कुण्डली ग्रंथ',
+        'DivyaJyoti • Vedic Janma Kundali Grantha'
+      );
+
+  const brandFooterText = acharyaBrand
+    ? [acharyaBrand.studioName, acharyaBrand.astrologerName, acharyaBrand.phone].filter(Boolean).join(' • ')
+    : L(
+        'ଦିବ୍ୟଜ୍ୟୋତି • ଶୁଦ୍ଧ ପରାଶରୀ ସିଦ୍ଧାନ୍ତ ଗଣନା (Google Play)',
+        'दिव्यज्योति • शुद्ध पाराशरी सिद्धांत गणना (Google Play)',
+        'DivyaJyoti • Sidereal Parashari Ephemeris (Google Play)'
+      );
+
   const editionLabel =
     mode === 'short'
-      ? (language === 'or' ? 'ସଂକ୍ଷିପ୍ତ ସଂସ୍କରଣ (ଜରୁରୀ ବିଷୟ)' : language === 'hi' ? 'संक्षिप्त संस्करण (आवश्यक विषय)' : 'Short Edition (Essentials)')
+      ? L('ସଂକ୍ଷିପ୍ତ ସଂସ୍କରଣ (ଜରୁରୀ ବିଷୟ)', 'संक्षिप्त संस्करण (आवश्यक विषय)', 'Short Edition (Essentials)')
       : mode === 'year'
-      ? (language === 'or' ? `ସନ୍ ${selYear} ସଂପୂର୍ଣ୍ଣ ବର୍ଷ ସଂସ୍କରଣ` : language === 'hi' ? `सन् ${selYear} — संपूर्ण वर्ष संस्करण` : `Year ${selYear} — Complete Year Edition`)
-      : (language === 'or' ? 'ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ସଂସ୍କରଣ' : language === 'hi' ? 'संपूर्ण जीवन संस्करण' : 'Full Life Edition');
-  return (
-    <div className="space-y-4">
-      {!hideHeader && (
-      <div className="rounded-3xl border border-cosmic-gold/40 bg-cosmic-900/60 p-4 sm:p-6 print:hidden">
-        <h3 className="text-base font-black text-slate-100 flex items-center gap-2"><Printer className="w-5 h-5 text-cosmic-gold" /> 📖 {editionLabel}</h3>
-        <p className="text-xs text-slate-400 mt-1">
-          {mode === 'short'
-            ? (language === 'or' ? 'କେବଳ ଜରୁରୀ ଅଧ୍ୟାୟ: ଜନ୍ମ, କୁଣ୍ଡଳୀ, ଦଶା, ଯୋଗ, ବଳ, ଭବିଷ୍ୟବାଣୀ — ଉପରେ ପ୍ରିଣ୍ଟ / ସେୟାର ବଟନ୍।' : language === 'hi' ? 'केवल आवश्यक अध्याय: जन्म, कुंडली, दशा, योग, बल, भविष्यवाणी — ऊपर प्रिंट / शेयर बटन।' : 'Essential chapters only: Birth, Chart, Dasha, Yogas, Strength, Predictions — use the Print / Share buttons above.')
-            : mode === 'year'
-            ? (language === 'or' ? `ସନ୍ ${selYear}ର ପ୍ରତିଟି ଦିନର ଡାଟା — ତିଥି, ନକ୍ଷତ୍ର, ଦଶା, ସ୍କୋର, ଫଳ।` : language === 'hi' ? `सन् ${selYear} का हर एक दिन — तिथि, नक्षत्र, दशा, स्कोर, फल।` : `Every single day of ${selYear} — Tithi, Nakshatra, Dasha, Score, Phala.`)
-            : (language === 'or' ? 'କବର, ସୂଚୀ, ୧୮ ଅଧ୍ୟାୟ — ସବୁ ୨୭ ବିଭାଗ ଛପା, ପ୍ରତି ଅଧ୍ୟାୟ ନୂଆ ପୃଷ୍ଠାରୁ ଆରମ୍ଭ।' : language === 'hi' ? 'कवर, सूची, 18 अध्याय — सभी 27 विभाग छपे, हर अध्याय नए पेज से।' : 'Cover, Index, 18 chapters — all 27 sections printed, each chapter starts a new page.')}
-        </p>
-      </div>
-      )}
-      <div className="vedic-book kundali-print-sheet bg-white text-black">
-        {/* ============ COVER PAGE ============ */}
-        <div className="book-cover">
-          <div className="book-cover-inner">
-            <div className="text-3xl">🕉</div>
-            <div className="text-xs tracking-[0.3em] uppercase mt-2">श्री जगन्नाथाय नमः • ଶ୍ରୀଜଗନ୍ନାଥାୟ ନମଃ</div>
-            <h1 className="book-title">🛕 DivyaJyoti Kalia Panjika<br />Vedic Kundali Grantha</h1>
-            <div className="text-sm mt-1">ଦିବ୍ୟଜ୍ୟୋତି କାଳିଆ ପାଞ୍ଜି • ବୈଦିକ କୁଣ୍ଡଳୀ ଗ୍ରନ୍ଥ</div>
-            <div className="book-rule" />
-            <div className="text-4xl font-serif font-black mt-3">{displayNativeName}</div>
-            <div className="text-base mt-1">{rashiGlyph[chartData.ascendantSign]} {tRashi(chartData.ascendantSign)} Lagna • {rashiGlyph[chartData.planets.Chandra.sign]} {tRashi(chartData.planets.Chandra.sign)} Rashi</div>
-            <div className="book-cover-grid">
-              <div><b>Janma Tithi</b><br />{chartData.dateTime.slice(0, 10)}</div>
-              <div><b>Sthan</b><br />{chartData.birthPlace}</div>
-              <div><b>Latitude</b><br />{chartData.latitude}° N</div>
-              <div><b>Longitude</b><br />{chartData.longitude}° E</div>
-            </div>
-            <div className="book-rule" />
-            <div className="text-[11px] mt-3">Ayanamsa: Lahiri (Chitra-Paksha) {chartData.ayanamsa}°<br /><b>{editionLabel}</b> • 100% Offline Parashari Ganana • ଦିବ୍ୟଜ୍ୟୋତି କାଳିଆ ପାଞ୍ଜି (DivyaJyoti Kalia Panjika)<br />Generated: {genDate}</div>
-          </div>
-        </div>
-        {/* ============ TABLE OF CONTENTS ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">सूचीपत्रं • ସୂଚୀପତ୍ର • Contents</div>
-          <ol className="book-toc">
-            <li><b>अध्याय १ — जन्मविवरण एवं जन्म पञ्चाङ्ग</b> (Birth Profile &amp; 5 Pillars)</li>
-            {mode !== 'year' && (<>
-            <li><b>अध्याय २ — कुण्डली चक्र एवं ग्रह स्फुट</b> (12-House Chakra + 9 Graha DMS)</li>
-            <li><b>अध्याय ३ — पञ्चस्तरीय विंशोत्तरी दशा एवं फल</b> (5-Tier Dasha + Phala)</li>
-            <li><b>अध्याय ४ — योग एवं दोष</b> (Yogas, Manglik, Kala-Sarpa, Sade-Sati)</li>
-            <li><b>अध्याय ५ — ग्रह बल: षड्बल, विंशोपक एवं अष्टकवर्ग</b> (Shadbala, Vimsopaka, 337-Bindu)</li>
-            </>)}
-            {mode === 'full' && (<>
-            <li><b>अध्याय ५.५ — आलेख एवं ग्राफ</b> (Advance Charts &amp; Graphs)</li>
-            <li><b>अध्याय ६ — जीवन क्षेत्र एवं उपचार</b> (Life Domains, Ratna, Rudraksha, Daana)</li>
-            <li><b>अध्याय ७ — विशेष लग्न एवं उपग्रह</b> (Special Lagnas, Indu Lagna, Upagrahas)</li>
-            <li><b>अध्याय ८ — आवाखड़ा</b> (Avakhada: Varna, Vashya, Yoni, Gana, Nadi)</li>
-            <li><b>अध्याय ९ — ग्रह अवस्था</b> (Planetary Avasthas: Bala-Adi, Deepta-Adi)</li>
-            <li><b>अध्याय १० — भृगु नाडी ज्योतिष</b> (Bhrigu Nandi Nadi Combinations)</li>
-            <li><b>अध्याय ११ — केपी प्रणाली</b> (KP System: Planets, Cusps, Star/Sub Lord)</li>
-            <li><b>अध्याय १२ — जैमिनी दर्शन</b> (Chara Karakas, Arudha, Upapada, Karakamsha)</li>
-            <li><b>अध्याय १३ — भाव चलित</b> (Bhava Chalit: Cusps &amp; Shifted Planets)</li>
-            <li><b>अध्याय १४ — भाव विश्लेषण</b> (12-Bhava Detailed Analysis)</li>
-            <li><b>अध्याय १५ — गोचर भ्रमण</b> (Gochara Transits &amp; Sade-Sati)</li>
-            <li><b>अध्याय १६ — पवित्र नक्षत्र</b> (Sacred Nakshatra: Tree, Deity, Symbol)</li>
-            </>)}
-            {mode !== 'year' && <li><b>अध्याय १७ — जीवन भविष्यवाणी</b> (Life Predictions: 6 Pillars)</li>}
-            {mode !== 'short' && <li><b>{mode === 'year' ? `अध्याय — सन् ${selYear} वार्षिक भविष्यफल` : 'अध्याय १८ — ३६५-दिन वार्षिक भविष्यफल'}</b> ({mode === 'year' ? `every single day of ${selYear}` : 'Daily Varshaphala, every single day'})</li>}
-          </ol>
-        </div>
+      ? L(`ସନ୍ ${formatNumber(selYear)} — ସମ୍ପୂର୍ଣ୍ଣ ବର୍ଷ ସଂସ୍କରଣ`, `सन् ${formatNumber(selYear)} — संपूर्ण वर्ष संस्करण`, `Year ${selYear} — Complete Year Edition`)
+      : L('ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ସଂସ୍କରଣ (୧୮ ଅଧ୍ୟାୟ)', 'संपूर्ण जीवन संस्करण (१८ अध्याय)', 'Full Life Edition (18 Chapters)');
 
-        {/* ============ CHAPTER 1 — Birth Profile & Janma Panchanga ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय १ — जन्मविवरण एवं जन्म पञ्चाङ्ग<br /><span className="chapter-sub">Chapter 1 — Birth Profile & Janma Panchanga (5 Pillars)</span></div>
-          <table className="book-table">
-            <tbody>
-              <tr><td className="k">{language === 'or' ? 'ନାମ / Name' : 'नाम / Name'}</td><td>{displayNativeName}</td><td className="k">{language === 'or' ? 'ଲିଙ୍ଗ / Gender' : 'लिंग / Gender'}</td><td>{chartData.gender}</td></tr>
-              <tr><td className="k">जन्म तिथि / Date</td><td>{chartData.dateTime.slice(0, 10)}</td><td className="k">स्थान / Place</td><td>{chartData.birthPlace}</td></tr>
-              <tr><td className="k">अक्षांश / Latitude</td><td>{chartData.latitude}°</td><td className="k">देशांतर / Longitude</td><td>{chartData.longitude}°</td></tr>
-              <tr><td className="k">लग्न / Lagna</td><td>{tRashi(chartData.ascendantSign)} ({chartData.ascendantDegree}°)</td><td className="k">चन्द्र राशि / Moon</td><td>{tRashi(chartData.planets.Chandra.sign)} • {tNakshatra(chartData.planets.Chandra.nakshatra)}-{chartData.planets.Chandra.pada}</td></tr>
-              <tr><td className="k">अयनांश / Ayanamsa</td><td>{chartData.ayanamsa}° (Lahiri)</td><td className="k">वर्तमान दशा / Dasha</td><td>{tGraha(maha)} / {tGraha(chartData.currentDasha.antardasha)}</td></tr>
-            </tbody>
-          </table>
-          <div className="book-subhead">जन्म पञ्चाङ्ग — 5 Sacred Pillars</div>
-          <table className="book-table">
-            <tbody>
-              {[chartData.janmaPanchanga.tithi, chartData.janmaPanchanga.vara, chartData.janmaPanchanga.nakshatra, chartData.janmaPanchanga.yoga, chartData.janmaPanchanga.karana].map((pl, i) => (
-                <tr key={i}><td className="k">{pl.name[language]}</td><td>{pl.value[language]}</td><td className="k">Lord</td><td>{typeof pl.rulingLord === 'string' ? (['Surya','Chandra','Mangala','Budha','Guru','Shukra','Shani','Rahu','Ketu'].includes(pl.rulingLord) ? tGraha(pl.rulingLord as any) : pl.rulingLord) : '-'}</td></tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="book-subhead">आज का शुभ मार्गदर्शन / Lucky Guidelines</div>
-          <div className="book-note">रंग: {chartData.dailyGuide.luckyGuidelines.color[language]} • अंक: {formatNumber(chartData.dailyGuide.luckyGuidelines.number)} • दिशा: {chartData.dailyGuide.luckyGuidelines.direction[language]}<br />मन्त्र: {chartData.dailyGuide.luckyGuidelines.mantra}</div>
-          <div className="book-subhead">तराबला एवं चन्द्रबल / Tarabala & Chandrabala</div>
-          <table className="book-table">
-            <tbody>
-              <tr><td className="k">तारा / Tara</td><td>{chartData.dailyGuide.tarabala.taraName[language]} ({chartData.dailyGuide.tarabala.taraType}) — {chartData.dailyGuide.tarabala.isAuspicious ? 'शुभ ✅' : 'अशुभ ⚠️'}</td></tr>
-              <tr><td className="k">मार्गदर्शन / Guidance</td><td>{chartData.dailyGuide.tarabala.guidance[language]}</td></tr>
-              <tr><td className="k">चन्द्रबल / Chandrabala</td><td>H{formatNumber(chartData.dailyGuide.chandrabala.houseFromNatalMoon)} — {chartData.dailyGuide.chandrabala.isAuspicious ? 'शुभ ✅' : 'अशुभ ⚠️'}</td></tr>
-              <tr><td className="k">मार्गदर्शन / Guidance</td><td>{chartData.dailyGuide.chandrabala.guidance[language]}</td></tr>
-            </tbody>
-          </table>
-        </div>
-        {mode !== 'year' && (<>
-        {/* ============ CHAPTER 2 — Kundali Chakra + Graha Sphutas ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय २ — कुण्डली चक्र एवं ग्रह स्फुट<br /><span className="chapter-sub">Chapter 2 — 12-House Chakra & 9-Graha Sphutas (DMS)</span></div>
-          <div className="chouka-grid">
-            {[
-              { h: 1, r: 1, c: 1 }, { h: 2, r: 1, c: 2 }, { h: 3, r: 1, c: 3 }, { h: 4, r: 1, c: 4 },
-              { h: 5, r: 2, c: 4 }, { h: 6, r: 3, c: 4 }, { h: 7, r: 4, c: 4 }, { h: 8, r: 4, c: 3 },
-              { h: 9, r: 4, c: 2 }, { h: 10, r: 4, c: 1 }, { h: 11, r: 3, c: 1 }, { h: 12, r: 2, c: 1 },
-            ].map(cell => {
-              const house = chartData.houses[cell.h - 1];
-              const occupants = house.planets.map(g => tGraha(g)).join(' ');
+  const orientationBadge = isLandscape
+    ? L('ଭୂସମାନ୍ତର (Landscape)', 'क्षैतिज (Landscape)', 'A4 Landscape')
+    : L('ଭୂଲମ୍ବ (Portrait)', 'ऊर्ध्वाधर (Portrait)', 'A4 Portrait');
+
+  const tocItems = useMemo(() => {
+    if (mode === 'year') {
+      return [
+        L('ଅଧ୍ୟାୟ ୧ — ଜନ୍ମ ବିବରଣୀ, ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ ଓ ଆଜିର ମାର୍ଗଦର୍ଶନ', 'अध्याय १ — जन्म विवरण, जन्म पंचांग एवं आज का मार्गदर्शन', 'Chapter 1 — Birth Profile, Janma Panchanga & Daily Guide'),
+        L(`ଅଧ୍ୟାୟ ୨ — ସନ୍ ${formatNumber(selYear)}ର ସମ୍ପୂର୍ଣ୍ଣ ୩୬୫-ଦିନ ବାର୍ଷିକ ଫଳ`, `अध्याय २ — सन् ${formatNumber(selYear)} का संपूर्ण ३६५-दिन वार्षिक फल`, `Chapter 2 — Complete ${selYear} Daily Varshaphala`),
+      ];
+    }
+    if (mode === 'short') {
+      return [
+        L('ଅଧ୍ୟାୟ ୧ — ଜନ୍ମ ବିବରଣୀ ଓ ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ (୫ ଅଙ୍ଗ)', 'अध्याय १ — जन्म विवरण एवं जन्म पंचांग (५ अंग)', 'Chapter 1 — Birth Profile & Janma Panchanga (5 Pillars)'),
+        L('ଅଧ୍ୟାୟ ୨ — ଲଗ୍ନ ଓ ନବାଂଶ ଚକ୍ର ଏବଂ ୯ ଗ୍ରହ ସ୍ଫୁଟ', 'अध्याय २ — लग्न एवं नवांश चक्र तथा ९ ग्रह स्फुट', 'Chapter 2 — D1 & D9 Chakra + 9 Graha DMS Sphutas'),
+        L('ଅଧ୍ୟାୟ ୩ — ପଞ୍ଚସ୍ତରୀୟ ବିଂଶୋତ୍ତରୀ ଦଶା ଓ ଫଳ', 'अध्याय ३ — पंचस्तरीय विंशोत्तरी दशा एवं फल', 'Chapter 3 — 5-Tier Vimshottari Dasha & Phala'),
+        L('ଅଧ୍ୟାୟ ୪ — ରାଜଯୋଗ, ମାଙ୍ଗଳିକ, କାଳସର୍ପ ଓ ସାଢ଼େସାତି', 'अध्याय ४ — राजयोग, मांगलिक, कालसर्प एवं साढ़ेसाती', 'Chapter 4 — Yogas, Manglik, Kala-Sarpa & Sade-Sati'),
+        L('ଅଧ୍ୟାୟ ୫ — ଷଡ଼ବଳ, ବିଂଶୋପକ ଓ ସର୍ବାଷ୍ଟକବର୍ଗ (୩୩୭ ବିନ୍ଦୁ)', 'अध्याय ५ — षड्बल, विंशोपक एवं सर्वाष्टकवर्ग (३३७ बिंदु)', 'Chapter 5 — Shadbala, Vimsopaka & 337-Bindu Ashtakavarga'),
+        L('ଅଧ୍ୟାୟ ୬ — ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଭବିଷ୍ୟବାଣୀ (୬ ପ୍ରମୁଖ କ୍ଷେତ୍ର)', 'अध्याय ६ — संपूर्ण जीवन भविष्यवाणी (६ प्रमुख क्षेत्र)', 'Chapter 6 — Complete Life Predictions (6 Pillars)'),
+      ];
+    }
+    return [
+      L('ଅଧ୍ୟାୟ ୧ — ଜନ୍ମ ବିବରଣୀ ଓ ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ', 'अध्याय १ — जन्म विवरण एवं जन्म पंचांग', 'Ch. 1 — Birth Profile & Panchanga'),
+      L('ଅଧ୍ୟାୟ ୨ — ଲଗ୍ନ ଓ ନବାଂଶ ଚକ୍ର ଏବଂ ୯ ଗ୍ରହ ସ୍ଫୁଟ', 'अध्याय २ — लग्न एवं नवांश चक्र तथा ९ ग्रह स्फुट', 'Ch. 2 — D1/D9 Chakra & Sphutas'),
+      L('ଅଧ୍ୟାୟ ୩ — ପଞ୍ଚସ୍ତରୀୟ ବିଂଶୋତ୍ତରୀ ଦଶା', 'अध्याय ३ — पंचस्तरीय विंशोत्तरी दशा', 'Ch. 3 — 5-Tier Dasha & Phala'),
+      L('ଅଧ୍ୟାୟ ୪ — ରାଜଯୋଗ ଓ ଦୋଷ ପରୀକ୍ଷା', 'अध्याय ४ — राजयोग एवं दोष परीक्षा', 'Ch. 4 — Yogas & Doshas'),
+      L('ଅଧ୍ୟାୟ ୫ — ଷଡ଼ବଳ, ବିଂଶୋପକ ଓ ଅଷ୍ଟକବର୍ଗ', 'अध्याय ५ — षड्बल, विंशोपक एवं अष्टकवर्ग', 'Ch. 5 — Shadbala & Ashtakavarga'),
+      L('ଅଧ୍ୟାୟ ୫.୫ — ଉନ୍ନତ ଆଲେଖ ଓ ଗ୍ରାଫ୍ (SVG)', 'अध्याय ५.५ — उन्नत आलेख एवं ग्राफ (SVG)', 'Ch. 5B — Visual Graphs (SVG)'),
+      L('ଅଧ୍ୟାୟ ୬ — ଜୀବନ କ୍ଷେତ୍ର, ରତ୍ନ ଓ ଉପାୟ', 'अध्याय ६ — जीवन क्षेत्र, रत्न एवं उपाय', 'Ch. 6 — Life Domains & Remedies'),
+      L('ଅଧ୍ୟାୟ ୭ — ବିଶେଷ ଲଗ୍ନ, ଇନ୍ଦୁ ଲଗ୍ନ ଓ ଉପଗ୍ରହ', 'अध्याय ७ — विशेष लग्न, इंदु लग्न एवं उपग्रह', 'Ch. 7 — Special Lagnas & Upagrahas'),
+      L('ଅଧ୍ୟାୟ ୮ — ଅଵକହଡ଼ା ଚକ୍ର', 'अध्याय ८ — अवकहड़ा चक्र', 'Ch. 8 — Avakhada Chakra'),
+      L('ଅଧ୍ୟାୟ ୯ — ଗ୍ରହ ଅବସ୍ଥା (୩-ସ୍ତରୀୟ)', 'अध्याय ९ — ग्रह अवस्था (३-स्तरीय)', 'Ch. 9 — Planetary Avasthas'),
+      L('ଅଧ୍ୟାୟ ୧୦ — ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ', 'अध्याय १० — भृगु नंदी नाड़ी', 'Ch. 10 — Bhrigu Nandi Nadi'),
+      L('ଅଧ୍ୟାୟ ୧୧ — କୃଷ୍ଣମୂର୍ତ୍ତି ପଦ୍ଧତି (କେପି)', 'अध्याय ११ — कृष्णमूर्ति पद्धति (केपी)', 'Ch. 11 — KP System & Cusps'),
+      L('ଅଧ୍ୟାୟ ୧୨ — ଜୈମିନୀ ଦର୍ଶନ', 'अध्याय १२ — जैमिनी दर्शन', 'Ch. 12 — Jaimini Chara Karakas'),
+      L('ଅଧ୍ୟାୟ ୧୩ — ଭାବ ଚଳିତ (ଶ୍ରୀପତି)', 'अध्याय १३ — भाव चलित (श्रीपति)', 'Ch. 13 — Bhava Chalit'),
+      L('ଅଧ୍ୟାୟ ୧୪ — ୧୨ ଭାବ ବିଶ୍ଳେଷଣ', 'अध्याय १४ — १२ भाव विश्लेषण', 'Ch. 14 — 12-Bhava Analysis'),
+      L('ଅଧ୍ୟାୟ ୧୫ — ଗୋଚର ଓ ଶନି ସାଢ଼େସାତି', 'अध्याय १५ — गोचर एवं शनि साढ़ेसाती', 'Ch. 15 — Gochara & Sade-Sati'),
+      L('ଅଧ୍ୟାୟ ୧୬ — ପବିତ୍ର ନକ୍ଷତ୍ର', 'अध्याय १६ — पवित्र नक्षत्र', 'Ch. 16 — Sacred Nakshatra'),
+      L('ଅଧ୍ୟାୟ ୧୭ — ଜୀବନ ଭବିଷ୍ୟବାଣୀ', 'अध्याय १७ — जीवन भविष्यवाणी', 'Ch. 17 — Life Predictions'),
+      L('ଅଧ୍ୟାୟ ୧୮ — ୩୬୫-ଦିନ ବାର୍ଷିକ ଫଳ', 'अध्याय १८ — ३६५-दिन वार्षिक फल', 'Ch. 18 — 365-Day Varshaphala'),
+    ];
+  }, [mode, selYear, language, formatNumber]);
+
+  const sheetPages: { id: string; title: string; body: React.ReactNode }[] = [];
+
+  const shortRashi = (s: string) =>
+    language === 'en' ? (COMPACT_RASHI_EN[s] || s) : tRashi(s as any);
+
+  const SOUTH_CELLS = [
+    { signIdx: 11, r: 1, c: 1 }, { signIdx: 0, r: 1, c: 2 }, { signIdx: 1, r: 1, c: 3 }, { signIdx: 2, r: 1, c: 4 },
+    { signIdx: 10, r: 2, c: 1 }, { signIdx: 3, r: 2, c: 4 },
+    { signIdx: 9, r: 3, c: 1 }, { signIdx: 4, r: 3, c: 4 },
+    { signIdx: 8, r: 4, c: 1 }, { signIdx: 7, r: 4, c: 2 }, { signIdx: 6, r: 4, c: 3 }, { signIdx: 5, r: 4, c: 4 },
+  ];
+
+  const renderPrintChakra = (title: string, housesData: typeof chartData.houses, ascSign: string, compact = false) => {
+    const svgW = 360;
+    const svgH = compact ? (isLandscape ? 186 : 228) : (isLandscape ? 204 : 244);
+
+    if (chartStyle === 'north') {
+      const H = svgH;
+      const centers: { x: number; y: number }[] = [
+        { x: 180, y: H * 0.24 },
+        { x: 92, y: H * 0.12 },
+        { x: 42, y: H * 0.26 },
+        { x: 92, y: H * 0.50 },
+        { x: 42, y: H * 0.74 },
+        { x: 92, y: H * 0.88 },
+        { x: 180, y: H * 0.76 },
+        { x: 268, y: H * 0.88 },
+        { x: 318, y: H * 0.74 },
+        { x: 268, y: H * 0.50 },
+        { x: 318, y: H * 0.26 },
+        { x: 268, y: H * 0.12 },
+      ];
+      return (
+        <div data-chart-style="north">
+          <div className="text-[10.5px] font-extrabold text-amber-900 mb-1 flex items-center justify-between">
+            <span>{title}</span>
+            <span>{tRashi(ascSign as any)}</span>
+          </div>
+          <svg
+            viewBox={`0 0 ${svgW} ${H}`}
+            className="w-full h-auto rounded border-2 border-[#92400e] bg-[#fffdf7]"
+            style={compact && isLandscape ? { maxHeight: '215px' } : undefined}
+          >
+            <rect x="1.5" y="1.5" width={svgW - 3} height={H - 3} rx="4" fill="#fffdf7" stroke="#92400e" strokeWidth="1.6" />
+            <line x1="2" y1="2" x2={svgW - 2} y2={H - 2} stroke="#b45309" strokeWidth="1.15" />
+            <line x1={svgW - 2} y1="2" x2="2" y2={H - 2} stroke="#b45309" strokeWidth="1.15" />
+            <polygon
+              points={`180,2 2,${H / 2} 180,${H - 2} ${svgW - 2},${H / 2}`}
+              fill="none"
+              stroke="#991b1b"
+              strokeWidth="1.25"
+            />
+            {housesData.map((h, i) => {
+              const pt = centers[i];
+              const occs = h.planets.map(g => COMPACT_GRAHA[g][language]);
+              const lines = [occs.slice(0, 2).join(' '), occs.slice(2, 4).join(' '), occs.slice(4).join(' ')].filter(Boolean);
+              const baseOffset = lines.length > 0 ? -(lines.length * 4) : 0;
               return (
-                <div key={cell.h} className="chouka-cell" style={{ gridRow: cell.r, gridColumn: cell.c }}>
-                  <div className="chouka-meta">{formatNumber(cell.h)} • {tRashi(house.sign)}</div>
-                  <div className="chouka-planets">{occupants || '—'}</div>
+                <g key={h.houseNumber}>
+                  <text
+                    x={pt.x}
+                    y={pt.y + baseOffset - 4}
+                    fontSize={i === 0 ? '8.5' : '7.6'}
+                    fontWeight="800"
+                    fill={i === 0 ? '#991b1b' : '#92400e'}
+                    textAnchor="middle"
+                  >
+                    {formatNumber(h.signIndex + 1)}
+                    {i === 0 ? ` (${L('ଲ', 'ल', 'A')})` : ''}
+                  </text>
+                  {lines.map((ln, lIdx) => (
+                    <text
+                      key={lIdx}
+                      x={pt.x}
+                      y={pt.y + baseOffset + 7 + lIdx * 9.5}
+                      fontSize="8.1"
+                      fontWeight="700"
+                      fill="#1c1917"
+                      textAnchor="middle"
+                    >
+                      {ln}
+                    </text>
+                  ))}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      );
+    }
+
+    if (chartStyle === 'south') {
+      return (
+        <div data-chart-style="south">
+          <div className="text-[10.5px] font-extrabold text-amber-900 mb-1 flex items-center justify-between">
+            <span>{title}</span>
+            <span>{tRashi(ascSign as any)}</span>
+          </div>
+          <div
+            className="kundali-chouka-mini"
+            style={compact ? { aspectRatio: isLandscape ? '1 / 0.54' : '1 / 0.80' } : undefined}
+          >
+            {SOUTH_CELLS.map(cell => {
+              const house = housesData.find(h => h.signIndex === cell.signIdx) || housesData[cell.signIdx];
+              const isLagna = house.houseNumber === 1;
+              const occ = house.planets.map(g => COMPACT_GRAHA[g][language]).join(' • ');
+              const denseClass = house.planets.length >= 4 ? '!text-[7.8px] !leading-[1.18]' : house.planets.length === 3 ? '!text-[8.2px]' : '';
+              return (
+                <div
+                  key={cell.signIdx}
+                  className="chouka-cell"
+                  style={{
+                    gridRow: cell.r,
+                    gridColumn: cell.c,
+                    backgroundColor: isLagna ? '#fef3c7' : undefined,
+                  }}
+                >
+                  <div className="chouka-meta">
+                    {shortRashi(house.sign)} {isLagna ? `• ${L('ଲଗ୍ନ', 'लग्न', 'Asc')}` : `(${formatNumber(house.houseNumber)})`}
+                  </div>
+                  <div className={`chouka-planets ${denseClass}`}>{occ || '—'}</div>
                 </div>
               );
             })}
             <div className="chouka-center">
-              <div className="text-sm font-black">🛕 {displayNativeName}</div>
-              <div className="text-[10px]">{chartData.dateTime.slice(0, 10)} • {chartData.birthPlace}</div>
-              <div className="text-[10px] font-bold">{tRashi(chartData.ascendantSign)} Lagna ({chartData.ascendantDegree}°)</div>
-              <div className="text-[9px] mt-0.5">EAST / ODIYA CHOUKA STYLE</div>
+              <div className="text-[10px] font-extrabold text-amber-950 leading-tight">{displayNativeName}</div>
+              <div className="text-[8.2px] text-stone-700 font-semibold mt-0.5">{title}</div>
+              <div className="text-[8.5px] font-extrabold text-amber-900 mt-0.5">{L('ଦକ୍ଷିଣ ଚକ୍ର', 'दक्षिण चक्र', 'South Chart')}</div>
             </div>
           </div>
-          <div className="book-subhead">ग्रह स्फुट तालिका / Planetary Positions</div>
-          <table className="book-table">
-            <thead><tr><th>Graha</th><th>Rashi</th><th>DMS</th><th>Nakshatra-Pada</th><th>House</th><th>Dignity</th><th>Vakri</th><th>Navamsha</th></tr></thead>
-            <tbody>{order.map(g => { const p = chartData.planets[g]; return (<tr key={g}><td className="font-bold">{tGraha(g)}</td><td>{tRashi(p.sign)}</td><td>{p.deg}°{p.min}'{p.sec}"</td><td>{tNakshatra(p.nakshatra)}-{p.pada}</td><td>{formatNumber(p.house)}</td><td>{p.dignity}{p.isCombust ? ' +Combust' : ''}</td><td>{p.isRetrograde ? '✓' : '—'}</td><td>{tRashi(p.navamshaSign)}</td></tr>); })}</tbody>
-          </table>
         </div>
+      );
+    }
 
+    if (chartStyle === 'west' || chartStyle === '3d') {
+      const H = svgH;
+      const cx = svgW / 2;
+      const cy = H / 2;
+      const outerR = Math.min(cx - 12, cy - 10);
+      const midR = outerR * 0.78;
+      const hubR = outerR * 0.30;
+      const is3D = chartStyle === '3d';
+      const ringCol = is3D ? '#4338ca' : '#92400e';
+      const innerRingCol = is3D ? '#d97706' : '#b45309';
+      return (
+        <div data-chart-style={chartStyle}>
+          <div className="text-[10.5px] font-extrabold text-amber-900 mb-1 flex items-center justify-between">
+            <span>{title}</span>
+            <span>{tRashi(ascSign as any)}</span>
+          </div>
+          <svg
+            viewBox={`0 0 ${svgW} ${H}`}
+            className="w-full h-auto rounded border-2 border-[#92400e] bg-[#fffdf7]"
+            style={compact && isLandscape ? { maxHeight: '215px' } : undefined}
+          >
+            <rect x="1.5" y="1.5" width={svgW - 3} height={H - 3} rx="6" fill={is3D ? '#fdfbf5' : '#fffdf7'} stroke={ringCol} strokeWidth="1.5" />
+            <circle cx={cx} cy={cy} r={outerR} fill="none" stroke={ringCol} strokeWidth="1.6" />
+            <circle cx={cx} cy={cy} r={midR} fill={is3D ? '#eef2ff' : '#fffbeb'} fillOpacity="0.45" stroke={innerRingCol} strokeWidth="1" />
+            {is3D && <circle cx={cx} cy={cy} r={outerR * 0.56} fill="none" stroke="#818cf8" strokeWidth="0.7" strokeDasharray="3 2" />}
+            <circle cx={cx} cy={cy} r={hubR} fill="#fffbeb" stroke={ringCol} strokeWidth="1.3" />
 
-        {/* ============ CHAPTER 3 — 5-Tier Dasha ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय ३ — पञ्चस्तरीय विंशोत्तरी दशा एवं फल<br /><span className="chapter-sub">Chapter 3 — 5-Tier Vimshottari Dasha (Maha→Antar→Pratyantar→Sookshma→Prana)</span></div>
-          <div className="book-note"><b>वर्तमान श्रृंखला / Current Chain:</b> {tGraha(maha)} (Maha) → {tGraha(chartData.currentDasha.antardasha)} (Antar) → {chartData.currentDasha.pratyantardasha ? tGraha(chartData.currentDasha.pratyantardasha) : '—'} (Pratyantar) → {chartData.currentDasha.sookshmasha ? tGraha(chartData.currentDasha.sookshmasha) : '—'} (Sookshma) → {chartData.currentDasha.pranadasha ? tGraha(chartData.currentDasha.pranadasha) : '—'} (Prana) — {chartData.currentDasha.startDate} to {chartData.currentDasha.endDate} ({formatNumber(chartData.currentDasha.progressPercentage)}% पूर्ण)</div>
-          <div className="book-subhead">महादशा समयरेखा / Mahadasha Timeline</div>
-          <table className="book-table">
-            <thead><tr><th>Mahadasha</th><th>Start</th><th>End</th><th>Varsh</th></tr></thead>
-            <tbody>{chartData.dashas.map(d => (
-              <tr key={d.planet} className={d.planet === maha ? 'row-active' : ''}><td className="font-bold">{tGraha(d.planet)}{d.planet === maha ? ' ◄ चालू' : ''}</td><td>{d.startDate}</td><td>{d.endDate}</td><td>{formatNumber(d.durationYears)}</td></tr>
-            ))}</tbody>
-          </table>
-          <div className="book-subhead">दशा फलवाणी / Dasha Phala</div>
-          <div className="book-note"><b>{tGraha(maha)}:</b> {getDashaPhala(maha)[language]}</div>
-          <div className="book-note"><b>{tGraha(chartData.currentDasha.antardasha)}:</b> {getDashaPhala(chartData.currentDasha.antardasha)[language]}</div>
+            {Array.from({ length: 12 }).map((_, i) => {
+              const deg = 180 - i * 30;
+              const rad = (deg * Math.PI) / 180;
+              return (
+                <line
+                  key={i}
+                  x1={cx + hubR * Math.cos(rad)}
+                  y1={cy + hubR * Math.sin(rad)}
+                  x2={cx + outerR * Math.cos(rad)}
+                  y2={cy + outerR * Math.sin(rad)}
+                  stroke={i === 0 ? '#991b1b' : innerRingCol}
+                  strokeWidth={i === 0 ? '1.6' : '0.65'}
+                  strokeOpacity={i === 0 ? '0.95' : '0.45'}
+                />
+              );
+            })}
+
+            {housesData.map((h, i) => {
+              const midDeg = 180 - i * 30 - 15;
+              const midRad = (midDeg * Math.PI) / 180;
+              const rSign = (outerR + midR) / 2;
+              const rNum = hubR + (midR - hubR) * 0.25;
+              const rPlan = hubR + (midR - hubR) * 0.68;
+              const occs = h.planets.map(g => COMPACT_GRAHA[g][language]);
+              const lines = [occs.slice(0, 2).join(' '), occs.slice(2).join(' ')].filter(Boolean);
+              const sx = cx + rSign * Math.cos(midRad);
+              const sy = cy + rSign * Math.sin(midRad);
+              const nx = cx + rNum * Math.cos(midRad);
+              const ny = cy + rNum * Math.sin(midRad);
+              const px = cx + rPlan * Math.cos(midRad);
+              const py = cy + rPlan * Math.sin(midRad);
+              return (
+                <g key={h.houseNumber}>
+                  <text x={sx} y={sy + 2.5} fontSize="6.7" fontWeight="800" fill={ringCol} textAnchor="middle">
+                    {shortRashi(h.sign).slice(0, 4)}
+                  </text>
+                  <text x={nx} y={ny + 2.5} fontSize="6.5" fontWeight="800" fill={i === 0 ? '#991b1b' : '#78350f'} textAnchor="middle">
+                    {formatNumber(h.houseNumber)}
+                  </text>
+                  {is3D && occs.length > 0 && (
+                    <circle cx={px} cy={py - 1} r="2.6" fill="#d97706" stroke="#7c2d12" strokeWidth="0.7" />
+                  )}
+                  {lines.map((ln, lIdx) => (
+                    <text
+                      key={lIdx}
+                      x={px}
+                      y={py + (is3D ? 6 : 2) + lIdx * 7.5}
+                      fontSize="6.7"
+                      fontWeight="800"
+                      fill="#1c1917"
+                      textAnchor="middle"
+                    >
+                      {ln}
+                    </text>
+                  ))}
+                </g>
+              );
+            })}
+
+            <polygon
+              points={`${cx - outerR - 5},${cy} ${cx - outerR + 3},${cy - 3.5} ${cx - outerR + 3},${cy + 3.5}`}
+              fill="#991b1b"
+            />
+            <text x={cx} y={cy - 2} fontSize="7.4" fontWeight="900" fill="#7c1d18" textAnchor="middle">
+              {is3D ? L('୩D ବ୍ରହ୍ମାଣ୍ଡ', '३D ब्रह्मांड', '3D Mandala') : L('ଭାଚକ୍ର', 'भचक्र', 'Wheel')}
+            </text>
+            <text x={cx} y={cy + 8} fontSize="6.8" fontWeight="800" fill="#78350f" textAnchor="middle">
+              {shortRashi(ascSign)}
+            </text>
+          </svg>
         </div>
-        {/* ============ CHAPTER 4 — Yogas & Doshas ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय ४ — योग एवं दोष<br /><span className="chapter-sub">Chapter 4 — Yogas ({formatNumber(chartData.yogas.length)}), Manglik, Kala-Sarpa, Sade-Sati</span></div>
-          <table className="book-table">
-            <thead><tr><th>#</th><th>Yoga</th><th>Type</th><th>Grahas</th><th>Effect</th></tr></thead>
-            <tbody>{chartData.yogas.map((y, i) => (
-              <tr key={y.id + i}><td>{formatNumber(i + 1)}</td><td className="font-bold">{y.name[language]}</td><td>{y.type}</td><td>{y.planetsInvolved.map(g => tGraha(g)).join(', ')}</td><td>{y.effect[language]}</td></tr>
-            ))}</tbody>
-          </table>
-          <div className="book-subhead">विशेष दोष परीक्षा / Special Dosha Tests</div>
-          <div className="book-note"><b>मांगलिक (Manglik):</b> {chartData.manglik.isManglik ? `YES (${chartData.manglik.severity})` : 'NO'} — {chartData.manglik.description[language]}</div>
-          <div className="book-note"><b>कालसर्प (Kala-Sarpa):</b> {chartData.kalaSarpa.hasDosha ? chartData.kalaSarpa.name[language] : 'NO'} — {chartData.kalaSarpa.description[language]}</div>
-          <div className="book-note"><b>साढ़ेसाती (Sade-Sati):</b> {chartData.gochara.sadeSati.isActive ? `${chartData.gochara.sadeSati.phase} — Saturn in ${tRashi(chartData.gochara.sadeSati.saturnCurrentSign)} (${chartData.gochara.sadeSati.saturnDegree}°)` : `NO (Saturn now in ${tRashi(chartData.gochara.sadeSati.saturnCurrentSign)} ${chartData.gochara.sadeSati.saturnDegree}°)`} — {chartData.gochara.sadeSati.remedy[language]}</div>
+      );
+    }
+
+    return (
+      <div data-chart-style="east">
+        <div className="text-[10.5px] font-extrabold text-amber-900 mb-1 flex items-center justify-between">
+          <span>{title}</span>
+          <span>{tRashi(ascSign as any)}</span>
         </div>
-        {/* ============ CHAPTER 5 — Strengths ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय ५ — ग्रह बल: षड्बल, विंशोपक एवं अष्टकवर्ग<br /><span className="chapter-sub">Chapter 5 — Shadbala, Vimsopaka & 337-Bindu Ashtakavarga</span></div>
-          <div className="book-subhead">षड्बल / Shadbala (6-Fold Strength)</div>
-          <table className="book-table">
-            <thead><tr><th>Graha</th><th>Sthana</th><th>Dig</th><th>Kaala</th><th>Chesta</th><th>Naisargika</th><th>Drik</th><th>Total Rupas</th><th>%</th><th>Rank</th></tr></thead>
-            <tbody>{(['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'] as const).map(g => { const s = chartData.shadbala.planets[g]; return (
-              <tr key={g}><td className="font-bold">{tGraha(g)}</td><td>{formatNumber(s.sthanaBala)}</td><td>{formatNumber(s.digBala)}</td><td>{formatNumber(s.kaalaBala)}</td><td>{formatNumber(s.chestaBala)}</td><td>{formatNumber(s.naisargikaBala)}</td><td>{formatNumber(s.drikBala)}</td><td className="font-bold">{s.totalRupas}</td><td>{formatNumber(s.strengthPercentage)}%</td><td>{formatNumber(s.rank)}</td></tr>
-            ); })}</tbody>
-          </table>
-          <div className="book-note">सर्वाधिक बलवान / Strongest: <b>{tGraha(chartData.shadbala.strongestPlanet)}</b> • सर्वाधिक दुर्बल / Weakest: <b>{tGraha(chartData.shadbala.weakestPlanet)}</b> • विंशोपक चैम्पियन: <b>{tGraha(chartData.vimsopakaBala.highestVimsopakaPlanet)}</b></div>
-          <div className="book-subhead">सर्वाष्टकवर्ग (३३७ बिंदु) / Sarvashtakavarga</div>
-          <table className="book-table">
-            <thead><tr>{chartData.houses.map(h => <th key={h.houseNumber}>{h.houseNumber}</th>)}<th>Total</th></tr></thead>
-            <tbody><tr>{chartData.ashtakavarga.sarvashtakavarga.map((b, i) => <td key={i} className={b >= 30 ? 'font-bold' : ''}>{formatNumber(b)}</td>)}<td className="font-bold">{formatNumber(chartData.ashtakavarga.totalBindus)}</td></tr></tbody>
-          </table>
-          <div className="book-note">त्रिकोण शोधन: {chartData.ashtakavarga.trikonaShodhana.join(', ')} • एकाधिपत्य शोधन: {chartData.ashtakavarga.ekadhipatyaShodhana.join(', ')}</div>
+        <div className="kundali-chouka-mini" style={compact ? { aspectRatio: isLandscape ? '1 / 0.54' : '1 / 0.80' } : undefined}>
+          {CHOUKA_CELLS.map(cell => {
+            const house = housesData[cell.h - 1];
+            const occ = house.planets.map(g => COMPACT_GRAHA[g][language]).join(' • ');
+            const denseClass = house.planets.length >= 4 ? '!text-[7.8px] !leading-[1.18]' : house.planets.length === 3 ? '!text-[8.2px]' : '';
+            return (
+              <div key={cell.h} className="chouka-cell" style={{ gridRow: cell.r, gridColumn: cell.c }}>
+                <div className="chouka-meta">{formatNumber(cell.h)} • {shortRashi(house.sign)}</div>
+                <div className={`chouka-planets ${denseClass}`}>{occ || '—'}</div>
+              </div>
+            );
+          })}
+          <div className="chouka-center">
+            <div className="text-[10.5px] font-extrabold text-amber-950 leading-tight">{displayNativeName}</div>
+            <div className="text-[8.5px] text-stone-700 font-semibold mt-0.5">{title}</div>
+            <div className="text-[9px] font-extrabold text-amber-900 mt-0.5">{tRashi(ascSign as any)}</div>
+          </div>
         </div>
-        </>)}
-        {mode === 'full' && (<>
-        {/* ============ CHAPTER 5B — Advance Charts & Graphs ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय ५.५ — आलेख एवं ग्राफ<br /><span className="chapter-sub">Chapter 5B — Advance Charts & Graphs (Shadbala • SAV • Vimsopaka • Yearly Trend • Radar)</span></div>
-          <div className="book-note">इदं पञ्च आलेखान् दर्शयति — ग्रह बल, भाव बिंदु, संयुक्त बल, ३६५-दिन प्रवृत्ति एवं जीवन क्षेत्र रडार। / These five graphs visualise planetary strength, house bindus, composite strength, the 365-day trend and the life-domain radar.</div>
-          <KundaliChartsView chartData={chartData} printMode />
+      </div>
+    );
+  };
+
+  // Shared Reusable Section Blocks
+  const ch1ProfileBlock = (
+    <>
+      <div className="book-chapter-head">
+        {L('ଅଧ୍ୟାୟ ୧ — ଜନ୍ମ ବିବରଣୀ ଓ ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ', 'अध्याय १ — जन्म विवरण एवं जन्म पंचांग', 'Chapter 1 — Birth Profile & Janma Panchanga (5 Pillars)')}
+      </div>
+      <table className="book-table">
+        <tbody>
+          <tr>
+            <td className="k">{L('ନାମ', 'नाम', 'Name')}</td>
+            <td>
+              <span className="inline-flex items-center gap-2">
+                {chartData.photoDataUrl && (
+                  <img
+                    src={chartData.photoDataUrl}
+                    alt={displayNativeName}
+                    className="w-7 h-7 rounded-full object-cover border border-amber-700 shrink-0"
+                  />
+                )}
+                <span>{displayNativeName}</span>
+              </span>
+            </td>
+            <td className="k">{L('ଲିଙ୍ଗ', 'लिंग', 'Gender')}</td><td>{genderLabel}</td>
+          </tr>
+          <tr>
+            <td className="k">{L('ଜନ୍ମ ତାରିଖ ଓ ସମୟ', 'जन्म तिथि व समय', 'Birth Date & Time')}</td><td>{birthDateRaw}{birthTimeFormatted ? ` • ${birthTimeFormatted}` : ''}</td>
+            <td className="k">{L('ଜନ୍ମ ସ୍ଥାନ', 'जन्म स्थान', 'Birth Place')}</td><td>{chartData.birthPlace}</td>
+          </tr>
+          <tr>
+            <td className="k">{L('ଅକ୍ଷାଂଶ / ଦ୍ରାଘିମା', 'अक्षांश / देशांतर', 'Lat / Lon')}</td><td>{formatLatLonHemisphere(chartData.latitude, chartData.longitude, 4, formatNumber)}</td>
+            <td className="k">{L('ଅୟନାଂଶ', 'अयनांश', 'Ayanamsa')}</td><td>{formatNumber(chartData.ayanamsa)}° ({L('ଲାହିରି', 'लाहिरी', 'Lahiri')})</td>
+          </tr>
+          <tr>
+            <td className="k">{L('ଲଗ୍ନ', 'लग्न', 'Ascendant')}</td><td>{tRashi(chartData.ascendantSign)} ({ascDMS})</td>
+            <td className="k">{L('ଚନ୍ଦ୍ର ରାଶି ଓ ନକ୍ଷତ୍ର', 'चन्द्र राशि व नक्षत्र', 'Moon & Nakshatra')}</td><td>{tRashi(chartData.planets.Chandra.sign)} • {tNakshatra(chartData.planets.Chandra.nakshatra)}-{formatNumber(chartData.planets.Chandra.pada)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div className="book-subhead">{L('ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ — ୫ ପବିତ୍ର ଅଙ୍ଗ', 'जन्म पंचांग — ५ पवित्र अंग', 'Janma Panchanga — 5 Sacred Pillars')}</div>
+      <table className="book-table">
+        <tbody>
+          {[
+            chartData.janmaPanchanga.tithi,
+            chartData.janmaPanchanga.vara,
+            chartData.janmaPanchanga.nakshatra,
+            chartData.janmaPanchanga.yoga,
+            chartData.janmaPanchanga.karana,
+          ].map((pl, i) => (
+            <tr key={i}>
+              <td className="k" style={{ width: '22%' }}>{pl.name[language]}</td>
+              <td style={{ width: '34%' }}>{pl.value[language]}</td>
+              <td className="k" style={{ width: '14%' }}>{L('ସ୍ୱାମୀ', 'स्वामी', 'Lord')}</td>
+              <td>
+                {typeof pl.rulingLord === 'string'
+                  ? (PLANET_ORDER as string[]).includes(pl.rulingLord)
+                    ? tGraha(pl.rulingLord as PlanetName)
+                    : pl.rulingLord
+                  : '—'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="book-subhead">{L('ଆଜିର ଶୁଭ ମାର୍ଗଦର୍ଶନ, ତାରାବଳ ଓ ଚନ୍ଦ୍ରବଳ', 'आज का शुभ मार्गदर्शन, ताराबल एवं चन्द्रबल', "Today's Guidelines, Tarabala & Chandrabala")}</div>
+      <div className="book-note">
+        <b>{L('ଶୁଭ ରଙ୍ଗ:', 'शुभ रंग:', 'Color:')}</b> {chartData.dailyGuide.luckyGuidelines.color[language]} •{' '}
+        <b>{L('ଶୁଭ ଅଙ୍କ:', 'शुभ अंक:', 'Number:')}</b> {formatNumber(chartData.dailyGuide.luckyGuidelines.number)} •{' '}
+        <b>{L('ଶୁଭ ଦିଗ:', 'शुभ दिशा:', 'Direction:')}</b> {chartData.dailyGuide.luckyGuidelines.direction[language]}
+        <br />
+        <b>{L('ମନ୍ତ୍ର:', 'मंत्र:', 'Mantra:')}</b> {chartData.dailyGuide.luckyGuidelines.mantraLocalized?.[language] || chartData.dailyGuide.luckyGuidelines.mantra}
+      </div>
+      <table className="book-table">
+        <tbody>
+          <tr>
+            <td className="k" style={{ width: '20%' }}>{L('ତାରାବଳ', 'ताराबल', 'Tarabala')}</td>
+            <td>
+              <b>{chartData.dailyGuide.tarabala.taraName[language]} ({mapTok(TARA_TYPE_LABELS, chartData.dailyGuide.tarabala.taraType)})</b> —{' '}
+              {chartData.dailyGuide.tarabala.isAuspicious ? L('ଶୁଭ', 'शुभ', 'Auspicious') : L('ସତର୍କ', 'सतर्क', 'Caution')}:{' '}
+              {chartData.dailyGuide.tarabala.guidance[language]}
+            </td>
+          </tr>
+          <tr>
+            <td className="k">{L('ଚନ୍ଦ୍ରବଳ', 'चन्द्रबल', 'Chandrabala')}</td>
+            <td>
+              <b>{L('ଭାବ', 'भाव', 'House')} {formatNumber(chartData.dailyGuide.chandrabala.houseFromNatalMoon)}</b> —{' '}
+              {chartData.dailyGuide.chandrabala.isAuspicious ? L('ଶୁଭ', 'शुभ', 'Auspicious') : L('ସତର୍କ', 'सतर्क', 'Caution')}:{' '}
+              {chartData.dailyGuide.chandrabala.guidance[language]}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </>
+  );
+
+  const ch2ChartsPlanetsBlock = (
+    <>
+      <div className="book-chapter-head book-ch-indigo">
+        {L('ଅଧ୍ୟାୟ ୨ — ଲଗ୍ନ ଓ ନବାଂଶ ଚକ୍ର ଏବଂ ୯ ଗ୍ରହ ସ୍ଫୁଟ', 'अध्याय २ — लग्न एवं नवांश चक्र तथा ९ ग्रह स्फुट', 'Chapter 2 — D1 & D9 Chakra + 9-Graha Sphutas')}
+      </div>
+      <div className="kundali-dual-charts">
+        {renderPrintChakra(L('ଲଗ୍ନ କୁଣ୍ଡଳୀ (D1)', 'लग्न कुण्डली (D1)', 'Lagna Kundali (D1)'), chartData.houses, chartData.ascendantSign)}
+        {renderPrintChakra(
+          L('ନବାଂଶ କୁଣ୍ଡଳୀ (D9)', 'नवांश कुण्डली (D9)', 'Navamsha Kundali (D9)'),
+          chartData.navamshaHouses,
+          chartData.vargas?.D9?.ascendantSign || chartData.ascendantSign
+        )}
+      </div>
+      <div className="book-subhead">{L('ଗ୍ରହ ସ୍ଫୁଟ ତାଲିକା (DMS)', 'ग्रह स्फुट तालिका (DMS)', 'Planetary Positions (DMS)')}</div>
+      <table className="book-table">
+        <thead>
+          <tr>
+            <th>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
+            <th>{L('ରାଶି', 'राशि', 'Rashi')}</th>
+            <th>{L('ଅଂଶ-କଳା', 'अंश-कला', 'DMS')}</th>
+            <th>{L('ନକ୍ଷତ୍ର-ପାଦ', 'नक्षत्र-पाद', 'Nakshatra-Pada')}</th>
+            <th style={{ width: '7%' }}>{L('ଭାବ', 'भाव', 'H')}</th>
+            <th>{L('ଅବସ୍ଥା', 'स्थिति', 'Dignity')}</th>
+            <th style={{ width: '9%' }}>{L('ବକ୍ରୀ', 'वक्री', 'Vakri')}</th>
+            <th>{L('ନବାଂଶ', 'नवांश', 'D9')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {PLANET_ORDER.map(g => {
+            const p = chartData.planets[g];
+            return (
+              <tr key={g}>
+                <td className="font-bold">{tGraha(g)}</td>
+                <td>{tRashi(p.sign)}</td>
+                <td>{formatNumber(String(p.deg).padStart(2, '0'))}°{formatNumber(String(p.min).padStart(2, '0'))}'{formatNumber(String(p.sec).padStart(2, '0'))}"</td>
+                <td>{tNakshatra(p.nakshatra)}-{formatNumber(p.pada)}</td>
+                <td>{formatNumber(p.house)}</td>
+                <td>
+                  {mapTok(DIGNITY_LABELS, p.dignity)}
+                  {p.isCombust ? ` + ${L('ଅସ୍ତ', 'अस्त', 'Combust')}` : ''}
+                </td>
+                <td>{p.isRetrograde ? L('ବକ୍ରୀ', 'वक्री', 'R') : '—'}</td>
+                <td>{tRashi(p.navamshaSign)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
+  );
+
+  const ch3DashaBlock = (includeAntardashas = false) => {
+    const activeMahaObj = chartData.dashas.find(d => d.planet === maha);
+    const antars = includeAntardashas ? (activeMahaObj?.subDashas || []) : [];
+    return (
+      <>
+        <div className="book-chapter-head book-ch-violet">
+          {L('ଅଧ୍ୟାୟ ୩ — ପଞ୍ଚସ୍ତରୀୟ ବିଂଶୋତ୍ତରୀ ଦଶା ଓ ଫଳ', 'अध्याय ३ — पंचस्तरीय विंशोत्तरी दशा एवं फल', 'Chapter 3 — 5-Tier Vimshottari Dasha & Phala')}
         </div>
-        {/* ============ CHAPTER 6 — Life Domains & Remedies ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय ६ — जीवन क्षेत्र एवं उपचार<br /><span className="chapter-sub">Chapter 6 — Life Domains, Ratna, Rudraksha & Daana</span></div>
-          <table className="book-table">
-            <thead><tr><th>क्षेत्र / Domain</th><th>Stars</th><th>विश्लेषण / Analysis</th><th>रणनीति / Strategy</th></tr></thead>
-            <tbody>{chartData.lifeDomains.domains.map(dm => (
-              <tr key={dm.domainId}><td className="font-bold">{dm.title[language]}</td><td>{'★'.repeat(dm.rating)}{'☆'.repeat(5 - dm.rating)}</td><td>{dm.analysis[language]}</td><td>{dm.strategicRemedy[language]}</td></tr>
-            ))}</tbody>
-          </table>
-          <div className="book-subhead">रत्न सुझाव / Gemstones</div>
-          <table className="book-table">
-            <thead><tr><th>Type</th><th>Stone</th><th>Planet</th><th>Metal</th><th>Finger</th><th>Day</th><th>Mantra</th></tr></thead>
-            <tbody>{chartData.remedies.gemstones.map((gm, i) => (
-              <tr key={i}><td>{gm.typeName[language]}</td><td className="font-bold">{gm.gemstone[language]}</td><td>{tGraha(gm.rulingPlanet)}</td><td>{gm.metal[language]}</td><td>{gm.finger[language]}</td><td>{gm.dayToWear[language]}</td><td>{gm.mantra}</td></tr>
-            ))}</tbody>
-          </table>
-          <div className="book-subhead">रुद्राक्ष एवं दान / Rudraksha & Daana</div>
-          <div className="book-note">{chartData.remedies.rudrakshas.map(r => `${r.mukhi}-mukhi (${tGraha(r.rulingPlanet)})`).join(' • ')} • जगन्नाथ: {chartData.remedies.jagannathRemedy.stotra}</div>
-          <table className="book-table">
-            <tbody>{chartData.remedies.daanaRemedies.map((dn, i) => (
-              <tr key={i}><td className="k">{dn.day[language]}</td><td>{dn.item[language]}</td><td className="k">लाभ</td><td>{dn.target[language]}</td></tr>
-            ))}</tbody>
-          </table>
+        <div className="book-note">
+          <b>{L('ବର୍ତ୍ତମାନ ଦଶା ଶୃଙ୍ଖଳା:', 'वर्तमान दशा श्रृंखला:', 'Current Chain:')}</b>{' '}
+          {tGraha(maha)} → {tGraha(chartData.currentDasha.antardasha)} →{' '}
+          {chartData.currentDasha.pratyantardasha ? tGraha(chartData.currentDasha.pratyantardasha) : '—'} →{' '}
+          {chartData.currentDasha.sookshmasha ? tGraha(chartData.currentDasha.sookshmasha) : '—'} →{' '}
+          {chartData.currentDasha.pranadasha ? tGraha(chartData.currentDasha.pranadasha) : '—'} ({chartData.currentDasha.startDate} → {chartData.currentDasha.endDate} • {formatNumber(chartData.currentDasha.progressPercentage)}%)
         </div>
-        {/* ============ CHAPTER 7 — Special Lagnas & Upagrahas ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय ७ — विशेष लग्न एवं उपग्रह<br /><span className="chapter-sub">Chapter 7 — Special Lagnas, Indu Lagna & Upagrahas (Classical Parashari)</span></div>
-          <table className="book-table">
-            <thead><tr><th>लग्न / Lagna</th><th>राशि / Rashi</th><th>अंश / Degree</th><th>भाव / House</th><th>स्वामी / Lord</th><th>महत्व / Significance</th></tr></thead>
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th>{L('ମହାଦଶା', 'महादशा', 'Mahadasha')}</th>
+              <th>{L('ଆରମ୍ଭ', 'प्रारंभ', 'Start')}</th>
+              <th>{L('ସମାପ୍ତି', 'समाप्ति', 'End')}</th>
+              <th style={{ width: '14%' }}>{L('ବର୍ଷ', 'वर्ष', 'Years')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chartData.dashas.map(d => (
+              <tr key={d.planet} className={d.planet === maha ? 'row-active' : ''}>
+                <td className="font-bold">
+                  {tGraha(d.planet)}
+                  {d.planet === maha ? ` (${L('ଚାଲୁ', 'सक्रिय', 'Active')})` : ''}
+                </td>
+                <td>{d.startDate}</td>
+                <td>{d.endDate}</td>
+                <td>{formatNumber(d.durationYears)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {antars.length > 0 && (
+          <>
+            <div className="book-subhead">
+              {tGraha(maha)} — {L('ଅନ୍ତର୍ଦ୍ଦଶା ଉପ-ସମୟ ସୂଚୀ', 'अंतर्दशा उप-अवधि तालिका', 'Active Mahadasha Antardasha Periods')}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[0, 3, 6].map(startIdx => (
+                <table key={startIdx} className="book-table !my-0">
+                  <thead>
+                    <tr>
+                      <th>{L('ଅନ୍ତର', 'अंतर', 'Sub')}</th>
+                      <th>{L('ସମୟ', 'अवधि', 'Period')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {antars.slice(startIdx, startIdx + 3).map((ad, k) => (
+                      <tr key={k} className={ad.planet === chartData.currentDasha.antardasha ? 'row-active' : ''}>
+                        <td className="font-bold">{COMPACT_GRAHA[ad.planet]?.[language] || tGraha(ad.planet)}</td>
+                        <td className="text-[8.2px] font-mono">{ad.startDate.slice(0, 7)} → {ad.endDate.slice(0, 7)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ))}
+            </div>
+          </>
+        )}
+        <div className="book-note"><b>{tGraha(maha)}:</b> {getDashaPhala(maha)[language]}</div>
+        <div className="book-note"><b>{tGraha(chartData.currentDasha.antardasha)}:</b> {getDashaPhala(chartData.currentDasha.antardasha)[language]}</div>
+      </>
+    );
+  };
+
+  const buildDoshaBlock = () => (
+    <>
+      <div className="book-subhead">{L('ବିଶେଷ ଦୋଷ ପରୀକ୍ଷା', 'विशेष दोष परीक्षा', 'Special Dosha Tests')}</div>
+      <div className="book-note">
+        <b>{L('ମାଙ୍ଗଳିକ ଦୋଷ:', 'मांगलिक दोष:', 'Manglik:')}</b> {yesNo(chartData.manglik.isManglik)} — {chartData.manglik.description[language]}
+      </div>
+      <div className="book-note">
+        <b>{L('କାଳସର୍ପ ଦୋଷ:', 'कालसर्प दोष:', 'Kala-Sarpa:')}</b> {chartData.kalaSarpa.hasDosha ? chartData.kalaSarpa.name[language] : L('ନାହିଁ', 'नहीं', 'No')} — {chartData.kalaSarpa.description[language]}
+      </div>
+      <div className="book-note">
+        <b>{L('ଶନି ସାଢ଼େସାତି:', 'शनि साढ़ेसाती:', 'Sade-Sati:')}</b>{' '}
+        {sadeSatiPhaseText}{' '}
+        — {tRashi(chartData.gochara.sadeSati.saturnCurrentSign)} ({formatNumber(chartData.gochara.sadeSati.saturnDegree)}°) • {chartData.gochara.sadeSati.remedy[language]}
+      </div>
+    </>
+  );
+
+  const ch5VimsopakaBlock = (
+    <>
+      <div className="book-subhead">{L('ବିଂଶୋପକ ବଳ ଓ ଇଷ୍ଟ-କଷ୍ଟ ଫଳ (୨୦ ବିନ୍ଦୁ)', 'विंशोपक बल एवं इष्ट-कष्ट फल (२० बिंदु)', 'Vimsopaka Bala & Ishta/Kashta Phala (20-Pt)')}</div>
+      <div className="grid grid-cols-2 gap-2.5">
+        {[PLANET_ORDER.slice(0, 5), PLANET_ORDER.slice(5)].map((grp, grpIdx) => (
+          <table key={grpIdx} className="book-table !my-0">
+            <thead>
+              <tr>
+                <th>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
+                <th>{L('ଅଙ୍କ', 'अंक', 'Score')}</th>
+                <th>{L('ଶ୍ରେଣୀ', 'श्रेणी', 'Grade')}</th>
+                <th>{L('ଇଷ୍ଟ / କଷ୍ଟ', 'इष्ट / कष्ट', 'Ishta/Kashta')}</th>
+              </tr>
+            </thead>
             <tbody>
-              {[chartData.specialLagnas.sriLagna, chartData.specialLagnas.horaLagna, chartData.specialLagnas.ghatiLagna, chartData.specialLagnas.pranapadaLagna, chartData.specialLagnas.karakamshaLagna, chartData.specialLagnas.mandi, chartData.specialLagnas.gulika].map((sl, i) => (
-                <tr key={i}><td className="font-bold">{sl.name[language]}</td><td>{tRashi(sl.sign)}</td><td>{sl.degreeInSign.toFixed(2)}°</td><td>{formatNumber(sl.house)}</td><td>{tGraha(sl.signLord)}</td><td>{sl.significance[language]}</td></tr>
+              {grp.map(g => {
+                const vb = chartData.vimsopakaBala.planets[g];
+                return (
+                  <tr key={g}>
+                    <td className="font-bold">{tGraha(g)}</td>
+                    <td className="font-bold">{formatNumber(vb.vimsopakaScore)}</td>
+                    <td>{vb.gradeName[language]}</td>
+                    <td>{formatNumber(vb.ishtaPhala)} / {formatNumber(vb.kashtaPhala)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ))}
+      </div>
+    </>
+  );
+
+  const ch5BhinnaBlock = (
+    <>
+      <div className="book-subhead">{L('ଭିନ୍ନ ଅଷ୍ଟକବର୍ଗ ମ୍ୟାଟ୍ରିକ୍ସ (୭ ଗ୍ରହ × ୧୨ ଭାବ)', 'भिन्नाष्टकवर्ग तालिका (७ ग्रह × १२ भाव)', 'Bhinna Ashtakavarga Matrix (7 Grahas × 12 Houses)')}</div>
+      <table className="book-table">
+        <thead>
+          <tr>
+            <th style={{ width: '13%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
+            {chartData.houses.map(h => (
+              <th key={h.houseNumber} style={{ textAlign: 'center', paddingLeft: '2px', paddingRight: '2px' }}>
+                {formatNumber(h.houseNumber)}
+              </th>
+            ))}
+            <th style={{ width: '8%', textAlign: 'center' }}>{L('ମୋଟ', 'कुल', 'Sum')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {VIM_ORDER.map(g => {
+            const bav = chartData.ashtakavarga.bav[g];
+            if (!bav) return null;
+            return (
+              <tr key={g}>
+                <td className="font-bold">{COMPACT_GRAHA[g][language]}</td>
+                {chartData.houses.map(h => {
+                  const val = bav.bindus[h.signIndex] ?? 0;
+                  return (
+                    <td
+                      key={h.houseNumber}
+                      className={`text-center ${val >= 5 ? 'font-bold bg-emerald-50 text-emerald-900' : val <= 2 ? 'text-rose-800' : ''}`}
+                      style={{ paddingLeft: '2px', paddingRight: '2px' }}
+                    >
+                      {formatNumber(val)}
+                    </td>
+                  );
+                })}
+                <td className="font-bold text-center">{formatNumber(bav.totalBindus)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
+  );
+
+  const ch5AshtakavargaBlock = (
+    <>
+      <div className="book-subhead">{L('ସର୍ବାଷ୍ଟକବର୍ଗ (୩୩୭ ବିନ୍ଦୁ — ଭାବ ଅନୁସାରେ)', 'सर्वाष्टकवर्ग (३३७ बिंदु — भाव क्रमानुसार)', 'Sarvashtakavarga (337 Bindus by House)')}</div>
+      <table className="book-table">
+        <thead>
+          <tr>
+            {chartData.houses.map(h => (
+              <th key={h.houseNumber}>
+                <div>{formatNumber(h.houseNumber)}</div>
+                <div className="text-[7px] font-semibold opacity-80">{shortRashi(h.sign)}</div>
+              </th>
+            ))}
+            <th>{L('ମୋଟ', 'कुल', 'Total')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {chartData.houses.map(h => {
+              const b = chartData.ashtakavarga.sarvashtakavarga[h.signIndex] ?? 0;
+              return (
+                <td key={h.houseNumber} className={b >= 30 ? 'font-bold bg-amber-50 text-center' : 'text-center'}>
+                  {formatNumber(b)}
+                </td>
+              );
+            })}
+            <td className="font-bold text-center">{formatNumber(chartData.ashtakavarga.totalBindus)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div className="book-note">
+        {L('ତ୍ରିକୋଣ ଶୋଧନ:', 'त्रिकोण शोधन:', 'Trikona Shodhana:')} {chartData.houses.map(h => formatNumber(chartData.ashtakavarga.trikonaShodhana[h.signIndex] ?? 0)).join(', ')} •{' '}
+        {L('ଏକାଧିପତ୍ୟ ଶୋଧନ:', 'एकाधिपत्य शोधन:', 'Ekadhipatya Shodhana:')} {chartData.houses.map(h => formatNumber(chartData.ashtakavarga.ekadhipatyaShodhana[h.signIndex] ?? 0)).join(', ')}
+      </div>
+    </>
+  );
+
+  const ch5StrengthBlock = (includeVimsopakaTable: boolean, includeSarvashtakavarga = true, includeBhinna = false) => (
+    <>
+      <div className="book-chapter-head book-ch-emerald">
+        {L('ଅଧ୍ୟାୟ ୫ — ଷଡ଼ବଳ, ବିଂଶୋପକ ଓ ସର୍ବାଷ୍ଟକବର୍ଗ', 'अध्याय ५ — षड्बल, विंशोपक एवं सर्वाष्टकवर्ग', 'Chapter 5 — Shadbala, Vimsopaka & 337-Bindu Ashtakavarga')}
+      </div>
+      <div className="book-subhead">{L('ଷଡ଼ବଳ (୬-ସ୍ତରୀୟ ଗ୍ରହ ବଳ)', 'षड्बल (६-स्तरीय ग्रह बल)', 'Shadbala (6-Fold Strength)')}</div>
+      <table className="book-table">
+        <thead>
+          <tr>
+            <th>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
+            <th>{L('ସ୍ଥାନ', 'स्थान', 'Sthana')}</th>
+            <th>{L('ଦିଗ୍', 'दिग्', 'Dig')}</th>
+            <th>{L('କାଳ', 'काल', 'Kaala')}</th>
+            <th>{L('ଚେଷ୍ଟା', 'चेष्टा', 'Chesta')}</th>
+            <th>{L('ନୈସର୍ଗିକ', 'नैसर्गिक', 'Naisargika')}</th>
+            <th>{L('ଦୃକ୍', 'दृक्', 'Drik')}</th>
+            <th>{L('ମୋଟ ରୂପ', 'कुल रूप', 'Rupas')}</th>
+            <th>%</th>
+            <th>{L('କ୍ରମ', 'रैंक', 'Rank')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {VIM_ORDER.map(g => {
+            const s = chartData.shadbala.planets[g];
+            return (
+              <tr key={g}>
+                <td className="font-bold">{tGraha(g)}</td>
+                <td>{formatNumber(s.sthanaBala)}</td>
+                <td>{formatNumber(s.digBala)}</td>
+                <td>{formatNumber(s.kaalaBala)}</td>
+                <td>{formatNumber(s.chestaBala)}</td>
+                <td>{formatNumber(s.naisargikaBala)}</td>
+                <td>{formatNumber(s.drikBala)}</td>
+                <td className="font-bold">{formatNumber(s.totalRupas)}</td>
+                <td>{formatNumber(s.strengthPercentage)}%</td>
+                <td>{formatNumber(s.rank)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div className="book-note">
+        {L('ସର୍ବାଧିକ ବଳବାନ:', 'सर्वाधिक बलवान:', 'Strongest:')} <b>{tGraha(chartData.shadbala.strongestPlanet)}</b> •{' '}
+        {L('ସବୁଠୁ ଦୁର୍ବଳ:', 'सर्वाधिक दुर्बल:', 'Weakest:')} <b>{tGraha(chartData.shadbala.weakestPlanet)}</b> •{' '}
+        {L('ବିଂଶୋପକ ଶ୍ରେଷ୍ଠ:', 'विंशोपक श्रेष्ठ:', 'Vimsopaka Top:')} <b>{tGraha(chartData.vimsopakaBala.highestVimsopakaPlanet)}</b>
+      </div>
+
+      {includeVimsopakaTable && ch5VimsopakaBlock}
+      {includeSarvashtakavarga && ch5AshtakavargaBlock}
+      {includeBhinna && ch5BhinnaBlock}
+    </>
+  );
+
+  // ============ PAGE 1: ROYAL COVER (ZERO EMPTY GAPS + RASHI EMBLEM SEALS) ============
+  sheetPages.push({
+    id: 'cover',
+    title: L('ମୂଳ ପୃଷ୍ଠା', 'मुख्य पृष्ठ', 'Cover'),
+    body: (
+      <div className="book-cover-inner">
+        {/* Top Crest Header with Twin Exact Rashi SVG Seals */}
+        <div>
+          <div className="flex items-center justify-between gap-3 px-1">
+            <div className="flex flex-col items-center shrink-0">
+              <RashiEmblem sign={chartData.planets.Chandra.sign} size={isLandscape ? 42 : 52} variant="print" />
+              <span className="text-[8px] font-extrabold text-amber-900 mt-0.5 leading-tight">
+                {L('ଜନ୍ମ ରାଶି:', 'जन्म राशि:', 'Moon:')} {shortRashi(chartData.planets.Chandra.sign)}
+              </span>
+            </div>
+
+            <div className="flex-1 min-w-0 text-center">
+              <div className="mx-auto mb-1 inline-flex items-center justify-center rounded-full p-[2px] bg-gradient-to-br from-amber-500 via-yellow-300 to-amber-700 shadow-sm">
+                <img
+                  src={acharyaBrand?.logoDataUrl || brandLogoUrl}
+                  alt="DivyaJyoti Vedic Panchang &amp; Kundali Official Logo"
+                  crossOrigin="anonymous"
+                  className={`${isLandscape ? 'w-10 h-10' : 'w-12 h-12'} object-cover rounded-full bg-[#050738]`}
+                />
+              </div>
+              <div className="text-[10px] tracking-[0.18em] uppercase mt-0.5 font-extrabold text-amber-800">
+                {acharyaBrand?.tagline || L('ଓଁ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ', 'ॐ श्री गणेशाय नमः', 'Om Shri Ganeshaya Namah')}
+              </div>
+              <h1 className="book-title">{brandHeaderText}</h1>
+              {acharyaBrand && (acharyaBrand.astrologerName || acharyaBrand.address || acharyaBrand.phone) && (
+                <div className="text-[9px] font-bold text-stone-700 mt-0.5 flex items-center justify-center gap-2 flex-wrap">
+                  <span>{[acharyaBrand.astrologerName, acharyaBrand.address, acharyaBrand.phone].filter(Boolean).join(' • ')}</span>
+                </div>
+              )}
+            </div>
+
+            <OfflineQrBadge
+              value={acharyaQrTarget || PLAY_STORE_QR_URL}
+              size={isLandscape ? 38 : 44}
+              caption={acharyaQrTarget ? L('ସ୍କାନ୍', 'स्कैन', 'SCAN') : L('ଆପ୍ ପାଆନ୍ତୁ', 'ऐप पाएं', 'GET APP')}
+            />
+
+            <div className="flex flex-col items-center shrink-0">
+              <RashiEmblem sign={chartData.ascendantSign} size={isLandscape ? 42 : 52} variant="print" />
+              <span className="text-[8px] font-extrabold text-amber-900 mt-0.5 leading-tight">
+                {L('ଲଗ୍ନ:', 'लग्न:', 'Lagna:')} {shortRashi(chartData.ascendantSign)}
+              </span>
+            </div>
+          </div>
+          <div className="book-rule" />
+        </div>
+
+        {/* Native Identity Hero Banner (with Optional Royal Portrait Photo!) */}
+        <div className="rounded-lg border border-amber-500/70 bg-gradient-to-r from-amber-50 via-yellow-50/70 to-amber-50 px-4 py-2.5 shadow-sm flex items-center justify-center gap-3.5">
+          {chartData.photoDataUrl && (
+            <img
+              data-testid="kundali-print-native-photo"
+              src={chartData.photoDataUrl}
+              alt={displayNativeName}
+              className={`${isLandscape ? 'w-12 h-12' : 'w-14 h-14'} rounded-full object-cover border-2 border-amber-600 shadow-md shrink-0`}
+            />
+          )}
+          <div className={chartData.photoDataUrl ? 'text-left min-w-0' : 'text-center'}>
+            <div className="text-2xl sm:text-3xl font-extrabold text-stone-900 leading-tight">{displayNativeName}</div>
+            <div className="text-[11.5px] font-bold text-amber-900 mt-1">
+              {L('ଲଗ୍ନ:', 'लग्न:', 'Lagna:')} {tRashi(chartData.ascendantSign)} ({ascDMS}) •{' '}
+              {L('ଚନ୍ଦ୍ର ରାଶି:', 'चन्द्र राशि:', 'Moon Rashi:')} {tRashi(chartData.planets.Chandra.sign)} •{' '}
+              {tNakshatra(chartData.planets.Chandra.nakshatra)} ({L('ପାଦ', 'पाद', 'Pada')} {formatNumber(chartData.planets.Chandra.pada)})
+            </div>
+          </div>
+        </div>
+
+        {/* 4 High-Contrast Birth Telemetry Cards */}
+        <div className="book-cover-grid">
+          <div className="px-2.5 py-1.5 rounded-md border border-amber-500/60 bg-amber-50/60">
+            <div className="text-[8.5px] uppercase text-amber-900 font-extrabold leading-tight">{L('ଜନ୍ମ ତାରିଖ ଓ ସମୟ', 'जन्म तिथि व समय', 'Birth Date & Time')}</div>
+            <div className="font-bold text-stone-900 text-[10px] mt-0.5 leading-snug">{birthDateRaw}{birthTimeFormatted ? ` • ${birthTimeFormatted}` : ''}</div>
+          </div>
+          <div className="px-2.5 py-1.5 rounded-md border border-amber-500/60 bg-amber-50/60">
+            <div className="text-[8.5px] uppercase text-amber-900 font-extrabold leading-tight">{L('ଜନ୍ମ ସ୍ଥାନ', 'जन्म स्थान', 'Birth Place')}</div>
+            <div className="font-bold text-stone-900 text-[10.5px] mt-0.5 leading-snug">{chartData.birthPlace}</div>
+          </div>
+          <div className="px-2.5 py-1.5 rounded-md border border-amber-500/60 bg-amber-50/60">
+            <div className="text-[8.5px] uppercase text-amber-900 font-extrabold leading-tight">{L('ଅକ୍ଷାଂଶ', 'अक्षांश', 'Latitude')}</div>
+            <div className="font-bold text-stone-900 text-[10.5px] mt-0.5 leading-snug">{latStr}</div>
+          </div>
+          <div className="px-2.5 py-1.5 rounded-md border border-amber-500/60 bg-amber-50/60">
+            <div className="text-[8.5px] uppercase text-amber-900 font-extrabold leading-tight">{L('ଦ୍ରାଘିମା', 'देशांतर', 'Longitude')}</div>
+            <div className="font-bold text-stone-900 text-[10.5px] mt-0.5 leading-snug">{lonStr}</div>
+          </div>
+        </div>
+
+        {/* Core Lagna Chart + Panchanga Summary */}
+        <div className="grid grid-cols-2 gap-3 text-left items-stretch">
+          {renderPrintChakra(L('ଲଗ୍ନ କୁଣ୍ଡଳୀ (D1)', 'लग्न कुण्डली (D1)', 'Lagna Kundali (D1)'), chartData.houses, chartData.ascendantSign, true)}
+          <div className="flex flex-col justify-between">
+            <div className="text-[10.5px] font-extrabold text-amber-900 border-b border-amber-400 pb-0.5 mb-1">
+              {L('ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ ସାରାଂଶ', 'जन्म पंचांग सारांश', 'Janma Panchanga Glance')}
+            </div>
+            <table className="book-table !my-0">
+              <tbody>
+                <tr><td className="k" style={{ width: '38%' }}>{L('ତିଥି', 'तिथि', 'Tithi')}</td><td>{chartData.janmaPanchanga.tithi.value[language]}</td></tr>
+                <tr><td className="k">{L('ବାର', 'वार', 'Vara')}</td><td>{chartData.janmaPanchanga.vara.value[language]}</td></tr>
+                <tr><td className="k">{L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra')}</td><td>{chartData.janmaPanchanga.nakshatra.value[language]}</td></tr>
+                <tr><td className="k">{L('ଯୋଗ', 'योग', 'Yoga')}</td><td>{chartData.janmaPanchanga.yoga.value[language]}</td></tr>
+                <tr><td className="k">{L('କରଣ', 'करण', 'Karana')}</td><td>{chartData.janmaPanchanga.karana.value[language]}</td></tr>
+                <tr><td className="k">{L('ଲିଙ୍ଗ', 'लिंग', 'Gender')}</td><td>{genderLabel}</td></tr>
+                <tr><td className="k">{L('ବର୍ତ୍ତମାନ ଦଶା', 'वर्तमान दशा', 'Active Dasha')}</td><td>{tGraha(maha)} / {tGraha(chartData.currentDasha.antardasha)}</td></tr>
+                <tr><td className="k">{L('ଅୟନାଂଶ', 'अयनांश', 'Ayanamsa')}</td><td>{formatNumber(chartData.ayanamsa)}° ({L('ଲାହିରି', 'लाहिरी', 'Lahiri')})</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Lower Constitution & Avakahada Matrix (Eliminates Lower Blank Void cleanly!) */}
+        {!isLandscape ? (
+          <div className="text-left space-y-1.5">
+            <div className="text-[10.5px] font-extrabold text-amber-900 border-b border-amber-400 pb-0.5 flex items-center justify-between">
+              <span>{L('ଅଵକହଡ଼ା ଚକ୍ର ଓ ଶୁଭ ତତ୍ତ୍ୱ ସାରାଂଶ', 'अवकहड़ा चक्र एवं शुभ तत्त्व सारांश', 'Avakahada Constitution & Lucky Key')}</span>
+              <span className="text-[9px] font-bold text-stone-600">
+                {chartData.nakshatraSacred.deity.name[language]} • {chartData.janmaPanchanga.elementalBalance.dominantElement[language]}
+              </span>
+            </div>
+            <table className="book-table !my-0">
+              <tbody>
+                <tr>
+                  <td className="k" style={{ width: '16%' }}>{L('ବର୍ଣ୍ଣ / ବଶ୍ୟ', 'वर्ण / वश्य', 'Varna / Vashya')}</td>
+                  <td style={{ width: '34%' }}>{chartData.avakhada.varna[language]} • {chartData.avakhada.vashya[language]}</td>
+                  <td className="k" style={{ width: '16%' }}>{L('ଗଣ / ନାଡ଼ୀ', 'गण / नाड़ी', 'Gana / Nadi')}</td>
+                  <td>{chartData.avakhada.gana[language]} • {chartData.avakhada.nadi[language]}</td>
+                </tr>
+                <tr>
+                  <td className="k">{L('ଯୋନି / ତତ୍ତ୍ୱ', 'योनि / तत्त्व', 'Yoni / Tatwa')}</td>
+                  <td>{chartData.avakhada.yoni[language]} • {chartData.avakhada.tatwa[language]}</td>
+                  <td className="k">{L('ନାମ ଅକ୍ଷର', 'नाम अक्षर', 'Name Letters')}</td>
+                  <td>{(chartData.avakhada.namaAksharasLocalized?.[language] ?? chartData.avakhada.namaAksharas).join(', ')} ({L('ପାଦ', 'पाद', 'Pada')} {formatNumber(chartData.avakhada.pada)})</td>
+                </tr>
+                <tr>
+                  <td className="k">{L('ଶୁଭ ରଙ୍ଗ / ଅଙ୍କ', 'शुभ रंग / अंक', 'Color / No.')}</td>
+                  <td>{chartData.dailyGuide.luckyGuidelines.color[language]} • {formatNumber(chartData.dailyGuide.luckyGuidelines.number)} ({chartData.dailyGuide.luckyGuidelines.direction[language]})</td>
+                  <td className="k">{L('ଇଷ୍ଟ ମନ୍ତ୍ର', 'इष्ट मंत्र', 'Key Mantra')}</td>
+                  <td className="font-semibold">{chartData.dailyGuide.luckyGuidelines.mantraLocalized?.[language] || chartData.dailyGuide.luckyGuidelines.mantra}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <table className="book-table !my-0 text-left">
+            <tbody>
+              <tr>
+                <td className="k" style={{ width: '12%' }}>{L('ବର୍ଣ୍ଣ / ଗଣ', 'वर्ण / गण', 'Varna / Gana')}</td>
+                <td style={{ width: '38%' }}>
+                  {chartData.avakhada.varna[language]} • {chartData.avakhada.vashya[language]} • {chartData.avakhada.gana[language]} • {chartData.avakhada.nadi[language]}
+                </td>
+                <td className="k" style={{ width: '13%' }}>{L('ଯୋନି / ଅକ୍ଷର', 'योनि / अक्षर', 'Yoni / Letters')}</td>
+                <td style={{ width: '37%' }}>
+                  {chartData.avakhada.yoni[language]} • {chartData.avakhada.tatwa[language]} • {(chartData.avakhada.namaAksharasLocalized?.[language] ?? chartData.avakhada.namaAksharas).join(', ')} ({formatNumber(chartData.avakhada.pada)})
+                </td>
+              </tr>
+              <tr>
+                <td className="k">{L('ଦେବତା / ତତ୍ତ୍ୱ', 'देवता / तत्त्व', 'Deity / Elem')}</td>
+                <td>
+                  {chartData.nakshatraSacred.deity.name[language]} • {chartData.janmaPanchanga.elementalBalance.dominantElement[language]}
+                </td>
+                <td className="k">{L('ଶୁଭ ଓ ମନ୍ତ୍ର', 'शुभ व मंत्र', 'Lucky & Mantra')}</td>
+                <td>
+                  {chartData.dailyGuide.luckyGuidelines.color[language]} (#{formatNumber(chartData.dailyGuide.luckyGuidelines.number)}, {chartData.dailyGuide.luckyGuidelines.direction[language]}) •{' '}
+                  {chartData.dailyGuide.luckyGuidelines.mantraLocalized?.[language] || chartData.dailyGuide.luckyGuidelines.mantra}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        )}
+
+        {/* Regal Bottom Colophon Seal */}
+        <div>
+          <div className="book-rule" />
+          <div className="text-[10px] text-stone-700 leading-snug pt-0.5">
+            <b>{editionLabel}</b> • {orientationBadge} •{' '}
+            {L('ଚିତ୍ରପକ୍ଷ (ଲାହିରି) ଶୁଦ୍ଧ ସିଦ୍ଧାନ୍ତ ଗଣନା • ପ୍ରସ୍ତୁତ ତାରିଖ', 'चित्रपक्ष (लाहिरी) शुद्ध सिद्धांत गणना • प्रस्तुत तिथि', 'Lahiri Chitra-Paksha Ephemeris • Generated')}: {genDate}
+          </div>
+        </div>
+      </div>
+    ),
+  });
+
+  // ============ SHORT EDITION (5 RICH FULL-FRAME PAGES) ============
+  if (mode === 'short') {
+    sheetPages.push({
+      id: 'ch1',
+      title: L('ସୂଚୀ ଓ ଅଧ୍ୟାୟ ୧', 'सूची एवं अध्याय १', 'Index & Ch. 1'),
+      body: (
+        <div>
+          <div className="book-note !mt-0 !mb-2.5">
+            <b>{L('ସୂଚୀପତ୍ର (ସଂକ୍ଷିପ୍ତ ସଂସ୍କରଣ):', 'सूचीपत्र (संक्षिप्त संस्करण):', 'Short Edition Index:')}</b>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 mt-1 text-[9.5px]">
+              {tocItems.map((it, idx) => <div key={idx}>{it}</div>)}
+            </div>
+          </div>
+          {ch1ProfileBlock}
+          {!isLandscape ? (
+            <>
+              <div className="book-subhead">{L('ପବିତ୍ର ନକ୍ଷତ୍ର ଦେବତା, ବୃକ୍ଷ ଓ ରତ୍ନ ପରାମର୍ଶ', 'पवित्र नक्षत्र देवता, वृक्ष एवं रत्न परामर्श', 'Sacred Nakshatra & Gemstone Recommendations')}</div>
+              <table className="book-table">
+                <tbody>
+                  <tr>
+                    <td className="k" style={{ width: '20%' }}>{L('ନକ୍ଷତ୍ର ଦେବତା', 'नक्षत्र देवता', 'Deity')}</td>
+                    <td style={{ width: '30%' }}>{chartData.nakshatraSacred.deity.name[language]} ({chartData.nakshatraSacred.deity.mantraLocalized?.[language] ?? chartData.nakshatraSacred.deity.mantra})</td>
+                    <td className="k" style={{ width: '20%' }}>{L('ପବିତ୍ର ବୃକ୍ଷ', 'पवित्र वृक्ष', 'Sacred Tree')}</td>
+                    <td>{chartData.nakshatraSacred.sacredTree.localizedName?.[language] ?? (language === 'or' ? chartData.nakshatraSacred.sacredTree.odiaName : chartData.nakshatraSacred.sacredTree.englishName)} ({chartData.nakshatraSacred.sacredTree.botanicalName})</td>
+                  </tr>
+                  <tr>
+                    <td className="k">{L('ପ୍ରତୀକ ଓ ପ୍ରାଣୀ', 'प्रतीक व प्राणी', 'Symbol & Fauna')}</td>
+                    <td>{chartData.nakshatraSacred.symbol[language]} • {chartData.nakshatraSacred.animal[language]}</td>
+                    <td className="k">{L('ତତ୍ତ୍ୱ ସନ୍ତୁଳନ', 'तत्त्व संतुलन', 'Element Balance')}</td>
+                    <td>{chartData.janmaPanchanga.elementalBalance.dominantElement[language]}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <table className="book-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '16%' }}>{L('ରତ୍ନ ପ୍ରକାର', 'रत्न प्रकार', 'Category')}</th>
+                    <th style={{ width: '20%' }}>{L('ରତ୍ନ', 'रत्न', 'Gemstone')}</th>
+                    <th style={{ width: '14%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
+                    <th style={{ width: '14%' }}>{L('ଧାତୁ', 'धातु', 'Metal')}</th>
+                    <th style={{ width: '16%' }}>{L('ଆଙ୍ଗୁଠି', 'उंगली', 'Finger')}</th>
+                    <th>{L('ଧାରଣ ବାର', 'धारण दिन', 'Day')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {chartData.remedies.gemstones.slice(0, 3).map((gm, i) => (
+                    <tr key={i}>
+                      <td>{gm.typeName[language]}</td>
+                      <td className="font-bold">
+                        {gm.gemstone[language]}
+                        {gm.wearingMode === 'trial_or_mantra' ? ` (${L('ପରୀକ୍ଷଣ/ମନ୍ତ୍ର', 'परीक्षण/मंत्र', 'Trial/Mantra')})` : ''}
+                      </td>
+                      <td>{tGraha(gm.rulingPlanet)}</td>
+                      <td>{gm.metal[language]}</td>
+                      <td>{gm.finger[language]}</td>
+                      <td>{gm.dayToWear[language]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 mt-1.5">
+              <div>
+                <div className="book-subhead">{L('ପବିତ୍ର ନକ୍ଷତ୍ର ଦେବତା ଓ ବୃକ୍ଷ', 'पवित्र नक्षत्र देवता व वृक्ष', 'Sacred Nakshatra & Element')}</div>
+                <table className="book-table !my-0">
+                  <tbody>
+                    <tr>
+                      <td className="k" style={{ width: '32%' }}>{L('ନକ୍ଷତ୍ର ଦେବତା', 'नक्षत्र देवता', 'Deity')}</td>
+                      <td>{chartData.nakshatraSacred.deity.name[language]} ({chartData.nakshatraSacred.deity.mantraLocalized?.[language] ?? chartData.nakshatraSacred.deity.mantra})</td>
+                    </tr>
+                    <tr>
+                      <td className="k">{L('ପବିତ୍ର ବୃକ୍ଷ', 'पवित्र वृक्ष', 'Sacred Tree')}</td>
+                      <td>{chartData.nakshatraSacred.sacredTree.localizedName?.[language] ?? (language === 'or' ? chartData.nakshatraSacred.sacredTree.odiaName : chartData.nakshatraSacred.sacredTree.englishName)} ({chartData.nakshatraSacred.sacredTree.botanicalName})</td>
+                    </tr>
+                    <tr>
+                      <td className="k">{L('ପ୍ରତୀକ / ତତ୍ତ୍ୱ', 'प्रतीक / तत्त्व', 'Symbol / Elem')}</td>
+                      <td>{chartData.nakshatraSacred.symbol[language]} • {chartData.nakshatraSacred.animal[language]} • {chartData.janmaPanchanga.elementalBalance.dominantElement[language]}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <div className="book-subhead">{L('ରତ୍ନ ପରାମର୍ଶ', 'रत्न परामर्श', 'Gemstone Advice')}</div>
+                <table className="book-table !my-0">
+                  <thead>
+                    <tr>
+                      <th>{L('ପ୍ରକାର', 'प्रकार', 'Type')}</th>
+                      <th>{L('ରତ୍ନ', 'रत्न', 'Gem')}</th>
+                      <th>{L('ଗ୍ରହ / ଧାତୁ', 'ग्रह / धातु', 'Graha / Metal')}</th>
+                      <th>{L('ଆଙ୍ଗୁଠି / ବାର', 'उंगली / दिन', 'Finger / Day')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {chartData.remedies.gemstones.slice(0, 3).map((gm, i) => (
+                      <tr key={i}>
+                        <td>{gm.typeName[language]}</td>
+                        <td className="font-bold">
+                        {gm.gemstone[language]}
+                        {gm.wearingMode === 'trial_or_mantra' ? ` (${L('ପରୀକ୍ଷଣ/ମନ୍ତ୍ର', 'परीक्षण/मंत्र', 'Trial/Mantra')})` : ''}
+                      </td>
+                        <td>{tGraha(gm.rulingPlanet)} • {gm.metal[language]}</td>
+                        <td>{gm.finger[language]} ({gm.dayToWear[language]})</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      ),
+    });
+
+    sheetPages.push({
+      id: 'ch2',
+      title: L('ଅଧ୍ୟାୟ ୨ — କୁଣ୍ଡଳୀ ଓ ଗ୍ରହ', 'अध्याय २ — कुण्डली व ग्रह', 'Ch. 2 — Charts & DMS'),
+      body: (
+        <div>
+          {ch2ChartsPlanetsBlock}
+          <div className="grid grid-cols-2 gap-2.5 mt-1.5">
+            <div>
+              <div className="book-subhead">{L('ଜୈମିନୀ ଚରକାରକ', 'जैमिनी चरकारक', 'Jaimini Chara Karakas')}</div>
+              <table className="book-table !my-0">
+                <thead>
+                  <tr>
+                    <th style={{ width: '18%' }}>{L('କାରକ', 'कारक', 'Krk')}</th>
+                    <th>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
+                    <th>{L('ରାଶି', 'राशि', 'Rashi')}</th>
+                    <th style={{ width: '18%' }}>{L('ଅଂଶ', 'अंश', 'Deg')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {chartData.jaimini.charaKarakas.slice(0, 7).map(k => (
+                    <tr key={k.karaka}>
+                      <td className="font-bold">{k.karaka}</td>
+                      <td>{COMPACT_GRAHA[k.planet][language]}</td>
+                      <td>{shortRashi(k.sign)}</td>
+                      <td>{formatNumber(k.degreeInSign.toFixed(1))}°</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <div className="book-subhead">{L('ବିଶେଷ ଓ ଇନ୍ଦୁ ଲଗ୍ନ', 'विशेष व इंदु लग्न', 'Special & Indu Lagnas')}</div>
+              <table className="book-table !my-0">
+                <thead>
+                  <tr>
+                    <th>{L('ଲଗ୍ନ', 'लग्न', 'Lagna')}</th>
+                    <th>{L('ରାଶି', 'राशि', 'Rashi')}</th>
+                    <th style={{ width: '18%' }}>{L('ଭାବ', 'भाव', 'H')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    chartData.specialLagnas.sriLagna,
+                    chartData.specialLagnas.horaLagna,
+                    chartData.specialLagnas.ghatiLagna,
+                    chartData.specialLagnas.pranapadaLagna,
+                    chartData.specialLagnas.karakamshaLagna,
+                  ].map((sl, i) => (
+                    <tr key={i}>
+                      <td className="font-bold">{sl.name[language]}</td>
+                      <td>{shortRashi(sl.sign)}</td>
+                      <td>{formatNumber(sl.house)}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td className="font-bold">{L('ଇନ୍ଦୁ ଲଗ୍ନ (ଧନ)', 'इंदु लग्न (धन)', 'Indu Lagna')}</td>
+                    <td>{shortRashi(chartData.specialLagnas.induLagna.sign)}</td>
+                    <td>{formatNumber(chartData.specialLagnas.induLagna.houseFromLagna)}</td>
+                  </tr>
+                  <tr>
+                    <td className="font-bold">{L('ଆରୂଢ଼ / ଉପପଦ', 'आरूढ़ / उपपद', 'Arudha / UL')}</td>
+                    <td>{shortRashi(chartData.jaimini.arudhaLagna.sign)} / {shortRashi(chartData.jaimini.upapadaLagna.sign)}</td>
+                    <td>{formatNumber(chartData.jaimini.arudhaLagna.house)}/{formatNumber(chartData.jaimini.upapadaLagna.house)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      ),
+    });
+
+    const splitYogasShort = isLandscape;
+    if (!splitYogasShort) {
+      sheetPages.push({
+        id: 'ch3_4',
+        title: L('ଅଧ୍ୟାୟ ୩–୪ — ଦଶା ଓ ଯୋଗ', 'अध्याय ३–४ — दशा एवं योग', 'Ch. 3–4 — Dasha & Yogas'),
+        body: (
+          <div className="space-y-2.5">
+            {ch3DashaBlock(false)}
+            <div>
+              <div className="book-chapter-head">
+                {L('ଅଧ୍ୟାୟ ୪ — ରାଜଯୋଗ ଓ ଦୋଷ ପରୀକ୍ଷା', 'अध्याय ४ — राजयोग एवं दोष परीक्षा', 'Chapter 4 — Yogas, Manglik, Kala-Sarpa & Sade-Sati')}
+              </div>
+              <table className="book-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '6%' }}>#</th>
+                    <th style={{ width: '25%' }}>{L('ଯୋଗ', 'योग', 'Yoga')}</th>
+                    <th style={{ width: '15%' }}>{L('ପ୍ରକାର', 'प्रकार', 'Type')}</th>
+                    <th style={{ width: '16%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Grahas')}</th>
+                    <th>{L('ଫଳ', 'फल', 'Effect')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {chartData.yogas.slice(0, 6).map((y, i) => (
+                    <tr key={y.id + i}>
+                      <td>{formatNumber(i + 1)}</td>
+                      <td className="font-bold">{y.name[language]}</td>
+                      <td>{mapTok(YOGA_TYPE_LABELS, y.type)}</td>
+                      <td>{y.planetsInvolved.map(g => tGraha(g)).join(', ')}</td>
+                      <td>{y.effect[language]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {buildDoshaBlock()}
+              <div className="book-subhead">{L('ବର୍ତ୍ତମାନ ପ୍ରମୁଖ ଗୋଚର ସ୍ଥିତି', 'वर्तमान प्रमुख गोचर स्थिति', 'Key Active Planetary Transits (Gochara)')}</div>
+              <table className="book-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '16%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
+                    <th style={{ width: '18%' }}>{L('ରାଶି', 'राशि', 'Sign')}</th>
+                    <th style={{ width: '14%' }}>{L('ଚନ୍ଦ୍ରରୁ ଭାବ', 'चन्द्र भाव', 'Moon H')}</th>
+                    <th style={{ width: '12%' }}>{L('ପ୍ରଭାବ', 'प्रभाव', 'Effect')}</th>
+                    <th>{L('ଫଳାଦେଶ', 'फलादेश', 'Insight')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(['Guru', 'Shani', 'Rahu', 'Ketu'] as PlanetName[]).map(g => {
+                    const tp = chartData.gochara.planets[g];
+                    return (
+                      <tr key={g}>
+                        <td className="font-bold">{tGraha(g)}</td>
+                        <td>{tRashi(tp.sign)}</td>
+                        <td>{formatNumber(tp.houseFromMoon)}</td>
+                        <td>{mapTok(TRANSIT_EFFECT_LABELS, tp.transitEffect)}</td>
+                        <td>{tp.description[language]}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ),
+      });
+    } else {
+      sheetPages.push({
+        id: 'ch3',
+        title: L('ଅଧ୍ୟାୟ ୩ — ଦଶା', 'अध्याय ३ — दशा', 'Ch. 3 — Dasha'),
+        body: <div>{ch3DashaBlock(true)}</div>,
+      });
+      sheetPages.push({
+        id: 'ch4',
+        title: L('ଅଧ୍ୟାୟ ୪ — ଯୋଗ ଓ ଦୋଷ', 'अध्याय ४ — योग व दोष', 'Ch. 4 — Yogas & Doshas'),
+        body: (
+          <div>
+            <div className="book-chapter-head">
+              {L('ଅଧ୍ୟାୟ ୪ — ରାଜଯୋଗ ଓ ଦୋଷ ପରୀକ୍ଷା', 'अध्याय ४ — राजयोग एवं दोष परीक्षा', 'Chapter 4 — Yogas & Doshas')}
+            </div>
+            <div className={isLandscape ? 'grid grid-cols-2 gap-3' : ''}>
+              <div>
+                <table className="book-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '6%' }}>#</th>
+                      <th style={{ width: '25%' }}>{L('ଯୋଗ', 'योग', 'Yoga')}</th>
+                      <th style={{ width: '15%' }}>{L('ପ୍ରକାର', 'प्रकार', 'Type')}</th>
+                      <th style={{ width: '16%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Grahas')}</th>
+                      <th>{L('ଫଳ', 'फल', 'Effect')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {chartData.yogas.map((y, i) => (
+                      <tr key={y.id + i}>
+                        <td>{formatNumber(i + 1)}</td>
+                        <td className="font-bold">{y.name[language]}</td>
+                        <td>{mapTok(YOGA_TYPE_LABELS, y.type)}</td>
+                        <td>{y.planetsInvolved.map(g => tGraha(g)).join(', ')}</td>
+                        <td>{y.effect[language]}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                {buildDoshaBlock()}
+                <div className="book-subhead">{L('ବର୍ତ୍ତମାନ ପ୍ରମୁଖ ଗୋଚର ସ୍ଥିତି', 'वर्तमान प्रमुख गोचर स्थिति', 'Key Active Planetary Transits (Gochara)')}</div>
+                <table className="book-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '16%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
+                      <th style={{ width: '18%' }}>{L('ରାଶି', 'राशि', 'Sign')}</th>
+                      <th style={{ width: '14%' }}>{L('ଚନ୍ଦ୍ରରୁ ଭାବ', 'चन्द्र भाव', 'Moon H')}</th>
+                      <th style={{ width: '12%' }}>{L('ପ୍ରଭାବ', 'प्रभाव', 'Effect')}</th>
+                      <th>{L('ଫଳାଦେଶ', 'फलादेश', 'Insight')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(['Guru', 'Shani', 'Rahu', 'Ketu'] as PlanetName[]).map(g => {
+                      const tp = chartData.gochara.planets[g];
+                      return (
+                        <tr key={g}>
+                          <td className="font-bold">{tGraha(g)}</td>
+                          <td>{tRashi(tp.sign)}</td>
+                          <td>{formatNumber(tp.houseFromMoon)}</td>
+                          <td>{mapTok(TRANSIT_EFFECT_LABELS, tp.transitEffect)}</td>
+                          <td>{tp.description[language]}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        ),
+      });
+    }
+
+    sheetPages.push({
+      id: 'ch5_6',
+      title: L('ଅଧ୍ୟାୟ ୫–୬ — ବଳ ଓ ଭବିଷ୍ୟବାଣୀ', 'अध्याय ५–६ — बल व भविष्यवाणी', 'Ch. 5–6 — Strength & Predictions'),
+      body: (
+        <div className="space-y-2.5">
+          {ch5StrengthBlock(false)}
+          <div>
+            <div className="book-chapter-head">
+              {L('ଅଧ୍ୟାୟ ୬ — ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଭବିଷ୍ୟବାଣୀ (୬ ପ୍ରମୁଖ କ୍ଷେତ୍ର)', 'अध्याय ६ — संपूर्ण जीवन भविष्यवाणी (६ प्रमुख क्षेत्र)', 'Chapter 6 — Complete Life Predictions (6 Pillars)')}
+            </div>
+            <div className={isLandscape ? 'grid grid-cols-2 gap-3' : ''}>
+              <table className="book-table">
+                <tbody>
+                  <tr><td className="k" style={{ width: '24%' }}>{L('ବ୍ୟକ୍ତିତ୍ୱ ଓ ସ୍ୱଭାବ', 'व्यक्तित्व एवं स्वभाव', 'Personality')}</td><td>{chartData.predictions.personality[language]}</td></tr>
+                  <tr><td className="k">{L('କ୍ୟାରିଅର ଓ ବୃତ୍ତି', 'करियर एवं वृत्ति', 'Career')}</td><td>{chartData.predictions.career[language]}</td></tr>
+                  <tr><td className="k">{L('ଧନ ଓ ସମ୍ପଦ', 'धन एवं संपदा', 'Wealth')}</td><td>{chartData.predictions.wealth[language]}</td></tr>
+                  <tr><td className="k">{L('ସମ୍ପର୍କ ଓ ପରିବାର', 'संबंध एवं परिवार', 'Relationships')}</td><td>{chartData.predictions.relationships[language]}</td></tr>
+                  <tr><td className="k">{L('ସ୍ୱାସ୍ଥ୍ୟ ଓ ଆୟୁଷ', 'स्वास्थ्य एवं आयु', 'Health')}</td><td>{chartData.predictions.health[language]}</td></tr>
+                  <tr><td className="k">{L('ଆଧ୍ୟାତ୍ମିକ ପ୍ରଗତି', 'आध्यात्मिक प्रगति', 'Spirituality')}</td><td>{chartData.predictions.spirituality[language]}</td></tr>
+                </tbody>
+              </table>
+              <div>
+                <div className="book-subhead">{L('ଶାସ୍ତ୍ରୀୟ ଦାନ, ରୁଦ୍ରାକ୍ଷ ଓ ଆଧ୍ୟାତ୍ମିକ ଉପାୟ', 'शास्त्रीय दान, रुद्राक्ष एवं आध्यात्मिक उपाय', 'Sacred Daana, Rudraksha & Remedial Protocol')}</div>
+                <table className="book-table">
+                  <tbody>
+                    {chartData.remedies.daanaRemedies.slice(0, 3).map((dn, i) => (
+                      <tr key={i}>
+                        <td className="k" style={{ width: '16%' }}>{dn.day[language]}</td>
+                        <td style={{ width: '38%' }}>{dn.item[language]}</td>
+                        <td className="k" style={{ width: '13%' }}>{L('ଫଳ', 'फल', 'Benefit')}</td>
+                        <td>{dn.target[language]}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="book-note">
+                  <b>{L('ରୁଦ୍ରାକ୍ଷ:', 'रुद्राक्ष:', 'Rudraksha:')}</b> {chartData.remedies.rudrakshas.map(r => `${formatNumber(r.mukhi)}-${L('ମୁଖୀ', 'मुखी', 'Mukhi')} (${tGraha(r.rulingPlanet)})`).join(' • ')} •{' '}
+                  <b>
+                    {isOdishaSeva
+                      ? L('ଶ୍ରୀଜଗନ୍ନାଥ ଉପାସନା:', 'श्रीजगन्नाथ उपासना:', 'Jagannath Remedy:')
+                      : L('ଇଷ୍ଟଦେବ ଉପାସନା:', 'इष्ट देव उपासना:', 'Ishta Devata Remedy:')}
+                  </b>{' '}
+                  {chartData.remedies.jagannathRemedy.stotraLocalized?.[language] ?? chartData.remedies.jagannathRemedy.stotra}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ),
+    });
+  }
+
+  // ============ FULL LIFE EDITION ============
+  if (mode === 'full') {
+    if (isLandscape) {
+      sheetPages.push({
+        id: 'toc_ch1',
+        title: L('ସୂଚୀ ଓ ଅଧ୍ୟାୟ ୧', 'सूची एवं अध्याय १', 'TOC & Ch. 1'),
+        body: (
+          <div className="grid grid-cols-[1.05fr_1fr] gap-3 items-start">
+            <div>
+              <div className="book-note !mt-0 !mb-2">
+                <b>{L('ସୂଚୀପତ୍ର — ୧୮ ଅଧ୍ୟାୟ:', 'सूचीपत्रम् — १८ अध्याय:', 'Contents — 18 Chapters:')}</b>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 mt-1 text-[8.6px]">
+                  {tocItems.map((it, idx) => <div key={idx}>{it}</div>)}
+                </div>
+              </div>
+              <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧ — ଜନ୍ମ ବିବରଣୀ', 'अध्याय १ — जन्म विवरण', 'Chapter 1 — Birth Telemetry')}</div>
+              <table className="book-table !my-0">
+                <tbody>
+                  <tr><td className="k" style={{ width: '28%' }}>{L('ନାମ / ଲିଙ୍ଗ', 'नाम / लिंग', 'Name / Gender')}</td><td>{displayNativeName} • {genderLabel}</td></tr>
+                  <tr><td className="k">{L('ଜନ୍ମ ତାରିଖ ଓ ସମୟ', 'जन्म तिथि व समय', 'Date & Time')}</td><td>{birthDateRaw}{birthTimeFormatted ? ` • ${birthTimeFormatted}` : ''}</td></tr>
+                  <tr><td className="k">{L('ଜନ୍ମ ସ୍ଥାନ', 'जन्म स्थान', 'Birth Place')}</td><td>{chartData.birthPlace}</td></tr>
+                  <tr><td className="k">{L('ଅକ୍ଷାଂଶ / ଦ୍ରାଘିମା', 'अक्षांश / देशांतर', 'Lat / Lon')}</td><td>{formatLatLonHemisphere(chartData.latitude, chartData.longitude, 4, formatNumber)}</td></tr>
+                  <tr><td className="k">{L('ଲଗ୍ନ / ଅୟନାଂଶ', 'लग्न / अयनांश', 'Lagna / Ayan')}</td><td>{tRashi(chartData.ascendantSign)} ({ascDMS}) • {formatNumber(chartData.ayanamsa)}°</td></tr>
+                  <tr><td className="k">{L('ଚନ୍ଦ୍ର ରାଶି / ନକ୍ଷତ୍ର', 'चन्द्र राशि / नक्षत्र', 'Moon & Star')}</td><td>{tRashi(chartData.planets.Chandra.sign)} • {tNakshatra(chartData.planets.Chandra.nakshatra)}-{formatNumber(chartData.planets.Chandra.pada)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <div className="book-subhead !mt-0">{L('ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ — ୫ ପବିତ୍ର ଅଙ୍ଗ', 'जन्म पंचांग — ५ पवित्र अंग', 'Janma Panchanga — 5 Sacred Pillars')}</div>
+              <table className="book-table !my-0">
+                <tbody>
+                  {[
+                    chartData.janmaPanchanga.tithi,
+                    chartData.janmaPanchanga.vara,
+                    chartData.janmaPanchanga.nakshatra,
+                    chartData.janmaPanchanga.yoga,
+                    chartData.janmaPanchanga.karana,
+                  ].map((pl, i) => (
+                    <tr key={i}>
+                      <td className="k" style={{ width: '22%' }}>{pl.name[language]}</td>
+                      <td style={{ width: '40%' }}>{pl.value[language]}</td>
+                      <td className="k" style={{ width: '14%' }}>{L('ସ୍ୱାମୀ', 'स्वामी', 'Lord')}</td>
+                      <td>
+                        {typeof pl.rulingLord === 'string'
+                          ? (PLANET_ORDER as string[]).includes(pl.rulingLord)
+                            ? tGraha(pl.rulingLord as PlanetName)
+                            : pl.rulingLord
+                          : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="book-subhead">{L('ଆଜିର ଶୁଭ ମାର୍ଗଦର୍ଶନ, ତାରାବଳ ଓ ଚନ୍ଦ୍ରବଳ', 'आज का शुभ मार्गदर्शन, ताराबल एवं चन्द्रबल', "Today's Guidelines, Tarabala & Chandrabala")}</div>
+              <div className="book-note">
+                <b>{L('ଶୁଭ ରଙ୍ଗ/ଅଙ୍କ/ଦିଗ:', 'शुभ रंग/अंक/दिशा:', 'Color/No/Dir:')}</b> {chartData.dailyGuide.luckyGuidelines.color[language]} • {formatNumber(chartData.dailyGuide.luckyGuidelines.number)} • {chartData.dailyGuide.luckyGuidelines.direction[language]}
+                <br />
+                <b>{L('ମନ୍ତ୍ର:', 'मंत्र:', 'Mantra:')}</b> {chartData.dailyGuide.luckyGuidelines.mantraLocalized?.[language] || chartData.dailyGuide.luckyGuidelines.mantra}
+              </div>
+              <table className="book-table !my-0">
+                <tbody>
+                  <tr>
+                    <td className="k" style={{ width: '22%' }}>{L('ତାରାବଳ', 'ताराबल', 'Tarabala')}</td>
+                    <td><b>{chartData.dailyGuide.tarabala.taraName[language]} ({mapTok(TARA_TYPE_LABELS, chartData.dailyGuide.tarabala.taraType)})</b> — {chartData.dailyGuide.tarabala.guidance[language]}</td>
+                  </tr>
+                  <tr>
+                    <td className="k">{L('ଚନ୍ଦ୍ରବଳ', 'चन्द्रबल', 'Chandrabala')}</td>
+                    <td><b>{L('ଭାବ', 'भाव', 'House')} {formatNumber(chartData.dailyGuide.chandrabala.houseFromNatalMoon)}</b> — {chartData.dailyGuide.chandrabala.guidance[language]}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ),
+      });
+    } else {
+      sheetPages.push({
+        id: 'toc_ch1',
+        title: L('ସୂଚୀ ଓ ଅଧ୍ୟାୟ ୧', 'सूची एवं अध्याय १', 'TOC & Ch. 1'),
+        body: (
+          <div className="space-y-3">
+            <div className="book-note !mt-0">
+              <b>{L('ସୂଚୀପତ୍ର — ୧୮ ଅଧ୍ୟାୟ:', 'सूचीपत्रम् — १८ अध्याय:', 'Contents — 18 Chapters:')}</b>
+              <div className="grid grid-cols-3 gap-x-3 gap-y-0.5 mt-1 text-[9.2px]">
+                {tocItems.map((it, idx) => <div key={idx}>{it}</div>)}
+              </div>
+            </div>
+            {ch1ProfileBlock}
+          </div>
+        ),
+      });
+    }
+
+    sheetPages.push({ id: 'ch2', title: L('ଅଧ୍ୟାୟ ୨', 'अध्याय २', 'Ch. 2'), body: <div>{ch2ChartsPlanetsBlock}</div> });
+    sheetPages.push({ id: 'ch3', title: L('ଅଧ୍ୟାୟ ୩', 'अध्याय ३', 'Ch. 3'), body: <div>{ch3DashaBlock(true)}</div> });
+
+    if (lifetimeRoadmap.length > 0) {
+      const roadmapSlices =
+        isLandscape && lifetimeRoadmap.length > 5
+          ? [lifetimeRoadmap.slice(0, 5), lifetimeRoadmap.slice(5)]
+          : [lifetimeRoadmap];
+      roadmapSlices.forEach((sliceRows, rIdx) => {
+        const partTag = roadmapSlices.length > 1 ? ` (${formatNumber(rIdx + 1)}/${formatNumber(roadmapSlices.length)})` : '';
+        sheetPages.push({
+          id: rIdx === 0 ? 'ch3_lifetime' : `ch3_lifetime_${rIdx + 1}`,
+          title: L('ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଦଶା ରୋଡମ୍ୟାପ୍', 'संपूर्ण जीवन दशा रोडमैप', 'Ch. 3B — Lifetime Roadmap') + partTag,
+          body: (
+            <div>
+              <div className="book-chapter-head book-ch-violet">
+                {L(
+                  'ଅଧ୍ୟାୟ ୩ (ଖ) — ସମ୍ପୂର୍ଣ୍ଣ ୧୨୦-ବର୍ଷ ଜୀବନ ଦଶା ଓ ବୟସ ରୋଡମ୍ୟାପ୍',
+                  'अध्याय ३ (ख) — संपूर्ण १२०-वर्ष जीवन दशा व आयु रोडमैप',
+                  'Chapter 3B — Complete Lifetime Year-by-Year Dasha & Age Roadmap'
+                )}{partTag}
+              </div>
+              {rIdx === 0 && (
+                <div className="book-note">
+                  {L(
+                    'ଜନ୍ମରୁ ସାରା ଜୀବନର ପ୍ରତ୍ୟେକ ମହାଦଶା ସମୟ, ବୟସ, ପ୍ରକୃତ ଗ୍ରହ ସ୍ଥିତି, କ’ଣ ଘଟିବ ଓ କ’ଣ କରଣୀୟ — ସମ୍ପୂର୍ଣ୍ଣ ଜ୍ୟୋତିଷ ସୂଚୀ.',
+                    'जन्म से पूरे जीवन की प्रत्येक महादशा अवधि, आयु, ग्रह स्थिति, जीवन फल व क्या करना है — संपूर्ण विश्लेषण।',
+                    'Full 120-year Parashari life roadmap showing every Mahadasha period, age span, real house/dignity placement, outcomes & recommended actions.'
+                  )}
+                </div>
+              )}
+              <table className="book-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '16%' }}>{L('ମହାଦଶା ଓ ବର୍ଷ', 'महादशा व वर्ष', 'Dasha & Years')}</th>
+                    <th style={{ width: '13%' }}>{L('ବୟସ / ଭାବ', 'आयु / भाव', 'Age / Pos')}</th>
+                    <th style={{ width: '43%' }}>{L('ଜୀବନ ଫଳାଫଳ ଓ ମୁଖ୍ୟ ଅନ୍ତର୍ଦ୍ଦଶା', 'जीवन फल व मुख्य अंतर्दशा', 'Life Events & Antardashas')}</th>
+                    <th style={{ width: '28%' }}>{L('କରଣୀୟ ଓ ସତର୍କତା', 'करणीय व सावधानी', 'What To Do & Caution')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sliceRows.map((lp, idx) => (
+                    <tr key={`${lp.planet}-${idx}`} className={lp.planet === maha ? 'row-active' : ''}>
+                      <td className="font-bold">
+                        <div>{tGraha(lp.planet)} ({formatNumber(lp.durationYears)}y)</div>
+                        <div className="text-[8px] font-mono text-amber-900">{formatNumber(lp.startDate)}–{formatNumber(lp.endDate)}</div>
+                      </td>
+                      <td>
+                        <div className="font-bold">{formatNumber(lp.ageStart)}–{formatNumber(lp.ageEnd)} {L('ବର୍ଷ', 'वर्ष', 'y')}</div>
+                        <div className="text-[8px] text-stone-600">{formatHouseOrdinal(lp.natalHouse, language)} • {formatNumber(lp.shadbalaPct)}%</div>
+                      </td>
+                      <td>
+                        <div>{lp.whatHappens[language]}</div>
+                        {lp.topAntars.length > 0 && (
+                          <div className="text-[7.8px] text-amber-900 font-semibold mt-0.5">
+                            {L('ଅନ୍ତର:', 'अंतर:', 'Sub:')} {lp.topAntars.map(a => `${tGraha(a.planet)} (${formatNumber(a.startDate)}–${formatNumber(a.endDate)})`).join(', ')}
+                          </div>
+                        )}
+                      </td>
+                      <td className="text-[8.2px]">
+                        <div className="text-emerald-900 font-semibold">✓ {lp.actionAdvice[language]}</div>
+                        <div className="text-rose-900 mt-0.5">⚠ {lp.cautionAdvice[language]}</div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ),
+        });
+      });
+    }
+
+    const firstYogas = chartData.yogas.slice(0, 7);
+    const extraYogas = chartData.yogas.slice(7);
+    sheetPages.push({
+      id: 'ch4',
+      title: L('ଅଧ୍ୟାୟ ୪', 'अध्याय ४', 'Ch. 4'),
+      body: (
+        <div>
+          <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୪ — ରାଜଯୋଗ ଓ ଦୋଷ ପରୀକ୍ଷା', 'अध्याय ४ — राजयोग एवं दोष परीक्षा', 'Chapter 4 — Yogas, Manglik, Kala-Sarpa & Sade-Sati')}</div>
+          <table className="book-table">
+            <thead>
+              <tr>
+                <th style={{ width: '6%' }}>#</th>
+                <th style={{ width: '25%' }}>{L('ଯୋଗ', 'योग', 'Yoga')}</th>
+                <th style={{ width: '15%' }}>{L('ପ୍ରକାର', 'प्रकार', 'Type')}</th>
+                <th style={{ width: '16%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Grahas')}</th>
+                <th>{L('ଫଳ', 'फल', 'Effect')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {firstYogas.map((y, i) => (
+                <tr key={y.id + i}>
+                  <td>{formatNumber(i + 1)}</td>
+                  <td className="font-bold">{y.name[language]}</td>
+                  <td>{mapTok(YOGA_TYPE_LABELS, y.type)}</td>
+                  <td>{y.planetsInvolved.map(g => tGraha(g)).join(', ')}</td>
+                  <td>{y.effect[language]}</td>
+                </tr>
               ))}
             </tbody>
           </table>
-          <div className="book-subhead">इंदु लग्न / Indu Lagna (Wealth Point)</div>
-          <table className="book-table">
-            <tbody>
-              <tr><td className="k">राशि / Rashi</td><td>{tRashi(chartData.specialLagnas.induLagna.sign)} ({chartData.specialLagnas.induLagna.degreeInSign.toFixed(2)}°)</td><td className="k">लग्न से / From Lagna</td><td>{formatNumber(chartData.specialLagnas.induLagna.houseFromLagna)}</td><td className="k">चन्द्र से / From Moon</td><td>{formatNumber(chartData.specialLagnas.induLagna.houseFromMoon)}</td></tr>
-              <tr><td className="k">किरणें / Rays</td><td>{formatNumber(chartData.specialLagnas.induLagna.lagnaRays)} + {formatNumber(chartData.specialLagnas.induLagna.moonRays)} = {formatNumber(chartData.specialLagnas.induLagna.totalRays)}</td><td className="k">स्वामी / Lord</td><td>{tGraha(chartData.specialLagnas.induLagna.signLord)}</td><td className="k">धन स्तर / Tier</td><td className="font-bold">{chartData.specialLagnas.induLagna.wealthTier}</td></tr>
-            </tbody>
-          </table>
-          <div className="book-note">{chartData.specialLagnas.induLagna.wealthPrediction[language]}</div>
-          <div className="book-subhead">उपग्रह / Upagrahas</div>
-          <table className="book-table">
-            <thead><tr><th>#</th><th>नाम / Name</th><th>राशि / Rashi</th><th>अंश / Deg</th><th>भाव / House</th><th>प्रभाव / Effect</th></tr></thead>
-            <tbody>{chartData.specialLagnas.upagrahas.map((u, i) => (
-              <tr key={i}><td>{formatNumber(i + 1)}</td><td className="font-bold">{u.name[language]}{u.isShadowNode ? ' (Shadow)' : ''}</td><td>{tRashi(u.sign)}</td><td>{u.degreeInSign.toFixed(2)}°</td><td>{formatNumber(u.house)}</td><td>{u.effect[language]}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-        {/* ============ CHAPTER 8 — Avakhada ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय ८ — आवाखड़ा<br /><span className="chapter-sub">Chapter 8 — Avakhada (Varna • Vashya • Yoni • Gana • Nadi • Tatwa)</span></div>
-          <table className="book-table">
-            <tbody>
-              <tr><td className="k">वर्ण / Varna</td><td>{chartData.avakhada.varna[language]}</td><td className="k">वश्य / Vashya</td><td>{chartData.avakhada.vashya[language]}</td></tr>
-              <tr><td className="k">योनि / Yoni</td><td>{chartData.avakhada.yoni[language]} ({chartData.avakhada.yoni.animal})</td><td className="k">शत्रु योनि / Enemy</td><td>{chartData.avakhada.yoni.enemyYoni}</td></tr>
-              <tr><td className="k">गण / Gana</td><td>{chartData.avakhada.gana[language]} — {chartData.avakhada.gana.trait[language]}</td><td className="k">नाड़ी / Nadi</td><td>{chartData.avakhada.nadi[language]} ({chartData.avakhada.nadi.dosha})</td></tr>
-              <tr><td className="k">तत्व / Tatwa</td><td>{chartData.avakhada.tatwa[language]}</td><td className="k">पाद / Pada</td><td>{formatNumber(chartData.avakhada.pada)}</td></tr>
-              <tr><td className="k">नाम अक्षर / Name Letters</td><td colSpan={3}>{chartData.avakhada.namaAksharas.join(', ')}</td></tr>
-            </tbody>
-          </table>
-          <div className="book-note">आयुर्वेदिक मार्गदर्शन / Ayurvedic: {chartData.avakhada.nadi.ayurvedicGuidance[language]}</div>
-        </div>
-        {/* ============ CHAPTER 9 — Planetary Avasthas ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय ९ — ग्रह अवस्था<br /><span className="chapter-sub">Chapter 9 — Planetary Avasthas (Bala-Adi • Deepta-Adi • Jagrata-Adi)</span></div>
-          <table className="book-table">
-            <thead><tr><th>ग्रह / Graha</th><th>बालादि / Bala-Adi</th><th>फल% / Fruit</th><th>दीप्तादि / Deepta-Adi</th><th>जाग्रादि / Jagrata-Adi</th><th>व्याख्या / Interpretation</th></tr></thead>
-            <tbody>{order.map(g => { const a = chartData.planetaryAvasthas.avasthas[g]; return a ? (
-              <tr key={g}><td className="font-bold">{tGraha(g)}</td><td>{a.baladiName[language]} ({a.baladiAvastha})</td><td>{formatNumber(a.fruitPercentage)}%</td><td>{a.deeptadiName[language]} ({a.deeptadiAvastha})</td><td>{a.jagradadiName[language]}</td><td>{a.interpretation[language]}</td></tr>
-            ) : null; })}</tbody>
-          </table>
-        </div>
-        {/* ============ CHAPTER 10 — Bhrigu Nandi Nadi ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय १० — भृगु नाड़ी ज्योतिष<br /><span className="chapter-sub">Chapter 10 — Bhrigu Nandi Nadi (Karmic Combinations)</span></div>
-          <div className="book-note"><b>कर्म मिशन / Karmic Mission:</b> {chartData.nadiAstrology.karmicMissionSummary[language]}</div>
-          <table className="book-table">
-            <thead><tr><th>#</th><th>संयोग / Combination</th><th>ग्रह / Planets</th><th>प्रकार / Type</th><th>कर्म प्रकटीकरण / Karmic Manifestation</th><th>भाग्य पैटर्न / Destiny</th></tr></thead>
-            <tbody>{chartData.nadiAstrology.combinations.map((c, i) => (
-              <tr key={c.id}><td>{formatNumber(i + 1)}</td><td className="font-bold">{c.title[language]}</td><td>{c.planets.map(p => tGraha(p)).join(', ')}</td><td>{c.type}</td><td>{c.karmicManifestation[language]}</td><td>{c.destinyPattern[language]}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-        {/* ============ CHAPTER 11 — KP System ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय ११ — कृष्णमूर्ति पद्धति (केपी)<br /><span className="chapter-sub">Chapter 11 — KP System (Planets & Cusps: Star Lord / Sub Lord)</span></div>
-          <table className="book-table">
-            <thead><tr><th>ग्रह / Planet</th><th>राशि / Rashi</th><th>नक्षत्र स्वामी / Star Lord</th><th>उपस्थ स्वामी / Sub Lord</th><th>राशि स्वामी / Sign Lord</th></tr></thead>
-            <tbody>{order.map(g => { const kp = chartData.kpSystem.planets[g]; return (
-              <tr key={g}><td className="font-bold">{tGraha(kp.name)}</td><td>{tRashi(kp.sign)}</td><td>{tGraha(kp.starLord)}</td><td>{tGraha(kp.subLord)}</td><td>{tGraha(kp.signLord)}</td></tr>
-            ); })}</tbody>
-          </table>
-          <div className="book-subhead">भाव कुस्प / Cuspal Degrees</div>
-          <table className="book-table">
-            <thead><tr><th>भाव / House</th><th>अंश / Degree</th><th>राशि / Rashi</th><th>उपस्थ स्वामी / Sub Lord</th></tr></thead>
-            <tbody>{chartData.kpSystem.cusps.map((c, i) => (
-              <tr key={i}><td className="font-bold">{formatNumber(i + 1)}</td><td>{c.longitude.toFixed(2)}°</td><td>{tRashi(c.sign)}</td><td>{tGraha(c.subLord)}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-        {/* ============ CHAPTER 12 — Jaimini ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय १२ — जैमिनी दर्शन<br /><span className="chapter-sub">Chapter 12 — Jaimini (Chara Karakas • Arudha • Upapada • Karakamsha)</span></div>
-          <table className="book-table">
-            <thead><tr><th>कारक / Karaka</th><th>नाम / Name</th><th>ग्रह / Planet</th><th>अंश / Deg</th><th>राशि / Rashi</th><th>विषय / Signification</th></tr></thead>
-            <tbody>{chartData.jaimini.charaKarakas.map(k => (
-              <tr key={k.karaka}><td className="font-bold">{k.karaka}</td><td>{k.karakaName[language]}</td><td>{tGraha(k.planet)}</td><td>{k.degreeInSign.toFixed(2)}°</td><td>{tRashi(k.sign)}</td><td>{k.signification[language]}</td></tr>
-            ))}</tbody>
-          </table>
-          <table className="book-table">
-            <tbody>
-              <tr><td className="k">अरूढ़ लग्न / Arudha Lagna</td><td>{tRashi(chartData.jaimini.arudhaLagna.sign)} — {formatNumber(chartData.jaimini.arudhaLagna.house)}वाँ भाव</td><td className="k">उपपदा लग्न / Upapada</td><td>{tRashi(chartData.jaimini.upapadaLagna.sign)} — {formatNumber(chartData.jaimini.upapadaLagna.house)}वाँ भाव</td></tr>
-              <tr><td className="k">कारकांश / Karakamsha</td><td colSpan={3}>{tRashi(chartData.jaimini.karakamsha.sign)} (Navamsha: {tRashi(chartData.jaimini.karakamsha.navamshaSign)})</td></tr>
-            </tbody>
-          </table>
-        </div>
-        {/* ============ CHAPTER 13 — Bhava Chalit ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय १३ — भाव चलित<br /><span className="chapter-sub">Chapter 13 — Bhava Chalit (Cusps & Shifted Planets)</span></div>
-          <table className="book-table">
-            <thead><tr><th>भाव / House</th><th>आरम्भ / Arambha</th><th>मध्य / Madhya</th><th>अन्त / Anta</th><th>राशि / Rashi</th><th>ग्रह / Planets</th></tr></thead>
-            <tbody>{chartData.bhavaChalit.cusps.map(c => (
-              <tr key={c.houseNumber}><td className="font-bold">{formatNumber(c.houseNumber)}</td><td>{c.bhavaArambha.toFixed(2)}°</td><td>{c.bhavaMadhya.toFixed(2)}°</td><td>{c.bhavaAnta.toFixed(2)}°</td><td>{tRashi(c.sign)}</td><td>{c.planetsInBhava.length ? c.planetsInBhava.map(p => tGraha(p)).join(', ') : '—'}</td></tr>
-            ))}</tbody>
-          </table>
-          <div className="book-subhead">स्थानान्तरित ग्रह / Shifted Planets (Rashi vs Chalit)</div>
-          <table className="book-table">
-            <thead><tr><th>ग्रह / Planet</th><th>राशि भाव / Rashi House</th><th>चलित भाव / Chalit House</th><th>बदला / Changed</th></tr></thead>
-            <tbody>{chartData.bhavaChalit.shiftedPlanets.map((sp, i) => (
-              <tr key={i}><td className="font-bold">{tGraha(sp.planet)}</td><td>{formatNumber(sp.rashiHouse)}</td><td>{formatNumber(sp.chalitHouse)}</td><td>{sp.rashiHouse !== sp.chalitHouse ? '✓' : '—'}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-        {/* ============ CHAPTER 14 — Bhava Detailed Analysis ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय १४ — भाव विश्लेषण<br /><span className="chapter-sub">Chapter 14 — Detailed 12-Bhava Analysis</span></div>
-          <div className="book-note">सबसे बलवान भाव / Strongest Bhava: <b>{formatNumber(chartData.bhavaAnalysis.strongestHouse)}</b> • सबसे चुनौतीपूर्ण / Most Challenging: <b>{formatNumber(chartData.bhavaAnalysis.challengingHouse)}</b></div>
-          <table className="book-table">
-            <thead><tr><th>भाव / Bhava</th><th>राशि / Rashi</th><th>स्वामी / Lord</th><th>स्थिति / Placement</th><th>अधिकार / Dignity</th><th>अन्तर्जात / Occupants</th><th>बिन्दु / SAV</th><th>बल / %</th></tr></thead>
-            <tbody>{chartData.bhavaAnalysis.bhavas.map(b => (
-              <tr key={b.houseNumber}><td className="font-bold">{formatNumber(b.houseNumber)} — {b.houseName[language]}</td><td>{tRashi(b.sign)}</td><td>{tGraha(b.lord)}</td><td>H{formatNumber(b.lordPlacementHouse)}</td><td>{b.lordDignity}</td><td>{b.occupants.length ? b.occupants.map(o => tGraha(o)).join(', ') : '—'}</td><td>{formatNumber(b.savBindus)}</td><td className="font-bold">{formatNumber(b.strengthScore)}</td></tr>
-            ))}</tbody>
-          </table>
-          <div className="book-subhead">विस्तृत फल / Detailed Predictions</div>
-          <table className="book-table">
-            <tbody>{chartData.bhavaAnalysis.bhavas.map(b => (
-              <tr key={b.houseNumber}><td className="k">{formatNumber(b.houseNumber)} — {b.keyThemes[language]}</td><td>{b.detailedPrediction[language]}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-        {/* ============ CHAPTER 15 — Gochara Transits ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय १५ — गोचर भ्रमण<br /><span className="chapter-sub">Chapter 15 — Gochara Transits (from Lagna & Moon) with Sade-Sati</span></div>
-          <div className="book-note">तिथि / Transit Date: <b>{chartData.gochara.transitDate}</b> • साढ़ेसाती: {chartData.gochara.sadeSati.isActive ? (chartData.gochara.sadeSati.phaseOr || chartData.gochara.sadeSati.phase) : 'नहीं / Not Active'} — शनि {tRashi(chartData.gochara.sadeSati.saturnCurrentSign)} ({chartData.gochara.sadeSati.saturnDegree}°)</div>
-          <table className="book-table">
-            <thead><tr><th>ग्रह / Planet</th><th>राशि / Rashi</th><th>अंश / Deg</th><th>लग्न से / From Lagna</th><th>चन्द्र से / From Moon</th><th>वक्री / Vakri</th><th>प्रभाव / Effect</th><th>विवरण / Description</th></tr></thead>
-            <tbody>{order.map(g => { const tp = chartData.gochara.planets[g]; return (
-              <tr key={g}><td className="font-bold">{tGraha(tp.planet)}</td><td>{tRashi(tp.sign)}</td><td>{tp.degreeInSign.toFixed(2)}°</td><td>{formatNumber(tp.houseFromLagna)}</td><td>{formatNumber(tp.houseFromMoon)}</td><td>{tp.isRetrograde ? '✓' : '—'}</td><td>{tp.transitEffect}</td><td>{tp.description[language]}</td></tr>
-            ); })}</tbody>
-          </table>
-          <div className="book-note"><b>साढ़ेसाती विवरण / Sade-Sati:</b> {chartData.gochara.sadeSati.description[language]}<br />🛡 उपाय / Remedy: {chartData.gochara.sadeSati.remedy[language]}</div>
-        </div>
-        {/* ============ CHAPTER 16 — Sacred Nakshatra ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय १६ — पवित्र नक्षत्र<br /><span className="chapter-sub">Chapter 16 — Sacred Nakshatra (Tree • Deity • Symbol • Bird • Animal)</span></div>
-          <table className="book-table">
-            <tbody>
-              <tr><td className="k">नक्षत्र / Nakshatra</td><td>{chartData.nakshatraSacred.nakshatraName[language]}</td><td className="k">पाद / Pada</td><td>{formatNumber(chartData.nakshatraSacred.pada)}</td></tr>
-              <tr><td className="k">वृक्ष / Sacred Tree</td><td>{chartData.nakshatraSacred.sacredTree.odiaName} ({chartData.nakshatraSacred.sacredTree.botanicalName})</td><td className="k">English</td><td>{chartData.nakshatraSacred.sacredTree.englishName}</td></tr>
-              <tr><td className="k">देवता / Deity</td><td>{chartData.nakshatraSacred.deity.name[language]}</td><td className="k">मन्त्र / Mantra</td><td>{chartData.nakshatraSacred.deity.mantra}</td></tr>
-              <tr><td className="k">प्रतीक / Symbol</td><td>{chartData.nakshatraSacred.symbol[language]}</td><td className="k">पक्षी / Bird</td><td>{chartData.nakshatraSacred.bird[language]}</td></tr>
-              <tr><td className="k">जानवर / Animal</td><td>{chartData.nakshatraSacred.animal[language]}</td><td className="k">पाद भाग्य / Pada Destiny</td><td>{chartData.nakshatraSacred.padaDestiny[language]}</td></tr>
-            </tbody>
-          </table>
-          <div className="book-note">आध्यात्मिक महत्व / Spiritual: {chartData.nakshatraSacred.sacredTree.spiritualSignificance[language]}<br />आशीर्वाद / Blessing: {chartData.nakshatraSacred.deity.blessing[language]}</div>
-        </div>
-        </>)}
-        {mode !== 'year' && (<>
-        {/* ============ CHAPTER 17 — Life Predictions ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">अध्याय १७ — जीवन भविष्यवाणी<br /><span className="chapter-sub">Chapter 17 — Life Predictions (Personality • Career • Wealth • Relations • Health • Spirituality)</span></div>
-          <table className="book-table">
-            <tbody>
-              <tr><td className="k">व्यक्तित्व / Personality</td><td>{chartData.predictions.personality[language]}</td></tr>
-              <tr><td className="k">करियर / Career</td><td>{chartData.predictions.career[language]}</td></tr>
-              <tr><td className="k">धन / Wealth</td><td>{chartData.predictions.wealth[language]}</td></tr>
-              <tr><td className="k">सम्बन्ध / Relationships</td><td>{chartData.predictions.relationships[language]}</td></tr>
-              <tr><td className="k">स्वास्थ्य / Health</td><td>{chartData.predictions.health[language]}</td></tr>
-              <tr><td className="k">आध्यात्म / Spirituality</td><td>{chartData.predictions.spirituality[language]}</td></tr>
-            </tbody>
-          </table>
-        </div>
-        </>)}
-        {mode !== 'short' && (<>
-        {/* ============ CHAPTER 18 — 365-Day Varshaphala (month-wise book pages) ============ */}
-        <div className="book-chapter">
-          <div className="book-chapter-head">{mode === 'year' ? `सन् ${selYear} — वार्षिक भविष्यफल (प्रतिदिन)` : 'अध्याय १८ — ३६५-दिन वार्षिक भविष्यफल'}<br /><span className="chapter-sub">{mode === 'year' ? `Year ${selYear} — Daily Varshaphala (Tithi • Nakshatra • Dasha • Score • Phala)` : 'Chapter 18 — Daily Varshaphala for all 365 days (Tithi • Nakshatra • Dasha • Score • Phala)'}</span></div>
-          <div className="book-note">Excellent: <b>{formatNumber(year.excellent)}</b> • Good: <b>{formatNumber(year.good)}</b> • Average: <b>{formatNumber(year.average)}</b> • Caution: <b>{formatNumber(year.caution)}</b> • Avoid: <b>{formatNumber(year.avoid)}</b> • Best months: {year.bestMonths.map(bm => `${bm.month} (${bm.avgScore})`).join(', ')}</div>
-          {monthGroups.map(([ym, days]) => (
-            <div key={ym} className="print-avoid-break">
-              <div className="book-month-head">◈ {monthLabel(ym)}</div>
-              <table className="book-table book-days">
-                <thead><tr><th>Date</th><th>Tithi</th><th>Nakshatra</th><th>Dasha (M/A/P)</th><th>Score</th><th>Phala — Career • Wealth • Health • Remedy</th></tr></thead>
-                <tbody>{days.map(d => (
-                  <tr key={d.dateStr}>
-                    <td className="font-mono">{d.dateStr.slice(8)}/{d.dateStr.slice(5, 7)}</td>
-                    <td>{d.paksha === 'Shukla' ? 'शु' : 'कृ'} {d.tithiName}</td>
-                    <td>{d.nakshatra}-{d.nakshatraPada}</td>
-                    <td>{tGraha(d.maha)}/{tGraha(d.antar)}/{tGraha(d.prat)}</td>
-                    <td className="text-center font-bold">{d.score}<br /><span className="text-[8px]">{d.rating}</span></td>
-                    <td>{d.headline[language]} • {d.career[language]} • {d.wealth[language]} • {d.health[language]} • 🛡 {d.remedy[language]}</td>
+          {extraYogas.length === 0 && (
+            <>
+              {buildDoshaBlock()}
+              <div className="book-subhead">{L('ବର୍ତ୍ତମାନ ପ୍ରମୁଖ ଗୋଚର ସ୍ଥିତି (୫ ଗ୍ରହ)', 'वर्तमान प्रमुख गोचर स्थिति (५ ग्रह)', 'Active Key Planetary Transits (Gochara)')}</div>
+              <table className="book-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '16%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
+                    <th style={{ width: '18%' }}>{L('ରାଶି', 'राशि', 'Sign')}</th>
+                    <th style={{ width: '14%' }}>{L('ଚନ୍ଦ୍ରରୁ ଭାବ', 'चन्द्र भाव', 'Moon H')}</th>
+                    <th style={{ width: '12%' }}>{L('ପ୍ରଭାବ', 'प्रभाव', 'Effect')}</th>
+                    <th>{L('ଫଳାଦେଶ', 'फलादेश', 'Insight')}</th>
                   </tr>
-                ))}</tbody>
+                </thead>
+                <tbody>
+                  {(['Guru', 'Shani', 'Rahu', 'Ketu', 'Mangala'] as PlanetName[]).map(g => {
+                    const tp = chartData.gochara.planets[g];
+                    return (
+                      <tr key={g}>
+                        <td className="font-bold">{tGraha(g)}</td>
+                        <td>{tRashi(tp.sign)}</td>
+                        <td>{formatNumber(tp.houseFromMoon)}</td>
+                        <td>{mapTok(TRANSIT_EFFECT_LABELS, tp.transitEffect)}</td>
+                        <td>{tp.description[language]}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
               </table>
+            </>
+          )}
+        </div>
+      ),
+    });
+
+    if (extraYogas.length > 0) {
+      sheetPages.push({
+        id: 'ch4b',
+        title: L('ଅଧ୍ୟାୟ ୪ (ଖ)', 'अध्याय ४ (ख)', 'Ch. 4B'),
+        body: (
+          <div>
+            <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୪ (ଖ) — ଅବଶିଷ୍ଟ ଯୋଗ ଓ ଦୋଷ', 'अध्याय ४ (ख) — शेष योग एवं दोष', 'Chapter 4B — Remaining Yogas & Doshas')}</div>
+            <table className="book-table">
+              <thead>
+                <tr>
+                  <th style={{ width: '6%' }}>#</th>
+                  <th style={{ width: '25%' }}>{L('ଯୋଗ', 'योग', 'Yoga')}</th>
+                  <th style={{ width: '15%' }}>{L('ପ୍ରକାର', 'प्रकार', 'Type')}</th>
+                  <th style={{ width: '16%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Grahas')}</th>
+                  <th>{L('ଫଳ', 'फल', 'Effect')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {extraYogas.map((y, i) => (
+                  <tr key={y.id + i}>
+                    <td>{formatNumber(i + 8)}</td>
+                    <td className="font-bold">{y.name[language]}</td>
+                    <td>{mapTok(YOGA_TYPE_LABELS, y.type)}</td>
+                    <td>{y.planetsInvolved.map(g => tGraha(g)).join(', ')}</td>
+                    <td>{y.effect[language]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {buildDoshaBlock()}
+          </div>
+        ),
+      });
+    }
+
+    if (isLandscape) {
+      sheetPages.push({
+        id: 'ch5',
+        title: L('ଅଧ୍ୟାୟ ୫ (କ) — ଷଡ଼ବଳ ଓ ବିଂଶୋପକ', 'अध्याय ५ (क) — षड्बल व विंशोपक', 'Ch. 5A — Shadbala & Vimsopaka'),
+        body: <div>{ch5StrengthBlock(true, false, false)}</div>,
+      });
+      sheetPages.push({
+        id: 'ch5_bav',
+        title: L('ଅଧ୍ୟାୟ ୫ (ଖ) — ସର୍ବାଷ୍ଟକବର୍ଗ ଓ ଭିନ୍ନ ଅଷ୍ଟକବର୍ଗ', 'अध्याय ५ (ख) — सर्वाष्टकवर्ग व भिन्नाष्टकवर्ग', 'Ch. 5B — SAV & BAV Matrix'),
+        body: (
+          <div>
+            <div className="book-chapter-head book-ch-emerald">
+              {L('ଅଧ୍ୟାୟ ୫ (ଖ) — ସର୍ବାଷ୍ଟକବର୍ଗ (୩୩୭) ଓ ଭିନ୍ନ ଅଷ୍ଟକବର୍ଗ ମ୍ୟାଟ୍ରିକ୍ସ', 'अध्याय ५ (ख) — सर्वाष्टकवर्ग (३३७) व भिन्नाष्टकवर्ग तालिका', 'Chapter 5B — Sarvashtakavarga & 7×12 Bhinna Ashtakavarga Matrix')}
+            </div>
+            {ch5AshtakavargaBlock}
+            {ch5BhinnaBlock}
+          </div>
+        ),
+      });
+    } else {
+      sheetPages.push({
+        id: 'ch5',
+        title: L('ଅଧ୍ୟାୟ ୫', 'अध्याय ५', 'Ch. 5'),
+        body: <div>{ch5StrengthBlock(true, true, true)}</div>,
+      });
+    }
+
+    sheetPages.push({
+      id: 'ch5b_1',
+      title: L('ଅଧ୍ୟାୟ ୫.୫ (କ)', 'अध्याय ५.५ (क)', 'Ch. 5B (1/2)'),
+      body: (
+        <div>
+          <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୫.୫ — ଗ୍ରହ ବଳ ଓ ବିନ୍ଦୁ ଗ୍ରାଫ୍ (୧/୨)', 'अध्याय ५.५ — ग्रह बल एवं बिंदु ग्राफ (१/२)', 'Chapter 5B — Visual Strength Graphs (1/2)')}</div>
+          <KundaliChartsView chartData={chartData} printMode subset="part1" />
+          <div className="book-note mt-2">
+            <b>{L('ବଳ ସାରାଂଶ:', 'बल सारांश:', 'Strength Summary:')}</b>{' '}
+            {L('ସର୍ବାଧିକ ବଳବାନ:', 'सर्वाधिक बलवान:', 'Strongest:')} <b>{tGraha(chartData.shadbala.strongestPlanet)}</b> ({formatNumber(Math.round(chartData.shadbala.planets[chartData.shadbala.strongestPlanet]?.strengthPercentage ?? 100))}%) •{' '}
+            {L('ଦୁର୍ବଳ ଗ୍ରହ:', 'दुर्बल ग्रह:', 'Weakest:')} <b>{tGraha(chartData.shadbala.weakestPlanet)}</b> •{' '}
+            {L('ଶ୍ରେଷ୍ଠ ବିଂଶୋପକ:', 'श्रेष्ठ विंशोपक:', 'Top Vimsopaka:')} <b>{tGraha(chartData.vimsopakaBala.highestVimsopakaPlanet)}</b> •{' '}
+            {L('ସର୍ବାଧିକ ସବଳ ଭାବ:', 'सर्वोत्तम भाव:', 'Peak House:')} #{formatNumber(chartData.bhavaAnalysis.strongestHouse)} (SAV {formatNumber(chartData.ashtakavarga.totalBindus)})
+          </div>
+        </div>
+      ),
+    });
+
+    const topDomainsSorted = [...chartData.lifeDomains.domains].sort((a, b) => b.rating - a.rating).slice(0, 3);
+    sheetPages.push({
+      id: 'ch5b_2',
+      title: L('ଅଧ୍ୟାୟ ୫.୫ (ଖ)', 'अध्याय ५.५ (ख)', 'Ch. 5B (2/2)'),
+      body: (
+        <div>
+          <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୫.୫ — ବାର୍ଷିକ ଧାରା ଓ ଜୀବନ ରଡାର୍ (୨/୨)', 'अध्याय ५.५ — वार्षिक प्रवृत्ति एवं जीवन रडार (२/२)', 'Chapter 5B — Yearly Trend & Life Radar (2/2)')}</div>
+          <KundaliChartsView chartData={chartData} printMode subset="part2" />
+          <div className="book-note mt-2">
+            <b>{L('ପ୍ରମୁଖ ସଫଳ କ୍ଷେତ୍ର:', 'प्रमुख सफल क्षेत्र:', 'Top Life Domains:')}</b>{' '}
+            {topDomainsSorted.map(dm => `${dm.title[language]} (${formatNumber(dm.rating)}★)`).join(' • ')}
+            {year && (
+              <>
+                {' '}• <b>{L('ବାର୍ଷିକ ଶୁଭ ଦିନ:', 'वार्षिक शुभ दिवस:', 'Year Balance:')}</b>{' '}
+                {mapTok(RATING_LABELS, 'Excellent')} {formatNumber(year.excellent)}, {mapTok(RATING_LABELS, 'Good')} {formatNumber(year.good)}, {mapTok(RATING_LABELS, 'Caution')} {formatNumber(year.caution)}
+              </>
+            )}
+          </div>
+        </div>
+      ),
+    });
+
+    const domainsNode = (
+      <>
+        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୬ — ଜୀବନ କ୍ଷେତ୍ର, ରତ୍ନ ଓ ଉପାୟ', 'अध्याय ६ — जीवन क्षेत्र, रत्न एवं उपाय', 'Chapter 6 — Life Domains & Remedies')}</div>
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th style={{ width: '16%' }}>{L('କ୍ଷେତ୍ର', 'क्षेत्र', 'Domain')}</th>
+              <th style={{ width: '11%' }}>{L('ରେଟିଂ', 'रेटिंग', 'Rating')}</th>
+              <th style={{ width: '40%' }}>{L('ବିଶ୍ଳେଷଣ', 'विश्लेषण', 'Analysis')}</th>
+              <th>{L('ରଣନୀତି / ଉପାୟ', 'रणनीति / उपाय', 'Strategy')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chartData.lifeDomains.domains.map(dm => (
+              <tr key={dm.domainId}>
+                <td className="font-bold">{dm.title[language]}</td>
+                <td>{'★'.repeat(dm.rating)}{'☆'.repeat(5 - dm.rating)}</td>
+                <td>{dm.analysis[language]}</td>
+                <td>{dm.strategicRemedy[language]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    );
+
+    const remediesNode = (
+      <>
+        <div className="book-subhead">{L('ରତ୍ନ, ରୁଦ୍ରାକ୍ଷ ଓ ଦାନ ଉପାୟ', 'रत्न, रुद्राक्ष एवं दान उपाय', 'Gemstones, Rudraksha & Daana Remedies')}</div>
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th>{L('ପ୍ରକାର', 'प्रकार', 'Type')}</th>
+              <th>{L('ରତ୍ନ', 'रत्न', 'Stone')}</th>
+              <th>{L('ଗ୍ରହ', 'ग्रह', 'Planet')}</th>
+              <th>{L('ଧାତୁ', 'धातु', 'Metal')}</th>
+              <th>{L('ଆଙ୍ଗୁଠି', 'उंगली', 'Finger')}</th>
+              <th>{L('ବାର', 'दिन', 'Day')}</th>
+              <th>{L('ମନ୍ତ୍ର', 'मंत्र', 'Mantra')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chartData.remedies.gemstones.map((gm, i) => (
+              <tr key={i}>
+                <td>{gm.typeName[language]}</td>
+                <td className="font-bold">{gm.gemstone[language]}</td>
+                <td>{tGraha(gm.rulingPlanet)}</td>
+                <td>{gm.metal[language]}</td>
+                <td>{gm.finger[language]}</td>
+                <td>{gm.dayToWear[language]}</td>
+                <td>{gm.mantraLocalized?.[language] ?? gm.mantra}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="book-note">
+          <b>{L('ରୁଦ୍ରାକ୍ଷ:', 'रुद्राक्ष:', 'Rudraksha:')}</b> {chartData.remedies.rudrakshas.map(r => `${formatNumber(r.mukhi)}-${L('ମୁଖୀ', 'मुखी', 'Mukhi')} (${tGraha(r.rulingPlanet)})`).join(' • ')}
+          <br />
+          <b>
+            {isOdishaSeva
+              ? L('ଶ୍ରୀଜଗନ୍ନାଥ ସ୍ତୋତ୍ର:', 'श्रीजगन्नाथ स्तोत्र:', 'Jagannath Stotra:')
+              : L('ଇଷ୍ଟଦେବ ସ୍ତୋତ୍ର:', 'इष्ट देव स्तोत्र:', 'Ishta Devata Stotra:')}
+          </b>{' '}
+          {chartData.remedies.jagannathRemedy.stotraLocalized?.[language] ?? chartData.remedies.jagannathRemedy.stotra}
+        </div>
+        <table className="book-table">
+          <tbody>
+            {chartData.remedies.daanaRemedies.map((dn, i) => (
+              <tr key={i}>
+                <td className="k" style={{ width: '18%' }}>{dn.day[language]}</td>
+                <td>{dn.item[language]}</td>
+                <td className="k" style={{ width: '14%' }}>{L('ଲାଭ', 'लाभ', 'Benefit')}</td>
+                <td>{dn.target[language]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    );
+
+    if (isLandscape) {
+      sheetPages.push({ id: 'ch6a', title: L('ଅଧ୍ୟାୟ ୬ (କ)', 'अध्याय ६ (क)', 'Ch. 6A'), body: <div>{domainsNode}</div> });
+      sheetPages.push({ id: 'ch6b', title: L('ଅଧ୍ୟାୟ ୬ (ଖ)', 'अध्याय ६ (ख)', 'Ch. 6B'), body: <div><div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୬ (ଖ) — ରତ୍ନ, ରୁଦ୍ରାକ୍ଷ ଓ ଦାନ', 'अध्याय ६ (ख) — रत्न, रुद्राक्ष व दान', 'Chapter 6B — Remedies')}</div>{remediesNode}</div> });
+    } else {
+      sheetPages.push({ id: 'ch6', title: L('ଅଧ୍ୟାୟ ୬', 'अध्याय ६', 'Ch. 6'), body: <div className="space-y-2">{domainsNode}{remediesNode}</div> });
+    }
+
+    const specialLagnasNode = (
+      <>
+        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୭ — ବିଶେଷ ଲଗ୍ନ, ଇନ୍ଦୁ ଲଗ୍ନ ଓ ଉପଗ୍ରହ', 'अध्याय ७ — विशेष लग्न, इंदु लग्न एवं उपग्रह', 'Chapter 7 — Special Lagnas, Indu Lagna & Upagrahas')}</div>
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th style={{ width: '18%' }}>{L('ଲଗ୍ନ', 'लग्न', 'Lagna')}</th>
+              <th style={{ width: '14%' }}>{L('ରାଶି', 'राशि', 'Rashi')}</th>
+              <th style={{ width: '10%' }}>{L('ଅଂଶ', 'अंश', 'Deg')}</th>
+              <th style={{ width: '8%' }}>{L('ଭାବ', 'भाव', 'H')}</th>
+              <th style={{ width: '14%' }}>{L('ସ୍ୱାମୀ', 'स्वामी', 'Lord')}</th>
+              <th>{L('ମହତ୍ତ୍ୱ', 'महत्व', 'Significance')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              chartData.specialLagnas.sriLagna,
+              chartData.specialLagnas.horaLagna,
+              chartData.specialLagnas.ghatiLagna,
+              chartData.specialLagnas.pranapadaLagna,
+              chartData.specialLagnas.karakamshaLagna,
+              chartData.specialLagnas.mandi,
+              chartData.specialLagnas.gulika,
+            ].map((sl, i) => (
+              <tr key={i}>
+                <td className="font-bold">{sl.name[language]}</td>
+                <td>{tRashi(sl.sign)}</td>
+                <td>{formatNumber(sl.degreeInSign.toFixed(2))}°</td>
+                <td>{formatNumber(sl.house)}</td>
+                <td>{tGraha(sl.signLord)}</td>
+                <td>{sl.significance[language]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="book-note">
+          <b>{L('ଇନ୍ଦୁ ଲଗ୍ନ (ଧନ ବିନ୍ଦୁ):', 'इंदु लग्न (धन बिंदु):', 'Indu Lagna:')}</b> {tRashi(chartData.specialLagnas.induLagna.sign)} ({formatNumber(chartData.specialLagnas.induLagna.degreeInSign.toFixed(2))}°) •{' '}
+          {mapTok(WEALTH_TIER_LABELS, chartData.specialLagnas.induLagna.wealthTier)} — {chartData.specialLagnas.induLagna.wealthPrediction[language]}
+        </div>
+      </>
+    );
+
+    const upagrahasNode = (
+      <>
+        <div className="book-subhead">{L('ଅପ୍ରକାଶ ଉପଗ୍ରହ ବିଶ୍ଳେଷଣ', 'अप्रकाश उपग्रह विश्लेषण', 'Shadow Upagrahas')}</div>
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th style={{ width: '6%' }}>#</th>
+              <th style={{ width: '18%' }}>{L('ନାମ', 'नाम', 'Name')}</th>
+              <th style={{ width: '14%' }}>{L('ରାଶି', 'राशि', 'Rashi')}</th>
+              <th style={{ width: '10%' }}>{L('ଅଂଶ', 'अंश', 'Deg')}</th>
+              <th style={{ width: '8%' }}>{L('ଭାବ', 'भाव', 'H')}</th>
+              <th>{L('ପ୍ରଭାବ', 'प्रभाव', 'Effect')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chartData.specialLagnas.upagrahas.map((u, i) => (
+              <tr key={i}>
+                <td>{formatNumber(i + 1)}</td>
+                <td className="font-bold">{u.name[language]}</td>
+                <td>{tRashi(u.sign)}</td>
+                <td>{formatNumber(u.degreeInSign.toFixed(2))}°</td>
+                <td>{formatNumber(u.house)}</td>
+                <td>{u.effect[language]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    );
+
+    if (isLandscape) {
+      sheetPages.push({
+        id: 'ch7',
+        title: L('ଅଧ୍ୟାୟ ୭ — ବିଶେଷ ଲଗ୍ନ ଓ ଉପଗ୍ରହ', 'अध्याय ७ — विशेष लग्न व उपग्रह', 'Ch. 7 — Special Lagnas & Upagrahas'),
+        body: <div className="grid grid-cols-2 gap-3 items-start"><div>{specialLagnasNode}</div><div>{upagrahasNode}</div></div>,
+      });
+    } else {
+      sheetPages.push({ id: 'ch7', title: L('ଅଧ୍ୟାୟ ୭', 'अध्याय ७', 'Ch. 7'), body: <div>{specialLagnasNode}{upagrahasNode}</div> });
+    }
+
+    // Chapters 8 & 9: Include ALL 7 Ghataka fields + combine cleanly in a crisp Landscape 2-col spread
+    const ch8AvakhadaNode = (
+      <div>
+        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୮ — ଅଵକହଡ଼ା ଓ ଘାତକ ଚକ୍ର', 'अध्याय ८ — अवकहड़ा व घातक चक्र', 'Chapter 8 — Avakhada & Ghataka Chakra')}</div>
+        <table className="book-table">
+          <tbody>
+            <tr>
+              <td className="k" style={{ width: '20%' }}>{L('ବର୍ଣ୍ଣ / ବଶ୍ୟ', 'वर्ण / वश्य', 'Varna / Vashya')}</td><td>{chartData.avakhada.varna[language]} • {chartData.avakhada.vashya[language]}</td>
+              <td className="k" style={{ width: '20%' }}>{L('ଯୋନି / ତତ୍ତ୍ୱ', 'योनि / तत्त्व', 'Yoni / Tatwa')}</td><td>{chartData.avakhada.yoni[language]} • {chartData.avakhada.tatwa[language]}</td>
+            </tr>
+            <tr>
+              <td className="k">{L('ଗଣ', 'गण', 'Gana')}</td><td>{chartData.avakhada.gana[language]} — {chartData.avakhada.gana.trait[language]}</td>
+              <td className="k">{L('ନାଡ଼ୀ', 'नाड़ी', 'Nadi')}</td><td>{chartData.avakhada.nadi[language]}</td>
+            </tr>
+            <tr>
+              <td className="k">{L('ପାଦ', 'पाद', 'Pada')}</td><td>{formatNumber(chartData.avakhada.pada)}</td>
+              <td className="k">{L('ନାମ ଅକ୍ଷର', 'नाम अक्षर', 'Name Letters')}</td><td>{(chartData.avakhada.namaAksharasLocalized?.[language] ?? chartData.avakhada.namaAksharas).join(', ')}</td>
+            </tr>
+            <tr>
+              <td className="k">{L('ଘାତକ ରାଶି / ବାର', 'घातक राशि / वार', 'Ghataka Sign/Day')}</td><td>{tRashi(chartData.ghataka.ghatakaRashi)} • {chartData.ghataka.ghatakaVaraLocalized?.[language] ?? chartData.ghataka.ghatakaVara}</td>
+              <td className="k">{L('ଘାତକ ମାସ / ତିଥି', 'घातक मास / तिथि', 'Ghataka Month/Tithi')}</td><td>{chartData.ghataka.ghatakaMasaLocalized?.[language] ?? chartData.ghataka.ghatakaMasa} • {chartData.ghataka.ghatakaTithiLocalized?.[language] ?? chartData.ghataka.ghatakaTithi}</td>
+            </tr>
+            <tr>
+              <td className="k">{L('ଘାତକ ନକ୍ଷତ୍ର / ଲଗ୍ନ', 'घातक नक्षत्र / लग्न', 'Ghataka Star/Asc')}</td><td>{chartData.ghataka.ghatakaNakshatraLocalized?.[language] ?? tNakshatra(chartData.ghataka.ghatakaNakshatra as any)} • {tRashi(chartData.ghataka.ghatakaLagna)}</td>
+              <td className="k">{L('ଘାତକ ପ୍ରହର', 'घातक प्रहर', 'Ghataka Prahar')}</td><td>{chartData.ghataka.ghatakaPraharLocalized?.[language] ?? chartData.ghataka.ghatakaPrahar}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div className="book-note">{chartData.ghataka.cautionGuidance[language]}</div>
+      </div>
+    );
+
+    const ch9AvasthaNode = (
+      <div>
+        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୯ — ଗ୍ରହ ଅବସ୍ଥା (ବାଲାଦି, ଦୀପ୍ତାଦି, ଜାଗ୍ରତାଦି)', 'अध्याय ९ — ग्रह अवस्था (बालादि, दीप्तादि, जाग्रतादि)', 'Chapter 9 — Planetary Avasthas')}</div>
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th style={{ width: '13%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
+              <th style={{ width: '12%' }}>{L('ବାଲାଦି', 'बालादि', 'Bala-Adi')}</th>
+              <th style={{ width: '8%' }}>{L('ଫଳ%', 'फल%', 'Fruit%')}</th>
+              <th style={{ width: '12%' }}>{L('ଦୀପ୍ତାଦି', 'दीप्तादि', 'Deepta')}</th>
+              <th style={{ width: '12%' }}>{L('ଜାଗ୍ରତାଦି', 'जाग्रतादि', 'Jagrata')}</th>
+              <th>{L('ବ୍ୟାଖ୍ୟା', 'व्याख्या', 'Interpretation')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {PLANET_ORDER.map(g => {
+              const a = chartData.planetaryAvasthas.avasthas[g];
+              if (!a) return null;
+              return (
+                <tr key={g}>
+                  <td className="font-bold">{tGraha(g)}</td>
+                  <td>{a.baladiName[language]}</td>
+                  <td>{formatNumber(a.fruitPercentage)}%</td>
+                  <td>{a.deeptadiName[language]}</td>
+                  <td>{a.jagradadiName[language]}</td>
+                  <td>{a.interpretation[language]}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+
+    if (isLandscape) {
+      sheetPages.push({
+        id: 'ch8_9',
+        title: L('ଅଧ୍ୟାୟ ୮–୯ — ଅଵକହଡ଼ା ଓ ଅବସ୍ଥା', 'अध्याय ८–९ — अवकहड़ा व अवस्था', 'Ch. 8–9 — Avakhada & Avasthas'),
+        body: <div className="grid grid-cols-[1fr_1.35fr] gap-3 items-start">{ch8AvakhadaNode}{ch9AvasthaNode}</div>,
+      });
+    } else {
+      sheetPages.push({
+        id: 'ch8_9',
+        title: L('ଅଧ୍ୟାୟ ୮–୯ — ଅଵକହଡ଼ା ଓ ଅବସ୍ଥା', 'अध्याय ८–९ — अवकहड़ा व अवस्था', 'Ch. 8–9 — Avakhada & Avasthas'),
+        body: <div className="space-y-2.5">{ch8AvakhadaNode}{ch9AvasthaNode}</div>,
+      });
+    }
+
+    // Chapters 10 & 11 (Zero Nadi slice truncation; split cleanly in Landscape)
+    const ch10NadiNode = (
+      <div>
+        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୦ — ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ', 'अध्याय १० — भृगु नंदी नाड़ी', 'Chapter 10 — Bhrigu Nandi Nadi')}</div>
+        <div className="book-note"><b>{L('କର୍ମ ମିଶନ:', 'कर्म मिशन:', 'Karmic Mission:')}</b> {chartData.nadiAstrology.karmicMissionSummary[language]}</div>
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th style={{ width: '6%' }}>#</th>
+              <th style={{ width: '22%' }}>{L('ସଂଯୋଗ', 'संयोग', 'Combination')}</th>
+              <th style={{ width: '16%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Planets')}</th>
+              <th>{L('କର୍ମ ପ୍ରକଟୀକରଣ', 'कर्म प्रकटीकरण', 'Manifestation')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chartData.nadiAstrology.combinations.map((c, idx) => (
+              <tr key={c.id + idx}>
+                <td>{formatNumber(idx + 1)}</td>
+                <td className="font-bold">{c.title[language]}</td>
+                <td>{c.planets.map(p => tGraha(p)).join(', ')}</td>
+                <td>{c.karmicManifestation[language]} — {c.destinyPattern[language]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+
+    const ch11KpNode = (
+      <div>
+        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୧ — କୃଷ୍ଣମୂର୍ତ୍ତି ପଦ୍ଧତି (କେପି)', 'अध्याय ११ — कृष्णमूर्ति पद्धति (केपी)', 'Chapter 11 — KP System (Star Lord & Sub Lord)')}</div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <table className="book-table">
+            <thead>
+              <tr><th>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th><th>{L('ନକ୍ଷତ୍ର ସ୍ୱାମୀ', 'नक्षत्र स्वामी', 'Star Lord')}</th><th>{L('ଉପସ୍ୱାମୀ', 'उपस्वामी', 'Sub Lord')}</th></tr>
+            </thead>
+            <tbody>
+              {PLANET_ORDER.map(g => {
+                const kp = chartData.kpSystem.planets[g];
+                return <tr key={g}><td className="font-bold">{tGraha(kp.name as PlanetName)}</td><td>{tGraha(kp.starLord)}</td><td className="font-bold">{tGraha(kp.subLord)}</td></tr>;
+              })}
+            </tbody>
+          </table>
+          <table className="book-table">
+            <thead>
+              <tr><th>{L('କୁସ୍ପ', 'कुस्प', 'Cusp')}</th><th>{L('ଅଂଶ', 'अंश', 'Deg')}</th><th>{L('ରାଶି', 'राशि', 'Rashi')}</th><th>{L('ଉପସ୍ୱାମୀ', 'उपस्वामी', 'Sub')}</th></tr>
+            </thead>
+            <tbody>
+              {chartData.kpSystem.cusps.map((c, idx) => (
+                <tr key={idx}><td className="font-bold">{formatNumber(idx + 1)}</td><td>{formatNumber(c.longitude.toFixed(1))}°</td><td>{tRashi(c.sign)}</td><td>{tGraha(c.subLord)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+
+    if (isLandscape) {
+      sheetPages.push({ id: 'ch10', title: L('ଅଧ୍ୟାୟ ୧୦ — ନାଡ଼ୀ', 'अध्याय १० — नाड़ी', 'Ch. 10 — Nadi'), body: ch10NadiNode });
+      sheetPages.push({ id: 'ch11', title: L('ଅଧ୍ୟାୟ ୧୧ — କେପି', 'अध्याय ११ — केपी', 'Ch. 11 — KP'), body: ch11KpNode });
+    } else {
+      sheetPages.push({
+        id: 'ch10_11',
+        title: L('ଅଧ୍ୟାୟ ୧୦–୧୧ — ନାଡ଼ୀ ଓ କେପି', 'अध्याय १०–११ — नाड़ी व केपी', 'Ch. 10–11 — Nadi & KP'),
+        body: <div className="space-y-2.5">{ch10NadiNode}{ch11KpNode}</div>,
+      });
+    }
+
+    // Chapters 12 & 13
+    const jaiminiNode = (
+      <div>
+        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୨ — ଜୈମିନୀ ଦର୍ଶନ (ଚରକାରକ ଓ ଆରୂଢ଼)', 'अध्याय १२ — जैमिनी दर्शन (चरकारक व आरूढ़)', 'Chapter 12 — Jaimini System')}</div>
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th style={{ width: '9%' }}>{L('କାରକ', 'कारक', 'Karaka')}</th>
+              <th style={{ width: '16%' }}>{L('ନାମ', 'नाम', 'Name')}</th>
+              <th style={{ width: '14%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Planet')}</th>
+              <th style={{ width: '10%' }}>{L('ଅଂଶ', 'अंश', 'Deg')}</th>
+              <th style={{ width: '15%' }}>{L('ରାଶି', 'राशि', 'Rashi')}</th>
+              <th>{L('ବିଷୟ', 'विषय', 'Signification')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chartData.jaimini.charaKarakas.map(k => (
+              <tr key={k.karaka}>
+                <td className="font-bold">{k.karaka}</td>
+                <td>{k.karakaName[language]}</td>
+                <td>{tGraha(k.planet)}</td>
+                <td>{formatNumber(k.degreeInSign.toFixed(2))}°</td>
+                <td>{tRashi(k.sign)}</td>
+                <td>{k.signification[language]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="book-note">
+          <b>{L('ଆରୂଢ଼ ଲଗ୍ନ (AL):', 'आरूढ़ लग्न (AL):', 'Arudha Lagna (AL):')}</b> {tRashi(chartData.jaimini.arudhaLagna.sign)} ({L('ଭାବ', 'भाव', 'H')} {formatNumber(chartData.jaimini.arudhaLagna.house)}) •{' '}
+          <b>{L('ଉପପଦ ଲଗ୍ନ (UL):', 'उपपद लग्न (UL):', 'Upapada Lagna (UL):')}</b> {tRashi(chartData.jaimini.upapadaLagna.sign)} ({L('ଭାବ', 'भाव', 'H')} {formatNumber(chartData.jaimini.upapadaLagna.house)}) •{' '}
+          <b>{L('କାରକାଂଶ:', 'कारकांश:', 'Karakamsha:')}</b> {tRashi(chartData.jaimini.karakamsha.sign)} ({tRashi(chartData.jaimini.karakamsha.navamshaSign)})
+        </div>
+      </div>
+    );
+
+    const chalitNode = (
+      <div>
+        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୩ — ଭାବ ଚଳିତ (କୁସ୍ପ ଓ ପରିବର୍ତ୍ତିତ ଗ୍ରହ)', 'अध्याय १३ — भाव चलित (कुस्प एवं परिवर्तित ग्रह)', 'Chapter 13 — Bhava Chalit')}</div>
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th style={{ width: '8%' }}>{L('ଭାବ', 'भाव', 'H')}</th>
+              <th>{L('ଆରମ୍ଭ', 'प्रारंभ', 'Arambha')}</th>
+              <th>{L('ମଧ୍ୟ', 'मध्य', 'Madhya')}</th>
+              <th>{L('ଅନ୍ତ', 'अंत', 'Anta')}</th>
+              <th>{L('ରାଶି', 'राशि', 'Rashi')}</th>
+              <th style={{ width: '32%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Planets')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chartData.bhavaChalit.cusps.map(c => (
+              <tr key={c.houseNumber}>
+                <td className="font-bold">{formatNumber(c.houseNumber)}</td>
+                <td>{formatNumber(c.bhavaArambha.toFixed(2))}°</td>
+                <td>{formatNumber(c.bhavaMadhya.toFixed(2))}°</td>
+                <td>{formatNumber(c.bhavaAnta.toFixed(2))}°</td>
+                <td>{tRashi(c.sign)}</td>
+                <td>{c.planetsInBhava.length ? c.planetsInBhava.map(p => tGraha(p)).join(', ') : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+
+    if (isLandscape) {
+      sheetPages.push({
+        id: 'ch12_13',
+        title: L('ଅଧ୍ୟାୟ ୧୨–୧୩ — ଜୈମିନୀ ଓ ଚଳିତ', 'अध्याय १२–१३ — जैमिनी व चलित', 'Ch. 12–13 — Jaimini & Chalit'),
+        body: <div className="grid grid-cols-2 gap-3 items-start">{jaiminiNode}{chalitNode}</div>,
+      });
+    } else {
+      sheetPages.push({ id: 'ch12_13', title: L('ଅଧ୍ୟାୟ ୧୨–୧୩', 'अध्याय १२–१३', 'Ch. 12–13'), body: <div className="space-y-2">{jaiminiNode}{chalitNode}</div> });
+    }
+
+    // Chapter 14
+    sheetPages.push({
+      id: 'ch14a',
+      title: L('ଅଧ୍ୟାୟ ୧୪ (କ)', 'अध्याय १४ (क)', 'Ch. 14A'),
+      body: (
+        <div>
+          <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୪ (କ) — ୧୨ ଭାବ ସାରାଂଶ ବିଶ୍ଳେଷଣ', 'अध्याय १४ (क) — १२ भाव सारांश विश्लेषण', 'Chapter 14A — 12-Bhava Strength Matrix')}</div>
+          <div className="book-note">
+            {L('ସବୁଠୁ ବଳବାନ ଭାବ:', 'सबसे बलवान भाव:', 'Strongest:')} <b>{formatNumber(chartData.bhavaAnalysis.strongestHouse)}</b> •{' '}
+            {L('ଆହ୍ୱାନପୂର୍ଣ୍ଣ ଭାବ:', 'चुनौतीपूर्ण भाव:', 'Challenging:')} <b>{formatNumber(chartData.bhavaAnalysis.challengingHouse)}</b>
+          </div>
+          <table className="book-table">
+            <thead>
+              <tr>
+                <th style={{ width: '24%' }}>{L('ଭାବ', 'भाव', 'Bhava')}</th>
+                <th style={{ width: '13%' }}>{L('ରାଶି', 'राशि', 'Rashi')}</th>
+                <th style={{ width: '13%' }}>{L('ସ୍ୱାମୀ', 'स्वामी', 'Lord')}</th>
+                <th style={{ width: '7%' }}>{L('ସ୍ଥିତି', 'स्थिति', 'Pos')}</th>
+                <th style={{ width: '11%' }}>{L('ଅଧିକାର', 'स्थिति बल', 'Dignity')}</th>
+                <th>{L('ଗ୍ରହ', 'ग्रह', 'Occupants')}</th>
+                <th style={{ width: '7%' }}>SAV</th>
+                <th style={{ width: '7%' }}>{L('ବଳ', 'बल', '%')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {chartData.bhavaAnalysis.bhavas.map(b => (
+                <tr key={b.houseNumber}>
+                  <td className="font-bold">{formatNumber(b.houseNumber)} — {b.houseName[language]}</td>
+                  <td>{tRashi(b.sign)}</td>
+                  <td>{tGraha(b.lord)}</td>
+                  <td>{formatNumber(b.lordPlacementHouse)}</td>
+                  <td>{mapTok(DIGNITY_LABELS, b.lordDignity)}</td>
+                  <td>{b.occupants.length ? b.occupants.map(o => tGraha(o)).join(', ') : '—'}</td>
+                  <td>{formatNumber(b.savBindus)}</td>
+                  <td className="font-bold">{formatNumber(b.strengthScore)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ),
+    });
+
+    const bhavaDetailGroups = [chartData.bhavaAnalysis.bhavas.slice(0, 6), chartData.bhavaAnalysis.bhavas.slice(6, 12)];
+    bhavaDetailGroups.forEach((grp, idx) => {
+      sheetPages.push({
+        id: `ch14b_${idx}`,
+        title: L('ଅଧ୍ୟାୟ ୧୪ (ଖ)', 'अध्याय १४ (ख)', 'Ch. 14B'),
+        body: (
+          <div>
+            <div className="book-chapter-head">
+              {L(`ଅଧ୍ୟାୟ ୧୪ (${idx === 0 ? 'ଖ' : 'ଗ'}) — ବିସ୍ତୃତ ଭାବ ଫଳାଦେଶ`, `अध्याय १४ (${idx === 0 ? 'ख' : 'ग'}) — विस्तृत भाव फलादेश`, 'Chapter 14B — Detailed 12-Bhava Predictions')}
+            </div>
+            <table className="book-table">
+              <tbody>
+                {grp.map(b => (
+                  <tr key={b.houseNumber}>
+                    <td className="k" style={{ width: '28%' }}>
+                      {formatNumber(b.houseNumber)} — {b.houseName[language]}
+                      <div className="text-[8.5px] font-normal text-stone-600">{b.keyThemes[language]}</div>
+                    </td>
+                    <td>{b.detailedPrediction[language]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ),
+      });
+    });
+
+    // Chapters 15 & 16
+    const gocharaNode = (
+      <div>
+        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୫ — ଗୋଚର ଭ୍ରମଣ ଓ ଶନି ସାଢ଼େସାତି', 'अध्याय १५ — गोचर भ्रमण एवं शनि साढ़ेसाती', 'Chapter 15 — Gochara Transits & Sade-Sati')}</div>
+        <div className="book-note">
+          <b>{L('ଗୋଚର ତାରିଖ:', 'गोचर तिथि:', 'Date:')}</b> {formatNumber(chartData.gochara.transitDate)} •{' '}
+          <b>{L('ସାଢ଼େସାତି:', 'साढ़ेसाती:', 'Sade-Sati:')}</b>{' '}
+          {sadeSatiPhaseText} — {tRashi(chartData.gochara.sadeSati.saturnCurrentSign)} ({formatNumber(chartData.gochara.sadeSati.saturnDegree)}°)
+        </div>
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th style={{ width: '13%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
+              <th style={{ width: '13%' }}>{L('ରାଶି', 'राशि', 'Rashi')}</th>
+              <th style={{ width: '9%' }}>{L('ଅଂଶ', 'अंश', 'Deg')}</th>
+              <th style={{ width: '8%' }}>{L('ଲଗ୍ନ', 'लग्न', 'LH')}</th>
+              <th style={{ width: '8%' }}>{L('ଚନ୍ଦ୍ର', 'चन्द्र', 'MH')}</th>
+              <th style={{ width: '9%' }}>{L('ପ୍ରଭାବ', 'प्रभाव', 'Eff')}</th>
+              <th>{L('ବିବରଣୀ', 'विवरण', 'Description')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {PLANET_ORDER.map(g => {
+              const tp = chartData.gochara.planets[g];
+              return (
+                <tr key={g}>
+                  <td className="font-bold">{tGraha(tp.planet)}</td>
+                  <td>{tRashi(tp.sign)}</td>
+                  <td>{formatNumber(tp.degreeInSign.toFixed(1))}°</td>
+                  <td>{formatNumber(tp.houseFromLagna)}</td>
+                  <td>{formatNumber(tp.houseFromMoon)}</td>
+                  <td>{mapTok(TRANSIT_EFFECT_LABELS, tp.transitEffect)}</td>
+                  <td>{tp.description[language]}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+
+    const sacredNakNode = (
+      <div>
+        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୬ — ପବିତ୍ର ନକ୍ଷତ୍ର (ବୃକ୍ଷ, ଦେବତା, ପ୍ରତୀକ)', 'अध्याय १६ — पवित्र नक्षत्र (वृक्ष, देवता, प्रतीक)', 'Chapter 16 — Sacred Nakshatra')}</div>
+        <table className="book-table">
+          <tbody>
+            <tr>
+              <td className="k" style={{ width: '20%' }}>{L('ନକ୍ଷତ୍ର / ପାଦ', 'नक्षत्र / पाद', 'Nakshatra')}</td><td>{chartData.nakshatraSacred.nakshatraName[language]} ({formatNumber(chartData.nakshatraSacred.pada)})</td>
+              <td className="k" style={{ width: '20%' }}>{L('ପବିତ୍ର ବୃକ୍ଷ', 'पवित्र वृक्ष', 'Sacred Tree')}</td><td>{chartData.nakshatraSacred.sacredTree.localizedName?.[language] ?? (language === 'or' ? chartData.nakshatraSacred.sacredTree.odiaName : chartData.nakshatraSacred.sacredTree.englishName)}{language === 'en' ? ` (${chartData.nakshatraSacred.sacredTree.botanicalName})` : ''}</td>
+            </tr>
+            <tr>
+              <td className="k">{L('ଦେବତା', 'देवता', 'Deity')}</td><td>{chartData.nakshatraSacred.deity.name[language]}</td>
+              <td className="k">{L('ମନ୍ତ୍ର', 'मंत्र', 'Mantra')}</td><td>{chartData.nakshatraSacred.deity.mantraLocalized?.[language] ?? chartData.nakshatraSacred.deity.mantra}</td>
+            </tr>
+            <tr>
+              <td className="k">{L('ପ୍ରତୀକ / ପକ୍ଷୀ / ପ୍ରାଣୀ', 'प्रतीक / पक्षी / प्राणी', 'Symbol / Bird')}</td><td>{chartData.nakshatraSacred.symbol[language]} • {chartData.nakshatraSacred.bird[language]} • {chartData.nakshatraSacred.animal[language]}</td>
+              <td className="k">{L('ପାଦ ଭାଗ୍ୟ', 'पाद भाग्य', 'Pada Destiny')}</td><td>{chartData.nakshatraSacred.padaDestiny[language]}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+
+    if (isLandscape) {
+      sheetPages.push({
+        id: 'ch15_16',
+        title: L('ଅଧ୍ୟାୟ ୧୫–୧୬ — ଗୋଚର ଓ ନକ୍ଷତ୍ର', 'अध्याय १५–१६ — गोचर व नक्षत्र', 'Ch. 15–16 — Gochara & Nakshatra'),
+        body: <div className="grid grid-cols-[1.35fr_1fr] gap-3 items-start">{gocharaNode}{sacredNakNode}</div>,
+      });
+    } else {
+      sheetPages.push({ id: 'ch15_16', title: L('ଅଧ୍ୟାୟ ୧୫–୧୬', 'अध्याय १५–१६', 'Ch. 15–16'), body: <div className="space-y-2">{gocharaNode}{sacredNakNode}</div> });
+    }
+
+    // Chapter 17 Predictions node
+    const ch17PredictionsNode = (
+      <div>
+        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୭ — ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଭବିଷ୍ୟବାଣୀ (୬ ପ୍ରମୁଖ କ୍ଷେତ୍ର)', 'अध्याय १७ — संपूर्ण जीवन भविष्यवाणी (६ प्रमुख क्षेत्र)', 'Chapter 17 — Complete Life Predictions')}</div>
+        <table className="book-table">
+          <tbody>
+            <tr><td className="k" style={{ width: '24%' }}>{L('ବ୍ୟକ୍ତିତ୍ୱ ଓ ସ୍ୱଭାବ', 'व्यक्तित्व एवं स्वभाव', 'Personality')}</td><td>{chartData.predictions.personality[language]}</td></tr>
+            <tr><td className="k">{L('କ୍ୟାରିଅର ଓ ବୃତ୍ତି', 'करियर एवं वृत्ति', 'Career')}</td><td>{chartData.predictions.career[language]}</td></tr>
+            <tr><td className="k">{L('ଧନ ଓ ସମ୍ପଦ', 'धन एवं संपदा', 'Wealth')}</td><td>{chartData.predictions.wealth[language]}</td></tr>
+            <tr><td className="k">{L('ସମ୍ପର୍କ ଓ ପରିବାର', 'संबंध एवं परिवार', 'Relationships')}</td><td>{chartData.predictions.relationships[language]}</td></tr>
+            <tr><td className="k">{L('ସ୍ୱାସ୍ଥ୍ୟ ଓ ଆୟୁଷ', 'स्वास्थ्य एवं आयु', 'Health')}</td><td>{chartData.predictions.health[language]}</td></tr>
+            <tr><td className="k">{L('ଆଧ୍ୟାତ୍ମିକ ପ୍ରଗତି', 'आध्यात्मिक प्रगति', 'Spirituality')}</td><td>{chartData.predictions.spirituality[language]}</td></tr>
+          </tbody>
+        </table>
+        <div className="book-note mt-2">
+          <b>{L('ଶନି ସାଢ଼େସାତି ଉପାୟ:', 'शनि साढ़ेसाती उपाय:', 'Sade-Sati Guidance:')}</b> {chartData.gochara.sadeSati.description[language]} • {chartData.gochara.sadeSati.remedy[language]}
+        </div>
+      </div>
+    );
+
+    if (isLandscape) {
+      sheetPages.push({
+        id: 'predictions',
+        title: L('ଅଧ୍ୟାୟ ୧୭ — ଜୀବନ ଭବିଷ୍ୟବାଣୀ', 'अध्याय १७ — जीवन भविष्यवाणी', 'Ch. 17 — Life Predictions'),
+        body: ch17PredictionsNode,
+      });
+    } else {
+      (sheetPages as any).__pendingCh17 = ch17PredictionsNode;
+    }
+  }
+
+  // ============ VARSHAPHALA YEAR SUMMARY + MONTH PAGES (FULL & YEAR EDITIONS) ============
+  if (mode !== 'short' && year) {
+    const pendingCh17 = (sheetPages as any).__pendingCh17 as React.ReactNode | undefined;
+    if (pendingCh17) delete (sheetPages as any).__pendingCh17;
+
+    const varshaHead =
+      mode === 'year'
+        ? L(`ସନ୍ ${formatNumber(selYear)} — ବାର୍ଷିକ ଭବିଷ୍ୟଫଳ ସାରାଂଶ`, `सन् ${formatNumber(selYear)} — वार्षिक भविष्यफल सारांश`, `Year ${selYear} — Varshaphala Executive Summary`)
+        : L('ଅଧ୍ୟାୟ ୧୮ — ୩୬୫-ଦିନ ବାର୍ଷିକ ଭବିଷ୍ୟଫଳ ସାରାଂଶ', 'अध्याय १८ — ३६५-दिन वार्षिक भविष्यफल सारांश', 'Chapter 18 — 365-Day Varshaphala Summary');
+
+    const varshaSummaryNode = (
+      <div>
+        <div className="book-chapter-head book-ch-emerald">{varshaHead}</div>
+        {tajikaYear && (
+          <div className="book-note" style={{ background: '#eef2ff', borderColor: '#818cf8', borderLeftColor: '#4338ca' }}>
+            <div>
+              <b>{L('ତାଜିକ ମୁନ୍ଥା:', 'ताजिक मुंथा:', 'Tajika Muntha:')}</b>{' '}
+              {tRashi(tajikaYear.munthaSign)} ({formatHouseOrdinal(tajikaYear.munthaHouseFromLagna, language)},{' '}
+              {L('ସ୍ୱାମୀ', 'स्वामी', 'Lord')} {tGraha(tajikaYear.munthaLord)}) •{' '}
+              <b>{L('ବୟସ:', 'आयु:', 'Age:')}</b> {formatNumber(tajikaYear.ageCompleted)} •{' '}
+              <b>{L('ବର୍ଷ ଦଶା:', 'वर्ष दशा:', 'Year Dasha:')}</b> {tGraha(tajikaYear.yearMaha)}/{tGraha(tajikaYear.yearAntar)}
+            </div>
+            <div className="mt-0.5">{tajikaYear.munthaHouseInterpretation[language]}</div>
+            <div className="mt-0.5 text-[8.8px] font-semibold">
+              {tajikaYear.majorTransits.map(tr => tr.verdict[language]).join(' • ')}
+            </div>
+          </div>
+        )}
+        <div className="grid grid-cols-5 gap-2 my-2 text-center">
+          <div className="p-2 rounded border border-emerald-400 bg-emerald-50">
+            <div className="text-[9px] font-bold text-emerald-800">{mapTok(RATING_LABELS, 'Excellent')}</div>
+            <div className="text-lg font-black text-emerald-950">{formatNumber(year.excellent)}</div>
+          </div>
+          <div className="p-2 rounded border border-teal-400 bg-teal-50">
+            <div className="text-[9px] font-bold text-teal-800">{mapTok(RATING_LABELS, 'Good')}</div>
+            <div className="text-lg font-black text-teal-950">{formatNumber(year.good)}</div>
+          </div>
+          <div className="p-2 rounded border border-amber-400 bg-amber-50">
+            <div className="text-[9px] font-bold text-amber-800">{mapTok(RATING_LABELS, 'Average')}</div>
+            <div className="text-lg font-black text-amber-950">{formatNumber(year.average)}</div>
+          </div>
+          <div className="p-2 rounded border border-orange-400 bg-orange-50">
+            <div className="text-[9px] font-bold text-orange-800">{mapTok(RATING_LABELS, 'Caution')}</div>
+            <div className="text-lg font-black text-orange-950">{formatNumber(year.caution)}</div>
+          </div>
+          <div className="p-2 rounded border border-rose-400 bg-rose-50">
+            <div className="text-[9px] font-bold text-rose-800">{mapTok(RATING_LABELS, 'Avoid')}</div>
+            <div className="text-lg font-black text-rose-950">{formatNumber(year.avoid)}</div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 mt-2">
+          <div>
+            <div className="book-subhead">{L('ଶ୍ରେଷ୍ଠ ଶୁଭ ମାସ', 'श्रेष्ठ शुभ माह', 'Top Auspicious Months')}</div>
+            <table className="book-table">
+              <thead><tr><th>{L('ମାସ', 'माह', 'Month')}</th><th>{L('ସ୍କୋର', 'स्कोर', 'Score')}</th></tr></thead>
+              <tbody>
+                {year.bestMonths.map((bm, i) => (
+                  <tr key={i}><td className="font-bold">{monthLabel(bm.month)}</td><td>{formatNumber(bm.avgScore)}%</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div className="book-subhead">{L('ବର୍ଷର ଶ୍ରେଷ୍ଠ ଶୁଭ ଦିବସ', 'वर्ष के श्रेष्ठ शुभ दिवस', 'Best Auspicious Days')}</div>
+            <table className="book-table">
+              <thead><tr><th>{L('ତାରିଖ', 'दिनांक', 'Date')}</th><th>{L('ତିଥି / ନକ୍ଷତ୍ର', 'तिथि / नक्षत्र', 'Tithi')}</th><th>{L('ସ୍କୋର', 'स्कोर', 'Score')}</th></tr></thead>
+              <tbody>
+                {year.bestDays.slice(0, 6).map((bd, i) => (
+                  <tr key={i}>
+                    <td className="font-mono font-bold">{formatNumber(bd.dateStr)}</td>
+                    <td>{(TITHI_NAMES_TRILINGUAL[bd.tithiName]?.[language] ?? bd.tithiName)} • {tNakshatra(bd.nakshatra)}</td>
+                    <td className="font-bold">{formatNumber(bd.score)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {monthGroups.length > 0 && (
+          <div className="mt-2">
+            <div className="book-subhead">{L('୧୨ ମାସର ହାରାହାରି ସ୍କୋର ଓ ଶୁଭ ଦିବସ ସାରଣୀ', '१२ महीनों का औसत स्कोर व शुभ दिवस', '12-Month Average Score & Auspicious Days Breakdown')}</div>
+            <div className="grid grid-cols-6 gap-1.5">
+              {monthGroups.map(([ym, mDays]) => {
+                const avg = Math.round(mDays.reduce((s, d) => s + d.score, 0) / Math.max(1, mDays.length));
+                const goodCnt = mDays.filter(d => d.rating === 'Excellent' || d.rating === 'Good').length;
+                const badgeCol = avg >= 68 ? '#047857' : avg >= 52 ? '#0369a1' : '#b45309';
+                const shortMo = (() => {
+                  try {
+                    return new Date(ym + '-01T00:00:00').toLocaleDateString(
+                      language === 'or' ? 'or-IN' : language === 'hi' ? 'hi-IN' : 'en-GB',
+                      { month: 'short' }
+                    );
+                  } catch {
+                    return ym.slice(5);
+                  }
+                })();
+                return (
+                  <div key={ym} className="rounded border border-amber-300 bg-amber-50/50 px-1.5 py-1 text-center">
+                    <div className="text-[8px] font-bold text-stone-600">{shortMo}</div>
+                    <div className="text-[10.5px] font-black" style={{ color: badgeCol }}>{formatNumber(avg)}%</div>
+                    <div className="text-[7.2px] text-emerald-800 font-semibold">{formatNumber(goodCnt)} {L('ଶୁଭ', 'शुभ', 'good')}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {mode === 'year' && (
+          <div className="mt-2.5">
+            <div className="book-subhead">{L('ଜନ୍ମ କୁଣ୍ଡଳୀ ଓ ପଞ୍ଚାଙ୍ଗ ଆଧାର', 'जन्म कुण्डली व पंचांग आधार', 'Natal Panchanga Anchor')}</div>
+            <table className="book-table">
+              <tbody>
+                <tr>
+                  <td className="k">{L('ଜାତକ', 'जातक', 'Native')}</td><td>{displayNativeName} ({birthDateRaw})</td>
+                  <td className="k">{L('ଲଗ୍ନ / ଚନ୍ଦ୍ର', 'लग्न / चन्द्र', 'Lagna / Moon')}</td><td>{tRashi(chartData.ascendantSign)} • {tRashi(chartData.planets.Chandra.sign)}</td>
+                </tr>
+                <tr>
+                  <td className="k">{L('ବର୍ତ୍ତମାନ ଦଶା', 'वर्तमान दशा', 'Active Dasha')}</td><td>{tGraha(maha)} / {tGraha(chartData.currentDasha.antardasha)}</td>
+                  <td className="k">{L('ଜନ୍ମ ନକ୍ଷତ୍ର', 'जन्म नक्षत्र', 'Birth Star')}</td><td>{tNakshatra(chartData.planets.Chandra.nakshatra)}-{formatNumber(chartData.planets.Chandra.pada)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+
+    sheetPages.push({
+      id: pendingCh17 ? 'predictions_varsha' : 'varsha_summary',
+      title: pendingCh17 ? L('ଅଧ୍ୟାୟ ୧୭–୧୮ — ଭବିଷ୍ୟବାଣୀ ଓ ସାରାଂଶ', 'अध्याय १७–१८ — भविष्यवाणी व सारांश', 'Ch. 17–18 — Predictions & Summary') : L('ବାର୍ଷିକ ସାରାଂଶ', 'वार्षिक सारांश', 'Year Summary'),
+      body: pendingCh17 ? <div className="space-y-3">{pendingCh17}{varshaSummaryNode}</div> : varshaSummaryNode,
+    });
+
+    monthGroups.forEach(([ym, days]) => {
+      // Even 2-half pagination eliminates 6-day orphan trailing sheets in both Portrait and Landscape
+      const mid = Math.ceil(days.length / 2);
+      const dayChunks = days.length > 16 ? [days.slice(0, mid), days.slice(mid)] : [days];
+      dayChunks.forEach((sliceDays, partIdx) => {
+        const partLabel = dayChunks.length > 1 ? ` (${formatNumber(partIdx + 1)}/${formatNumber(dayChunks.length)})` : '';
+        const excCount = sliceDays.filter(d => d.rating === 'Excellent').length;
+        const goodCount = sliceDays.filter(d => d.rating === 'Good').length;
+        const cautCount = sliceDays.filter(d => d.rating === 'Caution' || d.rating === 'Avoid').length;
+        const topDatesInSlice = [...sliceDays].sort((a, b) => b.score - a.score).slice(0, 3).map(d => formatNumber(`${d.dateStr.slice(8)}/${d.dateStr.slice(5, 7)}`)).join(', ');
+        sheetPages.push({
+          id: `month_${ym}_${partIdx}`,
+          title: `${monthLabel(ym)}${partLabel}`,
+          body: (
+            <div>
+              <div className="book-month-head">
+                {monthLabel(ym)}{partLabel} — {displayNativeName}
+              </div>
+              {isLandscape ? (
+                <table className="book-table book-days">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '5.5%' }}>{L('ତାରିଖ', 'दिनांक', 'Date')}</th>
+                      <th style={{ width: '12%' }}>{L('ତିଥି / ନକ୍ଷତ୍ର', 'तिथि / नक्षत्र', 'Tithi & Star')}</th>
+                      <th style={{ width: '9.5%' }}>{L('ଦଶା', 'दशा', 'Dasha')}</th>
+                      <th style={{ width: '9%', textAlign: 'center' }}>{L('ଅଙ୍କ', 'अंक', 'Score')}</th>
+                      <th style={{ width: '17%' }}>{L('ରଙ୍ଗ / ଶୁଭ-ଅଶୁଭ ସମୟ', 'रंग / शुभ-अशुभ समय', 'Wear & Hours')}</th>
+                      <th style={{ width: '32%' }}>{L('କରଣୀୟ ଓ ବର୍ଜନୀୟ', 'क्या करें व क्या न करें', 'Do & Avoid')}</th>
+                      <th style={{ width: '15%' }}>{L('ଦୈନିକ ଉପାୟ', 'दैनिक उपाय', 'Remedy')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sliceDays.map(d => {
+                      const pillCls =
+                        d.rating === 'Excellent'
+                          ? 'k-pill-exc'
+                          : d.rating === 'Good'
+                          ? 'k-pill-good'
+                          : d.rating === 'Average'
+                          ? 'k-pill-avg'
+                          : d.rating === 'Caution'
+                          ? 'k-pill-caut'
+                          : 'k-pill-avoid';
+                      return (
+                        <tr key={d.dateStr}>
+                          <td className="font-mono font-bold">{formatNumber(`${d.dateStr.slice(8)}/${d.dateStr.slice(5, 7)}`)}</td>
+                          <td>
+                            <div>{d.paksha === 'Shukla' ? L('ଶୁ', 'शु', 'S') : L('କୃ', 'कृ', 'K')} {TITHI_NAMES_TRILINGUAL[d.tithiName]?.[language] ?? d.tithiName}</div>
+                            <div className="text-[7px] text-amber-900 font-semibold">{tNakshatra(d.nakshatra)}-{formatNumber(d.nakshatraPada)}</div>
+                          </td>
+                          <td>{COMPACT_GRAHA[d.maha]?.[language] || tGraha(d.maha)}/{COMPACT_GRAHA[d.antar]?.[language] || tGraha(d.antar)}</td>
+                          <td className="text-center">
+                            <span className={pillCls}>{formatNumber(d.score)} · {mapTok(RATING_LABELS, d.rating)}</span>
+                          </td>
+                          <td>
+                            <div className="font-bold" style={{ color: '#78350f' }}>{d.luckyColor[language]} (#{formatNumber(d.luckyNumber)})</div>
+                            <div className="text-[6.8px] text-emerald-800 font-semibold">★ {formatNumber(d.bestTimeWindow)} · ⚠ {formatNumber(d.avoidTimeWindow)}</div>
+                          </td>
+                          <td>
+                            <div><b style={{ color: '#047857' }}>✓</b> {d.whatToDo[language]}</div>
+                            <div><b style={{ color: '#b91c1c' }}>✕</b> {d.whatToAvoid[language]}</div>
+                          </td>
+                          <td className="text-[7px] text-amber-950 font-semibold">✦ {d.remedy[language]}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              ) : (
+                <table className="book-table book-days">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '7%' }}>{L('ତାରିଖ', 'दिनांक', 'Date')}</th>
+                      <th style={{ width: '14%' }}>{L('ତିଥି / ନକ୍ଷତ୍ର', 'तिथि / नक्षत्र', 'Tithi & Star')}</th>
+                      <th style={{ width: '11%' }}>{L('ଦଶା', 'दशा', 'Dasha')}</th>
+                      <th style={{ width: '11%', textAlign: 'center' }}>{L('ଅଙ୍କ', 'अंक', 'Score')}</th>
+                      <th style={{ width: '18%' }}>{L('ରଙ୍ଗ / ଶୁଭ-ଅଶୁଭ ସମୟ', 'रंग / शुभ-अशुभ समय', 'Wear & Hours')}</th>
+                      <th style={{ width: '39%' }}>{L('କରଣୀୟ, ବର୍ଜନୀୟ ଓ ଉପାୟ', 'क्या करें, न करें व उपाय', 'Do, Avoid & Remedy')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sliceDays.map(d => {
+                      const pillCls =
+                        d.rating === 'Excellent'
+                          ? 'k-pill-exc'
+                          : d.rating === 'Good'
+                          ? 'k-pill-good'
+                          : d.rating === 'Average'
+                          ? 'k-pill-avg'
+                          : d.rating === 'Caution'
+                          ? 'k-pill-caut'
+                          : 'k-pill-avoid';
+                      return (
+                        <tr key={d.dateStr}>
+                          <td className="font-mono font-bold">{formatNumber(`${d.dateStr.slice(8)}/${d.dateStr.slice(5, 7)}`)}</td>
+                          <td>
+                            <div>{d.paksha === 'Shukla' ? L('ଶୁ', 'शु', 'S') : L('କୃ', 'कृ', 'K')} {TITHI_NAMES_TRILINGUAL[d.tithiName]?.[language] ?? d.tithiName}</div>
+                            <div className="text-[7.2px] text-amber-900 font-semibold">{tNakshatra(d.nakshatra)}-{formatNumber(d.nakshatraPada)}</div>
+                          </td>
+                          <td>{COMPACT_GRAHA[d.maha]?.[language] || tGraha(d.maha)}/{COMPACT_GRAHA[d.antar]?.[language] || tGraha(d.antar)}</td>
+                          <td className="text-center">
+                            <span className={pillCls}>
+                              {formatNumber(d.score)} · {mapTok(RATING_LABELS, d.rating)}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="font-bold" style={{ color: '#78350f' }}>
+                              {d.luckyColor[language]} (#{formatNumber(d.luckyNumber)})
+                            </div>
+                            <div className="text-[7px] text-emerald-800 font-semibold">★ {formatNumber(d.bestTimeWindow)}</div>
+                            <div className="text-[7px] text-rose-800">⚠ {formatNumber(d.avoidTimeWindow)}</div>
+                          </td>
+                          <td>
+                            <div><b style={{ color: '#047857' }}>✓</b> {d.whatToDo[language]}</div>
+                            <div><b style={{ color: '#b91c1c' }}>✕</b> {d.whatToAvoid[language]}</div>
+                            <div className="text-[7.1px] text-amber-950 font-semibold">✦ {d.remedy[language]}</div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+              <div className="book-note !py-1 !px-2 !mt-1 text-[8px] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <b>{L('ଏହି ଅର୍ଦ୍ଧ-ମାସ ସାରାଂଶ:', 'इस पखवाड़े का सारांश:', 'Half-Month Snapshot:')}</b>{' '}
+                  {mapTok(RATING_LABELS, 'Excellent')} {formatNumber(excCount)} • {mapTok(RATING_LABELS, 'Good')} {formatNumber(goodCount)} • {mapTok(RATING_LABELS, 'Caution')} {formatNumber(cautCount)}
+                </span>
+                <span>
+                  <b>{L('ଶ୍ରେଷ୍ଠ ତାରିଖ:', 'सर्वश्रेष्ठ तिथियां:', 'Peak Dates:')}</b> {topDatesInSlice}
+                </span>
+              </div>
+            </div>
+          ),
+        });
+      });
+    });
+  }
+
+  const totalPages = sheetPages.length;
+
+  const jyotishDisclaimerNode = (
+    <div className="book-disclaimer" data-disclaimer="jyotish">
+      <b>{L('ଶାସ୍ତ୍ରୀୟ ବୈଦିକ ଜ୍ୟୋତିଷ ସୂଚନା (Disclaimer):', 'शास्त्रीय वैदिक ज्योतिष सूचना (Disclaimer):', 'Vedic Jyotish Disclaimer:')}</b>{' '}
+      {L(
+        'ଏହି କୁଣ୍ଡଳୀ ରିପୋର୍ଟ ଶୁଦ୍ଧ ଲାହିରି ଚିତ୍ରପକ୍ଷ ଅୟନାଂଶ, ପରାଶରୀ ହୋରା, ତାଜିକ ଓ ଖଗୋଳୀୟ ଗଣିତୀୟ ସୂତ୍ର ଆଧାରରେ ପ୍ରସ୍ତୁତ. ଏହା କେବଳ ଶିକ୍ଷାଗତ, ଆଧ୍ୟାତ୍ମିକ ଓ ସାଂସ୍କୃତିକ ମାର୍ଗଦର୍ଶନ ନିମନ୍ତେ ଉଦ୍ଦିଷ୍ଟ — ଚିକିତ୍ସା, ଆଇନଗତ କିମ୍ବା ଆର୍ଥିକ ବିନିଯୋଗ ପରାମର୍ଶର ବିକଳ୍ପ ନୁହେଁ. ସଠିକ୍ ଜନ୍ମ ସମୟ ଓ ସ୍ଥାନର ସୂକ୍ଷ୍ମ ପରିବର୍ତ୍ତନ ଲଗ୍ନ-ଦଶାରେ ପ୍ରଭାବ ପକାଇପାରେ.',
+        'यह कुण्डली रिपोर्ट शुद्ध लाहिड़ी चित्रपक्ष अयनांश, पाराशरी होरा, ताजिक व खगोलीय गणितीय सूत्रों पर आधारित है। यह केवल शैक्षणिक, आध्यात्मिक व सांस्कृतिक मार्गदर्शन हेतु है — चिकित्सा, कानूनी या वित्तीय निवेश सलाह का विकल्प नहीं है। जन्म समय या स्थान के सूक्ष्म अंतर से लग्न व दशा में परिवर्तन संभव है।',
+        'This horoscope report is mathematically computed using Lahiri Chitra-Paksha sidereal ephemeris, classical Parashari Hora, and Tajika calculations for educational, spiritual, and cultural guidance only. It does not substitute licensed medical, legal, or financial advice, and exact birth time or location accuracy directly affects Lagna and Dasha timings.'
+      )}
+    </div>
+  );
+
+  return (
+    <div className="space-y-4 w-full max-w-full overflow-x-hidden">
+      {!hideHeader && (
+        <div className="rounded-3xl border border-cosmic-gold/40 bg-cosmic-900/60 p-4 sm:p-6 print:hidden">
+          <h3 className="text-base font-black text-slate-100 flex items-center gap-2">
+            <Printer className="w-5 h-5 text-cosmic-gold" /> {editionLabel} ({formatNumber(totalPages)} {L('ପୃଷ୍ଠା', 'पृष्ठ', 'Pages')})
+          </h3>
+          <p className="text-xs text-slate-400 mt-1">
+            {L(
+              'ପ୍ରତିଟି ପୃଷ୍ଠା A4 କାଗଜରେ ସମ୍ପୂର୍ଣ୍ଣ ସନ୍ତୁଳିତ ଭାବରେ ପ୍ରସ୍ତୁତ (ଭୂଲମ୍ବ ଓ ଭୂସମାନ୍ତର ଉଭୟରେ).',
+              'प्रत्येक पृष्ठ A4 पेपर पर पूर्ण संतुलित रूप से निर्मित (ऊर्ध्वाधर व क्षैतिज दोनों में)।',
+              'Every page is densely balanced for A4 paper in both Portrait & Landscape with zero blank gaps or clipped tables.'
+            )}
+          </p>
+        </div>
+      )}
+
+      <div ref={viewportRef} className="kundali-scroll-viewport w-full max-w-full overflow-x-hidden">
+        <div
+          ref={sheetRef}
+          data-kundali-theme={pdfTheme}
+          style={!disableAutoViewportScale && screenScale < 0.999 ? { zoom: screenScale } : undefined}
+          className={`kundali-report-sheet vedic-book kundali-print-sheet ${
+            isLandscape ? 'kundali-orient-landscape-root' : ''
+          }`}
+        >
+          {sheetPages.map((pg, idx) => (
+            <div
+              key={pg.id}
+              data-page-id={pg.id}
+              className={`kundali-sheet-page ${isLandscape ? 'kundali-orient-landscape' : ''}`}
+            >
+              <div className="kundali-page-border-frame">
+                <div className="kundali-page-content-fit">
+                  <div className="kundali-page-inner">
+                    {pg.body}
+                    {idx === totalPages - 1 && jyotishDisclaimerNode}
+                  </div>
+                </div>
+                <div className="kundali-page-footer">
+                  <span className="inline-flex items-center gap-1.5 flex-wrap">
+                    <span>{brandFooterText} • {displayNativeName}</span>
+                    <DivyaJyotiCoBrandStamp language={language} compact />
+                  </span>
+                  <span>
+                    {L('ପୃଷ୍ଠା', 'पृष्ठ', 'Page')} {formatNumber(idx + 1)} / {formatNumber(totalPages)}
+                  </span>
+                </div>
+              </div>
             </div>
           ))}
         </div>
-        </>)}
-        <div className="text-center text-[10px] pt-2 border-t border-black">✦ ଦିବ୍ୟଜ୍ୟୋତି କାଳିଆ ପାଞ୍ଜି (DivyaJyoti Kalia Panjika) • Vedic Kundali Grantha • 100% Offline Parashari Ganana • Generated {genDate} ✦</div>
       </div>
     </div>
   );

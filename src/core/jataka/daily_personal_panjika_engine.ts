@@ -1,5 +1,7 @@
 import { ZodiacSign, DailyPersonalGuideData } from '../../types/jataka';
-import { NAKSHATRA_NAMES } from '../panjika/panjika_engine';
+import { getCivilDatePartsIn, getCivilWeekday } from '../astronomy/istTime';
+import { getLocalSolarDayInfo } from '../astronomy/solar_lunar';
+import { formatHouseOrdinal, NAKSHATRA_NAMES_TRILINGUAL } from './jataka_localization';
 import { ZODIAC_SIGNS } from './kundali_engine';
 
 const TARABALA_TYPES = [
@@ -100,14 +102,23 @@ export function calculateDailyPersonalGuide(
   natalMoonSign: ZodiacSign,
   transitMoonDegree: number,
   transitMoonSign: ZodiacSign,
-  currentDate: Date = new Date()
-): DailyPersonalGuideData {
-  const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
+  tzOrDate: number | Date = 5.5,
+  dateOverride?: Date,
+  latitude: number = 20.2961,
+  longitude: number = 85.8245
+): DailyPersonalGuideData & { transitMoonNakshatraLocalized?: { en: string; hi: string; or: string } } {
+  const tzOffsetHours = typeof tzOrDate === 'number' ? tzOrDate : 5.5;
+  const currentDate = dateOverride ?? (tzOrDate instanceof Date ? tzOrDate : new Date());
+  const civilParts = getCivilDatePartsIn(currentDate, tzOffsetHours * 60);
+  const dateStr = `${civilParts.year}-${String(civilParts.month + 1).padStart(2, '0')}-${String(civilParts.day).padStart(2, '0')}`;
 
+  const normNatal = ((natalMoonDegree % 360) + 360) % 360;
+  const normTransit = ((transitMoonDegree % 360) + 360) % 360;
   const nakSpan = 360 / 27;
-  const natalNakIdx = Math.min(26, Math.floor(natalMoonDegree / nakSpan));
-  const transitNakIdx = Math.min(26, Math.floor(transitMoonDegree / nakSpan));
-  const transitMoonNakshatra = NAKSHATRA_NAMES[transitNakIdx] || 'ଅଶ୍ୱିନୀ';
+  const natalNakIdx = Math.min(26, Math.floor(normNatal / nakSpan));
+  const transitNakIdx = Math.min(26, Math.floor(normTransit / nakSpan));
+  const transitNakEntry = NAKSHATRA_NAMES_TRILINGUAL[transitNakIdx] || NAKSHATRA_NAMES_TRILINGUAL[0];
+  const transitMoonNakshatra = transitNakEntry.or;
 
   // 1. Tarabala Calculation (1 to 9)
   const offset = (transitNakIdx - natalNakIdx + 27) % 27;
@@ -122,10 +133,14 @@ export function calculateDailyPersonalGuide(
   // Auspicious Chandra houses: 1, 3, 6, 7, 10, 11
   const isAuspiciousChandra = [1, 3, 6, 7, 10, 11].includes(houseFromNatalMoon);
 
+  const ordEn = formatHouseOrdinal(houseFromNatalMoon, 'en');
+  const ordHi = formatHouseOrdinal(houseFromNatalMoon, 'hi');
+  const ordOr = formatHouseOrdinal(houseFromNatalMoon, 'or');
+
   let chandraGuidance = {
-    en: `Moon transits the ${houseFromNatalMoon}th house from your natal Moon, conferring auspicious strength and mental clarity.`,
-    hi: `चंद्रमा आपकी जन्म राशि से ${houseFromNatalMoon}वें भाव में गोचर कर रहे हैं, जो शुभ बल और मानसिक प्रसन्नता प्रदान करेंगे।`,
-    or: `ଚନ୍ଦ୍ର ଆପଣଙ୍କ ଜନ୍ମ ରାଶିରୁ ${houseFromNatalMoon}ମ ଭାବରେ ଗୋଚର କରୁଛନ୍ତି, ଯାହା ଶୁଭଫଳ ଓ ମାନସିକ ସନ୍ତୋଷ ପ୍ରଦାନ କରିବ।`
+    en: `Moon transits the ${ordEn} house from your natal Moon, conferring auspicious strength and mental clarity.`,
+    hi: `चंद्रमा आपकी जन्म राशि से ${ordHi} भाव में गोचर कर रहे हैं, जो शुभ बल और मानसिक प्रसन्नता प्रदान करेंगे।`,
+    or: `ଚନ୍ଦ୍ର ଆପଣଙ୍କ ଜନ୍ମ ରାଶିରୁ ${ordOr} ଭାବରେ ଗୋଚର କରୁଛନ୍ତି, ଯାହା ଶୁଭଫଳ ଓ ମାନସିକ ସନ୍ତୋଷ ପ୍ରଦାନ କରିବ।`
   };
 
   if (houseFromNatalMoon === 8) {
@@ -136,14 +151,20 @@ export function calculateDailyPersonalGuide(
     };
   } else if (!isAuspiciousChandra) {
     chandraGuidance = {
-      en: `Moon transits the ${houseFromNatalMoon}th house (less favorable). Approach important affairs with patience and careful planning.`,
-      hi: `चंद्रमा आपकी जन्म राशि से ${houseFromNatalMoon}वें भाव में हैं। कार्यों में धैर्य और अतिरिक्त सावधानी बरतें।`,
-      or: `ଚନ୍ଦ୍ର ଆପଣଙ୍କ ଜନ୍ମ ରାଶିରୁ ${houseFromNatalMoon}ମ ଭାବରେ ଅବସ୍ଥିତ। ନିଷ୍ପତ୍ତି ନେବାରେ ଧୈର୍ଯ୍ୟ ରଖନ୍ତୁ ଓ ସତର୍କ ରୁହନ୍ତୁ।`
+      en: `Moon transits the ${ordEn} house (less favorable). Approach important affairs with patience and careful planning.`,
+      hi: `चंद्रमा आपकी जन्म राशि से ${ordHi} भाव में हैं। कार्यों में धैर्य और अतिरिक्त सावधानी बरतें।`,
+      or: `ଚନ୍ଦ୍ର ଆପଣଙ୍କ ଜନ୍ମ ରାଶିରୁ ${ordOr} ଭାବରେ ଅବସ୍ଥିତ। ନିଷ୍ପତ୍ତି ନେବାରେ ଧୈର୍ଯ୍ୟ ରଖନ୍ତୁ ଓ ସତର୍କ ରୁହନ୍ତୁ।`
     };
   }
 
-  // 3. Lucky Guidelines based on Day of Week and Transit Moon
-  const dayOfWeek = currentDate.getDay(); // 0: Sun, 1: Mon, ...
+  // 3. Lucky Guidelines anchored to true sunrise Vedic Vara (falls back to civil weekday safely)
+  let dayOfWeek = getCivilWeekday(civilParts);
+  try {
+    const solar = getLocalSolarDayInfo(currentDate, latitude, longitude, tzOffsetHours);
+    dayOfWeek = solar.vedicWeekday;
+  } catch {
+    // keep civil weekday fallback
+  }
   const luckyColors = [
     { en: 'Crimson / Orange', hi: 'लाल / नारंगी', or: 'ନାଲି / କମଳା' }, // Sun
     { en: 'Pearl White / Cream', hi: 'श्वेत / क्रीम', or: 'ଧଳା / କ୍ଷୀର ରଙ୍ଗ' }, // Mon
@@ -165,20 +186,21 @@ export function calculateDailyPersonalGuide(
     { en: 'West (Pashchima)', hi: 'पश्चिम दिशा', or: 'ପଶ୍ଚିମ ଦିଗ' }
   ];
 
-  const mantras = [
-    'ଓଁ ସୂର୍ଯ୍ୟାୟ ନମଃ | ॐ सूर्याय नमः',
-    'ଓଁ ସୋମାୟ ନମଃ | ॐ सोमाय नमः',
-    'ଓଁ ଭୌମାୟ ନମଃ | ॐ भौमाय नमः',
-    'ଓଁ ବୁଧାୟ ନମଃ | ॐ बुधाय नमः',
-    'ଓଁ ବୃହସ୍ପତୟେ ନମଃ | ॐ बृहस्पतये नमः',
-    'ଓଁ ଶୁକ୍ରାୟ ନମଃ | ॐ शुक्राय नमः',
-    'ଓଁ ଶନିଶ୍ଚରାୟ ନମଃ | ॐ शनैश्चराय नमः'
+  const mantrasLocalized: { en: string; hi: string; or: string }[] = [
+    { en: 'Om Suryaya Namah', hi: 'ॐ सूर्याय नमः', or: 'ଓଁ ସୂର୍ଯ୍ୟାୟ ନମଃ' },
+    { en: 'Om Somaya Namah', hi: 'ॐ सोमाय नमः', or: 'ଓଁ ସୋମାୟ ନମଃ' },
+    { en: 'Om Bhaumaya Namah', hi: 'ॐ भौमाय नमः', or: 'ଓଁ ଭୌମାୟ ନମଃ' },
+    { en: 'Om Budhaya Namah', hi: 'ॐ बुधाय नमः', or: 'ଓଁ ବୁଧାୟ ନମଃ' },
+    { en: 'Om Brihaspataye Namah', hi: 'ॐ बृहस्पतये नमः', or: 'ଓଁ ବୃହସ୍ପତୟେ ନମଃ' },
+    { en: 'Om Shukraya Namah', hi: 'ॐ शुक्राय नमः', or: 'ଓଁ ଶୁକ୍ରାୟ ନମଃ' },
+    { en: 'Om Shanicharaya Namah', hi: 'ॐ शनैश्चराय नमः', or: 'ଓଁ ଶନୈଶ୍ଚରାୟ ନମଃ' }
   ];
 
   return {
     dateStr,
     transitMoonSign,
     transitMoonNakshatra,
+    transitMoonNakshatraLocalized: transitNakEntry,
     tarabala: {
       taraType: tarabala.type,
       taraName: tarabala.name,
@@ -194,7 +216,8 @@ export function calculateDailyPersonalGuide(
       color: luckyColors[dayOfWeek],
       number: luckyNumbers[dayOfWeek],
       direction: luckyDirections[dayOfWeek],
-      mantra: mantras[dayOfWeek]
+      mantra: mantrasLocalized[dayOfWeek].en,
+      mantraLocalized: mantrasLocalized[dayOfWeek]
     }
   };
 }

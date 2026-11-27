@@ -1,13 +1,51 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useState, useEffect } from 'react';
 import { useI18n } from '../../localization/i18n';
-import { getLocalizedNativeName, transliterateName } from '../../localization/nameTransliteration';
+import {
+  cleanAndConvertSpokenName,
+  getLocalizedNativeName,
+  transliterateName,
+} from '../../localization/nameTransliteration';
 import { PlaceLocation } from '../../core/jataka/odisha_geography_db';
+import { parseDateTimeWithTimezone } from '../../core/jataka/kundali_engine';
+import { getLocalSolarDayInfo } from '../../core/astronomy/solar_lunar';
+import { formatSignDMS, getLocalizedPlanet, JatakaLang } from '../../core/jataka/jataka_localization';
+import { formatCityWithState, getStateTrilingualName, inferStateFromLocation } from '../../core/panjika/odia_calendar_engine';
+import { PlanetName } from '../../types/jataka';
 import { LocationSearchBox } from './LocationSearchBox';
-import { User, Calendar, Clock, Sparkles, Orbit, Compass, Flame, Droplets, Wind, Layers } from 'lucide-react';
+import { RashiEmblem } from './RashiEmblem';
+import {
+  User,
+  Calendar,
+  Clock,
+  Sparkles,
+  Orbit,
+  Grid,
+  Compass,
+  Layers,
+  Globe,
+  Sun,
+  Moon,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
+  Camera,
+  Mic,
+  MicOff,
+  X,
+} from 'lucide-react';
+
+const ELEMENT_TRILINGUAL: Record<'Agni' | 'Prithvi' | 'Vayu' | 'Jala', { or: string; hi: string; en: string }> = {
+  Agni:    { or: 'ଅଗ୍ନି ତତ୍ତ୍ୱ', hi: 'अग्नि तत्त्व', en: 'Fire Element' },
+  Prithvi: { or: 'ପୃଥିବୀ ତତ୍ତ୍ୱ', hi: 'पृथ्वी तत्त्व', en: 'Earth Element' },
+  Vayu:    { or: 'ବାୟୁ ତତ୍ତ୍ୱ', hi: 'वायु तत्त्व', en: 'Air Element' },
+  Jala:    { or: 'ଜଳ ତତ୍ତ୍ୱ', hi: 'जल तत्त्व', en: 'Water Element' },
+};
 
 interface Props {
   nativeName: string;
   setNativeName: (n: string) => void;
+  nativePhotoUrl?: string;
+  setNativePhotoUrl?: (url: string) => void;
   gender: 'male' | 'female' | 'other';
   setGender: (g: 'male' | 'female' | 'other') => void;
   birthDateStr: string;
@@ -22,432 +60,942 @@ interface Props {
   setDivisionalChart: (d: 'D1' | 'D9') => void;
   ascSign: string;
   ascDegree: number;
+  moonSign?: string;
 }
 
-// Zodiac Rashi Metadata for 3D Lagna Avatar
+function compressPortraitFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image'));
+    reader.onload = () => {
+      const src = typeof reader.result === 'string' ? reader.result : '';
+      if (!src) {
+        reject(new Error('Empty image data'));
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file'));
+      img.onload = () => {
+        const size = 240;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(src);
+          return;
+        }
+        const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+        const sx = Math.max(0, ((img.naturalWidth || img.width) - side) / 2);
+        const sy = Math.max(0, ((img.naturalHeight || img.height) - side) * 0.28); // bias slightly toward upper face
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = '#070d1f';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 const RASHI_SPECS: Record<string, {
   glyph: string;
   or: string;
   hi: string;
   en: string;
   element: 'Agni' | 'Prithvi' | 'Vayu' | 'Jala';
-  elementOr: string;
   elementColor: string;
-  lord: string;
-  lordOr: string;
-  accentGradient: string;
-  borderGlow: string;
+  glowBg: string;
+  lord: PlanetName;
 }> = {
-  Mesha: { glyph: '♈', or: 'ମେଷ', hi: 'मेष', en: 'Aries', element: 'Agni', elementOr: 'ଅଗ୍ନି ତତ୍ତ୍ୱ', elementColor: '#ef4444', lord: 'Mangala', lordOr: 'ମଙ୍ଗଳ', accentGradient: 'from-orange-600 via-red-600 to-amber-700', borderGlow: 'border-red-500/50 shadow-red-500/20' },
-  Vrishabha: { glyph: '♉', or: 'ବୃଷ', hi: 'वृषभ', en: 'Taurus', element: 'Prithvi', elementOr: 'ପୃଥିବୀ ତତ୍ତ୍ୱ', elementColor: '#10b981', lord: 'Shukra', lordOr: 'ଶୁକ୍ର', accentGradient: 'from-emerald-600 via-teal-600 to-green-700', borderGlow: 'border-emerald-500/50 shadow-emerald-500/20' },
-  Mithuna: { glyph: '♊', or: 'ମିଥୁନ', hi: 'मिथुन', en: 'Gemini', element: 'Vayu', elementOr: 'ବାୟୁ ତତ୍ତ୍ୱ', elementColor: '#06b6d4', lord: 'Budha', lordOr: 'ବୁଧ', accentGradient: 'from-cyan-600 via-sky-600 to-blue-700', borderGlow: 'border-cyan-500/50 shadow-cyan-500/20' },
-  Karka: { glyph: '♋', or: 'କର୍କଟ', hi: 'कर्क', en: 'Cancer', element: 'Jala', elementOr: 'ଜଳ ତତ୍ତ୍ୱ', elementColor: '#3b82f6', lord: 'Chandra', lordOr: 'ଚନ୍ଦ୍ର', accentGradient: 'from-blue-600 via-indigo-600 to-sky-700', borderGlow: 'border-blue-500/50 shadow-blue-500/20' },
-  Simha: { glyph: '♌', or: 'ସିଂହ', hi: 'सिंह', en: 'Leo', element: 'Agni', elementOr: 'ଅଗ୍ନି ତତ୍ତ୍ୱ', elementColor: '#f59e0b', lord: 'Surya', lordOr: 'ସୂର୍ଯ୍ୟ', accentGradient: 'from-amber-500 via-orange-600 to-yellow-600', borderGlow: 'border-amber-500/50 shadow-amber-500/20' },
-  Kanya: { glyph: '♍', or: 'କନ୍ୟା', hi: 'कन्या', en: 'Virgo', element: 'Prithvi', elementOr: 'ପୃଥିବୀ ତତ୍ତ୍ୱ', elementColor: '#059669', lord: 'Budha', lordOr: 'ବୁଧ', accentGradient: 'from-emerald-700 via-green-600 to-teal-700', borderGlow: 'border-green-500/50 shadow-green-500/20' },
-  Tula: { glyph: '♎', or: 'ତୁଳା', hi: 'तुला', en: 'Libra', element: 'Vayu', elementOr: 'ବାୟୁ ତତ୍ତ୍ୱ', elementColor: '#0ea5e9', lord: 'Shukra', lordOr: 'ଶୁକ୍ର', accentGradient: 'from-sky-500 via-cyan-600 to-indigo-700', borderGlow: 'border-sky-500/50 shadow-sky-500/20' },
-  Vrischika: { glyph: '♏', or: 'ବିଛା', hi: 'वृश्चिक', en: 'Scorpio', element: 'Jala', elementOr: 'ଜଳ ତତ୍ତ୍ୱ', elementColor: '#6366f1', lord: 'Mangala', lordOr: 'ମଙ୍ଗଳ', accentGradient: 'from-indigo-600 via-purple-700 to-rose-700', borderGlow: 'border-indigo-500/50 shadow-indigo-500/20' },
-  Dhanu: { glyph: '♐', or: 'ଧନୁ', hi: 'धनु', en: 'Sagittarius', element: 'Agni', elementOr: 'ଅଗ୍ନି ତତ୍ତ୍ୱ', elementColor: '#ea580c', lord: 'Guru', lordOr: 'ଗୁରୁ', accentGradient: 'from-orange-600 via-amber-600 to-red-700', borderGlow: 'border-orange-500/50 shadow-orange-500/20' },
-  Makara: { glyph: '♑', or: 'ମକର', hi: 'मकर', en: 'Capricorn', element: 'Prithvi', elementOr: 'ପୃଥିବୀ ତତ୍ତ୍ୱ', elementColor: '#047857', lord: 'Shani', lordOr: 'ଶନି', accentGradient: 'from-emerald-800 via-teal-700 to-slate-800', borderGlow: 'border-teal-500/50 shadow-teal-500/20' },
-  Kumbha: { glyph: '♒', or: 'କୁମ୍ଭ', hi: 'कुम्भ', en: 'Aquarius', element: 'Vayu', elementOr: 'ବାୟୁ ତତ୍ତ୍ୱ', elementColor: '#0284c7', lord: 'Shani', lordOr: 'ଶନି', accentGradient: 'from-cyan-700 via-blue-700 to-slate-800', borderGlow: 'border-cyan-500/50 shadow-cyan-500/20' },
-  Meena: { glyph: '♓', or: 'ମୀନ', hi: 'मीन', en: 'Pisces', element: 'Jala', elementOr: 'ଜଳ ତତ୍ତ୍ୱ', elementColor: '#4f46e5', lord: 'Guru', lordOr: 'ଗୁରୁ', accentGradient: 'from-indigo-600 via-violet-600 to-blue-800', borderGlow: 'border-indigo-500/50 shadow-indigo-500/20' },
+  Mesha:     { glyph: '♈\uFE0E', or: 'ମେଷ', hi: 'मेष', en: 'Aries', element: 'Agni', elementColor: '#f97316', glowBg: 'from-orange-500/30 via-red-600/20 to-amber-500/30', lord: 'Mangala' },
+  Vrishabha: { glyph: '♉\uFE0E', or: 'ବୃଷ', hi: 'वृषभ', en: 'Taurus', element: 'Prithvi', elementColor: '#10b981', glowBg: 'from-emerald-500/30 via-teal-600/20 to-green-500/30', lord: 'Shukra' },
+  Mithuna:   { glyph: '♊\uFE0E', or: 'ମିଥୁନ', hi: 'मिथुन', en: 'Gemini', element: 'Vayu', elementColor: '#06b6d4', glowBg: 'from-cyan-500/30 via-sky-600/20 to-blue-500/30', lord: 'Budha' },
+  Karka:     { glyph: '♋\uFE0E', or: 'କର୍କଟ', hi: 'कर्क', en: 'Cancer', element: 'Jala', elementColor: '#3b82f6', glowBg: 'from-blue-500/30 via-indigo-600/20 to-sky-500/30', lord: 'Chandra' },
+  Simha:     { glyph: '♌\uFE0E', or: 'ସିଂହ', hi: 'सिंह', en: 'Leo', element: 'Agni', elementColor: '#f59e0b', glowBg: 'from-amber-500/30 via-orange-600/20 to-yellow-500/30', lord: 'Surya' },
+  Kanya:     { glyph: '♍\uFE0E', or: 'କନ୍ୟା', hi: 'कन्या', en: 'Virgo', element: 'Prithvi', elementColor: '#059669', glowBg: 'from-emerald-600/30 via-green-600/20 to-teal-500/30', lord: 'Budha' },
+  Tula:      { glyph: '♎\uFE0E', or: 'ତୁଳା', hi: 'तुला', en: 'Libra', element: 'Vayu', elementColor: '#0ea5e9', glowBg: 'from-sky-500/30 via-cyan-600/20 to-indigo-500/30', lord: 'Shukra' },
+  Vrischika: { glyph: '♏\uFE0E', or: 'ବିଛା', hi: 'वृश्चिक', en: 'Scorpio', element: 'Jala', elementColor: '#818cf8', glowBg: 'from-indigo-500/30 via-purple-600/20 to-violet-500/30', lord: 'Mangala' },
+  Dhanu:     { glyph: '♐\uFE0E', or: 'ଧନୁ', hi: 'धनु', en: 'Sagittarius', element: 'Agni', elementColor: '#ea580c', glowBg: 'from-orange-500/30 via-amber-600/20 to-red-500/30', lord: 'Guru' },
+  Makara:    { glyph: '♑\uFE0E', or: 'ମକର', hi: 'मकर', en: 'Capricorn', element: 'Prithvi', elementColor: '#14b8a6', glowBg: 'from-teal-500/30 via-emerald-600/20 to-cyan-500/30', lord: 'Shani' },
+  Kumbha:    { glyph: '♒\uFE0E', or: 'କୁମ୍ଭ', hi: 'कुम्भ', en: 'Aquarius', element: 'Vayu', elementColor: '#38bdf8', glowBg: 'from-cyan-500/30 via-blue-600/20 to-indigo-500/30', lord: 'Shani' },
+  Meena:     { glyph: '♓\uFE0E', or: 'ମୀନ', hi: 'मीन', en: 'Pisces', element: 'Jala', elementColor: '#8b5cf6', glowBg: 'from-violet-500/30 via-indigo-600/20 to-blue-500/30', lord: 'Guru' },
 };
 
-// Vedic Weekdays
 const VARA_INFO = [
-  { or: 'ରବିବାର (ସୂର୍ଯ୍ୟ ବାର)', hi: 'रविवार (सूर्य वार)', en: 'Sunday (Surya Vara)', lord: 'Surya', icon: '☀️' },
-  { or: 'ସୋମବାର (ଚନ୍ଦ୍ର ବାର)', hi: 'सोमवार (चन्द्र वार)', en: 'Monday (Chandra Vara)', lord: 'Chandra', icon: '🌙' },
-  { or: 'ମଙ୍ଗଳବାର (ମଙ୍ଗଳ ବାର)', hi: 'मंगलवार (मंगल वार)', en: 'Tuesday (Mangala Vara)', lord: 'Mangala', icon: '♂️' },
-  { or: 'ବୁଧବାର (ବୁଧ ବାର)', hi: 'बुधवार (बुध वार)', en: 'Wednesday (Budha Vara)', lord: 'Budha', icon: '☿' },
-  { or: 'ଗୁରୁବାର (ବୃହସ୍ପତି ବାର)', hi: 'गुरुवार (बृहस्पति वार)', en: 'Thursday (Guru Vara)', lord: 'Guru', icon: '♃' },
-  { or: 'ଶୁକ୍ରବାର (ଶୁକ୍ର ବାର)', hi: 'शुक्रवार (शुक्र वार)', en: 'Friday (Shukra Vara)', lord: 'Shukra', icon: '♀' },
-  { or: 'ଶନିବାର (ଶନି ବାର)', hi: 'शनिवार (शनि वार)', en: 'Saturday (Shani Vara)', lord: 'Shani', icon: '♄' }
+  { or: 'ରବିବାର (ସୂର୍ଯ୍ୟ)', hi: 'रविवार (सूर्य)', en: 'Sunday (Sun)' },
+  { or: 'ସୋମବାର (ଚନ୍ଦ୍ର)', hi: 'सोमवार (चन्द्र)', en: 'Monday (Moon)' },
+  { or: 'ମଙ୍ଗଳବାର (ମଙ୍ଗଳ)', hi: 'मंगलवार (मंगल)', en: 'Tuesday (Mars)' },
+  { or: 'ବୁଧବାର (ବୁଧ)', hi: 'बुधवार (बुध)', en: 'Wednesday (Mercury)' },
+  { or: 'ଗୁରୁବାର (ଗୁରୁ)', hi: 'गुरुवार (गुरु)', en: 'Thursday (Jupiter)' },
+  { or: 'ଶୁକ୍ରବାର (ଶୁକ୍ର)', hi: 'शुक्रवार (शुक्र)', en: 'Friday (Venus)' },
+  { or: 'ଶନିବାର (ଶନି)', hi: 'शनिवार (शनि)', en: 'Saturday (Saturn)' },
 ];
 
 export const JatakaInputForm: React.FC<Props> = ({
   nativeName, setNativeName,
+  nativePhotoUrl = '', setNativePhotoUrl,
   gender, setGender,
   birthDateStr, setBirthDateStr,
   birthTimeStr, setBirthTimeStr,
   selectedLocation, onSelectLocation,
   chartStyle, setChartStyle,
   divisionalChart, setDivisionalChart,
-  ascSign, ascDegree
+  ascSign, ascDegree,
+  moonSign,
 }) => {
   const { t, formatNumber, tRashi, language } = useI18n();
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<any>(null);
+  // Collapsible on mobile (<768px) so the birth chart appears right above the fold instead of 1,500px down!
+  const [mobileFormOpen, setMobileFormOpen] = useState(false);
+  const [isListeningName, setIsListeningName] = useState(false);
+  const [voiceFeedback, setVoiceFeedback] = useState('');
+  const prevLangRef = useRef(language);
 
-  // Live trilingual transliteration of native name
+  useEffect(() => {
+    if (prevLangRef.current !== language) {
+      prevLangRef.current = language;
+      if (nativeName.trim()) {
+        const converted = cleanAndConvertSpokenName(nativeName, language);
+        if (converted && converted !== nativeName) {
+          setNativeName(converted);
+        }
+      }
+    }
+  }, [language, nativeName, setNativeName]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.abort?.();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, []);
+
   const trilingualName = useMemo(() => transliterateName(nativeName), [nativeName]);
 
-  // Parse hour, minute, am/pm for advanced time picker
-  const [hours, minutes] = birthTimeStr.split(':').map(Number);
+  const timeTokens = birthTimeStr.split(':').map(n => Number(n));
+  const hours = Number.isFinite(timeTokens[0]) && timeTokens[0] >= 0 && timeTokens[0] <= 23 ? Math.trunc(timeTokens[0]) : 6;
+  const minutes = Number.isFinite(timeTokens[1]) && timeTokens[1] >= 0 && timeTokens[1] <= 59 ? Math.trunc(timeTokens[1]) : 30;
+  const seconds = Number.isFinite(timeTokens[2]) && timeTokens[2] >= 0 && timeTokens[2] <= 59 ? Math.trunc(timeTokens[2]) : 0;
   const isPM = hours >= 12;
   const hour12 = hours % 12 || 12;
+  const birthMins = hours * 60 + minutes + seconds / 60;
 
-  const handleTimeChange = (newH12: number, newM: number, newIsPM: boolean) => {
+  const handleTimeChange = (newH12: number, newM: number, newS: number, newIsPM: boolean) => {
     let finalH24 = newH12 % 12;
     if (newIsPM) finalH24 += 12;
     const hStr = finalH24.toString().padStart(2, '0');
     const mStr = newM.toString().padStart(2, '0');
-    setBirthTimeStr(`${hStr}:${mStr}`);
+    const sStr = newS.toString().padStart(2, '0');
+    setBirthTimeStr(`${hStr}:${mStr}:${sStr}`);
   };
 
-  // High-precision Vedic Ishtakala Chronometer from sunrise (~05:30 AM local baseline)
-  const totalMinutesFromSunrise = ((hours * 60 + minutes) - (5 * 60 + 30) + 1440) % 1440;
-  const vedicGhati = Math.floor(totalMinutesFromSunrise / 24);
-  const remMinutes = totalMinutesFromSunrise % 24;
-  const vedicPala = Math.floor(remMinutes * 2.5);
-  const vedicVipala = Math.floor(((remMinutes * 2.5) % 1) * 60);
+  const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !setNativePhotoUrl) return;
+    if (!file.type.startsWith('image/')) return;
+    try {
+      const dataUrl = await compressPortraitFile(file);
+      setNativePhotoUrl(dataUrl);
+    } catch {
+      /* ignore corrupt file */
+    }
+  };
 
-  // Day vs Night Birth & Prahar
-  const isDayBirth = totalMinutesFromSunrise < 720;
-  const praharIndex = Math.floor((totalMinutesFromSunrise % 720) / 180) + 1;
+  const handleToggleVoiceName = () => {
+    if (typeof window === 'undefined') return;
+    if (isListeningName && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        /* ignore */
+      }
+      setIsListeningName(false);
+      return;
+    }
 
-  // Day of Week (Vara)
-  const birthDateObj = new Date(birthDateStr + 'T12:00:00');
-  const dayOfWeek = isNaN(birthDateObj.getTime()) ? 0 : birthDateObj.getDay();
-  const currentVara = VARA_INFO[dayOfWeek] || VARA_INFO[0];
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any }).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
 
-  // Lagna Rashi Spec
+    if (!SpeechRec) {
+      setVoiceFeedback(
+        language === 'or'
+          ? 'ଏହି ବ୍ରାଉଜରରେ ଭଏସ୍ ଇନପୁଟ୍ ଉପଲବ୍ଧ ନାହିଁ — ଦୟାକରି ଟାଇପ୍ କରନ୍ତୁ (ଆପେଆପେ ଓଡ଼ିଆରେ ବଦଳିବ)।'
+          : language === 'hi'
+          ? 'इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है — किसी भी भाषा में टाइप करें, स्वतः हिंदी में बदल जाएगा।'
+          : 'Voice input is not supported in this browser — type in any language to auto-convert.'
+      );
+      setTimeout(() => setVoiceFeedback(''), 4200);
+      return;
+    }
+
+    const startWithLocale = (recLang: string, allowFallback: boolean) => {
+      try {
+        const rec = new SpeechRec();
+        recognitionRef.current = rec;
+        rec.lang = recLang;
+        rec.continuous = false;
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+
+        rec.onstart = () => {
+          setIsListeningName(true);
+          setVoiceFeedback(
+            language === 'or'
+              ? '🎤 କୁହନ୍ତୁ… ଯେକୌଣସି ଭାଷାରେ ନାମ କୁହନ୍ତୁ (ଓଡ଼ିଆରେ ଲେଖାଯିବ)'
+              : language === 'hi'
+              ? '🎤 बोलिए… किसी भी भाषा में नाम बोलें (स्वतः हिंदी में लिखा जाएगा)'
+              : '🎤 Listening… speak the name in any Indian language or English'
+          );
+        };
+
+        rec.onresult = (event: any) => {
+          const transcript = String(event?.results?.[0]?.[0]?.transcript || '').trim();
+          if (transcript) {
+            const converted = cleanAndConvertSpokenName(transcript, language);
+            if (converted) {
+              setNativeName(converted);
+              setVoiceFeedback(
+                language === 'or'
+                  ? `✓ ନାମ ଲେଖାଗଲା: ${converted}`
+                  : language === 'hi'
+                  ? `✓ नाम दर्ज हुआ: ${converted}`
+                  : `✓ Name captured: ${converted}`
+              );
+              setTimeout(() => setVoiceFeedback(''), 3400);
+            }
+          }
+          setIsListeningName(false);
+        };
+
+        rec.onerror = (ev: any) => {
+          const code = String(ev?.error || '');
+          if (allowFallback && (code === 'language-not-supported' || code === 'service-not-allowed')) {
+            startWithLocale('en-IN', false);
+            return;
+          }
+          setIsListeningName(false);
+          if (code !== 'aborted' && code !== 'no-speech') {
+            setVoiceFeedback(
+              language === 'or'
+                ? 'ମାଇକ୍ ଅନୁମତି ଯାଞ୍ଚ କରନ୍ତୁ ବା ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।'
+                : language === 'hi'
+                ? 'माइक अनुमति जाँचें या पुनः बोलने का प्रयास करें।'
+                : 'Please allow microphone access and try speaking again.'
+            );
+            setTimeout(() => setVoiceFeedback(''), 3400);
+          } else {
+            setVoiceFeedback('');
+          }
+        };
+
+        rec.onend = () => {
+          setIsListeningName(false);
+        };
+
+        rec.start();
+      } catch {
+        setIsListeningName(false);
+      }
+    };
+
+    // Start with hi-IN for Hindi, or-IN (with instant en-IN fallback) for Odia, en-IN for English
+    const preferredLocale = language === 'hi' ? 'hi-IN' : language === 'or' ? 'or-IN' : 'en-IN';
+    startWithLocale(preferredLocale, preferredLocale !== 'en-IN');
+  };
+
+  const solarInfo = useMemo(() => {
+    const birthInstant = parseDateTimeWithTimezone(
+      birthDateStr,
+      birthTimeStr,
+      selectedLocation.timezone
+    );
+    return getLocalSolarDayInfo(
+      birthInstant,
+      selectedLocation.latitude,
+      selectedLocation.longitude,
+      selectedLocation.timezone
+    );
+  }, [birthDateStr, birthTimeStr, selectedLocation.latitude, selectedLocation.longitude, selectedLocation.timezone]);
+
+  const currentVara = VARA_INFO[solarInfo.vedicWeekday] || VARA_INFO[0];
+
+  const formatSolarTime = (minsFromMidnight: number) => {
+    const total = ((Math.round(minsFromMidnight) % 1440) + 1440) % 1440;
+    const h24 = Math.floor(total / 60);
+    const m = total % 60;
+    const pm = h24 >= 12;
+    const h12 = h24 % 12 || 12;
+    const suffix = pm
+      ? language === 'or'
+        ? 'ଅପରାହ୍ନ'
+        : language === 'hi'
+        ? 'सायं'
+        : 'PM'
+      : language === 'or'
+      ? 'ପୂର୍ବାହ୍ନ'
+      : language === 'hi'
+      ? 'प्रातः'
+      : 'AM';
+    return `${formatNumber(String(h12).padStart(2, '0'))}:${formatNumber(String(m).padStart(2, '0'))} ${suffix}`;
+  };
+
+  // Compute exact 0..1 progress along solar day/night arc for the live horizon orb
+  const arcT = useMemo(() => {
+    const sr = solarInfo.sunriseMinutes;
+    const ss = solarInfo.sunsetMinutes;
+    if (solarInfo.isDayBirth) {
+      return Math.max(0.05, Math.min(0.95, (birthMins - sr) / Math.max(1, ss - sr)));
+    }
+    const nightLen = 1440 - (ss - sr);
+    const sinceSunset = birthMins >= ss ? birthMins - ss : 1440 - ss + birthMins;
+    return Math.max(0.05, Math.min(0.95, sinceSunset / Math.max(1, nightLen)));
+  }, [birthMins, solarInfo.sunriseMinutes, solarInfo.sunsetMinutes, solarInfo.isDayBirth]);
+
+  // Quadratic Bezier point P0=(16,52), P1=(110,-6), P2=(204,52)
+  const orbX = (1 - arcT) * (1 - arcT) * 16 + 2 * (1 - arcT) * arcT * 110 + arcT * arcT * 204;
+  const orbY = (1 - arcT) * (1 - arcT) * 52 + 2 * (1 - arcT) * arcT * -6 + arcT * arcT * 52;
+
+  const primaryRashiKey = moonSign || ascSign;
+  const rashiSpec = RASHI_SPECS[primaryRashiKey] || RASHI_SPECS.Mesha;
   const lagnaSpec = RASHI_SPECS[ascSign] || RASHI_SPECS.Mesha;
+  const lang = language as JatakaLang;
+  const localizedPrimaryRashi = language === 'or' ? rashiSpec.or : language === 'hi' ? rashiSpec.hi : rashiSpec.en;
+  const localizedLagnaSign = language === 'or' ? lagnaSpec.or : language === 'hi' ? lagnaSpec.hi : lagnaSpec.en;
+  const localizedElement = ELEMENT_TRILINGUAL[lagnaSpec.element][lang];
+  const localizedLord = getLocalizedPlanet(lagnaSpec.lord, lang);
+  const sameRashiAndLagna = !moonSign || moonSign === ascSign;
+  const ascSignDMS = formatSignDMS(ascDegree, false, formatNumber);
+
+  // Clean 100% script-pure localized date label (zero English "Aug" mixing in Odia/Hindi!)
+  const localizedBirthDateLabel = useMemo(() => {
+    const MONTHS: Record<'or' | 'hi' | 'en', string[]> = {
+      or: ['ଜାନୁଆରୀ', 'ଫେବୃଆରୀ', 'ମାର୍ଚ୍ଚ', 'ଏପ୍ରିଲ', 'ମେ', 'ଜୁନ୍', 'ଜୁଲାଇ', 'ଅଗଷ୍ଟ', 'ସେପ୍ଟେମ୍ବର', 'ଅକ୍ଟୋବର', 'ନଭେମ୍ବର', 'ଡିସେମ୍ବର'],
+      hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितम्बर', 'अक्टूबर', 'नवम्बर', 'दिसम्बर'],
+      en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    };
+    const [y, m, d] = birthDateStr.split('-').map(Number);
+    if (!y || !m || !d || m < 1 || m > 12) return birthDateStr;
+    const mName = MONTHS[language]?.[m - 1] || MONTHS.en[m - 1];
+    return `${formatNumber(String(d).padStart(2, '0'))} ${mName} ${formatNumber(y)}`;
+  }, [birthDateStr, language, formatNumber]);
+
+  const activePlaceWithState = useMemo(() => {
+    const rawSt = selectedLocation.state?.en;
+    const stEn =
+      rawSt && rawSt !== 'India' && rawSt !== 'Custom' && rawSt !== 'GPS Anchor'
+        ? rawSt
+        : inferStateFromLocation({
+            id: selectedLocation.id,
+            nameEn: selectedLocation.name.en,
+            lat: selectedLocation.latitude,
+            lon: selectedLocation.longitude,
+          });
+    const stObj = getStateTrilingualName(stEn);
+    return formatCityWithState(selectedLocation.name[language], stObj[language]);
+  }, [selectedLocation, language]);
+
+  const heroDisplayName = useMemo(() => {
+    const trimmed = nativeName.trim();
+    if (!trimmed) {
+      return language === 'or'
+        ? 'ଆପଣଙ୍କ ଜନ୍ମ କୁଣ୍ଡଳୀ'
+        : language === 'hi'
+        ? 'आपकी जन्म कुण्डली'
+        : 'Your Birth Horoscope';
+    }
+    return getLocalizedNativeName(trimmed, language) || trimmed;
+  }, [nativeName, language]);
+
+  const chartStyles: { id: 'east' | 'north' | 'south' | 'west' | '3d'; icon: React.ReactNode; label: string; title: string }[] = [
+    { id: 'east', icon: <Grid className="w-3.5 h-3.5" />, label: t('chart_east'), title: 'East Indian / Odia Chouka' },
+    { id: 'north', icon: <Layers className="w-3.5 h-3.5" />, label: t('chart_north'), title: 'North Indian Diamond' },
+    { id: 'south', icon: <Grid className="w-3.5 h-3.5 rotate-45" />, label: t('chart_south'), title: 'South Indian Box' },
+    { id: 'west', icon: <Compass className="w-3.5 h-3.5" />, label: t('chart_west'), title: 'Western Circular Wheel' },
+    { id: '3d', icon: <Orbit className="w-3.5 h-3.5" />, label: t('chart_3d'), title: '3D Celestial Sphere' },
+  ];
 
   return (
-    <div className="relative bg-gradient-to-b from-[#0c1222] via-[#090d1a] to-[#060812] border-2 border-cosmic-gold/45 rounded-3xl p-5 sm:p-7 shadow-[0_15px_40px_rgba(0,0,0,0.7),inset_0_1px_2px_rgba(255,255,255,0.15)] backdrop-blur-2xl space-y-6">
-      {/* Golden Ambient Corner Glows */}
-      <div className="absolute top-0 left-0 w-48 h-48 bg-cosmic-gold/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-0 right-0 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="relative rounded-3xl border border-amber-400/35 bg-gradient-to-br from-[#0e162c] via-[#090f20] to-[#050812] p-4 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.68)] space-y-5">
+      {/* Crisp Gold Crown Accent Line (Zero overflow-hidden so location dropdown never clips!) */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] rounded-t-3xl bg-gradient-to-r from-transparent via-amber-400/80 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-amber-500/25 to-transparent" />
 
-      {/* Top Bar: 3D Holographic Lagna Avatar, Native Info & 3D Chart Selectors */}
-      <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5 border-b border-slate-800/90 pb-6">
-        {/* Left: 3D Holographic Lagna Avatar Badge + Native Title */}
-        <div className="flex items-center gap-4">
-          {/* 3D Zodiac Avatar Emblem with Metallic Bevel & Elemental Pulse */}
-          <div className={`relative w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-br ${lagnaSpec.accentGradient} p-1 shadow-2xl ${lagnaSpec.borderGlow} border-2 flex items-center justify-center shrink-0 group transition-transform duration-300 hover:scale-105`}>
-            <div className="w-full h-full rounded-xl bg-cosmic-950/80 backdrop-blur-md flex flex-col items-center justify-center relative overflow-hidden shadow-inner">
-              <span className="text-2xl sm:text-3xl select-none filter drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-                {lagnaSpec.glyph}
-              </span>
-              <span className="text-[9px] font-bold text-slate-200 uppercase tracking-tighter">
-                {lagnaSpec.or}
-              </span>
+      {/* ===== 1. ROYAL 3D JYOTISHA CREST HERO & CONTROL DOCK ===== */}
+      <div className="relative z-10 flex flex-col gap-3 sm:gap-4 border-b border-amber-400/15 pb-3.5 sm:pb-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+          {/* Left: Photorealistic 3D 24K Gold Jyotisha Crest Medallion (or Native Portrait Photo!) + Native Title */}
+          <div className="flex items-center gap-3 sm:gap-5 min-w-0">
+            {setNativePhotoUrl && (
+              <input
+                ref={photoInputRef}
+                data-testid="jataka-photo-file-input"
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoFileChange}
+                className="hidden"
+              />
+            )}
+            <div
+              onClick={() => setNativePhotoUrl && photoInputRef.current?.click()}
+              title={
+                setNativePhotoUrl
+                  ? language === 'or'
+                    ? 'ଜାତକଙ୍କ ଫଟୋ ଯୋଡ଼ନ୍ତୁ / ବଦଳାନ୍ତୁ'
+                    : language === 'hi'
+                    ? 'जातक का फोटो जोड़ें / बदलें'
+                    : 'Add or change native photo'
+                  : undefined
+              }
+              className={`relative w-[64px] h-[64px] sm:w-[92px] sm:h-[92px] shrink-0 group ${
+                setNativePhotoUrl ? 'cursor-pointer' : ''
+              }`}
+            >
+              {/* Outer Sculpted 24K Gold Bezel */}
+              <div className="w-full h-full rounded-full p-[3px] bg-gradient-to-br from-amber-200 via-amber-500 to-amber-800 shadow-[0_12px_30px_rgba(0,0,0,0.85),0_0_22px_rgba(245,158,11,0.28)]">
+                <div className="w-full h-full rounded-full overflow-hidden bg-[#070d1f] ring-1 ring-inset ring-amber-200/40">
+                  {nativePhotoUrl ? (
+                    <img
+                      data-testid="jataka-medallion-native-photo"
+                      src={nativePhotoUrl}
+                      alt={heroDisplayName}
+                      width={92}
+                      height={92}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.06]"
+                    />
+                  ) : (
+                    <img
+                      src="/textures/jataka_royal_seal.jpg"
+                      alt={localizedPrimaryRashi}
+                      width={92}
+                      height={92}
+                      loading="eager"
+                      decoding="sync"
+                      className="w-full h-full object-cover scale-[1.04] transition-transform duration-300 group-hover:scale-[1.09]"
+                    />
+                  )}
+                </div>
+              </div>
+              {/* Quick Camera Pill at Top-Left Rim when photo upload is enabled */}
+              {setNativePhotoUrl && (
+                <span className="absolute -top-1 -left-1 w-6 h-6 rounded-full bg-amber-400 text-slate-950 border-2 border-[#091227] shadow flex items-center justify-center">
+                  <Camera className="w-3 h-3" />
+                </span>
+              )}
+              {/* Sculpted Metallic Rashi Coin Inset at Bottom-Right Rim */}
+              <div
+                title={`${localizedPrimaryRashi} (${localizedLagnaSign})`}
+                className="absolute -bottom-1 -right-1 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#091227] border-2 border-amber-300 shadow-[0_4px_12px_rgba(0,0,0,0.85)] flex items-center justify-center"
+              >
+                <RashiEmblem sign={primaryRashiKey} size={24} variant="cosmic" />
+              </div>
             </div>
-            {/* Spinning Golden Orbit Ring Accent */}
-            <div className="absolute -inset-1 rounded-2xl border border-cosmic-gold/40 animate-pulse pointer-events-none" />
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] sm:text-[11px] font-bold tracking-wide text-amber-200">
+                <Sparkles className="w-3 h-3 shrink-0 text-amber-300" />
+                <span>
+                  {language === 'or'
+                    ? 'ପ୍ରାମାଣିକ ପରାଶରୀ ସିଦ୍ଧାନ୍ତ କୁଣ୍ଡଳୀ ଷ୍ଟୁଡିଓ'
+                    : language === 'hi'
+                    ? 'प्रामाणिक पाराशरी सिद्धान्त कुण्डली स्टूडियो'
+                    : 'Authentic Parashari Sidereal Studio'}
+                </span>
+              </div>
+
+              <h2 className="text-lg sm:text-[28px] font-extrabold font-sans tracking-tight text-white leading-tight break-words">
+                <span className="bg-gradient-to-r from-amber-100 via-amber-200 to-yellow-300 bg-clip-text text-transparent">
+                  {heroDisplayName}
+                </span>{' '}
+                {nativeName.trim().length > 0 && (
+                  <span className="text-slate-300 font-semibold text-xs sm:text-lg whitespace-nowrap">
+                    • {language === 'or' ? 'ବୈଦିକ ଜନ୍ମ କୁଣ୍ଡଳୀ' : language === 'hi' ? 'वैदिक जन्म कुण्डली' : 'Vedic Birth Chart'}
+                  </span>
+                )}
+              </h2>
+
+              {/* Compact Birth Summary Line (Always visible on mobile even when form is collapsed!) */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-amber-200/95 font-semibold">
+                <span>📅 {localizedBirthDateLabel}</span>
+                <span className="text-slate-500">•</span>
+                <span>
+                  🕒 {formatNumber(String(hour12).padStart(2, '0'))}:{formatNumber(String(minutes).padStart(2, '0'))}:{formatNumber(String(seconds).padStart(2, '0'))}{' '}
+                  {isPM
+                    ? (language === 'or' ? 'ଅପରାହ୍ନ' : language === 'hi' ? 'अपराह्न' : 'PM')
+                    : (language === 'or' ? 'ପୂର୍ବାହ୍ନ' : language === 'hi' ? 'पूर्वाह्न' : 'AM')}
+                </span>
+                <span className="text-slate-500">•</span>
+                <span className="inline-flex items-center gap-1 text-slate-200">
+                  <Globe className="w-3 h-3 text-amber-400 shrink-0" />
+                  <span>{activePlaceWithState}</span>
+                </span>
+              </div>
+
+              {/* Unified High-Contrast Telemetry Strip (Sign-Relative DMS) */}
+              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] sm:text-xs text-slate-200 pt-0.5">
+                {!sameRashiAndLagna && (
+                  <span className="inline-flex items-center gap-1 bg-indigo-950/90 border border-indigo-400/40 text-indigo-100 px-2 py-0.5 rounded-lg font-bold">
+                    <RashiEmblem sign={primaryRashiKey} size={14} variant="cosmic" />
+                    <span>{language === 'or' ? 'ରାଶି' : language === 'hi' ? 'राशि' : 'Moon'}: {tRashi(primaryRashiKey as any)}</span>
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 bg-amber-950/75 border border-amber-400/45 text-amber-100 px-2 py-0.5 rounded-lg font-bold">
+                  <RashiEmblem sign={ascSign} size={14} variant="cosmic" />
+                  <span>{t('ascendant')}: {tRashi(ascSign)} ({ascSignDMS})</span>
+                </span>
+                <span className="hidden sm:inline-flex items-center gap-1 bg-slate-900/90 border border-slate-700/80 px-2.5 py-0.5 rounded-lg text-slate-200 font-medium">
+                  {localizedElement} • {localizedLord}
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div>
-            <div className="flex items-center gap-2 text-cosmic-gold text-xs font-semibold uppercase tracking-wider mb-1">
-              <Sparkles className="w-4 h-4 text-cosmic-saffron animate-spin-slow" />
+          {/* Right: Mobile Edit Birth Details Button + D1/D9 Toggle */}
+          <div className="flex items-center justify-between md:justify-end gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="jataka-mobile-edit-toggle"
+              onClick={() => setMobileFormOpen(v => !v)}
+              className="md:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 text-xs font-black shadow-md active:scale-95 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>
-                {language === 'or'
-                  ? '୧୦୦% ପ୍ରାମାଣିକ ବୈଦିକ ପାଞ୍ଜି ଇଞ୍ଜିନ୍'
-                  : language === 'hi'
-                  ? '१००% प्रामाणिक वैदिक पंचांग गणना'
-                  : '100% Real Panjika Astronomical Engine'}
+                {mobileFormOpen
+                  ? (language === 'or' ? 'କୁଣ୍ଡଳୀ ଦେଖନ୍ତୁ' : language === 'hi' ? 'कुण्डली देखें' : 'Done')
+                  : (language === 'or' ? 'ଜନ୍ମ ବିବରଣୀ ବଦଳାନ୍ତୁ' : language === 'hi' ? 'जन्म विवरण बदलें' : 'Edit Birth Details')}
               </span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold font-serif text-slate-100 tracking-tight flex items-center gap-2">
-              <span>{getLocalizedNativeName(nativeName, language) || nativeName}</span>
-              <span className="text-cosmic-gold font-normal">—</span>
-              <span className="text-slate-300 font-normal text-xl sm:text-2xl">
-                {language === 'or' ? 'ବୈଦିକ ଜନ୍ମ କୁଣ୍ଡଳୀ' : language === 'hi' ? 'वैदिक जन्म कुण्डली' : 'Vedic Horoscope'}
-              </span>
-            </h2>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300 mt-1.5">
-              <span className="bg-cosmic-950/90 border border-cosmic-gold/40 text-cosmic-gold px-2.5 py-0.5 rounded-full font-bold shadow-sm">
-                {t('ascendant')}: {tRashi(ascSign)} ({formatNumber(ascDegree.toFixed(2))}°)
-              </span>
-              <span className="bg-slate-900/80 border border-slate-700/80 px-2 py-0.5 rounded-full text-slate-300 font-medium">
-                {lagnaSpec.elementOr} • {language === 'or' ? 'ଅଧିପତି' : 'Lord'}: {lagnaSpec.lordOr}
-              </span>
-              <span className="text-slate-400">
-                • {selectedLocation.name[language]} {selectedLocation.district ? `(${selectedLocation.district[language]})` : ''} ({selectedLocation.state[language]})
-              </span>
+              {mobileFormOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+
+            <div className="flex items-center bg-[#060a16] border border-amber-400/25 p-1 rounded-xl shrink-0">
+              <button
+                type="button"
+                onClick={() => setDivisionalChart('D1')}
+                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs rounded-lg font-extrabold transition-colors cursor-pointer ${
+                  divisionalChart === 'D1'
+                    ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-sm'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {language === 'or' ? 'ଲଗ୍ନ (D1)' : language === 'hi' ? 'लग्न (D1)' : 'Lagna (D1)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDivisionalChart('D9')}
+                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs rounded-lg font-extrabold transition-colors cursor-pointer ${
+                  divisionalChart === 'D9'
+                    ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-sm'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {language === 'or' ? 'ନବାଂଶ (D9)' : language === 'hi' ? 'नवांश (D9)' : 'Navamsha (D9)'}
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Right: 3D Metallic Chart Switchers */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* D1 / D9 3D Toggle */}
-          <div className="flex items-center bg-gradient-to-b from-[#080d19] to-[#03060d] border border-cosmic-gold/30 p-1 rounded-2xl shadow-[inset_0_2px_4px_rgba(0,0,0,0.8),0_2px_6px_rgba(0,0,0,0.4)]">
-            <button
-              onClick={() => setDivisionalChart('D1')}
-              className={`px-3.5 py-1.5 text-xs rounded-xl font-bold transition-all cursor-pointer ${
-                divisionalChart === 'D1'
-                  ? 'bg-gradient-to-b from-cosmic-gold to-yellow-600 text-cosmic-950 shadow-[0_2px_8px_rgba(234,179,8,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] border border-yellow-300/40'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Lagna (D1)
-            </button>
-            <button
-              onClick={() => setDivisionalChart('D9')}
-              className={`px-3.5 py-1.5 text-xs rounded-xl font-bold transition-all cursor-pointer ${
-                divisionalChart === 'D9'
-                  ? 'bg-gradient-to-b from-cosmic-gold to-yellow-600 text-cosmic-950 shadow-[0_2px_8px_rgba(234,179,8,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] border border-yellow-300/40'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Navamsha (D9)
-            </button>
-          </div>
-
-          {/* 5-Style 3D Metallic Direction Buttons */}
-          <div className="flex flex-wrap items-center bg-gradient-to-b from-[#080d19] to-[#03060d] border border-slate-800 p-1 rounded-2xl shadow-[inset_0_2px_4px_rgba(0,0,0,0.8),0_2px_6px_rgba(0,0,0,0.4)]">
-            {/* East (Odia Panjika) */}
-            <button
-              onClick={() => setChartStyle('east')}
-              className={`px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer ${
-                chartStyle === 'east'
-                  ? 'bg-gradient-to-b from-cosmic-saffron to-orange-700 text-white font-bold shadow-[0_2px_8px_rgba(234,88,12,0.5),inset_0_1px_1px_rgba(255,255,255,0.3)] border border-orange-400/40'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-              title="East Indian / Odia Panjika Crossed Box"
-            >
-              🪔 {t('chart_east')}
-            </button>
-
-            {/* North (Diamond) */}
-            <button
-              onClick={() => setChartStyle('north')}
-              className={`px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer ${
-                chartStyle === 'north'
-                  ? 'bg-gradient-to-b from-cosmic-gold to-yellow-600 text-cosmic-950 font-bold shadow-[0_2px_8px_rgba(234,179,8,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] border border-yellow-300/40'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-              title="North Indian Diamond"
-            >
-              💎 {t('chart_north')}
-            </button>
-
-            {/* South (Box) */}
-            <button
-              onClick={() => setChartStyle('south')}
-              className={`px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer ${
-                chartStyle === 'south'
-                  ? 'bg-gradient-to-b from-cosmic-gold to-yellow-600 text-cosmic-950 font-bold shadow-[0_2px_8px_rgba(234,179,8,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] border border-yellow-300/40'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-              title="South Indian Chauka Box"
-            >
-              🏛️ {t('chart_south')}
-            </button>
-
-            {/* West (Circular Wheel) */}
-            <button
-              onClick={() => setChartStyle('west')}
-              className={`px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer ${
-                chartStyle === 'west'
-                  ? 'bg-gradient-to-b from-cosmic-gold to-yellow-600 text-cosmic-950 font-bold shadow-[0_2px_8px_rgba(234,179,8,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] border border-yellow-300/40'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-              title="Western 360° Circular Tropical/Sidereal Wheel"
-            >
-              ☸️ {t('chart_west')}
-            </button>
-
-            {/* 3D Celestial Cosmos (WebGL) */}
-            <button
-              onClick={() => setChartStyle('3d')}
-              className={`px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
-                chartStyle === '3d'
-                  ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-cosmic-950 font-extrabold shadow-[0_0_15px_rgba(245,158,11,0.6),inset_0_1px_1px_rgba(255,255,255,0.6)] border border-amber-200'
-                  : 'text-amber-300 hover:text-amber-100 hover:bg-amber-400/10'
-              }`}
-              title="Interactive 3D Celestial Bhachakra WebGL Sphere"
-            >
-              <Orbit className="w-3.5 h-3.5 text-cosmic-saffron animate-spin-slow" />
-              <span>{t('chart_3d')}</span>
-            </button>
-          </div>
+        {/* Clean Sleek 5-Chart Architecture Bar (Horizontal touch scroll on phone) */}
+        <div className="flex items-center gap-1.5 overflow-x-auto mobile-touch-scroll no-scrollbar bg-[#060b18] border border-slate-800 p-1.5 rounded-2xl">
+          {chartStyles.map(cs => {
+            const active = chartStyle === cs.id;
+            return (
+              <button
+                key={cs.id}
+                type="button"
+                onClick={() => setChartStyle(cs.id)}
+                title={cs.title}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  active
+                    ? cs.id === '3d'
+                      ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 text-slate-950 font-black shadow-md'
+                      : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-amber-200'
+                }`}
+              >
+                {cs.icon}
+                <span>{cs.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Row 1: 3 Luxury 3D Beveled Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {/* Card 1: Native Name & Identity */}
-        <div className="bg-gradient-to-b from-[#0a101f] to-[#050811] border border-cosmic-gold/30 hover:border-cosmic-gold/50 rounded-2xl p-4 shadow-[0_4px_12px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.08)] flex flex-col justify-between transition-all">
-          <label className="text-xs text-slate-300 font-semibold flex items-center justify-between mb-2">
-            <span className="flex items-center gap-1.5 text-cosmic-gold">
-              <User className="w-4 h-4" />
-              <span>{language === 'or' ? 'ଜାତକଙ୍କ ନାମ (Native Name)' : language === 'hi' ? 'जातक का नाम' : 'Native Name'}</span>
-            </span>
-            <span className="text-[10px] text-slate-400 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-800">
-              {language === 'or' ? 'ବୈଦିକ ପରିଚୟ' : 'Vedic Profile'}
-            </span>
-          </label>
-          <div className="relative">
-            <input
-              type="text"
-              value={nativeName}
-              maxLength={80}
-              autoComplete="off"
-              placeholder="e.g. Abhijit Parida"
-              onChange={(e) => setNativeName(e.target.value.replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 80))}
-              className="w-full bg-[#050811] border border-cosmic-gold/35 focus:border-cosmic-gold focus:ring-1 focus:ring-cosmic-gold/40 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 font-bold focus:outline-none shadow-inner"
-            />
-          </div>
-          {/* Live Trilingual Script Preview Pill Bar */}
-          {nativeName.trim().length > 0 && (
-            <div className="mt-2 p-2 bg-[#030712]/90 border border-cosmic-gold/25 rounded-xl flex flex-wrap items-center gap-1.5 shadow-sm text-[11px]">
-              <span className="text-[10px] font-bold text-cosmic-saffron uppercase tracking-wider flex items-center gap-1 mr-0.5">
-                <span>🪔</span>
-                <span>{language === 'or' ? 'ତ୍ରୈଭାଷିକ' : language === 'hi' ? 'त्रैभाषिक' : 'Trilingual'}:</span>
+      {/* ===== 2 & 3. COLLAPSIBLE ON MOBILE (<768px), ALWAYS OPEN ON DESKTOP ===== */}
+      <div className={`${mobileFormOpen ? 'block' : 'hidden md:block'} space-y-4`}>
+      {/* ===== 2. CRISP 3-COLUMN BENTO INPUT CONSOLE (ZERO BLUR, PHONE-READY CONTRAST) ===== */}
+      <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        {/* Bento Card 1: Name, Compact Trilingual Bar & Segmented Gender */}
+        <div className="rounded-2xl border border-slate-700/75 bg-[#0c1428] hover:border-amber-400/45 p-4 flex flex-col justify-between gap-3 transition-colors">
+          <div>
+            <label className="text-xs text-slate-100 font-bold flex items-center justify-between gap-2 mb-2">
+              <span className="flex items-center gap-1.5 text-amber-300">
+                <User className="w-3.5 h-3.5" />
+                <span>{language === 'or' ? 'ଜାତକଙ୍କ ନାମ' : language === 'hi' ? 'जातक का नाम' : 'Native Name'}</span>
               </span>
-              <span className="inline-flex items-center gap-1 bg-[#0a1128] border border-cosmic-gold/30 rounded-lg px-2 py-0.5 text-slate-100">
-                <span className="text-[9px] text-cosmic-gold font-bold">ଓଡ଼ିଆ:</span>
-                <span className="font-semibold text-cosmic-gold">{trilingualName.or}</span>
+              <span className="text-[10.5px] text-slate-300 font-medium bg-slate-800/90 px-2 py-0.5 rounded-md">
+                {language === 'or' ? 'ତ୍ରୈଭାଷିକ' : language === 'hi' ? 'त्रैभाषिक' : 'Trilingual'}
               </span>
-              <span className="inline-flex items-center gap-1 bg-[#0a1128] border border-slate-700/80 rounded-lg px-2 py-0.5 text-slate-200">
-                <span className="text-[9px] text-amber-300 font-bold">हिन्दी:</span>
-                <span className="font-semibold text-slate-100">{trilingualName.hi}</span>
-              </span>
-              <span className="inline-flex items-center gap-1 bg-[#0a1128] border border-slate-700/80 rounded-lg px-2 py-0.5 text-slate-300">
-                <span className="text-[9px] text-slate-400 font-bold">EN:</span>
-                <span className="font-semibold text-slate-200">{trilingualName.en}</span>
-              </span>
+            </label>
+            <div className="relative flex items-center">
+              <input
+                data-testid="jataka-native-name-input"
+                type="text"
+                value={nativeName}
+                maxLength={80}
+                autoComplete="off"
+                placeholder={
+                  language === 'or'
+                    ? 'ନାମ ଲେଖନ୍ତୁ ବା 🎤 କୁହନ୍ତୁ (ଆପେଆପେ ଓଡ଼ିଆରେ)'
+                    : language === 'hi'
+                    ? 'नाम लिखें या 🎤 बोलें (स्वतः हिंदी में)'
+                    : 'Type or 🎤 speak name in any language'
+                }
+                onChange={(e) => setNativeName(e.target.value.replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 80))}
+                onBlur={() => {
+                  if (nativeName.trim()) {
+                    const converted = cleanAndConvertSpokenName(nativeName, language);
+                    if (converted && converted !== nativeName) {
+                      setNativeName(converted);
+                    }
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && nativeName.trim()) {
+                    const converted = cleanAndConvertSpokenName(nativeName, language);
+                    if (converted && converted !== nativeName) {
+                      setNativeName(converted);
+                    }
+                  }
+                }}
+                className="w-full min-h-[40px] bg-[#060b17] border border-slate-700 focus:border-amber-400 rounded-xl pl-3.5 pr-11 py-2 text-sm text-white font-bold placeholder-slate-400 focus:outline-none transition-colors"
+              />
+              <button
+                type="button"
+                data-testid="jataka-voice-name-btn"
+                onClick={handleToggleVoiceName}
+                title={
+                  language === 'or'
+                    ? 'ଯେକୌଣସି ଭାଷାରେ ନାମ କୁହନ୍ତୁ — ଓଡ଼ିଆରେ ଲେଖାଯିବ'
+                    : language === 'hi'
+                    ? 'किसी भी भाषा में नाम बोलें — हिंदी में लिखा जाएगा'
+                    : 'Speak name in any language — writes in English'
+                }
+                className={`absolute right-1.5 p-1.5 rounded-lg border transition-all cursor-pointer ${
+                  isListeningName
+                    ? 'bg-rose-500 text-white border-rose-300 animate-pulse shadow-lg'
+                    : 'bg-amber-500/20 hover:bg-amber-400 text-amber-300 hover:text-slate-950 border-amber-400/35'
+                }`}
+              >
+                {isListeningName ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </button>
             </div>
-          )}
-          {/* Gender Selector */}
-          <div className="mt-2.5">
-            <span className="text-[10px] text-slate-400 font-semibold mb-1.5 flex items-center gap-1.5">
-              <User className="w-3 h-3 text-cosmic-gold" />
-              {language === 'or' ? 'ଲିଙ୍ଗ (Gender)' : language === 'hi' ? 'लिंग' : 'Gender'}
+            {voiceFeedback && (
+              <div className="mt-1.5 text-[10.5px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-400/30 rounded-lg px-2.5 py-1">
+                {voiceFeedback}
+              </div>
+            )}
+            {nativeName.trim().length > 0 && (
+              <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-[#070d1b] border border-slate-800 text-[11px] text-slate-200 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="text-amber-300 font-semibold">{getLocalizedNativeName(nativeName, language)}</span>
+                {trilingualName.en && trilingualName.en !== getLocalizedNativeName(nativeName, language) && (
+                  <>
+                    <span className="text-slate-600">•</span>
+                    <span className="text-slate-300">{trilingualName.en}</span>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Optional Native Portrait Photo Picker (Prints on A4 PDF & WhatsApp Status Card!) */}
+            {setNativePhotoUrl && (
+              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-[#070d1b] border border-amber-400/25 px-2.5 py-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  {nativePhotoUrl ? (
+                    <img
+                      src={nativePhotoUrl}
+                      alt={heroDisplayName}
+                      className="w-7 h-7 rounded-full object-cover border border-amber-400 shrink-0"
+                    />
+                  ) : (
+                    <Camera className="w-4 h-4 text-amber-400 shrink-0" />
+                  )}
+                  <span className="text-[11px] text-slate-300 truncate">
+                    {nativePhotoUrl
+                      ? (language === 'or' ? 'ଫଟୋ ଯୋଡ଼ାଯାଇଛି (PDF ଓ WhatsApp)' : language === 'hi' ? 'फोटो जुड़ा है (PDF व WhatsApp)' : 'Photo added (PDF & WhatsApp)')
+                      : (language === 'or' ? 'ଜାତକଙ୍କ ଫଟୋ (PDF ଓ WhatsApp କାର୍ଡ)' : language === 'hi' ? 'जातक का फोटो (PDF व WhatsApp कार्ड)' : 'Native Photo (for PDF & Card)')}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="jataka-photo-upload-btn"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400 text-amber-200 hover:text-slate-950 border border-amber-400/40 text-[10.5px] font-extrabold transition-colors cursor-pointer"
+                  >
+                    {nativePhotoUrl
+                      ? (language === 'or' ? 'ବଦଳାନ୍ତୁ' : language === 'hi' ? 'बदलें' : 'Change')
+                      : (language === 'or' ? 'ଫଟୋ ଯୋଡ଼ନ୍ତୁ' : language === 'hi' ? 'फोटो जोड़ें' : 'Add Photo')}
+                  </button>
+                  {nativePhotoUrl && (
+                    <button
+                      type="button"
+                      data-testid="jataka-photo-remove-btn"
+                      onClick={() => setNativePhotoUrl('')}
+                      title={language === 'or' ? 'ଫଟୋ ହଟାନ୍ତୁ' : language === 'hi' ? 'फोटो हटाएँ' : 'Remove photo'}
+                      className="p-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-400/30 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Segmented Horizontal Gender Control */}
+          <div>
+            <span className="text-[11px] text-slate-300 font-semibold block mb-1.5">
+              {language === 'or' ? 'ଲିଙ୍ଗ' : language === 'hi' ? 'लिंग' : 'Gender'}
             </span>
-            <div className="grid grid-cols-3 gap-1.5">
-              {([['male', '♂️', 'पुरुष', 'ପୁରୁଷ', 'Male'], ['female', '♀️', 'स्त्री', 'ମହିଳା', 'Female'], ['other', '⚧️', 'अन्य', 'ଅନ୍ୟ', 'Other']] as const).map(([g, icon, hi, or, en]) => (
+            <div className="grid grid-cols-3 p-1 rounded-xl bg-[#060b17] border border-slate-800 gap-1">
+              {([['male', 'ପୁରୁଷ', 'पुरुष', 'Male'], ['female', 'ମହିଳା', 'स्त्री', 'Female'], ['other', 'ଅନ୍ୟ', 'अन्य', 'Other']] as const).map(([g, or, hi, en]) => (
                 <button
                   key={g}
                   type="button"
                   onClick={() => setGender(g)}
-                  className={`flex flex-col items-center gap-0.5 py-2 rounded-xl text-[10px] font-bold border transition-all cursor-pointer ${
+                  className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                     gender === g
-                      ? 'bg-cosmic-gold text-cosmic-950 border-cosmic-gold shadow-lg shadow-cosmic-gold/25'
-                      : 'bg-[#050811] text-slate-300 border-cosmic-gold/25 hover:border-cosmic-gold/50'
+                      ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black shadow-sm'
+                      : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  <span className="text-sm leading-none">{icon}</span>
-                  <span>{language === 'or' ? or : language === 'hi' ? hi : en}</span>
+                  {language === 'or' ? or : language === 'hi' ? hi : en}
                 </button>
               ))}
             </div>
           </div>
         </div>
 
-        {/* Card 2: Birth Date with Vedic Vara (Weekday) & Calendar Telemetry */}
-        <div className="bg-gradient-to-b from-[#0a101f] to-[#050811] border border-cosmic-gold/30 hover:border-cosmic-gold/50 rounded-2xl p-4 shadow-[0_4px_12px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.08)] flex flex-col justify-between transition-all">
-          <label className="text-xs text-slate-300 font-semibold flex items-center justify-between mb-2">
-            <span className="flex items-center gap-1.5 text-cosmic-saffron">
-              <Calendar className="w-4 h-4" />
-              {language === 'or' ? 'ଜନ୍ମ ତାରିଖ (Birth Date)' : language === 'hi' ? 'जन्म तिथि' : 'Birth Date'}
-            </span>
-            <span className="text-[11px] text-cosmic-gold font-bold bg-cosmic-gold/10 px-2 py-0.5 rounded-lg border border-cosmic-gold/20 flex items-center gap-1">
-              <span>{currentVara.icon}</span>
-              <span>{language === 'or' ? currentVara.or : (language === 'hi' ? currentVara.hi : currentVara.en)}</span>
-            </span>
-          </label>
+        {/* Bento Card 2: Birth Date & Live Solar Horizon Arc SVG */}
+        <div className="rounded-2xl border border-slate-700/75 bg-[#0c1428] hover:border-amber-400/45 p-4 flex flex-col justify-between gap-2.5 transition-colors">
+          <div>
+            <label className="text-xs text-slate-100 font-bold flex items-center justify-between gap-2 mb-2">
+              <span className="flex items-center gap-1.5 text-orange-300">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>{language === 'or' ? 'ଜନ୍ମ ତାରିଖ' : language === 'hi' ? 'जन्म तिथि' : 'Birth Date'}</span>
+              </span>
+              <span className="text-[10.5px] text-amber-200 font-bold bg-amber-500/15 px-2 py-0.5 rounded-md border border-amber-400/30">
+                {language === 'or' ? currentVara.or : language === 'hi' ? currentVara.hi : currentVara.en}
+              </span>
+            </label>
 
-          <div className="relative flex items-center">
-            <input
-              ref={dateInputRef}
-              type="date"
-              value={birthDateStr}
-              onChange={(e) => setBirthDateStr(e.target.value)}
-              className="w-full bg-[#050811] border border-cosmic-gold/35 focus:border-cosmic-gold focus:ring-1 focus:ring-cosmic-gold/40 rounded-xl pl-3.5 pr-12 py-2.5 text-xs text-slate-100 font-bold focus:outline-none shadow-inner cursor-pointer"
-            />
-            {/* 3D Beveled Glowing Calendar Trigger */}
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  dateInputRef.current?.showPicker?.();
-                } catch {
-                  dateInputRef.current?.focus();
-                }
-              }}
-              title="Open Gregorian & Vedic Calendar"
-              className="absolute right-2 p-1.5 bg-gradient-to-b from-cosmic-gold/30 to-amber-600/30 hover:from-cosmic-gold hover:to-amber-500 text-cosmic-gold hover:text-cosmic-950 rounded-lg transition-all cursor-pointer shadow-md border border-cosmic-gold/40 active:scale-95"
-            >
-              <Calendar className="w-4 h-4" />
-            </button>
+            <div className="relative flex items-center">
+              <input
+                ref={dateInputRef}
+                type="date"
+                min="1900-01-01"
+                max="2150-12-31"
+                value={birthDateStr}
+                onChange={(e) => setBirthDateStr(e.target.value)}
+                className="w-full min-h-[40px] bg-[#060b17] border border-slate-700 focus:border-amber-400 rounded-xl pl-3.5 pr-11 py-2 text-sm text-white font-bold focus:outline-none cursor-pointer"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  try { dateInputRef.current?.showPicker?.(); } catch { dateInputRef.current?.focus(); }
+                }}
+                title={language === 'or' ? 'କ୍ୟାଲେଣ୍ଡର ଖୋଲନ୍ତୁ' : language === 'hi' ? 'कैलेंडर खोलें' : 'Open Calendar'}
+                className="absolute right-1.5 p-1.5 bg-amber-500/20 hover:bg-amber-400 text-amber-300 hover:text-slate-950 rounded-lg transition-colors cursor-pointer border border-amber-400/35"
+              >
+                <Calendar className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="mt-1.5 text-[11px] font-semibold text-amber-200/90 px-1">
+              {localizedBirthDateLabel}
+            </div>
+          </div>
+
+          {/* Live Astronomical Solar Horizon Arc Visualizer */}
+          <div className="rounded-xl bg-[#070d1b] border border-slate-800 px-3 py-2">
+            <svg viewBox="0 0 220 58" className="w-full h-11 overflow-visible">
+              <line x1="12" y1="52" x2="208" y2="52" stroke="#334155" strokeWidth="1.2" strokeDasharray="3 3" />
+              <path
+                d="M 16 52 Q 110 -6 204 52"
+                fill="none"
+                stroke={solarInfo.isDayBirth ? '#f59e0b' : '#818cf8'}
+                strokeWidth="2"
+                strokeDasharray="4 2"
+                opacity="0.85"
+              />
+              <circle cx="16" cy="52" r="3" fill="#f59e0b" />
+              <circle cx="204" cy="52" r="3" fill="#fb923c" />
+              <circle cx={orbX} cy={orbY} r="7.5" fill={solarInfo.isDayBirth ? '#f59e0b' : '#818cf8'} opacity="0.28" />
+              <circle cx={orbX} cy={orbY} r="4.2" fill={solarInfo.isDayBirth ? '#fde047' : '#c7d2fe'} />
+            </svg>
+            <div className="flex items-center justify-between text-[10.5px] pt-1 border-t border-slate-800">
+              <span className="text-amber-300 font-semibold">
+                {language === 'or' ? 'ସୂର୍ଯ୍ୟୋଦୟ' : language === 'hi' ? 'सूर्योदय' : 'Sunrise'}: {formatSolarTime(solarInfo.sunriseMinutes)}
+              </span>
+              <span className="text-orange-300 font-semibold">
+                {language === 'or' ? 'ସୂର୍ଯ୍ୟାସ୍ତ' : language === 'hi' ? 'सूर्यास्त' : 'Sunset'}: {formatSolarTime(solarInfo.sunsetMinutes)}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Card 3: Precision Birth Time & Vedic Ishta Kaala Chronometer */}
-        <div className="bg-gradient-to-b from-[#0a101f] to-[#050811] border border-cosmic-gold/30 hover:border-cosmic-gold/50 rounded-2xl p-4 shadow-[0_4px_12px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.08)] flex flex-col justify-between transition-all">
-          <label className="text-xs text-slate-300 font-semibold flex items-center justify-between mb-2">
-            <span className="flex items-center gap-1.5 text-amber-400">
-              <Clock className="w-4 h-4" />
-              {language === 'or' ? 'ସଠିକ୍ ସମୟ ଓ ଇଷ୍ଟକାଳ' : language === 'hi' ? 'सटीक समय एवं इष्टकाल' : 'Exact Time & Ishtakala'}
-            </span>
-            <span className="text-[11px] text-cosmic-gold font-mono font-bold bg-cosmic-gold/10 px-2 py-0.5 rounded-lg border border-cosmic-gold/20">
-              {formatNumber(vedicGhati)} ଘ {formatNumber(vedicPala)} ପ {formatNumber(vedicVipala)} ବି
-            </span>
-          </label>
+        {/* Bento Card 3: Sidereal Chronometer & 4-Prahar Dial */}
+        <div className="rounded-2xl border border-slate-700/75 bg-[#0c1428] hover:border-amber-400/45 p-4 flex flex-col justify-between gap-3 transition-colors">
+          <div>
+            <label className="text-xs text-slate-100 font-bold flex items-center justify-between gap-2 mb-2">
+              <span className="flex items-center gap-1.5 text-amber-300">
+                <Clock className="w-3.5 h-3.5" />
+                <span>{language === 'or' ? 'ସମୟ ଓ ଇଷ୍ଟକାଳ' : language === 'hi' ? 'समय व इष्टकाल' : 'Time & Ishtakala'}</span>
+              </span>
+              <span className="text-[10.5px] text-amber-200 font-mono font-bold bg-amber-500/15 px-2 py-0.5 rounded-md border border-amber-400/30">
+                {language === 'or'
+                  ? `${formatNumber(solarInfo.ghati)} ଘ ${formatNumber(solarInfo.pala)} ପ`
+                  : language === 'hi'
+                  ? `${formatNumber(solarInfo.ghati)} घ ${formatNumber(solarInfo.pala)} प`
+                  : `${solarInfo.ghati}Gh ${solarInfo.pala}Pa`}
+              </span>
+            </label>
 
-          <div className="flex items-center gap-2">
-            {/* Hour Select */}
-            <select
-              value={hour12}
-              onChange={(e) => handleTimeChange(Number(e.target.value), minutes, isPM)}
-              className="bg-[#050811] border border-cosmic-gold/35 rounded-xl px-2.5 py-2.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-cosmic-gold shadow-inner cursor-pointer"
-            >
-              {Array.from({ length: 12 }, (_, i) => i + 1).map(h => (
-                <option key={h} value={h} className="bg-cosmic-950 text-slate-100">
-                  {formatNumber(h.toString().padStart(2, '0'))}
-                </option>
-              ))}
-            </select>
-            <span className="text-cosmic-gold font-bold">:</span>
+            <div className="flex items-center gap-1">
+              <select
+                aria-label={language === 'or' ? 'ଘଣ୍ଟା' : language === 'hi' ? 'घंटा' : 'Hour'}
+                data-testid="jataka-birth-hour-select"
+                value={hour12}
+                onChange={(e) => handleTimeChange(Number(e.target.value), minutes, seconds, isPM)}
+                className="min-h-[40px] bg-[#060b17] border border-slate-700 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer"
+              >
+                {Array.from({ length: 12 }, (_, i) => i + 1).map(h => (
+                  <option key={h} value={h} className="bg-[#060b17] text-white">
+                    {formatNumber(h.toString().padStart(2, '0'))}
+                  </option>
+                ))}
+              </select>
+              <span className="text-amber-400 font-black text-sm">:</span>
+              <select
+                aria-label={language === 'or' ? 'ମିନିଟ୍' : language === 'hi' ? 'मिनट' : 'Minute'}
+                data-testid="jataka-birth-minute-select"
+                value={minutes}
+                onChange={(e) => handleTimeChange(hour12, Number(e.target.value), seconds, isPM)}
+                className="min-h-[40px] bg-[#060b17] border border-slate-700 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer"
+              >
+                {Array.from({ length: 60 }, (_, i) => i).map(m => (
+                  <option key={m} value={m} className="bg-[#060b17] text-white">
+                    {formatNumber(m.toString().padStart(2, '0'))}
+                  </option>
+                ))}
+              </select>
+              <span className="text-amber-400 font-black text-sm">:</span>
+              <select
+                aria-label={language === 'or' ? 'ସେକେଣ୍ଡ' : language === 'hi' ? 'सेकंड' : 'Second'}
+                data-testid="jataka-birth-second-select"
+                value={seconds}
+                onChange={(e) => handleTimeChange(hour12, minutes, Number(e.target.value), isPM)}
+                title={language === 'or' ? 'ସେକେଣ୍ଡ (୦୦–୫୯)' : language === 'hi' ? 'सेकंड (००–५९)' : 'Seconds (00–59)'}
+                className="min-h-[40px] bg-[#060b17] border border-amber-400/35 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-amber-200 focus:outline-none focus:border-amber-400 cursor-pointer"
+              >
+                {Array.from({ length: 60 }, (_, i) => i).map(s => (
+                  <option key={s} value={s} className="bg-[#060b17] text-white">
+                    {formatNumber(s.toString().padStart(2, '0'))}
+                  </option>
+                ))}
+              </select>
 
-            {/* Minute Select */}
-            <select
-              value={minutes}
-              onChange={(e) => handleTimeChange(hour12, Number(e.target.value), isPM)}
-              className="bg-[#050811] border border-cosmic-gold/35 rounded-xl px-2.5 py-2.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-cosmic-gold shadow-inner cursor-pointer"
-            >
-              {Array.from({ length: 60 }, (_, i) => i).map(m => (
-                <option key={m} value={m} className="bg-cosmic-950 text-slate-100">
-                  {formatNumber(m.toString().padStart(2, '0'))}
-                </option>
-              ))}
-            </select>
-
-            {/* AM / PM 3D Toggle */}
-            <button
-              type="button"
-              onClick={() => handleTimeChange(hour12, minutes, !isPM)}
-              className={`flex-1 py-2.5 px-2 rounded-xl text-xs font-bold transition-all shadow-inner border cursor-pointer active:scale-95 ${
-                isPM
-                  ? 'bg-gradient-to-b from-cosmic-saffron/30 to-orange-900/30 text-cosmic-saffron border-cosmic-saffron/50 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)]'
-                  : 'bg-gradient-to-b from-cosmic-gold/30 to-amber-900/30 text-cosmic-gold border-cosmic-gold/50 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)]'
-              }`}
-            >
-              {isPM
-                ? (language === 'or' ? 'ଅପରାହ୍ନ (PM)' : language === 'hi' ? 'अपराह्न (PM)' : 'PM')
-                : (language === 'or' ? 'ପୂର୍ବାହ୍ନ (AM)' : language === 'hi' ? 'पूर्वाह्न (AM)' : 'AM')
-              }
-            </button>
+              <div className="flex flex-1 rounded-xl overflow-hidden border border-slate-700 bg-[#060b17] min-h-[40px] min-w-[82px]">
+                <button
+                  type="button"
+                  onClick={() => handleTimeChange(hour12, minutes, seconds, false)}
+                  className={`flex-1 py-2 px-1.5 text-[11px] sm:text-xs font-black transition-colors cursor-pointer ${
+                    !isPM ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {language === 'or' ? 'ପୂର୍ବାହ୍ନ' : language === 'hi' ? 'पूर्वाह्न' : 'AM'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTimeChange(hour12, minutes, seconds, true)}
+                  className={`flex-1 py-2 px-1.5 text-[11px] sm:text-xs font-black transition-colors cursor-pointer ${
+                    isPM ? 'bg-gradient-to-r from-orange-400 to-amber-400 text-slate-950' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {language === 'or' ? 'ଅପରାହ୍ନ' : language === 'hi' ? 'अपराह्न' : 'PM'}
+                </button>
+              </div>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[10.5px] font-semibold text-amber-300/90 px-0.5">
+              <span>
+                {hours >= 0 && hours < 4
+                  ? (language === 'or' ? 'ମଧ୍ୟରାତ୍ରି' : language === 'hi' ? 'मध्यरात्रि' : 'Midnight Hours')
+                  : hours >= 4 && hours < 12
+                  ? (language === 'or' ? 'ପ୍ରାତଃ / ପୂର୍ବାହ୍ନ' : language === 'hi' ? 'प्रातः / पूर्वाह्न' : 'Morning (AM)')
+                  : hours >= 12 && hours < 17
+                  ? (language === 'or' ? 'ମଧ୍ୟାହ୍ନ / ଅପରାହ୍ନ' : language === 'hi' ? 'मध्याह्न / अपराह्न' : 'Afternoon (PM)')
+                  : hours >= 17 && hours < 20
+                  ? (language === 'or' ? 'ସନ୍ଧ୍ୟା' : language === 'hi' ? 'संध्या' : 'Evening (PM)')
+                  : (language === 'or' ? 'ରାତ୍ରି' : language === 'hi' ? 'रात्रि' : 'Night (PM)')}{' '}
+                • {formatNumber(String(hours).padStart(2, '0'))}:{formatNumber(String(minutes).padStart(2, '0'))}:{formatNumber(String(seconds).padStart(2, '0'))} ({language === 'or' ? '୨୪ଘ' : language === 'hi' ? '२४घं' : '24h'})
+              </span>
+              <span className="text-[9.5px] text-slate-400">
+                {language === 'or' ? 'ଘ:ମି:ସେ' : language === 'hi' ? 'घं:मि:से' : 'HH:MM:SS'}
+              </span>
+            </div>
           </div>
 
-          {/* Prahar & Day/Night Indicator */}
-          <div className="flex items-center justify-between text-[10px] text-slate-400 mt-2 px-1">
-            <span className="flex items-center gap-1 text-slate-300">
-              {isDayBirth ? '☀️ ଦିବା ଜନ୍ମ (Day Birth)' : '🌙 ରାତ୍ରି ଜନ୍ମ (Night Birth)'}
-            </span>
-            <span className="text-cosmic-gold font-medium">
-              {formatNumber(praharIndex)}ମ ପ୍ରହର (Prahar {praharIndex})
-            </span>
+          {/* 4-Prahar Day/Night Visual Telemetry */}
+          <div className="rounded-xl bg-[#070d1b] border border-slate-800 p-2.5 space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="flex items-center gap-1.5 text-slate-100 font-semibold">
+                {solarInfo.isDayBirth ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-indigo-300" />}
+                {solarInfo.isDayBirth
+                  ? (language === 'or' ? 'ଦିବା ଜନ୍ମ' : language === 'hi' ? 'दिवा जन्म' : 'Day Birth')
+                  : (language === 'or' ? 'ରାତ୍ରି ଜନ୍ମ' : language === 'hi' ? 'रात्रि जन्म' : 'Night Birth')}
+              </span>
+              <span className="text-amber-300 font-bold">
+                {language === 'or'
+                  ? `${formatNumber(solarInfo.praharIndex)}ମ ପ୍ରହର`
+                  : language === 'hi'
+                  ? `${formatNumber(solarInfo.praharIndex)} प्रहर`
+                  : `Prahar ${solarInfo.praharIndex}`}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {[1, 2, 3, 4].map(idx => (
+                <div
+                  key={idx}
+                  className={`h-2 rounded-full transition-colors ${
+                    idx <= solarInfo.praharIndex
+                      ? idx === solarInfo.praharIndex
+                        ? 'bg-gradient-to-r from-amber-400 to-yellow-300'
+                        : 'bg-amber-500/50'
+                      : 'bg-slate-800'
+                  }`}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Row 2: Full-Width Spacious Smart Geographic Location Hub */}
+      {/* ===== 3. SEAMLESS INTEGRATED BIRTHPLACE SEARCH ===== */}
       <LocationSearchBox
         selectedLocation={selectedLocation}
         onSelectLocation={onSelectLocation}
+        embedded
       />
+      </div>
     </div>
   );
 };

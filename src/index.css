@@ -1,9 +1,12 @@
-@import "leaflet/dist/leaflet.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  html, body {
+    overflow-x: clip;
+  }
+
   body {
     @apply bg-cosmic-950 text-slate-100 antialiased selection:bg-cosmic-gold selection:text-cosmic-950;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -111,17 +114,15 @@
   scrollbar-width: none !important;
 }
 
-/* Mobile Touch & Smooth Performance ("Makhan Jaisa" UX) */
+/* Mobile Touch & 144Hz Butter-Smooth Performance ("Makhan Jaisa" UX) */
 .mobile-touch-scroll {
   -webkit-overflow-scrolling: touch !important;
-  scroll-behavior: smooth;
   touch-action: auto !important;
 }
 
 .mobile-touch-scroll-x,
 .touch-pan-x {
   -webkit-overflow-scrolling: touch !important;
-  scroll-behavior: smooth;
   touch-action: pan-x !important;
   overscroll-behavior-x: contain;
 }
@@ -129,7 +130,6 @@
 .mobile-touch-scroll-y,
 .touch-pan-y {
   -webkit-overflow-scrolling: touch !important;
-  scroll-behavior: smooth;
   touch-action: pan-y !important;
   overscroll-behavior-y: contain;
 }
@@ -137,6 +137,46 @@
 .touch-manipulation {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* 144Hz High-Refresh App-Wide Smoothness & GPU Layer Isolation */
+main {
+  contain: layout style;
+}
+
+.dj-section-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 560px;
+}
+
+/* Anti-Screenshot / Anti-Save Protected Preview Surface */
+.dj-no-capture {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dj-no-capture img,
+.dj-no-capture canvas,
+.dj-no-capture svg {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+@media (max-width: 1024px) {
+  /* Eliminate GPU-heavy backdrop blur & giant ambient blur repaints on Android/iOS high-Hz WebViews */
+  .backdrop-blur-md,
+  .backdrop-blur-xl,
+  .backdrop-blur-lg,
+  .backdrop-blur-sm {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .blur-3xl {
+    filter: none !important;
+    opacity: 0.35;
+  }
 }
 
 @media (max-width: 768px) {
@@ -161,13 +201,13 @@
   animation: spinSlow 20s linear infinite;
 }
 
-/* Today's Date Cell — Professional Live Glow Effect */
+/* Today's Date Cell — GPU-Composited Live Glow (Zero Box-Shadow Repaint Jank) */
 @keyframes todayPulse {
   0%, 100% {
-    box-shadow: 0 0 20px rgba(34, 211, 238, 0.3), inset 0 0 15px rgba(34, 211, 238, 0.05);
+    opacity: 0.92;
   }
   50% {
-    box-shadow: 0 0 35px rgba(34, 211, 238, 0.55), inset 0 0 25px rgba(34, 211, 238, 0.12);
+    opacity: 1;
   }
 }
 
@@ -180,19 +220,6 @@
     opacity: 1;
     background-position: 200% 0;
   }
-}
-
-/* Leaflet Satellite Tile Resiliency - Eliminate black missing tile squares */
-.leaflet-container {
-  background-color: #1e293b !important;
-  outline: none;
-}
-.leaflet-tile {
-  filter: brightness(0.98) contrast(1.02);
-}
-.leaflet-tile-error {
-  opacity: 0 !important;
-  visibility: hidden !important;
 }
 
 /* Professional Glowing Cosmology Book Scrollbar */
@@ -232,58 +259,336 @@ select optgroup {
   font-weight: 700 !important;
 }
 
-/* ===== VEDIC KUNDALI GRANTHA (BOOK-STYLE PRINT) ===== */
-.vedic-book { font-family: Georgia, 'Times New Roman', 'Noto Serif', serif; max-width: 210mm; margin: 0 auto; }
-@page kundaliBook { size: A4 portrait; margin: 14mm 12mm; }
-.vedic-book { page: kundaliBook; }
-.book-cover { page-break-after: always; break-after: page; display: flex; align-items: center; justify-content: center; min-height: 88vh; }
-.book-cover-inner { border: 5px double #92400e; padding: 28px 34px; text-align: center; width: 100%; box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 4.5px #b45309; }
-.book-title { font-size: 26px; font-weight: 900; color: #78350f; margin-top: 10px; line-height: 1.25; }
-.book-rule { height: 0; border-top: 2px solid #b45309; border-bottom: 1px solid #b45309; padding-top: 2px; margin: 14px 12%; }
-.book-cover-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; margin-top: 14px; font-size: 12px; text-align: left; }
-.book-chapter { page-break-before: always; break-before: page; padding-top: 4px; }
-.book-chapter-head { text-align: center; font-size: 16px; font-weight: 900; color: #78350f; border-bottom: 3px double #92400e; padding-bottom: 8px; margin-bottom: 12px; line-height: 1.4; }
-.chapter-sub { font-size: 11px; font-weight: 600; color: #44403c; letter-spacing: 0.04em; }
-.book-toc { font-size: 13px; line-height: 2; padding-left: 22px; }
-.book-toc li { margin-bottom: 4px; }
-.book-subhead { font-size: 13px; font-weight: 900; color: #92400e; margin: 14px 0 6px; border-left: 4px solid #d97706; padding-left: 8px; }
-.book-table { width: 100%; border-collapse: collapse; font-size: 11px; margin: 6px 0; table-layout: fixed; }
+/* ===== VEDIC KUNDALI GRANTHA (DISCRETE A4 BOOK-STYLE PRINT & PDF) ===== */
+.vedic-book {
+  font-family: 'Outfit', 'Noto Sans Oriya', 'Noto Sans Devanagari', 'Nirmala UI', sans-serif;
+  width: 100%;
+  margin: 0 auto;
+}
+@page kundaliPortrait { size: A4 portrait; margin: 5mm; }
+@page kundaliLandscape { size: A4 landscape; margin: 5mm; }
+
+.kundali-report-sheet {
+  font-family: 'Outfit', 'Noto Sans Oriya', 'Noto Sans Devanagari', 'Nirmala UI', sans-serif;
+  width: 100%;
+  margin: 0 auto;
+  background: transparent;
+  color: #1c1917;
+  line-height: 1.36;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.kundali-report-sheet,
+.kundali-report-sheet * {
+  content-visibility: visible !important;
+  contain-intrinsic-size: none !important;
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.kundali-sheet-page {
+  box-sizing: border-box;
+  width: 794px;
+  min-width: 794px;
+  max-width: 794px;
+  height: 1123px;
+  min-height: 1123px;
+  padding: 14px 16px;
+  background: #ffffff;
+  color: #1c1917;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  margin: 0 auto 18px;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.kundali-sheet-page.kundali-orient-landscape {
+  width: 1123px;
+  min-width: 1123px;
+  max-width: 1123px;
+  height: 794px;
+  min-height: 794px;
+  padding: 12px 16px;
+}
+
+.kundali-sheet-page:last-child {
+  margin-bottom: 0;
+}
+
+.kundali-page-border-frame {
+  border: 2px solid #991b1b;
+  outline: 1.2px solid #d97706;
+  outline-offset: -5px;
+  border-radius: 8px;
+  padding: 10px 14px 8px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(180deg, #fffdf9 0%, #ffffff 42%, #fffdf7 100%);
+  overflow: hidden;
+}
+
+.kundali-page-content-fit {
+  transform-origin: top left;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kundali-page-inner {
+  width: 100%;
+}
+.kundali-sheet-page[data-page-id="cover"] .kundali-page-inner {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kundali-page-spacious .book-table th { padding-top: 6px; padding-bottom: 7.5px; }
+.kundali-page-spacious .book-table td { padding-top: 5.5px; padding-bottom: 7px; line-height: 1.44; }
+.kundali-page-spacious .book-note { padding: 7px 10px 8px; margin: 6px 0; line-height: 1.48; }
+.kundali-page-spacious .book-subhead { margin: 10px 0 6px; }
+.kundali-page-spacious .book-chapter-head { margin-bottom: 9px; padding: 6px 12px 7px; }
+
+.kundali-page-footer {
+  border-top: 1px solid #d97706;
+  padding-top: 4px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9px;
+  color: #57534e;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.kundali-dual-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+
+.kundali-orient-landscape .kundali-dual-charts {
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.kundali-chouka-mini {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  width: 100%;
+  aspect-ratio: 1 / 0.88;
+  border: 2px solid #92400e;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #fffdf7;
+}
+
+.kundali-orient-landscape .kundali-chouka-mini {
+  aspect-ratio: 1 / 0.54;
+  max-height: 225px;
+}
+
+.book-cover-inner { border: 3px double #991b1b; padding: 12px 16px; text-align: center; width: 100%; height: 100%; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.5px #d97706; background: linear-gradient(180deg, #fffbeb 0%, #ffffff 34%, #fff8eb 72%, #fef3c766 100%); border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; overflow: hidden; }
+.book-title { font-size: 17.5px; font-weight: 900; color: #7c1d18; margin-top: 2px; line-height: 1.3; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+.book-rule { height: 0; border-top: 1.5px solid #b45309; border-bottom: 1px solid #d97706; padding-top: 2px; margin: 3px 4%; }
+.book-cover-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px 9px; margin-top: 2px; font-size: 10.5px; text-align: left; }
+.book-cover-grid > div { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+.book-chapter-head { text-align: center; font-size: 12.2px; font-weight: 900; color: #fffbeb; background: linear-gradient(90deg, #7c1d18 0%, #9a2a16 55%, #b45309 100%); border: 1.5px solid #d97706; border-bottom: 2.5px solid #f59e0b; border-radius: 5px; padding: 5px 12px 6px; margin-bottom: 6px; line-height: 1.36; overflow-wrap: anywhere; word-break: break-word; }
+.book-ch-indigo { background: linear-gradient(90deg, #1e1b4b 0%, #3730a3 55%, #4f46e5 100%) !important; border-color: #818cf8 !important; border-bottom-color: #6366f1 !important; }
+.book-ch-emerald { background: linear-gradient(90deg, #064e3b 0%, #047857 55%, #0d9488 100%) !important; border-color: #34d399 !important; border-bottom-color: #10b981 !important; }
+.book-ch-violet { background: linear-gradient(90deg, #581c87 0%, #7e22ce 55%, #9333ea 100%) !important; border-color: #c084fc !important; border-bottom-color: #a855f7 !important; }
+.chapter-sub { font-size: 10px; font-weight: 600; color: #44403c; letter-spacing: 0.02em; }
+.book-toc { font-size: 10.5px; line-height: 1.5; padding-left: 18px; columns: 2; column-gap: 16px; }
+.book-toc li { margin-bottom: 3px; break-inside: avoid; }
+.book-subhead { font-size: 10.8px; font-weight: 800; color: #7c1d18; margin: 7px 0 4px; border-left: 3.5px solid #d97706; background: linear-gradient(90deg, #fffbeb 0%, transparent 100%); padding: 2px 8px 3px 8px; line-height: 1.36; overflow-wrap: anywhere; word-break: break-word; }
+.book-table { width: 100%; border-collapse: collapse; font-size: 9.8px; margin: 4px 0; table-layout: fixed; max-width: 100%; }
 .book-table thead { display: table-header-group; }
 .book-table tfoot { display: table-footer-group; }
 .book-table tr { page-break-inside: avoid; break-inside: avoid; }
-.book-table th, .book-table td { overflow-wrap: anywhere; word-break: break-word; }
-.book-table th { background: #fef3c7; color: #1c1917; border: 1px solid #92400e; padding: 4px 5px; text-align: left; font-size: 10px; }
-.book-table td { border: 1px solid #a8a29e; padding: 3px 5px; vertical-align: top; }
-.book-table td.k { background: #f5f5f4; font-weight: 700; white-space: nowrap; }
-.book-table .row-active td { background: #fef9c3; font-weight: 700; }
-.book-days td { font-size: 9.5px; line-height: 1.35; }
-.book-note { font-size: 11.5px; line-height: 1.55; background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706; padding: 6px 9px; margin: 6px 0; }
-.book-month-head { font-size: 13px; font-weight: 900; color: #78350f; background: #fef3c7; border: 1px solid #92400e; padding: 4px 8px; margin-top: 12px; }
+.book-table tr:nth-child(even) td { background: #fdfaf3; }
+.book-table th, .book-table td { overflow-wrap: anywhere; word-break: break-word; line-height: 1.36; vertical-align: middle; max-width: 100%; }
+.book-table th { background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%); color: #78350f; border: 1px solid #b45309; padding: 4.5px 6px 6px; text-align: left; font-size: 9.2px; font-weight: 800; }
+.book-table td { border: 1px solid #cbd5e1; padding: 4px 6px 5.5px; color: #1c1917; }
+.book-table td.k { background: #fef9ec; font-weight: 700; color: #78350f; }
+.book-table .row-active td { background: #fef08a !important; font-weight: 800; color: #78350f; }
+.book-days th { font-size: 8px; padding: 3px 4px 4px; }
+.book-days td { font-size: 7.7px; line-height: 1.24; padding: 2.5px 4px 3.5px; }
+.book-note { font-size: 9.8px; line-height: 1.42; background: linear-gradient(90deg, #fffdf5 0%, #fef9e7 100%); border: 1px solid #fcd34d; border-left: 3.5px solid #d97706; padding: 5px 9px 6px; margin: 4px 0; border-radius: 5px; color: #292524; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
+.book-disclaimer { font-size: 8px; line-height: 1.36; padding: 5px 8px; margin-top: 6px; border-radius: 5px; background: #faf7f0; border: 1px solid #d6c7a1; color: #44403c; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; text-align: left; }
+.book-month-head { font-size: 11px; font-weight: 900; color: #fffbeb; background: linear-gradient(90deg, #0f766e 0%, #0d9488 60%, #b45309 100%); border: 1px solid #0f766e; border-radius: 5px; padding: 4px 9px 5px; margin-bottom: 4px; overflow-wrap: anywhere; }
+.k-pill-exc { display: inline-block; padding: 0.5px 4px 2.5px; border-radius: 4px; background: #ecfdf5; color: #047857; border: 1px solid #6ee7b7; font-weight: 800; }
+.k-pill-good { display: inline-block; padding: 0.5px 4px 2.5px; border-radius: 4px; background: #eff6ff; color: #0369a1; border: 1px solid #93c5fd; font-weight: 800; }
+.k-pill-avg { display: inline-block; padding: 0.5px 4px 2.5px; border-radius: 4px; background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; font-weight: 800; }
+.k-pill-caut { display: inline-block; padding: 0.5px 4px 2.5px; border-radius: 4px; background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; font-weight: 800; }
+.k-pill-avoid { display: inline-block; padding: 0.5px 4px 2.5px; border-radius: 4px; background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; font-weight: 800; }
 /* Chart gallery (pure SVG) — screen grid + print book layout */
-.book-charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 6px 0; page-break-inside: avoid; break-inside: avoid; }
-.book-chart-box { border: 1px solid #a8a29e; border-radius: 4px; padding: 6px 7px; background: #fffdf7; page-break-inside: avoid; break-inside: avoid; }
-.book-chart-title { font-size: 12px; font-weight: 900; color: #92400e; border-bottom: 1px dotted #d6d3d1; padding-bottom: 3px; margin-bottom: 2px; }
-.book-chart-sub { font-size: 9px; color: #57534e; margin-bottom: 3px; }
-/* Odia-style 4x4 CHOUKA kundali grid (12 houses + center) */
-.chouka-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); width: 100%; max-width: 560px; aspect-ratio: 1 / 1; margin: 10px auto; border: 2.5px solid #78350f; }
-.chouka-cell { border: 1px solid #a8a29e; padding: 4px 5px; display: flex; flex-direction: column; justify-content: flex-start; background: #fffdf7; }
-.chouka-meta { font-size: 9.5px; font-weight: 900; color: #92400e; border-bottom: 1px dotted #d6d3d1; margin-bottom: 2px; }
-.chouka-planets { font-size: 11px; font-weight: 700; color: #1c1917; line-height: 1.35; }
-.chouka-center { grid-row: 2 / span 2; grid-column: 2 / span 2; border: 1.5px solid #78350f; background: #fef3c7; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 8px; }
-@media print {
-  .vedic-book { page: kundaliBook; }
-  .book-cover { min-height: auto; }
+.book-charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 4px 0; }
+.kundali-orient-landscape .book-charts-grid { grid-template-columns: repeat(2, 1fr); gap: 8px 10px; }
+.book-chart-box { border: 1px solid #d97706; border-radius: 6px; padding: 7px 9px; background: #fffdf7; }
+.book-chart-title { font-size: 10.8px; font-weight: 800; color: #92400e; border-bottom: 1px dotted #d6d3d1; padding-bottom: 3px; margin-bottom: 3px; }
+.book-chart-sub { font-size: 8.5px; color: #57534e; margin-bottom: 3px; }
+.chouka-cell { border: 1px solid #d6d3d1; padding: 3.5px 5px; display: flex; flex-direction: column; justify-content: flex-start; gap: 1.5px; background: #fffdf7; overflow: hidden; min-height: 0; }
+.chouka-meta { font-size: 8px; font-weight: 800; color: #92400e; border-bottom: 1px dotted #d6d3d1; padding-bottom: 1.5px; margin-bottom: 1px; line-height: 1.24; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chouka-planets { font-size: 8.8px; font-weight: 700; color: #1c1917; line-height: 1.24; overflow-wrap: anywhere; }
+.chouka-center { grid-row: 2 / span 2; grid-column: 2 / span 2; border: 1.5px solid #b45309; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px 6px; }
+.kundali-scroll-viewport { overflow-x: hidden; width: 100%; max-width: 100%; -webkit-overflow-scrolling: touch; }
+.kundali-offscreen-capture .kundali-report-sheet { zoom: 1 !important; transform: none !important; }
+
+/* ===== 4 ROYAL ALL-INDIA KUNDALI A4 PDF COLOR THEMES ===== */
+/* Theme 2: Kashi Saffron & Haldi (काशी केसर व हल्दी) */
+.kundali-report-sheet[data-kundali-theme="kashi_saffron"] .kundali-page-border-frame {
+  border-color: #c2410c;
+  outline-color: #f59e0b;
+  background: linear-gradient(180deg, #fff7ed 0%, #ffffff 44%, #fffbeb 100%);
+}
+.kundali-report-sheet[data-kundali-theme="kashi_saffron"] .book-cover-inner {
+  border-color: #c2410c;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.5px #f59e0b;
+  background: linear-gradient(180deg, #ffedd5 0%, #ffffff 36%, #fff7ed 75%, #fef3c780 100%);
+}
+.kundali-report-sheet[data-kundali-theme="kashi_saffron"] .book-title { color: #9a3412; }
+.kundali-report-sheet[data-kundali-theme="kashi_saffron"] .book-chapter-head {
+  background: linear-gradient(90deg, #9a3412 0%, #ea580c 55%, #d97706 100%);
+  border-color: #fb923c;
+  border-bottom-color: #fbbf24;
+}
+.kundali-report-sheet[data-kundali-theme="kashi_saffron"] .book-subhead {
+  color: #9a3412;
+  border-left-color: #ea580c;
+  background: linear-gradient(90deg, #ffedd5 0%, transparent 100%);
+}
+.kundali-report-sheet[data-kundali-theme="kashi_saffron"] .book-table th {
+  background: linear-gradient(180deg, #ffedd5 0%, #fed7aa 100%);
+  color: #7c2d12;
+  border-color: #ea580c;
+}
+.kundali-report-sheet[data-kundali-theme="kashi_saffron"] .book-table td.k {
+  background: #fff7ed;
+  color: #9a3412;
 }
 
-/* ============ KUNDALI MILAN COMPACT 2-PAGE PRINT & PDF SHEET ============ */
+/* Theme 3: Royal Indigo & Gold (राजदरबार नीलम व स्वर्ण) */
+.kundali-report-sheet[data-kundali-theme="royal_indigo"] .kundali-page-border-frame {
+  border-color: #1e3a8a;
+  outline-color: #d97706;
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 44%, #eff6ff 100%);
+}
+.kundali-report-sheet[data-kundali-theme="royal_indigo"] .book-cover-inner {
+  border-color: #1e3a8a;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.5px #d97706;
+  background: linear-gradient(180deg, #eef2ff 0%, #ffffff 38%, #f8fafc 74%, #fef3c766 100%);
+}
+.kundali-report-sheet[data-kundali-theme="royal_indigo"] .book-title { color: #1e1b4b; }
+.kundali-report-sheet[data-kundali-theme="royal_indigo"] .book-chapter-head {
+  background: linear-gradient(90deg, #1e1b4b 0%, #1d4ed8 55%, #4338ca 100%);
+  border-color: #6366f1;
+  border-bottom-color: #fbbf24;
+}
+.kundali-report-sheet[data-kundali-theme="royal_indigo"] .book-subhead {
+  color: #1e3a8a;
+  border-left-color: #2563eb;
+  background: linear-gradient(90deg, #eef2ff 0%, transparent 100%);
+}
+.kundali-report-sheet[data-kundali-theme="royal_indigo"] .book-table th {
+  background: linear-gradient(180deg, #e0e7ff 0%, #c7d2fe 100%);
+  color: #1e1b4b;
+  border-color: #3730a3;
+}
+.kundali-report-sheet[data-kundali-theme="royal_indigo"] .book-table td.k {
+  background: #eef2ff;
+  color: #1e3a8a;
+}
+
+/* Theme 4: Ivory Maroon Luxury / Ink-Saver (शाही आइवरी व मैरून) */
+.kundali-report-sheet[data-kundali-theme="ivory_maroon"] .kundali-page-border-frame {
+  border-color: #7f1d1d;
+  outline-color: #a16207;
+  background: #ffffff;
+}
+.kundali-report-sheet[data-kundali-theme="ivory_maroon"] .book-cover-inner {
+  border-color: #7f1d1d;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px #a16207;
+  background: #fffdf9;
+}
+.kundali-report-sheet[data-kundali-theme="ivory_maroon"] .book-title { color: #450a0a; }
+.kundali-report-sheet[data-kundali-theme="ivory_maroon"] .book-chapter-head {
+  background: linear-gradient(90deg, #450a0a 0%, #7f1d1d 58%, #991b1b 100%);
+  border-color: #991b1b;
+  border-bottom-color: #ca8a04;
+}
+.kundali-report-sheet[data-kundali-theme="ivory_maroon"] .book-subhead {
+  color: #450a0a;
+  border-left-color: #7f1d1d;
+  background: #fafaf9;
+}
+.kundali-report-sheet[data-kundali-theme="ivory_maroon"] .book-table th {
+  background: #f5f5f4;
+  color: #450a0a;
+  border-color: #78716c;
+}
+.kundali-report-sheet[data-kundali-theme="ivory_maroon"] .book-table td.k {
+  background: #fafaf9;
+  color: #450a0a;
+}
+@media print {
+  .kundali-scroll-viewport { overflow: visible !important; }
+  .kundali-report-sheet { page: kundaliPortrait; background: #ffffff !important; width: 100% !important; margin: 0 !important; padding: 0 !important; zoom: 1 !important; transform: none !important; }
+  .kundali-report-sheet.kundali-orient-landscape-root { page: kundaliLandscape; }
+  .kundali-sheet-page {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 284mm !important;
+    min-height: 284mm !important;
+    max-height: 284mm !important;
+    margin: 0 !important;
+    padding: 2mm 3mm !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+  .kundali-sheet-page.kundali-orient-landscape {
+    height: 196mm !important;
+    min-height: 196mm !important;
+    max-height: 196mm !important;
+  }
+  .kundali-sheet-page:not(:last-child) {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+  .kundali-sheet-page:last-child {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+}
+
+/* ============ KUNDALI MILAN 3-PAGE A4 GRANTHA PRINT & PDF SHEET ============ */
 .milan-report-sheet {
-  font-family: 'Noto Serif Oriya', 'Noto Sans Oriya', 'Nirmala UI', sans-serif;
+  font-family: 'Outfit', 'Noto Sans Oriya', 'Noto Sans Devanagari', 'Nirmala UI', sans-serif;
   width: 100%;
   max-width: 210mm;
   margin: 0 auto;
   background: #ffffff;
   color: #1c1917;
-  line-height: 1.35;
+  line-height: 1.32;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
 }
 
 .milan-report-sheet,
@@ -291,6 +596,14 @@ select optgroup {
   content-visibility: visible !important;
   contain-intrinsic-size: none !important;
   box-sizing: border-box;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.milan-report-sheet .truncate {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
 }
 
 .milan-sheet-page {
@@ -300,7 +613,7 @@ select optgroup {
   max-width: 794px;
   height: 1123px;
   min-height: 1123px;
-  padding: 18px 20px;
+  padding: 16px 18px;
   background: #ffffff;
   color: #1c1917;
   position: relative;
@@ -310,38 +623,192 @@ select optgroup {
   overflow: hidden;
 }
 
-.milan-sheet-page-1 {
+.milan-sheet-page:not(:last-child) {
   page-break-after: always !important;
   break-after: page !important;
 }
 
-.milan-sheet-page-2 {
+.milan-sheet-page:last-child {
   page-break-after: avoid !important;
   break-after: avoid !important;
 }
 
 .milan-page-border-frame {
-  border: 2px solid #b45309;
-  outline: 1px solid #d97706;
+  position: relative;
+  border: 2.2px solid #991b1b;
+  outline: 1.2px solid #d97706;
   outline-offset: -5px;
   border-radius: 8px;
-  padding: 14px 16px 12px;
+  padding: 13px 15px 10px;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: #ffffff;
+  background: linear-gradient(180deg, #fffdf9 0%, #ffffff 35%, #fffdf7 100%);
   box-sizing: border-box;
+  overflow: hidden;
+}
+
+.milan-page-content-fit {
+  transform-origin: top left;
+}
+
+.milan-preview-mode .milan-sheet-page {
+  margin: 0 auto 20px;
+  border-radius: 10px;
+  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.55);
+}
+
+.milan-preview-mode .milan-sheet-page:last-child {
+  margin-bottom: 0;
+}
+
+/* ===== 4 ROYAL ALL-INDIA MILAN A4 PDF COLOR THEMES ===== */
+/* Theme 2: Rose-Gold Prem (प्रेम विवाह गुलाब-स्वर्ण) */
+.milan-report-sheet[data-milan-theme="rose_prem"] .milan-page-border-frame {
+  border-color: #9f1239;
+  outline-color: #f43f5e;
+  background: linear-gradient(180deg, #fff1f2 0%, #ffffff 38%, #fdf2f8 100%);
+}
+.milan-report-sheet[data-milan-theme="rose_prem"] .milan-header-box {
+  background: linear-gradient(135deg, #881337 0%, #be123c 48%, #d97706 100%) !important;
+  border-color: #fb7185 !important;
+}
+.milan-report-sheet[data-milan-theme="rose_prem"] .milan-sec-head-royal {
+  background: linear-gradient(90deg, #881337 0%, #be185d 60%, #db2777 100%) !important;
+  border-bottom-color: #f472b6 !important;
+}
+.milan-report-sheet[data-milan-theme="rose_prem"] .milan-running-banner {
+  background: linear-gradient(90deg, #881337 0%, #be185d 55%, #d97706 100%) !important;
+}
+
+/* Theme 3: Kashi Saffron & Haldi (काशी केसर व हल्दी) */
+.milan-report-sheet[data-milan-theme="kashi_saffron"] .milan-page-border-frame {
+  border-color: #c2410c;
+  outline-color: #f59e0b;
+  background: linear-gradient(180deg, #fff7ed 0%, #ffffff 38%, #fffbeb 100%);
+}
+.milan-report-sheet[data-milan-theme="kashi_saffron"] .milan-header-box {
+  background: linear-gradient(135deg, #9a3412 0%, #ea580c 48%, #d97706 100%) !important;
+  border-color: #fbbf24 !important;
+}
+.milan-report-sheet[data-milan-theme="kashi_saffron"] .milan-sec-head-royal {
+  background: linear-gradient(90deg, #9a3412 0%, #ea580c 60%, #d97706 100%) !important;
+  border-bottom-color: #fbbf24 !important;
+}
+.milan-report-sheet[data-milan-theme="kashi_saffron"] .milan-running-banner {
+  background: linear-gradient(90deg, #9a3412 0%, #ea580c 55%, #d97706 100%) !important;
+}
+
+/* Theme 4: Royal Indigo & Swarna (राजदरबार नीलम व स्वर्ण) */
+.milan-report-sheet[data-milan-theme="royal_indigo"] .milan-page-border-frame {
+  border-color: #1e3a8a;
+  outline-color: #d97706;
+  background: linear-gradient(180deg, #eef2ff 0%, #ffffff 38%, #f8fafc 100%);
+}
+.milan-report-sheet[data-milan-theme="royal_indigo"] .milan-header-box {
+  background: linear-gradient(135deg, #1e1b4b 0%, #1d4ed8 52%, #4338ca 100%) !important;
+  border-color: #fbbf24 !important;
+}
+.milan-report-sheet[data-milan-theme="royal_indigo"] .milan-sec-head-royal {
+  background: linear-gradient(90deg, #1e1b4b 0%, #1e40af 60%, #4338ca 100%) !important;
+  border-bottom-color: #fbbf24 !important;
+}
+.milan-report-sheet[data-milan-theme="royal_indigo"] .milan-running-banner {
+  background: linear-gradient(90deg, #1e1b4b 0%, #1e40af 55%, #4338ca 100%) !important;
+}
+
+@media screen {
+  .milan-page-screen-hidden {
+    display: none !important;
+  }
+}
+
+.milan-dual-chakra-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+
+.milan-chakra-box {
+  border: 1px solid #d97706;
+  border-radius: 6px;
+  background: #fffdf7;
+  padding: 4px 6px;
+}
+
+.milan-synastry-row {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  margin: 3px 0 6px;
+  align-items: stretch;
+}
+
+.milan-synastry-mandala-box {
+  width: 230px;
+  flex: 0 0 230px;
+  border: 1px solid #d97706;
+  border-radius: 6px;
+  background: #fffbeb;
+  padding: 5px 8px 9px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.milan-yoga-checks-box {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.milan-yoga-item {
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  border-radius: 5px;
+  padding: 6px 9px 9px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 5px;
+  line-height: 1.4;
+}
+
+.milan-planet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 3px 0 6px;
+}
+
+.milan-planet-col {
+  min-width: 0;
+  border: 1px solid #d97706;
+  border-radius: 5px;
+  background: #fffbeb;
+  padding: 4px;
+}
+
+.milan-planet-col .milan-table th,
+.milan-planet-col .milan-table td {
+  padding: 2px 4px 6px 4px;
+  line-height: 1.36;
+  font-size: 8.6px;
 }
 
 .milan-header-box {
   border: 1.5px solid #d97706;
   background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
-  padding: 10px 14px;
+  padding: 6px 14px 11px;
   border-radius: 6px;
   text-align: center;
-  margin-bottom: 8px;
+  margin-bottom: 7px;
+  line-height: 1.42;
   box-shadow: 0 1px 3px rgba(180, 83, 9, 0.08);
 }
 
@@ -357,34 +824,63 @@ select optgroup {
   min-width: 0 !important;
   border: 1px solid #d97706;
   background: #fffbeb;
-  padding: 6px 8px;
+  padding: 4px 8px 9px;
   border-radius: 6px;
   text-align: center;
+  line-height: 1.4;
 }
 
 .milan-sec-head {
-  font-size: 13px;
+  font-size: 10.6px;
   font-weight: 900;
   color: #78350f;
   border-bottom: 1.8px solid #b45309;
-  padding-bottom: 2.5px;
-  margin: 7px 0 4px;
+  padding: 3px 9px 6px 9px;
+  margin: 6px 0 4px;
+  line-height: 1.38;
+  border-radius: 5px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.milan-sec-head-royal {
+  background: linear-gradient(90deg, #7c1d18 0%, #9a2a16 65%, #b45309 100%);
+  color: #fffbeb !important;
+  border-bottom: 2px solid #f59e0b;
+}
+
+.milan-sec-head-indigo {
+  background: linear-gradient(90deg, #312e81 0%, #4338ca 65%, #6366f1 100%);
+  color: #eef2ff !important;
+  border-bottom: 2px solid #818cf8;
+}
+
+.milan-sec-head-teal {
+  background: linear-gradient(90deg, #115e59 0%, #0f766e 65%, #0d9488 100%);
+  color: #f0fdfa !important;
+  border-bottom: 2px solid #2dd4bf;
 }
 
 .milan-sec-sub {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   color: #78716c;
+}
+
+.milan-sec-sub-light {
+  font-size: 8.6px;
+  font-weight: 700;
+  color: #fde68a !important;
+  opacity: 0.96;
 }
 
 .milan-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
-  margin: 3px 0 6px;
+  font-size: 10px;
+  margin: 2px 0 4px;
   table-layout: fixed;
 }
 
@@ -392,18 +888,23 @@ select optgroup {
   background: #fef3c7;
   color: #78350f;
   border: 1.2px solid #b45309;
-  padding: 4px 6px;
+  padding: 2.5px 6px 7px 6px;
   font-weight: 800;
   text-align: left;
-  font-size: 10px;
+  font-size: 9.5px;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .milan-table td {
   border: 1px solid #cbd5e1;
-  padding: 3.5px 6px;
+  padding: 3px 6px 7px 6px;
   vertical-align: middle;
   color: #1e293b;
-  line-height: 1.35;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .milan-table tr:nth-child(even) td {
@@ -416,33 +917,43 @@ select optgroup {
 }
 
 .milan-note-box {
-  font-size: 10px;
-  line-height: 1.4;
+  font-size: 9.6px;
+  line-height: 1.44;
   background: #fffbeb;
   border: 1px solid #fcd34d;
   border-left: 3.5px solid #d97706;
-  padding: 4px 8px;
-  margin: 3px 0 5px;
+  padding: 4px 9px 8px 9px;
+  margin: 4px 0 5px;
   border-radius: 4px;
   color: #451a03;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .blessing-box {
   border: 1.2px dashed #b45309;
   background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 60%, #fffbeb 100%);
-  padding: 5px 10px;
+  padding: 5px 10px 9px 10px;
   border-radius: 6px;
   text-align: center;
-  margin: 4px 0 3px;
+  margin: 4px 0 2px;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .status-badge {
   display: inline-block;
-  padding: 2px 7px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 1px 7px 5px 7px;
+  line-height: 1.32;
   border-radius: 4px;
   font-weight: 800;
-  font-size: 10px;
+  font-size: 9px;
   text-align: center;
+  vertical-align: middle;
 }
 
 .badge-auspicious {
@@ -474,8 +985,9 @@ select optgroup {
   font-size: 9px;
   font-weight: bold;
   color: #78350f;
-  padding-top: 6px;
-  padding-bottom: 6px;
+  padding-top: 5px;
+  padding-bottom: 8px;
+  line-height: 1.4;
   border-top: 1.5px solid #d97706;
   margin-top: 6px;
   margin-bottom: 2px;
@@ -498,47 +1010,89 @@ select optgroup {
 .milan-chart-card {
   flex: 1 1 0 !important;
   min-width: 0 !important;
-  border: 1px solid #d97706;
+  border: 1.2px solid #d97706;
   border-radius: 6px;
-  padding: 3px 6px !important;
-  background: #fffbeb;
+  padding: 5px 8px 8px 8px !important;
+  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%);
   box-sizing: border-box;
 }
 
 .milan-chart-card svg {
-  max-height: 108px !important;
+  max-height: 112px !important;
+}
+
+.milan-synastry-mandala-box svg {
+  max-height: 158px !important;
+}
+
+.milan-sheet-page-2 .milan-table td,
+.milan-sheet-page-2 .milan-table th,
+.milan-sheet-page-4 .milan-table td,
+.milan-sheet-page-4 .milan-table th {
+  padding: 2.5px 6px 5.5px 6px;
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+.milan-yoga-item,
+.milan-score-card,
+.milan-running-banner {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* ============ MOBILE SMOOTHNESS & PREVIEW PERFORMANCE (screen only) ============ */
-/* Skip rendering offscreen chapters in the on-screen preview — keeps the 18-chapter + 365-day Grantha silky on phones. Never applied to print. */
-@media screen {
-  .book-chapter { content-visibility: auto; contain-intrinsic-size: auto 900px; }
-}
 /* Comfortable, precise taps — no 300ms delay, no gray flash */
 button, a, select, [role="button"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 /* Modal scroll: stop iOS rubber-band glitching through the backdrop */
 .odia-print-inner-scroll { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-/* Phone: tighter book metrics so tables get maximum width — nothing overlaps */
-@media screen and (max-width: 640px) {
-  .vedic-book { font-size: 95%; }
-  .book-cover-inner { padding: 18px 14px; }
-  .book-table { font-size: 9.5px; }
-  .book-table th { font-size: 8.5px; padding: 3px; }
-  .book-table td { padding: 2px 3px; }
-  .book-days td { font-size: 8.5px; }
-  .chouka-planets { font-size: 9.5px; }
-  .chouka-meta { font-size: 8px; }
-  .book-toc { font-size: 11.5px; line-height: 1.8; padding-left: 18px; }
+@media screen and (max-width: 860px) {
+  .kundali-scroll-viewport .kundali-report-sheet { zoom: 0.44; }
+  .kundali-scroll-viewport .kundali-report-sheet.kundali-orient-landscape-root { zoom: 0.31; }
 }
 
-/* Authentic Odia Wall Calendar Print Layout - Bulletproof 1-Page Guarantee */
+/* Authentic Odia Wall Calendar Print Layout - Responsive Horizontal & Vertical 1-Page Guarantee */
+@page odiaWallAuto { size: auto; margin: 4mm; }
+@page odiaWallLandscape { size: A4 landscape; margin: 4mm; }
+@page odiaWallPortrait { size: A4 portrait; margin: 4.5mm 4mm; }
+@page milanGrantha { size: A4 portrait; margin: 4mm; }
+
 /* Kundali Full-Report Print: clean white sheet, all 365-day rows flow across pages */
 .kundali-print-sheet table { border-collapse: collapse; }
 .kundali-print-sheet th, .kundali-print-sheet td { vertical-align: top; }
+
+/* Odia Wall Calendar Screen & Print Adaptive Grids */
+.odia-print-sheet .odia-print-astro-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.odia-print-sheet .odia-print-bottom-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1.15fr 0.7fr;
+  gap: 6px;
+}
+.odia-print-sheet.odia-orient-portrait .odia-print-astro-grid,
+.odia-print-sheet.odia-screen-preview-portrait .odia-print-astro-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.odia-print-sheet.odia-orient-portrait .odia-print-bottom-grid,
+.odia-print-sheet.odia-screen-preview-portrait .odia-print-bottom-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.odia-print-sheet.odia-orient-portrait .odia-print-shastric-box,
+.odia-print-sheet.odia-screen-preview-portrait .odia-print-shastric-box {
+  grid-column: span 2 / span 2;
+  border-top: 1px solid #cbd5e1;
+  padding-top: 4px;
+}
+
 @media print {
   @page {
-    size: A4 portrait;
-    margin: 3mm 4mm;
+    size: auto;
+    margin: 4mm;
   }
 
   html, body {
@@ -563,7 +1117,7 @@ button, a, select, [role="button"] { -webkit-tap-highlight-color: transparent; t
     overflow: hidden !important;
   }
 
-  /* Reset root app tree & main container so there is zero dark background bleed */
+  /* Reset root app tree & main container so there is zero dark background bleed or width clamp */
   #root,
   .min-h-screen,
   main {
@@ -573,6 +1127,7 @@ button, a, select, [role="button"] { -webkit-tap-highlight-color: transparent; t
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
+    max-width: none !important;
     min-height: auto !important;
     height: auto !important;
     border: none !important;
@@ -610,6 +1165,17 @@ button, a, select, [role="button"] { -webkit-tap-highlight-color: transparent; t
     z-index: auto !important;
   }
 
+  .odia-print-scroll-stage {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
   .odia-print-viewport-wrapper {
     background: transparent !important;
     background-color: transparent !important;
@@ -634,34 +1200,223 @@ button, a, select, [role="button"] { -webkit-tap-highlight-color: transparent; t
     position: static !important;
     overflow: visible !important;
     width: 100% !important;
+    max-width: none !important;
   }
 
-  /* The printable sheet takes up the full page cleanly */
-  .odia-print-sheet,
-  .milan-print-sheet {
+  .odia-preview-scale-box {
+    transform: none !important;
+    zoom: 1 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  /* Named page routing & full-sheet print fit */
+  .odia-print-sheet.odia-orient-auto { page: odiaWallAuto; }
+  .odia-print-sheet.odia-orient-landscape { page: odiaWallLandscape; }
+  .odia-print-sheet.odia-orient-portrait { page: odiaWallPortrait; }
+
+  .odia-print-sheet {
     display: block !important;
     position: static !important;
     width: 100% !important;
-    max-width: 100% !important;
+    max-width: none !important;
     background: #ffffff !important;
     background-color: #ffffff !important;
     color: #000000 !important;
-    margin: 0 auto !important;
+    margin: 0 !important;
     padding: 0 !important;
     box-shadow: none !important;
     border: none !important;
+    transform: none !important;
     overflow: visible !important;
     page-break-after: avoid !important;
     page-break-inside: avoid !important;
     break-after: avoid !important;
     break-inside: avoid !important;
   }
+  .odia-print-sheet.odia-year-page-break {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  /* Strip interactive chrome & offscreen html2canvas staging wrappers on native browser print */
+  #milan-offscreen-print-wrapper,
+  #kundali-offscreen-print-wrapper {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .milan-print-sheet,
+  .milan-print-sheet .milan-report-sheet,
+  .milan-print-sheet .vedic-book,
+  .milan-report-sheet.vedic-book {
+    page: milanGrantha !important;
+  }
+
+  .milan-print-sheet {
+    page: milanGrantha !important;
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    transform: none !important;
+    overflow: visible !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+  }
+
+  .milan-print-sheet .milan-sheet-page {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 284mm !important;
+    min-height: 284mm !important;
+    max-height: 284mm !important;
+    padding: 2mm 3mm !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .milan-print-sheet .milan-sheet-page:not(:last-child) {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .milan-print-sheet .milan-sheet-page:last-child {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
 
   .odia-print-sheet *,
-  .milan-print-sheet * {
+  .milan-print-sheet *,
+  .kundali-report-sheet * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     box-sizing: border-box !important;
+  }
+
+  /* Override hardcoded small Tailwind print:h-[42px]/[50px] & truncate so NO day cell text clips on print */
+  .odia-print-sheet .odia-cal-cell {
+    height: auto !important;
+    overflow: visible !important;
+    padding: 2.5px 3.5px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .odia-print-sheet.odia-rows-5 .odia-cal-cell {
+    min-height: 21.5mm !important;
+  }
+  .odia-print-sheet.odia-rows-6 .odia-cal-cell {
+    min-height: 17.8mm !important;
+  }
+
+  .odia-print-sheet .odia-cal-cell * {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+  }
+
+  /* Auto-adapt Portrait (Vertical) vs Landscape (Horizontal) during print */
+  @media (orientation: portrait) {
+    .odia-print-sheet .odia-print-astro-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 4px !important;
+    }
+    .odia-print-sheet .odia-print-bottom-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 5px !important;
+    }
+    .odia-print-sheet .odia-print-shastric-box {
+      grid-column: span 2 / span 2 !important;
+      border-right: none !important;
+      border-top: 1px solid #cbd5e1 !important;
+      padding-top: 3px !important;
+      padding-right: 0 !important;
+    }
+    .odia-print-sheet.odia-rows-5 .odia-cal-cell {
+      min-height: 30mm !important;
+    }
+    .odia-print-sheet.odia-rows-6 .odia-cal-cell {
+      min-height: 24.5mm !important;
+    }
+  }
+
+  @media (orientation: landscape) {
+    .odia-print-sheet .odia-print-astro-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      gap: 4px !important;
+    }
+    .odia-print-sheet .odia-print-bottom-grid {
+      grid-template-columns: 1.15fr 1.15fr 0.7fr !important;
+      gap: 5px !important;
+    }
+    .odia-print-sheet .odia-print-shastric-box {
+      grid-column: auto !important;
+      border-top: none !important;
+      padding-top: 0 !important;
+    }
+    .odia-print-sheet.odia-rows-5 .odia-cal-cell {
+      min-height: 21.5mm !important;
+    }
+    .odia-print-sheet.odia-rows-6 .odia-cal-cell {
+      min-height: 17.8mm !important;
+    }
+  }
+
+  /* Explicit Studio orientation override if user forced Portrait on a Landscape monitor or vice-versa */
+  .odia-print-sheet.odia-orient-portrait .odia-print-astro-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .odia-print-sheet.odia-orient-portrait .odia-print-bottom-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .odia-print-sheet.odia-orient-portrait .odia-print-shastric-box {
+    grid-column: span 2 / span 2 !important;
+    border-top: 1px solid #cbd5e1 !important;
+    padding-top: 3px !important;
+  }
+  .odia-print-sheet.odia-orient-portrait.odia-rows-5 .odia-cal-cell {
+    min-height: 30mm !important;
+  }
+  .odia-print-sheet.odia-orient-portrait.odia-rows-6 .odia-cal-cell {
+    min-height: 24.5mm !important;
+  }
+
+  .odia-print-sheet.odia-orient-landscape .odia-print-astro-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+  .odia-print-sheet.odia-orient-landscape .odia-print-bottom-grid {
+    grid-template-columns: 1.15fr 1.15fr 0.7fr !important;
+  }
+  .odia-print-sheet.odia-orient-landscape .odia-print-shastric-box {
+    grid-column: auto !important;
+    border-top: none !important;
+    padding-top: 0 !important;
+  }
+  .odia-print-sheet.odia-orient-landscape.odia-rows-5 .odia-cal-cell {
+    min-height: 21.5mm !important;
+  }
+  .odia-print-sheet.odia-orient-landscape.odia-rows-6 .odia-cal-cell {
+    min-height: 17.8mm !important;
+  }
+
+  .odia-print-sheet.bw-mode {
+    filter: grayscale(100%) contrast(112%);
   }
 
   .print-avoid-break {
@@ -690,4 +1445,27 @@ button, a, select, [role="button"] { -webkit-tap-highlight-color: transparent; t
   background-clip: text;
   color: transparent;
   animation: djShine 5.5s linear infinite;
+}
+
+/* ── Indic (Odia & Devanagari) Glyph Protection against Vertical Clipping ──
+   Odia stacked conjuncts (e.g. ର୍ତ୍ତି in କାର୍ତ୍ତିକ, କ୍ଳ in ଶୁକ୍ଳ, ଦ୍ୱି in ଦ୍ୱିତୀୟା, ଞ୍ଜି in ପାଞ୍ଜି, ମ୍ବ in ନଭେମ୍ବର)
+   and Odia numerals (୬, ୯) extend above Latin cap-height and below the Latin baseline.
+   Chromium clips background-clip:text and overflow:hidden (truncate / select) to the box bounds. */
+.bg-clip-text,
+.dj-shine {
+  line-height: 1.5 !important;
+  padding-top: 0.1em;
+  padding-bottom: 0.18em;
+}
+
+.truncate {
+  line-height: 1.45;
+  padding-top: 0.05em;
+  padding-bottom: 0.1em;
+}
+
+select {
+  line-height: 1.5;
+  padding-top: 0.15rem;
+  padding-bottom: 0.2rem;
 }

@@ -38,6 +38,27 @@ import { SafeErrorBoundary } from '../common/SafeErrorBoundary';
 
 export const CosmicEncyclopedia: React.FC = () => {
   const { language, formatNumber } = useI18n();
+  const tr = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
+  const cleanField = (value: string) => {
+    if (language === 'or') return value;
+    const odiaDigitsNormalized = value.replace(/[୦-୯]/g, (d) => String(d.charCodeAt(0) - 0x0b66));
+    const noOdiaParens = odiaDigitsNormalized.replace(/\([^)]*[\u0B00-\u0B7F][^)]*\)/g, '');
+    if (!/[\u0B00-\u0B7F]/.test(noOdiaParens)) {
+      return noOdiaParens.replace(/\s{2,}/g, ' ').trim();
+    }
+    const latinMatches = Array.from(noOdiaParens.matchAll(/\(([^()]*[A-Za-z0-9][^()]*)\)/g))
+      .map((m) => m[1].trim())
+      .filter((s) => !/[\u0B00-\u0B7F]/.test(s));
+    if (latinMatches.length > 0) return latinMatches.join(' • ');
+    return (
+      noOdiaParens
+        .replace(/[\u0B00-\u0B7F]+/g, '')
+        .replace(/[()]/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim() || '—'
+    );
+  };
   const [activeSection, setActiveSection] = useState<'bigbang' | 'solarsystem' | 'missions' | 'astrophysics'>('missions');
   const [selectedPlanetKey, setSelectedPlanetKey] = useState<string>('Guru');
 
@@ -140,13 +161,15 @@ export const CosmicEncyclopedia: React.FC = () => {
           <div className="flex items-center gap-2">
             <Atom className="w-6 h-6 text-cosmic-saffron animate-spin-slow" />
             <h2 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-cosmic-gold via-yellow-200 to-amber-400 bg-clip-text text-transparent font-serif">
-              {language === 'or' ? 'ବ୍ରହ୍ମାଣ୍ଡ ବିଜ୍ଞାନ ଓ ବୈଦିକ ସୃଷ୍ଟି ଜ୍ଞାନକୋଷ' : 'Cosmic Science & Vedic Universe Encyclopedia'}
+              {tr('ବ୍ରହ୍ମାଣ୍ଡ ବିଜ୍ଞାନ ଓ ବୈଦିକ ସୃଷ୍ଟି ଜ୍ଞାନକୋଷ', 'ब्रह्माण्ड विज्ञान एवं वैदिक सृष्टि ज्ञानकोश', 'Cosmic Science & Vedic Universe Encyclopedia')}
             </h2>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            {language === 'or'
-              ? 'ଗୁଗୁଲ୍ ସୋଲାର୍ ସିଷ୍ଟମ୍, ବିଗ୍ ବ୍ୟାଙ୍ଗ୍ ଥିଓରୀ, ଋଗ୍‌ବେଦ ନାସଦୀୟ ସୂକ୍ତ ଏବଂ ଇସ୍ରୋ/ନାସା ମହାକାଶ ଗବେଷଣା'
-              : 'NASA Astrophysics, Big Bang Theory, Rigvedic Hiranyagarbha Cosmology, & ISRO Space Exploration'}
+            {tr(
+              'NASA ମହାକାଶ ପଦାର୍ଥ ବିଜ୍ଞାନ, ବିଗ୍ ବ୍ୟାଙ୍ଗ୍ ଥିଓରୀ, ଋଗ୍‌ବେଦ ହିରଣ୍ୟଗର୍ଭ ଏବଂ ISRO/NASA ମହାକାଶ ଗବେଷଣା',
+              'NASA खगोल भौतिकी, बिग बैंग सिद्धांत, ऋग्वेद हिरण्यगर्भ एवं ISRO/NASA अंतरिक्ष अन्वेषण',
+              'NASA Astrophysics, Big Bang Theory, Rigvedic Hiranyagarbha Cosmology, & ISRO Space Exploration'
+            )}
           </p>
         </div>
 
@@ -162,7 +185,7 @@ export const CosmicEncyclopedia: React.FC = () => {
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>{language === 'or' ? '💥 ବିଗ୍ ବ୍ୟାଙ୍ଗ୍ ଓ ବ୍ରହ୍ମାଣ୍ଡ' : '💥 Big Bang Theory'}</span>
+            <span>{tr('💥 ବିଗ୍ ବ୍ୟାଙ୍ଗ୍ ଓ ବ୍ରହ୍ମାଣ୍ଡ', '💥 बिग बैंग और ब्रह्माण्ड', '💥 Big Bang Theory')}</span>
           </button>
 
           <button
@@ -175,7 +198,7 @@ export const CosmicEncyclopedia: React.FC = () => {
             }`}
           >
             <Globe2 className="w-3.5 h-3.5" />
-            <span>{language === 'or' ? '🪐 ଗ୍ରହମଣ୍ଡଳ ବିଜ୍ଞାନ' : '🪐 Solar Planets'}</span>
+            <span>{tr('🪐 ଗ୍ରହମଣ୍ଡଳ ବିଜ୍ଞାନ', '🪐 सौर मंडल विज्ञान', '🪐 Solar Planets')}</span>
           </button>
 
           <button
@@ -188,7 +211,7 @@ export const CosmicEncyclopedia: React.FC = () => {
             }`}
           >
             <Rocket className="w-3.5 h-3.5" />
-            <span>{language === 'or' ? '🚀 ISRO / NASA ମିଶନ୍' : '🚀 Space Missions'}</span>
+            <span>{tr('🚀 ISRO / NASA ମିଶନ୍', '🚀 ISRO / NASA मिशन', '🚀 Space Missions')}</span>
           </button>
 
           <button
@@ -201,7 +224,7 @@ export const CosmicEncyclopedia: React.FC = () => {
             }`}
           >
             <Microscope className="w-3.5 h-3.5" />
-            <span>{language === 'or' ? '🔬 ମହାକାଶ ପଦାର୍ଥ ବିଜ୍ଞାନ ଲାବୋରେଟୋରୀ' : '🔬 Astrophysics Lab'}</span>
+            <span>{tr('🔬 ମହାକାଶ ପଦାର୍ଥ ବିଜ୍ଞାନ ଲାବୋରେଟୋରୀ', '🔬 खगोल भौतिकी प्रयोगशाला', '🔬 Astrophysics Lab')}</span>
           </button>
         </div>
       </div>
@@ -210,7 +233,7 @@ export const CosmicEncyclopedia: React.FC = () => {
       {activeSection === 'bigbang' && (
         <div className="space-y-6 animate-in fade-in duration-300">
           {/* Live Interactive Big Bang Simulator */}
-          <SafeErrorBoundary fallbackTitle={language === 'or' ? 'ବିଗ୍ ବ୍ୟାଙ୍ଗ୍ ସିମୁଲେଟର' : language === 'hi' ? 'बिग बैंग सिम्युलेटर' : 'Big Bang Simulator'}>
+          <SafeErrorBoundary fallbackTitle={tr('ବିଗ୍ ବ୍ୟାଙ୍ଗ୍ ସିମୁଲେଟର', 'बिग बैंग सिम्युलेटर', 'Big Bang Simulator')}>
             <LiveBigBangSimulator />
           </SafeErrorBoundary>
 
@@ -219,33 +242,39 @@ export const CosmicEncyclopedia: React.FC = () => {
             <div className="space-y-3">
               <span className="text-[11px] font-bold text-amber-400 uppercase tracking-widest flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-cosmic-saffron" />
-                ଆଧୁନିକ ମହାକାଶ ପଦାର୍ଥ ବିଜ୍ଞାନ (Modern Astrophysics)
+                {tr('ଆଧୁନିକ ମହାକାଶ ପଦାର୍ଥ ବିଜ୍ଞାନ (Modern Astrophysics)', 'आधुनिक खगोल भौतिकी (Modern Astrophysics)', 'Modern Astrophysics')}
               </span>
               <h3 className="text-lg font-bold text-white font-serif">
-                {language === 'or' ? '୧୩.୮ ବିଲିୟନ ବର୍ଷ ପୂର୍ବେ: ମହା ବିସ୍ଫୋରଣ (The Big Bang)' : '13.8 Billion Years Ago: The Big Bang'}
+                {tr('୧୩.୮ ବିଲିୟନ ବର୍ଷ ପୂର୍ବେ: ମହା ବିସ୍ଫୋରଣ (The Big Bang)', '13.8 अरब वर्ष पूर्व: महाविस्फोट (The Big Bang)', '13.8 Billion Years Ago: The Big Bang')}
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                {language === 'or'
-                  ? 'ଆଧୁନିକ ପଦାର୍ଥ ବିଜ୍ଞାନ ଅନୁସାରେ, ସମୟ ଏବଂ ସ୍ଥାନ (Space-Time) ର ଆରମ୍ଭ ଏକ ଅସୀମ ଘନତ୍ୱ ଓ ଶକ୍ତି ବିଶିଷ୍ଟ ବିନ୍ଦୁ (Singularity) ରୁ ହୋଇଥିଲା। ୧୦⁻³² ସେକେଣ୍ଡରେ ପ୍ରଚଣ୍ଡ କସ୍ମିକ୍ ଇନଫ୍ଲେସନ୍ (Cosmic Inflation) ହୋଇ ବ୍ରହ୍ମାଣ୍ଡ ସୃଷ୍ଟି ହେଲା। ପରେ ହାଇଡ୍ରୋଜେନ୍ ଓ ହିଲିୟମ୍ ମିଶି ପ୍ରଥମ ତାରକା, ଗାଲାକ୍ସି ଏବଂ ୪.୬ ବିଲିୟନ ବର୍ଷ ପୂର୍ବେ ଆମ ସୌରମଣ୍ଡଳ ଗଠନ କଲେ।'
-                  : 'According to modern astrophysics, the universe emerged 13.8 billion years ago from an infinitely dense singularity. Rapid cosmic inflation forged fundamental particles, leading to stars, galaxies, and the formation of our solar system 4.6 billion years ago.'}
+                {tr(
+                  'ଆଧୁନିକ ପଦାର୍ଥ ବିଜ୍ଞାନ ଅନୁସାରେ, ସମୟ ଏବଂ ସ୍ଥାନ (Space-Time) ର ଆରମ୍ଭ ଏକ ଅସୀମ ଘନତ୍ୱ ଓ ଶକ୍ତି ବିଶିଷ୍ଟ ବିନ୍ଦୁ (Singularity) ରୁ ହୋଇଥିଲା। ୧୦⁻³² ସେକେଣ୍ଡରେ ପ୍ରଚଣ୍ଡ କସ୍ମିକ୍ ଇନଫ୍ଲେସନ୍ (Cosmic Inflation) ହୋଇ ବ୍ରହ୍ମାଣ୍ଡ ସୃଷ୍ଟି ହେଲା। ପରେ ହାଇଡ୍ରୋଜେନ୍ ଓ ହିଲିୟମ୍ ମିଶି ପ୍ରଥମ ତାରକା, ଗାଲାକ୍ସି ଏବଂ ୪.୬ ବିଲିୟନ ବର୍ଷ ପୂର୍ବେ ଆମ ସୌରମଣ୍ଡଳ ଗଠନ କଲେ।',
+                  'आधुनिक भौतिकी के अनुसार, समय और स्थान (Space-Time) की शुरुआत एक अनंत घनत्व व ऊर्जा वाले बिंदु (Singularity) से हुई। 10⁻³² सेकंड में तीव्र कॉस्मिक इन्फ्लेशन से ब्रह्माण्ड बना। बाद में हाइड्रोजन व हीलियम से प्रथम तारे, आकाशगंगाएँ तथा 4.6 अरब वर्ष पूर्व हमारा सौरमण्डल निर्मित हुआ।',
+                  'According to modern astrophysics, the universe emerged 13.8 billion years ago from an infinitely dense singularity. Rapid cosmic inflation forged fundamental particles, leading to stars, galaxies, and the formation of our solar system 4.6 billion years ago.'
+                )}
               </p>
             </div>
 
             <div className="space-y-3 bg-cosmic-900/60 p-4 rounded-xl border border-cosmic-gold/20">
               <span className="text-[11px] font-bold text-cosmic-gold uppercase tracking-widest flex items-center gap-1.5">
                 <BookOpen className="w-4 h-4 text-cosmic-gold" />
-                ଋଗ୍‌ବେଦ ନାସଦୀୟ ସୂକ୍ତ ଓ ହିରଣ୍ୟଗର୍ଭ (Ancient Vedic Insight)
+                {tr('ଋଗ୍‌ବେଦ ନାସଦୀୟ ସୂକ୍ତ ଓ ହିରଣ୍ୟଗର୍ଭ (Ancient Vedic Insight)', 'ऋग्वेद नासदीय सूक्त एवं हिरण्यगर्भ (वैदिक दृष्टिकोण)', 'Rigvedic Nasadiya Sukta & Hiranyagarbha')}
               </span>
               <div className="text-xs font-serif italic text-yellow-200/90 border-l-2 border-cosmic-gold pl-3 py-1">
-                "ନାସଦାସୀନ୍ନୋ ସଦାସୀତ୍ ତଦାନୀମ୍ ନାସୀଦ୍ରଜୋ ନୋ ବ୍ୟୋମା ପରୋ ୟତ୍..."<br />
-                — ଋଗ୍‌ବେଦ ମଣ୍ଡଳ ୧୦, ସୂକ୍ତ ୧୨୯ (Nasadiya Sukta)
+                {tr(
+                  '"ନାସଦାସୀନ୍ନୋ ସଦାସୀତ୍ ତଦାନୀମ୍ ନାସୀଦ୍ରଜୋ ନୋ ବ୍ୟୋମା ପରୋ ୟତ୍..."',
+                  '"नासदासीन्नो सदासीत्तदानीं नासीद्रजो नो व्योमा परो यत्..."',
+                  '"Nasad asin no sad asit tadanim, nasid rajo no vyoma paro yat..."'
+                )}<br />
+                — {tr('ଋଗ୍‌ବେଦ ମଣ୍ଡଳ ୧୦, ସୂକ୍ତ ୧୨୯ (ନାସଦୀୟ ସୂକ୍ତ)', 'ऋग्वेद मण्डल 10, सूक्त 129 (नासदीय सूक्त)', 'Rigveda Mandala 10, Hymn 129 (Nasadiya Sukta)')}
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">
-                {language === 'or'
-                  ? 'ଋଗ୍‌ବେଦର ଋଷିମାନେ ଲେଖିଥିଲେ ଯେ ସୃଷ୍ଟି ପୂର୍ବରୁ ନା ଥିଲା ସତ୍ ନା ଥିଲା ଅସତ୍, ନା ଥିଲା ମୃତ୍ୟୁ ନା ଥିଲା ଅମରତ୍ୱ! ଏକମାତ୍ର ସୁପ୍ରିମ୍ କସ୍ମିକ୍ ଏନର୍ଜି (ହିରଣ୍ୟଗର୍ଭ - Golden Seed) ବିନ୍ଦୁ ନାଦରୁ ସ୍ଫୋରଣ ହୋଇ ବ୍ରହ୍ମାଣ୍ଡର ଉତ୍ପତ୍ତି ଘଟିଲା। ବୈଦିକ କାଳଗଣନାରେ ୧ କଳ୍ପ = ୪.୩୨ ବିଲିୟନ ବର୍ଷ, ଯାହା ପୃଥିବୀର ବୈଜ୍ଞାନିକ ଆୟୁଷ ସହିତ ଆଶ୍ଚର୍ଯ୍ୟଜନକ ଭାବେ ନିକଟତମ!'
-                  : language === 'hi'
-                  ? 'ऋग्वेद के ऋषियों ने लिखा था कि सृष्टि से पहले न सत् था न असत्, न मृत्यु थी न अमरत्व! एकमात्र सुप्रीम कॉस्मिक एनर्जी (हिरण्यगर्भ) बिंदु से विस्फोट होकर ब्रह्मांड की उत्पत्ति हुई। वैदिक कालगणना में 1 कल्प = 4.32 बिलियन वर्ष, जो पृथ्वी की वैज्ञानिक आयु के आश्चर्यजनक रूप से निकटतम है!'
-                  : 'Thousands of years before modern telescopes, Vedic sages discovered that existence arose from a primordial cosmic golden egg (Hiranyagarbha). The Vedic cosmic day (Kalpa = 4.32 billion years) astonishingly aligns with modern geological estimates!'}
+                {tr(
+                  'ଋଗ୍‌ବେଦର ଋଷିମାନେ ଲେଖିଥିଲେ ଯେ ସୃଷ୍ଟି ପୂର୍ବରୁ ନା ଥିଲା ସତ୍ ନା ଥିଲା ଅସତ୍, ନା ଥିଲା ମୃତ୍ୟୁ ନା ଥିଲା ଅମରତ୍ୱ! ଏକମାତ୍ର ସୁପ୍ରିମ୍ କସ୍ମିକ୍ ଏନର୍ଜି (ହିରଣ୍ୟଗର୍ଭ - Golden Seed) ବିନ୍ଦୁ ନାଦରୁ ସ୍ଫୋରଣ ହୋଇ ବ୍ରହ୍ମାଣ୍ଡର ଉତ୍ପତ୍ତି ଘଟିଲା। ବୈଦିକ କାଳଗଣନାରେ ୧ କଳ୍ପ = ୪.୩୨ ବିଲିୟନ ବର୍ଷ, ଯାହା ପୃଥିବୀର ବୈଜ୍ଞାନିକ ଆୟୁଷ ସହିତ ଆଶ୍ଚର୍ଯ୍ୟଜନକ ଭାବେ ନିକଟତମ!',
+                  'ऋग्वेद के ऋषियों ने लिखा था कि सृष्टि से पहले न सत् था न असत्, न मृत्यु थी न अमरत्व! एकमात्र परम ऊर्जा (हिरण्यगर्भ) बिंदु से विस्फोट होकर ब्रह्माण्ड की उत्पत्ति हुई। वैदिक कालगणना में 1 कल्प = 4.32 अरब वर्ष, जो पृथ्वी की वैज्ञानिक आयु के आश्चर्यजनक रूप से निकटतम है!',
+                  'Thousands of years before modern telescopes, Vedic sages discovered that existence arose from a primordial cosmic golden egg (Hiranyagarbha). The Vedic cosmic day (Kalpa = 4.32 billion years) astonishingly aligns with modern geological estimates!'
+                )}
               </p>
             </div>
           </div>
@@ -253,27 +282,51 @@ export const CosmicEncyclopedia: React.FC = () => {
           {/* Timeline of the Cosmos (4 Epochs) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-cosmic-950/80 border border-slate-800 p-4 rounded-2xl space-y-2">
-              <span className="text-[10px] font-mono text-cosmic-gold">t = 0 sec</span>
-              <h4 className="text-sm font-bold text-white">୧. ସିଙ୍ଗୁଲାରିଟି (Singularity)</h4>
-              <p className="text-[11px] text-slate-400">ଅସୀମ ଶକ୍ତିର ଏକକ ବିନ୍ଦୁରୁ ସମୟ, ସ୍ଥାନ ଓ ପଦାର୍ଥର ଜନ୍ମ। ବୈଦିକ ଦର୍ଶନରେ ଏହାକୁ 'ମହା ବିନ୍ଦୁ ନାଦ' କୁହାଯାଏ।</p>
+              <span className="text-[10px] font-mono text-cosmic-gold">{tr('t = ୦ ସେକେଣ୍ଡ', 't = 0 सेकंड', 't = 0 sec')}</span>
+              <h4 className="text-sm font-bold text-white">{tr('୧. ସିଙ୍ଗୁଲାରିଟି (Singularity)', '1. सिंगुलैरिटी (Singularity)', '1. Cosmic Singularity')}</h4>
+              <p className="text-[11px] text-slate-400">
+                {tr(
+                  'ଅସୀମ ଶକ୍ତିର ଏକକ ବିନ୍ଦୁରୁ ସମୟ, ସ୍ଥାନ ଓ ପଦାର୍ଥର ଜନ୍ମ। ବୈଦିକ ଦର୍ଶନରେ ଏହାକୁ ମହା ବିନ୍ଦୁ ନାଦ କୁହାଯାଏ।',
+                  'अनंत ऊर्जा के एकल बिंदु से समय, आकाश और पदार्थ का जन्म। वैदिक दर्शन में इसे महाबिंदु नाद कहा जाता है।',
+                  'Birth of space-time and matter from a point of infinite energy density, echoed in Vedic Bindu-Nada philosophy.'
+                )}
+              </p>
             </div>
 
             <div className="bg-cosmic-950/80 border border-slate-800 p-4 rounded-2xl space-y-2">
-              <span className="text-[10px] font-mono text-cosmic-gold">t = 380,000 Years</span>
-              <h4 className="text-sm font-bold text-white">୨. ପ୍ରଥମ ଆଲୋକ (CMBR)</h4>
-              <p className="text-[11px] text-slate-400">ବ୍ରହ୍ମାଣ୍ଡ ଶୀତଳ ହୋଇ ପ୍ରଥମ ଥର ଫୋଟୋନ୍ ମୁକ୍ତ ହେଲେ। ଏହି ପ୍ରାଚୀନ ଆଲୋକ ଆଜି ମାଇକ୍ରୋୱେଭ୍ ବ୍ୟାକଗ୍ରାଉଣ୍ଡ୍ ଭାବେ ବିଦ୍ୟମାନ।</p>
+              <span className="text-[10px] font-mono text-cosmic-gold">{tr('t = ୩୮୦,୦୦୦ ବର୍ଷ', 't = 380,000 वर्ष', 't = 380,000 Years')}</span>
+              <h4 className="text-sm font-bold text-white">{tr('୨. ପ୍ରଥମ ଆଲୋକ (CMBR)', '2. प्रथम प्रकाश (CMBR)', '2. First Light (CMBR)')}</h4>
+              <p className="text-[11px] text-slate-400">
+                {tr(
+                  'ବ୍ରହ୍ମାଣ୍ଡ ଶୀତଳ ହୋଇ ପ୍ରଥମ ଥର ଫୋଟୋନ୍ ମୁକ୍ତ ହେଲେ। ଏହି ପ୍ରାଚୀନ ଆଲୋକ ଆଜି ମାଇକ୍ରୋୱେଭ୍ ବ୍ୟାକଗ୍ରାଉଣ୍ଡ୍ ଭାବେ ବିଦ୍ୟମାନ।',
+                  'ब्रह्माण्ड के शीतल होने पर पहली बार फोटॉन मुक्त हुए। यह प्राचीन प्रकाश आज माइक्रोवेव बैकग्राउंड (CMB) के रूप में विद्यमान है।',
+                  'As atoms formed and the cosmos cooled, photons streamed freely for the first time, persisting today as the 2.725 K CMB.'
+                )}
+              </p>
             </div>
 
             <div className="bg-cosmic-950/80 border border-slate-800 p-4 rounded-2xl space-y-2">
-              <span className="text-[10px] font-mono text-cosmic-gold">t = 400M - 1B Years</span>
-              <h4 className="text-sm font-bold text-white">୩. ପ୍ରଥମ ଗାଲାକ୍ସି ଓ ତାରକା</h4>
-              <p className="text-[11px] text-slate-400">ମାଧ୍ୟାକର୍ଷଣ ଶକ୍ତି ଦ୍ୱାରା ନକ୍ଷତ୍ରମଣ୍ଡଳ, ଆକାଶଗଙ୍ଗା (Milky Way) ଓ ବ୍ରହ୍ମାଣ୍ଡୀୟ କସ୍ମିକ୍ ୱେବ୍ ଗଠିତ ହେଲା।</p>
+              <span className="text-[10px] font-mono text-cosmic-gold">{tr('t = ୪୦ କୋଟି - ୧ ବିଲିୟନ ବର୍ଷ', 't = 40 करोड़ - 1 अरब वर्ष', 't = 400M - 1B Years')}</span>
+              <h4 className="text-sm font-bold text-white">{tr('୩. ପ୍ରଥମ ଗାଲାକ୍ସି ଓ ତାରକା', '3. प्रथम आकाशगंगा और तारे', '3. First Stars & Galaxies')}</h4>
+              <p className="text-[11px] text-slate-400">
+                {tr(
+                  'ମାଧ୍ୟାକର୍ଷଣ ଶକ୍ତି ଦ୍ୱାରା ନକ୍ଷତ୍ରମଣ୍ଡଳ, ଆକାଶଗଙ୍ଗା (Milky Way) ଓ ବ୍ରହ୍ମାଣ୍ଡୀୟ କସ୍ମିକ୍ ୱେବ୍ ଗଠିତ ହେଲା।',
+                  'गुरुत्वाकर्षण बल द्वारा नक्षत्रमण्डल, आकाशगंगा (Milky Way) और ब्रह्माण्ड का कॉस्मिक वेब निर्मित हुआ।',
+                  'Gravity pulled hydrogen clouds into the earliest Pop III stars, assembling protogalaxies and the cosmic web.'
+                )}
+              </p>
             </div>
 
             <div className="bg-cosmic-950/80 border border-slate-800 p-4 rounded-2xl space-y-2">
-              <span className="text-[10px] font-mono text-cosmic-gold">t = 4.6 Billion Years Ago</span>
-              <h4 className="text-sm font-bold text-white">୪. ଆମ ସୌରମଣ୍ଡଳ ସୃଷ୍ଟି</h4>
-              <p className="text-[11px] text-slate-400">ସୌର ନେବୁଲା (Solar Nebula) ର ଧୂଳି ଓ ଗ୍ୟାସ୍ ଘନୀଭୂତ ହୋଇ ସୂର୍ଯ୍ୟ, ପୃଥିବୀ ଏବଂ ସମସ୍ତ ଗ୍ରହମଣ୍ଡଳ ଜନ୍ମ ନେଲେ।</p>
+              <span className="text-[10px] font-mono text-cosmic-gold">{tr('t = ୪.୬ ବିଲିୟନ ବର୍ଷ ପୂର୍ବେ', 't = 4.6 अरब वर्ष पूर्व', 't = 4.6 Billion Years Ago')}</span>
+              <h4 className="text-sm font-bold text-white">{tr('୪. ଆମ ସୌରମଣ୍ଡଳ ସୃଷ୍ଟି', '4. हमारे सौरमण्डल की उत्पत्ति', '4. Formation of Solar System')}</h4>
+              <p className="text-[11px] text-slate-400">
+                {tr(
+                  'ସୌର ନେବୁଲା (Solar Nebula) ର ଧୂଳି ଓ ଗ୍ୟାସ୍ ଘନୀଭୂତ ହୋଇ ସୂର୍ଯ୍ୟ, ପୃଥିବୀ ଏବଂ ସମସ୍ତ ଗ୍ରହମଣ୍ଡଳ ଜନ୍ମ ନେଲେ।',
+                  'सौर नीहारिका (Solar Nebula) की धूल व गैस के संघनन से सूर्य, पृथ्वी और सभी ग्रहों का जन्म हुआ।',
+                  'Collapse of our primordial Solar Nebula ignited the Sun and accreted Earth and the planetary system.'
+                )}
+              </p>
             </div>
           </div>
         </div>
@@ -288,17 +341,21 @@ export const CosmicEncyclopedia: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Globe2 className="w-4 h-4 text-cosmic-gold animate-spin-slow" />
                 <span className="text-xs font-bold text-slate-200">
-                  {language === 'or' ? 'ସୌରମଣ୍ଡଳ ଗ୍ରହ ଓ ନବଗ୍ରହ ଚୟନ କରନ୍ତୁ:' : 'Select Celestial World & Planetary Dossier:'}
+                  {language === 'or'
+                    ? 'ସୌରମଣ୍ଡଳ ଗ୍ରହ ଓ ନବଗ୍ରହ ଚୟନ କରନ୍ତୁ:'
+                    : language === 'hi'
+                    ? 'सौरमंडल ग्रह एवं नवग्रह चुनें:'
+                    : 'Select Celestial World & Planetary Dossier:'}
                 </span>
               </div>
 
               {/* Filter Pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] font-medium">
                 {[
-                  { id: 'all', labelOr: 'ସମସ୍ତ (12)', labelEn: 'All Worlds (12)' },
-                  { id: 'navagraha', labelOr: 'ନବଗ୍ରହ (9)', labelEn: 'Navagraha (9)' },
-                  { id: 'giants', labelOr: 'ଜାଏଣ୍ଟ ଗ୍ରହ', labelEn: 'Gas & Ice Giants' },
-                  { id: 'rocky', labelOr: 'ଶିଳା ଗ୍ରହ', labelEn: 'Rocky Planets' }
+                  { id: 'all', labelOr: 'ସମସ୍ତ (୧୨)', labelHi: 'सभी (12)', labelEn: 'All Worlds (12)' },
+                  { id: 'navagraha', labelOr: 'ନବଗ୍ରହ (୯)', labelHi: 'नवग्रह (9)', labelEn: 'Navagraha (9)' },
+                  { id: 'giants', labelOr: 'ଜାଏଣ୍ଟ ଗ୍ରହ', labelHi: 'विशाल ग्रह', labelEn: 'Gas & Ice Giants' },
+                  { id: 'rocky', labelOr: 'ଶିଳା ଗ୍ରହ', labelHi: 'चट्टानी ग्रह', labelEn: 'Rocky Planets' }
                 ].map((f) => (
                   <button
                     key={f.id}
@@ -310,7 +367,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                         : 'bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
                     }`}
                   >
-                    {language === 'or' ? f.labelOr : f.labelEn}
+                    {language === 'or' ? f.labelOr : language === 'hi' ? f.labelHi : f.labelEn}
                   </button>
                 ))}
               </div>
@@ -346,13 +403,21 @@ export const CosmicEncyclopedia: React.FC = () => {
                       }`}
                     >
                       <span className="text-base">{data.symbol.split(' ')[0]}</span>
-                      <span>{data.nameOr}</span>
+                      <span>{language === 'or' ? data.nameOr : data.nameEn}</span>
                       <span
                         className={`text-[9px] px-1.5 py-0.5 rounded font-mono ${
                           isSelected ? 'bg-cosmic-950/20 text-cosmic-950' : 'bg-slate-800 text-slate-400'
                         }`}
                       >
-                        {data.category === 'gas_giant' ? 'Gas' : data.category === 'ice_giant' ? 'Ice' : data.category === 'star' ? 'Star' : data.category === 'lunar_node' ? 'Node' : 'Rocky'}
+                        {data.category === 'gas_giant'
+                          ? tr('ଗ୍ୟାସ୍', 'गैस', 'Gas')
+                          : data.category === 'ice_giant'
+                          ? tr('ବରଫ', 'बर्फ', 'Ice')
+                          : data.category === 'star'
+                          ? tr('ତାରା', 'तारा', 'Star')
+                          : data.category === 'lunar_node'
+                          ? tr('ବିନ୍ଦୁ', 'बिंदु', 'Node')
+                          : tr('ଶିଳା', 'चट्टान', 'Rocky')}
                       </span>
                     </button>
                   );
@@ -363,7 +428,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                 type="button"
                 onClick={() => scrollPlanetChips('right')}
                 className="absolute -right-2 z-10 w-7 h-7 rounded-full bg-cosmic-900/90 border border-cosmic-gold/40 text-cosmic-gold hover:bg-cosmic-gold hover:text-cosmic-950 flex items-center justify-center shadow-lg transition-all cursor-pointer opacity-80 hover:opacity-100"
-                title="Scroll Right"
+                title={tr('ଡାହାଣକୁ ସ୍କ୍ରୋଲ୍ କରନ୍ତୁ', 'दाएँ स्क्रॉल करें', 'Scroll Right')}
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -380,49 +445,55 @@ export const CosmicEncyclopedia: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`text-[10px] font-bold uppercase tracking-widest font-mono px-2.5 py-1 rounded-full border ${activeDossier.badgeBg}`}>
                     {activeDossier.category === 'gas_giant'
-                      ? 'NASA & ESA Gas Giant'
+                      ? tr('NASA ଓ ESA ଗ୍ୟାସ୍ ଦାନବ ଗ୍ରହ', 'NASA एवं ESA गैस दानव ग्रह', 'NASA & ESA Gas Giant')
                       : activeDossier.category === 'ice_giant'
-                      ? 'NASA & ESA Ice Giant'
+                      ? tr('NASA ଓ ESA ବରଫ ଦାନବ ଗ୍ରହ', 'NASA एवं ESA हिम दानव ग्रह', 'NASA & ESA Ice Giant')
                       : activeDossier.category === 'star'
-                      ? 'Yellow Dwarf Central Star'
+                      ? tr('ହଳଦିଆ ବାମନ କେନ୍ଦ୍ରୀୟ ନକ୍ଷତ୍ର', 'पीला वामन केंद्रीय तारा', 'Yellow Dwarf Central Star')
                       : activeDossier.category === 'lunar_node'
-                      ? 'Astronomical Lunar Intersection Node'
-                      : 'Terrestrial Habitable / Rocky Body'}
+                      ? tr('ଚନ୍ଦ୍ରପଥ ଓ କ୍ରାନ୍ତିବୃତ୍ତ ସଂଯୋଗ ବିନ୍ଦୁ', 'चंद्र कक्षा एवं क्रांतिवृत्त पात बिंदु', 'Astronomical Lunar Intersection Node')
+                      : tr('ଶିଳାମୟ ପାର୍ଥିବ ଗ୍ରହ / ପିଣ୍ଡ', 'स्थलीय चट्टानी ग्रह / पिंड', 'Terrestrial Habitable / Rocky Body')}
                   </span>
-                  <span className="text-xs text-cosmic-gold font-serif italic">
-                    {activeDossier.sanskritName}
-                  </span>
+                  {language === 'hi' ? (
+                    <span className="text-xs text-cosmic-gold font-serif italic">
+                      {activeDossier.sanskritName}
+                    </span>
+                  ) : language === 'en' ? (
+                    <span className="text-xs text-cosmic-gold font-serif italic">
+                      {/\(([^)]+)\)/.exec(activeDossier.sanskritName)?.[1] || activeDossier.id}
+                    </span>
+                  ) : null}
                 </div>
 
                 <h3 className="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-3 font-serif">
                   <span className="text-3xl sm:text-4xl" style={{ color: activeDossier.themeColor }}>
                     {activeDossier.symbol}
                   </span>
-                  <span>{activeDossier.nameOr}</span>
+                  <span>{language === 'or' ? activeDossier.nameOr : activeDossier.nameEn}</span>
                 </h3>
 
                 <p className="text-xs text-slate-300 font-mono">
-                  {activeDossier.nameEn}
+                  {language === 'or' ? activeDossier.nameEn : activeDossier.id}
                 </p>
               </div>
 
               {/* Quick Key Metric Badges */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="bg-cosmic-950/80 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
-                  <span className="text-[9px] text-slate-400 block font-mono">Mass</span>
+                  <span className="text-[9px] text-slate-400 block font-mono">{tr('ବସ୍ତୁତ୍ୱ', 'द्रव्यमान', 'Mass')}</span>
                   <span className="text-xs font-bold text-amber-300 font-mono">{activeDossier.massEarthRel}</span>
                 </div>
                 <div className="bg-cosmic-950/80 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
-                  <span className="text-[9px] text-slate-400 block font-mono">Gravity (g)</span>
-                  <span className="text-xs font-bold text-emerald-400 font-mono">{activeDossier.gravityG} g</span>
+                  <span className="text-[9px] text-slate-400 block font-mono">{tr('ମାଧ୍ୟାକର୍ଷଣ (g)', 'गुरुत्वाकर्षण (g)', 'Gravity (g)')}</span>
+                  <span className="text-xs font-bold text-emerald-400 font-mono">{formatNumber(activeDossier.gravityG)} g</span>
                 </div>
                 <div className="bg-cosmic-950/80 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
-                  <span className="text-[9px] text-slate-400 block font-mono">Distance</span>
+                  <span className="text-[9px] text-slate-400 block font-mono">{tr('ଦୂରତା', 'दूरी', 'Distance')}</span>
                   <span className="text-xs font-bold text-cyan-300 font-mono">{activeDossier.semiMajorAxisAU}</span>
                 </div>
                 <div className="bg-cosmic-950/80 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
-                  <span className="text-[9px] text-slate-400 block font-mono">Moons</span>
-                  <span className="text-xs font-bold text-violet-300 font-mono">{activeDossier.knownMoonsCount} Moons</span>
+                  <span className="text-[9px] text-slate-400 block font-mono">{tr('ଉପଗ୍ରହ', 'उपग्रह', 'Moons')}</span>
+                  <span className="text-xs font-bold text-violet-300 font-mono">{formatNumber(activeDossier.knownMoonsCount)} {tr('ଉପଗ୍ରହ', 'उपग्रह', 'Moons')}</span>
                 </div>
               </div>
             </div>
@@ -439,7 +510,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                 }`}
               >
                 <Microscope className="w-4 h-4" />
-                <span>{language === 'or' ? '🔬 ନାସା ମହାକାଶ ପଦାର୍ଥ ବିଜ୍ଞାନ' : '🔬 NASA Astrophysics Profile'}</span>
+                <span>{tr('🔬 ନାସା ମହାକାଶ ପଦାର୍ଥ ବିଜ୍ଞାନ', '🔬 NASA खगोल भौतिकी प्रोफ़ाइल', '🔬 NASA Astrophysics Profile')}</span>
               </button>
 
               <button
@@ -452,7 +523,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                 }`}
               >
                 <BookOpen className="w-4 h-4" />
-                <span>{language === 'or' ? '📜 ବୈଦିକ ଜ୍ୟୋତିଷ ଓ ଋଷି ସିଦ୍ଧାନ୍ତ' : '📜 Vedic Astrological Heritage'}</span>
+                <span>{tr('📜 ବୈଦିକ ଜ୍ୟୋତିଷ ଓ ଋଷି ସିଦ୍ଧାନ୍ତ', '📜 वैदिक ज्योतिष एवं ऋषि सिद्धांत', '📜 Vedic Astrological Heritage')}</span>
               </button>
 
               <button
@@ -466,7 +537,7 @@ export const CosmicEncyclopedia: React.FC = () => {
               >
                 <Rocket className="w-4 h-4" />
                 <span>
-                  {language === 'or' ? `🚀 ମହାକାଶ ଅଭିଯାନ (${activeDossier.spaceMissions.length})` : `🚀 Space Missions (${activeDossier.spaceMissions.length})`}
+                  {tr('🚀 ମହାକାଶ ଅଭିଯାନ', '🚀 अंतरिक्ष अभियान', '🚀 Space Missions')} ({formatNumber(activeDossier.spaceMissions.length)})
                 </span>
               </button>
 
@@ -482,7 +553,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                 >
                   <Orbit className="w-4 h-4" />
                   <span>
-                    {language === 'or' ? `🪐 ଉପଗ୍ରହ ଓ ସାଗର ମଣ୍ଡଳ (${activeDossier.majorMoons.length})` : `🪐 Ocean Worlds (${activeDossier.majorMoons.length})`}
+                    {tr('🪐 ଉପଗ୍ରହ ଓ ସାଗର ମଣ୍ଡଳ', '🪐 उपग्रह एवं महासागर जगत', '🪐 Ocean Worlds')} ({formatNumber(activeDossier.majorMoons.length)})
                   </span>
                 </button>
               )}
@@ -495,10 +566,10 @@ export const CosmicEncyclopedia: React.FC = () => {
                   {/* Left Column: 3D WebGL Model & Weight Calculator */}
                   <div className="lg:col-span-5 space-y-4">
                     {/* 3D WebGL Viewer */}
-                    <SafeErrorBoundary fallbackTitle={language === 'or' ? '3D ଗ୍ରହ ଦର୍ଶକ' : language === 'hi' ? '3D ग्रह दर्शक' : '3D Planet Viewer'}>
+                    <SafeErrorBoundary fallbackTitle={tr('3D ଗ୍ରହ ଦର୍ଶକ', '3D ग्रह दर्शक', '3D Planet Viewer')}>
                       <Planet3DViewer
                         planetKey={selectedPlanetKey}
-                        name={activeDossier.nameOr}
+                        name={language === 'or' ? activeDossier.nameOr : activeDossier.nameEn}
                         axialTilt={activeDossier.axialTiltDeg}
                         rotationPeriod={activeDossier.dayLength}
                         themeColor={activeDossier.themeColor}
@@ -510,7 +581,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                       <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                         <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                           <Scale className="w-4 h-4 text-cosmic-gold" />
-                          {language === 'or' ? 'ଏହି ଗ୍ରହରେ ଆପଣଙ୍କ ଓଜନ କେତେ ହେବ?' : 'Your Weight on this Celestial World:'}
+                          {tr('ଏହି ଗ୍ରହରେ ଆପଣଙ୍କ ଓଜନ କେତେ ହେବ?', 'इस ग्रह पर आपका भार कितना होगा?', 'Your Weight on this Celestial World:')}
                         </span>
                         <span className="text-[10px] font-mono text-emerald-400">
                           g = {activeDossier.surfaceGravityMs2}
@@ -519,8 +590,8 @@ export const CosmicEncyclopedia: React.FC = () => {
 
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-xs">
-                          <label className="text-slate-400">ପୃଥିବୀରେ ଆପଣଙ୍କ ଓଜନ (Earth Weight):</label>
-                          <span className="font-mono font-bold text-white">{userWeight} kg</span>
+                          <label className="text-slate-400">{tr('ପୃଥିବୀରେ ଆପଣଙ୍କ ଓଜନ (Earth Weight):', 'पृथ्वी पर आपका भार (Earth Weight):', 'Your Earth Weight:')}</label>
+                          <span className="font-mono font-bold text-white">{formatNumber(userWeight)} kg</span>
                         </div>
 
                         <div className="flex items-center gap-3">
@@ -548,14 +619,15 @@ export const CosmicEncyclopedia: React.FC = () => {
                       {(() => {
                         const planetWeight = (userWeight * activeDossier.gravityG).toFixed(1);
                         const diffRatio = activeDossier.gravityG;
+                        const planetLabel = language === 'or' ? activeDossier.nameOr : activeDossier.nameEn;
                         return (
                           <div className="bg-gradient-to-r from-slate-900 via-cosmic-900 to-slate-900 border border-cosmic-gold/30 p-3 rounded-xl flex items-center justify-between">
                             <div>
                               <span className="text-[10px] text-slate-400 block">
-                                {activeDossier.nameOr} ରେ ଆପଣଙ୍କ ଓଜନ:
+                                {tr(`${planetLabel} ରେ ଆପଣଙ୍କ ଓଜନ:`, `${planetLabel} पर आपका भार:`, `Your Weight on ${planetLabel}:`)}
                               </span>
                               <span className="text-xl font-extrabold font-mono text-cosmic-gold">
-                                {planetWeight} kg
+                                {formatNumber(planetWeight)} kg
                               </span>
                             </div>
                             <div className="text-right">
@@ -569,10 +641,10 @@ export const CosmicEncyclopedia: React.FC = () => {
                                 }`}
                               >
                                 {diffRatio === 0
-                                  ? 'ଭାରହୀନ (0g Zero Gravity)'
+                                  ? tr('ଭାରହୀନ (0g Zero Gravity)', 'भारहीन (0g शून्य गुरुत्व)', 'Weightless (0g Zero Gravity)')
                                   : diffRatio > 1
-                                  ? `${diffRatio.toFixed(2)}x ଅଧିକ ଭାରୀ`
-                                  : `${(1 / (diffRatio || 0.001)).toFixed(2)}x ହାଲୁକା`}
+                                  ? `${formatNumber(diffRatio.toFixed(2))}x ${tr('ଅଧିକ ଭାରୀ', 'अधिक भारी', 'Heavier')}`
+                                  : `${formatNumber((1 / (diffRatio || 0.001)).toFixed(2))}x ${tr('ହାଲୁକା', 'हल्का', 'Lighter')}`}
                               </span>
                             </div>
                           </div>
@@ -587,7 +659,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                     <div className="bg-gradient-to-r from-cyan-950/40 via-cosmic-950/80 to-blue-950/40 border border-cyan-500/30 px-3.5 py-2 rounded-xl flex items-center justify-between text-[11px] font-mono">
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                        <span className="text-emerald-300 font-bold">୧୦୦% ପ୍ରମାଣିତ ପ୍ରକୃତ ତଥ୍ୟ (100% Verified Real Data)</span>
+                        <span className="text-emerald-300 font-bold">{tr('୧୦୦% ପ୍ରମାଣିତ ପ୍ରକୃତ ତଥ୍ୟ (NASA JPL)', '100% प्रमाणित वास्तविक डेटा (NASA JPL)', '100% Verified Real Data')}</span>
                       </div>
                       <span className="text-slate-400 hidden sm:inline text-[10px]">
                         NASA JPL Planetary Factsheet • IAU 2015 Standards
@@ -597,49 +669,49 @@ export const CosmicEncyclopedia: React.FC = () => {
                     {/* 8-Grid Scientific NASA Values (No Ellipsis, Full Precision) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                       <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800/80 space-y-1 hover:border-cyan-500/30 transition-all">
-                        <span className="text-slate-400 block text-[10px]">ସୂର୍ଯ୍ୟଙ୍କ ଠାରୁ ଦୂରତା:</span>
+                        <span className="text-slate-400 block text-[10px]">{tr('ସୂର୍ଯ୍ୟଙ୍କ ଠାରୁ ଦୂରତା:', 'सूर्य से दूरी:', 'Distance from Sun:')}</span>
                         <span className="font-bold text-white font-mono block text-xs leading-snug">{activeDossier.semiMajorAxisKm}</span>
                         <span className="text-[10px] text-amber-300 font-mono block">{activeDossier.semiMajorAxisAU}</span>
                       </div>
 
                       <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800/80 space-y-1 hover:border-cyan-500/30 transition-all">
-                        <span className="text-slate-400 block text-[10px]">ବ୍ୟାସ (Diameter):</span>
+                        <span className="text-slate-400 block text-[10px]">{tr('ବ୍ୟାସ (Diameter):', 'व्यास (Diameter):', 'Equatorial Diameter:')}</span>
                         <span className="font-bold text-white font-mono block text-xs leading-snug">{activeDossier.equatorialDiameterKm}</span>
-                        <span className="text-[10px] text-slate-400 font-mono block">Polar: {activeDossier.polarDiameterKm || 'N/A'}</span>
+                        <span className="text-[10px] text-slate-400 font-mono block">{tr('ମେରୁ', 'ध्रुवीय', 'Polar')}: {activeDossier.polarDiameterKm || 'N/A'}</span>
                       </div>
 
                       <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800/80 space-y-1 hover:border-cyan-500/30 transition-all">
-                        <span className="text-slate-400 block text-[10px]">ପ୍ରକୃତ ବସ୍ତୁତ୍ୱ (Mass):</span>
+                        <span className="text-slate-400 block text-[10px]">{tr('ପ୍ରକୃତ ବସ୍ତୁତ୍ୱ (Mass):', 'वास्तविक द्रव्यमान:', 'Mass (kg):')}</span>
                         <span className="font-bold text-cyan-300 font-mono block text-xs leading-snug">{activeDossier.massKg}</span>
                         <span className="text-[10px] text-slate-400 font-mono block">{activeDossier.massEarthRel}</span>
                       </div>
 
                       <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800/80 space-y-1 hover:border-cyan-500/30 transition-all">
-                        <span className="text-slate-400 block text-[10px]">ପଳାୟନ ବେଗ (v_esc):</span>
+                        <span className="text-slate-400 block text-[10px]">{tr('ପଳାୟନ ବେଗ (v_esc):', 'पलायन वेग (v_esc):', 'Escape Velocity:')}</span>
                         <span className="font-bold text-emerald-400 font-mono block text-xs leading-snug">{activeDossier.escapeVelocityKms}</span>
-                        <span className="text-[10px] text-slate-400 font-mono block">Gravity: {activeDossier.surfaceGravityMs2}</span>
+                        <span className="text-[10px] text-slate-400 font-mono block">{tr('ମାଧ୍ୟାକର୍ଷଣ', 'गुरुत्व', 'Gravity')}: {activeDossier.surfaceGravityMs2}</span>
                       </div>
 
                       <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800/80 space-y-1 hover:border-cyan-500/30 transition-all">
-                        <span className="text-slate-400 block text-[10px]">କକ୍ଷୀୟ ସମୟ (Year):</span>
+                        <span className="text-slate-400 block text-[10px]">{tr('କକ୍ଷୀୟ ସମୟ (Year):', 'कक्षीय अवधि (वर्ष):', 'Orbital Period (Year):')}</span>
                         <span className="font-bold text-cosmic-gold font-mono block text-xs leading-snug">{activeDossier.orbitalPeriodYears}</span>
                         <span className="text-[10px] text-slate-400 font-mono block">{activeDossier.orbitalPeriodDays}</span>
                       </div>
 
                       <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800/80 space-y-1 hover:border-cyan-500/30 transition-all">
-                        <span className="text-slate-400 block text-[10px]">ଦିନର ଅବଧି (Day):</span>
+                        <span className="text-slate-400 block text-[10px]">{tr('ଦିନର ଅବଧି (Day):', 'दिन की अवधि:', 'Day Length:')}</span>
                         <span className="font-bold text-yellow-300 font-mono block text-xs leading-snug">{activeDossier.dayLength}</span>
-                        <span className="text-[10px] text-slate-400 font-mono block">Speed: {activeDossier.meanOrbitalSpeedKms}</span>
+                        <span className="text-[10px] text-slate-400 font-mono block">{tr('ବେଗ', 'गति', 'Speed')}: {activeDossier.meanOrbitalSpeedKms}</span>
                       </div>
 
                       <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800/80 space-y-1 hover:border-cyan-500/30 transition-all">
-                        <span className="text-slate-400 block text-[10px]">ହାରାହାରି ତାପମାତ୍ରା:</span>
+                        <span className="text-slate-400 block text-[10px]">{tr('ହାରାହାରି ତାପମାତ୍ରା:', 'औसत तापमान:', 'Mean Temperature:')}</span>
                         <span className="font-bold text-rose-400 font-mono block text-xs leading-snug">{activeDossier.surfaceTempC}</span>
-                        <span className="text-[10px] text-slate-400 font-mono block">Density: {activeDossier.meanDensityGcm3}</span>
+                        <span className="text-[10px] text-slate-400 font-mono block">{tr('ଘନତ୍ୱ', 'घनत्व', 'Density')}: {activeDossier.meanDensityGcm3}</span>
                       </div>
 
                       <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800/80 space-y-1 hover:border-cyan-500/30 transition-all">
-                        <span className="text-slate-400 block text-[10px]">ଅକ୍ଷୀୟ ଢଳାଣ (Tilt):</span>
+                        <span className="text-slate-400 block text-[10px]">{tr('ଅକ୍ଷୀୟ ଢଳାଣ (Tilt):', 'अक्षीय झुकाव (Tilt):', 'Axial Tilt:')}</span>
                         <span className="font-bold text-violet-300 font-mono block text-xs leading-snug">{activeDossier.axialTiltDeg}</span>
                         <span className="text-[10px] text-slate-400 font-mono block">e = {activeDossier.eccentricity}</span>
                       </div>
@@ -650,7 +722,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                       <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                         <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                           <Layers className="w-4 h-4 text-cyan-400" />
-                          ବାୟୁମଣ୍ଡଳୀୟ ରାସାୟନିକ ଅନୁପାତ (Atmospheric Composition Breakdown):
+                          {tr('ବାୟୁମଣ୍ଡଳୀୟ ରାସାୟନିକ ଅନୁପାତ:', 'वायुमंडलीय रासायनिक संरचना:', 'Atmospheric Composition Breakdown:')}
                         </span>
                         <span className="text-[10px] text-slate-400 font-mono">
                           {activeDossier.surfacePressureBar || '1 bar level'}
@@ -673,7 +745,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                               key={gas.gas}
                               style={{ width: `${Math.max(gas.percentage, 2)}%` }}
                               className={`${colors[idx % colors.length]} h-full transition-all`}
-                              title={`${gas.gas} (${gas.formula}): ${gas.percentage}%`}
+                              title={`${gas.gas} (${gas.formula}): ${formatNumber(gas.percentage)}%`}
                             />
                           );
                         })}
@@ -697,7 +769,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                             >
                               <span className={`w-2 h-2 rounded-full ${dotColors[idx % dotColors.length]}`} />
                               <span className="text-slate-300">{gas.gas} ({gas.formula}):</span>
-                              <span className="font-bold text-white">{gas.percentage}%</span>
+                              <span className="font-bold text-white">{formatNumber(gas.percentage)}%</span>
                             </div>
                           );
                         })}
@@ -708,7 +780,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                     <div className="bg-sky-950/30 border border-sky-500/30 p-4 rounded-2xl text-xs space-y-2">
                       <span className="text-sky-300 font-bold flex items-center gap-1.5 text-xs">
                         <Globe2 className="w-4 h-4 text-sky-400" />
-                        ନାସା ମହାକାଶ ପଦାର୍ଥ ବିଜ୍ଞାନ ଗବେଷଣା ବିବରଣୀ (NASA Scientific Insight):
+                        {tr('ନାସା ମହାକାଶ ପଦାର୍ଥ ବିଜ୍ଞାନ ଗବେଷଣା ବିବରଣୀ (NASA Scientific Insight):', 'NASA खगोल भौतिकी वैज्ञानिक विवरण (Scientific Insight):', 'NASA Astrophysical Scientific Insight:')}
                       </span>
                       <p className="text-slate-200 leading-relaxed text-[11px]">
                         {language === 'or' ? activeDossier.astrophysicalNarrativeOr : activeDossier.astrophysicalNarrativeEn}
@@ -730,31 +802,44 @@ export const CosmicEncyclopedia: React.FC = () => {
                       <div className="flex items-center justify-between border-b border-cosmic-gold/20 pb-2">
                         <span className="text-[11px] font-bold text-cosmic-gold uppercase tracking-widest flex items-center gap-1.5 font-mono">
                           <Sparkles className="w-4 h-4 text-cosmic-saffron" />
-                          ପବିତ୍ର ବୀଜ ମନ୍ତ୍ର (Sacred Beeja Mantra)
+                          {tr('ପବିତ୍ର ବୀଜ ମନ୍ତ୍ର (Sacred Beeja Mantra)', 'पवित्र बीज मंत्र एवं गायत्री स्तुति', 'Sacred Vedic Significance & Tradition')}
                         </span>
 
-                        <button
-                          type="button"
-                          onClick={() => handleCopyMantra(activeDossier.vedic.beejaMantra)}
-                          className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-cosmic-900 border border-cosmic-gold/40 text-cosmic-gold hover:bg-cosmic-gold hover:text-cosmic-950 flex items-center gap-1 cursor-pointer transition-all"
-                        >
-                          {copiedMantra ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                          <span>{copiedMantra ? 'କପି ହେଲା!' : 'କପି କରନ୍ତୁ'}</span>
-                        </button>
+                        {language === 'or' && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyMantra(activeDossier.vedic.beejaMantra)}
+                            className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-cosmic-900 border border-cosmic-gold/40 text-cosmic-gold hover:bg-cosmic-gold hover:text-cosmic-950 flex items-center gap-1 cursor-pointer transition-all"
+                          >
+                            {copiedMantra ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                            <span>{copiedMantra ? 'କପି ହେଲା!' : 'କପି କରନ୍ତୁ'}</span>
+                          </button>
+                        )}
                       </div>
 
-                      <div className="bg-cosmic-950/90 border border-cosmic-gold/30 p-4 rounded-xl text-center space-y-1.5">
-                        <span className="text-base sm:text-lg font-extrabold text-cosmic-gold font-serif block tracking-wider">
-                          {activeDossier.vedic.beejaMantra}
-                        </span>
-                        <span className="text-[11px] text-yellow-200/80 font-serif italic block">
-                          {activeDossier.vedic.gayatriMantra}
-                        </span>
-                      </div>
+                      {language === 'or' ? (
+                        <div className="bg-cosmic-950/90 border border-cosmic-gold/30 p-4 rounded-xl text-center space-y-1.5">
+                          <span className="text-base sm:text-lg font-extrabold text-cosmic-gold font-serif block tracking-wider">
+                            {activeDossier.vedic.beejaMantra}
+                          </span>
+                          <span className="text-[11px] text-yellow-200/80 font-serif italic block">
+                            {activeDossier.vedic.gayatriMantra}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="bg-cosmic-950/90 border border-cosmic-gold/30 p-4 rounded-xl text-center space-y-1.5">
+                          <span className="text-sm font-extrabold text-cosmic-gold font-serif block tracking-wide">
+                            {cleanField(activeDossier.vedic.rulingDeity)}
+                          </span>
+                          <span className="text-[11px] text-yellow-200/80 font-serif italic block">
+                            {tr('', 'मूल ओड़िया लिपि के बीज एवं गायत्री मंत्र ओड़िया भाषा मोड में उपलब्ध हैं।', 'Original traditional Beeja and Gayatri mantra recitation text is available in the Odia edition.')}
+                          </span>
+                        </div>
+                      )}
 
                       <p className="text-[11px] text-slate-300 leading-relaxed">
-                        <strong className="text-cosmic-gold">ଫଳାଫଳ (Significance): </strong>
-                        {activeDossier.vedic.karakatwaOr}
+                        <strong className="text-cosmic-gold">{tr('ଫଳାଫଳ (Significance): ', 'ज्योतिषीय फल (Significance): ', 'Astrological Significance: ')}</strong>
+                        {language === 'or' ? activeDossier.vedic.karakatwaOr : activeDossier.vedic.karakatwaEn}
                       </p>
                     </div>
 
@@ -762,10 +847,16 @@ export const CosmicEncyclopedia: React.FC = () => {
                     <div className="bg-cosmic-950/80 border border-slate-800 p-5 rounded-2xl space-y-2.5">
                       <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
                         <Award className="w-4 h-4 text-amber-400" />
-                        ବୈଦିକ ଶୁଭ ଉପାୟ, ଦାନ ଓ ପ୍ରତିକାର (Remedial Measures & Upayas):
+                        {tr('ବୈଦିକ ଶୁଭ ଉପାୟ, ଦାନ ଓ ପ୍ରତିକାର (Remedial Measures):', 'वैदिक शुभ उपाय एवं दान परंपरा:', 'Traditional Vedic Remedies & Upayas:')}
                       </span>
                       <p className="text-xs text-slate-200 leading-relaxed bg-cosmic-900/70 p-3 rounded-xl border border-slate-800">
-                        {activeDossier.vedic.charitableUpayasOr}
+                        {language === 'or'
+                          ? activeDossier.vedic.charitableUpayasOr
+                          : tr(
+                              activeDossier.vedic.charitableUpayasOr,
+                              `शास्त्रीय परंपरा के अनुसार ${cleanField(activeDossier.vedic.rulingDeity)} की आराधना, ${cleanField(activeDossier.vedic.gemstone)} रत्न तथा ${cleanField(activeDossier.vedic.metal)} का दान ${cleanField(activeDossier.vedic.direction)} दिशा के साथ शुभ फलदायी माना जाता है।`,
+                              `Classical Jyotisha texts associate ${cleanField(activeDossier.vedic.rulingDeity)} devotion, ${cleanField(activeDossier.vedic.gemstone)}, and charitable offerings of ${cleanField(activeDossier.vedic.metal)} aligned with ${cleanField(activeDossier.vedic.direction)}.`
+                            )}
                       </p>
                     </div>
                   </div>
@@ -776,83 +867,83 @@ export const CosmicEncyclopedia: React.FC = () => {
                     <div className="bg-cosmic-900/60 p-5 rounded-2xl border border-cosmic-gold/25 space-y-3 text-xs">
                       <div className="flex items-center justify-between border-b border-cosmic-gold/20 pb-2">
                         <h4 className="text-sm font-bold text-cosmic-gold font-serif">
-                          ଜ୍ୟୋତିଷୀୟ ସ୍ଥିତି ଓ ଶକ୍ତି ମାତୃକା (Astrological Dignities)
+                          {tr('ଜ୍ୟୋତିଷୀୟ ସ୍ଥିତି ଓ ଶକ୍ତି ମାତୃକା (Astrological Dignities)', 'ज्योतिषीय स्थिति एवं शक्ति मातृका', 'Astrological Dignities & Parameters')}
                         </h4>
                         <span className="text-[10px] font-mono text-slate-400">
-                          ମହାଦଶା: {activeDossier.vedic.vimshottariYears} ବର୍ଷ
+                          {tr('ମହାଦଶା', 'महादशा', 'Mahadasha')}: {formatNumber(activeDossier.vedic.vimshottariYears)} {tr('ବର୍ଷ', 'वर्ष', 'Yrs')}
                         </span>
                       </div>
 
                       <div className="grid grid-cols-2 gap-3 text-xs">
                         <div className="bg-cosmic-950/70 p-2.5 rounded-xl border border-slate-800">
-                          <span className="text-[10px] text-slate-400 block">ଉପାସ୍ୟ ଦେବତା:</span>
-                          <span className="font-bold text-slate-100">{activeDossier.vedic.rulingDeity}</span>
+                          <span className="text-[10px] text-slate-400 block">{tr('ଉପାସ୍ୟ ଦେବତା:', 'अधिष्ठाता देवता:', 'Ruling Deity:')}</span>
+                          <span className="font-bold text-slate-100">{cleanField(activeDossier.vedic.rulingDeity)}</span>
                         </div>
 
                         <div className="bg-cosmic-950/70 p-2.5 rounded-xl border border-slate-800">
-                          <span className="text-[10px] text-slate-400 block">ଶୁଭ ରତ୍ନ (Gemstone):</span>
-                          <span className="font-bold text-emerald-400">{activeDossier.vedic.gemstone}</span>
+                          <span className="text-[10px] text-slate-400 block">{tr('ଶୁଭ ରତ୍ନ (Gemstone):', 'शुभ रत्न:', 'Lucky Gemstone:')}</span>
+                          <span className="font-bold text-emerald-400">{cleanField(activeDossier.vedic.gemstone)}</span>
                         </div>
 
                         <div className="bg-cosmic-950/70 p-2.5 rounded-xl border border-slate-800">
-                          <span className="text-[10px] text-slate-400 block">ପବିତ୍ର ଧାତୁ (Metal):</span>
-                          <span className="font-bold text-amber-300">{activeDossier.vedic.metal}</span>
+                          <span className="text-[10px] text-slate-400 block">{tr('ପବିତ୍ର ଧାତୁ (Metal):', 'पवित्र धातु:', 'Sacred Metal:')}</span>
+                          <span className="font-bold text-amber-300">{cleanField(activeDossier.vedic.metal)}</span>
                         </div>
 
                         <div className="bg-cosmic-950/70 p-2.5 rounded-xl border border-slate-800">
-                          <span className="text-[10px] text-slate-400 block">ପଞ୍ଚ ମହାଭୂତ ତତ୍ତ୍ୱ:</span>
-                          <span className="font-bold text-cyan-300">{activeDossier.vedic.element}</span>
+                          <span className="text-[10px] text-slate-400 block">{tr('ପଞ୍ଚ ମହାଭୂତ ତତ୍ତ୍ୱ:', 'पञ्च महाभूत तत्व:', 'Element (Tattva):')}</span>
+                          <span className="font-bold text-cyan-300">{cleanField(activeDossier.vedic.element)}</span>
                         </div>
 
                         <div className="bg-cosmic-950/70 p-2.5 rounded-xl border border-slate-800">
-                          <span className="text-[10px] text-slate-400 block">ସ୍ୱ-କ୍ଷେତ୍ର (Own Signs):</span>
-                          <span className="font-bold text-slate-100">{activeDossier.vedic.ownSigns}</span>
+                          <span className="text-[10px] text-slate-400 block">{tr('ସ୍ୱ-କ୍ଷେତ୍ର (Own Signs):', 'स्व-राशि (Own Signs):', 'Own Signs:')}</span>
+                          <span className="font-bold text-slate-100">{cleanField(activeDossier.vedic.ownSigns)}</span>
                         </div>
 
                         <div className="bg-cosmic-950/70 p-2.5 rounded-xl border border-slate-800">
-                          <span className="text-[10px] text-slate-400 block">ବିଶେଷ ଦୃଷ୍ଟି (Aspects):</span>
-                          <span className="font-bold text-rose-300">{activeDossier.vedic.specialAspects}</span>
+                          <span className="text-[10px] text-slate-400 block">{tr('ବିଶେଷ ଦୃଷ୍ଟି (Aspects):', 'विशेष दृष्टि (Aspects):', 'Special Aspects:')}</span>
+                          <span className="font-bold text-rose-300">{cleanField(activeDossier.vedic.specialAspects)}</span>
                         </div>
 
                         <div className="bg-cosmic-950/70 p-2.5 rounded-xl border border-slate-800">
-                          <span className="text-[10px] text-slate-400 block">ପରମ ଉଚ୍ଚ (Exaltation):</span>
-                          <span className="font-bold text-emerald-400">{activeDossier.vedic.exaltationSign}</span>
+                          <span className="text-[10px] text-slate-400 block">{tr('ପରମ ଉଚ୍ଚ (Exaltation):', 'परम उच्च राशि:', 'Exaltation Sign:')}</span>
+                          <span className="font-bold text-emerald-400">{cleanField(activeDossier.vedic.exaltationSign)}</span>
                         </div>
 
                         <div className="bg-cosmic-950/70 p-2.5 rounded-xl border border-slate-800">
-                          <span className="text-[10px] text-slate-400 block">ପରମ ନୀଚ (Debilitation):</span>
-                          <span className="font-bold text-rose-400">{activeDossier.vedic.debilitationSign}</span>
+                          <span className="text-[10px] text-slate-400 block">{tr('ପରମ ନୀଚ (Debilitation):', 'परम नीच राशि:', 'Debilitation Sign:')}</span>
+                          <span className="font-bold text-rose-400">{cleanField(activeDossier.vedic.debilitationSign)}</span>
                         </div>
                       </div>
 
                       {/* Planetary Friendship Matrix */}
                       <div className="bg-cosmic-950/80 p-3 rounded-xl border border-slate-800 text-[11px] space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="text-emerald-400 font-bold">ମିତ୍ର ଗ୍ରହ:</span>
-                          <span className="text-slate-200">{activeDossier.vedic.friendPlanets}</span>
+                          <span className="text-emerald-400 font-bold">{tr('ମିତ୍ର ଗ୍ରହ:', 'मित्र ग्रह:', 'Friend Planets:')}</span>
+                          <span className="text-slate-200">{cleanField(activeDossier.vedic.friendPlanets)}</span>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className="text-rose-400 font-bold">ଶତ୍ରୁ ଗ୍ରହ:</span>
-                          <span className="text-slate-200">{activeDossier.vedic.enemyPlanets}</span>
+                          <span className="text-rose-400 font-bold">{tr('ଶତ୍ରୁ ଗ୍ରହ:', 'शत्रु ग्रह:', 'Enemy Planets:')}</span>
+                          <span className="text-slate-200">{cleanField(activeDossier.vedic.enemyPlanets)}</span>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-400 font-bold">ସମ ଗ୍ରହ:</span>
-                          <span className="text-slate-200">{activeDossier.vedic.neutralPlanets}</span>
+                          <span className="text-slate-400 font-bold">{tr('ସମ ଗ୍ରହ:', 'सम ग्रह:', 'Neutral Planets:')}</span>
+                          <span className="text-slate-200">{cleanField(activeDossier.vedic.neutralPlanets)}</span>
                         </div>
                       </div>
 
                       {/* Surya Siddhanta Astronomical Constants */}
                       <div className="bg-amber-950/30 border border-amber-500/30 p-3.5 rounded-xl space-y-1">
                         <span className="text-amber-300 font-bold block text-[11px] font-mono">
-                          ସୂର୍ଯ୍ୟ ସିଦ୍ଧାନ୍ତ ପ୍ରାଚୀନ ଖଗୋଳ ଗଣନା (Surya Siddhanta Astronomical Constants):
+                          {tr('ସୂର୍ଯ୍ୟ ସିଦ୍ଧାନ୍ତ ପ୍ରାଚୀନ ଖଗୋଳ ଗଣନା:', 'सूर्य सिद्धांत प्राचीन खगोलीय गणना:', 'Surya Siddhanta Astronomical Constants:')}
                         </span>
                         <div className="flex items-center justify-between text-[11px] text-slate-300">
-                          <span>ମହାଯୁଗ ପରିଭ୍ରମଣ:</span>
-                          <span className="font-mono text-cosmic-gold">{activeDossier.vedic.suryaSiddhantaMotion}</span>
+                          <span>{tr('ମହାଯୁଗ ପରିଭ୍ରମଣ:', 'महायुग परिक्रमण:', 'Mahayuga Revolutions:')}</span>
+                          <span className="font-mono text-cosmic-gold">{cleanField(activeDossier.vedic.suryaSiddhantaMotion)}</span>
                         </div>
                         <div className="flex items-center justify-between text-[11px] text-slate-300">
-                          <span>ଗ୍ରହ ବ୍ୟାସ (ଯୋଜନ):</span>
-                          <span className="font-mono text-cyan-300">{activeDossier.vedic.suryaSiddhantaDiameterYojanas}</span>
+                          <span>{tr('ଗ୍ରହ ବ୍ୟାସ (ଯୋଜନ):', 'ग्रह व्यास (योजन):', 'Diameter (Yojanas):')}</span>
+                          <span className="font-mono text-cyan-300">{cleanField(activeDossier.vedic.suryaSiddhantaDiameterYojanas)}</span>
                         </div>
                       </div>
                     </div>
@@ -867,9 +958,11 @@ export const CosmicEncyclopedia: React.FC = () => {
                 <div className="text-xs text-slate-300 flex items-center justify-between border-b border-slate-800 pb-2">
                   <span className="font-bold text-white flex items-center gap-1.5">
                     <Rocket className="w-4 h-4 text-emerald-400" />
-                    {activeDossier.nameOr} ଅନ୍ୱେଷଣରେ ଐତିହାସିକ ମହାକାଶ ଅଭିଯାନ
+                    {language === 'or'
+                      ? `${activeDossier.nameOr} ଅନ୍ୱେଷଣରେ ଐତିହାସିକ ମହାକାଶ ଅଭିଯାନ`
+                      : tr('', `${activeDossier.nameEn} अन्वेषण के ऐतिहासिक अंतरिक्ष अभियान`, `Historic Space Exploration Missions to ${activeDossier.nameEn}`)}
                   </span>
-                  <span className="font-mono text-slate-400">Total: {activeDossier.spaceMissions.length} Historic Missions</span>
+                  <span className="font-mono text-slate-400">{tr('ମୋଟ', 'कुल', 'Total')}: {formatNumber(activeDossier.spaceMissions.length)} {tr('ଐତିହାସିକ ମିଶନ୍', 'ऐतिहासिक मिशन', 'Historic Missions')}</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -903,9 +996,11 @@ export const CosmicEncyclopedia: React.FC = () => {
                 <div className="text-xs text-slate-300 flex items-center justify-between border-b border-slate-800 pb-2">
                   <span className="font-bold text-white flex items-center gap-1.5">
                     <Orbit className="w-4 h-4 text-purple-400" />
-                    {activeDossier.nameOr} ର ପ୍ରମୁଖ ଉପଗ୍ରହ ଓ ମହାସାଗର ମଣ୍ଡଳ
+                    {language === 'or'
+                      ? `${activeDossier.nameOr} ର ପ୍ରମୁଖ ଉପଗ୍ରହ ଓ ମହାସାଗର ମଣ୍ଡଳ`
+                      : tr('', `${activeDossier.nameEn} के प्रमुख उपग्रह और महासागर जगत`, `Major Natural Satellites & Ocean Worlds of ${activeDossier.nameEn}`)}
                   </span>
-                  <span className="font-mono text-purple-300">{activeDossier.knownMoonsCount} Total Known Moons</span>
+                  <span className="font-mono text-purple-300">{formatNumber(activeDossier.knownMoonsCount)} {tr('ମୋଟ ଜଣାଶୁଣା ଉପଗ୍ରହ', 'कुल ज्ञात उपग्रह', 'Total Known Moons')}</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -917,13 +1012,13 @@ export const CosmicEncyclopedia: React.FC = () => {
                       <div className="flex items-center justify-between">
                         <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-purple-400" />
-                          <span>{moon.name}</span>
+                          <span>{cleanField(moon.name)}</span>
                         </h4>
                         <span className="text-[10px] font-mono text-cyan-300 font-bold">Ø {moon.diameterKm}</span>
                       </div>
 
                       <div className="text-[10px] font-mono text-slate-400">
-                        କକ୍ଷପଥ ଦୂରତା (Orbital Radius): <span className="text-white font-bold">{moon.distKm}</span>
+                        {tr('କକ୍ଷପଥ ଦୂରତା (Orbital Radius):', 'कक्षीय दूरी (Orbital Radius):', 'Orbital Radius:')} <span className="text-white font-bold">{moon.distKm}</span>
                       </div>
 
                       <p className="text-xs text-slate-300 leading-relaxed bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
@@ -948,19 +1043,23 @@ export const CosmicEncyclopedia: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Rocket className="w-4 h-4 text-emerald-400 animate-pulse" />
                 <span className="text-xs font-bold text-slate-200">
-                  {language === 'or' ? 'ମହାକାଶ ଅଭିଯାନ ଚୟନ କରନ୍ତୁ (ISRO & NASA Missions):' : 'Select Historic Space Exploration Mission:'}
+                  {tr(
+                    'ମହାକାଶ ଅଭିଯାନ ଚୟନ କରନ୍ତୁ (ISRO & NASA Missions):',
+                    'ऐतिहासिक अंतरिक्ष अभियान चुनें (ISRO & NASA):',
+                    'Select Historic Space Exploration Mission:'
+                  )}
                 </span>
               </div>
 
               {/* Filter Pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] font-medium">
                 {[
-                  { id: 'all', labelOr: 'ସମସ୍ତ (6)', labelEn: 'All Missions (6)' },
-                  { id: 'isro', labelOr: '🇮🇳 ISRO ଭାରତ', labelEn: 'ISRO India' },
-                  { id: 'nasa', labelOr: '🇺🇸 NASA ଆମେରିକା', labelEn: 'NASA / Global' },
-                  { id: 'moon', labelOr: '🌙 ଚନ୍ଦ୍ର', labelEn: 'Lunar' },
-                  { id: 'mars', labelOr: '♂ ମଙ୍ଗଳ', labelEn: 'Mars' },
-                  { id: 'deepspace', labelOr: '🔭 ଗଭୀର ମହାକାଶ', labelEn: 'Deep Space' }
+                  { id: 'all', labelOr: 'ସମସ୍ତ (୬)', labelHi: 'सभी (6)', labelEn: 'All Missions (6)' },
+                  { id: 'isro', labelOr: '🇮🇳 ISRO ଭାରତ', labelHi: '🇮🇳 ISRO भारत', labelEn: 'ISRO India' },
+                  { id: 'nasa', labelOr: '🇺🇸 NASA / ବିଶ୍ୱ', labelHi: '🇺🇸 NASA / वैश्विक', labelEn: 'NASA / Global' },
+                  { id: 'moon', labelOr: '🌙 ଚନ୍ଦ୍ର', labelHi: '🌙 चंद्रमा', labelEn: 'Lunar' },
+                  { id: 'mars', labelOr: '♂ ମଙ୍ଗଳ', labelHi: '♂ मंगल', labelEn: 'Mars' },
+                  { id: 'deepspace', labelOr: '🔭 ଗଭୀର ମହାକାଶ', labelHi: '🔭 गहन अंतरिक्ष', labelEn: 'Deep Space' }
                 ].map((f) => (
                   <button
                     key={f.id}
@@ -972,7 +1071,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                         : 'bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
                     }`}
                   >
-                    {language === 'or' ? f.labelOr : f.labelEn}
+                    {language === 'or' ? f.labelOr : language === 'hi' ? f.labelHi : f.labelEn}
                   </button>
                 ))}
               </div>
@@ -984,7 +1083,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                 type="button"
                 onClick={() => scrollMissionChips('left')}
                 className="absolute -left-2 z-10 w-7 h-7 rounded-full bg-cosmic-900/90 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500 hover:text-cosmic-950 flex items-center justify-center shadow-lg transition-all cursor-pointer opacity-80 hover:opacity-100"
-                title="Scroll Left"
+                title={tr('ବାମକୁ ସ୍କ୍ରୋଲ୍ କରନ୍ତୁ', 'बाएँ स्क्रॉल करें', 'Scroll Left')}
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -1007,7 +1106,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                       }`}
                     >
                       <span className="text-base">{m.icon}</span>
-                      <span>{m.nameOr}</span>
+                      <span>{language === 'or' ? m.nameOr : m.nameEn}</span>
                       <span
                         className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${
                           isSelected ? 'bg-cosmic-950/20 text-cosmic-950' : 'bg-slate-800 text-slate-400'
@@ -1037,7 +1136,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                 type="button"
                 onClick={() => scrollMissionChips('right')}
                 className="absolute -right-2 z-10 w-7 h-7 rounded-full bg-cosmic-900/90 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500 hover:text-cosmic-950 flex items-center justify-center shadow-lg transition-all cursor-pointer opacity-80 hover:opacity-100"
-                title="Scroll Right"
+                title={tr('ଡାହାଣକୁ ସ୍କ୍ରୋଲ୍ କରନ୍ତୁ', 'दाएँ स्क्रॉल करें', 'Scroll Right')}
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -1053,11 +1152,11 @@ export const CosmicEncyclopedia: React.FC = () => {
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`text-[10px] font-bold uppercase tracking-widest font-mono px-2.5 py-1 rounded-full border ${activeMission.badgeBg}`}>
-                    {activeMission.agency} Flagship Exploration
+                    {activeMission.agency} {tr('ପ୍ରମୁଖ ଅଭିଯାନ', 'प्रमुख अभियान', 'Flagship Exploration')}
                   </span>
 
                   <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-700 text-slate-300">
-                    Target: <strong className="text-white">{activeMission.target}</strong>
+                    {tr('ଲକ୍ଷ୍ୟ:', 'लक्ष्य:', 'Target:')} <strong className="text-white">{cleanField(activeMission.target)}</strong>
                   </span>
 
                   <span
@@ -1078,31 +1177,31 @@ export const CosmicEncyclopedia: React.FC = () => {
 
                 <h3 className="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-3 font-serif">
                   <span className="text-3xl sm:text-4xl">{activeMission.icon}</span>
-                  <span>{activeMission.nameOr}</span>
+                  <span>{language === 'or' ? activeMission.nameOr : activeMission.nameEn}</span>
                 </h3>
 
                 <p className="text-xs text-slate-300 font-mono">
-                  {activeMission.nameEn}
+                  {language === 'or' ? activeMission.nameEn : `${activeMission.agency} • ${cleanField(activeMission.target)}`}
                 </p>
               </div>
 
               {/* Quick Key Mission Badges */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="bg-cosmic-950/80 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
-                  <span className="text-[9px] text-slate-400 block font-mono">Launch Vehicle</span>
-                  <span className="text-xs font-bold text-amber-300 font-mono">{activeMission.launchVehicle.split(' ')[0]}</span>
+                  <span className="text-[9px] text-slate-400 block font-mono">{tr('ରକେଟ୍', 'रॉकेट', 'Launch Vehicle')}</span>
+                  <span className="text-xs font-bold text-amber-300 font-mono">{cleanField(activeMission.launchVehicle.split(' ')[0])}</span>
                 </div>
                 <div className="bg-cosmic-950/80 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
-                  <span className="text-[9px] text-slate-400 block font-mono">Earth Distance</span>
-                  <span className="text-xs font-bold text-cyan-300 font-mono">{activeMission.distanceFromEarth.split(' ')[0]}</span>
+                  <span className="text-[9px] text-slate-400 block font-mono">{tr('ପୃଥିବୀରୁ ଦୂରତା', 'पृथ्वी से दूरी', 'Earth Distance')}</span>
+                  <span className="text-xs font-bold text-cyan-300 font-mono">{cleanField(activeMission.distanceFromEarth.split(' ')[0])}</span>
                 </div>
                 <div className="bg-cosmic-950/80 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
-                  <span className="text-[9px] text-slate-400 block font-mono">Signal Delay</span>
-                  <span className="text-xs font-bold text-emerald-400 font-mono">{activeMission.signalDelay}</span>
+                  <span className="text-[9px] text-slate-400 block font-mono">{tr('ସିଗ୍ନାଲ୍ ବିଳମ୍ବ', 'सिग्नल विलंब', 'Signal Delay')}</span>
+                  <span className="text-xs font-bold text-emerald-400 font-mono">{cleanField(activeMission.signalDelay)}</span>
                 </div>
                 <div className="bg-cosmic-950/80 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
-                  <span className="text-[9px] text-slate-400 block font-mono">Budget</span>
-                  <span className="text-xs font-bold text-violet-300 font-mono">{activeMission.costINR || activeMission.costUSD}</span>
+                  <span className="text-[9px] text-slate-400 block font-mono">{tr('ବଜେଟ୍', 'बजट', 'Budget')}</span>
+                  <span className="text-xs font-bold text-violet-300 font-mono">{cleanField(activeMission.costINR || activeMission.costUSD || '')}</span>
                 </div>
               </div>
             </div>
@@ -1119,7 +1218,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                 }`}
               >
                 <Radio className="w-4 h-4" />
-                <span>{language === 'or' ? '🛰️ 3D କକ୍ଷପଥ ଓ ଫ୍ଲାଇଟ୍ ସିମୁଲେସନ୍' : '🛰️ 3D Orbit Flight Simulation'}</span>
+                <span>{tr('🛰️ 3D କକ୍ଷପଥ ଓ ଫ୍ଲାଇଟ୍ ସିମୁଲେସନ୍', '🛰️ 3D कक्षा एवं उड़ान सिमुलेशन', '🛰️ 3D Orbit Flight Simulation')}</span>
               </button>
 
               <button
@@ -1133,7 +1232,7 @@ export const CosmicEncyclopedia: React.FC = () => {
               >
                 <Microscope className="w-4 h-4" />
                 <span>
-                  {language === 'or' ? `🔬 ବୈଜ୍ଞାନିକ ପେଲୋଡ୍ସ (${activeMission.payloads.length})` : `🔬 Scientific Payloads (${activeMission.payloads.length})`}
+                  {tr('🔬 ବୈଜ୍ଞାନିକ ପେଲୋଡ୍ସ', '🔬 वैज्ञानिक उपकरण (Payloads)', '🔬 Scientific Payloads')} ({formatNumber(activeMission.payloads.length)})
                 </span>
               </button>
 
@@ -1148,7 +1247,7 @@ export const CosmicEncyclopedia: React.FC = () => {
               >
                 <Clock className="w-4 h-4" />
                 <span>
-                  {language === 'or' ? `📅 ଉଡ଼ାଣ ଟାଇମଲାଇନ୍ (${activeMission.timeline.length})` : `📅 Flight Milestones (${activeMission.timeline.length})`}
+                  {tr('📅 ଉଡ଼ାଣ ଟାଇମଲାଇନ୍', '📅 उड़ान समयरेखा', '📅 Flight Milestones')} ({formatNumber(activeMission.timeline.length)})
                 </span>
               </button>
 
@@ -1162,7 +1261,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                 }`}
               >
                 <Gauge className="w-4 h-4" />
-                <span>{language === 'or' ? '📋 ଟେକ୍ନିକାଲ୍ ସ୍ପେକ୍ସ ଓ ଆବିଷ୍କାର' : '📋 Technical Specs & Science'}</span>
+                <span>{tr('📋 ଟେକ୍ନିକାଲ୍ ସ୍ପେକ୍ସ ଓ ଆବିଷ୍କାର', '📋 तकनीकी विनिर्देश एवं खोज', '📋 Technical Specs & Science')}</span>
               </button>
             </div>
 
@@ -1172,13 +1271,13 @@ export const CosmicEncyclopedia: React.FC = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   {/* Left Column: 3D Mission Orbit Viewer */}
                   <div className="lg:col-span-6 space-y-4">
-                    <SafeErrorBoundary fallbackTitle={language === 'or' ? 'ମିଶନ ଫ୍ଲାଇଟ ସିମୁଲେଟର' : language === 'hi' ? 'मिशन फ्लाइट सिम्युलेटर' : 'Mission Flight Simulator'}>
+                    <SafeErrorBoundary fallbackTitle={tr('ମିଶନ ଫ୍ଲାଇଟ ସିମୁଲେଟର', 'मिशन फ्लाइट सिम्युलेटर', 'Mission Flight Simulator')}>
                       <Mission3DViewer
                         missionId={activeMission.id}
-                        missionName={activeMission.nameOr}
+                        missionName={language === 'or' ? activeMission.nameOr : activeMission.nameEn}
                         target={activeMission.target}
-                        distanceFromEarth={activeMission.distanceFromEarth}
-                        signalDelay={activeMission.signalDelay}
+                        distanceFromEarth={cleanField(activeMission.distanceFromEarth)}
+                        signalDelay={cleanField(activeMission.signalDelay)}
                         themeColor={activeMission.themeColor}
                       />
                     </SafeErrorBoundary>
@@ -1186,20 +1285,20 @@ export const CosmicEncyclopedia: React.FC = () => {
                     {/* Launch Vehicle & Spacecraft Hardware Specs */}
                     <div className="grid grid-cols-2 gap-3 bg-cosmic-950/80 border border-slate-800 p-4 rounded-2xl text-xs">
                       <div className="space-y-0.5">
-                        <span className="text-[10px] text-slate-400 block">ଉତକ୍ଷେପଣ ରକେଟ୍ (Launch Vehicle):</span>
-                        <span className="font-bold text-amber-300 font-mono text-sm">{activeMission.launchVehicle}</span>
+                        <span className="text-[10px] text-slate-400 block">{tr('ଉତକ୍ଷେପଣ ରକେଟ୍ (Launch Vehicle):', 'प्रक्षेपण यान (Launch Vehicle):', 'Launch Vehicle:')}</span>
+                        <span className="font-bold text-amber-300 font-mono text-sm">{cleanField(activeMission.launchVehicle)}</span>
                       </div>
                       <div className="space-y-0.5">
-                        <span className="text-[10px] text-slate-400 block">ଉତକ୍ଷେପଣ ସ୍ଥାନ (Launch Site):</span>
-                        <span className="font-bold text-slate-100 text-xs">{activeMission.launchSite}</span>
+                        <span className="text-[10px] text-slate-400 block">{tr('ଉତକ୍ଷେପଣ ସ୍ଥାନ (Launch Site):', 'प्रक्षेपण स्थल (Launch Site):', 'Launch Site:')}</span>
+                        <span className="font-bold text-slate-100 text-xs">{cleanField(activeMission.launchSite)}</span>
                       </div>
                       <div className="space-y-0.5 pt-2 border-t border-slate-800">
-                        <span className="text-[10px] text-slate-400 block">ମହାକାଶଯାନ ଓଜନ (Mass):</span>
-                        <span className="font-bold text-cyan-300 font-mono">{activeMission.specs.spacecraftMassKg}</span>
+                        <span className="text-[10px] text-slate-400 block">{tr('ମହାକାଶଯାନ ଓଜନ (Mass):', 'अंतरिक्ष यान द्रव्यमान (Mass):', 'Spacecraft Mass:')}</span>
+                        <span className="font-bold text-cyan-300 font-mono">{cleanField(activeMission.specs.spacecraftMassKg)}</span>
                       </div>
                       <div className="space-y-0.5 pt-2 border-t border-slate-800">
-                        <span className="text-[10px] text-slate-400 block">ଶକ୍ତି ଉତ୍ପାଦନ (Power Output):</span>
-                        <span className="font-bold text-emerald-400 font-mono">{activeMission.specs.powerOutputWatts}</span>
+                        <span className="text-[10px] text-slate-400 block">{tr('ଶକ୍ତି ଉତ୍ପାଦନ (Power Output):', 'विद्युत क्षमता (Power Output):', 'Power Output:')}</span>
+                        <span className="font-bold text-emerald-400 font-mono">{cleanField(activeMission.specs.powerOutputWatts)}</span>
                       </div>
                     </div>
                   </div>
@@ -1210,7 +1309,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                     <div className="bg-gradient-to-r from-emerald-950/40 via-cosmic-950/80 to-teal-950/40 border border-emerald-500/30 p-4 rounded-2xl space-y-1.5 shadow-xl">
                       <span className="text-[11px] font-bold text-emerald-300 font-mono uppercase tracking-wider flex items-center gap-1.5">
                         <Award className="w-4 h-4 text-emerald-400" />
-                        ମୁଖ୍ୟ ଐତିହାସିକ ସଫଳତା (Key Historic Milestone):
+                        {tr('ମୁଖ୍ୟ ଐତିହାସିକ ସଫଳତା (Key Historic Milestone):', 'प्रमुख ऐतिहासिक उपलब्धि (Milestone):', 'Key Historic Milestone:')}
                       </span>
                       <h4 className="text-base font-bold text-white font-serif leading-snug">
                         {language === 'or' ? activeMission.headlineOr : activeMission.headlineEn}
@@ -1221,7 +1320,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                     <div className="bg-cosmic-950/80 border border-slate-800 p-4 rounded-2xl space-y-3 shadow-xl text-xs">
                       <span className="text-cosmic-gold font-bold flex items-center gap-1.5 text-xs">
                         <BookOpen className="w-4 h-4" />
-                        ଅଭିଯାନ ସମ୍ପୂର୍ଣ୍ଣ ବିବରଣୀ (Mission Comprehensive Narrative):
+                        {tr('ଅଭିଯାନ ସମ୍ପୂର୍ଣ୍ଣ ବିବରଣୀ (Mission Comprehensive Narrative):', 'अभियान का विस्तृत वैज्ञानिक विवरण:', 'Mission Comprehensive Narrative:')}
                       </span>
                       <p className="text-slate-200 leading-relaxed text-xs">
                         {language === 'or' ? activeMission.summaryOr : activeMission.summaryEn}
@@ -1232,10 +1331,10 @@ export const CosmicEncyclopedia: React.FC = () => {
                     <div className="bg-sky-950/30 border border-sky-500/30 p-4 rounded-2xl space-y-2 text-xs">
                       <span className="text-sky-300 font-bold flex items-center gap-1.5 text-xs">
                         <Orbit className="w-4 h-4" />
-                        କକ୍ଷପଥ ଜ୍ୟାମିତି (Orbit & Trajectory Profile):
+                        {tr('କକ୍ଷପଥ ଜ୍ୟାମିତି (Orbit & Trajectory Profile):', 'कक्षा ज्यामिति एवं प्रक्षेप पथ:', 'Orbit & Trajectory Profile:')}
                       </span>
                       <p className="text-slate-300 font-mono text-[11px] leading-relaxed">
-                        {activeMission.orbitType}
+                        {cleanField(activeMission.orbitType)}
                       </p>
                     </div>
                   </div>
@@ -1249,9 +1348,11 @@ export const CosmicEncyclopedia: React.FC = () => {
                 <div className="text-xs text-slate-300 flex items-center justify-between border-b border-slate-800 pb-2">
                   <span className="font-bold text-white flex items-center gap-1.5">
                     <Microscope className="w-4 h-4 text-cyan-400" />
-                    {activeMission.nameOr} ରେ ଥିବା ବୈଜ୍ଞାନିକ ଯନ୍ତ୍ରପାତି (Scientific Instruments)
+                    {language === 'or'
+                      ? `${activeMission.nameOr} ରେ ଥିବା ବୈଜ୍ଞାନିକ ଯନ୍ତ୍ରପାତି`
+                      : tr('', `${activeMission.nameEn} में स्थापित वैज्ञानिक उपकरण`, `Scientific Instruments aboard ${activeMission.nameEn}`)}
                   </span>
-                  <span className="font-mono text-cyan-300">Total: {activeMission.payloads.length} Advanced Instruments</span>
+                  <span className="font-mono text-cyan-300">{tr('ମୋଟ', 'कुल', 'Total')}: {formatNumber(activeMission.payloads.length)} {tr('ଉନ୍ନତ ଯନ୍ତ୍ରପାତି', 'उन्नत उपकरण', 'Advanced Instruments')}</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1264,7 +1365,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                         <span className="text-sm font-bold text-cyan-300 font-mono px-2.5 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/20">
                           {p.name}
                         </span>
-                        <span className="text-[10px] font-mono text-slate-400">Calibrated Payload</span>
+                        <span className="text-[10px] font-mono text-slate-400">{tr('କ୍ୟାଲିବ୍ରେଟେଡ୍ ପେଲୋଡ୍', 'कैलिब्रेटेड पेलोड', 'Calibrated Payload')}</span>
                       </div>
 
                       <h4 className="text-xs font-bold text-white font-serif">{p.fullName}</h4>
@@ -1284,13 +1385,13 @@ export const CosmicEncyclopedia: React.FC = () => {
                 <div className="text-xs text-slate-300 flex items-center justify-between border-b border-slate-800 pb-2">
                   <span className="font-bold text-white flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-amber-400" />
-                    ମହାକାଶ ଅଭିଯାନର ଐତିହାସିକ ଉଡ଼ାଣ ଟାଇମଲାଇନ୍
+                    {tr('ମହାକାଶ ଅଭିଯାନର ଐତିହାସିକ ଉଡ଼ାଣ ଟାଇମଲାଇନ୍', 'अंतरिक्ष अभियान की ऐतिहासिक उड़ान समयरेखा', 'Historic Mission Flight Timeline')}
                   </span>
-                  <span className="font-mono text-amber-300">{activeMission.timeline.length} Key Flight Steps</span>
+                  <span className="font-mono text-amber-300">{formatNumber(activeMission.timeline.length)} {tr('ପ୍ରମୁଖ ପର୍ଯ୍ୟାୟ', 'प्रमुख चरण', 'Key Flight Steps')}</span>
                 </div>
 
                 <div className="relative border-l-2 border-amber-500/40 ml-4 space-y-6 py-2">
-                  {activeMission.timeline.map((item, idx) => (
+                  {activeMission.timeline.map((item) => (
                     <div key={item.date} className="relative pl-6 space-y-1 group">
                       {/* Timeline Dot */}
                       <span className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-cosmic-950 border-2 border-amber-400 flex items-center justify-center group-hover:scale-125 transition-all">
@@ -1319,25 +1420,25 @@ export const CosmicEncyclopedia: React.FC = () => {
                   <div className="bg-cosmic-950/80 border border-slate-800 p-5 rounded-2xl space-y-3 shadow-xl">
                     <span className="text-xs font-bold text-purple-300 uppercase tracking-wider font-mono flex items-center gap-1.5">
                       <Gauge className="w-4 h-4 text-purple-400" />
-                      ମହାକାଶଯାନ ଇଞ୍ଜିନିୟରିଂ ସ୍ପେସିଫିକେସନ୍ (Spacecraft Hardware)
+                      {tr('ମହାକାଶଯାନ ଇଞ୍ଜିନିୟରିଂ ସ୍ପେସିଫିକେସନ୍ (Spacecraft Hardware)', 'अंतरिक्ष यान अभियांत्रिकी विनिर्देश (Hardware)', 'Spacecraft Engineering Specifications')}
                     </span>
 
                     <div className="space-y-2 text-xs">
                       <div className="flex items-center justify-between py-1.5 border-b border-slate-800">
-                        <span className="text-slate-400">ମୋଟ ବସ୍ତୁତ୍ୱ (Total Mass):</span>
-                        <span className="font-bold text-white font-mono">{activeMission.specs.spacecraftMassKg}</span>
+                        <span className="text-slate-400">{tr('ମୋଟ ବସ୍ତୁତ୍ୱ (Total Mass):', 'कुल द्रव्यमान (Total Mass):', 'Total Mass:')}</span>
+                        <span className="font-bold text-white font-mono">{cleanField(activeMission.specs.spacecraftMassKg)}</span>
                       </div>
                       <div className="flex items-center justify-between py-1.5 border-b border-slate-800">
-                        <span className="text-slate-400">ବିଦ୍ୟୁତ୍ ଶକ୍ତି (Power System):</span>
-                        <span className="font-bold text-emerald-400 font-mono">{activeMission.specs.powerOutputWatts}</span>
+                        <span className="text-slate-400">{tr('ବିଦ୍ୟୁତ୍ ଶକ୍ତି (Power System):', 'विद्युत प्रणाली (Power):', 'Power System:')}</span>
+                        <span className="font-bold text-emerald-400 font-mono">{cleanField(activeMission.specs.powerOutputWatts)}</span>
                       </div>
                       <div className="flex items-center justify-between py-1.5 border-b border-slate-800">
-                        <span className="text-slate-400">ମିଶନ୍ ଅବଧି (Mission Lifetime):</span>
-                        <span className="font-bold text-amber-300 font-mono">{activeMission.specs.missionDuration}</span>
+                        <span className="text-slate-400">{tr('ମିଶନ୍ ଅବଧି (Mission Lifetime):', 'मिशन अवधि (Lifetime):', 'Mission Lifetime:')}</span>
+                        <span className="font-bold text-amber-300 font-mono">{cleanField(activeMission.specs.missionDuration)}</span>
                       </div>
                       <div className="flex items-center justify-between py-1.5 border-b border-slate-800">
-                        <span className="text-slate-400">ରେଡିଓ ସିଗ୍ନାଲ୍ ସମୟ (Light Travel):</span>
-                        <span className="font-bold text-cyan-300 font-mono">{activeMission.signalDelay}</span>
+                        <span className="text-slate-400">{tr('ରେଡିଓ ସିଗ୍ନାଲ୍ ସମୟ (Light Travel):', 'रेडियो सिग्नल समय:', 'Radio Light-Travel Time:')}</span>
+                        <span className="font-bold text-cyan-300 font-mono">{cleanField(activeMission.signalDelay)}</span>
                       </div>
                     </div>
                   </div>
@@ -1345,7 +1446,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                   <div className="bg-cosmic-950/80 border border-slate-800 p-5 rounded-2xl space-y-3 shadow-xl">
                     <span className="text-xs font-bold text-cosmic-gold uppercase tracking-wider font-mono flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-cosmic-saffron" />
-                      ପ୍ରମୁଖ ବୈଜ୍ଞାନିକ ଆବିଷ୍କାର (Key Scientific Discoveries)
+                      {tr('ପ୍ରମୁଖ ବୈଜ୍ଞାନିକ ଆବିଷ୍କାର (Key Scientific Discoveries)', 'प्रमुख वैज्ञानिक खोज (Discoveries)', 'Key Scientific Discoveries')}
                     </span>
 
                     <div className="bg-cosmic-900/80 border border-cosmic-gold/30 p-4 rounded-xl text-xs text-slate-200 leading-relaxed">
@@ -1353,8 +1454,8 @@ export const CosmicEncyclopedia: React.FC = () => {
                     </div>
 
                     <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2">
-                      <span>Agency: <strong className="text-white">{activeMission.agency}</strong></span>
-                      <span>Target: <strong className="text-white">{activeMission.target}</strong></span>
+                      <span>{tr('ସଂସ୍ଥା', 'एजेंसी', 'Agency')}: <strong className="text-white">{activeMission.agency}</strong></span>
+                      <span>{tr('ଲକ୍ଷ୍ୟ', 'लक्ष्य', 'Target')}: <strong className="text-white">{cleanField(activeMission.target)}</strong></span>
                     </div>
                   </div>
                 </div>
@@ -1373,13 +1474,17 @@ export const CosmicEncyclopedia: React.FC = () => {
             <div className="space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-widest text-cyan-400 flex items-center gap-1.5">
                 <Microscope className="w-4 h-4 text-cyan-400" />
-                NASA JPL & Vedic Science Research Engine
+                {tr('NASA JPL ଓ ବୈଦିକ ବିଜ୍ଞାନ ଗବେଷଣା ଇଞ୍ଜିନ୍', 'NASA JPL एवं वैदिक विज्ञान अनुसंधान इंजन', 'NASA JPL & Vedic Science Research Engine')}
               </span>
               <h3 className="text-xl font-bold text-white font-serif">
-                {language === 'or' ? 'ମହାକାଶ ପଦାର୍ଥ ବିଜ୍ଞାନ ଲାବୋରେଟୋରୀ (Astrophysics Lab)' : 'Astrophysics & Orbital Mechanics Laboratory'}
+                {tr('ମହାକାଶ ପଦାର୍ଥ ବିଜ୍ଞାନ ଲାବୋରେଟୋରୀ (Astrophysics Lab)', 'खगोल भौतिकी प्रयोगशाला (Astrophysics Lab)', 'Astrophysics & Orbital Mechanics Laboratory')}
               </h3>
               <p className="text-xs text-slate-300">
-                କେପଲରଙ୍କ ନିୟମ, ନ୍ୟୁଟନୀୟ ମାଧ୍ୟାକର୍ଷଣ, ପଳାୟନ ବେଗ (Escape Velocity) ଏବଂ ପ୍ରାଚୀନ ଭାରତୀୟ ଖଗୋଳ ବିଜ୍ଞାନର ତୁଳନାତ୍ମକ ବିଶ୍ଳେଷଣ।
+                {tr(
+                  'କେପଲରଙ୍କ ନିୟମ, ନ୍ୟୁଟନୀୟ ମାଧ୍ୟାକର୍ଷଣ, ପଳାୟନ ବେଗ (Escape Velocity) ଏବଂ ପ୍ରାଚୀନ ଭାରତୀୟ ଖଗୋଳ ବିଜ୍ଞାନର ତୁଳନାତ୍ମକ ବିଶ୍ଳେଷଣ।',
+                  'केप्लर के नियम, न्यूटोनियन गुरुत्वाकर्षण, पलायन वेग (Escape Velocity) और प्राचीन भारतीय खगोल विज्ञान का तुलनात्मक विश्लेषण।',
+                  'Comparative analysis of Keplerian orbital laws, Newtonian gravity, escape velocity mechanics, and ancient Indian astronomy.'
+                )}
               </p>
             </div>
             <div className="flex items-center gap-2 bg-cosmic-900/80 border border-slate-700 px-3 py-2 rounded-xl text-xs font-mono text-cyan-300">
@@ -1394,33 +1499,34 @@ export const CosmicEncyclopedia: React.FC = () => {
               <div>
                 <h4 className="text-base font-bold text-white flex items-center gap-2">
                   <Calculator className="w-4 h-4 text-cosmic-gold" />
-                  <span>କେପଲରଙ୍କ ତୃତୀୟ ନିୟମ ଗଣକ (Kepler’s 3rd Law Harmonic Calculator)</span>
+                  <span>{tr('କେପଲରଙ୍କ ତୃତୀୟ ନିୟମ ଗଣକ (Kepler’s 3rd Law)', 'केप्लर का तृतीय नियम कैलकुलेटर (Harmonic Law)', 'Kepler’s 3rd Law Harmonic Calculator')}</span>
                 </h4>
                 <p className="text-xs text-slate-400">
-                  ସୂର୍ଯ୍ୟଙ୍କ ଚାରିପାଖରେ କକ୍ଷୀୟ ପରିଭ୍ରମଣ କାଳ: <span className="font-mono text-cosmic-gold">T² = a³</span>
+                  {tr('ସୂର୍ଯ୍ୟଙ୍କ ଚାରିପାଖରେ କକ୍ଷୀୟ ପରିଭ୍ରମଣ କାଳ:', 'सूर्य के चारों ओर कक्षीय परिक्रमण काल:', 'Heliocentric orbital period relation:')}{' '}
+                  <span className="font-mono text-cosmic-gold">T² = a³</span>
                 </p>
               </div>
               <div className="text-xs font-mono text-slate-400 bg-cosmic-900 px-3 py-1 rounded-lg border border-slate-800">
-                Formula: T (years) = a^(1.5)
+                {tr('ସୂତ୍ର', 'सूत्र', 'Formula')}: T ({tr('ବର୍ଷ', 'वर्ष', 'years')}) = a^(1.5)
               </div>
             </div>
 
             {/* Presets */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-400 font-bold">ତ୍ୱରିତ ପରୀକ୍ଷଣ:</span>
+              <span className="text-xs text-slate-400 font-bold">{tr('ତ୍ୱରିତ ପରୀକ୍ଷଣ:', 'त्वरित परीक्षण:', 'Quick Presets:')}</span>
               {[
-                { name: 'Mercury', au: 0.387 },
-                { name: 'Venus', au: 0.723 },
-                { name: 'Earth', au: 1.000 },
-                { name: 'Mars', au: 1.524 },
-                { name: 'Jupiter', au: 5.204 },
-                { name: 'Saturn', au: 9.582 },
-                { name: 'Uranus', au: 19.20 },
-                { name: 'Neptune', au: 30.05 },
-                { name: 'Halley Comet', au: 17.8 }
-              ].map(item => (
+                { key: 'Mercury', name: tr('ବୁଧ (Mercury)', 'बुध (Mercury)', 'Mercury'), au: 0.387 },
+                { key: 'Venus', name: tr('ଶୁକ୍ର (Venus)', 'शुक्र (Venus)', 'Venus'), au: 0.723 },
+                { key: 'Earth', name: tr('ପୃଥିବୀ (Earth)', 'पृथ्वी (Earth)', 'Earth'), au: 1.000 },
+                { key: 'Mars', name: tr('ମଙ୍ଗଳ (Mars)', 'मंगल (Mars)', 'Mars'), au: 1.524 },
+                { key: 'Jupiter', name: tr('ବୃହସ୍ପତି (Jupiter)', 'बृहस्पति (Jupiter)', 'Jupiter'), au: 5.204 },
+                { key: 'Saturn', name: tr('ଶନି (Saturn)', 'शनि (Saturn)', 'Saturn'), au: 9.582 },
+                { key: 'Uranus', name: tr('ଅରୁଣ (Uranus)', 'अरुण (Uranus)', 'Uranus'), au: 19.20 },
+                { key: 'Neptune', name: tr('ବରୁଣ (Neptune)', 'वरुण (Neptune)', 'Neptune'), au: 30.05 },
+                { key: 'Halley Comet', name: tr('ହ୍ୟାଲି ଧୂମକେତୁ', 'हैली धूमकेतु', 'Halley Comet'), au: 17.8 }
+              ].map((item) => (
                 <button
-                  key={item.name}
+                  key={item.key}
                   type="button"
                   onClick={() => setKeplerAU(item.au)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer border ${
@@ -1429,7 +1535,7 @@ export const CosmicEncyclopedia: React.FC = () => {
                       : 'bg-cosmic-900 text-slate-300 border-slate-800 hover:border-slate-600'
                   }`}
                 >
-                  {item.name} ({item.au} AU)
+                  {item.name} ({formatNumber(item.au)} AU)
                 </button>
               ))}
             </div>
@@ -1438,7 +1544,7 @@ export const CosmicEncyclopedia: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center pt-2">
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-300 block">
-                  କକ୍ଷପଥର ଅର୍ଦ୍ଧ-ଦୀର୍ଘ ଅକ୍ଷ (Semi-Major Axis, a in AU):
+                  {tr('କକ୍ଷପଥର ଅର୍ଦ୍ଧ-ଦୀର୍ଘ ଅକ୍ଷ (Semi-Major Axis, a in AU):', 'कक्षा का अर्ध-प्रमुख अक्ष (Semi-Major Axis, a in AU):', 'Semi-Major Axis (a in AU):')}
                 </label>
                 <div className="flex items-center gap-3">
                   <input
@@ -1472,18 +1578,18 @@ export const CosmicEncyclopedia: React.FC = () => {
                 return (
                   <div className="grid grid-cols-3 gap-3 bg-cosmic-900/80 p-4 rounded-xl border border-slate-800 text-center font-mono">
                     <div>
-                      <span className="text-[10px] text-slate-400 block">Orbital Period:</span>
+                      <span className="text-[10px] text-slate-400 block">{tr('କକ୍ଷୀୟ ବର୍ଷ:', 'कक्षीय वर्ष:', 'Orbital Period:')}</span>
                       <span className="text-base font-bold text-cosmic-gold">
-                        {periodYears < 0.1 ? periodYears.toFixed(3) : periodYears.toFixed(2)} Yrs
+                        {formatNumber(periodYears < 0.1 ? periodYears.toFixed(3) : periodYears.toFixed(2))} {tr('ବର୍ଷ', 'वर्ष', 'Yrs')}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 block">Earth Days:</span>
-                      <span className="text-base font-bold text-cyan-300">{periodDays.toFixed(1)} Days</span>
+                      <span className="text-[10px] text-slate-400 block">{tr('ପୃଥିବୀ ଦିନ:', 'पृथ्वी दिवस:', 'Earth Days:')}</span>
+                      <span className="text-base font-bold text-cyan-300">{formatNumber(periodDays.toFixed(1))} {tr('ଦିନ', 'दिन', 'Days')}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 block">Orbital Speed:</span>
-                      <span className="text-base font-bold text-emerald-400">{orbVelocity.toFixed(2)} km/s</span>
+                      <span className="text-[10px] text-slate-400 block">{tr('କକ୍ଷୀୟ ବେଗ:', 'कक्षीय वेग:', 'Orbital Speed:')}</span>
+                      <span className="text-base font-bold text-emerald-400">{formatNumber(orbVelocity.toFixed(2))} km/s</span>
                     </div>
                   </div>
                 );
@@ -1497,32 +1603,33 @@ export const CosmicEncyclopedia: React.FC = () => {
               <div>
                 <h4 className="text-base font-bold text-white flex items-center gap-2">
                   <Gauge className="w-4 h-4 text-emerald-400" />
-                  <span>ମାଧ୍ୟାକର୍ଷଣ ଓ ପଳାୟନ ବେଗ ଗଣକ (Surface Gravity & Escape Velocity Calculator)</span>
+                  <span>{tr('ମାଧ୍ୟାକର୍ଷଣ ଓ ପଳାୟନ ବେଗ ଗଣକ (Gravity & Escape Velocity)', 'गुरुत्वाकर्षण एवं पलायन वेग कैलकुलेटर', 'Surface Gravity & Escape Velocity Calculator')}</span>
                 </h4>
                 <p className="text-xs text-slate-400">
-                  ନ୍ୟୁଟନ୍ ମାଧ୍ୟାକର୍ଷଣ ସୂତ୍ର: <span className="font-mono text-emerald-400">g = GM/R²</span>, <span className="font-mono text-cyan-400">v_esc = √(2GM/R)</span>
+                  {tr('ନ୍ୟୁଟନ୍ ମାଧ୍ୟାକର୍ଷଣ ସୂତ୍ର:', 'न्यूटन गुरुत्वाकर्षण सूत्र:', 'Newtonian gravity formula:')}{' '}
+                  <span className="font-mono text-emerald-400">g = GM/R²</span>, <span className="font-mono text-cyan-400">v_esc = √(2GM/R)</span>
                 </p>
               </div>
               <div className="text-xs font-mono text-slate-400 bg-cosmic-900 px-3 py-1 rounded-lg border border-slate-800">
-                Earth Normalized: M⊕ = 1, R⊕ = 1
+                {tr('ପୃଥିବୀ ମାନକ', 'पृथ्वी मानक', 'Earth Normalized')}: M⊕ = 1, R⊕ = 1
               </div>
             </div>
 
             {/* Presets */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-400 font-bold">ଜଣାଶୁଣା ଗ୍ରହ ପ୍ରିସେଟ୍:</span>
+              <span className="text-xs text-slate-400 font-bold">{tr('ଜଣାଶୁଣା ଗ୍ରହ ପ୍ରିସେଟ୍:', 'प्रमुख ग्रह प्रीसेट:', 'Planet Presets:')}</span>
               {[
-                { name: 'Mercury', m: 0.055, r: 0.383 },
-                { name: 'Venus', m: 0.815, r: 0.949 },
-                { name: 'Earth', m: 1.000, r: 1.000 },
-                { name: 'Moon', m: 0.0123, r: 0.2724 },
-                { name: 'Mars', m: 0.107, r: 0.532 },
-                { name: 'Jupiter', m: 317.8, r: 11.21 },
-                { name: 'Saturn', m: 95.2, r: 9.45 },
-                { name: 'Sun', m: 333000, r: 109.2 }
-              ].map(item => (
+                { key: 'Mercury', name: tr('ବୁଧ (Mercury)', 'बुध (Mercury)', 'Mercury'), m: 0.055, r: 0.383 },
+                { key: 'Venus', name: tr('ଶୁକ୍ର (Venus)', 'शुक्र (Venus)', 'Venus'), m: 0.815, r: 0.949 },
+                { key: 'Earth', name: tr('ପୃଥିବୀ (Earth)', 'पृथ्वी (Earth)', 'Earth'), m: 1.000, r: 1.000 },
+                { key: 'Moon', name: tr('ଚନ୍ଦ୍ର (Moon)', 'चंद्रमा (Moon)', 'Moon'), m: 0.0123, r: 0.2724 },
+                { key: 'Mars', name: tr('ମଙ୍ଗଳ (Mars)', 'मंगल (Mars)', 'Mars'), m: 0.107, r: 0.532 },
+                { key: 'Jupiter', name: tr('ବୃହସ୍ପତି (Jupiter)', 'बृहस्पति (Jupiter)', 'Jupiter'), m: 317.8, r: 11.21 },
+                { key: 'Saturn', name: tr('ଶନି (Saturn)', 'शनि (Saturn)', 'Saturn'), m: 95.2, r: 9.45 },
+                { key: 'Sun', name: tr('ସୂର୍ଯ୍ୟ (Sun)', 'सूर्य (Sun)', 'Sun'), m: 333000, r: 109.2 }
+              ].map((item) => (
                 <button
-                  key={item.name}
+                  key={item.key}
                   type="button"
                   onClick={() => {
                     setCalcMass(item.m);
@@ -1539,8 +1646,8 @@ export const CosmicEncyclopedia: React.FC = () => {
               <div className="space-y-3">
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span className="text-slate-300 font-bold">ଗ୍ରହର ବସ୍ତୁତ୍ୱ (Mass, M/M⊕):</span>
-                    <span className="font-mono text-cosmic-gold font-bold">{calcMass} Earth Masses</span>
+                    <span className="text-slate-300 font-bold">{tr('ଗ୍ରହର ବସ୍ତୁତ୍ୱ (Mass, M/M⊕):', 'ग्रह द्रव्यमान (Mass, M/M⊕):', 'Mass (M/M⊕):')}</span>
+                    <span className="font-mono text-cosmic-gold font-bold">{formatNumber(calcMass)} {tr('ପୃଥିବୀ ବସ୍ତୁତ୍ୱ', 'पृथ्वी द्रव्यमान', 'Earth Masses')}</span>
                   </div>
                   <input
                     type="number"
@@ -1555,8 +1662,8 @@ export const CosmicEncyclopedia: React.FC = () => {
 
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span className="text-slate-300 font-bold">ଗ୍ରହର ବ୍ୟାସାର୍ଦ୍ଧ (Radius, R/R⊕):</span>
-                    <span className="font-mono text-cyan-400 font-bold">{calcRadius} Earth Radii</span>
+                    <span className="text-slate-300 font-bold">{tr('ଗ୍ରହର ବ୍ୟାସାର୍ଦ୍ଧ (Radius, R/R⊕):', 'ग्रह त्रिज्या (Radius, R/R⊕):', 'Radius (R/R⊕):')}</span>
+                    <span className="font-mono text-cyan-400 font-bold">{formatNumber(calcRadius)} {tr('ପୃଥିବୀ ବ୍ୟାସାର୍ଦ୍ଧ', 'पृथ्वी त्रिज्या', 'Earth Radii')}</span>
                   </div>
                   <input
                     type="number"
@@ -1582,19 +1689,31 @@ export const CosmicEncyclopedia: React.FC = () => {
                 return (
                   <div className="grid grid-cols-2 gap-3 bg-cosmic-900/80 p-4 rounded-xl border border-slate-800 font-mono text-xs">
                     <div className="p-3 bg-cosmic-950/60 rounded-lg border border-slate-800">
-                      <span className="text-slate-400 block text-[10px]">Surface Gravity (g):</span>
-                      <span className="text-lg font-bold text-amber-300">{gMs2.toFixed(2)} m/s²</span>
-                      <span className="text-[10px] text-slate-500 block">({gEarth.toFixed(2)}g Earth)</span>
+                      <span className="text-slate-400 block text-[10px]">{tr('ପୃଷ୍ଠ ମାଧ୍ୟାକର୍ଷଣ (g):', 'सतही गुरुत्व (g):', 'Surface Gravity (g):')}</span>
+                      <span className="text-lg font-bold text-amber-300">{formatNumber(gMs2.toFixed(2))} m/s²</span>
+                      <span className="text-[10px] text-slate-500 block">({formatNumber(gEarth.toFixed(2))}g {tr('ପୃଥିବୀ', 'पृथ्वी', 'Earth')})</span>
                     </div>
 
                     <div className="p-3 bg-cosmic-950/60 rounded-lg border border-slate-800">
-                      <span className="text-slate-400 block text-[10px]">Escape Velocity:</span>
-                      <span className="text-lg font-bold text-cyan-300">{vEscKmS.toFixed(2)} km/s</span>
-                      <span className="text-[10px] text-slate-500 block">{(vEscKmS * 3600).toLocaleString()} km/h</span>
+                      <span className="text-slate-400 block text-[10px]">{tr('ପଳାୟନ ବେଗ (v_esc):', 'पलायन वेग (v_esc):', 'Escape Velocity:')}</span>
+                      <span className="text-lg font-bold text-cyan-300">{formatNumber(vEscKmS.toFixed(2))} km/s</span>
+                      <span className="text-[10px] text-slate-500 block">{formatNumber(Math.round(vEscKmS * 3600))} km/h</span>
                     </div>
 
                     <div className="col-span-2 p-2.5 bg-emerald-950/30 rounded-lg border border-emerald-500/30 text-slate-300 text-[11px]">
-                      💡 <span className="font-bold text-emerald-400">୭୦ କେଜି ଓଜନର ମଣିଷ</span> ଏହି ଗ୍ରହରେ ଓଜନ ଅନୁଭବ କରିବ: <span className="font-bold text-white">{weight70kg} kg</span>!
+                      💡 {language === 'or' ? (
+                        <>
+                          <span className="font-bold text-emerald-400">୭୦ କେଜି ଓଜନର ମଣିଷ</span> ଏହି ଗ୍ରହରେ ଓଜନ ଅନୁଭବ କରିବ: <span className="font-bold text-white">{formatNumber(weight70kg)} kg</span>!
+                        </>
+                      ) : language === 'hi' ? (
+                        <>
+                          <span className="font-bold text-emerald-400">70 किग्रा भार वाले व्यक्ति</span> का इस ग्रह पर भार होगा: <span className="font-bold text-white">{formatNumber(weight70kg)} kg</span>!
+                        </>
+                      ) : (
+                        <>
+                          A <span className="font-bold text-emerald-400">70 kg person</span> would weigh <span className="font-bold text-white">{formatNumber(weight70kg)} kg</span> here!
+                        </>
+                      )}
                     </div>
                   </div>
                 );
@@ -1607,10 +1726,14 @@ export const CosmicEncyclopedia: React.FC = () => {
             <div>
               <h4 className="text-base font-bold text-white flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-cosmic-saffron" />
-                <span>ପ୍ରାଚୀନ ଭାରତୀୟ ସିଦ୍ଧାନ୍ତ ଓ ନାସା (Surya Siddhanta & Aryabhata vs NASA)</span>
+                <span>{tr('ପ୍ରାଚୀନ ଭାରତୀୟ ସିଦ୍ଧାନ୍ତ ଓ ନାସା (Surya Siddhanta & Aryabhata vs NASA)', 'प्राचीन भारतीय सिद्धांत बनाम NASA (Surya Siddhanta & Aryabhata)', 'Ancient Indian Astronomy (Surya Siddhanta & Aryabhata) vs NASA')}</span>
               </h4>
               <p className="text-xs text-slate-400">
-                ୧,୫୦୦ ବର୍ଷ ପୂର୍ବେ ଆର୍ଯ୍ୟଭଟ୍ଟ (୪୯୯ ଖ୍ରୀଷ୍ଟାବ୍ଦ) ଏବଂ ସୂର୍ଯ୍ୟ ସିଦ୍ଧାନ୍ତର ଗଣନା ଆଧୁନିକ ନାସା ସହ ୯୯.୯% ସଠିକ୍!
+                {tr(
+                  '୧,୫୦୦ ବର୍ଷ ପୂର୍ବେ ଆର୍ଯ୍ୟଭଟ୍ଟ (୪୯୯ ଖ୍ରୀଷ୍ଟାବ୍ଦ) ଏବଂ ସୂର୍ଯ୍ୟ ସିଦ୍ଧାନ୍ତର ଗଣନା ଆଧୁନିକ ନାସା ସହ ୯୯.୯% ସଠିକ୍!',
+                  '1,500 वर्ष पूर्व आर्यभट्ट (499 ई.) एवं सूर्य सिद्धांत की गणनाएँ आधुनिक NASA मानों के 99.9% अनुरूप हैं!',
+                  'Aryabhata (499 CE) and Surya Siddhanta orbital constants align within 99.9% of modern NASA telemetry!'
+                )}
               </p>
             </div>
 
@@ -1618,48 +1741,48 @@ export const CosmicEncyclopedia: React.FC = () => {
               <table className="w-full text-left text-xs text-slate-300 border-collapse">
                 <thead>
                   <tr className="border-b border-slate-800 text-slate-400 font-mono text-[11px] bg-cosmic-900/60">
-                    <th className="p-3">ପରିମାପ (Parameter)</th>
-                    <th className="p-3 text-amber-400">ସୂର୍ଯ୍ୟ ସିଦ୍ଧାନ୍ତ / ଆର୍ଯ୍ୟଭଟ୍ଟ (Vedic)</th>
-                    <th className="p-3 text-cyan-400">ଆଧୁନିକ ନାସା (Modern NASA)</th>
-                    <th className="p-3 text-emerald-400">ନିର୍ଭୁଲତା (Accuracy)</th>
+                    <th className="p-3">{tr('ପରିମାପ (Parameter)', 'मापदंड (Parameter)', 'Parameter')}</th>
+                    <th className="p-3 text-amber-400">{tr('ସୂର୍ଯ୍ୟ ସିଦ୍ଧାନ୍ତ / ଆର୍ଯ୍ୟଭଟ୍ଟ (Vedic)', 'सूर्य सिद्धांत / आर्यभट्ट (वैदिक)', 'Surya Siddhanta / Aryabhata')}</th>
+                    <th className="p-3 text-cyan-400">{tr('ଆଧୁନିକ ନାସା (Modern NASA)', 'आधुनिक NASA मान', 'Modern NASA Value')}</th>
+                    <th className="p-3 text-emerald-400">{tr('ନିର୍ଭୁଲତା (Accuracy)', 'सटीकता (Accuracy)', 'Precision / Concordance')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800 font-mono text-[11px]">
                   <tr>
-                    <td className="p-3 font-bold text-slate-200">Sidereal Year Length (ନକ୍ଷତ୍ର ବର୍ଷ)</td>
-                    <td className="p-3 text-amber-300">365.258756 Days</td>
-                    <td className="p-3 text-cyan-300">365.256363 Days</td>
+                    <td className="p-3 font-bold text-slate-200">{tr('ନକ୍ଷତ୍ର ବର୍ଷ (Sidereal Year Length)', 'नाक्षत्र वर्ष अवधि (Sidereal Year)', 'Sidereal Year Length')}</td>
+                    <td className="p-3 text-amber-300">365.258756 {tr('ଦିନ', 'दिन', 'Days')}</td>
+                    <td className="p-3 text-cyan-300">365.256363 {tr('ଦିନ', 'दिन', 'Days')}</td>
                     <td className="p-3 text-emerald-400 font-bold">99.999% (+3.4 min/yr)</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-bold text-slate-200">Earth Circumference (ପୃଥିବୀର ପରିଧି)</td>
+                    <td className="p-3 font-bold text-slate-200">{tr('ପୃଥିବୀର ପରିଧି (Earth Circumference)', 'पृथ्वी की परिधि (Circumference)', 'Earth Circumference')}</td>
                     <td className="p-3 text-amber-300">39,968 km (4,967 Yojanas)</td>
                     <td className="p-3 text-cyan-300">40,075 km (Equatorial)</td>
-                    <td className="p-3 text-emerald-400 font-bold">99.73% Accurate!</td>
+                    <td className="p-3 text-emerald-400 font-bold">{tr('99.73% ସଠିକ୍!', '99.73% सटीक!', '99.73% Accurate!')}</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-bold text-slate-200">Earth Diameter (ପୃଥିବୀର ବ୍ୟାସ)</td>
+                    <td className="p-3 font-bold text-slate-200">{tr('ପୃଥିବୀର ବ୍ୟାସ (Earth Diameter)', 'पृथ्वी का व्यास (Diameter)', 'Earth Diameter')}</td>
                     <td className="p-3 text-amber-300">12,725 km (1,050 Yojanas)</td>
                     <td className="p-3 text-cyan-300">12,742 km (Mean)</td>
-                    <td className="p-3 text-emerald-400 font-bold">99.87% Accurate!</td>
+                    <td className="p-3 text-emerald-400 font-bold">{tr('99.87% ସଠିକ୍!', '99.87% सटीक!', '99.87% Accurate!')}</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-bold text-slate-200">Moon Synodic Month (ଚନ୍ଦ୍ରମାସ)</td>
-                    <td className="p-3 text-amber-300">29.530582 Days</td>
-                    <td className="p-3 text-cyan-300">29.530588 Days</td>
+                    <td className="p-3 font-bold text-slate-200">{tr('ଚନ୍ଦ୍ରମାସ (Moon Synodic Month)', 'चंद्र मास अवधि (Synodic Month)', 'Moon Synodic Month')}</td>
+                    <td className="p-3 text-amber-300">29.530582 {tr('ଦିନ', 'दिन', 'Days')}</td>
+                    <td className="p-3 text-cyan-300">29.530588 {tr('ଦିନ', 'दिन', 'Days')}</td>
                     <td className="p-3 text-emerald-400 font-bold">99.99998% (0.5 sec error)</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-bold text-slate-200">Calculus of Instantaneous Velocity</td>
-                    <td className="p-3 text-amber-300">ଭାସ୍କରାଚାର୍ଯ୍ୟ (୧୧୫୦ ଖ୍ରୀଷ୍ଟାବ୍ଦ - ତତ୍କାଳିକୀ ଗତି)</td>
+                    <td className="p-3 font-bold text-slate-200">{tr('ତତ୍କାଳିକୀ ଗତି କଲନ (Instantaneous Velocity)', 'तात्कालिक वेग कलन (Calculus)', 'Calculus of Instantaneous Velocity')}</td>
+                    <td className="p-3 text-amber-300">{tr('ଭାସ୍କରାଚାର୍ଯ୍ୟ (୧୧୫୦ ଖ୍ରୀଷ୍ଟାବ୍ଦ - ତତ୍କାଳିକୀ ଗତି)', 'भास्कराचार्य द्वितीय (1150 ई. - तात्कालिक गति)', 'Bhaskaracharya II (1150 CE - Tatkalika Gati)')}</td>
                     <td className="p-3 text-cyan-300">Newton & Leibniz (1687 CE)</td>
-                    <td className="p-3 text-emerald-400 font-bold">500 Years Ahead!</td>
+                    <td className="p-3 text-emerald-400 font-bold">{tr('୫୦୦ ବର୍ଷ ଆଗରୁ!', '500 वर्ष पूर्व!', '500 Years Earlier!')}</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-bold text-slate-200">Heliocentric Planetary Motion</td>
-                    <td className="p-3 text-amber-300">ଆର୍ଯ୍ୟଭଟ୍ଟ ୧ମ (ପୃଥିବୀ ସ୍ୱୟଂ ଘୂର୍ଣ୍ଣନଶୀଳା)</td>
+                    <td className="p-3 font-bold text-slate-200">{tr('ପୃଥିବୀ ଆହ୍ନିକ ଘୂର୍ଣ୍ଣନ (Axial Rotation)', 'पृथ्वी का अक्षीय घूर्णन एवं सौर-केंद्रित गति', 'Axial Rotation & Planetary Kinematics')}</td>
+                    <td className="p-3 text-amber-300">{tr('ଆର୍ଯ୍ୟଭଟ୍ଟ ୧ମ (ପୃଥିବୀ ସ୍ୱୟଂ ଘୂର୍ଣ୍ଣନଶୀଳା)', 'आर्यभट्ट प्रथम (499 ई. - पृथ्वी घूर्णन सिद्धांत)', 'Aryabhata I (499 CE - Earth Axial Spin)')}</td>
                     <td className="p-3 text-cyan-300">Copernicus (1543 CE)</td>
-                    <td className="p-3 text-emerald-400 font-bold">1,000 Years Ahead!</td>
+                    <td className="p-3 text-emerald-400 font-bold">{tr('୧,୦୦୦ ବର୍ଷ ଆଗରୁ!', '1,000 वर्ष पूर्व!', '1,000 Years Earlier!')}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1671,10 +1794,14 @@ export const CosmicEncyclopedia: React.FC = () => {
             <div>
               <h4 className="text-base font-bold text-white flex items-center gap-2">
                 <Atom className="w-4 h-4 text-cyan-400" />
-                <span>ସୌରମଣ୍ଡଳୀୟ ଭୌତିକ ତଥ୍ୟ କୋଷ (NASA Planetary Physical Constants Matrix)</span>
+                <span>{tr('ସୌରମଣ୍ଡଳୀୟ ଭୌତିକ ତଥ୍ୟ କୋଷ (NASA Planetary Physical Constants Matrix)', 'सौरमण्डलीय भौतिक स्थिरांक तालिका (NASA JPL Matrix)', 'NASA Planetary Physical Constants Matrix')}</span>
               </h4>
               <p className="text-xs text-slate-400">
-                ଛାତ୍ରଛାତ୍ରୀ ଏବଂ ବୈଜ୍ଞାନିକମାନଙ୍କ ପାଇଁ ସମସ୍ତ ୮ଟି ମୁଖ୍ୟ ଗ୍ରହ ଓ ସୂର୍ଯ୍ୟଙ୍କ ପ୍ରାମାଣିକ ନାସା ଡାଟାସେଟ୍।
+                {tr(
+                  'ଛାତ୍ରଛାତ୍ରୀ ଏବଂ ବୈଜ୍ଞାନିକମାନଙ୍କ ପାଇଁ ସୌରମଣ୍ଡଳର ସମସ୍ତ ଗ୍ରହ, ସୂର୍ଯ୍ୟ, ଚନ୍ଦ୍ର ଓ ଜ୍ୟୋତିଷୀୟ ପିଣ୍ଡମାନଙ୍କର ପ୍ରାମାଣିକ ନାସା ଡାଟାସେଟ୍।',
+                  'विद्यार्थियों और शोधकर्ताओं के लिए सूर्य, सभी ग्रहों, चंद्रमा एवं खगोलीय पिंडों का प्रामाणिक NASA JPL डेटासेट।',
+                  'NASA JPL authoritative reference dataset for students and researchers across the Sun, major planets, Moon, Pluto, and lunar nodes.'
+                )}
               </p>
             </div>
 
@@ -1682,15 +1809,15 @@ export const CosmicEncyclopedia: React.FC = () => {
               <table className="w-full text-left text-xs text-slate-300 border-collapse">
                 <thead>
                   <tr className="border-b border-slate-800 text-slate-400 font-mono text-[10px] bg-cosmic-900/80">
-                    <th className="p-2.5">Body</th>
-                    <th className="p-2.5">Semi-Major Axis (AU)</th>
-                    <th className="p-2.5">Mass (kg)</th>
-                    <th className="p-2.5">Radius (km)</th>
-                    <th className="p-2.5">Gravity (m/s²)</th>
-                    <th className="p-2.5">v_esc (km/s)</th>
-                    <th className="p-2.5">Inclination (°)</th>
-                    <th className="p-2.5">Temp (°C)</th>
-                    <th className="p-2.5">Moons</th>
+                    <th className="p-2.5">{tr('ପିଣ୍ଡ', 'पिंड', 'Body')}</th>
+                    <th className="p-2.5">{tr('ଅର୍ଦ୍ଧ-ଦୀର୍ଘ ଅକ୍ଷ (AU)', 'अर्ध-प्रमुख अक्ष (AU)', 'Semi-Major Axis (AU)')}</th>
+                    <th className="p-2.5">{tr('ବସ୍ତୁତ୍ୱ (kg)', 'द्रव्यमान (kg)', 'Mass (kg)')}</th>
+                    <th className="p-2.5">{tr('ବ୍ୟାସାର୍ଦ୍ଧ (km)', 'त्रिज्या (km)', 'Radius (km)')}</th>
+                    <th className="p-2.5">{tr('ମାଧ୍ୟାକର୍ଷଣ (m/s²)', 'गुरुत्व (m/s²)', 'Gravity (m/s²)')}</th>
+                    <th className="p-2.5">{tr('ପଳାୟନ ବେଗ (km/s)', 'पलायन वेग (km/s)', 'v_esc (km/s)')}</th>
+                    <th className="p-2.5">{tr('ଆନତି (°)', 'झुकाव (°)', 'Inclination (°)')}</th>
+                    <th className="p-2.5">{tr('ତାପମାତ୍ରା (°C)', 'तापमान (°C)', 'Temp (°C)')}</th>
+                    <th className="p-2.5">{tr('ଉପଗ୍ରହ', 'उपग्रह', 'Moons')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800 font-mono text-[10px]">
@@ -1699,14 +1826,14 @@ export const CosmicEncyclopedia: React.FC = () => {
                       <td className="p-2.5 font-bold text-cosmic-gold flex items-center gap-1">
                         <span>{data.name}</span>
                       </td>
-                      <td className="p-2.5">{data.semiMajorAxisAU}</td>
+                      <td className="p-2.5">{formatNumber(data.semiMajorAxisAU)}</td>
                       <td className="p-2.5 text-slate-400">{data.massKg}</td>
-                      <td className="p-2.5">{data.equatorialRadiusKm.toLocaleString()}</td>
-                      <td className="p-2.5 text-amber-300">{data.surfaceGravityMs2}</td>
-                      <td className="p-2.5 text-cyan-300">{data.escapeVelocityKmS}</td>
-                      <td className="p-2.5">{data.inclinationDeg}°</td>
-                      <td className="p-2.5">{data.meanTempC}°C</td>
-                      <td className="p-2.5 font-bold text-emerald-400">{data.moonsCount}</td>
+                      <td className="p-2.5">{formatNumber(data.equatorialRadiusKm)}</td>
+                      <td className="p-2.5 text-amber-300">{formatNumber(data.surfaceGravityMs2)}</td>
+                      <td className="p-2.5 text-cyan-300">{formatNumber(data.escapeVelocityKmS)}</td>
+                      <td className="p-2.5">{formatNumber(data.inclinationDeg)}°</td>
+                      <td className="p-2.5">{formatNumber(data.meanTempC)}°C</td>
+                      <td className="p-2.5 font-bold text-emerald-400">{formatNumber(data.moonsCount)}</td>
                     </tr>
                   ))}
                 </tbody>

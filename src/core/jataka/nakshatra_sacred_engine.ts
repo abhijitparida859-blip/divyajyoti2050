@@ -1,35 +1,97 @@
 import { NakshatraSacredData } from '../../types/jataka';
-import { NAKSHATRA_NAMES } from '../panjika/panjika_engine';
 import { normalizeDegrees } from '../astronomy/ephemeris';
+import { NAKSHATRA_NAMES_TRILINGUAL } from './jataka_localization';
 
 const SACRED_TREES = [
-  { or: 'କୁଚିଲା (Kuchila)', bot: 'Strychnos nux-vomica', en: 'Poison Nut Tree' },
-  { or: 'ଅଁଳା (Amla)', bot: 'Phyllanthus emblica', en: 'Indian Gooseberry' },
-  { or: 'ଡିମ୍ବିରି (Audumbara / Gular)', bot: 'Ficus glomerata', en: 'Cluster Fig' },
-  { or: 'ଜାମୁ (Jamun)', bot: 'Syzygium cumini', en: 'Black Plum' },
-  { or: 'ଖଦିର (Khadira)', bot: 'Acacia catechu', en: 'Black Cutch' },
-  { or: 'ଅଗୁରୁ (Agaru / Krishna Agar)', bot: 'Aquilaria agallocha', en: 'Agarwood' },
-  { or: 'ବାଉଁଶ (Baunsha / Vamsha)', bot: 'Bambusa arundinacea', en: 'Giant Bamboo' },
-  { or: 'ଅଶ୍ୱତ୍ଥ / ଓସ୍ତ (Peepal / Ashvattha)', bot: 'Ficus religiosa', en: 'Sacred Fig' },
-  { or: 'ନାଗକେଶର (Nagakeshara)', bot: 'Mesua ferrea', en: 'Ceylon Ironwood' },
-  { or: 'ବର ଗଛ (Vata / Banyan)', bot: 'Ficus benghalensis', en: 'Indian Banyan' },
-  { or: 'ପଳାଶ (Palasha / Dhak)', bot: 'Butea monosperma', en: 'Flame of the Forest' },
-  { or: 'ପ୍ଲକ୍ଷ / ଖରସାଣ (Plaksha / Pakar)', bot: 'Ficus infectoria', en: 'White Fig' },
-  { or: 'ଜୁଈ / ଚାମେଲୀ (Jaati / Chameli)', bot: 'Jasminum grandiflorum', en: 'Royal Jasmine' },
-  { or: 'ବେଲ (Bilva / Bel)', bot: 'Aegle marmelos', en: 'Golden Apple / Bael' },
-  { or: 'ଅର୍ଜୁନ (Arjuna)', bot: 'Terminalia arjuna', en: 'Arjun Tree' },
-  { or: 'କଇଥ (Kaitha / Wood Apple)', bot: 'Limonia acidissima', en: 'Wood Apple' },
-  { or: 'ବଉଳ (Bakula / Maulsari)', bot: 'Mimusops elengi', en: 'Spanish Cherry' },
-  { or: 'ଶିମିଳି (Shalmali / Semal)', bot: 'Bombax ceiba', en: 'Silk Cotton Tree' },
-  { or: 'ଶାଳ (Shala / Sarjara)', bot: 'Shorea robusta', en: 'Sal Tree' },
-  { or: 'ଅଶୋକ (Ashoka)', bot: 'Saraca asoca', en: 'Sorrowless Tree' },
-  { or: 'ପଣସ (Panasa / Jackfruit)', bot: 'Artocarpus heterophyllus', en: 'Jackfruit Tree' },
-  { or: 'ଅରକ (Arka / Calotropis)', bot: 'Calotropis gigantea', en: 'Crown Flower' },
-  { or: 'ଶମୀ (Shami)', bot: 'Prosopis cineraria', en: 'Khejri / Shami' },
-  { or: 'କଦମ୍ବ (Kadamba)', bot: 'Neolamarckia cadamba', en: 'Burflower Tree' },
-  { or: 'ଆମ୍ବ (Amra / Mango)', bot: 'Mangifera indica', en: 'Indian Mango Tree' },
-  { or: 'ନିମ (Nimba / Neem)', bot: 'Azadirachta indica', en: 'Neem Tree' },
-  { or: 'ମହୁଲ (Mahua)', bot: 'Madhuca longifolia', en: 'Butter Tree' }
+  { or: 'କୁଚିଲା', bot: 'Strychnos nux-vomica', en: 'Poison Nut Tree', hi: 'कुचिला (विषमुष्टि)' },
+  { or: 'ଅଁଳା', bot: 'Phyllanthus emblica', en: 'Indian Gooseberry', hi: 'आँवला (आमलकी)' },
+  { or: 'ଡିମ୍ବିରି (ଉଦୁମ୍ବର)', bot: 'Ficus glomerata', en: 'Cluster Fig', hi: 'गूलर (उदुम्बर)' },
+  { or: 'ଜାମୁ', bot: 'Syzygium cumini', en: 'Black Plum', hi: 'जामुन (जम्बू)' },
+  { or: 'ଖଦିର', bot: 'Acacia catechu', en: 'Black Cutch', hi: 'खैर (खदिर)' },
+  { or: 'ଅଗୁରୁ (କୃଷ୍ଣ ଅଗରୁ)', bot: 'Aquilaria agallocha', en: 'Agarwood', hi: 'अगरु (कृष्ण अगर)' },
+  { or: 'ବାଉଁଶ (ବଂଶ)', bot: 'Bambusa arundinacea', en: 'Giant Bamboo', hi: 'बाँस (वंश)' },
+  { or: 'ଅଶ୍ୱତ୍ଥ / ଓସ୍ତ', bot: 'Ficus religiosa', en: 'Sacred Fig', hi: 'पीपल (अश्वत्थ)' },
+  { or: 'ନାଗକେଶର', bot: 'Mesua ferrea', en: 'Ceylon Ironwood', hi: 'नागकेसर' },
+  { or: 'ବର ଗଛ (ବଟବୃକ୍ଷ)', bot: 'Ficus benghalensis', en: 'Indian Banyan', hi: 'बरगद (वट वृक्ष)' },
+  { or: 'ପଳାଶ', bot: 'Butea monosperma', en: 'Flame of the Forest', hi: 'पलाश (ढाक)' },
+  { or: 'ପ୍ଲକ୍ଷ / ଖରସାଣ', bot: 'Ficus infectoria', en: 'White Fig', hi: 'पाकड़ (प्लक्ष)' },
+  { or: 'ଜୁଈ / ଚାମେଲୀ', bot: 'Jasminum grandiflorum', en: 'Royal Jasmine', hi: 'चमेली (मालती)' },
+  { or: 'ବେଲ (ବିଲ୍ୱ)', bot: 'Aegle marmelos', en: 'Golden Apple / Bael', hi: 'बेल (बिल्व)' },
+  { or: 'ଅର୍ଜୁନ', bot: 'Terminalia arjuna', en: 'Arjun Tree', hi: 'अर्जुन वृक्ष' },
+  { or: 'କଇଥ (କପିତ୍ଥ)', bot: 'Limonia acidissima', en: 'Wood Apple', hi: 'कैथ (कपित्थ)' },
+  { or: 'ବଉଳ (ବକୁଳ)', bot: 'Mimusops elengi', en: 'Spanish Cherry', hi: 'मौलसिरी (बकुल)' },
+  { or: 'ଶିମିଳି (ଶାଲ୍ମଳି)', bot: 'Bombax ceiba', en: 'Silk Cotton Tree', hi: 'सेमल (शाल्मलि)' },
+  { or: 'ଶାଳ', bot: 'Shorea robusta', en: 'Sal Tree', hi: 'साल (शाल वृक्ष)' },
+  { or: 'ଅଶୋକ', bot: 'Saraca asoca', en: 'Sorrowless Tree', hi: 'अशोक वृक्ष' },
+  { or: 'ପଣସ', bot: 'Artocarpus heterophyllus', en: 'Jackfruit Tree', hi: 'कटहल (पनस)' },
+  { or: 'ଅରକ', bot: 'Calotropis gigantea', en: 'Crown Flower', hi: 'आक (अर्क / मदार)' },
+  { or: 'ଶମୀ', bot: 'Prosopis cineraria', en: 'Khejri / Shami', hi: 'शमी वृक्ष' },
+  { or: 'କଦମ୍ବ', bot: 'Neolamarckia cadamba', en: 'Burflower Tree', hi: 'कदम्ब वृक्ष' },
+  { or: 'ଆମ୍ବ (ଆମ୍ର)', bot: 'Mangifera indica', en: 'Indian Mango Tree', hi: 'आम (आम्र)' },
+  { or: 'ନିମ (ନିମ୍ବ)', bot: 'Azadirachta indica', en: 'Neem Tree', hi: 'नीम (निम्ब)' },
+  { or: 'ମହୁଲ', bot: 'Madhuca longifolia', en: 'Butter Tree', hi: 'महुआ (मधूक)' }
+];
+
+// Classical Muhurta Chintamani / Brihat Samhita 27 Nakshatra Pakshis (Birds)
+const NAKSHATRA_BIRDS: { en: string; hi: string; or: string }[] = [
+  { en: 'Raja Swan (Rajahamsa)', hi: 'राजहंस पक्षी', or: 'ରାଜହଂସ ପକ୍ଷୀ' },
+  { en: 'Crow (Kaka)', hi: 'कौआ (काक)', or: 'କାଉ' },
+  { en: 'Peacock (Mayura)', hi: 'मयूर', or: 'ମୟୂର' },
+  { en: 'Owl (Uluka)', hi: 'उलूक (उल्लू)', or: 'ପେଚା' },
+  { en: 'Cock / Hen (Kukkuta)', hi: 'कुक्कुट', or: 'କୁକୁଡ଼ା' },
+  { en: 'Pingala Owl (Chataka)', hi: 'पिंगला पक्षी', or: 'ପିଙ୍ଗଳା ପକ୍ଷୀ' },
+  { en: 'Swan (Hansa)', hi: 'हंस पक्षी', or: 'ହଂସ' },
+  { en: 'Water Crow (Jalakaka)', hi: 'जलकाक (पनडुब्बी)', or: 'ପାଣିକୁଆ' },
+  { en: 'Red-vented Bulbul / Dove', hi: 'चकोर / कपोत', or: 'ଚକୋର ପକ୍ଷୀ' },
+  { en: 'Eagle (Garuda / Shyena)', hi: 'श्येन / गरुड़', or: 'ଶ୍ୟେନ / ଚିଲ' },
+  { en: 'Cuckoo (Kokila)', hi: 'कोयल (कोकिला)', or: 'କୋଇଲି' },
+  { en: 'Bharadwaja (Skylark)', hi: 'भारद्वाज पक्षी', or: 'ଭରଦ୍ୱାଜ ପକ୍ଷୀ' },
+  { en: 'Hawk (Vajra / Baaj)', hi: 'बाज पक्षी', or: 'ବାଜ ପକ୍ଷୀ' },
+  { en: 'Woodpecker (Kashthakoota)', hi: 'कठफोड़वा', or: 'କାଠଖୋଳା ପକ୍ଷୀ' },
+  { en: 'Bee-eater / Sparrow (Chidiya)', hi: 'मधुमक्षिकाभुक / गौरेया', or: 'ଘରଚଟିଆ / ମଧୁଭକ୍ଷୀ' },
+  { en: 'Garuda / Kingfisher', hi: 'नीलकंठ / गरुड़', or: 'ନୀଳକଣ୍ଠ / ଗରୁଡ଼' },
+  { en: 'Crane (Sarasa)', hi: 'सारस पक्षी', or: 'ସାରସ ପକ୍ଷୀ' },
+  { en: 'Chakravaka (Ruddy Shelduck)', hi: 'चक्रवाक (चकवा)', or: 'ଚକ୍ରବାକ' },
+  { en: 'Owl (Pingala / Uluka)', hi: 'उलूक पक्षी', or: 'ଉଲୂକ ପକ୍ଷୀ' },
+  { en: 'Hansa / Goose', hi: 'कलहंस', or: 'କଳହଂସ' },
+  { en: 'Crane / Heron (Baka)', hi: 'बगुला (बक)', or: 'ବଗ ପକ୍ଷୀ' },
+  { en: 'Francolin (Tittiri)', hi: 'तीतर पक्षी', or: 'ତିନ୍ତରି ପକ୍ଷୀ' },
+  { en: 'Mayura / Vulture', hi: 'मोर / गृध्र', or: 'ମୟୂର / ଶାଗୁଣା' },
+  { en: 'Peacock / Swan', hi: 'मयूर', or: 'ନୀଳମୟୂର' },
+  { en: 'Sparrow (Chataka)', hi: 'चातक पक्षी', or: 'ଚାତକ ପକ୍ଷୀ' },
+  { en: 'Parrot (Shuka)', hi: 'शुक (तोता)', or: 'ଶୁଆ' },
+  { en: 'Swan (Bala-Hansa)', hi: 'बालहंस / मीनभोजी', or: 'ଶ୍ୱେତହଂସ' }
+];
+
+// Classical Jyotish Yoni (Animal Totem) per 27 Nakshatras
+const NAKSHATRA_ANIMALS: { en: string; hi: string; or: string }[] = [
+  { en: 'Horse (Ashwa)', hi: 'अश्व (घोड़ा)', or: 'ଅଶ୍ୱ (ଘୋଡ଼ା)' },
+  { en: 'Elephant (Gaja)', hi: 'गज (हाथी)', or: 'ଗଜ (ହାତୀ)' },
+  { en: 'Ram / Sheep (Mesha)', hi: 'मेष (भेड़)', or: 'ମେଷ (ମେଣ୍ଢା)' },
+  { en: 'Serpent (Sarpa)', hi: 'सर्प (नाग)', or: 'ସର୍ପ (ନାଗ)' },
+  { en: 'Serpent (Sarpa)', hi: 'सर्प (नागिन)', or: 'ସର୍ପ (ନାଗୁଣୀ)' },
+  { en: 'Dog / Hound (Shwana)', hi: 'श्वान (कुत्ता)', or: 'ଶ୍ୱାନ (କୁକୁର)' },
+  { en: 'Cat (Marjara)', hi: 'मार्जार (बिल्ली)', or: 'ମାର୍ଜାର (ବିଲେଇ)' },
+  { en: 'Goat (Mesha)', hi: 'बकरा (अज)', or: 'ଅଜ / ଛେଳି' },
+  { en: 'Cat (Marjara)', hi: 'मार्जार (बिलाव)', or: 'ମାର୍ଜାର (ବିରାଡ଼ି)' },
+  { en: 'Rat / Mouse (Mushaka)', hi: 'मूषक (चूहा)', or: 'ମୂଷିକ (ମୂଷା)' },
+  { en: 'Rat / Mouse (Mushaka)', hi: 'मूषक (चूहिया)', or: 'ମୂଷିକା' },
+  { en: 'Cow / Bull (Gau / Vrishabha)', hi: 'वृषभ / गौ', or: 'ବୃଷଭ / ଗାଈ' },
+  { en: 'Buffalo (Mahisha)', hi: 'महिष (भैंस)', or: 'ମହିଷ' },
+  { en: 'Tiger (Vyaghra)', hi: 'व्याघ्र (बाघ)', or: 'ବ୍ୟାଘ୍ର (ବାଘ)' },
+  { en: 'Buffalo (Mahisha)', hi: 'महिष (भैंसा)', or: 'ମହିଷ (ମଇଁଷି)' },
+  { en: 'Tiger (Vyaghra)', hi: 'व्याघ्र (शेरनी/बाघिन)', or: 'ବ୍ୟାଘ୍ରୀ' },
+  { en: 'Deer / Stag (Mriga)', hi: 'मृग (हिरण)', or: 'ହରିଣ (ମୃଗ)' },
+  { en: 'Deer / Stag (Mriga)', hi: 'मृग (कस्तूरी मृग)', or: 'କସ୍ତୁରୀ ମୃଗ' },
+  { en: 'Dog / Hound (Shwana)', hi: 'श्वान', or: 'ଶ୍ୱାନ' },
+  { en: 'Monkey (Vanara)', hi: 'वानर (बंदर)', or: 'ବାନର' },
+  { en: 'Mongoose (Nakula)', hi: 'नकुल (नेवला)', or: 'ନେଉଳ' },
+  { en: 'Monkey (Vanara)', hi: 'वानर', or: 'ବାନର' },
+  { en: 'Lion (Simha)', hi: 'सिंह (शेरनी)', or: 'ସିଂହୀ' },
+  { en: 'Horse (Ashwa)', hi: 'अश्व (घोड़ी)', or: 'ଅଶ୍ୱା' },
+  { en: 'Lion (Simha)', hi: 'सिंह (शेर)', or: 'ସିଂହ' },
+  { en: 'Cow (Gau)', hi: 'गौ (कामधेनु)', or: 'କାମଧେନୁ ଗାଈ' },
+  { en: 'Elephant (Gaja)', hi: 'गजराज', or: 'ଐରାବତ ହସ୍ତୀ' }
 ];
 
 const DEITIES = [
@@ -50,9 +112,9 @@ const DEITIES = [
   { name: { en: 'Vayu (Lord of Wind & Prana Life-Force)', hi: 'वायु देव', or: 'ପବନ ଦେବ (ବାୟୁ)' }, mantra: 'ଓଁ ବାୟବେ ନମଃ' },
   { name: { en: 'Indragni (Dual Deities of Triumph & Light)', hi: 'इन्द्राग्नि देव', or: 'ଇନ୍ଦ୍ରାଗ୍ନି ଦେବ' }, mantra: 'ଓଁ ଇନ୍ଦ୍ରାଗ୍ନିଭ୍ୟାଂ ନମଃ' },
   { name: { en: 'Mitra (Divine Harmonizer & Friendship)', hi: 'मित्र देव', or: 'ମିତ୍ର ଦେବ' }, mantra: 'ଓଁ ମିତ୍ରାୟ ନମଃ' },
-  { name: { en: 'Indra (King of Celestial Devas)', hi: 'ଦେବରାଜ ଇନ୍ଦ୍ର', or: 'ଦେବରାଜ ଇନ୍ଦ୍ର' }, mantra: 'ଓଁ ଇନ୍ଦ୍ରାୟ ନମଃ' },
+  { name: { en: 'Indra (King of Celestial Devas)', hi: 'देवराज इंद्र', or: 'ଦେବରାଜ ଇନ୍ଦ୍ର' }, mantra: 'ଓଁ ଇନ୍ଦ୍ରାୟ ନମଃ' },
   { name: { en: 'Nirriti (Goddess of Dissolution & Roots)', hi: 'निरृति देवी', or: 'ଦେବୀ ନିଋତି' }, mantra: 'ଓଁ ନିଋତୟେ ନମଃ' },
-  { name: { en: 'Apas (Cosmic Primordial Waters)', hi: 'आपः देवी', or: 'ଆପଃ (ବରୁଣ/କୋଶିକ ଜଳ)' }, mantra: 'ଓଁ ଅଦ୍ଭ୍ୟୋ ନମଃ' },
+  { name: { en: 'Apas (Cosmic Primordial Waters)', hi: 'आपः देवी', or: 'ଆପଃ (ବରୁଣ / ଦୈବୀ ଜଳ)' }, mantra: 'ଓଁ ଅଦ୍ଭ୍ୟୋ ନମଃ' },
   { name: { en: 'Vishwadevas (Universal Cosmic Protectors)', hi: 'विश्वेदेव', or: 'ବିଶ୍ୱେଦେବାଃ' }, mantra: 'ଓଁ ବିଶ୍ୱେଦେବେଭ୍ୟୋ ନମଃ' },
   { name: { en: 'Lord Vishnu (Supreme Preserver)', hi: 'भगवान श्री विष्णु', or: 'ଭଗବାନ ଶ୍ରୀ ବିଷ୍ଣୁ / ଜଗନ୍ନାଥ' }, mantra: 'ଓଁ ନମୋ ଭଗବତେ ବାସୁଦେବାୟ' },
   { name: { en: 'Ashta Vasus (Elemental Lords of Abundance)', hi: 'अष्ट वसु', or: 'ଅଷ୍ଟ ବସୁ' }, mantra: 'ଓଁ ବସୁଭ୍ୟୋ ନମଃ' },
@@ -60,6 +122,36 @@ const DEITIES = [
   { name: { en: 'Aja Ekapada (One-Footed Cosmic Fire Ascetic)', hi: 'अज एकपाद', or: 'ଅଜ ଏକପାଦ (ରୁଦ୍ରାବତାର)' }, mantra: 'ଓଁ ଅଜୈକପାଦେ ନମଃ' },
   { name: { en: 'Ahirbudhnya (Serpent of Deep Primordial Abyss)', hi: 'अहिर्बुध्न्य', or: 'ଅହିର୍ବୁଧ୍ନ୍ୟ (ଗଭୀର ଜଳଜ ରୁଦ୍ର)' }, mantra: 'ଓଁ ଅହିର୍ବୁଧ୍ନ୍ୟାୟ ନମଃ' },
   { name: { en: 'Pushan (Protector of Travelers & Souls)', hi: 'पूषा देव', or: 'ପୂଷା ଦେବ (ପଥ ପ୍ରଦର୍ଶକ)' }, mantra: 'ଓଁ ପୂଷ୍ଣେ ନମଃ' }
+];
+
+const DEITY_MANTRAS_LOCALIZED: { hi: string; en: string }[] = [
+  { hi: 'ॐ अश्विनीकुमाराभ्यां नमः', en: 'Om Ashvini-Kumarabhyam Namah' },
+  { hi: 'ॐ यमाय नमः', en: 'Om Yamaya Namah' },
+  { hi: 'ॐ अग्नये नमः', en: 'Om Agnaye Namah' },
+  { hi: 'ॐ प्रजापतये नमः', en: 'Om Prajapataye Namah' },
+  { hi: 'ॐ सोमाय नमः', en: 'Om Somaya Namah' },
+  { hi: 'ॐ रुद्राय नमः', en: 'Om Rudraya Namah' },
+  { hi: 'ॐ अदितये नमः', en: 'Om Aditaye Namah' },
+  { hi: 'ॐ बृहस्पतये नमः', en: 'Om Brihaspataye Namah' },
+  { hi: 'ॐ सर्पेभ्यो नमः', en: 'Om Sarpebhyo Namah' },
+  { hi: 'ॐ पितृभ्यो नमः', en: 'Om Pitribhyo Namah' },
+  { hi: 'ॐ भगाय नमः', en: 'Om Bhagaya Namah' },
+  { hi: 'ॐ अर्यम्णे नमः', en: 'Om Aryamne Namah' },
+  { hi: 'ॐ सवित्रे नमः', en: 'Om Savitre Namah' },
+  { hi: 'ॐ विश्वकर्मणे नमः', en: 'Om Vishwakarmane Namah' },
+  { hi: 'ॐ वायवे नमः', en: 'Om Vayave Namah' },
+  { hi: 'ॐ इन्द्राग्निभ्यां नमः', en: 'Om Indragnibhyam Namah' },
+  { hi: 'ॐ मित्राय नमः', en: 'Om Mitraya Namah' },
+  { hi: 'ॐ इन्द्राय नमः', en: 'Om Indraya Namah' },
+  { hi: 'ॐ निरृतये नमः', en: 'Om Nirritaye Namah' },
+  { hi: 'ॐ अद्भ्यो नमः', en: 'Om Adbhyo Namah' },
+  { hi: 'ॐ विश्वेदेवेभ्यो नमः', en: 'Om Vishwadevebhyo Namah' },
+  { hi: 'ॐ नमो भगवते वासुदेवाय', en: 'Om Namo Bhagavate Vasudevaya' },
+  { hi: 'ॐ वसुभ्यो नमः', en: 'Om Vasubhyo Namah' },
+  { hi: 'ॐ वरुणाय नमः', en: 'Om Varunaya Namah' },
+  { hi: 'ॐ अजैकपादे नमः', en: 'Om Ajaikapade Namah' },
+  { hi: 'ॐ अहिर्बुध्न्याय नमः', en: 'Om Ahirbudhnyaya Namah' },
+  { hi: 'ॐ पूष्णे नमः', en: 'Om Pushne Namah' }
 ];
 
 const SYMBOLS = [
@@ -100,10 +192,12 @@ export function calculateNakshatraSacredLore(
   const degInNak = normDeg % (360 / 27);
   const pada = Math.min(4, Math.floor(degInNak / (360 / 108)) + 1);
 
-  const nakNameOdia = NAKSHATRA_NAMES[nakIndex] || 'ଅଶ୍ୱିନୀ';
+  const nakNames = NAKSHATRA_NAMES_TRILINGUAL[nakIndex] || NAKSHATRA_NAMES_TRILINGUAL[0];
   const tree = SACRED_TREES[nakIndex];
   const deity = DEITIES[nakIndex];
   const symbol = SYMBOLS[nakIndex];
+  const bird = NAKSHATRA_BIRDS[nakIndex] || NAKSHATRA_BIRDS[0];
+  const animal = NAKSHATRA_ANIMALS[nakIndex] || NAKSHATRA_ANIMALS[0];
 
   // Pada Specific Spiritual Destiny
   const padaDescriptions = [
@@ -130,21 +224,27 @@ export function calculateNakshatraSacredLore(
   ];
 
   return {
-    nakshatraName: { en: nakNameOdia, hi: nakNameOdia, or: nakNameOdia },
+    nakshatraName: { en: nakNames.en, hi: nakNames.hi, or: nakNames.or },
     pada,
     sacredTree: {
       odiaName: tree.or,
+      localizedName: { or: tree.or, hi: tree.hi, en: tree.en },
       botanicalName: tree.bot,
       englishName: tree.en,
       spiritualSignificance: {
-        en: `Planting or honoring the sacred ${tree.en} (${tree.or}) invokes harmony and balances the ${nakNameOdia} biological field.`,
-        hi: `पवित्र ${tree.or} वृक्ष का रोपण अथवा संरक्षण आपके नक्षत्र को शांत और ऊर्जावान बनाए रखता है।`,
-        or: `ପବିତ୍ର ${tree.or} ବୃକ୍ଷର ସେବା କିମ୍ବା ରୋପଣ ଆପଣଙ୍କ ଜନ୍ମ ନକ୍ଷତ୍ରର ନକାରାତ୍ମକ ପ୍ରଭାବ ଦୂର କରି ଶୁଭତ୍ୱ ପ୍ରଦାନ କରେ।`
+        en: `Planting or honoring the sacred ${tree.en} (${tree.bot}) invokes harmony and balances the ${nakNames.en} biological field.`,
+        hi: `पवित्र ${tree.hi} वृक्ष का रोपण अथवा संरक्षण आपके ${nakNames.hi} नक्षत्र को शांत और ऊर्जावान बनाए रखता है।`,
+        or: `ପବିତ୍ର ${tree.or} ବୃକ୍ଷର ସେବା କିମ୍ବା ରୋପଣ ଆପଣଙ୍କ ${nakNames.or} ନକ୍ଷତ୍ରର ନକାରାତ୍ମକ ପ୍ରଭାବ ଦୂର କରି ଶୁଭତ୍ୱ ପ୍ରଦାନ କରେ।`
       }
     },
     deity: {
       name: deity.name,
       mantra: deity.mantra,
+      mantraLocalized: {
+        or: deity.mantra,
+        hi: DEITY_MANTRAS_LOCALIZED[nakIndex]?.hi || deity.mantra,
+        en: DEITY_MANTRAS_LOCALIZED[nakIndex]?.en || 'Om Namo Narayana',
+      },
       blessing: {
         en: `Worshipping ${deity.name.en} aligns your life with cosmic protection, unlocking latent talents and peaceful longevity.`,
         hi: `${deity.name.hi} की आराधना से जीवन में शांति, दीर्घायु और प्रतिभा का पूर्ण विकास होता है।`,
@@ -152,8 +252,8 @@ export function calculateNakshatraSacredLore(
       }
     },
     symbol,
-    bird: { en: 'Golden Eagle / Falcon', hi: 'गरुड़ / चील', or: 'ଶାଗୁଣା / ଚିଲ / ଗରୁଡ଼' },
-    animal: { en: 'Divine Asterism Totem', hi: 'नक्षत्र पशु', or: 'ପବିତ୍ର ପ୍ରାଣୀ' },
+    bird,
+    animal,
     padaDestiny: padaDescriptions[pada - 1]
   };
 }

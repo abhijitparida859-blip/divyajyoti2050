@@ -1,7 +1,11 @@
 import { PlanetName, PlanetPosition, VedicYoga, KalaSarpaInfo, ManglikInfo, SadeSatiInfo, ZodiacSign } from '../../types/jataka';
 import { normalizeDegrees, calculatePlanetaryPositions } from '../astronomy/ephemeris';
+import { SIGN_LORDS_BY_INDEX } from './jataka_localization';
 
 const SIGNS: ZodiacSign[] = ['Mesha','Vrishabha','Mithuna','Karka','Simha','Kanya','Tula','Vrischika','Dhanu','Makara','Kumbha','Meena'];
+
+const isStrongMahapurushaDignity = (dignity: PlanetPosition['dignity']) =>
+  dignity === 'Exalted' || dignity === 'Moolatrikona' || dignity === 'Own';
 
 export function calculateAdvancedYogasAndDoshas(
   planets: Record<PlanetName, PlanetPosition>,
@@ -25,58 +29,58 @@ export function calculateAdvancedYogasAndDoshas(
   const rahuH = planets.Rahu.house;
   const ketuH = planets.Ketu.house;
 
-  // 1. Pancha Mahapurusha Yogas
+  // 1. Pancha Mahapurusha Yogas (BPHS Ch. 75: Exalted, Moolatrikona, or Own in Kendra)
   const kendras = [1, 4, 7, 10];
-  if (kendras.includes(marsH) && (planets.Mangala.dignity === 'Exalted' || planets.Mangala.dignity === 'Own')) {
+  if (kendras.includes(marsH) && isStrongMahapurushaDignity(planets.Mangala.dignity)) {
     yogas.push({
       id: 'ruchaka',
       name: { en: 'Ruchaka Mahapurusha Yoga', hi: 'रुचक महापुरुष योग', or: 'ରୁଚକ ମହାପୁରୁଷ ଯୋଗ' },
       type: 'Rajayoga',
-      description: { en: 'Mars in Kendra in own/exalted sign grants extraordinary physical vitality, heroic courage, executive authority, and large land ownership.', hi: 'मंगल का केंद्र में स्वराशि या उच्च होना अदम्य साहस, भूमि लाभ एवं उच्च सैन्य/प्रशासनिक अधिकार देता है।', or: 'ମଙ୍ଗଳଙ୍କ କେନ୍ଦ୍ରରେ ସ୍ୱକ୍ଷେତ୍ରୀ ବା ଉଚ୍ଚ ଅବସ୍ଥାନ ଅପାର ସାହସ, ଭୂସମ୍ପତ୍ତି ଓ ପ୍ରଶାସନିକ ଅଧିକାର ପ୍ରଦାନ କରେ।' },
+      description: { en: 'Mars in Kendra in own/moolatrikona/exalted sign grants extraordinary physical vitality, heroic courage, executive authority, and large land ownership.', hi: 'मंगल का केंद्र में स्वराशि/मूलत्रिकोण या उच्च होना अदम्य साहस, भूमि लाभ एवं उच्च सैन्य/प्रशासनिक अधिकार देता है।', or: 'ମଙ୍ଗଳଙ୍କ କେନ୍ଦ୍ରରେ ସ୍ୱକ୍ଷେତ୍ରୀ/ମୂଳତ୍ରିକୋଣ ବା ଉଚ୍ଚ ଅବସ୍ଥାନ ଅପାର ସାହସ, ଭୂସମ୍ପତ୍ତି ଓ ପ୍ରଶାସନିକ ଅଧିକାର ପ୍ରଦାନ କରେ।' },
       planetsInvolved: ['Mangala'],
       effect: { en: 'Supreme leadership, fearlessness in crisis, real-estate prosperity.', hi: 'नेतृत्व क्षमता एवं शत्रुओं पर अखंड विजय।', or: 'ଉଚ୍ଚ ନେତୃତ୍ୱ ଓ ବିଜୟ ପ୍ରାପ୍ତି।' }
     });
   }
 
-  if (kendras.includes(mercH) && (planets.Budha.dignity === 'Exalted' || planets.Budha.dignity === 'Own')) {
+  if (kendras.includes(mercH) && isStrongMahapurushaDignity(planets.Budha.dignity)) {
     yogas.push({
       id: 'bhadra',
       name: { en: 'Bhadra Mahapurusha Yoga', hi: 'भद्र महापुरुष योग', or: 'ଭଦ୍ର ମହାପୁରୁଷ ଯୋଗ' },
       type: 'Rajayoga',
-      description: { en: 'Mercury exalted or in own sign in Kendra bestows unmatched analytical genius, oratorical elegance, and scholarly fame.', hi: 'बुध का केंद्र में स्वराशि/उच्च होना अद्वितीय बुद्धिमत्ता, वाक्-चातुर्य एवं व्यापारिक दूरदर्शिता देता है।', or: 'ବୁଧଙ୍କ କେନ୍ଦ୍ରରେ ବଳବାନ ସ୍ଥିତି ଅସାଧାରଣ ବୁଦ୍ଧି, ପାଣ୍ଡିତ୍ୟ ଓ ବାଗ୍ମିତା ପ୍ରଦାନ କରେ।' },
+      description: { en: 'Mercury exalted, moolatrikona, or in own sign in Kendra bestows unmatched analytical genius, oratorical elegance, and scholarly fame.', hi: 'बुध का केंद्र में स्वराशि/मूलत्रिकोण/उच्च होना अद्वितीय बुद्धिमत्ता, वाक्-चातुर्य एवं व्यापारिक दूरदर्शिता देता है।', or: 'ବୁଧଙ୍କ କେନ୍ଦ୍ରରେ ବଳବାନ ସ୍ଥିତି ଅସାଧାରଣ ବୁଦ୍ଧି, ପାଣ୍ଡିତ୍ୟ ଓ ବାଗ୍ମିତା ପ୍ରଦାନ କରେ।' },
       planetsInvolved: ['Budha'],
       effect: { en: 'Mathematical mastery, diplomatic eloquence, successful enterprise.', hi: 'वाणिज्यिक सफलता एवं बौद्धिक ख्याति।', or: 'ବାଣିଜ୍ୟିକ ସଫଳତା ଓ ପ୍ରଖର ପ୍ରତିଭା।' }
     });
   }
 
-  if (kendras.includes(jupH) && (planets.Guru.dignity === 'Exalted' || planets.Guru.dignity === 'Own')) {
+  if (kendras.includes(jupH) && isStrongMahapurushaDignity(planets.Guru.dignity)) {
     yogas.push({
       id: 'hamsa',
       name: { en: 'Hamsa Mahapurusha Yoga', hi: 'हंस महापुरुष योग', or: 'ହଂସ ମହାପୁରୁଷ ଯୋଗ' },
       type: 'Rajayoga',
-      description: { en: 'Jupiter in Kendra in own/exalted sign gives pure spiritual aura, revered counsel, ethical majesty, and enduring fortune.', hi: 'बृहस्पति की केंद्र में उच्च/स्वराशि स्थिति सात्विक तेज, धर्मात्मा चरित्र एवं उच्च सम्मान देती है।', or: 'ଗୁରୁଙ୍କ କେନ୍ଦ୍ରରେ ଉଚ୍ଚ ବା ସ୍ୱକ୍ଷେତ୍ରୀ ଅବସ୍ଥାନ ସାତ୍ତ୍ୱିକ ଜ୍ଞାନ, ଧର୍ମନିଷ୍ଠା ଓ ସମାଜରେ ଶ୍ରେଷ୍ଠ ସମ୍ମାନ ଦିଏ।' },
+      description: { en: 'Jupiter in Kendra in own/moolatrikona/exalted sign gives pure spiritual aura, revered counsel, ethical majesty, and enduring fortune.', hi: 'बृहस्पति की केंद्र में उच्च/मूलत्रिकोण/स्वराशि स्थिति सात्विक तेज, धर्मात्मा चरित्र एवं उच्च सम्मान देती है।', or: 'ଗୁରୁଙ୍କ କେନ୍ଦ୍ରରେ ଉଚ୍ଚ/ମୂଳତ୍ରିକୋଣ ବା ସ୍ୱକ୍ଷେତ୍ରୀ ଅବସ୍ଥାନ ସାତ୍ତ୍ୱିକ ଜ୍ଞାନ, ଧର୍ମନିଷ୍ଠା ଓ ସମାଜରେ ଶ୍ରେଷ୍ଠ ସମ୍ମାନ ଦିଏ।' },
       planetsInvolved: ['Guru'],
       effect: { en: 'Esteemed preceptor, moral purity, spiritual awakening.', hi: 'धार्मिक प्रतिष्ठा एवं सर्वमान्य नेतृत्व।', or: 'ଧାର୍ମିକ ଜୀବନ ଓ ନିର୍ମଳ ଯଶ।' }
     });
   }
 
-  if (kendras.includes(venH) && (planets.Shukra.dignity === 'Exalted' || planets.Shukra.dignity === 'Own')) {
+  if (kendras.includes(venH) && isStrongMahapurushaDignity(planets.Shukra.dignity)) {
     yogas.push({
       id: 'malavya',
       name: { en: 'Malavya Mahapurusha Yoga', hi: 'मालव्य महापुरुष योग', or: 'ମାଲବ୍ୟ ମହାପୁରୁଷ ଯୋଗ' },
       type: 'Rajayoga',
-      description: { en: 'Venus in Kendra in own/exalted sign brings extraordinary artistic refinement, luxury, matrimonial grace, and personal magnetism.', hi: 'शुक्र का केंद्र में बलवान होना जीवन में समस्त भौतिक ऐश्वर्य, कलात्मक सुरुचि एवं दांपत्य सुख देता है।', or: 'ଶୁକ୍ରଙ୍କ କେନ୍ଦ୍ରରେ ବଳବାନ ସ୍ଥିତି ଅପାର ଭୋଗବିଳାସ, କଳାତ୍ମକ ପ୍ରତିଭା ଓ ଆକର୍ଷଣୀୟ ବ୍ୟକ୍ତିତ୍ୱ ପ୍ରଦାନ କରେ।' },
+      description: { en: 'Venus in Kendra in own/moolatrikona/exalted sign brings extraordinary artistic refinement, luxury, matrimonial grace, and personal magnetism.', hi: 'शुक्र का केंद्र में बलवान होना जीवन में समस्त भौतिक ऐश्वर्य, कलात्मक सुरुचि एवं दांपत्य सुख देता है।', or: 'ଶୁକ୍ରଙ୍କ କେନ୍ଦ୍ରରେ ବଳବାନ ସ୍ଥିତି ଅପାର ଭୋଗବିଳାସ, କଳାତ୍ମକ ପ୍ରତିଭା ଓ ଆକର୍ଷଣୀୟ ବ୍ୟକ୍ତିତ୍ୱ ପ୍ରଦାନ କରେ।' },
       planetsInvolved: ['Shukra'],
       effect: { en: 'Exquisite aesthetic taste, wealth of conveyances, blissful marriage.', hi: 'सुखी दांपत्य एवं भौतिक समृद्धि।', or: 'ସୁଖମୟ ଦାମ୍ପତ୍ୟ ଓ ପ୍ରଚୁର ଐଶ୍ୱର୍ଯ୍ୟ।' }
     });
   }
 
-  if (kendras.includes(satH) && (planets.Shani.dignity === 'Exalted' || planets.Shani.dignity === 'Own')) {
+  if (kendras.includes(satH) && isStrongMahapurushaDignity(planets.Shani.dignity)) {
     yogas.push({
       id: 'shasha',
       name: { en: 'Shasha Mahapurusha Yoga', hi: 'शश महापुरुष योग', or: 'ଶଶ ମହାପୁରୁଷ ଯୋଗ' },
       type: 'Rajayoga',
-      description: { en: 'Saturn in Kendra in own/exalted sign produces an iron will, mastery over people, long-lived authority, and political acumen.', hi: 'शनि का केंद्र में स्वराशि/उच्च होना दृढ़ संकल्प, जनसमूह का नेतृत्व एवं दीर्घायु प्रदान करता है।', or: 'ଶନିଙ୍କ କେନ୍ଦ୍ରରେ ଉଚ୍ଚ/ସ୍ୱକ୍ଷେତ୍ରୀ ହେବା ଦ୍ୱାରା ଦୃଢ଼ ଇଚ୍ଛାଶକ୍ତି, ଜନନେତୃତ୍ୱ ଓ ଦୀର୍ଘାୟୁ ପ୍ରାପ୍ତି ହୁଏ।' },
+      description: { en: 'Saturn in Kendra in own/moolatrikona/exalted sign produces an iron will, mastery over people, long-lived authority, and political acumen.', hi: 'शनि का केंद्र में स्वराशि/मूलत्रिकोण/उच्च होना दृढ़ संकल्प, जनसमूह का नेतृत्व एवं दीर्घायु प्रदान करता है।', or: 'ଶନିଙ୍କ କେନ୍ଦ୍ରରେ ଉଚ୍ଚ/ମୂଳତ୍ରିକୋଣ/ସ୍ୱକ୍ଷେତ୍ରୀ ହେବା ଦ୍ୱାରା ଦୃଢ଼ ଇଚ୍ଛାଶକ୍ତି, ଜନନେତୃତ୍ୱ ଓ ଦୀର୍ଘାୟୁ ପ୍ରାପ୍ତି ହୁଏ।' },
       planetsInvolved: ['Shani'],
       effect: { en: 'Unshakable perseverance, judicial or political power.', hi: 'अटल धैर्य एवं जन-प्रतिनिधित्व।', or: 'ଅସୀମ ଧୈର୍ଯ୍ୟ ଓ ଶାସନ କ୍ଷମତା।' }
     });
@@ -95,15 +99,30 @@ export function calculateAdvancedYogasAndDoshas(
     });
   }
 
-  // 3. Budhaditya Yoga
+  // 3. Budhaditya Yoga (Distinguishes full Rajayoga vs Combust/Dusthana Mild Yoga per BPHS)
   if (sunH === mercH) {
+    const isMercCombust = planets.Budha.isCombust;
+    const inDusthana = [6, 8, 12].includes(sunH);
+    const isFullBudhaditya = !isMercCombust && !inDusthana;
     yogas.push({
       id: 'budhaditya',
-      name: { en: 'Budhaditya Rajayoga', hi: 'बुधादित्य राजयोग', or: 'ବୁଧାଦିତ୍ୟ ରାଜଯୋଗ' },
-      type: 'Rajayoga',
-      description: { en: 'Sun and Mercury conjunction sharpens intellectual radiance, civil service success, and sharp decision-making.', hi: 'सूर्य एवं बुध की युति तीक्ष्ण विवेक, प्रशासनिक योग्यता और मान-सम्मान देती है।', or: 'ସୂର୍ଯ୍ୟ ଓ ବୁଧଙ୍କ ଏକତ୍ର ସ୍ଥିତି ଉଚ୍ଚ ପ୍ରଶାସନିକ ମାନ ଓ ବୁଦ୍ଧି ପ୍ରଦାନ କରେ।' },
+      name: isFullBudhaditya
+        ? { en: 'Budhaditya Rajayoga', hi: 'बुधादित्य राजयोग', or: 'ବୁଧାଦିତ୍ୟ ରାଜଯୋଗ' }
+        : { en: 'Budhaditya Yoga (Mild / Nipuna)', hi: 'बुधादित्य निपुण योग (सौम्य)', or: 'ବୁଧାଦିତ୍ୟ ନିପୁଣ ଯୋଗ (ସୌମ୍ୟ)' },
+      type: isFullBudhaditya ? 'Rajayoga' : 'Auspicious',
+      description: isFullBudhaditya
+        ? {
+            en: 'Uncombust Mercury conjunct Sun in an auspicious house bestows luminous intellect, administrative authority, and scholarly renown.',
+            hi: 'शुभ भाव में अस्त-मुक्त बुध व सूर्य की युति तीक्ष्ण विवेक, प्रशासनिक कौशल और उच्च मान-सम्मान देती है।',
+            or: 'ଶୁଭ ଭାବରେ ଅସ୍ତ-ମୁକ୍ତ ବୁଧ ଓ ସୂର୍ଯ୍ୟଙ୍କ ଯୁତି ପ୍ରଖର ବୁଦ୍ଧି, ପ୍ରଶାସନିକ ଦକ୍ଷତା ଓ ଉଚ୍ଚ ସମ୍ମାନ ପ୍ରଦାନ କରେ।',
+          }
+        : {
+            en: `Sun and Mercury unite in house ${sunH}${isMercCombust ? ' (Mercury combust near Sun)' : ''}, giving analytical skill that matures steadily through patience and written precision.`,
+            hi: `भाव ${sunH} में सूर्य-बुध युति${isMercCombust ? ' (बुध अस्त अवस्था में)' : ''} विश्लेषणात्मक योग्यता देती है जो धैर्य व अभ्यास से परिपक्व होती है।`,
+            or: `${sunH}ମ ଭାବରେ ସୂର୍ଯ୍ୟ-ବୁଧ ଯୁତି${isMercCombust ? ' (ବୁଧ ଅସ୍ତ ଅବସ୍ଥାରେ)' : ''} ବିଶ୍ଳେଷଣ କ୍ଷମତା ଦିଏ ଯାହା ଧୈର୍ଯ୍ୟ ଓ ଅଭ୍ୟାସ ଦ୍ୱାରା ପୂର୍ଣ୍ଣ ଫଳ ଦିଏ।`,
+          },
       planetsInvolved: ['Surya', 'Budha'],
-      effect: { en: 'Intellectual brilliance, government favor, sharp administrative power.', hi: 'विद्या एवं शासन में विशिष्ट सफलता।', or: 'ବିଦ୍ୟା ଓ ଶାସନରେ ସଫଳତା।' }
+      effect: { en: 'Intellectual brilliance, analytical skill, and administrative clarity.', hi: 'बौद्धिक प्रखरता एवं प्रशासनिक दक्षता।', or: 'ବୌଦ୍ଧିକ ପ୍ରଖରତା ଓ କାର୍ଯ୍ୟ ଦକ୍ଷତା।' }
     });
   }
 
@@ -119,28 +138,154 @@ export function calculateAdvancedYogasAndDoshas(
     });
   }
 
-  // 5. Vipareeta Rajayoga (Harsha, Sarala, Vimala)
+  // 5. Vipareeta Rajayoga (Harsha: 6L in 6/8/12, Sarala: 8L in 6/8/12, Vimala: 12L in 6/8/12)
   const dusthanas = [6, 8, 12];
-  if (dusthanas.includes(marsH) && dusthanas.includes(satH)) {
+  const sixthLord = SIGN_LORDS_BY_INDEX[(ascSignIndex + 5) % 12];
+  const eighthLord = SIGN_LORDS_BY_INDEX[(ascSignIndex + 7) % 12];
+  const twelfthLord = SIGN_LORDS_BY_INDEX[(ascSignIndex + 11) % 12];
+  const vipareetaPlanets: PlanetName[] = [];
+  const vipareetaNames: string[] = [];
+  if (dusthanas.includes(planets[sixthLord].house)) {
+    vipareetaPlanets.push(sixthLord);
+    vipareetaNames.push('Harsha');
+  }
+  if (dusthanas.includes(planets[eighthLord].house)) {
+    vipareetaPlanets.push(eighthLord);
+    vipareetaNames.push('Sarala');
+  }
+  if (dusthanas.includes(planets[twelfthLord].house)) {
+    vipareetaPlanets.push(twelfthLord);
+    vipareetaNames.push('Vimala');
+  }
+  const uniqueVipareetaPlanets = Array.from(new Set(vipareetaPlanets));
+  if (uniqueVipareetaPlanets.length > 0) {
+    const subtypeLabel = vipareetaNames.join(' / ');
     yogas.push({
       id: 'vipareeta_rajayoga',
-      name: { en: 'Vipareeta Rajayoga', hi: 'विपरीत राजयोग', or: 'ବିପରୀତ ରାଜଯୋଗ' },
+      name: {
+        en: `Vipareeta Rajayoga (${subtypeLabel})`,
+        hi: 'विपरीत राजयोग (हर्ष / सरल / विमल)',
+        or: 'ବିପରୀତ ରାଜଯୋଗ (ହର୍ଷ / ସରଳ / ବିମଳ)'
+      },
       type: 'Rajayoga',
-      description: { en: 'Lords of trik/dusthana houses placed in other dusthanas convert sudden crises into monumental breakthroughs.', hi: 'त्रिक भावों के स्वामियों का अन्य त्रिक में बैठना आकस्मिक संकट को महान विजय में बदल देता है।', or: 'ଦୁଃସ୍ଥାନର ସ୍ୱାମୀ ଅନ୍ୟ ଦୁଃସ୍ଥାନରେ ରହିବା ଦ୍ୱାରା ବିପଦରୁ ଅପ୍ରତ୍ୟାଶିତ ସଫଳତା ମିଳେ।' },
-      planetsInvolved: ['Mangala', 'Shani'],
+      description: {
+        en: `Dusthana lord(s) placed in trik houses (6th, 8th, or 12th) form ${subtypeLabel} Vipareeta Rajayoga, converting sudden obstacles into remarkable breakthroughs.`,
+        hi: 'त्रिक भावों (षष्ठ, अष्टम या द्वादश) के स्वामियों का त्रिक भाव में बैठना आकस्मिक संकट को महान विजय में बदल देता है।',
+        or: 'ଦୁଃସ୍ଥାନର (୬ଷ୍ଠ, ୮ମ ବା ୧୨ଶ) ସ୍ୱାମୀ ଦୁଃସ୍ଥାନରେ ରହିବା ଦ୍ୱାରା ବିପଦରୁ ଅପ୍ରତ୍ୟାଶିତ ସଫଳତା ମିଳେ।'
+      },
+      planetsInvolved: uniqueVipareetaPlanets,
       effect: { en: 'Rise to glory following intense competition or upheaval.', hi: 'संघर्षोपरांत अप्रत्याशित राजसी उन्नति।', or: 'ସଂଘର୍ଷ ପରେ ଅପ୍ରତ୍ୟାଶିତ ଉନ୍ନତି।' }
     });
   }
 
   // 6. Amala Yoga (Benefic in 10th from Lagna or Moon)
-  if ([jupH, venH, mercH].includes(10)) {
+  const amalaJupFromMoon = ((jupH - moonH + 12) % 12) + 1;
+  const amalaVenFromMoon = ((venH - moonH + 12) % 12) + 1;
+  const amalaMercFromMoon = ((mercH - moonH + 12) % 12) + 1;
+  const amalaPlanets: PlanetName[] = [];
+  if (jupH === 10 || amalaJupFromMoon === 10) amalaPlanets.push('Guru');
+  if (venH === 10 || amalaVenFromMoon === 10) amalaPlanets.push('Shukra');
+  if (mercH === 10 || amalaMercFromMoon === 10) amalaPlanets.push('Budha');
+  if (amalaPlanets.length > 0) {
     yogas.push({
       id: 'amala_yoga',
       name: { en: 'Amala Yoga', hi: 'अमला योग', or: 'ଅମଳା ଯୋଗ' },
       type: 'Auspicious',
-      description: { en: 'Natural benefic in the 10th house grants a spotless professional reputation, charitable soul, and unblemished honor.', hi: 'दशम भाव में शुभ ग्रह निष्कलंक कीर्ति, परोपकार एवं स्थायी प्रतिष्ठा प्रदान करता है।', or: 'ଦଶମ ଭାବରେ ଶୁଭଗ୍ରହ ନିଷ୍କଳଙ୍କ କୀର୍ତ୍ତି, ଧର୍ମନିଷ୍ଠା ଓ ସ୍ଥାୟୀ ସମ୍ମାନ ଦିଏ।' },
-      planetsInvolved: ['Guru', 'Shukra'],
+      description: { en: 'Natural benefic in the 10th house from Lagna or Moon grants a spotless professional reputation, charitable soul, and unblemished honor.', hi: 'लग्न या चंद्र से दशम भाव में शुभ ग्रह निष्कलंक कीर्ति, परोपकार एवं स्थायी प्रतिष्ठा प्रदान करता है।', or: 'ଲଗ୍ନ ବା ଚନ୍ଦ୍ରଠାରୁ ଦଶମ ଭାବରେ ଶୁଭଗ୍ରହ ନିଷ୍କଳଙ୍କ କୀର୍ତ୍ତି, ଧର୍ମନିଷ୍ଠା ଓ ସ୍ଥାୟୀ ସମ୍ମାନ ଦିଏ।' },
+      planetsInvolved: amalaPlanets,
       effect: { en: 'Pure career reputation, beloved by society.', hi: 'निर्दोष यश एवं सर्वप्रिय व्यक्तित्व।', or: 'ନିର୍ମଳ ଯଶ ଓ ସର୍ବପ୍ରିୟତା।' }
+    });
+  }
+
+  // 7. Dharma-Karmadhipati Rajayoga (9th Lord & 10th Lord conjunction or mutual exchange)
+  const ninthLord = SIGN_LORDS_BY_INDEX[(ascSignIndex + 8) % 12];
+  const tenthLord = SIGN_LORDS_BY_INDEX[(ascSignIndex + 9) % 12];
+  const h9Pos = planets[ninthLord];
+  const h10Pos = planets[tenthLord];
+  const isDharmaKarma =
+    ninthLord !== tenthLord &&
+    (h9Pos.house === h10Pos.house ||
+      (h9Pos.signIndex === (ascSignIndex + 9) % 12 && h10Pos.signIndex === (ascSignIndex + 8) % 12));
+  if (isDharmaKarma) {
+    yogas.push({
+      id: 'dharma_karmadhipati',
+      name: { en: 'Dharma-Karmadhipati Rajayoga', hi: 'धर्म-कर्माधिपति राजयोग', or: 'ଧର୍ମ-କର୍ମାଧିପତି ରାଜଯୋଗ' },
+      type: 'Rajayoga',
+      description: {
+        en: 'Union or exchange of the 9th Lord of Fortune and 10th Lord of Career creates high executive authority, righteous fame, and lasting prosperity.',
+        hi: 'नवमेश (भाग्य) एवं दशमेश (कर्म) का संबंध उच्च राजयोग, पद-प्रतिष्ठा एवं स्थायी समृद्धि प्रदान करता है।',
+        or: 'ନବମେଶ (ଭାଗ୍ୟ) ଓ ଦଶମେଶ (କର୍ମ)ଙ୍କ ସଂଯୋଗ ଉଚ୍ଚ ରାଜଯୋଗ, ପଦ-ମର୍ଯ୍ୟାଦା ଓ ସ୍ଥାୟୀ ସମୃଦ୍ଧି ପ୍ରଦାନ କରେ।',
+      },
+      planetsInvolved: [ninthLord, tenthLord],
+      effect: { en: 'High professional stature, fortune-backed career rise.', hi: 'भाग्य और कर्म का श्रेष्ठ संगम, उच्च पद प्राप्ति।', or: 'ଭାଗ୍ୟ ଓ କର୍ମର ଶ୍ରେଷ୍ଠ ସମନ୍ୱୟ, ଉଚ୍ଚ ପଦବୀ ଲାଭ।' },
+    });
+  }
+
+  // 8. Classical Kemadruma Yoga & Kemadruma Bhanga (2nd & 12th from Moon check)
+  const nonSunNodes: PlanetName[] = ['Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'];
+  const hasSunaphaAnapha = nonSunNodes.some(p => {
+    const d = ((planets[p].signIndex - moonSignIndex + 12) % 12);
+    return d === 1 || d === 11;
+  });
+  if (!hasSunaphaAnapha) {
+    const hasKendraSupport = nonSunNodes.some(p => {
+      const fromLagna = [1, 4, 7, 10].includes(planets[p].house);
+      const fromMoon = [0, 3, 6, 9].includes((planets[p].signIndex - moonSignIndex + 12) % 12);
+      return fromLagna || fromMoon;
+    });
+    if (hasKendraSupport) {
+      yogas.push({
+        id: 'kemadruma_bhanga',
+        name: { en: 'Kemadruma Bhanga Rajayoga', hi: 'केमद्रुम भंग शुभ योग', or: 'କେମଦ୍ରୁମ ଭଙ୍ଗ ଶୁଭ ଯୋଗ' },
+        type: 'Auspicious',
+        description: {
+          en: 'Although 2nd and 12th from Moon are unoccupied, strong Kendra planetary support cancels Kemadruma and builds resilient self-made success.',
+          hi: 'चंद्र के दोनों ओर ग्रह न होने पर भी केंद्र में ग्रह बल से केमद्रुम भंग होकर स्व-परिश्रम से उच्च उन्नति होती है।',
+          or: 'ଚନ୍ଦ୍ରଙ୍କ ଉଭୟ ପାର୍ଶ୍ୱ ଖାଲି ଥିଲେ ମଧ୍ୟ କେନ୍ଦ୍ରରେ ଗ୍ରହ ବଳ ଯୋଗୁଁ କେମଦ୍ରୁମ ଭଙ୍ଗ ହୋଇ ସ୍ୱ-ଉଦ୍ୟମରେ ଉନ୍ନତି ହୁଏ।',
+        },
+        planetsInvolved: ['Chandra'],
+        effect: { en: 'Self-made resilience, steady emotional maturity.', hi: 'स्वप्रयासों से स्थायी उन्नति एवं मानसिक दृढ़ता।', or: 'ନିଜ ପରିଶ୍ରମରେ ସ୍ଥାୟୀ ସଫଳତା ଓ ମାନସିକ ଦୃଢ଼ତା।' },
+      });
+    } else {
+      yogas.push({
+        id: 'kemadruma_dosha',
+        name: { en: 'Kemadruma Yoga (Mindfulness Needed)', hi: 'केमद्रुम योग (मनोबल साधना आवश्यक)', or: 'କେମଦ୍ରୁମ ଯୋଗ (ମାନସିକ ସାଧନା ଆବଶ୍ୟକ)' },
+        type: 'Inauspicious',
+        description: {
+          en: 'No visible planets flank Moon or occupy Kendras; regular Monday Shiva worship and disciplined savings stabilize mind and finances.',
+          hi: 'चंद्रमा के द्वितीय-द्वादश एवं केंद्र में ग्रह समर्थन कम होने से सोमवार शिव आराधना व नियमित बचत अत्यंत हितकारी है।',
+          or: 'ଚନ୍ଦ୍ରଙ୍କ ଦ୍ୱିତୀୟ-ଦ୍ୱାଦଶରେ ଗ୍ରହ ନଥିବାରୁ ସୋମବାର ଶିବ ଉପାସନା ଓ ନିୟମିତ ସଞ୍ଚୟ ମାନସିକ ଓ ଆର୍ଥିକ ସ୍ଥିରତା ଦେବ।',
+        },
+        planetsInvolved: ['Chandra'],
+        effect: { en: 'Strengthen Moon through meditation and Somavara Shiva Jalabhishekam.', hi: 'सोमवार शिव जलाभिषेक एवं ध्यान से पूर्ण शांति।', or: 'ସୋମବାର ଶିବ ଜଳାଭିଷେକ ଓ ଧ୍ୟାନ ଦ୍ୱାରା ଶାନ୍ତି।' },
+      });
+    }
+  }
+
+  // 9. Grahan Yoga (Solar / Lunar Nodal Eclipse Conjunction within 15 deg)
+  const sunNodeDist = Math.min(
+    Math.min(normalizeDegrees(planets.Surya.longitude - planets.Rahu.longitude), normalizeDegrees(planets.Rahu.longitude - planets.Surya.longitude)),
+    Math.min(normalizeDegrees(planets.Surya.longitude - planets.Ketu.longitude), normalizeDegrees(planets.Ketu.longitude - planets.Surya.longitude))
+  );
+  const moonNodeDist = Math.min(
+    Math.min(normalizeDegrees(planets.Chandra.longitude - planets.Rahu.longitude), normalizeDegrees(planets.Rahu.longitude - planets.Chandra.longitude)),
+    Math.min(normalizeDegrees(planets.Chandra.longitude - planets.Ketu.longitude), normalizeDegrees(planets.Ketu.longitude - planets.Chandra.longitude))
+  );
+  if (sunNodeDist <= 14 || moonNodeDist <= 14) {
+    const involved: PlanetName[] = [];
+    if (sunNodeDist <= 14) involved.push('Surya', sunH === rahuH ? 'Rahu' : 'Ketu');
+    if (moonNodeDist <= 14) involved.push('Chandra', moonH === rahuH ? 'Rahu' : 'Ketu');
+    yogas.push({
+      id: 'grahan_dosha',
+      name: { en: 'Surya/Chandra Grahan Yoga', hi: 'सूर्य/चन्द्र ग्रहण दोष विचार', or: 'ସୂର୍ଯ୍ୟ/ଚନ୍ଦ୍ର ଗ୍ରହଣ ଯୋଗ ବିଚାର' },
+      type: 'Inauspicious',
+      description: {
+        en: 'Close nodal proximity to Sun or Moon heightens sensitivity and deep intuition; Aditya Hridaya or Shiva mantra brings clarity and confidence.',
+        hi: 'सूर्य या चंद्रमा का राहु-केतु के निकट होना संवेदनशीलता व गूढ़ अंतर्दृष्टि देता है; आदित्य हृदय या शिव मंत्र जप से आत्मबल बढ़ता है।',
+        or: 'ସୂର୍ଯ୍ୟ ବା ଚନ୍ଦ୍ରଙ୍କ ରାହୁ-କେତୁ ନିକଟତା ଯୋଗୁଁ ଆଦିତ୍ୟ ହୃଦୟ ବା ଶିବ ମନ୍ତ୍ର ଜପ ଆତ୍ମବିଶ୍ୱାସ ଓ ମାନସିକ ଶାନ୍ତି ଦିଏ।',
+      },
+      planetsInvolved: Array.from(new Set(involved)),
+      effect: { en: 'Regular Surya Arghya, Pitru respect, and Shiva mantra dissolve mental fog.', hi: 'सूर्य अर्घ्य, पितृ सम्मान व शिव जप से पूर्ण शुभता।', or: 'ସୂର୍ଯ୍ୟ ଅର୍ଘ୍ୟ, ପିତୃ ସମ୍ମାନ ଓ ଶିବ ଜପ ଦ୍ୱାରା ଶୁଭଫଳ।' },
     });
   }
 
@@ -162,37 +307,33 @@ export function calculateAdvancedYogasAndDoshas(
     { name: { en: 'Sheshanaga Kala Sarpa', hi: 'शेषनाग कालसर्प योग', or: 'ଶେଷନାଗ କାଳସର୍ପ ଯୋଗ' }, desc: { en: 'Rahu in 12th, Ketu in 6th. Immense international triumph and eventual moksha inclination.', hi: 'द्वादश में राहु, षष्ठ में केतु। विदेश यात्रा एवं मोक्ष की ओर झुकाव।', or: 'ଦ୍ୱାଦଶେ ରାହୁ, ଷଷ୍ଠେ କେତୁ। ବିଦେଶ ଯାତ୍ରା ଓ ମୋକ୍ଷ ଆଭିମୁଖ୍ୟ।' } }
   ];
 
-  const otherPlanets = [sunH, moonH, marsH, mercH, jupH, venH, satH];
   const rLong = planets.Rahu.longitude;
-  const kLong = planets.Ketu.longitude;
-
-  let allOneSide = true;
-  const isDirectArc = (rLong < kLong);
-  const firstArcContains = otherPlanets.every(h => {
-    const pLong = planets[Object.keys(planets)[h - 1] as PlanetName]?.longitude || 0;
-    return isDirectArc ? (pLong >= rLong && pLong <= kLong) : (pLong >= rLong || pLong <= kLong);
-  });
-
-  const hasKalaSarpa = false; // Evaluated dynamically below
   const rahuTypeIdx = Math.max(0, Math.min(11, rahuH - 1));
   const ksType = KALA_SARPA_TYPES[rahuTypeIdx];
 
-  // Real hemmed check
-  let planetsBetween = 0;
+  // Check whether all 7 visible grahas are hemmed on one Rahu-Ketu semicircular arc (including nodal boundary)
+  let onUditArc = 0;
+  let onAnuditArc = 0;
   for (const p of ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'] as PlanetName[]) {
-    const pLong = planets[p].longitude;
-    const diffR = normalizeDegrees(pLong - rLong);
-    if (diffR < 180) planetsBetween++;
+    const diffR = normalizeDegrees(planets[p].longitude - rLong);
+    if (diffR === 0 || Math.abs(diffR - 180) < 0.0001) {
+      onUditArc++;
+      onAnuditArc++;
+    } else if (diffR > 0 && diffR < 180) {
+      onUditArc++;
+    } else {
+      onAnuditArc++;
+    }
   }
 
-  const isRealKalaSarpa = (planetsBetween === 7 || planetsBetween === 0);
+  const isRealKalaSarpa = onUditArc === 7 || onAnuditArc === 7;
   const kalaSarpa: KalaSarpaInfo = {
     hasDosha: isRealKalaSarpa,
     type: isRealKalaSarpa ? ksType.name.en : undefined,
     name: isRealKalaSarpa ? ksType.name : { en: 'No Kala Sarpa Dosha', hi: 'कालसर्प दोष मुक्त', or: 'କାଳସର୍ପ ଦୋଷ ମୁକ୍ତ' },
-    direction: isRealKalaSarpa ? (planetsBetween === 7 ? 'Udit' : 'Anudit') : 'None',
+    direction: isRealKalaSarpa ? (onUditArc === 7 ? 'Udit' : 'Anudit') : 'None',
     description: isRealKalaSarpa ? ksType.desc : { en: 'All planets are free from Rahu-Ketu nodal entrapment. Excellent karmic flow.', hi: 'सभी ग्रह राहु-केतु के बंधन से मुक्त हैं। उत्तम ग्रह स्थिति।', or: 'ସମସ୍ତ ଗ୍ରହ ରାହୁ-କେତୁଙ୍କ ବନ୍ଧନରୁ ମୁକ୍ତ। ଶୁଭ ଗ୍ରହ ସ୍ଥିତି।' },
-    isCancelled: [planets.Guru.house, planets.Shukra.house].includes(rahuH) || [planets.Guru.house, planets.Shukra.house].includes(ketuH),
+    isCancelled: isRealKalaSarpa && ([planets.Guru.house, planets.Shukra.house].includes(rahuH) || [planets.Guru.house, planets.Shukra.house].includes(ketuH)),
     remedy: {
       en: 'Perform regular Maha Mrityunjaya Japa (108 times daily) and offering bilva leaves to Lord Shiva on Mondays.',
       hi: 'प्रतिदिन 108 बार महामृत्युंजय मंत्र जप करें और सोमवार को शिवलिंग पर जल व बेलपत्र अर्पित करें।',
@@ -211,12 +352,25 @@ export function calculateAdvancedYogasAndDoshas(
   const fromVenus = manglikHouses.includes(marsFromVenus);
 
   const cancellationReasons: ManglikInfo['cancellationReasons'] = [];
-  // Classical cancellations
-  if (marsH === 1 && planets.Mangala.sign === 'Mesha') cancellationReasons.push({ en: 'Mars in Aries in 1st house cancels Kuja Dosha.', hi: 'मेष लग्न में मंगल प्रथम भाव में होने से दोष भंग होता है।', or: 'ମେଷ ଲଗ୍ନରେ ମଙ୍ଗଳ ପ୍ରଥମେ ଥିବାରୁ କୁଜ ଦୋଷ ଭଙ୍ଗ ହୁଏ।' });
-  if (marsH === 4 && planets.Mangala.sign === 'Vrischika') cancellationReasons.push({ en: 'Mars in Scorpio in 4th house neutralizes Dosha.', hi: 'वृश्चिक का मंगल चतुर्थ भाव में दोष निष्प्रभावी करता है।', or: 'ବିଛା ରାଶିର ମଙ୍ଗଳ ଚତୁର୍ଥରେ ଥିବାରୁ ଦୋଷ ଖଣ୍ଡନ ହୁଏ।' });
-  if (marsH === 7 && planets.Mangala.sign === 'Makara') cancellationReasons.push({ en: 'Exalted Mars in 7th house creates Ruchaka yoga rather than affliction.', hi: 'सप्तम में उच्च का मंगल रुचक योग बनाता है, दोष नहीं।', or: 'ସପ୍ତମରେ ଉଚ୍ଚ ମଙ୍ଗଳ ରୁଚକ ଯୋଗ କରାଏ, ଦୋଷ ନୁହେଁ।' });
-  if (planets.Guru.house === marsH || ((marsH - jupH + 12) % 12 === 6)) {
-    cancellationReasons.push({ en: 'Jupiter conjunction or aspect on Mars completely pacifies Manglik Dosha.', hi: 'गुरु की युति अथवा पूर्ण दृष्टि से मंगल दोष शांत होता है।', or: 'ଗୁରୁଙ୍କ ଦୃଷ୍ଟି ବା ଯୁତି ଯୋଗୁଁ ମଙ୍ଗଳ ଦୋଷ ସମ୍ପୂର୍ଣ୍ଣ ପ୍ରଶମିତ ହୁଏ।' });
+  if (fromLagna || fromMoon) {
+    // Classical Kuja Dosha Bhanga (Phaladeepika & Muhurta Chintamani)
+    if (marsH === 1 && planets.Mangala.sign === 'Mesha') {
+      cancellationReasons.push({ en: 'Mars in Aries in 1st house cancels Kuja Dosha.', hi: 'मेष लग्न में मंगल प्रथम भाव में होने से दोष भंग होता है।', or: 'ମେଷ ଲଗ୍ନରେ ମଙ୍ଗଳ ପ୍ରଥମେ ଥିବାରୁ କୁଜ ଦୋଷ ଭଙ୍ଗ ହୁଏ।' });
+    }
+    if (marsH === 4 && planets.Mangala.sign === 'Vrischika') {
+      cancellationReasons.push({ en: 'Mars in Scorpio in 4th house neutralizes Dosha.', hi: 'वृश्चिक का मंगल चतुर्थ भाव में दोष निष्प्रभावी करता है।', or: 'ବିଛା ରାଶିର ମଙ୍ଗଳ ଚତୁର୍ଥରେ ଥିବାରୁ ଦୋଷ ଖଣ୍ଡନ ହୁଏ।' });
+    }
+    if (marsH === 7 && planets.Mangala.sign === 'Makara') {
+      cancellationReasons.push({ en: 'Exalted Mars in 7th house creates Ruchaka yoga rather than affliction.', hi: 'सप्तम में उच्च का मंगल रुचक योग बनाता है, दोष नहीं।', or: 'ସପ୍ତମରେ ଉଚ୍ଚ ମଙ୍ଗଳ ରୁଚକ ଯୋଗ କରାଏ, ଦୋଷ ନୁହେଁ।' });
+    }
+    if (['Mesha', 'Vrischika', 'Makara'].includes(planets.Mangala.sign) && cancellationReasons.length === 0) {
+      cancellationReasons.push({ en: 'Mars in own or exalted sign (Aries, Scorpio, or Capricorn) significantly mitigates Kuja Dosha.', hi: 'स्वराशि अथवा उच्च राशि (मेष, वृश्चिक, मकर) का मंगल कुज दोष को शांत करता है।', or: 'ସ୍ୱରାଶି ବା ଉଚ୍ଚ ରାଶିରେ (ମେଷ, ବିଛା, ମକର) ମଙ୍ଗଳ ଥିବାରୁ କୁଜ ଦୋଷ ଶାନ୍ତ ହୁଏ।' });
+    }
+    // Jupiter conjunction (0) or Parashari full aspects (5th = diff 4, 7th = diff 6, 9th = diff 8)
+    const marsFromJup = (marsH - jupH + 12) % 12;
+    if (marsFromJup === 0 || marsFromJup === 4 || marsFromJup === 6 || marsFromJup === 8) {
+      cancellationReasons.push({ en: 'Jupiter conjunction or full aspect (5th, 7th, or 9th) on Mars completely pacifies Manglik Dosha.', hi: 'गुरु की युति अथवा पूर्ण दृष्टि (पंचम, सप्तम या नवम) से मंगल दोष शांत होता है।', or: 'ଗୁରୁଙ୍କ ଯୁତି ବା ପୂର୍ଣ୍ଣ ଦୃଷ୍ଟି (୫ମ, ୭ମ ବା ୯ମ) ଯୋଗୁଁ ମଙ୍ଗଳ ଦୋଷ ସମ୍ପୂର୍ଣ୍ଣ ପ୍ରଶମିତ ହୁଏ।' });
+    }
   }
 
   const isManglik = (fromLagna || fromMoon) && cancellationReasons.length === 0;
@@ -244,15 +398,19 @@ export function calculateAdvancedYogasAndDoshas(
   const diffFromMoon = ((saturnSignIndex - moonSignIndex + 12) % 12);
 
   let phase: SadeSatiInfo['phase'] = 'Not Active';
+  let phaseHi = 'निष्क्रिय';
   let phaseOr = 'ବର୍ତ୍ତମାନ ସାଢ଼େସାତୀ ଚାଲୁନାହିଁ';
   if (diffFromMoon === 11) {
     phase = 'Rising (12th)';
+    phaseHi = 'प्रथम चरण (१२वां भाव)';
     phaseOr = 'ଆରମ୍ଭ ପର୍ଯ୍ୟାୟ (୧୨ଶ ଭାବରେ ଶନି)';
   } else if (diffFromMoon === 0) {
     phase = 'Peak (Janma)';
+    phaseHi = 'शिखर चरण (जन्म राशि)';
     phaseOr = 'ଶିଖର ପର୍ଯ୍ୟାୟ (ଜନ୍ମ ରାଶିରେ ଶନି)';
   } else if (diffFromMoon === 1) {
     phase = 'Setting (2nd)';
+    phaseHi = 'अंतिम चरण (२रा भाव)';
     phaseOr = 'ଉତ୍ତରଣ ପର୍ଯ୍ୟାୟ (୨ୟ ଭାବରେ ଶନି)';
   }
 
@@ -263,13 +421,14 @@ export function calculateAdvancedYogasAndDoshas(
     isActive: phase !== 'Not Active',
     phase,
     phaseOr,
+    phaseLocalized: { en: phase, hi: phaseHi, or: phaseOr },
     saturnCurrentSign: SIGNS[saturnSignIndex],
     saturnDegree: Math.round((saturnNow % 30) * 100) / 100,
     moonSign: planets.Chandra.sign,
     isKantakaShani,
     isAshtamaShani,
     description: phase !== 'Not Active'
-      ? { en: `Active Saturn Sade Sati: ${phase}. Demands discipline, patience, and ethical integrity. Purifies past karma into enduring wisdom.`, hi: `शनि की साढ़ेसाती का ${phase} प्रभाव। संयम, सेवा एवं धर्मनिष्ठा से कष्ट दूर होकर महान सफलता मिलती है।`, or: `ଶନିଙ୍କ ସାଢ଼େସାତୀର ${phaseOr}। ଧୈର୍ଯ୍ୟ, ଶିଷ୍ଟାଚାର ଓ ସେବା ମନୋଭାବ ଦ୍ୱାରା ଶନିଦେବ ପ୍ରସନ୍ନ ହୋଇ ଶୁଭଫଳ ଦିଅନ୍ତି।` }
+      ? { en: `Active Saturn Sade Sati: ${phase}. Demands discipline, patience, and ethical integrity. Purifies past karma into enduring wisdom.`, hi: `शनि की साढ़ेसाती का ${phaseHi} प्रभाव। संयम, सेवा एवं धर्मनिष्ठा से कष्ट दूर होकर महान सफलता मिलती है।`, or: `ଶନିଙ୍କ ସାଢ଼େସାତୀର ${phaseOr}। ଧୈର୍ଯ୍ୟ, ଶିଷ୍ଟାଚାର ଓ ସେବା ମନୋଭାବ ଦ୍ୱାରା ଶନିଦେବ ପ୍ରସନ୍ନ ହୋଇ ଶୁଭଫଳ ଦିଅନ୍ତି।` }
       : { en: 'Saturn\'s 7.5-year cycle is currently dormant for your Rashi. Favorable period for steady growth.', hi: 'वर्तमान में आपकी राशि पर साढ़ेसाती का प्रभाव नहीं है। प्रगति का उत्तम काल।', or: 'ବର୍ତ୍ତମାନ ଆପଣଙ୍କ ରାଶି ଉପରେ ସାଢ଼େସାତୀର ପ୍ରଭାବ ନାହିଁ। ଉନ୍ନତିର ଅନୁକୂଳ ସମୟ।' },
     remedy: {
       en: 'Light a mustard oil lamp under a Peepal tree on Saturdays and recite Dasharatha Shani Stotra.',

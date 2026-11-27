@@ -1,82 +1,88 @@
 import React, { useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { KpSystemData, PlanetName } from '../../types/jataka';
-import { Table, Compass, Info } from 'lucide-react';
+import { formatSignDMS } from '../../core/jataka/jataka_localization';
+import { Compass, Info } from 'lucide-react';
 
 interface Props {
   kpSystem: KpSystemData;
 }
 
 export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
-  const { language, tGraha, tRashi } = useI18n();
+  const { language, tGraha, tRashi, formatNumber } = useI18n();
   const [activeTab, setActiveTab] = useState<'planets' | 'cusps'>('planets');
+  const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[language] || obj.or;
 
   const planetKeys: PlanetName[] = [
     'Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'
   ];
 
-  const formatDegMinSec = (deg: number) => {
-    const d = Math.floor(deg % 30);
-    const m = Math.floor(((deg % 30) - d) * 60);
-    const s = Math.round(((((deg % 30) - d) * 60) - m) * 60);
-    return `${d}° ${String(m).padStart(2, '0')}' ${String(s).padStart(2, '0')}"`;
-  };
-
   return (
-    <div className="bg-cosmic-900/70 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl backdrop-blur-md space-y-6">
+    <div className="bg-cosmic-900/85 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
       {/* Header */}
       <div className="border-b border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 font-serif">
             <Compass className="w-5 h-5 text-cosmic-gold" />
-            <span>Krishnamurti Paddhati (KP System) Sub-Lords (କୃଷ୍ଣମୂର୍ତ୍ତି ପଦ୍ଧତି ଉପ-ପତି)</span>
+            <span>{pick({
+              en: 'Krishnamurti Paddhati (KP System) Sub-Lords',
+              hi: 'कृष्णमूर्ति पद्धति (KP सिस्टम) उप-स्वामी',
+              or: 'କୃଷ୍ଣମୂର୍ତ୍ତି ପଦ୍ଧତି (KP) ଉପ-ପତି ବିଚାର'
+            })}</span>
           </h3>
           <p className="text-xs text-slate-400 mt-1">
-            Authentic 249-based sub-divisions: Sign Lord, Star (Nakshatra) Lord, and event-deciding Sub-Lord.
+            {pick({
+              en: 'Authentic 249 KP sub-divisions with KP Ayanamsha: Sign Lord, Star Lord, and event-deciding Sub-Lord.',
+              hi: 'KP अयनांश सहित २४९ उप-विभाग: राशि स्वामी, नक्षत्र स्वामी और फल-निर्णायक उप-स्वामी।',
+              or: 'KP ଅୟନାଂଶ ସହିତ ୨୪୯ ଉପ-ବିଭାଗ: ରାଶିପତି, ନକ୍ଷତ୍ରପତି ଓ ଫଳ ନିର୍ଣ୍ଣାୟକ ଉପ-ପତି।'
+            })}
           </p>
         </div>
 
         {/* Tab switch */}
-        <div className="flex bg-slate-950/80 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
+        <div className="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setActiveTab('planets')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
+            className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
               activeTab === 'planets'
                 ? 'bg-cosmic-gold text-slate-950 shadow-md'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            Planets (ଗ୍ରହ)
+            {pick({ en: 'Planets', hi: 'ग्रह', or: 'ଗ୍ରହ' })}
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('cusps')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
+            className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
               activeTab === 'cusps'
                 ? 'bg-cosmic-gold text-slate-950 shadow-md'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            12 Cusps (ଭାବ ସନ୍ଧି)
+            {pick({ en: '12 Cusps', hi: '१२ भाव संधि', or: '୧୨ ଭାବ ସନ୍ଧି' })}
           </button>
         </div>
       </div>
 
       {/* KP Table */}
-      <div className="overflow-x-auto rounded-2xl border border-slate-800">
-        <table className="w-full text-left text-xs border-collapse">
+      <div className="sm:hidden text-[10px] text-amber-300/80 font-semibold text-right -mb-4">
+        {pick({ en: '← Swipe table →', hi: '← सारणी स्वाइप करें →', or: '← ସାରଣୀ ସ୍ୱାଇପ୍ କରନ୍ତୁ →' })}
+      </div>
+      <div className="overflow-x-auto mobile-touch-scroll rounded-2xl border border-slate-800">
+        <table className="w-full text-left text-xs border-collapse min-w-[540px]">
           <thead>
             <tr className="bg-slate-950 text-slate-400 font-bold border-b border-slate-800 uppercase tracking-wider text-[10px]">
-              <th className="p-3">Entity</th>
-              <th className="p-3">Longitude</th>
-              <th className="p-3">Sign (ରାଶି)</th>
-              <th className="p-3">Sign Lord (ରାଶିପତି)</th>
-              <th className="p-3">Star Lord (ନକ୍ଷତ୍ରପତି)</th>
-              <th className="p-3 text-amber-300">Sub-Lord (ଉପ-ପତି)</th>
+              <th className="p-3">{pick({ en: 'Entity', hi: 'ग्रह / भाव', or: 'ଗ୍ରହ / ଭାବ' })}</th>
+              <th className="p-3">{pick({ en: 'Longitude', hi: 'राशि अंश', or: 'ରାଶି ଅଂଶ' })}</th>
+              <th className="p-3">{pick({ en: 'Sign', hi: 'राशि', or: 'ରାଶି' })}</th>
+              <th className="p-3">{pick({ en: 'Sign Lord', hi: 'राशि स्वामी', or: 'ରାଶିପତି' })}</th>
+              <th className="p-3">{pick({ en: 'Star Lord', hi: 'नक्षत्र स्वामी', or: 'ନକ୍ଷତ୍ରପତି' })}</th>
+              <th className="p-3 text-amber-300">{pick({ en: 'Sub-Lord', hi: 'उप-स्वामी', or: 'ଉପ-ପତି' })}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/80 bg-cosmic-950/60">
+          <tbody className="divide-y divide-slate-800/80 bg-cosmic-950/75">
             {activeTab === 'planets' ? (
               planetKeys.map((pName) => {
                 const kp = kpSystem.planets[pName];
@@ -88,20 +94,12 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
                       <span>{tGraha(pName)}</span>
                     </td>
                     <td className="p-3 font-mono text-slate-300">
-                      {formatDegMinSec(kp.longitude)}
+                      {formatSignDMS(kp.longitude, true, formatNumber)}
                     </td>
-                    <td className="p-3 text-slate-300">
-                      {tRashi(kp.sign)}
-                    </td>
-                    <td className="p-3 text-slate-300">
-                      {tGraha(kp.signLord)}
-                    </td>
-                    <td className="p-3 text-indigo-300 font-medium">
-                      {tGraha(kp.starLord)}
-                    </td>
-                    <td className="p-3 font-bold text-amber-300 bg-amber-500/10">
-                      {tGraha(kp.subLord)}
-                    </td>
+                    <td className="p-3 text-slate-300">{tRashi(kp.sign)}</td>
+                    <td className="p-3 text-slate-300">{tGraha(kp.signLord)}</td>
+                    <td className="p-3 text-indigo-300 font-medium">{tGraha(kp.starLord)}</td>
+                    <td className="p-3 font-bold text-amber-300 bg-amber-500/10">{tGraha(kp.subLord)}</td>
                   </tr>
                 );
               })
@@ -109,23 +107,15 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
               kpSystem.cusps.map((c, idx) => (
                 <tr key={idx} className="hover:bg-slate-900/60 transition-colors">
                   <td className="p-3 font-bold text-slate-200">
-                    House {idx + 1}
+                    {pick({ en: `House ${idx + 1}`, hi: `भाव ${formatNumber(idx + 1)}`, or: `ଭାବ ${formatNumber(idx + 1)}` })}
                   </td>
                   <td className="p-3 font-mono text-slate-300">
-                    {formatDegMinSec(c.longitude)}
+                    {formatSignDMS(c.longitude, true, formatNumber)}
                   </td>
-                  <td className="p-3 text-slate-300">
-                    {tRashi(c.sign)}
-                  </td>
-                  <td className="p-3 text-slate-300">
-                    {tGraha(c.signLord)}
-                  </td>
-                  <td className="p-3 text-indigo-300 font-medium">
-                    {tGraha(c.starLord)}
-                  </td>
-                  <td className="p-3 font-bold text-amber-300 bg-amber-500/10">
-                    {tGraha(c.subLord)}
-                  </td>
+                  <td className="p-3 text-slate-300">{tRashi(c.sign)}</td>
+                  <td className="p-3 text-slate-300">{tGraha(c.signLord)}</td>
+                  <td className="p-3 text-indigo-300 font-medium">{tGraha(c.starLord)}</td>
+                  <td className="p-3 font-bold text-amber-300 bg-amber-500/10">{tGraha(c.subLord)}</td>
                 </tr>
               ))
             )}
@@ -134,11 +124,17 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
       </div>
 
       {/* KP Rule Info */}
-      <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-slate-400 leading-relaxed">
+      <div className="bg-slate-950/85 border border-slate-800 rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
         <Info className="w-4 h-4 text-cosmic-gold shrink-0 mt-0.5" />
         <div>
-          <span className="font-semibold text-slate-200">KP Rule of Fruition: </span>
-          A planet signifies matters governed by its Star Lord, while the ultimate success, denial, or fruition quality is definitively dictated by its Sub-Lord.
+          <span className="font-semibold text-slate-100">
+            {pick({ en: 'KP Rule of Fruition: ', hi: 'KP फल-सिद्धि नियम: ', or: 'KP ଫଳସିଦ୍ଧି ନିୟମ: ' })}
+          </span>
+          {pick({
+            en: 'A planet signifies matters governed by its Star Lord, while ultimate success, delay, or fruition quality is decisively governed by its Sub-Lord.',
+            hi: 'कोई ग्रह अपने नक्षत्र स्वामी के भावों का संकेत देता है, जबकि घटना की अंतिम सिद्धि या विलंब का निर्णय उप-स्वामी (Sub-Lord) करता है।',
+            or: 'ଗ୍ରହ ନିଜ ନକ୍ଷତ୍ରପତିର ଭାବଫଳ ସୂଚାଏ, କିନ୍ତୁ ଘଟଣାର ଚୂଡ଼ାନ୍ତ ସଫଳତା ବା ବିଳମ୍ବ ଉପ-ପତି (Sub-Lord) ଦ୍ୱାରା ନିର୍ଦ୍ଧାରିତ ହୁଏ।'
+          })}
         </div>
       </div>
     </div>

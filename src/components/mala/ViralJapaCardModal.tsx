@@ -1,0 +1,463 @@
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useI18n } from '../../localization/i18n';
+import { toOdiaScript } from '../../localization/odiaTranslit';
+import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
+import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
+import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
+
+export type ViralJapaTheme = 'rudra_vibhuti' | 'swarna_saffron' | 'vaishnava_tulasi';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  mantraName: string;
+  mantraTextOriginal: string;
+  devataName: string;
+  sessionTarget: number;
+  todayChants: number;
+  totalLifetimeChants: number;
+  streakDays: number;
+  cityLabel: string;
+  tithiLabel: string;
+  nakshatraLabel: string;
+  dateLabel: string;
+}
+
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+
+const CARD_THEMES: Record<
+  ViralJapaTheme,
+  {
+    bgTop: string;
+    bgMid: string;
+    bgBot: string;
+    borderOuter: string;
+    borderInner: string;
+    accent: string;
+    cardFill: string;
+    cardStroke: string;
+    swatch: string;
+    label: { or: string; hi: string; en: string };
+  }
+> = {
+  rudra_vibhuti: {
+    bgTop: '#160904',
+    bgMid: '#431a08',
+    bgBot: '#0f0603',
+    borderOuter: '#fde047',
+    borderInner: '#f59e0b',
+    accent: '#fde047',
+    cardFill: 'rgba(42, 16, 6, 0.88)',
+    cardStroke: 'rgba(251, 191, 36, 0.45)',
+    swatch: 'from-amber-950 via-amber-700 to-yellow-300',
+    label: { or: 'ରୁଦ୍ରାକ୍ଷ ସ୍ୱର୍ଣ୍ଣ', hi: 'रुद्राक्ष स्वर्ण', en: 'Rudra Gold' },
+  },
+  swarna_saffron: {
+    bgTop: '#331104',
+    bgMid: '#682107',
+    bgBot: '#1c0702',
+    borderOuter: '#fed7aa',
+    borderInner: '#fb923c',
+    accent: '#fde047',
+    cardFill: 'rgba(68, 21, 7, 0.88)',
+    cardStroke: 'rgba(251, 146, 60, 0.5)',
+    swatch: 'from-orange-950 via-orange-600 to-amber-300',
+    label: { or: 'କେଶରୀ ଶକ୍ତି', hi: 'केसरिया शक्ति', en: 'Surya Saffron' },
+  },
+  vaishnava_tulasi: {
+    bgTop: '#081c11',
+    bgMid: '#123924',
+    bgBot: '#05110b',
+    borderOuter: '#bef264',
+    borderInner: '#34d399',
+    accent: '#fde68a',
+    cardFill: 'rgba(9, 43, 27, 0.88)',
+    cardStroke: 'rgba(132, 204, 22, 0.48)',
+    swatch: 'from-emerald-950 via-emerald-700 to-lime-300',
+    label: { or: 'ତୁଳସୀ ବୃନ୍ଦାବନ', hi: 'तुलसी वृंदावन', en: 'Tulasi Vrindavan' },
+  },
+};
+
+export const ViralJapaCardModal: React.FC<Props> = ({
+  open,
+  onClose,
+  mantraName,
+  mantraTextOriginal,
+  devataName,
+  sessionTarget,
+  todayChants,
+  totalLifetimeChants,
+  streakDays,
+  cityLabel,
+  tithiLabel,
+  nakshatraLabel,
+  dateLabel,
+}) => {
+  const { language, formatNumber } = useI18n();
+  const L = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
+
+  const [theme, setTheme] = useState<ViralJapaTheme>('rudra_vibhuti');
+  const [dataUrl, setDataUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    let cancelled = false;
+
+    const renderCard = async () => {
+      const W = 1080;
+      const H = 1350;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const pal = CARD_THEMES[theme];
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, pal.bgTop);
+      bg.addColorStop(0.5, pal.bgMid);
+      bg.addColorStop(1, pal.bgBot);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = pal.borderOuter;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(28, 28, W - 56, H - 56);
+      ctx.strokeStyle = pal.borderInner;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(42, 42, W - 84, H - 84);
+
+      const fontSans = 'system-ui, "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif';
+      const fontSerif = 'Georgia, "Noto Serif Oriya", "Noto Serif Devanagari", serif';
+
+      const drawFittedText = (
+        text: string,
+        x: number,
+        y: number,
+        maxWidth: number,
+        basePx: number,
+        weight: number | string,
+        family: string
+      ) => {
+        let px = basePx;
+        ctx.font = `${weight} ${px}px ${family}`;
+        while (px > 14 && ctx.measureText(text).width > maxWidth) {
+          px -= 1;
+          ctx.font = `${weight} ${px}px ${family}`;
+        }
+        ctx.fillText(text, x, y, maxWidth);
+      };
+
+      const drawBox = (x: number, y: number, w: number, h: number, stroke = pal.cardStroke, fill = pal.cardFill) => {
+        ctx.save();
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 24);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise<void>(resolve => {
+        img.onload = () => resolve();
+        img.onerror = () => resolve();
+        img.src = brandLogoUrl;
+      });
+      if (img.complete && img.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(W / 2, 130, 54, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(img, W / 2 - 54, 76, 108, 108);
+        ctx.restore();
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(W / 2, 130, 56, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const safeInnerW = W - 180;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde68a';
+      drawFittedText(
+        L('॥ ଶୁଭ ନିତ୍ୟ ସାଧନା • ୧୦୮ ଜପ ସମ୍ପୂର୍ଣ୍ଣ ॥', '॥ शुभ नित्य साधना • १०८ जप सम्पूर्ण ॥', '|| SACRED DAILY SADHANA • MALA COMPLETE ||'),
+        W / 2,
+        226,
+        safeInnerW,
+        24,
+        700,
+        fontSans
+      );
+
+      ctx.fillStyle = '#ffffff';
+      drawFittedText(mantraName, W / 2, 286, safeInnerW, 44, 900, fontSerif);
+
+      ctx.fillStyle = '#fed7aa';
+      drawFittedText(
+        `${devataName} • ${formatNumber(dateLabel)} • ${cityLabel}`,
+        W / 2,
+        336,
+        safeInnerW,
+        22,
+        700,
+        fontSans
+      );
+
+      // Metric highlight box
+      drawBox(72, 372, W - 144, 210);
+      ctx.fillStyle = pal.accent;
+      drawFittedText(
+        `📿 ${formatNumber(sessionTarget)} ${L('ମନ୍ତ୍ର ଜପ ସଂକଳ୍ପ ସମ୍ପୂର୍ଣ୍ଣ!', 'मंत्र जप संकल्प पूर्ण!', 'Sacred Chants Completed Today!')}`,
+        W / 2,
+        444,
+        safeInnerW,
+        38,
+        900,
+        fontSerif
+      );
+      ctx.fillStyle = '#e2e8f0';
+      drawFittedText(
+        `${L('ଆଜିର ଜପ:', 'आज का जप:', "Today's Chants:")} ${formatNumber(todayChants)}   •   ${L('ମୋଟ ଜପ:', 'कुल जीवन जप:', 'Lifetime Japa:')} ${formatNumber(totalLifetimeChants)}   •   🔥 ${formatNumber(streakDays)} ${L('ଦିନ ଧାରା', 'दिन स्ट्रीक', 'Day Streak')}`,
+        W / 2,
+        510,
+        safeInnerW,
+        24,
+        800,
+        fontSans
+      );
+      ctx.fillStyle = '#a7f3d0';
+      drawFittedText(
+        `${tithiLabel}   •   ${nakshatraLabel}`,
+        W / 2,
+        554,
+        safeInnerW,
+        21,
+        700,
+        fontSans
+      );
+
+      // Sacred Mantra Line Box
+      drawBox(72, 610, W - 144, 430, pal.cardStroke, 'rgba(10, 14, 28, 0.72)');
+      ctx.fillStyle = '#fcd34d';
+      drawFittedText(
+        L('✨ ଆଜିର ପାଠ କରାଯାଇଥିବା ପବିତ୍ର ମନ୍ତ୍ର', '✨ आज जपा गया पावन मंत्र', '✨ SACRED MANTRA CHANTED TODAY'),
+        W / 2,
+        668,
+        safeInnerW,
+        25,
+        800,
+        fontSans
+      );
+
+      const firstLine = toOdiaScript((mantraTextOriginal || '').split('\n')[0] || '', language);
+      const secondLine = toOdiaScript((mantraTextOriginal || '').split('\n')[1] || '', language);
+      ctx.fillStyle = '#ffffff';
+      drawFittedText(firstLine, W / 2, secondLine ? 768 : 804, safeInnerW, 34, 800, fontSerif);
+      if (secondLine) {
+        drawFittedText(secondLine, W / 2, 828, safeInnerW, 34, 800, fontSerif);
+      }
+
+      ctx.fillStyle = '#bae6fd';
+      drawFittedText(
+        L('“ମନ୍ତ୍ରାଧୀନଂ ତୁ ଦୈବତମ୍” — ଶାନ୍ତି, ଶକ୍ତି ଓ ସଦ୍‌ବୁଦ୍ଧି ସର୍ବତ୍ର ପ୍ରସାରିତ ହେଉ।', '“मन्त्राधीनं तु दैवतम्” — सर्वत्र शांति, आरोग्य एवं दिव्य कृपा बनी रहे।', 'May peace, protection, and auspicious wisdom radiate through every home.'),
+        W / 2,
+        930,
+        safeInnerW,
+        22,
+        600,
+        fontSans
+      );
+
+      // Co-Brand + QR Bar
+      drawBox(72, 1080, W - 144, 200);
+      const coBrandMaxW = 700;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = pal.accent;
+      drawFittedText(
+        L('ଦିବ୍ୟଜ୍ୟୋତି ୧୦୮ ଜପ ମାଳା ଓ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति १०८ जप माला व पंचांग', 'DivyaJyoti 108 Japa Mala & Panchang'),
+        106,
+        1148,
+        coBrandMaxW,
+        32,
+        900,
+        fontSerif
+      );
+      ctx.fillStyle = '#e2e8f0';
+      drawFittedText(
+        L('୩୪ ବୈଦିକ ମନ୍ତ୍ର • ନୀରବ ଟେଲିପ୍ରମ୍ପ୍ଟର • ନବଗ୍ରହ ଅନୁଷ୍ଠାନ', '३४ वैदिक मंत्र • टेलीप्रॉम्प्टर • नवग्रह अनुष्ठान व कुण्डली', '34 Vedic Mantras • Smart Teleprompter • Navagraha Vows'),
+        106,
+        1194,
+        coBrandMaxW,
+        22,
+        700,
+        fontSans
+      );
+      ctx.fillStyle = '#6ee7b7';
+      drawFittedText(
+        L('📲 ମାଗଣା ଆପ୍ ପାଇଁ ଡାହାଣ QR ସ୍କାନ୍ କରନ୍ତୁ →', '📲 निःशुल्क ऐप हेतु दाईं ओर QR स्कैन करें →', '📲 Scan QR on right for the FREE App →'),
+        106,
+        1238,
+        coBrandMaxW,
+        21,
+        800,
+        fontSans
+      );
+
+      const qr = generateQrMatrix(PLAY_STORE_URL);
+      const qrN = qr.length || 1;
+      const qrBoxSize = 148;
+      const qx = W - 72 - qrBoxSize - 26;
+      const qy = 1106;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(qx, qy, qrBoxSize, qrBoxSize, 14);
+      ctx.fill();
+      const pad = 10;
+      const cell = (qrBoxSize - pad * 2) / qrN;
+      ctx.fillStyle = '#090d16';
+      for (let r = 0; r < qrN; r++) {
+        for (let c = 0; c < qrN; c++) {
+          if (qr[r][c]) {
+            ctx.fillRect(qx + pad + c * cell, qy + pad + r * cell, Math.ceil(cell), Math.ceil(cell));
+          }
+        }
+      }
+
+      if (!cancelled) setDataUrl(canvas.toDataURL('image/png'));
+    };
+
+    void renderCard();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, theme, mantraName, mantraTextOriginal, devataName, sessionTarget, todayChants, totalLifetimeChants, streakDays, cityLabel, tithiLabel, nakshatraLabel, dateLabel, language]);
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open || typeof document === 'undefined') return null;
+
+  const handleDownload = () => {
+    if (!dataUrl) return;
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `DivyaJyoti_108_Japa_${dateLabel}.png`;
+    a.click();
+  };
+
+  const handleWhatsAppShare = async () => {
+    setBusy(true);
+    try {
+      const caption = `${L('🙏 ଆଜି ମୋର ୧୦୮ ଜପ ସଂକଳ୍ପ ସମ୍ପୂର୍ଣ୍ଣ ହେଲା:', '🙏 आज मेरा १०८ मंत्र जप संकल्प पूर्ण हुआ:', '🙏 Completed Today’s 108 Sacred Japa:')} *${mantraName}* (${formatNumber(todayChants)} • 🔥 ${formatNumber(streakDays)}d) — ${cityLabel}\n📲 DivyaJyoti App: ${PLAY_STORE_URL}`;
+      if (dataUrl && navigator.share && typeof File === 'function') {
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], `DivyaJyoti_108_Japa_${dateLabel}.png`, { type: 'image/png' });
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: mantraName, text: caption, files: [file] });
+          setBusy(false);
+          return;
+        }
+      }
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(caption)}`, '_blank', 'noopener,noreferrer');
+    } catch {
+      /* cancelled */
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      style={{ zIndex: 10010 }}
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[10010] bg-black/85 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-5 overflow-y-auto"
+    >
+      <div className="w-full max-w-lg rounded-3xl border border-amber-400/40 bg-gradient-to-b from-[#11172a] via-[#090d1a] to-[#04060d] p-4 sm:p-5 shadow-2xl space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-amber-300" />
+            <h3 className="text-sm sm:text-base font-black text-amber-100">
+              {L('WhatsApp ୧୦୮ ଜପ ଆଶୀର୍ବାଦ କାର୍ଡ', 'WhatsApp १०८ जप आशीर्वाद कार्ड', 'WhatsApp 108 Japa Blessing Card')}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-xl bg-white/10 text-slate-200 hover:bg-rose-500/30 cursor-pointer"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(Object.keys(CARD_THEMES) as ViralJapaTheme[]).map(tk => (
+            <button
+              key={tk}
+              type="button"
+              onClick={() => setTheme(tk)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer ${
+                theme === tk
+                  ? 'border-amber-300 bg-amber-400/20 text-amber-100'
+                  : 'border-white/15 bg-white/5 text-slate-300'
+              }`}
+            >
+              <span className={`w-2.5 h-2.5 rounded-full bg-gradient-to-br ${CARD_THEMES[tk].swatch}`} />
+              <span>{CARD_THEMES[tk].label[language]}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="rounded-2xl overflow-hidden border border-amber-400/35 bg-black/50 max-h-[55vh] flex items-center justify-center">
+          {dataUrl && (
+            <img
+              src={dataUrl}
+              alt="Daily 108 Japa Blessing Card"
+              className="max-h-[54vh] w-auto object-contain rounded-xl"
+            />
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={busy || !dataUrl}
+            onClick={() => void handleWhatsAppShare()}
+            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black text-xs cursor-pointer"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>{L('WhatsApp Status ସେୟାର', 'WhatsApp पर शेयर करें', 'Share on WhatsApp')}</span>
+          </button>
+          <button
+            type="button"
+            disabled={!dataUrl}
+            onClick={handleDownload}
+            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>{L('HD PNG ଡାଉନଲୋଡ୍', 'HD PNG डाउनलोड', 'Download HD PNG')}</span>
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+};

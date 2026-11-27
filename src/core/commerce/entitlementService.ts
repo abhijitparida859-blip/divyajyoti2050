@@ -1,0 +1,1251 @@
+import {
+  CurrencyCode,
+  FREE_JATAKA_TABS,
+  PlanSku,
+  CalendarPrintPackSku,
+  KundaliPrintPackSku,
+  SubscriptionTier,
+  VAULT_LIMITS,
+  detectDefaultCurrency,
+  getPlanBySku,
+} from './plans';
+import { BillingCheckoutResult, executeCheckout } from './billingBridge';
+
+export interface UserAccount {
+  uid: string;
+  isGuest: boolean;
+  provider: 'guest' | 'google' | 'phone';
+  displayName: string;
+  email?: string;
+  phone?: string;
+  referralCode: string;
+  referralCount: number;
+  createdAt: string;
+}
+
+export interface VaultKundaliProfile {
+  id: string;
+  nativeName: string;
+  dob: string; // YYYY-MM-DD
+  tob: string; // HH:MM or HH:MM:SS
+  gender: 'male' | 'female' | 'other';
+  locId: string;
+  locName: string;
+  lat: number;
+  lon: number;
+  tz: number;
+  photoDataUrl?: string;
+  relation?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AcharyaBranding {
+  enabled: boolean;
+  studioName: string;
+  astrologerName: string;
+  phone: string;
+  address: string;
+  tagline: string;
+  qrLink?: string;
+  logoDataUrl?: string;
+}
+
+export interface OrderRecord {
+  orderId: string;
+  sku: PlanSku;
+  channel: string;
+  amountLabel: string;
+  purchasedAt: string;
+  profileKey?: string;
+}
+
+export type CalendarBusinessThemeColor = 'royal_blue' | 'crimson_gold' | 'emerald_gold' | 'saffron_maroon';
+
+export interface CalendarBusinessAdProfile {
+  greeting: string;
+  businessName: string;
+  subtitle: string;
+  addressLine: string;
+  pinAndPhone: string;
+  footerHeadline: string;
+  footerSubtext: string;
+  qrLink?: string;
+  logoDataUrl?: string;
+  photoDataUrl?: string;
+  themeColor: CalendarBusinessThemeColor;
+}
+
+export interface CommerceState {
+  account: UserAccount;
+  tier: SubscriptionTier;
+  tierExpiresAt: number | null; // epoch ms; null for free or lifetime
+  isLifetime: boolean;
+  currency: CurrencyCode;
+  vault: VaultKundaliProfile[];
+  // Sachet & referral unlocks
+  unlockedShortPdfKeys: string[];
+  unlockedFullPdfKeys: string[];
+  unlockedYearPdfKeys: string[];
+  unlockedMilanPdfKeys: string[];
+  unlockedMilanLoveKeys: string[];
+  unlockedMuhurtaCertKeys: string[];
+  unlockedJapaCertKeys: string[];
+  unlockedJapaSadhana: boolean;
+  unlockedDhyanaCertKeys: string[];
+  unlockedDhyanaPack: boolean;
+  unlockedGrahaDhyana: boolean;
+  unlockedPalmCertKeys: string[];
+  unlockedPalmStudio: boolean;
+  unlockedPalmCoupleKundali: boolean;
+  muhurtaUnlockUntil: number | null;
+  freeFullPdfCredits: number;
+  // Kundali Pandit / Cyber-Cafe 5-Customer Commercial Print Pack (₹99)
+  kundaliPanditPrintsRemaining: number;
+  kundaliPanditPrintsTotal: number;
+  kundaliPanditProfile: AcharyaBranding;
+  // Wall Calendar 2-Tier 5-Print Consumable Packs (₹20 Personal & ₹99 Business Custom Ad)
+  calendarPersonalPrintsRemaining: number;
+  calendarPersonalPrintsTotal: number;
+  calendarBusinessPrintsRemaining: number;
+  calendarBusinessPrintsTotal: number;
+  calendarBusinessProfile: CalendarBusinessAdProfile;
+  // Calendar Photo Posters (1 Ad, ₹2/10, ₹101/yr) & Royal 9:16 Videos (1 Ad, ₹5/10, ₹501/yr)
+  posterStudioCredits: number;
+  festivalPosterPassUntil: number | null;
+  videoStudioCredits: number;
+  royalVideoPassUntil: number | null;
+  unlockedFamilyTithiSheet: boolean;
+  // 24-hour opt-in rewarded ad unlocks (key -> expiry epoch ms)
+  rewardedPasses: Record<string, number>;
+  acharyaBranding: AcharyaBranding;
+  orders: OrderRecord[];
+}
+
+const STORAGE_KEY = 'divyajyoti_commerce_v1';
+const COMMERCE_EVENT = 'dj:commerce-updated';
+const LOAD_PROFILE_EVENT = 'dj:load-vault-profile';
+const OPEN_MODAL_EVENT = 'dj:open-commerce-modal';
+
+export type CommerceModalTab = 'plans' | 'vault' | 'acharya' | 'account' | 'about';
+
+export interface OpenCommerceModalDetail {
+  tab?: CommerceModalTab;
+  focusSku?: PlanSku;
+  reason?: string;
+  profileKey?: string;
+}
+
+function generateCode(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+  return `${prefix}${rand}`;
+}
+
+function defaultState(): CommerceState {
+  const nowIso = new Date().toISOString();
+  return {
+    account: {
+      uid: `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      isGuest: true,
+      provider: 'guest',
+      displayName: 'Guest',
+      referralCode: generateCode('DJ'),
+      referralCount: 0,
+      createdAt: nowIso,
+    },
+    tier: 'free',
+    tierExpiresAt: null,
+    isLifetime: false,
+    currency: detectDefaultCurrency(),
+    vault: [],
+    unlockedShortPdfKeys: [],
+    unlockedFullPdfKeys: [],
+    unlockedYearPdfKeys: [],
+    unlockedMilanPdfKeys: [],
+    unlockedMilanLoveKeys: [],
+    unlockedMuhurtaCertKeys: [],
+    unlockedJapaCertKeys: [],
+    unlockedJapaSadhana: false,
+    unlockedDhyanaCertKeys: [],
+    unlockedDhyanaPack: false,
+    unlockedGrahaDhyana: false,
+    unlockedPalmCertKeys: [],
+    unlockedPalmStudio: false,
+    unlockedPalmCoupleKundali: false,
+    muhurtaUnlockUntil: null,
+    freeFullPdfCredits: 0,
+    kundaliPanditPrintsRemaining: 0,
+    kundaliPanditPrintsTotal: 0,
+    kundaliPanditProfile: {
+      enabled: false,
+      studioName: '',
+      astrologerName: '',
+      phone: '',
+      address: '',
+      tagline: '',
+    },
+    calendarPersonalPrintsRemaining: 0,
+    calendarPersonalPrintsTotal: 0,
+    calendarBusinessPrintsRemaining: 0,
+    calendarBusinessPrintsTotal: 0,
+    calendarBusinessProfile: {
+      greeting: 'Wish you a Happy & Prosperous Year',
+      businessName: '',
+      subtitle: '',
+      addressLine: '',
+      pinAndPhone: '',
+      footerHeadline: '',
+      footerSubtext: '',
+      themeColor: 'royal_blue',
+    },
+    posterStudioCredits: 0,
+    festivalPosterPassUntil: null,
+    videoStudioCredits: 0,
+    royalVideoPassUntil: null,
+    unlockedFamilyTithiSheet: false,
+    rewardedPasses: {},
+    acharyaBranding: {
+      enabled: false,
+      studioName: '',
+      astrologerName: '',
+      phone: '',
+      address: '',
+      tagline: '',
+    },
+    orders: [],
+  };
+}
+
+let cachedState: CommerceState | null = null;
+const listeners = new Set<() => void>();
+
+function notifyAll() {
+  listeners.forEach(fn => {
+    try { fn(); } catch { /* ignore */ }
+  });
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent(COMMERCE_EVENT));
+  }
+}
+
+function getBrowserStorage(): Storage | null {
+  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
+  if (typeof localStorage !== 'undefined') return localStorage;
+  return null;
+}
+
+function loadState(): CommerceState {
+  if (cachedState) return cachedState;
+  const fallback = defaultState();
+  const store = getBrowserStorage();
+  if (!store) {
+    cachedState = fallback;
+    return cachedState;
+  }
+  try {
+    const raw = store.getItem(STORAGE_KEY);
+    if (!raw) {
+      cachedState = fallback;
+      return cachedState;
+    }
+    const parsed = JSON.parse(raw) as Partial<CommerceState>;
+    const merged: CommerceState = {
+      ...fallback,
+      ...parsed,
+      account: { ...fallback.account, ...(parsed.account || {}) },
+      acharyaBranding: { ...fallback.acharyaBranding, ...(parsed.acharyaBranding || {}) },
+      kundaliPanditProfile: { ...fallback.kundaliPanditProfile, ...(parsed.kundaliPanditProfile || {}) },
+      calendarBusinessProfile: {
+        ...fallback.calendarBusinessProfile,
+        ...(parsed.calendarBusinessProfile || {}),
+      },
+      kundaliPanditPrintsRemaining: Math.max(0, Number(parsed.kundaliPanditPrintsRemaining) || 0),
+      kundaliPanditPrintsTotal: Math.max(0, Number(parsed.kundaliPanditPrintsTotal) || 0),
+      calendarPersonalPrintsRemaining: Math.max(0, Number(parsed.calendarPersonalPrintsRemaining) || 0),
+      calendarPersonalPrintsTotal: Math.max(0, Number(parsed.calendarPersonalPrintsTotal) || 0),
+      calendarBusinessPrintsRemaining: Math.max(0, Number(parsed.calendarBusinessPrintsRemaining) || 0),
+      calendarBusinessPrintsTotal: Math.max(0, Number(parsed.calendarBusinessPrintsTotal) || 0),
+      vault: Array.isArray(parsed.vault) ? parsed.vault : [],
+      unlockedShortPdfKeys: Array.isArray(parsed.unlockedShortPdfKeys) ? parsed.unlockedShortPdfKeys : [],
+      unlockedFullPdfKeys: Array.isArray(parsed.unlockedFullPdfKeys) ? parsed.unlockedFullPdfKeys : [],
+      unlockedYearPdfKeys: Array.isArray(parsed.unlockedYearPdfKeys) ? parsed.unlockedYearPdfKeys : [],
+      unlockedMilanPdfKeys: Array.isArray(parsed.unlockedMilanPdfKeys) ? parsed.unlockedMilanPdfKeys : [],
+      unlockedMilanLoveKeys: Array.isArray(parsed.unlockedMilanLoveKeys) ? parsed.unlockedMilanLoveKeys : [],
+      unlockedMuhurtaCertKeys: Array.isArray(parsed.unlockedMuhurtaCertKeys) ? parsed.unlockedMuhurtaCertKeys : [],
+      unlockedJapaCertKeys: Array.isArray(parsed.unlockedJapaCertKeys) ? parsed.unlockedJapaCertKeys : [],
+      unlockedJapaSadhana: Boolean(parsed.unlockedJapaSadhana),
+      unlockedDhyanaCertKeys: Array.isArray(parsed.unlockedDhyanaCertKeys) ? parsed.unlockedDhyanaCertKeys : [],
+      unlockedDhyanaPack: Boolean(parsed.unlockedDhyanaPack),
+      unlockedGrahaDhyana: Boolean(parsed.unlockedGrahaDhyana),
+      unlockedPalmCertKeys: Array.isArray(parsed.unlockedPalmCertKeys) ? parsed.unlockedPalmCertKeys : [],
+      unlockedPalmStudio: Boolean(parsed.unlockedPalmStudio),
+      unlockedPalmCoupleKundali: Boolean(parsed.unlockedPalmCoupleKundali),
+      posterStudioCredits: Math.max(0, Number(parsed.posterStudioCredits) || 0),
+      festivalPosterPassUntil: typeof parsed.festivalPosterPassUntil === 'number' ? parsed.festivalPosterPassUntil : null,
+      videoStudioCredits: Math.max(0, Number(parsed.videoStudioCredits) || 0),
+      royalVideoPassUntil: typeof parsed.royalVideoPassUntil === 'number' ? parsed.royalVideoPassUntil : null,
+      unlockedFamilyTithiSheet: Boolean(parsed.unlockedFamilyTithiSheet),
+      rewardedPasses: parsed.rewardedPasses && typeof parsed.rewardedPasses === 'object' ? parsed.rewardedPasses : {},
+      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+    };
+    // Auto-expire timed subscriptions cleanly
+    if (merged.tier !== 'free' && !merged.isLifetime && merged.tierExpiresAt && Date.now() > merged.tierExpiresAt) {
+      merged.tier = 'free';
+      merged.tierExpiresAt = null;
+    }
+    cachedState = merged;
+    return cachedState;
+  } catch {
+    cachedState = fallback;
+    return cachedState;
+  }
+}
+
+function persistState(next: CommerceState) {
+  cachedState = next;
+  const store = getBrowserStorage();
+  if (store) {
+    try {
+      store.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      /* storage quota full */
+    }
+  }
+  notifyAll();
+}
+
+let pendingVaultProfileForJataka: VaultKundaliProfile | null = null;
+
+export function buildProfileKey(nativeName: string, dob: string, tob: string): string {
+  const normTob = tob.trim().replace(/^(\d{2}:\d{2}):00$/, '$1');
+  return `${nativeName.trim().toLowerCase()}|${dob.trim()}|${normTob}`;
+}
+
+export const entitlementService = {
+  getState(): CommerceState {
+    return loadState();
+  },
+
+  subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  },
+
+  /** Triggers the unified Account / Store / Vault modal from anywhere in the app */
+  openModal(detail: OpenCommerceModalDetail = {}) {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent<OpenCommerceModalDetail>(OPEN_MODAL_EVENT, { detail }));
+    }
+  },
+
+  onOpenModal(handler: (detail: OpenCommerceModalDetail) => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    const wrapped = (ev: Event) => handler((ev as CustomEvent<OpenCommerceModalDetail>).detail || {});
+    window.addEventListener(OPEN_MODAL_EVENT, wrapped);
+    return () => window.removeEventListener(OPEN_MODAL_EVENT, wrapped);
+  },
+
+  loadVaultProfileInJataka(profile: VaultKundaliProfile) {
+    pendingVaultProfileForJataka = profile;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent<VaultKundaliProfile>(LOAD_PROFILE_EVENT, { detail: profile }));
+    }
+  },
+
+  consumePendingVaultProfile(): VaultKundaliProfile | null {
+    const p = pendingVaultProfileForJataka;
+    pendingVaultProfileForJataka = null;
+    return p;
+  },
+
+  onLoadVaultProfile(handler: (profile: VaultKundaliProfile) => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    if (pendingVaultProfileForJataka) {
+      const queued = pendingVaultProfileForJataka;
+      pendingVaultProfileForJataka = null;
+      queueMicrotask(() => handler(queued));
+    }
+    const wrapped = (ev: Event) => {
+      pendingVaultProfileForJataka = null;
+      handler((ev as CustomEvent<VaultKundaliProfile>).detail);
+    };
+    window.addEventListener(LOAD_PROFILE_EVENT, wrapped);
+    return () => window.removeEventListener(LOAD_PROFILE_EVENT, wrapped);
+  },
+
+  setCurrency(currency: CurrencyCode) {
+    const s = loadState();
+    persistState({ ...s, currency });
+  },
+
+  // ---- SOFT LOGIN / ACCOUNT MERGE ----
+  signInAccount(params: { provider: 'google' | 'phone'; displayName: string; email?: string; phone?: string }) {
+    const s = loadState();
+    const cleanName = params.displayName.trim().slice(0, 80) || 'Devotee';
+    const uidBase = (params.email || params.phone || cleanName).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
+    const next: CommerceState = {
+      ...s,
+      account: {
+        ...s.account,
+        uid: `${params.provider}_${uidBase || Date.now().toString(36)}`,
+        isGuest: false,
+        provider: params.provider,
+        displayName: cleanName,
+        email: params.email?.trim() || undefined,
+        phone: params.phone?.trim() || undefined,
+      },
+    };
+    persistState(next);
+    return next.account;
+  },
+
+  signOutToGuest() {
+    const s = loadState();
+    const freshGuest = defaultState().account;
+    persistState({
+      ...s,
+      account: freshGuest,
+    });
+  },
+
+  // ---- ENTITLEMENT PREDICATES ----
+  getActiveTier(): SubscriptionTier {
+    const s = loadState();
+    if (s.tier !== 'free' && !s.isLifetime && s.tierExpiresAt && Date.now() > s.tierExpiresAt) {
+      return 'free';
+    }
+    return s.tier;
+  },
+
+  isProOrHigher(): boolean {
+    const t = this.getActiveTier();
+    return t === 'pro' || t === 'acharya';
+  },
+
+  isAcharya(): boolean {
+    return this.getActiveTier() === 'acharya';
+  },
+
+  isAdFree(): boolean {
+    return this.isProOrHigher();
+  },
+
+  hasRewardedPass(passKey: string): boolean {
+    const s = loadState();
+    const exp = s.rewardedPasses[passKey];
+    return typeof exp === 'number' && exp > Date.now();
+  },
+
+  grantRewardedPass(passKey: string, durationHours = 24) {
+    const s = loadState();
+    const expiry = Date.now() + durationHours * 3600 * 1000;
+    persistState({
+      ...s,
+      rewardedPasses: { ...s.rewardedPasses, [passKey]: expiry },
+    });
+  },
+
+  canAccessJatakaTab(tabId: string): boolean {
+    if (FREE_JATAKA_TABS.has(tabId)) return true;
+    if (this.isProOrHigher()) return true;
+    return this.hasRewardedPass(`jataka_tab:${tabId}`);
+  },
+
+  canExportKundaliPdf(mode: 'short' | 'full' | 'year', profileKey: string, year?: number): {
+    allowed: boolean;
+    watermark: boolean;
+    via: 'pro' | 'sachet' | 'rewarded' | 'credit' | 'pandit_pack' | 'locked';
+  } {
+    if (this.isProOrHigher()) {
+      return { allowed: true, watermark: false, via: 'pro' };
+    }
+    const s = loadState();
+    if (s.kundaliPanditPrintsRemaining > 0) {
+      return { allowed: true, watermark: false, via: 'pandit_pack' };
+    }
+    if (mode === 'short') {
+      if (s.unlockedShortPdfKeys.includes(profileKey)) {
+        return { allowed: true, watermark: false, via: 'sachet' };
+      }
+      if (this.hasRewardedPass('short_pdf')) {
+        return { allowed: true, watermark: true, via: 'rewarded' };
+      }
+      return { allowed: false, watermark: true, via: 'locked' };
+    }
+    if (mode === 'full') {
+      if (s.unlockedFullPdfKeys.includes(profileKey)) {
+        return { allowed: true, watermark: false, via: 'sachet' };
+      }
+      if (s.freeFullPdfCredits > 0) {
+        return { allowed: true, watermark: false, via: 'credit' };
+      }
+      return { allowed: false, watermark: false, via: 'locked' };
+    }
+    // mode === 'year'
+    const yKey = `${profileKey}|${year || new Date().getFullYear()}`;
+    if (s.unlockedYearPdfKeys.includes(yKey) || s.unlockedYearPdfKeys.includes(profileKey)) {
+      return { allowed: true, watermark: false, via: 'sachet' };
+    }
+    return { allowed: false, watermark: false, via: 'locked' };
+  },
+
+  consumeReferralPdfCredit(profileKey: string): boolean {
+    const s = loadState();
+    if (s.freeFullPdfCredits <= 0) return false;
+    persistState({
+      ...s,
+      freeFullPdfCredits: s.freeFullPdfCredits - 1,
+      unlockedFullPdfKeys: Array.from(new Set([...s.unlockedFullPdfKeys, profileKey])),
+    });
+    return true;
+  },
+
+  canExportMilanPdf(pairKey: string): boolean {
+    if (this.isProOrHigher()) return true;
+    const s = loadState();
+    if (s.kundaliPanditPrintsRemaining > 0) return true;
+    return s.unlockedMilanPdfKeys.includes(pairKey);
+  },
+
+  getMilanPdfAccess(
+    edition: 'grantha_4p' | 'love_2p' | 'summary_1p',
+    pairKey: string
+  ): {
+    allowed: boolean;
+    watermark: boolean;
+    via: 'pro' | 'sachet' | 'rewarded' | 'pandit_pack' | 'locked';
+  } {
+    if (this.isProOrHigher()) {
+      return { allowed: true, watermark: false, via: 'pro' };
+    }
+    const s = loadState();
+    if (s.kundaliPanditPrintsRemaining > 0) {
+      return { allowed: true, watermark: false, via: 'pandit_pack' };
+    }
+    if (s.unlockedMilanPdfKeys.includes(pairKey)) {
+      return { allowed: true, watermark: false, via: 'sachet' };
+    }
+    if (edition === 'love_2p') {
+      if (s.unlockedMilanLoveKeys.includes(pairKey)) {
+        return { allowed: true, watermark: false, via: 'sachet' };
+      }
+      return { allowed: false, watermark: false, via: 'locked' };
+    }
+    if (edition === 'summary_1p') {
+      if (this.hasRewardedPass('milan_summary_pdf')) {
+        return { allowed: true, watermark: true, via: 'rewarded' };
+      }
+      return { allowed: false, watermark: true, via: 'locked' };
+    }
+    return { allowed: false, watermark: false, via: 'locked' };
+  },
+
+  canScanMuhurtaDays(days: number): boolean {
+    if (days <= 7) return true;
+    if (this.isProOrHigher()) return true;
+    const until = loadState().muhurtaUnlockUntil;
+    if (typeof until === 'number' && until > Date.now()) return true;
+    if (days <= 30 && this.hasRewardedPass('muhurta_30d_pass')) return true;
+    return false;
+  },
+
+  canUseWatchLogo(logoId: string, freeIds: Set<string>): boolean {
+    if (freeIds.has(logoId)) return true;
+    if (this.isProOrHigher()) return true;
+    return this.hasRewardedPass('watch_vip_faces');
+  },
+
+  getMuhurtaCertificateAccess(certKey: string): {
+    allowed: boolean;
+    watermark: boolean;
+    via: 'pro' | 'sachet' | 'rewarded' | 'pandit_pack' | 'locked';
+  } {
+    if (this.isProOrHigher()) {
+      return { allowed: true, watermark: false, via: 'pro' };
+    }
+    const s = loadState();
+    const until = s.muhurtaUnlockUntil;
+    if (typeof until === 'number' && until > Date.now()) {
+      return { allowed: true, watermark: false, via: 'sachet' };
+    }
+    if (s.kundaliPanditPrintsRemaining > 0) {
+      return { allowed: true, watermark: false, via: 'pandit_pack' };
+    }
+    if (s.unlockedMuhurtaCertKeys?.includes(certKey)) {
+      return { allowed: true, watermark: false, via: 'sachet' };
+    }
+    if (this.hasRewardedPass('muhurta_cert_ad')) {
+      return { allowed: true, watermark: true, via: 'rewarded' };
+    }
+    return { allowed: false, watermark: true, via: 'locked' };
+  },
+
+  canUseMalaSkin(skinId: string, freeIds: Set<string>): boolean {
+    if (freeIds.has(skinId)) return true;
+    if (this.isProOrHigher()) return true;
+    if (loadState().unlockedJapaSadhana) return true;
+    return this.hasRewardedPass('mala_vip_skins');
+  },
+
+  canUseJapaAudioStudio(): boolean {
+    if (this.isProOrHigher()) return true;
+    if (loadState().unlockedJapaSadhana) return true;
+    return this.hasRewardedPass('mala_audio_studio');
+  },
+
+  canUseUnlimitedAnushthana(): boolean {
+    if (this.isProOrHigher()) return true;
+    if (loadState().unlockedJapaSadhana) return true;
+    return this.hasRewardedPass('mala_anushthana_ad');
+  },
+
+  getJapaCertificateAccess(certKey: string): {
+    allowed: boolean;
+    watermark: boolean;
+    via: 'pro' | 'sachet' | 'rewarded' | 'pandit_pack' | 'locked';
+  } {
+    if (this.isProOrHigher()) {
+      return { allowed: true, watermark: false, via: 'pro' };
+    }
+    const s = loadState();
+    if (s.kundaliPanditPrintsRemaining > 0) {
+      return { allowed: true, watermark: false, via: 'pandit_pack' };
+    }
+    if (s.unlockedJapaCertKeys?.includes(certKey)) {
+      return { allowed: true, watermark: false, via: 'sachet' };
+    }
+    if (this.hasRewardedPass('mala_cert_ad')) {
+      return { allowed: true, watermark: true, via: 'rewarded' };
+    }
+    return { allowed: false, watermark: true, via: 'locked' };
+  },
+
+  canUseDhyanaBreath(programId: string, freeIds: Set<string>): boolean {
+    if (freeIds.has(programId)) return true;
+    if (this.isProOrHigher()) return true;
+    const s = loadState();
+    if (s.unlockedDhyanaPack || s.unlockedGrahaDhyana) return true;
+    return this.hasRewardedPass('dhyana_sleep_24h');
+  },
+
+  canUseDhyanaSound(soundId: string, freeIds: Set<string>): boolean {
+    if (freeIds.has(soundId)) return true;
+    if (this.isProOrHigher()) return true;
+    const s = loadState();
+    if (s.unlockedDhyanaPack) return true;
+    if (soundId.startsWith('graha-') && (s.unlockedGrahaDhyana || this.hasRewardedPass('dhyana_graha_24h'))) return true;
+    return this.hasRewardedPass('dhyana_mixer_24h');
+  },
+
+  canUseDhyanaMixer(): boolean {
+    if (this.isProOrHigher()) return true;
+    if (loadState().unlockedDhyanaPack) return true;
+    return this.hasRewardedPass('dhyana_mixer_24h');
+  },
+
+  canUseDhyanaSleepModes(): boolean {
+    if (this.isProOrHigher()) return true;
+    if (loadState().unlockedDhyanaPack) return true;
+    return this.hasRewardedPass('dhyana_sleep_24h');
+  },
+
+  canUseGrahaDhyana(): boolean {
+    if (this.isProOrHigher()) return true;
+    if (loadState().unlockedGrahaDhyana) return true;
+    return this.hasRewardedPass('dhyana_graha_24h');
+  },
+
+  getDhyanaCertificateAccess(certKey: string): {
+    allowed: boolean;
+    watermark: boolean;
+    via: 'pro' | 'sachet' | 'rewarded' | 'pandit_pack' | 'locked';
+  } {
+    if (this.isProOrHigher()) {
+      return { allowed: true, watermark: false, via: 'pro' };
+    }
+    const s = loadState();
+    if (s.kundaliPanditPrintsRemaining > 0) {
+      return { allowed: true, watermark: false, via: 'pandit_pack' };
+    }
+    if (s.unlockedDhyanaCertKeys?.includes(certKey) || s.unlockedGrahaDhyana) {
+      return { allowed: true, watermark: false, via: 'sachet' };
+    }
+    if (this.hasRewardedPass('dhyana_cert_ad')) {
+      return { allowed: true, watermark: true, via: 'rewarded' };
+    }
+    return { allowed: false, watermark: true, via: 'locked' };
+  },
+
+  canUseDeepPalmInsights(): boolean {
+    if (this.isProOrHigher()) return true;
+    const s = loadState();
+    if (s.unlockedPalmStudio || s.unlockedPalmCoupleKundali) return true;
+    return this.hasRewardedPass('palm_deep_scan_24h');
+  },
+
+  canUsePalmDualAnd3DModes(): boolean {
+    if (this.isProOrHigher()) return true;
+    const s = loadState();
+    if (s.unlockedPalmStudio || s.unlockedPalmCoupleKundali) return true;
+    return this.hasRewardedPass('palm_dual_3d_24h');
+  },
+
+  canUsePalmCoupleOrKundaliSync(): boolean {
+    if (this.isProOrHigher()) return true;
+    if (loadState().unlockedPalmCoupleKundali) return true;
+    return this.hasRewardedPass('palm_couple_ad');
+  },
+
+  getPalmPatrikaAccess(certKey: string): {
+    allowed: boolean;
+    watermark: boolean;
+    via: 'pro' | 'sachet' | 'rewarded' | 'pandit_pack' | 'locked';
+  } {
+    if (this.isProOrHigher()) {
+      return { allowed: true, watermark: false, via: 'pro' };
+    }
+    const s = loadState();
+    if (s.kundaliPanditPrintsRemaining > 0) {
+      return { allowed: true, watermark: false, via: 'pandit_pack' };
+    }
+    if (s.unlockedPalmCertKeys?.includes(certKey) || s.unlockedPalmCoupleKundali) {
+      return { allowed: true, watermark: false, via: 'sachet' };
+    }
+    if (this.hasRewardedPass('palm_patrika_pdf_ad')) {
+      return { allowed: true, watermark: true, via: 'rewarded' };
+    }
+    return { allowed: false, watermark: true, via: 'locked' };
+  },
+
+  getActiveAcharyaBranding(): AcharyaBranding | null {
+    const s = loadState();
+    if (this.isAcharya() && s.acharyaBranding.enabled && s.acharyaBranding.studioName.trim()) {
+      return s.acharyaBranding;
+    }
+    if (
+      s.kundaliPanditPrintsRemaining > 0 &&
+      s.kundaliPanditProfile.enabled &&
+      s.kundaliPanditProfile.studioName.trim()
+    ) {
+      return s.kundaliPanditProfile;
+    }
+    return null;
+  },
+
+  getKundaliPanditQuota(): {
+    remaining: number;
+    total: number;
+    hasUnlimited: boolean;
+    profile: AcharyaBranding;
+  } {
+    const s = loadState();
+    return {
+      remaining: s.kundaliPanditPrintsRemaining,
+      total: s.kundaliPanditPrintsTotal,
+      hasUnlimited: this.isAcharya(),
+      profile: s.kundaliPanditProfile,
+    };
+  },
+
+  updateKundaliPanditProfile(patch: Partial<AcharyaBranding>) {
+    const s = loadState();
+    const safeLogo = patch.logoDataUrl && patch.logoDataUrl.length <= 180000
+      ? patch.logoDataUrl
+      : patch.logoDataUrl === '' ? '' : s.kundaliPanditProfile.logoDataUrl;
+    persistState({
+      ...s,
+      kundaliPanditProfile: {
+        ...s.kundaliPanditProfile,
+        ...patch,
+        logoDataUrl: safeLogo,
+      },
+    });
+  },
+
+  consumeKundaliPanditPrint(): {
+    ok: boolean;
+    remaining: number;
+    total: number;
+    unlimited?: boolean;
+  } {
+    if (this.isAcharya()) {
+      return { ok: true, remaining: 999, total: 999, unlimited: true };
+    }
+    const s = loadState();
+    if (s.kundaliPanditPrintsRemaining <= 0) {
+      return { ok: false, remaining: 0, total: s.kundaliPanditPrintsTotal };
+    }
+    const nextRem = s.kundaliPanditPrintsRemaining - 1;
+    persistState({ ...s, kundaliPanditPrintsRemaining: nextRem });
+    return { ok: true, remaining: nextRem, total: s.kundaliPanditPrintsTotal };
+  },
+
+  grantKundaliPrintPack(sku: KundaliPrintPackSku, orderId: string, channel: string, profileKey?: string) {
+    this.applyVerifiedPlan(sku, orderId, channel, profileKey);
+  },
+
+  updateAcharyaBranding(patch: Partial<AcharyaBranding>) {
+    const s = loadState();
+    const safeLogo = patch.logoDataUrl && patch.logoDataUrl.length <= 180000
+      ? patch.logoDataUrl
+      : patch.logoDataUrl === '' ? '' : s.acharyaBranding.logoDataUrl;
+    persistState({
+      ...s,
+      acharyaBranding: {
+        ...s.acharyaBranding,
+        ...patch,
+        logoDataUrl: safeLogo,
+      },
+    });
+  },
+
+  // ---- FAMILY / CLIENT KUNDALI VAULT ----
+  getVaultLimit(): number {
+    return VAULT_LIMITS[this.getActiveTier()];
+  },
+
+  saveVaultProfile(profile: Omit<VaultKundaliProfile, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): {
+    ok: boolean;
+    reason?: 'quota_exceeded';
+    profile?: VaultKundaliProfile;
+  } {
+    const s = loadState();
+    const limit = VAULT_LIMITS[this.getActiveTier()];
+    const now = new Date().toISOString();
+    const safePhoto =
+      profile.photoDataUrl && profile.photoDataUrl.length <= 180000
+        ? profile.photoDataUrl
+        : undefined;
+    const existingIdx = profile.id
+      ? s.vault.findIndex(v => v.id === profile.id)
+      : s.vault.findIndex(v => v.nativeName.toLowerCase() === profile.nativeName.trim().toLowerCase() && v.dob === profile.dob && v.tob === profile.tob);
+
+    if (existingIdx >= 0) {
+      const updated: VaultKundaliProfile = {
+        ...s.vault[existingIdx],
+        ...profile,
+        photoDataUrl: safePhoto ?? (profile.photoDataUrl === '' ? undefined : s.vault[existingIdx].photoDataUrl),
+        id: s.vault[existingIdx].id,
+        updatedAt: now,
+      };
+      const nextVault = [...s.vault];
+      nextVault[existingIdx] = updated;
+      persistState({ ...s, vault: nextVault });
+      return { ok: true, profile: updated };
+    }
+
+    if (s.vault.length >= limit) {
+      return { ok: false, reason: 'quota_exceeded' };
+    }
+
+    const created: VaultKundaliProfile = {
+      ...profile,
+      photoDataUrl: safePhoto,
+      id: `vp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: now,
+      updatedAt: now,
+    };
+    persistState({ ...s, vault: [created, ...s.vault] });
+    return { ok: true, profile: created };
+  },
+
+  deleteVaultProfile(id: string) {
+    const s = loadState();
+    persistState({ ...s, vault: s.vault.filter(v => v.id !== id) });
+  },
+
+  // ---- REFERRAL TRACKER (3 Friends -> 1 Free 29p Full Life PDF Credit) ----
+  recordReferralInvite(): { count: number; earnedCredit: boolean } {
+    const s = loadState();
+    const nextCount = s.account.referralCount + 1;
+    const earnedCredit = nextCount > 0 && nextCount % 3 === 0;
+    persistState({
+      ...s,
+      account: { ...s.account, referralCount: nextCount },
+      freeFullPdfCredits: earnedCredit ? s.freeFullPdfCredits + 1 : s.freeFullPdfCredits,
+    });
+    return { count: nextCount, earnedCredit };
+  },
+
+  // ---- PURCHASE FLOW (Policy-Compliant Play Billing / Web Razorpay / Transparent Sandbox) ----
+  async purchasePlan(sku: PlanSku, profileKey?: string): Promise<BillingCheckoutResult> {
+    const plan = getPlanBySku(sku);
+    if (!plan) return { success: false, channel: 'sandbox_preview', message: 'Unknown plan SKU' };
+    const s = loadState();
+    const res = await executeCheckout({
+      plan,
+      currency: s.currency,
+      userId: s.account.uid,
+      userEmail: s.account.email,
+      userName: s.account.displayName,
+      profileKey,
+    });
+    if (!res.success) return res;
+
+    this.applyVerifiedPlan(sku, res.orderId || `ORD-${Date.now()}`, res.channel, profileKey);
+    return res;
+  },
+
+  applyVerifiedPlan(sku: PlanSku, orderId: string, channel: string, profileKey?: string) {
+    const plan = getPlanBySku(sku);
+    if (!plan) return;
+    const s = loadState();
+    const now = Date.now();
+    const amountLabel = s.currency === 'USD' ? `$${plan.priceUsd.toFixed(2)}` : `₹${plan.priceInr}`;
+    const order: OrderRecord = {
+      orderId,
+      sku,
+      channel,
+      amountLabel,
+      purchasedAt: new Date().toISOString(),
+      profileKey,
+    };
+
+    const next: CommerceState = {
+      ...s,
+      orders: [order, ...s.orders].slice(0, 50),
+    };
+
+    if (sku === 'pro_monthly' || sku === 'pro_quarterly' || sku === 'pro_annual') {
+      const days = plan.durationDays || 30;
+      const base = next.tier === 'pro' && next.tierExpiresAt && next.tierExpiresAt > now ? next.tierExpiresAt : now;
+      next.tier = next.tier === 'acharya' ? 'acharya' : 'pro';
+      next.tierExpiresAt = base + days * 86400 * 1000;
+    } else if (sku === 'founder_lifetime') {
+      next.tier = next.tier === 'acharya' ? 'acharya' : 'pro';
+      next.isLifetime = true;
+      next.tierExpiresAt = null;
+    } else if (sku === 'acharya_monthly' || sku === 'acharya_annual') {
+      const days = plan.durationDays || 30;
+      const base = next.tier === 'acharya' && next.tierExpiresAt && next.tierExpiresAt > now ? next.tierExpiresAt : now;
+      next.tier = 'acharya';
+      next.tierExpiresAt = base + days * 86400 * 1000;
+    } else if (sku === 'pdf_full_life') {
+      if (profileKey) {
+        next.unlockedFullPdfKeys = Array.from(new Set([...next.unlockedFullPdfKeys, profileKey]));
+      } else {
+        next.freeFullPdfCredits += 1;
+      }
+    } else if (sku === 'pdf_year_365') {
+      if (profileKey) {
+        next.unlockedYearPdfKeys = Array.from(new Set([...next.unlockedYearPdfKeys, profileKey]));
+      }
+    } else if (sku === 'pdf_milan_3p') {
+      if (profileKey) {
+        next.unlockedMilanPdfKeys = Array.from(new Set([...next.unlockedMilanPdfKeys, profileKey]));
+      }
+    } else if (sku === 'milan_love_cert_29') {
+      if (profileKey) {
+        next.unlockedMilanLoveKeys = Array.from(new Set([...next.unlockedMilanLoveKeys, profileKey]));
+      }
+    } else if (sku === 'muhurta_cert_19') {
+      if (profileKey) {
+        next.unlockedMuhurtaCertKeys = Array.from(new Set([...next.unlockedMuhurtaCertKeys, profileKey]));
+      }
+    } else if (sku === 'japa_cert_19') {
+      if (profileKey) {
+        next.unlockedJapaCertKeys = Array.from(new Set([...next.unlockedJapaCertKeys, profileKey]));
+      }
+    } else if (sku === 'japa_sadhana_29') {
+      next.unlockedJapaSadhana = true;
+    } else if (sku === 'dhyana_cert_19') {
+      if (profileKey) {
+        next.unlockedDhyanaCertKeys = Array.from(new Set([...next.unlockedDhyanaCertKeys, profileKey]));
+      }
+    } else if (sku === 'dhyana_pack_29') {
+      next.unlockedDhyanaPack = true;
+    } else if (sku === 'graha_dhyana_49') {
+      next.unlockedGrahaDhyana = true;
+    } else if (sku === 'palm_cert_19') {
+      if (profileKey) {
+        next.unlockedPalmCertKeys = Array.from(new Set([...next.unlockedPalmCertKeys, profileKey]));
+      }
+    } else if (sku === 'palm_studio_29') {
+      next.unlockedPalmStudio = true;
+    } else if (sku === 'palm_couple_kundali_49') {
+      next.unlockedPalmCoupleKundali = true;
+    } else if (sku === 'muhurta_pack') {
+      const base = next.muhurtaUnlockUntil && next.muhurtaUnlockUntil > now ? next.muhurtaUnlockUntil : now;
+      next.muhurtaUnlockUntil = base + 180 * 86400 * 1000;
+    } else if (sku === 'calendar_print_personal_5') {
+      next.calendarPersonalPrintsRemaining += 5;
+      next.calendarPersonalPrintsTotal += 5;
+    } else if (sku === 'calendar_print_business_5') {
+      next.calendarBusinessPrintsRemaining += 5;
+      next.calendarBusinessPrintsTotal += 5;
+    } else if (sku === 'poster_pack_10_rs2') {
+      next.posterStudioCredits = Math.max(0, next.posterStudioCredits) + 10;
+    } else if (sku === 'festival_poster_annual') {
+      const base = next.festivalPosterPassUntil && next.festivalPosterPassUntil > now ? next.festivalPosterPassUntil : now;
+      next.festivalPosterPassUntil = base + 365 * 86400 * 1000;
+    } else if (sku === 'video_pack_10_rs5') {
+      next.videoStudioCredits = Math.max(0, next.videoStudioCredits) + 10;
+    } else if (sku === 'royal_video_annual_501') {
+      const base = next.royalVideoPassUntil && next.royalVideoPassUntil > now ? next.royalVideoPassUntil : now;
+      next.royalVideoPassUntil = base + 365 * 86400 * 1000;
+    } else if (sku === 'family_tithi_sheet_29') {
+      next.unlockedFamilyTithiSheet = true;
+    } else if (sku === 'kundali_short_pdf_29') {
+      if (profileKey) {
+        next.unlockedShortPdfKeys = Array.from(new Set([...next.unlockedShortPdfKeys, profileKey]));
+      }
+    } else if (sku === 'kundali_pandit_print_5') {
+      next.kundaliPanditPrintsRemaining += 5;
+      next.kundaliPanditPrintsTotal += 5;
+      next.kundaliPanditProfile = {
+        ...next.kundaliPanditProfile,
+        enabled: true,
+      };
+    }
+
+    persistState(next);
+  },
+
+  // ---- VEDIC CALENDAR 2-TIER 5-PRINT CONSUMABLE PACKS (₹20 PERSONAL / ₹99 BUSINESS CUSTOM AD) ----
+  getCalendarPrintQuota(): {
+    personalRemaining: number;
+    personalTotal: number;
+    businessRemaining: number;
+    businessTotal: number;
+    hasUnlimitedBusiness: boolean;
+  } {
+    const s = loadState();
+    return {
+      personalRemaining: s.calendarPersonalPrintsRemaining,
+      personalTotal: s.calendarPersonalPrintsTotal,
+      businessRemaining: s.calendarBusinessPrintsRemaining,
+      businessTotal: s.calendarBusinessPrintsTotal,
+      hasUnlimitedBusiness: this.isAcharya(),
+    };
+  },
+
+  grantCalendarPrintPack(sku: CalendarPrintPackSku, orderId: string, channel: string) {
+    this.applyVerifiedPlan(sku, orderId, channel);
+  },
+
+  /**
+   * Grants +1 free single-month personal trial print credit after watching an opt-in Rewarded Video Ad.
+   */
+  grantRewardedTrialCalendarPrint() {
+    const s = loadState();
+    persistState({
+      ...s,
+      calendarPersonalPrintsRemaining: s.calendarPersonalPrintsRemaining + 1,
+      calendarPersonalPrintsTotal: s.calendarPersonalPrintsTotal + 1,
+    });
+  },
+
+  getPosterStudioQuota(): {
+    hasUnlimited: boolean;
+    creditsRemaining: number;
+    hasAdPass: boolean;
+    canExport: boolean;
+  } {
+    const s = loadState();
+    const hasVideoAnnual = Boolean(s.royalVideoPassUntil && s.royalVideoPassUntil > Date.now());
+    const hasUnlimited =
+      this.isProOrHigher() ||
+      hasVideoAnnual ||
+      Boolean(s.festivalPosterPassUntil && s.festivalPosterPassUntil > Date.now());
+    const creditsRemaining = Math.max(0, s.posterStudioCredits || 0);
+    return {
+      hasUnlimited,
+      creditsRemaining,
+      hasAdPass: false,
+      canExport: hasUnlimited || creditsRemaining > 0,
+    };
+  },
+
+  grantPosterStudioAdCredit(count = 1) {
+    const s = loadState();
+    persistState({
+      ...s,
+      posterStudioCredits: Math.max(0, s.posterStudioCredits || 0) + count,
+    });
+  },
+
+  consumePosterStudioCredit(): {
+    ok: boolean;
+    unlimited: boolean;
+    remaining: number;
+  } {
+    const q = this.getPosterStudioQuota();
+    if (q.hasUnlimited) {
+      return { ok: true, unlimited: true, remaining: 999 };
+    }
+    const s = loadState();
+    if (s.posterStudioCredits > 0) {
+      const nextRem = s.posterStudioCredits - 1;
+      persistState({ ...s, posterStudioCredits: nextRem });
+      return { ok: true, unlimited: false, remaining: nextRem };
+    }
+    return { ok: false, unlimited: false, remaining: 0 };
+  },
+
+  hasFestivalPosterPass(): boolean {
+    return this.getPosterStudioQuota().canExport;
+  },
+
+  getVideoStudioQuota(): {
+    hasUnlimited: boolean;
+    creditsRemaining: number;
+    canExport: boolean;
+  } {
+    const s = loadState();
+    const hasUnlimited =
+      this.isAcharya() ||
+      Boolean(s.royalVideoPassUntil && s.royalVideoPassUntil > Date.now());
+    const creditsRemaining = Math.max(0, s.videoStudioCredits || 0);
+    return {
+      hasUnlimited,
+      creditsRemaining,
+      canExport: hasUnlimited || creditsRemaining > 0,
+    };
+  },
+
+  grantVideoStudioAdCredit(count = 1) {
+    const s = loadState();
+    persistState({
+      ...s,
+      videoStudioCredits: Math.max(0, s.videoStudioCredits || 0) + count,
+    });
+  },
+
+  consumeVideoStudioCredit(): {
+    ok: boolean;
+    unlimited: boolean;
+    remaining: number;
+  } {
+    const q = this.getVideoStudioQuota();
+    if (q.hasUnlimited) {
+      return { ok: true, unlimited: true, remaining: 999 };
+    }
+    const s = loadState();
+    if (s.videoStudioCredits > 0) {
+      const nextRem = s.videoStudioCredits - 1;
+      persistState({ ...s, videoStudioCredits: nextRem });
+      return { ok: true, unlimited: false, remaining: nextRem };
+    }
+    return { ok: false, unlimited: false, remaining: 0 };
+  },
+
+  hasRoyalVideoPass(): boolean {
+    return this.getVideoStudioQuota().canExport;
+  },
+
+  hasFamilyTithiSheetPass(): boolean {
+    if (this.isProOrHigher()) return true;
+    const s = loadState();
+    if (s.unlockedFamilyTithiSheet) return true;
+    return this.hasRewardedPass('family_tithi_sheet_pdf');
+  },
+
+  /**
+   * Complete Google Play Store Data-Safety compliant local user data wipe.
+   */
+  deleteAllLocalUserData() {
+    const store = getBrowserStorage();
+    if (store) {
+      try {
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < store.length; i++) {
+          const k = store.key(i);
+          if (
+            k &&
+            (k.startsWith('divyajyoti_') ||
+              k.startsWith('dj_') ||
+              k.startsWith('kalia_') ||
+              k.startsWith('palm_'))
+          ) {
+            keysToRemove.push(k);
+          }
+        }
+        keysToRemove.forEach((k) => store.removeItem(k));
+      } catch {
+        /* ignore */
+      }
+    }
+    persistState(defaultState());
+  },
+
+  consumeCalendarPrintCredit(mode: 'personal' | 'business'): {
+    ok: boolean;
+    remaining: number;
+    total: number;
+    unlimited?: boolean;
+    reason?: 'limit_reached';
+  } {
+    if (mode === 'business' && this.isAcharya()) {
+      return { ok: true, remaining: 999, total: 999, unlimited: true };
+    }
+    const s = loadState();
+    if (mode === 'personal') {
+      if (s.calendarPersonalPrintsRemaining <= 0) {
+        return {
+          ok: false,
+          remaining: 0,
+          total: s.calendarPersonalPrintsTotal,
+          reason: 'limit_reached',
+        };
+      }
+      const nextRem = s.calendarPersonalPrintsRemaining - 1;
+      persistState({ ...s, calendarPersonalPrintsRemaining: nextRem });
+      return {
+        ok: true,
+        remaining: nextRem,
+        total: s.calendarPersonalPrintsTotal,
+      };
+    }
+
+    // mode === 'business'
+    if (s.calendarBusinessPrintsRemaining <= 0) {
+      return {
+        ok: false,
+        remaining: 0,
+        total: s.calendarBusinessPrintsTotal,
+        reason: 'limit_reached',
+      };
+    }
+    const nextRem = s.calendarBusinessPrintsRemaining - 1;
+    persistState({ ...s, calendarBusinessPrintsRemaining: nextRem });
+    return {
+      ok: true,
+      remaining: nextRem,
+      total: s.calendarBusinessPrintsTotal,
+    };
+  },
+
+  getCalendarBusinessProfile(): CalendarBusinessAdProfile {
+    return loadState().calendarBusinessProfile;
+  },
+
+  updateCalendarBusinessProfile(patch: Partial<CalendarBusinessAdProfile>) {
+    const s = loadState();
+    const safeLogo =
+      patch.logoDataUrl && patch.logoDataUrl.length <= 180000
+        ? patch.logoDataUrl
+        : patch.logoDataUrl === ''
+        ? ''
+        : s.calendarBusinessProfile.logoDataUrl;
+    const safePhoto =
+      patch.photoDataUrl && patch.photoDataUrl.length <= 180000
+        ? patch.photoDataUrl
+        : patch.photoDataUrl === ''
+        ? ''
+        : s.calendarBusinessProfile.photoDataUrl;
+    persistState({
+      ...s,
+      calendarBusinessProfile: {
+        ...s.calendarBusinessProfile,
+        ...patch,
+        logoDataUrl: safeLogo,
+        photoDataUrl: safePhoto,
+      },
+    });
+  },
+
+  resetSandboxState() {
+    persistState(defaultState());
+  },
+};

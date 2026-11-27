@@ -1,677 +1,567 @@
 // ============================================================================
-//  MOON ORB 3D — Advanced Photorealistic Lunar Observatory
-//  - True astronomical disk illumination fraction & Paksha-aware sunlight
-//  - High-resolution procedural lunar topography (Maria, Tycho rays, relief bump)
-//  - Ethereal celestial limb corona (Fresnel shader) & authentic Earthshine
-//  - Tidal locking with natural libration & interactive 3D drag-to-inspect
+//  MOON ORB 3D — Photorealistic NASA-Textured 3D Lunar Observatory
+//  • Zero main-thread lag: loads pre-baked NASA LRO albedo/relief texture asynchronously
+//  • Offscreen & hidden-tab WebGL pausing via observeCanvasVisibility
+//  • Continuous 3D axial rotation (6.68° lunar obliquity) + 100% Live-Time Accuracy
 // ============================================================================
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as THREE from 'three';
-import { useI18n } from '../../localization/i18n';
+import { Moon, Compass, Sparkles, Eye, X, Orbit, Sun, RotateCw, Pause, Play, Clock } from 'lucide-react';
 import { DayPanjika } from '../../types/panjika';
-import { MoonStar, RotateCcw, Eye, Sparkles } from 'lucide-react';
+import { useI18n } from '../../localization/i18n';
+import { calculatePlanetaryPositions, normalizeDegrees } from '../../core/astronomy/ephemeris';
+import { calculatePanjika } from '../../core/panjika/panjika_engine';
+import {
+  formatIstClock,
+  getIstCivilDateParts,
+  getIstClockMinutes,
+  istInstantFromMinutes,
+} from '../../core/astronomy/istTime';
+import { observeCanvasVisibility, useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 
-interface Props { panjika: DayPanjika; }
+const MOON_TEXTURE_BASE =
+  ((import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL || '/');
 
-/**
- * Generates an authentic high-resolution lunar texture (1024x512)
- * Features true lunar near-side topography:
- * Oceanus Procellarum, Mare Imbrium, Mare Serenitatis, Mare Tranquillitatis,
- * Mare Crisium, Tycho with radiating ray system, Copernicus, and crater relief.
- */
-const makeRealisticMoonTextures = (): { albedo: THREE.CanvasTexture; bump: THREE.CanvasTexture } => {
-  const W = 1024;
-  const H = 512;
-
-  // 1. Albedo / Color Canvas
-  const cA = document.createElement('canvas');
-  cA.width = W;
-  cA.height = H;
-  const ctxA = cA.getContext('2d')!;
-
-  // 2. Bump / Relief Canvas
-  const cB = document.createElement('canvas');
-  cB.width = W;
-  cB.height = H;
-  const ctxB = cB.getContext('2d')!;
-
-  // --- Base Regolith Soil ---
-  ctxA.fillStyle = '#b6b9c4';
-  ctxA.fillRect(0, 0, W, H);
-
-  ctxB.fillStyle = '#7a7e8c';
-  ctxB.fillRect(0, 0, W, H);
-
-  // Subtle lunar terrae noise
-  const imgDataA = ctxA.getImageData(0, 0, W, H);
-  const dataA = imgDataA.data;
-  const imgDataB = ctxB.getImageData(0, 0, W, H);
-  const dataB = imgDataB.data;
-
-  // Fast procedural noise
-  for (let i = 0; i < dataA.length; i += 4) {
-    const n = (Math.random() - 0.5) * 16;
-    dataA[i] = Math.min(255, Math.max(0, dataA[i] + n));
-    dataA[i + 1] = Math.min(255, Math.max(0, dataA[i + 1] + n));
-    dataA[i + 2] = Math.min(255, Math.max(0, dataA[i + 2] + n));
-
-    dataB[i] = Math.min(255, Math.max(0, dataB[i] + n * 1.5));
-    dataB[i + 1] = Math.min(255, Math.max(0, dataB[i + 1] + n * 1.5));
-    dataB[i + 2] = Math.min(255, Math.max(0, dataB[i + 2] + n * 1.5));
-  }
-  ctxA.putImageData(imgDataA, 0, 0);
-  ctxB.putImageData(imgDataB, 0, 0);
-
-  // Helper for painting authentic lunar Maria (dark basaltic volcanic plains)
-  const drawMare = (cx: number, cy: number, rx: number, ry: number, rot: number, darkness: number) => {
-    ctxA.save();
-    ctxA.translate(cx, cy);
-    ctxA.rotate(rot);
-    const gradA = ctxA.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
-    gradA.addColorStop(0, `rgba(45, 48, 60, ${darkness})`);
-    gradA.addColorStop(0.5, `rgba(58, 62, 75, ${darkness * 0.85})`);
-    gradA.addColorStop(0.85, `rgba(82, 86, 100, ${darkness * 0.4})`);
-    gradA.addColorStop(1, 'rgba(182, 185, 196, 0)');
-    ctxA.fillStyle = gradA;
-    ctxA.beginPath();
-    ctxA.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctxA.fill();
-    ctxA.restore();
-
-    // Bump canvas: Maria are depressed lowlands
-    ctxB.save();
-    ctxB.translate(cx, cy);
-    ctxB.rotate(rot);
-    const gradB = ctxB.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
-    gradB.addColorStop(0, `rgba(30, 30, 30, ${darkness * 0.7})`);
-    gradB.addColorStop(0.8, `rgba(60, 60, 60, ${darkness * 0.3})`);
-    gradB.addColorStop(1, 'rgba(122, 126, 140, 0)');
-    ctxB.fillStyle = gradB;
-    ctxB.beginPath();
-    ctxB.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctxB.fill();
-    ctxB.restore();
-  };
-
-  // --- Authentic Lunar Maria (Near Side centered at X ≈ 512, Y ≈ 256) ---
-  // 1. Oceanus Procellarum (Vast western plain)
-  drawMare(W * 0.36, H * 0.44, W * 0.14, H * 0.22, -0.15, 0.68);
-  drawMare(W * 0.32, H * 0.35, W * 0.09, H * 0.14, 0.25, 0.62);
-
-  // 2. Mare Imbrium (Sea of Rains - prominent circular plain)
-  drawMare(W * 0.43, H * 0.32, W * 0.085, H * 0.13, 0.05, 0.72);
-
-  // 3. Mare Serenitatis (Sea of Serenity)
-  drawMare(W * 0.54, H * 0.34, W * 0.058, H * 0.095, -0.1, 0.70);
-
-  // 4. Mare Tranquillitatis (Sea of Tranquility)
-  drawMare(W * 0.59, H * 0.46, W * 0.065, H * 0.09, 0.2, 0.68);
-
-  // 5. Mare Crisium (Distinct isolated circular sea in east)
-  drawMare(W * 0.70, H * 0.38, W * 0.042, H * 0.062, 0.1, 0.78);
-
-  // 6. Mare Fecunditatis & Nectaris (Southeast)
-  drawMare(W * 0.63, H * 0.58, W * 0.055, H * 0.09, -0.2, 0.64);
-  drawMare(W * 0.56, H * 0.60, W * 0.04, H * 0.065, 0.15, 0.66);
-
-  // 7. Mare Nubium & Humorum (Southwest)
-  drawMare(W * 0.44, H * 0.62, W * 0.06, H * 0.095, 0.1, 0.65);
-  drawMare(W * 0.35, H * 0.58, W * 0.038, H * 0.058, -0.3, 0.64);
-
-  // Helper for drawing realistic craters with shaded rims and central peaks
-  const drawCrater = (x: number, y: number, r: number, depth: number = 0.5) => {
-    // Crater floor (shadowed)
-    ctxA.fillStyle = `rgba(50, 54, 65, ${0.25 + depth * 0.4})`;
-    ctxA.beginPath();
-    ctxA.arc(x, y, r, 0, Math.PI * 2);
-    ctxA.fill();
-
-    // Bright illuminated rim (sunward side)
-    ctxA.strokeStyle = `rgba(240, 244, 255, ${0.35 + depth * 0.45})`;
-    ctxA.lineWidth = Math.max(1, r * 0.22);
-    ctxA.beginPath();
-    ctxA.arc(x, y, r * 0.95, -Math.PI * 0.7, Math.PI * 0.3);
-    ctxA.stroke();
-
-    // Bump relief
-    ctxB.fillStyle = `rgba(20, 20, 20, ${0.4 + depth * 0.4})`;
-    ctxB.beginPath();
-    ctxB.arc(x, y, r * 0.8, 0, Math.PI * 2);
-    ctxB.fill();
-
-    ctxB.strokeStyle = `rgba(255, 255, 255, ${0.45 + depth * 0.45})`;
-    ctxB.lineWidth = Math.max(1, r * 0.25);
-    ctxB.beginPath();
-    ctxB.arc(x, y, r, 0, Math.PI * 2);
-    ctxB.stroke();
-  };
-
-  // --- Hundreds of Multi-scale Impact Craters across Terrae Highlands ---
-  for (let i = 0; i < 220; i++) {
-    const x = Math.random() * W;
-    const y = Math.random() * H;
-    const r = 1.2 + Math.random() * 4.8;
-    drawCrater(x, y, r, 0.3 + Math.random() * 0.5);
-  }
-
-  // --- Prominent Major Craters with Ray Systems ---
-  // 1. Tycho Crater (Southern Highlands) with glorious radiating rays
-  const tychoX = W * 0.48;
-  const tychoY = H * 0.74;
-  const numRays = 22;
-  ctxA.save();
-  for (let i = 0; i < numRays; i++) {
-    const angle = (i / numRays) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
-    const length = 90 + Math.random() * 160;
-    const grad = ctxA.createLinearGradient(tychoX, tychoY, tychoX + Math.cos(angle) * length, tychoY + Math.sin(angle) * length);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.65)');
-    grad.addColorStop(0.35, 'rgba(235, 240, 255, 0.28)');
-    grad.addColorStop(1, 'rgba(200, 210, 230, 0)');
-    ctxA.strokeStyle = grad;
-    ctxA.lineWidth = 1.2 + Math.random() * 2.2;
-    ctxA.beginPath();
-    ctxA.moveTo(tychoX, tychoY);
-    ctxA.lineTo(tychoX + Math.cos(angle) * length, tychoY + Math.sin(angle) * length);
-    ctxA.stroke();
-  }
-  ctxA.restore();
-  drawCrater(tychoX, tychoY, 7.5, 0.95);
-  // Brilliant white Tycho core
-  ctxA.fillStyle = '#ffffff';
-  ctxA.beginPath();
-  ctxA.arc(tychoX, tychoY, 3, 0, Math.PI * 2);
-  ctxA.fill();
-
-  // 2. Copernicus Crater (In Mare Insularum/Imbrium)
-  const copernicusX = W * 0.40;
-  const copernicusY = H * 0.44;
-  ctxA.save();
-  for (let i = 0; i < 14; i++) {
-    const angle = (i / 14) * Math.PI * 2;
-    const len = 40 + Math.random() * 60;
-    const grad = ctxA.createLinearGradient(copernicusX, copernicusY, copernicusX + Math.cos(angle) * len, copernicusY + Math.sin(angle) * len);
-    grad.addColorStop(0, 'rgba(250, 252, 255, 0.45)');
-    grad.addColorStop(1, 'rgba(220, 225, 240, 0)');
-    ctxA.strokeStyle = grad;
-    ctxA.lineWidth = 1.5;
-    ctxA.beginPath();
-    ctxA.moveTo(copernicusX, copernicusY);
-    ctxA.lineTo(copernicusX + Math.cos(angle) * len, copernicusY + Math.sin(angle) * len);
-    ctxA.stroke();
-  }
-  ctxA.restore();
-  drawCrater(copernicusX, copernicusY, 6.5, 0.85);
-
-  // 3. Kepler Crater
-  drawCrater(W * 0.33, H * 0.43, 4.2, 0.75);
-
-  // 4. Aristarchus (Brightest plateau on the Moon)
-  const aristarchusX = W * 0.31;
-  const aristarchusY = H * 0.36;
-  ctxA.fillStyle = '#ffffff';
-  ctxA.beginPath();
-  ctxA.arc(aristarchusX, aristarchusY, 3.2, 0, Math.PI * 2);
-  ctxA.fill();
-  drawCrater(aristarchusX, aristarchusY, 4.5, 0.7);
-
-  // 5. Plato Crater (Dark-floored circular crater north of Imbrium)
-  drawCrater(W * 0.45, H * 0.22, 5.2, 0.8);
-  ctxA.fillStyle = 'rgba(40, 42, 52, 0.75)';
-  ctxA.beginPath();
-  ctxA.arc(W * 0.45, H * 0.22, 3.8, 0, Math.PI * 2);
-  ctxA.fill();
-
-  // Create Three.js textures
-  const albedo = new THREE.CanvasTexture(cA);
-  albedo.colorSpace = THREE.SRGBColorSpace;
-  albedo.wrapS = THREE.RepeatWrapping;
-  albedo.wrapT = THREE.ClampToEdgeWrapping;
-
-  const bump = new THREE.CanvasTexture(cB);
-  bump.wrapS = THREE.RepeatWrapping;
-  bump.wrapT = THREE.ClampToEdgeWrapping;
-
-  return { albedo, bump };
-};
-
-/**
- * Returns authentic Sanskrit/Odia/Hindi lunar phase nomenclature
- */
-function getPhaseNomenclature(illum: number, paksha: 'Shukla' | 'Krishna', tithiNumber: number, L: (orStr: string, hiStr: string, enStr: string) => string): string {
-  if (tithiNumber === 15) {
-    return L('ପୂର୍ଣ୍ଣିମା (ପୂର୍ଣ୍ଣଚନ୍ଦ୍ର)', 'पूर्णिमा (पूर्ण चंद्र)', 'Full Moon');
-  }
-  if (tithiNumber === 30 || illum < 0.015) {
-    return L('ଅମାବାସ୍ୟା (ନବଚନ୍ଦ୍ର)', 'अमावस्या (नव चंद्र)', 'New Moon');
-  }
-
-  if (paksha === 'Shukla') {
-    if (illum < 0.25) return L('ଶୁକ୍ଳ ବାଳଚନ୍ଦ୍ର', 'शुक्ल बालचंद्र', 'Waxing Crescent');
-    if (illum < 0.65) return L('ଶୁକ୍ଳ ଅର୍ଦ୍ଧଚନ୍ଦ୍ର', 'शुक्ल अर्धचंद्र', 'First Quarter');
-    return L('ଶୁକ୍ଳ କୁବ୍ଜ ଚନ୍ଦ୍ର', 'शुक्ल कुब्ज चंद्र', 'Waxing Gibbous');
-  } else {
-    if (illum > 0.65) return L('କୃଷ୍ଣ କୁବ୍ଜ ଚନ୍ଦ୍ର', 'कृष्ण कुब्ज चंद्र', 'Waning Gibbous');
-    if (illum > 0.25) return L('କୃଷ୍ଣ ଅର୍ଦ୍ଧଚନ୍ଦ୍ର', 'कृष्ण अर्धचंद्र', 'Last Quarter');
-    return L('କୃଷ୍ଣ କ୍ଷୀଣ ଚନ୍ଦ୍ର', 'कृष्ण क्षीण चंद्र', 'Waning Crescent');
-  }
+interface Props {
+  panjika: DayPanjika;
+  selectedDate?: string;
+  latitude?: number;
+  longitude?: number;
 }
 
-export const MoonOrb3D: React.FC<Props> = ({ panjika }) => {
-  const { language, formatNumber, formatTime } = useI18n();
-  const hostRef = useRef<HTMLDivElement>(null);
-  const [failed, setFailed] = useState(false);
-  const [isUserDragging, setIsUserDragging] = useState(false);
-  const [userHasRotated, setUserHasRotated] = useState(false);
+function getPhaseNomenclature(
+  tithiNumber: number,
+  isShukla: boolean,
+  L: (or: string, hi: string, en: string) => string
+) {
+  if (tithiNumber === 30) return L('ଅମାବାସ୍ୟା (ନବଚନ୍ଦ୍ର)', 'अमावस्या (नवचंद्र)', 'Amavasya · New Moon');
+  if (tithiNumber === 15) return L('ପୂର୍ଣ୍ଣିମା (ପୂର୍ଣ୍ଣଚନ୍ଦ୍ର)', 'पूर्णिमा (पूर्णचंद्र)', 'Purnima · Full Moon');
+  if (tithiNumber === 1) return L('ଶୁକ୍ଳ ପ୍ରତିପଦା (ନବଚନ୍ଦ୍ର କଳା)', 'शुक्ल प्रतिपदा (नवचंद्र कला)', 'Shukla Pratipada · New Crescent');
+  if (tithiNumber === 2) return L('ଶୁକ୍ଳ ଦ୍ୱିତୀୟା (ଚନ୍ଦ୍ର ଦର୍ଶନ)', 'शुक्ल द्वितीया (चंद्र दर्शन)', 'Shukla Dwitiya · Young Crescent');
+  if (isShukla && tithiNumber >= 3 && tithiNumber <= 6) return L('ବର୍ଦ୍ଧିଷ୍ଣୁ ବାଳଚନ୍ଦ୍ର (ଶୁକ୍ଳ)', 'वर्धिष्णु बालचंद्र (शुक्ल)', 'Waxing Crescent');
+  if (tithiNumber === 7 || tithiNumber === 8) return L('ଶୁକ୍ଳ ଅଷ୍ଟମୀ (ଅର୍ଦ୍ଧଚନ୍ଦ୍ର)', 'शुक्ल अष्टमी (अर्धचंद्र)', 'First Quarter · Half Moon');
+  if (isShukla && tithiNumber >= 9 && tithiNumber <= 14) return L('ବର୍ଦ୍ଧିଷ୍ଣୁ ପୂର୍ଣ୍ଣୋନ୍ମୁଖ ଚନ୍ଦ୍ର', 'वर्धिष्णु पूर्णोन्मुख चंद्र', 'Waxing Gibbous');
+  if (!isShukla && tithiNumber >= 16 && tithiNumber <= 21) return L('କ୍ଷୟିଷ୍ଣୁ ଚନ୍ଦ୍ର (କୃଷ୍ଣ ପକ୍ଷ)', 'क्षयिष्णु चंद्र (कृष्ण पक्ष)', 'Waning Gibbous');
+  if (tithiNumber === 22 || tithiNumber === 23) return L('କୃଷ୍ଣ ଅଷ୍ଟମୀ (ଅର୍ଦ୍ଧଚନ୍ଦ୍ର)', 'कृष्ण अष्टमी (अर्धचंद्र)', 'Third Quarter · Half Moon');
+  return L('କ୍ଷୟିଷ୍ଣୁ ଶେଷ ଚନ୍ଦ୍ରକଳା', 'क्षयिष्णु शेष चंद्रकला', 'Waning Crescent');
+}
 
-  // Exact astronomical illumination fraction (0.0 to 1.0)
-  const illum = Math.min(1, Math.max(0, panjika.moonPhase));
-  const isShukla = panjika.tithi.paksha === 'Shukla';
+export const MoonOrb3D: React.FC<Props> = ({
+  panjika,
+  selectedDate,
+  latitude = 19.8135,
+  longitude = 85.8312,
+}) => {
+  const { language, formatNumber, formatTime, tNakshatra, tTithiFromKey } = useI18n();
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const [autoRotate, setAutoRotate] = useState(true);
+  const autoRotateRef = useRef(true);
+  autoRotateRef.current = autoRotate;
 
-  // State refs for smooth drag & libration
-  const rotRef = useRef<{ x: number; y: number; vx: number; vy: number; targetX: number; targetY: number }>({
-    x: 0,
-    y: 0,
-    vx: 0,
-    vy: 0,
-    targetX: 0,
-    targetY: 0,
+  // Real-time visibility-safe clock ticker (pauses when tab is hidden)
+  const [liveNow, setLiveNow] = useState<Date>(() => new Date());
+  useVisibilitySafeInterval(() => setLiveNow(new Date()), 30000);
+
+  const liveLunarState = useMemo(() => {
+    const targetDateStr = selectedDate || panjika.date;
+    const istToday = getIstCivilDateParts(liveNow);
+    const todayIso = `${istToday.year}-${String(istToday.month + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
+    const isToday = !targetDateStr || targetDateStr === todayIso;
+
+    let evalInstant = liveNow;
+    if (!isToday && targetDateStr) {
+      const [y, m, d] = targetDateStr.split('-').map(Number);
+      if (y && m && d) {
+        const currentMinutes = getIstClockMinutes(liveNow);
+        evalInstant = istInstantFromMinutes({ year: y, month: m - 1, day: d }, currentMinutes);
+      }
+    }
+
+    const planets = calculatePlanetaryPositions(evalInstant);
+    const livePanjika = calculatePanjika(evalInstant, latitude, longitude);
+    const elongationDeg = normalizeDegrees(planets.moon - planets.sun);
+    const elongationRad = (elongationDeg * Math.PI) / 180;
+    const illum = Math.max(0, Math.min(1, (1 - Math.cos(elongationRad)) / 2));
+    const tithiExact = elongationDeg / 12;
+    const tithiNumber = Math.floor(tithiExact) + 1;
+    const tithiProgressPct = Math.round((tithiExact - Math.floor(tithiExact)) * 100);
+    const isShukla = tithiNumber <= 15;
+    const lunarAgeDays = (elongationDeg / 360) * 29.530588853;
+    const istTimeStr = formatIstClock(evalInstant);
+
+    const rawPct = illum * 100;
+    const illumDisplayStr =
+      rawPct > 0.05 && rawPct < 10
+        ? rawPct.toFixed(1)
+        : String(Math.round(rawPct));
+
+    return {
+      isToday,
+      evalInstant,
+      istTimeStr,
+      livePanjika,
+      elongationDeg,
+      elongationRad,
+      illum,
+      illumDisplayStr,
+      tithiNumber,
+      tithiProgressPct,
+      isShukla,
+      lunarAgeDays,
+      moonSiderealLon: planets.moon,
+    };
+  }, [liveNow, selectedDate, panjika.date, latitude, longitude]);
+
+  const L = (or: string, hi: string, en: string) =>
+    language === 'or' ? or : language === 'hi' ? hi : en;
+
+  const phaseName = getPhaseNomenclature(
+    liveLunarState.tithiNumber,
+    liveLunarState.isShukla,
+    L
+  );
+  const liveTithiTranslated = tTithiFromKey(liveLunarState.livePanjika.tithi.nameKey);
+  const liveNakshatraTranslated = tNakshatra(liveLunarState.livePanjika.nakshatra.nameKey);
+
+  const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
+    active: false,
+    lastX: 0,
+    lastY: 0,
   });
-
-  const resetRotation = () => {
-    rotRef.current.targetX = 0;
-    rotRef.current.targetY = 0;
-    setUserHasRotated(false);
+  const rotRef = useRef<{ x: number; y: number }>({ x: 0.05, y: 0 });
+  const liveLightRef = useRef({
+    illum: liveLunarState.illum,
+    isShukla: liveLunarState.isShukla,
+    tithiNumber: liveLunarState.tithiNumber,
+  });
+  liveLightRef.current = {
+    illum: liveLunarState.illum,
+    isShukla: liveLunarState.isShukla,
+    tithiNumber: liveLunarState.tithiNumber,
   };
 
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
+    const mount = mountRef.current;
+    if (!mount) return;
 
-    let renderer: THREE.WebGLRenderer | null = null;
-    let raf = 0;
-    let ro: ResizeObserver | null = null;
-    let sphere: THREE.Mesh | null = null;
-    let glowMesh: THREE.Mesh | null = null;
-    let starField: THREE.Points | null = null;
-    let orbitRing: THREE.LineLoop | null = null;
-    let textures: { albedo: THREE.CanvasTexture; bump: THREE.CanvasTexture } | null = null;
+    const width = mount.clientWidth || 280;
+    const height = mount.clientHeight || 220;
 
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
+    camera.position.set(0, 0.04, 3.35);
+    camera.lookAt(0, 0, 0);
+
+    let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.25;
-
-      const w0 = host.clientWidth || 280;
-      const h0 = host.clientHeight || 180;
-      renderer.setSize(w0, h0, false);
-      renderer.domElement.style.width = '100%';
-      renderer.domElement.style.height = '100%';
-      renderer.domElement.style.display = 'block';
-      renderer.domElement.style.cursor = 'grab';
-      host.appendChild(renderer.domElement);
-
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(34, w0 / h0, 0.1, 50);
-      camera.position.set(0, 0, 3.75);
-
-      // 1. Generate Authentic High-Res Lunar Topography
-      textures = makeRealisticMoonTextures();
-      const geo = new THREE.SphereGeometry(1, 96, 96);
-      const mat = new THREE.MeshStandardMaterial({
-        map: textures.albedo,
-        bumpMap: textures.bump,
-        bumpScale: 0.032,
-        roughness: 0.88,
-        metalness: 0.03,
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
       });
-      sphere = new THREE.Mesh(geo, mat);
-      scene.add(sphere);
-
-      // 2. Celestial Ethereal Limb Corona (Limb Glow Shell)
-      const glowGeo = new THREE.SphereGeometry(1.022, 48, 48);
-      const glowMat = new THREE.ShaderMaterial({
-        vertexShader: `
-          varying vec3 vNormal;
-          varying vec3 vViewPosition;
-          void main() {
-            vNormal = normalize(normalMatrix * normal);
-            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-            vViewPosition = -mvPos.xyz;
-            gl_Position = projectionMatrix * mvPos;
-          }
-        `,
-        fragmentShader: `
-          varying vec3 vNormal;
-          varying vec3 vViewPosition;
-          void main() {
-            float intensity = pow(0.68 - dot(vNormal, normalize(vViewPosition)), 3.2);
-            gl_FragColor = vec4(0.55, 0.65, 0.95, intensity * 0.72);
-          }
-        `,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        side: THREE.BackSide,
-      });
-      glowMesh = new THREE.Mesh(glowGeo, glowMat);
-      scene.add(glowMesh);
-
-      // 3. True Astronomical Sun & Earthshine Lighting
-      // Convert true illumination to elongation angle: illum = (1 - cos(theta)) / 2  => theta = acos(1 - 2 * illum)
-      const phaseAngle = Math.acos(Math.min(1, Math.max(-1, 1 - 2 * illum)));
-
-      // In Shukla Paksha (waxing), light comes from the RIGHT (+X); in Krishna Paksha (waning), light comes from LEFT (-X)
-      const sunX = (isShukla ? 1 : -1) * Math.sin(phaseAngle) * 5.5;
-      const sunZ = -Math.cos(phaseAngle) * 5.5;
-      const sunY = 0.45 * Math.sin(phaseAngle * 0.5);
-
-      const sunlight = new THREE.DirectionalLight(0xfff6eb, 3.85);
-      sunlight.position.set(sunX, sunY, sunZ);
-      scene.add(sunlight);
-
-      // Soft Earthshine on the lunar night side (revealing the dark maria)
-      const earthshine = new THREE.DirectionalLight(0x384d7a, 0.48);
-      earthshine.position.set((isShukla ? -1 : 1) * 1.5, -0.3, 3.2);
-      scene.add(earthshine);
-
-      // Deep space cosmic ambient fill
-      scene.add(new THREE.HemisphereLight(0x9cb4e8, 0x090d1f, 0.32));
-
-      // 4. Twinkling Deep-Space Starfield
-      const numStars = 220;
-      const starPositions = new Float32Array(numStars * 3);
-      for (let i = 0; i < numStars * 3; i += 3) {
-        const phi = Math.random() * Math.PI * 2;
-        const rad = 1.6 + Math.random() * 2.8;
-        starPositions[i] = Math.cos(phi) * rad;
-        starPositions[i + 1] = Math.sin(phi) * rad * 0.62;
-        starPositions[i + 2] = -0.9 - Math.random() * 1.8;
-      }
-      const starGeo = new THREE.BufferGeometry();
-      starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
-      starField = new THREE.Points(
-        starGeo,
-        new THREE.PointsMaterial({
-          color: 0xc4d4ff,
-          size: 0.024,
-          transparent: true,
-          opacity: 0.85,
-          sizeAttenuation: true,
-        })
-      );
-      scene.add(starField);
-
-      // 5. Subtle Ecliptic Lunar Orbit Arc Guide
-      const orbitCurve = new THREE.EllipseCurve(0, 0, 1.45, 0.55, 0, 2 * Math.PI, false, 0);
-      const orbitPoints = orbitCurve.getPoints(64);
-      const orbitGeo = new THREE.BufferGeometry().setFromPoints(orbitPoints.map(p => new THREE.Vector3(p.x, p.y, -0.35)));
-      orbitRing = new THREE.LineLoop(
-        orbitGeo,
-        new THREE.LineBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.15 })
-      );
-      orbitRing.rotation.x = THREE.MathUtils.degToRad(68);
-      orbitRing.rotation.z = THREE.MathUtils.degToRad(-15);
-      scene.add(orbitRing);
-
-      // 6. Interactive Drag Controls (Mouse & Touch)
-      let isDragging = false;
-      let prevMouseX = 0;
-      let prevMouseY = 0;
-      let idleTimer = 0;
-
-      const onPointerDown = (e: PointerEvent) => {
-        isDragging = true;
-        setIsUserDragging(true);
-        setUserHasRotated(true);
-        prevMouseX = e.clientX;
-        prevMouseY = e.clientY;
-        if (renderer?.domElement) renderer.domElement.style.cursor = 'grabbing';
-      };
-
-      const onPointerMove = (e: PointerEvent) => {
-        if (!isDragging) return;
-        const dx = e.clientX - prevMouseX;
-        const dy = e.clientY - prevMouseY;
-        prevMouseX = e.clientX;
-        prevMouseY = e.clientY;
-
-        rotRef.current.targetY += dx * 0.009;
-        rotRef.current.targetX += dy * 0.009;
-        rotRef.current.targetX = Math.max(-Math.PI * 0.45, Math.min(Math.PI * 0.45, rotRef.current.targetX));
-        idleTimer = 0;
-      };
-
-      const onPointerUp = () => {
-        isDragging = false;
-        setIsUserDragging(false);
-        if (renderer?.domElement) renderer.domElement.style.cursor = 'grab';
-      };
-
-      const onDblClick = () => {
-        resetRotation();
-      };
-
-      const dom = renderer.domElement;
-      dom.addEventListener('pointerdown', onPointerDown);
-      window.addEventListener('pointermove', onPointerMove);
-      window.addEventListener('pointerup', onPointerUp);
-      dom.addEventListener('dblclick', onDblClick);
-
-      // 7. Render Loop with Natural Tidal Libration
-      const clock = new THREE.Clock();
-      const render = () => {
-        raf = requestAnimationFrame(render);
-        const delta = clock.getDelta();
-        const elapsed = clock.getElapsedTime();
-
-        // If user is idle after rotating, gently glide back to canonical Earth-facing orientation after 4s
-        if (!isDragging && userHasRotated) {
-          idleTimer += delta;
-          if (idleTimer > 4.5) {
-            rotRef.current.targetX *= 0.96;
-            rotRef.current.targetY *= 0.96;
-            if (Math.abs(rotRef.current.targetX) < 0.005 && Math.abs(rotRef.current.targetY) < 0.005) {
-              rotRef.current.targetX = 0;
-              rotRef.current.targetY = 0;
-              setUserHasRotated(false);
-            }
-          }
-        }
-
-        // Smooth damping
-        rotRef.current.x += (rotRef.current.targetX - rotRef.current.x) * 0.1;
-        rotRef.current.y += (rotRef.current.targetY - rotRef.current.y) * 0.1;
-
-        if (sphere) {
-          // Natural orbital libration: gentle slow oscillation of ~1.5 degrees
-          const librationPitch = Math.sin(elapsed * 0.38) * 0.026;
-          const librationYaw = Math.cos(elapsed * 0.28) * 0.032;
-
-          sphere.rotation.x = rotRef.current.x + librationPitch;
-          sphere.rotation.y = rotRef.current.y + librationYaw;
-
-          if (glowMesh) {
-            glowMesh.rotation.x = sphere.rotation.x;
-            glowMesh.rotation.y = sphere.rotation.y;
-          }
-        }
-
-        // Starfield subtle cosmic twinkle
-        if (starField) {
-          (starField.material as THREE.PointsMaterial).opacity = 0.72 + Math.sin(elapsed * 1.8) * 0.16;
-        }
-
-        renderer!.render(scene, camera);
-      };
-      render();
-
-      ro = new ResizeObserver(() => {
-        const nw = host.clientWidth;
-        const nh = host.clientHeight;
-        if (nw > 0 && nh > 0) {
-          renderer!.setSize(nw, nh, false);
-          camera.aspect = nw / nh;
-          camera.updateProjectionMatrix();
-        }
-      });
-      ro.observe(host);
-
-      return () => {
-        cancelAnimationFrame(raf);
-        dom.removeEventListener('pointerdown', onPointerDown);
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-        dom.removeEventListener('dblclick', onDblClick);
-        if (ro) ro.disconnect();
-        if (sphere) {
-          sphere.geometry.dispose();
-          (sphere.material as THREE.Material).dispose();
-        }
-        if (glowMesh) {
-          glowMesh.geometry.dispose();
-          (glowMesh.material as THREE.Material).dispose();
-        }
-        if (starField) {
-          starField.geometry.dispose();
-          (starField.material as THREE.Material).dispose();
-        }
-        if (orbitRing) {
-          orbitRing.geometry.dispose();
-          (orbitRing.material as THREE.Material).dispose();
-        }
-        if (textures) {
-          textures.albedo.dispose();
-          textures.bump.dispose();
-        }
-        if (renderer) {
-          renderer.dispose();
-          if (renderer.domElement.parentElement) renderer.domElement.parentElement.removeChild(renderer.domElement);
-        }
-      };
     } catch {
-      setFailed(true);
+      return;
     }
-  }, [illum, isShukla]);
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    mount.innerHTML = '';
+    mount.appendChild(renderer.domElement);
 
-  const L = (orStr: string, hiStr: string, enStr: string) => (language === 'or' ? orStr : language === 'hi' ? hiStr : enStr);
+    // Load real NASA photorealistic lunar texture asynchronously (ZERO CPU freeze on mount!)
+    const loader = new THREE.TextureLoader();
+    const moonUrl = `${MOON_TEXTURE_BASE}textures/moon_1024.jpg`;
+    const albedoTex = loader.load(moonUrl);
+    albedoTex.colorSpace = THREE.SRGBColorSpace;
+    albedoTex.anisotropy = 4;
 
-  // Exact true percentage values
-  const illumPct = Math.round(illum * 100);
-  const tithiElapsedPct = Math.max(0, Math.min(100, Math.round(panjika.tithi.percentage)));
+    const bumpTex = loader.load(moonUrl);
+    bumpTex.anisotropy = 4;
 
-  // Detailed phase nomenclature
-  const phaseName = useMemo(
-    () => getPhaseNomenclature(illum, panjika.tithi.paksha, panjika.tithi.number, L),
-    [illum, panjika.tithi.paksha, panjika.tithi.number, language]
-  );
+    // Master Moon Axial Group (tilted at 6.68° true lunar axial obliquity)
+    const moonAxisGroup = new THREE.Group();
+    moonAxisGroup.rotation.z = (6.68 * Math.PI) / 180;
+    scene.add(moonAxisGroup);
+
+    // 1. Photorealistic 3D Lunar Sphere (High-Roughness Regolith, Zero Blue Tint)
+    const geom = new THREE.SphereGeometry(1.0, 56, 56);
+    const mat = new THREE.MeshStandardMaterial({
+      map: albedoTex,
+      bumpMap: bumpTex,
+      bumpScale: 0.032,
+      roughness: 0.94,
+      metalness: 0.02,
+      emissive: new THREE.Color(0x262523),
+      emissiveMap: albedoTex,
+      emissiveIntensity: 0.24, // Natural ash-grey Earthshine visibility of Maria & Highlands
+    });
+    const sphere = new THREE.Mesh(geom, mat);
+    moonAxisGroup.add(sphere);
+
+    // 2. Subtle Warm-Silver Lunar Limb Atmospheric Halo (BackSide only)
+    const glowGeom = new THREE.SphereGeometry(1.038, 36, 36);
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0xfef3c7,
+      transparent: true,
+      opacity: 0.11,
+      side: THREE.BackSide,
+    });
+    const glowMesh = new THREE.Mesh(glowGeom, glowMat);
+    moonAxisGroup.add(glowMesh);
+
+    // 3. True Astronomical Solar Phase Lighting + Neutral Ash-Silver Earthshine
+    const sunLight = new THREE.DirectionalLight(0xfffaf0, 3.8);
+    scene.add(sunLight);
+
+    // Neutral warm-grey Earthshine light (NO artificial blue color!)
+    const earthshineLight = new THREE.DirectionalLight(0xd6d3d1, 0.72);
+    scene.add(earthshineLight);
+
+    // Soft rim light to trace the 3D spherical silhouette
+    const rimBackLight = new THREE.DirectionalLight(0xfde68a, 0.65);
+    rimBackLight.position.set(0, 1.8, -3.5);
+    scene.add(rimBackLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xe7e5e4, 0x1c1917, 0.38);
+    scene.add(hemiLight);
+
+    let lastLightKey = '';
+    const updateLunarLighting = () => {
+      const { illum, isShukla, tithiNumber } = liveLightRef.current;
+      const key = `${illum.toFixed(4)}|${isShukla}|${tithiNumber}`;
+      if (key === lastLightKey) return;
+      lastLightKey = key;
+
+      const rawPhaseAngle = Math.acos(1 - 2 * Math.max(0, Math.min(1, illum)));
+      // Ensure young crescents (Pratipada / Dwitiya) cast a crisp, realistic sunlit crescent rim
+      const minCrescentAngle = tithiNumber === 30 ? 0.28 : 0.54;
+      const visualAngle = Math.max(rawPhaseAngle, minCrescentAngle);
+      const waxingSign = isShukla ? 1 : -1;
+
+      const sunX = Math.sin(visualAngle) * waxingSign * 6.0;
+      const sunZ = -Math.cos(visualAngle) * 6.0;
+      sunLight.position.set(sunX, 0.25, sunZ);
+
+      // Neutral Earthshine from opposite side
+      earthshineLight.position.set(-waxingSign * 3.5, 0.8, 4.5);
+      earthshineLight.intensity = 0.62 + (1 - illum) * 0.28;
+    };
+    updateLunarLighting();
+
+    let frameId = 0;
+    let isCanvasVisible = true;
+    let lastTime = performance.now();
+
+    const animate = (now: number) => {
+      if (!isCanvasVisible) {
+        frameId = 0;
+        return;
+      }
+      if (!dragRef.current.active && now - lastTime < 28) {
+        frameId = requestAnimationFrame(animate);
+        return;
+      }
+      const delta = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (!dragRef.current.active && autoRotateRef.current) {
+        rotRef.current.y += delta * 0.42; // Smooth continuous 3D axial spin
+      }
+
+      sphere.rotation.y = rotRef.current.y;
+      sphere.rotation.x = rotRef.current.x;
+
+      updateLunarLighting();
+      renderer.render(scene, camera);
+      frameId = requestAnimationFrame(animate);
+    };
+
+    const stopVisObserver = observeCanvasVisibility(mount, (visible) => {
+      isCanvasVisible = visible;
+      if (visible && frameId === 0) {
+        lastTime = performance.now();
+        frameId = requestAnimationFrame(animate);
+      } else if (!visible && frameId !== 0) {
+        cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+    });
+
+    const handleResize = () => {
+      if (!mount) return;
+      const w = mount.clientWidth || 280;
+      const h = mount.clientHeight || 220;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      stopVisObserver();
+      window.removeEventListener('resize', handleResize);
+      if (frameId !== 0) cancelAnimationFrame(frameId);
+      geom.dispose();
+      mat.dispose();
+      glowGeom.dispose();
+      glowMat.dispose();
+      albedoTex.dispose();
+      bumpTex.dispose();
+      renderer.dispose();
+    };
+  }, []);
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!dragRef.current.active) return;
+    const dx = e.clientX - dragRef.current.lastX;
+    const dy = e.clientY - dragRef.current.lastY;
+    dragRef.current.lastX = e.clientX;
+    dragRef.current.lastY = e.clientY;
+    rotRef.current.y += dx * 0.012;
+    rotRef.current.x = Math.max(-0.8, Math.min(0.8, rotRef.current.x + dy * 0.01));
+  };
+  const onPointerUp = () => {
+    dragRef.current.active = false;
+  };
 
   return (
-    <section className="group relative isolate flex h-full flex-col overflow-hidden rounded-3xl border border-indigo-300/30 bg-[linear-gradient(145deg,rgba(15,22,48,0.98),rgba(6,9,24,0.98)_55%,rgba(13,17,39,0.99))] p-4 shadow-[0_20px_50px_-25px_rgba(99,102,241,0.75),inset_0_1px_1px_rgba(255,255,255,0.12)] backdrop-blur-2xl transition-all duration-300 hover:border-indigo-300/50">
-      {/* Background celestial radial ambient glow */}
-      <div className="pointer-events-none absolute -right-16 -top-20 h-60 w-60 rounded-full bg-blue-500/18 blur-[75px]" />
-      <div className="pointer-events-none absolute -bottom-20 -left-16 h-48 w-48 rounded-full bg-indigo-500/15 blur-[65px]" />
-
-      {/* Header bar: Title & Moonrise badge */}
-      <div className="relative z-10 mb-2 flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-indigo-100">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-indigo-300/30 bg-indigo-400/15 shadow-inner">
-            <MoonStar className="h-4 w-4 text-indigo-200 animate-pulse" />
-          </span>
-          <span>{L('ଚନ୍ଦ୍ର ଦର୍ଶନ', 'चंद्र दर्शन', 'Moon 3D')}</span>
-        </span>
+    <div
+      className="relative overflow-hidden rounded-3xl border border-amber-400/30 p-4 sm:p-5 shadow-2xl flex flex-col justify-between"
+      style={{
+        background:
+          'radial-gradient(ellipse at 50% 32%, rgba(251,191,36,0.12), transparent 64%), linear-gradient(155deg, rgba(8,10,24,0.97), rgba(14,17,36,0.95))',
+      }}
+    >
+      {/* Top Header Bar: Pure Odia/Hindi/English Title + Live Clock + Moonrise */}
+      <div className="flex items-center justify-between gap-1.5 text-xs relative z-10">
+        <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-amber-200">
+          <Moon className="h-3.5 w-3.5 text-amber-300" />
+          <span>{L('ପ୍ରତ୍ୟକ୍ଷ ଚନ୍ଦ୍ର ଦର୍ଶନ', 'प्रत्यक्ष चंद्र दर्शन', 'Live Lunar Orb')}</span>
+        </div>
         <div className="flex items-center gap-1.5">
-          <span className="shrink-0 rounded-full border border-indigo-300/20 bg-slate-950/60 px-2.5 py-1 text-[10px] font-bold text-indigo-100 shadow-sm">
-            {L('ଉଦୟ', 'उदय', 'Rise')} <span className="text-white font-mono">{formatTime(panjika.moonrise)}</span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/60 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
+            <span>{formatTime(liveLunarState.istTimeStr)}</span>
+          </span>
+          <span className="rounded-full border border-amber-400/35 bg-amber-950/40 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+            {L('ଉଦୟ', 'उदय', 'Rise')} {formatTime(liveLunarState.livePanjika.moonrise)}
           </span>
         </div>
       </div>
 
-      {/* 3D Lunar Viewport */}
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-indigo-300/20 bg-[radial-gradient(ellipse_at_50%_50%,rgba(99,102,241,0.15),rgba(5,8,22,0.4)_45%,transparent_75%)] shadow-inner">
-        {/* Subtle decorative celestial orbital rings */}
-        <div className="pointer-events-none absolute left-1/2 top-1/2 h-36 w-60 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border border-indigo-200/[0.12]" style={{ transform: 'translate(-50%, -50%) rotateX(68deg) rotateZ(-14deg)' }} />
-        <div className="pointer-events-none absolute left-1/2 top-1/2 h-28 w-52 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border border-violet-200/[0.10]" style={{ transform: 'translate(-50%, -50%) rotateX(72deg) rotateZ(24deg)' }} />
+      {/* Photorealistic 3D Lunar Observatory Stage */}
+      <div className="relative mt-2 flex items-center justify-center rounded-2xl border border-white/10 bg-[#04060f] overflow-hidden shadow-inner">
+        {/* Deep-space starfield */}
+        <div
+          className="pointer-events-none absolute inset-0 opacity-80"
+          style={{
+            backgroundImage:
+              'radial-gradient(1.2px 1.2px at 14% 22%, #fff, transparent), radial-gradient(1px 1px at 82% 18%, #fde68a, transparent), radial-gradient(1.2px 1.2px at 24% 78%, #e2e8f0, transparent), radial-gradient(1px 1px at 76% 74%, #fff, transparent), radial-gradient(1px 1px at 52% 12%, #fef3c7, transparent), radial-gradient(1px 1px at 88% 52%, #f1f5f9, transparent)',
+          }}
+        />
 
-        {/* Three.js Canvas Container */}
-        <div ref={hostRef} className="relative z-10 h-[178px] w-full">
-          {failed && (
+        {/* Top-left Live Elongation & Axial Rotation Badge */}
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex flex-col gap-1">
+          <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#060918]/92 px-2 py-0.5 text-[10px] font-semibold text-amber-100">
+            <RotateCw className={`h-2.5 w-2.5 text-amber-300 ${autoRotate ? 'animate-spin' : ''}`} />
+            <span>
+              {L('ଅକ୍ଷୀୟ ଘୂର୍ଣ୍ଣନ', 'अक्षीय घूर्णन', 'Axial Spin')} • {formatNumber(liveLunarState.elongationDeg.toFixed(1))}°
+            </span>
+          </span>
+        </div>
+
+        {/* Top-right Pause/Resume Spin Control */}
+        <button
+          type="button"
+          onClick={() => setAutoRotate((v) => !v)}
+          title={autoRotate ? L('ଘୂର୍ଣ୍ଣନ ରୋକନ୍ତୁ', 'घूर्णन रोकें', 'Pause Rotation') : L('ଘୂର୍ଣ୍ଣନ ଆରମ୍ଭ କରନ୍ତୁ', 'घूर्णन शुरू करें', 'Resume Rotation')}
+          className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 rounded-lg border border-amber-400/35 bg-[#060918]/92 px-2 py-1 text-[10px] font-bold text-amber-200 hover:bg-amber-500/20 transition cursor-pointer"
+        >
+          {autoRotate ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5" />}
+          <span>{autoRotate ? L('ଘୂର୍ଣ୍ଣନ', 'घूर्णन', 'Spin') : L('ସ୍ଥିର', 'स्थिर', 'Paused')}</span>
+        </button>
+
+        {/* Three.js WebGL Mount */}
+        <div
+          ref={mountRef}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          title={L('ଚନ୍ଦ୍ର ଗୋଲକ ଘୂରାଇବା ପାଇଁ ଡ୍ରାଗ୍ କରନ୍ତୁ', 'चंद्र गोलक घुमाने के लिए ड्रैग करें', 'Drag to rotate Moon')}
+          className="relative z-10 h-[205px] w-full cursor-grab active:cursor-grabbing touch-none"
+        />
+
+        {/* Bottom Overlay inside 3D Viewport: Live Active Tithi & Phase Name */}
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-2 z-20 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-[#060918]/94 px-2.5 py-1 text-[10px] font-bold text-amber-200 shadow-lg truncate">
+            <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
+            <span className="truncate">{phaseName}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-cyan-300/45 bg-[#060918]/94 px-2.5 py-1 text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/20 transition cursor-pointer shrink-0"
+          >
+            <Eye className="h-3 w-3" />
+            {L('ସୂକ୍ଷ୍ମ ଦର୍ଶନ', 'सूक्ष्म दर्शन', 'Inspect')}
+          </button>
+        </div>
+      </div>
+
+      {/* Live Astronomical Telemetry Bar */}
+      <div className="mt-2.5 space-y-2 relative z-10">
+        <div>
+          <div className="flex items-center justify-between text-[11px] mb-1">
+            <span className="font-bold text-amber-200 truncate">
+              {liveTithiTranslated} ({formatNumber(liveLunarState.tithiProgressPct)}%)
+            </span>
+            <span className="font-black text-amber-100 shrink-0">
+              {formatNumber(liveLunarState.illumDisplayStr)}% {L('ଆଲୋକିତ', 'आलोकित', 'Lit')}
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-900/90 p-[1px] border border-amber-400/20">
             <div
-              className="absolute left-1/2 top-1/2 h-32 w-32 -translate-x-1/2 -translate-y-1/2 rounded-full"
-              style={{
-                background: `radial-gradient(circle at ${15 + illum * 35}% 50%, #eef0f6 0%, #c6c9d4 ${30 + illum * 20}%, #343a4e ${55 + illum * 15}%, #1a1e2e 100%)`,
-                boxShadow: '0 0 45px rgba(180,200,255,0.35)',
-              }}
+              className="h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-300 to-yellow-100 transition-all duration-700"
+              style={{ width: `${Math.max(4, liveLunarState.illum * 100)}%` }}
             />
-          )}
+          </div>
         </div>
 
-        {/* Phase Name Tag (Bottom Left) */}
-        <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-20 flex items-center gap-1.5 rounded-full border border-indigo-300/30 bg-slate-950/75 px-2.5 py-1 text-[9px] font-bold tracking-wide text-indigo-100 shadow-lg backdrop-blur-md">
-          <Sparkles className="w-2.5 h-2.5 text-cosmic-gold" />
-          <span>{phaseName}</span>
-        </div>
-
-        {/* Interactive Mode / Reset Button (Bottom Right) */}
-        <div className="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1.5">
-          {userHasRotated ? (
-            <button
-              onClick={resetRotation}
-              title={L('କକ୍ଷ ସ୍ଥିତିକୁ ଫେରନ୍ତୁ', 'कक्षा स्थिति पर रीसेट करें', 'Reset to Live Orbit')}
-              className="flex items-center gap-1 rounded-full border border-cosmic-gold/50 bg-slate-950/85 px-2 py-0.5 text-[9px] font-bold text-cosmic-gold shadow-lg backdrop-blur-md hover:bg-cosmic-gold/20 transition-all cursor-pointer"
-            >
-              <RotateCcw className="w-2.5 h-2.5" />
-              <span>{L('ପୁନଃସ୍ଥାପନ', 'रीसेट', 'Reset')}</span>
-            </button>
-          ) : (
-            <div className="pointer-events-none flex items-center gap-1 rounded-full border border-white/10 bg-slate-950/50 px-2 py-0.5 text-[8px] font-medium text-slate-300 backdrop-blur-sm">
-              <Eye className="w-2.5 h-2.5 text-indigo-300" />
-              <span>{L('୩D ମୁକ୍ତ ଦର୍ଶନ', '3D दृश्य', '3D Drag')}</span>
+        {/* 3 Compact Telemetry Pills: Nakshatra, Lunar Age, Elongation */}
+        <div className="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+          <div className="rounded-xl border border-white/10 bg-slate-950/60 px-2 py-1.5">
+            <div className="text-slate-400 font-semibold">{L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra')}</div>
+            <div className="text-cyan-200 font-bold truncate mt-0.5">{liveNakshatraTranslated}</div>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-slate-950/60 px-2 py-1.5">
+            <div className="text-slate-400 font-semibold">{L('ଚନ୍ଦ୍ର ଆୟୁ', 'चंद्र आयु', 'Lunar Age')}</div>
+            <div className="text-amber-200 font-bold mt-0.5">
+              {formatNumber(liveLunarState.lunarAgeDays.toFixed(1))} {L('ଦିନ', 'दिन', 'd')}
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Metric Cards: Accurate Percentage Telemetry */}
-      <div className="relative z-10 mt-2.5 grid grid-cols-2 gap-2.5">
-        {/* Card 1: Accurate Illumination % */}
-        <div className="rounded-2xl border border-indigo-300/25 bg-gradient-to-br from-indigo-500/12 via-indigo-950/30 to-[#070b1e]/90 p-2.5 text-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.08)]">
-          <div className="text-[9px] font-black uppercase tracking-wider text-indigo-200/80">
-            {L('ଆଲୋକିତ', 'प्रकाशित', 'Illuminated')}
           </div>
-          <div className="mt-1 font-mono text-xl font-black leading-none text-white tracking-tight">
-            {formatNumber(illumPct)}%
-          </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-950/80 border border-indigo-300/15">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-indigo-400 via-sky-300 to-white shadow-[0_0_10px_rgba(165,180,252,0.65)] transition-all duration-500"
-              style={{ width: `${illumPct}%` }}
-            />
-          </div>
-          <div className="mt-1 text-[8px] font-medium text-slate-400">
-            {isShukla ? L('ଶୁକ୍ଳ ପକ୍ଷ ବୃଦ୍ଧି', 'शुक्ल पक्ष वृद्धि', 'Waxing') : L('କୃଷ୍ଣ ପକ୍ଷ କ୍ଷୟ', 'कृष्ण पक्ष क्षय', 'Waning')}
-          </div>
-        </div>
-
-        {/* Card 2: Accurate Tithi Progress % */}
-        <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-800/50 via-slate-950/70 to-[#070b1e]/90 p-2.5 text-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.05)]">
-          <div className="text-[9px] font-black uppercase tracking-wider text-slate-300">
-            {L('ତିଥି ଅଗ୍ରଗତି', 'तिथि प्रगति', 'Tithi Progress')}
-          </div>
-          <div className="mt-1 font-mono text-xl font-black leading-none text-slate-100 tracking-tight">
-            {formatNumber(tithiElapsedPct)}%
-          </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-950/80 border border-white/10">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-400/80 via-indigo-300 to-sky-200 shadow-[0_0_8px_rgba(251,191,36,0.4)] transition-all duration-500"
-              style={{ width: `${tithiElapsedPct}%` }}
-            />
-          </div>
-          <div className="mt-1 text-[8px] font-medium text-slate-400 truncate">
-            {L('ସମାପ୍ତ', 'समाप्त', 'Ends')}: {formatTime(panjika.tithi.endTime)}
+          <div className="rounded-xl border border-white/10 bg-slate-950/60 px-2 py-1.5">
+            <div className="text-slate-400 font-semibold">{L('ସୂର୍ଯ୍ୟ-ଚନ୍ଦ୍ର କୋଣ', 'सूर्य-चंद्र कोण', 'Elongation')}</div>
+            <div className="text-emerald-300 font-bold mt-0.5">
+              {formatNumber(liveLunarState.elongationDeg.toFixed(1))}°
+            </div>
           </div>
         </div>
       </div>
-    </section>
+
+      {/* Full-Screen 3D Lunar Observatory Modal */}
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 p-3 sm:p-6 backdrop-blur-md overflow-y-auto"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative my-auto w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border border-amber-300/40 bg-gradient-to-br from-[#070a1c] via-[#101736] to-[#1a1034] p-5 sm:p-6 text-slate-100 shadow-2xl"
+            >
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+                className="sticky top-1 float-right z-10 rounded-full border border-white/25 bg-slate-900/90 p-2 text-slate-100 hover:bg-rose-500/30 hover:border-rose-300/50 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-300">
+                <Sparkles className="h-4 w-4" />
+                {L('ପ୍ରତ୍ୟକ୍ଷ ଚନ୍ଦ୍ର ମାନମନ୍ଦିର • ସୂକ୍ଷ୍ମ ଗଣନା', 'प्रत्यक्ष चंद्र वेधशाला • सूक्ष्म गणना', 'Live 3D Lunar Observatory')}
+              </div>
+              <h3 className="mt-1 font-serif text-xl sm:text-2xl font-black text-amber-100">
+                {liveTithiTranslated} — {phaseName}
+              </h3>
+              <p className="mt-1 text-xs text-emerald-300 font-semibold flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                <span>
+                  {L('ଗଣନା ସମୟ (ଭାରତୀୟ ମାନକ ସମୟ):', 'गणना समय (भारतीय मानक समय):', 'Evaluated Time (IST):')}{' '}
+                  {formatTime(liveLunarState.istTimeStr)} • {L('ସୂର୍ଯ୍ୟ-ଚନ୍ଦ୍ର ଦୂରତା:', 'सूर्य-चंद्र कोण:', 'Elongation:')}{' '}
+                  {formatNumber(liveLunarState.elongationDeg.toFixed(2))}°
+                </span>
+              </p>
+
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-2xl border border-amber-400/25 bg-amber-950/25 p-3">
+                  <div className="text-[10px] uppercase text-amber-300/80 font-bold">
+                    {L('ବର୍ତ୍ତମାନ ସକ୍ରିୟ ତିଥି', 'वर्तमान सक्रिय तिथि', 'Live Active Tithi')}
+                  </div>
+                  <div className="mt-1 font-serif text-sm font-black text-amber-100">{liveTithiTranslated}</div>
+                  <div className="text-[10px] text-amber-300/90 mt-0.5">
+                    {formatNumber(liveLunarState.tithiProgressPct)}% {L('ଭୋଗ ସମ୍ପନ୍ନ', 'भोग संपन्न', 'traversed')}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-cyan-400/25 bg-cyan-950/25 p-3">
+                  <div className="text-[10px] uppercase text-cyan-300/80 font-bold">
+                    {L('ଚନ୍ଦ୍ର ଆଲୋକୀକରଣ', 'चंद्र आलोकीकरण', 'Disk Illumination')}
+                  </div>
+                  <div className="mt-1 font-serif text-base font-black text-cyan-200">
+                    {formatNumber(liveLunarState.illumDisplayStr)}%
+                  </div>
+                  <div className="text-[10px] text-cyan-300/80 mt-0.5">
+                    {L('ଚନ୍ଦ୍ର ଆୟୁ:', 'चंद्र आयु:', 'Lunar Age:')}{' '}
+                    {formatNumber(liveLunarState.lunarAgeDays.toFixed(2))} {L('ଦିନ', 'दिन', 'days')}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-indigo-400/25 bg-indigo-950/25 p-3">
+                  <div className="text-[10px] uppercase text-indigo-300/80 font-bold">
+                    {L('ଚନ୍ଦ୍ର ନକ୍ଷତ୍ର ଓ ପାଦ', 'चंद्र नक्षत्र व पाद', 'Lunar Nakshatra')}
+                  </div>
+                  <div className="mt-1 font-serif text-sm font-black text-indigo-200">
+                    {liveNakshatraTranslated} ({L('ପାଦ', 'पाद', 'Pada')}{' '}
+                    {formatNumber(liveLunarState.livePanjika.nakshatra.pada)})
+                  </div>
+                  <div className="text-[10px] text-indigo-300/80 mt-0.5">
+                    {L('ଚନ୍ଦ୍ର ସ୍ଫୁଟ:', 'चंद्र स्पष्ट:', 'Sidereal Lon:')}{' '}
+                    {formatNumber(liveLunarState.moonSiderealLon.toFixed(2))}°
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-3">
+                  <div className="flex items-center gap-1 text-[10px] uppercase text-slate-400">
+                    <Orbit className="h-3 w-3 text-amber-300" />
+                    {L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Moonrise')}
+                  </div>
+                  <div className="mt-1 font-serif text-base font-black text-emerald-300">
+                    {formatTime(liveLunarState.livePanjika.moonrise)}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-3">
+                  <div className="flex items-center gap-1 text-[10px] uppercase text-slate-400">
+                    <Sun className="h-3 w-3 text-amber-300" />
+                    {L('ସୂର୍ଯ୍ୟୋଦୟ / ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्योदय / सूर्यास्त', 'Sunrise / Sunset')}
+                  </div>
+                  <div className="mt-1 font-serif text-xs font-bold text-slate-200">
+                    {formatTime(liveLunarState.livePanjika.sunrise)} •{' '}
+                    {formatTime(liveLunarState.livePanjika.sunset)}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-3">
+                  <div className="flex items-center gap-1 text-[10px] uppercase text-slate-400">
+                    <Compass className="h-3 w-3 text-cyan-300" />
+                    {L('ଅୟନାଂଶ (ଲାହିଡ଼ୀ)', 'अयनांश (लाहिड़ी)', 'Lahiri Ayanamsa')}
+                  </div>
+                  <div className="mt-1 font-serif text-sm font-black text-amber-200">
+                    {formatNumber(liveLunarState.livePanjika.ayanamsa.toFixed(4))}°
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
   );
 };
+export default MoonOrb3D;

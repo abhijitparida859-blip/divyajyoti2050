@@ -53,13 +53,54 @@ export interface RajjuVedhaInfo {
 export interface GotraInfo {
   gotraGroom: string;
   gotraBride: string;
+  userProvided?: boolean;
   sameGotra: boolean;
   note: { en: string; hi: string; or: string };
+}
+
+export interface ShastricExtraCheck {
+  auspicious: boolean;
+  valueText: string;
+  note: { en: string; hi: string; or: string };
+}
+
+export interface PartnerChartSummary {
+  lagnaSign: string;
+  lagnaSignIndex: number;
+  lagnaDegree: number;
+  moonSign: string;
+  moonSignIndex: number;
+  moonDegree: number;
+  navamshaLagnaSign?: string;
+  navamshaLagnaSignIndex?: number;
+  navamshaMoonSign?: string;
+  navamshaMoonSignIndex?: number;
+  ayanamsa: number;
+  manglikActive: boolean;
+  manglikSeverity: string;
+  manglikCancelled: boolean;
+  planets: {
+    planet: string;
+    sign: string;
+    signIndex: number;
+    longitude: number;
+    degreeInSign: number;
+    house: number;
+    nakshatra: string;
+    pada: number;
+    navamshaSign?: string;
+    navamshaSignIndex?: number;
+    isRetrograde?: boolean;
+    isCombust?: boolean;
+    dignity?: string;
+  }[];
 }
 
 export interface TaraTimingDetail {
   taraGroomFromBride: string;
   taraBrideFromGroom: string;
+  taraGroomI18n?: { en: string; hi: string; or: string };
+  taraBrideI18n?: { en: string; hi: string; or: string };
   note: { en: string; hi: string; or: string };
 }
 
@@ -87,10 +128,126 @@ export interface DoshaCheck {
   remedy?: { en: string; hi: string; or: string };
 }
 
+export interface VivahaMuhurtaDate {
+  dateIso: string;
+  displayDate: { en: string; hi: string; or: string };
+  weekday: { en: string; hi: string; or: string };
+  tithi: { en: string; hi: string; or: string };
+  nakshatra: string;
+  groomTara: { en: string; hi: string; or: string };
+  brideTara: { en: string; hi: string; or: string };
+  auspiciousScore: number;
+  purityTag?: { en: string; hi: string; or: string };
+}
+
+export interface NavamshaCompatibility {
+  score: number;
+  lagnaRelation: { en: string; hi: string; or: string };
+  moonRelation: { en: string; hi: string; or: string };
+  note: { en: string; hi: string; or: string };
+}
+
+export interface KalatraAnalysis {
+  score: number;
+  groom7thSign: string;
+  groom7thLord: string;
+  groom7thLordHouse: number;
+  groom7thLordDignity: string;
+  groomVenusSign: string;
+  groomVenusHouse: number;
+  groomVenusDignity: string;
+  bride7thSign: string;
+  bride7thLord: string;
+  bride7thLordHouse: number;
+  bride7thLordDignity: string;
+  brideJupiterSign: string;
+  brideJupiterHouse: number;
+  brideJupiterDignity: string;
+  lordRelation: { en: string; hi: string; or: string };
+  note: { en: string; hi: string; or: string };
+}
+
+export interface CompatibilityIndexBreakdown {
+  gunaPct: number;
+  domainAvg: number;
+  activeDoshaCount: number;
+  doshaPenalty: number;
+}
+
+export interface DampatyaPillar {
+  key: 'emotional' | 'romance' | 'prosperity' | 'progeny' | 'longevity';
+  title: { en: string; hi: string; or: string };
+  score: number; // 0-100 computed strictly from real charts & kootas
+  rating: MatchSeverity;
+  prediction: { en: string; hi: string; or: string };
+  astroBasis: { en: string; hi: string; or: string };
+}
+
+export interface DampatyaPhase {
+  periodLabel: { en: string; hi: string; or: string };
+  yearsRange: string;
+  groomPlanet: string;
+  bridePlanet: string;
+  harmony: MatchSeverity;
+  outlook: { en: string; hi: string; or: string };
+}
+
+export interface DampatyaForecast {
+  overallTone: MatchSeverity;
+  summary: { en: string; hi: string; or: string };
+  pillars: DampatyaPillar[];
+  timelinePhases: DampatyaPhase[];
+}
+
+export interface ShastricUpayaItem {
+  id: string;
+  priority: 'essential' | 'recommended' | 'blessing';
+  title: { en: string; hi: string; or: string };
+  ritual: { en: string; hi: string; or: string };
+  timing: { en: string; hi: string; or: string };
+  shastraRef: { en: string; hi: string; or: string };
+  benefit: { en: string; hi: string; or: string };
+}
+
+export interface ShastricUpayaPlan {
+  needsSpecialParihara: boolean;
+  headline: { en: string; hi: string; or: string };
+  items: ShastricUpayaItem[];
+}
+
+export interface LoveCompatibilityCard {
+  id: 'spark_chemistry' | 'soulmate_d9_ul' | 'family_approval' | 'conflict_peace' | 'post_wedding_bhagyodaya';
+  isFree: boolean;
+  score: number;
+  badge: { en: string; hi: string; or: string };
+  title: { en: string; hi: string; or: string };
+  body: { en: string; hi: string; or: string };
+  astroBasis: { en: string; hi: string; or: string };
+}
+
+export interface LoveMarriageAnalysis {
+  soulmateScore: number; // 0-100 holistic Love + D9 + 5th/7th + Jaimini UL/DK score
+  premVivahaStrength: number; // 0-100 5th-7th romance-to-marriage conversion yoga
+  communicationSync: number; // 0-100 Moon-Mercury conflict resolution harmony
+  upapadaDarakarakaSync: {
+    groomDK: string;
+    brideDK: string;
+    groomUL: string;
+    brideUL: string;
+    score: number;
+    note: { en: string; hi: string; or: string };
+  };
+  verdictBadge: { en: string; hi: string; or: string };
+  parentsReassurance: { en: string; hi: string; or: string };
+  bestApprovalMonths: { en: string; hi: string; or: string };
+  cards: LoveCompatibilityCard[];
+}
+
 export interface MuhurtaGuidance {
   seasonNote: { en: string; hi: string; or: string };
   dashaSandhiWarnings: { en: string; hi: string; or: string }[];
   classicalDates: { en: string; hi: string; or: string };
+  upcomingVivahaDates?: VivahaMuhurtaDate[];
 }
 
 export interface AdvancedMilanResult {
@@ -104,12 +261,22 @@ export interface AdvancedMilanResult {
   verdict: 'Excellent' | 'Very Good' | 'Average' | 'Not Recommended';
   kootas: ExtendedKootaDetail[];
   rajjuVedha: RajjuVedhaInfo;
-  gotra: GotraInfo;
+  gotra: GotraInfo & { gotraGroomI18n?: { en: string; hi: string; or: string }; gotraBrideI18n?: { en: string; hi: string; or: string } };
   taraTiming: TaraTimingDetail;
+  mahendra?: ShastricExtraCheck;
+  streeDeergha?: ShastricExtraCheck;
+  groomSummary?: PartnerChartSummary;
+  brideSummary?: PartnerChartSummary;
+  navamshaCompatibility?: NavamshaCompatibility;
+  kalatraAnalysis?: KalatraAnalysis;
+  loveMarriageAnalysis?: LoveMarriageAnalysis;
   lifeDomains: LifeDomainScore[];
   dashaSync: DashaSyncInfo;
   doshaChecks: DoshaCheck[];
   compatibilityIndex: number; // 0-100 composite
+  indexBreakdown?: CompatibilityIndexBreakdown;
+  dampatyaForecast?: DampatyaForecast;
+  shastricUpayaPlan?: ShastricUpayaPlan;
   remedies: { en: string; hi: string; or: string }[];
   muhurta: MuhurtaGuidance;
 }

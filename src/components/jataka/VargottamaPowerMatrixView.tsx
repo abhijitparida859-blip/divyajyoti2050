@@ -1,53 +1,46 @@
 import React from 'react';
 import { useI18n } from '../../localization/i18n';
 import { BirthChartData, PlanetName, PlanetPosition } from '../../types/jataka';
+import { DIGNITY_NAMES_TRILINGUAL } from '../../core/jataka/jataka_localization';
 import { Gem, Crown, Flame, RotateCcw, TrendingUp, Info, ShieldAlert, Sparkles } from 'lucide-react';
 
 interface Props {
   chartData: BirthChartData;
 }
 
-// Vedic dignity → numeric power weight (classical Parashari scale)
 const DIGNITY_WEIGHT: Record<PlanetPosition['dignity'], number> = {
-  'Exalted': 20,
-  'Moolatrikona': 16,
-  'Own': 14,
-  'Friendly': 10,
-  'Neutral': 8,
-  'Enemy': 5,
-  'Debilitated': 2,
+  Exalted: 20,
+  Moolatrikona: 16,
+  Own: 14,
+  Friendly: 10,
+  Neutral: 8,
+  Enemy: 5,
+  Debilitated: 2,
 };
 
-/**
- * Vargottama & Planetary Power Matrix — ADVANCED v5.0
- * Derives (100% real, no fake data) from existing ephemeris:
- *  - Vargottama: planet occupies the SAME sign in D1 (Rashi) and D9 (Navamsha) → becomes extremely strong.
- *  - Dignity, retrogression, combustion → combined into a single Planetary Power Index (0-100).
- */
 export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
   const { language, tGraha, tRashi, formatNumber } = useI18n();
 
   const planetList: PlanetName[] = [
-    'Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'
+    'Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'
   ];
 
-  // Build a per-planet power model from REAL fields already present in chartData
   const rows = planetList.map((pName) => {
     const p: PlanetPosition = chartData.planets[pName];
-    const isVargottama = p.sign === p.navamshaSign; // D1 sign === D9 sign
+    const isVargottama = p.sign === p.navamshaSign;
     const shadbala = chartData.shadbala?.planets?.[pName];
-    const strengthPct = shadbala ? shadbala.strengthPercentage : 0;
+    const strengthPct = shadbala ? shadbala.strengthPercentage : 80;
 
-    // Composite power index: dignity (max 20) + vargottama bonus (15) + shadbala% (0-100 scaled to 40)
+    // Classical Parashari composite: Dignity + Vargottama (+15) + Shadbala + Chesta Vakri (+4 for true planets) - Asta (-8)
     const dignityScore = DIGNITY_WEIGHT[p.dignity] ?? 8;
     const vargottamaBonus = isVargottama ? 15 : 0;
-    const retroPenalty = p.isRetrograde ? -6 : 0;
+    const retroBonus = p.isRetrograde && pName !== 'Rahu' && pName !== 'Ketu' ? 4 : 0;
     const combustPenalty = p.isCombust ? -8 : 0;
     const powerIndex = Math.max(
       0,
       Math.min(
         100,
-        Math.round(dignityScore * 2 + vargottamaBonus + strengthPct * 0.4 + retroPenalty + combustPenalty)
+        Math.round(dignityScore * 2 + vargottamaBonus + Math.min(125, strengthPct) * 0.36 + retroBonus + combustPenalty)
       )
     );
 
@@ -74,25 +67,26 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
 
   const T = {
     title: language === 'or' ? 'ବର୍ଗୋତ୍ତମ ଓ ଗ୍ରହ ଶକ୍ତି ମାଟ୍ରିକ୍ସ' : language === 'hi' ? 'वर्गोत्तम एवं ग्रह शक्ति मैट्रिक्स' : 'Vargottama & Planetary Power Matrix',
-    subtitle: language === 'or' ? 'ନବଂଶ (D9) ସହିତ ସମାନ ରାଶିରେ ଥିବା ଗ୍ରହ — ସବୁଠାରୁ ପରାକାଷ୍ଠା ପ୍ରବଳ।' : language === 'hi' ? 'नवंश (D9) में वही राशि — सर्वाधिक प्रबल ग्रह।' : 'Planets in the SAME sign in D9 (Navamsha) as D1 — the strongest classical strength marker.',
-    vargottama: language === 'or' ? 'ବର୍ଗୋତ୍ତମ ଗ୍ରହ' : language === 'hi' ? 'वर्गोत्तम ग्रह' : 'Vargottama Planets',
-    strongest: language === 'or' ? 'ସବୁଠାରୁ ପ୍ରବଳ' : language === 'hi' ? 'सर्वाधिक प्रबल' : 'Strongest',
-    weakest: language === 'or' ? 'ସବୁଠାରୁ ଦୁର୍ବଳ' : language === 'hi' ? 'सर्वाधिक दुर्बल' : 'Weakest',
+    subtitle: language === 'or' ? 'ନବଂଶ (D9) ସହିତ ସମାନ ରାଶିରେ ଥିବା ଗ୍ରହ — ଶାସ୍ତ୍ରୀୟ ବର୍ଗୋତ୍ତମ ବଳ।' : language === 'hi' ? 'नवंश (D9) में वही राशि — शास्त्रीय वर्गोत्तम एवं समग्र ग्रह बल।' : 'Planets occupying the SAME sign in D9 (Navamsha) as D1 — a prime classical Parashari strength marker.',
+    vargottama: language === 'or' ? 'ବର୍ଗୋତ୍ତମ' : language === 'hi' ? 'वर्गोत्तम' : 'Vargottama',
+    motionCol: language === 'or' ? 'ବକ୍ରୀ / ଅସ୍ତ' : language === 'hi' ? 'वक्री / अस्त' : 'Rx / Asta',
+    strongest: language === 'or' ? 'ସର୍ବାଧିକ ପ୍ରବଳ' : language === 'hi' ? 'सर्वाधिक प्रबल' : 'Strongest',
+    weakest: language === 'or' ? 'ଅପେକ୍ଷାକୃତ ଦୁର୍ବଳ' : language === 'hi' ? 'अपेक्षाकृत दुर्बल' : 'Weakest',
     powerIdx: language === 'or' ? 'ଶକ୍ତି ସୂଚକ' : language === 'hi' ? 'शक्ति सूचक' : 'Power Index',
-    dignity: language === 'or' ? 'ଅଧିକାର' : language === 'hi' ? 'अधिकार' : 'Dignity',
+    dignity: language === 'or' ? 'ଅବସ୍ଥା' : language === 'hi' ? 'स्थिति / गरिमा' : 'Dignity',
     d1: language === 'or' ? 'ଲଗ୍ନ (D1)' : language === 'hi' ? 'लग्न (D1)' : 'D1 Rashi',
     d9: language === 'or' ? 'ନବଂଶ (D9)' : language === 'hi' ? 'नवंश (D9)' : 'D9 Navamsha',
     planet: language === 'or' ? 'ଗ୍ରହ' : language === 'hi' ? 'ग्रह' : 'Graha',
-    none: language === 'or' ? 'କ values ଣସି ବର୍ଗୋତ୍ତମ ଗ୍ରହ ନାହିଁ' : language === 'hi' ? 'कोई वर्गोत्तम ग्रह नहीं' : 'No Vargottama planets this chart.',
+    none: language === 'or' ? 'କୌଣସି ବର୍ଗୋତ୍ତମ ଗ୍ରହ ନାହିଁ' : language === 'hi' ? 'कोई वर्गोत्तम ग्रह नहीं' : 'None in this chart',
     note: language === 'or'
-      ? 'ବର୍ଗୋତ୍ତମ ଗ୍ରହ ଏକ ସୁଖଦ ଏବଂ ପ୍ରବଳ ଗ୍ରହ ଭାବରେ କାର୍ଯ୍ୟ କରେ — ଏହାର ଫଳ ସଦାବହାରତାଠାରୁ ଅଧିକ ଦୃଢ଼ ହୁଏ।'
+      ? 'ବର୍ଗୋତ୍ତମ ଗ୍ରହ ଅତ୍ୟନ୍ତ ପ୍ରବଳ ଓ ଶୁଭଫଳଦାୟୀ ହୁଏ; ବକ୍ରୀ ଗ୍ରହର ଚେଷ୍ଟା ବଳ ଅଧିକ ରହେ କିନ୍ତୁ ଅସ୍ତ ଗ୍ରହ ଦୁର୍ବଳ ହୁଏ।'
       : language === 'hi'
-      ? 'वर्गोत्तम ग्रह अत्यंत प्रबल एवं शुभफलदायी होता है; इसके परिणाम साधारण से अधिक दृढ़ होते हैं।'
-      : 'A Vargottama planet behaves as exceptionally strong & auspicious; its results manifest far more firmly than usual.',
+      ? 'वर्गोत्तम ग्रह अत्यंत प्रबल एवं शुभफलदायी होता है; वक्री ग्रह में चेष्टा बल अधिक रहता है जबकि अस्त ग्रह की शक्ति क्षीण होती है।'
+      : 'A Vargottama planet acts with exalted stability; retrograde true planets gain Chesta Bala while combust planets lose external radiance.',
   };
 
   return (
-    <div className="bg-cosmic-900/70 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl backdrop-blur-md space-y-6">
+    <div className="bg-cosmic-900/85 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
       {/* Header */}
       <div className="border-b border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -115,16 +109,19 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
       </div>
 
       {/* Power Matrix Table */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs sm:text-sm border-collapse">
+      <div className="sm:hidden text-[10px] text-amber-300/80 font-semibold text-right -mb-4">
+        {language === 'or' ? '← ସାରଣୀ ସ୍ୱାଇପ୍ କରନ୍ତୁ →' : language === 'hi' ? '← सारणी स्वाइप करें →' : '← Swipe table →'}
+      </div>
+      <div className="overflow-x-auto mobile-touch-scroll">
+        <table className="w-full text-xs sm:text-sm border-collapse min-w-[600px]">
           <thead>
             <tr className="text-slate-400 border-b border-slate-800">
               <th className="text-left py-2 px-2 font-semibold">{T.planet}</th>
               <th className="text-center py-2 px-2 font-semibold">{T.d1}</th>
               <th className="text-center py-2 px-2 font-semibold">{T.d9}</th>
               <th className="text-center py-2 px-2 font-semibold">{T.dignity}</th>
-              <th className="text-center py-2 px-2 font-semibold">वर् / V</th>
-              <th className="text-center py-2 px-2 font-semibold">रे / C</th>
+              <th className="text-center py-2 px-2 font-semibold">{T.vargottama}</th>
+              <th className="text-center py-2 px-2 font-semibold">{T.motionCol}</th>
               <th className="text-left py-2 px-2 font-semibold w-40">{T.powerIdx}</th>
             </tr>
           </thead>
@@ -141,19 +138,19 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
                 </td>
                 <td className="py-2.5 px-2 text-center">
                   <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold ${dignityBadge(r.p.dignity)}`}>
-                    {r.p.dignity}
+                    {DIGNITY_NAMES_TRILINGUAL[r.p.dignity]?.[language] ?? r.p.dignity}
                   </span>
                 </td>
                 <td className="py-2.5 px-2 text-center">
                   {r.isVargottama ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-300 font-black" title="Vargottama">
+                    <span className="inline-flex items-center gap-1 text-emerald-300 font-black" title={T.vargottama}>
                       <Gem className="w-3.5 h-3.5" />✓
                     </span>
                   ) : <span className="text-slate-600">—</span>}
                 </td>
                 <td className="py-2.5 px-2 text-center">
                   <span className="inline-flex items-center gap-1.5">
-                    {r.p.isRetrograde ? <RotateCcw className="w-3.5 h-3.5 text-rose-400" /> : null}
+                    {r.p.isRetrograde ? <RotateCcw className="w-3.5 h-3.5 text-amber-400" /> : null}
                     {r.p.isCombust ? <Flame className="w-3.5 h-3.5 text-orange-400" /> : null}
                     {!r.p.isRetrograde && !r.p.isCombust ? <span className="text-slate-600">—</span> : null}
                   </span>
@@ -171,6 +168,7 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
           </tbody>
         </table>
       </div>
+
       {/* Ranking + Insight Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="bg-emerald-950/50 border border-emerald-500/30 rounded-2xl p-3 flex items-center gap-3">
@@ -197,11 +195,10 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
       </div>
 
       {/* Classical Note */}
-      <div className="bg-cosmic-950/60 border border-slate-800 rounded-2xl p-3 flex items-start gap-2.5">
+      <div className="bg-cosmic-950/75 border border-slate-800 rounded-2xl p-3 flex items-start gap-2.5">
         <Info className="w-4 h-4 text-cosmic-gold shrink-0 mt-0.5" />
-        <p className="text-xs text-slate-400 leading-relaxed">{T.note}</p>
+        <p className="text-xs text-slate-300 leading-relaxed">{T.note}</p>
       </div>
     </div>
   );
 };
-

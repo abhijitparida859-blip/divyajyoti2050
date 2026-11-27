@@ -1,10 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { PlanetName, PlanetPosition, HouseInfo, VargaType } from '../../types/jataka';
+import { PlanetName, PlanetPosition, HouseInfo, VargaType, ZodiacSign } from '../../types/jataka';
 import { useI18n } from '../../localization/i18n';
 import {
+  DIGNITY_NAMES_TRILINGUAL,
+  evaluatePlanetSignDignity,
+  formatSignDMS,
+  getLocalizedPlanet,
+  getPlanetShortCode,
+  JatakaLang
+} from '../../core/jataka/jataka_localization';
+import {
   Sparkles, RotateCcw, Play, Pause,
-  Compass, Flame, X, Check
+  Compass, Flame, X, Maximize2, ZoomIn, ZoomOut, Eye
 } from 'lucide-react';
 
 interface Props {
@@ -12,46 +20,152 @@ interface Props {
   houses: HouseInfo[];
   ascendantDegree?: number;
   vargaCode?: VargaType;
+  compact?: boolean;
+  onOpenFull3D?: () => void;
 }
 
-// 12 Zodiac signs with element styling & colors
-const ZODIAC_METADATA = [
-  { or: 'ମେଷ', hi: 'मेष', en: 'Aries', glyph: '♈', element: 'fire', color: '#f97316' },
-  { or: 'ବୃଷ', hi: 'वृषभ', en: 'Taurus', glyph: '♉', element: 'earth', color: '#10b981' },
-  { or: 'ମିଥୁନ', hi: 'मिथुन', en: 'Gemini', glyph: '♊', element: 'air', color: '#06b6d4' },
-  { or: 'କର୍କଟ', hi: 'कर्क', en: 'Cancer', glyph: '♋', element: 'water', color: '#3b82f6' },
-  { or: 'ସିଂହ', hi: 'सिंह', en: 'Leo', glyph: '♌', element: 'fire', color: '#f59e0b' },
-  { or: 'କନ୍ୟା', hi: 'कन्या', en: 'Virgo', glyph: '♍', element: 'earth', color: '#059669' },
-  { or: 'ତୁଳା', hi: 'तुला', en: 'Libra', glyph: '♎', element: 'air', color: '#0ea5e9' },
-  { or: 'ବିଛା', hi: 'वृश्चिक', en: 'Scorpio', glyph: '♏', element: 'water', color: '#6366f1' },
-  { or: 'ଧନୁ', hi: 'धनु', en: 'Sagittarius', glyph: '♐', element: 'fire', color: '#ea580c' },
-  { or: 'ମକର', hi: 'मकर', en: 'Capricorn', glyph: '♑', element: 'earth', color: '#047857' },
-  { or: 'କୁମ୍ଭ', hi: 'कुम्भ', en: 'Aquarius', glyph: '♒', element: 'air', color: '#0284c7' },
-  { or: 'ମୀନ', hi: 'मीन', en: 'Pisces', glyph: '♓', element: 'water', color: '#4f46e5' },
+const ALL_GRAHAS: PlanetName[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'];
+
+const ZODIAC_METADATA: Array<{ sign: ZodiacSign; glyph: string; color: string }> = [
+  { sign: 'Mesha',     glyph: '♈', color: '#f97316' },
+  { sign: 'Vrishabha', glyph: '♉', color: '#10b981' },
+  { sign: 'Mithuna',   glyph: '♊', color: '#06b6d4' },
+  { sign: 'Karka',     glyph: '♋', color: '#3b82f6' },
+  { sign: 'Simha',     glyph: '♌', color: '#f59e0b' },
+  { sign: 'Kanya',     glyph: '♍', color: '#059669' },
+  { sign: 'Tula',      glyph: '♎', color: '#0ea5e9' },
+  { sign: 'Vrischika', glyph: '♏', color: '#6366f1' },
+  { sign: 'Dhanu',     glyph: '♐', color: '#ea580c' },
+  { sign: 'Makara',    glyph: '♑', color: '#047857' },
+  { sign: 'Kumbha',    glyph: '♒', color: '#0284c7' },
+  { sign: 'Meena',     glyph: '♓', color: '#4f46e5' }
 ];
 
-// Planet Visual Specs
 const PLANET_SPECS: Record<PlanetName, {
   color: number;
   glowColor: string;
   size: number;
-  or: string;
-  hi: string;
   symbol: string;
+  textureUrl: string;
   baseRadius: number;
+  spinSpeed: number;
+  inclination: number;
 }> = {
-  Surya: { color: 0xffaa00, glowColor: '#f59e0b', size: 1.1, or: 'ସୂର୍ଯ୍ୟ', hi: 'सूर्य', symbol: '☀️', baseRadius: 6.8 },
-  Chandra: { color: 0xeeeeee, glowColor: '#cbd5e1', size: 0.75, or: 'ଚନ୍ଦ୍ର', hi: 'चन्द्र', symbol: '🌙', baseRadius: 7.4 },
-  Mangala: { color: 0xef4444, glowColor: '#dc2626', size: 0.7, or: 'ମଙ୍ଗଳ', hi: 'मंगल', symbol: '♂', baseRadius: 8.0 },
-  Budha: { color: 0x10b981, glowColor: '#059669', size: 0.65, or: 'ବୁଧ', hi: 'बुध', symbol: '☿', baseRadius: 8.6 },
-  Guru: { color: 0xfbbf24, glowColor: '#d97706', size: 1.25, or: 'ବୃହସ୍ପତି', hi: 'गुरु', symbol: '♃', baseRadius: 9.2 },
-  Shukra: { color: 0xf8fafc, glowColor: '#f1f5f9', size: 0.8, or: 'ଶୁକ୍ର', hi: 'शुक्र', symbol: '♀', baseRadius: 9.8 },
-  Shani: { color: 0x818cf8, glowColor: '#6366f1', size: 1.1, or: 'ଶନି', hi: 'शनि', symbol: '♄', baseRadius: 10.4 },
-  Rahu: { color: 0x475569, glowColor: '#334155', size: 0.7, or: 'ରାହୁ', hi: 'राहु', symbol: '☊', baseRadius: 11.0 },
-  Ketu: { color: 0x9a3412, glowColor: '#7c2d12', size: 0.7, or: 'କେତୁ', hi: 'केतु', symbol: '☋', baseRadius: 11.0 },
+  Surya:   { color: 0xffaa00, glowColor: '#f59e0b', size: 1.08, symbol: '☀️', textureUrl: '/textures/sun.jpg',       baseRadius: 6.4, spinSpeed: 0.25, inclination: 0.04 },
+  Chandra: { color: 0xe2e8f0, glowColor: '#cbd5e1', size: 0.72, symbol: '🌙', textureUrl: '/textures/moon_1024.jpg', baseRadius: 7.0, spinSpeed: 0.18, inclination: 0.12 },
+  Mangala: { color: 0xef4444, glowColor: '#f87171', size: 0.70, symbol: '♂',  textureUrl: '/textures/mars.jpg',      baseRadius: 7.6, spinSpeed: 0.42, inclination: 0.06 },
+  Budha:   { color: 0x10b981, glowColor: '#34d399', size: 0.64, symbol: '☿',  textureUrl: '/textures/mercury.jpg',   baseRadius: 8.2, spinSpeed: 0.35, inclination: 0.08 },
+  Guru:    { color: 0xfbbf24, glowColor: '#fbbf24', size: 1.22, symbol: '♃',  textureUrl: '/textures/jupiter.jpg',   baseRadius: 8.9, spinSpeed: 0.55, inclination: 0.04 },
+  Shukra:  { color: 0xf8fafc, glowColor: '#e2e8f0', size: 0.78, symbol: '♀',  textureUrl: '/textures/venus.jpg',     baseRadius: 9.6, spinSpeed: -0.22, inclination: 0.07 },
+  Shani:   { color: 0x818cf8, glowColor: '#a5b4fc', size: 1.04, symbol: '♄',  textureUrl: '/textures/saturn.jpg',    baseRadius: 10.3, spinSpeed: 0.48, inclination: 0.09 },
+  Rahu:    { color: 0x64748b, glowColor: '#94a3b8', size: 0.68, symbol: '☊',  textureUrl: '/textures/neptune.jpg',   baseRadius: 11.0, spinSpeed: -0.30, inclination: 0.24 },
+  Ketu:    { color: 0xc2410c, glowColor: '#fb923c', size: 0.68, symbol: '☋',  textureUrl: '/textures/uranus.jpg',    baseRadius: 11.0, spinSpeed: -0.30, inclination: -0.24 }
 };
 
-// Procedural texture generators
+const JATAKA_NASA_TEX_CACHE = new Map<string, THREE.Texture>();
+let jatakaTexLoader: THREE.TextureLoader | null = null;
+
+function loadNasaTexture(url: string, onLoad: (tex: THREE.Texture) => void): void {
+  if (typeof window === 'undefined') return;
+  const cached = JATAKA_NASA_TEX_CACHE.get(url);
+  if (cached) {
+    onLoad(cached);
+    return;
+  }
+  if (!jatakaTexLoader) jatakaTexLoader = new THREE.TextureLoader();
+  const tex = jatakaTexLoader.load(
+    url,
+    loaded => {
+      loaded.colorSpace = THREE.SRGBColorSpace;
+      loaded.needsUpdate = true;
+      onLoad(loaded);
+    },
+    undefined,
+    () => { /* fallback procedural texture remains active */ }
+  );
+  tex.colorSpace = THREE.SRGBColorSpace;
+  JATAKA_NASA_TEX_CACHE.set(url, tex);
+}
+
+/** Deterministic Mulberry32 PRNG so textures and starfields never flicker or use unseeded randomness. */
+function createSeededRng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function getDrishtiHouses(planet: PlanetName): number[] {
+  if (planet === 'Mangala') return [4, 7, 8];
+  if (planet === 'Guru' || planet === 'Rahu' || planet === 'Ketu') return [5, 7, 9];
+  if (planet === 'Shani') return [3, 7, 10];
+  return [7];
+}
+
+function computeVargaLongitude(
+  d1Lon: number,
+  vargaCode: VargaType,
+  houseSignIndex?: number
+): number {
+  if (vargaCode === 'D1') return ((d1Lon % 360) + 360) % 360;
+  const degInSign = ((d1Lon % 30) + 30) % 30;
+  const fallbackSignIdx = Math.floor((((d1Lon % 360) + 360) % 360) / 30);
+  const signIdx = typeof houseSignIndex === 'number' ? houseSignIndex : fallbackSignIdx;
+
+  const divisorMap: Partial<Record<VargaType, number>> = {
+    D2: 2, D3: 3, D4: 4, D7: 7, D9: 9, D10: 10, D12: 12,
+    D16: 16, D20: 20, D24: 24, D27: 27, D30: 30, D40: 40, D45: 45, D60: 60
+  };
+  const n = divisorMap[vargaCode] || 9;
+  const partSpan = 30 / n;
+  const expandedDeg = ((degInSign % partSpan) / partSpan) * 30;
+  return ((signIdx * 30 + expandedDeg) % 360 + 360) % 360;
+}
+
+function createEarthTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new THREE.CanvasTexture(canvas);
+
+  const ocean = ctx.createLinearGradient(0, 0, 0, 128);
+  ocean.addColorStop(0, '#0f172a');
+  ocean.addColorStop(0.25, '#1d4ed8');
+  ocean.addColorStop(0.5, '#0284c7');
+  ocean.addColorStop(0.75, '#1e40af');
+  ocean.addColorStop(1, '#0f172a');
+  ctx.fillStyle = ocean;
+  ctx.fillRect(0, 0, 256, 128);
+
+  const rand = createSeededRng(10801);
+  for (let i = 0; i < 24; i++) {
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(16, 185, 129, 0.55)' : 'rgba(52, 211, 153, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(
+      rand() * 256,
+      22 + rand() * 84,
+      8 + rand() * 22,
+      5 + rand() * 14,
+      rand() * Math.PI,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(241, 245, 249, 0.6)';
+  ctx.fillRect(0, 0, 256, 8);
+  ctx.fillRect(0, 120, 256, 8);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createPlanetTexture(type: PlanetName): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -59,33 +173,35 @@ function createPlanetTexture(type: PlanetName): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
   if (!ctx) return new THREE.CanvasTexture(canvas);
 
+  const seedOffset = ALL_GRAHAS.indexOf(type) * 7919 + 4242;
+  const rand = createSeededRng(seedOffset);
   const grad = ctx.createLinearGradient(0, 0, 256, 128);
 
   switch (type) {
     case 'Surya':
-      grad.addColorStop(0, '#ff4500');
-      grad.addColorStop(0.5, '#ffa500');
-      grad.addColorStop(1, '#ffeb3b');
+      grad.addColorStop(0, '#ea580c');
+      grad.addColorStop(0.5, '#f59e0b');
+      grad.addColorStop(1, '#fde047');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 256, 128);
-      for (let i = 0; i < 25; i++) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+      for (let i = 0; i < 32; i++) {
+        ctx.fillStyle = i % 4 === 0 ? 'rgba(154, 52, 18, 0.45)' : 'rgba(255, 255, 255, 0.38)';
         ctx.beginPath();
-        ctx.arc(Math.random() * 256, Math.random() * 128, Math.random() * 8 + 2, 0, Math.PI * 2);
+        ctx.arc(rand() * 256, rand() * 128, rand() * 8 + 2, 0, Math.PI * 2);
         ctx.fill();
       }
       break;
 
     case 'Chandra':
       grad.addColorStop(0, '#94a3b8');
-      grad.addColorStop(0.5, '#f1f5f9');
+      grad.addColorStop(0.5, '#f8fafc');
       grad.addColorStop(1, '#cbd5e1');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 256, 128);
-      for (let i = 0; i < 30; i++) {
-        ctx.fillStyle = 'rgba(100, 116, 139, 0.4)';
+      for (let i = 0; i < 36; i++) {
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(71, 85, 105, 0.35)' : 'rgba(148, 163, 184, 0.4)';
         ctx.beginPath();
-        ctx.arc(Math.random() * 256, Math.random() * 128, Math.random() * 6 + 1, 0, Math.PI * 2);
+        ctx.arc(rand() * 256, rand() * 128, rand() * 7 + 1.5, 0, Math.PI * 2);
         ctx.fill();
       }
       break;
@@ -93,13 +209,13 @@ function createPlanetTexture(type: PlanetName): THREE.CanvasTexture {
     case 'Mangala':
       grad.addColorStop(0, '#7f1d1d');
       grad.addColorStop(0.5, '#dc2626');
-      grad.addColorStop(1, '#f87171');
+      grad.addColorStop(1, '#fb7185');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 256, 128);
-      for (let i = 0; i < 20; i++) {
-        ctx.fillStyle = 'rgba(69, 10, 10, 0.5)';
+      for (let i = 0; i < 24; i++) {
+        ctx.fillStyle = 'rgba(69, 10, 10, 0.48)';
         ctx.beginPath();
-        ctx.arc(Math.random() * 256, Math.random() * 128, Math.random() * 7 + 2, 0, Math.PI * 2);
+        ctx.arc(rand() * 256, rand() * 128, rand() * 7 + 2, 0, Math.PI * 2);
         ctx.fill();
       }
       break;
@@ -111,13 +227,13 @@ function createPlanetTexture(type: PlanetName): THREE.CanvasTexture {
       }
       ctx.fillStyle = '#b91c1c';
       ctx.beginPath();
-      ctx.ellipse(140, 70, 20, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(144, 72, 22, 10, 0, 0, Math.PI * 2);
       ctx.fill();
       break;
 
     case 'Shani':
       for (let y = 0; y < 128; y += 6) {
-        ctx.fillStyle = y % 12 === 0 ? '#d97706' : '#fde68a';
+        ctx.fillStyle = y % 12 === 0 ? '#6366f1' : (y % 18 === 0 ? '#d97706' : '#fde68a');
         ctx.fillRect(0, y, 256, 6);
       }
       break;
@@ -128,19 +244,29 @@ function createPlanetTexture(type: PlanetName): THREE.CanvasTexture {
       grad.addColorStop(1, '#6ee7b7');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 256, 128);
+      for (let i = 0; i < 16; i++) {
+        ctx.fillStyle = 'rgba(6, 78, 59, 0.35)';
+        ctx.beginPath();
+        ctx.arc(rand() * 256, rand() * 128, rand() * 5 + 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
       break;
 
     case 'Shukra':
-      grad.addColorStop(0, '#e2e8f0');
+      grad.addColorStop(0, '#cbd5e1');
       grad.addColorStop(0.5, '#ffffff');
-      grad.addColorStop(1, '#cbd5e1');
+      grad.addColorStop(1, '#bae6fd');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 256, 128);
+      for (let y = 12; y < 120; y += 18) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.fillRect(0, y, 256, 5);
+      }
       break;
 
     case 'Rahu':
       grad.addColorStop(0, '#0f172a');
-      grad.addColorStop(0.5, '#334155');
+      grad.addColorStop(0.5, '#475569');
       grad.addColorStop(1, '#1e293b');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 256, 128);
@@ -149,13 +275,8 @@ function createPlanetTexture(type: PlanetName): THREE.CanvasTexture {
     case 'Ketu':
       grad.addColorStop(0, '#451a03');
       grad.addColorStop(0.5, '#9a3412');
-      grad.addColorStop(1, '#c2410c');
+      grad.addColorStop(1, '#ea580c');
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 256, 128);
-      break;
-
-    default:
-      ctx.fillStyle = '#64748b';
       ctx.fillRect(0, 0, 256, 128);
       break;
   }
@@ -165,7 +286,6 @@ function createPlanetTexture(type: PlanetName): THREE.CanvasTexture {
   return tex;
 }
 
-// Procedural Saturn Ring Texture
 function createRingTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -175,11 +295,11 @@ function createRingTexture(): THREE.CanvasTexture {
 
   const grad = ctx.createLinearGradient(0, 0, 256, 0);
   grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  grad.addColorStop(0.15, 'rgba(217, 119, 6, 0.4)');
-  grad.addColorStop(0.4, 'rgba(253, 230, 138, 0.8)');
-  grad.addColorStop(0.5, 'rgba(0, 0, 0, 0.1)');
-  grad.addColorStop(0.65, 'rgba(245, 158, 11, 0.7)');
-  grad.addColorStop(0.9, 'rgba(217, 119, 6, 0.3)');
+  grad.addColorStop(0.15, 'rgba(129, 140, 248, 0.45)');
+  grad.addColorStop(0.4, 'rgba(253, 230, 138, 0.85)');
+  grad.addColorStop(0.52, 'rgba(0, 0, 0, 0.12)');
+  grad.addColorStop(0.68, 'rgba(245, 158, 11, 0.72)');
+  grad.addColorStop(0.9, 'rgba(129, 140, 248, 0.35)');
   grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
   ctx.fillStyle = grad;
@@ -190,7 +310,75 @@ function createRingTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-// High-DPI Billboard text sprite with depth handling
+function createShriYantraTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new THREE.CanvasTexture(canvas);
+
+  ctx.clearRect(0, 0, 512, 512);
+  const cx = 256;
+  const cy = 256;
+
+  const radGrad = ctx.createRadialGradient(cx, cy, 18, cx, cy, 246);
+  radGrad.addColorStop(0, 'rgba(245, 158, 11, 0.25)');
+  radGrad.addColorStop(0.55, 'rgba(99, 102, 241, 0.09)');
+  radGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+  ctx.fillStyle = radGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 246, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+  ctx.lineWidth = 2;
+  [120, 175, 224, 242].forEach(r => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  // 16 sacred lotus petals
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI * 2) / 16;
+    const x1 = cx + Math.cos(a) * 175;
+    const y1 = cy + Math.sin(a) * 175;
+    const x2 = cx + Math.cos(a + Math.PI / 16) * 218;
+    const y2 = cy + Math.sin(a + Math.PI / 16) * 218;
+    const x3 = cx + Math.cos(a + Math.PI / 8) * 175;
+    const y3 = cy + Math.sin(a + Math.PI / 8) * 175;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(x2, y2, x3, y3);
+    ctx.stroke();
+  }
+
+  // Dual Sacred Shatkona Triangles
+  const drawTri = (r: number, offsetRad: number) => {
+    ctx.beginPath();
+    for (let k = 0; k < 3; k++) {
+      const a = offsetRad + (k * Math.PI * 2) / 3;
+      const x = cx + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r;
+      if (k === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  };
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+  drawTri(162, -Math.PI / 2);
+  drawTri(162, Math.PI / 2);
+  drawTri(116, -Math.PI / 2);
+  drawTri(116, Math.PI / 2);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createTextSprite(text: string, subText: string, color: string): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -198,28 +386,25 @@ function createTextSprite(text: string, subText: string, color: string): THREE.S
   const ctx = canvas.getContext('2d');
   if (!ctx) return new THREE.Sprite();
 
-  // Background pill with subtle border
-  ctx.fillStyle = 'rgba(6, 10, 22, 0.88)';
+  ctx.fillStyle = 'rgba(6, 10, 22, 0.90)';
   ctx.strokeStyle = color;
   ctx.lineWidth = 4;
   ctx.beginPath();
   if (ctx.roundRect) {
-    ctx.roundRect(16, 16, 480, 128, 30);
+    ctx.roundRect(14, 14, 484, 132, 30);
   } else {
-    ctx.rect(16, 16, 480, 128);
+    ctx.rect(14, 14, 484, 132);
   }
   ctx.fill();
   ctx.stroke();
 
-  // Main text
   ctx.fillStyle = color;
-  ctx.font = 'bold 44px sans-serif';
+  ctx.font = 'bold 42px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(text, 256, 75);
+  ctx.fillText(text, 256, 74);
 
-  // Subtext
   ctx.fillStyle = '#f1f5f9';
-  ctx.font = 'bold 32px monospace';
+  ctx.font = 'bold 31px monospace';
   ctx.fillText(subText, 256, 120);
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -231,7 +416,7 @@ function createTextSprite(text: string, subText: string, color: string): THREE.S
     transparent: true
   });
   const sprite = new THREE.Sprite(material);
-  sprite.scale.set(2.4, 0.8, 1);
+  sprite.scale.set(2.4, 0.78, 1);
   return sprite;
 }
 
@@ -239,26 +424,79 @@ export const Kundali3DView: React.FC<Props> = ({
   planetsRecord,
   houses,
   ascendantDegree = 0,
-  vargaCode = 'D1'
+  vargaCode = 'D1',
+  compact = false,
+  onOpenFull3D
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
-  const { t, formatNumber, tRashi, language } = useI18n();
+  const { t, formatNumber, tRashi, tNakshatra, language } = useI18n();
+  const lang = language as JatakaLang;
 
   const [isRotating, setIsRotating] = useState(true);
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetName | null>(null);
   const [cameraView, setCameraView] = useState<'perspective' | 'topdown' | 'lagna'>('perspective');
 
   const isRotatingRef = useRef(isRotating);
-  useEffect(() => { isRotatingRef.current = isRotating; }, [isRotating]);
+  useEffect(() => {
+    isRotatingRef.current = isRotating;
+  }, [isRotating]);
+
+  const latestPropsRef = useRef({ planetsRecord, tRashi, formatNumber });
+  latestPropsRef.current = { planetsRecord, tRashi, formatNumber };
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const celestialGroupRef = useRef<THREE.Group | null>(null);
+  const drishtiGroupRef = useRef<THREE.Group | null>(null);
+  const selectionRingRef = useRef<THREE.Mesh | null>(null);
+  const baseRingScaleRef = useRef<number>(1.2);
   const planetMeshesRef = useRef<Map<PlanetName, THREE.Mesh>>(new Map());
+  const planetOrbitMetaRef = useRef<Map<PlanetName, { rad: number; radius: number; y: number }>>(new Map());
 
   const isDraggingRef = useRef(false);
-  const previousMousePositionRef = useRef({ x: 0, y: 0 });
+  const dragDistanceRef = useRef(0);
+  const activePointerIdRef = useRef<number | null>(null);
+  const previousPointerRef = useRef({ x: 0, y: 0 });
+  const rotVelocityRef = useRef({ x: 0, y: 0 });
+
+  // Compute effective sidereal longitudes for active Varga (D1 exact, D9/Dxx exact expanded divisional positions)
+  const effectiveChartCoords = useMemo(() => {
+    const ascSignIdx = houses[0]?.signIndex ?? Math.floor((((ascendantDegree % 360) + 360) % 360) / 30);
+    const effAscDeg = computeVargaLongitude(ascendantDegree, vargaCode, ascSignIdx);
+
+    const planetLongitudes = new Map<PlanetName, { lon: number; signIndex: number; houseNumber: number }>();
+    if (planetsRecord) {
+      ALL_GRAHAS.forEach(pName => {
+        const pPos = planetsRecord[pName];
+        if (!pPos) return;
+        const houseObj = houses.find(h => h.planets.includes(pName));
+        const signIndex = vargaCode === 'D1' ? pPos.signIndex : (houseObj?.signIndex ?? pPos.signIndex);
+        const houseNumber = vargaCode === 'D1' ? pPos.house : (houseObj?.houseNumber ?? pPos.house);
+        const lon = computeVargaLongitude(pPos.longitude, vargaCode, signIndex);
+        planetLongitudes.set(pName, { lon, signIndex, houseNumber });
+      });
+    }
+    return { effAscDeg, planetLongitudes };
+  }, [planetsRecord, houses, ascendantDegree, vargaCode]);
+
+  // Astronomical signature key so typing/deleting nativeName NEVER tears down WebGL context!
+  const astroSceneKey = [
+    effectiveChartCoords.effAscDeg.toFixed(4),
+    ...ALL_GRAHAS.map(p => effectiveChartCoords.planetLongitudes.get(p)?.lon.toFixed(4) || '0'),
+    lang,
+    vargaCode,
+    compact ? '1' : '0',
+  ].join('|');
+
+  const adjustZoom = (delta: number) => {
+    if (!cameraRef.current) return;
+    const currentDist = cameraRef.current.position.length();
+    const minDist = compact ? 10 : 8.5;
+    const maxDist = 46;
+    const newDist = Math.max(minDist, Math.min(maxDist, currentDist + delta));
+    cameraRef.current.position.setLength(newDist);
+  };
 
   const switchCameraView = (view: 'perspective' | 'topdown' | 'lagna') => {
     setCameraView(view);
@@ -266,15 +504,25 @@ export const Kundali3DView: React.FC<Props> = ({
     const cam = cameraRef.current;
 
     if (view === 'perspective') {
-      cam.position.set(0, 16, 22);
+      cam.position.set(0, compact ? 14.5 : 16, compact ? 20.5 : 22);
       cam.lookAt(0, 0, 0);
+      if (celestialGroupRef.current) {
+        celestialGroupRef.current.rotation.set(0, 0, 0);
+      }
     } else if (view === 'topdown') {
-      cam.position.set(0, 28, 0.01);
+      cam.position.set(0, compact ? 26.5 : 29, 0.01);
       cam.lookAt(0, 0, 0);
+      if (celestialGroupRef.current) {
+        celestialGroupRef.current.rotation.x = 0;
+      }
     } else if (view === 'lagna') {
-      const ascRad = (ascendantDegree * Math.PI) / 180;
-      cam.position.set(Math.cos(ascRad) * 20, 4, Math.sin(ascRad) * 20);
+      const ascRad = (effectiveChartCoords.effAscDeg * Math.PI) / 180;
+      const dist = compact ? 19 : 21;
+      cam.position.set(Math.cos(ascRad) * dist, 5.2, Math.sin(ascRad) * dist);
       cam.lookAt(0, 0, 0);
+      if (celestialGroupRef.current) {
+        celestialGroupRef.current.rotation.set(0, 0, 0);
+      }
     }
   };
 
@@ -282,515 +530,878 @@ export const Kundali3DView: React.FC<Props> = ({
     const container = mountRef.current;
     if (!container) return;
 
+    const minH = compact ? 350 : 560;
     const width = container.clientWidth || 800;
-    const height = Math.max(container.clientHeight || 580, 580);
+    const height = Math.max(container.clientHeight || minH, minH);
 
-    // 1. Scene
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    // 2. Camera
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
-    camera.position.set(0, 16, 22);
+    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 1000);
+    camera.position.set(0, compact ? 14.5 : 16, compact ? 20.5 : 22);
     camera.lookAt(0, 0, 0);
     cameraRef.current = camera;
 
-    // 3. Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.28;
     rendererRef.current = renderer;
 
     container.replaceChildren(renderer.domElement);
 
-    // 4. Lights
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.3);
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.35);
     scene.add(ambientLight);
-
-    const dirLight = new THREE.DirectionalLight(0xffeedd, 1.7);
-    dirLight.position.set(10, 20, 15);
+    const dirLight = new THREE.DirectionalLight(0xfff0d4, 1.85);
+    dirLight.position.set(12, 22, 16);
     scene.add(dirLight);
-
-    const pointLight = new THREE.PointLight(0xfcd34d, 2.5, 50);
-    pointLight.position.set(0, 2, 0);
+    const pointLight = new THREE.PointLight(0xfcd34d, 2.8, 55);
+    pointLight.position.set(0, 3, 0);
     scene.add(pointLight);
+    const rimLight = new THREE.PointLight(0x6366f1, 1.6, 50);
+    rimLight.position.set(-14, -8, -14);
+    scene.add(rimLight);
 
-    // 5. Starfield Particles Background
-    const starCount = 1400;
+    // Deterministic Starfield
+    const rand = createSeededRng(2050108);
+    const starCount = 1500;
     const starGeo = new THREE.BufferGeometry();
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
-
     for (let i = 0; i < starCount * 3; i += 3) {
-      const radius = 60 + Math.random() * 35;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(Math.random() * 2 - 1);
-
+      const radius = 58 + rand() * 38;
+      const theta = rand() * Math.PI * 2;
+      const phi = Math.acos(rand() * 2 - 1);
       starPositions[i] = radius * Math.sin(phi) * Math.cos(theta);
       starPositions[i + 1] = radius * Math.sin(phi) * Math.sin(theta);
       starPositions[i + 2] = radius * Math.cos(phi);
 
-      const tone = Math.random();
-      if (tone > 0.8) {
-        starColors[i] = 0.98; starColors[i + 1] = 0.85; starColors[i + 2] = 0.5;
-      } else if (tone > 0.4) {
-        starColors[i] = 0.7; starColors[i + 1] = 0.85; starColors[i + 2] = 1.0;
+      const tone = rand();
+      if (tone > 0.78) {
+        starColors[i] = 0.99; starColors[i + 1] = 0.86; starColors[i + 2] = 0.45;
+      } else if (tone > 0.42) {
+        starColors[i] = 0.68; starColors[i + 1] = 0.86; starColors[i + 2] = 1.0;
       } else {
-        starColors[i] = 0.9; starColors[i + 1] = 0.9; starColors[i + 2] = 0.95;
+        starColors[i] = 0.92; starColors[i + 1] = 0.93; starColors[i + 2] = 0.98;
       }
     }
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
     starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
-    const starMat = new THREE.PointsMaterial({ size: 0.8, vertexColors: true, transparent: true, opacity: 0.85 });
+    const starMat = new THREE.PointsMaterial({ size: 0.75, vertexColors: true, transparent: true, opacity: 0.88 });
     const starField = new THREE.Points(starGeo, starMat);
     scene.add(starField);
 
-    // 6. Master Celestial Group
     const celestialGroup = new THREE.Group();
     scene.add(celestialGroup);
     celestialGroupRef.current = celestialGroup;
 
-    // Center Prithvi (Earth / Observer)
-    const earthGeo = new THREE.SphereGeometry(1.3, 32, 32);
+    // Track disposable textures/geometries/materials created in this effect
+    const disposables: Array<{ dispose: () => void }> = [starGeo, starMat];
+
+    // Sacred Shri-Chakra Hologram Floor
+    const yantraTex = createShriYantraTexture();
+    const yantraGeo = new THREE.PlaneGeometry(11.6, 11.6);
+    const yantraMat = new THREE.MeshBasicMaterial({
+      map: yantraTex,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const yantraMesh = new THREE.Mesh(yantraGeo, yantraMat);
+    yantraMesh.rotation.x = -Math.PI / 2;
+    yantraMesh.position.y = -0.35;
+    celestialGroup.add(yantraMesh);
+    disposables.push(yantraTex, yantraGeo, yantraMat);
+
+    // Center Prithvi (Photorealistic 4K NASA Earth + Clouds + Atmosphere + 24K Gold Armillary Ring)
+    const earthTex = createEarthTexture();
+    const earthGeo = new THREE.SphereGeometry(1.34, 64, 48);
     const earthMat = new THREE.MeshStandardMaterial({
-      color: 0x2563eb,
-      roughness: 0.6,
-      metalness: 0.2,
-      emissive: 0x1d4ed8,
-      emissiveIntensity: 0.35
+      map: earthTex,
+      roughness: 0.38,
+      metalness: 0.14,
+      emissive: 0x0c4a6e,
+      emissiveIntensity: 0.18
+    });
+    loadNasaTexture('/textures/earth_day_4096.jpg', loaded => {
+      earthMat.map = loaded;
+      earthMat.needsUpdate = true;
+    });
+    loadNasaTexture('/textures/earth_specular_2048.jpg', loaded => {
+      earthMat.roughnessMap = loaded;
+      earthMat.needsUpdate = true;
     });
     const earthMesh = new THREE.Mesh(earthGeo, earthMat);
+    earthMesh.rotation.z = (23.44 * Math.PI) / 180;
     celestialGroup.add(earthMesh);
+    disposables.push(earthTex, earthGeo, earthMat);
 
-    // Atmosphere halo
-    const atmosphereGeo = new THREE.SphereGeometry(1.55, 32, 32);
-    const atmosphereMat = new THREE.MeshBasicMaterial({
-      color: 0x60a5fa,
+    // Rotating 3D Cloud Layer + Rayleigh Atmospheric Rim Halo + 24K Gold Armillary Gimbal
+    const cloudGeo = new THREE.SphereGeometry(1.375, 48, 36);
+    const cloudMat = new THREE.MeshStandardMaterial({
       transparent: true,
-      opacity: 0.22,
-      wireframe: true
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
     });
-    const atmosphereMesh = new THREE.Mesh(atmosphereGeo, atmosphereMat);
+    loadNasaTexture('/textures/earth_clouds_1024.png', loaded => {
+      cloudMat.map = loaded;
+      cloudMat.alphaMap = loaded;
+      cloudMat.opacity = 0.54;
+      cloudMat.needsUpdate = true;
+    });
+    const atmosphereMesh = new THREE.Mesh(cloudGeo, cloudMat);
     celestialGroup.add(atmosphereMesh);
+    disposables.push(cloudGeo, cloudMat);
 
-    // Outer 360° Ecliptic Golden Bhachakra Ring (Radius 12.5)
-    const ringGeo = new THREE.RingGeometry(12.2, 12.6, 128);
+    const rayleighGeo = new THREE.SphereGeometry(1.48, 48, 36);
+    const rayleighMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.18,
+      side: THREE.BackSide,
+      blending: THREE.AdditiveBlending
+    });
+    celestialGroup.add(new THREE.Mesh(rayleighGeo, rayleighMat));
+    disposables.push(rayleighGeo, rayleighMat);
+
+    const armillaryGeo = new THREE.TorusGeometry(1.66, 0.036, 20, 96);
+    const armillaryMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.45,
+      metalness: 0.88,
+      roughness: 0.18
+    });
+    const armillaryMesh = new THREE.Mesh(armillaryGeo, armillaryMat);
+    armillaryMesh.rotation.x = Math.PI / 2 - (23.44 * Math.PI) / 180;
+    celestialGroup.add(armillaryMesh);
+    disposables.push(armillaryGeo, armillaryMat);
+
+    // Tilted 23.44 deg celestial equator guide torus
+    const tiltRingGeo = new THREE.TorusGeometry(12.45, 0.03, 12, 128);
+    const tiltRingMat = new THREE.MeshBasicMaterial({
+      color: 0x818cf8,
+      transparent: true,
+      opacity: 0.34
+    });
+    const tiltRing = new THREE.Mesh(tiltRingGeo, tiltRingMat);
+    tiltRing.rotation.x = Math.PI / 2 + (23.44 * Math.PI) / 180;
+    celestialGroup.add(tiltRing);
+    disposables.push(tiltRingGeo, tiltRingMat);
+
+    // Outer 360 Sidereal Lahiri Bhachakra Golden Band
+    const ringGeo = new THREE.RingGeometry(12.15, 12.68, 128);
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xf59e0b,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.85
+      opacity: 0.88
     });
     const ringMesh = new THREE.Mesh(ringGeo, ringMat);
     ringMesh.rotation.x = Math.PI / 2;
     celestialGroup.add(ringMesh);
+    disposables.push(ringGeo, ringMat);
 
-    // 12 Zodiac Arcs and Boundaries
-    const zodiacRadius = 12.4;
+    // 27 Nakshatra 13deg20' outer radial ticks
+    const nakPoints: THREE.Vector3[] = [];
+    for (let k = 0; k < 27; k++) {
+      const nAngle = ((k * (360 / 27)) * Math.PI) / 180;
+      nakPoints.push(
+        new THREE.Vector3(Math.cos(nAngle) * 12.68, 0, Math.sin(nAngle) * 12.68),
+        new THREE.Vector3(Math.cos(nAngle) * 13.02, 0, Math.sin(nAngle) * 13.02)
+      );
+    }
+    const nakGeo = new THREE.BufferGeometry().setFromPoints(nakPoints);
+    const nakMat = new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.55 });
+    celestialGroup.add(new THREE.LineSegments(nakGeo, nakMat));
+    disposables.push(nakGeo, nakMat);
+
+    // 12 Zodiac Dividers + Localized Labels
+    const zodiacRadius = 12.42;
     for (let i = 0; i < 12; i++) {
       const startAngle = (i * 30 * Math.PI) / 180;
       const midAngle = startAngle + (15 * Math.PI) / 180;
-
-      const linePoints = [
-        new THREE.Vector3(Math.cos(startAngle) * 4.5, 0, Math.sin(startAngle) * 4.5),
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(Math.cos(startAngle) * 4.6, 0, Math.sin(startAngle) * 4.6),
         new THREE.Vector3(Math.cos(startAngle) * zodiacRadius, 0, Math.sin(startAngle) * zodiacRadius)
-      ];
-      const lineGeo = new THREE.BufferGeometry().setFromPoints(linePoints);
-      const lineMat = new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.45 });
-      const line = new THREE.Line(lineGeo, lineMat);
-      celestialGroup.add(line);
+      ]);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.42 });
+      celestialGroup.add(new THREE.Line(lineGeo, lineMat));
+      disposables.push(lineGeo, lineMat);
 
       const meta = ZODIAC_METADATA[i];
-      const glyphX = Math.cos(midAngle) * (zodiacRadius + 1.25);
-      const glyphZ = Math.sin(midAngle) * (zodiacRadius + 1.25);
-      const labelText = language === 'or' ? meta.or : (language === 'hi' ? meta.hi : meta.en);
-      const glyphSprite = createTextSprite(
-        `${meta.glyph} ${labelText}`,
-        `${i * 30}° - ${(i + 1) * 30}°`,
-        meta.color
+      const signName = tRashi(meta.sign);
+      const degRange = `${formatNumber(i * 30)}°-${formatNumber((i + 1) * 30)}°`;
+      const glyphSprite = createTextSprite(`${meta.glyph} ${signName}`, degRange, meta.color);
+      glyphSprite.position.set(
+        Math.cos(midAngle) * (zodiacRadius + 1.38),
+        0.38,
+        Math.sin(midAngle) * (zodiacRadius + 1.38)
       );
-      glyphSprite.position.set(glyphX, 0.35, glyphZ);
-      glyphSprite.scale.set(2.0, 0.7, 1);
+      glyphSprite.scale.set(2.05, 0.72, 1);
       celestialGroup.add(glyphSprite);
+      if (glyphSprite.material.map) disposables.push(glyphSprite.material.map);
+      disposables.push(glyphSprite.material);
     }
 
-    // 7. Ascendant (Lagna) Horizon Ray
-    const ascRad = (ascendantDegree * Math.PI) / 180;
-    const lagnaPoints = [
+    // Rising Lagna (Ascendant) Horizon Ray (respects active Varga!)
+    const ascDeg = effectiveChartCoords.effAscDeg;
+    const ascRad = (ascDeg * Math.PI) / 180;
+    const lagnaGeo = new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(Math.cos(ascRad) * (zodiacRadius + 2.5), 0, Math.sin(ascRad) * (zodiacRadius + 2.5))
-    ];
-    const lagnaGeo = new THREE.BufferGeometry().setFromPoints(lagnaPoints);
+      new THREE.Vector3(Math.cos(ascRad) * (zodiacRadius + 2.55), 0, Math.sin(ascRad) * (zodiacRadius + 2.55))
+    ]);
     const lagnaMat = new THREE.LineBasicMaterial({ color: 0xf59e0b });
-    const lagnaLine = new THREE.Line(lagnaGeo, lagnaMat);
-    celestialGroup.add(lagnaLine);
+    celestialGroup.add(new THREE.Line(lagnaGeo, lagnaMat));
+    disposables.push(lagnaGeo, lagnaMat);
 
-    const lagnaSprite = createTextSprite('🚩 ଲଗ୍ନ (ASC)', `${formatNumber(ascendantDegree.toFixed(2))}°`, '#fbbf24');
+    const lagnaLabel = lang === 'or' ? '🚩 ଲଗ୍ନ (ASC)' : lang === 'hi' ? '🚩 लग्न (ASC)' : '🚩 Lagna (ASC)';
+    const lagnaSprite = createTextSprite(lagnaLabel, `${formatSignDMS(ascDeg, false, formatNumber)} (${vargaCode})`, '#fbbf24');
     lagnaSprite.position.set(
-      Math.cos(ascRad) * (zodiacRadius + 2.6),
-      0.5,
-      Math.sin(ascRad) * (zodiacRadius + 2.6)
+      Math.cos(ascRad) * (zodiacRadius + 2.7),
+      0.58,
+      Math.sin(ascRad) * (zodiacRadius + 2.7)
     );
-    lagnaSprite.scale.set(2.4, 0.8, 1);
+    lagnaSprite.scale.set(2.45, 0.82, 1);
     celestialGroup.add(lagnaSprite);
+    if (lagnaSprite.material.map) disposables.push(lagnaSprite.material.map);
+    disposables.push(lagnaSprite.material);
 
-    // 8. 9 Navagraha Spheres
+    // Pulsing 3D Selection Halo Torus
+    const selRingGeo = new THREE.TorusGeometry(1.5, 0.065, 16, 48);
+    const selRingMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92 });
+    const selRingMesh = new THREE.Mesh(selRingGeo, selRingMat);
+    selRingMesh.rotation.x = Math.PI / 2;
+    selRingMesh.visible = false;
+    celestialGroup.add(selRingMesh);
+    selectionRingRef.current = selRingMesh;
+    disposables.push(selRingGeo, selRingMat);
+
+    // Group dedicated to dynamic 3D Drishti beams
+    const drishtiGroup = new THREE.Group();
+    celestialGroup.add(drishtiGroup);
+    drishtiGroupRef.current = drishtiGroup;
+
+    // 9 Navagraha 3D Spheres
     const planetMeshes = new Map<PlanetName, THREE.Mesh>();
+    const planetOrbitMeta = new Map<PlanetName, { rad: number; radius: number; y: number }>();
 
     if (planetsRecord) {
       const signGroups: Record<number, PlanetName[]> = {};
-      Object.entries(planetsRecord).forEach(([pName, pPos]) => {
-        const sIdx = pPos.signIndex;
-        if (!signGroups[sIdx]) signGroups[sIdx] = [];
-        signGroups[sIdx].push(pName as PlanetName);
+      ALL_GRAHAS.forEach(pName => {
+        const eff = effectiveChartCoords.planetLongitudes.get(pName);
+        if (!eff) return;
+        if (!signGroups[eff.signIndex]) signGroups[eff.signIndex] = [];
+        signGroups[eff.signIndex].push(pName);
       });
 
-      Object.entries(planetsRecord).forEach(([pName, pPos]) => {
-        const spec = PLANET_SPECS[pName as PlanetName] || PLANET_SPECS.Surya;
-        const signGroup = signGroups[pPos.signIndex] || [];
-        const indexInSign = signGroup.indexOf(pName as PlanetName);
+      ALL_GRAHAS.forEach(pName => {
+        const pPos = planetsRecord[pName];
+        const eff = effectiveChartCoords.planetLongitudes.get(pName);
+        if (!pPos || !eff) return;
 
-        const orbitRadius = spec.baseRadius + (indexInSign * 0.7);
-        const rad = (pPos.longitude * Math.PI) / 180;
+        const spec = PLANET_SPECS[pName];
+        const signGroup = signGroups[eff.signIndex] || [];
+        const indexInSign = Math.max(0, signGroup.indexOf(pName));
+
+        const orbitRadius = spec.baseRadius + indexInSign * 0.56;
+        const rad = (eff.lon * Math.PI) / 180;
         const x = Math.cos(rad) * orbitRadius;
         const z = Math.sin(rad) * orbitRadius;
-        const y = 0.08 * Math.sin(rad * 3);
+        const y = Math.sin(rad * 2) * spec.inclination * 2.2;
 
-        const orbitRingGeo = new THREE.RingGeometry(orbitRadius - 0.03, orbitRadius + 0.03, 96);
+        planetOrbitMeta.set(pName, { rad, radius: orbitRadius, y });
+
+        // Orbital Track Ring
+        const orbitRingGeo = new THREE.RingGeometry(orbitRadius - 0.028, orbitRadius + 0.028, 96);
         const orbitRingMat = new THREE.MeshBasicMaterial({
           color: spec.color,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.16
+          opacity: 0.18
         });
         const orbitRing = new THREE.Mesh(orbitRingGeo, orbitRingMat);
         orbitRing.rotation.x = Math.PI / 2;
         celestialGroup.add(orbitRing);
+        disposables.push(orbitRingGeo, orbitRingMat);
 
-        const planetGeo = new THREE.SphereGeometry(spec.size, 32, 32);
-        const planetTex = createPlanetTexture(pName as PlanetName);
+        // Graha Sphere (Photorealistic NASA Planetary Surface + Immediate Procedural Fallback)
+        const planetGeo = new THREE.SphereGeometry(spec.size, 48, 36);
+        const planetTex = createPlanetTexture(pName);
         const planetMat = new THREE.MeshStandardMaterial({
           map: planetTex,
-          roughness: 0.4,
-          metalness: 0.3,
+          roughness: 0.34,
+          metalness: 0.22,
           emissive: spec.color,
-          emissiveIntensity: pName === 'Surya' ? 0.75 : 0.15
+          emissiveIntensity: pName === 'Surya' ? 0.68 : 0.14
         });
-
+        loadNasaTexture(spec.textureUrl, loaded => {
+          planetMat.map = loaded;
+          planetMat.needsUpdate = true;
+        });
         const mesh = new THREE.Mesh(planetGeo, planetMat);
         mesh.position.set(x, y, z);
-        mesh.userData = { planetName: pName, planetData: pPos };
+        mesh.userData = { planetName: pName, spinSpeed: spec.spinSpeed };
         celestialGroup.add(mesh);
-        planetMeshes.set(pName as PlanetName, mesh);
+        planetMeshes.set(pName, mesh);
+        disposables.push(planetGeo, planetTex, planetMat);
 
-        const rayPts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(x, y, z)];
-        const rayGeo = new THREE.BufferGeometry().setFromPoints(rayPts);
-        const rayMat = new THREE.LineBasicMaterial({ color: spec.color, transparent: true, opacity: 0.32 });
-        const rayLine = new THREE.Line(rayGeo, rayMat);
-        celestialGroup.add(rayLine);
+        // Surya / Chandra Corona Halo
+        if (pName === 'Surya' || pName === 'Chandra') {
+          const haloGeo = new THREE.SphereGeometry(spec.size * 1.28, 24, 24);
+          const haloMat = new THREE.MeshBasicMaterial({
+            color: spec.color,
+            transparent: true,
+            opacity: pName === 'Surya' ? 0.22 : 0.14,
+            side: THREE.BackSide
+          });
+          const halo = new THREE.Mesh(haloGeo, haloMat);
+          mesh.add(halo);
+          disposables.push(haloGeo, haloMat);
+        }
 
+        // Earth -> Graha Drishti Spokes
+        const rayGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(x, y, z)
+        ]);
+        const rayMat = new THREE.LineBasicMaterial({ color: spec.color, transparent: true, opacity: 0.3 });
+        celestialGroup.add(new THREE.Line(rayGeo, rayMat));
+        disposables.push(rayGeo, rayMat);
+
+        // Saturn Rings
         if (pName === 'Shani') {
-          const sRingGeo = new THREE.RingGeometry(spec.size * 1.4, spec.size * 2.4, 64);
+          const sRingGeo = new THREE.RingGeometry(spec.size * 1.38, spec.size * 2.38, 64);
           const sRingTex = createRingTexture();
           const sRingMat = new THREE.MeshBasicMaterial({
             map: sRingTex,
             side: THREE.DoubleSide,
             transparent: true,
-            opacity: 0.95
+            opacity: 0.94
           });
           const sRingMesh = new THREE.Mesh(sRingGeo, sRingMat);
           sRingMesh.rotation.x = (Math.PI / 180) * 65;
           mesh.add(sRingMesh);
+          disposables.push(sRingGeo, sRingTex, sRingMat);
         }
 
-        const retroStr = pPos.isRetrograde ? ' (Ⓡ)' : '';
-        const combustStr = pPos.isCombust ? ' (🔥)' : '';
-        const displayName = language === 'or' ? spec.or : (language === 'hi' ? spec.hi : pName);
+        // Billboard Text Sprite
+        const retroStr = pPos.isRetrograde ? ' Ⓡ' : '';
+        const combustStr = pPos.isCombust ? ' 🔥' : '';
+        const localizedGraha = getLocalizedPlanet(pName, lang);
+        const effDegInSign = ((eff.lon % 30) + 30) % 30;
+        const signMeta = ZODIAC_METADATA[eff.signIndex] || ZODIAC_METADATA[0];
+        const localizedSign = tRashi(signMeta.sign);
         const labelSprite = createTextSprite(
-          `${spec.symbol} ${displayName}${retroStr}${combustStr}`,
-          `${formatNumber(pPos.degreeInSign.toFixed(1))}° (${tRashi(pPos.sign)})`,
+          `${spec.symbol} ${localizedGraha}${retroStr}${combustStr}`,
+          `${formatNumber(effDegInSign.toFixed(1))}° • ${localizedSign}`,
           spec.glowColor
         );
-        labelSprite.position.set(x, y + spec.size + 0.85, z);
+        labelSprite.position.set(x, y + spec.size + 0.84, z);
         celestialGroup.add(labelSprite);
+        if (labelSprite.material.map) disposables.push(labelSprite.material.map);
+        disposables.push(labelSprite.material);
       });
     }
 
     planetMeshesRef.current = planetMeshes;
+    planetOrbitMetaRef.current = planetOrbitMeta;
 
-    // 9. Interactive Drag to Rotate & Touch Handling
-    const handleMouseDown = (e: MouseEvent) => {
+    // Unified Pointer Events for Seamless Desktop Mouse + Mobile Touch Orbit
+    const domElement = renderer.domElement;
+    const handlePointerDown = (e: PointerEvent) => {
       isDraggingRef.current = true;
-      previousMousePositionRef.current = { x: e.clientX, y: e.clientY };
+      dragDistanceRef.current = 0;
+      activePointerIdRef.current = e.pointerId;
+      previousPointerRef.current = { x: e.clientX, y: e.clientY };
+      if (domElement.setPointerCapture) {
+        try { domElement.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      }
     };
 
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!isDraggingRef.current || !celestialGroupRef.current) return;
-      const deltaX = e.clientX - previousMousePositionRef.current.x;
-      const deltaY = e.clientY - previousMousePositionRef.current.y;
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!isDraggingRef.current || activePointerIdRef.current !== e.pointerId || !celestialGroupRef.current) return;
+      const dx = e.clientX - previousPointerRef.current.x;
+      const dy = e.clientY - previousPointerRef.current.y;
+      dragDistanceRef.current += Math.hypot(dx, dy);
 
-      celestialGroupRef.current.rotation.y += deltaX * 0.007;
-      celestialGroupRef.current.rotation.x += deltaY * 0.004;
-      celestialGroupRef.current.rotation.x = Math.max(-0.6, Math.min(1.2, celestialGroupRef.current.rotation.x));
-
-      previousMousePositionRef.current = { x: e.clientX, y: e.clientY };
-    };
-
-    const handleMouseUp = () => {
-      isDraggingRef.current = false;
-    };
-
-    const handleWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      if (!cameraRef.current) return;
-      const zoomFactor = e.deltaY * 0.02;
-      const currentDist = cameraRef.current.position.length();
-      const newDist = Math.max(8, Math.min(45, currentDist + zoomFactor));
-      cameraRef.current.position.setLength(newDist);
+      celestialGroupRef.current.rotation.y += dx * 0.0072;
+      celestialGroupRef.current.rotation.x = Math.max(
+        -0.65,
+        Math.min(1.22, celestialGroupRef.current.rotation.x + dy * 0.0045)
+      );
+      rotVelocityRef.current = { x: dy * 0.0018, y: dx * 0.0028 };
+      previousPointerRef.current = { x: e.clientX, y: e.clientY };
     };
 
     const raycaster = new THREE.Raycaster();
-    const mouseVector = new THREE.Vector2();
+    const pointerVec = new THREE.Vector2();
 
-    const handleClick = (e: MouseEvent) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      mouseVector.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      mouseVector.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const handlePointerUp = (e: PointerEvent) => {
+      if (activePointerIdRef.current !== e.pointerId) return;
+      isDraggingRef.current = false;
+      activePointerIdRef.current = null;
 
-      raycaster.setFromCamera(mouseVector, camera);
-      const meshesArray = Array.from(planetMeshes.values());
-      const intersects = raycaster.intersectObjects(meshesArray, false);
-
-      if (intersects.length > 0) {
-        const hit = intersects[0].object as THREE.Mesh;
-        const pName = hit.userData.planetName as PlanetName;
-        if (pName) {
-          setSelectedPlanet(prev => prev === pName ? null : pName);
+      if (dragDistanceRef.current < 7) {
+        const rect = domElement.getBoundingClientRect();
+        pointerVec.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerVec.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerVec, camera);
+        const hits = raycaster.intersectObjects(Array.from(planetMeshes.values()), false);
+        if (hits.length > 0) {
+          const hitPlanet = hits[0].object.userData.planetName as PlanetName | undefined;
+          if (hitPlanet) {
+            setSelectedPlanet(prev => (prev === hitPlanet ? null : hitPlanet));
+          }
         }
       }
     };
 
-    const domElement = renderer.domElement;
-    domElement.addEventListener('mousedown', handleMouseDown);
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      adjustZoom(e.deltaY * 0.018);
+    };
+
+    domElement.addEventListener('pointerdown', handlePointerDown);
+    domElement.addEventListener('pointermove', handlePointerMove);
+    domElement.addEventListener('pointerup', handlePointerUp);
+    domElement.addEventListener('pointercancel', handlePointerUp);
     domElement.addEventListener('wheel', handleWheel, { passive: false });
-    domElement.addEventListener('click', handleClick);
 
-    // 10. Animation Loop
-    let animationId: number;
-    let clock = new THREE.Clock();
+    // Animation Loop (visibility-gated & throttled to ~35 FPS for smooth zero-lag scrolling)
+    let animationId = 0;
+    let isCanvasVisible = true;
+    let lastRenderMs = 0;
+    const MIN_FRAME_MS = 1000 / 35;
+    const clock = new THREE.Clock();
 
-    const animate = () => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        clock.getDelta();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        entries => {
+          const entry = entries[0];
+          isCanvasVisible = Boolean(entry?.isIntersecting);
+          if (isCanvasVisible) {
+            clock.getDelta();
+            const cw = container.clientWidth;
+            const ch = container.clientHeight;
+            if (cw > 20 && ch > 20) {
+              camera.aspect = cw / ch;
+              camera.updateProjectionMatrix();
+              renderer.setSize(cw, ch);
+            }
+            renderer.render(scene, camera);
+          }
+        },
+        { threshold: 0.01 }
+      );
+      observer.observe(container);
+    }
+
+    let resizeObs: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObs = new ResizeObserver(() => {
+        const cw = container.clientWidth;
+        const ch = container.clientHeight;
+        if (cw > 20 && ch > 20) {
+          camera.aspect = cw / ch;
+          camera.updateProjectionMatrix();
+          renderer.setSize(cw, ch);
+          renderer.render(scene, camera);
+        }
+      });
+      resizeObs.observe(container);
+    }
+
+    // Immediate first paint so mobile WebGL canvas never opens as blank black frame
+    renderer.render(scene, camera);
+
+    const animate = (nowMs = 0) => {
       animationId = requestAnimationFrame(animate);
-      const delta = clock.getDelta();
+      if (document.hidden || !isCanvasVisible) return;
+      if (nowMs > 0 && nowMs - lastRenderMs < MIN_FRAME_MS) return;
+      lastRenderMs = nowMs;
 
-      if (isRotatingRef.current && !isDraggingRef.current && celestialGroupRef.current) {
-        celestialGroupRef.current.rotation.y += delta * 0.08;
+      const delta = Math.min(clock.getDelta(), 0.06);
+      const elapsed = clock.elapsedTime;
+
+      if (celestialGroupRef.current) {
+        if (!isDraggingRef.current) {
+          if (Math.abs(rotVelocityRef.current.y) > 0.0001 || Math.abs(rotVelocityRef.current.x) > 0.0001) {
+            celestialGroupRef.current.rotation.y += rotVelocityRef.current.y;
+            celestialGroupRef.current.rotation.x = Math.max(
+              -0.65,
+              Math.min(1.22, celestialGroupRef.current.rotation.x + rotVelocityRef.current.x)
+            );
+            rotVelocityRef.current.x *= 0.92;
+            rotVelocityRef.current.y *= 0.92;
+          } else if (isRotatingRef.current) {
+            celestialGroupRef.current.rotation.y += delta * (compact ? 0.11 : 0.085);
+          }
+        }
       }
 
-      atmosphereMesh.rotation.y += delta * 0.2;
+      earthMesh.rotation.y += delta * 0.24;
+      atmosphereMesh.rotation.y += delta * 0.18;
+      yantraMesh.rotation.z -= delta * 0.06;
+
+      planetMeshes.forEach(mesh => {
+        const s = Number(mesh.userData.spinSpeed || 0.3);
+        mesh.rotation.y += delta * s;
+      });
+
+      if (selectionRingRef.current && selectionRingRef.current.visible) {
+        selectionRingRef.current.rotation.z += delta * 1.4;
+        const pulse = 1 + 0.12 * Math.sin(elapsed * 4.5);
+        const scaled = baseRingScaleRef.current * pulse;
+        selectionRingRef.current.scale.set(scaled, scaled, 1);
+      }
 
       renderer.render(scene, camera);
     };
 
-    animate();
+    animate(0);
 
     const handleResize = () => {
       if (!container || !renderer || !camera) return;
-      const w = container.clientWidth;
-      const h = Math.max(container.clientHeight || 580, 580);
+      const w = container.clientWidth || 800;
+      const h = Math.max(container.clientHeight || minH, minH);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
-
     window.addEventListener('resize', handleResize);
 
     return () => {
       cancelAnimationFrame(animationId);
+      observer?.disconnect();
+      resizeObs?.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', handleResize);
-      domElement.removeEventListener('mousedown', handleMouseDown);
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      domElement.removeEventListener('pointerdown', handlePointerDown);
+      domElement.removeEventListener('pointermove', handlePointerMove);
+      domElement.removeEventListener('pointerup', handlePointerUp);
+      domElement.removeEventListener('pointercancel', handlePointerUp);
       domElement.removeEventListener('wheel', handleWheel);
-      domElement.removeEventListener('click', handleClick);
+      if (drishtiGroupRef.current) {
+        while (drishtiGroupRef.current.children.length > 0) {
+          const child = drishtiGroupRef.current.children[0] as THREE.Mesh;
+          drishtiGroupRef.current.remove(child);
+          if (child.geometry) child.geometry.dispose();
+          if (child.material && !Array.isArray(child.material)) child.material.dispose();
+        }
+      }
       renderer.dispose();
-      starGeo.dispose();
-      starMat.dispose();
-      earthGeo.dispose();
-      earthMat.dispose();
+      disposables.forEach(d => d.dispose());
+      drishtiGroupRef.current = null;
+      selectionRingRef.current = null;
     };
-  }, [planetsRecord, ascendantDegree, language]);
+  }, [astroSceneKey]);
+
+  // Dynamic 3D Parashari Drishti Beams + Pulsing Halo when user selects a Graha
+  useEffect(() => {
+    const drishtiGroup = drishtiGroupRef.current;
+    const selRing = selectionRingRef.current;
+    if (!drishtiGroup || !selRing) return;
+
+    // Clear prior drishti geometries/materials safely
+    while (drishtiGroup.children.length > 0) {
+      const child = drishtiGroup.children[0] as THREE.Mesh;
+      drishtiGroup.remove(child);
+      if (child.geometry) child.geometry.dispose();
+      if (child.material && !Array.isArray(child.material)) child.material.dispose();
+    }
+
+    if (!selectedPlanet) {
+      selRing.visible = false;
+      return;
+    }
+
+    const mesh = planetMeshesRef.current.get(selectedPlanet);
+    const eff = effectiveChartCoords.planetLongitudes.get(selectedPlanet);
+    if (!mesh || !eff) {
+      selRing.visible = false;
+      return;
+    }
+
+    const spec = PLANET_SPECS[selectedPlanet];
+    selRing.visible = true;
+    selRing.position.copy(mesh.position);
+    const ringScale = spec.size * 1.15;
+    baseRingScaleRef.current = ringScale;
+    selRing.scale.set(ringScale, ringScale, 1);
+
+    // Draw glowing Parashari 3D Bezier arcs to every house/sign aspected by this Graha
+    const origin = mesh.position.clone();
+    const aspectOffsets = getDrishtiHouses(selectedPlanet);
+    aspectOffsets.forEach((aspectStep, idx) => {
+      const targetSignIdx = (eff.signIndex + aspectStep - 1) % 12;
+      const targetRad = ((targetSignIdx * 30 + 15) * Math.PI) / 180;
+      const target = new THREE.Vector3(
+        Math.cos(targetRad) * 12.15,
+        0.15,
+        Math.sin(targetRad) * 12.15
+      );
+      const mid = origin.clone().add(target).multiplyScalar(0.5);
+      mid.y += 2.6 + idx * 0.55;
+
+      const curve = new THREE.QuadraticBezierCurve3(origin, mid, target);
+      const tubeGeo = new THREE.TubeGeometry(curve, 32, 0.045, 8, false);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: aspectStep === 7 ? 0xfbbf24 : spec.color,
+        transparent: true,
+        opacity: 0.78
+      });
+      drishtiGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+      const nodeGeo = new THREE.SphereGeometry(0.24, 16, 16);
+      const nodeMat = new THREE.MeshBasicMaterial({ color: aspectStep === 7 ? 0xfde047 : spec.color });
+      const nodeMesh = new THREE.Mesh(nodeGeo, nodeMat);
+      nodeMesh.position.copy(target);
+      drishtiGroup.add(nodeMesh);
+    });
+  }, [selectedPlanet, effectiveChartCoords]);
 
   const selectedData = selectedPlanet && planetsRecord ? planetsRecord[selectedPlanet] : null;
   const selectedSpec = selectedPlanet ? PLANET_SPECS[selectedPlanet] : null;
+  const selectedEff = selectedPlanet ? effectiveChartCoords.planetLongitudes.get(selectedPlanet) : null;
+  const selectedVargaSign = selectedEff ? (ZODIAC_METADATA[selectedEff.signIndex]?.sign ?? selectedData?.sign) : selectedData?.sign;
+  const selectedVargaDignity = selectedData && selectedEff
+    ? evaluatePlanetSignDignity(
+        selectedData.planet,
+        selectedEff.signIndex,
+        vargaCode === 'D1' ? selectedData.degreeInSign : undefined
+      )
+    : selectedData?.dignity;
+
+  const lbl = {
+    title: lang === 'or' ? '୩D ବୈଦିକ ଭାଚକ୍ର ଓ ନବଗ୍ରହ ମଣ୍ଡଳ' : lang === 'hi' ? '3D वैदिक भचक्र एवं नवग्रह मंडल' : '3D Vedic Bhachakra & Navagraha',
+    orbit: lang === 'or' ? '୩D କକ୍ଷପଥ' : lang === 'hi' ? '3D कक्षा' : '3D Orbit',
+    topdown: lang === 'or' ? 'ଶୀର୍ଷ ଦୃଶ୍ୟ' : lang === 'hi' ? 'शीर्ष दृश्य' : 'Top-Down',
+    lagnaView: lang === 'or' ? 'ଲଗ୍ନ ଦୃଶ୍ୟ' : lang === 'hi' ? 'लग्न दृश्य' : 'Lagna View',
+    full3D: lang === 'or' ? 'ପୂର୍ଣ୍ଣ ୩D ଦର୍ଶନ' : lang === 'hi' ? 'पूर्ण 3D दर्शन' : 'Full 3D Stage',
+    hint: lang === 'or'
+      ? 'ମହାକାଶ ଘୂରାନ୍ତୁ କିମ୍ବା ଦୃଷ୍ଟି ଦେଖିବାକୁ ଗ୍ରହ ଚୟନ କରନ୍ତୁ'
+      : lang === 'hi'
+      ? 'खगोल घुमाएं अथवा दृष्टि देखने के लिए ग्रह चुनें'
+      : 'Drag to orbit or select a Graha to inspect 3D Drishti',
+    retro: lang === 'or' ? 'Ⓡ ବକ୍ରୀ' : lang === 'hi' ? 'Ⓡ वक्री' : 'Ⓡ Vakri',
+    combust: lang === 'or' ? 'ଅସ୍ତ' : lang === 'hi' ? 'अस्त' : 'Asta',
+    footerLeft: lang === 'or' ? 'ଡ୍ରାଗ୍ କରି ଘୂରାନ୍ତୁ • ସ୍କ୍ରୋଲ୍ କରି ଜୁମ୍ କରନ୍ତୁ' : lang === 'hi' ? 'ड्रैग कर घुमाएं • स्क्रॉल से ज़ूम करें' : 'Drag to Orbit • Scroll / Pinch to Zoom',
+    footerRight: lang === 'or' ? 'କ୍ରାନ୍ତି ବୃତ୍ତ: ୨୩°୨୬\' • ଲାହିରୀ ଅୟନାଂଶ' : lang === 'hi' ? 'क्रांतिवृत्त: २३°२६\' • लाहिरी अयनांश' : 'Ecliptic: 23°26\' • Lahiri Ayanamsha'
+  };
 
   return (
-    <div className="relative w-full h-[580px] sm:h-[620px] bg-gradient-to-b from-[#060913] via-[#090d1c] to-[#04060c] border-2 border-cosmic-gold/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col justify-between select-none">
-      {/* 3D WebGL Canvas Mount */}
-      <div ref={mountRef} className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing" />
+    <div
+      className={`relative w-full ${
+        compact ? 'h-[350px] sm:h-[395px]' : 'h-[560px] sm:h-[620px]'
+      } bg-gradient-to-b from-[#060913] via-[#090d1c] to-[#04060c] border-2 border-cosmic-gold/45 rounded-3xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.65)] flex flex-col justify-between select-none`}
+    >
+      {/* WebGL Canvas Mount with pointer touch-none so mobile orbit works cleanly */}
+      <div ref={mountRef} className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing touch-none" />
 
-      {/* Top Floating Glass HUD Bar: Uncrowded & Spacious */}
-      <div className="relative z-10 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
-        {/* Title & Varga Badge */}
-        <div className="flex items-center gap-2 bg-cosmic-950/90 backdrop-blur-md border border-cosmic-gold/40 px-3.5 py-1.5 rounded-2xl shadow-xl pointer-events-auto">
-          <Sparkles className="w-4 h-4 text-cosmic-saffron animate-spin-slow" />
-          <span className="text-xs font-bold text-slate-100 font-serif tracking-wide">
-            {language === 'or' ? '୩D ଭାଚକ୍ର ଗୋଳକ' : language === 'hi' ? '3D खगोल चक्र' : '3D Celestial Orbit'}
+      {/* Top Floating HUD Bar (solid opaque surface — zero backdrop-blur lag over WebGL) */}
+      <div className="relative z-10 p-2.5 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div className="flex items-center gap-2 bg-[#070b18]/95 border border-cosmic-gold/40 px-3 py-1.5 rounded-2xl shadow-xl pointer-events-auto">
+          <Sparkles className="w-4 h-4 text-cosmic-saffron shrink-0" />
+          <span className="text-[11px] sm:text-xs font-bold text-slate-100 font-serif tracking-wide">
+            {lbl.title}
           </span>
           <span className="text-[10px] font-bold text-cosmic-gold bg-cosmic-gold/15 px-2 py-0.5 rounded-full border border-cosmic-gold/30">
             {vargaCode}
           </span>
         </div>
 
-        {/* Center: 9 Navagraha Quick Access Bar */}
-        <div className="hidden md:flex items-center gap-1 bg-cosmic-950/90 backdrop-blur-md border border-slate-800 p-1 rounded-2xl shadow-xl pointer-events-auto">
-          {(['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'] as PlanetName[]).map(p => {
+        {/* Navagraha Drishti Selector Pill Bar (works cleanly on mobile & desktop) */}
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full bg-[#070b18]/95 border border-slate-800 p-1 rounded-2xl shadow-xl pointer-events-auto">
+          {ALL_GRAHAS.map(p => {
             const spec = PLANET_SPECS[p];
             const isSel = selectedPlanet === p;
+            const gName = getLocalizedPlanet(p, lang);
+            const gShort = getPlanetShortCode(p, lang);
             return (
               <button
                 key={p}
-                onClick={() => setSelectedPlanet(prev => prev === p ? null : p)}
-                className={`px-2 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                type="button"
+                onClick={() => setSelectedPlanet(prev => (prev === p ? null : p))}
+                className={`px-2 py-1 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1 shrink-0 ${
                   isSel
                     ? 'bg-cosmic-gold text-cosmic-950 shadow-md ring-1 ring-yellow-300'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
+                    : 'text-slate-300 hover:text-slate-100 hover:bg-slate-800/70'
                 }`}
-                title={`${spec.symbol} ${language === 'or' ? spec.or : (language === 'hi' ? spec.hi : p)}`}
+                title={gName}
               >
                 <span>{spec.symbol}</span>
-                <span className="text-[10px]">{language === 'or' ? spec.or.substring(0, 2) : (language === 'hi' ? spec.hi.substring(0, 2) : p.substring(0, 2))}</span>
+                <span className="text-[10px]">{gShort}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Right: Camera Presets & Controls */}
-        <div className="flex items-center gap-1 bg-cosmic-950/90 backdrop-blur-md border border-slate-800 p-1 rounded-2xl shadow-xl pointer-events-auto">
+        {/* Camera Presets & Zoom Controls */}
+        <div className="flex flex-wrap items-center gap-1 bg-[#070b18]/95 border border-slate-800 p-1 rounded-2xl shadow-xl pointer-events-auto">
           <button
+            type="button"
             onClick={() => switchCameraView('perspective')}
-            className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-all ${
+            className={`px-2 py-1 text-[11px] rounded-xl font-bold transition-all cursor-pointer ${
               cameraView === 'perspective' ? 'bg-cosmic-gold text-cosmic-950 shadow-md' : 'text-slate-400 hover:text-slate-200'
             }`}
-            title="3D Angled Perspective View"
           >
-            3D Orbit
+            {lbl.orbit}
           </button>
           <button
+            type="button"
             onClick={() => switchCameraView('topdown')}
-            className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-all ${
+            className={`px-2 py-1 text-[11px] rounded-xl font-bold transition-all cursor-pointer ${
               cameraView === 'topdown' ? 'bg-cosmic-gold text-cosmic-950 shadow-md' : 'text-slate-400 hover:text-slate-200'
             }`}
-            title="Top-down 2D/3D Projection"
           >
-            Top-Down
+            {lbl.topdown}
           </button>
           <button
+            type="button"
             onClick={() => switchCameraView('lagna')}
-            className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-all ${
+            className={`px-2 py-1 text-[11px] rounded-xl font-bold transition-all cursor-pointer ${
               cameraView === 'lagna' ? 'bg-cosmic-gold text-cosmic-950 shadow-md' : 'text-slate-400 hover:text-slate-200'
             }`}
-            title="Face the Rising Ascendant Sign"
           >
-            Lagna View
+            {lbl.lagnaView}
           </button>
 
           <div className="w-[1px] h-4 bg-slate-800 mx-0.5" />
 
           <button
+            type="button"
+            onClick={() => adjustZoom(-2.5)}
+            className="p-1.5 text-slate-400 hover:text-cosmic-gold transition-all cursor-pointer"
+            aria-label="Zoom in"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => adjustZoom(2.5)}
+            className="p-1.5 text-slate-400 hover:text-cosmic-gold transition-all cursor-pointer"
+            aria-label="Zoom out"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => setIsRotating(!isRotating)}
             className={`p-1.5 rounded-xl transition-all cursor-pointer ${
               isRotating ? 'bg-cosmic-saffron text-white' : 'text-slate-400 hover:text-slate-200'
             }`}
-            title={isRotating ? 'Pause Orbit' : 'Play Orbit'}
+            aria-label="Toggle auto-orbit"
           >
             {isRotating ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
           </button>
 
           <button
+            type="button"
             onClick={() => switchCameraView('perspective')}
             className="p-1.5 text-slate-400 hover:text-cosmic-gold transition-all cursor-pointer"
-            title="Reset Camera Orientation"
+            aria-label="Reset camera"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
+
+          {onOpenFull3D && (
+            <button
+              type="button"
+              onClick={onOpenFull3D}
+              className="ml-0.5 px-2.5 py-1 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/40 text-indigo-200 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+            >
+              <Maximize2 className="w-3 h-3" />
+              <span className="hidden sm:inline">{lbl.full3D}</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Center Guidance Hint (Only when no planet is selected) */}
+      {/* Guidance Pill when no planet is selected — centered safely above bottom footer with zero text overlap */}
       {!selectedPlanet && (
-        <div className="pointer-events-none self-center bg-cosmic-950/70 backdrop-blur-md border border-slate-800/80 px-4 py-1.5 rounded-full text-xs text-slate-300 shadow-lg flex items-center gap-2 animate-pulse">
-          <Compass className="w-3.5 h-3.5 text-cosmic-gold" />
-          <span>{language === 'or' ? 'ମହାକାଶ ଘୂରାନ୍ତୁ କିମ୍ବା ଯେକୌଣସି ଗ୍ରହ ଉପରେ କ୍ଲିକ୍ କରନ୍ତୁ' : language === 'hi' ? 'खगोल घुमाएं अथवा किसी भी ग्रह पर क्लिक करें' : 'Drag to rotate orbit or tap any Graha to view astrometry'}</span>
+        <div className="pointer-events-none absolute bottom-10 left-1/2 -translate-x-1/2 z-10 max-w-[92%] bg-[#070b18]/92 border border-cosmic-gold/30 px-3 py-1 rounded-full text-[10.5px] sm:text-[11px] text-slate-200 shadow-lg flex items-center gap-1.5 text-center">
+          <Compass className="w-3.5 h-3.5 text-cosmic-gold shrink-0" />
+          <span className="truncate">{lbl.hint}</span>
         </div>
       )}
 
-      {/* Bottom Floating Telemetry Card for Selected Planet (Cleanly docked with Close Button) */}
-      {selectedData && selectedSpec && (
-        <div className="relative z-20 m-3 sm:m-4 p-4 bg-cosmic-950/95 backdrop-blur-2xl border-2 border-cosmic-gold/50 rounded-2xl shadow-[0_10px_35px_rgba(0,0,0,0.85)] flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pointer-events-auto transition-all animate-in fade-in slide-in-from-bottom-3 duration-200">
+      {/* Selected Planet 3D Telemetry + Drishti Summary Card */}
+      {selectedData && selectedSpec && selectedEff && selectedVargaSign && selectedVargaDignity && (
+        <div className="relative z-20 m-2.5 sm:m-4 p-3.5 sm:p-4 bg-[#070b18]/96 border-2 border-cosmic-gold/50 rounded-2xl shadow-[0_10px_35px_rgba(0,0,0,0.85)] flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pointer-events-auto">
           <div className="flex items-center gap-3">
             <div
-              className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-lg border border-white/20 shrink-0"
+              className="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shadow-lg border border-white/20 shrink-0"
               style={{ backgroundColor: selectedSpec.glowColor + '33', color: selectedSpec.glowColor }}
             >
               {selectedSpec.symbol}
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h4 className="text-base font-bold text-slate-100 font-serif">
-                  {language === 'or' ? selectedSpec.or : (language === 'hi' ? selectedSpec.hi : selectedPlanet)}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h4 className="text-sm sm:text-base font-bold text-slate-100 font-serif">
+                  {getLocalizedPlanet(selectedData.planet, lang)}
                 </h4>
-                <span className="text-xs text-cosmic-gold font-bold">
-                  ({selectedPlanet})
-                </span>
                 {selectedData.isRetrograde && (
                   <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-full">
-                    Ⓡ Vakri
+                    {lbl.retro}
                   </span>
                 )}
                 {selectedData.isCombust && (
                   <span className="px-2 py-0.5 text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/40 rounded-full flex items-center gap-1">
-                    <Flame className="w-3 h-3 text-red-400" /> Asta
+                    <Flame className="w-3 h-3 text-red-400" /> {lbl.combust}
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                {t('house_col')}: <strong className="text-slate-200">H{formatNumber(selectedData.house)}</strong> • {tRashi(selectedData.sign)} ({formatNumber(selectedData.deg)}° {formatNumber(selectedData.min)}' {formatNumber(selectedData.sec)}")
+                {t('house_col')}: <strong className="text-slate-200">{formatNumber(selectedEff.houseNumber)}</strong> • {tRashi(selectedVargaSign)} ({formatSignDMS(selectedEff.lon, true, formatNumber)})
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <div className="bg-cosmic-900/90 border border-slate-800 px-3 py-1.5 rounded-xl">
+            <div className="bg-cosmic-900/90 border border-slate-800 px-2.5 py-1.5 rounded-xl">
               <span className="text-slate-400 text-[10px] uppercase block">{t('nakshatra_col')}</span>
-              <span className="font-bold text-cosmic-gold">{selectedData.nakshatra} (P{formatNumber(selectedData.pada)})</span>
+              <span className="font-bold text-cosmic-gold">{tNakshatra(selectedData.nakshatra)} ({t('pada_label')} {formatNumber(selectedData.pada)})</span>
             </div>
 
-            <div className="bg-cosmic-900/90 border border-slate-800 px-3 py-1.5 rounded-xl">
+            <div className="bg-cosmic-900/90 border border-slate-800 px-2.5 py-1.5 rounded-xl">
               <span className="text-slate-400 text-[10px] uppercase block">{t('dignity_col')}</span>
               <span className={`font-bold ${
-                selectedData.dignity === 'Exalted' ? 'text-emerald-400' :
-                selectedData.dignity === 'Moolatrikona' || selectedData.dignity === 'Own' ? 'text-blue-400' :
-                selectedData.dignity === 'Debilitated' ? 'text-red-400' : 'text-slate-300'
+                selectedVargaDignity === 'Exalted' ? 'text-emerald-400' :
+                selectedVargaDignity === 'Moolatrikona' || selectedVargaDignity === 'Own' ? 'text-blue-400' :
+                selectedVargaDignity === 'Debilitated' ? 'text-red-400' : 'text-slate-300'
               }`}>
-                {selectedData.dignity}
+                {DIGNITY_NAMES_TRILINGUAL[selectedVargaDignity]?.[lang] ?? selectedVargaDignity}
               </span>
             </div>
 
-            <div className="bg-cosmic-900/90 border border-slate-800 px-3 py-1.5 rounded-xl">
-              <span className="text-slate-400 text-[10px] uppercase block">Navamsha (D9)</span>
-              <span className="font-bold text-indigo-300">{tRashi(selectedData.navamshaSign)}</span>
+            <div className="bg-cosmic-900/90 border border-amber-500/30 px-2.5 py-1.5 rounded-xl">
+              <span className="text-amber-300/80 text-[10px] uppercase flex items-center gap-1">
+                <Eye className="w-3 h-3" /> {lang === 'or' ? 'ଦୃଷ୍ଟି' : lang === 'hi' ? 'दृष्टि' : 'Drishti'}
+              </span>
+              <span className="font-bold text-amber-200">
+                {getDrishtiHouses(selectedData.planet).map(h => formatNumber(((selectedEff.houseNumber - 1 + h - 1) % 12) + 1)).join(', ')}
+              </span>
             </div>
 
-            {/* Explicit Close Button */}
             <button
+              type="button"
               onClick={() => setSelectedPlanet(null)}
-              className="p-2 ml-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white transition-all cursor-pointer border border-slate-700 shadow-md"
-              title="Close Telemetry Card"
+              className="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white transition-all cursor-pointer border border-slate-700 shadow-md"
+              aria-label="Close telemetry"
             >
               <X className="w-4 h-4" />
             </button>
@@ -798,14 +1409,14 @@ export const Kundali3DView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Bottom Sub-Bar Telemetry & Footer Instructions */}
-      <div className="relative z-10 px-4 pb-2.5 text-[10px] text-slate-400 flex items-center justify-between pointer-events-none">
-        <span className="flex items-center gap-1.5">
-          <Compass className="w-3.5 h-3.5 text-cosmic-gold" />
-          <span>🖱️ Click & Drag to Orbit • Scroll / Pinch to Zoom</span>
+      {/* Localized Bottom Telemetry Footer */}
+      <div className="relative z-10 px-3 sm:px-4 pb-2 text-[10px] text-slate-400 flex items-center justify-between gap-2 pointer-events-none">
+        <span className="hidden sm:flex items-center gap-1.5">
+          <Compass className="w-3.5 h-3.5 text-cosmic-gold shrink-0" />
+          <span>{lbl.footerLeft}</span>
         </span>
-        <span className="text-cosmic-gold font-mono">
-          Ecliptic Obliquity: 23°26' • Sidereal Lahiri Ayanamsha
+        <span className="text-cosmic-gold font-mono mx-auto sm:mx-0">
+          {lbl.footerRight}
         </span>
       </div>
     </div>

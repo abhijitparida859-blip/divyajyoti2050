@@ -1,14 +1,20 @@
-// DivyaJyoti Kalia Panjika 2050 Service Worker
-const CACHE_NAME = 'kalia-panjika-v2050-1';
+// DivyaJyoti Vedic Panchang & Kundali (1900–2150) Service Worker — Network First
+const CACHE_NAME = 'divyajyoti-vedic-v2150-v1';
+
 self.addEventListener('install', (e) => {
   self.skipWaiting();
 });
+
 self.addEventListener('activate', (e) => {
-  e.waitUntil(clients.claim());
+  e.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.map((k) => caches.delete(k)))
+    ).then(() => clients.claim())
+  );
 });
+
 self.addEventListener('fetch', (e) => {
-  // Cache-first or network-first strategy
   e.respondWith(
-    caches.match(e.request).then((res) => res || fetch(e.request).catch(() => caches.match('/')))
+    fetch(e.request).catch(() => caches.match(e.request))
   );
 });

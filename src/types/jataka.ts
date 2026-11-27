@@ -38,6 +38,9 @@ export interface DashaPeriod {
   planet: PlanetName;
   startDate: string;
   endDate: string;
+  startMs?: number;
+  endMs?: number;
+  isPreBirth?: boolean;
   durationYears: number;
   level: 'Mahadasha' | 'Antardasha' | 'Pratyantardasha' | 'Sookshmasha' | 'Pranadasha';
   subDashas?: DashaPeriod[];
@@ -178,6 +181,7 @@ export interface SadeSatiInfo {
   isActive: boolean;
   phase: 'Not Active' | 'Rising (12th)' | 'Peak (Janma)' | 'Setting (2nd)';
   phaseOr: string;
+  phaseLocalized?: { en: string; hi: string; or: string };
   saturnCurrentSign: ZodiacSign;
   saturnDegree: number;
   moonSign: ZodiacSign;
@@ -195,8 +199,11 @@ export interface GemstoneRecommendation {
   metal: { en: string; hi: string; or: string };
   finger: { en: string; hi: string; or: string };
   mantra: string;
+  mantraLocalized?: { en: string; hi: string; or: string };
   dayToWear: { en: string; hi: string; or: string };
   benefits: { en: string; hi: string; or: string };
+  wearingMode?: 'ring' | 'trial_or_mantra';
+  safetyNote?: { en: string; hi: string; or: string };
 }
 
 export interface RudrakshaRecommendation {
@@ -206,6 +213,7 @@ export interface RudrakshaRecommendation {
   rulingPlanet: PlanetName;
   benefits: { en: string; hi: string; or: string };
   mantra: string;
+  mantraLocalized?: { en: string; hi: string; or: string };
 }
 
 export interface VedicRemediesData {
@@ -213,8 +221,11 @@ export interface VedicRemediesData {
   rudrakshas: RudrakshaRecommendation[];
   jagannathRemedy: {
     besha: string;
+    beshaLocalized?: { en: string; hi: string; or: string };
     stotra: string;
+    stotraLocalized?: { en: string; hi: string; or: string };
     prasad: string;
+    prasadLocalized?: { en: string; hi: string; or: string };
     guidance: { en: string; hi: string; or: string };
   };
   daanaRemedies: {
@@ -251,6 +262,7 @@ export interface AvakhadaData {
   nadi: { en: string; hi: string; or: string; dosha: string; ayurvedicGuidance: { en: string; hi: string; or: string } };
   tatwa: { en: string; hi: string; or: string };
   namaAksharas: string[];
+  namaAksharasLocalized?: { en: string[]; hi: string[]; or: string[] };
   pada: number;
 }
 
@@ -262,6 +274,11 @@ export interface GhatakaData {
   ghatakaNakshatra: string;
   ghatakaLagna: ZodiacSign;
   ghatakaPrahar: string;
+  ghatakaMasaLocalized?: { en: string; hi: string; or: string };
+  ghatakaTithiLocalized?: { en: string; hi: string; or: string };
+  ghatakaVaraLocalized?: { en: string; hi: string; or: string };
+  ghatakaNakshatraLocalized?: { en: string; hi: string; or: string };
+  ghatakaPraharLocalized?: { en: string; hi: string; or: string };
   cautionGuidance: { en: string; hi: string; or: string };
 }
 
@@ -319,6 +336,7 @@ export interface DailyPersonalGuideData {
   dateStr: string;
   transitMoonSign: ZodiacSign;
   transitMoonNakshatra: string;
+  transitMoonNakshatraLocalized?: { en: string; hi: string; or: string };
   tarabala: {
     taraType: string;
     taraName: { en: string; hi: string; or: string };
@@ -335,6 +353,7 @@ export interface DailyPersonalGuideData {
     number: number;
     direction: { en: string; hi: string; or: string };
     mantra: string;
+    mantraLocalized?: { en: string; hi: string; or: string };
   };
 }
 
@@ -394,6 +413,7 @@ export interface NakshatraSacredData {
   pada: number;
   sacredTree: {
     odiaName: string;
+    localizedName?: { en: string; hi: string; or: string };
     botanicalName: string;
     englishName: string;
     spiritualSignificance: { en: string; hi: string; or: string };
@@ -401,6 +421,7 @@ export interface NakshatraSacredData {
   deity: {
     name: { en: string; hi: string; or: string };
     mantra: string;
+    mantraLocalized?: { en: string; hi: string; or: string };
     blessing: { en: string; hi: string; or: string };
   };
   symbol: { en: string; hi: string; or: string };
@@ -423,6 +444,7 @@ export interface DomainPredictionItem {
 export interface ComprehensiveLifeDomainsData {
   domains: DomainPredictionItem[];
   primeFocusDomain: string;
+  primeFocusDomainLocalized?: { en: string; hi: string; or: string };
 }
 
 
@@ -478,11 +500,13 @@ export interface SpecialLagnasData {
 
 export interface BirthChartData {
   nativeName: string;
+  photoDataUrl?: string;
   gender: string;
   dateTime: string;
   birthPlace: string;
   latitude: number;
   longitude: number;
+  timezone?: number;
   ayanamsa: number;
   ascendantDegree: number;
   ascendantSign: ZodiacSign;

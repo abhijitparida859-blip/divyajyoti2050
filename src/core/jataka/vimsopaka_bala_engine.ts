@@ -1,5 +1,5 @@
-import { PlanetName, PlanetPosition, VargaType, VargaInfo, VimsopakaBalaData, PlanetVimsopaka } from '../../types/jataka';
-import { RASHI_LORDS } from './kundali_engine';
+import { PlanetName, PlanetPosition, VargaType, VargaInfo, VimsopakaBalaData, PlanetVimsopaka, ShadbalaSummary } from '../../types/jataka';
+import { evaluatePlanetSignDignity } from './jataka_localization';
 
 const VARGA_WEIGHTS: Record<VargaType, number> = {
   D1: 3.5,
@@ -20,6 +20,17 @@ const VARGA_WEIGHTS: Record<VargaType, number> = {
   D60: 4.0
 };
 
+// Parashari Vimsopaka ratio per Varga dignity (20/20 = 1.0, 18 = 0.9, 15 = 0.75, 10 = 0.5, 5 = 0.25, 2 = 0.1)
+const DIGNITY_TO_VIM_RATIO: Record<PlanetPosition['dignity'], number> = {
+  Exalted: 1.0,
+  Moolatrikona: 1.0,
+  Own: 1.0,
+  Friendly: 0.75,
+  Neutral: 0.5,
+  Enemy: 0.25,
+  Debilitated: 0.1
+};
+
 // Planetary Exaltation Degrees
 const EXALTATION_DEGREES: Record<PlanetName, number> = {
   Surya: 10,       // Mesha 10°
@@ -35,7 +46,8 @@ const EXALTATION_DEGREES: Record<PlanetName, number> = {
 
 export function calculateVimsopakaBala(
   typedPlanets: Record<PlanetName, PlanetPosition>,
-  vargas: Record<VargaType, VargaInfo>
+  vargas: Record<VargaType, VargaInfo>,
+  shadbala?: ShadbalaSummary
 ): VimsopakaBalaData {
   const planets: Record<PlanetName, PlanetVimsopaka> = {} as Record<PlanetName, PlanetVimsopaka>;
 
@@ -48,42 +60,33 @@ export function calculateVimsopakaBala(
   let highestIshtaScore = -1;
   let highestIshtaPlanet: PlanetName = 'Guru';
 
+  const sunLon = typedPlanets.Surya?.longitude ?? 0;
+
   planetList.forEach((pName) => {
     const p = typedPlanets[pName];
     let weightedPoints = 0;
 
-    // Calculate score across all 16 Shodashavargas
+    // Evaluate each planet's actual dignity INSIDE each of the 16 Vargas (D1..D60)
     (Object.keys(vargas) as VargaType[]).forEach((vType) => {
       const vInfo = vargas[vType];
       const weight = VARGA_WEIGHTS[vType] || 0.5;
 
-      // Find which house the planet is in for this varga
-      let planetSign = p.sign;
+      let vargaSignIdx = p.signIndex;
       if (vInfo && vInfo.houses) {
         for (const h of vInfo.houses) {
           if (h.planets.includes(pName)) {
-            planetSign = h.sign;
+            vargaSignIdx = h.signIndex;
             break;
           }
         }
       }
 
-      const signLord = RASHI_LORDS[planetSign];
-
-      // Dignity ratio (0 to 1.0)
-      let dignityRatio = 0.5; // neutral
-      if (signLord === pName) {
-        dignityRatio = 1.0; // own sign
-      } else if (p.dignity === 'Exalted') {
-        dignityRatio = 1.0;
-      } else if (p.dignity === 'Friendly') {
-        dignityRatio = 0.75;
-      } else if (p.dignity === 'Enemy') {
-        dignityRatio = 0.35;
-      } else if (p.dignity === 'Debilitated') {
-        dignityRatio = 0.25;
-      }
-
+      const vargaDignity = evaluatePlanetSignDignity(
+        pName,
+        vargaSignIdx,
+        vType === 'D1' ? p.degreeInSign : undefined
+      );
+      const dignityRatio = DIGNITY_TO_VIM_RATIO[vargaDignity] ?? 0.5;
       weightedPoints += weight * dignityRatio;
     });
 
@@ -112,15 +115,18 @@ export function calculateVimsopakaBala(
     const effectiveDist = distFromDebil > 180 ? 360 - distFromDebil : distFromDebil;
     const uchchaBala = (effectiveDist / 180) * 60; // 0 to 60
 
-    // 2. Chesta / Motional Bala approximation
-    let chestaBala = 30; // average
-    if (p.isRetrograde) chestaBala = 55;
-    else if (p.dignity === 'Exalted' || p.dignity === 'Own') chestaBala = 45;
-    else chestaBala = 25;
+    // 2. Real Chesta Bala from Shadbala (or solar elongation fallback for Rahu/Ketu)
+    let chestaBala = shadbala?.planets?.[pName]?.chestaBala;
+    if (chestaBala === undefined) {
+      const sunDist = Math.abs((p.longitude - sunLon + 360) % 360);
+      const effSunDist = sunDist > 180 ? 360 - sunDist : sunDist;
+      chestaBala = p.isRetrograde ? 54 : Math.round((effSunDist / 180) * 45 + 15);
+    }
+    chestaBala = Math.max(0, Math.min(60, chestaBala));
 
     // Parashari formula: Ishta = sqrt(Uchcha * Chesta), Kashta = sqrt((60 - Uchcha) * (60 - Chesta))
-    const ishtaPhala = Math.round(Math.sqrt(Math.max(1, uchchaBala * chestaBala)) * 10) / 10;
-    const kashtaPhala = Math.round(Math.sqrt(Math.max(1, (60 - uchchaBala) * (60 - chestaBala))) * 10) / 10;
+    const ishtaPhala = Math.round(Math.sqrt(Math.max(0, uchchaBala * chestaBala)) * 10) / 10;
+    const kashtaPhala = Math.round(Math.sqrt(Math.max(0, (60 - uchchaBala) * (60 - chestaBala))) * 10) / 10;
 
     let sigEn = `Vimsopaka score is ${vimsopakaScore}/20 (${gradeName.en}). `;
     let sigHi = `विंशोपक बल ${vimsopakaScore}/20 (${gradeName.hi}) है। `;

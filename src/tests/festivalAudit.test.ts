@@ -26,8 +26,8 @@ describe('All-Year 2026 Canonical Odia Festival Audit', () => {
     expect(festivalDates['shesa_raja']).toEqual(['2026-06-17']);
     expect(festivalDates['basumati_snana']).toEqual(['2026-06-18']);
 
-    // 3. Jyestha / Deva Snana Purnima: strictly 15 days before Ratha Yatra
-    expect(festivalDates['sabitri_amavasya']).toEqual(['2026-06-15']);
+    // 3. Jyestha / Deva Snana Purnima: 2026 has Adhika Jyestha (May 17 - Jun 15), so Nija Sabitri falls on May 16 and Snana Purnima on Jun 30
+    expect(festivalDates['sabitri_amavasya']).toEqual(['2026-05-16']);
     expect(festivalDates['snana_purnima']).toEqual(['2026-06-30']);
     expect(festivalDates['ratha_yatra']).toEqual(['2026-07-16']);
     expect(festivalDates['bahuda_yatra']).toEqual(['2026-07-24']);
@@ -43,8 +43,8 @@ describe('All-Year 2026 Canonical Odia Festival Audit', () => {
     expect(festivalDates['maha_navami']).toEqual(['2026-10-20']);
     expect(festivalDates['vijaya_dashami']).toEqual(['2026-10-21']);
 
-    // 6. Kartika & Margasira Festivals
-    expect(festivalDates['deepavali']).toEqual(['2026-11-09']);
+    // 6. Kartika & Margasira Festivals (Deepavali is Pradosha-Vyapini Amavasya on 2026-11-08)
+    expect(festivalDates['deepavali']).toEqual(['2026-11-08']);
     expect(festivalDates['kartika_purnima']).toEqual(['2026-11-24']);
     expect(festivalDates['prathamastami']).toEqual(['2026-12-01']);
   });

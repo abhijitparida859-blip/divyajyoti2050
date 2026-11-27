@@ -1,39 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import * as THREE from 'three';
-
-const MOUNT_POS: Record<string, [number, number, number]> = {
-  guru: [-0.55, 0.42, 0.18],
-  shani: [-0.18, 0.5, 0.2],
-  surya: [0.18, 0.46, 0.17],
-  budha: [0.55, 0.4, 0.15],
-  mangalPos: [0, 0.05, 0.22],
-  mangalNeg: [-0.4, -0.25, 0.12],
-  chandra: [0.62, -0.35, 0.08],
-  shukra: [-0.62, -0.3, 0.14],
-  ketuRahu: [0, -0.6, 0.05],
-};
-
-const MOUNT_COLORS: Record<string, string> = {
-  guru: '#ffd700',
-  shani: '#4fc3f7',
-  surya: '#ffab40',
-  budha: '#a5d6a7',
-  mangalPos: '#ef5350',
-  mangalNeg: '#ffab40',
-  chandra: '#ce93d8',
-  shukra: '#f48fb1',
-  ketuRahu: '#90a4ae',
-};
-
-const REKHA_COORDS: Record<string, { p1: [number, number, number]; p2: [number, number, number] }> = {
-  hridaya: { p1: [-0.5, -0.15, 0.2], p2: [0.5, -0.1, 0.2] },
-  buddhi: { p1: [-0.35, 0.05, 0.22], p2: [0.35, 0.0, 0.22] },
-  ayu: { p1: [-0.6, -0.35, 0.15], p2: [-0.35, -0.75, 0.15] },
-  bhagya: { p1: [0.05, 0.4, 0.18], p2: [0.05, -0.6, 0.18] },
-  surya: { p1: [0.3, 0.1, 0.17], p2: [0.42, -0.55, 0.17] },
-  vivaha: { p1: [0.5, -0.1, 0.14], p2: [0.7, -0.25, 0.14] },
-  swasthya: { p1: [-0.25, -0.45, 0.12], p2: [-0.1, -0.7, 0.12] },
-};
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RekhaKey, ParvatKey, PalmLang, HastaType } from './palmShastra1';
 
 export function usePalmCamera(videoRef: React.RefObject<HTMLVideoElement>, lang?: string) {
   const [on, setOn] = useState(false);
@@ -50,7 +18,7 @@ export function usePalmCamera(videoRef: React.RefObject<HTMLVideoElement>, lang?
     } catch {
       setErr(
         lang === 'or'
-          ? 'କ୍ୟାମେରା ବନ୍ଦ — ଫଟୋ ଆପଲୋଡ୍ ବ୍ୟବହାର କରନ୍ତୁ।'
+          ? 'କ୍ୟାମେରା ବନ୍ଦ — ଫଟୋ ଅପଲୋଡ୍ ବ୍ୟବହାର କରନ୍ତୁ।'
           : lang === 'hi'
           ? 'कैमरा बंद — फोटो अपलोड उपयोग करें।'
           : 'Camera blocked — use photo upload.'
@@ -67,280 +35,941 @@ export function usePalmCamera(videoRef: React.RefObject<HTMLVideoElement>, lang?
   return { on, err, start, stop };
 }
 
-interface Palm3DProps {
-  mounts: Record<string, { level: string }>;
-  lines: Record<string, { conf: number; visible: string }>;
-  scanning: boolean;
+export interface Palm3DProps {
+  mounts: Record<string, { level: string; marks?: string[] }>;
+  lines: Record<string, { conf?: number; visible: string; length?: string; depth?: string }>;
+  scanning?: boolean;
+  hasData?: boolean;
+  hasta?: HastaType;
+  selectedElement?: { type: 'rekha' | 'parvat'; key: string } | null;
+  onSelectElement?: (el: { type: 'rekha' | 'parvat'; key: string }) => void;
+  lang?: PalmLang;
+  heightClass?: string;
+  canUsePro3D?: boolean;
+  onRequestUnlock3D?: () => void;
 }
 
-const lineColor = (key: string, lines: Record<string, { conf: number; visible: string }>) => {
-  const d = lines[key];
-  if (!d) return '#555555';
-  if (d.visible === 'broken') return '#ef5350';
-  if (d.visible === 'faint') return '#ffb74d';
-  if (d.conf > 0.6) return '#4caf50';
-  return '#90caf9';
+type VisualMode = 'skin' | 'relief' | 'holo';
+type ViewPreset = 'front' | 'relief' | 'dorsal';
+
+interface MountMeta3D {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  color: string;
+  symbol: string;
+  nameOr: string;
+  nameHi: string;
+  nameEn: string;
+}
+
+// Exact anatomical RIGHT-HAND coordinates (palm facing +Z, fingers +Y, thumb on RIGHT +X, pinky on LEFT -X)
+// Verified directly against human_hand_right.glb bone positions & palm_front_real.jpg photography!
+const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
+  guru: {
+    x: 0.06,
+    y: -0.02,
+    rx: 0.16,
+    ry: 0.15,
+    color: '#eab308',
+    symbol: '♃',
+    nameOr: 'ଗୁରୁ ପର୍ବତ',
+    nameHi: 'गुरु पर्वत',
+    nameEn: 'Jupiter Mount',
+  },
+  shani: {
+    x: -0.14,
+    y: 0.01,
+    rx: 0.15,
+    ry: 0.15,
+    color: '#38bdf8',
+    symbol: '♄',
+    nameOr: 'ଶନି ପର୍ବତ',
+    nameHi: 'शनि पर्वत',
+    nameEn: 'Saturn Mount',
+  },
+  surya: {
+    x: -0.33,
+    y: -0.05,
+    rx: 0.15,
+    ry: 0.15,
+    color: '#f59e0b',
+    symbol: '☉',
+    nameOr: 'ସୂର୍ଯ୍ୟ ପର୍ବତ',
+    nameHi: 'सूर्य पर्वत',
+    nameEn: 'Sun Mount',
+  },
+  budha: {
+    x: -0.49,
+    y: -0.16,
+    rx: 0.15,
+    ry: 0.14,
+    color: '#10b981',
+    symbol: '☿',
+    nameOr: 'ବୁଧ ପର୍ବତ',
+    nameHi: 'बुध पर्वत',
+    nameEn: 'Mercury Mount',
+  },
+  mangalPos: {
+    x: -0.49,
+    y: -0.39,
+    rx: 0.16,
+    ry: 0.16,
+    color: '#ef4444',
+    symbol: '♂+',
+    nameOr: 'ଉଚ୍ଚ ମଙ୍ଗଳ',
+    nameHi: 'उच्च मंगल',
+    nameEn: 'Upper Mars',
+  },
+  mangalNeg: {
+    x: 0.15,
+    y: -0.22,
+    rx: 0.16,
+    ry: 0.15,
+    color: '#f97316',
+    symbol: '♂-',
+    nameOr: 'ନୀଚ ମଙ୍ଗଳ',
+    nameHi: 'निम्न मंगल',
+    nameEn: 'Lower Mars',
+  },
+  chandra: {
+    x: -0.39,
+    y: -0.66,
+    rx: 0.21,
+    ry: 0.24,
+    color: '#c084fc',
+    symbol: '☽',
+    nameOr: 'ଚନ୍ଦ୍ର ପର୍ବତ',
+    nameHi: 'चन्द्र पर्वत',
+    nameEn: 'Moon Mount',
+  },
+  shukra: {
+    x: 0.17,
+    y: -0.54,
+    rx: 0.24,
+    ry: 0.26,
+    color: '#f43f5e',
+    symbol: '♀',
+    nameOr: 'ଶୁକ୍ର ପର୍ବତ',
+    nameHi: 'शुक्र पर्वत',
+    nameEn: 'Venus Mount',
+  },
+  ketuRahu: {
+    x: -0.15,
+    y: -0.44,
+    rx: 0.18,
+    ry: 0.19,
+    color: '#94a3b8',
+    symbol: '☊',
+    nameOr: 'ରାହୁ-କେତୁ କ୍ଷେତ୍ର',
+    nameHi: 'राहु-केतु क्षेत्र',
+    nameEn: 'Rahu-Ketu Plain',
+  },
 };
 
-export const Palm3D: React.FC<Palm3DProps> = ({ mounts, lines, scanning }) => {
+// Exact anatomical RIGHT-HAND crease trajectories aligned 1:1 to palm_front_real.jpg & human_hand_right.glb!
+const REKHA_META_3D: Record<
+  RekhaKey,
+  { color: string; nameOr: string; nameHi: string; nameEn: string; pts2D: [number, number][] }
+> = {
+  ayu: {
+    color: '#f59e0b',
+    nameOr: 'ଆୟୁ ରେଖା',
+    nameHi: 'आयु रेखा',
+    nameEn: 'Life Line',
+    pts2D: [
+      [0.24, -0.19],
+      [0.10, -0.30],
+      [-0.02, -0.45],
+      [-0.08, -0.62],
+      [-0.08, -0.78],
+    ],
+  },
+  buddhi: {
+    color: '#10b981',
+    nameOr: 'ବୁଦ୍ଧି ରେଖା',
+    nameHi: 'बुद्धि रेखा',
+    nameEn: 'Head Line',
+    pts2D: [
+      [0.22, -0.19],
+      [0.03, -0.26],
+      [-0.17, -0.35],
+      [-0.36, -0.45],
+      [-0.50, -0.54],
+    ],
+  },
+  hridaya: {
+    color: '#f43f5e',
+    nameOr: 'ହୃଦୟ ରେଖା',
+    nameHi: 'हृदय रेखा',
+    nameEn: 'Heart Line',
+    pts2D: [
+      [-0.55, -0.28],
+      [-0.38, -0.24],
+      [-0.19, -0.18],
+      [-0.02, -0.10],
+      [0.12, -0.02],
+    ],
+  },
+  bhagya: {
+    color: '#38bdf8',
+    nameOr: 'ଭାଗ୍ୟ ରେଖା',
+    nameHi: 'भाग्य रेखा',
+    nameEn: 'Fate Line',
+    pts2D: [
+      [-0.16, -0.78],
+      [-0.17, -0.52],
+      [-0.16, -0.28],
+      [-0.14, -0.05],
+    ],
+  },
+  surya: {
+    color: '#fbbf24',
+    nameOr: 'ସୂର୍ଯ୍ୟ ରେଖା',
+    nameHi: 'सूर्य रेखा',
+    nameEn: 'Sun Line',
+    pts2D: [
+      [-0.27, -0.46],
+      [-0.30, -0.26],
+      [-0.33, -0.08],
+    ],
+  },
+  vivaha: {
+    color: '#fb7185',
+    nameOr: 'ବିବାହ ରେଖା',
+    nameHi: 'विवाह रेखा',
+    nameEn: 'Marriage Line',
+    pts2D: [
+      [-0.57, -0.21],
+      [-0.50, -0.21],
+      [-0.43, -0.21],
+    ],
+  },
+  swasthya: {
+    color: '#06b6d4',
+    nameOr: 'ସ୍ୱାସ୍ଥ୍ୟ ରେଖା',
+    nameHi: 'स्वास्थ्य रेखा',
+    nameEn: 'Health Line',
+    pts2D: [
+      [-0.12, -0.72],
+      [-0.25, -0.49],
+      [-0.38, -0.29],
+      [-0.47, -0.17],
+    ],
+  },
+};
+
+function makeCompactGlyphSprite(symbol: string, hexColor: string): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, 96, 96);
+    ctx.fillStyle = 'rgba(7, 10, 24, 0.84)';
+    ctx.strokeStyle = hexColor;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(48, 48, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(symbol, 48, 50);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, opacity: 0.92 });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(0.16, 0.16, 1);
+  return sprite;
+}
+
+export const Palm3D: React.FC<Palm3DProps> = ({
+  mounts,
+  lines,
+  scanning = false,
+  hasData = true,
+  hasta = 'akasha',
+  selectedElement = null,
+  onSelectElement,
+  lang = 'or',
+  heightClass = 'h-[400px] sm:h-[440px]',
+  canUsePro3D = true,
+  onRequestUnlock3D,
+}) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [visualMode, setVisualMode] = useState<VisualMode>('skin');
+  const [autoOrbit, setAutoOrbit] = useState(true);
+  const [showLabels, setShowLabels] = useState(false);
+  const [showOverlayLines, setShowOverlayLines] = useState(true);
+  const [viewPreset, setViewPreset] = useState<ViewPreset>('front');
+  const [hoveredInfo, setHoveredInfo] = useState<{ label: string; color: string } | null>(null);
+  const [meshLoaded, setMeshLoaded] = useState(false);
 
-  // Store live props in refs so the animation loop can access them without re-creating scene
   const mountsRef = useRef(mounts);
-  mountsRef.current = mounts;
   const linesRef = useRef(lines);
-  linesRef.current = lines;
   const scanningRef = useRef(scanning);
-  scanningRef.current = scanning;
+  const hasDataRef = useRef(hasData);
+  const hastaRef = useRef(hasta);
+  const selectedRef = useRef(selectedElement);
+  const modeRef = useRef<VisualMode>(visualMode);
+  const orbitRef = useRef(autoOrbit);
+  const labelsRef = useRef(showLabels);
+  const linesToggleRef = useRef(showOverlayLines);
+  const presetRef = useRef<ViewPreset>(viewPreset);
+  const langRef = useRef<PalmLang>(lang);
+  const onSelectRef = useRef(onSelectElement);
+
+  useEffect(() => { mountsRef.current = mounts; }, [mounts]);
+  useEffect(() => { linesRef.current = lines; }, [lines]);
+  useEffect(() => { scanningRef.current = scanning; }, [scanning]);
+  useEffect(() => { hasDataRef.current = hasData; }, [hasData]);
+  useEffect(() => { hastaRef.current = hasta; }, [hasta]);
+  useEffect(() => { selectedRef.current = selectedElement; }, [selectedElement]);
+  useEffect(() => { modeRef.current = visualMode; }, [visualMode]);
+  useEffect(() => { orbitRef.current = autoOrbit; }, [autoOrbit]);
+  useEffect(() => { labelsRef.current = showLabels; }, [showLabels]);
+  useEffect(() => { linesToggleRef.current = showOverlayLines; }, [showOverlayLines]);
+  useEffect(() => { presetRef.current = viewPreset; }, [viewPreset]);
+  useEffect(() => { langRef.current = lang; }, [lang]);
+  useEffect(() => { onSelectRef.current = onSelectElement; }, [onSelectElement]);
+
+  const tx = (or: string, hi: string, en: string) => (lang === 'or' ? or : lang === 'hi' ? hi : en);
 
   useEffect(() => {
-    const container = containerRef.current;
     const canvas = canvasRef.current;
-    if (!container || !canvas) return;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
 
-    let width = container.clientWidth || 400;
-    let height = container.clientHeight || 400;
+    const width = container.clientWidth || 520;
+    const height = container.clientHeight || 420;
 
-    // 1. Scene & Camera
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x050510, 0.08);
+    const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 100);
+    camera.position.set(0, 0.06, 5.35);
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
-    camera.position.set(0, 0, 3.2);
-
-    // 2. Renderer
     let renderer: THREE.WebGLRenderer | null = null;
     try {
-      renderer = new THREE.WebGLRenderer({
-        canvas,
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance',
-      });
-      renderer.setSize(width, height);
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    } catch (e) {
-      console.warn('WebGL init failed:', e);
+      renderer.setSize(width, height);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+    } catch {
       return;
     }
 
-    // 3. Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-    scene.add(ambientLight);
+    // Photoreal Portrait Studio 3-Point + Warm Subsurface Fill Lighting
+    const hemiLight = new THREE.HemisphereLight(0xfff6ee, 0x2a1a24, 1.32);
+    scene.add(hemiLight);
 
-    const lightGold = new THREE.PointLight(0xffd700, 1.4, 20);
-    lightGold.position.set(2, 4, 3);
-    scene.add(lightGold);
+    const keyLight = new THREE.DirectionalLight(0xfff4e8, 1.25);
+    keyLight.position.set(2.2, 2.8, 5.2);
+    scene.add(keyLight);
 
-    const lightCyan = new THREE.PointLight(0x4fc3f7, 1.0, 20);
-    lightCyan.position.set(-2, -2, 3);
-    scene.add(lightCyan);
+    const fillLight = new THREE.DirectionalLight(0xcbe0ff, 0.58);
+    fillLight.position.set(-3.2, 0.6, 3.0);
+    scene.add(fillLight);
 
-    // 4. Background Stars
-    const starCount = 120;
-    const starGeo = new THREE.BufferGeometry();
-    const starPositions = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount * 3; i += 3) {
-      starPositions[i] = (Math.random() - 0.5) * 15;
-      starPositions[i + 1] = (Math.random() - 0.5) * 15;
-      starPositions[i + 2] = -2 - Math.random() * 8;
+    const rimLight = new THREE.DirectionalLight(0xfbbf24, 0.95);
+    rimLight.position.set(-1.5, 2.2, -4.5);
+    scene.add(rimLight);
+
+    const warmBounce = new THREE.PointLight(0xff8e6c, 0.34, 7);
+    warmBounce.position.set(0.2, -0.6, 2.2);
+    scene.add(warmBounce);
+
+    // Subtle sacred astrolabe ambient ring behind hand
+    const auraGroup = new THREE.Group();
+    auraGroup.position.set(0, 0.0, -1.25);
+    const outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.52, 1.54, 96),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+    );
+    const innerRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.20, 1.215, 96),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.11, side: THREE.DoubleSide })
+    );
+    auraGroup.add(outerRing, innerRing);
+    scene.add(auraGroup);
+
+    // Ambient cosmic dust
+    const starCount = 80;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      starPos[i * 3] = (Math.random() - 0.5) * 9.0;
+      starPos[i * 3 + 1] = (Math.random() - 0.5) * 7.0;
+      starPos[i * 3 + 2] = -2.0 - Math.random() * 2.5;
     }
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-    const starMat = new THREE.PointsMaterial({ color: 0xffd700, size: 0.04, transparent: true, opacity: 0.7 });
-    const starPoints = new THREE.Points(starGeo, starMat);
-    scene.add(starPoints);
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xfde68a, size: 0.024, transparent: true, opacity: 0.38 });
+    scene.add(new THREE.Points(starGeo, starMat));
 
-    // 5. Main Hand Group
     const handGroup = new THREE.Group();
+    handGroup.position.set(0, -0.09, 0);
     scene.add(handGroup);
 
-    // Palm base cylinder
-    const palmGeo = new THREE.CylinderGeometry(1.05, 0.75, 0.5, 32);
-    const palmMat = new THREE.MeshStandardMaterial({
-      color: 0x1a1a2e,
-      roughness: 0.7,
-      metalness: 0.25,
-    });
-    const palmMesh = new THREE.Mesh(palmGeo, palmMat);
-    palmMesh.position.set(0, -0.35, 0);
-    palmMesh.rotation.x = Math.PI / 2;
-    handGroup.add(palmMesh);
+    // === LOAD REAL PHOTOREALISTIC HUMAN PALM & DORSAL TEXTURES ===
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const texLoader = new THREE.TextureLoader();
 
-    // Fingers helper
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0c9b8, roughness: 0.6, metalness: 0.1 });
-    const tipMat = new THREE.MeshStandardMaterial({ color: 0xf5deb3, roughness: 0.5, metalness: 0.1 });
+    const palmTex = texLoader.load('/textures/palm_front_real.jpg');
+    palmTex.colorSpace = THREE.SRGBColorSpace;
+    palmTex.anisotropy = Math.min(8, maxAniso);
+    palmTex.wrapS = THREE.ClampToEdgeWrapping;
+    palmTex.wrapT = THREE.ClampToEdgeWrapping;
 
-    const createFinger = (dir: [number, number, number], tip: [number, number, number]) => {
-      const fGroup = new THREE.Group();
-      const cylGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.85, 8);
-      const cylMesh = new THREE.Mesh(cylGeo, skinMat);
-      cylMesh.position.set(dir[0] * 0.55, dir[1] * 0.55 + 0.35, dir[2] * 0.55);
-      fGroup.add(cylMesh);
+    const backTex = texLoader.load('/textures/hand_back_real.jpg');
+    backTex.colorSpace = THREE.SRGBColorSpace;
+    backTex.anisotropy = Math.min(8, maxAniso);
+    backTex.wrapS = THREE.ClampToEdgeWrapping;
+    backTex.wrapT = THREE.ClampToEdgeWrapping;
 
-      const sphGeo = new THREE.SphereGeometry(0.05, 8, 8);
-      const sphMesh = new THREE.Mesh(sphGeo, tipMat);
-      sphMesh.position.set(tip[0] * 0.75, tip[1] * 0.75 + 0.42, tip[2] * 0.75);
-      fGroup.add(sphMesh);
-      return fGroup;
+    // Custom Seamless Bi-Planar Photorealistic Human Skin Shader on MeshPhysicalMaterial!
+    const shaderUniforms = {
+      uPalmTex: { value: palmTex },
+      uBackTex: { value: backTex },
+      uOrthoHalf: { value: 1.32 },
+      uVisualMode: { value: 0.0 }, // 0 = Real Skin Photo, 1 = Bronze Sculpt Relief, 2 = Holo
     };
 
-    handGroup.add(createFinger([-0.6, 1, 0], [-0.85, 1.5, 0]));
-    handGroup.add(createFinger([-0.3, 1, 0], [-0.45, 1.6, 0]));
-    handGroup.add(createFinger([0, 1, 0], [0, 1.75, 0]));
-    handGroup.add(createFinger([0.3, 1, 0], [0.45, 1.6, 0]));
-    handGroup.add(createFinger([0.6, 1, 0], [0.85, 1.5, 0]));
+    const skinMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0xffffff),
+      roughness: 0.78,
+      metalness: 0.0,
+      clearcoat: 0.0,
+      sheen: 0.38,
+      sheenColor: new THREE.Color(0xffc8aa),
+      sheenRoughness: 0.85,
+    });
 
-    // Angled Thumb
-    const thumbGroup = new THREE.Group();
-    thumbGroup.position.set(-0.75, 0.15, 0.1);
-    thumbGroup.rotation.z = -0.3;
-    const thumbCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 8), skinMat);
-    const thumbTip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), tipMat);
-    thumbTip.position.set(0, 0.45, 0);
-    thumbGroup.add(thumbCyl);
-    thumbGroup.add(thumbTip);
-    handGroup.add(thumbGroup);
+    skinMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uPalmTex = shaderUniforms.uPalmTex;
+      shader.uniforms.uBackTex = shaderUniforms.uBackTex;
+      shader.uniforms.uOrthoHalf = shaderUniforms.uOrthoHalf;
+      shader.uniforms.uVisualMode = shaderUniforms.uVisualMode;
 
-    // Mount Spheres
-    const mountMeshes: { key: string; mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; baseScale: number }[] = [];
-    Object.entries(MOUNT_POS).forEach(([key, pos]) => {
-      const color = MOUNT_COLORS[key] || '#ffd700';
-      const mGeo = new THREE.SphereGeometry(0.07, 16, 16);
-      const mMat = new THREE.MeshStandardMaterial({
-        color,
-        emissive: color,
-        emissiveIntensity: 0.35,
-        roughness: 0.2,
-        metalness: 0.4,
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           varying vec3 vObjPos;
+           varying vec3 vObjNorm;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+           vObjPos = position;
+           vObjNorm = normalize(normal);`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           uniform sampler2D uPalmTex;
+           uniform sampler2D uBackTex;
+           uniform float uOrthoHalf;
+           uniform float uVisualMode;
+           varying vec3 vObjPos;
+           varying vec3 vObjNorm;`
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+           if (uVisualMode < 0.5) {
+             // Exact 1:1 orthographic bi-planar projection of REAL human palm & dorsal photographs
+             vec2 uvFront = clamp(vec2((vObjPos.x + uOrthoHalf) / (2.0 * uOrthoHalf), (vObjPos.y + uOrthoHalf) / (2.0 * uOrthoHalf)), 0.002, 0.998);
+             vec2 uvBack  = clamp(vec2((-vObjPos.x + uOrthoHalf) / (2.0 * uOrthoHalf), (vObjPos.y + uOrthoHalf) / (2.0 * uOrthoHalf)), 0.002, 0.998);
+
+             vec3 frontCol = texture2D(uPalmTex, uvFront).rgb;
+             vec3 backCol  = texture2D(uBackTex, uvBack).rgb;
+
+             // Seamless smooth blend across the rounded anatomical edges of palm & fingers
+             float frontWeight = smoothstep(-0.22, 0.22, vObjNorm.z);
+             vec3 realSkin = mix(backCol, frontCol, frontWeight);
+
+             // Subtle micro-contrast relief accent from actual dermal creases/pores/knuckles
+             float eps = 0.0014;
+             float lC = dot(realSkin, vec3(0.299, 0.587, 0.114));
+             vec3 sRight = mix(
+               texture2D(uBackTex, uvBack + vec2(eps, 0.0)).rgb,
+               texture2D(uPalmTex, uvFront + vec2(eps, 0.0)).rgb,
+               frontWeight
+             );
+             vec3 sUp = mix(
+               texture2D(uBackTex, uvBack + vec2(0.0, eps)).rgb,
+               texture2D(uPalmTex, uvFront + vec2(0.0, eps)).rgb,
+               frontWeight
+             );
+             float microRelief = (lC - 0.5 * (dot(sRight, vec3(0.299, 0.587, 0.114)) + dot(sUp, vec3(0.299, 0.587, 0.114)))) * 0.55;
+             realSkin = clamp(realSkin + vec3(microRelief), 0.0, 1.0);
+
+             // Subtle warm studio vignette fade at the very bottom wrist cutoff rim (y < -1.03)
+             float wristRim = smoothstep(-1.14, -1.00, vObjPos.y);
+             realSkin *= mix(0.42, 1.0, wristRim);
+
+             diffuseColor.rgb = realSkin;
+           }`
+        );
+    };
+
+    // === STATE FOR REAL-TIME SCULPT MORPHING, RAYCAST-SNAPPED REKHAS & MOUNT PINS ===
+    let handMesh: THREE.Mesh | null = null;
+    let basePositions: Float32Array | null = null;
+    let baseNormals: Float32Array | null = null;
+
+    const currentMountScales: Record<ParvatKey, number> = {
+      guru: 1, shani: 1, surya: 1, budha: 1,
+      mangalPos: 1, mangalNeg: 1, chandra: 1, shukra: 1, ketuRahu: 1,
+    };
+
+    const clickableMeshes: THREE.Object3D[] = [];
+    const mountNodes: {
+      key: ParvatKey;
+      core: THREE.Mesh;
+      ring: THREE.Mesh;
+      hit: THREE.Mesh;
+      glyph: THREE.Sprite;
+      coreMat: THREE.MeshStandardMaterial;
+      ringMat: THREE.MeshBasicMaterial;
+      x: number;
+      y: number;
+      baseZ: number;
+    }[] = [];
+
+    const rekhaNodes: {
+      key: RekhaKey;
+      mesh: THREE.Mesh;
+      auraMesh: THREE.Mesh;
+      mat: THREE.MeshStandardMaterial;
+      auraMat: THREE.MeshBasicMaterial;
+      baseColor: string;
+    }[] = [];
+
+    const applyPalmSculpt = () => {
+      if (!handMesh || !basePositions || !baseNormals) return;
+      const geo = handMesh.geometry;
+      const posAttr = geo.attributes.position as THREE.BufferAttribute;
+      const count = posAttr.count;
+      for (let i = 0; i < count; i++) {
+        const bx = basePositions[i * 3];
+        const by = basePositions[i * 3 + 1];
+        const bz = basePositions[i * 3 + 2];
+        const nz = baseNormals[i * 3 + 2];
+        if (nz > 0.25 && by < 0.08 && by > -0.95) {
+          let dz = 0;
+          (Object.keys(MOUNT_META_3D) as ParvatKey[]).forEach((k) => {
+            const m = MOUNT_META_3D[k];
+            const delta = currentMountScales[k] - 1.0;
+            if (Math.abs(delta) < 0.002) return;
+            const dx = (bx - m.x) / m.rx;
+            const dy = (by - m.y) / m.ry;
+            const g = Math.exp(-(dx * dx + dy * dy));
+            dz += delta * 0.042 * g;
+          });
+          posAttr.setZ(i, bz + dz * Math.min(1, (nz - 0.25) / 0.45));
+        }
+      }
+      posAttr.needsUpdate = true;
+      geo.computeVertexNormals();
+    };
+
+    // === LOAD REAL ANATOMICAL LOOP-SUBDIVIDED HUMAN RIGHT HAND GLB ===
+    let isDisposed = false;
+    const loader = new GLTFLoader();
+    loader.load('/models/human_hand_right.glb', (gltf) => {
+      if (isDisposed) return;
+      let foundMesh: THREE.Mesh | null = null;
+      gltf.scene.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh && !foundMesh) {
+          foundMesh = obj as THREE.Mesh;
+        }
       });
-      const mMesh = new THREE.Mesh(mGeo, mMat);
-      mMesh.position.set(...pos);
-      handGroup.add(mMesh);
-      mountMeshes.push({ key, mesh: mMesh, mat: mMat, baseScale: 1 });
-    });
+      if (!foundMesh) return;
 
-    // Rekha Lines
-    const lineMeshes: { key: string; line: THREE.Line; mat: THREE.LineBasicMaterial }[] = [];
-    Object.entries(REKHA_COORDS).forEach(([key, { p1, p2 }]) => {
-      const color = lineColor(key, linesRef.current);
-      const lGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(...p1),
-        new THREE.Vector3(...p2),
-      ]);
-      const lMat = new THREE.LineBasicMaterial({
-        color: new THREE.Color(color),
-        transparent: true,
-        opacity: 0.75,
-        linewidth: 2,
+      handMesh = foundMesh as THREE.Mesh;
+      handMesh.material = skinMat;
+      handMesh.geometry.computeVertexNormals();
+      handGroup.add(handMesh);
+
+      const posAttr = handMesh.geometry.attributes.position as THREE.BufferAttribute;
+      const normAttr = handMesh.geometry.attributes.normal as THREE.BufferAttribute;
+      basePositions = new Float32Array(posAttr.array as Float32Array);
+      baseNormals = new Float32Array(normAttr.array as Float32Array);
+
+      // Raycast directly onto the real 3D human palm surface to snap all 9 Mounts & 7 Rekhas with sub-mm precision!
+      handMesh.updateMatrixWorld(true);
+      const surfRay = new THREE.Raycaster();
+      const rayDir = new THREE.Vector3(0, 0, -1);
+      const rayOrigin = new THREE.Vector3();
+
+      const snapToPalmZ = (x: number, y: number, lift: number): number => {
+        if (!handMesh) return 0.14 + lift;
+        rayOrigin.set(x, y, 2.0);
+        surfRay.set(rayOrigin, rayDir);
+        const hits = surfRay.intersectObject(handMesh, false);
+        if (hits.length > 0) {
+          return hits[0].point.z + lift;
+        }
+        return 0.12 + lift;
+      };
+
+      // Build 9 surface-snapped Planetary Mount pins
+      (Object.keys(MOUNT_META_3D) as ParvatKey[]).forEach((key) => {
+        const meta = MOUNT_META_3D[key];
+        const baseZ = snapToPalmZ(meta.x, meta.y, 0.014);
+
+        const coreMat = new THREE.MeshStandardMaterial({
+          color: meta.color,
+          emissive: meta.color,
+          emissiveIntensity: 0.55,
+          roughness: 0.25,
+          metalness: 0.35,
+          transparent: true,
+          opacity: 0.65,
+        });
+        const core = new THREE.Mesh(new THREE.SphereGeometry(0.017, 14, 14), coreMat);
+        core.position.set(meta.x, meta.y, baseZ);
+
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: meta.color,
+          transparent: true,
+          opacity: 0.32,
+          side: THREE.DoubleSide,
+        });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.028, 0.038, 28), ringMat);
+        ring.position.set(meta.x, meta.y, baseZ + 0.002);
+
+        const hit = new THREE.Mesh(
+          new THREE.SphereGeometry(0.105, 10, 10),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        hit.position.set(meta.x, meta.y, baseZ + 0.015);
+        hit.userData = { type: 'parvat', key };
+        clickableMeshes.push(hit);
+
+        const glyph = makeCompactGlyphSprite(meta.symbol, meta.color);
+        glyph.position.set(meta.x, meta.y + 0.06, baseZ + 0.065);
+        glyph.visible = false;
+
+        handGroup.add(core, ring, hit, glyph);
+        mountNodes.push({ key, core, ring, hit, glyph, coreMat, ringMat, x: meta.x, y: meta.y, baseZ });
       });
-      const lMesh = new THREE.Line(lGeo, lMat);
-      handGroup.add(lMesh);
-      lineMeshes.push({ key, line: lMesh, mat: lMat });
+
+      // Build 7 surface-snapped Vedic Rekha filaments
+      (Object.keys(REKHA_META_3D) as RekhaKey[]).forEach((key) => {
+        const cfg = REKHA_META_3D[key];
+        const dense2D = new THREE.SplineCurve(cfg.pts2D.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(28);
+        const pts3D = dense2D.map((v2) => new THREE.Vector3(v2.x, v2.y, snapToPalmZ(v2.x, v2.y, 0.009)));
+        const curve = new THREE.CatmullRomCurve3(pts3D);
+        const radius = key === 'ayu' || key === 'buddhi' || key === 'hridaya' ? 0.0085 : 0.0065;
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: cfg.color,
+          emissive: cfg.color,
+          emissiveIntensity: 0.65,
+          roughness: 0.25,
+          metalness: 0.2,
+          transparent: true,
+          opacity: 0.85,
+        });
+        const auraMat = new THREE.MeshBasicMaterial({
+          color: cfg.color,
+          transparent: true,
+          opacity: 0.0,
+          depthWrite: false,
+        });
+
+        const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, radius, 8, false), mat);
+        const auraMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, radius * 2.1, 8, false), auraMat);
+        mesh.userData = { type: 'rekha', key };
+        clickableMeshes.push(mesh);
+
+        handGroup.add(mesh, auraMesh);
+        rekhaNodes.push({ key, mesh, auraMesh, mat, auraMat, baseColor: cfg.color });
+      });
+
+      setMeshLoaded(true);
     });
 
-    // Scanning Ring
-    const scanRingGeo = new THREE.RingGeometry(0.85, 1.15, 64);
-    const scanRingMat = new THREE.MeshBasicMaterial({
-      color: 0x00ff88,
-      transparent: true,
-      opacity: 0.6,
-      side: THREE.DoubleSide,
-    });
-    const scanRing = new THREE.Mesh(scanRingGeo, scanRingMat);
-    scanRing.position.set(0, 0, 0.25);
-    scanRing.rotation.x = Math.PI / 2;
-    handGroup.add(scanRing);
+    // === BIOMETRIC LASER SCANNING PLANE ===
+    const scanBeam = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.1, 0.028),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    scanBeam.position.set(0, 0, 0.48);
+    scanBeam.visible = false;
+    handGroup.add(scanBeam);
 
-    // 6. Interactive Drag & Zoom Controls
+    // === INTERACTION: 360° ORBIT DRAG + WHEEL ZOOM + RAYCAST HOVER/CLICK ===
     let isDragging = false;
-    let prevMouseX = 0;
-    let prevMouseY = 0;
+    let movedDistance = 0;
+    let prevX = 0;
+    let prevY = 0;
+    let userRotY = 0;
+    let userRotX = 0;
+    let targetZoom = 5.35;
+
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+
+    const getLocalizedNodeInfo = (type: 'parvat' | 'rekha', key: string): { label: string; color: string } | null => {
+      const L = langRef.current;
+      if (type === 'parvat') {
+        const m = MOUNT_META_3D[key as ParvatKey];
+        if (!m) return null;
+        return { label: `${m.symbol} ${L === 'or' ? m.nameOr : L === 'hi' ? m.nameHi : m.nameEn}`, color: m.color };
+      }
+      const r = REKHA_META_3D[key as RekhaKey];
+      if (!r) return null;
+      return { label: L === 'or' ? r.nameOr : L === 'hi' ? r.nameHi : r.nameEn, color: r.color };
+    };
+
+    const getPointerCoords = (e: MouseEvent | TouchEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = 'touches' in e ? e.touches[0]?.clientX ?? 0 : e.clientX;
+      const clientY = 'touches' in e ? e.touches[0]?.clientY ?? 0 : e.clientY;
+      return { clientX, clientY, rect };
+    };
 
     const onPointerDown = (e: MouseEvent | TouchEvent) => {
+      const { clientX, clientY } = getPointerCoords(e);
       isDragging = true;
-      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-      prevMouseX = clientX;
-      prevMouseY = clientY;
+      movedDistance = 0;
+      prevX = clientX;
+      prevY = clientY;
     };
 
     const onPointerMove = (e: MouseEvent | TouchEvent) => {
-      if (!isDragging) return;
-      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-      const dx = clientX - prevMouseX;
-      const dy = clientY - prevMouseY;
-      prevMouseX = clientX;
-      prevMouseY = clientY;
-
-      handGroup.rotation.y += dx * 0.008;
-      handGroup.rotation.x += dy * 0.008;
-      // Clamp x rotation so hand doesn't flip completely upside down
-      handGroup.rotation.x = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, handGroup.rotation.x));
+      const { clientX, clientY, rect } = getPointerCoords(e);
+      if (isDragging) {
+        const dx = clientX - prevX;
+        const dy = clientY - prevY;
+        movedDistance += Math.abs(dx) + Math.abs(dy);
+        userRotY += dx * 0.0085;
+        userRotX = Math.max(-0.95, Math.min(0.95, userRotX + dy * 0.0085));
+        prevX = clientX;
+        prevY = clientY;
+      } else if (!('touches' in e) && rect.width > 0 && rect.height > 0 && clickableMeshes.length > 0) {
+        mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0) {
+          const ud = hits[0].object.userData as { type: 'parvat' | 'rekha'; key: string };
+          setHoveredInfo(getLocalizedNodeInfo(ud.type, ud.key));
+          canvas.style.cursor = 'pointer';
+        } else {
+          setHoveredInfo(null);
+          canvas.style.cursor = 'grab';
+        }
+      }
     };
 
-    const onPointerUp = () => {
+    const onPointerUp = (e: MouseEvent | TouchEvent) => {
+      if (isDragging && movedDistance < 8 && !('touches' in e) && clickableMeshes.length > 0) {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0) {
+          const ud = hits[0].object.userData as { type: 'rekha' | 'parvat'; key: string };
+          onSelectRef.current?.({ type: ud.type, key: ud.key });
+        }
+      }
       isDragging = false;
     };
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      camera.position.z = Math.max(1.8, Math.min(5.5, camera.position.z + e.deltaY * 0.002));
+      targetZoom = Math.max(2.9, Math.min(6.2, targetZoom + e.deltaY * 0.003));
     };
 
     canvas.addEventListener('mousedown', onPointerDown);
     window.addEventListener('mousemove', onPointerMove);
     window.addEventListener('mouseup', onPointerUp);
-
     canvas.addEventListener('touchstart', onPointerDown, { passive: true });
     window.addEventListener('touchmove', onPointerMove, { passive: true });
     window.addEventListener('touchend', onPointerUp);
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
-    // 7. Animation Loop
+    // === ANIMATION LOOP ===
+    const clock = new THREE.Clock();
     let animId = 0;
-    let clock = new THREE.Clock();
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
 
-      // Gentle floating breathing effect when not actively dragging
-      if (!isDragging) {
-        handGroup.position.y = Math.sin(elapsed * 1.5) * 0.04;
-        handGroup.rotation.y += 0.002;
+      camera.position.z += (targetZoom - camera.position.z) * 0.08;
+      outerRing.rotation.z = elapsed * 0.08;
+      innerRing.rotation.z = -elapsed * 0.11;
+
+      // Subtle elemental proportion reflection when real scan/manual data active
+      const activeData = hasDataRef.current;
+      const hType = hastaRef.current;
+      const targetScaleX = !activeData ? 1.0 : hType === 'prithvi' ? 1.05 : hType === 'jala' ? 0.95 : 1.0;
+      const targetScaleY = !activeData ? 1.0 : hType === 'agni' || hType === 'jala' ? 1.04 : hType === 'prithvi' ? 0.97 : 1.0;
+      handGroup.scale.x += (targetScaleX - handGroup.scale.x) * 0.06;
+      handGroup.scale.y += (targetScaleY - handGroup.scale.y) * 0.06;
+
+      // Visual Shader Modes: Real Photographic Skin vs Sculpted Bronze Relief vs Biometric Holoscan
+      const mode = modeRef.current;
+      if (mode === 'holo') {
+        shaderUniforms.uVisualMode.value = 2.0;
+        skinMat.wireframe = true;
+        skinMat.color.setHex(0x38bdf8);
+        skinMat.emissive.setHex(0x075985);
+        skinMat.emissiveIntensity = 0.85;
+        skinMat.roughness = 0.35;
+        skinMat.metalness = 0.25;
+        skinMat.transparent = true;
+        skinMat.opacity = 0.45;
+      } else if (mode === 'relief') {
+        shaderUniforms.uVisualMode.value = 1.0;
+        skinMat.wireframe = false;
+        skinMat.color.setHex(0xd4a373);
+        skinMat.emissive.setHex(0x221206);
+        skinMat.emissiveIntensity = 0.22;
+        skinMat.roughness = 0.36;
+        skinMat.metalness = 0.52;
+        skinMat.transparent = false;
+        skinMat.opacity = 1.0;
+      } else {
+        shaderUniforms.uVisualMode.value = 0.0;
+        skinMat.wireframe = false;
+        skinMat.color.setHex(0xffffff);
+        skinMat.emissive.setHex(0x160804);
+        skinMat.emissiveIntensity = 0.08;
+        skinMat.roughness = 0.80;
+        skinMat.metalness = 0.0;
+        skinMat.transparent = false;
+        skinMat.opacity = 1.0;
       }
 
-      // Update mount nodes
+      // Real-time subtle 3D palmar mount elevation morphing
       const currentMounts = mountsRef.current;
-      mountMeshes.forEach(({ key, mesh, mat }) => {
-        const m = currentMounts[key];
-        const level = m?.level || 'normal';
-        const isRaised = level === 'raised';
-        const isDepressed = level === 'depressed';
-        const baseScale = isRaised ? 1.25 : isDepressed ? 0.75 : 1.0;
-        const pulse = 1 + Math.sin(elapsed * 3 + mesh.position.x) * 0.08;
-        mesh.scale.setScalar(baseScale * pulse);
-        mat.emissiveIntensity = isRaised ? 0.7 + Math.sin(elapsed * 4) * 0.2 : 0.3;
+      let needsSculpt = false;
+      (Object.keys(MOUNT_META_3D) as ParvatKey[]).forEach((k) => {
+        const level = activeData ? currentMounts[k]?.level || 'normal' : 'normal';
+        const targetMult = level === 'raised' ? 1.55 : level === 'depressed' ? 0.55 : level === 'flat' ? 0.8 : 1.0;
+        const diff = targetMult - currentMountScales[k];
+        if (Math.abs(diff) > 0.004) {
+          currentMountScales[k] += diff * 0.1;
+          needsSculpt = true;
+        }
+      });
+      if (needsSculpt) applyPalmSculpt();
+
+      // View Presets
+      const preset = presetRef.current;
+      const targetPresetX = preset === 'relief' ? -0.44 : preset === 'dorsal' ? -0.04 : 0.0;
+      const targetPresetY = preset === 'relief' ? 0.48 : preset === 'dorsal' ? Math.PI : 0.0;
+
+      if (!isDragging) {
+        const orbitOffset = orbitRef.current ? Math.sin(elapsed * 0.48) * 0.16 : 0;
+        handGroup.rotation.y += (targetPresetY + userRotY + orbitOffset - handGroup.rotation.y) * 0.08;
+        handGroup.rotation.x += (targetPresetX + userRotX - handGroup.rotation.x) * 0.08;
+        handGroup.position.y = -0.09 + Math.sin(elapsed * 1.3) * 0.014;
+      } else {
+        handGroup.rotation.y = targetPresetY + userRotY;
+        handGroup.rotation.x = targetPresetX + userRotX;
+      }
+
+      // Update Mount Pins
+      const sel = selectedRef.current;
+      const labelsOn = labelsRef.current;
+      const linesOn = linesToggleRef.current;
+      mountNodes.forEach(({ key, core, ring, hit, glyph, coreMat, ringMat, baseZ, x }) => {
+        const level = activeData ? currentMounts[key]?.level || 'normal' : 'normal';
+        const isSelected = sel?.type === 'parvat' && sel?.key === key;
+        const elevLift = (currentMountScales[key] - 1.0) * 0.032;
+
+        core.position.z = baseZ + elevLift;
+        ring.position.z = baseZ + elevLift + 0.002;
+        hit.position.z = baseZ + elevLift + 0.015;
+        glyph.position.z = baseZ + elevLift + 0.065;
+        glyph.visible = labelsOn;
+
+        // Keep real human palm completely clean & natural when unscanned unless Pins toggled or hovered/selected!
+        const showPin = isSelected || labelsOn || (activeData && linesOn);
+        core.visible = showPin;
+        ring.visible = showPin;
+
+        const baseScale = isSelected ? 1.45 : level === 'raised' && activeData ? 1.15 : 0.82;
+        const pulse = 1 + Math.sin(elapsed * 3.0 + x * 3) * (isSelected ? 0.16 : 0.06);
+        core.scale.setScalar(baseScale * pulse);
+        ring.scale.setScalar(isSelected ? 1.65 : level === 'raised' && activeData ? 1.2 : 0.85);
+        ring.rotation.z = elapsed * (isSelected ? 1.8 : 0.45);
+
+        coreMat.opacity = isSelected ? 0.95 : level === 'raised' && activeData ? 0.85 : 0.45;
+        coreMat.emissiveIntensity = isSelected ? 1.35 : level === 'raised' && activeData ? 0.8 : 0.35;
+        ringMat.opacity = isSelected ? 0.88 : level === 'raised' && activeData ? 0.55 : 0.22;
       });
 
-      // Update rekha lines
+      // Update 7 Surface-Snapped Rekha Filaments
       const currentLines = linesRef.current;
-      lineMeshes.forEach(({ key, mat }) => {
-        const c = lineColor(key, currentLines);
-        mat.color.set(c);
-        const active = currentLines[key]?.visible === 'clear';
-        mat.opacity = active ? 0.7 + Math.sin(elapsed * 2.5) * 0.25 : 0.4;
+      rekhaNodes.forEach(({ key, mesh, auraMesh, mat, auraMat, baseColor }) => {
+        const d = currentLines[key];
+        const isSelected = sel?.type === 'rekha' && sel?.key === key;
+
+        if (!linesOn && !isSelected) {
+          mesh.visible = false;
+          auraMesh.visible = false;
+          return;
+        }
+        mesh.visible = true;
+        auraMesh.visible = true;
+
+        if (!activeData && !isSelected) {
+          // Unscanned: let the REAL photographic palm creases take center stage!
+          mat.color.set(baseColor);
+          mat.opacity = mode === 'holo' ? 0.65 : 0.16;
+          mat.emissiveIntensity = mode === 'holo' ? 0.85 : 0.25;
+          auraMat.opacity = 0;
+          mesh.scale.set(1, 1, 0.85);
+          return;
+        }
+
+        const vis = d?.visible || 'clear';
+        if (vis === 'absent') {
+          mat.color.set(baseColor);
+          mat.opacity = isSelected ? 0.48 : 0.08;
+          mat.emissiveIntensity = 0.12;
+          auraMat.opacity = 0;
+        } else if (vis === 'broken') {
+          mat.color.set('#ef4444');
+          mat.opacity = 0.65 + Math.sin(elapsed * 5.5) * 0.25;
+          mat.emissiveIntensity = isSelected ? 1.25 : 0.72;
+          auraMat.opacity = isSelected ? 0.28 : 0.1;
+        } else if (vis === 'faint') {
+          mat.color.set(baseColor);
+          mat.opacity = isSelected ? 0.88 : 0.42;
+          mat.emissiveIntensity = isSelected ? 1.05 : 0.36;
+          auraMat.opacity = isSelected ? 0.22 : 0;
+        } else {
+          mat.color.set(baseColor);
+          mat.opacity = 0.88;
+          mat.emissiveIntensity = (isSelected ? 1.35 : 0.7) + Math.sin(elapsed * 2.5 + key.charCodeAt(0) * 0.3) * 0.15;
+          auraMat.opacity = isSelected ? 0.3 : 0.06;
+        }
+        const depthScale = isSelected ? 1.3 : d?.depth === 'deep' ? 1.15 : d?.depth === 'shallow' ? 0.85 : 1.0;
+        mesh.scale.set(1, 1, depthScale);
       });
 
-      // Update scanning ring
-      const isScanning = scanningRef.current;
-      scanRing.visible = isScanning;
-      if (isScanning) {
-        scanRing.rotation.z += 0.04;
-        scanRingMat.opacity = 0.5 + Math.sin(elapsed * 8) * 0.3;
-        scanRing.scale.setScalar(1 + Math.sin(elapsed * 4) * 0.1);
+      scanBeam.visible = scanningRef.current;
+      if (scanningRef.current) {
+        scanBeam.position.y = Math.sin(elapsed * 4.2) * 0.95;
       }
 
       renderer?.render(scene, camera);
@@ -348,7 +977,6 @@ export const Palm3D: React.FC<Palm3DProps> = ({ mounts, lines, scanning }) => {
 
     animate();
 
-    // 8. Resize Observer
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width: w, height: h } = entry.contentRect;
@@ -361,11 +989,10 @@ export const Palm3D: React.FC<Palm3DProps> = ({ mounts, lines, scanning }) => {
     });
     resizeObserver.observe(container);
 
-    // 9. Cleanup
     return () => {
+      isDisposed = true;
       cancelAnimationFrame(animId);
       resizeObserver.disconnect();
-
       canvas.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('mousemove', onPointerMove);
       window.removeEventListener('mouseup', onPointerUp);
@@ -373,22 +1000,172 @@ export const Palm3D: React.FC<Palm3DProps> = ({ mounts, lines, scanning }) => {
       window.removeEventListener('touchmove', onPointerMove);
       window.removeEventListener('touchend', onPointerUp);
       canvas.removeEventListener('wheel', onWheel);
-
+      palmTex.dispose();
+      backTex.dispose();
+      skinMat.dispose();
+      starGeo.dispose();
+      starMat.dispose();
       renderer?.dispose();
     };
   }, []);
 
+  const activeCallout =
+    hoveredInfo ||
+    (selectedElement
+      ? selectedElement.type === 'parvat' && MOUNT_META_3D[selectedElement.key as ParvatKey]
+        ? {
+            label: `${MOUNT_META_3D[selectedElement.key as ParvatKey].symbol} ${
+              lang === 'or'
+                ? MOUNT_META_3D[selectedElement.key as ParvatKey].nameOr
+                : lang === 'hi'
+                ? MOUNT_META_3D[selectedElement.key as ParvatKey].nameHi
+                : MOUNT_META_3D[selectedElement.key as ParvatKey].nameEn
+            }`,
+            color: MOUNT_META_3D[selectedElement.key as ParvatKey].color,
+          }
+        : selectedElement.type === 'rekha' && REKHA_META_3D[selectedElement.key as RekhaKey]
+        ? {
+            label:
+              lang === 'or'
+                ? REKHA_META_3D[selectedElement.key as RekhaKey].nameOr
+                : lang === 'hi'
+                ? REKHA_META_3D[selectedElement.key as RekhaKey].nameHi
+                : REKHA_META_3D[selectedElement.key as RekhaKey].nameEn,
+            color: REKHA_META_3D[selectedElement.key as RekhaKey].color,
+          }
+        : null
+      : null);
+
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-[320px] sm:h-[400px] rounded-3xl overflow-hidden bg-gradient-to-b from-cosmic-950 via-slate-950 to-cosmic-900 border border-cosmic-gold/20 shadow-2xl flex items-center justify-center select-none"
+      className={`relative w-full ${heightClass} rounded-3xl overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,rgba(44,28,72,0.52)_0%,rgba(9,12,26,0.96)_60%,rgba(4,6,14,1)_100%)] border border-amber-400/25 shadow-[0_20px_50px_rgba(0,0,0,0.6)] flex items-center justify-center select-none`}
     >
+      {/* Top 3D Viewport HUD Controls (Single-row sleek framing — zero overlap with fingertips) */}
+      <div className="absolute top-2.5 inset-x-3 z-10 flex items-center justify-between gap-1.5 pointer-events-none">
+        <div className="flex items-center gap-1.5 bg-slate-950/75 backdrop-blur-md border border-white/15 rounded-full px-2.5 py-1 text-[10px] font-bold text-amber-200 pointer-events-auto shrink-0">
+          <span className={`w-1.5 h-1.5 rounded-full ${hasData ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+          <span>
+            {hasData
+              ? tx('3D ହସ୍ତ ଦର୍ପଣ', '3D हस्त दर्पण', '3D Palm Twin')
+              : tx('3D ମାନବ ହସ୍ତ', '3D मानव हस्त', '3D Human Hand')}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-1 pointer-events-auto">
+          {(
+            [
+              ['front', tx('ସମ୍ମୁଖ', 'सम्मुख', 'Front')],
+              ['relief', tx('3D କୋଣ', '3D कोण', '3D Angle')],
+              ['dorsal', tx('ପୃଷ୍ଠ', 'पृष्ठ', 'Back')],
+            ] as [ViewPreset, string][]
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setViewPreset(id)}
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+                viewPreset === id
+                  ? 'bg-amber-400 text-slate-950 border-amber-300 shadow'
+                  : 'bg-slate-950/75 text-slate-200 border-white/15 hover:border-amber-400/50'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!canUsePro3D && visualMode === 'skin') {
+                onRequestUnlock3D?.();
+                return;
+              }
+              setVisualMode((m) => (m === 'skin' ? 'relief' : m === 'relief' ? 'holo' : 'skin'));
+            }}
+            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+              visualMode === 'holo'
+                ? 'bg-sky-400 text-slate-950 border-sky-300 shadow'
+                : visualMode === 'relief'
+                ? 'bg-amber-500/30 text-amber-100 border-amber-400/50'
+                : 'bg-slate-950/75 text-sky-200 border-sky-400/30 hover:bg-sky-500/20'
+            }`}
+          >
+            {visualMode === 'skin'
+              ? `${canUsePro3D ? '' : '🔒 '}${tx('ତ୍ୱଚା / 3D', 'त्वचा / 3D', 'Real Skin')}`
+              : visualMode === 'relief'
+              ? tx('ମୂର୍ତ୍ତି', 'मूर्ति', 'Sculpt')
+              : tx('X-Ray', 'X-Ray', 'Holoscan')}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowOverlayLines((v) => !v)}
+            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+              showOverlayLines
+                ? 'bg-amber-500/25 text-amber-200 border-amber-400/45'
+                : 'bg-slate-950/75 text-slate-400 border-white/15'
+            }`}
+          >
+            {tx('ରେଖା', 'रेखा', 'Lines')}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowLabels((v) => !v)}
+            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+              showLabels
+                ? 'bg-violet-500/30 text-violet-100 border-violet-400/50'
+                : 'bg-slate-950/75 text-slate-300 border-white/15 hover:border-white/30'
+            }`}
+          >
+            {tx('ପର୍ବତ', 'पर्वत', 'Mounts')}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAutoOrbit((v) => !v)}
+            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+              autoOrbit
+                ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                : 'bg-slate-950/75 text-slate-400 border-white/15'
+            }`}
+          >
+            {autoOrbit ? '⟳' : '❚❚'}
+          </button>
+        </div>
+      </div>
+
+      {!meshLoaded && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+          <div className="px-4 py-2 rounded-full bg-slate-950/80 border border-amber-400/30 text-xs font-bold text-amber-200 animate-pulse">
+            {tx('3D ହସ୍ତ ଲୋଡ୍ ହେଉଛି...', '3D हस्त लोड हो रहा है...', 'Loading 3D Human Hand...')}
+          </div>
+        </div>
+      )}
+
       <canvas
         ref={canvasRef}
         className="w-full h-full cursor-grab active:cursor-grabbing block touch-none"
       />
-      <div className="absolute bottom-3 left-4 text-[10px] sm:text-xs text-cosmic-gold/70 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-cosmic-gold/20 pointer-events-none flex items-center gap-1.5">
-        <span>🖐️ ୩D ହାତ ମଡେଲ୍ (ମାଉସ୍/ସ୍ପର୍ଶ ଦ୍ୱାରା ଘୁରାନ୍ତୁ • Zoom କରନ୍ତୁ)</span>
+
+      {/* Clean Floating Localized Callout Pill */}
+      {activeCallout && (
+        <div className="absolute bottom-11 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-lg pointer-events-none">
+          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: activeCallout.color }} />
+          <span className="text-xs font-bold text-slate-100 whitespace-nowrap">{activeCallout.label}</span>
+        </div>
+      )}
+
+      {/* Bottom Interactive Help Strip */}
+      <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-center pointer-events-none">
+        <div className="text-[11px] text-slate-300/90 bg-slate-950/75 backdrop-blur-md px-3 py-1 rounded-full border border-white/10 truncate max-w-full">
+          {tx(
+            'ମାଉସ୍/ସ୍ପର୍ଶରେ 360° ଘୁରାନ୍ତୁ • ଜୁମ୍ କରନ୍ତୁ • ପର୍ବତ ବା ରେଖା କ୍ଲିକ୍ କରନ୍ତୁ',
+            'माउस/स्पर्श से 360° घुमाएं • ज़ूम करें • पर्वत या रेखा पर क्लिक करें',
+            'Drag to orbit 360° • Scroll to zoom • Click any Mount or Line'
+          )}
+        </div>
       </div>
     </div>
   );

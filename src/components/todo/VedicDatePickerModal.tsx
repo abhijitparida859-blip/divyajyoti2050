@@ -62,7 +62,11 @@ export const VedicDatePickerModal: React.FC<VedicDatePickerModalProps> = ({
     'जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून',
     'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'
   ];
-  const monthLabel = language === 'or' ? MONTH_NAMES_OR[month] : language === 'hi' ? MONTH_NAMES_HI[month] : currentMonth.toLocaleString('default', { month: 'long' });
+  const MONTH_NAMES_EN = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  const monthList = language === 'or' ? MONTH_NAMES_OR : language === 'hi' ? MONTH_NAMES_HI : MONTH_NAMES_EN;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
@@ -71,7 +75,7 @@ export const VedicDatePickerModal: React.FC<VedicDatePickerModalProps> = ({
         <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-4">
           <div className="flex items-center gap-2 text-cosmic-gold font-bold text-sm">
             <CalendarIcon className="w-4 h-4 text-cosmic-saffron" />
-            <span>{language === 'or' ? 'ତାରିଖ ବାଛନ୍ତୁ (Visual Calendar)' : language === 'hi' ? 'तारीख चुनें (Visual Calendar)' : 'Choose Date'}</span>
+            <span>{language === 'or' ? 'ତାରିଖ ବାଛନ୍ତୁ (୧୯୦୦–୨୧୫୦)' : language === 'hi' ? 'तारीख चुनें (१९००–२१५०)' : 'Choose Date (1900–2150)'}</span>
           </div>
           <button
             type="button"
@@ -82,22 +86,47 @@ export const VedicDatePickerModal: React.FC<VedicDatePickerModalProps> = ({
           </button>
         </div>
 
-        {/* Month Navigation */}
-        <div className="flex items-center justify-between mb-4 bg-black/50 border border-white/10 rounded-2xl px-3 py-2">
+        {/* Month & Perpetual 1900–2150 Year Navigation */}
+        <div className="flex items-center justify-between gap-1.5 mb-4 bg-black/50 border border-white/10 rounded-2xl px-2.5 py-2">
           <button
             type="button"
             onClick={prevMonth}
-            className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
+            disabled={year <= 1900 && month === 0}
+            className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-40 text-slate-300 hover:text-white transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <div className="text-sm font-bold font-serif text-cosmic-gold">
-            {monthLabel} {formatNumber(year)}
+          <div className="flex items-center gap-1.5">
+            <select
+              aria-label="Month"
+              value={month}
+              onChange={(e) => setCurrentMonth(new Date(year, Number(e.target.value), 1))}
+              className="bg-slate-950 border border-amber-500/30 rounded-lg px-2 py-1 text-xs font-bold text-cosmic-gold focus:outline-none cursor-pointer"
+            >
+              {monthList.map((mName, idx) => (
+                <option key={idx} value={idx} className="bg-slate-950 text-white">
+                  {mName}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Year"
+              value={Math.min(2150, Math.max(1900, year))}
+              onChange={(e) => setCurrentMonth(new Date(Number(e.target.value), month, 1))}
+              className="bg-slate-950 border border-amber-500/30 rounded-lg px-2 py-1 text-xs font-bold text-cosmic-gold focus:outline-none cursor-pointer"
+            >
+              {Array.from({ length: 251 }, (_, i) => 1900 + i).map((yr) => (
+                <option key={yr} value={yr} className="bg-slate-950 text-white">
+                  {formatNumber(yr)}
+                </option>
+              ))}
+            </select>
           </div>
           <button
             type="button"
             onClick={nextMonth}
-            className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
+            disabled={year >= 2150 && month === 11}
+            className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-40 text-slate-300 hover:text-white transition-colors"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -151,7 +180,7 @@ export const VedicDatePickerModal: React.FC<VedicDatePickerModalProps> = ({
             }}
             className="flex-1 py-1.5 rounded-xl bg-cosmic-950 border border-white/10 text-slate-300 hover:border-cosmic-gold text-xs font-medium transition-colors"
           >
-            {language === 'or' ? 'ଆଜି (Today)' : 'Today'}
+            {language === 'or' ? 'ଆଜି' : language === 'hi' ? 'आज' : 'Today'}
           </button>
           <button
             type="button"
@@ -163,7 +192,7 @@ export const VedicDatePickerModal: React.FC<VedicDatePickerModalProps> = ({
             }}
             className="flex-1 py-1.5 rounded-xl bg-cosmic-950 border border-white/10 text-slate-300 hover:border-cosmic-gold text-xs font-medium transition-colors"
           >
-            {language === 'or' ? 'ଆସନ୍ତାକାଲି (Tomorrow)' : 'Tomorrow'}
+            {language === 'or' ? 'ଆସନ୍ତାକାଲି' : language === 'hi' ? 'कल' : 'Tomorrow'}
           </button>
         </div>
 

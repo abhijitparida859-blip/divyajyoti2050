@@ -1,6 +1,7 @@
-import { JanmaPanchangaData, PlanetName } from '../../types/jataka';
-import { NAKSHATRA_NAMES } from '../panjika/panjika_engine';
+import { JanmaPanchangaData, PlanetName, PlanetPosition } from '../../types/jataka';
 import { normalizeDegrees } from '../astronomy/ephemeris';
+import { getLocalSolarDayInfo } from '../astronomy/solar_lunar';
+import { NAKSHATRA_NAMES_TRILINGUAL } from './jataka_localization';
 
 const TITHI_NAMES = [
   { en: 'Shukla Pratipada', hi: 'शुक्ल प्रतिपदा', or: 'ଶୁକ୍ଳ ପ୍ରତିପଦା' },
@@ -95,7 +96,12 @@ const MOVABLE_KARANAS = [
 export function calculateJanmaPanchanga(
   sunLongitude: number,
   moonLongitude: number,
-  birthDate: Date
+  birthDate: Date,
+  latitude: number = 20.2961,
+  longitude: number = 85.8245,
+  tzOffsetHours: number = 5.5,
+  planets?: Record<PlanetName, PlanetPosition>,
+  ascSignIndex?: number
 ): JanmaPanchangaData {
   // 1. Tithi
   const diffDeg = normalizeDegrees(moonLongitude - sunLongitude);
@@ -103,13 +109,13 @@ export function calculateJanmaPanchanga(
   const tithiName = TITHI_NAMES[tithiIndex];
   const tithiLord = TITHI_LORDS[tithiIndex];
 
-  // 2. Vara
-  const dayOfWeek = birthDate.getDay();
-  const vara = VARA_INFO[dayOfWeek];
+  // 2. Vedic Vara (anchored to birth location sunrise & timezone)
+  const solar = getLocalSolarDayInfo(birthDate, latitude, longitude, tzOffsetHours);
+  const vara = VARA_INFO[solar.vedicWeekday] || VARA_INFO[0];
 
-  // 3. Nakshatra
-  const nakIndex = Math.min(26, Math.floor(normalizeDegrees(moonLongitude) / (360 / 27)));
-  const nakNameOdia = NAKSHATRA_NAMES[nakIndex] || 'ଅଶ୍ୱିନୀ';
+  // 3. Nakshatra (trilingual)
+  const nakIndex = ((Math.floor(normalizeDegrees(moonLongitude) / (360 / 27)) % 27) + 27) % 27;
+  const nakNames = NAKSHATRA_NAMES_TRILINGUAL[nakIndex] || NAKSHATRA_NAMES_TRILINGUAL[0];
   const VIMSHOTTARI_LORDS: PlanetName[] = [
     'Ketu', 'Shukra', 'Surya', 'Chandra', 'Mangala', 'Rahu', 'Guru', 'Shani', 'Budha'
   ];
@@ -171,7 +177,7 @@ export function calculateJanmaPanchanga(
     },
     nakshatra: {
       name: { en: 'Janma Nakshatra', hi: 'जन्म नक्षत्र', or: 'ଜନ୍ମ ନକ୍ଷତ୍ର' },
-      value: { en: nakNameOdia, hi: nakNameOdia, or: nakNameOdia },
+      value: { en: nakNames.en, hi: nakNames.hi, or: nakNames.or },
       rulingLord: nakLord,
       element: { en: 'Vayu (Mind & Thought Currents)', hi: 'वायु तत्त्व', or: 'ବାୟୁ ତତ୍ତ୍ୱ' },
       significance: {
@@ -202,13 +208,70 @@ export function calculateJanmaPanchanga(
         or: 'କର୍ମନିଷ୍ଠା, ବ୍ୟବସାୟିକ ଦକ୍ଷତା ଓ କାର୍ଯ୍ୟ ସିଦ୍ଧିର ସାମର୍ଥ୍ୟ।'
       }
     },
-    elementalBalance: {
-      dominantElement: { en: 'Harmonized Vedic Pancha-Mahabhutas', hi: 'संतुलित पंचमहाभूत', or: 'ସନ୍ତୁଳିତ ପଞ୍ଚମହାଭୂତ' },
-      summary: {
-        en: `Birth supported by ${tithiName.en} (Jala), ${vara.name.en} (Agni), ${nakNameOdia} (Vayu), ${yoga.en} (Akasha), and ${karanaObj.en} (Prithvi), establishing holistic destiny vitality.`,
-        hi: `आपकी जन्म कुंडली में ${tithiName.hi}, ${vara.name.hi}, ${nakNameOdia}, ${yoga.hi} और ${karanaObj.hi} का सुंदर समन्वय जीवन को स्थायित्व और शुभ ऊर्जा प्रदान करता है।`,
-        or: `ଆପଣଙ୍କ ଜନ୍ମରେ ${tithiName.or} (ଜଳ), ${vara.name.or} (ଅଗ୍ନି), ${nakNameOdia} (ବାୟୁ), ${yoga.or} (ଆକାଶ) ଏବଂ ${karanaObj.or} (ପୃଥିବୀ) ର ପଞ୍ଚତତ୍ତ୍ୱ ସମନ୍ୱୟ ଆପଣଙ୍କ ଜୀବନକୁ ଅପୂର୍ବ ଶକ୍ତି ଓ ସ୍ଥିରତା ଦେଇଥାଏ।`
+    elementalBalance: (() => {
+      // Real mathematical Pancha-Tattva distribution across 9 Grahas + Lagna (weight 2) + Moon (weight 1 bonus)
+      const counts = { Agni: 0, Prithvi: 0, Vayu: 0, Jala: 0 };
+      const addBySignIdx = (sIdx: number, w = 1) => {
+        const mod = ((sIdx % 4) + 4) % 4;
+        if (mod === 0) counts.Agni += w;
+        else if (mod === 1) counts.Prithvi += w;
+        else if (mod === 2) counts.Vayu += w;
+        else counts.Jala += w;
+      };
+      if (planets) {
+        (Object.values(planets) as PlanetPosition[]).forEach(p => addBySignIdx(p.signIndex, 1));
+      } else {
+        addBySignIdx(Math.floor(normalizeDegrees(sunLongitude) / 30), 2);
+        addBySignIdx(Math.floor(normalizeDegrees(moonLongitude) / 30), 2);
       }
-    }
+      if (typeof ascSignIndex === 'number') addBySignIdx(ascSignIndex, 2);
+      addBySignIdx(Math.floor(normalizeDegrees(moonLongitude) / 30), 1);
+
+      const totalW = Math.max(1, counts.Agni + counts.Prithvi + counts.Vayu + counts.Jala);
+      const pct = {
+        Agni: Math.round((counts.Agni / totalW) * 100),
+        Prithvi: Math.round((counts.Prithvi / totalW) * 100),
+        Vayu: Math.round((counts.Vayu / totalW) * 100),
+        Jala: Math.round((counts.Jala / totalW) * 100),
+      };
+      const entries: [keyof typeof pct, number][] = [
+        ['Agni', pct.Agni],
+        ['Prithvi', pct.Prithvi],
+        ['Vayu', pct.Vayu],
+        ['Jala', pct.Jala],
+      ];
+      entries.sort((a, b) => b[1] - a[1]);
+      const [topKey, topPct] = entries[0];
+      const LABELS: Record<keyof typeof pct, { en: string; hi: string; or: string }> = {
+        Agni: {
+          en: `Agni (Fire) Dominant • ${topPct}%`,
+          hi: `अग्नि तत्त्व प्रधान (${topPct}%)`,
+          or: `ଅଗ୍ନି ତତ୍ତ୍ୱ ପ୍ରଧାନ (${topPct}%)`,
+        },
+        Prithvi: {
+          en: `Prithvi (Earth) Dominant • ${topPct}%`,
+          hi: `पृथ्वी तत्त्व प्रधान (${topPct}%)`,
+          or: `ପୃଥିବୀ ତତ୍ତ୍ୱ ପ୍ରଧାନ (${topPct}%)`,
+        },
+        Vayu: {
+          en: `Vayu (Air) Dominant • ${topPct}%`,
+          hi: `वायु तत्त्व प्रधान (${topPct}%)`,
+          or: `ବାୟୁ ତତ୍ତ୍ୱ ପ୍ରଧାନ (${topPct}%)`,
+        },
+        Jala: {
+          en: `Jala (Water) Dominant • ${topPct}%`,
+          hi: `जल तत्त्व प्रधान (${topPct}%)`,
+          or: `ଜଳ ତତ୍ତ୍ୱ ପ୍ରଧାନ (${topPct}%)`,
+        },
+      };
+      return {
+        dominantElement: LABELS[topKey],
+        summary: {
+          en: `Real Natal Tattva Balance — Fire ${pct.Agni}% • Earth ${pct.Prithvi}% • Air ${pct.Vayu}% • Water ${pct.Jala}%. Birth anchored in ${tithiName.en}, ${vara.name.en}, ${nakNames.en}, ${yoga.en}, and ${karanaObj.en}.`,
+          hi: `वास्तविक पंचतत्त्व संतुलन — अग्नि ${pct.Agni}% • पृथ्वी ${pct.Prithvi}% • वायु ${pct.Vayu}% • जल ${pct.Jala}%। जन्म ${tithiName.hi}, ${vara.name.hi}, ${nakNames.hi}, ${yoga.hi} एवं ${karanaObj.hi} से पुष्ट है।`,
+          or: `ପ୍ରକୃତ ପଞ୍ଚତତ୍ତ୍ୱ ସନ୍ତୁଳନ — ଅଗ୍ନି ${pct.Agni}% • ପୃଥିବୀ ${pct.Prithvi}% • ବାୟୁ ${pct.Vayu}% • ଜଳ ${pct.Jala}%। ଜନ୍ମ ${tithiName.or}, ${vara.name.or}, ${nakNames.or}, ${yoga.or} ଓ ${karanaObj.or} ଦ୍ୱାରା ସମର୍ଥିତ।`,
+        },
+      };
+    })()
   };
 }

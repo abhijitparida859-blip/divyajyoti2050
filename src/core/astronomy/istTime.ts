@@ -63,6 +63,15 @@ export function istInstantFromMinutes(parts: CivilDateParts, minutesFromMidnight
   return new Date(Date.UTC(parts.year, parts.month, parts.day) - IST_OFFSET_MS + wrapped * 60000);
 }
 
+/**
+ * Absolute instant of an IST offset in minutes from `parts` midnight,
+ * preserving day rollover when `totalMinutes >= 1440` (e.g. post-midnight Nishitha)
+ * or `totalMinutes < 0`.
+ */
+export function istInstantFromTotalMinutes(parts: CivilDateParts, totalMinutes: number): Date {
+  return new Date(Date.UTC(parts.year, parts.month, parts.day) - IST_OFFSET_MS + totalMinutes * 60000);
+}
+
 /** IST wall-clock minutes (0..1439) of an absolute instant. */
 export function getIstClockMinutes(instant: Date): number {
   const shifted = new Date(instant.getTime() + IST_OFFSET_MS);

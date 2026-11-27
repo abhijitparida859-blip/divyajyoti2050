@@ -1,5 +1,6 @@
 import { ZodiacSign, PlanetName, PlanetPosition, HouseInfo, BhavaDetailedAnalysis, BhavaAnalysisItem } from '../../types/jataka';
 import { RASHI_LORDS, ZODIAC_SIGNS } from './kundali_engine';
+import { DIGNITY_NAMES_TRILINGUAL, formatHouseOrdinal, getLocalizedPlanet } from './jataka_localization';
 
 const BHAVA_METADATA = [
   {
@@ -156,10 +157,14 @@ export function calculateDetailedBhavaAnalysis(
     else if ([5, 9].includes(lordPlacementHouse)) score += 15;
     else if ([6, 8, 12].includes(lordPlacementHouse)) score -= 14;
 
-    // Occupants benefic / malefic effect
+    // Occupants benefic / malefic effect (including Sun and Moon)
     occupants.forEach((p) => {
-      if (['Guru', 'Shukra', 'Budha'].includes(p)) score += 6;
-      else if (['Shani', 'Rahu', 'Ketu', 'Mangala'].includes(p)) {
+      if (['Guru', 'Shukra', 'Budha', 'Chandra'].includes(p)) score += 6;
+      else if (p === 'Surya') {
+        if ([3, 6, 10, 11].includes(h)) score += 7;
+        else if ([1, 5, 9].includes(h)) score += 3;
+        else score -= 3;
+      } else if (['Shani', 'Rahu', 'Ketu', 'Mangala'].includes(p)) {
         // Upachaya houses (3, 6, 10, 11) welcome malefics!
         if ([3, 6, 10, 11].includes(h)) score += 8;
         else score -= 6;
@@ -174,15 +179,24 @@ export function calculateDetailedBhavaAnalysis(
 
     const meta = BHAVA_METADATA[houseIndex];
 
-    // Build multilingual detailed predictions
-    let predEn = `${meta.name.en} is ruled by ${lord} placed in the ${lordPlacementHouse}th house in a ${lordDignity.toLowerCase()} state. `;
-    let predHi = `${meta.name.hi} के स्वामी ${lord} ${lordPlacementHouse}वें भाव में ${lordDignity} स्थिति में विराजमान हैं। `;
-    let predOr = `${meta.name.or}ର ଅଧିପତି ${lord} ${lordPlacementHouse}ମ ଭାବରେ ${lordDignity} ସ୍ଥିତିରେ ଅବସ୍ଥାନ କରୁଛନ୍ତି। `;
+    // Build multilingual detailed predictions (no English leaks in hi/or)
+    const lordEn = getLocalizedPlanet(lord, 'en');
+    const lordHi = getLocalizedPlanet(lord, 'hi');
+    const lordOr = getLocalizedPlanet(lord, 'or');
+    const digEntry = DIGNITY_NAMES_TRILINGUAL[lordDignity] || DIGNITY_NAMES_TRILINGUAL.Neutral;
+    const occEn = occupants.map(p => getLocalizedPlanet(p, 'en')).join(', ');
+    const occHi = occupants.map(p => getLocalizedPlanet(p, 'hi')).join(', ');
+    const occOr = occupants.map(p => getLocalizedPlanet(p, 'or')).join(', ');
+    const artEn = /^[aeiou]/i.test(digEntry.en) ? 'an' : 'a';
+
+    let predEn = `${meta.name.en} is ruled by ${lordEn} placed in the ${formatHouseOrdinal(lordPlacementHouse, 'en')} house in ${artEn} ${digEntry.en} state. `;
+    let predHi = `${meta.name.hi} के स्वामी ${lordHi} ${formatHouseOrdinal(lordPlacementHouse, 'hi')} भाव में ${digEntry.hi} स्थिति में विराजमान हैं। `;
+    let predOr = `${meta.name.or}ର ଅଧିପତି ${lordOr} ${formatHouseOrdinal(lordPlacementHouse, 'or')} ଭାବରେ ${digEntry.or} ସ୍ଥିତିରେ ଅବସ୍ଥାନ କରୁଛନ୍ତି। `;
 
     if (occupants.length > 0) {
-      predEn += `Influenced by occupying planets: ${occupants.join(', ')}. `;
-      predHi += `इस भाव में ${occupants.join(', ')} का प्रभाव स्थित है। `;
-      predOr += `ଏହି ଭାବରେ ${occupants.join(', ')} ଉପସ୍ଥିତ ଅଛନ୍ତି। `;
+      predEn += `Influenced by occupying planets: ${occEn}. `;
+      predHi += `इस भाव में ${occHi} का प्रभाव स्थित है। `;
+      predOr += `ଏହି ଭାବରେ ${occOr} ଉପସ୍ଥିତ ଅଛନ୍ତି। `;
     }
 
     if (score >= 70) {

@@ -5,6 +5,7 @@ import {
   loadRealPlanetTexture
 } from './planetTextures';
 import { RotateCw, Eye, Sparkles } from 'lucide-react';
+import { useI18n } from '../../localization/i18n';
 
 interface Planet3DViewerProps {
   planetKey: string;
@@ -21,6 +22,9 @@ export const Planet3DViewer: React.FC<Planet3DViewerProps> = ({
   rotationPeriod = '9h 55m',
   themeColor = '#eab308'
 }) => {
+  const { language } = useI18n();
+  const tr = (orText: string, hiText: string, enText: string) =>
+    language === 'or' ? orText : language === 'hi' ? hiText : enText;
   const mountRef = useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
@@ -293,7 +297,7 @@ export const Planet3DViewer: React.FC<Planet3DViewerProps> = ({
             style={{ borderColor: `${themeColor}60`, color: themeColor, backgroundColor: `${themeColor}15` }}
           >
             <Sparkles className="w-3 h-3 animate-spin-slow" />
-            3D WebGL Realtime Model
+            {tr('3D WebGL ରିଅଲ୍-ଟାଇମ୍ ମଡେଲ୍', '3D WebGL रियल-टाइम मॉडल', '3D WebGL Realtime Model')}
           </span>
         </div>
 
@@ -301,10 +305,10 @@ export const Planet3DViewer: React.FC<Planet3DViewerProps> = ({
           type="button"
           onClick={() => setAutoRotate(!autoRotate)}
           className="pointer-events-auto px-2 py-1 rounded-lg text-[10px] font-mono font-semibold bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700 backdrop-blur-md transition-all flex items-center gap-1 cursor-pointer"
-          title="Toggle Auto Rotation"
+          title={tr('ସ୍ୱୟଂ ଘୂର୍ଣ୍ଣନ ବଦଳାନ୍ତୁ', 'स्वतः घूर्णन बदलें', 'Toggle Auto Rotation')}
         >
           <RotateCw className={`w-3 h-3 ${autoRotate ? 'animate-spin-slow text-emerald-400' : 'text-slate-400'}`} />
-          <span>{autoRotate ? 'Auto-Spin' : 'Paused'}</span>
+          <span>{autoRotate ? tr('ସ୍ୱୟଂ-ଘୂର୍ଣ୍ଣନ', 'स्वतः घूर्णन', 'Auto-Spin') : tr('ସ୍ଥିର', 'रुका हुआ', 'Paused')}</span>
         </button>
       </div>
 
@@ -312,7 +316,7 @@ export const Planet3DViewer: React.FC<Planet3DViewerProps> = ({
       <div className="relative z-10 p-3 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent flex items-end justify-between pointer-events-none">
         <div className="space-y-0.5">
           <span className="text-[10px] text-slate-400 font-mono block">
-            Axial Tilt: <span className="text-amber-300 font-bold">{axialTilt}</span> • Rotation: <span className="text-cyan-300 font-bold">{rotationPeriod}</span>
+            {tr('ଅକ୍ଷୀୟ ଢଳାଣ:', 'अक्षीय झुकाव:', 'Axial Tilt:')} <span className="text-amber-300 font-bold">{axialTilt}</span> • {tr('ଘୂର୍ଣ୍ଣନ:', 'घूर्णन:', 'Rotation:')} <span className="text-cyan-300 font-bold">{rotationPeriod}</span>
           </span>
           <p className="text-[11px] text-slate-200 font-medium">
             {name}
@@ -321,7 +325,7 @@ export const Planet3DViewer: React.FC<Planet3DViewerProps> = ({
 
         <div className="text-[10px] text-slate-400 font-mono bg-slate-900/80 px-2 py-1 rounded-md border border-slate-800 flex items-center gap-1">
           <Eye className="w-3 h-3 text-sky-400" />
-          <span>ମାଉସ୍ ଡ୍ରାଗ୍ କରି 360° ଘୁରାନ୍ତୁ</span>
+          <span>{tr('ମାଉସ୍ ଡ୍ରାଗ୍ କରି 360° ଘୁରାନ୍ତୁ', 'माउस ड्रैग कर 360° घुमाएँ', 'Drag mouse to rotate 360°')}</span>
         </div>
       </div>
     </div>
