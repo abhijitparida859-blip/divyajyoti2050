@@ -51,7 +51,15 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
 - Redesigned pages are listed in `REDESIGNED_TABS` (`src/App.tsx`) → `main.dj-page`; others keep `dj-legacy-page`. Done so far: `#panjika` (Aaj).
 - Status tokens: `dj-good` / `dj-bad` / `dj-info` (light/dark aware). Wrap legacy dark 3D/sky widgets in `.dj-stage` so they keep a dark canvas in light themes.
 - Font sizes in rem only (`text-[0.6875rem]`, never `text-[10px]`) so the text-size setting scales them; 11px minimum on redesigned pages. `<html lang>` follows the UI language; letter-spacing is reset for `hi`/`or` inside `.dj-page`.
-- Aaj page pieces: `PanjikaDateBar.tsx` (date ‹ › + paddhati sheet), `PanjikaMobileHub.tsx` (5 chips), `PanjikaTodayCards.tsx` (Now / Shubh-Ashubh / My Rashi / Next festivals), `home/choghadiyaClock.ts` (shared Choghadiya math).
+- Panchang (Aaj) page — final version (bottom tab label ପାଞ୍ଜି / पंचांग / Panchang; chips आज · मुहूर्त · राशिफल · 3D आकाश · पर्व-व्रत):
+  - `PanjikaDateBar.tsx`: one-row date bar ‹ › plus exports `PanjikaPaddhatiChip` (shown inside the hero via `paddhatiSlot`) and `PanjikaPaddhatiSheet`.
+  - `home/DivineHeroSection.tsx`: Tithi first on phone, `limbsDetailSlot` ("पूरा विवरण" expander), `onOpenMoon3D` link, 2 Gita verses (`secondaryShlokaVerse`) and share sends the verse on screen (`onOpenSharePoster('primary'|'secondary')`). `DailyShlokaCard` is no longer used on this page (file kept, still tested).
+  - `PanjikaTodayCards.tsx`: Now card (`nextShubh`), Shubh-Ashubh sorted live → upcoming → done, `PanjikaRulesCard` (यात्रा व नियम), My Rashi card with inline `BottomSheet` picker.
+  - Muhurat tab: `DivineCommandCenter` has `part` = `'clock' | 'events' | 'all'`; Kalachakra on top, then phone sub-tabs मुहूर्त / चौघड़िया / होरा / लग्न (`muhuratTab` in `PanjikaView`), one shortcuts row (`panjika-muhurat-bridges`). Choghadiya and Hora have a day/night toggle below `md`; both lists side by side from `md`.
+  - `PanjikaHoraLagna.tsx`: `PanjikaHoraCard` (24 planetary horas) and `PanjikaLagnaCard` (12 daily lagnas) from `odiaDayInfo.planetaryHoras` / `dailyLagnas`; live status uses the sunrise → next-sunrise timeline.
+  - 3D tab: `MoonOrb3D` + `GrahaTransitStrip` (compact `graha-planet-list`). Festivals tab: `UpcomingFestivals` only. Rashifal tab: `DailyRashiPulseStrip`.
+  - Every card here uses `dj-*` tokens; only the 3D/sky viewports (DCC sky panel, 3D Moon, Navagraha, hero emblem, choghadiya dial) stay dark. `SmartBannerAd` (shell ad strip) is themed too.
+  - `home/choghadiyaClock.ts` holds the shared Choghadiya math.
 
 ## 4. Mandatory Engineering Rules
 1. **Strict Page Isolation**: When working on one page/module, do not modify unrelated pages (especially finished `#panjika`, `#calendar`, `#jataka`) unless explicitly requested.

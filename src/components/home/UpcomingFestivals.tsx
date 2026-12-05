@@ -184,8 +184,8 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
       data-testid="upcoming-festivals-card"
       className="rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-3">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-3 gap-y-2.5 mb-3">
+        <div className="min-w-0 sm:flex-1">
           <h3 className="flex items-start gap-2 text-base font-semibold leading-snug">
             <Sparkles className="h-5 w-5 shrink-0 text-dj-accent mt-0.5" aria-hidden="true" />
             <span className="min-w-0">
@@ -207,7 +207,7 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
             type="button"
             data-testid="festivals-bridge-calendar"
             onClick={() => onNavigate('calendar')}
-            className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-dj-info/40 bg-dj-info/10 hover:bg-dj-info/20 px-3.5 text-sm font-semibold text-dj-info transition-colors cursor-pointer"
+            className="inline-flex w-full sm:w-auto shrink-0 justify-center min-h-[2.75rem] items-center gap-1.5 rounded-full border border-dj-info/40 bg-dj-info/10 hover:bg-dj-info/20 px-3.5 text-sm font-semibold text-dj-info transition-colors cursor-pointer"
           >
             <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{L('ସମ୍ପୂର୍ଣ୍ଣ ମାସିକ କ୍ୟାଲେଣ୍ଡର', 'पूरा मासिक कैलेंडर', 'Full monthly calendar')}</span>
