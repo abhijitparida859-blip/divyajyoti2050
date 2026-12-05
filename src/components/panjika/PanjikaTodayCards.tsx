@@ -753,8 +753,8 @@ export const PanjikaBookCard: React.FC<BookCardProps> = ({
       <div className="min-w-0 flex-1">
         <h3 className="text-base font-semibold flex items-center gap-2">
           {isViewingToday
-            ? pick(language, { or: 'ଆଜିର ପଞ୍ଜି ପୁସ୍ତକ', hi: 'आज का पंचांग पुस्तक', en: "Today's Panchang book" })
-            : pick(language, { or: 'ପଞ୍ଜି ପୁସ୍ତକ', hi: 'पंचांग पुस्तक', en: 'Panchang book' })}
+            ? pick(language, { or: 'ଆଜିର ପାଞ୍ଜି ପୁସ୍ତକ', hi: 'आज का पंचांग पुस्तक', en: "Today's Panchang book" })
+            : pick(language, { or: 'ପାଞ୍ଜି ପୁସ୍ତକ', hi: 'पंचांग पुस्तक', en: 'Panchang book' })}
           <TwinkleStars seed={8} />
         </h3>
         <p className="mt-0.5 text-sm leading-snug text-dj-muted">

@@ -20,11 +20,12 @@ describe('All-Year 2026 Canonical Odia Festival Audit', () => {
     expect(festivalDates['saraswati_puja']).toHaveLength(1);
     expect(festivalDates['saraswati_puja']).toEqual(['2026-01-23']);
 
-    // 2. Raja Parba 4-Day Solar Agrarian Festival in June (NOT May)
-    expect(festivalDates['pahili_raja']).toEqual(['2026-06-15']);
-    expect(festivalDates['raja_sankranti']).toEqual(['2026-06-16']);
-    expect(festivalDates['shesa_raja']).toEqual(['2026-06-17']);
-    expect(festivalDates['basumati_snana']).toEqual(['2026-06-18']);
+    // 2. Raja Parba 4-Day Solar Agrarian Festival in June (NOT May). Mithuna transit ~12:45 IST on 15 June,
+    // so Raja Sankranti = 15 June (Odisha 2026 holiday list), Pahili Raja the day before.
+    expect(festivalDates['pahili_raja']).toEqual(['2026-06-14']);
+    expect(festivalDates['raja_sankranti']).toEqual(['2026-06-15']);
+    expect(festivalDates['shesa_raja']).toEqual(['2026-06-16']);
+    expect(festivalDates['basumati_snana']).toEqual(['2026-06-17']);
 
     // 3. Jyestha / Deva Snana Purnima: 2026 has Adhika Jyestha (May 17 - Jun 15), so Nija Sabitri falls on May 16 and Snana Purnima on Jun 30
     expect(festivalDates['sabitri_amavasya']).toEqual(['2026-05-16']);

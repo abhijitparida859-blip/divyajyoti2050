@@ -1105,7 +1105,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
     const eraData = (() => {
       if (!repDay) {
         return {
-          ankaNumber: 71,
+          ankaNumber: null as number | null,
           amliYear: currentYear - 592,
           vikramYear: mIdx < 3 ? currentYear + 56 : currentYear + 57,
           shakaYear: mIdx < 3 ? currentYear - 79 : currentYear - 78,
@@ -1500,14 +1500,18 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
               </>
             ) : (
               <>
-                <span>
-                  {language === 'or'
-                    ? `ରାଜାଙ୍କ ଅଙ୍କ: ଶ୍ରୀଦିବ୍ୟସିଂହଦେବ ମହାରାଜାଙ୍କ ${formatOdiaNum(eraData.ankaNumber)} ଅଙ୍କ`
-                    : language === 'hi'
-                    ? `गजपति श्रीदिव्यसिंहदेव अंक: ${toLocalizedDigits(eraData.ankaNumber, 'hi')} (पुरी)`
-                    : `Gajapati Dibyasingha Deva Anka: ${eraData.ankaNumber}`}
-                </span>
-                <span>•</span>
+                {eraData.ankaNumber !== null && (
+                  <>
+                    <span>
+                      {language === 'or'
+                        ? `ରାଜାଙ୍କ ଅଙ୍କ: ଶ୍ରୀଦିବ୍ୟସିଂହଦେବ ମହାରାଜାଙ୍କ ${formatOdiaNum(eraData.ankaNumber)} ଅଙ୍କ`
+                        : language === 'hi'
+                        ? `गजपति श्रीदिव्यसिंहदेव अंक: ${toLocalizedDigits(eraData.ankaNumber, 'hi')} (पुरी)`
+                        : `Gajapati Dibyasingha Deva Anka: ${eraData.ankaNumber}`}
+                    </span>
+                    <span>•</span>
+                  </>
+                )}
                 <span>
                   {language === 'or'
                     ? `ଆମଳି ସାଲ: ${formatOdiaNum(eraData.amliYear)}`

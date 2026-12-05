@@ -326,11 +326,11 @@ describe('All-India Official 36 States / 778 Districts & 2026 Panchang Audit', (
     expect(odisha.adhikaDates).not.toContain('2026-05-16');
     expect(odisha.adhikaDates).not.toContain('2026-06-30');
 
-    // Solar Raja Parba remains on exact June 2026 dates despite Adhika Jyestha
-    expect(odisha.festivalDates['pahili_raja']).toEqual(['2026-06-15']);
-    expect(odisha.festivalDates['raja_sankranti']).toEqual(['2026-06-16']);
-    expect(odisha.festivalDates['shesa_raja']).toEqual(['2026-06-17']);
-    expect(odisha.festivalDates['basumati_snana']).toEqual(['2026-06-18']);
+    // Solar Raja Parba remains on exact June 2026 dates despite Adhika Jyestha (Raja Sankranti 15 June)
+    expect(odisha.festivalDates['pahili_raja']).toEqual(['2026-06-14']);
+    expect(odisha.festivalDates['raja_sankranti']).toEqual(['2026-06-15']);
+    expect(odisha.festivalDates['shesa_raja']).toEqual(['2026-06-16']);
+    expect(odisha.festivalDates['basumati_snana']).toEqual(['2026-06-17']);
     expect(odisha.festivalDates['sabitri_amavasya']).toEqual(['2026-05-16']);
     expect(odisha.festivalDates['snana_purnima']).toEqual(['2026-06-30']);
 
@@ -352,7 +352,9 @@ describe('All-India Official 36 States / 778 Districts & 2026 Panchang Audit', (
       }
       if (s.stateEn === 'Tamil Nadu') {
         expect(s.festivalDates['varalakshmi_vratam']).toEqual(['2026-08-21']);
-        expect(s.festivalDates['thai_pongal']).toEqual(['2026-01-15']);
+        // Thirukanitha / Drik: Makara transit 3:13 PM on 14 Jan, before sunset → Thai 1 = 14 Jan
+        // (the 2026 TN gazette, which follows the Vakya almanac, kept the holiday on 15 Jan).
+        expect(s.festivalDates['thai_pongal']).toEqual(['2026-01-14']);
       }
       if (s.stateEn !== 'Odisha') {
         expect(s.beshaDates, `Jagannath Besha leaked into ${s.stateEn}`).toEqual([]);

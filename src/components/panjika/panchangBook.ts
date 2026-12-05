@@ -138,9 +138,9 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
   const tithiLine =
     monthName && (input.regionalDateLine || '').includes(monthName) ? tithiName : `${tithiName} · ${lunarMonth}`;
   const title = isViewingToday
-    ? L('ଆଜିର ପଞ୍ଜି', 'आज का पंचांग', "Today's Panchang")
-    : L('ଦୈନିକ ପଞ୍ଜି', 'दैनिक पंचांग', 'Daily Panchang');
-  const brandLine = L('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଜି', 'दिव्यज्योति वैदिक पंचांग', 'DivyaJyoti Vedic Panchang');
+    ? L('ଆଜିର ପାଞ୍ଜି', 'आज का पंचांग', "Today's Panchang")
+    : L('ଦୈନିକ ପାଞ୍ଜି', 'दैनिक पंचांग', 'Daily Panchang');
+  const brandLine = L('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति वैदिक पंचांग', 'DivyaJyoti Vedic Panchang');
 
   // ── 1. Five limbs + month & era ──
   const isBhadra = p.karana.nameKey === 'Vishti';
@@ -524,7 +524,7 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
       chapter: L('ଗଣନା ଓ ସୂଚନା', 'गणना व सूचना', 'Method & note'),
       paragraphs: [
         L(
-          `ଏହି ପଞ୍ଜି ${input.placeLabel} (${latLon}) ପାଇଁ ଚିତ୍ରାପକ୍ଷ ଲାହିଡ଼ୀ ଅୟନାଂଶ ଓ ପ୍ରକୃତ ସୂର୍ଯ୍ୟୋଦୟରୁ ଗଣିତ। ପରମ୍ପରା: ${input.paddhatiLabel}।`,
+          `ଏହି ପାଞ୍ଜି ${input.placeLabel} (${latLon}) ପାଇଁ ଚିତ୍ରାପକ୍ଷ ଲାହିଡ଼ୀ ଅୟନାଂଶ ଓ ପ୍ରକୃତ ସୂର୍ଯ୍ୟୋଦୟରୁ ଗଣିତ। ପରମ୍ପରା: ${input.paddhatiLabel}।`,
           `यह पंचांग ${input.placeLabel} (${latLon}) के लिए चित्रापक्ष लाहिड़ी अयनांश व वास्तविक सूर्योदय से गणित है। परंपरा: ${input.paddhatiLabel}।`,
           `Computed for ${input.placeLabel} (${latLon}) with Chitrapaksha Lahiri ayanamsa and the true local sunrise. Tradition: ${input.paddhatiLabel}.`
         ),

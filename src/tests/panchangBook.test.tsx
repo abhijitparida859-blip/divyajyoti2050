@@ -242,6 +242,12 @@ describe('Panchang book — all 36 States/UTs × OR/HI/EN', () => {
           expect(contents.match(/data-testid="panchang-book-toc-/g)?.length, `${tag} contents`).toBe(PAGE_IDS.length - 2);
 
           expect(book, `${tag} place`).toContain(placeLabel);
+          // Odia: the almanac is "ପାଞ୍ଜି" (not "ପଞ୍ଜି"); the app name is "… ବୈଦିକ ପଞ୍ଚାଙ୍ଗ"
+          if (lang === 'or') {
+            expect(book, `${tag} misspelt ପାଞ୍ଜି`).not.toMatch(/ପଞ୍ଜି(?!କ)/);
+            expect(data.title).toContain('ପାଞ୍ଜି');
+            expect(data.brandLine).toBe('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ');
+          }
           const broken = book.match(BROKEN_RE);
           expect(broken, `${tag} broken text near "${broken ? book.slice(Math.max(0, broken.index! - 60), broken.index! + 40) : ''}"`).toBeNull();
           if (!isOdishaState) {

@@ -368,6 +368,81 @@ export function computeMonthStartForSankranti(
   return sankMs <= apInstant.getTime() ? dSank : addCivilDays(dSank, 1);
 }
 
+/**
+ * The civil day a Sankranti festival is kept on. Each tradition reuses one of the month-start rules above:
+ * - 'tamil_sunset' — Drik / Dharmashastra rule: transit before sunset → that day, after sunset → next day
+ *   (Makar Sankranti 14 Jan 2026 for a 3:13 PM transit; Odisha Pana Sankranti 14 Apr 2024 for a 9:15 PM transit).
+ * - 'punjab_sangrand' — civil date of the transit (Sangrand, Harela, Kaveri Teerthodbhava, Makaravilakku).
+ * - 'odisha_sunrise' — first sunrise with the Sun in the new sign (Vishu: Vishukkani at dawn).
+ * - 'bengal_midnight' / 'kerala_aparahna' — first day of the Bengali / Malayalam month.
+ * `offsetDays: -1` keeps the festival on the last day of the old month (Poush Sankranti, Vishwakarma Puja).
+ */
+export interface SankrantiObservanceRule {
+  rule: RegionalSankrantiRule;
+  offsetDays: 0 | -1;
+}
+
+export interface ObservedSankrantiWindow {
+  /** Rashi (0 = Mesha) whose Sankranti is kept on that day, or null. */
+  twoDaysAgo: number | null;
+  yesterday: number | null;
+  today: number | null;
+  tomorrow: number | null;
+  /** Exact transit instant of the Sankranti kept today. */
+  todayInstant: Date | null;
+}
+
+const sunRashiAt = (instant: Date): number =>
+  Math.floor(normalizeDegrees(calculatePlanetaryPositions(instant).sun) / 30) % 12;
+
+/**
+ * Finds which Sankranti (if any) is kept on the day before yesterday, yesterday, today and tomorrow,
+ * using the exact transit instant and each tradition's day rule (works for any year, 1900–2150+).
+ */
+export function getObservedSankrantiWindow(
+  civilParts: CivilDateParts,
+  lat: number,
+  lon: number,
+  ruleFor: (rashiIdx: number) => SankrantiObservanceRule
+): ObservedSankrantiWindow {
+  const none: ObservedSankrantiWindow = {
+    twoDaysAgo: null,
+    yesterday: null,
+    today: null,
+    tomorrow: null,
+    todayInstant: null,
+  };
+  // A festival falls from 1 day before to 2 days after the transit day, so every transit that can be kept on
+  // D-2 … D+1 lies in [D-4 00:00, D+3 00:00). The Sun crosses at most one 30° boundary in those 7 days.
+  const windowStart = istInstantFromMinutes(addCivilDays(civilParts, -4), 0);
+  const windowEnd = istInstantFromMinutes(addCivilDays(civilParts, 3), 0);
+  const endRashi = sunRashiAt(windowEnd);
+  if (sunRashiAt(windowStart) === endRashi) return none;
+
+  let instant: Date | null = null;
+  for (const year of [civilParts.year, civilParts.year - 1, civilParts.year + 1]) {
+    const candidate = findExactSankrantiInstant(year, endRashi);
+    if (candidate.getTime() >= windowStart.getTime() && candidate.getTime() < windowEnd.getTime()) {
+      instant = candidate;
+      break;
+    }
+  }
+  if (!instant) return none;
+
+  const { rule, offsetDays } = ruleFor(endRashi);
+  const observedSerial =
+    daySerialFromParts(computeMonthStartForSankranti(instant, endRashi, lat, lon, rule)) + offsetDays;
+  const daySerial = daySerialFromParts(civilParts);
+  const pick = (serial: number): number | null => (observedSerial === serial ? endRashi : null);
+  return {
+    twoDaysAgo: pick(daySerial - 2),
+    yesterday: pick(daySerial - 1),
+    today: pick(daySerial),
+    tomorrow: pick(daySerial + 1),
+    todayInstant: observedSerial === daySerial ? instant : null,
+  };
+}
+
 interface SolarMonthSpan {
   rashiIdx: number;
   startParts: CivilDateParts;
@@ -668,7 +743,8 @@ export interface RegionalCalendarParams {
   tithiNumber: number;
   lunarMonthName: TrilingualText;
   isChaitraNewYearToday?: boolean;
-  ankaNumber?: number;
+  /** Gajapati Anka; null/undefined outside the known reign (then only the Amli year is shown). */
+  ankaNumber?: number | null;
   amliYear?: number;
 }
 
@@ -730,8 +806,9 @@ export function calculateRegionalCalendarInfo(params: RegionalCalendarParams): R
 
     if (systemId === 'odisha_solar') {
       const m = ODIA_MONTHS_I18N[solar.rashiIdx];
-      const anka = ankaNumber ?? 71;
-      const amli = amliYear ?? (y - 592);
+      const anka = typeof ankaNumber === 'number' ? ankaNumber : null;
+      // Amli (Sunia) year turns in Bhadraba (~Aug/Sep); without the lunar date use the Sept boundary.
+      const amli = amliYear ?? (civilParts.month >= 8 ? y - 592 : y - 593);
       return {
         systemId,
         isSolarPrimary: true,
@@ -750,12 +827,19 @@ export function calculateRegionalCalendarInfo(params: RegionalCalendarParams): R
           hi: `${m.hi} ${toDevaDigits(solar.solarDay)} दिन`,
           en: `${m.en} Day ${solar.solarDay}`,
         },
-        primaryEra: {
-          or: `ଗଜପତି ${toOdiaDigits(anka)} ଅଙ୍କ • ଆମଳି ${toOdiaDigits(amli)}`,
-          hi: `गजपति ${toDevaDigits(anka)} अंक • अमली ${toDevaDigits(amli)}`,
-          en: `Gajapati Anka ${anka} • Amli ${amli}`,
-        },
-        primaryEraNumber: anka,
+        primaryEra:
+          anka !== null
+            ? {
+                or: `ଗଜପତି ${toOdiaDigits(anka)} ଅଙ୍କ • ଆମଳି ${toOdiaDigits(amli)}`,
+                hi: `गजपति ${toDevaDigits(anka)} अंक • अमली ${toDevaDigits(amli)}`,
+                en: `Gajapati Anka ${anka} • Amli ${amli}`,
+              }
+            : {
+                or: `ଆମଳି ${toOdiaDigits(amli)}`,
+                hi: `अमली ${toDevaDigits(amli)}`,
+                en: `Amli ${amli}`,
+              },
+        primaryEraNumber: anka ?? amli,
         secondaryEra: {
           or: `ଶକାବ୍ଦ ${toOdiaDigits(shakaYear)}`,
           hi: `शक संवत् ${toDevaDigits(shakaYear)}`,

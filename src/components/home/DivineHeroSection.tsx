@@ -282,9 +282,9 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
         data-testid="panjika-hero-card"
         className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text px-4 pt-4 pb-5 sm:p-6"
         style={{
-          // Glossy top sheen + the accent glow (inline, so it replaces .dj-gloss's own sheen here)
+          // Glaze (diagonal streak + top reflection) + the accent glow (inline, so it replaces .dj-gloss's own sheen here)
           backgroundImage:
-            'linear-gradient(180deg, rgb(255 255 255 / 0.07) 0%, rgb(255 255 255 / 0) 42%), radial-gradient(ellipse 90% 60% at 50% 0%, rgb(var(--dj-accent) / 0.16), transparent 70%), radial-gradient(ellipse 60% 50% at 100% 100%, rgb(var(--dj-accent-2) / 0.10), transparent 70%)',
+            'linear-gradient(115deg, rgb(255 255 255 / 0) 22%, rgb(255 255 255 / 0.08) 30%, rgb(255 255 255 / 0.025) 37%, rgb(255 255 255 / 0) 44%), linear-gradient(180deg, rgb(255 255 255 / 0.14) 0%, rgb(255 255 255 / 0.05) 14%, rgb(255 255 255 / 0) 38%), radial-gradient(ellipse 90% 60% at 50% 0%, rgb(var(--dj-accent) / 0.16), transparent 70%), radial-gradient(ellipse 60% 50% at 100% 100%, rgb(var(--dj-accent-2) / 0.10), transparent 70%)',
         }}
       >
         {/* Quiet starfield (dark themes only — hidden in light themes via index.css) */}

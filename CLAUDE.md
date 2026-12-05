@@ -14,7 +14,7 @@ npm run dev -- --host
 # TypeScript check
 npx tsc --noEmit
 
-# Full test suite (96 test files, 526 tests passing at handoff)
+# Full test suite (97 test files, 567 tests passing at handoff)
 npx vitest run
 
 # Production build + sync Android WebView bundle
@@ -62,6 +62,10 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
   - `home/choghadiyaClock.ts` holds the shared Choghadiya math.
 - Glossy cards + twinkling stars (Dec 2026): add `dj-gloss` to a card (sheen via `background-image` + `box-shadow` only, so layout is unchanged) and `<TwinkleStars seed={n} />` (`src/components/common/TwinkleStars.tsx`) inline after a card title. Stars hold still when `html[data-dj-motion='calm']` (3D Lite, or Auto on a low-end phone — `isDecorMotionCalm()` in `appearance.ts`) or with reduced motion; gold `--dj-star` in light themes.
 - Panchang book (Aaj → `PanjikaBookCard`): `panjika/panchangBook.ts` builds 14 pages from engine output only (`buildPanchangBook`; Shubh-Ashubh shared with the page via `buildShubhAshubhItems`); `PanchangBookPages.tsx` draws one cream paper page (`variant` `screen` = rem, follows text size; `print` = fixed 520px / 13.5px, dense rows, exactly A5); `PanchangBookReader.tsx` (lazy chunk, portal) does page turn / swipe / contents jump, 2-page spread from 768px, Android back closes it (history marker, double-tap safe), PDF save/share via html2canvas + jsPDF A5. Reading is free; PDF needs PRO or the 24h rewarded pass `PANCHANG_BOOK_PDF_PASS` (`entitlementService.getPanchangBookPdfAccess()`). Tests: `src/tests/panchangBook.test.tsx` (36 States × or/hi/en).
+  - Odia spelling: the word is ପାଞ୍ଜି (never ପଞ୍ଜି); the formal brand line is ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ. Every reader page has the height of the tallest page: an invisible `sizer` copy of each page (no test ids, `tabIndex=-1`) sets the height, so short pages just leave space at the bottom.
+- Sankranti day rules (Dec 2026): `getObservedSankrantiWindow()` (`regionalCalendars.ts`) finds the exact solar transit and applies each state's tradition via `getStateSankrantiRule()` (`indianStateFestivals.ts`): Drik sunset rule for most states (incl. Odisha, TN, AP/TS/KA), Sangrand = civil date (Punjab, Haryana, Chandigarh, HP, J&K, Uttarakhand), Bengali/Assamese midnight rule (WB, Tripura, A&N, Assam, Arunachal), Kerala Vishu = first sunrise in Mesha. The engine passes `sankrantiRashiIdx` / yesterday / two-days-ago to the festival builders (Raja 4 days, Pongal days, Vasi Uttarayan, Kanuma). Checked against published 2024–2026 dates. Known: in 2026 the TN/AP/TS/KA government lists kept Pongal/Sankranti on Jan 15 (Vakya almanacs); the app follows Drik (Jan 14).
+- Gajapati Anka: shown only for the present reign (`GAJAPATI_ANKA_FIRST_SUNIA = 1970`, up to the coming year); otherwise `ankaNumber` is `null` and only the Amli year shows (engine era line and the printable wall calendar). Range test: `src/tests/panchangRange1950to2150.test.tsx` (published dates, 1950/2000/2050/2100/2150 full years, Panchang book at both ends).
+- Status Studio (opened from the hero Share button → `ViralPanchangCardModal` → `VedicTithiToolsSuite controlledTool="status"`, shared with the Calendar page): not yet redesigned. Its ₹2 / ₹5 packs (`poster_pack_10_rs2`, `video_pack_10_rs5`) are below Google Play's ₹10 India minimum and must change before launch; prices are also written into ~30 trilingual strings instead of read from `plans.ts`.
 
 ## 4. Mandatory Engineering Rules
 1. **Strict Page Isolation**: When working on one page/module, do not modify unrelated pages (especially finished `#panjika`, `#calendar`, `#jataka`) unless explicitly requested.

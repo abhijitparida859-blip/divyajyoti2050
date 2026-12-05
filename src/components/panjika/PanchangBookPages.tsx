@@ -114,9 +114,11 @@ export interface PanchangBookPageProps {
   variant: 'screen' | 'print';
   /** Contents page: jump to a page (screen only). */
   onJump?: (index: number) => void;
+  /** Invisible copy used only to give every page the height of the tallest one (no test ids). */
+  sizer?: boolean;
 }
 
-export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index, formatNumber, variant, onJump }) => {
+export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index, formatNumber, variant, onJump, sizer }) => {
   const page: BookPage = data.pages[index];
   if (!page) return null;
   const isPrint = variant === 'print';
@@ -187,7 +189,8 @@ export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index,
               {onJump && !isPrint ? (
                 <button
                   type="button"
-                  data-testid={`panchang-book-toc-${pg.id}`}
+                  tabIndex={sizer ? -1 : undefined}
+                  data-testid={sizer ? undefined : `panchang-book-toc-${pg.id}`}
                   onClick={() => onJump(i)}
                   className="flex w-full min-h-[2.75rem] items-center gap-[0.5em] text-left text-[0.9375em] cursor-pointer active:opacity-70"
                 >
@@ -269,7 +272,7 @@ export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index,
 
   return (
     <article
-      data-testid={`panchang-book-page-${page.id}`}
+      data-testid={sizer ? undefined : `panchang-book-page-${page.id}`}
       data-book-print-page={isPrint ? page.id : undefined}
       className="relative flex flex-col rounded-[0.5em]"
       style={{

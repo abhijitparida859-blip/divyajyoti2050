@@ -1,6 +1,7 @@
 // ============================================================================
 //  PANCHANG BOOK READER — read the day's Panchang like a book, save it as PDF
 //  • Phones: one page at a time; tablets (≥ 768px): two pages side by side
+//  • Every page has the same size (the tallest page's height at this width / text size)
 //  • Turn pages with ‹ › buttons, a swipe, or the arrow keys; contents page jumps
 //  • Android back button / Esc closes the book (history entry while open)
 //  • PDF: A5 pages rendered off-screen (html2canvas + jsPDF), saved or shared;
@@ -31,6 +32,7 @@ export interface PanchangBookReaderProps {
 }
 
 type PdfAction = 'save' | 'share';
+const noop = () => {};
 
 const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, language, formatNumber, onClose, autoPdf }) => {
   const L = (or: string, hi: string, en: string) => pick(language, { or, hi, en });
@@ -261,6 +263,19 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
 
   if (!open || typeof document === 'undefined') return null;
 
+  const sizerLayer = data ? (
+    <div
+      aria-hidden="true"
+      className={`invisible pointer-events-none [grid-area:1/1] grid ${isSpread ? 'grid-cols-2 gap-1.5' : 'grid-cols-1'}`}
+    >
+      {data.pages.map((pg, i) => (
+        <div key={pg.id} className="[grid-area:1/1] grid min-w-0 grid-cols-1">
+          <PanchangBookPage data={data} index={i} formatNumber={formatNumber} variant="screen" sizer onJump={noop} />
+        </div>
+      ))}
+    </div>
+  ) : null;
+
   const pagesInView = data ? (isSpread ? [viewStart, viewStart + 1].filter((i) => i < total) : [viewStart]) : [];
   const lastInView = pagesInView[pagesInView.length - 1] ?? 0;
   const pageLabel =
@@ -302,7 +317,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={data ? `${data.title} · ${data.dateLabel}` : L('ପଞ୍ଜି ପୁସ୍ତକ', 'पंचांग पुस्तक', 'Panchang book')}
+        aria-label={data ? `${data.title} · ${data.dateLabel}` : L('ପାଞ୍ଜି ପୁସ୍ତକ', 'पंचांग पुस्तक', 'Panchang book')}
         tabIndex={-1}
         data-testid="panchang-book-reader"
         className="fixed inset-0 z-[10050] flex flex-col bg-dj-bg text-dj-text outline-none"
@@ -321,7 +336,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-base font-semibold leading-snug">
               <BookOpen className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
-              <span className="truncate">{data?.title ?? L('ପଞ୍ଜି ପୁସ୍ତକ', 'पंचांग पुस्तक', 'Panchang book')}</span>
+              <span className="truncate">{data?.title ?? L('ପାଞ୍ଜି ପୁସ୍ତକ', 'पंचांग पुस्तक', 'Panchang book')}</span>
             </div>
             {data && (
               <div className="truncate text-xs text-dj-muted leading-snug">
@@ -354,23 +369,28 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
               {L('ପୁସ୍ତକ ପ୍ରସ୍ତୁତ ହେଉଛି…', 'पुस्तक तैयार हो रही है…', 'Preparing the book…')}
             </div>
           ) : (
-            <div
-              key={`${viewStart}-${isSpread ? 's' : 'p'}`}
-              data-testid="panchang-book-view"
-              className={`mx-auto grid ${isSpread ? 'max-w-[60rem] grid-cols-2 items-stretch gap-1.5' : 'max-w-[30rem] grid-cols-1 items-start'} ${
-                turn === 'next' ? 'dj-book-turn-next' : turn === 'prev' ? 'dj-book-turn-prev' : ''
-              }`}
-            >
-              {pagesInView.map((i) => (
-                <PanchangBookPage
-                  key={i}
-                  data={data}
-                  index={i}
-                  formatNumber={formatNumber}
-                  variant="screen"
-                  onJump={(target) => goTo(target)}
-                />
-              ))}
+            <div className={`mx-auto grid ${isSpread ? 'max-w-[60rem]' : 'max-w-[30rem]'}`}>
+              {/* Every page, stacked invisibly in one cell: the book keeps the height of its
+                  tallest page, so all pages are the same size (short ones keep space at the bottom). */}
+              {sizerLayer}
+              <div
+                key={`${viewStart}-${isSpread ? 's' : 'p'}`}
+                data-testid="panchang-book-view"
+                className={`[grid-area:1/1] grid items-stretch ${isSpread ? 'grid-cols-2 gap-1.5' : 'grid-cols-1'} ${
+                  turn === 'next' ? 'dj-book-turn-next' : turn === 'prev' ? 'dj-book-turn-prev' : ''
+                }`}
+              >
+                {pagesInView.map((i) => (
+                  <PanchangBookPage
+                    key={i}
+                    data={data}
+                    index={i}
+                    formatNumber={formatNumber}
+                    variant="screen"
+                    onJump={(target) => goTo(target)}
+                  />
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -474,7 +494,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
         open={rewardOpen}
         passKey={PANCHANG_BOOK_PDF_PASS}
         rewardTitle={L(
-          'ପଞ୍ଜି ପୁସ୍ତକ PDF (୨୪ ଘଣ୍ଟା ମାଗଣା)',
+          'ପାଞ୍ଜି ପୁସ୍ତକ PDF (୨୪ ଘଣ୍ଟା ମାଗଣା)',
           'पंचांग पुस्तक PDF (२४ घंटे मुफ्त)',
           'Panchang book PDF (free for 24 hours)'
         )}

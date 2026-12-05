@@ -84,11 +84,8 @@ export function addWestSouthStateFestivals(
     }
   }
 
-  if (
-    solarRashiIdx === 9 &&
-    odiaSolarDay === 2 &&
-    inStates(stateEn, ['Gujarat', 'Dadra and Nagar Haveli and Daman and Diu'])
-  ) {
+  // Day after Uttarayan / Makara Sankranti (and the day after that for Mukkanuma).
+  if (ctx.sankrantiYesterdayRashiIdx === 9 && inStates(stateEn, ['Gujarat', 'Dadra and Nagar Haveli and Daman and Diu'])) {
     pushUnique({
       id: 'vasi_uttarayan',
       nameOr: 'ବାସୀ ଉତ୍ତରାୟଣ (ପତଙ୍ଗ ଉତ୍ସବ ଦ୍ୱିତୀୟ ଦିବସ)',
@@ -102,7 +99,7 @@ export function addWestSouthStateFestivals(
     });
   }
 
-  if (solarRashiIdx === 9 && odiaSolarDay === 3 && inStates(stateEn, ['Andhra Pradesh', 'Telangana'])) {
+  if (ctx.sankrantiTwoDaysAgoRashiIdx === 9 && inStates(stateEn, ['Andhra Pradesh', 'Telangana'])) {
     pushUnique({
       id: 'mukkanuma',
       nameOr: 'ମୁକ୍କନୁମା (ତେଲୁଗୁ ସଂକ୍ରାନ୍ତି ଚତୁର୍ଥ ଦିବସ)',

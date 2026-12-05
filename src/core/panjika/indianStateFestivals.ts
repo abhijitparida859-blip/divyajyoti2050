@@ -9,6 +9,7 @@ import type {
   OdiaSolarMonthInfo,
   OdishaCityLocation,
 } from './odia_calendar_engine';
+import type { SankrantiObservanceRule } from './regionalCalendars';
 
 export interface StateFestivalContext {
   stateEn: string;
@@ -18,7 +19,14 @@ export interface StateFestivalContext {
   solarRashiIdx: number; // 0=Mesha..11=Meena
   odiaSolarMonth: OdiaSolarMonthInfo;
   odiaSolarDay: number;
+  /** True when this state keeps a Sankranti today (see getStateSankrantiRule). */
   isSankranti: boolean;
+  /** Rashi whose Sankranti this state keeps today / kept yesterday / two days ago (null when none). */
+  sankrantiRashiIdx?: number | null;
+  sankrantiYesterdayRashiIdx?: number | null;
+  sankrantiTwoDaysAgoRashiIdx?: number | null;
+  /** Solar month entered at today's Sankranti (names and ids of the Sankranti festival). */
+  sankrantiSolarMonth?: OdiaSolarMonthInfo;
   isTomorrowMakaraSankranti: boolean;
   isTomorrowMeshaSankranti: boolean;
   lunarMonthId: string;
@@ -361,6 +369,37 @@ function inStates(stateEn: string, allowed: readonly string[]): boolean {
   return allowed.includes(stateEn);
 }
 
+/** Punjab and the hill states keep each Sankranti (Sangrand) on the civil date of the transit. */
+const SANGRAND_STATES = ['Punjab', 'Haryana', 'Chandigarh', 'Himachal Pradesh', 'Jammu and Kashmir', 'Uttarakhand'];
+/** States that keep their Sankranti festivals by the Bengali / Assamese solar month (midnight rule). */
+const BENGALI_MONTH_STATES = ['West Bengal', 'Tripura', 'Andaman and Nicobar Islands', 'Assam', 'Arunachal Pradesh'];
+
+/**
+ * Which day a state keeps the Sankranti of `rashiIdx` (0 = Mesha … 9 = Makara). Checked against 2024–2026 dates:
+ * Drik Makar Sankranti 14 Jan 2026; Odisha Pana Sankranti 14 Apr 2026 and Raja Sankranti 15 Jun 2026;
+ * Vaisakhi and Puthandu 14 Apr 2026; Harela 16 Jul 2026; Vishu 15 Apr 2026; Makaravilakku 14 Jan 2026;
+ * Kaveri Sankramana 17 Oct 2026; Poila Boishakh 15 Apr 2025; Magh Bihu 15 Jan 2026; Kati Bihu 18 Oct 2026;
+ * Vishwakarma Puja 17 Sep 2026.
+ */
+export function getStateSankrantiRule(stateEn: string, rashiIdx: number): SankrantiObservanceRule {
+  if (inStates(stateEn, SANGRAND_STATES)) return { rule: 'punjab_sangrand', offsetDays: 0 };
+  if (inStates(stateEn, BENGALI_MONTH_STATES)) {
+    // Poila Boishakh / Bohag Bihu (1 Boishakh), Magh Bihu (1 Magh) and Kati Bihu (1 Kati) open the month;
+    // every other Sankranti (Charak, Poush Sankranti, Vishwakarma Puja) is the last day of the old month.
+    const opensMonth = rashiIdx === 0 || (stateEn === 'Assam' && (rashiIdx === 9 || rashiIdx === 6));
+    return { rule: 'bengal_midnight', offsetDays: opensMonth ? 0 : -1 };
+  }
+  if (inStates(stateEn, ['Kerala', 'Lakshadweep'])) {
+    if (rashiIdx === 0) return { rule: 'odisha_sunrise', offsetDays: 0 }; // Vishu: Vishukkani at the first Mesha sunrise
+    if (rashiIdx === 9) return { rule: 'punjab_sangrand', offsetDays: 0 }; // Makaravilakku on the Sankramam day
+    return { rule: 'kerala_aparahna', offsetDays: 0 }; // Malayalam month 1 (Vrishchikam 1 = Mandala Kala)
+  }
+  // Talakaveri Teerthodbhava happens at the Tula transit moment itself.
+  if (stateEn === 'Karnataka' && rashiIdx === 6) return { rule: 'punjab_sangrand', offsetDays: 0 };
+  // Odisha, Tamil Nadu (Thirukanitha Thai 1 / Chithirai 1) and every other state: Drik sunset rule.
+  return { rule: 'tamil_sunset', offsetDays: 0 };
+}
+
 /**
  * Checks whether targetTithi (1..30) is observed today, safely deduplicating Vriddhi tithis
  * and recovering same-paksha Kshaya tithis (2..15, 17..30) skipped between two sunrises.
@@ -435,6 +474,10 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
 
   // 1. Solar Sankranti (Regionally authentic across South, East, North & West India)
   if (isSankranti) {
+    // The Sun may still be in the old sign at today's sunrise (afternoon transit), so name the festival
+    // after the sign it enters today, not the sunrise sign.
+    const solarRashiIdx = ctx.sankrantiRashiIdx ?? ctx.solarRashiIdx;
+    const odiaSolarMonth = ctx.sankrantiSolarMonth ?? ctx.odiaSolarMonth;
     const rNameOr = odiaSolarMonth.rashiOr;
     const rNameHi = rashiNameHi || odiaSolarMonth.nameHi;
     const rNameEn = rashiNameSanskritEn || odiaSolarMonth.rashiEn;
@@ -718,8 +761,9 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
   }
 
   // 2. Adjacent Astronomical Solar Observances (Pongal / Bhogi / Kanuma / Rabindra Jayanti / Thiruvonam)
-  if (inStates(stateEn, ['Tamil Nadu', 'Puducherry']) && solarRashiIdx === 9) {
-    if (odiaSolarDay === 2) {
+  if (inStates(stateEn, ['Tamil Nadu', 'Puducherry'])) {
+    // Mattu Pongal and Kaanum Pongal are the 2nd and 3rd days after Thai Pongal.
+    if (ctx.sankrantiYesterdayRashiIdx === 9) {
       festivals.push({
         id: 'mattu_pongal',
         nameOr: 'ମାଟ୍ଟୁ ପୋଙ୍ଗଲ ଓ ତିରୁବଲ୍ଲୁଭର ଦିବସ',
@@ -731,7 +775,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         descriptionEn: 'Tamil festival honoring cattle and celebrating saint-poet Thiruvalluvar.',
         isGovernmentHoliday: true,
       });
-    } else if (odiaSolarDay === 3) {
+    } else if (ctx.sankrantiTwoDaysAgoRashiIdx === 9) {
       festivals.push({
         id: 'kaanum_pongal',
         nameOr: 'କାନୁମ୍ ପୋଙ୍ଗଲ (ଉଝାଭର ତିରୁନାଳ)',
@@ -760,7 +804,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         isGovernmentHoliday: false,
       });
     }
-    if (solarRashiIdx === 9 && odiaSolarDay === 2) {
+    if (ctx.sankrantiYesterdayRashiIdx === 9) {
       festivals.push({
         id: 'kanuma',
         nameOr: 'କନୁମା ପାଣ୍ଡୁଗା (ଗୋ-ପୂଜା)',

@@ -243,7 +243,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Bihar', 'vivah_panchami', '2026-12-14');
 
     // 5. Jharkhand
-    expectSingleDate('Jharkhand', 'tusu_parab', '2026-01-15', { govt: true });
+    expectSingleDate('Jharkhand', 'tusu_parab', '2026-01-14', { govt: true });
     expectSingleDate('Jharkhand', 'sarhul', '2026-03-21', { govt: true });
     expectSingleDate('Jharkhand', 'hul_diwas', '2026-06-30');
     expectSingleDate('Jharkhand', 'karma_puja', '2026-09-22', { govt: true });
@@ -279,10 +279,10 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Haryana', 'haryana_day', '2026-11-01', { govt: true });
     expectSingleDate('Haryana', 'gita_jayanti', '2026-12-20', { enContains: 'Kurukshetra' });
 
-    // 9 & 10. Punjab & Chandigarh
+    // 9 & 10. Punjab & Chandigarh (Vaisakhi = 1 Vaisakh Sangrand, 14 Apr 2026)
     for (const pbUt of ['Punjab', 'Chandigarh']) {
       expectSingleDate(pbUt, 'hola_mohalla', '2026-03-04');
-      expectSingleDate(pbUt, 'baisakhi', '2026-04-15', { govt: true });
+      expectSingleDate(pbUt, 'baisakhi', '2026-04-14', { govt: true });
       expectSingleDate(pbUt, 'hariyali_teej', '2026-08-15', { enContains: 'Teeyan' });
       expectSingleDate(pbUt, 'guru_granth_sahib_parkash', '2026-09-12');
       expectSingleDate(pbUt, 'guru_ram_das_prakash', '2026-10-27');
@@ -293,12 +293,12 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Chandigarh', 'guru_arjan_dev_martyrdom', '2026-06-18', { govt: false });
     expectSingleDate('Punjab', 'bhagat_singh_jayanti', '2026-09-28');
 
-    // 11. Uttarakhand
-    expectSingleDate('Uttarakhand', 'uttarayani_ghughutiya', '2026-01-15', { govt: true });
+    // 11. Uttarakhand (hill Sangrand: each Sankranti on the civil date of the transit — Harela 16 Jul 2026)
+    expectSingleDate('Uttarakhand', 'uttarayani_ghughutiya', '2026-01-14', { govt: true });
     expectSingleDate('Uttarakhand', 'phool_dei', '2026-03-15');
-    expectSingleDate('Uttarakhand', 'bikhauti', '2026-04-15');
-    expectSingleDate('Uttarakhand', 'harela', '2026-07-17', { govt: true });
-    expectSingleDate('Uttarakhand', 'ghee_sankranti', '2026-08-18');
+    expectSingleDate('Uttarakhand', 'bikhauti', '2026-04-14');
+    expectSingleDate('Uttarakhand', 'harela', '2026-07-16', { govt: true });
+    expectSingleDate('Uttarakhand', 'ghee_sankranti', '2026-08-17');
     expectSingleDate('Uttarakhand', 'nanda_devi_ashtami', '2026-09-19');
     expectSingleDate('Uttarakhand', 'uttarakhand_day', '2026-11-09');
     expectSingleDate('Uttarakhand', 'devotthana_ekadashi', '2026-11-20', { govt: true, enContains: 'Egas' });
@@ -309,7 +309,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Himachal Pradesh', 'maharana_pratap_jayanti', '2026-06-17', { govt: true });
     // Shimla Vriddhi Jyestha Purnima (2026-06-29 & 06-30) resolves to Udaya Purnima on 2026-06-30
     expectSingleDate('Himachal Pradesh', 'kabir_jayanti', '2026-06-30', { govt: true });
-    expectSingleDate('Himachal Pradesh', 'sair_festival', '2026-09-18');
+    expectSingleDate('Himachal Pradesh', 'sair_festival', '2026-09-17');
     // Vijayadashami 2026 = 20 Oct (Aparahna Dashami); the Kullu Dussehra fair opens on the Udaya Dashami, 21 Oct
     expectSingleDate('Himachal Pradesh', 'vijaya_dashami', '2026-10-20', { govt: true, enContains: 'Vijaya Dashami' });
     expectSingleDate('Himachal Pradesh', 'kullu_dussehra', '2026-10-21', { enContains: 'Kullu Dussehra' });
@@ -317,7 +317,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     // 13. Jammu and Kashmir
     expectSingleDate('Jammu and Kashmir', 'shiva_ratri', '2026-02-15', { govt: true, enContains: 'Herath' });
     expectSingleDate('Jammu and Kashmir', 'navreh', '2026-03-19', { govt: true });
-    expectSingleDate('Jammu and Kashmir', 'baisakhi', '2026-04-15', { govt: true });
+    expectSingleDate('Jammu and Kashmir', 'baisakhi', '2026-04-14', { govt: true });
     expectSingleDate('Jammu and Kashmir', 'kheer_bhawani', '2026-06-22', { govt: true });
     expectSingleDate('Jammu and Kashmir', 'raksha_bandhan', '2026-08-28', { enContains: 'Amarnath Yatra' });
     expectSingleDate('Jammu and Kashmir', 'maharaja_hari_singh_jayanti', '2026-09-23', { govt: true });

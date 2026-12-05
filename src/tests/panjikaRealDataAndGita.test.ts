@@ -223,7 +223,7 @@ describe('Perpetual Lifetime Future-Proof Astronomical Verification (1900 – 21
       let foundMakara = false;
       for (let d = 12; d <= 19; d++) {
         const day = calculateOdiaCalendarDay(new Date(yr, 0, d), PURI_LAT, PURI_LON);
-        if (day.isSankranti && day.odiaSolarMonth.id === 'magha') {
+        if (day.isSankranti && day.festivals.some((f) => f.id === 'makara_sankranti')) {
           foundMakara = true;
           break;
         }

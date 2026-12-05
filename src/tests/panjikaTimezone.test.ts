@@ -55,12 +55,16 @@ describe('Odisha civil time (IST) anchoring', () => {
     const june16 = calculateOdiaCalendarDay(new Date(2026, 5, 16), PURI_LAT, PURI_LON);
 
     // Raja Parba: Vrishabha Sankranti = May 15 (06:02 IST > 05:11 sunrise), so Jyestha Day 1 = May 16;
-    // consecutive civil days May 16..June 15 = 31 days (15 June = Jyestha 31, 16 June = Mithuna Sankranti / Asadha 1)
+    // consecutive civil days May 16..June 15 = 31 days (15 June = Jyestha 31, 16 June = Asadha 1).
+    // Mithuna transit is at ~12:45 IST on 15 June (before sunset), so Raja / Mithuna Sankranti is kept on 15 June
+    // (Odisha 2026 holiday list: Raja Sankranti 15 June).
     expect(june15.odiaSolarMonth.id).toBe('jyestha');
     expect(june15.odiaSolarDay).toBe(31);
     expect(june16.odiaSolarMonth.id).toBe('asadha');
     expect(june16.odiaSolarDay).toBe(1);
-    expect(june16.isSankranti).toBe(true);
+    expect(june15.isSankranti).toBe(true);
+    expect(june16.isSankranti).toBe(false);
+    expect(june15.festivals.some((f) => f.id === 'raja_sankranti')).toBe(true);
     expect(june15.weekdayIdx).toBe(1); // Monday
     expect(june15.dateStr).toBe('2026-06-15');
   });
