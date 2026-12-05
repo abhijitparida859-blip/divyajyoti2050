@@ -1,0 +1,1745 @@
+// ============================================================================
+//  STATUS STUDIO — phone-first photo + video greeting maker (Dec 2026 redesign)
+//  • Today's Panchang poster on a free design is always free.
+//  • Everything else (other occasions, your name/photo, premium designs, videos) is
+//    shared after an unlock: 1 ad = 1 creation, Shubh Pack, Status VIP, or PRO.
+//  • Prices and counts are read from plans.ts; every word is trilingual (or / hi / en).
+//  • Same canvas renderers as before (statusCardRenderer + royalWishVideoEngine).
+// ============================================================================
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CalendarDays,
+  Crown,
+  Download,
+  Film,
+  Image as ImageIcon,
+  ImagePlus,
+  Lock,
+  MapPin,
+  Music,
+  PauseCircle,
+  PlayCircle,
+  RotateCcw,
+  Share2,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  X,
+  Zap,
+} from 'lucide-react';
+import { useI18n } from '../../localization/i18n';
+import { useCommerce } from '../../core/commerce/useCommerce';
+import { entitlementService } from '../../core/commerce/entitlementService';
+import {
+  STATUS_PACK_POSTER_CREDITS,
+  STATUS_PACK_VIDEO_CREDITS,
+  getPlanBySku,
+  type PlanSku,
+} from '../../core/commerce/plans';
+import { calculateOdiaCalendarDay, type DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
+import { civilDate, getIstCivilDateParts } from '../../core/astronomy/istTime';
+import { formatGitaReference, getDailyGitaShloka } from '../../core/panjika/daily_gita_shlokas';
+import { formatShortDateI18n } from '../../core/perf/useFrameThrottle';
+import {
+  FESTIVAL_QUICK_PRESETS,
+  ROYAL_WISH_OCCASIONS,
+  type StatusPosterTheme,
+  type WishOccasionId,
+  getWishOccasionMeta,
+} from '../../core/social/royalWishCatalog';
+import {
+  DAILY_GREETING_PRESETS,
+  PHOTO_SCENIC_FRAMES,
+  VIDEO_SCENIC_FRAMES,
+  getDailyGreetingPreset,
+  isPremiumScenicFrame,
+  resolveAutoGreetingMode,
+  type DailyGreetingId,
+  type ScenicCategoryFilter,
+} from '../../core/social/scenicFramesCatalog';
+import {
+  downloadStatusCard,
+  renderStatusCardPreviewDataUrl,
+  shareOrDownloadStatusCard,
+  type StatusCardInput,
+} from '../../core/social/statusCardRenderer';
+import {
+  ROYAL_VIDEO_DURATION_SEC,
+  downloadOrShareRoyalVideo,
+  isRoyalVideoRecordingSupported,
+  preloadRoyalVideoImages,
+  renderRoyalVideoFrame,
+  type LoadedRoyalImages,
+  type RoyalVideoSpec,
+} from '../../core/social/royalWishVideoEngine';
+import {
+  MUSIC_CATEGORIES,
+  ROYAL_MUSIC_TRACKS,
+  getRoyalMusicTrack,
+  startLiveMusicPreview,
+  stopLiveMusicPreview,
+  type MusicCategoryId,
+} from '../../core/social/royalMusicStudio';
+import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { scanUpcomingFestivals, type UpcomingFestivalCard } from '../home/UpcomingFestivals';
+import { StatusStudioUnlockSheet, type StatusUnlockReason } from './StatusStudioUnlockSheet';
+
+export type StudioFormat = 'poster_png' | 'royal_video_916';
+
+interface SavedPosterProfile {
+  senderName: string;
+  senderSubtitle: string;
+  photoDataUrl: string;
+}
+
+const POSTER_PROFILE_KEY = 'divyajyoti_poster_profile_v1';
+
+function loadPosterProfile(): SavedPosterProfile {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { senderName: '', senderSubtitle: '', photoDataUrl: '' };
+    }
+    const raw = window.localStorage.getItem(POSTER_PROFILE_KEY);
+    if (!raw) return { senderName: '', senderSubtitle: '', photoDataUrl: '' };
+    const p = JSON.parse(raw) as Partial<SavedPosterProfile>;
+    return {
+      senderName: typeof p.senderName === 'string' ? p.senderName : '',
+      senderSubtitle: typeof p.senderSubtitle === 'string' ? p.senderSubtitle : '',
+      photoDataUrl: typeof p.photoDataUrl === 'string' && p.photoDataUrl.length <= 180000 ? p.photoDataUrl : '',
+    };
+  } catch {
+    return { senderName: '', senderSubtitle: '', photoDataUrl: '' };
+  }
+}
+
+function savePosterProfile(profile: SavedPosterProfile) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(POSTER_PROFILE_KEY, JSON.stringify(profile));
+    }
+  } catch {
+    /* ignore storage quota */
+  }
+}
+
+function downscalePhotoOffline(file: File, maxDim = 280): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('read_err'));
+    reader.onload = () => {
+      const rawUrl = String(reader.result || '');
+      const img = new Image();
+      img.onerror = () => reject(new Error('img_err'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(32, Math.round(img.width * scale));
+        const h = Math.max(32, Math.round(img.height * scale));
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        if (!ctx) return resolve(rawUrl.slice(0, 140000));
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function parseIsoDate(iso: string): { y: number; m: number; d: number } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) } : null;
+}
+
+const THEME_SWATCHES: readonly {
+  id: StatusPosterTheme;
+  photoId: string;
+  videoId: string;
+  dot: string;
+  label: { or: string; hi: string; en: string };
+}[] = [
+  { id: 'blush_rose_royal', photoId: 'photo_04_rose_jharokha', videoId: 'video_04_rose_jharokha', dot: 'linear-gradient(135deg,#f9a8d4,#be185d)', label: { or: 'ଗୋଲାପୀ', hi: 'गुलाबी', en: 'Rose' } },
+  { id: 'palace_jharokha', photoId: 'photo_01_puri_sunrise', videoId: 'video_01_puri_sunrise', dot: 'linear-gradient(135deg,#fef3c7,#d97706)', label: { or: 'ରାଜମହଲ', hi: 'राजमहल', en: 'Palace' } },
+  { id: 'cosmic_gold', photoId: 'photo_18_cosmic_nakshatra', videoId: 'video_18_cosmic_nakshatra', dot: 'linear-gradient(135deg,#312e81,#f59e0b)', label: { or: 'ସ୍ୱର୍ଣ୍ଣ', hi: 'स्वर्ण', en: 'Gold' } },
+  { id: 'sindoor_royal', photoId: 'photo_20_kalash_aarti', videoId: 'video_20_kalash_aarti', dot: 'linear-gradient(135deg,#7f1d1d,#fde047)', label: { or: 'ସିନ୍ଦୂର', hi: 'सिंदूर', en: 'Sindoor' } },
+  { id: 'temple_emerald', photoId: 'photo_05_peacock_garden', videoId: 'video_05_peacock_garden', dot: 'linear-gradient(135deg,#065f46,#fcd34d)', label: { or: 'ମନ୍ଦିର', hi: 'मंदिर', en: 'Emerald' } },
+];
+
+export interface StatusStudioProps {
+  selectedDayInfo: DynamicOdiaDayInfo;
+  cityLabel: string;
+  stateLabel: string;
+  stateEn: string;
+  editionId: string;
+  lat: number;
+  lon: number;
+  initialOccasion?: WishOccasionId;
+  initialFormat?: StudioFormat;
+  gitaOverride?: { sanskrit: string; meaning: string; reference: string };
+  /** Readable date for the caption under the preview (falls back to the selected day). */
+  formattedDateLabel?: string;
+  /** 'sheet' inside a modal (action bar sticks to the sheet bottom), 'page' on a page (sits above the bottom nav). */
+  host?: 'sheet' | 'page';
+}
+
+export const StatusStudio: React.FC<StatusStudioProps> = ({
+  selectedDayInfo,
+  cityLabel,
+  stateLabel,
+  stateEn,
+  editionId,
+  lat,
+  lon,
+  initialOccasion,
+  initialFormat,
+  gitaOverride,
+  formattedDateLabel,
+  host = 'page',
+}) => {
+  const { language, formatNumber, tTithiFromKey, tNakshatra } = useI18n();
+  useCommerce();
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+
+  // ── Daily Gita verse for the selected date (or the verse shown on the hero) ──
+  const dailyGita = useMemo(() => {
+    if (gitaOverride) return gitaOverride;
+    const shloka = getDailyGitaShloka(selectedDayInfo.dateStr);
+    return {
+      sanskrit: language === 'or' ? shloka.saOr : language === 'hi' ? shloka.saHi : shloka.saEn,
+      meaning: language === 'or' ? shloka.meaningOr : language === 'hi' ? shloka.meaningHi : shloka.meaningEn,
+      reference: formatGitaReference(shloka, language, formatNumber),
+    };
+  }, [gitaOverride, selectedDayInfo.dateStr, language, formatNumber]);
+
+  // ── Studio state ──
+  const [statusBusy, setStatusBusy] = useState<'none' | 'share' | 'download' | 'video_share' | 'video_download'>('none');
+  const [videoExportPct, setVideoExportPct] = useState(0);
+  const [statusFeedback, setStatusFeedback] = useState('');
+  const [occasion, setOccasion] = useState<WishOccasionId>(initialOccasion || 'panchang');
+  const [studioFormat, setStudioFormat] = useState<StudioFormat>(initialFormat || 'poster_png');
+  const [posterTheme, setPosterTheme] = useState<StatusPosterTheme>('palace_jharokha');
+  const [dailyGreeting, setDailyGreeting] = useState<DailyGreetingId>(() => resolveAutoGreetingMode());
+  const [scenicPhotoFrameId, setScenicPhotoFrameId] = useState(() => getDailyGreetingPreset('auto').defaultPhotoFrameId);
+  const [scenicVideoFrameId, setScenicVideoFrameId] = useState(() => getDailyGreetingPreset('auto').defaultVideoFrameId);
+  const [scenicFilter, setScenicFilter] = useState<ScenicCategoryFilter>('all');
+  const [posterProfile, setPosterProfile] = useState<SavedPosterProfile>(() => loadPosterProfile());
+
+  const [customGreetingTitle, setCustomGreetingTitle] = useState('');
+  const [customGreetingBlessing, setCustomGreetingBlessing] = useState('');
+  const [recipientName, setRecipientName] = useState('');
+  const [recipientPhotoDataUrl, setRecipientPhotoDataUrl] = useState('');
+  const [partnerOneName, setPartnerOneName] = useState('');
+  const [partnerOneParents, setPartnerOneParents] = useState('');
+  const [partnerTwoName, setPartnerTwoName] = useState('');
+  const [partnerTwoParents, setPartnerTwoParents] = useState('');
+  const [eventHashtag, setEventHashtag] = useState('');
+  const [weddingFunctions, setWeddingFunctions] = useState('');
+  const [dressCode, setDressCode] = useState('');
+  const [eventDateStr, setEventDateStr] = useState(selectedDayInfo.dateStr);
+  const [eventTimeStr, setEventTimeStr] = useState('');
+  const [eventVenue, setEventVenue] = useState('');
+  /** Date of a festival picked from "Coming festivals" (the poster then shows that day's Panchang). */
+  const [festivalDateStr, setFestivalDateStr] = useState('');
+  const [upcomingFests, setUpcomingFests] = useState<UpcomingFestivalCard[]>([]);
+
+  const [musicCategory, setMusicCategory] = useState<MusicCategoryId>('all');
+  const [selectedTrackId, setSelectedTrackId] = useState('wed_bollywood_groove');
+  const [customAudioUrl, setCustomAudioUrl] = useState('');
+  const [customAudioName, setCustomAudioName] = useState('');
+  const [musicPreviewPlaying, setMusicPreviewPlaying] = useState(false);
+
+  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
+  const [videoPlaying, setVideoPlaying] = useState(true);
+  const [videoMusicOn, setVideoMusicOn] = useState(true);
+  const [videoActLabel, setVideoActLabel] = useState(1);
+  const videoCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoTimeRef = useRef(0);
+  const loadedImagesRef = useRef<LoadedRoyalImages>({ appLogo: null, recipientPhoto: null, senderPhoto: null });
+
+  const [unlockSheetOpen, setUnlockSheetOpen] = useState(false);
+  const [adModalOpen, setAdModalOpen] = useState(false);
+  const [buyBusy, setBuyBusy] = useState<string>('none');
+
+  useEffect(() => {
+    setEventDateStr(selectedDayInfo.dateStr);
+  }, [selectedDayInfo.dateStr]);
+
+  useEffect(() => () => stopLiveMusicPreview(), []);
+
+  // Coming festivals for this state (computed after the first paint; the scan runs the real engine day by day).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      try {
+        const { upcoming } = scanUpcomingFestivals({
+          latitude: lat,
+          longitude: lon,
+          editionId,
+          stateEn,
+          maxCount: 8,
+          maxDays: 40,
+        });
+        if (!cancelled) setUpcomingFests(upcoming);
+      } catch {
+        if (!cancelled) setUpcomingFests([]);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [lat, lon, editionId, stateEn]);
+
+  // ── Access ──
+  const posterQuota = entitlementService.getPosterStudioQuota();
+  const videoQuota = entitlementService.getVideoStudioQuota();
+  const isVideoMode = studioFormat === 'royal_video_916';
+  const activeQuota = isVideoMode ? videoQuota : posterQuota;
+  const activeMeta = getWishOccasionMeta(occasion);
+  const activeFrameId = isVideoMode ? scenicVideoFrameId : scenicPhotoFrameId;
+  const isPremiumDesign = isPremiumScenicFrame(activeFrameId);
+  const hasPersonalTouch = Boolean(
+    posterProfile.senderName.trim() || posterProfile.senderSubtitle.trim() || posterProfile.photoDataUrl || recipientPhotoDataUrl
+  );
+  const isCustomOrPremiumCreation = isVideoMode || occasion !== 'panchang' || isPremiumDesign || hasPersonalTouch;
+  const needsStudioUnlock = isCustomOrPremiumCreation && !activeQuota.canExport;
+  const unlockReason: StatusUnlockReason = isPremiumDesign
+    ? 'premium_design'
+    : isVideoMode
+    ? 'video'
+    : hasPersonalTouch
+    ? 'personal'
+    : occasion !== 'panchang'
+    ? 'occasion'
+    : 'plans';
+  const isPro = entitlementService.isProOrHigher();
+  const statusVipUntil = entitlementService.getStatusVipUntil();
+
+  // ── Which day the poster shows ──
+  const effectiveDateStr = activeMeta.needsVenueTime
+    ? eventDateStr || selectedDayInfo.dateStr
+    : occasion === 'festival' && festivalDateStr
+    ? festivalDateStr
+    : selectedDayInfo.dateStr;
+
+  const effectiveEventDayInfo = useMemo(() => {
+    if (effectiveDateStr !== selectedDayInfo.dateStr) {
+      const p = parseIsoDate(effectiveDateStr);
+      if (p) return calculateOdiaCalendarDay(new Date(p.y, p.m - 1, p.d), lat, lon, editionId, stateEn);
+    }
+    return selectedDayInfo;
+  }, [effectiveDateStr, selectedDayInfo, lat, lon, editionId, stateEn]);
+
+  const isCardViewingToday = useMemo(() => {
+    const nowIst = getIstCivilDateParts(new Date());
+    return (
+      effectiveEventDayInfo.gregorianYear === nowIst.year &&
+      effectiveEventDayInfo.gregorianMonth === nowIst.month &&
+      effectiveEventDayInfo.dayOfMonth === nowIst.day
+    );
+  }, [effectiveEventDayInfo]);
+
+  const tithiLocalized = tTithiFromKey(effectiveEventDayInfo.panjika.tithi.nameKey);
+  const nakshatraLocalized = tNakshatra(effectiveEventDayInfo.panjika.nakshatra.nameKey);
+
+  // Caption under the preview: the day the poster shows (a picked festival or event day), else the selected day.
+  const headerDate = useMemo(() => {
+    const showsOtherDay = effectiveDateStr !== selectedDayInfo.dateStr;
+    if (formattedDateLabel && !showsOtherDay) return formattedDateLabel;
+    const iso = showsOtherDay ? effectiveDateStr : selectedDayInfo.dateStr;
+    const p = parseIsoDate(iso);
+    return p ? formatShortDateI18n(civilDate(p.y, p.m - 1, p.d), language, formatNumber) : formatNumber(iso);
+  }, [formattedDateLabel, effectiveDateStr, selectedDayInfo.dateStr, language, formatNumber]);
+
+  const cardBase = useMemo<StatusCardInput>(
+    () => ({
+      dayInfo: effectiveEventDayInfo,
+      isViewingToday: isCardViewingToday,
+      cityLabel,
+      stateLabel,
+      stateEn,
+      language,
+      tithiLabel: tithiLocalized,
+      nakshatraLabel: nakshatraLocalized,
+      tithiDuration:
+        language === 'or'
+          ? effectiveEventDayInfo.tithiTiming?.durationStrOr
+          : language === 'hi'
+          ? effectiveEventDayInfo.tithiTiming?.durationStrHi
+          : effectiveEventDayInfo.tithiTiming?.durationStrEn,
+      nakshatraDuration:
+        language === 'or'
+          ? effectiveEventDayInfo.nakshatraTiming?.durationStrOr
+          : language === 'hi'
+          ? effectiveEventDayInfo.nakshatraTiming?.durationStrHi
+          : effectiveEventDayInfo.nakshatraTiming?.durationStrEn,
+      shlokaSanskrit: dailyGita.sanskrit,
+      shlokaMeaning: dailyGita.meaning,
+      shlokaReference: dailyGita.reference,
+      occasion,
+      posterTheme,
+      scenicFrameId: scenicPhotoFrameId,
+      dailyGreeting,
+      customGreetingTitle: customGreetingTitle.trim() || undefined,
+      customGreetingBlessing: customGreetingBlessing.trim() || undefined,
+      recipientName: recipientName.trim() || undefined,
+      recipientPhotoDataUrl: recipientPhotoDataUrl || undefined,
+      partnerOneName: partnerOneName.trim() || undefined,
+      partnerOneParents: partnerOneParents.trim() || undefined,
+      partnerTwoName: partnerTwoName.trim() || undefined,
+      partnerTwoParents: partnerTwoParents.trim() || undefined,
+      hashtag: eventHashtag.trim() || undefined,
+      weddingFunctions: weddingFunctions.trim() || undefined,
+      dressCode: dressCode.trim() || undefined,
+      eventDateStr: activeMeta.needsVenueTime ? eventDateStr || undefined : effectiveDateStr,
+      eventTimeStr: activeMeta.needsVenueTime ? eventTimeStr.trim() || undefined : undefined,
+      eventVenue: activeMeta.needsVenueTime ? eventVenue.trim() || undefined : undefined,
+      customSenderName: posterProfile.senderName.trim() || undefined,
+      customSenderSubtitle: posterProfile.senderSubtitle.trim() || undefined,
+      customSenderPhotoDataUrl: posterProfile.photoDataUrl || undefined,
+    }),
+    [
+      effectiveEventDayInfo,
+      isCardViewingToday,
+      cityLabel,
+      stateLabel,
+      stateEn,
+      language,
+      tithiLocalized,
+      nakshatraLocalized,
+      dailyGita,
+      occasion,
+      posterTheme,
+      scenicPhotoFrameId,
+      dailyGreeting,
+      customGreetingTitle,
+      customGreetingBlessing,
+      recipientName,
+      recipientPhotoDataUrl,
+      partnerOneName,
+      partnerOneParents,
+      partnerTwoName,
+      partnerTwoParents,
+      eventHashtag,
+      weddingFunctions,
+      dressCode,
+      activeMeta.needsVenueTime,
+      eventDateStr,
+      effectiveDateStr,
+      eventTimeStr,
+      eventVenue,
+      posterProfile,
+    ]
+  );
+
+  const videoBase = useMemo<RoyalVideoSpec>(
+    () => ({
+      dayInfo: effectiveEventDayInfo,
+      cityLabel,
+      stateLabel,
+      stateEn,
+      language,
+      occasion,
+      theme: posterTheme,
+      scenicFrameId: scenicVideoFrameId,
+      dailyGreeting,
+      tithiLabel: tithiLocalized,
+      nakshatraLabel: nakshatraLocalized,
+      gitaSanskrit: dailyGita.sanskrit,
+      gitaMeaning: dailyGita.meaning,
+      gitaReference: dailyGita.reference,
+      headline: customGreetingTitle.trim() || undefined,
+      blessing: customGreetingBlessing.trim() || undefined,
+      recipientName: recipientName.trim() || undefined,
+      recipientPhotoDataUrl: recipientPhotoDataUrl || undefined,
+      partnerOneName: partnerOneName.trim() || undefined,
+      partnerOneParents: partnerOneParents.trim() || undefined,
+      partnerTwoName: partnerTwoName.trim() || undefined,
+      partnerTwoParents: partnerTwoParents.trim() || undefined,
+      hashtag: eventHashtag.trim() || undefined,
+      weddingFunctions: weddingFunctions.trim() || undefined,
+      dressCode: dressCode.trim() || undefined,
+      eventDateStr: activeMeta.needsVenueTime ? eventDateStr || undefined : effectiveDateStr,
+      eventTimeStr: activeMeta.needsVenueTime ? eventTimeStr.trim() || undefined : undefined,
+      eventVenue: activeMeta.needsVenueTime ? eventVenue.trim() || undefined : undefined,
+      senderName: posterProfile.senderName.trim() || undefined,
+      senderSubtitle: posterProfile.senderSubtitle.trim() || undefined,
+      senderPhotoDataUrl: posterProfile.photoDataUrl || undefined,
+      includeMusic: videoMusicOn,
+      musicTrackId: selectedTrackId,
+      customAudioUrl: customAudioUrl || undefined,
+    }),
+    [
+      effectiveEventDayInfo,
+      cityLabel,
+      stateLabel,
+      stateEn,
+      language,
+      occasion,
+      posterTheme,
+      scenicVideoFrameId,
+      dailyGreeting,
+      tithiLocalized,
+      nakshatraLocalized,
+      dailyGita,
+      customGreetingTitle,
+      customGreetingBlessing,
+      recipientName,
+      recipientPhotoDataUrl,
+      partnerOneName,
+      partnerOneParents,
+      partnerTwoName,
+      partnerTwoParents,
+      eventHashtag,
+      weddingFunctions,
+      dressCode,
+      activeMeta.needsVenueTime,
+      eventDateStr,
+      effectiveDateStr,
+      eventTimeStr,
+      eventVenue,
+      posterProfile,
+      videoMusicOn,
+      selectedTrackId,
+      customAudioUrl,
+    ]
+  );
+
+  // Live photo preview (debounced so typing stays smooth). Locked previews carry the stamp.
+  useEffect(() => {
+    if (studioFormat !== 'poster_png' || typeof document === 'undefined') return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void renderStatusCardPreviewDataUrl({ ...cardBase, showPreviewWatermark: needsStudioUnlock }).then((url) => {
+        if (!cancelled) setPreviewDataUrl(url);
+      });
+    }, 160);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [studioFormat, cardBase, needsStudioUnlock]);
+
+  // Live video preview (canvas loop).
+  useEffect(() => {
+    if (studioFormat !== 'royal_video_916' || typeof document === 'undefined') return;
+    let cancelled = false;
+    let rafId = 0;
+    let lastTs = performance.now();
+    const spec: RoyalVideoSpec = { ...videoBase, showPreviewWatermark: needsStudioUnlock };
+
+    void preloadRoyalVideoImages(spec).then((imgs) => {
+      if (cancelled) return;
+      loadedImagesRef.current = imgs;
+      const canvas = videoCanvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const drawFrame = (now: number) => {
+        if (cancelled) return;
+        const dt = Math.min(0.1, (now - lastTs) / 1000);
+        lastTs = now;
+        if (videoPlaying) videoTimeRef.current = (videoTimeRef.current + dt) % ROYAL_VIDEO_DURATION_SEC;
+        const t = videoTimeRef.current;
+        const act = t < 2.8 ? 1 : t < 6.5 ? 2 : 3;
+        setVideoActLabel((prev) => (prev === act ? prev : act));
+        renderRoyalVideoFrame(ctx, canvas.width, canvas.height, t, spec, loadedImagesRef.current);
+        rafId = requestAnimationFrame(drawFrame);
+      };
+      renderRoyalVideoFrame(ctx, canvas.width, canvas.height, videoTimeRef.current, spec, imgs);
+      rafId = requestAnimationFrame(drawFrame);
+    });
+
+    return () => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [studioFormat, videoBase, needsStudioUnlock, videoPlaying]);
+
+  // ── Handlers ──
+  const handleSelectOccasion = (nextOcc: WishOccasionId) => {
+    setOccasion(nextOcc);
+    const m = getWishOccasionMeta(nextOcc);
+    setPosterTheme(m.defaultTheme);
+    setSelectedTrackId(m.defaultTrackId);
+    if (musicPreviewPlaying && videoMusicOn) startLiveMusicPreview(m.defaultTrackId, customAudioUrl || undefined);
+    setCustomGreetingTitle('');
+    setCustomGreetingBlessing('');
+    setFestivalDateStr('');
+    if (nextOcc === 'wedding_invite') {
+      setStudioFormat('royal_video_916');
+      videoTimeRef.current = 0;
+      setVideoPlaying(true);
+    }
+  };
+
+  const handlePickFestival = (f: UpcomingFestivalCard) => {
+    if (occasion !== 'festival') {
+      const m = getWishOccasionMeta('festival');
+      setOccasion('festival');
+      setPosterTheme(m.defaultTheme);
+      setSelectedTrackId(m.defaultTrackId);
+      setCustomGreetingBlessing('');
+    }
+    setCustomGreetingTitle(language === 'or' ? f.titleOr : language === 'hi' ? f.titleHi : f.titleEn);
+    setFestivalDateStr(f.iso);
+  };
+
+  const handleSelectDailyGreeting = (gId: DailyGreetingId) => {
+    setDailyGreeting(gId);
+    const preset = getDailyGreetingPreset(gId);
+    setScenicPhotoFrameId(preset.defaultPhotoFrameId);
+    setScenicVideoFrameId(preset.defaultVideoFrameId);
+    const metaNow = getWishOccasionMeta(occasion);
+    if (
+      metaNow.isInvitation ||
+      occasion === 'birthday' ||
+      occasion === 'anniversary' ||
+      occasion === 'congrats' ||
+      occasion === 'shraddhanjali'
+    ) {
+      setOccasion('gita_suvichar');
+    }
+    setCustomGreetingTitle('');
+    setCustomGreetingBlessing('');
+  };
+
+  const handleSelectFormat = (fmt: StudioFormat) => {
+    setStudioFormat(fmt);
+    if (fmt === 'royal_video_916') {
+      videoTimeRef.current = 0;
+      setVideoPlaying(true);
+    } else {
+      stopLiveMusicPreview();
+      setMusicPreviewPlaying(false);
+    }
+  };
+
+  const handleToggleLiveMusicAudition = () => {
+    if (musicPreviewPlaying) {
+      stopLiveMusicPreview();
+      setMusicPreviewPlaying(false);
+    } else if (startLiveMusicPreview(selectedTrackId, customAudioUrl || undefined)) {
+      setVideoMusicOn(true);
+      setMusicPreviewPlaying(true);
+    }
+  };
+
+  const handleCustomAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (customAudioUrl) {
+      try {
+        URL.revokeObjectURL(customAudioUrl);
+      } catch {
+        /* ignore */
+      }
+    }
+    const objUrl = URL.createObjectURL(file);
+    setCustomAudioUrl(objUrl);
+    setCustomAudioName(file.name);
+    setVideoMusicOn(true);
+    if (startLiveMusicPreview(selectedTrackId, objUrl)) setMusicPreviewPlaying(true);
+    e.target.value = '';
+  };
+
+  const clearCustomAudio = () => {
+    if (customAudioUrl) {
+      try {
+        URL.revokeObjectURL(customAudioUrl);
+      } catch {
+        /* ignore */
+      }
+    }
+    setCustomAudioUrl('');
+    setCustomAudioName('');
+    if (musicPreviewPlaying) startLiveMusicPreview(selectedTrackId);
+  };
+
+  const updatePosterProfile = (patch: Partial<SavedPosterProfile>) => {
+    setPosterProfile((prev) => {
+      const next = { ...prev, ...patch };
+      savePosterProfile(next);
+      return next;
+    });
+  };
+
+  const handleSenderPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      updatePosterProfile({ photoDataUrl: await downscalePhotoOffline(file, 280) });
+    } catch {
+      /* ignore invalid file */
+    }
+    e.target.value = '';
+  };
+
+  const handleRecipientPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setRecipientPhotoDataUrl(await downscalePhotoOffline(file, 300));
+    } catch {
+      /* ignore invalid file */
+    }
+    e.target.value = '';
+  };
+
+  const openUnlockSheet = () => setUnlockSheetOpen(true);
+
+  const purchaseMessage = (sku: PlanSku): string => {
+    if (sku === 'status_pack_19') {
+      const p = formatNumber(STATUS_PACK_POSTER_CREDITS);
+      const v = formatNumber(STATUS_PACK_VIDEO_CREDITS);
+      return L(
+        `✓ ଶୁଭ ପ୍ୟାକ୍ ଚାଲୁ — ${p} ଫଟୋ ଓ ${v} ଭିଡିଓ ଯୋଗ ହେଲା`,
+        `✓ शुभ पैक चालू — ${p} फ़ोटो और ${v} वीडियो जुड़ गए`,
+        `✓ Shubh Pack on — ${p} photos and ${v} videos added`
+      );
+    }
+    return L('✓ ସ୍ଟାଟସ୍ VIP ଚାଲୁ — ୧ ବର୍ଷ ଅସୀମିତ', '✓ स्टेटस VIP चालू — १ साल असीमित', '✓ Status VIP on — unlimited for 1 year');
+  };
+
+  const handleBuy = async (sku: PlanSku) => {
+    setBuyBusy(sku);
+    setStatusFeedback('');
+    try {
+      const res = await entitlementService.purchasePlan(sku);
+      if (res.success) {
+        setStatusFeedback(purchaseMessage(sku));
+        setUnlockSheetOpen(false);
+      }
+    } finally {
+      setBuyBusy('none');
+    }
+  };
+
+  const canExportPoster = (): boolean => {
+    if (!isCustomOrPremiumCreation) return true;
+    if (!entitlementService.getPosterStudioQuota().canExport) {
+      openUnlockSheet();
+      return false;
+    }
+    return true;
+  };
+
+  const canExportVideo = (): boolean => {
+    if (!entitlementService.getVideoStudioQuota().canExport) {
+      openUnlockSheet();
+      return false;
+    }
+    return true;
+  };
+
+  const cancelledMsg = () =>
+    L('ପଠାଇବା ବାତିଲ୍ ହେଲା (କ୍ରେଡିଟ୍ କଟିନାହିଁ)।', 'भेजना रद्द हुआ (क्रेडिट नहीं कटा)।', 'Sharing cancelled (no credit used).');
+
+  const handleSharePoster = async () => {
+    if (!canExportPoster()) return;
+    setStatusBusy('share');
+    setStatusFeedback('');
+    try {
+      const res = await shareOrDownloadStatusCard({ ...cardBase, showPreviewWatermark: false });
+      if (res === 'cancelled') {
+        setStatusFeedback(cancelledMsg());
+        return;
+      }
+      if (res === 'unsupported') return;
+      if (isCustomOrPremiumCreation) entitlementService.consumePosterStudioCredit();
+      setStatusFeedback(
+        res === 'shared'
+          ? L('✓ ପଠାଗଲା!', '✓ भेज दिया!', '✓ Sent!')
+          : L('✓ ଫୋନରେ ସେଭ୍ ହେଲା!', '✓ फ़ोन में सेव हो गया!', '✓ Saved to your phone!')
+      );
+    } finally {
+      setStatusBusy('none');
+    }
+  };
+
+  const handleDownloadPoster = async () => {
+    if (!canExportPoster()) return;
+    setStatusBusy('download');
+    setStatusFeedback('');
+    try {
+      const res = await downloadStatusCard({ ...cardBase, showPreviewWatermark: false });
+      if (res === 'downloaded') {
+        if (isCustomOrPremiumCreation) entitlementService.consumePosterStudioCredit();
+        setStatusFeedback(L('✓ ଫୋନରେ ସେଭ୍ ହେଲା!', '✓ फ़ोन में सेव हो गया!', '✓ Saved to your phone!'));
+      }
+    } finally {
+      setStatusBusy('none');
+    }
+  };
+
+  const handleExportVideo = async (action: 'share' | 'download') => {
+    if (!canExportVideo()) return;
+    stopLiveMusicPreview();
+    setMusicPreviewPlaying(false);
+    setStatusBusy(action === 'share' ? 'video_share' : 'video_download');
+    setVideoExportPct(4);
+    const secs = formatNumber(Math.round(ROYAL_VIDEO_DURATION_SEC));
+    setStatusFeedback(
+      L(
+        `🎬 ଭିଡିଓ ତିଆରି ହେଉଛି (ପ୍ରାୟ ${secs} ସେକେଣ୍ଡ)… ଦୟାକରି ଅପେକ୍ଷା କରନ୍ତୁ।`,
+        `🎬 वीडियो बन रहा है (लगभग ${secs} सेकंड)… कृपया रुकें।`,
+        `🎬 Making your video (about ${secs} seconds)… please wait.`
+      )
+    );
+    try {
+      if (!isRoyalVideoRecordingSupported()) {
+        // Old WebViews cannot record a video: save the photo poster instead.
+        const fallbackRes = await (action === 'share'
+          ? shareOrDownloadStatusCard({ ...cardBase, showPreviewWatermark: false })
+          : downloadStatusCard({ ...cardBase, showPreviewWatermark: false }));
+        if (fallbackRes === 'cancelled') {
+          setStatusFeedback(cancelledMsg());
+          return;
+        }
+        if (fallbackRes === 'unsupported') return;
+        entitlementService.consumeVideoStudioCredit();
+        setStatusFeedback(
+          L(
+            '✓ ଏହି ଫୋନରେ ଭିଡିଓ ବନିପାରିଲା ନାହିଁ, ତେଣୁ ଫଟୋ ସେଭ୍ ହେଲା।',
+            '✓ इस फ़ोन पर वीडियो नहीं बन सका, इसलिए फ़ोटो सेव हुई।',
+            '✓ This phone cannot make videos here, so the photo was saved.'
+          )
+        );
+        return;
+      }
+      const res = await downloadOrShareRoyalVideo({ ...videoBase, showPreviewWatermark: false }, action, (pct) =>
+        setVideoExportPct(pct)
+      );
+      if (res === 'cancelled') {
+        setStatusFeedback(cancelledMsg());
+        return;
+      }
+      if (res === 'unsupported') return;
+      entitlementService.consumeVideoStudioCredit();
+      setStatusFeedback(
+        res === 'shared'
+          ? L('✓ ଭିଡିଓ ପଠାଗଲା!', '✓ वीडियो भेज दिया!', '✓ Video sent!')
+          : L('✓ ଭିଡିଓ ଫୋନରେ ସେଭ୍ ହେଲା!', '✓ वीडियो फ़ोन में सेव हो गया!', '✓ Video saved to your phone!')
+      );
+    } finally {
+      setStatusBusy('none');
+      setVideoExportPct(0);
+    }
+  };
+
+  // ── Labels ──
+  const todayFestLabel =
+    selectedDayInfo.festivals.length > 0
+      ? selectedDayInfo.festivals[0][language === 'or' ? 'nameOr' : language === 'hi' ? 'nameHi' : 'nameEn']
+      : '';
+
+  const relativeDay = (days: number, f: UpcomingFestivalCard) =>
+    days === 0
+      ? L('ଆଜି', 'आज', 'Today')
+      : days === 1
+      ? L('କାଲି', 'कल', 'Tomorrow')
+      : formatShortDateI18n(f.date, language, formatNumber);
+
+  const accessPill = (() => {
+    if (activeQuota.hasUnlimited) {
+      return {
+        tone: 'accent' as const,
+        icon: <Crown className="w-4 h-4" />,
+        text: isPro
+          ? L('PRO • ଅସୀମିତ', 'PRO • असीमित', 'PRO • unlimited')
+          : statusVipUntil
+          ? L('VIP • ଅସୀମିତ', 'VIP • असीमित', 'VIP • unlimited')
+          : L('ଅସୀମିତ', 'असीमित', 'Unlimited'),
+      };
+    }
+    if (activeQuota.creditsRemaining > 0) {
+      const n = formatNumber(activeQuota.creditsRemaining);
+      return {
+        tone: 'info' as const,
+        icon: <Zap className="w-4 h-4" />,
+        text: isVideoMode
+          ? L(`${n} ଭିଡିଓ ବାକି`, `${n} वीडियो बाकी`, `${n} videos left`)
+          : L(`${n} ଫଟୋ ବାକି`, `${n} फ़ोटो बाकी`, `${n} photos left`),
+      };
+    }
+    if (!needsStudioUnlock) {
+      return {
+        tone: 'good' as const,
+        icon: <Sparkles className="w-4 h-4" />,
+        text: L('ଏହା ମାଗଣା', 'यह मुफ़्त है', 'This one is free'),
+      };
+    }
+    return {
+      tone: 'lock' as const,
+      icon: <Lock className="w-4 h-4" />,
+      text: L('ନମୁନା • ଖୋଲନ୍ତୁ', 'नमूना • खोलें', 'Preview • unlock'),
+    };
+  })();
+
+  const pillClass =
+    accessPill.tone === 'accent'
+      ? 'bg-dj-accent/15 text-dj-accent border-dj-accent/40'
+      : accessPill.tone === 'info'
+      ? 'bg-dj-info/15 text-dj-info border-dj-info/40'
+      : accessPill.tone === 'good'
+      ? 'bg-dj-good/15 text-dj-good border-dj-good/40'
+      : 'bg-dj-surface-2 text-dj-text border-dj-line';
+
+  const frameList = isVideoMode ? VIDEO_SCENIC_FRAMES : PHOTO_SCENIC_FRAMES;
+  const orderedFrames = [...frameList.filter((f) => f.premium), ...frameList.filter((f) => !f.premium)];
+  const visibleFrames = scenicFilter === 'all' ? orderedFrames : orderedFrames.filter((f) => f.category === scenicFilter);
+  const setActiveFrameId = isVideoMode ? setScenicVideoFrameId : setScenicPhotoFrameId;
+
+  const chip = (active: boolean) =>
+    `shrink-0 inline-flex items-center gap-1.5 min-h-[2.75rem] px-3.5 rounded-full border text-sm font-medium cursor-pointer transition-colors active:scale-95 ${
+      active
+        ? 'bg-dj-accent text-dj-on-accent border-transparent shadow-sm'
+        : 'bg-dj-surface border-dj-line text-dj-text hover:bg-dj-surface-2'
+    }`;
+  const inputCls =
+    'w-full min-h-[2.75rem] rounded-xl border border-dj-line bg-dj-bg px-3 text-[0.9375rem] text-dj-text placeholder:text-dj-muted focus:outline-none focus:border-dj-accent';
+  const sectionCls = 'rounded-2xl border border-dj-line bg-dj-surface p-3 space-y-2.5';
+  const sectionTitle = 'text-[0.9375rem] font-semibold text-dj-text';
+
+  const occasionNeedsDetails =
+    activeMeta.needsCouple || activeMeta.needsRecipient || activeMeta.needsVenueTime || occasion === 'festival';
+
+  const stickyStyle: React.CSSProperties =
+    host === 'sheet' ? { bottom: 0 } : { bottom: 'var(--dj-bottom-nav-h, 0px)' };
+
+  return (
+    <div data-testid="photo-poster-studio" className="text-dj-text">
+      <div className="md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-5 md:items-start">
+        {/* ── Preview column ── */}
+        <div className="space-y-3 md:sticky md:top-0">
+          <div role="tablist" className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-dj-surface-2 border border-dj-line">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isVideoMode}
+              data-testid="poster-format-png"
+              onClick={() => handleSelectFormat('poster_png')}
+              className={`min-h-[2.75rem] rounded-xl inline-flex items-center justify-center gap-2 text-[0.9375rem] font-semibold cursor-pointer ${
+                !isVideoMode ? 'bg-dj-bg text-dj-text shadow-sm' : 'text-dj-muted'
+              }`}
+            >
+              <ImageIcon className="w-5 h-5" />
+              {L('ଫଟୋ', 'फ़ोटो', 'Photo')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isVideoMode}
+              data-testid="poster-format-video"
+              onClick={() => handleSelectFormat('royal_video_916')}
+              className={`min-h-[2.75rem] rounded-xl inline-flex items-center justify-center gap-2 text-[0.9375rem] font-semibold cursor-pointer ${
+                isVideoMode ? 'bg-dj-bg text-dj-text shadow-sm' : 'text-dj-muted'
+              }`}
+            >
+              <Film className="w-5 h-5" />
+              {L('ଭିଡିଓ', 'वीडियो', 'Video')}
+            </button>
+          </div>
+
+          <div className="dj-stage dj-no-capture rounded-3xl bg-[#0b1026] p-3 flex flex-col items-center gap-2">
+            {isVideoMode ? (
+              <>
+                <div className="relative w-full max-w-[13.5rem] aspect-[9/16] rounded-2xl overflow-hidden border border-white/15 bg-[#2d140c] shadow-xl">
+                  <canvas
+                    ref={videoCanvasRef}
+                    width={720}
+                    height={1280}
+                    data-testid="royal-video-preview-canvas"
+                    className="w-full h-full block select-none pointer-events-none"
+                  />
+                  <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-[0.6875rem] font-semibold text-amber-100">
+                    {videoActLabel === 1
+                      ? L('ଦୃଶ୍ୟ ୧/୩', 'दृश्य १/३', 'Scene 1/3')
+                      : videoActLabel === 2
+                      ? L('ଦୃଶ୍ୟ ୨/୩', 'दृश्य २/३', 'Scene 2/3')
+                      : L('ଦୃଶ୍ୟ ୩/୩', 'दृश्य ३/३', 'Scene 3/3')}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setVideoPlaying((p) => !p)}
+                    aria-label={videoPlaying ? L('ବିରାମ', 'रोकें', 'Pause') : L('ଚଲାନ୍ତୁ', 'चलाएँ', 'Play')}
+                    className="w-11 h-11 rounded-full bg-white/10 text-amber-100 flex items-center justify-center cursor-pointer active:scale-95"
+                  >
+                    {videoPlaying ? <PauseCircle className="w-6 h-6" /> : <PlayCircle className="w-6 h-6" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      videoTimeRef.current = 0;
+                      setVideoPlaying(true);
+                    }}
+                    aria-label={L('ଆରମ୍ଭରୁ ଦେଖନ୍ତୁ', 'शुरू से देखें', 'Play from the start')}
+                    className="w-11 h-11 rounded-full bg-white/10 text-amber-100 flex items-center justify-center cursor-pointer active:scale-95"
+                  >
+                    <RotateCcw className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="video-live-music-btn"
+                    onClick={() => {
+                      const nextOn = !videoMusicOn;
+                      setVideoMusicOn(nextOn);
+                      if (nextOn) {
+                        if (startLiveMusicPreview(selectedTrackId, customAudioUrl || undefined)) setMusicPreviewPlaying(true);
+                      } else {
+                        stopLiveMusicPreview();
+                        setMusicPreviewPlaying(false);
+                      }
+                    }}
+                    aria-label={videoMusicOn ? L('ସଙ୍ଗୀତ ବନ୍ଦ', 'संगीत बंद करें', 'Music off') : L('ସଙ୍ଗୀତ ଚାଲୁ', 'संगीत चालू करें', 'Music on')}
+                    className={`min-h-[2.75rem] px-3 rounded-full inline-flex items-center gap-1.5 text-sm font-medium cursor-pointer active:scale-95 ${
+                      videoMusicOn ? 'bg-emerald-500/20 text-emerald-100' : 'bg-white/10 text-slate-300'
+                    }`}
+                  >
+                    {videoMusicOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+                    {musicPreviewPlaying ? L('ବାଜୁଛି', 'बज रहा है', 'Playing') : L('ସଙ୍ଗୀତ', 'संगीत', 'Music')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="w-full max-w-[17rem] aspect-[4/5] rounded-2xl overflow-hidden border border-white/15 bg-[#050738] shadow-xl flex items-center justify-center">
+                {previewDataUrl ? (
+                  <img
+                    src={previewDataUrl}
+                    alt={L('ପୋଷ୍ଟର ନମୁନା', 'पोस्टर का नमूना', 'Poster preview')}
+                    draggable={false}
+                    className="w-full h-full object-cover select-none pointer-events-none"
+                  />
+                ) : (
+                  <span className="text-sm text-amber-100/80 px-3 text-center">
+                    {L('ନମୁନା ତିଆରି ହେଉଛି…', 'नमूना बन रहा है…', 'Making the preview…')}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 text-[0.8125rem] text-dj-muted leading-snug">
+              {headerDate} — {dailyGita.reference}
+            </p>
+            <button
+              type="button"
+              data-testid="poster-open-gate-btn"
+              onClick={openUnlockSheet}
+              className={`shrink-0 inline-flex items-center gap-1.5 min-h-[2.75rem] px-3 rounded-full border text-sm font-semibold cursor-pointer active:scale-95 ${pillClass}`}
+            >
+              {accessPill.icon}
+              <span>{accessPill.text}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* ── Controls column ── */}
+        <div className="space-y-3 mt-3 md:mt-0">
+          {upcomingFests.length > 0 && (
+            <section data-testid="studio-festival-strip" className={sectionCls}>
+              <h3 className={sectionTitle}>{L('ଆଗାମୀ ପର୍ବ ପୋଷ୍ଟର', 'आने वाले पर्व के पोस्टर', 'Coming festival posters')}</h3>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+                {upcomingFests.map((f) => {
+                  const title = language === 'or' ? f.titleOr : language === 'hi' ? f.titleHi : f.titleEn;
+                  const active = occasion === 'festival' && festivalDateStr === f.iso && customGreetingTitle === title;
+                  return (
+                    <button
+                      key={`${f.iso}-${f.titleEn}`}
+                      type="button"
+                      data-testid={`studio-fest-chip-${f.iso}`}
+                      onClick={() => handlePickFestival(f)}
+                      className={`shrink-0 w-[8.5rem] min-h-[3.75rem] text-left rounded-2xl border px-3 py-2 cursor-pointer active:scale-95 ${
+                        active ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-bg hover:bg-dj-surface-2'
+                      }`}
+                    >
+                      <span className={`block text-[0.75rem] font-semibold ${f.daysAway <= 1 ? 'text-dj-accent' : 'text-dj-muted'}`}>
+                        {relativeDay(f.daysAway, f)}
+                      </span>
+                      <span className="block text-sm font-semibold text-dj-text leading-snug line-clamp-2">{title}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <section className={sectionCls}>
+            <h3 className={sectionTitle}>{L('ଅବସର', 'अवसर', 'Occasion')}</h3>
+            <div data-testid="royal-occasion-strip" className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+              {ROYAL_WISH_OCCASIONS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={
+                    item.id === 'festival'
+                      ? 'poster-mode-festival'
+                      : item.id === 'panchang'
+                      ? 'poster-mode-panchang'
+                      : `poster-occasion-${item.id}`
+                  }
+                  onClick={() => handleSelectOccasion(item.id)}
+                  className={chip(occasion === item.id)}
+                >
+                  <span aria-hidden="true">{item.emoji}</span>
+                  <span>{item.label[language]}</span>
+                  {item.id === 'panchang' && (
+                    <span className={`text-[0.6875rem] font-semibold ${occasion === item.id ? '' : 'text-dj-good'}`}>
+                      {L('ମାଗଣା', 'मुफ़्त', 'Free')}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div data-testid="daily-greeting-preset-strip" className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+              {DAILY_GREETING_PRESETS.map((gp) => (
+                <button
+                  key={gp.id}
+                  type="button"
+                  data-testid={`daily-greeting-${gp.id}`}
+                  onClick={() => handleSelectDailyGreeting(gp.id)}
+                  className={chip(dailyGreeting === gp.id)}
+                >
+                  <span aria-hidden="true">{gp.emoji}</span>
+                  <span>{gp.shortLabel[language]}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className={sectionCls}>
+            <h3 className={sectionTitle}>{L('ଡିଜାଇନ୍', 'डिज़ाइन', 'Design')}</h3>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+              {(
+                [
+                  ['all', L('ସବୁ', 'सभी', 'All')],
+                  ['morning', L('🌅 ପ୍ରଭାତ', '🌅 सुबह', '🌅 Morning')],
+                  ['nature', L('🌸 ଫୁଲ-ପକ୍ଷୀ', '🌸 फूल-पक्षी', '🌸 Nature')],
+                  ['evening', L('🪔 ସନ୍ଧ୍ୟା', '🪔 शाम', '🪔 Evening')],
+                  ['night', L('🌙 ରାତି', '🌙 रात', '🌙 Night')],
+                ] as [ScenicCategoryFilter, string][]
+              ).map(([cid, label]) => (
+                <button key={cid} type="button" onClick={() => setScenicFilter(cid)} className={chip(scenicFilter === cid)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div
+              data-testid={isVideoMode ? 'studio-video-frames-grid' : 'studio-photo-frames-grid'}
+              className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1"
+            >
+              {visibleFrames.map((fr) => {
+                const selected = activeFrameId === fr.id;
+                return (
+                  <button
+                    key={fr.id}
+                    type="button"
+                    data-testid={`scenic-frame-${fr.id}`}
+                    aria-pressed={selected}
+                    onClick={() => setActiveFrameId(fr.id)}
+                    className={`shrink-0 w-[6.5rem] text-left rounded-2xl p-1.5 border cursor-pointer active:scale-95 ${
+                      selected ? 'border-dj-accent ring-2 ring-dj-accent/50 bg-dj-accent/10' : 'border-dj-line bg-dj-bg'
+                    }`}
+                  >
+                    <span
+                      className={`relative flex h-16 rounded-xl justify-center text-2xl ${fr.premium ? 'items-end pb-1' : 'items-center'}`}
+                      style={{ background: `linear-gradient(160deg, ${fr.palette.skyTop}, ${fr.palette.skyMid}, ${fr.palette.skyBot})` }}
+                    >
+                      <span aria-hidden="true" className="leading-none">{fr.emoji}</span>
+                      {fr.premium && (
+                        <span
+                          data-testid="studio-premium-badge"
+                          className="absolute top-1 left-1/2 -translate-x-1/2 whitespace-nowrap inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/60 text-amber-200 text-[0.6875rem] font-semibold leading-none"
+                        >
+                          <Crown className="w-3 h-3" />
+                          {L('ପ୍ରିମିୟମ୍', 'प्रीमियम', 'Premium')}
+                        </span>
+                      )}
+                    </span>
+                    <span className="block mt-1 px-0.5 text-[0.75rem] font-medium text-dj-text leading-tight line-clamp-2 min-h-[2rem]">
+                      {fr.label[language]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1" aria-label={L('ରଙ୍ଗ', 'रंग', 'Colour')}>
+              {THEME_SWATCHES.map((th) => (
+                <button
+                  key={th.id}
+                  type="button"
+                  data-testid={`poster-theme-${th.id}`}
+                  onClick={() => {
+                    setPosterTheme(th.id);
+                    setScenicPhotoFrameId(th.photoId);
+                    setScenicVideoFrameId(th.videoId);
+                  }}
+                  className={chip(posterTheme === th.id && activeFrameId === (isVideoMode ? th.videoId : th.photoId))}
+                >
+                  <span className="w-4 h-4 rounded-full border border-white/40" style={{ background: th.dot }} />
+                  <span>{th.label[language]}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {occasionNeedsDetails && (
+            <section className={sectionCls}>
+              <h3 className={sectionTitle}>{L('ବିବରଣୀ', 'विवरण', 'Details')}</h3>
+
+              {occasion === 'festival' && (
+                <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+                  {todayFestLabel && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomGreetingTitle(todayFestLabel);
+                        setFestivalDateStr('');
+                      }}
+                      className={chip(customGreetingTitle === todayFestLabel && !festivalDateStr)}
+                    >
+                      ⭐ {todayFestLabel}
+                    </button>
+                  )}
+                  {FESTIVAL_QUICK_PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setCustomGreetingTitle(p.label[language]);
+                        setFestivalDateStr('');
+                      }}
+                      className={chip(customGreetingTitle === p.label[language])}
+                    >
+                      {p.label[language]}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {activeMeta.needsCouple && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    data-testid="poster-partner1-input"
+                    value={partnerOneName}
+                    onChange={(e) => setPartnerOneName(e.target.value)}
+                    placeholder={L('ବରଙ୍କ ନାମ', 'वर का नाम', 'Groom / partner 1 name')}
+                    className={inputCls}
+                  />
+                  <input
+                    type="text"
+                    data-testid="poster-partner2-input"
+                    value={partnerTwoName}
+                    onChange={(e) => setPartnerTwoName(e.target.value)}
+                    placeholder={L('କନ୍ୟାଙ୍କ ନାମ', 'वधू का नाम', 'Bride / partner 2 name')}
+                    className={inputCls}
+                  />
+                  {occasion === 'wedding_invite' && (
+                    <>
+                      <input
+                        type="text"
+                        value={partnerOneParents}
+                        onChange={(e) => setPartnerOneParents(e.target.value)}
+                        placeholder={L('ବରଙ୍କ ବାପା-ମା (ଇଚ୍ଛାଧୀନ)', 'वर के माता-पिता (वैकल्पिक)', "Groom's parents (optional)")}
+                        className={inputCls}
+                      />
+                      <input
+                        type="text"
+                        value={partnerTwoParents}
+                        onChange={(e) => setPartnerTwoParents(e.target.value)}
+                        placeholder={L('କନ୍ୟାଙ୍କ ବାପା-ମା (ଇଚ୍ଛାଧୀନ)', 'वधू के माता-पिता (वैकल्पिक)', "Bride's parents (optional)")}
+                        className={inputCls}
+                      />
+                      <input
+                        type="text"
+                        data-testid="poster-wedding-functions-input"
+                        value={weddingFunctions}
+                        onChange={(e) => setWeddingFunctions(e.target.value)}
+                        placeholder={L('କାର୍ଯ୍ୟକ୍ରମ (ହଳଦୀ • ବରଯାତ୍ରୀ • ଭୋଜି)', 'कार्यक्रम (हल्दी • बारात • भोज)', 'Events (Haldi • Baraat • Reception)')}
+                        className={inputCls}
+                      />
+                      <input
+                        type="text"
+                        data-testid="poster-dresscode-input"
+                        value={dressCode}
+                        onChange={(e) => setDressCode(e.target.value)}
+                        placeholder={L('ପୋଷାକ (ଇଚ୍ଛାଧୀନ)', 'पहनावा (वैकल्पिक)', 'Dress code (optional)')}
+                        className={inputCls}
+                      />
+                    </>
+                  )}
+                  <input
+                    type="text"
+                    value={eventHashtag}
+                    onChange={(e) => setEventHashtag(e.target.value)}
+                    placeholder={L('ହ୍ୟାସଟ୍ୟାଗ୍ (ଇଚ୍ଛାଧୀନ)', 'हैशटैग (वैकल्पिक)', 'Hashtag (optional)')}
+                    className={`${inputCls} sm:col-span-2`}
+                  />
+                </div>
+              )}
+
+              {activeMeta.needsRecipient && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    data-testid="poster-recipient-input"
+                    value={recipientName}
+                    onChange={(e) => setRecipientName(e.target.value)}
+                    placeholder={
+                      occasion === 'birthday'
+                        ? L('ଯାହାଙ୍କ ଜନ୍ମଦିନ, ତାଙ୍କ ନାମ', 'जिनका जन्मदिन है, उनका नाम', 'Birthday person’s name')
+                        : occasion === 'shraddhanjali'
+                        ? L('ଦିବଙ୍ଗତ ବ୍ୟକ୍ତିଙ୍କ ନାମ', 'दिवंगत आत्मा का नाम', 'Name of the departed')
+                        : L('ବ୍ୟକ୍ତି / ଶିଶୁଙ୍କ ନାମ', 'व्यक्ति / शिशु का नाम', 'Person / child name')
+                    }
+                    className={inputCls}
+                  />
+                  <input
+                    type="text"
+                    value={customGreetingTitle}
+                    onChange={(e) => setCustomGreetingTitle(e.target.value)}
+                    placeholder={L('ଶୀର୍ଷକ ବଦଳାନ୍ତୁ (ଇଚ୍ଛାଧୀନ)', 'शीर्षक बदलें (वैकल्पिक)', 'Change the heading (optional)')}
+                    className={inputCls}
+                  />
+                </div>
+              )}
+
+              {activeMeta.needsVenueTime && (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="date"
+                      value={eventDateStr}
+                      onChange={(e) => e.target.value && setEventDateStr(e.target.value)}
+                      aria-label={L('ତାରିଖ', 'तारीख़', 'Date')}
+                      className={inputCls}
+                    />
+                    <input
+                      type="text"
+                      data-testid="poster-time-input"
+                      value={eventTimeStr}
+                      onChange={(e) => setEventTimeStr(e.target.value)}
+                      placeholder={L('ସମୟ (ଇଚ୍ଛାଧୀନ)', 'समय (वैकल्पिक)', 'Time (optional)')}
+                      className={inputCls}
+                    />
+                    <input
+                      type="text"
+                      data-testid="poster-venue-input"
+                      value={eventVenue}
+                      onChange={(e) => setEventVenue(e.target.value)}
+                      placeholder={L('ସ୍ଥାନ / ଠିକଣା', 'स्थान / पता', 'Venue / address')}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={(() => {
+                        const startYmd = eventDateStr.replace(/-/g, '');
+                        const p = parseIsoDate(eventDateStr);
+                        const endYmd = p
+                          ? (() => {
+                              const nd = new Date(p.y, p.m - 1, p.d + 1);
+                              return `${nd.getFullYear()}${String(nd.getMonth() + 1).padStart(2, '0')}${String(nd.getDate()).padStart(2, '0')}`;
+                            })()
+                          : startYmd;
+                        return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
+                          (customGreetingTitle || activeMeta.defaultHeadline[language]) +
+                            (partnerOneName ? ` (${partnerOneName} & ${partnerTwoName})` : '')
+                        )}&dates=${startYmd}/${endYmd}&location=${encodeURIComponent(eventVenue || `${cityLabel}, ${stateLabel}`)}`;
+                      })()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 min-h-[2.75rem] px-3 rounded-full border border-dj-line bg-dj-bg text-sm font-medium text-dj-text"
+                    >
+                      <CalendarDays className="w-4 h-4 text-dj-accent" />
+                      {L('କ୍ୟାଲେଣ୍ଡରରେ ରଖନ୍ତୁ', 'कैलेंडर में जोड़ें', 'Add to calendar')}
+                    </a>
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(eventVenue || `${cityLabel}, ${stateLabel}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 min-h-[2.75rem] px-3 rounded-full border border-dj-line bg-dj-bg text-sm font-medium text-dj-text"
+                    >
+                      <MapPin className="w-4 h-4 text-dj-accent" />
+                      {L('ମାନଚିତ୍ରରେ ଦେଖନ୍ତୁ', 'नक्शे में देखें', 'Open in maps')}
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {occasion !== 'panchang' && occasion !== 'gita_suvichar' && (
+                <input
+                  type="text"
+                  value={customGreetingBlessing}
+                  onChange={(e) => setCustomGreetingBlessing(e.target.value)}
+                  placeholder={L('ନିଜ ଶୁଭେଚ୍ଛା ସନ୍ଦେଶ (ଇଚ୍ଛାଧୀନ)', 'अपना शुभकामना संदेश (वैकल्पिक)', 'Your own message (optional)')}
+                  className={inputCls}
+                />
+              )}
+
+              {(activeMeta.needsRecipient || activeMeta.needsCouple) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 min-h-[2.75rem] px-3.5 rounded-full border border-dj-line bg-dj-bg text-sm font-medium text-dj-text cursor-pointer">
+                    <ImagePlus className="w-4 h-4 text-dj-accent" />
+                    {recipientPhotoDataUrl
+                      ? L('ଫଟୋ ବଦଳାନ୍ତୁ', 'फ़ोटो बदलें', 'Change photo')
+                      : activeMeta.needsCouple
+                      ? L('ଯୋଡ଼ିଙ୍କ ଫଟୋ', 'जोड़े की फ़ोटो', 'Couple photo')
+                      : L('ତାଙ୍କ ଫଟୋ', 'उनकी फ़ोटो', 'Their photo')}
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => void handleRecipientPhotoUpload(e)} />
+                  </label>
+                  {recipientPhotoDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setRecipientPhotoDataUrl('')}
+                      aria-label={L('ଫଟୋ ହଟାନ୍ତୁ', 'फ़ोटो हटाएँ', 'Remove photo')}
+                      className="w-11 h-11 rounded-full border border-dj-line bg-dj-bg text-dj-bad flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+
+          <section className={sectionCls}>
+            <h3 className={sectionTitle}>{L('ଆପଣଙ୍କ ନାମ ଓ ଫଟୋ', 'आपका नाम और फ़ोटो', 'Your name and photo')}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="text"
+                data-testid="poster-sender-name-input"
+                value={posterProfile.senderName}
+                onChange={(e) => updatePosterProfile({ senderName: e.target.value })}
+                placeholder={L('ନାମ / ପରିବାର / ଦୋକାନ', 'नाम / परिवार / दुकान', 'Name / family / shop')}
+                className={inputCls}
+              />
+              <input
+                type="text"
+                data-testid="poster-sender-sub-input"
+                value={posterProfile.senderSubtitle}
+                onChange={(e) => updatePosterProfile({ senderSubtitle: e.target.value })}
+                placeholder={L('ମୋବାଇଲ୍ / ସହର', 'मोबाइल / शहर', 'Mobile / city')}
+                className={inputCls}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 min-h-[2.75rem] px-3.5 rounded-full border border-dj-line bg-dj-bg text-sm font-medium text-dj-text cursor-pointer">
+                <ImagePlus className="w-4 h-4 text-dj-accent" />
+                {posterProfile.photoDataUrl
+                  ? L('ନିଜ ଫଟୋ ବଦଳାନ୍ତୁ', 'अपनी फ़ोटो बदलें', 'Change your photo')
+                  : L('ନିଜ ଫଟୋ / ଲୋଗୋ', 'अपनी फ़ोटो / लोगो', 'Your photo / logo')}
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => void handleSenderPhotoUpload(e)} />
+              </label>
+              {posterProfile.photoDataUrl && (
+                <button
+                  type="button"
+                  onClick={() => updatePosterProfile({ photoDataUrl: '' })}
+                  className="inline-flex items-center gap-1 min-h-[2.75rem] px-3 rounded-full border border-dj-line bg-dj-bg text-sm font-medium text-dj-bad cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                  {L('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove')}
+                </button>
+              )}
+            </div>
+            <p className="text-[0.8125rem] text-dj-muted">
+              {L(
+                'ନାମ ଓ ଫଟୋ ଥିବା ପୋଷ୍ଟର ଶୁଭ ପ୍ୟାକ୍, VIP କିମ୍ବା ବିଜ୍ଞାପନ ଦେଖି ମିଳେ।',
+                'नाम और फ़ोटो वाला पोस्टर शुभ पैक, VIP या विज्ञापन देखकर मिलता है।',
+                'Posters with your name and photo come with the Shubh Pack, VIP, or by watching an ad.'
+              )}
+            </p>
+          </section>
+
+          {isVideoMode && (
+            <section data-testid="royal-music-picker" className={sectionCls}>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className={`${sectionTitle} inline-flex items-center gap-1.5`}>
+                  <Music className="w-4 h-4 text-dj-accent" />
+                  {L('ସଙ୍ଗୀତ', 'संगीत', 'Music')}
+                </h3>
+                <button
+                  type="button"
+                  data-testid="music-preview-toggle-btn"
+                  onClick={handleToggleLiveMusicAudition}
+                  className={chip(musicPreviewPlaying)}
+                >
+                  {musicPreviewPlaying ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                  {musicPreviewPlaying ? L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Stop') : L('ଶୁଣନ୍ତୁ', 'सुनें', 'Listen')}
+                </button>
+              </div>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+                {MUSIC_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    data-testid={`music-cat-${cat.id}`}
+                    onClick={() => {
+                      setMusicCategory(cat.id);
+                      if (cat.id !== 'all') {
+                        const current = ROYAL_MUSIC_TRACKS.find((t) => t.id === selectedTrackId);
+                        if (!current || current.category !== cat.id) {
+                          const first = ROYAL_MUSIC_TRACKS.find((t) => t.category === cat.id);
+                          if (first) setSelectedTrackId(first.id);
+                        }
+                      }
+                    }}
+                    className={chip(musicCategory === cat.id)}
+                  >
+                    {cat.emoji} {cat.label[language]}
+                  </button>
+                ))}
+              </div>
+              <select
+                data-testid="royal-music-select"
+                value={selectedTrackId}
+                aria-label={L('ଗୀତ ବାଛନ୍ତୁ', 'गाना चुनें', 'Choose a track')}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  clearCustomAudio();
+                  setSelectedTrackId(nextId);
+                  setVideoMusicOn(true);
+                  if (startLiveMusicPreview(nextId)) setMusicPreviewPlaying(true);
+                }}
+                className={`${inputCls} cursor-pointer`}
+              >
+                {(musicCategory === 'all'
+                  ? ROYAL_MUSIC_TRACKS
+                  : ROYAL_MUSIC_TRACKS.filter((t) => t.category === musicCategory)
+                ).map((tr, i) => (
+                  <option key={tr.id} value={tr.id}>
+                    {formatNumber(i + 1)}. {tr.name[language]} — {tr.moodTag[language]}
+                  </option>
+                ))}
+              </select>
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  htmlFor="status-studio-audio-input"
+                  data-testid="custom-audio-upload-label"
+                  className="inline-flex items-center gap-1.5 min-h-[2.75rem] px-3.5 rounded-full border border-dj-line bg-dj-bg text-sm font-medium text-dj-text cursor-pointer"
+                >
+                  <Music className="w-4 h-4 text-dj-accent" />
+                  {customAudioName
+                    ? L('ଗୀତ ବଦଳାନ୍ତୁ', 'गाना बदलें', 'Change song')
+                    : L('ଫୋନରୁ ଗୀତ', 'फ़ोन से गाना', 'Song from phone')}
+                  <input
+                    id="status-studio-audio-input"
+                    type="file"
+                    data-testid="custom-audio-file-input"
+                    accept="audio/*,.mp3,.m4a,.wav,.ogg"
+                    onChange={handleCustomAudioUpload}
+                    className="hidden"
+                  />
+                </label>
+                {customAudioName && (
+                  <button
+                    type="button"
+                    data-testid="clear-custom-audio-btn"
+                    onClick={clearCustomAudio}
+                    className="inline-flex items-center gap-1 min-h-[2.75rem] px-3 rounded-full border border-dj-line bg-dj-bg text-sm font-medium text-dj-bad cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                    {L('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove')}
+                  </button>
+                )}
+              </div>
+              <p className="text-[0.8125rem] text-dj-muted truncate">
+                {customAudioName
+                  ? `✓ ${customAudioName}`
+                  : `✓ ${getRoyalMusicTrack(selectedTrackId).name[language]} • ${L(
+                      'କପିରାଇଟ୍-ମୁକ୍ତ',
+                      'कॉपीराइट-मुक्त',
+                      'copyright-free'
+                    )}`}
+              </p>
+            </section>
+          )}
+
+          {needsStudioUnlock && (
+            <section data-testid="poster-unlock-strip" className="rounded-2xl border-2 border-dj-accent/60 bg-dj-accent/10 p-3 space-y-2.5 dj-gloss">
+              <p className="text-[0.9375rem] font-semibold text-dj-text inline-flex items-start gap-2">
+                <Lock className="w-5 h-5 text-dj-accent shrink-0 mt-0.5" />
+                <span>
+                  {unlockReason === 'premium_design'
+                    ? L('ଏହା ପ୍ରିମିୟମ୍ ଡିଜାଇନ୍ — ଏବେ ନମୁନା ଦେଖାଯାଉଛି।', 'यह प्रीमियम डिज़ाइन है — अभी नमूना दिख रहा है।', 'This is a premium design — you are seeing a preview.')
+                    : isVideoMode
+                    ? L('ଭିଡିଓ ଏବେ ନମୁନା — ଖୋଲିଲେ ବିନା ଛାପରେ ପଠାନ୍ତୁ।', 'वीडियो अभी नमूना है — खोलकर बिना ठप्पे के भेजें।', 'The video is a preview — unlock to send it without the stamp.')
+                    : L('ପୋଷ୍ଟର ଏବେ ନମୁନା — ଖୋଲିଲେ ବିନା ଛାପରେ ପଠାନ୍ତୁ।', 'पोस्टर अभी नमूना है — खोलकर बिना ठप्पे के भेजें।', 'The poster is a preview — unlock to send it without the stamp.')}
+                </span>
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  data-testid="poster-ad-unlock-btn"
+                  onClick={() => setAdModalOpen(true)}
+                  className="min-h-[3rem] rounded-xl bg-dj-surface border border-dj-line px-2 text-[0.8125rem] font-semibold text-dj-text inline-flex flex-col items-center justify-center cursor-pointer active:scale-95"
+                >
+                  <PlayCircle className="w-4 h-4 text-dj-good" />
+                  {L('ବିଜ୍ଞାପନ = ମାଗଣା', 'विज्ञापन = मुफ़्त', 'Ad = free')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="poster-buy-pack-btn"
+                  disabled={buyBusy !== 'none'}
+                  onClick={() => void handleBuy('status_pack_19')}
+                  className="min-h-[3rem] rounded-xl bg-dj-surface border border-dj-line px-2 text-[0.8125rem] font-semibold text-dj-text inline-flex flex-col items-center justify-center cursor-pointer active:scale-95 disabled:opacity-60"
+                >
+                  <span>{buyBusy === 'status_pack_19' ? '…' : `₹${formatNumber(getPlanBySku('status_pack_19')?.priceInr ?? 0)}`}</span>
+                  <span className="text-[0.6875rem] font-medium text-dj-muted">{L('ଶୁଭ ପ୍ୟାକ୍', 'शुभ पैक', 'Shubh Pack')}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="poster-buy-vip-btn"
+                  disabled={buyBusy !== 'none'}
+                  onClick={() => void handleBuy('status_vip_annual_99')}
+                  className="min-h-[3rem] rounded-xl bg-dj-accent text-dj-on-accent px-2 text-[0.8125rem] font-semibold inline-flex flex-col items-center justify-center cursor-pointer active:scale-95 disabled:opacity-60"
+                >
+                  <span>{buyBusy === 'status_vip_annual_99' ? '…' : `₹${formatNumber(getPlanBySku('status_vip_annual_99')?.priceInr ?? 0)}`}</span>
+                  <span className="text-[0.6875rem] font-medium opacity-90">{L('VIP • ୧ ବର୍ଷ', 'VIP • १ साल', 'VIP • 1 year')}</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={openUnlockSheet}
+                className="w-full min-h-[2.75rem] text-sm font-semibold text-dj-accent cursor-pointer"
+              >
+                {L('ସବୁ ବିକଳ୍ପ ଦେଖନ୍ତୁ', 'सारे विकल्प देखें', 'See all options')}
+              </button>
+            </section>
+          )}
+
+          {videoExportPct > 0 && (
+            <div className="space-y-1" role="progressbar" aria-valuenow={videoExportPct} aria-valuemin={0} aria-valuemax={100}>
+              <div className="w-full h-2 rounded-full bg-dj-surface-2 overflow-hidden">
+                <div className="h-full bg-dj-accent transition-all duration-150" style={{ width: `${videoExportPct}%` }} />
+              </div>
+              <p className="text-[0.8125rem] font-medium text-dj-muted">
+                {L(`ଭିଡିଓ: ${formatNumber(videoExportPct)}%`, `वीडियो: ${formatNumber(videoExportPct)}%`, `Video: ${videoExportPct}%`)}
+              </p>
+            </div>
+          )}
+
+          {statusFeedback && (
+            <p role="status" className="text-[0.9375rem] font-semibold text-dj-good">
+              {statusFeedback}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* ── Sticky actions ── */}
+      <div
+        className="sticky z-10 -mx-3 sm:-mx-4 mt-3 px-3 sm:px-4 py-3 bg-dj-bg/95 backdrop-blur border-t border-dj-line flex gap-2"
+        style={stickyStyle}
+      >
+        {isVideoMode ? (
+          <>
+            <button
+              type="button"
+              data-testid="royal-video-share-btn"
+              disabled={statusBusy !== 'none'}
+              onClick={() => void handleExportVideo('share')}
+              className="flex-1 min-h-[3rem] rounded-2xl bg-dj-accent text-dj-on-accent text-[0.9375rem] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-60"
+            >
+              <Share2 className="w-5 h-5" />
+              {statusBusy === 'video_share'
+                ? L('ଭିଡିଓ ତିଆରି ହେଉଛି…', 'वीडियो बन रहा है…', 'Making video…')
+                : L('WhatsApp ରେ ପଠାନ୍ତୁ', 'WhatsApp पर भेजें', 'Send on WhatsApp')}
+            </button>
+            <button
+              type="button"
+              data-testid="royal-video-download-btn"
+              disabled={statusBusy !== 'none'}
+              onClick={() => void handleExportVideo('download')}
+              aria-label={L('ଭିଡିଓ ସେଭ୍ କରନ୍ତୁ', 'वीडियो सेव करें', 'Save video')}
+              className="min-h-[3rem] min-w-[3rem] px-4 rounded-2xl border border-dj-line bg-dj-surface text-dj-text text-[0.9375rem] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-60"
+            >
+              <Download className="w-5 h-5" />
+              <span className="hidden min-[400px]:inline">
+                {statusBusy === 'video_download' ? L('ସେଭ୍…', 'सेव…', 'Saving…') : L('ସେଭ୍', 'सेव', 'Save')}
+              </span>
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              data-testid="status-card-share-btn"
+              disabled={statusBusy !== 'none'}
+              onClick={() => void handleSharePoster()}
+              className="flex-1 min-h-[3rem] rounded-2xl bg-dj-accent text-dj-on-accent text-[0.9375rem] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-60"
+            >
+              <Share2 className="w-5 h-5" />
+              {statusBusy === 'share'
+                ? L('ତିଆରି ହେଉଛି…', 'बन रहा है…', 'Preparing…')
+                : L('WhatsApp ରେ ପଠାନ୍ତୁ', 'WhatsApp पर भेजें', 'Send on WhatsApp')}
+            </button>
+            <button
+              type="button"
+              data-testid="status-card-download-btn"
+              disabled={statusBusy !== 'none'}
+              onClick={() => void handleDownloadPoster()}
+              aria-label={L('ଫୋନରେ ସେଭ୍ କରନ୍ତୁ', 'फ़ोन में सेव करें', 'Save to phone')}
+              className="min-h-[3rem] min-w-[3rem] px-4 rounded-2xl border border-dj-line bg-dj-surface text-dj-text text-[0.9375rem] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-60"
+            >
+              <Download className="w-5 h-5" />
+              <span className="hidden min-[400px]:inline">
+                {statusBusy === 'download' ? L('ସେଭ୍…', 'सेव…', 'Saving…') : L('ସେଭ୍', 'सेव', 'Save')}
+              </span>
+            </button>
+          </>
+        )}
+      </div>
+
+      <StatusStudioUnlockSheet
+        open={unlockSheetOpen}
+        mode={isVideoMode ? 'video' : 'poster'}
+        reason={unlockReason}
+        busySku={buyBusy}
+        posterCredits={posterQuota.creditsRemaining}
+        videoCredits={videoQuota.creditsRemaining}
+        onClose={() => setUnlockSheetOpen(false)}
+        onWatchAd={() => {
+          setUnlockSheetOpen(false);
+          setAdModalOpen(true);
+        }}
+        onBuy={(sku) => void handleBuy(sku)}
+        onOpenProPlans={() => {
+          setUnlockSheetOpen(false);
+          entitlementService.openModal({ tab: 'plans' });
+        }}
+      />
+
+      <RewardedAdModal
+        open={adModalOpen}
+        passKey={isVideoMode ? 'video_single_ad_reward' : 'poster_single_ad_reward'}
+        rewardKind="one_item"
+        rewardTitle={
+          isVideoMode
+            ? L('୧ଟି ଭିଡିଓ ମାଗଣା', '१ वीडियो मुफ़्त', '1 free video')
+            : L('୧ଟି ଫଟୋ ମାଗଣା', '१ फ़ोटो मुफ़्त', '1 free photo')
+        }
+        onClose={() => setAdModalOpen(false)}
+        onUnlocked={() => {
+          if (isVideoMode) entitlementService.grantVideoStudioAdCredit(1);
+          else entitlementService.grantPosterStudioAdCredit(1);
+          setAdModalOpen(false);
+          setStatusFeedback(
+            L(
+              '✓ ୧ଟି ମାଗଣା ମିଳିଲା — ଏବେ ପଠାନ୍ତୁ କିମ୍ବା ସେଭ୍ କରନ୍ତୁ।',
+              '✓ १ मुफ़्त मिल गया — अब भेजें या सेव करें।',
+              '✓ You got 1 free — send or save it now.'
+            )
+          );
+        }}
+      />
+    </div>
+  );
+};

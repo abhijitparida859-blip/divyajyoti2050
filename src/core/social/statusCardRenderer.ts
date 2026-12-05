@@ -16,6 +16,7 @@ import {
   StatusPosterTheme,
   WishOccasionId,
   getOfficialAppBrandName,
+  getPreviewStampText,
   getWishOccasionMeta,
 } from './royalWishCatalog';
 import {
@@ -260,15 +261,22 @@ function drawOfflineQrCode(ctx: CanvasRenderingContext2D, text: string, x: numbe
   }
 }
 
-function drawPreviewWatermark(ctx: CanvasRenderingContext2D, W: number, H: number, isLight: boolean): void {
+function drawPreviewWatermark(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  isLight: boolean,
+  lang: LangCode = 'en'
+): void {
   ctx.save();
   ctx.translate(W / 2, H / 2);
   ctx.rotate(-0.42);
   ctx.fillStyle = isLight ? 'rgba(146, 64, 14, 0.20)' : 'rgba(255, 255, 255, 0.16)';
-  ctx.font = '900 44px system-ui, sans-serif';
+  ctx.font = '900 52px system-ui, "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif';
   ctx.textAlign = 'center';
+  const stamp = getPreviewStampText(lang);
   for (let y = -520; y <= 520; y += 220) {
-    ctx.fillText('DIVYAJYOTI PREVIEW • UNLOCK HD', 0, y);
+    ctx.fillText(stamp, 0, y);
   }
   ctx.restore();
 }
@@ -978,7 +986,7 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
   );
 
   if (input.showPreviewWatermark) {
-    drawPreviewWatermark(ctx, W, H, pal.isLightPaper);
+    drawPreviewWatermark(ctx, W, H, pal.isLightPaper, language);
   }
 
   return canvas;

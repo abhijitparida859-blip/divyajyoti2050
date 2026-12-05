@@ -35,6 +35,11 @@ export interface TrilingualString {
   en: string;
 }
 
+/** Text of the diagonal stamp drawn on locked (not yet unlocked) previews, in the user's language. */
+export function getPreviewStampText(lang: LangCode): string {
+  return lang === 'or' ? 'ଦିବ୍ୟଜ୍ୟୋତି • ନମୁନା' : lang === 'hi' ? 'दिव्यज्योति • नमूना' : 'DivyaJyoti • Preview';
+}
+
 export interface WishOccasionMeta {
   id: WishOccasionId;
   emoji: string;

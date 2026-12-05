@@ -336,8 +336,11 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     );
     expect(toolsHtml).toContain('data-testid="status-card-share-btn"');
     expect(toolsHtml).toContain('data-testid="status-card-download-btn"');
+    // The studio caption shows a readable date in Odia digits, never the raw ISO date
     expect(toolsHtml).not.toContain('2026-11-15');
-    expect(toolsHtml).toContain('୨୦୨୬-୧୧-୧୫');
+    expect(toolsHtml).not.toContain('୨୦୨୬-୧୧-୧୫');
+    expect(toolsHtml).toContain('୧୫ ');
+    expect(toolsHtml).toContain('୨୦୨୬');
 
     const calHtml = renderToStaticMarkup(
       <I18nProvider>
@@ -351,7 +354,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(calHtml).toContain('dj-section-cv');
   });
 
-  it('10. Photo Greeting Poster Studio (₹49/yr) & Family Annual Janmatithi/Shraddha A4 PDF Builder (₹29) render cleanly with working entitlements and zero script leakage', () => {
+  it('10. Status Studio (Status VIP) & Family Annual Janmatithi/Shraddha A4 PDF Builder (₹29) render cleanly with working entitlements and zero script leakage', () => {
     entitlementService.resetSandboxState();
     expect(entitlementService.hasFestivalPosterPass()).toBe(false);
     expect(entitlementService.hasFamilyTithiSheetPass()).toBe(false);
@@ -403,8 +406,8 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(ODIA_SCRIPT_REGEX.test(tithiSheetHtml)).toBe(false);
     expect(/[\u0900-\u097F]/.test(tithiSheetHtml)).toBe(false);
 
-    // Verify ₹49 Photo Poster Pass and ₹29 Family Tithi PDF unlocks work via entitlementService
-    entitlementService.applyVerifiedPlan('festival_poster_annual', 'TEST-POSTER-1', 'sandbox_preview');
+    // Verify the Status VIP pass and ₹29 Family Tithi PDF unlocks work via entitlementService
+    entitlementService.applyVerifiedPlan('status_vip_annual_99', 'TEST-POSTER-1', 'sandbox_preview');
     entitlementService.applyVerifiedPlan('family_tithi_sheet_29', 'TEST-FAMILY-1', 'sandbox_preview');
     expect(entitlementService.hasFestivalPosterPass()).toBe(true);
     expect(entitlementService.hasFamilyTithiSheetPass()).toBe(true);
@@ -448,7 +451,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(indexCss).toContain('.dj-no-capture');
   });
 
-  it('12. Royal All-Wishes & 9:16 Palace Video Studio purges LIC/external branding, syncs Daily Gita Shloka, and enforces 1-Ad / ₹2 (10 credits) / ₹101/yr pricing', async () => {
+  it('12. Royal All-Wishes & 9:16 Palace Video Studio purges LIC/external branding, syncs Daily Gita Shloka, and enforces 1-Ad / Shubh Pack / Status VIP pricing', async () => {
     const { getPlanBySku } = await import('../core/commerce/plans');
     const { ROYAL_WISH_OCCASIONS } = await import('../core/social/royalWishCatalog');
 
@@ -470,14 +473,14 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(ids).toContain('griha_pravesh');
     expect(ids).toContain('shraddhanjali');
 
-    // 3. Pricing Verification: ₹2 for 10 credits & ₹101/year unlimited VIP
-    const pack2 = getPlanBySku('poster_pack_10_rs2');
-    const pack101 = getPlanBySku('festival_poster_annual');
-    expect(pack2?.priceInr).toBe(2);
-    expect(pack101?.priceInr).toBe(101);
-    expect(pack101?.durationDays).toBe(365);
+    // 3. Pricing Verification: Shubh Pack ₹19 & Status VIP ₹99 / 365 days (Google Play India minimum is ₹10)
+    const pack = getPlanBySku('status_pack_19');
+    const vip = getPlanBySku('status_vip_annual_99');
+    expect(pack?.priceInr).toBe(19);
+    expect(vip?.priceInr).toBe(99);
+    expect(vip?.durationDays).toBe(365);
 
-    // 4. Credit Ledger Verification: 0 -> 1 Ad (+1) -> consume (0) -> ₹2 Pack (+10) -> consume (9) -> ₹101/Yr (unlimited)
+    // 4. Credit Ledger Verification: 0 -> 1 Ad (+1) -> consume (0) -> Shubh Pack (+25) -> consume (24) -> VIP (unlimited)
     entitlementService.resetSandboxState();
     expect(entitlementService.getPosterStudioQuota().canExport).toBe(false);
     expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(0);
@@ -489,13 +492,13 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(afterAdConsume.remaining).toBe(0);
     expect(entitlementService.getPosterStudioQuota().canExport).toBe(false);
 
-    entitlementService.applyVerifiedPlan('poster_pack_10_rs2', 'ORD-RS2', 'sandbox_preview');
-    expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(10);
-    const afterRs2Consume = entitlementService.consumePosterStudioCredit();
-    expect(afterRs2Consume.ok).toBe(true);
-    expect(afterRs2Consume.remaining).toBe(9);
+    entitlementService.applyVerifiedPlan('status_pack_19', 'ORD-RS19', 'sandbox_preview');
+    expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(25);
+    const afterPackConsume = entitlementService.consumePosterStudioCredit();
+    expect(afterPackConsume.ok).toBe(true);
+    expect(afterPackConsume.remaining).toBe(24);
 
-    entitlementService.applyVerifiedPlan('festival_poster_annual', 'ORD-RS101', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('status_vip_annual_99', 'ORD-RS99', 'sandbox_preview');
     expect(entitlementService.getPosterStudioQuota().hasUnlimited).toBe(true);
     const afterVipConsume = entitlementService.consumePosterStudioCredit();
     expect(afterVipConsume.ok).toBe(true);
@@ -520,7 +523,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         />
       </I18nProvider>
     );
-    expect(hiStudio).toContain('दैनिक गीता सिंक');
+    expect(hiStudio).toContain('गीता');
     expect(hiStudio).toContain('data-testid="poster-occasion-birthday"');
     expect(hiStudio).toContain('data-testid="poster-occasion-wedding_invite"');
     expect(hiStudio).toContain('data-testid="poster-format-video"');
@@ -529,7 +532,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(ODIA_SCRIPT_REGEX.test(hiStudio)).toBe(false);
   });
 
-  it('13. Includes 30 Real Studio CC0 MP3 Tracks across 5 categories, verifies physical MP3 files on disk, & enforces Video ₹5 (10 Videos) / ₹501/yr Pricing separately from Posters', async () => {
+  it('13. Includes 30 Real Studio CC0 MP3 Tracks across 5 categories, verifies physical MP3 files on disk, & keeps separate photo / video credit ledgers', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const { ROYAL_MUSIC_TRACKS, MUSIC_CATEGORIES } = await import('../core/social/royalMusicStudio');
@@ -562,18 +565,18 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     // 2. Blush Rose Royal 5th Theme exists
     expect(LUXURY_THEME_PALETTES.blush_rose_royal).toBeDefined();
 
-    // 3. Dedicated Video SKUs: ₹5 (10 Videos) & ₹501/Year Unlimited
-    const vid5 = getPlanBySku('video_pack_10_rs5');
+    // 3. Every Status Studio SKU is at or above Google Play's ₹10 India minimum; the yearly video pass stays
+    const pack = getPlanBySku('status_pack_19');
     const vid501 = getPlanBySku('royal_video_annual_501');
-    expect(vid5?.priceInr).toBe(5);
+    expect(pack?.priceInr).toBeGreaterThanOrEqual(10);
     expect(vid501?.priceInr).toBe(501);
     expect(vid501?.durationDays).toBe(365);
 
     // 4. Separate Poster vs Video credit ledger enforcement
     entitlementService.resetSandboxState();
-    // Purchasing ₹2 Poster Pack must NOT grant Video credits!
-    entitlementService.applyVerifiedPlan('poster_pack_10_rs2', 'ORD-P2', 'sandbox_preview');
-    expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(10);
+    // An ad for a photo must NOT grant a video credit
+    entitlementService.grantPosterStudioAdCredit(1);
+    expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(1);
     expect(entitlementService.getVideoStudioQuota().creditsRemaining).toBe(0);
     expect(entitlementService.getVideoStudioQuota().canExport).toBe(false);
 
@@ -582,10 +585,12 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(entitlementService.getVideoStudioQuota().creditsRemaining).toBe(1);
     expect(entitlementService.consumeVideoStudioCredit().remaining).toBe(0);
 
-    // ₹5 Pack grants +10 Video credits -> consumes cleanly 10 -> 9
-    entitlementService.applyVerifiedPlan('video_pack_10_rs5', 'ORD-V5', 'sandbox_preview');
-    expect(entitlementService.getVideoStudioQuota().creditsRemaining).toBe(10);
-    expect(entitlementService.consumeVideoStudioCredit().remaining).toBe(9);
+    // Shubh Pack adds 25 photo + 5 video credits, each ledger consumed on its own
+    entitlementService.applyVerifiedPlan('status_pack_19', 'ORD-V19', 'sandbox_preview');
+    expect(entitlementService.getVideoStudioQuota().creditsRemaining).toBe(5);
+    expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(26);
+    expect(entitlementService.consumeVideoStudioCredit().remaining).toBe(4);
+    expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(26);
 
     // ₹501/yr unlocks unlimited 9:16 Videos + unlimited Posters
     entitlementService.applyVerifiedPlan('royal_video_annual_501', 'ORD-V501', 'sandbox_preview');
@@ -902,7 +907,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(badMatches).toEqual([]);
   });
 
-  it('18. Renders 20 Photo Scenic Frames + 20 Animated 9:16 Video Frames, Morning/Afternoon/Evening/Night presets & Smart Calendar Data without script leakage', async () => {
+  it('18. Renders the Photo Scenic Frames + Animated 9:16 Video Frames (incl. 3 premium designs), Morning/Afternoon/Evening/Night presets & Smart Calendar Data without script leakage', async () => {
     const {
       DAILY_GREETING_PRESETS,
       PHOTO_SCENIC_FRAMES,
@@ -912,10 +917,19 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     const { drawScenicBackdropAndFrame } = await import('../core/social/scenicCanvasPainter');
     const { renderRoyalVideoFrame } = await import('../core/social/royalWishVideoEngine');
 
-    expect(PHOTO_SCENIC_FRAMES.length).toBe(20);
-    expect(VIDEO_SCENIC_FRAMES.length).toBe(20);
-    expect(new Set(PHOTO_SCENIC_FRAMES.map((f) => f.id)).size).toBe(20);
-    expect(new Set(VIDEO_SCENIC_FRAMES.map((f) => f.id)).size).toBe(20);
+    // 20 free designs (ids unchanged) + 3 premium designs at the end
+    expect(PHOTO_SCENIC_FRAMES.length).toBe(23);
+    expect(VIDEO_SCENIC_FRAMES.length).toBe(23);
+    expect(new Set(PHOTO_SCENIC_FRAMES.map((f) => f.id)).size).toBe(23);
+    expect(new Set(VIDEO_SCENIC_FRAMES.map((f) => f.id)).size).toBe(23);
+    expect(PHOTO_SCENIC_FRAMES.filter((f) => !f.premium).length).toBe(20);
+    expect(PHOTO_SCENIC_FRAMES.filter((f) => f.premium).map((f) => f.id)).toEqual([
+      'photo_21_swarna_mandir',
+      'photo_22_rangoli_mandala',
+      'photo_23_diya_toran',
+    ]);
+    expect(PHOTO_SCENIC_FRAMES[0].id).toBe('photo_01_puri_sunrise');
+    expect(PHOTO_SCENIC_FRAMES[19].id).toBe('photo_20_kalash_aarti');
     expect(DAILY_GREETING_PRESETS.map((p) => p.id)).toEqual(['morning', 'afternoon', 'evening', 'night']);
 
     for (const f of [...PHOTO_SCENIC_FRAMES, ...VIDEO_SCENIC_FRAMES]) {
@@ -926,7 +940,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
       expect(/[\u0900-\u097F]/.test(f.label.or)).toBe(false);
     }
 
-    // Smoke-render all 40 scenic frames (20 Photo + 20 Animated Video) on Canvas2D mock
+    // Smoke-render every scenic frame (photo + animated video, incl. the 3 premium designs) on Canvas2D mock
     const drawnTexts: string[] = [];
     const mockGradient = { addColorStop: () => {} };
     const fakeCtx = new Proxy(
@@ -1031,8 +1045,9 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
       </I18nProvider>
     );
     expect(hiPhotoStudio).toContain('data-testid="daily-greeting-preset-strip"');
-    expect(hiPhotoStudio).toContain('data-testid="studio-20-photo-frames-grid"');
-    expect(hiPhotoStudio.match(/data-testid="scenic-frame-photo_/g)?.length).toBe(20);
+    expect(hiPhotoStudio).toContain('data-testid="studio-photo-frames-grid"');
+    expect(hiPhotoStudio.match(/data-testid="scenic-frame-photo_/g)?.length).toBe(PHOTO_SCENIC_FRAMES.length);
+    expect(hiPhotoStudio.match(/data-testid="studio-premium-badge"/g)?.length).toBe(3);
     expect(ODIA_SCRIPT_REGEX.test(hiPhotoStudio)).toBe(false);
 
     localStorage.setItem('divyajyoti_lang', 'or');
@@ -1052,8 +1067,8 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         />
       </I18nProvider>
     );
-    expect(orVideoStudio).toContain('data-testid="studio-20-video-frames-grid"');
-    expect(orVideoStudio.match(/data-testid="scenic-frame-video_/g)?.length).toBe(20);
+    expect(orVideoStudio).toContain('data-testid="studio-video-frames-grid"');
+    expect(orVideoStudio.match(/data-testid="scenic-frame-video_/g)?.length).toBe(VIDEO_SCENIC_FRAMES.length);
     expect(orVideoStudio).toContain('ସୁପ୍ରଭାତ');
     expect(orVideoStudio).toContain('ଶୁଭ ରାତ୍ରି');
   });

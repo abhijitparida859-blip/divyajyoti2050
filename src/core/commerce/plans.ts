@@ -9,9 +9,8 @@ export type PlanSku =
   | 'muhurta_pack'
   | 'calendar_print_personal_5'
   | 'calendar_print_business_5'
-  | 'poster_pack_10_rs2'
-  | 'festival_poster_annual'
-  | 'video_pack_10_rs5'
+  | 'status_pack_19'
+  | 'status_vip_annual_99'
   | 'royal_video_annual_501'
   | 'family_tithi_sheet_29'
   | 'kundali_short_pdf_29'
@@ -347,77 +346,65 @@ export const CALENDAR_PRINT_PACKS: CommercialPlan[] = [
   },
 ];
 
-export const CALENDAR_VALUE_PACKS: CommercialPlan[] = [
+/**
+ * Status Studio (photo + video greetings). Google Play's lowest price for an in-app product in
+ * India is ₹10, so there are no ₹2 / ₹5 packs. Both packs are consumable in Play Billing
+ * (CONSUMABLE_SKUS): the Shubh Pack can be bought again, and the VIP pass is renewed by
+ * buying it again (each purchase adds 365 days). PRO and Acharya include everything here.
+ * Amounts and counts shown in the app are read from these objects — never typed into strings.
+ */
+export const STATUS_PACK_POSTER_CREDITS = 25;
+export const STATUS_PACK_VIDEO_CREDITS = 5;
+
+export const STATUS_STUDIO_PACKS: CommercialPlan[] = [
   {
-    sku: 'poster_pack_10_rs2',
-    playProductId: 'dj_poster_pack_10_rs2',
+    sku: 'status_pack_19',
+    playProductId: 'dj_status_pack_19',
     category: 'sachet',
     isSubscription: false,
     durationDays: null,
-    priceInr: 2,
-    priceUsd: 0.49,
-    badge: { or: 'ମାତ୍ର ₹୨ • ୧୦ଟି ପୋଷ୍ଟର', hi: 'मात्र ₹२ • १० HD पोस्टर', en: '₹2 MICRO PACK • 10 POSTERS' },
+    priceInr: 19,
+    priceUsd: 0.99,
+    badge: { or: 'ଶୁଭ ପ୍ୟାକ୍', hi: 'शुभ पैक', en: 'Shubh Pack' },
     title: {
-      or: '୧୦ଟି HD ପୋଷ୍ଟର ପ୍ୟାକ୍ (₹୨)',
-      hi: '१० HD पोस्टर पैक (₹२)',
-      en: '10 HD Greeting Posters Pack (₹2)',
+      or: 'ଶୁଭ ପ୍ୟାକ୍ — ୨୫ ଫଟୋ + ୫ ଭିଡିଓ',
+      hi: 'शुभ पैक — २५ फ़ोटो + ५ वीडियो',
+      en: 'Shubh Pack — 25 photos + 5 videos',
     },
     subtitle: {
-      or: 'ମାତ୍ର ₹୨ ରେ ୧୦ଟି ବିନା ୱାଟରମାର୍କ HD ଜନ୍ମଦିନ, ପର୍ବ, ଦୋକାନ ଓ ଗୀତା ପୋଷ୍ଟର',
-      hi: 'मात्र ₹२ में १० बिना वॉटरमार्क HD जन्मदिन, पर्व, दुकान व गीता पोस्टर',
-      en: '10 Watermark-Free HD Birthday, Festival, Shop & Daily Gita Posters for ₹2',
+      or: 'ବିନା ଛାପରେ ୨୫ ଶୁଭେଚ୍ଛା ଫଟୋ ଓ ୫ ଭିଡିଓ — କେବେ ଶେଷ ହୁଏ ନାହିଁ',
+      hi: 'बिना ठप्पे के २५ शुभकामना फ़ोटो व ५ वीडियो — कभी ख़त्म नहीं होते',
+      en: '25 greeting photos and 5 videos without the preview stamp — they never expire',
     },
     features: [
-      { or: '୧୦ଟି ବିନା ୱାଟରମାର୍କ 1080×1350 HD ପୋଷ୍ଟର କ୍ରେଡିଟ୍', hi: '१० बिना वॉटरमार्क 1080×1350 HD पोस्टर क्रेडिट', en: '10 Watermark-Free 1080×1350 HD Poster Exports' },
-      { or: 'ସମସ୍ତ ୧୦ଟି ଶୁଭେଚ୍ଛା ବର୍ଗ ଓ ୫ଟି ରାଜକୀୟ ଥିମ୍', hi: 'सभी १० शुभकामना वर्ग व ५ शाही थीम', en: 'All 10 Wish Categories & 5 Royal Themes' },
+      { or: 'ସବୁ ଡିଜାଇନ୍, ନିଜ ନାମ ଓ ଫଟୋ ସହ', hi: 'सभी डिज़ाइन, अपने नाम व फ़ोटो के साथ', en: 'Every design, with your name and photo' },
+      { or: 'ଭିଡିଓରେ କପିରାଇଟ୍-ମୁକ୍ତ ସଙ୍ଗୀତ', hi: 'वीडियो में कॉपीराइट-मुक्त संगीत', en: 'Copyright-free music in videos' },
     ],
   },
   {
-    sku: 'festival_poster_annual',
-    playProductId: 'dj_poster_annual_101',
+    sku: 'status_vip_annual_99',
+    playProductId: 'dj_status_vip_99',
     category: 'sachet',
     isSubscription: false,
     durationDays: 365,
-    priceInr: 101,
-    priceUsd: 4.99,
-    badge: { or: '୧ ବର୍ଷ ଅସୀମିତ ପୋଷ୍ଟର', hi: '१ वर्ष असीमित पोस्टर', en: '1-YEAR UNLIMITED POSTERS' },
+    priceInr: 99,
+    priceUsd: 2.99,
+    highlight: true,
+    badge: { or: 'ସ୍ଟାଟସ୍ VIP', hi: 'स्टेटस VIP', en: 'Status VIP' },
     title: {
-      or: '୧-ବର୍ଷ ଅସୀମିତ HD ପୋଷ୍ଟର ପାସ୍ (₹୧୦୧)',
-      hi: '१-वर्ष असीमित HD पोस्टर पास (₹१०१)',
-      en: '1-Year Unlimited HD Posters Pass (₹101)',
+      or: 'ସ୍ଟାଟସ୍ VIP — ୧ ବର୍ଷ',
+      hi: 'स्टेटस VIP — १ साल',
+      en: 'Status VIP — 1 year',
     },
     subtitle: {
-      or: 'ପୂରା ୩୬୫ ଦିନ ଅସୀମିତ ଜନ୍ମଦିନ, ପର୍ବ, ଦୋକାନ ଓ ଦୈନିକ ଗୀତା HD ପୋଷ୍ଟର',
-      hi: 'पूरे ३६५ दिन असीमित जन्मदिन, पर्व, दुकान व दैनिक गीता HD पोस्टर',
-      en: '365 Days Unlimited Watermark-Free HD Festival, Birthday & Daily Gita Posters',
+      or: '୧ ବର୍ଷ ପାଇଁ ଅସୀମିତ ଫଟୋ ଓ ଭିଡିଓ, ସବୁ ଡିଜାଇନ୍, ଦୋକାନ ନାମ ଓ ନମ୍ବର',
+      hi: '१ साल तक असीमित फ़ोटो व वीडियो, सारे डिज़ाइन, दुकान का नाम व नंबर',
+      en: 'Unlimited photos and videos for 1 year, every design, your shop name and number',
     },
     features: [
-      { or: 'ଅସୀମିତ HD PNG ଡାଉନଲୋଡ଼ ଓ WhatsApp Status ସେୟାର୍ (୩୬୫ ଦିନ)', hi: 'असीमित HD PNG डाउनलोड व WhatsApp स्टेटस शेयर (३६५ दिन)', en: 'Unlimited HD PNG Downloads & Direct WhatsApp Status Share (365 Days)' },
-      { or: '୫ଟି ରାଜକୀୟ ଥିମ୍ + ଦୈନିକ ଗୀତା ଶ୍ଳୋକ + ନିଜ ଫଟୋ ଓ ନାମ', hi: '५ शाही थीम + दैनिक गीता श्लोक + अपनी फ़ोटो व नाम', en: '5 Royal Themes + Auto Daily Gita Shloka + Your Photo & Shop Name' },
-    ],
-  },
-  {
-    sku: 'video_pack_10_rs5',
-    playProductId: 'dj_video_pack_10_rs5',
-    category: 'sachet',
-    isSubscription: false,
-    durationDays: null,
-    priceInr: 5,
-    priceUsd: 0.99,
-    badge: { or: 'ମାତ୍ର ₹୫ • ୧୦ଟି ଭିଡିଓ', hi: 'मात्र ₹५ • १० शाही वीडियो', en: '₹5 SACHET • 10 VIDEOS' },
-    title: {
-      or: '୧୦ଟି 9:16 ଭିଡିଓ ନିମନ୍ତ୍ରଣ ପ୍ୟାକ୍ (₹୫)',
-      hi: '१० शाही 9:16 वीडियो निमंत्रण पैक (₹५)',
-      en: '10 Royal 9:16 Animated Video Pack (₹5)',
-    },
-    subtitle: {
-      or: 'ମାତ୍ର ₹୫ ରେ ୧୦ଟି ବିବାହ, ଜନ୍ମଦିନ, ଗୃହପ୍ରବେଶ ଓ ପର୍ବ 9:16 ଭିଡିଓ (୩୦ ସଙ୍ଗୀତ ସହ)',
-      hi: 'मात्र ₹५ में १० शादी, जन्मदिन, गृह प्रवेश व पर्व 9:16 वीडियो (३० म्यूज़िक ट्रैक सहित)',
-      en: '10 Watermark-Free 9:16 Animated Wedding, Birthday & Festival Videos with 30 Music Tracks',
-    },
-    features: [
-      { or: '୧୦ଟି 720×1280 9:16 Reels/Status ଭିଡିଓ କ୍ରେଡିଟ୍ (ମାତ୍ର ୫୦ ପଇସା/ଭିଡିଓ)', hi: '१० 720×1280 9:16 Reels/Status वीडियो क्रेडिट (सिर्फ ५० पैसे/वीडियो)', en: '10 Full 720×1280 9:16 Reels/Status Video Exports (just ₹0.50 each)' },
-      { or: '୩୦ଟି କପିରାଇଟ୍-ମୁକ୍ତ ଆଧୁନିକ ଓ ଭାରତୀୟ ବାଦ୍ୟ ସଙ୍ଗୀତ ସହିତ', hi: '३० कॉपीराइट-मुक्त आधुनिक व भारतीय इंस्ट्रुमेंटल संगीत सहित', en: 'Includes all 30 Royalty-Free Modern & Indian Instrumental Tracks' },
+      { or: 'ଅସୀମିତ ଫଟୋ ଓ ଭିଡିଓ (୩୬୫ ଦିନ)', hi: 'असीमित फ़ोटो व वीडियो (३६५ दिन)', en: 'Unlimited photos and videos (365 days)' },
+      { or: 'ସବୁ ପ୍ରିମିୟମ୍ ଡିଜାଇନ୍ ଓ ପର୍ବ ପୋଷ୍ଟର', hi: 'सारे प्रीमियम डिज़ाइन व पर्व पोस्टर', en: 'All premium designs and festival posters' },
+      { or: 'ନିଜ ନାମ, ଫଟୋ, ଦୋକାନ ନାମ ଓ ନମ୍ବର', hi: 'अपना नाम, फ़ोटो, दुकान का नाम व नंबर', en: 'Your name, photo, shop name and number' },
     ],
   },
   {
@@ -431,9 +418,9 @@ export const CALENDAR_VALUE_PACKS: CommercialPlan[] = [
     highlight: true,
     badge: { or: 'VIP • ୧ ବର୍ଷ ଅସୀମିତ ଭିଡିଓ', hi: 'VIP • १ वर्ष असीमित वीडियो', en: 'VIP • 1-YEAR UNLIMITED VIDEO' },
     title: {
-      or: '୧-ବର୍ଷ ଅସୀମିତ 9:16 ଭିଡିଓ ପାସ୍ (₹୫୦୧)',
-      hi: '१-वर्ष असीमित शाही 9:16 वीडियो पास (₹५०१)',
-      en: '1-Year Unlimited Royal 9:16 Video Pass (₹501)',
+      or: '୧-ବର୍ଷ ଅସୀମିତ 9:16 ଭିଡିଓ ପାସ୍',
+      hi: '१-वर्ष असीमित शाही 9:16 वीडियो पास',
+      en: '1-Year Unlimited Royal 9:16 Video Pass',
     },
     subtitle: {
       or: 'ପୂରା ୩୬୫ ଦିନ ଅସୀମିତ ବିବାହ, ଜନ୍ମଦିନ, ପର୍ବ ଓ ଗୀତା 9:16 ଭିଡିଓ (ବିନା ବିଜ୍ଞାପନ)',
@@ -823,7 +810,7 @@ export function getAllBillingPlans(): CommercialPlan[] {
   return [
     ...COMMERCIAL_PLANS,
     ...CALENDAR_PRINT_PACKS,
-    ...CALENDAR_VALUE_PACKS,
+    ...STATUS_STUDIO_PACKS,
     ...KUNDALI_PRINT_PACKS,
     ...MILAN_PRINT_PACKS,
     ...MUHURTA_PRINT_PACKS,

@@ -1,7 +1,8 @@
 // ============================================================================
-//  DIVYAJYOTI 20 PHOTO + 20 ANIMATED 9:16 VIDEO SCENIC FRAMES CATALOG (₹0)
+//  DIVYAJYOTI PHOTO + ANIMATED 9:16 VIDEO SCENIC FRAMES CATALOG
 //  • Daily Greetings (Good Morning / Afternoon / Evening / Good Night)
-//  • 20 Curated Photo Frames (1080×1350) + 20 Animated Video Motion Frames (720×1280)
+//  • 20 free designs + 3 premium designs (Golden Shrine, Rangoli, Diya & Toran),
+//    each as a Photo Frame (1080×1350) and an Animated Video Motion Frame (720×1280)
 //  • Temples, Sacred Ghats, Lotuses, Roses, Marigolds, Sunflowers, Hibiscus,
 //    Flying Birds, Butterflies, Swans, Ocean Palms, Moonlit Fireflies & Stars!
 //  • 100% Pure Trilingual (Odia, Hindi, English) — Zero Script Leakage
@@ -34,7 +35,11 @@ export type ScenicLandscapeKind =
   | 'moonlit_jasmine'
   | 'cosmic_nakshatra'
   | 'marble_reflection'
-  | 'kalash_aarti';
+  | 'kalash_aarti'
+  // Premium designs (need an unlock: ad credit, Shubh Pack, Status VIP or PRO)
+  | 'swarna_mandir'
+  | 'rangoli_mandala'
+  | 'diya_toran';
 
 export interface ScenicFramePalette {
   isLightPaper: boolean;
@@ -66,6 +71,8 @@ export interface ScenicFrameMeta {
   sceneryHint: TrilingualString;
   suggestedGreeting: DailyGreetingId;
   palette: ScenicFramePalette;
+  /** Premium design: exporting it needs a Status Studio unlock even for the daily Panchang poster. */
+  premium: boolean;
 }
 
 export interface DailyGreetingPreset {
@@ -295,6 +302,7 @@ interface ScenicTemplateSeed {
   videoHint: TrilingualString;
   suggestedGreeting: DailyGreetingId;
   palette: ScenicFramePalette;
+  premium?: boolean;
 }
 
 const PAL_MORNING_GOLD: ScenicFramePalette = {
@@ -430,6 +438,63 @@ const PAL_SUNFLOWER_WARM: ScenicFramePalette = {
   waterTint: '#0284c7',
 };
 
+const PAL_SWARNA_MAROON: ScenicFramePalette = {
+  isLightPaper: false,
+  skyTop: '#2a0a12',
+  skyMid: '#7f1d1d',
+  skyBot: '#b45309',
+  accentGlow: '#fde68a',
+  goldMain: '#fbbf24',
+  goldSoft: 'rgba(251, 191, 36, 0.5)',
+  inkPrimary: '#fffbeb',
+  inkSecondary: '#fde68a',
+  inkAccent: '#fcd34d',
+  cardFill: 'rgba(40, 10, 16, 0.84)',
+  footerBg: '#1f0a0e',
+  footerInk: '#fef3c7',
+  flowerPrimary: '#fbbf24',
+  flowerSecondary: '#fffbeb',
+  waterTint: '#f59e0b',
+};
+
+const PAL_RANGOLI_FESTIVE: ScenicFramePalette = {
+  isLightPaper: true,
+  skyTop: '#701a75',
+  skyMid: '#be185d',
+  skyBot: '#fb923c',
+  accentGlow: '#fde047',
+  goldMain: '#c2410c',
+  goldSoft: 'rgba(194, 65, 12, 0.42)',
+  inkPrimary: '#3b0a3f',
+  inkSecondary: '#6b1d5e',
+  inkAccent: '#be185d',
+  cardFill: 'rgba(255, 249, 240, 0.9)',
+  footerBg: '#4a044e',
+  footerInk: '#fde68a',
+  flowerPrimary: '#f97316',
+  flowerSecondary: '#14b8a6',
+  waterTint: '#e879f9',
+};
+
+const PAL_DIYA_NIGHT: ScenicFramePalette = {
+  isLightPaper: false,
+  skyTop: '#0b0420',
+  skyMid: '#2e1065',
+  skyBot: '#7c2d12',
+  accentGlow: '#fde047',
+  goldMain: '#f59e0b',
+  goldSoft: 'rgba(245, 158, 11, 0.48)',
+  inkPrimary: '#fffbeb',
+  inkSecondary: '#fde68a',
+  inkAccent: '#fbbf24',
+  cardFill: 'rgba(20, 8, 36, 0.84)',
+  footerBg: '#12061f',
+  footerInk: '#fef08a',
+  flowerPrimary: '#f97316',
+  flowerSecondary: '#fde047',
+  waterTint: '#fb923c',
+};
+
 const SCENIC_SEEDS: readonly ScenicTemplateSeed[] = [
   {
     slug: 'puri_sunrise',
@@ -446,7 +511,7 @@ const SCENIC_SEEDS: readonly ScenicTemplateSeed[] = [
     slug: 'lotus_pond',
     sceneKind: 'lotus_pond',
     category: 'nature',
-    emoji: '🪷',
+    emoji: '🌸',
     label: { or: 'ପଦ୍ମ ସରୋବର ପ୍ରଭାତ', hi: 'पद्म सरोवर प्रभात', en: 'Sacred Lotus Lake' },
     photoHint: { or: 'ଫୁଟିଥିବା ପଦ୍ମ + ନୀଳ ଜଳ', hi: 'खिलते कमल + शांत झील', en: 'Blooming Lotuses + Pond' },
     videoHint: { or: 'ଢେଉ + ପ୍ରଜାପତି ଉଡ଼ାଣ', hi: 'लहरें + तितलियाँ', en: 'Water Ripples + Butterflies' },
@@ -589,7 +654,7 @@ const SCENIC_SEEDS: readonly ScenicTemplateSeed[] = [
     slug: 'bansuri_plume',
     sceneKind: 'bansuri_plume',
     category: 'nature',
-    emoji: '🪈',
+    emoji: '🦚',
     label: { or: 'ମୟୂରପଙ୍ଖ ଓ ବଂଶୀ', hi: 'बांसुरी व मोरपंख दिव्य', en: 'Sacred Flute & Peacock Plume' },
     photoHint: { or: 'ବଂଶୀ + ମୟୂରପଙ୍ଖ ସଜ୍ଜା', hi: 'मुरली + मोरपंख सजावट', en: 'Flute + Iridescent Plume' },
     videoHint: { or: 'ସଙ୍ଗୀତ ସ୍ୱର + ସ୍ୱର୍ଣ୍ଣ ଚମକ', hi: 'मधुर स्वर कण एनीमेशन', en: 'Floating Musical Notes' },
@@ -651,6 +716,43 @@ const SCENIC_SEEDS: readonly ScenicTemplateSeed[] = [
     suggestedGreeting: 'evening',
     palette: PAL_DUSK_SINDOOR,
   },
+  // ── Premium designs (kept at the end so the ids of the free designs never change) ──
+  {
+    slug: 'swarna_mandir',
+    sceneKind: 'swarna_mandir',
+    category: 'evening',
+    emoji: '🌟',
+    label: { or: 'ସୁନେଲି ମନ୍ଦିର', hi: 'सुनहरा मंदिर', en: 'Golden Shrine' },
+    photoHint: { or: 'ସୁନା ଶିଖର + ଦିବ୍ୟ ଆଲୋକ', hi: 'सुनहरा शिखर + दिव्य प्रकाश', en: 'Golden spire + divine glow' },
+    videoHint: { or: 'ଝଲମଲ ସୁନା ଆଲୋକ + ତାରା', hi: 'झिलमिल सुनहरी आभा + तारे', en: 'Shimmering gold + sparkles' },
+    suggestedGreeting: 'evening',
+    palette: PAL_SWARNA_MAROON,
+    premium: true,
+  },
+  {
+    slug: 'rangoli_mandala',
+    sceneKind: 'rangoli_mandala',
+    category: 'morning',
+    emoji: '🏵️',
+    label: { or: 'ରଙ୍ଗୋଲି ମଣ୍ଡଳ', hi: 'रंगोली', en: 'Rangoli' },
+    photoHint: { or: 'ରଙ୍ଗୀନ ମଣ୍ଡଳ + ଗେଣ୍ଡୁ ଫୁଲ', hi: 'रंगीन मंडल + गेंदा', en: 'Colourful mandala + marigolds' },
+    videoHint: { or: 'ଘୂରୁଥିବା ରଙ୍ଗୋଲି', hi: 'घूमती रंगोली', en: 'Turning rangoli' },
+    suggestedGreeting: 'morning',
+    palette: PAL_RANGOLI_FESTIVE,
+    premium: true,
+  },
+  {
+    slug: 'diya_toran',
+    sceneKind: 'diya_toran',
+    category: 'night',
+    emoji: '🪔',
+    label: { or: 'ଦୀପ ଓ ତୋରଣ', hi: 'दीया व तोरण', en: 'Diyas & Toran' },
+    photoHint: { or: 'ଆମ୍ବ ପତ୍ର ତୋରଣ + ଦୀପ', hi: 'आम के पत्तों का तोरण + दीये', en: 'Mango-leaf toran + diyas' },
+    videoHint: { or: 'ଦୀପ ଶିଖା + ଆତସବାଜି', hi: 'दीये की लौ + आतिशबाज़ी', en: 'Diya flames + fireworks' },
+    suggestedGreeting: 'night',
+    palette: PAL_DIYA_NIGHT,
+    premium: true,
+  },
 ];
 
 // Derive strictly aligned category for Sharad Cranes (mapped cleanly into nature filter)
@@ -668,6 +770,7 @@ export const PHOTO_SCENIC_FRAMES: readonly ScenicFrameMeta[] = SCENIC_SEEDS.map(
   sceneryHint: seed.photoHint,
   suggestedGreeting: seed.suggestedGreeting,
   palette: seed.palette,
+  premium: Boolean(seed.premium),
 }));
 
 export const VIDEO_SCENIC_FRAMES: readonly ScenicFrameMeta[] = SCENIC_SEEDS.map((seed, idx) => ({
@@ -681,7 +784,13 @@ export const VIDEO_SCENIC_FRAMES: readonly ScenicFrameMeta[] = SCENIC_SEEDS.map(
   sceneryHint: seed.videoHint,
   suggestedGreeting: seed.suggestedGreeting,
   palette: seed.palette,
+  premium: Boolean(seed.premium),
 }));
+
+/** True when the frame is one of the premium designs. */
+export function isPremiumScenicFrame(frameId?: string): boolean {
+  return Boolean(getScenicFrameById(frameId)?.premium);
+}
 
 export function getScenicFrameById(frameId?: string): ScenicFrameMeta | undefined {
   if (!frameId) return undefined;

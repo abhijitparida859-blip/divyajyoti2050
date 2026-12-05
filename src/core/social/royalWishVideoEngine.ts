@@ -20,6 +20,7 @@ import {
   StatusPosterTheme,
   WishOccasionId,
   getOfficialAppBrandName,
+  getPreviewStampText,
   getWishOccasionMeta,
 } from './royalWishCatalog';
 import {
@@ -787,15 +788,16 @@ function drawOfficialQrFooter(
   ctx.restore();
 }
 
-function drawPreviewProtectionWatermark(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+function drawPreviewProtectionWatermark(ctx: CanvasRenderingContext2D, W: number, H: number, lang: LangCode): void {
   ctx.save();
   ctx.translate(W / 2, H / 2);
   ctx.rotate(-0.45);
   ctx.fillStyle = 'rgba(180, 83, 9, 0.22)';
-  ctx.font = '900 32px system-ui, sans-serif';
+  ctx.font = '900 40px system-ui, "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif';
   ctx.textAlign = 'center';
+  const stamp = getPreviewStampText(lang);
   for (let y = -440; y <= 440; y += 170) {
-    ctx.fillText('DIVYAJYOTI PREVIEW • UNLOCK HD', 0, y);
+    ctx.fillText(stamp, 0, y);
   }
   ctx.restore();
 }
@@ -1286,7 +1288,7 @@ export function renderRoyalVideoFrame(
 
   // Protective Unpaid Preview Watermark (never present on unlocked exports!)
   if (spec.showPreviewWatermark) {
-    drawPreviewProtectionWatermark(ctx, W, H);
+    drawPreviewProtectionWatermark(ctx, W, H, spec.language);
   }
 }
 

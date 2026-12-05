@@ -86,7 +86,7 @@ export const ROYAL_MUSIC_TRACKS: readonly RoyalMusicTrack[] = [
     category: 'wedding',
     audioPath: './audio/studio/wed_bollywood_groove.mp3',
     name: { or: 'ବଲିଉଡ୍ ୱେଡିଂ ଗ୍ରୁଭ୍ (ଭାରତୀୟ ବିଟ୍)', hi: 'बॉलीवुड वेडिंग ग्रूव (इंडियन रिदम)', en: 'Bollywood Wedding Groove (Desi Rhythm)' },
-    moodTag: { or: 'ଶୁଭ ବିବାହ ନମ୍ବର-୧', hi: 'शादी व हल्दी-मेहंदी स्पेशल', en: 'Authentic Indian Beat • CC0' },
+    moodTag: { or: 'ଶୁଭ ବିବାହ ନମ୍ବର-୧', hi: 'शादी व हल्दी-मेहंदी स्पेशल', en: 'Authentic Indian Wedding Beat' },
   },
   {
     id: 'wed_breaking_bollywood',

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { showNativeRewardedAdAsync } from '../../core/commerce/adManager';
+import { getPlanBySku } from '../../core/commerce/plans';
 import { Play, Sparkles, CheckCircle2, X, Crown } from 'lucide-react';
 
 interface Props {
@@ -11,6 +12,12 @@ interface Props {
   rewardTitle: string;
   onClose: () => void;
   onUnlocked: () => void;
+  /**
+   * 'pass_24h' (default): the ad opens this feature for 24 hours (a rewarded pass is stored).
+   * 'one_item': the ad gives one item (e.g. 1 Status Studio photo); the caller grants it in onUnlocked,
+   * so no 24-hour pass is stored and the text never mentions 24 hours.
+   */
+  rewardKind?: 'pass_24h' | 'one_item';
 }
 
 /**
@@ -25,10 +32,16 @@ export const RewardedAdModal: React.FC<Props> = ({
   rewardTitle,
   onClose,
   onUnlocked,
+  rewardKind = 'pass_24h',
 }) => {
   const { language, formatNumber } = useI18n();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
+  const isOneItem = rewardKind === 'one_item';
+  const proPrice = `₹${formatNumber(getPlanBySku('pro_annual')?.priceInr ?? 0)}`;
+  const grantReward = () => {
+    if (!isOneItem) entitlementService.grantRewardedPass(passKey, 24);
+  };
 
   const [phase, setPhase] = useState<'ready' | 'watching' | 'done' | 'error'>('ready');
   const [watchingNative, setWatchingNative] = useState(false);
@@ -47,13 +60,13 @@ export const RewardedAdModal: React.FC<Props> = ({
   useEffect(() => {
     if (!open || phase !== 'watching' || watchingNative) return;
     if (secondsLeft <= 0) {
-      entitlementService.grantRewardedPass(passKey, 24);
+      grantReward();
       setPhase('done');
       return;
     }
     const t = setTimeout(() => setSecondsLeft(s => s - 1), 1000);
     return () => clearTimeout(t);
-  }, [open, phase, watchingNative, secondsLeft, passKey]);
+  }, [open, phase, watchingNative, secondsLeft, passKey, isOneItem]);
 
   if (!open || typeof document === 'undefined') return null;
 
@@ -69,7 +82,7 @@ export const RewardedAdModal: React.FC<Props> = ({
       const res = await showNativeRewardedAdAsync(passKey);
       setWatchingNative(false);
       if (res.rewarded) {
-        entitlementService.grantRewardedPass(passKey, 24);
+        grantReward();
         setPhase('done');
       } else {
         setPhase('error');
@@ -96,7 +109,9 @@ export const RewardedAdModal: React.FC<Props> = ({
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300">
             <Sparkles className="w-3 h-3" />
-            {L('ବିନା ମୂଲ୍ୟରେ ଅନଲକ୍ (୨୪ ଘଣ୍ଟା)', 'निःशुल्क अनलॉक (२४ घंटे)', 'Free 24-Hr Opt-In Unlock')}
+            {isOneItem
+              ? L('ମାଗଣା • ୧ଟି ବିଜ୍ଞାପନ', 'मुफ़्त • १ विज्ञापन', 'Free • 1 ad')
+              : L('ବିନା ମୂଲ୍ୟରେ ଅନଲକ୍ (୨୪ ଘଣ୍ଟା)', 'निःशुल्क अनलॉक (२४ घंटे)', 'Free 24-Hr Opt-In Unlock')}
           </span>
           {phase !== 'watching' && (
             <button
@@ -117,11 +132,17 @@ export const RewardedAdModal: React.FC<Props> = ({
         {phase === 'ready' && (
           <>
             <p className="text-xs text-slate-300 leading-relaxed">
-              {L(
-                'ଏକ ଛୋଟ ପ୍ରାୟୋଜିତ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ପାଇଁ ଏହାକୁ ମାଗଣାରେ ଅନଲକ୍ କରନ୍ତୁ — କିମ୍ବା PRO ନେଇ ସବୁଦିନ ପାଇଁ ବିଜ୍ଞାପନ-ମୁକ୍ତ ରୁହନ୍ତୁ।',
-                'एक छोटा प्रायोजित विज्ञापन देखकर २४ घंटे के लिए इसे मुफ्त अनलॉक करें — या PRO लेकर सदा विज्ञापन-मुक्त रहें।',
-                'Watch one short sponsored preview to unlock this feature free for 24 hours — or go PRO for instant ad-free access.'
-              )}
+              {isOneItem
+                ? L(
+                    'ଗୋଟିଏ ଛୋଟ ବିଜ୍ଞାପନ ଦେଖନ୍ତୁ, ବିନା ଛାପରେ ଏହାକୁ ପଠାନ୍ତୁ ବା ସେଭ୍ କରନ୍ତୁ — କିମ୍ବା PRO ନେଇ ସବୁଦିନ ପାଇଁ ବିଜ୍ଞାପନ-ମୁକ୍ତ ରୁହନ୍ତୁ।',
+                    'एक छोटा विज्ञापन देखें और इसे बिना ठप्पे के भेजें या सेव करें — या PRO लेकर सदा विज्ञापन-मुक्त रहें।',
+                    'Watch one short ad, then send or save this without the stamp — or go PRO for ad-free access.'
+                  )
+                : L(
+                    'ଏକ ଛୋଟ ପ୍ରାୟୋଜିତ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ପାଇଁ ଏହାକୁ ମାଗଣାରେ ଅନଲକ୍ କରନ୍ତୁ — କିମ୍ବା PRO ନେଇ ସବୁଦିନ ପାଇଁ ବିଜ୍ଞାପନ-ମୁକ୍ତ ରୁହନ୍ତୁ।',
+                    'एक छोटा प्रायोजित विज्ञापन देखकर २४ घंटे के लिए इसे मुफ्त अनलॉक करें — या PRO लेकर सदा विज्ञापन-मुक्त रहें।',
+                    'Watch one short sponsored preview to unlock this feature free for 24 hours — or go PRO for instant ad-free access.'
+                  )}
             </p>
             <div className="flex flex-col gap-2 pt-1">
               <button
@@ -141,7 +162,7 @@ export const RewardedAdModal: React.FC<Props> = ({
                 className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-500/15 border border-amber-400/45 text-amber-200 font-bold text-xs hover:bg-amber-500/25 cursor-pointer"
               >
                 <Crown className="w-3.5 h-3.5 text-amber-400" />
-                <span>{L('PRO ନିଅନ୍ତୁ (₹୪୯୯/ବର୍ଷ • ବିନା ବିଜ୍ଞାପନ)', 'PRO लें (₹४९९/वर्ष • विज्ञापन-मुक्त)', 'Go Ad-Free PRO (₹499/yr)')}</span>
+                <span>{L(`PRO ନିଅନ୍ତୁ (${proPrice}/ବର୍ଷ • ବିନା ବିଜ୍ଞାପନ)`, `PRO लें (${proPrice}/वर्ष • विज्ञापन-मुक्त)`, `Go Ad-Free PRO (${proPrice}/yr)`)}</span>
               </button>
             </div>
           </>
@@ -165,7 +186,9 @@ export const RewardedAdModal: React.FC<Props> = ({
           <div className="space-y-3 py-1">
             <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
             <p className="text-sm font-black text-emerald-300">
-              {L('୨୪ ଘଣ୍ଟା ପାଇଁ ଅନଲକ୍ ହୋଇଗଲା!', '२४ घंटे के लिए अनलॉक हो गया!', 'Unlocked Free for 24 Hours!')}
+              {isOneItem
+                ? L('ମିଳିଗଲା!', 'मिल गया!', 'Unlocked!')
+                : L('୨୪ ଘଣ୍ଟା ପାଇଁ ଅନଲକ୍ ହୋଇଗଲା!', '२४ घंटे के लिए अनलॉक हो गया!', 'Unlocked Free for 24 Hours!')}
             </p>
             <button
               type="button"

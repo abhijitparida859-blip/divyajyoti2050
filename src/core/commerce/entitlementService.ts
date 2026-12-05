@@ -5,6 +5,8 @@ import {
   PlanSku,
   CalendarPrintPackSku,
   KundaliPrintPackSku,
+  STATUS_PACK_POSTER_CREDITS,
+  STATUS_PACK_VIDEO_CREDITS,
   SubscriptionTier,
   VAULT_LIMITS,
   detectDefaultCurrency,
@@ -122,11 +124,14 @@ export interface CommerceState {
   calendarBusinessPrintsRemaining: number;
   calendarBusinessPrintsTotal: number;
   calendarBusinessProfile: CalendarBusinessAdProfile;
-  // Calendar Photo Posters (1 Ad, ₹2/10, ₹101/yr) & Royal 9:16 Videos (1 Ad, ₹5/10, ₹501/yr)
+  // Status Studio: 1 ad = 1 credit, Shubh Pack (status_pack_19) adds poster + video credits,
+  // Status VIP (status_vip_annual_99) = unlimited for 365 days. festivalPosterPassUntil is the
+  // retired 1-year poster pass, still honoured if a saved state has it.
   posterStudioCredits: number;
   festivalPosterPassUntil: number | null;
   videoStudioCredits: number;
   royalVideoPassUntil: number | null;
+  statusVipPassUntil: number | null;
   unlockedFamilyTithiSheet: boolean;
   // 24-hour opt-in rewarded ad unlocks (key -> expiry epoch ms)
   rewardedPasses: Record<string, number>;
@@ -220,6 +225,7 @@ function defaultState(): CommerceState {
     festivalPosterPassUntil: null,
     videoStudioCredits: 0,
     royalVideoPassUntil: null,
+    statusVipPassUntil: null,
     unlockedFamilyTithiSheet: false,
     rewardedPasses: {},
     acharyaBranding: {
@@ -304,6 +310,7 @@ function loadState(): CommerceState {
       festivalPosterPassUntil: typeof parsed.festivalPosterPassUntil === 'number' ? parsed.festivalPosterPassUntil : null,
       videoStudioCredits: Math.max(0, Number(parsed.videoStudioCredits) || 0),
       royalVideoPassUntil: typeof parsed.royalVideoPassUntil === 'number' ? parsed.royalVideoPassUntil : null,
+      statusVipPassUntil: typeof parsed.statusVipPassUntil === 'number' ? parsed.statusVipPassUntil : null,
       unlockedFamilyTithiSheet: Boolean(parsed.unlockedFamilyTithiSheet),
       rewardedPasses: parsed.rewardedPasses && typeof parsed.rewardedPasses === 'object' ? parsed.rewardedPasses : {},
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
@@ -1140,13 +1147,13 @@ export const entitlementService = {
     } else if (sku === 'calendar_print_business_5') {
       next.calendarBusinessPrintsRemaining += 5;
       next.calendarBusinessPrintsTotal += 5;
-    } else if (sku === 'poster_pack_10_rs2') {
-      next.posterStudioCredits = Math.max(0, next.posterStudioCredits) + 10;
-    } else if (sku === 'festival_poster_annual') {
-      const base = next.festivalPosterPassUntil && next.festivalPosterPassUntil > now ? next.festivalPosterPassUntil : now;
-      next.festivalPosterPassUntil = base + 365 * 86400 * 1000;
-    } else if (sku === 'video_pack_10_rs5') {
-      next.videoStudioCredits = Math.max(0, next.videoStudioCredits) + 10;
+    } else if (sku === 'status_pack_19') {
+      next.posterStudioCredits = Math.max(0, next.posterStudioCredits) + STATUS_PACK_POSTER_CREDITS;
+      next.videoStudioCredits = Math.max(0, next.videoStudioCredits) + STATUS_PACK_VIDEO_CREDITS;
+    } else if (sku === 'status_vip_annual_99') {
+      const days = plan.durationDays || 365;
+      const base = next.statusVipPassUntil && next.statusVipPassUntil > now ? next.statusVipPassUntil : now;
+      next.statusVipPassUntil = base + days * 86400 * 1000;
     } else if (sku === 'royal_video_annual_501') {
       const base = next.royalVideoPassUntil && next.royalVideoPassUntil > now ? next.royalVideoPassUntil : now;
       next.royalVideoPassUntil = base + 365 * 86400 * 1000;
@@ -1209,11 +1216,12 @@ export const entitlementService = {
     canExport: boolean;
   } {
     const s = loadState();
-    const hasVideoAnnual = Boolean(s.royalVideoPassUntil && s.royalVideoPassUntil > Date.now());
+    const now = Date.now();
     const hasUnlimited =
       this.isProOrHigher() ||
-      hasVideoAnnual ||
-      Boolean(s.festivalPosterPassUntil && s.festivalPosterPassUntil > Date.now());
+      this.hasStatusVipPass() ||
+      Boolean(s.royalVideoPassUntil && s.royalVideoPassUntil > now) ||
+      Boolean(s.festivalPosterPassUntil && s.festivalPosterPassUntil > now);
     const creditsRemaining = Math.max(0, s.posterStudioCredits || 0);
     return {
       hasUnlimited,
@@ -1260,7 +1268,8 @@ export const entitlementService = {
   } {
     const s = loadState();
     const hasUnlimited =
-      this.isAcharya() ||
+      this.isProOrHigher() ||
+      this.hasStatusVipPass() ||
       Boolean(s.royalVideoPassUntil && s.royalVideoPassUntil > Date.now());
     const creditsRemaining = Math.max(0, s.videoStudioCredits || 0);
     return {
@@ -1298,6 +1307,18 @@ export const entitlementService = {
 
   hasRoyalVideoPass(): boolean {
     return this.getVideoStudioQuota().canExport;
+  },
+
+  /** Status VIP (₹99 / 365 days): unlimited Status Studio photos and videos. */
+  hasStatusVipPass(): boolean {
+    const until = loadState().statusVipPassUntil;
+    return typeof until === 'number' && until > Date.now();
+  },
+
+  /** Epoch ms when Status VIP ends, or null when it is not active. */
+  getStatusVipUntil(): number | null {
+    const until = loadState().statusVipPassUntil;
+    return typeof until === 'number' && until > Date.now() ? until : null;
   },
 
   hasFamilyTithiSheetPass(): boolean {

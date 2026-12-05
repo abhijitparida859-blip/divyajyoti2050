@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
-import type { PlanSku } from '../../core/commerce/plans';
+import {
+  STATUS_PACK_POSTER_CREDITS,
+  STATUS_PACK_VIDEO_CREDITS,
+  getPlanBySku,
+  type PlanSku,
+} from '../../core/commerce/plans';
 import { Crown, Film, Image as ImageIcon, PlayCircle, ShieldCheck, Sparkles, X, Zap } from 'lucide-react';
 
 interface Props {
@@ -18,9 +23,10 @@ interface Props {
  * Conversion-focused 4-Tier Unlock Gate for Kundali Milan Wedding & Sagai Suite:
  *   1. Watch 1 Short Ad -> +1 Free HD Card OR +1 Free 9:16 Video
  *   2. ₹29 Pack (Cards Mode) -> Lifetime All 7 Ceremonies HD Cards + 3-Page Booklet PDF
- *      ₹5 Pack (Video Mode) -> 10 Luxury 9:16 Videos Pack
+ *      Status Studio Shubh Pack (Video Mode) -> video + photo credits (shared with Status Studio)
  *   3. ₹99 VIP Wedding Suite -> 180-Day Unlimited 3D Videos + All Cards + Booklet PDF
  *   4. ₹501/Yr Studio Pro -> Unlimited B2B Printing Press / Studio Commercial Exports
+ * Video-mode amounts are read from plans.ts (Google Play's India minimum is ₹10).
  */
 export const WeddingAccessGateModal: React.FC<Props> = ({
   open,
@@ -30,16 +36,19 @@ export const WeddingAccessGateModal: React.FC<Props> = ({
   onChooseWatchAd,
   onUnlockedViaPurchase,
 }) => {
-  const { language } = useI18n();
+  const { language, formatNumber } = useI18n();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
+  const rupees = (sku: PlanSku) => `₹${formatNumber(getPlanBySku(sku)?.priceInr ?? 0)}`;
+  const nVideos = formatNumber(STATUS_PACK_VIDEO_CREDITS);
+  const nPhotos = formatNumber(STATUS_PACK_POSTER_CREDITS);
 
   const [busySku, setBusySku] = useState<string>('none');
 
   if (!open || typeof document === 'undefined') return null;
 
   const isVideo = mode === 'video';
-  const packSku: PlanSku = isVideo ? 'video_pack_10_rs5' : 'wedding_cards_pack_29';
+  const packSku: PlanSku = isVideo ? 'status_pack_19' : 'wedding_cards_pack_29';
 
   const handleBuy = async (sku: PlanSku) => {
     setBusySku(sku);
@@ -89,7 +98,7 @@ export const WeddingAccessGateModal: React.FC<Props> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
@@ -128,10 +137,10 @@ export const WeddingAccessGateModal: React.FC<Props> = ({
             </span>
           </button>
 
-          {/* Option 2: Sachet Cards ₹29 or 10 Videos ₹5 */}
+          {/* Option 2: Sachet Cards ₹29, or the Status Studio Shubh Pack for videos */}
           <button
             type="button"
-            data-testid={isVideo ? 'wedding-gate-buy-5-btn' : 'wedding-gate-buy-29-btn'}
+            data-testid={isVideo ? 'wedding-gate-buy-status-pack-btn' : 'wedding-gate-buy-29-btn'}
             disabled={busySku !== 'none'}
             onClick={() => void handleBuy(packSku)}
             className="w-full text-left rounded-2xl border border-cyan-400/50 bg-cyan-950/35 hover:bg-cyan-900/45 p-3.5 flex items-center justify-between gap-3 cursor-pointer transition-colors"
@@ -143,18 +152,22 @@ export const WeddingAccessGateModal: React.FC<Props> = ({
               <div>
                 <div className="text-xs sm:text-sm font-black text-cyan-200">
                   {isVideo
-                    ? L('₹୫ ପ୍ୟାକ୍ — ୧୦ଟି 9:16 ଭିଡିଓ କ୍ରେଡିଟ୍', '₹५ पैक — १० शाही 9:16 वीडियो क्रेडिट', '₹5 Pack — 10 Luxury 9:16 Video Credits')
+                    ? L(
+                        `ଶୁଭ ପ୍ୟାକ୍ — ${nVideos} ଭିଡିଓ + ${nPhotos} ଫଟୋ`,
+                        `शुभ पैक — ${nVideos} वीडियो + ${nPhotos} फ़ोटो`,
+                        `Shubh Pack — ${nVideos} videos + ${nPhotos} photos`
+                      )
                     : L('₹୨୯ ପ୍ୟାକ୍ — ସମସ୍ତ ୭ ଉତ୍ସବ HD କାର୍ଡ + ୩-ପୃଷ୍ଠା PDF', '₹२९ पैक — सभी ७ उत्सव HD कार्ड + ३-पृष्ठ PDF', '₹29 Pack — All 7 Ceremony Cards + 3-Page PDF')}
                 </div>
                 <div className="text-[11px] text-slate-300 mt-0.5">
                   {isVideo
-                    ? L('ମାତ୍ର ୫୦ ପଇସା/ଭିଡିଓ • ନିଜ ଫୋନ୍ ଗୀତ କିମ୍ବା ବଲିଉଡ୍ ବାଦ୍ୟ ସହିତ', 'सिर्फ ५० पैसे प्रति वीडियो • निज गाना व बॉलीवुड वाद्य सहित', 'Just ₹0.50/video • Includes Phone Music & Regional Instrumentals')
+                    ? L('କେବେ ଶେଷ ହୁଏ ନାହିଁ • ସ୍ଟାଟସ୍ ଷ୍ଟୁଡିଓରେ ମଧ୍ୟ ଚାଲେ', 'कभी ख़त्म नहीं होते • स्टेटस स्टूडियो में भी चलते हैं', 'Never expire • also work in Status Studio')
                     : L('ଆଜୀବନ ଅସୀମିତ ଥିମ୍ ସ୍ୱିଚ୍ + କଭର୍, ପତ୍ରିକା ଓ ମ୍ୟାପ୍ QR PDF', 'आजीवन सभी ५ थीम + कवर, पत्रिका व मैप QR बुकलेट PDF', 'Lifetime for this couple • Cover, Main Patrika & Programme Maps QR PDF')}
                 </div>
               </div>
             </div>
             <span className="shrink-0 px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs">
-              {busySku === packSku ? '...' : isVideo ? '₹5' : '₹29'}
+              {busySku === packSku ? '...' : rupees(packSku)}
             </span>
           </button>
 
@@ -208,7 +221,9 @@ export const WeddingAccessGateModal: React.FC<Props> = ({
               {L('ସମସ୍ତ ଗ୍ରାହକଙ୍କ ପାଇଁ ଅସୀମିତ ବିବାହ ଭିଡିଓ ଓ କାର୍ଡ', 'सभी ग्राहकों हेतु असीमित विवाह वीडियो व कार्ड', 'Unlimited client wedding videos & booklets for 365 days')}
             </div>
             <span className="shrink-0 px-2.5 py-1 rounded-lg bg-white/15 text-amber-200 font-black text-[11px]">
-              {busySku === 'royal_video_annual_501' ? '...' : '₹501/yr'}
+              {busySku === 'royal_video_annual_501'
+                ? '...'
+                : `${rupees('royal_video_annual_501')}/${L('ବର୍ଷ', 'वर्ष', 'yr')}`}
             </span>
           </button>
         </div>

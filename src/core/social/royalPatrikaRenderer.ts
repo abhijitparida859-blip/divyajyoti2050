@@ -465,7 +465,7 @@ export async function renderFamilyPatrikaCanvas(input: FamilyPatrikaInput): Prom
   }
 
   if (input.showPreviewWatermark) {
-    drawPreviewWatermark(ctx, W, H, pal.isLightPaper);
+    drawPreviewWatermark(ctx, W, H, pal.isLightPaper, input.language);
   }
 
   return canvas;
@@ -665,7 +665,7 @@ export async function renderPujaPatrikaCanvas(input: PujaPatrikaInput): Promise<
   }
 
   if (input.showPreviewWatermark) {
-    drawPreviewWatermark(ctx, W, H, pal.isLightPaper);
+    drawPreviewWatermark(ctx, W, H, pal.isLightPaper, input.language);
   }
 
   return canvas;
