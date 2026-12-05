@@ -40,6 +40,7 @@ export interface StateFestivalContext {
   isGaneshChaturthiToday: boolean;
   isDeepavaliToday: boolean;
   isDhanterasToday: boolean;
+  isJitiyaToday?: boolean;
   nakshatraKey: string;
   prevNakshatraKey: string;
   rashiNameHi: string;
@@ -1181,7 +1182,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
   }
 
   if (lunarMonthId === 'aswina') {
-    if (!isShukla && isTithiToday(23) && inStates(stateEn, ['Bihar', 'Jharkhand', 'Uttar Pradesh'])) {
+    if ((ctx.isJitiyaToday ?? (!isShukla && isTithiToday(23))) && inStates(stateEn, ['Bihar', 'Jharkhand', 'Uttar Pradesh'])) {
       festivals.push({
         id: 'jitiya',
         nameOr: 'ଜୀବିତପୁତ୍ରିକା / ଜିତିଆ ବ୍ରତ',

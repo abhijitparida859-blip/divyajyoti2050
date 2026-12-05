@@ -79,7 +79,7 @@ export const PATRIKA_THEMES: ReadonlyArray<{
 }> = [
   { id: 'palace_jharokha', dot: '#f5deb3', label: { or: 'ସ୍ୱର୍ଣ୍ଣ ରାଜମହଲ', hi: 'स्वर्ण राजमहल', en: 'Ivory Palace' } },
   { id: 'blush_rose_royal', dot: '#fbcfe8', label: { or: 'ଗୋଲାପୀ ମହଲ', hi: 'गुलाबी महल', en: 'Blush Rose' } },
-  { id: 'sindoor_royal', dot: '#dc2626', label: { or: 'ଶାହୀ ସିନ୍ଦୂର', hi: 'शाही सिंदूर', en: 'Royal Sindoor' } },
+  { id: 'sindoor_royal', dot: '#dc2626', label: { or: 'ଶୁଭ ସିନ୍ଦୂର', hi: 'शाही सिंदूर', en: 'Royal Sindoor' } },
   { id: 'temple_emerald', dot: '#10b981', label: { or: 'ମନ୍ଦିର ମରକତ', hi: 'मंदिर मरकत', en: 'Temple Green' } },
   { id: 'cosmic_gold', dot: '#fbbf24', label: { or: 'ଦିବ୍ୟ ସ୍ୱର୍ଣ୍ଣ', hi: 'दिव्य स्वर्ण', en: 'Cosmic Gold' } },
 ];
@@ -378,7 +378,7 @@ export async function renderFamilyPatrikaCanvas(input: FamilyPatrikaInput): Prom
     ctx.font = `bold 26px ${fontSans}`;
     ctx.fillText(
       language === 'or'
-        ? 'ଉପରେ ପରିବାର ସଦସ୍ୟ ଯୋଡ଼ି ଶାହୀ ପତ୍ରିକା ପ୍ରସ୍ତୁତ କରନ୍ତୁ।'
+        ? 'ଉପରେ ପରିବାର ସଦସ୍ୟ ଯୋଡ଼ି ପରିବାର ପତ୍ରିକା ପ୍ରସ୍ତୁତ କରନ୍ତୁ।'
         : language === 'hi'
         ? 'ऊपर परिवार के सदस्य जोड़ें — यहाँ आपकी शाही पत्रिका दिखेगी।'
         : 'Add family members above to craft your Royal Family Patrika.',
@@ -490,7 +490,7 @@ export async function exportFamilyPatrikaImage(
       input.language === 'hi'
         ? `🙏 हमारे परिवार की वर्ष ${toCardDigits(input.targetYear, 'hi')} शाही वैदिक जन्मतिथि व श्राद्ध पत्रिका:\n${PLAY_STORE_URL}`
         : input.language === 'or'
-        ? `🙏 ଆମ ପରିବାରର ${toCardDigits(input.targetYear, 'or')} ଶାହୀ ବୈଦିକ ତିଥି ଓ ଶ୍ରାଦ୍ଧ ପତ୍ରିକା:\n${PLAY_STORE_URL}`
+        ? `🙏 ଆମ ପରିବାରର ${toCardDigits(input.targetYear, 'or')} ବୈଦିକ ତିଥି ଓ ଶ୍ରାଦ୍ଧ ପତ୍ରିକା:\n${PLAY_STORE_URL}`
         : `🙏 Our Family Sacred Vedic Tithi & Shraddha Patrika (${input.targetYear}):\n${PLAY_STORE_URL}`;
     const res = await sharePosterImage({ dataUrl, fileName, title: fileName, caption });
     return res === 'native_android' || res === 'web_share' ? 'shared' : 'downloaded';
@@ -520,7 +520,7 @@ export async function exportFamilyPatrikaPdf(
         input.language === 'hi'
           ? `🙏 हमारे परिवार की शाही जन्मतिथि एवं पितृ श्राद्ध पत्रिका (${toCardDigits(input.targetYear, 'hi')})`
           : input.language === 'or'
-          ? `🙏 ଆମ ପରିବାରର ଶାହୀ ତିଥି ଓ ଶ୍ରାଦ୍ଧ ପତ୍ରିକା (${toCardDigits(input.targetYear, 'or')})`
+          ? `🙏 ଆମ ପରିବାରର ବୈଦିକ ତିଥି ଓ ଶ୍ରାଦ୍ଧ ପତ୍ରିକା (${toCardDigits(input.targetYear, 'or')})`
           : `🙏 Our Family Sacred Vedic Tithi Patrika (${input.targetYear})`,
     });
     return res === 'native_android' || res === 'web_share' ? 'shared' : 'downloaded';

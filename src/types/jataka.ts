@@ -257,9 +257,23 @@ export interface GocharaData {
 export interface AvakhadaData {
   varna: { en: string; hi: string; or: string };
   vashya: { en: string; hi: string; or: string };
-  yoni: { en: string; hi: string; or: string; animal: string; enemyYoni: string };
+  yoni: {
+    en: string;
+    hi: string;
+    or: string;
+    animal: string;
+    enemyYoni: string;
+    enemyYoniLocalized?: { en: string; hi: string; or: string };
+  };
   gana: { en: string; hi: string; or: string; trait: { en: string; hi: string; or: string } };
-  nadi: { en: string; hi: string; or: string; dosha: string; ayurvedicGuidance: { en: string; hi: string; or: string } };
+  nadi: {
+    en: string;
+    hi: string;
+    or: string;
+    dosha: string;
+    doshaLocalized?: { en: string; hi: string; or: string };
+    ayurvedicGuidance: { en: string; hi: string; or: string };
+  };
   tatwa: { en: string; hi: string; or: string };
   namaAksharas: string[];
   namaAksharasLocalized?: { en: string[]; hi: string[]; or: string[] };

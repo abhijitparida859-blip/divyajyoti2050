@@ -8,6 +8,7 @@ import {
   civilDate,
   getCivilDateParts,
   getCivilWeekday,
+  getIstCivilDateParts,
   getIstClockMinutes,
   istInstantFromMinutes,
   istInstantFromTotalMinutes
@@ -89,6 +90,12 @@ export const ODIA_SOLAR_MONTHS: OdiaSolarMonthInfo[] = [
   { index: 9, id: 'magha', nameOr: 'ମାଘ', nameHi: 'माघ', nameEn: 'Magha', rashiOr: 'ମକର', rashiEn: 'Capricorn', seasonOr: 'ଶିଶିର', seasonHi: 'शिशिर', seasonEn: 'Winter' },
   { index: 10, id: 'phalguna', nameOr: 'ଫାଲ୍ଗୁନ', nameHi: 'फाल्गुन', nameEn: 'Phalguna', rashiOr: 'କୁମ୍ଭ', rashiEn: 'Aquarius', seasonOr: 'ବସନ୍ତ', seasonHi: 'वसंत', seasonEn: 'Spring' },
   { index: 11, id: 'chaitra', nameOr: 'ଚୈତ୍ର', nameHi: 'चैत्र', nameEn: 'Chaitra', rashiOr: 'ମୀନ', rashiEn: 'Pisces', seasonOr: 'ବସନ୍ତ', seasonHi: 'वसंत', seasonEn: 'Spring' },
+];
+
+// Standard Pan-India Sanskrit English lunar-month spellings used for non-Odisha states
+const PAN_INDIA_LUNAR_MONTHS_EN = [
+  'Vaishakha', 'Jyeshtha', 'Ashadha', 'Shravana', 'Bhadrapada', 'Ashwin',
+  'Kartika', 'Margashirsha', 'Pausha', 'Magha', 'Phalguna', 'Chaitra',
 ];
 
 
@@ -351,7 +358,7 @@ export function stripStateSuffix(cityLabel: string, stateLabel: string): string 
   const escaped = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return c
     .replace(new RegExp(`\\s*\\(\\s*${escaped}\\s*\\)(?=\\s*(?:•|$))`, 'gi'), '')
-    .replace(new RegExp(`,\\s*${escaped}$`, 'i'), '')
+    .replace(new RegExp(`,\\s*${escaped}(?=\\s*(?:•|$))`, 'gi'), '')
     .trim();
 }
 
@@ -598,6 +605,7 @@ export interface DynamicOdiaDayInfo {
     durationStrEn: string;
     endHour: number;
     endMinute: number;
+    endsNextDay?: boolean;
     nextTithiKey: string;
   };
   nakshatraTiming: {
@@ -606,6 +614,7 @@ export interface DynamicOdiaDayInfo {
     durationStrEn: string;
     endHour: number;
     endMinute: number;
+    endsNextDay?: boolean;
     pada: number;
     nextNakshatraKey: string;
   };
@@ -642,7 +651,7 @@ export interface DynamicOdiaDayInfo {
 
   // Advance Muhurtas & Odia Belas
   advanceMuhurtas?: {
-    abhijit: { or: string; hi: string; en: string; startMin: number; endMin: number };
+    abhijit: { or: string; hi: string; en: string; startMin: number; endMin: number; isAuspicious?: boolean };
     amritaBela: { or: string; hi: string; en: string; startMin: number; endMin: number };
     mahendraBela: { or: string; hi: string; en: string; startMin: number; endMin: number };
     brahmaMuhurta: { or: string; hi: string; en: string; startMin: number; endMin: number };
@@ -792,6 +801,7 @@ export interface RashiGhataInfo {
 export interface VedicSankalpaData {
   sanskritMantra: string;
   sanskritMantraHi?: string;
+  sanskritMantraEn?: string;
   odiaExplanation: string;
   explanationHi?: string;
   explanationEn?: string;
@@ -1131,6 +1141,30 @@ export function minutesToOdiaTimeStr(totalMinutes: number): string {
   return `${period} ${hStr}:${mStr}`;
 }
 
+function formatHindiNum(val: string | number): string {
+  const hiDigits = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+  return String(val).replace(/\d/g, (d) => hiDigits[parseInt(d, 10)] ?? d);
+}
+
+export function minutesToHindiTimeStr(totalMinutes: number): string {
+  const m = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+  const h = Math.floor(m / 60);
+  const mins = m % 60;
+
+  let period = 'दोपहर';
+  if (h >= 4 && h < 8) period = 'प्रातः';
+  else if (h >= 8 && h < 12) period = 'पूर्वाह्न';
+  else if (h >= 12 && h < 16) period = 'दोपहर';
+  else if (h >= 16 && h < 19) period = 'अपराह्न';
+  else if (h >= 19 && h < 23) period = 'रात्रि';
+  else period = 'निशीथ';
+
+  const displayH = h % 12 === 0 ? 12 : h % 12;
+  const hStr = formatHindiNum(displayH.toString().padStart(2, '0'));
+  const mStr = formatHindiNum(mins.toString().padStart(2, '0'));
+  return `${period} ${hStr}:${mStr}`;
+}
+
 export function formatOdiaTimeWindow(startMinutes: number, endMinutes: number): { or: string; hi: string; en: string } {
   const startOr = minutesToOdiaTimeStr(startMinutes);
   let endOr = minutesToOdiaTimeStr(endMinutes);
@@ -1139,9 +1173,18 @@ export function formatOdiaTimeWindow(startMinutes: number, endMinutes: number): 
   if (startParts[0] === endParts[0]) {
     endOr = endParts[1] || endOr;
   }
+
+  const startHi = minutesToHindiTimeStr(startMinutes);
+  let endHi = minutesToHindiTimeStr(endMinutes);
+  const startHiParts = startHi.split(' ');
+  const endHiParts = endHi.split(' ');
+  if (startHiParts[0] === endHiParts[0]) {
+    endHi = endHiParts[1] || endHi;
+  }
+
   return {
     or: `${startOr} ରୁ ${endOr}`,
-    hi: `${minutesToTimeStr(startMinutes).replace('AM', 'पूर्वाह्न').replace('PM', 'अपराह्न')} से ${minutesToTimeStr(endMinutes).replace('AM', 'पूर्वाह्न').replace('PM', 'अपराह्न')}`,
+    hi: `${startHi} से ${endHi}`,
     en: `${minutesToTimeStr(startMinutes)} – ${minutesToTimeStr(endMinutes)}`
   };
 }
@@ -1293,6 +1336,9 @@ export function calculateOdiaCalendarDay(
     tithiNumber === targetTithi && getNextSunriseTithiNumber() !== targetTithi;
 
   const isPurnimaObservance = isPurnima && isTithiObservanceToday(15);
+  const isAmavasyaObservance =
+    (isAmavasya && getNextSunriseTithiNumber() !== 30) ||
+    (!isShukla && tithiNumber === 29 && getNextSunriseTithiNumber() === 1);
 
   // Exact bracketing Amavasyas (prevAma <= sunriseMs < nextAma) determine Nirayana solar rashis
   // at both month boundaries. When both Amavasyas occur in the same Nirayana Rashi (zero Sankranti),
@@ -1313,16 +1359,22 @@ export function calculateOdiaCalendarDay(
   const adhikaPrefixOr = isAdhikaMasa ? 'ଅଧିକ ' : '';
   const adhikaPrefixHi = isAdhikaMasa ? 'अधिक ' : '';
   const adhikaPrefixEn = isAdhikaMasa ? 'Adhika ' : '';
+  const displayMonthEn = isOdishaState
+    ? displayLunarMonthObj.nameEn
+    : PAN_INDIA_LUNAR_MONTHS_EN[displayLunarMonthIdx] || displayLunarMonthObj.nameEn;
+  const purnimantaMonthEn = isOdishaState
+    ? lunarMonthObj.nameEn
+    : PAN_INDIA_LUNAR_MONTHS_EN[lunarMonthIdx] || lunarMonthObj.nameEn;
   const lunarMonthName = isAmantaEdition
     ? {
         or: `${adhikaPrefixOr}${displayLunarMonthObj.nameOr} ଚାନ୍ଦ୍ରମାସ (ଅମାନ୍ତ)`,
         hi: `${adhikaPrefixHi}${displayLunarMonthObj.nameHi} चंद्र मास (अमांत)`,
-        en: `${adhikaPrefixEn}${displayLunarMonthObj.nameEn} Lunar Month (Amanta)`
+        en: `${adhikaPrefixEn}${displayMonthEn} Lunar Month (Amanta)`
       }
     : {
         or: `${adhikaPrefixOr}${lunarMonthObj.nameOr} ଚାନ୍ଦ୍ରମାସ`,
         hi: `${adhikaPrefixHi}${lunarMonthObj.nameHi} चंद्र मास`,
-        en: `${adhikaPrefixEn}${lunarMonthObj.nameEn} Lunar Month`
+        en: `${adhikaPrefixEn}${purnimantaMonthEn} Lunar Month`
       };
 
   // 3. Named Ekadashi Lookup (distinguishes Adhika Masa Padmini/Parama vs 24 Nija Ekadashis)
@@ -1527,6 +1579,21 @@ export function calculateOdiaCalendarDay(
     return false;
   })();
 
+  // Jitiya / Jivitputrika Vrata: Pradosha-Vyapini Ashwin Krishna Ashtami (23) per Dharma Shastra
+  const isJitiyaToday = (() => {
+    if (lunarMonthId !== 'aswina' || isAdhikaMasa) return false;
+    const prevPr = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, -1), pradoshaMinute));
+    const wasPrevPr23 = !prevPr.isShukla && prevPr.tithiNumber === 23;
+    const isTodayPr23 = !tithiPradosha.isShukla && tithiPradosha.tithiNumber === 23;
+    if (isTodayPr23 && !wasPrevPr23) return true;
+    if (!isShukla && tithiNumber === 23 && !wasPrevPr23) {
+      const nextPr = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, 1), pradoshaMinute));
+      const isNextPr23 = !nextPr.isShukla && nextPr.tithiNumber === 23;
+      return !isNextPr23 && getNextSunriseTithiNumber() !== 23;
+    }
+    return false;
+  })();
+
   if (!isOdishaState) {
     const stateResult = buildNonOdishaStateFestivals({
       stateEn: effectiveState,
@@ -1558,6 +1625,7 @@ export function calculateOdiaCalendarDay(
       isGaneshChaturthiToday,
       isDeepavaliToday,
       isDhanterasToday,
+      isJitiyaToday,
       nakshatraKey: panjika.nakshatra.nameKey,
       prevNakshatraKey: prevPanajika.nakshatra.nameKey,
       rashiNameHi: RASHI_OR_MAP[solarRashiIdx]?.hi || odiaSolarMonth.nameHi,
@@ -1718,7 +1786,7 @@ export function calculateOdiaCalendarDay(
 
   // Jyestha Festivals (Observed strictly in Nija / Shuddha Jyestha)
   if (lunarMonthId === 'jyestha') {
-    if (isAmavasya) {
+    if (isAmavasyaObservance) {
       festivals.push({
         id: 'sabitri_amavasya',
         nameOr: 'ସାବିତ୍ରୀ ଅମାବାସ୍ୟା (ମହା ସତୀ ବ୍ରତ)',
@@ -2753,22 +2821,22 @@ export function calculateOdiaCalendarDay(
   const daySpan = Math.max(360, sunsetMinutes - sunriseMinutes);
   const partDuration = daySpan / 8; // 8 parts of day (Yamardhas)
 
-  // Traditional Odia Bela tables based on weekday (Strictly disjoint from Rahu Kaal & Vara Bela)
-  // Sun: Amrita 1, Mahendra 7, Kala 5, Vara 4 (Rahu 8)
-  // Mon: Amrita 4, Mahendra 5, Kala 1, Vara 2 (Rahu 2) -> ZERO overlap with Rahu Kaal!
-  // Tue: Amrita 2, Mahendra 3, Kala 6, Vara 7 (Rahu 7)
-  // Wed: Amrita 1, Mahendra 8, Kala 2, Vara 5 (Rahu 5)
-  // Thu: Amrita 2, Mahendra 1, Kala 7, Vara 6 (Rahu 6)
-  // Fri: Amrita 5, Mahendra 2, Kala 3, Vara 1 (Rahu 4)
-  // Sat: Amrita 1, Mahendra 7, Kala 4, Vara 3 (Rahu 3)
+  // Traditional Odia Bela tables based on weekday (1-based diurnal octants; Amrita & Mahendra strictly disjoint from Rahu, Yamaganda, Gulika, Kala & Vara on all 7 days)
+  // Sun: Amrita 2, Mahendra 3 | Kala 4, Vara 5 (Rahu 8, Yama 5, Gulika 7)
+  // Mon: Amrita 3, Mahendra 5 | Kala 1, Vara 2 (Rahu 2, Yama 4, Gulika 6)
+  // Tue: Amrita 4, Mahendra 6 | Kala 2, Vara 7 (Rahu 7, Yama 3, Gulika 5)
+  // Wed: Amrita 3, Mahendra 6 | Kala 2, Vara 4 (Rahu 5, Yama 2, Gulika 4)
+  // Thu: Amrita 4, Mahendra 5 | Kala 8, Vara 6 (Rahu 6, Yama 1, Gulika 3)
+  // Fri: Amrita 5, Mahendra 6 | Kala 1, Vara 3 (Rahu 4, Yama 7, Gulika 2)
+  // Sat: Amrita 4, Mahendra 5 | Kala 3, Vara 1 (Rahu 3, Yama 6, Gulika 1)
   const weekdayBelaOffsets: Record<number, { amritaPart: number; mahendraPart: number; kalaPart: number; varaPart: number }> = {
-    0: { amritaPart: 2, mahendraPart: 3, kalaPart: 4, varaPart: 5 }, // Sun: Amrita(2), Mahendra(3) | Rahu(8), Yama(5), Gulika(7), Kala(4), Vara(5)
-    1: { amritaPart: 3, mahendraPart: 5, kalaPart: 1, varaPart: 2 }, // Mon: Amrita(3), Mahendra(5) | Rahu(2), Yama(4), Gulika(6), Kala(1), Vara(2)
-    2: { amritaPart: 4, mahendraPart: 6, kalaPart: 2, varaPart: 7 }, // Tue: Amrita(4), Mahendra(6) | Rahu(7), Yama(3), Gulika(5), Kala(2), Vara(7)
-    3: { amritaPart: 3, mahendraPart: 6, kalaPart: 2, varaPart: 4 }, // Wed: Amrita(3), Mahendra(6) | Rahu(5), Yama(2), Gulika(4), Kala(2), Vara(4)
-    4: { amritaPart: 4, mahendraPart: 5, kalaPart: 8, varaPart: 6 }, // Thu: Amrita(4), Mahendra(5) | Rahu(6), Yama(1), Gulika(3), Kala(8), Vara(6)
-    5: { amritaPart: 5, mahendraPart: 6, kalaPart: 1, varaPart: 3 }, // Fri: Amrita(5), Mahendra(6) | Rahu(4), Yama(7), Gulika(2), Kala(1), Vara(3)
-    6: { amritaPart: 4, mahendraPart: 5, kalaPart: 3, varaPart: 1 }, // Sat: Amrita(4), Mahendra(5) | Rahu(3), Yama(6), Gulika(1), Kala(3), Vara(1)
+    0: { amritaPart: 2, mahendraPart: 3, kalaPart: 4, varaPart: 5 },
+    1: { amritaPart: 3, mahendraPart: 5, kalaPart: 1, varaPart: 2 },
+    2: { amritaPart: 4, mahendraPart: 6, kalaPart: 2, varaPart: 7 },
+    3: { amritaPart: 3, mahendraPart: 6, kalaPart: 2, varaPart: 4 },
+    4: { amritaPart: 4, mahendraPart: 5, kalaPart: 8, varaPart: 6 },
+    5: { amritaPart: 5, mahendraPart: 6, kalaPart: 1, varaPart: 3 },
+    6: { amritaPart: 4, mahendraPart: 5, kalaPart: 3, varaPart: 1 },
   };
 
   const belaCfg = weekdayBelaOffsets[weekday] || weekdayBelaOffsets[0];
@@ -2809,15 +2877,20 @@ export function calculateOdiaCalendarDay(
   const abhijitEndM = Math.round(abhijitStartM + fifteenth);
   const abhijitWin = formatOdiaTimeWindow(abhijitStartM, abhijitEndM);
 
-  const brahmaStartM = Math.round(sunriseMinutes - 96);
-  const brahmaEndM = Math.round(sunriseMinutes - 48);
+  // Brahma Muhurta = 14th Muhurta of prior night (yesterday sunset -> today sunrise) = 2/15 to 1/15 of Ratrimana before sunrise
+  const prevSunsetMinutes = _globalTimeParse(prevSunTimes.sunset);
+  const prevNightSpan = Math.max(360, (1440 - prevSunsetMinutes) + sunriseMinutes);
+  const prevNightMuhurta = prevNightSpan / 15;
+  const brahmaStartM = Math.round(sunriseMinutes - 2 * prevNightMuhurta);
+  const brahmaEndM = Math.round(sunriseMinutes - prevNightMuhurta);
   const brahmaWin = formatOdiaTimeWindow(brahmaStartM, brahmaEndM);
 
   const godhuliStartM = Math.round(sunsetMinutes - 24);
   const godhuliEndM = Math.round(sunsetMinutes + 24);
   const godhuliWin = formatOdiaTimeWindow(godhuliStartM, godhuliEndM);
 
-  const vijayaStartM = Math.round(sunriseMinutes + 9 * fifteenth);
+  // Vijaya Muhurta = 11th Muhurta of the 15-Muhurta day (sunrise + 10/15 to 11/15 of Dinamana)
+  const vijayaStartM = Math.round(sunriseMinutes + 10 * fifteenth);
   const vijayaEndM = Math.round(vijayaStartM + fifteenth);
   const vijayaWin = formatOdiaTimeWindow(vijayaStartM, vijayaEndM);
 
@@ -2837,7 +2910,7 @@ export function calculateOdiaCalendarDay(
   const gulikaWin = formatOdiaTimeWindow(gulikaStartM, gulikaEndM);
 
   const advanceMuhurtas = {
-    abhijit: { ...abhijitWin, startMin: abhijitStartM, endMin: abhijitEndM },
+    abhijit: { ...abhijitWin, startMin: abhijitStartM, endMin: abhijitEndM, isAuspicious: weekday !== 3 },
     amritaBela: { ...amritaWin, startMin: Math.round(sunriseMinutes + (belaCfg.amritaPart - 1) * partDuration), endMin: Math.round(sunriseMinutes + belaCfg.amritaPart * partDuration) },
     mahendraBela: { ...mahendraWin, startMin: Math.round(sunriseMinutes + (belaCfg.mahendraPart - 1) * partDuration), endMin: Math.round(sunriseMinutes + belaCfg.mahendraPart * partDuration) },
     brahmaMuhurta: { ...brahmaWin, startMin: brahmaStartM, endMin: brahmaEndM },
@@ -2850,7 +2923,7 @@ export function calculateOdiaCalendarDay(
     gulikaKaal: { ...gulikaWin, startMin: gulikaStartM, endMin: gulikaEndM }
   };
 
-  // Dinamana (Day length) & Ratrimana (Night length) in Dandatmaka (ଘଟୀ:ପଳ) & Hours:Minutes
+  // Dinamana (Day length) & Ratrimana (True night length = today's sunset -> tomorrow's sunrise) in Dandatmaka (ଘଟୀ:ପଳ) & Hours:Minutes
   const toHiDigits = (v: number | string) =>
     String(v).replace(/\d/g, (ch) => ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'][+ch]);
   const dinaH = Math.floor(daySpan / 60);
@@ -2859,7 +2932,15 @@ export function calculateOdiaCalendarDay(
   const dinaDanda = Math.floor(dinaDandaTotalPalas / 60);
   const dinaPala = dinaDandaTotalPalas % 60;
 
-  const ratriSpan = 1440 - daySpan;
+  const nextCivilForNight = addCivilDays(civilParts, 1);
+  const nextDaySunTimesForNight = calculateSunTimes(
+    civilDate(nextCivilForNight.year, nextCivilForNight.month, nextCivilForNight.day),
+    latitude,
+    longitude,
+    IST_OFFSET_MINUTES
+  );
+  const nextSunriseMinutes = _globalTimeParse(nextDaySunTimesForNight.sunrise);
+  const ratriSpan = Math.max(360, (1440 - sunsetMinutes) + nextSunriseMinutes);
   const ratriH = Math.floor(ratriSpan / 60);
   const ratriM = ratriSpan % 60;
   const ratriDandaTotalPalas = Math.round((ratriSpan / 24) * 60);
@@ -2888,37 +2969,24 @@ export function calculateOdiaCalendarDay(
     strEn: `${ratriH}h ${ratriM}m (${ratriDanda} Ghati ${ratriPala} Pala)`
   };
 
-  // 8. Active Panjika Edition Lookup (supports 6 Odisha + 3 Pan-India Panchang systems)
+  // 8. Active Panjika Edition Lookup (supports 6 Odisha + 8 Regional/Pan-India Panchang systems)
+  // All editions anchor Tithi/Nakshatra instants to true astronomical Drik-Siddhanta (Chitra-Paksha Lahiri),
+  // while differing by lunar-month reckoning (Purnimanta vs Amanta), Sankranti cutoff rule, and Shastric commentary.
   const edition = ALL_PANCHANG_EDITIONS.find(e => e.id === editionId) || ODIA_PANJIKA_EDITIONS[0];
 
-  // Edition-specific minute offsets and notations grounded in Shastric & Astronomical realities:
-  // - Kohinoor: Baseline Surya Siddhanta / Siddhanta Darpana (Samanta Chandra Sekhar)
-  // - Khadiratna: +2 minutes (Puri Srimandir local time adjustment for 36 Nijoga temple rites)
-  // - Radharaman: Strict Vaishnava Viddha avoidance rules (Hari Bhakti Vilasa)
-  // - Bhagyajyoti: -5 minutes (Drik-Siddhanta modern planetary ephemeris, Lahiri Ayanamsha)
-  // - Biraja: +1 minute (Jajpur meridian longitude offset from Puri)
-  // - Srimandir: Muktimandap Supreme Royal Standard
-  let editionTithiOffsetMinutes = 0;
-  let editionNakOffsetMinutes = 0;
   let editionTimingSuffixOr = '';
   let editionTimingSuffixHi = '';
   let editionTimingSuffixEn = '';
 
   if (editionId === 'khadiratna') {
-    editionTithiOffsetMinutes = 0;
-    editionNakOffsetMinutes = 0;
     editionTimingSuffixOr = ' (ଖଡ଼ିରତ୍ନ ମତେ)';
     editionTimingSuffixHi = ' (खड़िरत्न अनुसार)';
     editionTimingSuffixEn = ' (Khadiratna)';
   } else if (editionId === 'bhagyajyoti') {
-    editionTithiOffsetMinutes = 0;
-    editionNakOffsetMinutes = 0;
     editionTimingSuffixOr = ' (ଦୃକ୍-ସିଦ୍ଧାନ୍ତ ମତେ)';
     editionTimingSuffixHi = ' (दृक-सिद्धांत अनुसार)';
     editionTimingSuffixEn = ' (Drik-Siddhanta)';
   } else if (editionId === 'biraja') {
-    editionTithiOffsetMinutes = 0;
-    editionNakOffsetMinutes = 0;
     editionTimingSuffixOr = ' (ବିରଜା ପାଞ୍ଜି ଯାଜପୁର ମତେ)';
     editionTimingSuffixHi = ' (बिरजा पंचांग जाजपुर)';
     editionTimingSuffixEn = ' (Biraja Panjika)';
@@ -3025,22 +3093,31 @@ export function calculateOdiaCalendarDay(
   const tithiH12Str = tithiH12.toString().padStart(2, '0');
   const tithiMStr = tithiEndMin.toString().padStart(2, '0');
   const isTithiAhoratra = remainingTithiHours >= 24;
+  const endTithiIst = getIstCivilDateParts(endTithiDate);
+  const tithiEndsNextDay =
+    !isTithiAhoratra &&
+    (endTithiIst.year !== civilParts.year || endTithiIst.month !== civilParts.month || endTithiIst.day !== civilParts.day);
+  const nextTithiNameEn = nextTithiNum === 15 ? 'Purnima' : nextTithiNum === 30 ? 'Amavasya' : TITHI_NAMES[(nextTithiNum - 1) % 15];
+  const tithiNextDayPrefixOr = tithiEndsNextDay ? 'ପରଦିନ ' : '';
+  const tithiNextDayPrefixHi = tithiEndsNextDay ? 'अगले दिन ' : '';
+  const tithiNextDayTagEn = tithiEndsNextDay ? ' (Next Day)' : '';
   const tithiTiming = {
     durationStrOr: isTithiAhoratra
       ? `${curTithiNameOr} ଅହୋରାତ୍ର ଭୋଗ (ପରବର୍ତ୍ତୀ ପ୍ରାତଃ ସୂର୍ଯ୍ୟୋଦୟ ପର୍ଯ୍ୟନ୍ତ)${editionTimingSuffixOr}`
-      : `${curTithiNameOr} ${tithiPeriodOr} ${formatOdiaNum(tithiH12Str)}:${formatOdiaNum(tithiMStr)} ପର୍ଯ୍ୟନ୍ତ${editionTimingSuffixOr}, ତଦନ୍ତେ ${nextTithiNameOr}`,
+      : `${curTithiNameOr} ${tithiNextDayPrefixOr}${tithiPeriodOr} ${formatOdiaNum(tithiH12Str)}:${formatOdiaNum(tithiMStr)} ପର୍ଯ୍ୟନ୍ତ${editionTimingSuffixOr}, ତଦନ୍ତେ ${nextTithiNameOr}`,
     durationStrHi: isTithiAhoratra
       ? `${curTithiNameHi} अहोरात्र भोग (अगले सूर्योदय तक)${editionTimingSuffixHi}`
-      : `${tithiPeriodHi} ${toHiDigits(tithiH12Str)}:${toHiDigits(tithiMStr)} तक${editionTimingSuffixHi}, उपरांत ${nextTithiNameHi}`,
+      : `${tithiNextDayPrefixHi}${tithiPeriodHi} ${toHiDigits(tithiH12Str)}:${toHiDigits(tithiMStr)} तक${editionTimingSuffixHi}, उपरांत ${nextTithiNameHi}`,
     durationStrEn: isTithiAhoratra
       ? `Full day and night through next sunrise${editionTimingSuffixEn}`
-      : `Until ${tithiH12Str}:${tithiMStr} ${tithiEndHour >= 12 ? 'PM' : 'AM'}${editionTimingSuffixEn}, then next Tithi`,
+      : `Until ${tithiH12Str}:${tithiMStr} ${tithiEndHour >= 12 ? 'PM' : 'AM'}${tithiNextDayTagEn}${editionTimingSuffixEn}, then ${nextTithiNameEn}`,
     endHour: tithiEndHour,
     endMinute: tithiEndMin,
-    nextTithiKey: `${nextTithiIsShukla ? 'Shukla' : 'Krishna'} ${TITHI_NAMES[(nextTithiNum - 1) % 15]}`
+    endsNextDay: tithiEndsNextDay,
+    nextTithiKey: `${nextTithiIsShukla ? 'Shukla' : 'Krishna'} ${nextTithiNameEn}`
   };
 
-  const isEarlyTithiChange = tithiEndHour < 12 && !isTithiAhoratra;
+  const isEarlyTithiChange = !tithiEndsNextDay && tithiEndHour < 12 && !isTithiAhoratra;
   const dominantTithiNumber = isEarlyTithiChange ? nextTithiNum : tithiNumber;
   const dominantTithiNameOr = isEarlyTithiChange ? nextTithiNameOr : curTithiNameOr;
 
@@ -3094,20 +3171,29 @@ export function calculateOdiaCalendarDay(
   const nakH12Str = nakH12.toString().padStart(2, '0');
   const nakMStr = nakEndMin.toString().padStart(2, '0');
   const isNakAhoratra = remainingNakHours >= 24;
+  const endNakIst = getIstCivilDateParts(endNakDate);
+  const nakEndsNextDay =
+    !isNakAhoratra &&
+    (endNakIst.year !== civilParts.year || endNakIst.month !== civilParts.month || endNakIst.day !== civilParts.day);
+  const nextNakNameEn = NAKSHATRA_NAMES[nextNakIndex];
+  const nakNextDayPrefixOr = nakEndsNextDay ? 'ପରଦିନ ' : '';
+  const nakNextDayPrefixHi = nakEndsNextDay ? 'अगले दिन ' : '';
+  const nakNextDayTagEn = nakEndsNextDay ? ' (Next Day)' : '';
   const nakshatraTiming = {
     durationStrOr: isNakAhoratra
       ? `${curNakNameOr} ଅହୋରାତ୍ର ଭୋଗ (ପାଦ ${formatOdiaNum(pada)})${editionTimingSuffixOr}`
-      : `${curNakNameOr} ${nakPeriodOr} ${formatOdiaNum(nakH12Str)}:${formatOdiaNum(nakMStr)} ପର୍ଯ୍ୟନ୍ତ (ପାଦ ${formatOdiaNum(pada)})${editionTimingSuffixOr}, ତଦନ୍ତେ ${nextNakNameOr}`,
+      : `${curNakNameOr} ${nakNextDayPrefixOr}${nakPeriodOr} ${formatOdiaNum(nakH12Str)}:${formatOdiaNum(nakMStr)} ପର୍ଯ୍ୟନ୍ତ (ପାଦ ${formatOdiaNum(pada)})${editionTimingSuffixOr}, ତଦନ୍ତେ ${nextNakNameOr}`,
     durationStrHi: isNakAhoratra
       ? `${curNakNameHi} अहोरात्र (पाद ${toHiDigits(pada)})${editionTimingSuffixHi}`
-      : `${nakPeriodHi} ${toHiDigits(nakH12Str)}:${toHiDigits(nakMStr)} तक (पाद ${toHiDigits(pada)})${editionTimingSuffixHi}, उपरांत ${nextNakNameHi}`,
+      : `${nakNextDayPrefixHi}${nakPeriodHi} ${toHiDigits(nakH12Str)}:${toHiDigits(nakMStr)} तक (पाद ${toHiDigits(pada)})${editionTimingSuffixHi}, उपरांत ${nextNakNameHi}`,
     durationStrEn: isNakAhoratra
       ? `Full day and night (Pada ${pada})${editionTimingSuffixEn}`
-      : `Until ${nakH12Str}:${nakMStr} ${nakEndHour >= 12 ? 'PM' : 'AM'} (Pada ${pada})${editionTimingSuffixEn}, then next Nakshatra`,
+      : `Until ${nakH12Str}:${nakMStr} ${nakEndHour >= 12 ? 'PM' : 'AM'}${nakNextDayTagEn} (Pada ${pada})${editionTimingSuffixEn}, then ${nextNakNameEn}`,
     endHour: nakEndHour,
     endMinute: nakEndMin,
+    endsNextDay: nakEndsNextDay,
     pada,
-    nextNakshatraKey: NAKSHATRA_NAMES[nextNakIndex]
+    nextNakshatraKey: nextNakNameEn
   };
 
   // 11. Planetary Positions (Surya & Chandra Sputa)
@@ -3144,16 +3230,22 @@ export function calculateOdiaCalendarDay(
     'ମୂଳା', 'ପୂର୍ବାଷାଢ଼ା', 'ଉତ୍ତରାଷାଢ଼ା', 'ଶ୍ରବଣା', 'ଧନିଷ୍ଠା', 'ଶତଭିଷା',
     'ପୂର୍ବାଭାଦ୍ରପଦ', 'ଉତ୍ତରାଭାଦ୍ରପଦ', 'ରେବତୀ'
   ];
-  // Count from Janma Nakshatra J to Transit Moon M: ((M - J + 27) % 27) % 9 must be in {1:Sampat, 3:Kshema, 5:Sadhaka, 7:Mitra, 8:ParamaMitra}
-  // Therefore auspicious natal nakshatras J satisfy J = (M - offset + 27) % 27
-  const shubhTaras = [1, 3, 5, 7, 8];
-  const shubhNaksForToday = shubhTaras.map(offset => NAKSHATRA_NAMES_OR_LIST[(moonNakIdx - offset + 27) % 27]);
-  const tarabalaSummaryOr = `${shubhNaksForToday.join(', ')} ଜନ୍ମ ନକ୍ଷତ୍ରଧାରୀଙ୍କ ପାଇଁ ଆଜି ଶୁଭ ତାରାବଳ।`;
+  // Count from Janma Nakshatra J to Transit Moon M across all 3 Navatara Paryayas (27 stars):
+  // ((M - J + 27) % 27) % 9 ∈ {1:Sampat, 3:Kshema, 5:Sadhaka, 7:Mitra, 8:ParamaMitra} -> 15 auspicious birth stars!
+  const SHUBH_TARA_MOD9 = new Set([1, 3, 5, 7, 8]);
+  const shubhNakIndices: number[] = [];
+  for (let j = 0; j < 27; j++) {
+    if (SHUBH_TARA_MOD9.has(((moonNakIdx - j + 27) % 27) % 9)) {
+      shubhNakIndices.push(j);
+    }
+  }
+  const shubhNaksForToday = shubhNakIndices.map(idx => NAKSHATRA_NAMES_OR_LIST[idx]);
+  const tarabalaSummaryOr = `${shubhNaksForToday.join(', ')} ଜନ୍ମ ନକ୍ଷତ୍ରଧାରୀଙ୍କ ପାଇଁ ଶୁଭ ତାରାବଳ (ସମ୍ପତ୍, କ୍ଷେମ, ସାଧକ, ମିତ୍ର, ପରମମିତ୍ର)।`;
   // Auspicious Chandrabala houses from Natal Moon Rashi J_r to Transit Moon M_r: houses 1, 3, 6, 7, 10, 11 (0-based offsets 0, 2, 5, 6, 9, 10)
   // Therefore favorable natal rashis J_r satisfy J_r = (M_r - off + 12) % 12
   const auspiciousRashiOffsets = [0, 2, 5, 6, 9, 10];
   const auspiciousRashis = auspiciousRashiOffsets.map(off => RASHI_OR_MAP[(moonRashiIdx - off + 12) % 12].or);
-  const chandrabalaSummaryOr = `${auspiciousRashis.join(', ')} ରାଶିଙ୍କ ପାଇଁ ଆଜି ଚନ୍ଦ୍ରବଳ ଅନୁକୂଳ ଓ ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧିଦାୟକ।`;
+  const chandrabalaSummaryOr = `${auspiciousRashis.join(', ')} ରାଶିଙ୍କ ପାଇଁ ଚନ୍ଦ୍ରବଳ ଅନୁକୂଳ ଓ ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧିଦାୟକ।`;
 
   // 14. Panjika Comparative Variation Notes
   let panjikaNotes: DynamicOdiaDayInfo['panjikaNotes'] = undefined;
@@ -3250,12 +3342,36 @@ export function calculateOdiaCalendarDay(
     panjikaNotes = {
       or: 'ଅସଲ ଖଡ଼ିରତ୍ନ ମତେ: ପୁରୀ ଶ୍ରୀମନ୍ଦିର ଛତିଶା ନିଯୋଗର ଦୈନିକ ଧୂପ, ବେଶ ଓ ମହାପ୍ରସାଦ ଭୋଗ ନୀତି ସହିତ ପ୍ରମାଣିତ।',
       hi: 'खड़िरत्न: पुरी श्रीमंदिर के दैनिक धूप, वेश व महाप्रसाद भोग नीति अनुसार।',
-      en: 'Asal Khadiratna: Synchronized with Puri Srimandir servitor rituals, daily Besha, and Mahaprasad.'
+      en: 'Asal Khadiratna: Synchronized with Puri Srimandir 36-Nijoga servitor rituals, daily Besha, and Mahaprasad.'
+    };
+  } else if (editionId === 'srimandir') {
+    panjikaNotes = {
+      or: 'ଶ୍ରୀମନ୍ଦିର ମୁକ୍ତିମଣ୍ଡପ ମତେ: ଗଜପତି ମହାରାଜାଙ୍କ ଅଙ୍କ ଓ ଶ୍ରୀକ୍ଷେତ୍ର ମୁକ୍ତିମଣ୍ଡପ ପଣ୍ଡିତ ସଭା ଦ୍ୱାରା ସ୍ୱୀକୃତ ଉତ୍କଳୀୟ ପରମ୍ପରା।',
+      hi: 'श्रीमंदिर मुक्तिमंडप: गजपति अंक एवं पुरी मुक्तिमंडप पंडित सभा द्वारा अनुमोदित मानक परंपरा।',
+      en: 'Srimandir Mukti Mandap: Supreme Jagannath Temple scholar council standard with Gajapati Anka reckoning.'
+    };
+  } else if (editionId === 'radharaman') {
+    panjikaNotes = {
+      or: 'ରାଧାରମଣ ପ୍ରେସ୍ ମତେ: ହରିଭକ୍ତି ବିଳାସ ଓ ଗୌଡ଼ୀୟ ବୈଷ୍ଣବ ଶୁଦ୍ଧ-ତିଥି ନିୟମ (ବିଦ୍ଧା ତ୍ୟାଗ) ଅନୁଯାୟୀ ବ୍ରତ-ଉପବାସ ନିର୍ଦ୍ଧାରିତ।',
+      hi: 'राधारमण प्रेस: हरिभक्ति विलास एवं वैष्णव शुद्ध-तिथि नियम के अनुसार व्रत-पर्व विचार।',
+      en: 'Radharaman Press: Vaishnava Hari-Bhakti-Vilasa pure-tithi observance with strict Viddha-tithi avoidance.'
+    };
+  } else if (editionId === 'bhagyajyoti') {
+    panjikaNotes = {
+      or: 'ଭାଗ୍ୟଜ୍ୟୋତି (ଦୃକ୍-ସିଦ୍ଧାନ୍ତ) ମତେ: ଚିତ୍ରା-ପକ୍ଷ ଲାହିଡ଼ୀ ଅୟନାଂଶ ଓ ଆଧୁନିକ ଖଗୋଳୀୟ ସୂର୍ଯ୍ୟ-ଚନ୍ଦ୍ର ସ୍ଫୁଟ ଆଧାରିତ ସଠିକ୍ ଗଣନା।',
+      hi: 'भाग्यज्योति (दृक-सिद्धांत): चित्रा-पक्ष लाहिड़ी अयनांश एवं आधुनिक खगोलीय ग्रह स्फुट आधारित गणना।',
+      en: 'Bhagyajyoti (Drik-Siddhanta): Modern Chitra-Paksha Lahiri astronomical ephemeris anchored to local coordinates.'
+    };
+  } else if (editionId === 'biraja') {
+    panjikaNotes = {
+      or: 'ବିରଜା ପାଞ୍ଜି (ଯାଜପୁର ଶକ୍ତିପୀଠ) ମତେ: ନାଭିଗୟା ମା’ ବିରଜା କ୍ଷେତ୍ରର ଶାକ୍ତ ଓ ସ୍ତ୍ରୋତୀୟ ପରମ୍ପରା ଅନୁସାରେ ଶୁଭ ମୁହୂର୍ତ୍ତ ଓ ପର୍ବ ନିର୍ଣ୍ଣୀତ।',
+      hi: 'बिरजा पंचांग (जाजपुर शक्तिपीठ): माँ बिरजा क्षेत्र की शाक्त एवं पारंपरिक गणना पद्धति पर आधारित।',
+      en: 'Biraja Panjika (Jajpur Shaktipeetha): Traditional Shakta almanac lineage centered on Maa Biraja Kshetra.'
     };
   } else {
     panjikaNotes = {
-      or: 'କୋହିନୂର ପ୍ରେସ୍ ମତେ: ସିଦ୍ଧାନ୍ତ ଦର୍ପଣ ଓ ପୁରୀ ମୁକ୍ତିମଣ୍ଡପ ପରମ୍ପରାରେ ଦୈନିକ ଖାଦ୍ୟ ନିଷେଧ ଓ ଶୁଭ ବେଳା ସୁନିଶ୍ଚିତ।',
-      hi: 'कोहिनूर प्रेस: सिद्धांत दर्पण परंपरा अनुसार दैनिक शुभाशुभ विचार।',
+      or: 'କୋହିନୂର ପ୍ରେସ୍ ମତେ: ସାମନ୍ତ ଚନ୍ଦ୍ରଶେଖରଙ୍କ ସିଦ୍ଧାନ୍ତ ଦର୍ପଣ ଓ ପୁରୀ ମୁକ୍ତିମଣ୍ଡପ ପରମ୍ପରାରେ ଦୈନିକ ଖାଦ୍ୟ ନିଷେଧ ଓ ଶୁଭ ବେଳା ସୁନିଶ୍ଚିତ।',
+      hi: 'कोहिनूर प्रेस: सामंत चंद्रशेखर सिद्धांत दर्पण परंपरा अनुसार दैनिक शुभाशुभ विचार।',
       en: 'Kohinoor Press: Siddhanta Darpana tradition dictates the daily auspicious windows and dietary injunctions.'
     };
   }
@@ -3278,7 +3394,14 @@ export function calculateOdiaCalendarDay(
   const rituInfo = RITU_MAP[solarRashiIdx] || RITU_MAP[0];
 
   const odiaEraForDay = isOdishaState
-    ? getGajapatiAnkaAndAmli(civilParts.year, civilParts.month, lunarMonthObj.id, isShukla, tithiNumber)
+    ? getGajapatiAnkaAndAmli(
+        civilParts.year,
+        civilParts.month,
+        lunarMonthObj.id,
+        isShukla,
+        tithiNumber,
+        isAdhikaMasa
+      )
     : undefined;
 
   const regionalCalendar = calculateRegionalCalendarInfo({
@@ -3296,6 +3419,7 @@ export function calculateOdiaCalendarDay(
     isShukla,
     tithiNumber,
     lunarMonthName,
+    isChaitraNewYearToday: lunarMonthId === 'chaitra' && !isAdhikaMasa && isShuklaPratipadaToday,
     ankaNumber: odiaEraForDay?.ankaNumber,
     amliYear: odiaEraForDay?.amliYear,
   });
@@ -4990,36 +5114,66 @@ const NAKSHATRA_OR_LIST_PURE = [
   'ମୂଳା', 'ପୂର୍ବାଷାଢ଼ା', 'ଉତ୍ତରାଷାଢ଼ା', 'ଶ୍ରବଣା', 'ଧନିଷ୍ଠା', 'ଶତଭିଷା', 'ପୂର୍ବଭାଦ୍ରପଦ', 'ଉତ୍ତରଭାଦ୍ରପଦ', 'ରେବତୀ'
 ];
 
-export function getTarabalaChandrabalaI18n(dayInfo: DynamicOdiaDayInfo): {
+export function getTarabalaChandrabalaI18n(
+  dayInfo: DynamicOdiaDayInfo,
+  isViewingToday: boolean = true,
+  overrideNakNumber?: number,
+  overrideMoonRashiIdx?: number
+): {
   tarabala: { or: string; hi: string; en: string };
   chandrabala: { or: string; hi: string; en: string };
 } {
-  const nakIdx = Math.max(0, (dayInfo.panjika.nakshatra.number - 1) % 27);
-  const sputaMoonIdx = dayInfo.navagrahaSputa?.grahas?.find((g) => g.id === 'moon')?.rashiIndex;
-  const fallbackMoonIdx = Object.values(RASHI_OR_MAP).findIndex((r) => r.or === dayInfo.chandraRashiInfo?.rashiOr);
-  const rashiIdx = (((sputaMoonIdx ?? (fallbackMoonIdx >= 0 ? fallbackMoonIdx : 0)) % 12) + 12) % 12;
-  const shubhTaras = [1, 3, 5, 7, 8];
-  const nakHi = shubhTaras.map((off) => NAKSHATRA_HI_LIST[(nakIdx - off + 27) % 27]);
-  const nakEn = shubhTaras.map((off) => NAKSHATRA_NAMES[(nakIdx - off + 27) % 27]);
+  const effectiveNakNum = overrideNakNumber ?? dayInfo.panjika.nakshatra.number;
+  const nakIdx = Math.max(0, (effectiveNakNum - 1) % 27);
+  const rashiIdx = (() => {
+    if (typeof overrideMoonRashiIdx === 'number' && Number.isFinite(overrideMoonRashiIdx)) {
+      return ((Math.trunc(overrideMoonRashiIdx) % 12) + 12) % 12;
+    }
+    const sputaMoonIdx = dayInfo.navagrahaSputa?.grahas?.find((g) => g.id === 'moon')?.rashiIndex;
+    const fallbackMoonIdx = Object.values(RASHI_OR_MAP).findIndex((r) => r.or === dayInfo.chandraRashiInfo?.rashiOr);
+    return (((sputaMoonIdx ?? (fallbackMoonIdx >= 0 ? fallbackMoonIdx : 0)) % 12) + 12) % 12;
+  })();
+
+  // All 15 auspicious birth stars across all 3 Navatara Paryayas (Sampat=1, Kshema=3, Sadhaka=5, Mitra=7, ParamaMitra=8 mod 9)
+  const shubhMod9 = new Set([1, 3, 5, 7, 8]);
+  const shubhIndices: number[] = [];
+  for (let j = 0; j < 27; j++) {
+    if (shubhMod9.has(((nakIdx - j + 27) % 27) % 9)) {
+      shubhIndices.push(j);
+    }
+  }
+  const nakOr = shubhIndices.map((idx) => NAKSHATRA_OR_LIST_PURE[idx]);
+  const nakHi = shubhIndices.map((idx) => NAKSHATRA_HI_LIST[idx]);
+  const nakEn = shubhIndices.map((idx) => NAKSHATRA_NAMES[idx]);
+
   const rashiOffs = [0, 2, 5, 6, 9, 10];
+  const rashiOr = rashiOffs.map((off) => RASHI_OR_MAP[(rashiIdx - off + 12) % 12].or);
   const rashiHi = rashiOffs.map((off) => RASHI_OR_MAP[(rashiIdx - off + 12) % 12].hi);
   const rashiEn = rashiOffs.map((off) => RASHI_OR_MAP[(rashiIdx - off + 12) % 12].en.split(' ')[0]);
 
+  const dayWordOr = isViewingToday ? 'ଆଜି ' : 'ଏହି ଦିନ ';
+  const dayWordHi = isViewingToday ? 'आज ' : 'इस दिन ';
+  const dayWordEn = isViewingToday ? 'today' : 'on this date';
+
   return {
     tarabala: {
-      or: dayInfo.tarabalaSummaryOr,
-      hi: `${nakHi.join(', ')} जन्म नक्षत्र वालों के लिए आज शुभ ताराबल है।`,
-      en: `Auspicious Tarabala today for birth stars: ${nakEn.join(', ')}.`
+      or: `${nakOr.join(', ')} ଜନ୍ମ ନକ୍ଷତ୍ରଧାରୀଙ୍କ ପାଇଁ ${dayWordOr}ଶୁଭ ତାରାବଳ (ସମ୍ପତ୍, କ୍ଷେମ, ସାଧକ, ମିତ୍ର, ପରମମିତ୍ର)।`,
+      hi: `${nakHi.join(', ')} जन्म नक्षत्र वालों के लिए ${dayWordHi}शुभ ताराबल है (संपत, क्षेम, साधक, मित्र, परममित्र)।`,
+      en: `Auspicious Tarabala ${dayWordEn} for 15 birth stars: ${nakEn.join(', ')}.`
     },
     chandrabala: {
-      or: dayInfo.chandrabalaSummaryOr,
-      hi: `${rashiHi.join(', ')} राशि वालों के लिए आज चंद्रबल अनुकूल एवं कार्यसिद्धिदायक है।`,
-      en: `Favorable Chandrabala today for Moon signs: ${rashiEn.join(', ')}.`
+      or: `${rashiOr.join(', ')} ରାଶିଙ୍କ ପାଇଁ ${dayWordOr}ଚନ୍ଦ୍ରବଳ ଅନୁକୂଳ ଓ ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧିଦାୟକ।`,
+      hi: `${rashiHi.join(', ')} राशि वालों के लिए ${dayWordHi}चंद्रबल अनुकूल एवं कार्यसिद्धिदायक है।`,
+      en: `Favorable Chandrabala ${dayWordEn} for Moon signs: ${rashiEn.join(', ')}.`
     }
   };
 }
 
-export function getGhataItemI18n(info: RashiGhataInfo): {
+export function getGhataItemI18n(
+  info: RashiGhataInfo,
+  isViewingToday: boolean = true,
+  isAbhijitAuspicious: boolean = true
+): {
   status: { or: string; hi: string; en: string };
   remedy: { or: string; hi: string; en: string };
   vara: { or: string; hi: string; en: string };
@@ -5032,14 +5186,22 @@ export function getGhataItemI18n(info: RashiGhataInfo): {
 
   let statusHi = 'शुभ व अनुकूल (सभी कार्य सिद्धिदायक)';
   let statusEn = 'Favorable & Auspicious for all activities';
-  let remedyHi = 'आज किसी विशेष उपाय की आवश्यकता नहीं। शुद्ध मन से कार्य आरंभ करें।';
-  let remedyEn = 'No special remedy needed today; proceed with confidence and positive intent.';
+  let remedyHi = isViewingToday
+    ? 'आज किसी विशेष उपाय की आवश्यकता नहीं। शुद्ध मन से कार्य आरंभ करें।'
+    : 'इस दिन किसी विशेष उपाय की आवश्यकता नहीं। शुद्ध मन से कार्य आरंभ करें।';
+  let remedyEn = isViewingToday
+    ? 'No special remedy needed today; proceed with confidence and positive intent.'
+    : 'No special remedy needed on this date; proceed with confidence and positive intent.';
 
   if (info.isChandrashtama && info.isGhataVara) {
     statusHi = 'अत्यंत सावधान! (चंद्राष्टम एवं घातवार योग)';
     statusEn = 'High Caution (Chandrashtama + Ghata Vaara)';
-    remedyHi = 'आज नए अनुबंध, लंबी यात्रा या बड़े निवेश से बचें। महामृत्युंजय मंत्र व हनुमान चालीसा का पाठ करें।';
-    remedyEn = 'Avoid major new contracts, long travel or big investments today; chant Mahamrityunjaya mantra.';
+    remedyHi = isViewingToday
+      ? 'आज नए अनुबंध, लंबी यात्रा या बड़े निवेश से बचें। महामृत्युंजय मंत्र व हनुमान चालीसा का पाठ करें।'
+      : 'इस दिन नए अनुबंध, लंबी यात्रा या बड़े निवेश से बचें। महामृत्युंजय मंत्र व हनुमान चालीसा का पाठ करें।';
+    remedyEn = isViewingToday
+      ? 'Avoid major new contracts, long travel or big investments today; chant Mahamrityunjaya mantra.'
+      : 'Avoid major new contracts, long travel or big investments on this date; chant Mahamrityunjaya mantra.';
   } else if (info.isChandrashtama) {
     statusHi = 'चंद्राष्टम चल रहा है (मानसिक तनाव एवं बाधा)';
     statusEn = 'Chandrashtama Active (Moon in 8th House — Caution)';
@@ -5053,13 +5215,27 @@ export function getGhataItemI18n(info: RashiGhataInfo): {
   } else if (info.isGhataTithi || info.isGhataNakshatra) {
     statusHi = info.isGhataTithi ? 'घात तिथि स्पर्श (सामान्य सावधानी)' : 'घात नक्षत्र (मध्यम शुभ)';
     statusEn = info.isGhataTithi ? 'Ghata Tithi Touch (Mild Caution)' : 'Ghata Nakshatra (Moderate Day)';
-    remedyHi = 'महत्वपूर्ण शुभ कार्य अभिजित मुहूर्त या अमृत वेला में संपन्न करें।';
-    remedyEn = 'Schedule major auspicious tasks during Abhijit Muhurta or Amrita Bela.';
+    remedyHi = isAbhijitAuspicious
+      ? 'महत्वपूर्ण शुभ कार्य अभिजित मुहूर्त या अमृत वेला में संपन्न करें।'
+      : 'महत्वपूर्ण शुभ कार्य विजय मुहूर्त या अमृत वेला में संपन्न करें।';
+    remedyEn = isAbhijitAuspicious
+      ? 'Schedule major auspicious tasks during Abhijit Muhurta or Amrita Bela.'
+      : 'Schedule major auspicious tasks during Vijaya Muhurta or Amrita Bela.';
+  }
+
+  let statusOr = info.overallStatusOr;
+  let remedyOr = info.remedyOr;
+  if (!isAbhijitAuspicious) {
+    remedyOr = remedyOr.replace(/ଅଭିଜିତ୍\s*ମୁହୂର୍ତ୍ତ/g, 'ବିଜୟ ମୁହୂର୍ତ୍ତ');
+  }
+  if (!isViewingToday) {
+    statusOr = statusOr.replace(/ଆଜିର /g, 'ଏହି ଦିନର ').replace(/ଆଜି /g, 'ଏହି ଦିନ ');
+    remedyOr = remedyOr.replace(/ଆଜିର /g, 'ଏହି ଦିନର ').replace(/ଆଜି /g, 'ଏହି ଦିନ ');
   }
 
   return {
-    status: { or: info.overallStatusOr, hi: statusHi, en: statusEn },
-    remedy: { or: info.remedyOr, hi: remedyHi, en: remedyEn },
+    status: { or: statusOr, hi: statusHi, en: statusEn },
+    remedy: { or: remedyOr, hi: remedyHi, en: remedyEn },
     vara: { or: info.ghataVaraNameOr, hi: varaNamesHi[ghataMeta.ghataVara], en: varaNamesEn[ghataMeta.ghataVara] },
     nak: { or: NAKSHATRA_OR_LIST_PURE[nakIdx] || info.ghataNakshatraNameOr, hi: NAKSHATRA_HI_LIST[nakIdx], en: NAKSHATRA_NAMES[nakIdx] }
   };
@@ -5070,14 +5246,15 @@ export function getGajapatiAnkaAndAmli(
   gregorianMonth: number,
   lunarMonthId: string,
   isShukla: boolean,
-  tithiNumber: number
+  tithiNumber: number,
+  isAdhikaMasa: boolean = false
 ): { ankaNumber: number; amliYear: number } {
-  // Sunia (Odia Royal & Revenue New Year) commences on Bhadraba Shukla Dwadashi (~Aug/Sep).
+  // Sunia (Odia Royal & Revenue New Year) commences on Nija Bhadraba Shukla Dwadashi (~Aug/Sep).
   const isPostSuniaSameCalendarYear =
     gregorianMonth >= 7 &&
     (
-      ['aswina', 'ashwina', 'kartika', 'margasira', 'pausha'].includes(lunarMonthId) ||
-      (lunarMonthId === 'bhadraba' && isShukla && tithiNumber >= 12)
+      ['aswina', 'ashwina', 'kartika', 'margasira', 'pausha', 'magha'].includes(lunarMonthId) ||
+      (!isAdhikaMasa && lunarMonthId === 'bhadraba' && isShukla && tithiNumber >= 12)
     );
   const suniaYear = isPostSuniaSameCalendarYear ? gregorianYear : gregorianYear - 1;
   const amliYear = suniaYear - 592; // e.g., Sunia Sep 2026 => Amli 1434
@@ -5130,7 +5307,8 @@ export function generateVedicSankalpa(
   city: OdishaCityLocation,
   devoteeName: string = 'ଶ୍ରୀମାନ୍ ଭକ୍ତ',
   gotra: string = 'କାଶ୍ୟପ',
-  purpose: string = 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଶ୍ରୀଜଗନ୍ନାଥ ପ୍ରୀତ୍ୟର୍ଥେ'
+  purpose: string = 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଶ୍ରୀଜଗନ୍ନାଥ ପ୍ରୀତ୍ୟର୍ଥେ',
+  isViewingToday: boolean = true
 ): VedicSankalpaData {
   const y = dayInfo.gregorianYear;
   const activeStateEn = dayInfo.stateEn || inferStateFromLocation(city);
@@ -5172,9 +5350,11 @@ export function generateVedicSankalpa(
   const isUttarayana = solarIdx >= 9 || solarIdx <= 2;
   const ayanaOr = isUttarayana ? 'ଉତ୍ତରାୟଣ' : 'ଦକ୍ଷିଣାୟନ';
   const ayanaHi = isUttarayana ? 'उत्तरायण' : 'दक्षिणायन';
+  const ayanaEn = isUttarayana ? 'Uttarayana' : 'Dakshinayana';
 
   const rituOr = dayInfo.rituInfo.or;
   const rituHi = dayInfo.rituInfo.hi;
+  const rituEn = dayInfo.rituInfo.en || 'Vasanta';
   const solarMonthOr = dayInfo.odiaSolarMonth.nameOr;
   const solarDayOr = `${formatOdiaNum(dayInfo.odiaSolarDay)} ଦିବସ`;
   const lunarMonthOr = dayInfo.lunarMonthName.or;
@@ -5212,6 +5392,11 @@ export function generateVedicSankalpa(
   const gotraEn = !gotra || gotra === 'କାଶ୍ୟପ' ? 'Kashyapa' : gotra;
 
   const PURPOSE_I18N: Record<string, { or: string; hi: string; en: string }> = {
+    'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଶ୍ରୀଜଗନ୍ନାଥ ପ୍ରୀତ୍ୟର୍ଥେ': {
+      or: 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଶ୍ରୀଜଗନ୍ନାଥ ପ୍ରୀତ୍ୟର୍ଥେ',
+      hi: 'दैनिक नित्यपूजा एवं श्रीजगन्नाथ प्रीत्यर्थे',
+      en: 'Daily Nitya Puja & Lord Jagannath Devotion'
+    },
     'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଈଶ୍ୱର ପ୍ରୀତି': {
       or: 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଈଶ୍ୱର ପ୍ରୀତ୍ୟର୍ଥେ',
       hi: 'दैनिक नित्यपूजा एवं ईश्वर प्रीत्यर्थे',
@@ -5240,6 +5425,8 @@ export function generateVedicSankalpa(
   };
   const mappedPurpose = PURPOSE_I18N[purpose];
   const tithiEnClean = dayInfo.panjika.tithi.nameKey.replace(/^(Shukla|Krishna)\s+/i, '').trim() || dayInfo.panjika.tithi.nameKey;
+  const todayWordOr = isViewingToday ? 'ଆଜି' : 'ଏହି ପବିତ୍ର ଦିନେ';
+  const todayWordHi = isViewingToday ? 'आज' : 'इस पवित्र दिन';
 
   if (!isOdisha) {
     const isDefaultJagannathPurpose =
@@ -5265,19 +5452,22 @@ export function generateVedicSankalpa(
 
     const sanskritMantraHi = `ॐ विष्णुर्विष्णुर्विष्णुः श्रीमद्भगवतो महापुरुषस्य विष्णोराज्ञया प्रवर्तमानस्य अद्य श्रीब्रह्मणो द्वितीयपरार्धे श्रीश्वेतवराहकल्पे वैवस्वतमन्वन्तरे अष्टाविंशतितमे कलियुगे कलिप्रथमचरणे ${kshetraHi}, ${vikramSamvatHi}, ${shakaSamvatHi}, ${kaliyugaYearHi}${samvClauseHi}, ${ayanaHi}, ${rituHi}, महामांगल्यप्रदे ${lunarMonthHi} मासे, ${pakshaHi}, शुभायां ${tithiNamePureHi} तिथौ, ${vaaraHi}, ${nakshatraHi}, ${yogaHi}, ${karanaHi}, सर्वग्रहेषु यथायथा राशिस्थितेषु सत्सु... मम उपात्त समस्त दुरितक्षयपूर्वक आयुः आरोग्य ऐश्वर्याभिवृद्ध्यर्थं, श्रीपरमेश्वर प्रीत्यर्थे ${gotraHi} गोत्रोत्पन्नस्य ${devoteeHi} नाम्नः ${safePurposeHi} कर्मणि सर्वतोभावेन शुभफल सिद्ध्यर्थे अद्य एतत् पवित्र संकल्पं अहं करिष्ये। ॐ तत् सत् नमो ब्रह्मणे।`;
 
+    const sanskritMantraEn = `Om Vishnur-Vishnur-Vishnuh Shrimad-Bhagavato Mahapurushasya Vishnor-Ajnaya Pravartamanasya Adya Shri-Brahmano Dvitiya-Parardhe Shri-Shvetavaraha-Kalpe Vaivasvata-Manvantare Ashtavimshatitame Kaliyuge Kali-Prathama-Charane Bharatavarshe Bharatakhande Jambudvipe Aryavartantargate ${stateLabel.en} Pradeshe, ${cleanCityEn} Kshetre, ${regionalEraNoteEn}, ${shakaSamvatEn}, ${kaliyugaYearEn}, ${ayanaEn}, ${rituEn} Ritu, ${dayInfo.lunarMonthName.en}, ${dayInfo.isShukla ? 'Shukla' : 'Krishna'} Pakshe, ${tithiEnClean} Tithau, ${dayInfo.panjika.vaara}, ${dayInfo.panjika.nakshatra.nameKey} Nakshatre, ${dayInfo.panjika.yoga.nameKey} Yoge, ${dayInfo.panjika.karana.nameKey} Karane... Mama Upaatta Samasta Durita-Kshaya-Purvaka Ayur-Arogya Aishvaryabhivriddhyartham, Shri-Parameshvara Prityarthe ${gotraEn} Gotrotpannasya ${devoteeEn} Namnah "${safePurposeEn}" Karmani Shubhaphala Siddhyarthe Adya Etat Pavitra Sankalpam Aham Karishye. Om Tat Sat Namo Brahmane.`;
+
     const cityDisplayOr = formatCityWithState(cleanCityOr, stateLabel.or);
     const cityDisplayHi = formatCityWithState(cleanCityHi, stateLabel.hi);
     const cityDisplayEn = formatCityWithState(cleanCityEn, stateLabel.en);
 
-    const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ଆଜି ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ${cityDisplayOr} ମଣ୍ଡଳରେ, ${rc ? rc.primaryEra.or : vikramSamvat}, ${shakaSamvat}, ${ayanaOr}, ${rituOr}, ${rc?.isSolarPrimary ? `${rc.fullDateLine.or}, ` : ''}${lunarMonthOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଶ୍ରୀପରମେଶ୍ୱରଙ୍କ ପ୍ରୀତି ତଥା ${safePurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
+    const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ${todayWordOr} ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ${cityDisplayOr} ମଣ୍ଡଳରେ, ${rc ? rc.primaryEra.or : vikramSamvat}, ${shakaSamvat}, ${ayanaOr}, ${rituOr}, ${rc?.isSolarPrimary ? `${rc.fullDateLine.or}, ` : ''}${lunarMonthOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଶ୍ରୀପରମେଶ୍ୱରଙ୍କ ପ୍ରୀତି ତଥା ${safePurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
 
-    const explanationHi = `हे परमेश्वर! आज श्वेतवराह कल्प, वैवस्वत मन्वंतर, कलियुग में ${cityDisplayHi} क्षेत्र में, ${rc ? rc.primaryEra.hi : vikramSamvatHi}, ${shakaSamvatHi}, ${ayanaHi}, ${rituHi}, ${rc?.isSolarPrimary ? `${rc.fullDateLine.hi}, ` : ''}${lunarMonthHi} मास ${pakshaHi} की पवित्र ${tithiHi} व ${vaaraHi} (${nakshatraHi}, ${yogaHi}) पर; ${gotraHi} गोत्र के ${devoteeHi}, समस्त पापों के क्षय एवं श्रीपरमेश्वर प्रीति तथा ${safePurposeHi} हेतु यह पवित्र वैदिक संकल्प ग्रहण करते हैं।`;
+    const explanationHi = `हे परमेश्वर! ${todayWordHi} श्वेतवराह कल्प, वैवस्वत मन्वंतर, कलियुग में ${cityDisplayHi} क्षेत्र में, ${rc ? rc.primaryEra.hi : vikramSamvatHi}, ${shakaSamvatHi}, ${ayanaHi}, ${rituHi}, ${rc?.isSolarPrimary ? `${rc.fullDateLine.hi}, ` : ''}${lunarMonthHi} मास ${pakshaHi} की पवित्र ${tithiHi} व ${vaaraHi} (${nakshatraHi}, ${yogaHi}) पर; ${gotraHi} गोत्र के ${devoteeHi}, समस्त पापों के क्षय एवं श्रीपरमेश्वर प्रीति तथा ${safePurposeHi} हेतु यह पवित्र वैदिक संकल्प ग्रहण करते हैं।`;
 
     const explanationEn = `In Shweta-Varaha Kalpa, Vaivasvata Manvantara, Kaliyuga at ${cityDisplayEn}, during ${regionalEraNoteEn}, ${shakaSamvatEn}, ${rc?.isSolarPrimary ? `${rc.fullDateLine.en}, ` : ''}${dayInfo.lunarMonthName.en}, ${dayInfo.isShukla ? 'Shukla' : 'Krishna'} Paksha ${tithiEnClean} on ${dayInfo.panjika.nakshatra.nameKey} Nakshatra; ${devoteeEn} (${gotraEn} Gotra) takes this sacred Sankalpa for ${safePurposeEn}.`;
 
     return {
       sanskritMantra,
       sanskritMantraHi,
+      sanskritMantraEn,
       odiaExplanation,
       explanationHi,
       explanationEn,
@@ -5319,26 +5509,49 @@ export function generateVedicSankalpa(
     dayInfo.gregorianMonth,
     dayInfo.lunarMonthId,
     dayInfo.isShukla,
-    dayInfo.tithiNumber
+    dayInfo.tithiNumber,
+    dayInfo.isAdhikaMasa
   );
+  const suniaYearForEra = amliYear + 592;
+  const isDibyasinghaEra = suniaYearForEra >= 1970;
+  const odiaPurposeOr = mappedPurpose?.or || purpose;
+  const odiaPurposeHi =
+    mappedPurpose?.hi ||
+    (/[\u0B00-\u0B7F]/.test(purpose) ? 'दैनिक नित्यपूजा एवं श्रीजगन्नाथ प्रीत्यर्थे' : purpose);
+  const odiaPurposeEn =
+    mappedPurpose?.en ||
+    (/[^\x00-\x7F]/.test(purpose) ? 'Daily Nitya Puja & Lord Jagannath Devotion' : purpose);
+
+  const royalTitleOr = isDibyasinghaEra ? 'ଶ୍ରୀଦିବ୍ୟସିଂହଦେବ ମହାରାଜାଙ୍କ ପ୍ରବର୍ଦ୍ଧମାନେ' : 'ଶ୍ରୀଗଜପତି ମହାରାଜାଙ୍କ ପ୍ରବର୍ଦ୍ଧମାନେ';
+  const royalPossessiveOr = isDibyasinghaEra ? 'ଗଜପତି ଶ୍ରୀଦିବ୍ୟସିଂହଦେବଙ୍କ' : 'ଶ୍ରୀଗଜପତି ମହାରାଜାଙ୍କ';
+  const royalClauseHi = isDibyasinghaEra
+    ? `गजपति श्रीदिव्यसिंहदेव ${formatDevanagariNum(ankaNumber)} अंक`
+    : `श्रीगजपति महाराज ${formatDevanagariNum(ankaNumber)} अंक`;
+
   const gajapatiAnka = `${formatOdiaNum(ankaNumber)} ଅଙ୍କ`;
   const amliSala = `${formatOdiaNum(amliYear)} ସାଲ`;
   const kshetraOr = `ଭାରତବର୍ଷେ ଭରତଖଣ୍ଡେ ଜମ୍ବୁଦ୍ୱୀପେ ଉତ୍କଳପ୍ରଦେଶେ ଶ୍ରୀପୁରୁଷୋତ୍ତମକ୍ଷେତ୍ରେ ଶ୍ରୀଜଗନ୍ନାଥସ୍ୟ ରାଜ୍ୟେ, ${city.nameOr} ମଣ୍ଡଳେ`;
   const kshetraHi = `भारतवर्षे भरतखण्डे जम्बूद्वीपे उत्कलप्रदेशे श्रीपुरुषोत्तमक्षेत्रे श्रीजगन्नाथस्य राज्ये, ${cleanCityHi} मण्डले`;
 
-  const sanskritMantra = `ଓଁ ବିଷ୍ଣୁର୍ବିଷ୍ଣୁର୍ବିଷ୍ଣୁଃ ଶ୍ରୀମଦ୍ ଭଗବତୋ ମହାପୁରୁଷସ୍ୟ ବିଷ୍ଣୋରାଜ୍ଞୟା ପ୍ରବର୍ତ୍ତମାନସ୍ୟ ଅଦ୍ୟ ଶ୍ରୀବ୍ରହ୍ମଣୋ ଦ୍ୱିତୀୟପରାର୍ଦ୍ଧେ ଶ୍ରୀଶ୍ୱେତବରାହକଳ୍ପେ ବୈବସ୍ୱତମନ୍ୱନ୍ତରେ ଅଷ୍ଟାବିଂଶତିତମେ କଳିଯୁଗେ କଳିପ୍ରଥମଚରଣେ ${kshetraOr} ଶ୍ରୀଦିବ୍ୟସିଂହଦେବ ମହାରାଜାଙ୍କ ପ୍ରବର୍ଦ୍ଧମାନେ ${gajapatiAnka}, ${amliSala}, ${vikramSamvat}େ, ${shakaSamvat}େ, ${kaliyugaYear}େ, ${ayanaOr}େ, ${rituOr}, ଶ୍ରୀସୂର୍ଯ୍ୟେ ${solarMonthOr} ରାଶିସ୍ଥିତେ ${solarDayOr}େ, ମହାମାହେନ୍ଦ୍ରେ ${lunarMonthOr} ମାସେ, ${pakshaOr}େ, ଶୁଭାୟାଂ ${tithiNamePureOr} ତିଥୌ, ${vaaraOr}େ, ${nakshatraOr}େ, ${yogaOr}େ, ${karanaOr}େ, ସର୍ବଗ୍ରହେଷୁ ଯଥାଯଥା ରାଶିସ୍ଥିତେଷୁ ସତ୍ସୁ... ମମ ଉପାତ୍ତ ସମସ୍ତ ଦୁରିତକ୍ଷୟପୂର୍ବକ ଆୟୁରାରୋଗ୍ୟ ଐଶ୍ୱର୍ଯ୍ୟାଭିବୃଦ୍ଧ୍ୟର୍ଥଂ, ଶ୍ରୀପରମେଶ୍ୱର ପ୍ରୀତ୍ୟର୍ଥେ ${gotra} ଗୋତ୍ରୋତ୍ପନ୍ନସ୍ୟ ${devoteeName} ନାମ୍ନଃ ${purpose} କର୍ମଣି ସର୍ବତୋଭାବେନ ଶୁଭଫଳ ସିଦ୍ଧ୍ୟର୍ଥେ ଅଦ୍ୟ ଏତତ୍ ପବିତ୍ର ସଙ୍କଳ୍ପଂ ଅହଂ କରିଷ୍ୟେ। ଓଁ ତତ୍ ସତ୍ ନମୋ ବ୍ରହ୍ମଣେ।`;
+  const sanskritMantra = `ଓଁ ବିଷ୍ଣୁର୍ବିଷ୍ଣୁର୍ବିଷ୍ଣୁଃ ଶ୍ରୀମଦ୍ ଭଗବତୋ ମହାପୁରୁଷସ୍ୟ ବିଷ୍ଣୋରାଜ୍ଞୟା ପ୍ରବର୍ତ୍ତମାନସ୍ୟ ଅଦ୍ୟ ଶ୍ରୀବ୍ରହ୍ମଣୋ ଦ୍ୱିତୀୟପରାର୍ଦ୍ଧେ ଶ୍ରୀଶ୍ୱେତବରାହକଳ୍ପେ ବୈବସ୍ୱତମନ୍ୱନ୍ତରେ ଅଷ୍ଟାବିଂଶତିତମେ କଳିଯୁଗେ କଳିପ୍ରଥମଚରଣେ ${kshetraOr} ${royalTitleOr} ${gajapatiAnka}, ${amliSala}, ${vikramSamvat}େ, ${shakaSamvat}େ, ${kaliyugaYear}େ, ${ayanaOr}େ, ${rituOr}, ଶ୍ରୀସୂର୍ଯ୍ୟେ ${solarMonthOr} ରାଶିସ୍ଥିତେ ${solarDayOr}େ, ମହାମାହେନ୍ଦ୍ରେ ${lunarMonthOr} ମାସେ, ${pakshaOr}େ, ଶୁଭାୟାଂ ${tithiNamePureOr} ତିଥୌ, ${vaaraOr}େ, ${nakshatraOr}େ, ${yogaOr}େ, ${karanaOr}େ, ସର୍ବଗ୍ରହେଷୁ ଯଥାଯଥା ରାଶିସ୍ଥିତେଷୁ ସତ୍ସୁ... ମମ ଉପାତ୍ତ ସମସ୍ତ ଦୁରିତକ୍ଷୟପୂର୍ବକ ଆୟୁରାରୋଗ୍ୟ ଐଶ୍ୱର୍ଯ୍ୟାଭିବୃଦ୍ଧ୍ୟର୍ଥଂ, ଶ୍ରୀପରମେଶ୍ୱର ପ୍ରୀତ୍ୟର୍ଥେ ${gotra} ଗୋତ୍ରୋତ୍ପନ୍ନସ୍ୟ ${devoteeName} ନାମ୍ନଃ ${odiaPurposeOr} କର୍ମଣି ସର୍ବତୋଭାବେନ ଶୁଭଫଳ ସିଦ୍ଧ୍ୟର୍ଥେ ଅଦ୍ୟ ଏତତ୍ ପବିତ୍ର ସଙ୍କଳ୍ପଂ ଅହଂ କରିଷ୍ୟେ। ଓଁ ତତ୍ ସତ୍ ନମୋ ବ୍ରହ୍ମଣେ।`;
 
-  const sanskritMantraHi = `ॐ विष्णुर्विष्णुर्विष्णुः श्रीमद्भगवतो महापुरुषस्य विष्णोराज्ञया प्रवर्तमानस्य अद्य श्रीब्रह्मणो द्वितीयपरार्धे श्रीश्वेतवराहकल्पे वैवस्वतमन्वन्तरे अष्टाविंशतितमे कलियुगे कलिप्रथमचरणे ${kshetraHi} गजपति श्रीदिव्यसिंहदेव ${formatDevanagariNum(ankaNumber)} अंक, अमली सन् ${formatDevanagariNum(amliYear)}, ${vikramSamvatHi}, ${shakaSamvatHi}, ${kaliyugaYearHi}, ${ayanaHi}, ${rituHi}, महामांगल्यप्रदे ${lunarMonthHi} मासे, ${pakshaHi}, शुभायां ${tithiNamePureHi} तिथौ, ${vaaraHi}, ${nakshatraHi}, ${yogaHi}, ${karanaHi}, सर्वग्रहेषु यथायथा राशिस्थितेषु सत्सु... ${gotraHi} गोत्रोत्पन्नस्य ${devoteeHi} नाम्नः ${purpose} कर्मणि शुभफल सिद्ध्यर्थे अद्य एतत् पवित्र संकल्पं अहं करिष्ये। ॐ तत् सत् नमो ब्रह्मणे।`;
+  const sanskritMantraHi = `ॐ विष्णुर्विष्णुर्विष्णुः श्रीमद्भगवतो महापुरुषस्य विष्णोराज्ञया प्रवर्तमानस्य अद्य श्रीब्रह्मणो द्वितीयपरार्धे श्रीश्वेतवराहकल्पे वैवस्वतमन्वन्तरे अष्टाविंशतितमे कलियुगे कलिप्रथमचरणे ${kshetraHi} ${royalClauseHi}, अमली सन् ${formatDevanagariNum(amliYear)}, ${vikramSamvatHi}, ${shakaSamvatHi}, ${kaliyugaYearHi}, ${ayanaHi}, ${rituHi}, महामांगल्यप्रदे ${lunarMonthHi} मासे, ${pakshaHi}, शुभायां ${tithiNamePureHi} तिथौ, ${vaaraHi}, ${nakshatraHi}, ${yogaHi}, ${karanaHi}, सर्वग्रहेषु यथायथा राशिस्थितेषु सत्सु... ${gotraHi} गोत्रोत्पन्नस्य ${devoteeHi} नाम्नः ${odiaPurposeHi} कर्मणि शुभफल सिद्ध्यर्थे अद्य एतत् पवित्र संकल्पं अहं करिष्ये। ॐ तत् सत् नमो ब्रह्मणे।`;
 
-  const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ଆଜି ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ଶ୍ରୀକ୍ଷେତ୍ର ଓଡ଼ିଶା ରାଜ୍ୟରେ (${city.nameOr}), ଗଜପତି ଶ୍ରୀଦିବ୍ୟସିଂହଦେବଙ୍କ ${gajapatiAnka}, ${amliSala}, ${vikramSamvat}, ${ayanaOr}, ${rituOr}, ${solarMonthOr} ମାସ ${solarDayOr}, ${lunarMonthOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଇଷ୍ଟଦେବ ଶ୍ରୀଜଗନ୍ନାଥଙ୍କ ପ୍ରୀତି ତଥା ${purpose} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
+  const royalEn = isDibyasinghaEra
+    ? `Gajapati Shri Divyasingha Deva ${ankaNumber} Anka`
+    : `Shri Gajapati Maharaja ${ankaNumber} Anka`;
+  const sanskritMantraEn = `Om Vishnur-Vishnur-Vishnuh Shrimad-Bhagavato Mahapurushasya Vishnor-Ajnaya Pravartamanasya Adya Shri-Brahmano Dvitiya-Parardhe Shri-Shvetavaraha-Kalpe Vaivasvata-Manvantare Ashtavimshatitame Kaliyuge Kali-Prathama-Charane Bharatavarshe Bharatakhande Jambudvipe Utkala-Pradeshe Shri-Purushottama-Kshetre Shri-Jagannathasya Rajye, ${cleanCityEn} Mandale, ${royalEn}, Amli ${amliYear}, ${vikramSamvatEn}, ${shakaSamvatEn}, ${kaliyugaYearEn}, ${ayanaEn}, ${rituEn} Ritu, Shri-Surye ${dayInfo.odiaSolarMonth.nameEn} Divasa ${dayInfo.odiaSolarDay}, ${dayInfo.lunarMonthName.en}, ${dayInfo.isShukla ? 'Shukla' : 'Krishna'} Pakshe, ${tithiEnClean} Tithau, ${dayInfo.panjika.vaara}, ${dayInfo.panjika.nakshatra.nameKey} Nakshatre, ${dayInfo.panjika.yoga.nameKey} Yoge, ${dayInfo.panjika.karana.nameKey} Karane... Shri-Parameshvara Prityarthe ${gotraEn} Gotrotpannasya ${devoteeEn} Namnah "${odiaPurposeEn}" Karmani Shubhaphala Siddhyarthe Adya Etat Pavitra Sankalpam Aham Karishye. Om Tat Sat Namo Brahmane.`;
 
-  const explanationHi = `हे परमेश्वर! आज श्वेतवराह कल्प, वैवस्वत मन्वंतर, कलियुग में श्रीक्षेत्र ओडिशा (${cleanCityHi}) में, गजपति श्रीदिव्यसिंहदेव ${formatDevanagariNum(ankaNumber)} अंक, अमली ${formatDevanagariNum(amliYear)}, ${vikramSamvatHi}, ${shakaSamvatHi}, ${lunarMonthHi} मास ${pakshaHi} की ${tithiHi} व ${vaaraHi} (${nakshatraHi}) पर; ${gotraHi} गोत्र के ${devoteeHi} पवित्र संकल्प ग्रहण करते हैं।`;
+  const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ${todayWordOr} ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ଶ୍ରୀକ୍ଷେତ୍ର ଓଡ଼ିଶା ରାଜ୍ୟରେ (${city.nameOr}), ${royalPossessiveOr} ${gajapatiAnka}, ${amliSala}, ${vikramSamvat}, ${ayanaOr}, ${rituOr}, ${solarMonthOr} ମାସ ${solarDayOr}, ${lunarMonthOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଇଷ୍ଟଦେବ ଶ୍ରୀଜଗନ୍ନାଥଙ୍କ ପ୍ରୀତି ତଥା ${odiaPurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
 
-  const explanationEn = `In Srikshetra ${cleanCityEn} (Odisha), Gajapati Anka ${ankaNumber}, Amli ${amliYear}, ${vikramSamvatEn}, ${shakaSamvatEn}, ${dayInfo.lunarMonthName.en}, ${dayInfo.panjika.nakshatra.nameKey} Nakshatra; ${devoteeEn} (${gotraEn} Gotra) takes this sacred Sankalpa.`;
+  const explanationHi = `हे परमेश्वर! ${todayWordHi} श्वेतवराह कल्प, वैवस्वत मन्वंतर, कलियुग में श्रीक्षेत्र ओडिशा (${cleanCityHi}) में, ${royalClauseHi}, अमली ${formatDevanagariNum(amliYear)}, ${vikramSamvatHi}, ${shakaSamvatHi}, ${lunarMonthHi} मास ${pakshaHi} की ${tithiHi} व ${vaaraHi} (${nakshatraHi}) पर; ${gotraHi} गोत्र के ${devoteeHi} पवित्र संकल्प ग्रहण करते हैं।`;
+
+  const explanationEn = `In Srikshetra ${cleanCityEn} (Odisha), ${isDibyasinghaEra ? `Gajapati Anka ${ankaNumber}` : `Gajapati Era (Amli ${amliYear})`}, Amli ${amliYear}, ${vikramSamvatEn}, ${shakaSamvatEn}, ${dayInfo.lunarMonthName.en}, ${dayInfo.isShukla ? 'Shukla' : 'Krishna'} Paksha ${tithiEnClean} on ${dayInfo.panjika.vaara} (${dayInfo.panjika.nakshatra.nameKey} Nakshatra); ${devoteeEn} (${gotraEn} Gotra) takes this sacred Sankalpa for ${odiaPurposeEn}.`;
 
   return {
     sanskritMantra,
     sanskritMantraHi,
+    sanskritMantraEn,
     odiaExplanation,
     explanationHi,
     explanationEn,

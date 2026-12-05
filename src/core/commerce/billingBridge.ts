@@ -277,7 +277,7 @@ export async function executeCheckout(req: BillingCheckoutRequest): Promise<Bill
         key: env.VITE_RAZORPAY_KEY_ID,
         amount: Math.round(req.plan.priceInr * 100),
         currency: 'INR',
-        name: 'DivyaJyoti: Panchang & Kundali',
+        name: 'DivyaJyoti Vedic Panchang',
         description: req.plan.title.en,
         prefill: {
           name: req.userName || '',

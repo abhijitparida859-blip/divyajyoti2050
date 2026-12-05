@@ -9,6 +9,7 @@ import {
   calculateYearlyForecast,
   getDashaPhala,
 } from '../../core/jataka/yearly_forecast_engine';
+import { getCivilDateInTimezone } from '../../core/jataka/daily_horoscope_service';
 import {
   formatHouseOrdinal,
   formatLatLonHemisphere,
@@ -147,7 +148,8 @@ export const KundaliPrintView: React.FC<Props> = ({
 
   const isLandscape = orientation === 'landscape';
   const displayNativeName = getLocalizedNativeName(chartData.nativeName, language) || chartData.nativeName;
-  const selYear = chosenYear ?? new Date().getFullYear();
+  const civilToday = getCivilDateInTimezone(chartData.timezone);
+  const selYear = chosenYear ?? civilToday.getFullYear();
   const viewportRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [screenScale, setScreenScale] = useState<number>(() => {
@@ -275,7 +277,7 @@ export const KundaliPrintView: React.FC<Props> = ({
       chartData.planets.Chandra.signIndex,
       chartData.planets.Chandra.nakshatraIndex - 1,
       chartData.dashas as any[],
-      mode === 'year' ? new Date(selYear, 0, 1) : new Date(),
+      mode === 'year' ? new Date(selYear, 0, 1) : civilToday,
       chartData.latitude,
       chartData.longitude,
       chartData.timezone,
@@ -312,15 +314,19 @@ export const KundaliPrintView: React.FC<Props> = ({
     return Object.entries(g);
   }, [year]);
 
+  const MONTH_LONG_NAMES: Record<'or' | 'hi' | 'en', string[]> = {
+    or: ['ଜାନୁଆରୀ', 'ଫେବୃଆରୀ', 'ମାର୍ଚ୍ଚ', 'ଅପ୍ରେଲ', 'ମଇ', 'ଜୁନ', 'ଜୁଲାଇ', 'ଅଗଷ୍ଟ', 'ସେପ୍ଟେମ୍ବର', 'ଅକ୍ଟୋବର', 'ନଭେମ୍ବର', 'ଡିସେମ୍ବର'],
+    hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
+    en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  };
+
   const monthLabel = (ym: string) => {
-    try {
-      return new Date(ym + '-01T00:00:00').toLocaleDateString(
-        language === 'or' ? 'or-IN' : language === 'hi' ? 'hi-IN' : 'en-GB',
-        { month: 'long', year: 'numeric' }
-      );
-    } catch {
-      return ym;
+    const [yy, mm] = ym.split('-').map(Number);
+    const mName = MONTH_LONG_NAMES[language][(mm || 1) - 1];
+    if (mName && yy) {
+      return `${mName} ${formatNumber(yy)}`;
     }
+    return formatNumber(ym);
   };
 
   const mapTok = (dict: Record<string, { or: string; hi: string; en: string }>, key: string) =>
@@ -1117,9 +1123,9 @@ export const KundaliPrintView: React.FC<Props> = ({
               <div className="mx-auto mb-1 inline-flex items-center justify-center rounded-full p-[2px] bg-gradient-to-br from-amber-500 via-yellow-300 to-amber-700 shadow-sm">
                 <img
                   src={acharyaBrand?.logoDataUrl || brandLogoUrl}
-                  alt="DivyaJyoti Vedic Panchang &amp; Kundali Official Logo"
+                  alt="DivyaJyoti Vedic Panchang Official Logo"
                   crossOrigin="anonymous"
-                  className={`${isLandscape ? 'w-10 h-10' : 'w-12 h-12'} object-cover rounded-full bg-[#050738]`}
+                  className={`${isLandscape ? 'w-10 h-10' : 'w-12 h-12'} object-cover rounded-full bg-[#140927]`}
                 />
               </div>
               <div className="text-[10px] tracking-[0.18em] uppercase mt-0.5 font-extrabold text-amber-800">
@@ -2864,14 +2870,14 @@ export const KundaliPrintView: React.FC<Props> = ({
         </div>
       )}
 
-      <div ref={viewportRef} className="kundali-scroll-viewport w-full max-w-full overflow-x-hidden">
+      <div ref={viewportRef} className={`kundali-scroll-viewport w-full max-w-full ${disableAutoViewportScale ? 'overflow-x-auto' : 'overflow-x-hidden'}`}>
         <div
           ref={sheetRef}
           data-kundali-theme={pdfTheme}
           style={!disableAutoViewportScale && screenScale < 0.999 ? { zoom: screenScale } : undefined}
           className={`kundali-report-sheet vedic-book kundali-print-sheet ${
             isLandscape ? 'kundali-orient-landscape-root' : ''
-          }`}
+          } ${disableAutoViewportScale ? 'kundali-manual-zoom' : ''}`}
         >
           {sheetPages.map((pg, idx) => (
             <div

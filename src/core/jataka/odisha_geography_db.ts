@@ -293,6 +293,26 @@ function buildOfflineLocationPool(): PlaceLocation[] {
   return base;
 }
 
+function scoreLocationMatch(loc: PlaceLocation, q: string, qAscii: string): number {
+  const enLower = (loc.name.en || '').toLowerCase();
+  const baseEn = enLower.split('(')[0].trim();
+  const hasParen = enLower.includes('(');
+  const exactPin = loc.pincode && (loc.pincode === q || loc.pincode === qAscii);
+  if (exactPin) return 1000;
+  if (baseEn === q || loc.name.hi === q || loc.name.or === q) {
+    // Prefer canonical major cities (without parenthetical disambiguator like "Jaipur (Raghunathpur)") first
+    return hasParen ? 820 : 950;
+  }
+  if (baseEn.startsWith(q) || loc.name.hi.startsWith(q) || loc.name.or.startsWith(q)) {
+    return hasParen ? 700 : 780;
+  }
+  if (enLower.includes(q) || loc.name.hi.includes(q) || loc.name.or.includes(q)) return 600;
+  if (loc.pincode && (loc.pincode.includes(q) || loc.pincode.includes(qAscii))) return 550;
+  if (loc.district && (loc.district.en.toLowerCase().includes(q) || loc.district.hi.includes(q) || loc.district.or.includes(q))) return 420;
+  if (loc.state && (loc.state.en.toLowerCase().includes(q) || loc.state.hi.includes(q) || loc.state.or.includes(q))) return 300;
+  return 0;
+}
+
 export function searchLocalLocations(query: string): PlaceLocation[] {
   const pool = buildOfflineLocationPool();
   if (!query || query.trim().length === 0) return pool.slice(0, 20);
@@ -300,20 +320,13 @@ export function searchLocalLocations(query: string): PlaceLocation[] {
   const qAscii = q
     .replace(/[୦-୯]/g, ch => String(ch.charCodeAt(0) - 0x0b66))
     .replace(/[०-९]/g, ch => String(ch.charCodeAt(0) - 0x0966));
-  return pool.filter(loc => {
-    return (
-      loc.name.en.toLowerCase().includes(q) ||
-      loc.name.or.includes(q) ||
-      loc.name.hi.includes(q) ||
-      (loc.district && loc.district.en.toLowerCase().includes(q)) ||
-      (loc.district && loc.district.hi.includes(q)) ||
-      (loc.district && loc.district.or.includes(q)) ||
-      (loc.state && loc.state.en.toLowerCase().includes(q)) ||
-      (loc.state && loc.state.hi.includes(q)) ||
-      (loc.state && loc.state.or.includes(q)) ||
-      (loc.pincode && (loc.pincode.includes(q) || loc.pincode.includes(qAscii)))
-    );
-  }).slice(0, 25);
+  const scored: { loc: PlaceLocation; score: number }[] = [];
+  for (const loc of pool) {
+    const sc = scoreLocationMatch(loc, q, qAscii);
+    if (sc > 0) scored.push({ loc, score: sc });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 25).map(x => x.loc);
 }
 
 const COUNTRY_STANDARD_TZ: Record<string, number> = {
@@ -390,7 +403,7 @@ export async function searchAllIndiaLocationsAsync(
     .replace(/\s+/g, '');
   const isExactPin = /^\d{6}$/.test(qDigits);
 
-  // Merge: for 6-digit PINs or general text, keep curated hits first, then add unique Pan-India results
+  // Merge and re-rank by exact canonical match so pan-India capitals (e.g. Jaipur) outrank local hamlets (e.g. Jaipur (Raghunathpur))
   const merged: PlaceLocation[] = [...syncHits];
   for (const cand of panHits) {
     const candBase = normalizeBaseLocationName(cand.name.en);
@@ -404,8 +417,9 @@ export async function searchAllIndiaLocationsAsync(
       );
     });
     if (!dup) merged.push(cand);
-    if (merged.length >= limit) break;
   }
+  const qLower = trimmed.toLowerCase();
+  merged.sort((a, b) => scoreLocationMatch(b, qLower, qDigits) - scoreLocationMatch(a, qLower, qDigits));
 
   return merged.slice(0, limit);
 }

@@ -253,7 +253,7 @@ export const ROYAL_MUSIC_TRACKS: readonly RoyalMusicTrack[] = [
     category: 'peace',
     audioPath: './audio/studio/pce_infinite_peace.mp3',
     name: { or: 'ଇନ୍‌ଫିନାଇଟ୍ ପିସ୍ (ଅନନ୍ତ ଶାନ୍ତି)', hi: 'इनफ़िनाइट पीस (गहन ध्यान व शांति)', en: 'Infinite Peace (Deep Serene Ambient)' },
-    moodTag: { or: 'ॐ ଶାନ୍ତି ଓ ଧ୍ୟାନ', hi: 'शांति संदेश व गीता ज्ञान', en: 'Pure Peaceful Reflection' },
+    moodTag: { or: 'ଓଁ ଶାନ୍ତି ଓ ଧ୍ୟାନ', hi: 'शांति संदेश व गीता ज्ञान', en: 'Pure Peaceful Reflection' },
   },
 ];
 
@@ -279,7 +279,11 @@ export function stopLiveMusicPreview(): void {
   activeLiveSrc = null;
 }
 
-export function startLiveMusicPreview(trackId: string, customAudioUrl?: string): boolean {
+export function startLiveMusicPreview(
+  trackId: string,
+  customAudioUrl?: string,
+  startOffsetSec = 0
+): boolean {
   try {
     const src = customAudioUrl || getRoyalMusicTrack(trackId).audioPath;
     if (activeLiveSrc === src && activeAudioEl && !activeAudioEl.paused) {
@@ -292,6 +296,21 @@ export function startLiveMusicPreview(trackId: string, customAudioUrl?: string):
     audio.loop = true;
     audio.volume = 0.85;
     audio.preload = 'auto';
+    if (startOffsetSec > 0) {
+      audio.addEventListener(
+        'loadedmetadata',
+        () => {
+          try {
+            if (Number.isFinite(audio.duration) && startOffsetSec < audio.duration - 1) {
+              audio.currentTime = startOffsetSec;
+            }
+          } catch {
+            /* ignore */
+          }
+        },
+        { once: true }
+      );
+    }
     activeAudioEl = audio;
     activeLiveSrc = src;
 
@@ -309,12 +328,13 @@ export function startLiveMusicPreview(trackId: string, customAudioUrl?: string):
 
 /**
  * Decodes the real recorded CC0 MP3 (or user's uploaded phone audio!) via WebAudio decodeAudioData
- * with smooth fade-in/fade-out and connects it directly into MediaStreamAudioDestinationNode for 9:16 video export!
+ * with smooth fade-in/fade-out and optional start offset (e.g. chorus hook) into MediaStreamAudioDestinationNode.
  */
 export async function createRichMusicExportTrack(
   trackId: string | undefined,
   durationSec: number,
-  customAudioUrl?: string
+  customAudioUrl?: string,
+  startOffsetSec = 0
 ): Promise<{ track: MediaStreamTrack | null; stop: () => void }> {
   try {
     const AudioCtx =
@@ -339,6 +359,11 @@ export async function createRichMusicExportTrack(
     srcNode.buffer = decoded;
     srcNode.loop = true;
 
+    const safeOffset =
+      startOffsetSec > 0 && decoded.duration > 2
+        ? Math.min(startOffsetSec, Math.max(0, decoded.duration - 2))
+        : 0;
+
     const gain = ctx.createGain();
     const now = ctx.currentTime;
     gain.gain.setValueAtTime(0.001, now);
@@ -348,7 +373,7 @@ export async function createRichMusicExportTrack(
 
     srcNode.connect(gain);
     gain.connect(dest);
-    srcNode.start(now);
+    srcNode.start(now, safeOffset);
     srcNode.stop(now + durationSec + 0.05);
 
     const audioTrack = dest.stream.getAudioTracks()[0] || null;

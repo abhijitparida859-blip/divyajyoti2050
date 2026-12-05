@@ -737,7 +737,7 @@ describe('All-India Official 36 States / 778 Districts & 2026 Panchang Audit', (
     ).replace(/<[^>]+>/g, ' ');
     expect(odishaCal).toContain('କୋହିନୂର ପ୍ରେସ୍ ପାଞ୍ଜି');
     expect(odishaCal).toContain('ଶ୍ରୀମନ୍ଦିର ନୀତି ଓ ଭୋଗ');
-    expect(odishaCal).toContain('ଦିବ୍ୟଜ୍ୟୋତି କାଳିଆ ପାଞ୍ଜି');
+    expect(odishaCal).toContain('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ');
     expect(odishaCal).toContain('ରାଜାଙ୍କ ଅଙ୍କ');
   });
 });

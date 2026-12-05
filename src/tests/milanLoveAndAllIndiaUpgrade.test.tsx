@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -6,6 +8,8 @@ import { calculateBirthChart, parseDateTimeWithTimezone } from '../core/jataka/k
 import { calculateAdvancedMilan, VEDIC_GOTRA_OPTIONS } from '../core/milan/milan_engine';
 import { saveUserLocation, PAN_INDIA_MAJOR_CITIES } from '../core/geo/mobileLocationService';
 import { MilanMatchView } from '../components/milan/MilanMatchView';
+import { MilanTimePicker } from '../components/milan/MilanPickers';
+import { cleanAndConvertSpokenName } from '../localization/nameTransliteration';
 import {
   MilanPrintSheet,
   MilanRegionalChakraSvg,
@@ -14,6 +18,19 @@ import {
 } from '../components/milan/MilanPrintSheet';
 import { COMMERCIAL_PLANS, MILAN_PRINT_PACKS, getPlanBySku } from '../core/commerce/plans';
 import { entitlementService } from '../core/commerce/entitlementService';
+import {
+  buildDefaultWeddingInviteSpec,
+  getRegionalWeddingMusicRecommendation,
+  MAX_FAMILY_MEMBERS_PER_SIDE,
+  WEDDING_CARD_THEMES,
+  WEDDING_CEREMONIES,
+  WEDDING_DURATION_OPTIONS,
+  WEDDING_MUSIC_GROUPS,
+  WEDDING_SACRED_EMBLEMS,
+  WEDDING_STUDIO_DESIGNS,
+  WEDDING_VIDEO_STYLES,
+} from '../core/social/weddingInviteCatalog';
+import { buildVenueMapsUrl, formatFamilyListSummary, parseWeddingDateParts } from '../core/social/weddingInviteRenderer';
 
 function installMemoryStorage() {
   const store = new Map<string, string>();
@@ -277,5 +294,221 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
     const consumed = entitlementService.consumeKundaliPanditPrint();
     expect(consumed.ok).toBe(true);
     expect(consumed.remaining).toBe(4);
+  });
+
+  it('supports 1-second HH:MM:SS precision in MilanTimePicker/MatchView and Phone Mic voice name auto-conversion into active UI script', () => {
+    // 1. Exact 1-second astronomical parsing for Milan charts
+    const d0 = parseDateTimeWithTimezone('2000-04-04', '00:15:00', 5.5);
+    const d37 = parseDateTimeWithTimezone('2000-04-04', '00:15:37', 5.5);
+    expect(d37.getTime() - d0.getTime()).toBe(37000);
+
+    // 2. Spoken multilingual name conversion into active app language
+    expect(cleanAndConvertSpokenName('mera naam Abhijit Parida hai', 'or')).toBe('ଅଭିଜିତ୍ ପରିଡ଼ା');
+    expect(cleanAndConvertSpokenName('ମୋ ନାମ ଅଭିଜିତ୍ ପରିଡ଼ା ଅଟେ', 'hi')).toBe('अभिजीत परिडा');
+    expect(cleanAndConvertSpokenName('My name is Ananya Verma', 'en')).toBe('Ananya Verma');
+
+    // 3. MilanTimePicker renders Hr : Min : Sec across all 3 languages without script mixing
+    for (const [lng, secDigit] of [
+      ['en', '>45<'],
+      ['hi', '>४५<'],
+      ['or', '>୪୫<'],
+    ] as const) {
+      localStorage.setItem('divyajyoti_lang', lng);
+      const pickerHtml = renderToStaticMarkup(
+        <I18nProvider>
+          <MilanTimePicker value="08:30:45" onChange={() => {}} />
+        </I18nProvider>
+      );
+      expect(pickerHtml).toContain('data-testid="milan-time-hour"');
+      expect(pickerHtml).toContain('data-testid="milan-time-minute"');
+      expect(pickerHtml).toContain('data-testid="milan-time-second"');
+      expect(pickerHtml).toContain(secDigit);
+    }
+
+    // 4. MilanMatchView renders Mic buttons, HH:MM:SS seconds & converts saved English names into active language script
+    localStorage.setItem(
+      'divyajyoti_milan_state_v3',
+      JSON.stringify({
+        groom: { name: 'Abhijit Parida', date: '2000-04-04', time: '00:15:37' },
+        bride: { name: 'Ananya Verma', date: '2002-07-09', time: '19:05:52' },
+        matchMode: 'arranged',
+        loveGotraFree: true,
+      })
+    );
+
+    localStorage.setItem('divyajyoti_lang', 'or');
+    const orHtml = renderToStaticMarkup(
+      <I18nProvider>
+        <MilanMatchView />
+      </I18nProvider>
+    );
+    expect(orHtml).toContain('data-testid="milan-voice-name-groom-btn"');
+    expect(orHtml).toContain('data-testid="milan-voice-name-bride-btn"');
+    expect(orHtml).toContain('data-testid="milan-time-second"');
+    expect(orHtml).toContain('value="ଅଭିଜିତ୍ ପରିଡ଼ା"');
+    expect(orHtml).toContain('value="ଅନନ୍ୟା ବର୍ମା"');
+    expect(orHtml).toContain('୦୦:୧୫:୩୭');
+    expect(orHtml).toContain('୧୯:୦୫:୫୨');
+    expect(/[\u0900-\u0963\u0966-\u097F]/.test(orHtml)).toBe(false);
+
+    localStorage.setItem('divyajyoti_lang', 'hi');
+    const hiHtml = renderToStaticMarkup(
+      <I18nProvider>
+        <MilanMatchView />
+      </I18nProvider>
+    );
+    expect(hiHtml).toContain('value="अभिजीत परिडा"');
+    expect(hiHtml).toContain('value="अनन्या वर्मा"');
+    expect(hiHtml).toContain('००:१५:३७');
+    expect(/[\u0B00-\u0B7F]/.test(hiHtml)).toBe(false);
+  });
+
+  it('provides 7 Ceremonies, 20 Studio Designs, 6 Video Styles, 6 Sacred Textures, 10+10 Family, 5s-60s Durations & 30 Offline Tracks with Zero Hardcoded Names', () => {
+    expect(WEDDING_CEREMONIES.length).toBe(7);
+    const ids = WEDDING_CEREMONIES.map((c) => c.id);
+    expect(ids).toEqual([
+      'shubha_vivaha',
+      'ring_ceremony',
+      'save_the_date',
+      'haldi_mehendi',
+      'sangeet_night',
+      'baraat_procession',
+      'reception',
+    ]);
+    for (const c of WEDDING_CEREMONIES) {
+      expect(c.label.or).not.toContain('ଶାହୀ');
+      expect(/[\u0900-\u0963\u0966-\u097F]/.test(c.label.or)).toBe(false);
+      expect(/[\u0B00-\u0B7F]/.test(c.label.hi)).toBe(false);
+    }
+
+    // 20 Modern + Heritage Designs
+    expect(WEDDING_STUDIO_DESIGNS.length).toBe(20);
+    const themeKeys = Object.keys(WEDDING_CARD_THEMES);
+    expect(themeKeys.length).toBe(20);
+    for (const d of WEDDING_STUDIO_DESIGNS) {
+      expect(d.label.or).not.toContain('ଶାହୀ');
+      expect(/[\u0900-\u0963\u0966-\u097F]/.test(d.label.or)).toBe(false);
+      expect(/[\u0B00-\u0B7F]/.test(d.label.hi)).toBe(false);
+    }
+
+    // 6 Video Opening Choreography Styles
+    expect(WEDDING_VIDEO_STYLES.length).toBe(6);
+    for (const st of WEDDING_VIDEO_STYLES) {
+      expect(/[\u0900-\u0963\u0966-\u097F]/.test(st.label.or)).toBe(false);
+      expect(/[\u0B00-\u0B7F]/.test(st.label.hi)).toBe(false);
+    }
+
+    // 7 Sacred Emblems & 6 Physical Artwork Textures on Disk
+    const publicDir = path.resolve(__dirname, '../../public');
+    expect(WEDDING_SACRED_EMBLEMS.length).toBe(7);
+    const texturedEmblems = WEDDING_SACRED_EMBLEMS.filter((e) => Boolean(e.texturePath));
+    expect(texturedEmblems.length).toBe(6);
+    for (const em of texturedEmblems) {
+      const rel = em.texturePath!.replace(/^\.\//, '');
+      expect(fs.existsSync(path.join(publicDir, rel)), `Missing emblem texture ${rel}`).toBe(true);
+    }
+
+    // User-Selectable Video Durations (5s, 10s, 15s, 20s, 30s, 1 min = 60s)
+    expect([...WEDDING_DURATION_OPTIONS]).toEqual([5, 10, 15, 20, 30, 60]);
+
+    // 10+10 Family Limit Verification
+    expect(MAX_FAMILY_MEMBERS_PER_SIDE).toBe(10);
+    const twelveMembers = Array.from({ length: 12 }, (_, idx) => ({
+      id: `m_${idx}`,
+      name: `Member ${idx + 1}`,
+      relation: 'Family',
+    }));
+    const cappedText = formatFamilyListSummary(twelveMembers);
+    expect(cappedText).toContain('Member 10 (Family)');
+    expect(cappedText).not.toContain('Member 11');
+
+    // Location-based regional music recommendation + ALL 30 real CC0 MP3 tracks on disk
+    expect(WEDDING_MUSIC_GROUPS.some((g) => g.id === 'hiphop_lofi')).toBe(true);
+    expect(WEDDING_MUSIC_GROUPS.some((g) => g.id === 'baraat_bollywood')).toBe(true);
+    for (const st of ['Odisha', 'Punjab', 'Rajasthan', 'Tamil Nadu']) {
+      const rec = getRegionalWeddingMusicRecommendation(st, 'ring_ceremony');
+      expect(rec.tracks.length).toBe(30);
+      expect(rec.tracks.some((tr) => tr.musicGroup === 'hiphop_lofi')).toBe(true);
+      expect(rec.tracks.some((tr) => tr.musicGroup === 'baraat_bollywood')).toBe(true);
+      for (const tr of rec.tracks) {
+        expect(tr.audioPath.startsWith('./audio/studio/')).toBe(true);
+        const rel = tr.audioPath.replace(/^\.\//, '');
+        expect(fs.existsSync(path.join(publicDir, rel)), `Missing audio asset ${rel}`).toBe(true);
+      }
+    }
+
+    // Zero Hardcoded Dummy People — Auto-populated spec from astronomy & clean empty family slots
+    const groomChart = calculateBirthChart(
+      'Rohan Das',
+      parseDateTimeWithTimezone('1997-04-18', '08:30', 5.5),
+      20.2961,
+      85.8245,
+      'Bhubaneswar',
+      'male',
+      5.5
+    );
+    const brideChart = calculateBirthChart(
+      'Pooja Nayak',
+      parseDateTimeWithTimezone('1999-11-06', '14:15', 5.5),
+      19.8135,
+      85.8312,
+      'Puri',
+      'female',
+      5.5
+    );
+    const adv = calculateAdvancedMilan(groomChart, brideChart, { isOdishaRegion: true });
+    const spec = buildDefaultWeddingInviteSpec({
+      result: adv,
+      language: 'en',
+      groomCity: 'Bhubaneswar, Odisha',
+      brideCity: 'Puri, Odisha',
+      stateEn: 'Odisha',
+    });
+    expect(spec.hashtag).toBe('#RohanWedsPooja');
+    expect(spec.totalGunaScore).toBe(adv.totalScore);
+    expect(spec.groomParents).toBe('');
+    expect(spec.brideParents).toBe('');
+    expect(spec.rsvpPhone).toBe('');
+    expect(spec.complimentsFrom).toBe('');
+    expect(spec.awaitingPresenceBy).toBe('');
+    expect(spec.groomFamilyMembers).toEqual([]);
+    expect(spec.brideFamilyMembers).toEqual([]);
+    expect(spec.durationSec).toBe(15);
+    expect(spec.programmes.some((p) => p.id === 'ring_ceremony')).toBe(true);
+    expect(spec.programmes.some((p) => p.id === 'vivaha')).toBe(true);
+    expect(buildVenueMapsUrl('Rabindra Palace', 'Jagatsinghpur')).toContain('maps.google.com');
+    expect(parseWeddingDateParts('2026-02-08', 'hi').dayStr).toBe('८');
+
+    // Commercial plans integrity + Wedding VIP entitlement flow
+    expect(COMMERCIAL_PLANS.length).toBe(10);
+    const pack29 = getPlanBySku('wedding_cards_pack_29');
+    const vip99 = getPlanBySku('wedding_vip_suite_99');
+    expect(pack29?.priceInr).toBe(29);
+    expect(vip99?.priceInr).toBe(99);
+    expect(MILAN_PRINT_PACKS.some((p) => p.sku === 'wedding_vip_suite_99')).toBe(true);
+
+    const pairKey = 'rohan_das|1997-04-18|pooja_nayak|1999-11-06';
+    expect(entitlementService.getWeddingInviteAccess('card', pairKey).allowed).toBe(false);
+    expect(entitlementService.getWeddingInviteAccess('video', pairKey).allowed).toBe(false);
+
+    entitlementService.applyVerifiedPlan('wedding_cards_pack_29', 'ORD-WED-29', 'sandbox_preview', pairKey);
+    expect(entitlementService.getWeddingInviteAccess('card', pairKey).allowed).toBe(true);
+    expect(entitlementService.getWeddingInviteAccess('video', pairKey).allowed).toBe(false);
+
+    entitlementService.applyVerifiedPlan('wedding_vip_suite_99', 'ORD-WED-99', 'sandbox_preview', pairKey);
+    expect(entitlementService.getWeddingInviteAccess('video', pairKey).allowed).toBe(true);
+    expect(entitlementService.getWeddingInviteAccess('video', pairKey).via).toBe('vip_suite');
+
+    // MilanMatchView renders new Studio launchpad CTA cleanly in all 3 languages
+    for (const lng of ['en', 'hi', 'or'] as const) {
+      localStorage.setItem('divyajyoti_lang', lng);
+      const html = renderToStaticMarkup(
+        <I18nProvider>
+          <MilanMatchView />
+        </I18nProvider>
+      );
+      expect(html).toContain('data-testid="open-wedding-invite-studio-btn"');
+      expect(html).toContain('data-testid="milan-wedding-studio-launchpad"');
+    }
   });
 });

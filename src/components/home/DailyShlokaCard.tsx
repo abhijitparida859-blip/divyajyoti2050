@@ -7,20 +7,31 @@
 import React, { useMemo } from 'react';
 import { BookOpen, Share2, Sparkles } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
-import { formatGitaReference, getDailyGitaShloka } from '../../core/panjika/daily_gita_shlokas';
+import { formatGitaReference, getSecondaryDailyGitaShloka } from '../../core/panjika/daily_gita_shlokas';
+import { getIstCivilDateParts } from '../../core/astronomy/istTime';
 
 interface Props {
   language: 'or' | 'hi' | 'en';
   selectedDate?: string;
+  isViewingToday?: boolean;
   onSharePoster?: () => void;
 }
 
-export const DailyShlokaCard: React.FC<Props> = React.memo(({ language, selectedDate, onSharePoster }) => {
+export const DailyShlokaCard: React.FC<Props> = React.memo(({ language, selectedDate, isViewingToday, onSharePoster }) => {
   const { formatNumber } = useI18n();
   const L = (or: string, hi: string, en: string) =>
     language === 'or' ? or : language === 'hi' ? hi : en;
 
-  const shloka = useMemo(() => getDailyGitaShloka(selectedDate), [selectedDate]);
+  const resolvedViewingToday = useMemo(() => {
+    if (typeof isViewingToday === 'boolean') return isViewingToday;
+    if (!selectedDate) return true;
+    const ist = getIstCivilDateParts(new Date());
+    const todayIso = `${ist.year}-${String(ist.month + 1).padStart(2, '0')}-${String(ist.day).padStart(2, '0')}`;
+    return selectedDate === todayIso;
+  }, [isViewingToday, selectedDate]);
+
+  // Distinct Swadhyaya verse (half-cycle offset) so this lower card never repeats the Hero verse verbatim!
+  const shloka = useMemo(() => getSecondaryDailyGitaShloka(selectedDate), [selectedDate]);
 
   const sanskritVerse =
     language === 'or' ? shloka.saOr : language === 'hi' ? shloka.saHi : shloka.saEn;
@@ -56,7 +67,9 @@ export const DailyShlokaCard: React.FC<Props> = React.memo(({ language, selected
             <BookOpen className="h-3.5 w-3.5 text-amber-300" />
           </div>
           <h3 className="text-xs font-black uppercase tracking-[0.2em] text-amber-200">
-            {L('ଆଜିର ସମ୍ପୂର୍ଣ୍ଣ ଗୀତା ଶ୍ଳୋକ', 'आज का पूर्ण गीता श्लोक', 'Daily Complete Gita Shloka')}
+            {resolvedViewingToday
+              ? L('ଆଜିର ଗୀତା ସ୍ୱାଧ୍ୟାୟ ଓ ଚିନ୍ତନ', 'आज का गीता स्वाध्याय व चिंतन', 'Daily Gita Swadhyaya & Reflection')
+              : L('ଦିବ୍ୟ ଗୀତା ସ୍ୱାଧ୍ୟାୟ ଓ ଚିନ୍ତନ', 'दिव्य गीता स्वाध्याय व चिंतन', 'Sacred Gita Swadhyaya & Reflection')}
           </h3>
         </div>
 
@@ -92,7 +105,7 @@ export const DailyShlokaCard: React.FC<Props> = React.memo(({ language, selected
             className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1 text-[10.5px] font-black text-emerald-200 cursor-pointer transition-colors"
           >
             <Share2 className="h-3 w-3" />
-            <span>{L('WhatsApp ଶ୍ଳୋକ ଓ ପଞ୍ଚାଙ୍ଗ ଶେୟାର', 'WhatsApp श्लोक व पंचांग शेयर', 'Share Gita & Panchang Poster')}</span>
+            <span>{L('ଶ୍ଳୋକ ଓ ପଞ୍ଚାଙ୍ଗ ପୋଷ୍ଟର ଶେୟାର', 'श्लोक व पंचांग पोस्टर शेयर', 'Share Gita & Panchang Poster')}</span>
           </button>
         )}
       </div>

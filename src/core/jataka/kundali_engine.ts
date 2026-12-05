@@ -645,7 +645,7 @@ export function calculateBirthChart(
   }
   const allYogas = Array.from(combinedYogasMap.values());
 
-  // 7. Authentic Vedic & Regional Remedies (State-accurate: prevents Chhattisgarh/AP/WB/JH false Odisha positives)
+  // 7. Authentic Vedic & Regional Remedies (State-accurate: prevents Chhattisgarh/AP/WB/JH/NRI false Odisha positives)
   const inferredBirthState = inferStateFromLocation({
     nameEn: birthPlace,
     lat: latitude,
@@ -656,10 +656,19 @@ export function calculateBirthChart(
       birthPlace
     );
   const explicitNonOdisha =
-    /chhattisgarh|raipur|bilaspur|andhra|srikakulam|vizianagaram|visakhapatnam|west bengal|kolkata|kharagpur|midnapore|digha|jharkhand|ranchi|jamshedpur|chaibasa|rajasthan|jaipur|delhi|mumbai|maharashtra|pune|chennai|tamil nadu|karnataka|bengaluru|telangana|hyderabad|uttar pradesh|varanasi|lucknow|bihar|patna|gujarat|ahmedabad|kerala|kochi|madhya pradesh|bhopal|indore|punjab|haryana|assam|guwahati/i.test(
+    /chhattisgarh|raipur|bilaspur|andhra|srikakulam|vizianagaram|visakhapatnam|west bengal|kolkata|kharagpur|midnapore|digha|jharkhand|ranchi|jamshedpur|chaibasa|rajasthan|jaipur|delhi|mumbai|maharashtra|pune|chennai|tamil nadu|karnataka|bengaluru|telangana|hyderabad|uttar pradesh|varanasi|lucknow|bihar|patna|gujarat|ahmedabad|kerala|kochi|madhya pradesh|bhopal|indore|punjab|haryana|assam|guwahati|himachal|uttarakhand|goa|sikkim|tripura|manipur|nagaland|mizoram|meghalaya|arunachal|jammu|kashmir|ladakh|chandigarh|puducherry|london|new york|dubai|singapore|toronto|sydney|kathmandu|nepal|usa|uk|uae|australia|canada/i.test(
       birthPlace
     );
-  const isOdishaRegion = explicitNonOdisha ? false : (explicitOdisha || inferredBirthState === 'Odisha');
+  const inOdishaGeoBox =
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= 17.75 &&
+    latitude <= 22.6 &&
+    longitude >= 81.35 &&
+    longitude <= 87.55;
+  const isOdishaRegion = explicitNonOdisha
+    ? false
+    : explicitOdisha || (inferredBirthState === 'Odisha' && inOdishaGeoBox);
   const remedies = calculateVedicRemedies(
     asc.signIndex,
     typedPlanets,

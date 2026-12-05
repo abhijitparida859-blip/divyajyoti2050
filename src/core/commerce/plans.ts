@@ -17,6 +17,8 @@ export type PlanSku =
   | 'kundali_short_pdf_29'
   | 'kundali_pandit_print_5'
   | 'milan_love_cert_29'
+  | 'wedding_cards_pack_29'
+  | 'wedding_vip_suite_99'
   | 'muhurta_cert_19'
   | 'japa_cert_19'
   | 'japa_sadhana_29'
@@ -404,7 +406,7 @@ export const CALENDAR_VALUE_PACKS: CommercialPlan[] = [
     priceUsd: 0.99,
     badge: { or: 'ମାତ୍ର ₹୫ • ୧୦ଟି ଭିଡିଓ', hi: 'मात्र ₹५ • १० शाही वीडियो', en: '₹5 SACHET • 10 VIDEOS' },
     title: {
-      or: '୧୦ଟି ଶାହୀ 9:16 ଭିଡିଓ ନିମନ୍ତ୍ରଣ ପ୍ୟାକ୍ (₹୫)',
+      or: '୧୦ଟି 9:16 ଭିଡିଓ ନିମନ୍ତ୍ରଣ ପ୍ୟାକ୍ (₹୫)',
       hi: '१० शाही 9:16 वीडियो निमंत्रण पैक (₹५)',
       en: '10 Royal 9:16 Animated Video Pack (₹5)',
     },
@@ -429,7 +431,7 @@ export const CALENDAR_VALUE_PACKS: CommercialPlan[] = [
     highlight: true,
     badge: { or: 'VIP • ୧ ବର୍ଷ ଅସୀମିତ ଭିଡିଓ', hi: 'VIP • १ वर्ष असीमित वीडियो', en: 'VIP • 1-YEAR UNLIMITED VIDEO' },
     title: {
-      or: '୧-ବର୍ଷ ଅସୀମିତ ଶାହୀ 9:16 ଭିଡିଓ ପାସ୍ (₹୫୦୧)',
+      or: '୧-ବର୍ଷ ଅସୀମିତ 9:16 ଭିଡିଓ ପାସ୍ (₹୫୦୧)',
       hi: '१-वर्ष असीमित शाही 9:16 वीडियो पास (₹५०१)',
       en: '1-Year Unlimited Royal 9:16 Video Pass (₹501)',
     },
@@ -542,6 +544,55 @@ export const MILAN_PRINT_PACKS: CommercialPlan[] = [
     features: [
       { or: 'ମାତା-ପିତା ଓ ପରିବାରଙ୍କୁ ଦେଖାଇବା ପାଇଁ ସକାରାତ୍ମକ ଶାସ୍ତ୍ରୀୟ ରିପୋର୍ଟ', hi: 'माता-पिता व परिवार को दिखाने हेतु सकारात्मक शास्त्रीय रिपोर्ट', en: 'Positive Shastra-backed dossier designed to reassure parents & elders' },
       { or: '୪ଟି ରାଜକୀୟ ରଙ୍ଗ ଥିମ୍ • WhatsApp ଓ A4 ପ୍ରିଣ୍ଟ ଯୋଗ୍ୟ', hi: '४ शाही रंग थीम • WhatsApp शेयर व A4 प्रिंट योग्य', en: '4 Royal Color Themes • High-DPI WhatsApp & A4 Print Ready' },
+    ],
+  },
+  {
+    sku: 'wedding_cards_pack_29',
+    playProductId: 'dj_wedding_cards_pack_29',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 29,
+    priceUsd: 1.49,
+    badge: { or: 'ବିବାହ-ନିର୍ବନ୍ଧ କାର୍ଡ ବୁକ୍‌ଲେଟ୍', hi: 'सगाई-विवाह ऑल कार्ड्स व PDF', en: 'ALL 7 CEREMONIES CARDS + PDF' },
+    title: {
+      or: 'ଶୁଭ ବିବାହ ଓ ନିର୍ବନ୍ଧ ୭-ଉତ୍ସବ HD କାର୍ଡ + ୩-ପୃଷ୍ଠା ପତ୍ରିକା PDF',
+      hi: 'शुभ विवाह व सगाई ७-उत्सव HD कार्ड्स + ३-पृष्ठ पत्रिका PDF',
+      en: '7-Ceremony Royal Wedding Cards + 3-Panel Booklet PDF',
+    },
+    subtitle: {
+      or: 'ନିର୍ବନ୍ଧ, ହଳଦୀ, ସଙ୍ଗୀତ, ବରଯାତ୍ରୀ, ବିବାହ ଓ ରିସେପ୍ସନ୍ ୩-ପ୍ୟାନେଲ୍ HD କାର୍ଡ + ମ୍ୟାପ୍ QR (ଆଜୀବନ)',
+      hi: 'सगाई, हल्दी, संगीत, बारात, विवाह व रिसेप्शन ३-पैनल HD कार्ड व गूगल मैप QR (आजीवन)',
+      en: 'Front Cover, Formal Patrika, Programme Karyasuchi + Maps QR across all 7 Ceremonies',
+    },
+    features: [
+      { or: '୫ଟି ପାରମ୍ପରିକ ରାଜକୀୟ କାର୍ଡ ଥିମ୍ + ୭ଟି ଉତ୍ସବ (ରିଙ୍ଗ୍ ସେରେମନି ରୁ ରିସେପ୍ସନ୍)', hi: '५ शाही कार्ड थीम + सभी ७ उत्सव (सगाई से रिसेप्शन तक)', en: 'All 5 Physical-Card Heritage Themes across Ring Ceremony to Reception' },
+      { or: 'ବିନା ୱାଟରମାର୍କ HD PNG ସେୟାର୍ + ୩-ପୃଷ୍ଠା ପ୍ରିଣ୍ଟ ଯୋଗ୍ୟ A4 ବୁକ୍‌ଲେଟ୍ PDF', hi: 'बिना वॉटरमार्क HD PNG व ३-पृष्ठ प्रिंट योग्य बुकलेट PDF', en: 'Watermark-Free 1080×1350 HD PNGs + 3-Page Printable Booklet PDF' },
+    ],
+  },
+  {
+    sku: 'wedding_vip_suite_99',
+    playProductId: 'dj_wedding_vip_suite_99',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: 180,
+    highlight: true,
+    priceInr: 99,
+    priceUsd: 4.99,
+    badge: { or: 'VIP 9:16 3D ଭିଡିଓ + କାର୍ଡ ପ୍ୟାକ୍', hi: 'VIP 9:16 3D वीडियो + ऑल कार्ड्स', en: 'BEST VALUE • 3D VIDEO + CARDS' },
+    title: {
+      or: 'ରୟାଲ୍ ବିବାହ 9:16 3D ଭିଡିଓ + ସମ୍ପୂର୍ଣ୍ଣ କାର୍ଡ VIP ପ୍ୟାକ୍ (୧୮୦ ଦିନ)',
+      hi: 'शाही विवाह 9:16 3D डोर वीडियो + ऑल कार्ड्स VIP सूट (१८० दिन)',
+      en: 'Royal Wedding 9:16 3D Doors Video + All Cards VIP Suite (180 Days)',
+    },
+    subtitle: {
+      or: 'ଅସୀମିତ 9:16 3D ଦ୍ୱାର ଖୋଲା ଭିଡିଓ (୭ ଉତ୍ସବ) + ନିଜ ଫୋନ୍ ଗୀତ ଟ୍ରିମର୍ + ସମସ୍ତ HD କାର୍ଡ + ବୁକ୍‌ଲେଟ୍ PDF',
+      hi: 'असीमित 9:16 3D पैलेस वीडियो (७ उत्सव) + निज फ़ोन गाना ट्रिमर + सभी HD कार्ड व PDF',
+      en: 'Unlimited 9:16 3D Palace-Doors Videos + Custom Song Chorus Trimmer + All Cards & PDF',
+    },
+    features: [
+      { or: '୭ଟି ଉତ୍ସବ ପାଇଁ 9:16 MP4/WebM 3D ଭିଡିଓ (ନିଜ ଗୀତ କିମ୍ବା କପିରାଇଟ୍-ମୁକ୍ତ ବଲିଉଡ୍ ବାଦ୍ୟ)', hi: '७ उत्सवों हेतु 9:16 MP4/WebM 3D वीडियो (निज गाना या बिना-कॉपीराइट बॉलीवुड धुन)', en: '4-Act 9:16 Videos with Regional/Bollywood Instrumentals or Phone Song' },
+      { or: 'ଭେନ୍ୟୁ ଗୁଗୁଲ୍ ମ୍ୟାପ୍ QR + ପିତାମାତା-ପରିବାର ନିମନ୍ତ୍ରଣ + କପିରାଇଟ୍-ମୁକ୍ତ ସେୟାର୍', hi: 'वेन्यू गूगल मैप QR + सपरिवार निमंत्रण + बिना वॉटरमार्क WhatsApp शेयर', en: 'Scannable Venue Google Maps QR + Family Compliments + Direct WhatsApp Share' },
     ],
   },
 ];
@@ -712,9 +763,9 @@ export const PALM_PRINT_PACKS: CommercialPlan[] = [
       en: 'Royal A4 Samudrika Hasta-Rekha Patrika PDF',
     },
     subtitle: {
-      or: 'ସ୍କାନ୍ ଫଟୋ ଓ AI ରେଖା ଓଭରଲେ, ୭ ରେଖା, ୯ ପର୍ବତ, ରାଜଯୋଗ ଓ କ୍ଲିନ୍ QR ପ୍ରିଣ୍ଟ',
-      hi: 'स्कैन फोटो व AI रेखा ओवरले, ७ रेखा, ९ पर्वत, राजयोग व क्लीन QR प्रिंट',
-      en: 'Clean A4 Dossier with Scanned AI Palm Overlay, 7 Lines, 9 Mounts & QR Seal',
+      or: 'ସ୍କାନ୍ ଫଟୋ ଓ ପିକ୍ସେଲ୍ ରେଖା ଓଭରଲେ, ୭ ରେଖା, ୯ ପର୍ବତ, ରାଜଯୋଗ ଓ କ୍ଲିନ୍ QR ପ୍ରିଣ୍ଟ',
+      hi: 'स्कैन फोटो व पिक्सेल रेखा ओवरले, ७ रेखा, ९ पर्वत, राजयोग व क्लीन QR प्रिंट',
+      en: 'Clean A4 Dossier with Pixel Crease Overlay, 7 Lines, 9 Mounts & QR Seal',
     },
     features: [
       { or: '୪ଟି ରାଜକୀୟ ରଙ୍ଗ ଥିମ୍ • WhatsApp ସେୟାର୍ ଓ A4 ପ୍ରିଣ୍ଟ ଯୋଗ୍ୟ', hi: '४ शाही रंग थीम • WhatsApp शेयर व A4 प्रिंट योग्य', en: '4 Royal Themes • WhatsApp & Crisp A4 Print Ready' },

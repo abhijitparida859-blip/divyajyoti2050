@@ -362,7 +362,7 @@ describe('Phase 7: Complete All-36-States × 3-Languages End-to-End Verification
         const calVisible = calRaw.replace(/<[^>]+>/g, ' ');
 
         if (isOdisha) {
-          if (lang === 'en') expect(headerVisible).toContain('DivyaJyoti Kalia Panjika');
+          if (lang === 'en') expect(headerVisible).toContain('DivyaJyoti Vedic Panchang');
           if (lang === 'or') expect(calVisible).toContain('କୋହିନୂର ପ୍ରେସ୍ ପାଞ୍ଜି');
         } else {
           for (const bad of ['Kalia Panjika', 'କାଳିଆ ପାଞ୍ଜି', 'कालिया पंचांग']) {

@@ -35,17 +35,18 @@ export function calculateSunTimes(
   const civil = isDateCarrier(date)
     ? getCivilDateParts(date)
     : getCivilDatePartsIn(date, timezoneOffsetMinutes);
-  // Midnight of the requested civil date expressed in the Panjika timezone.
-  // Using this (instead of `date.getTime()`) keeps the day-of-year stable for
-  // date-only carriers such as `new Date(2026, 5, 15)` on every host.
-  const civilMidnightMs = Date.UTC(civil.year, civil.month, civil.day) - timezoneOffsetMinutes * 60000;
-  const startOfYear = new Date(Date.UTC(civil.year, 0, 1));
-  const dayOfYear = Math.floor((civilMidnightMs - startOfYear.getTime()) / 86400000) + 1;
+  // Exact 1-based day-of-year (1 on Jan 1 ... 365/366 on Dec 31) in civil calendar,
+  // avoiding negative timezone shift against UTC start-of-year.
+  const isLeapYear = (civil.year % 4 === 0 && civil.year % 100 !== 0) || civil.year % 400 === 0;
+  const daysInYear = isLeapYear ? 366 : 365;
+  const civilUtcMs = Date.UTC(civil.year, civil.month, civil.day);
+  const startOfYearMs = Date.UTC(civil.year, 0, 1);
+  const dayOfYear = Math.floor((civilUtcMs - startOfYearMs) / 86400000) + 1;
 
-  // Fractional year in radians (clock hour of the evaluation moment in the
-  // Panjika timezone; a date-only carrier is evaluated at midnight)
-  const clockMinutes = isDateCarrier(date) ? 0 : getClockMinutesIn(date, timezoneOffsetMinutes);
-  const gamma = (2 * Math.PI / 365) * (dayOfYear - 1 + (clockMinutes / 60 - 12) / 24);
+  // Fractional year in radians (NOAA convention: clock hour in civil timezone;
+  // date-only carriers evaluate near local noon so sunrise/sunset stay balanced)
+  const clockMinutes = isDateCarrier(date) ? 720 : getClockMinutesIn(date, timezoneOffsetMinutes);
+  const gamma = (2 * Math.PI / daysInYear) * (dayOfYear - 1 + (clockMinutes / 60 - 12) / 24);
 
   // Equation of time in minutes
   const eqtime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)

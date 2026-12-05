@@ -139,9 +139,9 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 144Hz High-Refresh App-Wide Smoothness & GPU Layer Isolation */
+/* 144Hz High-Refresh App-Wide Smoothness (style-only so viewport position:sticky works cleanly) */
 main {
-  contain: layout style;
+  contain: style;
 }
 
 .dj-section-cv {
@@ -149,18 +149,17 @@ main {
   contain-intrinsic-size: auto 560px;
 }
 
-/* Anti-Screenshot / Anti-Save Protected Preview Surface */
+/* Anti-Screenshot / Anti-Save Preview Surface (paused until final release so screenshots work freely) */
 .dj-no-capture {
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+  user-select: auto;
+  -webkit-user-select: auto;
+  -webkit-touch-callout: default;
 }
 
 .dj-no-capture img,
 .dj-no-capture canvas,
 .dj-no-capture svg {
-  -webkit-user-drag: none;
-  user-drag: none;
+  -webkit-user-drag: auto;
 }
 
 @media (max-width: 1024px) {
@@ -1047,8 +1046,8 @@ button, a, select, [role="button"] { -webkit-tap-highlight-color: transparent; t
 /* Modal scroll: stop iOS rubber-band glitching through the backdrop */
 .odia-print-inner-scroll { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 @media screen and (max-width: 860px) {
-  .kundali-scroll-viewport .kundali-report-sheet { zoom: 0.44; }
-  .kundali-scroll-viewport .kundali-report-sheet.kundali-orient-landscape-root { zoom: 0.31; }
+  .kundali-scroll-viewport .kundali-report-sheet:not(.kundali-manual-zoom) { zoom: 0.44; }
+  .kundali-scroll-viewport .kundali-report-sheet.kundali-orient-landscape-root:not(.kundali-manual-zoom) { zoom: 0.31; }
 }
 
 /* Authentic Odia Wall Calendar Print Layout - Responsive Horizontal & Vertical 1-Page Guarantee */

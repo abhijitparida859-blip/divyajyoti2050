@@ -1,7 +1,7 @@
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import { OdiaCalendarView } from '../components/calendar/OdiaCalendarView';
@@ -9,10 +9,12 @@ import { PanjikaView } from '../components/panjika/PanjikaView';
 import { VedicTithiToolsSuite } from '../components/calendar/VedicTithiToolsSuite';
 import { entitlementService } from '../core/commerce/entitlementService';
 import {
+  CelestialTithiOrbStage3D,
   ChoghadiyaDial3D,
   BhachakraLagnaRing3D,
   NavagrahaMandala3D,
 } from '../components/calendar/CelestialPanchangaStage3D';
+import { calculatePanjika } from '../core/panjika/panjika_engine';
 import {
   SRIMANDIR_DAILY_NITI,
   CHHAPANA_BHOGA_LIST,
@@ -33,6 +35,9 @@ import {
   saveUserLocation,
   getRepresentativeLocationForState,
 } from '../core/geo/mobileLocationService';
+import { OFFICIAL_INDIA_DISTRICTS_BY_STATE } from '../core/geo/indiaOfficialDistricts';
+import { STATE_SACRED_SHRINES, getStateSacredShrine } from '../core/panjika/stateSacredShrines';
+import { SacredHeroEmblem3D } from '../components/home/SacredHeroEmblem3D';
 
 const ODIA_SCRIPT_REGEX = /[\u0B00-\u0B7F]/;
 
@@ -155,6 +160,10 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     const mobileSummaryIdx = html.indexOf('data-testid="mobile-quick-day-summary"');
     expect(gridIdx).toBeGreaterThan(-1);
     expect(mobileSummaryIdx).toBeGreaterThan(gridIdx);
+    // Phone cells show date-only cleanly (<768px md:hidden) while PC cells render full Tithi/Festival pills (hidden md:flex)
+    expect(html).toContain('data-testid="mobile-cell-date-only-1"');
+    expect(html).toContain('md:hidden flex flex-col items-center justify-center');
+    expect(html).toContain('hidden md:flex flex-col justify-between');
 
     // Print A4 Wall Calendar (₹20 / ₹99) + Janmatithi & Puja Kit shortcuts visible
     expect(html).toContain('data-testid="calendar-print-tools-strip"');
@@ -419,9 +428,13 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(unlockedSheetHtml).toContain('data-testid="family-sheet-share-pdf-btn"');
   });
 
-  it('11. Android APK setup enforces OS-level FLAG_SECURE anti-screenshot, hardware acceleration & native video share + 144Hz CSS rules exist', () => {
+  it('11. Screenshot lock is temporarily paused for review while retaining Android bridge, hardware acceleration, native video share & 144Hz CSS rules', async () => {
+    const { ANTI_SCREENSHOT_LOCK_ENABLED } = await import('../core/security/screenCaptureGuard');
+    expect(ANTI_SCREENSHOT_LOCK_ENABLED).toBe(false);
+
     const androidSetupSrc = fs.readFileSync(path.resolve(__dirname, '../../setup_android.cjs'), 'utf8');
-    expect(androidSetupSrc).toContain('WindowManager.LayoutParams.FLAG_SECURE');
+    expect(androidSetupSrc).toContain('isSecureScreenActive = false');
+    expect(androidSetupSrc).toContain('clearFlags(WindowManager.LayoutParams.FLAG_SECURE)');
     expect(androidSetupSrc).toContain('AndroidSecurityBridge');
     expect(androidSetupSrc).toContain('View.LAYER_TYPE_HARDWARE');
     expect(androidSetupSrc).toContain('saveVideoToGallery');
@@ -657,5 +670,464 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(hiPujaUnlockedHtml).toContain('data-testid="puja-kit-download-pdf-btn"');
     expect(hiPujaUnlockedHtml).toContain('data-testid="puja-kit-share-btn"');
     expect(ODIA_SCRIPT_REGEX.test(hiPujaUnlockedHtml)).toBe(false);
+  });
+
+  it('15. Syncs live post-Sunrise Tithi transitions (Chaturthi -> Panchami on Nov 28, 2026) & authentic Masa span across Page 2 without script leakage', () => {
+    const puriLat = 19.8135;
+    const puriLon = 85.8312;
+    const udayaDay = calculateOdiaCalendarDay(new Date(2026, 10, 28), puriLat, puriLon, 'khadiratna', 'Odisha');
+    const livePanchamiInstant = new Date('2026-11-28T07:35:00+05:30');
+    const livePanjika = calculatePanjika(livePanchamiInstant, puriLat, puriLon);
+
+    expect(udayaDay.panjika.tithi.number).toBe(19); // Sunrise Udaya Krishna Chaturthi (15 + 4)
+    expect(livePanjika.tithi.number).toBe(20); // Live Krishna Panchami (15 + 5) after 06:55 AM transition
+
+    const tMock = (key: string) => {
+      if (key === 'Krishna Chaturthi' || key === 'krishna_chaturthi') return 'କୃଷ୍ଣ ପକ୍ଷ ଚତୁର୍ଥୀ';
+      if (key === 'Krishna Panchami' || key === 'krishna_panchami') return 'କୃଷ୍ଣ ପକ୍ଷ ପଞ୍ଚମୀ';
+      return key;
+    };
+
+    const orOrbHtml = renderToStaticMarkup(
+      <CelestialTithiOrbStage3D
+        dayInfo={udayaDay}
+        livePanjika={livePanjika}
+        isToday={true}
+        language="or"
+        formatNumber={(n) => String(n)}
+        tTithiFromKey={tMock}
+      />
+    );
+    expect(orOrbHtml).toContain('କୃଷ୍ଣ ପକ୍ଷ ପଞ୍ଚମୀ');
+    expect(orOrbHtml).toContain('ଉଦୟ ତିଥି (ସୂର୍ଯ୍ୟୋଦୟ): କୃଷ୍ଣ ପକ୍ଷ ଚତୁର୍ଥୀ');
+
+    const hiOrbHtml = renderToStaticMarkup(
+      <CelestialTithiOrbStage3D
+        dayInfo={udayaDay}
+        livePanjika={livePanjika}
+        isToday={true}
+        language="hi"
+        formatNumber={(n) => String(n)}
+        tTithiFromKey={(k) =>
+          k === 'Krishna Chaturthi' || k === 'krishna_chaturthi' ? 'कृष्ण पक्ष चतुर्थी' : 'कृष्ण पक्ष पञ्चमी'
+        }
+      />
+    );
+    expect(hiOrbHtml).toContain('कृष्ण पक्ष पञ्चमी');
+    expect(hiOrbHtml).toContain('उदय तिथि (सूर्योदय): कृष्ण पक्ष चतुर्थी');
+    expect(ODIA_SCRIPT_REGEX.test(hiOrbHtml)).toBe(false);
+
+    const enOrbHtml = renderToStaticMarkup(
+      <CelestialTithiOrbStage3D
+        dayInfo={udayaDay}
+        livePanjika={livePanjika}
+        isToday={true}
+        language="en"
+        formatNumber={(n) => String(n)}
+        tTithiFromKey={(k) =>
+          k === 'Krishna Chaturthi' || k === 'krishna_chaturthi' ? 'Krishna Paksha Chaturthi' : 'Krishna Paksha Panchami'
+        }
+      />
+    );
+    expect(enOrbHtml).toContain('Krishna Paksha Panchami');
+    expect(enOrbHtml).toContain('Sunrise Udaya Tithi: Krishna Paksha Chaturthi');
+    expect(ODIA_SCRIPT_REGEX.test(enOrbHtml)).toBe(false);
+
+    // Verify full OdiaCalendarView at Nov 28, 2026 07:35 AM IST renders Kartika - Margashira span + active Margashira Masa + Panchami
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(livePanchamiInstant);
+      saveUserLocation(getRepresentativeLocationForState('Odisha'));
+      saveSelectedPanjikaEdition('khadiratna');
+
+      localStorage.setItem('divyajyoti_lang', 'or');
+      const orCalHtml = renderToStaticMarkup(
+        <I18nProvider>
+          <OdiaCalendarView />
+        </I18nProvider>
+      );
+      expect(orCalHtml).toContain('କାର୍ତ୍ତିକ – ମାର୍ଗଶୀର');
+      expect(orCalHtml).toContain('ମାର୍ଗଶୀର ମାସ');
+      expect(orCalHtml).toContain('କୃଷ୍ଣ ପକ୍ଷ ପଞ୍ଚମୀ');
+
+      localStorage.setItem('divyajyoti_lang', 'en');
+      const enCalHtml = renderToStaticMarkup(
+        <I18nProvider>
+          <OdiaCalendarView />
+        </I18nProvider>
+      );
+      expect(enCalHtml).toContain('Kartika – Margasira');
+      expect(enCalHtml).toContain('Margasira');
+      expect(ODIA_SCRIPT_REGEX.test(enCalHtml)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('16. Removes hardcoded 07:30 PM default time & renders real Tithi + Nakshatra on non-invitation 9:16 Videos', async () => {
+    const { renderRoyalVideoFrame } = await import('../core/social/royalWishVideoEngine');
+    const studioSrc = fs.readFileSync(
+      path.resolve(__dirname, '../components/calendar/VedicTithiToolsSuite.tsx'),
+      'utf8'
+    );
+    expect(studioSrc).not.toContain("useState<string>('07:30 PM')");
+    expect(studioSrc).toContain("useState<string>('')");
+
+    const dayInfo = calculateOdiaCalendarDay(new Date(2026, 10, 28), 19.8135, 85.8312, 'khadiratna', 'Odisha');
+    const textsDrawn: string[] = [];
+    const mockGradient = { addColorStop: () => {} };
+    const fakeCtx = new Proxy(
+      {
+        save: () => {},
+        restore: () => {},
+        translate: () => {},
+        scale: () => {},
+        rotate: () => {},
+        beginPath: () => {},
+        closePath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        arc: () => {},
+        ellipse: () => {},
+        arcTo: () => {},
+        roundRect: () => {},
+        rect: () => {},
+        strokeRect: () => {},
+        fillRect: () => {},
+        clearRect: () => {},
+        setTransform: () => {},
+        resetTransform: () => {},
+        clip: () => {},
+        fill: () => {},
+        stroke: () => {},
+        drawImage: () => {},
+        setLineDash: () => {},
+        quadraticCurveTo: () => {},
+        bezierCurveTo: () => {},
+        createLinearGradient: () => mockGradient,
+        createRadialGradient: () => mockGradient,
+        measureText: (txt: string) => ({ width: String(txt).length * 10 }),
+        fillText: (txt: string) => {
+          textsDrawn.push(String(txt));
+        },
+        strokeText: () => {},
+      },
+      {
+        get(target, prop) {
+          if (prop in target) return (target as Record<string | symbol, unknown>)[prop];
+          return '';
+        },
+        set(target, prop, value) {
+          (target as Record<string | symbol, unknown>)[prop] = value;
+          return true;
+        },
+      }
+    ) as unknown as CanvasRenderingContext2D;
+
+    // 1. Non-venue Gita Suvichar video at Act 3 (t = 8.5s) MUST NEVER show hardcoded 07:30 PM even if stale eventTimeStr was passed
+    renderRoyalVideoFrame(
+      fakeCtx,
+      720,
+      1280,
+      8.5,
+      {
+        dayInfo,
+        cityLabel: 'ପୁରୀ',
+        stateLabel: 'ଓଡ଼ିଶା',
+        stateEn: 'Odisha',
+        language: 'or',
+        occasion: 'gita_suvichar',
+        theme: 'palace_jharokha',
+        tithiLabel: 'କୃଷ୍ଣ ପକ୍ଷ ପଞ୍ଚମୀ',
+        nakshatraLabel: 'ପୁନର୍ବସୁ',
+        gitaSanskrit: 'ଶ୍ରେୟାନ୍ ସ୍ୱଧର୍ମୋ ବିଗୁଣଃ',
+        gitaMeaning: 'ନିଜର ସ୍ୱଧର୍ମ ଶ୍ରେୟସ୍କର।',
+        eventTimeStr: '07:30 PM',
+        includeMusic: false,
+      },
+      { appLogo: null, recipientPhoto: null, senderPhoto: null }
+    );
+    expect(textsDrawn.some((t) => t.includes('07:30 PM'))).toBe(false);
+    expect(textsDrawn.some((t) => t.includes('⏰'))).toBe(false);
+    expect(textsDrawn.some((t) => t.includes('🌙 କୃଷ୍ଣ ପକ୍ଷ ପଞ୍ଚମୀ') && t.includes('⭐ ପୁନର୍ବସୁ'))).toBe(true);
+
+    // 2. Wedding Invitation renders ceremony time ONLY when explicitly entered by the user
+    textsDrawn.length = 0;
+    renderRoyalVideoFrame(
+      fakeCtx,
+      720,
+      1280,
+      8.5,
+      {
+        dayInfo,
+        cityLabel: 'ପୁରୀ',
+        stateLabel: 'ଓଡ଼ିଶା',
+        stateEn: 'Odisha',
+        language: 'en',
+        occasion: 'wedding_invite',
+        theme: 'blush_rose_royal',
+        tithiLabel: 'Krishna Paksha Panchami',
+        nakshatraLabel: 'Punarvasu',
+        eventTimeStr: '08:15 PM',
+        includeMusic: false,
+      },
+      { appLogo: null, recipientPhoto: null, senderPhoto: null }
+    );
+    expect(textsDrawn.some((t) => t.includes('⏰ 08:15 PM') && t.includes('🌙 Krishna Paksha Panchami'))).toBe(true);
+  });
+
+  it('17. Enforces pure authentic Odia across UI/Studio/Patrika/Plans with ZERO unnatural "ଶାହୀ" word (except Nanakshahi calendar)', () => {
+    const srcRoot = path.resolve(__dirname, '..');
+    const badMatches: string[] = [];
+    const standaloneShahi = /(?<!ନାନକ)ଶାହୀ/;
+
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir)) {
+        const full = path.join(dir, entry);
+        if (fs.statSync(full).isDirectory()) {
+          if (entry === 'tests') continue;
+          walk(full);
+        } else if (/\.(ts|tsx)$/.test(entry)) {
+          const text = fs.readFileSync(full, 'utf8');
+          if (standaloneShahi.test(text)) {
+            badMatches.push(path.relative(srcRoot, full));
+          }
+        }
+      }
+    };
+
+    walk(srcRoot);
+    expect(badMatches).toEqual([]);
+  });
+
+  it('18. Renders 20 Photo Scenic Frames + 20 Animated 9:16 Video Frames, Morning/Afternoon/Evening/Night presets & Smart Calendar Data without script leakage', async () => {
+    const {
+      DAILY_GREETING_PRESETS,
+      PHOTO_SCENIC_FRAMES,
+      VIDEO_SCENIC_FRAMES,
+      buildSmartDailyCalendarLine,
+    } = await import('../core/social/scenicFramesCatalog');
+    const { drawScenicBackdropAndFrame } = await import('../core/social/scenicCanvasPainter');
+    const { renderRoyalVideoFrame } = await import('../core/social/royalWishVideoEngine');
+
+    expect(PHOTO_SCENIC_FRAMES.length).toBe(20);
+    expect(VIDEO_SCENIC_FRAMES.length).toBe(20);
+    expect(new Set(PHOTO_SCENIC_FRAMES.map((f) => f.id)).size).toBe(20);
+    expect(new Set(VIDEO_SCENIC_FRAMES.map((f) => f.id)).size).toBe(20);
+    expect(DAILY_GREETING_PRESETS.map((p) => p.id)).toEqual(['morning', 'afternoon', 'evening', 'night']);
+
+    for (const f of [...PHOTO_SCENIC_FRAMES, ...VIDEO_SCENIC_FRAMES]) {
+      expect(ODIA_SCRIPT_REGEX.test(f.label.hi)).toBe(false);
+      expect(ODIA_SCRIPT_REGEX.test(f.label.en)).toBe(false);
+      expect(ODIA_SCRIPT_REGEX.test(f.sceneryHint.hi)).toBe(false);
+      expect(ODIA_SCRIPT_REGEX.test(f.sceneryHint.en)).toBe(false);
+      expect(/[\u0900-\u097F]/.test(f.label.or)).toBe(false);
+    }
+
+    // Smoke-render all 40 scenic frames (20 Photo + 20 Animated Video) on Canvas2D mock
+    const drawnTexts: string[] = [];
+    const mockGradient = { addColorStop: () => {} };
+    const fakeCtx = new Proxy(
+      {
+        save: () => {},
+        restore: () => {},
+        translate: () => {},
+        scale: () => {},
+        rotate: () => {},
+        beginPath: () => {},
+        closePath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        arc: () => {},
+        ellipse: () => {},
+        roundRect: () => {},
+        rect: () => {},
+        strokeRect: () => {},
+        fillRect: () => {},
+        clip: () => {},
+        fill: () => {},
+        stroke: () => {},
+        quadraticCurveTo: () => {},
+        bezierCurveTo: () => {},
+        createLinearGradient: () => mockGradient,
+        createRadialGradient: () => mockGradient,
+        measureText: (txt: string) => ({ width: String(txt).length * 9 }),
+        fillText: (txt: string) => {
+          drawnTexts.push(String(txt));
+        },
+      },
+      {
+        get(tObj, prop) {
+          if (prop in tObj) return (tObj as Record<string | symbol, unknown>)[prop];
+          return '';
+        },
+        set(tObj, prop, val) {
+          (tObj as Record<string | symbol, unknown>)[prop] = val;
+          return true;
+        },
+      }
+    ) as unknown as CanvasRenderingContext2D;
+
+    for (const fr of PHOTO_SCENIC_FRAMES) {
+      drawScenicBackdropAndFrame(fakeCtx, 1080, 1350, fr, 1.8, false);
+    }
+    for (const fr of VIDEO_SCENIC_FRAMES) {
+      drawScenicBackdropAndFrame(fakeCtx, 720, 1280, fr, 4.2, true);
+    }
+
+    const dayInfo = calculateOdiaCalendarDay(new Date(2026, 10, 28), 19.8135, 85.8312, 'khadiratna', 'Odisha');
+    for (const gId of ['morning', 'afternoon', 'evening', 'night'] as const) {
+      const orLine = buildSmartDailyCalendarLine(dayInfo, 'or', gId, 'କୃଷ୍ଣ ପକ୍ଷ ପଞ୍ଚମୀ', 'ପୁନର୍ବସୁ');
+      const hiLine = buildSmartDailyCalendarLine(dayInfo, 'hi', gId, 'कृष्ण पक्ष पञ्चमी', 'पुनर्वसु');
+      const enLine = buildSmartDailyCalendarLine(dayInfo, 'en', gId, 'Krishna Panchami', 'Punarvasu');
+      expect(orLine.length).toBeGreaterThan(8);
+      expect(ODIA_SCRIPT_REGEX.test(hiLine)).toBe(false);
+      expect(ODIA_SCRIPT_REGEX.test(enLine)).toBe(false);
+    }
+
+    // Verify Good Night 9:16 Video with scenic moonlit frame draws night greeting + calendar info
+    renderRoyalVideoFrame(
+      fakeCtx,
+      720,
+      1280,
+      4.5,
+      {
+        dayInfo,
+        cityLabel: 'ପୁରୀ',
+        stateLabel: 'ଓଡ଼ିଶା',
+        stateEn: 'Odisha',
+        language: 'or',
+        occasion: 'gita_suvichar',
+        theme: 'cosmic_gold',
+        scenicFrameId: 'video_17_moonlit_jasmine',
+        dailyGreeting: 'night',
+        tithiLabel: 'କୃଷ୍ଣ ପକ୍ଷ ପଞ୍ଚମୀ',
+        nakshatraLabel: 'ପୁନର୍ବସୁ',
+        gitaSanskrit: 'ଶ୍ରେୟାନ୍ ସ୍ୱଧର୍ମୋ ବିଗୁଣଃ',
+        includeMusic: false,
+      },
+      { appLogo: null, recipientPhoto: null, senderPhoto: null }
+    );
+    expect(drawnTexts.some((t) => t.includes('ଶୁଭ ରାତ୍ରି'))).toBe(true);
+
+    // Verify Studio renders all 20 Photo buttons in PNG mode & all 20 Video buttons in Video mode cleanly
+    localStorage.setItem('divyajyoti_lang', 'hi');
+    const hiPhotoStudio = renderToStaticMarkup(
+      <I18nProvider>
+        <VedicTithiToolsSuite
+          selectedDayInfo={dayInfo}
+          cityLabel="जयपुर"
+          stateLabel="राजस्थान"
+          stateEn="Rajasthan"
+          editionId="kashi_purnimanta"
+          lat={26.9124}
+          lon={75.7873}
+          currentYear={2026}
+          controlledTool="status"
+          initialFormat="poster_png"
+        />
+      </I18nProvider>
+    );
+    expect(hiPhotoStudio).toContain('data-testid="daily-greeting-preset-strip"');
+    expect(hiPhotoStudio).toContain('data-testid="studio-20-photo-frames-grid"');
+    expect(hiPhotoStudio.match(/data-testid="scenic-frame-photo_/g)?.length).toBe(20);
+    expect(ODIA_SCRIPT_REGEX.test(hiPhotoStudio)).toBe(false);
+
+    localStorage.setItem('divyajyoti_lang', 'or');
+    const orVideoStudio = renderToStaticMarkup(
+      <I18nProvider>
+        <VedicTithiToolsSuite
+          selectedDayInfo={dayInfo}
+          cityLabel="ପୁରୀ"
+          stateLabel="ଓଡ଼ିଶା"
+          stateEn="Odisha"
+          editionId="khadiratna"
+          lat={19.8135}
+          lon={85.8312}
+          currentYear={2026}
+          controlledTool="status"
+          initialFormat="royal_video_916"
+        />
+      </I18nProvider>
+    );
+    expect(orVideoStudio).toContain('data-testid="studio-20-video-frames-grid"');
+    expect(orVideoStudio.match(/data-testid="scenic-frame-video_/g)?.length).toBe(20);
+    expect(orVideoStudio).toContain('ସୁପ୍ରଭାତ');
+    expect(orVideoStudio).toContain('ଶୁଭ ରାତ୍ରି');
+  });
+
+  it('19. Maps all 36 India States & UTs in SacredHeroEmblem3D with verified textures on disk, pure localization & zero Odisha leakage', () => {
+    const allStates = Object.keys(OFFICIAL_INDIA_DISTRICTS_BY_STATE);
+    expect(allStates.length).toBe(36);
+    expect(Object.keys(STATE_SACRED_SHRINES).length).toBe(36);
+
+    const publicDir = path.resolve(__dirname, '../../public');
+    let dedicatedCount = 0;
+
+    for (const st of allStates) {
+      const shrine = getStateSacredShrine(st);
+      expect(shrine.stateEn).toBe(st);
+      expect(shrine.shrineName.or.length).toBeGreaterThan(3);
+      expect(shrine.shrineName.hi.length).toBeGreaterThan(3);
+      expect(shrine.shrineName.en.length).toBeGreaterThan(3);
+      expect(ODIA_SCRIPT_REGEX.test(shrine.shrineName.hi)).toBe(false);
+      expect(ODIA_SCRIPT_REGEX.test(shrine.shrineName.en)).toBe(false);
+      expect(shrine.shrineName.or).not.toContain('ଶାହୀ');
+
+      if (shrine.hasDedicatedTexture) {
+        dedicatedCount++;
+        expect(shrine.texturePath).toBeTruthy();
+        const diskPath = path.join(publicDir, shrine.texturePath!.replace(/^\//, ''));
+        expect(fs.existsSync(diskPath), `Missing shrine texture on disk: ${diskPath}`).toBe(true);
+      }
+    }
+    expect(dedicatedCount).toBe(36);
+
+    // Verify SacredHeroEmblem3D switches artworks cleanly across states
+    const upHtml = renderToStaticMarkup(
+      <SacredHeroEmblem3D
+        isShukla={true}
+        tithiNumber={5}
+        language="hi"
+        isOdishaState={false}
+        stateEn="Uttar Pradesh"
+        selectedDate="2026-11-28"
+      />
+    );
+    expect(upHtml).toContain('data-state-slug="uttar_pradesh"');
+    expect(upHtml).toContain('/textures/shrines/uttar_pradesh.jpg');
+    expect(upHtml).toContain('वैदिक दिव्य कालचक्र');
+    expect(upHtml).toContain('श्री काशी विश्वनाथ धाम');
+    expect(upHtml).not.toContain('Srimandir');
+    expect(upHtml).not.toContain('श्रीमंदिर');
+
+    const tnHtml = renderToStaticMarkup(
+      <SacredHeroEmblem3D
+        isShukla={false}
+        tithiNumber={20}
+        language="en"
+        isOdishaState={false}
+        stateEn="Tamil Nadu"
+        selectedDate="2026-11-28"
+      />
+    );
+    expect(tnHtml).toContain('data-state-slug="tamil_nadu"');
+    expect(tnHtml).toContain('/textures/shrines/tamil_nadu.jpg');
+    expect(tnHtml).toContain('Madurai Meenakshi Amman Temple');
+    expect(tnHtml).toContain('Vedic 3D Kalachakra');
+
+    const odHtml = renderToStaticMarkup(
+      <SacredHeroEmblem3D
+        isShukla={false}
+        tithiNumber={20}
+        language="or"
+        isOdishaState={true}
+        stateEn="Odisha"
+        selectedDate="2026-11-28"
+      />
+    );
+    expect(odHtml).toContain('data-state-slug="odisha"');
+    expect(odHtml).toContain('/textures/srimandir_3d_sanctum.jpg');
+    expect(odHtml).toContain('ଶ୍ରୀଜଗନ୍ନାଥ ମନ୍ଦିର (ଶ୍ରୀମନ୍ଦିର)');
   });
 });

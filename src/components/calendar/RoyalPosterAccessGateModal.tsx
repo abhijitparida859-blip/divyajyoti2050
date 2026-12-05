@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
@@ -31,11 +31,29 @@ export const RoyalPosterAccessGateModal: React.FC<Props> = ({
   onChooseWatchAd,
   onUnlockedViaPurchase,
 }) => {
-  const { language } = useI18n();
+  const { language, formatNumber } = useI18n();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
   const [busySku, setBusySku] = useState<string>('none');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined' || typeof document === 'undefined') return;
+    setErrorMsg(null);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && busySku === 'none') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, busySku, onClose]);
 
   if (!open || typeof document === 'undefined') return null;
 
@@ -45,12 +63,29 @@ export const RoyalPosterAccessGateModal: React.FC<Props> = ({
 
   const handleBuy = async (sku: PlanSku) => {
     setBusySku(sku);
+    setErrorMsg(null);
     try {
       const res = await entitlementService.purchasePlan(sku);
       if (res.success) {
         onUnlockedViaPurchase(sku);
         onClose();
+      } else {
+        setErrorMsg(
+          L(
+            'ପେମେଣ୍ଟ ସମ୍ପୂର୍ଣ୍ଣ ହୋଇପାରିଲା ନାହିଁ। ଦୟାକରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ କିମ୍ବା ବିଜ୍ଞାପନ ଦେଖନ୍ତୁ।',
+            'भुगतान पूर्ण नहीं हो सका। कृपया पुनः प्रयास करें या विज्ञापन देखें।',
+            'Payment could not be completed. Please retry or watch a short ad.'
+          )
+        );
       }
+    } catch {
+      setErrorMsg(
+        L(
+          'ସର୍ଭର ତ୍ରୁଟି ହେତୁ ଅନଲକ୍ ବିଫଳ ହେଲା।',
+          'सर्वर त्रुटि के कारण अनलॉक विफल रहा।',
+          'Could not verify purchase. Please try again.'
+        )
+      );
     } finally {
       setBusySku('none');
     }
@@ -73,7 +108,7 @@ export const RoyalPosterAccessGateModal: React.FC<Props> = ({
             <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300">
               {isVideo ? <Film className="w-3 h-3" /> : <ImageIcon className="w-3 h-3" />}
               {isVideo
-                ? L('ଶାହୀ 9:16 ଭିଡିଓ ଷ୍ଟୁଡିଓ (୩୦ ସଙ୍ଗୀତ)', 'शाही 9:16 वीडियो स्टूडियो (३० संगीत)', 'Luxury 9:16 Video Studio (30 Tracks)')
+                ? L('9:16 ଶୁଭେଚ୍ଛା ଭିଡିଓ ଷ୍ଟୁଡିଓ (୩୦ ସଙ୍ଗୀତ)', 'शाही 9:16 वीडियो स्टूडियो (३० संगीत)', 'Luxury 9:16 Video Studio (30 Tracks)')
                 : L('HD ଶୁଭେଚ୍ଛା ପୋଷ୍ଟର ଷ୍ଟୁଡିଓ', 'HD शुभकामना पोस्टर स्टूडियो', 'HD Greeting Poster Studio')}
             </span>
             <h3 className="text-base sm:text-lg font-black text-white leading-snug">
@@ -105,13 +140,25 @@ export const RoyalPosterAccessGateModal: React.FC<Props> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+            disabled={busySku !== 'none'}
+            onClick={() => {
+              if (busySku === 'none') onClose();
+            }}
+            aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {errorMsg && (
+          <div
+            role="alert"
+            className="p-2.5 rounded-xl bg-rose-950/75 border border-rose-400/50 text-rose-200 text-xs font-bold"
+          >
+            {errorMsg}
+          </div>
+        )}
 
         {/* 3 Smart Options */}
         <div className="space-y-2.5">
@@ -136,7 +183,7 @@ export const RoyalPosterAccessGateModal: React.FC<Props> = ({
                 </div>
                 <div className="text-[11px] text-slate-300 mt-0.5">
                   {isVideo
-                    ? L('ବିନା ଟଙ୍କାରେ ୧ଟି ଶାହୀ 9:16 ଭିଡିଓ ତୁରନ୍ତ ଅନଲକ୍ କରନ୍ତୁ', 'बिना पैसे १ शाही 9:16 वीडियो तुरंत अनलॉक करें', 'Unlock 1 Royal 9:16 Video completely free')
+                    ? L('ବିନା ଟଙ୍କାରେ ୧ଟି 9:16 ଶୁଭେଚ୍ଛା ଭିଡିଓ ତୁରନ୍ତ ଅନଲକ୍ କରନ୍ତୁ', 'बिना पैसे १ शाही 9:16 वीडियो तुरंत अनलॉक करें', 'Unlock 1 Royal 9:16 Video completely free')
                     : L('ବିନା ଟଙ୍କାରେ ୧ଟି HD ପୋଷ୍ଟର ତୁରନ୍ତ ଅନଲକ୍ କରନ୍ତୁ', 'बिना पैसे १ HD पोस्टर तुरंत अनलॉक करें', 'Unlock 1 HD Poster completely free')}
                 </div>
               </div>
@@ -162,11 +209,11 @@ export const RoyalPosterAccessGateModal: React.FC<Props> = ({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs sm:text-sm font-black text-cyan-200">
                     {isVideo
-                      ? L('₹୫ ପ୍ୟାକ୍ — ୧୦ଟି ଶାହୀ 9:16 ଭିଡିଓ', '₹5 पैक — १० शाही 9:16 वीडियो', '₹5 Micro-Pack — 10 Luxury Videos')
+                      ? L('₹୫ ପ୍ୟାକ୍ — ୧୦ଟି 9:16 ଭିଡିଓ', '₹5 पैक — १० शाही 9:16 वीडियो', '₹5 Micro-Pack — 10 Luxury Videos')
                       : L('₹୨ ପ୍ୟାକ୍ — ୧୦ଟି HD ପୋଷ୍ଟର', '₹2 पैक — १० HD पोस्टर', '₹2 Micro-Pack — 10 HD Posters')}
                   </span>
                   <span className="px-1.5 py-0.5 rounded bg-cyan-400/20 text-cyan-200 text-[9.5px] font-black">
-                    {L('ବିନା ବିଜ୍ଞାପନ', 'AD-FREE', 'AD-FREE')}
+                    {L('ବିନା ବିଜ୍ଞାପନ', 'विज्ञापन-मुक्त', 'AD-FREE')}
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-300 mt-0.5">
@@ -185,7 +232,7 @@ export const RoyalPosterAccessGateModal: React.FC<Props> = ({
               </div>
             </div>
             <span className="shrink-0 px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs">
-              {busySku === pack10Sku ? '...' : isVideo ? '₹5' : '₹2'}
+              {busySku === pack10Sku ? '...' : isVideo ? `₹${formatNumber(5)}` : `₹${formatNumber(2)}`}
             </span>
           </button>
 
@@ -209,13 +256,13 @@ export const RoyalPosterAccessGateModal: React.FC<Props> = ({
                       : L('₹୧୦୧ / ବର୍ଷ — ପୂରା ୧ ବର୍ଷ ଅସୀମିତ ପୋଷ୍ଟର VIP', '₹101 / वर्ष — पूरा १ साल असीमित पोस्टर VIP', '₹101 / Year — Unlimited Poster VIP')}
                   </span>
                   <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[9.5px] font-black">
-                    {L('ସର୍ବଶ୍ରେଷ୍ଠ', 'BEST VALUE', 'BEST VALUE')}
+                    {L('ସର୍ବଶ୍ରେଷ୍ଠ', 'सर्वश्रेष्ठ विकल्प', 'BEST VALUE')}
                   </span>
                 </div>
                 <div className="text-[11px] text-amber-100/90 mt-0.5">
                   {isVideo
                     ? L(
-                        '୩୬୫ ଦିନ ଅସୀମିତ ଶାହୀ 9:16 ଭିଡିଓ + HD ପୋଷ୍ଟର + ୩୦ଟି ସଙ୍ଗୀତ + ୫ ରାଜକୀୟ ଥିମ୍',
+                        '୩୬୫ ଦିନ ଅସୀମିତ 9:16 ଭିଡିଓ + HD ପୋଷ୍ଟର + ୩୦ଟି ସଙ୍ଗୀତ + ୫ ସୁନ୍ଦର ଥିମ୍',
                         '३६५ दिन असीमित शाही 9:16 वीडियो + HD पोस्टर + ३० संगीत + ५ शाही थीम',
                         '365 days Unlimited 9:16 Videos + Unlimited HD Posters + All 30 Music Tracks'
                       )
@@ -228,7 +275,11 @@ export const RoyalPosterAccessGateModal: React.FC<Props> = ({
               </div>
             </div>
             <span className="shrink-0 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">
-              {busySku === annualSku ? '...' : isVideo ? '₹501/yr' : '₹101/yr'}
+              {busySku === annualSku
+                ? '...'
+                : isVideo
+                ? L(`₹${formatNumber(501)}/ବର୍ଷ`, `₹${formatNumber(501)}/वर्ष`, '₹501/yr')
+                : L(`₹${formatNumber(101)}/ବର୍ଷ`, `₹${formatNumber(101)}/वर्ष`, '₹101/yr')}
             </span>
           </button>
         </div>

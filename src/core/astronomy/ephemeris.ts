@@ -118,50 +118,72 @@ function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRet
   const C_sun = (1.914602 - 0.004817 * T - 0.000014 * T * T) * Math.sin(toRadians(M_sun))
               + (0.019993 - 0.000101 * T) * Math.sin(toRadians(2 * M_sun))
               + 0.000289 * Math.sin(toRadians(3 * M_sun));
-  const sunTropical = normalizeDegrees(L0_sun + C_sun);
+  // Apparent tropical longitude of Sun includes -20.49" (-0.00569°) annual aberration (Meeus Ch. 25)
+  const sunTropical = normalizeDegrees(L0_sun + C_sun - 0.00569);
   const sunSidereal = normalizeDegrees(sunTropical - ayanamsa);
 
-  // Earth heliocentric position (opposite of Sun's apparent geocentric direction)
+  // Earth heliocentric position (opposite of Sun's geometric geocentric direction)
   const earthSunDist = 1.000001018 * (1 - 0.016708634 * Math.cos(toRadians(M_sun)));
-  const earthHelioLon = normalizeDegrees(sunTropical + 180);
+  const earthHelioLon = normalizeDegrees(L0_sun + C_sun + 180);
   const xEarth = earthSunDist * Math.cos(toRadians(earthHelioLon));
   const yEarth = earthSunDist * Math.sin(toRadians(earthHelioLon));
 
-  // 2. Moon Mean Longitude & Periodic Perturbations (Jean Meeus Ch. 47)
-  const L_moon = normalizeDegrees(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T + (T * T * T) / 538841);
-  const D_moon = normalizeDegrees(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T + (T * T * T) / 545868);
-  const M_moon = normalizeDegrees(134.9633964 + 477198.8675055 * T + 0.0087414 * T * T + (T * T * T) / 69699);
-  const F_moon = normalizeDegrees(93.2720950 + 483202.0175233 * T - 0.0036539 * T * T - (T * T * T) / 3526000);
+  // 2. Moon Mean Longitude & Periodic Perturbations (Jean Meeus Ch. 47, Table 47.A)
+  // NOTE: Eccentricity factor E applies ONLY to terms containing Sun's mean anomaly M_sun (once for ±M_sun, E² for ±2*M_sun).
+  const L_moon = normalizeDegrees(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T + (T * T * T) / 538841 - (T * T * T * T) / 65194000);
+  const D_moon = normalizeDegrees(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T + (T * T * T) / 545868 - (T * T * T * T) / 113065000);
+  const M_moon = normalizeDegrees(134.9633964 + 477198.8675055 * T + 0.0087414 * T * T + (T * T * T) / 69699 - (T * T * T * T) / 14712000);
+  const F_moon = normalizeDegrees(93.2720950 + 483202.0175233 * T - 0.0036539 * T * T - (T * T * T) / 3526000 + (T * T * T * T) / 863310000);
 
   const E = 1 - 0.002516 * T - 0.0000074 * T * T;
+  const E2 = E * E;
 
   const A1 = 119.75 + 131.849 * T;
   const A2 = 53.09 + 479264.290 * T;
-  const A3 = 313.45 + 481266.484 * T;
 
   const moonPerturbations =
-      6.288774 * E * Math.sin(toRadians(M_moon))
-    + 1.274027 * E * E * Math.sin(toRadians(2 * D_moon - M_moon))
-    + 0.658314 * E * Math.sin(toRadians(2 * D_moon))
-    + 0.213618 * E * E * Math.sin(toRadians(2 * M_moon))
+      6.288774 * Math.sin(toRadians(M_moon))
+    + 1.274027 * Math.sin(toRadians(2 * D_moon - M_moon))
+    + 0.658314 * Math.sin(toRadians(2 * D_moon))
+    + 0.213618 * Math.sin(toRadians(2 * M_moon))
     - 0.185116 * E * Math.sin(toRadians(M_sun))
     - 0.114332 * Math.sin(toRadians(2 * F_moon))
-    + 0.058793 * E * E * Math.sin(toRadians(2 * D_moon - 2 * M_moon))
-    + 0.057066 * E * E * Math.sin(toRadians(2 * D_moon - M_moon - M_sun))
-    + 0.053322 * E * Math.sin(toRadians(2 * D_moon + M_sun))
-    + 0.045758 * E * E * Math.sin(toRadians(2 * D_moon - M_moon))
-    - 0.040923 * E * Math.sin(toRadians(M_moon - M_sun))
-    - 0.034720 * E * Math.sin(toRadians(D_moon))
-    - 0.030383 * E * Math.sin(toRadians(M_moon + M_sun))
+    + 0.058793 * Math.sin(toRadians(2 * D_moon - 2 * M_moon))
+    + 0.057066 * E * Math.sin(toRadians(2 * D_moon - M_sun - M_moon))
+    + 0.053322 * Math.sin(toRadians(2 * D_moon + M_moon))
+    + 0.045758 * E * Math.sin(toRadians(2 * D_moon - M_sun))
+    - 0.040923 * E * Math.sin(toRadians(M_sun - M_moon))
+    - 0.034720 * Math.sin(toRadians(D_moon))
+    - 0.030383 * E * Math.sin(toRadians(M_sun + M_moon))
     + 0.015327 * Math.sin(toRadians(2 * D_moon - 2 * F_moon))
-    - 0.012528 * E * Math.sin(toRadians(M_sun + 2 * F_moon))
-    + 0.010980 * E * Math.sin(toRadians(M_sun - 2 * F_moon))
-    + 0.010675 * E * Math.sin(toRadians(4 * D_moon - M_sun))
-    + 0.010034 * E * Math.sin(toRadians(3 * M_sun))
-    + 0.008548 * E * Math.sin(toRadians(4 * D_moon - 2 * M_sun))
-    + 0.000325 * Math.sin(toRadians(A1))
-    + 0.000165 * Math.sin(toRadians(A2))
-    + 0.000164 * Math.sin(toRadians(A3));
+    - 0.012528 * Math.sin(toRadians(M_moon + 2 * F_moon))
+    + 0.010980 * Math.sin(toRadians(M_moon - 2 * F_moon))
+    + 0.010675 * Math.sin(toRadians(4 * D_moon - M_moon))
+    + 0.010034 * Math.sin(toRadians(3 * M_moon))
+    + 0.008548 * Math.sin(toRadians(4 * D_moon - 2 * M_moon))
+    - 0.007888 * E * Math.sin(toRadians(2 * D_moon + M_sun - M_moon))
+    - 0.006766 * E * Math.sin(toRadians(2 * D_moon + M_sun))
+    - 0.005163 * Math.sin(toRadians(D_moon - M_moon))
+    + 0.004987 * E * Math.sin(toRadians(D_moon + M_sun))
+    + 0.004036 * E * Math.sin(toRadians(2 * D_moon - M_sun + M_moon))
+    + 0.003994 * Math.sin(toRadians(2 * D_moon + 2 * M_moon))
+    + 0.003861 * Math.sin(toRadians(4 * D_moon))
+    + 0.003665 * Math.sin(toRadians(2 * D_moon - 3 * M_moon))
+    - 0.002689 * E * Math.sin(toRadians(M_sun - 2 * M_moon))
+    - 0.002602 * Math.sin(toRadians(2 * D_moon - M_moon + 2 * F_moon))
+    + 0.002390 * E * Math.sin(toRadians(2 * D_moon - M_sun - 2 * M_moon))
+    - 0.002348 * Math.sin(toRadians(D_moon + M_moon))
+    + 0.002236 * E2 * Math.sin(toRadians(2 * D_moon - 2 * M_sun))
+    - 0.002120 * E * Math.sin(toRadians(M_sun + 2 * M_moon))
+    - 0.002069 * E2 * Math.sin(toRadians(2 * M_sun))
+    + 0.002048 * E2 * Math.sin(toRadians(2 * D_moon - 2 * M_sun - M_moon))
+    - 0.001773 * Math.sin(toRadians(2 * D_moon + M_moon - 2 * F_moon))
+    - 0.001595 * Math.sin(toRadians(2 * D_moon + 2 * F_moon))
+    + 0.001215 * E * Math.sin(toRadians(4 * D_moon - M_sun - M_moon))
+    - 0.001110 * Math.sin(toRadians(2 * M_moon + 2 * F_moon))
+    + 0.003958 * Math.sin(toRadians(A1))
+    + 0.001962 * Math.sin(toRadians(L_moon - F_moon))
+    + 0.000318 * Math.sin(toRadians(A2));
   const moonTropical = normalizeDegrees(L_moon + moonPerturbations);
   const moonSidereal = normalizeDegrees(moonTropical - ayanamsa);
 

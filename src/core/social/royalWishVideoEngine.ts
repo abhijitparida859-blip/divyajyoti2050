@@ -22,6 +22,13 @@ import {
   getOfficialAppBrandName,
   getWishOccasionMeta,
 } from './royalWishCatalog';
+import {
+  DailyGreetingId,
+  buildSmartDailyCalendarLine,
+  getDailyGreetingPreset,
+  getScenicFrameById,
+} from './scenicFramesCatalog';
+import { drawScenicBackdropAndFrame } from './scenicCanvasPainter';
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
 
@@ -33,6 +40,8 @@ export interface RoyalVideoSpec {
   language: LangCode;
   occasion: WishOccasionId;
   theme: StatusPosterTheme;
+  scenicFrameId?: string;
+  dailyGreeting?: DailyGreetingId;
   tithiLabel: string;
   nakshatraLabel?: string;
   // Daily Bhagavad Gita Shloka (auto-synced with selected date!)
@@ -806,21 +815,52 @@ export function renderRoyalVideoFrame(
   images: LoadedRoyalImages
 ): void {
   const t = ((timeSec % ROYAL_VIDEO_DURATION_SEC) + ROYAL_VIDEO_DURATION_SEC) % ROYAL_VIDEO_DURATION_SEC;
-  const pal = LUXURY_THEME_PALETTES[spec.theme] || LUXURY_THEME_PALETTES.palace_jharokha;
+  const scenicFrame = getScenicFrameById(spec.scenicFrameId);
+  const pal: LuxuryThemePalette = scenicFrame
+    ? {
+        isLightPaper: scenicFrame.palette.isLightPaper,
+        outerBg: [scenicFrame.palette.skyTop, scenicFrame.palette.skyMid, scenicFrame.palette.skyBot],
+        archFill: [scenicFrame.palette.cardFill, scenicFrame.palette.cardFill, scenicFrame.palette.cardFill],
+        goldMain: scenicFrame.palette.goldMain,
+        goldSoft: scenicFrame.palette.goldSoft,
+        inkPrimary: scenicFrame.palette.inkPrimary,
+        inkSecondary: scenicFrame.palette.inkSecondary,
+        inkAccent: scenicFrame.palette.inkAccent,
+        cardFill: scenicFrame.palette.cardFill,
+        footerBg: scenicFrame.palette.footerBg,
+        footerInk: scenicFrame.palette.footerInk,
+        floralPrimary: scenicFrame.palette.flowerPrimary,
+        floralSecondary: scenicFrame.palette.flowerSecondary,
+      }
+    : (LUXURY_THEME_PALETTES[spec.theme] || LUXURY_THEME_PALETTES.palace_jharokha);
   const meta = getWishOccasionMeta(spec.occasion);
   const lang = spec.language;
+  const supportsGreetingPreset =
+    Boolean(spec.dailyGreeting) &&
+    !meta.isInvitation &&
+    spec.occasion !== 'birthday' &&
+    spec.occasion !== 'anniversary' &&
+    spec.occasion !== 'congrats' &&
+    spec.occasion !== 'shraddhanjali';
+  const greetingPreset =
+    supportsGreetingPreset && spec.dailyGreeting ? getDailyGreetingPreset(spec.dailyGreeting) : null;
+  const activeMantra = greetingPreset ? greetingPreset.mantra[lang] : meta.topMantra[lang];
   const appName = getOfficialAppBrandName(lang, spec.stateEn);
   const fontSans = 'system-ui, "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif';
   const fontSerif = 'Georgia, "Noto Serif Oriya", "Noto Serif Devanagari", serif';
   const cx = W / 2;
 
-  // 1. Palace Jharokha Backdrop (with subtle cinematic parallax zoom)
+  // 1. Scenic Animated Nature/Temple Backdrop OR Palace Jharokha Backdrop (with subtle cinematic parallax zoom)
   ctx.save();
   const zoom = 1 + 0.028 * Math.sin((t / ROYAL_VIDEO_DURATION_SEC) * Math.PI);
   ctx.translate(cx, H / 2);
   ctx.scale(zoom, zoom);
   ctx.translate(-cx, -H / 2);
-  drawPalaceJharokhaBackdrop(ctx, W, H, spec.theme, t);
+  if (scenicFrame) {
+    drawScenicBackdropAndFrame(ctx, W, H, scenicFrame, t, true);
+  } else {
+    drawPalaceJharokhaBackdrop(ctx, W, H, spec.theme, t);
+  }
   ctx.restore();
 
   // Always show Official Top Crest + Bottom App QR Footer inside the card
@@ -831,7 +871,7 @@ export function renderRoyalVideoFrame(
     pal,
     images,
     appName,
-    meta.topMantra[lang],
+    activeMantra,
     fontSerif,
     fontSans
   );
@@ -842,8 +882,12 @@ export function renderRoyalVideoFrame(
   const act3Alpha =
     t < 6.3 ? 0 : t < 7.0 ? easeOutCubic((t - 6.3) / 0.7) : t < 10.1 ? 1 : 1 - clamp01((t - 10.1) / 0.4);
 
-  const headline = (spec.headline || '').trim() || meta.defaultHeadline[lang];
-  const blessing = (spec.blessing || '').trim() || meta.defaultBlessing[lang];
+  const headline =
+    (spec.headline || '').trim() ||
+    (greetingPreset ? greetingPreset.headline[lang] : meta.defaultHeadline[lang]);
+  const blessing =
+    (spec.blessing || '').trim() ||
+    (greetingPreset ? greetingPreset.blessing[lang] : meta.defaultBlessing[lang]);
   const p1 = (spec.partnerOneName || '').trim() || (lang === 'or' ? 'ଶୁଭମ୍' : lang === 'hi' ? 'अथर्व' : 'Atharv');
   const p2 = (spec.partnerTwoName || '').trim() || (lang === 'or' ? 'ଅନନ୍ୟା' : lang === 'hi' ? 'अनन्या' : 'Anaya');
 
@@ -1036,7 +1080,7 @@ export function renderRoyalVideoFrame(
     let m0 = spec.dayInfo.gregorianMonth;
     let dayNum = spec.dayInfo.dayOfMonth;
     let wdIdx = spec.dayInfo.weekdayIdx;
-    if (spec.eventDateStr && /^\d{4}-\d{2}-\d{2}$/.test(spec.eventDateStr)) {
+    if (meta.needsVenueTime && spec.eventDateStr && /^\d{4}-\d{2}-\d{2}$/.test(spec.eventDateStr)) {
       const [y, m, d] = spec.eventDateStr.split('-').map(Number);
       const dt = new Date(y, m - 1, d);
       if (!Number.isNaN(dt.getTime())) {
@@ -1077,21 +1121,37 @@ export function renderRoyalVideoFrame(
     ctx.font = `900 72px ${fontSerif}`;
     ctx.fillText(locNum(dayNum, lang), cx, rowY + 6);
 
-    // Vedic Tithi + Time Sub-line
-    const cleanTimeStr = (spec.eventTimeStr || '').trim();
+    // Vedic Tithi + Nakshatra (or User-Entered Ceremony Time for Invitations ONLY)
+    const cleanTimeStr = meta.needsVenueTime ? (spec.eventTimeStr || '').trim() : '';
+    const cleanNakLabel = (spec.nakshatraLabel || '').trim();
     const timeLine = cleanTimeStr
       ? `⏰ ${cleanTimeStr}  •  🌙 ${spec.tithiLabel}`
+      : cleanNakLabel
+      ? `🌙 ${spec.tithiLabel}  •  ⭐ ${cleanNakLabel}`
       : `🌙 ${spec.tithiLabel}`;
     ctx.fillStyle = pal.inkSecondary;
     ctx.font = `bold 21px ${fontSans}`;
     ctx.fillText(fitLine(ctx, timeLine, W - 180), cx, rowY + 66);
 
-    let yCursor = rowY + 132;
+    let yCursor = rowY + 126;
+    if (!meta.needsVenueTime && (greetingPreset || spec.occasion === 'gita_suvichar' || spec.occasion === 'panchang')) {
+      const smartLine = buildSmartDailyCalendarLine(
+        spec.dayInfo,
+        lang,
+        greetingPreset ? greetingPreset.id : 'morning',
+        spec.tithiLabel,
+        cleanNakLabel
+      );
+      ctx.fillStyle = pal.inkAccent;
+      ctx.font = `bold 17.5px ${fontSans}`;
+      ctx.fillText(fitLine(ctx, smartLine, W - 170), cx, rowY + 98);
+      yCursor += 18;
+    }
 
     // Venue & Optional Festivities / Dress Code Block (when Invitation / Venue provided)
-    const venueTxt = (spec.eventVenue || '').trim();
-    const funcTxt = (spec.weddingFunctions || '').trim();
-    const dressTxt = (spec.dressCode || '').trim();
+    const venueTxt = meta.needsVenueTime ? (spec.eventVenue || '').trim() : '';
+    const funcTxt = meta.needsVenueTime ? (spec.weddingFunctions || '').trim() : '';
+    const dressTxt = meta.needsVenueTime ? (spec.dressCode || '').trim() : '';
     if (venueTxt || meta.needsVenueTime || funcTxt || dressTxt) {
       if (funcTxt) {
         ctx.fillStyle = pal.cardFill;
@@ -1203,7 +1263,7 @@ export function renderRoyalVideoFrame(
 
   // ── ACT 1 OVERLAY: ROYAL WAX-SEAL ENVELOPE OPENING (0.0s – 3.0s) ──
   if (t < 3.0) {
-    drawEnvelopeReveal(ctx, W, H, t / 3.0, images, appName, meta.topMantra[lang], fontSerif, fontSans);
+    drawEnvelopeReveal(ctx, W, H, t / 3.0, images, appName, activeMantra, fontSerif, fontSans);
   }
 
   // Confetti / Flower Burst just as Envelope Unfurls into Scene 2 (2.2s – 3.5s)
@@ -1332,7 +1392,7 @@ export async function downloadOrShareRoyalVideo(
   spec: RoyalVideoSpec,
   action: 'download' | 'share',
   onProgress?: (pct: number) => void
-): Promise<'shared' | 'downloaded' | 'unsupported'> {
+): Promise<'shared' | 'downloaded' | 'cancelled' | 'unsupported'> {
   const res = await exportRoyalGreetingVideoBlob(spec, onProgress);
   if (!res) return 'unsupported';
   const fileName = `DivyaJyoti-${spec.occasion}-${spec.dayInfo.dateStr}.${res.ext}`;
@@ -1341,7 +1401,7 @@ export async function downloadOrShareRoyalVideo(
     spec.language === 'hi'
       ? `✨ ${appName} — शाही 9:16 शुभकामना वीडियो:\n${PLAY_STORE_URL}`
       : spec.language === 'or'
-      ? `✨ ${appName} — ଶାହୀ 9:16 ଶୁଭେଚ୍ଛା ଭିଡିଓ:\n${PLAY_STORE_URL}`
+      ? `✨ ${appName} — 9:16 ଶୁଭେଚ୍ଛା ଭିଡିଓ:\n${PLAY_STORE_URL}`
       : `✨ ${appName} — Royal 9:16 Video Greeting:\n${PLAY_STORE_URL}`;
 
   if (action === 'download') {
@@ -1354,5 +1414,6 @@ export async function downloadOrShareRoyalVideo(
     title: appName,
     caption,
   });
+  if (shareRes === 'cancelled') return 'cancelled';
   return shareRes === 'native_android' || shareRes === 'web_share' ? 'shared' : 'downloaded';
 }

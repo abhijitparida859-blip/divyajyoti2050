@@ -174,7 +174,7 @@ export const SEVA_ITEMS: SevaItem[] = [
     descEn: 'Live palm line scanner, planetary mounts, life/heart/fate lines & remedies',
     badgeOr: 'ସାମୁଦ୍ରିକ ଶାସ୍ତ୍ର',
     badgeHi: 'सामुद्रिक शास्त्र',
-    badgeEn: 'Samudrika AI',
+    badgeEn: 'Samudrika 3D',
     chipsOr: ['ହସ୍ତରେଖା ସ୍କାନ୍', 'ଗ୍ରହ ପର୍ବତ', 'ଭାଗ୍ୟ ଓ ପ୍ରତିକାର'],
     chipsHi: ['हस्तरेखा स्कैन', 'ग्रह पर्वत', 'भाग्य व प्रतिकार'],
     chipsEn: ['Palm Line Scan', 'Planetary Mounts', 'Vedic Remedies'],

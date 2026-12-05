@@ -4,13 +4,17 @@ import { calculatePlanetaryPositions, normalizeDegrees } from '../../core/astron
 import { getIstCivilDateParts, getIstClockMinutes, istInstantFromMinutes } from '../../core/astronomy/istTime';
 import { observeCanvasVisibility, useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
+import { getStateSacredShrine } from '../../core/panjika/stateSacredShrines';
+import { renderProceduralShrineMedallionDataUrl } from '../../core/panjika/proceduralShrineMedallion';
 
 interface SacredHeroEmblem3DProps {
   isShukla: boolean;
   tithiNumber: number;
   language: 'or' | 'hi' | 'en';
   isOdishaState?: boolean;
+  stateEn?: string;
   selectedDate?: string;
+  sunriseMinutes?: number;
 }
 
 const NAVAGRAHA_META = [
@@ -55,7 +59,9 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
   tithiNumber,
   language,
   isOdishaState = true,
+  stateEn,
   selectedDate,
+  sunriseMinutes = 360,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const medallionRef = useRef<HTMLDivElement | null>(null);
@@ -69,7 +75,14 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     longitudes: [0, 40, 80, 120, 160, 200, 240, 280, 320],
   });
 
-  // Update 100% real-time sidereal planetary longitudes (respecting selectedDate!)
+  const isViewingToday = (() => {
+    if (!selectedDate) return true;
+    const istToday = getIstCivilDateParts(new Date());
+    const todayIso = `${istToday.year}-${String(istToday.month + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
+    return selectedDate === todayIso;
+  })();
+
+  // Update sidereal planetary longitudes (live when viewing today; anchored to local Sunrise for past/future dates)
   const updateAstro = () => {
     const now = new Date();
     const istToday = getIstCivilDateParts(now);
@@ -78,7 +91,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     if (selectedDate && selectedDate !== todayIso) {
       const [y, m, d] = selectedDate.split('-').map(Number);
       if (y && m && d) {
-        evalInstant = istInstantFromMinutes({ year: y, month: m - 1, day: d }, getIstClockMinutes(now));
+        evalInstant = istInstantFromMinutes({ year: y, month: m - 1, day: d }, sunriseMinutes);
       }
     }
     const p = calculatePlanetaryPositions(evalInstant);
@@ -105,9 +118,9 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
 
   useEffect(() => {
     updateAstro();
-  }, [isShukla, tithiNumber, selectedDate]);
+  }, [isShukla, tithiNumber, selectedDate, sunriseMinutes]);
 
-  useVisibilitySafeInterval(updateAstro, 30000);
+  useVisibilitySafeInterval(updateAstro, isViewingToday ? 30000 : null);
 
   // Subtle WebGL 3D Celestial Armillary Orrery & Floating Sacred Diya Sparks
   useEffect(() => {
@@ -385,6 +398,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     }
   };
 
+  const shrineMeta = getStateSacredShrine(stateEn || (isOdishaState ? 'Odisha' : 'Delhi'));
   const badgeText = isOdishaState
     ? language === 'or'
       ? 'ଶ୍ରୀମନ୍ଦିର ଦିବ୍ୟ କାଳଚକ୍ର'
@@ -396,6 +410,17 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
       : language === 'hi'
         ? 'वैदिक दिव्य कालचक्र'
         : 'Vedic 3D Kalachakra';
+  const [imgFallback, setImgFallback] = React.useState<boolean>(false);
+  useEffect(() => {
+    setImgFallback(false);
+  }, [shrineMeta.slug, shrineMeta.texturePath]);
+
+  const resolvedEmblemSrc = React.useMemo(() => {
+    if (!imgFallback && shrineMeta.hasDedicatedTexture && shrineMeta.texturePath) {
+      return shrineMeta.texturePath;
+    }
+    return renderProceduralShrineMedallionDataUrl(shrineMeta) || brandLogoUrl;
+  }, [imgFallback, shrineMeta]);
 
   return (
     <div
@@ -416,14 +441,14 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
           perspective: '1000px',
         }}
       >
-        {/* Soft Warm Golden Sanctum Halo */}
+        {/* Soft Warm State-Tuned Sanctum Halo */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-3 rounded-full blur-2xl opacity-75"
           style={{
             background: isShukla
-              ? 'radial-gradient(circle, rgba(251,191,36,0.28) 0%, rgba(245,158,11,0.10) 48%, rgba(56,189,248,0.06) 72%, transparent 86%)'
-              : 'radial-gradient(circle, rgba(245,158,11,0.22) 0%, rgba(99,102,241,0.14) 52%, transparent 82%)',
+              ? `radial-gradient(circle, rgba(${shrineMeta.haloRgb},0.32) 0%, rgba(245,158,11,0.10) 48%, rgba(56,189,248,0.06) 72%, transparent 86%)`
+              : `radial-gradient(circle, rgba(${shrineMeta.haloRgb},0.22) 0%, rgba(99,102,241,0.14) 52%, transparent 82%)`,
           }}
         />
 
@@ -493,9 +518,11 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
           })}
         </svg>
 
-        {/* Sculpted 3D Puri Srimandir Rekha Deula Medallion (Seamless Dark Sapphire Vignette) */}
+        {/* Sculpted 3D State Sacred Sanctuary Medallion (Seamless Dark Sapphire Vignette) */}
         <div
           ref={medallionRef}
+          data-testid="state-shrine-medallion"
+          data-state-slug={shrineMeta.slug}
           className="relative w-[206px] h-[206px] sm:w-[238px] sm:h-[238px] rounded-full overflow-hidden border border-amber-300/35 shadow-[0_0_48px_rgba(245,158,11,0.22),inset_0_0_26px_rgba(4,9,25,0.92)]"
           style={{
             backgroundColor: '#050A1B',
@@ -505,9 +532,11 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
           }}
         >
           <img
-            src={isOdishaState ? '/textures/srimandir_3d_sanctum.jpg' : brandLogoUrl}
-            alt={badgeText}
+            src={resolvedEmblemSrc}
+            alt={`${shrineMeta.shrineName[language]} — ${badgeText}`}
+            data-testid="state-shrine-emblem-img"
             draggable={false}
+            onError={() => setImgFallback(true)}
             className="w-full h-full object-cover scale-[1.03] select-none pointer-events-none"
             style={{
               WebkitMaskImage:
@@ -535,10 +564,23 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
         />
       </div>
 
-      {/* Serene Minimal Label Pill */}
-      <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-[#081026]/95 px-3 py-1 text-[10.5px] font-bold tracking-wide text-amber-200 shadow-md">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-        <span>{badgeText}</span>
+      {/* Serene Minimal Kalachakra + Regional Sacred Shrine Pill */}
+      <div className="mt-2 flex flex-col items-center gap-1 max-w-[290px] text-center">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-[#081026]/95 px-3 py-1 text-[10.5px] font-bold tracking-wide text-amber-200 shadow-md">
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              isViewingToday ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-300/80'
+            }`}
+          />
+          <span>{badgeText}</span>
+        </div>
+        <div
+          data-testid="state-sacred-shrine-pill"
+          className="text-[10px] font-bold tracking-wide text-amber-100/90 px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-amber-400/20 truncate max-w-full"
+          title={shrineMeta.sacredPlace[language]}
+        >
+          🛕 {shrineMeta.shrineName[language]}
+        </div>
       </div>
     </div>
   );

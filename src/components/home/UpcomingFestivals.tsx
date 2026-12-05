@@ -10,6 +10,7 @@ import {
   getStateTrilingualName,
 } from '../../core/panjika/odia_calendar_engine';
 import { formatShortDateI18n } from '../../core/perf/useFrameThrottle';
+import { addCivilDays, civilDate, getIstCivilDateParts } from '../../core/astronomy/istTime';
 import { Sparkles, Calendar, Award, ArrowUpRight } from 'lucide-react';
 import type { NavTab } from '../layout/NavigationBar';
 
@@ -20,6 +21,7 @@ interface Props {
   editionId?: string;
   stateEn?: string;
   onNavigate?: (tab: NavTab) => void;
+  onSelectDate?: (dateIso: string) => void;
 }
 
 interface UpcomingFestivalCard {
@@ -35,6 +37,9 @@ interface UpcomingFestivalCard {
   solarLabelOr: string;
   solarLabelHi: string;
   solarLabelEn: string;
+  regionalSolarLineOr?: string;
+  regionalSolarLineHi?: string;
+  regionalSolarLineEn?: string;
   lunarLabelOr: string;
   lunarLabelHi: string;
   lunarLabelEn: string;
@@ -51,6 +56,7 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
   editionId = 'srimandir',
   stateEn = 'Odisha',
   onNavigate,
+  onSelectDate,
 }) => {
   const { language, formatNumber, tTithiFromKey } = useI18n();
   const isOdishaState = !stateEn || stateEn === 'Odisha';
@@ -58,30 +64,49 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
   const L = (or: string, hi: string, en: string) =>
     language === 'or' ? or : language === 'hi' ? hi : en;
 
-  const upcoming = useMemo<UpcomingFestivalCard[]>(() => {
+  const { upcoming, isBaseToday } = useMemo<{ upcoming: UpcomingFestivalCard[]; isBaseToday: boolean }>(() => {
     const out: UpcomingFestivalCard[] = [];
-    const baseDate = selectedDate
+    const istToday = getIstCivilDateParts(new Date());
+    const todayIso = `${istToday.year}-${String(istToday.month + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
+    const baseParts = selectedDate
       ? (() => {
           const [y, m, d] = selectedDate.split('-').map(Number);
-          return y && m && d ? new Date(y, m - 1, d) : new Date();
+          return y && m && d ? { year: y, month: m - 1, day: d } : istToday;
         })()
-      : new Date();
-    baseDate.setHours(0, 0, 0, 0);
+      : istToday;
+    const baseIso = `${baseParts.year}-${String(baseParts.month + 1).padStart(2, '0')}-${String(baseParts.day).padStart(2, '0')}`;
+    const baseIsToday = baseIso === todayIso;
 
     const seenIds = new Set<string>();
 
     for (let i = 0; i <= 45 && out.length < 6; i++) {
-      const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + i);
+      const targetParts = addCivilDays(baseParts, i);
+      const d = civilDate(targetParts.year, targetParts.month, targetParts.day);
       try {
         const dayInfo = calculateOdiaCalendarDay(d, latitude, longitude, editionId, stateEn);
 
         if (dayInfo.festivals && dayInfo.festivals.length > 0) {
-          // Pick primary festival(s) not yet shown in this window
-          const fresh = dayInfo.festivals.filter((f) => !seenIds.has(f.id));
+          // Pick primary festival(s) not yet shown, prioritizing govt holidays and major festivals over weekly vratas
+          const TYPE_RANK: Record<UpcomingFestivalCard['type'], number> = {
+            major: 0,
+            jatra: 1,
+            holiday: 2,
+            puja: 3,
+            sankranti: 4,
+            vrata: 5,
+          };
+          const fresh = dayInfo.festivals
+            .filter((f) => !seenIds.has(f.id))
+            .sort((a, b) => {
+              const holDiff = Number(Boolean(b.isGovernmentHoliday)) - Number(Boolean(a.isGovernmentHoliday));
+              if (holDiff !== 0) return holDiff;
+              return (TYPE_RANK[a.type] ?? 6) - (TYPE_RANK[b.type] ?? 6);
+            });
           if (fresh.length > 0) {
             fresh.forEach((f) => seenIds.add(f.id));
             const primary = fresh[0];
             const extraCount = fresh.length - 1;
+            const regCal = dayInfo.regionalCalendar;
 
             out.push({
               date: d,
@@ -96,6 +121,9 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
               solarLabelOr: `${dayInfo.odiaSolarMonth.nameOr} ${dayInfo.odiaSolarDay} ଦିନ`,
               solarLabelHi: `${dayInfo.odiaSolarMonth.nameHi} ${dayInfo.odiaSolarDay} दिन`,
               solarLabelEn: `${dayInfo.odiaSolarMonth.nameEn} Day ${dayInfo.odiaSolarDay}`,
+              regionalSolarLineOr: regCal?.isSolarPrimary ? regCal.fullDateLine.or : undefined,
+              regionalSolarLineHi: regCal?.isSolarPrimary ? regCal.fullDateLine.hi : undefined,
+              regionalSolarLineEn: regCal?.isSolarPrimary ? regCal.fullDateLine.en : undefined,
               lunarLabelOr: dayInfo.lunarMonthName.or,
               lunarLabelHi: dayInfo.lunarMonthName.hi,
               lunarLabelEn: dayInfo.lunarMonthName.en,
@@ -110,7 +138,7 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
         // Ignore individual date failure
       }
     }
-    return out;
+    return { upcoming: out, isBaseToday: baseIsToday };
   }, [latitude, longitude, selectedDate, editionId, stateEn]);
 
   if (!upcoming.length) return null;
@@ -164,16 +192,37 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
               : language === 'hi'
                 ? formatNumber(f.solarLabelHi)
                 : f.solarLabelEn
-            : language === 'or'
-              ? f.lunarLabelOr
-              : language === 'hi'
-                ? f.lunarLabelHi
-                : f.lunarLabelEn;
+            : f.regionalSolarLineEn
+              ? language === 'or'
+                ? f.regionalSolarLineOr || f.lunarLabelOr
+                : language === 'hi'
+                  ? f.regionalSolarLineHi || f.lunarLabelHi
+                  : f.regionalSolarLineEn
+              : language === 'or'
+                ? f.lunarLabelOr
+                : language === 'hi'
+                  ? f.lunarLabelHi
+                  : f.lunarLabelEn;
 
           return (
             <div
               key={f.dateStr}
-              className="group relative overflow-hidden rounded-2xl border border-amber-400/25 bg-gradient-to-b from-slate-900/90 to-[#080b1c] p-3.5 hover:-translate-y-0.5 hover:border-amber-400/60 transition-all duration-200 flex flex-col justify-between"
+              role={onSelectDate ? 'button' : undefined}
+              tabIndex={onSelectDate ? 0 : undefined}
+              onClick={onSelectDate ? () => onSelectDate(f.dateStr) : undefined}
+              onKeyDown={
+                onSelectDate
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectDate(f.dateStr);
+                      }
+                    }
+                  : undefined
+              }
+              className={`group relative overflow-hidden rounded-2xl border border-amber-400/25 bg-gradient-to-b from-slate-900/90 to-[#080b1c] p-3.5 hover:-translate-y-0.5 hover:border-amber-400/60 transition-all duration-200 flex flex-col justify-between ${
+                onSelectDate ? 'cursor-pointer active:scale-[0.99]' : ''
+              }`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
@@ -190,8 +239,12 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
                     }`}
                   >
                     {f.daysAway === 0
-                      ? L('🎉 ଆଜି', '🎉 आज', '🎉 Today')
-                      : `${formatNumber(f.daysAway)} ${L('ଦିନ ବାକି', 'दिन शेष', 'days left')}`}
+                      ? isBaseToday
+                        ? L('🎉 ଆଜି', '🎉 आज', '🎉 Today')
+                        : L('📌 ଚୟନିତ ଦିନ', '📌 चयनित दिन', '📌 Selected Date')
+                      : isBaseToday
+                        ? `${formatNumber(f.daysAway)} ${L('ଦିନ ବାକି', 'दिन शेष', 'days left')}`
+                        : `+${formatNumber(f.daysAway)} ${L('ଦିନ', 'दिन', 'd')}`}
                   </span>
                 </div>
 
@@ -204,19 +257,22 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
                 </p>
               </div>
 
-              <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[10px]">
-                <span className="font-semibold text-cyan-300 truncate">
-                  🌙 {tTithiFromKey(f.tithiKey)}
-                </span>
-                {f.isHoliday ? (
-                  <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-400/40 px-2 py-0.5 text-[9px] font-bold text-rose-200">
-                    <Award className="h-2.5 w-2.5" />
-                    {L('ସରକାରୀ ଛୁଟି', 'सरकारी अवकाश', 'Govt Holiday')}
+              <div className="mt-2.5 pt-2 border-t border-white/10 space-y-1 text-[10px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-cyan-300 truncate">
+                    🌙 {tTithiFromKey(f.tithiKey)}
                   </span>
-                ) : (
-                  <span className="shrink-0 text-amber-300/80 font-medium">
+                  <span className="shrink-0 text-amber-300/80 font-medium truncate max-w-[55%]">
                     {secondaryDateLabel}
                   </span>
+                </div>
+                {f.isHoliday && (
+                  <div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-400/40 px-2 py-0.5 text-[9px] font-bold text-rose-200">
+                      <Award className="h-2.5 w-2.5" />
+                      {L('ସରକାରୀ ଛୁଟି', 'सरकारी अवकाश', 'Govt Holiday')}
+                    </span>
+                  </div>
                 )}
               </div>
             </div>

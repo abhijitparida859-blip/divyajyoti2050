@@ -1,4 +1,20 @@
-import { calculateOdiaCalendarDay, DynamicOdiaDayInfo } from './odia_calendar_engine';
+import {
+  calculateOdiaCalendarDay,
+  DynamicOdiaDayInfo,
+  formatOdiaTimeWindow,
+  minutesToHindiTimeStr,
+  minutesToOdiaTimeStr,
+} from './odia_calendar_engine';
+import { calculatePanjika } from './panjika_engine';
+import { civilDate, istInstantFromMinutes } from '../astronomy/istTime';
+
+function parseClockMinutes(clockStr: string, fallbackMin: number): number {
+  const m = clockStr?.match(/(\d+):(\d+)\s*(AM|PM)/i);
+  if (!m) return fallbackMin;
+  let h = parseInt(m[1], 10) % 12;
+  if (m[3].toUpperCase() === 'PM') h += 12;
+  return h * 60 + parseInt(m[2], 10);
+}
 
 export type TithiOccasionMode = 'janmatithi' | 'shraddha';
 
@@ -39,7 +55,7 @@ export function calculateVedicTithiAnniversary(options: {
   if (sy < 1900 || sy > 2150 || sm < 1 || sm > 12 || sd < 1 || sd > 31) return null;
   const clampedTargetYear = Math.max(1900, Math.min(2150, Math.round(targetYear)));
 
-  const srcDate = new Date(sy, sm - 1, sd);
+  const srcDate = civilDate(sy, sm - 1, sd);
   const srcInfo = calculateOdiaCalendarDay(srcDate, lat, lon, editionId, stateEn);
 
   const targetMonthId = srcInfo.lunarMonthId;
@@ -55,7 +71,7 @@ export function calculateVedicTithiAnniversary(options: {
   let bestScore = -1;
 
   for (let i = 0; i < daysInTargetYear; i++) {
-    const dt = new Date(clampedTargetYear, 0, 1 + i);
+    const dt = civilDate(clampedTargetYear, 0, 1 + i);
     const dayInfo = calculateOdiaCalendarDay(dt, lat, lon, editionId, stateEn);
 
     // Annual Janmatithi & Shraddha are observed in Shuddha (Nija) Masa, skipping Adhika Masa unless born in Adhika Masa
@@ -63,7 +79,32 @@ export function calculateVedicTithiAnniversary(options: {
     if (dayInfo.lunarMonthId !== targetMonthId) continue;
 
     let score = 0;
-    if (dayInfo.tithiNumber === targetTithiNum && dayInfo.isShukla === targetIsShukla) {
+    if (mode === 'shraddha') {
+      // Pitru Shraddha prioritizes Aparahna-vyapini Tithi (evaluated during afternoon Kutapa/Aparahna window)
+      const srMin = parseClockMinutes(dayInfo.panjika.sunrise, 360);
+      const ssMin = parseClockMinutes(dayInfo.panjika.sunset, 1080);
+      const daySpan = ssMin > srMin ? ssMin - srMin : 720;
+      const aparahnaMidMin = Math.round(srMin + (daySpan * 10) / 15);
+      const aparahnaInst = istInstantFromMinutes(
+        { year: dayInfo.gregorianYear, month: dayInfo.gregorianMonth, day: dayInfo.dayOfMonth },
+        aparahnaMidMin
+      );
+      const aparahnaPanjika = calculatePanjika(aparahnaInst, lat, lon);
+      const aparahnaMatches =
+        aparahnaPanjika.tithi.number === targetTithiNum &&
+        (aparahnaPanjika.tithi.paksha === 'Shukla') === targetIsShukla;
+      const udayaMatches =
+        dayInfo.tithiNumber === targetTithiNum && dayInfo.isShukla === targetIsShukla;
+      if (aparahnaMatches) {
+        score += 120;
+        if (udayaMatches) score += 20;
+      } else if (udayaMatches) {
+        score += 90;
+      }
+      if (score > 0 && bestScore < 90) {
+        score += 5;
+      }
+    } else if (dayInfo.tithiNumber === targetTithiNum && dayInfo.isShukla === targetIsShukla) {
       score += 100;
       // If same Janma Nakshatra also aligns, supreme Yoga!
       if (dayInfo.panjika.nakshatra.nameKey === srcInfo.panjika.nakshatra.nameKey) {
@@ -84,7 +125,7 @@ export function calculateVedicTithiAnniversary(options: {
   // Fallback if Kshaya Tithi skipped exact sunrise tithi in that lunar month: match closest tithi step
   if (!bestMatch) {
     for (let i = 0; i < daysInTargetYear; i++) {
-      const dt = new Date(clampedTargetYear, 0, 1 + i);
+      const dt = civilDate(clampedTargetYear, 0, 1 + i);
       const dayInfo = calculateOdiaCalendarDay(dt, lat, lon, editionId, stateEn);
       if (dayInfo.isAdhikaMasa && !srcInfo.isAdhikaMasa) continue;
       if (
@@ -123,17 +164,49 @@ export function calculateVedicTithiAnniversary(options: {
     en: bestMatch.panjika.nakshatra.nameKey,
   };
 
+  const matchSrMin = parseClockMinutes(bestMatch.panjika.sunrise, 360);
+  const matchSsMin = parseClockMinutes(bestMatch.panjika.sunset, 1080);
+  const matchSpanMin = matchSsMin > matchSrMin ? matchSsMin - matchSrMin : 720;
+  const sunriseOr = minutesToOdiaTimeStr(matchSrMin);
+  const sunriseHi = minutesToHindiTimeStr(matchSrMin);
+  const isAbhijitGood = bestMatch.panjika.muhurtas?.abhijit?.isAuspicious !== false;
+  const isOdishaMatch = stateEn === 'Odisha';
+  const fallbackAbhijit = formatOdiaTimeWindow(
+    Math.round(matchSrMin + (matchSpanMin * 7) / 15),
+    Math.round(matchSrMin + (matchSpanMin * 8) / 15)
+  );
+  const fallbackVijaya = formatOdiaTimeWindow(
+    Math.round(matchSrMin + (matchSpanMin * 10) / 15),
+    Math.round(matchSrMin + (matchSpanMin * 11) / 15)
+  );
+  const kutapaAparahnaWin = formatOdiaTimeWindow(
+    Math.round(matchSrMin + (matchSpanMin * 7) / 15),
+    Math.round(matchSrMin + (matchSpanMin * 12) / 15)
+  );
+
   const observanceWindow =
     mode === 'janmatithi'
-      ? {
-          or: `ପ୍ରାତଃ ସୂର୍ଯ୍ୟୋଦୟ (${bestMatch.panjika.sunrise}) ଓ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ (${bestMatch.advanceMuhurtas?.abhijit.or || '11:40 AM – 12:28 PM'})`,
-          hi: `प्रातः सूर्योदय (${bestMatch.panjika.sunrise}) एवं अभिजित मुहूर्त (${bestMatch.advanceMuhurtas?.abhijit.hi || '11:40 AM – 12:28 PM'})`,
-          en: `Sunrise (${bestMatch.panjika.sunrise}) & Abhijit Muhurta (${bestMatch.advanceMuhurtas?.abhijit.en || '11:40 AM – 12:28 PM'})`,
-        }
+      ? isAbhijitGood
+        ? {
+            or: `ସୂର୍ଯ୍ୟୋଦୟ (${sunriseOr}) ଓ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ (${bestMatch.advanceMuhurtas?.abhijit.or || fallbackAbhijit.or})`,
+            hi: `सूर्योदय (${sunriseHi}) एवं अभिजित मुहूर्त (${bestMatch.advanceMuhurtas?.abhijit.hi || fallbackAbhijit.hi})`,
+            en: `Sunrise (${bestMatch.panjika.sunrise}) & Abhijit Muhurta (${bestMatch.advanceMuhurtas?.abhijit.en || fallbackAbhijit.en})`,
+          }
+        : isOdishaMatch
+          ? {
+              or: `ସୂର୍ଯ୍ୟୋଦୟ (${sunriseOr}) ଓ ଅମୃତ ବେଳା (${bestMatch.advanceMuhurtas?.amritaBela.or || fallbackVijaya.or})`,
+              hi: `सूर्योदय (${sunriseHi}) एवं अमृत बेला (${bestMatch.advanceMuhurtas?.amritaBela.hi || fallbackVijaya.hi})`,
+              en: `Sunrise (${bestMatch.panjika.sunrise}) & Amrita Bela (${bestMatch.advanceMuhurtas?.amritaBela.en || fallbackVijaya.en})`,
+            }
+          : {
+              or: `ସୂର୍ଯ୍ୟୋଦୟ (${sunriseOr}) ଓ ବିଜୟ ମୁହୂର୍ତ୍ତ (${bestMatch.advanceMuhurtas?.vijaya?.or || fallbackVijaya.or})`,
+              hi: `सूर्योदय (${sunriseHi}) एवं विजय मुहूर्त (${bestMatch.advanceMuhurtas?.vijaya?.hi || fallbackVijaya.hi})`,
+              en: `Sunrise (${bestMatch.panjika.sunrise}) & Vijaya Muhurta (${bestMatch.advanceMuhurtas?.vijaya?.en || fallbackVijaya.en})`,
+            }
       : {
-          or: `କୁତପ ଓ ଅପରାହ୍ନ ଶ୍ରାଦ୍ଧ କାଳ (ଦିବା ୧୧:୩୬ – ଅପରାହ୍ନ ୦୩:୨୪ IST)`,
-          hi: `कुतप एवं अपराह्न श्राद्ध वेला (दोपहर ११:३६ – ०३:२४ IST)`,
-          en: `Kutapa & Aparahna Shraddha Kala (11:36 AM – 03:24 PM IST)`,
+          or: `କୁତପ ଓ ଅପରାହ୍ନ ଶ୍ରାଦ୍ଧ କାଳ (${kutapaAparahnaWin.or})`,
+          hi: `कुतप एवं अपराह्न श्राद्ध वेला (${kutapaAparahnaWin.hi})`,
+          en: `Kutapa & Aparahna Shraddha Kala (${kutapaAparahnaWin.en})`,
         };
 
   const shastricNote =
@@ -144,7 +217,7 @@ export function calculateVedicTithiAnniversary(options: {
           en: 'On your Vedic Janmatithi, perform Kuladevata Puja, Chiranjivi Smarana, lamp lighting, and charitable feeding for longevity.',
         }
       : {
-          or: 'ଧର୍ମସିନ୍ଧୁ ଅନୁସାରେ ବାର୍ଷିକ ଏକୋଦ୍ଦିଷ୍ଟ/ପାର୍ବଣ ଶ୍ରାଦ୍ଧ ଅପରାହ୍ନ ବ୍ୟାପିନୀ ତିଥିରେ ତିଳ-ତର୍ପଣ ଓ ବ୍ରାହ୍ମଣ ଭୋଜନ ସହ ବିধেୟ।',
+          or: 'ଧର୍ମସିନ୍ଧୁ ଅନୁସାରେ ବାର୍ଷିକ ଏକୋଦ୍ଦିଷ୍ଟ/ପାର୍ବଣ ଶ୍ରାଦ୍ଧ ଅପରାହ୍ନ ବ୍ୟାପିନୀ ତିଥିରେ ତିଳ-ତର୍ପଣ ଓ ବ୍ରାହ୍ମଣ ଭୋଜନ ସହ ବିଧେୟ।',
           hi: 'धर्मसिंधु के अनुसार वार्षिक एकोद्दिष्ट/पार्वण श्राद्ध अपराह्न-व्यापिनी तिथि में तर्पण, पिण्डदान व अन्नदान सहित करें।',
           en: 'Per Dharma Sindhu, observe Annual Pitru Shraddha during Aparahna Kala with Tila-Tarpana, Pindadana, and feeding the needy.',
         };
@@ -185,7 +258,7 @@ export const FESTIVAL_PUJA_SAMAGRI_KITS: readonly PujaSamagriKit[] = [
       { or: '୨୧ଟି ଦୂର୍ବା ଘାସ ଓ ଲାଲ୍ ମନ୍ଦାର ଫୁଲ', hi: '२१ दूर्वा दल एवं लाल गुड़हल पुष्प', en: '21 Durva grass blades & red hibiscus flowers' },
       { or: 'ହଳଦୀ, ଚନ୍ଦନ, ସିନ୍ଦୂର ଓ ଅକ୍ଷତ (ଅରୁଆ ଚାଉଳ)', hi: 'हल्दी, चंदन, सिंदूर एवं अखंडित अक्षत', en: 'Turmeric, sandalwood paste, sindoor & unbroken rice (Akshata)' },
       { or: 'ମୋଦକ / ଲଡ଼ୁ (୨୧ ବା ୫ଟି), ନଡ଼ିଆ ଓ କଦଳୀ', hi: 'मोदक / बूंदी लड्डू (२१ या ५), श्रीफल नारियल व केला', en: 'Modak / Ladoo (5 or 21), sacred coconut & bananas' },
-      { or: 'ପାନ ପତ୍ର, ଗୁଆ, ଯଜ୍ଞোপବୀତ (ପଇତା) ଓ କର୍ପୂର-ଘିଅ ଦୀପ', hi: 'पान के पत्ते, सुपारी, जनेऊ, शुद्ध घी का दीपक व कपूर', en: 'Betel leaves, betel nuts, sacred thread, cow-ghee lamp & camphor' },
+      { or: 'ପାନ ପତ୍ର, ଗୁଆ, ଯଜ୍ଞୋପବୀତ (ପଇତା) ଓ କର୍ପୂର-ଘିଅ ଦୀପ', hi: 'पान के पत्ते, सुपारी, जनेऊ, शुद्ध घी का दीपक व कपूर', en: 'Betel leaves, betel nuts, sacred thread, cow-ghee lamp & camphor' },
     ],
     vidhiSteps: [
       { or: 'ଆଚମନ ଓ ପବିତ୍ରୀକରଣ ପରେ ଦୀପ ପ୍ରଜ୍ୱଳନ କରନ୍ତୁ।', hi: 'आचमन व पवित्रीकरण के पश्चात घी का दीपक प्रज्वलित करें।', en: 'Perform Achamana purification and light the sacred ghee lamp.' },
@@ -199,7 +272,7 @@ export const FESTIVAL_PUJA_SAMAGRI_KITS: readonly PujaSamagriKit[] = [
     tithiHint: { or: 'କାର୍ତ୍ତିକ ଅମାବାସ୍ୟା / ମାର୍ଗଶୀର ଗୁରୁବାର', hi: 'कार्तिक अमावस्या / गुरुवार व्रत', en: 'Kartika Amavasya (Diwali) & Auspicious Thursdays' },
     sankalpaDeity: { or: 'ଶ୍ରୀ ମହାଲକ୍ଷ୍ମୀ-କୁବେର-ଗଣପତି ପ୍ରୀତ୍ୟର୍ଥେ', hi: 'श्री महालक्ष्मी-कुबेर-गणपति प्रीत्यर्थं', en: 'Sri Mahalakshmi-Kubera-Ganapati Prityartham' },
     items: [
-      { or: 'ପଦ୍ମ ଫୁଲ, ଗୋলাপ, କମଳଗଟ୍ଟା ଓ କଉଡ଼ି (୫/୧୧ଟି)', hi: 'कमल पुष्प, गुलाब, कमलगट्टा एवं पीली कौड़ी (५/११)', en: 'Lotus flowers, rose petals, Kamalgatta seeds & 5/11 yellow cowries' },
+      { or: 'ପଦ୍ମ ଫୁଲ, ଗୋଲାପ, କମଳଗଟ୍ଟା ଓ କଉଡ଼ି (୫/୧୧ଟି)', hi: 'कमल पुष्प, गुलाब, कमलगट्टा एवं पीली कौड़ी (५/११)', en: 'Lotus flowers, rose petals, Kamalgatta seeds & 5/11 yellow cowries' },
       { or: 'କଳସ, ଆମ୍ବ ଡାଳ, ନଡ଼ିଆ ଓ ଲାଲ୍ ପାଟ ବସ୍ତ୍ର', hi: 'मंगल कलश, आम्रपल्लव, श्रीफल एवं लाल वस्त्र', en: 'Copper/brass Kalash, mango leaves, coconut & red silk cloth' },
       { or: 'ଧାନ କେଣ୍ଡା / ଖଇ-ବତାଶା, କ୍ଷୀରି ଓ ମିଷ୍ଟାନ୍ନ ଭୋଗ', hi: 'धान की बाली / खील-बताशे, मखाना खीर व मिठाई', en: 'Paddy stalks / puffed rice-batasha, saffron kheer & sweets' },
       { or: 'ମାଟି ଦୀପ (୧୧ ବା ୨୧ଟି), ସୋରିଷ ତେଲ ଓ ଗାଈ ଘିଅ', hi: 'मिट्टी के ११ या २१ दीपक, तिल/सरसों तेल व गाय का घी', en: '11 or 21 clay diyas, sesame/mustard oil & pure cow ghee' },

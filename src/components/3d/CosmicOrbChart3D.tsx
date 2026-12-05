@@ -175,12 +175,14 @@ export const CosmicOrbChart3D: React.FC<Props> = ({ chartData, onExploreEncyclop
     isDockDragging.current = false;
   };
 
-  // Auto-scroll to selected planet on change
+  // Auto-scroll planet dock horizontally ONLY (never pull main page vertically!)
   useEffect(() => {
-    if (!selectedPlanet || !dockScrollRef.current) return;
-    const activeBtn = dockScrollRef.current.querySelector(`[data-planet="${selectedPlanet}"]`);
-    if (activeBtn) {
-      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    const dock = dockScrollRef.current;
+    if (!selectedPlanet || !dock) return;
+    const activeBtn = dock.querySelector(`[data-planet="${selectedPlanet}"]`) as HTMLElement | null;
+    if (activeBtn && dock.scrollWidth > dock.clientWidth && typeof dock.scrollTo === 'function') {
+      const targetLeft = activeBtn.offsetLeft - dock.clientWidth / 2 + activeBtn.clientWidth / 2;
+      dock.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
       if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
       scrollTimerRef.current = setTimeout(updateDockScrollStatus, 300);
     }

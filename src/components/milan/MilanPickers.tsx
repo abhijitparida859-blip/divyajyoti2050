@@ -160,26 +160,28 @@ export const MilanDatePicker: React.FC<{ value: string; onChange: (v: string) =>
 };
 
 
-/** ============ ADVANCE TIME PICKER (hour/min/AM-PM) ============ */
+/** ============ ADVANCE TIME PICKER (hour/min/sec/AM-PM) ============ */
 export const MilanTimePicker: React.FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => {
   const { language, formatNumber } = useI18n();
-  const [hh, mm] = (value || '12:00').split(':');
-  const h24 = Number(hh) || 0;
+  const tokens = (value || '12:00:00').split(':').map(Number);
+  const h24 = Number.isFinite(tokens[0]) && tokens[0] >= 0 && tokens[0] <= 23 ? Math.trunc(tokens[0]) : 12;
+  const dispM = Number.isFinite(tokens[1]) && tokens[1] >= 0 && tokens[1] <= 59 ? Math.trunc(tokens[1]) : 0;
+  const dispS = Number.isFinite(tokens[2]) && tokens[2] >= 0 && tokens[2] <= 59 ? Math.trunc(tokens[2]) : 0;
   const isPM = h24 >= 12;
   const dispH = h24 % 12 === 0 ? 12 : h24 % 12;
-  const dispM = Math.max(0, Math.min(59, Number(mm) || 0));
 
-  const setTime = (h12: number, minute: number, pm: boolean) => {
+  const setTime = (h12: number, minute: number, second: number, pm: boolean) => {
     let h = h12 % 12;
     if (pm) h += 12;
-    onChange(`${String(h).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+    onChange(`${String(h).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`);
   };
 
   const hours = Array.from({ length: 12 }, (_, i) => i + 1);
-  const mins = Array.from({ length: 60 }, (_, i) => i);
+  const minsAndSecs = Array.from({ length: 60 }, (_, i) => i);
   const label = {
     h: language === 'or' ? 'ଘଣ୍ଟା' : language === 'hi' ? 'घंटा' : 'Hr',
     m: language === 'or' ? 'ମିନିଟ' : language === 'hi' ? 'मिनट' : 'Min',
+    s: language === 'or' ? 'ସେକେଣ୍ଡ' : language === 'hi' ? 'सेकंड' : 'Sec',
   };
 
   // Authentic Vedic Prahar / Time-of-Day indicator from exact 24h hour (clarifies Night/Midnight/Morning/Afternoon/Evening alongside AM/PM!)
@@ -196,25 +198,48 @@ export const MilanTimePicker: React.FC<{ value: string; onChange: (v: string) =>
     <div className="w-full min-w-0 rounded-xl border border-slate-700 bg-cosmic-950 px-2 py-2">
       <div className="flex min-w-0 items-center gap-1">
         <Clock className="h-3.5 w-3.5 shrink-0 text-cosmic-gold" />
-        <div className="flex min-w-0 flex-1 items-center gap-1">
-          <select value={dispH} onChange={e => setTime(Number(e.target.value), dispM, isPM)} aria-label={label.h}
-            className="w-12 shrink-0 rounded-lg border border-slate-700 bg-cosmic-900 px-1 py-1 text-[11px] font-bold text-slate-100 focus:border-cosmic-gold/60 focus:outline-none cursor-pointer">
+        <div className="flex min-w-0 flex-1 flex-wrap sm:flex-nowrap items-center gap-1">
+          <select
+            data-testid="milan-time-hour"
+            value={dispH}
+            onChange={e => setTime(Number(e.target.value), dispM, dispS, isPM)}
+            aria-label={label.h}
+            className="w-[44px] shrink-0 rounded-lg border border-slate-700 bg-cosmic-900 px-1 py-1 text-[11px] font-bold text-slate-100 focus:border-cosmic-gold/60 focus:outline-none cursor-pointer"
+          >
             {hours.map(h => <option key={h} value={h}>{formatNumber(String(h).padStart(2, '0'))}</option>)}
           </select>
           <span className="shrink-0 text-cosmic-gold font-black">:</span>
-          <select value={dispM} onChange={e => setTime(dispH, Number(e.target.value), isPM)} aria-label={label.m}
-            className="w-12 shrink-0 rounded-lg border border-slate-700 bg-cosmic-900 px-1 py-1 text-[11px] font-bold text-slate-100 focus:border-cosmic-gold/60 focus:outline-none cursor-pointer">
-            {mins.map(m => <option key={m} value={m}>{formatNumber(String(m).padStart(2, '0'))}</option>)}
+          <select
+            data-testid="milan-time-minute"
+            value={dispM}
+            onChange={e => setTime(dispH, Number(e.target.value), dispS, isPM)}
+            aria-label={label.m}
+            className="w-[44px] shrink-0 rounded-lg border border-slate-700 bg-cosmic-900 px-1 py-1 text-[11px] font-bold text-slate-100 focus:border-cosmic-gold/60 focus:outline-none cursor-pointer"
+          >
+            {minsAndSecs.map(m => <option key={m} value={m}>{formatNumber(String(m).padStart(2, '0'))}</option>)}
           </select>
-          <div className="ml-0.5 flex shrink-0 overflow-hidden rounded-lg border border-slate-700">
-            <button type="button" onClick={() => setTime(dispH, dispM, false)} title="AM (00:00–11:59)" className={`px-2 py-1 text-[10px] font-black cursor-pointer transition-colors ${!isPM ? 'bg-cosmic-gold text-cosmic-950' : 'bg-cosmic-900 text-slate-300 hover:text-white'}`}>AM</button>
-            <button type="button" onClick={() => setTime(dispH, dispM, true)} title="PM (12:00–23:59)" className={`px-2 py-1 text-[10px] font-black cursor-pointer transition-colors ${isPM ? 'bg-cosmic-gold text-cosmic-950' : 'bg-cosmic-900 text-slate-300 hover:text-white'}`}>PM</button>
+          <span className="shrink-0 text-cosmic-gold font-black">:</span>
+          <select
+            data-testid="milan-time-second"
+            value={dispS}
+            onChange={e => setTime(dispH, dispM, Number(e.target.value), isPM)}
+            aria-label={label.s}
+            title={language === 'or' ? 'ସେକେଣ୍ଡ (୦୦–୫୯)' : language === 'hi' ? 'सेकंड (००–५९)' : 'Seconds (00–59)'}
+            className="w-[44px] shrink-0 rounded-lg border border-amber-400/35 bg-cosmic-900 px-1 py-1 text-[11px] font-bold text-amber-200 focus:border-cosmic-gold/60 focus:outline-none cursor-pointer"
+          >
+            {minsAndSecs.map(s => <option key={s} value={s}>{formatNumber(String(s).padStart(2, '0'))}</option>)}
+          </select>
+          <div className="ml-auto flex shrink-0 overflow-hidden rounded-lg border border-slate-700">
+            <button type="button" onClick={() => setTime(dispH, dispM, dispS, false)} title="AM (00:00–11:59)" className={`px-1.5 py-1 text-[10px] font-black cursor-pointer transition-colors ${!isPM ? 'bg-cosmic-gold text-cosmic-950' : 'bg-cosmic-900 text-slate-300 hover:text-white'}`}>AM</button>
+            <button type="button" onClick={() => setTime(dispH, dispM, dispS, true)} title="PM (12:00–23:59)" className={`px-1.5 py-1 text-[10px] font-black cursor-pointer transition-colors ${isPM ? 'bg-cosmic-gold text-cosmic-950' : 'bg-cosmic-900 text-slate-300 hover:text-white'}`}>PM</button>
           </div>
         </div>
       </div>
       <div className="mt-1 flex items-center justify-between text-[9.5px] font-semibold text-amber-300/85 px-0.5">
         <span>✦ {praharLabel}</span>
-        <span className="font-mono text-slate-400">{formatNumber(String(h24).padStart(2, '0'))}:{formatNumber(String(dispM).padStart(2, '0'))}</span>
+        <span className="font-mono text-slate-400">
+          {formatNumber(String(h24).padStart(2, '0'))}:{formatNumber(String(dispM).padStart(2, '0'))}:{formatNumber(String(dispS).padStart(2, '0'))} ({language === 'or' ? 'ଘ:ମି:ସେ' : language === 'hi' ? 'घं:मि:से' : 'H:M:S'})
+        </span>
       </div>
     </div>
   );

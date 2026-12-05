@@ -178,17 +178,14 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private String pendingBillingReqId = null;
     private boolean pendingBillingConsumable = false;
 
-    private boolean isSecureScreenActive = true;
+    private boolean isSecureScreenActive = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // OS-level Anti-Screenshot & Screen-Recording Protection (FLAG_SECURE) for Play Store APK
-        getWindow().setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        );
+        // Screenshot lock (WindowManager.LayoutParams.FLAG_SECURE) temporarily paused until final Play Store build
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         webView = new WebView(this);
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -1000,13 +997,13 @@ fs.writeFileSync(path.join(base, 'app/src/main/java/in/kaliapanjika/pro/MainActi
 // strings.xml & adaptive launcher icon XMLs
 const strings = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">DivyaJyoti: Panchang &amp; Kundali</string>
+    <string name="app_name">DivyaJyoti Vedic Panchang</string>
 </resources>`;
 fs.writeFileSync(path.join(base, 'app/src/main/res/values/strings.xml'), strings);
 
 const launcherBgXml = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#050738</color>
+    <color name="ic_launcher_background">#140927</color>
 </resources>`;
 fs.writeFileSync(path.join(base, 'app/src/main/res/values/ic_launcher_background.xml'), launcherBgXml);
 

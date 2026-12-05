@@ -4,7 +4,7 @@
 //  • 3D-Styled Celestial Horizon Arc tracking Sun (Day) / Moon (Night) transit
 //  • Live 6-Window Muhurta & Bela Status Matrix with real-time countdowns
 // ============================================================================
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { DayPanjika, MuhurtaWindow } from '../../types/panjika';
 import { MoonStar, Sunrise, Sparkles, ShieldAlert, Clock, ArrowUpRight, Calendar } from 'lucide-react';
@@ -13,6 +13,7 @@ import type { NavTab } from '../layout/NavigationBar';
 import {
   CivilDateParts,
   IST_OFFSET_MS,
+  addCivilDays,
   getCivilWeekday,
   getIstCivilDateParts,
 } from '../../core/astronomy/istTime';
@@ -25,6 +26,7 @@ import {
 interface Props {
   panjika: DayPanjika;
   tomorrowSunrise: string;
+  yesterdaySunset?: string;
   selectedDate?: string;
   onNavigate?: (tab: NavTab) => void;
 }
@@ -42,9 +44,13 @@ interface EventRow {
   progressPct: number;
 }
 
-export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomorrowSunrise, selectedDate, onNavigate }) => {
+export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomorrowSunrise, yesterdaySunset, selectedDate, onNavigate }) => {
   const { language, formatNumber, formatTime } = useI18n();
   const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    setNow(new Date());
+  }, [selectedDate, panjika.date]);
 
   const targetDateStr = selectedDate || panjika.date;
   const istNowParts = getIstCivilDateParts(now);
@@ -80,11 +86,13 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
       ? L('ସୂର୍ଯ୍ୟାସ୍ତ ପର୍ଯ୍ୟନ୍ତ', 'सूर्यास्त तक', 'Until Sunset')
       : L('ସୂର୍ଯ୍ୟୋଦୟ ପର୍ଯ୍ୟନ୍ତ', 'सूर्योदय तक', 'Until Sunrise');
 
-  const nightStart = sunset
-    ? isPreDawn
-      ? new Date(sunset.getTime() - 86400000)
-      : sunset
-    : null;
+  const nightStart = isPreDawn
+    ? (yesterdaySunset
+        ? clockToIstInstant(addCivilDays(targetParts, -1), yesterdaySunset, 0)
+        : sunset
+          ? new Date(sunset.getTime() - 86400000)
+          : null)
+    : sunset;
   const cycleStart = isDay ? sunrise : nightStart;
   const cycleEnd = isDay ? sunset : nextRise;
   const progress = !isViewingToday
@@ -104,18 +112,12 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
   const pala = Math.floor((secSinceSunrise % 1440) / 24);
   const vipala = Math.floor(((secSinceSunrise % 24) / 24) * 60);
 
-  // Derive Vijaya Muhurta window dynamically from sunrise-sunset in pure IST minutes
+  // Derive Vijaya Muhurta window dynamically (11th Muhurta of 15-Muhurta Dinamana, synced with odia_calendar_engine)
   const vijayaWindow: MuhurtaWindow = useMemo(() => {
     const sr = parseClock(panjika.sunrise);
     const ss = parseClock(panjika.sunset);
-    if (!sr || !ss) {
-      return { nameKey: 'vijaya', start: '02:12 PM', end: '03:00 PM', isAuspicious: true };
-    }
-    const srMin = sr.h * 60 + sr.m;
-    const ssMin = ss.h * 60 + ss.m;
-    if (ssMin <= srMin) {
-      return { nameKey: 'vijaya', start: '02:12 PM', end: '03:00 PM', isAuspicious: true };
-    }
+    const srMin = sr ? sr.h * 60 + sr.m : 360;
+    const ssMin = ss && (ss.h * 60 + ss.m) > srMin ? ss.h * 60 + ss.m : srMin + 720;
     const dayMin = ssMin - srMin;
     const vStartMin = Math.round(srMin + (dayMin * 10) / 15);
     const vEndMin = Math.round(srMin + (dayMin * 11) / 15);
@@ -128,6 +130,8 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
     };
     return { nameKey: 'vijaya', start: fmt(vStartMin), end: fmt(vEndMin), isAuspicious: true };
   }, [panjika.sunrise, panjika.sunset]);
+
+  const isAbhijitGood = panjika.muhurtas.abhijit.isAuspicious !== false;
 
   const events: EventRow[] = [
     {
@@ -143,9 +147,11 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
     {
       key: 'abhijit',
       win: panjika.muhurtas.abhijit,
-      good: true,
+      good: isAbhijitGood,
       label: L('ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ', 'अभिजित् मुहूर्त', 'Abhijit Muhurta'),
-      subLabel: L('ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧି', 'सर्वकार्य सिद्धि', 'All Auspicious Works'),
+      subLabel: isAbhijitGood
+        ? L('ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧି', 'सर्वकार्य सिद्धि', 'All Auspicious Works')
+        : L('ବୁଧବାର ବର୍ଜ୍ୟ (ଅଶୁଭ)', 'बुधवार को वर्जित', 'Avoid on Wednesdays'),
       status: 'done',
       remainingMs: 0,
       progressPct: 100,
@@ -183,9 +189,9 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
     {
       key: 'gulika',
       win: panjika.muhurtas.gulika,
-      good: true,
+      good: false,
       label: L('ଗୁଳିକ କାଳ', 'गुलिक काल', 'Gulika Kaal'),
-      subLabel: L('ସଞ୍ଚୟ ଓ ପୁନରାବୃତ୍ତି', 'संचय व पुनरावृत्ति', 'Accumulation & Repeat'),
+      subLabel: L('ଶୁଭ ଆରମ୍ଭ ସତର୍କତା', 'शुभ आरंभ में सावधानी', 'Caution • Non-Auspicious'),
       status: 'done',
       remainingMs: 0,
       progressPct: 100,
@@ -227,7 +233,21 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
     `${pad2(clockH24 % 12 === 0 ? 12 : clockH24 % 12)}:${pad2(istShiftedNow.getUTCMinutes())}:${pad2(istShiftedNow.getUTCSeconds())}`
   );
   const ampm =
-    clockH24 >= 12 ? L('ଅପରାହ୍ଣ', 'अपराह्न', 'PM') : L('ପୂର୍ବାହ୍ନ', 'पूर्वाह्न', 'AM');
+    language === 'en'
+      ? clockH24 >= 12
+        ? 'PM'
+        : 'AM'
+      : clockH24 < 4
+        ? L('ନିଶୀଥ', 'निशीथ', 'AM')
+        : clockH24 < 7
+          ? L('ପ୍ରାତଃ', 'प्रातः', 'AM')
+          : clockH24 < 12
+            ? L('ପୂର୍ବାହ୍ନ', 'पूर्वाह्न', 'AM')
+            : clockH24 < 17
+              ? L('ଅପରାହ୍ନ', 'अपराह्न', 'PM')
+              : clockH24 < 20
+                ? L('ସନ୍ଧ୍ୟା', 'सायं', 'PM')
+                : L('ରାତ୍ରି', 'रात्रि', 'PM');
   const targetWeekday = getCivilWeekday(targetParts);
   const dateStr = `${WEEKDAYS_FULL_I18N[language][targetWeekday]}, ${formatNumber(targetParts.day)} ${FULL_MONTHS_I18N[language][targetParts.month]} ${formatNumber(targetParts.year)}`;
   const daySpanMs = sunrise && sunset && sunset > sunrise ? sunset.getTime() - sunrise.getTime() : 0;
@@ -248,11 +268,17 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/20 px-4 py-2.5 sm:px-5 bg-black/20">
         <span className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.25em] text-amber-200">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-          </span>
-          {L('ପ୍ରତ୍ୟକ୍ଷ ସମୟ ଓ ମୁହୂର୍ତ୍ତ କେନ୍ଦ୍ର (କାଳଚକ୍ର)', 'लाइव कमांड सेंटर (कालचक्र)', 'Live Command Center')}
+          {isViewingToday ? (
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            </span>
+          ) : (
+            <Calendar className="h-3.5 w-3.5 text-cyan-300" />
+          )}
+          {isViewingToday
+            ? L('ପ୍ରତ୍ୟକ୍ଷ ସମୟ ଓ ମୁହୂର୍ତ୍ତ କେନ୍ଦ୍ର (କାଳଚକ୍ର)', 'लाइव कमांड सेंटर (कालचक्र)', 'Live Command Center')
+            : L('ଚୟନିତ ତାରିଖ ମୁହୂର୍ତ୍ତ ସୂଚୀ (କାଳଚକ୍ର)', 'चयनित तिथि मुहूर्त सूची (कालचक्र)', 'Selected Date Muhurta Schedule')}
         </span>
 
         <div className="flex items-center gap-2">
@@ -292,68 +318,172 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
         {/* Left Column: 3D Horizon Arc + Live Digital & Vedic Clock (5 cols) */}
         <div className="flex w-full min-w-0 flex-col items-center justify-between rounded-2xl border border-amber-400/25 bg-gradient-to-b from-slate-900/80 to-black/60 p-4 lg:col-span-5 shadow-inner">
           {/* 3D Celestial Horizon Dome SVG */}
-          <div className="relative w-full max-w-[230px] pt-1">
-            <svg viewBox="0 0 220 78" className="w-full overflow-visible">
+          <div className="relative w-full max-w-[250px] pt-1">
+            <svg viewBox="0 0 220 90" className="w-full overflow-visible">
               <defs>
                 <linearGradient id="horizonArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor={isDay ? '#f97316' : '#6366f1'} stopOpacity="0.35" />
-                  <stop offset="50%" stopColor={isDay ? '#facc15' : '#38bdf8'} stopOpacity="0.95" />
-                  <stop offset="100%" stopColor={isDay ? '#ea580c' : '#818cf8'} stopOpacity="0.35" />
+                  <stop offset="0%" stopColor={isDay ? '#fb923c' : '#818cf8'} stopOpacity="0.65" />
+                  <stop offset="50%" stopColor={isDay ? '#fef08a' : '#38bdf8'} stopOpacity="1" />
+                  <stop offset="100%" stopColor={isDay ? '#ea580c' : '#a78bfa'} stopOpacity="0.7" />
+                </linearGradient>
+                <linearGradient id="skyDomeFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor={isDay ? '#fbbf24' : '#6366f1'} stopOpacity="0.18" />
+                  <stop offset="70%" stopColor={isDay ? '#f97316' : '#312e81'} stopOpacity="0.06" />
+                  <stop offset="100%" stopColor="#020617" stopOpacity="0" />
+                </linearGradient>
+                <linearGradient id="horizonDiscGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="rgba(251,191,36,0.06)" />
+                  <stop offset="50%" stopColor="rgba(56,189,248,0.16)" />
+                  <stop offset="100%" stopColor="rgba(251,191,36,0.06)" />
                 </linearGradient>
                 <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor={isDay ? '#fef08a' : '#e0f2fe'} stopOpacity="1" />
-                  <stop offset="45%" stopColor={isDay ? '#f59e0b' : '#38bdf8'} stopOpacity="0.65" />
+                  <stop offset="0%" stopColor={isDay ? '#ffffff' : '#f0f9ff'} stopOpacity="0.95" />
+                  <stop offset="35%" stopColor={isDay ? '#fbbf24' : '#38bdf8'} stopOpacity="0.6" />
                   <stop offset="100%" stopColor="#000000" stopOpacity="0" />
                 </radialGradient>
+                <radialGradient id="orbSphere" cx="35%" cy="32%" r="65%">
+                  <stop offset="0%" stopColor="#ffffff" />
+                  <stop offset="45%" stopColor={isDay ? '#fde047' : '#bae6fd'} />
+                  <stop offset="100%" stopColor={isDay ? '#d97706' : '#0284c7'} />
+                </radialGradient>
+                <filter id="orbDropGlow" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="2.2" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
               </defs>
 
-              {/* 3D Perspective Equatorial Grid Ellipses */}
+              {/* Soft Twilight Celestial Sky Dome */}
+              <path d="M 28 66 A 82 50 0 0 1 192 66 Z" fill="url(#skyDomeFill)" />
+
+              {/* 3D Layered Perspective Horizon Stage */}
               <ellipse
                 cx="110"
                 cy="66"
-                rx="86"
-                ry="10"
-                fill="none"
-                stroke="rgba(148,163,184,0.22)"
+                rx="90"
+                ry="12"
+                fill="url(#horizonDiscGrad)"
+                stroke="rgba(251,191,36,0.28)"
                 strokeWidth="0.9"
-                strokeDasharray="3 3"
               />
-              {/* Background Semi-Circular Celestial Track */}
+              <ellipse
+                cx="110"
+                cy="66"
+                rx="64"
+                ry="7"
+                fill="none"
+                stroke="rgba(148,163,184,0.2)"
+                strokeWidth="0.7"
+                strokeDasharray="2 3"
+              />
+              <line x1="20" y1="66" x2="200" y2="66" stroke="rgba(148,163,184,0.22)" strokeWidth="0.8" />
+
+              {/* Background Celestial Orbit Path & Degree Ticks */}
               <path
                 d="M 28 66 A 82 50 0 0 1 192 66"
                 fill="none"
-                stroke="rgba(148,163,184,0.2)"
-                strokeWidth="2.5"
-                strokeDasharray="4 4"
+                stroke="rgba(148,163,184,0.22)"
+                strokeWidth="2.4"
+                strokeDasharray="3.5 3.5"
               />
+              {[30, 60, 90, 120, 150].map((deg) => {
+                const rad = (deg * Math.PI) / 180;
+                const x1 = 110 + 78 * Math.cos(rad);
+                const y1 = 66 - 47.5 * Math.sin(rad);
+                const x2 = 110 + 85 * Math.cos(rad);
+                const y2 = 66 - 52 * Math.sin(rad);
+                return (
+                  <line
+                    key={deg}
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke={deg === 90 ? 'rgba(251,191,36,0.7)' : 'rgba(148,163,184,0.3)'}
+                    strokeWidth={deg === 90 ? '1.3' : '0.8'}
+                  />
+                );
+              })}
+
+              {/* Zenith Abhijit Peak Diamond */}
+              <polygon points="110,12 113,16 110,20 107,16" fill="#fde047" opacity="0.85" />
+
               {/* Active Traversed Path */}
               <path
                 d="M 28 66 A 82 50 0 0 1 192 66"
+                pathLength={100}
                 fill="none"
                 stroke="url(#horizonArcGrad)"
-                strokeWidth="3"
-                strokeDasharray="240"
-                strokeDashoffset={240 * (1 - progress)}
+                strokeWidth="3.2"
+                strokeDasharray={100}
+                strokeDashoffset={100 * (1 - progress)}
                 strokeLinecap="round"
               />
 
-              {/* Live 3D Sun / Moon Orb on Horizon Arc */}
-              <circle cx={orbX} cy={orbY} r="13" fill="url(#orbGlow)" />
+              {/* Vertical Altitude Projection Beam & Horizon Ground Shadow */}
+              <line
+                x1={orbX}
+                y1={orbY}
+                x2={orbX}
+                y2={66}
+                stroke={isDay ? 'rgba(253,224,71,0.38)' : 'rgba(56,189,248,0.38)'}
+                strokeWidth="0.9"
+                strokeDasharray="2 2"
+              />
+              <ellipse
+                cx={orbX}
+                cy={66}
+                rx="6.5"
+                ry="2.2"
+                fill={isDay ? 'rgba(251,191,36,0.45)' : 'rgba(56,189,248,0.45)'}
+              />
+
+              {/* Live 3D Specular Sun / Moon Orb with Rotating Corona Mandala */}
+              <circle cx={orbX} cy={orbY} r="17" fill="url(#orbGlow)" />
+              <g transform={`translate(${orbX} ${orbY})`}>
+                <circle
+                  cx="0"
+                  cy="0"
+                  r="10.5"
+                  fill="none"
+                  stroke={isDay ? '#fde047' : '#7dd3fc'}
+                  strokeWidth="1"
+                  strokeDasharray="2.5 2.5"
+                  opacity="0.8"
+                >
+                  <animateTransform
+                    attributeName="transform"
+                    type="rotate"
+                    from="0"
+                    to="360"
+                    dur="16s"
+                    repeatCount="indefinite"
+                  />
+                </circle>
+              </g>
               <circle
                 cx={orbX}
                 cy={orbY}
-                r="5.5"
-                fill={isDay ? '#fde047' : '#bae6fd'}
+                r="6.2"
+                fill="url(#orbSphere)"
                 stroke="#ffffff"
-                strokeWidth="1.2"
+                strokeWidth="0.9"
+                filter="url(#orbDropGlow)"
               />
 
-              {/* East / West Horizon Labels */}
-              <text x="16" y="74" fill="#94a3b8" fontSize="8" fontWeight="bold">
-                {isDay ? '🌅' : '🌇'}
+              {/* East (Sunrise) & West (Sunset) Horizon Beacon Nodes */}
+              <circle cx="28" cy="66" r="4.2" fill="rgba(251,146,60,0.28)" />
+              <circle cx="28" cy="66" r="2.2" fill="#fb923c" />
+              <circle cx="192" cy="66" r="4.2" fill="rgba(244,63,94,0.28)" />
+              <circle cx="192" cy="66" r="2.2" fill="#f43f5e" />
+
+              <text x="28" y="83" textAnchor="middle" fill="#fdba74" fontSize="7.2" fontWeight="bold">
+                {isDay ? L('ଉଦୟ', 'उदय', 'RISE') : L('ଅସ୍ତ', 'अस्त', 'SET')}
               </text>
-              <text x="194" y="74" fill="#94a3b8" fontSize="8" fontWeight="bold">
-                {isDay ? '🌇' : '🌅'}
+              <text x="192" y="83" textAnchor="middle" fill="#fda4af" fontSize="7.2" fontWeight="bold">
+                {isDay ? L('ଅସ୍ତ', 'अस्त', 'SET') : L('ଉଦୟ', 'उदय', 'RISE')}
               </text>
             </svg>
           </div>
@@ -409,9 +539,9 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
 
           {/* Cycle Progress Bar */}
           <div className="mt-2.5 w-full">
-            <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-bold uppercase text-slate-400">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] font-bold uppercase text-slate-400">
               <span className="whitespace-nowrap">
-                {formatTime(isDay ? panjika.sunrise : panjika.sunset)}
+                {formatTime(isDay ? panjika.sunrise : isPreDawn ? (yesterdaySunset || panjika.sunset) : panjika.sunset)}
               </span>
               <span className="shrink-0 text-amber-300 font-black">
                 {!isViewingToday
@@ -523,7 +653,7 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
                 </span>
               </div>
 
-              {onNavigate && (e.key === 'brahma' || e.key === 'abhijit' || e.key === 'vijaya' || e.key === 'rahu') && (
+              {onNavigate && (e.key === 'brahma' || (e.key === 'abhijit' && e.good) || e.key === 'vijaya' || e.key === 'rahu') && (
                 <button
                   type="button"
                   onClick={() =>

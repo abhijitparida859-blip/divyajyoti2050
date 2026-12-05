@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
-import { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
+import { calculateOdiaCalendarDay, DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
+import { getIstCivilDateParts } from '../../core/astronomy/istTime';
 import { formatGitaReference, getDailyGitaShloka } from '../../core/panjika/daily_gita_shlokas';
 import {
   FESTIVAL_PUJA_SAMAGRI_KITS,
@@ -16,6 +17,15 @@ import {
   WishOccasionId,
   getWishOccasionMeta,
 } from '../../core/social/royalWishCatalog';
+import {
+  DAILY_GREETING_PRESETS,
+  DailyGreetingId,
+  PHOTO_SCENIC_FRAMES,
+  ScenicCategoryFilter,
+  VIDEO_SCENIC_FRAMES,
+  getDailyGreetingPreset,
+  resolveAutoGreetingMode,
+} from '../../core/social/scenicFramesCatalog';
 import {
   downloadStatusCard,
   renderStatusCardPreviewDataUrl,
@@ -45,7 +55,7 @@ import {
   exportPujaPatrikaPdf,
   renderPujaPatrikaDataUrl,
 } from '../../core/social/royalPatrikaRenderer';
-import { triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
+import { printImageDataUrl } from '../../core/share/mobilePosterShare';
 import { PlanSku } from '../../core/commerce/plans';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { RoyalPosterAccessGateModal } from './RoyalPosterAccessGateModal';
@@ -155,6 +165,11 @@ interface Props {
   controlledTool?: VedicTithiToolKey;
   toolSignal?: number;
   onJumpToDate?: (year: number, month0: number, day: number) => void;
+  initialOccasion?: WishOccasionId;
+  initialFormat?: StudioFormat;
+  compactModalHost?: boolean;
+  gitaOverride?: { sanskrit: string; meaning: string; reference: string };
+  formattedDateLabel?: string;
 }
 
 export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
@@ -169,6 +184,11 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
   controlledTool,
   toolSignal,
   onJumpToDate,
+  initialOccasion,
+  initialFormat,
+  compactModalHost = false,
+  gitaOverride,
+  formattedDateLabel,
 }) => {
   const { language, formatNumber, tTithiFromKey, tNakshatra } = useI18n();
   useCommerce();
@@ -183,28 +203,32 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     }
   }, [controlledTool, toolSignal]);
 
-  // Auto-Synced Daily Bhagavad Gita Shloka for selected calendar date!
+  // Auto-Synced Daily Bhagavad Gita Shloka for selected calendar date (or card-specific override)!
   const dailyGita = useMemo(() => {
-    const dt = new Date(
-      selectedDayInfo.gregorianYear,
-      selectedDayInfo.gregorianMonth,
-      selectedDayInfo.dayOfMonth
-    );
-    const shloka = getDailyGitaShloka(dt);
+    if (gitaOverride) return gitaOverride;
+    const shloka = getDailyGitaShloka(selectedDayInfo.dateStr);
     return {
       sanskrit: language === 'or' ? shloka.saOr : language === 'hi' ? shloka.saHi : shloka.saEn,
       meaning: language === 'or' ? shloka.meaningOr : language === 'hi' ? shloka.meaningHi : shloka.meaningEn,
       reference: formatGitaReference(shloka, language, formatNumber),
     };
-  }, [selectedDayInfo.gregorianYear, selectedDayInfo.gregorianMonth, selectedDayInfo.dayOfMonth, language, formatNumber]);
+  }, [gitaOverride, selectedDayInfo.dateStr, language, formatNumber]);
 
   // 1. Royal All-Occasion Poster & 9:16 Luxury Video Studio State
   const [statusBusy, setStatusBusy] = useState<'none' | 'share' | 'download' | 'video_share' | 'video_download'>('none');
   const [videoExportPct, setVideoExportPct] = useState<number>(0);
   const [statusFeedback, setStatusFeedback] = useState('');
-  const [occasion, setOccasion] = useState<WishOccasionId>('panchang');
-  const [studioFormat, setStudioFormat] = useState<StudioFormat>('poster_png');
+  const [occasion, setOccasion] = useState<WishOccasionId>(initialOccasion || 'panchang');
+  const [studioFormat, setStudioFormat] = useState<StudioFormat>(initialFormat || 'poster_png');
   const [posterTheme, setPosterTheme] = useState<StatusPosterTheme>('palace_jharokha');
+  const [dailyGreeting, setDailyGreeting] = useState<DailyGreetingId>(() => resolveAutoGreetingMode());
+  const [scenicPhotoFrameId, setScenicPhotoFrameId] = useState<string>(
+    () => getDailyGreetingPreset('auto').defaultPhotoFrameId
+  );
+  const [scenicVideoFrameId, setScenicVideoFrameId] = useState<string>(
+    () => getDailyGreetingPreset('auto').defaultVideoFrameId
+  );
+  const [scenicFilter, setScenicFilter] = useState<ScenicCategoryFilter>('all');
   const [posterProfile, setPosterProfile] = useState<SavedPosterProfile>(() => loadPosterProfile());
 
   // Personalized / Occasion-Specific Fields
@@ -220,7 +244,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
   const [weddingFunctions, setWeddingFunctions] = useState<string>('');
   const [dressCode, setDressCode] = useState<string>('');
   const [eventDateStr, setEventDateStr] = useState<string>(selectedDayInfo.dateStr);
-  const [eventTimeStr, setEventTimeStr] = useState<string>('07:30 PM');
+  const [eventTimeStr, setEventTimeStr] = useState<string>('');
   const [eventVenue, setEventVenue] = useState<string>('');
 
   // 30 Copyright-Free Studio MP3s + Phone Song Upload State
@@ -390,13 +414,13 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     try {
       if (mode === 'pdf') {
         await exportPujaPatrikaPdf(pujaPatrikaInput);
-        setPujaNotice(L('✓ ଶାହୀ ପୂଜା ପତ୍ରିକା A4 PDF ଡାଉନଲୋଡ଼ ହେଲା!', '✓ शाही पूजा पत्रिका A4 PDF डाउनलोड हुई!', '✓ Royal Puja Patrika A4 PDF saved!'));
+        setPujaNotice(L('✓ ପୂଜା ପତ୍ରିକା A4 PDF ଡାଉନଲୋଡ଼ ହେଲା!', '✓ शाही पूजा पत्रिका A4 PDF डाउनलोड हुई!', '✓ Royal Puja Patrika A4 PDF saved!'));
       } else {
         const res = await exportPujaPatrikaImage(pujaPatrikaInput, mode === 'share' ? 'share' : 'download');
         setPujaNotice(
           res === 'shared'
-            ? L('✓ ଶାହୀ ପୂଜା କାର୍ଡ WhatsApp ରେ ସେୟାର୍ ହେଲା!', '✓ शाही पूजा कार्ड WhatsApp पर शेयर हुआ!', '✓ Royal Puja Card shared!')
-            : L('✓ ଶାହୀ ପୂଜା କାର୍ଡ (PNG) ଡାଉନଲୋଡ଼ ହେଲା!', '✓ शाही पूजा कार्ड (PNG) डाउनलोड हुआ!', '✓ Royal Puja Card (PNG) saved!')
+            ? L('✓ ପୂଜା କାର୍ଡ WhatsApp ରେ ସେୟାର୍ ହେଲା!', '✓ शाही पूजा कार्ड WhatsApp पर शेयर हुआ!', '✓ Royal Puja Card shared!')
+            : L('✓ ପୂଜା କାର୍ଡ (PNG) ଡାଉନଲୋଡ଼ ହେଲା!', '✓ शाही पूजा कार्ड (PNG) डाउनलोड हुआ!', '✓ Royal Puja Card (PNG) saved!')
         );
       }
     } finally {
@@ -434,6 +458,19 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     } else if (nextOcc !== 'panchang') {
       promptGateFirstIfLocked(isVideoMode ? 'video' : 'poster');
     }
+  };
+
+  const handleSelectDailyGreeting = (gId: DailyGreetingId) => {
+    setDailyGreeting(gId);
+    const preset = getDailyGreetingPreset(gId);
+    setScenicPhotoFrameId(preset.defaultPhotoFrameId);
+    setScenicVideoFrameId(preset.defaultVideoFrameId);
+    const metaNow = getWishOccasionMeta(occasion);
+    if (metaNow.isInvitation || occasion === 'birthday' || occasion === 'anniversary' || occasion === 'congrats' || occasion === 'shraddhanjali') {
+      setOccasion('gita_suvichar');
+    }
+    setCustomGreetingTitle('');
+    setCustomGreetingBlessing('');
   };
 
   const handleSelectFormat = (fmt: StudioFormat) => {
@@ -529,11 +566,37 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     e.target.value = '';
   };
 
-  const tithiLocalized = tTithiFromKey(selectedDayInfo.panjika.tithi.nameKey);
-  const nakshatraLocalized = tNakshatra(selectedDayInfo.panjika.nakshatra.nameKey);
+  const effectiveEventDayInfo = useMemo(() => {
+    if (activeMeta.needsVenueTime && eventDateStr && eventDateStr !== selectedDayInfo.dateStr) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(eventDateStr);
+      if (m) {
+        return calculateOdiaCalendarDay(
+          new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])),
+          lat,
+          lon,
+          editionId,
+          stateEn
+        );
+      }
+    }
+    return selectedDayInfo;
+  }, [activeMeta.needsVenueTime, eventDateStr, selectedDayInfo, lat, lon, editionId, stateEn]);
+
+  const isCardViewingToday = useMemo(() => {
+    const nowIst = getIstCivilDateParts(new Date());
+    return (
+      effectiveEventDayInfo.gregorianYear === nowIst.year &&
+      effectiveEventDayInfo.gregorianMonth === nowIst.month &&
+      effectiveEventDayInfo.dayOfMonth === nowIst.day
+    );
+  }, [effectiveEventDayInfo]);
+
+  const tithiLocalized = tTithiFromKey(effectiveEventDayInfo.panjika.tithi.nameKey);
+  const nakshatraLocalized = tNakshatra(effectiveEventDayInfo.panjika.nakshatra.nameKey);
 
   const buildCardPayload = (forPreview = false) => ({
-    dayInfo: selectedDayInfo,
+    dayInfo: effectiveEventDayInfo,
+    isViewingToday: isCardViewingToday,
     cityLabel,
     stateLabel,
     stateEn,
@@ -542,21 +605,23 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     nakshatraLabel: nakshatraLocalized,
     tithiDuration:
       language === 'or'
-        ? selectedDayInfo.tithiTiming?.durationStrOr
+        ? effectiveEventDayInfo.tithiTiming?.durationStrOr
         : language === 'hi'
-        ? selectedDayInfo.tithiTiming?.durationStrHi
-        : selectedDayInfo.tithiTiming?.durationStrEn,
+        ? effectiveEventDayInfo.tithiTiming?.durationStrHi
+        : effectiveEventDayInfo.tithiTiming?.durationStrEn,
     nakshatraDuration:
       language === 'or'
-        ? selectedDayInfo.nakshatraTiming?.durationStrOr
+        ? effectiveEventDayInfo.nakshatraTiming?.durationStrOr
         : language === 'hi'
-        ? selectedDayInfo.nakshatraTiming?.durationStrHi
-        : selectedDayInfo.nakshatraTiming?.durationStrEn,
+        ? effectiveEventDayInfo.nakshatraTiming?.durationStrHi
+        : effectiveEventDayInfo.nakshatraTiming?.durationStrEn,
     shlokaSanskrit: dailyGita.sanskrit,
     shlokaMeaning: dailyGita.meaning,
     shlokaReference: dailyGita.reference,
     occasion,
     posterTheme,
+    scenicFrameId: scenicPhotoFrameId,
+    dailyGreeting,
     customGreetingTitle: customGreetingTitle.trim() || undefined,
     customGreetingBlessing: customGreetingBlessing.trim() || undefined,
     recipientName: recipientName.trim() || undefined,
@@ -568,9 +633,9 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     hashtag: eventHashtag.trim() || undefined,
     weddingFunctions: weddingFunctions.trim() || undefined,
     dressCode: dressCode.trim() || undefined,
-    eventDateStr: eventDateStr || undefined,
-    eventTimeStr: eventTimeStr.trim() || undefined,
-    eventVenue: eventVenue.trim() || undefined,
+    eventDateStr: activeMeta.needsVenueTime ? (eventDateStr || undefined) : selectedDayInfo.dateStr,
+    eventTimeStr: activeMeta.needsVenueTime ? (eventTimeStr.trim() || undefined) : undefined,
+    eventVenue: activeMeta.needsVenueTime ? (eventVenue.trim() || undefined) : undefined,
     customSenderName: posterProfile.senderName.trim() || undefined,
     customSenderSubtitle: posterProfile.senderSubtitle.trim() || undefined,
     customSenderPhotoDataUrl: posterProfile.photoDataUrl || undefined,
@@ -578,13 +643,15 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
   });
 
   const buildVideoSpec = (forPreview = false): RoyalVideoSpec => ({
-    dayInfo: selectedDayInfo,
+    dayInfo: effectiveEventDayInfo,
     cityLabel,
     stateLabel,
     stateEn,
     language,
     occasion,
     theme: posterTheme,
+    scenicFrameId: scenicVideoFrameId,
+    dailyGreeting,
     tithiLabel: tithiLocalized,
     nakshatraLabel: nakshatraLocalized,
     gitaSanskrit: dailyGita.sanskrit,
@@ -601,9 +668,9 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     hashtag: eventHashtag.trim() || undefined,
     weddingFunctions: weddingFunctions.trim() || undefined,
     dressCode: dressCode.trim() || undefined,
-    eventDateStr: eventDateStr || undefined,
-    eventTimeStr: eventTimeStr.trim() || undefined,
-    eventVenue: eventVenue.trim() || undefined,
+    eventDateStr: activeMeta.needsVenueTime ? (eventDateStr || undefined) : selectedDayInfo.dateStr,
+    eventTimeStr: activeMeta.needsVenueTime ? (eventTimeStr.trim() || undefined) : undefined,
+    eventVenue: activeMeta.needsVenueTime ? (eventVenue.trim() || undefined) : undefined,
     senderName: posterProfile.senderName.trim() || undefined,
     senderSubtitle: posterProfile.senderSubtitle.trim() || undefined,
     senderPhotoDataUrl: posterProfile.photoDataUrl || undefined,
@@ -636,6 +703,8 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     language,
     occasion,
     posterTheme,
+    dailyGreeting,
+    scenicPhotoFrameId,
     dailyGita.sanskrit,
     customGreetingTitle,
     customGreetingBlessing,
@@ -706,6 +775,8 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     language,
     occasion,
     posterTheme,
+    dailyGreeting,
+    scenicVideoFrameId,
     dailyGita.sanskrit,
     customGreetingTitle,
     customGreetingBlessing,
@@ -744,7 +815,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     }
     if (sku === 'video_pack_10_rs5') {
       return L(
-        '✓ ₹୫ ପ୍ୟାକ୍ ଅନଲକ୍ ହେଲା — ୧୦ଟି ଶାହୀ 9:16 ଭିଡିଓ କ୍ରେଡିଟ୍ ଯୋଗ ହେଲା!',
+        '✓ ₹୫ ପ୍ୟାକ୍ ଅନଲକ୍ ହେଲା — ୧୦ଟି 9:16 ଭିଡିଓ କ୍ରେଡିଟ୍ ଯୋଗ ହେଲା!',
         '✓ ₹5 पैक अनलॉक हुआ — १० शाही 9:16 वीडियो क्रेडिट जुड़ गए!',
         '✓ ₹5 Pack Unlocked — 10 Luxury 9:16 Video Credits added!'
       );
@@ -769,10 +840,10 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     }
   };
 
-  const ensurePosterUnlockedAndConsume = (): boolean => {
+  const canExportPoster = (): boolean => {
     if (!isCustomOrPremiumCreation) return true;
     const q = entitlementService.getPosterStudioQuota();
-    if (!q.canExport || !entitlementService.consumePosterStudioCredit().ok) {
+    if (!q.canExport) {
       setGateMode('poster');
       setGateModalOpen(true);
       return false;
@@ -780,9 +851,9 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     return true;
   };
 
-  const ensureVideoUnlockedAndConsume = (): boolean => {
+  const canExportVideo = (): boolean => {
     const q = entitlementService.getVideoStudioQuota();
-    if (!q.canExport || !entitlementService.consumeVideoStudioCredit().ok) {
+    if (!q.canExport) {
       setGateMode('video');
       setGateModalOpen(true);
       return false;
@@ -791,11 +862,17 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
   };
 
   const handleShareStatusCard = async () => {
-    if (!ensurePosterUnlockedAndConsume()) return;
+    if (!canExportPoster()) return;
     setStatusBusy('share');
     setStatusFeedback('');
     try {
       const res = await shareOrDownloadStatusCard(buildCardPayload(false));
+      if (res === 'cancelled') {
+        setStatusFeedback(L('ସେୟାର୍ ବାତିଲ୍ ହେଲା (କ୍ରେଡିଟ୍ କଟାଯାଇନାହିଁ)।', 'शेयर रद्द किया गया (क्रेडिट सुरक्षित है)।', 'Share cancelled (credit not deducted).'));
+        return;
+      }
+      if (res === 'unsupported') return;
+      if (isCustomOrPremiumCreation) entitlementService.consumePosterStudioCredit();
       if (res === 'shared') {
         setStatusFeedback(L('✓ WhatsApp / ସୋସିଆଲ୍ କାର୍ଡ ସେୟାର୍ ହେଲା!', '✓ WhatsApp / स्टेटस कार्ड शेयर हो गया!', '✓ HD Status Card shared!'));
       } else if (res === 'downloaded') {
@@ -807,12 +884,13 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
   };
 
   const handleDownloadStatusCardOnly = async () => {
-    if (!ensurePosterUnlockedAndConsume()) return;
+    if (!canExportPoster()) return;
     setStatusBusy('download');
     setStatusFeedback('');
     try {
       const res = await downloadStatusCard(buildCardPayload(false));
       if (res === 'downloaded') {
+        if (isCustomOrPremiumCreation) entitlementService.consumePosterStudioCredit();
         setStatusFeedback(L('✓ HD PNG ପୋଷ୍ଟର ଗ୍ୟାଲେରୀରେ ସେଭ୍ ହେଲା!', '✓ HD PNG पोस्टर गैलरी में सेव हो गया!', '✓ HD PNG Poster saved!'));
       }
     } finally {
@@ -821,14 +899,14 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
   };
 
   const handleExportRoyalVideo = async (action: 'share' | 'download') => {
-    if (!ensureVideoUnlockedAndConsume()) return;
+    if (!canExportVideo()) return;
     stopLiveMusicPreview();
     setMusicPreviewPlaying(false);
     setStatusBusy(action === 'share' ? 'video_share' : 'video_download');
     setVideoExportPct(4);
     setStatusFeedback(
       L(
-        '🎬 ଶାହୀ 9:16 ଭିଡିଓ ରେକର୍ଡ ହେଉଛି (୧୦ ସେକେଣ୍ଡ)... ଦୟାକରି ଅପେକ୍ଷା କରନ୍ତୁ।',
+        '🎬 9:16 ଭିଡିଓ ରେକର୍ଡ ହେଉଛି (୧୦ ସେକେଣ୍ଡ)... ଦୟାକରି ଅପେକ୍ଷା କରନ୍ତୁ।',
         '🎬 शाही 9:16 वीडियो बन रहा है (१० सेकंड)... कृपया प्रतीक्षा करें।',
         '🎬 Rendering Luxury 9:16 Royal Video (10s)... Please wait.'
       )
@@ -836,7 +914,16 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     try {
       if (!isRoyalVideoRecordingSupported()) {
         // Clean automatic fallback to HD Poster PNG on legacy WebViews
-        await (action === 'share' ? shareOrDownloadStatusCard(buildCardPayload(false)) : downloadStatusCard(buildCardPayload(false)));
+        const fallbackRes = await (action === 'share'
+          ? shareOrDownloadStatusCard(buildCardPayload(false))
+          : downloadStatusCard(buildCardPayload(false)));
+        if (fallbackRes === 'cancelled' || fallbackRes === 'unsupported') {
+          if (fallbackRes === 'cancelled') {
+            setStatusFeedback(L('ସେୟାର୍ ବାତିଲ୍ ହେଲା।', 'शेयर रद्द किया गया।', 'Share cancelled.'));
+          }
+          return;
+        }
+        entitlementService.consumeVideoStudioCredit();
         setStatusFeedback(
           L(
             '✓ ଏହି ବ୍ରାଉଜର୍‌ରେ HD ପୋଷ୍ଟର ସେଭ୍ ହେଲା (ଭିଡିଓ ପାଇଁ Chrome/APK ବ୍ୟବହାର କରନ୍ତୁ)।',
@@ -847,10 +934,16 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
         return;
       }
       const res = await downloadOrShareRoyalVideo(buildVideoSpec(false), action, (pct) => setVideoExportPct(pct));
+      if (res === 'cancelled') {
+        setStatusFeedback(L('ସେୟାର୍ ବାତିଲ୍ ହେଲା (କ୍ରେଡିଟ୍ କଟାଯାଇନାହିଁ)।', 'शेयर रद्द किया गया (क्रेडिट सुरक्षित है)।', 'Share cancelled (credit not deducted).'));
+        return;
+      }
+      if (res === 'unsupported') return;
+      entitlementService.consumeVideoStudioCredit();
       if (res === 'shared') {
-        setStatusFeedback(L('✓ ଶାହୀ 9:16 ଭିଡିଓ WhatsApp ରେ ସେୟାର୍ ହେଲା!', '✓ शाही 9:16 वीडियो WhatsApp पर शेयर हो गया!', '✓ Luxury 9:16 Royal Video shared!'));
+        setStatusFeedback(L('✓ 9:16 ଶୁଭେଚ୍ଛା ଭିଡିଓ WhatsApp ରେ ସେୟାର୍ ହେଲା!', '✓ शाही 9:16 वीडियो WhatsApp पर शेयर हो गया!', '✓ Luxury 9:16 Royal Video shared!'));
       } else if (res === 'downloaded') {
-        setStatusFeedback(L('✓ ଶାହୀ 9:16 ଭିଡିଓ ଡାଉନଲୋଡ଼ ହେଲା!', '✓ शाही 9:16 वीडियो डाउनलोड हो गया!', '✓ Luxury 9:16 Royal Video downloaded!'));
+        setStatusFeedback(L('✓ 9:16 ଶୁଭେଚ୍ଛା ଭିଡିଓ ଡାଉନଲୋଡ଼ ହେଲା!', '✓ शाही 9:16 वीडियो डाउनलोड हो गया!', '✓ Luxury 9:16 Royal Video downloaded!'));
       }
     } finally {
       setStatusBusy('none');
@@ -867,15 +960,20 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     <section
       id="vedic-tithi-tools-suite"
       data-testid="vedic-tithi-tools-suite"
-      className="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-cosmic-950/95 via-[#0b132b]/95 to-cosmic-950/95 p-4 sm:p-5 shadow-2xl space-y-4 print:hidden scroll-mt-32"
+      className={
+        compactModalHost
+          ? 'space-y-3 print:hidden'
+          : 'rounded-3xl border border-amber-400/30 bg-gradient-to-br from-cosmic-950/95 via-[#0b132b]/95 to-cosmic-950/95 p-4 sm:p-5 shadow-2xl space-y-4 print:hidden scroll-mt-32'
+      }
     >
       {/* Top Switcher Bar */}
+      {!compactModalHost && (
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
           <h3 className="text-sm sm:text-base font-black text-amber-200">
             {L(
-              'ଦିବ୍ୟଜ୍ୟୋତି ଶାହୀ ଷ୍ଟୁଡିଓ (9:16 ଭିଡିଓ ଓ ପୋଷ୍ଟର • ଜନ୍ମତିଥି PDF • ପୂଜା କିଟ୍)',
+              'ଦିବ୍ୟଜ୍ୟୋତି ଶୁଭେଚ୍ଛା ଷ୍ଟୁଡିଓ (9:16 ଭିଡିଓ ଓ ପୋଷ୍ଟର • ଜନ୍ମତିଥି PDF • ପୂଜା କିଟ୍)',
               'दिव्यज्योति शाही स्टूडियो (9:16 वीडियो व पोस्टर • परिवार जन्मतिथि PDF • पूजा किट)',
               'DivyaJyoti Royal Studio (9:16 Video & Wishes • Family Tithi PDF • Puja Kit)'
             )}
@@ -893,7 +991,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
             }`}
           >
             <Film className="w-3.5 h-3.5" />
-            <span>{L('ଶାହୀ ପୋଷ୍ଟର ଓ 9:16 ଭିଡିଓ', 'शाही पोस्टर व 9:16 वीडियो', 'Royal Poster & 9:16 Video')}</span>
+            <span>{L('ଶୁଭେଚ୍ଛା ପୋଷ୍ଟର ଓ 9:16 ଭିଡିଓ', 'शाही पोस्टर व 9:16 वीडियो', 'Royal Poster & 9:16 Video')}</span>
           </button>
 
           <button
@@ -923,6 +1021,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
           </button>
         </div>
       </div>
+      )}
 
       {/* TOOL 1: ALL-OCCASION ROYAL WISHES, DAILY GITA & 9:16 LUXURY VIDEO STUDIO */}
       {activeTool === 'status' && (
@@ -930,17 +1029,20 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
           data-testid="photo-poster-studio"
           className="grid grid-cols-1 md:grid-cols-12 gap-4 bg-black/35 border border-emerald-500/25 rounded-2xl p-3.5 sm:p-4 items-start"
         >
-          {/* Left Studio Controls */}
-          <div className="md:col-span-8 space-y-3 min-w-0">
+          {/* Studio Controls (shown below preview on mobile, left on tablet/desktop) */}
+          <div className="md:col-span-8 order-last md:order-first space-y-3 min-w-0">
             {/* Title + Live Credit / VIP Pass Status Badge */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <div className="text-xs sm:text-sm font-black text-emerald-300">
-                  ✨ {L(
-                    `${formatNumber(selectedDayInfo.dateStr)} — ଶାହୀ 9:16 ଭିଡିଓ, ବିବାହ, ଜନ୍ମଦିନ, ପର୍ବ ଓ ଗୀତା ପୋଷ୍ଟର ଷ୍ଟୁଡିଓ`,
-                    `${formatNumber(selectedDayInfo.dateStr)} — शाही 9:16 वीडियो, विवाह, जन्मदिन, पर्व व गीता पोस्टर स्टूडियो`,
-                    `${selectedDayInfo.dateStr} — Royal 9:16 Video, Wedding, Birthday, Wishes & Daily Gita Studio`
-                  )}
+                  ✨ {(() => {
+                    const headerDate = formattedDateLabel || formatNumber(selectedDayInfo.dateStr);
+                    return L(
+                      `${headerDate} — 9:16 ଭିଡିଓ, ବିବାହ, ଜନ୍ମଦିନ, ପର୍ବ ଓ ଗୀତା ପୋଷ୍ଟର ଷ୍ଟୁଡିଓ`,
+                      `${headerDate} — शाही 9:16 वीडियो, विवाह, जन्मदिन, पर्व व गीता पोस्टर स्टूडियो`,
+                      `${formattedDateLabel || selectedDayInfo.dateStr} — Royal 9:16 Video, Wedding, Birthday, Wishes & Daily Gita Studio`
+                    );
+                  })()}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[10.5px] text-amber-200/90">
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 font-bold">
@@ -965,6 +1067,8 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                     ? 'bg-amber-400/20 border-amber-300 text-amber-200'
                     : activeQuota.creditsRemaining > 0
                     ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                    : !needsStudioUnlock
+                    ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/25'
                     : 'bg-amber-500/15 border-amber-400/50 text-amber-200 hover:bg-amber-500/25'
                 }`}
               >
@@ -993,6 +1097,11 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                             `${activeQuota.creditsRemaining} Poster Credits`
                           )}
                     </span>
+                  </>
+                ) : !needsStudioUnlock ? (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>{L('ମାଗଣା HD • VIP ପ୍ୟାକ୍', 'मुफ़्त HD • VIP पैक', 'Free HD • VIP Packs')}</span>
                   </>
                 ) : (
                   <>
@@ -1066,23 +1175,27 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                   }`}
                 >
                   <Film className="w-3.5 h-3.5" />
-                  <span>{L('ଶାହୀ 9:16 ଭିଡିଓ (Reels)', 'शाही 9:16 वीडियो (Reels)', 'Royal 9:16 Video')}</span>
+                  <span>{L('9:16 ଭିଡିଓ (Reels)', 'शाही 9:16 वीडियो (Reels)', 'Royal 9:16 Video')}</span>
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
                 {([
-                  { id: 'blush_rose_royal', dot: 'bg-pink-300 border-rose-500', label: L('ଗୁଲାବୀ', 'गुलाबी महल', 'Rose Arch') },
-                  { id: 'palace_jharokha', dot: 'bg-amber-100 border-amber-500', label: L('ରାଜମହଲ', 'राजमहल', 'Palace') },
-                  { id: 'cosmic_gold', dot: 'bg-indigo-700 border-amber-400', label: L('ସ୍ୱର୍ଣ୍ଣ', 'स्वर्ण', 'Gold') },
-                  { id: 'sindoor_royal', dot: 'bg-red-800 border-yellow-300', label: L('ସିନ୍ଦୂର', 'सिंदूर', 'Sindoor') },
-                  { id: 'temple_emerald', dot: 'bg-emerald-800 border-amber-300', label: L('ମନ୍ଦିର', 'मंदिर', 'Emerald') },
-                ] as { id: StatusPosterTheme; dot: string; label: string }[]).map((th) => (
+                  { id: 'blush_rose_royal', photoId: 'photo_04_rose_jharokha', videoId: 'video_04_rose_jharokha', dot: 'bg-pink-300 border-rose-500', label: L('ଗୁଲାବୀ', 'गुलाबी महल', 'Rose Arch') },
+                  { id: 'palace_jharokha', photoId: 'photo_01_puri_sunrise', videoId: 'video_01_puri_sunrise', dot: 'bg-amber-100 border-amber-500', label: L('ରାଜମହଲ', 'राजमहल', 'Palace') },
+                  { id: 'cosmic_gold', photoId: 'photo_18_cosmic_nakshatra', videoId: 'video_18_cosmic_nakshatra', dot: 'bg-indigo-700 border-amber-400', label: L('ସ୍ୱର୍ଣ୍ଣ', 'स्वर्ण', 'Gold') },
+                  { id: 'sindoor_royal', photoId: 'photo_20_kalash_aarti', videoId: 'video_20_kalash_aarti', dot: 'bg-red-800 border-yellow-300', label: L('ସିନ୍ଦୂର', 'सिंदूर', 'Sindoor') },
+                  { id: 'temple_emerald', photoId: 'photo_05_peacock_garden', videoId: 'video_05_peacock_garden', dot: 'bg-emerald-800 border-amber-300', label: L('ମନ୍ଦିର', 'मंदिर', 'Emerald') },
+                ] as { id: StatusPosterTheme; photoId: string; videoId: string; dot: string; label: string }[]).map((th) => (
                   <button
                     key={th.id}
                     type="button"
                     data-testid={`poster-theme-${th.id}`}
-                    onClick={() => setPosterTheme(th.id)}
+                    onClick={() => {
+                      setPosterTheme(th.id);
+                      setScenicPhotoFrameId(th.photoId);
+                      setScenicVideoFrameId(th.videoId);
+                    }}
                     className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border flex items-center gap-1 cursor-pointer ${
                       posterTheme === th.id
                         ? 'bg-amber-500/20 border-amber-300 text-white'
@@ -1094,6 +1207,132 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* 1-Tap Daily Status Greeting Bar (Good Morning / Afternoon / Evening / Night) */}
+            <div
+              data-testid="daily-greeting-preset-strip"
+              className="rounded-xl border border-cyan-400/25 bg-slate-950/75 p-2 space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-black text-cyan-200 flex items-center gap-1.5">
+                  <span>🌤️</span>
+                  <span>
+                    {L(
+                      'ଦୈନିକ ଶୁଭେଚ୍ଛା ସମୟ (ଆଜିର ପଞ୍ଚାଙ୍ଗ + ଗୀତା + QR):',
+                      'दैनिक शुभकामना समय (आज का पंचांग + गीता + QR):',
+                      'Daily Status Greeting (Calendar + Gita + QR):'
+                    )}
+                  </span>
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {DAILY_GREETING_PRESETS.map((gp) => {
+                    const active = dailyGreeting === gp.id;
+                    return (
+                      <button
+                        key={gp.id}
+                        type="button"
+                        data-testid={`daily-greeting-${gp.id}`}
+                        onClick={() => handleSelectDailyGreeting(gp.id)}
+                        className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border flex items-center gap-1 cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-cyan-400 text-slate-950 border-cyan-200 font-black shadow'
+                            : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-cyan-400/50 hover:text-white'
+                        }`}
+                      >
+                        <span>{gp.emoji}</span>
+                        <span>{gp.shortLabel[language]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 20 PHOTO FRAMES or 20 ANIMATED 9:16 VIDEO FRAMES SELECTOR */}
+              {(() => {
+                const isVid = studioFormat === 'royal_video_916';
+                const frameList = isVid ? VIDEO_SCENIC_FRAMES : PHOTO_SCENIC_FRAMES;
+                const activeFrameId = isVid ? scenicVideoFrameId : scenicPhotoFrameId;
+                const setActiveFrameId = isVid ? setScenicVideoFrameId : setScenicPhotoFrameId;
+                const visibleFrames =
+                  scenicFilter === 'all' ? frameList : frameList.filter((f) => f.category === scenicFilter);
+
+                return (
+                  <div className="space-y-1.5 pt-1 border-t border-white/10">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-black text-amber-200">
+                        {isVid
+                          ? L('🎬 ୨୦ଟି ଆନିମେଟେଡ୍ 9:16 ଭିଡିଓ ଫ୍ରେମ୍ (ପକ୍ଷୀ, ଫୁଲ, ନଦୀ, ସୂର୍ଯ୍ୟୋଦୟ)', '🎬 २० एनिमेटेड 9:16 वीडियो फ्रेम (पक्षी, फूल, नदी, मंदिर)', '🎬 20 Animated 9:16 Video Frames (Birds, Flowers, Temples)')
+                          : L('🖼️ ୨୦ଟି ସିନେରି ଓ ଫୁଲ ଫଟୋ ଫ୍ରେମ୍ (ମନ୍ଦିର, ପଦ୍ମ, ପକ୍ଷୀ, ଜ୍ୟୋତ୍ସ୍ନା)', '🖼️ २० सुंदर सीनरी व पुष्प फोटो फ्रेम (मंदिर, कमल, पक्षी)', '🖼️ 20 Scenic Nature & Temple Photo Frames')}
+                      </span>
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {([
+                          ['all', L('ସମସ୍ତ ୨୦', 'सभी २०', 'All 20')],
+                          ['morning', L('🌅 ପ୍ରଭାତ', '🌅 प्रातः', '🌅 Dawn')],
+                          ['nature', L('🪷 ଫୁଲ/ପକ୍ଷୀ', '🪷 फूल/पक्षी', '🪷 Nature')],
+                          ['evening', L('🪔 ସନ୍ଧ୍ୟା', '🪔 संध्या', '🪔 Dusk')],
+                          ['night', L('🌙 ରାତ୍ରି', '🌙 रात्रि', '🌙 Night')],
+                        ] as [ScenicCategoryFilter, string][]).map(([cid, clabel]) => (
+                          <button
+                            key={cid}
+                            type="button"
+                            onClick={() => setScenicFilter(cid)}
+                            className={`px-1.5 py-0.5 rounded-md text-[9.5px] font-bold border cursor-pointer ${
+                              scenicFilter === cid
+                                ? 'bg-amber-400/25 border-amber-300 text-amber-100'
+                                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {clabel}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div
+                      data-testid={isVid ? 'studio-20-video-frames-grid' : 'studio-20-photo-frames-grid'}
+                      className="flex flex-nowrap sm:grid sm:grid-cols-3 lg:grid-cols-4 gap-1.5 overflow-x-auto no-scrollbar sm:max-h-[250px] sm:overflow-y-auto custom-scrollbar pb-1 sm:pr-1 mobile-touch-scroll-x"
+                    >
+                      {visibleFrames.map((fr) => {
+                        const isSelected = activeFrameId === fr.id;
+                        return (
+                          <button
+                            key={fr.id}
+                            type="button"
+                            data-testid={`scenic-frame-${fr.id}`}
+                            onClick={() => setActiveFrameId(fr.id)}
+                            className={`shrink-0 w-[148px] sm:w-auto text-left p-2 rounded-xl border transition-all cursor-pointer ${
+                              isSelected
+                                ? 'border-amber-300 bg-amber-500/20 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
+                                : 'border-slate-800 bg-slate-900/90 hover:border-amber-400/45'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span
+                                className="inline-flex h-5 w-5 rounded-full items-center justify-center text-[11px] border border-amber-300/60 shrink-0"
+                                style={{
+                                  background: `linear-gradient(135deg, ${fr.palette.skyTop}, ${fr.palette.skyMid}, ${fr.palette.skyBot})`,
+                                }}
+                              >
+                                {fr.emoji}
+                              </span>
+                              <span className="text-[9px] font-black text-amber-300/90">
+                                #{formatNumber(fr.number)}
+                              </span>
+                            </div>
+                            <div className="mt-1 text-[10px] font-bold text-white leading-tight line-clamp-2 min-h-[25px]">
+                              {fr.label[language]}
+                            </div>
+                            <div className="text-[8.5px] text-slate-400 truncate mt-0.5">
+                              {fr.sceneryHint[language]}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Context-Smart Inputs by Occasion */}
@@ -1196,9 +1435,10 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                   />
                   <input
                     type="text"
+                    data-testid="poster-time-input"
                     value={eventTimeStr}
                     onChange={(e) => setEventTimeStr(e.target.value)}
-                    placeholder={L('ଶୁଭ ମୁହୂର୍ତ୍ତ ସମୟ (07:30 PM)', 'शुभ समय (07:30 PM)', 'Muhurta Time (07:30 PM)')}
+                    placeholder={L('ଶୁଭ ମୁହୂର୍ତ୍ତ ସମୟ (ବୈକଳ୍ପିକ, ଯେପରି 07:30 PM)', 'शुभ समय (वैकल्पिक, जैसे 07:30 PM)', 'Ceremony Time (Optional, e.g. 07:30 PM)')}
                     className="bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-1.5 text-white"
                   />
                   <input
@@ -1212,9 +1452,19 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
                   <a
-                    href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
-                      (customGreetingTitle || activeMeta.defaultHeadline[language]) + (partnerOneName ? ` (${partnerOneName} & ${partnerTwoName})` : '')
-                    )}&dates=${eventDateStr.replace(/-/g, '')}/${eventDateStr.replace(/-/g, '')}&location=${encodeURIComponent(eventVenue || `${cityLabel}, ${stateLabel}`)}`}
+                    href={(() => {
+                      const startYmd = eventDateStr.replace(/-/g, '');
+                      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(eventDateStr);
+                      const endYmd = m
+                        ? (() => {
+                            const nd = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1);
+                            return `${nd.getFullYear()}${String(nd.getMonth() + 1).padStart(2, '0')}${String(nd.getDate()).padStart(2, '0')}`;
+                          })()
+                        : startYmd;
+                      return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
+                        (customGreetingTitle || activeMeta.defaultHeadline[language]) + (partnerOneName ? ` (${partnerOneName} & ${partnerTwoName})` : '')
+                      )}&dates=${startYmd}/${endYmd}&location=${encodeURIComponent(eventVenue || `${cityLabel}, ${stateLabel}`)}`;
+                    })()}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-emerald-500/40 text-emerald-200 font-bold hover:bg-emerald-950/50"
@@ -1390,7 +1640,16 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                       key={cat.id}
                       type="button"
                       data-testid={`music-cat-${cat.id}`}
-                      onClick={() => setMusicCategory(cat.id)}
+                      onClick={() => {
+                        setMusicCategory(cat.id);
+                        if (cat.id !== 'all') {
+                          const currentTr = ROYAL_MUSIC_TRACKS.find((t) => t.id === selectedTrackId);
+                          if (!currentTr || currentTr.category !== cat.id) {
+                            const firstTr = ROYAL_MUSIC_TRACKS.find((t) => t.category === cat.id);
+                            if (firstTr) setSelectedTrackId(firstTr.id);
+                          }
+                        }
+                      }}
                       className={`shrink-0 px-2 py-1 rounded-lg text-[10.5px] font-bold border cursor-pointer ${
                         musicCategory === cat.id
                           ? 'bg-emerald-400 text-slate-950 border-emerald-200 font-black'
@@ -1403,7 +1662,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                 </div>
 
                 {/* Dropdown selector across filtered tracks + Phone MP3 upload */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-xs">
+                <div className="flex flex-col lg:flex-row lg:items-center gap-2 text-xs min-w-0">
                   <select
                     data-testid="royal-music-select"
                     value={selectedTrackId}
@@ -1416,7 +1675,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                         setMusicPreviewPlaying(true);
                       }
                     }}
-                    className="flex-1 bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-amber-100 font-bold cursor-pointer"
+                    className="w-full min-w-0 lg:flex-1 truncate bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-amber-100 font-bold cursor-pointer"
                   >
                     {(musicCategory === 'all'
                       ? ROYAL_MUSIC_TRACKS
@@ -1428,32 +1687,39 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                     ))}
                   </select>
 
-                  <label className="px-3 py-2 rounded-xl border border-indigo-400/50 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-100 font-bold cursor-pointer flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
-                    <Music className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
-                    <span>
-                      {customAudioName
-                        ? L('MP3 ବଦଳାନ୍ତୁ', 'MP3 बदलें', 'Change MP3')
-                        : L('ଫୋନ୍ MP3 ଲଗାନ୍ତୁ', 'फ़ोन से अपना MP3', 'Phone MP3')}
-                    </span>
-                    <input
-                      type="file"
-                      data-testid="custom-audio-file-input"
-                      accept="audio/*,.mp3,.m4a,.wav,.ogg"
-                      onChange={handleCustomAudioUpload}
-                      className="sr-only"
-                    />
-                  </label>
-
-                  {customAudioName && (
-                    <button
-                      type="button"
-                      data-testid="clear-custom-audio-btn"
-                      onClick={() => clearCustomAudio()}
-                      className="px-2.5 py-2 rounded-xl border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold cursor-pointer shrink-0"
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <label
+                      htmlFor="custom-audio-file-input"
+                      data-testid="custom-audio-upload-label"
+                      className="relative overflow-hidden px-3 py-2 rounded-xl border border-indigo-400/50 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-100 font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
                     >
-                      ✕ {L('ହଟାନ୍ତୁ', 'हटाएँ', 'Clear')}
-                    </button>
-                  )}
+                      <Music className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+                      <span>
+                        {customAudioName
+                          ? L('MP3 ବଦଳାନ୍ତୁ', 'MP3 बदलें', 'Change MP3')
+                          : L('ଫୋନ୍ MP3 ଲଗାନ୍ତୁ', 'फ़ोन से अपना MP3', 'Phone MP3')}
+                      </span>
+                      <input
+                        id="custom-audio-file-input"
+                        type="file"
+                        data-testid="custom-audio-file-input"
+                        accept="audio/*,.mp3,.m4a,.wav,.ogg"
+                        onChange={handleCustomAudioUpload}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {customAudioName && (
+                      <button
+                        type="button"
+                        data-testid="clear-custom-audio-btn"
+                        onClick={() => clearCustomAudio()}
+                        className="px-2.5 py-2 rounded-xl border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        ✕ {L('ହଟାନ୍ତୁ', 'हटाएँ', 'Clear')}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="text-[10px] text-emerald-300/90 font-semibold flex flex-wrap items-center justify-between gap-2">
@@ -1482,7 +1748,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                   <span>
                     {isVideoMode
                       ? L(
-                          'ଶାହୀ 9:16 ଭିଡିଓ (ବିନା ୱାଟରମାର୍କ + ୩୦ ସଙ୍ଗୀତ) ପାଇଁ: ୧ ଆଡ୍ (ମାଗଣା) • ₹୫ (୧୦ ଭିଡିଓ) • ₹୫୦୧/ବର୍ଷ (ଅସୀମିତ)',
+                          '9:16 ଭିଡିଓ (ବିନା ୱାଟରମାର୍କ + ୩୦ ସଙ୍ଗୀତ) ପାଇଁ: ୧ ଆଡ୍ (ମାଗଣା) • ₹୫ (୧୦ ଭିଡିଓ) • ₹୫୦୧/ବର୍ଷ (ଅସୀମିତ)',
                           'शाही 9:16 वीडियो (बिना वॉटरमार्क + ३० संगीत) हेतु: १ विज्ञापन (मुफ़्त) • ₹5 (१० वीडियो) • ₹501/वर्ष (असीमित)',
                           'Unlock Luxury 9:16 Videos (30 Tracks, No Watermark): 1 Ad (Free) • ₹5 (10 Videos) • ₹501/yr (Unlimited)'
                         )
@@ -1628,8 +1894,12 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
             </div>
           </div>
 
-          {/* Right Live Protected Preview Stage (Static 4:5 HD Poster OR Interactive 9:16 Palace Video Player!) */}
-          <div className="md:col-span-4 flex flex-col items-center justify-center dj-no-capture space-y-2">
+          {/* Live Protected Preview Stage (Top on mobile so live updates appear immediately, sticky right column on desktop) */}
+          <div
+            className={`md:col-span-4 order-first md:order-last min-w-0 flex flex-col items-center justify-center dj-no-capture space-y-2 md:sticky ${
+              compactModalHost ? 'md:top-2' : 'md:top-36'
+            } self-start`}
+          >
             {studioFormat === 'royal_video_916' ? (
               <>
                 <div className="w-full max-w-[232px] aspect-[9/16] rounded-2xl overflow-hidden border-2 border-amber-400/60 bg-[#2d140c] shadow-2xl relative">
@@ -1718,7 +1988,8 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                   )}
                 </div>
                 <span className="text-[10px] text-slate-400 font-semibold text-center">
-                  🔒 {L('ଅଫିସିଆଲ୍ ଲୋଗୋ + ଦୈନିକ ଗୀତା HD ପ୍ରିଭ୍ୟୁ (1080×1350)', 'ऑफ़िशियल लोगो + दैनिक गीता HD प्रीव्यू (1080×1350)', 'Official Logo + Daily Gita HD Preview (1080×1350)')}
+                  {needsStudioUnlock ? '🔒 ' : '✨ '}
+                  {L('ଅଫିସିଆଲ୍ ଲୋଗୋ + ଦୈନିକ ଗୀତା HD ପ୍ରିଭ୍ୟୁ (1080×1350)', 'ऑफ़िशियल लोगो + दैनिक गीता HD प्रीव्यू (1080×1350)', 'Official Logo + Daily Gita HD Preview (1080×1350)')}
                 </span>
               </>
             )}
@@ -1884,7 +2155,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                   className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs flex items-center justify-center gap-1 cursor-pointer shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{L('ଶାହୀ ପରିବାର କାର୍ଡରେ ଯୋଡ଼ନ୍ତୁ', 'शाही परिवार कार्ड में जोड़ें', 'Add to Royal Family Card')}</span>
+                  <span>{L('ପରିବାର ପତ୍ରିକାରେ ଯୋଡ଼ନ୍ତୁ', 'शाही परिवार कार्ड में जोड़ें', 'Add to Royal Family Card')}</span>
                 </button>
               </div>
             </div>
@@ -2094,7 +2365,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                       {sankalpaMantraText}
                     </div>
                     <div className="text-[9.5px] font-bold text-[#6b3a24]">
-                      {L('ଶାହୀ ପୂଜା ପତ୍ରିକା • ଦିବ୍ୟଜ୍ୟୋତି', 'शाही पूजा पत्रिका • दिव्यज्योति', 'Royal Puja Patrika • DivyaJyoti')}
+                      {L('ପବିତ୍ର ପୂଜା ପତ୍ରିକା • ଦିବ୍ୟଜ୍ୟୋତି', 'शाही पूजा पत्रिका • दिव्यज्योति', 'Royal Puja Patrika • DivyaJyoti')}
                     </div>
                   </div>
                 )}
@@ -2112,7 +2383,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                   <PlayCircle className="w-4 h-4 shrink-0" />
                   <span>
                     {L(
-                      '୧ ଆଡ୍ = ଶାହୀ ପୂଜା କାର୍ଡ ଓ PDF (୨୪ ଘଣ୍ଟା ମାଗଣା)',
+                      '୧ ଆଡ୍ = ପୂଜା କାର୍ଡ ଓ A4 PDF (୨୪ ଘଣ୍ଟା ମାଗଣା)',
                       '१ विज्ञापन = शाही पूजा कार्ड व A4 PDF (२४ घंटे मुफ़्त)',
                       'Watch 1 Ad — Free Royal Puja Card & PDF (24h)'
                     )}
@@ -2152,9 +2423,12 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      triggerNativeOrBrowserPrint(`DivyaJyoti_Puja_${activeKit.id}`, () => window.print())
-                    }
+                    onClick={() => {
+                      void (async () => {
+                        const imgUrl = pujaPatrikaPreviewUrl || (await renderPujaPatrikaDataUrl(pujaPatrikaInput));
+                        printImageDataUrl(imgUrl, `DivyaJyoti_Puja_${activeKit.id}`, () => window.print());
+                      })();
+                    }}
                     className="px-2.5 py-2 rounded-xl bg-white/10 border border-white/20 text-amber-200 font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5 shrink-0" />
@@ -2188,7 +2462,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
         rewardTitle={
           gateMode === 'video'
             ? L(
-                '୧ଟି ଶାହୀ 9:16 ଭିଡିଓ (୩୦ ସଙ୍ଗୀତ) ମାଗଣା ଅନଲକ୍',
+                '୧ଟି 9:16 ଶୁଭେଚ୍ଛା ଭିଡିଓ (୩୦ ସଙ୍ଗୀତ) ମାଗଣା ଅନଲକ୍',
                 '१ शाही 9:16 वीडियो (३० संगीत) मुफ़्त अनलॉक',
                 '1 Free Watermark-Free 9:16 Royal Video'
               )

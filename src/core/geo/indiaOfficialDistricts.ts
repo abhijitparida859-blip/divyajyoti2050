@@ -143,3 +143,133 @@ export function getOfficialDistrictsForState(stateEn: string): readonly Official
   const canonical = STATE_LOOKUP_LOWER.get((stateEn || '').trim().toLowerCase());
   return canonical ? OFFICIAL_INDIA_DISTRICTS_BY_STATE[canonical] || [] : [];
 }
+
+function slugTokenLocal(val: string): string {
+  return (
+    (val || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'loc'
+  );
+}
+
+function stripLocationDecorators(val?: string): string {
+  return (val || '')
+    .replace(/\s*•\s*(?:PIN\s*)?\d{6}.*$/i, '')
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+const KNOWN_HUB_TO_DISTRICT_EN: Record<string, string> = {
+  bhubaneswar: 'Khordha',
+  konark: 'Puri',
+  puri: 'Puri',
+  paralakhemundi: 'Gajapati',
+  bhawanipatna: 'Kalahandi',
+  phulbani: 'Kandhamal',
+  baripada: 'Mayurbhanj',
+  berhampur: 'Ganjam',
+  brahmapur: 'Ganjam',
+  rourkela: 'Sundargarh',
+  jeypore: 'Koraput',
+  sonepur: 'Subarnapur',
+  keonjhar: 'Kendujhar',
+  mumbai: 'Mumbai City',
+  bombay: 'Mumbai City',
+  itanagar: 'Papum Pare',
+  imphal: 'Imphal West',
+  shillong: 'East Khasi Hills',
+  agartala: 'West Tripura',
+  dispur: 'Kamrup Metropolitan',
+  guwahati: 'Kamrup Metropolitan',
+  panaji: 'North Goa',
+  panjim: 'North Goa',
+  kochi: 'Ernakulam',
+  trivandrum: 'Thiruvananthapuram',
+  'port blair': 'South Andaman',
+  silvassa: 'Dadra and Nagar Haveli',
+  kavaratti: 'Lakshadweep',
+  'new delhi': 'New Delhi',
+  delhi: 'New Delhi',
+  gurugram: 'Gurugram',
+  gurgaon: 'Gurugram',
+  bengaluru: 'Bengaluru Urban',
+  bangalore: 'Bengaluru Urban',
+};
+
+/**
+ * Resolves any location (preset hub, dist_* id, PIN/village record, or GPS coords)
+ * strictly to its canonical Official LGD District inside `stateEn`.
+ */
+export function findMatchingOfficialDistrictForLocation(
+  stateEn: string,
+  loc?: {
+    id?: string;
+    nameEn?: string;
+    nameHi?: string;
+    nameOr?: string;
+    districtEn?: string;
+    districtOr?: string;
+    lat?: number;
+    lon?: number;
+  } | null
+): OfficialDistrictEntry | undefined {
+  const canonicalState =
+    STATE_LOOKUP_LOWER.get((stateEn || '').trim().toLowerCase()) || stateEn;
+  const districts = getOfficialDistrictsForState(canonicalState);
+  if (!districts.length) return undefined;
+  if (!loc) return districts[0];
+
+  const stateSlug = slugTokenLocal(canonicalState);
+  const idLower = (loc.id || '').trim().toLowerCase();
+  if (idLower.startsWith('dist_')) {
+    const exactIdHit = districts.find(
+      (d) => `dist_${stateSlug}_${slugTokenLocal(d.en)}` === idLower
+    );
+    if (exactIdHit) return exactIdHit;
+  }
+
+  const candidateTexts = [
+    loc.districtEn,
+    loc.districtOr,
+    stripLocationDecorators(loc.nameEn),
+    stripLocationDecorators(loc.nameOr),
+    stripLocationDecorators(loc.nameHi),
+    (loc.id || '').replace(/^in_/, '').replace(/_/g, ' '),
+  ]
+    .map((x) => (x || '').trim().toLowerCase())
+    .filter(Boolean);
+
+  for (const cand of candidateTexts) {
+    const mappedEn = KNOWN_HUB_TO_DISTRICT_EN[cand];
+    if (mappedEn) {
+      const hubHit = districts.find((d) => d.en.toLowerCase() === mappedEn.toLowerCase());
+      if (hubHit) return hubHit;
+    }
+    const exactHit = districts.find(
+      (d) =>
+        d.en.toLowerCase() === cand ||
+        d.hi.toLowerCase() === cand ||
+        d.or.toLowerCase() === cand ||
+        (d.aliases || []).some((a) => a.toLowerCase() === cand)
+    );
+    if (exactHit) return exactHit;
+  }
+
+  if (typeof loc.lat === 'number' && typeof loc.lon === 'number' && Number.isFinite(loc.lat) && Number.isFinite(loc.lon)) {
+    let best = districts[0];
+    let minD = Infinity;
+    for (const d of districts) {
+      const dist = Math.hypot(d.lat - loc.lat, d.lon - loc.lon);
+      if (dist < minD) {
+        minD = dist;
+        best = d;
+      }
+    }
+    return best;
+  }
+
+  return districts[0];
+}

@@ -2,7 +2,7 @@
 //  DAILY 12-RASHI PERSONAL PULSE STRIP ("आज मेरा दिन कैसा है?")
 //  • Interactive 12-Rashi selector persisted in localStorage
 //  • Uses live Sidereal Moon Rashi to compute real Vedic Chandrabala (1..12)
-//  • Bridges directly into Kundali (#jataka), AI Palm Scan (#palm) & 108 Mala (#mala)
+//  • Bridges directly into Kundali (#jataka), 3D Palm Scan (#palm) & 108 Mala (#mala)
 // ============================================================================
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Compass, Hand, Sparkles, Star } from 'lucide-react';
@@ -10,6 +10,7 @@ import { useI18n } from '../../localization/i18n';
 import type { NavTab } from '../layout/NavigationBar';
 import {
   TWELVE_RASHIS,
+  DailyRashiAstroContext,
   computeDailyRashiReading,
   loadSavedUserRashiIndex,
   saveUserRashiIndex,
@@ -19,8 +20,12 @@ interface Props {
   chandraRashiIndex: number;
   tithiNumber: number;
   abhijitWindowLabel: string;
+  bestWindowName?: string;
   selectedDate?: string;
+  formattedDateLabel?: string;
   isViewingToday?: boolean;
+  astroContext?: DailyRashiAstroContext;
+  ghataChecker?: (rashiIndex: number) => { isGhataVara: boolean; isGhataTithi: boolean };
   onNavigate: (tab: NavTab) => void;
 }
 
@@ -28,8 +33,12 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
   chandraRashiIndex,
   tithiNumber,
   abhijitWindowLabel,
+  bestWindowName,
   selectedDate,
+  formattedDateLabel,
   isViewingToday = true,
+  astroContext,
+  ghataChecker,
   onNavigate,
 }) => {
   const { language, formatNumber } = useI18n();
@@ -43,10 +52,18 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
     saveUserRashiIndex(idx);
   };
 
-  const reading = useMemo(
-    () => computeDailyRashiReading(selectedRashiIdx, chandraRashiIndex, tithiNumber),
-    [selectedRashiIdx, chandraRashiIndex, tithiNumber]
-  );
+  const reading = useMemo(() => {
+    const ghata = ghataChecker ? ghataChecker(selectedRashiIdx) : undefined;
+    const mergedCtx: DailyRashiAstroContext | undefined =
+      astroContext || ghata || !isViewingToday
+        ? {
+            ...astroContext,
+            isViewingToday,
+            ...(ghata ? { isGhataVara: ghata.isGhataVara, isGhataTithi: ghata.isGhataTithi } : {}),
+          }
+        : undefined;
+    return computeDailyRashiReading(selectedRashiIdx, chandraRashiIndex, tithiNumber, mergedCtx);
+  }, [selectedRashiIdx, chandraRashiIndex, tithiNumber, astroContext, ghataChecker, isViewingToday]);
 
   const toneStyle =
     reading.tone === 'shubha'
@@ -91,9 +108,9 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
                     'How Is My Day Today? (12-Rashi Live Chandrabala)'
                   )
                 : L(
-                    `ଚୟନିତ ତାରିଖ (${formatNumber(selectedDate || '')}) ର ରାଶି ଚନ୍ଦ୍ରବଳ`,
-                    `चयनित तिथि (${formatNumber(selectedDate || '')}) का राशि चंद्रबल`,
-                    `12-Rashi Chandrabala for ${selectedDate || 'Selected Date'}`
+                    `ଚୟନିତ ତାରିଖ (${formattedDateLabel || formatNumber(selectedDate || '')}) ର ରାଶି ଚନ୍ଦ୍ରବଳ`,
+                    `चयनित तिथि (${formattedDateLabel || formatNumber(selectedDate || '')}) का राशि चंद्रबल`,
+                    `12-Rashi Chandrabala for ${formattedDateLabel || selectedDate || 'Selected Date'}`
                   )}
             </h3>
             <p className="text-[10.5px] sm:text-[11px] text-slate-300">
@@ -166,11 +183,16 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
                 {reading.statusBadge[language]}
               </span>
               <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] font-bold text-slate-300">
-                {L(
-                  `${formatNumber(reading.transitHouse)}ମ ଭାବରେ ଚନ୍ଦ୍ର`,
-                  `${formatNumber(reading.transitHouse)}वें भाव में चंद्र`,
-                  `Moon in House ${reading.transitHouse}`
-                )}
+                {(() => {
+                  const h = Math.max(1, Math.min(12, reading.transitHouse));
+                  const orOrd = ['୧ମ', '୨ୟ', '୩ୟ', '୪ର୍ଥ', '୫ମ', '୬ଷ୍ଠ', '୭ମ', '୮ମ', '୯ମ', '୧୦ମ', '୧୧ଶ', '୧୨ଶ'][h - 1];
+                  const hiOrd = ['१ले', '२रे', '३रे', '४थे', '५वें', '६ठे', '७वें', '८वें', '९वें', '१०वें', '११वें', '१२वें'][h - 1];
+                  return L(
+                    `${orOrd} ଭାବରେ ଚନ୍ଦ୍ର`,
+                    `${hiOrd} भाव में चंद्र`,
+                    `Moon in House ${reading.transitHouse}`
+                  );
+                })()}
               </span>
             </div>
             <h4 className="text-sm sm:text-[15px] font-bold text-amber-200 leading-snug">
@@ -217,14 +239,19 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
 
           <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
             <div className="text-[9.5px] uppercase font-bold text-emerald-300/85">
-              {L('ଆଜିର ଶ୍ରେଷ୍ଠ ସମୟ', 'आज का श्रेष्ठ समय', 'Best Action Window')}
+              {bestWindowName ||
+                (isViewingToday
+                  ? L('ଆଜିର ଶ୍ରେଷ୍ଠ ସମୟ', 'आज का श्रेष्ठ समय', 'Best Action Window')
+                  : L('ଶ୍ରେଷ୍ଠ ଶୁଭ ସମୟ', 'श्रेष्ठ शुभ समय', 'Best Action Window'))}
             </div>
             <div className="font-bold text-slate-100 truncate">✨ {abhijitWindowLabel}</div>
           </div>
 
           <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
             <div className="text-[9.5px] uppercase font-bold text-amber-300/85">
-              {L('ଆଜିର ସହଜ ଉପାୟ', 'आज का सरल उपाय', "Today's Vedic Remedy")}
+              {isViewingToday
+                ? L('ଆଜିର ସହଜ ଉପାୟ', 'आज का सरल उपाय', "Today's Vedic Remedy")
+                : L('ସହଜ ବୈଦିକ ଉପାୟ', 'सरल वैदिक उपाय', 'Vedic Remedy')}
             </div>
             <div className="font-semibold text-slate-200 line-clamp-2 leading-snug">
               {reading.remedy[language]}
@@ -259,7 +286,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
           >
             <Hand className="h-3.5 w-3.5" />
             <span>
-              {L('AI ହସ୍ତରେଖା ସ୍କାନ୍', 'AI हस्तरेखा स्कैन', '10s AI Palm Scan')}
+              {L('୩ଡି ହସ୍ତରେଖା ସ୍କାନ୍', '३डी हस्तरेखा स्कैन', '10s Palm & 3D Scan')}
             </span>
           </button>
 
@@ -274,7 +301,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
               {L(
                 `୧୦୮ ଜପ: ${reading.rashi.mantra.or}`,
                 `१०८ जप: ${reading.rashi.mantra.hi}`,
-                `Chant 108: ${reading.rashi.lord.en.split(' ')[0]} Mantra`
+                `Chant 108: ${reading.rashi.mantra.en}`
               )}
             </span>
           </button>

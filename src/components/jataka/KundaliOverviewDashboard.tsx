@@ -5,12 +5,12 @@ import { BirthChartData, HouseInfo, VargaType } from '../../types/jataka';
 import { getDashaPhala } from '../../core/jataka/yearly_forecast_engine';
 import { formatSignDMS } from '../../core/jataka/jataka_localization';
 import { KundaliCharts } from './KundaliCharts';
-import { Kundali3DView } from './Kundali3DView';
+import { Kundali3DLazy } from './Kundali3DLazy';
 import { PlainLifeSummaryAndTimeline } from './PlainLifeSummaryAndTimeline';
 import type { NavTab } from '../layout/NavigationBar';
 import {
-  Crown, Moon, Star, Zap, ShieldCheck,
-  HeartHandshake, CalendarDays, Compass, Orbit, Printer, Sparkles, Grid, Hand, Heart
+  Crown, Moon, Star, Zap, ShieldCheck, Layers,
+  HeartHandshake, CalendarDays, Compass, Orbit, Sparkles, Grid, Hand, Heart
 } from 'lucide-react';
 
 interface Props {
@@ -21,6 +21,8 @@ interface Props {
   activeHouses?: HouseInfo[];
   selectedVarga?: VargaType;
   chartStyle?: 'north' | 'south' | 'east' | 'west' | '3d';
+  onChangeChartStyle?: (style: 'east' | 'north' | 'south' | 'west' | '3d') => void;
+  onChangeVarga?: (varga: 'D1' | 'D9') => void;
   onNavigate?: (tab: NavTab) => void;
 }
 
@@ -32,12 +34,15 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
   activeHouses,
   selectedVarga = 'D1',
   chartStyle = 'north',
+  onChangeChartStyle,
+  onChangeVarga,
   onNavigate,
 }) => {
   const { language, tRashi, tGraha, tNakshatra, formatNumber, t } = useI18n();
   // Default to crisp battery-free 2D Birth Chart (instant above-the-fold on mobile!); mount 3D WebGL on demand
   const [stageMode, setStageMode] = useState<'2d' | '3d'>('2d');
   const effective2DStyle: 'north' | 'south' | 'east' | 'west' = chartStyle === '3d' ? 'north' : chartStyle;
+  const is3dMode = stageMode === '3d' || chartStyle === '3d';
   const moon = chartData.planets.Chandra;
   const maha = chartData.currentDasha.mahadasha;
   const antar = chartData.currentDasha.antardasha;
@@ -76,52 +81,92 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Instant Birth Chart (Crisp 2D Default + On-Demand 3D Observatory) & 6 KPI Cards at the VERY TOP for Mobile Fold */}
-      <div className="relative rounded-3xl border-2 border-cosmic-gold/45 bg-gradient-to-br from-[#0c1428] via-[#080c18] to-[#040710] p-3.5 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.75),inset_0_1px_2px_rgba(255,255,255,0.14)] overflow-hidden space-y-4 sm:space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Instant Chart Hero Card: Phone shows Chart First -> 1 Control Bar -> 3x2 Chips; Desktop keeps top controls + 2-col layout */}
+      <div className="relative rounded-3xl border-2 border-cosmic-gold/45 bg-gradient-to-br from-[#0c1428] via-[#080c18] to-[#040710] p-3.5 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.75),inset_0_1px_2px_rgba(255,255,255,0.14)] overflow-hidden space-y-3.5 sm:space-y-4">
+        <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 min-w-0">
             {chartData.photoDataUrl && (
               <img
                 data-testid="overview-native-photo"
                 src={chartData.photoDataUrl}
                 alt={getLocalizedNativeName(chartData.nativeName, language) || chartData.nativeName}
-                className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover border-2 border-amber-400 shadow-lg shrink-0"
+                className="hidden sm:block w-12 h-12 rounded-full object-cover border-2 border-amber-400 shadow-lg shrink-0"
               />
             )}
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-cosmic-gold text-[11px] font-bold uppercase tracking-wider mb-0.5">
+              <div className="flex items-center gap-1.5 text-cosmic-gold text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider mb-0.5">
                 <Orbit className="w-3.5 h-3.5 text-cosmic-saffron shrink-0" />
                 <span>{lbl.observatoryTag} • {selectedVarga}</span>
               </div>
-              <h3 className="text-base sm:text-xl font-black text-slate-100 font-serif leading-snug">
-                🪔 {getLocalizedNativeName(chartData.nativeName, language) || chartData.nativeName} • {lbl.summary}
+              <h3 className="text-[15px] sm:text-xl font-black text-slate-100 font-serif leading-snug truncate">
+                {(() => {
+                  const displayHeroName = (getLocalizedNativeName(chartData.nativeName, language) || chartData.nativeName || '').trim();
+                  const isGenericPlaceholder =
+                    !displayHeroName ||
+                    displayHeroName === 'Your Birth Horoscope' ||
+                    displayHeroName === 'आपकी जन्म कुण्डली' ||
+                    displayHeroName === 'ଆପଣଙ୍କ ଜନ୍ମ କୁଣ୍ଡଳୀ';
+                  return isGenericPlaceholder ? `🪔 ${lbl.summary}` : `🪔 ${displayHeroName} • ${lbl.summary}`;
+                })()}
               </h3>
-              <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
+              <p className="hidden sm:block text-xs text-slate-400 mt-0.5">
                 {chartData.birthPlace} • {formatNumber(chartData.dateTime.slice(0, 10))} • {tRashi(chartData.ascendantSign)} • {tRashi(moon.sign)} • {tNakshatra(moon.nakshatra)}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="inline-flex rounded-xl overflow-hidden border border-amber-400/40 bg-[#060a16] p-0.5">
-              <button
-                type="button"
-                data-testid="overview-mode-2d-btn"
-                onClick={() => setStageMode('2d')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                  stageMode === '2d' ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 shadow' : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Grid className="w-3 h-3" />
-                <span>{lbl.mode2d}</span>
-              </button>
+          {onGo3D && is3dMode && (
+            <button
+              type="button"
+              onClick={onGo3D}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-cosmic-950 font-extrabold text-[11px] shadow-lg shadow-amber-500/25 hover:scale-[1.03] transition-all cursor-pointer flex items-center gap-1 shrink-0"
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>{lbl.openFull3d}</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,390px)_1fr] gap-3 sm:gap-4 items-center w-full">
+          {/* Unified Single Segmented Control Bar: Below Chart on Phone (order-2), Top Row on Desktop (lg:row-start-1) */}
+          <div className="order-2 lg:order-none lg:col-span-2 lg:row-start-1 flex flex-wrap items-center justify-between gap-2 bg-[#060b18]/95 border border-slate-800 rounded-2xl p-1.5">
+            <div className="flex items-center gap-1 overflow-x-auto mobile-touch-scroll no-scrollbar min-w-0 flex-1">
+              {onChangeChartStyle &&
+                ([
+                  { id: 'east', label: t('chart_east'), icon: <Grid className="w-3 h-3" /> },
+                  { id: 'north', label: t('chart_north'), icon: <Layers className="w-3 h-3" /> },
+                  { id: 'south', label: t('chart_south'), icon: <Grid className="w-3 h-3 rotate-45" /> },
+                  { id: 'west', label: t('chart_west'), icon: <Compass className="w-3 h-3" /> },
+                ] as const).map(opt => {
+                  const isStyleActive = !is3dMode && effective2DStyle === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        onChangeChartStyle(opt.id);
+                        setStageMode('2d');
+                      }}
+                      className={`min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        isStyleActive
+                          ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black shadow-sm'
+                          : 'text-slate-300 hover:bg-slate-800 hover:text-amber-200'
+                      }`}
+                    >
+                      {opt.icon}
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
               <button
                 type="button"
                 data-testid="overview-mode-3d-btn"
                 onClick={() => setStageMode('3d')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
-                  stageMode === '3d' ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 shadow' : 'text-slate-300 hover:text-white'
+                className={`min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  is3dMode
+                    ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-black shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-amber-200'
                 }`}
               >
                 <Orbit className="w-3 h-3" />
@@ -129,23 +174,40 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
               </button>
             </div>
 
-            {onGo3D && stageMode === '3d' && (
-              <button
-                type="button"
-                onClick={onGo3D}
-                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-cosmic-950 font-extrabold text-[11px] shadow-lg shadow-amber-500/25 hover:scale-[1.03] transition-all cursor-pointer flex items-center gap-1 shrink-0"
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>{lbl.openFull3d}</span>
-              </button>
+            {onChangeVarga && (
+              <div className="inline-flex items-center bg-[#090f20] border border-amber-400/25 p-0.5 rounded-xl shrink-0 ml-auto">
+                {(['D1', 'D9'] as const).map(vCode => {
+                  const activeV = selectedVarga === vCode;
+                  return (
+                    <button
+                      key={vCode}
+                      type="button"
+                      onClick={() => onChangeVarga(vCode)}
+                      className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer transition-colors ${
+                        activeV
+                          ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 shadow-sm'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <span className="sm:hidden">{vCode}</span>
+                      <span className="hidden sm:inline">
+                        {vCode === 'D1'
+                          ? (language === 'or' ? 'ଲଗ୍ନ D1' : language === 'hi' ? 'लग्न D1' : 'Lagna D1')
+                          : (language === 'or' ? 'ନବାଂଶ D9' : language === 'hi' ? 'नवांश D9' : 'Navamsha D9')}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
-        </div>
 
-        {/* Crisp 2D Birth Chart (Default — zero GPU overhead, 100% sharp on phones!) OR On-Demand 3D WebGL Stage */}
-        {stageMode === '2d' ? (
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,390px)_1fr] gap-4 items-center w-full">
-            <div data-testid="overview-2d-kundali-chart" className="w-full flex flex-col items-center">
+          {/* Crisp 2D Birth Chart (FIRST above fold on Phone via order-1!) OR On-Demand Lazy 3D Stage */}
+          {!is3dMode ? (
+            <div
+              data-testid="overview-2d-kundali-chart"
+              className="order-1 lg:order-none lg:col-start-1 lg:row-start-2 w-full flex flex-col items-center"
+            >
               <KundaliCharts
                 chartStyle={effective2DStyle}
                 houses={activeHouses ?? chartData.houses}
@@ -154,19 +216,37 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
                 ascendantDegree={chartData.ascendantDegree}
               />
             </div>
+          ) : (
+            <div className="order-1 lg:order-none lg:col-span-2 lg:row-start-2 w-full">
+              <Kundali3DLazy
+                planetsRecord={chartData.planets}
+                houses={activeHouses ?? chartData.houses}
+                ascendantDegree={chartData.ascendantDegree}
+                vargaCode={selectedVarga}
+                compact={true}
+                onOpenFull3D={onGo3D}
+              />
+            </div>
+          )}
 
-            {/* 6 Glassmorphic KPI Cards right beside the 2D Chart on Desktop / cleanly below on Mobile */}
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          {/* 3x2 Compact Key-Facts Chips on Phone (order-3); 2x3 beside Chart on Desktop */}
+          <div
+            className={`order-3 lg:order-none grid gap-2 sm:gap-3 ${
+              is3dMode
+                ? 'lg:col-span-2 lg:row-start-3 grid-cols-3 sm:grid-cols-6'
+                : 'lg:col-start-2 lg:row-start-2 grid-cols-3 lg:grid-cols-2'
+            }`}
+          >
               <button
                 type="button"
                 onClick={() => onGo('chart')}
-                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 p-3 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
+                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 min-w-0 p-2.5 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
               >
-                <div className="text-[10.5px] text-slate-400 font-bold flex items-center gap-1.5">
+                <div className="text-[10px] sm:text-[10.5px] leading-tight text-slate-400 font-bold flex items-center gap-1.5">
                   <Compass className="w-3.5 h-3.5 text-cosmic-gold shrink-0" />
                   <span>{lbl.lagnaCard}</span>
                 </div>
-                <div className="text-xs sm:text-sm font-black text-slate-100 mt-1">
+                <div className="text-[11.5px] sm:text-sm leading-snug break-words font-black text-slate-100 mt-1">
                   {tRashi(chartData.ascendantSign)} ({formatSignDMS(chartData.ascendantDegree, false, formatNumber)})
                 </div>
               </button>
@@ -174,13 +254,13 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => onGo('panchanga')}
-                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 p-3 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
+                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 min-w-0 p-2.5 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
               >
-                <div className="text-[10.5px] text-slate-400 font-bold flex items-center gap-1.5">
+                <div className="text-[10px] sm:text-[10.5px] leading-tight text-slate-400 font-bold flex items-center gap-1.5">
                   <Moon className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
                   <span>{lbl.moonCard}</span>
                 </div>
-                <div className="text-xs sm:text-sm font-black text-cyan-200 mt-1">
+                <div className="text-[11.5px] sm:text-sm leading-snug break-words font-black text-cyan-200 mt-1">
                   {tRashi(moon.sign)} • {tNakshatra(moon.nakshatra)} ({t('pada_label')} {formatNumber(moon.pada)})
                 </div>
               </button>
@@ -188,13 +268,13 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => onGo('dashas')}
-                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 p-3 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
+                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 min-w-0 p-2.5 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
               >
-                <div className="text-[10.5px] text-slate-400 font-bold flex items-center justify-between gap-1">
+                <div className="text-[10px] sm:text-[10.5px] leading-tight text-slate-400 font-bold flex items-center justify-between gap-1">
                   <span className="flex items-center gap-1"><Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" /> {lbl.dashaCard}</span>
                   <span className="text-[10px] font-mono text-amber-300">{formatNumber(dashaPct)}%</span>
                 </div>
-                <div className="text-xs sm:text-sm font-black text-amber-300 mt-1">
+                <div className="text-[11.5px] sm:text-sm leading-snug break-words font-black text-amber-300 mt-1">
                   {tGraha(maha)} / {tGraha(antar)}
                 </div>
                 <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
@@ -205,13 +285,13 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => onGo('shadbala')}
-                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 p-3 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
+                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 min-w-0 p-2.5 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
               >
-                <div className="text-[10.5px] text-slate-400 font-bold flex items-center gap-1.5">
+                <div className="text-[10px] sm:text-[10.5px] leading-tight text-slate-400 font-bold flex items-center gap-1.5">
                   <Crown className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   <span>{lbl.strongestCard}</span>
                 </div>
-                <div className="text-xs sm:text-sm font-black text-emerald-300 mt-1">
+                <div className="text-[11.5px] sm:text-sm leading-snug break-words font-black text-emerald-300 mt-1">
                   {tGraha(strongestPlanet)} ({formatNumber(strongestRupas.toFixed(2))} {lbl.rupasUnit})
                 </div>
               </button>
@@ -219,13 +299,13 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => onGo('yogas')}
-                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 p-3 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
+                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 min-w-0 p-2.5 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
               >
-                <div className="text-[10.5px] text-slate-400 font-bold flex items-center gap-1.5">
+                <div className="text-[10px] sm:text-[10.5px] leading-tight text-slate-400 font-bold flex items-center gap-1.5">
                   <Star className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
                   <span>{lbl.yogasCard} ({formatNumber(chartData.yogas.length)})</span>
                 </div>
-                <div className="text-[11px] sm:text-xs font-semibold text-slate-200 mt-1 truncate">
+                <div className="text-[11px] sm:text-xs leading-snug font-semibold text-slate-200 mt-1 line-clamp-2">
                   {chartData.yogas.length > 0
                     ? chartData.yogas.slice(0, 2).map(y => y.name[language]).join(' • ')
                     : lbl.noYogas}
@@ -235,13 +315,13 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => onGo('gochara')}
-                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 p-3 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
+                className="text-left rounded-2xl border border-cosmic-gold/30 border-t-white/15 bg-gradient-to-b from-[#0f172a]/90 to-[#060913]/95 min-w-0 p-2.5 sm:p-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.55)] hover:border-cosmic-gold/70 hover:-translate-y-0.5 transition-all cursor-pointer"
               >
-                <div className="text-[10.5px] text-slate-400 font-bold flex items-center gap-1.5">
+                <div className="text-[10px] sm:text-[10.5px] leading-tight text-slate-400 font-bold flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
                   <span>{lbl.doshaCard}</span>
                 </div>
-                <div className="text-xs sm:text-sm font-black text-slate-100 mt-1">
+                <div className="text-[11.5px] sm:text-sm leading-snug break-words font-black text-slate-100 mt-1">
                   <span className={chartData.manglik.isManglik ? 'text-amber-300' : 'text-emerald-300'}>
                     {chartData.manglik.isManglik ? lbl.manglikYes : lbl.manglikNo}
                   </span>
@@ -252,65 +332,7 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
                 </div>
               </button>
             </div>
-          </div>
-        ) : (
-          <Kundali3DView
-            planetsRecord={chartData.planets}
-            houses={activeHouses ?? chartData.houses}
-            ascendantDegree={chartData.ascendantDegree}
-            vargaCode={selectedVarga}
-            compact={true}
-            onOpenFull3D={onGo3D}
-          />
-        )}
-
-        {/* High-Intent Cross-Page Vedic Ecosystem Bridges (#milan, #mala, #palm, #todo) */}
-        {onNavigate && (
-          <div data-testid="jataka-ecosystem-bridges" className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-white/10">
-            <button
-              type="button"
-              onClick={() => onNavigate('milan')}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
-            >
-              <Heart className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-              <span className="truncate">
-                {chartData.manglik.isManglik
-                  ? (language === 'or' ? 'ମାଙ୍ଗଳିକ ମେଳକ (୩୬ ଗୁଣ)' : language === 'hi' ? 'मांगलिक मिलान (३६ गुण)' : 'Manglik 36-Guna Match')
-                  : (language === 'or' ? '୩୬-ଗୁଣ ବିବାହ ମେଳକ' : language === 'hi' ? '३६-गुण विवाह मिलान' : '36-Guna Kundali Match')}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('mala')}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span className="truncate">
-                {language === 'or' ? '୧୦୮ ଗ୍ରହ ମନ୍ତ୍ର ଜପ' : language === 'hi' ? '१०८ ग्रह मंत्र जप' : '108 Graha Mantra Japa'}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('palm')}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
-            >
-              <Hand className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-              <span className="truncate">
-                {language === 'or' ? 'ହସ୍ତରେଖା ମିଳାନ' : language === 'hi' ? 'हस्तरेखा से जाँचें' : 'Cross-Check Palm'}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('todo')}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
-            >
-              <CalendarDays className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-              <span className="truncate">
-                {language === 'or' ? 'ବ୍ୟକ୍ତିଗତ ଶୁଭ ମୁହୂର୍ତ୍ତ' : language === 'hi' ? 'व्यक्तिगत शुभ मुहूर्त' : 'Personal Muhurta'}
-              </span>
-            </button>
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Plain-Language 1-Minute Life Summary + Golden Destiny Years (1900–2150) */}
@@ -322,7 +344,7 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
 
       {/* 3D Action Panels: Mahadasha Insights + Today's Tarabala */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-3xl border border-cosmic-gold/35 border-t-white/10 bg-gradient-to-b from-[#0d1426] to-[#060913] p-5 shadow-[0_14px_34px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.08)] flex flex-col justify-between">
+        <div className="rounded-3xl border border-cosmic-gold/35 border-t-white/10 bg-gradient-to-b from-[#0d1426] to-[#060913] p-4 sm:p-5 shadow-[0_14px_34px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.08)] flex flex-col justify-between">
           <div>
             <div className="font-bold text-slate-100 text-sm mb-2 flex items-center gap-2">
               <span>🔮</span>
@@ -339,7 +361,7 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
           </button>
         </div>
 
-        <div className="rounded-3xl border border-cosmic-gold/35 border-t-white/10 bg-gradient-to-b from-[#0d1426] to-[#060913] p-5 shadow-[0_14px_34px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.08)] flex flex-col justify-between">
+        <div className="rounded-3xl border border-cosmic-gold/35 border-t-white/10 bg-gradient-to-b from-[#0d1426] to-[#060913] p-4 sm:p-5 shadow-[0_14px_34px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.08)] flex flex-col justify-between">
           <div>
             <div className="font-bold text-slate-100 text-sm mb-2 flex items-center gap-2">
               <CalendarDays className="w-4 h-4 text-cosmic-gold" />
@@ -354,14 +376,6 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
               className="text-[11px] font-bold px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cosmic-gold to-amber-500 text-cosmic-950 shadow-md hover:scale-[1.02] transition-all cursor-pointer"
             >
               {lbl.forecastBtn} →
-            </button>
-            <button
-              type="button"
-              onClick={() => onGo('print')}
-              className="text-[11px] font-bold px-3.5 py-1.5 rounded-xl border border-cosmic-gold/50 text-cosmic-gold hover:bg-cosmic-gold/10 transition-all cursor-pointer flex items-center gap-1.5"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>{lbl.printBtn}</span>
             </button>
           </div>
         </div>
@@ -378,6 +392,57 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
           {chartData.remedies.gemstones[0]?.gemstone?.[language] ? ` • 💎 ${chartData.remedies.gemstones[0].gemstone[language]}` : ''}
         </div>
       </div>
+
+        {/* More Services: cross-page bridges kept at the END so the chart card stays clean */}
+        {onNavigate && (
+          <div data-testid="jataka-ecosystem-bridges" className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-3xl border border-white/10 bg-[#070b17]/80 p-3">
+            <div className="col-span-2 sm:col-span-4 text-[11px] font-black uppercase tracking-wider text-amber-300 px-0.5">
+              {language === 'or' ? 'ଅନ୍ୟ ସେବା' : language === 'hi' ? 'और सेवाएँ' : 'More Services'}
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('milan')}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
+            >
+              <Heart className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+              <span className="truncate">
+                {chartData.manglik.isManglik
+                  ? (language === 'or' ? 'ମାଙ୍ଗଳିକ ମେଳକ (୩୬ ଗୁଣ)' : language === 'hi' ? 'मांगलिक मिलान (३६ गुण)' : 'Manglik 36-Guna Match')
+                  : (language === 'or' ? '୩୬-ଗୁଣ ବିବାହ ମେଳକ' : language === 'hi' ? '३६-गुण विवाह मिलान' : '36-Guna Kundali Match')}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('mala')}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span className="truncate">
+                {language === 'or' ? '୧୦୮ ଗ୍ରହ ମନ୍ତ୍ର ଜପ' : language === 'hi' ? '१०८ ग्रह मंत्र जप' : '108 Graha Mantra Japa'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('palm')}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
+            >
+              <Hand className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+              <span className="truncate">
+                {language === 'or' ? 'ହସ୍ତରେଖା ମିଳାନ' : language === 'hi' ? 'हस्तरेखा से जाँचें' : 'Cross-Check Palm'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('todo')}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
+            >
+              <CalendarDays className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <span className="truncate">
+                {language === 'or' ? 'ବ୍ୟକ୍ତିଗତ ଶୁଭ ମୁହୂର୍ତ୍ତ' : language === 'hi' ? 'व्यक्तिगत शुभ मुहूर्त' : 'Personal Muhurta'}
+              </span>
+            </button>
+          </div>
+        )}
     </div>
   );
 };

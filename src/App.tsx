@@ -1,11 +1,13 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState, useTransition } from 'react';
 import { I18nProvider, useI18n } from './localization/i18n';
-import { useAntiScreenshotGuard } from './core/security/screenCaptureGuard';
+import { ANTI_SCREENSHOT_LOCK_ENABLED, useAntiScreenshotGuard } from './core/security/screenCaptureGuard';
 import { Header } from './components/layout/Header';
 import { NavigationBar, NavTab } from './components/layout/NavigationBar';
 import { PanjikaView } from './components/panjika/PanjikaView';
 import { OdiaCalendarView } from './components/calendar/OdiaCalendarView';
 import { AccountVaultModal } from './components/commerce/AccountVaultModal';
+import { PaidAccountCaptureModal } from './components/commerce/PaidAccountCaptureModal';
+import { WelcomeOnboardingModal } from './components/commerce/WelcomeOnboardingModal';
 import { LaunchSessionAdModal } from './components/commerce/LaunchSessionAdModal';
 import { SmartBannerAd } from './components/commerce/SmartBannerAd';
 import { entitlementService } from './core/commerce/entitlementService';
@@ -111,16 +113,43 @@ const VALID_TABS: NavTab[] = [
   'palm',
 ];
 
+const TabScrollReset: React.FC<{ activeTab: NavTab; onReset: () => void }> = React.memo(({ activeTab, onReset }) => {
+  React.useEffect(() => {
+    onReset();
+    if (typeof window !== 'undefined') {
+      const raf1 = window.requestAnimationFrame(() => onReset());
+      const t = window.setTimeout(() => onReset(), 60);
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        window.clearTimeout(t);
+      };
+    }
+  }, [activeTab, onReset]);
+  return null;
+});
+
 const MainAppContent: React.FC = () => {
   const { t, language } = useI18n();
   const [, startTabTransition] = useTransition();
-  const { captureAlertVisible, dismissCaptureAlert } = useAntiScreenshotGuard(true);
+  const { captureAlertVisible, dismissCaptureAlert } = useAntiScreenshotGuard(ANTI_SCREENSHOT_LOCK_ENABLED);
   const [morningBanner, setMorningBanner] = useState<{ title: string; body: string } | null>(null);
   const [launchAdOpen, setLaunchAdOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [isOdishaState, setIsOdishaState] = useState<boolean>(() => {
     const savedLoc = getSavedUserLocation() || ODISHA_CITIES[0];
     return inferStateFromLocation(savedLoc) === 'Odisha';
   });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const unsubWelcome = entitlementService.onOpenWelcomeModal(() => setWelcomeOpen(true));
+    const hashTab = window.location.hash.replace('#', '').toLowerCase();
+    const isFreshHomeEntry = !hashTab || hashTab === 'panjika';
+    if (isFreshHomeEntry && !entitlementService.getState().account.welcomeSeen) {
+      setWelcomeOpen(true);
+    }
+    return unsubWelcome;
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
@@ -138,18 +167,13 @@ const MainAppContent: React.FC = () => {
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.title = isOdishaState
-      ? language === 'or'
-        ? 'ଦିବ୍ୟଜ୍ୟୋତି କାଳିଆ ପାଞ୍ଜି | DivyaJyoti Kalia Panjika'
+    document.title =
+      language === 'or'
+        ? 'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ | DivyaJyoti Vedic Panchang'
         : language === 'hi'
-        ? 'दिव्यज्योति कालिया पंचांग | DivyaJyoti Kalia Panjika'
-        : 'DivyaJyoti Kalia Panjika • Official Odia Almanac'
-      : language === 'or'
-      ? 'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ | DivyaJyoti Vedic Panchang'
-      : language === 'hi'
-      ? 'दिव्यज्योति वैदिक पंचांग | DivyaJyoti Vedic Panchang'
-      : 'DivyaJyoti Vedic Panchang • All-India Almanac';
-  }, [isOdishaState, language]);
+        ? 'दिव्यज्योति वैदिक पंचांग | DivyaJyoti Vedic Panchang'
+        : 'DivyaJyoti Vedic Panchang • All-India Almanac';
+  }, [language]);
   const [activeTab, setActiveTab] = useState<NavTab>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -165,11 +189,11 @@ const MainAppContent: React.FC = () => {
     return 'panjika';
   });
 
-  // Cold-Launch Session Ad (5s after opening app, strictly once per app session for Free users)
+  // Cold-Launch Session Ad (waits for Welcome screen to close, strictly once per app session for Free users)
   useEffect(() => {
-    if (typeof window === 'undefined' || !shouldScheduleLaunchAd()) return;
+    if (typeof window === 'undefined' || welcomeOpen || !shouldScheduleLaunchAd()) return;
     const timer = window.setTimeout(async () => {
-      if (!shouldScheduleLaunchAd()) return;
+      if (welcomeOpen || !shouldScheduleLaunchAd()) return;
       markSessionLaunchAdShown();
       if (hasNativeAndroidAds()) {
         await showNativeLaunchAdAsync();
@@ -178,7 +202,33 @@ const MainAppContent: React.FC = () => {
       }
     }, LAUNCH_AD_DELAY_MS);
     return () => window.clearTimeout(timer);
+  }, [welcomeOpen]);
+
+  const scrollPageToTop = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    } catch {
+      /* ignore */
+    }
   }, []);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    scrollPageToTop();
+  }, [scrollPageToTop]);
+
+  useEffect(() => {
+    scrollPageToTop();
+    if (typeof window !== 'undefined') {
+      const raf = window.requestAnimationFrame(() => scrollPageToTop());
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [activeTab, scrollPageToTop]);
 
   const handleTabChange = useCallback((tab: NavTab) => {
     startTabTransition(() => {
@@ -188,9 +238,9 @@ const MainAppContent: React.FC = () => {
       if (window.location.hash.replace('#', '').toLowerCase() !== tab) {
         window.location.hash = tab;
       }
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      scrollPageToTop();
     }
-  }, [startTabTransition]);
+  }, [startTabTransition, scrollPageToTop]);
 
   // Deep-link support: SevaMandala cards & any hash navigation switch tabs live.
   React.useEffect(() => {
@@ -200,12 +250,12 @@ const MainAppContent: React.FC = () => {
         startTabTransition(() => {
           setActiveTab(h as NavTab);
         });
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        scrollPageToTop();
       }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [startTabTransition]);
+  }, [startTabTransition, scrollPageToTop]);
 
   const handleNavigateJataka = useCallback(() => handleTabChange('jataka'), [handleTabChange]);
 
@@ -289,6 +339,7 @@ const MainAppContent: React.FC = () => {
               </div>
             }
           >
+            <TabScrollReset activeTab={activeTab} onReset={scrollPageToTop} />
             {activeTab === 'panjika' && <PanjikaView onNavigate={handleTabChange} />}
             {activeTab === 'calendar' && <OdiaCalendarView onNavigate={handleTabChange} />}
             {activeTab === 'jataka' && <KundaliRenderer onNavigate={handleTabChange} />}
@@ -297,7 +348,7 @@ const MainAppContent: React.FC = () => {
             {activeTab === 'mala' && <DigitalMala108 />}
             {activeTab === 'meditation' && <CalmStudio />}
             {activeTab === 'todo' && <SmartVedicTodo />}
-            {activeTab === 'palm' && <AdvancePalmReader />}
+            {activeTab === 'palm' && <AdvancePalmReader onNavigate={handleTabChange} />}
           </Suspense>
         </ErrorBoundary>
 
@@ -308,11 +359,17 @@ const MainAppContent: React.FC = () => {
       {/* Unified Account, Family Vault, Pricing Store & Acharya Studio Modal */}
       <AccountVaultModal onNavigateJataka={handleNavigateJataka} />
 
+      {/* Welcome Onboarding Card with Photo, Language & Guest/Login Entry */}
+      <WelcomeOnboardingModal open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
+
+      {/* Mandatory Account Data Gate Triggered Automatically Whenever Guest Buys Paid Plan */}
+      <PaidAccountCaptureModal />
+
       {/* Once-per-session Cold Launch Sponsored Interstitial Preview (Web/PC fallback when native AdMob absent) */}
       <LaunchSessionAdModal open={launchAdOpen} onClose={() => setLaunchAdOpen(false)} />
 
-      {/* Anti-Screenshot Privacy Shield Curtain (Blocks PrintScreen / Right-Click Capture on Protected Previews) */}
-      {captureAlertVisible && (
+      {/* Anti-Screenshot Privacy Shield Curtain (Paused until final release via ANTI_SCREENSHOT_LOCK_ENABLED) */}
+      {ANTI_SCREENSHOT_LOCK_ENABLED && captureAlertVisible && (
         <div
           data-testid="anti-screenshot-shield"
           onClick={dismissCaptureAlert}
@@ -350,15 +407,7 @@ const MainAppContent: React.FC = () => {
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
             ✨{' '}
-            <strong>
-              {isOdishaState
-                ? t('app_name')
-                : language === 'or'
-                ? 'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ'
-                : language === 'hi'
-                ? 'दिव्यज्योति वैदिक पंचांग'
-                : 'DivyaJyoti Vedic Panchang'}
-            </strong>{' '}
+            <strong>{t('app_name')}</strong>{' '}
             • {t('footer_credit')}
           </span>
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -368,7 +417,7 @@ const MainAppContent: React.FC = () => {
               onClick={() => entitlementService.openModal({ tab: 'about' })}
               className="text-cosmic-gold/90 hover:text-cosmic-gold underline underline-offset-2 font-semibold cursor-pointer"
             >
-              {language === 'or' ? 'ଲାଇସେନ୍ସ ଓ କ୍ରେଡିଟ୍' : language === 'hi' ? 'लाइसेंस व क्रेडिट' : 'Licenses & Credits'}
+              {language === 'or' ? 'ଗୋପନୀୟତା ଓ ଆପ୍ ସୂଚନା' : language === 'hi' ? 'गोपनीयता व ऐप जानकारी' : 'Privacy & App Info'}
             </button>
           </div>
         </div>

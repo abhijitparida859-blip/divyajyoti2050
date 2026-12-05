@@ -14,7 +14,7 @@ import {
   exportFamilyPatrikaPdf,
   renderFamilyPatrikaDataUrl,
 } from '../../core/social/royalPatrikaRenderer';
-import { triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
+import { printImageDataUrl } from '../../core/share/mobilePosterShare';
 import { DivyaJyotiBrandLogo } from '../common/DivyaJyotiBrandLogo';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import {
@@ -165,7 +165,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
     saveEntries(next);
     setNotice(
       L(
-        `✓ "${cleanName}" ଶାହୀ ପତ୍ରିକାରେ ଯୋଡ଼ାଗଲା!`,
+        `✓ "${cleanName}" ପରିବାର ପତ୍ରିକାରେ ଯୋଡ଼ାଗଲା!`,
         `✓ "${cleanName}" आपकी शाही परिवार पत्रिका में जुड़ गए!`,
         `✓ "${cleanName}" added to your Royal Family Patrika!`
       )
@@ -260,7 +260,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
       if (res.success) {
         setNotice(
           L(
-            '✓ ଆଜୀବନ ଶାହୀ ପରିବାର ପତ୍ରିକା ପାସ୍ ଅନଲକ୍ ହେଲା!',
+            '✓ ଆଜୀବନ ପରିବାର ପତ୍ରିକା ପାସ୍ ଅନଲକ୍ ହେଲା!',
             '✓ आजीवन शाही परिवार पत्रिका पास अनलॉक हो गया!',
             '✓ Lifetime Royal Family Patrika unlocked!'
           )
@@ -282,16 +282,18 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
     try {
       const outcome = await exportFamilyPatrikaPdf(patrikaInput, channel);
       if (outcome === 'unsupported') {
-        triggerNativeOrBrowserPrint(`DivyaJyoti_Family_Patrika_${targetYear}`, () => window.print());
+        const imgUrl = patrikaPreviewUrl || (await renderFamilyPatrikaDataUrl(patrikaInput));
+        printImageDataUrl(imgUrl, `DivyaJyoti_Family_Patrika_${targetYear}`, () => window.print());
         return;
       }
       setNotice(
         channel === 'share'
-          ? L('✓ ଶାହୀ ପରିବାର ପତ୍ରିକା PDF ସେୟାର୍ ହେଲା!', '✓ शाही परिवार पत्रिका PDF शेयर हो गया!', '✓ Royal Family Patrika PDF shared!')
-          : L('✓ ଶାହୀ ପରିବାର ପତ୍ରିକା PDF ଡାଉନଲୋଡ଼ ହେଲା!', '✓ शाही परिवार पत्रिका PDF डाउनलोड हो गया!', '✓ Royal Family Patrika PDF saved!')
+          ? L('✓ ପରିବାର ପତ୍ରିକା PDF ସେୟାର୍ ହେଲା!', '✓ शाही परिवार पत्रिका PDF शेयर हो गया!', '✓ Royal Family Patrika PDF shared!')
+          : L('✓ ପରିବାର ପତ୍ରିକା PDF ଡାଉନଲୋଡ଼ ହେଲା!', '✓ शाही परिवार पत्रिका PDF डाउनलोड हो गया!', '✓ Royal Family Patrika PDF saved!')
       );
     } catch {
-      triggerNativeOrBrowserPrint(`DivyaJyoti_Family_Patrika_${targetYear}`, () => window.print());
+      const imgUrl = patrikaPreviewUrl || (await renderFamilyPatrikaDataUrl(patrikaInput));
+      printImageDataUrl(imgUrl, `DivyaJyoti_Family_Patrika_${targetYear}`, () => window.print());
     } finally {
       setExportBusy('none');
     }
@@ -309,8 +311,8 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
       await exportFamilyPatrikaImage(patrikaInput, channel);
       setNotice(
         channel === 'share'
-          ? L('✓ HD ଶାହୀ କାର୍ଡ WhatsApp ସେୟାର୍ ହେଲା!', '✓ HD शाही पत्रिका कार्ड शेयर हुआ!', '✓ Royal Patrika Card shared!')
-          : L('✓ HD ଶାହୀ କାର୍ଡ (PNG) ଡାଉନଲୋଡ଼ ହେଲା!', '✓ HD शाही पत्रिका कार्ड (PNG) डाउनलोड हुआ!', '✓ Royal Patrika Card (PNG) saved!')
+          ? L('✓ HD ପରିବାର କାର୍ଡ WhatsApp ସେୟାର୍ ହେଲା!', '✓ HD शाही पत्रिका कार्ड शेयर हुआ!', '✓ Royal Patrika Card shared!')
+          : L('✓ HD ପରିବାର କାର୍ଡ (PNG) ଡାଉନଲୋଡ଼ ହେଲା!', '✓ HD शाही पत्रिका कार्ड (PNG) डाउनलोड हुआ!', '✓ Royal Patrika Card (PNG) saved!')
       );
     } finally {
       setExportBusy('none');
@@ -329,7 +331,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
             <Users className="w-4 h-4 text-amber-400 shrink-0" />
             <span>
               {L(
-                `ଶାହୀ ବିବାହ-କାର୍ଡ ଷ୍ଟାଇଲ୍ ପରିବାର ପତ୍ରିକା (${formatNumber(targetYear)})`,
+                `ସୁନ୍ଦର ବିବାହ-କାର୍ଡ ଷ୍ଟାଇଲ୍ ପରିବାର ପତ୍ରିକା (${formatNumber(targetYear)})`,
                 `शाही वेडिंग-कार्ड स्टाइल परिवार जन्मतिथि व श्राद्ध पत्रिका (${formatNumber(targetYear)})`,
                 `Royal Wedding-Card Family Tithi & Shraddha Patrika (${targetYear})`
               )}
@@ -528,7 +530,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
             </div>
 
             <div className="pt-1.5 border-t border-[#c9922c]/50 flex items-center justify-between text-[9px] font-bold text-[#6b3a24]">
-              <span>{L('ଦିବ୍ୟଜ୍ୟୋତି ଶାହୀ ପତ୍ରିକା', 'दिव्यज्योति शाही पत्रिका', 'DivyaJyoti Royal Patrika')}</span>
+              <span>{L('ଦିବ୍ୟଜ୍ୟୋତି ପରିବାର ପତ୍ରିକା', 'दिव्यज्योति शाही पत्रिका', 'DivyaJyoti Royal Patrika')}</span>
               <span>{formatNumber(targetYear)}</span>
             </div>
           </div>
@@ -544,7 +546,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
             <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             <span>
               {L(
-                'ବିନା ୱାଟରମାର୍କ ଶାହୀ A4 PDF, HD କାର୍ଡ ଓ WhatsApp ସେୟାର୍ ଅନଲକ୍ କରନ୍ତୁ:',
+                'ବିନା ୱାଟରମାର୍କ A4 PDF, HD କାର୍ଡ ଓ WhatsApp ସେୟାର୍ ଅନଲକ୍ କରନ୍ତୁ:',
                 'बिना वॉटरमार्क शाही A4 PDF, HD कार्ड इमेज व WhatsApp शेयर अनलॉक करें:',
                 'Unlock watermark-free Royal Patrika A4 PDF, HD Card PNG & WhatsApp Share:'
               )}
@@ -589,7 +591,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
             <span>
               {exportBusy === 'pdf_dl'
                 ? L('PDF ପ୍ରସ୍ତୁତ...', 'PDF बन रहा...', 'Creating PDF...')
-                : L('ଶାହୀ A4 PDF', 'शाही A4 PDF डाउनलोड', 'Download A4 PDF')}
+                : L('A4 PDF ଡାଉନଲୋଡ଼', 'शाही A4 PDF डाउनलोड', 'Download A4 PDF')}
             </span>
           </button>
           <button
@@ -618,9 +620,12 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
           </button>
           <button
             type="button"
-            onClick={() =>
-              triggerNativeOrBrowserPrint(`DivyaJyoti_Family_Patrika_${targetYear}`, () => window.print())
-            }
+            onClick={() => {
+              void (async () => {
+                const imgUrl = patrikaPreviewUrl || (await renderFamilyPatrikaDataUrl(patrikaInput));
+                printImageDataUrl(imgUrl, `DivyaJyoti_Family_Patrika_${targetYear}`, () => window.print());
+              })();
+            }}
             className="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-amber-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5 shrink-0" />
@@ -633,7 +638,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
         open={rewardOpen}
         passKey="family_tithi_sheet_pdf"
         rewardTitle={L(
-          'ଶାହୀ ପରିବାର ଜନ୍ମତିଥି ଓ ଶ୍ରାଦ୍ଧ ପତ୍ରିକା A4 PDF (୨୪ ଘଣ୍ଟା)',
+          'ପରିବାର ଜନ୍ମତିଥି ଓ ଶ୍ରାଦ୍ଧ ପତ୍ରିକା A4 PDF (୨୪ ଘଣ୍ଟା)',
           'शाही परिवार जन्मतिथि व श्राद्ध पत्रिका A4 PDF (२४ घंटे)',
           'Royal Family Janmatithi & Shraddha Patrika (24h Free)'
         )}
@@ -642,7 +647,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
           setRewardOpen(false);
           setNotice(
             L(
-              '✓ ୨୪ ଘଣ୍ଟା ପାଇଁ ଶାହୀ ପରିବାର ପତ୍ରିକା ଅନଲକ୍ ହେଲା! ଏବେ ଡାଉନଲୋଡ଼ କରନ୍ତୁ।',
+              '✓ ୨୪ ଘଣ୍ଟା ପାଇଁ ପରିବାର ପତ୍ରିକା ଅନଲକ୍ ହେଲା! ଏବେ ଡାଉନଲୋଡ଼ କରନ୍ତୁ।',
               '✓ २४ घंटे हेतु शाही परिवार पत्रिका अनलॉक हो गई! अब डाउनलोड करें।',
               '✓ Royal Family Patrika unlocked for 24h! Tap Download PDF or HD Card now.'
             )

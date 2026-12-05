@@ -353,7 +353,14 @@ describe('Page 3 (#jataka / Janma Kundali) 18-Item Production & Mobile Upgrade A
       </I18nProvider>
     );
     expect(formHtmlHi).toContain('data-testid="jataka-mobile-edit-toggle"');
-    expect(formHtmlHi).not.toMatch(/\bAM\b|\bPM\b/);
+    // Compact segmented toggle buttons intentionally use crisp unclipped AM/PM while Prahar/Solar readouts stay localized
+    expect(formHtmlHi).toContain('data-testid="jataka-birth-ampm-am"');
+    expect(formHtmlHi).toContain('data-testid="jataka-birth-ampm-pm"');
+    expect(formHtmlHi).toContain('>AM<');
+    expect(formHtmlHi).toContain('>PM<');
+    expect(formHtmlHi).toContain('प्रातः / पूर्वाह्न');
+    expect(formHtmlHi).not.toContain('Morning (AM)');
+    expect(formHtmlHi).not.toContain('Afternoon (PM)');
 
     const vargaHtmlHi = renderToStaticMarkup(
       <I18nProvider>
@@ -599,5 +606,20 @@ describe('Page 3 (#jataka / Janma Kundali) 18-Item Production & Mobile Upgrade A
     expect(consumed?.tob).toBe('12:30:56');
     expect(consumed?.photoDataUrl).toBe(samplePhoto);
     expect(entitlementService.consumePendingVaultProfile()).toBeNull();
+  });
+
+  it('Prevents mount-time scrollIntoView vertical page hijacking in KundaliRenderer, NavigationBar & Cosmos and resets scroll to top on tab switch', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const kundaliSrc = fs.readFileSync(path.resolve(__dirname, '../components/jataka/KundaliRenderer.tsx'), 'utf8');
+    const navSrc = fs.readFileSync(path.resolve(__dirname, '../components/layout/NavigationBar.tsx'), 'utf8');
+    const cosmosSrc = fs.readFileSync(path.resolve(__dirname, '../components/3d/CosmicOrbChart3D.tsx'), 'utf8');
+    const appSrc = fs.readFileSync(path.resolve(__dirname, '../App.tsx'), 'utf8');
+
+    expect(kundaliSrc).not.toContain('scrollIntoView');
+    expect(navSrc).not.toContain('scrollIntoView');
+    expect(cosmosSrc).not.toContain('scrollIntoView');
+    expect(appSrc).toContain('TabScrollReset');
+    expect(appSrc).toContain("scrollRestoration = 'manual'");
   });
 });

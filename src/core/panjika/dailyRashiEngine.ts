@@ -480,17 +480,61 @@ const HOUSE_PROFILES: Record<
       en: 'Moon in the 12th House calls for mindful budgeting, good sleep, and restorative Dhyana.',
     },
     remedy: {
-      or: 'ରାତ୍ରିରେ ୫ ମିନିଟ୍ 432Hz ଶାନ୍ତି ଧ୍ୱନି ଶୁଣି ଶୁଅନ୍ତୁ।',
-      hi: 'रात्रि में ५ मिनट 432Hz शांत ध्वनि सुनकर गहरी नींद लें।',
-      en: 'Unwind tonight with 5 minutes of 432 Hz calm frequencies in Dhyana Studio.',
+      or: 'ରାତ୍ରିରେ ୫ ମିନିଟ୍ ୪୩୨ ହର୍ଜ୍ଜ୍ ଶାନ୍ତି ଧ୍ୱନି ଶୁଣି ବିଶ୍ରାମ ନିଅନ୍ତୁ।',
+      hi: 'रात्रि में ५ मिनट ४३२ हर्ट्ज़ शांत ध्वनि सुनकर गहरी नींद लें।',
+      en: 'Unwind with 5 minutes of 432 Hz calm frequencies in Dhyana Studio.',
     },
   },
 };
 
+export interface DailyRashiAstroContext {
+  weekdayIdx?: number; // 0=Sun..6=Sat
+  nakshatraNumber?: number; // 1..27
+  yogaNumber?: number; // 1..27
+  karanaNameKey?: string; // e.g. 'Vishti' (Bhadra)
+  isGhataVara?: boolean;
+  isGhataTithi?: boolean;
+  isViewingToday?: boolean;
+  isAbhijitAuspicious?: boolean;
+}
+
+const AUSPICIOUS_YOGA_NUMS = new Set([3, 4, 8, 11, 12, 14, 16, 20, 21, 22, 23, 24, 25, 26]);
+const INAUSPICIOUS_YOGA_NUMS = new Set([1, 6, 9, 10, 13, 15, 17, 19, 27]);
+// Rashi ruler -> natural ruling weekday index (0=Sun..6=Sat)
+const RASHI_RULING_WEEKDAY = [2, 5, 3, 1, 0, 3, 5, 2, 4, 6, 6, 4];
+
+function neutralizeTodayText(text: Record<LangCode, string>): Record<LangCode, string> {
+  return {
+    or: text.or
+      .replace(/ଆଜିର /g, 'ଏହି ଦିନର ')
+      .replace(/ଆଜି /g, 'ଏହି ଦିନ '),
+    hi: text.hi
+      .replace(/आज का /g, 'इस दिन का ')
+      .replace(/आज के /g, 'इस दिन के ')
+      .replace(/आज /g, 'इस दिन '),
+    en: text.en
+      .replace(/today’s/gi, 'this date’s')
+      .replace(/today's/gi, "this date's")
+      .replace(/\btoday\b/gi, 'on this date')
+      .replace(/\btonight\b/gi, 'in the evening'),
+  };
+}
+
+function replaceWednesdayAbhijit(text: Record<LangCode, string>): Record<LangCode, string> {
+  return {
+    or: text.or.replace(/ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ/g, 'ଅମୃତ ବେଳା ବା ବିଜୟ ମୁହୂର୍ତ୍ତ'),
+    hi: text.hi.replace(/अभिजित् मुहूर्त/g, 'विजय मुहूर्त या शुभ होरा'),
+    en: text.en
+      .replace(/Abhijit Muhurta/g, 'Vijaya Muhurta')
+      .replace(/Abhijit window/g, 'Vijaya Muhurta window'),
+  };
+}
+
 export function computeDailyRashiReading(
   userRashiIndex: number,
   chandraRashiIndex: number,
-  tithiNumber: number
+  tithiNumber: number,
+  context?: DailyRashiAstroContext
 ): DailyRashiReading {
   const safeUser = ((Math.trunc(userRashiIndex) % 12) + 12) % 12;
   const safeMoon = ((Math.trunc(chandraRashiIndex) % 12) + 12) % 12;
@@ -500,16 +544,57 @@ export function computeDailyRashiReading(
   const transitMoonRashi = TWELVE_RASHIS[safeMoon];
   const luckyNumber = rashi.luckyNumbers[tithiNumber % 2];
 
+  let score = profile.score;
+  let tone: 'shubha' | 'madhyama' | 'caution' = profile.tone;
+
+  if (context) {
+    if (typeof context.yogaNumber === 'number') {
+      if (AUSPICIOUS_YOGA_NUMS.has(context.yogaNumber)) score += 3;
+      else if (INAUSPICIOUS_YOGA_NUMS.has(context.yogaNumber)) score -= 4;
+    }
+    if (context.karanaNameKey && /vishti|bhadra/i.test(context.karanaNameKey)) {
+      score -= 5;
+    }
+    if (context.isGhataVara) score -= 5;
+    if (context.isGhataTithi) score -= 4;
+    if (typeof context.weekdayIdx === 'number' && RASHI_RULING_WEEKDAY[safeUser] === ((context.weekdayIdx % 7) + 7) % 7) {
+      score += 3;
+    }
+    if (typeof context.nakshatraNumber === 'number') {
+      const approxNatalNak = Math.floor(safeUser * 2.25) + 1;
+      const taraMod = (((context.nakshatraNumber - approxNatalNak) % 27) + 27) % 9;
+      if (taraMod === 1 || taraMod === 3 || taraMod === 5 || taraMod === 7 || taraMod === 8) score += 2;
+      else if (taraMod === 2 || taraMod === 4 || taraMod === 6) score -= 2;
+    }
+    score = Math.max(38, Math.min(98, Math.round(score)));
+    if ((context.isGhataVara || context.isGhataTithi) && tone === 'shubha') {
+      tone = 'madhyama';
+    }
+  }
+
+  let headline = profile.headline;
+  let guidance = profile.guidance;
+  let remedy = profile.remedy;
+
+  if (context?.isAbhijitAuspicious === false) {
+    remedy = replaceWednesdayAbhijit(remedy);
+  }
+  if (context?.isViewingToday === false) {
+    headline = neutralizeTodayText(headline);
+    guidance = neutralizeTodayText(guidance);
+    remedy = neutralizeTodayText(remedy);
+  }
+
   return {
     rashi,
     transitMoonRashi,
     transitHouse,
-    score: profile.score,
-    tone: profile.tone,
+    score,
+    tone,
     statusBadge: profile.badge,
-    headline: profile.headline,
-    guidance: profile.guidance,
-    remedy: profile.remedy,
+    headline,
+    guidance,
+    remedy,
     luckyNumber,
   };
 }

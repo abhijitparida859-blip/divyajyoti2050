@@ -27,7 +27,11 @@ import {
   getSavedUserLocation,
   saveUserLocation,
 } from '../../core/geo/mobileLocationService';
-import { OFFICIAL_INDIA_DISTRICTS_BY_STATE } from '../../core/geo/indiaOfficialDistricts';
+import {
+  OFFICIAL_INDIA_DISTRICTS_BY_STATE,
+  findMatchingOfficialDistrictForLocation,
+  getOfficialDistrictsForState,
+} from '../../core/geo/indiaOfficialDistricts';
 import {
   buildDistrictLocationId,
   getStateTrilingualName,
@@ -295,12 +299,12 @@ export const SmartVedicTodo: React.FC = () => {
   }, [savedLoc, language]);
 
   const stateDistricts = useMemo(
-    () => OFFICIAL_INDIA_DISTRICTS_BY_STATE[activeStateEn] || OFFICIAL_INDIA_DISTRICTS_BY_STATE['Delhi'] || [],
+    () => getOfficialDistrictsForState(activeStateEn),
     [activeStateEn]
   );
 
   const handleStateChange = (nextStateEn: string) => {
-    const districts = OFFICIAL_INDIA_DISTRICTS_BY_STATE[nextStateEn] || [];
+    const districts = getOfficialDistrictsForState(nextStateEn);
     const first = districts[0];
     if (!first) return;
     const stTri = getStateTrilingualName(nextStateEn);
@@ -335,22 +339,9 @@ export const SmartVedicTodo: React.FC = () => {
   };
 
   const activeDistrictEn = useMemo(() => {
-    if (!stateDistricts.length) return '';
-    let best = stateDistricts[0];
-    let minD = Infinity;
-    const defaultLat = activeStateEn === 'Odisha' ? 19.8135 : 28.6139;
-    const defaultLon = activeStateEn === 'Odisha' ? 85.8312 : 77.209;
-    const refLat = savedLoc?.lat ?? defaultLat;
-    const refLon = savedLoc?.lon ?? defaultLon;
-    for (const d of stateDistricts) {
-      const dist = Math.hypot(d.lat - refLat, d.lon - refLon);
-      if (dist < minD) {
-        minD = dist;
-        best = d;
-      }
-    }
-    return best.en;
-  }, [stateDistricts, savedLoc, activeStateEn]);
+    const matched = findMatchingOfficialDistrictForLocation(activeStateEn, savedLoc);
+    return matched?.en || stateDistricts[0]?.en || '';
+  }, [activeStateEn, savedLoc, stateDistricts]);
 
   // Pickers
   const [showTimePicker, setShowTimePicker] = useState(false);

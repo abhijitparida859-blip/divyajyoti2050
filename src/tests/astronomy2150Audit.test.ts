@@ -21,18 +21,20 @@ describe('Multi-Century Astronomical Accuracy Audit (1900–2150)', () => {
     expect(mar01_2000 - feb28_2000).toBe(2);
   });
 
-  it('applies NASA Espenak–Meeus secular Delta-T across 1900–2150 while preserving exact 2026 anchor', () => {
+  it('applies true NASA Espenak–Meeus Terrestrial Time (TT = UT + Delta-T) across 1900–2150 including 2026', () => {
     expect(getDeltaTSeconds(1900)).toBeLessThan(5);
     expect(getDeltaTSeconds(2026.5)).toBeGreaterThan(68);
     expect(getDeltaTSeconds(2026.5)).toBeLessThan(78);
     expect(getDeltaTSeconds(2150)).toBeGreaterThan(300);
 
     const d2026 = new Date(Date.UTC(2026, 5, 15, 0, 0, 0));
-    expect(getCalibratedEphemerisJulianDay(d2026)).toBe(getJulianDay(d2026));
+    const shiftSec2026 = (getCalibratedEphemerisJulianDay(d2026) - getJulianDay(d2026)) * 86400;
+    expect(shiftSec2026).toBeGreaterThan(68);
+    expect(shiftSec2026).toBeLessThan(78);
 
     const d2150 = new Date(Date.UTC(2150, 5, 15, 0, 0, 0));
     const shiftSec2150 = (getCalibratedEphemerisJulianDay(d2150) - getJulianDay(d2150)) * 86400;
-    expect(shiftSec2150).toBeGreaterThan(220);
+    expect(shiftSec2150).toBeGreaterThan(300);
   });
 
   it('computes finite, valid 9-graha sidereal positions, eclipses & calendar days across 1900..2150', () => {

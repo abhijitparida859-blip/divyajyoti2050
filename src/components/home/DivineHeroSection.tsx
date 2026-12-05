@@ -4,7 +4,7 @@
 //  • 100% Live-Time Accurate Ephemeris (respecting user's selected city lat/lon)
 //  • Authentic Odia Solar Month/Day, Lunar Month, Surya/Chandra Rashi & Sun/Moon timings
 // ============================================================================
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Clock,
@@ -53,7 +53,10 @@ interface Props {
   tithiLabel: string;
   nakshatraLabel: string;
   vaaraLabel: string;
+  vaaraLordLabel?: string;
   greeting: string;
+  formattedDateLabel?: string;
+  odiaEraSubtitle?: string;
   shloka: string;
   shlokaVerse?: {
     sanskrit: string;
@@ -69,12 +72,15 @@ interface Props {
   chandraRashiLabel?: string;
   suryaRashiLabel?: string;
   isOdishaState?: boolean;
+  stateEn?: string;
   regionalDateTitle?: string;
   regionalDateLabel?: string;
   regionalEraSubtitle?: string;
   locationBadgeLabel?: string;
   onOpenLocation?: () => void;
   onOpenSharePoster?: () => void;
+  syncedLivePanjika?: DayPanjika;
+  syncedLiveNow?: Date;
 }
 
 /** Strip leading emojis from greeting prop so we pair crisp text with Lucide vector icons */
@@ -91,69 +97,96 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
   const lat = p.latitude ?? 19.8135;
   const lon = p.longitude ?? 85.8312;
 
-  // Live clock ticker (pauses when tab is hidden; only ticks when viewing today)
+  // Live clock ticker (pauses when tab is hidden, when viewing non-today dates, or when synced from parent)
   const [liveNow, setLiveNow] = useState<Date>(() => new Date());
+  useEffect(() => {
+    setLiveNow(new Date());
+  }, [day?.panjika?.date, p.syncedLivePanjika]);
+  const effectiveNow = p.syncedLivePanjika && p.syncedLiveNow ? p.syncedLiveNow : liveNow;
   const isTodayProp = useMemo(() => {
-    const istParts = getIstCivilDateParts(new Date());
+    const istParts = getIstCivilDateParts(effectiveNow);
     const todayIso = `${istParts.year}-${String(istParts.month + 1).padStart(2, '0')}-${String(istParts.day).padStart(2, '0')}`;
     return !day?.panjika?.date || day.panjika.date === todayIso;
-  }, [day?.panjika?.date]);
+  }, [day?.panjika?.date, effectiveNow]);
 
   useVisibilitySafeInterval(() => {
     setLiveNow(new Date());
-  }, isTodayProp ? 30000 : null);
+  }, isTodayProp && !p.syncedLivePanjika ? 30000 : null);
+
+  const parseClockMinutes = (s?: string): number | null => {
+    if (!s) return null;
+    const m = s.match(/(\d+):(\d+)\s*(AM|PM)/i);
+    if (!m) return null;
+    let h = parseInt(m[1], 10);
+    const min = parseInt(m[2], 10);
+    const ap = m[3].toUpperCase();
+    if (ap === 'PM' && h !== 12) h += 12;
+    if (ap === 'AM' && h === 12) h = 0;
+    return h * 60 + min;
+  };
+
+  const sunriseMinVal = parseClockMinutes(day?.panjika?.sunrise) ?? 360;
+  const sunsetMinVal = parseClockMinutes(day?.panjika?.sunset) ?? 1080;
 
   const liveAstro = useMemo(() => {
-    const istParts = getIstCivilDateParts(liveNow);
+    const istParts = getIstCivilDateParts(effectiveNow);
     const todayIso = `${istParts.year}-${String(istParts.month + 1).padStart(2, '0')}-${String(istParts.day).padStart(2, '0')}`;
     const isViewingToday = !day?.panjika?.date || day.panjika.date === todayIso;
-    const livePanjika = calculatePanjika(liveNow, lat, lon);
-    const liveIstTimeStr = formatIstClock(liveNow);
+    const isPreDawn = isViewingToday && getIstClockMinutes(effectiveNow) < sunriseMinVal;
+    const livePanjika = isViewingToday
+      ? (p.syncedLivePanjika || calculatePanjika(effectiveNow, lat, lon))
+      : day?.panjika;
+    const liveIstTimeStr = formatIstClock(effectiveNow);
+    const refPanjika = livePanjika || day?.panjika;
     return {
       isViewingToday,
+      isPreDawn,
       livePanjika,
       liveIstTimeStr,
-      liveTithiLabel: tTithiFromKey(livePanjika.tithi.nameKey),
-      liveNakshatraLabel: tNakshatra(livePanjika.nakshatra.nameKey),
-      liveYogaLabel: tYoga(livePanjika.yoga.nameKey),
-      liveKaranaLabel: tKarana(livePanjika.karana.nameKey),
+      liveTithiLabel: refPanjika ? tTithiFromKey(refPanjika.tithi.nameKey) : p.tithiLabel,
+      liveNakshatraLabel: refPanjika ? tNakshatra(refPanjika.nakshatra.nameKey) : p.nakshatraLabel,
+      liveYogaLabel: refPanjika ? tYoga(refPanjika.yoga.nameKey) : '—',
+      liveKaranaLabel: refPanjika ? tKarana(refPanjika.karana.nameKey) : '—',
       hasTithiTransitioned:
         isViewingToday &&
         !!day?.panjika?.tithi?.nameKey &&
+        !!livePanjika?.tithi?.nameKey &&
         livePanjika.tithi.nameKey !== day.panjika.tithi.nameKey,
+      hasNakshatraTransitioned:
+        isViewingToday &&
+        !!day?.panjika?.nakshatra?.nameKey &&
+        !!livePanjika?.nakshatra?.nameKey &&
+        livePanjika.nakshatra.nameKey !== day.panjika.nakshatra.nameKey,
     };
-  }, [liveNow, day, lat, lon, tTithiFromKey, tNakshatra, tYoga, tKarana]);
+  }, [effectiveNow, p.syncedLivePanjika, p.tithiLabel, p.nakshatraLabel, day, lat, lon, sunriseMinVal, tTithiFromKey, tNakshatra, tYoga, tKarana]);
 
   const activePanjika = liveAstro.isViewingToday ? liveAstro.livePanjika : day?.panjika;
 
   const sunTimes = useMemo(() => {
     if (!day) return null;
+    const mrStr = day.panjika.moonrise || activePanjika?.moonrise;
+    const msStr = day.panjika.moonset || activePanjika?.moonset;
     return {
       rise: formatTime(day.panjika.sunrise),
       set: formatTime(day.panjika.sunset),
-      moonrise: formatTime(activePanjika?.moonrise || day.panjika.moonrise),
+      moonrise: formatTime(mrStr || ''),
+      moonriseNextDay: Boolean(day.panjika.moonriseNextDay ?? activePanjika?.moonriseNextDay),
+      noMoonrise: Boolean(day.panjika.noMoonrise ?? activePanjika?.noMoonrise),
+      moonset: msStr ? formatTime(msStr) : undefined,
+      moonsetNextDay: Boolean(day.panjika.moonsetNextDay ?? activePanjika?.moonsetNextDay),
     };
   }, [day, activePanjika, formatTime]);
 
   const dayLength = useMemo(() => {
     if (!day) return null;
-    const parse = (s: string) => {
-      const m = s.match(/(\d+):(\d+)\s*(AM|PM)/i);
-      if (!m) return null;
-      let h = parseInt(m[1], 10);
-      const min = parseInt(m[2], 10);
-      const ap = m[3].toUpperCase();
-      if (ap === 'PM' && h !== 12) h += 12;
-      if (ap === 'AM' && h === 12) h = 0;
-      return h * 60 + min;
-    };
-    const r = parse(day.panjika.sunrise);
-    const s = parse(day.panjika.sunset);
+    const r = parseClockMinutes(day.panjika.sunrise);
+    const s = parseClockMinutes(day.panjika.sunset);
     if (r == null || s == null || s <= r) return null;
     const mins = s - r;
-    const danda = Math.floor(mins / 24);
-    const pala = Math.round(((mins % 24) / 24) * 60);
-    return { h: Math.floor(mins / 60), m: mins % 60, danda, pala };
+    const totalPalas = Math.round((mins / 24) * 60);
+    const ghati = Math.floor(totalPalas / 60);
+    const pala = totalPalas % 60;
+    return { h: Math.floor(mins / 60), m: mins % 60, ghati, pala };
   }, [day]);
 
   const pakshaInfo = useMemo(() => {
@@ -166,7 +199,9 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
       isShukla ? 'शुक्ल पक्ष' : 'कृष्ण पक्ष',
       `${activePanjika.tithi.paksha} Paksha`
     );
-    const illumPct = Math.round((activePanjika.moonPhase || 0) * 100);
+    const rawPct = (activePanjika.moonPhase || 0) * 100;
+    const illumPct =
+      rawPct > 0.05 && rawPct < 10 ? rawPct.toFixed(1) : String(Math.round(rawPct));
     return { isShukla, num, stepInPaksha, label, illumPct };
   }, [activePanjika, language]);
 
@@ -177,8 +212,23 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
   const displayedPada = activePanjika?.nakshatra?.pada ?? day?.panjika?.nakshatra?.pada ?? 1;
   const displayedYogaLabel = activePanjika ? tYoga(activePanjika.yoga.nameKey) : '—';
   const displayedKaranaLabel = activePanjika ? tKarana(activePanjika.karana.nameKey) : '—';
-  const istHourNow = Math.floor(getIstClockMinutes(liveNow) / 60);
-  const isDayHour = istHourNow >= 6 && istHourNow < 19;
+  const secondKaranaLabel = activePanjika?.karana?.secondNameKey
+    ? tKarana(activePanjika.karana.secondNameKey)
+    : undefined;
+  const istMinNow = getIstClockMinutes(effectiveNow);
+  const istHourNow = Math.floor(istMinNow / 60);
+  // Real astronomical daytime check anchored to actual city Sunrise & Sunset
+  const isDayHour = istMinNow >= sunriseMinVal && istMinNow < sunsetMinVal;
+
+  const posterCtaLabel = !liveAstro.isViewingToday
+    ? L('ପଞ୍ଚାଙ୍ଗ ପୋଷ୍ଟର ଶେୟାର', 'पंचांग पोस्टर शेयर', 'Share Panchang Poster')
+    : istHourNow < 5 || istHourNow >= 20
+      ? L('ଶୁଭ ରାତ୍ରି ପୋଷ୍ଟର', 'शुभ रात्रि पोस्टर', 'Night Poster')
+      : istHourNow < 12
+        ? L('ସୁପ୍ରଭାତ ପୋଷ୍ଟର ଶେୟାର', 'सुप्रभात पोस्टर शेयर', 'Morning Poster')
+        : istHourNow < 17
+          ? L('ଶୁଭ ଅପରାହ୍ଣ ପୋଷ୍ଟର', 'शुभ अपराह्न पोस्टर', 'Afternoon Poster')
+          : L('ଶୁଭ ସନ୍ଧ୍ୟା ପୋଷ୍ଟର', 'शुभ संध्या पोस्टर', 'Evening Poster');
 
   return (
     <section
@@ -247,7 +297,9 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
             tithiNumber={pakshaInfo?.num ?? 1}
             language={language}
             isOdishaState={p.isOdishaState ?? true}
+            stateEn={p.stateEn}
             selectedDate={day?.panjika?.date}
+            sunriseMinutes={sunriseMinVal}
           />
 
           {/* Compact Paksha & Lunar Kala Medallion Strip */}
@@ -273,15 +325,21 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
 
         {/* ── RIGHT EDITORIAL STAGE: Monumental Tithi + 4-Pillar Panchanga + Sacred Shloka ── */}
         <div className="lg:col-span-7 flex flex-col items-center lg:items-start text-center lg:text-left space-y-4">
-          {/* Clean Top Eyebrow Row (Zero Broken Emojis!) */}
+          {/* Clean Top Eyebrow Row (Time-of-day & Date Aware!) */}
           <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-[11px] font-bold text-amber-200">
-              {isDayHour ? (
+              {!liveAstro.isViewingToday ? (
+                <Calendar className="w-3.5 h-3.5 text-amber-300" />
+              ) : isDayHour ? (
                 <Sun className="w-3.5 h-3.5 text-amber-300" />
               ) : (
                 <Moon className="w-3.5 h-3.5 text-amber-300" />
               )}
-              <span>{cleanGreetingText(p.greeting)}</span>
+              <span>
+                {liveAstro.isViewingToday
+                  ? cleanGreetingText(p.greeting)
+                  : p.formattedDateLabel || (day?.panjika?.date ? formatNumber(day.panjika.date) : cleanGreetingText(p.greeting))}
+              </span>
             </span>
 
             {p.locationBadgeLabel && (
@@ -311,7 +369,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                 className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-500/18 hover:bg-emerald-500/30 px-3 py-1 text-[11px] font-black text-emerald-200 cursor-pointer transition-all shadow-sm active:scale-[0.97]"
               >
                 <Share2 className="w-3 h-3 text-emerald-300 shrink-0" />
-                <span>{L('ସୁପ୍ରଭାତ WhatsApp ପୋଷ୍ଟର', 'सुप्रभात WhatsApp शेयर', 'Share Morning Poster')}</span>
+                <span>{posterCtaLabel}</span>
               </button>
             )}
 
@@ -344,20 +402,37 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
 
             {/* Tithi Duration & Udaya Clarity Line */}
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 pt-0.5">
-              {p.tithiDurationStr && (
-                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-200/90">
-                  <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span>{p.tithiDurationStr}</span>
+              {liveAstro.hasTithiTransitioned && activePanjika?.tithi?.endTime ? (
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-200/95">
+                  <Clock className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  <span>
+                    {L('ସକ୍ରିୟ ଶେଷ:', 'सक्रिय समाप्ति:', 'Active until:')}{' '}
+                    {formatTime(activePanjika.tithi.endTime)}
+                    {activePanjika.tithi.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''}
+                  </span>
                 </div>
+              ) : (
+                p.tithiDurationStr && (
+                  <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-200/90">
+                    <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>{p.tithiDurationStr}</span>
+                  </div>
+                )
               )}
 
               {liveAstro.hasTithiTransitioned && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/12 px-2.5 py-0.5 text-[10.5px] font-bold text-sky-200">
-                  {L(
-                    `ଉଦୟ ତିଥି: ${p.tithiLabel}`,
-                    `उदय तिथि: ${p.tithiLabel}`,
-                    `Sunrise Tithi: ${p.tithiLabel}`
-                  )}
+                  {liveAstro.isPreDawn
+                    ? L(
+                        `ଆସନ୍ତା ଉଦୟ: ${p.tithiLabel}`,
+                        `आगामी सूर्योदय: ${p.tithiLabel}`,
+                        `Upcoming Sunrise: ${p.tithiLabel}`
+                      )
+                    : L(
+                        `ଉଦୟ ତିଥି: ${p.tithiLabel}`,
+                        `उदय तिथि: ${p.tithiLabel}`,
+                        `Sunrise Tithi: ${p.tithiLabel}`
+                      )}
                 </span>
               )}
             </div>
@@ -378,7 +453,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
             </div>
           )}
 
-          {/* Unified Architectural 4-Pillar Panchanga Matrix (Replaces Cluttered Rainbow Pills!) */}
+          {/* Unified Architectural 4-Pillar Panchanga Matrix (Zero Redundant ISO Dates or Filler Labels!) */}
           <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="rounded-2xl border border-white/10 bg-[#081128]/90 px-3 py-2.5 text-left">
               <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-300/80">
@@ -388,25 +463,45 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               <div className="mt-1 text-xs sm:text-[13px] font-extrabold text-slate-100 leading-snug">
                 {displayedNakshatraLabel}
               </div>
-              <div className="text-[10px] text-slate-400 font-semibold mt-0.5">
+              <div className="text-[10px] text-slate-400 font-semibold mt-0.5 leading-snug">
                 {L(
                   `ପାଦ ${formatNumber(displayedPada)}`,
                   `पाद ${formatNumber(displayedPada)}`,
                   `Pada ${displayedPada}`
                 )}
+                {liveAstro.hasNakshatraTransitioned
+                  ? ` • ${
+                      liveAstro.isPreDawn
+                        ? L(`ଆସନ୍ତା ଉଦୟ: ${p.nakshatraLabel}`, `आगामी उदया: ${p.nakshatraLabel}`, `Upcoming: ${p.nakshatraLabel}`)
+                        : L(`ଉଦୟ: ${p.nakshatraLabel}`, `उदय: ${p.nakshatraLabel}`, `Udaya: ${p.nakshatraLabel}`)
+                    }`
+                  : activePanjika?.nakshatra?.endTime
+                    ? ` • ${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'til')} ${formatTime(activePanjika.nakshatra.endTime)}${
+                        activePanjika.nakshatra.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''
+                      }`
+                    : ''}
               </div>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-[#081128]/90 px-3 py-2.5 text-left">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300/85">
-                <Calendar className="w-3 h-3 shrink-0" />
-                <span>{L('ବାର', 'वार', 'Weekday')}</span>
+              <div className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300/85">
+                <span className="flex items-center gap-1.5">
+                  <Calendar className="w-3 h-3 shrink-0" />
+                  <span>{L('ବାର', 'वार', 'Weekday')}</span>
+                </span>
+                {liveAstro.isPreDawn && (
+                  <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-1.5 py-0.2 text-[8.5px] font-bold normal-case tracking-normal text-indigo-200">
+                    {L('ଉଦୟ ପୂର୍ବ', 'उदय पूर्व', 'Pre-Sun')}
+                  </span>
+                )}
               </div>
               <div className="mt-1 text-xs sm:text-[13px] font-extrabold text-amber-100 leading-snug">
                 {p.vaaraLabel}
               </div>
               <div className="text-[10px] text-slate-400 font-semibold mt-0.5 truncate">
-                {day?.panjika?.date ? formatNumber(day.panjika.date) : ''}
+                {p.vaaraLordLabel
+                  ? L(`ଅଧିପତି: ${p.vaaraLordLabel}`, `स्वामी: ${p.vaaraLordLabel}`, `Lord: ${p.vaaraLordLabel}`)
+                  : p.formattedDateLabel || ''}
               </div>
             </div>
 
@@ -418,21 +513,49 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               <div className="mt-1 text-xs sm:text-[13px] font-extrabold text-slate-100 truncate">
                 {displayedYogaLabel}
               </div>
-              <div className="text-[10px] text-slate-400 font-semibold">
-                {L('ପଞ୍ଚାଙ୍ଗ ଅଙ୍ଗ', 'पंचांग अंग', 'Panchanga')}
+              <div className="text-[10px] text-slate-400 font-semibold mt-0.5 leading-snug">
+                {activePanjika?.yoga?.endTime
+                  ? `${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'Until')} ${formatTime(activePanjika.yoga.endTime)}${
+                      activePanjika.yoga.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''
+                    }`
+                  : L('ପଞ୍ଚାଙ୍ଗ ଯୋଗ', 'पंचांग योग', 'Vedic Yoga')}
               </div>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-[#081128]/90 px-3 py-2.5 text-left">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300/85">
-                <Zap className="w-3 h-3 shrink-0" />
-                <span>{L('କରଣ', 'करण', 'Karana')}</span>
+              <div className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300/85">
+                <span className="flex items-center gap-1.5">
+                  <Zap className="w-3 h-3 shrink-0" />
+                  <span>{L('କରଣ', 'करण', 'Karana')}</span>
+                </span>
+                {activePanjika?.karana?.nameKey === 'Vishti' && (
+                  <span className="rounded-full border border-rose-400/50 bg-rose-500/20 px-1.5 py-0.2 text-[8.5px] font-black normal-case tracking-normal text-rose-200 whitespace-nowrap">
+                    ⚠️ {L('ଭଦ୍ରା', 'भद्रा', 'Bhadra')}
+                  </span>
+                )}
               </div>
-              <div className="mt-1 text-xs sm:text-[13px] font-extrabold text-slate-100 truncate">
+              <div className="mt-1 text-xs sm:text-[13px] font-extrabold text-slate-100 leading-snug">
                 {displayedKaranaLabel}
               </div>
-              <div className="text-[10px] text-slate-400 font-semibold">
-                {L('ଅର୍ଦ୍ଧ-ତିଥି', 'अर्ध-तिथि', 'Half-Tithi')}
+              <div className="text-[10px] text-slate-400 font-semibold mt-0.5 leading-snug flex flex-wrap items-center gap-x-1">
+                {secondKaranaLabel ? (
+                  <>
+                    <span className="whitespace-nowrap">→ {secondKaranaLabel}</span>
+                    {activePanjika?.karana?.endTime && (
+                      <span className="whitespace-nowrap text-slate-300">
+                        ({formatTime(activePanjika.karana.endTime)}
+                        {activePanjika.karana.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''})
+                      </span>
+                    )}
+                  </>
+                ) : activePanjika?.karana?.endTime ? (
+                  <span>
+                    {L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'Until')} {formatTime(activePanjika.karana.endTime)}
+                    {activePanjika.karana.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''}
+                  </span>
+                ) : (
+                  <span>{L('ଅର୍ଦ୍ଧ-ତିଥି', 'अर्ध-तिथि', 'Half-Tithi')}</span>
+                )}
               </div>
             </div>
           </div>
@@ -511,32 +634,42 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                   p.lunarMonthLabel ||
                   (day ? `${L('ତାରିଖ', 'दिनांक', 'Day')} ${formatNumber(day.dayOfMonth)}` : '')}
             </div>
-            <div className="mt-0.5 text-[10.5px] text-amber-300/80 font-mono font-semibold truncate">
+            <div className="mt-0.5 text-[10.5px] text-amber-300/80 font-semibold truncate">
               {!(p.isOdishaState ?? true) && p.regionalEraSubtitle
                 ? p.regionalEraSubtitle
-                : day?.panjika?.date
-                ? formatNumber(day.panjika.date)
-                : ''}
+                : p.odiaEraSubtitle || p.formattedDateLabel || (day?.panjika?.date ? formatNumber(day.panjika.date) : '')}
             </div>
           </div>
 
-          {/* Pillar 3: Moonrise & Chandra Rashi */}
+          {/* Pillar 3: Moonrise (+ Next Day / No Rise indicator), Moonset & Chandra Rashi */}
           <div className="group relative overflow-hidden rounded-2xl border border-white/10 hover:border-sky-400/40 bg-[#081128]/85 px-3.5 py-3 text-left transition-all">
             <div className="absolute inset-x-4 top-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/75 to-transparent" />
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-1">
               <span className="text-[10px] uppercase tracking-wider font-bold text-sky-300/85">
                 {L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Moonrise')}
               </span>
-              <MoonStar className="h-4 w-4 text-sky-300" />
+              {sunTimes.noMoonrise ? (
+                <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[8.5px] font-bold text-amber-200 whitespace-nowrap">
+                  {sunTimes.moonrise ? `${sunTimes.moonrise} ${L('(+୧ଦ)', '(+१दि)', '(+1d)')}` : L('ପରଦିନ', 'अगला दिन', 'Next Day')}
+                </span>
+              ) : sunTimes.moonriseNextDay ? (
+                <span className="rounded-full border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 text-[8.5px] font-bold text-sky-200 whitespace-nowrap">
+                  {L('+ ପରଦିନ', '+ अगला दिन', '+ Next Day')}
+                </span>
+              ) : (
+                <MoonStar className="h-4 w-4 text-sky-300" />
+              )}
             </div>
             <div className="mt-1 text-sm sm:text-base font-black text-white tabular-nums whitespace-nowrap">
-              {sunTimes.moonrise}
+              {sunTimes.noMoonrise ? L('ଚନ୍ଦ୍ରୋଦୟ ନାହିଁ', 'चंद्रोदय नहीं', 'No Rise') : sunTimes.moonrise}
             </div>
-            {p.chandraRashiLabel && (
-              <div className="mt-0.5 text-[10.5px] text-slate-400 truncate">
-                {p.chandraRashiLabel}
-              </div>
-            )}
+            <div className="mt-0.5 text-[10.5px] text-slate-400 truncate">
+              {sunTimes.moonset
+                ? `${L('ଚନ୍ଦ୍ରାସ୍ତ', 'चंद्रास्त', 'Set')}: ${sunTimes.moonset}${
+                    sunTimes.moonsetNextDay ? L(' (+୧ଦ)', ' (+१दि)', ' (+1d)') : ''
+                  }${p.chandraRashiLabel ? ` • ${p.chandraRashiLabel}` : ''}`
+                : p.chandraRashiLabel || ''}
+            </div>
           </div>
 
           {/* Pillar 4: Sunset & Lahiri Ayanamsa */}
@@ -569,9 +702,9 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
           <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
           <span className="tracking-wide text-center">
             {L(
-              `ଦିନମାନ: ${formatNumber(dayLength.h)} ଘଣ୍ଟା ${formatNumber(dayLength.m)} ମିନିଟ୍ (${formatNumber(dayLength.danda)} ଦଣ୍ଡ ${formatNumber(dayLength.pala)} ପଳ)`,
-              `दिनमान: ${formatNumber(dayLength.h)} घंटे ${formatNumber(dayLength.m)} मिनट (${formatNumber(dayLength.danda)} दण्ड ${formatNumber(dayLength.pala)} पल)`,
-              `Day Length: ${formatNumber(dayLength.h)}h ${formatNumber(dayLength.m)}m (${formatNumber(dayLength.danda)} Danda ${formatNumber(dayLength.pala)} Pala)`
+              `ଦିନମାନ: ${formatNumber(dayLength.h)} ଘଣ୍ଟା ${formatNumber(dayLength.m)} ମିନିଟ୍ (${formatNumber(dayLength.ghati)} ଘଟୀ ${formatNumber(dayLength.pala)} ପଳ)`,
+              `दिनमान: ${formatNumber(dayLength.h)} घंटे ${formatNumber(dayLength.m)} मिनट (${formatNumber(dayLength.ghati)} घटी ${formatNumber(dayLength.pala)} पल)`,
+              `Day Length: ${formatNumber(dayLength.h)}h ${formatNumber(dayLength.m)}m (${formatNumber(dayLength.ghati)} Ghati ${formatNumber(dayLength.pala)} Pala)`
             )}
           </span>
           <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />

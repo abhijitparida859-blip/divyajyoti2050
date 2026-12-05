@@ -20,6 +20,8 @@ import {
 } from '../components/palm/palmShastraPro';
 import { ALL_30_ODISHA_DISTRICTS, PAN_INDIA_MAJOR_CITIES, saveUserLocation } from '../core/geo/mobileLocationService';
 import { AdvancePalmReader } from '../components/palm/AdvancePalmReader';
+import { DailyRashiPulseStrip } from '../components/panjika/DailyRashiPulseStrip';
+import { PanjikaAllPagesLaunchpad } from '../components/panjika/PanjikaAllPagesLaunchpad';
 import type { RekhaKey, RekhaObs, ParvatKey, ParvatObs } from '../components/palm/palmShastra1';
 
 function installMemoryStorage() {
@@ -207,5 +209,80 @@ describe('Hasta Rekha (#palm) All-India, Couple, Kundali & ₹0-Cost Revenue Upg
     expect(html).toContain('₹19');
     expect(html).toContain('₹29');
     expect(html).toContain('₹49');
+  });
+
+  it('uses honest non-AI labels across Palmistry UI, Front-Page CTAs, and SKU catalog in EN/HI/OR', () => {
+    const forbidden = [
+      'AI Scan',
+      'AI Palm',
+      'AI Crease',
+      'AI ସ୍କାନ',
+      'AI स्कैन',
+      'AI ହସ୍ତ',
+      'AI हस्त',
+      'AI ରେଖା',
+      'AI रेखा',
+    ];
+
+    for (const lang of ['en', 'hi', 'or'] as const) {
+      localStorage.setItem('divyajyoti_lang', lang);
+      const html = renderToStaticMarkup(
+        <I18nProvider>
+          <div>
+            <AdvancePalmReader />
+            <DailyRashiPulseStrip
+              chandraRashiIndex={0}
+              tithiNumber={5}
+              abhijitWindowLabel="11:45 - 12:30"
+              onNavigate={() => {}}
+            />
+            <PanjikaAllPagesLaunchpad
+              vaaraLabel="Ravivara"
+              vaaraLordLabel="Surya"
+              nakshatraLabel="Ashwini"
+              isOdishaState={false}
+              onNavigate={() => {}}
+            />
+          </div>
+        </I18nProvider>
+      );
+
+      for (const token of forbidden) {
+        expect(html).not.toContain(token);
+      }
+
+      if (lang === 'en') expect(html).toContain('Palm Scan &amp; 3D Twin');
+      if (lang === 'hi') expect(html).toContain('हस्त स्कैन व 3D दर्पण');
+      if (lang === 'or') expect(html).toContain('ପାପୁଲି ସ୍କାନ୍ ଓ 3D ଦର୍ପଣ');
+    }
+
+    const pdfPack = PALM_PRINT_PACKS.find(p => p.sku === 'palm_cert_19');
+    expect(pdfPack).toBeDefined();
+    expect(JSON.stringify(PALM_PRINT_PACKS)).not.toMatch(/\bAI\b/);
+  });
+
+  it('renders clear Couple & Kundali Sync walkthrough when locked and Partner-2 upload + Kundali CTA when unlocked', () => {
+    localStorage.setItem('divyajyoti_lang', 'en');
+    const lockedHtml = renderToStaticMarkup(
+      <I18nProvider>
+        <AdvancePalmReader initialMode="couple_kundali" />
+      </I18nProvider>
+    );
+    expect(lockedHtml).toContain('data-testid="couple-kundali-explainer"');
+    expect(lockedHtml).toContain('Part 1: Couple 2-Palm Compatibility');
+    expect(lockedHtml).toContain('Part 2: Palm Mounts ↔ Birth Kundali Sync');
+    expect(lockedHtml).toContain('Step 1: Scan Your Palm');
+    expect(lockedHtml).toContain('Step 2: Save Birth Kundali');
+
+    entitlementService.grantRewardedPass('palm_couple_ad', 24);
+    const unlockedHtml = renderToStaticMarkup(
+      <I18nProvider>
+        <AdvancePalmReader initialMode="couple_kundali" />
+      </I18nProvider>
+    );
+    expect(unlockedHtml).toContain('data-testid="couple-kundali-explainer"');
+    expect(unlockedHtml).toContain('data-testid="palm-partner2-upload"');
+    expect(unlockedHtml).toContain('data-testid="palm-open-kundali-btn"');
+    expect(unlockedHtml).toContain('Partner-1 (Your Active Palm)');
   });
 });

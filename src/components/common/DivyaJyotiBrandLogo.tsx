@@ -28,10 +28,10 @@ export const DivyaJyotiBrandLogo: React.FC<Props> = ({
   const alt =
     variant === 'odisha'
       ? 'Sri Jagannath Srimandir Crest'
-      : 'DivyaJyoti Vedic Panchang & Kundali Official Logo';
+      : 'DivyaJyoti Vedic Panchang Official Logo';
   return (
     <div
-      className={`relative shrink-0 overflow-hidden border border-cosmic-gold/60 bg-[#050738] shadow-md shadow-amber-500/20 ${SIZE_CLASSES[size]} ${className}`}
+      className={`relative shrink-0 overflow-hidden border border-cosmic-gold/60 bg-[#140927] shadow-md shadow-amber-500/20 ${SIZE_CLASSES[size]} ${className}`}
     >
       <img
         src={src}

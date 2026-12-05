@@ -667,6 +667,7 @@ export interface RegionalCalendarParams {
   isShukla: boolean;
   tithiNumber: number;
   lunarMonthName: TrilingualText;
+  isChaitraNewYearToday?: boolean;
   ankaNumber?: number;
   amliYear?: number;
 }
@@ -685,6 +686,7 @@ export function calculateRegionalCalendarInfo(params: RegionalCalendarParams): R
     purnimantaMonthIdx,
     isAdhikaMasa,
     lunarMonthName,
+    isChaitraNewYearToday,
     ankaNumber,
     amliYear,
   } = params;
@@ -692,11 +694,12 @@ export function calculateRegionalCalendarInfo(params: RegionalCalendarParams): R
   const systemId = resolveRegionalCalendarSystem(stateEn, editionId);
   const y = civilParts.year;
 
-  // Chaitradi Era Boundary (flips precisely on Chaitra Shukla Pratipada even in mid-March!)
+  // Chaitradi Era Boundary (flips precisely on Chaitra Shukla Pratipada — including Kshaya Pratipada — even in mid-March!)
   // Before Chaitra Shukla 1: Jan-Apr where Amanta month is Pausha(8), Magha(9), Phalguna(10), or Jan-Margasira(7)
   const isBeforeChaitraNewYear =
-    (civilParts.month === 0 && amantaMonthIdx === 7) ||
-    (civilParts.month <= 4 && (amantaMonthIdx === 8 || amantaMonthIdx === 9 || amantaMonthIdx === 10));
+    !isChaitraNewYearToday &&
+    ((civilParts.month === 0 && amantaMonthIdx === 7) ||
+      (civilParts.month <= 4 && (amantaMonthIdx === 8 || amantaMonthIdx === 9 || amantaMonthIdx === 10)));
   const chaitradiBase = isBeforeChaitraNewYear ? y - 1 : y;
   const chaitradiVikram = chaitradiBase + 57;
   const shakaYear = chaitradiBase - 78;

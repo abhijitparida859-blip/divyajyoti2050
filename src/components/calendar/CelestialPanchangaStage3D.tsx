@@ -7,6 +7,7 @@ import {
   RashiGhataInfo,
   YOGA_SHASTRIC_INFO
 } from '../../core/panjika/odia_calendar_engine';
+import type { DayPanjika } from '../../types/panjika';
 import { Language } from '../../localization/i18n';
 
 const RULER_HI_MAP: Record<string, string> = {
@@ -267,26 +268,37 @@ export const LunarSphereMini3D: React.FC<{
  */
 export const CelestialTithiOrbStage3D: React.FC<{
   dayInfo: DynamicOdiaDayInfo;
+  livePanjika?: DayPanjika | null;
   isToday: boolean;
   language: Language;
   formatNumber: (n: number | string) => string;
   tTithiFromKey: (k: string) => string;
-}> = ({ dayInfo, isToday, language, formatNumber, tTithiFromKey }) => {
+}> = ({ dayInfo, livePanjika, isToday, language, formatNumber, tTithiFromKey }) => {
   const uid = useId().replace(/:/g, '');
   const cardRef = useRef<HTMLDivElement | null>(null);
 
-  const illumPct = Math.round((dayInfo.panjika.moonPhase || 0) * 100);
-  const tithiPct = Math.max(0, Math.min(100, dayInfo.panjika.tithi.percentage || 0));
-  const kalaNum = dayInfo.isShukla ? dayInfo.tithiNumber : Math.max(0, 30 - dayInfo.tithiNumber);
+  const activePanjika = isToday && livePanjika ? livePanjika : dayInfo.panjika;
+  const hasTithiTransitioned = Boolean(
+    isToday && livePanjika && livePanjika.tithi.nameKey !== dayInfo.panjika.tithi.nameKey
+  );
+  const activeIsShukla = activePanjika.tithi.paksha === 'Shukla';
+  const activeTithiNumber = activePanjika.tithi.number;
+  const activeIsPurnima = activeTithiNumber === 15;
+  const activeIsAmavasya = activeTithiNumber === 30;
+  const activeIsEkadashi = activeTithiNumber === 11 || activeTithiNumber === 26;
+
+  const illumPct = Math.round((activePanjika.moonPhase || 0) * 100);
+  const tithiPct = Math.max(0, Math.min(100, activePanjika.tithi.percentage || 0));
+  const kalaNum = activeIsShukla ? activeTithiNumber : Math.max(0, 30 - activeTithiNumber);
 
   // Exact astronomical elongation angle (0..360 deg): 12 deg per Tithi
-  const elongDeg = (((dayInfo.tithiNumber - 1) + tithiPct / 100) * 12) % 360;
+  const elongDeg = (((activeTithiNumber - 1) + tithiPct / 100) * 12) % 360;
   const elongRad = ((elongDeg - 90) * Math.PI) / 180;
   const orbitR = 46;
   const moonX = 64 + orbitR * Math.cos(elongRad);
   const moonY = 64 + orbitR * Math.sin(elongRad);
 
-  const yogaKey = dayInfo.panjika.yoga.nameKey;
+  const yogaKey = activePanjika.yoga.nameKey;
   const yogaMeta = YOGA_SHASTRIC_INFO[yogaKey];
   const yogaLabel =
     yogaMeta?.[language] || yogaKey;
@@ -407,8 +419,8 @@ export const CelestialTithiOrbStage3D: React.FC<{
               cx={moonX}
               cy={moonY}
               r="6.2"
-              fill={dayInfo.isAmavasya ? '#334155' : '#fef08a'}
-              opacity={0.35 + (dayInfo.panjika.moonPhase || 0) * 0.65}
+              fill={activeIsAmavasya ? '#334155' : '#fef08a'}
+              opacity={0.35 + (activePanjika.moonPhase || 0) * 0.65}
             />
           </svg>
         </div>
@@ -436,9 +448,23 @@ export const CelestialTithiOrbStage3D: React.FC<{
 
           <div>
             <h2 className="text-lg sm:text-2xl font-black font-serif text-transparent bg-clip-text bg-gradient-to-r from-amber-100 via-yellow-200 to-amber-300 py-0.5 leading-snug flex items-center gap-2 flex-wrap">
-              <span>{tTithiFromKey(dayInfo.panjika.tithi.nameKey)}</span>
-              <LunarSphereMini3D moonPhase={dayInfo.panjika.moonPhase} isShukla={dayInfo.isShukla} size={24} isHighlighted={dayInfo.isPurnima || dayInfo.isEkadashi} />
+              <span>{tTithiFromKey(activePanjika.tithi.nameKey)}</span>
+              <LunarSphereMini3D moonPhase={activePanjika.moonPhase} isShukla={activeIsShukla} size={24} isHighlighted={activeIsPurnima || activeIsEkadashi} />
             </h2>
+            {hasTithiTransitioned && (
+              <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-[10px] font-bold text-indigo-200">
+                  <span>🌅</span>
+                  <span>
+                    {language === 'or'
+                      ? `ଉଦୟ ତିଥି (ସୂର୍ଯ୍ୟୋଦୟ): ${tTithiFromKey(dayInfo.panjika.tithi.nameKey)}`
+                      : language === 'hi'
+                      ? `उदय तिथि (सूर्योदय): ${tTithiFromKey(dayInfo.panjika.tithi.nameKey)}`
+                      : `Sunrise Udaya Tithi: ${tTithiFromKey(dayInfo.panjika.tithi.nameKey)}`}
+                  </span>
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-3 gap-1.5 text-[10px]">
@@ -561,7 +587,20 @@ export const ChoghadiyaDial3D: React.FC<{
             const colors = getColors(slot.nature, isSel, isLive);
 
             return (
-              <g key={slot.index} onClick={() => onSelectSlot(i)} className="cursor-pointer transition-opacity hover:opacity-95">
+              <g
+                key={slot.index}
+                role="button"
+                tabIndex={0}
+                aria-label={`${labelText(slot)} ${slot.timeRangeEn}`}
+                onClick={() => onSelectSlot(i)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectSlot(i);
+                  }
+                }}
+                className="cursor-pointer transition-opacity hover:opacity-95 focus:outline-none"
+              >
                 <path
                   d={arcPath(a1, a2, isSel || isLive ? outerR + 3 : outerR, innerR)}
                   fill={colors.fill}
@@ -740,7 +779,20 @@ export const BhachakraLagnaRing3D: React.FC<{
                 : 'rgba(56,189,248,0.22)';
 
             return (
-              <g key={lagna.index} onClick={() => setSelectedIdx(idx)} className="cursor-pointer">
+              <g
+                key={lagna.index}
+                role="button"
+                tabIndex={0}
+                aria-label={language === 'or' ? lagna.rashiNameOr : language === 'hi' ? lagna.rashiNameHi : lagna.rashiNameEn}
+                onClick={() => setSelectedIdx(idx)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedIdx(idx);
+                  }
+                }}
+                className="cursor-pointer focus:outline-none"
+              >
                 <path
                   d={arcPath(a1, a2, isSel || isLive ? outerR + 3 : outerR, innerR)}
                   fill={baseFill}
@@ -878,7 +930,20 @@ export const NavagrahaMandala3D: React.FC<{
             const isSel = g.id === focusedGraha.id;
 
             return (
-              <g key={g.id} onClick={() => setFocusedId(g.id)} className="cursor-pointer">
+              <g
+                key={g.id}
+                role="button"
+                tabIndex={0}
+                aria-label={language === 'or' ? g.nameOr : language === 'hi' ? g.nameHi : g.nameEn}
+                onClick={() => setFocusedId(g.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setFocusedId(g.id);
+                  }
+                }}
+                className="cursor-pointer focus:outline-none"
+              >
                 {isSel && (
                   <line x1={cx} y1={cy} x2={gx} y2={gy} stroke="rgba(251,191,36,0.55)" strokeWidth="1.2" />
                 )}
@@ -1028,7 +1093,20 @@ export const GhataChakraShield3D: React.FC<{
               : 'rgba(16,185,129,0.22)';
 
           return (
-            <g key={r.rashiIdx} onClick={() => onSelectRashi(r.rashiIdx)} className="cursor-pointer">
+            <g
+              key={r.rashiIdx}
+              role="button"
+              tabIndex={0}
+              aria-label={language === 'or' ? r.rashiNameOr : language === 'hi' ? r.rashiNameHi : r.rashiNameEn}
+              onClick={() => onSelectRashi(r.rashiIdx)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectRashi(r.rashiIdx);
+                }
+              }}
+              className="cursor-pointer focus:outline-none"
+            >
               <path
                 d={arcPath(a1, a2, isSel ? outerR + 3 : outerR, innerR)}
                 fill={fill}

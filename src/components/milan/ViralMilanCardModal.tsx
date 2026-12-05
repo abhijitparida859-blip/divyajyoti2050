@@ -13,6 +13,7 @@ interface Props {
   onClose: () => void;
   result: AdvancedMilanResult;
   isLoveMode?: boolean;
+  onOpenWeddingStudio?: () => void;
 }
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
@@ -109,6 +110,7 @@ export const ViralMilanCardModal: React.FC<Props> = ({
   onClose,
   result,
   isLoveMode = true,
+  onOpenWeddingStudio,
 }) => {
   const { language, tRashi, tNakshatra, formatNumber, tVerdict } = useI18n();
   const L = (orText: string, hiText: string, enText: string) =>
@@ -607,6 +609,21 @@ export const ViralMilanCardModal: React.FC<Props> = ({
             <span>{L('HD PNG ଡାଉନଲୋଡ୍', 'HD PNG डाउनलोड करें', 'Download HD PNG')}</span>
           </button>
         </div>
+
+        {onOpenWeddingStudio && (
+          <button
+            type="button"
+            data-testid="viral-card-upgrade-wedding-studio-btn"
+            onClick={onOpenWeddingStudio}
+            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600/30 via-amber-500/25 to-rose-600/30 border border-amber-300/60 text-amber-100 font-black text-xs hover:brightness-110 transition cursor-pointer"
+          >
+            {L(
+              '💍 ଶୁଭ ବିବାହ ଓ ନିର୍ବନ୍ଧ (Sagai) କାର୍ଡ + 9:16 3D ଭିଡିଓ ଷ୍ଟୁଡିଓ ଖୋଲନ୍ତୁ →',
+              '💍 सगाई व विवाह निमंत्रण कार्ड + 9:16 3D वीडियो स्टूडियो खोलें →',
+              '💍 Open Full Wedding & Ring Ceremony Cards + 9:16 3D Video Studio →'
+            )}
+          </button>
+        )}
       </div>
     </div>,
     document.body

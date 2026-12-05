@@ -442,8 +442,9 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
     expect(html).toContain('ପତ୍ରିକା');
     expect(html).toContain('ସମ୍ପୂର୍ଣ୍ଣ ଜ୍ୟୋତିଷ ବିବରଣୀ ଓ ନବଗ୍ରହ ସ୍ଫୁଟ ଦେଖନ୍ତୁ');
 
-    // 2. Uniform cell heights for perfect mobile alignment
-    expect(html).toContain('min-h-[72px]');
+    // 2. Uniform cell heights for compact date-only mobile alignment & full PC cells
+    expect(html).toContain('min-h-[48px]');
+    expect(html).toContain('md:min-h-[124px]');
     expect(html).toContain('touch-manipulation');
     expect(html).toContain('mobile-touch-scroll');
   });

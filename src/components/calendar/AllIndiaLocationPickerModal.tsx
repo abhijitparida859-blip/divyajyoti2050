@@ -29,6 +29,8 @@ interface AllIndiaLocationPickerModalProps {
   onSelectLocation: (loc: OdishaCityLocation) => void;
   onDetectGPS?: () => void;
   isLocatingGPS?: boolean;
+  /** 'pin': focused 6-digit PIN Code lookup modal (when State & District dropdowns are already visible outside). 'full': includes 36-State & 778-District browser. */
+  mode?: 'full' | 'pin';
 }
 
 export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalProps> = ({
@@ -39,7 +41,23 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
   onSelectLocation,
   onDetectGPS,
   isLocatingGPS = false,
+  mode = 'full',
 }) => {
+  const isPinOnly = mode === 'pin';
+  const fmtModalNum = (val: string | number): string => {
+    const s = String(val);
+    if (language === 'or') return formatOdiaNum(s);
+    if (language === 'hi') return s.replace(/[0-9]/g, (d) => '०१२३४५६७८९'[Number(d)]);
+    return s;
+  };
+  const latLabel = (lat: number): string =>
+    `${fmtModalNum(Math.abs(lat).toFixed(2))}°${
+      language === 'or' ? (lat >= 0 ? 'ଉ' : 'ଦ') : language === 'hi' ? (lat >= 0 ? 'उ.' : 'द.') : lat >= 0 ? 'N' : 'S'
+    }`;
+  const lonLabel = (lon: number): string =>
+    `${fmtModalNum(Math.abs(lon).toFixed(2))}°${
+      language === 'or' ? (lon >= 0 ? 'ପୂ' : 'ପ') : language === 'hi' ? (lon >= 0 ? 'पू.' : 'प.') : lon >= 0 ? 'E' : 'W'
+    }`;
   const statesList: GeoTrilingualLabel[] = useMemo(() => getAllIndiaStatesSync(), []);
   const totalDistrictsCount = OFFICIAL_TOTAL_DISTRICTS_COUNT;
 
@@ -51,9 +69,11 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
   const [searchResults, setSearchResults] = useState<PlaceLocation[]>([]);
   const [isSearching, setIsSearching] = useState<boolean>(false);
 
-  // Sync active state tab whenever modal opens
+  // Sync active state tab and clear stale input whenever modal opens
   useEffect(() => {
     if (open) {
+      setQuery('');
+      setSearchResults([]);
       const inferred = inferStateFromLocation(currentLocation);
       setSelectedStateEn(statesList.some((s) => s.en === inferred) ? inferred : 'Odisha');
     }
@@ -85,17 +105,18 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  // Instant 120ms debounced Pan-India offline search (PIN, City, Village, District)
+  // Instant Pan-India offline search (0ms trigger on complete 6-digit PIN, 90ms debounce on partial input)
   useEffect(() => {
     if (!open) return;
     const q = query.trim();
-    if (!q) {
+    if (!q || (isPinOnly && q.length < 2)) {
       setSearchResults([]);
       setIsSearching(false);
       return;
     }
     let cancelled = false;
     setIsSearching(true);
+    const delayMs = /^[0-9\u0B66-\u0B6F\u0966-\u096F]{6}$/.test(q) ? 0 : 90;
     const timer = setTimeout(() => {
       searchPanIndiaOfflineAsync(q, 24)
         .then((res) => {
@@ -104,12 +125,12 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
         .finally(() => {
           if (!cancelled) setIsSearching(false);
         });
-    }, 120);
+    }, delayMs);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, query]);
+  }, [open, query, isPinOnly]);
 
   if (!open) return null;
 
@@ -197,20 +218,26 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="All-India State and District Location Picker"
+      aria-label={isPinOnly ? 'PIN Code Location Picker' : 'All-India State and District Location Picker'}
       className="fixed inset-0 z-[99998] bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-[#080d1f] border-2 border-amber-500/60 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden text-slate-100">
+      <div className={`bg-[#080d1f] border-2 border-amber-500/60 rounded-2xl shadow-2xl w-full ${isPinOnly ? 'max-w-xl' : 'max-w-4xl'} max-h-[90vh] flex flex-col overflow-hidden text-slate-100`}>
         {/* Top Modal Header */}
         <div className="shrink-0 p-3.5 sm:p-4 border-b border-slate-800 bg-gradient-to-r from-[#0b132b] via-[#111c3a] to-[#0b132b] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="min-w-0">
             <h3 className="text-sm sm:text-base font-black text-amber-300 font-serif flex items-center gap-2">
               <Globe2 className="w-4 h-4 text-cyan-400 shrink-0" />
               <span className="truncate">
-                {language === 'or'
+                {isPinOnly
+                  ? language === 'or'
+                    ? '୬-ଅଙ୍କ PIN କୋଡ୍ ଦ୍ୱାରା ସ୍ଥାନ ବାଛନ୍ତୁ'
+                    : language === 'hi'
+                    ? '6-अंक पिनकोड द्वारा स्थान चुनें'
+                    : 'Enter 6-Digit PIN Code'
+                  : language === 'or'
                   ? 'ସମଗ୍ର ଭାରତ ରାଜ୍ୟ, ଜିଲ୍ଲା ଓ PIN ଚୟନ'
                   : language === 'hi'
                   ? 'अखिल भारतीय राज्य, ज़िला व पिनकोड चुनें'
@@ -218,7 +245,13 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
               </span>
             </h3>
             <p className="text-[11px] text-slate-300 mt-0.5">
-              {language === 'or'
+              {isPinOnly
+                ? language === 'or'
+                  ? '୧୯,୨୩୮ ଭାରତୀୟ ପୋଷ୍ଟ ଅଫିସ୍ ପିନକୋଡ୍ • ୧୦୦% ଅଫଲାଇନ୍ ସୂର୍ଯ୍ୟୋଦୟ ଓ ତିଥି ଗଣନା'
+                  : language === 'hi'
+                  ? '19,238 भारतीय डाक पिनकोड • 100% ऑफ़लाइन सूर्योदय व तिथि गणना'
+                  : '19,238 Indian Postal PIN Codes • 100% Offline Sunrise & Tithi Calculation'
+                : language === 'or'
                 ? `୩୬ ରାଜ୍ୟ/UT • ${formatOdiaNum(totalDistrictsCount)} ଜିଲ୍ଲା • ୧୯,୨୩୮ ପିନକୋଡ୍ (୧୦୦% ଅଫଲାଇନ୍ ଓ ପ୍ରାମାଣିକ)`
                 : language === 'hi'
                 ? `36 राज्य/UT • ${totalDistrictsCount} ज़िले • 19,238 पिनकोड (100% ऑफ़लाइन व प्रामाणिक)`
@@ -260,31 +293,81 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
 
         {/* Search Input + Active Location Bar (Always Shows City + State!) */}
         <div className="shrink-0 p-3 border-b border-slate-800 bg-[#060a18] space-y-2">
-          <div className="relative">
-            <Search className="w-4 h-4 text-amber-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={
-                language === 'or'
-                  ? 'ଜିଲ୍ଲା, ସହର, ଗ୍ରାମ କିମ୍ବା ୬-ଅଙ୍କ PIN (ଯଥା: 754132, 110001, 400001) ଖୋଜନ୍ତୁ...'
-                  : language === 'hi'
-                  ? 'ज़िला, शहर, गाँव या 6-अंक पिनकोड (जैसे: 221001, 110001, 400001) खोजें...'
-                  : 'Search District, City, Town or 6-digit PIN (e.g., 754132, 110001, 400001)...'
+          <form
+            className="relative flex items-center gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const q = query.trim();
+              if (!q) return;
+              if (searchResults.length > 0) {
+                handleChooseSearchPlace(searchResults[0]);
+                return;
               }
-              className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none"
-            />
-            {query && (
+              setIsSearching(true);
+              try {
+                const hits = await searchPanIndiaOfflineAsync(q, 24);
+                setSearchResults(hits);
+                if (hits.length === 1) {
+                  handleChooseSearchPlace(hits[0]);
+                }
+              } finally {
+                setIsSearching(false);
+              }
+            }}
+          >
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-amber-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                data-testid={isPinOnly ? 'pin-modal-input' : 'location-modal-search-input'}
+                inputMode={isPinOnly ? 'numeric' : 'text'}
+                maxLength={isPinOnly ? 6 : 80}
+                value={query}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (isPinOnly) {
+                    const pinOnly = val.replace(/[^0-9\u0B66-\u0B6F\u0966-\u096F]/g, '').slice(0, 6);
+                    setQuery(pinOnly);
+                  } else {
+                    setQuery(val);
+                  }
+                }}
+                placeholder={
+                  isPinOnly
+                    ? language === 'or'
+                      ? '୬-ଅଙ୍କ PIN କୋଡ୍ ଲେଖନ୍ତୁ (ଯଥା: ୧୧୦୦୦୧, ୭୫୨୦୦୧)...'
+                      : language === 'hi'
+                      ? '6-अंक पिनकोड लिखें (जैसे: ११०००१, ४००००१, ७५२००१)...'
+                      : 'Enter 6-digit PIN Code (e.g. 110001, 400001, 752001)...'
+                    : language === 'or'
+                    ? 'ଜିଲ୍ଲା, ସହର, ଗ୍ରାମ କିମ୍ବା ୬-ଅଙ୍କ PIN (ଯଥା: ୧୧୦୦୦୧, ୪୦୦୦୦୧, ୭୫୨୦୦୧) ଖୋଜନ୍ତୁ...'
+                    : language === 'hi'
+                    ? 'ज़िला, शहर, गाँव या 6-अंक पिनकोड (जैसे: ११०००१, ४००००१, २२१००१) खोजें...'
+                    : 'Search District, City, Town or 6-digit PIN (e.g., 110001, 400001, 752001)...'
+                }
+                className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 text-xs sm:text-sm text-white font-mono placeholder:font-sans placeholder-slate-400 focus:outline-none"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            {isPinOnly && (
               <button
-                type="button"
-                onClick={() => setQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                type="submit"
+                data-testid="pin-modal-submit-btn"
+                disabled={query.trim().length < 2}
+                className="px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-45 text-slate-950 font-black text-xs cursor-pointer shrink-0 transition-colors"
               >
-                <X className="w-4 h-4" />
+                {language === 'or' ? 'ଖୋଜନ୍ତୁ' : language === 'hi' ? 'खोजें' : 'Find PIN'}
               </button>
             )}
-          </div>
+          </form>
 
           <div className="flex items-center justify-between gap-2 text-[11px] text-emerald-300">
             <span className="flex items-center gap-1.5 truncate font-semibold">
@@ -295,14 +378,14 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
               </span>
             </span>
             <span className="font-mono text-[10px] text-cyan-300 shrink-0">
-              {currentLocation.lat.toFixed(2)}°N, {currentLocation.lon.toFixed(2)}°E
+              {latLabel(currentLocation.lat)}, {lonLabel(currentLocation.lon)}
             </span>
           </div>
         </div>
 
-        {/* Main Content: Instant Search Results OR 2-Column State -> District Browser */}
+        {/* Main Content: PIN Results / Prompt (when mode='pin') OR Search + 2-Column State->District Browser */}
         <div className="flex-1 min-h-0 overflow-hidden flex flex-col md:flex-row">
-          {query.trim() ? (
+          {(query.trim() && (!isPinOnly || query.trim().length >= 2)) ? (
             <div className="flex-1 overflow-y-auto cosmic-visible-scrollbar p-3 space-y-1.5">
               {isSearching ? (
                 <div className="text-center py-8 text-xs text-slate-400">
@@ -331,20 +414,48 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                         </div>
                       </div>
                       <span className="text-[10px] font-mono text-cyan-300 shrink-0">
-                        {place.latitude.toFixed(2)}°N
+                        {latLabel(place.latitude)}
                       </span>
                     </button>
                   ))}
                 </div>
               ) : (
                 <div className="text-center py-8 text-xs text-slate-400">
-                  {language === 'or'
+                  {isPinOnly
+                    ? language === 'or'
+                      ? `PIN "${query}" ଅଫଲାଇନ୍ ପୋଷ୍ଟାଲ୍ ତାଲିକାରେ ମିଳିଲା ନାହିଁ — ଦୟାକରି ଠିକ୍ ୬-ଅଙ୍କ PIN ଦିଅନ୍ତୁ।`
+                      : language === 'hi'
+                      ? `पिनकोड "${query}" ऑफ़लाइन डाक सूची में नहीं मिला — कृपया सही 6-अंक पिनकोड डालें।`
+                      : `PIN "${query}" was not found in the offline Postal Directory — please verify the 6-digit PIN.`
+                    : language === 'or'
                     ? 'କୌଣସି ସ୍ଥାନ ମିଳିଲା ନାହିଁ — ଦୟାକରି ଇଂରାଜୀ ବନାନ କିମ୍ବା ୬-ଅଙ୍କ PIN ଚେଷ୍ଟା କରନ୍ତୁ।'
                     : language === 'hi'
                     ? 'कोई स्थान नहीं मिला — कृपया अंग्रेज़ी नाम या 6-अंक पिनकोड लिखें।'
                     : 'No matching location found — try another town, district, or 6-digit PIN.'}
                 </div>
               )}
+            </div>
+          ) : isPinOnly ? (
+            <div className="flex-1 overflow-y-auto cosmic-visible-scrollbar p-5 flex flex-col items-center justify-center text-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
+                <MapPin className="w-6 h-6" />
+              </div>
+              <div className="space-y-1 max-w-md">
+                <p className="text-xs sm:text-sm font-bold text-slate-100">
+                  {language === 'or'
+                    ? 'ନିଜ ଗ୍ରାମ ବା ପୋଷ୍ଟ ଅଫିସ୍ ର ୬-ଅଙ୍କ PIN କୋଡ୍ ଟାଇପ୍ କରନ୍ତୁ'
+                    : language === 'hi'
+                    ? 'अपने गाँव या डाकघर का 6-अंक पिनकोड टाइप करें'
+                    : 'Type your 6-digit Post Office / Village PIN Code above'}
+                </p>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  {language === 'or'
+                    ? 'ଆପଣଙ୍କ PIN ଅନୁଯାୟୀ ରାଜ୍ୟ, ଜିଲ୍ଲା ଏବଂ ସଠିକ୍ ସୂର୍ଯ୍ୟୋଦୟ/ସୂର୍ଯ୍ୟାସ୍ତ ସମୟ ସ୍ୱୟଂଚାଳିତ ଭାବେ ସେଟ୍ ହୋଇଯିବ। (ରାଜ୍ୟ ଓ ଜିଲ୍ଲା ସିଧାସଳଖ ଉପର ତାଲିକାରୁ ମଧ୍ୟ ବାଛିପାରିବେ।)'
+                    : language === 'hi'
+                    ? 'आपके पिनकोड से राज्य, ज़िला और सटीक सूर्योदय/सूर्यास्त व तिथि अपने आप सेट हो जाएगी। (राज्य व ज़िला ऊपर ड्रॉपडाउन से भी सीधे चुन सकते हैं।)'
+                    : 'Selecting a PIN result automatically syncs the exact State, District, and Village/Town Latitude-Longitude for accurate Panchang timing.'}
+                </p>
+              </div>
             </div>
           ) : (
             <>
@@ -388,7 +499,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                   <div className="text-xs font-black text-cyan-300 flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5" />
                     <span>
-                      {selectedStateObj[language]} ({districts.length}{' '}
+                      {selectedStateObj[language]} ({fmtModalNum(districts.length)}{' '}
                       {language === 'or' ? 'ଜିଲ୍ଲା' : language === 'hi' ? 'ज़िले' : 'Districts'})
                     </span>
                   </div>
@@ -418,7 +529,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                     >
                       <span className="text-xs font-bold text-slate-100 truncate">{d[language]}</span>
                       <span className="text-[9.5px] font-mono text-cyan-300 shrink-0">
-                        {d.lat.toFixed(1)}°,{d.lon.toFixed(1)}°
+                        {fmtModalNum(d.lat.toFixed(1))}°,{fmtModalNum(d.lon.toFixed(1))}°
                       </span>
                     </button>
                   ))}

@@ -28,6 +28,8 @@ interface Props {
   selectedDate?: string;
   latitude?: number;
   longitude?: number;
+  syncedLivePanjika?: DayPanjika;
+  syncedLiveNow?: Date;
 }
 
 function getPhaseNomenclature(
@@ -40,10 +42,12 @@ function getPhaseNomenclature(
   if (tithiNumber === 1) return L('ଶୁକ୍ଳ ପ୍ରତିପଦା (ନବଚନ୍ଦ୍ର କଳା)', 'शुक्ल प्रतिपदा (नवचंद्र कला)', 'Shukla Pratipada · New Crescent');
   if (tithiNumber === 2) return L('ଶୁକ୍ଳ ଦ୍ୱିତୀୟା (ଚନ୍ଦ୍ର ଦର୍ଶନ)', 'शुक्ल द्वितीया (चंद्र दर्शन)', 'Shukla Dwitiya · Young Crescent');
   if (isShukla && tithiNumber >= 3 && tithiNumber <= 6) return L('ବର୍ଦ୍ଧିଷ୍ଣୁ ବାଳଚନ୍ଦ୍ର (ଶୁକ୍ଳ)', 'वर्धिष्णु बालचंद्र (शुक्ल)', 'Waxing Crescent');
-  if (tithiNumber === 7 || tithiNumber === 8) return L('ଶୁକ୍ଳ ଅଷ୍ଟମୀ (ଅର୍ଦ୍ଧଚନ୍ଦ୍ର)', 'शुक्ल अष्टमी (अर्धचंद्र)', 'First Quarter · Half Moon');
+  if (tithiNumber === 7) return L('ଶୁକ୍ଳ ସପ୍ତମୀ (ଅର୍ଦ୍ଧୋନ୍ମୁଖ ଚନ୍ଦ୍ର)', 'शुक्ल सप्तमी (अर्धोन्मुख चंद्र)', 'Shukla Saptami · Near First Quarter');
+  if (tithiNumber === 8) return L('ଶୁକ୍ଳ ଅଷ୍ଟମୀ (ଅର୍ଦ୍ଧଚନ୍ଦ୍ର)', 'शुक्ल अष्टमी (अर्धचंद्र)', 'First Quarter · Half Moon');
   if (isShukla && tithiNumber >= 9 && tithiNumber <= 14) return L('ବର୍ଦ୍ଧିଷ୍ଣୁ ପୂର୍ଣ୍ଣୋନ୍ମୁଖ ଚନ୍ଦ୍ର', 'वर्धिष्णु पूर्णोन्मुख चंद्र', 'Waxing Gibbous');
   if (!isShukla && tithiNumber >= 16 && tithiNumber <= 21) return L('କ୍ଷୟିଷ୍ଣୁ ଚନ୍ଦ୍ର (କୃଷ୍ଣ ପକ୍ଷ)', 'क्षयिष्णु चंद्र (कृष्ण पक्ष)', 'Waning Gibbous');
-  if (tithiNumber === 22 || tithiNumber === 23) return L('କୃଷ୍ଣ ଅଷ୍ଟମୀ (ଅର୍ଦ୍ଧଚନ୍ଦ୍ର)', 'कृष्ण अष्टमी (अर्धचंद्र)', 'Third Quarter · Half Moon');
+  if (tithiNumber === 22) return L('କୃଷ୍ଣ ସପ୍ତମୀ (ଅର୍ଦ୍ଧୋନ୍ମୁଖ କ୍ଷୟ)', 'कृष्ण सप्तमी (अर्धोन्मुख क्षय)', 'Krishna Saptami · Near Third Quarter');
+  if (tithiNumber === 23) return L('କୃଷ୍ଣ ଅଷ୍ଟମୀ (ଅର୍ଦ୍ଧଚନ୍ଦ୍ର)', 'कृष्ण अष्टमी (अर्धचंद्र)', 'Third Quarter · Half Moon');
   return L('କ୍ଷୟିଷ୍ଣୁ ଶେଷ ଚନ୍ଦ୍ରକଳା', 'क्षयिष्णु शेष चंद्रकला', 'Waning Crescent');
 }
 
@@ -52,6 +56,8 @@ export const MoonOrb3D: React.FC<Props> = ({
   selectedDate,
   latitude = 19.8135,
   longitude = 85.8312,
+  syncedLivePanjika,
+  syncedLiveNow,
 }) => {
   const { language, formatNumber, formatTime, tNakshatra, tTithiFromKey } = useI18n();
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -60,27 +66,43 @@ export const MoonOrb3D: React.FC<Props> = ({
   const autoRotateRef = useRef(true);
   autoRotateRef.current = autoRotate;
 
-  // Real-time visibility-safe clock ticker (pauses when tab is hidden)
+  // Real-time visibility-safe clock ticker (pauses when tab is hidden, viewing non-today dates, or synced from parent)
   const [liveNow, setLiveNow] = useState<Date>(() => new Date());
-  useVisibilitySafeInterval(() => setLiveNow(new Date()), 30000);
+  useEffect(() => {
+    setLiveNow(new Date());
+  }, [selectedDate, panjika.date, syncedLivePanjika]);
+  const effectiveNow = syncedLivePanjika && syncedLiveNow ? syncedLiveNow : liveNow;
+  const isViewingToday = useMemo(() => {
+    const targetDateStr = selectedDate || panjika.date;
+    const istToday = getIstCivilDateParts(effectiveNow);
+    const todayIso = `${istToday.year}-${String(istToday.month + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
+    return !targetDateStr || targetDateStr === todayIso;
+  }, [effectiveNow, selectedDate, panjika.date]);
+
+  useVisibilitySafeInterval(() => setLiveNow(new Date()), isViewingToday && !syncedLivePanjika ? 30000 : null);
 
   const liveLunarState = useMemo(() => {
     const targetDateStr = selectedDate || panjika.date;
-    const istToday = getIstCivilDateParts(liveNow);
-    const todayIso = `${istToday.year}-${String(istToday.month + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
-    const isToday = !targetDateStr || targetDateStr === todayIso;
+    const isToday = isViewingToday;
 
-    let evalInstant = liveNow;
+    let evalInstant = effectiveNow;
     if (!isToday && targetDateStr) {
       const [y, m, d] = targetDateStr.split('-').map(Number);
       if (y && m && d) {
-        const currentMinutes = getIstClockMinutes(liveNow);
-        evalInstant = istInstantFromMinutes({ year: y, month: m - 1, day: d }, currentMinutes);
+        // Anchor historical/future dates to local Sunrise (not today's live wall clock!)
+        const srMatch = panjika.sunrise.match(/(\d+):(\d+)\s*(AM|PM)/i);
+        let srMin = 360;
+        if (srMatch) {
+          let h = parseInt(srMatch[1], 10) % 12;
+          if (srMatch[3].toUpperCase() === 'PM') h += 12;
+          srMin = h * 60 + parseInt(srMatch[2], 10);
+        }
+        evalInstant = istInstantFromMinutes({ year: y, month: m - 1, day: d }, srMin);
       }
     }
 
     const planets = calculatePlanetaryPositions(evalInstant);
-    const livePanjika = calculatePanjika(evalInstant, latitude, longitude);
+    const livePanjika = isToday ? (syncedLivePanjika || calculatePanjika(evalInstant, latitude, longitude)) : panjika;
     const elongationDeg = normalizeDegrees(planets.moon - planets.sun);
     const elongationRad = (elongationDeg * Math.PI) / 180;
     const illum = Math.max(0, Math.min(1, (1 - Math.cos(elongationRad)) / 2));
@@ -112,7 +134,7 @@ export const MoonOrb3D: React.FC<Props> = ({
       lunarAgeDays,
       moonSiderealLon: planets.moon,
     };
-  }, [liveNow, selectedDate, panjika.date, latitude, longitude]);
+  }, [effectiveNow, syncedLivePanjika, isViewingToday, selectedDate, panjika, latitude, longitude]);
 
   const L = (or: string, hi: string, en: string) =>
     language === 'or' ? or : language === 'hi' ? hi : en;
@@ -339,19 +361,33 @@ export const MoonOrb3D: React.FC<Props> = ({
           'radial-gradient(ellipse at 50% 32%, rgba(251,191,36,0.12), transparent 64%), linear-gradient(155deg, rgba(8,10,24,0.97), rgba(14,17,36,0.95))',
       }}
     >
-      {/* Top Header Bar: Pure Odia/Hindi/English Title + Live Clock + Moonrise */}
-      <div className="flex items-center justify-between gap-1.5 text-xs relative z-10">
-        <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-amber-200">
-          <Moon className="h-3.5 w-3.5 text-amber-300" />
-          <span>{L('ପ୍ରତ୍ୟକ୍ଷ ଚନ୍ଦ୍ର ଦର୍ଶନ', 'प्रत्यक्ष चंद्र दर्शन', 'Live Lunar Orb')}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/60 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
-            <span>{formatTime(liveLunarState.istTimeStr)}</span>
+      {/* Top Header Bar: Pure Odia/Hindi/English Title + Live/Sunrise Clock + Moonrise */}
+      <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 text-xs relative z-10">
+        <div className="flex items-center gap-1.5 min-w-0 font-bold uppercase tracking-wider text-amber-200">
+          <Moon className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+          <span className="truncate">
+            {liveLunarState.isToday
+              ? L('ପ୍ରତ୍ୟକ୍ଷ ଚନ୍ଦ୍ର ଦର୍ଶନ', 'प्रत्यक्ष चंद्र दर्शन', 'Live Lunar Orb')
+              : L('ଚନ୍ଦ୍ର ଦର୍ଶନ (ସୂର୍ଯ୍ୟୋଦୟ)', 'चंद्र दर्शन (सूर्योदय)', '3D Lunar Orb (Sunrise)')}
           </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {liveLunarState.isToday ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/60 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
+              <span>{formatTime(liveLunarState.istTimeStr)}</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/35 bg-cyan-950/60 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+              <span>{L('ଉଦୟ', 'सूर्योदय', 'Sunrise')} {formatTime(liveLunarState.istTimeStr)}</span>
+            </span>
+          )}
           <span className="rounded-full border border-amber-400/35 bg-amber-950/40 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-            {L('ଉଦୟ', 'उदय', 'Rise')} {formatTime(liveLunarState.livePanjika.moonrise)}
+            {liveLunarState.livePanjika.noMoonrise
+              ? `${L('ଚନ୍ଦ୍ରୋଦୟ ନାହିଁ', 'चंद्रोदय नहीं', 'No Rise')} (${formatTime(liveLunarState.livePanjika.moonrise)}${L(' +୧ଦ', ' +१दि', ' +1d')})`
+              : `${L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Rise')} ${formatTime(liveLunarState.livePanjika.moonrise)}${
+                  liveLunarState.livePanjika.moonriseNextDay ? L(' (+୧ଦ)', ' (+१दि)', ' (+1d)') : ''
+                }`}
           </span>
         </div>
       </div>
@@ -479,7 +515,9 @@ export const MoonOrb3D: React.FC<Props> = ({
 
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-300">
                 <Sparkles className="h-4 w-4" />
-                {L('ପ୍ରତ୍ୟକ୍ଷ ଚନ୍ଦ୍ର ମାନମନ୍ଦିର • ସୂକ୍ଷ୍ମ ଗଣନା', 'प्रत्यक्ष चंद्र वेधशाला • सूक्ष्म गणना', 'Live 3D Lunar Observatory')}
+                {liveLunarState.isToday
+                  ? L('ପ୍ରତ୍ୟକ୍ଷ ଚନ୍ଦ୍ର ମାନମନ୍ଦିର • ସୂକ୍ଷ୍ମ ଗଣନା', 'प्रत्यक्ष चंद्र वेधशाला • सूक्ष्म गणना', 'Live 3D Lunar Observatory')
+                  : L('ଚନ୍ଦ୍ର ମାନମନ୍ଦିର • ଉଦୟକାଳୀନ ଗଣନା', 'चंद्र वेधशाला • सूर्योदय गणना', '3D Lunar Observatory (Sunrise)')}
               </div>
               <h3 className="mt-1 font-serif text-xl sm:text-2xl font-black text-amber-100">
                 {liveTithiTranslated} — {phaseName}
@@ -496,7 +534,9 @@ export const MoonOrb3D: React.FC<Props> = ({
               <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                 <div className="rounded-2xl border border-amber-400/25 bg-amber-950/25 p-3">
                   <div className="text-[10px] uppercase text-amber-300/80 font-bold">
-                    {L('ବର୍ତ୍ତମାନ ସକ୍ରିୟ ତିଥି', 'वर्तमान सक्रिय तिथि', 'Live Active Tithi')}
+                    {liveLunarState.isToday
+                      ? L('ବର୍ତ୍ତମାନ ସକ୍ରିୟ ତିଥି', 'वर्तमान सक्रिय तिथि', 'Live Active Tithi')
+                      : L('ଉଦୟକାଳୀନ ତିଥି', 'सूर्योदय तिथि', 'Sunrise Tithi')}
                   </div>
                   <div className="mt-1 font-serif text-sm font-black text-amber-100">{liveTithiTranslated}</div>
                   <div className="text-[10px] text-amber-300/90 mt-0.5">
@@ -531,11 +571,21 @@ export const MoonOrb3D: React.FC<Props> = ({
                 <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-3">
                   <div className="flex items-center gap-1 text-[10px] uppercase text-slate-400">
                     <Orbit className="h-3 w-3 text-amber-300" />
-                    {L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Moonrise')}
+                    {L('ଚନ୍ଦ୍ରୋଦୟ / ଚନ୍ଦ୍ରାସ୍ତ', 'चंद्रोदय / चंद्रास्त', 'Moonrise / Moonset')}
                   </div>
-                  <div className="mt-1 font-serif text-base font-black text-emerald-300">
-                    {formatTime(liveLunarState.livePanjika.moonrise)}
+                  <div className="mt-1 font-serif text-sm font-black text-emerald-300">
+                    {liveLunarState.livePanjika.noMoonrise
+                      ? `${L('ଚନ୍ଦ୍ରୋଦୟ ନାହିଁ', 'चंद्रोदय नहीं', 'No Rise')} (${formatTime(liveLunarState.livePanjika.moonrise)}${L(' +୧ଦ', ' +१दि', ' +1d')})`
+                      : `${formatTime(liveLunarState.livePanjika.moonrise)}${
+                          liveLunarState.livePanjika.moonriseNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''
+                        }`}
                   </div>
+                  {liveLunarState.livePanjika.moonset && (
+                    <div className="text-[10px] text-slate-300 mt-0.5">
+                      {L('ଚନ୍ଦ୍ରାସ୍ତ:', 'चंद्रास्त:', 'Moonset:')} {formatTime(liveLunarState.livePanjika.moonset)}
+                      {liveLunarState.livePanjika.moonsetNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''}
+                    </div>
+                  )}
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-3">
                   <div className="flex items-center gap-1 text-[10px] uppercase text-slate-400">

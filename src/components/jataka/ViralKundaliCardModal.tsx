@@ -223,6 +223,14 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
         }
       }
 
+      if (typeof document !== 'undefined' && 'fonts' in document) {
+        try {
+          await (document as Document & { fonts: { ready: Promise<unknown> } }).fonts.ready;
+        } catch {
+          /* ignore font load wait error */
+        }
+      }
+
       if (cancelled) return;
 
       // Top Invocation + Crest
@@ -502,9 +510,9 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
       ctx.font = `900 28px ${fontStack}`;
       ctx.fillText(
         L(
-          'ଦିବ୍ୟଜ୍ୟୋତି: ବୈଦିକ ପଞ୍ଚାଙ୍ଗ ଓ କୁଣ୍ଡଳୀ',
-          'दिव्यज्योति: वैदिक पंचांग व कुण्डली',
-          'DivyaJyoti: Vedic Panchang & Kundali'
+          'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ',
+          'दिव्यज्योति वैदिक पंचांग',
+          'DivyaJyoti Vedic Panchang'
         ),
         102,
         1162
@@ -579,7 +587,10 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
     setBusy(true);
     try {
       const dataUrl = getCardDataUrl();
-      if (!dataUrl) return;
+      if (!dataUrl) {
+        setStatusMsg(L('କାର୍ଡ ଚିତ୍ର ପ୍ରସ୍ତୁତ ହୋଇପାରିଲା ନାହିଁ।', 'कार्ड चित्र तैयार नहीं हो सका।', 'Could not prepare card image.'));
+        return;
+      }
       const res = await savePosterImage(dataUrl, safeFileName());
       setStatusMsg(
         res === 'native_android'
@@ -594,6 +605,8 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
               '✓ HD Kundali Card Downloaded!'
             )
       );
+    } catch {
+      setStatusMsg(L('PNG ସେଭ୍ କରିବାରେ ତ୍ରୁଟି ହେଲା।', 'PNG सहेजने में त्रुटि हुई।', 'Could not save PNG image.'));
     } finally {
       setBusy(false);
     }
@@ -604,7 +617,10 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
     setBusy(true);
     try {
       const dataUrl = getCardDataUrl();
-      if (!dataUrl) return;
+      if (!dataUrl) {
+        setStatusMsg(L('କାର୍ଡ ଚିତ୍ର ପ୍ରସ୍ତୁତ ହୋଇପାରିଲା ନାହିଁ।', 'कार्ड चित्र तैयार नहीं हो सका।', 'Could not prepare card image.'));
+        return;
+      }
       const fileName = safeFileName();
       const shareCaption = L(
         `✨ ${displayNative} — ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ଜନ୍ମ କୁଣ୍ଡଳୀ କାର୍ଡ (${tRashi(
@@ -625,7 +641,9 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
         caption: shareCaption,
       });
 
-      if (res === 'native_android' || res === 'web_share') {
+      if (res === 'cancelled') {
+        setStatusMsg(L('ସେୟାର ବାତିଲ୍ କରାଗଲା।', 'शेयर रद्द किया गया।', 'Share cancelled.'));
+      } else if (res === 'native_android' || res === 'web_share') {
         setStatusMsg(L('✓ ସଫଳତାର ସହ ସେୟାର ହେଲା!', '✓ सफलतापूर्वक शेयर किया गया!', '✓ Shared successfully!'));
       } else {
         setStatusMsg(
@@ -636,6 +654,8 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
           )
         );
       }
+    } catch {
+      setStatusMsg(L('କାର୍ଡ ସେୟାର କରିବାରେ ତ୍ରୁଟି ହେଲା।', 'कार्ड शेयर करने में त्रुटि हुई।', 'Could not share Kundali card.'));
     } finally {
       setBusy(false);
     }
@@ -654,7 +674,7 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
     >
       <div className="relative w-full max-w-lg rounded-3xl border-2 border-cosmic-gold/60 bg-gradient-to-b from-cosmic-900 via-cosmic-950 to-cosmic-900 p-4 sm:p-5 shadow-2xl max-h-[92vh] flex flex-col gap-3.5 overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-cosmic-gold/25 pb-2.5">
+        <div className="shrink-0 flex items-center justify-between border-b border-cosmic-gold/25 pb-2.5">
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
               <Sparkles className="w-4 h-4" />
@@ -679,14 +699,15 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 border border-slate-700/60 cursor-pointer"
+            aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
+            className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/10 border border-slate-700/60 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* 3 Royal Theme Swatches */}
-        <div className="flex items-center justify-center gap-2 flex-wrap">
+        <div className="shrink-0 flex items-center justify-center gap-2 flex-wrap">
           {(Object.keys(CARD_THEMES) as ViralCardTheme[]).map((k) => {
             const item = CARD_THEMES[k];
             const active = theme === k;
@@ -726,13 +747,13 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
         </div>
 
         {statusMsg && (
-          <div className="text-center text-xs font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 rounded-xl py-1.5 px-3">
+          <div className="shrink-0 text-center text-xs font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 rounded-xl py-1.5 px-3">
             {statusMsg}
           </div>
         )}
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+        <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
           <button
             type="button"
             disabled={busy}

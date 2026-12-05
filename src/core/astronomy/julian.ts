@@ -77,23 +77,18 @@ export function getDeltaTSeconds(decimalYear: number): number {
   return -20 + 32 * u * u;
 }
 
-const CALIBRATION_EPOCH_DELTA_T = getDeltaTSeconds(2026.5);
-
 /**
- * Calibrated Multi-Century Ephemeris Julian Day (1900–2150+):
- * Preserves exact 0.0s alignment at the 2026 Rashtriya/Kohinoor calibration epoch
- * while applying NASA Espenak–Meeus secular tidal deceleration Delta-T drift across 1900–2150+.
+ * Ephemeris Dynamical Time Julian Day (JDE = JD_UT + DeltaT / 86400) across 1900–2150+.
+ * Uses NASA Espenak–Meeus Delta-T polynomials so Meeus J2000 TT planetary/lunar series
+ * stay aligned with true UT/IST clock instants without artificial year-range cutoffs.
  */
 export function getCalibratedEphemerisJulianDay(date: Date): number {
   const jdUt = getJulianDay(date);
   const year = date.getUTCFullYear();
-  if (year >= 2024 && year <= 2028) {
-    return jdUt;
-  }
   const decimalYear =
     year + (date.getUTCMonth() + (date.getUTCDate() - 0.5) / 30.4375) / 12;
-  const secularDeltaT = getDeltaTSeconds(decimalYear) - CALIBRATION_EPOCH_DELTA_T;
-  return jdUt + secularDeltaT / 86400;
+  const deltaT = getDeltaTSeconds(decimalYear);
+  return jdUt + deltaT / 86400;
 }
 
 export function getJulianCenturies(jd: number): number {

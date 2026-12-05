@@ -805,7 +805,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                     >
                       <img
                         src={acharyaBrand?.logoDataUrl || brandLogoUrl}
-                        alt="DivyaJyoti Vedic Panchang &amp; Kundali Official Logo"
+                        alt="DivyaJyoti Vedic Panchang Official Logo"
                         width={44}
                         height={44}
                         loading="eager"

@@ -1205,16 +1205,16 @@ export const Kundali3DView: React.FC<Props> = ({
   return (
     <div
       className={`relative w-full ${
-        compact ? 'h-[350px] sm:h-[395px]' : 'h-[560px] sm:h-[620px]'
+        compact ? 'h-[340px] sm:h-[395px]' : 'h-[560px] sm:h-[620px]'
       } bg-gradient-to-b from-[#060913] via-[#090d1c] to-[#04060c] border-2 border-cosmic-gold/45 rounded-3xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.65)] flex flex-col justify-between select-none`}
     >
       {/* WebGL Canvas Mount with pointer touch-none so mobile orbit works cleanly */}
       <div ref={mountRef} className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing touch-none" />
 
       {/* Top Floating HUD Bar (solid opaque surface — zero backdrop-blur lag over WebGL) */}
-      <div className="relative z-10 p-2.5 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div className="flex items-center gap-2 bg-[#070b18]/95 border border-cosmic-gold/40 px-3 py-1.5 rounded-2xl shadow-xl pointer-events-auto">
-          <Sparkles className="w-4 h-4 text-cosmic-saffron shrink-0" />
+      <div className="relative z-10 p-2 sm:p-4 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 pointer-events-none">
+        <div className="flex items-center gap-1.5 sm:gap-2 bg-[#070b18]/95 border border-cosmic-gold/40 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl shadow-xl pointer-events-auto">
+          <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cosmic-saffron shrink-0" />
           <span className="text-[11px] sm:text-xs font-bold text-slate-100 font-serif tracking-wide">
             {lbl.title}
           </span>
@@ -1272,19 +1272,19 @@ export const Kundali3DView: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => switchCameraView('lagna')}
-            className={`px-2 py-1 text-[11px] rounded-xl font-bold transition-all cursor-pointer ${
+            className={`${compact ? 'hidden sm:inline-flex' : 'inline-flex'} px-2 py-1 text-[11px] rounded-xl font-bold transition-all cursor-pointer ${
               cameraView === 'lagna' ? 'bg-cosmic-gold text-cosmic-950 shadow-md' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             {lbl.lagnaView}
           </button>
 
-          <div className="w-[1px] h-4 bg-slate-800 mx-0.5" />
+          <div className={`${compact ? 'hidden sm:block' : 'block'} w-[1px] h-4 bg-slate-800 mx-0.5`} />
 
           <button
             type="button"
             onClick={() => adjustZoom(-2.5)}
-            className="p-1.5 text-slate-400 hover:text-cosmic-gold transition-all cursor-pointer"
+            className={`${compact ? 'hidden sm:inline-flex' : 'inline-flex'} p-1.5 text-slate-400 hover:text-cosmic-gold transition-all cursor-pointer`}
             aria-label="Zoom in"
           >
             <ZoomIn className="w-3.5 h-3.5" />
@@ -1292,7 +1292,7 @@ export const Kundali3DView: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => adjustZoom(2.5)}
-            className="p-1.5 text-slate-400 hover:text-cosmic-gold transition-all cursor-pointer"
+            className={`${compact ? 'hidden sm:inline-flex' : 'inline-flex'} p-1.5 text-slate-400 hover:text-cosmic-gold transition-all cursor-pointer`}
             aria-label="Zoom out"
           >
             <ZoomOut className="w-3.5 h-3.5" />
@@ -1312,7 +1312,7 @@ export const Kundali3DView: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => switchCameraView('perspective')}
-            className="p-1.5 text-slate-400 hover:text-cosmic-gold transition-all cursor-pointer"
+            className={`${compact ? 'hidden sm:inline-flex' : 'inline-flex'} p-1.5 text-slate-400 hover:text-cosmic-gold transition-all cursor-pointer`}
             aria-label="Reset camera"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -1325,7 +1325,7 @@ export const Kundali3DView: React.FC<Props> = ({
               className="ml-0.5 px-2.5 py-1 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/40 text-indigo-200 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
             >
               <Maximize2 className="w-3 h-3" />
-              <span className="hidden sm:inline">{lbl.full3D}</span>
+              <span>{lbl.full3D}</span>
             </button>
           )}
         </div>

@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { HouseInfo, PlanetName, PlanetPosition, VargaType } from '../../types/jataka';
 import { getPlanetShortCode, JatakaLang } from '../../core/jataka/jataka_localization';
-import { Kundali3DView } from './Kundali3DView';
+import { Kundali3DLazy } from './Kundali3DLazy';
 
 interface Props {
   chartStyle: 'north' | 'south' | 'east' | 'west' | '3d';
@@ -26,6 +26,7 @@ export const KundaliCharts: React.FC<Props> = ({
   onOpenFull3D
 }) => {
   const { t, formatNumber, language } = useI18n();
+  const hubGradId = `cosmicHub_${useId().replace(/:/g, '_')}`;
 
   const getPlanetLabel = (p: PlanetName): string => {
     const glyph = getPlanetShortCode(p, language as JatakaLang);
@@ -75,35 +76,35 @@ export const KundaliCharts: React.FC<Props> = ({
           </div>
 
           {/* House 11 (Upper Left) */}
-          <div className="absolute top-[22%] left-[2.5%] text-center w-[20%] leading-tight">
+          <div className="absolute top-[19%] left-[1.5%] text-center w-[19%] leading-tight bg-cosmic-950/65 rounded px-0.5">
             <span className="text-[9px] text-slate-400 font-bold">{formatNumber(11)}</span>
             <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[10]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 3 (Upper Right) */}
-          <div className="absolute top-[22%] right-[2.5%] text-center w-[20%] leading-tight">
+          <div className="absolute top-[19%] right-[1.5%] text-center w-[19%] leading-tight bg-cosmic-950/65 rounded px-0.5">
             <span className="text-[9px] text-slate-400 font-bold">{formatNumber(3)}</span>
             <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[2]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 10 (Left Center) */}
-          <div className="absolute top-1/2 -translate-y-1/2 left-[2%] text-center w-[23%] leading-tight">
-            <span className="text-[9px] text-cosmic-gold font-bold">
+          <div className="absolute top-1/2 -translate-y-1/2 left-[8%] text-center w-[24%] leading-[1.15] bg-cosmic-950/75 rounded-lg px-0.5 py-0.5">
+            <span className="text-[9px] text-cosmic-gold font-bold block">
               {formatNumber(10)} ({language === 'or' ? 'କର୍ମ' : language === 'hi' ? 'कर्म' : 'Karma'})
             </span>
             <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[9]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 4 (Right Center) */}
-          <div className="absolute top-1/2 -translate-y-1/2 right-[2%] text-center w-[23%] leading-tight">
-            <span className="text-[9px] text-cosmic-gold font-bold">
+          <div className="absolute top-1/2 -translate-y-1/2 right-[8%] text-center w-[24%] leading-[1.15] bg-cosmic-950/75 rounded-lg px-0.5 py-0.5">
+            <span className="text-[9px] text-cosmic-gold font-bold block">
               {formatNumber(4)} ({language === 'or' ? 'ସୁଖ' : language === 'hi' ? 'सुख' : 'Sukha'})
             </span>
             <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[3]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
 
           {/* House 9 (Lower Left) */}
-          <div className="absolute bottom-[20%] left-[2.5%] text-center w-[20%] leading-tight">
+          <div className="absolute bottom-[18%] left-[1.5%] text-center w-[19%] leading-tight bg-cosmic-950/65 rounded px-0.5">
             <span className="text-[9px] text-slate-400 font-bold">
               {formatNumber(9)} ({language === 'or' ? 'ଭାଗ୍ୟ' : language === 'hi' ? 'भाग्य' : 'Bhagya'})
             </span>
@@ -111,7 +112,7 @@ export const KundaliCharts: React.FC<Props> = ({
           </div>
 
           {/* House 5 (Lower Right) */}
-          <div className="absolute bottom-[20%] right-[2.5%] text-center w-[20%] leading-tight">
+          <div className="absolute bottom-[18%] right-[1.5%] text-center w-[19%] leading-tight bg-cosmic-950/65 rounded px-0.5">
             <span className="text-[9px] text-slate-400 font-bold">
               {formatNumber(5)} ({language === 'or' ? 'ପୁତ୍ର' : language === 'hi' ? 'पुत्र' : 'Putra'})
             </span>
@@ -183,7 +184,7 @@ export const KundaliCharts: React.FC<Props> = ({
           </div>
 
           {/* H3 — Upper-left side triangle */}
-          <div className="absolute top-[22%] left-[2%] text-center w-[20%] leading-tight">
+          <div className="absolute top-[22%] left-[1.5%] text-center w-[18%] leading-tight bg-cosmic-950/60 rounded px-0.5">
             <span className="text-[9px] text-slate-400 font-bold">{formatNumber(3)}</span>
             <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[2]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
@@ -195,7 +196,7 @@ export const KundaliCharts: React.FC<Props> = ({
           </div>
 
           {/* H5 — Lower-left side triangle */}
-          <div className="absolute bottom-[22%] left-[2%] text-center w-[20%] leading-tight">
+          <div className="absolute bottom-[22%] left-[1.5%] text-center w-[18%] leading-tight bg-cosmic-950/60 rounded px-0.5">
             <span className="text-[9px] text-slate-400 font-bold">{formatNumber(5)}</span>
             <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[4]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
@@ -219,7 +220,7 @@ export const KundaliCharts: React.FC<Props> = ({
           </div>
 
           {/* H9 — Lower-right side triangle */}
-          <div className="absolute bottom-[22%] right-[2%] text-center w-[20%] leading-tight">
+          <div className="absolute bottom-[22%] right-[1.5%] text-center w-[18%] leading-tight bg-cosmic-950/60 rounded px-0.5">
             <span className="text-[9px] text-slate-400 font-bold">{formatNumber(9)}</span>
             <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[8]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
@@ -231,7 +232,7 @@ export const KundaliCharts: React.FC<Props> = ({
           </div>
 
           {/* H11 — Upper-right side triangle */}
-          <div className="absolute top-[22%] right-[2%] text-center w-[20%] leading-tight">
+          <div className="absolute top-[22%] right-[1.5%] text-center w-[18%] leading-tight bg-cosmic-950/60 rounded px-0.5">
             <span className="text-[9px] text-slate-400 font-bold">{formatNumber(11)}</span>
             <div className="text-[9.5px] sm:text-[10px] text-amber-300 font-bold">{houses[10]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
           </div>
@@ -292,7 +293,7 @@ export const KundaliCharts: React.FC<Props> = ({
         <div className="relative w-full max-w-[336px] sm:max-w-[384px] aspect-square border-2 border-cosmic-gold/90 bg-cosmic-950 rounded-3xl shadow-2xl p-2 flex items-center justify-center overflow-hidden">
           <svg className="w-full h-full" viewBox="0 0 400 400">
             <defs>
-              <radialGradient id="cosmicHub" cx="50%" cy="50%" r="50%">
+              <radialGradient id={hubGradId} cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stopColor="#1e1b4b" stopOpacity="0.9" />
                 <stop offset="100%" stopColor="#030712" stopOpacity="0.95" />
               </radialGradient>
@@ -301,7 +302,7 @@ export const KundaliCharts: React.FC<Props> = ({
             {/* Concentric Cosmic Circles */}
             <circle cx="200" cy="200" r="185" fill="none" stroke="#eab308" strokeWidth="2" strokeOpacity="0.8" />
             <circle cx="200" cy="200" r="150" fill="none" stroke="#eab308" strokeWidth="1" strokeOpacity="0.4" />
-            <circle cx="200" cy="200" r="55" fill="url(#cosmicHub)" stroke="#eab308" strokeWidth="1.5" strokeOpacity="0.7" />
+            <circle cx="200" cy="200" r="55" fill={`url(#${hubGradId})`} stroke="#eab308" strokeWidth="1.5" strokeOpacity="0.7" />
 
             {/* 12 House Radial Spokes (True counter-clockwise from 180° East Horizon: H1 below East, H10 at MC top) */}
             {Array.from({ length: 12 }).map((_, i) => {
@@ -379,20 +380,31 @@ export const KundaliCharts: React.FC<Props> = ({
                     {language === 'or' ? 'ଭ' : language === 'hi' ? 'भा' : 'H'}{formatNumber(h.houseNumber)}
                   </text>
 
-                  {/* Planets text in this sector */}
-                  {h.planets.length > 0 && (
-                    <text
-                      x={pX}
-                      y={pY + 3}
-                      textAnchor="middle"
-                      fill="#fde047"
-                      fontSize="9.5"
-                      fontWeight="bold"
-                      className="select-none"
-                    >
-                      {h.planets.map(p => getPlanetLabel(p)).join(' ')}
-                    </text>
-                  )}
+                  {/* Planets text in this sector (wrapped every 2 planets so spokes never collide) */}
+                  {h.planets.length > 0 && (() => {
+                    const chunks: string[] = [];
+                    for (let idx = 0; idx < h.planets.length; idx += 2) {
+                      chunks.push(h.planets.slice(idx, idx + 2).map(p => getPlanetLabel(p)).join(' '));
+                    }
+                    const startY = pY + 3 - ((chunks.length - 1) * 5);
+                    return (
+                      <text
+                        x={pX}
+                        y={startY}
+                        textAnchor="middle"
+                        fill="#fde047"
+                        fontSize={chunks.length > 1 ? '8.5' : '9.5'}
+                        fontWeight="bold"
+                        className="select-none"
+                      >
+                        {chunks.map((line, lineIdx) => (
+                          <tspan key={lineIdx} x={pX} dy={lineIdx === 0 ? 0 : 10}>
+                            {line}
+                          </tspan>
+                        ))}
+                      </text>
+                    );
+                  })()}
                 </g>
               );
             })}
@@ -421,7 +433,7 @@ export const KundaliCharts: React.FC<Props> = ({
       {/* 5. 3D Celestial Bhachakra Orbit View */}
       {chartStyle === '3d' && (
         <div className="w-full">
-          <Kundali3DView
+          <Kundali3DLazy
             planetsRecord={planetsRecord}
             houses={houses}
             ascendantDegree={ascendantDegree}

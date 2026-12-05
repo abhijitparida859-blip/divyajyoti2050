@@ -5,13 +5,16 @@
 //    Complete Bhagavad Gita Shloka + Offline Play Store QR Code
 //  • Zero Odisha leakage for non-Odisha states; pure OR / HI / EN localization
 // ============================================================================
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { savePosterImage, sharePosterImage } from '../../core/share/mobilePosterShare';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
+
+import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
+import { VedicTithiToolsSuite } from '../calendar/VedicTithiToolsSuite';
 
 export type ViralPanchangTheme = 'saffron_gold' | 'cosmic_indigo' | 'tulsi_emerald';
 
@@ -20,6 +23,12 @@ interface Props {
   onClose: () => void;
   isOdishaState: boolean;
   isViewingToday?: boolean;
+  dayInfo?: DynamicOdiaDayInfo;
+  stateName?: string;
+  stateEn?: string;
+  editionId?: string;
+  lat?: number;
+  lon?: number;
   cityLabel: string;
   dateLabel: string;
   regionalDateLine: string;
@@ -29,6 +38,8 @@ interface Props {
   sunrise: string;
   sunset: string;
   abhijitWindow: string;
+  isAbhijitAuspicious?: boolean;
+  abhijitLabel?: string;
   rahuKaalWindow: string;
   festivalLabel?: string;
   shlokaSanskrit: string;
@@ -96,6 +107,12 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
   onClose,
   isOdishaState,
   isViewingToday = true,
+  dayInfo,
+  stateName,
+  stateEn,
+  editionId,
+  lat,
+  lon,
   cityLabel,
   dateLabel,
   regionalDateLine,
@@ -105,6 +122,8 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
   sunrise,
   sunset,
   abhijitWindow,
+  isAbhijitAuspicious = true,
+  abhijitLabel,
   rahuKaalWindow,
   festivalLabel,
   shlokaSanskrit,
@@ -119,9 +138,15 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
   const [dataUrl, setDataUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    setStatusMsg(null);
+  }, [open, theme, dateLabel, language]);
 
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
+    closeBtnRef.current?.focus?.();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -130,7 +155,7 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
   }, [open, onClose]);
 
   useEffect(() => {
-    if (!open || typeof document === 'undefined') return;
+    if (!open || dayInfo || typeof document === 'undefined') return;
     let cancelled = false;
 
     const renderPoster = async () => {
@@ -269,7 +294,9 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
       } else {
         ctx.fillStyle = '#fde047';
         drawFitted(
-          L('ଆଜିର ଶୁଭ ଓ ସତର୍କତା ସମୟ', 'आज का शुभ व सावधानी समय', "TODAY'S AUSPICIOUS & CAUTION TIMINGS"),
+          isViewingToday
+            ? L('ଆଜିର ଶୁଭ ଓ ସତର୍କତା ସମୟ', 'आज का शुभ व सावधानी समय', "TODAY'S AUSPICIOUS & CAUTION TIMINGS")
+            : L('ଶୁଭ ଓ ସତର୍କତା ସମୟ', 'शुभ व सावधानी समय', 'AUSPICIOUS & CAUTION TIMINGS'),
           W / 2,
           460,
           safeW - 40,
@@ -289,8 +316,11 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
       drawBox(120 + cellW, cellY2, cellW, 66, 'rgba(129,140,248,0.35)', 'rgba(15,23,42,0.72)');
 
       ctx.fillStyle = '#6ee7b7';
+      const resolvedShubhLabel =
+        abhijitLabel ||
+        (isAbhijitAuspicious ? L('ଅଭିଜିତ୍', 'अभिजित्', 'Abhijit') : L('ବିଜୟ ମୁହୂର୍ତ୍ତ', 'विजय मुहूर्त', 'Vijaya'));
       drawFitted(
-        `✨ ${L('ଅଭିଜିତ୍', 'अभिजित्', 'Abhijit')}: ${abhijitWindow}`,
+        `✨ ${resolvedShubhLabel}: ${abhijitWindow}`,
         96 + cellW / 2,
         cellY1 + 42,
         cellW - 24,
@@ -333,7 +363,11 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
       drawBox(72, 676, W - 144, 372, pal.cardStroke, 'rgba(8, 12, 26, 0.78)');
       ctx.fillStyle = '#fcd34d';
       drawFitted(
-        `📖 ${L('ଆଜିର ଭଗବଦ୍ ଗୀତା ଶ୍ଳୋକ', 'आज का भगवद् गीता श्लोक', "TODAY'S BHAGAVAD GITA SHLOKA")} • ${shlokaRef}`,
+        `📖 ${
+          isViewingToday
+            ? L('ଆଜିର ଭଗବଦ୍ ଗୀତା ଶ୍ଳୋକ', 'आज का भगवद् गीता श्लोक', "TODAY'S BHAGAVAD GITA SHLOKA")
+            : L('ଭଗବଦ୍ ଗୀତା ଶ୍ଳୋକ', 'भगवद् गीता श्लोक', 'BHAGAVAD GITA SHLOKA')
+        } • ${shlokaRef}`,
         W / 2,
         734,
         safeW - 30,
@@ -373,9 +407,7 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
 
       // Footer Branding + Offline QR Seal (Zero Odisha leak for non-Odisha states!)
       drawBox(72, 1080, W - 144, 200);
-      const brandTitle = isOdishaState
-        ? L('ଦିବ୍ୟଜ୍ୟୋତି କାଳିଆ ପାଞ୍ଜି', 'दिव्यज्योति कालिया पंचांग', 'DivyaJyoti Kalia Panjika')
-        : L('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति वैदिक पंचांग', 'DivyaJyoti Vedic Panchang');
+      const brandTitle = L('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति वैदिक पंचांग', 'DivyaJyoti Vedic Panchang');
       const coW = 700;
       ctx.textAlign = 'left';
       ctx.fillStyle = pal.accent;
@@ -383,9 +415,9 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
       ctx.fillStyle = '#e2e8f0';
       drawFitted(
         L(
-          'ଦୈନିକ ପଞ୍ଚାଙ୍ଗ • ଜନ୍ମ କୁଣ୍ଡଳୀ • AI ହସ୍ତରେଖା • ୧୦୮ ଜପ ମାଳା',
-          'दैनिक पंचांग • जन्म कुंडली • AI हस्तरेखा • १०८ जप माला',
-          'Daily Panchang • 29-Page Kundali • AI Palm Scan • 108 Mala'
+          'ଦୈନିକ ପଞ୍ଚାଙ୍ଗ • ଜନ୍ମ କୁଣ୍ଡଳୀ • 3D ହସ୍ତରେଖା • ୧୦୮ ଜପ ମାଳା',
+          'दैनिक पंचांग • जन्म कुंडली • 3D हस्तरेखा • १०८ जप माला',
+          'Daily Panchang • 29-Page Kundali • 3D Palm Scan • 108 Mala'
         ),
         106,
         1194,
@@ -436,6 +468,7 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
     };
   }, [
     open,
+    dayInfo,
     theme,
     language,
     isOdishaState,
@@ -449,6 +482,8 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
     sunrise,
     sunset,
     abhijitWindow,
+    isAbhijitAuspicious,
+    abhijitLabel,
     rahuKaalWindow,
     festivalLabel,
     shlokaSanskrit,
@@ -458,6 +493,79 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
   ]);
 
   if (!open || typeof document === 'undefined') return null;
+
+  if (dayInfo) {
+    return createPortal(
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={L(
+          'ଦୈନିକ ଶୁଭେଚ୍ଛା ଷ୍ଟାଟସ୍ ଷ୍ଟୁଡିଓ',
+          'दैनिक शुभकामना स्टेटस स्टूडियो',
+          'Daily Status Studio'
+        )}
+        data-testid="viral-panchang-card-modal"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4"
+      >
+        <div className="relative w-full max-w-5xl rounded-3xl border border-amber-400/45 bg-[#090e22] shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+          <div
+            data-testid="viral-studio-modal-header"
+            className="shrink-0 flex items-center justify-between gap-2 border-b border-amber-400/20 bg-[#090e22] px-4 py-3 sm:px-5 sm:py-3.5"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="h-5 w-5 text-amber-300 shrink-0" />
+              <h3 className="font-serif text-sm sm:text-lg font-black text-amber-100 truncate">
+                {L(
+                  'ଦୈନିକ ଶୁଭେଚ୍ଛା ଷ୍ଟାଟସ୍ ଷ୍ଟୁଡିଓ (୨୦ ଫଟୋ + ୨୦ ଭିଡିଓ ଫ୍ରେମ୍)',
+                  'दैनिक शुभकामना स्टेटस स्टूडियो (२० फोटो + २० वीडियो फ्रेम)',
+                  'Daily Status Studio (20 Photo + 20 Video Scenic Frames)'
+                )}
+              </h3>
+            </div>
+            <button
+              ref={closeBtnRef}
+              type="button"
+              data-testid="viral-studio-modal-close-btn"
+              onClick={onClose}
+              aria-label="Close"
+              className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/15 p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div
+            data-testid="viral-studio-modal-body"
+            className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3 sm:p-4"
+          >
+            <VedicTithiToolsSuite
+              selectedDayInfo={dayInfo}
+              cityLabel={cityLabel}
+              stateLabel={stateName || ''}
+              stateEn={stateEn || (isOdishaState ? 'Odisha' : 'All India')}
+              editionId={editionId || dayInfo.edition?.id || (isOdishaState ? 'srimandir' : 'drik_all_india')}
+              lat={lat ?? 20.5937}
+              lon={lon ?? 78.9629}
+              currentYear={dayInfo.gregorianYear}
+              controlledTool="status"
+              initialOccasion="panchang"
+              compactModalHost={true}
+              gitaOverride={
+                shlokaSanskrit
+                  ? { sanskrit: shlokaSanskrit, meaning: shlokaMeaning, reference: shlokaRef }
+                  : undefined
+              }
+              formattedDateLabel={dateLabel}
+            />
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  }
 
   const handleDownload = async () => {
     if (!dataUrl || busy) return;
@@ -513,29 +621,39 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
     <div
       role="dialog"
       aria-modal="true"
+      aria-label={L('ବୈଦିକ ପଞ୍ଚାଙ୍ଗ ପୋଷ୍ଟର ଷ୍ଟୁଡିଓ', 'वैदिक पंचांग पोस्टर स्टूडियो', 'Vedic Panchang Poster Studio')}
       data-testid="viral-panchang-card-modal"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4"
     >
-      <div className="relative w-full max-w-lg rounded-3xl border border-amber-400/45 bg-[#090e22] p-4 sm:p-5 shadow-2xl space-y-4 my-auto">
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-amber-300" />
-            <h3 className="font-serif text-base sm:text-lg font-black text-amber-100">
-              {L('ସୁପ୍ରଭାତ ପଞ୍ଚାଙ୍ଗ WhatsApp ପୋଷ୍ଟର', 'सुप्रभात पंचांग WhatsApp पोस्टर', 'Morning Panchang WhatsApp Poster')}
+      <div className="relative w-full max-w-lg rounded-3xl border border-amber-400/45 bg-[#090e22] shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div
+          data-testid="viral-studio-modal-header"
+          className="shrink-0 flex items-center justify-between gap-2 border-b border-white/10 bg-[#090e22] px-4 py-3 sm:px-5"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="h-5 w-5 text-amber-300 shrink-0" />
+            <h3 className="font-serif text-base sm:text-lg font-black text-amber-100 truncate">
+              {L('ବୈଦିକ ପଞ୍ଚାଙ୍ଗ ପୋଷ୍ଟର ଷ୍ଟୁଡିଓ', 'वैदिक पंचांग पोस्टर स्टूडियो', 'Vedic Panchang Poster Studio')}
             </h3>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
+            data-testid="viral-studio-modal-close-btn"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-xl border border-white/15 bg-white/5 p-1.5 text-slate-300 hover:text-white cursor-pointer"
+            className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/15 p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
+        <div
+          data-testid="viral-studio-modal-body"
+          className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-4"
+        >
 
         {/* 3 Theme Selector Buttons */}
         <div className="grid grid-cols-3 gap-2">
@@ -595,13 +713,14 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
 
           <button
             type="button"
-            disabled={!dataUrl}
+            disabled={!dataUrl || busy}
             onClick={handleDownload}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 px-4 py-2.5 text-xs font-black text-amber-200 cursor-pointer disabled:opacity-50"
           >
             <Download className="h-4 w-4" />
             <span>{L('HD ଫଟୋ ସେଭ୍ କରନ୍ତୁ', 'HD इमेज सेव करें', 'Save HD Poster')}</span>
           </button>
+        </div>
         </div>
       </div>
     </div>,

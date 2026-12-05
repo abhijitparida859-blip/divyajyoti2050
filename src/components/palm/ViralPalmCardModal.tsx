@@ -282,7 +282,7 @@ export const ViralPalmCardModal: React.FC<Props> = ({
       ctx.textAlign = 'left';
       ctx.fillStyle = pal.accent;
       drawFitted(
-        L('ଦିବ୍ୟଜ୍ୟୋତି AI ହସ୍ତରେଖା ଓ କୁଣ୍ଡଳୀ', 'दिव्यज्योति AI हस्तरेखा व कुण्डली', 'DivyaJyoti 3D Palmistry & Kundali'),
+        L('ଦିବ୍ୟଜ୍ୟୋତି 3D ହସ୍ତରେଖା ଓ କୁଣ୍ଡଳୀ', 'दिव्यज्योति 3D हस्तरेखा व कुण्डली', 'DivyaJyoti 3D Palmistry & Kundali'),
         106,
         1148,
         coW,

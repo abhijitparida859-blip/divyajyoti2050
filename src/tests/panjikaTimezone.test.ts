@@ -45,7 +45,7 @@ describe('Odisha civil time (IST) anchoring', () => {
     expect(panjika.sunrise).toBe('05:07 AM');
     expect(panjika.sunset).toBe('06:26 PM');
     // True astronomically bisected Amavasya end on 2026-06-15 (NASA/Meeus New Moon is 02:56 UTC = 08:26 AM IST)
-    expect(panjika.tithi.endTime).toBe('08:21 AM');
+    expect(panjika.tithi.endTime).toBe('08:24 AM');
     expect(panjika.vaara).toBe('Somavara'); // 15 June 2026 is a Monday
     expect(panjika.date).toBe('2026-06-15');
   });
@@ -91,7 +91,7 @@ describe('Tithi-bound festivals are observed on a single day (udaya-vyapini)', (
 
   it('emits the whole 2026 Durga Puja cycle once, on the canonical dates', () => {
     const festivals2026 = scanYear(2026);
-    expect(festivals2026['maha_sasthi']).toEqual(['2026-10-16']);
+    expect(festivals2026['maha_sasthi']).toEqual(['2026-10-17']);
     expect(festivals2026['maha_saptami']).toEqual(['2026-10-18']);
     expect(festivals2026['durga_ashtami']).toEqual(['2026-10-19']);
     expect(festivals2026['maha_navami']).toEqual(['2026-10-20']);

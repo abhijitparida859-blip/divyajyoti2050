@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { BirthChartData } from '../../types/jataka';
 import { PlaceLocation } from '../../core/jataka/odisha_geography_db';
@@ -8,6 +8,8 @@ import {
   DailyNotificationPrefs,
   downloadDailyReminderIcs,
   fireDailyHoroscopeAlert,
+  getCivilDateInTimezone,
+  getLocalDateStr,
   getNotificationPermissionState,
   loadDailyNotifPrefs,
   PrimaryDailyProfile,
@@ -96,6 +98,8 @@ export const DailyDestinyWidget: React.FC<Props> = ({
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [statusToast, setStatusToast] = useState('');
   const audioUploadRef = useRef<HTMLInputElement>(null);
+  const watchDialGradId = `watchDialBg_${useId().replace(/:/g, '_')}`;
+  const todayCivilKey = getLocalDateStr(getCivilDateInTimezone(chartData.timezone));
 
   const [rawH24, rawMin] = (prefs.timeHHMM || '07:00').split(':').map(n => Number(n));
   const safeH24 = Number.isFinite(rawH24) ? Math.max(0, Math.min(23, rawH24)) : 7;
@@ -124,13 +128,14 @@ export const DailyDestinyWidget: React.FC<Props> = ({
       chartData.latitude,
       chartData.longitude,
       chartData.timezone,
+      todayCivilKey,
     ]
   );
 
   const isCurrentSavedAsPrimary = Boolean(
     savedProfile &&
       savedProfile.dob === birthDateStr &&
-      savedProfile.tob === birthTimeStr &&
+      savedProfile.tob.slice(0, 5) === birthTimeStr.slice(0, 5) &&
       savedProfile.gender === gender &&
       Math.abs(savedProfile.lat - selectedLocation.latitude) < 0.01 &&
       Math.abs(savedProfile.lon - selectedLocation.longitude) < 0.01
@@ -404,12 +409,12 @@ export const DailyDestinyWidget: React.FC<Props> = ({
 
                   <svg viewBox="0 0 148 148" width="148" height="148" className="select-none drop-shadow-[0_6px_18px_rgba(245,158,11,0.18)]">
                     <defs>
-                      <radialGradient id="watchDialBg" cx="50%" cy="45%" r="55%">
+                      <radialGradient id={watchDialGradId} cx="50%" cy="45%" r="55%">
                         <stop offset="0%" stopColor="#172042" />
                         <stop offset="100%" stopColor="#050814" />
                       </radialGradient>
                     </defs>
-                    <circle cx="74" cy="74" r="70" fill="url(#watchDialBg)" stroke="#f59e0b" strokeWidth="2.4" />
+                    <circle cx="74" cy="74" r="70" fill={`url(#${watchDialGradId})`} stroke="#f59e0b" strokeWidth="2.4" />
                     <circle cx="74" cy="74" r="64" fill="none" stroke="#d97706" strokeWidth="0.7" strokeDasharray="2 2.5" strokeOpacity="0.65" />
 
                     {/* Live Hour & Minute Hands */}
@@ -531,24 +536,26 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                       ))}
                     </select>
 
-                    <div className="flex rounded-xl overflow-hidden border border-amber-400/45">
+                    <div className="flex shrink-0 rounded-xl overflow-hidden border border-amber-400/45">
                       <button
                         type="button"
                         onClick={() => setAlarmParts(alarmH12, safeMin, false)}
-                        className={`px-3 py-2 text-xs font-black cursor-pointer transition ${
+                        title={L('ପୂର୍ବାହ୍ନ (AM)', 'पूर्वाह्न (AM)', 'AM')}
+                        className={`px-3 py-2 text-xs font-black cursor-pointer transition whitespace-nowrap ${
                           !isAlarmPM ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-300'
                         }`}
                       >
-                        {L('ପୂର୍ବାହ୍ନ', 'पूर्वाह्न', 'AM')}
+                        AM
                       </button>
                       <button
                         type="button"
                         onClick={() => setAlarmParts(alarmH12, safeMin, true)}
-                        className={`px-3 py-2 text-xs font-black cursor-pointer transition ${
+                        title={L('ଅପରାହ୍ନ (PM)', 'अपराह्न (PM)', 'PM')}
+                        className={`px-3 py-2 text-xs font-black cursor-pointer transition whitespace-nowrap ${
                           isAlarmPM ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-300'
                         }`}
                       >
-                        {L('ଅପରାହ୍ନ', 'अपराह्न', 'PM')}
+                        PM
                       </button>
                     </div>
                   </div>
@@ -638,26 +645,29 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                 return (
                   <div
                     key={tone.id}
-                    onClick={() => updatePrefs({ ...prefs, ringtoneId: tone.id })}
-                    className={`rounded-xl border p-2.5 flex items-center justify-between gap-2 cursor-pointer transition ${
+                    className={`rounded-xl border p-2 flex items-center justify-between gap-2 transition ${
                       selected
                         ? 'border-amber-400 bg-amber-500/15 shadow-md'
                         : 'border-white/10 bg-slate-900/80 hover:border-amber-400/40'
                     }`}
                   >
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-extrabold text-white truncate">{tone.title[langKey]}</div>
-                      <div className="text-[9.5px] text-amber-300/90 font-semibold">{tone.mood[langKey]}</div>
-                    </div>
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
+                      onClick={() => updatePrefs({ ...prefs, ringtoneId: tone.id })}
+                      className="min-w-0 flex-1 text-left cursor-pointer py-0.5"
+                    >
+                      <div className="text-[11px] font-extrabold text-white truncate">{tone.title[langKey]}</div>
+                      <div className="text-[9.5px] text-amber-300/90 font-semibold">{tone.mood[langKey]}</div>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${playing ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଚଲାନ୍ତୁ', 'चलाएँ', 'Play')}: ${tone.title[langKey]}`}
+                      onClick={() => {
                         updatePrefs({ ...prefs, ringtoneId: tone.id });
                         void handlePreviewTone(tone.id);
                       }}
                       title={playing ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଚଲାନ୍ତୁ', 'चलाएँ', 'Play')}
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 cursor-pointer transition ${
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 cursor-pointer transition ${
                         playing
                           ? 'bg-rose-500 text-white'
                           : selected
@@ -665,7 +675,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                           : 'bg-white/10 text-slate-200 hover:bg-amber-400 hover:text-slate-950'
                       }`}
                     >
-                      {playing ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                      {playing ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                     </button>
                   </div>
                 );

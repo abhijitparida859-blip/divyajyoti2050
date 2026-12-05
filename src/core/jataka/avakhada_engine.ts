@@ -182,13 +182,30 @@ export function calculateAvakhadaChakra(moonDegree: number, moonSign: ZodiacSign
   }
 
   // Yoni
+  const YONI_ENEMY_I18N: Record<string, { en: string; hi: string; or: string }> = {
+    'Mahisha (Buffalo)':  { en: 'Mahisha (Buffalo)',  hi: 'महिष (भैंस)',   or: 'ମହିଷ (ମଇଁଷି)' },
+    'Simha (Lion)':       { en: 'Simha (Lion)',       hi: 'सिंह (शेर)',    or: 'ସିଂହ' },
+    'Vanara (Monkey)':    { en: 'Vanara (Monkey)',    hi: 'वानर (बंदर)',   or: 'ବାନର (ମାଙ୍କଡ଼)' },
+    'Nakula (Mongoose)':  { en: 'Nakula (Mongoose)',  hi: 'नकुल (नेवला)',  or: 'ନକୁଳ (ନେଉଳ)' },
+    'Mriga (Deer)':       { en: 'Mriga (Deer)',       hi: 'मृग (हिरण)',    or: 'ମୃଗ (ହରିଣ)' },
+    'Mushaka (Rat)':      { en: 'Mushaka (Rat)',      hi: 'मूषक (चूहा)',   or: 'ମୂଷିକ (ମୂଷା)' },
+    'Vyaghra (Tiger)':    { en: 'Vyaghra (Tiger)',    hi: 'व्याघ्र (बाघ)',  or: 'ବ୍ୟାଘ୍ର (ବାଘ)' },
+    'Ashwa (Horse)':      { en: 'Ashwa (Horse)',      hi: 'अश्व (घोड़ा)',   or: 'ଅଶ୍ୱ (ଘୋଡ଼ା)' },
+    'Gau (Cow)':          { en: 'Gau (Cow)',          hi: 'गौ (गाय)',     or: 'ଗୋ (ଗାଈ)' },
+    'Sarpa (Serpent)':    { en: 'Sarpa (Serpent)',    hi: 'सर्प (सांप)',   or: 'ସର୍ପ (ସାପ)' },
+    'Shwana (Dog)':       { en: 'Shwana (Dog)',       hi: 'श्वान (कुत्ता)',  or: 'ଶ୍ୱାନ (କୁକୁର)' },
+    'Mesha (Sheep)':      { en: 'Mesha (Sheep)',      hi: 'मेष (भेड़)',    or: 'ମେଷ (ମେଣ୍ଢା)' },
+    'Marjara (Cat)':      { en: 'Marjara (Cat)',      hi: 'मार्जार (बिल्ली)', or: 'ମାର୍ଜାର (ବିରାଡ଼ି)' },
+    'Gaja (Elephant)':    { en: 'Gaja (Elephant)',    hi: 'गज (हाथी)',    or: 'ଗଜ (ହାତୀ)' },
+  };
   const yoniObj = NAKSHATRA_YONIS[nakIndex];
   const yoni = {
     en: yoniObj.nameEn,
     hi: yoniObj.nameHi,
     or: yoniObj.nameOr,
     animal: yoniObj.animal,
-    enemyYoni: yoniObj.enemy
+    enemyYoni: yoniObj.enemy,
+    enemyYoniLocalized: YONI_ENEMY_I18N[yoniObj.enemy] || { en: yoniObj.enemy, hi: yoniObj.enemy, or: yoniObj.enemy },
   };
 
   // Gana
@@ -234,6 +251,7 @@ export function calculateAvakhadaChakra(moonDegree: number, moonSign: ZodiacSign
     hi: 'आदि नाड़ी (वात प्रकृति)',
     or: 'ଆଦି ନାଡ଼ି (ବାତ ପ୍ରକୃତି)',
     dosha: 'Vata',
+    doshaLocalized: { en: 'Vata', hi: 'वात', or: 'ବାତ' },
     ayurvedicGuidance: {
       en: 'Vata constitution. Prone to dry skin, anxiety, or joint issues. Warm, cooked foods, sesame oil massage, and grounding routines are beneficial.',
       hi: 'वात प्रकृति। गर्म, सुपाच्य भोजन, तिल के तेल से मालिश और नियमित दिनचर्या स्वास्थ्य के लिए अति उत्तम है।',
@@ -246,6 +264,7 @@ export function calculateAvakhadaChakra(moonDegree: number, moonSign: ZodiacSign
       hi: 'मध्य नाड़ी (पित्त प्रकृति)',
       or: 'ମଧ୍ୟ ନାଡ଼ି (ପିତ୍ତ ପ୍ରକୃତି)',
       dosha: 'Pitta',
+      doshaLocalized: { en: 'Pitta', hi: 'पित्त', or: 'ପିତ୍ତ' },
       ayurvedicGuidance: {
         en: 'Pitta constitution. High metabolism, prone to acidity or heat. Cooling herbs, ghee, hydration, and avoiding excessive spicy foods recommended.',
         hi: 'पित्त प्रकृति। तीक्ष्ण जठराग्नि। शीतल पेय, घी, नारियल पानी और अत्यधिक मिर्च-मसालों से परहेज लाभप्रद है।',
@@ -258,6 +277,7 @@ export function calculateAvakhadaChakra(moonDegree: number, moonSign: ZodiacSign
       hi: 'अंत्य नाड़ी (कफ प्रकृति)',
       or: 'ଅନ୍ତ୍ୟ ନାଡ଼ି (କଫ ପ୍ରକୃତି)',
       dosha: 'Kapha',
+      doshaLocalized: { en: 'Kapha', hi: 'कफ', or: 'କଫ' },
       ayurvedicGuidance: {
         en: 'Kapha constitution. Prone to congestion or sluggish digestion. Light, warm, spiced foods and vigorous daily exercise maintain vitality.',
         hi: 'कफ प्रकृति। हल्का, उष्ण और पाचक भोजन, अदरक-तुलसी का सेवन और नियमित योगाभ्यास अत्यंत लाभदायक है।',

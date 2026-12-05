@@ -1,4 +1,4 @@
-// DivyaJyoti Vedic Panchang & Kundali (1900–2150) Service Worker — Network First
+// DivyaJyoti Vedic Panchang (1900–2150) Service Worker — Network First
 const CACHE_NAME = 'divyajyoti-vedic-v2150-v1';
 
 self.addEventListener('install', (e) => {

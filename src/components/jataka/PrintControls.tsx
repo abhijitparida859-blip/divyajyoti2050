@@ -5,6 +5,7 @@ import { BirthChartData } from '../../types/jataka';
 import { KundaliPdfTheme, PrintOrientation } from './KundaliPrintView';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { buildProfileKey, entitlementService } from '../../core/commerce/entitlementService';
+import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import {
@@ -51,6 +52,7 @@ interface Props {
   onPdfThemeChange?: (t: KundaliPdfTheme) => void;
   onOpenViralCard?: () => void;
   onPrint: () => void;
+  isPreviewModal?: boolean;
   shareProfile?: ShareProfileMeta;
   ensureOffscreenSheet?: () => Promise<HTMLElement | null>;
   releaseOffscreenSheet?: () => void;
@@ -79,7 +81,7 @@ const PDF_THEME_OPTIONS: {
   {
     id: 'ivory_maroon',
     dot: 'bg-[#fef3c7] border-[#7f1d1d]',
-    label: { or: 'ଶାହୀ ଆଇଭରୀ', hi: 'शाही आइवरी', en: 'Ivory Maroon' },
+    label: { or: 'ଆଇଭରୀ ମେରୁନ୍', hi: 'शाही आइवरी', en: 'Ivory Maroon' },
   },
 ];
 
@@ -101,12 +103,13 @@ export const PrintControls: React.FC<Props> = ({
   onPdfThemeChange,
   onOpenViralCard,
   onPrint,
+  isPreviewModal = false,
   shareProfile,
   ensureOffscreenSheet,
   releaseOffscreenSheet,
 }) => {
   const { language, tRashi, tNakshatra, formatNumber } = useI18n();
-  useCommerce();
+  const commerce = useCommerce();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
@@ -125,6 +128,18 @@ export const PrintControls: React.FC<Props> = ({
   );
   const exportAccess = entitlementService.canExportKundaliPdf(mode, profileKey, year);
   const panditQuota = entitlementService.getKundaliPanditQuota();
+  const activeBrandingProfile = panditQuota.hasUnlimited ? commerce.acharyaBranding : panditQuota.profile;
+  const updateBrandingProfile = (patch: Partial<typeof activeBrandingProfile>) => {
+    if (panditQuota.hasUnlimited) {
+      entitlementService.updateAcharyaBranding({ enabled: true, ...patch });
+    } else {
+      entitlementService.updateKundaliPanditProfile({ enabled: true, ...patch });
+    }
+  };
+  const priceLabel = (sku: 'kundali_short_pdf_29' | 'pdf_full_life' | 'pdf_year_365' | 'kundali_pandit_print_5') => {
+    const plan = getPlanBySku(sku);
+    return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
+  };
 
   const localizedNative = getLocalizedNativeName(chartData.nativeName, language) || chartData.nativeName;
 
@@ -351,18 +366,25 @@ export const PrintControls: React.FC<Props> = ({
     }
   };
 
-  const runPdfDownloadNow = async () => {
+  const commitCreditAfterSuccess = (via: 'pro' | 'pandit_pack' | 'credit' | 'sachet' | 'rewarded' | 'locked') => {
+    if (via === 'pandit_pack') {
+      entitlementService.consumeKundaliPanditPrint();
+    } else if (via === 'credit') {
+      entitlementService.consumeReferralPdfCredit(profileKey);
+    }
+  };
+
+  const runPdfDownloadNow = async (viaOverride?: 'pro' | 'pandit_pack' | 'credit' | 'sachet' | 'rewarded' | 'locked') => {
     if (pdfBusy !== 'none') return;
     setPdfBusy('download');
     setShareNotice('');
     try {
+      const freshVia = viaOverride ?? entitlementService.canExportKundaliPdf(mode, profileKey, year).via;
       const blob = await generatePdfBlob();
       if (!blob) return;
       const fileName = pdfFileName();
       const saveResult = await savePdfBlob(blob, fileName);
-      if (exportAccess.via === 'pandit_pack') {
-        entitlementService.consumeKundaliPanditPrint();
-      }
+      commitCreditAfterSuccess(freshVia);
       setShareNotice(
         saveResult === 'native_android'
           ? L(
@@ -380,17 +402,18 @@ export const PrintControls: React.FC<Props> = ({
     }
   };
 
-  const runPdfShareVia = async (channel: 'share' | 'whatsapp' | 'telegram' | 'gmail') => {
+  const runPdfShareVia = async (
+    channel: 'share' | 'whatsapp' | 'telegram' | 'gmail',
+    viaOverride?: 'pro' | 'pandit_pack' | 'credit' | 'sachet' | 'rewarded' | 'locked'
+  ) => {
     if (pdfBusy !== 'none') return;
     setPdfBusy('share');
     setShareNotice('');
     try {
+      const freshVia = viaOverride ?? entitlementService.canExportKundaliPdf(mode, profileKey, year).via;
       const blob = await generatePdfBlob();
       if (!blob) return;
       const fileName = pdfFileName();
-      if (exportAccess.via === 'pandit_pack') {
-        entitlementService.consumeKundaliPanditPrint();
-      }
 
       const pdfAttachNote = L(
         `📄 ${summary}\n(ସମ୍ପୂର୍ଣ୍ଣ A4 ଜାତକ PDF ଫାଇଲ୍ "${fileName}" ସଂଲଗ୍ନ ଅଛି)`,
@@ -406,12 +429,18 @@ export const PrintControls: React.FC<Props> = ({
 
       if (hasNativeBridge || channel === 'share' || isTouchMobile) {
         const res = await sharePdfBlob({ blob, fileName, title, caption: pdfAttachNote });
+        if (res === 'cancelled') {
+          setShareNotice(L('PDF ସେୟାର ବାତିଲ୍ କରାଗଲା — କୌଣସି କ୍ରେଡିଟ୍ କଟିନାହିଁ।', 'PDF शेयर रद्द — कोई क्रेडिट नहीं कटा।', 'Share cancelled — no PDF credit deducted.'));
+          return;
+        }
+        commitCreditAfterSuccess(freshVia);
         if (res === 'native_android' || res === 'web_share') {
           setShareNotice(L('✓ A4 PDF ସେୟାର ସିଟ୍ ଖୋଲାଗଲା!', '✓ A4 PDF शेयर शीट खुल गई!', '✓ A4 PDF ready in share sheet!'));
           return;
         }
       } else {
         await savePdfBlob(blob, fileName);
+        commitCreditAfterSuccess(freshVia);
       }
 
       if (channel === 'whatsapp') {
@@ -457,17 +486,18 @@ export const PrintControls: React.FC<Props> = ({
   const guardExportAction = (action: ShareChannel) => {
     const access = entitlementService.canExportKundaliPdf(mode, profileKey, year);
     if (access.allowed) {
-      if (access.via === 'credit') {
-        entitlementService.consumeReferralPdfCredit(profileKey);
-      }
-      if (action === 'download') void runPdfDownloadNow();
-      else void runPdfShareVia(action);
+      if (action === 'download') void runPdfDownloadNow(access.via);
+      else void runPdfShareVia(action, access.via);
       return;
     }
     if (mode === 'short') {
       setPendingShortAction(action);
       return;
     }
+    const fullPrice = priceLabel('pdf_full_life');
+    const yearPrice = priceLabel('pdf_year_365');
+    const proPlan = getPlanBySku('pro_annual');
+    const proPrice = proPlan ? formatNumber(formatPlanPrice(proPlan, commerce.currency)) : '';
     entitlementService.openModal({
       tab: 'plans',
       focusSku: mode === 'full' ? 'pdf_full_life' : 'pdf_year_365',
@@ -475,19 +505,24 @@ export const PrintControls: React.FC<Props> = ({
       reason:
         mode === 'full'
           ? L(
-              'ସମ୍ପୂର୍ଣ୍ଣ ୧୮-ଅଧ୍ୟାୟ ଜୀବନ ଗ୍ରନ୍ଥ PDF ପାଇଁ ₹୯୯ ସିଙ୍ଗଲ୍ ଅନଲକ୍ କିମ୍ବା ₹୪୯୯/ବର୍ଷ PRO ନିଅନ୍ତୁ।',
-              'संपूर्ण १८-अध्याय जीवन ग्रंथ PDF हेतु ₹९९ सिंगल अनलॉक या ₹४९९/वर्ष PRO लें।',
-              'Unlock this Complete 18-Chapter Full Life Grantha PDF for ₹99 one-time or get unlimited PDFs with PRO (₹499/yr).'
+              `ସମ୍ପୂର୍ଣ୍ଣ ୧୮-ଅଧ୍ୟାୟ ଜୀବନ ଗ୍ରନ୍ଥ PDF ପାଇଁ ${fullPrice} ସିଙ୍ଗଲ୍ ଅନଲକ୍ କିମ୍ବା ${proPrice}/ବର୍ଷ PRO ନିଅନ୍ତୁ।`,
+              `संपूर्ण १८-अध्याय जीवन ग्रंथ PDF हेतु ${fullPrice} सिंगल अनलॉक या ${proPrice}/वर्ष PRO लें।`,
+              `Unlock this Complete 18-Chapter Full Life Grantha PDF for ${fullPrice} one-time or unlimited with PRO (${proPrice}/yr).`
             )
           : L(
-              `ସନ୍ ${formatNumber(year)} ର ୩୬୫-ଦିନ PDF ପାଇଁ ₹୪୯ ସିଙ୍ଗଲ୍ ଅନଲକ୍ କିମ୍ବା PRO ନିଅନ୍ତୁ।`,
-              `सन् ${formatNumber(year)} की ३६५-दिन PDF हेतु ₹४९ सिंगल अनलॉक या PRO लें।`,
-              `Unlock the ${year} 365-Day Varshaphala PDF for ₹49 one-time or unlimited with PRO.`
+              `ସନ୍ ${formatNumber(year)} ର ୩୬୫-ଦିନ PDF ପାଇଁ ${yearPrice} ସିଙ୍ଗଲ୍ ଅନଲକ୍ କିମ୍ବା PRO ନିଅନ୍ତୁ।`,
+              `सन् ${formatNumber(year)} की ३६५-दिन PDF हेतु ${yearPrice} सिंगल अनलॉक या PRO लें।`,
+              `Unlock the ${year} 365-Day Varshaphala PDF for ${yearPrice} one-time or unlimited with PRO.`
             ),
     });
   };
 
   const handleNativeOrBrowserPrint = () => {
+    if (!isPreviewModal) {
+      // Inside inline Print tab, open the clean Print Preview modal first (prevents printing dark app chrome via AndroidPrintBridge)
+      onPrint();
+      return;
+    }
     triggerNativeOrBrowserPrint(pdfFileName().replace(/\.pdf$/i, ''), onPrint);
   };
 
@@ -514,11 +549,12 @@ export const PrintControls: React.FC<Props> = ({
       const res = await entitlementService.purchasePlan('kundali_pandit_print_5');
       if (res.success) {
         setPanditPanelOpen(true);
+        const packPrice = priceLabel('kundali_pandit_print_5');
         setShareNotice(
           L(
-            '✓ ₹୯୯ ପଣ୍ଡିତ ୫-କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ ପ୍ୟାକ୍ ସକ୍ରିୟ ହେଲା! ନିଜ କେନ୍ଦ୍ରର ନାମ ଓ ଫୋନ୍ ଲେଖନ୍ତୁ।',
-            '✓ ₹९९ पंडित ५-कुण्डली प्रिंट पैक सक्रिय हुआ! अपने केंद्र का नाम व फ़ोन भरें।',
-            '✓ ₹99 Pandit 5-Client Print Pack unlocked! Enter your Studio Name & Phone below.'
+            `✓ ${packPrice} ପଣ୍ଡିତ ୫-କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ ପ୍ୟାକ୍ ସକ୍ରିୟ ହେଲା! ନିଜ କେନ୍ଦ୍ରର ନାମ ଓ ଫୋନ୍ ଲେଖନ୍ତୁ।`,
+            `✓ ${packPrice} पंडित ५-कुण्डली प्रिंट पैक सक्रिय हुआ! अपने केंद्र का नाम व फ़ोन भरें।`,
+            `✓ ${packPrice} Pandit 5-Client Print Pack unlocked! Enter your Studio Name & Phone below.`
           )
         );
       }
@@ -556,14 +592,14 @@ export const PrintControls: React.FC<Props> = ({
   ];
 
   const pill = (active: boolean) =>
-    `flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-black transition-colors cursor-pointer ${
+    `flex items-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[38px] text-[11px] sm:text-xs font-black transition-colors cursor-pointer ${
       active
         ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950'
         : 'bg-[#090f20] text-slate-100 hover:bg-slate-800'
     }`;
 
   const shareBtn =
-    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-cosmic-gold/50 hover:bg-white/10 text-slate-200 text-[11px] font-bold transition-all cursor-pointer';
+    'flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg bg-white/5 border border-white/10 hover:border-cosmic-gold/50 hover:bg-white/10 text-slate-200 text-[11px] font-bold transition-all cursor-pointer';
 
   return (
     <div className="space-y-2.5">
@@ -636,10 +672,10 @@ export const PrintControls: React.FC<Props> = ({
             {!exportAccess.allowed && (
               <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-extrabold">
                 {mode === 'short'
-                  ? L('ମାଗଣା Ad / ₹୨୯', 'मुफ्त Ad / ₹२९', 'Free Ad / ₹29')
+                  ? L(`ମାଗଣା Ad / ${priceLabel('kundali_short_pdf_29')}`, `मुफ्त Ad / ${priceLabel('kundali_short_pdf_29')}`, `Free Ad / ${priceLabel('kundali_short_pdf_29')}`)
                   : mode === 'full'
-                  ? L('₹୯୯', '₹९९', '₹99')
-                  : L('₹୪୯', '₹४९', '₹49')}
+                  ? priceLabel('pdf_full_life')
+                  : priceLabel('pdf_year_365')}
               </span>
             )}
           </button>
@@ -700,9 +736,9 @@ export const PrintControls: React.FC<Props> = ({
               disabled={packCheckoutBusy}
               onClick={() => void handleBuyShort29()}
               data-testid="buy-short-pdf-29-btn"
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 text-[10.5px] font-extrabold cursor-pointer"
+              className="flex items-center gap-1 px-3 py-1.5 min-h-[38px] rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 text-[10.5px] font-extrabold cursor-pointer"
             >
-              <span>{L('₹୨୯ ବିନା Ad ୫P PDF', '₹२९ बिना Ad ५P PDF', '₹29 Ad-Free 5P PDF')}</span>
+              <span>{L(`${priceLabel('kundali_short_pdf_29')} ବିନା Ad ୫P PDF`, `${priceLabel('kundali_short_pdf_29')} बिना Ad ५P PDF`, `${priceLabel('kundali_short_pdf_29')} Ad-Free 5P PDF`)}</span>
             </button>
           )}
 
@@ -710,7 +746,7 @@ export const PrintControls: React.FC<Props> = ({
             type="button"
             data-testid="pandit-kundali-pack-btn"
             onClick={() => setPanditPanelOpen((v) => !v)}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 text-purple-200 text-[10.5px] font-extrabold cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 text-purple-200 text-[10.5px] font-extrabold cursor-pointer"
           >
             <Store className="w-3 h-3 text-purple-300" />
             <span>
@@ -722,7 +758,7 @@ export const PrintControls: React.FC<Props> = ({
                     `पंडित ब्रांडिंग (${formatNumber(panditQuota.remaining)}/${formatNumber(panditQuota.total)} शेष)`,
                     `Pandit Pack (${panditQuota.remaining}/${panditQuota.total} left)`
                   )
-                : L('ପଣ୍ଡିତ / ଦୋକାନ ୫-ପ୍ରିଣ୍ଟ ₹୯୯', 'पंडित / दुकान ५-प्रिंट ₹९९', 'Pandit/Shop 5-Prints ₹99')}
+                : L(`ପଣ୍ଡିତ / ଦୋକାନ ୫-ପ୍ରିଣ୍ଟ ${priceLabel('kundali_pandit_print_5')}`, `पंडित / दुकान ५-प्रिंट ${priceLabel('kundali_pandit_print_5')}`, `Pandit/Shop 5-Prints ${priceLabel('kundali_pandit_print_5')}`)}
             </span>
           </button>
         </div>
@@ -759,7 +795,7 @@ export const PrintControls: React.FC<Props> = ({
                 data-testid="activate-pandit-pack-99-btn"
                 className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-black text-xs cursor-pointer shadow-md"
               >
-                {L('₹୯୯ ରେ ୫ ଗ୍ରାହକ ପ୍ରିଣ୍ଟ କିଣନ୍ତୁ', '₹९९ में ५ ग्राहक प्रिंट लें', 'Unlock 5 Client Prints — ₹99')}
+                {L(`${priceLabel('kundali_pandit_print_5')} ରେ ୫ ଗ୍ରାହକ ପ୍ରିଣ୍ଟ କିଣନ୍ତୁ`, `${priceLabel('kundali_pandit_print_5')} में ५ ग्राहक प्रिंट लें`, `Unlock 5 Client Prints — ${priceLabel('kundali_pandit_print_5')}`)}
               </button>
             )}
           </div>
@@ -767,37 +803,22 @@ export const PrintControls: React.FC<Props> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input
               type="text"
-              value={panditQuota.profile.studioName}
-              onChange={(e) =>
-                entitlementService.updateKundaliPanditProfile({
-                  enabled: true,
-                  studioName: e.target.value,
-                })
-              }
+              value={activeBrandingProfile.studioName}
+              onChange={(e) => updateBrandingProfile({ studioName: e.target.value })}
               placeholder={L('ଜ୍ୟୋତିଷ କେନ୍ଦ୍ର / ଦୋକାନ ନାମ', 'ज्योतिष केंद्र / दुकान का नाम', 'Astro Center / Shop Name')}
               className="bg-cosmic-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400"
             />
             <input
               type="text"
-              value={panditQuota.profile.astrologerName}
-              onChange={(e) =>
-                entitlementService.updateKundaliPanditProfile({
-                  enabled: true,
-                  astrologerName: e.target.value,
-                })
-              }
+              value={activeBrandingProfile.astrologerName}
+              onChange={(e) => updateBrandingProfile({ astrologerName: e.target.value })}
               placeholder={L('ପଣ୍ଡିତ / ଆଚାର୍ଯ୍ୟଙ୍କ ନାମ', 'पंडित / आचार्य का नाम', 'Pandit / Astrologer Name')}
               className="bg-cosmic-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400"
             />
             <input
               type="text"
-              value={panditQuota.profile.phone}
-              onChange={(e) =>
-                entitlementService.updateKundaliPanditProfile({
-                  enabled: true,
-                  phone: e.target.value,
-                })
-              }
+              value={activeBrandingProfile.phone}
+              onChange={(e) => updateBrandingProfile({ phone: e.target.value })}
               placeholder={L('ମୋବାଇଲ୍ / WhatsApp ନମ୍ବର', 'मोबाइल / WhatsApp नंबर', 'Mobile / WhatsApp Number')}
               className="bg-cosmic-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400"
             />
@@ -805,25 +826,15 @@ export const PrintControls: React.FC<Props> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input
               type="text"
-              value={panditQuota.profile.address}
-              onChange={(e) =>
-                entitlementService.updateKundaliPanditProfile({
-                  enabled: true,
-                  address: e.target.value,
-                })
-              }
+              value={activeBrandingProfile.address}
+              onChange={(e) => updateBrandingProfile({ address: e.target.value })}
               placeholder={L('ଠିକଣା / ସହର', 'पता / शहर', 'Shop Address / City')}
               className="bg-cosmic-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400"
             />
             <input
               type="text"
-              value={panditQuota.profile.qrLink || ''}
-              onChange={(e) =>
-                entitlementService.updateKundaliPanditProfile({
-                  enabled: true,
-                  qrLink: e.target.value,
-                })
-              }
+              value={activeBrandingProfile.qrLink || ''}
+              onChange={(e) => updateBrandingProfile({ qrLink: e.target.value })}
               placeholder={L('UPI ID କିମ୍ବା ୱେବସାଇଟ୍ (ଐଚ୍ଛିକ)', 'UPI ID या वेबसाइट (वैकल्पिक)', 'Optional UPI ID or Website for QR')}
               className="bg-cosmic-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400"
             />

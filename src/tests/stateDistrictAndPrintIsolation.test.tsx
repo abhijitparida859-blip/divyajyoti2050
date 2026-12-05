@@ -15,6 +15,8 @@ import {
   inferStateFromLocation,
   buildDistrictLocationId,
   getDefaultStateForPanchangEdition,
+  stripStateSuffix,
+  formatCityWithState,
 } from '../core/panjika/odia_calendar_engine';
 import {
   getAllIndiaStatesSync,
@@ -25,7 +27,17 @@ import {
 import {
   getRepresentativeLocationForState,
   healSavedUserLocation,
+  saveUserLocation,
 } from '../core/geo/mobileLocationService';
+import {
+  getPopularQuickPlacesForState,
+  isOfficialIndianStateSeeded,
+} from '../core/geo/statePopularQuickPlaces';
+import {
+  OFFICIAL_INDIA_DISTRICTS_BY_STATE,
+  findMatchingOfficialDistrictForLocation,
+} from '../core/geo/indiaOfficialDistricts';
+import { SmartVedicTodo } from '../components/todo/SmartVedicTodo';
 import { ODISHA_COMPREHENSIVE_LOCATIONS } from '../core/jataka/odisha_geography_db';
 
 const ODISHA_EXCLUSIVE_MARKERS = [
@@ -125,6 +137,29 @@ describe('State, District & Print Parba-Parbani Complete Isolation Suite', () =>
     expect(modalHtml).toContain('Uttar Pradesh');
     expect(modalHtml).toContain('Odisha');
     expect(modalHtml).toContain('modal-apply-state-btn');
+
+    const pinOnlyHtml = renderToStaticMarkup(
+      <AllIndiaLocationPickerModal
+        open={true}
+        mode="pin"
+        currentLocation={getRepresentativeLocationForState('Odisha')}
+        language="en"
+        onSelectLocation={() => {}}
+        onClose={() => {}}
+      />
+    );
+    expect(pinOnlyHtml).toContain('pin-modal-input');
+    expect(pinOnlyHtml).toContain('pin-modal-submit-btn');
+    expect(pinOnlyHtml).not.toContain('modal-states-list');
+    expect(pinOnlyHtml).not.toContain('modal-apply-state-btn');
+
+    // Verify PIN-suffixed locations never duplicate the State name
+    expect(stripStateSuffix('Raghunathpur (Jagatsinghpur), Odisha • PIN 754132', 'Odisha')).toBe(
+      'Raghunathpur (Jagatsinghpur) • PIN 754132'
+    );
+    expect(formatCityWithState('Raghunathpur (Jagatsinghpur), Odisha • PIN 754132', 'Odisha')).toBe(
+      'Raghunathpur (Jagatsinghpur) • PIN 754132, Odisha'
+    );
   });
 
   it('resolves canonical State accurately across mixed-case district IDs, aliases, India fallback, and coordinates without defaulting to Odisha', () => {
@@ -286,7 +321,7 @@ describe('State, District & Print Parba-Parbani Complete Isolation Suite', () =>
   it('renders dedicated 36-State and District dropdowns + visible State names in OdiaCalendarView and LocationSearchBox', () => {
     // Save Patna, Bihar into storage and render OdiaCalendarView
     const patna = getRepresentativeLocationForState('Bihar');
-    globalThis.localStorage.setItem('divyajyoti_saved_location_v1', JSON.stringify(patna));
+    saveUserLocation(patna);
 
     const calendarHtml = renderToStaticMarkup(
       <I18nProvider>
@@ -317,6 +352,176 @@ describe('State, District & Print Parba-Parbani Complete Isolation Suite', () =>
     expect(locBoxHtml).toContain('locbox-state-select');
     expect(locBoxHtml).toContain('locbox-district-select');
     expect(locBoxHtml).toContain('locbox-selected-summary');
+    expect(locBoxHtml).toContain('locbox-quick-places-strip');
     expect(locBoxHtml).toContain('Maharashtra');
+  });
+
+  it('scopes Quick places strictly to the selected State or UT across all 36 Indian States/UTs with zero cross-state leakage', () => {
+    const allStates = getAllIndiaStatesSync();
+    expect(allStates.length).toBe(OFFICIAL_TOTAL_STATES_COUNT);
+
+    for (const st of allStates) {
+      expect(isOfficialIndianStateSeeded(st.en)).toBe(true);
+      const places = getPopularQuickPlacesForState(st.en);
+      expect(places.length).toBeGreaterThanOrEqual(5);
+      expect(places.length).toBeLessThanOrEqual(8);
+
+      const seenIds = new Set<string>();
+      for (const p of places) {
+        expect(p.state.en).toBe(st.en);
+        expect(p.latitude).toBeGreaterThan(6);
+        expect(p.latitude).toBeLessThan(38);
+        expect(p.longitude).toBeGreaterThan(68);
+        expect(p.longitude).toBeLessThan(98);
+        expect(seenIds.has(p.id)).toBe(false);
+        seenIds.add(p.id);
+        expect(p.name.en.trim().length).toBeGreaterThan(1);
+        expect(p.name.hi.trim().length).toBeGreaterThan(1);
+        expect(p.name.or.trim().length).toBeGreaterThan(1);
+        // Never allow standalone Odia 'ଶାହୀ' or cross-script contamination
+        expect(p.name.or).not.toContain('ଶାହୀ');
+        expect(/[\u0B00-\u0B7F]/.test(p.name.hi)).toBe(false);
+        expect(/[\u0900-\u097F]/.test(p.name.or)).toBe(false);
+      }
+    }
+
+    // Verify rendered LocationSearchBox Quick bar for Lakshadweep contains ONLY Lakshadweep hubs
+    const lkRep = getRepresentativeLocationForState('Lakshadweep');
+    const lkPlace = {
+      ...ODISHA_COMPREHENSIVE_LOCATIONS[0],
+      id: lkRep.id,
+      name: { en: lkRep.nameEn, hi: lkRep.nameHi, or: lkRep.nameOr },
+      state: { en: 'Lakshadweep', hi: 'लक्षद्वीप', or: 'ଲାକ୍ଷାଦ୍ୱୀପ' },
+      latitude: lkRep.lat,
+      longitude: lkRep.lon,
+      timezone: 5.5,
+    };
+    const lkHtml = renderToStaticMarkup(
+      <I18nProvider>
+        <LocationSearchBox selectedLocation={lkPlace} onSelectLocation={() => {}} />
+      </I18nProvider>
+    );
+    expect(lkHtml).toContain('locbox-quick-places-strip');
+    expect(lkHtml).toContain('Kavaratti');
+    expect(lkHtml).toContain('Agatti');
+    expect(lkHtml).toContain('Minicoy');
+    expect(lkHtml).toContain('Andrott');
+    // Must never leak quick chips from Delhi / Maharashtra / Odisha / WB / TN / UP
+    const lkStripOnly = lkHtml.split('data-testid="locbox-quick-places-strip"')[1]?.split('data-testid="locbox-selected-summary"')[0] || '';
+    for (const foreignCity of ['New Delhi', 'Mumbai', 'Kolkata', 'Puri', 'Bhubaneswar', 'Cuttack', 'Varanasi', 'Patna', 'Jaipur', 'Chennai']) {
+      expect(lkStripOnly).not.toContain(foreignCity);
+    }
+
+    // Verify Odisha Quick bar has strictly Odisha hubs and no New Delhi / Mumbai / Patna
+    const odishaHtml = renderToStaticMarkup(
+      <I18nProvider>
+        <LocationSearchBox selectedLocation={ODISHA_COMPREHENSIVE_LOCATIONS[0]} onSelectLocation={() => {}} />
+      </I18nProvider>
+    );
+    const odStripOnly = odishaHtml.split('data-testid="locbox-quick-places-strip"')[1]?.split('data-testid="locbox-selected-summary"')[0] || '';
+    expect(odStripOnly).toContain('Puri');
+    expect(odStripOnly).toContain('Bhubaneswar');
+    expect(odStripOnly).toContain('Cuttack');
+    expect(odStripOnly).toContain('Sambalpur');
+    expect(odStripOnly).not.toContain('New Delhi');
+    expect(odStripOnly).not.toContain('Mumbai');
+    expect(odStripOnly).not.toContain('Patna');
+  });
+
+  it('strictly restricts District dropdowns across Calendar, Print Studio, LocationSearchBox & Todo to ONLY official districts of the chosen State (zero extra towns or other states)', () => {
+    expect(findMatchingOfficialDistrictForLocation('Odisha', ODISHA_CITIES[0])?.en).toBe('Puri');
+    expect(findMatchingOfficialDistrictForLocation('Odisha', { id: 'bhubaneswar', nameEn: 'Bhubaneswar' })?.en).toBe('Khordha');
+    expect(findMatchingOfficialDistrictForLocation('Odisha', { id: 'rourkela', nameEn: 'Rourkela' })?.en).toBe('Sundargarh');
+    expect(findMatchingOfficialDistrictForLocation('Odisha', { id: 'konark', nameEn: 'Konark' })?.en).toBe('Puri');
+    expect(findMatchingOfficialDistrictForLocation('Maharashtra', { id: 'mumbai', nameEn: 'Mumbai' })?.en).toBe('Mumbai City');
+    expect(findMatchingOfficialDistrictForLocation('Lakshadweep', getRepresentativeLocationForState('Lakshadweep'))?.en).toBe('Lakshadweep');
+    expect(findMatchingOfficialDistrictForLocation('Arunachal Pradesh', getRepresentativeLocationForState('Arunachal Pradesh'))?.en).toBe('Papum Pare');
+
+    const extractDistrictSelectInner = (html: string, testId: string): string => {
+      const marker = `data-testid="${testId}"`;
+      const idx = html.indexOf(marker);
+      expect(idx, `Missing ${testId}`).toBeGreaterThan(-1);
+      const endIdx = html.indexOf('</select>', idx);
+      return html.slice(idx, endIdx);
+    };
+
+    const countEnabledOptions = (selectHtml: string): string[] => {
+      const labels: string[] = [];
+      const re = /<option(?![^>]*\bdisabled\b)[^>]*>([^<]*)<\/option>/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(selectHtml)) !== null) {
+        labels.push(m[1].trim());
+      }
+      return labels;
+    };
+
+    const auditStates = ['Odisha', 'Rajasthan', 'Maharashtra', 'Bihar', 'Delhi', 'Chandigarh', 'Lakshadweep'] as const;
+    for (const stateEn of auditStates) {
+      const expectedDistricts = OFFICIAL_INDIA_DISTRICTS_BY_STATE[stateEn];
+      const rep = getRepresentativeLocationForState(stateEn);
+      saveUserLocation(rep);
+      globalThis.localStorage.setItem('divyajyoti_lang', 'en');
+
+      const calHtml = renderToStaticMarkup(
+        <I18nProvider>
+          <OdiaCalendarView />
+        </I18nProvider>
+      );
+      const calSelect = extractDistrictSelectInner(calHtml, 'calendar-district-select');
+      expect(calSelect).not.toContain('All-India Major Cities');
+      expect(calSelect).not.toContain('Major Indian Metros');
+      const calOptions = countEnabledOptions(calSelect);
+      expect(calOptions).toHaveLength(expectedDistricts.length);
+      expect(calOptions).toEqual(expectedDistricts.map((d) => d.en));
+
+      if (stateEn === 'Odisha') {
+        expect(calOptions).toHaveLength(30);
+        for (const nonDist of ['Bhubaneswar', 'Konark', 'Rourkela', 'Jeypore', 'New Delhi', 'Mumbai', 'Jaipur', 'Patna']) {
+          expect(calSelect).not.toContain(nonDist);
+        }
+      } else {
+        for (const otherHub of ['Puri', 'Cuttack', 'Khordha', 'Kalahandi']) {
+          expect(calSelect).not.toContain(otherHub);
+        }
+      }
+
+      const locPlace = {
+        ...ODISHA_COMPREHENSIVE_LOCATIONS[0],
+        id: rep.id,
+        name: { en: rep.nameEn, hi: rep.nameHi, or: rep.nameOr },
+        district: { en: rep.nameEn, hi: rep.nameHi, or: rep.districtOr || rep.nameOr },
+        state: { en: stateEn, hi: stateEn, or: stateEn },
+        latitude: rep.lat,
+        longitude: rep.lon,
+        timezone: 5.5,
+      };
+      const locHtml = renderToStaticMarkup(
+        <I18nProvider>
+          <LocationSearchBox selectedLocation={locPlace} onSelectLocation={() => {}} />
+        </I18nProvider>
+      );
+      const locSelect = extractDistrictSelectInner(locHtml, 'locbox-district-select');
+      const locOptions = countEnabledOptions(locSelect);
+      expect(locOptions).toHaveLength(expectedDistricts.length);
+      expect(locOptions).toEqual(expectedDistricts.map((d) => d.en));
+
+      const todoHtml = renderToStaticMarkup(
+        <I18nProvider>
+          <SmartVedicTodo />
+        </I18nProvider>
+      );
+      const todoSelect = extractDistrictSelectInner(todoHtml, 'todo-district-select');
+      const todoOptions = countEnabledOptions(todoSelect);
+      expect(todoOptions).toHaveLength(expectedDistricts.length);
+      expect(todoOptions).toEqual(expectedDistricts.map((d) => d.en));
+    }
+
+    // Verify every single one of ALL 36 States/UTs maps its representative hub cleanly onto an official LGD district inside that same state
+    for (const st of getAllIndiaStatesSync()) {
+      const rep = getRepresentativeLocationForState(st.en);
+      const matched = findMatchingOfficialDistrictForLocation(st.en, rep);
+      expect(matched, `Failed resolving district for ${st.en}`).toBeDefined();
+      expect(OFFICIAL_INDIA_DISTRICTS_BY_STATE[st.en].some((d) => d.en === matched!.en)).toBe(true);
+    }
   });
 });

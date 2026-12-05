@@ -20,8 +20,17 @@ import {
 } from './royalWishCatalog';
 import {
   LUXURY_THEME_PALETTES,
+  LuxuryThemePalette,
   drawPalaceJharokhaBackdrop,
 } from './royalWishVideoEngine';
+import {
+  DailyGreetingId,
+  buildSmartDailyCalendarLine,
+  getDailyGreetingPreset,
+  getScenicFrameById,
+  localizeClockForScenic,
+} from './scenicFramesCatalog';
+import { drawScenicBackdropAndFrame } from './scenicCanvasPainter';
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
 
@@ -34,6 +43,7 @@ export interface StatusCardInput {
   stateLabel: string;
   stateEn?: string;
   language: LangCode;
+  isViewingToday?: boolean;
   tithiLabel?: string;
   nakshatraLabel?: string;
   tithiDuration?: string;
@@ -47,6 +57,8 @@ export interface StatusCardInput {
   /** Legacy compatibility alias ('panchang' | 'festival_greeting') */
   posterMode?: StatusPosterMode;
   posterTheme?: StatusPosterTheme;
+  scenicFrameId?: string;
+  dailyGreeting?: DailyGreetingId;
   // Personalization & Invitation details
   customGreetingTitle?: string;
   customGreetingBlessing?: string;
@@ -150,15 +162,7 @@ function formatCardDateHeader(dayInfo: DynamicOdiaDayInfo, lang: LangCode): stri
 
 function formatCardClock(rawAmPm: string, lang: LangCode): string {
   if (!rawAmPm) return '';
-  if (lang === 'or') return formatTimeInOdia(rawAmPm);
-  if (lang === 'hi') {
-    const m = rawAmPm.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-    if (!m) return toCardDigits(rawAmPm, 'hi');
-    const hh = toCardDigits(m[1].padStart(2, '0'), 'hi');
-    const mm = toCardDigits(m[2], 'hi');
-    const isPm = m[3].toUpperCase() === 'PM';
-    return `${isPm ? 'सायं' : 'प्रातः'} ${hh}:${mm}`;
-  }
+  if (lang === 'or' || lang === 'hi') return localizeClockForScenic(rawAmPm, lang);
   return rawAmPm;
 }
 
@@ -293,7 +297,33 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
     input.occasion || (input.posterMode === 'festival_greeting' ? 'festival' : 'panchang');
   const meta = getWishOccasionMeta(occasion);
   const themeKey: StatusPosterTheme = input.posterTheme || meta.defaultTheme || 'palace_jharokha';
-  const pal = LUXURY_THEME_PALETTES[themeKey] || LUXURY_THEME_PALETTES.palace_jharokha;
+  const scenicFrame = getScenicFrameById(input.scenicFrameId);
+  const pal: LuxuryThemePalette = scenicFrame
+    ? {
+        isLightPaper: scenicFrame.palette.isLightPaper,
+        outerBg: [scenicFrame.palette.skyTop, scenicFrame.palette.skyMid, scenicFrame.palette.skyBot],
+        archFill: [scenicFrame.palette.cardFill, scenicFrame.palette.cardFill, scenicFrame.palette.cardFill],
+        goldMain: scenicFrame.palette.goldMain,
+        goldSoft: scenicFrame.palette.goldSoft,
+        inkPrimary: scenicFrame.palette.inkPrimary,
+        inkSecondary: scenicFrame.palette.inkSecondary,
+        inkAccent: scenicFrame.palette.inkAccent,
+        cardFill: scenicFrame.palette.cardFill,
+        footerBg: scenicFrame.palette.footerBg,
+        footerInk: scenicFrame.palette.footerInk,
+        floralPrimary: scenicFrame.palette.flowerPrimary,
+        floralSecondary: scenicFrame.palette.flowerSecondary,
+      }
+    : (LUXURY_THEME_PALETTES[themeKey] || LUXURY_THEME_PALETTES.palace_jharokha);
+
+  const supportsGreetingPreset =
+    Boolean(input.dailyGreeting) &&
+    !meta.isInvitation &&
+    occasion !== 'birthday' &&
+    occasion !== 'anniversary' &&
+    occasion !== 'congrats' &&
+    occasion !== 'shraddhanjali';
+  const greetingPreset = supportsGreetingPreset && input.dailyGreeting ? getDailyGreetingPreset(input.dailyGreeting) : null;
 
   // ALWAYS Official DivyaJyoti App Logo + App Name (ZERO LIC / external business profile leaks!)
   const officialAppName = getOfficialAppBrandName(language, stateEn);
@@ -310,9 +340,11 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
     loadImageSafe(input.customSenderPhotoDataUrl),
   ]);
 
-  // 1. Luxury Backdrop
-  const isArchTheme = themeKey === 'palace_jharokha' || themeKey === 'blush_rose_royal';
-  if (isArchTheme) {
+  // 1. Scenic Artwork Backdrop OR Luxury Palace Backdrop
+  const isArchTheme = Boolean(scenicFrame) || themeKey === 'palace_jharokha' || themeKey === 'blush_rose_royal';
+  if (scenicFrame) {
+    drawScenicBackdropAndFrame(ctx, W, H, scenicFrame, 1.8, false);
+  } else if (isArchTheme) {
     drawPalaceJharokhaBackdrop(ctx, W, H, themeKey, 1.2);
   } else {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -351,11 +383,13 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
 
   ctx.fillStyle = pal.inkSecondary;
   ctx.font = `bold 21px ${fontSans}`;
-  ctx.fillText(fitSingleCanvasLine(ctx, meta.topMantra[language], W - 240), W / 2, crestTopY + 116);
+  const activeTopMantra = greetingPreset ? greetingPreset.mantra[language] : meta.topMantra[language];
+  ctx.fillText(fitSingleCanvasLine(ctx, activeTopMantra, W - 240), W / 2, crestTopY + 116);
 
   const locText = formatCityWithState(cityLabel, stateLabel);
   const humanDateText = formatCardDateHeader(dayInfo, language);
   const resolvedTithi = input.tithiLabel || dayInfo.panjika.tithi.nameKey;
+  const resolvedNakshatra = input.nakshatraLabel || dayInfo.panjika.nakshatra.nameKey;
   const sideMargin = isArchTheme ? 128 : 82;
   const contentW = W - sideMargin * 2;
   const contentTopY = crestTopY + 144;
@@ -383,7 +417,6 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
     const resolvedTithiDur = compactDurationForCard(
       input.tithiDuration ?? getLocalizedDuration(dayInfo.tithiTiming, language)
     );
-    const resolvedNakshatra = input.nakshatraLabel || dayInfo.panjika.nakshatra.nameKey;
     const resolvedNakDur = compactDurationForCard(
       input.nakshatraDuration ?? getLocalizedDuration(dayInfo.nakshatraTiming, language)
     );
@@ -398,6 +431,7 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
         : `${resolvedNakshatra} (${resolvedNakDur})`
       : resolvedNakshatra;
 
+    const isAbhijitGood = dayInfo.panjika.muhurtas?.abhijit?.isAuspicious !== false;
     const rows: Array<[string, string]> = [
       [
         language === 'or' ? 'ଚାନ୍ଦ୍ର ମାସ ଓ ପକ୍ଷ' : language === 'hi' ? 'चंद्र मास एवं पक्ष' : 'Lunar Month & Paksha',
@@ -409,10 +443,15 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
         language === 'or' ? 'ସୂର୍ଯ୍ୟୋଦୟ / ସୂର୍ଯ୍ୟାସ୍ତ' : language === 'hi' ? 'सूर्योदय / सूर्यास्त' : 'Sunrise / Sunset',
         `🌅 ${formatCardClock(dayInfo.panjika.sunrise, language)}  •  🌇 ${formatCardClock(dayInfo.panjika.sunset, language)}`,
       ],
-      [
-        language === 'or' ? 'ଅଭିଜିତ୍ ଶୁଭ ମୁହୂର୍ତ୍ତ' : language === 'hi' ? 'अभिजित शुभ मुहूर्त' : 'Abhijit Muhurta',
-        `✨ ${dayInfo.advanceMuhurtas?.abhijit[language] || '11:42 AM – 12:30 PM'}`,
-      ],
+      isAbhijitGood
+        ? [
+            language === 'or' ? 'ଅଭିଜିତ୍ ଶୁଭ ମୁହୂର୍ତ୍ତ' : language === 'hi' ? 'अभिजित शुभ मुहूर्त' : 'Abhijit Muhurta',
+            `✨ ${dayInfo.advanceMuhurtas?.abhijit[language] || `${formatCardClock('11:42 AM', language)} – ${formatCardClock('12:30 PM', language)}`}`,
+          ]
+        : [
+            language === 'or' ? 'ବିଜୟ ଶୁଭ ମୁହୂର୍ତ୍ତ' : language === 'hi' ? 'विजय शुभ मुहूर्त' : 'Vijaya Muhurta',
+            `✨ ${dayInfo.advanceMuhurtas?.vijaya?.[language] || `${formatCardClock('01:55 PM', language)} – ${formatCardClock('02:38 PM', language)}`}`,
+          ],
       [
         language === 'or' ? 'ରାହୁ କାଳ (ବର୍ଜନୀୟ)' : language === 'hi' ? 'राहु काल (वर्जित)' : 'Rahu Kaal (Avoid)',
         `⚠️ ${dayInfo.advanceMuhurtas?.rahuKaal[language] || dayInfo.belas.kalaBela}`,
@@ -457,9 +496,21 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
     ctx.textAlign = 'center';
     ctx.fillStyle = pal.inkAccent;
     ctx.font = `900 22px ${fontSans}`;
+    const isTodayCard = input.isViewingToday !== false;
+    const gitaTitle = isTodayCard
+      ? language === 'or'
+        ? 'ଆଜିର ଗୀତା ଶ୍ଳୋକ'
+        : language === 'hi'
+          ? 'आज का गीता श्लोक'
+          : "Today's Gita Shloka"
+      : language === 'or'
+        ? 'ଭଗବଦ୍ ଗୀତା ଶ୍ଳୋକ'
+        : language === 'hi'
+          ? 'भगवद् गीता श्लोक'
+          : 'Bhagavad Gita Shloka';
     const gitaHead = input.shlokaReference
-      ? `📖 ${language === 'or' ? 'ଆଜିର ଗୀତା ଶ୍ଳୋକ' : language === 'hi' ? 'आज का गीता श्लोक' : "Today's Gita Shloka"} • ${input.shlokaReference}`
-      : `📖 ${language === 'or' ? 'ଆଜିର ଗୀତା ଶ୍ଳୋକ' : language === 'hi' ? 'आज का गीता श्लोक' : "Today's Gita Shloka"}`;
+      ? `📖 ${gitaTitle} • ${input.shlokaReference}`
+      : `📖 ${gitaTitle}`;
     ctx.fillText(fitSingleCanvasLine(ctx, gitaHead, contentW - 44), W / 2, gitaY + 38);
 
     if (input.shlokaSanskrit) {
@@ -559,7 +610,7 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
     let m0 = dayInfo.gregorianMonth;
     let dNum = dayInfo.dayOfMonth;
     let wdIdx = dayInfo.weekdayIdx;
-    if (input.eventDateStr && /^\d{4}-\d{2}-\d{2}$/.test(input.eventDateStr)) {
+    if (meta.needsVenueTime && input.eventDateStr && /^\d{4}-\d{2}-\d{2}$/.test(input.eventDateStr)) {
       const [yy, mm, dd] = input.eventDateStr.split('-').map(Number);
       const dt = new Date(yy, mm - 1, dd);
       if (!Number.isNaN(dt.getTime())) {
@@ -597,9 +648,11 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
     ctx.font = `900 72px ${fontSerif}`;
     ctx.fillText(toCardDigits(dNum, language), W / 2, rowY + 6);
 
-    const cleanSubTime = (input.eventTimeStr || '').trim();
+    const cleanSubTime = meta.needsVenueTime ? (input.eventTimeStr || '').trim() : '';
     const subTime = cleanSubTime
       ? `⏰ ${cleanSubTime}  •  🌙 ${resolvedTithi}`
+      : resolvedNakshatra
+      ? `🌙 ${resolvedTithi}  •  ⭐ ${resolvedNakshatra}`
       : `🌙 ${resolvedTithi}`;
     ctx.fillStyle = pal.inkSecondary;
     ctx.font = `bold 21px ${fontSans}`;
@@ -681,8 +734,12 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
           : language === 'hi'
           ? `${autoFest} की हार्दिक शुभकामनाएँ`
           : `Happy ${autoFest}!`
+        : greetingPreset
+        ? greetingPreset.headline[language]
         : meta.defaultHeadline[language]);
-    const blessing = (input.customGreetingBlessing || '').trim() || meta.defaultBlessing[language];
+    const blessing =
+      (input.customGreetingBlessing || '').trim() ||
+      (greetingPreset ? greetingPreset.blessing[language] : meta.defaultBlessing[language]);
 
     let y = contentTopY + 16;
 
@@ -723,7 +780,20 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
       W / 2,
       y + 36
     );
-    y += 74;
+    y += 66;
+    if (greetingPreset || occasion === 'gita_suvichar') {
+      const smartCalLine = buildSmartDailyCalendarLine(
+        dayInfo,
+        language,
+        greetingPreset ? greetingPreset.id : 'morning',
+        resolvedTithi,
+        resolvedNakshatra
+      );
+      ctx.fillStyle = pal.inkAccent;
+      ctx.font = `bold 18px ${fontSans}`;
+      ctx.fillText(fitSingleCanvasLine(ctx, smartCalLine, contentW - 36), W / 2, y + 12);
+      y += 26;
+    }
 
     // Daily Bhagavad Gita Shloka Card OR Blessing Card
     const isGitaPrimary = occasion === 'gita_suvichar';
@@ -779,10 +849,12 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
       const bLines = wrapCanvasLines(ctx, `“${blessing}”`, contentW - 56, 3);
       bLines.forEach((ln, idx) => ctx.fillText(ln, W / 2, y + 48 + idx * 36));
 
-      if ((input.eventVenue || '').trim() || (input.eventTimeStr || '').trim()) {
+      const cleanMetaTime = meta.needsVenueTime ? (input.eventTimeStr || '').trim() : '';
+      const cleanMetaVenue = meta.needsVenueTime ? (input.eventVenue || '').trim() : '';
+      if (cleanMetaVenue || cleanMetaTime) {
         const metaLine = [
-          input.eventTimeStr?.trim() ? `⏰ ${input.eventTimeStr.trim()}` : '',
-          input.eventVenue?.trim() ? `📍 ${input.eventVenue.trim()}` : '',
+          cleanMetaTime ? `⏰ ${cleanMetaTime}` : '',
+          cleanMetaVenue ? `📍 ${cleanMetaVenue}` : '',
         ]
           .filter(Boolean)
           .join('  •  ');
@@ -936,7 +1008,7 @@ export async function downloadStatusCard(input: StatusCardInput): Promise<'downl
   return 'downloaded';
 }
 
-export async function shareOrDownloadStatusCard(input: StatusCardInput): Promise<'shared' | 'downloaded' | 'unsupported'> {
+export async function shareOrDownloadStatusCard(input: StatusCardInput): Promise<'shared' | 'downloaded' | 'cancelled' | 'unsupported'> {
   const canvas = await renderDailyPanchangStatusCanvas(input);
   if (!canvas) return 'unsupported';
   const occ = input.occasion || 'panchang';
@@ -958,5 +1030,6 @@ export async function shareOrDownloadStatusCard(input: StatusCardInput): Promise
     caption,
   });
 
+  if (result === 'cancelled') return 'cancelled';
   return result === 'native_android' || result === 'web_share' ? 'shared' : 'downloaded';
 }

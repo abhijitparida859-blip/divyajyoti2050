@@ -2,23 +2,25 @@ import React, { useMemo } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { BirthChartData, DailyPersonalGuideData } from '../../types/jataka';
 import { formatHouseOrdinal } from '../../core/jataka/jataka_localization';
-import { buildDailyDestinyBriefing } from '../../core/jataka/daily_horoscope_service';
+import { buildDailyDestinyBriefing, getCivilDateInTimezone, getLocalDateStr } from '../../core/jataka/daily_horoscope_service';
 import { Sparkles, Moon, Star, Award, Shirt, Clock, ShieldAlert, CheckCircle2, XCircle, Briefcase, Wallet, TrendingUp, Heart } from 'lucide-react';
 
 interface Props {
   dailyGuide: DailyPersonalGuideData;
   chartData?: BirthChartData;
+  showDailyBriefing?: boolean;
 }
 
-export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chartData }) => {
+export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chartData, showDailyBriefing = true }) => {
   const { language, tRashi, formatNumber } = useI18n();
   const langKey = (language === 'or' || language === 'hi' ? language : 'en') as 'or' | 'hi' | 'en';
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[langKey] || obj.or;
   const transitNak = dailyGuide.transitMoonNakshatraLocalized?.[langKey] || dailyGuide.transitMoonNakshatra;
+  const todayCivilKey = getLocalDateStr(getCivilDateInTimezone(chartData?.timezone ?? 5.5));
 
   const briefing = useMemo(
-    () => (chartData ? buildDailyDestinyBriefing(chartData, new Date()) : null),
-    [chartData?.planets.Chandra.signIndex, chartData?.planets.Chandra.nakshatraIndex, chartData?.dashas, chartData?.latitude, chartData?.longitude, chartData?.timezone]
+    () => (chartData ? buildDailyDestinyBriefing(chartData) : null),
+    [chartData?.planets.Chandra.signIndex, chartData?.planets.Chandra.nakshatraIndex, chartData?.dashas, chartData?.latitude, chartData?.longitude, chartData?.timezone, todayCivilKey]
   );
 
   return (
@@ -141,21 +143,21 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
             <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
               {pick({ en: 'Lucky Color', hi: 'शुभ रंग', or: 'ଶୁଭ ରଙ୍ଗ' })}
             </span>
-            <span className="font-bold text-amber-300">{dailyGuide.luckyGuidelines.color[language]}</span>
+            <span className="font-bold text-amber-300">{briefing ? briefing.wearColor[langKey] : dailyGuide.luckyGuidelines.color[language]}</span>
           </div>
 
           <div className="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
             <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
               {pick({ en: 'Lucky Number', hi: 'शुभ अंक', or: 'ଶୁଭ ଅଙ୍କ' })}
             </span>
-            <span className="font-bold text-emerald-300 text-sm">{formatNumber(dailyGuide.luckyGuidelines.number)}</span>
+            <span className="font-bold text-emerald-300 text-sm">{formatNumber(briefing ? briefing.luckyNumber : dailyGuide.luckyGuidelines.number)}</span>
           </div>
 
           <div className="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
             <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
               {pick({ en: 'Auspicious Direction', hi: 'शुभ दिशा', or: 'ଶୁଭ ଦିଗ' })}
             </span>
-            <span className="font-bold text-cyan-300">{dailyGuide.luckyGuidelines.direction[language]}</span>
+            <span className="font-bold text-cyan-300">{briefing ? briefing.luckyDirection[langKey] : dailyGuide.luckyGuidelines.direction[language]}</span>
           </div>
 
           <div className="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
@@ -180,7 +182,7 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
       </div>
 
       {/* Rich Daily Actionable Rashifala (Wear, Best Time, Avoid Time, Do's/Don'ts, 4 Domains) */}
-      {briefing && (
+      {showDailyBriefing && briefing && (
         <div className="space-y-4 border-t border-slate-800 pt-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <div className="rounded-2xl border border-amber-400/30 bg-slate-950/80 p-3.5">

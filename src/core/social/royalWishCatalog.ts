@@ -125,7 +125,7 @@ export const ROYAL_WISH_OCCASIONS: readonly WishOccasionMeta[] = [
   {
     id: 'wedding_invite',
     emoji: '💍',
-    label: { or: 'ଶାହୀ ବିବାହ ନିମନ୍ତ୍ରଣ', hi: 'शाही विवाह निमंत्रण', en: 'Luxury Wedding Invite' },
+    label: { or: 'ଶୁଭ ବିବାହ ନିମନ୍ତ୍ରଣ', hi: 'शाही विवाह निमंत्रण', en: 'Luxury Wedding Invite' },
     topMantra: {
       or: '॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ • ଶୁଭ ବିବାହ ନିମନ୍ତ୍ରଣ ॥',
       hi: '॥ श्री गणेशाय नमः • शुभ विवाह निमंत्रण ॥',
@@ -315,15 +315,7 @@ export function getWishOccasionMeta(id: WishOccasionId): WishOccasionMeta {
   return ROYAL_WISH_OCCASIONS.find((o) => o.id === id) || ROYAL_WISH_OCCASIONS[0];
 }
 
-export function getOfficialAppBrandName(language: LangCode, stateEn?: string): string {
-  const isOdisha = (stateEn || '').toLowerCase() === 'odisha';
-  if (isOdisha) {
-    return language === 'or'
-      ? 'ଦିବ୍ୟଜ୍ୟୋତି କାଳିଆ ପାଞ୍ଜି'
-      : language === 'hi'
-      ? 'दिव्यज्योति कालिया पंचांग'
-      : 'DivyaJyoti Kalia Panji';
-  }
+export function getOfficialAppBrandName(language: LangCode, _stateEn?: string): string {
   return language === 'or'
     ? 'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ'
     : language === 'hi'

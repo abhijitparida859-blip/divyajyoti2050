@@ -4,6 +4,7 @@
   paksha: 'Shukla' | 'Krishna';
   percentage: number;
   endTime: string;
+  endTimeNextDay?: boolean;
 }
 
 export interface NakshatraInfo {
@@ -13,17 +14,29 @@ export interface NakshatraInfo {
   ruler: string;
   deity: string;
   percentage: number;
+  endTime?: string;
+  endTimeNextDay?: boolean;
 }
 
 export interface YogaInfo {
   number: number; // 1 to 27
   nameKey: string;
+  percentage?: number;
+  endTime?: string;
+  endTimeNextDay?: boolean;
+  nextNameKey?: string;
 }
 
 export interface KaranaInfo {
   number: number; // 1 to 60 (mapped to 11 names)
   nameKey: string;
   type: 'chara' | 'sthira';
+  percentage?: number;
+  endTime?: string;
+  endTimeNextDay?: boolean;
+  secondNumber?: number;
+  secondNameKey?: string;
+  secondType?: 'chara' | 'sthira';
 }
 
 export interface MuhurtaWindow {
@@ -43,6 +56,11 @@ export interface DayPanjika {
   sunrise: string;
   sunset: string;
   moonrise: string;
+  moonriseNextDay?: boolean;
+  noMoonrise?: boolean;
+  moonset?: string;
+  moonsetNextDay?: boolean;
+  noMoonset?: boolean;
   moonPhase: number; // 0 (New) to 1 (Full)
   ayanamsa: number; // Lahiri degrees
   muhurtas: {

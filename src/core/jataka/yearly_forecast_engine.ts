@@ -216,8 +216,9 @@ export function calculateYearlyForecast(
   for (let i = 0; i < totalCount; i++) {
     // DST-safe civil calendar day stepping in UTC
     const d = new Date(Date.UTC(startY, startM, startD + i));
-    // Evaluate at 00:30 UTC (~06:00 AM IST Sunrise) per traditional Udaya-Tithi Panjika convention
-    const posInstant = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 30));
+    // Evaluate at 06:00 AM local birth/civil timezone (= 00:30 UTC for IST +5.5) per Udaya-Tithi Panjika convention
+    const tzOffsetMs = Math.round((Number.isFinite(tzOffsetHours) ? tzOffsetHours : 5.5) * 3600000);
+    const posInstant = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 6, 0) - tzOffsetMs);
     const pos = calculatePlanetaryPositions(posInstant);
     const sunLong = norm360(pos.sun);
     const moonLong = norm360(pos.moon);

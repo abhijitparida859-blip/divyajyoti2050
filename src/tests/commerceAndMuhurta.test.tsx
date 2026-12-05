@@ -6,6 +6,9 @@ import { findPersonalMuhurtas } from '../core/muhurta/muhurta_finder_engine';
 import { COMMERCIAL_PLANS, formatPlanPrice, getPlanBySku } from '../core/commerce/plans';
 import { buildProfileKey, entitlementService } from '../core/commerce/entitlementService';
 import { SmartBannerAd } from '../components/commerce/SmartBannerAd';
+import { WelcomeOnboardingModal } from '../components/commerce/WelcomeOnboardingModal';
+import { PaidAccountCaptureModal } from '../components/commerce/PaidAccountCaptureModal';
+import { NavDrawer } from '../components/layout/NavDrawer';
 import { KundaliPrintView } from '../components/jataka/KundaliPrintView';
 import { calculateBirthChart, parseDateTimeWithTimezone } from '../core/jataka/kundali_engine';
 
@@ -193,5 +196,83 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
     expect(html).toContain('Kalinga Jyotish Vidyapeeth');
     expect(html).toContain('Pandit R. Panda');
     expect(html).toContain('+91 9437000000');
+  });
+
+  it('supports Guest Welcome Profile Photo & enforces Mandatory Account Capture on Paid Plan purchase', async () => {
+    // 1. Fresh state starts in Guest Mode with welcomeSeen = false
+    const initial = entitlementService.getState().account;
+    expect(initial.isGuest).toBe(true);
+    expect(initial.welcomeSeen).toBe(false);
+    expect(entitlementService.hasVerifiedPaidProfile()).toBe(false);
+
+    // 2. Guest saves welcome screen profile photo + city + name while remaining Guest
+    entitlementService.updateUserProfile({
+      displayName: 'Rohan',
+      photoDataUrl: 'data:image/jpeg;base64,/9j/4AAQ',
+      avatarPresetId: 'lotus',
+      homeCity: 'Puri',
+      homeState: 'Odisha',
+      welcomeSeen: true,
+    });
+    const guestUpdated = entitlementService.getState().account;
+    expect(guestUpdated.isGuest).toBe(true);
+    expect(guestUpdated.displayName).toBe('Rohan');
+    expect(guestUpdated.photoDataUrl).toContain('data:image/jpeg');
+    expect(guestUpdated.welcomeSeen).toBe(true);
+    expect(entitlementService.hasVerifiedPaidProfile()).toBe(false);
+
+    // 3. Attempting paid plan while Guest triggers Mandatory Account Capture Handler
+    (globalThis as unknown as { window?: unknown; document?: unknown }).window = {
+      dispatchEvent: () => true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    };
+    (globalThis as unknown as { document?: unknown }).document = {};
+
+    // Cancelled account capture aborts checkout safely without charging
+    let capturedSku = '';
+    entitlementService.registerAccountCaptureHandler(async (plan) => {
+      capturedSku = plan.sku;
+      return false;
+    });
+    const cancelledRes = await entitlementService.purchasePlan('pro_annual');
+    expect(capturedSku).toBe('pro_annual');
+    expect(cancelledRes.success).toBe(false);
+    expect(cancelledRes.cancelled).toBe(true);
+    expect(entitlementService.getActiveTier()).toBe('free');
+
+    // Completing account capture links verified user and completes paid plan checkout
+    entitlementService.registerAccountCaptureHandler(async () => {
+      entitlementService.signInAccount({
+        provider: 'google',
+        displayName: 'Rohan Das',
+        email: 'rohan@gmail.com',
+        homeCity: 'Puri',
+      });
+      return true;
+    });
+    const paidRes = await entitlementService.purchasePlan('pro_annual');
+    expect(paidRes.success).toBe(true);
+    expect(entitlementService.hasVerifiedPaidProfile()).toBe(true);
+    expect(entitlementService.getActiveTier()).toBe('pro');
+
+    entitlementService.registerAccountCaptureHandler(null);
+    delete (globalThis as unknown as { document?: unknown }).document;
+
+    // 4. Components stay cleanly SSR-safe across or, hi, en
+    for (const lng of ['or', 'hi', 'en'] as const) {
+      localStorage.setItem('divyajyoti_lang', lng);
+      expect(() =>
+        renderToStaticMarkup(
+          <I18nProvider>
+            <WelcomeOnboardingModal open={true} onClose={() => {}} />
+            <PaidAccountCaptureModal />
+            <NavDrawer open={true} onClose={() => {}} onSelectTab={() => {}} />
+          </I18nProvider>
+        )
+      ).not.toThrow();
+    }
   });
 });

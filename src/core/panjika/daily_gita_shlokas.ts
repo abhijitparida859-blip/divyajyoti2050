@@ -378,11 +378,191 @@ export const DAILY_GITA_SHLOKAS: readonly DailyGitaShloka[] = [
     meaningHi: 'सब धर्मों के बंधन त्यागकर केवल मेरी शरण में आ जाओ। मैं तुम्हें समस्त पापों से मुक्त कर दूँगा — शोक मत करो।',
     meaningEn: 'Abandon all lesser varieties of reliance and surrender unto Me alone. I shall liberate you from all sins — do not grieve.',
   },
+  {
+    chap: 2,
+    verse: 23,
+    saOr: 'ନୈନଂ ଛିନ୍ଦନ୍ତି ଶସ୍ତ୍ରାଣି ନୈନଂ ଦହତି ପାବକଃ।\nନ ଚୈନଂ କ୍ଲେଦୟନ୍ତ୍ୟାପୋ ନ ଶୋଷୟତି ମାରୁତଃ॥',
+    saHi: 'नैनं छिन्दन्ति शस्त्राणि नैनं दहति पावकः।\nन चैनं क्लेदयन्त्यापो न शोषयति मारुतः॥',
+    saEn: 'Nainam chhindanti shastrani nainam dahati pavakah,\nNa chainam kledayanty apo na shoshayati marutah.',
+    meaningOr: 'ଆତ୍ମାକୁ ଶସ୍ତ୍ର କାଟି ପାରେ ନାହିଁ, ଅଗ୍ନି ଦହନ କରିପାରେ ନାହିଁ, ଜଳ ଭିଜାଇ ପାରେ ନାହିଁ ଏବଂ ବାୟୁ ଶୁଖାଇ ପାରେ ନାହିଁ।',
+    meaningHi: 'इस आत्मा को शस्त्र नहीं काट सकते, अग्नि नहीं जला सकती, जल नहीं भिगो सकता और वायु नहीं सुखा सकती।',
+    meaningEn: 'Weapons cannot cleave the Self, fire cannot burn it, water cannot wet it, and wind cannot dry it.',
+  },
+  {
+    chap: 2,
+    verse: 56,
+    saOr: 'ଦୁଃଖେଷ୍ବନୁଦ୍ୱିଗ୍ନମନାଃ ସୁଖେଷୁ ବିଗତସ୍ପୃହଃ।\nବୀତରାଗଭୟକ୍ରୋଧଃ ସ୍ଥିତଧୀର୍ମୁନିରୁଚ୍ୟତେ॥',
+    saHi: 'दुःखेष्वनुद्विग्नमनाः सुखेषु विगतस्पृहः।\nवीतरागभयक्रोधः स्थितधीर्मुनिरुच्यते॥',
+    saEn: 'Duhkheshv anudvigna-manah sukheshu vigata-sprihah,\nVita-raga-bhaya-krodhah sthita-dhir munir uchyate.',
+    meaningOr: 'ଯେ ଦୁଃଖରେ ଉଦ୍ୱିଗ୍ନ ହୁଅନ୍ତି ନାହିଁ, ସୁଖରେ ଲାଳସା ରଖନ୍ତି ନାହିଁ ଏବଂ ରାଗ, ଭୟ ଓ କ୍ରୋଧରୁ ମୁକ୍ତ — ସେ ହିଁ ସ୍ଥିତପ୍ରଜ୍ଞ ମୁନି।',
+    meaningHi: 'जो दुःखों में उद्विग्न नहीं होता, सुखों में आसक्ति रहित है तथा राग, भय और क्रोध से मुक्त है — वही स्थितप्रज्ञ मुनि है।',
+    meaningEn: 'One whose mind remains unshaken in sorrow, free from craving in pleasure, and beyond attachment, fear, and anger is called a sage of steady wisdom.',
+  },
+  {
+    chap: 2,
+    verse: 64,
+    saOr: 'ରାଗଦ୍ୱେଷବିମୁକ୍ତୈସ୍ତୁ ବିଷୟାନିନ୍ଦ୍ରିୟୈଶ୍ଚରନ୍।\nଆତ୍ମବଶ୍ୟୈର୍ବିଧେୟାତ୍ମା ପ୍ରସାଦମଧିଗଚ୍ଛତି॥',
+    saHi: 'रागद्वेषविमुक्तैस्तु विषयानिन्द्रियैश्चरन्।\nआत्मवश्यैर्विधेयात्मा प्रसादमधिगच्छति॥',
+    saEn: 'Raga-dvesha-vimuktais tu vishayan indriyaish charan,\nAtma-vashyair vidheyatma prasadam adhigachchhati.',
+    meaningOr: 'ରାଗ ଓ ଦ୍ୱେଷରୁ ମୁକ୍ତ ସଂଯମୀ ଇନ୍ଦ୍ରିୟ ଦ୍ୱାରା ଜଗତରେ ବିଚରଣ କରୁଥିବା ବ୍ୟକ୍ତି ପରମ ମାନସିକ ପ୍ରସନ୍ନତା ଓ ଶାନ୍ତି ଲାଭ କରନ୍ତି।',
+    meaningHi: 'राग और द्वेष से मुक्त वशीभूत इंद्रियों द्वारा विषयों में विचरण करता हुआ संयमी साधक परम शांति व प्रसन्नता को प्राप्त करता है।',
+    meaningEn: 'Moving through the world with disciplined senses free from attraction and aversion, the self-mastered person attains serene inner peace.',
+  },
+  {
+    chap: 2,
+    verse: 71,
+    saOr: 'ବିହାୟ କାମନ୍ ଯଃ ସର୍ବାନ୍ ପୁମାଂଶ୍ଚରତି ନିଃସ୍ପୃହଃ।\nନିର୍ମମୋ ନିରହଙ୍କାରଃ ସ ଶାନ୍ତିମଧିଗଚ୍ଛତି॥',
+    saHi: 'विहाय कामान्यः सर्वान्पुमांश्चरति निःस्पृहः।\nनिर्ममो निरहङ्कारः स शान्तिमधिगच्छति॥',
+    saEn: 'Vihaya kaman yah sarvan pumansh charati nihsprihah,\nNirmamo nirahankarah sa shantim adhigachchhati.',
+    meaningOr: 'ଯେ ସମସ୍ତ କାମନା ତ୍ୟାଗ କରି ମମତା ଓ ଅହଙ୍କାର ଶୂନ୍ୟ ହୋଇ ନିଷ୍କାମ ଭାବରେ ବିଚରଣ କରନ୍ତି, ସେ ପରମ ଶାନ୍ତି ପ୍ରାପ୍ତ କରନ୍ତି।',
+    meaningHi: 'जो मनुष्य सभी कामनाओं का त्याग कर ममत्व व अहंकार से रहित होकर विचरण करता है, वही परम शांति को प्राप्त करता है।',
+    meaningEn: 'Giving up all selfish desires and walking free from possessiveness and ego, one attains lasting peace.',
+  },
+  {
+    chap: 3,
+    verse: 8,
+    saOr: 'ନିୟତଂ କୁରୁ କର୍ମ ତ୍ୱଂ କର୍ମ ଜ୍ୟାୟୋ ହ୍ୟକର୍ମଣଃ।\nଶରୀରଯାତ୍ରାପି ଚ ତେ ନ ପ୍ରସିଧ୍ୟେଦକର୍ମଣଃ॥',
+    saHi: 'नियतं कुरु कर्म त्वं कर्म ज्यायो ह्यकर्मणः।\nशरीरयात्रापि च ते न प्रसिद्ध्येदकर्मणः॥',
+    saEn: 'Niyatam kuru karma tvam karma jyayo hy akarmanah,\nSharira-yatrapi cha te na prasiddhyed akarmanah.',
+    meaningOr: 'ନିଜ କର୍ତ୍ତବ୍ୟ କର୍ମ ନିୟମିତ କର, କାରଣ ଅକର୍ମଠାରୁ କର୍ମ ଶ୍ରେଷ୍ଠ। କର୍ମ ନ କଲେ ତୁମର ଶରୀର ନିର୍ବାହ ମଧ୍ୟ ସମ୍ଭବ ହେବ ନାହିଁ।',
+    meaningHi: 'तुम अपना नियत कर्तव्य कर्म करो, क्योंकि अकर्मण्यता से कर्म श्रेष्ठ है; कर्म के बिना शरीर निर्वाह भी सिद्ध नहीं हो सकता।',
+    meaningEn: 'Perform your prescribed duty, for action is far superior to inaction; even the maintenance of the body is impossible without right action.',
+  },
+  {
+    chap: 3,
+    verse: 27,
+    saOr: 'ପ୍ରକୃତେଃ କ୍ରିୟମାଣାନି ଗୁଣୈଃ କର୍ମାଣି ସର୍ବଶଃ।\nଅହଙ୍କାରବିମୂଢ଼ାତ୍ମା କର୍ତ୍ତାହମିତି ମନ୍ୟତେ॥',
+    saHi: 'प्रकृतेः क्रियमाणानि गुणैः कर्माणि सर्वशः।\nअहङ्कारविमूढात्मा कर्ताहमिति मन्यते॥',
+    saEn: 'Prakriteh kriyamanani gunaih karmani sarvashah,\nAhankara-vimudhatma kartaham iti manyate.',
+    meaningOr: 'ସମସ୍ତ କର୍ମ ପ୍ରକୃତିର ଗୁଣ ଦ୍ୱାରା ସମ୍ପାଦିତ ହୁଏ, କିନ୍ତୁ ଅହଙ୍କାରରେ ମୋହିତ ବ୍ୟକ୍ତି ଭାବେ ଯେ ମୁଁ ହିଁ ସବୁର କର୍ତ୍ତା।',
+    meaningHi: 'समस्त कर्म प्रकृति के गुणों द्वारा किए जाते हैं, फिर भी अहंकार से मोहित मनुष्य स्वयं को ही कर्ता मान बैठता है।',
+    meaningEn: 'All actions are performed by the qualities of Nature, yet one deluded by ego falsely thinks, “I am the sole doer.”',
+  },
+  {
+    chap: 4,
+    verse: 11,
+    saOr: 'ଯେ ଯଥା ମାଂ ପ୍ରପଦ୍ୟନ୍ତେ ତାଂସ୍ତଥୈବ ଭଜାମ୍ୟହମ୍।\nମମ ବର୍ତ୍ମାନୁବର୍ତ୍ତନ୍ତେ ମନୁଷ୍ୟାଃ ପାର୍ଥ ସର୍ବଶଃ॥',
+    saHi: 'ये यथा मां प्रपद्यन्ते तांस्तथैव भजाम्यहम्।\nमम वर्त्मानुवर्तन्ते मनुष्याः पार्थ सर्वशः॥',
+    saEn: 'Ye yatha mam prapadyante tans tathaiva bhajamy aham,\nMama vartmanuvartante manushyah partha sarvashah.',
+    meaningOr: 'ହେ ପାର୍ଥ! ଭକ୍ତ ଯେଉଁ ଭାବରେ ମୋର ଶରଣ ନିଅନ୍ତି, ମୁଁ ତାଙ୍କୁ ସେହି ଭାବରେ କୃପା କରେ। ସମସ୍ତ ମନୁଷ୍ୟ ମୋ ପଥର ଅନୁସରଣ କରନ୍ତି।',
+    meaningHi: 'हे पार्थ! जो भक्त जिस भाव से मेरी शरण लेते हैं, मैं उन्हें उसी रूप में अनुग्रह प्रदान करता हूँ; सब मनुष्य मेरे ही मार्ग पर चलते हैं।',
+    meaningEn: 'In whatever way people approach Me, I reciprocate accordingly; all paths everywhere lead ultimately unto Me, O Partha.',
+  },
+  {
+    chap: 4,
+    verse: 34,
+    saOr: 'ତଦ୍ୱିଦ୍ଧି ପ୍ରଣିପାତେନ ପରିପ୍ରଶ୍ନେନ ସେବୟା।\nଉପଦେକ୍ଷ୍ୟନ୍ତି ତେ ଜ୍ଞାନଂ ଜ୍ଞାନିନସ୍ତତ୍ତ୍ୱଦର୍ଶିନଃ॥',
+    saHi: 'तद्विद्धि प्रणिपातेन परिप्रश्नेन सेवया।\nउपदेक्ष्यन्ति ते ज्ञानं ज्ञानिनस्तत्त्वदर्शिनः॥',
+    saEn: 'Tad viddhi pranipatena pariprashnena sevaya,\nUpadekshyanti te jnanam jnaninas tattva-darshinah.',
+    meaningOr: 'ବିନମ୍ର ପ୍ରଣାମ, ଶୁଦ୍ଧ ଜିଜ୍ଞାସା ଏବଂ ସେବା ଦ୍ୱାରା ତତ୍ତ୍ୱଜ୍ଞାନ ଲାଭ କର — ତତ୍ତ୍ୱଦର୍ଶୀ ଜ୍ଞାନୀ ଗୁରୁମାନେ ତୁମକୁ ସେହି ଜ୍ଞାନ ଉପଦେଶ ଦେବେ।',
+    meaningHi: 'विनम्र प्रणाम, निश्छल जिज्ञासा और सेवा द्वारा उस तत्वज्ञान को जानो — तत्वदर्शी ज्ञानी तुम्हें उस सत्य का उपदेश देंगे।',
+    meaningEn: 'Learn the truth through humility, sincere inquiry, and selfless service; the wise seers of truth will impart that realization to you.',
+  },
+  {
+    chap: 5,
+    verse: 21,
+    saOr: 'ବାହ୍ୟସ୍ପର୍ଶେଷ୍ୱସକ୍ତାତ୍ମା ବିନ୍ଦତ୍ୟାତ୍ମନି ଯତ୍ସୁଖମ୍।\nସ ବ୍ରହ୍ମଯୋଗଯୁକ୍ତାତ୍ମା ସୁଖମକ୍ଷୟମଶ୍ନୁତେ॥',
+    saHi: 'बाह्यस्पर्शेष्वसक्तात्मा विन्दत्यात्मनि यत्सुखम्।\nस ब्रह्मयोगयुक्तात्मा सुखमक्षयमश्नुते॥',
+    saEn: 'Bahya-sparsheshv asaktatma vindaty atmani yat sukham,\nSa brahma-yoga-yuktatma sukham akshayam ashnute.',
+    meaningOr: 'ବାହ୍ୟ ବିଷୟ-ଭୋଗରେ ଅନାସକ୍ତ ସାଧକ ନିଜ ଅନ୍ତରାତ୍ମାରେ ଯେଉଁ ଆନନ୍ଦ ପାଆନ୍ତି, ବ୍ରହ୍ମଯୋଗରେ ଯୁକ୍ତ ହୋଇ ସେହି ଅକ୍ଷୟ ସୁଖ ଅନୁଭବ କରନ୍ତି।',
+    meaningHi: 'बाह्य विषयों में अनासक्त साधक अपने अंतरात्मा में स्थित आनंद को पाता है और ब्रह्मयोग में स्थित होकर अक्षय सुख का अनुभव करता है।',
+    meaningEn: 'Unattached to fleeting external contacts, one who discovers joy within the Self and stays united with the Infinite enjoys imperishable bliss.',
+  },
+  {
+    chap: 6,
+    verse: 6,
+    saOr: 'ବନ୍ଧୁରାତ୍ମାତ୍ମନସ୍ତସ୍ୟ ଯେନାତ୍ମୈବାତ୍ମନା ଜିତଃ।\nଅନାତ୍ମନସ୍ତୁ ଶତ୍ରୁତ୍ୱେ ବର୍ତ୍ତେତାତ୍ମୈବ ଶତ୍ରୁବତ୍॥',
+    saHi: 'बन्धुरात्मात्मनस्तस्य येनात्मैवात्मना जितः।\nअनात्मनस्तु शत्रुत्वे वर्तेतात्मैव शत्रुवत्॥',
+    saEn: 'Bandhur atmatmanas tasya yenatmaivatmana jitah,\nAnatmanas tu shatrutve vartetatmaiva shatruvat.',
+    meaningOr: 'ଯେ ନିଜ ମନକୁ ଜୟ କରିଛନ୍ତି ତାଙ୍କ ପାଇଁ ମନ ପରମ ବନ୍ଧୁ ଅଟେ, କିନ୍ତୁ ଅସଂଯମୀ ମନ ନିଜର ହିଁ ଶତ୍ରୁ ଭଳି ଆଚରଣ କରେ।',
+    meaningHi: 'जिसने अपने मन को जीत लिया है उसका मन ही उसका परम मित्र है, किंतु असंयमी व्यक्ति का मन स्वयं उसके शत्रु समान कार्य करता है।',
+    meaningEn: 'For one who has conquered the mind, the mind is the best of friends; for one who has not mastered it, the mind acts like an enemy.',
+  },
+  {
+    chap: 6,
+    verse: 26,
+    saOr: 'ଯତୋ ଯତୋ ନିଶ୍ଚରତି ମନଶ୍ଚଞ୍ଚଳମସ୍ଥିରମ୍।\nତତସ୍ତତୋ ନିୟମ୍ୟୈତଦାତ୍ମନ୍ୟେବ ବଶଂ ନୟେତ୍॥',
+    saHi: 'यतो यतो निश्चरति मनश्चञ्चलमस्थिरम्।\nततस्ततो नियम्यैतदात्मन्येव वशं नयेत्॥',
+    saEn: 'Yato yato nishcharati manash chanchalam asthiram,\nTatas tato niyamyaitad atmany eva vasham nayet.',
+    meaningOr: 'ଚଞ୍ଚଳ ଓ ଅସ୍ଥିର ମନ ଯେଉଁ ଯେଉଁ ବିଷୟ ଆଡ଼କୁ ଧାଇଁଯାଏ, ସେଠାରୁ ଧୈର୍ଯ୍ୟ ସହକାରେ ଫେରାଇ ଆଣି ଅନ୍ତରାତ୍ମାରେ ସ୍ଥିର କରିବା ଉଚିତ୍।',
+    meaningHi: 'यह चंचल और अस्थिर मन जहाँ-जहाँ भटके, वहाँ-वहाँ से उसे संयमपूर्वक लौटाकर बारंबार अपने अंतरात्मा में ही स्थिर करना चाहिए।',
+    meaningEn: 'Wherever the restless and unsteady mind wanders away, gently restrain it from there and bring it back under the calm mastery of the Self.',
+  },
+  {
+    chap: 7,
+    verse: 19,
+    saOr: 'ବହୂନାଂ ଜନ୍ମନାମନ୍ତେ ଜ୍ଞାନବାନ୍ ମାଂ ପ୍ରପଦ୍ୟତେ।\nବାସୁଦେବଃ ସର୍ବମିତି ସ ମହାତ୍ମା ସୁଦୁର୍ଲଭଃ॥',
+    saHi: 'बहूनां जन्मनामन्ते ज्ञानवान्मां प्रपद्यते।\nवासुदेवः सर्वमिति स महात्मा सुदुर्लभः॥',
+    saEn: 'Bahunam janmanam ante jnanavan mam prapadyate,\nVasudevah sarvam iti sa mahatma sudurlabhah.',
+    meaningOr: 'ଅନେକ ଜନ୍ମର ସାଧନା ପରେ ଜ୍ଞାନୀ ବ୍ୟକ୍ତି “ସବୁକିଛି ବାସୁଦେବମୟ” ବୋଲି ଅନୁଭବ କରି ମୋ ଶରଣ ନିଅନ୍ତି — ଏପରି ମହାତ୍ମା ଅତ୍ୟନ୍ତ ଦୁର୍ଲଭ।',
+    meaningHi: 'अनेक जन्मों की साधना के अंत में ज्ञानी पुरुष “सब कुछ वासुदेव ही हैं” यह जानकर मेरी शरण लेता है — ऐसा महात्मा अत्यंत दुर्लभ है।',
+    meaningEn: 'After many lifetimes of growth, the wise soul surrenders unto Me realizing that Vasudeva is all that exists; such a great soul is truly rare.',
+  },
+  {
+    chap: 8,
+    verse: 5,
+    saOr: 'ଅନ୍ତକାଳେ ଚ ମାମେବ ସ୍ମରନ୍ ମୁକ୍ତ୍ୱା କଳେବରମ୍।\nଯଃ ପ୍ରୟାତି ସ ମଦ୍ଭାବଂ ଯାତି ନାସ୍ତ୍ୟତ୍ର ସଂଶୟଃ॥',
+    saHi: 'अन्तकाले च मामेव स्मरन्मुक्त्वा कलेवरम्।\nयः प्रयाति स मद्भावं याति नास्त्यत्र संशयः॥',
+    saEn: 'Anta-kale cha mam eva smaran muktva kalevaram,\nYah prayati sa mad-bhavam yati nasty atra samshayah.',
+    meaningOr: 'ଯେ ଜୀବନର ଅନ୍ତକାଳରେ କେବଳ ପରମେଶ୍ୱରଙ୍କୁ ସ୍ମରଣ କରି ଶରୀର ତ୍ୟାଗ କରନ୍ତି, ସେ ନିଃସନ୍ଦେହରେ ଭଗବତ୍-ସ୍ୱରୂପ ପ୍ରାପ୍ତ ହୁଅନ୍ତି।',
+    meaningHi: 'जो जीवन के अंतकाल में भी केवल मेरा स्मरण करते हुए शरीर त्यागता है, वह निस्संदेह मेरे परम स्वरूप को प्राप्त होता है।',
+    meaningEn: 'Whoever departs the body remembering Me alone with steady devotion assuredly attains My supreme state — of this there is no doubt.',
+  },
+  {
+    chap: 9,
+    verse: 29,
+    saOr: 'ସମୋଽହଂ ସର୍ବଭୂତେଷୁ ନ ମେ ଦ୍ୱେଷ୍ୟୋଽସ୍ତି ନ ପ୍ରିୟଃ।\nଯେ ଭଜନ୍ତି ତୁ ମାଂ ଭକ୍ତ୍ୟା ମୟି ତେ ତେଷୁ ଚାପ୍ୟହମ୍॥',
+    saHi: 'समोऽहं सर्वभूतेषु न मे द्वेष्योऽस्ति न प्रियः।\nये भजन्ति तु मां भक्त्या मयि ते तेषु चाप्यहम्॥',
+    saEn: 'Samo ham sarva-bhuteshu na me dveshyo sti na priyah,\nYe bhajanti tu mam bhaktya mayi te teshu chapy aham.',
+    meaningOr: 'ମୁଁ ସମସ୍ତ ପ୍ରାଣୀଙ୍କ ପ୍ରତି ସମାନ — ମୋର କେହି ଦ୍ୱେଷୀ କିମ୍ବା ପକ୍ଷପାତୀ ନାହାନ୍ତି। କିନ୍ତୁ ଯେ ଭକ୍ତିରେ ମୋତେ ଭଜନ୍ତି, ସେ ମୋ ଠାରେ ଓ ମୁଁ ତାଙ୍କ ଠାରେ ରହେ।',
+    meaningHi: 'मैं समस्त प्राणियों में समभाव से स्थित हूँ, न मेरा कोई द्वेषी है न पक्षपाती; पर जो प्रेमभक्ति से मुझे भजते हैं वे मुझमें और मैं उनमें निवास करता हूँ।',
+    meaningEn: 'I am equal toward all beings; none is hated or favored by Me. Yet those who worship Me with devotion dwell in Me, and I dwell in them.',
+  },
+  {
+    chap: 9,
+    verse: 34,
+    saOr: 'ମନ୍ମନା ଭବ ମଦ୍ଭକ୍ତୋ ମଦ୍ୟାଜୀ ମାଂ ନମସ୍କୁରୁ।\nମାମେବୈଷ୍ୟସି ଯୁକ୍ତ୍ୱୈବମାତ୍ମାନଂ ମତ୍ପରାୟଣଃ॥',
+    saHi: 'मन्मना भव मद्भक्तो मद्याजी मां नमस्कुरु।\nमामेवैष्यसि युक्त्वैवमात्मानं मत्परायणः॥',
+    saEn: 'Man-mana bhava mad-bhakto mad-yaji mam namaskuru,\nMam evaishyasi yuktvaivam atmanam mat-parayanah.',
+    meaningOr: 'ମୋ ଠାରେ ମନ ଲଗାଅ, ମୋର ଭକ୍ତ ହୁଅ, ମୋର ଉପାସନା ଓ ପ୍ରଣାମ କର — ଏହିପରି ପରମ ସମର୍ପଣ ଦ୍ୱାରା ତୁମେ ନିଶ୍ଚୟ ମୋତେ ପ୍ରାପ୍ତ କରିବ।',
+    meaningHi: 'मुझमें मन लगाओ, मेरे भक्त बनो, मेरी उपासना और नमस्कार करो; इस प्रकार पूर्ण समर्पित होकर तुम निश्चय ही मुझे प्राप्त करोगे।',
+    meaningEn: 'Fix your mind on Me, be devoted to Me, offer your actions to Me, and bow unto Me; thus harmonized and dedicated, you shall assuredly come to Me.',
+  },
+  {
+    chap: 12,
+    verse: 12,
+    saOr: 'ଶ୍ରେୟୋ ହି ଜ୍ଞାନମଭ୍ୟାସାତ୍ ଜ୍ଞାନାଦ୍ ଧ୍ୟାନଂ ବିଶିଷ୍ୟତେ।\nଧ୍ୟାନାତ୍ କର୍ମଫଳତ୍ୟାଗସ୍ତ୍ୟାଗାଚ୍ଛାନ୍ତିରନନ୍ତରମ୍॥',
+    saHi: 'श्रेयो हि ज्ञानमभ्यासाज्ज्ञानाद्ध्यानं विशिष्यते।\nध्यानात्कर्मफलत्यागस्त्यागाच्छान्तिरनन्तरम्॥',
+    saEn: 'Shreyo hi jnanam abhyasaj jnanad dhyanam vishishyate,\nDhyanat karma-phala-tyagas tyagach chhantir anantaram.',
+    meaningOr: 'ଅଭ୍ୟାସଠାରୁ ଜ୍ଞାନ ଶ୍ରେଷ୍ଠ, ଜ୍ଞାନଠାରୁ ଧ୍ୟାନ ଶ୍ରେଷ୍ଠ ଏବଂ ଧ୍ୟାନଠାରୁ କର୍ମଫଳର ତ୍ୟାଗ ଶ୍ରେଷ୍ଠ — କାରଣ ତ୍ୟାଗରୁ ତୁରନ୍ତ ପରମ ଶାନ୍ତି ମିଳେ।',
+    meaningHi: 'अभ्यास से ज्ञान श्रेष्ठ है, ज्ञान से ध्यान श्रेष्ठ है और ध्यान से भी कर्मफल का त्याग श्रेष्ठ है, क्योंकि त्याग से तुरंत परम शांति मिलती है।',
+    meaningEn: 'Better than mechanical practice is wisdom; better than wisdom is meditation; and higher still is renouncing attachment to fruits of action — from which peace immediately follows.',
+  },
+  {
+    chap: 15,
+    verse: 7,
+    saOr: 'ମମୈବାଂଶୋ ଜୀବଲୋକେ ଜୀବଭୂତଃ ସନାତନଃ।\nମନଃଷଷ୍ଠାନୀନ୍ଦ୍ରିୟାଣି ପ୍ରକୃତିସ୍ଥାନି କର୍ଷତି॥',
+    saHi: 'ममैवांशो जीवलोके जीवभूतः सनातनः।\nमनःषष्ठानीन्द्रियाणि प्रकृतिस्थानि कर्षति॥',
+    saEn: 'Mamaivamsho jiva-loke jiva-bhutah sanatanah,\nManah-shashthanindriyani prakriti-sthani karshati.',
+    meaningOr: 'ଏହି ସଂସାରରେ ପ୍ରତ୍ୟେକ ଜୀବାତ୍ମା ମୋର ହିଁ ସନାତନ ଅଂଶ — ସେ ପ୍ରକୃତିରେ ଥିବା ମନ ଓ ପାଞ୍ଚ ଇନ୍ଦ୍ରିୟକୁ ଆକର୍ଷଣ କରି ଅନୁଭବ କରେ।',
+    meaningHi: 'इस संसार में प्रत्येक जीवात्मा मेरा ही सनातन अंश है, जो प्रकृति में स्थित मन सहित पाँचों इंद्रियों को आकर्षित करता है।',
+    meaningEn: 'Every living soul in this world is an eternal spark of My own divine being, drawing to itself the mind and the five senses rooted in Nature.',
+  },
+  {
+    chap: 18,
+    verse: 78,
+    saOr: 'ଯତ୍ର ଯୋଗେଶ୍ୱରଃ କୃଷ୍ଣୋ ଯତ୍ର ପାର୍ଥୋ ଧନୁର୍ଧରଃ।\nତତ୍ର ଶ୍ରୀର୍ବିଜୟୋ ଭୂତିର୍ଧ୍ରୁବା ନୀତିର୍ମତିର୍ମମ॥',
+    saHi: 'यत्र योगेश्वरः कृष्णो यत्र पार्थो धनुर्धरः।\nतत्र श्रीर्विजयो भूतिर्ध्रुवा नीतिर्मतिर्मम॥',
+    saEn: 'Yatra yogeshvarah krishno yatra partho dhanur-dharah,\nTatra shrir vijayo bhutir dhruva nitir matir mama.',
+    meaningOr: 'ଯେଉଁଠାରେ ଯୋଗେଶ୍ୱର ଶ୍ରୀକୃଷ୍ଣ ଏବଂ ଧନୁର୍ଧର ଅର୍ଜୁନ (ଧର୍ମ ଓ ପ୍ରୟାସ) ଥାଆନ୍ତି, ସେଠାରେ ଶ୍ରୀ, ବିଜୟ, ସମୃଦ୍ଧି ଓ ଅଚଳ ନୀତି ନିଶ୍ଚିତ ରହେ।',
+    meaningHi: 'जहाँ योगेश्वर श्रीकृष्ण और धनुर्धर अर्जुन (दिव्य मार्गदर्शन एवं कर्तव्यनिष्ठा) हैं, वहाँ श्री, विजय, ऐश्वर्य और अचल नीति निश्चित रूप से रहती है।',
+    meaningEn: 'Wherever Krishna, the Lord of Yoga, and Arjuna, the dedicated archer, stand together, there assuredly abide fortune, victory, prosperity, and steadfast righteousness.',
+  },
 ];
 
 /**
  * Deterministically returns a complete Bhagavad Gita Shloka for any calendar date (1950–2100+).
- * Changes cleanly every single calendar day and stays synchronized across Hero & DailyShlokaCard.
+ * Changes cleanly every single calendar day.
  */
 export function getDailyGitaShloka(dateInput?: Date | string): DailyGitaShloka {
   let year: number;
@@ -406,6 +586,35 @@ export function getDailyGitaShloka(dateInput?: Date | string): DailyGitaShloka {
   const absDay = Math.floor(Date.UTC(year, month - 1, day) / 86400000);
   const len = DAILY_GITA_SHLOKAS.length;
   const idx = ((absDay % len) + len) % len;
+  return DAILY_GITA_SHLOKAS[idx];
+}
+
+/**
+ * Returns a guaranteed-distinct secondary Bhagavad Gita Shloka (half-cycle offset from the primary Hero verse)
+ * so the lower Swadhyaya card never duplicates the exact same verse shown in the Hero card on the same date.
+ */
+export function getSecondaryDailyGitaShloka(dateInput?: Date | string): DailyGitaShloka {
+  let year: number;
+  let month: number;
+  let day: number;
+
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+    const [y, m, d] = dateInput.split('-').map(Number);
+    year = y;
+    month = m;
+    day = d;
+  } else {
+    const dObj = dateInput instanceof Date ? dateInput : new Date();
+    const ist = getIstCivilDateParts(dObj);
+    year = ist.year;
+    month = ist.month + 1;
+    day = ist.day;
+  }
+
+  const absDay = Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+  const len = DAILY_GITA_SHLOKAS.length;
+  const offset = Math.max(1, Math.floor(len / 2));
+  const idx = (((absDay + offset) % len) + len) % len;
   return DAILY_GITA_SHLOKAS[idx];
 }
 

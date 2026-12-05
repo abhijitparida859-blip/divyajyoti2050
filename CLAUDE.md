@@ -1,0 +1,49 @@
+# DivyaJyoti Vedic Panchang (`divyajyoti2050`) — Project Handoff for Claude
+
+## 1. Workspace & Stack
+- **Local Project Path**: `C:\Users\abhij\.gemini\antigravity\scratch\divyajyoti2050`
+- **Stack**: React 18.3.1, TypeScript 5.6.3, Vite 6.0.1, Tailwind CSS 3.4.17, Three.js 0.170.0, Vitest 2.1.8 (Node test environment — no `jsdom`)
+- **Targets**: Web / PWA (`public/sw.js`), LAN phone testing + `/phone` viewport frame (`vite.config.ts`), and Android WebView assets synced into `android/` via `setup_android.cjs`
+- **Shell**: Windows PowerShell — chain commands with `;` (do not use `&&`)
+
+## 2. Standard Commands
+```powershell
+# Start Vite dev server (localhost + LAN IP for phone + /phone simulator)
+npm run dev -- --host
+
+# TypeScript check
+npx tsc --noEmit
+
+# Full test suite (93 test files, 437 tests passing at handoff)
+npx vitest run
+
+# Production build + sync Android WebView bundle
+npm run build; node setup_android.cjs
+```
+
+## 3. App Modules (`src/App.tsx` + `src/components/layout/NavigationBar.tsx`)
+Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#cosmos`, `#milan`, `#mala`, `#meditation`, `#todo`, `#palm`):
+
+### Already Completed & Mobile-Refined (Keep Untouched Unless User Requests)
+1. **`#panjika` (`src/components/panjika/PanjikaView.tsx`)** — Mobile hub refactor, deduplication, and deep audit bug fixes completed.
+2. **`#calendar` (`src/components/calendar/OdiaCalendarView.tsx`)** — Mobile-friendly redesign and bug fixes completed.
+3. **`#jataka` (`src/components/jataka/KundaliRenderer.tsx`, `src/components/jataka/JatakaMobileHub.tsx`, `src/components/jataka/KundaliOverviewDashboard.tsx`, `src/components/jataka/Kundali3DLazy.tsx`, `src/components/jataka/JatakaInputForm.tsx`, `src/components/jataka/LocationSearchBox.tsx`)** — Mobile v2 redesign completed:
+   - Lazy-loaded `Kundali3DView` via `Kundali3DLazy.tsx` (`Kundali3DView` split to its own ~30.7 kB chunk).
+   - Fixed 5-chapter bottom navigation (`JatakaMobileBottomNav`) on `<1024px`, per-chapter sub-tab chips + `"All 27"` modal (`JatakaMobileChapterBar`), and single `"Next chapter"` footer (`JatakaMobileStepFooter`).
+   - Reordered Overview Chart Hero card on phone (chart first, single style + D1/D9 bar below it, 3×2 key-facts chips, `"More Services"` moved to bottom).
+   - Phone birth-details editor opens in a portal bottom sheet (`JatakaMobileEditSheet`, `sheetMode`) with sticky `"View Kundali"` CTA; `LocationSearchBox` Custom Place modal uses `createPortal` (`z-[10050]`).
+
+### Remaining Modules (Next Candidates for Mobile UI / Cleanup)
+4. `#cosmos` — `src/components/3d/CosmosView.tsx` (`lazy`)
+5. `#milan` — `src/components/milan/MilanMatchView.tsx` (`lazy`)
+6. `#mala` — `src/components/mala/DigitalMala108.tsx` (`lazy`)
+7. `#meditation` — `src/components/meditation/CalmStudio.tsx` (`lazy`)
+8. `#todo` — `src/components/todo/SmartVedicTodo.tsx` (`lazy`)
+9. `#palm` — `src/components/palm/AdvancePalmReader.tsx` (`lazy`)
+
+## 4. Mandatory Engineering Rules
+1. **Strict Page Isolation**: When working on one page/module, do not modify unrelated pages (especially finished `#panjika`, `#calendar`, `#jataka`) unless explicitly requested.
+2. **Trilingual Parity (`or` / `hi` / `en`)**: Odia (`src/localization/or.json`), Hindi (`src/localization/hi.json`), and English (`src/localization/en.json`) via `src/localization/i18n.tsx`. Never hardcode untranslated strings or leak Odisha-only text into non-Odisha states.
+3. **All-India Regional Isolation**: Preserve state-aware isolation across all 36 Indian States/UTs and 778 districts (`src/core/geo/indiaOfflineSearch.ts`, `src/core/panjika/odia_calendar_engine.ts`).
+4. **Astronomical Integrity (1900–2150)**: Preserve mathematical Panchang/Kundali algorithms and comments in `src/core/`; never fabricate or hardcode astronomical data.
+5. **Verify Before Finishing**: Always run `npx tsc --noEmit`, `npx vitest run`, and `npm run build` after final edits.

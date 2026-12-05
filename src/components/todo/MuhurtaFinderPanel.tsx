@@ -1,6 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
+import { getIstCivilDateParts } from '../../core/astronomy/istTime';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { NAKSHATRA_NAMES_TRILINGUAL, SIGN_NAMES_TRILINGUAL } from '../../core/jataka/jataka_localization';
@@ -133,12 +134,18 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
-  const now = useMemo(() => new Date(), []);
+  const istNowParts = useMemo(() => getIstCivilDateParts(new Date()), []);
   const [eventType, setEventType] = useState<MuhurtaEventType>('business');
   const [natalNakIdx, setNatalNakIdx] = useState<number>(-1);
   const [natalRashiIdx, setNatalRashiIdx] = useState<number>(-1);
-  const [scanYear, setScanYear] = useState<number>(defaultYear ?? now.getFullYear());
-  const [scanMonth, setScanMonth] = useState<number>(defaultMonth ?? now.getMonth());
+  const [scanYear, setScanYear] = useState<number>(defaultYear ?? istNowParts.year);
+  const [scanMonth, setScanMonth] = useState<number>(defaultMonth ?? istNowParts.month);
+  useEffect(() => {
+    if (typeof defaultYear === 'number') setScanYear(defaultYear);
+  }, [defaultYear]);
+  useEffect(() => {
+    if (typeof defaultMonth === 'number') setScanMonth(defaultMonth);
+  }, [defaultMonth]);
   const [scanDays, setScanDays] = useState<number>(7);
   const [devoteeName, setDevoteeName] = useState<string>('');
   const [certificateItem, setCertificateItem] = useState<MuhurtaRecommendation | null>(null);
@@ -167,9 +174,9 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
 
   const startDateObj = useMemo(() => {
     const isCurrentMonth =
-      scanYear === now.getFullYear() && scanMonth === now.getMonth();
-    return new Date(scanYear, scanMonth, isCurrentMonth ? now.getDate() : 1);
-  }, [scanYear, scanMonth, now]);
+      scanYear === istNowParts.year && scanMonth === istNowParts.month;
+    return new Date(scanYear, scanMonth, isCurrentMonth ? istNowParts.day : 1);
+  }, [scanYear, scanMonth, istNowParts]);
 
   const result = useMemo(
     () =>

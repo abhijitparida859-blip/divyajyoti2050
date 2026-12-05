@@ -240,7 +240,20 @@ const INITIAL_NEUTRAL_PARVAT: Record<ParvatKey, ParvatObs> = {
   ketuRahu: { level: 'normal', marks: [] },
 };
 
-export const AdvancePalmReader: React.FC = () => {
+const mapHeartVisibleToSync = (vis: RekhaObs['visible']): 'clear' | 'faint' | 'broken' =>
+  vis === 'broken' ? 'broken' : vis === 'clear' ? 'clear' : 'faint';
+
+const mapMountLevelToSync = (level: ParvatObs['level'] | undefined): 'raised' | 'normal' | 'flat' =>
+  level === 'raised' ? 'raised' : level === 'normal' ? 'normal' : 'flat';
+
+export type PalmStudioMode = 'camera' | 'chakra' | 'manual' | 'shastra' | 'couple_kundali';
+
+export interface AdvancePalmReaderProps {
+  onNavigate?: (tab: 'jataka' | 'milan') => void;
+  initialMode?: PalmStudioMode;
+}
+
+export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate, initialMode = 'camera' }) => {
   const { language, formatNumber } = useI18n();
   const L = (language === 'or' || language === 'hi' ? language : 'en') as PalmLang;
   const tx = (or: string, hi: string, en: string) => (L === 'or' ? or : L === 'hi' ? hi : en);
@@ -284,7 +297,7 @@ export const AdvancePalmReader: React.FC = () => {
   };
 
   // Studio Mode Selection
-  const [activeMode, setActiveMode] = useState<'camera' | 'chakra' | 'manual' | 'shastra' | 'couple_kundali'>('camera');
+  const [activeMode, setActiveMode] = useState<PalmStudioMode>(initialMode);
   const [showHistory, setShowHistory] = useState(false);
   const [showOverlayOnPhoto, setShowOverlayOnPhoto] = useState(true);
   const [showViralCard, setShowViralCard] = useState(false);
@@ -299,6 +312,20 @@ export const AdvancePalmReader: React.FC = () => {
   const [partnerBHeart, setPartnerBHeart] = useState<'clear' | 'faint' | 'broken'>('clear');
   const [partnerBVenus, setPartnerBVenus] = useState<'raised' | 'normal' | 'flat'>('raised');
   const [partnerBGuru, setPartnerBGuru] = useState<'raised' | 'normal' | 'flat'>('raised');
+  const [partnerBPhoto, setPartnerBPhoto] = useState('');
+  const [partnerBScanning, setPartnerBScanning] = useState(false);
+  const [partnerBScanSource, setPartnerBScanSource] = useState<'manual' | 'photo'>('manual');
+  const [partnerBScanErr, setPartnerBScanErr] = useState('');
+
+  const openLinkedTab = (tab: 'jataka' | 'milan') => {
+    if (onNavigate) {
+      onNavigate(tab);
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      window.location.hash = tab;
+    }
+  };
 
   // Explicit Honest Data Source State (NEVER pretend unscanned defaults are real scanned data!)
   const [dataSource, setDataSource] = useState<PalmDataSource>('unscanned');
@@ -428,6 +455,73 @@ export const AdvancePalmReader: React.FC = () => {
       img.src = src;
     });
 
+  // Shared pixel-level CV analyzer used by both Partner-1 (Hero/Camera) and Partner-2 (Couple Sync)
+  const extractAutoPalmFromUrl = async (srcUrl: string): Promise<AutoPalm> => {
+    const img = await loadImg(srcUrl);
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 640 / Math.max(1, img.width));
+    canvas.width = Math.max(2, Math.round(img.width * scale));
+    canvas.height = Math.max(2, Math.round(img.height * scale));
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('Canvas context failed');
+
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return analyzePalmImage({ data: imgData.data, width: canvas.width, height: canvas.height });
+  };
+
+  const handlePartnerBFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const url = String(reader.result);
+      setPartnerBPhoto(url);
+      setPartnerBScanErr('');
+      setPartnerBScanning(true);
+      try {
+        const ap = await extractAutoPalmFromUrl(url);
+        if (ap.quality === 'poor') {
+          setPartnerBScanErr(
+            tx(
+              'ସାଥୀଙ୍କ ହାତ ଠିକ୍ ଭାବେ ଚିହ୍ନଟ ହେଲା ନାହିଁ — ସ୍ପଷ୍ଟ ଆଲୋକରେ ପୁନର୍ବାର ଫଟୋ ନିଅନ୍ତୁ ବା ତଳେ ମାନୁଆଲ୍ ବାଛନ୍ତୁ।',
+              'पार्टनर का हाथ ठीक से पहचाना नहीं जा सका — स्पष्ट रोशनी में फोटो लें या नीचे मैनुअल चुनें।',
+              'Partner palm not clearly detected — retake in even lighting or select manually below.'
+            )
+          );
+          setPartnerBScanning(false);
+          return;
+        }
+        const heartObs = ap.lines.hridaya
+          ? toRekhaObs(ap.lines.hridaya)
+          : { visible: 'faint' as const, length: 'medium' as const, depth: 'shallow' as const, marks: [], conf: 0 };
+        setPartnerBHasta(ap.hasta);
+        setPartnerBHeart(mapHeartVisibleToSync(heartObs.visible));
+        setPartnerBVenus(mapMountLevelToSync(ap.mounts.shukra?.level));
+        setPartnerBGuru(mapMountLevelToSync(ap.mounts.guru?.level));
+        setPartnerBScanSource('photo');
+        setPartnerBScanning(false);
+        showToast(
+          tx(
+            'ସାଥୀ (ପାର୍ଟନର-୨) ପାପୁଲି ସ୍କାନ୍ ସମ୍ପୂର୍ଣ୍ଣ!',
+            'पार्टनर-२ हथेली स्कैन पूर्ण!',
+            'Partner-2 Palm Pixel Scan Complete!'
+          )
+        );
+      } catch {
+        setPartnerBScanErr(
+          tx(
+            'ଫଟୋ ପଢ଼ିବାରେ ତ୍ରୁଟି ଘଟିଲା — ଦୟାକରି ପୁନର୍ବାର ଚେଷ୍ଟା କରନ୍ତୁ।',
+            'फोटो पढ़ने में त्रुटि हुई — कृपया पुनः प्रयास करें।',
+            'Failed to read photo — please try again.'
+          )
+        );
+        setPartnerBScanning(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   // 100% Real Pixel & Geometry Biometric Scan (Zero Fake Timers, Zero Hardcoded Fallbacks)
   const executeScan = async (srcUrl?: string, sourceKind: 'camera_scan' | 'calibration_sample' = 'camera_scan') => {
     const targetSrc = srcUrl || photo;
@@ -447,18 +541,7 @@ export const AdvancePalmReader: React.FC = () => {
     setScanning(true);
 
     try {
-      const img = await loadImg(targetSrc);
-      const canvas = document.createElement('canvas');
-      const scale = Math.min(1, 640 / Math.max(1, img.width));
-      canvas.width = Math.max(2, Math.round(img.width * scale));
-      canvas.height = Math.max(2, Math.round(img.height * scale));
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) throw new Error('Canvas context failed');
-
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-      const ap = analyzePalmImage({ data: imgData.data, width: canvas.width, height: canvas.height });
+      const ap = await extractAutoPalmFromUrl(targetSrc);
       setAuto(ap);
 
       if (ap.quality === 'poor') {
@@ -895,7 +978,7 @@ export const AdvancePalmReader: React.FC = () => {
             }`}
           >
             <Camera className="w-4 h-4 shrink-0" />
-            <span>{tx('AI ସ୍କାନ୍ ଓ 3D ଦର୍ପଣ', 'AI स्कैन व 3D दर्पण', 'AI Scan & 3D Twin')}</span>
+            <span>{tx('ପାପୁଲି ସ୍କାନ୍ ଓ 3D ଦର୍ପଣ', 'हस्त स्कैन व 3D दर्पण', 'Palm Scan & 3D Twin')}</span>
           </button>
 
           <button
@@ -1049,11 +1132,11 @@ export const AdvancePalmReader: React.FC = () => {
         </div>
       )}
 
-      {/* 3. MODE 1: Dual-Panel AI Biometric Camera Scanner + Live 3D Palm Twin */}
+      {/* 3. MODE 1: Dual-Panel Pixel Biometric Camera Scanner + Live 3D Palm Twin */}
       {activeMode === 'camera' && (
         <div className="space-y-6">
           <div className="grid lg:grid-cols-12 gap-6 items-stretch">
-            {/* Left Column: AI Biometric Camera & Real-Time Computer Vision Overlay */}
+            {/* Left Column: Pixel Biometric Camera & Real-Time Computer Vision Overlay */}
             <div className="lg:col-span-6 rounded-3xl border border-amber-400/35 bg-gradient-to-b from-[#150f28]/95 to-[#070916]/95 p-5 flex flex-col justify-between relative overflow-hidden shadow-2xl">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1075,7 +1158,7 @@ export const AdvancePalmReader: React.FC = () => {
                       }`}
                     >
                       {showOverlayOnPhoto
-                        ? tx('👁️ AI ରେଖା ଓ ପର୍ବତ ଦୃଶ୍ୟମାନ', '👁️ AI रेखा व पर्वत दृश्यमान', '👁️ AI Crease Overlay ON')
+                        ? tx('👁️ ପିକ୍ସେଲ୍ ରେଖା ଓ ପର୍ବତ ଦୃଶ୍ୟମାନ', '👁️ पिक्सेल रेखा व पर्वत दृश्यमान', '👁️ Crease & Mount Overlay ON')
                         : tx('📷 କେବଳ ମୂଳ ଫଟୋ', '📷 केवल मूल फोटो', '📷 Original Photo')}
                     </button>
                   )}
@@ -2062,7 +2145,11 @@ export const AdvancePalmReader: React.FC = () => {
                   <span>{tx('ଦମ୍ପତି ୨-ହସ୍ତ ମିଳନ ଓ ଜନ୍ମ କୁଣ୍ଡଳୀ ଷଡ଼ବଳ ସମନ୍ୱୟ', 'दंपति २-हस्त मिलन एवं जन्म कुण्डली षड्बल समन्वय', 'Couple 2-Palm Hasta Milan & Kundali Shadbala Sync')}</span>
                 </h3>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  {tx('ନିଜ ପାପୁଲିକୁ ସାଥୀଙ୍କ ପାପୁଲି ଓ ଜନ୍ମ କୁଣ୍ଡଳୀ ଗ୍ରହ-ବଳ ସହ ତୁଳନା କରନ୍ତୁ', 'अपनी हथेली की पार्टनर व जन्म कुण्डली के षड्बल से तुलना करें', 'Match Partner Palms for Love/Marriage Harmony + Cross-Verify Mounts with Birth Chart')}
+                  {tx(
+                    'ଏହି ସୁବିଧାରେ ୨ଟି କାମ ହୁଏ: (୧) ଆପଣ ଓ ସାଥୀଙ୍କ ପାପୁଲି ମିଳନ ଏବଂ (୨) ନିଜ ଜନ୍ମ କୁଣ୍ଡଳୀ ଗ୍ରହ-ବଳ ସହ ହାତ ପର୍ବତର ତୁଳନା।',
+                    'यह सुविधा २ काम करती है: (१) आपकी व पार्टनर की हथेली का विवाह-प्रेम मिलान, और (२) आपकी जन्म कुण्डली के ग्रह-बल (षड्बल) से हाथ के पर्वतों का मिलान।',
+                    '2-in-1 Vedic Sync: (1) Compare your palm with your partner’s palm for relationship harmony, and (2) Cross-check your palm mounts with your saved Birth Kundali Shadbala.'
+                  )}
                 </p>
               </div>
               {!canUseCoupleKundali && (
@@ -2091,24 +2178,142 @@ export const AdvancePalmReader: React.FC = () => {
               )}
             </div>
 
-            {!canUseCoupleKundali ? (
-              <div className="rounded-2xl border border-pink-400/30 bg-black/50 p-6 text-center space-y-3">
-                <Lock className="w-8 h-8 text-pink-300 mx-auto" />
-                <p className="text-sm font-bold text-pink-100">
+            {/* Always-Visible 3-Step Visual Explainer & Live Input Status */}
+            <div data-testid="couple-kundali-explainer" className="grid md:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-2xl border border-pink-400/25 bg-slate-950/65 p-4 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-pink-200">
+                    💞 {tx('ଭାଗ ୧: ଦମ୍ପତି ୨-ହସ୍ତ ମିଳନ (Hasta Milan)', 'भाग १: दंपति २-हस्त मिलन (Hasta Milan)', 'Part 1: Couple 2-Palm Compatibility')}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${hasActiveData ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>
+                    {hasActiveData ? tx('✓ ଆପଣଙ୍କ ହାତ ପ୍ରସ୍ତୁତ', '✓ आपकी हथेली तैयार', '✓ Your Palm Ready') : tx('ପ୍ରଥମେ ନିଜ ହାତ ସ୍କାନ୍ କରନ୍ତୁ', 'पहले अपनी हथेली स्कैन करें', 'Scan Your Palm First')}
+                  </span>
+                </div>
+                <p className="text-slate-300 leading-relaxed">
                   {tx(
-                    'ଦମ୍ପତି ୨-ହସ୍ତ ମିଳନ ଏବଂ ଜନ୍ମ କୁଣ୍ଡଳୀ ଷଡ଼ବଳ ସମନ୍ୱୟ ଅନଲକ୍ କରି ପ୍ରିଣ୍ଟେବଲ୍ PDF ପାଆନ୍ତୁ।',
-                    'दंपति २-हस्त मिलन एवं जन्म कुण्डली षड्बल समन्वय अनलॉक कर प्रिंटेबल PDF प्राप्त करें।',
-                    'Unlock Couple 2-Palm Compatibility & Birth Kundali Cross-Verification + Printable A4 PDF.'
+                    'ପ୍ରଥମେ ଟ୍ୟାବ୍-୧ ରେ ନିଜ ପାପୁଲି ସ୍କାନ୍ (ବା ବିସ୍ତୃତ ପରୀକ୍ଷା ରେ ବାଛନ୍ତୁ)। ତା’ପରେ ଏଠାରେ ସାଥୀ (ପାର୍ଟନର-୨)ଙ୍କ ପାପୁଲି ଫଟୋ ଅପଲୋଡ୍ କରନ୍ତୁ କିମ୍ବା ତତ୍ତ୍ୱ, ହୃଦୟ ରେଖା ଓ ଶୁକ୍ର-ଗୁରୁ ପର୍ବତ ବାଛି ଦାମ୍ପତ୍ୟ ତାଳମେଳ ଦେଖନ୍ତୁ।',
+                    'पहले टैब-१ से अपनी हथेली स्कैन करें। फिर यहाँ पार्टनर-२ की हथेली का फोटो अपलोड करें (या मैनुअल चुनें) — दोनों के पंचभूत तत्त्व, हृदय रेखा व शुक्र-गुरु पर्वत से दांपत्य तालमेल तुरंत दिखेगा।',
+                    'Scan or customize your own palm in Tab 1, then upload Partner-2’s palm photo (or pick traits below) to compare 5-Element harmony, Heart Lines, and Venus-Jupiter marriage synergy.'
                   )}
                 </p>
               </div>
+
+              <div className="rounded-2xl border border-sky-400/25 bg-slate-950/65 p-4 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-sky-200">
+                    🪐 {tx('ଭାଗ ୨: ହସ୍ତ ପର୍ବତ ↔ ଜନ୍ମ କୁଣ୍ଡଳୀ ଷଡ଼ବଳ', 'भाग २: हस्त पर्वत ↔ जन्म कुण्डली षड्बल', 'Part 2: Palm Mounts ↔ Birth Kundali Sync')}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${kundaliCrossCheck.hasChart ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>
+                    {kundaliCrossCheck.hasChart
+                      ? `✓ ${kundaliCrossCheck.nativeName}`
+                      : tx('କୁଣ୍ଡଳୀ ସେଭ୍ ହୋଇନାହିଁ', 'कुण्डली सेव नहीं है', 'No Saved Chart')}
+                  </span>
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  {tx(
+                    'ଆପଣଙ୍କ ଫ୍ୟାମିଲି ଭଲ୍ଟରେ ଥିବା ଜନ୍ମ କୁଣ୍ଡଳୀର ୭ଟି ମୁଖ୍ୟ ଗ୍ରହ (ସୂର୍ଯ୍ୟ–ମଙ୍ଗଳ) ଷଡ଼ବଳ % କୁ ଆପଣଙ୍କ ହାତର ୯ ପର୍ବତ ଉଚ୍ଚତା ସହ ତୁଳନା କରି ଦେଖାଏ — କେଉଁ ଗ୍ରହ ଜନ୍ମରୁ ଶକ୍ତିଶାଳୀ ଓ କେଉଁଟି କର୍ମ ଦ୍ୱାରା ଉନ୍ନତ ହୋଇଛି।',
+                    'आपकी सेव की गई जन्म कुण्डली के ७ मुख्य ग्रहों (सूर्य–मंगल) के षड्बल % की तुलना आपकी हथेली के पर्वतों से करता है — जिससे पता चलता है कि कौन सा ग्रह जन्म से बली है और कौन पुरुषार्थ से सुधरा है।',
+                    'Automatically reads your primary saved Birth Kundali from Family Vault and cross-checks its 7 planetary Shadbala strengths (Surya–Mangala) against your palm’s 9 planetary mounts.'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            {!canUseCoupleKundali ? (
+              <div className="rounded-2xl border border-pink-400/30 bg-black/50 p-5 text-center space-y-3">
+                <Lock className="w-7 h-7 text-pink-300 mx-auto" />
+                <p className="text-sm font-bold text-pink-100">
+                  {tx(
+                    'ଦମ୍ପତି ୨-ହସ୍ତ ମିଳନ, ସାଥୀ ଫଟୋ ସ୍କାନ୍, ଜନ୍ମ କୁଣ୍ଡଳୀ ଷଡ଼ବଳ ସମନ୍ୱୟ ଓ ପ୍ରିଣ୍ଟେବଲ୍ A4 PDF ଅନଲକ୍ କରନ୍ତୁ।',
+                    'दंपति २-हस्त मिलन, पार्टनर फोटो स्कैन, जन्म कुण्डली षड्बल मिलान व प्रिंटेबल A4 PDF अनलॉक करें।',
+                    'Unlock Couple 2-Palm Matching, Partner-2 Photo Scan, Kundali Shadbala Cross-Check & Printable A4 PDF.'
+                  )}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveMode('camera')}
+                    className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-slate-100 cursor-pointer"
+                  >
+                    ✋ {tx('ପ୍ରଥମେ ନିଜ ହାତ ସ୍କାନ୍ କରନ୍ତୁ', 'पहले अपनी हथेली स्कैन करें', 'Step 1: Scan Your Palm')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openLinkedTab('jataka')}
+                    className="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-xs font-bold text-sky-200 cursor-pointer"
+                  >
+                    📜 {tx('ଜନ୍ମ କୁଣ୍ଡଳୀ ଟ୍ୟାବ୍ ଖୋଲନ୍ତୁ', 'जन्म कुण्डली टैब खोलें', 'Step 2: Save Birth Kundali')}
+                  </button>
+                </div>
+              </div>
             ) : (
               <div className="grid lg:grid-cols-2 gap-6">
-                {/* Partner 2 Selector & Match */}
+                {/* Partner 1 Summary + Partner 2 Photo Scan / Selector & Match */}
                 <div className="rounded-2xl border border-white/15 bg-black/45 p-5 space-y-4">
-                  <h4 className="text-sm font-extrabold text-amber-200">
-                    💞 {tx('ସାଥୀ (ପାର୍ଟନର-୨) ହସ୍ତ ବିବରଣୀ', 'पार्टनर-२ हस्त विवरण', 'Partner-2 Palm Configuration')}
-                  </h4>
+                  {/* Live Partner-1 Baseline Box */}
+                  <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="space-y-0.5">
+                      <div className="font-extrabold text-emerald-200">
+                        🙋 {tx('ପାର୍ଟନର-୧ (ଆପଣଙ୍କ ସକ୍ରିୟ ହାତ)', 'पार्टनर-१ (आपकी सक्रिय हथेली)', 'Partner-1 (Your Active Palm)')}: {seekerName || tx('ସାଧକ', 'साधक', 'Seeker')}
+                      </div>
+                      <div className="text-[11px] text-slate-300">
+                        {elementLabel} • {REKHA_META.hridaya[L === 'or' ? 'shortOr' : L === 'hi' ? 'shortHi' : 'shortEn']}: <strong className="text-white">{rekha.hridaya.visible}</strong> • {tx('ଶୁକ୍ର', 'शुक्र', 'Venus')}: <strong className="text-white">{parvat.shukra.level}</strong>
+                      </div>
+                    </div>
+                    {!hasActiveData && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveMode('camera')}
+                        className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer"
+                      >
+                        {tx('ନିଜ ହାତ ସ୍କାନ୍ କରନ୍ତୁ', 'अपना हाथ स्कैन करें', 'Scan Your Palm')}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-extrabold text-amber-200">
+                      💞 {tx('ପାର୍ଟନର-୨ (ସାଥୀ) ହସ୍ତ ସ୍କାନ୍ ବା ବିବରଣୀ', 'पार्टनर-२ (जीवनसाथी) हस्त स्कैन व विवरण', 'Partner-2 Palm Scan or Setup')}
+                    </h4>
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 border border-pink-400/45 text-pink-100 text-[11px] font-extrabold cursor-pointer transition">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>
+                        {partnerBScanning
+                          ? tx('ସ୍କାନ୍ ଚାଲିଛି...', 'स्कैन हो रहा है...', 'Scanning...')
+                          : tx('ସାଥୀଙ୍କ ହାତ ଫଟୋ ସ୍କାନ୍', 'पार्टनर की हथेली स्कैन करें', 'Upload Partner-2 Photo')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        data-testid="palm-partner2-upload"
+                        onChange={handlePartnerBFileUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  {partnerBPhoto && (
+                    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-950/80 border border-pink-400/25 text-xs">
+                      <img src={partnerBPhoto} alt="Partner 2 Palm" className="w-12 h-12 rounded-lg object-cover border border-white/15 shrink-0" />
+                      <div className="space-y-0.5">
+                        <div className="font-bold text-pink-200">
+                          {partnerBScanSource === 'photo'
+                            ? tx('✓ ସାଥୀଙ୍କ ଫଟୋରୁ ଲକ୍ଷଣ ସ୍ୱୟଂ ନିଆଯାଇଛି', '✓ पार्टनर की फोटो से लक्षण स्वतः पहचाने गए', '✓ Traits extracted from Partner-2 palm pixels')
+                            : tx('ସାଥୀଙ୍କ ଫଟୋ ସଂଲଗ୍ନ', 'पार्टनर फोटो संलग्न', 'Partner-2 photo attached')}
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          {tx('ଆବଶ୍ୟକ ହେଲେ ତଳେ ମାନୁଆଲ୍ ସଂଶୋଧନ କରିପାରିବେ।', 'चाहें तो नीचे मैनुअल बदलाव कर सकते हैं।', 'You may fine-tune any detected dropdown below.')}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {partnerBScanErr && (
+                    <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-xs font-semibold">
+                      {partnerBScanErr}
+                    </div>
+                  )}
+
                   <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
                     <input
                       type="text"
@@ -2130,7 +2335,7 @@ export const AdvancePalmReader: React.FC = () => {
                     </select>
                     <select
                       value={partnerBHeart}
-                      onChange={e => setPartnerBHeart(e.target.value as any)}
+                      onChange={e => setPartnerBHeart(e.target.value as 'clear' | 'faint' | 'broken')}
                       className="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-white"
                     >
                       <option value="clear">{tx('ହୃଦୟ ରେଖା: ସ୍ପଷ୍ଟ', 'हृदय रेखा: स्पष्ट', 'Heart: Clear')}</option>
@@ -2139,7 +2344,7 @@ export const AdvancePalmReader: React.FC = () => {
                     </select>
                     <select
                       value={partnerBVenus}
-                      onChange={e => setPartnerBVenus(e.target.value as any)}
+                      onChange={e => setPartnerBVenus(e.target.value as 'raised' | 'normal' | 'flat')}
                       className="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-white"
                     >
                       <option value="raised">{tx('ଶୁକ୍ର ପର୍ବତ: ଉନ୍ନତ', 'शुक्र पर्वत: उन्नत', 'Venus: Raised')}</option>
@@ -2148,7 +2353,7 @@ export const AdvancePalmReader: React.FC = () => {
                     </select>
                     <select
                       value={partnerBGuru}
-                      onChange={e => setPartnerBGuru(e.target.value as any)}
+                      onChange={e => setPartnerBGuru(e.target.value as 'raised' | 'normal' | 'flat')}
                       className="rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-white sm:col-span-2"
                     >
                       <option value="raised">{tx('ଗୁରୁ ପର୍ବତ: ଉନ୍ନତ', 'गुरु पर्वत: उन्नत', 'Jupiter: Raised')}</option>
@@ -2168,11 +2373,31 @@ export const AdvancePalmReader: React.FC = () => {
 
                 {/* Palm <-> Kundali Shadbala Sync */}
                 <div className="rounded-2xl border border-white/15 bg-black/45 p-5 space-y-4">
-                  <h4 className="text-sm font-extrabold text-sky-200">
-                    🪐 {tx('ଜନ୍ମ କୁଣ୍ଡଳୀ ଷଡ଼ବଳ ଓ ୯ ପର୍ବତ ମିଳାନ', 'जन्म कुण्डली षड्बल व ९ पर्वत मिलान', 'Kundali Shadbala vs Palm Mounts Sync')}
-                  </h4>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-extrabold text-sky-200">
+                      🪐 {tx('ଜନ୍ମ କୁଣ୍ଡଳୀ ଷଡ଼ବଳ ଓ ୯ ପର୍ବତ ମିଳାନ', 'जन्म कुण्डली षड्बल व ९ पर्वत मिलान', 'Kundali Shadbala vs Palm Mounts Sync')}
+                    </h4>
+                    <button
+                      type="button"
+                      data-testid="palm-open-kundali-btn"
+                      onClick={() => openLinkedTab('jataka')}
+                      className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-[11px] font-bold cursor-pointer"
+                    >
+                      📜 {kundaliCrossCheck.hasChart ? tx('କୁଣ୍ଡଳୀ ବଦଳାନ୍ତୁ', 'कुण्डली बदलें', 'Edit / Switch Kundali') : tx('କୁଣ୍ଡଳୀ ସେଭ୍ କରନ୍ତୁ', 'जन्म कुण्डली बनाएँ', 'Open Birth Kundali')}
+                    </button>
+                  </div>
                   <p className="text-xs text-slate-200">{kundaliCrossCheck.summary}</p>
-                  {kundaliCrossCheck.hasChart && (
+                  {!kundaliCrossCheck.hasChart ? (
+                    <div className="rounded-xl bg-sky-500/10 border border-sky-400/30 p-4 space-y-2 text-xs text-slate-200">
+                      <div className="font-bold text-sky-200">
+                        {tx('କେମିତି ସଂଯୋଗ କରିବେ:', 'कैसे लिंक करें:', 'How to link your Birth Chart in 2 quick steps:')}
+                      </div>
+                      <ol className="list-decimal list-inside space-y-1 text-[11px] text-slate-300">
+                        <li>{tx('ଉପର "କୁଣ୍ଡଳୀ ସେଭ୍ କରନ୍ତୁ" ବଟନ୍ ଦବାଇ ଜନ୍ମ ତାରିଖ, ସମୟ ଓ ସ୍ଥାନ ଦିଅନ୍ତୁ।', 'ऊपर "जन्म कुण्डली बनाएँ" दबाकर जन्म तिथि, समय व स्थान सहेजें।', 'Click "Open Birth Kundali" above and save your Birth Date, Time & City.')}</li>
+                        <li>{tx('ଏହି ଟ୍ୟାବ୍‌କୁ ଫେରିଆସନ୍ତୁ — ୭ଟି ଗ୍ରହର ଷଡ଼ବଳ % ସ୍ୱୟଂ ଦେଖାଯିବ।', 'इस टैब पर वापस आएँ — आपके ७ ग्रहों का षड्बल % व हथेली मिलान स्वतः दिखेगा।', 'Return here to see live 7-planet Shadbala % vs Palm Mount verification.')}</li>
+                      </ol>
+                    </div>
+                  ) : (
                     <div className="space-y-2 max-h-60 overflow-y-auto pr-1 text-xs">
                       {kundaliCrossCheck.rows.map(row => (
                         <div key={row.parvatKey} className="p-2.5 rounded-xl bg-slate-950/80 border border-white/10 flex items-center justify-between gap-2">
@@ -2189,14 +2414,24 @@ export const AdvancePalmReader: React.FC = () => {
                       ))}
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setPatrikaPdfModal({ open: true, mode: 'couple_kundali' })}
-                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <FileText className="w-4 h-4" />
-                    <span>{tx('ଦମ୍ପତି ଓ କୁଣ୍ଡଳୀ ସମନ୍ୱୟ PDF ଡାଉନଲୋଡ୍', 'दंपति व कुण्डली समन्वय PDF डाउनलोड', 'Export Couple & Kundali Sync PDF')}</span>
-                  </button>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openLinkedTab('milan')}
+                      className="sm:w-1/2 py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Compass className="w-4 h-4 text-pink-300" />
+                      <span>{tx('୩୬-ଗୁଣ ଅଷ୍ଟକୂଟ ମିଳନ', '३६-गुण अष्टकूट मिलान', 'Open 36-Guna Milan')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPatrikaPdfModal({ open: true, mode: 'couple_kundali' })}
+                      className="sm:w-1/2 py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <FileText className="w-4 h-4" />
+                      <span>{tx('ଦମ୍ପତି ଓ କୁଣ୍ଡଳୀ PDF', 'दंपति व कुण्डली PDF', 'Export Sync PDF')}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

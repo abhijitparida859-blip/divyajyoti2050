@@ -45,9 +45,12 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
   const now = Date.now();
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[language] || obj.or;
 
+  const parseDashDateMs = (isoStr: string): number =>
+    isoStr.includes('T') ? new Date(isoStr).getTime() : new Date(`${isoStr}T00:00:00+05:30`).getTime();
+
   const isPeriodActiveNow = (period: DashaPeriod): boolean => {
-    const s = period.startMs ?? new Date(period.startDate).getTime();
-    const e = period.endMs ?? new Date(period.endDate).getTime();
+    const s = period.startMs ?? parseDashDateMs(period.startDate);
+    const e = period.endMs ?? parseDashDateMs(period.endDate);
     return now >= s && now < e;
   };
 
@@ -288,8 +291,8 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
                               if (expandedPrat !== pratKey || !prat.subDashas) return null;
                               return (
                                 <div key={`${pratKey}_drawer`} className="rounded-xl border border-violet-500/35 bg-[#090d1f] p-3 space-y-2">
-                                  <div className="text-[11px] font-bold text-violet-300 flex items-center justify-between">
-                                    <span>
+                                  <div className="text-[11px] font-bold text-violet-300 flex flex-wrap items-center justify-between gap-1.5">
+                                    <span className="leading-snug">
                                       {tGraha(maha.planet)} ➔ {tGraha(antar.planet)} ➔ {tGraha(prat.planet)} • {tierLabels.sookshma} ({formatNumber(prat.subDashas.length)})
                                     </span>
                                     <span className="text-[10px] text-slate-400 font-mono">

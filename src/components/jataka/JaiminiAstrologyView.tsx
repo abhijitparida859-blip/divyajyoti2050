@@ -82,10 +82,30 @@ export const JaiminiAstrologyView: React.FC<Props> = ({ jaimini }) => {
         </div>
       </div>
 
-      <div className="sm:hidden text-[10px] text-amber-300/80 font-semibold text-right -mb-4">
-        {pick({ en: '← Swipe table →', hi: '← सारणी स्वाइप करें →', or: '← ସାରଣୀ ସ୍ୱାଇପ୍ କରନ୍ତୁ →' })}
+      {/* Mobile Jaimini Chara Karaka Cards */}
+      <div className="md:hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {jaimini.charaKarakas.map(k => (
+          <div key={k.karaka} className="rounded-2xl border border-slate-800 bg-cosmic-950/80 p-3 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-xs text-amber-300">
+                <span className="px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-[10px] font-mono shrink-0">
+                  {k.karaka}
+                </span>
+                <span>{k.karakaName[language]}</span>
+              </div>
+              <span className="text-xs font-bold text-slate-100 shrink-0">{tGraha(k.planet)}</span>
+            </div>
+            <div className="flex items-center justify-between text-xs bg-slate-900/65 rounded-xl px-2.5 py-1.5">
+              <span className="text-cosmic-celestial font-semibold">{tRashi(k.sign)}</span>
+              <span className="font-mono text-slate-300">{formatSignDMS(k.degreeInSign, false, formatNumber)}</span>
+            </div>
+            <p className="text-[11px] text-slate-300 leading-snug">{k.signification[language]}</p>
+          </div>
+        ))}
       </div>
-      <div className="overflow-x-auto mobile-touch-scroll">
+
+      {/* Desktop Chara Karaka Table */}
+      <div className="hidden md:block overflow-x-auto mobile-touch-scroll">
         <table className="w-full text-left text-xs text-slate-200 min-w-[560px]">
           <thead>
             <tr className="border-b border-slate-800 text-slate-400 font-semibold">

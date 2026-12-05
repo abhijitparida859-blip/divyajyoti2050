@@ -391,9 +391,10 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
           </div>
 
           {/* Card 4: Safe Gemstone & Lucky Key */}
-          <div
+          <button
+            type="button"
             onClick={() => onGoTab('remedies')}
-            className="rounded-2xl border border-cyan-400/30 bg-[#080e20]/90 p-4 space-y-2 hover:border-cyan-400/60 transition-colors cursor-pointer"
+            className="w-full text-left rounded-2xl border border-cyan-400/30 bg-[#080e20]/90 p-4 space-y-2 hover:border-cyan-400/60 transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-black text-cyan-300 flex items-center gap-1.5">
@@ -407,7 +408,7 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
             <p className="text-xs text-slate-200 leading-relaxed">
               {summaryCards.gemSafeEasy.body[language]}
             </p>
-          </div>
+          </button>
         </div>
       </div>
 

@@ -108,11 +108,45 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
         </div>
       </div>
 
-      {/* Power Matrix Table */}
-      <div className="sm:hidden text-[10px] text-amber-300/80 font-semibold text-right -mb-4">
-        {language === 'or' ? '← ସାରଣୀ ସ୍ୱାଇପ୍ କରନ୍ତୁ →' : language === 'hi' ? '← सारणी स्वाइप करें →' : '← Swipe table →'}
+      {/* Mobile Power Matrix Cards */}
+      <div className="md:hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {rows.map((r) => (
+          <div key={r.pName} className="rounded-2xl border border-slate-800 bg-cosmic-950/80 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-bold text-sm text-slate-100 font-serif">
+                <span className="w-2.5 h-2.5 rounded-full bg-cosmic-gold shrink-0" />
+                <span>{tGraha(r.pName)}</span>
+                {r.isVargottama && (
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-sans">
+                    <Gem className="w-3 h-3" /> {T.vargottama}
+                  </span>
+                )}
+              </div>
+              <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold shrink-0 ${dignityBadge(r.p.dignity)}`}>
+                {DIGNITY_NAMES_TRILINGUAL[r.p.dignity]?.[language] ?? r.p.dignity}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-slate-300 bg-slate-900/65 rounded-xl px-2.5 py-1.5">
+              <span>{T.d1}: <strong className="text-slate-100">{tRashi(r.p.sign)}</strong></span>
+              <span className="text-slate-500">➔</span>
+              <span>{T.d9}: <strong className={r.isVargottama ? 'text-emerald-300' : 'text-slate-200'}>{tRashi(r.p.navamshaSign)}</strong></span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div className={`h-full rounded-full bg-gradient-to-r ${powerBarColor(r.powerIndex)}`} style={{ width: `${r.powerIndex}%` }} />
+              </div>
+              <span className="text-[11px] font-black text-slate-200 shrink-0">{formatNumber(r.powerIndex)}</span>
+              {r.p.isRetrograde && <RotateCcw className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+              {r.p.isCombust && <Flame className="w-3.5 h-3.5 text-orange-400 shrink-0" />}
+            </div>
+          </div>
+        ))}
       </div>
-      <div className="overflow-x-auto mobile-touch-scroll">
+
+      {/* Desktop Power Matrix Table */}
+      <div className="hidden md:block overflow-x-auto mobile-touch-scroll">
         <table className="w-full text-xs sm:text-sm border-collapse min-w-[600px]">
           <thead>
             <tr className="text-slate-400 border-b border-slate-800">

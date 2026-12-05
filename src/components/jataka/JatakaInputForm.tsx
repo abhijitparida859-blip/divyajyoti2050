@@ -5,6 +5,7 @@ import {
   getLocalizedNativeName,
   transliterateName,
 } from '../../localization/nameTransliteration';
+import { toggleVoiceNameRecognition } from '../../localization/voiceNameCapture';
 import { PlaceLocation } from '../../core/jataka/odisha_geography_db';
 import { parseDateTimeWithTimezone } from '../../core/jataka/kundali_engine';
 import { getLocalSolarDayInfo } from '../../core/astronomy/solar_lunar';
@@ -18,10 +19,6 @@ import {
   Calendar,
   Clock,
   Sparkles,
-  Orbit,
-  Grid,
-  Compass,
-  Layers,
   Globe,
   Sun,
   Moon,
@@ -43,7 +40,7 @@ const ELEMENT_TRILINGUAL: Record<'Agni' | 'Prithvi' | 'Vayu' | 'Jala', { or: str
 
 interface Props {
   nativeName: string;
-  setNativeName: (n: string) => void;
+  setNativeName: (n: string, opts?: { fromLangSync?: boolean }) => void;
   nativePhotoUrl?: string;
   setNativePhotoUrl?: (url: string) => void;
   gender: 'male' | 'female' | 'other';
@@ -61,6 +58,10 @@ interface Props {
   ascSign: string;
   ascDegree: number;
   moonSign?: string;
+  mobileOpen?: boolean;
+  onMobileOpenChange?: (open: boolean) => void;
+  /** Rendered inside the phone bottom sheet: drops the card chrome & duplicate hero (profile pill already shows it). */
+  sheetMode?: boolean;
 }
 
 function compressPortraitFile(file: File): Promise<string> {
@@ -142,17 +143,25 @@ export const JatakaInputForm: React.FC<Props> = ({
   birthDateStr, setBirthDateStr,
   birthTimeStr, setBirthTimeStr,
   selectedLocation, onSelectLocation,
-  chartStyle, setChartStyle,
+  chartStyle: _chartStyle, setChartStyle: _setChartStyle,
   divisionalChart, setDivisionalChart,
   ascSign, ascDegree,
   moonSign,
+  mobileOpen,
+  onMobileOpenChange,
+  sheetMode = false,
 }) => {
   const { t, formatNumber, tRashi, language } = useI18n();
   const dateInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
-  // Collapsible on mobile (<768px) so the birth chart appears right above the fold instead of 1,500px down!
-  const [mobileFormOpen, setMobileFormOpen] = useState(false);
+  const [internalMobileOpen, setInternalMobileOpen] = useState(false);
+  const mobileFormOpen = mobileOpen ?? internalMobileOpen;
+  const setMobileFormOpen = (val: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof val === 'function' ? val(mobileFormOpen) : val;
+    if (onMobileOpenChange) onMobileOpenChange(next);
+    else setInternalMobileOpen(next);
+  };
   const [isListeningName, setIsListeningName] = useState(false);
   const [voiceFeedback, setVoiceFeedback] = useState('');
   const prevLangRef = useRef(language);
@@ -163,7 +172,7 @@ export const JatakaInputForm: React.FC<Props> = ({
       if (nativeName.trim()) {
         const converted = cleanAndConvertSpokenName(nativeName, language);
         if (converted && converted !== nativeName) {
-          setNativeName(converted);
+          setNativeName(converted, { fromLangSync: true });
         }
       }
     }
@@ -212,106 +221,19 @@ export const JatakaInputForm: React.FC<Props> = ({
   };
 
   const handleToggleVoiceName = () => {
-    if (typeof window === 'undefined') return;
-    if (isListeningName && recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        /* ignore */
-      }
-      setIsListeningName(false);
-      return;
-    }
-
-    const SpeechRec =
-      (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any }).SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
-
-    if (!SpeechRec) {
-      setVoiceFeedback(
-        language === 'or'
-          ? 'ଏହି ବ୍ରାଉଜରରେ ଭଏସ୍ ଇନପୁଟ୍ ଉପଲବ୍ଧ ନାହିଁ — ଦୟାକରି ଟାଇପ୍ କରନ୍ତୁ (ଆପେଆପେ ଓଡ଼ିଆରେ ବଦଳିବ)।'
-          : language === 'hi'
-          ? 'इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है — किसी भी भाषा में टाइप करें, स्वतः हिंदी में बदल जाएगा।'
-          : 'Voice input is not supported in this browser — type in any language to auto-convert.'
-      );
-      setTimeout(() => setVoiceFeedback(''), 4200);
-      return;
-    }
-
-    const startWithLocale = (recLang: string, allowFallback: boolean) => {
-      try {
-        const rec = new SpeechRec();
-        recognitionRef.current = rec;
-        rec.lang = recLang;
-        rec.continuous = false;
-        rec.interimResults = false;
-        rec.maxAlternatives = 1;
-
-        rec.onstart = () => {
-          setIsListeningName(true);
-          setVoiceFeedback(
-            language === 'or'
-              ? '🎤 କୁହନ୍ତୁ… ଯେକୌଣସି ଭାଷାରେ ନାମ କୁହନ୍ତୁ (ଓଡ଼ିଆରେ ଲେଖାଯିବ)'
-              : language === 'hi'
-              ? '🎤 बोलिए… किसी भी भाषा में नाम बोलें (स्वतः हिंदी में लिखा जाएगा)'
-              : '🎤 Listening… speak the name in any Indian language or English'
-          );
-        };
-
-        rec.onresult = (event: any) => {
-          const transcript = String(event?.results?.[0]?.[0]?.transcript || '').trim();
-          if (transcript) {
-            const converted = cleanAndConvertSpokenName(transcript, language);
-            if (converted) {
-              setNativeName(converted);
-              setVoiceFeedback(
-                language === 'or'
-                  ? `✓ ନାମ ଲେଖାଗଲା: ${converted}`
-                  : language === 'hi'
-                  ? `✓ नाम दर्ज हुआ: ${converted}`
-                  : `✓ Name captured: ${converted}`
-              );
-              setTimeout(() => setVoiceFeedback(''), 3400);
-            }
-          }
-          setIsListeningName(false);
-        };
-
-        rec.onerror = (ev: any) => {
-          const code = String(ev?.error || '');
-          if (allowFallback && (code === 'language-not-supported' || code === 'service-not-allowed')) {
-            startWithLocale('en-IN', false);
-            return;
-          }
-          setIsListeningName(false);
-          if (code !== 'aborted' && code !== 'no-speech') {
-            setVoiceFeedback(
-              language === 'or'
-                ? 'ମାଇକ୍ ଅନୁମତି ଯାଞ୍ଚ କରନ୍ତୁ ବା ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।'
-                : language === 'hi'
-                ? 'माइक अनुमति जाँचें या पुनः बोलने का प्रयास करें।'
-                : 'Please allow microphone access and try speaking again.'
-            );
-            setTimeout(() => setVoiceFeedback(''), 3400);
-          } else {
-            setVoiceFeedback('');
-          }
-        };
-
-        rec.onend = () => {
-          setIsListeningName(false);
-        };
-
-        rec.start();
-      } catch {
-        setIsListeningName(false);
-      }
-    };
-
-    // Start with hi-IN for Hindi, or-IN (with instant en-IN fallback) for Odia, en-IN for English
-    const preferredLocale = language === 'hi' ? 'hi-IN' : language === 'or' ? 'or-IN' : 'en-IN';
-    startWithLocale(preferredLocale, preferredLocale !== 'en-IN');
+    toggleVoiceNameRecognition({
+      language,
+      isListening: isListeningName,
+      recognitionRef,
+      onListeningChange: setIsListeningName,
+      onNameCaptured: setNativeName,
+      onFeedback: (msg, autoClearMs) => {
+        setVoiceFeedback(msg);
+        if (autoClearMs) {
+          setTimeout(() => setVoiceFeedback(''), autoClearMs);
+        }
+      },
+    });
   };
 
   const solarInfo = useMemo(() => {
@@ -417,23 +339,26 @@ export const JatakaInputForm: React.FC<Props> = ({
     return getLocalizedNativeName(trimmed, language) || trimmed;
   }, [nativeName, language]);
 
-  const chartStyles: { id: 'east' | 'north' | 'south' | 'west' | '3d'; icon: React.ReactNode; label: string; title: string }[] = [
-    { id: 'east', icon: <Grid className="w-3.5 h-3.5" />, label: t('chart_east'), title: 'East Indian / Odia Chouka' },
-    { id: 'north', icon: <Layers className="w-3.5 h-3.5" />, label: t('chart_north'), title: 'North Indian Diamond' },
-    { id: 'south', icon: <Grid className="w-3.5 h-3.5 rotate-45" />, label: t('chart_south'), title: 'South Indian Box' },
-    { id: 'west', icon: <Compass className="w-3.5 h-3.5" />, label: t('chart_west'), title: 'Western Circular Wheel' },
-    { id: '3d', icon: <Orbit className="w-3.5 h-3.5" />, label: t('chart_3d'), title: '3D Celestial Sphere' },
-  ];
-
   return (
-    <div className="relative rounded-3xl border border-amber-400/35 bg-gradient-to-br from-[#0e162c] via-[#090f20] to-[#050812] p-4 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.68)] space-y-5">
+    <div
+      data-testid={sheetMode ? 'jataka-input-form-sheet' : undefined}
+      className={
+        sheetMode
+          ? 'relative space-y-3.5'
+          : 'relative rounded-3xl border border-amber-400/35 bg-gradient-to-br from-[#0e162c] via-[#090f20] to-[#050812] p-3.5 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.68)] space-y-4'
+      }
+    >
       {/* Crisp Gold Crown Accent Line (Zero overflow-hidden so location dropdown never clips!) */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] rounded-t-3xl bg-gradient-to-r from-transparent via-amber-400/80 to-transparent" />
-      <div className="pointer-events-none absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-amber-500/25 to-transparent" />
+      {!sheetMode && (
+        <>
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] rounded-t-3xl bg-gradient-to-r from-transparent via-amber-400/80 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-amber-500/25 to-transparent" />
+        </>
+      )}
 
-      {/* ===== 1. ROYAL 3D JYOTISHA CREST HERO & CONTROL DOCK ===== */}
-      <div className="relative z-10 flex flex-col gap-3 sm:gap-4 border-b border-amber-400/15 pb-3.5 sm:pb-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+      {/* ===== 1. ROYAL 3D JYOTISHA CREST HERO & CONTROL DOCK ===== (kept mounted but hidden in the phone sheet so the photo <input> still works) */}
+      <div className={`relative z-10 flex-col gap-3 border-b border-amber-400/15 pb-3.5 ${sheetMode ? 'hidden' : 'flex'}`}>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Left: Photorealistic 3D 24K Gold Jyotisha Crest Medallion (or Native Portrait Photo!) + Native Title */}
           <div className="flex items-center gap-3 sm:gap-5 min-w-0">
             {setNativePhotoUrl && (
@@ -560,13 +485,13 @@ export const JatakaInputForm: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Right: Mobile Edit Birth Details Button + D1/D9 Toggle */}
-          <div className="flex items-center justify-between md:justify-end gap-2 shrink-0">
+          {/* Right: Mobile Done/Edit Button + Quick D1/D9 Toggle */}
+          <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0">
             <button
               type="button"
               data-testid="jataka-mobile-edit-toggle"
               onClick={() => setMobileFormOpen(v => !v)}
-              className="md:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 text-xs font-black shadow-md active:scale-95 cursor-pointer"
+              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 text-xs font-black shadow-md active:scale-95 cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>
@@ -603,35 +528,10 @@ export const JatakaInputForm: React.FC<Props> = ({
             </div>
           </div>
         </div>
-
-        {/* Clean Sleek 5-Chart Architecture Bar (Horizontal touch scroll on phone) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto mobile-touch-scroll no-scrollbar bg-[#060b18] border border-slate-800 p-1.5 rounded-2xl">
-          {chartStyles.map(cs => {
-            const active = chartStyle === cs.id;
-            return (
-              <button
-                key={cs.id}
-                type="button"
-                onClick={() => setChartStyle(cs.id)}
-                title={cs.title}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? cs.id === '3d'
-                      ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 text-slate-950 font-black shadow-md'
-                      : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black shadow-sm'
-                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-amber-200'
-                }`}
-              >
-                {cs.icon}
-                <span>{cs.label}</span>
-              </button>
-            );
-          })}
-        </div>
       </div>
 
-      {/* ===== 2 & 3. COLLAPSIBLE ON MOBILE (<768px), ALWAYS OPEN ON DESKTOP ===== */}
-      <div className={`${mobileFormOpen ? 'block' : 'hidden md:block'} space-y-4`}>
+      {/* ===== 2 & 3. COLLAPSIBLE ON MOBILE (<1024px), OPEN ON DESKTOP ===== */}
+      <div className={`${mobileFormOpen || typeof mobileOpen === 'undefined' ? 'block' : 'hidden lg:block'} space-y-3.5`}>
       {/* ===== 2. CRISP 3-COLUMN BENTO INPUT CONSOLE (ZERO BLUR, PHONE-READY CONTRAST) ===== */}
       <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {/* Bento Card 1: Name, Compact Trilingual Bar & Segmented Gender */}
@@ -655,10 +555,10 @@ export const JatakaInputForm: React.FC<Props> = ({
                 autoComplete="off"
                 placeholder={
                   language === 'or'
-                    ? 'ନାମ ଲେଖନ୍ତୁ ବା 🎤 କୁହନ୍ତୁ (ଆପେଆପେ ଓଡ଼ିଆରେ)'
+                    ? 'ନାମ ଲେଖନ୍ତୁ ବା 🎤 କୁହନ୍ତୁ'
                     : language === 'hi'
-                    ? 'नाम लिखें या 🎤 बोलें (स्वतः हिंदी में)'
-                    : 'Type or 🎤 speak name in any language'
+                    ? 'नाम लिखें या 🎤 बोलें'
+                    : 'Type or 🎤 speak name'
                 }
                 onChange={(e) => setNativeName(e.target.value.replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 80))}
                 onBlur={() => {
@@ -731,8 +631,8 @@ export const JatakaInputForm: React.FC<Props> = ({
                   )}
                   <span className="text-[11px] text-slate-300 truncate">
                     {nativePhotoUrl
-                      ? (language === 'or' ? 'ଫଟୋ ଯୋଡ଼ାଯାଇଛି (PDF ଓ WhatsApp)' : language === 'hi' ? 'फोटो जुड़ा है (PDF व WhatsApp)' : 'Photo added (PDF & WhatsApp)')
-                      : (language === 'or' ? 'ଜାତକଙ୍କ ଫଟୋ (PDF ଓ WhatsApp କାର୍ଡ)' : language === 'hi' ? 'जातक का फोटो (PDF व WhatsApp कार्ड)' : 'Native Photo (for PDF & Card)')}
+                      ? (language === 'or' ? 'ଫଟୋ ଯୋଡ଼ାଯାଇଛି (PDF/କାର୍ଡ)' : language === 'hi' ? 'फोटो जुड़ा है (PDF/कार्ड)' : 'Photo added (PDF/Card)')
+                      : (language === 'or' ? 'ଜାତକଙ୍କ ଫଟୋ (PDF ଓ କାର୍ଡ)' : language === 'hi' ? 'जातक का फोटो (PDF व कार्ड)' : 'Native Photo (PDF/Card)')}
                   </span>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -870,13 +770,13 @@ export const JatakaInputForm: React.FC<Props> = ({
               </span>
             </label>
 
-            <div className="flex items-center gap-1">
+            <div className="flex min-w-0 items-center gap-1">
               <select
                 aria-label={language === 'or' ? 'ଘଣ୍ଟା' : language === 'hi' ? 'घंटा' : 'Hour'}
                 data-testid="jataka-birth-hour-select"
                 value={hour12}
                 onChange={(e) => handleTimeChange(Number(e.target.value), minutes, seconds, isPM)}
-                className="min-h-[40px] bg-[#060b17] border border-slate-700 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer"
+                className="min-h-[40px] min-w-0 bg-[#060b17] border border-slate-700 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer"
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map(h => (
                   <option key={h} value={h} className="bg-[#060b17] text-white">
@@ -884,13 +784,13 @@ export const JatakaInputForm: React.FC<Props> = ({
                   </option>
                 ))}
               </select>
-              <span className="text-amber-400 font-black text-sm">:</span>
+              <span className="text-amber-400 font-black text-sm shrink-0">:</span>
               <select
                 aria-label={language === 'or' ? 'ମିନିଟ୍' : language === 'hi' ? 'मिनट' : 'Minute'}
                 data-testid="jataka-birth-minute-select"
                 value={minutes}
                 onChange={(e) => handleTimeChange(hour12, Number(e.target.value), seconds, isPM)}
-                className="min-h-[40px] bg-[#060b17] border border-slate-700 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer"
+                className="min-h-[40px] min-w-0 bg-[#060b17] border border-slate-700 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer"
               >
                 {Array.from({ length: 60 }, (_, i) => i).map(m => (
                   <option key={m} value={m} className="bg-[#060b17] text-white">
@@ -898,14 +798,14 @@ export const JatakaInputForm: React.FC<Props> = ({
                   </option>
                 ))}
               </select>
-              <span className="text-amber-400 font-black text-sm">:</span>
+              <span className="text-amber-400 font-black text-sm shrink-0">:</span>
               <select
                 aria-label={language === 'or' ? 'ସେକେଣ୍ଡ' : language === 'hi' ? 'सेकंड' : 'Second'}
                 data-testid="jataka-birth-second-select"
                 value={seconds}
                 onChange={(e) => handleTimeChange(hour12, minutes, Number(e.target.value), isPM)}
                 title={language === 'or' ? 'ସେକେଣ୍ଡ (୦୦–୫୯)' : language === 'hi' ? 'सेकंड (००–५९)' : 'Seconds (00–59)'}
-                className="min-h-[40px] bg-[#060b17] border border-amber-400/35 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-amber-200 focus:outline-none focus:border-amber-400 cursor-pointer"
+                className="min-h-[40px] min-w-0 bg-[#060b17] border border-amber-400/35 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-amber-200 focus:outline-none focus:border-amber-400 cursor-pointer"
               >
                 {Array.from({ length: 60 }, (_, i) => i).map(s => (
                   <option key={s} value={s} className="bg-[#060b17] text-white">
@@ -914,24 +814,28 @@ export const JatakaInputForm: React.FC<Props> = ({
                 ))}
               </select>
 
-              <div className="flex flex-1 rounded-xl overflow-hidden border border-slate-700 bg-[#060b17] min-h-[40px] min-w-[82px]">
+              <div className="ml-auto flex shrink-0 rounded-xl overflow-hidden border border-slate-700 bg-[#060b17] min-h-[40px] min-w-[68px]">
                 <button
                   type="button"
+                  data-testid="jataka-birth-ampm-am"
                   onClick={() => handleTimeChange(hour12, minutes, seconds, false)}
-                  className={`flex-1 py-2 px-1.5 text-[11px] sm:text-xs font-black transition-colors cursor-pointer ${
+                  title={language === 'or' ? 'ପୂର୍ବାହ୍ନ (AM • 00:00–11:59)' : language === 'hi' ? 'पूर्वाह्न (AM • 00:00–11:59)' : 'AM (00:00–11:59)'}
+                  className={`flex-1 py-2 px-2 text-xs font-black tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
                     !isPM ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950' : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  {language === 'or' ? 'ପୂର୍ବାହ୍ନ' : language === 'hi' ? 'पूर्वाह्न' : 'AM'}
+                  AM
                 </button>
                 <button
                   type="button"
+                  data-testid="jataka-birth-ampm-pm"
                   onClick={() => handleTimeChange(hour12, minutes, seconds, true)}
-                  className={`flex-1 py-2 px-1.5 text-[11px] sm:text-xs font-black transition-colors cursor-pointer ${
+                  title={language === 'or' ? 'ଅପରାହ୍ନ (PM • 12:00–23:59)' : language === 'hi' ? 'अपराह्न (PM • 12:00–23:59)' : 'PM (12:00–23:59)'}
+                  className={`flex-1 py-2 px-2 text-xs font-black tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
                     isPM ? 'bg-gradient-to-r from-orange-400 to-amber-400 text-slate-950' : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  {language === 'or' ? 'ଅପରାହ୍ନ' : language === 'hi' ? 'अपराह्न' : 'PM'}
+                  PM
                 </button>
               </div>
             </div>

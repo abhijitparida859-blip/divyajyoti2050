@@ -59,10 +59,44 @@ export const BhavaChalitView: React.FC<Props> = ({ bhavaChalit }) => {
         </div>
       )}
 
-      <div className="sm:hidden text-[10px] text-amber-300/80 font-semibold text-right -mb-3">
-        {pick({ en: '← Swipe table →', hi: '← सारणी स्वाइप करें →', or: '← ସାରଣୀ ସ୍ୱାଇପ୍ କରନ୍ତୁ →' })}
+      {/* Mobile Bhava Chalit Cusp Cards */}
+      <div className="md:hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {bhavaChalit.cusps.map(c => (
+          <div key={c.houseNumber} className="rounded-2xl border border-slate-800 bg-cosmic-950/80 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-cosmic-gold">
+                {pick({ en: `Bhava ${c.houseNumber}`, hi: `भाव ${formatNumber(c.houseNumber)}`, or: `ଭାବ ${formatNumber(c.houseNumber)}` })}
+              </span>
+              <span className="text-xs font-semibold text-cosmic-celestial">{tRashi(c.sign)}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono bg-slate-900/70 rounded-xl p-2">
+              <div>
+                <span className="text-slate-400 block font-sans">{pick({ en: 'Start', hi: 'आरंभ', or: 'ଆରମ୍ଭ' })}</span>
+                <span className="text-slate-300">{formatDegWithSign(c.bhavaArambha)}</span>
+              </div>
+              <div>
+                <span className="text-amber-300/80 block font-sans">{pick({ en: 'Peak', hi: 'मध्य', or: 'ମଧ୍ୟ' })}</span>
+                <span className="text-amber-300 font-bold">{formatDegWithSign(c.bhavaMadhya)}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block font-sans">{pick({ en: 'End', hi: 'अंत', or: 'ଅନ୍ତ' })}</span>
+                <span className="text-slate-300">{formatDegWithSign(c.bhavaAnta)}</span>
+              </div>
+            </div>
+            <div className="text-xs flex items-center justify-between gap-2">
+              <span className="text-[10px] text-slate-400">{pick({ en: 'Grahas:', hi: 'ग्रह:', or: 'ଗ୍ରହ:' })}</span>
+              {c.planetsInBhava.length > 0 ? (
+                <span className="font-bold text-amber-300">{c.planetsInBhava.map(p => tGraha(p)).join(', ')}</span>
+              ) : (
+                <span className="text-slate-600">—</span>
+              )}
+            </div>
+          </div>
+        ))}
       </div>
-      <div className="overflow-x-auto mobile-touch-scroll">
+
+      {/* Desktop Table */}
+      <div className="hidden md:block overflow-x-auto mobile-touch-scroll">
         <table className="w-full text-left text-xs text-slate-200 min-w-[620px]">
           <thead>
             <tr className="border-b border-slate-800 text-slate-400 font-semibold">

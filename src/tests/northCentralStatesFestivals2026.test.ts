@@ -236,8 +236,8 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Bihar', 'chaiti_chhath', '2026-03-24');
     expectSingleDate('Bihar', 'veer_kunwar_singh_jayanti', '2026-04-23', { govt: true });
     expectSingleDate('Bihar', 'janaki_navami', '2026-04-25', { govt: true });
-    // Patna (85.14E) catches Aswina Krishna 8 (t=23) at sunrise on 2026-10-04
-    expectSingleDate('Bihar', 'jitiya', '2026-10-04');
+    // Pradosha-Vyapini Aswina Krishna 8 (Jitiya Vrat) falls on Saturday 2026-10-03 across Bihar & UP (Parana Oct 4)
+    expectSingleDate('Bihar', 'jitiya', '2026-10-03');
     expectSingleDate('Bihar', 'chhath_puja', '2026-11-15', { govt: true });
     expectSingleDate('Bihar', 'kartika_purnima', '2026-11-24', { govt: true, enContains: 'Sonepur Mela' });
     expectSingleDate('Bihar', 'vivah_panchami', '2026-12-14');

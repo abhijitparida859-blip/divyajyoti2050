@@ -4,7 +4,7 @@
 //  • Authentic pre-dawn Vedic weekday alignment (00:00–Sunrise belongs to previous night!)
 //  • Hoisted memoized ChoghadiyaColumn (ZERO 1-second DOM remount thrashing!)
 // ============================================================================
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { DayPanjika } from '../../types/panjika';
 import { WEEKDAYS } from '../../core/panjika/panjika_engine';
@@ -141,7 +141,11 @@ const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
                   </div>
 
                   <div className="text-right shrink-0">
-                    <div className="font-mono text-[10px] sm:text-[11px] font-bold text-slate-200">
+                    <div
+                      className={`text-[10px] sm:text-[11px] font-bold text-slate-200 ${
+                        language === 'en' ? 'font-mono' : 'font-sans'
+                      }`}
+                    >
                       {formatTime(toClockLabel(s.start))} – {formatTime(toClockLabel(s.end))}
                     </div>
                     {s.live && (
@@ -172,6 +176,32 @@ const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
   }
 );
 
+function describeAstadalaSector(
+  cx: number,
+  cy: number,
+  innerR: number,
+  outerR: number,
+  startDeg: number,
+  endDeg: number
+): string {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const x1 = cx + outerR * Math.cos(toRad(startDeg));
+  const y1 = cy + outerR * Math.sin(toRad(startDeg));
+  const x2 = cx + outerR * Math.cos(toRad(endDeg));
+  const y2 = cy + outerR * Math.sin(toRad(endDeg));
+  const x3 = cx + innerR * Math.cos(toRad(endDeg));
+  const y3 = cy + innerR * Math.sin(toRad(endDeg));
+  const x4 = cx + innerR * Math.cos(toRad(startDeg));
+  const y4 = cy + innerR * Math.sin(toRad(startDeg));
+  return [
+    `M ${x1.toFixed(2)} ${y1.toFixed(2)}`,
+    `A ${outerR} ${outerR} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
+    `L ${x3.toFixed(2)} ${y3.toFixed(2)}`,
+    `A ${innerR} ${innerR} 0 0 0 ${x4.toFixed(2)} ${y4.toFixed(2)}`,
+    'Z',
+  ].join(' ');
+}
+
 export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
   panjika,
   tomorrowSunrise,
@@ -183,6 +213,10 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
     language === 'or' ? or : language === 'hi' ? hi : en;
 
   const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    setNow(new Date());
+  }, [selectedDate, panjika.date]);
 
   const isViewingToday = useMemo(() => {
     const target = selectedDate || panjika.date;
@@ -214,7 +248,7 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
   const inDay = isViewingToday && !!(sunrise && sunset && now >= sunrise && now < sunset);
   const morningNight = isViewingToday && !!(sunrise && now < sunrise);
   const nightFrom = morningNight
-    ? prevSet ?? (sunrise ? new Date(sunrise.getTime() - 86400000) : null)
+    ? prevSet ?? (sunset ? new Date(sunset.getTime() - 86400000) : null)
     : sunset;
   const nightTo = morningNight ? sunrise : nextRise;
   const inNight = isViewingToday && !!(nightFrom && nightTo && now >= nightFrom && now < nightTo);
@@ -255,13 +289,14 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
   const daySlots = build(sunrise, sunset, DAY_CYCLE, DAY_START[wdIdx], inDay);
   const nightSlots = build(nightFrom, nightTo, NIGHT_CYCLE, NIGHT_START[nightWdIdx], inNight);
 
-  const activeSlots = inDay ? daySlots : nightSlots;
-  const activeIdx = activeSlots.findIndex((s) => s.live);
-  const activeSlot = activeIdx >= 0 ? activeSlots[activeIdx] : null;
+  const activeSlots = isViewingToday ? (inDay ? daySlots : nightSlots) : daySlots;
+  const liveIdx = activeSlots.findIndex((s) => s.live);
+  const activeIdx = liveIdx >= 0 ? liveIdx : 0;
+  const activeSlot = activeSlots[activeIdx] || null;
 
-  // Pointer angle on the 8-Sector 3D Astadala Chakra
+  // Pointer angle on the 8-Sector 3D Astadala Chakra (live needle today; Sunrise slot 1 preview for other dates)
   const dialFraction =
-    activeIdx >= 0 && activeSlot ? (activeIdx + activeSlot.progressPct / 100) / 8 : 0;
+    liveIdx >= 0 && activeSlot ? (liveIdx + activeSlot.progressPct / 100) / 8 : 0.0625;
   const pointerDeg = dialFraction * 360 - 90;
 
   return (
@@ -278,7 +313,7 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
           <Sparkles className="h-4 w-4 text-amber-300" />
           {L('ଅଷ୍ଟଦଳ ଚୌଘଡ଼ିଆ କାଳଚକ୍ର (ଦିବା ଓ ରାତ୍ରି)', 'अष्टदल चौघड़िया कालचक्र (दिन व रात्रि)', 'Astadala Choghadiya Auspicious Clock')}
         </span>
-        <span className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold uppercase tracking-wider text-slate-300">
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
             {L('ଶୁଭ / ଅମୃତ / ଲାଭ', 'शुभ / अमृत / लाभ', 'Auspicious')}
@@ -299,44 +334,152 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
         <div className="mb-4 flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-amber-400/35 bg-gradient-to-r from-slate-950/90 via-indigo-950/50 to-slate-950/90 p-3.5 shadow-lg">
           <div className="flex items-center gap-4">
             <div
-              className="relative h-16 w-16 shrink-0 flex items-center justify-center rounded-full border border-amber-400/40 bg-cosmic-950 shadow-[0_0_25px_rgba(245,158,11,0.3)]"
-              style={{ transform: 'perspective(300px) rotateX(14deg)' }}
+              className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 flex items-center justify-center rounded-full border border-amber-400/50 bg-[#050816] shadow-[0_0_32px_rgba(245,158,11,0.34),inset_0_0_18px_rgba(56,189,248,0.16)]"
+              style={{ transform: 'perspective(320px) rotateX(14deg)' }}
             >
-              <svg viewBox="0 0 100 100" className="h-14 w-14">
-                <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(251,191,36,0.4)" strokeWidth="2" />
-                <circle cx="50" cy="50" r="30" fill="none" stroke="rgba(56,189,248,0.3)" strokeWidth="1" strokeDasharray="3 2" />
+              <svg viewBox="0 0 120 120" className="h-[76px] w-[76px] sm:h-[90px] sm:w-[90px] overflow-visible">
+                <defs>
+                  <radialGradient id="dialHubGrad" cx="35%" cy="30%" r="70%">
+                    <stop offset="0%" stopColor="#fef08a" />
+                    <stop offset="55%" stopColor="#f59e0b" />
+                    <stop offset="100%" stopColor="#92400e" />
+                  </radialGradient>
+                  <linearGradient id="needleGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#ffffff" />
+                    <stop offset="50%" stopColor="#fde047" />
+                    <stop offset="100%" stopColor="#d97706" />
+                  </linearGradient>
+                </defs>
+
+                {/* Smoothly Rotating Outer 24-Tick Vedic Kaal-Chakra Ring */}
+                <g>
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="54"
+                    fill="none"
+                    stroke="rgba(251,191,36,0.45)"
+                    strokeWidth="1.2"
+                    strokeDasharray="2 5.06"
+                  />
+                  <animateTransform
+                    attributeName="transform"
+                    type="rotate"
+                    from="0 60 60"
+                    to="360 60 60"
+                    dur="40s"
+                    repeatCount="indefinite"
+                  />
+                </g>
+
+                {/* Outer Brass Rim */}
+                <circle cx="60" cy="60" r="50.5" fill="none" stroke="rgba(251,191,36,0.42)" strokeWidth="1.6" />
+
+                {/* 8 Live Color-Coded Astadala Choghadiya Energy Wedges */}
                 {Array.from({ length: 8 }, (_, idx) => {
-                  const a = (idx * 45 - 90) * (Math.PI / 180);
+                  const startDeg = idx * 45 - 90;
+                  const endDeg = startDeg + 45;
+                  const midRad = ((startDeg + 22.5) * Math.PI) / 180;
+                  const divRad = (startDeg * Math.PI) / 180;
                   const isCurrent = idx === activeIdx;
+                  const slotQuality = QUALITY[activeSlots[idx]?.name || 'Chal'] || 'travel';
+                  const sectorFill =
+                    slotQuality === 'good'
+                      ? isCurrent
+                        ? 'rgba(16,185,129,0.52)'
+                        : 'rgba(16,185,129,0.14)'
+                      : slotQuality === 'travel'
+                        ? isCurrent
+                          ? 'rgba(56,189,248,0.5)'
+                          : 'rgba(56,189,248,0.13)'
+                        : isCurrent
+                          ? 'rgba(244,63,94,0.48)'
+                          : 'rgba(244,63,94,0.13)';
+                  const nodeColor =
+                    slotQuality === 'good'
+                      ? '#34d399'
+                      : slotQuality === 'travel'
+                        ? '#38bdf8'
+                        : '#fb7185';
+                  const nx = 60 + 40 * Math.cos(midRad);
+                  const ny = 60 + 40 * Math.sin(midRad);
+
                   return (
                     <g key={idx}>
-                      <line
-                        x1="50"
-                        y1="50"
-                        x2={50 + 44 * Math.cos(a)}
-                        y2={50 + 44 * Math.sin(a)}
-                        stroke={isCurrent ? '#fbbf24' : 'rgba(148,163,184,0.3)'}
-                        strokeWidth={isCurrent ? '2.2' : '1'}
+                      <path
+                        d={describeAstadalaSector(60, 60, 27, 49.5, startDeg + 1.4, endDeg - 1.4)}
+                        fill={sectorFill}
+                        stroke={isCurrent ? nodeColor : 'rgba(148,163,184,0.16)'}
+                        strokeWidth={isCurrent ? '1.3' : '0.6'}
                       />
+                      <line
+                        x1="60"
+                        y1="60"
+                        x2={60 + 50 * Math.cos(divRad)}
+                        y2={60 + 50 * Math.sin(divRad)}
+                        stroke={isCurrent ? '#fbbf24' : 'rgba(148,163,184,0.22)'}
+                        strokeWidth={isCurrent ? '1.4' : '0.7'}
+                      />
+                      {isCurrent && (
+                        <circle cx={nx} cy={ny} r="6.5" fill="none" stroke={nodeColor} strokeWidth="1.2" opacity="0.7">
+                          <animate attributeName="r" values="3.8;8.6;3.8" dur="2.1s" repeatCount="indefinite" />
+                          <animate attributeName="opacity" values="0.85;0.1;0.85" dur="2.1s" repeatCount="indefinite" />
+                        </circle>
+                      )}
                       <circle
-                        cx={50 + 38 * Math.cos(a + (22.5 * Math.PI) / 180)}
-                        cy={50 + 38 * Math.sin(a + (22.5 * Math.PI) / 180)}
-                        r={isCurrent ? '4' : '2.2'}
-                        fill={isCurrent ? '#34d399' : '#64748b'}
+                        cx={nx}
+                        cy={ny}
+                        r={isCurrent ? '4.2' : '2.3'}
+                        fill={isCurrent ? nodeColor : 'rgba(148,163,184,0.65)'}
+                        stroke={isCurrent ? '#ffffff' : 'none'}
+                        strokeWidth="0.9"
                       />
                     </g>
                   );
                 })}
-                <line
-                  x1="50"
-                  y1="50"
-                  x2={50 + 34 * Math.cos((pointerDeg * Math.PI) / 180)}
-                  y2={50 + 34 * Math.sin((pointerDeg * Math.PI) / 180)}
-                  stroke="#fef08a"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                />
-                <circle cx="50" cy="50" r="5" fill="#f59e0b" />
+
+                {/* Counter-Rotating Inner Sacred Geometry Ring */}
+                <g>
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="23"
+                    fill="rgba(15,23,42,0.75)"
+                    stroke="rgba(56,189,248,0.4)"
+                    strokeWidth="1"
+                    strokeDasharray="3 2.5"
+                  />
+                  <animateTransform
+                    attributeName="transform"
+                    type="rotate"
+                    from="360 60 60"
+                    to="0 60 60"
+                    dur="24s"
+                    repeatCount="indefinite"
+                  />
+                </g>
+
+                {/* Live 1-Second Sweeping Pulse Ray (Today) */}
+                {isViewingToday && (
+                  <line
+                    x1="60"
+                    y1="60"
+                    x2={60 + 46 * Math.cos(((now.getUTCSeconds() * 6 - 90) * Math.PI) / 180)}
+                    y2={60 + 46 * Math.sin(((now.getUTCSeconds() * 6 - 90) * Math.PI) / 180)}
+                    stroke="rgba(56,189,248,0.65)"
+                    strokeWidth="1.1"
+                    strokeLinecap="round"
+                  />
+                )}
+
+                {/* Sculpted 3D Golden Choghadiya Hand (Exact pointerDeg Preserved!) */}
+                <g transform={`rotate(${pointerDeg + 90} 60 60)`}>
+                  <polygon points="60,18 63.2,58 60,70 56.8,58" fill="url(#needleGrad)" />
+                </g>
+
+                {/* 3D Jewel Center Hub */}
+                <circle cx="60" cy="60" r="6.5" fill="url(#dialHubGrad)" stroke="#fef08a" strokeWidth="1" />
+                <circle cx="60" cy="60" r="2.2" fill="#34d399" />
               </svg>
             </div>
 
@@ -344,47 +487,65 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
               <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
                 <Clock className="h-3 w-3" />
                 <span>
-                  {inDay
+                  {!isViewingToday
                     ? L(
-                        `ବର୍ତ୍ତମାନ ଦିବା ଚୌଘଡ଼ିଆ (ପ୍ରହର ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
-                        `वर्तमान दिन चौघड़िया (प्रहर ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
-                        `Live Day Slot ${activeIdx + 1}/8`
+                        `ସୂର୍ଯ୍ୟୋଦୟ ଦିବା ଚୌଘଡ଼ିଆ (ଖଣ୍ଡ ${formatNumber(1)}/${formatNumber(8)})`,
+                        `सूर्योदय दिन चौघड़िया (खंड ${formatNumber(1)}/${formatNumber(8)})`,
+                        'Sunrise Day Choghadiya (Slot 1/8)'
                       )
-                    : L(
-                        `ବର୍ତ୍ତମାନ ରାତ୍ରି ଚୌଘଡ଼ିଆ (ପ୍ରହର ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
-                        `वर्तमान रात्रि चौघड़िया (प्रहर ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
-                        `Live Night Slot ${activeIdx + 1}/8`
-                      )}
+                    : inDay
+                      ? L(
+                          `ବର୍ତ୍ତମାନ ଦିବା ଚୌଘଡ଼ିଆ (ଖଣ୍ଡ ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
+                          `वर्तमान दिन चौघड़िया (खंड ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
+                          `Live Day Choghadiya ${activeIdx + 1}/8`
+                        )
+                      : L(
+                          `ବର୍ତ୍ତମାନ ରାତ୍ରି ଚୌଘଡ଼ିଆ (ଖଣ୍ଡ ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
+                          `वर्तमान रात्रि चौघड़िया (खंड ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
+                          `Live Night Choghadiya ${activeIdx + 1}/8`
+                        )}
                 </span>
               </div>
               <div className="font-serif text-base sm:text-lg font-black text-amber-100 mt-0.5">
                 {NAME_TR[activeSlot.name]?.[language]} — {RULER_TR[activeSlot.name]?.[language]}
               </div>
               <div className="text-xs text-slate-300 font-medium">
-                {formatTime(toClockLabel(activeSlot.start))} – {formatTime(toClockLabel(activeSlot.end))} ({formatNumber(activeSlot.progressPct)}% {L('ସମ୍ପନ୍ନ', 'संपन्न', 'elapsed')})
+                {formatTime(toClockLabel(activeSlot.start))} – {formatTime(toClockLabel(activeSlot.end))}
+                {isViewingToday ? ` (${formatNumber(activeSlot.progressPct)}% ${L('ସମ୍ପନ୍ନ', 'संपन्न', 'elapsed')})` : ''}
               </div>
             </div>
           </div>
 
-          <div className="rounded-xl border border-amber-400/35 bg-amber-500/15 px-3.5 py-2 text-center shrink-0">
-            <div className="text-[10px] font-bold uppercase text-amber-200/80">
-              {L('ପରବର୍ତ୍ତୀ ଚୌଘଡ଼ିଆ ପାଇଁ ବାକି', 'अगले चौघड़िया में शेष', 'Next Slot In')}
+          {isViewingToday ? (
+            <div className="rounded-xl border border-amber-400/35 bg-amber-500/15 px-3.5 py-2 text-center shrink-0">
+              <div className="text-[10px] font-bold uppercase text-amber-200/80">
+                {L('ପରବର୍ତ୍ତୀ ଚୌଘଡ଼ିଆ ପାଇଁ ବାକି', 'अगले चौघड़िया में शेष', 'Next Slot In')}
+              </div>
+              <div className="font-mono text-base font-black text-amber-100 tabular-nums">
+                {formatNumber(
+                  `${pad2(Math.floor(activeSlot.remainingSec / 60))}:${pad2(activeSlot.remainingSec % 60)}`
+                )}{' '}
+                <span className="text-[10px] text-amber-300">{L('ମି:ସେ', 'मि:से', 'm:s')}</span>
+              </div>
             </div>
-            <div className="font-mono text-base font-black text-amber-100 tabular-nums">
-              {formatNumber(
-                `${pad2(Math.floor(activeSlot.remainingSec / 60))}:${pad2(activeSlot.remainingSec % 60)}`
-              )}{' '}
-              <span className="text-[10px] text-amber-300">{L('ମି:ସେ', 'मि:से', 'm:s')}</span>
+          ) : (
+            <div className="rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-2 text-center shrink-0">
+              <div className="text-[10px] font-bold uppercase text-cyan-200/90">
+                {L('ଅଷ୍ଟଦଳ ଚୌଘଡ଼ିଆ ଚକ୍ର', 'अष्टदल चौघड़िया चक्र', '8-Slot Day Dial')}
+              </div>
+              <div className="text-xs font-bold text-slate-200 mt-0.5">
+                {L('ସୂର୍ଯ୍ୟୋଦୟରୁ ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्योदय से सूर्यास्त', 'Sunrise to Sunset')}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ChoghadiyaColumn
           title={L(
-            `ଦିବା ଚୌଘଡ଼ିଆ (${formatNumber(8)} ପ୍ରହର)`,
-            `दिन चौघड़िया (${formatNumber(8)} प्रहर)`,
+            `ଦିବା ଚୌଘଡ଼ିଆ (${formatNumber(8)} ଖଣ୍ଡ)`,
+            `दिन चौघड़िया (${formatNumber(8)} खंड)`,
             'Day Choghadiya (8 Slots)'
           )}
           icon={<Sun className="h-4 w-4 text-amber-400" />}
@@ -399,8 +560,8 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
             morningNight
               ? L('ଚାଲୁଥିବା ରାତ୍ରି ଚୌଘଡ଼ିଆ', 'चल रही रात्रि चौघड़िया', 'Current Night Choghadiya')
               : L(
-                  `ଆଜିର ରାତ୍ରି ଚୌଘଡ଼ିଆ (${formatNumber(8)} ପ୍ରହର)`,
-                  `रात्रि चौघड़िया (${formatNumber(8)} प्रहर)`,
+                  `${isViewingToday ? 'ଆଜିର ' : ''}ରାତ୍ରି ଚୌଘଡ଼ିଆ (${formatNumber(8)} ଖଣ୍ଡ)`,
+                  `रात्रि चौघड़िया (${formatNumber(8)} खंड)`,
                   'Night Choghadiya (8 Slots)'
                 )
           }

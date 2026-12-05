@@ -420,9 +420,9 @@ export async function requestMobileGPSLocation(): Promise<{
         const nearestOdisha = findNearestOdishaCity(lat, lon);
         const odishaDistKm = calculateHaversineDistanceKm(lat, lon, nearestOdisha.lat, nearestOdisha.lon);
 
-        let nameOr = nearestOdisha.nameOr.split(' ')[0];
-        let nameHi = nearestOdisha.nameHi.split(' ')[0];
-        let nameEn = nearestOdisha.nameEn.split(' ')[0];
+        let nameOr = nearestOdisha.nameOr.split(' (')[0].split(',')[0].trim();
+        let nameHi = nearestOdisha.nameHi.split(' (')[0].split(',')[0].trim();
+        let nameEn = nearestOdisha.nameEn.split(' (')[0].split(',')[0].trim();
         let regionOr = nearestOdisha.districtOr;
         let stateEn = nearestOdisha.stateEn || 'Odisha';
         let distKm = Math.round(odishaDistKm);

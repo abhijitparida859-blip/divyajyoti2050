@@ -414,16 +414,45 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const formatTime = (timeStr: string): string => {
     if (!timeStr) return '';
-    let res = timeStr;
+    if (language === 'en') return timeStr;
+
+    const getPeriodLabel = (h24: number): string => {
+      if (language === 'hi') {
+        if (h24 >= 0 && h24 < 4) return 'निशीथ';
+        if (h24 >= 4 && h24 < 7) return 'प्रातः';
+        if (h24 >= 7 && h24 < 12) return 'पूर्वाह्न';
+        if (h24 >= 12 && h24 < 17) return 'अपराह्न';
+        if (h24 >= 17 && h24 < 20) return 'सायं';
+        return 'रात्रि';
+      }
+      if (h24 >= 0 && h24 < 4) return 'ନିଶୀଥ';
+      if (h24 >= 4 && h24 < 7) return 'ପ୍ରାତଃ';
+      if (h24 >= 7 && h24 < 12) return 'ପୂର୍ବାହ୍ନ';
+      if (h24 >= 12 && h24 < 17) return 'ଅପରାହ୍ନ';
+      if (h24 >= 17 && h24 < 20) return 'ସନ୍ଧ୍ୟା';
+      return 'ରାତ୍ରି';
+    };
+
+    const digits = language === 'hi' ? DEV_NUMERALS : ODIA_NUMERALS;
+    let res = timeStr.replace(
+      /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)/gi,
+      (_match, hStr: string, mStr: string, sStr: string | undefined, mer: string) => {
+        const h12 = parseInt(hStr, 10);
+        const isPm = mer.toUpperCase() === 'PM';
+        const h24 = (h12 % 12) + (isPm ? 12 : 0);
+        const clock = sStr ? `${hStr}:${mStr}:${sStr}` : `${hStr}:${mStr}`;
+        return `${clock} ${getPeriodLabel(h24)}`;
+      }
+    );
+
+    // Fallback for any standalone AM/PM token without an accompanying HH:MM
     if (language === 'hi') {
-      res = res.replace(/AM/gi, 'पूर्वाह्न').replace(/PM/gi, 'अपराह्न');
-      return res.replace(/\d/g, d => DEV_NUMERALS[parseInt(d, 10)]);
+      res = res.replace(/\bAM\b/gi, 'पूर्वाह्न').replace(/\bPM\b/gi, 'अपराह्न');
+    } else {
+      res = res.replace(/\bAM\b/gi, 'ପୂର୍ବାହ୍ନ').replace(/\bPM\b/gi, 'ଅପରାହ୍ନ');
     }
-    if (language === 'or') {
-      res = res.replace(/AM/gi, 'ପୂର୍ବାହ୍ନ').replace(/PM/gi, 'ଅପରାହ୍ନ');
-      return res.replace(/\d/g, d => ODIA_NUMERALS[parseInt(d, 10)]);
-    }
-    return res;
+
+    return res.replace(/\d/g, d => digits[parseInt(d, 10)]);
   };
 
   return (

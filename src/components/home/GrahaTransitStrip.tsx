@@ -24,7 +24,7 @@ const RASHIS = [
 const RASHI_DIAL_LABELS: Record<'or' | 'hi' | 'en', readonly string[]> = {
   or: ['ମେଷ', 'ବୃଷ', 'ମିଥୁନ', 'କର୍କଟ', 'ସିଂହ', 'କନ୍ୟା', 'ତୁଳା', 'ବିଛା', 'ଧନୁ', 'ମକର', 'କୁମ୍ଭ', 'ମୀନ'],
   hi: ['मेष', 'वृषभ', 'मिथुन', 'कर्क', 'सिंह', 'कन्या', 'तुला', 'वृश्चिक', 'धनु', 'मकर', 'कुंभ', 'मीन'],
-  en: ['MESHA', 'VRISHA', 'MITHUNA', 'KARKA', 'SIMHA', 'KANYA', 'TULA', 'VRISCHIKA', 'DHANU', 'MAKARA', 'KUMBHA', 'MEENA'],
+  en: ['MESHA', 'VRISHABHA', 'MITHUNA', 'KARKA', 'SIMHA', 'KANYA', 'TULA', 'VRISCHIKA', 'DHANU', 'MAKARA', 'KUMBHA', 'MEENA'],
 };
 
 interface GrahaDef {
@@ -568,31 +568,47 @@ const GrahaOrbPreview: React.FC<{ graha: GrahaDef; size?: number; active?: boole
 
 interface Props {
   selectedDate?: string;
+  sunrise?: string;
   onNavigate?: (tab: NavTab) => void;
 }
 
-export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate }) => {
+export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNavigate }) => {
   const { language, formatNumber, tRashi, tGraha, tNakshatra } = useI18n();
   const L = (or: string, hi: string, en: string) =>
     language === 'or' ? or : language === 'hi' ? hi : en;
 
   const [liveNow, setLiveNow] = useState<Date>(() => new Date());
+  useEffect(() => {
+    setLiveNow(new Date());
+  }, [selectedDate]);
   const [selectedKey, setSelectedKey] = useState<string>('Surya');
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'3d' | 'top'>('3d');
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
 
-  useVisibilitySafeInterval(() => setLiveNow(new Date()), 30000);
-
-  const evalDate = useMemo(() => {
-    if (!selectedDate) return liveNow;
+  const isViewingToday = useMemo(() => {
+    if (!selectedDate) return true;
     const istToday = getIstCivilDateParts(liveNow);
     const todayIso = `${istToday.year}-${String(istToday.month + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
-    if (selectedDate === todayIso) return liveNow;
+    return selectedDate === todayIso;
+  }, [selectedDate, liveNow]);
+
+  useVisibilitySafeInterval(() => setLiveNow(new Date()), isViewingToday ? 30000 : null);
+
+  const evalDate = useMemo(() => {
+    if (isViewingToday || !selectedDate) return liveNow;
     const [y, m, d] = selectedDate.split('-').map(Number);
     if (!y || !m || !d) return liveNow;
-    return istInstantFromMinutes({ year: y, month: m - 1, day: d }, getIstClockMinutes(liveNow));
-  }, [selectedDate, liveNow]);
+    // Anchor historical/future date to local Sunrise (not today's live wall clock!)
+    let srMin = 360;
+    const srMatch = sunrise?.match(/(\d+):(\d+)\s*(AM|PM)/i);
+    if (srMatch) {
+      let h = parseInt(srMatch[1], 10) % 12;
+      if (srMatch[3].toUpperCase() === 'PM') h += 12;
+      srMin = h * 60 + parseInt(srMatch[2], 10);
+    }
+    return istInstantFromMinutes({ year: y, month: m - 1, day: d }, srMin);
+  }, [isViewingToday, selectedDate, sunrise, liveNow]);
 
   const positions = useMemo(() => calculatePlanetaryPositions(evalDate), [evalDate]);
 
@@ -646,7 +662,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
   // Shared refs read synchronously by WebGL animation loop without re-creating scene
   const mountRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef({ active: false, lastX: 0, lastY: 0 });
-  const rotRef = useRef({ x: 0.72, y: 0.08, zSpin: 0 });
+  const rotRef = useRef({ x: 0.66, y: 0.08, zSpin: 0 });
   const targetViewRef = useRef<'3d' | 'top'>('3d');
   const autoOrbitRef = useRef<boolean>(true);
   const activeIdxRef = useRef<number>(0);
@@ -679,11 +695,11 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
     const height = mount.clientHeight || 360;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(39, width / height, 0.1, 100);
     const updateCameraFit = (w: number, h: number) => {
       const aspect = Math.max(0.5, w / Math.max(1, h));
       camera.aspect = aspect;
-      const fitRadius = 2.66;
+      const fitRadius = 2.24;
       const vFov = (camera.fov * Math.PI) / 180;
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
       const distV = fitRadius / Math.tan(vFov / 2);
@@ -768,9 +784,65 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
     const starField = new THREE.Points(starGeo, starMat);
     scene.add(starField);
 
+    // 1b. Deep Galactic Nebula Backdrop & Orbiting Nakshatra Stardust Belt
+    const nebulaTex = createGlowTexture(
+      'rgba(56, 189, 248, 0.22)',
+      'rgba(99, 102, 241, 0.13)',
+      'rgba(0, 0, 0, 0)',
+      256
+    );
+    if (nebulaTex) {
+      trackDisp(nebulaTex);
+      const nebulaPlane = new THREE.Mesh(
+        trackDisp(new THREE.PlaneGeometry(9.6, 9.6)),
+        trackDisp(
+          new THREE.MeshBasicMaterial({
+            map: nebulaTex,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        )
+      );
+      nebulaPlane.position.set(0, 0, -2.35);
+      scene.add(nebulaPlane);
+    }
+
     // 2. Main Tilted Geocentric Orrery System Group
     const systemGroup = new THREE.Group();
     scene.add(systemGroup);
+
+    const dustCount = 190;
+    const dustPositions = new Float32Array(dustCount * 3);
+    const dustColors = new Float32Array(dustCount * 3);
+    const dustPalette = [new THREE.Color('#fde68a'), new THREE.Color('#7dd3fc'), new THREE.Color('#f59e0b')];
+    for (let i = 0; i < dustCount; i++) {
+      const ang = ((i * 137.508) % 360) * (Math.PI / 180);
+      const r = 1.66 + ((i * 29) % 100) * 0.0032;
+      dustPositions[i * 3] = Math.cos(ang) * r;
+      dustPositions[i * 3 + 1] = Math.sin(ang) * r;
+      dustPositions[i * 3 + 2] = (((i * 17) % 21) - 10) * 0.007;
+      const dc = dustPalette[i % dustPalette.length];
+      dustColors[i * 3] = dc.r;
+      dustColors[i * 3 + 1] = dc.g;
+      dustColors[i * 3 + 2] = dc.b;
+    }
+    const dustGeo = trackDisp(new THREE.BufferGeometry());
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    dustGeo.setAttribute('color', new THREE.BufferAttribute(dustColors, 3));
+    const dustMat = trackDisp(
+      new THREE.PointsMaterial({
+        size: 0.068,
+        map: starTex || undefined,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    const nakshatraDustBelt = new THREE.Points(dustGeo, dustMat);
+    systemGroup.add(nakshatraDustBelt);
 
     // 3. Center Geocentric Earth (Prithvi — Astronomical Center of Vedic Sidereal Ecliptic)
     const earthGroup = new THREE.Group();
@@ -889,16 +961,37 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
       trackDisp(new THREE.TorusGeometry(ZODIAC_INNER - 0.008, 0.014, 12, 128)),
       goldMetalMat
     );
-    systemGroup.add(outerRim, innerRim);
+    const outerFiligreeRing = new THREE.Mesh(
+      trackDisp(new THREE.TorusGeometry(ZODIAC_OUTER + 0.085, 0.0065, 10, 128)),
+      trackDisp(
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.38,
+        })
+      )
+    );
+    outerFiligreeRing.position.z = -0.025;
+    const earthChakraRing = new THREE.Mesh(
+      trackDisp(new THREE.TorusGeometry(0.54, 0.0045, 8, 64)),
+      trackDisp(
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.34,
+        })
+      )
+    );
+    systemGroup.add(outerRim, innerRim, outerFiligreeRing, earthChakraRing);
 
     // 12 Gleaming Cardinal Cusp Gemstones + Subtle Ecliptic Sector Dividers
-    const gemGeo = trackDisp(new THREE.OctahedronGeometry(0.032, 0));
+    const gemGeo = trackDisp(new THREE.SphereGeometry(0.036, 14, 14));
     const spokeGeo = trackDisp(new THREE.CylinderGeometry(0.0032, 0.0032, 1.54, 6));
     const spokeMat = trackDisp(
       new THREE.MeshBasicMaterial({
         color: 0xf5c056,
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.17,
       })
     );
     for (let i = 0; i < 12; i++) {
@@ -909,12 +1002,14 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
       systemGroup.add(spoke);
 
       const gem = new THREE.Mesh(gemGeo, goldMetalMat);
-      gem.position.set(Math.cos(a) * (ZODIAC_OUTER + 0.015), Math.sin(a) * (ZODIAC_OUTER + 0.015), 0.02);
+      gem.position.set(Math.cos(a) * (ZODIAC_OUTER + 0.015), Math.sin(a) * (ZODIAC_OUTER + 0.015), 0.022);
       systemGroup.add(gem);
     }
 
-    // 5. Concentric Orbit Tracks & 9 Photorealistic Textured 3D Navagrahas
+    // 5. Concentric Orbit Tracks, Comet Wakes & 9 Photorealistic Textured 3D Navagrahas
     const orbitTrackMats: THREE.MeshBasicMaterial[] = [];
+    const planetTrailMeshes: THREE.Mesh[] = [];
+    const planetTrailMats: THREE.MeshBasicMaterial[] = [];
     const planetGroups: THREE.Group[] = [];
     const planetSpinMeshes: THREE.Mesh[] = [];
     const planetGlowSprites: THREE.Sprite[] = [];
@@ -925,7 +1020,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
     if (solarCoronaTex) trackDisp(solarCoronaTex);
 
     // Real Dynamic PointLight moving with Surya's live 3D position!
-    const suryaLight = new THREE.PointLight(0xffd782, 3.0, 9.5);
+    const suryaLight = new THREE.PointLight(0xffd782, 4.2, 11.5);
     systemGroup.add(suryaLight);
 
     for (let i = 0; i < GRAHAS.length; i++) {
@@ -950,6 +1045,25 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
         // Ketu references Rahu's shared track material
         orbitTrackMats.push(orbitTrackMats[orbitTrackMats.length - 1]);
       }
+
+      // Luminous 30-Degree Orbital Comet Wake Ribbon Trailing Each Graha
+      const trailMat = trackDisp(
+        new THREE.MeshBasicMaterial({
+          color: g.hexColor,
+          transparent: true,
+          opacity: 0.34,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      const trailArc = new THREE.Mesh(
+        trackDisp(new THREE.TorusGeometry(g.orbitRadius, 0.0085, 8, 24, Math.PI / 6)),
+        trailMat
+      );
+      trailArc.position.z = g.tiltZ;
+      systemGroup.add(trailArc);
+      planetTrailMeshes.push(trailArc);
+      planetTrailMats.push(trailMat);
 
       const pGroup = new THREE.Group();
       const sphereGeo = trackDisp(new THREE.SphereGeometry(g.orbSize, 32, 32));
@@ -1107,7 +1221,22 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
         })
       )
     );
-    reticleGroup.add(reticleOuter, reticleInner);
+    const hologramCone = new THREE.Mesh(
+      trackDisp(new THREE.CylinderGeometry(0.015, 0.135, 0.44, 18, 1, true)),
+      trackDisp(
+        new THREE.MeshBasicMaterial({
+          color: 0xfde68a,
+          transparent: true,
+          opacity: 0.22,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      )
+    );
+    hologramCone.rotation.x = Math.PI / 2;
+    hologramCone.position.z = 0.22;
+    reticleGroup.add(reticleOuter, reticleInner, hologramCone);
     systemGroup.add(reticleGroup);
 
     // Luminous 3D Golden Sightline Beam (CylinderGeometry avoids ANGLE 1px line cap!)
@@ -1126,15 +1255,15 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
 
     // Rim Degree Pointer Bead marking the exact active longitude on the 12-Rashi Astrolabe!
     const pointerBead = new THREE.Mesh(
-      trackDisp(new THREE.SphereGeometry(0.052, 18, 18)),
+      trackDisp(new THREE.SphereGeometry(0.056, 18, 18)),
       trackDisp(new THREE.MeshBasicMaterial({ color: 0xfef08a }))
     );
     systemGroup.add(pointerBead);
 
     // 8. Studio Celestial Lighting
-    scene.add(new THREE.AmbientLight(0xdbeafe, 0.95));
-    scene.add(new THREE.HemisphereLight(0xfef3c7, 0x1e293b, 0.8));
-    const keyLight = new THREE.DirectionalLight(0xfff8eb, 1.35);
+    scene.add(new THREE.AmbientLight(0xdbeafe, 1.05));
+    scene.add(new THREE.HemisphereLight(0xfef3c7, 0x1e293b, 0.88));
+    const keyLight = new THREE.DirectionalLight(0xfff8eb, 1.45);
     keyLight.position.set(3.2, 2.4, 4.5);
     scene.add(keyLight);
 
@@ -1156,10 +1285,13 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
       lastDrawMs = nowMs;
       const elapsed = clock.getElapsedTime();
 
-      // Rotate Geocentric Earth & drifting cloud deck
+      // Rotate Geocentric Earth, cloud deck & sacred filigree rings
       earthMesh.rotation.y = elapsed * 0.22;
       cloudMesh.rotation.y = elapsed * 0.29;
       earthMeridian.rotation.z = elapsed * 0.16;
+      earthChakraRing.rotation.z = -elapsed * 0.14;
+      outerFiligreeRing.rotation.z = -elapsed * 0.045;
+      nakshatraDustBelt.rotation.z = elapsed * 0.032;
       starField.rotation.y = elapsed * 0.015;
 
       const lons = lonRef.current;
@@ -1175,21 +1307,24 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
 
         planetGroups[i].position.set(px, py, zBob);
         planetSpinMeshes[i].rotation.y = elapsed * g.spinSpeed;
+        planetTrailMeshes[i].position.z = zBob;
+        planetTrailMeshes[i].rotation.z = rad - Math.PI / 6;
 
         const isFocused = i === focusIdx;
-        const targetScale = isFocused ? 1.24 : 1.0;
+        const targetScale = isFocused ? 1.26 : 1.0;
         const curS = planetGroups[i].scale.x;
         const nextS = curS + (targetScale - curS) * 0.12;
         planetGroups[i].scale.set(nextS, nextS, nextS);
+        planetTrailMats[i].opacity = isFocused ? 0.82 : 0.28;
 
         // Pulse solar corona & highlight focused planetary aura
         if (g.field === 'sun') {
           suryaLight.position.set(px, py, zBob + 0.35);
-          const pulse = 1 + Math.sin(elapsed * 2.4) * 0.07;
-          planetGlowSprites[i].scale.set(g.orbSize * 4.4 * pulse, g.orbSize * 4.4 * pulse, 1);
+          const pulse = 1 + Math.sin(elapsed * 2.4) * 0.08;
+          planetGlowSprites[i].scale.set(g.orbSize * 4.8 * pulse, g.orbSize * 4.8 * pulse, 1);
         } else {
           const mat = planetGlowSprites[i].material as THREE.SpriteMaterial;
-          mat.opacity = isFocused ? 0.92 : g.shadowNode ? 0.72 : 0.48;
+          mat.opacity = isFocused ? 0.94 : g.shadowNode ? 0.74 : 0.52;
         }
       }
 
@@ -1197,7 +1332,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
       for (let i = 0; i < GRAHAS.length - 1; i++) {
         const isActiveTrack =
           i === focusIdx || (i === 7 && focusIdx === 8); // Rahu & Ketu share outer track
-        orbitTrackMats[i].opacity = isActiveTrack ? 0.68 : 0.18;
+        orbitTrackMats[i].opacity = isActiveTrack ? 0.72 : 0.2;
       }
 
       // Update Rahu–Ketu 180° Nodal Axis line
@@ -1208,7 +1343,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
       nodalAttr.setXYZ(1, ketuPos.x, ketuPos.y, ketuPos.z);
       nodalAttr.needsUpdate = true;
 
-      // Lock Targeting Reticle + Sightline Beam + Zodiac Rim Degree Bead onto focused Graha
+      // Lock Targeting Reticle + Hologram Pillar + Sightline Beam + Rim Bead onto focused Graha
       const fp = planetGroups[focusIdx].position;
       const fRad = ((lons[focusIdx] || 0) * Math.PI) / 180;
       const fSize = GRAHAS[focusIdx].orbSize;
@@ -1226,14 +1361,14 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
 
       // Smooth Camera Orientation Transition (3D Cinematic Tilt <-> Top-Down Zodiac Chart)
       if (!dragRef.current.active) {
-        const targetX = targetViewRef.current === 'top' ? 0.02 : 0.72;
+        const targetX = targetViewRef.current === 'top' ? 0.02 : 0.66;
         rotRef.current.x += (targetX - rotRef.current.x) * 0.08;
         if (targetViewRef.current === 'top') {
           rotRef.current.y += (0 - rotRef.current.y) * 0.08;
           rotRef.current.zSpin += (0 - rotRef.current.zSpin) * 0.08;
         } else if (autoOrbitRef.current) {
-          rotRef.current.y = Math.sin(elapsed * 0.28) * 0.20;
-          rotRef.current.zSpin += 0.0012;
+          rotRef.current.y = Math.sin(elapsed * 0.28) * 0.18;
+          rotRef.current.zSpin += 0.0014;
         }
       }
 
@@ -1320,18 +1455,30 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
           </div>
           <div className="min-w-0">
             <h2 className="text-sm sm:text-[15px] font-black tracking-wide text-amber-100 leading-tight">
-              {L(
-                'ନବଗ୍ରହ ରାଶିଚକ୍ର ଓ ପ୍ରତ୍ୟକ୍ଷ ଗ୍ରହ-ସ୍ଫୁଟ',
-                'नवग्रह राशिचक्र व प्रत्यक्ष ग्रह-स्पष्ट',
-                '3D Navagraha Rashi Chakra & Live Sidereal Sputa'
-              )}
+              {isViewingToday
+                ? L(
+                    'ନବଗ୍ରହ ରାଶିଚକ୍ର ଓ ପ୍ରତ୍ୟକ୍ଷ ଗ୍ରହ-ସ୍ଫୁଟ',
+                    'नवग्रह राशिचक्र व प्रत्यक्ष ग्रह-स्पष्ट',
+                    '3D Navagraha Rashi Chakra & Live Sidereal Sputa'
+                  )
+                : L(
+                    'ନବଗ୍ରହ ରାଶିଚକ୍ର ଓ ଉଦୟକାଳୀନ ଗ୍ରହ-ସ୍ଫୁଟ',
+                    'नवग्रह राशिचक्र व सूर्योदय ग्रह-स्पष्ट',
+                    '3D Navagraha Rashi Chakra & Sunrise Sidereal Sputa'
+                  )}
             </h2>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              {L(
-                `${formatNumber(12)} ରାଶି ଚକ୍ରରେ ${formatNumber(9)} ଗ୍ରହଙ୍କ ପ୍ରତ୍ୟକ୍ଷ ଭ୍ରମଣ ସ୍ଥିତି`,
-                `${formatNumber(12)} राशि चक्र में ${formatNumber(9)} ग्रहों की प्रत्यक्ष स्थिति`,
-                `Real-time geocentric sidereal longitudes across ${formatNumber(12)} Vedic Rashis`
-              )}
+              {isViewingToday
+                ? L(
+                    `${formatNumber(12)} ରାଶି ଚକ୍ରରେ ${formatNumber(9)} ଗ୍ରହଙ୍କ ପ୍ରତ୍ୟକ୍ଷ ଭ୍ରମଣ ସ୍ଥିତି`,
+                    `${formatNumber(12)} राशि चक्र में ${formatNumber(9)} ग्रहों की प्रत्यक्ष स्थिति`,
+                    `Real-time geocentric sidereal longitudes across ${formatNumber(12)} Vedic Rashis`
+                  )
+                : L(
+                    `${formatNumber(12)} ରାଶି ଚକ୍ରରେ ${formatNumber(9)} ଗ୍ରହଙ୍କ ସୂର୍ଯ୍ୟୋଦୟକାଳୀନ ସ୍ଥିତି`,
+                    `${formatNumber(12)} राशि चक्र में ${formatNumber(9)} ग्रहों की सूर्योदय स्थिति`,
+                    `Sunrise geocentric sidereal longitudes across ${formatNumber(12)} Vedic Rashis`
+                  )}
             </p>
           </div>
         </div>
@@ -1354,7 +1501,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
               onClick={() => onNavigate('cosmos')}
               className="inline-flex items-center gap-1 rounded-full border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/28 px-3 py-1 text-[11px] font-black text-sky-200 transition-colors cursor-pointer"
             >
-              <span>🪐 {L('3D ବ୍ରହ୍ମାଣ୍ଡ ଖୋଲନ୍ତୁ', '3D ब्रह्मांड दर्शन', '3D Cosmos Sky')}</span>
+              <span>🪐 {L('୩ଡି ବ୍ରହ୍ମାଣ୍ଡ ଖୋଲନ୍ତୁ', '३डी ब्रह्मांड दर्शन', '3D Cosmos Sky')}</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </button>
           )}
@@ -1372,17 +1519,17 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, onNavigate })
           }}
         >
           {/* Floating Top HUD */}
-          <div className="relative z-10 flex items-center justify-between gap-2 px-3 pt-3">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-slate-950/80 backdrop-blur-md px-2.5 py-1 text-[10px] font-bold text-amber-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <Sparkles className="h-3 w-3 text-amber-300" />
-              <span>
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 pt-3">
+            <div className="inline-flex items-center gap-1.5 min-w-0 rounded-full border border-amber-300/30 bg-slate-950/80 backdrop-blur-md px-2.5 py-1 text-[10px] font-bold text-amber-200">
+              {isViewingToday && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />}
+              <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
+              <span className="truncate">
                 {L('୩ଡି ନବଗ୍ରହ ବେଧଶାଳା', '३डी नवग्रह वेधशाला', '3D Navagraha Observatory')}
               </span>
             </div>
 
             {/* Interactive Camera View & Auto-Orbit Controls */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setViewMode((v) => (v === '3d' ? 'top' : '3d'))}

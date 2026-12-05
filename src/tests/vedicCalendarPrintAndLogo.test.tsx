@@ -204,12 +204,14 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
   it('renders Official DivyaJyoti Logo and left 3-line drawer button in App Header', () => {
     expect(brandLogoUrl).toBeTruthy();
     const logoHtml = renderToStaticMarkup(<DivyaJyotiBrandLogo size="md" />);
-    expect(logoHtml).toContain('alt="DivyaJyoti Vedic Panchang &amp; Kundali Official Logo"');
+    expect(logoHtml).toContain('alt="DivyaJyoti Vedic Panchang Official Logo"');
 
     localStorage.setItem('divyajyoti_lang', 'en');
     const appHtml = renderToString(<App />);
-    expect(appHtml).toContain('alt="DivyaJyoti Vedic Panchang &amp; Kundali Official Logo"');
+    expect(appHtml).toContain('alt="DivyaJyoti Vedic Panchang Official Logo"');
     expect(appHtml).toContain('aria-label="Open menu"');
+    expect(appHtml).not.toContain('data-testid="header-phone-preview-btn"');
+    expect(appHtml).not.toContain('data-testid="drawer-phone-preview-btn"');
   });
 
   it('places SevaMandala below main calendar content in OdiaCalendarView and renders Official Logo + Suchi across all 3 languages', () => {
@@ -223,8 +225,8 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     const sevaIdx = orHtml.indexOf('ସେବା ମଣ୍ଡଳ');
     expect(kohinoorIdx).toBeGreaterThan(-1);
     expect(sevaIdx).toBeGreaterThan(kohinoorIdx);
-    expect(orHtml).toContain('alt="DivyaJyoti Vedic Panchang &amp; Kundali Official Logo"');
-    expect(orHtml).toContain('ଦିବ୍ୟଜ୍ୟୋତି କାଳିଆ ପାଞ୍ଜି (ଅଫିସିଆଲ୍ ସଂସ୍କରଣ)');
+    expect(orHtml).toContain('alt="DivyaJyoti Vedic Panchang Official Logo"');
+    expect(orHtml).toContain('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ (ଅଫିସିଆଲ୍ ସଂସ୍କରଣ)');
     expect(orHtml).toContain('ପର୍ବପର୍ବାଣୀ ସୂଚୀ');
 
     localStorage.setItem('divyajyoti_lang', 'hi');
@@ -233,8 +235,8 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
         <OdiaCalendarView />
       </I18nProvider>
     );
-    expect(hiHtml).toContain('alt="DivyaJyoti Vedic Panchang &amp; Kundali Official Logo"');
-    expect(hiHtml).toContain('दिव्यज्योति कालिया पंचांग (ऑफ़िशियल संस्करण)');
+    expect(hiHtml).toContain('alt="DivyaJyoti Vedic Panchang Official Logo"');
+    expect(hiHtml).toContain('दिव्यज्योति वैदिक पंचांग (ऑफ़िशियल संस्करण)');
     expect(hiHtml).toContain('पर्व-त्योहार सूची');
 
     localStorage.setItem('divyajyoti_lang', 'en');
@@ -243,8 +245,8 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
         <OdiaCalendarView />
       </I18nProvider>
     );
-    expect(enHtml).toContain('alt="DivyaJyoti Vedic Panchang &amp; Kundali Official Logo"');
-    expect(enHtml).toContain('DivyaJyoti Kalia Panjika • Official Edition');
+    expect(enHtml).toContain('alt="DivyaJyoti Vedic Panchang Official Logo"');
+    expect(enHtml).toContain('DivyaJyoti Vedic Panchang • Official Edition');
     expect(enHtml).toContain('FESTIVALS INDEX');
   });
 
@@ -293,7 +295,7 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     const amantaKrishna = calculateOdiaCalendarDay(new Date(2026, 10, 5), 19.076, 72.8777, 'amanta_west_south');
     const kashiKrishna = calculateOdiaCalendarDay(new Date(2026, 10, 5), 25.3176, 82.9739, 'kashi_purnimanta');
     expect(amantaKrishna.isShukla).toBe(false);
-    expect(amantaKrishna.lunarMonthName.en).toContain('Aswina');
+    expect(amantaKrishna.lunarMonthName.en).toContain('Ashwin');
     expect(amantaKrishna.lunarMonthName.en).toContain('(Amanta)');
     expect(kashiKrishna.lunarMonthName.en).toContain('Kartika');
 

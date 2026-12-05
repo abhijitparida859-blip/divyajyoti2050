@@ -2,7 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { BirthChartData } from '../../types/jataka';
 import { calculateTajikaVarshaphala, calculateYearlyForecast } from '../../core/jataka/yearly_forecast_engine';
+import { getCivilDateInTimezone, getLocalDateStr } from '../../core/jataka/daily_horoscope_service';
 import { formatHouseOrdinal } from '../../core/jataka/jataka_localization';
+
+const MONTH_SHORT_TRILINGUAL: Record<'en' | 'hi' | 'or', string[]> = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  hi: ['जन', 'फर', 'मार्च', 'अप्रै', 'मई', 'जून', 'जुला', 'अग', 'सितं', 'अक्टू', 'नवं', 'दिसं'],
+  or: ['ଜାନୁ', 'ଫେବୃ', 'ମାର୍ଚ୍ଚ', 'ଏପ୍ରି', 'ମେ', 'ଜୁନ୍', 'ଜୁଲା', 'ଅଗ', 'ସେପ୍ଟେ', 'ଅକ୍ଟୋ', 'ନଭେ', 'ଡିସେ'],
+};
 import {
   CalendarDays, Search, Star, TrendingUp, AlertTriangle, Sparkles,
   Printer, Compass, Shirt, Clock, ShieldAlert, CheckCircle2, XCircle,
@@ -62,24 +69,13 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
   );
 
   const formatYmMonth = (ym: string) => {
-    try {
-      const [yy, mm] = ym.split('-').map(Number);
-      const dt = new Date(yy || selectedYear, Math.max(0, (mm || 1) - 1), 1);
-      return formatNumber(
-        dt.toLocaleDateString(
-          language === 'or' ? 'or-IN' : language === 'hi' ? 'hi-IN' : 'en-GB',
-          { month: 'short', year: 'numeric' }
-        )
-      );
-    } catch {
-      return formatNumber(ym);
-    }
+    const [yy, mm] = ym.split('-').map(Number);
+    const monthIdx = Math.max(0, Math.min(11, (mm || 1) - 1));
+    const mName = MONTH_SHORT_TRILINGUAL[langKey]?.[monthIdx] || MONTH_SHORT_TRILINGUAL.en[monthIdx];
+    return `${mName} ${formatNumber(yy || selectedYear)}`;
   };
 
-  const todayIso = (() => {
-    const n = new Date();
-    return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
-  })();
+  const todayIso = getLocalDateStr(getCivilDateInTimezone(chartData.timezone));
   const todayDayEntry = selectedYear === currentYear ? data.days.find(d => d.dateStr === todayIso) : undefined;
   const yearAvgScore = Math.round(
     data.days.reduce((sum, d) => sum + d.score, 0) / Math.max(1, data.days.length)
@@ -195,19 +191,19 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
           </div>
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {([
             ['Excellent', data.excellent, 'text-emerald-300'],
             ['Good', data.good, 'text-cyan-300'],
             ['Average', data.average, 'text-amber-300'],
             ['Caution', data.caution, 'text-orange-300'],
             ['Avoid', data.avoid, 'text-rose-300']
-          ] as const).map(([k, v, c]) => (
+          ] as const).map(([k, v, c], idx) => (
             <button
               key={k}
               type="button"
               onClick={() => setFilter(filter === k ? 'all' : k)}
-              className={`rounded-2xl border border-slate-700/70 bg-cosmic-950/75 p-2.5 text-center cursor-pointer hover:border-cosmic-gold/50 transition-colors ${filter === k ? 'ring-2 ring-cosmic-gold/70' : ''}`}
+              className={`${idx === 0 ? 'col-span-2 sm:col-span-1' : ''} rounded-2xl border border-slate-700/70 bg-cosmic-950/75 p-2.5 text-center cursor-pointer hover:border-cosmic-gold/50 transition-colors ${filter === k ? 'ring-2 ring-cosmic-gold/70' : ''}`}
             >
               <div className={`text-lg font-black ${c}`}>{formatNumber(v)}</div>
               <div className="text-[10px] text-slate-300 font-bold uppercase">{ratingLabel(k)}</div>
@@ -242,7 +238,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
         />
       </div>
 
-      <div className="space-y-2 max-h-[640px] overflow-y-auto pr-1 cosmic-scrollbar">
+      <div className="space-y-2 md:max-h-[640px] md:overflow-y-auto pr-1 cosmic-scrollbar">
         {visibleList.map(d => (
           <div key={d.dateStr} className="rounded-2xl border border-slate-800 bg-cosmic-950/75 overflow-hidden">
             <button
@@ -250,12 +246,15 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
               onClick={() => setOpenDate(openDate === d.dateStr ? null : d.dateStr)}
               className="w-full p-3 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/5"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border shrink-0 ${colorOf(d.rating)}`}>
-                  {ratingLabel(d.rating)}
-                </span>
-                <span className="font-mono text-xs text-slate-200 font-bold shrink-0">{formatNumber(d.dateStr)}</span>
-                <span className="text-xs text-slate-300 truncate hidden sm:inline">{d.headline[language]}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border shrink-0 ${colorOf(d.rating)}`}>
+                    {ratingLabel(d.rating)}
+                  </span>
+                  <span className="font-mono text-xs text-slate-200 font-bold shrink-0">{formatNumber(d.dateStr)}</span>
+                  <span className="text-xs text-slate-300 truncate hidden sm:inline">{d.headline[language]}</span>
+                </div>
+                <div className="text-[11px] text-slate-300 truncate sm:hidden mt-1">{d.headline[language]}</div>
               </div>
               <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 shrink-0">
                 <span className="font-black text-cosmic-gold">{formatNumber(d.score)}</span>

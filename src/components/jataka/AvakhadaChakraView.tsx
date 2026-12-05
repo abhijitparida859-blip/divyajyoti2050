@@ -83,7 +83,7 @@ export const AvakhadaChakraView: React.FC<Props> = ({ avakhada, ghataka }) => {
             {avakhada.yoni[language]}
           </div>
           <div className="text-[10px] text-rose-400 font-medium">
-            {pick({ en: 'Enemy', hi: 'वैर योनि', or: 'ବୈର ଯୋନି' })}: {avakhada.yoni.enemyYoni}
+            {pick({ en: 'Enemy', hi: 'वैर योनि', or: 'ବୈର ଯୋନି' })}: {avakhada.yoni.enemyYoniLocalized?.[language] ?? avakhada.yoni.enemyYoni}
           </div>
         </div>
 
@@ -106,7 +106,9 @@ export const AvakhadaChakraView: React.FC<Props> = ({ avakhada, ghataka }) => {
           <div className="text-sm sm:text-base font-bold text-slate-100 mb-0.5">
             {avakhada.nadi[language]}
           </div>
-          <span className="text-[10px] text-cyan-300 font-mono">{pick({ en: 'Dosha', hi: 'प्रकृति', or: 'ପ୍ରକୃତି' })}: {avakhada.nadi.dosha}</span>
+          <span className="text-[10px] text-cyan-300 font-mono">
+            {pick({ en: 'Dosha', hi: 'प्रकृति', or: 'ପ୍ରକୃତି' })}: {avakhada.nadi.doshaLocalized?.[language] ?? avakhada.nadi.dosha}
+          </span>
         </div>
 
         {/* Tatwa */}
@@ -173,9 +175,9 @@ export const AvakhadaChakraView: React.FC<Props> = ({ avakhada, ghataka }) => {
         <h4 className="text-xs font-bold text-cyan-300 flex items-center gap-2 mb-1.5 uppercase tracking-wider">
           <Activity className="w-4 h-4 text-cyan-400" />
           <span>{pick({
-            en: `Ayurvedic Constitution Guidance (${avakhada.nadi.dosha} Dosha)`,
-            hi: `आयुर्वेदिक स्वास्थ्य एवं प्रकृति निर्देश (${avakhada.nadi.dosha})`,
-            or: `ଆୟୁର୍ବେଦିକ ସ୍ୱାସ୍ଥ୍ୟ ଓ ପ୍ରକୃତି ନିର୍ଦ୍ଦେଶ (${avakhada.nadi.dosha})`
+            en: `Ayurvedic Constitution Guidance (${avakhada.nadi.doshaLocalized?.en ?? avakhada.nadi.dosha} Dosha)`,
+            hi: `आयुर्वेदिक स्वास्थ्य एवं प्रकृति निर्देश (${avakhada.nadi.doshaLocalized?.hi ?? avakhada.nadi.dosha})`,
+            or: `ଆୟୁର୍ବେଦିକ ସ୍ୱାସ୍ଥ୍ୟ ଓ ପ୍ରକୃତି ନିର୍ଦ୍ଦେଶ (${avakhada.nadi.doshaLocalized?.or ?? avakhada.nadi.dosha})`
           })}</span>
         </h4>
         <p className="text-xs text-slate-300 leading-relaxed">

@@ -37,6 +37,7 @@ interface OdiaAdvancedDailyGuidanceProps {
   selectedCity: OdishaCityLocation;
   currentYear: number;
   currentMonth: number;
+  isViewingToday?: boolean;
 }
 
 interface ActionSuitabilityItem {
@@ -54,16 +55,18 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
   dayInfo,
   language,
   selectedPanjika,
-  selectedCity
+  selectedCity,
+  isViewingToday = true,
 }) => {
   const { formatNumber, tTithiFromKey, tVaara, tNakshatra, formatTime } = useI18n();
+  const isAbhijitAuspicious = dayInfo.panjika?.muhurtas?.abhijit?.isAuspicious !== false;
 
-  // Format Abhijit Muhurta string from time strings
+  // Format Abhijit Muhurta string from time strings (only auspicious when not Wednesday)
   const abhijitStr = useMemo(() => {
-    if (!dayInfo.panjika?.muhurtas?.abhijit) return '';
+    if (!dayInfo.panjika?.muhurtas?.abhijit || !isAbhijitAuspicious) return '';
     const { start, end } = dayInfo.panjika.muhurtas.abhijit;
     return `${formatTime(start)} - ${formatTime(end)}`;
-  }, [dayInfo, formatTime]);
+  }, [dayInfo, formatTime, isAbhijitAuspicious]);
 
   // Format Rahu Kaal string from time strings
   const rahuKaalStr = useMemo(() => {
@@ -92,9 +95,15 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     const vehicleNaks = [1, 4, 7, 8, 13, 14, 15, 17, 22, 23, 24, 27];
     let vehicleStatus: 'shubha' | 'madhyama' | 'varjita' = 'madhyama';
     let vehicleReason = {
-      or: 'ସାଧାରଣ ଅନୁକୂଳ; ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତରେ କାର୍ଯ୍ୟ କରିବା ହିତକର।',
-      hi: 'सामान्य अनुकूल; अभिजित मुहूर्त में कार्य करना शुभ है।',
-      en: 'Moderately favorable; prefer Abhijit Muhurta.'
+      or: isAbhijitAuspicious
+        ? 'ସାଧାରଣ ଅନୁକୂଳ; ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତରେ କାର୍ଯ୍ୟ କରିବା ହିତକର।'
+        : 'ସାଧାରଣ ଅନୁକୂଳ; ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ ହେତୁ ଅମୃତ ବେଳାରେ କାର୍ଯ୍ୟ କରିବା ହିତକର।',
+      hi: isAbhijitAuspicious
+        ? 'सामान्य अनुकूल; अभिजित मुहूर्त में कार्य करना शुभ है।'
+        : 'सामान्य अनुकूल; बुधवार को अभिजित वर्जित होने से अमृत वेला में कार्य करना शुभ है।',
+      en: isAbhijitAuspicious
+        ? 'Moderately favorable; prefer Abhijit Muhurta.'
+        : 'Moderately favorable; prefer Amrita Bela / Vijaya Muhurta (Abhijit avoided on Wednesday).'
     };
     if (isRikta || isAmavasya || vaaraIdx === 2) {
       vehicleStatus = 'varjita';
@@ -140,14 +149,22 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     // 3. Business Deals, Contracts & New Ventures (ବ୍ୟବସାୟ, ଚୁକ୍ତିପତ୍ର ଓ ନୂଆ କାର୍ଯ୍ୟାରମ୍ଭ)
     let bizStatus: 'shubha' | 'madhyama' | 'varjita' = 'madhyama';
     let bizReason = {
-      or: 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ଓ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତରେ ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ।',
-      hi: 'मध्यम शुभ; शुभ चौघड़िया व अभिजित मुहूर्त में कार्य करें।',
-      en: 'Moderately good; schedule deals during Abhijit Muhurta.'
+      or: isAbhijitAuspicious
+        ? 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ଓ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତରେ ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ।'
+        : 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ଓ ଅମୃତ ବେଳାରେ ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ।',
+      hi: isAbhijitAuspicious
+        ? 'मध्यम शुभ; शुभ चौघड़िया व अभिजित मुहूर्त में कार्य करें।'
+        : 'मध्यम शुभ; शुभ चौघड़िया व अमृत वेला में कार्य करें।',
+      en: isAbhijitAuspicious
+        ? 'Moderately good; schedule deals during Abhijit Muhurta.'
+        : 'Moderately good; schedule deals during Amrita Bela / Vijaya Muhurta.'
     };
     if (isRikta || isAmavasya) {
       bizStatus = 'varjita';
       bizReason = {
-        or: 'ଅଶୁଭ ତିଥି ପ୍ରଭାବରୁ ଆଜି ନୂତନ ଚୁକ୍ତିପତ୍ର ବା ବଡ଼ ନିବେଶ ସ୍ଥଗିତ ରଖନ୍ତୁ।',
+        or: isViewingToday
+          ? 'ଅଶୁଭ ତିଥି ପ୍ରଭାବରୁ ଆଜି ନୂତନ ଚୁକ୍ତିପତ୍ର ବା ବଡ଼ ନିବେଶ ସ୍ଥଗିତ ରଖନ୍ତୁ।'
+          : 'ଅଶୁଭ ତିଥି ପ୍ରଭାବରୁ ଏହି ଦିନ ନୂତନ ଚୁକ୍ତିପତ୍ର ବା ବଡ଼ ନିବେଶ ସ୍ଥଗିତ ରଖନ୍ତୁ।',
         hi: 'अशुभ तिथि के कारण नया अनुबंध अथवा बड़ा निवेश टालें।',
         en: 'Postpone major contracts or high-stake investments.'
       };
@@ -235,9 +252,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         badgeClasses: badgeMap[vehicleStatus].classes,
         reason: vehicleReason,
         bestWindow: {
-          or: abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : amritaBelaStr,
-          hi: abhijitStr ? `अभिजित: ${abhijitStr}` : amritaBelaStr,
-          en: abhijitStr ? `Abhijit: ${abhijitStr}` : amritaBelaStr
+          or: isAbhijitAuspicious && abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : amritaBelaStr,
+          hi: isAbhijitAuspicious && abhijitStr ? `अभिजित: ${abhijitStr}` : amritaBelaStr,
+          en: isAbhijitAuspicious && abhijitStr ? `Abhijit: ${abhijitStr}` : amritaBelaStr
         }
       },
       {
@@ -263,9 +280,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         badgeClasses: badgeMap[bizStatus].classes,
         reason: bizReason,
         bestWindow: {
-          or: abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : amritaBelaStr,
-          hi: abhijitStr ? `अभिजित: ${abhijitStr}` : amritaBelaStr,
-          en: abhijitStr ? `Abhijit: ${abhijitStr}` : amritaBelaStr
+          or: isAbhijitAuspicious && abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : amritaBelaStr,
+          hi: isAbhijitAuspicious && abhijitStr ? `अभिजित: ${abhijitStr}` : amritaBelaStr,
+          en: isAbhijitAuspicious && abhijitStr ? `Abhijit: ${abhijitStr}` : amritaBelaStr
         }
       },
       {
@@ -277,9 +294,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         badgeClasses: badgeMap[grihaStatus].classes,
         reason: grihaReason,
         bestWindow: {
-          or: abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : amritaBelaStr,
-          hi: abhijitStr ? `अभिजित: ${abhijitStr}` : amritaBelaStr,
-          en: abhijitStr ? `Abhijit: ${abhijitStr}` : amritaBelaStr
+          or: isAbhijitAuspicious && abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : amritaBelaStr,
+          hi: isAbhijitAuspicious && abhijitStr ? `अभिजित: ${abhijitStr}` : amritaBelaStr,
+          en: isAbhijitAuspicious && abhijitStr ? `Abhijit: ${abhijitStr}` : amritaBelaStr
         }
       },
       {
@@ -297,7 +314,7 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         }
       }
     ];
-  }, [dayInfo, abhijitStr, amritaBelaStr]);
+  }, [dayInfo, abhijitStr, amritaBelaStr, isAbhijitAuspicious, isViewingToday]);
 
   // Seasonal Ayurvedic Health Recommendation
   const seasonalHealthWisdom = useMemo(() => {
@@ -350,11 +367,17 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
               <Sparkles className="w-4 h-4 text-amber-400" />
             </span>
             <h3 className="text-sm sm:text-base font-black text-amber-200 tracking-wide font-serif py-0.5 leading-snug">
-              {language === 'or'
-                ? 'ଆଜିର ଉନ୍ନତ ଦୈନିକ ମାର୍ଗଦର୍ଶିକା ଓ ଶାସ୍ତ୍ରୀୟ ବିଧି'
+              {isViewingToday
+                ? language === 'or'
+                  ? 'ଆଜିର ଉନ୍ନତ ଦୈନିକ ମାର୍ଗଦର୍ଶିକା ଓ ଶାସ୍ତ୍ରୀୟ ବିଧି'
+                  : language === 'hi'
+                  ? 'आज की उन्नत दैनिक मार्गदर्शिका एवं शास्त्रीय विधि'
+                  : 'Advanced Daily Shastric & Life Guidance'
+                : language === 'or'
+                ? 'ଚୟନିତ ଦିନର ଉନ୍ନତ ମାର୍ଗଦର୍ଶିକା ଓ ଶାସ୍ତ୍ରୀୟ ବିଧି'
                 : language === 'hi'
-                ? 'आज की उन्नत दैनिक मार्गदर्शिका एवं शास्त्रीय विधि'
-                : 'Advanced Daily Shastric & Life Guidance'}
+                ? 'चयनित दिन की उन्नत मार्गदर्शिका एवं शास्त्रीय विधि'
+                : 'Selected Date Shastric & Life Guidance'}
             </h3>
           </div>
           <p className="text-[11px] text-slate-400 font-medium leading-relaxed">
@@ -408,7 +431,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
               <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <span className="text-[10px] font-bold text-rose-400 block tracking-wider">
-                  {language === 'or' ? 'ଅଦ୍ୟ ଶାସ୍ତ୍ରୀୟ ଭକ୍ଷଣ ନିଷେଧ' : language === 'hi' ? 'आज का शास्त्रीय भोजन निषेध' : "Today's Prohibited Food"}
+                  {isViewingToday
+                    ? language === 'or' ? 'ଅଦ୍ୟ ଶାସ୍ତ୍ରୀୟ ଭକ୍ଷଣ ନିଷେଧ' : language === 'hi' ? 'आज का शास्त्रीय भोजन निषेध' : "Today's Prohibited Food"
+                    : language === 'or' ? 'ଏହି ଦିନର ଶାସ୍ତ୍ରୀୟ ଭକ୍ଷଣ ନିଷେଧ' : language === 'hi' ? 'इस दिन का शास्त्रीय भोजन निषेध' : 'Date Prohibited Food'}
                 </span>
                 <p className="text-xs sm:text-sm font-black text-rose-200 mt-0.5 leading-snug">
                   {foodRestrictionI18n[language]}
@@ -422,10 +447,10 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                 <span>🌿</span>
                 <span>
                   {language === 'or'
-                    ? 'ଆଜି ପବିତ୍ର ଏକାଦଶୀ ମହାବ୍ରତ: ସର୍ବବିଧ ଅନ୍ନ ଓ ଶସ୍ୟ ଭକ୍ଷଣ ନିଷେଧ; ଫଳାହାର ବା ନିର୍ଜଳା ଉପବାସ ପରମ କଲ୍ୟାଣକାରୀ।'
+                    ? `${isViewingToday ? 'ଆଜି' : 'ଏହି ଦିନ'} ପବିତ୍ର ଏକାଦଶୀ ମହାବ୍ରତ: ସର୍ବବିଧ ଅନ୍ନ ଓ ଶସ୍ୟ ଭକ୍ଷଣ ନିଷେଧ; ଫଳାହାର ବା ନିର୍ଜଳା ଉପବାସ ପରମ କଲ୍ୟାଣକାରୀ।`
                     : language === 'hi'
-                    ? 'आज एकादशी महाव्रत है: अन्न सेवन सर्वथा वर्जित; फलाहार अथवा निर्जला उपवास करें।'
-                    : 'Sacred Ekadashi Vrata today: Avoid grains and cereals; fruit fast or Sattvic observance recommended.'}
+                    ? `${isViewingToday ? 'आज' : 'इस दिन'} एकादशी महाव्रत है: अन्न सेवन सर्वथा वर्जित; फलाहार अथवा निर्जला उपवास करें।`
+                    : `Sacred Ekadashi Vrata${isViewingToday ? ' today' : ''}: Avoid grains and cereals; fruit fast or Sattvic observance recommended.`}
                 </span>
               </div>
             )}
@@ -434,10 +459,10 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                 <span>☀️</span>
                 <span>
                   {language === 'or'
-                    ? 'ଆଜି ସୌର ସଂକ୍ରାନ୍ତି: ତୈଳ ମର୍ଦ୍ଦନ, ଆମିଷ ଓ ପିଆଜ-ରସୁଣ ବର୍ଜନ କରି ସାତ୍ତ୍ୱିକ ହବିଷ୍ୟାନ୍ନ ଗ୍ରହଣ କରନ୍ତୁ।'
+                    ? `${isViewingToday ? 'ଆଜି' : 'ଏହି ଦିନ'} ସୌର ସଂକ୍ରାନ୍ତି: ତୈଳ ମର୍ଦ୍ଦନ, ଆମିଷ ଓ ପିଆଜ-ରସୁଣ ବର୍ଜନ କରି ସାତ୍ତ୍ୱିକ ହବିଷ୍ୟାନ୍ନ ଗ୍ରହଣ କରନ୍ତୁ।`
                     : language === 'hi'
-                    ? 'आज संक्रांति है: तेल मालिश एवं तामसिक भोजन त्याग कर सात्विक आहार लें।'
-                    : 'Solar Sankranti today: Avoid non-veg, onion/garlic and oil massage; embrace Sattvic meals.'}
+                    ? `${isViewingToday ? 'आज' : 'इस दिन'} संक्रांति है: तेल मालिश एवं तामसिक भोजन त्याग कर सात्विक आहार लें।`
+                    : `Solar Sankranti${isViewingToday ? ' today' : ''}: Avoid non-veg, onion/garlic and oil massage; embrace Sattvic meals.`}
                 </span>
               </div>
             )}
@@ -491,7 +516,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
             <div className="p-2.5 rounded-xl bg-amber-950/35 border border-amber-500/35 flex items-start justify-between gap-2">
               <div className="space-y-0.5">
                 <span className="text-[10px] font-bold text-amber-400 block tracking-wider">
-                  {language === 'or' ? 'ଅଦ୍ୟ ନିଷିଦ୍ଧ ଯାତ୍ରା ଦିଗ (ଦିଗଶୂଳ)' : language === 'hi' ? 'आज का दिशाशूल' : 'Forbidden Direction Today'}
+                  {isViewingToday
+                    ? language === 'or' ? 'ଅଦ୍ୟ ନିଷିଦ୍ଧ ଯାତ୍ରା ଦିଗ (ଦିଗଶୂଳ)' : language === 'hi' ? 'आज का दिशाशूल' : 'Forbidden Direction Today'
+                    : language === 'or' ? 'ଏହି ଦିନର ନିଷିଦ୍ଧ ଯାତ୍ରା ଦିଗ (ଦିଗଶୂଳ)' : language === 'hi' ? 'इस दिन का दिशाशूल' : 'Forbidden Direction'}
                 </span>
                 <span className="text-xs sm:text-sm font-black text-amber-200 block">
                   🧭 {language === 'or' ? dayInfo.digashula?.directionOr : language === 'hi' ? dayInfo.digashula?.directionHi : dayInfo.digashula?.directionEn}
@@ -522,10 +549,14 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
           <div className="pt-2 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-[10px]">
             <div className="p-1.5 rounded-lg bg-white/5 border border-white/5">
               <span className="text-emerald-400 font-bold block">
-                {language === 'or' ? '✨ ଶୁଭ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ:' : language === 'hi' ? '✨ शुभ अभिजित मुहूर्त:' : '✨ Auspicious Abhijit:'}
+                {isAbhijitAuspicious
+                  ? language === 'or' ? '✨ ଶୁଭ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ:' : language === 'hi' ? '✨ शुभ अभिजित मुहूर्त:' : '✨ Auspicious Abhijit:'
+                  : language === 'or' ? '✨ ଶୁଭ ଅମୃତ ବେଳା (ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ):' : language === 'hi' ? '✨ शुभ अमृत वेला (बुधवार अभिजित वर्जित):' : '✨ Amrita Bela (Wed Abhijit Avoided):'}
               </span>
               <span className="text-slate-200 font-mono font-bold">
-                {language === 'or' ? formatNumber(abhijitStr || 'ଉପଲବ୍ଧ') : abhijitStr || (language === 'hi' ? 'उपलब्ध' : 'Available')}
+                {isAbhijitAuspicious
+                  ? (language === 'or' || language === 'hi' ? formatNumber(abhijitStr || (language === 'or' ? 'ଉପଲବ୍ଧ' : 'उपलब्ध')) : (abhijitStr || 'Available'))
+                  : (language === 'or' || language === 'hi' ? formatNumber(amritaBelaStr) : amritaBelaStr)}
               </span>
             </div>
             <div className="p-1.5 rounded-lg bg-rose-950/30 border border-rose-500/20">
@@ -533,7 +564,7 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                 {language === 'or' ? '⚠️ ରାହୁ କାଳ (ଯାତ୍ରା ନିଷେଧ):' : language === 'hi' ? '⚠️ राहु काल (यात्रा निषेध):' : '⚠️ Rahu Kaal (Avoid):'}
               </span>
               <span className="text-rose-200 font-mono font-bold">
-                {language === 'or' ? formatNumber(rahuKaalStr || 'ବର୍ଜିତ') : rahuKaalStr || (language === 'hi' ? 'वर्जित' : 'Avoid')}
+                {language === 'or' || language === 'hi' ? formatNumber(rahuKaalStr || (language === 'or' ? 'ବର୍ଜିତ' : 'वर्जित')) : (rahuKaalStr || 'Avoid')}
               </span>
             </div>
           </div>
@@ -562,7 +593,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                 <span className="text-[10px] font-bold text-purple-300 tracking-wider flex items-center gap-1">
                   <span>⭐</span>
                   <span>
-                    {language === 'or' ? 'ଅଦ୍ୟ ଶୁଭ ତାରାବଳ ଜନ୍ମ ନକ୍ଷତ୍ର' : language === 'hi' ? 'आज के शुभ ताराबल नक्षत्र' : 'Favorable Birth Stars (Tarabala)'}
+                    {isViewingToday
+                      ? language === 'or' ? 'ଅଦ୍ୟ ଶୁଭ ତାରାବଳ ଜନ୍ମ ନକ୍ଷତ୍ର' : language === 'hi' ? 'आज के शुभ ताराबल नक्षत्र' : 'Favorable Birth Stars (Tarabala)'
+                      : language === 'or' ? 'ଶୁଭ ତାରାବଳ ଜନ୍ମ ନକ୍ଷତ୍ର' : language === 'hi' ? 'शुभ ताराबल नक्षत्र' : 'Favorable Birth Stars (Tarabala)'}
                   </span>
                 </span>
                 <span className="text-[9px] text-emerald-400 font-semibold bg-emerald-500/15 px-1.5 py-0.5 rounded">
@@ -580,7 +613,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                 <span className="text-[10px] font-bold text-cyan-300 tracking-wider flex items-center gap-1">
                   <span>🌙</span>
                   <span>
-                    {language === 'or' ? 'ଅଦ୍ୟ ଅନୁକୂଳ ଚନ୍ଦ୍ରବଳ ରାଶି' : language === 'hi' ? 'आज की शुभ चंद्रबल राशियाँ' : 'Favorable Moon Signs (Chandrabala)'}
+                    {isViewingToday
+                      ? language === 'or' ? 'ଅଦ୍ୟ ଅନୁକୂଳ ଚନ୍ଦ୍ରବଳ ରାଶି' : language === 'hi' ? 'आज की शुभ चंद्रबल राशियाँ' : 'Favorable Moon Signs (Chandrabala)'
+                      : language === 'or' ? 'ଅନୁକୂଳ ଚନ୍ଦ୍ରବଳ ରାଶି' : language === 'hi' ? 'शुभ चंद्रबल राशियाँ' : 'Favorable Moon Signs (Chandrabala)'}
                   </span>
                 </span>
                 <span className="text-[9px] text-cyan-400 font-semibold bg-cyan-500/15 px-1.5 py-0.5 rounded">
@@ -708,10 +743,10 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
               </h4>
               <p className="text-[10px] text-slate-400 font-medium">
                 {language === 'or'
-                  ? 'ଆଜିର ତିଥି, ବାର, ନକ୍ଷତ୍ର ଓ ଯୋଗ ଆଧାରରେ ୫ଟି ମୁଖ୍ୟ ସାଂସାରିକ କାର୍ଯ୍ୟର ଶାସ୍ତ୍ରୀୟ ବିଶ୍ଳେଷଣ'
+                  ? `${isViewingToday ? 'ଆଜିର' : 'ଏହି ଦିନର'} ତିଥି, ବାର, ନକ୍ଷତ୍ର ଓ ଯୋଗ ଆଧାରରେ ୫ଟି ମୁଖ୍ୟ ସାଂସାରିକ କାର୍ଯ୍ୟର ଶାସ୍ତ୍ରୀୟ ବିଶ୍ଳେଷଣ`
                   : language === 'hi'
-                  ? 'आज की तिथि, वार, नक्षत्र व योग पर आधारित ५ प्रमुख कार्यों का शास्त्रीय विश्लेषण'
-                  : "5 essential life actions analyzed using today's authentic Tithi, Vaara, Nakshatra & Yoga."}
+                  ? `${isViewingToday ? 'आज की' : 'इस दिन की'} तिथि, वार, नक्षत्र व योग पर आधारित ५ प्रमुख कार्यों का शास्त्रीय विश्लेषण`
+                  : `5 essential life actions analyzed using ${isViewingToday ? "today's" : "this date's"} authentic Tithi, Vaara, Nakshatra & Yoga.`}
               </p>
             </div>
           </div>
@@ -766,7 +801,7 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                     {language === 'or' ? 'ପ୍ରଶସ୍ତ ସମୟ:' : language === 'hi' ? 'प्रशस्त समय:' : 'Recommended Window:'}
                   </span>
                   <span className="font-bold">
-                    {language === 'or' ? formatNumber(act.bestWindow[language]) : act.bestWindow[language]}
+                    {language === 'or' || language === 'hi' ? formatNumber(act.bestWindow[language]) : act.bestWindow[language]}
                   </span>
                 </div>
               </div>
@@ -808,10 +843,10 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                     <span className="font-bold text-amber-100">
                       👑{' '}
                       {language === 'or'
-                        ? `ଅଦ୍ୟ ମହାପ୍ରଭୁଙ୍କ ବେଶ: ${dayInfo.jagannathBesha.or}`
+                        ? `${isViewingToday ? 'ଅଦ୍ୟ' : 'ଏହି ଦିନ'} ମହାପ୍ରଭୁଙ୍କ ବେଶ: ${dayInfo.jagannathBesha.or}`
                         : language === 'hi'
-                        ? `आज का वेश: ${dayInfo.jagannathBesha.hi}`
-                        : `Today's Sacred Besha: ${dayInfo.jagannathBesha.en}`}
+                        ? `${isViewingToday ? 'आज का' : 'इस दिन का'} वेश: ${dayInfo.jagannathBesha.hi}`
+                        : `${isViewingToday ? "Today's" : 'Sacred'} Besha: ${dayInfo.jagannathBesha.en}`}
                     </span>
                     <span className="block text-[11px] text-slate-300 mt-0.5">
                       {language === 'or'

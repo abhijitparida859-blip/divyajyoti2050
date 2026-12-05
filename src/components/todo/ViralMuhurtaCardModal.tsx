@@ -325,7 +325,7 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
       ctx.textAlign = 'left';
       ctx.fillStyle = pal.accent;
       drawFittedText(
-        L('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ ଓ କୁଣ୍ଡଳୀ', 'दिव्यज्योति वैदिक पंचांग व कुण्डली', 'DivyaJyoti Vedic Panchang & Kundali'),
+        L('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति वैदिक पंचांग', 'DivyaJyoti Vedic Panchang'),
         106,
         1152,
         coBrandMaxW,

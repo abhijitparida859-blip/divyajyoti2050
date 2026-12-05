@@ -291,7 +291,7 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
       <div className={boxCls}>
         <div className={titleCls}>{L('ଜୀବନ କ୍ଷେତ୍ର ରଡାର୍', 'जीवन क्षेत्र रडार', 'Life Domain Radar')}</div>
         <div className={subCls}>{L(`${formatNumber(domains.length)}ଟି କ୍ଷେତ୍ର (୧–୫★ ରେଟିଂ)`, `${formatNumber(domains.length)} क्षेत्र (१–५★ रेटिंग)`, `${domains.length} domains rated 1-5★ from natal chart lords`)}</div>
-        <svg viewBox="-65 0 330 212" className="w-full h-auto max-h-[260px]">
+        <svg viewBox="-84 0 368 212" className="w-full h-auto max-h-[260px]">
           {[1, 2, 3, 4, 5].map((lv) => {
             const R = (lv / 5) * 68;
             const pts = radarPts.map((p) => `${p.cx + R * Math.cos(p.ang)},${p.cy + R * Math.sin(p.ang)}`).join(' ');

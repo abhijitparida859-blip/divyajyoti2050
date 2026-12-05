@@ -1,7 +1,8 @@
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
-import { getLocalizedNativeName } from '../../localization/nameTransliteration';
+import { cleanAndConvertSpokenName, getLocalizedNativeName } from '../../localization/nameTransliteration';
+import { toggleVoiceNameRecognition, VoiceTargetLang } from '../../localization/voiceNameCapture';
 import { calculateBirthChart, parseDateTimeWithTimezone } from '../../core/jataka/kundali_engine';
 import { formatSignDMS } from '../../core/jataka/jataka_localization';
 import { getSavedCustomLocations, ODISHA_COMPREHENSIVE_LOCATIONS, PlaceLocation } from '../../core/jataka/odisha_geography_db';
@@ -20,6 +21,7 @@ import {
 import { MilanSynastry3D } from './MilanSynastry3D';
 import { MilanDatePicker, MilanTimePicker, MilanLocationSearch } from './MilanPickers';
 import { ViralMilanCardModal } from './ViralMilanCardModal';
+import { WeddingInviteStudioModal } from './WeddingInviteStudioModal';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
@@ -29,7 +31,7 @@ import {
   Printer, Download, CalendarDays, Activity, Home, Briefcase, Baby,
   TrendingUp, Sun, Orbit, ScrollText, Clock, X, Loader2, Eye,
   ArrowLeftRight, BookmarkPlus, RotateCcw, Trash2, Grid, ZoomIn, BookOpen,
-  Lock, Play, Building2, Palette, Award,
+  Lock, Play, Building2, Palette, Award, Mic, MicOff,
 } from 'lucide-react';
 
 const sanitizeName = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 60);
@@ -109,7 +111,7 @@ function buildBlankPartner(role: 'groom' | 'bride', language: string): PartnerIn
   return {
     name: '',
     date: role === 'groom' ? '1997-04-18' : '1999-11-06',
-    time: role === 'groom' ? '08:30' : '14:15',
+    time: role === 'groom' ? '08:30:00' : '14:15:00',
     locId: loc.id,
     loc,
     gotra: 'different',
@@ -152,16 +154,16 @@ const localizePartnerDisplayName = (raw: string, role: 'groom' | 'bride', lang: 
 const getPartnerPlaceholder = (role: 'groom' | 'bride', lang: string): string => {
   if (role === 'groom') {
     return lang === 'or'
-      ? 'ଯଥା: ଆରବ ଶର୍ମା (ନାମ ଲେଖନ୍ତୁ)'
+      ? 'ଯଥା: ଆରବ ଶର୍ମା • 🎤 କୁହନ୍ତୁ'
       : lang === 'hi'
-      ? 'जैसे: आरव शर्मा (नाम लिखें)'
-      : 'e.g. Aarav Sharma (Enter Name)';
+      ? 'नाम लिखें या 🎤 बोलें (स्वतः हिंदी में)'
+      : 'Type or 🎤 speak groom name';
   }
   return lang === 'or'
-    ? 'ଯଥା: ଅନନ୍ୟା ବର୍ମା (ନାମ ଲେଖନ୍ତୁ)'
+    ? 'ଯଥା: ଅନନ୍ୟା ବର୍ମା • 🎤 କୁହନ୍ତୁ'
     : lang === 'hi'
-    ? 'जैसे: अनन्या वर्मा (नाम लिखें)'
-    : 'e.g. Ananya Verma (Enter Name)';
+    ? 'नाम लिखें या 🎤 बोलें (स्वतः हिंदी में)'
+    : 'Type or 🎤 speak bride name';
 };
 
 const getLocalizedPlaceLabel = (loc: PlaceLocation, lang: string): string => {
@@ -219,7 +221,7 @@ export const MilanMatchView: React.FC = () => {
 
   const [matchMode, setMatchMode] = useState<'arranged' | 'love'>(() => {
     try {
-      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_STATE_KEY) : null;
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_STATE_KEY) : null;
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed?.matchMode === 'love' || parsed?.matchMode === 'arranged') return parsed.matchMode;
@@ -230,7 +232,7 @@ export const MilanMatchView: React.FC = () => {
 
   const [loveGotraFree, setLoveGotraFree] = useState<boolean>(() => {
     try {
-      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_STATE_KEY) : null;
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_STATE_KEY) : null;
       if (raw) {
         const parsed = JSON.parse(raw);
         if (typeof parsed?.loveGotraFree === 'boolean') return parsed.loveGotraFree;
@@ -244,12 +246,17 @@ export const MilanMatchView: React.FC = () => {
   const [groom, setGroom] = useState<PartnerInput>(() => {
     const blank = buildBlankPartner('groom', language);
     try {
-      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_STATE_KEY) : null;
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_STATE_KEY) : null;
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed?.groom?.date && parsed?.groom?.time) {
+          const targetLang: VoiceTargetLang = language === 'or' || language === 'hi' ? language : 'en';
+          const rawSavedGroomName = sanitizeName(parsed.groom.name || '');
+          const localizedGroomName = rawSavedGroomName
+            ? sanitizeName(cleanAndConvertSpokenName(rawSavedGroomName, targetLang) || rawSavedGroomName)
+            : '';
           return {
-            name: sanitizeName(parsed.groom.name || ''),
+            name: localizedGroomName,
             date: parsed.groom.date,
             time: parsed.groom.time,
             locId: parsed.groom.locId || blank.locId,
@@ -266,12 +273,17 @@ export const MilanMatchView: React.FC = () => {
   const [bride, setBride] = useState<PartnerInput>(() => {
     const blank = buildBlankPartner('bride', language);
     try {
-      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_STATE_KEY) : null;
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_STATE_KEY) : null;
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed?.bride?.date && parsed?.bride?.time) {
+          const targetLang: VoiceTargetLang = language === 'or' || language === 'hi' ? language : 'en';
+          const rawSavedBrideName = sanitizeName(parsed.bride.name || '');
+          const localizedBrideName = rawSavedBrideName
+            ? sanitizeName(cleanAndConvertSpokenName(rawSavedBrideName, targetLang) || rawSavedBrideName)
+            : '';
           return {
-            name: sanitizeName(parsed.bride.name || ''),
+            name: localizedBrideName,
             date: parsed.bride.date,
             time: parsed.bride.time,
             locId: parsed.bride.locId || blank.locId,
@@ -284,6 +296,73 @@ export const MilanMatchView: React.FC = () => {
     } catch { /* ignore storage errors */ }
     return blank;
   });
+
+  const targetLang: VoiceTargetLang = language === 'or' || language === 'hi' ? language : 'en';
+  const prevLangRef = useRef<string>(language);
+  const partnerRecognitionRef = useRef<any>(null);
+  const voiceFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [listeningPartner, setListeningPartner] = useState<'groom' | 'bride' | null>(null);
+  const [partnerVoiceFeedback, setPartnerVoiceFeedback] = useState<{ who: 'groom' | 'bride'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (prevLangRef.current !== language) {
+      prevLangRef.current = language;
+      setGroom(prev => {
+        if (!prev.name.trim()) return prev;
+        const converted = sanitizeName(cleanAndConvertSpokenName(prev.name, targetLang));
+        return converted && converted !== prev.name ? { ...prev, name: converted } : prev;
+      });
+      setBride(prev => {
+        if (!prev.name.trim()) return prev;
+        const converted = sanitizeName(cleanAndConvertSpokenName(prev.name, targetLang));
+        return converted && converted !== prev.name ? { ...prev, name: converted } : prev;
+      });
+    }
+  }, [language, targetLang]);
+
+  useEffect(() => {
+    return () => {
+      if (voiceFeedbackTimerRef.current) clearTimeout(voiceFeedbackTimerRef.current);
+      try {
+        partnerRecognitionRef.current?.abort?.();
+      } catch {
+        /* ignore cleanup errors */
+      }
+    };
+  }, []);
+
+  const handleTogglePartnerVoice = (who: 'groom' | 'bride') => {
+    if (listeningPartner && listeningPartner !== who && partnerRecognitionRef.current) {
+      try {
+        partnerRecognitionRef.current.stop();
+      } catch {
+        /* ignore */
+      }
+    }
+    const setter = who === 'groom' ? setGroom : setBride;
+    toggleVoiceNameRecognition({
+      language: targetLang,
+      isListening: listeningPartner === who,
+      recognitionRef: partnerRecognitionRef,
+      onListeningChange: (listening) => setListeningPartner(listening ? who : null),
+      onNameCaptured: (convertedName) => {
+        const clean = sanitizeName(convertedName);
+        if (clean) {
+          setIsSampleCouple(false);
+          setter(prev => ({ ...prev, name: clean }));
+        }
+      },
+      onFeedback: (msg, autoClearMs) => {
+        if (voiceFeedbackTimerRef.current) clearTimeout(voiceFeedbackTimerRef.current);
+        setPartnerVoiceFeedback(msg ? { who, text: msg } : null);
+        if (msg && autoClearMs) {
+          voiceFeedbackTimerRef.current = setTimeout(() => {
+            setPartnerVoiceFeedback(curr => (curr?.who === who ? null : curr));
+          }, autoClearMs);
+        }
+      },
+    });
+  };
 
   const [chartStyle, setChartStyle] = useState<MilanChartStyle>(() =>
     inferRegionalChartStyle(groom.loc.state?.en || '')
@@ -395,6 +474,7 @@ export const MilanMatchView: React.FC = () => {
   // ---- Share, Viral Couple Card, Rewarded Ad & Pandit Pack states ----
   const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [isViralCardOpen, setIsViralCardOpen] = useState(false);
+  const [isWeddingStudioOpen, setIsWeddingStudioOpen] = useState(false);
   const [panditPanelOpen, setPanditPanelOpen] = useState(false);
   const [rewardModal, setRewardModal] = useState<{
     open: boolean;
@@ -862,12 +942,14 @@ export const MilanMatchView: React.FC = () => {
   const formatCoordinates = (loc: PlaceLocation) =>
     `${formatNumber(Math.abs(loc.latitude).toFixed(4))}°${loc.latitude < 0 ? 'S' : 'N'}, ${formatNumber(Math.abs(loc.longitude).toFixed(4))}°${loc.longitude < 0 ? 'W' : 'E'}`;
   const formatBirthInfo = (dateIso: string, timeStr: string, tz: number) => {
-    const [hh, mm] = (timeStr || '12:00').split(':');
-    const h24 = Number(hh) || 0;
+    const tokens = (timeStr || '12:00:00').split(':').map(Number);
+    const h24 = Number.isFinite(tokens[0]) && tokens[0] >= 0 && tokens[0] <= 23 ? Math.trunc(tokens[0]) : 12;
+    const mVal = Number.isFinite(tokens[1]) && tokens[1] >= 0 && tokens[1] <= 59 ? Math.trunc(tokens[1]) : 0;
+    const sVal = Number.isFinite(tokens[2]) && tokens[2] >= 0 && tokens[2] <= 59 ? Math.trunc(tokens[2]) : 0;
     const isPm = h24 >= 12;
     const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
     const prahar = getVedicPraharShort(h24, language);
-    return `${formatNumber(dateIso)} • ${formatNumber(String(h12).padStart(2, '0'))}:${formatNumber(String(Number(mm) || 0).padStart(2, '0'))} ${isPm ? 'PM' : 'AM'} (${prahar}, ${formatUtcOffset(tz)})`;
+    return `${formatNumber(dateIso)} • ${formatNumber(String(h12).padStart(2, '0'))}:${formatNumber(String(mVal).padStart(2, '0'))}:${formatNumber(String(sVal).padStart(2, '0'))} ${isPm ? 'PM' : 'AM'} (${prahar}, ${formatUtcOffset(tz)})`;
   };
   const groomLagnaLabel = `${tRashi(groomChart.ascendantSign)} · ${formatSignDMS(groomChart.ascendantDegree, false, formatNumber)}`;
   const brideLagnaLabel = `${tRashi(brideChart.ascendantSign)} · ${formatSignDMS(brideChart.ascendantDegree, false, formatNumber)}`;
@@ -1068,7 +1150,57 @@ export const MilanMatchView: React.FC = () => {
                 : 'WhatsApp Couple Card'}
             </span>
           </button>
+          <button
+            type="button"
+            data-testid="open-wedding-invite-studio-btn"
+            onClick={() => setIsWeddingStudioOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 via-red-600 to-amber-400 border border-amber-300/60 px-3.5 py-2 text-[11px] font-black text-white shadow-lg shadow-rose-500/30 hover:scale-[1.02] active:scale-95 transition cursor-pointer"
+          >
+            <Crown className="w-3.5 h-3.5 text-amber-200" />
+            <span>
+              {language === 'or'
+                ? '💍 ବିବାହ ଓ ନିର୍ବନ୍ଧ କାର୍ଡ + 3D ଭିଡିଓ'
+                : language === 'hi'
+                ? '💍 विवाह व सगाई कार्ड + 9:16 3D वीडियो'
+                : '💍 Wedding & Ring Cards + 9:16 Video'}
+            </span>
+          </button>
         </div>
+      </div>
+
+      {/* ============ ROYAL WEDDING & RING CEREMONY CARD + 9:16 VIDEO STUDIO LAUNCHPAD ============ */}
+      <div
+        data-testid="milan-wedding-studio-launchpad"
+        className="rounded-2xl border border-amber-400/35 bg-gradient-to-r from-[#2c0814]/90 via-[#190a1f]/90 to-[#291408]/90 px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-3"
+      >
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-[9.5px] font-black text-amber-200 uppercase">
+              {language === 'or' ? 'ନୂଆ • ୭ ଉତ୍ସବ + 9:16 3D ଭିଡିଓ' : language === 'hi' ? 'नया • ७ उत्सव + 9:16 3D वीडियो' : 'NEW • 7 CEREMONIES + 9:16 3D VIDEO'}
+            </span>
+            <span className="text-xs sm:text-sm font-black text-amber-100">
+              {language === 'or'
+                ? 'ଶୁଭ ବିବାହ ଓ ନିର୍ବନ୍ଧ (Sagai) ଡିଜିଟାଲ୍ କାର୍ଡ, ୩-ପୃଷ୍ଠା PDF ଓ 9:16 3D ଭିଡିଓ ଷ୍ଟୁଡିଓ'
+                : language === 'hi'
+                ? 'सगाई से विवाह तक शाही डिजिटल कार्ड्स, ३-पृष्ठ पत्रिका PDF व 9:16 3D वीडियो स्टूडियो'
+                : 'Ring Ceremony to Shubha Vivaha Cards, 3-Page Booklet PDF & 9:16 3D Video Studio'}
+            </span>
+          </div>
+          <p className="text-[10.5px] text-slate-300">
+            {language === 'or'
+              ? 'ରିଙ୍ଗ୍ ସେରେମନି • Save the Date • ହଳଦୀ • ସଙ୍ଗୀତ • ବରଯାତ୍ରୀ • ବିବାହ ଓ ରିସେପ୍ସନ୍ — ମ୍ୟାପ୍ QR ଓ ନିଜ ଗୀତ ସହିତ!'
+              : language === 'hi'
+              ? 'रिंग सेरेमनी • सेव द डेट • हल्दी • संगीत • बारात • विवाह व रिसेप्शन — गूगल मैप QR व निज फ़ोन गाने सहित!'
+              : 'Ring Ceremony • Save Date • Haldi • Sangeet • Baraat • Panigrahan & Reception — with Maps QR & Own Song!'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsWeddingStudioOpen(true)}
+          className="shrink-0 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-400 to-rose-400 text-slate-950 px-4 py-2 text-xs font-black shadow-lg hover:brightness-105 cursor-pointer transition"
+        >
+          {language === 'or' ? '✨ କାର୍ଡ ଓ ଭିଡିଓ ତିଆରି କରନ୍ତୁ' : language === 'hi' ? '✨ विवाह कार्ड व वीडियो बनाएँ' : '✨ Create Cards & 3D Video'}
+        </button>
       </div>
 
       {/* ============ HERO SCORE & EXPORT STUDIO ============ */}
@@ -1581,18 +1713,68 @@ export const MilanMatchView: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-[1.35fr_1fr] gap-3">
                 <div>
                   <label className="mb-1.5 block text-[11px] font-semibold text-slate-300">{t('name_label')}</label>
-                  <input
-                    type="text"
-                    value={p.val.name}
-                    placeholder={p.placeholderVal}
-                    maxLength={60}
-                    autoComplete="off"
-                    onChange={e => {
-                      setIsSampleCouple(false);
-                      p.set(prev => ({ ...prev, name: sanitizeName(e.target.value) }));
-                    }}
-                    className="w-full rounded-xl border border-white/10 bg-slate-950/55 px-3.5 py-2.5 text-xs font-bold text-slate-100 shadow-inner outline-none transition placeholder:text-slate-500 focus:border-cosmic-gold/50 focus:ring-2 focus:ring-cosmic-gold/10"
-                  />
+                  <div className="relative flex items-center">
+                    <input
+                      type="text"
+                      data-testid={p.who === 'groom' ? 'milan-groom-name-input' : 'milan-bride-name-input'}
+                      value={p.val.name}
+                      placeholder={p.placeholderVal}
+                      maxLength={60}
+                      autoComplete="off"
+                      onChange={e => {
+                        setIsSampleCouple(false);
+                        p.set(prev => ({ ...prev, name: sanitizeName(e.target.value) }));
+                      }}
+                      onBlur={() => {
+                        if (p.val.name.trim()) {
+                          const converted = sanitizeName(cleanAndConvertSpokenName(p.val.name, targetLang));
+                          if (converted && converted !== p.val.name) {
+                            p.set(prev => ({ ...prev, name: converted }));
+                          }
+                        }
+                      }}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' && p.val.name.trim()) {
+                          const converted = sanitizeName(cleanAndConvertSpokenName(p.val.name, targetLang));
+                          if (converted && converted !== p.val.name) {
+                            p.set(prev => ({ ...prev, name: converted }));
+                          }
+                        }
+                      }}
+                      className="w-full rounded-xl border border-white/10 bg-slate-950/55 pl-3.5 pr-11 py-2.5 text-xs font-bold text-slate-100 shadow-inner outline-none transition placeholder:text-slate-500 focus:border-cosmic-gold/50 focus:ring-2 focus:ring-cosmic-gold/10"
+                    />
+                    <button
+                      type="button"
+                      data-testid={p.who === 'groom' ? 'milan-voice-name-groom-btn' : 'milan-voice-name-bride-btn'}
+                      onClick={() => handleTogglePartnerVoice(p.who)}
+                      title={
+                        language === 'or'
+                          ? 'ଫୋନ୍ ମାଇକ୍ ରେ ନାମ କୁହନ୍ତୁ — ଆପେଆପେ ଓଡ଼ିଆରେ ଲେଖାଯିବ'
+                          : language === 'hi'
+                          ? 'माइक पर नाम बोलें — स्वतः हिंदी में लिखा जाएगा'
+                          : 'Speak name on phone mic — writes in active app language'
+                      }
+                      aria-label={
+                        language === 'or'
+                          ? 'ଭଏସ୍ ନାମ ଇନପୁଟ୍'
+                          : language === 'hi'
+                          ? 'माइक द्वारा नाम दर्ज करें'
+                          : 'Voice Name Input'
+                      }
+                      className={`absolute right-1.5 p-1.5 rounded-lg border transition-all cursor-pointer ${
+                        listeningPartner === p.who
+                          ? 'bg-rose-500 text-white border-rose-300 animate-pulse shadow-lg'
+                          : 'bg-amber-500/20 hover:bg-amber-400 text-amber-300 hover:text-slate-950 border-amber-400/35'
+                      }`}
+                    >
+                      {listeningPartner === p.who ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  {partnerVoiceFeedback?.who === p.who && (
+                    <div className="mt-1.5 text-[10px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-400/30 rounded-lg px-2 py-1">
+                      {partnerVoiceFeedback.text}
+                    </div>
+                  )}
                   {p.val.name.trim() && p.localizedVal.trim() !== p.val.name.trim() && (
                     <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-amber-300/90">
                       <Sparkles className="h-2.5 w-2.5 shrink-0" />
@@ -1635,7 +1817,7 @@ export const MilanMatchView: React.FC = () => {
                   <MilanDatePicker value={p.val.date} onChange={v => { setIsSampleCouple(false); p.set(prev => ({ ...prev, date: v })); }} />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[11px] font-semibold text-slate-300">{language === 'or' ? 'ଜନ୍ମ ସମୟ (AM / PM)' : language === 'hi' ? 'जन्म समय (AM / PM)' : 'Birth Time (AM / PM)'}</label>
+                  <label className="mb-1.5 block text-[11px] font-semibold text-slate-300">{language === 'or' ? 'ଜନ୍ମ ସମୟ (ଘ:ମି:ସେ • AM / PM)' : language === 'hi' ? 'जन्म समय (घं:मि:से • AM / PM)' : 'Birth Time (H:M:S • AM / PM)'}</label>
                   <MilanTimePicker value={p.val.time} onChange={v => { setIsSampleCouple(false); p.set(prev => ({ ...prev, time: v })); }} />
                 </div>
               </div>
@@ -2671,6 +2853,21 @@ export const MilanMatchView: React.FC = () => {
         onClose={() => setIsViralCardOpen(false)}
         result={result}
         isLoveMode={matchMode === 'love'}
+        onOpenWeddingStudio={() => {
+          setIsViralCardOpen(false);
+          setIsWeddingStudioOpen(true);
+        }}
+      />
+
+      {/* ============ ROYAL WEDDING & RING CEREMONY CARDS + 9:16 3D VIDEO STUDIO ============ */}
+      <WeddingInviteStudioModal
+        open={isWeddingStudioOpen}
+        onClose={() => setIsWeddingStudioOpen(false)}
+        result={result}
+        pairKey={milanPairKey}
+        groomCity={groomCityDisplay}
+        brideCity={brideCityDisplay}
+        stateEn={groom.loc.state?.en || inferStateFromLocation(groom.loc)}
       />
 
       {/* ============ OPT-IN REWARDED VIDEO AD UNLOCK MODAL ============ */}

@@ -106,6 +106,10 @@ describe('All-India Janma Kundali (#jataka) 1900–2150 Comprehensive Audit', ()
     expect(htmlOr).not.toContain('Aug ୧୫');
     expect(htmlOr).toContain('ଆପଣଙ୍କ ଜନ୍ମ କୁଣ୍ଡଳୀ');
     expect(htmlOr).not.toContain('Abhijit Parida');
+    expect(htmlOr).toContain('data-testid="jataka-birth-ampm-am"');
+    expect(htmlOr).toContain('>AM<');
+    expect(htmlOr).toContain('data-testid="jataka-birth-ampm-pm"');
+    expect(htmlOr).toContain('>PM<');
 
     localStorage.setItem('divyajyoti_lang', 'hi');
     const htmlHi = renderToStaticMarkup(
@@ -133,6 +137,8 @@ describe('All-India Janma Kundali (#jataka) 1900–2150 Comprehensive Audit', ()
     );
     expect(htmlHi).toContain('१५ अगस्त १९९८');
     expect(htmlHi).toContain('आपकी जन्म कुण्डली');
+    expect(htmlHi).toContain('>AM<');
+    expect(htmlHi).toContain('>PM<');
   });
 
   it('computes real 9-Graha Pancha-Tattva percentages, All-India Ishta Devata vs Odisha Srimandir Seva, BPHS Gemstone Safety, and Birthday Tajika up to 2150', () => {

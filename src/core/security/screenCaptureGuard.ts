@@ -40,7 +40,14 @@ export function isNativeScreenshotProtected(): boolean {
 }
 
 /**
- * Lightweight, zero-jank Anti-Screenshot & Anti-Save guard:
+ * Master toggle for Anti-Screenshot / FLAG_SECURE lock.
+ * Temporarily set to `false` during active development & user review;
+ * flip back to `true` before the final Google Play Store build!
+ */
+export const ANTI_SCREENSHOT_LOCK_ENABLED = false;
+
+/**
+ * Lightweight, zero-jank Anti-Screenshot & Anti-Save guard (paused when ANTI_SCREENSHOT_LOCK_ENABLED === false):
  * - On Android APK: enforces OS-level WindowManager.LayoutParams.FLAG_SECURE (blocks screenshots & screen recording).
  * - On Web / PC: blocks right-click / drag-save on `.dj-no-capture` surfaces and reacts to PrintScreen /
  *   Ctrl+Shift+S / Cmd+Shift+3-5 shortcuts with a brief privacy curtain overlay without breaking typing or scrolling.
@@ -52,7 +59,13 @@ export function useAntiScreenshotGuard(active: boolean): {
   const [captureAlertVisible, setCaptureAlertVisible] = useState(false);
 
   useEffect(() => {
-    if (!active || typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    if (!ANTI_SCREENSHOT_LOCK_ENABLED || !active) {
+      setNativeScreenshotProtection(false);
+      setCaptureAlertVisible(false);
+      return;
+    }
 
     setNativeScreenshotProtection(true);
 

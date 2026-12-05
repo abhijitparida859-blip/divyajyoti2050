@@ -77,9 +77,9 @@ export const LaunchSessionAdModal: React.FC<Props> = ({
           </div>
           <h3 className="text-base sm:text-lg font-black text-amber-100 leading-snug">
             {L(
-              'ଦିବ୍ୟଜ୍ୟୋତି — ସମ୍ପୂର୍ଣ୍ଣ ବୈଦିକ ପଞ୍ଜିକା ଓ ଜ୍ୟୋତିଷ ସହଚର',
-              'दिव्यज्योति — संपूर्ण वैदिक पंचांग एवं ज्योतिष साथी',
-              'DivyaJyoti — Complete Vedic Panchang & Jyotish Companion'
+              'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ — ସମ୍ପୂର୍ଣ୍ଣ ଜ୍ୟୋତିଷ ସହଚର',
+              'दिव्यज्योति वैदिक पंचांग — संपूर्ण ज्योतिष साथी',
+              'DivyaJyoti Vedic Panchang — Complete Jyotish Companion'
             )}
           </h3>
           <p className="text-xs text-slate-300 leading-relaxed">

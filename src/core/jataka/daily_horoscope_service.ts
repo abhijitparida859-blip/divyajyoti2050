@@ -143,6 +143,12 @@ export function getLocalDateStr(d: Date = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
+export function getCivilDateInTimezone(tzOffsetHours: number = 5.5, now: Date = new Date()): Date {
+  const offsetMs = Math.round((Number.isFinite(tzOffsetHours) ? tzOffsetHours : 5.5) * 3600000);
+  const shifted = new Date(now.getTime() + offsetMs);
+  return new Date(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate());
+}
+
 export function shouldFireTodayNotification(prefs: DailyNotificationPrefs, now: Date = new Date()): boolean {
   if (!prefs.enabled) return false;
   const todayStr = getLocalDateStr(now);
@@ -160,12 +166,13 @@ export function markTodayNotified(todayStr: string = getLocalDateStr()): DailyNo
   return next;
 }
 
-export function buildDailyDestinyBriefing(chartData: BirthChartData, forDate: Date = new Date()): DailyDestinyBriefing {
+export function buildDailyDestinyBriefing(chartData: BirthChartData, forDate?: Date): DailyDestinyBriefing {
+  const targetDate = forDate ?? getCivilDateInTimezone(chartData.timezone);
   const forecast = calculateYearlyForecast(
     chartData.planets.Chandra.signIndex,
     chartData.planets.Chandra.nakshatraIndex - 1,
     chartData.dashas as any[],
-    forDate,
+    targetDate,
     chartData.latitude,
     chartData.longitude,
     chartData.timezone,
@@ -283,7 +290,9 @@ export async function fireDailyHoroscopeAlert(
   lang: 'or' | 'hi' | 'en',
   markNotified = true
 ): Promise<{ title: string; body: string }> {
-  const localizedName = getLocalizedNativeName(nativeName, lang) || nativeName;
+  const fallbackName = lang === 'or' ? 'ଜାତକ' : lang === 'hi' ? 'जातक' : 'Native';
+  const safeName = (nativeName || '').trim() || fallbackName;
+  const localizedName = getLocalizedNativeName(safeName, lang) || safeName;
   const scoreTxt = localizeDigits(briefing.score, lang);
   const hundredTxt = localizeDigits(100, lang);
   const bestWinTxt = localizeDigits(briefing.bestTimeWindow, lang);
@@ -334,7 +343,9 @@ export function downloadDailyReminderIcs(prefs: DailyNotificationPrefs, nativeNa
   const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm + 15);
   const endStamp = `${endDate.getFullYear()}${String(endDate.getMonth() + 1).padStart(2, '0')}${String(endDate.getDate()).padStart(2, '0')}T${String(endDate.getHours()).padStart(2, '0')}${String(endDate.getMinutes()).padStart(2, '0')}00`;
   const appLink = `${window.location.origin}${window.location.pathname}#jataka`;
-  const localizedName = getLocalizedNativeName(nativeName, lang) || nativeName;
+  const fallbackName = lang === 'or' ? 'ଜାତକ' : lang === 'hi' ? 'जातक' : 'Native';
+  const safeName = (nativeName || '').trim() || fallbackName;
+  const localizedName = getLocalizedNativeName(safeName, lang) || safeName;
   const summary =
     lang === 'or'
       ? `ଦିବ୍ୟଜ୍ୟୋତି ଦୈନିକ ରାଶିଫଳ — ${localizedName}`

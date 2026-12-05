@@ -47,11 +47,11 @@ export const PanjikaAllPagesLaunchpad: React.FC<Props> = ({
     {
       tab: 'palm',
       emoji: '🖐️',
-      tag: { or: '🔥 AI ସ୍କାନ୍', hi: '🔥 AI स्कैन', en: '🔥 AI SCAN' },
+      tag: { or: '🔥 ୩ଡି ସ୍କାନ୍', hi: '🔥 ३डी स्कैन', en: '🔥 3D SCAN' },
       title: {
-        or: 'ହସ୍ତରେଖା ବିଚାର (AI)',
-        hi: 'AI हस्तरेखा स्कैन',
-        en: 'AI Palm Reading',
+        or: '୩ଡି ହସ୍ତରେଖା ବିଚାର',
+        hi: '३डी हस्तरेखा स्कैन',
+        en: '3D Palm Reading',
       },
       hook: {
         or: '୧୦ ସେକେଣ୍ଡରେ ହାତ ଫଟୋରୁ ରାଜଯୋଗ, ଧନ ରେଖା ଓ ଭବିଷ୍ୟତ ଜାଣନ୍ତୁ',
@@ -75,7 +75,7 @@ export const PanjikaAllPagesLaunchpad: React.FC<Props> = ({
       },
       hook: {
         or: 'ଷୋଡ଼ଶ ବର୍ଗ, ମହାଦଶା, ସାଢ଼େସାତୀ ଓ ସମ୍ପୂର୍ଣ୍ଣ ଜାତକ ଗ୍ରନ୍ଥ ପ୍ରସ୍ତୁତ କରନ୍ତୁ',
-        hi: 'षोडश वर्ग, महादशा, साढ़ेसाती व संपूर्ण जन्मपत्रिका PDF पाएं',
+        hi: 'षोडश वर्ग, महादशा, साढ़ेसाती व संपूर्ण जन्मपत्रिका ग्रंथ पाएं',
         en: 'Generate 16 divisional charts, Mahadasha, Sade Sati & full PDF book',
       },
       cta: { or: 'କୁଣ୍ଡଳୀ ତିଆରି କରନ୍ତୁ', hi: 'कुंडली बनाएं', en: 'Make Kundali' },
@@ -132,7 +132,7 @@ export const PanjikaAllPagesLaunchpad: React.FC<Props> = ({
     {
       tab: 'meditation',
       emoji: '🧘',
-      tag: { or: '🎵 432Hz', hi: '🎵 432Hz', en: '🎵 432Hz' },
+      tag: { or: '🎵 ୪୩୨ ହର୍ଜ୍ଜ୍', hi: '🎵 ४३२ हर्ट्ज़', en: '🎵 432Hz' },
       title: {
         or: 'ଧ୍ୟାନ ଓ ଗ୍ରହ-ଶାନ୍ତି ନାଦ',
         hi: 'ध्यान व ग्रह-शांति नाद',
@@ -163,11 +163,17 @@ export const PanjikaAllPagesLaunchpad: React.FC<Props> = ({
         hi: 'शुभ मुहूर्त व कार्य प्लानर',
         en: 'Muhurta & Task Planner',
       },
-      hook: {
-        or: 'ବାହନ, ଗୃହପ୍ରବେଶ, ବ୍ୟବସାୟ ମୁହୂର୍ତ୍ତ ଓ ଆଜିର ଶୁଭ ହୋରା ଦେଖନ୍ତୁ',
-        hi: 'वाहन, प्रॉपर्टी, गृहप्रवेश मुहूर्त खोजें व आज की शुभ होरा प्लान करें',
-        en: 'Find vehicle, property & Griha Pravesh dates + plan by live Hora',
-      },
+      hook: isViewingToday
+        ? {
+            or: 'ବାହନ, ଗୃହପ୍ରବେଶ, ବ୍ୟବସାୟ ମୁହୂର୍ତ୍ତ ଓ ଆଜିର ଶୁଭ ହୋରା ଦେଖନ୍ତୁ',
+            hi: 'वाहन, प्रॉपर्टी, गृहप्रवेश मुहूर्त खोजें व आज की शुभ होरा प्लान करें',
+            en: 'Find vehicle, property & Griha Pravesh dates + plan by live Hora',
+          }
+        : {
+            or: 'ବାହନ, ଗୃହପ୍ରବେଶ, ବ୍ୟବସାୟ ମୁହୂର୍ତ୍ତ ଓ ଶୁଭ ହୋରା ଯୋଜନା କରନ୍ତୁ',
+            hi: 'वाहन, प्रॉपर्टी, गृहप्रवेश मुहूर्त खोजें व शुभ होरा प्लान करें',
+            en: 'Find vehicle, property & Griha Pravesh dates + plan by Vedic Hora',
+          },
       cta: { or: 'ମୁହୂର୍ତ୍ତ ଖୋଜନ୍ତୁ', hi: 'मुहूर्त खोजें', en: 'Find Muhurta' },
       border: 'border-orange-400/45 hover:border-orange-300',
       tagStyle: 'bg-orange-500/20 text-orange-200 border-orange-400/45',
@@ -185,7 +191,7 @@ export const PanjikaAllPagesLaunchpad: React.FC<Props> = ({
       hook: {
         or: isOdishaState
           ? '୧୯୦୦–୨୧୫୦+ ପର୍ବପର୍ବାଣି, ସରକାରୀ ଛୁଟି ଓ ପ୍ରିଣ୍ଟ କାନ୍ଥ କ୍ୟାଲେଣ୍ଡର'
-          : '୧୯୦୦–୨୧୫୦+ ସାରା ବର୍ଷର ପର୍ବ, ସରକାରୀ ଛୁଟି ଓ ପ୍ରିଣ୍ଟେବଲ୍ କ୍ୟାଲେଣ୍ଡର PDF',
+          : '୧୯୦୦–୨୧୫୦+ ସାରା ବର୍ଷର ପର୍ବ, ସରକାରୀ ଛୁଟି ଓ ପ୍ରିଣ୍ଟେବଲ୍ କ୍ୟାଲେଣ୍ଡର',
         hi: '१९००–२१५०+ पूरे साल के पर्व-त्योहार, बैंक छुट्टियाँ व प्रिंटेबल दीवार कैलेंडर',
         en: 'Perpetual 1900–2150 festivals, bank holidays & printable wall calendar PDF',
       },
@@ -197,18 +203,24 @@ export const PanjikaAllPagesLaunchpad: React.FC<Props> = ({
     {
       tab: 'cosmos',
       emoji: '🪐',
-      tag: { or: '🌌 3D ଆକାଶ', hi: '🌌 3D दर्शन', en: '🌌 3D SKY' },
+      tag: { or: '🌌 ୩ଡି ଆକାଶ', hi: '🌌 ३डी दर्शन', en: '🌌 3D SKY' },
       title: {
-        or: 'ବ୍ରହ୍ମାଣ୍ଡ ଓ ନବଗ୍ରହ 3D',
-        hi: '3D ब्रह्मांड दर्शन',
+        or: 'ବ୍ରହ୍ମାଣ୍ଡ ଓ ନବଗ୍ରହ ୩ଡି',
+        hi: '३डी ब्रह्मांड दर्शन',
         en: '3D Brahmanda Sky',
       },
-      hook: {
-        or: 'ଅନ୍ତରୀକ୍ଷରେ ଆଜିର ନବଗ୍ରହ, ୨୭ ନକ୍ଷତ୍ର ଓ ପୃଥିବୀକୁ 3D ରେ ଘୂରାଇ ଦେଖନ୍ତୁ',
-        hi: 'अंतरिक्ष में आज के नवग्रह, २७ नक्षत्र और पृथ्वी को 3D में घुमाकर देखें',
-        en: 'Explore live 3D solar orbits, 27 Nakshatras & interactive Earth globe',
-      },
-      cta: { or: '3D ଦର୍ଶନ କରନ୍ତୁ', hi: '3D दर्शन करें', en: 'Launch 3D Sky' },
+      hook: isViewingToday
+        ? {
+            or: 'ଅନ୍ତରୀକ୍ଷରେ ଆଜିର ନବଗ୍ରହ, ୨୭ ନକ୍ଷତ୍ର ଓ ପୃଥିବୀକୁ ୩ଡି ରେ ଘୂରାଇ ଦେଖନ୍ତୁ',
+            hi: 'अंतरिक्ष में आज के नवग्रह, २७ नक्षत्र और पृथ्वी को ३डी में घुमाकर देखें',
+            en: 'Explore live 3D solar orbits, 27 Nakshatras & interactive Earth globe',
+          }
+        : {
+            or: 'ଅନ୍ତରୀକ୍ଷରେ ନବଗ୍ରହ, ୨୭ ନକ୍ଷତ୍ର ଓ ପୃଥିବୀକୁ ୩ଡି ରେ ଘୂରାଇ ଦେଖନ୍ତୁ',
+            hi: 'अंतरिक्ष में नवग्रह, २७ नक्षत्र और पृथ्वी को ३डी में घुमाकर देखें',
+            en: 'Explore 3D planetary orbits, 27 Nakshatras & interactive Earth globe',
+          },
+      cta: { or: '୩ଡି ଦର୍ଶନ କରନ୍ତୁ', hi: '३डी दर्शन करें', en: 'Launch 3D Sky' },
       border: 'border-sky-400/45 hover:border-sky-300',
       tagStyle: 'bg-sky-500/20 text-sky-200 border-sky-400/45',
       bg: 'linear-gradient(145deg, rgba(12,74,110,0.52) 0%, rgba(13,16,38,0.94) 65%)',
@@ -239,8 +251,8 @@ export const PanjikaAllPagesLaunchpad: React.FC<Props> = ({
             <p className="text-[11px] text-slate-300">
               {L(
                 'ହସ୍ତରେଖା ସ୍କାନ୍, ଜନ୍ମ କୁଣ୍ଡଳୀ, ବିବାହ ମେଳକ, ୧୦୮ ଜପ ମାଳା, ଧ୍ୟାନ ଓ ଶୁଭ ମୁହୂର୍ତ୍ତ ସିଧାସଳଖ ଖୋଲନ୍ତୁ',
-                'AI हस्तरेखा स्कैन, २९-पेज कुंडली, विवाह मिलान, १०८ जप माला, ध्यान व शुभ मुहूर्त तुरंत खोलें',
-                'Jump straight into AI Palm Scan, 29-Page Kundali, Marriage Match, 108 Mala, Dhyana & Muhurta'
+                '३डी हस्तरेखा स्कैन, २९-पेज कुंडली, विवाह मिलान, १०८ जप माला, ध्यान व शुभ मुहूर्त तुरंत खोलें',
+                'Jump straight into 3D Palm Scan, 29-Page Kundali, Marriage Match, 108 Mala, Dhyana & Muhurta'
               )}
             </p>
           </div>

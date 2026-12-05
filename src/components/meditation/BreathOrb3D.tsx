@@ -10,7 +10,79 @@ interface Props {
   theme?: VisualizerThemeId;
 }
 
-/** Breath-reactive 3D mandala orb + Trataka Flame + Sri Yantra + 7-Chakra Spine (SSR-safe). */
+function createStarTexture(sparkle: boolean): THREE.CanvasTexture | null {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  g.addColorStop(0.28, 'rgba(255, 248, 225, 0.85)');
+  g.addColorStop(0.65, 'rgba(186, 230, 253, 0.22)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+
+  if (sparkle) {
+    ctx.save();
+    ctx.translate(32, 32);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    for (const rot of [0, Math.PI / 2]) {
+      ctx.save();
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 2.1, 27, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createLunarSurfaceTexture(): THREE.CanvasTexture | null {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+
+  const bg = ctx.createLinearGradient(0, 0, 256, 128);
+  bg.addColorStop(0, '#f8fafc');
+  bg.addColorStop(0.55, '#e2e8f0');
+  bg.addColorStop(1, '#cbd5e1');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Subtle natural lunar maria patches & tiny craters
+  const patches = [
+    [42, 36, 22, 0.16],
+    [110, 52, 28, 0.14],
+    [176, 42, 20, 0.17],
+    [76, 86, 18, 0.13],
+    [208, 84, 24, 0.15],
+  ];
+  for (const [cx, cy, r, a] of patches) {
+    const cg = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+    cg.addColorStop(0, `rgba(100, 116, 139, ${a})`);
+    cg.addColorStop(1, 'rgba(100, 116, 139, 0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Breath-reactive 3D mandala orb + Trataka Flame + Sri Yantra + 7-Chakra Spine + Live 3D Moon & Twinkling Stars (SSR-safe). */
 export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme = 'orb' }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
@@ -30,6 +102,8 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
     let raf = 0;
     let ro: ResizeObserver | null = null;
     let group: THREE.Group | null = null;
+    let cosmosGroup: THREE.Group | null = null;
+    const backdropTextures: THREE.Texture[] = [];
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -43,6 +117,184 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(40, w0 / h0, 0.1, 50);
       camera.position.set(0, 0, 5);
+
+      // ─── Surrounding 3D Celestial Space: Live Twinkling Stars, Shooting Starlet & Crescent Moon ───
+      cosmosGroup = new THREE.Group();
+      scene.add(cosmosGroup);
+
+      const softStarTex = createStarTexture(false);
+      const flareStarTex = createStarTexture(true);
+      const lunarTex = createLunarSurfaceTexture();
+      if (softStarTex) backdropTextures.push(softStarTex);
+      if (flareStarTex) backdropTextures.push(flareStarTex);
+      if (lunarTex) backdropTextures.push(lunarTex);
+
+      const starPalette = [
+        new THREE.Color(0xffffff),
+        new THREE.Color(0xfef3c7),
+        new THREE.Color(0xbae6fd),
+        new THREE.Color(0xe0e7ff),
+      ];
+
+      // Deterministic cosmic distribution biased nicely around the outer space around the orb
+      let seed = 108108;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+
+      const buildStarLayer = (
+        count: number,
+        size: number,
+        useFlare: boolean,
+        baseOpacity: number,
+        zMin: number,
+        zMax: number
+      ) => {
+        const positions = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          let x = (rand() - 0.5) * 11.4;
+          let y = (rand() - 0.5) * 5.6;
+          // Push close stars gently out toward surrounding space so center countdown stays clear & crisp
+          if (Math.hypot(x, y) < 1.55) {
+            const ang = rand() * Math.PI * 2;
+            const rOut = 1.65 + rand() * 3.4;
+            x = Math.cos(ang) * rOut * 1.45;
+            y = Math.sin(ang) * rOut * 0.72;
+          }
+          const z = zMin + rand() * (zMax - zMin);
+          positions[i * 3] = x;
+          positions[i * 3 + 1] = y;
+          positions[i * 3 + 2] = z;
+
+          const col = starPalette[i % starPalette.length];
+          colors[i * 3] = col.r;
+          colors[i * 3 + 1] = col.g;
+          colors[i * 3 + 2] = col.b;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        const mat = new THREE.PointsMaterial({
+          size,
+          map: (useFlare ? flareStarTex : softStarTex) || undefined,
+          vertexColors: true,
+          transparent: true,
+          opacity: baseOpacity,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          sizeAttenuation: true,
+        });
+        const pts = new THREE.Points(geo, mat);
+        cosmosGroup!.add(pts);
+        return { pts, mat, baseOpacity };
+      };
+
+      const starLayerA = buildStarLayer(135, 0.14, false, 0.82, -6.5, -1.6);
+      const starLayerB = buildStarLayer(115, 0.19, false, 0.75, -5.8, -1.4);
+      const starLayerFlares = buildStarLayer(42, 0.34, true, 0.9, -4.8, -1.3);
+
+      // 3D Sculpted Crescent Moon ("Chand") with Soft Additive Glow in upper-right celestial sky
+      const moonPivot = new THREE.Group();
+      const moonShape = new THREE.Shape();
+      moonShape.absarc(0, 0, 0.34, -Math.PI * 0.48, Math.PI * 0.48, true);
+      moonShape.absarc(0.14, 0, 0.27, Math.PI * 0.44, -Math.PI * 0.44, false);
+      const crescentGeo = new THREE.ExtrudeGeometry(moonShape, {
+        depth: 0.08,
+        bevelEnabled: true,
+        bevelThickness: 0.032,
+        bevelSize: 0.022,
+        bevelSegments: 6,
+        curveSegments: 36,
+      });
+      crescentGeo.center();
+      const moonSphere = new THREE.Mesh(
+        crescentGeo,
+        new THREE.MeshStandardMaterial({
+          map: lunarTex || undefined,
+          color: 0xfefce8,
+          emissive: 0xfde68a,
+          emissiveIntensity: 0.55,
+          roughness: 0.38,
+          metalness: 0.16,
+        })
+      );
+      moonSphere.rotation.z = -0.22;
+
+      const moonHalo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: softStarTex || undefined,
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.36,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      moonHalo.scale.set(1.55, 1.55, 1);
+      moonHalo.position.set(-0.04, 0, -0.1);
+      const moonSideLight = new THREE.PointLight(0xfef9c3, 4.5, 4);
+      moonSideLight.position.set(-0.9, 0.5, 0.8);
+      moonPivot.add(moonHalo, moonSphere, moonSideLight);
+      cosmosGroup.add(moonPivot);
+
+      // Opposite Distant Ringed Planetoid & Companion Pearl Moonlet in left cosmic space
+      const miniSaturnPivot = new THREE.Group();
+      const miniSaturnCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 24, 24),
+        new THREE.MeshStandardMaterial({
+          color: 0xfde68a,
+          emissive: 0xb45309,
+          emissiveIntensity: 0.4,
+          roughness: 0.4,
+        })
+      );
+      const miniSaturnRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.24, 0.011, 12, 48),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.72 })
+      );
+      miniSaturnRing.rotation.x = Math.PI / 2.6;
+      miniSaturnRing.rotation.y = 0.35;
+      miniSaturnPivot.add(miniSaturnCore, miniSaturnRing);
+      cosmosGroup.add(miniSaturnPivot);
+
+      const tinyMoonletPivot = new THREE.Group();
+      const tinyMoonlet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.095, 20, 20),
+        new THREE.MeshStandardMaterial({
+          color: 0x7dd3fc,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.45,
+          roughness: 0.35,
+        })
+      );
+      tinyMoonletPivot.add(tinyMoonlet);
+      cosmosGroup.add(tinyMoonletPivot);
+
+      // Subtle Live Shooting Star ("Ulka" streak) gliding slowly across background sky
+      const shootingStarMat = new THREE.MeshBasicMaterial({
+        color: 0xfef3c7,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const shootingStar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.002, 0.02, 0.85, 8),
+        shootingStarMat
+      );
+      shootingStar.rotation.z = -Math.PI / 3;
+      cosmosGroup.add(shootingStar);
+
+      const layoutBackdropByAspect = (aspect: number) => {
+        const safeAspect = Math.max(0.95, Math.min(2.15, aspect || 1.3));
+        moonPivot.position.set(1.68 * safeAspect, 1.12, -2.1);
+        miniSaturnPivot.position.set(-1.66 * safeAspect, 0.96, -2.25);
+        tinyMoonletPivot.position.set(-1.42 * safeAspect, -1.04, -1.9);
+      };
+      layoutBackdropByAspect(w0 / h0);
+
       group = new THREE.Group();
       scene.add(group);
 
@@ -235,6 +487,33 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
         rim.color.lerp(targetRing, 0.06);
 
         coreMat.emissiveIntensity = 0.45 + Math.sin(t * (ph === 'hold' || ph === 'holdEmpty' ? 4.5 : 2.2)) * 0.18;
+
+        // Live twinkling stars, gentle 3D moon float & shooting starlet across surrounding space
+        starLayerA.mat.opacity = 0.56 + 0.34 * Math.sin(t * 1.9);
+        starLayerB.mat.opacity = 0.5 + 0.36 * Math.cos(t * 1.45 + 1.1);
+        starLayerFlares.mat.opacity = 0.62 + 0.36 * Math.sin(t * 2.7 + 0.4);
+        starLayerFlares.mat.size = 0.32 + 0.08 * Math.sin(t * 2.3);
+        starLayerA.pts.rotation.y = Math.sin(t * 0.05) * 0.04;
+        starLayerB.pts.rotation.z = t * 0.008;
+        starLayerFlares.pts.rotation.z = -t * 0.006;
+
+        moonSphere.rotation.y = Math.sin(t * 0.42) * 0.28;
+        moonPivot.position.y = 1.12 + Math.sin(t * 0.7) * 0.06;
+        const haloPulse = 1.55 + Math.sin(t * 1.5) * 0.14;
+        moonHalo.scale.set(haloPulse, haloPulse, 1);
+        miniSaturnPivot.rotation.y = t * 0.4;
+        miniSaturnPivot.position.y = 0.96 + Math.cos(t * 0.65) * 0.05;
+        tinyMoonletPivot.position.y = -1.04 + Math.sin(t * 0.85 + 1.2) * 0.06;
+
+        const cycle = (t * 0.22) % 1;
+        if (cycle < 0.28) {
+          const p = cycle / 0.28;
+          shootingStar.position.set(2.8 - p * 5.6, 1.85 - p * 2.2, -3.2);
+          shootingStarMat.opacity = Math.sin(p * Math.PI) * 0.78;
+        } else {
+          shootingStarMat.opacity = 0;
+        }
+
         renderer!.render(scene, camera);
       };
       render();
@@ -245,6 +524,7 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
           renderer!.setSize(nw, nh, false);
           camera.aspect = nw / nh;
           camera.updateProjectionMatrix();
+          layoutBackdropByAspect(camera.aspect);
         }
       });
       ro.observe(host);
@@ -254,15 +534,19 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
     return () => {
       cancelAnimationFrame(raf);
       if (ro) ro.disconnect();
-      if (group) {
-        group.traverse((o) => {
+      const disposeGroupTree = (g: THREE.Group | null) => {
+        if (!g) return;
+        g.traverse((o) => {
           const m = o as THREE.Mesh;
           if (m.geometry) m.geometry.dispose();
           const mat = m.material as THREE.Material | THREE.Material[] | undefined;
           if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
           else if (mat) mat.dispose();
         });
-      }
+      };
+      disposeGroupTree(group);
+      disposeGroupTree(cosmosGroup);
+      backdropTextures.forEach((tex) => tex.dispose());
       if (renderer) {
         renderer.dispose();
         if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);

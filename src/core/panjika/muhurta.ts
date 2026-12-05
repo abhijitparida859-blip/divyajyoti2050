@@ -21,11 +21,20 @@ function formatMinutesToTime(totalMinutes: number): string {
   return `${displayHours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')} ${period}`;
 }
 
-export function calculateMuhurtas(date: Date, sunriseStr: string, sunsetStr: string) {
+export function calculateMuhurtas(
+  date: Date,
+  sunriseStr: string,
+  sunsetStr: string,
+  nightDurationMinutes?: number
+) {
   const sunriseMin = parseTimeToMinutes(sunriseStr);
   const sunsetMin = parseTimeToMinutes(sunsetStr);
   const dayDuration = (sunsetMin - sunriseMin + 1440) % 1440;
   const eighthPart = dayDuration / 8;
+  const nightDuration =
+    typeof nightDurationMinutes === 'number' && nightDurationMinutes > 120 && nightDurationMinutes < 1320
+      ? nightDurationMinutes
+      : 1440 - dayDuration;
 
   const weekday = date.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
 
@@ -50,14 +59,15 @@ export function calculateMuhurtas(date: Date, sunriseStr: string, sunsetStr: str
   const gulikaStart = sunriseMin + gulikaPart * eighthPart;
   const gulikaEnd = gulikaStart + eighthPart;
 
-  // Abhijit Muhurta (8th of 15 muhurtas of daytime, ~midday)
+  // Abhijit Muhurta (8th of 15 muhurtas of daytime, ~midday; avoided on Wednesday per Muhurta Shastra)
   const fifteenthPart = dayDuration / 15;
   const abhijitStart = sunriseMin + 7 * fifteenthPart;
   const abhijitEnd = abhijitStart + fifteenthPart;
 
-  // Brahma Muhurta (~96 min to 48 min before sunrise)
-  const brahmaStart = sunriseMin - 96;
-  const brahmaEnd = sunriseMin - 48;
+  // Brahma Muhurta (14th of 15 nocturnal muhurtas: 2/15 to 1/15 of actual Ratrimana before Sunrise)
+  const nightMuhurta = nightDuration / 15;
+  const brahmaStart = sunriseMin - 2 * nightMuhurta;
+  const brahmaEnd = sunriseMin - nightMuhurta;
 
   return {
     rahuKaal: {
@@ -76,7 +86,7 @@ export function calculateMuhurtas(date: Date, sunriseStr: string, sunsetStr: str
       nameKey: 'Gulika Kaal',
       start: formatMinutesToTime(gulikaStart),
       end: formatMinutesToTime(gulikaEnd),
-      isAuspicious: true
+      isAuspicious: false
     },
     abhijit: {
       nameKey: 'Abhijit Muhurta',

@@ -36,7 +36,6 @@ import {
 } from 'lucide-react';
 import { CosmicBackground3D } from '../home/CosmicBackground3D';
 import { DivineHeroSection } from '../home/DivineHeroSection';
-import { MuhurtaMarquee } from '../home/MuhurtaMarquee';
 import { DivineCommandCenter } from '../home/DivineCommandCenter';
 import { ChoghadiyaHUD } from '../home/ChoghadiyaHUD';
 import { GrahaTransitStrip } from '../home/GrahaTransitStrip';
@@ -44,16 +43,24 @@ import { MoonOrb3D } from '../home/MoonOrb3D';
 import { UpcomingFestivals } from '../home/UpcomingFestivals';
 import { DailyShlokaCard } from '../home/DailyShlokaCard';
 import type { NavTab } from '../layout/NavigationBar';
+import { PANJIKA_DATE_CHANGED_EVENT } from '../layout/Header';
 import { DailyRashiPulseStrip } from './DailyRashiPulseStrip';
 import { PanjikaAllPagesLaunchpad } from './PanjikaAllPagesLaunchpad';
+import {
+  PanjikaMobileQuickMap,
+  PanjikaMobileSectionId,
+  PanjikaMobileStepFooter,
+  PanjikaMobileTabStrip,
+} from './PanjikaMobileHub';
 import { ViralPanchangCardModal } from './ViralPanchangCardModal';
-import { resolveRashiIndexFromKey } from '../../core/panjika/dailyRashiEngine';
+import { TWELVE_RASHIS, resolveRashiIndexFromKey } from '../../core/panjika/dailyRashiEngine';
 import {
   ALL_PANCHANG_EDITIONS,
   PAN_INDIA_PANCHANG_EDITIONS,
   ODIA_PANJIKA_EDITIONS,
   OdishaCityLocation,
   OdiaPanjikaEdition,
+  calculateGhataChakra,
   calculateOdiaCalendarDay,
   getPanjikaEditionMetaI18n,
   getRecommendedPanjikaForState,
@@ -69,6 +76,7 @@ import {
 import {
   formatGitaReference,
   getDailyGitaShloka,
+  getSecondaryDailyGitaShloka,
 } from '../../core/panjika/daily_gita_shlokas';
 import {
   addCivilDays,
@@ -222,7 +230,60 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
   });
   const [locationDrawerOpen, setLocationDrawerOpen] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
+  const [posterShlokaMode, setPosterShlokaMode] = useState<'primary' | 'secondary'>('primary');
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [mobileSection, setMobileSection] = useState<PanjikaMobileSectionId>('today');
+  const [mobileAllMode, setMobileAllMode] = useState(false);
+  const [disclaimerOpenMobile, setDisclaimerOpenMobile] = useState(false);
+  const [stickyHeaderHeight, setStickyHeaderHeight] = useState<number>(112);
   const topControlRef = useRef<HTMLDivElement | null>(null);
+  const hubAnchorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncHeaderHeight = () => {
+      const el = document.querySelector('[data-testid="app-sticky-header"]');
+      if (!el) return;
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) setStickyHeaderHeight(h);
+    };
+    syncHeaderHeight();
+    window.addEventListener('resize', syncHeaderHeight);
+    let ro: ResizeObserver | null = null;
+    const el = document.querySelector('[data-testid="app-sticky-header"]');
+    if (el && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncHeaderHeight);
+      ro.observe(el);
+    }
+    return () => {
+      window.removeEventListener('resize', syncHeaderHeight);
+      ro?.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const syncViewport = () => setIsMobileViewport(mq.matches);
+    syncViewport();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', syncViewport);
+      return () => mq.removeEventListener('change', syncViewport);
+    }
+    mq.addListener?.(syncViewport);
+    return () => mq.removeListener?.(syncViewport);
+  }, []);
+
+  const isSectionVisible = (id: PanjikaMobileSectionId) =>
+    !isMobileViewport || mobileAllMode || mobileSection === id;
+
+  const handleSelectMobileSection = (id: PanjikaMobileSectionId) => {
+    setMobileSection(id);
+    setMobileAllMode(false);
+    if (hubAnchorRef.current && typeof hubAnchorRef.current.scrollIntoView === 'function') {
+      hubAnchorRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   const activeStateEn = useMemo(() => {
     const raw = currentLocation.state?.en;
@@ -304,18 +365,26 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     setCurrentLocation(place);
     const savedFormat = placeToSavedCity(place);
     saveUserLocation(savedFormat);
-    const nextStateEn = place.state?.en || inferStateFromLocation(savedFormat);
+    const nextStateEn = savedFormat.stateEn || inferStateFromLocation(savedFormat);
     if (nextStateEn !== 'Odisha') {
       if (nextStateEn !== prevState || !isPanIndiaPanchangId(selectedSourceId as OdiaPanjikaEdition['id'])) {
-        setSelectedSourceId(getRecommendedPanjikaForState(nextStateEn));
+        const recEdition = getRecommendedPanjikaForState(nextStateEn);
+        setSelectedSourceId(recEdition);
+        saveSelectedPanjikaEdition(recEdition);
       }
     } else if (isPanIndiaPanchangId(selectedSourceId as OdiaPanjikaEdition['id'])) {
       setSelectedSourceId('mukti_mandap');
+      saveSelectedPanjikaEdition('srimandir');
     }
   };
 
   // Visibility-safe live clock ticker (paused on background tabs and when viewing non-today dates)
   const [liveNow, setLiveNow] = useState<Date>(() => new Date());
+
+  // Sync live clock immediately whenever selectedDate changes (prevents midnight/non-today stale jumps)
+  useEffect(() => {
+    setLiveNow(new Date());
+  }, [selectedDate]);
 
   const isViewingToday = useMemo(() => {
     const istToday = getIstCivilDateParts(liveNow);
@@ -334,7 +403,11 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
 
   const activeSource: PanjikaSource = useMemo(() => {
     if (isOdishaState) {
-      return ODIA_PANJIKA_SOURCES.find((s) => s.id === selectedSourceId) || ODIA_PANJIKA_SOURCES[0];
+      const src = ODIA_PANJIKA_SOURCES.find((s) => s.id === selectedSourceId) || ODIA_PANJIKA_SOURCES[0];
+      const odEd = ODIA_PANJIKA_EDITIONS.find((e) => e.id === editionId);
+      return odEd
+        ? { ...src, authority: getPanjikaEditionMetaI18n(odEd, language).authority }
+        : src;
     }
     const ed =
       PAN_INDIA_PANCHANG_EDITIONS.find((e) => e.id === editionId) ||
@@ -357,10 +430,10 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     };
   }, [isOdishaState, selectedSourceId, editionId, language]);
 
-  // Canonical Sunrise (Udaya) & Daily Panjika Engine Data (respecting selected state)
+  // Canonical Sunrise (Udaya) & Daily Panjika Engine Data (IST civil-date anchored across any host timezone)
   const odiaDayInfo = useMemo(() => {
     const [y, m, d] = selectedDate.split('-').map(Number);
-    const dateObj = new Date(y, m - 1, d);
+    const dateObj = civilDate(y, m - 1, d);
     return calculateOdiaCalendarDay(
       dateObj,
       currentLocation.latitude,
@@ -379,6 +452,20 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
 
   // Active Panjika for live cards (uses real-time ephemeris when viewing Today, Udaya Panjika otherwise)
   const activePanjika: DayPanjika = isViewingToday ? livePanjika : udayaPanjika;
+
+  // Keep Header's top Tithi pill synchronized with Panji's active selected date & city
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+    window.dispatchEvent(
+      new CustomEvent(PANJIKA_DATE_CHANGED_EVENT, {
+        detail: {
+          dateIso: selectedDate,
+          tithiNameKey: activePanjika.tithi.nameKey,
+          isViewingToday,
+        },
+      })
+    );
+  }, [selectedDate, activePanjika.tithi.nameKey, isViewingToday]);
 
   const heroDay = useMemo(
     () => ({ panjika: udayaPanjika, dayOfMonth: Number(selectedDate.split('-')[2]) }),
@@ -456,6 +543,25 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     }),
     [dailyShloka, language, formatNumber]
   );
+  const secondaryDailyShloka = useMemo(() => getSecondaryDailyGitaShloka(selectedDate), [selectedDate]);
+  const secondaryShlokaVerse = useMemo(
+    () => ({
+      sanskrit:
+        language === 'or'
+          ? secondaryDailyShloka.saOr
+          : language === 'hi'
+            ? secondaryDailyShloka.saHi
+            : secondaryDailyShloka.saEn,
+      meaning:
+        language === 'or'
+          ? secondaryDailyShloka.meaningOr
+          : language === 'hi'
+            ? secondaryDailyShloka.meaningHi
+            : secondaryDailyShloka.meaningEn,
+      reference: formatGitaReference(secondaryDailyShloka, language, formatNumber),
+    }),
+    [secondaryDailyShloka, language, formatNumber]
+  );
   const heroShloka = `${heroShlokaVerse.sanskrit.replace(/\n/g, ' ')} — ${heroShlokaVerse.meaning} (${heroShlokaVerse.reference})`;
 
   const mu = udayaPanjika.muhurtas;
@@ -492,76 +598,74 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     [activePanjika.tithi.number, language]
   );
 
-  const chandrabalaLocalized = useMemo(
-    () => getTarabalaChandrabalaI18n(odiaDayInfo).chandrabala[language],
-    [odiaDayInfo, language]
+  const livePlanets = useMemo(
+    () => (isViewingToday ? calculatePlanetaryPositions(liveNow) : null),
+    [isViewingToday, liveNow]
   );
 
-  const marqueeItems = useMemo(() => {
-    const base = [
-      {
-        emoji: '✨',
-        label: L('ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ', 'अभिजित् मुहूर्त', 'Abhijit Muhurta'),
-        time: `${formatTime(mu.abhijit.start)}–${formatTime(mu.abhijit.end)}`,
-        good: true,
-      },
-      {
-        emoji: '🌅',
-        label: L('ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', 'ब्रह्म मुहूर्त', 'Brahma Muhurta'),
-        time: `${formatTime(mu.brahmaMuhurta.start)}–${formatTime(mu.brahmaMuhurta.end)}`,
-        good: true,
-      },
-      {
-        emoji: '🍯',
-        label: L('ଅମୃତ ବେଳା', 'अमृत बेला', 'Amrita Bela'),
-        time: amritaBelaStr,
-        good: true,
-      },
-      {
-        emoji: '👑',
-        label: L('ମହେନ୍ଦ୍ର ବେଳା', 'महेन्द्र बेला', 'Mahendra Bela'),
-        time: mahendraBelaStr,
-        good: true,
-      },
-      {
-        emoji: '⚠️',
-        label: L('ରାହୁ କାଳ', 'राहु काल', 'Rahu Kaal'),
-        time: `${formatTime(mu.rahuKaal.start)}–${formatTime(mu.rahuKaal.end)}`,
-        good: false,
-      },
-      {
-        emoji: '🟡',
-        label: L('ୟମଗଣ୍ଡ', 'यमगण्ड', 'Yamaganda'),
-        time: `${formatTime(mu.yamaganda.start)}–${formatTime(mu.yamaganda.end)}`,
-        good: false,
-      },
-    ];
-    const tamil = odiaDayInfo.regionalCalendar?.tamilTimings;
-    if (tamil) {
-      return [
-        {
-          emoji: '🌞',
-          label: L('ନଲ୍ଲ ନେରମ୍ (ପ୍ରାତଃ)', 'नल्ल नेरम् (प्रातः)', 'Nalla Neram (AM)'),
-          time: tamil.nallaNeramMorning[language],
-          good: true,
-        },
-        {
-          emoji: '🌆',
-          label: L('ନଲ୍ଲ ନେରମ୍ (ସନ୍ଧ୍ୟା)', 'नल्ल नेरम् (सायं)', 'Nalla Neram (PM)'),
-          time: tamil.nallaNeramEvening[language],
-          good: true,
-        },
-        {
-          emoji: '✨',
-          label: L('ଗୌରୀ ନଲ୍ଲ ନେରମ୍', 'गौरी नल्ल नेरम्', 'Gowri Nalla Neram'),
-          time: `${tamil.gowriMorning[language]} | ${tamil.gowriEvening[language]}`,
-          good: true,
-        },
-        ...base,
-      ];
+  const chandraRashiIndex = useMemo(() => {
+    if (livePlanets) {
+      return Math.floor(normalizeDegrees(livePlanets.moon) / 30) % 12;
     }
-    return base;
-  }, [language, mu, amritaBelaStr, mahendraBelaStr, formatTime, odiaDayInfo.regionalCalendar]);
+    return resolveRashiIndexFromKey(odiaDayInfo.chandraRashiInfo.rashiEn);
+  }, [livePlanets, odiaDayInfo.chandraRashiInfo.rashiEn]);
+
+  const activeGhataChakra = useMemo(() => {
+    const sunriseRashiIdx = resolveRashiIndexFromKey(odiaDayInfo.chandraRashiInfo.rashiEn);
+    if (
+      isViewingToday &&
+      (activePanjika.tithi.number !== udayaPanjika.tithi.number ||
+        activePanjika.nakshatra.number !== udayaPanjika.nakshatra.number ||
+        chandraRashiIndex !== sunriseRashiIdx)
+    ) {
+      return calculateGhataChakra(
+        chandraRashiIndex,
+        odiaDayInfo.weekdayIdx,
+        activePanjika.tithi.number,
+        activePanjika.nakshatra.number - 1
+      );
+    }
+    return odiaDayInfo.ghataChakra;
+  }, [
+    isViewingToday,
+    activePanjika.tithi.number,
+    activePanjika.nakshatra.number,
+    udayaPanjika.tithi.number,
+    udayaPanjika.nakshatra.number,
+    chandraRashiIndex,
+    odiaDayInfo,
+  ]);
+
+  const tarabalaChandrabala = useMemo(
+    () =>
+      getTarabalaChandrabalaI18n(
+        odiaDayInfo,
+        isViewingToday,
+        activePanjika.nakshatra.number,
+        chandraRashiIndex
+      ),
+    [odiaDayInfo, isViewingToday, activePanjika.nakshatra.number, chandraRashiIndex]
+  );
+  const tarabalaLocalized = tarabalaChandrabala.tarabala[language];
+  const chandrabalaLocalized = tarabalaChandrabala.chandrabala[language];
+
+  const isPreDawn = useMemo(() => {
+    if (!isViewingToday) return false;
+    const m = udayaPanjika.sunrise.match(/(\d+):(\d+)\s*(AM|PM)/i);
+    if (!m) return false;
+    let h = parseInt(m[1], 10) % 12;
+    if (m[3].toUpperCase() === 'PM') h += 12;
+    const srMin = h * 60 + parseInt(m[2], 10);
+    return getIstClockMinutes(liveNow) < srMin;
+  }, [isViewingToday, liveNow, udayaPanjika.sunrise]);
+
+  const isAbhijitAuspicious = mu.abhijit.isAuspicious !== false;
+  const vijayaWindowStr = odiaDayInfo.advanceMuhurtas?.vijaya
+    ? odiaDayInfo.advanceMuhurtas.vijaya[language]
+    : `${formatTime(mu.abhijit.start)}–${formatTime(mu.abhijit.end)}`;
+  const godhuliWindowStr = odiaDayInfo.advanceMuhurtas?.godhuli
+    ? odiaDayInfo.advanceMuhurtas.godhuli[language]
+    : formatTime(udayaPanjika.sunset);
 
   const odiaSolarLabel =
     language === 'or'
@@ -590,12 +694,21 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         ? `${odiaDayInfo.suryaRashiInfo.rashiHi} (${formatNumber(odiaDayInfo.suryaRashiInfo.degreesStrEn)})`
         : `${odiaDayInfo.suryaRashiInfo.rashiEn} (${odiaDayInfo.suryaRashiInfo.degreesStrEn})`;
 
-  const chandraRashiLabel =
-    language === 'or'
+  const chandraRashiLabel = useMemo(() => {
+    if (livePlanets) {
+      const rashiMeta = TWELVE_RASHIS[chandraRashiIndex] || TWELVE_RASHIS[0];
+      const degInSign = normalizeDegrees(livePlanets.moon) % 30;
+      const dWhole = Math.floor(degInSign);
+      const aMin = Math.floor((degInSign - dWhole) * 60);
+      const degStr = `${formatNumber(dWhole)}° ${formatNumber(String(aMin).padStart(2, '0'))}′`;
+      return `${rashiMeta.name[language]} (${degStr})`;
+    }
+    return language === 'or'
       ? `${odiaDayInfo.chandraRashiInfo.rashiOr} (${odiaDayInfo.chandraRashiInfo.degreesStrOr})`
       : language === 'hi'
         ? `${odiaDayInfo.chandraRashiInfo.rashiHi} (${formatNumber(odiaDayInfo.chandraRashiInfo.degreesStrEn)})`
         : `${odiaDayInfo.chandraRashiInfo.rashiEn} (${odiaDayInfo.chandraRashiInfo.degreesStrEn})`;
+  }, [livePlanets, chandraRashiIndex, language, formatNumber, odiaDayInfo.chandraRashiInfo]);
 
   const festNames = useMemo(() => {
     if (odiaDayInfo.festivals && odiaDayInfo.festivals.length > 0) {
@@ -616,27 +729,30 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     });
   }, [odiaDayInfo.festivals, udayaPanjika.festivals, language]);
 
-  // Format live moon illumination so young crescents never round to 0%
-  const rawIllumPct = activePanjika.moonPhase * 100;
-  const illumStr =
-    rawIllumPct > 0.05 && rawIllumPct < 10
-      ? rawIllumPct.toFixed(1)
-      : String(Math.round(rawIllumPct));
-
   const vaaraLord = VAARA_LORDS[udayaPanjika.vaara] || VAARA_LORDS.Ravivara;
-  const chandraRashiIndex = useMemo(() => {
-    if (isViewingToday) {
-      const livePlanets = calculatePlanetaryPositions(liveNow);
-      return Math.floor(normalizeDegrees(livePlanets.moon) / 30) % 12;
-    }
-    return resolveRashiIndexFromKey(odiaDayInfo.chandraRashiInfo.rashiEn);
-  }, [isViewingToday, liveNow, odiaDayInfo.chandraRashiInfo.rashiEn]);
   const abhijitWindowStr = `${formatTime(mu.abhijit.start)} – ${formatTime(mu.abhijit.end)}`;
   const rahuKaalWindowStr = `${formatTime(mu.rahuKaal.start)} – ${formatTime(mu.rahuKaal.end)}`;
-  const todayIstIso = (() => {
-    const p = getIstCivilDateParts(liveNow);
-    return `${p.year}-${String(p.month + 1).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
-  })();
+  const bestWindowPreview = isAbhijitAuspicious
+    ? abhijitWindowStr
+    : isOdishaState
+      ? amritaBelaStr
+      : vijayaWindowStr;
+  const chandraRashiPreview = `${chandraRashiLabel.split(' (')[0]} • ${L('୧୨ ରାଶି', '१२ राशि', '12 Rashi')}`;
+  const nextFestivalPreview =
+    festNames[0] || L('ପର୍ବ ତାଲିକା ଓ ଗୀତା', 'पर्व सूची व गीता', 'Festivals & Gita');
+  const formattedSelectedDateLabel = useMemo(() => {
+    const [yStr, mStr, dStr] = selectedDate.split('-');
+    const y = Number(yStr);
+    const mIdx = Math.max(0, Math.min(11, (Number(mStr) || 1) - 1));
+    const d = Number(dStr) || 1;
+    const monthsOr = ['ଜାନୁଆରୀ', 'ଫେବୃଆରୀ', 'ମାର୍ଚ୍ଚ', 'ଏପ୍ରିଲ୍', 'ମେ', 'ଜୁନ୍', 'ଜୁଲାଇ', 'ଅଗଷ୍ଟ', 'ସେପ୍ଟେମ୍ବର', 'ଅକ୍ଟୋବର', 'ନଭେମ୍ବର', 'ଡିସେମ୍ବର'];
+    const monthsHi = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
+    const monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const dd = String(d).padStart(2, '0');
+    if (language === 'or') return `${formatNumber(dd)} ${monthsOr[mIdx]} ${formatNumber(y)}`;
+    if (language === 'hi') return `${formatNumber(dd)} ${monthsHi[mIdx]} ${formatNumber(y)}`;
+    return `${dd} ${monthsEn[mIdx]} ${y}`;
+  }, [selectedDate, language, formatNumber]);
   const locationDisplayLabel = formatCityWithState(
     currentLocation.name[language],
     activeStateLabel[language]
@@ -658,7 +774,8 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         <div
           ref={topControlRef}
           data-testid="panjika-top-controls"
-          className="rounded-2xl border border-cosmic-gold/30 bg-[#080d22]/95 p-2.5 sm:p-3.5 shadow-xl space-y-2.5"
+          style={{ scrollMarginTop: `${stickyHeaderHeight + 10}px` }}
+          className="rounded-2xl border border-cosmic-gold/30 bg-[#080d22]/95 p-2.5 sm:p-3.5 shadow-xl space-y-2.5 overflow-hidden"
         >
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2">
             {/* Location Pill + Expandable Search Trigger */}
@@ -666,14 +783,14 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               type="button"
               data-testid="panjika-top-location-btn"
               onClick={() => setLocationDrawerOpen((o) => !o)}
-              className="w-full sm:w-auto inline-flex items-center justify-between sm:justify-start gap-2 rounded-xl border border-cyan-400/40 bg-cyan-950/45 hover:bg-cyan-900/50 px-3 py-1.5 sm:py-2 text-xs font-bold text-cyan-100 transition-colors cursor-pointer min-h-[36px]"
+              className="w-full sm:w-auto min-w-0 inline-flex items-center justify-between sm:justify-start gap-2 rounded-xl border border-cyan-400/40 bg-cyan-950/45 hover:bg-cyan-900/50 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-cyan-100 transition-colors cursor-pointer min-h-[36px] overflow-hidden"
             >
-              <span className="inline-flex items-center gap-2 min-w-0">
+              <span className="inline-flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial">
                 <MapPin className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                <span className="truncate max-w-[200px] sm:max-w-[260px]">{locationDisplayLabel}</span>
+                <span className="truncate sm:max-w-[260px]">{locationDisplayLabel}</span>
               </span>
               <span className="inline-flex items-center gap-1 shrink-0">
-                <span className="text-[10px] font-black text-amber-300 uppercase">
+                <span className="text-[10px] font-black text-amber-300 uppercase whitespace-nowrap">
                   {L('ବଦଳାନ୍ତୁ', 'शहर बदलें', 'Change City')}
                 </span>
                 {locationDrawerOpen ? (
@@ -685,7 +802,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             </button>
 
             {/* Tradition, Year/Date Picker & Suprabhat Share Poster */}
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
               <select
                 data-testid="panjika-tradition-select"
                 aria-label={
@@ -706,7 +823,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                     setCurrentLocation(savedCityToPlaceLocation(rep));
                   }
                 }}
-                className="w-full sm:w-auto sm:max-w-[230px] bg-cosmic-950 border border-cosmic-gold/40 text-cosmic-gold text-[11px] sm:text-xs font-bold rounded-xl px-2.5 py-1.5 sm:py-2 focus:outline-none focus:border-cosmic-gold cursor-pointer min-h-[36px]"
+                className="w-full max-w-full min-w-0 truncate sm:w-auto sm:max-w-[230px] bg-cosmic-950 border border-cosmic-gold/40 text-cosmic-gold text-[11px] sm:text-xs font-bold rounded-xl px-2.5 py-1.5 sm:py-2 focus:outline-none focus:border-cosmic-gold cursor-pointer min-h-[36px]"
               >
                 {isOdishaState
                   ? ODIA_PANJIKA_SOURCES.map((source) => (
@@ -723,12 +840,12 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
 
               <select
                 aria-label={L('ବର୍ଷ ବାଛନ୍ତୁ (୧୯୦୦–୨୧୫୦)', 'वर्ष चुनें (१९००–२१५०)', 'Select Year (1900–2150)')}
-                value={Number(selectedDate.slice(0, 4)) || new Date().getFullYear()}
+                value={Number(selectedDate.slice(0, 4)) || getIstCivilDateParts(liveNow).year}
                 onChange={(e) => {
                   const yr = Number(e.target.value);
                   const [, mStr = '01', dStr = '01'] = selectedDate.split('-');
                   const m = Number(mStr);
-                  const maxD = new Date(yr, m, 0).getDate();
+                  const maxD = new Date(Date.UTC(yr, m, 0)).getUTCDate();
                   const d = Math.min(Number(dStr), maxD);
                   setSelectedDate(`${yr}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
                 }}
@@ -742,29 +859,39 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               </select>
 
               <div
-                className="flex items-center gap-1.5 bg-cosmic-950 border border-cosmic-gold/40 rounded-xl px-2.5 py-2 text-xs shadow-inner cursor-pointer hover:border-cosmic-gold transition-colors min-h-[38px]"
+                className="relative flex items-center gap-1.5 bg-cosmic-950 border border-cosmic-gold/40 rounded-xl px-2.5 py-2 text-xs shadow-inner cursor-pointer hover:border-cosmic-gold transition-colors min-h-[38px]"
                 onClick={(e) => {
                   const input = e.currentTarget.querySelector('input');
                   input?.showPicker?.();
                 }}
               >
-                <CalendarIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <CalendarIcon className="w-3.5 h-3.5 text-amber-400 shrink-0 pointer-events-none" />
+                <span className="text-slate-100 text-xs font-bold whitespace-nowrap pointer-events-none">
+                  {formattedSelectedDateLabel}
+                </span>
                 <input
                   type="date"
+                  aria-label={L('ତାରିଖ ବାଛନ୍ତୁ', 'दिनांक चुनें', 'Select Date')}
                   min="1900-01-01"
                   max="2150-12-31"
                   value={selectedDate}
                   onChange={(e) => {
                     if (e.target.value) setSelectedDate(e.target.value);
                   }}
-                  className="bg-transparent text-slate-200 text-xs focus:outline-none cursor-pointer"
+                  className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
                 />
               </div>
 
               {!isViewingToday && (
                 <button
                   type="button"
-                  onClick={() => setSelectedDate(todayIstIso)}
+                  onClick={() => {
+                    const freshNow = new Date();
+                    const p = getIstCivilDateParts(freshNow);
+                    const freshIso = `${p.year}-${String(p.month + 1).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+                    setLiveNow(freshNow);
+                    setSelectedDate(freshIso);
+                  }}
                   className="rounded-xl border border-amber-400/45 bg-amber-500/15 px-2.5 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25 cursor-pointer min-h-[38px]"
                 >
                   {L('ଆଜି', 'आज', 'Today')}
@@ -774,14 +901,29 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 data-testid="top-whatsapp-poster-btn"
-                onClick={() => setPosterOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-3 py-2 text-xs font-black text-slate-950 shadow-md hover:brightness-105 cursor-pointer min-h-[38px]"
+                onClick={() => {
+                  setPosterShlokaMode('primary');
+                  setPosterOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-300 to-emerald-300 px-3.5 py-2 text-xs font-black text-slate-950 shadow-[0_6px_20px_-4px_rgba(251,191,36,0.45)] hover:brightness-105 active:scale-95 transition-all cursor-pointer min-h-[38px]"
               >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>{L('ସୁପ୍ରଭାତ ଶେୟାର', 'सुप्रभात शेयर', 'Share Poster')}</span>
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>{L('ଶୁଭ ପୋଷ୍ଟର ଓ ରିଲ୍ସ', 'शुभ पोस्टर व रील्स', 'Posters & Reels')}</span>
               </button>
             </div>
           </div>
+
+          {odiaDayInfo.panjikaNotes && (
+            <div
+              data-testid="panjika-edition-note"
+              className="flex items-center gap-2 rounded-xl border border-amber-400/20 bg-amber-500/[0.06] px-3 py-1.5 text-[11px] text-amber-100/90"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span className="leading-snug">
+                {odiaDayInfo.panjikaNotes[language] || odiaDayInfo.panjikaNotes.en}
+              </span>
+            </div>
+          )}
 
           {locationDrawerOpen && (
             <div className="pt-2.5 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
@@ -812,134 +954,229 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
           )}
         </div>
 
+        <div
+          ref={hubAnchorRef}
+          style={{ scrollMarginTop: `${stickyHeaderHeight + 10}px` }}
+        />
+        <PanjikaMobileTabStrip
+          activeSection={mobileSection}
+          allMode={mobileAllMode}
+          onSelectSection={handleSelectMobileSection}
+          onToggleAllMode={() => setMobileAllMode((v) => !v)}
+          language={language}
+          stickyTopPx={stickyHeaderHeight}
+          isViewingToday={isViewingToday}
+        />
+
         {/* 1. 3D Divine Hero — Srimandir/Vedic Kalachakra, live tithi, nakshatra, sunrise/sunset */}
-        <div className="animate-cosmic-rise">
-          <DivineHeroSection
-            day={heroDay}
-            language={language}
-            formatNumber={formatNumber}
-            formatTime={formatTime}
-            tithiLabel={tTithiFromKey(udayaPanjika.tithi.nameKey)}
-            nakshatraLabel={tNakshatra(udayaPanjika.nakshatra.nameKey)}
-            vaaraLabel={tVaara(udayaPanjika.vaara)}
-            greeting={greeting}
-            shloka={heroShloka}
-            shlokaVerse={heroShlokaVerse}
-            festivals={festNames}
-            tithiDurationStr={
-              language === 'or'
-                ? odiaDayInfo.tithiTiming?.durationStrOr
-                : language === 'hi'
-                  ? odiaDayInfo.tithiTiming?.durationStrHi
-                  : odiaDayInfo.tithiTiming?.durationStrEn
-            }
-            latitude={currentLocation.latitude}
-            longitude={currentLocation.longitude}
-            isOdishaState={isOdishaState}
-            locationBadgeLabel={locationDisplayLabel}
-            odiaSolarLabel={isOdishaState ? odiaSolarLabel : undefined}
-            lunarMonthLabel={lunarMonthLabel}
-            suryaRashiLabel={suryaRashiLabel}
-            chandraRashiLabel={chandraRashiLabel}
-            regionalDateTitle={
-              !isOdishaState
-                ? odiaDayInfo.regionalCalendar.isSolarPrimary
-                  ? odiaDayInfo.regionalCalendar.calendarName[language]
-                  : L('ଚାନ୍ଦ୍ର ମାସ ଓ ସମ୍ବତ୍', 'चंद्र मास व संवत्', 'Lunar Month & Era')
-                : undefined
-            }
-            regionalDateLabel={
-              !isOdishaState
-                ? odiaDayInfo.regionalCalendar.isSolarPrimary
-                  ? odiaDayInfo.regionalCalendar.fullDateLine[language]
-                  : lunarMonthLabel
-                : undefined
-            }
-            regionalEraSubtitle={
-              !isOdishaState
-                ? odiaDayInfo.regionalCalendar.isSolarPrimary
-                  ? odiaDayInfo.regionalCalendar.secondaryEra?.[language] ||
-                    odiaDayInfo.regionalCalendar.primaryEra[language]
-                  : odiaDayInfo.regionalCalendar.primaryEra[language]
-                : undefined
-            }
-            onOpenLocation={openTopLocationDrawer}
-            onOpenSharePoster={() => setPosterOpen(true)}
-          />
-        </div>
-
-        {/* 2. Daily Personal Hook: 12-Rashi Live Chandrabala & Conversion Bridges */}
-        <div className="animate-cosmic-rise" style={{ animationDelay: '0.05s' }}>
-          <DailyRashiPulseStrip
-            chandraRashiIndex={chandraRashiIndex}
-            tithiNumber={activePanjika.tithi.number}
-            abhijitWindowLabel={abhijitWindowStr}
-            selectedDate={selectedDate}
-            isViewingToday={isViewingToday}
-            onNavigate={navigateToTab}
-          />
-        </div>
-
-        {/* 3. All 8 Other Studios Launchpad (Direct Discovery on Mobile & Desktop) */}
-        <div className="animate-cosmic-rise" style={{ animationDelay: '0.09s' }}>
-          <PanjikaAllPagesLaunchpad
-            vaaraLabel={tVaara(udayaPanjika.vaara)}
-            vaaraLordLabel={vaaraLord[language]}
-            nakshatraLabel={tNakshatra(activePanjika.nakshatra.nameKey)}
-            isOdishaState={isOdishaState}
-            isViewingToday={isViewingToday}
-            onNavigate={navigateToTab}
-          />
-        </div>
-
-        {/* 4. Live scrolling Muhurta & Bela Marquee */}
-        <div className="animate-cosmic-rise" style={{ animationDelay: '0.12s' }}>
-          <MuhurtaMarquee
-            title={
-              isOdishaState
-                ? isViewingToday
-                  ? L('ଆଜିର ମୁହୂର୍ତ୍ତ ଓ ଓଡ଼ିଆ ବେଳା', 'आज के मुहूर्त व बेला', "Today's Muhurtas & Odia Belas")
-                  : L('ଚୟନିତ ତାରିଖର ମୁହୂର୍ତ୍ତ ଓ ଓଡ଼ିଆ ବେଳା', 'चयनित तिथि के मुहूर्त व बेला', 'Selected Date Muhurtas & Odia Belas')
-                : isViewingToday
-                  ? L('ଆଜିର ଶୁଭ ମୁହୂର୍ତ୍ତ ଓ ବୈଦିକ ବେଳା', 'आज के शुभ मुहूर्त व वैदिक बेला', "Today's Muhurtas & Vedic Timings")
-                  : L('ଚୟନିତ ତାରିଖର ଶୁଭ ମୁହୂର୍ତ୍ତ ଓ ବୈଦିକ ବେଳା', 'चयनित तिथि के शुभ मुहूर्त व वैदिक बेला', 'Selected Date Muhurtas & Vedic Timings')
-            }
-            items={marqueeItems}
-          />
-        </div>
-
-        {/* 5. Live Divine Command Center + Real-Time Rotating 3D Moon Observatory */}
-        <div className="animate-cosmic-rise" style={{ animationDelay: '0.15s' }}>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="lg:col-span-2">
-              <DivineCommandCenter
-                panjika={udayaPanjika}
-                tomorrowSunrise={astroBounds.tomorrowSunrise}
-                selectedDate={selectedDate}
-                onNavigate={navigateToTab}
+        {isSectionVisible('today') && (
+          <>
+            <div className="animate-cosmic-rise">
+              <DivineHeroSection
+                day={heroDay}
+                language={language}
+                formatNumber={formatNumber}
+                formatTime={formatTime}
+                tithiLabel={tTithiFromKey(udayaPanjika.tithi.nameKey)}
+                nakshatraLabel={tNakshatra(udayaPanjika.nakshatra.nameKey)}
+                vaaraLabel={tVaara(udayaPanjika.vaara)}
+                vaaraLordLabel={vaaraLord[language]}
+                greeting={greeting}
+                formattedDateLabel={formattedSelectedDateLabel}
+                odiaEraSubtitle={isOdishaState ? odiaDayInfo.regionalCalendar.primaryEra[language] : undefined}
+                shloka={heroShloka}
+                shlokaVerse={heroShlokaVerse}
+                festivals={festNames}
+                tithiDurationStr={
+                  language === 'or'
+                    ? odiaDayInfo.tithiTiming?.durationStrOr
+                    : language === 'hi'
+                      ? odiaDayInfo.tithiTiming?.durationStrHi
+                      : odiaDayInfo.tithiTiming?.durationStrEn
+                }
+                latitude={currentLocation.latitude}
+                longitude={currentLocation.longitude}
+                isOdishaState={isOdishaState}
+                stateEn={activeStateEn}
+                locationBadgeLabel={locationDisplayLabel}
+                odiaSolarLabel={isOdishaState ? odiaSolarLabel : undefined}
+                lunarMonthLabel={lunarMonthLabel}
+                suryaRashiLabel={suryaRashiLabel}
+                chandraRashiLabel={chandraRashiLabel}
+                regionalDateTitle={
+                  !isOdishaState
+                    ? odiaDayInfo.regionalCalendar.isSolarPrimary
+                      ? odiaDayInfo.regionalCalendar.calendarName[language]
+                      : L('ଚାନ୍ଦ୍ର ମାସ ଓ ସମ୍ବତ୍', 'चंद्र मास व संवत्', 'Lunar Month & Era')
+                    : undefined
+                }
+                regionalDateLabel={
+                  !isOdishaState
+                    ? odiaDayInfo.regionalCalendar.isSolarPrimary
+                      ? odiaDayInfo.regionalCalendar.fullDateLine[language]
+                      : lunarMonthLabel
+                    : undefined
+                }
+                regionalEraSubtitle={
+                  !isOdishaState
+                    ? odiaDayInfo.regionalCalendar.isSolarPrimary
+                      ? odiaDayInfo.regionalCalendar.secondaryEra?.[language] ||
+                        odiaDayInfo.regionalCalendar.primaryEra[language]
+                      : odiaDayInfo.regionalCalendar.primaryEra[language]
+                    : undefined
+                }
+                onOpenLocation={openTopLocationDrawer}
+                onOpenSharePoster={() => {
+                  setPosterShlokaMode('primary');
+                  setPosterOpen(true);
+                }}
+                syncedLivePanjika={isViewingToday ? livePanjika : undefined}
+                syncedLiveNow={isViewingToday ? liveNow : undefined}
               />
             </div>
-            <MoonOrb3D
-              panjika={udayaPanjika}
+
+            {isMobileViewport && !mobileAllMode && (
+              <PanjikaMobileQuickMap
+                language={language}
+                bestWindowPreview={bestWindowPreview}
+                chandraRashiPreview={chandraRashiPreview}
+                nextFestivalPreview={nextFestivalPreview}
+                onSelectSection={handleSelectMobileSection}
+                onOpenPoster={() => {
+                  setPosterShlokaMode('primary');
+                  setPosterOpen(true);
+                }}
+              />
+            )}
+          </>
+        )}
+
+        {/* 2. Daily Personal Hook: 12-Rashi Live Chandrabala & Conversion Bridges */}
+        {isSectionVisible('rashi') && (
+          <div className="animate-cosmic-rise" style={{ animationDelay: '0.05s' }}>
+            <DailyRashiPulseStrip
+              chandraRashiIndex={chandraRashiIndex}
+              tithiNumber={activePanjika.tithi.number}
+              abhijitWindowLabel={
+                isAbhijitAuspicious
+                  ? abhijitWindowStr
+                  : isOdishaState
+                    ? amritaBelaStr
+                    : vijayaWindowStr
+              }
+              bestWindowName={
+                isAbhijitAuspicious
+                  ? isViewingToday
+                    ? L('ଆଜିର ଶ୍ରେଷ୍ଠ ସମୟ (ଅଭିଜିତ୍)', 'आज का श्रेष्ठ समय (अभिजित्)', 'Best Window (Abhijit)')
+                    : L('ଶ୍ରେଷ୍ଠ ଶୁଭ ସମୟ (ଅଭିଜିତ୍)', 'श्रेष्ठ शुभ समय (अभिजित्)', 'Best Window (Abhijit)')
+                  : isOdishaState
+                    ? L('ଶ୍ରେଷ୍ଠ ଶୁଭ ସମୟ (ଅମୃତ ବେଳା)', 'श्रेष्ठ शुभ समय (अमृत बेला)', 'Best Window (Amrita Bela)')
+                    : L('ଶ୍ରେଷ୍ଠ ଶୁଭ ସମୟ (ବିଜୟ ମୁହୂର୍ତ୍ତ)', 'श्रेष्ठ शुभ समय (विजय मुहूर्त)', 'Best Window (Vijaya Muhurta)')
+              }
               selectedDate={selectedDate}
-              latitude={currentLocation.latitude}
-              longitude={currentLocation.longitude}
+              formattedDateLabel={formattedSelectedDateLabel}
+              isViewingToday={isViewingToday}
+              astroContext={{
+                weekdayIdx: odiaDayInfo.weekdayIdx,
+                nakshatraNumber: activePanjika.nakshatra.number,
+                yogaNumber: activePanjika.yoga.number,
+                karanaNameKey: activePanjika.karana.nameKey,
+                isViewingToday,
+                isAbhijitAuspicious,
+              }}
+              ghataChecker={(rashiIdx) => {
+                const g = activeGhataChakra?.[rashiIdx];
+                return {
+                  isGhataVara: Boolean(g?.isGhataVara),
+                  isGhataTithi: Boolean(g?.isGhataTithi),
+                };
+              }}
+              onNavigate={navigateToTab}
             />
           </div>
-        </div>
+        )}
+
+        {/* 3. All 8 Other Studios Launchpad (Direct Discovery on Mobile & Desktop) */}
+        {isSectionVisible('services') && (
+          <div className="animate-cosmic-rise" style={{ animationDelay: '0.09s' }}>
+            <PanjikaAllPagesLaunchpad
+              vaaraLabel={tVaara(udayaPanjika.vaara)}
+              vaaraLordLabel={vaaraLord[language]}
+              nakshatraLabel={tNakshatra(activePanjika.nakshatra.nameKey)}
+              isOdishaState={isOdishaState}
+              isViewingToday={isViewingToday}
+              onNavigate={navigateToTab}
+            />
+          </div>
+        )}
+
+        {/* 5. Live Divine Command Center + Real-Time Rotating 3D Moon Observatory */}
+        {!isMobileViewport || mobileAllMode ? (
+          <div className="animate-cosmic-rise" style={{ animationDelay: '0.15s' }}>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="lg:col-span-2">
+                <DivineCommandCenter
+                  panjika={udayaPanjika}
+                  tomorrowSunrise={astroBounds.tomorrowSunrise}
+                  yesterdaySunset={astroBounds.yesterdaySunset}
+                  selectedDate={selectedDate}
+                  onNavigate={navigateToTab}
+                />
+              </div>
+              <MoonOrb3D
+                panjika={udayaPanjika}
+                selectedDate={selectedDate}
+                latitude={currentLocation.latitude}
+                longitude={currentLocation.longitude}
+                syncedLivePanjika={isViewingToday ? livePanjika : undefined}
+                syncedLiveNow={isViewingToday ? liveNow : undefined}
+              />
+            </div>
+          </div>
+        ) : (
+          <>
+            {mobileSection === 'timings' && (
+              <div className="animate-cosmic-rise">
+                <DivineCommandCenter
+                  panjika={udayaPanjika}
+                  tomorrowSunrise={astroBounds.tomorrowSunrise}
+                  yesterdaySunset={astroBounds.yesterdaySunset}
+                  selectedDate={selectedDate}
+                  onNavigate={navigateToTab}
+                />
+              </div>
+            )}
+            {mobileSection === 'observatory' && (
+              <div className="animate-cosmic-rise">
+                <MoonOrb3D
+                  panjika={udayaPanjika}
+                  selectedDate={selectedDate}
+                  latitude={currentLocation.latitude}
+                  longitude={currentLocation.longitude}
+                  syncedLivePanjika={isViewingToday ? livePanjika : undefined}
+                  syncedLiveNow={isViewingToday ? liveNow : undefined}
+                />
+              </div>
+            )}
+          </>
+        )}
 
         {/* 6. 3D Astadala Choghadiya — live day/night auspicious clock */}
-        <div className="animate-cosmic-rise" style={{ animationDelay: '0.18s' }}>
-          <ChoghadiyaHUD
-            panjika={udayaPanjika}
-            tomorrowSunrise={astroBounds.tomorrowSunrise}
-            yesterdaySunset={astroBounds.yesterdaySunset}
-            selectedDate={selectedDate}
-          />
-        </div>
+        {isSectionVisible('timings') && (
+          <div className="animate-cosmic-rise" style={{ animationDelay: '0.18s' }}>
+            <ChoghadiyaHUD
+              panjika={udayaPanjika}
+              tomorrowSunrise={astroBounds.tomorrowSunrise}
+              yesterdaySunset={astroBounds.yesterdaySunset}
+              selectedDate={selectedDate}
+            />
+          </div>
+        )}
 
         {/* 3. Complete 5 Limbs of Panchanga (ପଞ୍ଚାଙ୍ଗର ୫ ଅଙ୍ଗ: ତିଥି, ବାର, ନକ୍ଷତ୍ର, ଯୋଗ, କରଣ) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        {isSectionVisible('observatory') && (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
           {/* Limb 1: Tithi */}
           <div className="bg-[#090e24]/92 border border-cosmic-gold/25 rounded-2xl p-4 hover:border-cosmic-gold/60 hover:-translate-y-0.5 transition-all shadow-lg flex flex-col justify-between">
             <div>
@@ -957,7 +1194,21 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                   : L('କୃଷ୍ଣ ପକ୍ଷ', 'कृष्ण पक्ष', 'Krishna Paksha')}
               </div>
               <div className="text-[10px] text-slate-300 mt-1 leading-snug">
-                {
+                {isViewingToday && activePanjika.tithi.nameKey !== udayaPanjika.tithi.nameKey ? (
+                  <>
+                    <span className="text-emerald-300 font-semibold">
+                      {L('ସକ୍ରିୟ ଶେଷ:', 'सक्रिय समाप्ति:', 'Active until:')}{' '}
+                      {formatTime(activePanjika.tithi.endTime)}
+                      {activePanjika.tithi.endTimeNextDay ? L(' (ପରଦିନ)', ' (अगला दिन)', ' (+1d)') : ''}
+                    </span>
+                    <div className="text-[9.5px] text-slate-400 mt-0.5">
+                      {isPreDawn
+                        ? L('ଆସନ୍ତା ଉଦୟ:', 'आगामी सूर्योदय:', 'Upcoming Sunrise:')
+                        : L('ଉଦୟ:', 'उदय:', 'Sunrise:')}{' '}
+                      {odiaDayInfo.tithiTiming[language === 'or' ? 'durationStrOr' : language === 'hi' ? 'durationStrHi' : 'durationStrEn']}
+                    </div>
+                  </>
+                ) : (
                   odiaDayInfo.tithiTiming[
                     language === 'or'
                       ? 'durationStrOr'
@@ -965,7 +1216,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                         ? 'durationStrHi'
                         : 'durationStrEn'
                   ]
-                }
+                )}
               </div>
             </div>
             <div className="mt-3">
@@ -993,19 +1244,14 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               </div>
               <div className="text-base font-bold text-slate-100 leading-snug">
                 {tVaara(udayaPanjika.vaara)}
+                {isPreDawn && (
+                  <span className="inline-block ml-1.5 rounded-full border border-indigo-400/40 bg-indigo-500/15 px-1.5 py-0.5 text-[9px] font-bold text-indigo-200 align-middle">
+                    {L('ସୂର୍ଯ୍ୟୋଦୟ ପୂର୍ବ', 'सूर्योदय पूर्व', 'Pre-Sunrise')}
+                  </span>
+                )}
               </div>
               <div className="text-[11px] text-amber-300 mt-1 font-semibold">
                 {L('ଗ୍ରହ ଅଧିପତି:', 'ग्रह अधिपति:', 'Lord:')} {vaaraLord[language]}
-              </div>
-              <div className="text-[10px] text-slate-300 mt-1 leading-snug">
-                {L('ଦିଗଶୂଳ:', 'दिशाशूल:', 'Digashula:')}{' '}
-                <span className="text-rose-300 font-semibold">
-                  {language === 'or'
-                    ? odiaDayInfo.digashula.directionOr
-                    : language === 'hi'
-                      ? odiaDayInfo.digashula.directionHi
-                      : odiaDayInfo.digashula.directionEn}
-                </span>
               </div>
             </div>
             <div className="mt-3 pt-2 border-t border-white/10 text-[10px] text-emerald-300 truncate">
@@ -1028,7 +1274,25 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                 {tGraha(activePanjika.nakshatra.ruler)}
               </div>
               <div className="text-[10px] text-slate-300 mt-1 leading-snug">
-                {
+                {isViewingToday &&
+                (activePanjika.nakshatra.nameKey !== udayaPanjika.nakshatra.nameKey ||
+                  activePanjika.nakshatra.pada !== udayaPanjika.nakshatra.pada) ? (
+                  <>
+                    {activePanjika.nakshatra.endTime && (
+                      <div className="text-emerald-300 font-semibold">
+                        {L('ସକ୍ରିୟ ଶେଷ:', 'सक्रिय समाप्ति:', 'Active until:')}{' '}
+                        {formatTime(activePanjika.nakshatra.endTime)}
+                        {activePanjika.nakshatra.endTimeNextDay ? L(' (ପରଦିନ)', ' (अगला दिन)', ' (+1d)') : ''}
+                      </div>
+                    )}
+                    <div className="text-[9.5px] text-slate-400 mt-0.5">
+                      {isPreDawn
+                        ? L('ଆସନ୍ତା ଉଦୟ:', 'आगामी सूर्योदय:', 'Upcoming Sunrise:')
+                        : L('ଉଦୟ:', 'उदय:', 'Sunrise:')}{' '}
+                      {odiaDayInfo.nakshatraTiming[language === 'or' ? 'durationStrOr' : language === 'hi' ? 'durationStrHi' : 'durationStrEn']}
+                    </div>
+                  </>
+                ) : (
                   odiaDayInfo.nakshatraTiming[
                     language === 'or'
                       ? 'durationStrOr'
@@ -1036,7 +1300,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                         ? 'durationStrHi'
                         : 'durationStrEn'
                   ]
-                }
+                )}
               </div>
             </div>
             <div className="mt-3">
@@ -1049,7 +1313,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          {/* Limb 4: Yoga */}
+          {/* Limb 4: Yoga (with real bisected end time, next Yoga & progress bar) */}
           <div className="bg-[#090e24]/92 border border-cosmic-gold/25 rounded-2xl p-4 hover:border-cosmic-gold/60 hover:-translate-y-0.5 transition-all shadow-lg flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between text-xs text-amber-300 font-bold mb-1.5">
@@ -1062,35 +1326,81 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               <div className="text-[11px] text-slate-300 mt-1">
                 {t('index_label')}: {formatNumber(activePanjika.yoga.number)} {t('of_27')}
               </div>
+              {activePanjika.yoga.endTime && (
+                <div className="text-[10px] text-amber-200/90 mt-1 leading-snug">
+                  {L('ପର୍ଯ୍ୟନ୍ତ:', 'तक:', 'Until:')} {formatTime(activePanjika.yoga.endTime)}
+                  {activePanjika.yoga.endTimeNextDay ? L(' (ପରଦିନ)', ' (अगला दिन)', ' (+1d)') : ''}
+                  {activePanjika.yoga.nextNameKey ? ` → ${tYoga(activePanjika.yoga.nextNameKey)}` : ''}
+                </div>
+              )}
             </div>
-            <div className="mt-3 pt-2 border-t border-white/10 text-[10px] text-cyan-300 truncate">
-              ☀️ {suryaRashiLabel}
+            <div className="mt-3 space-y-2">
+              {typeof activePanjika.yoga.percentage === 'number' && (
+                <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                  <div
+                    className="bg-gradient-to-r from-violet-400 to-amber-300 h-1.5 rounded-full"
+                    style={{ width: `${Math.max(4, activePanjika.yoga.percentage)}%` }}
+                  />
+                </div>
+              )}
+              <div className="pt-1.5 border-t border-white/10 text-[10px] text-cyan-300 truncate">
+                ☀️ {suryaRashiLabel}
+              </div>
             </div>
           </div>
 
-          {/* Limb 5: Karana */}
+          {/* Limb 5: Karana (Dual Karana 1 -> 2, real end time & Vishti/Bhadra caution alert) */}
           <div className="bg-[#090e24]/92 border border-cosmic-gold/25 rounded-2xl p-4 hover:border-cosmic-gold/60 hover:-translate-y-0.5 transition-all shadow-lg flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between text-xs text-amber-300 font-bold mb-1.5">
                 <span>{formatNumber(5)}. {t('karana')}</span>
                 <Award className="w-4 h-4 text-emerald-400" />
               </div>
-              <div className="text-base font-bold text-slate-100 leading-snug">
-                {tKarana(activePanjika.karana.nameKey)}
+              <div className="flex items-center flex-wrap gap-1.5">
+                <span className="text-base font-bold text-slate-100 leading-snug">
+                  {tKarana(activePanjika.karana.nameKey)}
+                </span>
+                {activePanjika.karana.nameKey === 'Vishti' && (
+                  <span className="rounded-full border border-rose-400/50 bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-black text-rose-200">
+                    ⚠️ {L('ଭଦ୍ରା', 'भद्रा', 'Bhadra')}
+                  </span>
+                )}
               </div>
               <div className="text-[11px] text-emerald-400 mt-1 uppercase font-semibold">
                 {tKaranaType(activePanjika.karana.type)} ({formatNumber(activePanjika.karana.number)}/{formatNumber(60)})
               </div>
+              {(activePanjika.karana.endTime || activePanjika.karana.secondNameKey) && (
+                <div className="text-[10px] text-slate-300 mt-1 leading-snug">
+                  {activePanjika.karana.endTime
+                    ? `${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'Until')} ${formatTime(activePanjika.karana.endTime)}${
+                        activePanjika.karana.endTimeNextDay ? L(' (ପରଦିନ)', ' (अगला दिन)', ' (+1d)') : ''
+                      }`
+                    : ''}
+                  {activePanjika.karana.secondNameKey
+                    ? ` → ${tKarana(activePanjika.karana.secondNameKey)}`
+                    : ''}
+                </div>
+              )}
             </div>
-            <div className="mt-3 pt-2 border-t border-white/10 text-[10px] text-amber-200 truncate">
-              🌙 {chandraRashiLabel}
+            <div className="mt-3 space-y-2">
+              {typeof activePanjika.karana.percentage === 'number' && (
+                <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                  <div
+                    className="bg-gradient-to-r from-emerald-400 to-amber-300 h-1.5 rounded-full"
+                    style={{ width: `${Math.max(4, activePanjika.karana.percentage)}%` }}
+                  />
+                </div>
+              )}
+              <div className="pt-1.5 border-t border-white/10 text-[10px] text-amber-200 truncate">
+                🌙 {chandraRashiLabel}
+              </div>
             </div>
           </div>
         </div>
 
         {/* 4. Solar & Lunar Mana + Shastric Digashula & Ahara Nishedha Bar */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Authentic Shastric Digashula (Directional Travel) & Dinamana/Ratrimana */}
+          {/* Authentic Shastric Digashula (Directional Travel) & Ratrimana */}
           <div className="bg-cosmic-900/60 border border-amber-400/25 rounded-2xl p-4 flex flex-col justify-between gap-2.5">
             <div className="flex items-start gap-2.5">
               <Navigation className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
@@ -1116,35 +1426,23 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               </div>
             </div>
 
-            {odiaDayInfo.dinamana && (
+            {odiaDayInfo.ratrimana && (
               <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
                 <span>
-                  ☀️ {L('ଦିନମାନ:', 'दिनमान:', 'Dinamana:')}{' '}
-                  <strong className="text-amber-200">
+                  🌙 {L('ରାତ୍ରିମାନ (ରାତ୍ରି ଅବଧି):', 'रात्रिमान (रात्रि अवधि):', 'Ratrimana (Night Span):')}{' '}
+                  <strong className="text-indigo-200">
                     {language === 'or'
-                      ? odiaDayInfo.dinamana.strOr
+                      ? odiaDayInfo.ratrimana.strOr
                       : language === 'hi'
-                        ? odiaDayInfo.dinamana.strHi
-                        : odiaDayInfo.dinamana.strEn}
+                        ? odiaDayInfo.ratrimana.strHi
+                        : odiaDayInfo.ratrimana.strEn}
                   </strong>
                 </span>
-                {odiaDayInfo.ratrimana && (
-                  <span>
-                    🌙 {L('ରାତ୍ରିମାନ:', 'रात्रिमान:', 'Ratrimana:')}{' '}
-                    <strong className="text-indigo-200">
-                      {language === 'or'
-                        ? odiaDayInfo.ratrimana.strOr
-                        : language === 'hi'
-                          ? odiaDayInfo.ratrimana.strHi
-                          : odiaDayInfo.ratrimana.strEn}
-                    </strong>
-                  </span>
-                )}
               </div>
             )}
           </div>
 
-          {/* Tithi Ahara Nishedha & Moon Illumination */}
+          {/* Tithi Ahara Nishedha & Panchang Era / Ritu */}
           <div className="bg-cosmic-900/60 border border-amber-400/25 rounded-2xl p-4 flex flex-col justify-between gap-2.5">
             <div className="flex items-start gap-2.5 text-xs">
               <Utensils className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
@@ -1158,12 +1456,12 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               </div>
             </div>
 
-            <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-300">
-              <span>
-                🌙 {t('moon_phase')}: <strong className="text-cosmic-gold">{formatNumber(illumStr)}% {t('illuminated')}</strong>
+            <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+              <span className="text-amber-200 font-semibold truncate">
+                📜 {odiaDayInfo.regionalCalendar.primaryEra[language]}
               </span>
-              <span className="text-cyan-300 font-semibold">
-                {L('ଅୟନାଂଶ', 'अयनांश', 'Ayanamsa')}: {formatNumber(activePanjika.ayanamsa.toFixed(2))}°
+              <span className="text-emerald-300 font-semibold shrink-0">
+                🌿 {odiaDayInfo.rituInfo[language]}
               </span>
             </div>
           </div>
@@ -1171,309 +1469,435 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
 
         {/* 5. 3D Navagraha Rashi Chakra & Live Sidereal Graha Transit */}
         <div className="animate-cosmic-rise" style={{ animationDelay: '0.24s' }}>
-          <GrahaTransitStrip selectedDate={selectedDate} onNavigate={navigateToTab} />
-        </div>
-
-        {/* 6. Muhurta Clock & Belas */}
-        <div className="bg-cosmic-900/75 border border-cosmic-gold/30 rounded-3xl p-5 shadow-xl">
-          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 mb-4 font-serif">
-            <Clock className="w-4 h-4 text-cosmic-gold" />
-            {t('muhurta_clock_title')} &{' '}
-            {isOdishaState
-              ? L('ଓଡ଼ିଆ ଶୁଭ/ଅଶୁଭ ବେଳା', 'ओड़िया शुभ/अशुभ बेला', 'Authentic Odia Belas')
-              : L('ବୈଦିକ ଶୁଭ/ଅଶୁଭ ବେଳା', 'वैदिक शुभ/अशुभ बेला', 'Vedic Auspicious/Inauspicious Belas')}
-          </h3>
-
-          {odiaDayInfo.regionalCalendar?.tamilTimings && (
-            <div
-              data-testid="frontpage-tamil-nalla-neram"
-              className="mb-4 rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-950/45 via-emerald-950/30 to-amber-950/35 p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-amber-300">
-                  <Sparkles className="w-4 h-4 text-amber-400" />
-                  <span>
-                    {L(
-                      'ତାମିଲ ନଲ୍ଲ ନେରମ୍ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍',
-                      'तमिल नल्ल नेरम् एवं गौरी नल्ल नेरम्',
-                      'Tamil Nalla Neram & Gowri Nalla Neram'
-                    )}
-                  </span>
-                </div>
-                <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/35">
-                  {odiaDayInfo.regionalCalendar.fullDateLine[language]}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-                <div className="rounded-xl bg-cosmic-950/75 border border-emerald-500/30 px-3 py-2">
-                  <div className="text-[10px] font-bold text-emerald-300">
-                    {L('ନଲ୍ଲ ନେରମ୍ (ପ୍ରାତଃ)', 'नल्ल नेरम् (प्रातः)', 'Nalla Neram (Morning)')}
-                  </div>
-                  <div className="font-mono font-bold text-slate-100 mt-0.5">
-                    {odiaDayInfo.regionalCalendar.tamilTimings.nallaNeramMorning[language]}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-cosmic-950/75 border border-emerald-500/30 px-3 py-2">
-                  <div className="text-[10px] font-bold text-emerald-300">
-                    {L('ନଲ୍ଲ ନେରମ୍ (ସନ୍ଧ୍ୟା)', 'नल्ल नेरम् (सायं)', 'Nalla Neram (Evening)')}
-                  </div>
-                  <div className="font-mono font-bold text-slate-100 mt-0.5">
-                    {odiaDayInfo.regionalCalendar.tamilTimings.nallaNeramEvening[language]}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-cosmic-950/75 border border-amber-500/30 px-3 py-2">
-                  <div className="text-[10px] font-bold text-amber-300">
-                    {L('ଗୌରୀ ନଲ୍ଲ ନେରମ୍ (ଦିବା)', 'गौरी नल्ल नेरम् (दिवा)', 'Gowri Nalla Neram (Morning)')}
-                  </div>
-                  <div className="font-mono font-bold text-slate-100 mt-0.5">
-                    {odiaDayInfo.regionalCalendar.tamilTimings.gowriMorning[language]}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-cosmic-950/75 border border-amber-500/30 px-3 py-2">
-                  <div className="text-[10px] font-bold text-amber-300">
-                    {L('ଗୌରୀ ନଲ୍ଲ ନେରମ୍ (ସନ୍ଧ୍ୟା)', 'गौरी नल्ल नेरम् (रात्रि)', 'Gowri Nalla Neram (Evening)')}
-                  </div>
-                  <div className="font-mono font-bold text-slate-100 mt-0.5">
-                    {odiaDayInfo.regionalCalendar.tamilTimings.gowriEvening[language]}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            <div className="bg-emerald-950/40 border border-emerald-500/40 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {t('abhijit')}
-                  </div>
-                  <div className="text-sm font-bold text-slate-100 mt-1">
-                    {formatTime(udayaPanjika.muhurtas.abhijit.start)} –{' '}
-                    {formatTime(udayaPanjika.muhurtas.abhijit.end)}
-                  </div>
-                  <div className="text-[11px] text-emerald-300/80 mt-1">{t('abhijit_desc')}</div>
-                  <div className="text-[10px] text-amber-200 mt-1 leading-snug font-semibold">
-                    🍯 {L('ଅମୃତ ବେଳା', 'अमृत बेला', 'Amrita Bela')}: {amritaBelaStr}
-                  </div>
-                </div>
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full uppercase font-bold">
-                  {t('auspicious')}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigateToTab('todo')}
-                className="pt-1.5 border-t border-emerald-500/20 flex items-center justify-between text-[10px] font-bold text-emerald-200 hover:text-white cursor-pointer"
-              >
-                <span>{L('✅ ଏହି ଶୁଭ ବେଳାରେ କାର୍ଯ୍ୟ ଯୋଡ଼ନ୍ତୁ', '✅ इस शुभ समय में कार्य जोड़ें', '✅ Add Task in Abhijit')}</span>
-                <ArrowUpRight className="w-3 h-3" />
-              </button>
-            </div>
-
-            <div className="bg-indigo-950/40 border border-indigo-500/40 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {t('brahma_muhurta')}
-                  </div>
-                  <div className="text-sm font-bold text-slate-100 mt-1">
-                    {formatTime(udayaPanjika.muhurtas.brahmaMuhurta.start)} –{' '}
-                    {formatTime(udayaPanjika.muhurtas.brahmaMuhurta.end)}
-                  </div>
-                  <div className="text-[11px] text-indigo-200/80 mt-1">{t('brahma_desc')}</div>
-                  <div className="text-[10px] text-cyan-200 mt-1 leading-snug font-semibold">
-                    👑 {L('ମହେନ୍ଦ୍ର ବେଳା', 'महेन्द्र बेला', 'Mahendra Bela')}: {mahendraBelaStr}
-                  </div>
-                </div>
-                <span className="text-[10px] bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-full uppercase font-bold">
-                  {t('auspicious')}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigateToTab('meditation')}
-                className="pt-1.5 border-t border-indigo-500/20 flex items-center justify-between text-[10px] font-bold text-indigo-200 hover:text-white cursor-pointer"
-              >
-                <span>{L('🧘 ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ ଧ୍ୟାନ ଆରମ୍ଭ', '🧘 ब्रह्म मुहूर्त ध्यान शुरू', '🧘 Start Brahma Dhyana')}</span>
-                <ArrowUpRight className="w-3 h-3" />
-              </button>
-            </div>
-
-            <div className="bg-rose-950/40 border border-rose-500/40 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-xs font-semibold text-rose-400 flex items-center gap-1.5">
-                    <ShieldAlert className="w-3.5 h-3.5" />
-                    {t('rahu_kaal')}
-                  </div>
-                  <div className="text-sm font-bold text-slate-100 mt-1">
-                    {formatTime(udayaPanjika.muhurtas.rahuKaal.start)} –{' '}
-                    {formatTime(udayaPanjika.muhurtas.rahuKaal.end)}
-                  </div>
-                  <div className="text-[11px] text-rose-300/80 mt-1">{t('rahu_desc')}</div>
-                  <div className="text-[10px] text-rose-200 mt-1 leading-snug">
-                    ⚠️ {L('କାଳ ବେଳା', 'काल बेला', 'Kala Bela')}: {kalaBelaStr}
-                  </div>
-                </div>
-                <span className="text-[10px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full uppercase font-bold">
-                  {t('inauspicious')}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigateToTab('mala')}
-                className="pt-1.5 border-t border-rose-500/20 flex items-center justify-between text-[10px] font-bold text-rose-200 hover:text-white cursor-pointer"
-              >
-                <span>{L('📿 ରାହୁ ଶାନ୍ତି ୧୦୮ ମନ୍ତ୍ର ଜପ', '📿 राहु शांति १०८ मंत्र जप', '📿 Chant 108 Peace Mantra')}</span>
-                <ArrowUpRight className="w-3 h-3" />
-              </button>
-            </div>
-
-            <div className="bg-amber-950/30 border border-amber-600/30 rounded-2xl p-3.5 flex items-start justify-between">
-              <div>
-                <div className="text-xs font-semibold text-amber-400 flex items-center gap-1.5">
-                  <ShieldAlert className="w-3.5 h-3.5" />
-                  {t('yamaganda')}
-                </div>
-                <div className="text-sm font-bold text-slate-100 mt-1">
-                  {formatTime(udayaPanjika.muhurtas.yamaganda.start)} –{' '}
-                  {formatTime(udayaPanjika.muhurtas.yamaganda.end)}
-                </div>
-                <div className="text-[10px] text-amber-200/90 mt-1 leading-snug">
-                  ⛔ {L('ବାର ବେଳା', 'वार बेला', 'Vara Bela')}: {varaBelaStr}
-                </div>
-              </div>
-              <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full uppercase font-bold">
-                {t('inauspicious')}
-              </span>
-            </div>
-
-            <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl p-3.5 flex items-start justify-between">
-              <div>
-                <div className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-cosmic-gold" />
-                  {t('gulika')}
-                </div>
-                <div className="text-sm font-bold text-slate-100 mt-1">
-                  {formatTime(udayaPanjika.muhurtas.gulika.start)} –{' '}
-                  {formatTime(udayaPanjika.muhurtas.gulika.end)}
-                </div>
-              </div>
-              <span className="text-[10px] bg-slate-700/40 text-slate-300 px-2 py-0.5 rounded-full uppercase font-bold">
-                {t('neutral')}
-              </span>
-            </div>
-
-            <div className="bg-purple-950/35 border border-purple-500/35 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-xs font-semibold text-purple-300 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                    {L('ତାରାବଳ ଓ ଚନ୍ଦ୍ରବଳ', 'ताराबल व चंद्रबल', 'Tarabala & Chandrabala')}
-                  </div>
-                  <div className="text-[11px] font-medium text-slate-200 mt-1 line-clamp-2 leading-snug">
-                    {chandrabalaLocalized}
-                  </div>
-                </div>
-                <span className="text-[10px] bg-purple-500/20 text-purple-200 px-2 py-0.5 rounded-full uppercase font-bold shrink-0">
-                  {L('ଶୁଭ ରାଶି', 'शुभ राशि', 'Rashi')}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigateToTab('jataka')}
-                className="pt-1.5 border-t border-purple-500/20 flex items-center justify-between text-[10px] font-bold text-purple-200 hover:text-white cursor-pointer"
-              >
-                <span>{L('🔮 କୁଣ୍ଡଳୀ ଓ ରାଶିଫଳ ଦେଖନ୍ତୁ', '🔮 कुंडली व राशिफल देखें', '🔮 Check Full Kundali')}</span>
-                <ArrowUpRight className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* 7. Upcoming Regional & Vedic Festivals with Countdown */}
-        <div className="animate-cosmic-rise" style={{ animationDelay: '0.28s' }}>
-          <UpcomingFestivals
-            latitude={currentLocation.latitude}
-            longitude={currentLocation.longitude}
+          <GrahaTransitStrip
             selectedDate={selectedDate}
-            editionId={editionId}
-            stateEn={activeStateEn}
+            sunrise={udayaPanjika.sunrise}
             onNavigate={navigateToTab}
           />
         </div>
+          </>
+        )}
 
-        {/* 8. Verse of the Day — Complete Daily Gita Shloka (Synchronized with Hero & Date!) */}
-        <div className="animate-cosmic-rise" style={{ animationDelay: '0.2s' }}>
-          <DailyShlokaCard
+        {/* 6. Regional Belas, Tamil Nalla Neram & Tarabala (Deduplicated from Command Center) */}
+        {isSectionVisible('timings') && (
+          <div
+            data-testid="panjika-regional-belas-card"
+            className="bg-cosmic-900/75 border border-cosmic-gold/30 rounded-3xl p-5 shadow-xl"
+          >
+            <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 mb-4 font-serif">
+              <Clock className="w-4 h-4 text-cosmic-gold" />
+              {isOdishaState
+                ? L('ଓଡ଼ିଆ ଶୁଭ/ଅଶୁଭ ବେଳା ଓ ତାରାବଳ', 'ओड़िया शुभ/अशुभ बेला व ताराबल', 'Authentic Odia Belas & Tarabala')
+                : L('ଆଞ୍ଚଳିକ ଶୁଭ ମୁହୂର୍ତ୍ତ ଓ ତାରାବଳ', 'क्षेत्रीय शुभ मुहूर्त व ताराबल', 'Regional Auspicious Windows & Tarabala')}
+            </h3>
+
+            {odiaDayInfo.regionalCalendar?.tamilTimings && (
+              <div
+                data-testid="frontpage-tamil-nalla-neram"
+                className="mb-4 rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-950/45 via-emerald-950/30 to-amber-950/35 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-amber-300">
+                    <Sparkles className="w-4 h-4 text-amber-400" />
+                    <span>
+                      {L(
+                        'ତାମିଲ ନଲ୍ଲ ନେରମ୍ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍',
+                        'तमिल नल्ल नेरम् एवं गौरी नल्ल नेरम्',
+                        'Tamil Nalla Neram & Gowri Nalla Neram'
+                      )}
+                    </span>
+                  </div>
+                  <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/35">
+                    {odiaDayInfo.regionalCalendar.fullDateLine[language]}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                  <div className="rounded-xl bg-cosmic-950/75 border border-emerald-500/30 px-3 py-2">
+                    <div className="text-[10px] font-bold text-emerald-300">
+                      {L('ନଲ୍ଲ ନେରମ୍ (ପ୍ରାତଃ)', 'नल्ल नेरम् (प्रातः)', 'Nalla Neram (Morning)')}
+                    </div>
+                    <div className={`${language === 'en' ? 'font-mono' : 'font-sans'} font-bold text-slate-100 mt-0.5`}>
+                      {odiaDayInfo.regionalCalendar.tamilTimings.nallaNeramMorning[language]}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-cosmic-950/75 border border-emerald-500/30 px-3 py-2">
+                    <div className="text-[10px] font-bold text-emerald-300">
+                      {L('ନଲ୍ଲ ନେରମ୍ (ସନ୍ଧ୍ୟା)', 'नल्ल नेरम् (सायं)', 'Nalla Neram (Evening)')}
+                    </div>
+                    <div className={`${language === 'en' ? 'font-mono' : 'font-sans'} font-bold text-slate-100 mt-0.5`}>
+                      {odiaDayInfo.regionalCalendar.tamilTimings.nallaNeramEvening[language]}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-cosmic-950/75 border border-amber-500/30 px-3 py-2">
+                    <div className="text-[10px] font-bold text-amber-300">
+                      {L('ଗୌରୀ ନଲ୍ଲ ନେରମ୍ (ଦିବା)', 'गौरी नल्ल नेरम् (दिवा)', 'Gowri Nalla Neram (Morning)')}
+                    </div>
+                    <div className={`${language === 'en' ? 'font-mono' : 'font-sans'} font-bold text-slate-100 mt-0.5`}>
+                      {odiaDayInfo.regionalCalendar.tamilTimings.gowriMorning[language]}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-cosmic-950/75 border border-amber-500/30 px-3 py-2">
+                    <div className="text-[10px] font-bold text-amber-300">
+                      {L('ଗୌରୀ ନଲ୍ଲ ନେରମ୍ (ସନ୍ଧ୍ୟା)', 'गौरी नल्ल नेरम् (सायं)', 'Gowri Nalla Neram (Evening)')}
+                    </div>
+                    <div className={`${language === 'en' ? 'font-mono' : 'font-sans'} font-bold text-slate-100 mt-0.5`}>
+                      {odiaDayInfo.regionalCalendar.tamilTimings.gowriEvening[language]}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {isOdishaState && (
+                <>
+                  <div className="bg-emerald-950/40 border border-emerald-500/40 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5" />
+                          🍯 {L('ଅମୃତ ବେଳା', 'अमृत बेला', 'Amrita Bela')}
+                        </div>
+                        <div className="text-sm font-bold text-slate-100 mt-1">{amritaBelaStr}</div>
+                        <div className="text-[11px] text-emerald-200/85 mt-1">
+                          {L('ଶୁଭ ଆରମ୍ଭ, ପୂଜା, ଯାତ୍ରା ଓ ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧି', 'शुभ आरंभ, पूजा, यात्रा व सर्वकार्य सिद्धि', 'Auspicious window for rituals, starts & travel')}
+                        </div>
+                      </div>
+                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full uppercase font-bold shrink-0">
+                        {t('auspicious')}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigateToTab('todo')}
+                      className="pt-1.5 border-t border-emerald-500/20 flex items-center justify-between text-[10px] font-bold text-emerald-200 hover:text-white cursor-pointer"
+                    >
+                      <span>{L('✅ ଏହି ଶୁଭ ବେଳାରେ କାର୍ଯ୍ୟ ଯୋଡ଼ନ୍ତୁ', '✅ इस शुभ समय में कार्य जोड़ें', '✅ Plan Task in Amrita Bela')}</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  <div className="bg-indigo-950/40 border border-indigo-500/40 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5" />
+                          👑 {L('ମହେନ୍ଦ୍ର ବେଳା', 'महेन्द्र बेला', 'Mahendra Bela')}
+                        </div>
+                        <div className="text-sm font-bold text-slate-100 mt-1">{mahendraBelaStr}</div>
+                        <div className="text-[11px] text-indigo-200/85 mt-1">
+                          {L('ବିଦ୍ୟା, ମନ୍ତ୍ର ସାଧନା, ବ୍ୟବସାୟ ଓ ସଫଳତା ଯୋଗ', 'विद्या, मंत्र साधना, व्यवसाय व सफलता योग', 'Favorable for enterprise, study & spiritual sankalpa')}
+                        </div>
+                      </div>
+                      <span className="text-[10px] bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-full uppercase font-bold shrink-0">
+                        {t('auspicious')}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigateToTab('meditation')}
+                      className="pt-1.5 border-t border-indigo-500/20 flex items-center justify-between text-[10px] font-bold text-indigo-200 hover:text-white cursor-pointer"
+                    >
+                      <span>{L('🧘 ଶୁଭ ଧ୍ୟାନ ସାଧନା ଆରମ୍ଭ', '🧘 शुभ ध्यान साधना शुरू', '🧘 Start Guided Meditation')}</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  <div className="bg-rose-950/40 border border-rose-500/40 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-rose-300 flex items-center gap-1.5">
+                          <ShieldAlert className="w-3.5 h-3.5" />
+                          ⚠️ {L('କାଳ ବେଳା', 'काल बेला', 'Kala Bela')}
+                        </div>
+                        <div className="text-sm font-bold text-slate-100 mt-1">{kalaBelaStr}</div>
+                        <div className="text-[11px] text-rose-200/85 mt-1">
+                          {L('ନୂତନ ମାଙ୍ଗଳିକ କାର୍ଯ୍ୟ ଓ ଯାତ୍ରା ବର୍ଜନୀୟ', 'नवीन मांगलिक कार्य व यात्रा वर्जनीय', 'Avoid new auspicious starts during this Bela')}
+                        </div>
+                      </div>
+                      <span className="text-[10px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full uppercase font-bold shrink-0">
+                        {t('inauspicious')}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigateToTab('mala')}
+                      className="pt-1.5 border-t border-rose-500/20 flex items-center justify-between text-[10px] font-bold text-rose-200 hover:text-white cursor-pointer"
+                    >
+                      <span>{L('📿 ଶାନ୍ତି ୧୦୮ ମନ୍ତ୍ର ଜପ', '📿 शांति १०८ मंत्र जप', '📿 Chant 108 Peace Mantra')}</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  <div className="bg-amber-950/30 border border-amber-600/35 rounded-2xl p-3.5 flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        ⛔ {L('ବାର ବେଳା', 'वार बेला', 'Vara Bela')}
+                      </div>
+                      <div className="text-sm font-bold text-slate-100 mt-1">{varaBelaStr}</div>
+                      <div className="text-[11px] text-amber-200/85 mt-1">
+                        {L('ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ ନୂତନ ଆରମ୍ଭରେ ସତର୍କତା', 'महत्वपूर्ण नवीन आरंभ में सावधानी', 'Exercise caution for important new beginnings')}
+                      </div>
+                    </div>
+                    <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full uppercase font-bold shrink-0">
+                      {t('inauspicious')}
+                    </span>
+                  </div>
+                </>
+              )}
+
+              <div className="bg-sky-950/35 border border-sky-500/35 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-sky-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      🌇 {L('ଗୋଧୂଳି ମୁହୂର୍ତ୍ତ', 'गोधूलि मुहूर्त', 'Godhuli Muhurta')}
+                    </div>
+                    <div className="text-sm font-bold text-slate-100 mt-1">{godhuliWindowStr}</div>
+                    <div className="text-[11px] text-sky-200/85 mt-1">
+                      {L('ସନ୍ଧ୍ୟା ଆଳତି, ଦୀପଦାନ ଓ ଶାନ୍ତି ପାଠ ପାଇଁ ଅତ୍ୟନ୍ତ ଶୁଭ', 'संध्या आरती, दीपदान व शांति पाठ हेतु अत्यंत शुभ', 'Sacred twilight window for Sandhya Aarti & prayer')}
+                    </div>
+                  </div>
+                  <span className="text-[10px] bg-sky-500/20 text-sky-200 px-2 py-0.5 rounded-full uppercase font-bold shrink-0">
+                    {t('auspicious')}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigateToTab('meditation')}
+                  className="pt-1.5 border-t border-sky-500/20 flex items-center justify-between text-[10px] font-bold text-sky-200 hover:text-white cursor-pointer"
+                >
+                  <span>{L('🪔 ସନ୍ଧ୍ୟା ଧ୍ୟାନ ଓ ଶାନ୍ତି ପାଠ', '🪔 संध्या ध्यान व शांति पाठ', '🪔 Start Evening Dhyana')}</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              {!isOdishaState && (
+                <div className="bg-rose-950/30 border border-rose-500/35 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-rose-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      📿 {L('ଶାନ୍ତି ମନ୍ତ୍ର ଓ କାର୍ଯ୍ୟ ଯୋଜନା', 'शांति मंत्र व कार्य योजना', 'Peace Mantra & Muhurta Planner')}
+                    </div>
+                    <div className="text-[11px] text-slate-300 mt-1.5 leading-relaxed">
+                      {L(
+                        isViewingToday
+                          ? 'ଅଶୁଭ ବେଳାରେ ୧୦୮ ଜପ କିମ୍ବା ଶୁଭ ମୁହୂର୍ତ୍ତରେ ଆଜିର କାର୍ଯ୍ୟ ସଂକଳ୍ପ କରନ୍ତୁ।'
+                          : 'ଅଶୁଭ ବେଳାରେ ୧୦୮ ଜପ କିମ୍ବା ଶୁଭ ମୁହୂର୍ତ୍ତରେ ଶୁଭ କାର୍ଯ୍ୟ ସଂକଳ୍ପ କରନ୍ତୁ।',
+                        'राहु/यमगण्ड में १०८ शांति जप करें या शुभ मुहूर्त में कार्य जोड़ें।',
+                        'Chant 108 peace mantras during caution periods or schedule tasks in Shubh windows.'
+                      )}
+                    </div>
+                  </div>
+                  <div className="pt-1.5 border-t border-rose-500/20 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => navigateToTab('mala')}
+                      className="text-[10px] font-bold text-rose-200 hover:text-white cursor-pointer"
+                    >
+                      {L('📿 ୧୦୮ ମନ୍ତ୍ର ଜପ', '📿 १०८ मंत्र जप', '📿 108 Peace Mantra')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateToTab('todo')}
+                      className="text-[10px] font-bold text-emerald-200 hover:text-white cursor-pointer"
+                    >
+                      {L('✅ ଶୁଭ କାର୍ଯ୍ୟ ଯୋଡ଼ନ୍ତୁ', '✅ शुभ कार्य जोड़ें', '✅ Plan Shubh Task')}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="bg-purple-950/35 border border-purple-500/35 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-purple-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      {L('ତାରାବଳ ଓ ଚନ୍ଦ୍ରବଳ', 'ताराबल व चंद्रबल', 'Tarabala & Chandrabala')}
+                    </div>
+                    <div className="text-[10.5px] font-medium text-slate-200 mt-1 leading-snug">
+                      <span className="text-cyan-300 font-bold">{t('chandrabala_label')}:</span>{' '}
+                      {chandrabalaLocalized}
+                    </div>
+                    <div className="text-[10px] text-slate-300 mt-1 leading-snug">
+                      <span className="text-amber-300 font-bold">{t('tarabala_label')}:</span>{' '}
+                      {tarabalaLocalized}
+                    </div>
+                  </div>
+                  <span className="text-[10px] bg-purple-500/20 text-purple-200 px-2 py-0.5 rounded-full uppercase font-bold shrink-0">
+                    {L('ଶୁଭ ରାଶି', 'शुभ राशि', 'Rashi')}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigateToTab('jataka')}
+                  className="pt-1.5 border-t border-purple-500/20 flex items-center justify-between text-[10px] font-bold text-purple-200 hover:text-white cursor-pointer"
+                >
+                  <span>{L('🔮 କୁଣ୍ଡଳୀ ଓ ରାଶିଫଳ ଦେଖନ୍ତୁ', '🔮 कुंडली व राशिफल देखें', '🔮 Check Full Kundali')}</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 7. Upcoming Regional & Vedic Festivals + Daily Gita Swadhyaya */}
+        {isSectionVisible('festivals') && (
+          <>
+            <div className="animate-cosmic-rise" style={{ animationDelay: '0.28s' }}>
+              <UpcomingFestivals
+                latitude={currentLocation.latitude}
+                longitude={currentLocation.longitude}
+                selectedDate={selectedDate}
+                editionId={editionId}
+                stateEn={activeStateEn}
+                onNavigate={navigateToTab}
+                onSelectDate={(iso) => {
+                  setSelectedDate(iso);
+                  if (isMobileViewport && !mobileAllMode) {
+                    setMobileSection('today');
+                  }
+                  topControlRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+              />
+            </div>
+
+            <div className="animate-cosmic-rise" style={{ animationDelay: '0.2s' }}>
+              <DailyShlokaCard
+                language={language}
+                selectedDate={selectedDate}
+                isViewingToday={isViewingToday}
+                onSharePoster={() => {
+                  setPosterShlokaMode('secondary');
+                  setPosterOpen(true);
+                }}
+              />
+            </div>
+          </>
+        )}
+
+        {isMobileViewport && !mobileAllMode && (
+          <PanjikaMobileStepFooter
+            activeSection={mobileSection}
+            onSelectSection={handleSelectMobileSection}
             language={language}
-            selectedDate={selectedDate}
-            onSharePoster={() => setPosterOpen(true)}
+            formatNumber={formatNumber}
+            isViewingToday={isViewingToday}
           />
-        </div>
+        )}
 
         {/* 9. Mandatory Vedic Panchang & Astronomical Disclaimer (All 36 States × 3 Languages) */}
         <div
           data-testid="panjika-ui-disclaimer"
           className="p-4 sm:p-5 rounded-2xl bg-[#070b18]/90 border border-amber-500/30 text-[11px] sm:text-xs text-slate-300 leading-relaxed space-y-1.5 shadow-inner"
         >
-          <div className="flex items-center gap-2 font-black text-amber-300 uppercase tracking-wider text-[10.5px] sm:text-xs">
-            <Info className="w-4 h-4 text-amber-400 shrink-0" />
-            <span>
-              {language === 'or'
-                ? 'ପ୍ରାମାଣିକ ବୈଦିକ ପଞ୍ଚାଙ୍ଗ ଓ ସରକାରୀ ଛୁଟି ବିଧିବଦ୍ଧ ସୂଚନା (Disclaimer)'
-                : language === 'hi'
-                ? 'वैदिक पंचांग एवं शासकीय/बैंक अवकाश अस्वीकरण (Disclaimer)'
-                : 'Vedic Panchang, Astronomical & Bank Holiday Disclaimer'}
-            </span>
-          </div>
-          <p>
-            {language === 'or'
-              ? 'ଏହି ଦୈନିକ ପଞ୍ଚାଙ୍ଗର ସମସ୍ତ ସୂର୍ଯ୍ୟୋଦୟ, ସୂର୍ଯ୍ୟାସ୍ତ, ତିଥି, ନକ୍ଷତ୍ର, ଯୋଗ, କରଣ, ରାହୁ କାଳ ଓ ଶୁଭ ମୁହୂର୍ତ୍ତ ଚିତ୍ରା-ପକ୍ଷ ଲାହିଡ଼ୀ ଅୟନାଂଶ ଏବଂ ଆପଣଙ୍କ ଚୟନିତ ରାଜ୍ୟ/ଜିଲ୍ଲାର ପ୍ରକୃତ ଅକ୍ଷାଂଶ-ଦ୍ରାଘିମାରୁ ଗଣିତ। ଆଞ୍ଚଳିକ ପଞ୍ଚାଙ୍ଗ ପରମ୍ପରା (ଅମାନ୍ତ, ପୂର୍ଣ୍ଣିମାନ୍ତ ବା ସୌର) ଓ ଉଦୟ-ତିଥି ନିୟମ ଅନୁସାରେ କିଛି ପର୍ବ-ବ୍ରତରେ ସ୍ଥାନୀୟ ଭିନ୍ନତା ରହିପାରେ।'
-              : language === 'hi'
-              ? 'इस दैनिक पंचांग के सभी सूर्योदय, सूर्यास्त, तिथि, नक्षत्र, योग, करण, राहु काल एवं शुभ मुहूर्त चित्रा-पक्ष लाहिड़ी अयनांश तथा आपके चुने हुए राज्य/ज़िले के वास्तविक अक्षांश-देशांतर के आधार पर गणित हैं। क्षेत्रीय पंचांग परंपरा (अमांत, पूर्णिमांत या सौर) व उदया-तिथि नियमों के कारण कुछ पर्व-व्रतों में स्थानीय भिन्नता संभव है।'
-              : 'All daily sunrise/sunset timings, Tithi, Nakshatra, Yoga, Karana, Rahu Kaal, and Shubha Muhurtas are computed astronomically via Chitra-Paksha Lahiri Ayanamsa for your selected State & District coordinates. Minor regional variations may occur across Amanta, Purnimanta, and Solar Panchang traditions.'}
-          </p>
-          <p className="text-slate-400">
-            {language === 'or'
-              ? 'ବିବାହ, ଉପନୟନ, ଗୃହପ୍ରବେଶ ବା ଶ୍ରାଦ୍ଧ କର୍ମ ପୂର୍ବରୁ ସ୍ଥାନୀୟ ବିଦ୍ୱାନ୍ ପଣ୍ଡିତଙ୍କ ପରାମର୍ଶ ନିଅନ୍ତୁ। ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି କେବଳ ସୂଚନା ପାଇଁ — ଅନ୍ତିମ ନିଶ୍ଚିତତା ପାଇଁ ରାଜ୍ୟ ଗେଜେଟ୍ ଓ RBI ତାଲିକା ଯାଞ୍ଚ କରନ୍ତୁ।'
-              : language === 'hi'
-              ? 'विवाह, उपनयन, गृहप्रवेश आदि विशेष मांगलिक कर्मों से पूर्व स्थानीय विद्वान आचार्य से परामर्श अवश्य लें। राजकीय व बैंक अवकाश केवल मार्गदर्शन हेतु हैं — अंतिम पुष्टि हेतु संबंधित राज्य राजपत्र व RBI अधिसूचना देखें।'
-              : 'Please consult a qualified local Acharya/Priest before finalizing auspicious ceremonies. Government and RBI Bank Holidays shown are indicative; always verify final notifications with your State Gazette and bank branch.'}
-          </p>
+          {isMobileViewport ? (
+            <button
+              type="button"
+              data-testid="panjika-disclaimer-toggle"
+              onClick={() => setDisclaimerOpenMobile((v) => !v)}
+              className="w-full flex items-center justify-between gap-2 text-left font-black text-amber-300 uppercase tracking-wider text-[10.5px] sm:text-xs cursor-pointer"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Info className="w-4 h-4 text-amber-400 shrink-0" />
+                <span className="truncate">
+                  {language === 'or'
+                    ? 'ପ୍ରାମାଣିକ ବୈଦିକ ପଞ୍ଚାଙ୍ଗ ଓ ସରକାରୀ ଛୁଟି ବିଧିବଦ୍ଧ ସୂଚନା'
+                    : language === 'hi'
+                    ? 'वैदिक पंचांग एवं शासकीय/बैंक अवकाश अस्वीकरण'
+                    : 'Vedic Panchang, Astronomical & Bank Holiday Disclaimer'}
+                </span>
+              </span>
+              {disclaimerOpenMobile ? (
+                <ChevronUp className="w-4 h-4 text-amber-300 shrink-0" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-amber-300 shrink-0" />
+              )}
+            </button>
+          ) : (
+            <div className="flex items-center gap-2 font-black text-amber-300 uppercase tracking-wider text-[10.5px] sm:text-xs">
+              <Info className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                {language === 'or'
+                  ? 'ପ୍ରାମାଣିକ ବୈଦିକ ପଞ୍ଚାଙ୍ଗ ଓ ସରକାରୀ ଛୁଟି ବିଧିବଦ୍ଧ ସୂଚନା'
+                  : language === 'hi'
+                  ? 'वैदिक पंचांग एवं शासकीय/बैंक अवकाश अस्वीकरण'
+                  : 'Vedic Panchang, Astronomical & Bank Holiday Disclaimer'}
+              </span>
+            </div>
+          )}
+
+          {(!isMobileViewport || disclaimerOpenMobile) && (
+            <>
+              <p>
+                {language === 'or'
+                  ? 'ଏହି ଦୈନିକ ପଞ୍ଚାଙ୍ଗର ସମସ୍ତ ସୂର୍ଯ୍ୟୋଦୟ, ସୂର୍ଯ୍ୟାସ୍ତ, ତିଥି, ନକ୍ଷତ୍ର, ଯୋଗ, କରଣ, ରାହୁ କାଳ ଓ ଶୁଭ ମୁହୂର୍ତ୍ତ ଚିତ୍ରା-ପକ୍ଷ ଲାହିଡ଼ୀ ଅୟନାଂଶ ଏବଂ ଆପଣଙ୍କ ଚୟନିତ ରାଜ୍ୟ/ଜିଲ୍ଲାର ପ୍ରକୃତ ଅକ୍ଷାଂଶ-ଦ୍ରାଘିମାରୁ ଗଣିତ। ଆଞ୍ଚଳିକ ପଞ୍ଚାଙ୍ଗ ପରମ୍ପରା (ଅମାନ୍ତ, ପୂର୍ଣ୍ଣିମାନ୍ତ ବା ସୌର) ଓ ଉଦୟ-ତିଥି ନିୟମ ଅନୁସାରେ କିଛି ପର୍ବ-ବ୍ରତରେ ସ୍ଥାନୀୟ ଭିନ୍ନତା ରହିପାରେ।'
+                  : language === 'hi'
+                  ? 'इस दैनिक पंचांग के सभी सूर्योदय, सूर्यास्त, तिथि, नक्षत्र, योग, करण, राहु काल एवं शुभ मुहूर्त चित्रा-पक्ष लाहिड़ी अयनांश तथा आपके चुने हुए राज्य/ज़िले के वास्तविक अक्षांश-देशांतर के आधार पर गणित हैं। क्षेत्रीय पंचांग परंपरा (अमांत, पूर्णिमांत या सौर) व उदया-तिथि नियमों के कारण कुछ पर्व-व्रतों में स्थानीय भिन्नता संभव है।'
+                  : 'All daily sunrise/sunset timings, Tithi, Nakshatra, Yoga, Karana, Rahu Kaal, and Shubha Muhurtas are computed astronomically via Chitra-Paksha Lahiri Ayanamsa for your selected State & District coordinates. Minor regional variations may occur across Amanta, Purnimanta, and Solar Panchang traditions.'}
+              </p>
+              <p className="text-slate-400">
+                {language === 'or'
+                  ? 'ବିବାହ, ଉପନୟନ, ଗୃହପ୍ରବେଶ ବା ଶ୍ରାଦ୍ଧ କର୍ମ ପୂର୍ବରୁ ସ୍ଥାନୀୟ ବିଦ୍ୱାନ୍ ପଣ୍ଡିତଙ୍କ ପରାମର୍ଶ ନିଅନ୍ତୁ। ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି କେବଳ ସୂଚନା ପାଇଁ — ଅନ୍ତିମ ନିଶ୍ଚିତତା ପାଇଁ ରାଜ୍ୟ ଗେଜେଟ୍ ଓ RBI ତାଲିକା ଯାଞ୍ଚ କରନ୍ତୁ।'
+                  : language === 'hi'
+                  ? 'विवाह, उपनयन, गृहप्रवेश आदि विशेष मांगलिक कर्मों से पूर्व स्थानीय विद्वान आचार्य से परामर्श अवश्य लें। राजकीय व बैंक अवकाश केवल मार्गदर्शन हेतु हैं — अंतिम पुष्टि हेतु संबंधित राज्य राजपत्र व RBI अधिसूचना देखें।'
+                  : 'Please consult a qualified local Acharya/Priest before finalizing auspicious ceremonies. Government and RBI Bank Holidays shown are indicative; always verify final notifications with your State Gazette and bank branch.'}
+              </p>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Morning Suprabhat WhatsApp Panchang Poster Modal */}
-      <ViralPanchangCardModal
-        open={posterOpen}
-        onClose={() => setPosterOpen(false)}
-        isOdishaState={isOdishaState}
-        isViewingToday={isViewingToday}
-        cityLabel={locationDisplayLabel}
-        dateLabel={selectedDate}
-        regionalDateLine={
-          isOdishaState
-            ? odiaSolarLabel
-            : odiaDayInfo.regionalCalendar.isSolarPrimary
-              ? odiaDayInfo.regionalCalendar.fullDateLine[language]
-              : `${lunarMonthLabel} • ${odiaDayInfo.regionalCalendar.primaryEra[language]}`
-        }
-        tithiLabel={tTithiFromKey(activePanjika.tithi.nameKey)}
-        vaaraLabel={tVaara(udayaPanjika.vaara)}
-        nakshatraLabel={tNakshatra(activePanjika.nakshatra.nameKey)}
-        sunrise={formatTime(udayaPanjika.sunrise)}
-        sunset={formatTime(udayaPanjika.sunset)}
-        abhijitWindow={abhijitWindowStr}
-        rahuKaalWindow={rahuKaalWindowStr}
-        festivalLabel={festNames[0]}
-        shlokaSanskrit={heroShlokaVerse.sanskrit}
-        shlokaMeaning={heroShlokaVerse.meaning}
-        shlokaRef={heroShlokaVerse.reference}
-      />
+      {/* Morning / Evening / Night 20+20 Daily Status Photo & 9:16 Video Studio Modal (lazy-mounted so closed modal never triggers deep getters!) */}
+      {posterOpen && (
+        <ViralPanchangCardModal
+          open={posterOpen}
+          onClose={() => setPosterOpen(false)}
+          isOdishaState={isOdishaState}
+          isViewingToday={isViewingToday}
+          dayInfo={odiaDayInfo}
+          stateName={activeStateLabel[language]}
+          stateEn={activeStateEn}
+          editionId={editionId}
+          lat={currentLocation.latitude}
+          lon={currentLocation.longitude}
+          cityLabel={locationDisplayLabel}
+          dateLabel={formattedSelectedDateLabel}
+          regionalDateLine={
+            isOdishaState
+              ? odiaSolarLabel
+              : odiaDayInfo.regionalCalendar.isSolarPrimary
+                ? odiaDayInfo.regionalCalendar.fullDateLine[language]
+                : `${lunarMonthLabel} • ${odiaDayInfo.regionalCalendar.primaryEra[language]}`
+          }
+          tithiLabel={tTithiFromKey(udayaPanjika.tithi.nameKey)}
+          vaaraLabel={tVaara(udayaPanjika.vaara)}
+          nakshatraLabel={tNakshatra(udayaPanjika.nakshatra.nameKey)}
+          sunrise={formatTime(udayaPanjika.sunrise)}
+          sunset={formatTime(udayaPanjika.sunset)}
+          abhijitWindow={bestWindowPreview}
+          isAbhijitAuspicious={isAbhijitAuspicious}
+          abhijitLabel={
+            isAbhijitAuspicious
+              ? undefined
+              : isOdishaState
+                ? L('ଅମୃତ ବେଳା', 'अमृत बेला', 'Amrita Bela')
+                : L('ବିଜୟ ମୁହୂର୍ତ୍ତ', 'विजय मुहूर्त', 'Vijaya Muhurta')
+          }
+          rahuKaalWindow={rahuKaalWindowStr}
+          festivalLabel={festNames[0]}
+          shlokaSanskrit={
+            posterShlokaMode === 'secondary' ? secondaryShlokaVerse.sanskrit : heroShlokaVerse.sanskrit
+          }
+          shlokaMeaning={
+            posterShlokaMode === 'secondary' ? secondaryShlokaVerse.meaning : heroShlokaVerse.meaning
+          }
+          shlokaRef={
+            posterShlokaMode === 'secondary' ? secondaryShlokaVerse.reference : heroShlokaVerse.reference
+          }
+        />
+      )}
     </div>
   );
 };

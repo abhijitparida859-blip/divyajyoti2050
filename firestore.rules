@@ -16,6 +16,12 @@ rules_version = '2';
 //   - displayName: string (required, 0..100 chars) - User display name
 //   - email: string | null (optional, <= 160 chars, valid email if non-empty) - PII
 //   - phone: string | null (optional, <= 32 chars) - PII
+//   - photoUrl: string | null (optional, <= 2048 chars, empty string or valid http(s) URL
+//               for Firebase Auth Google photo / Storage avatar URL)
+//   - avatarPresetId: string | null (optional, <= 32 chars) - Selected sacred avatar preset ID
+//   - homeCity: string | null (optional, <= 80 chars) - Personalized home city (PII)
+//   - homeState: string | null (optional, <= 60 chars) - Personalized home state (PII)
+//   - birthDob: string | null (optional, empty string or YYYY-MM-DD regex) - Optional birth date (PII)
 //   - language: string (required, enum: 'or' | 'hi' | 'en') - UI language
 //   - referralCode: string (required, 1..24 chars, immutable after create) - User's invite code
 //   - referredBy: string | null (optional, <= 24 chars, immutable once set to non-empty,
@@ -155,12 +161,36 @@ service cloud.firestore {
               (data.email.size() == 0 || isValidEmail(data.email)));
     }
 
+    // Validate HTTP/HTTPS URL format (blocks javascript:, data:, file:, and whitespace)
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() <= 2048 &&
+             (url.matches('^https://[^\\s]+$') ||
+              url.matches('^http://[^\\s]+$'));
+    }
+
+    // Validate optional photoUrl field (omitted, null, empty string, or valid http(s) URL <= 2048)
+    function isValidOptionalPhotoUrl(data) {
+      return !('photoUrl' in data) ||
+             data.photoUrl == null ||
+             (data.photoUrl is string &&
+              (data.photoUrl.size() == 0 || isValidUrl(data.photoUrl)));
+    }
+
     // Validate YYYY-MM-DD birth date string (format + 01-12 month + 01-31 day bounds;
     // exact calendar/leap-year validity is enforced by application logic)
     function isValidDobString(dob) {
       return dob is string &&
              dob.size() == 10 &&
              dob.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    // Validate optional birthDob field (omitted, null, empty string, or YYYY-MM-DD)
+    function isValidOptionalDob(data) {
+      return !('birthDob' in data) ||
+             data.birthDob == null ||
+             (data.birthDob is string &&
+              (data.birthDob.size() == 0 || isValidDobString(data.birthDob)));
     }
 
     // Validate 24-hour HH:MM birth time string (00:00..23:59)
@@ -244,6 +274,11 @@ service cloud.firestore {
                'displayName',
                'email',
                'phone',
+               'photoUrl',
+               'avatarPresetId',
+               'homeCity',
+               'homeState',
+               'birthDob',
                'language',
                'referralCode',
                'referredBy',
@@ -261,6 +296,11 @@ service cloud.firestore {
              isValidString(data.displayName, 0, 100) &&
              isValidOptionalEmail(data) &&
              isValidOptionalMapString(data, 'phone', 32) &&
+             isValidOptionalPhotoUrl(data) &&
+             isValidOptionalMapString(data, 'avatarPresetId', 32) &&
+             isValidOptionalMapString(data, 'homeCity', 80) &&
+             isValidOptionalMapString(data, 'homeState', 60) &&
+             isValidOptionalDob(data) &&
              data.language is string &&
              data.language in ['or', 'hi', 'en'] &&
              isValidString(data.referralCode, 1, 24) &&

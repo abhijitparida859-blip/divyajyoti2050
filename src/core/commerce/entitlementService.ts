@@ -1,4 +1,5 @@
 import {
+  CommercialPlan,
   CurrencyCode,
   FREE_JATAKA_TABS,
   PlanSku,
@@ -11,6 +12,8 @@ import {
 } from './plans';
 import { BillingCheckoutResult, executeCheckout } from './billingBridge';
 
+export type AccountCaptureHandler = (plan: CommercialPlan) => Promise<boolean>;
+
 export interface UserAccount {
   uid: string;
   isGuest: boolean;
@@ -18,6 +21,12 @@ export interface UserAccount {
   displayName: string;
   email?: string;
   phone?: string;
+  photoDataUrl?: string;
+  avatarPresetId?: string;
+  homeCity?: string;
+  homeState?: string;
+  birthDob?: string;
+  welcomeSeen?: boolean;
   referralCode: string;
   referralCount: number;
   createdAt: string;
@@ -90,6 +99,8 @@ export interface CommerceState {
   unlockedYearPdfKeys: string[];
   unlockedMilanPdfKeys: string[];
   unlockedMilanLoveKeys: string[];
+  unlockedWeddingCardKeys: string[];
+  weddingVipPassUntil: number | null;
   unlockedMuhurtaCertKeys: string[];
   unlockedJapaCertKeys: string[];
   unlockedJapaSadhana: boolean;
@@ -127,6 +138,9 @@ const STORAGE_KEY = 'divyajyoti_commerce_v1';
 const COMMERCE_EVENT = 'dj:commerce-updated';
 const LOAD_PROFILE_EVENT = 'dj:load-vault-profile';
 const OPEN_MODAL_EVENT = 'dj:open-commerce-modal';
+const OPEN_WELCOME_EVENT = 'dj:open-welcome-modal';
+
+let activeAccountCaptureHandler: AccountCaptureHandler | null = null;
 
 export type CommerceModalTab = 'plans' | 'vault' | 'acharya' | 'account' | 'about';
 
@@ -150,6 +164,7 @@ function defaultState(): CommerceState {
       isGuest: true,
       provider: 'guest',
       displayName: 'Guest',
+      welcomeSeen: false,
       referralCode: generateCode('DJ'),
       referralCount: 0,
       createdAt: nowIso,
@@ -164,6 +179,8 @@ function defaultState(): CommerceState {
     unlockedYearPdfKeys: [],
     unlockedMilanPdfKeys: [],
     unlockedMilanLoveKeys: [],
+    unlockedWeddingCardKeys: [],
+    weddingVipPassUntil: null,
     unlockedMuhurtaCertKeys: [],
     unlockedJapaCertKeys: [],
     unlockedJapaSadhana: false,
@@ -272,6 +289,8 @@ function loadState(): CommerceState {
       unlockedYearPdfKeys: Array.isArray(parsed.unlockedYearPdfKeys) ? parsed.unlockedYearPdfKeys : [],
       unlockedMilanPdfKeys: Array.isArray(parsed.unlockedMilanPdfKeys) ? parsed.unlockedMilanPdfKeys : [],
       unlockedMilanLoveKeys: Array.isArray(parsed.unlockedMilanLoveKeys) ? parsed.unlockedMilanLoveKeys : [],
+      unlockedWeddingCardKeys: Array.isArray(parsed.unlockedWeddingCardKeys) ? parsed.unlockedWeddingCardKeys : [],
+      weddingVipPassUntil: typeof parsed.weddingVipPassUntil === 'number' ? parsed.weddingVipPassUntil : null,
       unlockedMuhurtaCertKeys: Array.isArray(parsed.unlockedMuhurtaCertKeys) ? parsed.unlockedMuhurtaCertKeys : [],
       unlockedJapaCertKeys: Array.isArray(parsed.unlockedJapaCertKeys) ? parsed.unlockedJapaCertKeys : [],
       unlockedJapaSadhana: Boolean(parsed.unlockedJapaSadhana),
@@ -346,6 +365,24 @@ export const entitlementService = {
     return () => window.removeEventListener(OPEN_MODAL_EVENT, wrapped);
   },
 
+  /** Opens / reopens the Welcome & Profile Photo Onboarding Screen (also accessible from 3-Line Menu) */
+  openWelcomeModal() {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(OPEN_WELCOME_EVENT));
+    }
+  },
+
+  onOpenWelcomeModal(handler: () => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    const wrapped = () => handler();
+    window.addEventListener(OPEN_WELCOME_EVENT, wrapped);
+    return () => window.removeEventListener(OPEN_WELCOME_EVENT, wrapped);
+  },
+
+  registerAccountCaptureHandler(handler: AccountCaptureHandler | null) {
+    activeAccountCaptureHandler = handler;
+  },
+
   loadVaultProfileInJataka(profile: VaultKundaliProfile) {
     pendingVaultProfileForJataka = profile;
     if (typeof window !== 'undefined') {
@@ -379,11 +416,67 @@ export const entitlementService = {
     persistState({ ...s, currency });
   },
 
-  // ---- SOFT LOGIN / ACCOUNT MERGE ----
-  signInAccount(params: { provider: 'google' | 'phone'; displayName: string; email?: string; phone?: string }) {
+  // ---- PROFILE PHOTO / WELCOME + SOFT / PAID ACCOUNT ----
+  updateUserProfile(
+    patch: Partial<
+      Pick<
+        UserAccount,
+        'displayName' | 'email' | 'phone' | 'photoDataUrl' | 'avatarPresetId' | 'homeCity' | 'homeState' | 'birthDob' | 'welcomeSeen'
+      >
+    >
+  ) {
+    const s = loadState();
+    const safePhoto =
+      patch.photoDataUrl && patch.photoDataUrl.length <= 220_000
+        ? patch.photoDataUrl
+        : patch.photoDataUrl === ''
+        ? undefined
+        : s.account.photoDataUrl;
+    const next: CommerceState = {
+      ...s,
+      account: {
+        ...s.account,
+        ...patch,
+        displayName:
+          typeof patch.displayName === 'string'
+            ? patch.displayName.trim().slice(0, 80) || s.account.displayName
+            : s.account.displayName,
+        photoDataUrl: safePhoto,
+      },
+    };
+    persistState(next);
+    return next.account;
+  },
+
+  hasVerifiedPaidProfile(): boolean {
+    const { account } = loadState();
+    if (account.isGuest) return false;
+    if (!account.displayName || account.displayName.trim().length < 2) return false;
+    const hasEmail = Boolean(account.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account.email.trim()));
+    const hasPhone = Boolean(account.phone && account.phone.replace(/\D/g, '').length >= 10);
+    return hasEmail || hasPhone;
+  },
+
+  signInAccount(params: {
+    provider: 'google' | 'phone';
+    displayName: string;
+    email?: string;
+    phone?: string;
+    photoDataUrl?: string;
+    avatarPresetId?: string;
+    homeCity?: string;
+    homeState?: string;
+    birthDob?: string;
+  }) {
     const s = loadState();
     const cleanName = params.displayName.trim().slice(0, 80) || 'Devotee';
     const uidBase = (params.email || params.phone || cleanName).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
+    const safePhoto =
+      params.photoDataUrl && params.photoDataUrl.length <= 220_000
+        ? params.photoDataUrl
+        : params.photoDataUrl === ''
+        ? undefined
+        : s.account.photoDataUrl;
     const next: CommerceState = {
       ...s,
       account: {
@@ -394,6 +487,12 @@ export const entitlementService = {
         displayName: cleanName,
         email: params.email?.trim() || undefined,
         phone: params.phone?.trim() || undefined,
+        photoDataUrl: safePhoto,
+        avatarPresetId: params.avatarPresetId ?? s.account.avatarPresetId,
+        homeCity: params.homeCity?.trim() || s.account.homeCity,
+        homeState: params.homeState?.trim() || s.account.homeState,
+        birthDob: params.birthDob?.trim() || s.account.birthDob,
+        welcomeSeen: true,
       },
     };
     persistState(next);
@@ -402,7 +501,7 @@ export const entitlementService = {
 
   signOutToGuest() {
     const s = loadState();
-    const freshGuest = defaultState().account;
+    const freshGuest = { ...defaultState().account, welcomeSeen: s.account.welcomeSeen };
     persistState({
       ...s,
       account: freshGuest,
@@ -539,6 +638,42 @@ export const entitlementService = {
       return { allowed: false, watermark: true, via: 'locked' };
     }
     return { allowed: false, watermark: false, via: 'locked' };
+  },
+
+  getWeddingInviteAccess(
+    mode: 'card' | 'video',
+    pairKey?: string
+  ): {
+    allowed: boolean;
+    watermark: boolean;
+    via: 'pro' | 'vip_suite' | 'sachet' | 'credit' | 'locked';
+    creditsRemaining: number;
+  } {
+    const s = loadState();
+    const hasVipSuite = Boolean(s.weddingVipPassUntil && s.weddingVipPassUntil > Date.now());
+    const hasVideoAnnual = Boolean(s.royalVideoPassUntil && s.royalVideoPassUntil > Date.now());
+    const hasPosterAnnual = Boolean(s.festivalPosterPassUntil && s.festivalPosterPassUntil > Date.now());
+
+    if (this.isAcharya() || hasVipSuite || hasVideoAnnual) {
+      return { allowed: true, watermark: false, via: hasVipSuite ? 'vip_suite' : 'pro', creditsRemaining: 999 };
+    }
+    if (mode === 'card') {
+      if (this.isProOrHigher() || hasPosterAnnual) {
+        return { allowed: true, watermark: false, via: 'pro', creditsRemaining: 999 };
+      }
+      if (pairKey && s.unlockedWeddingCardKeys?.includes(pairKey)) {
+        return { allowed: true, watermark: false, via: 'sachet', creditsRemaining: 999 };
+      }
+      if (s.posterStudioCredits > 0) {
+        return { allowed: true, watermark: false, via: 'credit', creditsRemaining: s.posterStudioCredits };
+      }
+      return { allowed: false, watermark: true, via: 'locked', creditsRemaining: 0 };
+    }
+
+    if (s.videoStudioCredits > 0) {
+      return { allowed: true, watermark: false, via: 'credit', creditsRemaining: s.videoStudioCredits };
+    }
+    return { allowed: false, watermark: true, via: 'locked', creditsRemaining: 0 };
   },
 
   canScanMuhurtaDays(days: number): boolean {
@@ -868,10 +1003,26 @@ export const entitlementService = {
     return { count: nextCount, earnedCredit };
   },
 
-  // ---- PURCHASE FLOW (Policy-Compliant Play Billing / Web Razorpay / Transparent Sandbox) ----
+  // ---- PURCHASE FLOW (Guest browses free -> Verified Account Capture Gate -> Checkout) ----
   async purchasePlan(sku: PlanSku, profileKey?: string): Promise<BillingCheckoutResult> {
     const plan = getPlanBySku(sku);
     if (!plan) return { success: false, channel: 'sandbox_preview', message: 'Unknown plan SKU' };
+    if (
+      !this.hasVerifiedPaidProfile() &&
+      typeof window !== 'undefined' &&
+      typeof document !== 'undefined' &&
+      activeAccountCaptureHandler
+    ) {
+      const captured = await activeAccountCaptureHandler(plan);
+      if (!captured || !this.hasVerifiedPaidProfile()) {
+        return {
+          success: false,
+          cancelled: true,
+          channel: 'sandbox_preview',
+          message: 'Account details required for paid plans',
+        };
+      }
+    }
     const s = loadState();
     const res = await executeCheckout({
       plan,
@@ -938,6 +1089,18 @@ export const entitlementService = {
     } else if (sku === 'milan_love_cert_29') {
       if (profileKey) {
         next.unlockedMilanLoveKeys = Array.from(new Set([...next.unlockedMilanLoveKeys, profileKey]));
+      }
+    } else if (sku === 'wedding_cards_pack_29') {
+      if (profileKey) {
+        next.unlockedWeddingCardKeys = Array.from(new Set([...next.unlockedWeddingCardKeys, profileKey]));
+      }
+      next.posterStudioCredits = Math.max(0, next.posterStudioCredits) + 10;
+    } else if (sku === 'wedding_vip_suite_99') {
+      const days = plan.durationDays || 180;
+      const base = next.weddingVipPassUntil && next.weddingVipPassUntil > now ? next.weddingVipPassUntil : now;
+      next.weddingVipPassUntil = base + days * 86400 * 1000;
+      if (profileKey) {
+        next.unlockedWeddingCardKeys = Array.from(new Set([...next.unlockedWeddingCardKeys, profileKey]));
       }
     } else if (sku === 'muhurta_cert_19') {
       if (profileKey) {
@@ -1176,7 +1339,7 @@ export const entitlementService = {
     unlimited?: boolean;
     reason?: 'limit_reached';
   } {
-    if (mode === 'business' && this.isAcharya()) {
+    if (this.isAcharya()) {
       return { ok: true, remaining: 999, total: 999, unlimited: true };
     }
     const s = loadState();

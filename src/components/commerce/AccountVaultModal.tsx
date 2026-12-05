@@ -22,6 +22,7 @@ import {
   hasProductionBillingConfigured,
 } from '../../core/commerce/billingBridge';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
+import { compressProfilePhotoFile } from '../common/imageCompress';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
 import {
@@ -43,6 +44,7 @@ import {
   Phone,
   Mail,
   Info,
+  Camera,
 } from 'lucide-react';
 
 interface Props {
@@ -82,6 +84,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
   const [brandingEnabled, setBrandingEnabled] = useState(state.acharyaBranding.enabled);
   const [logoDataUrl, setLogoDataUrl] = useState(state.acharyaBranding.logoDataUrl || '');
   const [confirmDataWipe, setConfirmDataWipe] = useState(false);
+  const [showLegalNotices, setShowLegalNotices] = useState(false);
 
   useEffect(() => {
     setStudioName(state.acharyaBranding.studioName);
@@ -155,23 +158,33 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
 
   const handleSoftSignIn = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!loginName.trim()) {
-      showToast(L('ଦୟାକରି ଆପଣଙ୍କ ନାମ ଲେଖନ୍ତୁ।', 'कृपया अपना नाम दर्ज करें।', 'Please enter your name.'));
+    const cleanName = loginName.trim();
+    const cleanContact = loginContact.trim();
+    if (cleanName.length < 2) {
+      showToast(L('ଦୟାକରି ଆପଣଙ୍କ ନାମ ଲେଖନ୍ତୁ (ଅତି କମରେ ୨ ଅକ୍ଷର)।', 'कृपया अपना पूरा नाम दर्ज करें।', 'Please enter your full name.'));
+      return;
+    }
+    if (loginMethod === 'google' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanContact)) {
+      showToast(L('ଦୟାକରି ସଠିକ୍ Gmail ଠିକଣା ଦିଅନ୍ତୁ।', 'कृपया सही Gmail पता दर्ज करें।', 'Please enter a valid Google Email.'));
+      return;
+    }
+    if (loginMethod === 'phone' && cleanContact.replace(/\D/g, '').length < 10) {
+      showToast(L('ଦୟାକରି ୧୦-ଅଙ୍କ ବିଶିଷ୍ଟ ମୋବାଇଲ୍ ନମ୍ବର ଦିଅନ୍ତୁ।', 'कृपया १० अंकों का मोबाइल नंबर दर्ज करें।', 'Please enter a valid 10-digit phone number.'));
       return;
     }
     entitlementService.signInAccount({
       provider: loginMethod,
-      displayName: loginName,
-      email: loginMethod === 'google' ? (loginContact || `${loginName.toLowerCase().replace(/\s+/g, '')}@gmail.com`) : undefined,
-      phone: loginMethod === 'phone' ? (loginContact || '+91') : undefined,
+      displayName: cleanName,
+      email: loginMethod === 'google' ? cleanContact : undefined,
+      phone: loginMethod === 'phone' ? cleanContact : undefined,
     });
     setLoginName('');
     setLoginContact('');
     showToast(
       L(
-        'ଆକାଉଣ୍ଟ ସଂଯୁକ୍ତ ହେଲା — ଆପଣଙ୍କ ସ୍ଥାନୀୟ କୁଣ୍ଡଳୀ ସୁରକ୍ଷିତ ଭାବରେ ସିଙ୍କ୍ ହେଲା।',
-        'खाता जुड़ गया — आपकी सभी कुण्डलियाँ सुरक्षित सिंक हो गईं।',
-        'Account linked — all local Kundali profiles synced safely.'
+        'ଆକାଉଣ୍ଟ ସଂଯୁକ୍ତ ହେଲା — ଆପଣଙ୍କ ସମସ୍ତ କୁଣ୍ଡଳୀ ଓ ପ୍ଲାନ୍ ସୁରକ୍ଷିତ ରହିଲା।',
+        'खाता जुड़ गया — आपकी सभी कुण्डलियाँ व प्लान सुरक्षित हो गए।',
+        'Account linked — all local Kundalis and paid plans are now protected.'
       )
     );
   };
@@ -215,7 +228,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
     );
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'DivyaJyoti: Panchang & Kundali', text, url: shareUrl });
+        await navigator.share({ title: 'DivyaJyoti Vedic Panchang', text, url: shareUrl });
       } else {
         await navigator.clipboard.writeText(text);
       }
@@ -303,7 +316,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
             { id: 'vault', icon: Users, label: `${L('କୁଣ୍ଡଳୀ ଭଲ୍ଟ', 'कुण्डली वॉल्ट', 'Kundali Vault')} (${formatNumber(state.vault.length)}/${formatNumber(vaultLimit)})` },
             { id: 'acharya', icon: Award, label: L('ଆଚାର୍ଯ୍ୟ ବ୍ରାଣ୍ଡିଂ', 'आचार्य ब्रांडिंग', 'Acharya Studio') },
             { id: 'account', icon: UserCheck, label: L('ଆକାଉଣ୍ଟ ଓ ରେଫରାଲ୍', 'खाता व रेफरल', 'Account & Referrals') },
-            { id: 'about', icon: Info, label: L('ପରିଚୟ ଓ ଲାଇସେନ୍ସ', 'परिचय व लाइसेंस', 'About & Licenses') },
+            { id: 'about', icon: Info, label: L('ପରିଚୟ ଓ ଗୋପନୀୟତା', 'परिचय व गोपनीयता', 'About & Privacy') },
           ] as const).map(item => (
             <button
               key={item.id}
@@ -737,18 +750,65 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Soft Login / Cloud Sync Card */}
               <div className="rounded-2xl border border-white/12 bg-white/[0.03] p-4 space-y-3">
-                <h4 className="text-sm font-extrabold text-amber-200 flex items-center gap-2">
-                  <UserCheck className="w-4 h-4 text-amber-400" />
-                  <span>{L('କ୍ଲାଉଡ୍ ଆକାଉଣ୍ଟ ଓ ସିଙ୍କ୍', 'क्लाउड खाता व सिंक', 'Cloud Account & Sync')}</span>
-                </h4>
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-extrabold text-amber-200 flex items-center gap-2">
+                    <UserCheck className="w-4 h-4 text-amber-400" />
+                    <span>{L('ଆକାଉଣ୍ଟ ପ୍ରୋଫାଇଲ୍ ଓ ସିଙ୍କ୍', 'खाता प्रोफ़ाइल व सिंक', 'Account Profile & Sync')}</span>
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      entitlementService.openWelcomeModal();
+                    }}
+                    className="px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-[10.5px] font-bold text-amber-200 cursor-pointer"
+                  >
+                    {L('✨ ସ୍ୱାଗତ ପୃଷ୍ଠା', '✨ वेलकम पेज', '✨ Welcome Card')}
+                  </button>
+                </div>
+
+                {/* User Photo Ring + Quick Photo Upload */}
+                <div className="flex items-center gap-3 rounded-xl bg-black/40 border border-white/10 p-2.5">
+                  <div className="w-12 h-12 rounded-full overflow-hidden bg-slate-900 border-2 border-amber-400/60 flex items-center justify-center shrink-0">
+                    {state.account.photoDataUrl ? (
+                      <img src={state.account.photoDataUrl} alt={state.account.displayName} className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-xl">{state.account.displayName.charAt(0).toUpperCase() || '🙏'}</span>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-extrabold text-slate-100 truncate">{state.account.displayName}</div>
+                    <div className="text-[10px] text-slate-400 truncate">
+                      {state.account.email || state.account.phone || (state.account.homeCity ? `📍 ${state.account.homeCity}` : L('ଅତିଥି ମୋଡ୍', 'अतिथि मोड', 'Guest Mode'))}
+                    </div>
+                  </div>
+                  <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-[10.5px] font-bold text-amber-200 cursor-pointer hover:bg-amber-400/30 shrink-0">
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>{L('ଫଟୋ', 'फ़ोटो', 'Photo')}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const photoDataUrl = await compressProfilePhotoFile(file, 240, 160_000);
+                        if (photoDataUrl) {
+                          entitlementService.updateUserProfile({ photoDataUrl });
+                          showToast(L('✓ ପ୍ରୋଫାଇଲ୍ ଫଟୋ ଅପଡେଟ୍ ହେଲା!', '✓ प्रोफ़ाइल फ़ोटो अपडेट हुई!', '✓ Profile photo updated!'));
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
 
                 {state.account.isGuest ? (
                   <form onSubmit={handleSoftSignIn} className="space-y-2.5">
                     <p className="text-[11px] text-slate-300 leading-relaxed">
                       {L(
-                        'ଆପଣ ବର୍ତ୍ତମାନ ଅତିଥି (Guest) ମୋଡ୍ ରେ ଅଛନ୍ତି। ସାଇନ୍ ଇନ୍ କଲେ ଆପଣଙ୍କ ସମସ୍ତ କୁଣ୍ଡଳୀ ଓ ଅନଲକ୍ ସୁରକ୍ଷିତ ରହିବ।',
-                        'आप अभी अतिथि (Guest) मोड में हैं। साइन इन करने पर आपकी सभी कुण्डलियाँ और अनलॉक सुरक्षित रहेंगे।',
-                        'You started in Guest Mode with zero friction. Sign in now to protect your saved Kundalis and purchases across phones.'
+                        'ଆପଣ ବର୍ତ୍ତମାନ ଅତିଥି (Guest) ମୋଡ୍ ରେ ଅଛନ୍ତି। ପେଡ୍ ପ୍ଲାନ୍ କିଣିବା ବେଳେ କିମ୍ବା ଏଠାରେ ସାଇନ୍ ଇନ୍ କଲେ ଆପଣଙ୍କ ଡାଟା ସୁରକ୍ଷିତ ରହିବ।',
+                        'आप अभी अतिथि (Guest) मोड में हैं। कोई भी पेड प्लान लेते समय या यहाँ साइन इन करने पर आपका डेटा सुरक्षित हो जाएगा।',
+                        'You started in Guest Mode with zero friction. Sign in here (or automatically at Paid Plan checkout) to protect purchases & Kundali data.'
                       )}
                     </p>
                     <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/45 border border-white/10">
@@ -793,6 +853,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
                     <div className="rounded-xl bg-black/40 border border-emerald-500/30 p-3 text-xs space-y-1">
                       <div className="font-bold text-emerald-300">{state.account.displayName}</div>
                       <div className="text-slate-400 text-[11px]">{state.account.email || state.account.phone}</div>
+                      {state.account.homeCity && <div className="text-slate-400 text-[11px]">📍 {state.account.homeCity}</div>}
                       <div className="text-[10px] text-slate-400 font-mono">UID: {state.account.uid}</div>
                     </div>
                     <button
@@ -936,131 +997,120 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
             </div>
           )}
 
-          {/* ===== TAB 5: ABOUT, OFFLINE PRIVACY & LICENSES & CREDITS ===== */}
+          {/* ===== TAB 5: DEVOTEE-FRIENDLY ABOUT, TRUST & PRIVACY (WITH HIDDEN LEGAL COLLAPSE) ===== */}
           {tab === 'about' && (
             <div className="space-y-4">
-              {/* App Identity & Offline Privacy Card */}
-              <div className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-emerald-950/35 via-slate-900 to-cosmic-950 p-4 space-y-2.5">
+              {/* Main Spiritual Trust & Privacy Card */}
+              <div className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-emerald-950/35 via-slate-900 to-cosmic-950 p-4 sm:p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-emerald-300 font-black text-sm">
-                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <div className="flex items-center gap-2 text-emerald-300 font-black text-sm sm:text-base">
+                    <ShieldCheck className="w-5 h-5 shrink-0" />
                     <span>
                       {L(
-                        'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଜିକା ଓ କୁଣ୍ଡଳୀ v3.0 — ୧୦୦% ଅଫ୍‌ଲାଇନ୍',
-                        'दिव्यज्योति वैदिक पंचांग एवं कुण्डली v3.0 — 100% ऑफ़लाइन',
-                        'DivyaJyoti: Vedic Panchang & Kundali v3.0 — 100% Offline'
+                        'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ v3.1',
+                        'दिव्यज्योति वैदिक पंचांग v3.1',
+                        'DivyaJyoti Vedic Panchang v3.1'
                       )}
                     </span>
                   </div>
-                  <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold">
-                    {L('ଶୂନ୍ୟ ବାହ୍ୟ API ଟ୍ରାକିଂ', 'शून्य बाहरी API ट्रैकिंग', 'Zero Paid API / Tracking')}
+                  <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold">
+                    {L('୧୦୦% ସୁରକ୍ଷିତ ଓ ଶୁଦ୍ଧ', '१००% सुरक्षित व शुद्ध', '100% Pure & Private')}
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
+
+                <p className="text-xs text-slate-200 leading-relaxed">
                   {L(
-                    'ସମସ୍ତ ପାଞ୍ଜି, ଜନ୍ମ କୁଣ୍ଡଳୀ, ଅଷ୍ଟକୂଟ ମେଳକ, NASA 3D ଗ୍ଲୋବ୍, ଓ A4 PDF ପ୍ରସ୍ତୁତି ସମ୍ପୂର୍ଣ୍ଣ ଭାବେ ଆପଣଙ୍କ ଡିଭାଇସ୍‌ରେ ଅଫ୍‌ଲାଇନ୍ ଚାଲେ। GPS କେବଳ ଡିଭାଇସ୍ ଭିତରେ ସୂର୍ଯ୍ୟୋଦୟ ଓ Haversine ଦୂରତା ଗଣନା ପାଇଁ ବ୍ୟବହୃତ ହୁଏ।',
-                    'सभी पंचांग, जन्म कुण्डली, अष्टकूट मिलान, 3D ग्लोब और A4 PDF निर्माण पूर्णतः आपके डिवाइस पर ऑफ़लाइन चलता है। GPS केवल डिवाइस पर सूर्योदय व Haversine दूरी गणना हेतु प्रयुक्त होता है।',
-                    'All Panjika, Birth Chart (Kundali), Ashtakoot Milan, 3D Globe Explorer, and A4 PDF reports run 100% locally offline on your device. Device GPS stays on-device for solar coordinates and offline Haversine distance calculations.'
+                    'ସମଗ୍ର ଭାରତର ୩୬ଟି ରାଜ୍ୟ ଓ କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ ପାଇଁ ଶୁଦ୍ଧ ବୈଦିକ ପାଞ୍ଜି, କ୍ୟାଲେଣ୍ଡର, ୩୬-ଗୁଣ ଯୋଟକ ମେଳକ, ବିବାହ ନିମନ୍ତ୍ରଣ ଷ୍ଟୁଡିଓ ଓ ଜନ୍ମ କୁଣ୍ଡଳୀ ଇଣ୍ଟରନେଟ୍ ବିନା ମଧ୍ୟ ସୁରୁଖୁରୁରେ କାମ କରେ।',
+                    'संपूर्ण भारत के ३६ राज्यों व केंद्रशासित प्रदेशों के लिए शुद्ध वैदिक पंचांग, कैलेंडर, ३६-गुण मिलान, विवाह निमंत्रण स्टूडियो व जन्म कुण्डली बिना इंटरनेट के भी सुचारु रूप से चलते हैं।',
+                    'Authentic Indian Panchang, Regional Calendars across 36 States & UTs, 36-Guna Milan, Wedding Invite Studio, and Kundali reports work smoothly even offline.'
                   )}
                 </p>
-                <div className="pt-1 flex flex-wrap items-center gap-3 text-xs">
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+                  <div className="rounded-xl border border-white/10 bg-black/40 p-3 space-y-1">
+                    <div className="font-extrabold text-amber-200">
+                      {L('🔒 ବ୍ୟକ୍ତିଗତ ତଥ୍ୟ ସୁରକ୍ଷା', '🔒 व्यक्तिगत डेटा सुरक्षा', '🔒 Your Data Stays Safe')}
+                    </div>
+                    <p className="text-[11px] text-slate-300 leading-snug">
+                      {L(
+                        'ଆପଣଙ୍କ ଜନ୍ମ ତାରିଖ, ଫଟୋ, ପରିବାର କୁଣ୍ଡଳୀ ଓ ଲୋକେସନ୍ କେବଳ ଆପଣଙ୍କ ଅନୁମତିରେ ସୂର୍ଯ୍ୟୋଦୟ ଓ ବ୍ୟକ୍ତିଗତ ସେବା ପାଇଁ ବ୍ୟବହୃତ ହୁଏ।',
+                        'आपकी जन्म तिथि, फ़ोटो, पारिवारिक कुण्डलियाँ और स्थान केवल सूर्योदय व आपकी व्यक्तिगत सेवाओं के लिए सुरक्षित रहते हैं।',
+                        'Your birth details, profile photo, family Kundalis, and optional GPS coordinates are strictly used for sunrise timings and your personal reports.'
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-white/10 bg-black/40 p-3 space-y-1">
+                    <div className="font-extrabold text-amber-200">
+                      {L('🕉️ ଶାସ୍ତ୍ରୀୟ ଓ ପର୍ବ ସୂଚନା', '🕉️ शास्त्रीय व पर्व मार्गदर्शन', '🕉️ Vedic Guidance Notice')}
+                    </div>
+                    <p className="text-[11px] text-slate-300 leading-snug">
+                      {L(
+                        'ତିଥି ଓ ଗ୍ରହ ସ୍ଥିତି ପାରମ୍ପରିକ ଦୃକ୍ ସିଦ୍ଧାନ୍ତ ଅନୁଯାୟୀ ଗଣନା କରାଯାଏ। ଜ୍ୟୋତିଷ ପରାମର୍ଶ ଓ ସରକାରୀ ଛୁଟି କେବଳ ସାଂସ୍କୃତିକ ଓ ଧାର୍ମିକ ମାର୍ଗଦର୍ଶନ ପାଇଁ।',
+                        'तिथि और ग्रह गणना पारंपरिक दृश्य सिद्धांत पर आधारित है। ज्योतिषीय फल व अवकाश विवरण केवल सांस्कृतिक और आध्यात्मिक मार्गदर्शन हेतु हैं।',
+                        'Tithis and planetary longitudes follow traditional Lahiri Siddhanta. Astrological insights and holiday lists are offered for cultural and spiritual guidance.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-1 flex flex-wrap items-center gap-2.5 text-xs">
                   <a
                     href="/privacy-policy.html"
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="privacy-policy-link"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    <span>{L('ଗୋପନୀୟତା ନୀତି ଓ ନିୟମାବଳୀ (Privacy Policy & Terms)', 'गोपनीयता नीति एवं शर्तें (Privacy Policy & Terms)', 'Official Privacy Policy, Terms & Refund Policy')}</span>
+                    <span>{L('ଗୋପନୀୟତା ନୀତି ଓ ନିୟମାବଳୀ (Privacy Policy & Terms)', 'गोपनीयता नीति व नियम (Privacy Policy & Terms)', 'Privacy Policy, Terms & Refund Policy')}</span>
                   </a>
                 </div>
               </div>
 
-              {/* Open-Source Software Licenses & Data Credits */}
-              <div className="rounded-2xl border border-amber-400/30 bg-white/[0.03] p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-                  <h4 className="text-sm font-black text-amber-200 flex items-center gap-2">
-                    <Info className="w-4 h-4 text-amber-400" />
-                    <span>
-                      {L('ଲାଇସେନ୍ସ ଓ କ୍ରେଡିଟ୍ (Licenses & Credits)', 'लाइसेंस व क्रेडिट (Licenses & Credits)', 'Licenses & Credits')}
-                    </span>
-                  </h4>
-                  <span className="text-[10px] font-mono text-slate-400">Open-Source & Public Domain</span>
-                </div>
+              {/* Quiet Collapsed Legal & Data Attributions Drawer (for Play Store & Compliance, hidden by default from regular devotees) */}
+              <div className="rounded-2xl border border-white/10 bg-black/35 px-4 py-3 space-y-2.5">
+                <button
+                  type="button"
+                  data-testid="toggle-legal-attributions-btn"
+                  onClick={() => setShowLegalNotices((v) => !v)}
+                  className="w-full flex items-center justify-between gap-2 text-left text-[11px] font-bold text-slate-400 hover:text-amber-200 cursor-pointer"
+                >
+                  <span>
+                    {L(
+                      'ଆଇନଗତ ସୂଚନା ଓ ଓପନ୍-ସୋର୍ସ ଡାଟା କ୍ରେଡିଟ୍ (Play Store Compliance)',
+                      'कानूनी सूचना व ओपन-सोर्स डेटा श्रेय (Legal & Attributions)',
+                      'Legal & Open-Source Data Attributions'
+                    )}
+                  </span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-lg bg-white/5 border border-white/10">
+                    {showLegalNotices ? L('ଲୁଚାନ୍ତୁ ▲', 'छिपाएँ ▲', 'Hide ▲') : L('ଦେଖନ୍ତୁ ▼', 'देखें ▼', 'View ▼')}
+                  </span>
+                </button>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                  {[
-                    {
-                      name: 'React & ReactDOM',
-                      license: 'MIT License',
-                      author: 'Meta Platforms, Inc. & React Contributors',
-                      desc: L('UI ରେଣ୍ଡରିଂ ଓ ଇଣ୍ଟରାକ୍ଟିଭ୍ ଉପାଦାନ', 'UI रेंडरिंग व इंटरैक्टिव घटक', 'Core UI rendering & component framework')
-                    },
-                    {
-                      name: 'Three.js',
-                      license: 'MIT License',
-                      author: 'mrdoob & Three.js Authors',
-                      desc: L('୩D ସୌରମଣ୍ଡଳ, ୩D ଗ୍ଲୋବ୍ ଏକ୍ସପ୍ଲୋରର୍ ଓ ୩D କୁଣ୍ଡଳୀ ମଣ୍ଡଳ', '3D सौर मंडल, 3D ग्लोब एक्सप्लोरर व 3D कुण्डली मंडल', '3D Solar System, 3D Globe Explorer & 3D Kundali Mandala')
-                    },
-                    {
-                      name: 'jsPDF & html2pdf.js',
-                      license: 'MIT License',
-                      author: 'Parallax / Erik Koopmans (html2canvas MIT, DOMPurify Apache-2.0)',
-                      desc: L('ଅଫ୍‌ଲାଇନ୍ ରଙ୍ଗୀନ A4 PDF ଡାଉନଲୋଡ୍ ଓ ପ୍ରିଣ୍ଟ୍', 'ऑफ़लाइन रंगीन A4 PDF डाउनलोड व प्रिंट', 'Offline full-color A4 PDF export engine')
-                    },
-                    {
-                      name: 'Lucide Icons',
-                      license: 'ISC License',
-                      author: 'Lucide Contributors',
-                      desc: L('ଆଧୁନିକ ଭେକ୍ଟର୍ UI ଆଇକନ୍ ସେଟ୍', 'आधुनिक वेक्टर UI आइकन', 'Open-source vector icon library')
-                    },
-                    {
-                      name: 'NASA Public Domain',
-                      license: 'Public Domain (NASA / JPL)',
-                      author: 'NASA Visible Earth / JPL Horizons Reference Constants',
-                      desc: L('ପୃଥିବୀ ଓ ଗ୍ରହ 4K ଟେକ୍ସଚର୍ ଏବଂ ସୌରମଣ୍ଡଳ ଭୌତିକ ତଥ୍ୟ', 'पृथ्वी व ग्रह 4K टेक्सचर एवं सौरमंडल भौतिक डेटा', 'Planetary surface textures & heliocentric reference constants')
-                    },
-                    {
-                      name: 'GeoNames Geographic Database',
-                      license: 'CC BY 4.0',
-                      author: 'GeoNames (geonames.org) — All-India Postal & Global Cities',
-                      desc: L('ସମଗ୍ର ଭାରତର ୧୯,୨୦୦+ ପିନ୍‌କୋଡ୍ (୧.୫୫ ଲକ୍ଷ ଡାକଘର/ଗ୍ରାମ), ୬,୪୦୦+ ସହର ଓ ୫୦୦ ବିଶ୍ୱ ସହରର ୧୦୦% ଅଫ୍‌ଲାଇନ୍ ସ୍ଥାନାଙ୍କ', 'संपूर्ण भारत के 19,200+ पिनकोड (1.55 लाख डाकघर/गाँव), 6,400+ शहर व 500 वैश्विक शहरों के 100% ऑफ़लाइन निर्देशांक', '100% offline All-India PIN codes (19,200+ PINs / 155,500+ localities), 6,400+ Indian cities & 500 global hub coordinates')
-                    },
-                    {
-                      name: 'Tailwind CSS & Google Fonts',
-                      license: 'MIT / SIL OFL 1.1',
-                      author: 'Tailwind Labs • Noto Sans/Serif Oriya, Devanagari, Outfit',
-                      desc: L('ଅନ୍ତରାଷ୍ଟ୍ରୀୟ ଫଣ୍ଟ୍ ଓ ଆଡାପ୍ଟିଭ୍ ଡିଜାଇନ୍', 'बहुभाषी फ़ॉन्ट व अनुकूली डिज़ाइन', 'Responsive UI styling & Indic Unicode typography')
-                    }
-                  ].map((item) => (
-                    <div
-                      key={item.name}
-                      className="rounded-xl border border-white/10 bg-black/45 p-3 space-y-1"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-slate-100">{item.name}</span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-amber-200 shrink-0">
-                          {item.license}
-                        </span>
-                      </div>
-                      <div className="text-[10.5px] text-slate-400">{item.author}</div>
-                      <div className="text-[11px] text-slate-300 leading-snug">{item.desc}</div>
+                {showLegalNotices && (
+                  <div data-testid="legal-attributions-content" className="pt-2 border-t border-white/10 space-y-2 text-[11px] text-slate-300 leading-relaxed">
+                    <div>
+                      <strong className="text-amber-200">GeoNames Geographic Database (CC BY 4.0):</strong>{' '}
+                      {L(
+                        'ଭାରତର ୧୯,୨୦୦+ ପିନ୍‌କୋଡ୍ ଓ ସହର ତାଲିକା GeoNames (geonames.org) ସୌଜନ୍ୟରୁ ପ୍ରାପ୍ତ।',
+                        'भारत के १९,२००+ पिनकोड व शहर डेटा GeoNames (geonames.org) सौजन्य से।',
+                        'Offline Indian PIN codes (19,200+ PINs) & city coordinates provided by GeoNames (geonames.org) under CC BY 4.0.'
+                      )}
                     </div>
-                  ))}
-                </div>
-
-                {/* In-House Astronomical & Jyotish Note */}
-                <div className="rounded-xl border border-cyan-500/25 bg-cyan-950/25 p-3 text-[11px] text-slate-300 leading-relaxed">
-                  <strong className="text-cyan-300">
-                    {L('ଇନ୍-ହାଉସ୍ ବୈଦିକ ଗଣିତ ଇଞ୍ଜିନ୍: ', 'इन-हाउस वैदिक गणित इंजन: ', 'In-House Vedic Astronomy Engine: ')}
-                  </strong>
-                  {L(
-                    'ଲାହିରୀ ଚିତ୍ର-ପକ୍ଷ ଆୟନାଂଶ (୧୯୦୦–୨୧୫୦), ପରାଶରୀ ହୋରା, ଅଷ୍ଟକୂଟ ମେଳକ ଓ Haversine ଭୌଗୋଳିକ ଗଣିତ ସମ୍ପୂର୍ଣ୍ଣ ଭାବେ ସ୍ୱଦେଶୀ ଅଫ୍‌ଲାଇନ୍ TypeScript କୋଡ୍ ଦ୍ୱାରା ପ୍ରସ୍ତୁତ (କୌଣସି GPL କିମ୍ବା Swiss Ephemeris ଫାଇଲ୍ ନାହିଁ)।',
-                    'लाहिड़ी चित्र-पक्ष अयनांश (1900–2150), पाराशरी होरा, अष्टकूट मिलान और Haversine भौगोलिक गणित पूर्णतः इन-हाउस ऑफ़लाइन TypeScript कोड द्वारा निर्मित (कोई GPL या Swiss Ephemeris लाइब्रेरी नहीं)।',
-                    'Lahiri Chitra-Paksha sidereal ephemeris (1900–2150), Parashari Hora, Ashtakoot Milan, and Haversine geography calculations are implemented 100% in-house in offline TypeScript with zero GPL or copyleft dependencies.'
-                  )}
-                </div>
+                    <div>
+                      <strong className="text-amber-200">NASA Public Domain:</strong>{' '}
+                      {L(
+                        '୩D ସୌରମଣ୍ଡଳ ଓ ଗ୍ରହ ଟେକ୍ସଚର୍ NASA Visible Earth / JPL Public Domain ତଥ୍ୟରୁ ପ୍ରାପ୍ତ।',
+                        '3D सौरमंडल व ग्रह चित्रण NASA Visible Earth / JPL Public Domain से प्राप्त।',
+                        'Planetary surface maps and astronomical constants courtesy of NASA Visible Earth / JPL (Public Domain).'
+                      )}
+                    </div>
+                    <div className="text-[10.5px] text-slate-400">
+                      Open-source UI, typography & PDF notices: MIT License (React, Three.js, Tailwind CSS, jsPDF), Apache-2.0 (DOMPurify), ISC License (Lucide Icons), SIL OFL 1.1 (Google Noto Fonts).
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
