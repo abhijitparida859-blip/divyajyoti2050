@@ -11,7 +11,7 @@ import {
 } from '../../core/panjika/odia_calendar_engine';
 import { formatShortDateI18n } from '../../core/perf/useFrameThrottle';
 import { addCivilDays, civilDate, getIstCivilDateParts } from '../../core/astronomy/istTime';
-import { Sparkles, Calendar, Award, ArrowUpRight } from 'lucide-react';
+import { Sparkles, Calendar, Award, ArrowUpRight, Moon } from 'lucide-react';
 import type { NavTab } from '../layout/NavigationBar';
 
 interface Props {
@@ -181,42 +181,42 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
 
   return (
     <section
-      className="relative overflow-hidden rounded-3xl border border-amber-400/35 p-4 sm:p-5 shadow-2xl"
-      style={{
-        background:
-          'radial-gradient(ellipse at 80% 10%, rgba(244,63,94,0.14), transparent 60%), radial-gradient(ellipse at 20% 90%, rgba(245,158,11,0.14), transparent 55%), linear-gradient(145deg, #090c1e, #100e26)',
-      }}
+      data-testid="upcoming-festivals-card"
+      className="rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-amber-400/20 pb-2.5">
-        <span className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.22em] text-amber-200">
-          <Sparkles className="h-4 w-4 text-amber-300" />
-          {isOdishaState
-            ? L('ଆଗାମୀ ଓଡ଼ିଆ ପର୍ବପର୍ବାଣି ଓ ଯାତ୍ରା (ପ୍ରାମାଣିକ ପାଞ୍ଜି)', 'आगामी ओड़िया पर्व व यात्रा (प्रामाणिक पंचांग)', 'Upcoming Authentic Odia Festivals & Jatras')
-            : L(`${stateLabel.or} ଆଗାମୀ ପର୍ବପର୍ବାଣି ଓ ବ୍ରତ`, `${stateLabel.hi} आगामी पर्व एवं व्रत`, `Upcoming ${stateLabel.en} Festivals & Vratas`)}
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-rose-400/40 bg-rose-500/15 px-3 py-0.5 text-[0.6875rem] font-black uppercase tracking-widest text-rose-200">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="flex items-start gap-2 text-base font-semibold leading-snug">
+            <Sparkles className="h-5 w-5 shrink-0 text-dj-accent mt-0.5" aria-hidden="true" />
+            <span className="min-w-0">
+              {isOdishaState
+                ? L('ଆଗାମୀ ଓଡ଼ିଆ ପର୍ବପର୍ବାଣି ଓ ଯାତ୍ରା', 'आगामी ओड़िया पर्व व यात्रा', 'Upcoming Odia festivals & jatras')
+                : L(`${stateLabel.or} ଆଗାମୀ ପର୍ବପର୍ବାଣି ଓ ବ୍ରତ`, `${stateLabel.hi} आगामी पर्व एवं व्रत`, `Upcoming ${stateLabel.en} festivals & vrats`)}
+            </span>
+          </h3>
+          <p className="mt-0.5 text-sm text-dj-muted">
             {L(
-              `ଆଗାମୀ ${formatNumber(upcoming.length)} ପ୍ରମୁଖ ପର୍ବ`,
-              `आगामी ${formatNumber(upcoming.length)} प्रमुख पर्व`,
-              `Next ${formatNumber(upcoming.length)} Major Festivals`
+              `ଆଗାମୀ ${formatNumber(upcoming.length)} ପ୍ରମୁଖ ପର୍ବ · ଦିନ ଦେଖିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ`,
+              `अगले ${formatNumber(upcoming.length)} प्रमुख पर्व · दिन देखने के लिए टैप करें`,
+              `Next ${formatNumber(upcoming.length)} major festivals · tap to open the day`
             )}
-          </span>
-          {onNavigate && (
-            <button
-              type="button"
-              data-testid="festivals-bridge-calendar"
-              onClick={() => onNavigate('calendar')}
-              className="inline-flex min-h-[2.75rem] items-center gap-1 rounded-full border border-teal-400/45 bg-teal-500/15 hover:bg-teal-500/28 px-3.5 py-1.5 text-[0.6875rem] font-black text-teal-200 transition-colors cursor-pointer"
-            >
-              <span>🗓️ {L('ସମ୍ପୂର୍ଣ୍ଣ ମାସିକ କ୍ୟାଲେଣ୍ଡର', 'पूरा मासिक कैलेंडर', 'Full Monthly Calendar')}</span>
-              <ArrowUpRight className="h-3 w-3" />
-            </button>
-          )}
+          </p>
         </div>
+        {onNavigate && (
+          <button
+            type="button"
+            data-testid="festivals-bridge-calendar"
+            onClick={() => onNavigate('calendar')}
+            className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-dj-info/40 bg-dj-info/10 hover:bg-dj-info/20 px-3.5 text-sm font-semibold text-dj-info transition-colors cursor-pointer"
+          >
+            <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{L('ସମ୍ପୂର୍ଣ୍ଣ ମାସିକ କ୍ୟାଲେଣ୍ଡର', 'पूरा मासिक कैलेंडर', 'Full monthly calendar')}</span>
+            <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
         {upcoming.map((f) => {
           const extraSuffix = f.extraCount > 0 ? ` (+${formatNumber(f.extraCount)})` : '';
           const title =
@@ -239,10 +239,12 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
                 : language === 'hi'
                   ? f.lunarLabelHi
                   : f.lunarLabelEn;
+          const isDayZero = f.daysAway === 0;
 
           return (
             <div
               key={f.dateStr}
+              data-testid={`upcoming-festival-${f.dateStr}`}
               role={onSelectDate ? 'button' : undefined}
               tabIndex={onSelectDate ? 0 : undefined}
               onClick={onSelectDate ? () => onSelectDate(f.dateStr) : undefined}
@@ -256,56 +258,55 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
                     }
                   : undefined
               }
-              className={`group relative overflow-hidden rounded-2xl border border-amber-400/25 bg-gradient-to-b from-slate-900/90 to-[#080b1c] p-3.5 hover:-translate-y-0.5 hover:border-amber-400/60 transition-all duration-200 flex flex-col justify-between ${
-                onSelectDate ? 'cursor-pointer active:scale-[0.99]' : ''
-              }`}
+              className={`rounded-2xl border p-3.5 flex flex-col justify-between transition-colors ${
+                isDayZero ? 'border-dj-good/50 bg-dj-good/10' : 'border-dj-line bg-dj-surface-2'
+              } ${onSelectDate ? 'cursor-pointer hover:border-dj-accent/60 active:scale-[0.99]' : ''}`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[0.6875rem] font-bold text-amber-300">
-                    <Calendar className="h-3.5 w-3.5 text-amber-400" />
-                    <span>{formatShortDateI18n(f.date, language, formatNumber)}</span>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-dj-accent min-w-0">
+                    <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{formatShortDateI18n(f.date, language, formatNumber)}</span>
                   </span>
 
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-black uppercase ${
-                      f.daysAway === 0
-                        ? 'border border-emerald-400/60 bg-emerald-500/25 text-emerald-200'
-                        : 'border border-amber-400/35 bg-amber-500/15 text-amber-200'
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                      isDayZero ? 'bg-dj-good/15 text-dj-good' : 'bg-dj-accent/15 text-dj-accent'
                     }`}
                   >
-                    {f.daysAway === 0
+                    {isDayZero
                       ? isBaseToday
-                        ? L('🎉 ଆଜି', '🎉 आज', '🎉 Today')
-                        : L('📌 ଚୟନିତ ଦିନ', '📌 चयनित दिन', '📌 Selected Date')
+                        ? L('ଆଜି', 'आज', 'Today')
+                        : L('ଚୟନିତ ଦିନ', 'चयनित दिन', 'Selected Date')
                       : isBaseToday
                         ? `${formatNumber(f.daysAway)} ${L('ଦିନ ବାକି', 'दिन शेष', 'days left')}`
                         : `+${formatNumber(f.daysAway)} ${L('ଦିନ', 'दिन', 'd')}`}
                   </span>
                 </div>
 
-                <h4 className="mt-2 font-serif text-sm sm:text-base font-black text-amber-100 leading-snug group-hover:text-amber-300 transition-colors">
+                <h4 className="mt-2 text-base font-semibold text-dj-text leading-snug">
                   {title}
                 </h4>
 
-                <p className="mt-1 text-[0.6875rem] text-slate-300/85 line-clamp-2 leading-relaxed">
+                <p className="mt-1 text-sm text-dj-muted line-clamp-2 leading-snug">
                   {desc}
                 </p>
               </div>
 
-              <div className="mt-2.5 pt-2 border-t border-white/10 space-y-1 text-[0.6875rem]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-cyan-300 truncate">
-                    🌙 {tTithiFromKey(f.tithiKey)}
+              <div className="mt-2.5 pt-2 border-t border-dj-line space-y-1.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                  <span className="inline-flex items-center gap-1 font-semibold text-dj-info min-w-0">
+                    <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{tTithiFromKey(f.tithiKey)}</span>
                   </span>
-                  <span className="shrink-0 text-amber-300/80 font-medium truncate max-w-[55%]">
+                  <span className="text-dj-muted font-medium truncate max-w-full">
                     {secondaryDateLabel}
                   </span>
                 </div>
                 {f.isHoliday && (
                   <div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-400/40 px-2 py-0.5 text-[0.6875rem] font-bold text-rose-200">
-                      <Award className="h-2.5 w-2.5" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-dj-bad/15 px-2 py-0.5 text-xs font-semibold text-dj-bad">
+                      <Award className="h-3.5 w-3.5" aria-hidden="true" />
                       {L('ସରକାରୀ ଛୁଟି', 'सरकारी अवकाश', 'Govt Holiday')}
                     </span>
                   </div>

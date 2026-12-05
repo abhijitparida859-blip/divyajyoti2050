@@ -27,34 +27,15 @@ interface DateBarProps {
   onGoToday: () => void;
   weekdayLabel: string;
   dateLabel: string;
-  paddhatiLabel: string;
-  paddhatiTitle: string;
-  /** Id of the selected tradition/edition (exposed as data-paddhati-id). */
-  paddhatiId?: string;
-  onOpenPaddhati: () => void;
 }
 
 /**
- * Date bar of the Aaj page: ‹ previous day · date (tap = calendar) · next day ›,
- * plus the Panchang tradition (paddhati) chip and a "Today" shortcut.
+ * One-line date bar of the Panchang page: ‹ previous day · date (tap = calendar) · next day ›,
+ * plus a "Today" shortcut while another date is shown. The Panchang tradition chip lives in the
+ * hero card, next to the month name it decides.
  */
 export const PanjikaDateBar = React.forwardRef<HTMLDivElement, DateBarProps>(
-  (
-    {
-      language,
-      selectedDate,
-      onChangeDate,
-      isViewingToday,
-      onGoToday,
-      weekdayLabel,
-      dateLabel,
-      paddhatiLabel,
-      paddhatiTitle,
-      paddhatiId,
-      onOpenPaddhati,
-    },
-    ref
-  ) => {
+  ({ language, selectedDate, onChangeDate, isViewingToday, onGoToday, weekdayLabel, dateLabel }, ref) => {
     const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
     const atMin = selectedDate <= PANJIKA_MIN_DATE;
     const atMax = selectedDate >= PANJIKA_MAX_DATE;
@@ -66,9 +47,9 @@ export const PanjikaDateBar = React.forwardRef<HTMLDivElement, DateBarProps>(
       <div
         ref={ref}
         data-testid="panjika-top-controls"
-        className="rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-2.5 sm:p-3 space-y-2"
+        className="rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-1.5 sm:p-2"
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             data-testid="panjika-prev-day-btn"
@@ -82,12 +63,13 @@ export const PanjikaDateBar = React.forwardRef<HTMLDivElement, DateBarProps>(
 
           {/* Tapping the date opens the device's calendar picker */}
           <div className="relative flex-1 min-w-0 rounded-2xl hover:bg-dj-surface-2 transition-colors">
-            <div className="flex items-center justify-center gap-2 min-h-[2.75rem] px-2 text-center pointer-events-none">
+            <div className="flex items-center justify-center gap-2 min-h-[2.75rem] px-1 text-center pointer-events-none">
               <CalendarDays className="w-5 h-5 shrink-0 text-dj-accent" aria-hidden="true" />
               <div className="min-w-0 leading-tight">
                 <div className="text-base font-semibold truncate">{weekdayLabel}</div>
                 <div className="text-sm text-dj-muted truncate">{dateLabel}</div>
               </div>
+              <ChevronDown className="w-4 h-4 shrink-0 text-dj-muted" aria-hidden="true" />
             </div>
             <input
               type="date"
@@ -111,6 +93,18 @@ export const PanjikaDateBar = React.forwardRef<HTMLDivElement, DateBarProps>(
             />
           </div>
 
+          {!isViewingToday && (
+            <button
+              type="button"
+              data-testid="panjika-today-btn"
+              onClick={onGoToday}
+              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-dj-accent text-dj-on-accent px-3 min-h-[2.75rem] text-sm font-semibold cursor-pointer active:scale-95"
+            >
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              {L('ଆଜି', 'आज', 'Today')}
+            </button>
+          )}
+
           <button
             type="button"
             data-testid="panjika-next-day-btn"
@@ -122,38 +116,35 @@ export const PanjikaDateBar = React.forwardRef<HTMLDivElement, DateBarProps>(
             <ChevronRight className="w-6 h-6" />
           </button>
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            data-testid="panjika-paddhati-btn"
-            data-paddhati-id={paddhatiId}
-            onClick={onOpenPaddhati}
-            aria-label={`${paddhatiTitle}: ${paddhatiLabel}`}
-            className="flex-1 min-w-0 inline-flex items-center gap-2 rounded-full border border-dj-line bg-dj-surface-2 px-3.5 min-h-[2.75rem] text-sm font-medium text-dj-text hover:border-dj-accent/60 cursor-pointer active:scale-[0.98]"
-          >
-            <BookOpen className="w-4 h-4 shrink-0 text-dj-accent" aria-hidden="true" />
-            <span className="truncate">{paddhatiLabel}</span>
-            <ChevronDown className="w-4 h-4 shrink-0 ml-auto text-dj-muted" aria-hidden="true" />
-          </button>
-
-          {!isViewingToday && (
-            <button
-              type="button"
-              data-testid="panjika-today-btn"
-              onClick={onGoToday}
-              className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-dj-accent text-dj-on-accent px-4 min-h-[2.75rem] text-sm font-semibold cursor-pointer active:scale-95"
-            >
-              <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              {L('ଆଜି', 'आज', 'Today')}
-            </button>
-          )}
-        </div>
       </div>
     );
   }
 );
 PanjikaDateBar.displayName = 'PanjikaDateBar';
+
+interface PaddhatiChipProps {
+  label: string;
+  title: string;
+  /** Id of the selected tradition/edition (exposed as data-paddhati-id). */
+  paddhatiId?: string;
+  onOpen: () => void;
+}
+
+/** Chip showing the Panchang tradition in use (Purnimanta, Amanta, Odia Panji …); opens the picker sheet. */
+export const PanjikaPaddhatiChip: React.FC<PaddhatiChipProps> = ({ label, title, paddhatiId, onOpen }) => (
+  <button
+    type="button"
+    data-testid="panjika-paddhati-btn"
+    data-paddhati-id={paddhatiId}
+    onClick={onOpen}
+    aria-label={`${title}: ${label}`}
+    className="max-w-full inline-flex items-center gap-2 rounded-full border border-dj-line bg-dj-surface-2 px-3.5 min-h-[2.75rem] text-sm font-medium text-dj-text hover:border-dj-accent/60 cursor-pointer active:scale-[0.98]"
+  >
+    <BookOpen className="w-4 h-4 shrink-0 text-dj-accent" aria-hidden="true" />
+    <span className="truncate">{label}</span>
+    <ChevronDown className="w-4 h-4 shrink-0 text-dj-muted" aria-hidden="true" />
+  </button>
+);
 
 export interface PaddhatiOption {
   id: string;

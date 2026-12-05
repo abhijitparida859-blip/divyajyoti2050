@@ -8,6 +8,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Compass,
   MapPin,
@@ -81,11 +84,24 @@ interface Props {
   locationBadgeLabel?: string;
   /** @deprecated City is now changed from the app header; kept for API compatibility. */
   onOpenLocation?: () => void;
-  onOpenSharePoster?: () => void;
+  /** Opens the share-poster studio; `shlokaMode` says which Gita verse the user was reading. */
+  onOpenSharePoster?: (shlokaMode: 'primary' | 'secondary') => void;
   syncedLivePanjika?: DayPanjika;
   syncedLiveNow?: Date;
   /** Card shown right under the hero (e.g. the live "Now" card). */
   nowSlot?: React.ReactNode;
+  /** Panchang tradition chip, shown under the month/era line it decides. */
+  paddhatiSlot?: React.ReactNode;
+  /** Detailed 5-limb tiles shown when the user taps "Full details" in the Panchang card. */
+  limbsDetailSlot?: React.ReactNode;
+  /** Opens the 3D Moon view (link inside the Sun & Moon card). */
+  onOpenMoon3D?: () => void;
+  /** Second Gita verse of the day (shown as verse 2 of 2 in the Gita card). */
+  secondaryShlokaVerse?: {
+    sanskrit: string;
+    meaning: string;
+    reference: string;
+  };
   /** Cards shown after the Sun/Moon card and before the Gita shloka. */
   children?: React.ReactNode;
 }
@@ -105,6 +121,14 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
 
   const lat = p.latitude ?? 19.8135;
   const lon = p.longitude ?? 85.8312;
+
+  // "Full details" of the 5 limbs (collapsed by default so the page stays short)
+  const [limbsDetailOpen, setLimbsDetailOpen] = useState(false);
+  // Which Gita verse of the day is shown (1 = primary, 2 = secondary)
+  const [shlokaIdx, setShlokaIdx] = useState<0 | 1>(0);
+  useEffect(() => {
+    setShlokaIdx(0);
+  }, [day?.panjika?.date]);
 
   // Live clock ticker (pauses when tab is hidden, when viewing non-today dates, or when synced from parent)
   const [liveNow, setLiveNow] = useState<Date>(() => new Date());
@@ -228,6 +252,8 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
   // Real astronomical daytime check anchored to actual city Sunrise & Sunset
   const isDayHour = istMinNow >= sunriseMinVal && istMinNow < sunsetMinVal;
 
+  const shownVerse = shlokaIdx === 1 && p.secondaryShlokaVerse ? p.secondaryShlokaVerse : p.shlokaVerse;
+
   const shareLabel = liveAstro.isViewingToday
     ? L('ଆଜିର ପଞ୍ଚାଙ୍ଗ ପଠାନ୍ତୁ', 'आज का पंचांग भेजें', "Share today's Panchang")
     : L('ଏହି ଦିନର ପଞ୍ଚାଙ୍ଗ ପଠାନ୍ତୁ', 'इस दिन का पंचांग भेजें', "Share this day's Panchang");
@@ -301,9 +327,9 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
           })}
         </svg>
 
-        <div className="relative z-10 grid grid-cols-1 md:grid-cols-[auto,1fr] gap-4 md:gap-8 items-center">
-          {/* 3D Vedic Kalachakra emblem */}
-          <div className="flex flex-col items-center justify-center">
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-[auto,1fr] gap-3 md:gap-8 items-center">
+          {/* 3D Vedic Kalachakra emblem — under the Tithi on phones, beside it on tablets */}
+          <div className="order-2 md:order-1 flex flex-col items-center justify-center">
             <SacredHeroEmblem3D
               isShukla={pakshaInfo?.isShukla ?? true}
               tithiNumber={pakshaInfo?.num ?? 1}
@@ -322,22 +348,28 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               >
                 <Moon className="w-3.5 h-3.5 text-dj-accent" aria-hidden="true" />
                 <span>{pakshaInfo.label}</span>
-                <span className="text-dj-muted">•</span>
+                <span className="text-dj-muted">·</span>
                 <span className="text-dj-muted">
                   {L(
-                    `କଳା ${formatNumber(pakshaInfo.stepInPaksha)}/${formatNumber(15)}`,
-                    `कला ${formatNumber(pakshaInfo.stepInPaksha)}/${formatNumber(15)}`,
-                    `Kala ${pakshaInfo.stepInPaksha}/15`
+                    `ଦିନ ${formatNumber(pakshaInfo.stepInPaksha)}/${formatNumber(15)}`,
+                    `दिन ${formatNumber(pakshaInfo.stepInPaksha)}/${formatNumber(15)}`,
+                    `Day ${pakshaInfo.stepInPaksha}/15`
                   )}
                 </span>
-                <span className="text-dj-muted">•</span>
-                <span className="tabular-nums">{formatNumber(pakshaInfo.illumPct)}%</span>
+                <span className="text-dj-muted">·</span>
+                <span className="tabular-nums">
+                  {L(
+                    `ଚନ୍ଦ୍ର ଆଲୋକ ${formatNumber(pakshaInfo.illumPct)}%`,
+                    `चंद्र प्रकाश ${formatNumber(pakshaInfo.illumPct)}%`,
+                    `Moon ${pakshaInfo.illumPct}% lit`
+                  )}
+                </span>
               </div>
             )}
           </div>
 
-          {/* Big Tithi + duration + month/era + festivals */}
-          <div className="flex flex-col items-center md:items-start text-center md:text-left gap-2 min-w-0">
+          {/* Big Tithi + duration + festivals + month/era + tradition chip */}
+          <div className="order-1 md:order-2 flex flex-col items-center md:items-start text-center md:text-left gap-2 min-w-0">
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-dj-accent/15 px-3 py-1 text-sm font-semibold text-dj-accent">
                 {!liveAstro.isViewingToday ? (
@@ -355,13 +387,13 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               </span>
 
               {liveAstro.isViewingToday && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-semibold text-dj-text">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-dj-good/15 px-3 py-1 text-sm font-semibold text-dj-text">
+                  <span className="h-2 w-2 rounded-full bg-dj-good animate-pulse" aria-hidden="true" />
                   <span className="tabular-nums">
                     {L(
-                      `ସକ୍ରିୟ (${formatTime(liveAstro.liveIstTimeStr)}) • ${formatNumber(activePanjika?.tithi.percentage ?? 0)}%`,
-                      `सक्रिय (${formatTime(liveAstro.liveIstTimeStr)}) • ${formatNumber(activePanjika?.tithi.percentage ?? 0)}%`,
-                      `Live (${formatTime(liveAstro.liveIstTimeStr)}) • ${activePanjika?.tithi.percentage ?? 0}%`
+                      `ବର୍ତ୍ତମାନ ${formatTime(liveAstro.liveIstTimeStr)} · ତିଥି ${formatNumber(activePanjika?.tithi.percentage ?? 0)}% ଅତିକ୍ରାନ୍ତ`,
+                      `अभी ${formatTime(liveAstro.liveIstTimeStr)} · तिथि ${formatNumber(activePanjika?.tithi.percentage ?? 0)}% बीती`,
+                      `Now ${formatTime(liveAstro.liveIstTimeStr)} · Tithi ${activePanjika?.tithi.percentage ?? 0}% done`
                     )}
                   </span>
                 </span>
@@ -412,26 +444,9 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               )}
             </div>
 
-            {monthEraLine && (
-              <div data-testid="hero-month-era" className="text-sm text-dj-muted leading-snug">
-                {monthEraLine}
-              </div>
-            )}
-
-            {/* Which place this Panchang is computed for (changed from the app header) */}
-            {p.locationBadgeLabel && (
-              <div
-                data-testid="hero-location-label"
-                className="inline-flex items-center gap-1 text-sm text-dj-muted leading-snug max-w-full"
-              >
-                <MapPin className="w-4 h-4 shrink-0 text-dj-accent" aria-hidden="true" />
-                <span className="truncate">{p.locationBadgeLabel}</span>
-              </div>
-            )}
-
-            {/* Festivals ribbon (when present) */}
+            {/* Festivals ribbon (when present) — right under the Tithi so it is seen first */}
             {p.festivals && p.festivals.length > 0 && (
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-1.5 pt-1">
+              <div data-testid="hero-festivals-ribbon" className="flex flex-wrap items-center justify-center md:justify-start gap-1.5">
                 {p.festivals.slice(0, 3).map((f) => (
                   <span
                     key={f}
@@ -441,6 +456,26 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                     <span>{f}</span>
                   </span>
                 ))}
+              </div>
+            )}
+
+            {monthEraLine && (
+              <div data-testid="hero-month-era" className="text-sm text-dj-muted leading-snug">
+                {monthEraLine}
+              </div>
+            )}
+
+            {/* Panchang tradition chip (Purnimanta / Amanta / Odia Panji …) — it decides the month name above */}
+            {p.paddhatiSlot && <div className="max-w-full">{p.paddhatiSlot}</div>}
+
+            {/* Which place this Panchang is computed for (changed from the app header) */}
+            {p.locationBadgeLabel && (
+              <div
+                data-testid="hero-location-label"
+                className="inline-flex items-center gap-1 text-sm text-dj-muted leading-snug max-w-full"
+              >
+                <MapPin className="w-4 h-4 shrink-0 text-dj-accent" aria-hidden="true" />
+                <span className="truncate">{p.locationBadgeLabel}</span>
               </div>
             )}
           </div>
@@ -521,7 +556,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                 <span>{L('କରଣ', 'करण', 'Karana')}</span>
               </span>
               {activePanjika?.karana?.nameKey === 'Vishti' && (
-                <span className="rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-rose-600 whitespace-nowrap">
+                <span className="rounded-full bg-dj-bad/15 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-dj-bad whitespace-nowrap">
                   ⚠️ {L('ଭଦ୍ରା', 'भद्रा', 'Bhadra')}
                 </span>
               )}
@@ -549,12 +584,54 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
             </div>
           </div>
         </div>
+
+        {/* Full 5-limb details (Tithi paksha & progress, Nakshatra lord, Yoga index, Karana type …) */}
+        {p.limbsDetailSlot && (
+          <>
+            <button
+              type="button"
+              data-testid="hero-limbs-detail-toggle"
+              aria-expanded={limbsDetailOpen}
+              onClick={() => setLimbsDetailOpen((v) => !v)}
+              className="mt-2.5 w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-dj-line px-3 min-h-[2.75rem] text-sm font-semibold text-dj-accent hover:bg-dj-surface-2 cursor-pointer active:scale-[0.99]"
+            >
+              <span>
+                {limbsDetailOpen
+                  ? L('ବିବରଣୀ ବନ୍ଦ କରନ୍ତୁ', 'विवरण बंद करें', 'Hide details')
+                  : L('ପୂରା ବିବରଣୀ', 'पूरा विवरण', 'Full details')}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${limbsDetailOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+            {limbsDetailOpen && (
+              <div data-testid="hero-limbs-detail" className="mt-2.5">
+                {p.limbsDetailSlot}
+              </div>
+            )}
+          </>
+        )}
       </section>
 
       {/* ═══ SUN & MOON ═══ */}
       {sunTimes && (
         <section data-testid="hero-sun-moon-card" className={cardCls}>
-          <h3 className="text-base font-semibold mb-2.5">{L('ସୂର୍ଯ୍ୟ ଓ ଚନ୍ଦ୍ର', 'सूर्य व चंद्र', 'Sun & Moon')}</h3>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1.5">
+            <h3 className="text-base font-semibold">{L('ସୂର୍ଯ୍ୟ ଓ ଚନ୍ଦ୍ର', 'सूर्य व चंद्र', 'Sun & Moon')}</h3>
+            {p.onOpenMoon3D && (
+              <button
+                type="button"
+                data-testid="hero-open-moon-3d"
+                onClick={p.onOpenMoon3D}
+                className="shrink-0 inline-flex items-center gap-1 rounded-full px-3 min-h-[2.75rem] text-sm font-semibold text-dj-accent hover:bg-dj-surface-2 cursor-pointer active:scale-95"
+              >
+                <Orbit className="w-4 h-4" aria-hidden="true" />
+                <span>{L('3D ଚନ୍ଦ୍ର ଦେଖନ୍ତୁ', '3D चंद्र देखें', 'See 3D Moon')}</span>
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             <div className={limbTile}>
               <div className={limbLabel}>
@@ -659,9 +736,9 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
 
       {p.children}
 
-      {/* ═══ DAILY BHAGAVAD GITA SHLOKA ═══ */}
+      {/* ═══ DAILY BHAGAVAD GITA — both verses of the day in one card (1 / 2) ═══ */}
       <blockquote data-testid="hero-gita-shloka" className={`${cardCls} border-l-4 border-l-dj-accent`}>
-        {p.shlokaVerse ? (
+        {shownVerse ? (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold text-dj-accent">
@@ -670,23 +747,50 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                   : L('ଦିବ୍ୟ ଗୀତା ଶ୍ଳୋକ', 'दिव्य गीता श्लोक', 'Sacred Gita Shloka')}
               </span>
               <span className="rounded-full bg-dj-surface-2 px-2.5 py-0.5 text-xs font-semibold text-dj-muted">
-                {p.shlokaVerse.reference}
+                {shownVerse.reference}
               </span>
             </div>
-            <p className="whitespace-pre-line font-serif text-base leading-relaxed">{p.shlokaVerse.sanskrit}</p>
-            <p className="text-sm italic leading-relaxed text-dj-muted">“{p.shlokaVerse.meaning}”</p>
+            <p className="whitespace-pre-line font-serif text-base leading-relaxed">{shownVerse.sanskrit}</p>
+            <p className="text-sm italic leading-relaxed text-dj-muted">“{shownVerse.meaning}”</p>
+            {p.shlokaVerse && p.secondaryShlokaVerse && (
+              <div className="flex items-center justify-end gap-1 pt-1" data-testid="hero-gita-switch">
+                <button
+                  type="button"
+                  data-testid="hero-gita-prev"
+                  onClick={() => setShlokaIdx(0)}
+                  disabled={shlokaIdx === 0}
+                  aria-label={L('ପ୍ରଥମ ଶ୍ଳୋକ', 'पहला श्लोक', 'First verse')}
+                  className="w-11 h-11 rounded-full flex items-center justify-center bg-dj-surface-2 text-dj-text disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer active:scale-95"
+                >
+                  <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                </button>
+                <span className="min-w-[3.5rem] text-center text-sm font-semibold tabular-nums text-dj-muted" aria-live="polite">
+                  {formatNumber(shlokaIdx + 1)} / {formatNumber(2)}
+                </span>
+                <button
+                  type="button"
+                  data-testid="hero-gita-next"
+                  onClick={() => setShlokaIdx(1)}
+                  disabled={shlokaIdx === 1}
+                  aria-label={L('ଦ୍ୱିତୀୟ ଶ୍ଳୋକ', 'दूसरा श्लोक', 'Second verse')}
+                  className="w-11 h-11 rounded-full flex items-center justify-center bg-dj-surface-2 text-dj-text disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer active:scale-95"
+                >
+                  <ChevronRight className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <p className="text-sm italic leading-relaxed">“{p.shloka}”</p>
         )}
       </blockquote>
 
-      {/* ═══ ONE share button (WhatsApp / status poster studio) ═══ */}
+      {/* ═══ ONE share button (WhatsApp / status poster studio) — carries the verse being read ═══ */}
       {p.onOpenSharePoster && (
         <button
           type="button"
           data-testid="hero-whatsapp-poster-btn"
-          onClick={p.onOpenSharePoster}
+          onClick={() => p.onOpenSharePoster?.(shlokaIdx === 1 && p.secondaryShlokaVerse ? 'secondary' : 'primary')}
           className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-5 min-h-[3.25rem] text-base font-semibold shadow-md cursor-pointer active:scale-[0.98] transition-colors"
         >
           <Share2 className="w-5 h-5" aria-hidden="true" />

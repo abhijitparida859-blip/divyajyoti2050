@@ -3,9 +3,10 @@
 //  • Interactive 12-Rashi selector persisted in localStorage
 //  • Uses live Sidereal Moon Rashi to compute real Vedic Chandrabala (1..12)
 //  • Bridges directly into Kundali (#jataka), 3D Palm Scan (#palm) & 108 Mala (#mala)
+//  • Themed with the dj-* tokens so it reads well in all 5 user colour themes
 // ============================================================================
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Compass, Hand, Sparkles, Star } from 'lucide-react';
+import { ArrowRight, Clock, Compass, Hand, MoonStar, Sparkles, Star } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import type { NavTab } from '../layout/NavigationBar';
 import {
@@ -68,39 +69,35 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
   const toneStyle =
     reading.tone === 'shubha'
       ? {
-          ring: 'border-emerald-400/55 bg-emerald-500/15 text-emerald-200',
-          bar: 'from-emerald-400 via-teal-300 to-amber-300',
-          badge: 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200',
+          ring: 'border-dj-good/45 bg-dj-good/10 text-dj-good',
+          bar: 'bg-dj-good',
+          badge: 'bg-dj-good/15 text-dj-good',
         }
       : reading.tone === 'madhyama'
         ? {
-            ring: 'border-amber-400/55 bg-amber-500/15 text-amber-200',
-            bar: 'from-amber-400 via-yellow-300 to-cyan-300',
-            badge: 'border-amber-400/45 bg-amber-500/20 text-amber-200',
+            ring: 'border-dj-accent/45 bg-dj-accent/10 text-dj-accent',
+            bar: 'bg-dj-accent',
+            badge: 'bg-dj-accent/15 text-dj-accent',
           }
         : {
-            ring: 'border-rose-400/55 bg-rose-500/15 text-rose-200',
-            bar: 'from-rose-400 via-amber-400 to-indigo-300',
-            badge: 'border-rose-400/45 bg-rose-500/20 text-rose-200',
+            ring: 'border-dj-bad/45 bg-dj-bad/10 text-dj-bad',
+            bar: 'bg-dj-bad',
+            badge: 'bg-dj-bad/15 text-dj-bad',
           };
 
   return (
     <section
       data-testid="panjika-daily-rashi-pulse"
-      className="relative overflow-hidden rounded-3xl border border-amber-400/35 p-3.5 sm:p-5 shadow-[0_20px_60px_-20px_rgba(245,158,11,0.28)]"
-      style={{
-        background:
-          'radial-gradient(ellipse 60% 55% at 88% 12%, rgba(168,85,247,0.16), transparent 65%), radial-gradient(ellipse 55% 55% at 10% 90%, rgba(251,191,36,0.13), transparent 65%), linear-gradient(145deg, #090f26 0%, #0d122d 55%, #070b1c 100%)',
-      }}
+      className="rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
     >
       {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-amber-400/20">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300/40 bg-amber-500/15">
-            <Star className="h-4 w-4 sm:h-4.5 sm:w-4.5 text-amber-300" />
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 pb-3 border-b border-dj-line">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-dj-accent/10">
+            <Star className="h-5 w-5 text-dj-accent" aria-hidden="true" />
           </div>
-          <div>
-            <h3 className="font-serif text-[0.9375rem] sm:text-lg font-black text-amber-100 leading-snug">
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold text-dj-text leading-snug">
               {isViewingToday
                 ? L(
                     'ଆଜି ମୋର ଦିନ କିପରି ରହିବ? (୧୨ ରାଶି ଦୈନିକ ଚନ୍ଦ୍ରବଳ)',
@@ -113,7 +110,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
                     `12-Rashi Chandrabala for ${formattedDateLabel || selectedDate || 'Selected Date'}`
                   )}
             </h3>
-            <p className="text-[0.6875rem] sm:text-[0.6875rem] text-slate-300">
+            <p className="mt-0.5 text-sm text-dj-muted leading-snug">
               {L(
                 'ନିଜ ଜନ୍ମ ରାଶି ବାଛନ୍ତୁ — ପ୍ରକୃତ ଗୋଚର ଚନ୍ଦ୍ରରୁ ଶୁଭ ଅଙ୍କ, ରଙ୍ଗ ଓ ପ୍ରତିକାର ଜାଣନ୍ତୁ',
                 'अपनी राशि चुनें — वास्तविक चंद्र गोचर से शुभ अंक, रंग और उपाय जानें',
@@ -123,8 +120,8 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
           </div>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 text-[0.6875rem] sm:text-[0.6875rem] font-bold text-cyan-200">
-          <span>🌙</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-dj-info/10 px-2.5 py-1 text-xs font-semibold text-dj-info">
+          <MoonStar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
             {isViewingToday
               ? L(
@@ -141,11 +138,11 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
         </span>
       </div>
 
-      {/* 12 Rashi Quick Selector Grid (4x3 compact on phones -> 6x2 on desktop) */}
+      {/* 12 Rashi Quick Selector Grid (3x4 on small phones -> 4x3 -> 6x2 on tablets) */}
       <div
         role="radiogroup"
         aria-label={L('ରାଶି ବାଛନ୍ତୁ', 'राशि चुनें', 'Select Rashi')}
-        className="mt-2.5 grid grid-cols-4 sm:grid-cols-6 gap-1.5 sm:gap-2"
+        className="mt-3 grid grid-cols-3 min-[400px]:grid-cols-4 sm:grid-cols-6 gap-1.5 sm:gap-2"
       >
         {TWELVE_RASHIS.map((r) => {
           const active = r.index === selectedRashiIdx;
@@ -158,13 +155,13 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
               aria-checked={active}
               data-testid={`rashi-btn-${r.key.toLowerCase()}`}
               onClick={() => handleSelectRashi(r.index)}
-              className={`flex min-h-[2.75rem] items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 sm:px-2 sm:py-2 text-[0.6875rem] sm:text-xs font-bold transition-all cursor-pointer active:scale-[0.97] ${
+              className={`flex min-h-[2.75rem] min-w-0 items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-sm font-semibold transition-colors cursor-pointer active:scale-[0.97] ${
                 active
-                  ? 'border-amber-300 bg-gradient-to-r from-amber-500/30 to-orange-500/20 text-amber-100 shadow-[0_0_16px_rgba(251,191,36,0.3)]'
-                  : 'border-white/10 bg-[#070d20]/85 text-slate-300 hover:border-amber-300/40 hover:text-amber-100'
+                  ? 'border-dj-accent bg-dj-accent text-dj-on-accent'
+                  : 'border-dj-line bg-dj-surface-2 text-dj-text hover:border-dj-accent/60'
               }`}
             >
-              <span className="text-xs sm:text-sm leading-none shrink-0">{r.symbol}</span>
+              <span className="leading-none shrink-0" aria-hidden="true">{r.symbol}</span>
               <span className="truncate">{shortName}</span>
             </button>
           );
@@ -172,17 +169,17 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
       </div>
 
       {/* Personalized Live Verdict Card */}
-      <div className="mt-3 rounded-2xl border border-white/12 bg-[#060b1c]/90 p-3 sm:p-4 space-y-3">
+      <div className="mt-3 rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-1">
+          <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-base sm:text-lg font-serif font-black text-white">
+              <span className="text-lg font-semibold text-dj-text">
                 {reading.rashi.symbol} {reading.rashi.name[language]}
               </span>
-              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[0.6875rem] font-black ${toneStyle.badge}`}>
+              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${toneStyle.badge}`}>
                 {reading.statusBadge[language]}
               </span>
-              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.6875rem] font-bold text-slate-300">
+              <span className="rounded-full border border-dj-line bg-dj-surface px-2.5 py-0.5 text-xs font-medium text-dj-muted">
                 {(() => {
                   const h = Math.max(1, Math.min(12, reading.transitHouse));
                   const orOrd = ['୧ମ', '୨ୟ', '୩ୟ', '୪ର୍ଥ', '୫ମ', '୬ଷ୍ଠ', '୭ମ', '୮ମ', '୯ମ', '୧୦ମ', '୧୧ଶ', '୧୨ଶ'][h - 1];
@@ -195,97 +192,101 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
                 })()}
               </span>
             </div>
-            <h4 className="text-sm sm:text-[0.9375rem] font-bold text-amber-200 leading-snug">
+            <h4 className="text-base font-semibold text-dj-text leading-snug">
               {reading.headline[language]}
             </h4>
-            <p className="text-xs text-slate-300 leading-relaxed">{reading.guidance[language]}</p>
+            <p className="text-sm text-dj-muted leading-relaxed">{reading.guidance[language]}</p>
           </div>
 
           {/* Live Chandrabala Luck Score Badge */}
-          <div className={`shrink-0 flex md:flex-col items-center justify-between md:justify-center gap-2 rounded-2xl border px-4 py-2.5 min-w-[118px] ${toneStyle.ring}`}>
-            <span className="text-[0.6875rem] font-black uppercase tracking-wider opacity-90">
+          <div className={`shrink-0 flex md:flex-col items-center justify-between md:justify-center gap-2 rounded-2xl border px-4 py-2.5 md:min-w-[7.5rem] ${toneStyle.ring}`}>
+            <span className="text-xs font-semibold">
               {isViewingToday
                 ? L('ଆଜିର ଶୁଭ ବଳ', 'आज का शुभ बल', 'Today Score')
                 : L('ଚନ୍ଦ୍ର ଶୁଭ ବଳ', 'चंद्र शुभ बल', 'Lunar Score')}
             </span>
-            <span className="font-mono text-2xl font-black leading-none">
+            <span className="text-2xl font-bold leading-none tabular-nums">
               {formatNumber(reading.score)}%
             </span>
-            <div className="w-20 h-1.5 rounded-full bg-black/40 overflow-hidden">
+            <div className="w-20 h-1.5 rounded-full bg-dj-line overflow-hidden" aria-hidden="true">
               <div
-                className={`h-full rounded-full bg-gradient-to-r ${toneStyle.bar}`}
+                className={`h-full rounded-full ${toneStyle.bar}`}
                 style={{ width: `${reading.score}%` }}
               />
             </div>
           </div>
         </div>
 
-        {/* 3 Micro-Insights: Lucky Color + Lucky Number + Best Window + Remedy */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[0.6875rem]">
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 flex items-center gap-2">
+        {/* Micro-insights: Lucky Color & Number + Best Window + Remedy */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5 flex items-center gap-2.5">
             <span
-              className="h-3.5 w-3.5 rounded-full border border-white/40 shrink-0"
+              className="h-4 w-4 rounded-full border border-dj-line shrink-0"
               style={{ backgroundColor: reading.rashi.colorHex }}
+              aria-hidden="true"
             />
             <div className="min-w-0">
-              <div className="text-[0.59375rem] uppercase font-bold text-slate-400">
+              <div className="text-xs font-semibold text-dj-muted">
                 {L('ଶୁଭ ରଙ୍ଗ ଓ ଅଙ୍କ', 'शुभ रंग व अंक', 'Lucky Color & Number')}
               </div>
-              <div className="font-bold text-slate-100 truncate">
+              <div className="text-sm font-semibold text-dj-text break-words">
                 {reading.rashi.luckyColor[language]} • {formatNumber(reading.luckyNumber)}
               </div>
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-            <div className="text-[0.59375rem] uppercase font-bold text-emerald-300/85">
+          <div className="rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5">
+            <div className="text-xs font-semibold text-dj-good">
               {bestWindowName ||
                 (isViewingToday
                   ? L('ଆଜିର ଶ୍ରେଷ୍ଠ ସମୟ', 'आज का श्रेष्ठ समय', 'Best Action Window')
                   : L('ଶ୍ରେଷ୍ଠ ଶୁଭ ସମୟ', 'श्रेष्ठ शुभ समय', 'Best Action Window'))}
             </div>
-            <div className="font-bold text-slate-100 truncate">✨ {abhijitWindowLabel}</div>
+            <div className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-semibold text-dj-text">
+              <Clock className="h-3.5 w-3.5 shrink-0 text-dj-good" aria-hidden="true" />
+              <span className="break-words">{abhijitWindowLabel}</span>
+            </div>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-            <div className="text-[0.59375rem] uppercase font-bold text-amber-300/85">
+          <div className="rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5">
+            <div className="text-xs font-semibold text-dj-accent">
               {isViewingToday
                 ? L('ଆଜିର ସହଜ ଉପାୟ', 'आज का सरल उपाय', "Today's Vedic Remedy")
                 : L('ସହଜ ବୈଦିକ ଉପାୟ', 'सरल वैदिक उपाय', 'Vedic Remedy')}
             </div>
-            <div className="font-semibold text-slate-200 line-clamp-2 leading-snug">
+            <div className="mt-0.5 text-sm text-dj-text leading-snug">
               {reading.remedy[language]}
             </div>
           </div>
         </div>
 
-        {/* Direct Curiosity & Conversion Bridges to Kundali, Palm Scan & 108 Mala */}
-        <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center gap-2">
+        {/* Direct bridges to Kundali, Palm Scan & 108 Mala */}
+        <div className="pt-3 border-t border-dj-line grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button
             type="button"
             data-testid="rashi-cta-jataka"
             onClick={() => onNavigate('jataka')}
-            className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-3.5 py-2 text-xs font-black text-slate-950 shadow-md hover:brightness-105 transition-all cursor-pointer active:scale-[0.98]"
+            className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl bg-dj-accent px-3.5 py-2 text-sm font-semibold text-dj-on-accent hover:brightness-105 transition-all cursor-pointer active:scale-[0.98]"
           >
-            <Compass className="h-3.5 w-3.5" />
-            <span>
+            <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 text-left leading-snug">
               {L(
                 'ମୋର ସମ୍ପୂର୍ଣ୍ଣ ଜନ୍ମ କୁଣ୍ଡଳୀ ଓ ଦଶା ଦେଖନ୍ତୁ',
                 'अपनी पूरी जन्म कुंडली व महादशा देखें',
                 'Open Full Birth Chart & Dasha'
               )}
             </span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             data-testid="rashi-cta-palm"
             onClick={() => onNavigate('palm')}
-            className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl border border-pink-400/50 bg-pink-500/15 hover:bg-pink-500/25 px-3 py-2 text-xs font-bold text-pink-200 transition-all cursor-pointer active:scale-[0.98]"
+            className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface hover:border-dj-accent/60 px-3 py-2 text-sm font-semibold text-dj-text transition-colors cursor-pointer active:scale-[0.98]"
           >
-            <Hand className="h-3.5 w-3.5" />
-            <span>
+            <Hand className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
+            <span className="min-w-0 text-left leading-snug">
               {L('୩ଡି ହସ୍ତରେଖା ସ୍କାନ୍', '३डी हस्तरेखा स्कैन', '10s Palm & 3D Scan')}
             </span>
           </button>
@@ -294,10 +295,10 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
             type="button"
             data-testid="rashi-cta-mala"
             onClick={() => onNavigate('mala')}
-            className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/12 hover:bg-amber-500/22 px-3 py-2 text-xs font-bold text-amber-200 transition-all cursor-pointer active:scale-[0.98]"
+            className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface hover:border-dj-accent/60 px-3 py-2 text-sm font-semibold text-dj-text transition-colors cursor-pointer active:scale-[0.98]"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>
+            <Sparkles className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
+            <span className="min-w-0 text-left leading-snug break-words">
               {L(
                 `୧୦୮ ଜପ: ${reading.rashi.mantra.or}`,
                 `१०८ जप: ${reading.rashi.mantra.hi}`,

@@ -29,7 +29,7 @@ interface PrimaryItem {
 }
 
 const PRIMARY_ITEMS: PrimaryItem[] = [
-  { id: 'panjika', label: { or: 'ଆଜି', hi: 'आज', en: 'Today' }, Icon: Sun },
+  { id: 'panjika', label: { or: 'ପାଞ୍ଜି', hi: 'पंचांग', en: 'Panchang' }, Icon: Sun },
   { id: 'calendar', label: { or: 'କ୍ୟାଲେଣ୍ଡର', hi: 'कैलेंडर', en: 'Calendar' }, Icon: CalendarDays },
   { id: 'jataka', label: { or: 'କୁଣ୍ଡଳୀ', hi: 'कुंडली', en: 'Kundali' }, Icon: Compass },
   { id: 'milan', label: { or: 'ମିଳନ', hi: 'मिलान', en: 'Milan' }, Icon: HeartHandshake },

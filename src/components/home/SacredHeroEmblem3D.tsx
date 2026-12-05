@@ -437,7 +437,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     >
       {/* Interactive 3D Sanctuary Stage */}
       <div
-        className="relative w-[252px] h-[252px] sm:w-[292px] sm:h-[292px] flex items-center justify-center cursor-grab active:cursor-grabbing"
+        className="relative w-[220px] h-[220px] sm:w-[292px] sm:h-[292px] flex items-center justify-center cursor-grab active:cursor-grabbing"
         style={{
           perspective: '1000px',
         }}
@@ -524,7 +524,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
           ref={medallionRef}
           data-testid="state-shrine-medallion"
           data-state-slug={shrineMeta.slug}
-          className="relative w-[206px] h-[206px] sm:w-[238px] sm:h-[238px] rounded-full overflow-hidden border border-amber-300/35 shadow-[0_0_48px_rgba(245,158,11,0.22),inset_0_0_26px_rgba(4,9,25,0.92)]"
+          className="relative w-[180px] h-[180px] sm:w-[238px] sm:h-[238px] rounded-full overflow-hidden border border-amber-300/35 shadow-[0_0_48px_rgba(245,158,11,0.22),inset_0_0_26px_rgba(4,9,25,0.92)]"
           style={{
             backgroundColor: '#050A1B',
             transform: 'rotateX(0deg) rotateY(0deg)',
@@ -567,7 +567,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
 
       {/* Serene Minimal Kalachakra + Regional Sacred Shrine Pill */}
       <div className="mt-2 flex flex-col items-center gap-1 max-w-[290px] text-center">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-[#081026]/95 px-3 py-1 text-[0.6875rem] font-bold tracking-wide text-amber-200 shadow-md">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-dj-line bg-dj-surface-2 px-3 py-1 text-[0.6875rem] font-bold tracking-wide text-dj-text">
           <span
             className={`h-1.5 w-1.5 rounded-full ${
               isViewingToday ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-300/80'

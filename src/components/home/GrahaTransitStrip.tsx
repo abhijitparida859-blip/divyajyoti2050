@@ -1433,29 +1433,16 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
   return (
     <section
       data-testid="graha-observatory-section"
-      className="relative overflow-hidden rounded-3xl border border-amber-300/20 p-4 sm:p-6 shadow-[0_24px_65px_-20px_rgba(3,7,22,0.92)]"
-      style={{
-        background:
-          'radial-gradient(ellipse 60% 55% at 22% 45%, rgba(30, 58, 138, 0.24), transparent 65%), radial-gradient(ellipse 45% 45% at 88% 15%, rgba(217, 119, 6, 0.14), transparent 60%), linear-gradient(155deg, #060b1c 0%, #09122b 52%, #050918 100%)',
-      }}
+      className="relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
     >
-      {/* Subtle 24K Champagne-Gold Top Hairline Accent */}
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px]"
-        style={{
-          background:
-            'linear-gradient(90deg, transparent 5%, rgba(251, 191, 36, 0.55) 35%, rgba(254, 240, 138, 0.85) 50%, rgba(251, 191, 36, 0.55) 65%, transparent 95%)',
-        }}
-      />
-
       {/* Section Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4 border-b border-white/[0.08] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-300/35 bg-amber-400/10 shadow-[0_0_18px_rgba(251,191,36,0.2)]">
-            <Orbit className="h-4 w-4 text-amber-300 animate-spin-slower" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-dj-accent/10">
+            <Orbit className="h-5 w-5 text-dj-accent animate-spin-slower" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-[0.9375rem] font-black tracking-wide text-amber-100 leading-tight">
+            <h2 className="text-base font-semibold text-dj-text leading-snug">
               {isViewingToday
                 ? L(
                     'ନବଗ୍ରହ ରାଶିଚକ୍ର ଓ ପ୍ରତ୍ୟକ୍ଷ ଗ୍ରହ-ସ୍ଫୁଟ',
@@ -1468,7 +1455,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                     '3D Navagraha Rashi Chakra & Sunrise Sidereal Sputa'
                   )}
             </h2>
-            <p className="text-[0.6875rem] text-slate-400 mt-0.5">
+            <p className="text-sm text-dj-muted mt-0.5 leading-snug">
               {isViewingToday
                 ? L(
                     `${formatNumber(12)} ରାଶି ଚକ୍ରରେ ${formatNumber(9)} ଗ୍ରହଙ୍କ ପ୍ରତ୍ୟକ୍ଷ ଭ୍ରମଣ ସ୍ଥିତି`,
@@ -1485,11 +1472,11 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/25 bg-slate-950/75 px-3 py-1 text-[0.6875rem] font-bold text-cyan-200 shadow-inner">
-            <Compass className="h-3.5 w-3.5 text-amber-300" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-dj-line bg-dj-surface-2 px-3 py-1 text-xs font-semibold text-dj-text">
+            <Compass className="h-3.5 w-3.5 text-dj-accent" aria-hidden="true" />
             <span>
               {L('ଲାହିଡ଼ୀ ଅୟନାଂଶ:', 'लाहिड़ी अयनांश:', 'Lahiri Ayanamsa:')}{' '}
-              <span className="font-mono text-amber-200">
+              <span className="text-dj-accent tabular-nums">
                 {formatNumber(positions.ayanamsa.toFixed(4))}°
               </span>
             </span>
@@ -1500,10 +1487,10 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
               type="button"
               data-testid="graha-bridge-cosmos"
               onClick={() => onNavigate('cosmos')}
-              className="inline-flex min-h-[2.75rem] items-center gap-1 rounded-full border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/28 px-3.5 py-1.5 text-[0.6875rem] font-black text-sky-200 transition-colors cursor-pointer"
+              className="inline-flex min-h-[2.75rem] items-center gap-1 rounded-full border border-dj-info/40 bg-dj-info/10 hover:bg-dj-info/20 px-3.5 py-1.5 text-sm font-semibold text-dj-info transition-colors cursor-pointer"
             >
-              <span>🪐 {L('୩ଡି ବ୍ରହ୍ମାଣ୍ଡ ଖୋଲନ୍ତୁ', '३डी ब्रह्मांड दर्शन', '3D Cosmos Sky')}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <span>{L('3D ବ୍ରହ୍ମାଣ୍ଡ ଦେଖନ୍ତୁ', '3D ब्रह्मांड देखें', 'Open 3D Cosmos')}</span>
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -1525,7 +1512,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
               {isViewingToday && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />}
               <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
               <span className="truncate">
-                {L('୩ଡି ନବଗ୍ରହ ବେଧଶାଳା', '३डी नवग्रह वेधशाला', '3D Navagraha Observatory')}
+                {L('3D ନବଗ୍ରହ ବେଧଶାଳା', '3D नवग्रह वेधशाला', '3D Navagraha Observatory')}
               </span>
             </div>
 
@@ -1541,7 +1528,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                 <span>
                   {viewMode === '3d'
                     ? L('ଶୀର୍ଷ ଚକ୍ର', 'शीर्ष चक्र', 'Top View')
-                    : L('୩ଡି ଦୃଶ୍ୟ', '३डी दृश्य', '3D Orbit')}
+                    : L('3D ଦୃଶ୍ୟ', '3D दृश्य', '3D Orbit')}
                 </span>
               </button>
 
@@ -1606,7 +1593,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                   {formatNumber(String(activeEntry.arcMin).padStart(2, '0'))}′
                   {formatNumber(String(activeEntry.arcSec).padStart(2, '0'))}″
                 </div>
-                <div className="font-mono text-[0.59375rem] text-amber-300/80">
+                <div className="font-mono text-[0.6875rem] text-amber-300/80">
                   {L('ସ୍ଫୁଟ', 'स्पष्ट', 'Lon')}: {formatNumber(activeEntry.norm.toFixed(2))}°
                 </div>
               </div>
@@ -1614,8 +1601,11 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
           </div>
         </div>
 
-        {/* RIGHT: 9 Architectural Obsidian & 24K Gold Planetary Telemetry Cards */}
-        <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-2.5 content-center">
+        {/* RIGHT: compact list of the 9 grahas (tap one to spotlight it in the 3D view) */}
+        <div
+          data-testid="graha-planet-list"
+          className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-1.5 content-center"
+        >
           {telemetry.map((item) => {
             const { graha } = item;
             const isSelected = activeKey === graha.key;
@@ -1624,86 +1614,40 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
               <button
                 key={graha.key}
                 type="button"
+                aria-pressed={isSelected}
+                data-testid={`graha-row-${graha.key}`}
                 onClick={() => setSelectedKey(graha.key)}
                 onMouseEnter={() => setHoveredKey(graha.key)}
                 onMouseLeave={() => setHoveredKey(null)}
-                className={`group relative text-left overflow-hidden rounded-2xl border p-3 transition-all duration-300 cursor-pointer ${
-                  isSelected
-                    ? 'border-amber-300/65 bg-[#0c1736]/95 -translate-y-0.5 shadow-[0_14px_34px_-12px_rgba(251,191,36,0.42)]'
-                    : 'border-white/[0.09] bg-[#071026]/88 hover:border-amber-300/45 hover:bg-[#0a1430]/95 hover:-translate-y-0.5'
+                className={`flex items-center gap-2.5 rounded-2xl border px-3 py-2 min-h-[3.25rem] text-left transition-colors cursor-pointer ${
+                  isSelected ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2 hover:border-dj-accent/50'
                 }`}
               >
-                {/* Delicate Planetary Accent Top Edge Glow */}
-                <div
-                  className="pointer-events-none absolute inset-x-3 top-0 h-[1.5px] opacity-70 transition-opacity duration-300 group-hover:opacity-100"
-                  style={{
-                    background: `linear-gradient(90deg, transparent, ${graha.accentHex}, transparent)`,
-                  }}
-                />
-
-                {/* Soft Corner Aura when Selected */}
-                {isSelected && (
-                  <div
-                    className="pointer-events-none absolute -top-8 -right-8 h-20 w-20 rounded-full blur-2xl opacity-25"
-                    style={{ background: graha.accentHex }}
-                  />
-                )}
-
-                {/* Row 1: Photorealistic 3D Orb + Graha Name + Motion Status */}
-                <div className="relative flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <GrahaOrbPreview graha={graha} size={36} active={isSelected} />
-                    <div className="min-w-0">
-                      <div className="truncate text-[0.78125rem] font-black text-slate-50 leading-tight">
-                        {tGraha(graha.key)}
-                      </div>
-                      <div className="mt-0.5">
-                        {item.isRetro ? (
-                          <span className="inline-flex items-center gap-0.5 rounded-full border border-rose-400/45 bg-rose-500/20 px-1.5 py-[1px] text-[0.6875rem] font-black text-rose-200 leading-none">
-                            ℞ {L('ବକ୍ରୀ', 'वक्री', 'Retro')}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-1.5 py-[1px] text-[0.6875rem] font-bold text-emerald-300 leading-none">
-                            <span className="h-1 w-1 rounded-full bg-emerald-400" />
-                            {L('ମାର୍ଗୀ', 'मार्गी', 'Direct')}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                <GrahaOrbPreview graha={graha} size={30} active={isSelected} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    <span className="text-sm font-semibold text-dj-text leading-snug">{tGraha(graha.key)}</span>
+                    {item.isRetro && (
+                      <span className="rounded-full bg-dj-bad/15 px-1.5 text-xs font-semibold text-dj-bad">
+                        ℞ {L('ବକ୍ରୀ', 'वक्री', 'Retro')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-dj-muted leading-snug">
+                    {tRashi(item.rashiKey)} · {tNakshatra(item.nakKey)} ({L('ପାଦ', 'पाद', 'P')}-{formatNumber(item.nakPada)})
                   </div>
                 </div>
-
-                {/* Row 2: Rashi & Exact Degree-Minute */}
-                <div className="relative mt-2.5 flex items-baseline justify-between gap-1">
-                  <span className="truncate text-xs font-bold text-amber-200">
-                    {tRashi(item.rashiKey)}
-                  </span>
-                  <span className="font-mono text-[0.71875rem] font-black text-cyan-200 shrink-0 tabular-nums">
-                    {formatNumber(item.degWhole)}°
-                    {formatNumber(String(item.arcMin).padStart(2, '0'))}′
-                  </span>
-                </div>
-
-                {/* Row 3: Real 30° Rashi Transit Progress Micro-Bar */}
-                <div className="relative mt-1.5 h-1 w-full rounded-full bg-white/[0.08] overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{
-                      width: `${item.transitPct.toFixed(1)}%`,
-                      background: graha.barGradient,
-                    }}
-                  />
-                </div>
-
-                {/* Row 4: Nakshatra & Pada */}
-                <div className="relative mt-2 flex items-center justify-between gap-1 border-t border-white/[0.07] pt-1.5 text-[0.6875rem] text-slate-300/95">
-                  <span className="truncate">
-                    <span className="text-amber-300/90 mr-1">✦</span>
-                    {tNakshatra(item.nakKey)}
-                  </span>
-                  <span className="shrink-0 font-semibold text-slate-400">
-                    {L('ପାଦ', 'पाद', 'P')}-{formatNumber(item.nakPada)}
-                  </span>
+                <div className="shrink-0 text-right">
+                  <div className="text-sm font-semibold text-dj-text tabular-nums">
+                    {formatNumber(item.degWhole)}°{formatNumber(String(item.arcMin).padStart(2, '0'))}′
+                  </div>
+                  {/* Progress through the current 30° Rashi */}
+                  <div className="mt-1 ml-auto h-1 w-12 rounded-full bg-dj-line overflow-hidden" aria-hidden="true">
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${item.transitPct.toFixed(1)}%`, background: graha.barGradient }}
+                    />
+                  </div>
                 </div>
               </button>
             );

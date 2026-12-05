@@ -24,14 +24,17 @@ export const SmartBannerAd: React.FC<Props> = ({ activeTab }) => {
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
   return (
-    <div className="print:hidden mt-4 mb-2 rounded-2xl border border-amber-500/25 bg-gradient-to-r from-[#0d152a]/90 via-[#111936]/90 to-[#0d152a]/90 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 shrink-0">
+    <div
+      data-testid="smart-banner-ad"
+      className="print:hidden mt-4 mb-2 rounded-2xl border border-dj-line bg-dj-surface text-dj-text px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+    >
+      <div className="flex items-center gap-2 min-w-0 flex-1">
+        <span className="text-[0.6875rem] font-semibold px-1.5 py-0.5 rounded border border-dj-line bg-dj-surface-2 text-dj-muted shrink-0">
           {L('ପ୍ରାୟୋଜିତ', 'विज्ञापन', 'AD')}
         </span>
-        <span className="text-[11px] sm:text-xs text-slate-200 truncate flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          <span className="truncate">
+        <span className="text-xs sm:text-sm text-dj-text min-w-0 flex items-center gap-1.5">
+          <Sparkles className="w-3.5 h-3.5 text-dj-accent shrink-0" aria-hidden="true" />
+          <span className="line-clamp-2">
             {L(
               'ଦିବ୍ୟଜ୍ୟୋତି PRO — ୧୦୦% ବିଜ୍ଞାପନ-ମୁକ୍ତ + ୨୭ ଆଡଭାନ୍ସ ବିଭାଗ + ସମ୍ପୂର୍ଣ୍ଣ A4 ଗ୍ରନ୍ଥ PDF (₹୪୧/ମାସ)',
               'दिव्यज्योति PRO — १००% विज्ञापन-मुक्त + २७ एडवांस विभाग + संपूर्ण A4 ग्रंथ PDF (₹४१/माह)',
@@ -43,9 +46,9 @@ export const SmartBannerAd: React.FC<Props> = ({ activeTab }) => {
       <button
         type="button"
         onClick={() => entitlementService.openModal({ tab: 'plans', focusSku: 'pro_annual' })}
-        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-cosmic-gold to-amber-400 text-cosmic-950 font-black text-[11px] shrink-0 cursor-pointer hover:brightness-105 transition-all"
+        className="inline-flex min-h-[2.75rem] items-center gap-1.5 px-3.5 rounded-xl bg-dj-accent text-dj-on-accent font-semibold text-sm shrink-0 cursor-pointer hover:brightness-105 transition-all"
       >
-        <Crown className="w-3 h-3" />
+        <Crown className="w-4 h-4" aria-hidden="true" />
         <span>{L('ବିଜ୍ଞାପନ ହଟାନ୍ତୁ', 'विज्ञापन हटाएँ', 'Remove Ads')}</span>
       </button>
     </div>

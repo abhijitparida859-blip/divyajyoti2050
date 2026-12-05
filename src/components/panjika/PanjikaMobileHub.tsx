@@ -34,18 +34,18 @@ export const PANJIKA_MOBILE_SECTIONS: readonly PanjikaMobileSectionSpec[] = [
   {
     id: 'observatory',
     icon: Orbit,
-    shortLabel: { or: 'ଚନ୍ଦ୍ର-ଗ୍ରହ 3D', hi: 'चंद्र-ग्रह 3D', en: 'Moon & Planets 3D' },
+    shortLabel: { or: '3D ଆକାଶ', hi: '3D आकाश', en: '3D Sky' },
     fullTitle: {
-      or: 'ପଞ୍ଚାଙ୍ଗ ୫ ଅଙ୍ଗ, 3D ଚନ୍ଦ୍ର ଓ ଗ୍ରହ',
-      hi: 'पंचांग ५ अंग, 3D चंद्र व ग्रह',
-      en: '5 Limbs, 3D Moon & Planets',
+      or: '3D ଚନ୍ଦ୍ର ଓ ନବଗ୍ରହ',
+      hi: '3D चंद्र व नवग्रह',
+      en: '3D Moon & Navagraha',
     },
   },
   {
     id: 'festivals',
     icon: Flame,
-    shortLabel: { or: 'ପର୍ବ', hi: 'पर्व', en: 'Festivals' },
-    fullTitle: { or: 'ଆଗାମୀ ପର୍ବ ଓ ଗୀତା', hi: 'आगामी पर्व व गीता', en: 'Upcoming Festivals & Gita' },
+    shortLabel: { or: 'ପର୍ବ-ବ୍ରତ', hi: 'पर्व-व्रत', en: 'Festivals' },
+    fullTitle: { or: 'ଆଗାମୀ ପର୍ବ ଓ ବ୍ରତ', hi: 'आगामी पर्व व व्रत', en: 'Upcoming Festivals & Vrats' },
   },
 ];
 
