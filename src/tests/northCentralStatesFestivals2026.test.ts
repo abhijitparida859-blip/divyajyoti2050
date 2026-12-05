@@ -256,7 +256,8 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Chhattisgarh', 'pola', '2026-09-11', { govt: true });
     expectSingleDate('Chhattisgarh', 'hartalika_teej', '2026-09-14', { govt: true, enContains: 'Teeja' });
     expectSingleDate('Chhattisgarh', 'karma_puja', '2026-09-22');
-    expectSingleDate('Chhattisgarh', 'vijaya_dashami', '2026-10-21', { govt: true, enContains: 'Bastar Dussehra' });
+    // Dussehra 2026 outside the Udaya-Dashami regions = 20 Oct (Aparahna-vyapini Dashami, Drik Panchang)
+    expectSingleDate('Chhattisgarh', 'vijaya_dashami', '2026-10-20', { govt: true, enContains: 'Bastar Dussehra' });
     expectSingleDate('Chhattisgarh', 'chhattisgarh_rajyotsava', '2026-11-01', { govt: true });
     expectSingleDate('Chhattisgarh', 'guru_ghasidas_jayanti', '2026-12-18', { govt: true });
 
@@ -309,7 +310,9 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     // Shimla Vriddhi Jyestha Purnima (2026-06-29 & 06-30) resolves to Udaya Purnima on 2026-06-30
     expectSingleDate('Himachal Pradesh', 'kabir_jayanti', '2026-06-30', { govt: true });
     expectSingleDate('Himachal Pradesh', 'sair_festival', '2026-09-18');
-    expectSingleDate('Himachal Pradesh', 'vijaya_dashami', '2026-10-21', { govt: true, enContains: 'Kullu Dussehra' });
+    // Vijayadashami 2026 = 20 Oct (Aparahna Dashami); the Kullu Dussehra fair opens on the Udaya Dashami, 21 Oct
+    expectSingleDate('Himachal Pradesh', 'vijaya_dashami', '2026-10-20', { govt: true, enContains: 'Vijaya Dashami' });
+    expectSingleDate('Himachal Pradesh', 'kullu_dussehra', '2026-10-21', { enContains: 'Kullu Dussehra' });
 
     // 13. Jammu and Kashmir
     expectSingleDate('Jammu and Kashmir', 'shiva_ratri', '2026-02-15', { govt: true, enContains: 'Herath' });

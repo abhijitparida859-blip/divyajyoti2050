@@ -91,7 +91,9 @@ describe('Tithi-bound festivals are observed on a single day (udaya-vyapini)', (
 
   it('emits the whole 2026 Durga Puja cycle once, on the canonical dates', () => {
     const festivals2026 = scanYear(2026);
-    expect(festivals2026['maha_sasthi']).toEqual(['2026-10-17']);
+    // Shashthi 16 Oct 03:25 -> 17 Oct 05:54 IST touches both sunrises; Durga Puja keeps the first day
+    // (Bengal/Odisha Maha Shashthi 2026 = 16 Oct; 2024-10-09 and 2025-09-28 also match this rule).
+    expect(festivals2026['maha_sasthi']).toEqual(['2026-10-16']);
     expect(festivals2026['maha_saptami']).toEqual(['2026-10-18']);
     expect(festivals2026['durga_ashtami']).toEqual(['2026-10-19']);
     expect(festivals2026['maha_navami']).toEqual(['2026-10-20']);

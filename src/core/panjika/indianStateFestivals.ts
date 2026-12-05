@@ -38,6 +38,14 @@ export interface StateFestivalContext {
   isRamaNavamiToday: boolean;
   isJanmashtamiToday: boolean;
   isGaneshChaturthiToday: boolean;
+  /** Aparahna-vyapini Aswina Shukla Dashami (Dussehra). Bengal-style Bijoya states keep the Udaya rule. */
+  isVijayaDashamiAparahnaToday?: boolean;
+  /** Mysuru panchanga: Aparahna Dashami, later day when both days touch the Aparahna. */
+  isVijayaDashamiMysuruToday?: boolean;
+  /** Aparahna-vyapini Aswina Shukla Navami (Maha Navami / Ayudha Puja outside the Durga Puja states). */
+  isMahaNavamiAparahnaToday?: boolean;
+  /** Udaya Aswina Shukla Shashthi (Durga Puja start); a Vriddhi Shashthi is kept on the first day. */
+  isMahaShashthiUdayaToday?: boolean;
   isDeepavaliToday: boolean;
   isDhanterasToday: boolean;
   isJitiyaToday?: boolean;
@@ -1233,7 +1241,9 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         isGovernmentHoliday: inStates(stateEn, ['Uttar Pradesh', 'Rajasthan', 'Bihar', 'Haryana', 'Himachal Pradesh']),
       });
     }
-    if (inStates(stateEn, ['West Bengal', 'Tripura', 'Assam', 'Bihar', 'Jharkhand']) && isShukla && isTithiToday(6)) {
+    const isMahaShashthiDay =
+      ctx.isMahaShashthiUdayaToday === undefined ? isShukla && isTithiToday(6) : ctx.isMahaShashthiUdayaToday;
+    if (inStates(stateEn, ['West Bengal', 'Tripura', 'Assam', 'Bihar', 'Jharkhand']) && isMahaShashthiDay) {
       festivals.push({
         id: 'maha_sasthi',
         nameOr: 'ମହାଷଷ୍ଠୀ ଦୁର୍ଗାପୂଜା (ବୋଧନ)',
@@ -1284,7 +1294,15 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         isGovernmentHoliday: true,
       });
     }
-    if (isShukla && isTithiToday(9)) {
+    // Maha Navami: the Aparahna-vyapini Navami for most of India — Drik (Delhi) 2024-10-11, 2025-10-01,
+    // 2026-10-19; Tamil Nadu Ayudha Pooja 2026-10-19. Durga Puja states (Bengal-style, Bihar, Jharkhand)
+    // and Kerala / Karnataka (Mysuru) keep the Udaya Navami (2026-10-20).
+    const isUdayaNavamiState = inStates(stateEn, ['West Bengal', 'Tripura', 'Assam', 'Bihar', 'Jharkhand', 'Kerala', 'Karnataka']);
+    const isMahaNavamiDay =
+      !isUdayaNavamiState && ctx.isMahaNavamiAparahnaToday !== undefined
+        ? ctx.isMahaNavamiAparahnaToday
+        : isShukla && isTithiToday(9);
+    if (isMahaNavamiDay) {
       const isSouthNavami = inStates(stateEn, ['Tamil Nadu', 'Kerala', 'Karnataka', 'Andhra Pradesh', 'Telangana', 'Puducherry']);
       festivals.push({
         id: 'maha_navami',
@@ -1298,8 +1316,36 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         isGovernmentHoliday: true,
       });
     }
-    if (isShukla && isTithiToday(10)) {
-      const isHP = stateEn === 'Himachal Pradesh';
+    // Vijaya Dashami day by regional practice (checked against 2024-2027 government lists / panchangs):
+    //  • Udaya (morning) Dashami: Bengal-style Bijoya (WB, Tripura, Assam) and Kerala Vidyarambham
+    //    — e.g. 21 Oct 2026.
+    //  • Mysuru panchanga (Karnataka) — Aparahna Dashami, later day if both days qualify.
+    //  • Rest of India — Aparahna-vyapini Dashami (Dharmasindhu), e.g. 20 Oct 2026.
+    //  • Himachal: Vijayadashami on the Aparahna Dashami, but the Kullu Dussehra fair begins on the Udaya
+    //    Dashami (2024-10-13, 2025-10-02, 2026-10-21) — one combined entry when both fall on the same day.
+    const isUdayaDashamiState = inStates(stateEn, ['West Bengal', 'Tripura', 'Assam', 'Kerala']);
+    const isUdayaDashamiToday = isShukla && isTithiToday(10);
+    const isVijayaDashamiDay = isUdayaDashamiState || ctx.isVijayaDashamiAparahnaToday === undefined
+      ? isUdayaDashamiToday
+      : stateEn === 'Karnataka'
+        ? Boolean(ctx.isVijayaDashamiMysuruToday)
+        : ctx.isVijayaDashamiAparahnaToday;
+    const isKulluDussehraStart = stateEn === 'Himachal Pradesh' && isUdayaDashamiToday;
+    if (isKulluDussehraStart && !isVijayaDashamiDay) {
+      festivals.push({
+        id: 'kullu_dussehra',
+        nameOr: 'କୁଲ୍ଲୁ ଦସହରା ଆରମ୍ଭ (ରଘୁନାଥଜୀ ରଥଯାତ୍ରା)',
+        nameHi: 'कुल्लू दशहरा प्रारंभ (रघुनाथ जी रथयात्रा)',
+        nameEn: 'Kullu Dussehra begins (Raghunath Ji Rath Yatra)',
+        type: 'jatra',
+        descriptionOr: 'ଢାଲପୁର ମଇଦାନରେ ସପ୍ତାହବ୍ୟାପୀ ଅନ୍ତର୍ଜାତୀୟ କୁଲ୍ଲୁ ଦସହରା ଆରମ୍ଭ ଓ ଭଗବାନ ରଘୁନାଥଙ୍କ ରଥଯାତ୍ରା।',
+        descriptionHi: 'ढालपुर मैदान में सप्ताह भर चलने वाला अंतर्राष्ट्रीय कुल्लू दशहरा प्रारंभ एवं भगवान रघुनाथ की रथयात्रा।',
+        descriptionEn: 'The week-long International Kullu Dussehra opens at Dhalpur Maidan with Lord Raghunath’s Rath Yatra.',
+        isGovernmentHoliday: false,
+      });
+    }
+    if (isVijayaDashamiDay) {
+      const isHP = isKulluDussehraStart;
       const isCG = stateEn === 'Chhattisgarh';
       const isKL = stateEn === 'Kerala';
       const isAS = stateEn === 'Assam';

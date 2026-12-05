@@ -1536,6 +1536,51 @@ export function calculateOdiaCalendarDay(
     return false;
   })();
 
+  // Vijaya Dashami (Dussehra, non-Bengal India): Aparahna-Vyapini Aswina Shukla Dashami (10).
+  // Aparahna = 4th of the 5 equal parts of the day (sunrise + 3/5 .. 4/5 of Dinamana).
+  // Rule (Dharmasindhu / Nirnayasindhu): the first day whose Aparahna touches Dashami; if Dashami
+  // touches no Aparahna at all, fall back to the Udaya (sunrise) Dashami day.
+  // e.g. 2026: Dashami 20 Oct 12:50 -> 21 Oct 14:11 IST, Delhi Aparahna 20 Oct 13:14-15:30 -> 20 Oct.
+  // Mysuru (Karnataka) variant: when Dashami touches the Aparahna of BOTH days, the later day is kept
+  // (2024-10-12 single day; 2026: Jamboo Savari on 21 Oct).
+  // Maha Navami (Ayudha Puja) outside the Durga Puja states uses the Aparahna-vyapini Navami too
+  // (Drik Delhi / Tamil Nadu: 2024-10-11, 2025-10-01, 2026-10-19).
+  const aparahnaStartMinute = sunriseMinutes + (3 * dayLength) / 5;
+  const aparahnaEndMinute = sunriseMinutes + (4 * dayLength) / 5;
+  const hasAparahnaShuklaTithiAt = (civil: typeof civilParts, target: number): boolean => {
+    const a = getTithiInfoAt(istInstantFromTotalMinutes(civil, aparahnaStartMinute));
+    const b = getTithiInfoAt(istInstantFromTotalMinutes(civil, aparahnaEndMinute));
+    return (a.isShukla && a.tithiNumber === target) || (b.isShukla && b.tithiNumber === target);
+  };
+  const isAswinaAparahnaTithiDay = (target: number, preferLaterWhenBoth: boolean): boolean => {
+    if (lunarMonthId !== 'aswina' || isAdhikaMasa) return false;
+    const prevSpan = hasAparahnaShuklaTithiAt(addCivilDays(civilParts, -1), target);
+    if (hasAparahnaShuklaTithiAt(civilParts, target)) {
+      if (prevSpan) return preferLaterWhenBoth;
+      return preferLaterWhenBoth ? !hasAparahnaShuklaTithiAt(addCivilDays(civilParts, 1), target) : true;
+    }
+    if (prevSpan) return false;
+    // The tithi touched no Aparahna: keep the Udaya day (incl. a Kshaya tithi between two sunrises)
+    return (
+      (isShukla && tithiNumber === target) ||
+      (isShukla && tithiNumber === target - 1 && getNextSunriseTithiNumber() === target + 1)
+    );
+  };
+  const isVijayaDashamiAparahnaToday = isAswinaAparahnaTithiDay(10, false);
+  const isVijayaDashamiMysuruToday = isAswinaAparahnaTithiDay(10, true);
+  const isMahaNavamiAparahnaToday = isAswinaAparahnaTithiDay(9, false);
+
+  // Maha Shashthi (Kalparambha / Bodhan / Bilba Barana): the Udaya (sunrise) Aswina Shukla Shashthi (6).
+  // A Vriddhi Shashthi present at two sunrises is kept on the FIRST day; a Kshaya Shashthi
+  // (skipped between two sunrises) is kept on the day it begins.
+  // Checked against Bengal Durga Puja dates: 2024-10-09, 2025-09-28, 2026-10-16
+  // (2026: Shashthi 16 Oct 03:25 -> 17 Oct 05:54 IST touches both sunrises -> 16 Oct).
+  const isMahaShashthiUdayaToday = (() => {
+    if (lunarMonthId !== 'aswina' || isAdhikaMasa) return false;
+    if (isShukla && tithiNumber === 6) return !(prevIsShukla && prevTithiNumber === 6);
+    return isShukla && tithiNumber === 5 && getNextSunriseTithiNumber() === 7;
+  })();
+
   // Prathamastami (Odisha): Madhyahna-Vyapini Margasira Krishna Ashtami (23) deduplicated
   const isPrathamastamiToday = (() => {
     if (lunarMonthId !== 'margasira' || isAdhikaMasa) return false;
@@ -1623,6 +1668,10 @@ export function calculateOdiaCalendarDay(
       isRamaNavamiToday,
       isJanmashtamiToday,
       isGaneshChaturthiToday,
+      isVijayaDashamiAparahnaToday,
+      isVijayaDashamiMysuruToday,
+      isMahaNavamiAparahnaToday,
+      isMahaShashthiUdayaToday,
       isDeepavaliToday,
       isDhanterasToday,
       isJitiyaToday,
@@ -2120,8 +2169,8 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    // Maha Sasthi / Bilba Barana (Aswina Shukla 6 — official start of Durga Puja)
-    if (isShukla && isTithiObservanceToday(6)) {
+    // Maha Sasthi / Bilba Barana (Aswina Shukla 6 — official start of Durga Puja); Vriddhi -> first day
+    if (isMahaShashthiUdayaToday) {
       festivals.push({
         id: 'maha_sasthi',
         nameOr: 'ମହାଷଷ୍ଠୀ (ବିଲ୍ବ ବାରଣ / ବୋଧନ)',
