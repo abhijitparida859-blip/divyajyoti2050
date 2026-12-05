@@ -118,6 +118,9 @@ const VALID_TABS: NavTab[] = [
   'palm',
 ];
 
+/** Pages already redesigned with dj-* theme tokens (they follow light themes too). */
+const REDESIGNED_TABS: ReadonlySet<NavTab> = new Set<NavTab>(['panjika']);
+
 const TabScrollReset: React.FC<{ activeTab: NavTab; onReset: () => void }> = React.memo(({ activeTab, onReset }) => {
   React.useEffect(() => {
     onReset();
@@ -334,7 +337,9 @@ const MainAppContent: React.FC = () => {
 
       {/* Main Content Area */}
       {/* dj-legacy-page: pages not yet redesigned keep their dark look even in light themes (see index.css) */}
-      <main className="dj-legacy-page flex-1 max-w-[1440px] w-full min-w-0 mx-auto p-3 sm:p-5 md:p-7 pb-16 md:pb-12 relative z-10">
+      <main
+        className={`${REDESIGNED_TABS.has(activeTab) ? 'dj-page' : 'dj-legacy-page'} flex-1 max-w-[1440px] w-full min-w-0 mx-auto p-3 sm:p-5 md:p-7 pb-16 md:pb-12 relative z-10`}
+      >
         <ErrorBoundary key={activeTab} language={language}>
           <Suspense
             fallback={

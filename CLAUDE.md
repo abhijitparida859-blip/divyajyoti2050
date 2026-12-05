@@ -48,6 +48,10 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
 - `main.dj-legacy-page` keeps not-yet-redesigned pages on a dark canvas in light themes; remove that class once all pages use `dj-*` tokens.
 - First launch (`FirstLaunchSetup.tsx`): language → state/city; no launch ad in that session. Settings: `src/components/settings/SettingsSheet.tsx`.
 - Phone targets: 360–414px phones, 768–1024px tablets, every text size incl. "Extra large"; tap targets ≥ 44px; bottom chrome height is `var(--dj-bottom-nav-h)`.
+- Redesigned pages are listed in `REDESIGNED_TABS` (`src/App.tsx`) → `main.dj-page`; others keep `dj-legacy-page`. Done so far: `#panjika` (Aaj).
+- Status tokens: `dj-good` / `dj-bad` / `dj-info` (light/dark aware). Wrap legacy dark 3D/sky widgets in `.dj-stage` so they keep a dark canvas in light themes.
+- Font sizes in rem only (`text-[0.6875rem]`, never `text-[10px]`) so the text-size setting scales them; 11px minimum on redesigned pages. `<html lang>` follows the UI language; letter-spacing is reset for `hi`/`or` inside `.dj-page`.
+- Aaj page pieces: `PanjikaDateBar.tsx` (date ‹ › + paddhati sheet), `PanjikaMobileHub.tsx` (5 chips), `PanjikaTodayCards.tsx` (Now / Shubh-Ashubh / My Rashi / Next festivals), `home/choghadiyaClock.ts` (shared Choghadiya math).
 
 ## 4. Mandatory Engineering Rules
 1. **Strict Page Isolation**: When working on one page/module, do not modify unrelated pages (especially finished `#panjika`, `#calendar`, `#jataka`) unless explicitly requested.

@@ -1,8 +1,9 @@
 // ============================================================================
-//  DIVINE HERO SECTION — Royal Srimandir & Celestial Vedic Almanac Hero
-//  • Sculpted 3D Puri Srimandir Sanctum + Live Three.js Navagraha Armillary Orrery
+//  DIVINE HERO SECTION — Aaj (Today) page hero, phone-first & theme-aware
+//  • Sculpted 3D Vedic Kalachakra emblem (SacredHeroEmblem3D) + big Tithi
 //  • 100% Live-Time Accurate Ephemeris (respecting user's selected city lat/lon)
-//  • Authentic Odia Solar Month/Day, Lunar Month, Surya/Chandra Rashi & Sun/Moon timings
+//  • 4 Panchanga limbs, Sun/Moon timings, regional month & era, daily Gita shloka
+//  • Uses dj-* theme tokens + rem text so all 5 themes & 4 text sizes apply
 // ============================================================================
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -76,17 +77,25 @@ interface Props {
   regionalDateTitle?: string;
   regionalDateLabel?: string;
   regionalEraSubtitle?: string;
+  /** Place the Panchang is computed for (shown as a quiet line; the city is changed from the app header). */
   locationBadgeLabel?: string;
+  /** @deprecated City is now changed from the app header; kept for API compatibility. */
   onOpenLocation?: () => void;
   onOpenSharePoster?: () => void;
   syncedLivePanjika?: DayPanjika;
   syncedLiveNow?: Date;
+  /** Card shown right under the hero (e.g. the live "Now" card). */
+  nowSlot?: React.ReactNode;
+  /** Cards shown after the Sun/Moon card and before the Gita shloka. */
+  children?: React.ReactNode;
 }
 
 /** Strip leading emojis from greeting prop so we pair crisp text with Lucide vector icons */
 function cleanGreetingText(raw: string): string {
   return raw.replace(/^[^\p{L}\p{N}]+/u, '').trim() || raw;
 }
+
+const cardCls = 'rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5';
 
 export const DivineHeroSection: React.FC<Props> = (p) => {
   const { day, language, formatNumber, formatTime } = p;
@@ -216,195 +225,161 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
     ? tKarana(activePanjika.karana.secondNameKey)
     : undefined;
   const istMinNow = getIstClockMinutes(effectiveNow);
-  const istHourNow = Math.floor(istMinNow / 60);
   // Real astronomical daytime check anchored to actual city Sunrise & Sunset
   const isDayHour = istMinNow >= sunriseMinVal && istMinNow < sunsetMinVal;
 
-  const posterCtaLabel = !liveAstro.isViewingToday
-    ? L('ପଞ୍ଚାଙ୍ଗ ପୋଷ୍ଟର ଶେୟାର', 'पंचांग पोस्टर शेयर', 'Share Panchang Poster')
-    : istHourNow < 5 || istHourNow >= 20
-      ? L('ଶୁଭ ରାତ୍ରି ପୋଷ୍ଟର', 'शुभ रात्रि पोस्टर', 'Night Poster')
-      : istHourNow < 12
-        ? L('ସୁପ୍ରଭାତ ପୋଷ୍ଟର ଶେୟାର', 'सुप्रभात पोस्टर शेयर', 'Morning Poster')
-        : istHourNow < 17
-          ? L('ଶୁଭ ଅପରାହ୍ଣ ପୋଷ୍ଟର', 'शुभ अपराह्न पोस्टर', 'Afternoon Poster')
-          : L('ଶୁଭ ସନ୍ଧ୍ୟା ପୋଷ୍ଟର', 'शुभ संध्या पोस्टर', 'Evening Poster');
+  const shareLabel = liveAstro.isViewingToday
+    ? L('ଆଜିର ପଞ୍ଚାଙ୍ଗ ପଠାନ୍ତୁ', 'आज का पंचांग भेजें', "Share today's Panchang")
+    : L('ଏହି ଦିନର ପଞ୍ଚାଙ୍ଗ ପଠାନ୍ତୁ', 'इस दिन का पंचांग भेजें', "Share this day's Panchang");
+
+  // Month / era line under the Tithi (regional calendar aware, never leaks Odia text outside Odisha)
+  const isOdisha = p.isOdishaState ?? true;
+  const monthEraLine = [
+    isOdisha ? p.lunarMonthLabel : p.regionalDateLabel || p.lunarMonthLabel,
+    isOdisha ? p.odiaEraSubtitle : p.regionalEraSubtitle,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const limbTile = 'rounded-2xl bg-dj-surface-2 px-3 py-2.5 min-w-0';
+  // flex-wrap + break-words: at "Extra large" text on 360px phones the badges and
+  // "(+next day)" suffixes must wrap inside the tile instead of spilling past it.
+  const limbLabel = 'flex flex-wrap items-center gap-1.5 text-xs font-semibold text-dj-muted';
+  const limbValue = 'mt-1 text-base font-semibold leading-snug break-words';
+  const limbSub = 'mt-0.5 text-xs text-dj-muted leading-snug break-words';
 
   return (
-    <section
-      className="relative overflow-hidden rounded-[28px] border border-amber-300/30 p-5 sm:p-7 lg:p-8 shadow-[0_30px_90px_-24px_rgba(2,6,23,0.9)]"
-      style={{
-        background:
-          'radial-gradient(ellipse 65% 60% at 24% 34%, rgba(245,179,56,0.14), transparent 68%), radial-gradient(ellipse 55% 55% at 88% 18%, rgba(56,189,248,0.11), transparent 65%), radial-gradient(ellipse 60% 50% at 75% 95%, rgba(99,102,241,0.12), transparent 65%), linear-gradient(155deg, #050918 0%, #09132E 48%, #060B1D 100%)',
-      }}
-    >
-      {/* Fine 24K Champagne-Gold Top Rim Highlight & Architectural Corner Brackets */}
-      <div className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300/75 to-transparent" />
-      <div className="pointer-events-none absolute inset-x-16 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-amber-400/35 to-transparent" />
-      <div className="pointer-events-none absolute top-3.5 left-3.5 w-6 h-6 border-t border-l border-amber-300/35 rounded-tl-xl" />
-      <div className="pointer-events-none absolute top-3.5 right-3.5 w-6 h-6 border-t border-r border-amber-300/35 rounded-tr-xl" />
-      <div className="pointer-events-none absolute bottom-3.5 left-3.5 w-6 h-6 border-b border-l border-amber-300/25 rounded-bl-xl" />
-      <div className="pointer-events-none absolute bottom-3.5 right-3.5 w-6 h-6 border-b border-r border-amber-300/25 rounded-br-xl" />
-
-      {/* Quiet Celestial Starfield */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        {HERO_STARS.map((st, idx) => (
-          <span
-            key={idx}
-            className="absolute rounded-full bg-amber-100/80 animate-cosmic-twinkle"
-            style={{
-              left: st.x,
-              top: st.y,
-              width: `${st.s}px`,
-              height: `${st.s}px`,
-              animationDelay: st.d,
-              boxShadow: '0 0 6px rgba(254,240,138,0.85)',
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Subtle Sacred Mandala Watermark in Upper-Right Cosmic Void */}
-      <svg
-        viewBox="0 0 240 240"
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-24 w-[380px] h-[380px] opacity-[0.045] animate-spin-slower"
+    <div className="space-y-3">
+      {/* ═══ HERO: 3D Kalachakra + big Tithi ═══ */}
+      <section
+        data-testid="panjika-hero-card"
+        className="relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text px-4 pt-4 pb-5 sm:p-6"
+        style={{
+          backgroundImage:
+            'radial-gradient(ellipse 90% 60% at 50% 0%, rgb(var(--dj-accent) / 0.16), transparent 70%), radial-gradient(ellipse 60% 50% at 100% 100%, rgb(var(--dj-accent-2) / 0.10), transparent 70%)',
+        }}
       >
-        <circle cx="120" cy="120" r="110" fill="none" stroke="#FDE68A" strokeWidth="0.9" strokeDasharray="3 4" />
-        <circle cx="120" cy="120" r="82" fill="none" stroke="#F59E0B" strokeWidth="0.7" />
-        {Array.from({ length: 16 }, (_, i) => {
-          const a = (i * 22.5 * Math.PI) / 180;
-          return (
-            <line
-              key={i}
-              x1={120 + 26 * Math.cos(a)}
-              y1={120 + 26 * Math.sin(a)}
-              x2={120 + 110 * Math.cos(a)}
-              y2={120 + 110 * Math.sin(a)}
-              stroke="#FDE68A"
-              strokeWidth="0.6"
+        {/* Quiet starfield (dark themes only — hidden in light themes via index.css) */}
+        <div aria-hidden="true" className="dj-hero-stars pointer-events-none absolute inset-0 overflow-hidden">
+          {HERO_STARS.map((st, idx) => (
+            <span
+              key={idx}
+              className="absolute rounded-full bg-amber-100/80 animate-cosmic-twinkle"
+              style={{
+                left: st.x,
+                top: st.y,
+                width: `${st.s}px`,
+                height: `${st.s}px`,
+                animationDelay: st.d,
+                boxShadow: '0 0 6px rgba(254,240,138,0.85)',
+              }}
             />
-          );
-        })}
-      </svg>
-
-      {/* ═══ MAIN CINEMATIC 2-COLUMN HERO STAGE ═══ */}
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-        {/* ── LEFT STAGE: Sculpted 3D Puri Srimandir Sanctum & Live Navagraha Kalachakra ── */}
-        <div className="lg:col-span-5 flex flex-col items-center justify-center">
-          <SacredHeroEmblem3D
-            isShukla={pakshaInfo?.isShukla ?? true}
-            tithiNumber={pakshaInfo?.num ?? 1}
-            language={language}
-            isOdishaState={p.isOdishaState ?? true}
-            stateEn={p.stateEn}
-            selectedDate={day?.panjika?.date}
-            sunriseMinutes={sunriseMinVal}
-          />
-
-          {/* Compact Paksha & Lunar Kala Medallion Strip */}
-          {pakshaInfo && (
-            <div className="mt-2.5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#081026]/85 px-3.5 py-1 text-[11px] font-bold shadow-sm backdrop-blur-md">
-              <Moon className="w-3.5 h-3.5 text-amber-300" />
-              <span className="text-amber-100">{pakshaInfo.label}</span>
-              <span className="text-white/25">•</span>
-              <span className="text-sky-300">
-                {L(
-                  `କଳା ${formatNumber(pakshaInfo.stepInPaksha)}/${formatNumber(15)}`,
-                  `कला ${formatNumber(pakshaInfo.stepInPaksha)}/${formatNumber(15)}`,
-                  `Kala ${pakshaInfo.stepInPaksha}/15`
-                )}
-              </span>
-              <span className="text-white/25">•</span>
-              <span className="text-amber-300 font-mono">
-                {formatNumber(pakshaInfo.illumPct)}%
-              </span>
-            </div>
-          )}
+          ))}
         </div>
 
-        {/* ── RIGHT EDITORIAL STAGE: Monumental Tithi + 4-Pillar Panchanga + Sacred Shloka ── */}
-        <div className="lg:col-span-7 flex flex-col items-center lg:items-start text-center lg:text-left space-y-4">
-          {/* Clean Top Eyebrow Row (Time-of-day & Date Aware!) */}
-          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-[11px] font-bold text-amber-200">
-              {!liveAstro.isViewingToday ? (
-                <Calendar className="w-3.5 h-3.5 text-amber-300" />
-              ) : isDayHour ? (
-                <Sun className="w-3.5 h-3.5 text-amber-300" />
-              ) : (
-                <Moon className="w-3.5 h-3.5 text-amber-300" />
-              )}
-              <span>
-                {liveAstro.isViewingToday
-                  ? cleanGreetingText(p.greeting)
-                  : p.formattedDateLabel || (day?.panjika?.date ? formatNumber(day.panjika.date) : cleanGreetingText(p.greeting))}
-              </span>
-            </span>
+        {/* Subtle sacred mandala watermark in the theme accent colour */}
+        <svg
+          viewBox="0 0 240 240"
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 w-[23.75rem] h-[23.75rem] opacity-[0.06] text-dj-accent animate-spin-slower"
+        >
+          <circle cx="120" cy="120" r="110" fill="none" stroke="currentColor" strokeWidth="0.9" strokeDasharray="3 4" />
+          <circle cx="120" cy="120" r="82" fill="none" stroke="currentColor" strokeWidth="0.7" />
+          {Array.from({ length: 16 }, (_, i) => {
+            const a = (i * 22.5 * Math.PI) / 180;
+            return (
+              <line
+                key={i}
+                x1={120 + 26 * Math.cos(a)}
+                y1={120 + 26 * Math.sin(a)}
+                x2={120 + 110 * Math.cos(a)}
+                y2={120 + 110 * Math.sin(a)}
+                stroke="currentColor"
+                strokeWidth="0.6"
+              />
+            );
+          })}
+        </svg>
 
-            {p.locationBadgeLabel && (
-              <button
-                type="button"
-                data-testid="hero-location-state-pill"
-                onClick={p.onOpenLocation}
-                className={`inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/12 px-3 py-1 text-[11px] font-bold text-cyan-200 ${
-                  p.onOpenLocation ? 'hover:bg-cyan-500/25 hover:border-cyan-300 cursor-pointer transition-colors' : ''
-                }`}
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-[auto,1fr] gap-4 md:gap-8 items-center">
+          {/* 3D Vedic Kalachakra emblem */}
+          <div className="flex flex-col items-center justify-center">
+            <SacredHeroEmblem3D
+              isShukla={pakshaInfo?.isShukla ?? true}
+              tithiNumber={pakshaInfo?.num ?? 1}
+              language={language}
+              isOdishaState={p.isOdishaState ?? true}
+              stateEn={p.stateEn}
+              selectedDate={day?.panjika?.date}
+              sunriseMinutes={sunriseMinVal}
+            />
+
+            {/* Paksha & lunar Kala strip */}
+            {pakshaInfo && (
+              <div
+                data-testid="hero-paksha-strip"
+                className="mt-2 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-dj-line bg-dj-surface-2 px-3.5 py-1 text-xs font-semibold"
               >
-                <MapPin className="w-3 h-3 text-cyan-300 shrink-0" />
-                <span>{p.locationBadgeLabel}</span>
-                {p.onOpenLocation && (
-                  <span className="text-[9px] text-amber-300/90 uppercase font-black ml-0.5">
-                    ({L('ବଦଳାନ୍ତୁ', 'बदलें', 'Edit')})
-                  </span>
-                )}
-              </button>
-            )}
-
-            {p.onOpenSharePoster && (
-              <button
-                type="button"
-                data-testid="hero-whatsapp-poster-btn"
-                onClick={p.onOpenSharePoster}
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-500/18 hover:bg-emerald-500/30 px-3 py-1 text-[11px] font-black text-emerald-200 cursor-pointer transition-all shadow-sm active:scale-[0.97]"
-              >
-                <Share2 className="w-3 h-3 text-emerald-300 shrink-0" />
-                <span>{posterCtaLabel}</span>
-              </button>
-            )}
-
-            {p.lunarMonthLabel && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/25 bg-sky-500/10 px-3 py-1 text-[11px] font-bold text-sky-200">
-                <Sparkles className="w-3 h-3 text-sky-300" />
-                <span>{p.lunarMonthLabel}</span>
-              </span>
-            )}
-
-            {liveAstro.isViewingToday && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-3 py-1 text-[11px] font-bold text-emerald-200">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse" />
-                <span>
+                <Moon className="w-3.5 h-3.5 text-dj-accent" aria-hidden="true" />
+                <span>{pakshaInfo.label}</span>
+                <span className="text-dj-muted">•</span>
+                <span className="text-dj-muted">
                   {L(
-                    `ସକ୍ରିୟ (${formatTime(liveAstro.liveIstTimeStr)}) • ${formatNumber(activePanjika?.tithi.percentage ?? 0)}%`,
-                    `सक्रिय (${formatTime(liveAstro.liveIstTimeStr)}) • ${formatNumber(activePanjika?.tithi.percentage ?? 0)}%`,
-                    `Live (${formatTime(liveAstro.liveIstTimeStr)}) • ${activePanjika?.tithi.percentage ?? 0}%`
+                    `କଳା ${formatNumber(pakshaInfo.stepInPaksha)}/${formatNumber(15)}`,
+                    `कला ${formatNumber(pakshaInfo.stepInPaksha)}/${formatNumber(15)}`,
+                    `Kala ${pakshaInfo.stepInPaksha}/15`
                   )}
                 </span>
-              </span>
+                <span className="text-dj-muted">•</span>
+                <span className="tabular-nums">{formatNumber(pakshaInfo.illumPct)}%</span>
+              </div>
             )}
           </div>
 
-          {/* Monumental Royal Tithi Headline */}
-          <div className="space-y-1.5 w-full">
-            <h2 className="font-serif text-[clamp(1.85rem,4.6vw,3.1rem)] font-black leading-[1.2] tracking-tight bg-gradient-to-b from-white via-amber-100 to-amber-300 bg-clip-text text-transparent drop-shadow-[0_6px_24px_rgba(245,158,11,0.28)]">
+          {/* Big Tithi + duration + month/era + festivals */}
+          <div className="flex flex-col items-center md:items-start text-center md:text-left gap-2 min-w-0">
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-dj-accent/15 px-3 py-1 text-sm font-semibold text-dj-accent">
+                {!liveAstro.isViewingToday ? (
+                  <Calendar className="w-4 h-4" aria-hidden="true" />
+                ) : isDayHour ? (
+                  <Sun className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-4 h-4" aria-hidden="true" />
+                )}
+                <span>
+                  {liveAstro.isViewingToday
+                    ? cleanGreetingText(p.greeting)
+                    : p.formattedDateLabel || (day?.panjika?.date ? formatNumber(day.panjika.date) : cleanGreetingText(p.greeting))}
+                </span>
+              </span>
+
+              {liveAstro.isViewingToday && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-semibold text-dj-text">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+                  <span className="tabular-nums">
+                    {L(
+                      `ସକ୍ରିୟ (${formatTime(liveAstro.liveIstTimeStr)}) • ${formatNumber(activePanjika?.tithi.percentage ?? 0)}%`,
+                      `सक्रिय (${formatTime(liveAstro.liveIstTimeStr)}) • ${formatNumber(activePanjika?.tithi.percentage ?? 0)}%`,
+                      `Live (${formatTime(liveAstro.liveIstTimeStr)}) • ${activePanjika?.tithi.percentage ?? 0}%`
+                    )}
+                  </span>
+                </span>
+              )}
+            </div>
+
+            <h2
+              data-testid="hero-tithi-title"
+              className="font-serif text-[2.125rem] sm:text-[2.75rem] font-bold leading-tight tracking-tight text-dj-text break-words"
+            >
               {displayedTithiLabel}
             </h2>
 
-            {/* Tithi Duration & Udaya Clarity Line */}
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 pt-0.5">
+            {/* Tithi duration & Udaya clarity line */}
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
               {liveAstro.hasTithiTransitioned && activePanjika?.tithi?.endTime ? (
-                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-200/95">
-                  <Clock className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                <div className="inline-flex items-center gap-1.5 text-sm font-medium">
+                  <Clock className="w-4 h-4 text-dj-accent shrink-0" aria-hidden="true" />
                   <span>
                     {L('ସକ୍ରିୟ ଶେଷ:', 'सक्रिय समाप्ति:', 'Active until:')}{' '}
                     {formatTime(activePanjika.tithi.endTime)}
@@ -413,15 +388,15 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                 </div>
               ) : (
                 p.tithiDurationStr && (
-                  <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-200/90">
-                    <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <div className="inline-flex items-center gap-1.5 text-sm font-medium">
+                    <Clock className="w-4 h-4 text-dj-accent shrink-0" aria-hidden="true" />
                     <span>{p.tithiDurationStr}</span>
                   </div>
                 )
               )}
 
               {liveAstro.hasTithiTransitioned && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/12 px-2.5 py-0.5 text-[10.5px] font-bold text-sky-200">
+                <span className="inline-flex items-center gap-1 rounded-full bg-dj-surface-2 px-2.5 py-0.5 text-xs font-semibold text-dj-muted">
                   {liveAstro.isPreDawn
                     ? L(
                         `ଆସନ୍ତା ଉଦୟ: ${p.tithiLabel}`,
@@ -436,281 +411,288 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                 </span>
               )}
             </div>
+
+            {monthEraLine && (
+              <div data-testid="hero-month-era" className="text-sm text-dj-muted leading-snug">
+                {monthEraLine}
+              </div>
+            )}
+
+            {/* Which place this Panchang is computed for (changed from the app header) */}
+            {p.locationBadgeLabel && (
+              <div
+                data-testid="hero-location-label"
+                className="inline-flex items-center gap-1 text-sm text-dj-muted leading-snug max-w-full"
+              >
+                <MapPin className="w-4 h-4 shrink-0 text-dj-accent" aria-hidden="true" />
+                <span className="truncate">{p.locationBadgeLabel}</span>
+              </div>
+            )}
+
+            {/* Festivals ribbon (when present) */}
+            {p.festivals && p.festivals.length > 0 && (
+              <div className="flex flex-wrap items-center justify-center md:justify-start gap-1.5 pt-1">
+                {p.festivals.slice(0, 3).map((f) => (
+                  <span
+                    key={f}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-dj-accent text-dj-on-accent px-3 py-1 text-sm font-semibold"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{f}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {p.nowSlot}
+
+      {/* ═══ 4 PANCHANGA LIMBS ═══ */}
+      <section data-testid="hero-limbs-card" className={cardCls}>
+        <h3 className="text-base font-semibold mb-2.5">{L('ଆଜିର ପଞ୍ଚାଙ୍ଗ', 'पंचांग', 'Panchang')}</h3>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className={limbTile}>
+            <div className={limbLabel}>
+              <Sparkles className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />
+              <span>{L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra')}</span>
+            </div>
+            <div className={limbValue}>{displayedNakshatraLabel}</div>
+            <div className={limbSub}>
+              {L(
+                `ପାଦ ${formatNumber(displayedPada)}`,
+                `पाद ${formatNumber(displayedPada)}`,
+                `Pada ${displayedPada}`
+              )}
+              {liveAstro.hasNakshatraTransitioned
+                ? ` • ${
+                    liveAstro.isPreDawn
+                      ? L(`ଆସନ୍ତା ଉଦୟ: ${p.nakshatraLabel}`, `आगामी उदया: ${p.nakshatraLabel}`, `Upcoming: ${p.nakshatraLabel}`)
+                      : L(`ଉଦୟ: ${p.nakshatraLabel}`, `उदय: ${p.nakshatraLabel}`, `Udaya: ${p.nakshatraLabel}`)
+                  }`
+                : activePanjika?.nakshatra?.endTime
+                  ? ` • ${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'til')} ${formatTime(activePanjika.nakshatra.endTime)}${
+                      activePanjika.nakshatra.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''
+                    }`
+                  : ''}
+            </div>
           </div>
 
-          {/* Festivals Golden Ribbon (when present) */}
-          {p.festivals && p.festivals.length > 0 && (
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-1.5">
-              {p.festivals.slice(0, 3).map((f) => (
-                <span
-                  key={f}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-gradient-to-r from-amber-500/20 to-orange-500/15 px-3 py-1 text-[11px] font-bold text-amber-100 shadow-sm"
-                >
-                  <Sparkles className="w-3 h-3 text-amber-300" />
-                  <span>{f}</span>
+          <div className={limbTile}>
+            <div className={`${limbLabel} justify-between`}>
+              <span className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />
+                <span>{L('ବାର', 'वार', 'Weekday')}</span>
+              </span>
+              {liveAstro.isPreDawn && (
+                <span className="rounded-full bg-dj-bg px-1.5 py-0.5 text-[0.6875rem] font-semibold text-dj-muted">
+                  {L('ଉଦୟ ପୂର୍ବ', 'उदय पूर्व', 'Pre-Sun')}
                 </span>
-              ))}
+              )}
             </div>
-          )}
+            <div className={limbValue}>{p.vaaraLabel}</div>
+            <div className={limbSub}>
+              {p.vaaraLordLabel
+                ? L(`ଅଧିପତି: ${p.vaaraLordLabel}`, `स्वामी: ${p.vaaraLordLabel}`, `Lord: ${p.vaaraLordLabel}`)
+                : p.formattedDateLabel || ''}
+            </div>
+          </div>
 
-          {/* Unified Architectural 4-Pillar Panchanga Matrix (Zero Redundant ISO Dates or Filler Labels!) */}
-          <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div className="rounded-2xl border border-white/10 bg-[#081128]/90 px-3 py-2.5 text-left">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-300/80">
-                <Sparkles className="w-3 h-3 shrink-0" />
-                <span>{L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra')}</span>
+          <div className={limbTile}>
+            <div className={limbLabel}>
+              <Orbit className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />
+              <span>{L('ଯୋଗ', 'योग', 'Yoga')}</span>
+            </div>
+            <div className={limbValue}>{displayedYogaLabel}</div>
+            <div className={limbSub}>
+              {activePanjika?.yoga?.endTime
+                ? `${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'Until')} ${formatTime(activePanjika.yoga.endTime)}${
+                    activePanjika.yoga.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''
+                  }`
+                : L('ପଞ୍ଚାଙ୍ଗ ଯୋଗ', 'पंचांग योग', 'Vedic Yoga')}
+            </div>
+          </div>
+
+          <div className={limbTile}>
+            <div className={`${limbLabel} justify-between`}>
+              <span className="flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />
+                <span>{L('କରଣ', 'करण', 'Karana')}</span>
+              </span>
+              {activePanjika?.karana?.nameKey === 'Vishti' && (
+                <span className="rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-rose-600 whitespace-nowrap">
+                  ⚠️ {L('ଭଦ୍ରା', 'भद्रा', 'Bhadra')}
+                </span>
+              )}
+            </div>
+            <div className={limbValue}>{displayedKaranaLabel}</div>
+            <div className={`${limbSub} flex flex-wrap items-center gap-x-1`}>
+              {secondKaranaLabel ? (
+                <>
+                  <span>→ {secondKaranaLabel}</span>
+                  {activePanjika?.karana?.endTime && (
+                    <span>
+                      ({formatTime(activePanjika.karana.endTime)}
+                      {activePanjika.karana.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''})
+                    </span>
+                  )}
+                </>
+              ) : activePanjika?.karana?.endTime ? (
+                <span>
+                  {L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'Until')} {formatTime(activePanjika.karana.endTime)}
+                  {activePanjika.karana.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''}
+                </span>
+              ) : (
+                <span>{L('ଅର୍ଦ୍ଧ-ତିଥି', 'अर्ध-तिथि', 'Half-Tithi')}</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══ SUN & MOON ═══ */}
+      {sunTimes && (
+        <section data-testid="hero-sun-moon-card" className={cardCls}>
+          <h3 className="text-base font-semibold mb-2.5">{L('ସୂର୍ଯ୍ୟ ଓ ଚନ୍ଦ୍ର', 'सूर्य व चंद्र', 'Sun & Moon')}</h3>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <div className={limbTile}>
+              <div className={limbLabel}>
+                <Sunrise className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
+                <span>{L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')}</span>
               </div>
-              <div className="mt-1 text-xs sm:text-[13px] font-extrabold text-slate-100 leading-snug">
-                {displayedNakshatraLabel}
+              <div className="mt-1 text-lg font-semibold tabular-nums">{sunTimes.rise}</div>
+              {p.suryaRashiLabel && <div className={`${limbSub} truncate`}>{p.suryaRashiLabel}</div>}
+            </div>
+
+            <div className={limbTile}>
+              <div className={limbLabel}>
+                <Sunset className="w-4 h-4 shrink-0 text-orange-500" aria-hidden="true" />
+                <span>{L('ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset')}</span>
               </div>
-              <div className="text-[10px] text-slate-400 font-semibold mt-0.5 leading-snug">
-                {L(
-                  `ପାଦ ${formatNumber(displayedPada)}`,
-                  `पाद ${formatNumber(displayedPada)}`,
-                  `Pada ${displayedPada}`
+              <div className="mt-1 text-lg font-semibold tabular-nums">{sunTimes.set}</div>
+              <div className={`${limbSub} flex items-center gap-1`}>
+                <Compass className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>
+                  {L('ଅୟନାଂଶ', 'अयनांश', 'Ayanamsa')}{' '}
+                  {formatNumber((activePanjika?.ayanamsa ?? 24.13).toFixed(2))}°
+                </span>
+              </div>
+            </div>
+
+            <div className={limbTile}>
+              <div className={`${limbLabel} justify-between`}>
+                <span className="flex items-center gap-1.5">
+                  <MoonStar className="w-4 h-4 shrink-0 text-sky-500" aria-hidden="true" />
+                  <span>{L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Moonrise')}</span>
+                </span>
+                {!sunTimes.noMoonrise && sunTimes.moonriseNextDay && (
+                  <span className="rounded-full bg-dj-bg px-1.5 py-0.5 text-[0.6875rem] font-semibold whitespace-nowrap">
+                    {L('+ ପରଦିନ', '+ अगला दिन', '+ Next Day')}
+                  </span>
                 )}
-                {liveAstro.hasNakshatraTransitioned
-                  ? ` • ${
-                      liveAstro.isPreDawn
-                        ? L(`ଆସନ୍ତା ଉଦୟ: ${p.nakshatraLabel}`, `आगामी उदया: ${p.nakshatraLabel}`, `Upcoming: ${p.nakshatraLabel}`)
-                        : L(`ଉଦୟ: ${p.nakshatraLabel}`, `उदय: ${p.nakshatraLabel}`, `Udaya: ${p.nakshatraLabel}`)
-                    }`
-                  : activePanjika?.nakshatra?.endTime
-                    ? ` • ${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'til')} ${formatTime(activePanjika.nakshatra.endTime)}${
-                        activePanjika.nakshatra.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''
+              </div>
+              <div className="mt-1 text-lg font-semibold tabular-nums">
+                {sunTimes.noMoonrise ? L('ଚନ୍ଦ୍ରୋଦୟ ନାହିଁ', 'चंद्रोदय नहीं', 'No Rise') : sunTimes.moonrise}
+              </div>
+              <div className={`${limbSub} truncate`}>
+                {sunTimes.noMoonrise
+                  ? sunTimes.moonrise
+                    ? `${sunTimes.moonrise} ${L('(+୧ଦ)', '(+१दि)', '(+1d)')}`
+                    : L('ପରଦିନ', 'अगला दिन', 'Next Day')
+                  : sunTimes.moonset
+                    ? `${L('ଚନ୍ଦ୍ରାସ୍ତ', 'चंद्रास्त', 'Set')}: ${sunTimes.moonset}${
+                        sunTimes.moonsetNextDay ? L(' (+୧ଦ)', ' (+१दि)', ' (+1d)') : ''
                       }`
                     : ''}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[#081128]/90 px-3 py-2.5 text-left">
-              <div className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300/85">
-                <span className="flex items-center gap-1.5">
-                  <Calendar className="w-3 h-3 shrink-0" />
-                  <span>{L('ବାର', 'वार', 'Weekday')}</span>
-                </span>
-                {liveAstro.isPreDawn && (
-                  <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-1.5 py-0.2 text-[8.5px] font-bold normal-case tracking-normal text-indigo-200">
-                    {L('ଉଦୟ ପୂର୍ବ', 'उदय पूर्व', 'Pre-Sun')}
-                  </span>
-                )}
+            <div className={limbTile}>
+              <div className={limbLabel}>
+                <Moon className="w-4 h-4 shrink-0 text-dj-accent" aria-hidden="true" />
+                <span>{L('ଚନ୍ଦ୍ର ରାଶି', 'चंद्र राशि', 'Moon Rashi')}</span>
               </div>
-              <div className="mt-1 text-xs sm:text-[13px] font-extrabold text-amber-100 leading-snug">
-                {p.vaaraLabel}
+              <div className="mt-1 text-base font-semibold leading-snug break-words">
+                {(p.chandraRashiLabel || '—').split(' (')[0]}
               </div>
-              <div className="text-[10px] text-slate-400 font-semibold mt-0.5 truncate">
-                {p.vaaraLordLabel
-                  ? L(`ଅଧିପତି: ${p.vaaraLordLabel}`, `स्वामी: ${p.vaaraLordLabel}`, `Lord: ${p.vaaraLordLabel}`)
-                  : p.formattedDateLabel || ''}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-[#081128]/90 px-3 py-2.5 text-left">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-violet-300/85">
-                <Orbit className="w-3 h-3 shrink-0" />
-                <span>{L('ଯୋଗ', 'योग', 'Yoga')}</span>
-              </div>
-              <div className="mt-1 text-xs sm:text-[13px] font-extrabold text-slate-100 truncate">
-                {displayedYogaLabel}
-              </div>
-              <div className="text-[10px] text-slate-400 font-semibold mt-0.5 leading-snug">
-                {activePanjika?.yoga?.endTime
-                  ? `${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'Until')} ${formatTime(activePanjika.yoga.endTime)}${
-                      activePanjika.yoga.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''
-                    }`
-                  : L('ପଞ୍ଚାଙ୍ଗ ଯୋଗ', 'पंचांग योग', 'Vedic Yoga')}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-[#081128]/90 px-3 py-2.5 text-left">
-              <div className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300/85">
-                <span className="flex items-center gap-1.5">
-                  <Zap className="w-3 h-3 shrink-0" />
-                  <span>{L('କରଣ', 'करण', 'Karana')}</span>
-                </span>
-                {activePanjika?.karana?.nameKey === 'Vishti' && (
-                  <span className="rounded-full border border-rose-400/50 bg-rose-500/20 px-1.5 py-0.2 text-[8.5px] font-black normal-case tracking-normal text-rose-200 whitespace-nowrap">
-                    ⚠️ {L('ଭଦ୍ରା', 'भद्रा', 'Bhadra')}
-                  </span>
-                )}
-              </div>
-              <div className="mt-1 text-xs sm:text-[13px] font-extrabold text-slate-100 leading-snug">
-                {displayedKaranaLabel}
-              </div>
-              <div className="text-[10px] text-slate-400 font-semibold mt-0.5 leading-snug flex flex-wrap items-center gap-x-1">
-                {secondKaranaLabel ? (
-                  <>
-                    <span className="whitespace-nowrap">→ {secondKaranaLabel}</span>
-                    {activePanjika?.karana?.endTime && (
-                      <span className="whitespace-nowrap text-slate-300">
-                        ({formatTime(activePanjika.karana.endTime)}
-                        {activePanjika.karana.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''})
-                      </span>
-                    )}
-                  </>
-                ) : activePanjika?.karana?.endTime ? (
-                  <span>
-                    {L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'Until')} {formatTime(activePanjika.karana.endTime)}
-                    {activePanjika.karana.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''}
-                  </span>
-                ) : (
-                  <span>{L('ଅର୍ଦ୍ଧ-ତିଥି', 'अर्ध-तिथि', 'Half-Tithi')}</span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Illuminated Complete Daily Bhagavad Gita Shloka Medallion */}
-          <blockquote
-            data-testid="hero-gita-shloka"
-            className="w-full rounded-2xl border border-amber-300/20 border-l-2 border-l-amber-400/80 bg-[#070f25]/85 px-4 py-3 text-left"
-          >
-            {p.shlokaVerse ? (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300/90">
-                    {liveAstro.isViewingToday
-                      ? L('ଆଜିର ଗୀତା ଶ୍ଳୋକ', 'आज का गीता श्लोक', "Today's Gita Shloka")
-                      : L('ଦିବ୍ୟ ଗୀତା ଶ୍ଳୋକ', 'दिव्य गीता श्लोक', 'Sacred Gita Shloka')}
-                  </span>
-                  <span className="rounded-full border border-amber-300/30 bg-amber-400/10 px-2 py-0.5 text-[9.5px] font-bold text-amber-200">
-                    {p.shlokaVerse.reference}
-                  </span>
+              {p.chandraRashiLabel && p.chandraRashiLabel.includes(' (') && (
+                <div className={`${limbSub} tabular-nums`}>
+                  {p.chandraRashiLabel.slice(p.chandraRashiLabel.indexOf(' (') + 2).replace(/\)$/, '')}
                 </div>
-                <p className="whitespace-pre-line font-serif text-[13px] sm:text-sm leading-[1.7] text-amber-100">
-                  {p.shlokaVerse.sanskrit}
-                </p>
-                <p className="text-[11.5px] sm:text-xs italic leading-relaxed text-slate-300/90">
-                  “{p.shlokaVerse.meaning}”
-                </p>
-              </div>
-            ) : (
-              <p className="text-xs sm:text-[12.5px] italic leading-relaxed text-amber-100/85">
-                “{p.shloka}”
-              </p>
-            )}
-          </blockquote>
-        </div>
-      </div>
-
-      {/* ═══ BOTTOM CELESTIAL TELEMETRY DOCK (4 Cohesive Architectural Glass Pillars) ═══ */}
-      {sunTimes && (
-        <div className="relative z-10 mt-6 pt-5 border-t border-white/10 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-          {/* Pillar 1: Sunrise & Surya Rashi */}
-          <div className="group relative overflow-hidden rounded-2xl border border-white/10 hover:border-amber-400/40 bg-[#081128]/85 px-3.5 py-3 text-left transition-all">
-            <div className="absolute inset-x-4 top-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400/75 to-transparent" />
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-wider font-bold text-amber-300/85">
-                {L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')}
-              </span>
-              <Sunrise className="h-4 w-4 text-amber-300" />
-            </div>
-            <div className="mt-1 text-sm sm:text-base font-black text-white tabular-nums whitespace-nowrap">
-              {sunTimes.rise}
-            </div>
-            {p.suryaRashiLabel && (
-              <div className="mt-0.5 text-[10.5px] text-slate-400 truncate">
-                {p.suryaRashiLabel}
-              </div>
-            )}
-          </div>
-
-          {/* Pillar 2: Regional Solar Date / Regional Calendar & Era */}
-          <div className="group relative overflow-hidden rounded-2xl border border-amber-300/25 hover:border-amber-300/55 bg-gradient-to-b from-amber-500/[0.08] to-[#081128]/90 px-3.5 py-3 text-left transition-all">
-            <div className="absolute inset-x-4 top-0 h-[2px] bg-gradient-to-r from-transparent via-yellow-300/85 to-transparent" />
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-wider font-bold text-amber-200/90 truncate pr-1">
-                {(p.isOdishaState ?? true)
-                  ? L('ସୌର ମାସ ଓ ତାରିଖ', 'सौर मास व दिनांक', 'Solar Date')
-                  : p.regionalDateTitle || L('ଚାନ୍ଦ୍ର ମାସ ଓ ପକ୍ଷ', 'चंद्र मास व पक्ष', 'Lunar Month')}
-              </span>
-              <Calendar className="h-4 w-4 text-amber-300 shrink-0" />
-            </div>
-            <div className="mt-1 font-serif text-sm sm:text-base font-black text-amber-100 truncate">
-              {(p.isOdishaState ?? true)
-                ? p.odiaSolarLabel ||
-                  (day ? `${L('ତାରିଖ', 'दिनांक', 'Day')} ${formatNumber(day.dayOfMonth)}` : '')
-                : p.regionalDateLabel ||
-                  p.lunarMonthLabel ||
-                  (day ? `${L('ତାରିଖ', 'दिनांक', 'Day')} ${formatNumber(day.dayOfMonth)}` : '')}
-            </div>
-            <div className="mt-0.5 text-[10.5px] text-amber-300/80 font-semibold truncate">
-              {!(p.isOdishaState ?? true) && p.regionalEraSubtitle
-                ? p.regionalEraSubtitle
-                : p.odiaEraSubtitle || p.formattedDateLabel || (day?.panjika?.date ? formatNumber(day.panjika.date) : '')}
-            </div>
-          </div>
-
-          {/* Pillar 3: Moonrise (+ Next Day / No Rise indicator), Moonset & Chandra Rashi */}
-          <div className="group relative overflow-hidden rounded-2xl border border-white/10 hover:border-sky-400/40 bg-[#081128]/85 px-3.5 py-3 text-left transition-all">
-            <div className="absolute inset-x-4 top-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/75 to-transparent" />
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[10px] uppercase tracking-wider font-bold text-sky-300/85">
-                {L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Moonrise')}
-              </span>
-              {sunTimes.noMoonrise ? (
-                <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[8.5px] font-bold text-amber-200 whitespace-nowrap">
-                  {sunTimes.moonrise ? `${sunTimes.moonrise} ${L('(+୧ଦ)', '(+१दि)', '(+1d)')}` : L('ପରଦିନ', 'अगला दिन', 'Next Day')}
-                </span>
-              ) : sunTimes.moonriseNextDay ? (
-                <span className="rounded-full border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 text-[8.5px] font-bold text-sky-200 whitespace-nowrap">
-                  {L('+ ପରଦିନ', '+ अगला दिन', '+ Next Day')}
-                </span>
-              ) : (
-                <MoonStar className="h-4 w-4 text-sky-300" />
               )}
             </div>
-            <div className="mt-1 text-sm sm:text-base font-black text-white tabular-nums whitespace-nowrap">
-              {sunTimes.noMoonrise ? L('ଚନ୍ଦ୍ରୋଦୟ ନାହିଁ', 'चंद्रोदय नहीं', 'No Rise') : sunTimes.moonrise}
-            </div>
-            <div className="mt-0.5 text-[10.5px] text-slate-400 truncate">
-              {sunTimes.moonset
-                ? `${L('ଚନ୍ଦ୍ରାସ୍ତ', 'चंद्रास्त', 'Set')}: ${sunTimes.moonset}${
-                    sunTimes.moonsetNextDay ? L(' (+୧ଦ)', ' (+१दि)', ' (+1d)') : ''
-                  }${p.chandraRashiLabel ? ` • ${p.chandraRashiLabel}` : ''}`
-                : p.chandraRashiLabel || ''}
-            </div>
           </div>
 
-          {/* Pillar 4: Sunset & Lahiri Ayanamsa */}
-          <div className="group relative overflow-hidden rounded-2xl border border-white/10 hover:border-indigo-400/40 bg-[#081128]/85 px-3.5 py-3 text-left transition-all">
-            <div className="absolute inset-x-4 top-0 h-[2px] bg-gradient-to-r from-transparent via-indigo-400/75 to-transparent" />
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-wider font-bold text-indigo-300/85">
-                {L('ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset')}
-              </span>
-              <Sunset className="h-4 w-4 text-indigo-300" />
-            </div>
-            <div className="mt-1 text-sm sm:text-base font-black text-white tabular-nums whitespace-nowrap">
-              {sunTimes.set}
-            </div>
-            <div className="mt-0.5 text-[10.5px] text-slate-400 truncate flex items-center gap-1">
-              <Compass className="h-3 w-3 text-indigo-300 shrink-0" />
+          {/* Regional solar date (Odisha solar day / Bengali, Tamil, Malayalam … calendars) */}
+          {(() => {
+            const regionalTitle = isOdisha
+              ? L('ସୌର ମାସ ଓ ତାରିଖ', 'सौर मास व दिनांक', 'Solar Date')
+              : p.regionalDateTitle;
+            const regionalValue = isOdisha ? p.odiaSolarLabel : p.regionalDateLabel;
+            if (!regionalTitle || !regionalValue || regionalValue === p.lunarMonthLabel) return null;
+            return (
+              <div
+                data-testid="hero-regional-date"
+                className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-2xl bg-dj-surface-2 px-3 py-2.5"
+              >
+                <span className="text-xs font-semibold text-dj-muted">{regionalTitle}</span>
+                <span className="text-sm font-semibold">{regionalValue}</span>
+              </div>
+            );
+          })()}
+
+          {dayLength && (
+            <div className="mt-2 flex items-center justify-center gap-2 text-xs text-dj-muted text-center">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-dj-accent" aria-hidden="true" />
               <span>
-                {L('ଅୟନାଂଶ', 'अयनांश', 'Ayanamsa')}{' '}
-                {formatNumber((activePanjika?.ayanamsa ?? 24.13).toFixed(2))}°
+                {L(
+                  `ଦିନମାନ: ${formatNumber(dayLength.h)} ଘଣ୍ଟା ${formatNumber(dayLength.m)} ମିନିଟ୍ (${formatNumber(dayLength.ghati)} ଘଟୀ ${formatNumber(dayLength.pala)} ପଳ)`,
+                  `दिनमान: ${formatNumber(dayLength.h)} घंटे ${formatNumber(dayLength.m)} मिनट (${formatNumber(dayLength.ghati)} घटी ${formatNumber(dayLength.pala)} पल)`,
+                  `Day Length: ${formatNumber(dayLength.h)}h ${formatNumber(dayLength.m)}m (${formatNumber(dayLength.ghati)} Ghati ${formatNumber(dayLength.pala)} Pala)`
+                )}
               </span>
             </div>
-          </div>
-        </div>
+          )}
+        </section>
       )}
 
-      {/* Serene Vedic Dinamana (Day Length & Danda-Pala) Footer */}
-      {dayLength && (
-        <div className="relative z-10 mt-4 flex items-center justify-center gap-2.5 text-[10.5px] sm:text-[11px] font-bold text-amber-200/85">
-          <span className="h-px flex-1 max-w-[140px] bg-gradient-to-r from-transparent to-amber-300/40" />
-          <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-          <span className="tracking-wide text-center">
-            {L(
-              `ଦିନମାନ: ${formatNumber(dayLength.h)} ଘଣ୍ଟା ${formatNumber(dayLength.m)} ମିନିଟ୍ (${formatNumber(dayLength.ghati)} ଘଟୀ ${formatNumber(dayLength.pala)} ପଳ)`,
-              `दिनमान: ${formatNumber(dayLength.h)} घंटे ${formatNumber(dayLength.m)} मिनट (${formatNumber(dayLength.ghati)} घटी ${formatNumber(dayLength.pala)} पल)`,
-              `Day Length: ${formatNumber(dayLength.h)}h ${formatNumber(dayLength.m)}m (${formatNumber(dayLength.ghati)} Ghati ${formatNumber(dayLength.pala)} Pala)`
-            )}
-          </span>
-          <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-          <span className="h-px flex-1 max-w-[140px] bg-gradient-to-l from-transparent to-amber-300/40" />
-        </div>
+      {p.children}
+
+      {/* ═══ DAILY BHAGAVAD GITA SHLOKA ═══ */}
+      <blockquote data-testid="hero-gita-shloka" className={`${cardCls} border-l-4 border-l-dj-accent`}>
+        {p.shlokaVerse ? (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-dj-accent">
+                {liveAstro.isViewingToday
+                  ? L('ଆଜିର ଗୀତା ଶ୍ଳୋକ', 'आज का गीता श्लोक', "Today's Gita Shloka")
+                  : L('ଦିବ୍ୟ ଗୀତା ଶ୍ଳୋକ', 'दिव्य गीता श्लोक', 'Sacred Gita Shloka')}
+              </span>
+              <span className="rounded-full bg-dj-surface-2 px-2.5 py-0.5 text-xs font-semibold text-dj-muted">
+                {p.shlokaVerse.reference}
+              </span>
+            </div>
+            <p className="whitespace-pre-line font-serif text-base leading-relaxed">{p.shlokaVerse.sanskrit}</p>
+            <p className="text-sm italic leading-relaxed text-dj-muted">“{p.shlokaVerse.meaning}”</p>
+          </div>
+        ) : (
+          <p className="text-sm italic leading-relaxed">“{p.shloka}”</p>
+        )}
+      </blockquote>
+
+      {/* ═══ ONE share button (WhatsApp / status poster studio) ═══ */}
+      {p.onOpenSharePoster && (
+        <button
+          type="button"
+          data-testid="hero-whatsapp-poster-btn"
+          onClick={p.onOpenSharePoster}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-5 min-h-[3.25rem] text-base font-semibold shadow-md cursor-pointer active:scale-[0.98] transition-colors"
+        >
+          <Share2 className="w-5 h-5" aria-hidden="true" />
+          <span>{shareLabel}</span>
+        </button>
       )}
-    </section>
+    </div>
   );
 };

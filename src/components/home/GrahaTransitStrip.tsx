@@ -1455,7 +1455,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
             <Orbit className="h-4 w-4 text-amber-300 animate-spin-slower" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-[15px] font-black tracking-wide text-amber-100 leading-tight">
+            <h2 className="text-sm sm:text-[0.9375rem] font-black tracking-wide text-amber-100 leading-tight">
               {isViewingToday
                 ? L(
                     'ନବଗ୍ରହ ରାଶିଚକ୍ର ଓ ପ୍ରତ୍ୟକ୍ଷ ଗ୍ରହ-ସ୍ଫୁଟ',
@@ -1468,7 +1468,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                     '3D Navagraha Rashi Chakra & Sunrise Sidereal Sputa'
                   )}
             </h2>
-            <p className="text-[11px] text-slate-400 mt-0.5">
+            <p className="text-[0.6875rem] text-slate-400 mt-0.5">
               {isViewingToday
                 ? L(
                     `${formatNumber(12)} ରାଶି ଚକ୍ରରେ ${formatNumber(9)} ଗ୍ରହଙ୍କ ପ୍ରତ୍ୟକ୍ଷ ଭ୍ରମଣ ସ୍ଥିତି`,
@@ -1485,7 +1485,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/25 bg-slate-950/75 px-3 py-1 text-[11px] font-bold text-cyan-200 shadow-inner">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/25 bg-slate-950/75 px-3 py-1 text-[0.6875rem] font-bold text-cyan-200 shadow-inner">
             <Compass className="h-3.5 w-3.5 text-amber-300" />
             <span>
               {L('ଲାହିଡ଼ୀ ଅୟନାଂଶ:', 'लाहिड़ी अयनांश:', 'Lahiri Ayanamsa:')}{' '}
@@ -1500,7 +1500,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
               type="button"
               data-testid="graha-bridge-cosmos"
               onClick={() => onNavigate('cosmos')}
-              className="inline-flex items-center gap-1 rounded-full border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/28 px-3 py-1 text-[11px] font-black text-sky-200 transition-colors cursor-pointer"
+              className="inline-flex min-h-[2.75rem] items-center gap-1 rounded-full border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/28 px-3.5 py-1.5 text-[0.6875rem] font-black text-sky-200 transition-colors cursor-pointer"
             >
               <span>🪐 {L('୩ଡି ବ୍ରହ୍ମାଣ୍ଡ ଖୋଲନ୍ତୁ', '३डी ब्रह्मांड दर्शन', '3D Cosmos Sky')}</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1521,7 +1521,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
         >
           {/* Floating Top HUD */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 pt-3">
-            <div className="inline-flex items-center gap-1.5 min-w-0 rounded-full border border-amber-300/30 bg-slate-950/80 backdrop-blur-md px-2.5 py-1 text-[10px] font-bold text-amber-200">
+            <div className="inline-flex items-center gap-1.5 min-w-0 rounded-full border border-amber-300/30 bg-slate-950/80 backdrop-blur-md px-2.5 py-1 text-[0.6875rem] font-bold text-amber-200">
               {isViewingToday && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />}
               <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
               <span className="truncate">
@@ -1534,7 +1534,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
               <button
                 type="button"
                 onClick={() => setViewMode((v) => (v === '3d' ? 'top' : '3d'))}
-                className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/80 hover:border-amber-300/50 px-2.5 py-1 text-[10px] font-bold text-slate-200 hover:text-amber-200 transition-colors cursor-pointer"
+                className="inline-flex min-h-[2.75rem] items-center gap-1 rounded-full border border-white/15 bg-slate-950/80 hover:border-amber-300/50 px-3 py-1 text-[0.6875rem] font-bold text-slate-200 hover:text-amber-200 transition-colors cursor-pointer"
                 title={L('ଦୃଶ୍ୟ ବଦଳାନ୍ତୁ', 'दृश्य बदलें', 'Switch 3D / Top-Down Zodiac View')}
               >
                 <Eye className="h-3 w-3 text-cyan-300" />
@@ -1548,7 +1548,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
               <button
                 type="button"
                 onClick={() => setAutoOrbit((a) => !a)}
-                className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 hover:border-amber-300/50 text-slate-200 hover:text-amber-200 transition-colors cursor-pointer"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 hover:border-amber-300/50 text-slate-200 hover:text-amber-200 transition-colors cursor-pointer"
                 aria-label={autoOrbit ? 'Pause rotation' : 'Resume rotation'}
                 title={
                   autoOrbit
@@ -1582,7 +1582,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                       {tGraha(activeEntry.graha.key)}
                     </span>
                     <span
-                      className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold border ${
+                      className={`rounded-full px-1.5 py-0.2 text-[0.6875rem] font-bold border ${
                         activeEntry.isRetro
                           ? 'border-rose-400/45 bg-rose-500/20 text-rose-200'
                           : 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
@@ -1593,7 +1593,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                         : L('ମାର୍ଗୀ', 'मार्गी', 'Direct')}
                     </span>
                   </div>
-                  <div className="text-[10.5px] text-slate-300 truncate">
+                  <div className="text-[0.6875rem] text-slate-300 truncate">
                     {tRashi(activeEntry.rashiKey)} • {tNakshatra(activeEntry.nakKey)} (
                     {L('ପାଦ', 'पाद', 'P')}-{formatNumber(activeEntry.nakPada)})
                   </div>
@@ -1606,7 +1606,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                   {formatNumber(String(activeEntry.arcMin).padStart(2, '0'))}′
                   {formatNumber(String(activeEntry.arcSec).padStart(2, '0'))}″
                 </div>
-                <div className="font-mono text-[9.5px] text-amber-300/80">
+                <div className="font-mono text-[0.59375rem] text-amber-300/80">
                   {L('ସ୍ଫୁଟ', 'स्पष्ट', 'Lon')}: {formatNumber(activeEntry.norm.toFixed(2))}°
                 </div>
               </div>
@@ -1654,16 +1654,16 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                   <div className="flex items-center gap-2 min-w-0">
                     <GrahaOrbPreview graha={graha} size={36} active={isSelected} />
                     <div className="min-w-0">
-                      <div className="truncate text-[12.5px] font-black text-slate-50 leading-tight">
+                      <div className="truncate text-[0.78125rem] font-black text-slate-50 leading-tight">
                         {tGraha(graha.key)}
                       </div>
                       <div className="mt-0.5">
                         {item.isRetro ? (
-                          <span className="inline-flex items-center gap-0.5 rounded-full border border-rose-400/45 bg-rose-500/20 px-1.5 py-[1px] text-[9px] font-black text-rose-200 leading-none">
+                          <span className="inline-flex items-center gap-0.5 rounded-full border border-rose-400/45 bg-rose-500/20 px-1.5 py-[1px] text-[0.6875rem] font-black text-rose-200 leading-none">
                             ℞ {L('ବକ୍ରୀ', 'वक्री', 'Retro')}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-1.5 py-[1px] text-[9px] font-bold text-emerald-300 leading-none">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-1.5 py-[1px] text-[0.6875rem] font-bold text-emerald-300 leading-none">
                             <span className="h-1 w-1 rounded-full bg-emerald-400" />
                             {L('ମାର୍ଗୀ', 'मार्गी', 'Direct')}
                           </span>
@@ -1678,7 +1678,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                   <span className="truncate text-xs font-bold text-amber-200">
                     {tRashi(item.rashiKey)}
                   </span>
-                  <span className="font-mono text-[11.5px] font-black text-cyan-200 shrink-0 tabular-nums">
+                  <span className="font-mono text-[0.71875rem] font-black text-cyan-200 shrink-0 tabular-nums">
                     {formatNumber(item.degWhole)}°
                     {formatNumber(String(item.arcMin).padStart(2, '0'))}′
                   </span>
@@ -1696,7 +1696,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                 </div>
 
                 {/* Row 4: Nakshatra & Pada */}
-                <div className="relative mt-2 flex items-center justify-between gap-1 border-t border-white/[0.07] pt-1.5 text-[10.5px] text-slate-300/95">
+                <div className="relative mt-2 flex items-center justify-between gap-1 border-t border-white/[0.07] pt-1.5 text-[0.6875rem] text-slate-300/95">
                   <span className="truncate">
                     <span className="text-amber-300/90 mr-1">✦</span>
                     {tNakshatra(item.nakKey)}

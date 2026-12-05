@@ -567,7 +567,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
 
       {/* Serene Minimal Kalachakra + Regional Sacred Shrine Pill */}
       <div className="mt-2 flex flex-col items-center gap-1 max-w-[290px] text-center">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-[#081026]/95 px-3 py-1 text-[10.5px] font-bold tracking-wide text-amber-200 shadow-md">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-[#081026]/95 px-3 py-1 text-[0.6875rem] font-bold tracking-wide text-amber-200 shadow-md">
           <span
             className={`h-1.5 w-1.5 rounded-full ${
               isViewingToday ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-300/80'
@@ -577,10 +577,10 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
         </div>
         <div
           data-testid="state-sacred-shrine-pill"
-          className="text-[10px] font-bold tracking-wide text-amber-100/90 px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-amber-400/20 truncate max-w-full"
+          className="text-[0.6875rem] font-bold tracking-wide text-dj-accent px-2.5 py-0.5 rounded-full bg-dj-surface-2 border border-dj-line truncate max-w-full"
           title={shrineMeta.sacredPlace[language]}
         >
-          🛕 {shrineMeta.shrineName[language]}
+          {shrineMeta.shrineName[language]}
         </div>
       </div>
     </div>

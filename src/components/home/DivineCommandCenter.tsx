@@ -267,7 +267,7 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
     >
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/20 px-4 py-2.5 sm:px-5 bg-black/20">
-        <span className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.25em] text-amber-200">
+        <span className="flex items-center gap-2 text-[0.6875rem] font-black uppercase tracking-[0.25em] text-amber-200">
           {isViewingToday ? (
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
@@ -283,21 +283,21 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
 
         <div className="flex items-center gap-2">
           {isViewingToday ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 text-[0.6875rem] font-bold text-amber-200">
               <Clock className="h-3 w-3 text-amber-300" />
               <span>
                 {L('ଇଷ୍ଟ କାଳ:', 'इष्ट काल:', 'Vedic Time:')} {formatNumber(pad2(danda))}:{formatNumber(pad2(pala))}:{formatNumber(pad2(vipala))}{' '}
-                <span className="text-[9px] text-amber-300/80">{L('ଦ:ପ:ବି', 'दं:प:वि', 'D:P:V')}</span>
+                <span className="text-[0.6875rem] text-amber-300/80">{L('ଦ:ପ:ବି', 'दं:प:वि', 'D:P:V')}</span>
               </span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-0.5 text-[10px] font-bold text-cyan-200">
+            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-0.5 text-[0.6875rem] font-bold text-cyan-200">
               <Calendar className="h-3 w-3 text-cyan-300" />
               <span>{L('ଚୟନିତ ତାରିଖ', 'चयनित तिथि', 'Selected Date')}</span>
             </span>
           )}
           <span
-            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[0.6875rem] font-black uppercase tracking-wider ${
               isDay
                 ? 'border-amber-400/40 bg-amber-950/50 text-amber-300'
                 : 'border-indigo-400/40 bg-indigo-950/50 text-indigo-300'
@@ -501,7 +501,7 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
                 {clockStr}
                 <span
                   className={`ml-1.5 text-amber-300/90 ${
-                    language === 'en' ? 'text-sm sm:text-base' : 'text-[13px]'
+                    language === 'en' ? 'text-sm sm:text-base' : 'text-[0.8125rem]'
                   }`}
                 >
                   {ampm}
@@ -512,18 +512,18 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
                 🌅 {formatTime(panjika.sunrise)} – 🌇 {formatTime(panjika.sunset)}
               </div>
             )}
-            <div className="mt-1 text-center text-[11px] font-semibold text-slate-300 text-balance px-1">
+            <div className="mt-1 text-center text-[0.6875rem] font-semibold text-slate-300 text-balance px-1">
               {dateStr}
             </div>
           </div>
 
           {/* Next Milestone Countdown Box */}
           <div className="mt-2 w-full rounded-xl border border-amber-400/35 bg-gradient-to-r from-amber-500/10 via-amber-500/20 to-amber-500/10 px-3 py-2 text-center shadow-sm">
-            <div className="text-[10px] font-black uppercase tracking-[0.15em] text-amber-300/90">
+            <div className="text-[0.6875rem] font-black uppercase tracking-[0.15em] text-amber-300/90">
               {nextLabel}
             </div>
             <div
-              className={`text-base sm:text-[17px] font-black text-amber-100 ${
+              className={`text-base sm:text-[1.0625rem] font-black text-amber-100 ${
                 language === 'en' ? 'font-mono' : 'font-sans'
               }`}
             >
@@ -539,7 +539,7 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
 
           {/* Cycle Progress Bar */}
           <div className="mt-2.5 w-full">
-            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] font-bold uppercase text-slate-400">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[0.6875rem] font-bold uppercase text-slate-400">
               <span className="whitespace-nowrap">
                 {formatTime(isDay ? panjika.sunrise : isPreDawn ? (yesterdaySunset || panjika.sunset) : panjika.sunset)}
               </span>
@@ -595,7 +595,7 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
                     <span className="truncate">{e.label}</span>
                   </span>
                   <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-black uppercase tracking-wider ${
                       e.status === 'live'
                         ? e.good
                           ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/50 animate-pulse'
@@ -622,7 +622,7 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
                 </div>
 
                 <div
-                  className={`mt-1 text-xs sm:text-[13px] font-bold text-slate-100 leading-snug ${
+                  className={`mt-1 text-xs sm:text-[0.8125rem] font-bold text-slate-100 leading-snug ${
                     language === 'en' ? 'font-mono' : 'font-sans'
                   }`}
                 >
@@ -630,7 +630,7 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
                 </div>
               </div>
 
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-semibold">
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[0.6875rem] font-semibold">
                 <span className="text-slate-400 truncate">{e.subLabel}</span>
                 <span
                   className={`shrink-0 font-bold ${
@@ -659,7 +659,7 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
                   onClick={() =>
                     onNavigate(e.key === 'brahma' ? 'meditation' : e.key === 'rahu' ? 'mala' : 'todo')
                   }
-                  className="mt-2 pt-1.5 border-t border-white/10 w-full flex items-center justify-between text-[10px] font-bold text-amber-200/90 hover:text-amber-100 cursor-pointer"
+                  className="mt-2 pt-1.5 border-t border-white/10 w-full min-h-[2.75rem] flex items-center justify-between text-[0.6875rem] font-bold text-amber-200/90 hover:text-amber-100 cursor-pointer"
                 >
                   <span>
                     {e.key === 'brahma'

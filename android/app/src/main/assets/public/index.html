@@ -19,15 +19,31 @@
     <meta name="format-detection" content="telephone=no" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: data: blob:; worker-src 'self' blob:;" />
 
+    <!-- Apply the user's saved theme + text size before first paint (no colour flash) -->
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('divyajyoti_appearance_v1');
+          var s = raw ? JSON.parse(raw) : {};
+          var themes = { 'divya-raat': 'dark', 'mandir-laal': 'dark', 'tulsi-van': 'dark', 'bhagwa-prabhat': 'light', 'gangajal': 'light' };
+          var scales = { sm: 0.92, md: 1, lg: 1.12, xl: 1.25 };
+          var theme = themes[s.theme] ? s.theme : 'divya-raat';
+          var r = document.documentElement;
+          r.setAttribute('data-dj-theme', theme);
+          r.setAttribute('data-dj-mode', themes[theme]);
+          r.style.setProperty('--dj-text-scale', String(scales[s.textSize] || 1));
+        } catch (e) {}
+      })();
+    </script>
     <title>DivyaJyoti Vedic Panchang (1900–2150) | दिव्यज्योति वैदिक पंचांग | ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ</title>
     <!-- Future-Ready Fonts: Outfit (Global), Rozha One & Noto Sans Devanagari (Hindi), Noto Sans Oriya (Odia) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@300;400;500;600;700&family=Noto+Sans+Oriya:wght@400;500;600;700&family=Noto+Serif+Oriya:wght@400;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800&family=Rozha+One&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/assets/index-DBBKFYAG.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DZ-9mWmp.css">
+    <script type="module" crossorigin src="/assets/index-CsM-rtEr.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DtoHlTsm.css">
   </head>
-  <body class="bg-cosmic-950 text-slate-100 antialiased overflow-x-clip selection:bg-cosmic-gold selection:text-cosmic-950 min-h-screen">
+  <body class="bg-dj-bg text-slate-100 antialiased overflow-x-clip selection:bg-cosmic-gold selection:text-cosmic-950 min-h-screen">
     <div id="root"></div>
   </body>
 </html>

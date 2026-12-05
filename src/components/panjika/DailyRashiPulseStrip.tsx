@@ -100,7 +100,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
             <Star className="h-4 w-4 sm:h-4.5 sm:w-4.5 text-amber-300" />
           </div>
           <div>
-            <h3 className="font-serif text-[15px] sm:text-lg font-black text-amber-100 leading-snug">
+            <h3 className="font-serif text-[0.9375rem] sm:text-lg font-black text-amber-100 leading-snug">
               {isViewingToday
                 ? L(
                     'ଆଜି ମୋର ଦିନ କିପରି ରହିବ? (୧୨ ରାଶି ଦୈନିକ ଚନ୍ଦ୍ରବଳ)',
@@ -113,7 +113,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
                     `12-Rashi Chandrabala for ${formattedDateLabel || selectedDate || 'Selected Date'}`
                   )}
             </h3>
-            <p className="text-[10.5px] sm:text-[11px] text-slate-300">
+            <p className="text-[0.6875rem] sm:text-[0.6875rem] text-slate-300">
               {L(
                 'ନିଜ ଜନ୍ମ ରାଶି ବାଛନ୍ତୁ — ପ୍ରକୃତ ଗୋଚର ଚନ୍ଦ୍ରରୁ ଶୁଭ ଅଙ୍କ, ରଙ୍ଗ ଓ ପ୍ରତିକାର ଜାଣନ୍ତୁ',
                 'अपनी राशि चुनें — वास्तविक चंद्र गोचर से शुभ अंक, रंग और उपाय जानें',
@@ -123,7 +123,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
           </div>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] sm:text-[10.5px] font-bold text-cyan-200">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 text-[0.6875rem] sm:text-[0.6875rem] font-bold text-cyan-200">
           <span>🌙</span>
           <span>
             {isViewingToday
@@ -158,7 +158,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
               aria-checked={active}
               data-testid={`rashi-btn-${r.key.toLowerCase()}`}
               onClick={() => handleSelectRashi(r.index)}
-              className={`flex items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 sm:px-2 sm:py-2 text-[10.5px] sm:text-xs font-bold transition-all cursor-pointer active:scale-[0.97] ${
+              className={`flex min-h-[2.75rem] items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 sm:px-2 sm:py-2 text-[0.6875rem] sm:text-xs font-bold transition-all cursor-pointer active:scale-[0.97] ${
                 active
                   ? 'border-amber-300 bg-gradient-to-r from-amber-500/30 to-orange-500/20 text-amber-100 shadow-[0_0_16px_rgba(251,191,36,0.3)]'
                   : 'border-white/10 bg-[#070d20]/85 text-slate-300 hover:border-amber-300/40 hover:text-amber-100'
@@ -179,10 +179,10 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
               <span className="text-base sm:text-lg font-serif font-black text-white">
                 {reading.rashi.symbol} {reading.rashi.name[language]}
               </span>
-              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10.5px] font-black ${toneStyle.badge}`}>
+              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[0.6875rem] font-black ${toneStyle.badge}`}>
                 {reading.statusBadge[language]}
               </span>
-              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] font-bold text-slate-300">
+              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.6875rem] font-bold text-slate-300">
                 {(() => {
                   const h = Math.max(1, Math.min(12, reading.transitHouse));
                   const orOrd = ['୧ମ', '୨ୟ', '୩ୟ', '୪ର୍ଥ', '୫ମ', '୬ଷ୍ଠ', '୭ମ', '୮ମ', '୯ମ', '୧୦ମ', '୧୧ଶ', '୧୨ଶ'][h - 1];
@@ -195,7 +195,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
                 })()}
               </span>
             </div>
-            <h4 className="text-sm sm:text-[15px] font-bold text-amber-200 leading-snug">
+            <h4 className="text-sm sm:text-[0.9375rem] font-bold text-amber-200 leading-snug">
               {reading.headline[language]}
             </h4>
             <p className="text-xs text-slate-300 leading-relaxed">{reading.guidance[language]}</p>
@@ -203,7 +203,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
 
           {/* Live Chandrabala Luck Score Badge */}
           <div className={`shrink-0 flex md:flex-col items-center justify-between md:justify-center gap-2 rounded-2xl border px-4 py-2.5 min-w-[118px] ${toneStyle.ring}`}>
-            <span className="text-[10px] font-black uppercase tracking-wider opacity-90">
+            <span className="text-[0.6875rem] font-black uppercase tracking-wider opacity-90">
               {isViewingToday
                 ? L('ଆଜିର ଶୁଭ ବଳ', 'आज का शुभ बल', 'Today Score')
                 : L('ଚନ୍ଦ୍ର ଶୁଭ ବଳ', 'चंद्र शुभ बल', 'Lunar Score')}
@@ -221,14 +221,14 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
         </div>
 
         {/* 3 Micro-Insights: Lucky Color + Lucky Number + Best Window + Remedy */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[0.6875rem]">
           <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 flex items-center gap-2">
             <span
               className="h-3.5 w-3.5 rounded-full border border-white/40 shrink-0"
               style={{ backgroundColor: reading.rashi.colorHex }}
             />
             <div className="min-w-0">
-              <div className="text-[9.5px] uppercase font-bold text-slate-400">
+              <div className="text-[0.59375rem] uppercase font-bold text-slate-400">
                 {L('ଶୁଭ ରଙ୍ଗ ଓ ଅଙ୍କ', 'शुभ रंग व अंक', 'Lucky Color & Number')}
               </div>
               <div className="font-bold text-slate-100 truncate">
@@ -238,7 +238,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
           </div>
 
           <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-            <div className="text-[9.5px] uppercase font-bold text-emerald-300/85">
+            <div className="text-[0.59375rem] uppercase font-bold text-emerald-300/85">
               {bestWindowName ||
                 (isViewingToday
                   ? L('ଆଜିର ଶ୍ରେଷ୍ଠ ସମୟ', 'आज का श्रेष्ठ समय', 'Best Action Window')
@@ -248,7 +248,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
           </div>
 
           <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-            <div className="text-[9.5px] uppercase font-bold text-amber-300/85">
+            <div className="text-[0.59375rem] uppercase font-bold text-amber-300/85">
               {isViewingToday
                 ? L('ଆଜିର ସହଜ ଉପାୟ', 'आज का सरल उपाय', "Today's Vedic Remedy")
                 : L('ସହଜ ବୈଦିକ ଉପାୟ', 'सरल वैदिक उपाय', 'Vedic Remedy')}
@@ -265,7 +265,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
             type="button"
             data-testid="rashi-cta-jataka"
             onClick={() => onNavigate('jataka')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-3.5 py-2 text-xs font-black text-slate-950 shadow-md hover:brightness-105 transition-all cursor-pointer active:scale-[0.98]"
+            className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-3.5 py-2 text-xs font-black text-slate-950 shadow-md hover:brightness-105 transition-all cursor-pointer active:scale-[0.98]"
           >
             <Compass className="h-3.5 w-3.5" />
             <span>
@@ -282,7 +282,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
             type="button"
             data-testid="rashi-cta-palm"
             onClick={() => onNavigate('palm')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-pink-400/50 bg-pink-500/15 hover:bg-pink-500/25 px-3 py-2 text-xs font-bold text-pink-200 transition-all cursor-pointer active:scale-[0.98]"
+            className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl border border-pink-400/50 bg-pink-500/15 hover:bg-pink-500/25 px-3 py-2 text-xs font-bold text-pink-200 transition-all cursor-pointer active:scale-[0.98]"
           >
             <Hand className="h-3.5 w-3.5" />
             <span>
@@ -294,7 +294,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
             type="button"
             data-testid="rashi-cta-mala"
             onClick={() => onNavigate('mala')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/12 hover:bg-amber-500/22 px-3 py-2 text-xs font-bold text-amber-200 transition-all cursor-pointer active:scale-[0.98]"
+            className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/12 hover:bg-amber-500/22 px-3 py-2 text-xs font-bold text-amber-200 transition-all cursor-pointer active:scale-[0.98]"
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span>

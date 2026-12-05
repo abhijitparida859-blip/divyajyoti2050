@@ -7,11 +7,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { DayPanjika } from '../../types/panjika';
-import { WEEKDAYS } from '../../core/panjika/panjika_engine';
-import { getIstCivilDateParts } from '../../core/astronomy/istTime';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 import { Moon, Sparkles, Sun, Clock } from 'lucide-react';
-import { clockToIstInstant, pad2, toClockLabel } from './divineTime';
+import { pad2, toClockLabel } from './divineTime';
+import {
+  CHOGHADIYA_NAME_TR as NAME_TR,
+  CHOGHADIYA_QUALITY as QUALITY,
+  CHOGHADIYA_RULER_TR as RULER_TR,
+  buildChoghadiyaClock,
+  isIstToday,
+} from './choghadiyaClock';
 
 interface Props {
   panjika: DayPanjika;
@@ -19,41 +24,6 @@ interface Props {
   yesterdaySunset: string;
   selectedDate?: string;
 }
-
-const DAY_CYCLE = ['Udveg', 'Chal', 'Labh', 'Amrit', 'Kaal', 'Shubh', 'Rog'];
-const DAY_START = [0, 3, 6, 2, 5, 1, 4]; // Ravivara..Shanivara
-const NIGHT_CYCLE = ['Shubh', 'Amrit', 'Chal', 'Rog', 'Kaal', 'Labh', 'Udveg'];
-const NIGHT_START = [0, 2, 4, 6, 1, 3, 5];
-
-const QUALITY: Record<string, 'good' | 'travel' | 'bad'> = {
-  Amrit: 'good',
-  Shubh: 'good',
-  Labh: 'good',
-  Chal: 'travel',
-  Udveg: 'bad',
-  Rog: 'bad',
-  Kaal: 'bad',
-};
-
-const NAME_TR: Record<string, Record<'or' | 'hi' | 'en', string>> = {
-  Amrit: { or: 'ଅମୃତ ଚୌଘଡ଼ିଆ', hi: 'अमृत चौघड़िया', en: 'Amrit Choghadiya' },
-  Shubh: { or: 'ଶୁଭ ଚୌଘଡ଼ିଆ', hi: 'शुभ चौघड़िया', en: 'Shubh Choghadiya' },
-  Labh: { or: 'ଲାଭ ଚୌଘଡ଼ିଆ', hi: 'लाभ चौघड़िया', en: 'Labh Choghadiya' },
-  Chal: { or: 'ଚଳ ଚୌଘଡ଼ିଆ', hi: 'चल चौघड़िया', en: 'Chal Choghadiya' },
-  Udveg: { or: 'ଉଦ୍ବେଗ ଚୌଘଡ଼ିଆ', hi: 'उद्वेग चौघड़िया', en: 'Udveg Choghadiya' },
-  Rog: { or: 'ରୋଗ ଚୌଘଡ଼ିଆ', hi: 'रोग चौघड़िया', en: 'Rog Choghadiya' },
-  Kaal: { or: 'କାଳ ଚୌଘଡ଼ିଆ', hi: 'काल चौघड़िया', en: 'Kaal Choghadiya' },
-};
-
-const RULER_TR: Record<string, Record<'or' | 'hi' | 'en', string>> = {
-  Amrit: { or: 'ଚନ୍ଦ୍ର (ସର୍ବଶ୍ରେଷ୍ଠ)', hi: 'चंद्र (सर्वश्रेष्ठ)', en: 'Moon · Best' },
-  Shubh: { or: 'ଗୁରୁ (ମଙ୍ଗଳକାରୀ)', hi: 'गुरु (मंगलकारी)', en: 'Jupiter · Auspicious' },
-  Labh: { or: 'ବୁଧ (ଧନ ଓ ବିଦ୍ୟା)', hi: 'बुध (धन व विद्या)', en: 'Mercury · Gain' },
-  Chal: { or: 'ଶୁକ୍ର (ଯାତ୍ରା ଶୁଭ)', hi: 'शुक्र (यात्रा शुभ)', en: 'Venus · Travel' },
-  Udveg: { or: 'ସୂର୍ଯ୍ୟ (ଉଦ୍ବେଗ)', hi: 'सूर्य (उद्वेग)', en: 'Sun · Avoid' },
-  Rog: { or: 'ମଙ୍ଗଳ (କଷ୍ଟକାରକ)', hi: 'मंगल (कष्टकारक)', en: 'Mars · Avoid' },
-  Kaal: { or: 'ଶନି (ବିଘ୍ନକାରକ)', hi: 'शनि (विघ्नकारक)', en: 'Saturn · Avoid' },
-};
 
 const DOT: Record<string, string> = {
   good: 'bg-emerald-400',
@@ -94,7 +64,7 @@ const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
             {title}
           </span>
           {slots.some((s) => s.live) && (
-            <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-300">
+            <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-0.5 text-[0.6875rem] font-black uppercase tracking-wider text-emerald-300">
               ● {L('ବର୍ତ୍ତମାନ ସକ୍ରିୟ', 'वर्तमान चालू', 'ACTIVE NOW')}
             </span>
           )}
@@ -129,12 +99,12 @@ const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
                           {NAME_TR[s.name]?.[language] ?? s.name}
                         </span>
                         {s.live && (
-                          <span className="shrink-0 rounded-full bg-amber-500/30 border border-amber-400/50 px-1.5 py-0.2 text-[8px] font-black text-amber-200">
+                          <span className="shrink-0 rounded-full bg-amber-500/30 border border-amber-400/50 px-1.5 py-0.2 text-[0.6875rem] font-black text-amber-200">
                             {formatNumber(s.progressPct)}%
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-400 truncate">
+                      <div className="text-[0.6875rem] text-slate-400 truncate">
                         {RULER_TR[s.name]?.[language]}
                       </div>
                     </div>
@@ -142,14 +112,14 @@ const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
 
                   <div className="text-right shrink-0">
                     <div
-                      className={`text-[10px] sm:text-[11px] font-bold text-slate-200 ${
+                      className={`text-[0.6875rem] sm:text-[0.6875rem] font-bold text-slate-200 ${
                         language === 'en' ? 'font-mono' : 'font-sans'
                       }`}
                     >
                       {formatTime(toClockLabel(s.start))} – {formatTime(toClockLabel(s.end))}
                     </div>
                     {s.live && (
-                      <div className="text-[9px] font-bold text-emerald-300 tabular-nums">
+                      <div className="text-[0.6875rem] font-bold text-emerald-300 tabular-nums">
                         {L('ବାକି:', 'शेष:', 'Left:')}{' '}
                         {formatNumber(
                           `${pad2(Math.floor(s.remainingSec / 60))}:${pad2(s.remainingSec % 60)}`
@@ -218,81 +188,22 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
     setNow(new Date());
   }, [selectedDate, panjika.date]);
 
-  const isViewingToday = useMemo(() => {
-    const target = selectedDate || panjika.date;
-    const ist = getIstCivilDateParts(now);
-    const todayIso = `${ist.year}-${String(ist.month + 1).padStart(2, '0')}-${String(ist.day).padStart(2, '0')}`;
-    return !target || target === todayIso;
-  }, [selectedDate, panjika.date, now]);
+  const isViewingToday = useMemo(
+    () => isIstToday(selectedDate || panjika.date, now),
+    [selectedDate, panjika.date, now]
+  );
 
   // Only tick every 1s when viewing today & tab is visible
   useVisibilitySafeInterval(() => setNow(new Date()), isViewingToday ? 1000 : null);
 
-  const targetParts = useMemo(() => {
-    const target = selectedDate || panjika.date;
-    if (!isViewingToday && target) {
-      const [y, m, d] = target.split('-').map(Number);
-      if (y && m && d) return { year: y, month: m - 1, day: d };
-    }
-    return getIstCivilDateParts(now);
-  }, [isViewingToday, selectedDate, panjika.date, now]);
-
-  const sunrise = clockToIstInstant(targetParts, panjika.sunrise, 0);
-  const sunset = clockToIstInstant(targetParts, panjika.sunset, 0);
-  let nextRise = clockToIstInstant(targetParts, tomorrowSunrise, 1);
-  if (nextRise && sunset && nextRise <= sunset) nextRise = new Date(nextRise.getTime() + 86400000);
-  let prevSet = clockToIstInstant(targetParts, yesterdaySunset, -1);
-  if (prevSet && sunrise && prevSet >= sunrise) prevSet = new Date(prevSet.getTime() - 86400000);
-
-  const wdIdx = Math.max(0, WEEKDAYS.indexOf(panjika.vaara));
-  const inDay = isViewingToday && !!(sunrise && sunset && now >= sunrise && now < sunset);
-  const morningNight = isViewingToday && !!(sunrise && now < sunrise);
-  const nightFrom = morningNight
-    ? prevSet ?? (sunset ? new Date(sunset.getTime() - 86400000) : null)
-    : sunset;
-  const nightTo = morningNight ? sunrise : nextRise;
-  const inNight = isViewingToday && !!(nightFrom && nightTo && now >= nightFrom && now < nightTo);
-
-  // Authentic Vedic Varapravritti: pre-dawn hours (00:00–Sunrise) belong to the PREVIOUS weekday's night!
-  const nightWdIdx = morningNight ? (wdIdx + 6) % 7 : wdIdx;
-
-  const build = (
-    from: Date | null,
-    to: Date | null,
-    cycle: string[],
-    startIdx: number,
-    liveNow: boolean
-  ): Slot[] => {
-    if (!from || !to || to <= from) return [];
-    const slotLen = (to.getTime() - from.getTime()) / 8;
-    return Array.from({ length: 8 }, (_, i) => {
-      const start = new Date(from.getTime() + i * slotLen);
-      const end = new Date(from.getTime() + (i + 1) * slotLen);
-      const isLive = liveNow && now >= start && now < end;
-      const progressPct = isLive
-        ? Math.min(100, Math.max(0, Math.round(((now.getTime() - start.getTime()) / slotLen) * 100)))
-        : liveNow && now >= end
-          ? 100
-          : 0;
-      const remainingSec = isLive ? Math.max(0, Math.floor((end.getTime() - now.getTime()) / 1000)) : 0;
-      return {
-        name: cycle[(startIdx + i) % cycle.length],
-        start,
-        end,
-        live: isLive,
-        progressPct,
-        remainingSec,
-      };
-    });
-  };
-
-  const daySlots = build(sunrise, sunset, DAY_CYCLE, DAY_START[wdIdx], inDay);
-  const nightSlots = build(nightFrom, nightTo, NIGHT_CYCLE, NIGHT_START[nightWdIdx], inNight);
-
-  const activeSlots = isViewingToday ? (inDay ? daySlots : nightSlots) : daySlots;
-  const liveIdx = activeSlots.findIndex((s) => s.live);
-  const activeIdx = liveIdx >= 0 ? liveIdx : 0;
-  const activeSlot = activeSlots[activeIdx] || null;
+  // Shared IST clock math (also drives the Panjika "Now" card) — see choghadiyaClock.ts
+  const { inDay, morningNight, daySlots, nightSlots, activeSlots, liveIdx, activeIdx, activeSlot } = buildChoghadiyaClock({
+    panjika,
+    tomorrowSunrise,
+    yesterdaySunset,
+    selectedDate,
+    now,
+  });
 
   // Pointer angle on the 8-Sector 3D Astadala Chakra (live needle today; Sunrise slot 1 preview for other dates)
   const dialFraction =
@@ -313,7 +224,7 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
           <Sparkles className="h-4 w-4 text-amber-300" />
           {L('ଅଷ୍ଟଦଳ ଚୌଘଡ଼ିଆ କାଳଚକ୍ର (ଦିବା ଓ ରାତ୍ରି)', 'अष्टदल चौघड़िया कालचक्र (दिन व रात्रि)', 'Astadala Choghadiya Auspicious Clock')}
         </span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.6875rem] font-bold uppercase tracking-wider text-slate-300">
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
             {L('ଶୁଭ / ଅମୃତ / ଲାଭ', 'शुभ / अमृत / लाभ', 'Auspicious')}
@@ -484,7 +395,7 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
             </div>
 
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+              <div className="text-[0.6875rem] font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
                 <Clock className="h-3 w-3" />
                 <span>
                   {!isViewingToday
@@ -518,19 +429,19 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
 
           {isViewingToday ? (
             <div className="rounded-xl border border-amber-400/35 bg-amber-500/15 px-3.5 py-2 text-center shrink-0">
-              <div className="text-[10px] font-bold uppercase text-amber-200/80">
+              <div className="text-[0.6875rem] font-bold uppercase text-amber-200/80">
                 {L('ପରବର୍ତ୍ତୀ ଚୌଘଡ଼ିଆ ପାଇଁ ବାକି', 'अगले चौघड़िया में शेष', 'Next Slot In')}
               </div>
               <div className="font-mono text-base font-black text-amber-100 tabular-nums">
                 {formatNumber(
                   `${pad2(Math.floor(activeSlot.remainingSec / 60))}:${pad2(activeSlot.remainingSec % 60)}`
                 )}{' '}
-                <span className="text-[10px] text-amber-300">{L('ମି:ସେ', 'मि:से', 'm:s')}</span>
+                <span className="text-[0.6875rem] text-amber-300">{L('ମି:ସେ', 'मि:से', 'm:s')}</span>
               </div>
             </div>
           ) : (
             <div className="rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-2 text-center shrink-0">
-              <div className="text-[10px] font-bold uppercase text-cyan-200/90">
+              <div className="text-[0.6875rem] font-bold uppercase text-cyan-200/90">
                 {L('ଅଷ୍ଟଦଳ ଚୌଘଡ଼ିଆ ଚକ୍ର', 'अष्टदल चौघड़िया चक्र', '8-Slot Day Dial')}
               </div>
               <div className="text-xs font-bold text-slate-200 mt-0.5">

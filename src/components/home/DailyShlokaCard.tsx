@@ -73,7 +73,7 @@ export const DailyShlokaCard: React.FC<Props> = React.memo(({ language, selected
           </h3>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-500/12 px-3 py-0.5 text-[11px] font-bold text-amber-200">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-500/12 px-3 py-0.5 text-[0.6875rem] font-bold text-amber-200">
           <Sparkles className="h-3 w-3 text-amber-300" />
           <span>{refBadge}</span>
         </span>
@@ -89,7 +89,7 @@ export const DailyShlokaCard: React.FC<Props> = React.memo(({ language, selected
         “{meaning}”
       </p>
 
-      <div className="mt-3 pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400">
+      <div className="mt-3 pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[0.6875rem] text-slate-400">
         <span>
           ✦{' '}
           {L(
@@ -102,7 +102,7 @@ export const DailyShlokaCard: React.FC<Props> = React.memo(({ language, selected
           <button
             type="button"
             onClick={onSharePoster}
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1 text-[10.5px] font-black text-emerald-200 cursor-pointer transition-colors"
+            className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/15 hover:bg-emerald-500/25 px-3.5 py-1.5 text-[0.6875rem] font-black text-emerald-200 cursor-pointer transition-colors"
           >
             <Share2 className="h-3 w-3" />
             <span>{L('ଶ୍ଳୋକ ଓ ପଞ୍ଚାଙ୍ଗ ପୋଷ୍ଟର ଶେୟାର', 'श्लोक व पंचांग पोस्टर शेयर', 'Share Gita & Panchang Poster')}</span>

@@ -374,16 +374,16 @@ export const MoonOrb3D: React.FC<Props> = ({
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {liveLunarState.isToday ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/60 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/60 px-2 py-0.5 text-[0.6875rem] font-bold text-emerald-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
               <span>{formatTime(liveLunarState.istTimeStr)}</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/35 bg-cyan-950/60 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/35 bg-cyan-950/60 px-2 py-0.5 text-[0.6875rem] font-bold text-cyan-200">
               <span>{L('ଉଦୟ', 'सूर्योदय', 'Sunrise')} {formatTime(liveLunarState.istTimeStr)}</span>
             </span>
           )}
-          <span className="rounded-full border border-amber-400/35 bg-amber-950/40 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+          <span className="rounded-full border border-amber-400/35 bg-amber-950/40 px-2 py-0.5 text-[0.6875rem] font-bold text-amber-200">
             {liveLunarState.livePanjika.noMoonrise
               ? `${L('ଚନ୍ଦ୍ରୋଦୟ ନାହିଁ', 'चंद्रोदय नहीं', 'No Rise')} (${formatTime(liveLunarState.livePanjika.moonrise)}${L(' +୧ଦ', ' +१दि', ' +1d')})`
               : `${L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Rise')} ${formatTime(liveLunarState.livePanjika.moonrise)}${
@@ -406,7 +406,7 @@ export const MoonOrb3D: React.FC<Props> = ({
 
         {/* Top-left Live Elongation & Axial Rotation Badge */}
         <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex flex-col gap-1">
-          <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#060918]/92 px-2 py-0.5 text-[10px] font-semibold text-amber-100">
+          <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#060918]/92 px-2 py-0.5 text-[0.6875rem] font-semibold text-amber-100">
             <RotateCw className={`h-2.5 w-2.5 text-amber-300 ${autoRotate ? 'animate-spin' : ''}`} />
             <span>
               {L('ଅକ୍ଷୀୟ ଘୂର୍ଣ୍ଣନ', 'अक्षीय घूर्णन', 'Axial Spin')} • {formatNumber(liveLunarState.elongationDeg.toFixed(1))}°
@@ -419,7 +419,7 @@ export const MoonOrb3D: React.FC<Props> = ({
           type="button"
           onClick={() => setAutoRotate((v) => !v)}
           title={autoRotate ? L('ଘୂର୍ଣ୍ଣନ ରୋକନ୍ତୁ', 'घूर्णन रोकें', 'Pause Rotation') : L('ଘୂର୍ଣ୍ଣନ ଆରମ୍ଭ କରନ୍ତୁ', 'घूर्णन शुरू करें', 'Resume Rotation')}
-          className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 rounded-lg border border-amber-400/35 bg-[#060918]/92 px-2 py-1 text-[10px] font-bold text-amber-200 hover:bg-amber-500/20 transition cursor-pointer"
+          className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 rounded-lg border border-amber-400/35 bg-[#060918]/92 px-2 py-1 after:absolute after:-inset-[0.5625rem] after:content-[''] text-[0.6875rem] font-bold text-amber-200 hover:bg-amber-500/20 transition cursor-pointer"
         >
           {autoRotate ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5" />}
           <span>{autoRotate ? L('ଘୂର୍ଣ୍ଣନ', 'घूर्णन', 'Spin') : L('ସ୍ଥିର', 'स्थिर', 'Paused')}</span>
@@ -438,14 +438,14 @@ export const MoonOrb3D: React.FC<Props> = ({
 
         {/* Bottom Overlay inside 3D Viewport: Live Active Tithi & Phase Name */}
         <div className="pointer-events-none absolute inset-x-2.5 bottom-2 z-20 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-[#060918]/94 px-2.5 py-1 text-[10px] font-bold text-amber-200 shadow-lg truncate">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-[#060918]/94 px-2.5 py-1 text-[0.6875rem] font-bold text-amber-200 shadow-lg truncate">
             <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
             <span className="truncate">{phaseName}</span>
           </span>
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-cyan-300/45 bg-[#060918]/94 px-2.5 py-1 text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/20 transition cursor-pointer shrink-0"
+            className="pointer-events-auto relative inline-flex items-center gap-1 rounded-full border border-cyan-300/45 bg-[#060918]/94 px-2.5 py-1 after:absolute after:-inset-[0.5625rem] after:content-[''] text-[0.6875rem] font-bold text-cyan-200 hover:bg-cyan-500/20 transition cursor-pointer shrink-0"
           >
             <Eye className="h-3 w-3" />
             {L('ସୂକ୍ଷ୍ମ ଦର୍ଶନ', 'सूक्ष्म दर्शन', 'Inspect')}
@@ -456,7 +456,7 @@ export const MoonOrb3D: React.FC<Props> = ({
       {/* Live Astronomical Telemetry Bar */}
       <div className="mt-2.5 space-y-2 relative z-10">
         <div>
-          <div className="flex items-center justify-between text-[11px] mb-1">
+          <div className="flex items-center justify-between text-[0.6875rem] mb-1">
             <span className="font-bold text-amber-200 truncate">
               {liveTithiTranslated} ({formatNumber(liveLunarState.tithiProgressPct)}%)
             </span>
@@ -473,7 +473,7 @@ export const MoonOrb3D: React.FC<Props> = ({
         </div>
 
         {/* 3 Compact Telemetry Pills: Nakshatra, Lunar Age, Elongation */}
-        <div className="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+        <div className="grid grid-cols-3 gap-1.5 text-center text-[0.6875rem]">
           <div className="rounded-xl border border-white/10 bg-slate-950/60 px-2 py-1.5">
             <div className="text-slate-400 font-semibold">{L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra')}</div>
             <div className="text-cyan-200 font-bold truncate mt-0.5">{liveNakshatraTranslated}</div>
@@ -534,43 +534,43 @@ export const MoonOrb3D: React.FC<Props> = ({
 
               <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                 <div className="rounded-2xl border border-amber-400/25 bg-amber-950/25 p-3">
-                  <div className="text-[10px] uppercase text-amber-300/80 font-bold">
+                  <div className="text-[0.6875rem] uppercase text-amber-300/80 font-bold">
                     {liveLunarState.isToday
                       ? L('ବର୍ତ୍ତମାନ ସକ୍ରିୟ ତିଥି', 'वर्तमान सक्रिय तिथि', 'Live Active Tithi')
                       : L('ଉଦୟକାଳୀନ ତିଥି', 'सूर्योदय तिथि', 'Sunrise Tithi')}
                   </div>
                   <div className="mt-1 font-serif text-sm font-black text-amber-100">{liveTithiTranslated}</div>
-                  <div className="text-[10px] text-amber-300/90 mt-0.5">
+                  <div className="text-[0.6875rem] text-amber-300/90 mt-0.5">
                     {formatNumber(liveLunarState.tithiProgressPct)}% {L('ଭୋଗ ସମ୍ପନ୍ନ', 'भोग संपन्न', 'traversed')}
                   </div>
                 </div>
                 <div className="rounded-2xl border border-cyan-400/25 bg-cyan-950/25 p-3">
-                  <div className="text-[10px] uppercase text-cyan-300/80 font-bold">
+                  <div className="text-[0.6875rem] uppercase text-cyan-300/80 font-bold">
                     {L('ଚନ୍ଦ୍ର ଆଲୋକୀକରଣ', 'चंद्र आलोकीकरण', 'Disk Illumination')}
                   </div>
                   <div className="mt-1 font-serif text-base font-black text-cyan-200">
                     {formatNumber(liveLunarState.illumDisplayStr)}%
                   </div>
-                  <div className="text-[10px] text-cyan-300/80 mt-0.5">
+                  <div className="text-[0.6875rem] text-cyan-300/80 mt-0.5">
                     {L('ଚନ୍ଦ୍ର ଆୟୁ:', 'चंद्र आयु:', 'Lunar Age:')}{' '}
                     {formatNumber(liveLunarState.lunarAgeDays.toFixed(2))} {L('ଦିନ', 'दिन', 'days')}
                   </div>
                 </div>
                 <div className="rounded-2xl border border-indigo-400/25 bg-indigo-950/25 p-3">
-                  <div className="text-[10px] uppercase text-indigo-300/80 font-bold">
+                  <div className="text-[0.6875rem] uppercase text-indigo-300/80 font-bold">
                     {L('ଚନ୍ଦ୍ର ନକ୍ଷତ୍ର ଓ ପାଦ', 'चंद्र नक्षत्र व पाद', 'Lunar Nakshatra')}
                   </div>
                   <div className="mt-1 font-serif text-sm font-black text-indigo-200">
                     {liveNakshatraTranslated} ({L('ପାଦ', 'पाद', 'Pada')}{' '}
                     {formatNumber(liveLunarState.livePanjika.nakshatra.pada)})
                   </div>
-                  <div className="text-[10px] text-indigo-300/80 mt-0.5">
+                  <div className="text-[0.6875rem] text-indigo-300/80 mt-0.5">
                     {L('ଚନ୍ଦ୍ର ସ୍ଫୁଟ:', 'चंद्र स्पष्ट:', 'Sidereal Lon:')}{' '}
                     {formatNumber(liveLunarState.moonSiderealLon.toFixed(2))}°
                   </div>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-3">
-                  <div className="flex items-center gap-1 text-[10px] uppercase text-slate-400">
+                  <div className="flex items-center gap-1 text-[0.6875rem] uppercase text-slate-400">
                     <Orbit className="h-3 w-3 text-amber-300" />
                     {L('ଚନ୍ଦ୍ରୋଦୟ / ଚନ୍ଦ୍ରାସ୍ତ', 'चंद्रोदय / चंद्रास्त', 'Moonrise / Moonset')}
                   </div>
@@ -582,14 +582,14 @@ export const MoonOrb3D: React.FC<Props> = ({
                         }`}
                   </div>
                   {liveLunarState.livePanjika.moonset && (
-                    <div className="text-[10px] text-slate-300 mt-0.5">
+                    <div className="text-[0.6875rem] text-slate-300 mt-0.5">
                       {L('ଚନ୍ଦ୍ରାସ୍ତ:', 'चंद्रास्त:', 'Moonset:')} {formatTime(liveLunarState.livePanjika.moonset)}
                       {liveLunarState.livePanjika.moonsetNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''}
                     </div>
                   )}
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-3">
-                  <div className="flex items-center gap-1 text-[10px] uppercase text-slate-400">
+                  <div className="flex items-center gap-1 text-[0.6875rem] uppercase text-slate-400">
                     <Sun className="h-3 w-3 text-amber-300" />
                     {L('ସୂର୍ଯ୍ୟୋଦୟ / ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्योदय / सूर्यास्त', 'Sunrise / Sunset')}
                   </div>
@@ -599,7 +599,7 @@ export const MoonOrb3D: React.FC<Props> = ({
                   </div>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-3">
-                  <div className="flex items-center gap-1 text-[10px] uppercase text-slate-400">
+                  <div className="flex items-center gap-1 text-[0.6875rem] uppercase text-slate-400">
                     <Compass className="h-3 w-3 text-cyan-300" />
                     {L('ଅୟନାଂଶ (ଲାହିଡ଼ୀ)', 'अयनांश (लाहिड़ी)', 'Lahiri Ayanamsa')}
                   </div>

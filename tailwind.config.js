@@ -22,6 +22,9 @@ export default {
           'accent-2': 'rgb(var(--dj-accent-2) / <alpha-value>)',
           'on-accent': 'rgb(var(--dj-on-accent) / <alpha-value>)',
           danger: 'rgb(var(--dj-danger) / <alpha-value>)',
+          good: 'rgb(var(--dj-good) / <alpha-value>)',
+          bad: 'rgb(var(--dj-bad) / <alpha-value>)',
+          info: 'rgb(var(--dj-info) / <alpha-value>)',
         }
       },
       fontFamily: {

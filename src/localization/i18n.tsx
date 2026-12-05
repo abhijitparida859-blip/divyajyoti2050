@@ -322,6 +322,13 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return 'en';
   });
 
+  // Expose the UI language on <html lang> so screen readers (TalkBack) use the right voice
+  // and CSS can relax Latin-only letter-spacing for Devanagari/Odia conjuncts.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.lang = language;
+  }, [language]);
+
   const setLanguage = (lang: Language) => {
     setLangState(lang);
     try {

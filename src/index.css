@@ -67,6 +67,18 @@
     --dj-danger: 185 40 30;
   }
 
+  /* Status colours: good (shubh), bad (ashubh), info — bright on dark themes, deep on light themes */
+  :root {
+    --dj-good: 110 231 183;
+    --dj-bad: 253 164 175;
+    --dj-info: 125 211 252;
+  }
+  :root[data-dj-mode='light'] {
+    --dj-good: 4 120 87;
+    --dj-bad: 190 18 60;
+    --dj-info: 3 105 161;
+  }
+
   /* User text size (Settings → Text size). Screen only, so A4 print layouts never change. */
   @media screen {
     html {
@@ -109,6 +121,28 @@
 [data-dj-mode='light'] .dj-legacy-page {
   background-color: #060714;
   color: rgb(241 245 249);
+}
+
+/* Redesigned pages follow the user's theme. */
+.dj-page {
+  color: rgb(var(--dj-text));
+}
+
+/* Wide letter-spacing splits Devanagari/Odia conjuncts and matras apart ("ल इ व").
+   Keep tracking for English only on redesigned pages. */
+html[lang]:not([lang='en']) .dj-page [class*='tracking-'] {
+  letter-spacing: normal;
+}
+
+/* Night-sky visual panels (3D Moon, Navagraha, Choghadiya dial …) inside redesigned pages
+   keep a dark "sky" canvas in light themes so their light text stays readable. */
+[data-dj-mode='light'] .dj-stage {
+  background-color: #0b1026;
+  color: rgb(241 245 249);
+  border-radius: 1.5rem;
+}
+[data-dj-mode='light'] .dj-hero-stars {
+  display: none;
 }
 
 /* Custom highly-visible glowing golden cosmic scrollbar */

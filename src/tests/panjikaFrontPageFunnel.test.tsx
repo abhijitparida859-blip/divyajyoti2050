@@ -76,7 +76,7 @@ describe('Page #1 Panjika Conversion Funnel, 12-Rashi Hook & 8-Studio Launchpad'
     }
   });
 
-  it('surfaces Top Controls, 12-Rashi Daily Pulse, all 8 other page cards & cross-page bridges cleanly in OR/HI/EN', () => {
+  it('surfaces the date bar, Aaj overview cards, 12-Rashi Daily Pulse & cross-page bridges cleanly in OR/HI/EN', () => {
     for (const lang of ['or', 'hi', 'en'] as const) {
       localStorage.setItem('divyajyoti_lang', lang);
       const html = renderToStaticMarkup(
@@ -85,11 +85,27 @@ describe('Page #1 Panjika Conversion Funnel, 12-Rashi Hook & 8-Studio Launchpad'
         </I18nProvider>
       );
 
+      // Dec 2026 phone redesign: one date bar (‹ date › + paddhati chip); the city lives in the app header,
+      // and there is exactly one share/poster button (the old top + hero duplicates were merged).
       expect(html).toContain('data-testid="panjika-top-controls"');
-      expect(html).toContain('data-testid="panjika-top-location-btn"');
-      expect(html).toContain('data-testid="panjika-tradition-select"');
-      expect(html).toContain('data-testid="top-whatsapp-poster-btn"');
+      expect(html).toContain('data-testid="panjika-prev-day-btn"');
+      expect(html).toContain('data-testid="panjika-next-day-btn"');
+      expect(html).toContain('data-testid="panjika-date-input"');
+      expect(html).toContain('data-testid="panjika-paddhati-btn"');
+      expect(html).not.toContain('panjika-top-location-btn');
+      expect(html).not.toContain('top-whatsapp-poster-btn');
       expect(html).toContain('data-testid="hero-whatsapp-poster-btn"');
+
+      // Aaj overview cards
+      expect(html).toContain('data-testid="panjika-hero-card"');
+      expect(html).toContain('data-testid="hero-limbs-card"');
+      expect(html).toContain('data-testid="hero-sun-moon-card"');
+      expect(html).toContain('data-testid="panjika-shubh-ashubh-card"');
+      expect(html).toContain('data-testid="panjika-my-rashi-card"');
+      expect(html).toContain('data-testid="hero-gita-shloka"');
+      for (const key of ['abhijit', 'rahu', 'yamaganda', 'gulika']) {
+        expect(html).toContain(`data-testid="panjika-timing-${key}"`);
+      }
 
       expect(html).toContain('data-testid="panjika-daily-rashi-pulse"');
       for (const r of TWELVE_RASHIS) {
@@ -99,10 +115,8 @@ describe('Page #1 Panjika Conversion Funnel, 12-Rashi Hook & 8-Studio Launchpad'
       expect(html).toContain('data-testid="rashi-cta-palm"');
       expect(html).toContain('data-testid="rashi-cta-mala"');
 
-      expect(html).toContain('data-testid="panjika-all-pages-launchpad"');
-      for (const tab of ['palm', 'jataka', 'milan', 'mala', 'meditation', 'todo', 'calendar', 'cosmos']) {
-        expect(html).toContain(`data-testid="launchpad-card-${tab}"`);
-      }
+      // The "8 services" launchpad is gone from this page — the bottom navigation + More sheet open every page.
+      expect(html).not.toContain('panjika-all-pages-launchpad');
 
       expect(html).toContain('data-testid="graha-bridge-cosmos"');
       expect(html).toContain('data-testid="festivals-bridge-calendar"');

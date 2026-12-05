@@ -31,12 +31,7 @@ import { DivineHeroSection } from '../components/home/DivineHeroSection';
 import { GrahaTransitStrip } from '../components/home/GrahaTransitStrip';
 import { MuhurtaMarquee } from '../components/home/MuhurtaMarquee';
 import { DailyRashiPulseStrip } from '../components/panjika/DailyRashiPulseStrip';
-import {
-  PANJIKA_MOBILE_SECTIONS,
-  PanjikaMobileQuickMap,
-  PanjikaMobileStepFooter,
-  PanjikaMobileTabStrip,
-} from '../components/panjika/PanjikaMobileHub';
+import { PANJIKA_MOBILE_SECTIONS, PanjikaMobileTabStrip } from '../components/panjika/PanjikaMobileHub';
 import { PanjikaView } from '../components/panjika/PanjikaView';
 import {
   getRepresentativeLocationForState,
@@ -431,60 +426,26 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     expect(wedScenicHi).not.toContain('अभिजित');
   });
 
-  it('6. Mobile Smart Hub renders all 6 chapters cleanly in OR/HI/EN with zero Odisha leakage & PanjikaView deduplicates repeat blocks', () => {
+  it('6. Phone section chips render all 5 chapters cleanly in OR/HI/EN with zero Odisha leakage & PanjikaView deduplicates repeat blocks', () => {
+    // Dec 2026 phone redesign: 5 chips (Today · Muhurat · Rashifal · Moon & Planets 3D · Festivals).
+    // The old "All" toggle, 6-tile quick map, "8 services" chapter and step footer were removed by design.
+    expect(PANJIKA_MOBILE_SECTIONS.map((s) => s.id)).toEqual(['today', 'timings', 'rashi', 'observatory', 'festivals']);
     for (const lang of ['or', 'hi', 'en'] as const) {
       const stripHtml = renderWithLang(
         lang,
-        <PanjikaMobileTabStrip
-          activeSection="today"
-          allMode={false}
-          onSelectSection={() => {}}
-          onToggleAllMode={() => {}}
-          language={lang}
-        />
+        <PanjikaMobileTabStrip activeSection="today" onSelectSection={() => {}} language={lang} />
       );
       expect(stripHtml).toContain('data-testid="panjika-mobile-hub-tabs"');
-      expect(stripHtml).toContain('data-testid="panjika-mobile-view-toggle"');
+      expect(stripHtml).not.toContain('panjika-mobile-view-toggle');
       const stripText = stripHtml.replace(/&amp;/g, '&');
       for (const sec of PANJIKA_MOBILE_SECTIONS) {
         expect(stripText).toContain(`data-testid="panjika-mobile-tab-${sec.id}"`);
         expect(stripText).toContain(sec.shortLabel[lang]);
       }
 
-      const mapHtml = renderWithLang(
-        lang,
-        <PanjikaMobileQuickMap
-          language={lang}
-          bestWindowPreview="11:45 AM – 12:30 PM"
-          chandraRashiPreview="Simha"
-          nextFestivalPreview="Makar Sankranti"
-          onSelectSection={() => {}}
-          onOpenPoster={() => {}}
-        />
-      );
-      expect(mapHtml).toContain('data-testid="panjika-mobile-quick-map"');
-      for (const tileId of ['timings', 'rashi', 'observatory', 'festivals', 'services', 'poster']) {
-        expect(mapHtml).toContain(`data-testid="panjika-quick-tile-${tileId}"`);
-      }
-
-      const footerHtml = renderWithLang(
-        lang,
-        <PanjikaMobileStepFooter
-          activeSection="timings"
-          onSelectSection={() => {}}
-          language={lang}
-          formatNumber={(n) => String(n)}
-        />
-      );
-      expect(footerHtml).toContain('data-testid="panjika-mobile-step-footer"');
-      expect(footerHtml).toContain('data-testid="panjika-mobile-prev-btn"');
-      expect(footerHtml).toContain('data-testid="panjika-mobile-next-btn"');
-
-      // Zero Odisha leakage inside Mobile Hub components themselves
+      // Zero Odisha leakage inside the chips themselves
       for (const forbidden of ['Srimandir', 'Kohinoor', 'Kalia', 'Odia', 'ଶ୍ରୀମନ୍ଦିର', 'ଓଡ଼ିଆ', 'ओड़िया']) {
         expect(stripHtml).not.toContain(forbidden);
-        expect(mapHtml).not.toContain(forbidden);
-        expect(footerHtml).not.toContain(forbidden);
       }
     }
 
@@ -498,6 +459,9 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     expect(tnHtml).toContain('data-testid="panjika-top-controls"');
     expect(tnHtml).toContain('data-testid="hero-whatsapp-poster-btn"');
     expect(tnHtml).toContain('data-testid="panjika-mobile-hub-tabs"');
+    // Only ONE share/poster button on the page (old top + hero duplicates merged)
+    expect(tnHtml.split('data-testid="hero-whatsapp-poster-btn"').length - 1).toBe(1);
+    expect(tnHtml).not.toContain('top-whatsapp-poster-btn');
     expect(tnHtml).toContain('data-testid="panjika-regional-belas-card"');
     expect(tnHtml).toContain('data-testid="frontpage-tamil-nalla-neram"');
     expect(tnHtml).toContain('data-testid="panjika-ui-disclaimer"');
@@ -519,14 +483,12 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
   });
 
   it('7. Deep Panji fixes: stickyTopPx, ARIA clean tabs, non-today labels, Hero (+1d), CommandCenter pathLength=100, and 360px flex-wrap guards', () => {
-    // 1) PanjikaMobileTabStrip & PanjikaMobileStepFooter: stickyTopPx, no aria-pressed on role="tab", non-today labels
+    // 1) PanjikaMobileTabStrip: stickyTopPx, no aria-pressed on role="tab", non-today labels, ≥44px chips
     const stripNonToday = renderWithLang(
       'en',
       <PanjikaMobileTabStrip
         activeSection="observatory"
-        allMode={false}
         onSelectSection={() => {}}
-        onToggleAllMode={() => {}}
         language="en"
         stickyTopPx={116}
         isViewingToday={false}
@@ -539,20 +501,9 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     expect(tabBtnMatches.length).toBe(PANJIKA_MOBILE_SECTIONS.length);
     for (const attrs of tabBtnMatches) {
       expect(attrs).not.toContain('aria-pressed');
+      expect(attrs).toContain('min-h-[2.75rem]');
     }
-
-    const footerNonToday = renderWithLang(
-      'en',
-      <PanjikaMobileStepFooter
-        activeSection="services"
-        onSelectSection={() => {}}
-        language="en"
-        formatNumber={(n) => String(n)}
-        isViewingToday={false}
-      />
-    );
-    expect(footerNonToday).toContain('Back to Panji Top');
-    expect(footerNonToday).not.toContain("Back to Today's Panji");
+    expect(stripNonToday).toContain('aria-selected="true"');
 
     // 2) DivineHeroSection renders (+1d) on Nakshatra and Karana when endTimeNextDay: true
     const basePanjika = calculatePanjika(civilDate(2027, 0, 15), PURI_LAT, PURI_LON);

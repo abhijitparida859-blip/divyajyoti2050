@@ -24,8 +24,10 @@ interface Props {
   onSelectDate?: (dateIso: string) => void;
 }
 
-interface UpcomingFestivalCard {
+export interface UpcomingFestivalCard {
   date: Date;
+  /** IST civil date YYYY-MM-DD */
+  iso: string;
   dateStr: string;
   daysAway: number;
   titleOr: string;
@@ -49,22 +51,34 @@ interface UpcomingFestivalCard {
   isHoliday: boolean;
 }
 
-export const UpcomingFestivals: React.FC<Props> = React.memo(({
-  latitude,
-  longitude,
-  selectedDate,
-  editionId = 'srimandir',
-  stateEn = 'Odisha',
-  onNavigate,
-  onSelectDate,
-}) => {
-  const { language, formatNumber, tTithiFromKey } = useI18n();
-  const isOdishaState = !stateEn || stateEn === 'Odisha';
-  const stateLabel = getStateTrilingualName(stateEn);
-  const L = (or: string, hi: string, en: string) =>
-    language === 'or' ? or : language === 'hi' ? hi : en;
-
-  const { upcoming, isBaseToday } = useMemo<{ upcoming: UpcomingFestivalCard[]; isBaseToday: boolean }>(() => {
+/**
+ * Scans forward from `selectedDate` (or IST today) with the real calendar engine and returns
+ * the next festival days for the given state/edition — one primary festival per day,
+ * government holidays and major festivals first.
+ */
+export function scanUpcomingFestivals(opts: {
+  latitude: number;
+  longitude: number;
+  selectedDate?: string;
+  editionId?: string;
+  stateEn?: string;
+  /** How many festival days to collect (default 6). */
+  maxCount?: number;
+  /** Day offset to start from (0 = the selected day itself). */
+  startOffset?: number;
+  /** How many days ahead to search (default 45). */
+  maxDays?: number;
+}): { upcoming: UpcomingFestivalCard[]; isBaseToday: boolean } {
+  const {
+    latitude,
+    longitude,
+    selectedDate,
+    editionId = 'srimandir',
+    stateEn = 'Odisha',
+    maxCount = 6,
+    startOffset = 0,
+    maxDays = 45,
+  } = opts;
     const out: UpcomingFestivalCard[] = [];
     const istToday = getIstCivilDateParts(new Date());
     const todayIso = `${istToday.year}-${String(istToday.month + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
@@ -79,8 +93,9 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
 
     const seenIds = new Set<string>();
 
-    for (let i = 0; i <= 45 && out.length < 6; i++) {
+    for (let i = startOffset; i <= maxDays && out.length < maxCount; i++) {
       const targetParts = addCivilDays(baseParts, i);
+      const iso = `${targetParts.year}-${String(targetParts.month + 1).padStart(2, '0')}-${String(targetParts.day).padStart(2, '0')}`;
       const d = civilDate(targetParts.year, targetParts.month, targetParts.day);
       try {
         const dayInfo = calculateOdiaCalendarDay(d, latitude, longitude, editionId, stateEn);
@@ -110,6 +125,7 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
 
             out.push({
               date: d,
+              iso,
               dateStr: dayInfo.dateStr,
               daysAway: i,
               titleOr: primary.nameOr,
@@ -139,7 +155,27 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
       }
     }
     return { upcoming: out, isBaseToday: baseIsToday };
-  }, [latitude, longitude, selectedDate, editionId, stateEn]);
+}
+
+export const UpcomingFestivals: React.FC<Props> = React.memo(({
+  latitude,
+  longitude,
+  selectedDate,
+  editionId = 'srimandir',
+  stateEn = 'Odisha',
+  onNavigate,
+  onSelectDate,
+}) => {
+  const { language, formatNumber, tTithiFromKey } = useI18n();
+  const isOdishaState = !stateEn || stateEn === 'Odisha';
+  const stateLabel = getStateTrilingualName(stateEn);
+  const L = (or: string, hi: string, en: string) =>
+    language === 'or' ? or : language === 'hi' ? hi : en;
+
+  const { upcoming, isBaseToday } = useMemo<{ upcoming: UpcomingFestivalCard[]; isBaseToday: boolean }>(
+    () => scanUpcomingFestivals({ latitude, longitude, selectedDate, editionId, stateEn }),
+    [latitude, longitude, selectedDate, editionId, stateEn]
+  );
 
   if (!upcoming.length) return null;
 
@@ -159,7 +195,7 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
             : L(`${stateLabel.or} ଆଗାମୀ ପର୍ବପର୍ବାଣି ଓ ବ୍ରତ`, `${stateLabel.hi} आगामी पर्व एवं व्रत`, `Upcoming ${stateLabel.en} Festivals & Vratas`)}
         </span>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-rose-400/40 bg-rose-500/15 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-rose-200">
+          <span className="rounded-full border border-rose-400/40 bg-rose-500/15 px-3 py-0.5 text-[0.6875rem] font-black uppercase tracking-widest text-rose-200">
             {L(
               `ଆଗାମୀ ${formatNumber(upcoming.length)} ପ୍ରମୁଖ ପର୍ବ`,
               `आगामी ${formatNumber(upcoming.length)} प्रमुख पर्व`,
@@ -171,7 +207,7 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
               type="button"
               data-testid="festivals-bridge-calendar"
               onClick={() => onNavigate('calendar')}
-              className="inline-flex items-center gap-1 rounded-full border border-teal-400/45 bg-teal-500/15 hover:bg-teal-500/28 px-3 py-1 text-[10.5px] font-black text-teal-200 transition-colors cursor-pointer"
+              className="inline-flex min-h-[2.75rem] items-center gap-1 rounded-full border border-teal-400/45 bg-teal-500/15 hover:bg-teal-500/28 px-3.5 py-1.5 text-[0.6875rem] font-black text-teal-200 transition-colors cursor-pointer"
             >
               <span>🗓️ {L('ସମ୍ପୂର୍ଣ୍ଣ ମାସିକ କ୍ୟାଲେଣ୍ଡର', 'पूरा मासिक कैलेंडर', 'Full Monthly Calendar')}</span>
               <ArrowUpRight className="h-3 w-3" />
@@ -226,13 +262,13 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300">
+                  <span className="inline-flex items-center gap-1.5 text-[0.6875rem] font-bold text-amber-300">
                     <Calendar className="h-3.5 w-3.5 text-amber-400" />
                     <span>{formatShortDateI18n(f.date, language, formatNumber)}</span>
                   </span>
 
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase ${
+                    className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-black uppercase ${
                       f.daysAway === 0
                         ? 'border border-emerald-400/60 bg-emerald-500/25 text-emerald-200'
                         : 'border border-amber-400/35 bg-amber-500/15 text-amber-200'
@@ -252,12 +288,12 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
                   {title}
                 </h4>
 
-                <p className="mt-1 text-[11px] text-slate-300/85 line-clamp-2 leading-relaxed">
+                <p className="mt-1 text-[0.6875rem] text-slate-300/85 line-clamp-2 leading-relaxed">
                   {desc}
                 </p>
               </div>
 
-              <div className="mt-2.5 pt-2 border-t border-white/10 space-y-1 text-[10px]">
+              <div className="mt-2.5 pt-2 border-t border-white/10 space-y-1 text-[0.6875rem]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-cyan-300 truncate">
                     🌙 {tTithiFromKey(f.tithiKey)}
@@ -268,7 +304,7 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
                 </div>
                 {f.isHoliday && (
                   <div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-400/40 px-2 py-0.5 text-[9px] font-bold text-rose-200">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-400/40 px-2 py-0.5 text-[0.6875rem] font-bold text-rose-200">
                       <Award className="h-2.5 w-2.5" />
                       {L('ସରକାରୀ ଛୁଟି', 'सरकारी अवकाश', 'Govt Holiday')}
                     </span>

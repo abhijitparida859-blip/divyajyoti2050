@@ -184,6 +184,17 @@ export function loadSavedUserRashiIndex(): number {
   return 0;
 }
 
+/** True once the user has picked their own Rashi (otherwise the default Mesha is only a placeholder). */
+export function hasSavedUserRashi(): boolean {
+  const s = getSafeStorage();
+  if (!s) return false;
+  try {
+    return s.getItem(USER_RASHI_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function saveUserRashiIndex(index: number): void {
   const s = getSafeStorage();
   if (!s) return;

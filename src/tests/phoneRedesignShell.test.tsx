@@ -106,7 +106,9 @@ describe('Phone redesign shell: themes, text size, 3D quality, bottom nav, first
     }
     const appHtml = renderToStaticMarkup(<App />);
     expect(appHtml).not.toContain('nav-scroll-container');
-    expect(appHtml).toContain('dj-legacy-page');
+    // Aaj (Panjika) is redesigned with theme tokens; pages not yet redesigned still get dj-legacy-page.
+    expect(appHtml).toContain('class="dj-page ');
+    expect(appHtml).not.toContain('dj-legacy-page');
   });
 
   it('first-launch setup is skipped on the server and once marked done', () => {
