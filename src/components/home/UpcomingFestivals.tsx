@@ -182,7 +182,7 @@ export const UpcomingFestivals: React.FC<Props> = React.memo(({
   return (
     <section
       data-testid="upcoming-festivals-card"
-      className="rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
+      className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
     >
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-3 gap-y-2.5 mb-3">
         <div className="min-w-0 sm:flex-1">

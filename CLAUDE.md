@@ -14,7 +14,7 @@ npm run dev -- --host
 # TypeScript check
 npx tsc --noEmit
 
-# Full test suite (93 test files, 437 tests passing at handoff)
+# Full test suite (96 test files, 526 tests passing at handoff)
 npx vitest run
 
 # Production build + sync Android WebView bundle
@@ -60,6 +60,8 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
   - 3D tab: `MoonOrb3D` + `GrahaTransitStrip` (compact `graha-planet-list`). Festivals tab: `UpcomingFestivals` only. Rashifal tab: `DailyRashiPulseStrip`.
   - Every card here uses `dj-*` tokens; only the 3D/sky viewports (DCC sky panel, 3D Moon, Navagraha, hero emblem, choghadiya dial) stay dark. `SmartBannerAd` (shell ad strip) is themed too.
   - `home/choghadiyaClock.ts` holds the shared Choghadiya math.
+- Glossy cards + twinkling stars (Dec 2026): add `dj-gloss` to a card (sheen via `background-image` + `box-shadow` only, so layout is unchanged) and `<TwinkleStars seed={n} />` (`src/components/common/TwinkleStars.tsx`) inline after a card title. Stars hold still when `html[data-dj-motion='calm']` (3D Lite, or Auto on a low-end phone — `isDecorMotionCalm()` in `appearance.ts`) or with reduced motion; gold `--dj-star` in light themes.
+- Panchang book (Aaj → `PanjikaBookCard`): `panjika/panchangBook.ts` builds 14 pages from engine output only (`buildPanchangBook`; Shubh-Ashubh shared with the page via `buildShubhAshubhItems`); `PanchangBookPages.tsx` draws one cream paper page (`variant` `screen` = rem, follows text size; `print` = fixed 520px / 13.5px, dense rows, exactly A5); `PanchangBookReader.tsx` (lazy chunk, portal) does page turn / swipe / contents jump, 2-page spread from 768px, Android back closes it (history marker, double-tap safe), PDF save/share via html2canvas + jsPDF A5. Reading is free; PDF needs PRO or the 24h rewarded pass `PANCHANG_BOOK_PDF_PASS` (`entitlementService.getPanchangBookPdfAccess()`). Tests: `src/tests/panchangBook.test.tsx` (36 States × or/hi/en).
 
 ## 4. Mandatory Engineering Rules
 1. **Strict Page Isolation**: When working on one page/module, do not modify unrelated pages (especially finished `#panjika`, `#calendar`, `#jataka`) unless explicitly requested.

@@ -47,7 +47,7 @@ export const PanjikaDateBar = React.forwardRef<HTMLDivElement, DateBarProps>(
       <div
         ref={ref}
         data-testid="panjika-top-controls"
-        className="rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-1.5 sm:p-2"
+        className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-1.5 sm:p-2"
       >
         <div className="flex items-center gap-1.5 sm:gap-2">
           <button

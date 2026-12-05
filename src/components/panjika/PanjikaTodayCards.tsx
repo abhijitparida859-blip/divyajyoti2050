@@ -5,13 +5,17 @@
 //  • Travel & daily rules (Dishashool + remedy, Tithi food rule, Ritu, Ratrimana)
 //  • My Rashifal summary (12-Rashi Chandrabala engine) with an inline Rashi picker
 //  • Next festivals preview
+//  • Panchang book card (opens the page-turn reader / PDF)
+//  Cards carry .dj-gloss (glossy sheen) and small TwinkleStars beside their titles.
 //  All text uses rem sizes so the user's text-size setting applies.
 // ============================================================================
 import React, { useState } from 'react';
 import {
+  BookOpen,
   Check,
   ChevronRight,
   CircleCheck,
+  Download,
   Flame,
   Leaf,
   MoonStar,
@@ -39,6 +43,7 @@ import {
   type DailyRashiAstroContext,
 } from '../../core/panjika/dailyRashiEngine';
 import { BottomSheet } from '../ui/BottomSheet';
+import { TwinkleStars } from '../common/TwinkleStars';
 
 type Tr = { or: string; hi: string; en: string };
 const pick = (language: Language, t: Tr) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
@@ -119,7 +124,7 @@ const QUALITY_STYLE: Record<ChoghadiyaQuality, { ring: string; icon: React.React
   },
 };
 
-const cardCls = 'rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5';
+const cardCls = 'dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5';
 
 const SeeAllButton: React.FC<{ label: string; onClick: () => void; testId?: string }> = ({ label, onClick, testId }) => (
   <button
@@ -267,6 +272,74 @@ export interface TimingItem {
   endMin?: number;
 }
 
+type AdvWindow = { or: string; hi: string; en: string; startMin: number; endMin: number };
+type MuWindow = { start: string; end: string };
+
+/** "05:40 AM" → minutes after midnight (undefined if the text is not a clock). */
+function clockTextToMinutes(s: string): number | undefined {
+  const m = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(s || '');
+  if (!m) return undefined;
+  let h = parseInt(m[1], 10) % 12;
+  if (m[3].toUpperCase() === 'PM') h += 12;
+  return h * 60 + parseInt(m[2], 10);
+}
+
+/**
+ * Shubh / Ashubh list of the day (Amrita Bela in Odisha, Abhijit, Vijaya, Rahu, Yamaganda, Gulika).
+ * Shared by the Aaj card and the Panchang book so both always show the same windows.
+ * Prefers the engine's regional windows (advanceMuhurtas), else the core muhurta windows.
+ */
+export function buildShubhAshubhItems(args: {
+  language: Language;
+  adv?: Partial<Record<'amritaBela' | 'abhijit' | 'vijaya' | 'rahuKaal' | 'yamaganda' | 'gulikaKaal', AdvWindow>>;
+  mu: { abhijit: MuWindow; rahuKaal: MuWindow; yamaganda: MuWindow; gulika: MuWindow };
+  isOdishaState: boolean;
+  isAbhijitAuspicious: boolean;
+  formatTime: (s: string) => string;
+}): TimingItem[] {
+  const { language, adv, mu, isOdishaState, isAbhijitAuspicious, formatTime } = args;
+  const fromAdv = (
+    key: 'amritaBela' | 'abhijit' | 'vijaya' | 'rahuKaal' | 'yamaganda' | 'gulikaKaal',
+    fallback?: MuWindow
+  ): { window: string; startMin?: number; endMin?: number } | null => {
+    const a = adv?.[key];
+    if (a) return { window: a[language], startMin: a.startMin, endMin: a.endMin };
+    return fallback
+      ? {
+          window: `${formatTime(fallback.start)} – ${formatTime(fallback.end)}`,
+          startMin: clockTextToMinutes(fallback.start),
+          endMin: clockTextToMinutes(fallback.end),
+        }
+      : null;
+  };
+  const items: TimingItem[] = [];
+  if (isOdishaState) {
+    const amrita = fromAdv('amritaBela');
+    if (amrita) items.push({ key: 'amrita', label: pick(language, { or: 'ଅମୃତ ବେଳା', hi: 'अमृत बेला', en: 'Amrita Bela' }), tone: 'good', ...amrita });
+  }
+  const abhijit = fromAdv('abhijit', mu.abhijit);
+  if (abhijit) {
+    items.push({
+      key: 'abhijit',
+      label: pick(language, { or: 'ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ', hi: 'अभिजित मुहूर्त', en: 'Abhijit Muhurta' }),
+      tone: isAbhijitAuspicious ? 'good' : 'neutral',
+      note: isAbhijitAuspicious
+        ? undefined
+        : pick(language, { or: 'ବୁଧବାରରେ ଶୁଭ ନୁହେଁ', hi: 'बुधवार को शुभ नहीं', en: 'Not auspicious on Wednesday' }),
+      ...abhijit,
+    });
+  }
+  const vijaya = fromAdv('vijaya');
+  if (vijaya) items.push({ key: 'vijaya', label: pick(language, { or: 'ବିଜୟ ମୁହୂର୍ତ୍ତ', hi: 'विजय मुहूर्त', en: 'Vijaya Muhurta' }), tone: 'good', ...vijaya });
+  const rahu = fromAdv('rahuKaal', mu.rahuKaal);
+  if (rahu) items.push({ key: 'rahu', label: pick(language, { or: 'ରାହୁ କାଳ', hi: 'राहु काल', en: 'Rahu Kaal' }), tone: 'bad', ...rahu });
+  const yama = fromAdv('yamaganda', mu.yamaganda);
+  if (yama) items.push({ key: 'yamaganda', label: pick(language, { or: 'ଯମଗଣ୍ଡ', hi: 'यमगण्ड', en: 'Yamaganda' }), tone: 'bad', ...yama });
+  const gulika = fromAdv('gulikaKaal', mu.gulika);
+  if (gulika) items.push({ key: 'gulika', label: pick(language, { or: 'ଗୁଳିକ କାଳ', hi: 'गुलिक काल', en: 'Gulika Kaal' }), tone: 'bad', ...gulika });
+  return items;
+}
+
 interface ShubhAshubhProps {
   language: Language;
   items: TimingItem[];
@@ -301,8 +374,9 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
   return (
   <section data-testid="panjika-shubh-ashubh-card" className={cardCls}>
     <div className="flex items-center justify-between gap-2">
-      <h3 className="text-base font-semibold">
+      <h3 className="text-base font-semibold flex items-center gap-2 min-w-0">
         {pick(language, { or: 'ଶୁଭ ଓ ଅଶୁଭ ସମୟ', hi: 'शुभ व अशुभ समय', en: 'Good & bad times' })}
+        <TwinkleStars seed={4} />
       </h3>
       <SeeAllButton
         testId="panjika-shubh-see-all"
@@ -408,8 +482,9 @@ export const PanjikaRulesCard: React.FC<RulesCardProps> = ({
 
   return (
     <section data-testid="panjika-rules-card" className={cardCls}>
-      <h3 className="text-base font-semibold">
+      <h3 className="text-base font-semibold flex items-center gap-2">
         {pick(language, { or: 'ଯାତ୍ରା ଓ ନିୟମ', hi: 'यात्रा व नियम', en: 'Travel & daily rules' })}
+        <TwinkleStars seed={5} />
       </h3>
       <ul className="mt-2 divide-y divide-dj-line">
         {rows.map((r) => (
@@ -463,6 +538,7 @@ export const PanjikaMyRashiCard: React.FC<MyRashiProps> = ({
         <h3 className="text-base font-semibold flex items-center gap-2">
           <Star className="w-5 h-5 text-dj-accent" aria-hidden="true" />
           {pick(language, { or: 'ମୋ ରାଶିଫଳ', hi: 'मेरा राशिफल', en: 'My Rashifal' })}
+          <TwinkleStars seed={6} />
         </h3>
         {hasRashi ? (
           <SeeAllButton
@@ -601,6 +677,7 @@ export const PanjikaNextFestivalsCard: React.FC<NextFestivalsProps> = ({
         <h3 className="text-base font-semibold flex items-center gap-2">
           <Flame className="w-5 h-5 text-dj-accent" aria-hidden="true" />
           {pick(language, { or: 'ଆଗାମୀ ପର୍ବ', hi: 'आगामी पर्व', en: 'Coming festivals' })}
+          <TwinkleStars seed={7} />
         </h3>
         <SeeAllButton
           testId="panjika-festivals-see-all"
@@ -642,3 +719,72 @@ export const PanjikaNextFestivalsCard: React.FC<NextFestivalsProps> = ({
     </section>
   );
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. Panchang book — read the whole day like a book, save it as PDF
+// ─────────────────────────────────────────────────────────────────────────────
+interface BookCardProps {
+  language: Language;
+  formatNumber: (n: number | string) => string;
+  pageCount: number;
+  isViewingToday: boolean;
+  dateLabel: string;
+  onOpen: () => void;
+  onOpenPdf: () => void;
+}
+
+export const PanjikaBookCard: React.FC<BookCardProps> = ({
+  language,
+  formatNumber,
+  pageCount,
+  isViewingToday,
+  dateLabel,
+  onOpen,
+  onOpenPdf,
+}) => (
+  <section data-testid="panjika-book-card" className={cardCls}>
+    <div className="flex items-start gap-3">
+      <span
+        aria-hidden="true"
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-dj-accent/15 text-dj-accent"
+      >
+        <BookOpen className="h-6 w-6" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h3 className="text-base font-semibold flex items-center gap-2">
+          {isViewingToday
+            ? pick(language, { or: 'ଆଜିର ପଞ୍ଜି ପୁସ୍ତକ', hi: 'आज का पंचांग पुस्तक', en: "Today's Panchang book" })
+            : pick(language, { or: 'ପଞ୍ଜି ପୁସ୍ତକ', hi: 'पंचांग पुस्तक', en: 'Panchang book' })}
+          <TwinkleStars seed={8} />
+        </h3>
+        <p className="mt-0.5 text-sm leading-snug text-dj-muted">
+          {pick(language, {
+            or: `${dateLabel} · ${formatNumber(pageCount)} ପୃଷ୍ଠା — ପଞ୍ଚାଙ୍ଗ, ମୁହୂର୍ତ୍ତ, ହୋରା, ଲଗ୍ନ, ପର୍ବ ଓ ଗୀତା ଶ୍ଳୋକ ବହି ପରି ପଢ଼ନ୍ତୁ`,
+            hi: `${dateLabel} · ${formatNumber(pageCount)} पृष्ठ — पंचांग, मुहूर्त, होरा, लग्न, पर्व व गीता श्लोक किताब की तरह पढ़ें`,
+            en: `${dateLabel} · ${pageCount} pages — read the Panchang, muhurats, horas, lagnas, festivals and Gita verse like a book`,
+          })}
+        </p>
+      </div>
+    </div>
+    <div className="mt-3 grid grid-cols-1 min-[400px]:grid-cols-2 gap-2">
+      <button
+        type="button"
+        data-testid="panjika-book-open"
+        onClick={onOpen}
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-dj-accent text-dj-on-accent px-4 min-h-[2.75rem] text-sm font-semibold cursor-pointer active:scale-[0.98]"
+      >
+        <BookOpen className="h-4 w-4" aria-hidden="true" />
+        {pick(language, { or: 'ପୁସ୍ତକ ଖୋଲନ୍ତୁ', hi: 'पुस्तक खोलें', en: 'Open the book' })}
+      </button>
+      <button
+        type="button"
+        data-testid="panjika-book-pdf"
+        onClick={onOpenPdf}
+        className="inline-flex items-center justify-center gap-2 rounded-full border border-dj-line bg-dj-surface-2 text-dj-text px-4 min-h-[2.75rem] text-sm font-semibold cursor-pointer hover:border-dj-accent/60 active:scale-[0.98]"
+      >
+        <Download className="h-4 w-4 text-dj-accent" aria-hidden="true" />
+        {pick(language, { or: 'PDF ସେଭ୍ କରନ୍ତୁ', hi: 'PDF सेव करें', en: 'Save as PDF' })}
+      </button>
+    </div>
+  </section>
+);

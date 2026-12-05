@@ -341,6 +341,9 @@ export function buildProfileKey(nativeName: string, dob: string, tob: string): s
   return `${nativeName.trim().toLowerCase()}|${dob.trim()}|${normTob}`;
 }
 
+/** Rewarded-ad pass key for the Panchang book PDF (24 hours). */
+export const PANCHANG_BOOK_PDF_PASS = 'panchang_book_pdf';
+
 export const entitlementService = {
   getState(): CommerceState {
     return loadState();
@@ -1302,6 +1305,16 @@ export const entitlementService = {
     const s = loadState();
     if (s.unlockedFamilyTithiSheet) return true;
     return this.hasRewardedPass('family_tithi_sheet_pdf');
+  },
+
+  /**
+   * Panchang book PDF (Panji page). Reading the book on screen is always free;
+   * saving / sharing it as PDF needs PRO or one rewarded ad (24-hour pass), like the other PDFs.
+   */
+  getPanchangBookPdfAccess(): { allowed: boolean; via: 'pro' | 'rewarded' | 'locked' } {
+    if (this.isProOrHigher()) return { allowed: true, via: 'pro' };
+    if (this.hasRewardedPass(PANCHANG_BOOK_PDF_PASS)) return { allowed: true, via: 'rewarded' };
+    return { allowed: false, via: 'locked' };
   },
 
   /**

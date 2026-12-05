@@ -141,8 +141,105 @@ html[lang]:not([lang='en']) .dj-page [class*='tracking-'] {
   color: rgb(241 245 249);
   border-radius: 1.5rem;
 }
-[data-dj-mode='light'] .dj-hero-stars {
-  display: none;
+/* ── Panchang page polish (Dec 2026): glossy cards + small twinkling stars ──
+   The gloss uses only background-image and box-shadow, so card size, overflow and stacking
+   stay exactly as before. Stars are tiny decorative SVGs (TwinkleStars.tsx) and the hero's
+   dot stars; they hold still when the phone asks for reduced motion, or when 3D quality is
+   "Lite" / a low-end phone (html[data-dj-motion='calm'], set by appearance.ts). */
+:root {
+  --dj-star: 255 233 168;
+}
+:root[data-dj-mode='light'] {
+  --dj-star: 212 148 18;
+}
+.dj-gloss {
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.08) 0%,
+    rgb(255 255 255 / 0.025) 34%,
+    rgb(255 255 255 / 0) 58%
+  );
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 12px 28px -18px rgb(0 0 0 / 0.7);
+}
+[data-dj-mode='light'] .dj-gloss {
+  background-image: linear-gradient(
+    180deg,
+    rgb(var(--dj-accent) / 0.075) 0%,
+    rgb(var(--dj-accent) / 0.025) 36%,
+    rgb(var(--dj-accent) / 0) 62%
+  );
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 12px 26px -18px rgb(var(--dj-text) / 0.45);
+}
+@keyframes djTwinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.6) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(20deg);
+  }
+}
+.dj-twinkle {
+  display: inline-block;
+  flex-shrink: 0;
+  position: relative;
+  color: rgb(var(--dj-star));
+  animation: djTwinkle 3.4s ease-in-out infinite;
+}
+/* Light themes: the hero's night-sky dots become small gold glints instead of disappearing. */
+[data-dj-mode='light'] .dj-hero-stars > span {
+  background-color: rgb(var(--dj-star) / 0.85);
+  box-shadow: none !important;
+}
+html[data-dj-motion='calm'] .dj-twinkle,
+html[data-dj-motion='calm'] .dj-hero-stars > span {
+  animation: none;
+  opacity: 0.7;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dj-twinkle,
+  .dj-hero-stars > span {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+/* ── Panchang book reader: page-turn (PanchangBookReader.tsx) ── */
+@keyframes djBookTurnNext {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) rotateY(-16deg) translateX(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes djBookTurnPrev {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) rotateY(16deg) translateX(-1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dj-book-turn-next {
+  transform-origin: left center;
+  animation: djBookTurnNext 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.dj-book-turn-prev {
+  transform-origin: right center;
+  animation: djBookTurnPrev 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dj-book-turn-next,
+  .dj-book-turn-prev {
+    animation: none;
+  }
 }
 
 /* Custom highly-visible glowing golden cosmic scrollbar */

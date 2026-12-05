@@ -155,6 +155,8 @@ export function applyAppearanceToDocument(state: AppearanceState): void {
   const meta = getThemeMeta(state.theme);
   root.setAttribute('data-dj-theme', meta.id);
   root.setAttribute('data-dj-mode', meta.mode);
+  // Decorative motion (twinkling stars): calm on "Lite" 3D and on low-end phones to save battery.
+  root.setAttribute('data-dj-motion', isDecorMotionCalm(state.threeD) ? 'calm' : 'full');
   root.style.setProperty('--dj-text-scale', String(getTextScale(state.textSize)));
   root.style.colorScheme = meta.mode;
   const themeColor = document.querySelector('meta[name="theme-color"]');
@@ -187,6 +189,11 @@ export function isLowEndDevice(): boolean {
   const mem = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : 8;
   const cores = typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 8;
   return mem <= 3 || cores <= 4;
+}
+
+/** True when small decorative animations should hold still (3D "Lite", or "Auto" on a low-end phone). */
+export function isDecorMotionCalm(threeD: ThreeDQuality): boolean {
+  return threeD === 'lite' || (threeD === 'auto' && isLowEndDevice());
 }
 
 /**

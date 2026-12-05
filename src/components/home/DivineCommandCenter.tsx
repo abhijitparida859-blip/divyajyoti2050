@@ -10,6 +10,7 @@ import { useI18n } from '../../localization/i18n';
 import { DayPanjika, MuhurtaWindow } from '../../types/panjika';
 import { MoonStar, Sunrise, Sunset, Sparkles, ShieldAlert, Clock, Calendar } from 'lucide-react';
 import { clockToIstInstant, pad2, parseClock } from './divineTime';
+import { TwinkleStars } from '../common/TwinkleStars';
 import type { NavTab } from '../layout/NavigationBar';
 import {
   CivilDateParts,
@@ -535,9 +536,10 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
 
   if (part === 'events') {
     return (
-      <section data-testid="dcc-events-card" className="rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5">
-        <h3 className="mb-2.5 text-base font-semibold">
+      <section data-testid="dcc-events-card" className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5">
+        <h3 className="mb-2.5 text-base font-semibold flex items-center gap-2">
           {L('ମୁଖ୍ୟ ମୁହୂର୍ତ୍ତ ଓ ବର୍ଜିତ କାଳ', 'मुख्य मुहूर्त व वर्जित काल', 'Key muhurats & times to avoid')}
+          <TwinkleStars seed={12} />
         </h3>
         {eventsGrid}
       </section>
@@ -547,7 +549,7 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
   return (
     <section
       data-testid="dcc-kalachakra-card"
-      className="relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text flex flex-col"
+      className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text flex flex-col"
     >
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dj-line px-4 py-2.5 sm:px-5">

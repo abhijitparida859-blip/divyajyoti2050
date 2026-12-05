@@ -11,11 +11,12 @@ import type { Language } from '../../localization/i18n';
 import type { DailyLagnaInfo, PlanetaryHoraSlot } from '../../core/panjika/odia_calendar_engine';
 import { TWELVE_RASHIS } from '../../core/panjika/dailyRashiEngine';
 import { istMinutesToClock } from './PanjikaTodayCards';
+import { TwinkleStars } from '../common/TwinkleStars';
 
 type Tr = { or: string; hi: string; en: string };
 const pick = (language: Language, t: Tr) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
 
-const cardCls = 'rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5';
+const cardCls = 'dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5';
 
 type RowStatus = 'live' | 'upcoming' | 'done';
 
@@ -202,6 +203,7 @@ export const PanjikaHoraCard: React.FC<HoraCardProps> = ({ language, formatTime,
       <h3 className="flex items-center gap-2 text-base font-semibold">
         <Orbit className="h-4 w-4 text-dj-accent" aria-hidden="true" />
         {pick(language, { or: 'ଗ୍ରହ ହୋରା (୨୪ ଘଣ୍ଟା)', hi: 'ग्रह होरा (२४ घंटे)', en: 'Planetary Hora (24 hours)' })}
+        <TwinkleStars seed={9} />
       </h3>
       <p className="mt-1 mb-3 text-sm leading-snug text-dj-muted">
         {pick(language, {
@@ -289,6 +291,7 @@ export const PanjikaLagnaCard: React.FC<LagnaCardProps> = ({ language, formatNum
       <h3 className="flex items-center gap-2 text-base font-semibold">
         <Sunrise className="h-4 w-4 text-dj-accent" aria-hidden="true" />
         {pick(language, { or: 'ଆଜିର ଲଗ୍ନ ସାରଣୀ (୧୨)', hi: 'आज की लग्न सारणी (१२)', en: 'Lagna table (12 rising signs)' })}
+        <TwinkleStars seed={10} />
       </h3>
       <p className="mt-1 mb-3 text-sm leading-snug text-dj-muted">
         {pick(language, {

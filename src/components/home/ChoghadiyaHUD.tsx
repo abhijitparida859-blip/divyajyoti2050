@@ -10,6 +10,7 @@ import { DayPanjika } from '../../types/panjika';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 import { Moon, Sparkles, Sun, Clock } from 'lucide-react';
 import { pad2, toClockLabel } from './divineTime';
+import { TwinkleStars } from '../common/TwinkleStars';
 import {
   CHOGHADIYA_NAME_TR as NAME_TR,
   CHOGHADIYA_QUALITY as QUALITY,
@@ -224,13 +225,14 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
   return (
     <section
       data-testid="choghadiya-card"
-      className="relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
+      className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
     >
       {/* Header */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-base font-semibold">
           <Sparkles className="h-4 w-4 text-dj-accent" aria-hidden="true" />
           {L('ଅଷ୍ଟଦଳ ଚୌଘଡ଼ିଆ (ଦିବା ଓ ରାତ୍ରି)', 'अष्टदल चौघड़िया (दिन व रात)', 'Choghadiya (day & night)')}
+          <TwinkleStars seed={11} />
         </h3>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-dj-muted">
           <span className="flex items-center gap-1">

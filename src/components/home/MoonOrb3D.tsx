@@ -357,7 +357,7 @@ export const MoonOrb3D: React.FC<Props> = ({
   return (
     <div
       data-testid="moon-orb-card"
-      className="relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5 flex flex-col justify-between"
+      className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5 flex flex-col justify-between"
     >
       {/* Top Header Bar: Pure Odia/Hindi/English Title + Live/Sunrise Clock + Moonrise */}
       <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 text-xs relative z-10">

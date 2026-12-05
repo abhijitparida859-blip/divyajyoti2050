@@ -88,7 +88,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
   return (
     <section
       data-testid="panjika-daily-rashi-pulse"
-      className="rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
+      className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
     >
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 pb-3 border-b border-dj-line">

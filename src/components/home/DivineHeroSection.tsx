@@ -30,6 +30,7 @@ import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import { formatIstClock, getIstCivilDateParts, getIstClockMinutes } from '../../core/astronomy/istTime';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 import { SacredHeroEmblem3D } from './SacredHeroEmblem3D';
+import { TwinkleStars } from '../common/TwinkleStars';
 
 export interface HeroDayInfo {
   panjika: DayPanjika;
@@ -111,7 +112,7 @@ function cleanGreetingText(raw: string): string {
   return raw.replace(/^[^\p{L}\p{N}]+/u, '').trim() || raw;
 }
 
-const cardCls = 'rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5';
+const cardCls = 'dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5';
 
 export const DivineHeroSection: React.FC<Props> = (p) => {
   const { day, language, formatNumber, formatTime } = p;
@@ -279,10 +280,11 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
       {/* ═══ HERO: 3D Kalachakra + big Tithi ═══ */}
       <section
         data-testid="panjika-hero-card"
-        className="relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text px-4 pt-4 pb-5 sm:p-6"
+        className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text px-4 pt-4 pb-5 sm:p-6"
         style={{
+          // Glossy top sheen + the accent glow (inline, so it replaces .dj-gloss's own sheen here)
           backgroundImage:
-            'radial-gradient(ellipse 90% 60% at 50% 0%, rgb(var(--dj-accent) / 0.16), transparent 70%), radial-gradient(ellipse 60% 50% at 100% 100%, rgb(var(--dj-accent-2) / 0.10), transparent 70%)',
+            'linear-gradient(180deg, rgb(255 255 255 / 0.07) 0%, rgb(255 255 255 / 0) 42%), radial-gradient(ellipse 90% 60% at 50% 0%, rgb(var(--dj-accent) / 0.16), transparent 70%), radial-gradient(ellipse 60% 50% at 100% 100%, rgb(var(--dj-accent-2) / 0.10), transparent 70%)',
         }}
       >
         {/* Quiet starfield (dark themes only — hidden in light themes via index.css) */}
@@ -486,7 +488,10 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
 
       {/* ═══ 4 PANCHANGA LIMBS ═══ */}
       <section data-testid="hero-limbs-card" className={cardCls}>
-        <h3 className="text-base font-semibold mb-2.5">{L('ଆଜିର ପଞ୍ଚାଙ୍ଗ', 'पंचांग', 'Panchang')}</h3>
+        <h3 className="text-base font-semibold mb-2.5 flex items-center gap-2">
+          {L('ଆଜିର ପଞ୍ଚାଙ୍ଗ', 'पंचांग', 'Panchang')}
+          <TwinkleStars seed={1} />
+        </h3>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           <div className={limbTile}>
             <div className={limbLabel}>
@@ -618,7 +623,10 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
       {sunTimes && (
         <section data-testid="hero-sun-moon-card" className={cardCls}>
           <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1.5">
-            <h3 className="text-base font-semibold">{L('ସୂର୍ଯ୍ୟ ଓ ଚନ୍ଦ୍ର', 'सूर्य व चंद्र', 'Sun & Moon')}</h3>
+            <h3 className="text-base font-semibold flex items-center gap-2">
+              {L('ସୂର୍ଯ୍ୟ ଓ ଚନ୍ଦ୍ର', 'सूर्य व चंद्र', 'Sun & Moon')}
+              <TwinkleStars seed={2} />
+            </h3>
             {p.onOpenMoon3D && (
               <button
                 type="button"
@@ -741,10 +749,11 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
         {shownVerse ? (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-dj-accent">
+              <span className="text-sm font-semibold text-dj-accent inline-flex items-center gap-2">
                 {liveAstro.isViewingToday
                   ? L('ଆଜିର ଗୀତା ଶ୍ଳୋକ', 'आज का गीता श्लोक', "Today's Gita Shloka")
                   : L('ଦିବ୍ୟ ଗୀତା ଶ୍ଳୋକ', 'दिव्य गीता श्लोक', 'Sacred Gita Shloka')}
+                <TwinkleStars seed={3} />
               </span>
               <span className="rounded-full bg-dj-surface-2 px-2.5 py-0.5 text-xs font-semibold text-dj-muted">
                 {shownVerse.reference}

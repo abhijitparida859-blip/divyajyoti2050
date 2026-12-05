@@ -1433,7 +1433,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
   return (
     <section
       data-testid="graha-observatory-section"
-      className="relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
+      className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
     >
       {/* Section Header */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
