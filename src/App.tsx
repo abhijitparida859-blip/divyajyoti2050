@@ -2,7 +2,12 @@ import React, { Suspense, lazy, useCallback, useEffect, useState, useTransition 
 import { I18nProvider, useI18n } from './localization/i18n';
 import { ANTI_SCREENSHOT_LOCK_ENABLED, useAntiScreenshotGuard } from './core/security/screenCaptureGuard';
 import { Header } from './components/layout/Header';
-import { NavigationBar, NavTab } from './components/layout/NavigationBar';
+import type { NavTab } from './components/layout/NavigationBar';
+import { BottomNav } from './components/layout/BottomNav';
+import { SettingsSheet } from './components/settings/SettingsSheet';
+import { FirstLaunchSetup } from './components/onboarding/FirstLaunchSetup';
+import { isFirstLaunchSetupNeeded } from './core/ui/firstLaunch';
+import { applyAppearanceToDocument, loadAppearance } from './core/ui/appearance';
 import { PanjikaView } from './components/panjika/PanjikaView';
 import { OdiaCalendarView } from './components/calendar/OdiaCalendarView';
 import { AccountVaultModal } from './components/commerce/AccountVaultModal';
@@ -140,13 +145,18 @@ const MainAppContent: React.FC = () => {
     return inferStateFromLocation(savedLoc) === 'Odisha';
   });
 
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
+  // No launch ad in the same session as first-time setup (first impression stays calm).
+  const setupShownThisSessionRef = React.useRef(false);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    applyAppearanceToDocument(loadAppearance());
     const unsubWelcome = entitlementService.onOpenWelcomeModal(() => setWelcomeOpen(true));
-    const hashTab = window.location.hash.replace('#', '').toLowerCase();
-    const isFreshHomeEntry = !hashTab || hashTab === 'panjika';
-    if (isFreshHomeEntry && !entitlementService.getState().account.welcomeSeen) {
-      setWelcomeOpen(true);
+    if (isFirstLaunchSetupNeeded()) {
+      setupShownThisSessionRef.current = true;
+      setSetupOpen(true);
     }
     return unsubWelcome;
   }, []);
@@ -191,9 +201,9 @@ const MainAppContent: React.FC = () => {
 
   // Cold-Launch Session Ad (waits for Welcome screen to close, strictly once per app session for Free users)
   useEffect(() => {
-    if (typeof window === 'undefined' || welcomeOpen || !shouldScheduleLaunchAd()) return;
+    if (typeof window === 'undefined' || welcomeOpen || setupOpen || setupShownThisSessionRef.current || !shouldScheduleLaunchAd()) return;
     const timer = window.setTimeout(async () => {
-      if (welcomeOpen || !shouldScheduleLaunchAd()) return;
+      if (welcomeOpen || setupOpen || setupShownThisSessionRef.current || !shouldScheduleLaunchAd()) return;
       markSessionLaunchAdShown();
       if (hasNativeAndroidAds()) {
         await showNativeLaunchAdAsync();
@@ -202,7 +212,7 @@ const MainAppContent: React.FC = () => {
       }
     }, LAUNCH_AD_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [welcomeOpen]);
+  }, [welcomeOpen, setupOpen]);
 
   const scrollPageToTop = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -302,21 +312,17 @@ const MainAppContent: React.FC = () => {
 
   return (
     <div
-      className="min-h-screen overflow-x-clip text-slate-100 flex flex-col font-sans selection:bg-cosmic-gold selection:text-cosmic-950"
-      style={{
-        background:
-          'radial-gradient(ellipse 65% 40% at 10% 0%, rgba(255, 111, 0, 0.08), transparent 60%), radial-gradient(ellipse 60% 45% at 92% 35%, rgba(255, 215, 0, 0.06), transparent 60%), radial-gradient(ellipse 65% 45% at 40% 100%, rgba(168, 85, 247, 0.08), transparent 60%), #060714',
-      }}
+      className="min-h-screen overflow-x-clip text-slate-100 flex flex-col font-sans bg-dj-bg selection:bg-cosmic-gold selection:text-cosmic-950"
+      style={{ paddingBottom: 'var(--dj-bottom-nav-h, 4.5rem)' }}
     >
-      {/* Unified Rock-Solid Fixed Top Shell (Brand Heading + Navigation Tabs stay locked at top:0 on EVERY page!) */}
+      {/* Fixed top bar (brand + city + settings). Page switching lives in the bottom navigation. */}
       <div
         ref={headerShellRef}
         data-testid="app-sticky-header"
-        className="fixed top-0 left-0 right-0 z-50 w-full overflow-x-hidden bg-[#060816] border-b border-cosmic-gold/25 shadow-[0_10px_30px_-10px_rgba(2,4,16,0.96)] print:hidden"
-        style={{ transform: 'translateZ(0)', willChange: 'transform' }}
+        className="fixed top-0 left-0 right-0 z-50 w-full overflow-x-hidden print:hidden"
+        style={{ transform: 'translateZ(0)', willChange: 'transform', paddingTop: 'env(safe-area-inset-top, 0px)' }}
       >
-        <Header activeTab={activeTab} onSelectTab={handleTabChange} />
-        <NavigationBar activeTab={activeTab} setActiveTab={handleTabChange} />
+        <Header activeTab={activeTab} onSelectTab={handleTabChange} onOpenSettings={() => setSettingsOpen(true)} />
       </div>
 
       {/* Exact flow spacer matching the fixed header height so top content is never overlapped */}
@@ -327,7 +333,8 @@ const MainAppContent: React.FC = () => {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-[1440px] w-full min-w-0 mx-auto p-3 sm:p-5 md:p-7 pb-16 md:pb-12 relative z-10">
+      {/* dj-legacy-page: pages not yet redesigned keep their dark look even in light themes (see index.css) */}
+      <main className="dj-legacy-page flex-1 max-w-[1440px] w-full min-w-0 mx-auto p-3 sm:p-5 md:p-7 pb-16 md:pb-12 relative z-10">
         <ErrorBoundary key={activeTab} language={language}>
           <Suspense
             fallback={
@@ -359,8 +366,17 @@ const MainAppContent: React.FC = () => {
       {/* Unified Account, Family Vault, Pricing Store & Acharya Studio Modal */}
       <AccountVaultModal onNavigateJataka={handleNavigateJataka} />
 
-      {/* Welcome Onboarding Card with Photo, Language & Guest/Login Entry */}
+      {/* Profile card (name, photo, sign-in) — opened from Settings → Edit */}
       <WelcomeOnboardingModal open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
+
+      {/* Thumb navigation: Today · Calendar · Kundali · Milan · More */}
+      <BottomNav activeTab={activeTab} onSelectTab={handleTabChange} onOpenSettings={() => setSettingsOpen(true)} />
+
+      {/* Settings: language, city, colour theme, text size, 3D quality */}
+      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+
+      {/* First launch only: language → state / city */}
+      <FirstLaunchSetup open={setupOpen} onDone={() => setSetupOpen(false)} />
 
       {/* Mandatory Account Data Gate Triggered Automatically Whenever Guest Buys Paid Plan */}
       <PaidAccountCaptureModal />
@@ -403,7 +419,7 @@ const MainAppContent: React.FC = () => {
       )}
 
       {/* Footer */}
-      <footer className="border-t border-cosmic-gold/15 bg-[#060816]/95 py-4 px-6 text-center text-[11px] text-slate-400 z-10 print:hidden">
+      <footer className="border-t border-dj-line bg-dj-surface py-4 px-6 text-center text-sm text-dj-muted z-10 print:hidden">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
             ✨{' '}
@@ -411,11 +427,11 @@ const MainAppContent: React.FC = () => {
             • {t('footer_credit')}
           </span>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <span className="text-slate-400">{t('footer_sub')}</span>
+            <span>{t('footer_sub')}</span>
             <button
               type="button"
               onClick={() => entitlementService.openModal({ tab: 'about' })}
-              className="text-cosmic-gold/90 hover:text-cosmic-gold underline underline-offset-2 font-semibold cursor-pointer"
+              className="text-dj-accent underline underline-offset-2 font-semibold cursor-pointer min-h-[2.75rem]"
             >
               {language === 'or' ? 'ଗୋପନୀୟତା ଓ ଆପ୍ ସୂଚନା' : language === 'hi' ? 'गोपनीयता व ऐप जानकारी' : 'Privacy & App Info'}
             </button>
@@ -425,7 +441,7 @@ const MainAppContent: React.FC = () => {
 
       {/* Daily Morning Rashifala Banner Toast */}
       {morningBanner && (
-        <div className="fixed bottom-4 right-4 z-[9998] max-w-sm rounded-2xl border-2 border-amber-400/70 bg-[#0b1228]/95 p-4 shadow-2xl space-y-2 print:hidden">
+        <div style={{ bottom: 'calc(var(--dj-bottom-nav-h, 4.5rem) + 1rem)' }} className="fixed right-4 left-4 sm:left-auto z-[9998] max-w-sm rounded-2xl border-2 border-amber-400/70 bg-[#0b1228]/95 p-4 shadow-2xl space-y-2 print:hidden">
           <div className="flex items-start justify-between gap-2">
             <div className="text-xs font-black text-amber-300">{morningBanner.title}</div>
             <button

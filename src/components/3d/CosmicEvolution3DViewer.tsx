@@ -1,3 +1,4 @@
+import { getSafePixelRatio } from '../../core/ui/appearance';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
 import { useI18n } from '../../localization/i18n';
@@ -182,7 +183,7 @@ export const CosmicEvolution3DViewer: React.FC<CosmicEvolution3DViewerProps> = (
       return;
     }
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(getSafePixelRatio(2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.35;
     while (container.firstChild) container.removeChild(container.firstChild);

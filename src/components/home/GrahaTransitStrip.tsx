@@ -1,3 +1,4 @@
+import { getSafePixelRatio } from '../../core/ui/appearance';
 // ============================================================================
 //  GRAHA TRANSIT STRIP & CINEMA-GRADE 3D NAVAGRAHA RASHI CHAKRA OBSERVATORY
 //  • Photorealistic NASA-Textured 3D Geocentric Earth + 9 Live Navagrahas
@@ -721,7 +722,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
       return;
     }
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(getSafePixelRatio(1.75));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     mount.innerHTML = '';

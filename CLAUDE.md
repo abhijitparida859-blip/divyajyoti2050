@@ -41,6 +41,14 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
 8. `#todo` — `src/components/todo/SmartVedicTodo.tsx` (`lazy`)
 9. `#palm` — `src/components/palm/AdvancePalmReader.tsx` (`lazy`)
 
+## 3b. Phone Redesign Shell (Dec 2026, branch `redesign/phone-ui`)
+- Owner decision: ALL 9 pages (incl. Panjika/Calendar/Jataka) get redesigned phone-first, one page at a time; keep every feature and all 3D.
+- Shell: slim top bar `src/components/layout/Header.tsx` (brand, city chip, PRO, Settings) + 5-button `BottomNav.tsx` (Today · Calendar · Kundali · Milan · More sheet). Old 9-tab `NavigationBar` component is no longer rendered (file kept for the `NavTab` type).
+- Appearance (`src/core/ui/appearance.ts`): 5 user themes, 4 text sizes (rem scale, screen only), 3D quality (`getSafePixelRatio()` for every WebGL renderer). Use Tailwind `dj-*` colour tokens (`bg-dj-surface`, `text-dj-muted`, `bg-dj-accent`…) in redesigned UI — never hard-code dark colours.
+- `main.dj-legacy-page` keeps not-yet-redesigned pages on a dark canvas in light themes; remove that class once all pages use `dj-*` tokens.
+- First launch (`FirstLaunchSetup.tsx`): language → state/city; no launch ad in that session. Settings: `src/components/settings/SettingsSheet.tsx`.
+- Phone targets: 360–414px phones, 768–1024px tablets, every text size incl. "Extra large"; tap targets ≥ 44px; bottom chrome height is `var(--dj-bottom-nav-h)`.
+
 ## 4. Mandatory Engineering Rules
 1. **Strict Page Isolation**: When working on one page/module, do not modify unrelated pages (especially finished `#panjika`, `#calendar`, `#jataka`) unless explicitly requested.
 2. **Trilingual Parity (`or` / `hi` / `en`)**: Odia (`src/localization/or.json`), Hindi (`src/localization/hi.json`), and English (`src/localization/en.json`) via `src/localization/i18n.tsx`. Never hardcode untranslated strings or leak Odisha-only text into non-Odisha states.

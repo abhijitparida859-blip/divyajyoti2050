@@ -1,3 +1,4 @@
+import { getSafePixelRatio } from '../../core/ui/appearance';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
 import { BirthChartData, PlanetName } from '../../types/jataka';
@@ -214,7 +215,7 @@ export const CosmicOrbChart3D: React.FC<Props> = ({ chartData, onExploreEncyclop
 
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(getSafePixelRatio(2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.3;
     mount.appendChild(renderer.domElement);

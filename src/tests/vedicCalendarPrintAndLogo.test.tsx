@@ -201,7 +201,7 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     expect(savedProfile.themeColor).toBe('royal_blue');
   });
 
-  it('renders Official DivyaJyoti Logo and left 3-line drawer button in App Header', () => {
+  it('renders Official DivyaJyoti Logo, Settings button and 5-button bottom navigation in the App shell', () => {
     expect(brandLogoUrl).toBeTruthy();
     const logoHtml = renderToStaticMarkup(<DivyaJyotiBrandLogo size="md" />);
     expect(logoHtml).toContain('alt="DivyaJyoti Vedic Panchang Official Logo"');
@@ -209,7 +209,12 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     localStorage.setItem('divyajyoti_lang', 'en');
     const appHtml = renderToString(<App />);
     expect(appHtml).toContain('alt="DivyaJyoti Vedic Panchang Official Logo"');
-    expect(appHtml).toContain('aria-label="Open menu"');
+    // 2026-12 phone redesign: the 3-line drawer was replaced by Settings (top) + bottom navigation.
+    expect(appHtml).toContain('data-testid="header-settings-btn"');
+    expect(appHtml).toContain('data-testid="dj-bottom-nav"');
+    for (const label of ['Today', 'Calendar', 'Kundali', 'Milan', 'More']) {
+      expect(appHtml).toContain(`>${label}</span>`);
+    }
     expect(appHtml).not.toContain('data-testid="header-phone-preview-btn"');
     expect(appHtml).not.toContain('data-testid="drawer-phone-preview-btn"');
   });

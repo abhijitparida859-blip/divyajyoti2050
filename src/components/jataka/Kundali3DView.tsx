@@ -1,3 +1,4 @@
+import { getSafePixelRatio } from '../../core/ui/appearance';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { PlanetName, PlanetPosition, HouseInfo, VargaType, ZodiacSign } from '../../types/jataka';
@@ -544,7 +545,7 @@ export const Kundali3DView: React.FC<Props> = ({
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(getSafePixelRatio(2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.28;
     rendererRef.current = renderer;

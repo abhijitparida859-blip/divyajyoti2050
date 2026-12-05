@@ -1,3 +1,4 @@
+import { getSafePixelRatio } from '../../core/ui/appearance';
 // ============================================================================
 //  MOON ORB 3D — Photorealistic NASA-Textured 3D Lunar Observatory
 //  • Zero main-thread lag: loads pre-baked NASA LRO albedo/relief texture asynchronously
@@ -187,7 +188,7 @@ export const MoonOrb3D: React.FC<Props> = ({
       return;
     }
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(getSafePixelRatio(1.75));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     mount.innerHTML = '';

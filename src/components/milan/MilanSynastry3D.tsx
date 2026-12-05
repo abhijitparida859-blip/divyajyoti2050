@@ -1,3 +1,4 @@
+import { getSafePixelRatio } from '../../core/ui/appearance';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { BirthChartData, PlanetName, ZodiacSign } from '../../types/jataka';
@@ -609,7 +610,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(getSafePixelRatio(2));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;

@@ -1,3 +1,4 @@
+import { getSafePixelRatio } from '../../core/ui/appearance';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { BreathPhaseKind } from '../../core/meditation/sadhanaCatalog';
@@ -106,7 +107,7 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
     const backdropTextures: THREE.Texture[] = [];
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(getSafePixelRatio(2));
       const w0 = host.clientWidth || 300;
       const h0 = host.clientHeight || 300;
       renderer.setSize(w0, h0, false);

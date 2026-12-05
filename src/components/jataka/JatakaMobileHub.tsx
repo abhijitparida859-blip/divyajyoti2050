@@ -438,8 +438,8 @@ export const JatakaMobileBottomNav: React.FC<BottomNavProps> = ({ activeTab, onS
     <nav
       data-testid="jataka-mobile-bottom-nav"
       aria-label={language === 'or' ? 'କୁଣ୍ଡଳୀ ଅଧ୍ୟାୟ' : language === 'hi' ? 'कुण्डली अध्याय' : 'Kundali chapters'}
-      className="lg:hidden print:hidden fixed bottom-0 inset-x-0 z-40 border-t border-amber-400/30 bg-[#060916]/95 backdrop-blur-md shadow-[0_-12px_30px_rgba(0,0,0,0.65)]"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      className="lg:hidden print:hidden fixed inset-x-0 z-40 border-t border-amber-400/30 bg-[#060916]/95 backdrop-blur-md shadow-[0_-12px_30px_rgba(0,0,0,0.65)]"
+      style={{ bottom: 'var(--dj-bottom-nav-h, 0px)' }}
     >
       <div className="grid grid-cols-5 max-w-lg mx-auto">
         {JATAKA_MOBILE_CHAPTERS.map((ch) => {

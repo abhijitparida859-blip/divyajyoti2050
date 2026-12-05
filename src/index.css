@@ -3,12 +3,84 @@
 @tailwind utilities;
 
 @layer base {
+  /* ── DivyaJyoti appearance tokens (RGB triplets so Tailwind can add alpha) ──
+     Theme is chosen by the user in Settings → stored by src/core/ui/appearance.ts */
+  :root,
+  :root[data-dj-theme='divya-raat'] {
+    --dj-bg: 11 16 38;
+    --dj-surface: 20 27 56;
+    --dj-surface-2: 28 37 72;
+    --dj-line: 38 48 90;
+    --dj-text: 243 238 223;
+    --dj-muted: 168 175 203;
+    --dj-accent: 245 185 66;
+    --dj-accent-2: 255 138 61;
+    --dj-on-accent: 42 28 0;
+    --dj-danger: 240 128 98;
+  }
+  :root[data-dj-theme='mandir-laal'] {
+    --dj-bg: 42 10 16;
+    --dj-surface: 61 17 25;
+    --dj-surface-2: 78 24 34;
+    --dj-line: 100 40 52;
+    --dj-text: 251 239 230;
+    --dj-muted: 217 175 168;
+    --dj-accent: 242 193 78;
+    --dj-accent-2: 255 150 80;
+    --dj-on-accent: 50 22 0;
+    --dj-danger: 255 140 110;
+  }
+  :root[data-dj-theme='tulsi-van'] {
+    --dj-bg: 10 31 23;
+    --dj-surface: 17 46 34;
+    --dj-surface-2: 24 60 45;
+    --dj-line: 36 80 62;
+    --dj-text: 238 246 238;
+    --dj-muted: 166 199 180;
+    --dj-accent: 233 196 106;
+    --dj-accent-2: 255 160 90;
+    --dj-on-accent: 40 30 0;
+    --dj-danger: 245 140 110;
+  }
+  :root[data-dj-theme='bhagwa-prabhat'] {
+    --dj-bg: 255 246 234;
+    --dj-surface: 255 255 255;
+    --dj-surface-2: 255 239 219;
+    --dj-line: 236 208 170;
+    --dj-text: 58 36 18;
+    --dj-muted: 112 82 56;
+    --dj-accent: 199 84 10;
+    --dj-accent-2: 217 96 15;
+    --dj-on-accent: 255 255 255;
+    --dj-danger: 185 40 30;
+  }
+  :root[data-dj-theme='gangajal'] {
+    --dj-bg: 242 247 252;
+    --dj-surface: 255 255 255;
+    --dj-surface-2: 230 240 250;
+    --dj-line: 200 218 236;
+    --dj-text: 20 38 58;
+    --dj-muted: 76 98 122;
+    --dj-accent: 24 98 168;
+    --dj-accent-2: 214 110 20;
+    --dj-on-accent: 255 255 255;
+    --dj-danger: 185 40 30;
+  }
+
+  /* User text size (Settings → Text size). Screen only, so A4 print layouts never change. */
+  @media screen {
+    html {
+      font-size: calc(100% * var(--dj-text-scale, 1));
+    }
+  }
+
   html, body {
     overflow-x: clip;
   }
 
   body {
-    @apply bg-cosmic-950 text-slate-100 antialiased selection:bg-cosmic-gold selection:text-cosmic-950;
+    @apply text-slate-100 antialiased selection:bg-cosmic-gold selection:text-cosmic-950;
+    background-color: rgb(var(--dj-bg));
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -30,6 +102,13 @@
     width: 0;
     height: 0;
   }
+}
+
+/* Transitional: pages that are not redesigned yet were built only for a dark background,
+   so in the two light themes their content area keeps the original dark canvas. */
+[data-dj-mode='light'] .dj-legacy-page {
+  background-color: #060714;
+  color: rgb(241 245 249);
 }
 
 /* Custom highly-visible glowing golden cosmic scrollbar */

@@ -9,6 +9,19 @@ export default {
           950: '#060714', 900: '#0B0D21', 800: '#141738', 700: '#1F2454',
           gold: '#FFD700', amber: '#F59E0B', saffron: '#FF6F00', rudraksha: '#8B4513',
           emerald: '#10B981', celestial: '#38BDF8', amethyst: '#A855F7'
+        },
+        // User-selectable theme tokens (src/core/ui/appearance.ts + index.css)
+        dj: {
+          bg: 'rgb(var(--dj-bg) / <alpha-value>)',
+          surface: 'rgb(var(--dj-surface) / <alpha-value>)',
+          'surface-2': 'rgb(var(--dj-surface-2) / <alpha-value>)',
+          line: 'rgb(var(--dj-line) / <alpha-value>)',
+          text: 'rgb(var(--dj-text) / <alpha-value>)',
+          muted: 'rgb(var(--dj-muted) / <alpha-value>)',
+          accent: 'rgb(var(--dj-accent) / <alpha-value>)',
+          'accent-2': 'rgb(var(--dj-accent-2) / <alpha-value>)',
+          'on-accent': 'rgb(var(--dj-on-accent) / <alpha-value>)',
+          danger: 'rgb(var(--dj-danger) / <alpha-value>)',
         }
       },
       fontFamily: {

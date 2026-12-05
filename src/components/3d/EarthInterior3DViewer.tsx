@@ -1,3 +1,4 @@
+import { getSafePixelRatio } from '../../core/ui/appearance';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { loadRealPlanetTexture } from './planetTextures';
@@ -66,7 +67,7 @@ export const EarthInterior3DViewer: React.FC<EarthInterior3DViewerProps> = ({
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(getSafePixelRatio(2));
     while (container.firstChild) container.removeChild(container.firstChild);
     container.appendChild(renderer.domElement);
 

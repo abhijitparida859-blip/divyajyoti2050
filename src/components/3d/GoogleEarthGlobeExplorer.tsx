@@ -1,3 +1,4 @@
+import { getSafePixelRatio } from '../../core/ui/appearance';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useI18n } from '../../localization/i18n';
@@ -872,7 +873,7 @@ export const GoogleEarthGlobeExplorer: React.FC = () => {
 
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(getSafePixelRatio(2));
     mount.appendChild(renderer.domElement);
 
     // Prepare Label Canvas Overlay
