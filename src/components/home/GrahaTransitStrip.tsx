@@ -775,12 +775,8 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     return `${formatNumber(p.day)} ${SHORT_MONTHS_I18N[language][p.month]} ${formatNumber(p.year)}`;
   };
   /** Date of a Rashi change, as precise as the ephemeris allows for that graha. */
-  const fmtWhen = (d: Date, field: GrahaField) => {
-    const precision = INGRESS_PRECISION[field];
-    if (precision === 'time') return `${fmtDay(d)}, ${formatTime(formatIstClock(d))}`;
-    if (precision === 'about') return `${L('ପ୍ରାୟ', 'लगभग', 'about')} ${fmtDay(d)}`;
-    return fmtDay(d);
-  };
+  const fmtWhen = (d: Date, field: GrahaField) =>
+    INGRESS_PRECISION[field] === 'time' ? `${fmtDay(d)}, ${formatTime(formatIstClock(d))}` : fmtDay(d);
   const fmtIn = (d: Date) => {
     const ms = d.getTime() - evalDate.getTime();
     const ahead = ms >= 0;
@@ -2073,9 +2069,9 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
 
           <p className="text-[0.6875rem] text-dj-muted leading-relaxed">
             {L(
-              'ଗୁରୁ ଓ ଶନିଙ୍କ ରାଶି ପରିବର୍ତ୍ତନ ତାରିଖ ପ୍ରାୟ (୨-୪ ଦିନ ଆଗପଛ ହୋଇପାରେ); ସୂର୍ଯ୍ୟ, ଚନ୍ଦ୍ର ଓ ଶୁକ୍ରଙ୍କ ସମୟ ମିନିଟ୍ ପର୍ଯ୍ୟନ୍ତ।',
-              `गुरु व शनि के राशि परिवर्तन की तारीख़ लगभग है (${formatNumber(2)}-${formatNumber(4)} दिन आगे-पीछे हो सकती है); सूर्य, चंद्र व शुक्र का समय मिनट तक।`,
-              'Guru and Shani Rashi-change dates are approximate (may differ by 2-4 days); Sun, Moon and Venus times are to the minute.'
+              'ରାଶି ପରିବର୍ତ୍ତନ: ସୂର୍ଯ୍ୟ, ଚନ୍ଦ୍ର ଓ ଶୁକ୍ରଙ୍କ ସମୟ ମିନିଟ୍ ପର୍ଯ୍ୟନ୍ତ; ଅନ୍ୟ ଗ୍ରହଙ୍କ ତାରିଖ (ମଧ୍ୟରାତ୍ରି ପାଖରେ ପରିବର୍ତ୍ତନ ଏକ ଦିନ ଆଗପଛ ହୋଇପାରେ)। ଗୁରୁ ଓ ଶନିଙ୍କ ସ୍ଥିତି NASA/JPL ତଥ୍ୟ ସହ ମିଳାଯାଇଛି।',
+              'राशि परिवर्तन: सूर्य, चंद्र व शुक्र का समय मिनट तक; बाकी ग्रहों की तारीख़ (आधी रात के पास का बदलाव एक दिन आगे-पीछे हो सकता है)। गुरु व शनि की स्थिति NASA/JPL के आँकड़ों से जाँची गई है।',
+              'Rashi changes: Sun, Moon and Venus to the minute; other grahas by date (a change near midnight can be a day off). Guru and Shani positions are checked against NASA/JPL data.'
             )}
           </p>
         </div>

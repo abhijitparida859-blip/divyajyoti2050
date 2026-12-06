@@ -21,13 +21,13 @@ describe('Graha gochar — searched from the ephemeris, checked against publishe
     // [label, graha, published moment (IST), new Rashi index, tolerance hours]
     ['Makara Sankranti 2026 (Drik 14 Jan 15:13)', 'sun', ist(2026, 1, 14, 15, 13), 9, 1],
     ['Mesha Sankranti 2025 (14 Apr 03:30)', 'sun', ist(2025, 4, 14, 3, 30), 0, 1],
-    ['Shukra enters Mesha (31 May 2025 11:42)', 'venus', ist(2025, 5, 31, 11, 42), 0, 2],
-    ['Rahu enters Kumbha (18 May 2025)', 'rahu', ist(2025, 5, 18, 16, 30), 10, 8],
-    ['Mangala enters Simha (7 Jun 2025)', 'mars', ist(2025, 6, 7, 2, 28), 4, 24],
-    // The ephemeris places the slow grahas within about a degree, so their Rashi change can be a few
-    // days off; the UI shows those dates as 'about' (APPROX_INGRESS) and never with a clock time.
-    ['Guru enters Mithuna (14 May 2025)', 'jupiter', ist(2025, 5, 14, 23, 20), 2, 48],
-    ['Shani enters Meena (29 Mar 2025)', 'saturn', ist(2025, 3, 29, 21, 44), 11, 96],
+    ['Shukra enters Mesha (31 May 2025 11:42)', 'venus', ist(2025, 5, 31, 11, 42), 0, 1],
+    ['Rahu enters Kumbha (18 May 2025)', 'rahu', ist(2025, 5, 18, 16, 30), 10, 6],
+    ['Mangala enters Simha (7 Jun 2025)', 'mars', ist(2025, 6, 7, 2, 28), 4, 2],
+    // Guru / Shani follow JPL DE441 (precession + residual series in ephemeris.ts): the published
+    // moments are met within about an hour (JPL itself puts Guru's change at 22:37 IST).
+    ['Guru enters Mithuna (14 May 2025)', 'jupiter', ist(2025, 5, 14, 23, 20), 2, 2],
+    ['Shani enters Meena (29 Mar 2025)', 'saturn', ist(2025, 3, 29, 21, 44), 11, 1],
   ])('%s', (_label, field, published, toRashi, tolHours) => {
     const from = new Date(published.getTime() - 20 * 86400000);
     const next = findSignChange(field, from, 1);
@@ -54,7 +54,7 @@ describe('Graha gochar — searched from the ephemeris, checked against publishe
     const st = findNextStation(field, new Date(published.getTime() - 10 * 86400000));
     expect(st).not.toBeNull();
     expect(st!.becomes).toBe(becomes);
-    expect(hoursApart(st!.at, published)).toBeLessThan(48);
+    expect(hoursApart(st!.at, published)).toBeLessThan(3);
   });
 
   it('Sun, Moon, Rahu and Ketu never station', () => {

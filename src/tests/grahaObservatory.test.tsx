@@ -88,7 +88,6 @@ describe('Navagraha 3D observatory — real gochar data around the 3D view', () 
     const hi = text(render('hi', 10));
     expect(hi).toContain('९ में से');
     expect(hi).not.toMatch(/\b9 में से/);
-    expect(hi).not.toContain('(2-4 दिन');
     const or = text(render('or', 10));
     expect(or).toContain('୯ ଗ୍ରହରୁ');
     expect(or).not.toMatch(/\b9 ଗ୍ରହରୁ/);
@@ -103,8 +102,23 @@ describe('Navagraha 3D observatory — real gochar data around the 3D view', () 
     expect(text(render('or', 10))).toContain('ଶନି ସାଢ଼େସାତି — ତୃତୀୟ ଚରଣ');
   });
 
-  it('slow grahas are shown as approximate dates with a note, never a fake exact time', () => {
-    const plain = text(render('en'));
-    expect(plain).toContain('Guru and Shani Rashi-change dates are approximate');
+  it('Guru and Shani show a plain date (no "about", no clock time); Sun keeps its time; the note names NASA/JPL', () => {
+    const html = render('en');
+    const list = html.slice(html.indexOf('data-testid="graha-upcoming-ingress"'));
+    const rows = (list.match(/<li>[\s\S]*?<\/li>/g) || []).map(text);
+    expect(rows).toHaveLength(9);
+    const row = (re: RegExp) => rows.find((r) => re.test(r)) ?? '';
+    for (const re of [/\bJupiter\b|\bGuru\b/, /\bSaturn\b|\bShani\b/]) {
+      expect(row(re), String(re)).toMatch(/\d{1,2} \S+ \d{4}/);
+      expect(row(re), String(re)).not.toMatch(/\d:\d\d/);
+      expect(row(re), String(re)).not.toMatch(/about/i);
+    }
+    expect(row(/\bSun\b|\bSurya\b/)).toMatch(/\d:\d\d/);
+    expect(text(html)).toContain('Guru and Shani positions are checked against NASA/JPL data');
+    expect(text(render('hi'))).toContain('गुरु व शनि की स्थिति NASA/JPL के आँकड़ों से जाँची गई है');
+    expect(text(render('or'))).toContain('ଗୁରୁ ଓ ଶନିଙ୍କ ସ୍ଥିତି NASA/JPL ତଥ୍ୟ ସହ ମିଳାଯାଇଛି');
+    expect(text(html)).not.toMatch(/about \d/);
+    expect(text(render('hi'))).not.toMatch(/लगभग [\d०-९]/);
+    expect(text(render('or'))).not.toMatch(/ପ୍ରାୟ [\d୦-୯]/);
   });
 });

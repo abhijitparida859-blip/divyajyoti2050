@@ -56,12 +56,14 @@ const SIGN_SCAN: Record<GrahaField, { step: number; horizon: number }> = {
 };
 
 /**
- * How precisely a Rashi-change moment may be shown, from checks against published
- * Panchang dates (src/tests/grahaGochar.test.ts): Sun / Moon / Venus to the minute,
- * Mercury / Mars / Rahu / Ketu to the day, Jupiter / Saturn only as "about" a date
- * (the ephemeris holds them within about a degree, i.e. a few days of their slow motion).
+ * How precisely a Rashi-change moment may be shown, from checks against published Panchang
+ * dates and NASA/JPL Horizons (src/tests/grahaGochar.test.ts, src/tests/ephemerisJpl.test.ts):
+ * Sun / Moon / Venus to the minute; the others by date. Guru and Shani now follow JPL DE441
+ * closely: their 220 Rashi changes of 1990–2080 come within 3.5 h (median 11 / 23 min), and the
+ * IST date matches in 217 of them — only changes within a few hours of midnight can land a day
+ * off, so no clock time is shown for them.
  */
-export const INGRESS_PRECISION: Record<GrahaField, 'time' | 'date' | 'about'> = {
+export const INGRESS_PRECISION: Record<GrahaField, 'time' | 'date'> = {
   sun: 'time',
   moon: 'time',
   venus: 'time',
@@ -69,8 +71,8 @@ export const INGRESS_PRECISION: Record<GrahaField, 'time' | 'date' | 'about'> = 
   mars: 'date',
   rahu: 'date',
   ketu: 'date',
-  jupiter: 'about',
-  saturn: 'about',
+  jupiter: 'date',
+  saturn: 'date',
 };
 
 export interface SignChange {
