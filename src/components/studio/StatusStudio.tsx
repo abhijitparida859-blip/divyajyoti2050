@@ -74,12 +74,17 @@ import {
 } from '../../core/social/royalWishVideoEngine';
 import {
   MUSIC_CATEGORIES,
-  ROYAL_MUSIC_TRACKS,
+  STUDIO_MUSIC_TRACKS,
   getRoyalMusicTrack,
+  isOriginalMusicTrackId,
+  prepareOriginalMusicTrack,
+  subscribeOriginalMusicPreparing,
   startLiveMusicPreview,
   stopLiveMusicPreview,
   type MusicCategoryId,
 } from '../../core/social/royalMusicStudio';
+import { POSTER_LAYOUTS, type PosterLayoutId } from '../../core/social/posterLayouts';
+import { VIDEO_STYLES, defaultVideoStyleFor, type VideoStyleId } from '../../core/social/videoStyles';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { scanUpcomingFestivals, type UpcomingFestivalCard } from '../home/UpcomingFestivals';
 import { StatusStudioUnlockSheet, type StatusUnlockReason } from './StatusStudioUnlockSheet';
@@ -224,6 +229,10 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const [scenicPhotoFrameId, setScenicPhotoFrameId] = useState(() => getDailyGreetingPreset('auto').defaultPhotoFrameId);
   const [scenicVideoFrameId, setScenicVideoFrameId] = useState(() => getDailyGreetingPreset('auto').defaultVideoFrameId);
   const [scenicFilter, setScenicFilter] = useState<ScenicCategoryFilter>('all');
+  /** Whole-poster arrangement (palace arch, mandala, scroll, modern, toran). */
+  const [posterLayout, setPosterLayout] = useState<PosterLayoutId>('classic');
+  /** How the video opens (envelope, diyas, petals, mandala, temple doors). */
+  const [videoStyle, setVideoStyle] = useState<VideoStyleId>(() => defaultVideoStyleFor(initialOccasion || 'panchang'));
   const [posterProfile, setPosterProfile] = useState<SavedPosterProfile>(() => loadPosterProfile());
 
   const [customGreetingTitle, setCustomGreetingTitle] = useState('');
@@ -249,6 +258,9 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const [customAudioUrl, setCustomAudioUrl] = useState('');
   const [customAudioName, setCustomAudioName] = useState('');
   const [musicPreviewPlaying, setMusicPreviewPlaying] = useState(false);
+  // An original tune is made on the phone the first time it plays (about a second).
+  const [musicPreparing, setMusicPreparing] = useState(false);
+  useEffect(() => subscribeOriginalMusicPreparing(setMusicPreparing), []);
 
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
   const [videoPlaying, setVideoPlaying] = useState(true);
@@ -382,6 +394,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       occasion,
       posterTheme,
       scenicFrameId: scenicPhotoFrameId,
+      posterLayout,
       dailyGreeting,
       customGreetingTitle: customGreetingTitle.trim() || undefined,
       customGreetingBlessing: customGreetingBlessing.trim() || undefined,
@@ -414,6 +427,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       occasion,
       posterTheme,
       scenicPhotoFrameId,
+      posterLayout,
       dailyGreeting,
       customGreetingTitle,
       customGreetingBlessing,
@@ -445,6 +459,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       occasion,
       theme: posterTheme,
       scenicFrameId: scenicVideoFrameId,
+      videoStyle,
       dailyGreeting,
       tithiLabel: tithiLocalized,
       nakshatraLabel: nakshatraLocalized,
@@ -481,6 +496,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       occasion,
       posterTheme,
       scenicVideoFrameId,
+      videoStyle,
       dailyGreeting,
       tithiLocalized,
       nakshatraLocalized,
@@ -564,6 +580,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     setOccasion(nextOcc);
     const m = getWishOccasionMeta(nextOcc);
     setPosterTheme(m.defaultTheme);
+    setVideoStyle(defaultVideoStyleFor(nextOcc));
     setSelectedTrackId(m.defaultTrackId);
     if (musicPreviewPlaying && videoMusicOn) startLiveMusicPreview(m.defaultTrackId, customAudioUrl || undefined);
     setCustomGreetingTitle('');
@@ -581,6 +598,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       const m = getWishOccasionMeta('festival');
       setOccasion('festival');
       setPosterTheme(m.defaultTheme);
+      setVideoStyle(defaultVideoStyleFor('festival'));
       setSelectedTrackId(m.defaultTrackId);
       setCustomGreetingBlessing('');
     }
@@ -1115,6 +1133,47 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
 
           <section className={sectionCls}>
             <h3 className={sectionTitle}>{L('ଡିଜାଇନ୍', 'डिज़ाइन', 'Design')}</h3>
+            {/* Layout (photo) or opening style (video): changes the whole composition, not just colours. */}
+            <p className="text-[0.8125rem] font-medium text-dj-muted">
+              {isVideoMode ? L('ଆରମ୍ଭ ଶୈଳୀ', 'शुरुआत की शैली', 'Opening style') : L('ରଚନା', 'रचना', 'Layout')}
+            </p>
+            <div
+              data-testid={isVideoMode ? 'studio-video-style-strip' : 'studio-layout-strip'}
+              className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1"
+            >
+              {isVideoMode
+                ? VIDEO_STYLES.map((vs) => (
+                    <button
+                      key={vs.id}
+                      type="button"
+                      data-testid={`studio-video-style-${vs.id}`}
+                      aria-pressed={videoStyle === vs.id}
+                      onClick={() => {
+                        setVideoStyle(vs.id);
+                        videoTimeRef.current = 0;
+                        setVideoPlaying(true);
+                      }}
+                      className={chip(videoStyle === vs.id)}
+                    >
+                      <span aria-hidden="true">{vs.emoji}</span>
+                      <span>{vs.label[language]}</span>
+                    </button>
+                  ))
+                : POSTER_LAYOUTS.map((pl) => (
+                    <button
+                      key={pl.id}
+                      type="button"
+                      data-testid={`studio-layout-${pl.id}`}
+                      aria-pressed={posterLayout === pl.id}
+                      onClick={() => setPosterLayout(pl.id)}
+                      className={chip(posterLayout === pl.id)}
+                    >
+                      <span aria-hidden="true">{pl.emoji}</span>
+                      <span>{pl.label[language]}</span>
+                    </button>
+                  ))}
+            </div>
+            <p className="text-[0.8125rem] font-medium text-dj-muted">{L('ଦୃଶ୍ୟ ଓ ରଙ୍ଗ', 'दृश्य और रंग', 'Scene & colour')}</p>
             <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
               {(
                 [
@@ -1484,10 +1543,13 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                     onClick={() => {
                       setMusicCategory(cat.id);
                       if (cat.id !== 'all') {
-                        const current = ROYAL_MUSIC_TRACKS.find((t) => t.id === selectedTrackId);
+                        const current = STUDIO_MUSIC_TRACKS.find((t) => t.id === selectedTrackId);
                         if (!current || current.category !== cat.id) {
-                          const first = ROYAL_MUSIC_TRACKS.find((t) => t.category === cat.id);
-                          if (first) setSelectedTrackId(first.id);
+                          const first = STUDIO_MUSIC_TRACKS.find((t) => t.category === cat.id);
+                          if (first) {
+                            setSelectedTrackId(first.id);
+                            prepareOriginalMusicTrack(first.id);
+                          }
                         }
                       }
                     }}
@@ -1511,8 +1573,8 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                 className={`${inputCls} cursor-pointer`}
               >
                 {(musicCategory === 'all'
-                  ? ROYAL_MUSIC_TRACKS
-                  : ROYAL_MUSIC_TRACKS.filter((t) => t.category === musicCategory)
+                  ? STUDIO_MUSIC_TRACKS
+                  : STUDIO_MUSIC_TRACKS.filter((t) => t.category === musicCategory)
                 ).map((tr, i) => (
                   <option key={tr.id} value={tr.id}>
                     {formatNumber(i + 1)}. {tr.name[language]} — {tr.moodTag[language]}
@@ -1553,11 +1615,13 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
               <p className="text-[0.8125rem] text-dj-muted truncate">
                 {customAudioName
                   ? `✓ ${customAudioName}`
-                  : `✓ ${getRoyalMusicTrack(selectedTrackId).name[language]} • ${L(
-                      'କପିରାଇଟ୍-ମୁକ୍ତ',
-                      'कॉपीराइट-मुक्त',
-                      'copyright-free'
-                    )}`}
+                  : musicPreparing && isOriginalMusicTrackId(selectedTrackId)
+                  ? `♪ ${L('ଧୁନ୍ ପ୍ରସ୍ତୁତ ହେଉଛି…', 'धुन तैयार हो रही है…', 'Preparing the tune…')}`
+                  : `✓ ${getRoyalMusicTrack(selectedTrackId).name[language]} • ${
+                      isOriginalMusicTrackId(selectedTrackId)
+                        ? L('ଆପ୍‌ର ନିଜସ୍ୱ ଧୁନ୍', 'ऐप की अपनी धुन', "the app's own tune")
+                        : L('କପିରାଇଟ୍-ମୁକ୍ତ', 'कॉपीराइट-मुक्त', 'copyright-free')
+                    }`}
               </p>
             </section>
           )}

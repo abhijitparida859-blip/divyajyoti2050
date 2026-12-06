@@ -1,0 +1,311 @@
+// ============================================================================
+//  POSTER CONTENT — every word a Status Studio poster shows, resolved once.
+//  Pure (no canvas), so the same text feeds all poster layouts and is tested
+//  in node. Values come only from the Panchang engine and the user's own
+//  entries: a muhurta the engine did not give is left out, never guessed.
+// ============================================================================
+import { DynamicOdiaDayInfo, formatCityWithState, formatOdiaNum } from '../panjika/odia_calendar_engine';
+import { LangCode, WishOccasionId, getOfficialAppBrandName, getWishOccasionMeta } from './royalWishCatalog';
+import { DailyGreetingId, buildSmartDailyCalendarLine, getDailyGreetingPreset, localizeClockForScenic } from './scenicFramesCatalog';
+
+export interface PosterContentInput {
+  dayInfo: DynamicOdiaDayInfo;
+  cityLabel: string;
+  stateLabel: string;
+  stateEn?: string;
+  language: LangCode;
+  isViewingToday?: boolean;
+  tithiLabel?: string;
+  nakshatraLabel?: string;
+  tithiDuration?: string;
+  nakshatraDuration?: string;
+  shlokaSanskrit?: string;
+  shlokaMeaning?: string;
+  shlokaReference?: string;
+  occasion?: WishOccasionId;
+  posterMode?: 'panchang' | 'festival_greeting';
+  dailyGreeting?: DailyGreetingId;
+  customGreetingTitle?: string;
+  customGreetingBlessing?: string;
+  recipientName?: string;
+  partnerOneName?: string;
+  partnerOneParents?: string;
+  partnerTwoName?: string;
+  partnerTwoParents?: string;
+  eventDateStr?: string;
+  eventTimeStr?: string;
+  eventVenue?: string;
+  customSenderName?: string;
+  customSenderSubtitle?: string;
+}
+
+export type PosterRowTone = 'good' | 'bad' | 'plain';
+
+export interface PosterRow {
+  label: string;
+  value: string;
+  tone: PosterRowTone;
+}
+
+export interface PosterContent {
+  kind: 'panchang' | 'couple' | 'greeting';
+  lang: LangCode;
+  occasion: WishOccasionId;
+  appName: string;
+  mantra: string;
+  /** Small line above the title (e.g. "Good Morning"), may be empty. */
+  kicker: string;
+  /** Main title: the day's Panchang title, the greeting, or the invitation headline. */
+  title: string;
+  recipientName: string;
+  couple: { p1: string; p2: string; parents: string; intro: string } | null;
+  /** Long date with weekday, e.g. "6 December 2026 (Sunday)". */
+  dateText: string;
+  /** The poster's day as parts, for big calendar-style dates. */
+  date: { day: string; month: string; weekday: string; year: string };
+  locText: string;
+  tithi: string;
+  nakshatra: string;
+  /** "Krishna Paksha · Margashirsha" style line. */
+  pakshaLine: string;
+  /** Panchang rows (sunrise, muhurta, Rahu Kaal…); empty for greetings. */
+  rows: PosterRow[];
+  blessing: string;
+  /** Invitation time / venue, when given. */
+  eventLine: string;
+  /** One-line smart calendar note for daily greetings, may be empty. */
+  smartLine: string;
+  verse: { title: string; sanskrit: string; meaning: string } | null;
+  sender: { kicker: string; title: string; sub: string; custom: boolean };
+  footer: { title: string; sub: string };
+}
+
+const HI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+const MONTHS: Record<LangCode, string[]> = {
+  or: ['ଜାନୁଆରୀ', 'ଫେବୃଆରୀ', 'ମାର୍ଚ୍ଚ', 'ଏପ୍ରିଲ', 'ମେ', 'ଜୁନ୍', 'ଜୁଲାଇ', 'ଅଗଷ୍ଟ', 'ସେପ୍ଟେମ୍ବର', 'ଅକ୍ଟୋବର', 'ନଭେମ୍ବର', 'ଡିସେମ୍ବର'],
+  hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितम्बर', 'अक्टूबर', 'नवम्बर', 'दिसम्बर'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+};
+const WEEKDAYS: Record<LangCode, string[]> = {
+  or: ['ରବିବାର', 'ସୋମବାର', 'ମଙ୍ଗଳବାର', 'ବୁଧବାର', 'ଗୁରୁବାର', 'ଶୁକ୍ରବାର', 'ଶନିବାର'],
+  hi: ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+};
+
+export function posterDigits(val: number | string, lang: LangCode): string {
+  const s = String(val);
+  if (lang === 'or') return formatOdiaNum(s);
+  if (lang === 'hi') return s.replace(/\d/g, (d) => HI_DIGITS[Number(d)] ?? d);
+  return s;
+}
+
+const tr = (lang: LangCode, or: string, hi: string, en: string) => (lang === 'or' ? or : lang === 'hi' ? hi : en);
+
+function clock(raw: string, lang: LangCode): string {
+  if (!raw) return '';
+  return lang === 'en' ? raw : localizeClockForScenic(raw, lang);
+}
+
+/** Drops the edition note in brackets and anything after "then" from an engine duration. */
+function compactDuration(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw
+    .replace(/\s*\([^)]*(?:ମତେ|अनुसार|Panjika|Panchang|Press|Drik|Amanta|Purnimanta)[^)]*\)/gi, '')
+    .split(/,\s*(?:ତଦନ୍ତେ|उपरांत|then\b)/i)[0]
+    .trim();
+}
+
+function localizedDuration(
+  timing: { durationStrOr?: string; durationStrHi?: string; durationStrEn?: string } | undefined,
+  lang: LangCode
+): string {
+  if (!timing) return '';
+  if (lang === 'or') return timing.durationStrOr || timing.durationStrEn || '';
+  if (lang === 'hi') return timing.durationStrHi || timing.durationStrEn || '';
+  return timing.durationStrEn || '';
+}
+
+export function buildPosterContent(input: PosterContentInput): PosterContent {
+  const { dayInfo, language: lang } = input;
+  const occasion: WishOccasionId = input.occasion || (input.posterMode === 'festival_greeting' ? 'festival' : 'panchang');
+  const meta = getWishOccasionMeta(occasion);
+  const presetAllowed =
+    Boolean(input.dailyGreeting) &&
+    !meta.isInvitation &&
+    occasion !== 'birthday' &&
+    occasion !== 'anniversary' &&
+    occasion !== 'congrats' &&
+    occasion !== 'shraddhanjali';
+  const preset = presetAllowed && input.dailyGreeting ? getDailyGreetingPreset(input.dailyGreeting) : null;
+  const kind: PosterContent['kind'] =
+    occasion === 'panchang' ? 'panchang' : occasion === 'wedding_invite' || occasion === 'anniversary' ? 'couple' : 'greeting';
+
+  const tithi = (input.tithiLabel || dayInfo.panjika.tithi.nameKey || '').trim();
+  const nakshatra = (input.nakshatraLabel || dayInfo.panjika.nakshatra.nameKey || '').trim();
+
+  // The poster's date: an invitation's own event date, otherwise the day being shown.
+  let yr = dayInfo.gregorianYear;
+  let m0 = dayInfo.gregorianMonth;
+  let dNum = dayInfo.dayOfMonth;
+  let wd = dayInfo.weekdayIdx;
+  if (meta.needsVenueTime && input.eventDateStr && /^\d{4}-\d{2}-\d{2}$/.test(input.eventDateStr)) {
+    const [y, m, d] = input.eventDateStr.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    if (!Number.isNaN(dt.getTime())) {
+      yr = y;
+      m0 = m - 1;
+      dNum = d;
+      wd = dt.getDay();
+    }
+  }
+  const date = {
+    day: posterDigits(dNum, lang),
+    month: MONTHS[lang][m0] || '',
+    weekday: WEEKDAYS[lang][wd] || '',
+    year: posterDigits(yr, lang),
+  };
+  const dateText = `${date.day} ${date.month} ${date.year} (${date.weekday})`;
+  const locText = formatCityWithState(input.cityLabel, input.stateLabel);
+  const paksha = dayInfo.isShukla
+    ? tr(lang, 'ଶୁକ୍ଳ ପକ୍ଷ', 'शुक्ल पक्ष', 'Shukla Paksha')
+    : tr(lang, 'କୃଷ୍ଣ ପକ୍ଷ', 'कृष्ण पक्ष', 'Krishna Paksha');
+  const pakshaLine = `${dayInfo.lunarMonthName[lang]} · ${paksha}`;
+
+  // Panchang rows — straight from the engine.
+  const rows: PosterRow[] = [];
+  if (kind === 'panchang') {
+    const tDur = compactDuration(input.tithiDuration ?? localizedDuration(dayInfo.tithiTiming, lang));
+    const nDur = compactDuration(input.nakshatraDuration ?? localizedDuration(dayInfo.nakshatraTiming, lang));
+    rows.push({
+      label: tr(lang, 'ତିଥି', 'तिथि', 'Tithi'),
+      value: tDur ? (tDur.startsWith(tithi) ? tDur : `${tithi} (${tDur})`) : tithi,
+      tone: 'plain',
+    });
+    rows.push({
+      label: tr(lang, 'ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra'),
+      value: nDur ? (nDur.startsWith(nakshatra) ? nDur : `${nakshatra} (${nDur})`) : nakshatra,
+      tone: 'plain',
+    });
+    const rise = clock(dayInfo.panjika.sunrise, lang);
+    const set = clock(dayInfo.panjika.sunset, lang);
+    if (rise && set) {
+      rows.push({ label: tr(lang, 'ସୂର୍ଯ୍ୟୋଦୟ / ଅସ୍ତ', 'सूर्योदय / सूर्यास्त', 'Sunrise / Sunset'), value: `${rise} – ${set}`, tone: 'plain' });
+    }
+    const adv = dayInfo.advanceMuhurtas;
+    const abhijitGood = dayInfo.panjika.muhurtas?.abhijit?.isAuspicious !== false;
+    if (adv) {
+      if (abhijitGood && adv.abhijit?.[lang]) {
+        rows.push({ label: tr(lang, 'ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ', 'अभिजित मुहूर्त', 'Abhijit Muhurta'), value: adv.abhijit[lang], tone: 'good' });
+      } else if (adv.vijaya?.[lang]) {
+        rows.push({ label: tr(lang, 'ବିଜୟ ମୁହୂର୍ତ୍ତ', 'विजय मुहूर्त', 'Vijaya Muhurta'), value: adv.vijaya[lang], tone: 'good' });
+      }
+      if (adv.rahuKaal?.[lang]) {
+        rows.push({ label: tr(lang, 'ରାହୁ କାଳ', 'राहु काल', 'Rahu Kaal'), value: adv.rahuKaal[lang], tone: 'bad' });
+      }
+    }
+  }
+
+  // Titles and wording.
+  const autoFest =
+    occasion === 'festival' && dayInfo.festivals.length > 0
+      ? dayInfo.festivals[0][lang === 'or' ? 'nameOr' : lang === 'hi' ? 'nameHi' : 'nameEn']
+      : '';
+  const customTitle = (input.customGreetingTitle || '').trim();
+  const isToday = input.isViewingToday !== false;
+  let title: string;
+  if (kind === 'panchang') {
+    title = isToday ? meta.defaultHeadline[lang] : tr(lang, 'ଶୁଭ ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'पावन वैदिक पंचांग', 'Sacred Vedic Panchang');
+  } else if (customTitle) {
+    title = customTitle;
+  } else if (autoFest) {
+    title = tr(lang, `ଶୁଭ ${autoFest}`, `${autoFest} की हार्दिक शुभकामनाएँ`, `Happy ${autoFest}!`);
+  } else if (preset && kind === 'greeting') {
+    title = preset.headline[lang];
+  } else {
+    title = meta.defaultHeadline[lang];
+  }
+  const blessing =
+    (input.customGreetingBlessing || '').trim() || (preset ? preset.blessing[lang] : meta.defaultBlessing[lang]);
+
+  const couple =
+    kind === 'couple'
+      ? {
+          p1: (input.partnerOneName || '').trim() || tr(lang, 'ଶୁଭମ୍', 'अथर्व', 'Atharv'),
+          p2: (input.partnerTwoName || '').trim() || tr(lang, 'ଅନନ୍ୟା', 'अनन्या', 'Anaya'),
+          parents: [input.partnerOneParents?.trim(), input.partnerTwoParents?.trim()].filter(Boolean).join('  •  '),
+          intro:
+            occasion === 'wedding_invite'
+              ? tr(lang, 'ଆପଣଙ୍କ ସପରିବାର ଉପସ୍ଥିତି ସବିନୟ କାମନା କରୁଛୁ', 'सपरिवार पधारकर शुभाशीर्वाद प्रदान करें', 'Together with their families')
+              : tr(lang, 'ଅନନ୍ତ ପ୍ରେମ ଓ ସୌଭାଗ୍ୟର ଶୁଭ ବାର୍ଷିକୀ', 'प्रेम एवं सौभाग्य की पावन वर्षगाँठ', 'Celebrating love & togetherness'),
+        }
+      : null;
+
+  const eventTime = meta.needsVenueTime ? (input.eventTimeStr || '').trim() : '';
+  const eventVenue = meta.needsVenueTime ? (input.eventVenue || '').trim() : '';
+  const eventLine = [eventTime, eventVenue].filter(Boolean).join('  •  ');
+
+  const smartLine =
+    kind === 'greeting' && (preset || occasion === 'gita_suvichar')
+      ? buildSmartDailyCalendarLine(dayInfo, lang, preset ? preset.id : 'morning', tithi, nakshatra)
+      : '';
+
+  const verseWanted =
+    kind === 'panchang' || occasion === 'gita_suvichar' || Boolean(meta.includeDailyGitaDefault);
+  const verse =
+    verseWanted && input.shlokaSanskrit
+      ? {
+          title:
+            input.shlokaReference ||
+            tr(lang, 'ଶ୍ରୀମଦ୍ଭଗବଦ୍ଗୀତା', 'श्रीमद्भगवद्गीता', 'Bhagavad Gita'),
+          sanskrit: input.shlokaSanskrit,
+          meaning: input.shlokaMeaning || '',
+        }
+      : null;
+
+  const customName = (input.customSenderName || '').trim();
+  const customSub = (input.customSenderSubtitle || '').trim();
+  const appName = getOfficialAppBrandName(lang, input.stateEn);
+  const sender = {
+    kicker: kind === 'couple' ? tr(lang, 'ବିନୀତ', 'निवेदक', 'With love') : tr(lang, 'ଶୁଭେଚ୍ଛା ସହିତ', 'शुभेच्छु', 'Warm wishes from'),
+    title:
+      customName ||
+      (kind === 'couple'
+        ? tr(lang, 'ଆପଣଙ୍କ ଶୁଭେଚ୍ଛୁ ପରିବାର', 'निवेदक परिवार', 'All family members')
+        : tr(lang, 'ଆପଣଙ୍କ ଶୁଭେଚ୍ଛୁ ପରିବାର', 'आपका शुभेच्छु परिवार', 'Your well-wishers')),
+    sub: customSub || locText,
+    custom: Boolean(customName),
+  };
+
+  return {
+    kind,
+    lang,
+    occasion,
+    appName,
+    mantra: preset ? preset.mantra[lang] : meta.topMantra[lang],
+    kicker: preset && kind !== 'couple' ? preset.shortLabel[lang] : '',
+    title,
+    recipientName: kind === 'greeting' ? (input.recipientName || '').trim() : '',
+    couple,
+    dateText,
+    date,
+    locText,
+    tithi,
+    nakshatra,
+    pakshaLine,
+    rows,
+    blessing,
+    eventLine,
+    smartLine,
+    verse,
+    sender,
+    footer: {
+      title: tr(lang, `${appName} (ମାଗଣା ଆପ୍)`, `${appName} (निःशुल्क ऐप)`, `${appName} (Free App)`),
+      sub: tr(
+        lang,
+        'QR ସ୍କାନ୍ କରି Google Play ରୁ ଡାଉନଲୋଡ଼ କରନ୍ତୁ',
+        'QR स्कैन कर Google Play से डाउनलोड करें',
+        'Scan the QR to get it on Google Play'
+      ),
+    },
+  };
+}

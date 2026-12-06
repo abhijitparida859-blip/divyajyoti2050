@@ -30,6 +30,13 @@ import {
   getScenicFrameById,
 } from './scenicFramesCatalog';
 import { drawScenicBackdropAndFrame } from './scenicCanvasPainter';
+import {
+  VideoStyleId,
+  drawVideoStyleBackFx,
+  drawVideoStyleBurst,
+  drawVideoStyleFrontFx,
+  drawVideoStyleIntro,
+} from './videoStyles';
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
 
@@ -42,6 +49,8 @@ export interface RoyalVideoSpec {
   occasion: WishOccasionId;
   theme: StatusPosterTheme;
   scenicFrameId?: string;
+  /** Opening and ambient motion (videoStyles.ts); the wax-seal envelope when not set. */
+  videoStyle?: VideoStyleId;
   dailyGreeting?: DailyGreetingId;
   tithiLabel: string;
   nakshatraLabel?: string;
@@ -864,6 +873,8 @@ export function renderRoyalVideoFrame(
     drawPalaceJharokhaBackdrop(ctx, W, H, spec.theme, t);
   }
   ctx.restore();
+  const style: VideoStyleId = spec.videoStyle || 'envelope';
+  drawVideoStyleBackFx(ctx, W, H, t, style, pal);
 
   // Always show Official Top Crest + Bottom App QR Footer inside the card
   const contentTop = drawOfficialTopCrest(
@@ -1263,13 +1274,20 @@ export function renderRoyalVideoFrame(
     ctx.restore();
   }
 
-  // ── ACT 1 OVERLAY: ROYAL WAX-SEAL ENVELOPE OPENING (0.0s – 3.0s) ──
+  drawVideoStyleFrontFx(ctx, W, H, t, style, pal);
+
+  // ── ACT 1 OVERLAY: the opening (0.0s – 3.0s): wax-seal envelope, or the chosen style ──
   if (t < 3.0) {
-    drawEnvelopeReveal(ctx, W, H, t / 3.0, images, appName, activeMantra, fontSerif, fontSans);
+    if (style === 'envelope') {
+      drawEnvelopeReveal(ctx, W, H, t / 3.0, images, appName, activeMantra, fontSerif, fontSans);
+    } else {
+      drawVideoStyleIntro(ctx, W, H, t, style, pal, { logo: images.appLogo, appName, mantra: activeMantra, fontSerif, fontSans });
+    }
   }
+  drawVideoStyleBurst(ctx, W, H, t, style, pal);
 
   // Confetti / Flower Burst just as Envelope Unfurls into Scene 2 (2.2s – 3.5s)
-  if (t >= 2.15 && t <= 3.6) {
+  if (style === 'envelope' && t >= 2.15 && t <= 3.6) {
     const burst = clamp01((t - 2.15) / 1.45);
     ctx.save();
     for (let k = 0; k < 20; k++) {

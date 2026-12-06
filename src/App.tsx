@@ -13,16 +13,8 @@ import { OdiaCalendarView } from './components/calendar/OdiaCalendarView';
 import { AccountVaultModal } from './components/commerce/AccountVaultModal';
 import { PaidAccountCaptureModal } from './components/commerce/PaidAccountCaptureModal';
 import { WelcomeOnboardingModal } from './components/commerce/WelcomeOnboardingModal';
-import { LaunchSessionAdModal } from './components/commerce/LaunchSessionAdModal';
 import { SmartBannerAd } from './components/commerce/SmartBannerAd';
 import { entitlementService } from './core/commerce/entitlementService';
-import {
-  LAUNCH_AD_DELAY_MS,
-  hasNativeAndroidAds,
-  markSessionLaunchAdShown,
-  shouldScheduleLaunchAd,
-  showNativeLaunchAdAsync,
-} from './core/commerce/adManager';
 import {
   buildBriefingFromSavedProfile,
   fireDailyHoroscopeAlert,
@@ -141,7 +133,6 @@ const MainAppContent: React.FC = () => {
   const [, startTabTransition] = useTransition();
   const { captureAlertVisible, dismissCaptureAlert } = useAntiScreenshotGuard(ANTI_SCREENSHOT_LOCK_ENABLED);
   const [morningBanner, setMorningBanner] = useState<{ title: string; body: string } | null>(null);
-  const [launchAdOpen, setLaunchAdOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [isOdishaState, setIsOdishaState] = useState<boolean>(() => {
     const savedLoc = getSavedUserLocation() || ODISHA_CITIES[0];
@@ -150,15 +141,12 @@ const MainAppContent: React.FC = () => {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
-  // No launch ad in the same session as first-time setup (first impression stays calm).
-  const setupShownThisSessionRef = React.useRef(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     applyAppearanceToDocument(loadAppearance());
     const unsubWelcome = entitlementService.onOpenWelcomeModal(() => setWelcomeOpen(true));
     if (isFirstLaunchSetupNeeded()) {
-      setupShownThisSessionRef.current = true;
       setSetupOpen(true);
     }
     return unsubWelcome;
@@ -202,20 +190,9 @@ const MainAppContent: React.FC = () => {
     return 'panjika';
   });
 
-  // Cold-Launch Session Ad (waits for Welcome screen to close, strictly once per app session for Free users)
-  useEffect(() => {
-    if (typeof window === 'undefined' || welcomeOpen || setupOpen || setupShownThisSessionRef.current || !shouldScheduleLaunchAd()) return;
-    const timer = window.setTimeout(async () => {
-      if (welcomeOpen || setupOpen || setupShownThisSessionRef.current || !shouldScheduleLaunchAd()) return;
-      markSessionLaunchAdShown();
-      if (hasNativeAndroidAds()) {
-        await showNativeLaunchAdAsync();
-      } else {
-        setLaunchAdOpen(true);
-      }
-    }, LAUNCH_AD_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [welcomeOpen, setupOpen]);
+  // No ad when the app opens (owner decision, Dec 2026): a full-screen ad seconds after the
+  // Panchang appears interrupts reading, and Google Play discourages unexpected interstitials.
+  // Ads stay in the small bottom strip (SmartBannerAd) and in rewarded ads the user chooses.
 
   const scrollPageToTop = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -338,7 +315,9 @@ const MainAppContent: React.FC = () => {
       {/* Main Content Area */}
       {/* dj-legacy-page: pages not yet redesigned keep their dark look even in light themes (see index.css) */}
       <main
-        className={`${REDESIGNED_TABS.has(activeTab) ? 'dj-page' : 'dj-legacy-page'} flex-1 max-w-[1440px] w-full min-w-0 mx-auto p-3 sm:p-5 md:p-7 pb-16 md:pb-12 relative z-10`}
+        className={`${
+          REDESIGNED_TABS.has(activeTab) ? 'dj-page pb-4 md:pb-8' : 'dj-legacy-page pb-16 md:pb-12'
+        } flex-1 max-w-[1440px] w-full min-w-0 mx-auto p-3 sm:p-5 md:p-7 relative z-10`}
       >
         <ErrorBoundary key={activeTab} language={language}>
           <Suspense
@@ -385,9 +364,6 @@ const MainAppContent: React.FC = () => {
 
       {/* Mandatory Account Data Gate Triggered Automatically Whenever Guest Buys Paid Plan */}
       <PaidAccountCaptureModal />
-
-      {/* Once-per-session Cold Launch Sponsored Interstitial Preview (Web/PC fallback when native AdMob absent) */}
-      <LaunchSessionAdModal open={launchAdOpen} onClose={() => setLaunchAdOpen(false)} />
 
       {/* Anti-Screenshot Privacy Shield Curtain (Paused until final release via ANTI_SCREENSHOT_LOCK_ENABLED) */}
       {ANTI_SCREENSHOT_LOCK_ENABLED && captureAlertVisible && (

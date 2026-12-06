@@ -1205,7 +1205,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     <div className="relative">
       {/* Immersive cosmic sky only behind the default "Divya Raat" theme — other themes show their own colours */}
       {appearance.theme === 'divya-raat' && <CosmicBackground3D />}
-      <div className="space-y-4 max-w-5xl mx-auto pb-12 relative z-10">
+      <div className="space-y-4 max-w-5xl mx-auto pb-1 relative z-10">
         {/* Date bar: ‹ previous day · date (tap = calendar, 1900–2150) · next day › + Panchang tradition */}
         <PanjikaDateBar
           ref={topControlRef}

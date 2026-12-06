@@ -153,15 +153,61 @@ html[lang]:not([lang='en']) .dj-page [class*='tracking-'] {
   --dj-star: 212 148 18;
 }
 /* Glaze = a glass-like card: bright top rim, a wet reflection over the upper part,
-   one soft diagonal light streak, and a warm accent glow rising from the bottom. */
+   one soft diagonal light streak, and a warm accent glow rising from the bottom.
+   Live glaze: the streak's position is the registered property --dj-sheen-x, so the streak can
+   glide across the card without touching layout, size, overflow or stacking (no pseudo-element,
+   no position change). Cards sweep at staggered times, so a slow wave of light runs down the page.
+   It holds still (streak at 30%, the old static look) for reduced motion and calm/Lite phones. */
+@property --dj-sheen-x {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 30%;
+}
+@keyframes djGlossSheen {
+  0% {
+    --dj-sheen-x: -30%;
+  }
+  40%,
+  100% {
+    --dj-sheen-x: 130%;
+  }
+}
+.dj-gloss {
+  animation: djGlossSheen 7.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+.dj-gloss:nth-child(3n + 2) {
+  animation-delay: -2.5s;
+}
+.dj-gloss:nth-child(3n + 3) {
+  animation-delay: -5s;
+}
+/* Auto on a low-end phone: the glaze still lives, just half as often (fewer repaints). */
+html[data-dj-motion='calm'] .dj-gloss {
+  animation-duration: 15s;
+}
+html[data-dj-motion='calm'] .dj-gloss:nth-child(3n + 2) {
+  animation-delay: -5s;
+}
+html[data-dj-motion='calm'] .dj-gloss:nth-child(3n + 3) {
+  animation-delay: -10s;
+}
+/* The user chose 3D "Lite" (battery saver): the glaze holds still. */
+html[data-dj-3d='lite'] .dj-gloss {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dj-gloss {
+    animation: none;
+  }
+}
 .dj-gloss {
   background-image:
     linear-gradient(
       115deg,
-      rgb(255 255 255 / 0) 20%,
-      rgb(255 255 255 / 0.1) 29%,
-      rgb(255 255 255 / 0.035) 36%,
-      rgb(255 255 255 / 0) 43%
+      rgb(255 255 255 / 0) calc(var(--dj-sheen-x) - 10%),
+      rgb(255 255 255 / 0.12) calc(var(--dj-sheen-x) - 1%),
+      rgb(255 255 255 / 0.04) calc(var(--dj-sheen-x) + 6%),
+      rgb(255 255 255 / 0) calc(var(--dj-sheen-x) + 13%)
     ),
     linear-gradient(
       180deg,
@@ -182,10 +228,10 @@ html[lang]:not([lang='en']) .dj-page [class*='tracking-'] {
   background-image:
     linear-gradient(
       115deg,
-      rgb(255 255 255 / 0) 20%,
-      rgb(255 255 255 / 0.6) 29%,
-      rgb(255 255 255 / 0.18) 36%,
-      rgb(255 255 255 / 0) 43%
+      rgb(255 255 255 / 0) calc(var(--dj-sheen-x) - 10%),
+      rgb(255 255 255 / 0.65) calc(var(--dj-sheen-x) - 1%),
+      rgb(255 255 255 / 0.2) calc(var(--dj-sheen-x) + 6%),
+      rgb(255 255 255 / 0) calc(var(--dj-sheen-x) + 13%)
     ),
     linear-gradient(180deg, rgb(255 255 255 / 0.9) 0%, rgb(255 255 255 / 0.4) 18%, rgb(255 255 255 / 0) 46%),
     linear-gradient(180deg, rgb(var(--dj-accent) / 0) 38%, rgb(var(--dj-accent) / 0.08) 100%);
@@ -232,41 +278,8 @@ html[data-dj-motion='calm'] .dj-hero-stars > span {
   }
 }
 
-/* ── Panchang book reader: page-turn (PanchangBookReader.tsx) ── */
-@keyframes djBookTurnNext {
-  from {
-    opacity: 0;
-    transform: perspective(1400px) rotateY(-16deg) translateX(1.5rem);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes djBookTurnPrev {
-  from {
-    opacity: 0;
-    transform: perspective(1400px) rotateY(16deg) translateX(-1.5rem);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.dj-book-turn-next {
-  transform-origin: left center;
-  animation: djBookTurnNext 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.dj-book-turn-prev {
-  transform-origin: right center;
-  animation: djBookTurnPrev 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .dj-book-turn-next,
-  .dj-book-turn-prev {
-    animation: none;
-  }
-}
+/* Panchang book page turn: a 3D paper leaf driven frame by frame from
+   PanchangBookReader.tsx (maths in panjika/bookFlip.ts); no CSS keyframes needed. */
 
 /* Custom highly-visible glowing golden cosmic scrollbar */
 * {

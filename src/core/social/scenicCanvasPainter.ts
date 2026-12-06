@@ -569,6 +569,30 @@ function drawLandscapeByKind(
 }
 
 /**
+ * Only the sky and the scene (sun/moon, temples, birds, flowers) — no arch card.
+ * Used by the poster layouts that place their own card (mandala, patra, modern, toran).
+ */
+export function drawScenicLandscape(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  frame: ScenicFrameMeta,
+  timeSec: number,
+  animated: boolean
+): void {
+  const pal = frame.palette;
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+  bgGrad.addColorStop(0, pal.skyTop);
+  bgGrad.addColorStop(0.42, pal.skyMid);
+  bgGrad.addColorStop(1, pal.skyBot);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+  drawLandscapeByKind(ctx, W, H, frame.sceneKind, frame, timeSec, animated);
+}
+
+export { drawFlowerBlossom, drawRangoliMandala, drawDiyaLamp, drawLeafToran };
+
+/**
  * Draws any of the 20 Photo or 20 Animated Video Scenic Frames + High-Contrast Inner Arch Card!
  */
 export function drawScenicBackdropAndFrame(

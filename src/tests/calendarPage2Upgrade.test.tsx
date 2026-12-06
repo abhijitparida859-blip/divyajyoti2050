@@ -542,7 +542,8 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
 
     // 1. Exact 30 unique studio MP3 tracks across 5 moods (6 each) + zero Odia script leak in HI/EN + real MP3 files on disk
     expect(ROYAL_MUSIC_TRACKS.length).toBe(30);
-    expect(MUSIC_CATEGORIES.length).toBe(6);
+    // 5 moods + "All" + the app's own "DivyaJyoti Originals"
+    expect(MUSIC_CATEGORIES.length).toBe(7);
     const uniqueIds = new Set(ROYAL_MUSIC_TRACKS.map((t) => t.id));
     expect(uniqueIds.size).toBe(30);
     for (const cat of ['romantic', 'wedding', 'birthday', 'bhakti', 'peace'] as const) {

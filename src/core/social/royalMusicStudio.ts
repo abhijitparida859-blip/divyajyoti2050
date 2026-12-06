@@ -6,9 +6,14 @@
 //  • Zero Copyright Claims • 100% Offline in Android APK & Web • ₹0 Cost!
 //  • PLUS 1-Tap "Phone Song / Own MP3" support so users can attach any audio
 //    file directly from their own phone/PC gallery!
+//  • PLUS "DivyaJyoti Originals": six raga tunes composed for this app and
+//    played by the in-app synthesiser (core/audio/originalMusic*.ts) — the
+//    app's own music, so no outside rights holder exists to claim it.
 // ============================================================================
+import { ORIGINAL_TRACK_DEFS } from '../audio/originalMusicScore';
+import { getOriginalTrackUrl, getSilentWavDataUrl } from '../audio/originalMusicSynth';
 
-export type MusicCategoryId = 'all' | 'romantic' | 'wedding' | 'birthday' | 'bhakti' | 'peace';
+export type MusicCategoryId = 'all' | 'original' | 'romantic' | 'wedding' | 'birthday' | 'bhakti' | 'peace';
 
 export interface RoyalMusicTrack {
   id: string;
@@ -23,7 +28,8 @@ export const MUSIC_CATEGORIES: readonly {
   emoji: string;
   label: { or: string; hi: string; en: string };
 }[] = [
-  { id: 'all', emoji: '🎶', label: { or: 'ସମସ୍ତ ୩୦', hi: 'सभी ३० संगीत', en: 'All 30' } },
+  { id: 'all', emoji: '🎶', label: { or: 'ସମସ୍ତ ସଙ୍ଗୀତ', hi: 'सभी संगीत', en: 'All music' } },
+  { id: 'original', emoji: '✨', label: { or: 'ଦିବ୍ୟଜ୍ୟୋତି ମୌଳିକ', hi: 'दिव्यज्योति ओरिजिनल', en: 'DivyaJyoti Originals' } },
   { id: 'romantic', emoji: '💖', label: { or: 'ରୋମାଣ୍ଟିକ୍ ଓ ରିଲ୍ସ', hi: 'रोमांटिक व रील्स', en: 'Romantic Reels' } },
   { id: 'wedding', emoji: '💍', label: { or: 'ବିବାହ ଓ ବଲିଉଡ୍', hi: 'शादी व बॉलीवुड', en: 'Wedding & Royal' } },
   { id: 'birthday', emoji: '🎂', label: { or: 'ଜନ୍ମଦିନ ଓ ପାର୍ଟି', hi: 'जन्मदिन व पार्टी', en: 'Birthday & Party' } },
@@ -257,15 +263,57 @@ export const ROYAL_MUSIC_TRACKS: readonly RoyalMusicTrack[] = [
   },
 ];
 
+/** The app's own tunes (category "original"); played by the in-app synthesiser, no file on disk. */
+export const ORIGINAL_MUSIC_TRACKS: readonly RoyalMusicTrack[] = ORIGINAL_TRACK_DEFS.map((d) => ({
+  id: d.id,
+  category: 'original' as const,
+  audioPath: `original:${d.id}`,
+  name: d.name,
+  moodTag: d.moodTag,
+}));
+
+/** Everything the Status Studio music picker offers: the originals first, then the 30 recorded tracks. */
+export const STUDIO_MUSIC_TRACKS: readonly RoyalMusicTrack[] = [...ORIGINAL_MUSIC_TRACKS, ...ROYAL_MUSIC_TRACKS];
+
+export function isOriginalMusicTrackId(trackId?: string): boolean {
+  return ORIGINAL_MUSIC_TRACKS.some((t) => t.id === trackId);
+}
+
 export function getRoyalMusicTrack(trackId?: string): RoyalMusicTrack {
-  return ROYAL_MUSIC_TRACKS.find((t) => t.id === trackId) || ROYAL_MUSIC_TRACKS[0];
+  return STUDIO_MUSIC_TRACKS.find((t) => t.id === trackId) || ROYAL_MUSIC_TRACKS[0];
 }
 
 // ── Live Browser Preview Player Singleton (Plays Real Recorded MP3 or Phone Song!) ──
 let activeAudioEl: HTMLAudioElement | null = null;
 let activeLiveSrc: string | null = null;
+/** Bumped on every stop, so an original tune that finishes rendering late does not start. */
+let previewToken = 0;
+let originalPreparing = false;
+const preparingListeners = new Set<(preparing: boolean) => void>();
+
+function setOriginalPreparing(v: boolean) {
+  if (originalPreparing === v) return;
+  originalPreparing = v;
+  preparingListeners.forEach((cb) => cb(v));
+}
+
+/** Tells the UI while an original tune is being made on the phone (about a second, first time only). */
+export function subscribeOriginalMusicPreparing(cb: (preparing: boolean) => void): () => void {
+  preparingListeners.add(cb);
+  cb(originalPreparing);
+  return () => {
+    preparingListeners.delete(cb);
+  };
+}
+
+/** Starts making an original tune in the background so it is ready when the user taps Listen. */
+export function prepareOriginalMusicTrack(trackId: string): void {
+  if (isOriginalMusicTrackId(trackId)) void getOriginalTrackUrl(trackId);
+}
 
 export function stopLiveMusicPreview(): void {
+  previewToken += 1;
+  setOriginalPreparing(false);
   if (activeAudioEl) {
     try {
       activeAudioEl.pause();
@@ -285,6 +333,9 @@ export function startLiveMusicPreview(
   startOffsetSec = 0
 ): boolean {
   try {
+    if (!customAudioUrl && isOriginalMusicTrackId(trackId)) {
+      return startOriginalPreview(trackId, startOffsetSec);
+    }
     const src = customAudioUrl || getRoyalMusicTrack(trackId).audioPath;
     if (activeLiveSrc === src && activeAudioEl && !activeAudioEl.paused) {
       return true;
@@ -327,6 +378,60 @@ export function startLiveMusicPreview(
 }
 
 /**
+ * An original tune is rendered on the phone first (about a second). The audio
+ * element is created and unlocked with a silent clip inside the user's tap, so
+ * Android WebView (which needs a gesture for sound) still plays it when ready.
+ */
+function startOriginalPreview(trackId: string, startOffsetSec: number): boolean {
+  const key = `original:${trackId}`;
+  if (activeLiveSrc === key && activeAudioEl && (!activeAudioEl.paused || activeAudioEl.dataset.djPending === '1')) {
+    return true;
+  }
+  stopLiveMusicPreview();
+  if (typeof Audio === 'undefined') return false;
+  const token = previewToken;
+  const audio = new Audio(getSilentWavDataUrl());
+  audio.dataset.djPending = '1';
+  audio.volume = 0.85;
+  const unlock = audio.play();
+  if (unlock && typeof unlock.catch === 'function') unlock.catch(() => {});
+  activeAudioEl = audio;
+  activeLiveSrc = key;
+  setOriginalPreparing(true);
+  void getOriginalTrackUrl(trackId).then((url) => {
+    if (token !== previewToken || activeAudioEl !== audio) return;
+    setOriginalPreparing(false);
+    if (!url) {
+      stopLiveMusicPreview();
+      return;
+    }
+    try {
+      delete audio.dataset.djPending;
+      audio.loop = true;
+      audio.src = url;
+      if (startOffsetSec > 0) {
+        audio.addEventListener(
+          'loadedmetadata',
+          () => {
+            try {
+              if (Number.isFinite(audio.duration) && startOffsetSec < audio.duration - 1) audio.currentTime = startOffsetSec;
+            } catch {
+              /* ignore */
+            }
+          },
+          { once: true }
+        );
+      }
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {
+      /* ignore */
+    }
+  });
+  return true;
+}
+
+/**
  * Decodes the real recorded CC0 MP3 (or user's uploaded phone audio!) via WebAudio decodeAudioData
  * with smooth fade-in/fade-out and optional start offset (e.g. chorus hook) into MediaStreamAudioDestinationNode.
  */
@@ -343,7 +448,10 @@ export async function createRichMusicExportTrack(
         : undefined;
     if (!AudioCtx || typeof fetch === 'undefined') return { track: null, stop: () => {} };
 
-    const srcUrl = customAudioUrl || getRoyalMusicTrack(trackId).audioPath;
+    const srcUrl =
+      customAudioUrl ||
+      (isOriginalMusicTrackId(trackId) ? await getOriginalTrackUrl(trackId as string) : getRoyalMusicTrack(trackId).audioPath);
+    if (!srcUrl) return { track: null, stop: () => {} };
     const resp = await fetch(srcUrl);
     if (!resp.ok) return { track: null, stop: () => {} };
     const arrBuf = await resp.arrayBuffer();

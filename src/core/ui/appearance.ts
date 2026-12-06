@@ -157,6 +157,8 @@ export function applyAppearanceToDocument(state: AppearanceState): void {
   root.setAttribute('data-dj-mode', meta.mode);
   // Decorative motion (twinkling stars): calm on "Lite" 3D and on low-end phones to save battery.
   root.setAttribute('data-dj-motion', isDecorMotionCalm(state.threeD) ? 'calm' : 'full');
+  // The user's own 3D choice: "lite" stops even the gentle card glaze (index.css .dj-gloss).
+  root.setAttribute('data-dj-3d', state.threeD);
   root.style.setProperty('--dj-text-scale', String(getTextScale(state.textSize)));
   root.style.colorScheme = meta.mode;
   const themeColor = document.querySelector('meta[name="theme-color"]');

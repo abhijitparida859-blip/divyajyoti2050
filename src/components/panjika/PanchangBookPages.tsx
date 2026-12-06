@@ -7,6 +7,7 @@
 // ============================================================================
 import React from 'react';
 import type { BookPage, BookRow, BookTone, PanchangBookData } from './panchangBook';
+import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 
 export const BOOK_PAPER = '#FFFBF1';
 const INK = '#3B2614';
@@ -29,28 +30,34 @@ const TONE_COLOR: Record<BookTone, string> = {
 const STACK_VALUE_OVER = { screen: 26, print: 40 };
 const visibleLength = (s: string) => s.replace(/\p{M}/gu, '').length;
 
-const SunMandala: React.FC<{ className?: string }> = ({ className }) => (
-  <svg viewBox="0 0 120 120" aria-hidden="true" className={className}>
-    <circle cx="60" cy="60" r="56" fill="none" stroke={ACCENT} strokeWidth="1.2" strokeDasharray="2 3" />
-    <circle cx="60" cy="60" r="40" fill="none" stroke={ACCENT} strokeWidth="1" />
-    {Array.from({ length: 16 }, (_, i) => {
-      const a = (i * 22.5 * Math.PI) / 180;
-      const r1 = i % 2 === 0 ? 24 : 28;
-      return (
-        <line
-          key={i}
-          x1={60 + r1 * Math.cos(a)}
-          y1={60 + r1 * Math.sin(a)}
-          x2={60 + 40 * Math.cos(a)}
-          y2={60 + 40 * Math.sin(a)}
-          stroke={ACCENT}
-          strokeWidth="1"
-        />
-      );
-    })}
-    <circle cx="60" cy="60" r="18" fill="#F5C76B" stroke={ACCENT} strokeWidth="1.2" />
-    <circle cx="60" cy="60" r="7" fill={ACCENT} />
-  </svg>
+const LOGO_RING = '#C8963E';
+
+/**
+ * The app's own logo (gold Om on deep purple) in a thin gold ring, like a publisher's seal.
+ * A plain square <img> with border-radius, so html2canvas draws it the same in the PDF.
+ */
+const BookLogo: React.FC<{ size: string; sizer?: boolean }> = ({ size, sizer }) => (
+  <span
+    className="inline-flex shrink-0 items-center justify-center rounded-full"
+    style={{
+      width: size,
+      height: size,
+      padding: '0.18em',
+      background: `linear-gradient(145deg, #F6DC9A, ${LOGO_RING} 55%, #8A5A1C)`,
+      boxShadow: '0 0.35em 0.8em -0.35em rgb(59 38 20 / 0.55)',
+    }}
+  >
+    <img
+      src={brandLogoUrl}
+      alt=""
+      aria-hidden="true"
+      data-testid={sizer ? undefined : 'panchang-book-logo'}
+      draggable={false}
+      loading="eager"
+      decoding="sync"
+      className="block h-full w-full rounded-full"
+    />
+  </span>
 );
 
 const Diamond: React.FC = () => (
@@ -114,9 +121,25 @@ export interface PanchangBookPageProps {
   variant: 'screen' | 'print';
   /** Contents page: jump to a page (screen only). */
   onJump?: (index: number) => void;
-  /** Invisible copy used only to give every page the height of the tallest one (no test ids). */
+  /**
+   * A copy that is only decoration: the invisible height sizer, or the page drawn on a
+   * turning leaf. No test ids and nothing focusable.
+   */
   sizer?: boolean;
 }
+
+/** Plain paper with the book's double rule: the back of a single page, or an empty side. */
+export const PanchangBookBlankPage: React.FC = () => (
+  <div
+    aria-hidden="true"
+    className="relative flex flex-col rounded-[0.5em]"
+    style={{ background: BOOK_PAPER, fontSize: '1rem', width: '100%', boxShadow: '0 18px 40px -22px rgb(0 0 0 / 0.6)' }}
+  >
+    <div className="m-[0.45em] flex flex-1 flex-col rounded-[0.35em] p-[0.2em]" style={{ border: `1px solid ${RULE}` }}>
+      <div className="flex-1 rounded-[0.3em]" style={{ border: `1px solid ${RULE}` }} />
+    </div>
+  </div>
+);
 
 export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index, formatNumber, variant, onJump, sizer }) => {
   const page: BookPage = data.pages[index];
@@ -145,7 +168,7 @@ export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index,
   if (page.kind === 'cover') {
     body = (
       <div className="flex flex-1 flex-col items-center justify-center gap-[0.45em] py-[0.5em] text-center">
-        <SunMandala className="h-[5.5em] w-[5.5em]" />
+        <BookLogo size="6em" sizer={sizer} />
         <div className="mt-[0.4em] text-[0.8125em]" style={{ color: MUTED }}>
           {data.brandLine}
         </div>
@@ -234,7 +257,7 @@ export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index,
           </p>
         ))}
         <div className="mt-auto flex flex-col items-center gap-[0.3em] pt-[1em] text-center">
-          <SunMandala className="h-[3.2em] w-[3.2em]" />
+          <BookLogo size="3.6em" sizer={sizer} />
           <div className="text-[0.9375em] font-semibold" style={{ color: ACCENT }}>
             {data.language === 'or' ? '॥ ଶୁଭମସ୍ତୁ ॥' : data.language === 'hi' ? '॥ शुभमस्तु ॥' : '॥ Shubham Astu ॥'}
           </div>

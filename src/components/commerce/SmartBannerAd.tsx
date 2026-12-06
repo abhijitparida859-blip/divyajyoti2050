@@ -26,7 +26,9 @@ export const SmartBannerAd: React.FC<Props> = ({ activeTab }) => {
   return (
     <div
       data-testid="smart-banner-ad"
-      className="print:hidden mt-4 mb-2 rounded-2xl border border-dj-line bg-dj-surface text-dj-text px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+      // relative z-10: pages with a fixed sky background (Panchang, Calendar) paint it at z-0,
+      // which would otherwise hide this strip and leave an empty dark gap above the footer.
+      className="print:hidden relative z-10 mt-3 mb-1 rounded-2xl border border-dj-line bg-dj-surface text-dj-text px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <span className="text-[0.6875rem] font-semibold px-1.5 py-0.5 rounded border border-dj-line bg-dj-surface-2 text-dj-muted shrink-0">
@@ -36,9 +38,9 @@ export const SmartBannerAd: React.FC<Props> = ({ activeTab }) => {
           <Sparkles className="w-3.5 h-3.5 text-dj-accent shrink-0" aria-hidden="true" />
           <span className="line-clamp-2">
             {L(
-              'ଦିବ୍ୟଜ୍ୟୋତି PRO — ୧୦୦% ବିଜ୍ଞାପନ-ମୁକ୍ତ + ୨୭ ଆଡଭାନ୍ସ ବିଭାଗ + ସମ୍ପୂର୍ଣ୍ଣ A4 ଗ୍ରନ୍ଥ PDF (₹୪୧/ମାସ)',
-              'दिव्यज्योति PRO — १००% विज्ञापन-मुक्त + २७ एडवांस विभाग + संपूर्ण A4 ग्रंथ PDF (₹४१/माह)',
-              'DivyaJyoti PRO — 100% Ad-Free + 27 Astro Modules + Complete A4 Grantha PDF (₹41/mo)'
+              'ବିଜ୍ଞାପନ ବିନା ସବୁ ସୁବିଧା — ଦିବ୍ୟଜ୍ୟୋତି PRO',
+              'बिना विज्ञापन, सारी सुविधाएँ — दिव्यज्योति PRO',
+              'No ads, every feature — DivyaJyoti PRO'
             )}
           </span>
         </span>

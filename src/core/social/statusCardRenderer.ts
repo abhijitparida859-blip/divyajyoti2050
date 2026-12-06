@@ -32,6 +32,8 @@ import {
   localizeClockForScenic,
 } from './scenicFramesCatalog';
 import { drawScenicBackdropAndFrame } from './scenicCanvasPainter';
+import { buildPosterContent } from './posterContent';
+import { PosterLayoutId, drawPosterLayout } from './posterLayouts';
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
 
@@ -59,6 +61,8 @@ export interface StatusCardInput {
   posterMode?: StatusPosterMode;
   posterTheme?: StatusPosterTheme;
   scenicFrameId?: string;
+  /** Whole-poster arrangement: classic palace arch (default), mandala, patra, modern or toran. */
+  posterLayout?: PosterLayoutId;
   dailyGreeting?: DailyGreetingId;
   // Personalization & Invitation details
   customGreetingTitle?: string;
@@ -347,6 +351,17 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
     loadImageSafe(input.recipientPhotoDataUrl),
     loadImageSafe(input.customSenderPhotoDataUrl),
   ]);
+
+  // Mandala / Patra / Modern / Toran: a different composition with the same words and colours.
+  if (input.posterLayout && input.posterLayout !== 'classic') {
+    drawPosterLayout(ctx, W, H, input.posterLayout, buildPosterContent(input), pal, scenicFrame, {
+      logo: appLogoImg,
+      recipient: recipientPhotoImg,
+      sender: senderPhotoImg,
+    });
+    if (input.showPreviewWatermark) drawPreviewWatermark(ctx, W, H, pal.isLightPaper, language);
+    return canvas;
+  }
 
   // 1. Scenic Artwork Backdrop OR Luxury Palace Backdrop
   const isArchTheme = Boolean(scenicFrame) || themeKey === 'palace_jharokha' || themeKey === 'blush_rose_royal';
