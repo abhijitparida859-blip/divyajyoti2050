@@ -4,7 +4,8 @@
 //    Festival, Daily Gita Suvichar, Griha Pravesh, Sanskar, Congrats, Shraddhanjali, Daily Panchang)
 //  • 5 Luxury Backdrop Themes (Blush Rose Velvet Arch inspired by modern viral cards
 //    + Udaipur Palace Jharokha + Cosmic Gold + Sindoor + Temple Emerald)
-//  • Default curated Copyright-Free Track paired per occasion!
+//  • A default music track per occasion (royalMusicStudio.ts: the app's own
+//    tunes or a recorded CC0 track with its source)
 //  • 100% Pure Trilingual (Odia, Hindi, English) — Zero Script Leakage, ₹0 Cost
 // ============================================================================
 
@@ -123,7 +124,8 @@ export const ROYAL_WISH_OCCASIONS: readonly WishOccasionMeta[] = [
       en: 'May divine blessings shower you with long life, vibrant health, boundless joy, and grand success ahead!',
     },
     defaultTheme: 'blush_rose_royal',
-    defaultTrackId: 'bday_happy_song',
+    // The app's own birthday tune (the recorded "Happy Birthday" was removed: its licence could not be proved).
+    defaultTrackId: 'dj_orig_janmotsav',
     needsRecipient: true,
     includeDailyGitaDefault: true,
   },
@@ -220,7 +222,7 @@ export const ROYAL_WISH_OCCASIONS: readonly WishOccasionMeta[] = [
       en: 'With gratitude to the Divine, we warmly invite you and your family to bless our new home.',
     },
     defaultTheme: 'palace_jharokha',
-    defaultTrackId: 'wed_canon_piano',
+    defaultTrackId: 'dj_orig_deep_aarti',
     isInvitation: true,
     needsVenueTime: true,
     includeDailyGitaDefault: false,
@@ -245,7 +247,7 @@ export const ROYAL_WISH_OCCASIONS: readonly WishOccasionMeta[] = [
       en: 'Please join us to celebrate and shower your warm blessings on our little bundle of joy.',
     },
     defaultTheme: 'blush_rose_royal',
-    defaultTrackId: 'bday_happy_ukulele',
+    defaultTrackId: 'dj_orig_mangal_shehnai',
     isInvitation: true,
     needsRecipient: true,
     needsVenueTime: true,

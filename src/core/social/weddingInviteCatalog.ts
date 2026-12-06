@@ -6,12 +6,12 @@
 //  • 7 Selectable Photorealistic Sacred & Cultural Emblems (Lord Ganesha,
 //    Vishnu-Laxmi, Mangal Kalasha, Royal Peacock, White Doves/Kabutar, Baraat)
 //  • 6 Exact Video Durations: 5s, 10s, 15s, 20s, 30s, 60s (1 Minute)
-//  • All 30 Modern / Baraat / Hip-Hop Lo-Fi / Bollywood / Flute MP3 Tracks
+//  • The recorded music tracks of royalMusicStudio.ts (each with artist + source)
 //  • Up to 10 Groom Family + 10 Bride Family Members • ZERO Hardcoded Names
 // ============================================================================
 import type { AdvancedMilanResult } from '../../types/milan';
 import type { LangCode, TrilingualString } from './royalWishCatalog';
-import { ROYAL_MUSIC_TRACKS, getRoyalMusicTrack, type RoyalMusicTrack } from './royalMusicStudio';
+import { ROYAL_MUSIC_TRACKS, type RoyalMusicTrack } from './royalMusicStudio';
 
 export type WeddingCeremonyId =
   | 'ring_ceremony'
@@ -366,8 +366,8 @@ export const WEDDING_CEREMONIES: readonly WeddingCeremonyMeta[] = [
       hi: 'नवदंपति के सम्मान में शुभ प्रीतिभोज एवं रिसेप्शन',
       en: 'the Grand Wedding Reception & Blessings Dinner',
     },
-    defaultDressCode: { or: 'ଆଭিজାତ୍ୟ ରିସେପ୍ସନ୍ ପୋଷାକ', hi: 'भव्य रिसेप्शन एवं राजसी परिधान', en: 'Elegant Evening Formal & Heritage Silk' },
-    recommendedTrackId: 'wed_canon_piano',
+    defaultDressCode: { or: 'ଆଭିଜାତ୍ୟ ରିସେପ୍ସନ୍ ପୋଷାକ', hi: 'भव्य रिसेप्शन एवं राजसी परिधान', en: 'Elegant Evening Formal & Heritage Silk' },
+    recommendedTrackId: 'rom_hold_love',
   },
 ];
 
@@ -715,136 +715,43 @@ export function getWeddingDesignMeta(id: WeddingCardThemeId): WeddingThemePalett
   return WEDDING_CARD_THEMES[id] || WEDDING_STUDIO_DESIGNS[0];
 }
 
-// ── ALL 30 MODERN / HIP-HOP LO-FI / BARAAT / BOLLYWOOD / CLASSICAL WEDDING TRACKS ──
+// ── Milan music: the recorded tracks of royalMusicStudio.ts, grouped by use ──
 export interface CuratedWeddingTrack extends RoyalMusicTrack {
   musicGroup: Exclude<WeddingMusicGroupId, 'all'>;
+  /** Shown next to the title: the track's artist and source (the same text as `moodTag`). */
   vibeBadge: TrilingualString;
 }
 
-const WEDDING_TRACK_META_MAP: Record<
-  string,
-  { group: Exclude<WeddingMusicGroupId, 'all'>; vibeBadge: TrilingualString }
-> = {
-  wed_breaking_bollywood: {
-    group: 'baraat_bollywood',
-    vibeBadge: { or: 'ବରଯାତ୍ରୀ DJ ଓ ବଲିଉଡ୍ ବିଟ୍', hi: 'बारात DJ व बॉलीवुड बीट (इंस्ट्रुमेंटल)', en: 'Baraat DJ & High-Energy Bollywood' },
-  },
-  wed_bollywood_groove: {
-    group: 'baraat_bollywood',
-    vibeBadge: { or: 'ବଲିଉଡ୍ ଢୋଲକ୍ ଓ ଶହନାଇ ଗ୍ରୁଭ୍', hi: 'बॉलीवुड देसी ढोलक व शहनाई स्टाइल', en: 'Desi Wedding Groove & Dholak' },
-  },
-  bday_celebration: {
-    group: 'baraat_bollywood',
-    vibeBadge: { or: 'ସଙ୍ଗୀତ ଡ୍ୟାନ୍ସ ପାର୍ଟି ଗ୍ରୁଭ୍', hi: 'संगीत व बारात डांस बीट', en: 'Upbeat Sangeet Dance Floor' },
-  },
-  bday_magic_fireworks: {
-    group: 'baraat_bollywood',
-    vibeBadge: { or: 'ବରଯାତ୍ରୀ ଆତସବାଜି ଏଣ୍ଟ୍ରି', hi: 'बारात आतिशबाज़ी ग्रैंड एंट्री', en: 'Grand Baraat Fireworks Fanfare' },
-  },
-  wed_royal_coupling: {
-    group: 'baraat_bollywood',
-    vibeBadge: { or: 'ଉଦୟପୁର ରାଜମହଲ ଷ୍ଟ୍ରିଙ୍ଗ୍ସ', hi: 'उदयपुर शाही महल ऑर्केस्ट्रा', en: 'Royal Palace Procession Strings' },
-  },
-  bday_happy_clappy: {
-    group: 'baraat_bollywood',
-    vibeBadge: { or: 'ହଳଦୀ-ମେହେନ୍ଦୀ କ୍ଲାପ୍ ବିଟ୍', hi: 'हल्दी-मेहंदी क्लैप व ढोल बीट', en: 'Haldi Fun Clapping Groove' },
-  },
-  pce_holizna_morning: {
-    group: 'hiphop_lofi',
-    vibeBadge: { or: 'ମଡର୍ଣ୍ଣ ହିପ୍-ହପ୍ ଚିଲ୍ ବିଟ୍', hi: 'मॉडर्न हिप-हॉप लो-फ़ाई (Reels)', en: 'Modern Hip-Hop Lo-Fi Groove' },
-  },
-  pce_holizna_sunny: {
-    group: 'hiphop_lofi',
-    vibeBadge: { or: 'ହିପ୍-ହପ୍ ସନ୍‌ସାଇନ୍ ଗ୍ରୁଭ୍', hi: 'कूल हिप-हॉप गोल्डन बीट', en: 'Golden Hour Chillhop Beat' },
-  },
-  pce_holizna_daydreams: {
-    group: 'hiphop_lofi',
-    vibeBadge: { or: 'ଡ୍ରିମି Lo-Fi ହିପ୍-ହପ୍', hi: 'ड्रीमी Lo-Fi हिप-हॉप कपल थीम', en: 'Dreamy Couples Chillhop' },
-  },
-  rom_lofi_sweetheart: {
-    group: 'hiphop_lofi',
-    vibeBadge: { or: 'ସ୍ୱିଟ୍‌ହାର୍ଟ୍ ହିପ୍-ହପ୍ ଲଭ୍ ବିଟ୍', hi: 'रोमांटिक हिप-हॉप रील्स बीट', en: 'Sweetheart Hip-Hop Love Beat' },
-  },
-  bhk_meditating_beat: {
-    group: 'hiphop_lofi',
-    vibeBadge: { or: 'ଫ୍ୟୁଜନ୍ ଟ୍ରାପ୍-ସ୍ପିରିଚୁଆଲ୍ ବିଟ୍', hi: 'मॉडर्न फ्यूज़न बीट (बिना लिरिक्स)', en: 'Modern Atmospheric Fusion Beat' },
-  },
-  bday_city_sunshine: {
-    group: 'hiphop_lofi',
-    vibeBadge: { or: 'ସିଟି ଅର୍ବାନ୍ ପପ୍-ହିପ୍ ବିଟ୍', hi: 'अर्बन मॉडर्न पॉप व रील्स बीट', en: 'Urban Modern Save-the-Date Vibe' },
-  },
-  wed_canon_piano: {
-    group: 'romantic_pop',
-    vibeBadge: { or: 'ବ୍ରାଇଡାଲ୍ ଏଣ୍ଟ୍ରି ଗ୍ରାଣ୍ଡ ପିଆନୋ', hi: 'ब्राइडल एंट्री शाही पियानो', en: 'Bridal Entry Grand Piano' },
-  },
-  rom_inspiration: {
-    group: 'romantic_pop',
-    vibeBadge: { or: 'ସିନେମାଟିକ୍ ଲଭ୍ ଭାଓଲିନ୍', hi: 'सिनेमैटिक लव स्टोरी वायोलिन', en: 'Cinematic Love Violin & Keys' },
-  },
-  rom_dream_pop: {
-    group: 'romantic_pop',
-    vibeBadge: { or: 'ଆଧୁନିକ ଡ୍ରିମ୍-ପପ୍ ରିଲ୍ସ', hi: 'मॉडर्न ड्रीम पॉप रिसेप्शन', en: 'Modern Dream-Pop Sparkle' },
-  },
-  rom_guitar_mellow: {
-    group: 'romantic_pop',
-    vibeBadge: { or: 'ଅନପ୍ଲଗ୍‌ଡ୍ ଆକାଉଷ୍ଟିକ୍ ଗିଟାର୍', hi: 'अनप्लग्ड अकॉस्टिक गिटार वाइब', en: 'Unplugged Guitar Romantic' },
-  },
-  rom_hold_love: {
-    group: 'romantic_pop',
-    vibeBadge: { or: 'ହୃଦୟସ୍ପର୍ଶୀ କପଲ୍ ପିଆନୋ', hi: 'दिल छू लेने वाला कपल पियानो', en: 'Heartfelt Couple Ballad' },
-  },
-  rom_sincere_love: {
-    group: 'romantic_pop',
-    vibeBadge: { or: 'ମଧୁର ସନ୍ଧ୍ୟା ପ୍ରେମ ଧୁନ୍', hi: 'कोमल संध्या लव मेलोडी', en: 'Soft Evening Love Theme' },
-  },
-  bhk_auspicious_flutes: {
-    group: 'classic_flute',
-    vibeBadge: { or: 'ମଙ୍ଗଳମୟ ଅସଲି ବାଂସୁରୀ', hi: 'शुभ मंगल असली बाँसुरी', en: 'Live Sacred Bansuri Flute' },
-  },
-  bhk_pan_flute: {
-    group: 'classic_flute',
-    vibeBadge: { or: 'ମଧୁର ପ୍ୟାନ୍-ବଂଶୀ ଆଶୀର୍ବାଦ', hi: 'मधुर पैन-बाँसुरी आशीर्वाद', en: 'Expressive Ceremonial Flute' },
-  },
-  bhk_serenity_temple: {
-    group: 'classic_flute',
-    vibeBadge: { or: 'ମନ୍ଦିର ମଙ୍ଗଳ ଘଣ୍ଟା ଓ ନାଦ', hi: 'मंदिर मंगल ध्वनि व आरती', en: 'South/East Temple Serenade' },
-  },
-  wed_nomadic_sunset: {
-    group: 'classic_flute',
-    vibeBadge: { or: 'ରାଜସ୍ଥାନୀ ସିତାର୍ ଓ ସନ୍ଧ୍ୟା', hi: 'राजस्थानी महल सितार शाम', en: 'Heritage Dusk & Sitar Feel' },
-  },
-  wed_waltz_naseem: {
-    group: 'classic_flute',
-    vibeBadge: { or: 'ନିର୍ବନ୍ଧ ଓ ରିସେପ୍ସନ୍ ୱାଲ୍ଟଜ୍', hi: 'सगाई व रिसेप्शन मधुर वाल्ट्ज़', en: 'Graceful Sagai Waltz Strings' },
-  },
-  bhk_kalimba_relax: {
-    group: 'classic_flute',
-    vibeBadge: { or: 'ମଧୁର ଜଳତରଙ୍ଗ ଝଙ୍କାର', hi: 'शीतल कालिम्बा झंकार', en: 'Crystal Chimes & Blessings' },
-  },
-  bhk_shiva_blossom: {
-    group: 'celebration_extra',
-    vibeBadge: { or: 'ଶିବ-ଶକ୍ତି ପବିତ୍ର ମନ୍ତ୍ର ନାଦ', hi: 'पावन शिव-गौरी ध्यान वाद्य', en: 'Mystical Devotional Halo' },
-  },
-  pce_lovely_piano: {
-    group: 'celebration_extra',
-    vibeBadge: { or: 'ଭାବପୂର୍ଣ୍ଣ ସୋଲୋ ପିଆନୋ', hi: 'सुंदर सोलो ग्रैंड पियानो', en: 'Tender Solo Grand Piano' },
-  },
-  pce_nostalgic_piano: {
-    group: 'celebration_extra',
-    vibeBadge: { or: 'ପରିବାର ସ୍ମୃତି ମଧୁର ପିଆନୋ', hi: 'परिवार स्नेह भावनात्मक पियानो', en: 'Warm Family Memory Keys' },
-  },
-  pce_infinite_peace: {
-    group: 'celebration_extra',
-    vibeBadge: { or: 'ଶାନ୍ତି ধ্যାନ ଓ ମଙ୍ଗଳ ଆଶୀର୍ବାଦ', hi: 'असीम शांति आशीर्वाद थीम', en: 'Infinite Peace Sanctuary' },
-  },
-  bday_happy_song: {
-    group: 'celebration_extra',
-    vibeBadge: { or: 'ଖୁସି ଉତ୍ସବ କ୍ଲାସିକ୍ ଧୁନ୍', hi: 'उत्सव क्लासिक सेलिब्रेशन', en: 'Joyful Classic Celebration' },
-  },
-  bday_happy_ukulele: {
-    group: 'celebration_extra',
-    vibeBadge: { or: 'ହସଖୁସି ଉକୁଲେଲେ ଭାଇବ୍', hi: 'हँसी-खुशी उकुलेले वाइब', en: 'Bright Happy Ukulele Strum' },
-  },
+/**
+ * Which Milan filter a track appears under — a suggestion of where it fits, not a claim
+ * about its instruments (nobody has checked those, so none are named on screen).
+ */
+const WEDDING_TRACK_GROUP: Record<string, Exclude<WeddingMusicGroupId, 'all'>> = {
+  wed_breaking_bollywood: 'baraat_bollywood',
+  wed_bollywood_groove: 'baraat_bollywood',
+  bday_celebration: 'baraat_bollywood',
+  bday_magic_fireworks: 'baraat_bollywood',
+  wed_royal_coupling: 'baraat_bollywood',
+  bday_happy_clappy: 'baraat_bollywood',
+  pce_holizna_morning: 'hiphop_lofi',
+  pce_holizna_sunny: 'hiphop_lofi',
+  pce_holizna_daydreams: 'hiphop_lofi',
+  rom_lofi_sweetheart: 'hiphop_lofi',
+  bhk_meditating_beat: 'hiphop_lofi',
+  bday_city_sunshine: 'hiphop_lofi',
+  rom_inspiration: 'romantic_pop',
+  rom_dream_pop: 'romantic_pop',
+  rom_hold_love: 'romantic_pop',
+  rom_sincere_love: 'romantic_pop',
+  bhk_auspicious_flutes: 'classic_flute',
+  bhk_serenity_temple: 'classic_flute',
+  wed_nomadic_sunset: 'classic_flute',
+  wed_waltz_naseem: 'classic_flute',
+  bhk_kalimba_relax: 'classic_flute',
+  bhk_shiva_blossom: 'celebration_extra',
+  pce_lovely_piano: 'celebration_extra',
+  pce_nostalgic_piano: 'celebration_extra',
+  pce_infinite_peace: 'celebration_extra',
 };
 
 export const WEDDING_MUSIC_GROUPS: ReadonlyArray<{
@@ -852,11 +759,11 @@ export const WEDDING_MUSIC_GROUPS: ReadonlyArray<{
   emoji: string;
   label: TrilingualString;
 }> = [
-  { id: 'all', emoji: '🎶', label: { or: 'ସମସ୍ତ ୩୦ ସଙ୍ଗୀତ', hi: 'सभी ३० संगीत', en: 'All 30 Tracks' } },
-  { id: 'baraat_bollywood', emoji: '🥁', label: { or: 'ବରଯାତ୍ରୀ ଓ ବଲିଉଡ୍ DJ', hi: 'बारात DJ व बॉलीवुड', en: 'Baraat & Bollywood' } },
-  { id: 'hiphop_lofi', emoji: '🎧', label: { or: 'ହିପ୍-ହପ୍ ଓ Lo-Fi', hi: 'मॉडर्न हिप-हॉप व Lo-Fi', en: 'Hip-Hop & Lo-Fi' } },
-  { id: 'romantic_pop', emoji: '💖', label: { or: 'ରୋମାଣ୍ଟିକ୍ ପିଆନୋ', hi: 'रोमांटिक पियानो व पॉप', en: 'Romantic & Piano' } },
-  { id: 'classic_flute', emoji: '🪈', label: { or: 'ବାଂସୁରୀ ଓ ରାଜମହଲ', hi: 'मंगल बाँसुरी व महल', en: 'Flute & Heritage' } },
+  { id: 'all', emoji: '🎶', label: { or: 'ସମସ୍ତ ସଙ୍ଗୀତ', hi: 'सभी संगीत', en: 'All tracks' } },
+  { id: 'baraat_bollywood', emoji: '🥁', label: { or: 'ବରଯାତ୍ରୀ ଓ ବଲିଉଡ୍', hi: 'बारात व बॉलीवुड', en: 'Baraat & Bollywood' } },
+  { id: 'hiphop_lofi', emoji: '🎧', label: { or: 'ଆଧୁନିକ ଓ Lo-Fi', hi: 'मॉडर्न व Lo-Fi', en: 'Modern & Lo-Fi' } },
+  { id: 'romantic_pop', emoji: '💖', label: { or: 'ରୋମାଣ୍ଟିକ୍', hi: 'रोमांटिक', en: 'Romantic' } },
+  { id: 'classic_flute', emoji: '🎼', label: { or: 'ଶାନ୍ତ ଓ ମଧୁର', hi: 'शांत व मधुर', en: 'Calm & graceful' } },
 ];
 
 export interface RegionalMusicRecommendation {
@@ -866,84 +773,84 @@ export interface RegionalMusicRecommendation {
   tracks: CuratedWeddingTrack[];
 }
 
+/** Shown under the region title: what the list tells the user about each track. */
+const MUSIC_SOURCE_NOTE: TrilingualString = {
+  or: 'ପ୍ରତ୍ୟେକ ଗୀତ ପାଖରେ ତାହାର କଳାକାର ଓ ସ୍ରୋତ ଲେଖାଅଛି',
+  hi: 'हर गाने के साथ उसका कलाकार व स्रोत लिखा है',
+  en: 'Each track shows its artist and source',
+};
+
 const REGION_LEADERS: readonly {
   states: Set<string>;
   regionTitle: TrilingualString;
-  instrumentHighlight: TrilingualString;
   leadTrackId: string;
   topTrackIds: string[];
 }[] = [
   {
     states: new Set(['Odisha', 'West Bengal', 'Assam', 'Bihar', 'Jharkhand', 'Tripura', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Arunachal Pradesh', 'Sikkim']),
-    regionTitle: { or: 'ପୂର୍ବ ଭାରତ • ଓଡ଼ିଆ-ବଙ୍ଗଳା ବରଯାତ୍ରୀ, ବାଂସୁରୀ ଓ ହିପ୍-ହପ୍', hi: 'पूर्व भारत विशेष • मंगल बाँसुरी, बारात ढोल व हिप-हॉप', en: 'East India Mix • Mangal Flute, Baraat Beat & Hip-Hop' },
-    instrumentHighlight: { or: '୩୦ଟି କପିରାଇଟ୍-ମୁକ୍ତ ସଙ୍ଗୀତ (ବରଯାତ୍ରୀ ଢୋଲ୍ + ହିପ୍-ହପ୍ + ବାଂସୁରୀ)', hi: '३० कॉपीराइट-मुक्त स्टूडियो ट्रैक (बारात ढोल + हिप-हॉप + बाँसुरी)', en: '30 Copyright-Safe Studio Tracks (Baraat Beats + Modern Hip-Hop + Flute)' },
+    regionTitle: { or: 'ପୂର୍ବ ଭାରତ ପାଇଁ ବଛା ଗୀତ', hi: 'पूर्व भारत के लिए चुने गाने', en: 'Picked for East India' },
     leadTrackId: 'wed_bollywood_groove',
-    topTrackIds: ['wed_bollywood_groove', 'wed_breaking_bollywood', 'pce_holizna_morning', 'rom_lofi_sweetheart', 'bhk_auspicious_flutes', 'wed_canon_piano'],
+    topTrackIds: ['wed_bollywood_groove', 'wed_breaking_bollywood', 'pce_holizna_morning', 'rom_lofi_sweetheart', 'bhk_auspicious_flutes', 'rom_hold_love'],
   },
   {
     states: new Set(['Punjab', 'Delhi', 'Haryana', 'Chandigarh', 'Uttar Pradesh', 'Uttarakhand', 'Himachal Pradesh', 'Jammu and Kashmir', 'Ladakh', 'Madhya Pradesh', 'Chhattisgarh']),
-    regionTitle: { or: 'ଉତ୍ତର ଭାରତ • ପଞ୍ଜାବୀ ବରଯାତ୍ରୀ ଢୋଲ୍ ଓ ହିପ୍-ହପ୍ DJ', hi: 'उत्तर भारत विशेष • बारात DJ ढोल, हिप-हॉप व बॉलीवुड', en: 'North India Mix • Baraat Dhol DJ, Hip-Hop & Bollywood' },
-    instrumentHighlight: { or: '୩୦ଟି ଜୋଶିଲା ବରଯାତ୍ରୀ ଢୋଲ୍, ହିପ୍-ହପ୍ ଓ ରୋମାଣ୍ଟିକ୍ ସଙ୍ଗୀତ', hi: '३० धमाकेदार बारात ढोल, हिप-हॉप रील्स व रोमांटिक ट्रैक', en: '30 High-Energy Baraat Dhol, Chill Hip-Hop & Bridal Piano Tracks' },
+    regionTitle: { or: 'ଉତ୍ତର ଭାରତ ପାଇଁ ବଛା ଗୀତ', hi: 'उत्तर भारत के लिए चुने गाने', en: 'Picked for North India' },
     leadTrackId: 'wed_breaking_bollywood',
-    topTrackIds: ['wed_breaking_bollywood', 'bday_celebration', 'pce_holizna_sunny', 'wed_bollywood_groove', 'rom_lofi_sweetheart', 'wed_canon_piano'],
+    topTrackIds: ['wed_breaking_bollywood', 'bday_celebration', 'pce_holizna_sunny', 'wed_bollywood_groove', 'rom_lofi_sweetheart', 'rom_hold_love'],
   },
   {
     states: new Set(['Rajasthan', 'Gujarat', 'Maharashtra', 'Goa', 'Dadra and Nagar Haveli and Daman and Diu']),
-    regionTitle: { or: 'ପଶ୍ଚିମ ଭାରତ • ରାଜୱାଡ଼ି ମହଲ, ବରଯାତ୍ରୀ ଓ ହିପ୍-ହପ୍', hi: 'पश्चिम भारत विशेष • रजवाड़ी महल, सितार, बारात व हिप-हॉप', en: 'West India Mix • Rajwadi Palace, Baraat & Modern Hip-Hop' },
-    instrumentHighlight: { or: '୩୦ଟି ରାଜମହଲ ଷ୍ଟ୍ରିଙ୍ଗ୍ସ, ବରଯାତ୍ରୀ ଗ୍ରୁଭ୍ ଓ ମଡର୍ଣ୍ଣ ହିପ୍-ହପ୍', hi: '३० रजवाड़ी सितार, बारात ढोलक व मॉडर्न हिप-हॉप ट्रैक', en: '30 Udaipur Palace Strings, Baraat Groove & Hip-Hop Tracks' },
+    regionTitle: { or: 'ପଶ୍ଚିମ ଭାରତ ପାଇଁ ବଛା ଗୀତ', hi: 'पश्चिम भारत के लिए चुने गाने', en: 'Picked for West India' },
     leadTrackId: 'wed_nomadic_sunset',
     topTrackIds: ['wed_nomadic_sunset', 'wed_royal_coupling', 'wed_breaking_bollywood', 'pce_holizna_daydreams', 'wed_bollywood_groove', 'rom_dream_pop'],
   },
   {
     states: new Set(['Tamil Nadu', 'Andhra Pradesh', 'Telangana', 'Karnataka', 'Kerala', 'Puducherry', 'Lakshadweep', 'Andaman and Nicobar Islands']),
-    regionTitle: { or: 'ଦକ୍ଷିଣ ଭାରତ • ମନ୍ଦିର ବାଦ୍ୟ, ବଂଶୀ, ପିଆନୋ ଓ ହିପ୍-ହପ୍', hi: 'दक्षिण भारत विशेष • मंदिर बाँसुरी, क्लासिकल व मॉडर्न बीट', en: 'South India Mix • Temple Flute, Classical & Modern Beats' },
-    instrumentHighlight: { or: '୩୦ଟି ମନ୍ଦିର ବାଂସୁରୀ, କ୍ଲାସିକାଲ୍ ଓ ଆଧୁନିକ ହିପ୍-ହପ୍ ବିଟ୍', hi: '३० मंदिर मधुर बाँसुरी, शास्त्रीय वायोलिन व आधुनिक बीट्स', en: '30 Temple Flute, Classical Strings & Modern Beat Tracks' },
+    regionTitle: { or: 'ଦକ୍ଷିଣ ଭାରତ ପାଇଁ ବଛା ଗୀତ', hi: 'दक्षिण भारत के लिए चुने गाने', en: 'Picked for South India' },
     leadTrackId: 'wed_royal_coupling',
-    topTrackIds: ['wed_royal_coupling', 'bhk_serenity_temple', 'wed_canon_piano', 'bhk_auspicious_flutes', 'pce_holizna_morning', 'wed_bollywood_groove'],
+    topTrackIds: ['wed_royal_coupling', 'bhk_serenity_temple', 'wed_waltz_naseem', 'bhk_auspicious_flutes', 'pce_holizna_morning', 'wed_bollywood_groove'],
   },
 ];
 
+/** Track the Milan studio picks first for a ceremony (otherwise the region's lead track). */
+export const WEDDING_CEREMONY_TRACK_OVERRIDE: Partial<Record<WeddingCeremonyId, string>> = {
+  ring_ceremony: 'rom_lofi_sweetheart',
+  save_the_date: 'pce_holizna_morning',
+  haldi_mehendi: 'wed_bollywood_groove',
+  sangeet_night: 'wed_breaking_bollywood',
+  baraat_procession: 'wed_breaking_bollywood',
+  reception: 'rom_hold_love',
+};
+
 /**
- * Returns ALL 30 genuine CC0 MP3 tracks from ROYAL_MUSIC_TRACKS, smartly ordered
- * so the region + ceremony top recommendations appear right at the top.
+ * Returns every recorded track of ROYAL_MUSIC_TRACKS, ordered so the region + ceremony
+ * suggestions come first.
  */
 export function getRegionalWeddingMusicRecommendation(
   stateEn: string,
   ceremonyId: WeddingCeremonyId
 ): RegionalMusicRecommendation {
   const prof = REGION_LEADERS.find((p) => p.states.has(stateEn)) || REGION_LEADERS[0];
-  const ceremonyOverride: Partial<Record<WeddingCeremonyId, string>> = {
-    ring_ceremony: 'rom_lofi_sweetheart',
-    save_the_date: 'pce_holizna_morning',
-    haldi_mehendi: 'wed_bollywood_groove',
-    sangeet_night: 'wed_breaking_bollywood',
-    baraat_procession: 'wed_breaking_bollywood',
-    reception: 'wed_canon_piano',
-  };
-
-  const recommendedTrackId = ceremonyOverride[ceremonyId] || prof.leadTrackId;
+  const recommendedTrackId = WEDDING_CEREMONY_TRACK_OVERRIDE[ceremonyId] || prof.leadTrackId;
   const prioritized = new Set<string>([recommendedTrackId, ...prof.topTrackIds]);
 
-  const toCurated = (tr: RoyalMusicTrack): CuratedWeddingTrack => {
-    const meta = WEDDING_TRACK_META_MAP[tr.id];
-    return {
-      ...tr,
-      musicGroup: meta?.group || 'celebration_extra',
-      vibeBadge: meta?.vibeBadge || tr.moodTag,
-    };
-  };
+  const toCurated = (tr: RoyalMusicTrack): CuratedWeddingTrack => ({
+    ...tr,
+    musicGroup: WEDDING_TRACK_GROUP[tr.id] || 'celebration_extra',
+    vibeBadge: tr.moodTag,
+  });
 
-  const topTracks: CuratedWeddingTrack[] = [];
-  for (const id of prioritized) {
-    topTracks.push(toCurated(getRoyalMusicTrack(id)));
-  }
+  const topTracks: CuratedWeddingTrack[] = [...prioritized]
+    .map((id) => ROYAL_MUSIC_TRACKS.find((t) => t.id === id))
+    .filter((t): t is RoyalMusicTrack => Boolean(t))
+    .map(toCurated);
   const restTracks: CuratedWeddingTrack[] = ROYAL_MUSIC_TRACKS.filter((t) => !prioritized.has(t.id)).map(toCurated);
 
   return {
     regionTitle: prof.regionTitle,
-    instrumentHighlight: prof.instrumentHighlight,
+    instrumentHighlight: MUSIC_SOURCE_NOTE,
     recommendedTrackId,
-    tracks: [...topTracks, ...restTracks], // Exactly all 30 tracks!
+    tracks: [...topTracks, ...restTracks], // every recorded track, once
   };
 }
 

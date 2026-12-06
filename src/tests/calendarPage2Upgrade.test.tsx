@@ -532,22 +532,23 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(ODIA_SCRIPT_REGEX.test(hiStudio)).toBe(false);
   });
 
-  it('13. Includes 30 Real Studio CC0 MP3 Tracks across 5 categories, verifies physical MP3 files on disk, & keeps separate photo / video credit ledgers', async () => {
+  it('13. Includes the 25 recorded tracks across 5 categories, verifies physical MP3 files on disk, & keeps separate photo / video credit ledgers', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    const { ROYAL_MUSIC_TRACKS, MUSIC_CATEGORIES } = await import('../core/social/royalMusicStudio');
+    const { ROYAL_MUSIC_TRACKS, MUSIC_CATEGORIES, STUDIO_MUSIC_TRACKS } = await import('../core/social/royalMusicStudio');
     const { ROYAL_WISH_OCCASIONS } = await import('../core/social/royalWishCatalog');
     const { getPlanBySku } = await import('../core/commerce/plans');
     const { LUXURY_THEME_PALETTES } = await import('../core/social/royalWishVideoEngine');
 
-    // 1. Exact 30 unique studio MP3 tracks across 5 moods (6 each) + zero Odia script leak in HI/EN + real MP3 files on disk
-    expect(ROYAL_MUSIC_TRACKS.length).toBe(30);
+    // 1. 25 unique recorded tracks across 5 moods + zero Odia script leak in HI/EN + real MP3 files on disk
+    expect(ROYAL_MUSIC_TRACKS.length).toBe(25);
     // 5 moods + "All" + the app's own "DivyaJyoti Originals"
     expect(MUSIC_CATEGORIES.length).toBe(7);
     const uniqueIds = new Set(ROYAL_MUSIC_TRACKS.map((t) => t.id));
-    expect(uniqueIds.size).toBe(30);
-    for (const cat of ['romantic', 'wedding', 'birthday', 'bhakti', 'peace'] as const) {
-      expect(ROYAL_MUSIC_TRACKS.filter((t) => t.category === cat).length).toBe(6);
+    expect(uniqueIds.size).toBe(25);
+    const perCategory = { romantic: 5, wedding: 5, birthday: 4, bhakti: 5, peace: 6 } as const;
+    for (const [cat, n] of Object.entries(perCategory)) {
+      expect(ROYAL_MUSIC_TRACKS.filter((t) => t.category === cat).length).toBe(n);
     }
     for (const tr of ROYAL_MUSIC_TRACKS) {
       expect(ODIA_SCRIPT_REGEX.test(tr.name.hi)).toBe(false);
@@ -559,8 +560,10 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
       expect(fs.existsSync(mp3File)).toBe(true);
       expect(fs.statSync(mp3File).size).toBeGreaterThan(100_000);
     }
+    // An occasion's default may be a recorded track or one of the app's own tunes.
+    const studioIds = new Set(STUDIO_MUSIC_TRACKS.map((t) => t.id));
     for (const occ of ROYAL_WISH_OCCASIONS) {
-      expect(uniqueIds.has(occ.defaultTrackId)).toBe(true);
+      expect(studioIds.has(occ.defaultTrackId)).toBe(true);
     }
 
     // 2. Blush Rose Royal 5th Theme exists

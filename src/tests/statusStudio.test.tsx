@@ -233,8 +233,10 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
       for (const extra of [{}, { initialOccasion: 'festival' as const }, { initialFormat: 'royal_video_916' as const }]) {
         const html = renderStudio(lang, extra);
         if (lang !== 'or') expect(ODIA.test(html)).toBe(false);
+        // "HoliznaCC0" is an artist's published name (shown in the music credit), not jargon.
+        const visible = html.replace(/HoliznaCC0/g, '');
         for (const jargon of ['CC0', '1080×1350', '1080x1350', '9:16', 'PNG', 'Page 2']) {
-          expect(html).not.toContain(jargon);
+          expect(visible).not.toContain(jargon);
         }
         expect(html).not.toContain('studio-20-');
         expect(html).toContain('data-testid="poster-open-gate-btn"');
@@ -375,6 +377,26 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
         if (lang !== 'or') expect(ODIA.test(html)).toBe(false);
         if (lang === 'en') expect(html).toContain(`₹${getPlanBySku('pro_annual')!.priceInr}/yr`);
       }
+    }
+  });
+
+  it('11. Music: each recorded track shows its real title, artist and source; no "copyright-free" promise', () => {
+    const NOTE = /data-testid="studio-music-note"[^>]*>([^<]*)</;
+    const freeText = { or: 'କଳାକାର ସମସ୍ତଙ୍କ ମାଗଣା ବ୍ୟବହାର ପାଇଁ ଦେଇଛନ୍ତି', hi: 'कलाकार ने सबके मुफ़्त उपयोग हेतु दिया है', en: 'free for anyone to use' };
+    for (const lang of ['or', 'hi', 'en'] as const) {
+      const html = renderStudio(lang, { initialFormat: 'royal_video_916' });
+      const note = (html.match(NOTE) || [])[1] || '';
+      expect(note).toContain('“Bollywood Groove” — Kevin MacLeod • FreePD');
+      expect(note).toContain(freeText[lang]);
+      // The picker lists the 6 own tunes + 25 recorded tracks, recorded ones with "artist • source".
+      const picker = (html.match(/data-testid="royal-music-select"[^>]*>([\s\S]*?)<\/select>/) || [])[1] || '';
+      expect(picker.match(/<option\b/g)?.length).toBe(31);
+      expect(picker).toContain(' — HoliznaCC0 • Free Music Archive');
+      expect(picker).toContain(' — Kevin MacLeod • FreePD');
+      for (const gone of ['Canon in D', 'Happy Birthday To You', 'Pan Flute', 'Ukulele', 'Guitar Mellow']) {
+        expect(html).not.toContain(gone);
+      }
+      expect(/कॉपीराइट-मुक्त|କପିରାଇଟ୍-ମୁକ୍ତ|copyright-free/i.test(html)).toBe(false);
     }
   });
 

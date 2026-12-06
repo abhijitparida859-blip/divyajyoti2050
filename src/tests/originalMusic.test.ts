@@ -15,12 +15,12 @@ const DEVANAGARI = /[ऀ-ॣ०-ॿ]/;
 const mod12 = (n: number) => ((n % 12) + 12) % 12;
 
 describe('DivyaJyoti Originals — the app’s own music', () => {
-  it('1. six original tunes join the 30 recorded tracks, named in Odia, Hindi and English', () => {
+  it('1. six original tunes join the 25 recorded tracks, named in Odia, Hindi and English', () => {
     expect(ORIGINAL_TRACK_DEFS.length).toBe(6);
-    expect(ROYAL_MUSIC_TRACKS.length).toBe(30);
-    expect(STUDIO_MUSIC_TRACKS.length).toBe(36);
+    expect(ROYAL_MUSIC_TRACKS.length).toBe(25);
+    expect(STUDIO_MUSIC_TRACKS.length).toBe(31);
     expect(STUDIO_MUSIC_TRACKS.slice(0, 6).every((t) => t.category === 'original')).toBe(true);
-    expect(new Set(STUDIO_MUSIC_TRACKS.map((t) => t.id)).size).toBe(36);
+    expect(new Set(STUDIO_MUSIC_TRACKS.map((t) => t.id)).size).toBe(31);
     expect(MUSIC_CATEGORIES.map((c) => c.id)).toContain('original');
     for (const t of [...ORIGINAL_MUSIC_TRACKS, ...MUSIC_CATEGORIES.map((c) => ({ name: c.label, moodTag: c.label }))]) {
       for (const txt of [t.name, t.moodTag]) {

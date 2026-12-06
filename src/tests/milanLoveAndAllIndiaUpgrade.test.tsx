@@ -422,12 +422,12 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
     expect(cappedText).toContain('Member 10 (Family)');
     expect(cappedText).not.toContain('Member 11');
 
-    // Location-based regional music recommendation + ALL 30 real CC0 MP3 tracks on disk
+    // Location-based regional music recommendation + every recorded track on disk
     expect(WEDDING_MUSIC_GROUPS.some((g) => g.id === 'hiphop_lofi')).toBe(true);
     expect(WEDDING_MUSIC_GROUPS.some((g) => g.id === 'baraat_bollywood')).toBe(true);
     for (const st of ['Odisha', 'Punjab', 'Rajasthan', 'Tamil Nadu']) {
       const rec = getRegionalWeddingMusicRecommendation(st, 'ring_ceremony');
-      expect(rec.tracks.length).toBe(30);
+      expect(rec.tracks.length).toBe(25);
       expect(rec.tracks.some((tr) => tr.musicGroup === 'hiphop_lofi')).toBe(true);
       expect(rec.tracks.some((tr) => tr.musicGroup === 'baraat_bollywood')).toBe(true);
       for (const tr of rec.tracks) {

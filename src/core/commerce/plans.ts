@@ -378,7 +378,7 @@ export const STATUS_STUDIO_PACKS: CommercialPlan[] = [
     },
     features: [
       { or: 'ସବୁ ଡିଜାଇନ୍, ନିଜ ନାମ ଓ ଫଟୋ ସହ', hi: 'सभी डिज़ाइन, अपने नाम व फ़ोटो के साथ', en: 'Every design, with your name and photo' },
-      { or: 'ଭିଡିଓରେ କପିରାଇଟ୍-ମୁକ୍ତ ସଙ୍ଗୀତ', hi: 'वीडियो में कॉपीराइट-मुक्त संगीत', en: 'Copyright-free music in videos' },
+      { or: 'ଭିଡିଓରେ ଆପ୍‌ର ସଙ୍ଗୀତ କିମ୍ବା ନିଜ ଗୀତ', hi: 'वीडियो में ऐप का संगीत या अपना गाना', en: 'App music or your own song in videos' },
     ],
   },
   {
@@ -578,8 +578,8 @@ export const MILAN_PRINT_PACKS: CommercialPlan[] = [
       en: 'Unlimited 9:16 3D Palace-Doors Videos + Custom Song Chorus Trimmer + All Cards & PDF',
     },
     features: [
-      { or: '୭ଟି ଉତ୍ସବ ପାଇଁ 9:16 MP4/WebM 3D ଭିଡିଓ (ନିଜ ଗୀତ କିମ୍ବା କପିରାଇଟ୍-ମୁକ୍ତ ବଲିଉଡ୍ ବାଦ୍ୟ)', hi: '७ उत्सवों हेतु 9:16 MP4/WebM 3D वीडियो (निज गाना या बिना-कॉपीराइट बॉलीवुड धुन)', en: '4-Act 9:16 Videos with Regional/Bollywood Instrumentals or Phone Song' },
-      { or: 'ଭେନ୍ୟୁ ଗୁଗୁଲ୍ ମ୍ୟାପ୍ QR + ପିତାମାତା-ପରିବାର ନିମନ୍ତ୍ରଣ + କପିରାଇଟ୍-ମୁକ୍ତ ସେୟାର୍', hi: 'वेन्यू गूगल मैप QR + सपरिवार निमंत्रण + बिना वॉटरमार्क WhatsApp शेयर', en: 'Scannable Venue Google Maps QR + Family Compliments + Direct WhatsApp Share' },
+      { or: '୭ଟି ଉତ୍ସବ ପାଇଁ 9:16 MP4/WebM 3D ଭିଡିଓ (ନିଜ ଗୀତ କିମ୍ବା ଆପ୍‌ର ସଙ୍ଗୀତ)', hi: '७ उत्सवों हेतु 9:16 MP4/WebM 3D वीडियो (निज गाना या ऐप का संगीत)', en: '4-Act 9:16 Videos with the app’s music or your phone song' },
+      { or: 'ଭେନ୍ୟୁ ଗୁଗୁଲ୍ ମ୍ୟାପ୍ QR + ପିତାମାତା-ପରିବାର ନିମନ୍ତ୍ରଣ + ବିନା ୱାଟରମାର୍କ WhatsApp ସେୟାର୍', hi: 'वेन्यू गूगल मैप QR + सपरिवार निमंत्रण + बिना वॉटरमार्क WhatsApp शेयर', en: 'Scannable Venue Google Maps QR + Family Compliments + Direct WhatsApp Share' },
     ],
   },
 ];

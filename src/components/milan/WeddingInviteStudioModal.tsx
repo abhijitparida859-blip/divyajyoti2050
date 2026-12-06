@@ -1192,7 +1192,7 @@ export const WeddingInviteStudioModal: React.FC<Props> = ({
               </label>
             </div>
 
-            {/* 5. 30 Modern/Hip-Hop/Baraat/Flute Music Library + Own Song Upload + Start Sec Trimmer */}
+            {/* 5. Recorded music (artist + source shown per track) + Own Song Upload + Start Sec Trimmer */}
             <div className="rounded-2xl border border-amber-400/25 bg-gradient-to-br from-amber-500/10 via-rose-500/5 to-black/40 p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1279,7 +1279,11 @@ export const WeddingInviteStudioModal: React.FC<Props> = ({
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
                 <span className="text-emerald-300 font-bold">
-                  ✓ {L('୩୦ଟି ୧୦୦% କପିରାଇଟ୍-ମୁକ୍ତ ଇନ୍‌ଷ୍ଟ୍ରୁମେଣ୍ଟାଲ୍ (ବରଯାତ୍ରୀ + ହିପ୍-ହପ୍ + ବଲିଉଡ୍ + ବାଂସୁରୀ)', '३० स्टुडियो ट्रैक १००% कॉपीराइट-मुक्त वाद्य संगीत (कोई क्लेम नहीं)', `30 Copyright-Claim Safe Tracks (${filteredMusicTracks.length} shown) • Zero Lyrics`)}
+                  ✓ {L(
+                    'ଏହି ଗୀତଗୁଡ଼ିକର କଳାକାର ସମସ୍ତଙ୍କ ମାଗଣା ବ୍ୟବହାର ପାଇଁ ଦେଇଛନ୍ତି (FreePD / Free Music Archive)',
+                    'इन गानों के कलाकारों ने इन्हें सबके मुफ़्त उपयोग हेतु दिया है (FreePD / Free Music Archive)',
+                    'Their artists gave these tracks free for anyone to use (FreePD / Free Music Archive)'
+                  )}
                 </span>
                 {spec.customAudioUrl && (
                   <div className="flex items-center gap-2 text-amber-200 font-bold">

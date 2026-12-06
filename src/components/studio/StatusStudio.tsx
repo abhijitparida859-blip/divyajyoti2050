@@ -77,6 +77,7 @@ import {
   STUDIO_MUSIC_TRACKS,
   getRoyalMusicTrack,
   isOriginalMusicTrackId,
+  musicCreditLine,
   prepareOriginalMusicTrack,
   subscribeOriginalMusicPreparing,
   startLiveMusicPreview,
@@ -577,12 +578,20 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   }, [studioFormat, videoBase, needsStudioUnlock, videoPlaying]);
 
   // ── Handlers ──
+  /** Picks an occasion's default track and shows its category, so the list never hides the chosen track. */
+  const pickOccasionTrack = (trackId: string) => {
+    setSelectedTrackId(trackId);
+    prepareOriginalMusicTrack(trackId);
+    const cat = getRoyalMusicTrack(trackId).category;
+    if (musicCategory !== 'all' && musicCategory !== cat) setMusicCategory('all');
+  };
+
   const handleSelectOccasion = (nextOcc: WishOccasionId) => {
     setOccasion(nextOcc);
     const m = getWishOccasionMeta(nextOcc);
     setPosterTheme(m.defaultTheme);
     setVideoStyle(defaultVideoStyleFor(nextOcc));
-    setSelectedTrackId(m.defaultTrackId);
+    pickOccasionTrack(m.defaultTrackId);
     if (musicPreviewPlaying && videoMusicOn) startLiveMusicPreview(m.defaultTrackId, customAudioUrl || undefined);
     setCustomGreetingTitle('');
     setCustomGreetingBlessing('');
@@ -600,7 +609,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       setOccasion('festival');
       setPosterTheme(m.defaultTheme);
       setVideoStyle(defaultVideoStyleFor('festival'));
-      setSelectedTrackId(m.defaultTrackId);
+      pickOccasionTrack(m.defaultTrackId);
       setCustomGreetingBlessing('');
     }
     setCustomGreetingTitle(language === 'or' ? f.titleOr : language === 'hi' ? f.titleHi : f.titleEn);
@@ -928,6 +937,17 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
 
   const stickyStyle: React.CSSProperties =
     host === 'sheet' ? { bottom: 0 } : { bottom: 'var(--dj-bottom-nav-h, 0px)' };
+
+  const selectedMusic = getRoyalMusicTrack(selectedTrackId);
+  // Recorded tracks: the published title, artist and source, and what CC0 means in plain words.
+  // Promise no more than CC0 gives (nobody can promise a video platform will never flag a track).
+  const selectedMusicNote = selectedMusic.credit
+    ? `✓ “${selectedMusic.credit.title}” — ${musicCreditLine(selectedMusic.credit)} • ${L(
+        'କଳାକାର ସମସ୍ତଙ୍କ ମାଗଣା ବ୍ୟବହାର ପାଇଁ ଦେଇଛନ୍ତି',
+        'कलाकार ने सबके मुफ़्त उपयोग हेतु दिया है',
+        'free for anyone to use, given by the artist'
+      )}`
+    : `✓ ${selectedMusic.name[language]} • ${L('ଆପ୍‌ର ନିଜସ୍ୱ ଧୁନ୍', 'ऐप की अपनी धुन', "the app's own tune")}`;
 
   return (
     <div data-testid="photo-poster-studio" className="text-dj-text">
@@ -1613,16 +1633,12 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   </button>
                 )}
               </div>
-              <p className="text-[0.8125rem] text-dj-muted truncate">
+              <p data-testid="studio-music-note" className="text-[0.8125rem] text-dj-muted leading-snug break-words">
                 {customAudioName
                   ? `✓ ${customAudioName}`
                   : musicPreparing && isOriginalMusicTrackId(selectedTrackId)
                   ? `♪ ${L('ଧୁନ୍ ପ୍ରସ୍ତୁତ ହେଉଛି…', 'धुन तैयार हो रही है…', 'Preparing the tune…')}`
-                  : `✓ ${getRoyalMusicTrack(selectedTrackId).name[language]} • ${
-                      isOriginalMusicTrackId(selectedTrackId)
-                        ? L('ଆପ୍‌ର ନିଜସ୍ୱ ଧୁନ୍', 'ऐप की अपनी धुन', "the app's own tune")
-                        : L('କପିରାଇଟ୍-ମୁକ୍ତ', 'कॉपीराइट-मुक्त', 'copyright-free')
-                    }`}
+                  : selectedMusicNote}
               </p>
             </section>
           )}

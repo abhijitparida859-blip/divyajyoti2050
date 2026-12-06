@@ -10,7 +10,7 @@
 //      Act 3 (48%–76%): Staggered Animated Karyasuchi Timeline + Dress Code
 //      Act 4 (72%–100%): Up to 10+10 Family Showcase + Venue + Guna + QR Finale
 //  • Zero hardcoded dummy people — optional fields omitted cleanly when blank.
-//  • 30 Curated CC0 MP3 Tracks + Own Song + Chorus Offset Trimmer —
+//  • Recorded music tracks (royalMusicStudio.ts) + Own Song + Chorus Offset Trimmer —
 //    Cancelable 720×1280 @ 30fps MP4/WebM Recording!
 // ============================================================================
 import { saveVideoBlob, shareVideoBlob } from '../share/mobilePosterShare';
