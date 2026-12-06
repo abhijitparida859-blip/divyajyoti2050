@@ -285,6 +285,15 @@ function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRet
   };
 }
 
+/**
+ * Sidereal longitudes only (same math as calculatePlanetaryPositions, without the
+ * second evaluation for retrograde flags) — for fast time scans such as finding
+ * the next Rashi change of a graha.
+ */
+export function calculateSiderealLongitudes(date: Date): Omit<PlanetaryPositionsRaw, 'isRetrograde'> {
+  return _calculateBasePositions(date);
+}
+
 export function calculatePlanetaryPositions(date: Date): PlanetaryPositionsRaw {
   const current = _calculateBasePositions(date);
   const prevDate = new Date(date.getTime() - 86400000);

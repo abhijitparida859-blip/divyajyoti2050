@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   buildDistrictLocationId,
   formatCityWithState,
-  formatOdiaNum,
   getStateTrilingualName,
   inferStateFromLocation,
   type OdishaCityLocation,
@@ -19,7 +18,9 @@ import {
   type IndiaDistrictCentroid,
 } from '../../core/geo/indiaOfflineSearch';
 import { getRepresentativeLocationForState } from '../../core/geo/mobileLocationService';
-import { MapPin, Navigation, Search, X, CheckCircle2, Globe2, Landmark } from 'lucide-react';
+import { locateMe, type LocateSuccess } from '../../core/geo/deviceLocation';
+import { LocationGpsCard, localDigits, type GpsCardState } from './LocationGpsCard';
+import { MapPin, Search, X, CheckCircle2, ChevronRight } from 'lucide-react';
 
 interface AllIndiaLocationPickerModalProps {
   open: boolean;
@@ -27,39 +28,32 @@ interface AllIndiaLocationPickerModalProps {
   language: 'or' | 'hi' | 'en';
   currentLocation: OdishaCityLocation;
   onSelectLocation: (loc: OdishaCityLocation) => void;
-  onDetectGPS?: () => void;
-  isLocatingGPS?: boolean;
+  /** Shows the "Use my current location" (phone GPS) card. Default true. */
+  allowGps?: boolean;
+  /** Starts finding the GPS position as soon as the picker opens. */
+  startWithGps?: boolean;
   /** 'pin': focused 6-digit PIN Code lookup modal (when State & District dropdowns are already visible outside). 'full': includes 36-State & 778-District browser. */
   mode?: 'full' | 'pin';
 }
 
+/**
+ * Place picker used across the app (top-bar city chip, Settings, first launch, Calendar…).
+ * Phone-first sheet: 1) use my GPS location (confirmed before saving), 2) offline search by
+ * town / village / PIN, 3) state → district list. Everything is matched on the device.
+ */
 export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalProps> = ({
   open,
   onClose,
   language,
   currentLocation,
   onSelectLocation,
-  onDetectGPS,
-  isLocatingGPS = false,
+  allowGps = true,
+  startWithGps = false,
   mode = 'full',
 }) => {
   const isPinOnly = mode === 'pin';
-  const fmtModalNum = (val: string | number): string => {
-    const s = String(val);
-    if (language === 'or') return formatOdiaNum(s);
-    if (language === 'hi') return s.replace(/[0-9]/g, (d) => '०१२३४५६७८९'[Number(d)]);
-    return s;
-  };
-  const latLabel = (lat: number): string =>
-    `${fmtModalNum(Math.abs(lat).toFixed(2))}°${
-      language === 'or' ? (lat >= 0 ? 'ଉ' : 'ଦ') : language === 'hi' ? (lat >= 0 ? 'उ.' : 'द.') : lat >= 0 ? 'N' : 'S'
-    }`;
-  const lonLabel = (lon: number): string =>
-    `${fmtModalNum(Math.abs(lon).toFixed(2))}°${
-      language === 'or' ? (lon >= 0 ? 'ପୂ' : 'ପ') : language === 'hi' ? (lon >= 0 ? 'पू.' : 'प.') : lon >= 0 ? 'E' : 'W'
-    }`;
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const statesList: GeoTrilingualLabel[] = useMemo(() => getAllIndiaStatesSync(), []);
-  const totalDistrictsCount = OFFICIAL_TOTAL_DISTRICTS_COUNT;
 
   const [query, setQuery] = useState<string>('');
   const [selectedStateEn, setSelectedStateEn] = useState<string>(() => {
@@ -68,24 +62,46 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
   });
   const [searchResults, setSearchResults] = useState<PlaceLocation[]>([]);
   const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [gps, setGps] = useState<GpsCardState>({ phase: 'idle' });
+  const gpsRun = useRef(0);
 
-  // Sync active state tab and clear stale input whenever modal opens
+  const startGps = useCallback(() => {
+    const run = ++gpsRun.current;
+    setGps({ phase: 'locating' });
+    locateMe()
+      .then((res) => {
+        if (gpsRun.current !== run) return;
+        setGps(res.ok ? { phase: 'found', result: res } : { phase: 'failed', reason: res.reason });
+      })
+      .catch(() => {
+        if (gpsRun.current === run) setGps({ phase: 'failed', reason: 'unavailable' });
+      });
+  }, []);
+
+  const cancelGps = useCallback(() => {
+    gpsRun.current++;
+    setGps({ phase: 'idle' });
+  }, []);
+
+  // Fresh picker each time it opens (and stop any GPS request when it closes).
   useEffect(() => {
-    if (open) {
-      setQuery('');
-      setSearchResults([]);
-      const inferred = inferStateFromLocation(currentLocation);
-      setSelectedStateEn(statesList.some((s) => s.en === inferred) ? inferred : 'Odisha');
-    }
-  }, [open, currentLocation, statesList]);
+    gpsRun.current++;
+    if (!open) return;
+    setQuery('');
+    setSearchResults([]);
+    const inferred = inferStateFromLocation(currentLocation);
+    setSelectedStateEn(statesList.some((s) => s.en === inferred) ? inferred : 'Odisha');
+    if (allowGps && startWithGps) startGps();
+    else setGps({ phase: 'idle' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
-  // 0ms synchronous districts lookup for the selected state (zero async spinner or race condition!)
   const districts: IndiaDistrictCentroid[] = useMemo(
     () => getDistrictsForStateSync(selectedStateEn),
     [selectedStateEn]
   );
 
-  // Lock body scroll smoothly while open
+  // Lock page scroll while open
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
     const prev = document.body.style.overflow;
@@ -95,7 +111,6 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     };
   }, [open]);
 
-  // Escape key closes modal cleanly
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
     const onKey = (e: KeyboardEvent) => {
@@ -105,7 +120,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  // Instant Pan-India offline search (0ms trigger on complete 6-digit PIN, 90ms debounce on partial input)
+  // Offline search (instant on a full 6-digit PIN, 90 ms debounce otherwise)
   useEffect(() => {
     if (!open) return;
     const q = query.trim();
@@ -116,7 +131,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     }
     let cancelled = false;
     setIsSearching(true);
-    const delayMs = /^[0-9\u0B66-\u0B6F\u0966-\u096F]{6}$/.test(q) ? 0 : 90;
+    const delayMs = /^[0-9୦-୯०-९]{6}$/.test(q) ? 0 : 90;
     const timer = setTimeout(() => {
       searchPanIndiaOfflineAsync(q, 24)
         .then((res) => {
@@ -135,26 +150,28 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
   if (!open) return null;
 
   const selectedStateObj =
-    statesList.find((s) => s.en === selectedStateEn) ||
-    getStateTrilingualLabelSync(selectedStateEn);
+    statesList.find((s) => s.en === selectedStateEn) || getStateTrilingualLabelSync(selectedStateEn);
 
-  const currentActiveStateEn = inferStateFromLocation(currentLocation);
-  const currentActiveStateLabel = getStateTrilingualName(currentActiveStateEn);
+  const currentActiveStateLabel = getStateTrilingualName(inferStateFromLocation(currentLocation));
   const currentActiveDisplay = formatCityWithState(
     currentLocation[language === 'or' ? 'nameOr' : language === 'hi' ? 'nameHi' : 'nameEn'],
     currentActiveStateLabel[language]
   );
 
-  const handleApplyWholeState = (stateEn: string) => {
-    const rep = getRepresentativeLocationForState(stateEn);
-    onSelectLocation(rep);
+  const choose = (loc: OdishaCityLocation) => {
+    gpsRun.current++;
+    onSelectLocation(loc);
     onClose();
   };
+
+  const handleConfirmGps = (result: LocateSuccess) => choose(result.location);
+
+  const handleApplyWholeState = (stateEn: string) => choose(getRepresentativeLocationForState(stateEn));
 
   const handleChooseDistrict = (dist: IndiaDistrictCentroid) => {
     const stObj = getStateTrilingualLabelSync(dist.stateEn);
     const isSameStateName = dist.en.trim().toLowerCase() === stObj.en.trim().toLowerCase();
-    const loc: OdishaCityLocation = {
+    choose({
       id: buildDistrictLocationId(dist.stateEn, dist.en),
       nameOr: isSameStateName ? dist.or : `${dist.or} (${stObj.or})`,
       nameHi: isSameStateName ? dist.hi : `${dist.hi} (${stObj.hi})`,
@@ -163,9 +180,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
       lon: dist.lon,
       districtOr: dist.or,
       stateEn: dist.stateEn,
-    };
-    onSelectLocation(loc);
-    onClose();
+    });
   };
 
   const handleChooseSearchPlace = (place: PlaceLocation) => {
@@ -173,34 +188,25 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     const pinSuffixHi = place.pincode ? ` • ${place.pincode}` : '';
     const pinSuffixEn = place.pincode ? ` • PIN ${place.pincode}` : '';
     const nameLower = place.name.en.trim().toLowerCase();
-    const hasDistinctDistrict = Boolean(
-      place.district && place.district.en.trim().toLowerCase() !== nameLower
-    );
+    const hasDistinctDistrict = Boolean(place.district && place.district.en.trim().toLowerCase() !== nameLower);
     const hasDistinctState = Boolean(
       place.state?.en &&
         place.state.en.trim().toLowerCase() !== nameLower &&
         (!place.district || place.state.en.trim().toLowerCase() !== place.district.en.trim().toLowerCase())
     );
 
-    const formatPlaceLabel = (
-      lang: 'or' | 'hi' | 'en',
-      suffix: string
-    ): string => {
+    const formatPlaceLabel = (lang: 'or' | 'hi' | 'en', suffix: string): string => {
       const base = place.name[lang];
       const stName = place.state?.[lang] || '';
       if (hasDistinctDistrict && place.district) {
         const distPart = `${base} (${place.district[lang]})`;
-        return hasDistinctState && stName
-          ? `${distPart}, ${stName}${suffix}`
-          : `${distPart}${suffix}`;
+        return hasDistinctState && stName ? `${distPart}, ${stName}${suffix}` : `${distPart}${suffix}`;
       }
-      if (hasDistinctState && stName) {
-        return `${base} (${stName})${suffix}`;
-      }
+      if (hasDistinctState && stName) return `${base} (${stName})${suffix}`;
       return `${base}${suffix}`;
     };
 
-    const loc: OdishaCityLocation = {
+    choose({
       id: place.id,
       nameOr: formatPlaceLabel('or', pinSuffixOr),
       nameHi: formatPlaceLabel('hi', pinSuffixHi),
@@ -209,92 +215,72 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
       lon: place.longitude,
       districtOr: place.district?.or || place.state.or,
       stateEn: place.state.en,
-    };
-    onSelectLocation(loc);
-    onClose();
+    });
   };
+
+  const hasQuery = Boolean(query.trim()) && (!isPinOnly || query.trim().length >= 2);
+  const title = isPinOnly
+    ? L('୬-ଅଙ୍କ PIN ଦ୍ୱାରା ସ୍ଥାନ ବାଛନ୍ତୁ', '6-अंक पिनकोड से जगह चुनें', 'Find your place by PIN code')
+    : L('ନିଜ ସ୍ଥାନ ବାଛନ୍ତୁ', 'अपनी जगह चुनें', 'Choose your place');
 
   const dialogNode = (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={isPinOnly ? 'PIN Code Location Picker' : 'All-India State and District Location Picker'}
-      className="fixed inset-0 z-[99998] bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-[99998] bg-black/60 flex items-end sm:items-center justify-center sm:p-4 print:hidden"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`bg-[#080d1f] border-2 border-amber-500/60 rounded-2xl shadow-2xl w-full ${isPinOnly ? 'max-w-xl' : 'max-w-4xl'} max-h-[90vh] flex flex-col overflow-hidden text-slate-100`}>
-        {/* Top Modal Header */}
-        <div className="shrink-0 p-3.5 sm:p-4 border-b border-slate-800 bg-gradient-to-r from-[#0b132b] via-[#111c3a] to-[#0b132b] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-black text-amber-300 font-serif flex items-center gap-2">
-              <Globe2 className="w-4 h-4 text-cyan-400 shrink-0" />
-              <span className="truncate">
-                {isPinOnly
-                  ? language === 'or'
-                    ? '୬-ଅଙ୍କ PIN କୋଡ୍ ଦ୍ୱାରା ସ୍ଥାନ ବାଛନ୍ତୁ'
-                    : language === 'hi'
-                    ? '6-अंक पिनकोड द्वारा स्थान चुनें'
-                    : 'Enter 6-Digit PIN Code'
-                  : language === 'or'
-                  ? 'ସମଗ୍ର ଭାରତ ରାଜ୍ୟ, ଜିଲ୍ଲା ଓ PIN ଚୟନ'
-                  : language === 'hi'
-                  ? 'अखिल भारतीय राज्य, ज़िला व पिनकोड चुनें'
-                  : 'All-India State, District & PIN Picker'}
-              </span>
-            </h3>
-            <p className="text-[11px] text-slate-300 mt-0.5">
-              {isPinOnly
-                ? language === 'or'
-                  ? '୧୯,୨୩୮ ଭାରତୀୟ ପୋଷ୍ଟ ଅଫିସ୍ ପିନକୋଡ୍ • ୧୦୦% ଅଫଲାଇନ୍ ସୂର୍ଯ୍ୟୋଦୟ ଓ ତିଥି ଗଣନା'
-                  : language === 'hi'
-                  ? '19,238 भारतीय डाक पिनकोड • 100% ऑफ़लाइन सूर्योदय व तिथि गणना'
-                  : '19,238 Indian Postal PIN Codes • 100% Offline Sunrise & Tithi Calculation'
-                : language === 'or'
-                ? `୩୬ ରାଜ୍ୟ/UT • ${formatOdiaNum(totalDistrictsCount)} ଜିଲ୍ଲା • ୧୯,୨୩୮ ପିନକୋଡ୍ (୧୦୦% ଅଫଲାଇନ୍ ଓ ପ୍ରାମାଣିକ)`
-                : language === 'hi'
-                ? `36 राज्य/UT • ${totalDistrictsCount} ज़िले • 19,238 पिनकोड (100% ऑफ़लाइन व प्रामाणिक)`
-                : `36 States/UTs • ${totalDistrictsCount} Districts • 19,238 PIN Codes (100% Offline & Authentic)`}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={isPinOnly ? 'PIN Code Location Picker' : 'All-India State and District Location Picker'}
+        data-testid="location-picker"
+        className={`w-full ${isPinOnly ? 'sm:max-w-lg' : 'sm:max-w-2xl'} max-h-[92dvh] sm:max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-dj-bg text-dj-text border border-dj-line shadow-2xl overflow-hidden`}
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      >
+        {/* Title */}
+        <div className="shrink-0 flex items-start justify-between gap-3 px-4 sm:px-5 pt-3 pb-2">
+          <div className="min-w-0 pt-1">
+            <h2 className="text-lg font-semibold leading-snug">{title}</h2>
+            <p className="text-[0.8125rem] text-dj-muted leading-snug">
+              {L(
+                'ସୂର୍ଯ୍ୟୋଦୟ, ତିଥି ଓ ମୁହୂର୍ତ୍ତ ଏହି ସ୍ଥାନରୁ ଗଣନା ହୁଏ',
+                'सूर्योदय, तिथि और मुहूर्त इसी जगह से बनते हैं',
+                'Sunrise, tithi and muhurta are worked out for this place'
+              )}
             </p>
           </div>
-
-          <div className="flex items-center gap-2 self-end sm:self-center">
-            {onDetectGPS && (
-              <button
-                type="button"
-                onClick={() => {
-                  onDetectGPS();
-                  onClose();
-                }}
-                disabled={isLocatingGPS}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-bold cursor-pointer disabled:opacity-50"
-              >
-                <Navigation className={`w-3.5 h-3.5 ${isLocatingGPS ? 'animate-spin' : ''}`} />
-                <span>
-                  {language === 'or'
-                    ? 'ମୋବାଇଲ୍ GPS'
-                    : language === 'hi'
-                    ? 'लाइव GPS'
-                    : 'Use Live GPS'}
-                </span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close District Picker"
-              className="p-2 rounded-xl bg-slate-800 hover:bg-rose-900/80 border border-slate-700 text-slate-200 hover:text-white cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
+            className="shrink-0 w-11 h-11 -mr-2 rounded-full flex items-center justify-center text-dj-muted hover:bg-dj-surface active:scale-95 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        {/* Search Input + Active Location Bar (Always Shows City + State!) */}
-        <div className="shrink-0 p-3 border-b border-slate-800 bg-[#060a18] space-y-2">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-5 pb-4 space-y-3">
+          {allowGps && (
+            <LocationGpsCard
+              language={language}
+              state={gps}
+              onStart={startGps}
+              onCancel={cancelGps}
+              onConfirm={handleConfirmGps}
+            />
+          )}
+
+          <p className="flex items-start gap-1.5 text-[0.8125rem] text-dj-muted">
+            <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-dj-good" />
+            <span className="min-w-0">
+              {L('ଏବେ:', 'अभी:', 'Now:')} <strong className="text-dj-text font-semibold">{currentActiveDisplay}</strong>
+            </span>
+          </p>
+
+          {/* Search */}
           <form
-            className="relative flex items-center gap-2"
+            className="flex items-center gap-2"
             onSubmit={async (e) => {
               e.preventDefault();
               const q = query.trim();
@@ -307,247 +293,173 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
               try {
                 const hits = await searchPanIndiaOfflineAsync(q, 24);
                 setSearchResults(hits);
-                if (hits.length === 1) {
-                  handleChooseSearchPlace(hits[0]);
-                }
+                if (hits.length === 1) handleChooseSearchPlace(hits[0]);
               } finally {
                 setIsSearching(false);
               }
             }}
           >
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-amber-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <label className="relative flex-1">
+              <span className="sr-only">{L('ସ୍ଥାନ ଖୋଜନ୍ତୁ', 'जगह खोजें', 'Search a place')}</span>
+              <Search className="w-5 h-5 text-dj-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 data-testid={isPinOnly ? 'pin-modal-input' : 'location-modal-search-input'}
                 inputMode={isPinOnly ? 'numeric' : 'text'}
+                enterKeyHint="search"
                 maxLength={isPinOnly ? 6 : 80}
                 value={query}
                 onChange={(e) => {
                   const val = e.target.value;
-                  if (isPinOnly) {
-                    const pinOnly = val.replace(/[^0-9\u0B66-\u0B6F\u0966-\u096F]/g, '').slice(0, 6);
-                    setQuery(pinOnly);
-                  } else {
-                    setQuery(val);
-                  }
+                  setQuery(isPinOnly ? val.replace(/[^0-9୦-୯०-९]/g, '').slice(0, 6) : val);
                 }}
                 placeholder={
                   isPinOnly
-                    ? language === 'or'
-                      ? '୬-ଅଙ୍କ PIN କୋଡ୍ ଲେଖନ୍ତୁ (ଯଥା: ୧୧୦୦୦୧, ୭୫୨୦୦୧)...'
-                      : language === 'hi'
-                      ? '6-अंक पिनकोड लिखें (जैसे: ११०००१, ४००००१, ७५२००१)...'
-                      : 'Enter 6-digit PIN Code (e.g. 110001, 400001, 752001)...'
-                    : language === 'or'
-                    ? 'ଜିଲ୍ଲା, ସହର, ଗ୍ରାମ କିମ୍ବା ୬-ଅଙ୍କ PIN (ଯଥା: ୧୧୦୦୦୧, ୪୦୦୦୦୧, ୭୫୨୦୦୧) ଖୋଜନ୍ତୁ...'
-                    : language === 'hi'
-                    ? 'ज़िला, शहर, गाँव या 6-अंक पिनकोड (जैसे: ११०००१, ४००००१, २२१००१) खोजें...'
-                    : 'Search District, City, Town or 6-digit PIN (e.g., 110001, 400001, 752001)...'
+                    ? L('୬-ଅଙ୍କ PIN (ଯଥା ୭୫୧୦୦୧)', '6 अंकों का पिनकोड (जैसे 751001)', '6-digit PIN (e.g. 751001)')
+                    : L('ସହର, ଗାଁ, ଜିଲ୍ଲା କିମ୍ବା PIN ଖୋଜନ୍ତୁ', 'शहर, गाँव, ज़िला या पिनकोड खोजें', 'Search town, village, district or PIN')
                 }
-                className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 text-xs sm:text-sm text-white font-mono placeholder:font-sans placeholder-slate-400 focus:outline-none"
+                className="w-full min-h-[3rem] pl-10 pr-11 rounded-2xl bg-dj-surface border border-dj-line focus:border-dj-accent focus:outline-none text-base text-dj-text placeholder:text-dj-muted"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                  aria-label={L('ଖାଲି କରନ୍ତୁ', 'मिटाएँ', 'Clear')}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center text-dj-muted hover:text-dj-text cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               )}
-            </div>
+            </label>
             {isPinOnly && (
               <button
                 type="submit"
                 data-testid="pin-modal-submit-btn"
                 disabled={query.trim().length < 2}
-                className="px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-45 text-slate-950 font-black text-xs cursor-pointer shrink-0 transition-colors"
+                className="min-h-[3rem] px-4 rounded-2xl bg-dj-accent text-dj-on-accent font-semibold text-sm disabled:opacity-45 cursor-pointer shrink-0"
               >
-                {language === 'or' ? 'ଖୋଜନ୍ତୁ' : language === 'hi' ? 'खोजें' : 'Find PIN'}
+                {L('ଖୋଜନ୍ତୁ', 'खोजें', 'Find')}
               </button>
             )}
           </form>
 
-          <div className="flex items-center justify-between gap-2 text-[11px] text-emerald-300">
-            <span className="flex items-center gap-1.5 truncate font-semibold">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">
-                {language === 'or' ? 'ବର୍ତ୍ତମାନ ସ୍ଥାନ ଓ ରାଜ୍ୟ:' : language === 'hi' ? 'वर्तमान स्थान व राज्य:' : 'Active Place & State:'}{' '}
-                <strong className="text-white">{currentActiveDisplay}</strong>
-              </span>
-            </span>
-            <span className="font-mono text-[10px] text-cyan-300 shrink-0">
-              {latLabel(currentLocation.lat)}, {lonLabel(currentLocation.lon)}
-            </span>
-          </div>
-        </div>
-
-        {/* Main Content: PIN Results / Prompt (when mode='pin') OR Search + 2-Column State->District Browser */}
-        <div className="flex-1 min-h-0 overflow-hidden flex flex-col md:flex-row">
-          {(query.trim() && (!isPinOnly || query.trim().length >= 2)) ? (
-            <div className="flex-1 overflow-y-auto cosmic-visible-scrollbar p-3 space-y-1.5">
+          {hasQuery ? (
+            <div data-testid="location-search-results" className="space-y-1.5">
               {isSearching ? (
-                <div className="text-center py-8 text-xs text-slate-400">
-                  {language === 'or' ? 'ଖୋଜାଯାଉଛି...' : language === 'hi' ? 'खोज रहे हैं...' : 'Searching offline India catalog...'}
-                </div>
+                <p className="text-center py-6 text-sm text-dj-muted">{L('ଖୋଜୁଛି…', 'खोज रहे हैं…', 'Searching…')}</p>
               ) : searchResults.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {searchResults.map((place) => (
-                    <button
-                      key={place.id}
-                      type="button"
-                      onClick={() => handleChooseSearchPlace(place)}
-                      className="text-left p-2.5 rounded-xl bg-slate-900/90 hover:bg-amber-500/15 border border-slate-700/80 hover:border-amber-400/60 transition-all cursor-pointer flex items-start justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-white truncate">
-                          {place.name[language]}
-                        </div>
-                        <div className="text-[10.5px] text-amber-200/90 font-semibold truncate">
-                          {Array.from(
-                            new Set(
-                              [place.district?.[language], place.state[language], place.pincode]
-                                .filter((v): v is string => Boolean(v))
+                searchResults.map((place) => (
+                  <button
+                    key={place.id}
+                    type="button"
+                    onClick={() => handleChooseSearchPlace(place)}
+                    className="w-full text-left min-h-[3rem] px-3 py-2 rounded-xl bg-dj-surface hover:bg-dj-surface-2 border border-dj-line flex items-center gap-3 cursor-pointer"
+                  >
+                    <MapPin className="w-4 h-4 shrink-0 text-dj-accent" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[0.9375rem] font-semibold truncate">{place.name[language]}</span>
+                      <span className="block text-[0.75rem] text-dj-muted truncate">
+                        {Array.from(
+                          new Set(
+                            [place.district?.[language], place.state[language], place.pincode ? `PIN ${place.pincode}` : undefined].filter(
+                              (v): v is string => Boolean(v)
                             )
-                          ).join(' • ')}
-                        </div>
-                      </div>
-                      <span className="text-[10px] font-mono text-cyan-300 shrink-0">
-                        {latLabel(place.latitude)}
+                          )
+                        ).join(' • ')}
                       </span>
-                    </button>
-                  ))}
-                </div>
+                    </span>
+                    <ChevronRight className="w-4 h-4 shrink-0 text-dj-muted" />
+                  </button>
+                ))
               ) : (
-                <div className="text-center py-8 text-xs text-slate-400">
+                <p className="text-center py-6 text-sm text-dj-muted">
                   {isPinOnly
-                    ? language === 'or'
-                      ? `PIN "${query}" ଅଫଲାଇନ୍ ପୋଷ୍ଟାଲ୍ ତାଲିକାରେ ମିଳିଲା ନାହିଁ — ଦୟାକରି ଠିକ୍ ୬-ଅଙ୍କ PIN ଦିଅନ୍ତୁ।`
-                      : language === 'hi'
-                      ? `पिनकोड "${query}" ऑफ़लाइन डाक सूची में नहीं मिला — कृपया सही 6-अंक पिनकोड डालें।`
-                      : `PIN "${query}" was not found in the offline Postal Directory — please verify the 6-digit PIN.`
-                    : language === 'or'
-                    ? 'କୌଣସି ସ୍ଥାନ ମିଳିଲା ନାହିଁ — ଦୟାକରି ଇଂରାଜୀ ବନାନ କିମ୍ବା ୬-ଅଙ୍କ PIN ଚେଷ୍ଟା କରନ୍ତୁ।'
-                    : language === 'hi'
-                    ? 'कोई स्थान नहीं मिला — कृपया अंग्रेज़ी नाम या 6-अंक पिनकोड लिखें।'
-                    : 'No matching location found — try another town, district, or 6-digit PIN.'}
-                </div>
+                    ? L(
+                        `PIN "${query}" ମିଳିଲା ନାହିଁ — ଠିକ୍ ୬-ଅଙ୍କ PIN ଦିଅନ୍ତୁ।`,
+                        `पिनकोड "${query}" नहीं मिला — सही 6 अंकों का पिनकोड डालें।`,
+                        `PIN "${query}" not found — please check the 6 digits.`
+                      )
+                    : L(
+                        'କୌଣସି ସ୍ଥାନ ମିଳିଲା ନାହିଁ — ଇଂରାଜୀ ବନାନ କିମ୍ବା PIN ଚେଷ୍ଟା କରନ୍ତୁ।',
+                        'कोई जगह नहीं मिली — अंग्रेज़ी नाम या पिनकोड लिखकर देखें।',
+                        'No place found — try another spelling or a PIN code.'
+                      )}
+                </p>
               )}
             </div>
           ) : isPinOnly ? (
-            <div className="flex-1 overflow-y-auto cosmic-visible-scrollbar p-5 flex flex-col items-center justify-center text-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
-                <MapPin className="w-6 h-6" />
-              </div>
-              <div className="space-y-1 max-w-md">
-                <p className="text-xs sm:text-sm font-bold text-slate-100">
-                  {language === 'or'
-                    ? 'ନିଜ ଗ୍ରାମ ବା ପୋଷ୍ଟ ଅଫିସ୍ ର ୬-ଅଙ୍କ PIN କୋଡ୍ ଟାଇପ୍ କରନ୍ତୁ'
-                    : language === 'hi'
-                    ? 'अपने गाँव या डाकघर का 6-अंक पिनकोड टाइप करें'
-                    : 'Type your 6-digit Post Office / Village PIN Code above'}
-                </p>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
-                  {language === 'or'
-                    ? 'ଆପଣଙ୍କ PIN ଅନୁଯାୟୀ ରାଜ୍ୟ, ଜିଲ୍ଲା ଏବଂ ସଠିକ୍ ସୂର୍ଯ୍ୟୋଦୟ/ସୂର୍ଯ୍ୟାସ୍ତ ସମୟ ସ୍ୱୟଂଚାଳିତ ଭାବେ ସେଟ୍ ହୋଇଯିବ। (ରାଜ୍ୟ ଓ ଜିଲ୍ଲା ସିଧାସଳଖ ଉପର ତାଲିକାରୁ ମଧ୍ୟ ବାଛିପାରିବେ।)'
-                    : language === 'hi'
-                    ? 'आपके पिनकोड से राज्य, ज़िला और सटीक सूर्योदय/सूर्यास्त व तिथि अपने आप सेट हो जाएगी। (राज्य व ज़िला ऊपर ड्रॉपडाउन से भी सीधे चुन सकते हैं।)'
-                    : 'Selecting a PIN result automatically syncs the exact State, District, and Village/Town Latitude-Longitude for accurate Panchang timing.'}
-                </p>
-              </div>
-            </div>
+            <p className="text-sm text-dj-muted leading-relaxed px-1">
+              {L(
+                'ନିଜ ଗାଁ ବା ପୋଷ୍ଟ ଅଫିସ୍‌ର PIN ଲେଖନ୍ତୁ — ରାଜ୍ୟ, ଜିଲ୍ଲା ଓ ସଠିକ୍ ସୂର୍ଯ୍ୟୋଦୟ ନିଜେ ସେଟ୍ ହେବ।',
+                'अपने गाँव या डाकघर का पिनकोड लिखें — राज्य, ज़िला और सही सूर्योदय अपने आप सेट हो जाएगा।',
+                'Type your village or post-office PIN — state, district and exact sunrise are set for you.'
+              )}
+            </p>
           ) : (
-            <>
-              {/* States Column (All 36 States/UTs — 0ms Synchronous, Never Hangs!) */}
-              <div
-                data-testid="modal-states-list"
-                className="w-full md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-slate-800 bg-[#050914] overflow-x-auto md:overflow-y-auto cosmic-visible-scrollbar p-2 flex md:flex-col gap-1.5 max-h-[155px] md:max-h-none"
-              >
-                <div className="hidden md:flex items-center gap-1.5 px-2 py-1 text-[10.5px] font-black uppercase tracking-wider text-amber-300">
-                  <Landmark className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {language === 'or'
-                      ? '୧. ରାଜ୍ୟ / UT ବାଛନ୍ତୁ (୩୬)'
-                      : language === 'hi'
-                      ? '1. राज्य / UT चुनें (36)'
-                      : '1. Select State / UT (36)'}
-                  </span>
-                </div>
-                {statesList.map((st) => {
-                  const active = st.en === selectedStateEn;
-                  return (
-                    <button
-                      key={st.en}
-                      type="button"
-                      onClick={() => setSelectedStateEn(st.en)}
-                      className={`text-left px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap md:whitespace-normal transition-all cursor-pointer border shrink-0 ${
-                        active
-                          ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-sm'
-                          : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
-                      }`}
-                    >
+            <div className="space-y-3">
+              <label className="block">
+                <span className="block text-sm font-semibold mb-1">
+                  {L('ରାଜ୍ୟ / କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ', 'राज्य / केंद्र शासित प्रदेश', 'State / Union Territory')}
+                </span>
+                <select
+                  data-testid="modal-states-list"
+                  value={selectedStateEn}
+                  onChange={(e) => setSelectedStateEn(e.target.value)}
+                  className="w-full min-h-[3rem] px-3 rounded-2xl bg-dj-surface border border-dj-line focus:border-dj-accent focus:outline-none text-base text-dj-text cursor-pointer"
+                >
+                  {statesList.map((st) => (
+                    <option key={st.en} value={st.en}>
                       {st[language]}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Districts Grid + 1-Click Direct State Apply */}
-              <div className="flex-1 min-h-0 overflow-y-auto cosmic-visible-scrollbar p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 pb-2 border-b border-slate-800/80">
-                  <div className="text-xs font-black text-cyan-300 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5" />
-                    <span>
-                      {selectedStateObj[language]} ({fmtModalNum(districts.length)}{' '}
-                      {language === 'or' ? 'ଜିଲ୍ଲା' : language === 'hi' ? 'ज़िले' : 'Districts'})
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    data-testid="modal-apply-state-btn"
-                    onClick={() => handleApplyWholeState(selectedStateEn)}
-                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 font-black text-[11px] transition-all cursor-pointer shadow-sm active:scale-95"
-                  >
-                    ✓{' '}
-                    {language === 'or'
-                      ? `${selectedStateObj.or} କ୍ୟାଲେଣ୍ଡର ଲାଗୁ କରନ୍ତୁ`
-                      : language === 'hi'
-                      ? `${selectedStateObj.hi} कैलेंडर लागू करें`
-                      : `Use ${selectedStateObj.en} State Calendar`}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {districts.map((d) => (
-                    <button
-                      key={`${d.stateEn}-${d.en}`}
-                      type="button"
-                      onClick={() => handleChooseDistrict(d)}
-                      className="text-left p-2.5 rounded-xl bg-slate-900/80 hover:bg-amber-500/15 border border-slate-700/80 hover:border-amber-400/60 transition-all cursor-pointer flex items-center justify-between gap-2"
-                    >
-                      <span className="text-xs font-bold text-slate-100 truncate">{d[language]}</span>
-                      <span className="text-[9.5px] font-mono text-cyan-300 shrink-0">
-                        {fmtModalNum(d.lat.toFixed(1))}°,{fmtModalNum(d.lon.toFixed(1))}°
-                      </span>
-                    </button>
+                    </option>
                   ))}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+                </select>
+              </label>
 
-        {/* Footer Attribution */}
-        <div className="shrink-0 px-3.5 py-2 border-t border-slate-800 bg-[#050914] text-[10px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
-          <span>
-            {language === 'or'
-              ? 'GeoNames CC BY 4.0 ଅଫଲାଇନ୍ ଡାଟାବେସ୍ • ସୂର୍ଯ୍ୟୋଦୟ, ତିଥି, ମୁହୂର୍ତ୍ତ ଓ ପ୍ରିଣ୍ଟ ପ୍ରକୃତ ଅକ୍ଷାଂଶ-ଦ୍ରାଘିମାରୁ ଗଣିତ (₹୦ API ଖର୍ଚ୍ଚ)'
-              : language === 'hi'
-              ? 'GeoNames CC BY 4.0 ऑफ़लाइन डेटाबेस • सूर्योदय, तिथि, मुहूर्त एवं प्रिंट वास्तविक अक्षांश-देशांतर से गणित (₹0 API खर्च)'
-              : 'GeoNames CC BY 4.0 Offline Database • Sunrise, Sunset, Tithi, Muhurta & Wall Calendar Print dynamically calculated from exact Lat/Lon (₹0 API Cost)'}
-          </span>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">
+                  {L(
+                    `${selectedStateObj.or} ର ଜିଲ୍ଲା (${localDigits(districts.length, 'or')})`,
+                    `${selectedStateObj.hi} के ज़िले (${localDigits(districts.length, 'hi')})`,
+                    `Districts of ${selectedStateObj.en} (${districts.length})`
+                  )}
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {districts.map((d) => (
+                  <button
+                    key={`${d.stateEn}-${d.en}`}
+                    type="button"
+                    onClick={() => handleChooseDistrict(d)}
+                    className="text-left min-h-[3rem] px-3 py-2 rounded-xl bg-dj-surface hover:bg-dj-surface-2 border border-dj-line text-[0.9375rem] font-medium leading-snug cursor-pointer break-words"
+                  >
+                    {d[language]}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                data-testid="modal-apply-state-btn"
+                onClick={() => handleApplyWholeState(selectedStateEn)}
+                className="w-full min-h-[3rem] px-3 rounded-2xl border border-dj-accent/50 text-dj-accent text-sm font-semibold cursor-pointer active:scale-[0.99]"
+              >
+                {L(
+                  `ଜିଲ୍ଲା ଜଣା ନାହିଁ? ପୂରା ${selectedStateObj.or} ବାଛନ୍ତୁ`,
+                  `ज़िला नहीं पता? पूरा ${selectedStateObj.hi} चुनें`,
+                  `Not sure of the district? Use all of ${selectedStateObj.en}`
+                )}
+              </button>
+            </div>
+          )}
+
+          <p className="pt-1 text-[0.6875rem] text-dj-muted leading-relaxed">
+            {L(
+              `୩୬ ରାଜ୍ୟ/UT • ${localDigits(OFFICIAL_TOTAL_DISTRICTS_COUNT, 'or')} ଜିଲ୍ଲା • ୧୯,୨୩୮ PIN — ସବୁ ଫୋନ୍ ଭିତରେ, ବିନା ଇଣ୍ଟରନେଟ୍‌ରେ। ତଥ୍ୟ: GeoNames (CC BY 4.0)`,
+              `३६ राज्य/UT • ${localDigits(OFFICIAL_TOTAL_DISTRICTS_COUNT, 'hi')} ज़िले • १९,२३८ पिनकोड — सब फ़ोन के अंदर, बिना इंटरनेट। डेटा: GeoNames (CC BY 4.0)`,
+              `36 States/UTs • ${OFFICIAL_TOTAL_DISTRICTS_COUNT} districts • 19,238 PIN codes — all on the phone, no internet needed. Data: GeoNames (CC BY 4.0)`
+            )}
+          </p>
         </div>
       </div>
     </div>

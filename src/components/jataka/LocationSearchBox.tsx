@@ -21,6 +21,7 @@ import {
   requestMobileGPSLocation,
   getRepresentativeLocationForState
 } from '../../core/geo/mobileLocationService';
+import { GPS_FAIL_TEXT } from '../../core/geo/deviceLocation';
 import {
   inferStateFromLocation,
   getStateTrilingualName,
@@ -45,6 +46,8 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
   const [results, setResults] = useState<PlaceLocation[]>(() => searchLocalLocations(''));
   const [isSearchingPanIndia, setIsSearchingPanIndia] = useState(false);
   const [isLocatingGps, setIsLocatingGps] = useState(false);
+  /** Why GPS did not work (permission off, GPS off, no signal) — shown under the buttons. */
+  const [gpsNote, setGpsNote] = useState<string | null>(null);
   const [showCustomModal, setShowCustomModal] = useState(false);
 
   // Custom Village Form State (initialized dynamically from active selectedLocation, zero hardcoded Odisha defaults)
@@ -200,10 +203,12 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
   // GPS Current Location Button (device GPS + Pan-India offline Haversine nearest city/village lookup)
   const handleUseDeviceGPS = async () => {
     setIsLocatingGps(true);
+    setGpsNote(null);
     try {
       const res = await requestMobileGPSLocation();
       if (!res.success) {
         setIsDropdownOpen(false);
+        setGpsNote(res.reason ? GPS_FAIL_TEXT[res.reason].title[language] + ' — ' + GPS_FAIL_TEXT[res.reason].help[language] : res.message[language]);
         return;
       }
       const nearestOffline = await findNearestAllIndiaLocationAsync(res.location.lat, res.location.lon);
@@ -444,6 +449,9 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
           <span>{language === 'or' ? 'ଗାଁ ଯୋଡ଼ନ୍ତୁ' : language === 'hi' ? 'गांव जोड़ें' : 'Custom Place'}</span>
         </button>
       </div>
+      {gpsNote && (
+        <p role="alert" data-testid="locbox-gps-note" className="mt-2 text-[0.75rem] leading-relaxed text-rose-300">{gpsNote}</p>
+      )}
 
       {/* Direct All-India 36 States/UTs + 778 Districts Instant Selector Row */}
       <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">

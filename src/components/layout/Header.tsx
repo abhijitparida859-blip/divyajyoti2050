@@ -6,7 +6,6 @@ import { entitlementService } from '../../core/commerce/entitlementService';
 import {
   LOCATION_CHANGED_EVENT,
   getSavedUserLocation,
-  requestMobileGPSLocation,
   saveUserLocation,
 } from '../../core/geo/mobileLocationService';
 import { ODISHA_CITIES, type OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
@@ -38,7 +37,6 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenSettings }) => 
   useCommerce();
   const [location, setLocation] = useState<OdishaCityLocation | null>(() => getSavedUserLocation());
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [gpsBusy, setGpsBusy] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
@@ -56,20 +54,6 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenSettings }) => 
 
   const tier = entitlementService.getActiveTier();
   const cityText = location ? cityLabel(location, language) : L('ସହର ବାଛନ୍ତୁ', 'शहर चुनें', 'Choose city');
-
-  const detectGps = async () => {
-    setGpsBusy(true);
-    try {
-      const res = await requestMobileGPSLocation();
-      if (res.success) {
-        saveUserLocation(res.location);
-        setLocation(res.location);
-        setPickerOpen(false);
-      }
-    } finally {
-      setGpsBusy(false);
-    }
-  };
 
   return (
     <>
@@ -125,8 +109,6 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenSettings }) => 
           setLocation(loc);
           setPickerOpen(false);
         }}
-        onDetectGPS={detectGps}
-        isLocatingGPS={gpsBusy}
         mode="full"
       />
     </>

@@ -7,6 +7,8 @@ import { BottomNav } from './components/layout/BottomNav';
 import { SettingsSheet } from './components/settings/SettingsSheet';
 import { FirstLaunchSetup } from './components/onboarding/FirstLaunchSetup';
 import { isFirstLaunchSetupNeeded } from './core/ui/firstLaunch';
+import { AppTour } from './components/onboarding/AppTour';
+import { isAppTourDone, markAppTourDone, START_APP_TOUR_EVENT } from './core/ui/appTour';
 import { applyAppearanceToDocument, loadAppearance } from './core/ui/appearance';
 import { PanjikaView } from './components/panjika/PanjikaView';
 import { OdiaCalendarView } from './components/calendar/OdiaCalendarView';
@@ -249,6 +251,49 @@ const MainAppContent: React.FC = () => {
 
   const handleNavigateJataka = useCallback(() => handleTabChange('jataka'), [handleTabChange]);
 
+  // First-time app tour: once, on the Panchang page, after first-launch setup (also once for
+  // people updating from an older version). Replayable from Settings.
+  const [tourOpen, setTourOpen] = useState(false);
+  const tourTimerRef = React.useRef<number | undefined>(undefined);
+  const openTourWhenReady = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    window.clearTimeout(tourTimerRef.current);
+    let tries = 0;
+    const wait = () => {
+      tries += 1;
+      // The Panchang page may still be rendering after a tab switch; wait for its date bar.
+      if (document.querySelector('[data-testid="panjika-top-controls"]') || tries > 20) setTourOpen(true);
+      else tourTimerRef.current = window.setTimeout(wait, 150);
+    };
+    tourTimerRef.current = window.setTimeout(wait, 350);
+  }, []);
+  useEffect(() => () => window.clearTimeout(tourTimerRef.current), []);
+
+  useEffect(() => {
+    if (setupOpen || settingsOpen || welcomeOpen || tourOpen || activeTab !== 'panjika') return;
+    if (isAppTourDone() || isFirstLaunchSetupNeeded()) return;
+    const t = window.setTimeout(() => {
+      if (!isAppTourDone() && !isFirstLaunchSetupNeeded()) openTourWhenReady();
+    }, 700);
+    return () => window.clearTimeout(t);
+  }, [setupOpen, settingsOpen, welcomeOpen, tourOpen, activeTab, openTourWhenReady]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onReplay = () => {
+      setSettingsOpen(false);
+      handleTabChange('panjika');
+      openTourWhenReady();
+    };
+    window.addEventListener(START_APP_TOUR_EVENT, onReplay);
+    return () => window.removeEventListener(START_APP_TOUR_EVENT, onReplay);
+  }, [handleTabChange, openTourWhenReady]);
+
+  const closeTour = useCallback(() => {
+    markAppTourDone();
+    setTourOpen(false);
+  }, []);
+
   // Daily Horoscope Notification Scheduler (runs cleanly when app opens or minute passes configured alarm time)
   const checkDailyHoroscopeAlarm = useCallback(async () => {
     const profile = loadPrimaryDailyProfile();
@@ -361,6 +406,9 @@ const MainAppContent: React.FC = () => {
 
       {/* First launch only: language → state / city */}
       <FirstLaunchSetup open={setupOpen} onDone={() => setSetupOpen(false)} />
+
+      {/* First-time app tour (coach marks), replayable from Settings */}
+      <AppTour open={tourOpen} onClose={closeTour} />
 
       {/* Mandatory Account Data Gate Triggered Automatically Whenever Guest Buys Paid Plan */}
       <PaidAccountCaptureModal />

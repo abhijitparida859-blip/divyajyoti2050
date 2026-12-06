@@ -1,14 +1,14 @@
-﻿import {
+import {
   OdishaCityLocation,
   buildDistrictLocationId,
   inferStateFromLocation,
 } from '../panjika/odia_calendar_engine';
 import {
-  findNearestPanIndiaLocationAsync,
   getDistrictsForStateSync,
   getStateTrilingualLabelSync,
 } from './indiaOfflineSearch';
 import { resolveCanonicalDistrictAndState } from './indiaOfficialDistricts';
+import { GPS_FAIL_TEXT, locateMe, type DeviceEnv, type GpsFailReason } from './deviceLocation';
 
 export const ALL_30_ODISHA_DISTRICTS: OdishaCityLocation[] = [
   // --- 1. Puri & Central Coastal Odisha ---
@@ -371,147 +371,52 @@ export function getSavedUserLocation(): OdishaCityLocation | null {
   return null;
 }
 
+
 /**
- * Requests device GPS with 100% offline fallback:
- * 1. Uses on-device Geolocation (quick cellular/wifi/GPS fix)
- * 2. Matches nearest canonical Odisha/India city via offline Haversine math
- * 3. Falls back cleanly to saved offline location or Puri (zero IP/external API calls)
+ * Live GPS for the pages that only need coordinates (Calendar, Kundali, Milan, routes).
+ * 1. The phone's own GPS gives lat/lon (free, no paid map API).
+ * 2. The point is matched offline to the nearest India PIN / town (`locateMe`).
+ * 3. When GPS is off or refused: success = false, a message saying why, and the
+ *    saved place (or Puri) as `location` so a page always has something to show.
+ * Nothing is saved here — each page saves only what the user picks.
  */
-export async function requestMobileGPSLocation(): Promise<{
+export async function requestMobileGPSLocation(env?: DeviceEnv): Promise<{
   success: boolean;
   location: OdishaCityLocation;
   isExactGps: boolean;
+  reason?: GpsFailReason;
+  accuracyM?: number | null;
   message: { or: string; hi: string; en: string };
 }> {
-  // Step 1: Check if browser/WebView supports Geolocation
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    const fallback = ALL_30_ODISHA_DISTRICTS[0];
-    return {
-      success: false,
-      location: fallback,
-      isExactGps: false,
-      message: {
-        or: 'ଆପଣଙ୍କ ବ୍ରାଉଜର୍‌ରେ GPS ସୁବିଧା ନାହିଁ। ଶ୍ରୀକ୍ଷେତ୍ର ପୁରୀ ମାନକ ସ୍ଥିର କରାଗଲା।',
-        hi: 'आपके ब्राउज़र में जीपीएस सुविधा नहीं है। श्रीक्षेत्र पुरी डिफ़ॉल्ट सेट किया गया।',
-        en: 'Geolocation not supported by this browser. Defaulting to Puri.'
-      }
-    };
-  }
-
-  // Step 2: Try Geolocation with mobile-optimized options (zero external IP lookups)
-  return new Promise((resolve) => {
-    let resolved = false;
-
-    const safetyTimer = setTimeout(() => {
-      if (!resolved) {
-        resolved = true;
-        resolve(getOfflineLocationFallback());
-      }
-    }, 8500);
-
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        if (resolved) return;
-        resolved = true;
-        clearTimeout(safetyTimer);
-
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        const nearestOdisha = findNearestOdishaCity(lat, lon);
-        const odishaDistKm = calculateHaversineDistanceKm(lat, lon, nearestOdisha.lat, nearestOdisha.lon);
-
-        let nameOr = nearestOdisha.nameOr.split(' (')[0].split(',')[0].trim();
-        let nameHi = nearestOdisha.nameHi.split(' (')[0].split(',')[0].trim();
-        let nameEn = nearestOdisha.nameEn.split(' (')[0].split(',')[0].trim();
-        let regionOr = nearestOdisha.districtOr;
-        let stateEn = nearestOdisha.stateEn || 'Odisha';
-        let distKm = Math.round(odishaDistKm);
-
-        try {
-          const pan = await findNearestPanIndiaLocationAsync(lat, lon);
-          if (pan.distanceKm < odishaDistKm - 2 || odishaDistKm > 25) {
-            nameOr = pan.place.name.or;
-            nameHi = pan.place.name.hi;
-            nameEn = pan.place.name.en;
-            regionOr = pan.place.district?.or || pan.place.state.or;
-            stateEn = pan.place.state.en || stateEn;
-            distKm = Math.round(pan.distanceKm);
-          }
-        } catch {
-          /* keep nearestOdisha fallback */
-        }
-
-        const gpsCity: OdishaCityLocation = {
-          id: `gps_live_${Math.round(lat * 100)}_${Math.round(lon * 100)}`,
-          nameOr: `${nameOr} (${regionOr})`,
-          nameHi: `${nameHi} (लाइव जीपीएस)`,
-          nameEn: `${nameEn} (Live GPS)`,
-          lat: parseFloat(lat.toFixed(4)),
-          lon: parseFloat(lon.toFixed(4)),
-          districtOr: regionOr,
-          stateEn
-        };
-
-        saveUserLocation(gpsCity);
-
-        resolve({
-          success: true,
-          location: gpsCity,
-          isExactGps: true,
-          message: {
-            or: `✅ GPS ସଫଳ! ଆପଣଙ୍କ ସ୍ଥାନ ${gpsCity.nameOr} (${gpsCity.lat}°N, ${gpsCity.lon}°E) ନିର୍ଦ୍ଧାରିତ ହେଲା।`,
-            hi: `✅ जीपीएस सफल! आपका स्थान ${gpsCity.nameHi} निर्धारित हुआ।`,
-            en: `✅ GPS locked! Coordinates: ${gpsCity.lat}°N, ${gpsCity.lon}°E (${distKm} km from ${nameEn})`
-          }
-        });
-      },
-      () => {
-        if (resolved) return;
-        resolved = true;
-        clearTimeout(safetyTimer);
-        resolve(getOfflineLocationFallback());
-      },
-      {
-        enableHighAccuracy: false, // false = much faster on mobile, doesn't wait for cold satellite lock
-        timeout: 7000,
-        maximumAge: 300000 // Cache for 5 mins
-      }
-    );
-  });
-}
-
-/**
- * 100% Offline location fallback when device GPS is denied or unavailable
- */
-function getOfflineLocationFallback(): {
-  success: boolean;
-  location: OdishaCityLocation;
-  isExactGps: boolean;
-  message: { or: string; hi: string; en: string };
-} {
-  const saved = getSavedUserLocation();
-  if (saved) {
+  const res = await locateMe(env);
+  if (res.ok) {
+    const loc = res.location;
+    const acc = res.fix.accuracyM;
+    const accEn = acc != null ? ` (±${Math.round(acc)} m)` : '';
     return {
       success: true,
-      location: saved,
-      isExactGps: false,
+      location: loc,
+      isExactGps: true,
+      accuracyM: acc,
       message: {
-        or: `ପୂର୍ବରୁ ସଂରକ୍ଷିତ ସ୍ଥାନ: ${saved.nameOr}`,
-        hi: `पूर्व संचित स्थान: ${saved.nameHi}`,
-        en: `Loaded saved location: ${saved.nameEn}`
-      }
+        or: `GPS ସ୍ଥାନ: ${loc.nameOr}${acc != null ? ` (±${Math.round(acc)} ମି.)` : ''}`,
+        hi: `GPS स्थान: ${loc.nameHi}${acc != null ? ` (±${Math.round(acc)} मी.)` : ''}`,
+        en: `GPS location: ${loc.nameEn}${accEn}`,
+      },
     };
   }
-
-  const fallback = ALL_30_ODISHA_DISTRICTS[0]; // Puri
+  const saved = getSavedUserLocation();
+  const fallback = saved || ALL_30_ODISHA_DISTRICTS[0]; // Puri
+  const why = GPS_FAIL_TEXT[res.reason].title;
   return {
     success: false,
     location: fallback,
     isExactGps: false,
+    reason: res.reason,
     message: {
-      or: 'GPS ଅନୁମତି ମିଳିଲାନାହିଁ। ଶ୍ରୀକ୍ଷେତ୍ର ପୁରୀ ମାନକ ସ୍ଥିର କରାଗଲା।',
-      hi: 'GPS अनुमति नहीं मिली। श्रीक्षेत्र पुरी डिफ़ॉल्ट रखा गया।',
-      en: 'GPS unavailable. Defaulting to Srikshetra Puri.'
-    }
+      or: `${why.or}। ${saved ? `ପୂର୍ବ ସ୍ଥାନ ରହିଲା: ${fallback.nameOr}` : `ଶ୍ରୀକ୍ଷେତ୍ର ପୁରୀ ମାନକ ରହିଲା।`}`,
+      hi: `${why.hi}। ${saved ? `पिछला स्थान ही रहेगा: ${fallback.nameHi}` : 'श्रीक्षेत्र पुरी डिफ़ॉल्ट रहेगा।'}`,
+      en: `${why.en}. ${saved ? `Keeping your saved place: ${fallback.nameEn}` : 'Using Srikshetra Puri for now.'}`,
+    },
   };
 }

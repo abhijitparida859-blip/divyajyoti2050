@@ -29,7 +29,7 @@ import {
   getDailyGreetingPreset,
   getScenicFrameById,
 } from './scenicFramesCatalog';
-import { drawScenicBackdropAndFrame } from './scenicCanvasPainter';
+import { drawScenicBackdropAndFrame, drawScenicCrestTab, getScenicSillY } from './scenicCanvasPainter';
 import {
   VideoStyleId,
   drawVideoStyleBackFx,
@@ -875,6 +875,24 @@ export function renderRoyalVideoFrame(
   ctx.restore();
   const style: VideoStyleId = spec.videoStyle || 'envelope';
   drawVideoStyleBackFx(ctx, W, H, t, style, pal);
+
+  if (scenicFrame) {
+    // The scene shows through the window, so the name and mantra sit on a paper tab
+    // that meets the (gently zooming) sill of the frame.
+    const crestY = Math.round(H * 0.088);
+    ctx.font = `900 24px ${fontSerif}`;
+    const nameW = ctx.measureText(fitLine(ctx, appName, W - 180)).width;
+    ctx.font = `bold 16.5px ${fontSans}`;
+    const mantraW = ctx.measureText(fitLine(ctx, activeMantra, W - 170)).width;
+    drawScenicCrestTab(ctx, scenicFrame.palette, {
+      cx,
+      top: crestY + 72,
+      sillY: H / 2 + (getScenicSillY(H) - H / 2) * zoom,
+      textWidth: Math.max(nameW, mantraW),
+      maxWidth: W - 120,
+      logo: { y: crestY + 38, r: 36 },
+    });
+  }
 
   // Always show Official Top Crest + Bottom App QR Footer inside the card
   const contentTop = drawOfficialTopCrest(

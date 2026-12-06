@@ -31,7 +31,7 @@ import {
   getScenicFrameById,
   localizeClockForScenic,
 } from './scenicFramesCatalog';
-import { drawScenicBackdropAndFrame } from './scenicCanvasPainter';
+import { drawScenicBackdropAndFrame, drawScenicCrestTab, getScenicSillY } from './scenicCanvasPainter';
 import { buildPosterContent } from './posterContent';
 import { PosterLayoutId, drawPosterLayout } from './posterLayouts';
 
@@ -395,6 +395,23 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
 
   // 2. TOP OFFICIAL DIVYAJYOTI APP LOGO + APP NAME + MANTRA CREST
   const crestTopY = isArchTheme ? 132 : 114;
+  if (scenicFrame) {
+    // The scene shows through the window, so the name and mantra sit on a paper tab.
+    ctx.font = `900 32px ${fontSerif}`;
+    const nameW = ctx.measureText(fitSingleCanvasLine(ctx, officialAppName, W - 240)).width;
+    ctx.font = `bold 21px ${fontSans}`;
+    const mantraW = ctx.measureText(
+      fitSingleCanvasLine(ctx, greetingPreset ? greetingPreset.mantra[language] : meta.topMantra[language], W - 240)
+    ).width;
+    drawScenicCrestTab(ctx, scenicFrame.palette, {
+      cx: W / 2,
+      top: crestTopY + 52,
+      sillY: getScenicSillY(H),
+      textWidth: Math.max(nameW, mantraW),
+      maxWidth: W - 200,
+      logo: { y: crestTopY, r: 46 },
+    });
+  }
   if (appLogoImg) {
     drawCircleAvatar(ctx, appLogoImg, W / 2, crestTopY, 46, pal.goldMain, 4);
   }

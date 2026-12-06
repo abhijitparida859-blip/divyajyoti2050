@@ -1,16 +1,30 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Box, Check, ChevronRight, Crown, Info, Languages, LocateFixed, MapPin, Palette, Type, UserRound } from 'lucide-react';
+import {
+  Bell,
+  Box,
+  Check,
+  ChevronRight,
+  Crown,
+  Info,
+  Languages,
+  LocateFixed,
+  MapPin,
+  Palette,
+  Sparkles,
+  Type,
+  UserRound,
+} from 'lucide-react';
 import { useI18n, type Language } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import {
   LOCATION_CHANGED_EVENT,
   getSavedUserLocation,
-  requestMobileGPSLocation,
   saveUserLocation,
 } from '../../core/geo/mobileLocationService';
 import { ODISHA_CITIES, type OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
 import { THEMES, TEXT_SIZES, THREE_D_QUALITIES, useAppearance } from '../../core/ui/appearance';
+import { requestAppTour } from '../../core/ui/appTour';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
 import { SacredBellRingtoneModal } from '../common/SacredBellRingtoneModal';
 import { BottomSheet } from '../ui/BottomSheet';
@@ -38,9 +52,15 @@ const Section: React.FC<{ icon: React.ReactNode; title: string; children: React.
   </section>
 );
 
-const RowButton: React.FC<{ icon: React.ReactNode; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
+const RowButton: React.FC<{ icon: React.ReactNode; label: string; onClick: () => void; testId?: string }> = ({
+  icon,
+  label,
+  onClick,
+  testId,
+}) => (
   <button
     type="button"
+    data-testid={testId}
     onClick={onClick}
     className="w-full flex items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-4 py-3 min-h-[3.5rem] text-left cursor-pointer hover:bg-dj-surface-2"
   >
@@ -64,8 +84,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
   const [location, setLocation] = useState<OdishaCityLocation | null>(() => getSavedUserLocation());
   const [pickerOpen, setPickerOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
-  const [gpsBusy, setGpsBusy] = useState(false);
-  const [gpsMessage, setGpsMessage] = useState<string>('');
+  /** Picker opened from the GPS button starts finding the position right away. */
+  const [pickerGps, setPickerGps] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
@@ -77,29 +97,12 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
   useEffect(() => {
     if (open) {
       setLocation(getSavedUserLocation());
-      setGpsMessage('');
     }
   }, [open]);
 
-  const detectGps = async () => {
-    setGpsBusy(true);
-    setGpsMessage('');
-    try {
-      const res = await requestMobileGPSLocation();
-      if (res.success) {
-        saveUserLocation(res.location);
-        setLocation(res.location);
-        setPickerOpen(false);
-      } else {
-        setGpsMessage(pick({
-          or: 'GPS ମିଳିଲା ନାହିଁ। ତାଲିକାରୁ ସହର ବାଛନ୍ତୁ।',
-          hi: 'GPS नहीं मिला। सूची से शहर चुनें।',
-          en: "Couldn't get GPS. Pick your city from the list.",
-        }));
-      }
-    } finally {
-      setGpsBusy(false);
-    }
+  const openPicker = (withGps: boolean) => {
+    setPickerGps(withGps);
+    setPickerOpen(true);
   };
 
   const { account } = commerce;
@@ -177,7 +180,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
               </span>
               <button
                 type="button"
-                onClick={() => setPickerOpen(true)}
+                onClick={() => openPicker(false)}
                 className="min-h-[2.75rem] px-4 rounded-xl bg-dj-accent text-dj-on-accent text-sm font-semibold cursor-pointer active:scale-95"
               >
                 {pick({ or: 'ବଦଳାନ୍ତୁ', hi: 'बदलें', en: 'Change' })}
@@ -185,16 +188,13 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
             </div>
             <button
               type="button"
-              onClick={detectGps}
-              disabled={gpsBusy}
-              className="w-full min-h-[3rem] rounded-xl border border-dj-line flex items-center justify-center gap-2 text-base cursor-pointer hover:bg-dj-surface-2 disabled:opacity-60"
+              data-testid="settings-gps-btn"
+              onClick={() => openPicker(true)}
+              className="w-full min-h-[3rem] rounded-xl border border-dj-line flex items-center justify-center gap-2 text-base cursor-pointer hover:bg-dj-surface-2"
             >
               <LocateFixed className="w-5 h-5 text-dj-accent" />
-              {gpsBusy
-                ? pick({ or: 'ଖୋଜୁଛି…', hi: 'खोज रहे हैं…', en: 'Finding…' })
-                : pick({ or: 'GPS ରୁ ସହର ଖୋଜନ୍ତୁ', hi: 'GPS से शहर पता करें', en: 'Use GPS' })}
+              {pick({ or: 'ମୋର ଏବେର ସ୍ଥାନ (GPS)', hi: 'मेरी अभी की जगह (GPS)', en: 'My current location (GPS)' })}
             </button>
-            {gpsMessage && <p className="text-sm text-dj-danger">{gpsMessage}</p>}
           </Section>
 
           {/* Theme */}
@@ -272,6 +272,15 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
 
           {/* Other */}
           <RowButton
+            testId="settings-replay-tour"
+            icon={<Sparkles className="w-6 h-6" />}
+            label={pick({ or: 'ଆପ୍ ଗାଇଡ୍ ପୁଣି ଦେଖନ୍ତୁ', hi: 'ऐप गाइड दोबारा देखें', en: 'Show the app guide again' })}
+            onClick={() => {
+              onClose();
+              requestAppTour();
+            }}
+          />
+          <RowButton
             icon={<Bell className="w-6 h-6" />}
             label={pick({ or: 'ଘଣ୍ଟି ଓ ରିଙ୍ଗଟୋନ୍', hi: 'घंटी व रिंगटोन', en: 'Bell and ringtones' })}
             onClick={() => {
@@ -308,8 +317,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           setLocation(loc);
           setPickerOpen(false);
         }}
-        onDetectGPS={detectGps}
-        isLocatingGPS={gpsBusy}
+        startWithGps={pickerGps}
         mode="full"
       />
 

@@ -135,6 +135,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
               <button
                 key={id}
                 type="button"
+                data-tour={`nav-${id}`}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => (id === 'more' ? setMoreOpen(true) : go(id))}
                 className={`relative flex flex-col items-center justify-center gap-1 min-h-[3.75rem] px-1 py-1.5 cursor-pointer active:scale-95 transition-colors touch-manipulation ${

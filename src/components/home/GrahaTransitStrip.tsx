@@ -11,9 +11,41 @@ import * as THREE from 'three';
 import { useI18n } from '../../localization/i18n';
 import { calculatePlanetaryPositions, normalizeDegrees } from '../../core/astronomy/ephemeris';
 import { NAKSHATRA_NAMES } from '../../core/panjika/panjika_engine';
-import { getIstCivilDateParts, getIstClockMinutes, istInstantFromMinutes } from '../../core/astronomy/istTime';
-import { observeCanvasVisibility, useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
-import { ArrowUpRight, Compass, Eye, Orbit, Pause, Play, Sparkles } from 'lucide-react';
+import { formatIstClock, getIstCivilDateParts, getIstClockMinutes, istInstantFromMinutes } from '../../core/astronomy/istTime';
+import {
+  GOCHARA_FAVOURABLE_FROM_MOON,
+  INGRESS_PRECISION,
+  PATH_DAYS,
+  findNextStation,
+  findSignChange,
+  findYutis,
+  grahaStatesAt,
+  houseFromRashi,
+  pathAhead,
+  shaniPhase,
+  upcomingIngresses,
+  type Dignity,
+  type GrahaField,
+  type GrahaState,
+  type ShaniPhase,
+  type UpcomingIngress,
+} from '../../core/astronomy/grahaGochar';
+import { hasSavedUserRashi, loadSavedUserRashiIndex, saveUserRashiIndex } from '../../core/panjika/dailyRashiEngine';
+import { SHORT_MONTHS_I18N, observeCanvasVisibility, useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Compass,
+  Eye,
+  Orbit,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 import type { NavTab } from '../layout/NavigationBar';
 
 const RASHIS = [
@@ -567,6 +599,18 @@ const GrahaOrbPreview: React.FC<{ graha: GrahaDef; size?: number; active?: boole
 
 // ── Main Component ──────────────────────────────────────────────────────────
 
+const DAY_MS = 86400000;
+/** Time travel reaches one year either side of the page date. */
+const TIME_TRAVEL_MAX_DAYS = 365;
+/** Dots in the 3D path trail of the spotlighted graha. */
+const PATH_SAMPLES = 120;
+
+const HOUSE_ORDINALS: Record<'or' | 'hi' | 'en', readonly string[]> = {
+  or: ['୧ମ', '୨ୟ', '୩ୟ', '୪ର୍ଥ', '୫ମ', '୬ଷ୍ଠ', '୭ମ', '୮ମ', '୯ମ', '୧୦ମ', '୧୧ଶ', '୧୨ଶ'],
+  hi: ['पहला', 'दूसरा', 'तीसरा', 'चौथा', 'पाँचवाँ', 'छठा', 'सातवाँ', 'आठवाँ', 'नौवाँ', 'दसवाँ', 'ग्यारहवाँ', 'बारहवाँ'],
+  en: ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th'],
+};
+
 interface Props {
   selectedDate?: string;
   sunrise?: string;
@@ -574,7 +618,7 @@ interface Props {
 }
 
 export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNavigate }) => {
-  const { language, formatNumber, tRashi, tGraha, tNakshatra } = useI18n();
+  const { language, formatNumber, formatTime, tRashi, tGraha, tNakshatra } = useI18n();
   const L = (or: string, hi: string, en: string) =>
     language === 'or' ? or : language === 'hi' ? hi : en;
 
@@ -586,6 +630,26 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'3d' | 'top'>('3d');
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
+  /** Time travel: days added to the page date (the 3D view and every reading follow it). */
+  const [offsetDays, setOffsetDays] = useState<number>(0);
+  const [playing, setPlaying] = useState<boolean>(false);
+  /** The user's Moon sign, shared with the Rashifal cards (null until they pick one). */
+  const [userRashi, setUserRashi] = useState<number | null>(() => (hasSavedUserRashi() ? loadSavedUserRashiIndex() : null));
+
+  useEffect(() => {
+    setOffsetDays(0);
+    setPlaying(false);
+  }, [selectedDate]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => setOffsetDays((d) => Math.min(TIME_TRAVEL_MAX_DAYS, d + 1)), 160);
+    return () => window.clearInterval(id);
+  }, [playing]);
+
+  useEffect(() => {
+    if (playing && offsetDays >= TIME_TRAVEL_MAX_DAYS) setPlaying(false);
+  }, [playing, offsetDays]);
 
   const isViewingToday = useMemo(() => {
     if (!selectedDate) return true;
@@ -596,7 +660,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
 
   useVisibilitySafeInterval(() => setLiveNow(new Date()), isViewingToday ? 30000 : null);
 
-  const evalDate = useMemo(() => {
+  const baseDate = useMemo(() => {
     if (isViewingToday || !selectedDate) return liveNow;
     const [y, m, d] = selectedDate.split('-').map(Number);
     if (!y || !m || !d) return liveNow;
@@ -610,6 +674,12 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     }
     return istInstantFromMinutes({ year: y, month: m - 1, day: d }, srMin);
   }, [isViewingToday, selectedDate, sunrise, liveNow]);
+
+  const evalDate = useMemo(
+    () => (offsetDays === 0 ? baseDate : new Date(baseDate.getTime() + offsetDays * DAY_MS)),
+    [baseDate, offsetDays]
+  );
+  const isLive = isViewingToday && offsetDays === 0;
 
   const positions = useMemo(() => calculatePlanetaryPositions(evalDate), [evalDate]);
 
@@ -658,7 +728,108 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     const idx = GRAHAS.findIndex((g) => g.key === activeKey);
     return idx >= 0 ? idx : 0;
   }, [activeKey]);
-  const activeEntry = telemetry[activeIdx];
+  const activeField: GrahaField = GRAHAS[activeIdx].field;
+  const selectedField: GrahaField = (GRAHAS.find((g) => g.key === selectedKey) || GRAHAS[0]).field;
+
+  // Gochar readings for the shown moment — all searched from the ephemeris (grahaGochar.ts)
+  const states = useMemo(() => grahaStatesAt(evalDate), [evalDate]);
+  const statesByField = useMemo(
+    () => Object.fromEntries(states.map((s) => [s.field, s])) as Record<GrahaField, GrahaState>,
+    [states]
+  );
+  const ingresses = useMemo(() => upcomingIngresses(evalDate), [evalDate]);
+  const ingressByField = useMemo(
+    () => Object.fromEntries(ingresses.map((x) => [x.field, x])) as Partial<Record<GrahaField, UpcomingIngress>>,
+    [ingresses]
+  );
+  const selPrev = useMemo(() => findSignChange(selectedField, evalDate, -1), [selectedField, evalDate]);
+  const selStation = useMemo(() => findNextStation(selectedField, evalDate), [selectedField, evalDate]);
+  const yutis = useMemo(() => findYutis(states), [states]);
+  const shaniPhaseNow: ShaniPhase = userRashi === null ? null : shaniPhase(statesByField.saturn.rashi, userRashi);
+  const favourableCount =
+    userRashi === null
+      ? 0
+      : states.filter((s) => GOCHARA_FAVOURABLE_FROM_MOON[s.field].includes(houseFromRashi(s.rashi, userRashi))).length;
+
+  // Real path of the spotlighted graha over its coming days, drawn as a dotted trail in 3D
+  const pathPoints = useMemo(
+    () => pathAhead(activeField, evalDate, PATH_DAYS[activeField], PATH_SAMPLES),
+    [activeField, evalDate]
+  );
+  const pathRef = useRef<{ version: number; index: number; points: { lon: number; frac: number }[] }>({
+    version: 0,
+    index: 0,
+    points: [],
+  });
+  if (pathRef.current.points !== pathPoints) {
+    pathRef.current = { version: pathRef.current.version + 1, index: activeIdx, points: pathPoints };
+  }
+
+  const nudge = (days: number) => {
+    setPlaying(false);
+    setOffsetDays((d) => Math.max(-TIME_TRAVEL_MAX_DAYS, Math.min(TIME_TRAVEL_MAX_DAYS, d + days)));
+  };
+
+  const fmtDay = (d: Date) => {
+    const p = getIstCivilDateParts(d);
+    return `${formatNumber(p.day)} ${SHORT_MONTHS_I18N[language][p.month]} ${formatNumber(p.year)}`;
+  };
+  /** Date of a Rashi change, as precise as the ephemeris allows for that graha. */
+  const fmtWhen = (d: Date, field: GrahaField) => {
+    const precision = INGRESS_PRECISION[field];
+    if (precision === 'time') return `${fmtDay(d)}, ${formatTime(formatIstClock(d))}`;
+    if (precision === 'about') return `${L('ପ୍ରାୟ', 'लगभग', 'about')} ${fmtDay(d)}`;
+    return fmtDay(d);
+  };
+  const fmtIn = (d: Date) => {
+    const ms = d.getTime() - evalDate.getTime();
+    const ahead = ms >= 0;
+    if (Math.abs(ms) < DAY_MS) {
+      const h = Math.max(1, Math.round(Math.abs(ms) / 3600000));
+      return ahead
+        ? L(`${formatNumber(h)} ଘଣ୍ଟା ପରେ`, `${formatNumber(h)} घंटे बाद`, `in ${h} h`)
+        : L(`${formatNumber(h)} ଘଣ୍ଟା ପୂର୍ବେ`, `${formatNumber(h)} घंटे पहले`, `${h} h ago`);
+    }
+    const n = Math.round(Math.abs(ms) / DAY_MS);
+    return ahead
+      ? L(`${formatNumber(n)} ଦିନ ପରେ`, `${formatNumber(n)} दिन बाद`, `in ${n} days`)
+      : L(`${formatNumber(n)} ଦିନ ପୂର୍ବେ`, `${formatNumber(n)} दिन पहले`, `${n} days ago`);
+  };
+  const fmtSpeed = (deg: number) => {
+    const a = Math.abs(deg);
+    let whole = Math.floor(a);
+    let min = Math.round((a - whole) * 60);
+    if (min === 60) {
+      whole += 1;
+      min = 0;
+    }
+    return `${formatNumber(whole)}°${formatNumber(String(min).padStart(2, '0'))}′ ${L('/ଦିନ', '/दिन', '/day')}`;
+  };
+  const dignityLabel = (d: Dignity) =>
+    d === 'uchcha' ? L('ଉଚ୍ଚ', 'उच्च', 'Exalted') : d === 'neecha' ? L('ନୀଚ', 'नीच', 'Debilitated') : L('ସ୍ୱକ୍ଷେତ୍ର', 'स्वगृही', 'Own sign');
+  const houseLabel = (h: number) =>
+    L(
+      `${HOUSE_ORDINALS.or[h - 1]} ଭାବ`,
+      `${HOUSE_ORDINALS.hi[h - 1]} भाव`,
+      `${HOUSE_ORDINALS.en[h - 1]} house`
+    );
+  const shaniPhaseLabel = (ph: ShaniPhase) => {
+    switch (ph) {
+      case 'sade_sati_1':
+        return L('ଶନି ସାଢ଼େସାତି — ପ୍ରଥମ ଚରଣ', 'शनि साढ़ेसाती — पहला चरण', 'Shani Sade Sati — phase 1');
+      case 'sade_sati_2':
+        return L('ଶନି ସାଢ଼େସାତି — ଦ୍ୱିତୀୟ ଚରଣ', 'शनि साढ़ेसाती — दूसरा चरण', 'Shani Sade Sati — phase 2');
+      case 'sade_sati_3':
+        return L('ଶନି ସାଢ଼େସାତି — ତୃତୀୟ ଚରଣ', 'शनि साढ़ेसाती — तीसरा चरण', 'Shani Sade Sati — phase 3');
+      case 'kantaka':
+        return L('ଶନି ଅଢ଼େଇ (ଚତୁର୍ଥ ଭାବ)', 'शनि की ढैया (चौथा भाव)', 'Shani Dhaiya (4th house)');
+      case 'ashtama':
+        return L('ଶନି ଅଢ଼େଇ (ଅଷ୍ଟମ ଭାବ)', 'शनि की ढैया (आठवाँ भाव)', 'Shani Dhaiya (8th house)');
+      default:
+        return L('ଶନି ସାଢ଼େସାତି / ଅଢ଼େଇ ନାହିଁ', 'शनि साढ़ेसाती / ढैया नहीं', 'No Shani Sade Sati / Dhaiya');
+    }
+  };
+  const grahaName = (field: GrahaField) => tGraha((GRAHAS.find((g) => g.field === field) || GRAHAS[0]).key);
 
   // Shared refs read synchronously by WebGL animation loop without re-creating scene
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -1200,6 +1371,31 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     const nodalLine = new THREE.Line(nodalGeo, nodalMat);
     systemGroup.add(nodalLine);
 
+    // 6b. Real path of the spotlighted graha over its coming days (dots fade with time).
+    //     Longitudes come from the ephemeris; the radius grows a little with time so a
+    //     Vakri (retrograde) loop shows as a visible kink instead of hiding on one circle.
+    const pathCount = PATH_SAMPLES + 1;
+    const pathGeo = trackDisp(new THREE.BufferGeometry());
+    pathGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pathCount * 3), 3));
+    pathGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pathCount * 3), 3));
+    pathGeo.setDrawRange(0, 0);
+    const pathMat = trackDisp(
+      new THREE.PointsMaterial({
+        size: 0.13,
+        map: starTex || undefined,
+        vertexColors: true,
+        transparent: true,
+        opacity: 1,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        sizeAttenuation: true,
+      })
+    );
+    const pathDots = new THREE.Points(pathGeo, pathMat);
+    systemGroup.add(pathDots);
+    let pathVersionDrawn = -1;
+    const pathColor = new THREE.Color();
+
     // 7. Interactive Active-Graha 3D Spotlight Reticle + Ecliptic Degree Sightline Beam
     const reticleGroup = new THREE.Group();
     const reticleOuter = new THREE.Mesh(
@@ -1344,6 +1540,29 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
       nodalAttr.setXYZ(1, ketuPos.x, ketuPos.y, ketuPos.z);
       nodalAttr.needsUpdate = true;
 
+      // Refresh the path trail when the spotlighted graha or the date changes
+      const path = pathRef.current;
+      if (path.version !== pathVersionDrawn) {
+        pathVersionDrawn = path.version;
+        const pg = GRAHAS[path.index] || GRAHAS[0];
+        const posAttr = pathGeo.getAttribute('position') as THREE.BufferAttribute;
+        const colAttr = pathGeo.getAttribute('color') as THREE.BufferAttribute;
+        pathColor.set(pg.accentHex);
+        const n = Math.min(pathCount, path.points.length);
+        for (let k = 0; k < n; k++) {
+          const pt = path.points[k];
+          const pr = (pt.lon * Math.PI) / 180;
+          const radius = pg.orbitRadius - 0.08 + pt.frac * 0.14;
+          posAttr.setXYZ(k, Math.cos(pr) * radius, Math.sin(pr) * radius, pg.tiltZ);
+          const fade = 1.25 - pt.frac * 0.75;
+          colAttr.setXYZ(k, pathColor.r * fade, pathColor.g * fade, pathColor.b * fade);
+        }
+        posAttr.needsUpdate = true;
+        colAttr.needsUpdate = true;
+        pathGeo.setDrawRange(0, n);
+        pathGeo.computeBoundingSphere();
+      }
+
       // Lock Targeting Reticle + Hologram Pillar + Sightline Beam + Rim Bead onto focused Graha
       const fp = planetGroups[focusIdx].position;
       const fRad = ((lons[focusIdx] || 0) * Math.PI) / 180;
@@ -1430,6 +1649,23 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     dragRef.current.active = false;
   };
 
+  const offsetLabel =
+    offsetDays === 0
+      ? isViewingToday
+        ? L('ଏବେ', 'अभी', 'Now')
+        : L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')
+      : offsetDays > 0
+      ? L(`+${formatNumber(offsetDays)} ଦିନ`, `+${formatNumber(offsetDays)} दिन`, `+${offsetDays} days`)
+      : L(`${formatNumber(offsetDays)} ଦିନ`, `${formatNumber(offsetDays)} दिन`, `${offsetDays} days`);
+
+  const stepBtn =
+    'inline-flex h-11 min-w-[2.75rem] items-center justify-center gap-0.5 rounded-xl border border-white/15 bg-slate-950/80 px-2 text-[0.75rem] font-bold text-slate-200 hover:border-amber-300/50 hover:text-amber-200 transition-colors cursor-pointer active:scale-95';
+
+  const selState = statesByField[selectedField];
+  const selNext = ingressByField[selectedField];
+  const userHouse = (field: GrahaField) =>
+    userRashi === null ? null : houseFromRashi(statesByField[field].rashi, userRashi);
+
   return (
     <section
       data-testid="graha-observatory-section"
@@ -1443,30 +1679,14 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
           </div>
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-dj-text leading-snug">
-              {isViewingToday
-                ? L(
-                    'ନବଗ୍ରହ ରାଶିଚକ୍ର ଓ ପ୍ରତ୍ୟକ୍ଷ ଗ୍ରହ-ସ୍ଫୁଟ',
-                    'नवग्रह राशिचक्र व प्रत्यक्ष ग्रह-स्पष्ट',
-                    '3D Navagraha Rashi Chakra & Live Sidereal Sputa'
-                  )
-                : L(
-                    'ନବଗ୍ରହ ରାଶିଚକ୍ର ଓ ଉଦୟକାଳୀନ ଗ୍ରହ-ସ୍ଫୁଟ',
-                    'नवग्रह राशिचक्र व सूर्योदय ग्रह-स्पष्ट',
-                    '3D Navagraha Rashi Chakra & Sunrise Sidereal Sputa'
-                  )}
+              {L('ନବଗ୍ରହ ଗୋଚର — 3D ବେଧଶାଳା', 'नवग्रह गोचर — 3D वेधशाला', 'Navagraha Gochar — 3D Observatory')}
             </h2>
             <p className="text-sm text-dj-muted mt-0.5 leading-snug">
-              {isViewingToday
-                ? L(
-                    `${formatNumber(12)} ରାଶି ଚକ୍ରରେ ${formatNumber(9)} ଗ୍ରହଙ୍କ ପ୍ରତ୍ୟକ୍ଷ ଭ୍ରମଣ ସ୍ଥିତି`,
-                    `${formatNumber(12)} राशि चक्र में ${formatNumber(9)} ग्रहों की प्रत्यक्ष स्थिति`,
-                    `Real-time geocentric sidereal longitudes across ${formatNumber(12)} Vedic Rashis`
-                  )
-                : L(
-                    `${formatNumber(12)} ରାଶି ଚକ୍ରରେ ${formatNumber(9)} ଗ୍ରହଙ୍କ ସୂର୍ଯ୍ୟୋଦୟକାଳୀନ ସ୍ଥିତି`,
-                    `${formatNumber(12)} राशि चक्र में ${formatNumber(9)} ग्रहों की सूर्योदय स्थिति`,
-                    `Sunrise geocentric sidereal longitudes across ${formatNumber(12)} Vedic Rashis`
-                  )}
+              {L(
+                'ଗ୍ରହ କେଉଁ ରାଶିରେ, କେବେ ବଦଳିବେ, ବକ୍ରୀ / ଅସ୍ତ — ସବୁ ଜ୍ୟୋତିଷ ଗଣନାରୁ',
+                'ग्रह किस राशि में, कब बदलेंगे, वक्री / अस्त — सब खगोलीय गणना से',
+                'Where each graha is, when it changes Rashi, Vakri / Asta — all calculated'
+              )}
             </p>
           </div>
         </div>
@@ -1476,9 +1696,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
             <Compass className="h-3.5 w-3.5 text-dj-accent" aria-hidden="true" />
             <span>
               {L('ଲାହିଡ଼ୀ ଅୟନାଂଶ:', 'लाहिड़ी अयनांश:', 'Lahiri Ayanamsa:')}{' '}
-              <span className="text-dj-accent tabular-nums">
-                {formatNumber(positions.ayanamsa.toFixed(4))}°
-              </span>
+              <span className="text-dj-accent tabular-nums">{formatNumber(positions.ayanamsa.toFixed(4))}°</span>
             </span>
           </span>
 
@@ -1496,11 +1714,10 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
         </div>
       </div>
 
-      {/* Main Split: Grand 3D Photorealistic Navagraha Observatory (Left) + 9 Sleek Telemetry Cards (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* LEFT: Cinema-Grade 3D Interactive Navagraha Observatory */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* LEFT: 3D observatory + time travel */}
         <div
-          className="lg:col-span-5 relative flex flex-col justify-between rounded-2xl border border-amber-300/25 overflow-hidden shadow-[inset_0_0_50px_rgba(3,7,20,0.9)]"
+          className="dj-stage lg:col-span-5 relative flex flex-col justify-between rounded-2xl border border-amber-300/25 overflow-hidden shadow-[inset_0_0_50px_rgba(3,7,20,0.9)]"
           style={{
             background:
               'radial-gradient(circle at 50% 45%, rgba(30, 58, 138, 0.28) 0%, rgba(7, 13, 34, 0.94) 58%, #040714 100%)',
@@ -1509,14 +1726,17 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
           {/* Floating Top HUD */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 pt-3">
             <div className="inline-flex items-center gap-1.5 min-w-0 rounded-full border border-amber-300/30 bg-slate-950/80 backdrop-blur-md px-2.5 py-1 text-[0.6875rem] font-bold text-amber-200">
-              {isViewingToday && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />}
+              {isLive && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />}
               <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
               <span className="truncate">
-                {L('3D ନବଗ୍ରହ ବେଧଶାଳା', '3D नवग्रह वेधशाला', '3D Navagraha Observatory')}
+                {tGraha(GRAHAS[activeIdx].key)} — {L(
+                  `ଆଗାମୀ ${formatNumber(PATH_DAYS[activeField])} ଦିନର ପଥ`,
+                  `अगले ${formatNumber(PATH_DAYS[activeField])} दिन का पथ`,
+                  `path over the next ${PATH_DAYS[activeField]} days`
+                )}
               </span>
             </div>
 
-            {/* Interactive Camera View & Auto-Orbit Controls */}
             <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
@@ -1525,23 +1745,14 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                 title={L('ଦୃଶ୍ୟ ବଦଳାନ୍ତୁ', 'दृश्य बदलें', 'Switch 3D / Top-Down Zodiac View')}
               >
                 <Eye className="h-3 w-3 text-cyan-300" />
-                <span>
-                  {viewMode === '3d'
-                    ? L('ଶୀର୍ଷ ଚକ୍ର', 'शीर्ष चक्र', 'Top View')
-                    : L('3D ଦୃଶ୍ୟ', '3D दृश्य', '3D Orbit')}
-                </span>
+                <span>{viewMode === '3d' ? L('ଶୀର୍ଷ ଚକ୍ର', 'शीर्ष चक्र', 'Top View') : L('3D ଦୃଶ୍ୟ', '3D दृश्य', '3D Orbit')}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setAutoOrbit((a) => !a)}
                 className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 hover:border-amber-300/50 text-slate-200 hover:text-amber-200 transition-colors cursor-pointer"
-                aria-label={autoOrbit ? 'Pause rotation' : 'Resume rotation'}
-                title={
-                  autoOrbit
-                    ? L('ଘୂର୍ଣ୍ଣନ ରୋକନ୍ତୁ', 'घूर्णन रोकें', 'Pause auto-orbit')
-                    : L('ଘୂର୍ଣ୍ଣନ ଚାଲୁ କରନ୍ତୁ', 'घूर्णन चालू करें', 'Resume auto-orbit')
-                }
+                aria-label={autoOrbit ? L('ଘୂର୍ଣ୍ଣନ ରୋକନ୍ତୁ', 'घूर्णन रोकें', 'Pause rotation') : L('ଘୂର୍ଣ୍ଣନ ଚାଲୁ କରନ୍ତୁ', 'घूर्णन चालू करें', 'Resume rotation')}
               >
                 {autoOrbit ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
               </button>
@@ -1558,100 +1769,315 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
             className="h-[300px] sm:h-[340px] lg:h-[365px] w-full cursor-grab active:cursor-grabbing touch-none"
           />
 
-          {/* Live Spotlighted Graha Readout Bar (Synced with Hover & Click!) */}
-          <div className="relative z-10 mx-2.5 mb-2.5 rounded-xl border border-amber-300/25 bg-[#060c20]/90 backdrop-blur-md px-3 py-2">
+          {/* Time travel: move the date and watch the real positions change */}
+          <div
+            data-testid="graha-time-travel"
+            className="relative z-10 mx-2.5 mb-2.5 rounded-xl border border-amber-300/25 bg-[#060c20]/90 backdrop-blur-md px-3 py-2.5 space-y-2"
+          >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <GrahaOrbPreview graha={activeEntry.graha} size={32} active />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-amber-100 truncate">
-                      {tGraha(activeEntry.graha.key)}
-                    </span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.2 text-[0.6875rem] font-bold border ${
-                        activeEntry.isRetro
-                          ? 'border-rose-400/45 bg-rose-500/20 text-rose-200'
-                          : 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
-                      }`}
-                    >
-                      {activeEntry.isRetro
-                        ? L('℞ ବକ୍ରୀ', '℞ वक्री', '℞ Retro')
-                        : L('ମାର୍ଗୀ', 'मार्गी', 'Direct')}
-                    </span>
-                  </div>
-                  <div className="text-[0.6875rem] text-slate-300 truncate">
-                    {tRashi(activeEntry.rashiKey)} • {tNakshatra(activeEntry.nakKey)} (
-                    {L('ପାଦ', 'पाद', 'P')}-{formatNumber(activeEntry.nakPada)})
-                  </div>
+              <div className="min-w-0">
+                <div className="text-[0.6875rem] font-semibold text-slate-300">
+                  {L('ସମୟ ଯାତ୍ରା', 'समय यात्रा', 'Time travel')}
+                </div>
+                <div className="text-sm font-bold text-amber-100 truncate" data-testid="graha-time-label">
+                  {fmtDay(evalDate)}{' '}
+                  <span className={offsetDays === 0 ? 'text-emerald-300' : 'text-cyan-300'}>({offsetLabel})</span>
                 </div>
               </div>
+              {offsetDays !== 0 && (
+                <button
+                  type="button"
+                  data-testid="graha-time-reset"
+                  onClick={() => {
+                    setPlaying(false);
+                    setOffsetDays(0);
+                  }}
+                  className="inline-flex h-11 items-center gap-1 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 text-[0.75rem] font-bold text-emerald-200 cursor-pointer active:scale-95"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {isViewingToday ? L('ଏବେ', 'अभी', 'Now') : L('ସେହି ଦିନ', 'उसी दिन', 'That day')}
+                </button>
+              )}
+            </div>
 
-              <div className="text-right shrink-0">
-                <div className="font-mono text-xs font-black text-cyan-200">
-                  {formatNumber(activeEntry.degWhole)}°
-                  {formatNumber(String(activeEntry.arcMin).padStart(2, '0'))}′
-                  {formatNumber(String(activeEntry.arcSec).padStart(2, '0'))}″
-                </div>
-                <div className="font-mono text-[0.6875rem] text-amber-300/80">
-                  {L('ସ୍ଫୁଟ', 'स्पष्ट', 'Lon')}: {formatNumber(activeEntry.norm.toFixed(2))}°
-                </div>
-              </div>
+            <input
+              type="range"
+              data-testid="graha-time-slider"
+              min={-TIME_TRAVEL_MAX_DAYS}
+              max={TIME_TRAVEL_MAX_DAYS}
+              step={1}
+              value={offsetDays}
+              onChange={(e) => {
+                setPlaying(false);
+                setOffsetDays(Number(e.target.value));
+              }}
+              aria-label={L('ଦିନ ବଦଳାନ୍ତୁ', 'दिन बदलें', 'Change day')}
+              className="w-full h-8 accent-amber-400 cursor-pointer"
+            />
+
+            <div className="flex items-center justify-between gap-1">
+              <button type="button" className={stepBtn} onClick={() => nudge(-30)} aria-label={L('୧ ମାସ ପଛକୁ', '1 महीना पीछे', '1 month back')}>
+                <ChevronsLeft className="h-4 w-4" />
+                <span>{L('ମାସ', 'माह', 'Mo')}</span>
+              </button>
+              <button type="button" className={stepBtn} onClick={() => nudge(-1)} aria-label={L('୧ ଦିନ ପଛକୁ', '1 दिन पीछे', '1 day back')}>
+                <ChevronLeft className="h-4 w-4" />
+                <span>{L('ଦିନ', 'दिन', 'Day')}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="graha-time-play"
+                onClick={() => setPlaying((p) => !p)}
+                aria-pressed={playing}
+                aria-label={playing ? L('ରୋକନ୍ତୁ', 'रोकें', 'Pause') : L('ଦିନ ଆଗକୁ ଚଳାନ୍ତୁ', 'दिन आगे चलाएँ', 'Play days forward')}
+                className="inline-flex h-11 min-w-[3.25rem] items-center justify-center rounded-xl bg-amber-400 px-3 text-slate-950 font-black cursor-pointer active:scale-95"
+              >
+                {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              </button>
+              <button type="button" className={stepBtn} onClick={() => nudge(1)} aria-label={L('୧ ଦିନ ଆଗକୁ', '1 दिन आगे', '1 day ahead')}>
+                <span>{L('ଦିନ', 'दिन', 'Day')}</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <button type="button" className={stepBtn} onClick={() => nudge(30)} aria-label={L('୧ ମାସ ଆଗକୁ', '1 महीना आगे', '1 month ahead')}>
+                <span>{L('ମାସ', 'माह', 'Mo')}</span>
+                <ChevronsRight className="h-4 w-4" />
+              </button>
             </div>
           </div>
         </div>
 
-        {/* RIGHT: compact list of the 9 grahas (tap one to spotlight it in the 3D view) */}
-        <div
-          data-testid="graha-planet-list"
-          className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-1.5 content-center"
-        >
+        {/* RIGHT: the 9 grahas — tap one to see its gochar details and its path in 3D */}
+        <div data-testid="graha-planet-list" className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-1.5 content-start">
           {telemetry.map((item) => {
             const { graha } = item;
-            const isSelected = activeKey === graha.key;
+            const st = statesByField[graha.field];
+            const isSelected = selectedKey === graha.key;
+            const isActive = activeKey === graha.key;
+            const next = ingressByField[graha.field];
 
             return (
-              <button
+              <div
                 key={graha.key}
-                type="button"
-                aria-pressed={isSelected}
-                data-testid={`graha-row-${graha.key}`}
-                onClick={() => setSelectedKey(graha.key)}
-                onMouseEnter={() => setHoveredKey(graha.key)}
-                onMouseLeave={() => setHoveredKey(null)}
-                className={`flex items-center gap-2.5 rounded-2xl border px-3 py-2 min-h-[3.25rem] text-left transition-colors cursor-pointer ${
-                  isSelected ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2 hover:border-dj-accent/50'
+                className={`rounded-2xl border transition-colors ${
+                  isSelected ? 'sm:col-span-2 border-dj-accent bg-dj-accent/10' : isActive ? 'border-dj-accent/60 bg-dj-surface-2' : 'border-dj-line bg-dj-surface-2'
                 }`}
               >
-                <GrahaOrbPreview graha={graha} size={30} active={isSelected} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                    <span className="text-sm font-semibold text-dj-text leading-snug">{tGraha(graha.key)}</span>
-                    {item.isRetro && (
-                      <span className="rounded-full bg-dj-bad/15 px-1.5 text-xs font-semibold text-dj-bad">
-                        ℞ {L('ବକ୍ରୀ', 'वक्री', 'Retro')}
-                      </span>
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  aria-expanded={isSelected}
+                  data-testid={`graha-row-${graha.key}`}
+                  onClick={() => setSelectedKey(graha.key)}
+                  onMouseEnter={() => setHoveredKey(graha.key)}
+                  onMouseLeave={() => setHoveredKey(null)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 min-h-[3.25rem] text-left cursor-pointer"
+                >
+                  <GrahaOrbPreview graha={graha} size={30} active={isActive} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className="text-sm font-semibold text-dj-text leading-snug">{tGraha(graha.key)}</span>
+                      {item.isRetro && (
+                        <span className="rounded-full bg-dj-bad/15 px-1.5 text-xs font-semibold text-dj-bad">℞ {L('ବକ୍ରୀ', 'वक्री', 'Retro')}</span>
+                      )}
+                      {st.dignity && (
+                        <span className={`rounded-full px-1.5 text-xs font-semibold ${st.dignity === 'neecha' ? 'bg-dj-bad/15 text-dj-bad' : 'bg-dj-good/15 text-dj-good'}`}>
+                          {dignityLabel(st.dignity)}
+                        </span>
+                      )}
+                      {st.asta && (
+                        <span className="rounded-full bg-dj-info/15 px-1.5 text-xs font-semibold text-dj-info">{L('ଅସ୍ତ', 'अस्त', 'Combust')}</span>
+                      )}
+                    </div>
+                    <div className="text-xs text-dj-muted leading-snug">
+                      {tRashi(item.rashiKey)} · {tNakshatra(item.nakKey)} ({L('ପାଦ', 'पाद', 'P')}-{formatNumber(item.nakPada)})
+                    </div>
+                    {next && !isSelected && (
+                      <div className="text-xs text-dj-muted leading-snug truncate">
+                        → {tRashi(RASHIS[next.toRashi])} · {fmtIn(next.at)}
+                      </div>
                     )}
                   </div>
-                  <div className="text-xs text-dj-muted leading-snug">
-                    {tRashi(item.rashiKey)} · {tNakshatra(item.nakKey)} ({L('ପାଦ', 'पाद', 'P')}-{formatNumber(item.nakPada)})
+                  <div className="shrink-0 text-right">
+                    <div className="text-sm font-semibold text-dj-text tabular-nums">
+                      {formatNumber(item.degWhole)}°{formatNumber(String(item.arcMin).padStart(2, '0'))}′
+                    </div>
+                    <div className="mt-1 ml-auto h-1 w-12 rounded-full bg-dj-line overflow-hidden" aria-hidden="true">
+                      <div className="h-full rounded-full" style={{ width: `${item.transitPct.toFixed(1)}%`, background: graha.barGradient }} />
+                    </div>
                   </div>
-                </div>
-                <div className="shrink-0 text-right">
-                  <div className="text-sm font-semibold text-dj-text tabular-nums">
-                    {formatNumber(item.degWhole)}°{formatNumber(String(item.arcMin).padStart(2, '0'))}′
-                  </div>
-                  {/* Progress through the current 30° Rashi */}
-                  <div className="mt-1 ml-auto h-1 w-12 rounded-full bg-dj-line overflow-hidden" aria-hidden="true">
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: `${item.transitPct.toFixed(1)}%`, background: graha.barGradient }}
-                    />
-                  </div>
-                </div>
-              </button>
+                </button>
+
+                {isSelected && (
+                  <dl data-testid="graha-detail" className="px-3 pb-3 pt-0.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                    <div>
+                      <dt className="text-xs text-dj-muted">{L('ଗତି', 'गति', 'Motion')}</dt>
+                      <dd className="font-semibold">
+                        {fmtSpeed(selState.speed)} · {selState.retro ? L('ବକ୍ରୀ', 'वक्री', 'Vakri (retro)') : L('ମାର୍ଗୀ', 'मार्गी', 'Margi (direct)')}
+                      </dd>
+                    </div>
+                    {selState.sunGap !== null && (
+                      <div>
+                        <dt className="text-xs text-dj-muted">{L('ସୂର୍ଯ୍ୟଙ୍କ ଠାରୁ ଦୂରତା', 'सूर्य से दूरी', 'Distance from the Sun')}</dt>
+                        <dd className="font-semibold">
+                          {formatNumber(selState.sunGap.toFixed(1))}°
+                          {selState.asta ? ` · ${L('ଅସ୍ତ', 'अस्त', 'combust')}` : ''}
+                        </dd>
+                      </div>
+                    )}
+                    {selPrev && (
+                      <div>
+                        <dt className="text-xs text-dj-muted">
+                          {L(`${tRashi(item.rashiKey)} ରେ କେବେଠାରୁ`, `${tRashi(item.rashiKey)} में कब से`, `In ${tRashi(item.rashiKey)} since`)}
+                        </dt>
+                        <dd className="font-semibold">{fmtWhen(selPrev.at, selectedField)}</dd>
+                      </div>
+                    )}
+                    {selNext && (
+                      <div data-testid="graha-next-ingress">
+                        <dt className="text-xs text-dj-muted">
+                          {L('ପରବର୍ତ୍ତୀ:', 'अगला:', 'Next:')} {tRashi(RASHIS[selNext.toRashi])}
+                        </dt>
+                        <dd className="font-semibold">
+                          {fmtWhen(selNext.at, selectedField)} <span className="text-dj-muted font-normal">({fmtIn(selNext.at)})</span>
+                        </dd>
+                      </div>
+                    )}
+                    {selStation && (
+                      <div data-testid="graha-next-station">
+                        <dt className="text-xs text-dj-muted">
+                          {selStation.becomes === 'retro' ? L('ବକ୍ରୀ ହେବେ', 'वक्री होंगे', 'Turns Vakri') : L('ମାର୍ଗୀ ହେବେ', 'मार्गी होंगे', 'Turns Margi')}
+                        </dt>
+                        <dd className="font-semibold">
+                          {fmtDay(selStation.at)} <span className="text-dj-muted font-normal">({fmtIn(selStation.at)})</span>
+                        </dd>
+                      </div>
+                    )}
+                    {userRashi !== null && (
+                      <div>
+                        <dt className="text-xs text-dj-muted">
+                          {L(`ଆପଣଙ୍କ ରାଶି (${tRashi(RASHIS[userRashi])}) ରୁ`, `आपकी राशि (${tRashi(RASHIS[userRashi])}) से`, `From your Rashi (${tRashi(RASHIS[userRashi])})`)}
+                        </dt>
+                        <dd className="font-semibold">
+                          {houseLabel(userHouse(selectedField)!)} ·{' '}
+                          {GOCHARA_FAVOURABLE_FROM_MOON[selectedField].includes(userHouse(selectedField)!) ? (
+                            <span className="text-dj-good">{L('ଅନୁକୂଳ', 'अनुकूल', 'favourable')}</span>
+                          ) : (
+                            <span className="text-dj-bad">{L('ପ୍ରତିକୂଳ', 'प्रतिकूल', 'unfavourable')}</span>
+                          )}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
+              </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* Coming Rashi changes + today's gochar summary */}
+      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div data-testid="graha-upcoming-ingress" className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5">
+          <h3 className="text-sm font-semibold mb-2">{L('ଆଗାମୀ ରାଶି ପରିବର୍ତ୍ତନ', 'आने वाले राशि परिवर्तन', 'Coming Rashi changes')}</h3>
+          <ol className="space-y-1">
+            {ingresses.map((ing) => {
+              const g = GRAHAS.find((x) => x.field === ing.field)!;
+              return (
+                <li key={ing.field}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedKey(g.key)}
+                    className="w-full flex items-center gap-2.5 min-h-[2.75rem] rounded-xl px-2 text-left hover:bg-dj-surface cursor-pointer"
+                  >
+                    <GrahaOrbPreview graha={g} size={24} />
+                    <span className="flex-1 min-w-0 text-sm leading-snug">
+                      <span className="font-semibold">{tGraha(g.key)}</span> → {tRashi(RASHIS[ing.toRashi])}
+                      <span className="block text-xs text-dj-muted">{fmtWhen(ing.at, ing.field)}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-dj-muted">{fmtIn(ing.at)}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        <div data-testid="graha-gochar-summary" className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5 space-y-3">
+          <h3 className="text-sm font-semibold">{L('ଗୋଚର ସାରାଂଶ', 'गोचर सार', 'Gochar summary')}</h3>
+
+          <div className="text-sm space-y-1">
+            <div>
+              <span className="text-dj-muted">{L('ଯୁତି:', 'युति:', 'Yuti:')}</span>{' '}
+              {yutis.length === 0
+                ? L('କୌଣସି ଦୁଇ ଗ୍ରହ ଗୋଟିଏ ରାଶିରେ ନାହାନ୍ତି', 'कोई दो ग्रह एक राशि में नहीं', 'no two grahas share a Rashi')
+                : yutis.map((y, i) => (
+                    <span key={y.rashi}>
+                      {i > 0 && '; '}
+                      <strong>{tRashi(RASHIS[y.rashi])}</strong> — {y.fields.map((f) => grahaName(f)).join(' + ')}
+                    </span>
+                  ))}
+            </div>
+            <div>
+              <span className="text-dj-muted">{L('ବକ୍ରୀ:', 'वक्री:', 'Vakri:')}</span>{' '}
+              {[...states.filter((s) => s.retro && s.field !== 'rahu' && s.field !== 'ketu').map((s) => grahaName(s.field)), L('ରାହୁ-କେତୁ (ସଦା)', 'राहु-केतु (सदा)', 'Rahu-Ketu (always)')].join(', ')}
+            </div>
+            <div>
+              <span className="text-dj-muted">{L('ଅସ୍ତ:', 'अस्त:', 'Asta:')}</span>{' '}
+              {states.some((s) => s.asta) ? states.filter((s) => s.asta).map((s) => grahaName(s.field)).join(', ') : L('କେହି ନାହାନ୍ତି', 'कोई नहीं', 'none')}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-dj-line bg-dj-surface p-3 space-y-2">
+            <label className="block">
+              <span className="block text-xs text-dj-muted mb-1">{L('ଆପଣଙ୍କ ଚନ୍ଦ୍ର ରାଶି', 'आपकी चंद्र राशि', 'Your Moon sign (Rashi)')}</span>
+              <select
+                data-testid="graha-user-rashi"
+                value={userRashi === null ? '' : String(userRashi)}
+                onChange={(e) => {
+                  if (e.target.value === '') return;
+                  const idx = Number(e.target.value);
+                  saveUserRashiIndex(idx);
+                  setUserRashi(idx);
+                }}
+                className="w-full min-h-[2.75rem] rounded-xl border border-dj-line bg-dj-bg px-3 text-sm text-dj-text cursor-pointer"
+              >
+                {userRashi === null && <option value="">{L('ରାଶି ବାଛନ୍ତୁ', 'राशि चुनें', 'Choose your Rashi')}</option>}
+                {RASHIS.map((r, i) => (
+                  <option key={r} value={i}>
+                    {tRashi(r)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {userRashi !== null ? (
+              <div className="text-sm space-y-1" data-testid="graha-user-gochar">
+                <div className={shaniPhaseNow ? 'font-semibold text-dj-bad' : 'font-semibold text-dj-good'}>{shaniPhaseLabel(shaniPhaseNow)}</div>
+                <div className="text-dj-muted">
+                  {L(
+                    `୯ ଗ୍ରହରୁ ${formatNumber(favourableCount)} ଜଣ ଆପଣଙ୍କ ରାଶି ପାଇଁ ଅନୁକୂଳ ଗୋଚରରେ (ଫଳଦୀପିକା)`,
+                    `${formatNumber(9)} में से ${formatNumber(favourableCount)} ग्रह आपकी राशि के लिए अनुकूल गोचर में (फलदीपिका)`,
+                    `${favourableCount} of 9 grahas are in a favourable transit for your Rashi (Phaladeepika)`
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-dj-muted">
+                {L(
+                  'ରାଶି ବାଛିଲେ ଶନି ସାଢ଼େସାତି / ଅଢ଼େଇ ଓ ପ୍ରତି ଗ୍ରହର ଗୋଚର ଫଳ ଦେଖିବେ।',
+                  'राशि चुनें तो शनि साढ़ेसाती / ढैया और हर ग्रह का गोचर फल दिखेगा।',
+                  'Pick your Rashi to see Shani Sade Sati / Dhaiya and each graha’s transit effect.'
+                )}
+              </p>
+            )}
+          </div>
+
+          <p className="text-[0.6875rem] text-dj-muted leading-relaxed">
+            {L(
+              'ଗୁରୁ ଓ ଶନିଙ୍କ ରାଶି ପରିବର୍ତ୍ତନ ତାରିଖ ପ୍ରାୟ (୨-୪ ଦିନ ଆଗପଛ ହୋଇପାରେ); ସୂର୍ଯ୍ୟ, ଚନ୍ଦ୍ର ଓ ଶୁକ୍ରଙ୍କ ସମୟ ମିନିଟ୍ ପର୍ଯ୍ୟନ୍ତ।',
+              `गुरु व शनि के राशि परिवर्तन की तारीख़ लगभग है (${formatNumber(2)}-${formatNumber(4)} दिन आगे-पीछे हो सकती है); सूर्य, चंद्र व शुक्र का समय मिनट तक।`,
+              'Guru and Shani Rashi-change dates are approximate (may differ by 2-4 days); Sun, Moon and Venus times are to the minute.'
+            )}
+          </p>
         </div>
       </div>
     </section>

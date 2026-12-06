@@ -5,7 +5,6 @@ import { useI18n } from '../../localization/i18n';
 import {
   getRepresentativeLocationForState,
   getSavedUserLocation,
-  requestMobileGPSLocation,
   saveUserLocation,
 } from '../../core/geo/mobileLocationService';
 import { ODISHA_CITIES, type OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
@@ -29,34 +28,16 @@ export const FirstLaunchSetup: React.FC<FirstLaunchSetupProps> = ({ open, onDone
   const [step, setStep] = useState<1 | 2>(1);
   const [location, setLocation] = useState<OdishaCityLocation | null>(() => getSavedUserLocation());
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [gpsBusy, setGpsBusy] = useState(false);
-  const [gpsError, setGpsError] = useState('');
+  /** The GPS button opens the picker already finding the position (user confirms the place). */
+  const [pickerGps, setPickerGps] = useState(false);
 
   if (!open || typeof document === 'undefined') return null;
 
-  const chooseLocation = (loc: OdishaCityLocation) => {
-    setLocation(loc);
-    setGpsError('');
-  };
+  const chooseLocation = (loc: OdishaCityLocation) => setLocation(loc);
 
-  const detectGps = async () => {
-    setGpsBusy(true);
-    setGpsError('');
-    try {
-      const res = await requestMobileGPSLocation();
-      if (res.success) {
-        chooseLocation(res.location);
-        setPickerOpen(false);
-      } else {
-        setGpsError(pick({
-          or: 'GPS ମିଳିଲା ନାହିଁ। ତାଲିକାରୁ ସହର ବାଛନ୍ତୁ।',
-          hi: 'GPS नहीं मिला। सूची से शहर चुनें।',
-          en: "Couldn't get GPS. Pick your city from the list.",
-        }));
-      }
-    } finally {
-      setGpsBusy(false);
-    }
+  const openPicker = (withGps: boolean) => {
+    setPickerGps(withGps);
+    setPickerOpen(true);
   };
 
   const finish = (loc: OdishaCityLocation) => {
@@ -162,24 +143,21 @@ export const FirstLaunchSetup: React.FC<FirstLaunchSetupProps> = ({ open, onDone
             <div className="space-y-3">
               <button
                 type="button"
-                onClick={detectGps}
-                disabled={gpsBusy}
-                className="w-full min-h-[3.5rem] rounded-2xl border border-dj-line bg-dj-surface flex items-center justify-center gap-2 text-lg cursor-pointer disabled:opacity-60"
+                data-testid="first-launch-gps-btn"
+                onClick={() => openPicker(true)}
+                className="w-full min-h-[3.5rem] rounded-2xl border border-dj-line bg-dj-surface flex items-center justify-center gap-2 text-lg cursor-pointer"
               >
                 <LocateFixed className="w-6 h-6 text-dj-accent" />
-                {gpsBusy
-                  ? pick({ or: 'ଖୋଜୁଛି…', hi: 'खोज रहे हैं…', en: 'Finding…' })
-                  : pick({ or: 'GPS ରୁ ଖୋଜନ୍ତୁ', hi: 'GPS से पता करें', en: 'Use GPS' })}
+                {pick({ or: 'ମୋର ଏବେର ସ୍ଥାନ (GPS)', hi: 'मेरी अभी की जगह (GPS)', en: 'My current location (GPS)' })}
               </button>
               <button
                 type="button"
-                onClick={() => setPickerOpen(true)}
+                onClick={() => openPicker(false)}
                 className="w-full min-h-[3.5rem] rounded-2xl border border-dj-line bg-dj-surface flex items-center justify-center gap-2 text-lg cursor-pointer"
               >
                 <List className="w-6 h-6 text-dj-accent" />
                 {pick({ or: 'ରାଜ୍ୟ ଓ ସହର ବାଛନ୍ତୁ', hi: 'राज्य व शहर चुनें', en: 'Choose state and city' })}
               </button>
-              {gpsError && <p className="text-sm text-dj-danger text-center">{gpsError}</p>}
             </div>
 
             <div className="mt-auto pt-8 space-y-2">
@@ -210,8 +188,7 @@ export const FirstLaunchSetup: React.FC<FirstLaunchSetupProps> = ({ open, onDone
           chooseLocation(loc);
           setPickerOpen(false);
         }}
-        onDetectGPS={detectGps}
-        isLocatingGPS={gpsBusy}
+        startWithGps={pickerGps}
         mode="full"
       />
     </div>,

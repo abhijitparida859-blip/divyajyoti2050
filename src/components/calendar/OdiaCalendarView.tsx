@@ -1216,7 +1216,9 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
     setIsLocatingGPS(true);
     try {
       const result = await requestMobileGPSLocation();
-      applySelectedLocation(result.location, result.message[language], 4500);
+      // GPS off / refused: keep the current place and say why (never a silent switch).
+      if (result.success) applySelectedLocation(result.location, result.message[language], 4500);
+      else showCalendarToast(result.message[language], 5000);
     } catch {
       showCalendarToast(
         language === 'or'
@@ -7589,8 +7591,6 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
       language={language}
       currentLocation={selectedCity}
       onSelectLocation={(loc) => applySelectedLocation(loc)}
-      onDetectGPS={handleDetectGPS}
-      isLocatingGPS={isLocatingGPS}
       mode="pin"
     />
 

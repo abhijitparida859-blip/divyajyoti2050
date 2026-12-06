@@ -88,6 +88,7 @@ import { VIDEO_STYLES, defaultVideoStyleFor, type VideoStyleId } from '../../cor
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { scanUpcomingFestivals, type UpcomingFestivalCard } from '../home/UpcomingFestivals';
 import { StatusStudioUnlockSheet, type StatusUnlockReason } from './StatusStudioUnlockSheet';
+import { ScenicThumb } from './ScenicThumb';
 
 export type StudioFormat = 'poster_png' | 'royal_video_916';
 
@@ -1207,10 +1208,10 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                     }`}
                   >
                     <span
-                      className={`relative flex h-16 rounded-xl justify-center text-2xl ${fr.premium ? 'items-end pb-1' : 'items-center'}`}
+                      className="relative block h-16 rounded-xl overflow-hidden"
                       style={{ background: `linear-gradient(160deg, ${fr.palette.skyTop}, ${fr.palette.skyMid}, ${fr.palette.skyBot})` }}
                     >
-                      <span aria-hidden="true" className="leading-none">{fr.emoji}</span>
+                      <ScenicThumb frame={fr} />
                       {fr.premium && (
                         <span
                           data-testid="studio-premium-badge"
