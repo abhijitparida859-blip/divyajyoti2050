@@ -8,7 +8,7 @@
 //  with calculateSiderealLongitudes (Lahiri sidereal) and refined by bisection.
 // ============================================================================
 
-import { calculateSiderealLongitudes, normalizeDegrees } from './ephemeris';
+import { calculateLunarNodesSidereal, calculateSiderealLongitudes, normalizeDegrees } from './ephemeris';
 
 export type GrahaField = 'sun' | 'moon' | 'mars' | 'mercury' | 'jupiter' | 'venus' | 'saturn' | 'rahu' | 'ketu';
 
@@ -88,12 +88,16 @@ export interface SignChange {
  */
 export function findSignChange(field: GrahaField, from: Date, direction: 1 | -1 = 1): SignChange | null {
   const { step, horizon } = SIGN_SCAN[field];
+  return scanSignChange((t) => longitudeAt(field, t), step, horizon, from, direction);
+}
+
+function scanSignChange(lonAt: (t: number) => number, step: number, horizon: number, from: Date, direction: 1 | -1): SignChange | null {
   const t0 = from.getTime();
-  const r0 = rashiIndexOf(longitudeAt(field, t0));
+  const r0 = rashiIndexOf(lonAt(t0));
   let inside = t0; // last sample still in r0
   for (let d = step; d <= horizon + 1e-9; d += step) {
     const t = t0 + direction * d * DAY_MS;
-    if (rashiIndexOf(longitudeAt(field, t)) === r0) {
+    if (rashiIndexOf(lonAt(t)) === r0) {
       inside = t;
       continue;
     }
@@ -101,16 +105,31 @@ export function findSignChange(field: GrahaField, from: Date, direction: 1 | -1 
     let hi = t;
     while (Math.abs(hi - lo) > MINUTE_MS) {
       const mid = (lo + hi) / 2;
-      if (rashiIndexOf(longitudeAt(field, mid)) === r0) lo = mid;
+      if (rashiIndexOf(lonAt(mid)) === r0) lo = mid;
       else hi = mid;
     }
-    const other = rashiIndexOf(longitudeAt(field, hi));
+    const other = rashiIndexOf(lonAt(hi));
     // Forward: the moment it leaves r0. Backward: the moment it entered r0 (just after `hi`).
     return direction === 1
       ? { at: new Date(hi), fromRashi: r0, toRashi: other }
       : { at: new Date(lo), fromRashi: other, toRashi: r0 };
   }
   return null;
+}
+
+/** Sidereal longitude of Spashta (true) Rahu or Ketu. */
+export function trueNodeLongitudeAt(node: 'rahu' | 'ketu', at: Date | number): number {
+  const d = typeof at === 'number' ? new Date(at) : at;
+  const { trueRahu } = calculateLunarNodesSidereal(d);
+  return normalizeDegrees(node === 'rahu' ? trueRahu : trueRahu + 180);
+}
+
+/**
+ * Rashi change of Spashta (true) Rahu / Ketu. The true node wobbles around the mean one
+ * (up to ~1.7°, sometimes moving forward for a few days), so it is scanned every 6 hours.
+ */
+export function findTrueNodeSignChange(node: 'rahu' | 'ketu', from: Date, direction: 1 | -1 = 1): SignChange | null {
+  return scanSignChange((t) => trueNodeLongitudeAt(node, t), 0.25, 680, from, direction);
 }
 
 export type StationGraha = 'mars' | 'mercury' | 'jupiter' | 'venus' | 'saturn';

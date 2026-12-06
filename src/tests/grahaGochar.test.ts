@@ -4,14 +4,18 @@ import {
   dignityOf,
   findNextStation,
   findSignChange,
+  findTrueNodeSignChange,
   findYutis,
   grahaStatesAt,
   houseFromRashi,
   pathAhead,
   shaniPhase,
+  signedArc,
+  trueNodeLongitudeAt,
   upcomingIngresses,
   type GrahaField,
 } from '../core/astronomy/grahaGochar';
+import { calculateLunarNodesSidereal } from '../core/astronomy/ephemeris';
 
 const ist = (y: number, m: number, d: number, hh = 0, mm = 0) => new Date(Date.UTC(y, m - 1, d, hh, mm) - 5.5 * 3600000);
 const hoursApart = (a: Date, b: Date) => Math.abs(a.getTime() - b.getTime()) / 3600000;
@@ -22,7 +26,8 @@ describe('Graha gochar — searched from the ephemeris, checked against publishe
     ['Makara Sankranti 2026 (Drik 14 Jan 15:13)', 'sun', ist(2026, 1, 14, 15, 13), 9, 1],
     ['Mesha Sankranti 2025 (14 Apr 03:30)', 'sun', ist(2025, 4, 14, 3, 30), 0, 1],
     ['Shukra enters Mesha (31 May 2025 11:42)', 'venus', ist(2025, 5, 31, 11, 42), 0, 1],
-    ['Rahu enters Kumbha (18 May 2025)', 'rahu', ist(2025, 5, 18, 16, 30), 10, 6],
+    // Drik says 16:30; its ayanamsha is 24.4″ larger (see the Rahu block below) — 19:33 with the Rashtriya Panchang Lahiri.
+    ['Rahu enters Kumbha (18 May 2025)', 'rahu', ist(2025, 5, 18, 16, 30), 10, 3.5],
     ['Mangala enters Simha (7 Jun 2025)', 'mars', ist(2025, 6, 7, 2, 28), 4, 2],
     // Guru / Shani follow JPL DE441 (precession + residual series in ephemeris.ts): the published
     // moments are met within about an hour (JPL itself puts Guru's change at 22:37 IST).
@@ -55,6 +60,47 @@ describe('Graha gochar — searched from the ephemeris, checked against publishe
     expect(st).not.toBeNull();
     expect(st!.becomes).toBe(becomes);
     expect(hoursApart(st!.at, published)).toBeLessThan(3);
+  });
+
+  describe('Rahu — Madhyam (mean) and Spashta (true), against Drik Panchang 2022–2030 (New Delhi)', () => {
+    // Drik's Lahiri ayanamsha is 24.4″ larger than the Rashtriya Panchang / Swiss Ephemeris Lahiri used
+    // here (measured from its Sun, Guru, Shani and Rahu positions; JHora shows 24°13′19″ on 1 Jan 2026,
+    // the same as this app). So at each Drik moment our node must stand exactly that far from the Rashi edge.
+    const DRIK_EXTRA_AYANAMSHA = 24.4 / 3600;
+    const edgeArc = (lon: number, toRashi: number) => signedArc(((toRashi + 1) % 12) * 30, lon - DRIK_EXTRA_AYANAMSHA);
+
+    it.each<[string, Date, number]>([
+      ['Mesha 12 Apr 2022 10:35', ist(2022, 4, 12, 10, 35), 0],
+      ['Meena 30 Oct 2023 13:33', ist(2023, 10, 30, 13, 33), 11],
+      ['Kumbha 18 May 2025 16:30', ist(2025, 5, 18, 16, 30), 10],
+      ['Makara 5 Dec 2026 19:28', ist(2026, 12, 5, 19, 28), 9],
+      ['Dhanu 23 Jun 2028 22:25', ist(2028, 6, 23, 22, 25), 8],
+      ['Vrishchika 11 Jan 2030 01:23', ist(2030, 1, 11, 1, 23), 7],
+    ])('Madhyam Rahu enters %s', (_label, at, toRashi) => {
+      expect(Math.abs(edgeArc(calculateLunarNodesSidereal(at).meanRahu, toRashi)) * 3600).toBeLessThan(1.5);
+      const found = findSignChange('rahu', new Date(at.getTime() - 20 * 86400000), 1)!;
+      expect(found.toRashi).toBe(toRashi);
+      expect(hoursApart(found.at, at)).toBeLessThan(3.2); // the 24.4″ is ~3.05 h of Rahu's motion
+    });
+
+    it.each<[string, Date, number]>([
+      ['Mesha 17 Mar 2022 05:06', ist(2022, 3, 17, 5, 6), 0],
+      ['Meena 29 Nov 2023 00:46', ist(2023, 11, 29, 0, 46), 11],
+      ['Kumbha 29 May 2025 23:03', ist(2025, 5, 29, 23, 3), 10],
+      ['Makara 25 Nov 2026 16:34', ist(2026, 11, 25, 16, 34), 9],
+      ['Dhanu 24 May 2028 12:34', ist(2028, 5, 24, 12, 34), 8],
+      ['Vrishchika 4 Feb 2030 11:43', ist(2030, 2, 4, 11, 43), 7],
+    ])('Spashta Rahu enters %s', (_label, at, toRashi) => {
+      expect(Math.abs(edgeArc(calculateLunarNodesSidereal(at).trueRahu, toRashi))).toBeLessThan(0.012);
+      const found = findTrueNodeSignChange('rahu', new Date(at.getTime() - 3 * 86400000), 1)!;
+      expect(found.toRashi).toBe(toRashi);
+      expect(hoursApart(found.at, at)).toBeLessThan(2.5);
+      // Spashta Ketu changes at the same moment, into the opposite Rashi
+      const ketu = findTrueNodeSignChange('ketu', new Date(at.getTime() - 3 * 86400000), 1)!;
+      expect(hoursApart(ketu.at, found.at)).toBeLessThan(0.05);
+      expect(ketu.toRashi).toBe((toRashi + 6) % 12);
+      expect(Math.abs(signedArc(trueNodeLongitudeAt('rahu', at) + 180, trueNodeLongitudeAt('ketu', at)))).toBeLessThan(1e-9);
+    });
   });
 
   it('Sun, Moon, Rahu and Ketu never station', () => {

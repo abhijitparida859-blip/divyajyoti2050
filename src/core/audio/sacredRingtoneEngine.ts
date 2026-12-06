@@ -1,45 +1,47 @@
+// ============================================================================
+//  BELL & RINGTONE (Settings → घंटी व रिंगटोन)
+//  Every built-in sound here is made by the app itself, on the phone:
+//   • bells — struck live by the Web Audio synthesiser (meditation_synthesizer.ts)
+//   • tunes — sargam tunes composed for the app (ringtoneTunes.ts and the six
+//     DivyaJyoti Originals in originalMusicScore.ts), rendered by originalMusicSynth.ts
+//  No recording made by anyone else is bundled here, so nothing on this screen
+//  needs a licence note. The user may also add their own audio file; it stays on
+//  this phone (IndexedDB) and is never uploaded.
+// ============================================================================
+
 import { audioSynth } from './meditation_synthesizer';
+import { ORIGINAL_TRACK_DEFS, buildOriginalScore, type OriginalTrackDef, type TriText } from './originalMusicScore';
+import { RINGTONE_TUNE_DEFS } from './ringtoneTunes';
 import {
-  ROYAL_MUSIC_TRACKS,
   startLiveMusicPreview,
+  startSynthTunePreview,
   stopLiveMusicPreview,
-  type RoyalMusicTrack,
+  subscribeOriginalMusicPreparing,
 } from '../social/royalMusicStudio';
+import { deleteCustomAudio, getCustomAudio, saveCustomAudio } from '../japa/custom_audio_storage';
 
-export type RingtoneCategoryId =
-  | 'all'
-  | 'temple_mantra'
-  | 'lofi_phone'
-  | 'piano_peace'
-  | 'festive';
+export type RingtoneCategoryId = 'all' | 'bell' | 'tune';
 
-export type RingtoneSourceType = 'synth_bell' | 'mantra_audio' | 'studio_mp3' | 'custom_upload';
+export type RingtoneSourceType = 'synth_bell' | 'app_tune';
 
-export type RingtoneClipLength = 0 | 15 | 30;
+/** How long a tap on "Listen" plays, in seconds. */
+export type RingtoneClipLength = 15 | 30 | 60;
+
+export const RINGTONE_CLIP_LENGTHS: readonly RingtoneClipLength[] = [15, 30, 60];
 
 export interface SacredRingtoneItem {
   id: string;
   category: Exclude<RingtoneCategoryId, 'all'>;
   sourceType: RingtoneSourceType;
-  audioPath?: string;
+  /** Bells: pitch of the struck bell. */
   synthFreqHz?: number;
+  /** Bells: a second bell struck just after the first. */
   synthTwinFreqHz?: number;
-  durationLabel: string;
-  copyrightBadge: {
-    or: string;
-    hi: string;
-    en: string;
-  };
-  name: {
-    or: string;
-    hi: string;
-    en: string;
-  };
-  moodTag: {
-    or: string;
-    hi: string;
-    en: string;
-  };
+  /** Tunes: the sargam score the app plays. */
+  tune?: OriginalTrackDef;
+  name: TriText;
+  /** What you hear (instrument, raga). */
+  moodTag: TriText;
 }
 
 export interface BellRingtoneSettings {
@@ -52,145 +54,75 @@ export interface BellRingtoneSettings {
 
 export const RINGTONE_STORAGE_KEY = 'divyajyoti_bell_ringtone_v1';
 export const RINGTONE_CHANGED_EVENT = 'divyajyoti-bell-ringtone-changed';
+export const CUSTOM_TONE_ID = 'custom_user_upload';
+/** Own files bigger than this are not stored (phones keep app storage small). */
+export const CUSTOM_RINGTONE_MAX_BYTES = 20 * 1024 * 1024;
+const CUSTOM_AUDIO_KEY = 'settings_bell_custom_audio';
 
-export const RINGTONE_CATEGORIES: readonly {
-  id: RingtoneCategoryId;
-  emoji: string;
-  label: { or: string; hi: string; en: string };
-}[] = [
-  { id: 'all', emoji: '🔔', label: { or: 'ସବୁ ରିଙ୍ଗଟୋନ୍ (୩୩)', hi: 'सभी रिंगटोन (३३)', en: 'All Tones (33)' } },
-  { id: 'temple_mantra', emoji: '🛕', label: { or: 'ମନ୍ଦିର ଓ ଭକ୍ତି', hi: 'मंदिर व भक्ति', en: 'Temple & Bhakti' } },
-  { id: 'lofi_phone', emoji: '🎧', label: { or: 'ଲୋ-ଫାଇ ଓ ମଡର୍ଣ୍ଣ', hi: 'लो-फ़ाई व मॉडर्न', en: 'Lo-Fi & Modern' } },
-  { id: 'piano_peace', emoji: '🎹', label: { or: 'ପିଆନୋ ଓ ଆଲାର୍ମ', hi: 'पियानो व अलार्म', en: 'Piano & Alarm' } },
-  { id: 'festive', emoji: '✨', label: { or: 'ଉତ୍ସବ ଓ ବ୍ୟାଣ୍ଡ', hi: 'उत्सव व बीट्स', en: 'Festive & Beats' } },
+/** Shown under every built-in sound: who made it. */
+export const RINGTONE_MADE_BY: TriText = {
+  or: 'ଦିବ୍ୟଜ୍ୟୋତି ମୌଳିକ',
+  hi: 'दिव्यज्योति ओरिजिनल',
+  en: 'DivyaJyoti Original',
+};
+
+export const RINGTONE_CATEGORIES: readonly { id: RingtoneCategoryId; label: TriText }[] = [
+  { id: 'all', label: { or: 'ସବୁ', hi: 'सभी', en: 'All' } },
+  { id: 'bell', label: { or: 'ଘଣ୍ଟି', hi: 'घंटी', en: 'Bells' } },
+  { id: 'tune', label: { or: 'ଧୁନ୍', hi: 'धुन', en: 'Tunes' } },
 ] as const;
 
 const SACRED_BELL_ITEMS: readonly SacredRingtoneItem[] = [
   {
     id: 'temple_bell_432',
-    category: 'temple_mantra',
+    category: 'bell',
     sourceType: 'synth_bell',
     synthFreqHz: 432,
-    durationLabel: '12s Chime',
-    copyrightBadge: {
-      or: 'ମୌଳିକ ୪୩୨Hz ଧ୍ୱନି • କପିରାଇଟ୍-ମୁକ୍ତ',
-      hi: 'मूल ४३२Hz ध्वनि • कॉपीराइट-मुक्त',
-      en: 'Original 432Hz Synth • Zero Claim',
-    },
-    name: {
-      or: 'ମନ୍ଦିର ପିତ୍ତଳ ଘଣ୍ଟି (୪୩୨ Hz)',
-      hi: 'मंदिर पीतल घंटी (४३२ Hz)',
-      en: 'Brass Temple Bell (432Hz Sacred)',
-    },
-    moodTag: {
-      or: 'ସକାଳ ଆଳତି ଓ ଫୋନ୍ ଆଲର୍ଟ',
-      hi: 'प्रातः आरती व फ़ोन कॉल रिंगटोन',
-      en: 'Crystal Call Chime • No Copyright',
-    },
+    name: { or: 'ମନ୍ଦିରର ପିତ୍ତଳ ଘଣ୍ଟି', hi: 'मंदिर की पीतल घंटी', en: 'Brass temple bell' },
+    moodTag: { or: 'ଗମ୍ଭୀର, ଲମ୍ବା ଗୁଞ୍ଜନ', hi: 'गहरी, लंबी गूँज', en: 'Deep, long ring' },
   },
   {
     id: 'temple_bell_528',
-    category: 'temple_mantra',
+    category: 'bell',
     sourceType: 'synth_bell',
     synthFreqHz: 528,
-    durationLabel: '12s Chime',
-    copyrightBadge: {
-      or: 'ମୌଳିକ ୫୨୮Hz ଧ୍ୱନି • କପିରାଇଟ୍-ମୁକ୍ତ',
-      hi: 'मूल ५२८Hz ध्वनि • कॉपीराइट-मुक्त',
-      en: 'Original 528Hz Synth • Zero Claim',
-    },
-    name: {
-      or: 'ଶାନ୍ତି ହିଲିଂ ବେଲ୍ (୫୨୮ Hz)',
-      hi: 'शांति हीलिंग बेल (५२८ Hz)',
-      en: 'Solfeggio Peace Bell (528Hz)',
-    },
-    moodTag: {
-      or: 'ମଧୁର ମେସେଜ୍ ଓ ଆଲାର୍ମ ଧ୍ୱନି',
-      hi: 'मधुर अलार्म व शांत रिंगटोन',
-      en: 'Golden Harmonic • Morning Alarm',
-    },
+    name: { or: 'ପୂଜାର ଛୋଟ ଘଣ୍ଟି', hi: 'पूजा की छोटी घंटी', en: 'Small puja bell' },
+    moodTag: { or: 'ଟିକିଏ ଉଚ୍ଚ, ମିଠା ସ୍ୱର', hi: 'ऊँची, मीठी टन', en: 'Higher, sweet ring' },
   },
   {
     id: 'aarti_twin_bell',
-    category: 'temple_mantra',
+    category: 'bell',
     sourceType: 'synth_bell',
     synthFreqHz: 432,
     synthTwinFreqHz: 639,
-    durationLabel: '12s Chime',
-    copyrightBadge: {
-      or: 'ମୌଳିକ ଯୁଗଳ ଘଣ୍ଟି • କପିରାଇଟ୍-ମୁକ୍ତ',
-      hi: 'मूल युगल घंटी • कॉपीराइट-मुक्त',
-      en: 'Original Twin Chime • Zero Claim',
-    },
-    name: {
-      or: 'ମଙ୍ଗଳ ଆଳତି ଯୁଗଳ ଘଣ୍ଟି',
-      hi: 'मंगल आरती युगल घंटी',
-      en: 'Mangal Aarti Twin Bell',
-    },
-    moodTag: {
-      or: 'ଦୁଇ ସ୍ତରୀୟ ମନ୍ଦିର ଝଙ୍କାର',
-      hi: 'दोहरी दिव्य मंदिर झंकार',
-      en: 'Dual 432Hz + 639Hz Call Ringtone',
-    },
-  },
-  {
-    id: 'om_sacred_wav',
-    category: 'temple_mantra',
-    sourceType: 'mantra_audio',
-    audioPath: './audio/mantras/om.wav',
-    durationLabel: 'Studio WAV',
-    copyrightBadge: {
-      or: 'CC0 ପବ୍ଲିକ୍ ଡୋମେନ୍ • କପିରାଇଟ୍-ମୁକ୍ତ',
-      hi: 'CC0 पब्लिक डोमेन • कॉपीराइट-मुक्त',
-      en: 'CC0 Public Domain • Zero Claim',
-    },
-    name: {
-      or: 'ପ୍ରଣବ ଓଁକାର ନାଦ (Om Chime)',
-      hi: 'प्रणव ओंकार नाद (Om Chime)',
-      en: 'Pranava Om Resonance',
-    },
-    moodTag: {
-      or: 'ଗଭୀର ବୈଦିକ ଧ୍ୱନି',
-      hi: 'गहन वैदिक नाद रिंगटोन',
-      en: 'Deep Sacred Vedic Vibration',
-    },
+    name: { or: 'ଆଳତିର ଯୁଗଳ ଘଣ୍ଟି', hi: 'आरती की दो घंटियाँ', en: 'Aarti twin bells' },
+    moodTag: { or: 'ଦୁଇଟି ଘଣ୍ଟି, ଗୋଟିଏ ପରେ ଗୋଟିଏ', hi: 'दो घंटियाँ, एक के बाद एक', en: 'Two bells, one after the other' },
   },
 ];
 
-const EXCLUDED_STUDIO_RINGTONE_IDS = new Set<string>(['wed_canon_piano']);
-
-function mapStudioTrackToRingtone(track: RoyalMusicTrack): SacredRingtoneItem {
-  const mappedCategory: Exclude<RingtoneCategoryId, 'all'> =
-    track.category === 'bhakti'
-      ? 'temple_mantra'
-      : track.category === 'romantic'
-      ? 'lofi_phone'
-      : track.category === 'peace'
-      ? 'piano_peace'
-      : 'festive';
-
-  return {
-    id: track.id,
-    category: mappedCategory,
-    sourceType: 'studio_mp3',
-    audioPath: track.audioPath,
-    durationLabel: 'HQ MP3',
-    copyrightBadge: {
-      or: 'CC0 1.0 • ୧୦୦% କପିରାଇଟ୍-ମୁକ୍ତ',
-      hi: 'CC0 1.0 • 100% कॉपीराइट-मुक्त',
-      en: 'CC0 1.0 • Zero Copyright Claim',
-    },
-    name: track.name,
-    moodTag: track.moodTag,
-  };
+function tuneItem(def: OriginalTrackDef): SacredRingtoneItem {
+  return { id: def.id, category: 'tune', sourceType: 'app_tune', tune: def, name: def.name, moodTag: def.moodTag };
 }
 
+/** 3 bells, the 6 short ringtone tunes, then the 6 longer DivyaJyoti Originals. */
 export const SACRED_RINGTONE_CATALOG: readonly SacredRingtoneItem[] = [
   ...SACRED_BELL_ITEMS,
-  ...ROYAL_MUSIC_TRACKS.filter((t) => !EXCLUDED_STUDIO_RINGTONE_IDS.has(t.id)).map(
-    mapStudioTrackToRingtone
-  ),
+  ...RINGTONE_TUNE_DEFS.map(tuneItem),
+  ...ORIGINAL_TRACK_DEFS.map(tuneItem),
 ];
+
+const loopCache = new Map<string, number>();
+
+/** Length of one round of a tune in whole seconds (bells: null). */
+export function ringtoneLoopSeconds(item: SacredRingtoneItem): number | null {
+  if (!item.tune) return null;
+  let s = loopCache.get(item.id);
+  if (s === undefined) {
+    s = Math.round(buildOriginalScore(item.tune).loopSec);
+    loopCache.set(item.id, s);
+  }
+  return s;
+}
 
 export const DEFAULT_BELL_SETTINGS: BellRingtoneSettings = {
   activeToneId: 'temple_bell_432',
@@ -199,7 +131,6 @@ export const DEFAULT_BELL_SETTINGS: BellRingtoneSettings = {
   playQuickChimeOnOpen: true,
 };
 
-const CUSTOM_TONE_ID = 'custom_user_upload';
 let memorySettings: BellRingtoneSettings = { ...DEFAULT_BELL_SETTINGS };
 
 function emitSettingsChanged(): void {
@@ -209,20 +140,19 @@ function emitSettingsChanged(): void {
 }
 
 function sanitizeBellSettings(raw: Partial<BellRingtoneSettings>): BellRingtoneSettings {
-  const clipDurationSec: RingtoneClipLength =
-    raw.clipDurationSec === 15 || raw.clipDurationSec === 30 || raw.clipDurationSec === 0
-      ? raw.clipDurationSec
-      : DEFAULT_BELL_SETTINGS.clipDurationSec;
+  const clipDurationSec: RingtoneClipLength = RINGTONE_CLIP_LENGTHS.includes(raw.clipDurationSec as RingtoneClipLength)
+    ? (raw.clipDurationSec as RingtoneClipLength)
+    : DEFAULT_BELL_SETTINGS.clipDurationSec;
   const startOffsetSec =
     typeof raw.startOffsetSec === 'number' && Number.isFinite(raw.startOffsetSec)
       ? Math.max(0, Math.min(60, Math.round(raw.startOffsetSec)))
       : DEFAULT_BELL_SETTINGS.startOffsetSec;
+  const customTrackName = typeof raw.customTrackName === 'string' && raw.customTrackName ? raw.customTrackName : undefined;
   const candidateId =
-    typeof raw.activeToneId === 'string' && raw.activeToneId.length > 0
-      ? raw.activeToneId
-      : DEFAULT_BELL_SETTINGS.activeToneId;
+    typeof raw.activeToneId === 'string' && raw.activeToneId.length > 0 ? raw.activeToneId : DEFAULT_BELL_SETTINGS.activeToneId;
+  // A tone that is no longer offered (e.g. a removed recording) falls back to the temple bell.
   const activeToneId =
-    candidateId === CUSTOM_TONE_ID || SACRED_RINGTONE_CATALOG.some((t) => t.id === candidateId)
+    (candidateId === CUSTOM_TONE_ID && customTrackName) || SACRED_RINGTONE_CATALOG.some((t) => t.id === candidateId)
       ? candidateId
       : DEFAULT_BELL_SETTINGS.activeToneId;
   return {
@@ -230,10 +160,8 @@ function sanitizeBellSettings(raw: Partial<BellRingtoneSettings>): BellRingtoneS
     clipDurationSec,
     startOffsetSec,
     playQuickChimeOnOpen:
-      typeof raw.playQuickChimeOnOpen === 'boolean'
-        ? raw.playQuickChimeOnOpen
-        : DEFAULT_BELL_SETTINGS.playQuickChimeOnOpen,
-    customTrackName: typeof raw.customTrackName === 'string' ? raw.customTrackName : undefined,
+      typeof raw.playQuickChimeOnOpen === 'boolean' ? raw.playQuickChimeOnOpen : DEFAULT_BELL_SETTINGS.playQuickChimeOnOpen,
+    customTrackName,
   };
 }
 
@@ -289,6 +217,43 @@ export function getRingtoneById(toneId?: string): SacredRingtoneItem {
   return SACRED_RINGTONE_CATALOG[0];
 }
 
+/** Tells the UI while a tune is being made on the phone (about a second, first time only). */
+export const subscribeTunePreparing = subscribeOriginalMusicPreparing;
+
+// ── The user's own audio file (kept on this phone only) ─────────────────────
+
+export interface CustomRingtoneAudio {
+  url: string;
+  fileName: string;
+  /** false when the phone would not store it: it then plays only until the app is closed. */
+  persisted: boolean;
+}
+
+export async function loadCustomRingtoneAudio(): Promise<CustomRingtoneAudio | null> {
+  const found = await getCustomAudio(CUSTOM_AUDIO_KEY);
+  return found ? { url: found.url, fileName: found.fileName, persisted: true } : null;
+}
+
+export async function saveCustomRingtoneAudio(file: Blob, fileName: string): Promise<CustomRingtoneAudio> {
+  try {
+    const saved = await saveCustomAudio(CUSTOM_AUDIO_KEY, file, 0, 1, fileName);
+    return { url: saved.url, fileName: saved.fileName, persisted: true };
+  } catch {
+    return { url: URL.createObjectURL(file), fileName, persisted: false };
+  }
+}
+
+export async function removeCustomRingtoneAudio(): Promise<void> {
+  await deleteCustomAudio(CUSTOM_AUDIO_KEY);
+  const s = getBellRingtoneSettings();
+  saveBellRingtoneSettings({
+    customTrackName: undefined,
+    activeToneId: s.activeToneId === CUSTOM_TONE_ID ? DEFAULT_BELL_SETTINGS.activeToneId : s.activeToneId,
+  });
+}
+
+// ── Playback ────────────────────────────────────────────────────────────────
+
 let synthLoopTimer: ReturnType<typeof setInterval> | null = null;
 let synthTwinTimer: ReturnType<typeof setTimeout> | null = null;
 let clipAutoStopTimer: ReturnType<typeof setTimeout> | null = null;
@@ -314,8 +279,7 @@ export function stopRingtonePreview(): void {
 }
 
 function triggerSingleSynthBell(item: SacredRingtoneItem): void {
-  const freq = item.synthFreqHz ?? 432;
-  audioSynth.playTempleChime(freq);
+  audioSynth.playTempleChime(item.synthFreqHz ?? 432);
   if (item.synthTwinFreqHz) {
     const twinFreq = item.synthTwinFreqHz;
     synthTwinTimer = setTimeout(() => {
@@ -325,20 +289,22 @@ function triggerSingleSynthBell(item: SacredRingtoneItem): void {
 }
 
 /**
- * Tactile temple chime played when the header Bell button is tapped
- * (honors the user's selected temple chime frequency and mute preference).
+ * One strike of the user's bell, played when they tap "Bell and ringtones" in
+ * Settings (if they keep that switched on). A tune or own file is too long for
+ * this, so then the temple bell rings.
  */
 export function playQuickHeaderBellChime(): void {
   const settings = getBellRingtoneSettings();
   if (!settings.playQuickChimeOnOpen) return;
-  const activeItem = getRingtoneById(settings.activeToneId);
-  if (activeItem.sourceType === 'synth_bell') {
-    triggerSingleSynthBell(activeItem);
-  } else {
-    audioSynth.playTempleChime(432);
+  try {
+    const activeItem = getRingtoneById(settings.activeToneId);
+    triggerSingleSynthBell(activeItem.sourceType === 'synth_bell' ? activeItem : SACRED_BELL_ITEMS[0]);
+  } catch {
+    /* no Web Audio here */
   }
 }
 
+/** Plays a sound for `clipDurationSec` seconds (default 30), then calls onEnded. Must start inside a tap. */
 export function startRingtonePreview(
   toneId: string,
   options?: {
@@ -349,51 +315,42 @@ export function startRingtonePreview(
   }
 ): boolean {
   stopRingtonePreview();
-  const startOffsetSec = options?.startOffsetSec ?? 0;
-  const clipDurationSec = options?.clipDurationSec ?? 0;
-
-  if (toneId === CUSTOM_TONE_ID && options?.customAudioUrl) {
-    const ok = startLiveMusicPreview('', options.customAudioUrl, startOffsetSec);
-    if (ok && clipDurationSec > 0) {
-      clipAutoStopTimer = setTimeout(() => {
-        stopRingtonePreview();
-        options?.onEnded?.();
-      }, clipDurationSec * 1000);
-    }
-    return ok;
-  }
-
-  const item = getRingtoneById(toneId);
-  if (item.sourceType === 'synth_bell') {
-    triggerSingleSynthBell(item);
-    synthLoopTimer = setInterval(() => {
-      triggerSingleSynthBell(item);
-    }, 2600);
-    const maxSec = clipDurationSec > 0 ? clipDurationSec : 12;
+  const clipSec = options?.clipDurationSec ?? DEFAULT_BELL_SETTINGS.clipDurationSec;
+  const armAutoStop = () => {
     clipAutoStopTimer = setTimeout(() => {
       stopRingtonePreview();
       options?.onEnded?.();
-    }, maxSec * 1000);
-    return true;
-  }
+    }, clipSec * 1000);
+  };
 
-  if (item.audioPath) {
-    const ok = startLiveMusicPreview(item.id, item.audioPath, startOffsetSec);
-    if (ok && clipDurationSec > 0) {
-      clipAutoStopTimer = setTimeout(() => {
-        stopRingtonePreview();
-        options?.onEnded?.();
-      }, clipDurationSec * 1000);
+  try {
+    if (toneId === CUSTOM_TONE_ID) {
+      if (!options?.customAudioUrl) return false;
+      const ok = startLiveMusicPreview('', options.customAudioUrl, options.startOffsetSec ?? 0);
+      if (ok) armAutoStop();
+      return ok;
     }
-    return ok;
-  }
 
+    const item = getRingtoneById(toneId);
+    if (item.sourceType === 'synth_bell') {
+      triggerSingleSynthBell(item);
+      synthLoopTimer = setInterval(() => triggerSingleSynthBell(item), 2600);
+      armAutoStop();
+      return true;
+    }
+    if (item.tune) {
+      const ok = startSynthTunePreview(item.tune, 0);
+      if (ok) armAutoStop();
+      return ok;
+    }
+  } catch {
+    stopRingtonePreview();
+  }
   return false;
 }
 
 /**
- * Encodes an AudioBuffer into a standard 16-bit PCM Stereo/Mono RIFF WAVE Blob
- * so trimmed clips and synthesized temple bells save as real phone ringtones (.wav).
+ * Encodes an AudioBuffer into a 16-bit PCM RIFF WAVE Blob.
  */
 export function encodeAudioBufferToWavBlob(buffer: AudioBuffer): Blob {
   const numChannels = Math.min(2, Math.max(1, buffer.numberOfChannels));
@@ -441,192 +398,4 @@ export function encodeAudioBufferToWavBlob(buffer: AudioBuffer): Blob {
   }
 
   return new Blob([outBuffer], { type: 'audio/wav' });
-}
-
-function getOfflineAudioContextCtor():
-  | (new (numberOfChannels: number, length: number, sampleRate: number) => OfflineAudioContext)
-  | undefined {
-  if (typeof window === 'undefined') return undefined;
-  return (
-    window.OfflineAudioContext ||
-    (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext })
-      .webkitOfflineAudioContext
-  );
-}
-
-function getAudioContextCtor(): (new () => AudioContext) | undefined {
-  if (typeof window === 'undefined') return undefined;
-  return (
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  );
-}
-
-function scheduleTempleChimeStrike(
-  ctx: OfflineAudioContext,
-  startTime: number,
-  baseFreq: number
-): void {
-  const harmonics = [
-    { mult: 1.0, peak: 0.42, decay: 2.2 },
-    { mult: 2.01, peak: 0.22, decay: 1.45 },
-    { mult: 2.98, peak: 0.14, decay: 0.95 },
-    { mult: 0.5, peak: 0.12, decay: 2.0 },
-  ];
-  for (const h of harmonics) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(baseFreq * h.mult, startTime);
-    gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.exponentialRampToValueAtTime(h.peak, startTime + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + h.decay);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(startTime);
-    osc.stop(startTime + h.decay + 0.05);
-  }
-}
-
-async function synthesizeTempleBellRingtoneWav(item: SacredRingtoneItem): Promise<Blob | null> {
-  const OfflineCtx = getOfflineAudioContextCtor();
-  if (!OfflineCtx) return null;
-  const sampleRate = 44100;
-  const durationSec = 12;
-  const offline = new OfflineCtx(2, sampleRate * durationSec, sampleRate);
-  const strikeTimes = [0.08, 3.05, 6.05, 9.05];
-  const baseFreq = item.synthFreqHz ?? 432;
-  for (const t of strikeTimes) {
-    scheduleTempleChimeStrike(offline, t, baseFreq);
-    if (item.synthTwinFreqHz) {
-      scheduleTempleChimeStrike(offline, t + 0.26, item.synthTwinFreqHz);
-    }
-  }
-  const rendered = await offline.startRendering();
-  return encodeAudioBufferToWavBlob(rendered);
-}
-
-export async function exportRingtoneBlob(
-  toneId: string,
-  options?: {
-    clipDurationSec?: RingtoneClipLength;
-    startOffsetSec?: number;
-    customAudioUrl?: string;
-    customFileName?: string;
-  }
-): Promise<{ blob: Blob; fileName: string; mimeType: string }> {
-  const clipSec = options?.clipDurationSec ?? 0;
-  const startOffset = Math.max(0, options?.startOffsetSec ?? 0);
-
-  if (toneId === CUSTOM_TONE_ID && options?.customAudioUrl) {
-    const cleanBase = (options.customFileName || 'DivyaJyoti_Custom_Ringtone')
-      .replace(/\.[^/.]+$/, '')
-      .replace(/[^a-zA-Z0-9_-]+/g, '_');
-    const resp = await fetch(options.customAudioUrl);
-    if (!resp.ok) throw new Error('Unable to read custom audio file');
-    const sourceBlob = await resp.blob();
-
-    if (clipSec > 0) {
-      const sliced = await sliceAudioBlobToWav(sourceBlob, clipSec, startOffset);
-      if (sliced) {
-        return {
-          blob: sliced,
-          fileName: `${cleanBase}_${clipSec}s_Ringtone.wav`,
-          mimeType: 'audio/wav',
-        };
-      }
-    }
-    return {
-      blob: sourceBlob,
-      fileName: `${cleanBase}_Ringtone.mp3`,
-      mimeType: sourceBlob.type || 'audio/mpeg',
-    };
-  }
-
-  const item = getRingtoneById(toneId);
-  if (item.sourceType === 'synth_bell') {
-    const wav = await synthesizeTempleBellRingtoneWav(item);
-    if (!wav) throw new Error('Offline audio synthesizer unavailable');
-    return {
-      blob: wav,
-      fileName: `DivyaJyoti_${item.id}_Ringtone.wav`,
-      mimeType: 'audio/wav',
-    };
-  }
-
-  if (!item.audioPath || typeof fetch === 'undefined') {
-    throw new Error('Ringtone audio path unavailable');
-  }
-  const resp = await fetch(item.audioPath);
-  if (!resp.ok) throw new Error('Unable to load bundled ringtone audio');
-  const sourceBlob = await resp.blob();
-  const isWavSource = item.audioPath.toLowerCase().endsWith('.wav');
-
-  if (clipSec > 0) {
-    const sliced = await sliceAudioBlobToWav(sourceBlob, clipSec, startOffset);
-    if (sliced) {
-      return {
-        blob: sliced,
-        fileName: `DivyaJyoti_${item.id}_${clipSec}s_Ringtone.wav`,
-        mimeType: 'audio/wav',
-      };
-    }
-  }
-
-  return {
-    blob: sourceBlob,
-    fileName: `DivyaJyoti_${item.id}_Ringtone.${isWavSource ? 'wav' : 'mp3'}`,
-    mimeType: isWavSource ? 'audio/wav' : 'audio/mpeg',
-  };
-}
-
-async function sliceAudioBlobToWav(
-  sourceBlob: Blob,
-  clipDurationSec: number,
-  startOffsetSec: number
-): Promise<Blob | null> {
-  const AudioCtx = getAudioContextCtor();
-  const OfflineCtx = getOfflineAudioContextCtor();
-  if (!AudioCtx || !OfflineCtx) return null;
-
-  let decodeCtx: AudioContext | null = null;
-  try {
-    const rawArr = await sourceBlob.arrayBuffer();
-    decodeCtx = new AudioCtx();
-    const decoded = await decodeCtx.decodeAudioData(rawArr.slice(0));
-    const sampleRate = decoded.sampleRate || 44100;
-    const channels = Math.min(2, Math.max(1, decoded.numberOfChannels));
-    const offline = new OfflineCtx(channels, Math.floor(sampleRate * clipDurationSec), sampleRate);
-
-    const src = offline.createBufferSource();
-    src.buffer = decoded;
-    src.loop = true;
-
-    const safeStart =
-      decoded.duration > 2 ? Math.min(startOffsetSec, Math.max(0, decoded.duration - 2)) : 0;
-
-    const gain = offline.createGain();
-    gain.gain.setValueAtTime(0.001, 0);
-    gain.gain.linearRampToValueAtTime(0.95, Math.min(0.25, clipDurationSec * 0.1));
-    gain.gain.setValueAtTime(0.95, Math.max(0.3, clipDurationSec - 0.65));
-    gain.gain.linearRampToValueAtTime(0.001, clipDurationSec);
-
-    src.connect(gain);
-    gain.connect(offline.destination);
-    src.start(0, safeStart);
-    src.stop(clipDurationSec);
-
-    const rendered = await offline.startRendering();
-    return encodeAudioBufferToWavBlob(rendered);
-  } catch {
-    return null;
-  } finally {
-    if (decodeCtx) {
-      try {
-        await decodeCtx.close();
-      } catch {
-        /* ignore */
-      }
-    }
-  }
 }

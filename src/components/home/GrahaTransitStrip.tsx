@@ -18,11 +18,14 @@ import {
   PATH_DAYS,
   findNextStation,
   findSignChange,
+  findTrueNodeSignChange,
   findYutis,
   grahaStatesAt,
   houseFromRashi,
   pathAhead,
+  rashiIndexOf,
   shaniPhase,
+  trueNodeLongitudeAt,
   upcomingIngresses,
   type Dignity,
   type GrahaField,
@@ -615,9 +618,11 @@ interface Props {
   selectedDate?: string;
   sunrise?: string;
   onNavigate?: (tab: NavTab) => void;
+  /** Graha shown first in the detail card (default Surya). */
+  initialGrahaKey?: string;
 }
 
-export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNavigate }) => {
+export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNavigate, initialGrahaKey }) => {
   const { language, formatNumber, formatTime, tRashi, tGraha, tNakshatra } = useI18n();
   const L = (or: string, hi: string, en: string) =>
     language === 'or' ? or : language === 'hi' ? hi : en;
@@ -626,7 +631,9 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
   useEffect(() => {
     setLiveNow(new Date());
   }, [selectedDate]);
-  const [selectedKey, setSelectedKey] = useState<string>('Surya');
+  const [selectedKey, setSelectedKey] = useState<string>(() =>
+    initialGrahaKey && GRAHAS.some((g) => g.key === initialGrahaKey) ? initialGrahaKey : 'Surya'
+  );
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'3d' | 'top'>('3d');
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
@@ -744,6 +751,16 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
   );
   const selPrev = useMemo(() => findSignChange(selectedField, evalDate, -1), [selectedField, evalDate]);
   const selStation = useMemo(() => findNextStation(selectedField, evalDate), [selectedField, evalDate]);
+  // Spashta (true) Rahu / Ketu next to the Madhyam (mean) one the app uses everywhere else
+  const selNode = selectedField === 'rahu' || selectedField === 'ketu' ? selectedField : null;
+  const trueNode = useMemo(() => {
+    if (!selNode) return null;
+    return {
+      lon: trueNodeLongitudeAt(selNode, evalDate),
+      prev: findTrueNodeSignChange(selNode, evalDate, -1),
+      next: findTrueNodeSignChange(selNode, evalDate, 1),
+    };
+  }, [selNode, evalDate]);
   const yutis = useMemo(() => findYutis(states), [states]);
   const shaniPhaseNow: ShaniPhase = userRashi === null ? null : shaniPhase(statesByField.saturn.rashi, userRashi);
   const favourableCount =
@@ -1963,6 +1980,45 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                         </dd>
                       </div>
                     )}
+                    {trueNode && selNode && (
+                      <div data-testid="graha-true-node" className="sm:col-span-2 rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5">
+                        <dt className="text-xs text-dj-muted">
+                          {selNode === 'rahu'
+                            ? L('ସ୍ପଷ୍ଟ (True) ରାହୁ', 'स्पष्ट (True) राहु', 'Spashta (true) Rahu')
+                            : L('ସ୍ପଷ୍ଟ (True) କେତୁ', 'स्पष्ट (True) केतु', 'Spashta (true) Ketu')}
+                        </dt>
+                        <dd className="font-semibold">
+                          {tRashi(RASHIS[rashiIndexOf(trueNode.lon)])} {formatNumber(Math.floor(trueNode.lon % 30))}°
+                          {formatNumber(String(Math.floor(((trueNode.lon % 30) % 1) * 60)).padStart(2, '0'))}′
+                        </dd>
+                        {(trueNode.prev || trueNode.next) && (
+                          <dd className="text-xs text-dj-muted leading-relaxed mt-0.5">
+                            {trueNode.prev &&
+                              L(
+                                `${fmtDay(trueNode.prev.at)} ଠାରୁ`,
+                                `${fmtDay(trueNode.prev.at)} से`,
+                                `since ${fmtDay(trueNode.prev.at)}`
+                              )}
+                            {trueNode.prev && trueNode.next && ' · '}
+                            {trueNode.next &&
+                              `${L('ପରବର୍ତ୍ତୀ:', 'अगला:', 'next:')} ${tRashi(RASHIS[trueNode.next.toRashi])} ${fmtDay(trueNode.next.at)}`}
+                          </dd>
+                        )}
+                        <dd className="mt-1.5 text-xs text-dj-muted leading-relaxed">
+                          {selNode === 'rahu'
+                            ? L(
+                                'ଉପରେ ଦିଆଯାଇଥିବା ରାହୁ ହେଉଛି ମଧ୍ୟମ ରାହୁ — ଅଧିକାଂଶ ପାଞ୍ଜି ଓ କୁଣ୍ଡଳୀ ଏହାକୁ ହିଁ ନିଅନ୍ତି। ସ୍ପଷ୍ଟ ରାହୁ ସେହି ମୁହୂର୍ତ୍ତରେ ଚନ୍ଦ୍ରଙ୍କ ପଥର ପ୍ରକୃତ କଟା ସ୍ଥାନ; ଏହା ମଧ୍ୟମ ରାହୁର ଆଗପଛ ଦୋହଲେ, ତେଣୁ ଏହାର ରାଶି ପରିବର୍ତ୍ତନ ତାରିଖ କିଛି ଦିନରୁ କିଛି ସପ୍ତାହ ଅଲଗା ହୁଏ। ଦୁହେଁ ଠିକ୍ — କେବଳ ଗଣନା ପଦ୍ଧତି ଭିନ୍ନ।',
+                                'ऊपर दिया राहु मध्यम राहु है — ज़्यादातर पंचांग और कुंडली यही लेते हैं। स्पष्ट राहु उस पल चंद्रमा के पथ का असली कटान-बिंदु है; यह मध्यम राहु के आगे-पीछे डोलता है, इसलिए इसकी राशि बदलने की तारीख़ कुछ दिन से कुछ हफ़्ते तक अलग होती है। दोनों सही हैं — बस गिनने का तरीका अलग है।',
+                                'The Rahu above is Madhyam (mean) Rahu, the one most Panchangs and Kundalis use. Spashta Rahu is where the Moon’s path really crosses at this moment; it swings around the mean one, so its Rashi-change date can differ by days or weeks. Both are correct — they are two ways of counting.'
+                              )
+                            : L(
+                                'ଉପରେ ଦିଆଯାଇଥିବା କେତୁ ହେଉଛି ମଧ୍ୟମ କେତୁ — ଅଧିକାଂଶ ପାଞ୍ଜି ଓ କୁଣ୍ଡଳୀ ଏହାକୁ ହିଁ ନିଅନ୍ତି। ସ୍ପଷ୍ଟ କେତୁ ସେହି ମୁହୂର୍ତ୍ତରେ ଚନ୍ଦ୍ରଙ୍କ ପଥର ପ୍ରକୃତ କଟା ସ୍ଥାନ; ଏହା ମଧ୍ୟମ କେତୁର ଆଗପଛ ଦୋହଲେ, ତେଣୁ ଏହାର ରାଶି ପରିବର୍ତ୍ତନ ତାରିଖ କିଛି ଦିନରୁ କିଛି ସପ୍ତାହ ଅଲଗା ହୁଏ। ଦୁହେଁ ଠିକ୍ — କେବଳ ଗଣନା ପଦ୍ଧତି ଭିନ୍ନ।',
+                                'ऊपर दिया केतु मध्यम केतु है — ज़्यादातर पंचांग और कुंडली यही लेते हैं। स्पष्ट केतु उस पल चंद्रमा के पथ का असली कटान-बिंदु है; यह मध्यम केतु के आगे-पीछे डोलता है, इसलिए इसकी राशि बदलने की तारीख़ कुछ दिन से कुछ हफ़्ते तक अलग होती है। दोनों सही हैं — बस गिनने का तरीका अलग है।',
+                                'The Ketu above is Madhyam (mean) Ketu, the one most Panchangs and Kundalis use. Spashta Ketu is where the Moon’s path really crosses at this moment; it swings around the mean one, so its Rashi-change date can differ by days or weeks. Both are correct — they are two ways of counting.'
+                              )}
+                        </dd>
+                      </div>
+                    )}
                   </dl>
                 )}
               </div>
@@ -2069,9 +2125,9 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
 
           <p className="text-[0.6875rem] text-dj-muted leading-relaxed">
             {L(
-              'ରାଶି ପରିବର୍ତ୍ତନ: ସୂର୍ଯ୍ୟ, ଚନ୍ଦ୍ର ଓ ଶୁକ୍ରଙ୍କ ସମୟ ମିନିଟ୍ ପର୍ଯ୍ୟନ୍ତ; ଅନ୍ୟ ଗ୍ରହଙ୍କ ତାରିଖ (ମଧ୍ୟରାତ୍ରି ପାଖରେ ପରିବର୍ତ୍ତନ ଏକ ଦିନ ଆଗପଛ ହୋଇପାରେ)। ଗୁରୁ ଓ ଶନିଙ୍କ ସ୍ଥିତି NASA/JPL ତଥ୍ୟ ସହ ମିଳାଯାଇଛି।',
-              'राशि परिवर्तन: सूर्य, चंद्र व शुक्र का समय मिनट तक; बाकी ग्रहों की तारीख़ (आधी रात के पास का बदलाव एक दिन आगे-पीछे हो सकता है)। गुरु व शनि की स्थिति NASA/JPL के आँकड़ों से जाँची गई है।',
-              'Rashi changes: Sun, Moon and Venus to the minute; other grahas by date (a change near midnight can be a day off). Guru and Shani positions are checked against NASA/JPL data.'
+              'ରାଶି ପରିବର୍ତ୍ତନ: ସୂର୍ଯ୍ୟ, ଚନ୍ଦ୍ର ଓ ଶୁକ୍ରଙ୍କ ସମୟ ମିନିଟ୍ ପର୍ଯ୍ୟନ୍ତ; ଅନ୍ୟ ଗ୍ରହଙ୍କ ତାରିଖ (ମଧ୍ୟରାତ୍ରି ପାଖରେ ପରିବର୍ତ୍ତନ ଏକ ଦିନ ଆଗପଛ ହୋଇପାରେ)। ଗୁରୁ ଓ ଶନିଙ୍କ ସ୍ଥିତି NASA/JPL ତଥ୍ୟ ସହ ମିଳାଯାଇଛି। ଅୟନାଂଶ: ରାଷ୍ଟ୍ରୀୟ ପଞ୍ଚାଙ୍ଗର ଲାହିଡ଼ୀ; କିଛି ପାଞ୍ଜି ଟିକେ ଅଲଗା ଅୟନାଂଶ ନିଅନ୍ତି, ତେଣୁ ସେଠାରେ ଧୀର ଗ୍ରହଙ୍କ ସମୟ କିଛି ଘଣ୍ଟା ଅଲଗା ଦେଖାଯାଇପାରେ। ରାହୁ-କେତୁ ମଧ୍ୟମ; ସ୍ପଷ୍ଟ ରାହୁ-କେତୁ ସେମାନଙ୍କ ବିବରଣୀରେ।',
+              'राशि परिवर्तन: सूर्य, चंद्र व शुक्र का समय मिनट तक; बाकी ग्रहों की तारीख़ (आधी रात के पास का बदलाव एक दिन आगे-पीछे हो सकता है)। गुरु व शनि की स्थिति NASA/JPL के आँकड़ों से जाँची गई है। अयनांश: राष्ट्रीय पंचांग वाला लाहिड़ी; कुछ पंचांग थोड़ा अलग अयनांश लेते हैं, इसलिए वहाँ धीमे ग्रहों का समय कुछ घंटे अलग दिख सकता है। राहु-केतु मध्यम हैं; स्पष्ट राहु-केतु उनके विवरण में।',
+              'Rashi changes: Sun, Moon and Venus to the minute; other grahas by date (a change near midnight can be a day off). Guru and Shani positions are checked against NASA/JPL data. Ayanamsha: Lahiri, as in India’s Rashtriya Panchang; some Panchangs use a slightly different ayanamsha, so slow grahas can show a few hours apart there. Rahu and Ketu are Madhyam (mean); Spashta (true) Rahu-Ketu are in their details.'
             )}
           </p>
         </div>

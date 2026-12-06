@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { calculateSiderealLongitudes } from '../core/astronomy/ephemeris';
+import { calculateLunarNodesSidereal, calculateSiderealLongitudes } from '../core/astronomy/ephemeris';
+import { getLahiriAyanamsha } from '../core/astronomy/ayanamsha';
+import { JPL_TRUE_NODE_TROPICAL, parseTrueNodeSeries } from './fixtures/jplTrueNode';
 import { findSignChange, type GrahaField } from '../core/astronomy/grahaGochar';
 import { getCalibratedEphemerisJulianDay, getJulianCenturies } from '../core/astronomy/julian';
 import { JPL_JUPITER_LON, JPL_SATURN_LON, JPL_START_UTC_MS, JPL_STEP_DAYS, parseJplSeries } from './fixtures/jplHorizonsGuruShani';
@@ -41,6 +43,30 @@ describe('Ephemeris against NASA/JPL Horizons, 1900–2150 (apparent geocentric 
     expect(e.n).toBeGreaterThan(250);
     expect(e.rms).toBeLessThan(rmsLimit);
     expect(e.max).toBeLessThan(maxLimit);
+  });
+});
+
+describe('Spashta (true) Rahu against the osculating node from NASA/JPL DE441, 1900–2150', () => {
+  it('stays within 0.03° (0.006° rms) of JPL over 399 dates', () => {
+    const ref = parseTrueNodeSeries(JPL_TRUE_NODE_TROPICAL);
+    expect(ref.length).toBeGreaterThan(390);
+    // JPL's JD is TDB; this date is close enough (ΔT is ~1 min — the node moves 0.00004° in that time)
+    const toDate = (jd: number) => new Date((jd - 2440587.5) * 86400000);
+    const d = ref.map(({ jd, lon }) => {
+      const date = toDate(jd);
+      const tropical = calculateLunarNodesSidereal(date).trueRahu + getLahiriAyanamsha(getCalibratedEphemerisJulianDay(date));
+      return wrap(tropical - lon);
+    });
+    const rms = Math.sqrt(d.reduce((s, x) => s + x * x, 0) / d.length);
+    expect(rms).toBeLessThan(0.006);
+    expect(Math.max(...d.map(Math.abs))).toBeLessThan(0.03);
+    // and it really is a different point from Madhyam Rahu (up to ~1.7° apart)
+    const gaps = ref.map(({ jd }) => {
+      const n = calculateLunarNodesSidereal(toDate(jd));
+      return Math.abs(wrap(n.trueRahu - n.meanRahu));
+    });
+    expect(Math.max(...gaps)).toBeGreaterThan(1.2);
+    expect(Math.max(...gaps)).toBeLessThan(2.1);
   });
 });
 

@@ -759,18 +759,23 @@ const urlCache = new Map<string, Promise<string | null>>();
 /** Blob URL of an original tune, rendered once per session. Null if it cannot be made here. */
 export function getOriginalTrackUrl(trackId: string): Promise<string | null> {
   const def = getOriginalTrackDef(trackId);
-  if (!def || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof Blob === 'undefined') {
+  return def ? getRenderedTuneUrl(def) : Promise.resolve(null);
+}
+
+/** Blob URL of any tune written in the sargam format (e.g. the ringtone tunes), rendered once per session. */
+export function getRenderedTuneUrl(def: OriginalTrackDef): Promise<string | null> {
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof Blob === 'undefined') {
     return Promise.resolve(null);
   }
-  let p = urlCache.get(trackId);
+  let p = urlCache.get(def.id);
   if (!p) {
     p = renderOriginalTrack(def)
       .then((r) => URL.createObjectURL(new Blob([encodeWav(r.channels, r.sampleRate)], { type: 'audio/wav' })))
       .catch(() => {
-        urlCache.delete(trackId);
+        urlCache.delete(def.id);
         return null;
       });
-    urlCache.set(trackId, p);
+    urlCache.set(def.id, p);
   }
   return p;
 }

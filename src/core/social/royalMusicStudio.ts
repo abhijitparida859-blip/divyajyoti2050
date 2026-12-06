@@ -10,8 +10,8 @@
 //    played by the in-app synthesiser (core/audio/originalMusic*.ts) — the
 //    app's own music, so no outside rights holder exists to claim it.
 // ============================================================================
-import { ORIGINAL_TRACK_DEFS } from '../audio/originalMusicScore';
-import { getOriginalTrackUrl, getSilentWavDataUrl } from '../audio/originalMusicSynth';
+import { ORIGINAL_TRACK_DEFS, type OriginalTrackDef } from '../audio/originalMusicScore';
+import { getOriginalTrackUrl, getRenderedTuneUrl, getSilentWavDataUrl } from '../audio/originalMusicSynth';
 
 export type MusicCategoryId = 'all' | 'original' | 'romantic' | 'wedding' | 'birthday' | 'bhakti' | 'peace';
 
@@ -383,7 +383,19 @@ export function startLiveMusicPreview(
  * Android WebView (which needs a gesture for sound) still plays it when ready.
  */
 function startOriginalPreview(trackId: string, startOffsetSec: number): boolean {
-  const key = `original:${trackId}`;
+  return startRenderedPreview(`original:${trackId}`, () => getOriginalTrackUrl(trackId), startOffsetSec);
+}
+
+/** Plays any app-made sargam tune (e.g. a ringtone tune) the same way as the originals. */
+export function startSynthTunePreview(def: OriginalTrackDef, startOffsetSec = 0): boolean {
+  try {
+    return startRenderedPreview(`tune:${def.id}`, () => getRenderedTuneUrl(def), startOffsetSec);
+  } catch {
+    return false;
+  }
+}
+
+function startRenderedPreview(key: string, getUrl: () => Promise<string | null>, startOffsetSec: number): boolean {
   if (activeLiveSrc === key && activeAudioEl && (!activeAudioEl.paused || activeAudioEl.dataset.djPending === '1')) {
     return true;
   }
@@ -398,7 +410,7 @@ function startOriginalPreview(trackId: string, startOffsetSec: number): boolean 
   activeAudioEl = audio;
   activeLiveSrc = key;
   setOriginalPreparing(true);
-  void getOriginalTrackUrl(trackId).then((url) => {
+  void getUrl().then((url) => {
     if (token !== previewToken || activeAudioEl !== audio) return;
     setOriginalPreparing(false);
     if (!url) {

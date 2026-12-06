@@ -29,7 +29,7 @@ function storage(): Storage {
 
 const RASHI_KEY = 'divyajyoti_user_rashi_idx_v1';
 
-function render(lang: 'or' | 'hi' | 'en', rashi: number | null = null): string {
+function render(lang: 'or' | 'hi' | 'en', rashi: number | null = null, graha?: string): string {
   const s = storage();
   s.setItem('divyajyoti_lang', lang);
   if (rashi === null) s.removeItem(RASHI_KEY);
@@ -37,7 +37,7 @@ function render(lang: 'or' | 'hi' | 'en', rashi: number | null = null): string {
   try {
     return renderToStaticMarkup(
       <I18nProvider>
-        <GrahaTransitStrip selectedDate="2027-01-15" sunrise="06:58 AM" />
+        <GrahaTransitStrip selectedDate="2027-01-15" sunrise="06:58 AM" initialGrahaKey={graha} />
       </I18nProvider>
     );
   } finally {
@@ -120,5 +120,29 @@ describe('Navagraha 3D observatory — real gochar data around the 3D view', () 
     expect(text(html)).not.toMatch(/about \d/);
     expect(text(render('hi'))).not.toMatch(/लगभग [\d०-९]/);
     expect(text(render('or'))).not.toMatch(/ପ୍ରାୟ [\d୦-୯]/);
+  });
+
+  it('Rahu and Ketu say they are Madhyam and also show Spashta (true) position and dates; other grahas do not', () => {
+    expect(render('en')).not.toContain('data-testid="graha-true-node"');
+    const cases = [
+      ['en', 'Rahu', 'Spashta (true) Rahu', 'Madhyam (mean) Rahu', 'next:'],
+      ['hi', 'Rahu', 'स्पष्ट (True) राहु', 'मध्यम राहु', 'अगला:'],
+      ['or', 'Rahu', 'ସ୍ପଷ୍ଟ (True) ରାହୁ', 'ମଧ୍ୟମ ରାହୁ', 'ପରବର୍ତ୍ତୀ:'],
+      ['en', 'Ketu', 'Spashta (true) Ketu', 'Madhyam (mean) Ketu', 'next:'],
+      ['hi', 'Ketu', 'स्पष्ट (True) केतु', 'मध्यम केतु', 'अगला:'],
+      ['or', 'Ketu', 'ସ୍ପଷ୍ଟ (True) କେତୁ', 'ମଧ୍ୟମ କେତୁ', 'ପରବର୍ତ୍ତୀ:'],
+    ] as const;
+    for (const [lang, graha, title, mean, next] of cases) {
+      const html = render(lang, null, graha);
+      const block = html.slice(html.indexOf('data-testid="graha-true-node"'));
+      expect(html, `${lang} ${graha}`).toContain('data-testid="graha-true-node"');
+      const t = text(block);
+      expect(t).toContain(title);
+      expect(t).toContain(mean);
+      expect(t).toContain(next);
+      // a real degree and minute, never NaN / undefined
+      expect(t).toMatch(/[\d୦-୯०-९]+°[\d୦-୯०-९]{2}′/);
+      expect(t).not.toMatch(/NaN|undefined/);
+    }
   });
 });

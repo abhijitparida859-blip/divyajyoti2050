@@ -27,6 +27,7 @@ import { THEMES, TEXT_SIZES, THREE_D_QUALITIES, useAppearance } from '../../core
 import { requestAppTour } from '../../core/ui/appTour';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
 import { SacredBellRingtoneModal } from '../common/SacredBellRingtoneModal';
+import { playQuickHeaderBellChime } from '../../core/audio/sacredRingtoneEngine';
 import { BottomSheet } from '../ui/BottomSheet';
 
 type Tri = { or: string; hi: string; en: string };
@@ -283,7 +284,9 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           <RowButton
             icon={<Bell className="w-6 h-6" />}
             label={pick({ or: 'ଘଣ୍ଟି ଓ ରିଙ୍ଗଟୋନ୍', hi: 'घंटी व रिंगटोन', en: 'Bell and ringtones' })}
+            testId="settings-bell-btn"
             onClick={() => {
+              playQuickHeaderBellChime();
               onClose();
               setBellOpen(true);
             }}
