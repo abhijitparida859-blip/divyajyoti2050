@@ -1440,6 +1440,20 @@ button, a, select, [role="button"] { -webkit-tap-highlight-color: transparent; t
   padding-top: 4px;
 }
 
+/* html2canvas finds the text baseline with a 1 x 1 picture; as a block (Tailwind's default) it makes
+   every line of text sit too low in the page picture. Set while the calendar and Panchang book pages are made. */
+html.dj-page-capture body > div > img[width='1'][height='1'] { display: inline !important; }
+
+/* Print calendar: ready-made page pictures, one per sheet; nothing else of the app is printed */
+.dj-print-sheets { display: none; }
+@media print {
+  body:has(.dj-print-sheets) > *:not(.dj-print-sheets) { display: none !important; }
+  .dj-print-sheets { display: block !important; }
+  .dj-print-sheets img { display: block; width: 210mm; height: 296.5mm; break-after: page; break-inside: avoid; }
+  .dj-print-sheets.dj-print-wide img { width: 297mm; height: 209.5mm; }
+  .dj-print-sheets img:last-child { break-after: auto; }
+}
+
 @media print {
   @page {
     size: auto;

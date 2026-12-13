@@ -453,6 +453,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
         const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5', compress: true });
         const pw = doc.internal.pageSize.getWidth();
         const ph = doc.internal.pageSize.getHeight();
+        document.documentElement.classList.add('dj-page-capture'); // text sits right in the PDF, see index.css
         for (let i = 0; i < nodes.length; i++) {
           const canvas = await html2canvas(nodes[i], {
             scale: 2,
@@ -504,6 +505,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
           text: L('PDF ତିଆରି ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'PDF नहीं बन सकी। फिर से कोशिश करें।', "Couldn't make the PDF. Try again."),
         });
       } finally {
+        document.documentElement.classList.remove('dj-page-capture');
         setRenderPrint(false);
         setPdfProgress(null);
       }

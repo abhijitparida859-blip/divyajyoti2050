@@ -219,37 +219,12 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     expect(appHtml).not.toContain('data-testid="drawer-phone-preview-btn"');
   });
 
-  it('uses dedicated bidirectional Print Studio scroll stage, collapsible toolbar, zoom presets, and 100% dynamic prices', () => {
-    const wallCalSrc = fs.readFileSync(
-      path.resolve(__dirname, '../components/calendar/OdiaPrintableWallCalendar.tsx'),
-      'utf8'
-    );
-    const indexCssSrc = fs.readFileSync(
-      path.resolve(__dirname, '../index.css'),
-      'utf8'
-    );
-
-    // 2-zone dedicated scroll stage + collapsible controls toggle + 55%..100% zoom presets
-    expect(wallCalSrc).toContain('odia-print-scroll-stage flex-1 min-h-0');
-    expect(wallCalSrc).toContain('data-testid="toggle-print-controls"');
-    expect(wallCalSrc).toContain('[100, 85, 70, 55].map');
-    expect(wallCalSrc).toContain('odia-print-viewport-wrapper shrink-0 mx-auto bg-white');
-    expect(wallCalSrc).not.toMatch(/odia-print-viewport-wrapper[^"]*overflow-hidden/);
-
-    // Dynamic pricing (strip code comments so only UI code/strings are checked)
-    const codeOnly = wallCalSrc
-      .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
-      .replace(/^\s*\/\/.*$/gm, '');
-    expect(codeOnly).toContain('personalPriceLabel');
-    expect(codeOnly).toContain('businessPriceLabel');
-    expect(codeOnly).not.toContain('₹20');
-    expect(codeOnly).not.toContain('₹99');
-    expect(codeOnly).not.toContain('₹୨୦');
-    expect(codeOnly).not.toContain('₹୯୯');
-
-    // @media print resets scroll container and zoom: 1 !important
-    expect(indexCssSrc).toContain('.odia-print-scroll-stage {');
-    expect(indexCssSrc).toContain('zoom: 1 !important;');
+  it('print studio reads its prices from the plans', () => {
+    const studio = ['CalendarPrintStudio', 'PrintStudioParts']
+      .map((f) => fs.readFileSync(path.resolve(__dirname, `../components/print/${f}.tsx`), 'utf8'))
+      .join('\n');
+    expect(studio).toContain('formatPlanPrice(plan');
+    expect(studio).not.toMatch(/₹\s*[\d०-९୦-୯]/);
   });
 
   it('supports All-India 28 States + 8 UTs, the Odia + 8 Pan-India Panchangs (Purnimanta vs Amanta), and RBI Bank Holidays / Jayantis', () => {
@@ -453,11 +428,6 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     ]);
     const uniqueBorders = new Set(themeKeys.map((k) => CALENDAR_PRINT_THEMES[k].borderMain));
     expect(uniqueBorders.size).toBe(5);
-    const wallCalSrc = fs.readFileSync(
-      path.resolve(__dirname, '../components/calendar/OdiaPrintableWallCalendar.tsx'),
-      'utf8'
-    );
-    expect(wallCalSrc).toContain('data-testid="print-5-color-picker"');
   });
 
   it('enforces strict State isolation (zero Odisha mixing), authentic regional festivals, auto Panjika pairing, and UI + Print Disclaimers', () => {

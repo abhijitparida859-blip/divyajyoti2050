@@ -3,6 +3,7 @@
 export type PanjikaTarget =
   | 'day'
   | 'disha'
+  | 'dosha'
   | 'muhurat'
   | 'choghadiya'
   | 'hora'

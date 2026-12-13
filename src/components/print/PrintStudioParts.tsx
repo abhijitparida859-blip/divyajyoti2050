@@ -1,0 +1,269 @@
+// Controls of the "Print calendar" screen: design sketches, switches and the name card.
+import React from 'react';
+import { ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { MAX_PRINT_SHOPS, type PrintShop } from '../../core/print/printShops';
+import { Segments, cardClass, rowButtonClass } from '../calendar/calendarUi';
+import type { PrintOwner } from './CalendarPrintPages';
+import type { PrintDesignId, PrintLang } from './calendarPrint';
+import { readPicture } from './printPictures';
+
+export const Switch: React.FC<{ label: string; note?: string; on: boolean; onChange: (v: boolean) => void; testId: string }> = ({ label, note, on, onChange, testId }) => (
+  <button type="button" role="switch" aria-checked={on} data-testid={testId} onClick={() => onChange(!on)} className="flex min-h-[3.25rem] w-full items-center gap-3 py-1.5 text-left cursor-pointer">
+    <span className="min-w-0 flex-1">
+      <span className="block text-sm font-semibold">{label}</span>
+      {note && <span className="block text-xs text-dj-muted">{note}</span>}
+    </span>
+    <span className={`relative h-7 w-12 shrink-0 rounded-full border border-dj-line ${on ? 'bg-dj-accent' : 'bg-dj-surface-2'}`} aria-hidden="true">
+      <span className={`absolute left-0.5 top-0.5 h-[1.375rem] w-[1.375rem] rounded-full border border-dj-line bg-white shadow transition-transform ${on ? 'translate-x-5' : ''}`} />
+    </span>
+  </button>
+);
+
+const Field: React.FC<{ label: string; value: string; onChange: (v: string) => void; hint?: string; max: number; testId: string; type?: string }> = ({ label, value, onChange, hint, max, testId, type = 'text' }) => (
+  <label className="block text-sm font-semibold">
+    {label}
+    <input
+      type={type}
+      value={value}
+      maxLength={max}
+      placeholder={hint}
+      data-testid={testId}
+      onChange={(e) => onChange(e.target.value)}
+      className="mt-1 min-h-[2.875rem] w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-base font-normal text-dj-text placeholder:text-dj-muted"
+    />
+  </label>
+);
+
+const cells = (color: string, x: number, y: number, w: number, h: number, c: number, r: number) =>
+  Array.from({ length: c * r }, (_, i) => (
+    <rect
+      key={i}
+      x={x + (i % c) * (w / c) + 0.5}
+      y={y + Math.floor(i / c) * (h / r) + 0.5}
+      width={w / c - 1}
+      height={h / r - 1}
+      rx="0.8"
+      fill={color}
+      opacity={i % c === 0 && c === 7 ? 0.75 : 0.28}
+    />
+  ));
+
+/** Small drawing of a design, in the chosen colour. */
+export const DesignSketch: React.FC<{ id: PrintDesignId; color: string }> = ({ id, color }) => {
+  if (id === 'table') {
+    return (
+      <svg viewBox="0 0 59 42" className="my-2 h-[3rem] w-[4.25rem]" aria-hidden="true">
+        <rect x="0.5" y="0.5" width="58" height="41" rx="2.5" fill="#fff" stroke={color} />
+        <path d="M4 4.5h51M4 7.5h51M4 10.5h30" stroke={color} strokeWidth="1" opacity=".6" />
+        {cells(color, 3, 13, 39, 22, 7, 5)}
+        <path d="M44.5 15h11M44.5 18.5h11M44.5 22h8M44.5 25.500h11M44.5 29h9M44.5 32.500h11" stroke={color} strokeWidth=".9" opacity=".6" />
+        <rect x="3" y="36" width="53" height="3.500" rx="1" fill={color} />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 42 59" className="h-[4.25rem] w-[3rem]" aria-hidden="true">
+      <rect x="0.5" y="0.5" width="41" height="58" rx="2.5" fill="#fff" stroke={color} />
+      {id === 'picture' && (
+        <>
+          <rect x="3" y="3" width="36" height="17" rx="1.5" fill="#f6c667" />
+          <circle cx="30" cy="9" r="3.2" fill="#d9480f" />
+          <path d="M3 20l10-8 8 6 7-5 11 7z" fill={color} opacity=".6" />
+          {cells(color, 3, 22, 36, 26, 7, 5)}
+        </>
+      )}
+      {id === 'big' && (
+        <>
+          <rect x="3" y="3" width="36" height="6" rx="1.5" fill="#f6c667" />
+          {[0, 1, 2, 3, 4, 5, 6].map((r) => (
+            <rect key={r} x="3" y={11.5 + r * 5.4} width="6" height="4.400" rx=".8" fill={color} />
+          ))}
+          {cells(color, 10, 11, 29, 38, 5, 7)}
+        </>
+      )}
+      {id === 'daily' &&
+        [0, 1, 2, 3].map((i) => (
+          <g key={i} transform={`translate(${3 + (i % 2) * 18.5} ${3 + Math.floor(i / 2) * 27})`}>
+            <rect width="17.5" height="26" rx="1.5" fill="none" stroke={color} strokeWidth=".7" />
+            <rect width="17.5" height="4" rx="1.5" fill={color} />
+            <text x="8.75" y="16" textAnchor="middle" fontSize="10" fontWeight="800" fill={color}>{i + 1}</text>
+            <path d="M3 20h11.500M3 23h8" stroke={color} strokeWidth=".8" opacity=".5" />
+          </g>
+        ))}
+      {id !== 'daily' && <rect x="3" y="50" width="36" height="6" rx="1.2" fill={color} />}
+    </svg>
+  );
+};
+
+export interface OwnerCardProps {
+  language: PrintLang;
+  formatNumber: (n: number | string) => string;
+  title: React.ReactNode;
+  kind: PrintOwner['kind'];
+  onKind: (k: PrintOwner['kind']) => void;
+  family: string;
+  onFamily: (v: string) => void;
+  shops: PrintShop[];
+  shop: PrintShop | undefined;
+  onPick: (id: string) => void;
+  onAdd: () => void;
+  onChange: (patch: Partial<PrintShop>) => void;
+  onDelete: () => void;
+  editing: boolean;
+  onEditing: (v: boolean) => void;
+  onBadPicture: () => void;
+  price: string;
+}
+
+/** Whose name is printed: home, a shop (several can be kept), or an empty band. */
+export const OwnerCard: React.FC<OwnerCardProps> = (p) => {
+  const { language, shop } = p;
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const picture = async (file: File | undefined, field: 'logo' | 'photo') => {
+    if (!file) return;
+    try {
+      p.onChange({ [field]: await readPicture(file, 320, 0.85) });
+    } catch {
+      p.onBadPicture();
+    }
+  };
+  return (
+    <section data-testid="print-owner-card" className={cardClass}>
+      {p.title}
+      <Segments<PrintOwner['kind']>
+        label={L('କାହା ନାମରେ', 'किसके नाम से', 'In whose name')}
+        testId="print-owner"
+        value={p.kind}
+        onChange={p.onKind}
+        items={[
+          { id: 'home', label: L('ମୋ ଘର', 'मेरा घर', 'My home') },
+          { id: 'shop', label: L('ଦୋକାନ / ସଂସ୍ଥା', 'दुकान / संस्था', 'Shop / group') },
+          { id: 'blank', label: L('ଖାଲି ପଟି', 'खाली पट्टी', 'Blank band') },
+        ]}
+      />
+
+      {p.kind === 'home' && (
+        <div className="mt-3">
+          <Field
+            label={L('ପରିବାରର ନାମ (ଇଚ୍ଛା ହେଲେ)', 'परिवार का नाम (चाहें तो)', 'Family name (optional)')}
+            hint={L('ଯେପରି: ଦାଶ ପରିବାର', 'जैसे: शर्मा परिवार', 'e.g. The Sharma family')}
+            value={p.family}
+            max={50}
+            testId="print-family"
+            onChange={p.onFamily}
+          />
+        </div>
+      )}
+
+      {p.kind === 'blank' && (
+        <p className="mt-3 text-sm text-dj-muted">
+          {L(
+            'ନାମର ଜାଗା ଖାଲି ରହିବ। ସେଠାରେ ଯେକୌଣସି ଦୋକାନର ମୋହର କିମ୍ବା ଷ୍ଟିକର୍ ଲଗାଇପାରିବେ।',
+            'नाम की जगह खाली रहेगी। वहाँ किसी भी दुकान की मोहर या स्टिकर लगा सकते हैं।',
+            'The place for the name stays empty, for any shop’s stamp or sticker.'
+          )}
+        </p>
+      )}
+
+      {p.kind === 'shop' && (
+        <div className="mt-3 space-y-3">
+          <div className="flex flex-wrap gap-1.5" data-testid="print-shops">
+            {p.shops.map((s, i) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={s.id === shop?.id}
+                onClick={() => p.onPick(s.id)}
+                className={`min-h-[2.75rem] max-w-full truncate rounded-full border px-3.5 text-sm font-semibold cursor-pointer ${
+                  s.id === shop?.id ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface-2'
+                }`}
+              >
+                {s.name.trim() || `${L('ନାମ', 'नाम', 'Name')} ${p.formatNumber(i + 1)}`}
+              </button>
+            ))}
+            {p.shops.length < MAX_PRINT_SHOPS && (
+              <button type="button" data-testid="print-shop-add" onClick={p.onAdd} className="inline-flex min-h-[2.75rem] items-center gap-1 rounded-full border border-dashed border-dj-accent px-3.5 text-sm font-semibold text-dj-accent cursor-pointer">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {L('ନୂଆ ନାମ', 'नया नाम', 'New name')}
+              </button>
+            )}
+          </div>
+          {shop && !p.editing && (
+            <button type="button" data-testid="print-shop-edit" onClick={() => p.onEditing(true)} className={`${rowButtonClass} w-full`}>
+              <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {L('ନାମ, ଫୋନ, ଲୋଗୋ ବଦଳାନ୍ତୁ', 'नाम, फ़ोन, लोगो बदलें', 'Change name, phone, logo')}
+            </button>
+          )}
+          {shop && p.editing && (
+            <div data-testid="print-shop-form" className="space-y-2.5">
+              <Field
+                label={L('ନାମ', 'नाम', 'Name')}
+                hint={L('ଦୋକାନ, ଏଜେଣ୍ଟ, ମନ୍ଦିର କମିଟି, ସ୍କୁଲ', 'दुकान, एजेंट, मंदिर समिति, स्कूल', 'Shop, agent, temple committee, school')}
+                value={shop.name}
+                max={60}
+                testId="print-shop-name"
+                onChange={(name) => p.onChange({ name })}
+              />
+              <Field label={L('କାମ', 'काम', 'What you do')} hint={L('ଯେପରି: ମିଠା ଓ ନମକୀନ', 'जैसे: मिठाई व नमकीन', 'e.g. Sweets and snacks')} value={shop.line} max={70} testId="print-shop-line" onChange={(line) => p.onChange({ line })} />
+              <Field label={L('ଫୋନ ନମ୍ବର', 'फ़ोन नंबर', 'Phone number')} value={shop.phone} max={40} type="tel" testId="print-shop-phone" onChange={(phone) => p.onChange({ phone })} />
+              <Field label={L('ଠିକଣା', 'पता', 'Address')} value={shop.address} max={80} testId="print-shop-address" onChange={(address) => p.onChange({ address })} />
+              <Field label={L('ଅଫର୍ କିମ୍ବା ଶୁଭେଚ୍ଛା', 'ऑफ़र या शुभकामना', 'Offer or greeting')} hint={L('ଯେପରି: ନୂଆ ବର୍ଷର ଶୁଭେଚ୍ଛା', 'जैसे: नए साल की शुभकामनाएँ', 'e.g. Happy new year')} value={shop.offer} max={80} testId="print-shop-offer" onChange={(offer) => p.onChange({ offer })} />
+              <Field
+                label={L('QR ପାଇଁ ଲିଙ୍କ (ଇଚ୍ଛା ହେଲେ)', 'QR के लिए लिंक (चाहें तो)', 'Link for the QR (optional)')}
+                hint={L('ଖାଲି ଥିଲେ QR ରୁ ଫୋନ ଲାଗିବ', 'खाली रहे तो QR से फ़ोन लगेगा', 'If empty, the QR calls your number')}
+                value={shop.link}
+                max={160}
+                type="url"
+                testId="print-shop-link"
+                onChange={(link) => p.onChange({ link })}
+              />
+              <div className="grid grid-cols-2 gap-2">
+                {(['logo', 'photo'] as const).map((f) => (
+                  <div key={f}>
+                    <label className={`${rowButtonClass} w-full`}>
+                      {shop[f] ? <img src={shop[f]} alt="" className="h-8 w-8 rounded object-contain" /> : <ImagePlus className="h-5 w-5" aria-hidden="true" />}
+                      {f === 'logo' ? L('ଲୋଗୋ', 'लोगो', 'Logo') : L('ଫଟୋ', 'फ़ोटो', 'Photo')}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        data-testid={`print-shop-${f}`}
+                        onChange={(e) => {
+                          void picture(e.target.files?.[0], f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    {shop[f] && (
+                      <button type="button" onClick={() => p.onChange({ [f]: '' })} className="min-h-[2.75rem] w-full text-sm font-semibold text-dj-bad cursor-pointer">
+                        {L('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove')}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <button type="button" data-testid="print-shop-done" onClick={() => p.onEditing(false)} className="inline-flex min-h-[2.75rem] flex-1 items-center justify-center rounded-2xl bg-dj-accent px-3 text-sm font-semibold text-dj-on-accent cursor-pointer">
+                  {L('ହୋଇଗଲା', 'हो गया', 'Done')}
+                </button>
+                <button type="button" data-testid="print-shop-delete" aria-label={L('ଏହି ନାମ ହଟାନ୍ତୁ', 'यह नाम हटाएँ', 'Delete this name')} onClick={p.onDelete} className={`${rowButtonClass} text-dj-bad`}>
+                  <Trash2 className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {p.kind !== 'home' && (
+        <p data-testid="print-sell-note" className="mt-3 rounded-2xl bg-dj-surface-2 px-3 py-2.5 text-sm">
+          {L(
+            `ଗୋଟିଏ PDF ରୁ ଯେତେ ଇଚ୍ଛା କପି ଛପାଇ ବାଣ୍ଟି କିମ୍ବା ବିକ୍ରି କରିପାରିବେ। ${p.price} ରେ ୫ଟି ଅଲଗା କ୍ୟାଲେଣ୍ଡର, ଯେପରି ୫ଟି ଦୋକାନ ପାଇଁ।`,
+            `एक PDF से जितनी चाहें कॉपी छपवाकर बाँट या बेच सकते हैं। ${p.price} में ५ अलग कैलेंडर, जैसे ५ दुकानों के लिए।`,
+            `Print as many copies of one PDF as you like, to give away or to sell. ${p.price} covers 5 different calendars, for example for 5 shops.`
+          )}
+        </p>
+      )}
+    </section>
+  );
+};

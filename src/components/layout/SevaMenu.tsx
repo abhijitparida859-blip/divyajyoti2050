@@ -15,7 +15,7 @@ export interface SevaItem {
   tab: NavTab;
   target?: PanjikaTarget;
   /** Opens over the current page instead of changing it. */
-  action?: 'compass';
+  action?: 'compass' | 'print';
 }
 export interface SevaGroup {
   id: string;
@@ -33,7 +33,8 @@ export const SEVA_GROUPS: readonly SevaGroup[] = [
       { icon: 'hora', tab: 'panjika', target: 'hora', label: { or: 'ହୋରା', hi: 'होरा', en: 'Hora' } },
       { icon: 'lagna', tab: 'panjika', target: 'lagna', label: { or: 'ଦୈନିକ ଲଗ୍ନ', hi: 'दैनिक लग्न', en: 'Daily Lagna' } },
       { icon: 'compass', tab: 'panjika', action: 'compass', label: { or: 'କମ୍ପାସ୍', hi: 'कंपास', en: 'Compass' } },
-      { icon: 'disha', tab: 'panjika', target: 'disha', label: { or: 'ଯାତ୍ରା ଦିଗ', hi: 'यात्रा दिशा', en: 'Travel direction' } },
+      { icon: 'disha', tab: 'panjika', target: 'disha', label: { or: 'ଦିଗଶୂଳ', hi: 'दिशाशूल', en: 'Dishashool' } },
+      { icon: 'dosha', tab: 'panjika', target: 'dosha', label: { or: 'ପଞ୍ଚକ ଓ ଭଦ୍ରା', hi: 'पंचक व भद्रा', en: 'Panchak & Bhadra' } },
       { icon: 'book', tab: 'panjika', target: 'book', label: { or: 'ପାଞ୍ଜି ବହି', hi: 'पंचांग पुस्तक', en: 'Panchang book' } },
     ],
   },
@@ -43,6 +44,7 @@ export const SEVA_GROUPS: readonly SevaGroup[] = [
     items: [
       { icon: 'festivals', tab: 'panjika', target: 'festivals', label: { or: 'ପର୍ବ ଓ ବ୍ରତ', hi: 'पर्व व व्रत', en: 'Festivals' } },
       { icon: 'calendar', tab: 'calendar', label: { or: 'କ୍ୟାଲେଣ୍ଡର', hi: 'कैलेंडर', en: 'Calendar' } },
+      { icon: 'print', tab: 'calendar', action: 'print', label: { or: 'କ୍ୟାଲେଣ୍ଡର ଛାପନ୍ତୁ', hi: 'कैलेंडर छापें', en: 'Print a calendar' } },
       { icon: 'todo', tab: 'todo', label: { or: 'ଶୁଭ ପ୍ଲାନର୍', hi: 'शुभ प्लानर', en: 'Shubh Planner' } },
       { icon: 'status', tab: 'panjika', target: 'status', label: SHUBH_SANDESH_NAME },
     ],
@@ -63,7 +65,7 @@ export const SEVA_GROUPS: readonly SevaGroup[] = [
     items: [
       { icon: 'mala', tab: 'mala', label: { or: 'ଜପ ମାଳା', hi: 'जप माला', en: 'Japa Mala' } },
       { icon: 'meditation', tab: 'meditation', label: { or: 'ଧ୍ୟାନ', hi: 'ध्यान', en: 'Meditation' } },
-      { icon: 'sky', tab: 'panjika', target: 'sky', label: { or: '3D ଚନ୍ଦ୍ର ଓ ଗ୍ରହ', hi: '3D चंद्र व ग्रह', en: '3D Moon & planets' } },
+      { icon: 'sky', tab: 'panjika', target: 'sky', label: { or: 'ଗ୍ରହ-ଚନ୍ଦ୍ର 3D', hi: 'ग्रह-चंद्र 3D', en: 'Planets & Moon 3D' } },
       { icon: 'cosmos', tab: 'cosmos', label: { or: 'ବ୍ରହ୍ମାଣ୍ଡ 3D', hi: 'ब्रह्मांड 3D', en: 'Cosmos 3D' } },
     ],
   },

@@ -18,7 +18,6 @@ import {
   inferStateFromLocation,
   isPanIndiaPanchangId,
   ODIA_PANJIKA_EDITIONS,
-  ODIA_SOLAR_MONTHS,
   ODISHA_CITIES,
   PANJIKA_MAX_YEAR,
   PANJIKA_MIN_YEAR,
@@ -37,6 +36,7 @@ import { isPageTurnSoundOn, playPageTurnSound, setPageTurnSoundOn } from '../../
 import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
 import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
 import { timeRange } from '../../core/ui/timeRange';
+import { openPrintStudio } from '../../core/ui/printStudio';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { LaunchSessionAdModal } from '../commerce/LaunchSessionAdModal';
 import { TwinkleStars } from '../common/TwinkleStars';
@@ -52,7 +52,6 @@ import { CelestialTithiOrbStage3D } from './CelestialPanchangaStage3D';
 import { cardClass, Chips, rowButtonClass, SearchBox, Segments, Stepper } from './calendarUi';
 import {
   addToCalendar,
-  buildMonth,
   clampMonthIndex,
   clockMinutes,
   daysInMonth,
@@ -83,7 +82,6 @@ const CalendarStotras = React.lazy(() => import('./CalendarPujaScreens').then((m
 const VedicTithiToolsSuite = React.lazy(() => import('./VedicTithiToolsSuite').then((m) => ({ default: m.VedicTithiToolsSuite })));
 const MoonOrb3D = React.lazy(() => import('../home/MoonOrb3D').then((m) => ({ default: m.MoonOrb3D })));
 const StatusStudio = React.lazy(() => import('../studio/StatusStudio').then((m) => ({ default: m.StatusStudio })));
-const OdiaPrintableWallCalendar = React.lazy(() => import('./OdiaPrintableWallCalendar').then((m) => ({ default: m.OdiaPrintableWallCalendar })));
 
 export interface OdiaCalendarViewProps {
   onNavigate?: (tab: NavTab) => void;
@@ -219,14 +217,12 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   });
   const [pujaPart, setPujaPart] = useState<PujaPart>(() => (param('sankalpaMode') === 'stotras' ? 'stotra' : 'sankalpa'));
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [printOpen, setPrintOpen] = useState(false);
   const [allMonthRows, setAllMonthRows] = useState(false);
   const [soundOn, setSoundOn] = useState(() => isPageTurnSoundOn());
   const bookRef = useRef<CalendarPageTurnerHandle | null>(null);
   const topRef = useRef<HTMLDivElement | null>(null);
   const closeScreen = useCallback(() => setScreen(null), []);
   useBackToClose(screen !== null, 'djCalendarScreen', closeScreen);
-  useBackToClose(printOpen, 'djCalendarPrint', () => setPrintOpen(false));
   useEffect(() => {
     if (isOdisha) return;
     setScreen((s) => (s === 'srimandir' ? null : s));
@@ -312,7 +308,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
     window.setTimeout(() => document.getElementById('calendar-day')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
   };
   const openTile = (id: TileId) => {
-    if (id === 'print') setPrintOpen(true);
+    if (id === 'print') openPrintStudio(index);
     else setScreen(id);
   };
   const turn = (by: 1 | -1) => {
@@ -749,12 +745,6 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
         </DetailScreen>
       )}
 
-      {printOpen && (
-        <Suspense fallback={null}>
-          <PrintCalendar place={place} index={index} data={data} city={city} edition={edition} language={language} onClose={() => setPrintOpen(false)} />
-        </Suspense>
-      )}
-
       {toast && (
         <div role="status" data-testid="calendar-toast" className="fixed inset-x-0 bottom-[calc(var(--dj-bottom-nav-h,4.5rem)+0.75rem)] z-[10060] flex justify-center px-4 pointer-events-none">
           <span className="rounded-full bg-dj-text px-4 py-2.5 text-center text-sm font-semibold text-dj-bg shadow-xl">{toast}</span>
@@ -762,37 +752,6 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
       )}
       {adOpen && <LaunchSessionAdModal open={adOpen} onClose={() => setAdOpen(false)} />}
     </div>
-  );
-};
-
-/** The printable wall calendar; it has its own window, so it only gets the month's data here. */
-const PrintCalendar: React.FC<{
-  place: CalendarPlace;
-  index: number;
-  data: ReturnType<typeof buildMonth> | undefined;
-  city: OdishaCityLocation;
-  edition: (typeof ALL_PANCHANG_EDITIONS)[number];
-  language: 'or' | 'hi' | 'en';
-  onClose: () => void;
-}> = ({ place, index, data, city, edition, language, onClose }) => {
-  const ready = useMemo(() => data || buildMonth(place, index), [data, place, index]);
-  const [orientation, setOrientation] = useState<'auto' | 'landscape' | 'portrait'>('auto');
-  const { year, month } = monthOf(index);
-  return (
-    <OdiaPrintableWallCalendar
-      currentYear={year}
-      currentMonth={month}
-      selectedCity={city}
-      selectedPanjika={edition}
-      monthDays={ready.days}
-      monthMuhurtas={ready.muhurtas}
-      primaryOdiaSolarMonth={ready.days[Math.floor(ready.days.length / 2)]?.odiaSolarMonth || ODIA_SOLAR_MONTHS[0]}
-      language={language}
-      orientation={orientation}
-      onOrientationChange={setOrientation}
-      isPreviewModal
-      onClose={onClose}
-    />
   );
 };
 

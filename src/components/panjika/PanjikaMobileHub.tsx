@@ -34,7 +34,7 @@ export const PANJIKA_MOBILE_SECTIONS: readonly PanjikaMobileSectionSpec[] = [
   {
     id: 'observatory',
     icon: 'sky',
-    shortLabel: { or: '3D ଆକାଶ', hi: '3D आकाश', en: '3D Sky' },
+    shortLabel: { or: 'ଗ୍ରହ-ଚନ୍ଦ୍ର', hi: 'ग्रह-चंद्र', en: 'Planets' },
     fullTitle: {
       or: '3D ଚନ୍ଦ୍ର ଓ ନବଗ୍ରହ',
       hi: '3D चंद्र व नवग्रह',

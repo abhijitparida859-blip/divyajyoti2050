@@ -354,7 +354,7 @@ describe('Vedic Calendar Deep Audit Fixes (CAL-01 through CAL-36)', () => {
 
     // CAL-01 & CAL-09: Wall calendar checks share outcome === 'cancelled' before deducting credit
     const printSrc = readSrc('src/components/calendar/OdiaPrintableWallCalendar.tsx');
-    expect(printSrc).toContain("if (shareRes === 'cancelled')");
+    expect(readSrc('src/components/print/CalendarPrintStudio.tsx')).toContain("if (res !== 'cancelled') done(");
     expect(printSrc).toContain('mPurnimaDays');
     expect(printSrc).toContain('mAmavasyaDays');
 

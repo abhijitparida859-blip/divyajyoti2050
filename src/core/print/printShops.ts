@@ -1,0 +1,59 @@
+// Shops / people whose name goes on printed calendars. One phone can keep several, so a printer or
+// an agent makes calendars for many customers. Stored on the phone only.
+import { entitlementService } from '../commerce/entitlementService';
+
+export interface PrintShop {
+  id: string;
+  name: string;
+  /** What they do: "Sweets & namkeen", "LIC agent"… */
+  line: string;
+  phone: string;
+  address: string;
+  /** One short offer or greeting line. */
+  offer: string;
+  /** Website / UPI / map link for the QR. Empty = QR calls the phone number. */
+  link: string;
+  logo: string;
+  photo: string;
+}
+
+export const MAX_PRINT_SHOPS = 20;
+const KEY = 'divyajyoti_print_shops_v1';
+
+export const emptyShop = (id: string): PrintShop => ({ id, name: '', line: '', phone: '', address: '', offer: '', link: '', logo: '', photo: '' });
+export const isShopEmpty = (s: PrintShop) => !(s.name || s.line || s.phone || s.address || s.offer || s.link || s.logo || s.photo);
+
+function clean(raw: unknown, i: number): PrintShop {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const s = (k: string) => (typeof r[k] === 'string' ? (r[k] as string) : '');
+  return { id: s('id') || `shop-${i}`, name: s('name'), line: s('line'), phone: s('phone'), address: s('address'), offer: s('offer'), link: s('link'), logo: s('logo'), photo: s('photo') };
+}
+
+/** Saved shops; a business name saved by an older version of the app becomes the first one. */
+export function loadPrintShops(): PrintShop[] {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
+    if (raw) {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list)) return list.slice(0, MAX_PRINT_SHOPS).map(clean);
+    }
+  } catch {
+    /* damaged entry: start fresh */
+  }
+  const old = entitlementService.getCalendarBusinessProfile();
+  if (!old.businessName.trim()) return [];
+  return [{
+    ...emptyShop('shop-1'), name: old.businessName, line: old.subtitle, phone: old.pinAndPhone, address: old.addressLine,
+    offer: old.footerHeadline, link: old.qrLink || '', logo: old.logoDataUrl || '', photo: old.photoDataUrl || '',
+  }];
+}
+
+/** False when the phone has no room left (pictures are the big part). */
+export function savePrintShops(list: PrintShop[]): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX_PRINT_SHOPS)));
+    return true;
+  } catch {
+    return false;
+  }
+}

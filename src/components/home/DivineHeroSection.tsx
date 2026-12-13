@@ -710,6 +710,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               {p.paddhatiSlot && <div className="max-w-full">{p.paddhatiSlot}</div>}
             </div>
             {limbsCard}
+            {sunMoonCard}
           </>
         ),
       },

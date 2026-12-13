@@ -9,9 +9,9 @@ import {
   resolveSmartQrTarget,
 } from '../core/qr/offlineQrGenerator';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../components/common/DivyaJyotiCoBrandStamp';
-import { I18nProvider } from '../localization/i18n';
-import { OdiaPrintableWallCalendar } from '../components/calendar/OdiaPrintableWallCalendar';
-import { ODIA_PANJIKA_EDITIONS, ODISHA_CITIES, calculateOdiaCalendarDay } from '../core/panjika/odia_calendar_engine';
+import { NameBand } from '../components/print/CalendarPrintPages';
+import { PRINT_INKS } from '../components/print/calendarPrint';
+import { loadPrintShops } from '../core/print/printShops';
 import { entitlementService } from '../core/commerce/entitlementService';
 
 describe('Offline ISO/IEC 18004 QR Engine & Pandit/Business Co-Branding Stamp', () => {
@@ -93,31 +93,13 @@ describe('Offline ISO/IEC 18004 QR Engine & Pandit/Business Co-Branding Stamp', 
       addressLine: 'MG Road, Pune',
     });
 
-    const city = { ...ODISHA_CITIES[0], id: 'pune', nameEn: 'Pune (Maharashtra)', nameHi: 'पुणे', nameOr: 'ପୁଣେ', lat: 18.5204, lon: 73.8567, stateEn: 'Maharashtra' };
-    const monthDays = Array.from({ length: 30 }, (_, i) =>
-      calculateOdiaCalendarDay(new Date(2026, 3, i + 1), city.lat, city.lon, 'drik_panchang', 'Maharashtra')
-    );
-
-    const html = renderToStaticMarkup(
-      <I18nProvider>
-        <OdiaPrintableWallCalendar
-          onClose={() => {}}
-          currentYear={2026}
-          currentMonth={3}
-          monthDays={monthDays}
-          monthMuhurtas={[]}
-          primaryOdiaSolarMonth={monthDays[14].odiaSolarMonth}
-          selectedCity={city}
-          selectedPanjika={ODIA_PANJIKA_EDITIONS[0]}
-          language="en"
-          defaultPrintTier="business"
-        />
-      </I18nProvider>
-    );
+    // The saved business card becomes the first shop of the print studio
+    const [shop] = loadPrintShops();
+    const html = renderToStaticMarkup(<NameBand owner={{ kind: 'shop', shop }} ink={PRINT_INKS[0]} lang="en" height={104} />);
 
     expect(html).toContain('SHREE GANESH JEWELLERS');
     expect(html).toContain('data-testid="offline-qr-badge"');
-    expect(html).toContain('data-testid="divyajyoti-cobrand-stamp"');
-    expect(html).toContain('Certified by DivyaJyoti Vedic Engine');
+    expect(html).toContain('9937012345');
+    expect(html).toContain('MG Road, Pune');
   });
 });

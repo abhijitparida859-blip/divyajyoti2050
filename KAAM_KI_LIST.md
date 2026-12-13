@@ -52,6 +52,8 @@ Effort = is kaam ke liye Opus 5.5 ki setting.
 | # | Kaam | Effort |
 |---|---|---|
 | ✅ | Calendar naya roop: mahina sabse upar, panne kitaab ki tarah palatte hain, tareekh ka chhota saar, 9 chitra wale button. Press / mandir ke naam hataye. Grahan ka samay NASA se, shaadi / griha pravesh ke din chhapi soochi se milaye (14-12-2026) | — |
+| ✅ | Panchang page ke naam aur jagah: 3 group me 12 button + 2 bade button, dohraav hataya, Panchak / Bhadra / Gand Mool ke asli samay jode. Calendar chhapne ka naya studio: 4 design, rajya ke hisab se suggestion, sthaniya lipi, apni photo, 20 dukaan tak ke naam (14-12-2026) | — |
+| 4b | Baaki PDF (Kundali, Milan, Hast Rekha, Japa / Dhyan certificate, Muhurat patra) me akshar neeche khisakne ki jaanch aur sudhaar (Panchang Pustak aur Calendar me theek ho chuka) | medium |
 | 5 | To-do naya roop: "aaj ke kaam" sabse upar, ek line me kaam jodna, baaki sab (timer, analytics) andar | high |
 | 6 | Asli phone alarm: app band ho tab bhi baje (Android ka naya code + anumati). Abhi app band hone par alarm nahi bajta | high |
 | 7 | Ringtone ki ek hi list, healing / Hz ke daave hatana | medium |

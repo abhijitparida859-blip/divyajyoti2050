@@ -243,6 +243,14 @@ const ICONS = {
       <path d="M28 14a9 9 0 1 0 0 18 11 11 0 0 1 0-18z" fill={O} />
     </>
   ),
+  dosha: (
+    <>
+      <circle cx="24" cy="24" r="20" fill={B} />
+      <path d="M30 9a15 15 0 1 0 0 30 18 18 0 0 1 0-30z" fill={Y} />
+      <circle cx="34" cy="33" r="10" fill={M} stroke={C} strokeWidth="2" />
+      <path d="M29 33h10" stroke={C} strokeWidth="3" strokeLinecap="round" />
+    </>
+  ),
   print: (
     <>
       <path d="M13 5h22v11H13z" fill={C} stroke={M} strokeWidth="2" />

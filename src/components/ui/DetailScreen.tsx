@@ -10,6 +10,10 @@ interface Props {
   subtitle?: string;
   onClose: () => void;
   testId: string;
+  /** Uses the whole width of a computer screen (default: one reading column). */
+  wide?: boolean;
+  /** Buttons that stay at the bottom. */
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -18,7 +22,7 @@ interface Props {
  * place. The bar already names the topic, so a card title marked data-card-title is hidden
  * inside (index.css). The owner of the open/closed state adds useBackToClose() for the Android back button.
  */
-export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClose, testId, children }) => {
+export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClose, testId, wide, footer, children }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
@@ -60,8 +64,13 @@ export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClo
         </div>
       </div>
       <div className="flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <div className="mx-auto w-full max-w-2xl space-y-3">{children}</div>
+        <div className={`mx-auto w-full space-y-3 ${wide ? 'max-w-6xl' : 'max-w-2xl'}`}>{children}</div>
       </div>
+      {footer && (
+        <div className="border-t border-dj-line bg-dj-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <div className={`mx-auto w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'}`}>{footer}</div>
+        </div>
+      )}
     </div>,
     document.body
   );

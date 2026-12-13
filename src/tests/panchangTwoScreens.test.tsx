@@ -109,10 +109,10 @@ describe('Panchang page on phones: first screen', () => {
 });
 
 describe('Panchang page on phones: picture tiles', () => {
-  it('keeps every topic of the old long page, once, in one script per language', () => {
+  it('has every topic once, in one script per language, and none that the top strip already has', () => {
     const ids = PANJIKA_MORE_TILES.map((t) => t.id);
     expect([...ids].sort()).toEqual(
-      ['limbs', 'shubh', 'sun', 'disha', 'gita', 'rules', 'temple', 'choghadiya', 'hora', 'lagna', 'rashi', 'festivals', 'sky', 'compass', 'book', 'status'].sort()
+      ['limbs', 'shubh', 'dosha', 'disha', 'gita', 'rules', 'temple', 'choghadiya', 'hora', 'lagna', 'compass', 'book', 'status', 'print'].sort()
     );
     expect(new Set(PANJIKA_MORE_TILES.map((t) => t.icon)).size).toBe(ids.length);
     for (const lang of LANGS) {

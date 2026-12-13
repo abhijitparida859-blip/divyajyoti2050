@@ -67,6 +67,8 @@ import { DetailScreen } from '../ui/DetailScreen';
 import { openCompass } from '../../core/ui/compass';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { PanjikaQuickRow } from './PanjikaQuickRow';
+import { DoshaWindowsCard } from './DoshaWindowsCard';
+import { openPrintStudio } from '../../core/ui/printStudio';
 import { SolarSystemSky } from '../home/SolarSystemSky';
 import { PANJIKA_TARGET_EVENT, takePanjikaTarget, takePanjikaTargetDate, } from '../../core/ui/panjikaTarget';
 import { PanjikaHoraCard, PanjikaLagnaCard } from './PanjikaHoraLagna';
@@ -805,12 +807,10 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         setPosterShlokaMode('primary');
         setPosterVerse(null);
         setPosterOpen(true);
-      } else if (target === 'disha' && window.matchMedia('(max-width: 1023px)').matches) {
+      } else if (target === 'disha' || target === 'dosha') {
         setMobileSection('today');
-        setDetail('disha');
-      } else if (target === 'disha') {
-        setMobileSection('today');
-        scrollToId('panjika-yatra-disha');
+        if (window.matchMedia('(max-width: 1023px)').matches) setDetail(target);
+        else scrollToId(target === 'disha' ? 'panjika-yatra-disha' : 'panjika-dosha');
       } else if (target === 'rashi' || target === 'festivals' || target === 'sky') {
         const id = target === 'sky' ? 'observatory' : target;
         setMobileSection(id);
@@ -1304,23 +1304,35 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               />
   );
 
+  const doshaCard = (
+    <DoshaWindowsCard
+      language={language}
+      dateIso={selectedDate}
+      nowMs={isViewingToday ? liveNow.getTime() : undefined}
+      formatNumber={formatNumber}
+      formatTime={formatTime}
+      nakshatraName={tNakshatra}
+    />
+  );
   const openMore = (id: PanjikaMoreId) => {
     if (id === 'compass') openCompass();
     else if (id === 'book') setBook({ open: true, autoPdf: false });
     else if (id === 'status') openSharePoster();
+    else if (id === 'print') openPrintStudio();
     else setDetail(id);
   };
   // Built only for the topic that is open (limbs, sun and temple are drawn by DivineHeroSection)
   const ownScreens: Partial<Record<PanjikaDetailId, () => { title: string; body: React.ReactNode }>> = {
-    shubh: () => ({ title: L('ଶୁଭ-ଅଶୁଭ ସମୟ', 'शुभ-अशुभ समय', 'Good & bad times'), body: <>{makeNowCard('screen')}{shubhCard}</> }),
-    disha: () => ({ title: L('ଯାତ୍ରା ଦିଗ', 'यात्रा की दिशा', 'Travel direction'), body: yatraCard }),
+    shubh: () => ({ title: L('ରାହୁ କାଳ ଓ ମୁହୂର୍ତ୍ତ', 'राहु काल व मुहूर्त', 'Rahu Kaal & Muhurat'), body: <>{makeNowCard('screen')}{shubhCard}</> }),
+    disha: () => ({ title: L('ଦିଗଶୂଳ', 'दिशाशूल', 'Dishashool'), body: yatraCard }),
+    dosha: () => ({ title: L('ପଞ୍ଚକ, ଭଦ୍ରା ଓ ଗଣ୍ଡମୂଳ', 'पंचक, भद्रा व गंडमूल', 'Panchak, Bhadra & Gand Mool'), body: doshaCard }),
     rules: () => ({ title: isViewingToday ? L('ଆଜିର ନିୟମ', 'आज के नियम', 'Rules of the day') : L('ଦିନର ନିୟମ', 'दिन के नियम', 'Rules of the day'), body: rulesCard }),
     choghadiya: () => ({ title: L('ଚୌଘଡ଼ିଆ', 'चौघड़िया', 'Choghadiya'), body: choghadiyaPanel }),
     hora: () => ({ title: L('ହୋରା', 'होरा', 'Hora'), body: horaPanel }),
     lagna: () => ({ title: L('ଦୈନିକ ଲଗ୍ନ', 'दैनिक लग्न', 'Daily Lagna'), body: lagnaPanel }),
     rashi: () => ({ title: L('ରାଶିଫଳ', 'राशिफल', 'Rashifal'), body: rashiPanel }),
     festivals: () => ({ title: L('ଆଗାମୀ ପର୍ବ ଓ ବ୍ରତ', 'आगामी पर्व व व्रत', 'Upcoming festivals'), body: festivalsPanel }),
-    sky: () => ({ title: L('3D ଆକାଶ', '3D आकाश', '3D sky'), body: skyPanel }),
+    sky: () => ({ title: L('ଗ୍ରହ ଓ ଚନ୍ଦ୍ର', 'ग्रह व चंद्र', 'Planets and Moon'), body: skyPanel }),
     gita: () => ({
       title: L('ଗୀତା ଶ୍ଳୋକ', 'गीता श्लोक', 'Gita verse'),
       body: (
@@ -1486,6 +1498,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                   {myRashiCard}
                   {nextFestivalsCard}
                   {yatraCard}
+                  <div id="panjika-dosha" style={sectionScrollMargin}>{doshaCard}</div>
                   {rulesCard}
                   {bookCard}
                 </>

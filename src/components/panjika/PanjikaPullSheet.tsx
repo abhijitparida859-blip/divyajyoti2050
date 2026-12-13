@@ -21,7 +21,7 @@ interface Props {
   children: React.ReactNode;
 }
 
-const PEEK_ICONS: SevaIconId[] = ['choghadiya', 'rashi', 'compass', 'gita'];
+const PEEK_ICONS: SevaIconId[] = ['choghadiya', 'dosha', 'book', 'print'];
 const DRAG_START = 6;
 
 /** Where a released drag ends. `pulled` = how far it was moved towards the other state (px). */
@@ -237,7 +237,7 @@ export const PanjikaPullSheet: React.FC<Props> = ({ language, open, onOpenChange
                 <span className="block text-xs leading-tight text-dj-muted">
                   {open
                     ? L('ଗୋଟିଏ ବାଛନ୍ତୁ', 'कोई एक चुनें', 'Pick one')
-                    : L('ଚୌଘଡ଼ିଆ, ରାଶିଫଳ, କମ୍ପାସ୍ ଓ ଆହୁରି', 'चौघड़िया, राशिफल, कंपास और भी', 'Choghadiya, Rashifal, compass and more')}
+                    : L('ଚୌଘଡ଼ିଆ, ପଞ୍ଚକ, ବହି, ଛପା ଓ ଆହୁରି', 'चौघड़िया, पंचक, पुस्तक, छपाई और भी', 'Choghadiya, Panchak, book, print and more')}
                 </span>
               </span>
               {!open && (

@@ -297,7 +297,8 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
     expect(standaloneHtml).toContain('odia-print-sheet');
     expect(standaloneHtml).toContain('ଶ୍ରୀ ଗଣେଶାୟ ନମଃ');
     expect(standaloneHtml).toContain('ଓଡ଼ିଆ ପାଞ୍ଜି ପଦ୍ଧତି');
-    expect(standaloneHtml).toContain('ପ୍ରାମାଣିକ ଓଡ଼ିଆ କାନ୍ଥ କ୍ୟାଲେଣ୍ଡର');
+    expect(standaloneHtml).toContain('ଓଡ଼ିଆ କାନ୍ଥ କ୍ୟାଲେଣ୍ଡର');
+    expect(standaloneHtml).not.toContain('ପ୍ରାମାଣିକ'); // no "authoritative" claim on our own sheet
     expect(standaloneHtml).toContain('ସୂର୍ଯ୍ୟୋଦୟ ଓ ଅସ୍ତ');
     expect(standaloneHtml).toContain('ସଂକ୍ରାନ୍ତି ବିବରଣୀ');
     expect(standaloneHtml).toContain('ମାସିକ ଏକାଦଶୀ ଓ ପାରଣା');

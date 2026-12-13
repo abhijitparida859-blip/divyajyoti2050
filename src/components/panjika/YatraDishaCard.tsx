@@ -78,7 +78,7 @@ export const YatraDishaCard: React.FC<Props> = ({ language, weekday, tithiNumber
     >
       <h3 data-card-title="" className="text-base font-semibold flex items-center gap-2">
         <SevaBadge id="disha" />
-        {L('ଯାତ୍ରା ଦିଗ', 'यात्रा की दिशा', 'Travel direction')}
+        {L('ଦିଗଶୂଳ ଓ ଯାତ୍ରା', 'दिशाशूल व यात्रा', 'Dishashool and travel')}
         <TwinkleStars seed={21} />
       </h3>
 
