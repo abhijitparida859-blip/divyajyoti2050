@@ -58,6 +58,16 @@ const ICONS = {
       <circle cx="24" cy="24" r="2.6" fill={Y} />
     </>
   ),
+  compass: (
+    <>
+      <circle cx="24" cy="24" r="20" fill={B} />
+      <circle cx="24" cy="24" r="15.500" fill={C} />
+      <path d="M24 11v3M24 34v3M11 24h3M34 24h3" stroke={M} strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M32 16l-5 11-6-6z" fill={O} />
+      <path d="M16 32l5-11 6 6z" fill={B} />
+      <circle cx="24" cy="24" r="2.200" fill={C} />
+    </>
+  ),
   book: (
     <>
       <path d="M5 11c8-3 14-2 19 2 5-4 11-5 19-2v27c-8-3-14-2-19 2-5-4-11-5-19-2z" fill={M} />

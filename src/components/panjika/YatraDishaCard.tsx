@@ -1,25 +1,26 @@
 // ============================================================================
 //  YATRA DISHA CARD — 8-direction wheel (good / medium / avoid) for the day
 //  Dishashool (weekday) + Yogini Vasa (Tithi); rules in core/panjika/yatraDisha.ts.
-//  Tap a direction to see why. "Live direction" turns the wheel with the phone's own
-//  compass; phones without a compass are told so and keep the fixed, north-up wheel.
+//  Tap a direction to see why. The wheel is fixed, north up; the button opens the
+//  full-screen compass (components/compass/FullCompass.tsx), which turns with the phone.
 // ============================================================================
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Check, Compass, X } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import { DISHAS, computeYatraDisha, type DishaVerdict, type YoginiSide } from '../../core/panjika/yatraDisha';
+import { openCompass } from '../../core/ui/compass';
 import { TwinkleStars } from '../common/TwinkleStars';
 import { SevaBadge } from '../layout/SevaIcons';
 
 type Tr = { or: string; hi: string; en: string };
 
-const VERDICT: Record<DishaVerdict, { fill: string; text: string; label: Tr }> = {
+export const VERDICT: Record<DishaVerdict, { fill: string; text: string; label: Tr }> = {
   good: { fill: '#15803d', text: 'text-dj-good', label: { or: 'ଯାଇପାରିବେ', hi: 'जा सकते हैं', en: 'Good to go' } },
   medium: { fill: '#a16207', text: 'text-dj-accent', label: { or: 'ମଧ୍ୟମ', hi: 'मध्यम', en: 'Medium' } },
   avoid: { fill: '#b91c1c', text: 'text-dj-bad', label: { or: 'ଟାଳନ୍ତୁ', hi: 'टालें', en: 'Avoid' } },
 };
 
-const SIDE_LABEL: Record<YoginiSide, Tr> = {
+export const SIDE_LABEL: Record<YoginiSide, Tr> = {
   front: { or: 'ସାମ୍ନାରେ', hi: 'सामने', en: 'in front' },
   'front-right': { or: 'ସାମ୍ନା-ଡାହାଣରେ', hi: 'सामने-दाहिने', en: 'front-right' },
   right: { or: 'ଡାହାଣରେ', hi: 'दाहिने', en: 'on the right' },
@@ -29,65 +30,6 @@ const SIDE_LABEL: Record<YoginiSide, Tr> = {
   left: { or: 'ବାମରେ', hi: 'बाएँ', en: 'on the left' },
   'front-left': { or: 'ସାମ୍ନା-ବାମରେ', hi: 'सामने-बाएँ', en: 'front-left' },
 };
-
-type CompassState = 'off' | 'waiting' | 'on' | 'missing';
-type OrientationEvent = DeviceOrientationEvent & { webkitCompassHeading?: number };
-
-/** Phone compass heading in degrees (0 = north), or null when the event carries none. */
-export function headingFromEvent(e: { absolute?: boolean; alpha: number | null; webkitCompassHeading?: number }, screenAngle = 0): number | null {
-  if (typeof e.webkitCompassHeading === 'number' && Number.isFinite(e.webkitCompassHeading)) {
-    return (e.webkitCompassHeading + screenAngle + 360) % 360;
-  }
-  if (!e.absolute || typeof e.alpha !== 'number') return null;
-  return (360 - e.alpha + screenAngle + 360) % 360;
-}
-
-function useCompass(): { state: CompassState; heading: number; start: () => void; stop: () => void } {
-  const [state, setState] = useState<CompassState>('off');
-  const [heading, setHeading] = useState(0);
-  const listening = state === 'waiting' || state === 'on';
-
-  useEffect(() => {
-    if (!listening || typeof window === 'undefined') return;
-    let last = -999;
-    const onEvent = (ev: Event) => {
-      const h = headingFromEvent(ev as OrientationEvent, window.screen?.orientation?.angle ?? 0);
-      if (h === null) return;
-      window.clearTimeout(timer);
-      setState('on');
-      const rounded = Math.round(h / 2) * 2;
-      if (rounded !== last) {
-        last = rounded;
-        setHeading(rounded % 360);
-      }
-    };
-    const timer = window.setTimeout(() => setState('missing'), 2500);
-    window.addEventListener('deviceorientationabsolute', onEvent);
-    window.addEventListener('deviceorientation', onEvent);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('deviceorientationabsolute', onEvent);
-      window.removeEventListener('deviceorientation', onEvent);
-    };
-  }, [listening]);
-
-  const start = () => {
-    if (typeof window === 'undefined' || typeof window.DeviceOrientationEvent === 'undefined') {
-      setState('missing');
-      return;
-    }
-    const ctor = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-    if (typeof ctor.requestPermission === 'function') {
-      // Whatever the answer, listen for a moment: some WebViews refuse here yet still send
-      // the sensor. If nothing arrives, the timer above reports the compass as missing.
-      const listen = () => setState('waiting');
-      ctor.requestPermission().then(listen, listen);
-      return;
-    }
-    setState('waiting');
-  };
-  return { state, heading, start, stop: () => setState('off') };
-}
 
 const R_OUT = 96;
 const R_IN = 50;
@@ -116,11 +58,6 @@ export const YatraDishaCard: React.FC<Props> = ({ language, weekday, tithiNumber
   const data = useMemo(() => computeYatraDisha(weekday, tithiNumber), [weekday, tithiNumber]);
   const nextYogini = useMemo(() => computeYatraDisha(weekday, (tithiNumber % 30) + 1).yogini, [weekday, tithiNumber]);
   const [picked, setPicked] = useState<number | null>(null);
-  const compass = useCompass();
-  const live = compass.state === 'on';
-  const turn = live ? -compass.heading : 0;
-  const facing = live ? Math.round(compass.heading / 45) % 8 : null;
-  const shown = facing ?? picked;
   const names = (v: DishaVerdict) =>
     data.directions.filter((d) => d.verdict === v).map((d) => DISHAS[d.index].label[language]).join(', ');
 
@@ -147,15 +84,12 @@ export const YatraDishaCard: React.FC<Props> = ({ language, weekday, tithiNumber
 
       <div className="mt-3 flex flex-wrap items-center justify-center gap-4">
         <div className="relative w-[12.5rem] max-w-full aspect-square shrink-0">
-          {live && (
-            <span aria-hidden="true" className="absolute left-1/2 -top-2 -translate-x-1/2 text-dj-accent text-base leading-none">▼</span>
-          )}
           <svg viewBox="0 0 200 200" className="w-full h-full" role="group" aria-label={L('୮ ଦିଗ ଚକ୍ର', '8 दिशाओं का चक्र', 'Wheel of 8 directions')}>
-            <g style={{ transform: `rotate(${turn}deg)`, transformOrigin: '100px 100px' }}>
+            <g>
               {data.directions.map((d) => {
                 const angle = d.index * 45;
                 const [x, y] = polar(73, angle).split(' ').map(Number);
-                const isShown = shown === d.index;
+                const isShown = picked === d.index;
                 return (
                   <g
                     key={d.index}
@@ -187,7 +121,6 @@ export const YatraDishaCard: React.FC<Props> = ({ language, weekday, tithiNumber
                       fontWeight="700"
                       textAnchor="middle"
                       dominantBaseline="central"
-                      transform={`rotate(${-turn} ${x} ${y})`}
                     >
                       {DISHAS[d.index].short[language]}
                     </text>
@@ -203,7 +136,7 @@ export const YatraDishaCard: React.FC<Props> = ({ language, weekday, tithiNumber
                 return (
                   <g key={mark} aria-hidden="true" pointerEvents="none">
                     <circle cx={x} cy={y} r="8" fill="#fff7e6" stroke="#7c2d12" strokeWidth="1.5" />
-                    <text x={x} y={y} fill="#7c2d12" fontSize="11" fontWeight="800" textAnchor="middle" dominantBaseline="central" transform={`rotate(${-turn} ${x} ${y})`}>
+                    <text x={x} y={y} fill="#7c2d12" fontSize="11" fontWeight="800" textAnchor="middle" dominantBaseline="central">
                       {mark}
                     </text>
                   </g>
@@ -242,13 +175,12 @@ export const YatraDishaCard: React.FC<Props> = ({ language, weekday, tithiNumber
         </div>
       </div>
 
-      {shown !== null && (
+      {picked !== null && (
         <div data-testid="yatra-disha-picked" className="mt-3 rounded-2xl bg-dj-surface-2 px-3 py-2.5 text-sm leading-snug" aria-live="polite">
           <span className="font-semibold">
-            {live ? `${L('ଆପଣଙ୍କ ସାମ୍ନାରେ', 'आपके सामने', 'You are facing')}: ` : ''}
-            {DISHAS[shown].label[language]} — <span className={VERDICT[data.directions[shown].verdict].text}>{VERDICT[data.directions[shown].verdict].label[language]}</span>
+            {DISHAS[picked].label[language]} — <span className={VERDICT[data.directions[picked].verdict].text}>{VERDICT[data.directions[picked].verdict].label[language]}</span>
           </span>
-          <div className="text-dj-muted">{reason(shown)}</div>
+          <div className="text-dj-muted">{reason(picked)}</div>
         </div>
       )}
 
@@ -284,35 +216,12 @@ export const YatraDishaCard: React.FC<Props> = ({ language, weekday, tithiNumber
       <button
         type="button"
         data-testid="yatra-compass-btn"
-        aria-pressed={live}
-        onClick={compass.state === 'off' || compass.state === 'missing' ? compass.start : compass.stop}
+        onClick={openCompass}
         className="mt-3 w-full min-h-[2.75rem] inline-flex items-center justify-center gap-2 rounded-2xl border border-dj-line px-3 text-sm font-semibold text-dj-accent hover:bg-dj-surface-2 cursor-pointer active:scale-[0.99]"
       >
         <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
-        {compass.state === 'on'
-          ? L('କମ୍ପାସ୍ ବନ୍ଦ କରନ୍ତୁ', 'कंपास बंद करें', 'Turn compass off')
-          : compass.state === 'waiting'
-            ? L('କମ୍ପାସ୍ ଖୋଜୁଛି…', 'कंपास ढूँढ रहा है…', 'Looking for the compass…')
-            : L('ଫୋନ୍ ଘୁରାଇ ଦିଗ ଦେଖନ୍ତୁ', 'फ़ोन घुमाकर दिशा देखें', 'Turn the phone to see the direction')}
+        {L('ବଡ଼ କମ୍ପାସ୍ ଖୋଲନ୍ତୁ', 'बड़ा कंपास खोलें', 'Open the full compass')}
       </button>
-      {compass.state === 'missing' && (
-        <p data-testid="yatra-compass-missing" className="mt-2 text-sm text-dj-muted leading-snug">
-          {L(
-            'ଏହି ଫୋନ୍‌ରୁ କମ୍ପାସ୍ ମିଳିଲା ନାହିଁ। ଚକ୍ରରେ ଉପର ପାଖ ଉତ୍ତର ଦିଗ।',
-            'इस फ़ोन से कंपास नहीं मिला। चक्र में ऊपर की ओर उत्तर दिशा है।',
-            'No compass was found on this device. The top of the wheel is north.'
-          )}
-        </p>
-      )}
-      {live && (
-        <p className="mt-2 text-sm text-dj-muted leading-snug">
-          {L(
-            'ଫୋନ୍‌କୁ ସମତଳ ଧରନ୍ତୁ; ଲୁହା ଓ ଚୁମ୍ବକ ପାଖରେ ଦିଗ ଭୁଲ ହୋଇପାରେ।',
-            'फ़ोन को सपाट पकड़ें; लोहे और चुंबक के पास दिशा गलत हो सकती है।',
-            'Hold the phone flat; iron and magnets nearby can mislead it.'
-          )}
-        </p>
-      )}
     </section>
   );
 };

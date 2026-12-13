@@ -13,6 +13,8 @@ export interface SevaItem {
   label: Tri;
   tab: NavTab;
   target?: PanjikaTarget;
+  /** Opens over the current page instead of changing it. */
+  action?: 'compass';
 }
 export interface SevaGroup {
   id: string;
@@ -29,6 +31,7 @@ export const SEVA_GROUPS: readonly SevaGroup[] = [
       { icon: 'choghadiya', tab: 'panjika', target: 'choghadiya', label: { or: 'ଚୌଘଡ଼ିଆ', hi: 'चौघड़िया', en: 'Choghadiya' } },
       { icon: 'hora', tab: 'panjika', target: 'hora', label: { or: 'ହୋରା', hi: 'होरा', en: 'Hora' } },
       { icon: 'lagna', tab: 'panjika', target: 'lagna', label: { or: 'ଦୈନିକ ଲଗ୍ନ', hi: 'दैनिक लग्न', en: 'Daily Lagna' } },
+      { icon: 'compass', tab: 'panjika', action: 'compass', label: { or: 'କମ୍ପାସ୍', hi: 'कंपास', en: 'Compass' } },
       { icon: 'disha', tab: 'panjika', target: 'disha', label: { or: 'ଯାତ୍ରା ଦିଗ', hi: 'यात्रा दिशा', en: 'Travel direction' } },
       { icon: 'book', tab: 'panjika', target: 'book', label: { or: 'ପାଞ୍ଜି ବହି', hi: 'पंचांग पुस्तक', en: 'Panchang book' } },
     ],
@@ -101,10 +104,10 @@ export const SevaMenu: React.FC<Props> = ({ language, activeTab, onOpen }) => {
                 key={item.icon}
                 type="button"
                 data-testid={`seva-tile-${item.icon}`}
-                aria-current={!item.target && item.tab === activeTab ? 'page' : undefined}
+                aria-current={!item.target && !item.action && item.tab === activeTab ? 'page' : undefined}
                 onClick={() => onOpen(item)}
                 className={`flex flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 min-h-[6rem] text-center cursor-pointer active:scale-[0.97] shadow-sm ${
-                  !item.target && item.tab === activeTab ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'
+                  !item.target && !item.action && item.tab === activeTab ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'
                 }`}
               >
                 {/* Cream plate so the same icon colours stay clear on dark themes too */}

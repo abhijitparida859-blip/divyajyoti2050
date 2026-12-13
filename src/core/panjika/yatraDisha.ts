@@ -19,17 +19,19 @@ export interface DishaMeta {
   label: { or: string; hi: string; en: string };
   /** One short mark for the wheel. */
   short: { or: string; hi: string; en: string };
+  /** Guardian deity of the direction (Ashta Dikpala). */
+  lord: { or: string; hi: string; en: string };
 }
 
 export const DISHAS: readonly DishaMeta[] = [
-  { label: { or: 'ଉତ୍ତର', hi: 'उत्तर', en: 'North' }, short: { or: 'ଉ', hi: 'उ', en: 'N' } },
-  { label: { or: 'ଐଶାନ୍ୟ', hi: 'ईशान', en: 'North-East' }, short: { or: 'ଐ', hi: 'ई', en: 'NE' } },
-  { label: { or: 'ପୂର୍ବ', hi: 'पूर्व', en: 'East' }, short: { or: 'ପୂ', hi: 'पू', en: 'E' } },
-  { label: { or: 'ଆଗ୍ନେୟ', hi: 'आग्नेय', en: 'South-East' }, short: { or: 'ଆ', hi: 'आ', en: 'SE' } },
-  { label: { or: 'ଦକ୍ଷିଣ', hi: 'दक्षिण', en: 'South' }, short: { or: 'ଦ', hi: 'द', en: 'S' } },
-  { label: { or: 'ନୈଋତ', hi: 'नैऋत्य', en: 'South-West' }, short: { or: 'ନୈ', hi: 'नै', en: 'SW' } },
-  { label: { or: 'ପଶ୍ଚିମ', hi: 'पश्चिम', en: 'West' }, short: { or: 'ପ', hi: 'प', en: 'W' } },
-  { label: { or: 'ବାୟବ୍ୟ', hi: 'वायव्य', en: 'North-West' }, short: { or: 'ବା', hi: 'वा', en: 'NW' } },
+  { label: { or: 'ଉତ୍ତର', hi: 'उत्तर', en: 'North' }, short: { or: 'ଉ', hi: 'उ', en: 'N' }, lord: { or: 'କୁବେର', hi: 'कुबेर', en: 'Kubera' } },
+  { label: { or: 'ଐଶାନ୍ୟ', hi: 'ईशान', en: 'North-East' }, short: { or: 'ଐ', hi: 'ई', en: 'NE' }, lord: { or: 'ଈଶାନ (ଶିବ)', hi: 'ईशान (शिव)', en: 'Ishana (Shiva)' } },
+  { label: { or: 'ପୂର୍ବ', hi: 'पूर्व', en: 'East' }, short: { or: 'ପୂ', hi: 'पू', en: 'E' }, lord: { or: 'ଇନ୍ଦ୍ର', hi: 'इंद्र', en: 'Indra' } },
+  { label: { or: 'ଆଗ୍ନେୟ', hi: 'आग्नेय', en: 'South-East' }, short: { or: 'ଆ', hi: 'आ', en: 'SE' }, lord: { or: 'ଅଗ୍ନି', hi: 'अग्नि', en: 'Agni' } },
+  { label: { or: 'ଦକ୍ଷିଣ', hi: 'दक्षिण', en: 'South' }, short: { or: 'ଦ', hi: 'द', en: 'S' }, lord: { or: 'ଯମ', hi: 'यम', en: 'Yama' } },
+  { label: { or: 'ନୈଋତ', hi: 'नैऋत्य', en: 'South-West' }, short: { or: 'ନୈ', hi: 'नै', en: 'SW' }, lord: { or: 'ନିର୍ଋତି', hi: 'निर्ऋति', en: 'Nirriti' } },
+  { label: { or: 'ପଶ୍ଚିମ', hi: 'पश्चिम', en: 'West' }, short: { or: 'ପ', hi: 'प', en: 'W' }, lord: { or: 'ବରୁଣ', hi: 'वरुण', en: 'Varuna' } },
+  { label: { or: 'ବାୟବ୍ୟ', hi: 'वायव्य', en: 'North-West' }, short: { or: 'ବା', hi: 'वा', en: 'NW' }, lord: { or: 'ବାୟୁ', hi: 'वायु', en: 'Vayu' } },
 ];
 
 /** Sunday … Saturday (same rule as DIGASHULA_DATA in odia_calendar_engine.ts). */

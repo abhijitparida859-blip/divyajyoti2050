@@ -9,7 +9,9 @@ import { formatIstClock } from '../core/astronomy/istTime';
 import { heliocentricLongitude, solarSystemAt, SKY_PLANETS } from '../core/astronomy/solarSystemNow';
 import { calculatePlanetaryPositions, normalizeDegrees } from '../core/astronomy/ephemeris';
 import { computeHeliocentricState } from '../components/3d/nasaPhysicsData';
-import { YatraDishaCard, headingFromEvent } from '../components/panjika/YatraDishaCard';
+import { YatraDishaCard } from '../components/panjika/YatraDishaCard';
+import { CompassBody } from '../components/compass/FullCompass';
+import { angleStep, headingFromEvent, wholeDegree } from '../core/ui/compass';
 import { LimbProgressTile } from '../components/home/LimbProgressTile';
 import { nextTithiKey } from '../components/home/DivineHeroSection';
 import { SolarSystemSky } from '../components/home/SolarSystemSky';
@@ -77,6 +79,52 @@ describe('Travel direction wheel', () => {
       expect((html.match(/data-verdict=/g) || []).length).toBe(8);
       pureScript(lang, text(html) + (html.match(/aria-label="[^"]*"/g) || []).join(' '));
     }
+  });
+});
+
+describe('Full-screen compass', () => {
+  const body = (lang: (typeof LANGS)[number], state: 'on' | 'missing' | 'off', angle: number, now: Date) => {
+    localStorage.setItem('divyajyoti_lang', lang);
+    return renderToStaticMarkup(
+      <I18nProvider>
+        <CompassBody state={state} angle={angle} tilted={state === 'on'} onStart={() => {}} now={now} />
+      </I18nProvider>
+    );
+  };
+
+  it('never spins the long way round when north is crossed', () => {
+    expect(angleStep(359, 1)).toBe(2);
+    expect(angleStep(1, 359)).toBe(-2);
+    expect(angleStep(725, 3)).toBe(-2);
+    expect(wholeDegree(359.7)).toBe(0);
+    expect(wholeDegree(-10)).toBe(350);
+    expect(wholeDegree(725)).toBe(5);
+  });
+
+  it('shows 8 coloured directions, the degree and the facing direction, in one script per language', () => {
+    const now = new Date('2026-12-13T06:00:00Z'); // Sunday: Dishashool West
+    for (const lang of LANGS) {
+      const live = body(lang, 'on', 725 + 265, now); // 270° = West
+      expect((live.match(/data-verdict=/g) || []).length).toBe(8);
+      expect(live).toContain('data-testid="compass-degree"');
+      expect(live).toMatch(/data-testid="compass-disha-6" data-verdict="avoid"/);
+      const facing = live.slice(live.indexOf('data-testid="compass-facing"')).slice(0, 700);
+      expect(facing).toContain(DISHAS[6].label[lang]);
+      expect(live).toContain('compass-tilted');
+      const missing = body(lang, 'missing', 0, now);
+      expect(missing).toContain('compass-missing');
+      expect(missing).toContain('compass-start');
+      expect(missing).not.toContain('compass-degree');
+      for (const html of [live, missing]) {
+        pureScript(lang, text(html) + (html.match(/aria-label="[^"]*"/g) || []).join(' '));
+        expect(html).not.toMatch(/text-\[\d+px\]/);
+      }
+    }
+  });
+
+  it('is in the Services menu as a tile that does not leave the page', () => {
+    const tile = SEVA_GROUPS.flatMap((g) => g.items).find((i) => i.icon === 'compass');
+    expect(tile?.action).toBe('compass');
   });
 });
 

@@ -14,6 +14,7 @@ import { entitlementService } from '../../core/commerce/entitlementService';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { BottomSheet } from '../ui/BottomSheet';
 import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
+import { openCompass } from '../../core/ui/compass';
 import { SevaMenu } from './SevaMenu';
 import type { NavTab } from './NavigationBar';
 
@@ -150,6 +151,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
           language={language}
           activeTab={activeTab}
           onOpen={(item) => {
+            if (item.action === 'compass') {
+              setMoreOpen(false);
+              openCompass();
+              return;
+            }
             if (item.target) requestPanjikaTarget(item.target);
             go(item.tab);
           }}

@@ -24,6 +24,7 @@ import {
   loadPrimaryDailyProfile,
   shouldFireTodayNotification,
 } from './core/jataka/daily_horoscope_service';
+import { OPEN_COMPASS_EVENT } from './core/ui/compass';
 import { useVisibilitySafeInterval } from './core/perf/useFrameThrottle';
 import { getSavedUserLocation, LOCATION_CHANGED_EVENT } from './core/geo/mobileLocationService';
 import { inferStateFromLocation, ODISHA_CITIES } from './core/panjika/odia_calendar_engine';
@@ -35,6 +36,7 @@ const MilanMatchView = lazy(() => import('./components/milan/MilanMatchView').th
 const DigitalMala108 = lazy(() => import('./components/mala/DigitalMala108').then(m => ({ default: m.DigitalMala108 })));
 const CalmStudio = lazy(() => import('./components/meditation/CalmStudio').then(m => ({ default: m.CalmStudio })));
 const SmartVedicTodo = lazy(() => import('./components/todo/SmartVedicTodo').then(m => ({ default: m.SmartVedicTodo })));
+const FullCompass = lazy(() => import('./components/compass/FullCompass').then(m => ({ default: m.FullCompass })));
 const AdvancePalmReader = lazy(() => import('./components/palm/AdvancePalmReader').then(m => ({ default: m.AdvancePalmReader })));
 
 interface ErrorBoundaryProps {
@@ -335,6 +337,14 @@ const MainAppContent: React.FC = () => {
     return () => ro.disconnect();
   }, []);
 
+  // Full-screen compass: opened from any page with openCompass()
+  const [compassOpen, setCompassOpen] = useState(false);
+  useEffect(() => {
+    const open = () => setCompassOpen(true);
+    window.addEventListener(OPEN_COMPASS_EVENT, open);
+    return () => window.removeEventListener(OPEN_COMPASS_EVENT, open);
+  }, []);
+
   return (
     <div
       className="min-h-screen overflow-x-clip text-slate-100 flex flex-col font-sans bg-dj-bg selection:bg-cosmic-gold selection:text-cosmic-950"
@@ -398,8 +408,16 @@ const MainAppContent: React.FC = () => {
       {/* Profile card (name, photo, sign-in) — opened from Settings → Edit */}
       <WelcomeOnboardingModal open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
 
-      {/* Thumb navigation: Today · Calendar · Kundali · Milan · More */}
+      {/* Thumb navigation: Panchang · Calendar · Planner · Kundali · Services */}
       <BottomNav activeTab={activeTab} onSelectTab={handleTabChange} onOpenSettings={() => setSettingsOpen(true)} />
+
+      {compassOpen && (
+        <ErrorBoundary language={language}>
+          <Suspense fallback={null}>
+            <FullCompass onClose={() => setCompassOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
 
       {/* Settings: language, city, colour theme, text size, 3D quality */}
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
