@@ -154,7 +154,7 @@ describe('Phase 3: All 8 Regional Indian Calendar Systems, Consecutive Solar Day
       stateEn: string;
       editionId: string;
     }> = [
-      { label: 'Odisha', rule: 'odisha_sunrise', lat: 19.8135, lon: 85.8312, stateEn: 'Odisha', editionId: 'kohinoor' },
+      { label: 'Odisha', rule: 'odisha_transit_day', lat: 19.8135, lon: 85.8312, stateEn: 'Odisha', editionId: 'kohinoor' },
       { label: 'Tamil Nadu', rule: 'tamil_sunset', lat: 13.0827, lon: 80.2707, stateEn: 'Tamil Nadu', editionId: 'tamil_thirukanitha' },
       { label: 'Kerala', rule: 'kerala_aparahna', lat: 9.9312, lon: 76.2673, stateEn: 'Kerala', editionId: 'kerala_kollavarsham' },
       { label: 'West Bengal', rule: 'bengal_midnight', lat: 22.5726, lon: 88.3639, stateEn: 'West Bengal', editionId: 'bengal_bangabda' },
@@ -230,7 +230,7 @@ describe('Phase 3: All 8 Regional Indian Calendar Systems, Consecutive Solar Day
     expect(apr14Tn.regionalCalendar.samvatsara?.en).toBe('Parabhava');
     expect(apr14Tn.regionalCalendar.secondaryEra?.en).toBe('Thiruvalluvar 2057');
 
-    // Tamil Nalla Neram & Gowri Nalla Neram across all 7 weekdays: zero overlap with Rahu/Yama!
+    // Gowri Nalla Neram (good parts of the Gowri Panchangam) across all 7 weekdays: zero overlap with Rahu/Yama!
     for (let d = 0; d < 7; d++) {
       const info = calculateOdiaCalendarDay(new Date(2026, 3, 12 + d), 13.0827, 80.2707, 'tamil_thirukanitha', 'Tamil Nadu');
       const tt = info.regionalCalendar.tamilTimings!;
@@ -243,19 +243,17 @@ describe('Phase 3: All 8 Regional Indian Calendar Systems, Consecutive Solar Day
         info.advanceMuhurtas!.yamaganda.startMin,
         info.advanceMuhurtas!.yamaganda.endMin,
       ];
-      for (const slot of [
-        tt.nallaNeramMorning,
-        tt.nallaNeramEvening,
-        tt.gowriMorning,
-        tt.gowriEvening,
-      ]) {
+      expect(tt.gowriDay.length).toBeGreaterThanOrEqual(3);
+      expect(tt.gowriNight.length).toBeGreaterThanOrEqual(4);
+      for (const part of [...tt.gowriDay, ...tt.gowriNight]) {
+        const slot = part.window;
+        const win: [number, number] = [part.startMin, part.endMin];
         expect(slot.or).not.toMatch(DEVA_RE);
         expect(slot.or).not.toMatch(LATIN_RE);
         expect(slot.hi).not.toMatch(ODIA_RE);
         expect(slot.hi).not.toMatch(LATIN_RE);
         expect(slot.en).not.toMatch(ODIA_RE);
         expect(slot.en).not.toMatch(DEVA_RE);
-        const win = parseAsciiWindowMinutes(slot.en);
         expect(rangesOverlap(win, rahuWin), `Rahu collision on day offset ${d}: ${slot.en}`).toBe(false);
         expect(rangesOverlap(win, yamaWin), `Yama collision on day offset ${d}: ${slot.en}`).toBe(false);
       }
@@ -482,7 +480,7 @@ describe('Phase 3: All 8 Regional Indian Calendar Systems, Consecutive Solar Day
       ).replace(/<[^>]+>/g, ' ');
       expect(calVisible).not.toMatch(/Kalia Panjika|Kohinoor|Srimandir|Gajapati Anka/);
       if (c.expectNallaNeram) {
-        expect(calVisible).toContain('Tamil Nalla Neram');
+        expect(calVisible).toContain('Gowri Nalla Neram');
       }
 
       // 2. Check Printable Wall Calendar across OR / HI / EN

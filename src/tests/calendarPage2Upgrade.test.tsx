@@ -134,9 +134,10 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         <PanjikaView />
       </I18nProvider>
     );
-    // Aaj page paddhati chip carries the chosen edition (id + visible Odia name)
+    // The Panchang page names no press: its timings never depended on that choice
     expect(panjikaHtml).toContain('data-paddhati-id="kohinoor"');
-    expect(panjikaHtml).toContain('କୋହିନୂର ପ୍ରେସ ପାଞ୍ଜି');
+    expect(panjikaHtml).toContain('ଓଡ଼ିଆ ପାଞ୍ଜି ପଦ୍ଧତି');
+    expect(panjikaHtml).not.toMatch(/କୋହିନୂର|ମୁକ୍ତିମଣ୍ଡପ/);
   });
 
   it('4. Above-the-fold layout removes top DailyShlokaCard, moves Mobile Summary below Grid, and surfaces Print Studio + Tools Strip + Bridges', () => {

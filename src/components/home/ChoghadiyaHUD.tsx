@@ -8,9 +8,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { DayPanjika } from '../../types/panjika';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
-import { Moon, Sparkles, Sun, Clock } from 'lucide-react';
-import { pad2, toClockLabel } from './divineTime';
+import { Moon, Sun, Clock } from 'lucide-react';
+import { timeRange } from '../../core/ui/timeRange';
+import { toClockLabel } from './divineTime';
+import { formatTimeLeft } from './LimbProgressTile';
 import { TwinkleStars } from '../common/TwinkleStars';
+import { SevaBadge } from '../layout/SevaIcons';
 import {
   CHOGHADIYA_NAME_TR as NAME_TR,
   CHOGHADIYA_QUALITY as QUALITY,
@@ -97,11 +100,6 @@ const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
                         <span className="text-sm font-semibold text-dj-text leading-snug">
                           {NAME_TR[s.name]?.[language] ?? s.name}
                         </span>
-                        {s.live && (
-                          <span className="shrink-0 rounded-full bg-dj-accent/15 px-1.5 text-xs font-semibold text-dj-accent tabular-nums">
-                            {formatNumber(s.progressPct)}%
-                          </span>
-                        )}
                       </div>
                       <div className="text-xs text-dj-muted leading-snug">{RULER_TR[s.name]?.[language]}</div>
                     </div>
@@ -109,16 +107,8 @@ const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
 
                   <div className="text-right shrink-0">
                     <div className="text-sm font-medium text-dj-text tabular-nums">
-                      {formatTime(toClockLabel(s.start))} – {formatTime(toClockLabel(s.end))}
+                      {timeRange(formatTime(toClockLabel(s.start)), formatTime(toClockLabel(s.end)))}
                     </div>
-                    {s.live && (
-                      <div className="text-xs font-semibold text-dj-good tabular-nums">
-                        {L('ବାକି:', 'शेष:', 'Left:')}{' '}
-                        {formatNumber(
-                          `${pad2(Math.floor(s.remainingSec / 60))}:${pad2(s.remainingSec % 60)}`
-                        )}
-                      </div>
-                    )}
                   </div>
                 </div>
 
@@ -229,9 +219,9 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
     >
       {/* Header */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-base font-semibold">
-          <Sparkles className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-          {L('ଅଷ୍ଟଦଳ ଚୌଘଡ଼ିଆ (ଦିବା ଓ ରାତ୍ରି)', 'अष्टदल चौघड़िया (दिन व रात)', 'Choghadiya (day & night)')}
+        <h3 data-card-title="" className="flex items-center gap-2 text-base font-semibold">
+          <SevaBadge id="choghadiya" />
+          {L('ଚୌଘଡ଼ିଆ (ଦିନ ଓ ରାତି)', 'चौघड़िया (दिन व रात)', 'Choghadiya (day & night)')}
           <TwinkleStars seed={11} />
         </h3>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-dj-muted">
@@ -409,54 +399,22 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
                 <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   {!isViewingToday
-                    ? L(
-                        `ସୂର୍ଯ୍ୟୋଦୟ ଦିବା ଚୌଘଡ଼ିଆ (ଖଣ୍ଡ ${formatNumber(1)}/${formatNumber(8)})`,
-                        `सूर्योदय दिन चौघड़िया (खंड ${formatNumber(1)}/${formatNumber(8)})`,
-                        'Sunrise Day Choghadiya (Slot 1/8)'
-                      )
-                    : inDay
-                      ? L(
-                          `ବର୍ତ୍ତମାନ ଦିବା ଚୌଘଡ଼ିଆ (ଖଣ୍ଡ ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
-                          `वर्तमान दिन चौघड़िया (खंड ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
-                          `Live Day Choghadiya ${activeIdx + 1}/8`
-                        )
-                      : L(
-                          `ବର୍ତ୍ତମାନ ରାତ୍ରି ଚୌଘଡ଼ିଆ (ଖଣ୍ଡ ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
-                          `वर्तमान रात्रि चौघड़िया (खंड ${formatNumber(activeIdx + 1)}/${formatNumber(8)})`,
-                          `Live Night Choghadiya ${activeIdx + 1}/8`
-                        )}
+                    ? L('ସୂର୍ଯ୍ୟୋଦୟରେ ପ୍ରଥମ ଚୌଘଡ଼ିଆ', 'सूर्योदय पर पहला चौघड़िया', 'First Choghadiya at sunrise')
+                    : L('ଏବେ ଚାଲିଛି', 'अभी चल रहा है', 'Running now')}
                 </span>
               </div>
               <div className="text-base sm:text-lg font-semibold text-dj-text mt-0.5 leading-snug">
                 {NAME_TR[activeSlot.name]?.[language]} — {RULER_TR[activeSlot.name]?.[language]}
               </div>
               <div className="text-sm text-dj-muted tabular-nums">
-                {formatTime(toClockLabel(activeSlot.start))} – {formatTime(toClockLabel(activeSlot.end))}
-                {isViewingToday ? ` (${formatNumber(activeSlot.progressPct)}% ${L('ସମ୍ପନ୍ନ', 'संपन्न', 'elapsed')})` : ''}
+                {timeRange(formatTime(toClockLabel(activeSlot.start)), formatTime(toClockLabel(activeSlot.end)))}
               </div>
             </div>
           </div>
 
-          {isViewingToday ? (
-            <div className="rounded-xl border border-dj-accent/30 bg-dj-accent/10 px-3.5 py-2 text-center shrink-0">
-              <div className="text-xs font-semibold text-dj-accent">
-                {L('ପରବର୍ତ୍ତୀ ଚୌଘଡ଼ିଆ ପାଇଁ ବାକି', 'अगले चौघड़िया में शेष', 'Next slot in')}
-              </div>
-              <div className="text-lg font-bold text-dj-text tabular-nums">
-                {formatNumber(
-                  `${pad2(Math.floor(activeSlot.remainingSec / 60))}:${pad2(activeSlot.remainingSec % 60)}`
-                )}{' '}
-                <span className="text-xs font-medium text-dj-muted">{L('ମି:ସେ', 'मि:से', 'm:s')}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dj-info/30 bg-dj-info/10 px-3.5 py-2 text-center shrink-0">
-              <div className="text-xs font-semibold text-dj-info">
-                {L('ଅଷ୍ଟଦଳ ଚୌଘଡ଼ିଆ ଚକ୍ର', 'अष्टदल चौघड़िया चक्र', '8-Slot Day Dial')}
-              </div>
-              <div className="text-sm font-medium text-dj-text mt-0.5">
-                {L('ସୂର୍ଯ୍ୟୋଦୟରୁ ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्योदय से सूर्यास्त', 'Sunrise to Sunset')}
-              </div>
+          {isViewingToday && (
+            <div data-testid="choghadiya-time-left" className="rounded-xl border border-dj-accent/30 bg-dj-accent/10 px-3.5 py-2 text-center text-base font-semibold tabular-nums shrink-0 max-w-full">
+              {formatTimeLeft(language, formatNumber, activeSlot.remainingSec * 1000)}
             </div>
           )}
         </div>
@@ -476,11 +434,7 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
         <ChoghadiyaColumn
           testId="choghadiya-day-list"
           className={half === 'day' ? '' : 'hidden md:block'}
-          title={L(
-            `ଦିବା ଚୌଘଡ଼ିଆ (${formatNumber(8)} ଖଣ୍ଡ)`,
-            `दिन चौघड़िया (${formatNumber(8)} खंड)`,
-            'Day Choghadiya (8 Slots)'
-          )}
+          title={L('ଦିନର ଚୌଘଡ଼ିଆ', 'दिन का चौघड़िया', 'Day Choghadiya')}
           icon={<Sun className="h-4 w-4 text-amber-500" aria-hidden="true" />}
           slots={daySlots}
           language={language}
@@ -492,12 +446,8 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
           className={half === 'night' ? '' : 'hidden md:block'}
           title={
             morningNight
-              ? L('ଚାଲୁଥିବା ରାତ୍ରି ଚୌଘଡ଼ିଆ', 'चल रही रात्रि चौघड़िया', 'Current Night Choghadiya')
-              : L(
-                  `${isViewingToday ? 'ଆଜିର ' : ''}ରାତ୍ରି ଚୌଘଡ଼ିଆ (${formatNumber(8)} ଖଣ୍ଡ)`,
-                  `रात्रि चौघड़िया (${formatNumber(8)} खंड)`,
-                  'Night Choghadiya (8 Slots)'
-                )
+              ? L('ଚାଲୁଥିବା ରାତିର ଚୌଘଡ଼ିଆ', 'चल रही रात का चौघड़िया', 'Night Choghadiya (running)')
+              : L('ରାତିର ଚୌଘଡ଼ିଆ', 'रात का चौघड़िया', 'Night Choghadiya')
           }
           icon={<Moon className="h-4 w-4 text-dj-info" aria-hidden="true" />}
           slots={nightSlots}

@@ -20,8 +20,29 @@ export function formatTimeLeft(language: Language, formatNumber: (n: number | st
   const m = mins % 60;
   const n = formatNumber;
   if (language === 'or') return h > 0 ? `${n(h)} ଘଣ୍ଟା ${n(m)} ମିନିଟ୍ ବାକି` : `${n(m)} ମିନିଟ୍ ବାକି`;
-  if (language === 'hi') return h > 0 ? `${n(h)} घंटे ${n(m)} मिनट बाकी` : `${n(m)} मिनट बाकी`;
+  if (language === 'hi') return h > 0 ? `${n(h)} ${h === 1 ? 'घंटा' : 'घंटे'} ${n(m)} मिनट बाकी` : `${n(m)} मिनट बाकी`;
   return h > 0 ? `${h} h ${m} min left` : `${m} min left`;
+}
+
+/**
+ * "until tomorrow 09:12 AM". With `nowMs` (today) the day is counted from now, because a limb can
+ * last over 24 hours; for any other date it is counted from the date shown.
+ */
+export function limbUntilLabel(
+  language: Language,
+  formatTime: (s: string) => string,
+  limb: { endTime?: string; endTimeNextDay?: boolean; endAt?: number } | undefined,
+  nowMs?: number
+): string {
+  if (!limb?.endTime) return '';
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const time = formatTime(limb.endTime);
+  const days = nowMs !== undefined && limb.endAt !== undefined ? istDaysBetween(nowMs, limb.endAt) : limb.endTimeNextDay ? 1 : 0;
+  if (days <= 0) return L(`${time} ପର୍ଯ୍ୟନ୍ତ`, `${time} तक`, `until ${time}`);
+  if (nowMs === undefined) return L(`ପରଦିନ ${time} ପର୍ଯ୍ୟନ୍ତ`, `अगले दिन ${time} तक`, `until next day ${time}`);
+  return days === 1
+    ? L(`କାଲି ${time} ପର୍ଯ୍ୟନ୍ତ`, `कल ${time} तक`, `until tomorrow ${time}`)
+    : L(`ପଅରଦିନ ${time} ପର୍ଯ୍ୟନ୍ତ`, `परसों ${time} तक`, `until ${time} (+2d)`);
 }
 
 interface Props {
@@ -33,8 +54,10 @@ interface Props {
   title: string;
   badge?: React.ReactNode;
   value: string;
-  /** Small line under the name (pada, sunrise limb …). */
+  /** Small line under the name (pada, lord, type …). */
   note?: string;
+  /** Limb at sunrise, when it has changed since. */
+  sunriseNote?: string;
   endTime?: string;
   endTimeNextDay?: boolean;
   endAt?: number;
@@ -48,14 +71,7 @@ export const LimbProgressTile: React.FC<Props> = (p) => {
   const { language, formatNumber } = p;
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const leftMs = p.nowMs !== undefined && p.endAt !== undefined ? p.endAt - p.nowMs : null;
-  // A limb can last over 24 hours, so late at night it may end two dates ahead.
-  const twoDays = p.nowMs !== undefined && p.endAt !== undefined && istDaysBetween(p.nowMs, p.endAt) === 2;
-  const daySuffix = !p.endTimeNextDay
-    ? ''
-    : twoDays
-      ? L(' (+୨ ଦିନ)', ' (+२ दिन)', ' (+2d)')
-      : L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)');
-  const endLabel = p.endTime ? `${p.formatTime(p.endTime)}${daySuffix}` : '';
+  const until = limbUntilLabel(language, p.formatTime, p, p.nowMs);
 
   return (
     <div data-testid={p.testId} className="rounded-2xl bg-dj-surface-2 px-3 py-2.5 min-w-0 flex flex-col">
@@ -68,11 +84,8 @@ export const LimbProgressTile: React.FC<Props> = (p) => {
       </div>
       <div className="mt-1 text-lg font-semibold leading-snug break-words text-dj-accent">{p.value}</div>
       {p.note && <div className="text-xs text-dj-muted leading-snug break-words">{p.note}</div>}
-      {endLabel && (
-        <div className="mt-0.5 text-sm leading-snug break-words">
-          {L(`${endLabel} ପର୍ଯ୍ୟନ୍ତ`, `${endLabel} तक`, `until ${endLabel}`)}
-        </div>
-      )}
+      {until && <div className="mt-0.5 text-sm leading-snug break-words">{until}</div>}
+      {p.sunriseNote && <div className="mt-0.5 text-xs text-dj-muted leading-snug break-words">{p.sunriseNote}</div>}
       <div className="mt-auto pt-2">
         {leftMs !== null && leftMs > 0 && typeof p.percentage === 'number' && (
           <>

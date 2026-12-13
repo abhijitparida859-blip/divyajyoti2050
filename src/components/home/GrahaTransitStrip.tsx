@@ -805,7 +805,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     }
     const n = Math.round(Math.abs(ms) / DAY_MS);
     return ahead
-      ? L(`${formatNumber(n)} ଦିନ ପରେ`, `${formatNumber(n)} दिन बाद`, `in ${n} days`)
+      ? L(`${formatNumber(n)} ଦିନ ପରେ`, `${formatNumber(n)} दिन बाद`, `in ${n} ${n === 1 ? 'day' : 'days'}`)
       : L(`${formatNumber(n)} ଦିନ ପୂର୍ବେ`, `${formatNumber(n)} दिन पहले`, `${n} days ago`);
   };
   const fmtSpeed = (deg: number) => {
@@ -1741,7 +1741,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
             <div className="inline-flex items-center gap-1.5 min-w-0 rounded-full border border-amber-300/30 bg-slate-950/80 backdrop-blur-md px-2.5 py-1 text-[0.6875rem] font-bold text-amber-200">
               {isLive && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />}
               <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
-              <span className="truncate">
+              <span className="leading-tight">
                 {tGraha(GRAHAS[activeIdx].key)} — {L(
                   `ଆଗାମୀ ${formatNumber(PATH_DAYS[activeField])} ଦିନର ପଥ`,
                   `अगले ${formatNumber(PATH_DAYS[activeField])} दिन का पथ`,
@@ -1905,7 +1905,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                       {tRashi(item.rashiKey)} · {tNakshatra(item.nakKey)} ({L('ପାଦ', 'पाद', 'P')}-{formatNumber(item.nakPada)})
                     </div>
                     {next && !isSelected && (
-                      <div className="text-xs text-dj-muted leading-snug truncate">
+                      <div className="text-xs text-dj-muted leading-snug break-words">
                         → {tRashi(RASHIS[next.toRashi])} · {fmtIn(next.at)}
                       </div>
                     )}

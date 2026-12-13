@@ -158,24 +158,38 @@ export const SolarSystemSky: React.FC<Props> = ({ language, date, isToday, onOpe
       }
       if (!sunDone) drawSun();
 
-      // Names, nearest first; a name that would cover another one (or leave the picture) is left out.
+      // Names, nearest first: under the planet, else above or beside it. A name never covers another
+      // name, the Sun or a planet; when no place is free it is left out for that moment.
       const size = 0.6875 * rem;
       ctx.font = `600 ${size}px system-ui, "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      const placed: [number, number, number, number][] = [[cx - sunR, cy - sunR, cx + sunR, cy + sunR]];
+      type Box = [number, number, number, number];
+      const placed: Box[] = [[cx - sunR, cy - sunR, cx + sunR, cy + sunR]];
+      const halfW = (b: (typeof bodies)[number]) => b.r * (b.id === 'saturn' ? 1.85 : 1);
+      for (const b of bodies) placed.push([b.x - halfW(b), b.y - b.r, b.x + halfW(b), b.y + b.r]);
       for (const b of [...bodies].reverse()) {
         const text = LOOK[b.id].label[language];
         const w = ctx.measureText(text).width / 2 + 2;
-        const y = b.y + b.r + 3;
-        const box: [number, number, number, number] = [b.x - w, y, b.x + w, y + size];
-        if (box[0] < 2 || box[2] > W - 2 || box[3] > H - 2) continue;
-        if (placed.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;
+        const side = halfW(b) + w + 3;
+        const spots: [number, number][] = [
+          [b.x, b.y + b.r + 3],
+          [b.x, b.y - b.r - 3 - size],
+          [b.x + side, b.y - size / 2],
+          [b.x - side, b.y - size / 2],
+        ];
+        const spot = spots.find(([x, y]) => {
+          if (x - w < 2 || x + w > W - 2 || y < 2 || y + size > H - 2) return false;
+          return !placed.some((q) => x - w < q[2] && x + w > q[0] && y < q[3] && y + size > q[1]);
+        });
+        if (!spot) continue;
+        const [x, y] = spot;
+        const box: Box = [x - w, y, x + w, y + size];
         placed.push(box);
         ctx.fillStyle = 'rgba(6, 10, 28, 0.55)';
-        ctx.fillText(text, b.x + 1, y + 1);
+        ctx.fillText(text, x + 1, y + 1);
         ctx.fillStyle = '#f5e6c4';
-        ctx.fillText(text, b.x, y);
+        ctx.fillText(text, x, y);
       }
     };
 

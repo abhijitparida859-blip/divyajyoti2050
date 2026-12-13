@@ -1,4 +1,5 @@
 import { calculatePlanetaryPositions, normalizeDegrees } from '../astronomy/ephemeris';
+import { timeRange } from '../ui/timeRange';
 import { calculateSunTimes } from '../astronomy/solar_lunar';
 import {
   CivilDateParts,
@@ -21,6 +22,7 @@ export type RegionalCalendarSystemId =
   | 'punjab_bikrami';
 
 export type RegionalSankrantiRule =
+  | 'odisha_transit_day'
   | 'odisha_sunrise'
   | 'tamil_sunset'
   | 'kerala_aparahna'
@@ -33,11 +35,21 @@ export interface TrilingualText {
   en: string;
 }
 
+export type GowriId = 'uthi' | 'amirdha' | 'laabam' | 'dhanam' | 'sugam' | 'soram' | 'visham' | 'rogam';
+
+export interface GowriPart {
+  id: GowriId;
+  name: TrilingualText;
+  window: TrilingualText;
+  /** IST minutes of the civil day (over 1440 after midnight). */
+  startMin: number;
+  endMin: number;
+}
+
+/** Good parts (Gowri Nalla Neram) of the day and of the night. */
 export interface TamilNallaNeramInfo {
-  nallaNeramMorning: TrilingualText;
-  nallaNeramEvening: TrilingualText;
-  gowriMorning: TrilingualText;
-  gowriEvening: TrilingualText;
+  gowriDay: GowriPart[];
+  gowriNight: GowriPart[];
 }
 
 export interface RegionalSolarDateResult {
@@ -107,15 +119,19 @@ function formatTimeAscii(totalMinutes: number): string {
 function formatWindowTrilingual(startMin: number, endMin: number): TrilingualText {
   const sEn = formatTimeAscii(startMin);
   const eEn = formatTimeAscii(endMin);
-  const mapPeriodHi = (s: string) =>
-    s.replace('AM', 'पूर्वाह्न').replace('PM', 'अपराह्न');
-  const mapPeriodOr = (s: string) =>
-    s.replace('AM', 'ପୂର୍ବାହ୍ନ').replace('PM', 'ଅପରାହ୍ନ');
+  // Same day-part words as `formatTime` in i18n.tsx
+  const partIdx = (min: number) => {
+    const h = Math.floor((((Math.round(min) % 1440) + 1440) % 1440) / 60);
+    return h < 4 ? 0 : h < 7 ? 1 : h < 12 ? 2 : h < 17 ? 3 : h < 20 ? 4 : 5;
+  };
+  const HI_PARTS = ['निशीथ', 'प्रातः', 'पूर्वाह्न', 'अपराह्न', 'सायं', 'रात्रि'];
+  const OR_PARTS = ['ନିଶୀଥ', 'ପ୍ରାତଃ', 'ପୂର୍ବାହ୍ନ', 'ଅପରାହ୍ନ', 'ସନ୍ଧ୍ୟା', 'ରାତ୍ରି'];
+  const withPart = (text: string, min: number, parts: string[]) => text.replace(/AM|PM/, parts[partIdx(min)]);
 
   return {
-    or: `${toOdiaDigits(mapPeriodOr(sEn))} – ${toOdiaDigits(mapPeriodOr(eEn))}`,
-    hi: `${toDevaDigits(mapPeriodHi(sEn))} – ${toDevaDigits(mapPeriodHi(eEn))}`,
-    en: `${sEn} – ${eEn}`,
+    or: timeRange(toOdiaDigits(withPart(sEn, startMin, OR_PARTS)), toOdiaDigits(withPart(eEn, endMin, OR_PARTS))),
+    hi: timeRange(toDevaDigits(withPart(sEn, startMin, HI_PARTS)), toDevaDigits(withPart(eEn, endMin, HI_PARTS))),
+    en: timeRange(sEn, eEn),
   };
 }
 
@@ -331,7 +347,7 @@ export function computeMonthStartForSankranti(
   const dSank = getIstCivilDateParts(sankrantiDate);
   const sankMs = sankrantiDate.getTime();
 
-  if (rule === 'punjab_sangrand') {
+  if (rule === 'punjab_sangrand' || rule === 'odisha_transit_day') {
     return dSank;
   }
 
@@ -373,6 +389,8 @@ export function computeMonthStartForSankranti(
  * - 'tamil_sunset' — Drik / Dharmashastra rule: transit before sunset → that day, after sunset → next day
  *   (Makar Sankranti 14 Jan 2026 for a 3:13 PM transit; Odisha Pana Sankranti 14 Apr 2024 for a 9:15 PM transit).
  * - 'punjab_sangrand' — civil date of the transit (Sangrand, Harela, Kaveri Teerthodbhava, Makaravilakku).
+ * - 'odisha_transit_day' — day 1 of the Odia solar month: the civil day of the transit, at any hour
+ *   (Drik Panchang Odia Panji: transit 14 Apr 2025 3:30 AM -> Baisakha 1 = 14 Apr; 14 Jan 2023 8:57 PM -> Magha 1 = 14 Jan).
  * - 'odisha_sunrise' — first sunrise with the Sun in the new sign (Vishu: Vishukkani at dawn).
  * - 'bengal_midnight' / 'kerala_aparahna' — first day of the Bengali / Malayalam month.
  * `offsetDays: -1` keeps the festival on the last day of the old month (Poush Sankranti, Vishwakarma Puja).
@@ -544,95 +562,61 @@ export function computeRegionalSolarDate(
   };
 }
 
-// Traditional 8-part Rahu / Yama indices (1-based) so Nalla Neram never overlaps
+// Rahu Kaal / Yamagandam part of the day (1-based, Sunday first)
 const RAHU_PART_IDX = [8, 2, 7, 5, 6, 4, 3];
 const YAMA_PART_IDX = [5, 4, 3, 2, 1, 7, 6];
 
-// Safe 0-based daytime part assignments derived from classical Tamil Vakya Nalla Neram:
-// Sun: P1 & P6 | Mon: P0 & P7 | Tue: P1 & P7 | Wed: P2 & P7 | Thu: P3 & P7 | Fri: P2 & P7 | Sat: P1 & P7
-const NALLA_PARTS: Array<[number, number]> = [
-  [1, 6],
-  [0, 7],
-  [1, 7],
-  [2, 7],
-  [3, 7],
-  [2, 7],
-  [1, 7],
+// Gowri Panchangam: day and night are 8 equal parts each, named by the weekday (Sunday first).
+// Table as published by Drik Panchang (Tamil Gowri Panchangam, 13–19 Dec 2026); the good parts also
+// match a Chennai daily calendar of those days. Printed "Nalla Neram" hours differ from one calendar
+// to another, so only this table is shown.
+const u: GowriId = 'uthi', a: GowriId = 'amirdha', l: GowriId = 'laabam', d: GowriId = 'dhanam';
+const s: GowriId = 'sugam', o: GowriId = 'soram', v: GowriId = 'visham', r: GowriId = 'rogam';
+export const GOWRI_DAY: readonly (readonly GowriId[])[] = [
+  [u, a, r, l, d, s, o, v],
+  [a, v, r, l, d, s, o, u],
+  [r, l, d, s, o, u, v, a],
+  [l, d, s, o, v, u, a, r],
+  [d, s, o, u, a, v, r, l],
+  [s, o, u, v, a, r, l, d],
+  [o, u, v, a, r, l, d, s],
 ];
-
-// Gowri Nalla Neram: safe daytime part (never colliding with Rahu/Yama) + post-sunset part (Sun uses P5 daytime)
-const GOWRI_DAY_PART = [3, 2, 4, 2, 4, 4, 3];
-const GOWRI_EVENING_DEF: Array<{ type: 'day'; part: number } | { type: 'nightOffset'; minutesAfterSunset: number }> = [
-  { type: 'day', part: 5 },
-  { type: 'nightOffset', minutesAfterSunset: 90 },
-  { type: 'nightOffset', minutesAfterSunset: 90 },
-  { type: 'nightOffset', minutesAfterSunset: 30 },
-  { type: 'nightOffset', minutesAfterSunset: 30 },
-  { type: 'nightOffset', minutesAfterSunset: 30 },
-  { type: 'nightOffset', minutesAfterSunset: 30 },
+export const GOWRI_NIGHT: readonly (readonly GowriId[])[] = [
+  [d, s, o, v, u, a, r, l],
+  [s, o, u, a, v, r, l, d],
+  [o, u, v, a, r, l, d, s],
+  [u, a, r, l, d, s, o, v],
+  [a, v, r, l, d, s, o, u],
+  [r, l, d, s, o, u, v, a],
+  [l, d, s, o, u, v, a, o],
 ];
+const GOWRI_NAME: Partial<Record<GowriId, TrilingualText>> = {
+  uthi: { or: 'ଉତ୍ତି', hi: 'उत्ति', en: 'Uthi' },
+  amirdha: { or: 'ଅମୃତମ୍', hi: 'अमृतम्', en: 'Amirdha' },
+  laabam: { or: 'ଲାଭମ୍', hi: 'लाभम्', en: 'Laabam' },
+  dhanam: { or: 'ଧନମ୍', hi: 'धनम्', en: 'Dhanam' },
+  sugam: { or: 'ସୁଖମ୍', hi: 'सुखम्', en: 'Sugam' },
+};
 
-function safePartWindow(
-  sunriseMinutes: number,
-  partDuration: number,
-  partIdx: number
-): [number, number] {
-  const partStart = Math.round(sunriseMinutes + partIdx * partDuration);
-  const partEnd = Math.round(sunriseMinutes + (partIdx + 1) * partDuration);
-  const span = Math.max(30, partEnd - partStart);
-  const dur = Math.min(60, span);
-  const pad = Math.floor((span - dur) / 2);
-  const s = partStart + pad;
-  return [s, s + dur];
-}
-
-/**
- * Calculates local sunrise/sunset-anchored Tamil Nalla Neram & Gowri Nalla Neram
- * guaranteed free of Rahu Kalam & Yamagandam overlap across all 7 weekdays.
- */
+/** Good Gowri parts; day parts that fall in Rahu Kaal or Yamagandam are left out. */
 export function calculateTamilNallaNeram(
   weekdayIdx: number,
   sunriseMinutes: number,
-  sunsetMinutes: number
+  sunsetMinutes: number,
+  nextSunriseMinutes: number = sunriseMinutes + 1440
 ): TamilNallaNeramInfo {
   const wd = ((weekdayIdx % 7) + 7) % 7;
-  const partDuration = (sunsetMinutes - sunriseMinutes) / 8;
-
-  const [nMornPart, nEvePart] = NALLA_PARTS[wd];
-  // Double-guard against Rahu/Yama overlap by construction (verify & shift if extreme latitude compresses part)
-  const avoidParts = new Set([RAHU_PART_IDX[wd] - 1, YAMA_PART_IDX[wd] - 1]);
-  const pickSafePart = (preferred: number, forbidOther?: number) => {
-    if (!avoidParts.has(preferred) && preferred !== forbidOther) return preferred;
-    for (let p = 0; p < 8; p++) {
-      if (!avoidParts.has(p) && p !== forbidOther) return p;
-    }
-    return preferred;
-  };
-
-  const safeNMorn = pickSafePart(nMornPart);
-  const safeNEve = pickSafePart(nEvePart, safeNMorn);
-  const [nmStart, nmEnd] = safePartWindow(sunriseMinutes, partDuration, safeNMorn);
-  const [neStart, neEnd] = safePartWindow(sunriseMinutes, partDuration, safeNEve);
-
-  const safeGDay = pickSafePart(GOWRI_DAY_PART[wd]);
-  const [gmStart, gmEnd] = safePartWindow(sunriseMinutes, partDuration, safeGDay);
-
-  const gEveDef = GOWRI_EVENING_DEF[wd];
-  let geStart: number;
-  let geEnd: number;
-  if (gEveDef.type === 'day') {
-    const safeGEveDay = pickSafePart(gEveDef.part, safeGDay);
-    [geStart, geEnd] = safePartWindow(sunriseMinutes, partDuration, safeGEveDay);
-  } else {
-    geStart = Math.round(sunsetMinutes + gEveDef.minutesAfterSunset);
-    geEnd = geStart + 60;
-  }
-
+  const parts = (ids: readonly GowriId[], from: number, to: number, skip: number[]): GowriPart[] =>
+    ids.flatMap((id, i) => {
+      const name = GOWRI_NAME[id];
+      if (!name || skip.includes(i + 1)) return [];
+      const startMin = Math.round(from + (i * (to - from)) / 8);
+      const endMin = Math.round(from + ((i + 1) * (to - from)) / 8);
+      return [{ id, name, window: formatWindowTrilingual(startMin, endMin), startMin, endMin }];
+    });
   return {
-    nallaNeramMorning: formatWindowTrilingual(nmStart, nmEnd),
-    nallaNeramEvening: formatWindowTrilingual(neStart, neEnd),
-    gowriMorning: formatWindowTrilingual(gmStart, gmEnd),
-    gowriEvening: formatWindowTrilingual(geStart, geEnd),
+    gowriDay: parts(GOWRI_DAY[wd], sunriseMinutes, sunsetMinutes, [RAHU_PART_IDX[wd], YAMA_PART_IDX[wd]]),
+    gowriNight: parts(GOWRI_NIGHT[wd], sunsetMinutes, nextSunriseMinutes, []),
   };
 }
 
@@ -789,7 +773,7 @@ export function calculateRegionalCalendarInfo(params: RegionalCalendarParams): R
   const isGujarat = stateEn === 'Gujarat';
 
   const ruleMap: Partial<Record<RegionalCalendarSystemId, RegionalSankrantiRule>> = {
-    odisha_solar: 'odisha_sunrise',
+    odisha_solar: 'odisha_transit_day',
     tamil_thirukanitha: 'tamil_sunset',
     kerala_kollavarsham: 'kerala_aparahna',
     bengal_bangabda: 'bengal_midnight',
@@ -824,7 +808,7 @@ export function calculateRegionalCalendarInfo(params: RegionalCalendarParams): R
         },
         fullDateLine: {
           or: `${m.or} ${toOdiaDigits(solar.solarDay)} ଦିନ`,
-          hi: `${m.hi} ${toDevaDigits(solar.solarDay)} दिन`,
+          hi: `${m.hi} ${toDevaDigits(solar.solarDay)}`,
           en: `${m.en} Day ${solar.solarDay}`,
         },
         primaryEra:

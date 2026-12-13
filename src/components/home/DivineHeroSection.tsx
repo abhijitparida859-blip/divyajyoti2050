@@ -12,7 +12,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Compass,
   MapPin,
   Moon,
   MoonStar,
@@ -29,7 +28,8 @@ import { useI18n } from '../../localization/i18n';
 import { NAKSHATRA_NAMES, TITHI_NAMES, calculatePanjika } from '../../core/panjika/panjika_engine';
 import { formatIstClock, getIstCivilDateParts, getIstClockMinutes } from '../../core/astronomy/istTime';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
-import { LimbProgressTile, istDaysBetween } from './LimbProgressTile';
+import { LimbProgressTile, limbUntilLabel } from './LimbProgressTile';
+import { MoonPhaseDisc, SunDayArc } from './SunMoonPicture';
 import { SacredHeroEmblem3D } from './SacredHeroEmblem3D';
 import { TwinkleStars } from '../common/TwinkleStars';
 import { SevaBadge } from '../layout/SevaIcons';
@@ -80,6 +80,8 @@ interface Props {
   odiaSolarLabel?: string;
   lunarMonthLabel?: string;
   chandraRashiLabel?: string;
+  /** "until 09:12 PM, then Kumbha" — already localized. */
+  chandraRashiUntil?: string;
   suryaRashiLabel?: string;
   isOdishaState?: boolean;
   stateEn?: string;
@@ -98,8 +100,9 @@ interface Props {
   nowSlot?: React.ReactNode;
   /** Panchang tradition chip, shown under the month/era line it decides. */
   paddhatiSlot?: React.ReactNode;
-  /** Detailed 5-limb tiles shown when the user taps "Full details" in the Panchang card. */
-  limbsDetailSlot?: React.ReactNode;
+  /** Night length and season, shown under the Sun & Moon tiles. */
+  nightLabel?: string;
+  rituLabel?: string;
   /** Opens the 3D Moon view (link inside the Sun & Moon card). */
   onOpenMoon3D?: () => void;
   /** Second Gita verse of the day (shown as verse 2 of 2 in the Gita card). */
@@ -134,15 +137,13 @@ const cardCls = 'dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-d
 
 export const DivineHeroSection: React.FC<Props> = (p) => {
   const { day, language, formatNumber, formatTime } = p;
-  const { tTithiFromKey, tNakshatra, tYoga, tKarana } = useI18n();
+  const { tTithiFromKey, tNakshatra, tYoga, tKarana, tKaranaType, tGraha } = useI18n();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
   const lat = p.latitude ?? 19.8135;
   const lon = p.longitude ?? 85.8312;
 
-  // "Full details" of the 5 limbs (collapsed by default so the page stays short)
-  const [limbsDetailOpen, setLimbsDetailOpen] = useState(false);
   // Which Gita verse of the day is shown (1 = primary, 2 = secondary)
   const [shlokaIdx, setShlokaIdx] = useState<0 | 1>(0);
   useEffect(() => {
@@ -235,7 +236,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
     const s = parseClockMinutes(day.panjika.sunset);
     if (r == null || s == null || s <= r) return null;
     const mins = s - r;
-    const totalPalas = Math.round((mins / 24) * 60);
+    const totalPalas = Math.ceil((mins / 24) * 60 - 0.5); // halves go to the night, so both add up to 60 Ghati
     const ghati = Math.floor(totalPalas / 60);
     const pala = totalPalas % 60;
     return { h: Math.floor(mins / 60), m: mins % 60, ghati, pala };
@@ -292,11 +293,12 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
     .filter(Boolean)
     .join(' · ');
 
+  // "Makara (Capricorn) (17° 18′)" -> name + degrees: only the last bracket holds the degrees
+  const [, moonRashiName = p.chandraRashiLabel, moonRashiDegrees = ''] = (p.chandraRashiLabel || '').match(/^(.*) \(([^()]*)\)$/) || [];
   const limbTile = 'rounded-2xl bg-dj-surface-2 px-3 py-2.5 min-w-0';
   // flex-wrap + break-words: at "Extra large" text on 360px phones the badges and
   // "(+next day)" suffixes must wrap inside the tile instead of spilling past it.
   const limbLabel = 'flex flex-wrap items-center gap-1.5 text-xs font-semibold text-dj-muted';
-  const limbValue = 'mt-1 text-base font-semibold leading-snug break-words';
   const limbSub = 'mt-0.5 text-xs text-dj-muted leading-snug break-words';
 
   const makeEmblem = (size?: 'compact' | 'large') => (
@@ -341,9 +343,13 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               </div>
             );
 
+  const sunriseNote = (name: string) =>
+    liveAstro.isPreDawn
+      ? L(`ଆସନ୍ତା ସୂର୍ଯ୍ୟୋଦୟରେ: ${name}`, `आने वाले सूर्योदय पर: ${name}`, `At the coming sunrise: ${name}`)
+      : L(`ସୂର୍ଯ୍ୟୋଦୟରେ: ${name}`, `सूर्योदय पर: ${name}`, `At sunrise: ${name}`);
   const limbsCard = (
       <section data-testid="hero-limbs-card" className={cardCls}>
-        <h3 className="text-base font-semibold mb-2.5 flex items-center gap-2">
+        <h3 data-card-title="" className="text-base font-semibold mb-2.5 flex items-center gap-2">
           <SevaBadge id="calendar" />
           {L('ଆଜିର ପଞ୍ଚାଙ୍ଗ', 'पंचांग', 'Panchang')}
           <TwinkleStars seed={1} />
@@ -376,6 +382,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               icon={<Moon className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />}
               title={L('ତିଥି', 'तिथि', 'Tithi')}
               value={displayedTithiLabel}
+              sunriseNote={liveAstro.hasTithiTransitioned ? sunriseNote(p.tithiLabel) : undefined}
               next={tTithiFromKey(nextTithiKey(activePanjika.tithi.number))}
             />
             <LimbProgressTile
@@ -385,13 +392,8 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               icon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />}
               title={L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra')}
               value={displayedNakshatraLabel}
-              note={`${L('ପାଦ', 'पाद', 'Pada')} ${formatNumber(displayedPada)}${
-                liveAstro.hasNakshatraTransitioned
-                  ? liveAstro.isPreDawn
-                    ? L(` • ଆସନ୍ତା ଉଦୟ: ${p.nakshatraLabel}`, ` • आगामी उदया: ${p.nakshatraLabel}`, ` • Upcoming: ${p.nakshatraLabel}`)
-                    : L(` • ଉଦୟ: ${p.nakshatraLabel}`, ` • उदय: ${p.nakshatraLabel}`, ` • Udaya: ${p.nakshatraLabel}`)
-                  : ''
-              }`}
+              note={`${L('ପାଦ', 'पाद', 'Pada')} ${formatNumber(displayedPada)} · ${L('ସ୍ୱାମୀ', 'स्वामी', 'Lord')} ${tGraha(activePanjika.nakshatra.ruler)}`}
+              sunriseNote={liveAstro.hasNakshatraTransitioned ? sunriseNote(p.nakshatraLabel) : undefined}
               next={tNakshatra(NAKSHATRA_NAMES[activePanjika.nakshatra.number % 27])}
             />
             <LimbProgressTile
@@ -401,6 +403,11 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               icon={<Orbit className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />}
               title={L('ଯୋଗ', 'योग', 'Yoga')}
               value={displayedYogaLabel}
+              note={L(
+                `${formatNumber(27)} ଯୋଗରୁ ${formatNumber(activePanjika.yoga.number)} ନମ୍ବର`,
+                `${formatNumber(27)} योगों में ${formatNumber(activePanjika.yoga.number)}वाँ`,
+                `${activePanjika.yoga.number} of 27`
+              )}
               next={activePanjika.yoga.nextNameKey ? tYoga(activePanjika.yoga.nextNameKey) : undefined}
             />
             <LimbProgressTile
@@ -417,46 +424,38 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                 ) : undefined
               }
               value={displayedKaranaLabel}
+              note={tKaranaType(activePanjika.karana.type)}
               next={secondKaranaLabel}
             />
           </div>
         )}
 
-        {/* Full 5-limb details (Tithi paksha & progress, Nakshatra lord, Yoga index, Karana type …) */}
-        {p.compact && p.limbsDetailSlot && <div data-testid="hero-limbs-detail" className="mt-2.5">{p.limbsDetailSlot}</div>}
-        {!p.compact && p.limbsDetailSlot && (
-          <>
-            <button
-              type="button"
-              data-testid="hero-limbs-detail-toggle"
-              aria-expanded={limbsDetailOpen}
-              onClick={() => setLimbsDetailOpen((v) => !v)}
-              className="mt-2.5 w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-dj-line px-3 min-h-[2.75rem] text-sm font-semibold text-dj-accent hover:bg-dj-surface-2 cursor-pointer active:scale-[0.99]"
-            >
-              <span>
-                {limbsDetailOpen
-                  ? L('ବିବରଣୀ ବନ୍ଦ କରନ୍ତୁ', 'विवरण बंद करें', 'Hide details')
-                  : L('ପୂରା ବିବରଣୀ', 'पूरा विवरण', 'Full details')}
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 transition-transform ${limbsDetailOpen ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
-            {limbsDetailOpen && (
-              <div data-testid="hero-limbs-detail" className="mt-2.5">
-                {p.limbsDetailSlot}
-              </div>
-            )}
-          </>
-        )}
+        <details data-testid="hero-limbs-help" className="group mt-2.5 rounded-2xl border border-dj-line px-3 text-sm">
+          <summary className="flex min-h-[2.75rem] items-center justify-between gap-2 font-semibold list-none [&::-webkit-details-marker]:hidden text-dj-accent cursor-pointer">
+            {L('ଏହି ପାଞ୍ଚ ଅଙ୍ଗ କ’ଣ?', 'ये पाँच अंग क्या हैं?', 'What are these five limbs?')}
+            <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <ul className="space-y-1.5 pb-3 text-dj-muted leading-snug">
+            {[
+              [L('ତିଥି', 'तिथि', 'Tithi'), L('ଚନ୍ଦ୍ରଙ୍କ ଦିନ; ମାସରେ ୩୦ଟି। ପର୍ବ ଓ ବ୍ରତ ଏଥିରୁ ଠିକ୍ ହୁଏ।', 'चंद्रमा का दिन; महीने में ३०। पर्व और व्रत इसी से तय होते हैं।', 'The lunar day, 30 in a month. Festivals and vrats are fixed by it.')],
+              [L('ବାର', 'वार', 'Vaara'), L('ସୂର୍ଯ୍ୟୋଦୟରୁ ପରଦିନ ସୂର୍ଯ୍ୟୋଦୟ ପର୍ଯ୍ୟନ୍ତ ସପ୍ତାହର ଦିନ।', 'सूर्योदय से अगले सूर्योदय तक सप्ताह का दिन।', 'The weekday, from one sunrise to the next.')],
+              [L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra'), L('ଚନ୍ଦ୍ର ଯେଉଁ ତାରା ସମୂହରେ ଅଛନ୍ତି; ୨୭ଟି। ନାମକରଣ ଓ ମୁହୂର୍ତ୍ତରେ ଦେଖାଯାଏ।', 'चंद्रमा जिस तारा-समूह में हैं; कुल २७। नामकरण और मुहूर्त में देखा जाता है।', 'The star group the Moon is in, 27 in all. Used for naming and muhurta.')],
+              [L('ଯୋଗ', 'योग', 'Yoga'), L('ସୂର୍ଯ୍ୟ ଓ ଚନ୍ଦ୍ରଙ୍କ ସ୍ଥିତିର ଯୋଗଫଳ; ୨୭ଟି।', 'सूर्य और चंद्रमा की स्थिति का जोड़; कुल २७।', 'The sum of the places of the Sun and the Moon, 27 in all.')],
+              [L('କରଣ', 'करण', 'Karana'), L('ଅଧା ତିଥି। ବିଷ୍ଟି କରଣକୁ ଭଦ୍ରା କହନ୍ତି; ସେଥିରେ ଶୁଭ କାମ ହୁଏ ନାହିଁ।', 'आधी तिथि। विष्टि करण को भद्रा कहते हैं; उसमें शुभ काम नहीं करते।', 'Half a Tithi. Vishti Karana is Bhadra, avoided for auspicious work.')],
+            ].map(([name, text]) => (
+              <li key={name}>
+                <span className="font-semibold text-dj-text">{name}:</span> {text}
+              </li>
+            ))}
+          </ul>
+        </details>
       </section>
   );
 
   const sunMoonCard = sunTimes && (
         <section data-testid="hero-sun-moon-card" className={cardCls}>
           <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1.5">
-            <h3 className="text-base font-semibold flex items-center gap-2">
+            <h3 data-card-title="" className="text-base font-semibold flex items-center gap-2">
               <SevaBadge id="lagna" />
               {L('ସୂର୍ଯ୍ୟ ଓ ଚନ୍ଦ୍ର', 'सूर्य व चंद्र', 'Sun & Moon')}
               <TwinkleStars seed={2} />
@@ -474,6 +473,41 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               </button>
             )}
           </div>
+          <SunDayArc
+            sunriseMin={sunriseMinVal}
+            sunsetMin={sunsetMinVal}
+            nowMin={liveAstro.isViewingToday ? istMinNow : null}
+            riseLabel={sunTimes.rise}
+            setLabel={sunTimes.set}
+            ariaLabel={L(
+              `ସୂର୍ଯ୍ୟୋଦୟ ${sunTimes.rise}, ସୂର୍ଯ୍ୟାସ୍ତ ${sunTimes.set}`,
+              `सूर्योदय ${sunTimes.rise}, सूर्यास्त ${sunTimes.set}`,
+              `Sunrise ${sunTimes.rise}, sunset ${sunTimes.set}`
+            )}
+          />
+          {pakshaInfo && (
+            <div data-testid="hero-moon-phase" className="my-2 flex items-center gap-3 rounded-2xl bg-dj-surface-2 p-2.5">
+              <MoonPhaseDisc
+                illum={activePanjika?.moonPhase ?? 0}
+                waxing={pakshaInfo.isShukla}
+                ariaLabel={L(
+                  `ଚନ୍ଦ୍ର ଆଲୋକ ${formatNumber(pakshaInfo.illumPct)}%`,
+                  `चंद्र प्रकाश ${formatNumber(pakshaInfo.illumPct)}%`,
+                  `Moon ${pakshaInfo.illumPct}% lit`
+                )}
+              />
+              <div className="min-w-0 leading-snug">
+                <div className="text-base font-semibold break-words">{displayedTithiLabel}</div>
+                <div className="text-sm text-dj-muted">
+                  {L(
+                    `ଚନ୍ଦ୍ର ${formatNumber(pakshaInfo.illumPct)}% ଆଲୋକିତ · ${pakshaInfo.isShukla ? 'ବଢ଼ୁଛନ୍ତି' : 'ଛୋଟ ହେଉଛନ୍ତି'}`,
+                    `चंद्रमा ${formatNumber(pakshaInfo.illumPct)}% प्रकाशित · ${pakshaInfo.isShukla ? 'बढ़ रहे हैं' : 'घट रहे हैं'}`,
+                    `Moon ${pakshaInfo.illumPct}% lit · ${pakshaInfo.isShukla ? 'waxing' : 'waning'}`
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             <div className={limbTile}>
               <div className={limbLabel}>
@@ -481,7 +515,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                 <span>{L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')}</span>
               </div>
               <div className="mt-1 text-lg font-semibold tabular-nums">{sunTimes.rise}</div>
-              {p.suryaRashiLabel && <div className={`${limbSub} truncate`}>{p.suryaRashiLabel}</div>}
+              {p.suryaRashiLabel && <div className={`${limbSub} break-words`}>{p.suryaRashiLabel}</div>}
             </div>
 
             <div className={limbTile}>
@@ -490,13 +524,6 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                 <span>{L('ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset')}</span>
               </div>
               <div className="mt-1 text-lg font-semibold tabular-nums">{sunTimes.set}</div>
-              <div className={`${limbSub} flex items-center gap-1`}>
-                <Compass className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>
-                  {L('ଅୟନାଂଶ', 'अयनांश', 'Ayanamsa')}{' '}
-                  {formatNumber((activePanjika?.ayanamsa ?? 24.13).toFixed(2))}°
-                </span>
-              </div>
             </div>
 
             <div className={limbTile}>
@@ -533,13 +560,14 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                 <span>{L('ଚନ୍ଦ୍ର ରାଶି', 'चंद्र राशि', 'Moon Rashi')}</span>
               </div>
               <div className="mt-1 text-base font-semibold leading-snug break-words">
-                {(p.chandraRashiLabel || '—').split(' (')[0]}
+                {moonRashiName || '—'}
               </div>
-              {p.chandraRashiLabel && p.chandraRashiLabel.includes(' (') && (
+              {moonRashiDegrees && (
                 <div className={`${limbSub} tabular-nums`}>
-                  {p.chandraRashiLabel.slice(p.chandraRashiLabel.indexOf(' (') + 2).replace(/\)$/, '')}
+                  {moonRashiDegrees}
                 </div>
               )}
+              {p.chandraRashiUntil && <div data-testid="hero-moon-rashi-until" className={`${limbSub} tabular-nums`}>{p.chandraRashiUntil}</div>}
             </div>
           </div>
 
@@ -561,18 +589,31 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
             );
           })()}
 
-          {dayLength && (
-            <div className="mt-2 flex items-center justify-center gap-2 text-xs text-dj-muted text-center">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-dj-accent" aria-hidden="true" />
-              <span>
-                {L(
-                  `ଦିନମାନ: ${formatNumber(dayLength.h)} ଘଣ୍ଟା ${formatNumber(dayLength.m)} ମିନିଟ୍ (${formatNumber(dayLength.ghati)} ଘଟୀ ${formatNumber(dayLength.pala)} ପଳ)`,
-                  `दिनमान: ${formatNumber(dayLength.h)} घंटे ${formatNumber(dayLength.m)} मिनट (${formatNumber(dayLength.ghati)} घटी ${formatNumber(dayLength.pala)} पल)`,
-                  `Day Length: ${formatNumber(dayLength.h)}h ${formatNumber(dayLength.m)}m (${formatNumber(dayLength.ghati)} Ghati ${formatNumber(dayLength.pala)} Pala)`
-                )}
-              </span>
-            </div>
-          )}
+          <dl data-testid="hero-sun-more" className="mt-2 divide-y divide-dj-line rounded-2xl bg-dj-surface-2 px-3 text-sm">
+            {[
+              dayLength && {
+                k: L('ଦିନମାନ', 'दिनमान', 'Day length'),
+                v: L(
+                  `${formatNumber(dayLength.h)} ଘଣ୍ଟା ${formatNumber(dayLength.m)} ମିନିଟ୍ (${formatNumber(dayLength.ghati)} ଘଟୀ ${formatNumber(dayLength.pala)} ପଳ)`,
+                  `${formatNumber(dayLength.h)} घंटे ${formatNumber(dayLength.m)} मिनट (${formatNumber(dayLength.ghati)} घटी ${formatNumber(dayLength.pala)} पल)`,
+                  `${dayLength.h}h ${dayLength.m}m (${dayLength.ghati} Ghati ${dayLength.pala} Pala)`
+                ),
+              },
+              p.nightLabel && { k: L('ରାତ୍ରିମାନ', 'रात्रिमान', 'Night length'), v: p.nightLabel },
+              p.rituLabel && { k: L('ଋତୁ', 'ऋतु', 'Season'), v: p.rituLabel },
+              activePanjika && {
+                k: L('ଅୟନାଂଶ (ଲାହିଡ଼ୀ)', 'अयनांश (लाहिड़ी)', 'Ayanamsa (Lahiri)'),
+                v: `${formatNumber(activePanjika.ayanamsa.toFixed(2))}°`,
+              },
+            ]
+              .filter((r): r is { k: string; v: string } => Boolean(r))
+              .map((r) => (
+                <div key={r.k} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+                  <dt className="text-dj-muted">{r.k}</dt>
+                  <dd className="font-semibold">{r.v}</dd>
+                </div>
+              ))}
+          </dl>
         </section>
       );
 
@@ -642,17 +683,8 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
   // ═══ PHONES & TABLETS: first screen only; everything else opens on its own screen ═══
   if (p.compact) {
     const shrine = getStateSacredShrine(p.stateEn || (isOdisha ? 'Odisha' : 'Delhi'));
-    /** "until tomorrow 09:12 AM": seen from now when today is shown, else from the date shown. */
-    const until = (limb?: { endTime?: string; endTimeNextDay?: boolean; endAt?: number }) => {
-      if (!limb?.endTime) return '';
-      const time = formatTime(limb.endTime);
-      const days = liveAstro.isViewingToday && limb.endAt !== undefined ? istDaysBetween(effectiveNow.getTime(), limb.endAt) : limb.endTimeNextDay ? 1 : 0;
-      if (days <= 0) return L(`${time} ପର୍ଯ୍ୟନ୍ତ`, `${time} तक`, `until ${time}`);
-      if (!liveAstro.isViewingToday) return L(`ପରଦିନ ${time} ପର୍ଯ୍ୟନ୍ତ`, `अगले दिन ${time} तक`, `until next day ${time}`);
-      return days === 1
-        ? L(`କାଲି ${time} ପର୍ଯ୍ୟନ୍ତ`, `कल ${time} तक`, `until tomorrow ${time}`)
-        : L(`ପଅରଦିନ ${time} ପର୍ଯ୍ୟନ୍ତ`, `परसों ${time} तक`, `until ${time} (+2d)`);
-    };
+    const until = (limb?: { endTime?: string; endTimeNextDay?: boolean; endAt?: number }) =>
+      limbUntilLabel(language, formatTime, limb, liveAstro.isViewingToday ? effectiveNow.getTime() : undefined);
     const cells: Array<{ id: string; title: string; value: string; note?: string; bad?: boolean }> = activePanjika
       ? [
           { id: 'nakshatra', title: L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra'), value: displayedNakshatraLabel, note: until(activePanjika.nakshatra) },
@@ -660,7 +692,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
           {
             id: 'karana',
             title: L('କରଣ', 'करण', 'Karana'),
-            value: activePanjika.karana.nameKey === 'Vishti' ? `${displayedKaranaLabel} (${L('ଭଦ୍ରା', 'भद्रा', 'Bhadra')})` : displayedKaranaLabel,
+            value: displayedKaranaLabel,
             note: until(activePanjika.karana),
             bad: activePanjika.karana.nameKey === 'Vishti',
           },
@@ -698,6 +730,15 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                 'Change the place to see the temple of that state. The nine grahas around it stand in their directions for this day.'
               )}
             </p>
+            <button
+              type="button"
+              data-testid="hero-temple-sky"
+              onClick={open('sky')}
+              className="w-full max-w-sm inline-flex items-center justify-center gap-2 rounded-2xl border border-dj-line bg-dj-surface-2 px-4 min-h-[3rem] text-base font-semibold text-dj-accent cursor-pointer active:scale-[0.98]"
+            >
+              <Orbit className="w-5 h-5" aria-hidden="true" />
+              {L('ଚନ୍ଦ୍ର ଓ ଗ୍ରହ 3D ରେ ଦେଖନ୍ତୁ', 'चंद्र और ग्रह 3D में देखें', 'See the Moon and planets in 3D')}
+            </button>
           </section>
         ),
       },
@@ -721,7 +762,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               {p.detail === 'temple' ? <span className="block w-[160px] h-[160px] md:w-[220px] md:h-[220px]" /> : compactEmblem}
             </button>
             <button type="button" data-testid="hero-tithi-btn" onClick={open('limbs')} className="min-w-0 text-left cursor-pointer space-y-1">
-              <span data-testid="hero-tithi-title" className="block font-serif text-[1.625rem] md:text-[2.5rem] font-bold leading-tight break-words">
+              <span data-testid="hero-tithi-title" className="block font-serif text-[min(1.625rem,7vw)] md:text-[2.5rem] font-bold leading-tight break-words">
                 {displayedTithiLabel}
               </span>
               <span className="flex items-start gap-1.5 text-sm font-medium leading-snug">
@@ -769,7 +810,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
             ))}
           </button>
           {sunTimes && (
-            <button type="button" data-testid="hero-sun-open" onClick={open('sun')} className="mt-1 grid w-full grid-cols-3 gap-1 text-left cursor-pointer">
+            <button type="button" data-testid="hero-sun-open" onClick={open('sun')} className="mt-1 grid min-h-[2.75rem] w-full grid-cols-3 gap-1 text-left cursor-pointer">
               {[
                 { id: 'sunrise', icon: <Sunrise className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />, title: L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise'), value: sunTimes.rise },
                 { id: 'sunset', icon: <Sunset className="w-4 h-4 shrink-0 text-orange-500" aria-hidden="true" />, title: L('ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset'), value: sunTimes.set },
@@ -913,9 +954,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                 <div className="inline-flex items-center gap-1.5 text-sm font-medium">
                   <Clock className="w-4 h-4 text-dj-accent shrink-0" aria-hidden="true" />
                   <span>
-                    {L('ସକ୍ରିୟ ଶେଷ:', 'सक्रिय समाप्ति:', 'Active until:')}{' '}
-                    {formatTime(activePanjika.tithi.endTime)}
-                    {activePanjika.tithi.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''}
+                    {limbUntilLabel(language, formatTime, activePanjika.tithi, liveAstro.isViewingToday ? effectiveNow.getTime() : undefined)}
                   </span>
                 </div>
               ) : (

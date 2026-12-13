@@ -66,7 +66,7 @@ export const PanjikaDateBar = React.forwardRef<HTMLDivElement, DateBarProps>(
             <div className="flex items-center justify-center gap-2 min-h-[2.75rem] px-1 text-center pointer-events-none">
               <CalendarDays className="w-5 h-5 shrink-0 text-dj-accent" aria-hidden="true" />
               <div className="min-w-0 leading-tight">
-                <div className="text-base font-semibold truncate">{weekdayLabel}</div>
+                <div className="text-base font-semibold truncate">{weekdayLabel.split(' (')[0]}</div>
                 <div className="text-sm text-dj-muted truncate">{dateLabel}</div>
               </div>
               <ChevronDown className="w-4 h-4 shrink-0 text-dj-muted" aria-hidden="true" />
@@ -141,7 +141,7 @@ export const PanjikaPaddhatiChip: React.FC<PaddhatiChipProps> = ({ label, title,
     className="max-w-full inline-flex items-center gap-2 rounded-full border border-dj-line bg-dj-surface-2 px-3.5 min-h-[2.75rem] text-sm font-medium text-dj-text hover:border-dj-accent/60 cursor-pointer active:scale-[0.98]"
   >
     <BookOpen className="w-4 h-4 shrink-0 text-dj-accent" aria-hidden="true" />
-    <span className="truncate">{label}</span>
+    <span className="min-w-0 py-1 text-left leading-snug line-clamp-2">{label}</span>
     <ChevronDown className="w-4 h-4 shrink-0 text-dj-muted" aria-hidden="true" />
   </button>
 );
@@ -162,8 +162,6 @@ interface PaddhatiSheetProps {
   onSelect: (id: string) => void;
   /** Short note about how the chosen tradition differs (from the engine). */
   noteText?: string;
-  /** Authority / source line for the chosen tradition. */
-  authorityText?: string;
 }
 
 /** Bottom sheet to choose the Panchang tradition (Purnimanta, Amanta, Solar, Odia Panji …). */
@@ -176,7 +174,6 @@ export const PanjikaPaddhatiSheet: React.FC<PaddhatiSheetProps> = ({
   selectedId,
   onSelect,
   noteText,
-  authorityText,
 }) => {
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   return (
@@ -186,15 +183,15 @@ export const PanjikaPaddhatiSheet: React.FC<PaddhatiSheetProps> = ({
       title={title}
       closeLabel={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
       testId="panjika-paddhati-sheet"
+      backKey="djPaddhatiSheet"
     >
       <div className="space-y-3">
-        {(noteText || authorityText) && (
+        {noteText && (
           <div
             data-testid="panjika-edition-note"
             className="rounded-2xl border border-dj-line bg-dj-surface p-3 text-sm text-dj-muted space-y-1"
           >
-            {noteText && <p className="text-dj-text leading-relaxed">{noteText}</p>}
-            {authorityText && <p className="leading-relaxed">{authorityText}</p>}
+            <p className="text-dj-text leading-relaxed">{noteText}</p>
           </div>
         )}
         <div role="radiogroup" aria-label={title} className="space-y-2">

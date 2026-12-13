@@ -7,6 +7,7 @@
 // ============================================================================
 import React, { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
+import { timeRange } from '../../core/ui/timeRange';
 import { DayPanjika, MuhurtaWindow } from '../../types/panjika';
 import { MoonStar, Sunrise, Sunset, Sparkles, ShieldAlert, Clock, Calendar } from 'lucide-react';
 import { clockToIstInstant, pad2, parseClock } from './divineTime';
@@ -374,10 +375,10 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
           <circle cx="192" cy="66" r="4.2" fill="rgba(244,63,94,0.28)" />
           <circle cx="192" cy="66" r="2.2" fill="#f43f5e" />
 
-          <text x="28" y="83" textAnchor="middle" fill="#fdba74" fontSize="7.2" fontWeight="bold">
+          <text x="28" y="83" textAnchor="middle" fill="#fdba74" fontSize="8.4" fontWeight="bold">
             {isDay ? L('ଉଦୟ', 'उदय', 'RISE') : L('ଅସ୍ତ', 'अस्त', 'SET')}
           </text>
-          <text x="192" y="83" textAnchor="middle" fill="#fda4af" fontSize="7.2" fontWeight="bold">
+          <text x="192" y="83" textAnchor="middle" fill="#fda4af" fontSize="8.4" fontWeight="bold">
             {isDay ? L('ଅସ୍ତ', 'अस्त', 'SET') : L('ଉଦୟ', 'उदय', 'RISE')}
           </text>
         </svg>
@@ -509,22 +510,20 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
             </div>
 
             <div className="text-base font-semibold text-dj-text leading-snug tabular-nums">
-              {formatTime(e.win.start)} – {formatTime(e.win.end)}
+              {timeRange(formatTime(e.win.start), formatTime(e.win.end))}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
               <span className="min-w-0 text-dj-muted leading-snug">{e.subLabel}</span>
-              {(e.status === 'live' || e.status === 'soon' || e.status === 'done') && (
+              {(e.status === 'live' || e.status === 'soon') && (
                 <span
                   className={`shrink-0 font-semibold tabular-nums ${
-                    e.status === 'live' ? 'text-dj-text' : e.status === 'soon' ? 'text-dj-accent' : 'text-dj-muted'
+                    e.status === 'live' ? 'text-dj-text' : 'text-dj-accent'
                   }`}
                 >
                   {e.status === 'live'
                     ? `${L('ଶେଷ:', 'शेष:', 'Left:')} ${fmtMs(e.remainingMs)}`
-                    : e.status === 'soon'
-                      ? `${L('ଆରମ୍ଭ:', 'प्रारंभ:', 'In:')} ${fmtMs(e.remainingMs)}`
-                      : L('ସରିଗଲା', 'समाप्त', 'Ended')}
+                    : `${L('ଆରମ୍ଭ:', 'प्रारंभ:', 'In:')} ${fmtMs(e.remainingMs)}`}
                 </span>
               )}
             </div>

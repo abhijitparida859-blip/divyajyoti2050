@@ -253,126 +253,77 @@ export function calculateAstronomicalMoonrise(
 }
 
 /**
- * Finds the exact instant (within ~1 min) when Moon-Sun elongation reaches `targetDeg`
- * after `startDate` via secant/bisection against `calculatePlanetaryPositions`.
+ * The moment after `startDate` at which a steadily growing angle reaches `targetDeg`, to about one second
+ * (bracketed false-position search on the real ephemeris). The same limb end therefore comes out as the
+ * same minute whatever the start moment is.
  */
+function findAngleInstant(
+  startDate: Date,
+  targetDeg: number,
+  currentDeg: number,
+  degPerDay: number,
+  angleAt: (p: ReturnType<typeof calculatePlanetaryPositions>) => number
+): Date {
+  const startMs = startDate.getTime();
+  const signedDist = (ms: number): number => {
+    let diff = normalizeDegrees(angleAt(calculatePlanetaryPositions(new Date(ms)))) - targetDeg;
+    if (diff > 180) diff -= 360;
+    if (diff < -180) diff += 360;
+    return diff;
+  };
+  const estMs = startMs + (normalizeDegrees(targetDeg - currentDeg) / degPerDay) * 86400000;
+  let loMs = Math.max(startMs, estMs - 4.5 * 3600000);
+  let hiMs = estMs + 4.5 * 3600000;
+  let loDist = signedDist(loMs);
+  if (loDist > 0) {
+    loMs = startMs;
+    loDist = signedDist(loMs);
+  }
+  let hiDist = signedDist(hiMs);
+  if (hiDist < 0) {
+    hiMs += 6 * 3600000;
+    hiDist = signedDist(hiMs);
+  }
+
+  let side = 0;
+  let root = (loMs + hiMs) / 2;
+  for (let i = 0; i < 20 && hiMs - loMs > 500; i++) {
+    root = hiDist > loDist ? (loMs * hiDist - hiMs * loDist) / (hiDist - loDist) : (loMs + hiMs) / 2;
+    const dist = signedDist(root);
+    if (Math.abs(dist) < 2e-5) break; // 2e-5 deg of the Moon = about 0.15 s
+    if (dist < 0) {
+      loMs = root;
+      loDist = dist;
+      if (side === -1) hiDist /= 2;
+      side = -1;
+    } else {
+      hiMs = root;
+      hiDist = dist;
+      if (side === 1) loDist /= 2;
+      side = 1;
+    }
+  }
+  return new Date(Math.round(root / 1000) * 1000);
+}
+
+/** End of the running Tithi (Moon − Sun reaches the next multiple of 12°). */
 export function findExactTithiEndInstant(startDate: Date, currentTithiNumber: number, currentElongDeg: number): Date {
-  const targetDeg = (currentTithiNumber * 12) % 360;
-  const remDeg = normalizeDegrees(targetDeg - currentElongDeg);
-  const estHours = (remDeg / 12.19075) * 24;
-  let loMs = startDate.getTime() + Math.max(0, (estHours - 4.5) * 3600000);
-  let hiMs = startDate.getTime() + (estHours + 4.5) * 3600000;
-
-  const signedDist = (ms: number): number => {
-    const p = calculatePlanetaryPositions(new Date(ms));
-    const el = normalizeDegrees(p.moon - p.sun);
-    let diff = el - targetDeg;
-    if (diff > 180) diff -= 360;
-    if (diff < -180) diff += 360;
-    return diff;
-  };
-
-  if (signedDist(loMs) > 0) loMs = startDate.getTime();
-  if (signedDist(hiMs) < 0) hiMs += 6 * 3600000;
-
-  for (let i = 0; i < 9; i++) {
-    const mid = (loMs + hiMs) * 0.5;
-    if (signedDist(mid) < 0) loMs = mid;
-    else hiMs = mid;
-  }
-  return new Date((loMs + hiMs) * 0.5);
+  return findAngleInstant(startDate, (currentTithiNumber * 12) % 360, currentElongDeg, 12.19075, (p) => p.moon - p.sun);
 }
 
-/**
- * Finds the exact instant (within ~1 min) when Moon sidereal longitude reaches `targetDeg`
- * (next Nakshatra boundary) after `startDate`.
- */
+/** End of the running Nakshatra (Moon reaches the next multiple of 13°20′). */
 export function findExactNakshatraEndInstant(startDate: Date, currentNakIndex: number, currentMoonDeg: number): Date {
-  const nakSpan = 360 / 27;
-  const targetDeg = ((currentNakIndex + 1) * nakSpan) % 360;
-  const remDeg = normalizeDegrees(targetDeg - currentMoonDeg);
-  const estHours = (remDeg / 13.1764) * 24;
-  let loMs = startDate.getTime() + Math.max(0, (estHours - 4.5) * 3600000);
-  let hiMs = startDate.getTime() + (estHours + 4.5) * 3600000;
-
-  const signedDist = (ms: number): number => {
-    const p = calculatePlanetaryPositions(new Date(ms));
-    let diff = normalizeDegrees(p.moon) - targetDeg;
-    if (diff > 180) diff -= 360;
-    if (diff < -180) diff += 360;
-    return diff;
-  };
-
-  if (signedDist(loMs) > 0) loMs = startDate.getTime();
-  if (signedDist(hiMs) < 0) hiMs += 6 * 3600000;
-
-  for (let i = 0; i < 9; i++) {
-    const mid = (loMs + hiMs) * 0.5;
-    if (signedDist(mid) < 0) loMs = mid;
-    else hiMs = mid;
-  }
-  return new Date((loMs + hiMs) * 0.5);
+  return findAngleInstant(startDate, ((currentNakIndex + 1) * (360 / 27)) % 360, currentMoonDeg, 13.1764, (p) => p.moon);
 }
 
-/**
- * Finds the exact instant (within ~1 min) when Sun + Moon sidereal longitude reaches
- * the next Yoga boundary (multiples of 13°20') after `startDate`.
- */
+/** End of the running Yoga (Sun + Moon reaches the next multiple of 13°20′). */
 export function findExactYogaEndInstant(startDate: Date, currentYogaIndex: number, currentSumDeg: number): Date {
-  const yogaSpan = 360 / 27;
-  const targetDeg = ((currentYogaIndex + 1) * yogaSpan) % 360;
-  const remDeg = normalizeDegrees(targetDeg - currentSumDeg);
-  const estHours = (remDeg / 14.162) * 24;
-  let loMs = startDate.getTime() + Math.max(0, (estHours - 4.5) * 3600000);
-  let hiMs = startDate.getTime() + (estHours + 4.5) * 3600000;
-
-  const signedDist = (ms: number): number => {
-    const p = calculatePlanetaryPositions(new Date(ms));
-    let diff = normalizeDegrees(p.sun + p.moon) - targetDeg;
-    if (diff > 180) diff -= 360;
-    if (diff < -180) diff += 360;
-    return diff;
-  };
-
-  if (signedDist(loMs) > 0) loMs = startDate.getTime();
-  if (signedDist(hiMs) < 0) hiMs += 6 * 3600000;
-
-  for (let i = 0; i < 9; i++) {
-    const mid = (loMs + hiMs) * 0.5;
-    if (signedDist(mid) < 0) loMs = mid;
-    else hiMs = mid;
-  }
-  return new Date((loMs + hiMs) * 0.5);
+  return findAngleInstant(startDate, ((currentYogaIndex + 1) * (360 / 27)) % 360, currentSumDeg, 14.162, (p) => p.sun + p.moon);
 }
 
-/**
- * Finds the exact instant (within ~1 min) when Moon - Sun elongation reaches
- * the next Karana boundary (multiples of 6°) after `startDate`.
- */
+/** End of the running Karana (Moon − Sun reaches the next multiple of 6°). */
 export function findExactKaranaEndInstant(startDate: Date, currentKaranaIndex: number, currentElongDeg: number): Date {
-  const targetDeg = ((currentKaranaIndex + 1) * 6) % 360;
-  const remDeg = normalizeDegrees(targetDeg - currentElongDeg);
-  const estHours = (remDeg / 12.19075) * 24;
-  let loMs = startDate.getTime() + Math.max(0, (estHours - 3.5) * 3600000);
-  let hiMs = startDate.getTime() + (estHours + 3.5) * 3600000;
-
-  const signedDist = (ms: number): number => {
-    const p = calculatePlanetaryPositions(new Date(ms));
-    let diff = normalizeDegrees(p.moon - p.sun) - targetDeg;
-    if (diff > 180) diff -= 360;
-    if (diff < -180) diff += 360;
-    return diff;
-  };
-
-  if (signedDist(loMs) > 0) loMs = startDate.getTime();
-  if (signedDist(hiMs) < 0) hiMs += 5 * 3600000;
-
-  for (let i = 0; i < 9; i++) {
-    const mid = (loMs + hiMs) * 0.5;
-    if (signedDist(mid) < 0) loMs = mid;
-    else hiMs = mid;
-  }
-  return new Date((loMs + hiMs) * 0.5);
+  return findAngleInstant(startDate, ((currentKaranaIndex + 1) * 6) % 360, currentElongDeg, 12.19075, (p) => p.moon - p.sun);
 }
 
 function resolveKaranaMeta(karanaIndex: number): { nameKey: string; type: 'chara' | 'sthira'; number: number } {

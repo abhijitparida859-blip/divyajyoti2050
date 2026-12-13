@@ -65,10 +65,9 @@ describe('Page #1 Panjika Conversion Funnel, 12-Rashi Hook & 8-Studio Launchpad'
     expect(loadSavedUserRashiIndex()).toBe(6);
 
     for (let houseOffset = 0; houseOffset < 12; houseOffset++) {
-      const reading = computeDailyRashiReading(2, (2 + houseOffset) % 12, 11);
+      const reading = computeDailyRashiReading(2, (2 + houseOffset) % 12);
       expect(reading.transitHouse).toBe(houseOffset + 1);
-      expect(reading.score).toBeGreaterThanOrEqual(50);
-      expect(reading.score).toBeLessThanOrEqual(100);
+      expect(reading.tone).toBe([4, 8, 12].includes(houseOffset + 1) ? 'caution' : [2, 5, 9].includes(houseOffset + 1) ? 'madhyama' : 'shubha');
       expect(ODIA_RE.test(reading.headline.hi)).toBe(false);
       expect(ODIA_RE.test(reading.headline.en)).toBe(false);
       expect(DEVA_RE.test(reading.headline.or)).toBe(false);
@@ -181,17 +180,16 @@ describe('Page #1 Panjika Conversion Funnel, 12-Rashi Hook & 8-Studio Launchpad'
       <I18nProvider>
         <DailyRashiPulseStrip
           chandraRashiIndex={0}
-          tithiNumber={8}
-          abhijitWindowLabel="11:45 AM – 12:30 PM"
+          bestWindowLabel="11:45 AM – 12:30 PM"
           selectedDate="2027-01-15"
           isViewingToday={false}
           onNavigate={() => {}}
         />
       </I18nProvider>
     ).replace(/<[^>]+>/g, ' ');
-    expect(pulseHtml).toContain('12-Rashi Chandrabala for 2027-01-15');
-    expect(pulseHtml).toContain('Lunar Score');
-    expect(pulseHtml).not.toContain('How Is My Day Today?');
+    expect(pulseHtml).toContain('Rashifal for 2027-01-15');
+    expect(pulseHtml).not.toContain('How is my day?');
+    expect(pulseHtml).not.toMatch(/score|%/i);
 
     // 3. Native Android APK Share & Save Bridge
     let savedArgs: [string, string] | null = null;

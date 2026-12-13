@@ -1,312 +1,250 @@
 // ============================================================================
-//  DAILY 12-RASHI PERSONAL PULSE STRIP ("आज मेरा दिन कैसा है?")
-//  • Interactive 12-Rashi selector persisted in localStorage
-//  • Uses live Sidereal Moon Rashi to compute real Vedic Chandrabala (1..12)
-//  • Bridges directly into Kundali (#jataka), 3D Palm Scan (#palm) & 108 Mala (#mala)
-//  • Themed with the dj-* tokens so it reads well in all 5 user colour themes
+//  RASHIFAL — the day for the user's own birth Moon sign (Chandrabala)
+//  • Until a Rashi is picked no reading is shown (nothing is guessed for the user)
+//  • A dot on every Rashi button shows how the day is for it (good / average / take care)
+//  • Links to Kundali, palm reading and 108 japa
 // ============================================================================
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Clock, Compass, Hand, MoonStar, Sparkles, Star } from 'lucide-react';
+import { ArrowRight, Clock, Compass, Hand, Info, MoonStar, Sparkles } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import type { NavTab } from '../layout/NavigationBar';
+import { SevaBadge } from '../layout/SevaIcons';
+import { TwinkleStars } from '../common/TwinkleStars';
 import {
+  RASHI_TONE_LABEL,
   TWELVE_RASHIS,
-  DailyRashiAstroContext,
   computeDailyRashiReading,
+  hasSavedUserRashi,
   loadSavedUserRashiIndex,
   saveUserRashiIndex,
+  type DailyRashiAstroContext,
+  type DailyRashiTone,
 } from '../../core/panjika/dailyRashiEngine';
 
 interface Props {
   chandraRashiIndex: number;
-  tithiNumber: number;
-  abhijitWindowLabel: string;
+  /** "until 09:12 PM, then Kumbha" — already localized. */
+  moonRashiUntil?: string;
+  /** Window shown as the good time of the day, with its name. */
+  bestWindowLabel: string;
   bestWindowName?: string;
   selectedDate?: string;
   formattedDateLabel?: string;
   isViewingToday?: boolean;
-  astroContext?: DailyRashiAstroContext;
-  ghataChecker?: (rashiIndex: number) => { isGhataVara: boolean; isGhataTithi: boolean };
+  ghataChecker?: (rashiIndex: number) => DailyRashiAstroContext;
   onNavigate: (tab: NavTab) => void;
 }
 
+const TONE_DOT: Record<DailyRashiTone, string> = { shubha: 'bg-dj-good', madhyama: 'bg-dj-accent', caution: 'bg-dj-bad' };
+const TONE_BADGE: Record<DailyRashiTone, string> = {
+  shubha: 'bg-dj-good/15 text-dj-good',
+  madhyama: 'bg-dj-accent/15 text-dj-accent',
+  caution: 'bg-dj-bad/15 text-dj-bad',
+};
+
+const OR_ORD = ['୧ମ', '୨ୟ', '୩ୟ', '୪ର୍ଥ', '୫ମ', '୬ଷ୍ଠ', '୭ମ', '୮ମ', '୯ମ', '୧୦ମ', '୧୧ଶ', '୧୨ଶ'];
+const HI_ORD = ['पहले', 'दूसरे', 'तीसरे', 'चौथे', 'पाँचवें', 'छठे', 'सातवें', 'आठवें', 'नौवें', 'दसवें', 'ग्यारहवें', 'बारहवें'];
+
 export const DailyRashiPulseStrip: React.FC<Props> = ({
   chandraRashiIndex,
-  tithiNumber,
-  abhijitWindowLabel,
+  moonRashiUntil,
+  bestWindowLabel,
   bestWindowName,
   selectedDate,
   formattedDateLabel,
   isViewingToday = true,
-  astroContext,
   ghataChecker,
   onNavigate,
 }) => {
   const { language, formatNumber } = useI18n();
-  const L = (orText: string, hiText: string, enText: string) =>
-    language === 'or' ? orText : language === 'hi' ? hiText : enText;
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
 
-  const [selectedRashiIdx, setSelectedRashiIdx] = useState<number>(() => loadSavedUserRashiIndex());
-
-  const handleSelectRashi = (idx: number) => {
-    setSelectedRashiIdx(idx);
+  const [selected, setSelected] = useState<number | null>(() => (hasSavedUserRashi() ? loadSavedUserRashiIndex() : null));
+  const pickRashi = (idx: number) => {
+    setSelected(idx);
     saveUserRashiIndex(idx);
   };
 
-  const reading = useMemo(() => {
-    const ghata = ghataChecker ? ghataChecker(selectedRashiIdx) : undefined;
-    const mergedCtx: DailyRashiAstroContext | undefined =
-      astroContext || ghata || !isViewingToday
-        ? {
-            ...astroContext,
-            isViewingToday,
-            ...(ghata ? { isGhataVara: ghata.isGhataVara, isGhataTithi: ghata.isGhataTithi } : {}),
-          }
-        : undefined;
-    return computeDailyRashiReading(selectedRashiIdx, chandraRashiIndex, tithiNumber, mergedCtx);
-  }, [selectedRashiIdx, chandraRashiIndex, tithiNumber, astroContext, ghataChecker, isViewingToday]);
-
-  const toneStyle =
-    reading.tone === 'shubha'
-      ? {
-          ring: 'border-dj-good/45 bg-dj-good/10 text-dj-good',
-          bar: 'bg-dj-good',
-          badge: 'bg-dj-good/15 text-dj-good',
-        }
-      : reading.tone === 'madhyama'
-        ? {
-            ring: 'border-dj-accent/45 bg-dj-accent/10 text-dj-accent',
-            bar: 'bg-dj-accent',
-            badge: 'bg-dj-accent/15 text-dj-accent',
-          }
-        : {
-            ring: 'border-dj-bad/45 bg-dj-bad/10 text-dj-bad',
-            bar: 'bg-dj-bad',
-            badge: 'bg-dj-bad/15 text-dj-bad',
-          };
+  const readings = useMemo(
+    () => TWELVE_RASHIS.map((r) => computeDailyRashiReading(r.index, chandraRashiIndex, ghataChecker?.(r.index))),
+    [chandraRashiIndex, ghataChecker]
+  );
+  const reading = selected === null ? null : readings[selected];
+  const moonName = TWELVE_RASHIS[((chandraRashiIndex % 12) + 12) % 12].name[language].split(' (')[0];
+  const dayLabel = formattedDateLabel || formatNumber(selectedDate || '');
 
   return (
     <section
       data-testid="panjika-daily-rashi-pulse"
       className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
     >
-      {/* Header Row */}
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 pb-3 border-b border-dj-line">
-        <div className="flex items-start gap-2.5 min-w-0 flex-1">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-dj-accent/10">
-            <Star className="h-5 w-5 text-dj-accent" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-base font-semibold text-dj-text leading-snug">
-              {isViewingToday
-                ? L(
-                    'ଆଜି ମୋର ଦିନ କିପରି ରହିବ? (୧୨ ରାଶି ଦୈନିକ ଚନ୍ଦ୍ରବଳ)',
-                    'आज मेरा दिन कैसा रहेगा? (१२ राशि दैनिक चंद्रबल)',
-                    'How Is My Day Today? (12-Rashi Live Chandrabala)'
-                  )
-                : L(
-                    `ଚୟନିତ ତାରିଖ (${formattedDateLabel || formatNumber(selectedDate || '')}) ର ରାଶି ଚନ୍ଦ୍ରବଳ`,
-                    `चयनित तिथि (${formattedDateLabel || formatNumber(selectedDate || '')}) का राशि चंद्रबल`,
-                    `12-Rashi Chandrabala for ${formattedDateLabel || selectedDate || 'Selected Date'}`
-                  )}
-            </h3>
-            <p className="mt-0.5 text-sm text-dj-muted leading-snug">
-              {L(
-                'ନିଜ ଜନ୍ମ ରାଶି ବାଛନ୍ତୁ — ପ୍ରକୃତ ଗୋଚର ଚନ୍ଦ୍ରରୁ ଶୁଭ ଅଙ୍କ, ରଙ୍ଗ ଓ ପ୍ରତିକାର ଜାଣନ୍ତୁ',
-                'अपनी राशि चुनें — वास्तविक चंद्र गोचर से शुभ अंक, रंग और उपाय जानें',
-                'Tap your Moon sign for sidereal Chandrabala score, lucky color & action advice'
-              )}
-            </p>
-          </div>
-        </div>
-
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-dj-info/10 px-2.5 py-1 text-xs font-semibold text-dj-info">
-          <MoonStar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            {isViewingToday
-              ? L(
-                  `ଆଜିର ଚନ୍ଦ୍ର: ${reading.transitMoonRashi.name.or}`,
-                  `आज चंद्रमा: ${reading.transitMoonRashi.name.hi}`,
-                  `Today's Moon: ${reading.transitMoonRashi.name.en.split(' ')[0]}`
-                )
-              : L(
-                  `ଚନ୍ଦ୍ର ରାଶି: ${reading.transitMoonRashi.name.or}`,
-                  `चंद्र राशि: ${reading.transitMoonRashi.name.hi}`,
-                  `Moon Sign: ${reading.transitMoonRashi.name.en.split(' ')[0]}`
-                )}
-          </span>
+      <h3 data-card-title="" className="text-base font-semibold flex items-center gap-2">
+        <SevaBadge id="rashi" />
+        {isViewingToday
+          ? L('ମୋର ଦିନ କିପରି ରହିବ?', 'मेरा दिन कैसा रहेगा?', 'How is my day?')
+          : L(`ରାଶିଫଳ · ${dayLabel}`, `राशिफल · ${dayLabel}`, `Rashifal for ${dayLabel}`)}
+        <TwinkleStars seed={22} />
+      </h3>
+      <p className="mt-1 flex items-start gap-1.5 text-sm text-dj-muted leading-snug">
+        <MoonStar className="h-4 w-4 shrink-0 text-dj-info" aria-hidden="true" />
+        <span>
+        {isViewingToday
+          ? L(`ଚନ୍ଦ୍ର ଏବେ ${moonName} ରାଶିରେ ଅଛନ୍ତି`, `चंद्रमा अभी ${moonName} राशि में हैं`, `The Moon is in ${moonName} now`)
+          : L(`ଏହି ଦିନ ଚନ୍ଦ୍ର ${moonName} ରାଶିରେ`, `इस दिन चंद्रमा ${moonName} राशि में`, `The Moon is in ${moonName} on this day`)}
+        {moonRashiUntil && ` · ${moonRashiUntil}`}
         </span>
-      </div>
+      </p>
 
-      {/* 12 Rashi Quick Selector Grid (3x4 on small phones -> 4x3 -> 6x2 on tablets) */}
-      <div
-        role="radiogroup"
-        aria-label={L('ରାଶି ବାଛନ୍ତୁ', 'राशि चुनें', 'Select Rashi')}
-        className="mt-3 grid grid-cols-3 min-[400px]:grid-cols-4 sm:grid-cols-6 gap-1.5 sm:gap-2"
-      >
-        {TWELVE_RASHIS.map((r) => {
-          const active = r.index === selectedRashiIdx;
-          const shortName = language === 'en' ? r.key : r.name[language];
-          return (
-            <button
-              key={r.key}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              data-testid={`rashi-btn-${r.key.toLowerCase()}`}
-              onClick={() => handleSelectRashi(r.index)}
-              className={`flex min-h-[2.75rem] min-w-0 items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-sm font-semibold transition-colors cursor-pointer active:scale-[0.97] ${
-                active
-                  ? 'border-dj-accent bg-dj-accent text-dj-on-accent'
-                  : 'border-dj-line bg-dj-surface-2 text-dj-text hover:border-dj-accent/60'
-              }`}
-            >
-              <span className="leading-none shrink-0" aria-hidden="true">{r.symbol}</span>
-              <span className="truncate">{shortName}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Personalized Live Verdict Card */}
-      <div className="mt-3 rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5 sm:p-4 space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-1.5 min-w-0">
+      {reading && (
+        <div data-testid="rashi-reading" className="mt-3 rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5 sm:p-4 space-y-3">
+          <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-lg font-semibold text-dj-text">
-                {reading.rashi.symbol} {reading.rashi.name[language]}
-              </span>
-              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${toneStyle.badge}`}>
+              <span className="text-lg font-semibold">{reading.rashi.name[language]}</span>
+              <span data-testid="rashi-tone" className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${TONE_BADGE[reading.tone]}`}>
                 {reading.statusBadge[language]}
               </span>
-              <span className="rounded-full border border-dj-line bg-dj-surface px-2.5 py-0.5 text-xs font-medium text-dj-muted">
-                {(() => {
-                  const h = Math.max(1, Math.min(12, reading.transitHouse));
-                  const orOrd = ['୧ମ', '୨ୟ', '୩ୟ', '୪ର୍ଥ', '୫ମ', '୬ଷ୍ଠ', '୭ମ', '୮ମ', '୯ମ', '୧୦ମ', '୧୧ଶ', '୧୨ଶ'][h - 1];
-                  const hiOrd = ['१ले', '२रे', '३रे', '४थे', '५वें', '६ठे', '७वें', '८वें', '९वें', '१०वें', '११वें', '१२वें'][h - 1];
-                  return L(
-                    `${orOrd} ଭାବରେ ଚନ୍ଦ୍ର`,
-                    `${hiOrd} भाव में चंद्र`,
-                    `Moon in House ${reading.transitHouse}`
-                  );
-                })()}
-              </span>
             </div>
-            <h4 className="text-base font-semibold text-dj-text leading-snug">
-              {reading.headline[language]}
-            </h4>
+            <h4 className="text-base font-semibold leading-snug">{reading.headline[language]}</h4>
             <p className="text-sm text-dj-muted leading-relaxed">{reading.guidance[language]}</p>
+            {reading.ghataNote && (
+              <p data-testid="rashi-ghata-note" className="text-sm text-dj-bad leading-snug">
+                {reading.ghataNote[language]}
+              </p>
+            )}
           </div>
 
-          {/* Live Chandrabala Luck Score Badge */}
-          <div className={`shrink-0 flex md:flex-col items-center justify-between md:justify-center gap-2 rounded-2xl border px-4 py-2.5 md:min-w-[7.5rem] ${toneStyle.ring}`}>
-            <span className="text-xs font-semibold">
-              {isViewingToday
-                ? L('ଆଜିର ଶୁଭ ବଳ', 'आज का शुभ बल', 'Today Score')
-                : L('ଚନ୍ଦ୍ର ଶୁଭ ବଳ', 'चंद्र शुभ बल', 'Lunar Score')}
-            </span>
-            <span className="text-2xl font-bold leading-none tabular-nums">
-              {formatNumber(reading.score)}%
-            </span>
-            <div className="w-20 h-1.5 rounded-full bg-dj-line overflow-hidden" aria-hidden="true">
-              <div
-                className={`h-full rounded-full ${toneStyle.bar}`}
-                style={{ width: `${reading.score}%` }}
-              />
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
+            <div className="rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5">
+              <dt className="text-xs font-semibold text-dj-good">{bestWindowName || L('ଶୁଭ ସମୟ', 'शुभ समय', 'Good time')}</dt>
+              <dd className="mt-0.5 flex items-start gap-1.5 font-semibold">
+                <Clock className="h-4 w-4 mt-0.5 shrink-0 text-dj-good" aria-hidden="true" />
+                <span className="min-w-0 break-words tabular-nums">{bestWindowLabel}</span>
+              </dd>
             </div>
-          </div>
+            <div className="rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5">
+              <dt className="text-xs font-semibold text-dj-accent">{L('ସହଜ ଉପାୟ', 'सरल उपाय', 'Simple remedy')}</dt>
+              <dd className="mt-0.5 leading-snug">{reading.remedy[language]}</dd>
+            </div>
+            <div className="rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5">
+              <dt className="text-xs font-semibold text-dj-muted">{L('ରାଶି ସ୍ୱାମୀ ଓ ରଙ୍ଗ', 'राशि स्वामी व रंग', 'Sign lord & colour')}</dt>
+              <dd className="mt-0.5 flex items-center gap-1.5 font-semibold">
+                <span
+                  className="h-4 w-4 rounded-full border border-dj-line shrink-0"
+                  style={{ backgroundColor: reading.rashi.colorHex }}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 break-words">
+                  {reading.rashi.lord[language]} · {reading.rashi.luckyColor[language]}
+                </span>
+              </dd>
+            </div>
+          </dl>
         </div>
+      )}
 
-        {/* Micro-insights: Lucky Color & Number + Best Window + Remedy */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <div className="rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5 flex items-center gap-2.5">
-            <span
-              className="h-4 w-4 rounded-full border border-dj-line shrink-0"
-              style={{ backgroundColor: reading.rashi.colorHex }}
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-dj-muted">
-                {L('ଶୁଭ ରଙ୍ଗ ଓ ଅଙ୍କ', 'शुभ रंग व अंक', 'Lucky Color & Number')}
-              </div>
-              <div className="text-sm font-semibold text-dj-text break-words">
-                {reading.rashi.luckyColor[language]} • {formatNumber(reading.luckyNumber)}
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5">
-            <div className="text-xs font-semibold text-dj-good">
-              {bestWindowName ||
-                (isViewingToday
-                  ? L('ଆଜିର ଶ୍ରେଷ୍ଠ ସମୟ', 'आज का श्रेष्ठ समय', 'Best Action Window')
-                  : L('ଶ୍ରେଷ୍ଠ ଶୁଭ ସମୟ', 'श्रेष्ठ शुभ समय', 'Best Action Window'))}
-            </div>
-            <div className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-semibold text-dj-text">
-              <Clock className="h-3.5 w-3.5 shrink-0 text-dj-good" aria-hidden="true" />
-              <span className="break-words">{abhijitWindowLabel}</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5">
-            <div className="text-xs font-semibold text-dj-accent">
-              {isViewingToday
-                ? L('ଆଜିର ସହଜ ଉପାୟ', 'आज का सरल उपाय', "Today's Vedic Remedy")
-                : L('ସହଜ ବୈଦିକ ଉପାୟ', 'सरल वैदिक उपाय', 'Vedic Remedy')}
-            </div>
-            <div className="mt-0.5 text-sm text-dj-text leading-snug">
-              {reading.remedy[language]}
-            </div>
-          </div>
+      {/* All 12 Rashis: tap = my Rashi; the dot shows how the day is */}
+      <div className="mt-4">
+        <div className="text-sm font-semibold">
+          {reading
+            ? L('ସବୁ ରାଶି · ବଦଳାଇବାକୁ ଛୁଅଁନ୍ତୁ', 'सभी राशियाँ · बदलने के लिए छुएँ', 'All Rashis · tap to change')
+            : L('ଆପଣଙ୍କ ଜନ୍ମ ରାଶି ବାଛନ୍ତୁ', 'अपनी जन्म राशि चुनें', 'Pick your birth Rashi')}
         </div>
+        {!reading && (
+          <p data-testid="rashi-pick-prompt" className="mt-0.5 text-sm text-dj-muted leading-snug">
+            {L(
+              'ଜନ୍ମ ସମୟରେ ଚନ୍ଦ୍ର ଯେଉଁ ରାଶିରେ ଥିଲେ। ଜଣା ନଥିଲେ କୁଣ୍ଡଳୀରେ ଦେଖିପାରିବେ।',
+              'जन्म के समय चंद्रमा जिस राशि में थे। पता न हो तो कुंडली में देख सकते हैं।',
+              'The sign the Moon was in at your birth. Not sure? Your Kundali shows it.'
+            )}
+          </p>
+        )}
+        <div
+          role="radiogroup"
+          aria-label={L('ରାଶି ବାଛନ୍ତୁ', 'राशि चुनें', 'Select Rashi')}
+          className="mt-2 grid grid-cols-3 min-[400px]:grid-cols-4 sm:grid-cols-6 gap-1.5 sm:gap-2"
+        >
+          {TWELVE_RASHIS.map((r) => {
+            const active = r.index === selected;
+            const tone = readings[r.index].tone;
+            return (
+              <button
+                key={r.key}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                aria-label={`${r.name[language]} — ${RASHI_TONE_LABEL[tone][language]}`}
+                data-testid={`rashi-btn-${r.key.toLowerCase()}`}
+                onClick={() => pickRashi(r.index)}
+                className={`flex min-h-[2.75rem] min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-1.5 text-sm font-semibold transition-colors cursor-pointer active:scale-[0.97] ${
+                  active ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface-2 text-dj-text hover:border-dj-accent/60'
+                }`}
+              >
+                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-dj-surface ${TONE_DOT[tone]}`} aria-hidden="true" />
+                <span className="min-w-0 break-words leading-tight">{language === 'en' ? r.key : r.name[language]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-dj-muted">
+          {(['shubha', 'madhyama', 'caution'] as const).map((tone) => (
+            <span key={tone} className="inline-flex items-center gap-1">
+              <span className={`h-2.5 w-2.5 rounded-full ${TONE_DOT[tone]}`} aria-hidden="true" />
+              {RASHI_TONE_LABEL[tone][language]}
+            </span>
+          ))}
+        </div>
+      </div>
 
-        {/* Direct bridges to Kundali, Palm Scan & 108 Mala */}
-        <div className="pt-3 border-t border-dj-line grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button
-            type="button"
-            data-testid="rashi-cta-jataka"
-            onClick={() => onNavigate('jataka')}
-            className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl bg-dj-accent px-3.5 py-2 text-sm font-semibold text-dj-on-accent hover:brightness-105 transition-all cursor-pointer active:scale-[0.98]"
-          >
-            <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 text-left leading-snug">
-              {L(
-                'ମୋର ସମ୍ପୂର୍ଣ୍ଣ ଜନ୍ମ କୁଣ୍ଡଳୀ ଓ ଦଶା ଦେଖନ୍ତୁ',
-                'अपनी पूरी जन्म कुंडली व महादशा देखें',
-                'Open Full Birth Chart & Dasha'
+      <p data-testid="rashi-how" className="mt-3 flex items-start gap-1.5 text-xs text-dj-muted leading-snug">
+        <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+        <span>
+          {reading
+            ? L(
+                `କିପରି: ଚନ୍ଦ୍ର ଆପଣଙ୍କ ରାଶିରୁ ${OR_ORD[reading.transitHouse - 1]} ସ୍ଥାନରେ ଅଛନ୍ତି (ଚନ୍ଦ୍ରବଳ)। ଏହା ସାଧାରଣ ପାରମ୍ପରିକ ମତ, ନିଜ କୁଣ୍ଡଳୀର ଫଳ ନୁହେଁ।`,
+                `कैसे: चंद्रमा आपकी राशि से ${HI_ORD[reading.transitHouse - 1]} स्थान में हैं (चंद्रबल)। यह सामान्य पारंपरिक मत है, आपकी अपनी कुंडली का फल नहीं।`,
+                `How: the Moon is in place ${reading.transitHouse} from your sign (Chandrabala). This is the general traditional view, not a reading of your own Kundali.`
+              )
+            : L(
+                'ଚନ୍ଦ୍ର କେଉଁ ରାଶିରେ ଅଛନ୍ତି ତାହା ଦେଖି ଦିନର ଫଳ କୁହାଯାଏ (ଚନ୍ଦ୍ରବଳ)।',
+                'चंद्रमा किस राशि में हैं, यह देखकर दिन का फल बताया जाता है (चंद्रबल)।',
+                'The day is read from the sign the Moon is in (Chandrabala).'
               )}
-            </span>
-            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-          </button>
+        </span>
+      </p>
 
-          <button
-            type="button"
-            data-testid="rashi-cta-palm"
-            onClick={() => onNavigate('palm')}
-            className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface hover:border-dj-accent/60 px-3 py-2 text-sm font-semibold text-dj-text transition-colors cursor-pointer active:scale-[0.98]"
-          >
-            <Hand className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
-            <span className="min-w-0 text-left leading-snug">
-              {L('୩ଡି ହସ୍ତରେଖା ସ୍କାନ୍', '३डी हस्तरेखा स्कैन', '10s Palm & 3D Scan')}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="rashi-cta-mala"
-            onClick={() => onNavigate('mala')}
-            className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface hover:border-dj-accent/60 px-3 py-2 text-sm font-semibold text-dj-text transition-colors cursor-pointer active:scale-[0.98]"
-          >
-            <Sparkles className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
-            <span className="min-w-0 text-left leading-snug break-words">
-              {L(
-                `୧୦୮ ଜପ: ${reading.rashi.mantra.or}`,
-                `१०८ जप: ${reading.rashi.mantra.hi}`,
-                `Chant 108: ${reading.rashi.mantra.en}`
-              )}
-            </span>
-          </button>
-        </div>
+      <div className="mt-3 pt-3 border-t border-dj-line grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <button
+          type="button"
+          data-testid="rashi-cta-jataka"
+          onClick={() => onNavigate('jataka')}
+          className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl bg-dj-accent px-3.5 py-2 text-sm font-semibold text-dj-on-accent cursor-pointer active:scale-[0.98]"
+        >
+          <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 text-left leading-snug">{L('ନିଜ କୁଣ୍ଡଳୀ ଦେଖନ୍ତୁ', 'अपनी कुंडली देखें', 'Open my Kundali')}</span>
+          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          data-testid="rashi-cta-palm"
+          onClick={() => onNavigate('palm')}
+          className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface hover:border-dj-accent/60 px-3 py-2 text-sm font-semibold cursor-pointer active:scale-[0.98]"
+        >
+          <Hand className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
+          <span className="min-w-0 text-left leading-snug">{L('ହସ୍ତରେଖା ଦେଖନ୍ତୁ', 'हस्तरेखा देखें', 'Palm reading')}</span>
+        </button>
+        <button
+          type="button"
+          data-testid="rashi-cta-mala"
+          onClick={() => onNavigate('mala')}
+          className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface hover:border-dj-accent/60 px-3 py-2 text-sm font-semibold cursor-pointer active:scale-[0.98]"
+        >
+          <Sparkles className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
+          <span className="min-w-0 text-left leading-snug break-words">
+            {reading
+              ? L(`୧୦୮ ଜପ: ${reading.rashi.mantra.or}`, `१०८ जप: ${reading.rashi.mantra.hi}`, `108 japa: ${reading.rashi.mantra.en}`)
+              : L('୧୦୮ ଜପ', '१०८ जप', '108 japa')}
+          </span>
+        </button>
       </div>
     </section>
   );

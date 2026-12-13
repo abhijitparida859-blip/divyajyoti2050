@@ -572,7 +572,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
       </div>
 
       {/* Serene Minimal Kalachakra + Regional Sacred Shrine Pill */}
-      {!compact && (
+      {!compact && !large && (
       <div className="mt-2 flex flex-col items-center gap-1 max-w-[290px] text-center">
         <div className="inline-flex items-center gap-1.5 rounded-full border border-dj-line bg-dj-surface-2 px-3 py-1 text-[0.6875rem] font-bold tracking-wide text-dj-text">
           <span

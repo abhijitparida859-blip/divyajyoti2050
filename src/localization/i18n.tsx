@@ -48,13 +48,13 @@ export const RASHI_MAP: Record<string, Record<Language, string>> = {
   'Vrischika': { en: 'Vrischika (Scorpio)', hi: 'वृश्चिक राशि', or: 'ବିଛା ରାଶି' },
   'Dhanu': { en: 'Dhanu (Sagittarius)', hi: 'धनु राशि', or: 'ଧନୁ ରାଶି' },
   'Makara': { en: 'Makara (Capricorn)', hi: 'मकर राशि', or: 'ମକର ରାଶି' },
-  'Kumbha': { en: 'Kumbha (Aquarius)', hi: 'कुम्भ राशि', or: 'କୁମ୍ଭ ରାଶି' },
+  'Kumbha': { en: 'Kumbha (Aquarius)', hi: 'कुंभ राशि', or: 'କୁମ୍ଭ ରାଶି' },
   'Meena': { en: 'Meena (Pisces)', hi: 'मीन राशि', or: 'ମୀନ ରାଶି' },
 };
 
 export const GRAHA_MAP: Record<string, Record<Language, string>> = {
   'Surya': { en: 'Sun (Surya)', hi: 'सूर्य देव', or: 'ସୂର୍ଯ୍ୟ ଦେବ' },
-  'Chandra': { en: 'Moon (Chandra)', hi: 'चन्द्र देव', or: 'ଚନ୍ଦ୍ର ଦେବ' },
+  'Chandra': { en: 'Moon (Chandra)', hi: 'चंद्र देव', or: 'ଚନ୍ଦ୍ର ଦେବ' },
   'Mangala': { en: 'Mars (Mangala)', hi: 'मंगल ग्रह', or: 'ମଙ୍ଗଳ ଗ୍ରହ' },
   'Budha': { en: 'Mercury (Budha)', hi: 'बुध ग्रह', or: 'ବୁଧ ଗ୍ରହ' },
   'Guru': { en: 'Jupiter (Guru)', hi: 'बृहस्पति (गुरु)', or: 'ଗୁରୁ ଦେବ' },

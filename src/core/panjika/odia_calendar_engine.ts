@@ -268,10 +268,10 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
     foundedOr: 'ତାମିଲ ସିଦ୍ଧାନ୍ତ ତିରୁକଣିତ ପରମ୍ପରା',
     traditionOr: 'ସୂର୍ଯ୍ୟାସ୍ତ-ଆଧାରିତ ସୌର ମାସ (ଚିତ୍ତିରାଇ ରୁ ପଙ୍ଗୁନୀ)',
     authorityOr: 'ତାମିଲନାଡ଼ୁ ଓ ପୁଦୁଚେରୀ ସୌର ପଞ୍ଚାଙ୍ଗମ୍',
-    methodologyOr: 'ସୂର୍ଯ୍ୟାସ୍ତ ପୂର୍ବ ସଂକ୍ରାନ୍ତି ନିୟମ, ନଲ୍ଲ ନେରମ୍, ଗୌରୀ ନଲ୍ଲ ନେରମ୍ ଓ ତିରୁଭଲ୍ଲୁଭର ବର୍ଷ।',
-    descriptionOr: 'ତାମିଲନାଡ଼ୁ ଓ ପୁଦୁଚେରୀ ପାଇଁ ପ୍ରାମାଣିକ ତିରୁକଣିତ ସୌର ପଞ୍ଚାଙ୍ଗମ୍ — ଚିତ୍ତିରାଇ ମାସ, ନଲ୍ଲ ନେରମ୍ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍।',
-    descriptionHi: 'तमिलनाडु एवं पुदुचेरी का प्रामाणिक तिरुकणित सौर पंचांगम् — चित्तिरई आदि १२ मास, नल्ल नेरम् एवं गौरी नल्ल नेरम्।',
-    descriptionEn: 'Authentic Tamil Thirukanitha solar Panchangam with sunset Sankranti rule, 60-year Samvatsara, Thiruvalluvar era & Nalla Neram.',
+    methodologyOr: 'ସୂର୍ଯ୍ୟାସ୍ତ ପୂର୍ବ ସଂକ୍ରାନ୍ତି ନିୟମ, ଗୌରୀ ନଲ୍ଲ ନେରମ୍ ଓ ତିରୁଭଲ୍ଲୁଭର ବର୍ଷ।',
+    descriptionOr: 'ତାମିଲନାଡ଼ୁ ଓ ପୁଦୁଚେରୀ ପାଇଁ ପ୍ରାମାଣିକ ତିରୁକଣିତ ସୌର ପଞ୍ଚାଙ୍ଗମ୍ — ଚିତ୍ତିରାଇ ମାସ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍।',
+    descriptionHi: 'तमिलनाडु एवं पुदुचेरी का प्रामाणिक तिरुकणित सौर पंचांगम् — चित्तिरई आदि १२ मास एवं गौरी नल्ल नेरम्।',
+    descriptionEn: 'Authentic Tamil Thirukanitha solar Panchangam with sunset Sankranti rule, 60-year Samvatsara, Thiruvalluvar era & Gowri Nalla Neram.',
     badgeColor: 'from-yellow-500/20 to-amber-500/20 text-yellow-200 border-yellow-500/40'
   },
   {
@@ -452,9 +452,9 @@ export function getPanjikaEditionMetaI18n(
     },
     tamil_thirukanitha: {
       authorityHi: 'तमिल तिरुकणित पंचांगम् परिषद (तमिलनाडु व पुदुचेरी)',
-      traditionHi: 'सूर्यास्त संक्रांति नियम, नल्ल नेरम् एवं तिरुवल्लुवर वर्ष',
+      traditionHi: 'सूर्यास्त संक्रांति नियम, गौरी नल्ल नेरम् एवं तिरुवल्लुवर वर्ष',
       authorityEn: 'Tamil Thirukanitha Panchangam Council (TN & Puducherry)',
-      traditionEn: 'Sunset Sankranti Rule, 60-Year Samvatsara & Nalla Neram'
+      traditionEn: 'Sunset Sankranti Rule, 60-Year Samvatsara & Gowri Nalla Neram'
     },
     kerala_kollavarsham: {
       authorityHi: 'केरल कोल्लवर्षम् परंपरा (केरल व लक्षद्वीप)',
@@ -574,20 +574,12 @@ export interface DynamicOdiaDayInfo {
 
   // Odia Choghadiya & Belas
   belas: {
-    amrita: string;
-    mahendra: string;
     kalaBela: string;
     varaBela: string;
-    amritaOr?: string;
-    mahendraOr?: string;
     kalaBelaOr?: string;
     varaBelaOr?: string;
-    amritaHi?: string;
-    mahendraHi?: string;
     kalaBelaHi?: string;
     varaBelaHi?: string;
-    amritaEn?: string;
-    mahendraEn?: string;
     kalaBelaEn?: string;
     varaBelaEn?: string;
   };
@@ -656,14 +648,13 @@ export interface DynamicOdiaDayInfo {
   // Advance Muhurtas & Odia Belas
   advanceMuhurtas?: {
     abhijit: { or: string; hi: string; en: string; startMin: number; endMin: number; isAuspicious?: boolean };
-    amritaBela: { or: string; hi: string; en: string; startMin: number; endMin: number };
-    mahendraBela: { or: string; hi: string; en: string; startMin: number; endMin: number };
     brahmaMuhurta: { or: string; hi: string; en: string; startMin: number; endMin: number };
     godhuli: { or: string; hi: string; en: string; startMin: number; endMin: number };
     vijaya: { or: string; hi: string; en: string; startMin: number; endMin: number };
     rahuKaal: { or: string; hi: string; en: string; startMin: number; endMin: number };
     yamaganda: { or: string; hi: string; en: string; startMin: number; endMin: number };
-    kalaBela: { or: string; hi: string; en: string; startMin: number; endMin: number };
+    /** Saturday has two Kala Belas (first and last eighth of the day): `windows` lists all of them. */
+    kalaBela: { or: string; hi: string; en: string; startMin: number; endMin: number; windows: { startMin: number; endMin: number }[] };
     varaBela: { or: string; hi: string; en: string; startMin: number; endMin: number };
     gulikaKaal: { or: string; hi: string; en: string; startMin: number; endMin: number };
   };
@@ -983,7 +974,7 @@ export const RASHI_OR_MAP: Record<number, { or: string; hi: string; en: string }
   7: { or: 'ବିଛା', hi: 'वृश्चिक', en: 'Scorpio (Vrischika)' },
   8: { or: 'ଧନୁ', hi: 'धनु', en: 'Sagittarius (Dhanu)' },
   9: { or: 'ମକର', hi: 'मकर', en: 'Capricorn (Makara)' },
-  10: { or: 'କୁମ୍ଭ', hi: 'कुम्भ', en: 'Aquarius (Kumbha)' },
+  10: { or: 'କୁମ୍ଭ', hi: 'कुंभ', en: 'Aquarius (Kumbha)' },
   11: { or: 'ମୀନ', hi: 'मीन', en: 'Pisces (Meena)' },
 };
 
@@ -1126,23 +1117,14 @@ export function formatTimeInOdia(timeStr: string): string {
   return res.replace(/\d/g, d => ODIA_NUMERALS_MAP[parseInt(d, 10)]);
 }
 
+/** Same words and order as `formatTime` in i18n.tsx ("୦୭:୧୫ ପୂର୍ବାହ୍ନ"), so one moment is never written in two ways. */
 export function minutesToOdiaTimeStr(totalMinutes: number): string {
-  let m = Math.round(totalMinutes) % 1440;
-  if (m < 0) m += 1440;
+  const m = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
-  const mins = m % 60;
-  let period = 'ଦିବା';
-  if (h >= 4 && h < 8) period = 'ପ୍ରାତଃ';
-  else if (h >= 8 && h < 12) period = 'ପୂର୍ବାହ୍ନ';
-  else if (h >= 12 && h < 16) period = 'ଦିବା';
-  else if (h >= 16 && h < 19) period = 'ଅପରାହ୍ନ';
-  else if (h >= 19 && h < 23) period = 'ସନ୍ଧ୍ୟା/ରାତ୍ର';
-  else period = 'ନିଶୀଥ';
-
-  const displayH = h % 12 === 0 ? 12 : h % 12;
-  const hStr = formatOdiaNum(displayH.toString().padStart(2, '0'));
-  const mStr = formatOdiaNum(mins.toString().padStart(2, '0'));
-  return `${period} ${hStr}:${mStr}`;
+  const period =
+    h < 4 ? 'ନିଶୀଥ' : h < 7 ? 'ପ୍ରାତଃ' : h < 12 ? 'ପୂର୍ବାହ୍ନ' : h < 17 ? 'ଅପରାହ୍ନ' : h < 20 ? 'ସନ୍ଧ୍ୟା' : 'ରାତ୍ରି';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${formatOdiaNum(h12.toString().padStart(2, '0'))}:${formatOdiaNum((m % 60).toString().padStart(2, '0'))} ${period}`;
 }
 
 function formatHindiNum(val: string | number): string {
@@ -1153,42 +1135,22 @@ function formatHindiNum(val: string | number): string {
 export function minutesToHindiTimeStr(totalMinutes: number): string {
   const m = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
-  const mins = m % 60;
-
-  let period = 'दोपहर';
-  if (h >= 4 && h < 8) period = 'प्रातः';
-  else if (h >= 8 && h < 12) period = 'पूर्वाह्न';
-  else if (h >= 12 && h < 16) period = 'दोपहर';
-  else if (h >= 16 && h < 19) period = 'अपराह्न';
-  else if (h >= 19 && h < 23) period = 'रात्रि';
-  else period = 'निशीथ';
-
-  const displayH = h % 12 === 0 ? 12 : h % 12;
-  const hStr = formatHindiNum(displayH.toString().padStart(2, '0'));
-  const mStr = formatHindiNum(mins.toString().padStart(2, '0'));
-  return `${period} ${hStr}:${mStr}`;
+  const period =
+    h < 4 ? 'निशीथ' : h < 7 ? 'प्रातः' : h < 12 ? 'पूर्वाह्न' : h < 17 ? 'अपराह्न' : h < 20 ? 'सायं' : 'रात्रि';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${formatHindiNum(h12.toString().padStart(2, '0'))}:${formatHindiNum((m % 60).toString().padStart(2, '0'))} ${period}`;
 }
 
+/** "११:१४ – ११:५७ पूर्वाह्न" (the day-part word once when both ends share it). */
 export function formatOdiaTimeWindow(startMinutes: number, endMinutes: number): { or: string; hi: string; en: string } {
-  const startOr = minutesToOdiaTimeStr(startMinutes);
-  let endOr = minutesToOdiaTimeStr(endMinutes);
-  const startParts = startOr.split(' ');
-  const endParts = endOr.split(' ');
-  if (startParts[0] === endParts[0]) {
-    endOr = endParts[1] || endOr;
-  }
-
-  const startHi = minutesToHindiTimeStr(startMinutes);
-  let endHi = minutesToHindiTimeStr(endMinutes);
-  const startHiParts = startHi.split(' ');
-  const endHiParts = endHi.split(' ');
-  if (startHiParts[0] === endHiParts[0]) {
-    endHi = endHiParts[1] || endHi;
-  }
-
+  const join = (start: string, end: string): string => {
+    const [startClock, startPeriod] = start.split(' ');
+    const [, endPeriod] = end.split(' ');
+    return startPeriod === endPeriod ? `${startClock} – ${end}` : `${start} – ${end}`;
+  };
   return {
-    or: `${startOr} ରୁ ${endOr}`,
-    hi: `${startHi} से ${endHi}`,
+    or: join(minutesToOdiaTimeStr(startMinutes), minutesToOdiaTimeStr(endMinutes)),
+    hi: join(minutesToHindiTimeStr(startMinutes), minutesToHindiTimeStr(endMinutes)),
     en: `${minutesToTimeStr(startMinutes)} – ${minutesToTimeStr(endMinutes)}`
   };
 }
@@ -1234,9 +1196,12 @@ export function calculateOdiaCalendarDay(
 
   // 1. Determine Nirayana Solar Month & Strictly Consecutive Civil Solar Day (1..29/30/31/32)
   const solarRashiIdx = Math.floor(sunDeg / 30); // 0 = Mesha (Baisakha) ... 11 = Meena (Chaitra)
-  const odiaSolarMonth = ODIA_SOLAR_MONTHS[solarRashiIdx];
-  const odiaSolarCalc = computeRegionalSolarDate(civilParts, latitude, longitude, 'odisha_sunrise');
+  // Odia solar date: the civil day of the transit itself is day 1 (Dhanu transit 16 Dec 2026 10:29 -> Pausha 1 = 16 Dec).
+  const odiaSolarCalc = computeRegionalSolarDate(civilParts, latitude, longitude, 'odisha_transit_day');
+  const odiaSolarMonth = ODIA_SOLAR_MONTHS[odiaSolarCalc.rashiIdx];
   const odiaSolarDay = odiaSolarCalc.solarDay;
+  // Solar-day festivals of other states (Kharchi, Rabindra Jayanti…) count from the first sunrise in the sign.
+  const sunriseSolarDay = computeRegionalSolarDate(civilParts, latitude, longitude, 'odisha_sunrise').solarDay;
 
   // Detect Sankranti from the exact transit instant and this state's day rule (Drik sunset rule for
   // Odisha and most states; Sangrand, Vishu, Bengali-month rules elsewhere — see getStateSankrantiRule).
@@ -1671,8 +1636,8 @@ export function calculateOdiaCalendarDay(
       localDay,
       weekday,
       solarRashiIdx,
-      odiaSolarMonth,
-      odiaSolarDay,
+      odiaSolarMonth: ODIA_SOLAR_MONTHS[solarRashiIdx],
+      odiaSolarDay: sunriseSolarDay,
       isSankranti,
       sankrantiRashiIdx,
       sankrantiYesterdayRashiIdx: sankrantiWindow.yesterday,
@@ -2895,56 +2860,37 @@ export function calculateOdiaCalendarDay(
     en: 'No specific restrictions; sattvic food recommended'
   };
 
-  // 7. Auspicious Odia Belas (Amrita, Mahendra, Kala, Vara) - Authentic Kohinoor Press Panjika Table
+  // 7. Kala Bela & Vara Bela (Yamardha: the day, sunrise to sunset, in 8 equal parts)
   const daySpan = Math.max(360, sunsetMinutes - sunriseMinutes);
   const partDuration = daySpan / 8; // 8 parts of day (Yamardhas)
 
-  // Traditional Odia Bela tables based on weekday (1-based diurnal octants; Amrita & Mahendra strictly disjoint from Rahu, Yamaganda, Gulika, Kala & Vara on all 7 days)
-  // Sun: Amrita 2, Mahendra 3 | Kala 4, Vara 5 (Rahu 8, Yama 5, Gulika 7)
-  // Mon: Amrita 3, Mahendra 5 | Kala 1, Vara 2 (Rahu 2, Yama 4, Gulika 6)
-  // Tue: Amrita 4, Mahendra 6 | Kala 2, Vara 7 (Rahu 7, Yama 3, Gulika 5)
-  // Wed: Amrita 3, Mahendra 6 | Kala 2, Vara 4 (Rahu 5, Yama 2, Gulika 4)
-  // Thu: Amrita 4, Mahendra 5 | Kala 8, Vara 6 (Rahu 6, Yama 1, Gulika 3)
-  // Fri: Amrita 5, Mahendra 6 | Kala 1, Vara 3 (Rahu 4, Yama 7, Gulika 2)
-  // Sat: Amrita 4, Mahendra 5 | Kala 3, Vara 1 (Rahu 3, Yama 6, Gulika 1)
-  const weekdayBelaOffsets: Record<number, { amritaPart: number; mahendraPart: number; kalaPart: number; varaPart: number }> = {
-    0: { amritaPart: 2, mahendraPart: 3, kalaPart: 4, varaPart: 5 },
-    1: { amritaPart: 3, mahendraPart: 5, kalaPart: 1, varaPart: 2 },
-    2: { amritaPart: 4, mahendraPart: 6, kalaPart: 2, varaPart: 7 },
-    3: { amritaPart: 3, mahendraPart: 6, kalaPart: 2, varaPart: 4 },
-    4: { amritaPart: 4, mahendraPart: 5, kalaPart: 8, varaPart: 6 },
-    5: { amritaPart: 5, mahendraPart: 6, kalaPart: 1, varaPart: 3 },
-    6: { amritaPart: 4, mahendraPart: 5, kalaPart: 3, varaPart: 1 },
-  };
+  // Yamardha numbers Sun..Sat, as printed in the Odia and Bengali almanacs and on Drik Panchang
+  // (checked for 13–19 Dec 2026). Saturday has Kala Bela in the first and in the last part.
+  // Amrita Bela / Mahendra Bela are not given: the almanacs print them from season tables, not from the weekday.
+  const VARA_BELA_PARTS = [4, 7, 2, 5, 8, 3, 6];
+  const KALA_BELA_PARTS = [[5], [2], [6], [3], [7], [4], [1, 8]];
 
-  const belaCfg = weekdayBelaOffsets[weekday] || weekdayBelaOffsets[0];
-  
-  const getBelaWindow = (partIndex: number) => {
-    const startM = sunriseMinutes + (partIndex - 1) * partDuration;
-    const endM = startM + partDuration;
-    return formatOdiaTimeWindow(startM, endM);
+  const partWindow = (part: number) => ({
+    startMin: Math.round(sunriseMinutes + (part - 1) * partDuration),
+    endMin: Math.round(sunriseMinutes + part * partDuration)
+  });
+  const kalaWindows = KALA_BELA_PARTS[weekday].map(partWindow);
+  const kalaTexts = kalaWindows.map((w) => formatOdiaTimeWindow(w.startMin, w.endMin));
+  const kalaWin = {
+    or: kalaTexts.map((w) => w.or).join(', '),
+    hi: kalaTexts.map((w) => w.hi).join(', '),
+    en: kalaTexts.map((w) => w.en).join(', ')
   };
-
-  const amritaWin = getBelaWindow(belaCfg.amritaPart);
-  const mahendraWin = getBelaWindow(belaCfg.mahendraPart);
-  const kalaWin = getBelaWindow(belaCfg.kalaPart);
-  const varaWin = getBelaWindow(belaCfg.varaPart);
+  const varaPart = partWindow(VARA_BELA_PARTS[weekday]);
+  const varaWin = formatOdiaTimeWindow(varaPart.startMin, varaPart.endMin);
 
   const belas = {
-    amrita: amritaWin.or,
-    mahendra: mahendraWin.or,
     kalaBela: kalaWin.or,
     varaBela: varaWin.or,
-    amritaOr: amritaWin.or,
-    mahendraOr: mahendraWin.or,
     kalaBelaOr: kalaWin.or,
     varaBelaOr: varaWin.or,
-    amritaHi: amritaWin.hi,
-    mahendraHi: mahendraWin.hi,
     kalaBelaHi: kalaWin.hi,
     varaBelaHi: varaWin.hi,
-    amritaEn: amritaWin.en,
-    mahendraEn: mahendraWin.en,
     kalaBelaEn: kalaWin.en,
     varaBelaEn: varaWin.en
   };
@@ -2952,7 +2898,7 @@ export function calculateOdiaCalendarDay(
   // Classical Advance Muhurtas & Timings Calculation
   const fifteenth = daySpan / 15;
   const abhijitStartM = Math.round(sunriseMinutes + 7 * fifteenth);
-  const abhijitEndM = Math.round(abhijitStartM + fifteenth);
+  const abhijitEndM = Math.round(sunriseMinutes + 8 * fifteenth);
   const abhijitWin = formatOdiaTimeWindow(abhijitStartM, abhijitEndM);
 
   // Brahma Muhurta = 14th Muhurta of prior night (yesterday sunset -> today sunrise) = 2/15 to 1/15 of Ratrimana before sunrise
@@ -2969,35 +2915,33 @@ export function calculateOdiaCalendarDay(
 
   // Vijaya Muhurta = 11th Muhurta of the 15-Muhurta day (sunrise + 10/15 to 11/15 of Dinamana)
   const vijayaStartM = Math.round(sunriseMinutes + 10 * fifteenth);
-  const vijayaEndM = Math.round(vijayaStartM + fifteenth);
+  const vijayaEndM = Math.round(sunriseMinutes + 11 * fifteenth);
   const vijayaWin = formatOdiaTimeWindow(vijayaStartM, vijayaEndM);
 
   const rahuParts = [8, 2, 7, 5, 6, 4, 3];
   const rahuStartM = Math.round(sunriseMinutes + (rahuParts[weekday] - 1) * partDuration);
-  const rahuEndM = Math.round(rahuStartM + partDuration);
+  const rahuEndM = Math.round(sunriseMinutes + rahuParts[weekday] * partDuration);
   const rahuWin = formatOdiaTimeWindow(rahuStartM, rahuEndM);
 
   const yamaParts = [5, 4, 3, 2, 1, 7, 6];
   const yamaStartM = Math.round(sunriseMinutes + (yamaParts[weekday] - 1) * partDuration);
-  const yamaEndM = Math.round(yamaStartM + partDuration);
+  const yamaEndM = Math.round(sunriseMinutes + yamaParts[weekday] * partDuration);
   const yamaWin = formatOdiaTimeWindow(yamaStartM, yamaEndM);
 
   const gulikaParts = [7, 6, 5, 4, 3, 2, 1];
   const gulikaStartM = Math.round(sunriseMinutes + (gulikaParts[weekday] - 1) * partDuration);
-  const gulikaEndM = Math.round(gulikaStartM + partDuration);
+  const gulikaEndM = Math.round(sunriseMinutes + gulikaParts[weekday] * partDuration);
   const gulikaWin = formatOdiaTimeWindow(gulikaStartM, gulikaEndM);
 
   const advanceMuhurtas = {
     abhijit: { ...abhijitWin, startMin: abhijitStartM, endMin: abhijitEndM, isAuspicious: weekday !== 3 },
-    amritaBela: { ...amritaWin, startMin: Math.round(sunriseMinutes + (belaCfg.amritaPart - 1) * partDuration), endMin: Math.round(sunriseMinutes + belaCfg.amritaPart * partDuration) },
-    mahendraBela: { ...mahendraWin, startMin: Math.round(sunriseMinutes + (belaCfg.mahendraPart - 1) * partDuration), endMin: Math.round(sunriseMinutes + belaCfg.mahendraPart * partDuration) },
     brahmaMuhurta: { ...brahmaWin, startMin: brahmaStartM, endMin: brahmaEndM },
     godhuli: { ...godhuliWin, startMin: godhuliStartM, endMin: godhuliEndM },
     vijaya: { ...vijayaWin, startMin: vijayaStartM, endMin: vijayaEndM },
     rahuKaal: { ...rahuWin, startMin: rahuStartM, endMin: rahuEndM },
     yamaganda: { ...yamaWin, startMin: yamaStartM, endMin: yamaEndM },
-    kalaBela: { ...kalaWin, startMin: Math.round(sunriseMinutes + (belaCfg.kalaPart - 1) * partDuration), endMin: Math.round(sunriseMinutes + belaCfg.kalaPart * partDuration) },
-    varaBela: { ...varaWin, startMin: Math.round(sunriseMinutes + (belaCfg.varaPart - 1) * partDuration), endMin: Math.round(sunriseMinutes + belaCfg.varaPart * partDuration) },
+    kalaBela: { ...kalaWin, ...kalaWindows[0], windows: kalaWindows },
+    varaBela: { ...varaWin, ...varaPart },
     gulikaKaal: { ...gulikaWin, startMin: gulikaStartM, endMin: gulikaEndM }
   };
 
@@ -3052,68 +2996,6 @@ export function calculateOdiaCalendarDay(
   // while differing by lunar-month reckoning (Purnimanta vs Amanta), Sankranti cutoff rule, and Shastric commentary.
   const edition = ALL_PANCHANG_EDITIONS.find(e => e.id === editionId) || ODIA_PANJIKA_EDITIONS[0];
 
-  let editionTimingSuffixOr = '';
-  let editionTimingSuffixHi = '';
-  let editionTimingSuffixEn = '';
-
-  if (editionId === 'khadiratna') {
-    editionTimingSuffixOr = ' (ଖଡ଼ିରତ୍ନ ମତେ)';
-    editionTimingSuffixHi = ' (खड़िरत्न अनुसार)';
-    editionTimingSuffixEn = ' (Khadiratna)';
-  } else if (editionId === 'bhagyajyoti') {
-    editionTimingSuffixOr = ' (ଦୃକ୍-ସିଦ୍ଧାନ୍ତ ମତେ)';
-    editionTimingSuffixHi = ' (दृक-सिद्धांत अनुसार)';
-    editionTimingSuffixEn = ' (Drik-Siddhanta)';
-  } else if (editionId === 'biraja') {
-    editionTimingSuffixOr = ' (ବିରଜା ପାଞ୍ଜି ଯାଜପୁର ମତେ)';
-    editionTimingSuffixHi = ' (बिरजा पंचांग जाजपुर)';
-    editionTimingSuffixEn = ' (Biraja Panjika)';
-  } else if (editionId === 'radharaman') {
-    editionTimingSuffixOr = ' (ରାଧାରମଣ ପ୍ରେସ୍ ମତେ)';
-    editionTimingSuffixHi = ' (राधारमण प्रेस अनुसार)';
-    editionTimingSuffixEn = ' (Radharaman Press)';
-  } else if (editionId === 'srimandir') {
-    editionTimingSuffixOr = ' (ଶ୍ରୀମନ୍ଦିର ମୁକ୍ତିମଣ୍ଡପ ମତେ)';
-    editionTimingSuffixHi = ' (श्रीमंदिर मुक्तिमंडप)';
-    editionTimingSuffixEn = ' (Srimandir Mukti Mandap)';
-  } else if (editionId === 'drik_all_india') {
-    editionTimingSuffixOr = ' (ସର୍ବଭାରତୀୟ ଦୃକ୍ ପଞ୍ଚାଙ୍ଗ)';
-    editionTimingSuffixHi = ' (अखिल भारतीय दृक पंचांग)';
-    editionTimingSuffixEn = ' (All-India Drik)';
-  } else if (editionId === 'kashi_purnimanta') {
-    editionTimingSuffixOr = ' (କାଶୀ ପୂର୍ଣ୍ଣିମାନ୍ତ ମତେ)';
-    editionTimingSuffixHi = ' (काशी पूर्णिमांत पंचांग)';
-    editionTimingSuffixEn = ' (Kashi Purnimanta)';
-  } else if (editionId === 'amanta_west_south') {
-    editionTimingSuffixOr = ' (ଅମାନ୍ତ ପଞ୍ଚାଙ୍ଗ ମତେ)';
-    editionTimingSuffixHi = ' (अमांत पंचांग अनुसार)';
-    editionTimingSuffixEn = ' (Amanta West/South)';
-  } else if (editionId === 'tamil_thirukanitha') {
-    editionTimingSuffixOr = ' (ତାମିଲ ତିରୁକଣିତ ମତେ)';
-    editionTimingSuffixHi = ' (तमिल तिरुकणित अनुसार)';
-    editionTimingSuffixEn = ' (Tamil Thirukanitha)';
-  } else if (editionId === 'kerala_kollavarsham') {
-    editionTimingSuffixOr = ' (କେରଳ କୋଲ୍ଲବର୍ଷମ୍ ମତେ)';
-    editionTimingSuffixHi = ' (केरल कोल्लवर्षम् अनुसार)';
-    editionTimingSuffixEn = ' (Malayalam Kollavarsham)';
-  } else if (editionId === 'bengal_bangabda') {
-    editionTimingSuffixOr = ' (ବଙ୍ଗାଳୀ ବଙ୍ଗାବ୍ଦ ମତେ)';
-    editionTimingSuffixHi = ' (बंगाली बंगाब्द अनुसार)';
-    editionTimingSuffixEn = ' (Bengal Bangabda)';
-  } else if (editionId === 'assam_bhaskarabda') {
-    editionTimingSuffixOr = ' (ଅସମୀୟା ଭାସ୍କରାବ୍ଦ ମତେ)';
-    editionTimingSuffixHi = ' (असमिया भास्कराब्द अनुसार)';
-    editionTimingSuffixEn = ' (Assam Bhaskarabda)';
-  } else if (editionId === 'punjab_bikrami') {
-    editionTimingSuffixOr = ' (ପଞ୍ଜାବୀ ବିକ୍ରମୀ ମତେ)';
-    editionTimingSuffixHi = ' (पंजाबी बिक्रमी अनुसार)';
-    editionTimingSuffixEn = ' (Punjab Bikrami)';
-  } else {
-    editionTimingSuffixOr = ' (କୋହିନୂର ପ୍ରେସ୍ ମତେ)';
-    editionTimingSuffixHi = ' (कोहिनूर प्रेस)';
-    editionTimingSuffixEn = ' (Kohinoor Press)';
-  }
-
   // 9. Real Astronomical Tithi Ending Time via Exact Ephemeris Bisection (IST Anchored!)
   const moonSunDiff = normalizeDegrees(planets.moon - planets.sun);
   const endTithiDate = findExactTithiEndInstant(sunriseDate, tithiNumber, moonSunDiff);
@@ -3138,38 +3020,7 @@ export function calculateOdiaCalendarDay(
   const nextTithiNameHi = getHindiTithiOnly(nextTithiNum);
   const curTithiNameHi = getHindiTithiOnly(tithiNumber);
 
-  let tithiPeriodOr = 'ଦିବା';
-  let tithiPeriodHi = 'दोपहर';
-  let tithiPeriodEn = 'Day';
-  if (tithiEndHour >= 4 && tithiEndHour < 8) {
-    tithiPeriodOr = 'ପ୍ରାତଃ';
-    tithiPeriodHi = 'प्रातः';
-    tithiPeriodEn = 'Morning';
-  } else if (tithiEndHour >= 8 && tithiEndHour < 12) {
-    tithiPeriodOr = 'ପୂର୍ବାହ୍ନ';
-    tithiPeriodHi = 'पूर्वाह्न';
-    tithiPeriodEn = 'Forenoon';
-  } else if (tithiEndHour >= 12 && tithiEndHour < 16) {
-    tithiPeriodOr = 'ଦିବା';
-    tithiPeriodHi = 'दोपहर';
-    tithiPeriodEn = 'Afternoon';
-  } else if (tithiEndHour >= 16 && tithiEndHour < 19) {
-    tithiPeriodOr = 'ସାୟଂ';
-    tithiPeriodHi = 'सायं';
-    tithiPeriodEn = 'Evening';
-  } else if (tithiEndHour >= 19 && tithiEndHour < 23) {
-    tithiPeriodOr = 'ରାତ୍ର';
-    tithiPeriodHi = 'रात्रि';
-    tithiPeriodEn = 'Night';
-  } else {
-    tithiPeriodOr = 'ନିଶୀଥ';
-    tithiPeriodHi = 'मध्यरात्रि';
-    tithiPeriodEn = 'Late Night';
-  }
-
-  const tithiH12 = tithiEndHour % 12 === 0 ? 12 : tithiEndHour % 12;
-  const tithiH12Str = tithiH12.toString().padStart(2, '0');
-  const tithiMStr = tithiEndMin.toString().padStart(2, '0');
+  const tithiEndClock = tithiEndHour * 60 + tithiEndMin;
   const isTithiAhoratra = remainingTithiHours >= 24;
   const endTithiIst = getIstCivilDateParts(endTithiDate);
   const tithiEndsNextDay =
@@ -3181,14 +3032,14 @@ export function calculateOdiaCalendarDay(
   const tithiNextDayTagEn = tithiEndsNextDay ? ' (Next Day)' : '';
   const tithiTiming = {
     durationStrOr: isTithiAhoratra
-      ? `${curTithiNameOr} ଅହୋରାତ୍ର ଭୋଗ (ପରବର୍ତ୍ତୀ ପ୍ରାତଃ ସୂର୍ଯ୍ୟୋଦୟ ପର୍ଯ୍ୟନ୍ତ)${editionTimingSuffixOr}`
-      : `${curTithiNameOr} ${tithiNextDayPrefixOr}${tithiPeriodOr} ${formatOdiaNum(tithiH12Str)}:${formatOdiaNum(tithiMStr)} ପର୍ଯ୍ୟନ୍ତ${editionTimingSuffixOr}, ତଦନ୍ତେ ${nextTithiNameOr}`,
+      ? `${curTithiNameOr} ଅହୋରାତ୍ର ଭୋଗ (ପରବର୍ତ୍ତୀ ପ୍ରାତଃ ସୂର୍ଯ୍ୟୋଦୟ ପର୍ଯ୍ୟନ୍ତ)`
+      : `${curTithiNameOr} ${tithiNextDayPrefixOr}${minutesToOdiaTimeStr(tithiEndClock)} ପର୍ଯ୍ୟନ୍ତ, ତଦନ୍ତେ ${nextTithiNameOr}`,
     durationStrHi: isTithiAhoratra
-      ? `${curTithiNameHi} अहोरात्र भोग (अगले सूर्योदय तक)${editionTimingSuffixHi}`
-      : `${tithiNextDayPrefixHi}${tithiPeriodHi} ${toHiDigits(tithiH12Str)}:${toHiDigits(tithiMStr)} तक${editionTimingSuffixHi}, उपरांत ${nextTithiNameHi}`,
+      ? `${curTithiNameHi} अहोरात्र भोग (अगले सूर्योदय तक)`
+      : `${tithiNextDayPrefixHi}${minutesToHindiTimeStr(tithiEndClock)} तक, उपरांत ${nextTithiNameHi}`,
     durationStrEn: isTithiAhoratra
-      ? `Full day and night through next sunrise${editionTimingSuffixEn}`
-      : `Until ${tithiH12Str}:${tithiMStr} ${tithiEndHour >= 12 ? 'PM' : 'AM'}${tithiNextDayTagEn}${editionTimingSuffixEn}, then ${nextTithiNameEn}`,
+      ? `Full day and night through next sunrise`
+      : `Until ${minutesToTimeStr(tithiEndClock)}${tithiNextDayTagEn}, then ${nextTithiNameEn}`,
     endHour: tithiEndHour,
     endMinute: tithiEndMin,
     endsNextDay: tithiEndsNextDay,
@@ -3216,38 +3067,7 @@ export function calculateOdiaCalendarDay(
   const curNakNameHi = NAKSHATRA_HI_LIST[nakIndex] || NAKSHATRA_NAMES[nakIndex];
   const nextNakNameHi = NAKSHATRA_HI_LIST[nextNakIndex] || NAKSHATRA_NAMES[nextNakIndex];
 
-  let nakPeriodOr = 'ଦିବା';
-  let nakPeriodHi = 'दोपहर';
-  let nakPeriodEn = 'Day';
-  if (nakEndHour >= 4 && nakEndHour < 8) {
-    nakPeriodOr = 'ପ୍ରାତଃ';
-    nakPeriodHi = 'प्रातः';
-    nakPeriodEn = 'Morning';
-  } else if (nakEndHour >= 8 && nakEndHour < 12) {
-    nakPeriodOr = 'ପୂର୍ବାହ୍ନ';
-    nakPeriodHi = 'पूर्वाह्न';
-    nakPeriodEn = 'Forenoon';
-  } else if (nakEndHour >= 12 && nakEndHour < 16) {
-    nakPeriodOr = 'ଦିବା';
-    nakPeriodHi = 'दोपहर';
-    nakPeriodEn = 'Afternoon';
-  } else if (nakEndHour >= 16 && nakEndHour < 19) {
-    nakPeriodOr = 'ସାୟଂ';
-    nakPeriodHi = 'सायं';
-    nakPeriodEn = 'Evening';
-  } else if (nakEndHour >= 19 && nakEndHour < 23) {
-    nakPeriodOr = 'ରାତ୍ର';
-    nakPeriodHi = 'रात्रि';
-    nakPeriodEn = 'Night';
-  } else {
-    nakPeriodOr = 'ନିଶୀଥ';
-    nakPeriodHi = 'मध्यरात्रि';
-    nakPeriodEn = 'Late Night';
-  }
-
-  const nakH12 = nakEndHour % 12 === 0 ? 12 : nakEndHour % 12;
-  const nakH12Str = nakH12.toString().padStart(2, '0');
-  const nakMStr = nakEndMin.toString().padStart(2, '0');
+  const nakEndClock = nakEndHour * 60 + nakEndMin;
   const isNakAhoratra = remainingNakHours >= 24;
   const endNakIst = getIstCivilDateParts(endNakDate);
   const nakEndsNextDay =
@@ -3259,14 +3079,14 @@ export function calculateOdiaCalendarDay(
   const nakNextDayTagEn = nakEndsNextDay ? ' (Next Day)' : '';
   const nakshatraTiming = {
     durationStrOr: isNakAhoratra
-      ? `${curNakNameOr} ଅହୋରାତ୍ର ଭୋଗ (ପାଦ ${formatOdiaNum(pada)})${editionTimingSuffixOr}`
-      : `${curNakNameOr} ${nakNextDayPrefixOr}${nakPeriodOr} ${formatOdiaNum(nakH12Str)}:${formatOdiaNum(nakMStr)} ପର୍ଯ୍ୟନ୍ତ (ପାଦ ${formatOdiaNum(pada)})${editionTimingSuffixOr}, ତଦନ୍ତେ ${nextNakNameOr}`,
+      ? `${curNakNameOr} ଅହୋରାତ୍ର ଭୋଗ (ପାଦ ${formatOdiaNum(pada)})`
+      : `${curNakNameOr} ${nakNextDayPrefixOr}${minutesToOdiaTimeStr(nakEndClock)} ପର୍ଯ୍ୟନ୍ତ (ପାଦ ${formatOdiaNum(pada)}), ତଦନ୍ତେ ${nextNakNameOr}`,
     durationStrHi: isNakAhoratra
-      ? `${curNakNameHi} अहोरात्र (पाद ${toHiDigits(pada)})${editionTimingSuffixHi}`
-      : `${nakNextDayPrefixHi}${nakPeriodHi} ${toHiDigits(nakH12Str)}:${toHiDigits(nakMStr)} तक (पाद ${toHiDigits(pada)})${editionTimingSuffixHi}, उपरांत ${nextNakNameHi}`,
+      ? `${curNakNameHi} अहोरात्र (पाद ${toHiDigits(pada)})`
+      : `${nakNextDayPrefixHi}${minutesToHindiTimeStr(nakEndClock)} तक (पाद ${toHiDigits(pada)}), उपरांत ${nextNakNameHi}`,
     durationStrEn: isNakAhoratra
-      ? `Full day and night (Pada ${pada})${editionTimingSuffixEn}`
-      : `Until ${nakH12Str}:${nakMStr} ${nakEndHour >= 12 ? 'PM' : 'AM'}${nakNextDayTagEn} (Pada ${pada})${editionTimingSuffixEn}, then ${nextNakNameEn}`,
+      ? `Full day and night (Pada ${pada})`
+      : `Until ${minutesToTimeStr(nakEndClock)}${nakNextDayTagEn} (Pada ${pada}), then ${nextNakNameEn}`,
     endHour: nakEndHour,
     endMinute: nakEndMin,
     endsNextDay: nakEndsNextDay,
@@ -3342,9 +3162,9 @@ export function calculateOdiaCalendarDay(
     };
   } else if (editionId === 'tamil_thirukanitha') {
     panjikaNotes = {
-      or: `ତାମିଲ ତିରୁକଣିତ ପଞ୍ଚାଙ୍ଗମ୍ (${stNames.or}): ସୂର୍ଯ୍ୟାସ୍ତ ସଂକ୍ରାନ୍ତି ନିୟମ, ଚିତ୍ତିରାଇ-ଥାଇ ସୌର ମାସ, ନଲ୍ଲ ନେରମ୍ ଓ ତିରୁଭଲ୍ଲୁଭର ବର୍ଷ ଆଧାରିତ।`,
-      hi: `तमिल तिरुकणित पंचांगम् (${stNames.hi}): सूर्यास्त संक्रांति नियम, नल्ल नेरम् एवं तिरुवल्लुवर वर्ष आधारित।`,
-      en: `Tamil Thirukanitha Panchangam (${stNames.en}): Sunset Sankranti rule, Nalla Neram, Gowri Nalla Neram, and 60-year Samvatsara.`
+      or: `ତାମିଲ ତିରୁକଣିତ ପଞ୍ଚାଙ୍ଗମ୍ (${stNames.or}): ସୂର୍ଯ୍ୟାସ୍ତ ସଂକ୍ରାନ୍ତି ନିୟମ, ଚିତ୍ତିରାଇ-ଥାଇ ସୌର ମାସ, ଗୌରୀ ନଲ୍ଲ ନେରମ୍ ଓ ତିରୁଭଲ୍ଲୁଭର ବର୍ଷ ଆଧାରିତ।`,
+      hi: `तमिल तिरुकणित पंचांगम् (${stNames.hi}): सूर्यास्त संक्रांति नियम, गौरी नल्ल नेरम् एवं तिरुवल्लुवर वर्ष आधारित।`,
+      en: `Tamil Thirukanitha Panchangam (${stNames.en}): Sunset Sankranti rule, Gowri Nalla Neram, and 60-year Samvatsara.`
     };
   } else if (editionId === 'kerala_kollavarsham') {
     panjikaNotes = {
@@ -3730,18 +3550,6 @@ const LAGNA_NATURE_I18N: Record<'chara' | 'sthira' | 'dwiswabhava', { hi: string
   dwiswabhava: { hi: 'द्विस्वभाव', en: 'Dual' }
 };
 
-function formatLagnaTimeHi(startMinutes: number, endMinutes: number): string {
-  const fmt = (minsRaw: number): string => {
-    const mins = ((Math.round(minsRaw) % 1440) + 1440) % 1440;
-    const h24 = Math.floor(mins / 60);
-    const mm = mins % 60;
-    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-    const period = h24 < 4 ? 'रात्रि' : h24 < 12 ? 'प्रातः' : h24 < 16 ? 'दोपहर' : h24 < 20 ? 'सायं' : 'रात्रि';
-    return `${period} ${formatDevanagariNum(String(h12).padStart(2, '0'))}:${formatDevanagariNum(String(mm).padStart(2, '0'))}`;
-  };
-  return `${fmt(startMinutes)} – ${fmt(endMinutes)}`;
-}
-
 /**
  * Find the best auspicious Lagna window from a day's computed lagnas.
  * Returns the actual rashi name and time window for Muhurtas,
@@ -3779,7 +3587,7 @@ function findAuspiciousLagnaWindow(
     shubhaLagnaHi: `${best.rashiNameHi} लग्न (${natureInfo.hi})`,
     shubhaLagnaEn: `${best.rashiNameEn} Lagna (${natureInfo.en})`,
     timeWindow: best.timeRangeOr,
-    timeWindowHi: formatLagnaTimeHi(best.startMinutes, best.endMinutes),
+    timeWindowHi: formatOdiaTimeWindow(best.startMinutes, best.endMinutes).hi,
     timeWindowEn: best.timeRangeEn
   };
 }
@@ -3964,15 +3772,9 @@ export function calculateMonthMuhurtas(
         typeEn: 'Vehicle Purchase Muhurta',
         ...commonDayFields,
         ...findAuspiciousLagnaWindow(dayInfo.dailyLagnas, ['chara', 'dwiswabhava']),
-        significanceOr: isOdishaMuhurta
-          ? 'ଅମୃତ ବେଳାରେ ଯାନବାହନ କ୍ରୟ ଓ ପୂଜନ କଲେ ଯାତ୍ରା ସୁରକ୍ଷିତ ଓ ମଙ୍ଗଳମୟ ରହେ।'
-          : 'ଶୁଭ ଲଗ୍ନ ଓ ମୁହୂର୍ତ୍ତରେ ଯାନବାହନ କ୍ରୟ ଓ ପୂଜନ କଲେ ଯାତ୍ରା ସୁରକ୍ଷିତ ଓ ମଙ୍ଗଳମୟ ରହେ।',
-        significanceHi: isOdishaMuhurta
-          ? 'अमृत बेला में वाहन क्रय करना दीर्घायु व सुरक्षा प्रदान करता है।'
-          : 'शुभ लग्न व मुहूर्त में वाहन क्रय करना सुरक्षित यात्रा व समृद्धि प्रदान करता है।',
-        significanceEn: isOdishaMuhurta
-          ? 'Purchasing a vehicle during Amrita Bela promotes safety and prosperity.'
-          : 'Purchasing a vehicle during this auspicious Lagna & Muhurta promotes safety and prosperity.'
+        significanceOr: 'ଶୁଭ ଲଗ୍ନ ଓ ମୁହୂର୍ତ୍ତରେ ଯାନବାହନ କ୍ରୟ ଓ ପୂଜନ କଲେ ଯାତ୍ରା ସୁରକ୍ଷିତ ଓ ମଙ୍ଗଳମୟ ରହେ।',
+        significanceHi: 'शुभ लग्न व मुहूर्त में वाहन क्रय करना सुरक्षित यात्रा व समृद्धि प्रदान करता है।',
+        significanceEn: 'Purchasing a vehicle during this auspicious Lagna & Muhurta promotes safety and prosperity.'
       });
     }
 
@@ -3987,12 +3789,8 @@ export function calculateMonthMuhurtas(
         typeEn: 'Business Launch Muhurta',
         ...commonDayFields,
         ...findAuspiciousLagnaWindow(dayInfo.dailyLagnas, ['dwiswabhava', 'sthira']),
-        significanceOr: isOdishaMuhurta
-          ? 'ମାହେନ୍ଦ୍ର ବେଳାରେ ନୂତନ ବ୍ୟବସାୟ, ଦୋକାନ ଆରମ୍ଭ କଲେ ଲକ୍ଷ୍ମୀ କୃପା ସର୍ବଦା ବଜାୟ ରହେ।'
-          : 'ଶୁଭ ଲଗ୍ନ ଓ ମୁହୂର୍ତ୍ତରେ ନୂତନ ବ୍ୟବସାୟ, ଦୋକାନ ଆରମ୍ଭ କଲେ ଲକ୍ଷ୍ମୀ କୃପା ସର୍ବଦା ବଜାୟ ରହେ।',
-        significanceHi: isOdishaMuhurta
-          ? 'माहेंद्र बेला में दुकान या व्यवसाय शुरू करने से लक्ष्मी जी की कृपा रहती है।'
-          : 'शुभ लग्न व मुहूर्त में दुकान या व्यवसाय शुरू करने से लक्ष्मी जी की कृपा रहती है।',
+        significanceOr: 'ଶୁଭ ଲଗ୍ନ ଓ ମୁହୂର୍ତ୍ତରେ ନୂତନ ବ୍ୟବସାୟ, ଦୋକାନ ଆରମ୍ଭ କଲେ ଲକ୍ଷ୍ମୀ କୃପା ସର୍ବଦା ବଜାୟ ରହେ।',
+        significanceHi: 'शुभ लग्न व मुहूर्त में दुकान या व्यवसाय शुरू करने से लक्ष्मी जी की कृपा रहती है।',
         significanceEn: 'Invokes perpetual prosperity and divine blessings of Goddess Lakshmi.'
       });
     }
@@ -4359,7 +4157,7 @@ export function calculateNavagrahaSputa(date: Date): NavagrahaSputa {
     isRetrograde: boolean;
   }> = [
     { id: 'sun', nameOr: 'ସୂର୍ଯ୍ୟ (ରବି)', nameHi: 'सूर्य (रवि)', nameEn: 'Sun (Surya)', symbol: '☉', icon: '☀️', deg: raw.sun, isRetrograde: false },
-    { id: 'moon', nameOr: 'ଚନ୍ଦ୍ର', nameHi: 'चन्द्र', nameEn: 'Moon (Chandra)', symbol: '☽', icon: '🌙', deg: raw.moon, isRetrograde: false },
+    { id: 'moon', nameOr: 'ଚନ୍ଦ୍ର', nameHi: 'चंद्र', nameEn: 'Moon (Chandra)', symbol: '☽', icon: '🌙', deg: raw.moon, isRetrograde: false },
     { id: 'mars', nameOr: 'ମଙ୍ଗଳ', nameHi: 'मंगल', nameEn: 'Mars (Mangala)', symbol: '♂', icon: '🔴', deg: raw.mars, isRetrograde: !!raw.isRetrograde?.mars },
     { id: 'mercury', nameOr: 'ବୁଧ', nameHi: 'बुध', nameEn: 'Mercury (Budha)', symbol: '☿', icon: '🟢', deg: raw.mercury, isRetrograde: !!raw.isRetrograde?.mercury },
     { id: 'jupiter', nameOr: 'ବୃହସ୍ପତି (ଗୁରୁ)', nameHi: 'बृहस्पति (गुरु)', nameEn: 'Jupiter (Brihaspati)', symbol: '♃', icon: '🟡', deg: raw.jupiter, isRetrograde: !!raw.isRetrograde?.jupiter },
@@ -4443,10 +4241,6 @@ export interface PanjikaComparisonEntry {
   nakshatraDurationStrHi?: string;
   nakshatraDurationStrEn?: string;
   nakshatraPada: number;
-  amritaBelaOr: string;
-  amritaBelaHi?: string;
-  amritaBelaEn?: string;
-  mahendraBelaOr: string;
   rahuKaalOr: string;
   rahuKaalHi?: string;
   rahuKaalEn?: string;
@@ -4556,9 +4350,9 @@ export function calculatePanjikaComparison(
       hqLat: lat,
       hqLon: lon,
       hqNameOr: 'ସ୍ଥାନୀୟ ସୂର୍ଯ୍ୟୋଦୟ (ତିରୁକଣିତ)',
-      vrataRuleOr: 'ସୂର୍ଯ୍ୟାସ୍ତ ସଂକ୍ରାନ୍ତି ନିୟମ, ଚିତ୍ତିରାଇ ରୁ ପଙ୍ଗୁନୀ ସୌର ମାସ, ନଲ୍ଲ ନେରମ୍ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍ ବିଚାର।',
-      vrataRuleHi: 'सूर्यास्त संक्रांति नियम, चित्तिरई-पंगुनी तमिल सौर मास, नल्ल नेरम् व तिरुवल्लुवर वर्ष।',
-      vrataRuleEn: 'Tamil Thirukanitha sunset Sankranti rule with 60-year Samvatsara, Thiruvalluvar era & Nalla Neram.',
+      vrataRuleOr: 'ସୂର୍ଯ୍ୟାସ୍ତ ସଂକ୍ରାନ୍ତି ନିୟମ, ଚିତ୍ତିରାଇ ରୁ ପଙ୍ଗୁନୀ ସୌର ମାସ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍ ବିଚାର।',
+      vrataRuleHi: 'सूर्यास्त संक्रांति नियम, चित्तिरई-पंगुनी तमिल सौर मास, गौरी नल्ल नेरम् व तिरुवल्लुवर वर्ष।',
+      vrataRuleEn: 'Tamil Thirukanitha sunset Sankranti rule with 60-year Samvatsara, Thiruvalluvar era & Gowri Nalla Neram.',
       srimandirNitiOr: 'ତାମିଲ ତିରୁକଣିତ ସୌର ପଞ୍ଚାଙ୍ଗମ୍',
       traditionNoteHi: 'तमिलनाडु व पुदुचेरी तिरुकणित मानक',
       traditionNoteEn: 'Tamil Thirukanitha Solar Standard'
@@ -4662,10 +4456,6 @@ export function calculatePanjikaComparison(
       nakshatraDurationStrHi: dayInfo.nakshatraTiming?.durationStrHi || '',
       nakshatraDurationStrEn: dayInfo.nakshatraTiming?.durationStrEn || '',
       nakshatraPada: dayInfo.nakshatraTiming?.pada || 1,
-      amritaBelaOr: dayInfo.belas.amritaOr || dayInfo.belas.amrita,
-      amritaBelaHi: dayInfo.belas.amritaHi || dayInfo.belas.amrita,
-      amritaBelaEn: dayInfo.belas.amritaEn || dayInfo.belas.amrita,
-      mahendraBelaOr: dayInfo.belas.mahendraOr || dayInfo.belas.mahendra,
       rahuKaalOr:
         dayInfo.advanceMuhurtas?.rahuKaal?.or ||
         (rahuStart && rahuEnd ? `${formatTimeInOdia(rahuStart)} – ${formatTimeInOdia(rahuEnd)}` : ''),
@@ -4918,7 +4708,7 @@ const PLANETARY_HORA_DEFS: Record<string, {
   },
   moon: {
     nameOr: 'ଚନ୍ଦ୍ର',
-    nameHi: 'चन्द्र',
+    nameHi: 'चंद्र',
     nameEn: 'Moon',
     nature: 'shubh',
     natureOr: 'ଶୁଭ / ମାଙ୍ଗଳିକ',
@@ -5095,7 +4885,7 @@ export function calculateGhataChakra(
     } else if (isGhataTithi || isGhataNakshatra) {
       overallStatus = 'madhyam';
       overallStatusOr = isGhataTithi ? 'ଘାତ ତିଥି ସ୍ପର୍ଶ (ସାଧାରଣ ସାବଧାନତା)' : 'ଘାତ ନକ୍ଷତ୍ର (ମଧ୍ୟମ ଶୁଭ)';
-      remedyOr = 'ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ ଶୁଭ କାର୍ଯ୍ୟ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ କିମ୍ବା ଅମୃତ ବେଳାରେ ସମ୍ପାଦନ କରନ୍ତୁ।';
+      remedyOr = 'ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ ଶୁଭ କାର୍ଯ୍ୟ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ କିମ୍ବା ଶୁଭ ଚୌଘଡ଼ିଆରେ ସମ୍ପାଦନ କରନ୍ତୁ।';
     }
 
     return {
@@ -5326,18 +5116,10 @@ export function getGhataItemI18n(
   } else if (info.isGhataTithi || info.isGhataNakshatra) {
     statusHi = info.isGhataTithi ? 'घात तिथि स्पर्श (सामान्य सावधानी)' : 'घात नक्षत्र (मध्यम शुभ)';
     statusEn = info.isGhataTithi ? 'Ghata Tithi Touch (Mild Caution)' : 'Ghata Nakshatra (Moderate Day)';
-    remedyHi = isOdishaContext
-      ? isAbhijitAuspicious
-        ? 'महत्वपूर्ण शुभ कार्य अभिजित मुहूर्त या अमृत वेला में संपन्न करें।'
-        : 'महत्वपूर्ण शुभ कार्य विजय मुहूर्त या अमृत वेला में संपन्न करें।'
-      : isAbhijitAuspicious
+    remedyHi = isAbhijitAuspicious
       ? 'महत्वपूर्ण शुभ कार्य अभिजित मुहूर्त या शुभ चौघड़िया में संपन्न करें।'
       : 'महत्वपूर्ण शुभ कार्य विजय मुहूर्त या शुभ चौघड़िया में संपन्न करें।';
-    remedyEn = isOdishaContext
-      ? isAbhijitAuspicious
-        ? 'Schedule major auspicious tasks during Abhijit Muhurta or Amrita Bela.'
-        : 'Schedule major auspicious tasks during Vijaya Muhurta or Amrita Bela.'
-      : isAbhijitAuspicious
+    remedyEn = isAbhijitAuspicious
       ? 'Schedule major auspicious tasks during Abhijit Muhurta or Shubha Choghadiya.'
       : 'Schedule major auspicious tasks during Vijaya Muhurta or Shubha Choghadiya.';
   }
@@ -5753,14 +5535,14 @@ export const LAGNA_RASHI_DEFS = [
   { idx: 0, nameOr: 'ମେଷ', nameHi: 'मेष', nameEn: 'Aries', lordOr: 'ମଙ୍ଗଳ', lordHi: 'मंगल', lordEn: 'Mars', elementOr: 'ଅଗ୍ନି', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: 'ଚର ଲଗ୍ନ - ଯାତ୍ରା, ବାହନ କ୍ରୟ ଓ ଉଦ୍ୟୋଗ ପାଇଁ ଉତ୍ତମ।' },
   { idx: 1, nameOr: 'ବୃଷ', nameHi: 'वृषभ', nameEn: 'Taurus', lordOr: 'ଶୁକ୍ର', lordHi: 'शुक्र', lordEn: 'Venus', elementOr: 'ପୃଥିବୀ', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: 'ସ୍ଥିର ଲଗ୍ନ - ବିବାହ, ଗୃହପ୍ରବେଶ, ମନ୍ଦିର ପ୍ରତିଷ୍ଠା ଓ ସ୍ଥାୟୀ ସମ୍ପତ୍ତି କ୍ରୟ ପାଇଁ ଶ୍ରେଷ୍ଠ।' },
   { idx: 2, nameOr: 'ମିଥୁନ', nameHi: 'मिथुन', nameEn: 'Gemini', lordOr: 'ବୁଧ', lordHi: 'बुध', lordEn: 'Mercury', elementOr: 'ବାୟୁ', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: 'ଦ୍ୱିସ୍ୱଭାବ ଲଗ୍ନ - ବିଦ୍ୟାରମ୍ଭ, ବ୍ରତୋପନୟନ, ଧାର୍ମିକ ପୂଜା ଓ ଶିକ୍ଷା ପାଇଁ ଶୁଭ।' },
-  { idx: 3, nameOr: 'କର୍କଟ', nameHi: 'कर्क', nameEn: 'Cancer', lordOr: 'ଚନ୍ଦ୍ର', lordHi: 'चन्द्र', lordEn: 'Moon', elementOr: 'ଜଳ', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: 'ଚର ଲଗ୍ନ - ଜଳଯାତ୍ରା, ସ୍ଥାନାନ୍ତର ଓ ସୃଜନଶୀଳ କାର୍ଯ୍ୟ ପାଇଁ ଅନୁକୂଳ।' },
+  { idx: 3, nameOr: 'କର୍କଟ', nameHi: 'कर्क', nameEn: 'Cancer', lordOr: 'ଚନ୍ଦ୍ର', lordHi: 'चंद्र', lordEn: 'Moon', elementOr: 'ଜଳ', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: 'ଚର ଲଗ୍ନ - ଜଳଯାତ୍ରା, ସ୍ଥାନାନ୍ତର ଓ ସୃଜନଶୀଳ କାର୍ଯ୍ୟ ପାଇଁ ଅନୁକୂଳ।' },
   { idx: 4, nameOr: 'ସିଂହ', nameHi: 'सिंह', nameEn: 'Leo', lordOr: 'ସୂର୍ଯ୍ୟ', lordHi: 'सूर्य', lordEn: 'Sun', elementOr: 'ଅଗ୍ନି', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: 'ସ୍ଥିର ଲଗ୍ନ - ରାଜକୀୟ କାର୍ଯ୍ୟ, ଚାକିରି ଯୋଗଦାନ, ପ୍ରତିଷ୍ଠା ଓ ଗୃହପ୍ରବେଶ ପାଇଁ ଶ୍ରେଷ୍ଠ।' },
   { idx: 5, nameOr: 'କନ୍ୟା', nameHi: 'कन्या', nameEn: 'Virgo', lordOr: 'ବୁଧ', lordHi: 'बुध', lordEn: 'Mercury', elementOr: 'ପୃଥିବୀ', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: 'ଦ୍ୱିସ୍ୱଭାବ ଲଗ୍ନ - ବ୍ୟାଙ୍କିଙ୍ଗ୍, ହିସାବ, ବ୍ୟବସାୟ ଚୁକ୍ତି ଓ ବ୍ରତଘର ପାଇଁ ଶୁଭ।' },
   { idx: 6, nameOr: 'ତୁଳା', nameHi: 'तुला', nameEn: 'Libra', lordOr: 'ଶୁକ୍ର', lordHi: 'शुक्र', lordEn: 'Venus', elementOr: 'ବାୟୁ', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: 'ଚର ଲଗ୍ନ - ବାଣିଜ୍ୟ, ବିବାହ କଥାବାର୍ତ୍ତା, କଳା ଓ ସଙ୍ଗୀତ ପାଇଁ ଅନୁକୂଳ।' },
   { idx: 7, nameOr: 'ବିଛା', nameHi: 'वृश्चिक', nameEn: 'Scorpio', lordOr: 'ମଙ୍ଗଳ', lordHi: 'मंगल', lordEn: 'Mars', elementOr: 'ଜଳ', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: 'ସ୍ଥିର ଲଗ୍ନ - ଗୁପ୍ତ ସାଧନା, ଯନ୍ତ୍ର ସ୍ଥାପନା ଓ ଗୃହ ପ୍ରତିଷ୍ଠା ପାଇଁ ଶ୍ରେଷ୍ଠ।' },
   { idx: 8, nameOr: 'ଧନୁ', nameHi: 'धनु', nameEn: 'Sagittarius', lordOr: 'ବୃହସ୍ପତି', lordHi: 'बृहस्पति', lordEn: 'Jupiter', elementOr: 'ଅଗ୍ନି', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: 'ଦ୍ୱିସ୍ୱଭାବ ଲଗ୍ନ - ଗୁରୁ ଦୀକ୍ଷା, ଯଜ୍ଞ, ଦେବପୂଜା ଓ ତୀର୍ଥଯାତ୍ରା ପାଇଁ ଅତୀବ ପ୍ରଶସ୍ତ।' },
   { idx: 9, nameOr: 'ମକର', nameHi: 'मकर', nameEn: 'Capricorn', lordOr: 'ଶନି', lordHi: 'शनि', lordEn: 'Saturn', elementOr: 'ପୃଥିବୀ', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: 'ଚର ଲଗ୍ନ - କୃଷି କର୍ମ, ନିର୍ମାଣ କାର୍ଯ୍ୟ ଓ ବାହନ ପରିଚାଳନା ପାଇଁ ଶୁଭ।' },
-  { idx: 10, nameOr: 'କୁମ୍ଭ', nameHi: 'कुम्भ', nameEn: 'Aquarius', lordOr: 'ଶନି', lordHi: 'शनि', lordEn: 'Saturn', elementOr: 'ବାୟୁ', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: 'ସ୍ଥିର ଲଗ୍ନ - ଗୃହ ନିର୍ମାଣ, ଚିରସ୍ଥାୟୀ ସଙ୍ଗଠନ ଓ ସମାଜ କଲ୍ୟାଣ କାର୍ଯ୍ୟ ପାଇଁ ଶ୍ରେଷ୍ଠ।' },
+  { idx: 10, nameOr: 'କୁମ୍ଭ', nameHi: 'कुंभ', nameEn: 'Aquarius', lordOr: 'ଶନି', lordHi: 'शनि', lordEn: 'Saturn', elementOr: 'ବାୟୁ', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: 'ସ୍ଥିର ଲଗ୍ନ - ଗୃହ ନିର୍ମାଣ, ଚିରସ୍ଥାୟୀ ସଙ୍ଗଠନ ଓ ସମାଜ କଲ୍ୟାଣ କାର୍ଯ୍ୟ ପାଇଁ ଶ୍ରେଷ୍ଠ।' },
   { idx: 11, nameOr: 'ମୀନ', nameHi: 'मीन', nameEn: 'Pisces', lordOr: 'ବୃହସ୍ପତି', lordHi: 'बृहस्पति', lordEn: 'Jupiter', elementOr: 'ଜଳ', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: 'ଦ୍ୱିସ୍ୱଭାବ ଲଗ୍ନ - ମୋକ୍ଷ ସାଧନା, ଦାନ-ଧର୍ମ, ବିବାହ ଓ ବ୍ରତୋପନୟନ ପାଇଁ ଉତ୍ତମ।' }
 ];
 
@@ -5785,17 +5567,15 @@ function computeNirayanaAscendant(dateUTC: Date, latitude: number, longitude: nu
   // Trigonometric Ascendant formula
   const y = Math.cos(lstRad);
   const x = -Math.sin(lstRad) * Math.cos(epsRad) - Math.tan(latRad) * Math.sin(epsRad);
-  let ascTropical = toDegrees(Math.atan2(y, x));
-  ascTropical = normalizeDegrees(ascTropical + 90);
+  const ascTropical = normalizeDegrees(toDegrees(Math.atan2(y, x)));
   // Convert to Sidereal (Nirayana) with Lahiri Ayanamsha
   return normalizeDegrees(ascTropical - ayanamsa);
 }
 
 /**
- * Astronomically precise Daily 12 Lagna calculator.
- * Samples the true Nirayana ascendant at 3-minute intervals across a full 24-hour
- * diurnal cycle (sunrise to next sunrise) to detect exact rashi transitions.
- * This produces latitude-dependent, date-dependent, astronomically correct lagna durations.
+ * Lagnas (rising signs) from sunrise to the next sunrise, to the minute.
+ * At sunrise the rising sign is the Sun's own sign; the sky turns a little more than once in a day,
+ * so that sign rises again just before the next sunrise. The list therefore has 12 or 13 rows.
  */
 export function calculateDailyLagnas(
   date: Date,
@@ -5804,7 +5584,7 @@ export function calculateDailyLagnas(
   sunriseMinutes?: number,
   currentTimeMinutes?: number
 ): DailyLagnaInfo[] {
-  const SAMPLE_INTERVAL = 3; // minutes — balance of accuracy vs performance (480 samples/day)
+  const SAMPLE_INTERVAL = 20; // minutes — no sign rises in less than ~1 h at Indian latitudes; the minute is found by bisection
   const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000; // IST = UTC + 5:30
 
   // If sunriseMinutes is not provided, calculate dynamically from astronomical sun times
@@ -5851,7 +5631,7 @@ export function calculateDailyLagnas(
       // Rashi transition detected — refine with binary search for exact minute
       let lo = offset - SAMPLE_INTERVAL;
       let hi = offset;
-      for (let iter = 0; iter < 6; iter++) { // ~6 iterations = < 3 second precision
+      for (let iter = 0; iter < 6 && hi - lo > 1; iter++) {
         const mid = Math.round((lo + hi) / 2);
         const midUTC = new Date(localMidnightUTC.getTime() + (actualSunriseMinutes + mid) * 60000);
         const midAsc = computeNirayanaAscendant(midUTC, latitude, longitude);
@@ -5863,13 +5643,10 @@ export function calculateDailyLagnas(
       transitions.push({ rashiIdx: prevRashiIdx, startMinutes: segmentStart, endMinutes: transitionMinute });
       segmentStart = transitionMinute;
       prevRashiIdx = currentRashiIdx;
-
-      // Stop once we have 12 lagnas
-      if (transitions.length >= 11) break;
     }
   }
 
-  // Final (12th) lagna: from last transition to next sunrise
+  // Final lagna: from the last transition to the next sunrise
   transitions.push({
     rashiIdx: prevRashiIdx,
     startMinutes: segmentStart,
@@ -5886,7 +5663,7 @@ export function calculateDailyLagnas(
 
   // Build the DailyLagnaInfo array
   const result: DailyLagnaInfo[] = [];
-  for (let i = 0; i < transitions.length && i < 12; i++) {
+  for (let i = 0; i < transitions.length; i++) {
     const t = transitions[i];
     const safeIdx = ((Math.floor(t.rashiIdx) % 12) + 12) % 12;
     const rashiDef = LAGNA_RASHI_DEFS[safeIdx] || LAGNA_RASHI_DEFS[0];

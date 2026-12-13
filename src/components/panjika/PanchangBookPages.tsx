@@ -167,7 +167,7 @@ export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index,
   let body: React.ReactNode = null;
   if (page.kind === 'cover') {
     body = (
-      <div className="flex flex-1 flex-col items-center justify-center gap-[0.45em] py-[0.5em] text-center">
+      <div className={`flex flex-1 flex-col items-center justify-center gap-[0.45em] py-[0.5em] text-center ${isPrint ? '' : 'max-md:justify-start max-md:pt-[2.5em]'}`}>
         <BookLogo size="6em" sizer={sizer} />
         <div className="mt-[0.4em] text-[0.8125em]" style={{ color: MUTED }}>
           {data.brandLine}

@@ -62,6 +62,24 @@ export function addNorthCentralStateFestivals(
 
   const { isTithiToday, isPurnimaToday, isAmavasyaToday, addFixed } = helpers;
 
+  // Hemis Tsechu: 10th day of the fifth Tibetan month. Tibetan leap months differ from the Hindu Adhika
+  // Masa, so the Hindu month name is not used: it is the Shukla Dashami from 15 June to 14 July
+  // (published 2026: 24-25 June; 2027: 13-14 July).
+  const inHemisWindow = (ctx.localMonth === 5 && ctx.localDay >= 15) || (ctx.localMonth === 6 && ctx.localDay <= 14);
+  if (stateEn === 'Ladakh' && inHemisWindow && isShukla && isTithiToday(10)) {
+    pushUnique({
+      id: 'hemis_tsechu',
+      nameOr: 'ହେମିସ୍ ଚେଚୁ (ଗୁରୁ ପଦ୍ମସମ୍ଭବ ଜୟନ୍ତୀ)',
+      nameHi: 'हेमिस त्सेचू महोत्सव (गुरु पद्मसंभव जयंती)',
+      nameEn: 'Hemis Tsechu Festival',
+      type: 'major',
+      descriptionOr: 'ଲଦାଖର ହେମିସ୍ ମଠରେ ଗୁରୁ ପଦ୍ମସମ୍ଭବଙ୍କ ଜନ୍ମ ଉତ୍ସବ ଓ ପବିତ୍ର ଛାମ୍ ନୃତ୍ୟ ମହୋତ୍ସବ (ସରକାରୀ ଛୁଟି)।',
+      descriptionHi: 'लद्दाख के प्रसिद्ध हेमिस मठ में गुरु पद्मसंभव जयंती पर पवित्र छाम नृत्य उत्सव (राजकीय अवकाश)।',
+      descriptionEn: 'Iconic Ladakh monastic festival at Hemis Gompa honoring Guru Padmasambhava on the 10th day of the fifth Tibetan month.',
+      isGovernmentHoliday: true,
+    });
+  }
+
   // 1. Nija Lunar Month Festivals (Adhika Masa never hosts annual state vratas/festivals)
   if (!isAdhikaMasa) {
     if (lunarMonthId === 'chaitra') {
@@ -316,22 +334,6 @@ export function addNorthCentralStateFestivals(
           descriptionHi: 'ज्येष्ठ पूर्णिमा को महान भक्ति संत एवं समाज सुधारक कबीर दास जी की पावन प्राकट्य जयंती।',
           descriptionEn: 'Birth anniversary of mystic poet-saint Sant Kabir Das observed on Jyestha Purnima.',
           isGovernmentHoliday: inStates(stateEn, ['Haryana', 'Punjab', 'Himachal Pradesh', 'Chhattisgarh']),
-        });
-      }
-    }
-
-    if (lunarMonthId === 'asadha') {
-      if (isShukla && isTithiToday(10) && stateEn === 'Ladakh') {
-        pushUnique({
-          id: 'hemis_tsechu',
-          nameOr: 'ହେମିସ୍ ଚେଚୁ (ଗୁରୁ ପଦ୍ମସମ୍ଭବ ଜୟନ୍ତୀ)',
-          nameHi: 'हेमिस त्सेचू महोत्सव (गुरु पद्मसंभव जयंती)',
-          nameEn: 'Hemis Tsechu Festival',
-          type: 'major',
-          descriptionOr: 'ଲଦାଖର ହେମିସ୍ ମଠରେ ଗୁରୁ ପଦ୍ମସମ୍ଭବଙ୍କ ଜନ୍ମ ଉତ୍ସବ ଓ ପବିତ୍ର ଛାମ୍ ନୃତ୍ୟ ମହୋତ୍ସବ (ସରକାରୀ ଛୁଟି)।',
-          descriptionHi: 'लद्दाख के प्रसिद्ध हेमिस मठ में गुरु पद्मसंभव जयंती पर पवित्र छाम नृत्य उत्सव (राजकीय अवकाश)।',
-          descriptionEn: 'Iconic Ladakh monastic festival at Hemis Gompa honoring Guru Padmasambhava on Ashadha Shukla Dashami.',
-          isGovernmentHoliday: true,
         });
       }
     }

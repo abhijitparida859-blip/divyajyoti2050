@@ -2,7 +2,7 @@
 //  AAJ (TODAY) OVERVIEW CARDS — phone-first, theme-aware (dj-* tokens)
 //  • Now card: live Choghadiya, next good time + Rahu Kaal status
 //  • Shubh / Ashubh timings list with live status (live → upcoming → over)
-//  • Daily rules (Tithi food rule, Ritu, Ratrimana); travel directions: YatraDishaCard.tsx
+//  • Rules of the day (vrat, Rahu Kaal, Dishashool, Bhadra, food rule); directions: YatraDishaCard.tsx
 //  • My Rashifal summary (12-Rashi Chandrabala engine) with an inline Rashi picker
 //  • Next festivals preview
 //  • Panchang book card (opens the page-turn reader / PDF)
@@ -17,8 +17,6 @@ import {
   ChevronRight,
   CircleCheck,
   Download,
-  Leaf,
-  MoonStar,
   Navigation,
   ShieldAlert,
   Sparkles,
@@ -33,6 +31,7 @@ import {
   type ChoghadiyaQuality,
 } from '../home/choghadiyaClock';
 import { toClockLabel } from '../home/divineTime';
+import { timeRange } from '../../core/ui/timeRange';
 import {
   TWELVE_RASHIS,
   computeDailyRashiReading,
@@ -151,7 +150,8 @@ interface NowCardProps {
   rahu?: { window: string; startMin: number; endMin: number };
   /** Next Amrit / Shubh / Labh Choghadiya after the running one. */
   nextShubh?: { name: string; start: Date; end: Date } | null;
-  onOpenTimings: () => void;
+  /** Left out on the screen that already lists the timings. */
+  onOpenTimings?: () => void;
   /** First screen of the phone: the whole card is one short button. */
   compact?: boolean;
 }
@@ -198,7 +198,7 @@ export const PanjikaNowCard: React.FC<NowCardProps> = ({
           <span data-testid="panjika-now-next-shubh" className="mt-2 block text-sm leading-snug">
             <span className="font-semibold text-dj-good">{pick(language, { or: 'ପରବର୍ତ୍ତୀ ଶୁଭ', hi: 'अगला शुभ', en: 'Next good' })}:</span>{' '}
             <span className="tabular-nums">
-              {formatTime(toClockLabel(nextShubh.start))} – {formatTime(toClockLabel(nextShubh.end))}
+              {timeRange(formatTime(toClockLabel(nextShubh.start)), formatTime(toClockLabel(nextShubh.end)))}
             </span>
           </span>
         )}
@@ -230,11 +230,13 @@ export const PanjikaNowCard: React.FC<NowCardProps> = ({
             <span className="text-dj-muted font-normal"> · {nowLabel}</span>
           </h3>
         </div>
-        <SeeAllButton
-          testId="panjika-now-see-all"
-          label={pick(language, { or: 'ସବୁ ମୁହୂର୍ତ୍ତ', hi: 'सभी मुहूर्त', en: 'All timings' })}
-          onClick={onOpenTimings}
-        />
+        {onOpenTimings && (
+          <SeeAllButton
+            testId="panjika-now-see-all"
+            label={pick(language, { or: 'ସବୁ ମୁହୂର୍ତ୍ତ', hi: 'सभी मुहूर्त', en: 'All timings' })}
+            onClick={onOpenTimings}
+          />
+        )}
       </div>
 
       <div className="mt-3 flex items-start gap-3">
@@ -243,7 +245,7 @@ export const PanjikaNowCard: React.FC<NowCardProps> = ({
           <div className="text-lg font-semibold leading-snug">{pick(language, CHOGHADIYA_NAME_TR[slot.name] || { or: slot.name, hi: slot.name, en: slot.name })}</div>
           <div className="text-sm text-dj-muted leading-snug">{pick(language, QUALITY_TEXT[q])}</div>
           <div className="mt-1 text-sm font-medium tabular-nums">
-            {formatTime(toClockLabel(slot.start))} – {formatTime(toClockLabel(slot.end))}
+            {timeRange(formatTime(toClockLabel(slot.start)), formatTime(toClockLabel(slot.end)))}
             <span className="text-dj-muted font-normal"> · {formatRemaining(language, formatNumber, slot.remainingSec)}</span>
           </div>
           <div className="mt-2 h-1.5 w-full rounded-full bg-dj-surface-2 overflow-hidden" aria-hidden="true">
@@ -265,7 +267,7 @@ export const PanjikaNowCard: React.FC<NowCardProps> = ({
             {pick(language, CHOGHADIYA_NAME_TR[nextShubh.name] || { or: nextShubh.name, hi: nextShubh.name, en: nextShubh.name })}
             <span className="tabular-nums">
               {' · '}
-              {formatTime(toClockLabel(nextShubh.start))} – {formatTime(toClockLabel(nextShubh.end))}
+              {timeRange(formatTime(toClockLabel(nextShubh.start)), formatTime(toClockLabel(nextShubh.end)))}
             </span>
           </span>
         </div>
@@ -333,38 +335,33 @@ function clockTextToMinutes(s: string): number | undefined {
 }
 
 /**
- * Shubh / Ashubh list of the day (Amrita Bela in Odisha, Abhijit, Vijaya, Rahu, Yamaganda, Gulika).
+ * Shubh / Ashubh list of the day (Abhijit, Vijaya, Rahu, Yamaganda, Gulika).
  * Shared by the Aaj card and the Panchang book so both always show the same windows.
  * Prefers the engine's regional windows (advanceMuhurtas), else the core muhurta windows.
  */
 export function buildShubhAshubhItems(args: {
   language: Language;
-  adv?: Partial<Record<'amritaBela' | 'abhijit' | 'vijaya' | 'rahuKaal' | 'yamaganda' | 'gulikaKaal', AdvWindow>>;
+  adv?: Partial<Record<'abhijit' | 'vijaya' | 'rahuKaal' | 'yamaganda' | 'gulikaKaal', AdvWindow>>;
   mu: { abhijit: MuWindow; rahuKaal: MuWindow; yamaganda: MuWindow; gulika: MuWindow };
-  isOdishaState: boolean;
   isAbhijitAuspicious: boolean;
   formatTime: (s: string) => string;
 }): TimingItem[] {
-  const { language, adv, mu, isOdishaState, isAbhijitAuspicious, formatTime } = args;
+  const { language, adv, mu, isAbhijitAuspicious, formatTime } = args;
   const fromAdv = (
-    key: 'amritaBela' | 'abhijit' | 'vijaya' | 'rahuKaal' | 'yamaganda' | 'gulikaKaal',
+    key: 'abhijit' | 'vijaya' | 'rahuKaal' | 'yamaganda' | 'gulikaKaal',
     fallback?: MuWindow
   ): { window: string; startMin?: number; endMin?: number } | null => {
     const a = adv?.[key];
     if (a) return { window: a[language], startMin: a.startMin, endMin: a.endMin };
     return fallback
       ? {
-          window: `${formatTime(fallback.start)} – ${formatTime(fallback.end)}`,
+          window: timeRange(formatTime(fallback.start), formatTime(fallback.end)),
           startMin: clockTextToMinutes(fallback.start),
           endMin: clockTextToMinutes(fallback.end),
         }
       : null;
   };
   const items: TimingItem[] = [];
-  if (isOdishaState) {
-    const amrita = fromAdv('amritaBela');
-    if (amrita) items.push({ key: 'amrita', label: pick(language, { or: 'ଅମୃତ ବେଳା', hi: 'अमृत बेला', en: 'Amrita Bela' }), tone: 'good', ...amrita });
-  }
   const abhijit = fromAdv('abhijit', mu.abhijit);
   if (abhijit) {
     items.push({
@@ -386,6 +383,50 @@ export function buildShubhAshubhItems(args: {
   const gulika = fromAdv('gulikaKaal', mu.gulika);
   if (gulika) items.push({ key: 'gulika', label: pick(language, { or: 'ଗୁଳିକ କାଳ', hi: 'गुलिक काल', en: 'Gulika Kaal' }), tone: 'bad', ...gulika });
   return items;
+}
+
+/**
+ * Everything on the "Good & bad times" screen: the list above plus Brahma Muhurta, Godhuli and,
+ * in Odisha, Kala Bela (Saturday has two) and Vara Bela.
+ */
+export function buildAllTimings(args: {
+  items: TimingItem[];
+  language: Language;
+  adv?: {
+    brahmaMuhurta: AdvWindow;
+    godhuli: AdvWindow;
+    kalaBela: AdvWindow & { windows: { startMin: number; endMin: number }[] };
+    varaBela: AdvWindow;
+  };
+  isOdishaState: boolean;
+  formatTime: (s: string) => string;
+}): TimingItem[] {
+  const { items, language, adv, isOdishaState, formatTime } = args;
+  if (!adv) return items;
+  const one = (key: string, label: string, tone: TimingItem['tone'], w: AdvWindow, note?: string): TimingItem => ({
+    key, label, tone, note, window: w[language], startMin: w.startMin, endMin: w.endMin,
+  });
+  const out = [
+    one('brahma', pick(language, { or: 'ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', hi: 'ब्रह्म मुहूर्त', en: 'Brahma Muhurta' }), 'good', adv.brahmaMuhurta,
+      pick(language, { or: 'ପୂଜା, ଧ୍ୟାନ ଓ ପଢ଼ା ପାଇଁ', hi: 'पूजा, ध्यान और पढ़ाई के लिए', en: 'For worship, meditation and study' })),
+    ...items,
+    one('godhuli', pick(language, { or: 'ଗୋଧୂଳି ମୁହୂର୍ତ୍ତ', hi: 'गोधूलि मुहूर्त', en: 'Godhuli Muhurta' }), 'good', adv.godhuli,
+      pick(language, { or: 'ସନ୍ଧ୍ୟା ଆଳତି ଓ ଦୀପ ପାଇଁ', hi: 'संध्या आरती और दीप के लिए', en: 'For evening aarti and lamps' })),
+  ];
+  if (isOdishaState) {
+    adv.kalaBela.windows.forEach((w, i) =>
+      out.push({
+        key: i ? `kalabela${i + 1}` : 'kalabela',
+        label: pick(language, { or: 'କାଳ ବେଳା', hi: 'काल बेला', en: 'Kala Bela' }),
+        tone: 'bad',
+        window: timeRange(formatTime(istMinutesToClock(w.startMin)), formatTime(istMinutesToClock(w.endMin))),
+        startMin: w.startMin,
+        endMin: w.endMin,
+      })
+    );
+    out.push(one('varabela', pick(language, { or: 'ବାର ବେଳା', hi: 'वार बेला', en: 'Vara Bela' }), 'bad', adv.varaBela));
+  }
+  return out.sort((a, b) => (a.startMin ?? 0) - (b.startMin ?? 0));
 }
 
 /** First screen of the phone on any other date (there is no "now"): one good window and Rahu Kaal. */
@@ -423,9 +464,11 @@ interface ShubhAshubhProps {
   items: TimingItem[];
   isViewingToday: boolean;
   nowIstMinutes: number;
-  onSeeAll: () => void;
+  onSeeAll?: () => void;
   /** Own screen: the finished times are listed too (dimmed), not folded. */
   showFinished?: boolean;
+  /** Shown as a button once every time of today is over. */
+  onNextDay?: () => void;
 }
 
 const STATUS_ORDER: Record<WindowStatus, number> = { live: 0, upcoming: 1, done: 2 };
@@ -438,6 +481,7 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
   nowIstMinutes,
   onSeeAll,
   showFinished = false,
+  onNextDay,
 }) => {
   // Today: what is running now first, then what is still to come, finished windows last (dimmed).
   const rows = items
@@ -460,16 +504,18 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
   return (
   <section data-testid="panjika-shubh-ashubh-card" className={cardCls}>
     <div className="flex items-center justify-between gap-2">
-      <h3 className="text-base font-semibold flex items-center gap-2 min-w-0">
+      <h3 data-card-title="" className="text-base font-semibold flex items-center gap-2 min-w-0">
         <SevaBadge id="choghadiya" />
         {pick(language, { or: 'ଶୁଭ ଓ ଅଶୁଭ ସମୟ', hi: 'शुभ व अशुभ समय', en: 'Good & bad times' })}
         <TwinkleStars seed={4} />
       </h3>
-      <SeeAllButton
-        testId="panjika-shubh-see-all"
-        label={pick(language, { or: 'ସବୁ', hi: 'सभी', en: 'All' })}
-        onClick={onSeeAll}
-      />
+      {onSeeAll && (
+        <SeeAllButton
+          testId="panjika-shubh-see-all"
+          label={pick(language, { or: 'ସବୁ', hi: 'सभी', en: 'All' })}
+          onClick={onSeeAll}
+        />
+      )}
     </div>
     <ul className="mt-2 divide-y divide-dj-line">
       {rows.map(({ it, status }) => {
@@ -504,6 +550,17 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
         );
       })}
     </ul>
+    {onNextDay && doneCount > 0 && doneCount === rows.length && (
+      <button
+        type="button"
+        data-testid="panjika-shubh-next-day"
+        onClick={onNextDay}
+        className="mt-1 w-full inline-flex items-center justify-center gap-1.5 rounded-2xl bg-dj-accent px-3 min-h-[2.75rem] text-sm font-semibold text-dj-on-accent cursor-pointer active:scale-[0.99]"
+      >
+        {pick(language, { or: 'କାଲିର ସମୟ ଦେଖନ୍ତୁ', hi: 'कल के समय देखें', en: "See tomorrow's times" })}
+        <ChevronRight className="w-4 h-4" aria-hidden="true" />
+      </button>
+    )}
     {doneCount > 0 && !showFinished && (
       <button
         type="button"
@@ -527,62 +584,36 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2b. Daily rules (Tithi food rule, Ritu, Ratrimana)
+// 2b. Rules of the day: what to do and what to avoid
 // ─────────────────────────────────────────────────────────────────────────────
-interface RulesCardProps {
-  language: Language;
-  /** Tithi-based food rule (Ahara nishedha). */
-  aharaRule?: string;
-  /** Current season (Ritu). */
-  ritu?: string;
-  /** Length of tonight (Ratrimana). */
-  ratrimana?: string;
+export interface DayRule {
+  key: 'vrat' | 'rahu' | 'disha' | 'bhadra' | 'ahara';
+  label: string;
+  value: string;
+  note?: string;
 }
 
-export const PanjikaRulesCard: React.FC<RulesCardProps> = ({
-  language,
-  aharaRule,
-  ritu,
-  ratrimana,
-}) => {
-  const rows: Array<{ key: string; icon: React.ReactNode; label: string; value: string; note?: string }> = [];
-  if (aharaRule) {
-    rows.push({
-      key: 'ahara',
-      icon: <Utensils className="w-5 h-5 text-dj-accent" aria-hidden="true" />,
-      label: pick(language, { or: 'ତିଥି ଆହାର ନିୟମ', hi: 'तिथि आहार नियम', en: 'Tithi food rule' }),
-      value: aharaRule,
-    });
-  }
-  if (ritu) {
-    rows.push({
-      key: 'ritu',
-      icon: <Leaf className="w-5 h-5 text-dj-good" aria-hidden="true" />,
-      label: pick(language, { or: 'ଋତୁ', hi: 'ऋतु', en: 'Season (Ritu)' }),
-      value: ritu,
-    });
-  }
-  if (ratrimana) {
-    rows.push({
-      key: 'ratrimana',
-      icon: <MoonStar className="w-5 h-5 text-dj-info" aria-hidden="true" />,
-      label: pick(language, { or: 'ରାତ୍ରିମାନ (ରାତିର ଅବଧି)', hi: 'रात्रिमान (रात की अवधि)', en: 'Ratrimana (night length)' }),
-      value: ratrimana,
-    });
-  }
-  if (rows.length === 0) return null;
+const RULE_ICON: Record<DayRule['key'], React.ReactNode> = {
+  vrat: <Sparkles className="w-5 h-5 text-dj-good" aria-hidden="true" />,
+  rahu: <ShieldAlert className="w-5 h-5 text-dj-bad" aria-hidden="true" />,
+  disha: <Navigation className="w-5 h-5 text-dj-bad" aria-hidden="true" />,
+  bhadra: <TriangleAlert className="w-5 h-5 text-dj-bad" aria-hidden="true" />,
+  ahara: <Utensils className="w-5 h-5 text-dj-accent" aria-hidden="true" />,
+};
 
+export const PanjikaRulesCard: React.FC<{ language: Language; rules: DayRule[] }> = ({ language, rules }) => {
+  if (rules.length === 0) return null;
   return (
     <section data-testid="panjika-rules-card" className={cardCls}>
-      <h3 className="text-base font-semibold flex items-center gap-2">
+      <h3 data-card-title="" className="text-base font-semibold flex items-center gap-2">
         <SevaBadge id="todo" />
         {pick(language, { or: 'ଦିନର ନିୟମ', hi: 'दिन के नियम', en: 'Daily rules' })}
         <TwinkleStars seed={5} />
       </h3>
       <ul className="mt-2 divide-y divide-dj-line">
-        {rows.map((r) => (
-          <li key={r.key} data-testid={`panjika-rule-${r.key}`} className="flex items-start gap-3 py-2.5">
-            <span className="mt-0.5 w-9 h-9 shrink-0 rounded-xl bg-dj-surface-2 flex items-center justify-center">{r.icon}</span>
+        {rules.map((r) => (
+          <li key={`${r.key}-${r.label}`} data-testid={`panjika-rule-${r.key}`} className="flex items-start gap-3 py-2.5">
+            <span className="mt-0.5 w-9 h-9 shrink-0 rounded-xl bg-dj-surface-2 flex items-center justify-center">{RULE_ICON[r.key]}</span>
             <div className="min-w-0 flex-1">
               <div className="text-sm text-dj-muted leading-snug">{r.label}</div>
               <div className="text-base font-medium leading-snug break-words">{r.value}</div>
@@ -600,19 +631,16 @@ export const PanjikaRulesCard: React.FC<RulesCardProps> = ({
 // ─────────────────────────────────────────────────────────────────────────────
 interface MyRashiProps {
   language: Language;
-  formatNumber: (n: number | string) => string;
   chandraRashiIndex: number;
-  tithiNumber: number;
-  astroContext?: DailyRashiAstroContext;
+  /** Ghata Vaara / Ghata Tithi of a Rashi on this day. */
+  ghataOf?: (rashiIndex: number) => DailyRashiAstroContext;
   onOpen: () => void;
 }
 
 export const PanjikaMyRashiCard: React.FC<MyRashiProps> = ({
   language,
-  formatNumber,
   chandraRashiIndex,
-  tithiNumber,
-  astroContext,
+  ghataOf,
   onOpen,
 }) => {
   // Read on every render so a Rashi picked here or in the Rashifal section shows up immediately.
@@ -620,9 +648,13 @@ export const PanjikaMyRashiCard: React.FC<MyRashiProps> = ({
   const [, setSavedTick] = useState(0);
   const hasRashi = hasSavedUserRashi();
   const savedIdx = loadSavedUserRashiIndex();
-  const reading = computeDailyRashiReading(savedIdx, chandraRashiIndex, tithiNumber, astroContext);
-  const bar =
-    reading.tone === 'shubha' ? 'bg-dj-good' : reading.tone === 'madhyama' ? 'bg-dj-accent' : 'bg-dj-bad';
+  const reading = computeDailyRashiReading(savedIdx, chandraRashiIndex, ghataOf?.(savedIdx));
+  const badge =
+    reading.tone === 'shubha'
+      ? 'bg-dj-good/15 text-dj-good'
+      : reading.tone === 'madhyama'
+        ? 'bg-dj-accent/15 text-dj-accent'
+        : 'bg-dj-bad/15 text-dj-bad';
   const pickLabel = pick(language, { or: 'ରାଶି ବାଛନ୍ତୁ', hi: 'राशि चुनें', en: 'Pick Rashi' });
 
   return (
@@ -659,15 +691,11 @@ export const PanjikaMyRashiCard: React.FC<MyRashiProps> = ({
                 {pick(language, { or: 'ବଦଳାନ୍ତୁ', hi: 'बदलें', en: 'Change' })}
               </span>
             </button>
-            <span className="text-sm font-semibold tabular-nums">
-              {formatNumber(reading.score)}/{formatNumber(100)}
+            <span data-testid="panjika-rashi-tone" className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${badge}`}>
+              {reading.statusBadge[language]}
             </span>
           </div>
-          <div className="h-1.5 w-full rounded-full bg-dj-surface-2 overflow-hidden" aria-hidden="true">
-            <div className={`h-full rounded-full ${bar}`} style={{ width: `${reading.score}%` }} />
-          </div>
           <p className="text-sm leading-relaxed">{reading.headline[language]}</p>
-          <p className="text-xs text-dj-muted">{reading.statusBadge[language]}</p>
         </div>
       ) : (
         <p className="mt-2 text-sm text-dj-muted leading-relaxed">
@@ -680,6 +708,7 @@ export const PanjikaMyRashiCard: React.FC<MyRashiProps> = ({
       )}
 
       <BottomSheet
+        backKey="djRashiSheet"
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
         title={pick(language, { or: 'ଆପଣଙ୍କ ରାଶି ବାଛନ୍ତୁ', hi: 'अपनी राशि चुनें', en: 'Pick your Rashi' })}

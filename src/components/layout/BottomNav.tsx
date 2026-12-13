@@ -146,6 +146,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
         title={pick({ or: 'ସେବା ମେନୁ', hi: 'सेवा मेनू', en: 'Services' })}
         closeLabel={pick({ or: 'ବନ୍ଦ କରନ୍ତୁ', hi: 'बंद करें', en: 'Close' })}
         testId="dj-more-sheet"
+        backKey="djSevaSheet"
       >
         <SevaMenu
           language={language}

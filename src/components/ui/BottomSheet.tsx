@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useBackToClose } from '../../core/ui/useBackToClose';
 
 interface BottomSheetProps {
   open: boolean;
@@ -11,13 +12,16 @@ interface BottomSheetProps {
   /** Optional sticky footer (e.g. a primary button). */
   footer?: React.ReactNode;
   testId?: string;
+  /** Own key: the Android back button then closes this sheet first. */
+  backKey?: string;
 }
 
 /**
  * Phone-first bottom sheet: slides up from the bottom on phones,
  * becomes a centred card on tablets. Uses the user's theme tokens.
  */
-export const BottomSheet: React.FC<BottomSheetProps> = ({ open, onClose, title, closeLabel, children, footer, testId }) => {
+export const BottomSheet: React.FC<BottomSheetProps> = ({ open, onClose, title, closeLabel, children, footer, testId, backKey }) => {
+  useBackToClose(Boolean(backKey) && open, backKey || 'djSheet', onClose);
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
     const onKey = (e: KeyboardEvent) => {

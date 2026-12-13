@@ -232,8 +232,7 @@ describe('Hasta Rekha (#palm) All-India, Couple, Kundali & ₹0-Cost Revenue Upg
             <AdvancePalmReader />
             <DailyRashiPulseStrip
               chandraRashiIndex={0}
-              tithiNumber={5}
-              abhijitWindowLabel="11:45 - 12:30"
+              bestWindowLabel="11:45 - 12:30"
               onNavigate={() => {}}
             />
             <PanjikaAllPagesLaunchpad

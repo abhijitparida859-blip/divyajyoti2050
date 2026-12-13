@@ -8,9 +8,10 @@ import { getSafePixelRatio } from '../../core/ui/appearance';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
-import { Moon, Compass, Sparkles, Eye, X, Orbit, Sun, RotateCw, Pause, Play, Clock } from 'lucide-react';
+import { Moon, Compass, Sparkles, Eye, X, Orbit, Sun, Pause, Play, Clock } from 'lucide-react';
 import { DayPanjika } from '../../types/panjika';
 import { useI18n } from '../../localization/i18n';
+import { useBackToClose } from '../../core/ui/useBackToClose';
 import { calculatePlanetaryPositions, normalizeDegrees } from '../../core/astronomy/ephemeris';
 import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import {
@@ -63,6 +64,7 @@ export const MoonOrb3D: React.FC<Props> = ({
   const { language, formatNumber, formatTime, tNakshatra, tTithiFromKey } = useI18n();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
+  useBackToClose(open, 'djMoonDetail', () => setOpen(false));
   const [autoRotate, setAutoRotate] = useState(true);
   const autoRotateRef = useRef(true);
   autoRotateRef.current = autoRotate;
@@ -219,7 +221,7 @@ export const MoonOrb3D: React.FC<Props> = ({
       metalness: 0.02,
       emissive: new THREE.Color(0x262523),
       emissiveMap: albedoTex,
-      emissiveIntensity: 0.24, // Natural ash-grey Earthshine visibility of Maria & Highlands
+      emissiveIntensity: 0.12, // the dark side stays faintly visible (earthshine)
     });
     const sphere = new THREE.Mesh(geom, mat);
     moonAxisGroup.add(sphere);
@@ -240,15 +242,15 @@ export const MoonOrb3D: React.FC<Props> = ({
     scene.add(sunLight);
 
     // Neutral warm-grey Earthshine light (NO artificial blue color!)
-    const earthshineLight = new THREE.DirectionalLight(0xd6d3d1, 0.72);
+    const earthshineLight = new THREE.DirectionalLight(0xd6d3d1, 0.1);
     scene.add(earthshineLight);
 
     // Soft rim light to trace the 3D spherical silhouette
-    const rimBackLight = new THREE.DirectionalLight(0xfde68a, 0.65);
+    const rimBackLight = new THREE.DirectionalLight(0xfde68a, 0.2);
     rimBackLight.position.set(0, 1.8, -3.5);
     scene.add(rimBackLight);
 
-    const hemiLight = new THREE.HemisphereLight(0xe7e5e4, 0x1c1917, 0.38);
+    const hemiLight = new THREE.HemisphereLight(0xe7e5e4, 0x1c1917, 0.05);
     scene.add(hemiLight);
 
     let lastLightKey = '';
@@ -270,7 +272,8 @@ export const MoonOrb3D: React.FC<Props> = ({
 
       // Neutral Earthshine from opposite side
       earthshineLight.position.set(-waxingSign * 3.5, 0.8, 4.5);
-      earthshineLight.intensity = 0.62 + (1 - illum) * 0.28;
+      // faint, so the lit part on screen matches the percentage below it
+      earthshineLight.intensity = 0.06 + (1 - illum) * 0.1;
     };
     updateLunarLighting();
 
@@ -401,16 +404,6 @@ export const MoonOrb3D: React.FC<Props> = ({
           }}
         />
 
-        {/* Top-left Live Elongation & Axial Rotation Badge */}
-        <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex flex-col gap-1">
-          <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#060918]/92 px-2 py-0.5 text-[0.6875rem] font-semibold text-amber-100">
-            <RotateCw className={`h-2.5 w-2.5 text-amber-300 ${autoRotate ? 'animate-spin' : ''}`} />
-            <span>
-              {L('ଅକ୍ଷୀୟ ଘୂର୍ଣ୍ଣନ', 'अक्षीय घूर्णन', 'Axial Spin')} • {formatNumber(liveLunarState.elongationDeg.toFixed(1))}°
-            </span>
-          </span>
-        </div>
-
         {/* Top-right Pause/Resume Spin Control */}
         <button
           type="button"
@@ -445,7 +438,7 @@ export const MoonOrb3D: React.FC<Props> = ({
             className="pointer-events-auto relative inline-flex items-center gap-1 rounded-full border border-cyan-300/45 bg-[#060918]/94 px-2.5 py-1 after:absolute after:-inset-[0.5625rem] after:content-[''] text-[0.6875rem] font-bold text-cyan-200 hover:bg-cyan-500/20 transition cursor-pointer shrink-0"
           >
             <Eye className="h-3 w-3" />
-            {L('ସୂକ୍ଷ୍ମ ଦର୍ଶନ', 'सूक्ष्म दर्शन', 'Inspect')}
+            {L('ପୂରା ବିବରଣୀ', 'पूरा विवरण', 'Details')}
           </button>
         </div>
       </div>
@@ -455,7 +448,7 @@ export const MoonOrb3D: React.FC<Props> = ({
         <div>
           <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm mb-1">
             <span className="font-semibold text-dj-text">
-              {liveTithiTranslated} ({formatNumber(liveLunarState.tithiProgressPct)}%)
+              {liveTithiTranslated}
             </span>
             <span className="font-semibold text-dj-accent shrink-0 tabular-nums">
               {formatNumber(liveLunarState.illumDisplayStr)}% {L('ଆଲୋକିତ', 'आलोकित', 'Lit')}
@@ -496,7 +489,7 @@ export const MoonOrb3D: React.FC<Props> = ({
         createPortal(
           <div
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 p-3 sm:p-6 backdrop-blur-md overflow-y-auto"
+            className="fixed inset-0 z-[10045] flex items-center justify-center bg-black/85 p-3 sm:p-6 backdrop-blur-md overflow-y-auto"
           >
             <div
               onClick={(e) => e.stopPropagation()}
@@ -505,8 +498,8 @@ export const MoonOrb3D: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close"
-                className="sticky top-1 float-right z-10 rounded-full border border-white/25 bg-slate-900/90 p-2 text-slate-100 hover:bg-rose-500/30 hover:border-rose-300/50 cursor-pointer"
+                aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
+                className="sticky top-1 float-right z-10 rounded-full border border-white/25 bg-slate-900/90 w-11 h-11 flex items-center justify-center text-slate-100 hover:bg-rose-500/30 hover:border-rose-300/50 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>

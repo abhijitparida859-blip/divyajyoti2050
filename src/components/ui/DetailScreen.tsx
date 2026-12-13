@@ -15,7 +15,8 @@ interface Props {
 
 /**
  * One topic on its own full screen, opened from a picture tile. The page below keeps its
- * place. The owner of the open/closed state adds useBackToClose() for the Android back button.
+ * place. The bar already names the topic, so a card title marked data-card-title is hidden
+ * inside (index.css). The owner of the open/closed state adds useBackToClose() for the Android back button.
  */
 export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClose, testId, children }) => {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -40,6 +41,7 @@ export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClo
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
       }}
+      data-detail-screen=""
       className="dj-page fixed inset-0 z-[10030] flex flex-col bg-dj-bg text-dj-text outline-none print:hidden"
     >
       <div className="flex items-center gap-1 border-b border-dj-line bg-dj-surface px-2 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))]">
@@ -53,7 +55,7 @@ export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClo
           <ArrowLeft className="h-6 w-6" aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-semibold leading-tight">{title}</h2>
+          <h2 className="line-clamp-2 text-lg font-semibold leading-tight">{title}</h2>
           {subtitle && <div className="truncate text-xs text-dj-muted">{subtitle}</div>}
         </div>
       </div>

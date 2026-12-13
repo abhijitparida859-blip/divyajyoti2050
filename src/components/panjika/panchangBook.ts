@@ -7,6 +7,8 @@
 //  Nothing here is invented: this file only arranges and labels engine output.
 // ============================================================================
 import type { Language } from '../../localization/i18n';
+import { timeRange } from '../../core/ui/timeRange';
+import { DISHAS, dishashoolDirection } from '../../core/panjika/yatraDisha';
 import {
   getTarabalaChandrabalaI18n,
   getTithiFoodRestrictionI18n,
@@ -15,6 +17,7 @@ import {
 import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import { addCivilDays, civilDate, formatIstClock } from '../../core/astronomy/istTime';
 import { buildChoghadiyaClock, CHOGHADIYA_NAME_TR, CHOGHADIYA_QUALITY } from '../home/choghadiyaClock';
+import { extraVratsOf } from '../../core/panjika/monthlyVrats';
 import { TWELVE_RASHIS, computeDailyRashiReading, resolveRashiIndexFromKey } from '../../core/panjika/dailyRashiEngine';
 import { formatGitaReference, getDailyGitaShloka, getSecondaryDailyGitaShloka } from '../../core/panjika/daily_gita_shlokas';
 import { buildShubhAshubhItems, istMinutesToClock, type FestivalPreviewItem } from './PanjikaTodayCards';
@@ -252,12 +255,12 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
   // ── 3. Shubh / Ashubh ──
   const adv = dayInfo.advanceMuhurtas;
   const isAbhijitAuspicious = p.muhurtas.abhijit.isAuspicious !== false;
-  const timing = buildShubhAshubhItems({ language, adv, mu: p.muhurtas, isOdishaState, isAbhijitAuspicious, formatTime });
+  const timing = buildShubhAshubhItems({ language, adv, mu: p.muhurtas, isAbhijitAuspicious, formatTime });
   const advWindow = (w?: { or: string; hi: string; en: string }) => (w ? pick(language, w) : '');
   const timingRows: BookRow[] = [];
   const brahma = adv?.brahmaMuhurta
     ? advWindow(adv.brahmaMuhurta)
-    : `${formatTime(p.muhurtas.brahmaMuhurta.start)} – ${formatTime(p.muhurtas.brahmaMuhurta.end)}`;
+    : timeRange(formatTime(p.muhurtas.brahmaMuhurta.start), formatTime(p.muhurtas.brahmaMuhurta.end));
   timingRows.push({ label: L('ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', 'ब्रह्म मुहूर्त', 'Brahma Muhurta'), value: brahma, tone: 'good' });
   for (const it of timing) {
     timingRows.push({ label: it.label, value: it.window, note: it.note, tone: it.tone === 'neutral' ? 'neutral' : it.tone });
@@ -271,8 +274,6 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
     const belaStr = (base: string, or?: string, hi?: string, en?: string) =>
       language === 'or' ? or || base : language === 'hi' ? hi || en || base : en || base;
     belaRows.push(
-      { label: L('ଅମୃତ ବେଳା', 'अमृत बेला', 'Amrita Bela'), value: belaStr(b.amrita, b.amritaOr, b.amritaHi, b.amritaEn), tone: 'good' },
-      { label: L('ମହେନ୍ଦ୍ର ବେଳା', 'महेन्द्र बेला', 'Mahendra Bela'), value: belaStr(b.mahendra, b.mahendraOr, b.mahendraHi, b.mahendraEn), tone: 'good' },
       { label: L('କାଳ ବେଳା', 'काल बेला', 'Kala Bela'), value: belaStr(b.kalaBela, b.kalaBelaOr, b.kalaBelaHi, b.kalaBelaEn), tone: 'bad' },
       { label: L('ବାର ବେଳା', 'वार बेला', 'Vara Bela'), value: belaStr(b.varaBela, b.varaBelaOr, b.varaBelaHi, b.varaBelaEn), tone: 'bad' }
     );
@@ -284,7 +285,7 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
   const ruleRows: BookRow[] = [
     {
       label: L('ଦିଗଶୂଳ', 'दिशाशूल', 'Disha Shool'),
-      value: language === 'or' ? dg.directionOr : language === 'hi' ? dg.directionHi : dg.directionEn,
+      value: DISHAS[dishashoolDirection(dayInfo.weekdayIdx)].label[language],
       note: language === 'or' ? dg.remedyOr : language === 'hi' ? dg.remedyHi : dg.remedyEn,
       tone: 'bad',
     },
@@ -316,7 +317,7 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
   };
   const choghadiyaRow = (s: { name: string; start: Date; end: Date }): BookRow => ({
     label: CHOGHADIYA_NAME_TR[s.name]?.[language] ?? s.name,
-    value: `${formatTime(formatIstClock(s.start))} – ${formatTime(formatIstClock(s.end))}`,
+    value: timeRange(formatTime(formatIstClock(s.start)), formatTime(formatIstClock(s.end))),
     tone: choghadiyaTone(s.name),
   });
 
@@ -329,7 +330,7 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
   const horas = dayInfo.planetaryHoras ?? [];
   const horaRow = (h: (typeof horas)[number]): BookRow => ({
     label: `${language === 'or' ? h.planetNameOr : language === 'hi' ? h.planetNameHi : h.planetNameEn} · ${horaNature[h.nature].label}`,
-    value: `${formatTime(istMinutesToClock(h.startMinutes))} – ${formatTime(istMinutesToClock(h.endMinutes))}`,
+    value: timeRange(formatTime(istMinutesToClock(h.startMinutes)), formatTime(istMinutesToClock(h.endMinutes))),
     tone: horaNature[h.nature].tone,
   });
 
@@ -342,11 +343,11 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
   const lagnaRows: BookRow[] = (dayInfo.dailyLagnas ?? []).map((l) => {
     const h = Math.floor(l.durationMinutes / 60);
     const m = Math.round(l.durationMinutes % 60);
-    const dur = L(`${formatNumber(h)} ଘଣ୍ଟା ${formatNumber(m)} ମି`, `${formatNumber(h)} घं ${formatNumber(m)} मि`, `${h} h ${m} min`);
+    const dur = h === 0 ? L(`${formatNumber(m)} ମି`, `${formatNumber(m)} मि`, `${m} min`) : L(`${formatNumber(h)} ଘଣ୍ଟା ${formatNumber(m)} ମି`, `${formatNumber(h)} घं ${formatNumber(m)} मि`, `${h} h ${m} min`);
     const lord = language === 'or' ? l.lordOr : language === 'hi' ? l.lordHi : l.lordEn;
     return {
       label: `${TWELVE_RASHIS[l.rashiIdx]?.name[language] ?? l.rashiNameEn} · ${lagnaNature[l.nature]}`,
-      value: `${formatTime(istMinutesToClock(l.startMinutes))} – ${formatTime(istMinutesToClock(l.endMinutes))}`,
+      value: timeRange(formatTime(istMinutesToClock(l.startMinutes)), formatTime(istMinutesToClock(l.endMinutes))),
       note: `${L('ସ୍ୱାମୀ', 'स्वामी', 'Lord')}: ${lord} · ${dur}`,
       tone: l.nature === 'sthira' ? 'good' : undefined,
     };
@@ -356,20 +357,14 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
   const moonIdx = resolveRashiIndexFromKey(cr.rashiEn);
   const ghata = dayInfo.ghataChakra;
   const rashiRows: BookRow[] = TWELVE_RASHIS.map((r) => {
-    const reading = computeDailyRashiReading(r.index, moonIdx, p.tithi.number, {
-      weekdayIdx: dayInfo.weekdayIdx,
-      nakshatraNumber: p.nakshatra.number,
-      yogaNumber: p.yoga.number,
-      karanaNameKey: p.karana.nameKey,
-      isViewingToday: false,
-      isAbhijitAuspicious,
+    const reading = computeDailyRashiReading(r.index, moonIdx, {
       isGhataVara: Boolean(ghata?.[r.index]?.isGhataVara),
       isGhataTithi: Boolean(ghata?.[r.index]?.isGhataTithi),
     });
     return {
       label: r.name[language],
-      value: plainText(reading.statusBadge[language]),
-      note: plainText(reading.headline[language]),
+      value: reading.statusBadge[language],
+      note: reading.headline[language],
       tone: reading.tone === 'shubha' ? 'good' : reading.tone === 'caution' ? 'bad' : 'info',
     };
   });
@@ -381,6 +376,9 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
     note: clip(language === 'or' ? f.descriptionOr : language === 'hi' ? f.descriptionHi || f.descriptionEn : f.descriptionEn, 200),
     tone: 'good',
   }));
+  for (const v of extraVratsOf(dayInfo, latitude, longitude)) {
+    todayFest.push({ label: v.name[language], value: '', note: v.note[language], tone: 'good' });
+  }
   const upcomingRows: BookRow[] = (input.upcoming || []).map((f) => ({
     label: f.title,
     value: f.dateLabel,
@@ -478,9 +476,9 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
       kind: 'sections',
       chapter: L('ଲଗ୍ନ ସାରଣୀ', 'लग्न सारणी', 'Lagna table'),
       intro: L(
-        'ସୂର୍ଯ୍ୟୋଦୟରୁ ପରଦିନ ସୂର୍ଯ୍ୟୋଦୟ ପର୍ଯ୍ୟନ୍ତ ଉଦୟ ହେଉଥିବା ୧୨ ଲଗ୍ନ। ସ୍ଥିର ଲଗ୍ନ ବିବାହ ଓ ଗୃହପ୍ରବେଶ ପାଇଁ ଶ୍ରେଷ୍ଠ।',
-        'सूर्योदय से अगले सूर्योदय तक उदय होने वाले १२ लग्न। स्थिर लग्न विवाह व गृह प्रवेश के लिए श्रेष्ठ।',
-        'The 12 rising signs from sunrise to the next sunrise. Fixed Lagnas are best for marriage and housewarming.'
+        'ସୂର୍ଯ୍ୟୋଦୟରୁ ପରଦିନ ସୂର୍ଯ୍ୟୋଦୟ ପର୍ଯ୍ୟନ୍ତ ଉଦୟ ହେଉଥିବା ଲଗ୍ନ। ସ୍ଥିର ଲଗ୍ନ ବିବାହ ଓ ଗୃହପ୍ରବେଶ ପାଇଁ ଶ୍ରେଷ୍ଠ।',
+        'सूर्योदय से अगले सूर्योदय तक उदय होने वाले लग्न। स्थिर लग्न विवाह व गृह प्रवेश के लिए श्रेष्ठ।',
+        'The rising signs from sunrise to the next sunrise. Fixed Lagnas are best for marriage and housewarming.'
       ),
       sections: [{ rows: lagnaRows }],
     },
@@ -506,7 +504,7 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
             ? todayFest
             : [{ label: L('କୌଣସି ପ୍ରମୁଖ ପର୍ବ ନାହିଁ', 'कोई प्रमुख पर्व नहीं', 'No major festival'), value: '' }],
         },
-        ...(upcomingRows.length ? [{ title: L('ଆଗାମୀ ପର୍ବ', 'आगामी पर्व', 'Coming festivals'), rows: upcomingRows }] : []),
+        ...(upcomingRows.length ? [{ title: L('ଆଗାମୀ ପର୍ବ ଓ ବ୍ରତ', 'आगामी पर्व व व्रत', 'Coming festivals & vrats'), rows: upcomingRows }] : []),
       ],
     },
     {

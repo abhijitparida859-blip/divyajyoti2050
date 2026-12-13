@@ -1876,13 +1876,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                           </div>
                           <div className="pt-1 border-t border-white/5 flex justify-between text-[10px]">
                             <span className="text-emerald-400">
-                              {isOdishaState
-                                ? language === 'or'
-                                  ? `ଅମୃତ: ${entry.amritaBelaOr}`
-                                  : language === 'hi'
-                                  ? `अमृत: ${entry.amritaBelaHi || selectedDayInfo.belas.amritaHi || ''}`
-                                  : `Amrita: ${entry.amritaBelaEn || selectedDayInfo.belas.amritaEn || ''}`
-                                : language === 'or'
+                              {language === 'or'
                                 ? `ଅଭିଜିତ୍: ${selectedDayInfo.advanceMuhurtas?.abhijit?.or || formatTimeRange(selectedDayInfo.panjika.muhurtas.abhijit.start, selectedDayInfo.panjika.muhurtas.abhijit.end)}`
                                 : language === 'hi'
                                 ? `अभिजित: ${selectedDayInfo.advanceMuhurtas?.abhijit?.hi || formatTimeRange(selectedDayInfo.panjika.muhurtas.abhijit.start, selectedDayInfo.panjika.muhurtas.abhijit.end)}`
@@ -4169,20 +4163,6 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                   selectedDayInfo.panjika.muhurtas.rahuKaal.end,
                   isSelectedToday
                 );
-                const amritaStr =
-                  selectedDayInfo.advanceMuhurtas?.amritaBela[language] ||
-                  (language === 'or'
-                    ? selectedDayInfo.belas.amritaOr || selectedDayInfo.belas.amrita
-                    : language === 'hi'
-                    ? selectedDayInfo.belas.amritaHi || selectedDayInfo.belas.amrita
-                    : selectedDayInfo.belas.amritaEn || selectedDayInfo.belas.amrita);
-                const mahendraStr =
-                  selectedDayInfo.advanceMuhurtas?.mahendraBela[language] ||
-                  (language === 'or'
-                    ? selectedDayInfo.belas.mahendraOr || selectedDayInfo.belas.mahendra
-                    : language === 'hi'
-                    ? selectedDayInfo.belas.mahendraHi || selectedDayInfo.belas.mahendra
-                    : selectedDayInfo.belas.mahendraEn || selectedDayInfo.belas.mahendra);
                 const kalaStr =
                   selectedDayInfo.advanceMuhurtas?.kalaBela[language] ||
                   (language === 'or'
@@ -4359,26 +4339,6 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                           </span>
                         </div>
 
-                        {isOdishaState && (
-                          <>
-                            <div className="flex justify-between items-center gap-2">
-                              <span className="text-slate-300 flex items-center gap-1.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                                <span>{language === 'or' ? 'ଅମୃତ ବେଳା:' : language === 'hi' ? 'अमृत वेला:' : 'Amrita Bela:'}</span>
-                              </span>
-                              <span className="font-bold text-emerald-300 font-mono text-right">{amritaStr}</span>
-                            </div>
-
-                            <div className="flex justify-between items-center gap-2">
-                              <span className="text-slate-300 flex items-center gap-1.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                                <span>{language === 'or' ? 'ମାହେନ୍ଦ୍ର ବେଳା:' : language === 'hi' ? 'माहेन्द्र वेला:' : 'Mahendra Bela:'}</span>
-                              </span>
-                              <span className="font-bold text-emerald-300 font-mono text-right">{mahendraStr}</span>
-                            </div>
-                          </>
-                        )}
-
                         {selectedDayInfo.advanceMuhurtas?.brahmaMuhurta && (
                           <div className="flex justify-between items-center gap-2">
                             <span className="text-slate-300 flex items-center gap-1.5">
@@ -4428,10 +4388,10 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                             <span>
                               {language === 'or'
-                                ? 'ତାମିଲ ନଲ୍ଲ ନେରମ୍ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍'
+                                ? 'ତାମିଲ ଗୌରୀ ନଲ୍ଲ ନେରମ୍'
                                 : language === 'hi'
-                                ? 'तमिल नल्ल नेरम् एवं गौरी नल्ल नेरम्'
-                                : 'Tamil Nalla Neram & Gowri Nalla Neram'}
+                                ? 'तमिल गौरी नल्ल नेरम्'
+                                : 'Tamil Gowri Nalla Neram'}
                             </span>
                           </span>
                           <span className="text-[10px] text-emerald-300 font-bold">
@@ -4439,38 +4399,12 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                           </span>
                         </div>
                         <div className="space-y-1.5">
-                          <div className="flex justify-between items-center gap-2">
-                            <span className="text-slate-300">
-                              {language === 'or' ? 'ନଲ୍ଲ ନେରମ୍ (ପ୍ରାତଃ):' : language === 'hi' ? 'नल्ल नेरम् (प्रातः):' : 'Nalla Neram (Morning):'}
-                            </span>
-                            <span className="font-bold text-emerald-300 font-mono text-right">
-                              {selectedDayInfo.regionalCalendar.tamilTimings.nallaNeramMorning[language]}
-                            </span>
-                          </div>
-                          <div className="flex justify-between items-center gap-2">
-                            <span className="text-slate-300">
-                              {language === 'or' ? 'ନଲ୍ଲ ନେରମ୍ (ସନ୍ଧ୍ୟା):' : language === 'hi' ? 'नल्ल नेरम् (सायं):' : 'Nalla Neram (Evening):'}
-                            </span>
-                            <span className="font-bold text-emerald-300 font-mono text-right">
-                              {selectedDayInfo.regionalCalendar.tamilTimings.nallaNeramEvening[language]}
-                            </span>
-                          </div>
-                          <div className="flex justify-between items-center gap-2">
-                            <span className="text-slate-300">
-                              {language === 'or' ? 'ଗୌରୀ ନଲ୍ଲ ନେରମ୍ (ଦିବା):' : language === 'hi' ? 'गौरी नल्ल नेरम् (दिवा):' : 'Gowri Nalla Neram (Morning):'}
-                            </span>
-                            <span className="font-bold text-amber-300 font-mono text-right">
-                              {selectedDayInfo.regionalCalendar.tamilTimings.gowriMorning[language]}
-                            </span>
-                          </div>
-                          <div className="flex justify-between items-center gap-2">
-                            <span className="text-slate-300">
-                              {language === 'or' ? 'ଗୌରୀ ନଲ୍ଲ ନେରମ୍ (ସନ୍ଧ୍ୟା):' : language === 'hi' ? 'गौरी नल्ल नेरम् (रात्रि):' : 'Gowri Nalla Neram (Evening):'}
-                            </span>
-                            <span className="font-bold text-amber-300 font-mono text-right">
-                              {selectedDayInfo.regionalCalendar.tamilTimings.gowriEvening[language]}
-                            </span>
-                          </div>
+                          {[...selectedDayInfo.regionalCalendar.tamilTimings.gowriDay, ...selectedDayInfo.regionalCalendar.tamilTimings.gowriNight].map((g) => (
+                            <div key={g.startMin} className="flex justify-between items-center gap-2">
+                              <span className="text-slate-300">{g.name[language]}</span>
+                              <span className="font-bold text-emerald-300 text-right">{g.window[language]}</span>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     )}
@@ -6610,57 +6544,15 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                       formatTimeRange(selectedDayInfo.panjika.muhurtas.abhijit.start, selectedDayInfo.panjika.muhurtas.abhijit.end)}
                   </span>
                 </div>
-                {isOdishaState && (
-                  <>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">
-                        {language === 'or' ? 'ଅମୃତ ବେଳା:' : language === 'hi' ? 'अमृत वेला:' : 'Amrita Bela:'}
-                      </span>
-                      <span className="font-bold font-mono text-emerald-300">
-                        {selectedDayInfo.advanceMuhurtas?.amritaBela[language] ||
-                          (language === 'or'
-                            ? selectedDayInfo.belas.amritaOr || selectedDayInfo.belas.amrita
-                            : language === 'hi'
-                            ? selectedDayInfo.belas.amritaHi || ''
-                            : selectedDayInfo.belas.amritaEn || '')}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">
-                        {language === 'or' ? 'ମାହେନ୍ଦ୍ର ବେଳା:' : language === 'hi' ? 'माहेन्द्र वेला:' : 'Mahendra Bela:'}
-                      </span>
-                      <span className="font-bold font-mono text-emerald-300">
-                        {selectedDayInfo.advanceMuhurtas?.mahendraBela[language] ||
-                          (language === 'or'
-                            ? selectedDayInfo.belas.mahendraOr || selectedDayInfo.belas.mahendra
-                            : language === 'hi'
-                            ? selectedDayInfo.belas.mahendraHi || ''
-                            : selectedDayInfo.belas.mahendraEn || '')}
-                      </span>
-                    </div>
-                  </>
-                )}
                 {selectedDayInfo.regionalCalendar?.tamilTimings && (
-                  <>
-                    <div className="flex justify-between pt-1.5 border-t border-emerald-500/25">
-                      <span className="text-amber-300 font-semibold">
-                        {language === 'or' ? 'ନଲ୍ଲ ନେରମ୍:' : language === 'hi' ? 'नल्ल नेरम्:' : 'Nalla Neram:'}
-                      </span>
-                      <span className="font-bold font-mono text-emerald-200 text-right">
-                        {selectedDayInfo.regionalCalendar.tamilTimings.nallaNeramMorning[language]} /{' '}
-                        {selectedDayInfo.regionalCalendar.tamilTimings.nallaNeramEvening[language]}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-3 pt-1.5 border-t border-emerald-500/25">
                       <span className="text-amber-300 font-semibold">
                         {language === 'or' ? 'ଗୌରୀ ନଲ୍ଲ ନେରମ୍:' : language === 'hi' ? 'गौरी नल्ल नेरम्:' : 'Gowri Nalla Neram:'}
                       </span>
-                      <span className="font-bold font-mono text-amber-200 text-right">
-                        {selectedDayInfo.regionalCalendar.tamilTimings.gowriMorning[language]} /{' '}
-                        {selectedDayInfo.regionalCalendar.tamilTimings.gowriEvening[language]}
+                      <span className="font-bold text-amber-200 text-right">
+                        {selectedDayInfo.regionalCalendar.tamilTimings.gowriDay.map((g) => g.window[language]).join(', ')}
                       </span>
                     </div>
-                  </>
                 )}
               </div>
             </div>

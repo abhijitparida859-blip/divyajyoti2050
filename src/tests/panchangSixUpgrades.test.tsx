@@ -156,7 +156,7 @@ describe('Limb cards: exact time left', () => {
     expect(today).toContain('(+2d)');
     const other = text(renderToStaticMarkup(<LimbProgressTile {...base} />));
     expect(other).not.toContain('left');
-    expect(other).toContain('(+1d)');
+    expect(other).toContain('until next day');
   });
 });
 

@@ -46,10 +46,12 @@ Effort = is kaam ke liye Opus 5.5 ki setting.
 | ✅ | Panchang page phone par 2 screen ka: upar mandir + tithi + abhi ka samay, swipe par 16 chitra wale button, har cheez alag screen me. Compass Android ke asli sensor se (13-12-2026) | — |
 
 | ✅ | Panchang page sudhaar: neeche chhota panna jo upar khisakne par khulta hai, saare 16 button apni screen me, upar ki patti naye roop me, Geeta ka naya page, Status Studio ka naya naam "Shubh Sandesh" aur bade akshar wale naye photo design (13-12-2026) | — |
+| ✅ | Panchang page FINAL: har feature khol kar jaancha, galat ginti / mangadhant samay hataye, vrat ki tareekhein aur Tamil Gowri table chhape panchang se milaye, raat 12 ke baad page khud naye din par (13-12-2026) | — |
+
 ### Hissa B: Roz ke page
 | # | Kaam | Effort |
 |---|---|---|
-| 4 | Calendar naya roop: mahina sabse upar, tareekh dabane par chhota saar, 12 mahine book ki tarah palatna, dohraav hatana | high |
+| 4 | Calendar naya roop: mahina sabse upar, tareekh dabane par chhota saar, 12 mahine book ki tarah palatna, dohraav hatana. Press / mandir ke naam aur unki "manyata" ke daave hatana (Kohinoor, Khadiratna, Mukti Mandap…): ye sirf shabd badalte hain, ginti nahi | high |
 | 5 | To-do naya roop: "aaj ke kaam" sabse upar, ek line me kaam jodna, baaki sab (timer, analytics) andar | high |
 | 6 | Asli phone alarm: app band ho tab bhi baje (Android ka naya code + anumati). Abhi app band hone par alarm nahi bajta | high |
 | 7 | Ringtone ki ek hi list, healing / Hz ke daave hatana | medium |

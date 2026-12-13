@@ -13,7 +13,7 @@ import {
   getGhataItemI18n,
   getTarabalaChandrabalaI18n,
 } from '../core/panjika/odia_calendar_engine';
-import { computeDailyRashiReading } from '../core/panjika/dailyRashiEngine';
+import { computeDailyRashiReading, saveUserRashiIndex } from '../core/panjika/dailyRashiEngine';
 import {
   DAILY_GITA_SHLOKAS,
   getDailyGitaShloka,
@@ -25,7 +25,7 @@ import hiTranslations from '../localization/hi.json';
 import { DailyShlokaCard } from '../components/home/DailyShlokaCard';
 import { MoonOrb3D } from '../components/home/MoonOrb3D';
 import { ChoghadiyaHUD } from '../components/home/ChoghadiyaHUD';
-import { UpcomingFestivals } from '../components/home/UpcomingFestivals';
+import { FestivalVratList } from '../components/home/FestivalVratList';
 import { DivineCommandCenter } from '../components/home/DivineCommandCenter';
 import { DivineHeroSection } from '../components/home/DivineHeroSection';
 import { GrahaTransitStrip } from '../components/home/GrahaTransitStrip';
@@ -167,28 +167,19 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     expect(hiHtml).toContain('०५:०६ सायं');
     expect(hiHtml).toContain('११:१४ रात्रि');
 
-    // Dynamic Rashi score changes with Panchang factors + respects Wednesday Abhijit & non-today wording
-    const baseR = computeDailyRashiReading(0, 0, 8, {
-      yogaNumber: 16,
-      karanaNameKey: 'Bava',
-      weekdayIdx: 2,
-      isViewingToday: false,
-      isAbhijitAuspicious: false,
-    });
-    const toughR = computeDailyRashiReading(0, 0, 8, {
-      yogaNumber: 17,
-      karanaNameKey: 'Vishti',
-      isGhataVara: true,
-      isViewingToday: false,
-      isAbhijitAuspicious: false,
-    });
-    expect(baseR.score).toBeGreaterThan(toughR.score);
-    expect(baseR.remedy.en).not.toContain('Abhijit Muhurta');
-    expect(baseR.guidance.en.toLowerCase()).not.toContain('today');
-
-    const house12 = computeDailyRashiReading(1, 0, 8, { isViewingToday: false });
-    expect(house12.remedy.or).not.toContain('432Hz');
-    expect(house12.remedy.hi).not.toContain('432Hz');
+    // Rashifal: place of the Moon decides; a Ghata Tithi / Vaara turns a good day into an average one
+    expect(computeDailyRashiReading(0, 0).tone).toBe('shubha');
+    const ghata = computeDailyRashiReading(0, 0, { isGhataVara: true });
+    expect(ghata.tone).toBe('madhyama');
+    expect(ghata.ghataNote?.hi).toContain('घात');
+    expect(computeDailyRashiReading(1, 0).tone).toBe('caution'); // 12th place
+    for (let moon = 0; moon < 12; moon++) {
+      const r = computeDailyRashiReading(0, moon);
+      for (const l of ['or', 'hi', 'en'] as const) {
+        const text = `${r.headline[l]} ${r.guidance[l]} ${r.remedy[l]}`;
+        expect(text).not.toMatch(/Hz|%|today|आज|ଆଜି/i);
+      }
+    }
 
     // 54 Gita Shlokas + Hero vs DailyShlokaCard NEVER duplicate on the same date
     expect(DAILY_GITA_SHLOKAS.length).toBeGreaterThanOrEqual(54);
@@ -229,8 +220,8 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
       <ChoghadiyaHUD panjika={dec1Panjika} tomorrowSunrise="06:05 AM" yesterdaySunset="05:06 PM" selectedDate="2027-01-15" />
     );
     expect(chogOr).not.toContain('ପ୍ରହର');
-    expect(chogOr).toContain('ଖଣ୍ଡ');
-    expect(chogOr).toContain('ଅଷ୍ଟଦଳ ଚୌଘଡ଼ିଆ ଚକ୍ର');
+    expect(chogOr).toContain('ସୂର୍ଯ୍ୟୋଦୟରେ ପ୍ରଥମ ଚୌଘଡ଼ିଆ');
+    expect(chogOr).not.toContain('choghadiya-time-left');
 
     // DivineCommandCenter on Wednesday (2026-12-02) marks Abhijit as Avoid on Wednesdays
     const dec2Wed = calculatePanjika(civilDate(2026, 11, 2), PURI_LAT, PURI_LON);
@@ -243,7 +234,7 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     // UpcomingFestivals on a future date (2027-01-14 Makara Sankranti) must NOT say "🎉 Today"
     const festHtml = renderWithLang(
       'en',
-      <UpcomingFestivals latitude={PURI_LAT} longitude={PURI_LON} selectedDate="2027-01-14" stateEn="Odisha" />
+      <FestivalVratList latitude={PURI_LAT} longitude={PURI_LON} selectedDate="2027-01-14" stateEn="Odisha" />
     );
     expect(festHtml).not.toContain('🎉 Today');
     expect(festHtml).not.toContain('days left');
@@ -349,7 +340,7 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
         syncedLiveNow={new Date()}
       />
     );
-    expect(heroHtml).toContain('Active until:');
+    expect(heroHtml).toMatch(/until (tomorrow )?\d{2}:\d{2} [AP]M/);
     expect(heroHtml).not.toContain('Until 11:14 PM, then Navami');
     expect(heroHtml).toContain('⚠️ Bhadra');
     expect(heroHtml).toContain('0.4%');
@@ -386,7 +377,7 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     // 7) UpcomingFestivals: prioritizes major/holiday over weekly vrata (Apr 4, 2028 = Tuesday Rama Navami) & clickable button role
     const upcoming2028Html = renderWithLang(
       'en',
-      <UpcomingFestivals
+      <FestivalVratList
         latitude={PURI_LAT}
         longitude={PURI_LON}
         selectedDate="2028-04-02"
@@ -395,7 +386,7 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
       />
     );
     expect(upcoming2028Html).toContain('Rama Navami');
-    expect(upcoming2028Html).toContain('role="button"');
+    expect(upcoming2028Html).toContain('data-testid="upcoming-festival-2028-04-04"');
 
     // 8) MuhurtaMarquee: non-today omits emerald live glow & Odia avoids font-mono
     const marqueeNonToday = renderWithLang(
@@ -409,15 +400,15 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     expect(marqueeNonToday).not.toContain('bg-emerald-400');
     expect(marqueeNonToday).not.toContain('font-mono');
 
-    // 9) DailyRashiPulseStrip ordinals (no 2ମ / 3ମ / 4वें) + Wednesday Rashi remedy zero "Window window"
-    const wedRashi = computeDailyRashiReading(2, 0, 8, { isAbhijitAuspicious: false });
-    expect(wedRashi.remedy.en).not.toMatch(/Window\s+window/i);
-    const pulseOr = renderWithLang(
-      'or',
-      <DailyRashiPulseStrip chandraRashiIndex={1} tithiNumber={8} abhijitWindowLabel="11:45" onNavigate={() => {}} />
-    );
-    expect(pulseOr).toContain('୨ୟ ଭାବରେ ଚନ୍ଦ୍ର');
-    expect(pulseOr).not.toContain('୨ମ ଭାବରେ ଚନ୍ଦ୍ର');
+    // 9) DailyRashiPulseStrip: no reading until a Rashi is chosen, then the right Odia ordinal
+    const strip = <DailyRashiPulseStrip chandraRashiIndex={1} bestWindowLabel="11:45" onNavigate={() => {}} />;
+    localStorage.removeItem('divyajyoti_user_rashi_idx_v1');
+    expect(renderWithLang('or', strip)).not.toContain('rashi-reading');
+    saveUserRashiIndex(0);
+    const pulseOr = renderWithLang('or', strip);
+    expect(pulseOr).toContain('rashi-reading');
+    expect(pulseOr).toContain('୨ୟ ସ୍ଥାନରେ');
+    expect(pulseOr).not.toContain('୨ମ');
 
     // 10) buildSmartDailyCalendarLine: zero raw AM/PM in Odia/Hindi & Vijaya on Wednesday
     const jan13Wed = calculateOdiaCalendarDay(civilDate(2027, 0, 13), PURI_LAT, PURI_LON, 'srimandir', 'Odisha');
@@ -473,8 +464,8 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     expect(belasStart).toBeGreaterThan(-1);
     expect(disclaimerStart).toBeGreaterThan(belasStart);
     const belasSlice = tnHtml.slice(belasStart, disclaimerStart);
-    expect(belasSlice).not.toContain('Rahu Kaal');
-    expect(belasSlice).not.toContain('Yamaganda');
+    expect(belasSlice).not.toMatch(/Rahu Kaal(?! or Yamagandam)/);
+    expect(belasSlice).not.toMatch(/Yamaganda(?!m)/);
     expect(belasSlice).not.toContain('Gulika Kaal');
 
     // Restore Odisha default location cleanly
@@ -505,7 +496,7 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     }
     expect(stripNonToday).toContain('aria-selected="true"');
 
-    // 2) DivineHeroSection renders (+1d) on Nakshatra and Karana when endTimeNextDay: true
+    // 2) DivineHeroSection says "next day" on Nakshatra and Karana when endTimeNextDay: true
     const basePanjika = calculatePanjika(civilDate(2027, 0, 15), PURI_LAT, PURI_LON);
     const nextDayPanjika = {
       ...basePanjika,
@@ -528,8 +519,8 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
         festivals={[]}
       />
     );
-    expect(heroNextDayHtml).toContain('01:35 AM (+1d)');
-    expect(heroNextDayHtml).toContain('02:10 AM (+1d)');
+    expect(heroNextDayHtml).toContain('until next day 01:35 AM');
+    expect(heroNextDayHtml).toContain('until next day 02:10 AM');
 
     // 3) DivineCommandCenter renders pathLength="100" on horizon arc & flex-wrap on cycle row
     const cmdHtml = renderWithLang(
@@ -578,8 +569,7 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
       'en',
       <DailyRashiPulseStrip
         chandraRashiIndex={0}
-        tithiNumber={8}
-        abhijitWindowLabel="11:45 AM – 12:30 PM"
+        bestWindowLabel="11:45 AM – 12:30 PM"
         selectedDate="2027-01-15"
         formattedDateLabel="15 Jan 2027"
         isViewingToday={false}

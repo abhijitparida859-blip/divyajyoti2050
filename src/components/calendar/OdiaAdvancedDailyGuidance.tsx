@@ -79,23 +79,16 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     return `${formatTime(start)} - ${formatTime(end)}`;
   }, [dayInfo, formatTime]);
 
-  // Format Odisha Amrita Bela (strictly Odisha-only); outside Odisha use Pan-India Vijaya Muhurta / Shubha Choghadiya
-  const amritaBelaStr = useMemo(() => {
-    if (!isOdishaContext) {
-      const vijaya = dayInfo.advanceMuhurtas?.vijaya?.[language];
-      if (vijaya) {
-        return language === 'or'
-          ? `ବିଜୟ ମୁହୂର୍ତ୍ତ: ${vijaya}`
-          : language === 'hi'
-          ? `विजय मुहूर्त: ${vijaya}`
-          : `Vijaya Muhurta: ${vijaya}`;
-      }
-      return language === 'or' ? 'ଶୁଭ ଚୌଘଡ଼ିଆ' : language === 'hi' ? 'शुभ चौघड़िया' : 'Shubha Choghadiya';
-    }
-    if (language === 'or') return dayInfo.belas?.amritaOr || dayInfo.belas?.amrita || 'ଅମୃତ ବେଳା';
-    if (language === 'hi') return dayInfo.belas?.amritaHi || dayInfo.belas?.amrita || 'अमृत वेला';
-    return dayInfo.belas?.amritaEn || dayInfo.belas?.amrita || 'Amrita Bela';
-  }, [dayInfo, language, isOdishaContext]);
+  // Second good window of the day: Vijaya Muhurta
+  const goodWindowStr = useMemo(() => {
+    const vijaya = dayInfo.advanceMuhurtas?.vijaya?.[language];
+    if (!vijaya) return language === 'or' ? 'ଶୁଭ ଚୌଘଡ଼ିଆ' : language === 'hi' ? 'शुभ चौघड़िया' : 'Shubha Choghadiya';
+    return language === 'or'
+      ? `ବିଜୟ ମୁହୂର୍ତ୍ତ: ${vijaya}`
+      : language === 'hi'
+      ? `विजय मुहूर्त: ${vijaya}`
+      : `Vijaya Muhurta: ${vijaya}`;
+  }, [dayInfo, language]);
 
   // Practical Daily Action Suitability Evaluator (Calculated strictly from Shastric astronomical parameters)
   const actionSuitabilities = useMemo<ActionSuitabilityItem[]>(() => {
@@ -112,18 +105,12 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     let vehicleReason = {
       or: isAbhijitAuspicious
         ? 'ସାଧାରଣ ଅନୁକୂଳ; ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତରେ କାର୍ଯ୍ୟ କରିବା ହିତକର।'
-        : isOdishaContext
-        ? 'ସାଧାରଣ ଅନୁକୂଳ; ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ ହେତୁ ଅମୃତ ବେଳାରେ କାର୍ଯ୍ୟ କରିବା ହିତକର।'
         : 'ସାଧାରଣ ଅନୁକୂଳ; ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ ହେତୁ ବିଜୟ ମୁହୂର୍ତ୍ତ ବା ଶୁଭ ଚୌଘଡ଼ିଆରେ କାର୍ଯ୍ୟ କରିବା ହିତକର।',
       hi: isAbhijitAuspicious
         ? 'सामान्य अनुकूल; अभिजित मुहूर्त में कार्य करना शुभ है।'
-        : isOdishaContext
-        ? 'सामान्य अनुकूल; बुधवार को अभिजित वर्जित होने से अमृत वेला में कार्य करना शुभ है।'
         : 'सामान्य अनुकूल; बुधवार को अभिजित वर्जित होने से विजय मुहूर्त या शुभ चौघड़िया में कार्य करना शुभ है।',
       en: isAbhijitAuspicious
         ? 'Moderately favorable; prefer Abhijit Muhurta.'
-        : isOdishaContext
-        ? 'Moderately favorable; prefer Amrita Bela / Vijaya Muhurta (Abhijit avoided on Wednesday).'
         : 'Moderately favorable; prefer Vijaya Muhurta / Shubha Choghadiya (Abhijit avoided on Wednesday).'
     };
     if (isRikta || isAmavasya || vaaraIdx === 2) {
@@ -147,15 +134,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     const goldNaks = [1, 4, 8, 13, 15, 17, 27];
     let goldStatus: 'shubha' | 'madhyama' | 'varjita' = 'madhyama';
     let goldReason = {
-      or: isOdishaContext
-        ? 'ମଧ୍ୟମ ଶୁଭ; ଅମୃତ ବେଳା ବା ଶୁଭ ଚୌଘଡ଼ିଆରେ କ୍ରୟ କରିପାରିବେ।'
-        : 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ବା ବିଜୟ ମୁହୂର୍ତ୍ତରେ କ୍ରୟ କରିପାରିବେ।',
-      hi: isOdishaContext
-        ? 'मध्यम शुभ; अमृत बेला या शुभ चौघड़िया में क्रय करें।'
-        : 'मध्यम शुभ; शुभ चौघड़िया या विजय मुहूर्त में क्रय करें।',
-      en: isOdishaContext
-        ? 'Moderately auspicious; buy during Amrita Bela.'
-        : 'Moderately auspicious; buy during Shubha Choghadiya or Vijaya Muhurta.'
+      or: 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ବା ବିଜୟ ମୁହୂର୍ତ୍ତରେ କ୍ରୟ କରିପାରିବେ।',
+      hi: 'मध्यम शुभ; शुभ चौघड़िया या विजय मुहूर्त में क्रय करें।',
+      en: 'Moderately auspicious; buy during Shubha Choghadiya or Vijaya Muhurta.'
     };
     if (isRikta || isAmavasya) {
       goldStatus = 'varjita';
@@ -178,18 +159,12 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     let bizReason = {
       or: isAbhijitAuspicious
         ? 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ଓ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତରେ ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ।'
-        : isOdishaContext
-        ? 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ଓ ଅମୃତ ବେଳାରେ ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ।'
         : 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ଓ ବିଜୟ ମୁହୂର୍ତ୍ତରେ ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ।',
       hi: isAbhijitAuspicious
         ? 'मध्यम शुभ; शुभ चौघड़िया व अभिजित मुहूर्त में कार्य करें।'
-        : isOdishaContext
-        ? 'मध्यम शुभ; शुभ चौघड़िया व अमृत वेला में कार्य करें।'
         : 'मध्यम शुभ; शुभ चौघड़िया व विजय मुहूर्त में कार्य करें।',
       en: isAbhijitAuspicious
         ? 'Moderately good; schedule deals during Abhijit Muhurta.'
-        : isOdishaContext
-        ? 'Moderately good; schedule deals during Amrita Bela / Vijaya Muhurta.'
         : 'Moderately good; schedule deals during Shubha Choghadiya / Vijaya Muhurta.'
     };
     if (isRikta || isAmavasya) {
@@ -285,9 +260,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         badgeClasses: badgeMap[vehicleStatus].classes,
         reason: vehicleReason,
         bestWindow: {
-          or: isAbhijitAuspicious && abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : amritaBelaStr,
-          hi: isAbhijitAuspicious && abhijitStr ? `अभिजित: ${abhijitStr}` : amritaBelaStr,
-          en: isAbhijitAuspicious && abhijitStr ? `Abhijit: ${abhijitStr}` : amritaBelaStr
+          or: isAbhijitAuspicious && abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : goodWindowStr,
+          hi: isAbhijitAuspicious && abhijitStr ? `अभिजित: ${abhijitStr}` : goodWindowStr,
+          en: isAbhijitAuspicious && abhijitStr ? `Abhijit: ${abhijitStr}` : goodWindowStr
         }
       },
       {
@@ -299,9 +274,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         badgeClasses: badgeMap[goldStatus].classes,
         reason: goldReason,
         bestWindow: {
-          or: amritaBelaStr,
-          hi: amritaBelaStr,
-          en: amritaBelaStr
+          or: goodWindowStr,
+          hi: goodWindowStr,
+          en: goodWindowStr
         }
       },
       {
@@ -313,9 +288,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         badgeClasses: badgeMap[bizStatus].classes,
         reason: bizReason,
         bestWindow: {
-          or: isAbhijitAuspicious && abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : amritaBelaStr,
-          hi: isAbhijitAuspicious && abhijitStr ? `अभिजित: ${abhijitStr}` : amritaBelaStr,
-          en: isAbhijitAuspicious && abhijitStr ? `Abhijit: ${abhijitStr}` : amritaBelaStr
+          or: isAbhijitAuspicious && abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : goodWindowStr,
+          hi: isAbhijitAuspicious && abhijitStr ? `अभिजित: ${abhijitStr}` : goodWindowStr,
+          en: isAbhijitAuspicious && abhijitStr ? `Abhijit: ${abhijitStr}` : goodWindowStr
         }
       },
       {
@@ -327,9 +302,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         badgeClasses: badgeMap[grihaStatus].classes,
         reason: grihaReason,
         bestWindow: {
-          or: isAbhijitAuspicious && abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : amritaBelaStr,
-          hi: isAbhijitAuspicious && abhijitStr ? `अभिजित: ${abhijitStr}` : amritaBelaStr,
-          en: isAbhijitAuspicious && abhijitStr ? `Abhijit: ${abhijitStr}` : amritaBelaStr
+          or: isAbhijitAuspicious && abhijitStr ? `ଅଭିଜିତ୍: ${abhijitStr}` : goodWindowStr,
+          hi: isAbhijitAuspicious && abhijitStr ? `अभिजित: ${abhijitStr}` : goodWindowStr,
+          en: isAbhijitAuspicious && abhijitStr ? `Abhijit: ${abhijitStr}` : goodWindowStr
         }
       },
       {
@@ -341,13 +316,13 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         badgeClasses: badgeMap[healthStatus].classes,
         reason: healthReason,
         bestWindow: {
-          or: amritaBelaStr,
-          hi: amritaBelaStr,
-          en: amritaBelaStr
+          or: goodWindowStr,
+          hi: goodWindowStr,
+          en: goodWindowStr
         }
       }
     ];
-  }, [dayInfo, abhijitStr, amritaBelaStr, isAbhijitAuspicious, isViewingToday, isOdishaContext]);
+  }, [dayInfo, abhijitStr, goodWindowStr, isAbhijitAuspicious, isViewingToday, isOdishaContext]);
 
   // Seasonal Ayurvedic Health Recommendation
   const seasonalHealthWisdom = useMemo(() => {
@@ -584,14 +559,12 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
               <span className="text-emerald-400 font-bold block">
                 {isAbhijitAuspicious
                   ? language === 'or' ? '✨ ଶୁଭ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ:' : language === 'hi' ? '✨ शुभ अभिजित मुहूर्त:' : '✨ Auspicious Abhijit:'
-                  : isOdishaContext
-                  ? language === 'or' ? '✨ ଶୁଭ ଅମୃତ ବେଳା (ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ):' : language === 'hi' ? '✨ शुभ अमृत वेला (बुधवार अभिजित वर्जित):' : '✨ Amrita Bela (Wed Abhijit Avoided):'
                   : language === 'or' ? '✨ ଶୁଭ ବିଜୟ ମୁହୂର୍ତ୍ତ (ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ):' : language === 'hi' ? '✨ शुभ विजय मुहूर्त (बुधवार अभिजित वर्जित):' : '✨ Vijaya Muhurta (Wed Abhijit Avoided):'}
               </span>
               <span className="text-slate-200 font-mono font-bold">
                 {isAbhijitAuspicious
                   ? (language === 'or' || language === 'hi' ? formatNumber(abhijitStr || (language === 'or' ? 'ଉପଲବ୍ଧ' : 'उपलब्ध')) : (abhijitStr || 'Available'))
-                  : (language === 'or' || language === 'hi' ? formatNumber(amritaBelaStr) : amritaBelaStr)}
+                  : (language === 'or' || language === 'hi' ? formatNumber(goodWindowStr) : goodWindowStr)}
               </span>
             </div>
             <div className="p-1.5 rounded-lg bg-rose-950/30 border border-rose-500/20">

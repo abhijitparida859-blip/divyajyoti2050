@@ -146,6 +146,11 @@
   color: rgb(var(--dj-text));
 }
 
+/* A topic opened on its own screen already has its name in the top bar. */
+[data-detail-screen] [data-card-title] {
+  display: none;
+}
+
 /* Wide letter-spacing splits Devanagari/Odia conjuncts and matras apart ("ल इ व").
    Keep tracking for English only on redesigned pages. */
 html[lang]:not([lang='en']) .dj-page [class*='tracking-'] {

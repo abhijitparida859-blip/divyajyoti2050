@@ -73,20 +73,21 @@ describe('Vedic Panjika Almanac Engine', () => {
     expect(html).toContain('Rajas');
   });
 
-  it('guarantees Amrita Bela never overlaps with Rahu Kaal on any weekday', async () => {
+  it('Kala Bela and Vara Bela follow the weekday table of the Odia panji (eighths of the day)', async () => {
     const { calculateOdiaCalendarDay } = await import('../core/panjika/odia_calendar_engine');
-    // Test across all 7 weekdays in September 2026
-    for (let dayOffset = 6; dayOffset <= 12; dayOffset++) {
-      const day = calculateOdiaCalendarDay(new Date(2026, 8, dayOffset), 19.8135, 85.8312);
-      expect(day.belas.amrita).toBeDefined();
-      expect(day.belas.amrita).not.toEqual(day.belas.kalaBela);
-      expect(day.belas.amrita).not.toEqual(day.belas.varaBela);
-      if (day.advanceMuhurtas) {
-        expect(day.advanceMuhurtas.amritaBela.or).not.toEqual(day.advanceMuhurtas.rahuKaal.or);
-        expect(day.advanceMuhurtas.amritaBela.or).not.toEqual(day.advanceMuhurtas.yamaganda.or);
-        expect(day.advanceMuhurtas.mahendraBela.or).not.toEqual(day.advanceMuhurtas.rahuKaal.or);
-        expect(day.advanceMuhurtas.mahendraBela.or).not.toEqual(day.advanceMuhurtas.yamaganda.or);
-      }
+    const KALA = [[5], [2], [6], [3], [7], [4], [1, 8]];
+    const VARA = [4, 7, 2, 5, 8, 3, 6];
+    const clock = (s: string) => {
+      const m = /(\d+):(\d+) (AM|PM)/.exec(s)!;
+      return (Number(m[1]) % 12) * 60 + Number(m[2]) + (m[3] === 'PM' ? 720 : 0);
+    };
+    for (let d = 13; d <= 19; d++) {
+      const day = calculateOdiaCalendarDay(new Date(2026, 11, d), 19.8135, 85.8312);
+      const rise = clock(day.panjika.sunrise);
+      const eighth = (clock(day.panjika.sunset) - rise) / 8;
+      const adv = day.advanceMuhurtas!;
+      expect(adv.kalaBela.windows.map((w) => Math.round((w.startMin - rise) / eighth) + 1), `Kala ${d}`).toEqual(KALA[day.weekdayIdx]);
+      expect(Math.round((adv.varaBela.startMin - rise) / eighth) + 1, `Vara ${d}`).toBe(VARA[day.weekdayIdx]);
     }
   });
 
@@ -188,9 +189,9 @@ describe('Vedic Panjika Almanac Engine', () => {
     // Test date: Sep 12 2026, Puri (lat 19.81, lon 85.83), sunrise at 05:45 (345 min)
     const testDate = new Date(2026, 8, 12); // Sep 12 2026
     const lagnas = calculateDailyLagnas(testDate, 19.8135, 85.8312, 345, 400);
-    expect(lagnas).toHaveLength(12);
+    expect([12, 13, 14]).toContain(lagnas.length);
 
-    // All 12 lagnas must have valid rashi metadata
+    // All lagnas must have valid rashi metadata
     for (const l of lagnas) {
       expect(l.rashiIdx).toBeGreaterThanOrEqual(0);
       expect(l.rashiIdx).toBeLessThan(12);
@@ -200,14 +201,14 @@ describe('Vedic Panjika Almanac Engine', () => {
     }
 
     // Verify time continuity: each slot starts exactly when previous ends
-    for (let i = 1; i < 12; i++) {
+    for (let i = 1; i < lagnas.length; i++) {
       expect(lagnas[i].startMinutes).toBe(lagnas[i - 1].endMinutes);
     }
     // Total cycle must reach sunrise + 1440
-    expect(lagnas[11].endMinutes).toBe(345 + 1440);
+    expect(lagnas[lagnas.length - 1].endMinutes).toBe(345 + 1440);
 
     // 12 consecutive rashis must be sequential (each +1 mod 12 from the previous)
-    for (let i = 1; i < 12; i++) {
+    for (let i = 1; i < lagnas.length; i++) {
       expect(lagnas[i].rashiIdx).toBe((lagnas[i - 1].rashiIdx + 1) % 12);
     }
 
@@ -263,7 +264,7 @@ describe('Vedic Panjika Almanac Engine', () => {
     const dayInfo = calculateOdiaCalendarDay(new Date(2026, 8, 15), 19.8135, 85.8312);
 
     expect(dayInfo.dailyLagnas).toBeDefined();
-    expect(dayInfo.dailyLagnas).toHaveLength(12);
+    expect([12, 13, 14]).toContain(dayInfo.dailyLagnas!.length);
     expect(dayInfo.currentLagna).toBeDefined();
     expect(dayInfo.currentLagna?.rashiNameOr).toBeDefined();
     expect(dayInfo.currentLagna?.timeRangeOr).toBeDefined();

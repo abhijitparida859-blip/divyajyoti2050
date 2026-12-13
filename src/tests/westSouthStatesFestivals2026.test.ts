@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import { OdiaPrintableWallCalendar } from '../components/calendar/OdiaPrintableWallCalendar';
-import { UpcomingFestivals } from '../components/home/UpcomingFestivals';
+import { FestivalVratList } from '../components/home/FestivalVratList';
 import {
   ALL_PANCHANG_EDITIONS,
   calculateOdiaCalendarDay,
@@ -424,7 +424,7 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     }
   });
 
-  it('renders authentic Batch 2 regional festivals in Print Studio & UpcomingFestivals across languages with zero Odisha leakage', () => {
+  it('renders authentic Batch 2 regional festivals in Print Studio & the festival list across languages with zero Odisha leakage', () => {
     const printCases: Array<{
       stateEn: string;
       month0: number;
@@ -509,7 +509,7 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
           React.createElement(
             I18nProvider,
             null,
-            React.createElement(UpcomingFestivals, {
+            React.createElement(FestivalVratList, {
               latitude: spec.lat,
               longitude: spec.lon,
               selectedDate: uc.date,

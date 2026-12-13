@@ -124,9 +124,11 @@ export function buildChoghadiyaClock(args: {
   ): ChoghadiyaClockSlot[] => {
     if (!from || !to || to <= from) return [];
     const slotLen = (to.getTime() - from.getTime()) / 8;
+    // Edges on the full minute, rounded like Rahu Kaal and the Horas, so one moment never shows two times
+    const edge = (i: number) => new Date(Math.round((from.getTime() + i * slotLen) / 60000) * 60000);
     return Array.from({ length: 8 }, (_, i) => {
-      const start = new Date(from.getTime() + i * slotLen);
-      const end = new Date(from.getTime() + (i + 1) * slotLen);
+      const start = edge(i);
+      const end = edge(i + 1);
       const isLive = liveNow && now >= start && now < end;
       const progressPct = isLive
         ? Math.min(100, Math.max(0, Math.round(((now.getTime() - start.getTime()) / slotLen) * 100)))

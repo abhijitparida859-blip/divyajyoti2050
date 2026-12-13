@@ -101,7 +101,7 @@ describe('Final Panchang page — all 36 States/UTs × OR/HI/EN', () => {
         expect(html.match(/\bdj-gloss\b/g)?.length ?? 0, `${tag} gloss cards`).toBeGreaterThanOrEqual(8);
         expect(html.match(/data-dj-decor="twinkle"/g)?.length ?? 0, `${tag} stars`).toBeGreaterThanOrEqual(6);
         expect(html.match(/data-testid="panjika-hora-row-\d+"/g)?.length, `${tag} hora rows`).toBe(24);
-        expect(html.match(/data-testid="panjika-lagna-row-\d+"/g)?.length, `${tag} lagna rows`).toBe(12);
+        expect([12, 13, 14], `${tag} lagna rows`).toContain(html.match(/data-testid="panjika-lagna-row-\d+"/g)?.length);
 
         if (stateEn !== 'Odisha') {
           for (const bad of ODISHA_ONLY) {

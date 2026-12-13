@@ -72,7 +72,9 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
         if (hasRathaYatra) {
           rathaYatraFound = true;
           rathaYatraDate = dt;
-          expect(info.odiaSolarMonth.id).toBe('asadha');
+          expect(info.lunarMonthId).toBe('asadha');
+          // Karka transit is at ~23:40 IST the same day, so the Odia solar date is already Sravana 1
+          expect(`${info.odiaSolarMonth.id} ${info.odiaSolarDay}`).toBe('sravana 1');
           expect(info.panjika.tithi.paksha).toBe('Shukla');
           expect(info.panjika.tithi.number).toBe(2);
           break;

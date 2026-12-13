@@ -130,7 +130,7 @@ describe('Vedic Calendar (#calendar) Mobile Hub & Deep Bug Audit Regressions', (
     }
     expect(wedMatchOdisha).not.toBeNull();
     expect(wedMatchOdisha!.matchedDayInfo.panjika.muhurtas.abhijit.isAuspicious).toBe(false);
-    expect(wedMatchOdisha!.observanceWindow.en).toContain('Amrita Bela');
+    expect(wedMatchOdisha!.observanceWindow.en).toContain('Vijaya Muhurta');
     expect(wedMatchOdisha!.observanceWindow.en).not.toContain('Abhijit Muhurta');
 
     const wedDayInfo = wedMatchOdisha!.matchedDayInfo;
@@ -146,7 +146,7 @@ describe('Vedic Calendar (#calendar) Mobile Hub & Deep Bug Audit Regressions', (
         isViewingToday={false}
       />
     );
-    expect(guidanceWedEn).toContain('Amrita Bela');
+    expect(guidanceWedEn).toContain('Vijaya Muhurta');
     expect(guidanceWedEn).toContain('Selected Date Shastric &amp; Life Guidance');
     expect(guidanceWedEn).not.toContain("Today's Prohibited Food");
   });

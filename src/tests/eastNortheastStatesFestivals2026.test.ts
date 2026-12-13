@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import { OdiaPrintableWallCalendar } from '../components/calendar/OdiaPrintableWallCalendar';
-import { UpcomingFestivals } from '../components/home/UpcomingFestivals';
+import { FestivalVratList } from '../components/home/FestivalVratList';
 import {
   ALL_PANCHANG_EDITIONS,
   calculateOdiaCalendarDay,
@@ -423,7 +423,7 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     }
   });
 
-  it('renders authentic Batch 3 regional festivals in Print Studio & UpcomingFestivals with zero Odisha leakage for non-Odisha states and authentic Kohinoor data for Odisha', () => {
+  it('renders authentic Batch 3 regional festivals in Print Studio & the festival list with zero Odisha leakage for non-Odisha states and authentic Kohinoor data for Odisha', () => {
     const printCases = [
       { stateEn: 'West Bengal', month0: 3, expectedEn: 'Poila Boishakh', expectedHi: 'पोइला बैसाख', isOdisha: false },
       { stateEn: 'Assam', month0: 3, expectedEn: 'Goru Bihu', expectedHi: 'गोरु बिहू', isOdisha: false },
@@ -507,7 +507,7 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
           React.createElement(
             I18nProvider,
             null,
-            React.createElement(UpcomingFestivals, {
+            React.createElement(FestivalVratList, {
               latitude: spec.lat,
               longitude: spec.lon,
               selectedDate: uc.date,

@@ -11,6 +11,7 @@ import type { Language } from '../../localization/i18n';
 import type { DailyLagnaInfo, PlanetaryHoraSlot } from '../../core/panjika/odia_calendar_engine';
 import { TWELVE_RASHIS } from '../../core/panjika/dailyRashiEngine';
 import { istMinutesToClock } from './PanjikaTodayCards';
+import { timeRange } from '../../core/ui/timeRange';
 import { TwinkleStars } from '../common/TwinkleStars';
 
 type Tr = { or: string; hi: string; en: string };
@@ -182,7 +183,7 @@ export const PanjikaHoraCard: React.FC<HoraCardProps> = ({ language, formatTime,
                       </span>
                     </span>
                     <span className="shrink-0 text-sm font-medium tabular-nums">
-                      {formatTime(istMinutesToClock(h.startMinutes))} – {formatTime(istMinutesToClock(h.endMinutes))}
+                      {timeRange(formatTime(istMinutesToClock(h.startMinutes)), formatTime(istMinutesToClock(h.endMinutes)))}
                     </span>
                     <ChevronDown
                       className="h-4 w-4 shrink-0 text-dj-muted transition-transform group-open:rotate-180"
@@ -200,7 +201,7 @@ export const PanjikaHoraCard: React.FC<HoraCardProps> = ({ language, formatTime,
 
   return (
     <section data-testid="panjika-hora-card" className={cardCls}>
-      <h3 className="flex items-center gap-2 text-base font-semibold">
+      <h3 data-card-title="" className="flex items-center gap-2 text-base font-semibold">
         <Orbit className="h-4 w-4 text-dj-accent" aria-hidden="true" />
         {pick(language, { or: 'ଗ୍ରହ ହୋରା (୨୪ ଘଣ୍ଟା)', hi: 'ग्रह होरा (२४ घंटे)', en: 'Planetary Hora (24 hours)' })}
         <TwinkleStars seed={9} />
@@ -271,6 +272,7 @@ export const PanjikaLagnaCard: React.FC<LagnaCardProps> = ({ language, formatNum
   const durationLabel = (mins: number) => {
     const h = Math.floor(mins / 60);
     const m = Math.round(mins % 60);
+    if (h === 0) return pick(language, { or: `${formatNumber(m)} ମି`, hi: `${formatNumber(m)} मि`, en: `${m} min` });
     return pick(language, {
       or: `${formatNumber(h)} ଘଣ୍ଟା ${formatNumber(m)} ମି`,
       hi: `${formatNumber(h)} घं ${formatNumber(m)} मि`,
@@ -288,9 +290,9 @@ export const PanjikaLagnaCard: React.FC<LagnaCardProps> = ({ language, formatNum
 
   return (
     <section data-testid="panjika-lagna-card" className={cardCls}>
-      <h3 className="flex items-center gap-2 text-base font-semibold">
+      <h3 data-card-title="" className="flex items-center gap-2 text-base font-semibold">
         <Sunrise className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-        {pick(language, { or: 'ଆଜିର ଲଗ୍ନ ସାରଣୀ (୧୨)', hi: 'आज की लग्न सारणी (१२)', en: 'Lagna table (12 rising signs)' })}
+        {pick(language, { or: 'ଲଗ୍ନ ସାରଣୀ', hi: 'लग्न सारणी', en: 'Lagna table (rising signs)' })}
         <TwinkleStars seed={10} />
       </h3>
       <p className="mt-1 mb-3 text-sm leading-snug text-dj-muted">
@@ -334,7 +336,7 @@ export const PanjikaLagnaCard: React.FC<LagnaCardProps> = ({ language, formatNum
                     </span>
                   </span>
                   <span className="shrink-0 text-sm font-medium tabular-nums">
-                    {formatTime(istMinutesToClock(l.startMinutes))} – {formatTime(istMinutesToClock(l.endMinutes))}
+                    {timeRange(formatTime(istMinutesToClock(l.startMinutes)), formatTime(istMinutesToClock(l.endMinutes)))}
                   </span>
                   <ChevronDown
                     className="h-4 w-4 shrink-0 text-dj-muted transition-transform group-open:rotate-180"

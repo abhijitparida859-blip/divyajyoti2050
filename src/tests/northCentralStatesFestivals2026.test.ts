@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import { OdiaPrintableWallCalendar } from '../components/calendar/OdiaPrintableWallCalendar';
-import { UpcomingFestivals } from '../components/home/UpcomingFestivals';
+import { FestivalVratList } from '../components/home/FestivalVratList';
 import {
   ALL_PANCHANG_EDITIONS,
   calculateOdiaCalendarDay,
@@ -325,7 +325,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
 
     // 14. Ladakh
     expectSingleDate('Ladakh', 'baisakha_purnima', '2026-05-01', { govt: true, enContains: 'Saga Dawa' });
-    expectSingleDate('Ladakh', 'hemis_tsechu', '2026-07-24', { govt: true });
+    expectSingleDate('Ladakh', 'hemis_tsechu', '2026-06-24', { govt: true });
     expectSingleDate('Ladakh', 'chokhor_duchen', '2026-08-16');
     expectSingleDate('Ladakh', 'ladakh_ut_day', '2026-10-31');
     expectSingleDate('Ladakh', 'lhabab_duchen', '2026-11-01');
@@ -436,7 +436,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     }
   });
 
-  it('renders authentic Batch 1 regional festivals in Print Studio & UpcomingFestivals across languages with zero Odisha leakage', () => {
+  it('renders authentic Batch 1 regional festivals in Print Studio & the festival list across languages with zero Odisha leakage', () => {
     const printCases: Array<{
       stateEn: string;
       month0: number;
@@ -446,7 +446,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
       { stateEn: 'Jharkhand', month0: 2, expectedEn: 'Sarhul Festival', expectedHi: 'सरहुल महापर्व' },
       { stateEn: 'Chhattisgarh', month0: 7, expectedEn: 'Hareli Festival', expectedHi: 'हरेली तिहार' },
       { stateEn: 'Uttarakhand', month0: 6, expectedEn: 'Harela Festival', expectedHi: 'हरेला महापर्व' },
-      { stateEn: 'Ladakh', month0: 6, expectedEn: 'Hemis Tsechu Festival', expectedHi: 'हेमिस त्सेचू' },
+      { stateEn: 'Ladakh', month0: 5, expectedEn: 'Hemis Tsechu Festival', expectedHi: 'हेमिस त्सेचू' },
       { stateEn: 'Jammu and Kashmir', month0: 2, expectedEn: 'Navreh', expectedHi: 'नवरेह' },
       { stateEn: 'Rajasthan', month0: 2, expectedEn: 'Gangaur Festival', expectedHi: 'गणगौर महापर्व' },
     ];
@@ -508,8 +508,8 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
 
     const upcomingCases = [
       { stateEn: 'Jharkhand', date: '2026-03-15', expectedEn: 'Sarhul Festival', expectedHi: 'सरहुल' },
-      { stateEn: 'Ladakh', date: '2026-07-15', expectedEn: 'Hemis Tsechu Festival', expectedHi: 'हेमिस' },
-      { stateEn: 'Chhattisgarh', date: '2026-08-01', expectedEn: 'Hareli Festival', expectedHi: 'हरेली' },
+      { stateEn: 'Ladakh', date: '2026-06-20', expectedEn: 'Hemis Tsechu Festival', expectedHi: 'हेमिस' },
+      { stateEn: 'Chhattisgarh', date: '2026-08-08', expectedEn: 'Hareli Festival', expectedHi: 'हरेली' },
     ];
 
     for (const uc of upcomingCases) {
@@ -520,7 +520,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
           React.createElement(
             I18nProvider,
             null,
-            React.createElement(UpcomingFestivals, {
+            React.createElement(FestivalVratList, {
               latitude: spec.lat,
               longitude: spec.lon,
               selectedDate: uc.date,

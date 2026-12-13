@@ -110,6 +110,18 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
   - Muhurta certificate: PDF goes through `savePdfBlob` / `sharePdfBlob` (the Android bridge); the print-only style stays while the certificate is open.
   - Tests: `src/tests/calendarDeepAuditFixes.test.tsx` (published dates).
 
+- Panchang page FINAL audit (13 Dec 2026; every feature opened as a user, Odisha / TN / Punjab / West Bengal, 360 / 800 / 1280px, after midnight):
+  - Made-up data removed: Amrita / Mahendra belas and the invented "Nalla Neram" hours. Tamil Nadu / Puducherry show the published Gowri table (`GOWRI_DAY` / `GOWRI_NIGHT`, `calculateTamilNallaNeram` in `regionalCalendars.ts`; parts in Rahu Kaal / Yamagandam left out). Odisha Kala / Vara Bela follow the printed table.
+  - Odisha tradition on this page and in the book is only "ओड़िया पंचांग पद्धति" (`ODIA_TRADITION` in `PanjikaView.tsx`). Press and temple names changed only text, never a calculation, and implied approval: do not bring them back. The Calendar page and its printable calendar still show them (remove in the Calendar job).
+  - Odia solar month: the civil day of the Sankranti transit is day 1. The Lagna table starts with the sign rising at sunrise (12–13 rows).
+  - `core/panjika/monthlyVrats.ts` + `home/FestivalVratList.tsx`: Pradosh, Sankashti (with moonrise), Masik Shivaratri, Purnima / Amavasya vrat, checked against the published 2026 list. `UpcomingFestivals.tsx` is now only the scanner for the poster studio.
+  - `core/ui/timeRange.ts`: use `timeRange(from, to)` for every time window (a shared day part is written once). Choghadiya edges are rounded to the minute like Rahu Kaal.
+  - Phone Muhurat tab shows the same clean good / bad list as the Today section; `DivineCommandCenter part="events"` is desktop only.
+  - When the page stays open past midnight, "today" moves to the new day by itself (`PanjikaView` ticker).
+  - `BottomSheet` has `backKey`: give every sheet its own key so the Android back button closes the sheet, not the screen behind it.
+  - Hemis Tsechu (Ladakh) = Shukla Dashami between 15 June and 14 July (Tibetan month, not Ashadha). A Lagna table can have 14 rows when sunrise is at the very end of a sign.
+  - Tests: `src/tests/panchangFinal.test.tsx`.
+
 ## 4. Mandatory Engineering Rules
 1. **Strict Page Isolation**: When working on one page/module, do not modify unrelated pages (especially finished `#panjika`, `#calendar`, `#jataka`) unless explicitly requested.
 2. **Trilingual Parity (`or` / `hi` / `en`)**: Odia (`src/localization/or.json`), Hindi (`src/localization/hi.json`), and English (`src/localization/en.json`) via `src/localization/i18n.tsx`. Never hardcode untranslated strings or leak Odisha-only text into non-Odisha states.

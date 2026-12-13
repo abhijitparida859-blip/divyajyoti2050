@@ -236,7 +236,6 @@ export function calculateVedicTithiAnniversary(options: {
   const sunriseOr = minutesToOdiaTimeStr(matchSrMin);
   const sunriseHi = minutesToHindiTimeStr(matchSrMin);
   const isAbhijitGood = bestMatch.panjika.muhurtas?.abhijit?.isAuspicious !== false;
-  const isOdishaMatch = stateEn === 'Odisha';
   const fallbackAbhijit = formatOdiaTimeWindow(
     Math.round(matchSrMin + (matchSpanMin * 7) / 15),
     Math.round(matchSrMin + (matchSpanMin * 8) / 15)
@@ -258,13 +257,7 @@ export function calculateVedicTithiAnniversary(options: {
             hi: `सूर्योदय (${sunriseHi}) एवं अभिजित मुहूर्त (${bestMatch.advanceMuhurtas?.abhijit.hi || fallbackAbhijit.hi})`,
             en: `Sunrise (${bestMatch.panjika.sunrise}) & Abhijit Muhurta (${bestMatch.advanceMuhurtas?.abhijit.en || fallbackAbhijit.en})`,
           }
-        : isOdishaMatch
-          ? {
-              or: `ସୂର୍ଯ୍ୟୋଦୟ (${sunriseOr}) ଓ ଅମୃତ ବେଳା (${bestMatch.advanceMuhurtas?.amritaBela.or || fallbackVijaya.or})`,
-              hi: `सूर्योदय (${sunriseHi}) एवं अमृत बेला (${bestMatch.advanceMuhurtas?.amritaBela.hi || fallbackVijaya.hi})`,
-              en: `Sunrise (${bestMatch.panjika.sunrise}) & Amrita Bela (${bestMatch.advanceMuhurtas?.amritaBela.en || fallbackVijaya.en})`,
-            }
-          : {
+        : {
               or: `ସୂର୍ଯ୍ୟୋଦୟ (${sunriseOr}) ଓ ବିଜୟ ମୁହୂର୍ତ୍ତ (${bestMatch.advanceMuhurtas?.vijaya?.or || fallbackVijaya.or})`,
               hi: `सूर्योदय (${sunriseHi}) एवं विजय मुहूर्त (${bestMatch.advanceMuhurtas?.vijaya?.hi || fallbackVijaya.hi})`,
               en: `Sunrise (${bestMatch.panjika.sunrise}) & Vijaya Muhurta (${bestMatch.advanceMuhurtas?.vijaya?.en || fallbackVijaya.en})`,

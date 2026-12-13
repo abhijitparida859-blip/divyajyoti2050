@@ -43,10 +43,9 @@ export function calculateSunTimes(
   const startOfYearMs = Date.UTC(civil.year, 0, 1);
   const dayOfYear = Math.floor((civilUtcMs - startOfYearMs) / 86400000) + 1;
 
-  // Fractional year in radians (NOAA convention: clock hour in civil timezone;
-  // date-only carriers evaluate near local noon so sunrise/sunset stay balanced)
-  const clockMinutes = isDateCarrier(date) ? 720 : getClockMinutesIn(date, timezoneOffsetMinutes);
-  const gamma = (2 * Math.PI / daysInYear) * (dayOfYear - 1 + (clockMinutes / 60 - 12) / 24);
+  // Fractional year in radians, always at noon of the civil day, so one date has one sunrise
+  // whatever moment of that day is passed in.
+  const gamma = (2 * Math.PI / daysInYear) * (dayOfYear - 1);
 
   // Equation of time in minutes
   const eqtime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)

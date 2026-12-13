@@ -41,7 +41,7 @@ const STATE_PRINT_MONTH: Record<string, { month0: number; expectedEn: string; ex
   'Jharkhand': { month0: 10, expectedEn: 'Birsa Munda', expectedHi: 'बिरसा मुंडा' },
   'Karnataka': { month0: 10, expectedEn: 'Karnataka Rajyotsava', expectedHi: 'कर्नाटक राज्योत्सव' },
   'Kerala': { month0: 7, expectedEn: 'Thiruvonam', expectedHi: 'तिरुवोणम' },
-  'Ladakh': { month0: 6, expectedEn: 'Hemis Tsechu', expectedHi: 'हेमिस त्सेचू' },
+  'Ladakh': { month0: 5, expectedEn: 'Hemis Tsechu', expectedHi: 'हेमिस त्सेचू' },
   'Lakshadweep': { month0: 3, expectedEn: 'Vishu', expectedHi: 'विषु' },
   'Madhya Pradesh': { month0: 10, expectedEn: 'Madhya Pradesh Foundation Day', expectedHi: 'मध्य प्रदेश स्थापना दिवस' },
   'Maharashtra': { month0: 4, expectedEn: 'Maharashtra Day', expectedHi: 'महाराष्ट्र दिवस' },
