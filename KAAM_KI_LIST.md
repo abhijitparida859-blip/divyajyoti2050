@@ -1,0 +1,112 @@
+# DivyaJyoti — Kaam ki list (Play Store tak)
+
+Bani: 13 December 2026. Har kaam poora hone par yahan ✅ lagega.
+Ye audit code padhkar bana hai (har page ke sections, engines, PDF, alarm, Android files). Har page ko chala kar jaanch us page ki baari par hogi.
+
+## 1. Niyam: ek feature, ek ghar
+
+Har feature ka poora roop sirf **ek** page par rahega. Doosre page par uski ek line ya button hoga, jo seedha us ghar par le jaye. Feature hatega nahi, sirf dohraav hatega.
+
+| Feature | Abhi kahan-kahan hai | Ab ghar kahan | Doosre page par kya rahega |
+|---|---|---|---|
+| Tithi, Nakshatra, Yoga, Karana, Surya-Chandra | Panchang; Calendar me 3 jagah (din vivaran, daily sheet, guidance) | **Panchang** | Calendar: chuni tareekh ka chhota saar + "इस दिन का पूरा पंचांग" |
+| Choghadiya aur Hora | Panchang, Calendar, To-do | **Panchang** | To-do: sirf "agla shubh samay" aur chune samay ki jaanch |
+| Dainik Lagna | Panchang, Calendar | **Panchang** | Calendar: button |
+| Yatra disha, Dishashool, compass | Panchang, Calendar (3 jagah), To-do | **Panchang** + Seva menu me bada compass | Button |
+| Navagraha ki sthiti | Panchang (3D), Calendar, Kundali (gochar), Cosmos | Aaj ke graha: **Panchang**. Meri kundali par asar: **Kundali**. Antariksh vigyan: **Cosmos** | Calendar: button |
+| Rashifal | Panchang (12 rashi), Kundali (2 jagah) | Sabke liye: **Panchang**. Janm-patri wala: **Kundali** | Ek doosre ka link |
+| Parv aur vrat | Panchang, Calendar (3 jagah) | **Calendar** (mahina, saal, khoj) | Panchang: agle kuch parv |
+| Vivah, griha pravesh, vahan ka shubh din | Calendar (2 jagah), To-do | **Calendar** | To-do: button |
+| Grahan | Calendar | **Calendar** | Parv list me naam |
+| Japa counter aur stotra | Mala, Calendar ke Sankalp tab me bhi | **Mala** | Calendar: button |
+| Sankalp | Calendar, Puja kit, Mala | **Calendar → Puja guide** | Mala: button |
+| Alarm aur ringtone | Settings, To-do, Kundali: teen alag studio | Alarm: **To-do**. Dhun ki ek hi list: **Settings** | Kundali: "roz yaad dilao" → To-do |
+| Status photo / video | Panchang, Calendar, aur 6 page ke alag card | **Status Studio** (Seva menu) | Har page ka "bhejein" button usi ek studio ka roop kholega |
+| Shehar aur janm-sthan chunna | 5 alag box | Shehar: **upar ka header**. Janm-sthan: ek hi common box | — |
+| Tareekh / samay chunna | To-do, Milan, Kundali me alag-alag | Ek common picker | — |
+| 9 page wala "Seva Mandala" | Calendar ke neeche | **Seva menu** | Calendar se hatega |
+
+## 2. Neeche ki patti (bottom bar)
+
+Panchang · Calendar · **To-do (beech me, ubhra hua button)** · Kundali · Sevaen
+
+Milan Seva menu me rahega, aur Kundali page par bhi uska bada button hoga. 5 se zyada button phone par chhote pad jaate hain, isliye ek ko hatana zaroori hai.
+
+## 3. Kaam, kram se
+
+Effort = is kaam ke liye Opus 5.5 ki setting.
+
+### Hissa A: Neenv
+| # | Kaam | Effort |
+|---|---|---|
+| ✅ | Panchang page final (6 nayi cheezein + naya kram) | — |
+| 1 | Calendar ka purana adhoora kaam (22 files) jaanchna, theek karna, commit; phir Android app me sab bhejna | high |
+| 2 | To-do ko beech me lana; Milan ka button Kundali par | medium |
+| 3 | Compass: poore screen ka, Seva menu me. Degree, 8 dishayein, aaj ki shubh/varjit disha ke rang. Muft, bina ad | medium |
+
+### Hissa B: Roz ke page
+| # | Kaam | Effort |
+|---|---|---|
+| 4 | Calendar naya roop: mahina sabse upar, tareekh dabane par chhota saar, 12 mahine book ki tarah palatna, dohraav hatana | high |
+| 5 | To-do naya roop: "aaj ke kaam" sabse upar, ek line me kaam jodna, baaki sab (timer, analytics) andar | high |
+| 6 | Asli phone alarm: app band ho tab bhi baje (Android ka naya code + anumati). Abhi app band hone par alarm nahi bajta | high |
+| 7 | Ringtone ki ek hi list, healing / Hz ke daave hatana | medium |
+
+### Hissa C: PDF ko kitaab banana
+| # | Kaam | Effort |
+|---|---|---|
+| 8 | Panchang Pustak ka page-palat ek common "Kitaab" bane, jo har PDF use kare | high |
+| 9 | Kundali: naya roop + Kundali ki kitaab | high |
+| 10 | Milan: naya roop + Milan ki kitaab + shaadi card khulne wala | high |
+| 11 | Hast Rekha: naya roop + kitaab + har daave ki sachchai ki jaanch | high |
+
+### Hissa D: Sadhana aur baaki
+| # | Kaam | Effort |
+|---|---|---|
+| 12 | Japa Mala naya roop + certificate | medium |
+| 13 | Dhyan naya roop + certificate, healing / Solfeggio daave hatana | medium |
+| 14 | Cosmos naya roop, halka 3D | medium |
+| 15 | Sab "bhejein" card ek hi Status Studio se | medium |
+| 16 | Settings aur Status Studio naye roop me (number ୧୨୩ / 123 ka chunav) | medium |
+
+### Hissa E: Publish
+| # | Kaam | Effort |
+|---|---|---|
+| 17 | Bekaar files hatana, app halki karna (mukhya file abhi 3.75 MB), kamzor phone par jaanch | medium |
+| 18 | Aakhri gehri jaanch: sab page × 3 bhasha × 6 theme × 4 akshar size, 36 rajya | xhigh |
+| 19 | Mile hue bug theek karna | high |
+| 20 | Play Store: icon, screenshot, vivaran, privacy policy, Data safety, test release | medium |
+
+## 4. Kitaab ka anubhav
+
+| Cheez | Faisla |
+|---|---|
+| Khulna | Pehle cover (naam, tareekh), phir ungli se khulega |
+| Palatna | Ungli kone se kheenchne par page mudta hai; dabane par bhi palatta hai; kaagaz ki halki awaaz (band ho sakti hai) |
+| Dikhna | Phone par 1 page, tablet par 2 page; cream kaagaz |
+| Aasani | Vishay-soochi, neeche page number ki patti, jahan chhoda wahin se dobara |
+| Kamzor phone | Mudne ki jagah seedha sarakna |
+| Padhna aur PDF | Padhna muft. PDF bilkul waisa hi dikhega |
+
+- **Kitaab banegi:** Panchang (ho gayi), Kundali, Milan, Hast Rekha, 12 mahine ka Calendar, Parivar tithi patrika.
+- **Kitaab nahi banegi:** Japa certificate, Dhyan certificate, Muhurat patra, Puja list. Ye ek hi page ke hain, isliye ye frame ya patra ki tarah khulenge.
+
+## 5. Kisko kya suit karega (meri raay, data nahi)
+
+| Log | Unhe kya chahiye | Kahan |
+|---|---|---|
+| Ghar ke bade | Tithi, vrat, bade akshar | Panchang, Calendar |
+| Grihini / parivar | Parv, puja list, shraddh tithi, status | Calendar, Status Studio |
+| Naukri / vyapar | Shubh samay, yaad dilana | To-do |
+| Yuva | Rashifal, status video, 3D | Panchang, Status, Cosmos |
+| Shaadi wale ghar | Milan, muhurat, card | Milan, Calendar |
+| Pandit ji | Kundali kitaab, lagna, hora | Kundali, Panchang |
+| Sadhak | Mala, dhyan | Mala, Dhyan |
+
+## 6. Publish se pehle sirf aap kar sakte hain
+
+1. **App ka package naam.** Abhi code me `in.kaliapanjika.pro` likha hai, jabki app ka naam DivyaJyoti hai. Publish ke baad ye kabhi nahi badalta. Agar is naam se app pehle se Play Store par nahi hai, to naya naam rakhna chahiye.
+2. Asli AdMob ID (abhi Google ki test ID lagi hain, inse kamai nahi hogi).
+3. Play Console me kharidne wali cheezein aur unke daam banana.
+4. App signing key sambhal kar rakhna.
+5. Privacy policy ka web link.
