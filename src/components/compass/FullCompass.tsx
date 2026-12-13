@@ -2,10 +2,10 @@
 //  FULL-SCREEN COMPASS — free, no ad
 //  Degrees, 8 directions, and today's travel colours (Dishashool + Yogini Vasa from
 //  core/panjika/yatraDisha.ts, always for today at the user's place).
-//  The dial turns with the phone; without a sensor it stays north-up and says so.
-//  Android back / Esc closes it.
+//  The dial turns with the phone; without a sensor it stays north-up and says why.
+//  Esc closes it; App.tsx adds the Android back button (useBackToClose).
 // ============================================================================
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Compass, Minus, X } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
@@ -14,7 +14,7 @@ import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import { DIGASHULA_DATA } from '../../core/panjika/odia_calendar_engine';
 import { DISHAS, computeYatraDisha, type DishaVerdict } from '../../core/panjika/yatraDisha';
 import { getActiveLocationInfo } from '../../core/todo/todoPlanner';
-import { useCompass, wholeDegree, type CompassState } from '../../core/ui/compass';
+import { useCompass, wholeDegree, type CompassProblem, type CompassState } from '../../core/ui/compass';
 import { SIDE_LABEL, VERDICT } from '../panjika/YatraDishaCard';
 
 const C = 200;
@@ -31,17 +31,44 @@ const sectorPath = (i: number) => {
   return `M${polar(R_OUT, a)} A${R_OUT} ${R_OUT} 0 0 1 ${polar(R_OUT, b)} L${polar(R_IN, b)} A${R_IN} ${R_IN} 0 0 0 ${polar(R_IN, a)} Z`;
 };
 
+type Tr = { or: string; hi: string; en: string };
+/** "Your phone has no compass" is said only when the phone itself reports it. */
+export const COMPASS_PROBLEM_TEXT: Record<CompassProblem, Tr> = {
+  'no-sensor': {
+    or: 'ଏହି ସୁବିଧା ଆପଣଙ୍କ ଫୋନ୍‌ରେ ଚାଲିବ ନାହିଁ, କାରଣ ଏଥିରେ କମ୍ପାସ୍ ସେନ୍‌ସର୍ ନାହିଁ।',
+    hi: 'यह सुविधा आपके फ़ोन में नहीं चलेगी, क्योंकि इसमें कंपास सेंसर नहीं है।',
+    en: 'This feature cannot work on your phone, because it has no compass sensor.',
+  },
+  insecure: {
+    or: 'ଆପଣଙ୍କ ଫୋନ୍ ଠିକ୍ ଅଛି। ଏହି ଲିଙ୍କ୍ (http) ରେ ବ୍ରାଉଜର୍ କମ୍ପାସ୍ ଚଲାଇବାକୁ ଦିଏ ନାହିଁ; ଆପ୍ ବା https ଲିଙ୍କ୍‌ରୁ ଖୋଲନ୍ତୁ।',
+    hi: 'आपका फ़ोन ठीक है। इस लिंक (http) पर ब्राउज़र कंपास नहीं चलने देता; ऐप या https लिंक से खोलें।',
+    en: 'Your phone is fine. On this link (http) the browser does not allow the compass; open the app or an https link.',
+  },
+  computer: {
+    or: 'କମ୍ପ୍ୟୁଟରରେ କମ୍ପାସ୍ ନଥାଏ। ଏହାକୁ ଫୋନ୍‌ରେ ଖୋଲନ୍ତୁ।',
+    hi: 'कंप्यूटर में कंपास नहीं होता। इसे फ़ोन में खोलें।',
+    en: 'A computer has no compass. Open this on a phone.',
+  },
+  browser: {
+    or: 'କମ୍ପାସ୍‌ରୁ କିଛି ସଙ୍କେତ ମିଳିଲା ନାହିଁ। ଫୋନ୍‌କୁ ଟିକେ ହଲାଇ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ। ଫୋନ୍‌ରେ କମ୍ପାସ୍ ନଥିଲେ ଏହା ଚାଲିବ ନାହିଁ।',
+    hi: 'कंपास से कोई संकेत नहीं मिला। फ़ोन को थोड़ा हिलाकर फिर कोशिश करें। फ़ोन में कंपास न हो तो यह नहीं चलेगा।',
+    en: 'No signal came from the compass. Move the phone a little and try again. It cannot work if the phone has no compass.',
+  },
+};
+
 const VERDICT_ICON = { good: Check, medium: Minus, avoid: X } as const;
 
 interface BodyProps {
   state: CompassState;
   angle: number;
   tilted: boolean;
+  weak?: boolean;
+  problem?: CompassProblem | null;
   onStart: () => void;
   now: Date;
 }
 
-export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, onStart, now }) => {
+export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, weak, problem, onStart, now }) => {
   const { language, formatNumber, formatTime } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const place = useMemo(() => getActiveLocationInfo(language), [language]);
@@ -57,7 +84,6 @@ export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, onStart
   const degree = wholeDegree(angle);
   const shown = live ? Math.round(degree / 45) % 8 : picked ?? 0;
   const shownDir = data.directions[shown];
-  const insecure = typeof window !== 'undefined' && window.isSecureContext === false;
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 md:flex-row md:items-start md:justify-center md:gap-8">
@@ -155,23 +181,27 @@ export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, onStart
           </p>
         )}
 
+        {weak && live && !tilted && (
+          <p data-testid="compass-weak" role="status" className="rounded-2xl bg-dj-accent/15 px-4 py-2.5 font-semibold text-dj-accent">
+            {L('ସଠିକ୍ ଦିଗ ପାଇଁ ଫୋନ୍‌କୁ ହାୱାରେ ୮ ଆକାରରେ ଘୁରାନ୍ତୁ।', 'सही दिशा के लिए फ़ोन को हवा में 8 के आकार में घुमाएँ।', 'For a right reading, move the phone in a figure of 8.')}
+          </p>
+        )}
+
         {!live && (
           <div className="space-y-2">
             {state === 'missing' && (
-              <p data-testid="compass-missing" role="status" className="text-dj-muted">
-                {insecure
-                  ? L(
-                      'ବ୍ରାଉଜରରେ କମ୍ପାସ୍ କେବଳ https ରେ ଚାଲେ। ଚକ୍ରର ଉପର ପାଖ ଉତ୍ତର; ଦିଗ ଉପରେ ଦବାଇ ଦେଖନ୍ତୁ।',
-                      'ब्राउज़र में कंपास सिर्फ़ https पर चलता है। चक्र में ऊपर उत्तर है; दिशा पर दबाकर देखें।',
-                      'In a browser the compass works only over https. The top of the dial is north; tap a direction to see it.'
-                    )
-                  : L(
-                      'ଏହି ଫୋନ୍‌ରୁ କମ୍ପାସ୍ ମିଳିଲା ନାହିଁ। ଚକ୍ରର ଉପର ପାଖ ଉତ୍ତର; ଦିଗ ଉପରେ ଦବାଇ ଦେଖନ୍ତୁ।',
-                      'इस फ़ोन से कंपास नहीं मिला। चक्र में ऊपर उत्तर है; दिशा पर दबाकर देखें।',
-                      'No compass was found on this device. The top of the dial is north; tap a direction to see it.'
-                    )}
+              <p data-testid="compass-missing" data-problem={problem ?? 'browser'} role="status" className="rounded-2xl bg-dj-surface-2 px-4 py-2.5">
+                <span className="font-semibold">{COMPASS_PROBLEM_TEXT[problem ?? 'browser'][language]}</span>
+                <span className="mt-1 block text-dj-muted">
+                  {L(
+                    'ଚକ୍ରର ଉପର ପାଖ ଉତ୍ତର; ଦିଗ ଉପରେ ଦବାଇ ଶୁଭ-ଅଶୁଭ ଦେଖନ୍ତୁ।',
+                    'चक्र में ऊपर उत्तर है; दिशा पर दबाकर शुभ-अशुभ देखें।',
+                    'The top of the dial is north; tap a direction to see if it is good today.'
+                  )}
+                </span>
               </p>
             )}
+            {problem !== 'no-sensor' && problem !== 'insecure' && problem !== 'computer' && (
             <button
               type="button"
               data-testid="compass-start"
@@ -186,6 +216,7 @@ export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, onStart
                   ? L('ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ', 'फिर कोशिश करें', 'Try again')
                   : L('କମ୍ପାସ୍ ଚାଲୁ କରନ୍ତୁ', 'कंपास चालू करें', 'Turn the compass on')}
             </button>
+            )}
           </div>
         )}
 
@@ -241,8 +272,6 @@ export const FullCompass: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const compass = useCompass(true);
   const [now, setNow] = useState(() => new Date());
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 60000);
@@ -255,36 +284,6 @@ export const FullCompass: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     };
   }, []);
 
-  // Android back (and browser back) closes the compass instead of leaving the page.
-  useEffect(() => {
-    const state = history.state as { djCompass?: boolean } | null;
-    if (!state?.djCompass) {
-      try {
-        history.pushState({ ...(state || {}), djCompass: true }, '');
-      } catch {
-        /* history unavailable */
-      }
-    }
-    const onPop = () => onCloseRef.current();
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
-
-  // A double tap on ✕ must step back only once (history.back() is async).
-  const closingRef = useRef(false);
-  const closeTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
-  const requestClose = useCallback(() => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    if ((history.state as { djCompass?: boolean } | null)?.djCompass) {
-      history.back();
-      closeTimer.current = window.setTimeout(() => onCloseRef.current(), 700);
-    } else {
-      onCloseRef.current();
-    }
-  }, []);
-
   return createPortal(
     <div
       ref={dialogRef}
@@ -294,7 +293,7 @@ export const FullCompass: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       tabIndex={-1}
       data-testid="full-compass"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') requestClose();
+        if (e.key === 'Escape') onClose();
       }}
       className="dj-page fixed inset-0 z-[10050] flex flex-col bg-dj-bg text-dj-text outline-none"
     >
@@ -302,7 +301,7 @@ export const FullCompass: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <button
           type="button"
           data-testid="compass-close"
-          onClick={requestClose}
+          onClick={onClose}
           aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
           className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-dj-surface-2 cursor-pointer active:scale-95"
         >
@@ -311,7 +310,7 @@ export const FullCompass: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{L('କମ୍ପାସ୍', 'कंपास', 'Compass')}</h2>
       </div>
       <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <CompassBody state={compass.state} angle={compass.angle} tilted={compass.tilted} onStart={compass.start} now={now} />
+        <CompassBody state={compass.state} angle={compass.angle} tilted={compass.tilted} weak={compass.weak} problem={compass.problem} onStart={compass.start} now={now} />
       </div>
     </div>,
     document.body

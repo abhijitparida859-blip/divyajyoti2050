@@ -43,6 +43,7 @@ Effort = is kaam ke liye Opus 5.5 ki setting.
 | ✅ | Calendar ka purana adhoora kaam jaancha, theek kiya, commit kiya; Android app me sab bheja (13-12-2026) | — |
 | ✅ | To-do (Planner) neeche ki patti ke beech me, ubhra hua gol button; Milan Seva menu me aur Kundali page par bada button (13-12-2026) | — |
 | ✅ | Compass: poore screen ka, Seva menu me. Degree, 8 dishayein, aaj ki shubh/varjit disha ke rang. Muft, bina ad (13-12-2026) | — |
+| ✅ | Panchang page phone par 2 screen ka: upar mandir + tithi + abhi ka samay, swipe par 16 chitra wale button, har cheez alag screen me. Compass Android ke asli sensor se (13-12-2026) | — |
 
 ### Hissa B: Roz ke page
 | # | Kaam | Effort |

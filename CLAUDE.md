@@ -90,6 +90,13 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
   - Order of the Today section: solar sky → Tithi hero → Now → `PanjikaQuickRow` (5 picture shortcuts) → limbs → Sun & Moon → Shubh-Ashubh (finished times folded) → Rashifal → festivals → travel direction → rules → book → 3D temple (phones: `emblemBelow`; tablets keep it in the hero) → Gita → share. Card titles carry a `SevaBadge` colour icon.
   - Tests: `src/tests/panchangSixUpgrades.test.tsx`.
 
+- Panchang page in two screens (13 Dec 2026; phones and tablets `< 1024px`; wide screens keep the stacked page):
+  - First screen (`DivineHeroSection compact`): temple of the state (3D, small) + Tithi, `PanjikaNowCard compact` (other dates: `PanjikaDayTimesCard`), `hero-limbs-compact` (3 limbs, sunrise, sunset, moonrise), `panjika-more-handle`. Second screen `#panjika-more`: `PanjikaMoreGrid` (16 picture tiles), My Rashi, next festival. Keep the first screen short: new features go in as a tile, not as a card.
+  - A tile opens its topic as `components/ui/DetailScreen.tsx` (`detail` state in `PanjikaView`: limbs, sun, gita, temple inside `DivineHeroSection`; shubh, disha, rules in `PanjikaView`) or an existing section. Solar system picture: first in the 3D sky section.
+  - Back button: `core/ui/useBackToClose.ts` (`active`, own key, `onClose`). Use it for every new overlay; just set the state to close, never call `history.back()` yourself. Another section -> back -> Today (to the tiles if opened from a tile).
+  - Compass sensor: in the Android app `AndroidCompassBridge` (Java lives in `setup_android.cjs`, which writes `MainActivity.java`) -> `window.__djOnCompass(azimuth, pitch, roll, accuracy)`; "your phone has no compass" only when the bridge says so (`compassProblem`). Phone testing: `npm run dev:https` (port 5443, self-signed certificate from `scripts/make-dev-cert.ps1` in the ignored `.certs/`), because browsers give compass and GPS only on https.
+  - Tests: `src/tests/panchangTwoScreens.test.tsx`.
+
 - Calendar audit (13 Dec 2026; the full phone redesign of `#calendar` is still to come):
   - Kshaya tithi rule (`odia_calendar_engine.ts`): `isTithiObservanceToday(n)` = the day the tithi is at sunrise (two sunrises -> the second day), or, when it is at no sunrise at all, the day it begins (`isKshayaTithiToday`; Pratipada 1/16 have their own rules). `isEkadashi` / `isPurnima` / `isAmavasya` of a day mark the **observance**; for the sunrise tithi's name use `tithiNumber`. Exactly one Ekadashi per paksha.
   - Bada Osha / Vaikuntha Chaturdashi = midnight (Nishitha) Chaturdashi; Nuakhai = first of two Madhyahna Panchami days.

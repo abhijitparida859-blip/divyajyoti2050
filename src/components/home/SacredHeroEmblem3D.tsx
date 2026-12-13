@@ -16,6 +16,10 @@ interface SacredHeroEmblem3DProps {
   stateEn?: string;
   selectedDate?: string;
   sunriseMinutes?: number;
+  /** Small size for the first screen of the phone; the name is shown by the caller. */
+  compact?: boolean;
+  /** Own screen of the temple: as large as the phone allows. */
+  large?: boolean;
 }
 
 const NAVAGRAHA_META = [
@@ -63,6 +67,8 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
   stateEn,
   selectedDate,
   sunriseMinutes = 360,
+  compact = false,
+  large = false,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const medallionRef = useRef<HTMLDivElement | null>(null);
@@ -437,7 +443,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     >
       {/* Interactive 3D Sanctuary Stage */}
       <div
-        className="relative w-[220px] h-[220px] sm:w-[292px] sm:h-[292px] flex items-center justify-center cursor-grab active:cursor-grabbing"
+        className={`relative ${compact ? 'w-[160px] h-[160px] md:w-[220px] md:h-[220px]' : large ? 'w-[min(300px,82vw)] h-[min(300px,82vw)] md:w-[420px] md:h-[420px]' : 'w-[220px] h-[220px] sm:w-[292px] sm:h-[292px]'} flex items-center justify-center cursor-grab active:cursor-grabbing`}
         style={{
           perspective: '1000px',
         }}
@@ -524,7 +530,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
           ref={medallionRef}
           data-testid="state-shrine-medallion"
           data-state-slug={shrineMeta.slug}
-          className="relative w-[180px] h-[180px] sm:w-[238px] sm:h-[238px] rounded-full overflow-hidden border border-amber-300/35 shadow-[0_0_48px_rgba(245,158,11,0.22),inset_0_0_26px_rgba(4,9,25,0.92)]"
+          className={`relative ${compact ? 'w-[132px] h-[132px] md:w-[180px] md:h-[180px]' : large ? 'w-[82%] h-[82%]' : 'w-[180px] h-[180px] sm:w-[238px] sm:h-[238px]'} rounded-full overflow-hidden border border-amber-300/35 shadow-[0_0_48px_rgba(245,158,11,0.22),inset_0_0_26px_rgba(4,9,25,0.92)]`}
           style={{
             backgroundColor: '#050A1B',
             transform: 'rotateX(0deg) rotateY(0deg)',
@@ -561,11 +567,12 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
         <div
           ref={mountRef}
           data-testid="srimandir-3d-orrery"
-          className="pointer-events-none absolute inset-0 w-full h-full z-20"
+          className="pointer-events-none absolute inset-0 w-full h-full z-20 [&>canvas]:!w-full [&>canvas]:!h-full"
         />
       </div>
 
       {/* Serene Minimal Kalachakra + Regional Sacred Shrine Pill */}
+      {!compact && (
       <div className="mt-2 flex flex-col items-center gap-1 max-w-[290px] text-center">
         <div className="inline-flex items-center gap-1.5 rounded-full border border-dj-line bg-dj-surface-2 px-3 py-1 text-[0.6875rem] font-bold tracking-wide text-dj-text">
           <span
@@ -583,6 +590,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
           {shrineMeta.shrineName[language]}
         </div>
       </div>
+      )}
     </div>
   );
 });

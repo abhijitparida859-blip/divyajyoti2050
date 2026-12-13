@@ -10,6 +10,10 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -127,6 +131,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidPrintBridge(), "AndroidPrintBridge");
         webView.addJavascriptInterface(new AndroidShareBridge(), "AndroidShareBridge");
         webView.addJavascriptInterface(new AndroidSecurityBridge(), "AndroidSecurityBridge");
+        webView.addJavascriptInterface(new AndroidCompassBridge(), "AndroidCompassBridge");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -758,6 +763,91 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                     + safeId + "," + success + "," + safeErr + "); }";
             webView.evaluateJavascript(fullScript, null);
         });
+    }
+
+    // ── Compass: azimuth / pitch / roll of the phone for the full-screen compass ──
+    private boolean compassWanted = false;
+    private boolean compassRunning = false;
+    private int compassAccuracy = SensorManager.SENSOR_STATUS_ACCURACY_HIGH;
+
+    private final SensorEventListener compassListener = new SensorEventListener() {
+        private final float[] rotation = new float[9];
+        private final float[] angles = new float[3];
+
+        @Override
+        public void onSensorChanged(SensorEvent event) {
+            if (webView == null || !compassRunning) return;
+            SensorManager.getRotationMatrixFromVector(rotation, event.values);
+            SensorManager.getOrientation(rotation, angles);
+            int azimuth10 = (int) Math.round(Math.toDegrees(angles[0]) * 10);
+            int pitch = (int) Math.round(Math.toDegrees(angles[1]));
+            int roll = (int) Math.round(Math.toDegrees(angles[2]));
+            webView.evaluateJavascript("if (window.__djOnCompass) { window.__djOnCompass("
+                    + azimuth10 + " / 10," + pitch + "," + roll + "," + compassAccuracy + "); }", null);
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {
+            compassAccuracy = accuracy;
+        }
+    };
+
+    /** null when the phone has no magnetometer (it then has no real compass). */
+    private Sensor findCompassSensor() {
+        SensorManager manager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        if (manager == null || manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) == null) return null;
+        Sensor sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        return sensor != null ? sensor : manager.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
+    }
+
+    private void updateCompass(boolean resumed) {
+        SensorManager manager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        if (manager == null) return;
+        boolean run = compassWanted && resumed;
+        if (run == compassRunning) return;
+        if (run) {
+            Sensor sensor = findCompassSensor();
+            compassRunning = sensor != null
+                    && manager.registerListener(compassListener, sensor, SensorManager.SENSOR_DELAY_UI);
+        } else {
+            manager.unregisterListener(compassListener);
+            compassRunning = false;
+        }
+    }
+
+    public class AndroidCompassBridge {
+        @JavascriptInterface
+        public boolean hasCompass() {
+            return findCompassSensor() != null;
+        }
+
+        @JavascriptInterface
+        public void start() {
+            runOnUiThread(() -> {
+                compassWanted = true;
+                updateCompass(true);
+            });
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            runOnUiThread(() -> {
+                compassWanted = false;
+                updateCompass(true);
+            });
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        updateCompass(false);
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateCompass(true);
     }
 
     public class AndroidAdBridge {

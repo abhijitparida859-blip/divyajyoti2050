@@ -163,6 +163,42 @@ const ICONS = {
       <circle cx="9" cy="11" r="3" fill={O} />
     </>
   ),
+  sun: (
+    <>
+      <circle cx="18" cy="20" r="9" fill={O} />
+      <path d="M18 5v4M5 20h3M8 10l3 3M28 10l-3 3M8 30l3-3" stroke={Y} strokeWidth="3" strokeLinecap="round" />
+      <path d="M41 33a12 12 0 1 1-12-13 9.500 9.500 0 0 0 12 13z" fill={B} />
+    </>
+  ),
+  gita: (
+    <>
+      <path d="M24 13C19 9 11 8 5 10v25c6-2 14-1 19 3 5-4 13-5 19-3V10c-6-2-14-1-19 3z" fill={O} />
+      <path d="M24 16c-4-3-10-4-15-3v18c5-1 11 0 15 3 4-3 10-4 15-3V13c-5-1-11 0-15 3z" fill={C} />
+      <path d="M24 16v18" stroke={M} strokeWidth="2" />
+      <path d="M13 19h7M13 24h7M28 19h7M28 24h7" stroke={M} strokeWidth="2" strokeLinecap="round" />
+      <path d="M30 4l4 4-4 4-4-4z" fill={Y} />
+    </>
+  ),
+  rules: (
+    <>
+      <path d="M8 27h32c0 9-7 15-16 15S8 36 8 27z" fill={G} />
+      <path d="M6 24h36v5H6z" fill={Y} />
+      <path d="M15 24c0-6 4-9 9-9s9 3 9 9z" fill={C} />
+      <path d="M24 15c0-5 3-8 8-9 0 5-3 8-8 9z" fill={G} />
+      <circle cx="20" cy="20.500" r="1.800" fill={O} />
+      <circle cx="27" cy="20" r="1.800" fill={M} />
+    </>
+  ),
+  temple: (
+    <>
+      <path d="M24 3v5" stroke={M} strokeWidth="2" />
+      <path d="M24 3l8 2.500-8 2.500z" fill={M} />
+      <path d="M17 38c0-14 2-24 7-30 5 6 7 16 7 30z" fill={O} />
+      <path d="M8 40c0-8 2-13 5-16 3 3 4 8 4 16zM31 40c0-8 1-13 4-16 3 3 5 8 5 16z" fill={Y} />
+      <path d="M21 40v-7a3 3 0 0 1 6 0v7z" fill={M} />
+      <path d="M5 39h38v5H5z" fill={M} />
+    </>
+  ),
   status: (
     <>
       <rect x="11" y="4" width="26" height="40" rx="5" fill={M} />

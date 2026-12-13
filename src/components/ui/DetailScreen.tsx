@@ -1,0 +1,66 @@
+import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft } from 'lucide-react';
+import type { Language } from '../../localization/i18n';
+
+interface Props {
+  language: Language;
+  title: string;
+  /** Second line in the bar, e.g. the date whose Panchang is shown. */
+  subtitle?: string;
+  onClose: () => void;
+  testId: string;
+  children: React.ReactNode;
+}
+
+/**
+ * One topic on its own full screen, opened from a picture tile. The page below keeps its
+ * place. The owner of the open/closed state adds useBackToClose() for the Android back button.
+ */
+export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClose, testId, children }) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    ref.current?.focus();
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
+
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div
+      ref={ref}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      tabIndex={-1}
+      data-testid={testId}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
+      className="dj-page fixed inset-0 z-[10030] flex flex-col bg-dj-bg text-dj-text outline-none print:hidden"
+    >
+      <div className="flex items-center gap-1 border-b border-dj-line bg-dj-surface px-2 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))]">
+        <button
+          type="button"
+          data-testid={`${testId}-back`}
+          onClick={onClose}
+          aria-label={language === 'or' ? 'ପଛକୁ ଯାଆନ୍ତୁ' : language === 'hi' ? 'वापस जाएँ' : 'Go back'}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-dj-surface-2 cursor-pointer active:scale-95"
+        >
+          <ArrowLeft className="h-6 w-6" aria-hidden="true" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-lg font-semibold leading-tight">{title}</h2>
+          {subtitle && <div className="truncate text-xs text-dj-muted">{subtitle}</div>}
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto w-full max-w-2xl space-y-3">{children}</div>
+      </div>
+    </div>,
+    document.body
+  );
+};

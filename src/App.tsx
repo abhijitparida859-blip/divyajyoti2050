@@ -25,6 +25,7 @@ import {
   shouldFireTodayNotification,
 } from './core/jataka/daily_horoscope_service';
 import { OPEN_COMPASS_EVENT } from './core/ui/compass';
+import { useBackToClose } from './core/ui/useBackToClose';
 import { useVisibilitySafeInterval } from './core/perf/useFrameThrottle';
 import { getSavedUserLocation, LOCATION_CHANGED_EVENT } from './core/geo/mobileLocationService';
 import { inferStateFromLocation, ODISHA_CITIES } from './core/panjika/odia_calendar_engine';
@@ -339,6 +340,7 @@ const MainAppContent: React.FC = () => {
 
   // Full-screen compass: opened from any page with openCompass()
   const [compassOpen, setCompassOpen] = useState(false);
+  useBackToClose(compassOpen, 'djCompass', () => setCompassOpen(false));
   useEffect(() => {
     const open = () => setCompassOpen(true);
     window.addEventListener(OPEN_COMPASS_EVENT, open);

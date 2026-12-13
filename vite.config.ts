@@ -1,4 +1,5 @@
-﻿import os from 'node:os';
+import os from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -547,10 +548,15 @@ function lanUrlDiscoveryPlugin(): Plugin {
 }
 
 // https://vitejs.dev/config/
+// `npm run dev:https` — browsers give the compass and GPS only to https pages. The certificate is
+// made on this computer by scripts/make-dev-cert.ps1, so a phone shows a warning once.
+const httpsDev = process.env.DJ_HTTPS === '1' && existsSync('.certs/dev.pfx');
+
 export default defineConfig({
   plugins: [react(), lanUrlDiscoveryPlugin()],
   server: {
-    port: 5173,
+    port: httpsDev ? 5443 : 5173,
     host: true,
+    https: httpsDev ? { pfx: readFileSync('.certs/dev.pfx'), passphrase: 'dev' } : undefined,
   },
 });

@@ -1,6 +1,9 @@
 // ============================================================================
 //  PHONE COMPASS — sensor reading for the full-screen compass
 //  The sensor gives magnetic north. Any page opens the compass with openCompass().
+//  In the Android app the phone's own sensor is read through AndroidCompassBridge
+//  (MainActivity.java), which also says for certain whether the phone has a compass.
+//  Elsewhere the browser's orientation events are used; browsers give them only on https.
 // ============================================================================
 import { useEffect, useState } from 'react';
 
@@ -14,6 +17,29 @@ export function openCompass(): void {
 }
 
 export type CompassState = 'off' | 'waiting' | 'on' | 'missing';
+/** Why there is no reading. Only 'no-sensor' is certain that the phone has no compass. */
+export type CompassProblem = 'no-sensor' | 'insecure' | 'computer' | 'browser';
+
+interface NativeCompass {
+  hasCompass: () => boolean;
+  start: () => void;
+  stop: () => void;
+}
+type CompassWindow = Window & {
+  AndroidCompassBridge?: NativeCompass;
+  /** azimuth, pitch, roll in degrees; accuracy 0 (unreliable) … 3 (high), as Android reports it */
+  __djOnCompass?: (azimuth: number, pitch: number, roll: number, accuracy: number) => void;
+};
+const nativeCompass = (): NativeCompass | undefined =>
+  typeof window === 'undefined' ? undefined : (window as CompassWindow).AndroidCompassBridge;
+
+export function compassProblem(env: { native?: { hasCompass: () => boolean }; secure: boolean; touch: boolean }): CompassProblem {
+  if (env.native && !env.native.hasCompass()) return 'no-sensor';
+  if (env.native) return 'browser';
+  if (!env.touch) return 'computer';
+  return env.secure ? 'browser' : 'insecure';
+}
+
 type OrientationEvent = DeviceOrientationEvent & { webkitCompassHeading?: number };
 
 /** Phone compass heading in degrees (0 = north), or null when the event carries none. */
@@ -44,6 +70,9 @@ export interface CompassReading {
   angle: number;
   /** The phone is held upright; the reading is only right when it lies flat. */
   tilted: boolean;
+  /** Android reports a weak reading: the figure-of-8 movement helps. */
+  weak: boolean;
+  problem: CompassProblem | null;
   start: () => void;
 }
 
@@ -51,16 +80,14 @@ export function useCompass(autoStart: boolean): CompassReading {
   const [state, setState] = useState<CompassState>('off');
   const [angle, setAngle] = useState(0);
   const [tilted, setTilted] = useState(false);
+  const [weak, setWeak] = useState(false);
   const listening = state === 'waiting' || state === 'on';
 
   useEffect(() => {
     if (!listening || typeof window === 'undefined') return;
     let smooth: number | null = null;
     let shown = NaN;
-    const onEvent = (ev: Event) => {
-      const e = ev as OrientationEvent;
-      const h = headingFromEvent(e, window.screen?.orientation?.angle ?? 0);
-      if (h === null) return;
+    const onReading = (h: number, pitch: number, roll: number) => {
       window.clearTimeout(timer);
       setState('on');
       smooth = smooth === null ? h : smooth + angleStep(smooth, h) * SMOOTHING;
@@ -68,9 +95,31 @@ export function useCompass(autoStart: boolean): CompassReading {
         shown = smooth;
         setAngle(smooth);
       }
-      setTilted(Math.abs(e.beta ?? 0) > TILT_LIMIT || Math.abs(e.gamma ?? 0) > TILT_LIMIT);
+      setTilted(Math.abs(pitch) > TILT_LIMIT || Math.abs(roll) > TILT_LIMIT);
     };
+    const screenAngle = () => window.screen?.orientation?.angle ?? 0;
     const timer = window.setTimeout(() => setState('missing'), 2500);
+
+    const native = nativeCompass();
+    if (native) {
+      const w = window as CompassWindow;
+      w.__djOnCompass = (azimuth, pitch, roll, accuracy) => {
+        onReading((azimuth + screenAngle() + 720) % 360, pitch, roll);
+        setWeak(accuracy <= 1);
+      };
+      native.start();
+      return () => {
+        window.clearTimeout(timer);
+        native.stop();
+        delete w.__djOnCompass;
+      };
+    }
+
+    const onEvent = (ev: Event) => {
+      const e = ev as OrientationEvent;
+      const h = headingFromEvent(e, screenAngle());
+      if (h !== null) onReading(h, e.beta ?? 0, e.gamma ?? 0);
+    };
     window.addEventListener('deviceorientationabsolute', onEvent);
     window.addEventListener('deviceorientation', onEvent);
     return () => {
@@ -81,6 +130,11 @@ export function useCompass(autoStart: boolean): CompassReading {
   }, [listening]);
 
   const start = () => {
+    const native = nativeCompass();
+    if (native) {
+      setState(native.hasCompass() ? 'waiting' : 'missing');
+      return;
+    }
     if (typeof window === 'undefined' || typeof window.DeviceOrientationEvent === 'undefined') {
       setState('missing');
       return;
@@ -101,5 +155,13 @@ export function useCompass(autoStart: boolean): CompassReading {
     // Only once, when the compass opens
   }, []);
 
-  return { state, angle, tilted, start };
+  const problem =
+    state === 'missing' && typeof window !== 'undefined'
+      ? compassProblem({
+          native: nativeCompass(),
+          secure: window.isSecureContext !== false,
+          touch: typeof navigator === 'undefined' || navigator.maxTouchPoints > 0,
+        })
+      : null;
+  return { state, angle, tilted, weak, problem, start };
 }

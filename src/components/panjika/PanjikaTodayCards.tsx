@@ -152,6 +152,8 @@ interface NowCardProps {
   /** Next Amrit / Shubh / Labh Choghadiya after the running one. */
   nextShubh?: { name: string; start: Date; end: Date } | null;
   onOpenTimings: () => void;
+  /** First screen of the phone: the whole card is one short button. */
+  compact?: boolean;
 }
 
 export const PanjikaNowCard: React.FC<NowCardProps> = ({
@@ -164,10 +166,56 @@ export const PanjikaNowCard: React.FC<NowCardProps> = ({
   rahu,
   nextShubh,
   onOpenTimings,
+  compact = false,
 }) => {
   const q: ChoghadiyaQuality = CHOGHADIYA_QUALITY[slot.name] || 'travel';
   const st = QUALITY_STYLE[q];
   const rahuStatus = rahu ? getWindowStatus(rahu.startMin, rahu.endMin, nowIstMinutes) : null;
+
+  if (compact) {
+    const slotName = pick(language, CHOGHADIYA_NAME_TR[slot.name] || { or: slot.name, hi: slot.name, en: slot.name });
+    return (
+      <button
+        type="button"
+        data-testid="panjika-now-card"
+        data-quality={q}
+        onClick={onOpenTimings}
+        className="dj-gloss w-full text-left rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-3 cursor-pointer active:scale-[0.99]"
+      >
+        <span className="flex items-center gap-3">
+          <span className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center ${st.ring}`}>{st.icon}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold leading-snug">
+              {pick(language, { or: 'ବର୍ତ୍ତମାନ', hi: 'अभी', en: 'Now' })}: {pick(language, QUALITY_TEXT[q]).split(' — ')[0]}
+            </span>
+            <span className="block text-sm text-dj-muted leading-snug tabular-nums">
+              {slotName} · {formatRemaining(language, formatNumber, slot.remainingSec)}
+            </span>
+          </span>
+          <ChevronRight className="w-5 h-5 shrink-0 text-dj-muted" aria-hidden="true" />
+        </span>
+        {nextShubh && (
+          <span data-testid="panjika-now-next-shubh" className="mt-2 block text-sm leading-snug">
+            <span className="font-semibold text-dj-good">{pick(language, { or: 'ପରବର୍ତ୍ତୀ ଶୁଭ', hi: 'अगला शुभ', en: 'Next good' })}:</span>{' '}
+            <span className="tabular-nums">
+              {formatTime(toClockLabel(nextShubh.start))} – {formatTime(toClockLabel(nextShubh.end))}
+            </span>
+          </span>
+        )}
+        {rahu && rahuStatus && rahuStatus !== 'done' && (
+          <span data-testid="panjika-now-rahu" className={`mt-0.5 block text-sm leading-snug ${rahuStatus === 'live' ? 'font-semibold text-dj-bad' : ''}`}>
+            <span className="font-semibold text-dj-bad">
+              {rahuStatus === 'live'
+                ? pick(language, { or: 'ରାହୁ କାଳ ଚାଲିଛି', hi: 'राहु काल चल रहा है', en: 'Rahu Kaal is on' })
+                : pick(language, { or: 'ରାହୁ କାଳ', hi: 'राहु काल', en: 'Rahu Kaal' })}
+              :
+            </span>{' '}
+            <span className="tabular-nums">{rahu.window}</span>
+          </span>
+        )}
+      </button>
+    );
+  }
 
   return (
     <section data-testid="panjika-now-card" className={cardCls} aria-live="polite">
@@ -339,6 +387,35 @@ export function buildShubhAshubhItems(args: {
   if (gulika) items.push({ key: 'gulika', label: pick(language, { or: 'ଗୁଳିକ କାଳ', hi: 'गुलिक काल', en: 'Gulika Kaal' }), tone: 'bad', ...gulika });
   return items;
 }
+
+/** First screen of the phone on any other date (there is no "now"): one good window and Rahu Kaal. */
+export const PanjikaDayTimesCard: React.FC<{ language: Language; items: TimingItem[]; onOpen: () => void }> = ({ language, items, onOpen }) => {
+  const good = items.find((i) => i.tone === 'good');
+  const rahu = items.find((i) => i.key === 'rahu');
+  if (!good && !rahu) return null;
+  return (
+    <button
+      type="button"
+      data-testid="panjika-day-times"
+      onClick={onOpen}
+      className="dj-gloss w-full flex items-center gap-3 text-left rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-3 min-h-[3.5rem] cursor-pointer active:scale-[0.99]"
+    >
+      <span className="min-w-0 flex-1 space-y-0.5 text-sm leading-snug tabular-nums">
+        {good && (
+          <span className="block">
+            <span className="font-semibold text-dj-good">{good.label}:</span> {good.window}
+          </span>
+        )}
+        {rahu && (
+          <span className="block">
+            <span className="font-semibold text-dj-bad">{rahu.label}:</span> {rahu.window}
+          </span>
+        )}
+      </span>
+      <ChevronRight className="w-5 h-5 shrink-0 text-dj-muted" aria-hidden="true" />
+    </button>
+  );
+};
 
 interface ShubhAshubhProps {
   language: Language;

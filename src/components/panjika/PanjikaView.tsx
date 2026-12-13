@@ -44,6 +44,7 @@ import { PanjikaMobileSectionId, PanjikaMobileTabStrip } from './PanjikaMobileHu
 import { PanjikaDateBar, PanjikaPaddhatiChip, PanjikaPaddhatiSheet, type PaddhatiOption } from './PanjikaDateBar';
 import {
   PanjikaBookCard,
+  PanjikaDayTimesCard,
   PanjikaMyRashiCard,
   PanjikaNextFestivalsCard,
   PanjikaNowCard,
@@ -55,6 +56,10 @@ import {
 } from './PanjikaTodayCards';
 import { ViralPanchangCardModal } from './ViralPanchangCardModal';
 import { YatraDishaCard } from './YatraDishaCard';
+import { PanjikaMoreGrid, PanjikaMoreHandle, type PanjikaDetailId, type PanjikaMoreId } from './PanjikaMoreGrid';
+import { DetailScreen } from '../ui/DetailScreen';
+import { openCompass } from '../../core/ui/compass';
+import { useBackToClose } from '../../core/ui/useBackToClose';
 import { PanjikaQuickRow } from './PanjikaQuickRow';
 import { SolarSystemSky } from '../home/SolarSystemSky';
 import { PANJIKA_TARGET_EVENT, takePanjikaTarget } from '../../core/ui/panjikaTarget';
@@ -223,10 +228,10 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
     return window.matchMedia('(max-width: 1023px)').matches;
   });
-  // Phones only (< 768px): the 3D temple moves below; tablets have room for it beside the Tithi.
-  const [isPhone, setIsPhone] = useState<boolean>(
-    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches
-  );
+  // Phones & tablets: the topic open on its own screen over the first page (PanjikaMoreGrid tiles)
+  const [detail, setDetail] = useState<PanjikaDetailId | null>(null);
+  // A section opened from a tile: back returns to the tiles, not to the top
+  const backToTilesRef = useRef(false);
   const [mobileSection, setMobileSection] = useState<PanjikaMobileSectionId>('today');
   const [muhuratTab, setMuhuratTab] = useState<MuhuratSubTab>('muhurat');
   const [disclaimerOpenMobile, setDisclaimerOpenMobile] = useState(false);
@@ -260,31 +265,20 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(max-width: 1023px)');
-    const phoneMq = window.matchMedia('(max-width: 767px)');
-    const syncViewport = () => {
-      setIsMobileViewport(mq.matches);
-      setIsPhone(phoneMq.matches);
-    };
+    const syncViewport = () => setIsMobileViewport(mq.matches);
     syncViewport();
     if (typeof mq.addEventListener === 'function') {
       mq.addEventListener('change', syncViewport);
-      phoneMq.addEventListener('change', syncViewport);
-      return () => {
-        mq.removeEventListener('change', syncViewport);
-        phoneMq.removeEventListener('change', syncViewport);
-      };
+      return () => mq.removeEventListener('change', syncViewport);
     }
     mq.addListener?.(syncViewport);
-    phoneMq.addListener?.(syncViewport);
-    return () => {
-      mq.removeListener?.(syncViewport);
-      phoneMq.removeListener?.(syncViewport);
-    };
+    return () => mq.removeListener?.(syncViewport);
   }, []);
 
   const isSectionVisible = (id: PanjikaMobileSectionId) => !isMobileViewport || mobileSection === id;
 
   const handleSelectMobileSection = (id: PanjikaMobileSectionId) => {
+    setDetail(null);
     setMobileSection(id);
     if (typeof document === 'undefined') return;
     // Phones: if the user has scrolled past the chips, bring the new section's top into view.
@@ -294,6 +288,15 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     if (isMobileViewport && target.getBoundingClientRect().top >= stickyHeaderHeight) return;
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  const scrollToTiles = () => document.getElementById('panjika-more')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Android back: first closes the open topic, then returns from another section to Today
+  useBackToClose(isMobileViewport && mobileSection !== 'today', 'djPanjikaSection', () => {
+    setMobileSection('today');
+    if (backToTilesRef.current) window.setTimeout(scrollToTiles, 60);
+    backToTilesRef.current = false;
+  });
+  useBackToClose(detail !== null, 'djPanjikaDetail', () => setDetail(null));
 
   const activeStateEn = useMemo(() => {
     const raw = currentLocation.state?.en;
@@ -793,11 +796,15 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     const open = () => {
       const target = takePanjikaTarget();
       if (!target) return;
+      setDetail(null);
       if (target === 'book') {
         setBook({ open: true, autoPdf: false });
       } else if (target === 'status') {
         setPosterShlokaMode('primary');
         setPosterOpen(true);
+      } else if (target === 'disha' && window.matchMedia('(max-width: 1023px)').matches) {
+        setMobileSection('today');
+        setDetail('disha');
       } else if (target === 'disha') {
         setMobileSection('today');
         scrollToId('panjika-yatra-disha');
@@ -1230,7 +1237,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     </div>
   );
 
-  const sectionScrollMargin = { scrollMarginTop: `${stickyHeaderHeight + 64}px` };
+  const sectionScrollMargin = { scrollMarginTop: `calc(${stickyHeaderHeight}px + 4.25rem)` };
   const sectionTitleCls = 'text-lg font-semibold text-dj-text px-1';
 
   // Muhurat tab: phones show one sub-section at a time; wider screens stack all of them.
@@ -1268,11 +1275,128 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     );
   };
 
+  const shubhCard = (
+    <PanjikaShubhAshubhCard
+      language={language}
+      formatNumber={formatNumber}
+      items={todayTimingItems}
+      isViewingToday={isViewingToday}
+      nowIstMinutes={nowIstMinutes}
+      onSeeAll={() => handleSelectMobileSection('timings')}
+    />
+  );
+  const myRashiCard = (
+    <PanjikaMyRashiCard
+      language={language}
+      formatNumber={formatNumber}
+      chandraRashiIndex={chandraRashiIndex}
+      tithiNumber={activePanjika.tithi.number}
+      astroContext={{
+        weekdayIdx: odiaDayInfo.weekdayIdx,
+        nakshatraNumber: activePanjika.nakshatra.number,
+        yogaNumber: activePanjika.yoga.number,
+        karanaNameKey: activePanjika.karana.nameKey,
+        isViewingToday,
+        isAbhijitAuspicious,
+      }}
+      onOpen={() => handleSelectMobileSection('rashi')}
+    />
+  );
+  const nextFestivalsCard = (
+    <PanjikaNextFestivalsCard
+      language={language}
+      formatNumber={formatNumber}
+      items={isMobileViewport && festivalPreview ? festivalPreview.slice(0, 1) : festivalPreview}
+      fromToday={isViewingToday}
+      onSeeAll={() => handleSelectMobileSection('festivals')}
+      onSelectDate={(iso) => {
+        setSelectedDate(iso);
+        topControlRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }}
+    />
+  );
+  const yatraCard = (
+    <YatraDishaCard
+      language={language}
+      weekday={odiaDayInfo.weekdayIdx}
+      tithiNumber={activePanjika.tithi.number}
+      tithiEndLabel={`${formatTime(activePanjika.tithi.endTime)}${
+        activePanjika.tithi.endTimeNextDay ? L(' (ପରଦିନ)', ' (अगले दिन)', ' (+1d)') : ''
+      }`}
+      remedy={
+        language === 'or'
+          ? odiaDayInfo.digashula?.remedyOr
+          : language === 'hi'
+            ? odiaDayInfo.digashula?.remedyHi
+            : odiaDayInfo.digashula?.remedyEn
+      }
+    />
+  );
+  const rulesCard = (
+    <PanjikaRulesCard
+      language={language}
+      aharaRule={foodRestrictionLocalized || undefined}
+      ritu={odiaDayInfo.rituInfo?.[language]}
+      ratrimana={
+        odiaDayInfo.ratrimana
+          ? language === 'or'
+            ? odiaDayInfo.ratrimana.strOr
+            : language === 'hi'
+              ? odiaDayInfo.ratrimana.strHi
+              : odiaDayInfo.ratrimana.strEn
+          : undefined
+      }
+    />
+  );
+  const bookCard = (
+    <PanjikaBookCard
+      language={language}
+      formatNumber={formatNumber}
+      pageCount={PANCHANG_BOOK_PAGE_COUNT}
+      isViewingToday={isViewingToday}
+      dateLabel={formattedSelectedDateLabel}
+      onOpen={() => setBook({ open: true, autoPdf: false })}
+      onOpenPdf={() => setBook({ open: true, autoPdf: true })}
+    />
+  );
+
+  const solarSky = (
+    <SolarSystemSky
+      language={language}
+      date={skyDate}
+      isToday={isViewingToday}
+      onOpen3D={() =>
+        isMobileViewport
+          ? document.getElementById('panjika-graha-3d')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          : handleSelectMobileSection('observatory')
+      }
+    />
+  );
+
+  const openMore = (id: PanjikaMoreId) => {
+    if (id === 'compass') openCompass();
+    else if (id === 'book') setBook({ open: true, autoPdf: false });
+    else if (id === 'status') openSharePoster();
+    else if (id === 'choghadiya' || id === 'hora' || id === 'lagna' || id === 'rashi' || id === 'festivals' || id === 'sky') {
+      backToTilesRef.current = true;
+      if (id === 'choghadiya' || id === 'hora' || id === 'lagna') {
+        setMuhuratTab(id);
+        handleSelectMobileSection('timings');
+      } else handleSelectMobileSection(id === 'sky' ? 'observatory' : id);
+    } else setDetail(id);
+  };
+  const ownScreens: Partial<Record<PanjikaDetailId, { title: string; body: React.ReactNode }>> = {
+    shubh: { title: L('ଶୁଭ-ଅଶୁଭ ସମୟ', 'शुभ-अशुभ समय', 'Good & bad times'), body: shubhCard },
+    disha: { title: L('ଯାତ୍ରା ଦିଗ', 'यात्रा की दिशा', 'Travel direction'), body: yatraCard },
+    rules: { title: L('ଆଜିର ନିୟମ', 'आज के नियम', 'Rules of the day'), body: rulesCard },
+  };
+  const ownScreen = isMobileViewport && detail ? ownScreens[detail] : undefined;
+
   return (
     <div className="relative">
       {/* Immersive cosmic sky only behind the default "Divya Raat" theme — other themes show their own colours */}
       {appearance.theme === 'divya-raat' && <CosmicBackground3D />}
-      <div className="space-y-4 max-w-5xl mx-auto pb-1 relative z-10">
+      <div className={`${isMobileViewport ? 'space-y-2' : 'space-y-4'} max-w-5xl mx-auto pb-1 relative z-10`}>
         {/* Date bar: ‹ previous day · date (tap = calendar, 1900–2150) · next day › + Panchang tradition */}
         <PanjikaDateBar
           ref={topControlRef}
@@ -1296,13 +1420,17 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
 
         {/* ═══ 1. AAJ — 3D Kalachakra hero, Now, 4 limbs, Sun/Moon, Shubh-Ashubh, Rashifal, Festivals, Gita ═══ */}
         {isSectionVisible('today') && (
-          <div id="panjika-section-today" style={sectionScrollMargin} className="space-y-3 animate-cosmic-rise">
-            <SolarSystemSky
-              language={language}
-              date={skyDate}
-              isToday={isViewingToday}
-              onOpen3D={() => handleSelectMobileSection('observatory')}
-            />
+          <div
+            id="panjika-section-today"
+            // Phones: at least one full screen, so the rest always starts with a swipe up
+            style={
+              isMobileViewport
+                ? ({ ...sectionScrollMargin, '--dj-first-screen': `calc(100svh - ${stickyHeaderHeight}px - var(--dj-bottom-nav-h, 4.5rem) - 9rem)` } as React.CSSProperties)
+                : sectionScrollMargin
+            }
+            className={`animate-cosmic-rise ${isMobileViewport ? 'flex flex-col gap-2 max-md:min-h-[var(--dj-first-screen)]' : 'space-y-3'}`}
+          >
+            {!isMobileViewport && solarSky}
             <DivineHeroSection
               day={heroDay}
               language={language}
@@ -1327,7 +1455,10 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                 />
               }
               limbsDetailSlot={limbsDetailTiles}
-              emblemBelow={isPhone}
+              compact={isMobileViewport}
+              detail={detail}
+              onOpenDetail={setDetail}
+              onCloseDetail={() => setDetail(null)}
               onOpenMoon3D={() => handleSelectMobileSection('observatory')}
               festivals={festNames}
               tithiDurationStr={
@@ -1384,86 +1515,48 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                     rahu={rahuNow}
                     nextShubh={nextShubhSlot}
                     onOpenTimings={() => handleSelectMobileSection('timings')}
+                    compact={isMobileViewport}
                   />
+                ) : isMobileViewport && !isViewingToday ? (
+                  <PanjikaDayTimesCard language={language} items={todayTimingItems} onOpen={() => setDetail('shubh')} />
                 ) : null}
-                  <PanjikaQuickRow language={language} />
+                  {!isMobileViewport && <PanjikaQuickRow language={language} />}
                 </>
               }
             >
-              <PanjikaShubhAshubhCard
-                language={language}
-                formatNumber={formatNumber}
-                items={todayTimingItems}
-                isViewingToday={isViewingToday}
-                nowIstMinutes={nowIstMinutes}
-                onSeeAll={() => handleSelectMobileSection('timings')}
-              />
-              <PanjikaMyRashiCard
-                language={language}
-                formatNumber={formatNumber}
-                chandraRashiIndex={chandraRashiIndex}
-                tithiNumber={activePanjika.tithi.number}
-                astroContext={{
-                  weekdayIdx: odiaDayInfo.weekdayIdx,
-                  nakshatraNumber: activePanjika.nakshatra.number,
-                  yogaNumber: activePanjika.yoga.number,
-                  karanaNameKey: activePanjika.karana.nameKey,
-                  isViewingToday,
-                  isAbhijitAuspicious,
-                }}
-                onOpen={() => handleSelectMobileSection('rashi')}
-              />
-              <PanjikaNextFestivalsCard
-                language={language}
-                formatNumber={formatNumber}
-                items={festivalPreview}
-                fromToday={isViewingToday}
-                onSeeAll={() => handleSelectMobileSection('festivals')}
-                onSelectDate={(iso) => {
-                  setSelectedDate(iso);
-                  topControlRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-              />
-              <YatraDishaCard
-                language={language}
-                weekday={odiaDayInfo.weekdayIdx}
-                tithiNumber={activePanjika.tithi.number}
-                tithiEndLabel={`${formatTime(activePanjika.tithi.endTime)}${
-                  activePanjika.tithi.endTimeNextDay ? L(' (ପରଦିନ)', ' (अगले दिन)', ' (+1d)') : ''
-                }`}
-                remedy={
-                  language === 'or'
-                    ? odiaDayInfo.digashula?.remedyOr
-                    : language === 'hi'
-                      ? odiaDayInfo.digashula?.remedyHi
-                      : odiaDayInfo.digashula?.remedyEn
-                }
-              />
-              <PanjikaRulesCard
-                language={language}
-                aharaRule={foodRestrictionLocalized || undefined}
-                ritu={odiaDayInfo.rituInfo?.[language]}
-                ratrimana={
-                  odiaDayInfo.ratrimana
-                    ? language === 'or'
-                      ? odiaDayInfo.ratrimana.strOr
-                      : language === 'hi'
-                        ? odiaDayInfo.ratrimana.strHi
-                        : odiaDayInfo.ratrimana.strEn
-                    : undefined
-                }
-              />
-              <PanjikaBookCard
-                language={language}
-                formatNumber={formatNumber}
-                pageCount={PANCHANG_BOOK_PAGE_COUNT}
-                isViewingToday={isViewingToday}
-                dateLabel={formattedSelectedDateLabel}
-                onOpen={() => setBook({ open: true, autoPdf: false })}
-                onOpenPdf={() => setBook({ open: true, autoPdf: true })}
-              />
+              {!isMobileViewport && (
+                <>
+                  {shubhCard}
+                  {myRashiCard}
+                  {nextFestivalsCard}
+                  {yatraCard}
+                  {rulesCard}
+                  {bookCard}
+                </>
+              )}
             </DivineHeroSection>
+            {isMobileViewport && <PanjikaMoreHandle language={language} onOpen={scrollToTiles} />}
           </div>
+        )}
+
+        {/* Phones & tablets: second screen (swipe up) — every other topic as a picture tile */}
+        {isMobileViewport && mobileSection === 'today' && (
+          <div id="panjika-more" style={sectionScrollMargin} className="space-y-3">
+            <PanjikaMoreGrid language={language} onOpen={openMore} />
+            {myRashiCard}
+            {nextFestivalsCard}
+          </div>
+        )}
+        {ownScreen && (
+          <DetailScreen
+            language={language}
+            title={ownScreen.title}
+            subtitle={formattedSelectedDateLabel}
+            onClose={() => setDetail(null)}
+            testId={`panjika-detail-${detail}`}
+          >
+            {ownScreen.body}
+          </DetailScreen>
         )}
 
         {/* ═══ 2. MUHURAT — Day's Kalachakra (sun arc) + sub-tabs: Muhurat · Choghadiya · Hora · Lagna ═══ */}
@@ -1781,6 +1874,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             {!isMobileViewport && (
               <h2 className={sectionTitleCls}>{L('3D ଚନ୍ଦ୍ର ଓ ନବଗ୍ରହ', '3D चंद्र व नवग्रह', '3D Moon & Navagraha')}</h2>
             )}
+            {isMobileViewport && solarSky}
             <div className="animate-cosmic-rise">
               <MoonOrb3D
                 panjika={udayaPanjika}
@@ -1791,7 +1885,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                 syncedLiveNow={isViewingToday ? liveNow : undefined}
               />
             </div>
-            <div className="animate-cosmic-rise" style={{ animationDelay: '0.12s' }}>
+            <div id="panjika-graha-3d" className="animate-cosmic-rise" style={{ ...sectionScrollMargin, animationDelay: '0.12s' }}>
               <GrahaTransitStrip
                 selectedDate={selectedDate}
                 sunrise={udayaPanjika.sunrise}
