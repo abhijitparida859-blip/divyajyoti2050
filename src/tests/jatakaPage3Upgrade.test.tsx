@@ -328,6 +328,8 @@ describe('Page 3 (#jataka / Janma Kundali) 18-Item Production & Mobile Upgrade A
     expect(overviewHtmlHi).toContain('data-testid="overview-2d-kundali-chart"');
     expect(overviewHtmlHi).toContain('data-testid="overview-mode-3d-btn"');
     expect(overviewHtmlHi).toContain('data-testid="jataka-ecosystem-bridges"');
+    // Milan left the bottom bar, so the Kundali page has one large button for it
+    expect((overviewHtmlHi.match(/data-testid="kundali-milan-btn"/g) || []).length).toBe(1);
 
     const formHtmlHi = renderToStaticMarkup(
       <I18nProvider>

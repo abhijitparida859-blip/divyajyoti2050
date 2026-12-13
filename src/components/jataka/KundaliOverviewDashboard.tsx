@@ -8,9 +8,10 @@ import { KundaliCharts } from './KundaliCharts';
 import { Kundali3DLazy } from './Kundali3DLazy';
 import { PlainLifeSummaryAndTimeline } from './PlainLifeSummaryAndTimeline';
 import type { NavTab } from '../layout/NavigationBar';
+import { SevaIcon } from '../layout/SevaIcons';
 import {
   Crown, Moon, Star, Zap, ShieldCheck, Layers,
-  HeartHandshake, CalendarDays, Compass, Orbit, Sparkles, Grid, Hand, Heart
+  HeartHandshake, CalendarDays, ChevronRight, Compass, Orbit, Sparkles, Grid, Hand
 } from 'lucide-react';
 
 interface Props {
@@ -335,6 +336,33 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* Marriage match: the main door to Milan (it is not in the bottom bar) */}
+      {onNavigate && (
+        <button
+          type="button"
+          data-testid="kundali-milan-btn"
+          onClick={() => onNavigate('milan')}
+          className="w-full flex items-center gap-3 rounded-2xl border border-rose-400/45 bg-gradient-to-r from-[#3a0f22] via-[#1d0c1f] to-[#0c1020] px-3.5 py-3 min-h-[4.5rem] text-left shadow-[0_10px_24px_rgba(0,0,0,0.5)] cursor-pointer active:scale-[0.98] transition-transform"
+        >
+          <span className="shrink-0 rounded-xl bg-[#fff1d6] p-1.5">
+            <SevaIcon id="milan" className="w-9 h-9" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-bold text-rose-50 leading-snug">
+              {language === 'or' ? 'ବିବାହ ମିଳନ' : language === 'hi' ? 'विवाह मिलान' : 'Marriage match'}
+            </span>
+            <span className="block text-xs text-rose-100/85 leading-snug mt-0.5">
+              {language === 'or'
+                ? `ବର-କନ୍ୟାଙ୍କ ${formatNumber(36)} ଗୁଣ ଓ ମାଙ୍ଗଳିକ ଯାଞ୍ଚ`
+                : language === 'hi'
+                ? `वर-वधू के ${formatNumber(36)} गुण और मांगलिक जाँच`
+                : '36 Guna and Manglik check for the couple'}
+            </span>
+          </span>
+          <ChevronRight className="w-5 h-5 text-rose-200 shrink-0" />
+        </button>
+      )}
+
       {/* Plain-Language 1-Minute Life Summary + Golden Destiny Years (1900–2150) */}
       <PlainLifeSummaryAndTimeline
         chartData={chartData}
@@ -395,22 +423,10 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
 
         {/* More Services: cross-page bridges kept at the END so the chart card stays clean */}
         {onNavigate && (
-          <div data-testid="jataka-ecosystem-bridges" className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-3xl border border-white/10 bg-[#070b17]/80 p-3">
-            <div className="col-span-2 sm:col-span-4 text-[11px] font-black uppercase tracking-wider text-amber-300 px-0.5">
+          <div data-testid="jataka-ecosystem-bridges" className="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-3xl border border-white/10 bg-[#070b17]/80 p-3">
+            <div className="col-span-2 sm:col-span-3 text-[11px] font-black uppercase tracking-wider text-amber-300 px-0.5">
               {language === 'or' ? 'ଅନ୍ୟ ସେବା' : language === 'hi' ? 'और सेवाएँ' : 'More Services'}
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('milan')}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
-            >
-              <Heart className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-              <span className="truncate">
-                {chartData.manglik.isManglik
-                  ? (language === 'or' ? 'ମାଙ୍ଗଳିକ ମେଳକ (୩୬ ଗୁଣ)' : language === 'hi' ? 'मांगलिक मिलान (३६ गुण)' : 'Manglik 36-Guna Match')
-                  : (language === 'or' ? '୩୬-ଗୁଣ ବିବାହ ମେଳକ' : language === 'hi' ? '३६-गुण विवाह मिलान' : '36-Guna Kundali Match')}
-              </span>
-            </button>
             <button
               type="button"
               onClick={() => onNavigate('mala')}
@@ -434,7 +450,7 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onNavigate('todo')}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
+              className="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold transition-all active:scale-95 cursor-pointer"
             >
               <CalendarDays className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
               <span className="truncate">

@@ -75,7 +75,7 @@ describe('Phone redesign shell: themes, text size, 3D quality, bottom nav, first
   });
 
   it('renders the 5-button bottom nav and 5 "More" services in all 3 languages without script leaks', () => {
-    expect(MORE_ITEMS.map((m) => m.id).sort()).toEqual(['cosmos', 'mala', 'meditation', 'palm', 'todo']);
+    expect(MORE_ITEMS.map((m) => m.id).sort()).toEqual(['cosmos', 'mala', 'meditation', 'milan', 'palm']);
     for (const lang of ['or', 'hi', 'en'] as const) {
       localStorage.setItem('divyajyoti_lang', lang);
       const html = renderToStaticMarkup(
@@ -86,6 +86,9 @@ describe('Phone redesign shell: themes, text size, 3D quality, bottom nav, first
       const visible = html.replace(/<[^>]+>/g, ' ');
       expect(html).toContain('data-testid="dj-bottom-nav"');
       expect((html.match(/<button/g) || []).length).toBe(5);
+      // The Planner sits in the middle as the raised round button
+      expect([...html.matchAll(/data-tour="nav-([a-z]+)"/g)].map((m) => m[1])).toEqual(['panjika', 'calendar', 'todo', 'jataka', 'more']);
+      expect((html.match(/data-testid="nav-centre-disc"/g) || []).length).toBe(1);
       if (lang === 'or') expect(DEVANAGARI.test(visible)).toBe(false);
       if (lang === 'hi') expect(ODIA.test(visible)).toBe(false);
       if (lang === 'en') expect(DEVANAGARI.test(visible) || ODIA.test(visible)).toBe(false);

@@ -441,7 +441,8 @@ export const JatakaMobileBottomNav: React.FC<BottomNavProps> = ({ activeTab, onS
       className="lg:hidden print:hidden fixed inset-x-0 z-40 border-t border-amber-400/30 bg-[#060916]/95 backdrop-blur-md shadow-[0_-12px_30px_rgba(0,0,0,0.65)]"
       style={{ bottom: 'var(--dj-bottom-nav-h, 0px)' }}
     >
-      <div className="grid grid-cols-5 max-w-lg mx-auto">
+      {/* pb-1.5 keeps the middle label clear of the raised Planner button in the bar below */}
+      <div className="grid grid-cols-5 max-w-lg mx-auto pb-1.5">
         {JATAKA_MOBILE_CHAPTERS.map((ch) => {
           const isActive = ch.id === activeChapterId;
           const Icon = CHAPTER_ICONS[ch.id];

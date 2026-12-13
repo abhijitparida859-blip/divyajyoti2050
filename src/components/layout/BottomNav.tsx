@@ -4,8 +4,8 @@ import {
   ChevronRight,
   Compass,
   Crown,
-  HeartHandshake,
   LayoutGrid,
+  ListChecks,
   Settings,
   Sun,
 } from 'lucide-react';
@@ -28,16 +28,17 @@ interface PrimaryItem {
 const PRIMARY_ITEMS: PrimaryItem[] = [
   { id: 'panjika', label: { or: 'ପାଞ୍ଜି', hi: 'पंचांग', en: 'Panchang' }, Icon: Sun },
   { id: 'calendar', label: { or: 'କ୍ୟାଲେଣ୍ଡର', hi: 'कैलेंडर', en: 'Calendar' }, Icon: CalendarDays },
+  // Centre: the raised round button
+  { id: 'todo', label: { or: 'ପ୍ଲାନର୍', hi: 'प्लानर', en: 'Planner' }, Icon: ListChecks },
   { id: 'jataka', label: { or: 'କୁଣ୍ଡଳୀ', hi: 'कुंडली', en: 'Kundali' }, Icon: Compass },
-  { id: 'milan', label: { or: 'ମିଳନ', hi: 'मिलान', en: 'Milan' }, Icon: HeartHandshake },
   { id: 'more', label: { or: 'ସେବା', hi: 'सेवाएँ', en: 'Services' }, Icon: LayoutGrid },
 ];
 
 /** Pages reached only through the Services menu (they light up the last button). */
 export const MORE_ITEMS: ReadonlyArray<{ id: NavTab }> = [
+  { id: 'milan' },
   { id: 'mala' },
   { id: 'meditation' },
-  { id: 'todo' },
   { id: 'palm' },
   { id: 'cosmos' },
 ];
@@ -97,6 +98,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
         <div className="grid grid-cols-5 max-w-xl mx-auto">
           {PRIMARY_ITEMS.map(({ id, label, Icon }) => {
             const isActive = id === 'more' ? MORE_TAB_IDS.has(activeTab) || moreOpen : activeTab === id;
+            const isCentre = id === 'todo';
             return (
               <button
                 key={id}
@@ -104,13 +106,31 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
                 data-tour={`nav-${id}`}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => (id === 'more' ? setMoreOpen(true) : go(id))}
-                className={`relative flex flex-col items-center justify-center gap-1 min-h-[3.75rem] px-1 py-1.5 cursor-pointer active:scale-95 transition-colors touch-manipulation ${
+                className={`relative flex flex-col items-center justify-center gap-1 min-h-[3.75rem] px-0.5 py-1.5 cursor-pointer active:scale-95 transition-colors touch-manipulation ${
                   isActive ? 'text-dj-accent' : 'text-dj-muted'
                 }`}
               >
-                {isActive && <span aria-hidden="true" className="absolute top-0 h-[3px] w-10 rounded-b-full bg-dj-accent" />}
-                <Icon className="w-6 h-6 shrink-0" />
-                <span className={`text-xs leading-tight truncate max-w-full ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                {isCentre ? (
+                  <>
+                    {/* Rises only half a rem: the Kundali chapter bar and the Status Studio bar sit right above */}
+                    <span
+                      aria-hidden="true"
+                      data-testid="nav-centre-disc"
+                      className={`absolute -top-2 left-1/2 -translate-x-1/2 w-[2.625rem] h-[2.625rem] rounded-full flex items-center justify-center bg-dj-accent text-dj-on-accent shadow-lg ${
+                        isActive ? 'ring-2 ring-inset ring-dj-on-accent/70' : ''
+                      }`}
+                    >
+                      <Icon className="w-6 h-6" />
+                    </span>
+                    <span aria-hidden="true" className="h-6 shrink-0" />
+                  </>
+                ) : (
+                  <>
+                    {isActive && <span aria-hidden="true" className="absolute top-0 h-[3px] w-10 rounded-b-full bg-dj-accent" />}
+                    <Icon className="w-6 h-6 shrink-0" />
+                  </>
+                )}
+                <span className={`text-[min(0.75rem,3.5vw)] leading-tight truncate max-w-full ${isActive ? 'font-semibold' : 'font-medium'}`}>
                   {pick(label)}
                 </span>
               </button>

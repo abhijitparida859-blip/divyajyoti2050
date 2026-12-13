@@ -95,7 +95,7 @@ describe('App tour — steps and texts', () => {
     expect(dateBar).toContain('data-testid="panjika-top-controls"');
     expect(hub).toContain('data-testid="panjika-mobile-hub-tabs"');
     expect(nav).toContain('data-tour={`nav-${id}`}');
-    for (const id of ['calendar', 'jataka', 'milan', 'more']) {
+    for (const id of ['calendar', 'todo', 'jataka', 'more']) {
       expect(byId[id === 'jataka' ? 'kundali' : id]).toBe(`[data-tour="nav-${id}"]`);
       expect(nav).toContain(`{ id: '${id}'`);
     }

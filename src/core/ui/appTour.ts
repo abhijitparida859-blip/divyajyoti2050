@@ -71,23 +71,23 @@ export const APP_TOUR_STEPS: readonly TourStep[] = [
     },
   },
   {
+    id: 'todo',
+    target: '[data-tour="nav-todo"]',
+    title: { or: 'ଶୁଭ ପ୍ଲାନର୍', hi: 'शुभ प्लानर', en: 'Shubh Planner' },
+    body: {
+      or: 'ନିଜ କାମ ଲେଖନ୍ତୁ ଓ ସେଥିପାଇଁ ଶୁଭ ସମୟ ଦେଖନ୍ତୁ।',
+      hi: 'अपने काम लिखें और उनके लिए शुभ समय देखें।',
+      en: 'Write down your tasks and see a good time for them.',
+    },
+  },
+  {
     id: 'kundali',
     target: '[data-tour="nav-jataka"]',
     title: { or: 'କୁଣ୍ଡଳୀ', hi: 'कुंडली', en: 'Kundali' },
     body: {
-      or: 'ଜନ୍ମ ତାରିଖ, ସମୟ ଓ ସ୍ଥାନରୁ ନିଜ ଜନ୍ମ-କୁଣ୍ଡଳୀ ତିଆରି କରନ୍ତୁ।',
-      hi: 'जन्म की तारीख़, समय और जगह से अपनी जन्म-कुंडली बनाएँ।',
-      en: 'Make your birth chart from your date, time and place of birth.',
-    },
-  },
-  {
-    id: 'milan',
-    target: '[data-tour="nav-milan"]',
-    title: { or: 'ମିଳନ', hi: 'मिलान', en: 'Milan' },
-    body: {
-      or: 'ବିବାହ ପାଇଁ ବର-କନ୍ୟାଙ୍କ ଗୁଣ ମିଳନ।',
-      hi: 'विवाह के लिए वर-वधू का गुण मिलान।',
-      en: 'Guna matching for marriage.',
+      or: 'ଜନ୍ମ ତାରିଖ, ସମୟ ଓ ସ୍ଥାନରୁ ନିଜ ଜନ୍ମ-କୁଣ୍ଡଳୀ ତିଆରି କରନ୍ତୁ। ବିବାହ ମିଳନର ବଟନ୍ ମଧ୍ୟ ଏହି ପୃଷ୍ଠାରେ ଅଛି।',
+      hi: 'जन्म की तारीख़, समय और जगह से अपनी जन्म-कुंडली बनाएँ। विवाह मिलान का बटन भी इसी पेज पर है।',
+      en: 'Make your birth chart from your date, time and place of birth. The marriage match button is on this page too.',
     },
   },
   {
@@ -95,9 +95,9 @@ export const APP_TOUR_STEPS: readonly TourStep[] = [
     target: '[data-tour="nav-more"]',
     title: { or: 'ସେବା ମେନୁ', hi: 'सेवा मेनू', en: 'Services menu' },
     body: {
-      or: 'ଜପ ମାଳା, ଧ୍ୟାନ, ଶୁଭ ପ୍ଲାନର୍, ହସ୍ତରେଖା ଓ 3D ବ୍ରହ୍ମାଣ୍ଡ ଏଠାରେ।',
-      hi: 'जप माला, ध्यान, शुभ प्लानर, हस्तरेखा और 3D ब्रह्मांड यहाँ हैं।',
-      en: 'Japa Mala, Meditation, Shubh Planner, Palm Reading and Cosmos 3D are here.',
+      or: 'ବିବାହ ମିଳନ, ଜପ ମାଳା, ଧ୍ୟାନ, ହସ୍ତରେଖା ଓ 3D ବ୍ରହ୍ମାଣ୍ଡ ଏଠାରେ।',
+      hi: 'विवाह मिलान, जप माला, ध्यान, हस्तरेखा और 3D ब्रह्मांड यहाँ हैं।',
+      en: 'Marriage match, Japa Mala, Meditation, Palm Reading and Cosmos 3D are here.',
     },
   },
   {
