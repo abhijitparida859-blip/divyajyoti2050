@@ -432,7 +432,8 @@ export function calculatePanjika(date: Date = new Date(), latitude: number = 19.
     paksha,
     percentage: tithiPercentage,
     endTime: tithiEndTime,
-    endTimeNextDay: isNextIstCivilDay(istCivil, endDate)
+    endTimeNextDay: isNextIstCivilDay(istCivil, endDate),
+    endAt: endDate.getTime()
   };
 
   // 2. Nakshatra Calculation (13° 20' = 13.333333°)
@@ -453,7 +454,8 @@ export function calculatePanjika(date: Date = new Date(), latitude: number = 19.
     deity: NAKSHATRA_DEITIES[nakshatraIndex],
     percentage: nakshatraPercentage,
     endTime: formatIstClock(nakEndDate),
-    endTimeNextDay: isNextIstCivilDay(istCivil, nakEndDate)
+    endTimeNextDay: isNextIstCivilDay(istCivil, nakEndDate),
+    endAt: nakEndDate.getTime()
   };
 
   // 3. Yoga Calculation (exact Sun + Moon span & end-time)
@@ -468,6 +470,7 @@ export function calculatePanjika(date: Date = new Date(), latitude: number = 19.
     percentage: yogaPercentage,
     endTime: formatIstClock(yogaEndDate),
     endTimeNextDay: isNextIstCivilDay(istCivil, yogaEndDate),
+    endAt: yogaEndDate.getTime(),
     nextNameKey: YOGA_NAMES[(yogaIndex + 1) % 27]
   };
 
@@ -486,6 +489,7 @@ export function calculatePanjika(date: Date = new Date(), latitude: number = 19.
     percentage: karanaPercentage,
     endTime: formatIstClock(karanaEndDate),
     endTimeNextDay: isNextIstCivilDay(istCivil, karanaEndDate),
+    endAt: karanaEndDate.getTime(),
     secondNumber: secondKarana.number,
     secondNameKey: secondKarana.nameKey,
     secondType: secondKarana.type

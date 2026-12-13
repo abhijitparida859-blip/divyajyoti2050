@@ -2,22 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   CalendarDays,
   ChevronRight,
-  CircleDot,
   Compass,
   Crown,
-  Flower2,
-  Hand,
   HeartHandshake,
   LayoutGrid,
-  Orbit,
   Settings,
-  SquareCheckBig,
   Sun,
 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { BottomSheet } from '../ui/BottomSheet';
+import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
+import { SevaMenu } from './SevaMenu';
 import type { NavTab } from './NavigationBar';
 
 type Tri = { or: string; hi: string; en: string };
@@ -33,47 +30,16 @@ const PRIMARY_ITEMS: PrimaryItem[] = [
   { id: 'calendar', label: { or: 'କ୍ୟାଲେଣ୍ଡର', hi: 'कैलेंडर', en: 'Calendar' }, Icon: CalendarDays },
   { id: 'jataka', label: { or: 'କୁଣ୍ଡଳୀ', hi: 'कुंडली', en: 'Kundali' }, Icon: Compass },
   { id: 'milan', label: { or: 'ମିଳନ', hi: 'मिलान', en: 'Milan' }, Icon: HeartHandshake },
-  { id: 'more', label: { or: 'ଅଧିକ', hi: 'और', en: 'More' }, Icon: LayoutGrid },
+  { id: 'more', label: { or: 'ସେବା', hi: 'सेवाएँ', en: 'Services' }, Icon: LayoutGrid },
 ];
 
-interface MoreItem {
-  id: NavTab;
-  label: Tri;
-  hint: Tri;
-  Icon: React.ComponentType<{ className?: string }>;
-}
-
-export const MORE_ITEMS: MoreItem[] = [
-  {
-    id: 'mala',
-    label: { or: 'ଜପ ମାଳା', hi: 'जप माला', en: 'Japa Mala' },
-    hint: { or: 'ଗଣନା ଓ ମନ୍ତ୍ର', hi: 'गिनती व मंत्र', en: 'Count and mantras' },
-    Icon: CircleDot,
-  },
-  {
-    id: 'meditation',
-    label: { or: 'ଧ୍ୟାନ', hi: 'ध्यान', en: 'Meditation' },
-    hint: { or: 'ଶାନ୍ତି ଓ ନିଦ୍ରା', hi: 'शांति व नींद', en: 'Calm and sleep' },
-    Icon: Flower2,
-  },
-  {
-    id: 'todo',
-    label: { or: 'ଶୁଭ ପ୍ଲାନର୍', hi: 'शुभ प्लानर', en: 'Shubh Planner' },
-    hint: { or: 'ମୁହୂର୍ତ୍ତ ସହ କାମ', hi: 'मुहूर्त के साथ काम', en: 'Tasks with muhurat' },
-    Icon: SquareCheckBig,
-  },
-  {
-    id: 'palm',
-    label: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm Reading' },
-    hint: { or: 'ହାତ ସ୍କାନ୍', hi: 'हाथ स्कैन', en: 'Scan your hand' },
-    Icon: Hand,
-  },
-  {
-    id: 'cosmos',
-    label: { or: 'ବ୍ରହ୍ମାଣ୍ଡ 3D', hi: 'ब्रह्मांड 3D', en: 'Cosmos 3D' },
-    hint: { or: 'ଗ୍ରହ ଓ ପୃଥିବୀ', hi: 'ग्रह व पृथ्वी', en: 'Planets and Earth' },
-    Icon: Orbit,
-  },
+/** Pages reached only through the Services menu (they light up the last button). */
+export const MORE_ITEMS: ReadonlyArray<{ id: NavTab }> = [
+  { id: 'mala' },
+  { id: 'meditation' },
+  { id: 'todo' },
+  { id: 'palm' },
+  { id: 'cosmos' },
 ];
 
 const MORE_TAB_IDS = new Set<NavTab>(MORE_ITEMS.map((m) => m.id));
@@ -156,31 +122,18 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
       <BottomSheet
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
-        title={pick({ or: 'ଅଧିକ ସେବା', hi: 'और सेवाएँ', en: 'More services' })}
+        title={pick({ or: 'ସେବା ମେନୁ', hi: 'सेवा मेनू', en: 'Services' })}
         closeLabel={pick({ or: 'ବନ୍ଦ କରନ୍ତୁ', hi: 'बंद करें', en: 'Close' })}
         testId="dj-more-sheet"
       >
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {MORE_ITEMS.map(({ id, label, hint, Icon }) => {
-            const isActive = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => go(id)}
-                className={`flex flex-col items-start gap-2 rounded-2xl border p-4 text-left min-h-[7rem] cursor-pointer active:scale-[0.98] transition-colors ${
-                  isActive ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface hover:bg-dj-surface-2'
-                }`}
-              >
-                <span className="w-11 h-11 rounded-xl bg-dj-accent/15 text-dj-accent flex items-center justify-center">
-                  <Icon className="w-6 h-6" />
-                </span>
-                <span className="text-base font-semibold leading-snug">{pick(label)}</span>
-                <span className="text-sm text-dj-muted leading-snug">{pick(hint)}</span>
-              </button>
-            );
-          })}
-        </div>
+        <SevaMenu
+          language={language}
+          activeTab={activeTab}
+          onOpen={(item) => {
+            if (item.target) requestPanjikaTarget(item.target);
+            go(item.tab);
+          }}
+        />
 
         <div className="mt-4 space-y-2">
           <button

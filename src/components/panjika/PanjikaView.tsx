@@ -54,6 +54,9 @@ import {
   type TimingItem,
 } from './PanjikaTodayCards';
 import { ViralPanchangCardModal } from './ViralPanchangCardModal';
+import { YatraDishaCard } from './YatraDishaCard';
+import { SolarSystemSky } from '../home/SolarSystemSky';
+import { PANJIKA_TARGET_EVENT, takePanjikaTarget } from '../../core/ui/panjikaTarget';
 import { PanjikaHoraCard, PanjikaLagnaCard } from './PanjikaHoraLagna';
 import { PANCHANG_BOOK_PAGE_COUNT, VAARA_LORDS, buildPanchangBook, type PanchangBookData } from './panchangBook';
 import { TwinkleStars } from '../common/TwinkleStars';
@@ -89,6 +92,7 @@ import {
   formatIstClock,
   getIstCivilDateParts,
   getIstClockMinutes,
+  istInstantFromTotalMinutes,
 } from '../../core/astronomy/istTime';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 
@@ -739,6 +743,13 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     activeStateLabel[language]
   );
 
+  // Planet positions of the moving sky: now for today, noon IST for any other date
+  const skyDate = useMemo(() => {
+    if (isViewingToday) return liveNow;
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    return istInstantFromTotalMinutes({ year: y, month: m - 1, day: d }, 720);
+  }, [isViewingToday, liveNow, selectedDate]);
+
   const goToToday = () => {
     const freshNow = new Date();
     const p = getIstCivilDateParts(freshNow);
@@ -751,6 +762,45 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     setPosterShlokaMode(shlokaMode);
     setPosterOpen(true);
   };
+
+  // ── Requests from the Services menu ("open Choghadiya", "open the book" …) ──
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    let timer = 0;
+    const scrollToId = (id: string) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120); // after the section has been drawn
+    };
+    const open = () => {
+      const target = takePanjikaTarget();
+      if (!target) return;
+      if (target === 'book') {
+        setBook({ open: true, autoPdf: false });
+      } else if (target === 'status') {
+        setPosterShlokaMode('primary');
+        setPosterOpen(true);
+      } else if (target === 'disha') {
+        setMobileSection('today');
+        scrollToId('panjika-yatra-disha');
+      } else if (target === 'rashi' || target === 'festivals' || target === 'sky') {
+        const id = target === 'sky' ? 'observatory' : target;
+        setMobileSection(id);
+        scrollToId(`panjika-section-${id}`);
+      } else {
+        setMobileSection('timings');
+        setMuhuratTab(target);
+        scrollToId(target === 'muhurat' ? 'panjika-section-timings' : `panjika-muhurat-${target}`);
+      }
+    };
+    open();
+    window.addEventListener(PANJIKA_TARGET_EVENT, open);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(PANJIKA_TARGET_EVENT, open);
+    };
+  }, []);
 
   // ── Panchang tradition (paddhati) chip & sheet ──
   const paddhatiTitle = isOdishaState
@@ -1229,7 +1279,13 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
 
         {/* ═══ 1. AAJ — 3D Kalachakra hero, Now, 4 limbs, Sun/Moon, Shubh-Ashubh, Rashifal, Festivals, Gita ═══ */}
         {isSectionVisible('today') && (
-          <div id="panjika-section-today" style={sectionScrollMargin} className="animate-cosmic-rise">
+          <div id="panjika-section-today" style={sectionScrollMargin} className="space-y-3 animate-cosmic-rise">
+            <SolarSystemSky
+              language={language}
+              date={skyDate}
+              isToday={isViewingToday}
+              onOpen3D={() => handleSelectMobileSection('observatory')}
+            />
             <DivineHeroSection
               day={heroDay}
               language={language}
@@ -1320,22 +1376,23 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                 nowIstMinutes={nowIstMinutes}
                 onSeeAll={() => handleSelectMobileSection('timings')}
               />
-              <PanjikaRulesCard
+              <YatraDishaCard
                 language={language}
-                dishaShoolDirection={
-                  language === 'or'
-                    ? odiaDayInfo.digashula?.directionOr
-                    : language === 'hi'
-                      ? odiaDayInfo.digashula?.directionHi
-                      : odiaDayInfo.digashula?.directionEn
-                }
-                dishaShoolRemedy={
+                weekday={odiaDayInfo.weekdayIdx}
+                tithiNumber={activePanjika.tithi.number}
+                tithiEndLabel={`${formatTime(activePanjika.tithi.endTime)}${
+                  activePanjika.tithi.endTimeNextDay ? L(' (ପରଦିନ)', ' (अगले दिन)', ' (+1d)') : ''
+                }`}
+                remedy={
                   language === 'or'
                     ? odiaDayInfo.digashula?.remedyOr
                     : language === 'hi'
                       ? odiaDayInfo.digashula?.remedyHi
                       : odiaDayInfo.digashula?.remedyEn
                 }
+              />
+              <PanjikaRulesCard
+                language={language}
                 aharaRule={foodRestrictionLocalized || undefined}
                 ritu={odiaDayInfo.rituInfo?.[language]}
                 ratrimana={
@@ -1581,31 +1638,37 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             )}
 
             {showMuhuratPanel('choghadiya') && (
-              <ChoghadiyaHUD
-                panjika={udayaPanjika}
-                tomorrowSunrise={astroBounds.tomorrowSunrise}
-                yesterdaySunset={astroBounds.yesterdaySunset}
-                selectedDate={selectedDate}
-              />
+              <div id="panjika-muhurat-choghadiya" style={sectionScrollMargin}>
+                <ChoghadiyaHUD
+                  panjika={udayaPanjika}
+                  tomorrowSunrise={astroBounds.tomorrowSunrise}
+                  yesterdaySunset={astroBounds.yesterdaySunset}
+                  selectedDate={selectedDate}
+                />
+              </div>
             )}
 
             {showMuhuratPanel('hora') && (odiaDayInfo.planetaryHoras?.length ?? 0) > 0 && (
-              <PanjikaHoraCard
-                language={language}
-                formatTime={formatTime}
-                horas={odiaDayInfo.planetaryHoras ?? []}
-                nowIstMinutes={isViewingToday ? nowIstMinutes : null}
-              />
+              <div id="panjika-muhurat-hora" style={sectionScrollMargin}>
+                <PanjikaHoraCard
+                  language={language}
+                  formatTime={formatTime}
+                  horas={odiaDayInfo.planetaryHoras ?? []}
+                  nowIstMinutes={isViewingToday ? nowIstMinutes : null}
+                />
+              </div>
             )}
 
             {showMuhuratPanel('lagna') && (odiaDayInfo.dailyLagnas?.length ?? 0) > 0 && (
-              <PanjikaLagnaCard
-                language={language}
-                formatNumber={formatNumber}
-                formatTime={formatTime}
-                lagnas={odiaDayInfo.dailyLagnas ?? []}
-                nowIstMinutes={isViewingToday ? nowIstMinutes : null}
-              />
+              <div id="panjika-muhurat-lagna" style={sectionScrollMargin}>
+                <PanjikaLagnaCard
+                  language={language}
+                  formatNumber={formatNumber}
+                  formatTime={formatTime}
+                  lagnas={odiaDayInfo.dailyLagnas ?? []}
+                  nowIstMinutes={isViewingToday ? nowIstMinutes : null}
+                />
+              </div>
             )}
 
             {/* One row of shortcuts to act on the good times */}

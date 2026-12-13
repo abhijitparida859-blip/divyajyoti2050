@@ -2,7 +2,7 @@
 //  AAJ (TODAY) OVERVIEW CARDS — phone-first, theme-aware (dj-* tokens)
 //  • Now card: live Choghadiya, next good time + Rahu Kaal status
 //  • Shubh / Ashubh timings list with live status (live → upcoming → over)
-//  • Travel & daily rules (Dishashool + remedy, Tithi food rule, Ritu, Ratrimana)
+//  • Daily rules (Tithi food rule, Ritu, Ratrimana); travel directions: YatraDishaCard.tsx
 //  • My Rashifal summary (12-Rashi Chandrabala engine) with an inline Rashi picker
 //  • Next festivals preview
 //  • Panchang book card (opens the page-turn reader / PDF)
@@ -418,14 +418,10 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2b. Travel & daily rules (Dishashool, Tithi food rule, Ritu, Ratrimana)
+// 2b. Daily rules (Tithi food rule, Ritu, Ratrimana)
 // ─────────────────────────────────────────────────────────────────────────────
 interface RulesCardProps {
   language: Language;
-  /** Direction to avoid for travel today (Dishashool / Digashula). */
-  dishaShoolDirection?: string;
-  /** Classical remedy if the journey cannot be avoided. */
-  dishaShoolRemedy?: string;
   /** Tithi-based food rule (Ahara nishedha). */
   aharaRule?: string;
   /** Current season (Ritu). */
@@ -436,24 +432,11 @@ interface RulesCardProps {
 
 export const PanjikaRulesCard: React.FC<RulesCardProps> = ({
   language,
-  dishaShoolDirection,
-  dishaShoolRemedy,
   aharaRule,
   ritu,
   ratrimana,
 }) => {
   const rows: Array<{ key: string; icon: React.ReactNode; label: string; value: string; note?: string }> = [];
-  if (dishaShoolDirection) {
-    rows.push({
-      key: 'dishashool',
-      icon: <Navigation className="w-5 h-5 text-dj-bad" aria-hidden="true" />,
-      label: pick(language, { or: 'ଦିଗଶୂଳ — ଏହି ଦିଗକୁ ଯାତ୍ରା ଟାଳନ୍ତୁ', hi: 'दिशाशूल — इस दिशा में यात्रा टालें', en: 'Dishashool — avoid travel towards' }),
-      value: dishaShoolDirection,
-      note: dishaShoolRemedy
-        ? `${pick(language, { or: 'ପ୍ରତିକାର', hi: 'उपाय', en: 'Remedy' })}: ${dishaShoolRemedy}`
-        : undefined,
-    });
-  }
   if (aharaRule) {
     rows.push({
       key: 'ahara',
@@ -483,7 +466,7 @@ export const PanjikaRulesCard: React.FC<RulesCardProps> = ({
   return (
     <section data-testid="panjika-rules-card" className={cardCls}>
       <h3 className="text-base font-semibold flex items-center gap-2">
-        {pick(language, { or: 'ଯାତ୍ରା ଓ ନିୟମ', hi: 'यात्रा व नियम', en: 'Travel & daily rules' })}
+        {pick(language, { or: 'ଦିନର ନିୟମ', hi: 'दिन के नियम', en: 'Daily rules' })}
         <TwinkleStars seed={5} />
       </h3>
       <ul className="mt-2 divide-y divide-dj-line">

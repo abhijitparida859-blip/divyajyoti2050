@@ -1,13 +1,13 @@
 // ============================================================================
 //  APPEARANCE — user-chosen colour theme, text size and 3D quality
-//  • 5 themes (3 dark, 2 light) exposed as CSS variables (see index.css)
+//  • 6 themes (3 dark, 3 light) exposed as CSS variables (see index.css)
 //  • 4 text sizes that scale every rem-based size on screen (print unaffected)
 //  • 3D quality (auto / full / lite) that caps WebGL pixel ratio on weak phones
 //  Everything is stored on-device in localStorage — zero network calls.
 // ============================================================================
 import { useEffect, useState } from 'react';
 
-export type ThemeId = 'divya-raat' | 'mandir-laal' | 'tulsi-van' | 'bhagwa-prabhat' | 'gangajal';
+export type ThemeId = 'divya-raat' | 'mandir-laal' | 'tulsi-van' | 'bhagwa-prabhat' | 'gangajal' | 'chandan-kesar';
 export type TextSizeId = 'sm' | 'md' | 'lg' | 'xl';
 export type ThreeDQuality = 'auto' | 'full' | 'lite';
 
@@ -56,6 +56,13 @@ export const THEMES: readonly ThemeMeta[] = [
     label: { or: 'ଗଙ୍ଗାଜଳ', hi: 'गंगाजल', en: 'Ganga Water' },
     swatch: { bg: '#F2F7FC', accent: '#1862A8' },
     statusBar: '#F2F7FC',
+  },
+  {
+    id: 'chandan-kesar',
+    mode: 'light',
+    label: { or: 'ଚନ୍ଦନ କେଶର', hi: 'चंदन केसर', en: 'Sandal Gold' },
+    swatch: { bg: '#F7E0B8', accent: '#9A4208' },
+    statusBar: '#FFF3E3',
   },
 ];
 

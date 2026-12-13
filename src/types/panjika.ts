@@ -1,10 +1,12 @@
-﻿export interface TithiInfo {
+export interface TithiInfo {
   number: number; // 1 to 30 (1-15 Shukla, 16-30 Krishna)
   nameKey: string;
   paksha: 'Shukla' | 'Krishna';
   percentage: number;
   endTime: string;
   endTimeNextDay?: boolean;
+  /** Exact end instant (epoch ms) — for "time left"; never build it back from the clock text. */
+  endAt?: number;
 }
 
 export interface NakshatraInfo {
@@ -16,6 +18,8 @@ export interface NakshatraInfo {
   percentage: number;
   endTime?: string;
   endTimeNextDay?: boolean;
+  /** Exact end instant (epoch ms) — for "time left"; never build it back from the clock text. */
+  endAt?: number;
 }
 
 export interface YogaInfo {
@@ -24,6 +28,8 @@ export interface YogaInfo {
   percentage?: number;
   endTime?: string;
   endTimeNextDay?: boolean;
+  /** Exact end instant (epoch ms) — for "time left"; never build it back from the clock text. */
+  endAt?: number;
   nextNameKey?: string;
 }
 
@@ -34,6 +40,8 @@ export interface KaranaInfo {
   percentage?: number;
   endTime?: string;
   endTimeNextDay?: boolean;
+  /** Exact end instant (epoch ms) — for "time left"; never build it back from the clock text. */
+  endAt?: number;
   secondNumber?: number;
   secondNameKey?: string;
   secondType?: 'chara' | 'sthira';

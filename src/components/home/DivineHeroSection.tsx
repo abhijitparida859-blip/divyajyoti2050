@@ -26,9 +26,10 @@ import {
 } from 'lucide-react';
 import { DayPanjika } from '../../types/panjika';
 import { useI18n } from '../../localization/i18n';
-import { calculatePanjika } from '../../core/panjika/panjika_engine';
+import { NAKSHATRA_NAMES, TITHI_NAMES, calculatePanjika } from '../../core/panjika/panjika_engine';
 import { formatIstClock, getIstCivilDateParts, getIstClockMinutes } from '../../core/astronomy/istTime';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
+import { LimbProgressTile } from './LimbProgressTile';
 import { SacredHeroEmblem3D } from './SacredHeroEmblem3D';
 import { TwinkleStars } from '../common/TwinkleStars';
 
@@ -110,6 +111,13 @@ interface Props {
 /** Strip leading emojis from greeting prop so we pair crisp text with Lucide vector icons */
 function cleanGreetingText(raw: string): string {
   return raw.replace(/^[^\p{L}\p{N}]+/u, '').trim() || raw;
+}
+
+/** Key of the Tithi after `number` (1…30), in the engine's "Shukla Panchami" form. */
+export function nextTithiKey(number: number): string {
+  const next = (number % 30) + 1;
+  const paksha = next <= 15 ? 'Shukla' : 'Krishna';
+  return `${paksha} ${next === 30 ? 'Amavasya' : TITHI_NAMES[(next - 1) % 15]}`;
 }
 
 const cardCls = 'dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5';
@@ -249,6 +257,12 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
   const secondKaranaLabel = activePanjika?.karana?.secondNameKey
     ? tKarana(activePanjika.karana.secondNameKey)
     : undefined;
+  const tileBase = {
+    language,
+    formatNumber,
+    formatTime,
+    nowMs: liveAstro.isViewingToday ? effectiveNow.getTime() : undefined,
+  };
   const istMinNow = getIstClockMinutes(effectiveNow);
   // Real astronomical daytime check anchored to actual city Sunrise & Sunset
   const isDayHour = istMinNow >= sunriseMinVal && istMinNow < sunsetMinVal;
@@ -493,103 +507,79 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
           {L('ଆଜିର ପଞ୍ଚାଙ୍ଗ', 'पंचांग', 'Panchang')}
           <TwinkleStars seed={1} />
         </h3>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          <div className={limbTile}>
-            <div className={limbLabel}>
-              <Sparkles className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />
-              <span>{L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra')}</span>
-            </div>
-            <div className={limbValue}>{displayedNakshatraLabel}</div>
-            <div className={limbSub}>
-              {L(
-                `ପାଦ ${formatNumber(displayedPada)}`,
-                `पाद ${formatNumber(displayedPada)}`,
-                `Pada ${displayedPada}`
-              )}
-              {liveAstro.hasNakshatraTransitioned
-                ? ` • ${
-                    liveAstro.isPreDawn
-                      ? L(`ଆସନ୍ତା ଉଦୟ: ${p.nakshatraLabel}`, `आगामी उदया: ${p.nakshatraLabel}`, `Upcoming: ${p.nakshatraLabel}`)
-                      : L(`ଉଦୟ: ${p.nakshatraLabel}`, `उदय: ${p.nakshatraLabel}`, `Udaya: ${p.nakshatraLabel}`)
-                  }`
-                : activePanjika?.nakshatra?.endTime
-                  ? ` • ${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'til')} ${formatTime(activePanjika.nakshatra.endTime)}${
-                      activePanjika.nakshatra.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''
-                    }`
-                  : ''}
-            </div>
-          </div>
-
-          <div className={limbTile}>
-            <div className={`${limbLabel} justify-between`}>
-              <span className="flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />
-                <span>{L('ବାର', 'वार', 'Weekday')}</span>
+        <div
+          data-testid="hero-vaara-line"
+          className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-2xl bg-dj-surface-2 px-3 py-2.5 text-sm"
+        >
+          <span className="flex flex-wrap items-center gap-1.5 font-semibold">
+            <Calendar className="w-4 h-4 shrink-0 text-dj-accent" aria-hidden="true" />
+            {p.vaaraLabel}
+            {liveAstro.isPreDawn && (
+              <span className="rounded-full bg-dj-bg px-1.5 py-0.5 text-[0.6875rem] font-semibold text-dj-muted">
+                {L('ଉଦୟ ପୂର୍ବ', 'उदय पूर्व', 'Pre-Sun')}
               </span>
-              {liveAstro.isPreDawn && (
-                <span className="rounded-full bg-dj-bg px-1.5 py-0.5 text-[0.6875rem] font-semibold text-dj-muted">
-                  {L('ଉଦୟ ପୂର୍ବ', 'उदय पूर्व', 'Pre-Sun')}
-                </span>
-              )}
-            </div>
-            <div className={limbValue}>{p.vaaraLabel}</div>
-            <div className={limbSub}>
-              {p.vaaraLordLabel
-                ? L(`ଅଧିପତି: ${p.vaaraLordLabel}`, `स्वामी: ${p.vaaraLordLabel}`, `Lord: ${p.vaaraLordLabel}`)
-                : p.formattedDateLabel || ''}
-            </div>
-          </div>
-
-          <div className={limbTile}>
-            <div className={limbLabel}>
-              <Orbit className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />
-              <span>{L('ଯୋଗ', 'योग', 'Yoga')}</span>
-            </div>
-            <div className={limbValue}>{displayedYogaLabel}</div>
-            <div className={limbSub}>
-              {activePanjika?.yoga?.endTime
-                ? `${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'Until')} ${formatTime(activePanjika.yoga.endTime)}${
-                    activePanjika.yoga.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''
-                  }`
-                : L('ପଞ୍ଚାଙ୍ଗ ଯୋଗ', 'पंचांग योग', 'Vedic Yoga')}
-            </div>
-          </div>
-
-          <div className={limbTile}>
-            <div className={`${limbLabel} justify-between`}>
-              <span className="flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />
-                <span>{L('କରଣ', 'करण', 'Karana')}</span>
-              </span>
-              {activePanjika?.karana?.nameKey === 'Vishti' && (
-                <span className="rounded-full bg-dj-bad/15 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-dj-bad whitespace-nowrap">
-                  ⚠️ {L('ଭଦ୍ରା', 'भद्रा', 'Bhadra')}
-                </span>
-              )}
-            </div>
-            <div className={limbValue}>{displayedKaranaLabel}</div>
-            <div className={`${limbSub} flex flex-wrap items-center gap-x-1`}>
-              {secondKaranaLabel ? (
-                <>
-                  <span>→ {secondKaranaLabel}</span>
-                  {activePanjika?.karana?.endTime && (
-                    <span>
-                      ({formatTime(activePanjika.karana.endTime)}
-                      {activePanjika.karana.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''})
-                    </span>
-                  )}
-                </>
-              ) : activePanjika?.karana?.endTime ? (
-                <span>
-                  {L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'Until')} {formatTime(activePanjika.karana.endTime)}
-                  {activePanjika.karana.endTimeNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''}
-                </span>
-              ) : (
-                <span>{L('ଅର୍ଦ୍ଧ-ତିଥି', 'अर्ध-तिथि', 'Half-Tithi')}</span>
-              )}
-            </div>
-          </div>
+            )}
+          </span>
+          <span className="text-dj-muted">
+            {p.vaaraLordLabel
+              ? L(`ଅଧିପତି: ${p.vaaraLordLabel}`, `स्वामी: ${p.vaaraLordLabel}`, `Lord: ${p.vaaraLordLabel}`)
+              : p.formattedDateLabel || ''}
+          </span>
         </div>
+        {activePanjika && (
+          <div className="grid grid-cols-1 min-[340px]:grid-cols-2 lg:grid-cols-4 gap-2">
+            <LimbProgressTile
+              {...tileBase}
+              {...activePanjika.tithi}
+              testId="hero-limb-tithi"
+              icon={<Moon className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />}
+              title={L('ତିଥି', 'तिथि', 'Tithi')}
+              value={displayedTithiLabel}
+              next={tTithiFromKey(nextTithiKey(activePanjika.tithi.number))}
+            />
+            <LimbProgressTile
+              {...tileBase}
+              {...activePanjika.nakshatra}
+              testId="hero-limb-nakshatra"
+              icon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />}
+              title={L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra')}
+              value={displayedNakshatraLabel}
+              note={`${L('ପାଦ', 'पाद', 'Pada')} ${formatNumber(displayedPada)}${
+                liveAstro.hasNakshatraTransitioned
+                  ? liveAstro.isPreDawn
+                    ? L(` • ଆସନ୍ତା ଉଦୟ: ${p.nakshatraLabel}`, ` • आगामी उदया: ${p.nakshatraLabel}`, ` • Upcoming: ${p.nakshatraLabel}`)
+                    : L(` • ଉଦୟ: ${p.nakshatraLabel}`, ` • उदय: ${p.nakshatraLabel}`, ` • Udaya: ${p.nakshatraLabel}`)
+                  : ''
+              }`}
+              next={tNakshatra(NAKSHATRA_NAMES[activePanjika.nakshatra.number % 27])}
+            />
+            <LimbProgressTile
+              {...tileBase}
+              {...activePanjika.yoga}
+              testId="hero-limb-yoga"
+              icon={<Orbit className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />}
+              title={L('ଯୋଗ', 'योग', 'Yoga')}
+              value={displayedYogaLabel}
+              next={activePanjika.yoga.nextNameKey ? tYoga(activePanjika.yoga.nextNameKey) : undefined}
+            />
+            <LimbProgressTile
+              {...tileBase}
+              {...activePanjika.karana}
+              testId="hero-limb-karana"
+              icon={<Zap className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />}
+              title={L('କରଣ', 'करण', 'Karana')}
+              badge={
+                activePanjika.karana.nameKey === 'Vishti' ? (
+                  <span className="rounded-full bg-dj-bad/15 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-dj-bad whitespace-nowrap">
+                    ⚠️ {L('ଭଦ୍ରା', 'भद्रा', 'Bhadra')}
+                  </span>
+                ) : undefined
+              }
+              value={displayedKaranaLabel}
+              next={secondKaranaLabel}
+            />
+          </div>
+        )}
 
         {/* Full 5-limb details (Tithi paksha & progress, Nakshatra lord, Yoga index, Karana type …) */}
         {p.limbsDetailSlot && (

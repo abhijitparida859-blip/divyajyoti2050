@@ -212,7 +212,7 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     // 2026-12 phone redesign: the 3-line drawer was replaced by Settings (top) + bottom navigation.
     expect(appHtml).toContain('data-testid="header-settings-btn"');
     expect(appHtml).toContain('data-testid="dj-bottom-nav"');
-    for (const label of ['Today', 'Calendar', 'Kundali', 'Milan', 'More']) {
+    for (const label of ['Today', 'Calendar', 'Kundali', 'Milan', 'Services']) {
       expect(appHtml).toContain(`>${label}</span>`);
     }
     expect(appHtml).not.toContain('data-testid="header-phone-preview-btn"');

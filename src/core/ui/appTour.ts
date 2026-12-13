@@ -93,7 +93,7 @@ export const APP_TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'more',
     target: '[data-tour="nav-more"]',
-    title: { or: 'ଅଧିକ ସେବା', hi: 'और सेवाएँ', en: 'More services' },
+    title: { or: 'ସେବା ମେନୁ', hi: 'सेवा मेनू', en: 'Services menu' },
     body: {
       or: 'ଜପ ମାଳା, ଧ୍ୟାନ, ଶୁଭ ପ୍ଲାନର୍, ହସ୍ତରେଖା ଓ 3D ବ୍ରହ୍ମାଣ୍ଡ ଏଠାରେ।',
       hi: 'जप माला, ध्यान, शुभ प्लानर, हस्तरेखा और 3D ब्रह्मांड यहाँ हैं।',
