@@ -23,8 +23,7 @@ import {
 } from './panjika_engine';
 import {
   OdishaEclipseEvent,
-  calculateEclipsesForYear,
-  buildMultiYearOdishaEclipses
+  calculateEclipsesForYear
 } from './eclipse_engine';
 import { DayPanjika } from '../../types/panjika';
 import {
@@ -47,6 +46,8 @@ import {
   type RegionalCalendarSystemId,
   type TamilNallaNeramInfo,
 } from './regionalCalendars';
+
+import { isChaturmasDay, samskaraWindows, type SamskaraWindow } from './samskaraMuhurta';
 
 export type { OdishaEclipseEvent, RegionalCalendarInfo, RegionalCalendarSystemId, TamilNallaNeramInfo };
 export {
@@ -130,90 +131,22 @@ export interface OdiaPanjikaEdition {
   badgeColor: string;
 }
 
+// Odisha has one tradition in this app: the app works out every time itself. The id is only an
+// internal key kept from older saved settings; no press or temple is named anywhere on screen.
 export const ODIA_PANJIKA_EDITIONS: OdiaPanjikaEdition[] = [
   {
     id: 'kohinoor',
-    nameOr: 'କୋହିନୂର ପ୍ରେସ୍ ପାଞ୍ଜି',
-    nameHi: 'कोहिनूर प्रेस पंचांग',
-    nameEn: 'Kohinoor Press Panjika',
-    foundedOr: '୧୯୩୫ (ପଣ୍ଡିତ ମାର୍କଣ୍ଡେୟ କର, କଟକ)',
-    traditionOr: 'ସିଦ୍ଧାନ୍ତ ଦର୍ପଣ ଓ ପୁରୀ ମୁକ୍ତିମଣ୍ଡପ ଅନୁମୋଦିତ',
-    authorityOr: 'ମୁକ୍ତିମଣ୍ଡପ ପଣ୍ଡିତ ସଭା, ଶ୍ରୀକ୍ଷେତ୍ର ପୁରୀ',
-    methodologyOr: 'ସୂର୍ଯ୍ୟସିଦ୍ଧାନ୍ତ ସହିତ ସାମନ୍ତ ଚନ୍ଦ୍ରଶେଖର ସିଂହଙ୍କ ସିଦ୍ଧାନ୍ତ ଦର୍ପଣ ଗଣିତ। ଉଦୟ ତିଥି ଓ ଶାସ୍ତ୍ରୀୟ ଉତ୍କଳୀୟ ନିୟମ।',
-    descriptionOr: 'ଓଡ଼ିଶାର ସର୍ବାଧିକ ପ୍ରସିଦ୍ଧ ଓ ପ୍ରତିଟି ଓଡ଼ିଆ ପରିବାରର ବିଶ୍ୱସ୍ତ ପାଞ୍ଜିକା। ବିବାହ, ବ୍ରତଘର, ଓଷା-ବ୍ରତ ଓ ପର୍ବପର୍ବାଣି ନିର୍ଣ୍ଣୟରେ ସର୍ବମାନ୍ୟ।',
-    descriptionHi: 'ओडिशा का सर्वाधिक लोकप्रिय व प्रामाणिक पंचांग, जो पीढ़ियों से हर घर में पूजित है।',
-    descriptionEn: 'The gold standard household almanac of Odisha since 1935, based on Siddhanta Darpana and Mukti Mandap approval.',
+    nameOr: 'ଓଡ଼ିଆ ପାଞ୍ଜି ପଦ୍ଧତି',
+    nameHi: 'ओड़िया पंचांग पद्धति',
+    nameEn: 'Odia Panji tradition',
+    foundedOr: 'ପୂର୍ଣ୍ଣିମାନ୍ତ ଚାନ୍ଦ୍ର ମାସ ଓ ସଂକ୍ରାନ୍ତିରୁ ସୌର ମାସ',
+    traditionOr: 'ପୂର୍ଣ୍ଣିମାନ୍ତ ଚାନ୍ଦ୍ର ମାସ; ସଂକ୍ରାନ୍ତି ଦିନ ସୌର ମାସର ୧ ଦିନ',
+    authorityOr: 'ଲାହିଡ଼ୀ ଅୟନାଂଶ ଓ ସ୍ଥାନୀୟ ସୂର୍ଯ୍ୟୋଦୟରୁ ଏହି ଆପ୍‌ର ନିଜ ଗଣନା',
+    methodologyOr: 'ଆପଣଙ୍କ ସ୍ଥାନର ସୂର୍ଯ୍ୟୋଦୟ, ଲାହିଡ଼ୀ ଅୟନାଂଶ ଓ ଉଦୟ ତିଥି ନିୟମ।',
+    descriptionOr: 'ଓଡ଼ିଶାର ପ୍ରଚଳିତ ପଦ୍ଧତି: ପୂର୍ଣ୍ଣିମାନ୍ତ ଚାନ୍ଦ୍ର ମାସ, ସଂକ୍ରାନ୍ତିରୁ ସୌର ମାସ। ସବୁ ସମୟ ଏହି ଆପ୍ ନିଜେ ଗଣନା କରେ।',
+    descriptionHi: 'ओडिशा की प्रचलित पद्धति: पूर्णिमांत चंद्र मास, संक्रांति से सौर मास। सभी समय यह ऐप ख़ुद निकालता है।',
+    descriptionEn: 'The common way of Odisha: Purnimanta lunar months, solar months from Sankranti. The app works out every time itself.',
     badgeColor: 'from-amber-500/20 to-yellow-500/20 text-amber-300 border-amber-500/40'
-  },
-  {
-    id: 'khadiratna',
-    nameOr: 'ଅସଲ ଖଡ଼ିରତ୍ନ ପାଞ୍ଜି',
-    nameHi: 'असल खड़िरत्न पंचांग',
-    nameEn: 'Asal Khadiratna Panjika',
-    foundedOr: 'ଶ୍ରୀକ୍ଷେତ୍ର ପୁରୀ (ରତ୍ନାକର ଗର୍ଗବଟୁ ଓ ପଣ୍ଡିତ ବାଇକୋଳି ଜ୍ୟୋତିଷ ସମିତି)',
-    traditionOr: 'ଶ୍ରୀମନ୍ଦିର ରତ୍ନସିଂହାସନ ଓ ଦେଉଳ ନୀତି ପରମ୍ପରା',
-    authorityOr: 'ଶ୍ରୀଜଗନ୍ନାଥ ମନ୍ଦିର ପ୍ରଶାସନ ଓ ଛତିଶା ନିଯୋଗ',
-    methodologyOr: 'ଶ୍ରୀମନ୍ଦିର ପରମ୍ପରାର ପ୍ରାମାଣିକ ନୀତିକାନ୍ତି, ସୂର୍ଯ୍ୟପୂଜା, ରୋଷହୋମ ଓ ମହାପ୍ରସାଦ ଭୋଗ ସମୟ ନିର୍ଣ୍ଣୟ।',
-    descriptionOr: 'ପୁରୀ ବଡ଼ଦେଉଳର ମୁଖ୍ୟ ପ୍ରାମାଣିକ ପାଞ୍ଜି। ମହାପ୍ରଭୁଙ୍କ ଦୈନିକ ବେଶ, ଯାତ୍ରା, ରଥଯାତ୍ରା ଓ ଦେଉଳ ପର୍ବ ନିର୍ଣ୍ଣୟର ସର୍ବୋଚ୍ଚ ଆଧାର।',
-    descriptionHi: 'श्रीक्षेत्र पुरी जगन्नाथ मंदिर के दैनिक वेश, महाप्रसाद व रथयात्रा नीति का सर्वोच्च प्रामाणिक पंचांग।',
-    descriptionEn: 'Canonical almanac of Srimandir servitors and Puri Mukti Mandap, governing Jagannath Deva rituals and Besha schedules.',
-    badgeColor: 'from-purple-500/20 to-indigo-500/20 text-purple-300 border-purple-500/40'
-  },
-  {
-    id: 'radharaman',
-    nameOr: 'ରାଧାରମଣ ପ୍ରେସ୍ ପାଞ୍ଜି',
-    nameHi: 'राधारमण प्रेस पंचांग',
-    nameEn: 'Radharaman Press Panjika',
-    foundedOr: '୧୯୨୮ (କଟକ ରାଧାରମଣ ପ୍ରେସ୍)',
-    traditionOr: 'ପ୍ରାଚୀନ ଉତ୍କଳୀୟ ବୈଷ୍ଣବ ଓ ମଠ-ମନ୍ଦିର ପରମ୍ପରା',
-    authorityOr: 'ଉତ୍କଳ ଗୌଡ଼ୀୟ ଓ ଶ୍ରୀବୈଷ୍ଣବ ପଣ୍ଡିତ ମଣ୍ଡଳୀ',
-    methodologyOr: 'ଶୁଦ୍ଧ ଏକାଦଶୀ, ହରିବାସର ଓ ମହାଦ୍ୱାଦଶୀ ପାଳନରେ ଅତ୍ୟନ୍ତ କଠୋର ବିଧି। ବିଦ୍ଧା ତିଥି ସର୍ବଥା ବର୍ଜନ।',
-    descriptionOr: 'ଓଡ଼ିଶାର ପ୍ରାଚୀନତମ ମୁଦ୍ରିତ ପାଞ୍ଜି ମଧ୍ୟରୁ ଅନ୍ୟତମ। ମଠ, ଆଶ୍ରମ, ସାଧୁ-ସନ୍ଥ ଓ ବୈଷ୍ଣବ ବ୍ରତ ପାଳନକାରୀଙ୍କ ପ୍ରଥମ ପସନ୍ଦ।',
-    descriptionHi: 'उत्कल वैष्णव परंपरा का प्राचीनतम पंचांग, शुद्ध एकादशी व व्रत तिथियों के लिए प्रसिद्ध।',
-    descriptionEn: 'One of the oldest printed panjikas in Odisha, esteemed by Vaishnava mathas for strict fasting and Vrata adherence.',
-    badgeColor: 'from-emerald-500/20 to-teal-500/20 text-emerald-300 border-emerald-500/40'
-  },
-  {
-    id: 'bhagyajyoti',
-    nameOr: 'ଭାଗ୍ୟଜ୍ୟୋତି ଦୃକ୍-ପାଞ୍ଜି',
-    nameHi: 'भाग्यज्योति दृक पंचांग',
-    nameEn: 'Bhagyajyoti Drik Panjika',
-    foundedOr: 'ଜ୍ୟୋତିର୍ବିଜ୍ଞାନ ପରିଷଦ (ଆଧୁନିକ ଗବେଷଣା)',
-    traditionOr: 'ଆଧୁନିକ ଖଗୋଳୀୟ ଦୃକ୍-ସିଦ୍ଧାନ୍ତ (Astronomical Ephemeris)',
-    authorityOr: 'ଭାରତୀୟ ଜାତୀୟ ପାଞ୍ଜି ଓ ଲାହିଡ଼ୀ ଅୟନାଂଶ',
-    methodologyOr: 'ନାସା ଓ ଇଣ୍ଡିଆନ୍ ନଟିକାଲ୍ ଆଲମାନାକ୍ ସହିତ ସମନ୍ୱିତ ପ୍ରତ୍ୟକ୍ଷ ଗ୍ରହ-ସ୍ଫୁଟ, ତିଥି ଶେଷ ସମୟ ଓ ସୂକ୍ଷ୍ମ ଗ୍ରହଣ କାଳ।',
-    descriptionOr: 'ଆଧୁନିକ ଜ୍ୟୋତିର୍ବିଦ୍ ଓ ଯୁବପିଢ଼ିଙ୍କ ପ୍ରିୟ। ମାଇକ୍ରୋ-ସେକେଣ୍ଡ ସ୍ତରର ସଠିକ୍ ଗ୍ରହଚଳନ ଓ ଶୁଭ ମୁହୂର୍ତ୍ତ ଗଣନା ପ୍ରଦାନ କରେ।',
-    descriptionHi: 'आधुनिक खगोलीय प्रत्यक्ष दृश्य गणित (Drik-Siddhanta) पर आधारित अत्यंत वैज्ञानिक पंचांग।',
-    descriptionEn: 'Modern high-precision Drik-Siddhantic panjika based on planetary ephemeris, Lahiri Ayanamsa, and exact transit moments.',
-    badgeColor: 'from-cyan-500/20 to-blue-500/20 text-cyan-300 border-cyan-500/40'
-  },
-  {
-    id: 'biraja',
-    nameOr: 'ବିରଜା ପାଞ୍ଜି (ଯାଜପୁର)',
-    nameHi: 'बिरजा पंचांग (जाजपुर)',
-    nameEn: 'Biraja Panjika (Jajpur)',
-    foundedOr: 'ବିରଜାକ୍ଷେତ୍ର ଯାଜପୁର (ପ୍ରାଚୀନ ଶାକ୍ତ ମୁକ୍ତିମଣ୍ଡପ)',
-    traditionOr: 'ଶାକ୍ତ ପୀଠ ଓ ଉତ୍ତର-ପୂର୍ବ ଓଡ଼ିଶା ତାନ୍ତ୍ରିକ ବିଧାନ',
-    authorityOr: 'ମା’ ବିରଜା ମନ୍ଦିର ଟ୍ରଷ୍ଟ ଓ ମୁକ୍ତିମଣ୍ଡପ ସଭା',
-    methodologyOr: 'ଶାରଦୀୟ ଷୋଳପୂଜା, ମହାଷ୍ଟମୀ ସନ୍ଧିପୂଜା, ରଥଯାତ୍ରା (ବିମଳା ବା ବିରଜା ରଥ) ଓ କାଳୀପୂଜାର ସ୍ୱତନ୍ତ୍ର ନିୟମ।',
-    descriptionOr: 'ଯାଜପୁର, ବାଲେଶ୍ୱର, ଭଦ୍ରକ, କେନ୍ଦୁଝର ଓ ମୟୂରଭଞ୍ଜ ଅଞ୍ଚଳର ଶାକ୍ତ ଶ୍ରଦ୍ଧାଳୁଙ୍କ ପ୍ରଧାନ ମାର୍ଗଦର୍ଶକ ପାଞ୍ଜି।',
-    descriptionHi: 'जाजपुर बिरजा पीठ एवं उत्तर ओडिशा की शाक्त परंपरा पर आधारित विशेष पंचांग।',
-    descriptionEn: 'Authoritative Shakta tradition panjika from Biraja Kshetra Jajpur, governing Durga Puja Sandhi timings and regional rites.',
-    badgeColor: 'from-rose-500/20 to-red-500/20 text-rose-300 border-rose-500/40'
-  },
-  {
-    id: 'srimandir',
-    nameOr: 'ଶ୍ରୀମନ୍ଦିର ମୁକ୍ତିମଣ୍ଡପ ଶାସନ ପାଞ୍ଜି',
-    nameHi: 'श्रीमंदिर मुक्तिमंडप शासन पंचांग',
-    nameEn: 'Srimandir Mukti Mandapa Royal Edition',
-    foundedOr: 'ପୁରୀ ଶ୍ରୀଜଗନ୍ନାଥ ମନ୍ଦିର (ରାଜଭୋଗ ନିର୍ଣ୍ଣୟ)',
-    traditionOr: 'ମୁକ୍ତିମଣ୍ଡପ ବ୍ରାହ୍ମଣ ମହାସଭା ଓ ଗଜପତି ମହାରାଜାଙ୍କ ଅନୁମୋଦନ',
-    authorityOr: 'ଶ୍ରୀକ୍ଷେତ୍ର ମୁକ୍ତିମଣ୍ଡପ ସର୍ବୋଚ୍ଚ ଧର୍ମସଭା',
-    methodologyOr: 'ସମସ୍ତ ପାଞ୍ଜିକାର ମତଭେଦ ସ୍ଥିତିରେ ଶ୍ରୀମନ୍ଦିର ମୁକ୍ତିମଣ୍ଡପର ଫଇସଲା ଅନ୍ତିମ ଓ ସର୍ବମାନ୍ୟ।',
-    descriptionOr: 'ଓଡ଼ିଶାର ରାଷ୍ଟ୍ରଦେବତା ଶ୍ରୀଜଗନ୍ନାଥଙ୍କ ରାଜକୀୟ ଶାସନ ପାଞ୍ଜି। ଗଜପତି ମହାରାଜାଙ୍କ ଅଙ୍କ ଗଣନା ଏବଂ ସୁନିଆଁର ସଠିକ୍ ବିବରଣୀ।',
-    descriptionHi: 'पुरी मुक्तिमंडप सर्वोच्च विद्वत परिषद द्वारा अनुमोदित राजकीय धर्म पंचांग।',
-    descriptionEn: 'The supreme ecclesiastical council edition of Puri Jagannath Temple, the final authority in settling any Panjika dispute.',
-    badgeColor: 'from-amber-400/20 to-orange-500/20 text-amber-200 border-amber-400/50'
   }
 ];
 
@@ -221,7 +154,7 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
   {
     id: 'drik_all_india',
     nameOr: 'ସର୍ବଭାରତୀୟ ଦୃକ୍ ସିଦ୍ଧାନ୍ତ ପଞ୍ଚାଙ୍ଗ',
-    nameHi: 'अखिल भारतीय दृक सिद्धांत पंचांग (लाहड़ी)',
+    nameHi: 'अखिल भारतीय दृक सिद्धांत पंचांग (लाहिड़ी)',
     nameEn: 'All-India Drik Siddhanta Panchang (Lahiri)',
     foundedOr: 'ଭାରତୀୟ ରାଷ୍ଟ୍ରୀୟ ପଞ୍ଚାଙ୍ଗ (ସମଗ୍ର ଭାରତ)',
     traditionOr: 'ଶୁଦ୍ଧ ଖଗୋଳୀୟ ଦୃକ୍-ସିଦ୍ଧାନ୍ତ (୨୮ ରାଜ୍ୟ ଓ ୮ କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ)',
@@ -234,16 +167,16 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
   },
   {
     id: 'kashi_purnimanta',
-    nameOr: 'କାଶୀ ବିଶ୍ୱନାଥ (ଉତ୍ତର ଭାରତ ପୂର୍ଣ୍ଣିମାନ୍ତ ପଞ୍ଚାଙ୍ଗ)',
-    nameHi: 'काशी विश्वनाथ पंचांग (उत्तर भारत पूर्णिमांत)',
-    nameEn: 'Kashi Vishwanath / North India Panchang (Purnimanta)',
-    foundedOr: 'ବାରଣାସୀ (କାଶୀ ବିଦ୍ୱତ୍ ପରିଷଦ ପରମ୍ପରା)',
+    nameOr: 'ଉତ୍ତର ଭାରତ ପୂର୍ଣ୍ଣିମାନ୍ତ ପଞ୍ଚାଙ୍ଗ',
+    nameHi: 'उत्तर भारत पूर्णिमांत पंचांग',
+    nameEn: 'North India Panchang (Purnimanta)',
+    foundedOr: 'ଉତ୍ତର ଓ ମଧ୍ୟ ଭାରତର ପ୍ରଚଳିତ ପରମ୍ପରା',
     traditionOr: 'ଉତ୍ତର, ମଧ୍ୟ ଓ ପୂର୍ବ ଭାରତ ପୂର୍ଣ୍ଣିମାନ୍ତ ଚାନ୍ଦ୍ରମାସ ପରମ୍ପରା',
-    authorityOr: 'କାଶୀ ପାରମ୍ପରିକ ପଞ୍ଚାଙ୍ଗ ପଦ୍ଧତି (UP, ବିହାର, MP, ଦିଲ୍ଲୀ, ରାଜସ୍ଥାନ)',
+    authorityOr: 'ଉତ୍ତର ଭାରତୀୟ ପଞ୍ଚାଙ୍ଗ ପଦ୍ଧତି (UP, ବିହାର, MP, ଦିଲ୍ଲୀ, ରାଜସ୍ଥାନ)',
     methodologyOr: 'ପୂର୍ଣ୍ଣିମାରେ ମାସ ସମାପ୍ତ ହେଉଥିବା ଉତ୍ତର-ଭାରତୀୟ ପୂର୍ଣ୍ଣିମାନ୍ତ ଚାନ୍ଦ୍ର ଗଣନା ଓ ବ୍ରତ-ଉପବାସ ବିଧି।',
-    descriptionOr: 'ଉତ୍ତରପ୍ରଦେଶ, ବିହାର, ମଧ୍ୟପ୍ରଦେଶ, ଦିଲ୍ଲୀ, ରାଜସ୍ଥାନ, ଉତ୍ତରାଖଣ୍ଡ, ହରିୟାଣା, ଝାଡ଼ଖଣ୍ଡ ଓ ଛତିଶଗଡ଼ ପାଇଁ ସର୍ବମାନ୍ୟ।',
-    descriptionHi: 'उत्तर प्रदेश, बिहार, मध्य प्रदेश, दिल्ली, राजस्थान, उत्तराखंड, हरियाणा, झारखंड व छत्तीसगढ़ का प्रमुख पूर्णिमांत पंचांग।',
-    descriptionEn: 'Classic North & Central India Purnimanta Panchang tradition (UP, Bihar, MP, Delhi, Rajasthan, Uttarakhand, Haryana, Jharkhand).',
+    descriptionOr: 'ଉତ୍ତରପ୍ରଦେଶ, ବିହାର, ମଧ୍ୟପ୍ରଦେଶ, ଦିଲ୍ଲୀ, ରାଜସ୍ଥାନ, ଉତ୍ତରାଖଣ୍ଡ, ହରିୟାଣା, ଝାଡ଼ଖଣ୍ଡ ଓ ଛତିଶଗଡ଼ରେ ପ୍ରଚଳିତ ପୂର୍ଣ୍ଣିମାନ୍ତ ପଦ୍ଧତି।',
+    descriptionHi: 'उत्तर प्रदेश, बिहार, मध्य प्रदेश, दिल्ली, राजस्थान, उत्तराखंड, हरियाणा, झारखंड व छत्तीसगढ़ में प्रचलित पूर्णिमांत पद्धति।',
+    descriptionEn: 'Purnimanta lunar months as followed in North & Central India (UP, Bihar, MP, Delhi, Rajasthan, Uttarakhand, Haryana, Jharkhand).',
     badgeColor: 'from-orange-500/20 to-amber-500/20 text-orange-300 border-orange-500/40'
   },
   {
@@ -392,45 +325,15 @@ export function getPanjikaEditionMetaI18n(
   if (lang === 'or') {
     return { authority: edition.authorityOr, tradition: edition.traditionOr };
   }
-  const MAP: Record<
+  const MAP: Partial<Record<
     OdiaPanjikaEdition['id'],
     { authorityHi: string; traditionHi: string; authorityEn: string; traditionEn: string }
-  > = {
+  >> = {
     kohinoor: {
-      authorityHi: 'मुक्तिमंडप पंडित सभा, श्रीक्षेत्र पुरी',
-      traditionHi: 'सिद्धांत दर्पण एवं पुरी मुक्तिमंडप अनुमोदित',
-      authorityEn: 'Mukti Mandap Pandit Sabha, Srikshetra Puri',
-      traditionEn: 'Siddhanta Darpana & Puri Mukti Mandap Approved'
-    },
-    khadiratna: {
-      authorityHi: 'श्रीजगन्नाथ मंदिर प्रशासन एवं छतीसा नियोग',
-      traditionHi: 'श्रीमंदिर रत्नसिंहासन एवं देउल नीति परंपरा',
-      authorityEn: 'Sri Jagannath Temple Admin & Chhatisa Nijog',
-      traditionEn: 'Srimandir Ratnasimhasana & Deula Niti Tradition'
-    },
-    radharaman: {
-      authorityHi: 'उत्कल गौड़ीय एवं श्रीवैष्णव पंडित मंडली',
-      traditionHi: 'प्राचीन उत्कल वैष्णव एवं मठ-मंदिर परंपरा',
-      authorityEn: 'Utkal Gaudiya & Sri Vaishnava Pandit Council',
-      traditionEn: 'Ancient Utkal Vaishnava & Matha-Mandir Tradition'
-    },
-    bhagyajyoti: {
-      authorityHi: 'भारतीय राष्ट्रीय पंचांग एवं लाहिड़ी अयनांश',
-      traditionHi: 'आधुनिक खगोलीय दृक्-सिद्धांत (Ephemeris)',
-      authorityEn: 'Indian National Almanac & Lahiri Ayanamsa',
-      traditionEn: 'Modern Astronomical Drik-Siddhanta Ephemeris'
-    },
-    biraja: {
-      authorityHi: 'माँ बिरजा मंदिर ट्रस्ट एवं मुक्तिमंडप सभा',
-      traditionHi: 'शाक्त पीठ एवं उत्तर-पूर्व ओडिशा विधान',
-      authorityEn: 'Maa Biraja Temple Trust & Mukti Mandap Sabha',
-      traditionEn: 'Shakta Pitha & North-East Odisha Tradition'
-    },
-    srimandir: {
-      authorityHi: 'श्रीक्षेत्र मुक्तिमंडप सर्वोच्च धर्मसभा',
-      traditionHi: 'मुक्तिमंडप ब्राह्मण महासभा एवं गजपति अनुमोदित',
-      authorityEn: 'Srikshetra Mukti Mandap Supreme Council',
-      traditionEn: 'Mukti Mandap Sabha & Gajapati Maharaja Sanctioned'
+      authorityHi: 'लाहिड़ी अयनांश व स्थानीय सूर्योदय से इस ऐप की अपनी गणना',
+      traditionHi: 'पूर्णिमांत चंद्र मास; संक्रांति का दिन सौर मास का १ दिन',
+      authorityEn: 'Worked out by this app from local sunrise and the Lahiri ayanamsa',
+      traditionEn: 'Purnimanta lunar months; the day of Sankranti is day 1 of the solar month'
     },
     drik_all_india: {
       authorityHi: 'अखिल भारतीय दृक ज्योतिष मानक (चित्रा-पक्ष लाहिड़ी)',
@@ -439,33 +342,33 @@ export function getPanjikaEditionMetaI18n(
       traditionEn: 'Pure Astronomical Drik-Siddhanta (All 28 States & 8 UTs)'
     },
     kashi_purnimanta: {
-      authorityHi: 'काशी पारंपरिक पंचांग पद्धति (उत्तर व मध्य भारत)',
+      authorityHi: 'उत्तर भारतीय पंचांग पद्धति (उत्तर व मध्य भारत)',
       traditionHi: 'उत्तर भारत पूर्णिमांत चंद्र मास परंपरा',
-      authorityEn: 'Kashi Vishwanath Traditional Council (North India)',
+      authorityEn: 'North Indian Panchang tradition',
       traditionEn: 'North & Central India Purnimanta Lunar Tradition'
     },
     amanta_west_south: {
       authorityHi: 'महाराष्ट्र, गुजरात एवं दक्षिण भारतीय अमांत पंचांग',
       traditionHi: 'अमावस्यांत (अमांत) चंद्र मास परंपरा',
-      authorityEn: 'Maharashtra, Gujarat & South India Amanta Standard',
+      authorityEn: 'Amanta Panchang of Maharashtra, Gujarat & South India',
       traditionEn: 'Authentic Amanta Lunar-Month Tradition (West & South India)'
     },
     tamil_thirukanitha: {
-      authorityHi: 'तमिल तिरुकणित पंचांगम् परिषद (तमिलनाडु व पुदुचेरी)',
+      authorityHi: 'तमिल तिरुकणित पंचांगम् पद्धति (तमिलनाडु व पुदुचेरी)',
       traditionHi: 'सूर्यास्त संक्रांति नियम, गौरी नल्ल नेरम् एवं तिरुवल्लुवर वर्ष',
-      authorityEn: 'Tamil Thirukanitha Panchangam Council (TN & Puducherry)',
+      authorityEn: 'Tamil Thirukanitha Panchangam tradition (TN & Puducherry)',
       traditionEn: 'Sunset Sankranti Rule, 60-Year Samvatsara & Gowri Nalla Neram'
     },
     kerala_kollavarsham: {
       authorityHi: 'केरल कोल्लवर्षम् परंपरा (केरल व लक्षद्वीप)',
       traditionHi: 'अपराह्न संक्रांति नियम एवं चिंगम १ नववर्ष',
-      authorityEn: 'Kerala Malayalam Kollavarsham Standard (Kerala & Lakshadweep)',
+      authorityEn: 'Malayalam Kollavarsham tradition (Kerala & Lakshadweep)',
       traditionEn: 'Aparahna Sankranti Cutoff & Chingam 1 Kollam Era'
     },
     bengal_bangabda: {
-      authorityHi: 'बंगाली पंजिका समिति (पश्चिम बंगाल, त्रिपुरा व अंडमान)',
+      authorityHi: 'बंगाली पंजिका परंपरा (पश्चिम बंगाल, त्रिपुरा व अंडमान)',
       traditionHi: 'मध्यरात्रि संक्रांति नियम एवं पहेला बैशाख बंगाब्द',
-      authorityEn: 'Bengal Panjika Committee Standard (WB, Tripura & A&N)',
+      authorityEn: 'Bengali Panjika tradition (WB, Tripura & A&N)',
       traditionEn: 'Midnight Sankranti Rule & Pohela Boishakh Bangabda Era'
     },
     assam_bhaskarabda: {
@@ -481,7 +384,7 @@ export function getPanjikaEditionMetaI18n(
       traditionEn: 'Sangrand Civil-Day Rule, 1 Chet New Year & Nanakshahi Era'
     }
   };
-  const m = MAP[edition.id] || MAP.kohinoor;
+  const m = MAP[edition.id] || MAP.kohinoor!;
   return lang === 'hi'
     ? { authority: m.authorityHi, tradition: m.traditionHi }
     : { authority: m.authorityEn, tradition: m.traditionEn };
@@ -531,6 +434,8 @@ export interface DynamicOdiaDayInfo {
   // Odia Lunar Calendar Data
   panjika: DayPanjika;
   lunarMonthId: string;
+  /** Month from Amavasya to Amavasya, 0 = Vaishakha … 11 = Chaitra. */
+  amantaMonthIdx: number;
   /** Edition-aware lunar month id (matches Amanta month during Krishna Paksha when Amanta edition is active). */
   displayLunarMonthId?: string;
   isAdhikaMasa: boolean;
@@ -3156,9 +3061,9 @@ export function calculateOdiaCalendarDay(
     };
   } else if (editionId === 'kashi_purnimanta') {
     panjikaNotes = {
-      or: `କାଶୀ ପୂର୍ଣ୍ଣିମାନ୍ତ ପଞ୍ଚାଙ୍ଗ (${stNames.or}): ପୂର୍ଣ୍ଣିମାରେ ମାସ ସମାପ୍ତି ଓ ଉତ୍ତର-ଭାରତୀୟ ଉଦୟ-ତିଥି ପଦ୍ଧତି ଅନୁଯାୟୀ ଗଣିତ।`,
-      hi: `काशी पूर्णिमांत पंचांग (${stNames.hi}): पूर्णिमांत चंद्र मास एवं उत्तर-मध्य भारतीय उदया तिथि परंपरा पर आधारित।`,
-      en: `Kashi Purnimanta Panchang (${stNames.en}): North/Central Indian Purnimanta lunar-month system anchored to local sunrise.`
+      or: `ଉତ୍ତର ଭାରତ ପୂର୍ଣ୍ଣିମାନ୍ତ ପଞ୍ଚାଙ୍ଗ (${stNames.or}): ପୂର୍ଣ୍ଣିମାରେ ମାସ ସମାପ୍ତି ଓ ଉତ୍ତର-ଭାରତୀୟ ଉଦୟ-ତିଥି ପଦ୍ଧତି ଅନୁଯାୟୀ ଗଣିତ।`,
+      hi: `उत्तर भारत पूर्णिमांत पंचांग (${stNames.hi}): पूर्णिमांत चंद्र मास एवं उत्तर-मध्य भारतीय उदया तिथि परंपरा पर आधारित।`,
+      en: `North India Purnimanta Panchang (${stNames.en}): North/Central Indian Purnimanta lunar-month system anchored to local sunrise.`
     };
   } else if (editionId === 'tamil_thirukanitha') {
     panjikaNotes = {
@@ -3196,81 +3101,11 @@ export function calculateOdiaCalendarDay(
       hi: `अखिल भारतीय दृक पंचांग (${stNames.hi}): चित्रा-पक्ष लाहिड़ी अयनांश एवं स्थानीय अक्षांश-देशांतर पर आधारित सटीक गणना।`,
       en: `All-India Drik Panchang (${stNames.en}): Chitra-Paksha Lahiri Ayanamsa & exact local coordinates determine sunrise, Tithi, and regional holidays.`
     };
-  } else if (isEkadashi) {
-    if (editionId === 'radharaman') {
-      panjikaNotes = {
-        or: 'ରାଧାରମଣ ପାଞ୍ଜି ମତେ: ଦଶମୀ ବିଦ୍ଧା ତ୍ୟାଗ କରି ଶୁଦ୍ଧ ଏକାଦଶୀ ଓ ହରିବାସର ପାଳନ ବିହିତ। ବିଦ୍ଧା ସ୍ପର୍ଶ ଥିଲେ ପରଦିନ ମହାଦ୍ୱାଦଶୀ ବ୍ରତ।',
-        hi: 'राधारमण पंचांग: दशमी विद्धा त्याग कर शुद्ध एकादशी व हरिवासर व्रत।',
-        en: 'Radharaman Panjika: Strict Vaishnava Viddha avoidance; observance on pure Harivasara.'
-      };
-    } else if (editionId === 'khadiratna') {
-      panjikaNotes = {
-        or: 'ଅସଲ ଖଡ଼ିରତ୍ନ ମତେ: ଶ୍ରୀମନ୍ଦିର ରତ୍ନସିଂହାସନ ନୀତି ଅନୁସାରେ ଏକାଦଶୀ ଦିବସରେ ମହାପ୍ରଭୁଙ୍କ ମନ୍ଦିର ବେଢ଼ା ପରିକ୍ରମା ଓ ଦୀପଦାନ।',
-        hi: 'खड़िरत्न पंचांग: श्रीमंदिर रत्नसिंहासन नीति अनुसार एकादशी परिक्रमा व दीपदान।',
-        en: 'Asal Khadiratna: Srimandir Ratnavedi niti dictates Holy Trinity circumambulation and lamp offering.'
-      };
-    } else if (editionId === 'bhagyajyoti') {
-      panjikaNotes = {
-        or: 'ଭାଗ୍ୟଜ୍ୟୋତି (ଦୃକ୍) ମତେ: ଖଗୋଳୀୟ ସୂର୍ଯ୍ୟ-ଚନ୍ଦ୍ର ସ୍ଫୁଟ ଗଣନା ଅନୁସାରେ ଏକାଦଶୀ ତିଥିର ସଠିକ୍ ସମାପ୍ତି ଓ ପାରଣା କାଳ ନିର୍ଦ୍ଧାରିତ।',
-        hi: 'भाग्यज्योति दृक: खगोलीय स्फुट अनुसार सटीक पारणा समय।',
-        en: 'Bhagyajyoti Drik: High precision astronomical calculation of Parana timing.'
-      };
-    } else {
-      panjikaNotes = {
-        or: 'କୋହିନୂର ପ୍ରେସ୍ ମତେ: ମୁକ୍ତିମଣ୍ଡପ ଅନୁମୋଦିତ ଉଦୟ ତିଥି ପରମ୍ପରାରେ ଏକାଦଶୀ ମହାବ୍ରତ ଓ ଉପବାସ ପାଳନୀୟ।',
-        hi: 'कोहिनूर प्रेस: मुक्तिमंडप अनुमोदित उदय तिथि अनुसार एकादशी व्रत।',
-        en: 'Kohinoor Press: Mukti Mandap approved Udaya Tithi rules for Ekadashi fasting.'
-      };
-    }
-  } else if (isSankranti) {
-    if (editionId === 'bhagyajyoti') {
-      panjikaNotes = {
-        or: 'ଭାଗ୍ୟଜ୍ୟୋତି (ଦୃକ୍) ମତେ: ନାସା ଖଗୋଳୀୟ ନିରାୟଣ ସଂକ୍ରାନ୍ତି ସ୍ପର୍ଶ କାଳ ଅନୁସାରେ ପୁଣ୍ୟକାଳ ଗଣନା କରାଯାଇଛି।',
-        hi: 'भाग्यज्योति: खगोलीय संक्रांति स्पर्श अनुसार पुण्यकाल।',
-        en: 'Bhagyajyoti: Astronomical ingress moment defines the exact Punyakala.'
-      };
-    } else {
-      panjikaNotes = {
-        or: 'କୋହିନୂର ଓ ଖଡ଼ିରତ୍ନ ମତେ: ସାମନ୍ତ ଚନ୍ଦ୍ରଶେଖର ସିଂହଙ୍କ ସିଦ୍ଧାନ୍ତ ଦର୍ପଣ ଅନୁଯାୟୀ ସଂକ୍ରାନ୍ତି ପୁଣ୍ୟ ସ୍ନାନ-ଦାନ ବେଳା ନିର୍ଦ୍ଧାରିତ।',
-        hi: 'कोहिनूर व खड़िरत्न: सामंत चंद्रशेखर सिद्धांत दर्पण अनुसार संक्रांति पुण्यकाल।',
-        en: 'Kohinoor & Khadiratna: Siddhanta Darpana tradition governs the auspicious bath and charity window.'
-      };
-    }
-  } else if (editionId === 'khadiratna') {
-    panjikaNotes = {
-      or: 'ଅସଲ ଖଡ଼ିରତ୍ନ ମତେ: ପୁରୀ ଶ୍ରୀମନ୍ଦିର ଛତିଶା ନିଯୋଗର ଦୈନିକ ଧୂପ, ବେଶ ଓ ମହାପ୍ରସାଦ ଭୋଗ ନୀତି ସହିତ ପ୍ରମାଣିତ।',
-      hi: 'खड़िरत्न: पुरी श्रीमंदिर के दैनिक धूप, वेश व महाप्रसाद भोग नीति अनुसार।',
-      en: 'Asal Khadiratna: Synchronized with Puri Srimandir 36-Nijoga servitor rituals, daily Besha, and Mahaprasad.'
-    };
-  } else if (editionId === 'srimandir') {
-    panjikaNotes = {
-      or: 'ଶ୍ରୀମନ୍ଦିର ମୁକ୍ତିମଣ୍ଡପ ମତେ: ଗଜପତି ମହାରାଜାଙ୍କ ଅଙ୍କ ଓ ଶ୍ରୀକ୍ଷେତ୍ର ମୁକ୍ତିମଣ୍ଡପ ପଣ୍ଡିତ ସଭା ଦ୍ୱାରା ସ୍ୱୀକୃତ ଉତ୍କଳୀୟ ପରମ୍ପରା।',
-      hi: 'श्रीमंदिर मुक्तिमंडप: गजपति अंक एवं पुरी मुक्तिमंडप पंडित सभा द्वारा अनुमोदित मानक परंपरा।',
-      en: 'Srimandir Mukti Mandap: Supreme Jagannath Temple scholar council standard with Gajapati Anka reckoning.'
-    };
-  } else if (editionId === 'radharaman') {
-    panjikaNotes = {
-      or: 'ରାଧାରମଣ ପ୍ରେସ୍ ମତେ: ହରିଭକ୍ତି ବିଳାସ ଓ ଗୌଡ଼ୀୟ ବୈଷ୍ଣବ ଶୁଦ୍ଧ-ତିଥି ନିୟମ (ବିଦ୍ଧା ତ୍ୟାଗ) ଅନୁଯାୟୀ ବ୍ରତ-ଉପବାସ ନିର୍ଦ୍ଧାରିତ।',
-      hi: 'राधारमण प्रेस: हरिभक्ति विलास एवं वैष्णव शुद्ध-तिथि नियम के अनुसार व्रत-पर्व विचार।',
-      en: 'Radharaman Press: Vaishnava Hari-Bhakti-Vilasa pure-tithi observance with strict Viddha-tithi avoidance.'
-    };
-  } else if (editionId === 'bhagyajyoti') {
-    panjikaNotes = {
-      or: 'ଭାଗ୍ୟଜ୍ୟୋତି (ଦୃକ୍-ସିଦ୍ଧାନ୍ତ) ମତେ: ଚିତ୍ରା-ପକ୍ଷ ଲାହିଡ଼ୀ ଅୟନାଂଶ ଓ ଆଧୁନିକ ଖଗୋଳୀୟ ସୂର୍ଯ୍ୟ-ଚନ୍ଦ୍ର ସ୍ଫୁଟ ଆଧାରିତ ସଠିକ୍ ଗଣନା।',
-      hi: 'भाग्यज्योति (दृक-सिद्धांत): चित्रा-पक्ष लाहिड़ी अयनांश एवं आधुनिक खगोलीय ग्रह स्फुट आधारित गणना।',
-      en: 'Bhagyajyoti (Drik-Siddhanta): Modern Chitra-Paksha Lahiri astronomical ephemeris anchored to local coordinates.'
-    };
-  } else if (editionId === 'biraja') {
-    panjikaNotes = {
-      or: 'ବିରଜା ପାଞ୍ଜି (ଯାଜପୁର ଶକ୍ତିପୀଠ) ମତେ: ନାଭିଗୟା ମା’ ବିରଜା କ୍ଷେତ୍ରର ଶାକ୍ତ ଓ ସ୍ତ୍ରୋତୀୟ ପରମ୍ପରା ଅନୁସାରେ ଶୁଭ ମୁହୂର୍ତ୍ତ ଓ ପର୍ବ ନିର୍ଣ୍ଣୀତ।',
-      hi: 'बिरजा पंचांग (जाजपुर शक्तिपीठ): माँ बिरजा क्षेत्र की शाक्त एवं पारंपरिक गणना पद्धति पर आधारित।',
-      en: 'Biraja Panjika (Jajpur Shaktipeetha): Traditional Shakta almanac lineage centered on Maa Biraja Kshetra.'
-    };
   } else {
     panjikaNotes = {
-      or: 'କୋହିନୂର ପ୍ରେସ୍ ମତେ: ସାମନ୍ତ ଚନ୍ଦ୍ରଶେଖରଙ୍କ ସିଦ୍ଧାନ୍ତ ଦର୍ପଣ ଓ ପୁରୀ ମୁକ୍ତିମଣ୍ଡପ ପରମ୍ପରାରେ ଦୈନିକ ଖାଦ୍ୟ ନିଷେଧ ଓ ଶୁଭ ବେଳା ସୁନିଶ୍ଚିତ।',
-      hi: 'कोहिनूर प्रेस: सामंत चंद्रशेखर सिद्धांत दर्पण परंपरा अनुसार दैनिक शुभाशुभ विचार।',
-      en: 'Kohinoor Press: Siddhanta Darpana tradition dictates the daily auspicious windows and dietary injunctions.'
+      or: 'ଓଡ଼ିଆ ପାଞ୍ଜି ପଦ୍ଧତି: ପୂର୍ଣ୍ଣିମାନ୍ତ ଚାନ୍ଦ୍ର ମାସ, ସଂକ୍ରାନ୍ତିରୁ ସୌର ମାସ; ସବୁ ସମୟ ଆପଣଙ୍କ ସ୍ଥାନର ସୂର୍ଯ୍ୟୋଦୟରୁ ଗଣିତ।',
+      hi: 'ओड़िया पंचांग पद्धति: पूर्णिमांत चंद्र मास, संक्रांति से सौर मास; सभी समय आपकी जगह के सूर्योदय से निकाले गए।',
+      en: 'Odia Panji tradition: Purnimanta lunar months, solar months from Sankranti; every time is worked out from the sunrise of your place.'
     };
   }
 
@@ -3353,6 +3188,7 @@ export function calculateOdiaCalendarDay(
     sankrantiPunyakala,
     panjika,
     lunarMonthId: lunarMonthObj.id,
+    amantaMonthIdx: prevAma.rashiIdx,
     displayLunarMonthId: displayLunarMonthObj.id,
     isAdhikaMasa,
     lunarMonthName,
@@ -3551,13 +3387,16 @@ const LAGNA_NATURE_I18N: Record<'chara' | 'sthira' | 'dwiswabhava', { hi: string
 };
 
 /**
- * Find the best auspicious Lagna window from a day's computed lagnas.
- * Returns the actual rashi name and time window for Muhurtas,
- * replacing hardcoded static values with real astronomical data.
+ * Find a Lagna of the wanted nature inside the day's good window (minutes of the IST day; may pass
+ * midnight) and give the part of it that lies in the window. Without one, the whole window is given
+ * with the Lagna that covers most of it.
  */
 function findAuspiciousLagnaWindow(
   dailyLagnas: DailyLagnaInfo[] | undefined,
-  requiredNatures: string[] // e.g., ['sthira'] or ['chara', 'dwiswabhava']
+  requiredNatures: string[], // e.g., ['sthira'] or ['chara', 'dwiswabhava']
+  from: number,
+  to: number,
+  nextDayOfMonth: number
 ): {
   shubhaLagna: string;
   shubhaLagnaHi: string;
@@ -3566,59 +3405,29 @@ function findAuspiciousLagnaWindow(
   timeWindowHi: string;
   timeWindowEn: string;
 } {
-  if (!dailyLagnas || dailyLagnas.length === 0) {
-    return {
-      shubhaLagna: 'ଅନୁପଲବ୍ଧ',
-      shubhaLagnaHi: 'अनुपलब्ध',
-      shubhaLagnaEn: 'Unavailable',
-      timeWindow: 'ଅନୁପଲବ୍ଧ',
-      timeWindowHi: 'अनुपलब्ध',
-      timeWindowEn: 'Unavailable'
-    };
-  }
-  const matching = dailyLagnas.filter(l => requiredNatures.includes(l.nature));
-  const pool = matching.length > 0 ? matching : dailyLagnas;
-  // Prefer practical daytime/evening lagna (between sunrise and 10 PM IST) so timeWindow matches selected Lagna 1-to-1
-  const daytimePreferred = pool.find(l => (l.startMinutes % 1440) >= 360 && (l.startMinutes % 1440) < 1320);
-  const best = daytimePreferred || pool[0];
-  const natureInfo = LAGNA_NATURE_I18N[best.nature] || { hi: 'शुभ', en: 'Auspicious' };
-  return {
-    shubhaLagna: `${best.rashiNameOr} ଲଗ୍ନ (${best.natureOr})`,
-    shubhaLagnaHi: `${best.rashiNameHi} लग्न (${natureInfo.hi})`,
-    shubhaLagnaEn: `${best.rashiNameEn} Lagna (${natureInfo.en})`,
-    timeWindow: best.timeRangeOr,
-    timeWindowHi: formatOdiaTimeWindow(best.startMinutes, best.endMinutes).hi,
-    timeWindowEn: best.timeRangeEn
+  const inWindow = (dailyLagnas || [])
+    .map((l) => ({ l, start: Math.max(from, l.startMinutes), end: Math.min(to, l.endMinutes) }))
+    .filter((x) => x.end - x.start > 0);
+  const fits = inWindow.filter((x) => requiredNatures.includes(x.l.nature) && x.end - x.start >= 30);
+  // Prefer a start between 6 AM and 10 PM
+  const practical = fits.find((x) => x.start % 1440 >= 360 && x.start % 1440 < 1320) || fits[0];
+  const chosen = practical || [...inWindow].sort((a, b) => b.end - b.start - (a.end - a.start))[0];
+  const time = practical ? formatOdiaTimeWindow(practical.start, practical.end) : formatOdiaTimeWindow(from, to);
+  // After midnight it is the next date: say which one.
+  const late = (practical ? practical.end : to) > 1440;
+  const times = {
+    timeWindow: late ? `${time.or} (${formatOdiaNum(nextDayOfMonth)} ତାରିଖ)` : time.or,
+    timeWindowHi: late ? `${time.hi} (${formatDevanagariNum(nextDayOfMonth)} तारीख)` : time.hi,
+    timeWindowEn: late ? `${time.en} (date ${nextDayOfMonth})` : time.en
   };
-}
-
-/**
- * Check Guru (Jupiter) and Shukra (Venus) combustion status.
- * Guru is combust when within 11° of Sun, Shukra within 10°.
- * Returns true if BOTH are free from combustion (shuddhi).
- */
-function checkGuruShukraShuddhi(dayInfo: DynamicOdiaDayInfo): { isShuddh: boolean; statusOr: string } {
-  const planets = calculatePlanetaryPositions(dayInfo.date);
-  const sunDeg = normalizeDegrees(planets.sun);
-  const jupDeg = normalizeDegrees(planets.jupiter);
-  const venDeg = normalizeDegrees(planets.venus);
-
-  // Angular separation (shortest arc)
-  const jupSep = Math.min(Math.abs(jupDeg - sunDeg), 360 - Math.abs(jupDeg - sunDeg));
-  const venSep = Math.min(Math.abs(venDeg - sunDeg), 360 - Math.abs(venDeg - sunDeg));
-
-  const isGuruAsta = jupSep < 11;
-  const isShukraAsta = venSep < 10;
-
-  if (!isGuruAsta && !isShukraAsta) {
-    return { isShuddh: true, statusOr: 'ଗୁରୁ-ଶୁକ୍ର ଶୁଦ୍ଧି ପ୍ରାପ୍ତ।' };
-  } else if (isGuruAsta && isShukraAsta) {
-    return { isShuddh: false, statusOr: 'ଗୁରୁ ଓ ଶୁକ୍ର ଉଭୟ ଅସ୍ତ — ବିବାହାଦି ବର୍ଜ୍ୟ।' };
-  } else if (isGuruAsta) {
-    return { isShuddh: false, statusOr: 'ଗୁରୁ ଅସ୍ତ — ବିବାହ/ବ୍ରତୋପନୟନ ବର୍ଜ୍ୟ।' };
-  } else {
-    return { isShuddh: false, statusOr: 'ଶୁକ୍ର ଅସ୍ତ — ବିବାହ ବର୍ଜ୍ୟ।' };
-  }
+  if (!chosen) return { shubhaLagna: 'ଅନୁପଲବ୍ଧ', shubhaLagnaHi: 'अनुपलब्ध', shubhaLagnaEn: 'Unavailable', ...times };
+  const natureInfo = LAGNA_NATURE_I18N[chosen.l.nature] || { hi: 'शुभ', en: 'Auspicious' };
+  return {
+    shubhaLagna: `${chosen.l.rashiNameOr} ଲଗ୍ନ (${chosen.l.natureOr})`,
+    shubhaLagnaHi: `${chosen.l.rashiNameHi} लग्न (${natureInfo.hi})`,
+    shubhaLagnaEn: `${chosen.l.rashiNameEn} Lagna (${natureInfo.en})`,
+    ...times
+  };
 }
 
 export function calculateMonthMuhurtas(
@@ -3650,12 +3459,8 @@ export function calculateMonthMuhurtas(
         ? precomputedMonthDays[d - 1]
         : calculateOdiaCalendarDay(dt, lat, lon, editionId, stateEn);
     const panjika = dayInfo.panjika;
-    const tithiNum = panjika.tithi.number;
-    const isShukla = panjika.tithi.paksha === 'Shukla';
-    const monthId = dayInfo.odiaSolarMonth.id;
     const weekday = dayInfo.weekdayIdx; // IST-anchored 0=Sun..6=Sat
     const isOdishaMuhurta = !stateEn || stateEn === 'Odisha';
-    const nakshatraName = panjika.nakshatra.nameKey;
     const odiaSolarDate = isOdishaMuhurta
       ? `${formatOdiaNum(dayInfo.odiaSolarDay)} ${dayInfo.odiaSolarMonth.nameOr}`
       : dayInfo.regionalCalendar?.isSolarPrimary
@@ -3663,11 +3468,6 @@ export function calculateMonthMuhurtas(
       : dayInfo.lunarMonthName.or;
     const dateStr = dayInfo.dateStr;
     const dayName = WEEKDAY_NAMES_MAP[weekday];
-    const tithiNameEn = panjika.tithi.nameKey;
-    const tithiNameOr = `${isShukla ? 'ଶୁକ୍ଳ' : 'କୃଷ୍ଣ'} ${getOdiaTithiOnly(tithiNum)}`;
-    const tithiNameHi = `${isShukla ? 'शुक्ल' : 'कृष्ण'} ${getHindiTithiOnly(tithiNum)}`;
-    const nakshatraNameOr = NAKSHATRA_OR_MAP[nakshatraName] || nakshatraName;
-    const nakshatraNameHi = NAKSHATRA_HI_MAP[nakshatraName] || nakshatraName;
     const solarDateHi = isOdishaMuhurta
       ? `${formatDevanagariNum(dayInfo.odiaSolarDay)} ${dayInfo.odiaSolarMonth.nameHi}`
       : dayInfo.regionalCalendar?.isSolarPrimary
@@ -3678,7 +3478,6 @@ export function calculateMonthMuhurtas(
       : dayInfo.regionalCalendar?.isSolarPrimary
       ? dayInfo.regionalCalendar.fullDateLine.en
       : dayInfo.lunarMonthName.en;
-    const guruShukraShuddhi = checkGuruShukraShuddhi(dayInfo);
     const commonDayFields = {
       date: dt,
       dateStr,
@@ -3687,22 +3486,39 @@ export function calculateMonthMuhurtas(
       dayOfWeekEn: dayName.en,
       odiaSolarDate,
       solarDateHi,
-      solarDateEn,
-      tithiNameOr,
-      tithiNameHi,
-      tithiNameEn,
-      nakshatraNameOr,
-      nakshatraNameHi,
-      nakshatraNameEn: nakshatraName
+      solarDateEn
     };
 
-    // 1. Vivaha Muhurta (ବିବାହ ମୁହୂର୍ତ୍ତ) — strictly requires Guru & Shukra Shuddhi and non-Adhika month
-    const isVivahaMonth = ['baisakha', 'jyestha', 'magha', 'phalguna'].includes(monthId) || (monthId === 'asadha' && isShukla && tithiNum <= 10);
-    const vivahaNakshatras = ['Rohini', 'Mrigashira', 'Magha', 'Uttara Phalguni', 'Hasta', 'Swati', 'Anuradha', 'Mula', 'Uttara Ashadha', 'Uttara Bhadrapada', 'Revati'];
-    const isVivahaTithi = [2, 3, 5, 7, 10, 11, 12, 13, 17, 18, 20, 22].includes(tithiNum);
-    const isVivahaVara = [0, 1, 3, 4, 5].includes(weekday);
+    const civil = { year: dt.getFullYear(), month: dt.getMonth(), day: dt.getDate() };
+    const midnight = istInstantFromTotalMinutes(civil, 0).getTime();
+    const sunriseMin = timeStringToMinutes(panjika.sunrise);
+    const amantaMonth = dayInfo.amantaMonthIdx;
+    const windows = samskaraWindows({
+      sunrise: midnight + sunriseMin * 60000,
+      sunset: midnight + timeStringToMinutes(panjika.sunset) * 60000,
+      nextSunrise: midnight + (sunriseMin + 1440) * 60000,
+      weekday,
+      isAdhikaMasa: !!dayInfo.isAdhikaMasa,
+      isChaturmas: isChaturmasDay(amantaMonth, panjika.tithi.number),
+      amantaMonth
+    });
+    /** Tithi, nakshatra, Lagna and time of the good window (not of sunrise). */
+    const windowFields = (w: SamskaraWindow, natures: string[]) => {
+      const shukla = w.tithi <= 15;
+      const nakshatraName = NAKSHATRA_NAMES[w.nakshatra];
+      return {
+        tithiNameOr: `${shukla ? 'ଶୁକ୍ଳ' : 'କୃଷ୍ଣ'} ${getOdiaTithiOnly(w.tithi)}`,
+        tithiNameHi: `${shukla ? 'शुक्ल' : 'कृष्ण'} ${getHindiTithiOnly(w.tithi)}`,
+        tithiNameEn: w.tithi === 30 ? 'Amavasya' : `${shukla ? 'Shukla' : 'Krishna'} ${TITHI_NAMES[(w.tithi - 1) % 15]}`,
+        nakshatraNameOr: NAKSHATRA_OR_MAP[nakshatraName] || nakshatraName,
+        nakshatraNameHi: NAKSHATRA_HI_MAP[nakshatraName] || nakshatraName,
+        nakshatraNameEn: nakshatraName,
+        ...findAuspiciousLagnaWindow(dayInfo.dailyLagnas, natures, Math.ceil((w.from - midnight) / 60000), Math.floor((w.to - midnight) / 60000), new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1).getDate())
+      };
+    };
 
-    if (!dayInfo.isAdhikaMasa && guruShukraShuddhi.isShuddh && isVivahaMonth && vivahaNakshatras.includes(nakshatraName) && isVivahaTithi && isVivahaVara) {
+    // 1. Vivaha (ବିବାହ ମୁହୂର୍ତ୍ତ)
+    if (windows.vivaha) {
       list.push({
         id: `vivaha_${dateStr}`,
         type: 'vivaha',
@@ -3710,20 +3526,15 @@ export function calculateMonthMuhurtas(
         typeHi: 'विवाह मुहूर्त',
         typeEn: 'Marriage Muhurta',
         ...commonDayFields,
-        ...findAuspiciousLagnaWindow(dayInfo.dailyLagnas, ['sthira', 'dwiswabhava']),
-        significanceOr: `ଶୁଦ୍ଧ ଗୋଧୂଳି ଓ ଶୁଭ ଲଗ୍ନରେ ପାଣିଗ୍ରହଣ ଅନୁକୂଳ। ${guruShukraShuddhi.statusOr}`,
+        ...windowFields(windows.vivaha, ['sthira', 'dwiswabhava']),
+        significanceOr: `ଶୁଦ୍ଧ ଗୋଧୂଳି ଓ ଶୁଭ ଲଗ୍ନରେ ପାଣିଗ୍ରହଣ ଅନୁକୂଳ। ଗୁରୁ-ଶୁକ୍ର ଶୁଦ୍ଧି ପ୍ରାପ୍ତ।`,
         significanceHi: 'विवाह संस्कार हेतु श्रेष्ठ लग्न व नक्षत्र संयोग। गुरु-शुक्र उदित एवं शुद्ध।',
         significanceEn: 'Highly auspicious planetary alignment for marriage ceremonies with Guru-Shukra purity.'
       });
     }
 
-    // 2. Bratopanayana Muhurta (ବ୍ରତୋପନୟନ / ବ୍ରତଘର) — requires Guru Shuddhi and non-Adhika month
-    const isUpanayanaMonth = ['magha', 'phalguna', 'chaitra', 'baisakha', 'jyestha'].includes(monthId);
-    const upanayanaNakshatras = ['Ashwini', 'Rohini', 'Mrigashira', 'Punarvasu', 'Pushya', 'Hasta', 'Chitra', 'Swati', 'Anuradha', 'Shravana', 'Dhanishta', 'Shatabhisha'];
-    const isUpanayanaTithi = isShukla && [2, 3, 5, 7, 10, 11].includes(tithiNum);
-    const isUpanayanaVara = [0, 1, 3, 4, 5].includes(weekday);
-
-    if (!dayInfo.isAdhikaMasa && guruShukraShuddhi.isShuddh && isUpanayanaMonth && upanayanaNakshatras.includes(nakshatraName) && isUpanayanaTithi && isUpanayanaVara) {
+    // 2. Bratopanayana (ବ୍ରତୋପନୟନ / ବ୍ରତଘର)
+    if (windows.bratopanayana) {
       list.push({
         id: `brato_${dateStr}`,
         type: 'bratopanayana',
@@ -3731,19 +3542,15 @@ export function calculateMonthMuhurtas(
         typeHi: 'उपनयन (जनेऊ) संस्कार',
         typeEn: 'Sacred Thread (Upanayana)',
         ...commonDayFields,
-        ...findAuspiciousLagnaWindow(dayInfo.dailyLagnas, ['chara', 'dwiswabhava']),
+        ...windowFields(windows.bratopanayana, ['chara', 'dwiswabhava']),
         significanceOr: 'ଉତ୍ତରାୟଣ ପୂଣ୍ୟ କାଳରେ ଗାୟତ୍ରୀ ଦୀକ୍ଷା ଓ ଯଜ୍ଞୋପବୀତ ଧାରଣ ପାଇଁ ଅତୀବ ପ୍ରଶସ୍ତ।',
         significanceHi: 'गायत्री दीक्षा व यज्ञोपवीत धारण हेतु शुभ वेला।',
         significanceEn: 'Auspicious time for sacred thread ceremony and Gayatri initiation during Uttarayana.'
       });
     }
 
-    // 3. Gruha Pravesha Muhurta (ଗୃହପ୍ରବେଶ) — non-Adhika month
-    const gruhaNakshatras = ['Rohini', 'Mrigashira', 'Uttara Phalguni', 'Chitra', 'Anuradha', 'Uttara Ashadha', 'Uttara Bhadrapada', 'Revati'];
-    const isGruhaTithi = isShukla && [2, 3, 5, 7, 8, 10, 11, 13].includes(tithiNum);
-    const isGruhaVara = [1, 3, 4, 5].includes(weekday);
-
-    if (!dayInfo.isAdhikaMasa && gruhaNakshatras.includes(nakshatraName) && isGruhaTithi && isGruhaVara && !['pausha', 'chaitra'].includes(monthId)) {
+    // 3. Gruha Pravesha (ଗୃହପ୍ରବେଶ)
+    if (windows.gruhapravesha) {
       list.push({
         id: `gruha_${dateStr}`,
         type: 'gruhapravesha',
@@ -3751,19 +3558,15 @@ export function calculateMonthMuhurtas(
         typeHi: 'गृह प्रवेश / वास्तु पूजा',
         typeEn: 'Housewarming (Gruha Pravesha)',
         ...commonDayFields,
-        ...findAuspiciousLagnaWindow(dayInfo.dailyLagnas, ['sthira']),
+        ...windowFields(windows.gruhapravesha, ['sthira']),
         significanceOr: 'ସ୍ଥିର ଲଗ୍ନରେ ବାସ୍ତୁ ଶାନ୍ତି ଓ ଗୃହପ୍ରବେଶ ଦ୍ୱାରା ଅଖଣ୍ଡ ସୁଖ, ସମୃଦ୍ଧି ପ୍ରାପ୍ତି ହୁଏ।',
         significanceHi: 'स्थिर लग्न में गृह प्रवेश से सुख-शांति व समृद्धि की प्राप्ति होती है।',
         significanceEn: 'Bestows peace and perpetual family harmony with Vastu Shanti and Sthira Lagna.'
       });
     }
 
-    // 4. Vahana Muhurta (ଯାନବାହନ କ୍ରୟ)
-    const vahanaNakshatras = ['Ashwini', 'Rohini', 'Punarvasu', 'Pushya', 'Hasta', 'Swati', 'Shravana', 'Shatabhisha'];
-    const isVahanaTithi = ![4, 9, 14, 19, 24, 29, 30].includes(tithiNum);
-    const isVahanaVara = [0, 1, 3, 4, 5].includes(weekday);
-
-    if (vahanaNakshatras.includes(nakshatraName) && isVahanaTithi && isVahanaVara) {
+    // 4. Vahana (ଯାନବାହନ କ୍ରୟ)
+    if (windows.vahana) {
       list.push({
         id: `vahana_${dateStr}`,
         type: 'vahana',
@@ -3771,16 +3574,15 @@ export function calculateMonthMuhurtas(
         typeHi: 'वाहन क्रय मुहूर्त',
         typeEn: 'Vehicle Purchase Muhurta',
         ...commonDayFields,
-        ...findAuspiciousLagnaWindow(dayInfo.dailyLagnas, ['chara', 'dwiswabhava']),
+        ...windowFields(windows.vahana, ['chara', 'dwiswabhava']),
         significanceOr: 'ଶୁଭ ଲଗ୍ନ ଓ ମୁହୂର୍ତ୍ତରେ ଯାନବାହନ କ୍ରୟ ଓ ପୂଜନ କଲେ ଯାତ୍ରା ସୁରକ୍ଷିତ ଓ ମଙ୍ଗଳମୟ ରହେ।',
         significanceHi: 'शुभ लग्न व मुहूर्त में वाहन क्रय करना सुरक्षित यात्रा व समृद्धि प्रदान करता है।',
         significanceEn: 'Purchasing a vehicle during this auspicious Lagna & Muhurta promotes safety and prosperity.'
       });
     }
 
-    // 5. Vyavasaya Muhurta (ବ୍ୟବସାୟ ଶୁଭାରମ୍ଭ / ଦୋକାନ ପ୍ରତିଷ୍ଠା)
-    const vyavasayaNakshatras = ['Pushya', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Anuradha', 'Revati'];
-    if (vyavasayaNakshatras.includes(nakshatraName) && isShukla && [2, 3, 5, 7, 10, 11].includes(tithiNum) && [1, 3, 4, 5].includes(weekday)) {
+    // 5. Vyavasaya (ବ୍ୟବସାୟ ଶୁଭାରମ୍ଭ / ଦୋକାନ ପ୍ରତିଷ୍ଠା)
+    if (windows.vyavasaya) {
       list.push({
         id: `vyavasaya_${dateStr}`,
         type: 'vyavasaya',
@@ -3788,16 +3590,15 @@ export function calculateMonthMuhurtas(
         typeHi: 'व्यापार शुभारंभ मुहूर्त',
         typeEn: 'Business Launch Muhurta',
         ...commonDayFields,
-        ...findAuspiciousLagnaWindow(dayInfo.dailyLagnas, ['dwiswabhava', 'sthira']),
+        ...windowFields(windows.vyavasaya, ['dwiswabhava', 'sthira']),
         significanceOr: 'ଶୁଭ ଲଗ୍ନ ଓ ମୁହୂର୍ତ୍ତରେ ନୂତନ ବ୍ୟବସାୟ, ଦୋକାନ ଆରମ୍ଭ କଲେ ଲକ୍ଷ୍ମୀ କୃପା ସର୍ବଦା ବଜାୟ ରହେ।',
         significanceHi: 'शुभ लग्न व मुहूर्त में दुकान या व्यवसाय शुरू करने से लक्ष्मी जी की कृपा रहती है।',
         significanceEn: 'Invokes perpetual prosperity and divine blessings of Goddess Lakshmi.'
       });
     }
 
-    // 6. Namakarana & Annaprashana Muhurta (ନାମକରଣ ଓ ଅନ୍ନପ୍ରାଶନ)
-    const namakaranaNakshatras = ['Ashwini', 'Rohini', 'Mrigashira', 'Punarvasu', 'Pushya', 'Hasta', 'Anuradha', 'Shravana', 'Revati'];
-    if (namakaranaNakshatras.includes(nakshatraName) && isShukla && [2, 3, 5, 7, 10, 12].includes(tithiNum) && [1, 3, 4, 5].includes(weekday)) {
+    // 6. Namakarana & Annaprashana (ନାମକରଣ ଓ ଅନ୍ନପ୍ରାଶନ)
+    if (windows.namakarana) {
       list.push({
         id: `namakarana_${dateStr}`,
         type: 'namakarana',
@@ -3805,16 +3606,15 @@ export function calculateMonthMuhurtas(
         typeHi: 'नामकरण एवं अन्नप्राशन',
         typeEn: 'Namakarana & Annaprashana',
         ...commonDayFields,
-        ...findAuspiciousLagnaWindow(dayInfo.dailyLagnas, ['dwiswabhava']),
+        ...windowFields(windows.namakarana, ['dwiswabhava']),
         significanceOr: 'ଶିଶୁର ଦୀର୍ଘ ଆୟୁ, ଆରୋଗ୍ୟ ଓ ସୌଭାଗ୍ୟ ପ୍ରାପ୍ତି ପାଇଁ ପବିତ୍ର ନାମକରଣ ଓ ପ୍ରଥମ ଅନ୍ନପ୍ରାଶନ ବିହିତ।',
         significanceHi: 'शिशु के दीर्घायु व उत्तम स्वास्थ्य हेतु पावन नामकरण व अन्नप्राशन वेला।',
         significanceEn: 'Auspicious timing for giving the sacred name and first grain offering to the child.'
       });
     }
 
-    // 7. Bhoomi Puja & Gruharambha (ଭୂମିପୂଜା ଓ ଗୃହନିର୍ମାଣ ଶୁଭାରମ୍ଭ) — non-Adhika month
-    const bhoomiNakshatras = ['Rohini', 'Mrigashira', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Anuradha', 'Uttara Ashadha', 'Uttara Bhadrapada'];
-    if (!dayInfo.isAdhikaMasa && bhoomiNakshatras.includes(nakshatraName) && isShukla && [2, 3, 5, 7, 10, 13].includes(tithiNum) && [1, 3, 4, 5].includes(weekday) && !['chaitra', 'jyestha', 'asadha'].includes(monthId)) {
+    // 7. Bhoomi Puja & Gruharambha (ଭୂମିପୂଜା ଓ ଗୃହନିର୍ମାଣ ଶୁଭାରମ୍ଭ)
+    if (windows.bhoomipuja) {
       list.push({
         id: `bhoomipuja_${dateStr}`,
         type: 'bhoomipuja',
@@ -3822,7 +3622,7 @@ export function calculateMonthMuhurtas(
         typeHi: 'भूमि पूजन एवं गृहारंभ',
         typeEn: 'Foundation Laying (Bhoomi Puja)',
         ...commonDayFields,
-        ...findAuspiciousLagnaWindow(dayInfo.dailyLagnas, ['sthira']),
+        ...windowFields(windows.bhoomipuja, ['sthira']),
         significanceOr: 'ବାସ୍ତୁଦେବତା ଓ ଅନନ୍ତ କୂର୍ମଙ୍କୁ ପୂଜା କରି ଗୃହ ଭିତ୍ତିପ୍ରସ୍ତର ସ୍ଥାପନ କଲେ ନିର୍ମାଣ ନିର୍ବିଘ୍ନ ହୁଏ।',
         significanceHi: 'वास्तु देवता व शेषनाग पूजन सहित गृह निर्माण प्रारंभ हेतु शुभ मुहूर्त।',
         significanceEn: 'Sacred foundation laying ensuring obstacle-free construction with Vastu and Sheshanaga blessings.'
@@ -4098,11 +3898,6 @@ export const CHHAPANA_BHOGA_LIST: ChhapanaBhogaItem[] = [
   { id: 56, nameOr: 'ମାଖନ ମିଶ୍ରି', nameHi: 'माखन मिश्री', nameEn: 'Makhana Mishri', category: 'dugdhajata', categoryOr: 'ଦୁଗ୍ଧଜାତ ଭୋଗ', categoryHi: 'दुग्ध भोग', categoryEn: 'Milk/Curd Sweet', mainIngredients: 'ସଜ ଘରୋଇ ଲହୁଣୀ, ଧଳା ମିଶ୍ରି ଗୁଣ୍ଡ', significanceOr: 'ବାଳଗୋପାଳ ଶ୍ରୀଜଗନ୍ନାଥଙ୍କ ଅତି ପ୍ରିୟ ସ୍ନେହର ଭୋଗ।' }
 ];
 
-// ==========================================
-// REAL ASTRONOMICAL ECLIPSE TIMETABLE (1950–2100+ Future-Proof via eclipse_engine.ts)
-// ==========================================
-export const ODISHA_ECLIPSES: OdishaEclipseEvent[] = buildMultiYearOdishaEclipses(2025, 2030);
-
 
 // =========================================================================
 // NAVAGRAHA REAL ASTRONOMICAL SPUTA & PANJIKA COMPARISON ENGINE
@@ -4230,251 +4025,6 @@ export function calculateNavagrahaSputa(date: Date): NavagrahaSputa {
     ayanamsaStrHi: `${formatDevanagariNum(ayanD)}° ${formatDevanagariNum(ayanM)}' ${formatDevanagariNum(ayanS)}" (लाहिड़ी)`,
     ayanamsaStrEn: `${ayanD}° ${ayanM}' ${ayanS}" (Lahiri)`
   };
-}
-
-export interface PanjikaComparisonEntry {
-  edition: OdiaPanjikaEdition;
-  tithiDurationStrOr: string;
-  tithiDurationStrHi?: string;
-  tithiDurationStrEn?: string;
-  nakshatraDurationStrOr: string;
-  nakshatraDurationStrHi?: string;
-  nakshatraDurationStrEn?: string;
-  nakshatraPada: number;
-  rahuKaalOr: string;
-  rahuKaalHi?: string;
-  rahuKaalEn?: string;
-  vrataRuleOr: string;
-  vrataRuleHi?: string;
-  vrataRuleEn?: string;
-  srimandirNitiOr: string;
-  traditionNoteHi?: string;
-  traditionNoteEn?: string;
-  specialFeaturesOr: string;
-  authorityEndorsementOr: string;
-}
-
-export function calculatePanjikaComparison(
-  date: Date,
-  lat: number = 19.8135,
-  lon: number = 85.8312,
-  stateEn: string = 'Odisha'
-): PanjikaComparisonEntry[] {
-  const EDITION_META: Record<string, {
-    hqLat: number;
-    hqLon: number;
-    hqNameOr: string;
-    vrataRuleOr: string;
-    vrataRuleHi?: string;
-    vrataRuleEn?: string;
-    srimandirNitiOr: string;
-    traditionNoteHi?: string;
-    traditionNoteEn?: string;
-  }> = {
-    kohinoor: {
-      hqLat: 20.4625,
-      hqLon: 85.8830,
-      hqNameOr: 'କଟକ ମାନଦଣ୍ଡ',
-      vrataRuleOr: 'ମୁକ୍ତିମଣ୍ଡପ ପଣ୍ଡିତସଭା ସମ୍ମତ ଉଦୟ ତିଥି ଓ କଳା-ବ୍ୟାପ୍ତି ବିଚାରରେ ବ୍ରତ-ଉପବାସ ନିର୍ଦ୍ଧାରଣ।',
-      srimandirNitiOr: 'ଶ୍ରୀମନ୍ଦିର ଓ ଓଡ଼ିଶା ଗୃହସ୍ଥ ପରମ୍ପରାରେ ସର୍ବମାନ୍ୟ ନୀତି ଓ ପର୍ବ ସାରଣୀ।'
-    },
-    khadiratna: {
-      hqLat: 19.8135,
-      hqLon: 85.8312,
-      hqNameOr: 'ଶ୍ରୀକ୍ଷେତ୍ର ପୁରୀ',
-      vrataRuleOr: 'ପ୍ରାଚୀନ ପଠାଣି ସାମନ୍ତ ସିଦ୍ଧାନ୍ତ ଦର୍ପଣ ଓ ପୁରୀ ଶ୍ରୀମନ୍ଦିର ତିଥି-ଦଣ୍ଡ ଗଣନା ଆଧାରିତ।',
-      srimandirNitiOr: 'ଶ୍ରୀମନ୍ଦିର ୩୬ ନିଯୋଗ, ଦୈନିକ ଆଳତି-ଧୂପ ଓ ବିଶେଷ ବେଶ ନୀତି ପାଇଁ ମୁଖ୍ୟ ଆଧାର।'
-    },
-    radharaman: {
-      hqLat: 20.4625,
-      hqLon: 85.8830,
-      hqNameOr: 'କଟକ ପ୍ରାଚୀନ',
-      vrataRuleOr: 'ଉତ୍କଳୀୟ ସ୍ମାର୍ତ୍ତ ନିୟମ ଓ ପୂର୍ବାହ୍ନ/ପ୍ରଦୋଷ ବ୍ୟାପ୍ତି ଅନୁସାରେ ଶ୍ରାଦ୍ଧ ଓ ଏକାଦଶୀ ନିଷ୍ପତ୍ତି।',
-      srimandirNitiOr: 'ପାରମ୍ପରିକ ପୂଜା, ବ୍ରତକଥା ଓ ବ୍ରହ୍ମୋତ୍ସବ ନୀତି ସହ ସମନ୍ୱିତ।'
-    },
-    bhagyajyoti: {
-      hqLat: 20.2961,
-      hqLon: 85.8245,
-      hqNameOr: 'ଭୁବନେଶ୍ୱର ଦୃକ୍',
-      vrataRuleOr: 'ଆଧୁନିକ ଦୃକ୍-ସିଦ୍ଧାନ୍ତ (ଚିତ୍ରା ପକ୍ଷ ଲାହିଡ଼ୀ ଅୟନାଂଶ) ଅନୁସାରେ ପ୍ରତ୍ୟକ୍ଷ ତିଥି-ସନ୍ଧି ଗଣନା।',
-      srimandirNitiOr: 'ମହାଜାଗତିକ ଗ୍ରହ-ନକ୍ଷତ୍ର ସ୍ଫୁଟ ସହ ଶ୍ରୀମନ୍ଦିର ପର୍ବ ସମନ୍ୱୟ।'
-    },
-    biraja: {
-      hqLat: 20.8484,
-      hqLon: 86.3377,
-      hqNameOr: 'ଯାଜପୁର ବିରଜା କ୍ଷେତ୍ର',
-      vrataRuleOr: 'ଉତ୍ତର-ଉପକୂଳ ଓଡ଼ିଶା ଓ ବିରଜା କ୍ଷେତ୍ର ଶାକ୍ତ ପରମ୍ପରା ଅନୁସାରେ ଉଦୟ-ତିଥି ବିଧାନ।',
-      srimandirNitiOr: 'ମା’ ବିରଜା ପୀଠର ଶାକ୍ତ ନୀତି ସହ ଶ୍ରୀଜଗନ୍ନାଥ ପର୍ବପର୍ବାଣି ପାଳନ।'
-    },
-    srimandir: {
-      hqLat: 19.8049,
-      hqLon: 85.8179,
-      hqNameOr: 'ବଡ଼ଦେଉଳ ଶ୍ରୀକ୍ଷେତ୍ର',
-      vrataRuleOr: 'ଶ୍ରୀଜଗନ୍ନାଥ ମନ୍ଦିର ପ୍ରଶାସନ ଓ ପୂଜାପଣ୍ଡା ନିଯୋଗର ପ୍ରତ୍ୟକ୍ଷ ସ୍ୱୀକୃତ ତିଥି-ବ୍ରତ ନିୟମ।',
-      srimandirNitiOr: 'ମଙ୍ଗଳ ଆଳତିରୁ ବଡ଼ସିଂହାର ପହୁଡ଼ ପର୍ଯ୍ୟନ୍ତ ଶ୍ରୀମନ୍ଦିର ମୂଳ ନୀତି-ନିର୍ଘଣ୍ଟ।'
-    },
-    drik_all_india: {
-      hqLat: lat,
-      hqLon: lon,
-      hqNameOr: 'ସ୍ଥାନୀୟ ଅକ୍ଷାଂଶ-ଦ୍ରାଘିମା',
-      vrataRuleOr: 'ସମସ୍ତ ୨୮ ରାଜ୍ୟ ଓ ୮ କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ ପାଇଁ ଚିତ୍ରା-ପକ୍ଷ ଲାହିଡ଼ୀ ଅୟନାଂଶ ଏବଂ ସ୍ଥାନୀୟ ସୂର୍ଯ୍ୟୋଦୟ ଆଧାରିତ ତିଥି-ନକ୍ଷତ୍ର ନିୟମ।',
-      vrataRuleHi: 'सभी २८ राज्यों व ८ केंद्र शासित प्रदेशों के लिए चित्रा-पक्ष लाहिड़ी अयनांश तथा स्थानीय सूर्योदय आधारित पंचांग विधि।',
-      vrataRuleEn: 'Lahiri Chitra-Paksha astronomical Panchang using exact local sunrise and Tithi boundaries.',
-      srimandirNitiOr: 'ଅଖିଳ ଭାରତୀୟ ଦୃକ୍ ସିଦ୍ଧାନ୍ତ ମାନକ',
-      traditionNoteHi: 'अखिल भारतीय दृक सिद्धांत मानक',
-      traditionNoteEn: 'All-India Drik Astronomical Standard'
-    },
-    kashi_purnimanta: {
-      hqLat: lat,
-      hqLon: lon,
-      hqNameOr: 'ସ୍ଥାନୀୟ ସୂର୍ଯ୍ୟୋଦୟ (ପୂର୍ଣ୍ଣିମାନ୍ତ)',
-      vrataRuleOr: 'ପୂର୍ଣ୍ଣିମାରେ ଚାନ୍ଦ୍ରମାସ ସମାପ୍ତ ହେଉଥିବା ଉତ୍ତର ଓ ମଧ୍ୟ ଭାରତୀୟ ପୂର୍ଣ୍ଣିମାନ୍ତ ପରମ୍ପରା (ସ୍ମାର୍ତ୍ତ ଓ ବୈଷ୍ଣବ ଉଦୟ-ତିଥି ନିୟମ)।',
-      vrataRuleHi: 'पूर्णिमांत चंद्र मास (पूर्णिमा को मास समापन) एवं काशी विद्वत् परंपरा के अनुसार व्रत-पर्व निर्णय।',
-      vrataRuleEn: 'North & Central India Purnimanta tradition (lunar month ends on Purnima) with Kashi Vrata rules.',
-      srimandirNitiOr: 'କାଶୀ ବିଶ୍ୱନାଥ (ଉତ୍ତର ଭାରତ ପୂର୍ଣ୍ଣିମାନ୍ତ ପରମ୍ପରା)',
-      traditionNoteHi: 'काशी विश्वनाथ पूर्णिमांत परंपरा',
-      traditionNoteEn: 'Kashi Vishwanath Purnimanta Standard'
-    },
-    amanta_west_south: {
-      hqLat: lat,
-      hqLon: lon,
-      hqNameOr: 'ସ୍ଥାନୀୟ ସୂର୍ଯ୍ୟୋଦୟ (ଅମାନ୍ତ)',
-      vrataRuleOr: 'ଅମାବାସ୍ୟାରେ ଚାନ୍ଦ୍ରମାସ ସମାପ୍ତ ହେଉଥିବା ପଶ୍ଚିମ ଓ ଦକ୍ଷିଣ ଭାରତୀୟ ଅମାନ୍ତ ପରମ୍ପରା (ଶୁକ୍ଳ ପ୍ରତିପଦାରୁ ଅମାବାସ୍ୟା)।',
-      vrataRuleHi: 'अमावस्यांत (अमांत) चंद्र मास — शुक्ल प्रतिपदा से अमावस्या तक मास गणना एवं क्षेत्रीय व्रत विधि।',
-      vrataRuleEn: 'West & South India Amanta tradition (lunar month runs Shukla Pratipada through Amavasya).',
-      srimandirNitiOr: 'ପଶ୍ଚିମ ଓ ଦକ୍ଷିଣ ଭାରତୀୟ ଅମାନ୍ତ ମାନଦଣ୍ଡ',
-      traditionNoteHi: 'महाराष्ट्र, गुजरात एवं दक्षिण भारत अमांत परंपरा',
-      traditionNoteEn: 'West & South India Amanta Standard'
-    },
-    tamil_thirukanitha: {
-      hqLat: lat,
-      hqLon: lon,
-      hqNameOr: 'ସ୍ଥାନୀୟ ସୂର୍ଯ୍ୟୋଦୟ (ତିରୁକଣିତ)',
-      vrataRuleOr: 'ସୂର୍ଯ୍ୟାସ୍ତ ସଂକ୍ରାନ୍ତି ନିୟମ, ଚିତ୍ତିରାଇ ରୁ ପଙ୍ଗୁନୀ ସୌର ମାସ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍ ବିଚାର।',
-      vrataRuleHi: 'सूर्यास्त संक्रांति नियम, चित्तिरई-पंगुनी तमिल सौर मास, गौरी नल्ल नेरम् व तिरुवल्लुवर वर्ष।',
-      vrataRuleEn: 'Tamil Thirukanitha sunset Sankranti rule with 60-year Samvatsara, Thiruvalluvar era & Gowri Nalla Neram.',
-      srimandirNitiOr: 'ତାମିଲ ତିରୁକଣିତ ସୌର ପଞ୍ଚାଙ୍ଗମ୍',
-      traditionNoteHi: 'तमिलनाडु व पुदुचेरी तिरुकणित मानक',
-      traditionNoteEn: 'Tamil Thirukanitha Solar Standard'
-    },
-    kerala_kollavarsham: {
-      hqLat: lat,
-      hqLon: lon,
-      hqNameOr: 'ସ୍ଥାନୀୟ ସୂର୍ଯ୍ୟୋଦୟ (କୋଲ୍ଲବର୍ଷମ୍)',
-      vrataRuleOr: '୧୮ ଘଟିକା ଅପରାହ୍ଣ ସଂକ୍ରାନ୍ତି ବିଧି, ଚିଙ୍ଗମ ୧ ନବବର୍ଷ ଓ ୨୭ ନକ୍ଷତ୍ର ମାଲାୟାଲମ୍ ପର୍ବ ନିର୍ଣ୍ଣୟ।',
-      vrataRuleHi: '१८ घटी अपराह्न संक्रांति नियम एवं चिंगम १ मलयालम कोल्लवर्षम् कालगणना।',
-      vrataRuleEn: 'Malayalam Kollavarsham Aparahna (18-Ghati) cutoff rule and Chingam 1 Kollam Era reckoning.',
-      srimandirNitiOr: 'କେରଳ କୋଲ୍ଲବର୍ଷମ୍ ସୌର ମାନଦଣ୍ଡ',
-      traditionNoteHi: 'केरल व लक्षद्वीप कोल्लवर्षम् मानक',
-      traditionNoteEn: 'Kerala Malayalam Kollavarsham Standard'
-    },
-    bengal_bangabda: {
-      hqLat: lat,
-      hqLon: lon,
-      hqNameOr: 'ସ୍ଥାନୀୟ ସୂର୍ଯ୍ୟୋଦୟ (ବଙ୍ଗାବ୍ଦ)',
-      vrataRuleOr: 'ମଧ୍ୟରାତ୍ରି ସଂକ୍ରାନ୍ତି ନିୟମ, ପହେଲା ବୈଶାଖ ବଙ୍ଗାବ୍ଦ ନବବର୍ଷ ଏବଂ ବଙ୍ଗୀୟ ସ୍ମାର୍ତ୍ତ ଏକାଦଶୀ ଓ ଦୁର୍ଗାପୂଜା ନିଷ୍ପତ୍ତି।',
-      vrataRuleHi: 'मध्यरात्रि संक्रांति नियम, पहेला बैशाख बंगाब्द एवं बंगाली स्मार्त व्रत-पर्व विधान।',
-      vrataRuleEn: 'Bengal midnight Sankranti cutoff rule, Bangabda solar era (Boishakh–Choitro) & Smarta Ekadashi rules.',
-      srimandirNitiOr: 'ବଙ୍ଗାଳୀ ପଞ୍ଜିକା ଓ ବଙ୍ଗାବ୍ଦ ମାନଦଣ୍ଡ',
-      traditionNoteHi: 'पश्चिम बंगाल, त्रिपुरा व अंडमान बंगाब्द मानक',
-      traditionNoteEn: 'Bengali Panjika & Bangabda Standard'
-    },
-    assam_bhaskarabda: {
-      hqLat: lat,
-      hqLon: lon,
-      hqNameOr: 'ସ୍ଥାନୀୟ ସୂର୍ଯ୍ୟୋଦୟ (ଭାସ୍କରାବ୍ଦ)',
-      vrataRuleOr: '୧ ବୋହାଗ (ରଙ୍ଗାଲି ବିହୁ) ନବବର୍ଷ, ଭାସ୍କରାବ୍ଦ ଯୁଗ ଏବଂ ପୂର୍ବ ଭାରତୀୟ ସୌର-ଚାନ୍ଦ୍ର ବିଧି।',
-      vrataRuleHi: '१ बोहाग (रोंगाली बिहू) नववर्ष, भास्कराब्द संवत् एवं असमिया सौर मास विधान।',
-      vrataRuleEn: 'Assamese Bhaskarabda solar era starting on 1 Bohag (Rongali Bihu) with Eastern Sankranti cutoff.',
-      srimandirNitiOr: 'ଅସମୀୟା ଭାସ୍କରାବ୍ଦ ପଞ୍ଜିକା ମାନଦଣ୍ଡ',
-      traditionNoteHi: 'असम व पूर्वोत्तर भास्कराब्द मानक',
-      traditionNoteEn: 'Assamese Bhaskarabda Standard'
-    },
-    punjab_bikrami: {
-      hqLat: lat,
-      hqLon: lon,
-      hqNameOr: 'ସ୍ଥାନୀୟ ସୂର୍ଯ୍ୟୋଦୟ (ବିକ୍ରମୀ-ନାନକଶାହୀ)',
-      vrataRuleOr: 'ସଙ୍ଗ୍ରାନ୍ଦ ସୌର ଦିବସ, ୧ ଚେତ ବିକ୍ରମୀ-ନାନକଶାହୀ ନବବର୍ଷ ଓ ୧ ବୈସାଖୀ ପର୍ବ ବିଚାର।',
-      vrataRuleHi: 'संग्रांद सूर्य संक्रांति, १ चेत बिक्रमी-नानकशाही नववर्ष एवं पंजाब पर्व-व्रत निर्णय।',
-      vrataRuleEn: 'Punjab Sangrand civil-day rule with Bikrami Samvat and Nanakshahi era beginning on 1 Chet.',
-      srimandirNitiOr: 'ପଞ୍ଜାବୀ ବିକ୍ରମୀ ଓ ନାନକଶାହୀ ମାନଦଣ୍ଡ',
-      traditionNoteHi: 'पंजाब व चंडीगढ़ बिक्रमी-नानकशाही मानक',
-      traditionNoteEn: 'Punjabi Bikrami & Nanakshahi Standard'
-    }
-  };
-
-  const isOdisha = !stateEn || stateEn === 'Odisha';
-  const editions = (() => {
-    if (isOdisha) return ODIA_PANJIKA_EDITIONS;
-    const coreIds: Array<OdiaPanjikaEdition['id']> = [
-      'drik_all_india',
-      'kashi_purnimanta',
-      'amanta_west_south',
-    ];
-    const recId = getRecommendedPanjikaForState(stateEn);
-    const orderedIds = coreIds.includes(recId) ? coreIds : [recId, ...coreIds];
-    return orderedIds
-      .map(id => ALL_PANCHANG_EDITIONS.find(e => e.id === id))
-      .filter((e): e is OdiaPanjikaEdition => Boolean(e));
-  })();
-
-  return editions.map(edition => {
-    const dayInfo = calculateOdiaCalendarDay(date, lat, lon, edition.id, isOdisha ? 'Odisha' : stateEn);
-    const meta = EDITION_META[edition.id] || (isOdisha ? EDITION_META.kohinoor : EDITION_META.drik_all_india);
-    const refLat = isOdisha ? meta.hqLat : lat;
-    const refLon = isOdisha ? meta.hqLon : lon;
-    const hqSun = calculateSunTimes(date, refLat, refLon, IST_OFFSET_MINUTES);
-    const hqSunriseOdia = formatTimeInOdia(hqSun.sunrise);
-    const hqSunriseHi = formatDevanagariNum(hqSun.sunrise);
-    const hqSunriseEn = hqSun.sunrise;
-
-    const edMetaHi = getPanjikaEditionMetaI18n(edition, 'hi');
-    const edMetaEn = getPanjikaEditionMetaI18n(edition, 'en');
-
-    const vrataRuleOr = meta.vrataRuleOr;
-    const vrataRuleHi = meta.vrataRuleHi || edition.descriptionHi;
-    const vrataRuleEn = meta.vrataRuleEn || edition.descriptionEn;
-    const srimandirNitiOr = `${meta.srimandirNitiOr} (${meta.hqNameOr} ସୂର୍ଯ୍ୟୋଦୟ: ${hqSunriseOdia})`;
-    const traditionNoteHi = meta.traditionNoteHi
-      ? `${meta.traditionNoteHi} (स्थानीय सूर्योदय: ${hqSunriseHi})`
-      : `${edMetaHi.authority} (सूर्योदय: ${hqSunriseHi})`;
-    const traditionNoteEn = meta.traditionNoteEn
-      ? `${meta.traditionNoteEn} (Local Sunrise: ${hqSunriseEn})`
-      : `${edMetaEn.authority} (Sunrise: ${hqSunriseEn})`;
-    const specialFeaturesOr = edition.descriptionOr;
-    const authorityEndorsementOr = edition.authorityOr;
-    const tithiDurationStrOr = dayInfo.tithiTiming?.durationStrOr || '';
-    const rahuStart = dayInfo.panjika.muhurtas.rahuKaal?.start || '';
-    const rahuEnd = dayInfo.panjika.muhurtas.rahuKaal?.end || '';
-
-    return {
-      edition,
-      tithiDurationStrOr,
-      tithiDurationStrHi: dayInfo.tithiTiming?.durationStrHi || '',
-      tithiDurationStrEn: dayInfo.tithiTiming?.durationStrEn || '',
-      nakshatraDurationStrOr: dayInfo.nakshatraTiming?.durationStrOr || '',
-      nakshatraDurationStrHi: dayInfo.nakshatraTiming?.durationStrHi || '',
-      nakshatraDurationStrEn: dayInfo.nakshatraTiming?.durationStrEn || '',
-      nakshatraPada: dayInfo.nakshatraTiming?.pada || 1,
-      rahuKaalOr:
-        dayInfo.advanceMuhurtas?.rahuKaal?.or ||
-        (rahuStart && rahuEnd ? `${formatTimeInOdia(rahuStart)} – ${formatTimeInOdia(rahuEnd)}` : ''),
-      rahuKaalHi:
-        dayInfo.advanceMuhurtas?.rahuKaal?.hi ||
-        (rahuStart && rahuEnd
-          ? `${minutesToHindiTimeStr(timeStringToMinutes(rahuStart))} – ${minutesToHindiTimeStr(timeStringToMinutes(rahuEnd))}`
-          : ''),
-      rahuKaalEn: dayInfo.advanceMuhurtas?.rahuKaal?.en || (rahuStart && rahuEnd ? `${rahuStart} – ${rahuEnd}` : ''),
-      vrataRuleOr,
-      vrataRuleHi,
-      vrataRuleEn,
-      srimandirNitiOr,
-      traditionNoteHi,
-      traditionNoteEn,
-      specialFeaturesOr,
-      authorityEndorsementOr
-    };
-  });
 }
 
 // ==========================================

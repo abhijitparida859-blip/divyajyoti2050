@@ -318,7 +318,7 @@ describe('State, District & Print Parba-Parbani Complete Isolation Suite', () =>
     expect(odishaPrintHtml).toContain('Pahili Raja');
   });
 
-  it('renders dedicated 36-State and District dropdowns + visible State names in OdiaCalendarView and LocationSearchBox', () => {
+  it('shows the State name in OdiaCalendarView and the State / District dropdowns in LocationSearchBox', () => {
     // Save Patna, Bihar into storage and render OdiaCalendarView
     const patna = getRepresentativeLocationForState('Bihar');
     saveUserLocation(patna);
@@ -328,8 +328,8 @@ describe('State, District & Print Parba-Parbani Complete Isolation Suite', () =>
         <OdiaCalendarView />
       </I18nProvider>
     );
-    expect(calendarHtml).toContain('calendar-state-select');
-    expect(calendarHtml).toContain('calendar-district-select');
+    // The place is changed in the top bar only
+    expect(calendarHtml).not.toContain('calendar-state-select');
     expect(calendarHtml).toContain('Bihar');
     expect(calendarHtml).toContain('Patna');
 
@@ -428,7 +428,7 @@ describe('State, District & Print Parba-Parbani Complete Isolation Suite', () =>
     expect(odStripOnly).not.toContain('Patna');
   });
 
-  it('strictly restricts District dropdowns across Calendar, Print Studio, LocationSearchBox & Todo to ONLY official districts of the chosen State (zero extra towns or other states)', () => {
+  it('strictly restricts District dropdowns across LocationSearchBox & Todo to ONLY official districts of the chosen State (zero extra towns or other states)', () => {
     expect(findMatchingOfficialDistrictForLocation('Odisha', ODISHA_CITIES[0])?.en).toBe('Puri');
     expect(findMatchingOfficialDistrictForLocation('Odisha', { id: 'bhubaneswar', nameEn: 'Bhubaneswar' })?.en).toBe('Khordha');
     expect(findMatchingOfficialDistrictForLocation('Odisha', { id: 'rourkela', nameEn: 'Rourkela' })?.en).toBe('Sundargarh');
@@ -461,29 +461,6 @@ describe('State, District & Print Parba-Parbani Complete Isolation Suite', () =>
       const rep = getRepresentativeLocationForState(stateEn);
       saveUserLocation(rep);
       globalThis.localStorage.setItem('divyajyoti_lang', 'en');
-
-      const calHtml = renderToStaticMarkup(
-        <I18nProvider>
-          <OdiaCalendarView />
-        </I18nProvider>
-      );
-      const calSelect = extractDistrictSelectInner(calHtml, 'calendar-district-select');
-      expect(calSelect).not.toContain('All-India Major Cities');
-      expect(calSelect).not.toContain('Major Indian Metros');
-      const calOptions = countEnabledOptions(calSelect);
-      expect(calOptions).toHaveLength(expectedDistricts.length);
-      expect(calOptions).toEqual(expectedDistricts.map((d) => d.en));
-
-      if (stateEn === 'Odisha') {
-        expect(calOptions).toHaveLength(30);
-        for (const nonDist of ['Bhubaneswar', 'Konark', 'Rourkela', 'Jeypore', 'New Delhi', 'Mumbai', 'Jaipur', 'Patna']) {
-          expect(calSelect).not.toContain(nonDist);
-        }
-      } else {
-        for (const otherHub of ['Puri', 'Cuttack', 'Khordha', 'Kalahandi']) {
-          expect(calSelect).not.toContain(otherHub);
-        }
-      }
 
       const locPlace = {
         ...ODISHA_COMPREHENSIVE_LOCATIONS[0],

@@ -22,12 +22,6 @@ import { printImageDataUrl } from '../core/share/mobilePosterShare';
 import { entitlementService } from '../core/commerce/entitlementService';
 import { getRepresentativeLocationForState } from '../core/geo/mobileLocationService';
 import { I18nProvider } from '../localization/i18n';
-import {
-  CALENDAR_MOBILE_SECTIONS,
-  CalendarMobileStepFooter,
-  CalendarMobileTabStrip,
-} from '../components/calendar/CalendarMobileHub';
-import { OdiaAdvancedDailyGuidance } from '../components/calendar/OdiaAdvancedDailyGuidance';
 import { OdiaPrintableWallCalendar } from '../components/calendar/OdiaPrintableWallCalendar';
 import { OdiaCalendarView } from '../components/calendar/OdiaCalendarView';
 import { MuhurtaFinderPanel } from '../components/todo/MuhurtaFinderPanel';
@@ -58,59 +52,7 @@ describe('Vedic Calendar (#calendar) Mobile Hub & Deep Bug Audit Regressions', (
     entitlementService.deleteAllLocalUserData();
   });
 
-  it('1. Renders CalendarMobileHub 4-chapter tabs, active selection, All-mode toggle & Step Footer', () => {
-    expect(CALENDAR_MOBILE_SECTIONS.map((s) => s.id)).toEqual([
-      'day',
-      'guidance',
-      'festivals',
-      'studio',
-    ]);
-
-    const htmlDay = renderWithLang(
-      'or',
-      <>
-        <CalendarMobileTabStrip
-          activeSection="day"
-          allMode={false}
-          onSelectSection={() => {}}
-          onToggleAllMode={() => {}}
-          language="or"
-          stickyTopPx={84}
-          festivalCount={7}
-          formatNumber={(n) => String(n)}
-        />
-        <CalendarMobileStepFooter
-          activeSection="day"
-          onSelectSection={() => {}}
-          language="or"
-          formatNumber={(n) => String(n)}
-        />
-      </>
-    );
-
-    expect(htmlDay).toContain('data-testid="calendar-mobile-hub-tabs"');
-    expect(htmlDay).toContain('data-testid="calendar-mobile-tab-day"');
-    expect(htmlDay).toContain('data-testid="calendar-mobile-tab-guidance"');
-    expect(htmlDay).toContain('data-testid="calendar-mobile-tab-festivals"');
-    expect(htmlDay).toContain('data-testid="calendar-mobile-tab-studio"');
-    expect(htmlDay).toContain('data-testid="calendar-mobile-view-toggle"');
-    expect(htmlDay).toContain('data-testid="calendar-mobile-step-footer"');
-    expect(htmlDay).toContain('1/4');
-
-    const htmlLast = renderWithLang(
-      'en',
-      <CalendarMobileStepFooter
-        activeSection="studio"
-        onSelectSection={() => {}}
-        language="en"
-        formatNumber={(n) => String(n)}
-      />
-    );
-    expect(htmlLast).toContain('Step 4/4');
-    expect(htmlLast).toContain('Back to Selected Day');
-  });
-
-  it('2. Avoids claiming Abhijit Muhurta is auspicious on Wednesdays across Engine & Daily Guidance', () => {
+  it('2. Avoids claiming Abhijit Muhurta is auspicious on Wednesdays in the engine', () => {
     // Find a source date whose 2026 Janmatithi lands on Wednesday (weekdayIdx === 3)
     let wedMatchOdisha: ReturnType<typeof calculateVedicTithiAnniversary> = null;
     for (let d = 1; d <= 20; d++) {
@@ -133,22 +75,6 @@ describe('Vedic Calendar (#calendar) Mobile Hub & Deep Bug Audit Regressions', (
     expect(wedMatchOdisha!.observanceWindow.en).toContain('Vijaya Muhurta');
     expect(wedMatchOdisha!.observanceWindow.en).not.toContain('Abhijit Muhurta');
 
-    const wedDayInfo = wedMatchOdisha!.matchedDayInfo;
-    const guidanceWedEn = renderWithLang(
-      'en',
-      <OdiaAdvancedDailyGuidance
-        dayInfo={wedDayInfo}
-        language="en"
-        selectedPanjika={ODIA_PANJIKA_EDITIONS[0]}
-        selectedCity={ODISHA_CITIES[0]}
-        currentYear={2026}
-        currentMonth={wedDayInfo.gregorianMonth}
-        isViewingToday={false}
-      />
-    );
-    expect(guidanceWedEn).toContain('Vijaya Muhurta');
-    expect(guidanceWedEn).toContain('Selected Date Shastric &amp; Life Guidance');
-    expect(guidanceWedEn).not.toContain("Today's Prohibited Food");
   });
 
   it('3. Contains ZERO Bengali Unicode glyphs across Tithi Engine & Scenic Catalog and formats Odia ranges purely', () => {
@@ -244,7 +170,7 @@ describe('Vedic Calendar (#calendar) Mobile Hub & Deep Bug Audit Regressions', (
 
   it('7. Renders OdiaCalendarView SSR shell cleanly and MuhurtaFinderPanel with IST-anchored default date', () => {
     const calendarHtml = renderWithLang('en', <OdiaCalendarView />);
-    expect(calendarHtml).toContain('monthly-calendar-grid');
+    expect(calendarHtml).toContain('data-testid="calendar-book"');
     expect(calendarHtml).toContain('calendar-ui-disclaimer');
 
     const istNow = getIstCivilDateParts(new Date());

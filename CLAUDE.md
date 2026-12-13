@@ -48,7 +48,7 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
 - `main.dj-legacy-page` keeps not-yet-redesigned pages on a dark canvas in light themes; remove that class once all pages use `dj-*` tokens.
 - First launch (`FirstLaunchSetup.tsx`): language → state/city; no launch ad in that session. Settings: `src/components/settings/SettingsSheet.tsx`.
 - Phone targets: 360–414px phones, 768–1024px tablets, every text size incl. "Extra large"; tap targets ≥ 44px; bottom chrome height is `var(--dj-bottom-nav-h)`.
-- Redesigned pages are listed in `REDESIGNED_TABS` (`src/App.tsx`) → `main.dj-page`; others keep `dj-legacy-page`. Done so far: `#panjika` (Aaj).
+- Redesigned pages are listed in `REDESIGNED_TABS` (`src/App.tsx`) → `main.dj-page`; others keep `dj-legacy-page`. Done so far: `#panjika`, `#calendar`.
 - Status tokens: `dj-good` / `dj-bad` / `dj-info` (light/dark aware). Wrap legacy dark 3D/sky widgets in `.dj-stage` so they keep a dark canvas in light themes.
 - Font sizes in rem only (`text-[0.6875rem]`, never `text-[10px]`) so the text-size setting scales them; 11px minimum on redesigned pages. `<html lang>` follows the UI language; letter-spacing is reset for `hi`/`or` inside `.dj-page`.
 - Panchang (Aaj) page — final version (bottom tab label ପାଞ୍ଜି / पंचांग / Panchang; chips आज · मुहूर्त · राशिफल · 3D आकाश · पर्व-व्रत):
@@ -101,7 +101,7 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
 - Photo/video studio (`StatusStudio`) is called **शुभ संदेश / ଶୁଭ ବାର୍ତ୍ତା / Greetings** on screen (`SHUBH_SANDESH_NAME`, `core/social/studioName.ts`; VIP pass too). Never show "Status Studio". From the Panchang page it is a full page with a back arrow (`ViralPanchangCardModal`, z 10035, above `DetailScreen`).
   - Photo designs (`studio-layout-strip`, first section, real small pictures from `renderStatusCardThumb`): `bold` (default, large letters) and `verse` (whole Gita verse) come before the five older ones; no text under 24px of 1080. Greeting words: `greetingBody()` fills the card.
   - A greeting of the day (Good morning…) changes the words of the photo (`greetingPicked` → occasion `gita_suvichar` + `dailyGreeting`); "Daily Gita verse" alone shows the verse; festival and other occasions never take the good-evening headline.
-- Calendar audit (13 Dec 2026; the full phone redesign of `#calendar` is still to come):
+- Calendar audit (13 Dec 2026):
   - Kshaya tithi rule (`odia_calendar_engine.ts`): `isTithiObservanceToday(n)` = the day the tithi is at sunrise (two sunrises -> the second day), or, when it is at no sunrise at all, the day it begins (`isKshayaTithiToday`; Pratipada 1/16 have their own rules). `isEkadashi` / `isPurnima` / `isAmavasya` of a day mark the **observance**; for the sunrise tithi's name use `tithiNumber`. Exactly one Ekadashi per paksha.
   - Bada Osha / Vaikuntha Chaturdashi = midnight (Nishitha) Chaturdashi; Nuakhai = first of two Madhyahna Panchami days.
   - Srimandir Besha days: `findSrimandirBeshaDay()` maps the besha id to the engine's besha name (never match by words); beshas without a day rule open only their month.
@@ -112,7 +112,7 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
 
 - Panchang page FINAL audit (13 Dec 2026; every feature opened as a user, Odisha / TN / Punjab / West Bengal, 360 / 800 / 1280px, after midnight):
   - Made-up data removed: Amrita / Mahendra belas and the invented "Nalla Neram" hours. Tamil Nadu / Puducherry show the published Gowri table (`GOWRI_DAY` / `GOWRI_NIGHT`, `calculateTamilNallaNeram` in `regionalCalendars.ts`; parts in Rahu Kaal / Yamagandam left out). Odisha Kala / Vara Bela follow the printed table.
-  - Odisha tradition on this page and in the book is only "ओड़िया पंचांग पद्धति" (`ODIA_TRADITION` in `PanjikaView.tsx`). Press and temple names changed only text, never a calculation, and implied approval: do not bring them back. The Calendar page and its printable calendar still show them (remove in the Calendar job).
+  - Odisha tradition on this page and in the book is only "ओड़िया पंचांग पद्धति" (`ODIA_TRADITION` in `PanjikaView.tsx`). Press and temple names changed only text, never a calculation, and implied approval: do not bring them back.
   - Odia solar month: the civil day of the Sankranti transit is day 1. The Lagna table starts with the sign rising at sunrise (12–13 rows).
   - `core/panjika/monthlyVrats.ts` + `home/FestivalVratList.tsx`: Pradosh, Sankashti (with moonrise), Masik Shivaratri, Purnima / Amavasya vrat, checked against the published 2026 list. `UpcomingFestivals.tsx` is now only the scanner for the poster studio.
   - `core/ui/timeRange.ts`: use `timeRange(from, to)` for every time window (a shared day part is written once). Choghadiya edges are rounded to the minute like Rahu Kaal.
@@ -121,6 +121,15 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
   - `BottomSheet` has `backKey`: give every sheet its own key so the Android back button closes the sheet, not the screen behind it.
   - Hemis Tsechu (Ladakh) = Shukla Dashami between 15 June and 14 July (Tibetan month, not Ashadha). A Lagna table can have 14 rows when sunrise is at the very end of a sign.
   - Tests: `src/tests/panchangFinal.test.tsx`.
+
+- Calendar page redesign (14 Dec 2026; `#calendar` is in `REDESIGNED_TABS`):
+  - `OdiaCalendarView.tsx` is only the container: month card (Month / Week / List, filter chips) → picked day in short → festivals of the month → 9 tiles (`CALENDAR_TILES`; Srimandir in Odisha only). Parts: `calendarShared.ts` (month data, filters, share texts), `calendarUi.tsx`, `CalendarPageTurner` (12 months turn like a book: drag, tap, sound), `CalendarMonthPage`, `CalendarDayCard`, `CalendarDayRows` and one `Calendar…Screen` per tile, each in a `DetailScreen`. Old links (`?view=eclipses`, `?tab=sankalpa`…) still open the right screen.
+  - One home per feature: limbs, Choghadiya, Hora, Lagna, Navagraha are NOT on this page; "Full Panchang of this day" opens the Panchang page at the date (`requestPanjikaTarget('day', date)`). The place is changed in the top bar only. `CalendarMobileHub`, `OdiaAdvancedDailyGuidance` and the Panjika comparison are deleted. The 3D Lagna wheel moved to the Lagna table of the Panchang page (`panjika-lagna-wheel`).
+  - Press and temple names are gone from the whole app (guard in `calendarRedesign.test.tsx`): Odisha has one edition, id `kohinoor` (kept for saved settings), shown as "ଓଡ଼ିଆ ପାଞ୍ଜି ପଦ୍ଧତି"; old ids map to it. `getSavedPanjikaEdition()` returns null when the saved tradition belongs to another state than the saved city.
+  - Eclipses: `core/astronomy/eclipseGeometry.ts` (shadow geometry: local times, percent covered, rises / sets eclipsed), used by `eclipse_engine.ts`. Within 72 s of NASA for lunar and 62 s for solar greatest eclipse (`eclipseNasa.test.ts`, fixture `nasaEclipses.ts`). Penumbral ones are not listed.
+  - Ceremony days: `core/panjika/samskaraMuhurta.ts` (season, Chaturmas, Adhika, Guru / Shukra visible, weekday, nakshatra + tithi + yoga without Bhadra for a long enough stretch). The shown tithi, nakshatra, Lagna and time are those of the good window; after midnight the next date is named. New Delhi 2026 against the published Drik lists: weddings 56 of 59 dates with at most 5 extra, housewarming none extra (`samskaraMuhurta.test.ts`). The "for my Rashi" finder (`muhurta_finder_engine.ts`) takes wedding / housewarming days from the same rules. Do not go back to judging a day by its sunrise limbs.
+  - The Calendar's own ad (`calendar_open`, once a session) never shows during the first setup or before the app tour is done.
+  - Tests: `calendarRedesign.test.tsx`, `samskaraMuhurta.test.ts`, `eclipseNasa.test.ts`.
 
 ## 4. Mandatory Engineering Rules
 1. **Strict Page Isolation**: When working on one page/module, do not modify unrelated pages (especially finished `#panjika`, `#calendar`, `#jataka`) unless explicitly requested.

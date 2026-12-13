@@ -1,4 +1,6 @@
+import { getDefaultStateForPanchangEdition } from '../panjika/indianStateFestivals';
 import {
+  OdiaPanjikaEdition,
   OdishaCityLocation,
   buildDistrictLocationId,
   inferStateFromLocation,
@@ -304,6 +306,7 @@ export function getRepresentativeLocationForState(stateEn: string): OdishaCityLo
 export const PANJIKA_EDITION_STORAGE_KEY = 'divyajyoti_selected_panjika_v1';
 export const PANJIKA_EDITION_CHANGED_EVENT = 'divyajyoti:panjika-edition-changed';
 
+/** The chosen tradition; null when it belongs to another state than the saved city (e.g. the Tamil one after moving to Punjab). */
 export function getSavedPanjikaEdition(): string | null {
   try {
     const store =
@@ -314,7 +317,10 @@ export function getSavedPanjikaEdition(): string | null {
         : null;
     if (store) {
       const val = store.getItem(PANJIKA_EDITION_STORAGE_KEY);
-      return val && val.trim() ? val.trim() : null;
+      const id = val && val.trim();
+      if (!id) return null;
+      const loc = getSavedUserLocation();
+      return loc && getDefaultStateForPanchangEdition(id as OdiaPanjikaEdition['id'], inferStateFromLocation(loc)) ? null : id;
     }
   } catch {
     /* ignore storage errors */

@@ -127,7 +127,8 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         <OdiaCalendarView />
       </I18nProvider>
     );
-    expect(calHtml).toContain('କୋହିନୂର ପ୍ରେସ୍ ପାଞ୍ଜି');
+    expect(calHtml).toContain('ଓଡ଼ିଆ ପାଞ୍ଜି ପଦ୍ଧତି');
+    expect(calHtml).not.toMatch(/କୋହିନୂର|ମୁକ୍ତିମଣ୍ଡପ/);
 
     const panjikaHtml = renderToStaticMarkup(
       <I18nProvider>
@@ -140,7 +141,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(panjikaHtml).not.toMatch(/କୋହିନୂର|ମୁକ୍ତିମଣ୍ଡପ/);
   });
 
-  it('4. Above-the-fold layout removes top DailyShlokaCard, moves Mobile Summary below Grid, and surfaces Print Studio + Tools Strip + Bridges', () => {
+  it('4. Month first: the book, the picked day in short, festivals of the month, then the tiles', () => {
     localStorage.setItem('divyajyoti_lang', 'hi');
     saveUserLocation(getRepresentativeLocationForState('Odisha'));
     const html = renderToStaticMarkup(
@@ -148,38 +149,15 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         <OdiaCalendarView />
       </I18nProvider>
     );
-
-    // Duplicate DailyShlokaCard removed from top of Calendar
-    expect(html).not.toContain('आज का संपूर्ण गीता श्लोक');
-    expect(html).not.toContain('ଆଜିର ସମ୍ପୂର୍ଣ୍ଣ ଗୀତା ଶ୍ଳୋକ');
-
-    // Single-row swipeable mobile sub-tabs present
-    expect(html).toContain('data-testid="calendar-view-mode-tabs"');
-    expect(html).toContain('flex-nowrap md:flex-wrap');
-    expect(html).toContain('overflow-x-auto no-scrollbar');
-
-    // Mobile Quick Day Summary appears AFTER the Monthly Calendar Grid (not above it!)
-    const gridIdx = html.indexOf('data-testid="monthly-calendar-grid"');
-    const mobileSummaryIdx = html.indexOf('data-testid="mobile-quick-day-summary"');
-    expect(gridIdx).toBeGreaterThan(-1);
-    expect(mobileSummaryIdx).toBeGreaterThan(gridIdx);
-    // Phone cells show date-only cleanly (<768px md:hidden) while PC cells render full Tithi/Festival pills (hidden md:flex)
-    expect(html).toContain('data-testid="mobile-cell-date-only-1"');
-    expect(html).toContain('md:hidden flex flex-col items-center justify-center');
-    expect(html).toContain('hidden md:flex flex-col justify-between');
-
-    // Print A4 Wall Calendar (₹२० / ₹९९ in Hindi) + Janmatithi & Puja Kit shortcuts visible
-    expect(html).toContain('data-testid="calendar-print-tools-strip"');
-    expect(html).toContain('₹२०');
-    expect(html).toContain('₹९९');
-    expect(html).toContain('data-testid="calendar-quick-janmatithi-btn"');
-    expect(html).toContain('data-testid="calendar-quick-pujakit-btn"');
-
-    // Cross-page contextual bridges visible
-    expect(html).toContain('data-testid="calendar-bridge-jataka-mobile"');
-    expect(html).toContain('data-testid="calendar-bridge-mala-mobile"');
-    expect(html).toContain('data-testid="calendar-bridge-milan-mobile"');
-    expect(html).toContain('data-testid="calendar-inspector-bridges"');
+    const order = ['calendar-month-card', 'calendar-book', 'calendar-day-card', 'calendar-full-panchang', 'calendar-month-parva', 'calendar-tiles', 'calendar-ui-disclaimer'].map((id) =>
+      html.indexOf(`data-testid="${id}"`)
+    );
+    expect(Math.min(...order)).toBeGreaterThan(-1);
+    for (const id of ['year', 'muhurta', 'eclipse', 'family', 'puja', 'srimandir', 'ghata', 'greeting', 'print']) {
+      expect(html, id).toContain(`data-testid="calendar-tile-${id}"`);
+    }
+    // One feature, one home: these live on the Panchang page only
+    for (const gone of ['चौघड़िया', 'ग्रह स्फुट', 'आज का संपूर्ण गीता श्लोक', 'calendar-state-select']) expect(html).not.toContain(gone);
   });
 
   it('5. Non-Odisha state (Rajasthan/Jaipur) keeps ZERO Odisha leakage on upgraded Calendar page', () => {
@@ -190,8 +168,9 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         <OdiaCalendarView />
       </I18nProvider>
     );
-    expect(html).toContain('data-testid="calendar-print-tools-strip"');
-    expect(html).not.toContain('Srimandir Niti');
+    expect(html).toContain('data-testid="calendar-tile-print"');
+    expect(html).not.toContain('data-testid="calendar-tile-srimandir"');
+    expect(html).not.toContain('श्रीमंदिर');
     expect(html).not.toContain('ଶ୍ରୀମନ୍ଦିର');
     expect(html).not.toContain('Kohinoor');
     expect(html).not.toContain('Kalia Panjika');
@@ -213,14 +192,16 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
           lon={75.7873}
           currentYear={2026}
           controlledTool="tithi_calc"
-          toolSignal={1}
+          initialSourceDate="1990-08-13"
         />
       </I18nProvider>
     );
     expect(html).toContain('id="vedic-tithi-tools-suite"');
-    expect(html).toContain('वैदिक जन्मतिथि');
+    expect(html).toContain('जन्मतिथि');
+    expect(html).toContain('data-testid="tithi-result"');
     // Must use authentic classical Hindi Tithi name (no robotic "#8" and no English Shukla/Krishna leak)
     expect(html).not.toContain('तिथि #');
+    expect(html).not.toContain('1990-08-13<');
     expect(html).not.toMatch(/\((Shukla|Krishna)\s+[A-Za-z]+\)/);
     expect(html).toMatch(/(शुक्ल|कृष्ण)\s+पक्ष\s+(प्रतिपदा|द्वितीया|तृतीया|चतुर्थी|पंचमी|षष्ठी|सप्तमी|अष्टमी|नवमी|दशमी|एकादशी|द्वादशी|त्रयोदशी|चतुर्दशी|पूर्णिमा|अमावस्या)/);
   });
@@ -275,8 +256,8 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         <OdiaCalendarView />
       </I18nProvider>
     );
-    expect(odiaCalHtml).toContain('ହ୍ୱାଟ୍ସଆପ୍');
-    expect(odiaCalHtml).toContain('ଗୁଗୁଲ୍ କ୍ୟାଲେଣ୍ଡର');
+    expect(odiaCalHtml).toContain('data-testid="calendar-day-whatsapp"');
+    expect(odiaCalHtml).toContain('ମନେ ପକାଅ');
   });
 
   it('8. Kshaya/Viddha Ekadashi (e.g. Nov 20, 2026 Devuthani Ekadashi in Jaipur) sets isEkadashi=true and Hindi forenoon uses पूर्वाह्न instead of दोपहर', () => {
@@ -331,7 +312,6 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
           lon={85.8312}
           currentYear={2026}
           controlledTool="status"
-          toolSignal={1}
         />
       </I18nProvider>
     );
@@ -350,9 +330,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     );
     expect(calHtml).not.toContain('ପୃଷ୍ଟିକର');
     expect(calHtml).not.toContain('19.81°N');
-    expect(calHtml).toContain('data-testid="calendar-quick-poster-btn"');
-    expect(calHtml).toContain('dj-no-capture');
-    expect(calHtml).toContain('dj-section-cv');
+    expect(calHtml).toContain('data-testid="calendar-tile-greeting"');
   });
 
   it('10. Status Studio (Status VIP) & Family Annual Janmatithi/Shraddha A4 PDF Builder (₹29) render cleanly with working entitlements and zero script leakage', () => {
@@ -375,7 +353,6 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
           lon={75.7873}
           currentYear={2026}
           controlledTool="status"
-          toolSignal={1}
         />
       </I18nProvider>
     );
@@ -383,6 +360,16 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(posterHtml).toContain('data-testid="poster-mode-festival"');
     expect(posterHtml).toContain('data-testid="poster-sender-name-input"');
     expect(ODIA_SCRIPT_REGEX.test(posterHtml)).toBe(false);
+
+    const emptyFamily = renderToStaticMarkup(
+      <I18nProvider>
+        <VedicTithiToolsSuite selectedDayInfo={dayInfo} cityLabel="Jaipur" stateLabel="Rajasthan" stateEn="Rajasthan" editionId="kashi_purnimanta" lat={26.9124} lon={75.7873} currentYear={2026} controlledTool="tithi_calc" />
+      </I18nProvider>
+    );
+    // Nobody saved yet: no card and nothing to buy
+    expect(emptyFamily).toContain('data-testid="family-tithi-sheet-builder"');
+    expect(emptyFamily).not.toContain('data-testid="family-sheet-buy-29-btn"');
+    localStorage.setItem('divyajyoti_family_tithi_sheet_v1', JSON.stringify([{ id: 'm1', name: 'Papa', mode: 'janmatithi', sourceDateStr: '1965-08-19' }]));
 
     const tithiSheetHtml = renderToStaticMarkup(
       <I18nProvider>
@@ -396,7 +383,6 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
           lon={75.7873}
           currentYear={2026}
           controlledTool="tithi_calc"
-          toolSignal={2}
         />
       </I18nProvider>
     );
@@ -425,7 +411,6 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
           lon={75.7873}
           currentYear={2026}
           controlledTool="tithi_calc"
-          toolSignal={3}
         />
       </I18nProvider>
     );
@@ -520,7 +505,6 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
           lon={75.7873}
           currentYear={2026}
           controlledTool="status"
-          toolSignal={1}
         />
       </I18nProvider>
     );
@@ -623,14 +607,10 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
           lon={82.9739}
           currentYear={2026}
           controlledTool="tithi_calc"
-          toolSignal={10}
         />
       </I18nProvider>
     );
     expect(hiTithiHtml).toContain('data-testid="tithi-calc-explainer"');
-    expect(hiTithiHtml).toContain('data-testid="tithi-add-to-family-card-btn"');
-    expect(hiTithiHtml).toContain('data-testid="family-patrika-theme-palace_jharokha"');
-    expect(hiTithiHtml).toContain('data-testid="family-patrika-theme-blush_rose_royal"');
     expect(hiTithiHtml).toContain('रामनवमी');
     expect(ODIA_SCRIPT_REGEX.test(hiTithiHtml)).toBe(false);
 
@@ -648,7 +628,6 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
           lon={82.9739}
           currentYear={2026}
           controlledTool="puja_kit"
-          toolSignal={11}
         />
       </I18nProvider>
     );
@@ -674,7 +653,6 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
           lon={82.9739}
           currentYear={2026}
           controlledTool="puja_kit"
-          toolSignal={12}
         />
       </I18nProvider>
     );
@@ -759,7 +737,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         </I18nProvider>
       );
       expect(orCalHtml).toContain('କାର୍ତ୍ତିକ – ମାର୍ଗଶୀର');
-      expect(orCalHtml).toContain('ମାର୍ଗଶୀର ମାସ');
+      expect(orCalHtml).toContain('ମାର୍ଗଶୀର');
       expect(orCalHtml).toContain('କୃଷ୍ଣ ପକ୍ଷ ପଞ୍ଚମୀ');
 
       localStorage.setItem('divyajyoti_lang', 'en');
@@ -783,7 +761,6 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
       'utf8'
     );
     expect(studioSrc).not.toContain("useState<string>('07:30 PM')");
-    expect(studioSrc).toContain("useState<string>('')");
 
     const dayInfo = calculateOdiaCalendarDay(new Date(2026, 10, 28), 19.8135, 85.8312, 'khadiratna', 'Odisha');
     const textsDrawn: string[] = [];

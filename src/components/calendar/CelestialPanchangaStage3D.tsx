@@ -429,7 +429,7 @@ export const CelestialTithiOrbStage3D: React.FC<{
         {/* Rich Live & Shastric Readouts */}
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className={`inline-flex items-center gap-1.5 text-[10px] font-black px-2 py-0.5 rounded-full border ${
+            <span className={`inline-flex items-center gap-1.5 text-[0.6875rem] font-black px-2 py-0.5 rounded-full border ${
               isToday
                 ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50 shadow-[0_0_12px_rgba(34,211,238,0.35)]'
                 : 'bg-amber-500/15 text-amber-300 border-amber-500/35'
@@ -442,7 +442,7 @@ export const CelestialTithiOrbStage3D: React.FC<{
               </span>
             </span>
 
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${yogaBadgeClass}`}>
+            <span className={`text-[0.6875rem] font-bold px-2 py-0.5 rounded-full border ${yogaBadgeClass}`}>
               {yogaLabel} • {yogaQuality}
             </span>
           </div>
@@ -454,7 +454,7 @@ export const CelestialTithiOrbStage3D: React.FC<{
             </h2>
             {hasTithiTransitioned && (
               <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-[10px] font-bold text-indigo-200">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-[0.6875rem] font-bold text-indigo-200">
                   <span>🌅</span>
                   <span>
                     {language === 'or'
@@ -468,7 +468,7 @@ export const CelestialTithiOrbStage3D: React.FC<{
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+          <div className="grid grid-cols-3 gap-1.5 text-[0.6875rem]">
             <div className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 shadow-inner">
               <span className="text-slate-400 block text-[9px]">
                 {language === 'or' ? 'ଚନ୍ଦ୍ର କଳା' : language === 'hi' ? 'चंद्र कला' : 'Lunar Kala'}
@@ -655,11 +655,11 @@ export const ChoghadiyaDial3D: React.FC<{
             {formatNumber(focusedSlot.index + 1)}. {labelText(focusedSlot)}
           </span>
           {isToday && focusedSlot.isCurrent ? (
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black animate-pulse">
+            <span className="text-[0.6875rem] px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black animate-pulse">
               {language === 'or' ? 'ବର୍ତ୍ତମାନ ସକ୍ରିୟ' : language === 'hi' ? 'अभी सक्रिय' : 'Active Now'}
             </span>
           ) : (
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-slate-300 font-semibold">
+            <span className="text-[0.6875rem] px-2 py-0.5 rounded-full bg-white/10 text-slate-300 font-semibold">
               {focusedLoc.nature}
             </span>
           )}
@@ -696,7 +696,7 @@ export const ChoghadiyaDial3D: React.FC<{
             </span>
           </button>
         ) : (
-          <p className="text-[10px] text-slate-400">
+          <p className="text-[0.6875rem] text-slate-400">
             {language === 'or'
               ? 'ଅଷ୍ଟପ୍ରହର ଚକ୍ର ଉପରେ କ୍ଲିକ୍ କରି ସମୟ ପରୀକ୍ଷା କରନ୍ତୁ।'
               : language === 'hi'
@@ -756,7 +756,7 @@ export const BhachakraLagnaRing3D: React.FC<{
 
   return (
     <div className="rounded-2xl p-3 bg-gradient-to-br from-[#071824] via-[#050811] to-[#111827] border border-cyan-500/35 shadow-[0_14px_32px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)] flex flex-col sm:flex-row items-center gap-4">
-      <div className="w-44 h-44 shrink-0">
+      <div className="w-64 h-64 sm:w-56 sm:h-56 max-w-full shrink-0">
         <svg viewBox="0 0 220 220" className="w-full h-full drop-shadow-[0_8px_18px_rgba(0,0,0,0.85)]">
           <defs>
             <radialGradient id={`lagnaHub_${uid}`} cx="40%" cy="35%" r="70%">
@@ -810,16 +810,19 @@ export const BhachakraLagnaRing3D: React.FC<{
                   stroke={isLive ? '#fde047' : isSel ? '#67e8f9' : 'rgba(148,163,184,0.35)'}
                   strokeWidth={isLive || isSel ? '2' : '1'}
                 />
-                <text
-                  x={lx}
-                  y={ly + 3}
-                  textAnchor="middle"
-                  fontSize="8.5"
-                  fontWeight="800"
-                  fill={isSel || isLive ? '#ffffff' : '#e2e8f0'}
-                >
-                  {language === 'or' ? lagna.rashiNameOr : language === 'hi' ? lagna.rashiNameHi : lagna.rashiNameEn.slice(0, 3)}
-                </text>
+                {/* a sign cut by the sunrise can leave a sliver too thin for its name */}
+                {a2 - a1 > 14 && (
+                  <text
+                    x={lx}
+                    y={ly + 3}
+                    textAnchor="middle"
+                    fontSize="9.5"
+                    fontWeight="800"
+                    fill={isSel || isLive ? '#ffffff' : '#e2e8f0'}
+                  >
+                    {language === 'or' ? lagna.rashiNameOr : language === 'hi' ? lagna.rashiNameHi : lagna.rashiNameEn.slice(0, 3)}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -843,7 +846,7 @@ export const BhachakraLagnaRing3D: React.FC<{
             {language === 'or' ? `${active.rashiNameOr} ଲଗ୍ନ` : language === 'hi' ? `${active.rashiNameHi} लग्न` : `${active.rashiNameEn} Ascendant`}
           </span>
           {isToday && active.isCurrent && (
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-400 text-slate-950 font-black animate-pulse">
+            <span className="text-[0.6875rem] px-2 py-0.5 rounded-full bg-cyan-400 text-slate-950 font-black animate-pulse">
               {language === 'or' ? 'ବର୍ତ୍ତମାନ ଉଦିତ' : language === 'hi' ? 'अभी उदित' : 'Rising Now'}
             </span>
           )}
@@ -1003,7 +1006,7 @@ export const NavagrahaMandala3D: React.FC<{
               {language === 'or' ? focusedGraha.nameOr : language === 'hi' ? focusedGraha.nameHi : focusedGraha.nameEn}
             </span>
           </span>
-          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+          <span className={`text-[0.6875rem] font-bold px-2 py-0.5 rounded-full border ${
             focusedGraha.isRetrograde
               ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
               : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
@@ -1023,7 +1026,7 @@ export const NavagrahaMandala3D: React.FC<{
             ? `नक्षत्र: ${focusedGraha.nakshatraHi} (पाद ${formatNumber(focusedGraha.pada)})`
             : `Nakshatra: ${focusedGraha.nakshatraEn} (Pada ${focusedGraha.pada})`}
         </div>
-        <div className="text-[10px] text-slate-400">
+        <div className="text-[0.6875rem] text-slate-400">
           {isToday
             ? language === 'or'
               ? 'ବର୍ତ୍ତମାନର ପ୍ରକୃତ ନଭମଣ୍ଡଳ ସ୍ଥିତି (ଚକ୍ରରେ ଗ୍ରହ ବାଛନ୍ତୁ)'

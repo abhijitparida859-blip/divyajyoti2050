@@ -111,6 +111,7 @@ describe('Step 6: 1900–2150 Muhurta Finder, Janmatithi/Shraddha, Puja Samagri 
           lat={19.076}
           lon={72.8777}
           currentYear={2026}
+          controlledTool="puja_kit"
         />
       </I18nProvider>
     );

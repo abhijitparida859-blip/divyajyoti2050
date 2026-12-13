@@ -271,9 +271,9 @@ export function calculateVedicTithiAnniversary(options: {
   const shastricNote =
     mode === 'janmatithi'
       ? {
-          or: 'ବୈଦିକ ଜନ୍ମତିଥିରେ କୁଳଦେବତା ଦର୍ଶନ, ଆୟୁଷ୍ୟ ହୋମ, ତିଳକ-ଆଶୀର୍ବାଦ ଓ ଅନ୍ନଦାନ କରିବା ପରମ ମଙ୍ଗଳକାରୀ।',
-          hi: 'वैदिक जन्मतिथि पर कुलदेवता पूजन, मार्कण्डेय/चिरंजीवी स्मरण, तिलक-आरती एवं अन्नदान अत्यंत आयुष्यवर्धक है।',
-          en: 'On your Vedic Janmatithi, perform Kuladevata Puja, Chiranjivi Smarana, lamp lighting, and charitable feeding for longevity.',
+          or: 'ପରମ୍ପରାରେ ଏହି ଦିନ କୁଳଦେବତାଙ୍କ ପୂଜା, ବଡ଼ମାନଙ୍କ ଆଶୀର୍ବାଦ ଓ ଅନ୍ନଦାନ କରାଯାଏ।',
+          hi: 'परंपरा में इस दिन कुलदेवता की पूजा, बड़ों का आशीर्वाद, तिलक-आरती और अन्नदान किया जाता है।',
+          en: 'By custom this day is kept with a Kuladevata puja, the blessings of elders, a lamp and giving food.',
         }
       : {
           or: 'ଧର୍ମସିନ୍ଧୁ ଅନୁସାରେ ବାର୍ଷିକ ଏକୋଦ୍ଦିଷ୍ଟ/ପାର୍ବଣ ଶ୍ରାଦ୍ଧ ଅପରାହ୍ନ ବ୍ୟାପିନୀ ତିଥିରେ ତିଳ-ତର୍ପଣ ଓ ବ୍ରାହ୍ମଣ ଭୋଜନ ସହ ବିଧେୟ।',

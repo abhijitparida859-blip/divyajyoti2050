@@ -208,6 +208,50 @@ const ICONS = {
       <circle cx="24" cy="40.500" r="1.600" fill={C} />
     </>
   ),
+  eclipse: (
+    <>
+      <circle cx="24" cy="24" r="20" fill={B} />
+      <circle cx="24" cy="24" r="14" fill={Y} />
+      <circle cx="29" cy="20" r="12.500" fill={M} />
+      <path d="M8 10l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM40 36l1 2 2 1-2 1-1 2-1-2-2-1 2-1z" fill={C} />
+    </>
+  ),
+  family: (
+    <>
+      <rect x="6" y="8" width="36" height="34" rx="5" fill={M} />
+      <rect x="9" y="16" width="30" height="23" rx="2" fill={C} />
+      <path d="M15 4v8M33 4v8" stroke={Y} strokeWidth="3.500" strokeLinecap="round" />
+      <path d="M24 35c-6-4-9-7-9-11a4.500 4.500 0 0 1 9-1.500A4.500 4.500 0 0 1 33 24c0 4-3 7-9 11z" fill={O} />
+    </>
+  ),
+  puja: (
+    <>
+      <path d="M24 5c5 6 6 9 0 15-6-6-5-9 0-15z" fill={O} />
+      <path d="M24 10c2 3 3 5 0 8-3-3-2-5 0-8z" fill={Y} />
+      <path d="M10 22h28c0 7-6 12-14 12s-14-5-14-12z" fill={Y} />
+      <path d="M21 33h6v5h-6z" fill={M} />
+      <path d="M12 38h24v5H12z" fill={M} />
+      <circle cx="17" cy="27" r="1.800" fill={O} />
+      <circle cx="24" cy="28.500" r="1.800" fill={O} />
+      <circle cx="31" cy="27" r="1.800" fill={O} />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M24 4l17 6v13c0 11-7 18-17 22C14 41 7 34 7 23V10z" fill={B} />
+      <path d="M24 9l12 4.500V23c0 8-5 13-12 16.500C17 36 12 31 12 23v-9.500z" fill={C} />
+      <path d="M28 14a9 9 0 1 0 0 18 11 11 0 0 1 0-18z" fill={O} />
+    </>
+  ),
+  print: (
+    <>
+      <path d="M13 5h22v11H13z" fill={C} stroke={M} strokeWidth="2" />
+      <rect x="5" y="15" width="38" height="18" rx="4" fill={B} />
+      <path d="M12 27h24v16H12z" fill={C} stroke={M} strokeWidth="2" />
+      <path d="M16 32h4v3h-4zM22 32h4v3h-4zM28 32h4v3h-4zM16 37h4v3h-4zM22 37h4v3h-4z" fill={O} />
+      <circle cx="37" cy="21" r="2" fill={Y} />
+    </>
+  ),
 } as const;
 
 export type SevaIconId = keyof typeof ICONS;

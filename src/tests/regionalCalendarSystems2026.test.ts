@@ -10,7 +10,6 @@ import {
   PAN_INDIA_PANCHANG_EDITIONS,
   calculateOdiaCalendarDay,
   calculateMonthMuhurtas,
-  calculatePanjikaComparison,
   generateVedicSankalpa,
   getRecommendedPanjikaForState,
   type OdishaCityLocation,
@@ -142,7 +141,7 @@ describe('Phase 3: All 8 Regional Indian Calendar Systems, Consecutive Solar Day
     }
 
     expect(PAN_INDIA_PANCHANG_EDITIONS).toHaveLength(8);
-    expect(ALL_PANCHANG_EDITIONS).toHaveLength(14);
+    expect(ALL_PANCHANG_EDITIONS).toHaveLength(9);
   });
 
   it('produces strictly consecutive 1..N (29-32) solar days across all 365 days of 2026 and 1950/2050/2150 for all 6 solar systems', () => {
@@ -344,24 +343,6 @@ describe('Phase 3: All 8 Regional Indian Calendar Systems, Consecutive Solar Day
       stateEn: 'Gujarat',
     });
     expect(gjNovSankalpa.vikramSamvatEn).toBe('Vikram Samvat 2082');
-
-    // Comparison Engine puts native regional edition first and preserves Rajasthan 3 & Odisha 6
-    const tnComp = calculatePanjikaComparison(new Date(2026, 3, 14), 13.0827, 80.2707, 'Tamil Nadu');
-    expect(tnComp.map((c) => c.edition.id)).toEqual([
-      'tamil_thirukanitha',
-      'drik_all_india',
-      'kashi_purnimanta',
-      'amanta_west_south',
-    ]);
-    const klComp = calculatePanjikaComparison(new Date(2026, 7, 17), 9.9312, 76.2673, 'Kerala');
-    expect(klComp[0].edition.id).toBe('kerala_kollavarsham');
-    const rjComp = calculatePanjikaComparison(new Date(2026, 10, 15), 26.9124, 75.7873, 'Rajasthan');
-    expect(rjComp.map((c) => c.edition.id)).toEqual([
-      'drik_all_india',
-      'kashi_purnimanta',
-      'amanta_west_south',
-    ]);
-    expect(calculatePanjikaComparison(new Date(2026, 10, 15), 19.8135, 85.8312, 'Odisha')).toHaveLength(6);
   });
 
   it('renders native calendars, eras, Tamil Nalla Neram, and pure scripts across UI & Printable Wall Calendar for TN, KL, WB, GJ & PB', () => {
@@ -479,9 +460,6 @@ describe('Phase 3: All 8 Regional Indian Calendar Systems, Consecutive Solar Day
         React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView))
       ).replace(/<[^>]+>/g, ' ');
       expect(calVisible).not.toMatch(/Kalia Panjika|Kohinoor|Srimandir|Gajapati Anka/);
-      if (c.expectNallaNeram) {
-        expect(calVisible).toContain('Gowri Nalla Neram');
-      }
 
       // 2. Check Printable Wall Calendar across OR / HI / EN
       for (const lang of ['or', 'hi', 'en'] as const) {

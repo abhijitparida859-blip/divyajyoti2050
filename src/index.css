@@ -1820,3 +1820,9 @@ select {
   padding-top: 0.15rem;
   padding-bottom: 0.2rem;
 }
+/* Print calendar tools: every control is easy to tap. */
+.dj-print-tools button,
+.dj-print-tools select,
+.dj-print-tools label {
+  min-height: 2.75rem;
+}

@@ -116,7 +116,7 @@ const VALID_TABS: NavTab[] = [
 ];
 
 /** Pages already redesigned with dj-* theme tokens (they follow light themes too). */
-const REDESIGNED_TABS: ReadonlySet<NavTab> = new Set<NavTab>(['panjika']);
+const REDESIGNED_TABS: ReadonlySet<NavTab> = new Set<NavTab>(['panjika', 'calendar']);
 
 const TabScrollReset: React.FC<{ activeTab: NavTab; onReset: () => void }> = React.memo(({ activeTab, onReset }) => {
   React.useEffect(() => {

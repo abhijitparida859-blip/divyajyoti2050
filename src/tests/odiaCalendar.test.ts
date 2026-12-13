@@ -9,10 +9,9 @@ import {
   calculateMonthMuhurtas,
   SRIMANDIR_DAILY_NITI,
   CHHAPANA_BHOGA_LIST,
-  ODISHA_ECLIPSES,
+  calculateEclipsesForYear,
   ODIA_PANJIKA_EDITIONS,
-  calculateNavagrahaSputa,
-  calculatePanjikaComparison
+  calculateNavagrahaSputa
 } from '../core/panjika/odia_calendar_engine';
 import { OdiaCalendarView } from '../components/calendar/OdiaCalendarView';
 import { OdiaPrintableWallCalendar } from '../components/calendar/OdiaPrintableWallCalendar';
@@ -142,8 +141,9 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
   });
 
   it('verifies Odisha eclipse timetable (2024 to 2050)', () => {
-    expect(ODISHA_ECLIPSES.length).toBeGreaterThanOrEqual(6);
-    const visibleInOdisha = ODISHA_ECLIPSES.filter(e => e.visibleInOdisha);
+    const eclipses = [2025, 2026, 2027, 2028, 2029, 2030].flatMap((y) => calculateEclipsesForYear(y));
+    expect(eclipses.length).toBeGreaterThanOrEqual(6);
+    const visibleInOdisha = eclipses.filter(e => e.visibleInOdisha);
     expect(visibleInOdisha.length).toBeGreaterThanOrEqual(4);
     visibleInOdisha.forEach(e => {
       expect(e.sparshaTime.length).toBeGreaterThan(0);
@@ -153,65 +153,24 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
     });
   });
 
-  it('renders OdiaCalendarView with all new tabs without crashing', () => {
-    (globalThis as any).localStorage = {
-      getItem: () => 'or',
-      setItem: () => {}
+  it('renders the Calendar page with a tile for every topic, in all three languages', () => {
+    const words = {
+      or: ['ପୁରୀ', 'ବର୍ଷର ପର୍ବ', 'ବିବାହ ଓ ଗୃହପ୍ରବେଶ ଦିନ', 'ଗ୍ରହଣ', 'ପୂଜା ସହାୟକ', 'ଶ୍ରୀମନ୍ଦିର', 'ଘାତ ଚକ୍ର', 'କ୍ୟାଲେଣ୍ଡର ଛାପନ୍ତୁ'],
+      hi: ['ओड़िया पंचांग पद्धति', 'विवाह व गृह प्रवेश के दिन', 'ग्रहण', 'पूजा गाइड', 'श्रीमंदिर'],
+      en: ['Odia Panji tradition', 'Wedding &amp; home days', 'Eclipses', 'Puja guide', 'Srimandir'],
     };
-    const html = renderToString(
-      React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView))
-    );
-    expect(html).toContain('ଓଡ଼ିଆ ସୌର ପାଞ୍ଜି');
-    expect(html).toContain('ପୁରୀ (ଶ୍ରୀକ୍ଷେତ୍ର)');
-    expect(html).toContain('ଶୁଭ ମୁହୂର୍ତ୍ତ');
-    expect(html).toContain('ଶ୍ରୀମନ୍ଦିର ନୀତି ଓ ଭୋଗ');
-    expect(html).toContain('ଗ୍ରହଣ ସୂଚୀ');
-    expect(html).toContain('ଚୌଘଡ଼ିଆ ଓ ହୋରା');
-    expect(html).toContain('ଘାତ ଚକ୍ର');
-    expect(html).toContain('ପବିତ୍ର ସଙ୍କଳ୍ପ');
-  });
-
-  it('renders OdiaCalendarView in Hindi without crashing', () => {
-    (globalThis as any).localStorage = {
-      getItem: () => 'hi',
-      setItem: () => {}
-    };
-    const html = renderToString(
-      React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView))
-    );
-    expect(html).toContain('ओड़िया');
-    expect(html).toContain('शुभ मुहूर्त');
-  });
-
-  it('renders OdiaCalendarView in English without crashing', () => {
-    (globalThis as any).localStorage = {
-      getItem: () => 'en',
-      setItem: () => {}
-    };
-    const html = renderToString(
-      React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView))
-    );
-    expect(html).toContain('Odia Solar Almanac');
-    expect(html).toContain('Shubha Muhurta');
-  });
-  it('verifies all 6 canonical Odia Panjika editions', () => {
-    expect(ODIA_PANJIKA_EDITIONS.length).toBe(6);
-    const editionIds = ODIA_PANJIKA_EDITIONS.map(e => e.id);
-    expect(editionIds).toContain('kohinoor');
-    expect(editionIds).toContain('khadiratna');
-    expect(editionIds).toContain('radharaman');
-    expect(editionIds).toContain('bhagyajyoti');
-    expect(editionIds).toContain('biraja');
-    expect(editionIds).toContain('srimandir');
-
-    for (const ed of ODIA_PANJIKA_EDITIONS) {
-      expect(ed.nameOr.length).toBeGreaterThan(0);
-      expect(ed.nameHi.length).toBeGreaterThan(0);
-      expect(ed.nameEn.length).toBeGreaterThan(0);
-      expect(ed.traditionOr.length).toBeGreaterThan(0);
-      expect(ed.authorityOr.length).toBeGreaterThan(0);
-      expect(ed.methodologyOr.length).toBeGreaterThan(0);
+    for (const lang of ['or', 'hi', 'en'] as const) {
+      (globalThis as any).localStorage = { getItem: (k: string) => (k === 'divyajyoti_lang' ? lang : null), setItem: () => {} };
+      const html = renderToString(React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView)));
+      for (const w of words[lang]) expect(html, w).toContain(w);
     }
+  });
+
+  it('has one Odia tradition, without the name or approval of any press or temple', () => {
+    expect(ODIA_PANJIKA_EDITIONS.length).toBe(1);
+    const text = JSON.stringify(ODIA_PANJIKA_EDITIONS[0]);
+    expect(text).toContain('ଓଡ଼ିଆ ପାଞ୍ଜି ପଦ୍ଧତି');
+    expect(text).not.toMatch(/କୋହିନୂର|ଖଡ଼ିରତ୍ନ|ରାଧାରମଣ|ଭାଗ୍ୟଜ୍ୟୋତି|ମୁକ୍ତିମଣ୍ଡପ|Khadiratna|Radharaman|Mukti/);
   });
 
   it('computes real astronomical Tithi and Nakshatra ending times with pure Odia numerals', () => {
@@ -270,39 +229,6 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
     }
   });
 
-  it('renders OdiaCalendarView with selected Panjika edition dropdown without crashing', () => {
-    (globalThis as any).localStorage = {
-      getItem: () => 'or',
-      setItem: () => {}
-    };
-    const html = renderToString(
-      React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView))
-    );
-    // Panjika edition names should be in the rendered HTML
-    expect(html).toContain('କୋହିନୂର ପ୍ରେସ୍ ପାଞ୍ଜି');
-    expect(html).toContain('ଅସଲ ଖଡ଼ିରତ୍ନ ପାଞ୍ଜି');
-    expect(html).toContain('ରାଧାରମଣ ପ୍ରେସ୍ ପାଞ୍ଜି');
-    expect(html).toContain('ଦିଗଶୂଳ');
-  });
-
-  it('renders authentic printable Odia Wall Calendar with complete ephemeris tables', () => {
-    (globalThis as any).localStorage = {
-      getItem: () => 'or',
-      setItem: () => {}
-    };
-    const html = renderToString(
-      React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView))
-    );
-    // Authentic printable wall calendar elements
-    expect(html).toContain('ପ୍ରାମାଣିକ ଓଡ଼ିଆ କାନ୍ଥ କ୍ୟାଲେଣ୍ଡର');
-    expect(html).toContain('ସୂର୍ଯ୍ୟୋଦୟ ଓ ଅସ୍ତ');
-    expect(html).toContain('ମାସିକ ଏକାଦଶୀ ଓ ପାରଣା');
-    expect(html).toContain('ମାସର ପ୍ରମୁଖ ଶୁଭ ମୁହୂର୍ତ୍ତ');
-    expect(html).toContain('ସାପ୍ତାହିକ ଦିଗଶୂଳ ଓ ଯାତ୍ରା ପ୍ରତିକାର');
-    expect(html).toContain('ଶ୍ରୀ ଗଣେଶାୟ ନମଃ');
-    expect(html).toContain('ପ୍ରିଣ୍ଟ କ୍ୟାଲେଣ୍ଡର');
-  });
-
   it('calculates real Navagraha Sputa with 9 planets, degrees, nakshatra padas, and retrograde flags', () => {
     const today = new Date(2026, 7, 28); // August 28, 2026
     const sputa = calculateNavagrahaSputa(today);
@@ -341,44 +267,6 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
     expect(ketu?.retrogradeLabelOr).toBe('ବକ୍ରୀ');
   });
 
-  it('calculates authentic Panjika comparison across all 6 canonical editions with valid Tithi and Vrata rules', () => {
-    const today = new Date(2026, 7, 28);
-    const comparison = calculatePanjikaComparison(today, 19.8135, 85.8312);
-
-    expect(comparison.length).toBe(6);
-    const editionIds = comparison.map(c => c.edition.id);
-    expect(editionIds).toEqual(['kohinoor', 'khadiratna', 'radharaman', 'bhagyajyoti', 'biraja', 'srimandir']);
-
-    for (const entry of comparison) {
-      expect(entry.edition.nameOr).toBeTruthy();
-      expect(entry.vrataRuleOr).toBeTruthy();
-      expect(entry.srimandirNitiOr).toBeTruthy();
-      expect(entry.authorityEndorsementOr).toBeTruthy();
-      expect(entry.nakshatraPada).toBeGreaterThanOrEqual(1);
-      expect(entry.nakshatraPada).toBeLessThanOrEqual(4);
-    }
-  });
-
-  it('renders OdiaCalendarView with upcoming festival countdowns, quick filter toolbar, and WhatsApp / Google sync', () => {
-    (globalThis as any).localStorage = {
-      getItem: () => 'or',
-      setItem: () => {}
-    };
-    const html = renderToString(
-      React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView))
-    );
-
-    // Filter toolbar elements
-    expect(html).toContain('ସବୁ ଦିନ');
-    expect(html).toContain('ଏକାଦଶୀ');
-    expect(html).toContain('ଶ୍ରୀମନ୍ଦିର ବେଶ');
-
-    // Quick actions & sync
-    expect(html).toContain('WhatsApp');
-    expect(html).toContain('Google Cal');
-    expect(html).toContain('ତୁଳନା');
-  });
-
   it('verifies Advance Odia Wall Calendar Print Studio components, responsive heights, and single-page guarantee', () => {
     const testMonth = 4; // May 2026
     const testYear = 2026;
@@ -408,7 +296,7 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
 
     expect(standaloneHtml).toContain('odia-print-sheet');
     expect(standaloneHtml).toContain('ଶ୍ରୀ ଗଣେଶାୟ ନମଃ');
-    expect(standaloneHtml).toContain('କୋହିନୂର ପ୍ରେସ୍ ପାଞ୍ଜି');
+    expect(standaloneHtml).toContain('ଓଡ଼ିଆ ପାଞ୍ଜି ପଦ୍ଧତି');
     expect(standaloneHtml).toContain('ପ୍ରାମାଣିକ ଓଡ଼ିଆ କାନ୍ଥ କ୍ୟାଲେଣ୍ଡର');
     expect(standaloneHtml).toContain('ସୂର୍ଯ୍ୟୋଦୟ ଓ ଅସ୍ତ');
     expect(standaloneHtml).toContain('ସଂକ୍ରାନ୍ତି ବିବରଣୀ');
@@ -422,33 +310,6 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
     const rowCount = Math.ceil((firstDayWeekday + monthDays.length) / 7);
     const expectedClass = rowCount === 6 ? 'print:h-[42px]' : 'print:h-[50px]';
     expect(standaloneHtml).toContain(expectedClass);
-  });
-
-  it('renders Mobile-First Quick Day Summary Card and mobile-optimized cell grid with zero screen-jumping', () => {
-    (globalThis as any).localStorage = {
-      getItem: () => 'or',
-      setItem: () => {}
-    };
-    const html = renderToString(
-      React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView))
-    );
-
-    // 1. Mobile Quick Day Summary Card (docked above grid for lg:hidden screens)
-    expect(html).toContain('lg:hidden');
-    expect(html).toContain('✨ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ');
-    expect(html).toContain('⚠️ ରାହୁ କାଳ (ବର୍ଜିତ)');
-    expect(html).toContain('🌅 ସୂର୍ଯ୍ୟୋଦୟ / ଅସ୍ତ');
-    expect(html).toContain('WhatsApp');
-    expect(html).toContain('Google Cal');
-    expect(html).toContain('୬ ପାଞ୍ଜି');
-    expect(html).toContain('ପତ୍ରିକା');
-    expect(html).toContain('ସମ୍ପୂର୍ଣ୍ଣ ଜ୍ୟୋତିଷ ବିବରଣୀ ଓ ନବଗ୍ରହ ସ୍ଫୁଟ ଦେଖନ୍ତୁ');
-
-    // 2. Uniform cell heights for compact date-only mobile alignment & full PC cells
-    expect(html).toContain('min-h-[48px]');
-    expect(html).toContain('md:min-h-[124px]');
-    expect(html).toContain('touch-manipulation');
-    expect(html).toContain('mobile-touch-scroll');
   });
 
   it('accurately isolates Bhadraba and Aswina lunar months (Zero festival leakage and future-proof across years)', () => {
@@ -522,22 +383,4 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
       }
     }
   });
-
-  it('renders OdiaCalendarView with Lagna Chakra, Stotra Japa Suite, 32 Beshas and Muhurta Sync', () => {
-    const html = renderToString(
-      React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView))
-    );
-
-    // Inspector Tab buttons
-    expect(html).toContain('ଲଗ୍ନ ଚକ୍ର');
-    expect(html).toContain('ପବିତ୍ର ସଙ୍କଳ୍ପ');
-    expect(html).toContain('ଘାତ ଚକ୍ର');
-    expect(html).toContain('ଚୌଘଡ଼ିଆ ଓ ହୋରା');
-
-    // Navigation and Print buttons
-    expect(html).toContain('ପ୍ରିଣ୍ଟ କ୍ୟାଲେଣ୍ଡର');
-  });
 });
-
-
-

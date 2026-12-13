@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import { OdiaCalendarView } from '../components/calendar/OdiaCalendarView';
 import { OdiaPrintableWallCalendar } from '../components/calendar/OdiaPrintableWallCalendar';
-import { OdiaAdvancedDailyGuidance } from '../components/calendar/OdiaAdvancedDailyGuidance';
 import { ChoghadiyaDial3D, BhachakraLagnaRing3D } from '../components/calendar/CelestialPanchangaStage3D';
 import { civilDate, isDateCarrier } from '../core/astronomy/istTime';
 import { calculateEclipsesForYear } from '../core/panjika/eclipse_engine';
@@ -21,7 +20,6 @@ import {
   calculateMonthMuhurtas,
   calculateNavagrahaSputa,
   calculateOdiaCalendarDay,
-  calculatePanjikaComparison,
   findSrimandirBeshaDay,
   SRIMANDIR_32_BESHAS,
   generateVedicSankalpa,
@@ -141,7 +139,7 @@ describe('Vedic Calendar Deep Audit Fixes (CAL-01 through CAL-36)', () => {
     for (const d of ['2009-07-22', '2010-01-15', '2016-03-09', '2019-12-26', '2020-06-21', '2022-10-25', '2031-05-21']) {
       expect(seen(d, ...PURI), d).toBe(true);
     }
-    for (const d of ['2017-08-22', '2021-06-10', '2023-10-14', '2024-04-08', '2025-03-29', '2026-02-17', '2026-08-12']) {
+    for (const d of ['2017-08-21', '2021-06-10', '2023-10-14', '2024-04-08', '2025-03-29', '2026-02-17', '2026-08-12']) {
       expect(seen(d, ...PURI), d).toBe(false);
     }
     expect(seen('2011-01-04', ...DELHI)).toBe(true); // north-west India only
@@ -203,13 +201,6 @@ describe('Vedic Calendar Deep Audit Fixes (CAL-01 through CAL-36)', () => {
     expect(day('suna_besha_bahuda')).toBe('2026-07-25');
     expect(day('raja_besha')).toBeNull(); // no day rule: the app opens only the month
   }, 60000);
-
-  it('A sideways swipe inside the tools or a sheet never changes the month', () => {
-    const src = fs.readFileSync(path.resolve(process.cwd(), 'src/components/calendar/OdiaCalendarView.tsx'), 'utf8');
-    expect(src).toContain('!e.currentTarget.contains(targetEl)');
-    expect(src).toContain('[data-no-month-swipe="true"]');
-    expect(src).toMatch(/data-no-month-swipe="true">\s*<VedicTithiToolsSuite/);
-  });
 
   it('CAL-09: May 2026 Wall Calendar Print renders BOTH May 1 & May 31 Purnimas and removes meaningless प्र. abbreviation', () => {
     const puri = ODISHA_CITIES[0];
@@ -310,27 +301,6 @@ describe('Vedic Calendar Deep Audit Fixes (CAL-01 through CAL-36)', () => {
     expect(ghata.remedy.en).not.toContain('Amrita Bela');
     expect(ghata.remedy.hi).not.toContain('अमृत वेला');
 
-    // Non-Odisha Advanced Daily Guidance renders zero Amrita Bela and zero "आज"/"today" when isViewingToday=false
-    const kashiEd = ALL_PANCHANG_EDITIONS.find((e) => e.id === 'kashi_purnimanta')!;
-    const wedDay = calculateOdiaCalendarDay(civilDate(2026, 4, 13), jaipur.lat, jaipur.lon, 'kashi_purnimanta', 'Rajasthan');
-    localStorage.setItem('divyajyoti_lang', 'hi');
-    const guidanceHtml = renderToStaticMarkup(
-      <I18nProvider>
-        <OdiaAdvancedDailyGuidance
-          dayInfo={wedDay}
-          language="hi"
-          selectedPanjika={kashiEd}
-          selectedCity={jaipur}
-          currentYear={2026}
-          currentMonth={4}
-          isViewingToday={false}
-        />
-      </I18nProvider>
-    );
-    expect(guidanceHtml).not.toContain('अमृत वेला');
-    expect(guidanceHtml).not.toContain('अमृत बेला');
-    expect(guidanceHtml).not.toContain('आज का दिन');
-
     // Full Calendar render for Maharashtra in English must not show Odisha-only Belas
     localStorage.setItem('divyajyoti_lang', 'en');
     saveUserLocation(getRepresentativeLocationForState('Maharashtra'));
@@ -346,17 +316,9 @@ describe('Vedic Calendar Deep Audit Fixes (CAL-01 through CAL-36)', () => {
     expect(calHtml).not.toContain('Vara Bela:');
   });
 
-  it('CAL-23 & CAL-24: Panjika comparison Odia Rahu Kaal, Hindi Navagraha (लाहिड़ी), and Hindi 3D Choghadiya/Lagna have zero AM/PM leaks', () => {
+  it('CAL-23 & CAL-24: Hindi Navagraha (लाहिड़ी), and Hindi 3D Choghadiya/Lagna have zero AM/PM leaks', () => {
     const puri = ODISHA_CITIES[0];
     const dt = civilDate(2026, 4, 15);
-    const cmp = calculatePanjikaComparison(dt, puri.lat, puri.lon, 'Odisha');
-    for (const row of cmp) {
-      expect(row.rahuKaalOr).not.toMatch(/\b(AM|PM)\b/);
-      if (row.edition.id === 'drik_all_india') {
-        expect(row.vrataRuleHi || '').not.toMatch(/[0-9]/);
-      }
-    }
-
     const sputa = calculateNavagrahaSputa(dt);
     expect(sputa.ayanamsaStrHi).toContain('(लाहिड़ी)');
     expect(sputa.ayanamsaStrHi).not.toContain('Lahiri');
@@ -387,13 +349,8 @@ describe('Vedic Calendar Deep Audit Fixes (CAL-01 through CAL-36)', () => {
     expect(lagnaHtml).not.toMatch(/\b(AM|PM)\b/);
   });
 
-  it('CAL-01/02/03/04/08/18/26/31/32: Structural guards verify credit-after-success, print isolation, sticky mobile tabs, and pure localization', () => {
+  it('CAL-01/02/03/04/08/18/26/31: Structural guards verify credit-after-success, print isolation and pure localization', () => {
     const readSrc = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
-
-    // CAL-04: CalendarMobileTabStrip sits directly inside the viewMode === 'month' sticky flow container (not trapped inside monthly-calendar-panel)
-    const calSrc = readSrc('src/components/calendar/OdiaCalendarView.tsx');
-    expect(calSrc).toContain('space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start');
-    expect(calSrc).toContain('MOBILE 4-CHAPTER SMART HUB STICKY STRIP — Direct child of full-height block container');
 
     // CAL-01 & CAL-09: Wall calendar checks share outcome === 'cancelled' before deducting credit
     const printSrc = readSrc('src/components/calendar/OdiaPrintableWallCalendar.tsx');
@@ -419,9 +376,5 @@ describe('Vedic Calendar Deep Audit Fixes (CAL-01 through CAL-36)', () => {
     // CAL-18: Patrika renderer propagates 'cancelled'
     const patrikaSrc = readSrc('src/core/social/royalPatrikaRenderer.ts');
     expect(patrikaSrc).toContain("return 'cancelled'");
-
-    // CAL-32: No invalid Tailwind py-0.2 class in CalendarMobileHub
-    const hubSrc = readSrc('src/components/calendar/CalendarMobileHub.tsx');
-    expect(hubSrc).not.toContain('py-0.2');
   });
 });

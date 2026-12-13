@@ -1,12 +1,14 @@
 // ============================================================================
 //  REAL ASTRONOMICAL ECLIPSE ENGINE (1900–2150+ Future-Proof)
 //  • Computes genuine Solar & Umbral Lunar Eclipses from real ephemeris syzygies
-//  • Exact Madhya (Greatest Eclipse) bisection + Lunar Node proximity |Moon - Rahu/Ketu|
-//  • Local City Horizon Visibility + Shastric Pakatyaga / Sutaka (12h/9h)
+//  • Contacts, kind and size from the real shadow geometry (core/astronomy/eclipseGeometry.ts),
+//    within about a minute of NASA's catalogs
+//  • Solar: contacts as seen from the user's place; lunar: the same instants everywhere, plus moonrise / moonset
+//  • Shastric Pakatyaga / Sutaka (12h/9h)
 //  • 100% Pure Trilingual Odia, Hindi (Devanagari), and English output
 // ============================================================================
 import { calculatePlanetaryPositions, normalizeDegrees } from '../astronomy/ephemeris';
-import { getJulianDay } from '../astronomy/julian';
+import { lunarEclipseNear, lunarSeenFrom, solarEclipseNear, solarSeenFrom } from '../astronomy/eclipseGeometry';
 import { IST_OFFSET_MS, getIstCivilDateParts } from '../astronomy/istTime';
 
 export interface OdishaEclipseEvent {
@@ -23,7 +25,12 @@ export interface OdishaEclipseEvent {
   tithiOr: string;
   tithiHi?: string;
   tithiEn?: string;
+  /** Seen from the place given to calculateEclipsesForYear (the name is historic). */
   visibleInOdisha: boolean;
+  /** What is seen from the place: how much is covered, and whether it rises or sets during the eclipse. */
+  hereOr?: string;
+  hereHi?: string;
+  hereEn?: string;
   sparshaTime: string;
   sparshaTimeHi?: string;
   sparshaTimeEn?: string;
@@ -40,10 +47,6 @@ export interface OdishaEclipseEvent {
   guidelinesHi: string;
   guidelinesEn: string;
 }
-
-const DEG2RAD = Math.PI / 180;
-const RAD2DEG = 180 / Math.PI;
-const OBLIQUITY_RAD = 23.4393 * DEG2RAD;
 
 const ODIA_DIGITS = ['୦', '୧', '୨', '୩', '୪', '୫', '୬', '୭', '୮', '୯'];
 const HI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
@@ -73,8 +76,16 @@ function signedAngleDiff(a: number, b: number): number {
   return d;
 }
 
-function formatEclipseClock(instant: Date): { or: string; hi: string; en: string } {
-  const ist = new Date(instant.getTime() + IST_OFFSET_MS);
+const MONTHS_OR = ['ଜାନୁଆରୀ', 'ଫେବୃଆରୀ', 'ମାର୍ଚ୍ଚ', 'ଏପ୍ରିଲ', 'ମଇ', 'ଜୁନ', 'ଜୁଲାଇ', 'ଅଗଷ୍ଟ', 'ସେପ୍ଟେମ୍ବର', 'ଅକ୍ଟୋବର', 'ନଭେମ୍ବର', 'ଡିସେମ୍ବର'];
+const MONTHS_HI = ['जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** IST clock time; the date is added when it is not the day the eclipse is listed under (cardDay). */
+function formatEclipseClock(instant: Date, cardDay: number): { or: string; hi: string; en: string } {
+  const ist = new Date(Math.round(instant.getTime() / 60000) * 60000 + IST_OFFSET_MS);
+  const day = ist.getUTCDate();
+  const month = ist.getUTCMonth();
+  const other = day !== cardDay;
   const h = ist.getUTCHours();
   const m = ist.getUTCMinutes();
   const h12 = h % 12 === 0 ? 12 : h % 12;
@@ -105,130 +116,28 @@ function formatEclipseClock(instant: Date): { or: string; hi: string; en: string
   }
 
   return {
-    or: `${pOr} ${toOrNum(hh)}:${toOrNum(mm)}`,
-    hi: `${pHi} ${toHiNum(hh)}:${toHiNum(mm)}`,
-    en: `${hh}:${mm} ${ap} IST`,
+    or: `${pOr} ${toOrNum(hh)}:${toOrNum(mm)}${other ? ` (${toOrNum(day)} ${MONTHS_OR[month]})` : ''}`,
+    hi: `${pHi} ${toHiNum(hh)}:${toHiNum(mm)}${other ? ` (${toHiNum(day)} ${MONTHS_HI[month]})` : ''}`,
+    en: `${hh}:${mm} ${ap} IST${other ? ` (${day} ${MONTHS_EN[month]})` : ''}`,
   };
 }
 
-function eclipticToEquatorial(
-  lambdaTropDeg: number,
-  betaDeg: number
-): { raRad: number; decRad: number } {
-  const lam = lambdaTropDeg * DEG2RAD;
-  const bet = betaDeg * DEG2RAD;
-  const sinDec =
-    Math.sin(bet) * Math.cos(OBLIQUITY_RAD) +
-    Math.cos(bet) * Math.sin(OBLIQUITY_RAD) * Math.sin(lam);
-  const decRad = Math.asin(Math.max(-1, Math.min(1, sinDec)));
-  const raRad = Math.atan2(
-    Math.sin(lam) * Math.cos(OBLIQUITY_RAD) - Math.tan(bet) * Math.sin(OBLIQUITY_RAD),
-    Math.cos(lam)
-  );
-  return { raRad, decRad };
-}
-
-function bodyAltitudeDeg(
-  instant: Date,
-  lambdaTropDeg: number,
-  betaDeg: number,
-  latDeg: number,
-  lonDeg: number
-): { altDeg: number; decDeg: number; raRad: number; decRad: number; lstRad: number } {
-  const jd = getJulianDay(instant);
-  const { raRad, decRad } = eclipticToEquatorial(lambdaTropDeg, betaDeg);
-  const raDeg = normalizeDegrees(raRad * RAD2DEG);
-  const gmstDeg = normalizeDegrees(280.46061837 + 360.98564736629 * (jd - 2451545.0));
-  const lstDeg = normalizeDegrees(gmstDeg + lonDeg);
-  const lstRad = lstDeg * DEG2RAD;
-  const haRad = (lstDeg - raDeg) * DEG2RAD;
-  const latRad = latDeg * DEG2RAD;
-  const sinAlt = Math.sin(latRad) * Math.sin(decRad) + Math.cos(latRad) * Math.cos(decRad) * Math.cos(haRad);
-  return {
-    altDeg: Math.asin(Math.max(-1, Math.min(1, sinAlt))) * RAD2DEG,
-    decDeg: decRad * RAD2DEG,
-    raRad,
-    decRad,
-    lstRad,
-  };
-}
-
-// Main periodic terms of the Moon's latitude (Meeus, Astronomical Algorithms, table 47.B):
-// [D, M, M', F, coefficient in 1e-6 degree]. Good to about 0.01 degree.
-const MOON_LATITUDE_TERMS: ReadonlyArray<readonly [number, number, number, number, number]> = [
-  [0, 0, 0, 1, 5128122], [0, 0, 1, 1, 280602], [0, 0, 1, -1, 277693], [2, 0, 0, -1, 173237],
-  [2, 0, -1, 1, 55413], [2, 0, -1, -1, 46271], [2, 0, 0, 1, 32573], [0, 0, 2, 1, 17198],
-  [2, 0, 1, -1, 9266], [0, 0, 2, -1, 8822], [2, -1, 0, -1, 8216], [2, 0, -2, -1, 4324],
-  [2, 0, 1, 1, 4200], [2, 1, 0, -1, -3359], [2, -1, -1, 1, 2463], [2, -1, 0, 1, 2211],
-  [2, -1, -1, -1, 2065], [0, 1, -1, -1, -1870], [4, 0, -1, -1, 1828], [0, 1, 0, 1, -1794],
-  [0, 0, 0, 3, -1749], [0, 1, -1, 1, -1565], [1, 0, 0, 1, -1491], [0, 1, 1, 1, -1475],
-  [0, 1, 1, -1, -1410], [0, 1, 0, -1, -1344], [1, 0, 0, -1, -1335],
-];
-
-function moonLatitudeDeg(instant: Date): number {
-  const T = (getJulianDay(instant) - 2451545.0) / 36525;
-  const D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T;
-  const M = 357.5291092 + 35999.0502909 * T;
-  const Mp = 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T;
-  const F = 93.272095 + 483202.0175233 * T - 0.0036539 * T * T;
-  let sum = 0;
-  for (const [d, m, mp, f, c] of MOON_LATITUDE_TERMS) {
-    sum += c * Math.sin(normalizeDegrees(d * D + m * M + mp * Mp + f * F) * DEG2RAD);
-  }
-  return sum / 1e6;
-}
-
-/**
- * Checks genuine local topocentric visibility of a Solar Eclipse at (latDeg, lonDeg)
- * using Meeus Ch. 40 lunar diurnal parallax across [madhya - 180m .. madhya + 180m].
- * Rejects eclipses whose lunar shadow falls in another longitude hemisphere (e.g. Pacific/Antarctica).
- */
-function isSolarEclipseTopocentricallyVisible(
-  madhyaMs: number,
-  latDeg: number,
-  lonDeg: number,
-  moonSpeedDegDay: number
-): boolean {
-  const latRad = latDeg * DEG2RAD;
-  // Horizontal parallax scales with lunar speed (mean ~0.9507° at 13.176°/day)
-  const parallaxDeg = 0.9507 * Math.sqrt(Math.max(0.85, Math.min(1.18, moonSpeedDegDay / 13.176)));
-  const sinPi = Math.sin(parallaxDeg * DEG2RAD);
-  // The discs touch when the separation equals the solar (~0.2666°) + lunar (0.2725 x parallax) semi-diameters
-  const contactThresholdDeg = 0.2666 + 0.2725 * parallaxDeg;
-
-  for (let offsetMin = -180; offsetMin <= 180; offsetMin += 5) {
-    const dt = new Date(madhyaMs + offsetMin * 60000);
-    const dp = calculatePlanetaryPositions(dt);
-    const sunTrop = normalizeDegrees(dp.sun + dp.ayanamsa);
-    const moonTrop = normalizeDegrees(dp.moon + dp.ayanamsa);
-    const moonBeta = moonLatitudeDeg(dt);
-
-    const sunEq = bodyAltitudeDeg(dt, sunTrop, 0, latDeg, lonDeg);
-    if (sunEq.altDeg <= -0.5) continue;
-
-    const moonEq = eclipticToEquatorial(moonTrop, moonBeta);
-    const haMoon = sunEq.lstRad - moonEq.raRad;
-    const cosDecM = Math.max(0.1, Math.cos(moonEq.decRad));
-    const deltaRa = (-sinPi * Math.cos(latRad) * Math.sin(haMoon)) / cosDecM;
-    const deltaDec =
-      -sinPi *
-      (Math.sin(latRad) * Math.cos(moonEq.decRad) -
-        Math.cos(latRad) * Math.sin(moonEq.decRad) * Math.cos(haMoon));
-
-    const topoRa = moonEq.raRad + deltaRa;
-    const topoDec = moonEq.decRad + deltaDec;
-
-    const dRa = topoRa - sunEq.raRad;
-    const dDec = topoDec - sunEq.decRad;
-    const a =
-      Math.sin(dDec * 0.5) ** 2 +
-      Math.cos(sunEq.decRad) * Math.cos(topoDec) * Math.sin(dRa * 0.5) ** 2;
-    const sepDeg = 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, a)))) * RAD2DEG;
-    if (sepDeg <= contactThresholdDeg) {
-      return true;
-    }
-  }
-  return false;
+/** One line on what the eclipse looks like from the place. */
+function describeHere(o: { solar: boolean; percent: number; kind: 'total' | 'annular' | 'partial'; rises: string[] | null; sets: string[] | null }) {
+  const n = Math.min(100, Math.max(1, Math.round(o.percent)));
+  const size = o.solar
+    ? o.kind === 'total'
+      ? ['ଏଠାରୁ ପୂର୍ଣ୍ଣ ସୂର୍ଯ୍ୟ ଢାଙ୍କିହେବ।', 'यहाँ से पूरा सूर्य ढका दिखेगा।', 'The whole Sun is covered here.']
+      : o.kind === 'annular'
+        ? ['ଏଠାରୁ ସୂର୍ଯ୍ୟ ବଳୟ ଭଳି ଦେଖାଯିବେ।', 'यहाँ से सूर्य कंगन जैसा दिखेगा।', 'The Sun looks like a ring here.']
+        : [`ଏଠାରୁ ସୂର୍ଯ୍ୟଙ୍କ ଚଉଡ଼ାର ପ୍ରାୟ ${toOrNum(n)}% ଢାଙ୍କିହେବ।`, `यहाँ से सूर्य की चौड़ाई का लगभग ${toHiNum(n)}% ढका दिखेगा।`, `About ${n}% of the Sun's width is covered here.`]
+    : ['', '', ''];
+  const body = o.solar ? ['ସୂର୍ଯ୍ୟ', 'सूर्य', 'The Sun'] : ['ଚନ୍ଦ୍ର', 'चंद्रमा', 'The Moon'];
+  const more: string[][] = [size];
+  if (o.rises) more.push([`${body[0]} ଗ୍ରହଣ ଲାଗିଥିବା ଅବସ୍ଥାରେ ${o.rises[0]}ରେ ଉଦୟ ହେବେ।`, `${body[1]} ग्रहण लगा हुआ ही ${o.rises[1]} पर उदय होगा।`, `${body[2]} rises already eclipsed at ${o.rises[2]}.`]);
+  if (o.sets) more.push([`ଗ୍ରହଣ ଚାଲିଥିବା ବେଳେ ${o.sets[0]}ରେ ${body[0]} ଅସ୍ତ ହେବେ।`, `ग्रहण चलते हुए ही ${o.sets[1]} पर ${body[1]} अस्त होगा।`, `${body[2]} sets at ${o.sets[2]}, before the eclipse ends.`]);
+  const join = (i: number) => more.map((m) => m[i]).filter(Boolean).join(' ') || undefined;
+  return { hereOr: join(0), hereHi: join(1), hereEn: join(2) };
 }
 
 function bisectSyzygy(loMs: number, hiMs: number, targetElong: number): number {
@@ -248,8 +157,8 @@ function bisectSyzygy(loMs: number, hiMs: number, targetElong: number): number {
 const eclipseYearCache = new Map<string, OdishaEclipseEvent[]>();
 
 /**
- * Dynamically calculates ALL real astronomical Solar & Umbral Lunar Eclipses
- * for any Gregorian year (1950–2100+) and observer location (default: Srikshetra Puri).
+ * All solar eclipses and all lunar eclipses that touch the dark shadow (the ones with Sutaka)
+ * in a Gregorian year, with times and visibility for a place (default: Srikshetra Puri).
  */
 export function calculateEclipsesForYear(
   year: number,
@@ -281,85 +190,69 @@ export function calculateEclipsesForYear(
 
     if (isNewMoon || isFullMoon) {
       const targetElong = isNewMoon ? 0 : 180;
-      const madhyaMs = bisectSyzygy(prevMs, ms, targetElong);
-      const madhyaDate = new Date(madhyaMs);
-      const istParts = getIstCivilDateParts(madhyaDate);
+      const syzygyMs = bisectSyzygy(prevMs, ms, targetElong);
+      const atSyzygy = calculatePlanetaryPositions(new Date(syzygyMs));
+      const nodeDist = Math.min(
+        Math.abs(signedAngleDiff(atSyzygy.moon, atSyzygy.rahu)),
+        Math.abs(signedAngleDiff(atSyzygy.moon, atSyzygy.ketu))
+      );
+      const isSolar = isNewMoon;
+      // Farther from the node than this an eclipse is impossible; nearer, the geometry decides.
+      const lunar = !isSolar && nodeDist <= 13.5 ? lunarEclipseNear(syzygyMs) : null;
+      const solar = isSolar && nodeDist <= 20 ? solarEclipseNear(syzygyMs) : null;
 
-      if (istParts.year === year) {
-        const p = calculatePlanetaryPositions(madhyaDate);
-        const distRahu = Math.abs(signedAngleDiff(p.moon, p.rahu));
-        const distKetu = Math.abs(signedAngleDiff(p.moon, p.ketu));
-        const nodeDist = Math.min(distRahu, distKetu);
+      if (lunar || solar) {
+        const here = solar ? solarSeenFrom(solar, lat, lon) : null;
+        const seen = lunar ? lunarSeenFrom(lunar, lat, lon) : here;
+        const visible = seen !== null;
+        // Solar contacts differ from place to place; where it is not seen, the times are for the whole Earth.
+        const madhyaMs = here ? here.deepest : (lunar ?? solar)!.greatest;
+        const madhyaDate = new Date(madhyaMs);
+        const sparshaDate = new Date(here ? here.from : (lunar ?? solar)!.begins);
+        const mokshaDate = new Date(here ? here.to : (lunar ?? solar)!.ends);
+        const istParts = getIstCivilDateParts(madhyaDate);
 
-        const isSolar = isNewMoon;
-        const limitDeg = isSolar ? 15.8 : 10.6;
-
-        if (nodeDist <= limitDeg) {
-          const depth = Math.sqrt(Math.max(0.08, 1 - (nodeDist / limitDeg) ** 2));
-          const halfDurMin = Math.round((isSolar ? 58 : 48) + depth * (isSolar ? 58 : 62));
-
-          const sparshaDate = new Date(madhyaMs - halfDurMin * 60000);
-          const mokshaDate = new Date(madhyaMs + halfDurMin * 60000);
-
-          // Lunar speed near syzygy distinguishes perigee (Total) vs apogee (Annular) for central solar eclipses
-          const pPlus = calculatePlanetaryPositions(new Date(madhyaMs + 3600000));
-          const pMinus = calculatePlanetaryPositions(new Date(madhyaMs - 3600000));
-          const moonSpeedDegDay = Math.abs(signedAngleDiff(pPlus.moon, pMinus.moon)) * 12;
+        if (istParts.year === year) {
+          const p = calculatePlanetaryPositions(madhyaDate);
 
           let subTypeOr: string;
           let subTypeHi: string;
           let subTypeEn: string;
 
-          if (isSolar) {
-            if (nodeDist <= 9.9) {
-              if (moonSpeedDegDay >= 13.2) {
-                subTypeOr = 'ପୂର୍ଣ୍ଣ ସୂର୍ଯ୍ୟ ପରାଗ';
-                subTypeHi = 'पूर्ण सूर्य ग्रहण';
-                subTypeEn = 'Total Solar Eclipse';
-              } else {
-                subTypeOr = 'ବଳୟ ସୂର୍ଯ୍ୟ ପରାଗ';
-                subTypeHi = 'वलयाकार सूर्य ग्रहण';
-                subTypeEn = 'Annular Solar Eclipse';
-              }
-            } else {
-              subTypeOr = 'ଆଂଶିକ ସୂର୍ଯ୍ୟ ପରାଗ';
-              subTypeHi = 'आंशिक सूर्य ग्रहण';
-              subTypeEn = 'Partial Solar Eclipse';
-            }
+          if (solar) {
+            [subTypeOr, subTypeHi, subTypeEn] = {
+              total: ['ପୂର୍ଣ୍ଣ ସୂର୍ଯ୍ୟ ପରାଗ', 'पूर्ण सूर्य ग्रहण', 'Total Solar Eclipse'],
+              annular: ['ବଳୟ ସୂର୍ଯ୍ୟ ପରାଗ', 'वलयाकार सूर्य ग्रहण', 'Annular Solar Eclipse'],
+              hybrid: ['ସଙ୍କର ସୂର୍ଯ୍ୟ ପରାଗ (କେଉଁଠି ପୂର୍ଣ୍ଣ, କେଉଁଠି ବଳୟ)', 'संकर सूर्य ग्रहण (कहीं पूर्ण, कहीं वलयाकार)', 'Hybrid Solar Eclipse (total in some places, annular in others)'],
+              partial: ['ଆଂଶିକ ସୂର୍ଯ୍ୟ ପରାଗ', 'आंशिक सूर्य ग्रहण', 'Partial Solar Eclipse'],
+            }[solar.kind];
+          } else if (lunar!.magnitude >= 1) {
+            [subTypeOr, subTypeHi, subTypeEn] = ['ପୂର୍ଣ୍ଣ ଚନ୍ଦ୍ର ଗ୍ରହଣ', 'पूर्ण चंद्र ग्रहण', 'Total Lunar Eclipse'];
           } else {
-            if (nodeDist <= 4.7) {
-              subTypeOr = 'ପୂର୍ଣ୍ଣ ଚନ୍ଦ୍ର ଗ୍ରହଣ';
-              subTypeHi = 'पूर्ण चंद्र ग्रहण';
-              subTypeEn = 'Total Lunar Eclipse';
-            } else {
-              subTypeOr = 'ଆଂଶିକ ଚନ୍ଦ୍ର ଗ୍ରହଣ';
-              subTypeHi = 'आंशिक चंद्र ग्रहण';
-              subTypeEn = 'Partial Lunar Eclipse';
-            }
+            [subTypeOr, subTypeHi, subTypeEn] = ['ଆଂଶିକ ଚନ୍ଦ୍ର ଗ୍ରହଣ', 'आंशिक चंद्र ग्रहण', 'Partial Lunar Eclipse'];
           }
 
-          // Compute genuine local horizon & topocentric visibility at observer (lat, lon)
-          let visible = false;
-          if (!isSolar) {
-            // Lunar eclipse is visible wherever Moon is above horizon during any phase
-            const alts = [sparshaDate, madhyaDate, mokshaDate].map((dt) => {
-              const dp = calculatePlanetaryPositions(dt);
-              const mT = normalizeDegrees(dp.moon + dp.ayanamsa);
-              return bodyAltitudeDeg(dt, mT, moonLatitudeDeg(dt), lat, lon).altDeg;
-            });
-            visible = Math.max(...alts) > -0.35;
-          } else {
-            // Topocentric solar eclipse check with exact diurnal lunar parallax (latitude + longitude aware)
-            visible = isSolarEclipseTopocentricallyVisible(madhyaMs, lat, lon, moonSpeedDegDay);
-          }
-
-          const sparsha = formatEclipseClock(sparshaDate);
-          const madhya = formatEclipseClock(madhyaDate);
-          const moksha = formatEclipseClock(mokshaDate);
+          const clock = (d: Date) => formatEclipseClock(d, istParts.day);
+          const sparsha = clock(sparshaDate);
+          const madhya = clock(madhyaDate);
+          const moksha = clock(mokshaDate);
+          const said = (ms: number) => {
+            const c = clock(new Date(ms));
+            return [c.or, c.hi, c.en];
+          };
+          const hereText = seen
+            ? describeHere({
+                solar: isSolar,
+                percent: (here?.magnitude ?? 0) * 100,
+                kind: here?.kind ?? 'partial',
+                rises: seen.afterRise ? said(seen.from) : null,
+                sets: seen.beforeSet ? said(seen.to) : null,
+              })
+            : {};
 
           const sutakaHours = isSolar ? 12 : 9;
           const pakatyagaDate = new Date(sparshaDate.getTime() - sutakaHours * 3600000);
-          const pakatyagaClk = formatEclipseClock(pakatyagaDate);
+          const pakatyagaClk = clock(pakatyagaDate);
 
           // Exact lunation-anchored lunar month (properly handles Adhika Masa shifts & Amanta vs Purnimanta!)
           const DAY_MS = 86400000;
@@ -406,6 +299,7 @@ export function calculateEclipsesForYear(
             tithiHi,
             tithiEn,
             visibleInOdisha: visible,
+            ...hereText,
             sparshaTime: sparsha.or,
             sparshaTimeHi: sparsha.hi,
             sparshaTimeEn: sparsha.en,
@@ -454,14 +348,3 @@ export function calculateEclipsesForYear(
   return events;
 }
 
-/**
- * Multi-year real astronomical Odisha eclipse catalog (2025–2030) computed from
- * the live ephemeris engine — replaces legacy hardcoded 7-row static array.
- */
-export function buildMultiYearOdishaEclipses(startYear = 2025, endYear = 2030): OdishaEclipseEvent[] {
-  const all: OdishaEclipseEvent[] = [];
-  for (let y = startYear; y <= endYear; y++) {
-    all.push(...calculateEclipsesForYear(y, 19.8135, 85.8312));
-  }
-  return all;
-}

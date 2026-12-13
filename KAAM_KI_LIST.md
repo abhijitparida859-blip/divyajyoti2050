@@ -51,7 +51,7 @@ Effort = is kaam ke liye Opus 5.5 ki setting.
 ### Hissa B: Roz ke page
 | # | Kaam | Effort |
 |---|---|---|
-| 4 | Calendar naya roop: mahina sabse upar, tareekh dabane par chhota saar, 12 mahine book ki tarah palatna, dohraav hatana. Press / mandir ke naam aur unki "manyata" ke daave hatana (Kohinoor, Khadiratna, Mukti Mandap…): ye sirf shabd badalte hain, ginti nahi | high |
+| ✅ | Calendar naya roop: mahina sabse upar, panne kitaab ki tarah palatte hain, tareekh ka chhota saar, 9 chitra wale button. Press / mandir ke naam hataye. Grahan ka samay NASA se, shaadi / griha pravesh ke din chhapi soochi se milaye (14-12-2026) | — |
 | 5 | To-do naya roop: "aaj ke kaam" sabse upar, ek line me kaam jodna, baaki sab (timer, analytics) andar | high |
 | 6 | Asli phone alarm: app band ho tab bhi baje (Android ka naya code + anumati). Abhi app band hone par alarm nahi bajta | high |
 | 7 | Ringtone ki ek hi list, healing / Hz ke daave hatana | medium |

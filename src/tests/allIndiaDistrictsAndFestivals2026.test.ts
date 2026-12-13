@@ -10,7 +10,6 @@ import {
   ALL_PANCHANG_EDITIONS,
   calculateOdiaCalendarDay,
   calculateMonthMuhurtas,
-  calculatePanjikaComparison,
   formatCityWithState,
   generateVedicSankalpa,
   getRecommendedPanjikaForState,
@@ -639,22 +638,6 @@ describe('All-India Official 36 States / 778 Districts & 2026 Panchang Audit', (
     expect(puriSankalpa.gajapatiAnka).toContain('ଅଙ୍କ');
     expect(puriSankalpa.amliSala).toContain('ସାଲ');
 
-    // Comparison Engine: Rajasthan returns 3 Pan-India editions; Odisha returns all 6 Odisha editions
-    const rajComp = calculatePanjikaComparison(nov2026Date, jaipurLoc.lat, jaipurLoc.lon, 'Rajasthan');
-    expect(rajComp.map((c) => c.edition.id)).toEqual([
-      'drik_all_india',
-      'kashi_purnimanta',
-      'amanta_west_south',
-    ]);
-    for (const c of rajComp) {
-      const dump = `${c.edition.nameOr}|${c.vrataRuleOr}|${c.vrataRuleHi}|${c.vrataRuleEn}|${c.srimandirNitiOr}|${c.traditionNoteHi}|${c.traditionNoteEn}|${c.authorityEndorsementOr}`;
-      for (const bad of ['କୋହିନୂର', 'ଖଡ଼ିରତ୍ନ', 'ଶ୍ରୀମନ୍ଦିର', 'କଟକ', 'ପୁରୀ', 'ଯାଜପୁର', 'Srimandir']) {
-        expect(dump).not.toContain(bad);
-      }
-    }
-    const odishaComp = calculatePanjikaComparison(nov2026Date, 19.8135, 85.8312, 'Odisha');
-    expect(odishaComp).toHaveLength(6);
-
     // 2. Full Trilingual SSR UI Audit for Jaipur (Rajasthan) across Header, Front Page (PanjikaView) & Calendar+Print+SevaMandala
     saveUserLocation(jaipurLoc);
     for (const lang of ['or', 'hi', 'en'] as const) {
@@ -737,9 +720,8 @@ describe('All-India Official 36 States / 778 Districts & 2026 Panchang Audit', (
     const odishaCal = renderToStaticMarkup(
       React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView))
     ).replace(/<[^>]+>/g, ' ');
-    expect(odishaCal).toContain('କୋହିନୂର ପ୍ରେସ୍ ପାଞ୍ଜି');
-    expect(odishaCal).toContain('ଶ୍ରୀମନ୍ଦିର ନୀତି ଓ ଭୋଗ');
-    expect(odishaCal).toContain('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ');
-    expect(odishaCal).toContain('ରାଜାଙ୍କ ଅଙ୍କ');
+    expect(odishaCal).toContain('ଓଡ଼ିଆ ପାଞ୍ଜି ପଦ୍ଧତି');
+    expect(odishaCal).toContain('ଶ୍ରୀମନ୍ଦିର');
+    expect(odishaCal).toContain('ଅଙ୍କ');
   });
 });

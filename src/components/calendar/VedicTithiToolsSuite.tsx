@@ -1,40 +1,21 @@
+// Two tools of the Calendar: the Tithi birthday / yearly Shraddha date (with the family card) and
+// the Puja shopping list with its printable card. 'status' passes through to the greeting studio.
 import React, { useEffect, useMemo, useState } from 'react';
+import { Calendar as CalendarIcon, Copy, Download, PlayCircle, Plus, Printer, Share2 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
-import { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
+import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
 import { formatGitaReference, getDailyGitaShloka } from '../../core/panjika/daily_gita_shlokas';
-import {
-  FESTIVAL_PUJA_SAMAGRI_KITS,
-  TithiOccasionMode,
-  calculateVedicTithiAnniversary,
-} from '../../core/panjika/tithiAnniversaryEngine';
-import { StatusPosterTheme, WishOccasionId } from '../../core/social/royalWishCatalog';
-import {
-  PATRIKA_THEMES,
-  PujaPatrikaInput,
-  exportPujaPatrikaImage,
-  exportPujaPatrikaPdf,
-  renderPujaPatrikaDataUrl,
-} from '../../core/social/royalPatrikaRenderer';
+import { calculateVedicTithiAnniversary, FESTIVAL_PUJA_SAMAGRI_KITS, type TithiOccasionMode } from '../../core/panjika/tithiAnniversaryEngine';
+import type { StatusPosterTheme, WishOccasionId } from '../../core/social/royalWishCatalog';
+import { exportPujaPatrikaImage, exportPujaPatrikaPdf, PATRIKA_THEMES, renderPujaPatrikaDataUrl, type PujaPatrikaInput } from '../../core/social/royalPatrikaRenderer';
 import { printImageDataUrl } from '../../core/share/mobilePosterShare';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { StatusStudio, type StudioFormat } from '../studio/StatusStudio';
+import { MONTH_NAMES } from './calendarShared';
+import { cardClass, Chips, rowButtonClass, Segments } from './calendarUi';
 import { FamilyTithiSheetBuilder } from './FamilyTithiSheetBuilder';
-import {
-  Share2,
-  Download,
-  Sparkles,
-  CalendarHeart,
-  Flame,
-  PlayCircle,
-  CheckCircle2,
-  Printer,
-  Calendar as CalendarIcon,
-  Film,
-  Copy,
-  Plus,
-} from 'lucide-react';
 
 export type VedicTithiToolKey = 'status' | 'tithi_calc' | 'puja_kit';
 interface Props {
@@ -46,734 +27,312 @@ interface Props {
   lat: number;
   lon: number;
   currentYear: number;
-  controlledTool?: VedicTithiToolKey;
+  controlledTool: VedicTithiToolKey;
   toolSignal?: number;
   onJumpToDate?: (year: number, month0: number, day: number) => void;
   initialOccasion?: WishOccasionId;
   initialFormat?: StudioFormat;
-  compactModalHost?: boolean;
+  /** Date already in the date box (YYYY-MM-DD); empty by default. */
+  initialSourceDate?: string;
   gitaOverride?: { sanskrit: string; meaning: string; reference: string };
   formattedDateLabel?: string;
 }
 
-export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
-  selectedDayInfo,
-  cityLabel,
-  stateLabel,
-  stateEn,
-  editionId,
-  lat,
-  lon,
-  currentYear,
-  controlledTool,
-  toolSignal,
-  onJumpToDate,
-  initialOccasion,
-  initialFormat,
-  compactModalHost = false,
-  gitaOverride,
-  formattedDateLabel,
-}) => {
-  const { language, formatNumber, tTithiFromKey, tNakshatra } = useI18n();
-  useCommerce();
-  const L = (orText: string, hiText: string, enText: string) =>
-    language === 'or' ? orText : language === 'hi' ? hiText : enText;
+const inputClass = 'min-h-[3rem] w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-base text-dj-text placeholder:text-dj-muted';
+const primaryClass =
+  'inline-flex min-h-[3rem] items-center justify-center gap-2 rounded-2xl bg-dj-accent px-3 text-base font-bold text-dj-on-accent cursor-pointer active:scale-[0.98] disabled:opacity-50';
 
-  const [activeTool, setActiveTool] = useState<VedicTithiToolKey>(controlledTool || 'status');
-
-  useEffect(() => {
-    if (controlledTool) {
-      setActiveTool(controlledTool);
-    }
-  }, [controlledTool, toolSignal]);
-
-  // Auto-Synced Daily Bhagavad Gita Shloka for selected calendar date (or card-specific override)!
-  const dailyGita = useMemo(() => {
-    if (gitaOverride) return gitaOverride;
-    const shloka = getDailyGitaShloka(selectedDayInfo.dateStr);
-    return {
-      sanskrit: language === 'or' ? shloka.saOr : language === 'hi' ? shloka.saHi : shloka.saEn,
-      meaning: language === 'or' ? shloka.meaningOr : language === 'hi' ? shloka.meaningHi : shloka.meaningEn,
-      reference: formatGitaReference(shloka, language, formatNumber),
-    };
-  }, [gitaOverride, selectedDayInfo.dateStr, language, formatNumber]);
-
-  // 2. Janmatithi & Pitru Shraddha Calculator state (1900–2150)
-  const [tithiMode, setTithiMode] = useState<TithiOccasionMode>('janmatithi');
-  const [sourceDateStr, setSourceDateStr] = useState<string>('1995-08-18');
-  const [targetCalcYear, setTargetCalcYear] = useState<number>(currentYear);
-  useEffect(() => {
-    setTargetCalcYear(currentYear);
-  }, [currentYear]);
-  const [quickFamilyName, setQuickFamilyName] = useState<string>('');
-  const [familyExternalAddReq, setFamilyExternalAddReq] = useState<{
-    reqId: number;
-    name: string;
-    mode: TithiOccasionMode;
-    sourceDateStr: string;
-  } | null>(null);
-
-  const anniversaryRes = useMemo(
-    () =>
-      calculateVedicTithiAnniversary({
-        mode: tithiMode,
-        sourceDateStr,
-        targetYear: targetCalcYear,
-        lat,
-        lon,
-        editionId,
-        stateEn,
-      }),
-    [tithiMode, sourceDateStr, targetCalcYear, lat, lon, editionId, stateEn]
+export const VedicTithiToolsSuite: React.FC<Props> = React.memo((props) => {
+  const { controlledTool, onJumpToDate, initialOccasion, initialFormat, initialSourceDate, gitaOverride, formattedDateLabel, currentYear, ...place } = props;
+  return (
+    <section id="vedic-tithi-tools-suite" data-testid="vedic-tithi-tools-suite" className="space-y-3 text-dj-text print:hidden">
+      {controlledTool === 'status' && (
+        <StatusStudio {...place} initialOccasion={initialOccasion} initialFormat={initialFormat} gitaOverride={gitaOverride} formattedDateLabel={formattedDateLabel} host="sheet" />
+      )}
+      {controlledTool === 'tithi_calc' && <TithiDates {...place} currentYear={currentYear} initialSourceDate={initialSourceDate} onJumpToDate={onJumpToDate} />}
+      {controlledTool === 'puja_kit' && <PujaKit {...place} />}
+    </section>
   );
+});
+VedicTithiToolsSuite.displayName = 'VedicTithiToolsSuite';
 
-  // 3. Festival Puja Samagri & Sankalpa Patrika state
-  const [selectedKitId, setSelectedKitId] = useState<string>(FESTIVAL_PUJA_SAMAGRI_KITS[0].id);
+type PlaceProps = Pick<Props, 'selectedDayInfo' | 'cityLabel' | 'stateLabel' | 'stateEn' | 'editionId' | 'lat' | 'lon'>;
+
+// ── Tithi birthday and yearly Shraddha ─────────────────────────────────────────────
+const TithiDates: React.FC<PlaceProps & Pick<Props, 'currentYear' | 'initialSourceDate' | 'onJumpToDate'>> = ({
+  selectedDayInfo, cityLabel, stateLabel, stateEn, editionId, lat, lon, currentYear, initialSourceDate, onJumpToDate,
+}) => {
+  const { language, formatNumber, tVaara } = useI18n();
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const [mode, setMode] = useState<TithiOccasionMode>('janmatithi');
+  const [source, setSource] = useState(initialSourceDate || '');
+  const [year, setYear] = useState(currentYear);
+  useEffect(() => setYear(currentYear), [currentYear]);
+  const [name, setName] = useState('');
+  const [addReq, setAddReq] = useState<{ reqId: number; name: string; mode: TithiOccasionMode; sourceDateStr: string } | null>(null);
+  const birth = mode === 'janmatithi';
+
+  const res = useMemo(
+    () => (source ? calculateVedicTithiAnniversary({ mode, sourceDateStr: source, targetYear: year, lat, lon, editionId, stateEn }) : null),
+    [mode, source, year, lat, lon, editionId, stateEn]
+  );
+  const gita = useMemo(() => {
+    const s = getDailyGitaShloka(selectedDayInfo.dateStr);
+    return `${formatGitaReference(s, language, formatNumber)} — ${language === 'or' ? s.meaningOr : language === 'hi' ? s.meaningHi : s.meaningEn}`;
+  }, [selectedDayInfo.dateStr, language, formatNumber]);
+  const d = res?.matchedDayInfo;
+
+  return (
+    <div className="space-y-3">
+      <Segments
+        testId="tithi-mode"
+        label={L('ବାଛନ୍ତୁ', 'चुनें', 'Choose')}
+        value={mode}
+        onChange={setMode}
+        items={[
+          { id: 'janmatithi', label: L('ତିଥି ଅନୁସାରେ ଜନ୍ମଦିନ', 'तिथि से जन्मदिन', 'Birthday by Tithi') },
+          { id: 'shraddha', label: L('ବାର୍ଷିକ ଶ୍ରାଦ୍ଧ', 'वार्षिक श्राद्ध', 'Yearly Shraddha') },
+        ]}
+      />
+      <section className={cardClass}>
+        <p data-testid="tithi-calc-explainer" className="text-sm leading-snug text-dj-muted">
+          {birth
+            ? L(
+                'ରାମନବମୀ ଭଳି ବୈଦିକ ଜନ୍ମତିଥି ପ୍ରତିବର୍ଷ ଅଲଗା ତାରିଖରେ ପଡ଼େ। ଜନ୍ମ ତାରିଖ ଦିଅନ୍ତୁ, ଏ ବର୍ଷ କେବେ ପଡ଼ିବ ଜାଣନ୍ତୁ।',
+                'रामनवमी की तरह वैदिक जन्मतिथि हर साल अलग तारीख को पड़ती है। जन्म की तारीख डालें और देखें कि इस साल कब है।',
+                'Like Ram Navami, a birthday by Tithi falls on a new date every year. Enter the date of birth to see when it is.'
+              )
+            : L(
+                'ସ୍ୱର୍ଗବାସର ତାରିଖ ଦିଅନ୍ତୁ: ସେହି ମାସ ଓ ତିଥିର ବାର୍ଷିକ ଶ୍ରାଦ୍ଧ ତାରିଖ ଏବଂ ଅପରାହ୍ନ ସମୟ ମିଳିବ।',
+                'स्वर्गवास की तारीख डालें: उसी मास और तिथि के वार्षिक श्राद्ध की तारीख और अपराह्न का समय मिलेगा।',
+                'Enter the date of passing to get the yearly Shraddha date of the same month and Tithi, with its afternoon time.'
+              )}
+        </p>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="block text-sm font-semibold">
+            {birth ? L('ଜନ୍ମ ତାରିଖ', 'जन्म की तारीख', 'Date of birth') : L('ସ୍ୱର୍ଗବାସର ତାରିଖ', 'स्वर्गवास की तारीख', 'Date of passing')}
+            <input type="date" data-testid="tithi-source-date" min="1900-01-01" max="2150-12-31" value={source} onChange={(e) => setSource(e.target.value)} className={`${inputClass} mt-1`} />
+          </label>
+          <label className="block text-sm font-semibold">
+            {L('କେଉଁ ବର୍ଷ ପାଇଁ?', 'किस साल के लिए?', 'For which year?')}
+            <select data-testid="tithi-target-year" value={year} onChange={(e) => setYear(Number(e.target.value))} className={`${inputClass} mt-1 font-semibold`}>
+              {Array.from({ length: 251 }, (_, i) => 1900 + i).map((y) => (
+                <option key={y} value={y}>{formatNumber(y)}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {res && d && (
+          <div data-testid="tithi-result" className="mt-3 rounded-2xl bg-dj-surface-2 p-3">
+            <p className="text-sm text-dj-muted">
+              {birth ? L(`${formatNumber(year)}ରେ ଜନ୍ମତିଥି`, `${formatNumber(year)} में जन्मतिथि`, `Tithi birthday in ${year}`) : L(`${formatNumber(year)}ରେ ଶ୍ରାଦ୍ଧ`, `${formatNumber(year)} में श्राद्ध`, `Shraddha in ${year}`)}
+            </p>
+            <p className="text-xl font-bold leading-tight text-dj-accent">
+              {formatNumber(d.dayOfMonth)} {MONTH_NAMES[language][d.gregorianMonth]} {formatNumber(d.gregorianYear)}
+            </p>
+            <p className="text-sm font-semibold leading-snug">{tVaara(d.panjika.vaara)} · {res.lunarMonthLabel[language]} · {res.tithiLabel[language]}</p>
+            <p className="mt-1 text-sm leading-snug">{res.observanceWindow[language]}</p>
+            <p className="mt-1 text-sm leading-snug text-dj-muted">{res.shastricNote[language]}</p>
+            {onJumpToDate && (
+              <button type="button" onClick={() => onJumpToDate(d.gregorianYear, d.gregorianMonth, d.dayOfMonth)} className={`${rowButtonClass} mt-2 w-full text-dj-accent !bg-dj-surface`}>
+                <CalendarIcon className="h-4 w-4" aria-hidden="true" />
+                {L('କ୍ୟାଲେଣ୍ଡରରେ ଦେଖନ୍ତୁ', 'कैलेंडर में देखें', 'See in the calendar')}
+              </button>
+            )}
+          </div>
+        )}
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L('ନାମ (ଯଥା: ବାପା, ଜେଜେ)', 'नाम (जैसे: पापा, दादाजी)', 'Name (e.g. Father, Grandfather)')} aria-label={L('ନାମ', 'नाम', 'Name')} className={inputClass} />
+          <button
+            type="button"
+            data-testid="tithi-add-to-family-card-btn"
+            disabled={!res}
+            onClick={() => {
+              setAddReq({ reqId: Date.now(), name: name.trim(), mode, sourceDateStr: source });
+              setName('');
+            }}
+            className={`${rowButtonClass} !min-h-[3rem] shrink-0 disabled:opacity-50`}
+          >
+            <Plus className="h-4 w-4 text-dj-good" aria-hidden="true" />
+            {L('ପରିବାର ତାଲିକାରେ ଯୋଡ଼ନ୍ତୁ', 'परिवार सूची में जोड़ें', 'Add to the family list')}
+          </button>
+        </div>
+      </section>
+
+      <FamilyTithiSheetBuilder
+        targetYear={year}
+        lat={lat}
+        lon={lon}
+        editionId={editionId}
+        stateEn={stateEn}
+        cityLabel={cityLabel}
+        stateLabel={stateLabel}
+        gitaBlessing={gita}
+        externalAddRequest={addReq}
+        onJumpToDate={onJumpToDate}
+      />
+    </div>
+  );
+};
+
+// ── Puja shopping list and card ─────────────────────────────────────────────
+const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateLabel, stateEn }) => {
+  const { language, formatNumber, tTithiFromKey } = useI18n();
+  useCommerce();
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const [kitId, setKitId] = useState<string>(FESTIVAL_PUJA_SAMAGRI_KITS[0].id);
   const [devoteeName, setDevoteeName] = useState<string>('');
   const [devoteeGotra, setDevoteeGotra] = useState<string>('');
-  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
-  const [pujaCardTheme, setPujaCardTheme] = useState<StatusPosterTheme>('palace_jharokha');
-  const [pujaPatrikaPreviewUrl, setPujaPatrikaPreviewUrl] = useState<string>('');
-  const [pujaNotice, setPujaNotice] = useState<string>('');
-  const [pujaExportBusy, setPujaExportBusy] = useState<'none' | 'png' | 'share' | 'pdf'>('none');
-  const [rewardModalOpen, setRewardModalOpen] = useState(false);
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const [theme, setTheme] = useState<StatusPosterTheme>('palace_jharokha');
+  const [preview, setPreview] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [rewardOpen, setRewardOpen] = useState(false);
+  const unlocked = entitlementService.isAdFree() || entitlementService.hasRewardedPass('puja_samagri_kit');
+  const kit = FESTIVAL_PUJA_SAMAGRI_KITS.find((k) => k.id === kitId) || FESTIVAL_PUJA_SAMAGRI_KITS[0];
 
-  const isPujaKitUnlocked =
-    entitlementService.isAdFree() || entitlementService.hasRewardedPass('puja_samagri_kit');
-  const activeKit =
-    FESTIVAL_PUJA_SAMAGRI_KITS.find((k) => k.id === selectedKitId) || FESTIVAL_PUJA_SAMAGRI_KITS[0];
-
-  const sankalpaMantraText = useMemo(() => {
-    const tName = tTithiFromKey(selectedDayInfo.panjika.tithi.nameKey);
+  const mantra = useMemo(() => {
+    const tithi = tTithiFromKey(selectedDayInfo.panjika.tithi.nameKey);
     if (language === 'or') {
-      return `ଓଁ ବିଷ୍ଣୁର୍ବିଷ୍ଣୁର୍ବିଷ୍ଣୁଃ ଅଦ୍ୟ ଶୁଭ ପୁଣ୍ୟତିଥୌ (${selectedDayInfo.lunarMonthName.or}, ${tName}) ${cityLabel} କ୍ଷେତ୍ରେ ${devoteeGotra.trim() || 'କଶ୍ୟପ'} ଗୋତ୍ରୋତ୍ପନ୍ନଃ ଶ୍ରୀମାନ୍/ଶ୍ରୀମତୀ ${devoteeName.trim() || '(ଯଜମାନ)'} ସପରିବାରସ୍ୟ ଆୟୁରାରୋଗ୍ୟୈଶ୍ୱର୍ଯ୍ୟ ସିଦ୍ଧି ପୂର୍ବକ ${activeKit.sankalpaDeity.or} ପୂଜନଂ ଅହଂ କରିଷ୍ୟେ॥`;
+      return `ଓଁ ବିଷ୍ଣୁର୍ବିଷ୍ଣୁର୍ବିଷ୍ଣୁଃ ଅଦ୍ୟ ଶୁଭ ପୁଣ୍ୟତିଥୌ (${selectedDayInfo.lunarMonthName.or}, ${tithi}) ${cityLabel} କ୍ଷେତ୍ରେ ${devoteeGotra.trim() || 'କଶ୍ୟପ'} ଗୋତ୍ରୋତ୍ପନ୍ନଃ ଶ୍ରୀମାନ୍/ଶ୍ରୀମତୀ ${devoteeName.trim() || '(ଯଜମାନ)'} ସପରିବାରସ୍ୟ ଆୟୁରାରୋଗ୍ୟୈଶ୍ୱର୍ଯ୍ୟ ସିଦ୍ଧି ପୂର୍ବକ ${kit.sankalpaDeity.or} ପୂଜନଂ ଅହଂ କରିଷ୍ୟେ॥`;
     }
     if (language === 'hi') {
-      return `ॐ विष्णुर्विष्णुर्विष्णुः अद्य शुभ पुण्यतिथौ (${selectedDayInfo.lunarMonthName.hi}, ${tName}) ${cityLabel} स्थाने ${devoteeGotra.trim() || 'कश्यप'} गोत्रोत्पन्नः श्रीमान्/श्रीमती ${devoteeName.trim() || '(यजमान)'} सपरिवारस्य आयुरारोग्यैश्वर्य सिद्धिपूर्वकं ${activeKit.sankalpaDeity.hi} पूजनं अहं करिष्ये॥`;
+      return `ॐ विष्णुर्विष्णुर्विष्णुः अद्य शुभ पुण्यतिथौ (${selectedDayInfo.lunarMonthName.hi}, ${tithi}) ${cityLabel} स्थाने ${devoteeGotra.trim() || 'कश्यप'} गोत्रोत्पन्नः श्रीमान्/श्रीमती ${devoteeName.trim() || '(यजमान)'} सपरिवारस्य आयुरारोग्यैश्वर्य सिद्धिपूर्वकं ${kit.sankalpaDeity.hi} पूजनं अहं करिष्ये॥`;
     }
-    return `Om Vishnur Vishnur Vishnuh — On this auspicious tithi (${selectedDayInfo.lunarMonthName.en}, ${tName}) at ${cityLabel}, I, ${devoteeName.trim() || '(Devotee Name)'} of ${devoteeGotra.trim() || 'Kashyapa'} Gotra, with family, resolve to perform ${activeKit.sankalpaDeity.en} Puja for peace, health & prosperity.`;
-  }, [language, selectedDayInfo, cityLabel, devoteeName, devoteeGotra, activeKit, tTithiFromKey]);
+    return `Om Vishnur Vishnur Vishnuh — On this auspicious tithi (${selectedDayInfo.lunarMonthName.en}, ${tithi}) at ${cityLabel}, I, ${devoteeName.trim() || '(Devotee Name)'} of ${devoteeGotra.trim() || 'Kashyapa'} Gotra, with family, resolve to perform ${kit.sankalpaDeity.en} Puja for peace, health & prosperity.`;
+  }, [language, selectedDayInfo, cityLabel, devoteeName, devoteeGotra, kit, tTithiFromKey]);
 
-  const pujaPatrikaInput: PujaPatrikaInput = useMemo(
+  const card: PujaPatrikaInput = useMemo(
     () => ({
       language,
       cityLabel,
       stateLabel,
       stateEn,
-      theme: pujaCardTheme,
-      kitId: activeKit.id,
-      kitTitle: activeKit.title[language],
-      tithiHint: activeKit.tithiHint[language],
-      dateHeader: formatNumber(selectedDayInfo.dateStr),
+      theme,
+      kitId: kit.id,
+      kitTitle: kit.title[language],
+      tithiHint: kit.tithiHint[language],
+      dateHeader: `${formatNumber(selectedDayInfo.dayOfMonth)} ${MONTH_NAMES[language][selectedDayInfo.gregorianMonth]} ${formatNumber(selectedDayInfo.gregorianYear)}`,
       devoteeName: devoteeName.trim() || undefined,
       devoteeGotra: devoteeGotra.trim() || undefined,
-      sankalpaMantra: sankalpaMantraText,
-      items: activeKit.items.map((it, idx) => ({
-        label: it[language],
-        checked: Boolean(checkedItems[`${activeKit.id}_${idx}`]),
-      })),
-      vidhiSteps: activeKit.vidhiSteps.map((s) => s[language]),
-      showPreviewWatermark: !isPujaKitUnlocked,
+      sankalpaMantra: mantra,
+      items: kit.items.map((it, i) => ({ label: it[language], checked: Boolean(checked[`${kit.id}_${i}`]) })),
+      vidhiSteps: kit.vidhiSteps.map((s) => s[language]),
+      showPreviewWatermark: !unlocked,
     }),
-    [language, cityLabel, stateLabel, stateEn, pujaCardTheme, activeKit, selectedDayInfo.dateStr, devoteeName, devoteeGotra, sankalpaMantraText, checkedItems, isPujaKitUnlocked, formatNumber]
+    [language, cityLabel, stateLabel, stateEn, theme, kit, selectedDayInfo, devoteeName, devoteeGotra, mantra, checked, unlocked, formatNumber]
   );
-
   useEffect(() => {
-    if (activeTool !== 'puja_kit' || typeof document === 'undefined') return;
-    let cancelled = false;
+    let off = false;
     const t = window.setTimeout(() => {
-      void renderPujaPatrikaDataUrl(pujaPatrikaInput).then((url) => {
-        if (!cancelled && url) setPujaPatrikaPreviewUrl(url);
+      void renderPujaPatrikaDataUrl(card).then((url) => {
+        if (!off && url) setPreview(url);
       });
-    }, 80);
+    }, 120);
     return () => {
-      cancelled = true;
+      off = true;
       window.clearTimeout(t);
     };
-  }, [activeTool, pujaPatrikaInput]);
+  }, [card]);
 
-  const handleCopySankalpaOrList = async (kind: 'sankalpa' | 'shopping') => {
-    const shoppingLines = activeKit.items
-      .map((it, idx) => `${checkedItems[`${activeKit.id}_${idx}`] ? '☑' : '☐'} ${it[language]}`)
-      .join('\n');
-    const txt =
-      kind === 'sankalpa'
-        ? `🕉️ ${activeKit.title[language]}\n\n${sankalpaMantraText}`
-        : `🪔 ${activeKit.title[language]} (${cityLabel}):\n${shoppingLines}\n\n${L('✨ ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', '✨ दिव्यज्योति वैदिक पंचांग', '✨ DivyaJyoti Vedic Panchang')}`;
+  const copyList = async () => {
+    const lines = kit.items.map((it, i) => `${checked[`${kit.id}_${i}`] ? '☑' : '☐'} ${it[language]}`).join('\n');
     try {
-      await navigator.clipboard?.writeText(txt);
-      setPujaNotice(
-        kind === 'sankalpa'
-          ? L('✓ ସଂକଳ୍ପ ମନ୍ତ୍ର କପି ହେଲା!', '✓ संकल्प मंत्र कॉपी हो गया!', '✓ Sankalpa Mantra copied!')
-          : L('✓ ପୂଜା ସାମଗ୍ରୀ ତାଲିକା କପି ହେଲା — WhatsApp ରେ ପେଷ୍ଟ କରନ୍ତୁ!', '✓ बाज़ार सूची कॉपी हो गई — WhatsApp में पेस्ट करें!', '✓ Shopping list copied — paste into WhatsApp!')
-      );
+      await navigator.clipboard.writeText(`${kit.title[language]}\n${lines}\n\n${L('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति वैदिक पंचांग', 'DivyaJyoti Vedic Panchang')}`);
+      setNotice(L('ତାଲିକା କପି ହେଲା', 'सूची कॉपी हो गई', 'List copied'));
     } catch {
-      setPujaNotice(L('ତାଲିକା ପ୍ରସ୍ତୁତ ଅଛି।', 'सूची तैयार है।', 'List ready above.'));
+      setNotice(L('କପି ହୋଇପାରିଲା ନାହିଁ', 'कॉपी नहीं हो सकी', 'Could not copy'));
     }
   };
-
-  const handleExportPujaPatrika = async (mode: 'png' | 'share' | 'pdf') => {
-    if (!isPujaKitUnlocked) {
-      setRewardModalOpen(true);
-      return;
-    }
-    if (pujaExportBusy !== 'none') return;
-    setPujaExportBusy(mode);
-    setPujaNotice('');
+  const exportCard = async (mode: 'png' | 'share' | 'pdf') => {
+    if (!unlocked) return setRewardOpen(true);
+    if (busy) return;
+    setBusy(true);
+    setNotice('');
     try {
-      if (mode === 'pdf') {
-        await exportPujaPatrikaPdf(pujaPatrikaInput);
-        setPujaNotice(L('✓ ପୂଜା ପତ୍ରିକା A4 PDF ଡାଉନଲୋଡ଼ ହେଲା!', '✓ शाही पूजा पत्रिका A4 PDF डाउनलोड हुई!', '✓ Royal Puja Patrika A4 PDF saved!'));
-      } else {
-        const res = await exportPujaPatrikaImage(pujaPatrikaInput, mode === 'share' ? 'share' : 'download');
-        if (res === 'cancelled') return;
-        setPujaNotice(
-          res === 'shared'
-            ? L('✓ ପୂଜା କାର୍ଡ WhatsApp ରେ ସେୟାର୍ ହେଲା!', '✓ शाही पूजा कार्ड WhatsApp पर शेयर हुआ!', '✓ Royal Puja Card shared!')
-            : L('✓ ପୂଜା କାର୍ଡ (PNG) ଡାଉନଲୋଡ଼ ହେଲା!', '✓ शाही पूजा कार्ड (PNG) डाउनलोड हुआ!', '✓ Royal Puja Card (PNG) saved!')
-        );
-      }
+      if (mode === 'pdf') await exportPujaPatrikaPdf(card);
+      else if ((await exportPujaPatrikaImage(card, mode === 'share' ? 'share' : 'download')) === 'cancelled') return;
+      setNotice(mode === 'share' ? L('କାର୍ଡ ପଠାଗଲା', 'कार्ड भेज दिया गया', 'Card shared') : L('ସେଭ୍ ହେଲା', 'सेव हो गया', 'Saved'));
+    } catch {
+      setNotice(L('ହୋଇପାରିଲା ନାହିଁ, ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ', 'नहीं हो सका, फिर कोशिश करें', 'That did not work, please try again'));
     } finally {
-      setPujaExportBusy('none');
+      setBusy(false);
     }
   };
 
   return (
-    <section
-      id="vedic-tithi-tools-suite"
-      data-testid="vedic-tithi-tools-suite"
-      className={
-        compactModalHost
-          ? 'space-y-3 print:hidden'
-          : 'rounded-3xl border border-amber-400/30 bg-gradient-to-br from-cosmic-950/95 via-[#0b132b]/95 to-cosmic-950/95 p-4 sm:p-5 shadow-2xl space-y-4 print:hidden scroll-mt-32'
-      }
-    >
-      {/* Top Switcher Bar */}
-      {!compactModalHost && (
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-          <h3 className="text-sm sm:text-base font-black text-amber-200">
-            {L(
-              'ଦିବ୍ୟଜ୍ୟୋତି ଶୁଭେଚ୍ଛା ଷ୍ଟୁଡିଓ (9:16 ଭିଡିଓ ଓ ପୋଷ୍ଟର • ଜନ୍ମତିଥି PDF • ପୂଜା କିଟ୍)',
-              'दिव्यज्योति शाही स्टूडियो (9:16 वीडियो व पोस्टर • परिवार जन्मतिथि PDF • पूजा किट)',
-              'DivyaJyoti Royal Studio (9:16 Video & Wishes • Family Tithi PDF • Puja Kit)'
-            )}
-          </h3>
+    <div className="space-y-3">
+      <Chips testId="puja-kit" label={L('ପୂଜା ବାଛନ୍ତୁ', 'पूजा चुनें', 'Choose the puja')} value={kit.id} onChange={setKitId} items={FESTIVAL_PUJA_SAMAGRI_KITS.map((k) => ({ id: k.id, label: k.title[language] }))} />
+      <section className={cardClass}>
+        <h3 className="text-base font-bold leading-snug">{kit.title[language]}</h3>
+        <p data-testid="puja-kit-explainer" className="text-sm leading-snug text-dj-muted">
+          {kit.tithiHint[language]}. {L('ଯାହା କିଣିସାରିଲେ, ତାହା ଟିକ୍ କରନ୍ତୁ।', 'जो सामान आ जाए, उस पर टिक लगाएँ।', 'Tick what you already have.')}
+        </p>
+        <ul className="mt-2 space-y-1.5">
+          {kit.items.map((it, i) => {
+            const key = `${kit.id}_${i}`;
+            return (
+              <li key={key}>
+                <label className={`flex min-h-[2.75rem] items-center gap-3 rounded-2xl bg-dj-surface-2 px-3 py-2 text-sm leading-snug cursor-pointer ${checked[key] ? 'text-dj-muted line-through' : ''}`}>
+                  <input type="checkbox" checked={Boolean(checked[key])} onChange={() => setChecked((p) => ({ ...p, [key]: !p[key] }))} className="h-5 w-5 shrink-0 accent-[rgb(var(--dj-accent))]" />
+                  {it[language]}
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        <button type="button" onClick={() => void copyList()} className={`${rowButtonClass} mt-2 w-full`}>
+          <Copy className="h-4 w-4 text-dj-info" aria-hidden="true" />
+          {L('ତାଲିକା କପି କରନ୍ତୁ', 'सूची कॉपी करें', 'Copy the list')}
+        </button>
+        <h4 className="mt-4 text-sm font-semibold">{L('ସଂକ୍ଷିପ୍ତ ବିଧି', 'संक्षिप्त विधि', 'In short')}</h4>
+        <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm leading-snug">
+          {kit.vidhiSteps.map((s) => <li key={s.en}>{s[language]}</li>)}
+        </ol>
+      </section>
+
+      <section className={cardClass}>
+        <h3 className="text-base font-bold leading-snug">{L('ପୂଜା କାର୍ଡ (ଛାପିବା ବା ପଠାଇବା ପାଇଁ)', 'पूजा कार्ड (छापने या भेजने के लिए)', 'Puja card (to print or send)')}</h3>
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <input data-testid="puja-devotee-name-input" value={devoteeName} onChange={(e) => setDevoteeName(e.target.value)} placeholder={L('ଯଜମାନଙ୍କ ନାମ', 'यजमान का नाम', 'Name')} aria-label={L('ଯଜମାନଙ୍କ ନାମ', 'यजमान का नाम', 'Name')} className={inputClass} />
+          <input data-testid="puja-devotee-gotra-input" value={devoteeGotra} onChange={(e) => setDevoteeGotra(e.target.value)} placeholder={L('ଗୋତ୍ର', 'गोत्र', 'Gotra')} aria-label={L('ଗୋତ୍ର', 'गोत्र', 'Gotra')} className={inputClass} />
         </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTool('status')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-              activeTool === 'status'
-                ? 'bg-emerald-400 text-slate-950 font-black shadow'
-                : 'bg-white/5 border border-white/10 text-slate-300 hover:text-white'
-            }`}
-          >
-            <Film className="w-3.5 h-3.5" />
-            <span>{L('ଶୁଭେଚ୍ଛା ପୋଷ୍ଟର ଓ 9:16 ଭିଡିଓ', 'शाही पोस्टर व 9:16 वीडियो', 'Royal Poster & 9:16 Video')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTool('tithi_calc')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-              activeTool === 'tithi_calc'
-                ? 'bg-amber-400 text-slate-950 font-black shadow'
-                : 'bg-white/5 border border-white/10 text-slate-300 hover:text-white'
-            }`}
-          >
-            <CalendarHeart className="w-3.5 h-3.5" />
-            <span>{L('ଜନ୍ମତିଥି ଓ ଶ୍ରାଦ୍ଧ (୧୯୦୦–୨୧୫୦)', 'जन्मतिथि व श्राद्ध (१९००–२१५०)', 'Janmatithi & Shraddha')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTool('puja_kit')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-              activeTool === 'puja_kit'
-                ? 'bg-orange-400 text-slate-950 font-black shadow'
-                : 'bg-white/5 border border-white/10 text-slate-300 hover:text-white'
-            }`}
-          >
-            <Flame className="w-3.5 h-3.5" />
-            <span>{L('ପୂଜା ସାମଗ୍ରୀ ଓ ସଂକଳ୍ପ', 'पूजा सामग्री व संकल्प', 'Puja Samagri Kit')}</span>
-          </button>
+        <div className="mt-2">
+          <Chips scroll testId="puja-card-theme" label={L('କାର୍ଡର ରଙ୍ଗ', 'कार्ड का रंग', 'Card colour')} value={theme} onChange={setTheme} items={PATRIKA_THEMES.map((t) => ({ id: t.id, label: t.label[language], color: t.dot }))} />
         </div>
-      </div>
-      )}
-
-      {/* TOOL 1: STATUS STUDIO (photo + video greetings) — src/components/studio/StatusStudio.tsx */}
-      {activeTool === 'status' && (
-        <StatusStudio
-          selectedDayInfo={selectedDayInfo}
-          cityLabel={cityLabel}
-          stateLabel={stateLabel}
-          stateEn={stateEn}
-          editionId={editionId}
-          lat={lat}
-          lon={lon}
-          initialOccasion={initialOccasion}
-          initialFormat={initialFormat}
-          gitaOverride={gitaOverride}
-          formattedDateLabel={formattedDateLabel}
-          host={compactModalHost ? 'sheet' : 'page'}
-        />
-      )}
-
-      {/* TOOL 2: VEDIC JANMATITHI & ANNUAL PITRU SHRADDHA CALCULATOR (1900–2150) + ROYAL PATRIKA */}
-      {activeTool === 'tithi_calc' && (
-        <div className="space-y-3 bg-black/35 border border-amber-500/25 rounded-2xl p-4">
-          {/* Plain-Language 3-Second Visual Explainer Banner */}
-          <div
-            data-testid="tithi-calc-explainer"
-            className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]"
-          >
-            <div className="rounded-xl bg-amber-500/10 border border-amber-400/30 p-2.5 space-y-1">
-              <div className="font-black text-amber-200">
-                🎂 {L('ବୈଦିକ ଜନ୍ମତିଥି କ’ଣ?', 'वैदिक जन्मतिथि (पंचांग जन्मदिन) क्या है?', 'What is Vedic Janmatithi?')}
-              </div>
-              <p className="text-slate-300 leading-relaxed">
-                {L(
-                  'ଶ୍ରୀରାମ ନବମୀ ଓ ଜନ୍ମାଷ୍ଟମୀ ଭଳି ଆମ ଅସଲି ଜନ୍ମଦିନ ପ୍ରତିବର୍ଷ ନୂଆ ଇଂରାଜୀ ତାରିଖରେ ପଡ଼େ — ଏଠାରେ ତାରିଖ ଦେଇ ସଠିକ୍ ପଞ୍ଚାଙ୍ଗ ଜନ୍ମଦିନ ଜାଣନ୍ତୁ।',
-                  'जैसे रामनवमी और जन्माष्टमी हर साल नई अंग्रेज़ी तारीख़ को आती हैं — वैसे ही यहाँ अपनी जन्म तारीख़ डालकर किसी भी साल का असली पंचांग जन्मदिन जानें।',
-                  'Like Ram Navami or Janmashtami, traditional birthdays follow your lunar Tithi — find the exact calendar date for any year (1900–2150).'
-                )}
-              </p>
-            </div>
-            <div className="rounded-xl bg-rose-500/10 border border-rose-400/25 p-2.5 space-y-1">
-              <div className="font-black text-rose-200">
-                🪷 {L('ପିତୃ ଶ୍ରାଦ୍ଧ ତିଥି କ’ଣ?', 'वार्षिक पितृ श्राद्ध / बरसी तिथि क्या है?', 'What is Pitru Shraddha Tithi?')}
-              </div>
-              <p className="text-slate-300 leading-relaxed">
-                {L(
-                  'ପୂର୍ବପୁରୁଷଙ୍କ ଦେହାବସାନ ତାରିଖ ଦିଅନ୍ତୁ — ଏହି ଟୁଲ୍ ପ୍ରତିବର୍ଷ ପିତୃପକ୍ଷ/ମାସର ସଠିକ୍ ଶ୍ରାଦ୍ଧ ତାରିଖ ଓ ଅପରାହ୍ନ ତର୍ପଣ ସମୟ ଜଣାଇବ।',
-                  'पूर्वजों के स्वर्गवास की तारीख़ चुनें — यह अपने-आप बताएगा कि चुने गए वर्ष में पितृ श्राद्ध किस तारीख़ और किस दोपहर के मुहूर्त में करना है।',
-                  'Enter an ancestor’s passing date to automatically compute their annual Pitru Shraddha date and Aparahna Tarpana window.'
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setTithiMode('janmatithi')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                tithiMode === 'janmatithi'
-                  ? 'bg-amber-400 text-slate-950 font-black'
-                  : 'bg-white/5 text-slate-300 border border-white/10'
-              }`}
-            >
-              🎂 {L('ବୈଦିକ ଜନ୍ମତିଥି (ତିଥି ଜନ୍ମଦିନ)', 'वैदिक जन्मतिथि (तिथि जन्मदिन)', 'Vedic Janmatithi Birthday')}
+        <div data-testid="puja-kit-preview-card" className="dj-no-capture mx-auto mt-3 flex aspect-[210/297] w-full max-w-[20rem] items-center justify-center overflow-hidden rounded-2xl border border-dj-line bg-dj-surface-2">
+          {preview ? <img src={preview} alt={L('ପୂଜା କାର୍ଡ', 'पूजा कार्ड', 'Puja card')} draggable={false} className="pointer-events-none h-full w-full select-none object-contain" /> : <span className="text-sm text-dj-muted">{L('କାର୍ଡ ତିଆରି ହେଉଛି…', 'कार्ड बन रहा है…', 'Drawing the card…')}</span>}
+        </div>
+        {notice && <p role="status" className="mt-2 text-center text-sm font-semibold text-dj-good">{notice}</p>}
+        {!unlocked ? (
+          <button type="button" data-testid="puja-kit-ad-unlock-btn" onClick={() => setRewardOpen(true)} className={`${primaryClass} mt-3 w-full`}>
+            <PlayCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {L('ଗୋଟିଏ ବିଜ୍ଞାପନ ଦେଖି ମାଗଣାରେ ନିଅନ୍ତୁ (୨୪ ଘଣ୍ଟା)', 'एक विज्ञापन देखकर मुफ़्त पाएँ (२४ घंटे)', 'Watch one ad, free for 24 hours')}
+          </button>
+        ) : (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" data-testid="puja-kit-share-btn" disabled={busy} onClick={() => void exportCard('share')} className={`${primaryClass} col-span-2`}>
+              <Share2 className="h-5 w-5" aria-hidden="true" />WhatsApp
+            </button>
+            <button type="button" data-testid="puja-kit-download-png-btn" disabled={busy} onClick={() => void exportCard('png')} className={rowButtonClass}>
+              <Download className="h-4 w-4" aria-hidden="true" />{L('ଫଟୋ', 'फ़ोटो', 'Picture')}
+            </button>
+            <button type="button" data-testid="puja-kit-download-pdf-btn" disabled={busy} onClick={() => void exportCard('pdf')} className={rowButtonClass}>
+              <Download className="h-4 w-4" aria-hidden="true" />PDF
             </button>
             <button
               type="button"
-              onClick={() => setTithiMode('shraddha')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                tithiMode === 'shraddha'
-                  ? 'bg-amber-400 text-slate-950 font-black'
-                  : 'bg-white/5 text-slate-300 border border-white/10'
-              }`}
+              onClick={() => void (async () => printImageDataUrl(preview || (await renderPujaPatrikaDataUrl(card)), `DivyaJyoti_Puja_${kit.id}`, () => window.print()))()}
+              className={`${rowButtonClass} col-span-2`}
             >
-              🪷 {L('ବାର୍ଷିକ ପିତୃ ଶ୍ରାଦ୍ଧ ତିଥି', 'वार्षिक पितृ श्राद्ध तिथि', 'Annual Pitru Shraddha Tithi')}
+              <Printer className="h-4 w-4" aria-hidden="true" />{L('ପ୍ରିଣ୍ଟ୍', 'प्रिंट', 'Print')}
             </button>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                {tithiMode === 'janmatithi'
-                  ? L('ଜନ୍ମର ଇଂରାଜୀ ତାରିଖ (୧୯୦୦–୨୧୫୦):', 'जन्म की अंग्रेज़ी तारीख़ (१९००–२१५०):', 'Birth Date (1900–2150):')
-                  : L('ପୂର୍ବଜଙ୍କ ପ୍ରୟାଣ ତାରିଖ (୧୯୦୦–୨୧୫୦):', 'पुण्यतिथि / निधन की तारीख़ (१९००–२१५०):', 'Ancestor Demise Date (1900–2150):')}
-              </label>
-              <input
-                type="date"
-                min="1900-01-01"
-                max="2150-12-31"
-                value={sourceDateStr}
-                onChange={(e) => {
-                  if (e.target.value) setSourceDateStr(e.target.value);
-                }}
-                className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-white font-bold"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                {L('କେଉଁ ବର୍ଷର ତାରିଖ ଦେଖିବାକୁ ଚାହୁଁଛନ୍ତି:', 'किस वर्ष की पंचांग तारीख़ देखनी है:', 'Check Observance Date for Year:')}
-              </label>
-              <select
-                value={targetCalcYear}
-                onChange={(e) => setTargetCalcYear(Number(e.target.value))}
-                className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-amber-300 font-bold cursor-pointer"
-              >
-                {Array.from({ length: 251 }, (_, i) => 1900 + i).map((yr) => (
-                  <option key={yr} value={yr} className="bg-slate-950 text-white">
-                    {formatNumber(yr)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {anniversaryRes && (
-            <div className="rounded-xl bg-gradient-to-br from-amber-500/15 via-slate-950/60 to-amber-500/10 border border-amber-400/40 p-3.5 space-y-2.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-[10.5px] uppercase font-black text-amber-300 block">
-                    {tithiMode === 'janmatithi'
-                      ? L(`${formatNumber(targetCalcYear)} ବର୍ଷର ବୈଦିକ ଜନ୍ମତିଥି`, `वर्ष ${formatNumber(targetCalcYear)} में वैदिक जन्मतिथि`, `Vedic Janmatithi in ${targetCalcYear}`)
-                      : L(`${formatNumber(targetCalcYear)} ବର୍ଷର ବାର୍ଷିକ ଶ୍ରାଦ୍ଧ ତିଥି`, `वर्ष ${formatNumber(targetCalcYear)} में वार्षिक श्राद्ध तिथि`, `Annual Shraddha Date in ${targetCalcYear}`)}
-                  </span>
-                  <div className="text-base sm:text-lg font-black text-white mt-0.5">
-                    🗓️ {formatNumber(anniversaryRes.matchedDateStr)} • {anniversaryRes.lunarMonthLabel[language]} ({anniversaryRes.tithiLabel[language]})
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {onJumpToDate && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const [yy, mm, dd] = anniversaryRes.matchedDateStr.split('-').map(Number);
-                        onJumpToDate(yy, mm - 1, dd);
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <CalendarIcon className="w-3.5 h-3.5" />
-                      <span>{L('କ୍ୟାଲେଣ୍ଡରରେ ଦେଖନ୍ତୁ', 'कैलेंडर में देखें', 'View in Calendar')}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="text-emerald-300 font-bold">⏰ {anniversaryRes.observanceWindow[language]}</div>
-              <p className="text-[11px] text-slate-300 leading-relaxed">{anniversaryRes.shastricNote[language]}</p>
-
-              {/* Quick 1-Click Add to Royal Wedding-Card Family Patrika Below */}
-              <div className="pt-2 border-t border-amber-400/20 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                <input
-                  type="text"
-                  value={quickFamilyName}
-                  onChange={(e) => setQuickFamilyName(e.target.value)}
-                  placeholder={L(
-                    'ନାମ ଲେଖନ୍ତୁ (ଯଥା: ମୋ ଜନ୍ମଦିନ / ଜେଜେବାପା)',
-                    'नाम लिखें (जैसे: पापा, दादाजी, मेरा नाम)',
-                    'Name to save (e.g. Father, Grandmother)'
-                  )}
-                  className="flex-1 bg-slate-950/90 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-1.5 text-white text-xs"
-                />
-                <button
-                  type="button"
-                  data-testid="tithi-add-to-family-card-btn"
-                  onClick={() => {
-                    setFamilyExternalAddReq({
-                      reqId: Date.now(),
-                      name: quickFamilyName.trim(),
-                      mode: tithiMode,
-                      sourceDateStr,
-                    });
-                    setQuickFamilyName('');
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs flex items-center justify-center gap-1 cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{L('ପରିବାର ପତ୍ରିକାରେ ଯୋଡ଼ନ୍ତୁ', 'शाही परिवार कार्ड में जोड़ें', 'Add to Royal Family Card')}</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Royal Wedding-Card Styled Family Janmatithi & Pitru Shraddha Patrika Builder */}
-          <FamilyTithiSheetBuilder
-            targetYear={targetCalcYear}
-            lat={lat}
-            lon={lon}
-            editionId={editionId}
-            stateEn={stateEn}
-            cityLabel={cityLabel}
-            stateLabel={stateLabel}
-            gitaBlessing={`${dailyGita.reference} — ${dailyGita.meaning}`}
-            externalAddRequest={familyExternalAddReq}
-            onJumpToDate={onJumpToDate}
-          />
-        </div>
-      )}
-
-      {/* TOOL 3: PUJA GUIDE, INTERACTIVE SHOPPING LIST, LIVE SANKALPA & ROYAL PUJA PATRIKA CARD */}
-      {activeTool === 'puja_kit' && (
-        <div className="space-y-3 bg-black/35 border border-orange-500/25 rounded-2xl p-4">
-          {/* Plain-Language Explainer Strip so every user understands in 3 seconds */}
-          <div
-            data-testid="puja-kit-explainer"
-            className="rounded-xl bg-orange-500/10 border border-orange-400/30 p-3 text-[11px] text-orange-100 leading-relaxed"
-          >
-            <span className="font-black text-amber-300">
-              🪔 {L('ଏହି ପୂଜା ଗାଇଡ୍ କ’ଣ?', 'यह पूजा सामग्री व संकल्प कार्ड कैसे काम करता है?', 'What is Puja Guide & Royal Patrika?')}
-            </span>{' '}
-            {L(
-              'ଘରେ ଯେକୌଣସି ପୂଜା ପୂର୍ବରୁ ୧) ବଜାର ସାମଗ୍ରୀ ଲିଷ୍ଟ୍ ଟିକ୍ କରନ୍ତୁ, ୨) ନିଜ ନାମ-ଗୋତ୍ରର ଶାସ୍ତ୍ରୀୟ ସଂକଳ୍ପ ମନ୍ତ୍ର ପାଆନ୍ତୁ, ଏବଂ ୩) ବିବାହ କାର୍ଡ ଭଳି ସୁନ୍ଦର ପୂଜା ପତ୍ରିକା WhatsApp ରେ ପଠାନ୍ତୁ ବା ପ୍ରିଣ୍ଟ୍ କରନ୍ତୁ।',
-              'घर में किसी भी पूजा से पहले १) बाज़ार की सामान लिस्ट टिक करें, २) अपने नाम-गोत्र का पंडित-जी जैसा संकल्प मंत्र बोलें, और ३) शादी के कार्ड जैसी सुंदर पूजा पत्रिका WhatsApp पर भेजें या प्रिंट करें!',
-              'Before any puja: 1) Check off shopping items, 2) Speak your personalized Name & Gotra Sankalpa Mantra, and 3) Print or share an ornate Wedding-Card Puja Patrika!'
-            )}
-          </div>
-
-          {/* 5 Festival Puja Kit Selector Pills */}
-          <div className="flex flex-wrap gap-1.5">
-            {FESTIVAL_PUJA_SAMAGRI_KITS.map((kit) => (
-              <button
-                key={kit.id}
-                type="button"
-                onClick={() => setSelectedKitId(kit.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
-                  selectedKitId === kit.id
-                    ? 'bg-orange-400 text-slate-950 font-black'
-                    : 'bg-white/5 text-slate-300 border border-white/10 hover:border-orange-400/40'
-                }`}
-              >
-                {kit.title[language]}
-              </button>
-            ))}
-          </div>
-
-          {/* Interactive Workspace + Ornate Royal Puja Card Side-by-Side (NO BLIND LOCK!) */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-            {/* Left Controls: Live Name/Gotra + Instant Sankalpa + Interactive Shopping Checklist */}
-            <div className="md:col-span-7 space-y-3 text-xs min-w-0">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  data-testid="puja-devotee-name-input"
-                  value={devoteeName}
-                  onChange={(e) => setDevoteeName(e.target.value)}
-                  placeholder={L('ଯଜମାନଙ୍କ ନାମ ଲେଖନ୍ତୁ', 'यजमान का नाम लिखें (जैसे: राहुल)', 'Enter Devotee Name')}
-                  className="bg-slate-950 border border-slate-700 focus:border-orange-400 rounded-xl px-3 py-2 text-white font-semibold"
-                />
-                <input
-                  type="text"
-                  data-testid="puja-devotee-gotra-input"
-                  value={devoteeGotra}
-                  onChange={(e) => setDevoteeGotra(e.target.value)}
-                  placeholder={L('ଗୋତ୍ର ଲେଖନ୍ତୁ (ଯଥା: କଶ୍ୟପ ଗୋତ୍ର)', 'गोत्र लिखें (जैसे: कश्यप / भारद्वाज)', 'Enter Gotra (e.g. Kashyapa)')}
-                  className="bg-slate-950 border border-slate-700 focus:border-orange-400 rounded-xl px-3 py-2 text-white font-semibold"
-                />
-              </div>
-
-              {/* Live Auto-Generated Sankalpa Card with 1-Tap Copy */}
-              <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 p-3 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-black text-amber-300 uppercase">
-                    🕉️ {L('ଆପଣଙ୍କ ନାମ-ଗୋତ୍ର ସଂକଳ୍ପ ମନ୍ତ୍ର (ଲାଇଭ୍):', 'आपका व्यक्तिगत संकल्प मंत्र (लाइव):', 'Your Live Personalized Sankalpa Mantra:')}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopySankalpaOrList('sankalpa')}
-                    className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-200 font-bold text-[10.5px] flex items-center gap-1 cursor-pointer hover:bg-amber-400/30"
-                  >
-                    <Copy className="w-3 h-3" />
-                    <span>{L('ମନ୍ତ୍ର କପି', 'मंत्र कॉपी', 'Copy Mantra')}</span>
-                  </button>
-                </div>
-                <p className="text-amber-100 font-serif leading-relaxed text-xs">
-                  {sankalpaMantraText}
-                </p>
-              </div>
-
-              {/* Interactive Shopping List Checklist (Tick Off Items Live!) */}
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-black text-orange-200">
-                    🛒 {L('ବଜାର ପୂଜା ସାମଗ୍ରୀ ଲିଷ୍ଟ୍ (ଟିକ୍ କରନ୍ତୁ):', 'बाज़ार पूजा सामान लिस्ट (टिक करें):', 'Puja Shopping Checklist (Tap to Check):')}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopySankalpaOrList('shopping')}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold text-[10.5px] flex items-center gap-1 cursor-pointer hover:bg-emerald-500/30"
-                  >
-                    <Share2 className="w-3 h-3" />
-                    <span>{L('ଲିଷ୍ଟ୍ କପି / WhatsApp', 'लिस्ट कॉपी / WhatsApp', 'Copy Shopping List')}</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {activeKit.items.map((it, idx) => {
-                    const ckKey = `${activeKit.id}_${idx}`;
-                    const done = Boolean(checkedItems[ckKey]);
-                    return (
-                      <label
-                        key={ckKey}
-                        className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition-colors ${
-                          done
-                            ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200 line-through'
-                            : 'bg-slate-950/70 border-slate-800 text-slate-200'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={done}
-                          onChange={() => setCheckedItems((p) => ({ ...p, [ckKey]: !p[ckKey] }))}
-                          className="accent-emerald-400"
-                        />
-                        <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${done ? 'text-emerald-400' : 'text-slate-600'}`} />
-                        <span>{it[language]}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Quick Vidhi Steps + 5 Royal Card Theme Selector */}
-              <div className="rounded-xl bg-slate-950/70 border border-white/10 p-2.5 space-y-1.5">
-                <div className="text-[10.5px] font-black text-slate-300">
-                  ✨ {L('ସଂକ୍ଷିପ୍ତ ପୂଜା ବିଧି:', 'संक्षिप्त पूजा विधि:', 'Quick Puja Vidhi Steps:')}
-                </div>
-                <div className="text-[11px] text-slate-300 leading-relaxed">
-                  {activeKit.vidhiSteps.map((s, i) => `${formatNumber(i + 1)}. ${s[language]}`).join('  ')}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10.5px] font-bold text-amber-200/80 mr-1">
-                  {L('ପୂଜା କାର୍ଡ ଥିମ୍:', 'कार्ड थीम:', 'Card Style:')}
-                </span>
-                {PATRIKA_THEMES.map((th) => (
-                  <button
-                    key={th.id}
-                    type="button"
-                    onClick={() => setPujaCardTheme(th.id)}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer border ${
-                      pujaCardTheme === th.id
-                        ? 'bg-orange-400 text-slate-950 border-orange-200 font-black'
-                        : 'bg-white/5 text-slate-300 border-white/10'
-                    }`}
-                  >
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: th.dot }} />
-                    <span>{th.label[language]}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Right Preview & Print/Download Royal Wedding-Card Puja Patrika */}
-            <div className="md:col-span-5 flex flex-col items-center space-y-2.5">
-              <div
-                data-testid="puja-kit-preview-card"
-                className="w-full max-w-[310px] aspect-[210/297] rounded-2xl overflow-hidden border-2 border-amber-400/50 bg-[#2d140c] shadow-2xl relative dj-no-capture flex items-center justify-center"
-              >
-                {!isPujaKitUnlocked && (
-                  <div className="pointer-events-none select-none absolute inset-x-0 top-2.5 z-20 flex justify-center">
-                    <span className="px-2 py-0.5 rounded-full bg-amber-950/85 border border-amber-400/50 text-[9px] font-black text-amber-200 uppercase">
-                      🔒 DIVYAJYOTI PREVIEW
-                    </span>
-                  </div>
-                )}
-
-                {pujaPatrikaPreviewUrl ? (
-                  <img
-                    src={pujaPatrikaPreviewUrl}
-                    alt="Royal Puja Patrika Card"
-                    draggable={false}
-                    className="w-full h-full object-contain select-none pointer-events-none"
-                  />
-                ) : (
-                  <div className="w-full h-full p-4 bg-gradient-to-b from-[#fffaf0] to-[#f6dfc5] text-[#3e1f14] flex flex-col justify-between text-center border-4 border-[#c9922c]/70 rounded-xl">
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-black text-[#9a5b13]">
-                        {L('॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ ॥', '॥ श्री गणेशाय नमः ॥', '|| OM SRI GANESHAYA NAMAH ||')}
-                      </div>
-                      <div className="text-sm font-black font-serif">{activeKit.title[language]}</div>
-                      <div className="text-[10px] text-[#6b3a24]">{activeKit.tithiHint[language]}</div>
-                    </div>
-                    <div className="text-[10px] p-2 rounded-lg bg-white/80 border border-[#c9922c]/40 font-serif line-clamp-4">
-                      {sankalpaMantraText}
-                    </div>
-                    <div className="text-[9.5px] font-bold text-[#6b3a24]">
-                      {L('ପବିତ୍ର ପୂଜା ପତ୍ରିକା • ଦିବ୍ୟଜ୍ୟୋତି', 'शाही पूजा पत्रिका • दिव्यज्योति', 'Royal Puja Patrika • DivyaJyoti')}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {pujaNotice && <div className="text-[11px] font-bold text-emerald-300 text-center">{pujaNotice}</div>}
-
-              {!isPujaKitUnlocked ? (
-                <button
-                  type="button"
-                  data-testid="puja-kit-ad-unlock-btn"
-                  onClick={() => setRewardModalOpen(true)}
-                  className="w-full max-w-[310px] justify-center px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer shadow-lg"
-                >
-                  <PlayCircle className="w-4 h-4 shrink-0" />
-                  <span>
-                    {L(
-                      '୧ ଆଡ୍ = ପୂଜା କାର୍ଡ ଓ A4 PDF (୨୪ ଘଣ୍ଟା ମାଗଣା)',
-                      '१ विज्ञापन = शाही पूजा कार्ड व A4 PDF (२४ घंटे मुफ़्त)',
-                      'Watch 1 Ad — Free Royal Puja Card & PDF (24h)'
-                    )}
-                  </span>
-                </button>
-              ) : (
-                <div className="w-full max-w-[310px] grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="puja-kit-download-png-btn"
-                    disabled={pujaExportBusy !== 'none'}
-                    onClick={() => void handleExportPujaPatrika('png')}
-                    className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5 shrink-0" />
-                    <span>{L('HD ପୂଜା କାର୍ଡ', 'HD पूजा कार्ड', 'HD Card PNG')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="puja-kit-share-btn"
-                    disabled={pujaExportBusy !== 'none'}
-                    onClick={() => void handleExportPujaPatrika('share')}
-                    className="px-2.5 py-2 rounded-xl bg-emerald-500/25 border border-emerald-400/55 text-emerald-200 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Share2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>WhatsApp</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="puja-kit-download-pdf-btn"
-                    disabled={pujaExportBusy !== 'none'}
-                    onClick={() => void handleExportPujaPatrika('pdf')}
-                    className="px-2.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/45 text-amber-200 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5 shrink-0" />
-                    <span>{L('A4 PDF', 'शाही A4 PDF', 'A4 PDF')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void (async () => {
-                        const imgUrl = pujaPatrikaPreviewUrl || (await renderPujaPatrikaDataUrl(pujaPatrikaInput));
-                        printImageDataUrl(imgUrl, `DivyaJyoti_Puja_${activeKit.id}`, () => window.print());
-                      })();
-                    }}
-                    className="px-2.5 py-2 rounded-xl bg-white/10 border border-white/20 text-amber-200 font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5 shrink-0" />
-                    <span>{L('ପ୍ରିଣ୍ଟ', 'प्रिंट', 'Print')}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      <RewardedAdModal
-        open={rewardModalOpen}
-        passKey="puja_samagri_kit"
-        rewardTitle={activeKit.title[language]}
-        onClose={() => setRewardModalOpen(false)}
-        onUnlocked={() => setRewardModalOpen(false)}
-      />
-    </section>
+        )}
+      </section>
+      <RewardedAdModal open={rewardOpen} passKey="puja_samagri_kit" rewardTitle={kit.title[language]} onClose={() => setRewardOpen(false)} onUnlocked={() => setRewardOpen(false)} />
+    </div>
   );
-});
+};

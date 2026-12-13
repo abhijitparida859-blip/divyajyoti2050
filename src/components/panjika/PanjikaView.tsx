@@ -68,7 +68,7 @@ import { openCompass } from '../../core/ui/compass';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { PanjikaQuickRow } from './PanjikaQuickRow';
 import { SolarSystemSky } from '../home/SolarSystemSky';
-import { PANJIKA_TARGET_EVENT, takePanjikaTarget } from '../../core/ui/panjikaTarget';
+import { PANJIKA_TARGET_EVENT, takePanjikaTarget, takePanjikaTargetDate, } from '../../core/ui/panjikaTarget';
 import { PanjikaHoraCard, PanjikaLagnaCard } from './PanjikaHoraLagna';
 import { PANCHANG_BOOK_PAGE_COUNT, VAARA_LORDS, buildPanchangBook, type PanchangBookData } from './panchangBook';
 import { TwinkleStars } from '../common/TwinkleStars';
@@ -791,8 +791,14 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     const open = () => {
       const target = takePanjikaTarget();
       if (!target) return;
+      const date = takePanjikaTargetDate();
+      if (date) setSelectedDate(date);
       setDetail(null);
       setMoreOpen(false);
+      if (target === 'day') {
+        setMobileSection('today');
+        return;
+      }
       if (target === 'book') {
         setBook({ open: true, autoPdf: false });
       } else if (target === 'status') {

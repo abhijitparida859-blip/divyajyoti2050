@@ -11,6 +11,7 @@ import {
   isDateCarrier,
   istInstantFromMinutes,
 } from '../astronomy/istTime';
+import { isChaturmasDay, lunarMonthAt, samskaraWindows, type SamskaraWindow } from '../panjika/samskaraMuhurta';
 import { calculateMuhurtas } from '../panjika/muhurta';
 import { calculateChoghadiya } from '../panjika/odia_calendar_engine';
 import { TITHI_NAMES_TRILINGUAL, NAKSHATRA_NAMES_TRILINGUAL } from '../jataka/jataka_localization';
@@ -41,6 +42,8 @@ export interface MuhurtaRecommendation {
   chandrabalaHouse: number; // 1..12
   chandrabalaGood: boolean;
   auspiciousWindow: string; // 100% real local Sunrise/Choghadiya/Abhijit window outside Rahu/Yamaganda
+  /** Day of the month on which the window ends, when it runs past midnight. */
+  windowEndDate?: number;
   rahuKaal: string;
   shuddhiTag: { en: string; hi: string; or: string };
   reasons: { en: string; hi: string; or: string };
@@ -214,6 +217,26 @@ function computeRealAuspiciousWindow(
 }
 
 /**
+ * Weddings and housewarming use the same day list as the calendar (samskaraMuhurta.ts): season,
+ * Adhika Masa, Chaturmas, Guru / Shukra and the real hours of the nakshatra and tithi.
+ */
+function ceremonyWindow(kind: 'vivaha' | 'gruhapravesha', dayCivil: { year: number; month: number; day: number }, weekday: number, lat: number, lon: number): SamskaraWindow | null {
+  const sun = calculateSunTimes(civilDate(dayCivil.year, dayCivil.month, dayCivil.day), lat, lon, IST_OFFSET_MINUTES);
+  const at = (minutes: number) => istInstantFromMinutes(dayCivil, minutes).getTime();
+  const sunrise = at(parseClockMinutes(sun.sunrise));
+  const month = lunarMonthAt(sunrise);
+  return samskaraWindows({
+    sunrise,
+    sunset: at(parseClockMinutes(sun.sunset)),
+    nextSunrise: sunrise + 86400000,
+    weekday,
+    isAdhikaMasa: month.isAdhikaMasa,
+    isChaturmas: isChaturmasDay(month.amantaMonth, month.tithi),
+    amantaMonth: month.amantaMonth,
+  })[kind];
+}
+
+/**
  * Scans future days using the authentic Panjika ephemeris engine against the user's
  * natal Nakshatra & Moon Sign (Tarabala + Chandrabala + Tithi + Vara + Nakshatra +
  * Kharmas + Guru/Shukra Udaya Shuddhi + Real Local Sunrise/Choghadiya Window).
@@ -255,10 +278,15 @@ export function findPersonalMuhurtas(options: {
   for (let offset = 0; offset < clampedDays; offset++) {
     const dayCivil = addCivilDays(baseCivil, offset);
     // Anchor strictly at 09:30 AM IST (570 min) so results are 100% identical in every host timezone!
-    const dtIst = istInstantFromMinutes(dayCivil, 9 * 60 + 30);
+    const weekday = getCivilWeekday(dayCivil);
+    const ceremony = needsMajorSamskaraShuddhi
+      ? ceremonyWindow(eventType === 'vivaha' ? 'vivaha' : 'gruhapravesha', dayCivil, weekday, lat, lon)
+      : null;
+    if (needsMajorSamskaraShuddhi && !ceremony) continue;
+    // A ceremony is judged in the middle of its own good window.
+    const dtIst = ceremony ? new Date((ceremony.from + ceremony.to) / 2) : istInstantFromMinutes(dayCivil, 9 * 60 + 30);
     const p = calculatePanjika(dtIst, lat, lon);
     const planets = calculatePlanetaryPositions(dtIst);
-    const weekday = getCivilWeekday(dayCivil);
     const tithiNum = p.tithi.number; // 1..30
     const nakIdx = Math.max(0, Math.min(26, (p.nakshatra.number || 1) - 1));
     const transitMoonSignIdx = Math.floor((((planets.moon % 360) + 360) % 360) / 30);
@@ -269,14 +297,10 @@ export function findPersonalMuhurtas(options: {
     if (RIKTA_AND_AVOID_TITHIS.has(tithiNum)) continue;
     if (eventType === 'vivaha' && (weekday === 2 || weekday === 6)) continue;
 
-    // 2. Real Kharmas / Malmasa check (Sun in Dhanu=8 or Meena=11) & Guru/Shukra Combustion check for Vivaha & Griha Pravesh
+    // 2. Kharmas (Sun in Dhanu=8 or Meena=11) and Guru/Shukra, for the label below; ceremonies were checked above
     const isKharmas = sunSignIdx === 8 || sunSignIdx === 11;
     const guruCombust = angularDistDeg(sunLon, planets.jupiter) < 11;
     const shukraCombust = angularDistDeg(sunLon, planets.venus) < 9.5;
-    if (needsMajorSamskaraShuddhi && (isKharmas || guruCombust || shukraCombust)) {
-      continue;
-    }
-
     // 3. Panchaka caution on Griha Pravesh (last 5 Nakshatras 22..26 penalized heavily for housewarming)
     const isPanchaka = nakIdx >= 22;
 
@@ -337,6 +361,13 @@ export function findPersonalMuhurtas(options: {
     const taraTri = TARA_LABELS[tarabalaGroup] || TARA_LABELS[2];
 
     const realWin = computeRealAuspiciousWindow(dayCivil, weekday, lat, lon);
+    let windowEndDate: number | undefined;
+    if (ceremony) {
+      const midnight = istInstantFromMinutes(dayCivil, 0).getTime();
+      const minutesOf = (ms: number) => (ms - midnight) / 60000;
+      realWin.windowLabel = `${fmtMins12h(Math.ceil(minutesOf(ceremony.from)))} – ${fmtMins12h(Math.floor(minutesOf(ceremony.to)))}`;
+      if (minutesOf(ceremony.to) > 1440) windowEndDate = addCivilDays(dayCivil, 1).day;
+    }
 
     const shuddhiTag = isGuruRaviPushya
       ? {
@@ -344,7 +375,7 @@ export function findPersonalMuhurtas(options: {
           hi: 'सिद्ध पुष्य महायोग • राहु-मुक्त',
           or: 'ସିଦ୍ଧ ପୁଷ୍ୟ ମହାଯୋଗ • ରାହୁ-ମୁକ୍ତ',
         }
-      : !guruCombust && !shukraCombust && !isKharmas
+      : ceremony || (!guruCombust && !shukraCombust && !isKharmas)
       ? {
           en: 'Guru-Shukra Udaya • Kharmas-Free',
           hi: 'गुरु-शुक्र उदय • खरमास-मुक्त',
@@ -377,6 +408,7 @@ export function findPersonalMuhurtas(options: {
       chandrabalaHouse,
       chandrabalaGood,
       auspiciousWindow: realWin.windowLabel,
+      windowEndDate,
       rahuKaal: realWin.rahuLabel,
       shuddhiTag,
       reasons,

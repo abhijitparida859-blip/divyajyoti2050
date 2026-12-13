@@ -5,7 +5,7 @@
 //  Data comes from the astronomical engine (calculatePlanetaryHoras / calculateDailyLagnas);
 //  this file only presents it. Hindi & English guidance mirrors the engine's Odia text.
 // ============================================================================
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { ChevronDown, Moon, Orbit, Sun, Sunrise } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import type { DailyLagnaInfo, PlanetaryHoraSlot } from '../../core/panjika/odia_calendar_engine';
@@ -13,6 +13,8 @@ import { TWELVE_RASHIS } from '../../core/panjika/dailyRashiEngine';
 import { istMinutesToClock } from './PanjikaTodayCards';
 import { timeRange } from '../../core/ui/timeRange';
 import { TwinkleStars } from '../common/TwinkleStars';
+
+const BhachakraLagnaRing3D = React.lazy(() => import('../calendar/CelestialPanchangaStage3D').then((m) => ({ default: m.BhachakraLagnaRing3D })));
 
 type Tr = { or: string; hi: string; en: string };
 const pick = (language: Language, t: Tr) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
@@ -302,6 +304,11 @@ export const PanjikaLagnaCard: React.FC<LagnaCardProps> = ({ language, formatNum
           en: 'The sign rising in the east from sunrise to the next sunrise. Fixed Lagnas are best for marriage and housewarming.',
         })}
       </p>
+      <Suspense fallback={null}>
+        <div data-testid="panjika-lagna-wheel" className="dj-stage mb-3 overflow-hidden rounded-2xl p-2">
+          <BhachakraLagnaRing3D lagnas={lagnas} isToday={nowIstMinutes !== null} language={language} formatNumber={formatNumber} />
+        </div>
+      </Suspense>
       <ul className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
         {lagnas.map((l) => {
           const s = l.startMinutes - sunriseMin;

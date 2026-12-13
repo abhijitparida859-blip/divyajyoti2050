@@ -104,13 +104,14 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     expect(winterLen).toBeGreaterThan(50);
   });
 
-  it('2. Odia Calendar & Editions: distinct 6 Odisha edition notes, Pan-India English lunar months, Devanagari Bela windows, actual next Tithi/Nakshatra names & 15-star Tarabala', () => {
+  it('2. Odia Calendar & Editions: one Odia tradition, Pan-India English lunar months, Devanagari Bela windows, actual next Tithi/Nakshatra names & 15-star Tarabala', () => {
     const d = civilDate(2026, 11, 1);
+    // Old saved names of the Odisha editions all give the one Odia tradition
     const editions = ['kohinoor', 'khadiratna', 'srimandir', 'radharaman', 'bhagyajyoti', 'biraja'] as const;
     const notesEn = new Set(
       editions.map((ed) => calculateOdiaCalendarDay(d, PURI_LAT, PURI_LON, ed, 'Odisha').panjikaNotes?.en)
     );
-    expect(notesEn.size).toBe(6);
+    expect(notesEn.size).toBe(1);
 
     const odishaDay = calculateOdiaCalendarDay(d, PURI_LAT, PURI_LON, 'srimandir', 'Odisha');
     const delhiDay = calculateOdiaCalendarDay(d, 28.6139, 77.209, 'kashi_purnimanta', 'Delhi');
@@ -360,7 +361,6 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
         lon={PURI_LON}
         currentYear={2027}
         controlledTool="status"
-        compactModalHost={true}
         formattedDateLabel="15 Jan 2027"
         gitaOverride={{
           sanskrit: secShloka.saEn,

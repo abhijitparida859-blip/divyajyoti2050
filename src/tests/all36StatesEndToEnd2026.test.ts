@@ -297,7 +297,8 @@ describe('Phase 7: Complete All-36-States × 3-Languages End-to-End Verification
         expect(visible, `Duplicate state name in ${stateEn} (${lang})`).not.toMatch(dupStateRe);
 
         if (isOdisha) {
-          if (lang === 'or') expect(visible).toContain('କୋହିନୂର');
+          if (lang === 'or') expect(visible).toContain('ଓଡ଼ିଆ ପାଞ୍ଜି ପଦ୍ଧତି');
+          expect(visible).not.toMatch(/କୋହିନୂର|ଖଡ଼ିରତ୍ନ|ମୁକ୍ତିମଣ୍ଡପ|Kohinoor|Khadiratna/);
         } else {
           for (const leak of NON_ODISHA_PRINT_FORBIDDEN) {
             expect(visible, `Odisha leak "${leak}" in ${stateEn} (${lang}) print`).not.toContain(leak);
@@ -363,7 +364,7 @@ describe('Phase 7: Complete All-36-States × 3-Languages End-to-End Verification
 
         if (isOdisha) {
           if (lang === 'en') expect(headerVisible).toContain('DivyaJyoti Vedic Panchang');
-          if (lang === 'or') expect(calVisible).toContain('କୋହିନୂର ପ୍ରେସ୍ ପାଞ୍ଜି');
+          if (lang === 'or') expect(calVisible).toContain('ଓଡ଼ିଆ ପାଞ୍ଜି ପଦ୍ଧତି');
         } else {
           for (const bad of ['Kalia Panjika', 'କାଳିଆ ପାଞ୍ଜି', 'कालिया पंचांग']) {
             expect(appVisible, `App shell leaked "${bad}" for ${stateEn} (${lang})`).not.toContain(bad);

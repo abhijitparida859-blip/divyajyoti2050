@@ -219,42 +219,6 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     expect(appHtml).not.toContain('data-testid="drawer-phone-preview-btn"');
   });
 
-  it('places SevaMandala below main calendar content in OdiaCalendarView and renders Official Logo + Suchi across all 3 languages', () => {
-    localStorage.setItem('divyajyoti_lang', 'or');
-    const orHtml = renderToStaticMarkup(
-      <I18nProvider>
-        <OdiaCalendarView />
-      </I18nProvider>
-    );
-    const kohinoorIdx = orHtml.indexOf('କୋହିନୂର ପ୍ରେସ୍ ପାଞ୍ଜି');
-    const sevaIdx = orHtml.indexOf('ସେବା ମଣ୍ଡଳ');
-    expect(kohinoorIdx).toBeGreaterThan(-1);
-    expect(sevaIdx).toBeGreaterThan(kohinoorIdx);
-    expect(orHtml).toContain('alt="DivyaJyoti Vedic Panchang Official Logo"');
-    expect(orHtml).toContain('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ (ଅଫିସିଆଲ୍ ସଂସ୍କରଣ)');
-    expect(orHtml).toContain('ପର୍ବପର୍ବାଣୀ ସୂଚୀ');
-
-    localStorage.setItem('divyajyoti_lang', 'hi');
-    const hiHtml = renderToStaticMarkup(
-      <I18nProvider>
-        <OdiaCalendarView />
-      </I18nProvider>
-    );
-    expect(hiHtml).toContain('alt="DivyaJyoti Vedic Panchang Official Logo"');
-    expect(hiHtml).toContain('दिव्यज्योति वैदिक पंचांग (ऑफ़िशियल संस्करण)');
-    expect(hiHtml).toContain('पर्व-त्योहार सूची');
-
-    localStorage.setItem('divyajyoti_lang', 'en');
-    const enHtml = renderToStaticMarkup(
-      <I18nProvider>
-        <OdiaCalendarView />
-      </I18nProvider>
-    );
-    expect(enHtml).toContain('alt="DivyaJyoti Vedic Panchang Official Logo"');
-    expect(enHtml).toContain('DivyaJyoti Vedic Panchang • Official Edition');
-    expect(enHtml).toContain('FESTIVALS INDEX');
-  });
-
   it('uses dedicated bidirectional Print Studio scroll stage, collapsible toolbar, zoom presets, and 100% dynamic prices', () => {
     const wallCalSrc = fs.readFileSync(
       path.resolve(__dirname, '../components/calendar/OdiaPrintableWallCalendar.tsx'),
@@ -288,10 +252,10 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     expect(indexCssSrc).toContain('zoom: 1 !important;');
   });
 
-  it('supports All-India 28 States + 8 UTs, 6 Odisha + 3 Pan-India Panchangs (Purnimanta vs Amanta), and RBI Bank Holidays / Jayantis', () => {
-    expect(ODIA_PANJIKA_EDITIONS.length).toBe(6);
+  it('supports All-India 28 States + 8 UTs, the Odia + 8 Pan-India Panchangs (Purnimanta vs Amanta), and RBI Bank Holidays / Jayantis', () => {
+    expect(ODIA_PANJIKA_EDITIONS.length).toBe(1);
     expect(PAN_INDIA_PANCHANG_EDITIONS.length).toBe(8);
-    expect(ALL_PANCHANG_EDITIONS.length).toBe(14);
+    expect(ALL_PANCHANG_EDITIONS.length).toBe(9);
     expect(PAN_INDIA_MAJOR_CITIES.length).toBeGreaterThanOrEqual(34);
     expect(PAN_INDIA_MAJOR_CITIES.some(c => c.id === 'in_gurugram')).toBe(true);
     expect(PAN_INDIA_MAJOR_CITIES.some(c => c.id === 'in_kavaratti')).toBe(true);
@@ -344,21 +308,6 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     ]) {
       expect(novIds.has(id)).toBe(true);
     }
-  });
-
-  it('fixes Aaji/Today button view reset and ports toast cleanly to bottom center instead of behind Header', () => {
-    const calViewSrc = fs
-      .readFileSync(
-        path.resolve(__dirname, '../components/calendar/OdiaCalendarView.tsx'),
-        'utf8'
-      )
-      .replace(/\r\n/g, '\n');
-    expect(calViewSrc).not.toContain('fixed top-20 right-6 z-50');
-    expect(calViewSrc).toContain('data-testid="calendar-toast"');
-    expect(calViewSrc).toContain('fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999]');
-    expect(calViewSrc).toContain("if (!wasOnCalendarView) {\n      setViewMode('month');\n    }");
-    expect(calViewSrc).toContain('data-testid="open-district-picker"');
-    expect(calViewSrc).toContain('AllIndiaLocationPickerModal');
   });
 
   it('proves real 1900-2150+ astronomical calculation, distinct city sunrise/sunset in Print, zero Odia leak in HI/EN, 658-district picker, and 5 print color themes', async () => {

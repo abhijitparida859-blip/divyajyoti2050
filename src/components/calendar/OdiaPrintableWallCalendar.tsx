@@ -2317,9 +2317,9 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
 
         {/* Zone 1: Fixed Top Studio Bar with Collapsible Controls (Hidden when printing) */}
         <div className="shrink-0 w-full px-2 sm:px-4 pt-2 pb-1.5 print:hidden">
-          <div className="mx-auto max-w-6xl w-full bg-slate-900/95 border-2 border-amber-500/70 shadow-2xl rounded-2xl p-2.5 sm:p-3.5 text-white backdrop-blur-xl">
+          <div className="dj-print-tools relative mx-auto max-w-6xl w-full bg-slate-900 border border-amber-500/60 shadow-2xl rounded-2xl p-2.5 sm:p-3.5 text-white">
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0 pr-12 lg:pr-0">
               <DivyaJyotiBrandLogo size="md" />
               <div className="min-w-0">
                 <h3 className="text-sm sm:text-base font-bold text-amber-300 font-serif flex items-center gap-2 flex-wrap">
@@ -2330,7 +2330,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                       ? 'दिव्यज्योति वैदिक कैलेंडर प्रिंट स्टूडियो'
                       : 'DivyaJyoti Vedic Calendar Print Studio'}
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono font-bold flex items-center gap-1">
+                  <span className="hidden sm:flex text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" />
                     <span>
                       {printScope === 'year'
@@ -2362,7 +2362,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                     data-testid="print-studio-active-place-badge"
                     className="px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 font-bold"
                   >
-                    📍 {formatCityWithState(cityLabel, selectedStateLabel[language])} ({formatPrintCoords(effectiveCity.lat, effectiveCity.lon, language)})
+                    📍 {formatCityWithState(cityLabel, selectedStateLabel[language])}<span className="hidden sm:inline"> ({formatPrintCoords(effectiveCity.lat, effectiveCity.lon, language)})</span>
                   </span>
                   {onSelectLocation && (
                     <>
@@ -2416,18 +2416,18 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                       </select>
                     </>
                   )}
-                  <span className="px-2 py-0.5 rounded-md bg-purple-500/15 border border-purple-400/40 text-purple-200 font-bold">
+                  <span className="hidden sm:inline px-2 py-0.5 rounded-md bg-purple-500/15 border border-purple-400/40 text-purple-200 font-bold">
                     🎨 {language === 'or' ? activeTheme.labelOr : language === 'hi' ? activeTheme.labelHi : activeTheme.labelEn}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 self-end lg:self-center">
+            <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap sm:self-end lg:self-center lg:pr-12">
               {/* Live Remaining Print Quota Badge */}
               <div
                 data-testid="calendar-print-quota-badge"
-                className={`px-3 py-1.5 rounded-xl border text-[11px] font-black flex items-center gap-1.5 ${
+                className={`min-h-[2.75rem] px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 ${
                   currentRemaining > 0
                     ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
                     : 'bg-rose-500/15 border-rose-400/50 text-rose-200'
@@ -2459,7 +2459,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                 type="button"
                 data-testid="toggle-print-controls"
                 onClick={() => setIsToolbarExpanded((v) => !v)}
-                className="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-200 text-xs font-bold transition-colors cursor-pointer"
+                className="flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-200 text-xs font-bold transition-colors cursor-pointer"
               >
                 {isToolbarExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                 <span>
@@ -2482,7 +2482,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                 data-testid="calendar-download-pdf-btn"
                 disabled={pdfBusy !== 'none'}
                 onClick={() => void handleExportPdf('download')}
-                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 text-xs font-black transition-all cursor-pointer shadow-lg shadow-amber-500/25 active:scale-95 touch-manipulation disabled:opacity-60"
+                className="col-span-2 flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 text-xs font-black transition-all cursor-pointer shadow-lg shadow-amber-500/25 active:scale-95 touch-manipulation disabled:opacity-60"
               >
                 <Download className="w-3.5 h-3.5 text-slate-950 shrink-0" />
                 <span>
@@ -2505,7 +2505,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                 data-testid="calendar-share-pdf-btn"
                 disabled={pdfBusy !== 'none'}
                 onClick={() => void handleExportPdf('share')}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 text-xs font-black transition-all cursor-pointer active:scale-95 touch-manipulation disabled:opacity-60"
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/60 text-emerald-200 text-xs font-black transition-all cursor-pointer active:scale-95 touch-manipulation disabled:opacity-60"
               >
                 <Share2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                 <span>
@@ -2523,7 +2523,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                 type="button"
                 data-testid="calendar-native-print-btn"
                 onClick={handlePrint}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/45 text-amber-200 text-xs font-bold transition-all cursor-pointer active:scale-95 touch-manipulation"
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/45 text-amber-200 text-xs font-bold transition-all cursor-pointer active:scale-95 touch-manipulation"
               >
                 <Printer className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 <span>
@@ -2539,11 +2539,12 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="flex items-center gap-1 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-900/80 border border-slate-700 text-slate-200 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                  data-testid="calendar-print-close"
+                  aria-label={language === 'or' ? 'ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'बंद करें' : 'Close Preview'}
+                  className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-800 hover:bg-rose-900/80 border border-slate-700 text-slate-100 transition-colors cursor-pointer"
                   title={language === 'or' ? 'ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'बंद करें' : 'Close Preview'}
                 >
-                  <X className="w-4 h-4" />
-                  <span>{language === 'or' ? 'ବନ୍ଦ' : language === 'hi' ? 'बंद' : 'Close'}</span>
+                  <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               )}
             </div>
