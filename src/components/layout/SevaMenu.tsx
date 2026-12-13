@@ -1,6 +1,7 @@
 // Services menu (the "More" sheet): every service of the app as a picture tile, by topic.
 // Panchang tiles open the exact part of the Panchang page (core/ui/panjikaTarget.ts).
 import React, { useState } from 'react';
+import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
 import type { Language } from '../../localization/i18n';
 import type { PanjikaTarget } from '../../core/ui/panjikaTarget';
 import type { NavTab } from './NavigationBar';
@@ -43,7 +44,7 @@ export const SEVA_GROUPS: readonly SevaGroup[] = [
       { icon: 'festivals', tab: 'panjika', target: 'festivals', label: { or: 'ପର୍ବ ଓ ବ୍ରତ', hi: 'पर्व व व्रत', en: 'Festivals' } },
       { icon: 'calendar', tab: 'calendar', label: { or: 'କ୍ୟାଲେଣ୍ଡର', hi: 'कैलेंडर', en: 'Calendar' } },
       { icon: 'todo', tab: 'todo', label: { or: 'ଶୁଭ ପ୍ଲାନର୍', hi: 'शुभ प्लानर', en: 'Shubh Planner' } },
-      { icon: 'status', tab: 'panjika', target: 'status', label: { or: 'ଷ୍ଟାଟସ୍ ଫଟୋ', hi: 'स्टेटस फ़ोटो', en: 'Status photo' } },
+      { icon: 'status', tab: 'panjika', target: 'status', label: SHUBH_SANDESH_NAME },
     ],
   },
   {

@@ -180,7 +180,7 @@ export const PanjikaNowCard: React.FC<NowCardProps> = ({
         data-testid="panjika-now-card"
         data-quality={q}
         onClick={onOpenTimings}
-        className="dj-gloss w-full text-left rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-3 cursor-pointer active:scale-[0.99]"
+        className="dj-gloss w-full text-left rounded-3xl border border-dj-line bg-dj-surface text-dj-text px-3 py-2 cursor-pointer active:scale-[0.99]"
       >
         <span className="flex items-center gap-3">
           <span className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center ${st.ring}`}>{st.icon}</span>
@@ -424,6 +424,8 @@ interface ShubhAshubhProps {
   isViewingToday: boolean;
   nowIstMinutes: number;
   onSeeAll: () => void;
+  /** Own screen: the finished times are listed too (dimmed), not folded. */
+  showFinished?: boolean;
 }
 
 const STATUS_ORDER: Record<WindowStatus, number> = { live: 0, upcoming: 1, done: 2 };
@@ -435,6 +437,7 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
   isViewingToday,
   nowIstMinutes,
   onSeeAll,
+  showFinished = false,
 }) => {
   // Today: what is running now first, then what is still to come, finished windows last (dimmed).
   const rows = items
@@ -450,7 +453,8 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
       a.status && b.status && a.status !== b.status ? STATUS_ORDER[a.status] - STATUS_ORDER[b.status] : a.idx - b.idx
     );
 
-  const [showDone, setShowDone] = useState(false);
+  const [unfolded, setShowDone] = useState(false);
+  const showDone = showFinished || unfolded;
   const doneCount = rows.filter((r) => r.status === 'done').length;
 
   return (
@@ -500,7 +504,7 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
         );
       })}
     </ul>
-    {doneCount > 0 && (
+    {doneCount > 0 && !showFinished && (
       <button
         type="button"
         data-testid="panjika-shubh-done-toggle"

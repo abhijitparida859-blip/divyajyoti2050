@@ -352,7 +352,7 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
     loadImageSafe(input.customSenderPhotoDataUrl),
   ]);
 
-  // Mandala / Patra / Modern / Toran: a different composition with the same words and colours.
+  // Every layout but the classic arch: a different composition with the same words and colours.
   if (input.posterLayout && input.posterLayout !== 'classic') {
     drawPosterLayout(ctx, W, H, input.posterLayout, buildPosterContent(input), pal, scenicFrame, {
       logo: appLogoImg,
@@ -1028,6 +1028,20 @@ export async function renderStatusCardPreviewDataUrl(input: StatusCardInput): Pr
   const canvas = await renderDailyPanchangStatusCanvas(input);
   if (!canvas) return null;
   return canvas.toDataURL('image/jpeg', 0.84);
+}
+
+/** Small picture of the poster for the design chooser. */
+export async function renderStatusCardThumb(input: StatusCardInput, width = 240): Promise<string | null> {
+  const canvas = await renderDailyPanchangStatusCanvas(input);
+  if (!canvas) return null;
+  const small = document.createElement('canvas');
+  small.width = width;
+  small.height = Math.round((width * canvas.height) / canvas.width);
+  const ctx = small.getContext('2d');
+  if (!ctx) return null;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(canvas, 0, 0, small.width, small.height);
+  return small.toDataURL('image/jpeg', 0.82);
 }
 
 export async function renderDailyPanchangStatusBlob(input: StatusCardInput): Promise<Blob | null> {

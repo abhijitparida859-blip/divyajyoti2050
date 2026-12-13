@@ -61,6 +61,7 @@ import {
 import {
   downloadStatusCard,
   renderStatusCardPreviewDataUrl,
+  renderStatusCardThumb,
   shareOrDownloadStatusCard,
   type StatusCardInput,
 } from '../../core/social/statusCardRenderer';
@@ -186,6 +187,8 @@ export interface StatusStudioProps {
   initialOccasion?: WishOccasionId;
   initialFormat?: StudioFormat;
   gitaOverride?: { sanskrit: string; meaning: string; reference: string };
+  /** Photo design chosen at the start. */
+  initialLayout?: PosterLayoutId;
   /** Readable date for the caption under the preview (falls back to the selected day). */
   formattedDateLabel?: string;
   /** 'sheet' inside a modal (action bar sticks to the sheet bottom), 'page' on a page (sits above the bottom nav). */
@@ -203,6 +206,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   initialOccasion,
   initialFormat,
   gitaOverride,
+  initialLayout,
   formattedDateLabel,
   host = 'page',
 }) => {
@@ -233,11 +237,15 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const [studioFormat, setStudioFormat] = useState<StudioFormat>(initialFormat || 'poster_png');
   const [posterTheme, setPosterTheme] = useState<StatusPosterTheme>('palace_jharokha');
   const [dailyGreeting, setDailyGreeting] = useState<DailyGreetingId>(() => resolveAutoGreetingMode());
+  /** True when the user asked for a greeting of the day (Good morning…), not for the Gita verse. */
+  const [greetingPicked, setGreetingPicked] = useState(false);
+  const posterGreeting = occasion === 'panchang' || greetingPicked ? dailyGreeting : undefined;
   const [scenicPhotoFrameId, setScenicPhotoFrameId] = useState(() => getDailyGreetingPreset('auto').defaultPhotoFrameId);
   const [scenicVideoFrameId, setScenicVideoFrameId] = useState(() => getDailyGreetingPreset('auto').defaultVideoFrameId);
   const [scenicFilter, setScenicFilter] = useState<ScenicCategoryFilter>('all');
   /** Whole-poster arrangement (palace arch, mandala, scroll, modern, toran). */
-  const [posterLayout, setPosterLayout] = useState<PosterLayoutId>('classic');
+  const [posterLayout, setPosterLayout] = useState<PosterLayoutId>(initialLayout ?? 'bold');
+  const [layoutThumbs, setLayoutThumbs] = useState<Partial<Record<PosterLayoutId, string>>>({});
   /** How the video opens (envelope, diyas, petals, mandala, temple doors). */
   const [videoStyle, setVideoStyle] = useState<VideoStyleId>(() => defaultVideoStyleFor(initialOccasion || 'panchang'));
   const [posterProfile, setPosterProfile] = useState<SavedPosterProfile>(() => loadPosterProfile());
@@ -407,7 +415,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       posterTheme,
       scenicFrameId: scenicPhotoFrameId,
       posterLayout,
-      dailyGreeting,
+      dailyGreeting: posterGreeting,
       customGreetingTitle: customGreetingTitle.trim() || undefined,
       customGreetingBlessing: customGreetingBlessing.trim() || undefined,
       recipientName: recipientName.trim() || undefined,
@@ -440,7 +448,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       posterTheme,
       scenicPhotoFrameId,
       posterLayout,
-      dailyGreeting,
+      posterGreeting,
       customGreetingTitle,
       customGreetingBlessing,
       recipientName,
@@ -472,7 +480,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       theme: posterTheme,
       scenicFrameId: scenicVideoFrameId,
       videoStyle,
-      dailyGreeting,
+      dailyGreeting: posterGreeting,
       tithiLabel: tithiLocalized,
       nakshatraLabel: nakshatraLocalized,
       gitaSanskrit: dailyGita.sanskrit,
@@ -509,7 +517,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       posterTheme,
       scenicVideoFrameId,
       videoStyle,
-      dailyGreeting,
+      posterGreeting,
       tithiLocalized,
       nakshatraLocalized,
       dailyGita,
@@ -550,6 +558,34 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       window.clearTimeout(timer);
     };
   }, [studioFormat, cardBase, needsStudioUnlock]);
+
+  // Small pictures of every design with the words of this poster, drawn one by one in the pauses.
+  const thumbBaseRef = useRef(cardBase);
+  thumbBaseRef.current = cardBase;
+  useEffect(() => {
+    if (studioFormat !== 'poster_png' || typeof document === 'undefined') return;
+    let cancelled = false;
+    let timer = 0;
+    const draw = (i: number) => {
+      const layout = POSTER_LAYOUTS[i]?.id;
+      if (!layout) return;
+      timer = window.setTimeout(
+        () => {
+          void renderStatusCardThumb({ ...thumbBaseRef.current, posterLayout: layout }).then((url) => {
+            if (cancelled) return;
+            if (url) setLayoutThumbs((prev) => ({ ...prev, [layout]: url }));
+            draw(i + 1);
+          });
+        },
+        i === 0 ? 700 : 60
+      );
+    };
+    draw(0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [studioFormat, scenicPhotoFrameId, posterTheme, occasion, posterGreeting, customGreetingTitle, dailyGita, effectiveEventDayInfo, language]);
 
   // Live video preview (canvas loop).
   useEffect(() => {
@@ -606,6 +642,10 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     setCustomGreetingTitle('');
     setCustomGreetingBlessing('');
     setFestivalDateStr('');
+    setGreetingPicked(false);
+    // The Gita verse has a design of its own
+    if (nextOcc === 'gita_suvichar' && posterLayout === 'bold') setPosterLayout('verse');
+    else if (nextOcc !== 'gita_suvichar' && posterLayout === 'verse') setPosterLayout('bold');
     if (nextOcc === 'wedding_invite') {
       setStudioFormat('royal_video_916');
       videoTimeRef.current = 0;
@@ -631,16 +671,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     const preset = getDailyGreetingPreset(gId);
     setScenicPhotoFrameId(preset.defaultPhotoFrameId);
     setScenicVideoFrameId(preset.defaultVideoFrameId);
-    const metaNow = getWishOccasionMeta(occasion);
-    if (
-      metaNow.isInvitation ||
-      occasion === 'birthday' ||
-      occasion === 'anniversary' ||
-      occasion === 'congrats' ||
-      occasion === 'shraddhanjali'
-    ) {
-      setOccasion('gita_suvichar');
-    }
+    // The words of the poster become this greeting, whatever was chosen before
+    setGreetingPicked(true);
+    setOccasion('gita_suvichar');
+    setFestivalDateStr('');
+    if (posterLayout === 'verse') setPosterLayout('bold');
     setCustomGreetingTitle('');
     setCustomGreetingBlessing('');
   };
@@ -739,7 +774,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         `✓ Shubh Pack on — ${p} photos and ${v} videos added`
       );
     }
-    return L('✓ ସ୍ଟାଟସ୍ VIP ଚାଲୁ — ୧ ବର୍ଷ ଅସୀମିତ', '✓ स्टेटस VIP चालू — १ साल असीमित', '✓ Status VIP on — unlimited for 1 year');
+    return L('✓ ଶୁଭ ବାର୍ତ୍ତା VIP ଚାଲୁ — ୧ ବର୍ଷ ଅସୀମିତ', '✓ शुभ संदेश VIP चालू — १ साल असीमित', '✓ Greetings VIP on — unlimited for 1 year');
   };
 
   const handleBuy = async (sku: PlanSku) => {
@@ -1066,7 +1101,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                 </div>
               </>
             ) : (
-              <div className="w-full max-w-[17rem] aspect-[4/5] rounded-2xl overflow-hidden border border-white/15 bg-[#050738] shadow-xl flex items-center justify-center">
+              <div className="w-full max-w-[19rem] aspect-[4/5] rounded-2xl overflow-hidden border border-white/15 bg-[#050738] shadow-xl flex items-center justify-center">
                 {previewDataUrl ? (
                   <img
                     src={previewDataUrl}
@@ -1101,6 +1136,41 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
 
         {/* ── Controls column ── */}
         <div className="space-y-3 mt-3 md:mt-0">
+          {!isVideoMode && (
+            <section className={sectionCls}>
+              <h3 className={sectionTitle}>{L('ଡିଜାଇନ୍ ବାଛନ୍ତୁ', 'डिज़ाइन चुनें', 'Choose a design')}</h3>
+              <div data-testid="studio-layout-strip" className="flex gap-2.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+                {POSTER_LAYOUTS.map((pl) => (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    data-testid={`studio-layout-${pl.id}`}
+                    aria-pressed={posterLayout === pl.id}
+                    onClick={() => setPosterLayout(pl.id)}
+                    className="w-[6.75rem] shrink-0 text-center cursor-pointer active:scale-95"
+                  >
+                    <span
+                      className={`block aspect-[4/5] overflow-hidden rounded-xl border-2 bg-[#0b1026] ${
+                        posterLayout === pl.id ? 'border-dj-accent ring-2 ring-dj-accent/40' : 'border-dj-line'
+                      }`}
+                    >
+                      {layoutThumbs[pl.id] ? (
+                        <img src={layoutThumbs[pl.id]} alt="" draggable={false} className="h-full w-full object-cover" />
+                      ) : (
+                        <span aria-hidden="true" className="flex h-full items-center justify-center text-2xl motion-safe:animate-pulse">
+                          {pl.emoji}
+                        </span>
+                      )}
+                    </span>
+                    <span className={`mt-1 block text-[0.8125rem] font-semibold leading-tight ${posterLayout === pl.id ? 'text-dj-accent' : 'text-dj-text'}`}>
+                      {pl.label[language]}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           {upcomingFests.length > 0 && (
             <section data-testid="studio-festival-strip" className={sectionCls}>
               <h3 className={sectionTitle}>{L('ଆଗାମୀ ପର୍ବ ପୋଷ୍ଟର', 'आने वाले पर्व के पोस्टर', 'Coming festival posters')}</h3>
@@ -1144,7 +1214,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                       : `poster-occasion-${item.id}`
                   }
                   onClick={() => handleSelectOccasion(item.id)}
-                  className={chip(occasion === item.id)}
+                  className={chip(occasion === item.id && !(item.id === 'gita_suvichar' && greetingPicked))}
                 >
                   <span aria-hidden="true">{item.emoji}</span>
                   <span>{item.label[language]}</span>
@@ -1163,7 +1233,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   type="button"
                   data-testid={`daily-greeting-${gp.id}`}
                   onClick={() => handleSelectDailyGreeting(gp.id)}
-                  className={chip(dailyGreeting === gp.id)}
+                  className={chip(occasion === 'gita_suvichar' && greetingPicked && dailyGreeting === gp.id)}
                 >
                   <span aria-hidden="true">{gp.emoji}</span>
                   <span>{gp.shortLabel[language]}</span>
@@ -1173,17 +1243,13 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
           </section>
 
           <section className={sectionCls}>
-            <h3 className={sectionTitle}>{L('ଡିଜାଇନ୍', 'डिज़ाइन', 'Design')}</h3>
-            {/* Layout (photo) or opening style (video): changes the whole composition, not just colours. */}
-            <p className="text-[0.8125rem] font-medium text-dj-muted">
-              {isVideoMode ? L('ଆରମ୍ଭ ଶୈଳୀ', 'शुरुआत की शैली', 'Opening style') : L('ରଚନା', 'रचना', 'Layout')}
-            </p>
-            <div
-              data-testid={isVideoMode ? 'studio-video-style-strip' : 'studio-layout-strip'}
-              className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1"
-            >
-              {isVideoMode
-                ? VIDEO_STYLES.map((vs) => (
+            <h3 className={sectionTitle}>{isVideoMode ? L('ଡିଜାଇନ୍', 'डिज़ाइन', 'Design') : L('ଦୃଶ୍ୟ ଓ ରଙ୍ଗ', 'दृश्य और रंग', 'Scene & colour')}</h3>
+            {/* Opening style of the video: changes the whole composition, not just colours. */}
+            {isVideoMode && (
+              <>
+                <p className="text-[0.8125rem] font-medium text-dj-muted">{L('ଆରମ୍ଭ ଶୈଳୀ', 'शुरुआत की शैली', 'Opening style')}</p>
+                <div data-testid="studio-video-style-strip" className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+                  {VIDEO_STYLES.map((vs) => (
                     <button
                       key={vs.id}
                       type="button"
@@ -1199,22 +1265,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                       <span aria-hidden="true">{vs.emoji}</span>
                       <span>{vs.label[language]}</span>
                     </button>
-                  ))
-                : POSTER_LAYOUTS.map((pl) => (
-                    <button
-                      key={pl.id}
-                      type="button"
-                      data-testid={`studio-layout-${pl.id}`}
-                      aria-pressed={posterLayout === pl.id}
-                      onClick={() => setPosterLayout(pl.id)}
-                      className={chip(posterLayout === pl.id)}
-                    >
-                      <span aria-hidden="true">{pl.emoji}</span>
-                      <span>{pl.label[language]}</span>
-                    </button>
                   ))}
-            </div>
-            <p className="text-[0.8125rem] font-medium text-dj-muted">{L('ଦୃଶ୍ୟ ଓ ରଙ୍ଗ', 'दृश्य और रंग', 'Scene & colour')}</p>
+                </div>
+                <p className="text-[0.8125rem] font-medium text-dj-muted">{L('ଦୃଶ୍ୟ ଓ ରଙ୍ଗ', 'दृश्य और रंग', 'Scene & colour')}</p>
+              </>
+            )}
             <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
               {(
                 [

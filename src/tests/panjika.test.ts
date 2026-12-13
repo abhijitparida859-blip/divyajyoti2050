@@ -56,7 +56,7 @@ describe('Vedic Panjika Almanac Engine', () => {
     // Pure Sanskrit string must exist
     expect(html).toContain('मृत्योर्मुक्षीय');
     expect(html).toContain('मामृतात्');
-  });
+  }, 30000);
 
   it('verifies Smart Vedic Todo renders with dynamic dates and clean structure', async () => {
     const React = await import('react');

@@ -390,11 +390,11 @@ export const STATUS_STUDIO_PACKS: CommercialPlan[] = [
     priceInr: 99,
     priceUsd: 2.99,
     highlight: true,
-    badge: { or: 'ସ୍ଟାଟସ୍ VIP', hi: 'स्टेटस VIP', en: 'Status VIP' },
+    badge: { or: 'ଶୁଭ ବାର୍ତ୍ତା VIP', hi: 'शुभ संदेश VIP', en: 'Greetings VIP' },
     title: {
-      or: 'ସ୍ଟାଟସ୍ VIP — ୧ ବର୍ଷ',
-      hi: 'स्टेटस VIP — १ साल',
-      en: 'Status VIP — 1 year',
+      or: 'ଶୁଭ ବାର୍ତ୍ତା VIP — ୧ ବର୍ଷ',
+      hi: 'शुभ संदेश VIP — १ साल',
+      en: 'Greetings VIP — 1 year',
     },
     subtitle: {
       or: '୧ ବର୍ଷ ପାଇଁ ଅସୀମିତ ଫଟୋ ଓ ଭିଡିଓ, ସବୁ ଡିଜାଇନ୍, ଦୋକାନ ନାମ ଓ ନମ୍ବର',

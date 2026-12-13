@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import { DivineHeroSection } from '../components/home/DivineHeroSection';
-import { PANJIKA_MORE_TILES, PanjikaMoreGrid, PanjikaMoreHandle } from '../components/panjika/PanjikaMoreGrid';
+import { PANJIKA_MORE_TILES, PanjikaMoreGrid } from '../components/panjika/PanjikaMoreGrid';
+import { pullSheetEndsOpen } from '../components/panjika/PanjikaPullSheet';
+import { GitaVersePage } from '../components/panjika/GitaVersePage';
+import { PanjikaMobileTabStrip } from '../components/panjika/PanjikaMobileHub';
+import { SHUBH_SANDESH_NAME } from '../core/social/studioName';
+import { STATUS_STUDIO_PACKS } from '../core/commerce/plans';
+import { DAILY_GITA_SHLOKAS, getDailyGitaShloka } from '../core/panjika/daily_gita_shlokas';
 import { PanjikaDayTimesCard, PanjikaNowCard } from '../components/panjika/PanjikaTodayCards';
 import { COMPASS_PROBLEM_TEXT, CompassBody } from '../components/compass/FullCompass';
 import { compassProblem, type CompassProblem } from '../core/ui/compass';
@@ -110,9 +116,52 @@ describe('Panchang page on phones: picture tiles', () => {
     );
     expect(new Set(PANJIKA_MORE_TILES.map((t) => t.icon)).size).toBe(ids.length);
     for (const lang of LANGS) {
-      const html = renderToStaticMarkup(<PanjikaMoreGrid language={lang} onOpen={() => {}} />) + renderToStaticMarkup(<PanjikaMoreHandle language={lang} onOpen={() => {}} />);
+      const html = renderToStaticMarkup(<PanjikaMoreGrid language={lang} onOpen={() => {}} />);
       expect((html.match(/data-testid="more-tile-/g) || []).length).toBe(ids.length);
       pureScript(lang, html);
+    }
+  });
+});
+
+describe('Pull-up sheet, Gita page, top strip and the new name', () => {
+  it('the sheet opens and closes with a long pull or a quick flick, and stays after a small one', () => {
+    expect(pullSheetEndsOpen(false, 200, 0, 560)).toBe(true);
+    expect(pullSheetEndsOpen(false, 40, 0.9, 560)).toBe(true);
+    expect(pullSheetEndsOpen(false, 40, 0.1, 560)).toBe(false);
+    expect(pullSheetEndsOpen(false, -80, -0.9, 560)).toBe(false);
+    expect(pullSheetEndsOpen(true, 200, 0, 560)).toBe(false);
+    expect(pullSheetEndsOpen(true, 10, 2, 560)).toBe(true);
+  });
+
+  it('the Gita page shows the whole verse of the day with its photo button', () => {
+    const s = getDailyGitaShloka('2026-12-13');
+    expect(DAILY_GITA_SHLOKAS).toContain(s);
+    for (const lang of LANGS) {
+      const html = renderToStaticMarkup(<GitaVersePage language={lang} formatNumber={String} dateStr="2026-12-13" isViewingToday onSharePhoto={() => {}} />);
+      const plain = text(html).replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
+      expect(plain).toContain(lang === 'or' ? s.meaningOr : lang === 'hi' ? s.meaningHi : s.meaningEn);
+      for (const id of ['gita-verse-prev', 'gita-verse-next', 'gita-verse-photo']) expect(html).toContain(`data-testid="${id}"`);
+      pureScript(lang, html);
+    }
+  });
+
+  it('the top strip keeps five places and says one live fact under each name', () => {
+    for (const lang of LANGS) {
+      const word = { or: 'ଏବେ ଶୁଭ', hi: 'अभी शुभ', en: 'Good now' }[lang];
+      const html = renderToStaticMarkup(<PanjikaMobileTabStrip activeSection="today" onSelectSection={() => {}} language={lang} isViewingToday live={{ timings: { text: word, tone: 'good' } }} />);
+      expect((html.match(/role="tab"/g) || []).length).toBe(5);
+      expect(html).toContain(word);
+      expect(html).toContain('text-dj-good');
+      pureScript(lang, text(html));
+    }
+  });
+
+  it('the photo studio has one name everywhere', () => {
+    const tile = PANJIKA_MORE_TILES.find((t) => t.id === 'status')!;
+    expect(tile.label).toEqual(SHUBH_SANDESH_NAME);
+    for (const lang of LANGS) {
+      expect(SHUBH_SANDESH_NAME[lang]).not.toMatch(/status|स्टेटस|ସ୍ଟାଟସ୍/i);
+      expect(JSON.stringify(STATUS_STUDIO_PACKS)).toContain(`${SHUBH_SANDESH_NAME[lang]} VIP`);
     }
   });
 });

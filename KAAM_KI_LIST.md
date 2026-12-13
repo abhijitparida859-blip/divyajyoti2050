@@ -21,7 +21,7 @@ Har feature ka poora roop sirf **ek** page par rahega. Doosre page par uski ek l
 | Japa counter aur stotra | Mala, Calendar ke Sankalp tab me bhi | **Mala** | Calendar: button |
 | Sankalp | Calendar, Puja kit, Mala | **Calendar → Puja guide** | Mala: button |
 | Alarm aur ringtone | Settings, To-do, Kundali: teen alag studio | Alarm: **To-do**. Dhun ki ek hi list: **Settings** | Kundali: "roz yaad dilao" → To-do |
-| Status photo / video | Panchang, Calendar, aur 6 page ke alag card | **Status Studio** (Seva menu) | Har page ka "bhejein" button usi ek studio ka roop kholega |
+| Status photo / video | Panchang, Calendar, aur 6 page ke alag card | **Shubh Sandesh** (pehle Status Studio; Seva menu) | Har page ka "bhejein" button usi ek studio ka roop kholega |
 | Shehar aur janm-sthan chunna | 5 alag box | Shehar: **upar ka header**. Janm-sthan: ek hi common box | — |
 | Tareekh / samay chunna | To-do, Milan, Kundali me alag-alag | Ek common picker | — |
 | 9 page wala "Seva Mandala" | Calendar ke neeche | **Seva menu** | Calendar se hatega |
@@ -45,6 +45,7 @@ Effort = is kaam ke liye Opus 5.5 ki setting.
 | ✅ | Compass: poore screen ka, Seva menu me. Degree, 8 dishayein, aaj ki shubh/varjit disha ke rang. Muft, bina ad (13-12-2026) | — |
 | ✅ | Panchang page phone par 2 screen ka: upar mandir + tithi + abhi ka samay, swipe par 16 chitra wale button, har cheez alag screen me. Compass Android ke asli sensor se (13-12-2026) | — |
 
+| ✅ | Panchang page sudhaar: neeche chhota panna jo upar khisakne par khulta hai, saare 16 button apni screen me, upar ki patti naye roop me, Geeta ka naya page, Status Studio ka naya naam "Shubh Sandesh" aur bade akshar wale naye photo design (13-12-2026) | — |
 ### Hissa B: Roz ke page
 | # | Kaam | Effort |
 |---|---|---|

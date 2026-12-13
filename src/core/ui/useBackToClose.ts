@@ -12,31 +12,34 @@ const hasMarker = (key: string) => Boolean((history.state as State)?.[key]);
 
 // history.back() is asynchronous. A marker pushed before it lands would be the one removed,
 // so pushes wait until our own step back has arrived.
-let backsPending = 0;
+let removals = 0;
+let stepping = false;
 let waiting: Array<() => void> = [];
-let safety = 0;
 
-function settle() {
-  backsPending = 0;
-  window.clearTimeout(safety);
-  const run = waiting;
-  waiting = [];
-  run.forEach((f) => f());
-}
-
+/** Screens closed in the same update go back together, in one step. */
 function removeMarker(key: string) {
   if (!hasMarker(key)) return;
-  backsPending += 1;
-  const onPop = () => {
-    window.removeEventListener('popstate', onPop, true);
-    backsPending -= 1;
-    if (backsPending <= 0) settle();
-  };
-  window.addEventListener('popstate', onPop, true);
-  // Safety net if a WebView never delivers popstate
-  window.clearTimeout(safety);
-  safety = window.setTimeout(settle, 700);
-  history.back();
+  removals += 1;
+  if (removals > 1) return;
+  stepping = true;
+  queueMicrotask(() => {
+    const count = removals;
+    removals = 0;
+    let safety = 0;
+    const settle = () => {
+      window.clearTimeout(safety);
+      window.removeEventListener('popstate', settle, true);
+      if (!stepping) return;
+      stepping = false;
+      const run = waiting;
+      waiting = [];
+      run.forEach((f) => f());
+    };
+    window.addEventListener('popstate', settle, true);
+    // Safety net if a WebView never delivers popstate
+    safety = window.setTimeout(settle, 700);
+    history.go(-count);
+  });
 }
 
 export function useBackToClose(active: boolean, key: string, onClose: () => void): void {
@@ -58,7 +61,7 @@ export function useBackToClose(active: boolean, key: string, onClose: () => void
     };
     // After every effect of this update: a screen that closes in the same update steps back first
     queueMicrotask(() => {
-      if (backsPending > 0) waiting.push(push);
+      if (stepping) waiting.push(push);
       else push();
     });
     const onPop = () => {

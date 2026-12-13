@@ -1,16 +1,18 @@
-// Phones and tablets: the second part of the Panchang page (swipe up). Every other feature of
-// the page as a picture tile; each opens on its own screen, and back returns here.
+// Phones and tablets: the picture tiles in the pull-up sheet of the Panchang page. Every other
+// feature of the page is here; each opens on its own screen, and back returns to the tiles.
 import React from 'react';
-import { ChevronsUp } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import { SevaIcon, type SevaIconId } from '../layout/SevaIcons';
+import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
 
 type Tri = { or: string; hi: string; en: string };
 
 /** Topics shown on their own full screen over the page. */
-export type PanjikaDetailId = 'limbs' | 'shubh' | 'sun' | 'disha' | 'gita' | 'rules' | 'temple';
-/** Topics that are a section of the page, or a window of their own. */
-export type PanjikaMoreId = PanjikaDetailId | 'choghadiya' | 'hora' | 'lagna' | 'rashi' | 'festivals' | 'sky' | 'compass' | 'book' | 'status';
+export type PanjikaDetailId = 
+  | 'limbs' | 'shubh' | 'sun' | 'disha' | 'gita' | 'rules' | 'temple'
+  | 'choghadiya' | 'hora' | 'lagna' | 'rashi' | 'festivals' | 'sky';
+/** Topics with a window of their own. */
+export type PanjikaMoreId = PanjikaDetailId | 'compass' | 'book' | 'status';
 
 export const PANJIKA_MORE_TILES: readonly { id: PanjikaMoreId; icon: SevaIconId; label: Tri }[] = [
   { id: 'limbs', icon: 'calendar', label: { or: 'ପୂରା ପାଞ୍ଜି', hi: 'पूरा पंचांग', en: 'Full Panchang' } },
@@ -28,20 +30,8 @@ export const PANJIKA_MORE_TILES: readonly { id: PanjikaMoreId; icon: SevaIconId;
   { id: 'rules', icon: 'rules', label: { or: 'ଆଜିର ନିୟମ', hi: 'आज के नियम', en: 'Rules of the day' } },
   { id: 'temple', icon: 'temple', label: { or: '3D ମନ୍ଦିର', hi: '3D मंदिर', en: '3D temple' } },
   { id: 'sky', icon: 'sky', label: { or: '3D ଆକାଶ', hi: '3D आकाश', en: '3D sky' } },
-  { id: 'status', icon: 'status', label: { or: 'ଷ୍ଟାଟସ୍ ଫଟୋ', hi: 'स्टेटस फ़ोटो', en: 'Status photo' } },
+  { id: 'status', icon: 'status', label: SHUBH_SANDESH_NAME },
 ];
-
-export const PanjikaMoreHandle: React.FC<{ language: Language; onOpen: () => void }> = ({ language, onOpen }) => (
-  <button
-    type="button"
-    data-testid="panjika-more-handle"
-    onClick={onOpen}
-    className="md:hidden mt-auto w-full min-h-[2.75rem] inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-dj-accent cursor-pointer active:scale-[0.99]"
-  >
-    <ChevronsUp className="w-5 h-5 shrink-0 motion-safe:animate-bounce" aria-hidden="true" />
-    {language === 'or' ? 'ଉପରକୁ ଟାଣନ୍ତୁ — ଆହୁରି ଦେଖନ୍ତୁ' : language === 'hi' ? 'ऊपर खिसकाएँ — और देखें' : 'Swipe up for more'}
-  </button>
-);
 
 export const PanjikaMoreGrid: React.FC<{ language: Language; onOpen: (id: PanjikaMoreId) => void }> = ({ language, onOpen }) => (
   <nav

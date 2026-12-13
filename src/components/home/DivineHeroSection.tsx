@@ -682,15 +682,6 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
         ),
       },
       sun: { title: L('ସୂର୍ଯ୍ୟ ଓ ଚନ୍ଦ୍ର', 'सूर्य व चंद्र', 'Sun & Moon'), body: sunMoonCard },
-      gita: {
-        title: L('ଗୀତା ଶ୍ଳୋକ', 'गीता श्लोक', 'Gita verse'),
-        body: (
-          <>
-            {gitaCard}
-            {shareButton}
-          </>
-        ),
-      },
       temple: {
         title: shrine.shrineName[language],
         body: (
@@ -717,7 +708,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
       <>
         <section
           data-testid="panjika-hero-card"
-          className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-3 md:p-5"
+          className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text px-3 py-1.5 md:p-5"
         >
           <div className="relative z-10 grid grid-cols-[auto,minmax(0,1fr)] items-center gap-3 md:gap-8">
             <button
@@ -770,7 +761,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
         <section data-testid="hero-limbs-compact" className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-2">
           <button type="button" data-testid="hero-limbs-open" onClick={open('limbs')} className="grid w-full grid-cols-3 gap-1 text-left cursor-pointer">
             {cells.map((c) => (
-              <span key={c.id} data-testid={`hero-cell-${c.id}`} className="block min-w-0 rounded-xl bg-dj-surface-2 px-2 py-1.5">
+              <span key={c.id} data-testid={`hero-cell-${c.id}`} className="block min-w-0 rounded-xl bg-dj-surface-2 px-2 py-1">
                 <span className="block text-xs text-dj-muted">{c.title}</span>
                 <span className={`block text-sm font-semibold leading-tight break-words ${c.bad ? 'text-dj-bad' : 'text-dj-accent'}`}>{c.value}</span>
                 {c.note && <span className="mt-0.5 block text-[0.6875rem] leading-tight text-dj-muted">{c.note}</span>}
@@ -791,7 +782,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                     : `${sunTimes.moonrise}${sunTimes.moonriseNextDay ? L(' (ପରଦିନ)', ' (अगले दिन)', ' (+1d)') : ''}`,
                 },
               ].map((c) => (
-                <span key={c.id} data-testid={`hero-cell-${c.id}`} className="block min-w-0 rounded-xl bg-dj-surface-2 px-2 py-1.5">
+                <span key={c.id} data-testid={`hero-cell-${c.id}`} className="block min-w-0 rounded-xl bg-dj-surface-2 px-2 py-1">
                   <span className="flex items-center gap-1 text-xs text-dj-muted">
                     {c.icon}
                     <span className="min-w-0 break-words leading-tight">{c.title}</span>

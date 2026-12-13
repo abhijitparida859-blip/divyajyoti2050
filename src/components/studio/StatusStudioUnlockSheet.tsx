@@ -166,7 +166,7 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
           </span>
           <span className="flex-1 min-w-0">
             <span className="block text-[0.9375rem] font-semibold text-dj-text">
-              {L('ସ୍ଟାଟସ୍ VIP • ୧ ବର୍ଷ', 'स्टेटस VIP • १ साल', 'Status VIP • 1 year')}
+              {L('ଶୁଭ ବାର୍ତ୍ତା VIP • ୧ ବର୍ଷ', 'शुभ संदेश VIP • १ साल', 'Greetings VIP • 1 year')}
             </span>
             <span className="block text-sm text-dj-muted">
               {L(

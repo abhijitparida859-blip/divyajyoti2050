@@ -7,7 +7,7 @@
 // ============================================================================
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, Download, MessageCircle, Sparkles, X } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { savePosterImage, sharePosterImage } from '../../core/share/mobilePosterShare';
@@ -15,6 +15,8 @@ import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 
 import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
 import { StatusStudio } from '../studio/StatusStudio';
+import type { PosterLayoutId } from '../../core/social/posterLayouts';
+import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
 
 export type ViralPanchangTheme = 'saffron_gold' | 'cosmic_indigo' | 'tulsi_emerald';
 
@@ -45,6 +47,8 @@ interface Props {
   shlokaSanskrit: string;
   shlokaMeaning: string;
   shlokaRef: string;
+  /** Design chosen when the studio opens (the Gita page asks for the verse design). */
+  initialLayout?: PosterLayoutId;
 }
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
@@ -129,6 +133,7 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
   shlokaSanskrit,
   shlokaMeaning,
   shlokaRef,
+  initialLayout,
 }) => {
   const { language, formatNumber } = useI18n();
   const L = (orText: string, hiText: string, enText: string) =>
@@ -495,40 +500,34 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
   if (!open || typeof document === 'undefined') return null;
 
   if (dayInfo) {
-    const studioTitle = L('ସ୍ଟାଟସ୍ ଷ୍ଟୁଡିଓ', 'स्टेटस स्टूडियो', 'Status Studio');
+    const studioTitle = SHUBH_SANDESH_NAME[language];
     return createPortal(
       <div
         role="dialog"
         aria-modal="true"
         aria-label={studioTitle}
         data-testid="viral-panchang-card-modal"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-        className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center bg-black/60 sm:p-4 print:hidden"
+        className="dj-page fixed inset-0 z-[10035] flex flex-col bg-dj-bg text-dj-text print:hidden"
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        <div
-          className="relative w-full sm:max-w-3xl lg:max-w-5xl h-[94dvh] sm:h-auto sm:max-h-[92vh] rounded-t-3xl sm:rounded-3xl border border-dj-line bg-dj-bg text-dj-text shadow-2xl flex flex-col overflow-hidden"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
-        >
-          <div
-            data-testid="viral-studio-modal-header"
-            className="shrink-0 flex items-center justify-between gap-2 border-b border-dj-line px-4 pt-2.5 pb-2"
-          >
-            <h3 className="min-w-0 truncate text-lg font-semibold inline-flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-dj-accent shrink-0" />
-              {studioTitle}
-            </h3>
+        <div className="relative mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col">
+          <div data-testid="viral-studio-modal-header" className="shrink-0 flex items-center gap-1 border-b border-dj-line px-2 py-1.5">
             <button
               ref={closeBtnRef}
               type="button"
               data-testid="viral-studio-modal-close-btn"
               onClick={onClose}
-              aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
-              className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center text-dj-muted hover:bg-dj-surface active:scale-95 cursor-pointer shrink-0"
+              aria-label={L('ପଛକୁ ଯାଆନ୍ତୁ', 'वापस जाएँ', 'Go back')}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-dj-surface-2 cursor-pointer active:scale-95"
             >
-              <X className="h-5 w-5" />
+              <ArrowLeft className="h-6 w-6" aria-hidden="true" />
             </button>
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate text-lg font-semibold leading-tight">{studioTitle}</h3>
+              <div className="truncate text-xs text-dj-muted">
+                {L('ଫଟୋ ଓ ଭିଡିଓ ତିଆରି କରି ପଠାନ୍ତୁ', 'फ़ोटो और वीडियो बनाकर भेजें', 'Make a photo or video and send it')}
+              </div>
+            </div>
           </div>
 
           <div data-testid="viral-studio-modal-body" className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 pt-3">
@@ -548,6 +547,7 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
               }
               formattedDateLabel={dateLabel}
               host="sheet"
+              initialLayout={initialLayout}
             />
           </div>
         </div>

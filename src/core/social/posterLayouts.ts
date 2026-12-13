@@ -1,7 +1,9 @@
 // ============================================================================
-//  POSTER LAYOUTS — four more ways to lay out a Status Studio photo (1080×1350)
-//  The classic palace-arch poster stays in statusCardRenderer.ts; these four
+//  POSTER LAYOUTS — six more ways to lay out a Status Studio photo (1080×1350)
+//  The classic palace-arch poster stays in statusCardRenderer.ts; these six
 //  change the whole composition, not just the colours:
+//   • Bold     — scene on top, few facts in letters that can be read in a chat list
+//   • Verse    — the Gita verse (or the greeting) alone, large
 //   • Mandala  — one big round medallion with the day (or greeting) inside it
 //   • Patra    — an old paper scroll on wooden rods, letter-style signature + seal
 //   • Modern   — scene on top, bold diagonal panel, giant date number
@@ -17,9 +19,11 @@ import type { ScenicFrameMeta } from './scenicFramesCatalog';
 import type { PosterContent, PosterRow, PosterRowTone } from './posterContent';
 import { drawDiyaLamp, drawFlowerBlossom, drawLeafToran, drawRangoliMandala, drawScenicLandscape } from './scenicCanvasPainter';
 
-export type PosterLayoutId = 'classic' | 'mandala' | 'patra' | 'modern' | 'toran';
+export type PosterLayoutId = 'bold' | 'verse' | 'classic' | 'mandala' | 'patra' | 'modern' | 'toran';
 
 export const POSTER_LAYOUTS: readonly { id: PosterLayoutId; emoji: string; label: TrilingualString }[] = [
+  { id: 'bold', emoji: '🌅', label: { or: 'ବଡ଼ ଅକ୍ଷର', hi: 'बड़े अक्षर', en: 'Large letters' } },
+  { id: 'verse', emoji: '📖', label: { or: 'ଗୀତା ଶ୍ଳୋକ', hi: 'गीता श्लोक', en: 'Gita verse' } },
   { id: 'classic', emoji: '🏛️', label: { or: 'ମହଲ ଝରୋଖା', hi: 'महल झरोखा', en: 'Palace arch' } },
   { id: 'mandala', emoji: '🌼', label: { or: 'ମଣ୍ଡଳ', hi: 'मंडल', en: 'Mandala' } },
   { id: 'patra', emoji: '📜', label: { or: 'ପତ୍ର', hi: 'पत्र', en: 'Scroll' } },
@@ -228,6 +232,234 @@ function backdrop(ctx: Ctx, W: number, H: number, pal: LuxuryThemePalette, frame
 /** Rows worth a small tile: everything except the tithi (shown big already). */
 function detailRows(c: PosterContent, max: number): PosterRow[] {
   return c.rows.filter((r, i) => i !== 0).slice(0, max);
+}
+
+// ── LARGE LETTERS: "bold" and "verse" ──────────────────────────────────────
+// Nothing on these two is smaller than 26 px of 1080, so a phone shows every word clearly.
+
+/** Draws one line as large as it fits between `size` and `min` px. */
+function bigLine(ctx: Ctx, s: string, x: number, y: number, weight: string, size: number, min: number, family: string, color: string, maxW: number, align: CanvasTextAlign = 'center') {
+  let px = size;
+  ctx.font = `${weight} ${px}px ${family}`;
+  while (px > min && ctx.measureText(s).width > maxW) {
+    px -= 2;
+    ctx.font = `${weight} ${px}px ${family}`;
+  }
+  text(ctx, s, x, y, `${weight} ${px}px ${family}`, color, maxW, align);
+}
+
+/** Lines of a text (its own line breaks kept) at the largest size that fits the box. */
+function fitBlock(ctx: Ctx, s: string, weight: string, family: string, size: number, min: number, maxW: number, maxH: number, lead: number) {
+  const breakAll = () => s.split('\n').flatMap((part) => wrap(ctx, part, maxW, 12));
+  let px = size;
+  for (;;) {
+    ctx.font = `${weight} ${px}px ${family}`;
+    const lines = breakAll();
+    if (px <= min || lines.length * px * lead <= maxH) {
+      const max = Math.max(1, Math.floor(maxH / (px * lead)));
+      return { px, lh: px * lead, lines: lines.length > max ? [...lines.slice(0, max - 1), fit(ctx, lines.slice(max - 1).join(' '), maxW)] : lines };
+    }
+    px -= 2;
+  }
+}
+
+function drawBlock(ctx: Ctx, s: string, x: number, y: number, weight: string, family: string, size: number, min: number, color: string, maxW: number, maxH: number, lead = 1.45): number {
+  const b = fitBlock(ctx, s, weight, family, size, min, maxW, maxH, lead);
+  ctx.font = `${weight} ${b.px}px ${family}`;
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  b.lines.forEach((ln, i) => ctx.fillText(ln, x, y + b.px + i * b.lh));
+  return y + b.lines.length * b.lh;
+}
+
+/** Solid card in the colours of the scene, with a gold edge. */
+function solidCard(ctx: Ctx, pal: LuxuryThemePalette, x: number, y: number, w: number, h: number, r: number) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 34;
+  ctx.fillStyle = pal.isLightPaper ? '#FFFBF3' : '#12101E';
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = pal.cardFill;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
+  ctx.strokeStyle = pal.goldMain;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+}
+
+function bigHeader(ctx: Ctx, W: number, c: PosterContent, img: PosterLayoutImages) {
+  const shade = ctx.createLinearGradient(0, 0, 0, 480);
+  shade.addColorStop(0, 'rgba(0,0,0,0.62)');
+  shade.addColorStop(0.6, 'rgba(0,0,0,0.34)');
+  shade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, W, 480);
+  if (img.logo) circleImage(ctx, img.logo, 92, 92, 42, '#ffffff', 3);
+  bigLine(ctx, c.appName, 156, 106, '900', 40, 30, SANS, '#ffffff', W - 210, 'left');
+}
+
+function bigFooter(ctx: Ctx, W: number, c: PosterContent, pal: LuxuryThemePalette) {
+  const box = { x: 40, y: 1198, w: W - 80, h: 124 };
+  ctx.fillStyle = pal.footerBg;
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, 26);
+  ctx.fill();
+  const q = 92;
+  qr(ctx, box.x + box.w - q - 22, box.y + 16, q);
+  const tw = box.w - q - 80;
+  bigLine(ctx, c.footer.title, box.x + 28, box.y + 54, '900', 32, 26, SANS, pal.footerInk, tw, 'left');
+  bigLine(ctx, c.footer.sub, box.x + 28, box.y + 94, 'bold', 27, 24, SANS, pal.footerInk, tw, 'left');
+}
+
+/** "With love from …" when the user gave a name. */
+function bigSender(ctx: Ctx, c: PosterContent, pal: LuxuryThemePalette, img: PosterLayoutImages, cx: number, y: number, maxW: number) {
+  if (!c.sender.custom && !img.sender) return;
+  if (img.sender) circleImage(ctx, img.sender, 118, y - 12, 44, pal.goldMain, 3);
+  bigLine(ctx, `${c.sender.kicker}: ${c.sender.title}`, cx + (img.sender ? 40 : 0), y, 'bold', 34, 26, SANS, pal.inkAccent, maxW - (img.sender ? 130 : 0));
+}
+
+/** Names or title, a gold line and the wish: as large as they fit, in the middle of `from`…`to`. */
+function greetingBody(ctx: Ctx, c: PosterContent, pal: LuxuryThemePalette, cx: number, from: number, to: number, inner: number, body: string) {
+  const room = to - from;
+  const couple = c.couple;
+  const parents = couple?.parents ? fitBlock(ctx, couple.parents, '600', SANS, 32, 26, inner, 88, 1.3) : null;
+  const title = couple ? null : fitBlock(ctx, c.title, '900', SERIF, 92, 46, inner, 260, 1.28);
+  const headH = title ? title.lines.length * title.lh + (c.recipientName ? 88 : 0) : 306 + (parents ? parents.lines.length * parents.lh : 0);
+  const gap = 64;
+  const bodyMax = Math.max(60, room - headH - gap);
+  const wish = fitBlock(ctx, body, 'italic 600', SERIF, 60, 28, inner, bodyMax, 1.4);
+  let y = from + Math.max(0, room - headH - gap - wish.lines.length * wish.lh) / 2;
+  if (couple) {
+    bigLine(ctx, couple.intro, cx, y + 34, 'bold', 32, 26, SANS, pal.inkSecondary, inner);
+    bigLine(ctx, couple.p1, cx, y + 130, 'italic 900', 84, 48, SERIF, pal.inkAccent, inner);
+    bigLine(ctx, '&', cx, y + 194, 'italic 900', 52, 52, SERIF, pal.goldMain, inner);
+    bigLine(ctx, couple.p2, cx, y + 280, 'italic 900', 84, 48, SERIF, pal.inkAccent, inner);
+    if (couple.parents) drawBlock(ctx, couple.parents, cx, y + 306, '600', SANS, 32, 26, pal.inkSecondary, inner, 88, 1.3);
+  } else {
+    const end = drawBlock(ctx, c.title, cx, y, '900', SERIF, 92, 46, pal.inkAccent, inner, 260, 1.28);
+    if (c.recipientName) bigLine(ctx, c.recipientName, cx, end + 60, 'italic 900', 60, 40, SERIF, pal.inkPrimary, inner);
+  }
+  y += headH;
+  ctx.fillStyle = pal.goldMain;
+  ctx.fillRect(cx - 80, y + 24, 160, 4);
+  drawBlock(ctx, body, cx, y + gap, 'italic 600', SERIF, 60, 28, pal.inkPrimary, inner, bodyMax, 1.4);
+}
+
+function drawBold(ctx: Ctx, W: number, H: number, c: PosterContent, pal: LuxuryThemePalette, frame: ScenicFrameMeta | undefined, img: PosterLayoutImages) {
+  backdrop(ctx, W, H, pal, frame);
+  bigHeader(ctx, W, c, img);
+  const cx = W / 2;
+  const light = pal.isLightPaper;
+  const inner = W - 160;
+
+  if (c.kind === 'panchang') {
+    // Date over the scene
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.75)';
+    ctx.shadowBlur = 18;
+    ctx.font = `900 210px ${SANS}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.fillText(c.date.day, 60, 372);
+    const dx = 60 + ctx.measureText(c.date.day).width + 34;
+    bigLine(ctx, c.date.weekday, dx, 282, '900', 68, 44, SANS, '#FFE08A', W - dx - 50, 'left');
+    bigLine(ctx, `${c.date.month} ${c.date.year}`, dx, 358, 'bold', 52, 36, SANS, '#ffffff', W - dx - 50, 'left');
+    ctx.restore();
+
+    solidCard(ctx, pal, 40, 436, W - 80, 740, 40);
+    bigLine(ctx, c.tithi, cx, 548, '900', 88, 52, SERIF, pal.inkAccent, inner);
+    bigLine(ctx, `${c.pakshaLine} · ${c.locText}`, cx, 602, 'bold', 32, 26, SANS, pal.inkSecondary, inner);
+
+    const tiles: PosterRow[] = [
+      { label: c.rows[1]?.label ?? '', value: c.nakshatra, tone: 'plain' as PosterRowTone },
+      ...c.rows.slice(2),
+    ].slice(0, 4);
+    const tw = (W - 80 - 60 - 20) / 2;
+    tiles.forEach((row, i) => {
+      const x = 70 + (i % 2) * (tw + 20);
+      const y = 634 + Math.floor(i / 2) * 142;
+      ctx.fillStyle = light ? 'rgba(120,53,15,0.08)' : 'rgba(255,255,255,0.09)';
+      ctx.beginPath();
+      ctx.roundRect(x, y, tw, 128, 22);
+      ctx.fill();
+      bigLine(ctx, row.label, x + tw / 2, y + 44, 'bold', 30, 26, SANS, pal.inkSecondary, tw - 30);
+      const tone = toneColor(row.tone, light, pal.inkPrimary);
+      drawBlock(ctx, row.value, x + tw / 2, y + 48, '900', SANS, 40, 27, tone, tw - 28, 72, 1.2);
+    });
+
+    let y = 936;
+    if (c.verse) {
+      ctx.fillStyle = pal.goldMain;
+      ctx.fillRect(cx - 60, y, 120, 3);
+      y = drawBlock(ctx, c.verse.meaning || c.verse.sanskrit, cx, y + 16, 'italic 600', SERIF, 36, 27, pal.inkPrimary, inner, c.sender.custom ? 128 : 164, 1.35);
+      bigLine(ctx, c.verse.title, cx, y + 36, 'bold', 28, 26, SANS, pal.inkAccent, inner);
+    }
+    bigSender(ctx, c, pal, img, cx, 1150, inner);
+  } else {
+    const photo = img.recipient;
+    const top = photo ? 470 : 400;
+    solidCard(ctx, pal, 40, top, W - 80, 1176 - top, 40);
+    if (photo) circleImage(ctx, photo, cx, 356, 168, pal.goldMain, 8);
+    const last = c.sender.custom || img.sender ? 1100 : 1150;
+    greetingBody(ctx, c, pal, cx, top + (photo ? 76 : 30), last - (c.eventLine ? 98 : 50), inner, c.blessing);
+    if (c.eventLine) {
+      bigLine(ctx, c.eventLine, cx, last - 48, '900', 36, 26, SANS, pal.inkAccent, inner);
+    }
+    bigLine(ctx, `${c.dateText} · ${c.tithi}`, cx, last, 'bold', 32, 26, SANS, pal.inkSecondary, inner);
+    bigSender(ctx, c, pal, img, cx, 1152, inner);
+  }
+  bigFooter(ctx, W, c, pal);
+}
+
+function drawVerse(ctx: Ctx, W: number, H: number, c: PosterContent, pal: LuxuryThemePalette, frame: ScenicFrameMeta | undefined, img: PosterLayoutImages) {
+  // An invitation has names, a date and a place to show: that is the "bold" arrangement.
+  if (c.couple) {
+    drawBold(ctx, W, H, c, pal, frame, img);
+    return;
+  }
+  backdrop(ctx, W, H, pal, frame);
+  bigHeader(ctx, W, c, img);
+  const cx = W / 2;
+  const top = 250;
+  solidCard(ctx, pal, 40, top, W - 80, 1176 - top, 40);
+  ctx.strokeStyle = pal.goldSoft;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(58, top + 18, W - 116, 1176 - top - 36, 28);
+  ctx.stroke();
+  drawFlowerBlossom(ctx, cx, top, 34, 10, pal.floralPrimary, pal.goldMain);
+  const inner = W - 200;
+  const named = c.sender.custom || Boolean(img.sender);
+  const last = named ? 1086 : 1138;
+
+  // "Daily Gita verse" without a greeting (no kicker) shows the whole verse, like the Panchang day does
+  const wholeVerse = c.kind === 'panchang' || (c.occasion === 'gita_suvichar' && !c.kicker);
+  if (c.verse && !c.recipientName && wholeVerse) {
+    bigLine(ctx, c.verse.title, cx, top + 100, '900', 44, 32, SANS, pal.inkAccent, inner);
+    // Both texts together sit in the middle of the space between the title and the date
+    const from = top + 124;
+    const room = last - 64 - from;
+    const sa = fitBlock(ctx, c.verse.sanskrit, '900', SERIF, 66, 36, inner, room * 0.5, 1.5);
+    const saH = sa.lines.length * sa.lh;
+    const me = fitBlock(ctx, c.verse.meaning, '600', SERIF, 50, 28, inner, room - saH - 64, 1.42);
+    const spare = Math.max(0, room - saH - 64 - me.lines.length * me.lh);
+    let y = drawBlock(ctx, c.verse.sanskrit, cx, from + spare / 2, '900', SERIF, 66, 36, pal.inkPrimary, inner, room * 0.5, 1.5);
+    ctx.fillStyle = pal.goldMain;
+    ctx.fillRect(cx - 80, y + 24, 160, 4);
+    y += 52;
+    drawBlock(ctx, c.verse.meaning, cx, y, '600', SERIF, 50, 28, pal.inkSecondary, inner, room - saH - 64, 1.42);
+  } else {
+    const body = c.verse && c.verse.meaning ? `${c.verse.meaning}\n— ${c.verse.title}` : c.blessing;
+    greetingBody(ctx, c, pal, cx, top + 50, last - (c.eventLine ? 106 : 58), inner, body);
+    if (c.eventLine) bigLine(ctx, c.eventLine, cx, last - 48, '900', 34, 26, SANS, pal.inkAccent, inner);
+  }
+  bigLine(ctx, `${c.dateText} · ${c.tithi}`, cx, last, 'bold', 32, 26, SANS, pal.inkAccent, inner);
+  bigSender(ctx, c, pal, img, cx, 1140, inner - 40);
+  bigFooter(ctx, W, c, pal);
 }
 
 // ── 1. MANDALA ─────────────────────────────────────────────────────────────
@@ -995,7 +1227,7 @@ function drawToran(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxury
   footerBand(ctx, c, pal, { x: 78, y: 1166, w: W - 156, h: 124, r: 22 });
 }
 
-/** Draws a whole poster in one of the four extra layouts (not 'classic'). */
+/** Draws a whole poster in one of the extra layouts (not 'classic'). */
 export function drawPosterLayout(
   ctx: Ctx,
   W: number,
@@ -1008,7 +1240,9 @@ export function drawPosterLayout(
 ): void {
   ctx.save();
   ctx.textBaseline = 'alphabetic';
-  if (layout === 'mandala') drawMandala(ctx, W, H, content, pal, frame, images);
+  if (layout === 'bold') drawBold(ctx, W, H, content, pal, frame, images);
+  else if (layout === 'verse') drawVerse(ctx, W, H, content, pal, frame, images);
+  else if (layout === 'mandala') drawMandala(ctx, W, H, content, pal, frame, images);
   else if (layout === 'patra') drawPatra(ctx, W, H, content, pal, frame, images);
   else if (layout === 'modern') drawModern(ctx, W, H, content, pal, frame, images);
   else drawToran(ctx, W, H, content, pal, frame, images);

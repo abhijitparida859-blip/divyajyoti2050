@@ -70,8 +70,8 @@ describe('Status Studio — photo layouts and video styles', () => {
     localStorage.clear();
   });
 
-  it('1. five photo layouts and five video openings, each named in Odia, Hindi and English', () => {
-    expect(POSTER_LAYOUTS.map((l) => l.id)).toEqual(['classic', 'mandala', 'patra', 'modern', 'toran']);
+  it('1. seven photo layouts and five video openings, each named in Odia, Hindi and English', () => {
+    expect(POSTER_LAYOUTS.map((l) => l.id)).toEqual(['bold', 'verse', 'classic', 'mandala', 'patra', 'modern', 'toran']);
     expect(VIDEO_STYLES.map((s) => s.id)).toEqual(['envelope', 'diya', 'petals', 'mandala', 'doors']);
     for (const item of [...POSTER_LAYOUTS, ...VIDEO_STYLES]) {
       expect(item.label.or.length).toBeGreaterThan(0);
@@ -170,7 +170,7 @@ describe('Status Studio — photo layouts and video styles', () => {
       );
       expect(photo).toContain('data-testid="studio-layout-strip"');
       for (const l of POSTER_LAYOUTS) expect(photo).toContain(`data-testid="studio-layout-${l.id}"`);
-      expect(photo).toMatch(/data-testid="studio-layout-classic"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-testid="studio-layout-classic"/);
+      expect(photo).toMatch(/data-testid="studio-layout-bold"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-testid="studio-layout-bold"/);
       expect(photo).toContain(POSTER_LAYOUTS[2].label[lang]);
       expect(photo).not.toContain('data-testid="studio-video-style-strip"');
 

@@ -161,7 +161,7 @@ export const WeddingAccessGateModal: React.FC<Props> = ({
                 </div>
                 <div className="text-[11px] text-slate-300 mt-0.5">
                   {isVideo
-                    ? L('କେବେ ଶେଷ ହୁଏ ନାହିଁ • ସ୍ଟାଟସ୍ ଷ୍ଟୁଡିଓରେ ମଧ୍ୟ ଚାଲେ', 'कभी ख़त्म नहीं होते • स्टेटस स्टूडियो में भी चलते हैं', 'Never expire • also work in Status Studio')
+                    ? L('କେବେ ଶେଷ ହୁଏ ନାହିଁ • ଶୁଭ ବାର୍ତ୍ତାରେ ମଧ୍ୟ ଚାଲେ', 'कभी ख़त्म नहीं होते • शुभ संदेश में भी चलते हैं', 'Never expire • also work in Greetings')
                     : L('ଆଜୀବନ ଅସୀମିତ ଥିମ୍ ସ୍ୱିଚ୍ + କଭର୍, ପତ୍ରିକା ଓ ମ୍ୟାପ୍ QR PDF', 'आजीवन सभी ५ थीम + कवर, पत्रिका व मैप QR बुकलेट PDF', 'Lifetime for this couple • Cover, Main Patrika & Programme Maps QR PDF')}
                 </div>
               </div>
