@@ -235,7 +235,7 @@ export const SolarSystemSky: React.FC<Props> = ({ language, date, isToday, onOpe
           'सूर्य के चारों ओर ग्रहों की असली दिशा',
           'Real directions of the planets around the Sun'
         )}
-        className="block w-full h-[11rem] sm:h-[14rem]"
+        className="block w-full h-[9.5rem] sm:h-[14rem]"
       />
       <div className="flex items-center justify-between gap-2 pl-4 pr-2 pb-1">
         <p className="min-w-0 py-1 text-xs leading-snug">

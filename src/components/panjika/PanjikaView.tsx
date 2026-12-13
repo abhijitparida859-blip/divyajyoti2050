@@ -55,6 +55,7 @@ import {
 } from './PanjikaTodayCards';
 import { ViralPanchangCardModal } from './ViralPanchangCardModal';
 import { YatraDishaCard } from './YatraDishaCard';
+import { PanjikaQuickRow } from './PanjikaQuickRow';
 import { SolarSystemSky } from '../home/SolarSystemSky';
 import { PANJIKA_TARGET_EVENT, takePanjikaTarget } from '../../core/ui/panjikaTarget';
 import { PanjikaHoraCard, PanjikaLagnaCard } from './PanjikaHoraLagna';
@@ -222,6 +223,10 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
     return window.matchMedia('(max-width: 1023px)').matches;
   });
+  // Phones only (< 768px): the 3D temple moves below; tablets have room for it beside the Tithi.
+  const [isPhone, setIsPhone] = useState<boolean>(
+    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches
+  );
   const [mobileSection, setMobileSection] = useState<PanjikaMobileSectionId>('today');
   const [muhuratTab, setMuhuratTab] = useState<MuhuratSubTab>('muhurat');
   const [disclaimerOpenMobile, setDisclaimerOpenMobile] = useState(false);
@@ -255,14 +260,26 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(max-width: 1023px)');
-    const syncViewport = () => setIsMobileViewport(mq.matches);
+    const phoneMq = window.matchMedia('(max-width: 767px)');
+    const syncViewport = () => {
+      setIsMobileViewport(mq.matches);
+      setIsPhone(phoneMq.matches);
+    };
     syncViewport();
     if (typeof mq.addEventListener === 'function') {
       mq.addEventListener('change', syncViewport);
-      return () => mq.removeEventListener('change', syncViewport);
+      phoneMq.addEventListener('change', syncViewport);
+      return () => {
+        mq.removeEventListener('change', syncViewport);
+        phoneMq.removeEventListener('change', syncViewport);
+      };
     }
     mq.addListener?.(syncViewport);
-    return () => mq.removeListener?.(syncViewport);
+    phoneMq.addListener?.(syncViewport);
+    return () => {
+      mq.removeListener?.(syncViewport);
+      phoneMq.removeListener?.(syncViewport);
+    };
   }, []);
 
   const isSectionVisible = (id: PanjikaMobileSectionId) => !isMobileViewport || mobileSection === id;
@@ -1310,6 +1327,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                 />
               }
               limbsDetailSlot={limbsDetailTiles}
+              emblemBelow={isPhone}
               onOpenMoon3D={() => handleSelectMobileSection('observatory')}
               festivals={festNames}
               tithiDurationStr={
@@ -1354,7 +1372,8 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               syncedLivePanjika={isViewingToday ? livePanjika : undefined}
               syncedLiveNow={isViewingToday ? liveNow : undefined}
               nowSlot={
-                isViewingToday && choghadiyaClock.liveIdx >= 0 && choghadiyaClock.activeSlot ? (
+                <>
+                  {isViewingToday && choghadiyaClock.liveIdx >= 0 && choghadiyaClock.activeSlot ? (
                   <PanjikaNowCard
                     language={language}
                     formatNumber={formatNumber}
@@ -1366,15 +1385,44 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                     nextShubh={nextShubhSlot}
                     onOpenTimings={() => handleSelectMobileSection('timings')}
                   />
-                ) : undefined
+                ) : null}
+                  <PanjikaQuickRow language={language} />
+                </>
               }
             >
               <PanjikaShubhAshubhCard
                 language={language}
+                formatNumber={formatNumber}
                 items={todayTimingItems}
                 isViewingToday={isViewingToday}
                 nowIstMinutes={nowIstMinutes}
                 onSeeAll={() => handleSelectMobileSection('timings')}
+              />
+              <PanjikaMyRashiCard
+                language={language}
+                formatNumber={formatNumber}
+                chandraRashiIndex={chandraRashiIndex}
+                tithiNumber={activePanjika.tithi.number}
+                astroContext={{
+                  weekdayIdx: odiaDayInfo.weekdayIdx,
+                  nakshatraNumber: activePanjika.nakshatra.number,
+                  yogaNumber: activePanjika.yoga.number,
+                  karanaNameKey: activePanjika.karana.nameKey,
+                  isViewingToday,
+                  isAbhijitAuspicious,
+                }}
+                onOpen={() => handleSelectMobileSection('rashi')}
+              />
+              <PanjikaNextFestivalsCard
+                language={language}
+                formatNumber={formatNumber}
+                items={festivalPreview}
+                fromToday={isViewingToday}
+                onSeeAll={() => handleSelectMobileSection('festivals')}
+                onSelectDate={(iso) => {
+                  setSelectedDate(iso);
+                  topControlRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
               />
               <YatraDishaCard
                 language={language}
@@ -1404,32 +1452,6 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                         : odiaDayInfo.ratrimana.strEn
                     : undefined
                 }
-              />
-              <PanjikaMyRashiCard
-                language={language}
-                formatNumber={formatNumber}
-                chandraRashiIndex={chandraRashiIndex}
-                tithiNumber={activePanjika.tithi.number}
-                astroContext={{
-                  weekdayIdx: odiaDayInfo.weekdayIdx,
-                  nakshatraNumber: activePanjika.nakshatra.number,
-                  yogaNumber: activePanjika.yoga.number,
-                  karanaNameKey: activePanjika.karana.nameKey,
-                  isViewingToday,
-                  isAbhijitAuspicious,
-                }}
-                onOpen={() => handleSelectMobileSection('rashi')}
-              />
-              <PanjikaNextFestivalsCard
-                language={language}
-                formatNumber={formatNumber}
-                items={festivalPreview}
-                fromToday={isViewingToday}
-                onSeeAll={() => handleSelectMobileSection('festivals')}
-                onSelectDate={(iso) => {
-                  setSelectedDate(iso);
-                  topControlRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
               />
               <PanjikaBookCard
                 language={language}

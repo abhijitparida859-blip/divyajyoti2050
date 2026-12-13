@@ -86,6 +86,7 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
   - Limb cards `home/LimbProgressTile.tsx` (`hero-limb-*`): end time, time-left bar (today only), next limb. The exact end instant is `endAt` (epoch ms) on tithi / nakshatra / yoga / karana from `panjika_engine.ts`.
   - `panjika/YatraDishaCard.tsx` + `core/panjika/yatraDisha.ts`: 8-direction wheel = Dishashool (weekday) + Yogini Vasa (Tithi); in-between angles are the app's own rule (see file comment). Phone compass via `deviceorientationabsolute`, listens even if `requestPermission` refuses, else says no compass.
   - Services menu: last bottom tab (`nav-more`, sheet `dj-more-sheet`) = `layout/SevaMenu.tsx` (`SEVA_GROUPS`, 18 tiles) with app-drawn `SevaIcons.tsx`; `MORE_ITEMS` only lights up the tab. Tiles open an exact part of the Panchang page through `core/ui/panjikaTarget.ts` (`requestPanjikaTarget`). Link only to things that exist.
+  - Order of the Today section: solar sky → Tithi hero → Now → `PanjikaQuickRow` (5 picture shortcuts) → limbs → Sun & Moon → Shubh-Ashubh (finished times folded) → Rashifal → festivals → travel direction → rules → book → 3D temple (phones: `emblemBelow`; tablets keep it in the hero) → Gita → share. Card titles carry a `SevaBadge` colour icon.
   - Tests: `src/tests/panchangSixUpgrades.test.tsx`.
 
 ## 4. Mandatory Engineering Rules

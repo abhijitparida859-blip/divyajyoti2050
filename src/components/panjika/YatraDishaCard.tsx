@@ -9,6 +9,7 @@ import { Check, Compass, X } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import { DISHAS, computeYatraDisha, type DishaVerdict, type YoginiSide } from '../../core/panjika/yatraDisha';
 import { TwinkleStars } from '../common/TwinkleStars';
+import { SevaBadge } from '../layout/SevaIcons';
 
 type Tr = { or: string; hi: string; en: string };
 
@@ -139,6 +140,7 @@ export const YatraDishaCard: React.FC<Props> = ({ language, weekday, tithiNumber
       className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5"
     >
       <h3 className="text-base font-semibold flex items-center gap-2">
+        <SevaBadge id="disha" />
         {L('ଯାତ୍ରା ଦିଗ', 'यात्रा की दिशा', 'Travel direction')}
         <TwinkleStars seed={21} />
       </h3>

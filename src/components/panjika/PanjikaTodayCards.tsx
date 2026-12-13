@@ -13,16 +13,15 @@ import React, { useState } from 'react';
 import {
   BookOpen,
   Check,
+  ChevronDown,
   ChevronRight,
   CircleCheck,
   Download,
-  Flame,
   Leaf,
   MoonStar,
   Navigation,
   ShieldAlert,
   Sparkles,
-  Star,
   TriangleAlert,
   Utensils,
 } from 'lucide-react';
@@ -44,6 +43,7 @@ import {
 } from '../../core/panjika/dailyRashiEngine';
 import { BottomSheet } from '../ui/BottomSheet';
 import { TwinkleStars } from '../common/TwinkleStars';
+import { SevaBadge, SevaIcon } from '../layout/SevaIcons';
 
 type Tr = { or: string; hi: string; en: string };
 const pick = (language: Language, t: Tr) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
@@ -342,6 +342,7 @@ export function buildShubhAshubhItems(args: {
 
 interface ShubhAshubhProps {
   language: Language;
+  formatNumber: (n: number | string) => string;
   items: TimingItem[];
   isViewingToday: boolean;
   nowIstMinutes: number;
@@ -352,6 +353,7 @@ const STATUS_ORDER: Record<WindowStatus, number> = { live: 0, upcoming: 1, done:
 
 export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
   language,
+  formatNumber,
   items,
   isViewingToday,
   nowIstMinutes,
@@ -371,10 +373,14 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
       a.status && b.status && a.status !== b.status ? STATUS_ORDER[a.status] - STATUS_ORDER[b.status] : a.idx - b.idx
     );
 
+  const [showDone, setShowDone] = useState(false);
+  const doneCount = rows.filter((r) => r.status === 'done').length;
+
   return (
   <section data-testid="panjika-shubh-ashubh-card" className={cardCls}>
     <div className="flex items-center justify-between gap-2">
       <h3 className="text-base font-semibold flex items-center gap-2 min-w-0">
+        <SevaBadge id="choghadiya" />
         {pick(language, { or: 'ଶୁଭ ଓ ଅଶୁଭ ସମୟ', hi: 'शुभ व अशुभ समय', en: 'Good & bad times' })}
         <TwinkleStars seed={4} />
       </h3>
@@ -388,7 +394,11 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
       {rows.map(({ it, status }) => {
         const dot = it.tone === 'good' ? 'bg-dj-good' : it.tone === 'bad' ? 'bg-dj-bad' : 'bg-dj-muted';
         return (
-          <li key={it.key} data-testid={`panjika-timing-${it.key}`} className="flex items-center gap-3 py-2.5 min-h-[3rem]">
+          <li
+            key={it.key}
+            data-testid={`panjika-timing-${it.key}`}
+            className={`${status === 'done' && !showDone ? 'hidden' : 'flex'} items-center gap-3 py-2.5 min-h-[3rem]`}
+          >
             <span className={`w-2.5 h-2.5 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
             <div className={`min-w-0 flex-1 ${status === 'done' ? 'opacity-60' : ''}`}>
               <div className="text-base font-medium leading-snug">{it.label}</div>
@@ -413,6 +423,24 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
         );
       })}
     </ul>
+    {doneCount > 0 && (
+      <button
+        type="button"
+        data-testid="panjika-shubh-done-toggle"
+        aria-expanded={showDone}
+        onClick={() => setShowDone((v) => !v)}
+        className="mt-1 w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-dj-line px-3 min-h-[2.75rem] text-sm font-semibold text-dj-accent hover:bg-dj-surface-2 cursor-pointer active:scale-[0.99]"
+      >
+        {showDone
+          ? pick(language, { or: 'ସରିଥିବା ସମୟ ଲୁଚାନ୍ତୁ', hi: 'बीते हुए समय छिपाएँ', en: 'Hide finished times' })
+          : pick(language, {
+              or: `ସରିଥିବା ସମୟ ଦେଖନ୍ତୁ (${formatNumber(doneCount)})`,
+              hi: `बीते हुए समय देखें (${formatNumber(doneCount)})`,
+              en: `Show finished times (${doneCount})`,
+            })}
+        <ChevronDown className={`w-4 h-4 transition-transform ${showDone ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+    )}
   </section>
   );
 };
@@ -466,6 +494,7 @@ export const PanjikaRulesCard: React.FC<RulesCardProps> = ({
   return (
     <section data-testid="panjika-rules-card" className={cardCls}>
       <h3 className="text-base font-semibold flex items-center gap-2">
+        <SevaBadge id="todo" />
         {pick(language, { or: 'ଦିନର ନିୟମ', hi: 'दिन के नियम', en: 'Daily rules' })}
         <TwinkleStars seed={5} />
       </h3>
@@ -519,7 +548,7 @@ export const PanjikaMyRashiCard: React.FC<MyRashiProps> = ({
     <section data-testid="panjika-my-rashi-card" className={cardCls}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-base font-semibold flex items-center gap-2">
-          <Star className="w-5 h-5 text-dj-accent" aria-hidden="true" />
+          <SevaBadge id="rashi" />
           {pick(language, { or: 'ମୋ ରାଶିଫଳ', hi: 'मेरा राशिफल', en: 'My Rashifal' })}
           <TwinkleStars seed={6} />
         </h3>
@@ -658,7 +687,7 @@ export const PanjikaNextFestivalsCard: React.FC<NextFestivalsProps> = ({
     <section data-testid="panjika-next-festivals-card" className={cardCls}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-base font-semibold flex items-center gap-2">
-          <Flame className="w-5 h-5 text-dj-accent" aria-hidden="true" />
+          <SevaBadge id="festivals" />
           {pick(language, { or: 'ଆଗାମୀ ପର୍ବ', hi: 'आगामी पर्व', en: 'Coming festivals' })}
           <TwinkleStars seed={7} />
         </h3>
@@ -729,14 +758,14 @@ export const PanjikaBookCard: React.FC<BookCardProps> = ({
     <div className="flex items-start gap-3">
       <span
         aria-hidden="true"
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-dj-accent/15 text-dj-accent"
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#fff1d6]"
       >
-        <BookOpen className="h-6 w-6" />
+        <SevaIcon id="book" className="h-9 w-9" />
       </span>
       <div className="min-w-0 flex-1">
         <h3 className="text-base font-semibold flex items-center gap-2">
           {isViewingToday
-            ? pick(language, { or: 'ଆଜିର ପାଞ୍ଜି ପୁସ୍ତକ', hi: 'आज का पंचांग पुस्तक', en: "Today's Panchang book" })
+            ? pick(language, { or: 'ଆଜିର ପାଞ୍ଜି ପୁସ୍ତକ', hi: 'आज की पंचांग पुस्तक', en: "Today's Panchang book" })
             : pick(language, { or: 'ପାଞ୍ଜି ପୁସ୍ତକ', hi: 'पंचांग पुस्तक', en: 'Panchang book' })}
           <TwinkleStars seed={8} />
         </h3>

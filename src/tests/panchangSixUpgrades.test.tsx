@@ -16,6 +16,8 @@ import { SolarSystemSky } from '../components/home/SolarSystemSky';
 import { SEVA_GROUPS, SevaMenu } from '../components/layout/SevaMenu';
 import { requestPanjikaTarget, takePanjikaTarget } from '../core/ui/panjikaTarget';
 import { PanjikaView } from '../components/panjika/PanjikaView';
+import { PanjikaQuickRow } from '../components/panjika/PanjikaQuickRow';
+import { PanjikaShubhAshubhCard } from '../components/panjika/PanjikaTodayCards';
 
 const DEVA = /[ऀ-ॣ०-ॿ]/;
 const ODIA = /[଀-୿]/;
@@ -169,5 +171,47 @@ describe('Services menu', () => {
     for (const id of ['panjika-solar-sky', 'hero-limb-tithi', 'hero-limb-nakshatra', 'hero-limb-yoga', 'hero-limb-karana']) {
       expect(html).toContain(`data-testid="${id}"`);
     }
+  });
+});
+
+describe('Order of the Today section', () => {
+  it('shows Now-time facts first, then Rashifal and festivals before the long travel card', () => {
+    const html = renderToStaticMarkup(
+      <I18nProvider>
+        <PanjikaView />
+      </I18nProvider>
+    );
+    const at = ['panjika-hero-card', 'panjika-quick-row', 'hero-limbs-card', 'hero-sun-moon-card', 'panjika-shubh-ashubh-card', 'panjika-my-rashi-card', 'panjika-yatra-disha-card', 'panjika-rules-card', 'panjika-book-card', 'hero-gita-shloka'].map(
+      (id) => html.indexOf(`data-testid="${id}"`)
+    );
+    expect(at.every((x) => x > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  it('has 5 working shortcuts in one script per language', () => {
+    for (const lang of LANGS) {
+      const html = renderToStaticMarkup(<PanjikaQuickRow language={lang} />);
+      expect((html.match(/data-testid="quick-/g) || []).length).toBe(5);
+      pureScript(lang, html);
+    }
+  });
+
+  it('folds only the finished times of today, never the running or coming ones', () => {
+    const items = [
+      { key: 'a', label: 'A', window: 'w', tone: 'good' as const, startMin: 60, endMin: 120 },
+      { key: 'b', label: 'B', window: 'w', tone: 'bad' as const, startMin: 590, endMin: 650 },
+      { key: 'c', label: 'C', window: 'w', tone: 'bad' as const, startMin: 900, endMin: 960 },
+    ];
+    const card = (isViewingToday: boolean) =>
+      renderToStaticMarkup(
+        <PanjikaShubhAshubhCard language="en" formatNumber={String} items={items} isViewingToday={isViewingToday} nowIstMinutes={600} onSeeAll={() => {}} />
+      );
+    const hidden = (html: string, key: string) => new RegExp(`panjika-timing-${key}" class="hidden`).test(html);
+    const today = card(true);
+    expect([hidden(today, 'a'), hidden(today, 'b'), hidden(today, 'c')]).toEqual([true, false, false]);
+    expect(today).toContain('Show finished times (1)');
+    const other = card(false);
+    expect(hidden(other, 'a')).toBe(false);
+    expect(other).not.toContain('finished times');
   });
 });

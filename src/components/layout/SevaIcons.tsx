@@ -171,3 +171,10 @@ export const SevaIcon: React.FC<{ id: SevaIconId; className?: string }> = ({ id,
     {ICONS[id]}
   </svg>
 );
+
+/** Small icon for a card title. The cream plate keeps the colours clear on dark themes too. */
+export const SevaBadge: React.FC<{ id: SevaIconId }> = ({ id }) => (
+  <span className="inline-flex shrink-0 rounded-lg bg-[#fff1d6] p-1" aria-hidden="true">
+    <SevaIcon id={id} className="w-6 h-6" />
+  </span>
+);

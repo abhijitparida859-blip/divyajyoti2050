@@ -32,6 +32,7 @@ import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 import { LimbProgressTile } from './LimbProgressTile';
 import { SacredHeroEmblem3D } from './SacredHeroEmblem3D';
 import { TwinkleStars } from '../common/TwinkleStars';
+import { SevaBadge } from '../layout/SevaIcons';
 
 export interface HeroDayInfo {
   panjika: DayPanjika;
@@ -104,6 +105,8 @@ interface Props {
     meaning: string;
     reference: string;
   };
+  /** Phones: show the 3D temple emblem above the Gita verse instead of inside the hero. */
+  emblemBelow?: boolean;
   /** Cards shown after the Sun/Moon card and before the Gita shloka. */
   children?: React.ReactNode;
 }
@@ -289,6 +292,18 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
   const limbValue = 'mt-1 text-base font-semibold leading-snug break-words';
   const limbSub = 'mt-0.5 text-xs text-dj-muted leading-snug break-words';
 
+  const emblem = (
+    <SacredHeroEmblem3D
+      isShukla={pakshaInfo?.isShukla ?? true}
+      tithiNumber={pakshaInfo?.num ?? 1}
+      language={language}
+      isOdishaState={p.isOdishaState ?? true}
+      stateEn={p.stateEn}
+      selectedDate={day?.panjika?.date}
+      sunriseMinutes={sunriseMinVal}
+    />
+  );
+
   return (
     <div className="space-y-3">
       {/* ═══ HERO: 3D Kalachakra + big Tithi ═══ */}
@@ -347,21 +362,13 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
         <div className="relative z-10 grid grid-cols-1 md:grid-cols-[auto,1fr] gap-3 md:gap-8 items-center">
           {/* 3D Vedic Kalachakra emblem — under the Tithi on phones, beside it on tablets */}
           <div className="order-2 md:order-1 flex flex-col items-center justify-center">
-            <SacredHeroEmblem3D
-              isShukla={pakshaInfo?.isShukla ?? true}
-              tithiNumber={pakshaInfo?.num ?? 1}
-              language={language}
-              isOdishaState={p.isOdishaState ?? true}
-              stateEn={p.stateEn}
-              selectedDate={day?.panjika?.date}
-              sunriseMinutes={sunriseMinVal}
-            />
+            {!p.emblemBelow && emblem}
 
             {/* Paksha & lunar Kala strip */}
             {pakshaInfo && (
               <div
                 data-testid="hero-paksha-strip"
-                className="mt-2 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-dj-line bg-dj-surface-2 px-3.5 py-1 text-xs font-semibold"
+                className={`${p.emblemBelow ? '' : 'mt-2 '}inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-dj-line bg-dj-surface-2 px-3.5 py-1 text-xs font-semibold`}
               >
                 <Moon className="w-3.5 h-3.5 text-dj-accent" aria-hidden="true" />
                 <span>{pakshaInfo.label}</span>
@@ -504,6 +511,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
       {/* ═══ 4 PANCHANGA LIMBS ═══ */}
       <section data-testid="hero-limbs-card" className={cardCls}>
         <h3 className="text-base font-semibold mb-2.5 flex items-center gap-2">
+          <SevaBadge id="calendar" />
           {L('ଆଜିର ପଞ୍ଚାଙ୍ଗ', 'पंचांग', 'Panchang')}
           <TwinkleStars seed={1} />
         </h3>
@@ -615,6 +623,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
         <section data-testid="hero-sun-moon-card" className={cardCls}>
           <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1.5">
             <h3 className="text-base font-semibold flex items-center gap-2">
+              <SevaBadge id="lagna" />
               {L('ସୂର୍ଯ୍ୟ ଓ ଚନ୍ଦ୍ର', 'सूर्य व चंद्र', 'Sun & Moon')}
               <TwinkleStars seed={2} />
             </h3>
@@ -734,6 +743,13 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
       )}
 
       {p.children}
+
+      {/* Phones: the 3D temple sits with the Gita verse, so the top of the page stays with time-critical facts */}
+      {p.emblemBelow && (
+        <section data-testid="hero-emblem-card" className={`${cardCls} flex flex-col items-center`}>
+          {emblem}
+        </section>
+      )}
 
       {/* ═══ DAILY BHAGAVAD GITA — both verses of the day in one card (1 / 2) ═══ */}
       <blockquote data-testid="hero-gita-shloka" className={`${cardCls} border-l-4 border-l-dj-accent`}>
