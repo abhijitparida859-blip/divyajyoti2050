@@ -1,9 +1,11 @@
 import React from 'react';
 import { Crown, PlayCircle, Sparkles, Zap } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
+import { useCommerce } from '../../core/commerce/useCommerce';
 import {
   STATUS_PACK_POSTER_CREDITS,
   STATUS_PACK_VIDEO_CREDITS,
+  formatPlanPrice,
   getPlanBySku,
   type PlanSku,
 } from '../../core/commerce/plans';
@@ -42,8 +44,12 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
   onOpenProPlans,
 }) => {
   const { language, formatNumber } = useI18n();
+  const commerce = useCommerce();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
-  const rupees = (sku: PlanSku) => `₹${formatNumber(getPlanBySku(sku)?.priceInr ?? 0)}`;
+  const rupees = (sku: PlanSku) => {
+    const plan = getPlanBySku(sku);
+    return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
+  };
   const nPosters = formatNumber(STATUS_PACK_POSTER_CREDITS);
   const nVideos = formatNumber(STATUS_PACK_VIDEO_CREDITS);
   const isVideo = mode === 'video';

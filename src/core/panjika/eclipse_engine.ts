@@ -111,34 +111,124 @@ function formatEclipseClock(instant: Date): { or: string; hi: string; en: string
   };
 }
 
+function eclipticToEquatorial(
+  lambdaTropDeg: number,
+  betaDeg: number
+): { raRad: number; decRad: number } {
+  const lam = lambdaTropDeg * DEG2RAD;
+  const bet = betaDeg * DEG2RAD;
+  const sinDec =
+    Math.sin(bet) * Math.cos(OBLIQUITY_RAD) +
+    Math.cos(bet) * Math.sin(OBLIQUITY_RAD) * Math.sin(lam);
+  const decRad = Math.asin(Math.max(-1, Math.min(1, sinDec)));
+  const raRad = Math.atan2(
+    Math.sin(lam) * Math.cos(OBLIQUITY_RAD) - Math.tan(bet) * Math.sin(OBLIQUITY_RAD),
+    Math.cos(lam)
+  );
+  return { raRad, decRad };
+}
+
 function bodyAltitudeDeg(
   instant: Date,
   lambdaTropDeg: number,
   betaDeg: number,
   latDeg: number,
   lonDeg: number
-): { altDeg: number; decDeg: number } {
+): { altDeg: number; decDeg: number; raRad: number; decRad: number; lstRad: number } {
   const jd = getJulianDay(instant);
-  const lam = lambdaTropDeg * DEG2RAD;
-  const bet = betaDeg * DEG2RAD;
-  const sinDec =
-    Math.sin(bet) * Math.cos(OBLIQUITY_RAD) +
-    Math.cos(bet) * Math.sin(OBLIQUITY_RAD) * Math.sin(lam);
-  const dec = Math.asin(Math.max(-1, Math.min(1, sinDec)));
-  const ra = Math.atan2(
-    Math.sin(lam) * Math.cos(OBLIQUITY_RAD) - Math.tan(bet) * Math.sin(OBLIQUITY_RAD),
-    Math.cos(lam)
-  );
-  const raDeg = normalizeDegrees(ra * RAD2DEG);
+  const { raRad, decRad } = eclipticToEquatorial(lambdaTropDeg, betaDeg);
+  const raDeg = normalizeDegrees(raRad * RAD2DEG);
   const gmstDeg = normalizeDegrees(280.46061837 + 360.98564736629 * (jd - 2451545.0));
   const lstDeg = normalizeDegrees(gmstDeg + lonDeg);
+  const lstRad = lstDeg * DEG2RAD;
   const haRad = (lstDeg - raDeg) * DEG2RAD;
   const latRad = latDeg * DEG2RAD;
-  const sinAlt = Math.sin(latRad) * Math.sin(dec) + Math.cos(latRad) * Math.cos(dec) * Math.cos(haRad);
+  const sinAlt = Math.sin(latRad) * Math.sin(decRad) + Math.cos(latRad) * Math.cos(decRad) * Math.cos(haRad);
   return {
     altDeg: Math.asin(Math.max(-1, Math.min(1, sinAlt))) * RAD2DEG,
-    decDeg: dec * RAD2DEG,
+    decDeg: decRad * RAD2DEG,
+    raRad,
+    decRad,
+    lstRad,
   };
+}
+
+// Main periodic terms of the Moon's latitude (Meeus, Astronomical Algorithms, table 47.B):
+// [D, M, M', F, coefficient in 1e-6 degree]. Good to about 0.01 degree.
+const MOON_LATITUDE_TERMS: ReadonlyArray<readonly [number, number, number, number, number]> = [
+  [0, 0, 0, 1, 5128122], [0, 0, 1, 1, 280602], [0, 0, 1, -1, 277693], [2, 0, 0, -1, 173237],
+  [2, 0, -1, 1, 55413], [2, 0, -1, -1, 46271], [2, 0, 0, 1, 32573], [0, 0, 2, 1, 17198],
+  [2, 0, 1, -1, 9266], [0, 0, 2, -1, 8822], [2, -1, 0, -1, 8216], [2, 0, -2, -1, 4324],
+  [2, 0, 1, 1, 4200], [2, 1, 0, -1, -3359], [2, -1, -1, 1, 2463], [2, -1, 0, 1, 2211],
+  [2, -1, -1, -1, 2065], [0, 1, -1, -1, -1870], [4, 0, -1, -1, 1828], [0, 1, 0, 1, -1794],
+  [0, 0, 0, 3, -1749], [0, 1, -1, 1, -1565], [1, 0, 0, 1, -1491], [0, 1, 1, 1, -1475],
+  [0, 1, 1, -1, -1410], [0, 1, 0, -1, -1344], [1, 0, 0, -1, -1335],
+];
+
+function moonLatitudeDeg(instant: Date): number {
+  const T = (getJulianDay(instant) - 2451545.0) / 36525;
+  const D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T;
+  const M = 357.5291092 + 35999.0502909 * T;
+  const Mp = 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T;
+  const F = 93.272095 + 483202.0175233 * T - 0.0036539 * T * T;
+  let sum = 0;
+  for (const [d, m, mp, f, c] of MOON_LATITUDE_TERMS) {
+    sum += c * Math.sin(normalizeDegrees(d * D + m * M + mp * Mp + f * F) * DEG2RAD);
+  }
+  return sum / 1e6;
+}
+
+/**
+ * Checks genuine local topocentric visibility of a Solar Eclipse at (latDeg, lonDeg)
+ * using Meeus Ch. 40 lunar diurnal parallax across [madhya - 180m .. madhya + 180m].
+ * Rejects eclipses whose lunar shadow falls in another longitude hemisphere (e.g. Pacific/Antarctica).
+ */
+function isSolarEclipseTopocentricallyVisible(
+  madhyaMs: number,
+  latDeg: number,
+  lonDeg: number,
+  moonSpeedDegDay: number
+): boolean {
+  const latRad = latDeg * DEG2RAD;
+  // Horizontal parallax scales with lunar speed (mean ~0.9507° at 13.176°/day)
+  const parallaxDeg = 0.9507 * Math.sqrt(Math.max(0.85, Math.min(1.18, moonSpeedDegDay / 13.176)));
+  const sinPi = Math.sin(parallaxDeg * DEG2RAD);
+  // The discs touch when the separation equals the solar (~0.2666°) + lunar (0.2725 x parallax) semi-diameters
+  const contactThresholdDeg = 0.2666 + 0.2725 * parallaxDeg;
+
+  for (let offsetMin = -180; offsetMin <= 180; offsetMin += 5) {
+    const dt = new Date(madhyaMs + offsetMin * 60000);
+    const dp = calculatePlanetaryPositions(dt);
+    const sunTrop = normalizeDegrees(dp.sun + dp.ayanamsa);
+    const moonTrop = normalizeDegrees(dp.moon + dp.ayanamsa);
+    const moonBeta = moonLatitudeDeg(dt);
+
+    const sunEq = bodyAltitudeDeg(dt, sunTrop, 0, latDeg, lonDeg);
+    if (sunEq.altDeg <= -0.5) continue;
+
+    const moonEq = eclipticToEquatorial(moonTrop, moonBeta);
+    const haMoon = sunEq.lstRad - moonEq.raRad;
+    const cosDecM = Math.max(0.1, Math.cos(moonEq.decRad));
+    const deltaRa = (-sinPi * Math.cos(latRad) * Math.sin(haMoon)) / cosDecM;
+    const deltaDec =
+      -sinPi *
+      (Math.sin(latRad) * Math.cos(moonEq.decRad) -
+        Math.cos(latRad) * Math.sin(moonEq.decRad) * Math.cos(haMoon));
+
+    const topoRa = moonEq.raRad + deltaRa;
+    const topoDec = moonEq.decRad + deltaDec;
+
+    const dRa = topoRa - sunEq.raRad;
+    const dDec = topoDec - sunEq.decRad;
+    const a =
+      Math.sin(dDec * 0.5) ** 2 +
+      Math.cos(sunEq.decRad) * Math.cos(topoDec) * Math.sin(dRa * 0.5) ** 2;
+    const sepDeg = 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, a)))) * RAD2DEG;
+    if (sepDeg <= contactThresholdDeg) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function bisectSyzygy(loMs: number, hiMs: number, targetElong: number): number {
@@ -164,9 +254,10 @@ const eclipseYearCache = new Map<string, OdishaEclipseEvent[]>();
 export function calculateEclipsesForYear(
   year: number,
   lat: number = 19.8135,
-  lon: number = 85.8312
+  lon: number = 85.8312,
+  isAmanta: boolean = false
 ): OdishaEclipseEvent[] {
-  const key = `${year}|${lat.toFixed(1)}|${lon.toFixed(1)}`;
+  const key = `${year}|${lat.toFixed(1)}|${lon.toFixed(1)}|${isAmanta ? 'A' : 'P'}`;
   const cached = eclipseYearCache.get(key);
   if (cached) return cached;
 
@@ -247,36 +338,19 @@ export function calculateEclipsesForYear(
             }
           }
 
-          // Compute genuine horizon visibility at observer (lat, lon)
-          const sunTrop = normalizeDegrees(p.sun + p.ayanamsa);
-          const moonTrop = normalizeDegrees(p.moon + p.ayanamsa);
-          const nodeTrop = normalizeDegrees(p.rahu + p.ayanamsa);
-          const moonBetaDeg = 5.145 * Math.sin((moonTrop - nodeTrop) * DEG2RAD);
-
+          // Compute genuine local horizon & topocentric visibility at observer (lat, lon)
           let visible = false;
           if (!isSolar) {
             // Lunar eclipse is visible wherever Moon is above horizon during any phase
             const alts = [sparshaDate, madhyaDate, mokshaDate].map((dt) => {
               const dp = calculatePlanetaryPositions(dt);
               const mT = normalizeDegrees(dp.moon + dp.ayanamsa);
-              const nT = normalizeDegrees(dp.rahu + dp.ayanamsa);
-              const bD = 5.145 * Math.sin((mT - nT) * DEG2RAD);
-              return bodyAltitudeDeg(dt, mT, bD, lat, lon).altDeg;
+              return bodyAltitudeDeg(dt, mT, moonLatitudeDeg(dt), lat, lon).altDeg;
             });
             visible = Math.max(...alts) > -0.35;
           } else {
-            // Solar eclipse requires Sun above horizon AND observer within lunar penumbral latitude band
-            const sunAt = [sparshaDate, madhyaDate, mokshaDate].map((dt) => {
-              const dp = calculatePlanetaryPositions(dt);
-              return bodyAltitudeDeg(dt, normalizeDegrees(dp.sun + dp.ayanamsa), 0, lat, lon);
-            });
-            const maxSunAlt = Math.max(...sunAt.map((s) => s.altDeg));
-            // Earth-radius shadow shift in latitude: Moon beta ~±1.4° -> gamma ~ beta / 0.99° -> shadow lat offset
-            const gammaLat = Math.max(-1.3, Math.min(1.3, moonBetaDeg / 0.96));
-            const subSolarLat = sunAt[1].decDeg;
-            const shadowCenterLat = subSolarLat + Math.asin(Math.max(-0.98, Math.min(0.98, gammaLat))) * RAD2DEG;
-            // Penumbral cone half-width on Earth surface ~ 34° latitude
-            visible = maxSunAlt > 3 && Math.abs(lat - shadowCenterLat) <= 36;
+            // Topocentric solar eclipse check with exact diurnal lunar parallax (latitude + longitude aware)
+            visible = isSolarEclipseTopocentricallyVisible(madhyaMs, lat, lon, moonSpeedDegDay);
           }
 
           const sparsha = formatEclipseClock(sparshaDate);
@@ -287,11 +361,33 @@ export function calculateEclipsesForYear(
           const pakatyagaDate = new Date(sparshaDate.getTime() - sutakaHours * 3600000);
           const pakatyagaClk = formatEclipseClock(pakatyagaDate);
 
-          const solarRashiIdx = Math.floor(normalizeDegrees(p.sun) / 30) % 12;
-          const lunarM = LUNAR_MONTHS_BY_SOLAR_RASHI[solarRashiIdx];
-          const tithiOr = isSolar ? `${lunarM.or} ଅମାବାସ୍ୟା` : `${lunarM.or} ପୂର୍ଣ୍ଣିମା`;
-          const tithiHi = isSolar ? `${lunarM.hi} अमावस्या` : `${lunarM.hi} पूर्णिमा`;
-          const tithiEn = isSolar ? `${lunarM.en} Amavasya` : `${lunarM.en} Purnima`;
+          // Exact lunation-anchored lunar month (properly handles Adhika Masa shifts & Amanta vs Purnimanta!)
+          const DAY_MS = 86400000;
+          let lunarMonthIdx: number;
+          let isAdhikaEclipse = false;
+          if (!isSolar) {
+            // Lunar Eclipse (Purnima): month is defined by the preceding Amavasya's Nirayana solar sign
+            const prevAmaMs = bisectSyzygy(madhyaMs - 16.8 * DAY_MS, madhyaMs - 12.8 * DAY_MS, 0);
+            const nextAmaMs = bisectSyzygy(madhyaMs + 12.8 * DAY_MS, madhyaMs + 16.8 * DAY_MS, 0);
+            const prevAmaRashi = Math.floor(normalizeDegrees(calculatePlanetaryPositions(new Date(prevAmaMs)).sun) / 30) % 12;
+            const nextAmaRashi = Math.floor(normalizeDegrees(calculatePlanetaryPositions(new Date(nextAmaMs)).sun) / 30) % 12;
+            isAdhikaEclipse = prevAmaRashi === nextAmaRashi;
+            lunarMonthIdx = prevAmaRashi;
+          } else {
+            // Solar Eclipse (Amavasya): ending lunation spans prevAma -> madhyaMs (Amanta = prevAmaRashi, Purnimanta = curAmaRashi)
+            const prevAmaMs = bisectSyzygy(madhyaMs - 31.2 * DAY_MS, madhyaMs - 27.8 * DAY_MS, 0);
+            const prevAmaRashi = Math.floor(normalizeDegrees(calculatePlanetaryPositions(new Date(prevAmaMs)).sun) / 30) % 12;
+            const curAmaRashi = Math.floor(normalizeDegrees(p.sun) / 30) % 12;
+            isAdhikaEclipse = prevAmaRashi === curAmaRashi;
+            lunarMonthIdx = isAmanta ? prevAmaRashi : curAmaRashi;
+          }
+          const lunarM = LUNAR_MONTHS_BY_SOLAR_RASHI[lunarMonthIdx];
+          const adhOr = isAdhikaEclipse ? 'ଅଧିକ ' : '';
+          const adhHi = isAdhikaEclipse ? 'अधिक ' : '';
+          const adhEn = isAdhikaEclipse ? 'Adhika ' : '';
+          const tithiOr = isSolar ? `${adhOr}${lunarM.or} ଅମାବାସ୍ୟା` : `${adhOr}${lunarM.or} ପୂର୍ଣ୍ଣିମା`;
+          const tithiHi = isSolar ? `${adhHi}${lunarM.hi} अमावस्या` : `${adhHi}${lunarM.hi} पूर्णिमा`;
+          const tithiEn = isSolar ? `${adhEn}${lunarM.en} Amavasya` : `${adhEn}${lunarM.en} Purnima`;
 
           const dateStr = `${istParts.year}-${String(istParts.month + 1).padStart(2, '0')}-${String(istParts.day).padStart(2, '0')}`;
 

@@ -167,10 +167,10 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(html).toContain('md:hidden flex flex-col items-center justify-center');
     expect(html).toContain('hidden md:flex flex-col justify-between');
 
-    // Print A4 Wall Calendar (₹20 / ₹99) + Janmatithi & Puja Kit shortcuts visible
+    // Print A4 Wall Calendar (₹२० / ₹९९ in Hindi) + Janmatithi & Puja Kit shortcuts visible
     expect(html).toContain('data-testid="calendar-print-tools-strip"');
-    expect(html).toContain('₹20');
-    expect(html).toContain('₹99');
+    expect(html).toContain('₹२०');
+    expect(html).toContain('₹९९');
     expect(html).toContain('data-testid="calendar-quick-janmatithi-btn"');
     expect(html).toContain('data-testid="calendar-quick-pujakit-btn"');
 

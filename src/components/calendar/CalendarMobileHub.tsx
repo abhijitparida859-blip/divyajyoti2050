@@ -117,7 +117,7 @@ export const CalendarMobileTabStrip: React.FC<TabStripProps> = React.memo(
                 </span>
                 <span>{sec.shortLabel[language]}</span>
                 {sec.id === 'festivals' && festivalCount > 0 && (
-                  <span className="rounded-full bg-amber-500/25 px-1.5 py-0.2 text-[9px] font-black text-amber-200">
+                  <span className="rounded-full bg-amber-500/25 px-1.5 py-0.5 text-[9px] font-black text-amber-200">
                     {formatNumber(festivalCount)}
                   </span>
                 )}

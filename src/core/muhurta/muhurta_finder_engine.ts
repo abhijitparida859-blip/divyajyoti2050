@@ -1,7 +1,16 @@
 import { calculatePanjika } from '../panjika/panjika_engine';
 import { calculatePlanetaryPositions } from '../astronomy/ephemeris';
 import { calculateSunTimes } from '../astronomy/solar_lunar';
-import { IST_OFFSET_MINUTES, civilDate } from '../astronomy/istTime';
+import {
+  IST_OFFSET_MINUTES,
+  addCivilDays,
+  civilDate,
+  getCivilDateParts,
+  getCivilWeekday,
+  getIstCivilDateParts,
+  isDateCarrier,
+  istInstantFromMinutes,
+} from '../astronomy/istTime';
 import { calculateMuhurtas } from '../panjika/muhurta';
 import { calculateChoghadiya } from '../panjika/odia_calendar_engine';
 import { TITHI_NAMES_TRILINGUAL, NAKSHATRA_NAMES_TRILINGUAL } from '../jataka/jataka_localization';
@@ -99,11 +108,10 @@ const TARA_LABELS: Record<number, { en: string; hi: string; or: string }> = {
   9: { en: 'Parama-Mitra Tara (Supreme)', hi: 'परम-मित्र तारा (सर्वोत्तम)', or: 'ପରମ-ମିତ୍ର ତାରା (ସର୍ବୋତ୍ତମ)' },
 };
 
-function formatDateYMD(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+function formatCivilYMD(parts: { year: number; month: number; day: number }): string {
+  const m = String(parts.month + 1).padStart(2, '0');
+  const day = String(parts.day).padStart(2, '0');
+  return `${parts.year}-${m}-${day}`;
 }
 
 function parseClockMinutes(s?: string): number {
@@ -139,11 +147,12 @@ function angularDistDeg(a: number, b: number): number {
  * strictly excluding local Rahu Kaal and Yamaganda! Zero hardcoded clock strings!
  */
 function computeRealAuspiciousWindow(
-  dt: Date,
+  civilParts: { year: number; month: number; day: number },
+  weekday: number,
   lat: number,
   lon: number
 ): { windowLabel: string; rahuLabel: string } {
-  const carrier = civilDate(dt.getFullYear(), dt.getMonth(), dt.getDate());
+  const carrier = civilDate(civilParts.year, civilParts.month, civilParts.day);
   const sun = calculateSunTimes(carrier, lat, lon, IST_OFFSET_MINUTES);
   const muh = calculateMuhurtas(carrier, sun.sunrise, sun.sunset);
 
@@ -163,7 +172,7 @@ function computeRealAuspiciousWindow(
   const rahuLabel = `${muh.rahuKaal.start} – ${muh.rahuKaal.end}`;
 
   if (sr > 0 && ss > sr) {
-    const chog = calculateChoghadiya(sr, ss, dt.getDay(), sr + 60);
+    const chog = calculateChoghadiya(sr, ss, weekday, sr + 60);
     // Prefer morning/midday Amrita, Shubha, or Labha Choghadiya free of Rahu & Yamaganda
     const bestChog = chog.dayChoghadiya.find(
       slot =>
@@ -221,7 +230,7 @@ export function findPersonalMuhurtas(options: {
 }): MuhurtaSearchResult {
   const {
     eventType,
-    startDate = new Date(),
+    startDate,
     scanDays,
     lat,
     lon,
@@ -229,6 +238,12 @@ export function findPersonalMuhurtas(options: {
     natalMoonSignIndex,
     maxResults = 15,
   } = options;
+
+  const baseCivil = startDate
+    ? isDateCarrier(startDate)
+      ? getCivilDateParts(startDate)
+      : getIstCivilDateParts(startDate)
+    : getIstCivilDateParts(new Date());
 
   const clampedDays = Math.max(7, Math.min(365, Math.round(scanDays)));
   const favNaks = new Set(EVENT_FAVORABLE_NAKSHATRAS[eventType]);
@@ -238,10 +253,12 @@ export function findPersonalMuhurtas(options: {
   const needsMajorSamskaraShuddhi = eventType === 'vivaha' || eventType === 'griha_pravesh';
 
   for (let offset = 0; offset < clampedDays; offset++) {
-    const dt = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + offset, 9, 30, 0);
-    const p = calculatePanjika(dt, lat, lon);
-    const planets = calculatePlanetaryPositions(dt);
-    const weekday = dt.getDay();
+    const dayCivil = addCivilDays(baseCivil, offset);
+    // Anchor strictly at 09:30 AM IST (570 min) so results are 100% identical in every host timezone!
+    const dtIst = istInstantFromMinutes(dayCivil, 9 * 60 + 30);
+    const p = calculatePanjika(dtIst, lat, lon);
+    const planets = calculatePlanetaryPositions(dtIst);
+    const weekday = getCivilWeekday(dayCivil);
     const tithiNum = p.tithi.number; // 1..30
     const nakIdx = Math.max(0, Math.min(26, (p.nakshatra.number || 1) - 1));
     const transitMoonSignIdx = Math.floor((((planets.moon % 360) + 360) % 360) / 30);
@@ -319,7 +336,7 @@ export function findPersonalMuhurtas(options: {
     const tithiTri = TITHI_NAMES_TRILINGUAL[tithiBaseKey] || { en: p.tithi.nameKey, hi: p.tithi.nameKey, or: p.tithi.nameKey };
     const taraTri = TARA_LABELS[tarabalaGroup] || TARA_LABELS[2];
 
-    const realWin = computeRealAuspiciousWindow(dt, lat, lon);
+    const realWin = computeRealAuspiciousWindow(dayCivil, weekday, lat, lon);
 
     const shuddhiTag = isGuruRaviPushya
       ? {
@@ -346,7 +363,7 @@ export function findPersonalMuhurtas(options: {
     };
 
     candidates.push({
-      dateStr: formatDateYMD(dt),
+      dateStr: formatCivilYMD(dayCivil),
       weekdayIndex: weekday,
       score,
       rating,

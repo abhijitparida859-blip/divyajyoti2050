@@ -5,7 +5,8 @@ import {
   DailyLagnaInfo,
   NavagrahaSputa,
   RashiGhataInfo,
-  YOGA_SHASTRIC_INFO
+  YOGA_SHASTRIC_INFO,
+  formatOdiaTimeWindow
 } from '../../core/panjika/odia_calendar_engine';
 import type { DayPanjika } from '../../types/panjika';
 import { Language } from '../../localization/i18n';
@@ -591,7 +592,13 @@ export const ChoghadiyaDial3D: React.FC<{
                 key={slot.index}
                 role="button"
                 tabIndex={0}
-                aria-label={`${labelText(slot)} ${slot.timeRangeEn}`}
+                aria-label={`${labelText(slot)} ${
+                  language === 'or'
+                    ? slot.timeRangeOr
+                    : language === 'hi'
+                    ? formatOdiaTimeWindow(slot.startMinutes, slot.endMinutes).hi
+                    : slot.timeRangeEn
+                }`}
                 onClick={() => onSelectSlot(i)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -658,7 +665,11 @@ export const ChoghadiyaDial3D: React.FC<{
           )}
         </div>
         <div className="text-xs font-mono font-bold text-cyan-300">
-          {language === 'or' ? focusedSlot.timeRangeOr : formatNumber(focusedSlot.timeRangeEn)}
+          {language === 'or'
+            ? focusedSlot.timeRangeOr
+            : language === 'hi'
+            ? formatOdiaTimeWindow(focusedSlot.startMinutes, focusedSlot.endMinutes).hi
+            : focusedSlot.timeRangeEn}
         </div>
         <p className="text-[11px] text-slate-300 leading-relaxed">
           {focusedLoc.significance}
@@ -838,7 +849,11 @@ export const BhachakraLagnaRing3D: React.FC<{
           )}
         </div>
         <div className="text-xs font-mono font-bold text-amber-300">
-          {language === 'or' ? active.timeRangeOr : formatNumber(active.timeRangeEn)}
+          {language === 'or'
+            ? active.timeRangeOr
+            : language === 'hi'
+            ? formatOdiaTimeWindow(active.startMinutes, active.endMinutes).hi
+            : active.timeRangeEn}
         </div>
         <div className="text-[10.5px] text-emerald-300 font-semibold">
           {language === 'or'

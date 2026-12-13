@@ -154,7 +154,7 @@ export const LocationGpsCard: React.FC<LocationGpsCardProps> = ({ language, stat
           <p className="text-lg font-semibold leading-snug break-words">{name}</p>
           <p className="text-sm text-dj-muted leading-snug">
             {areaLine}
-            {place.pincode ? ` • PIN ${place.pincode}` : ''}
+            {place.pincode ? ` • ${L('ପିନ୍', 'पिन', 'PIN')} ${localDigits(place.pincode, language)}` : ''}
           </p>
         </div>
       </div>
@@ -181,7 +181,7 @@ export const LocationGpsCard: React.FC<LocationGpsCardProps> = ({ language, stat
         {L('ପଞ୍ଚାଙ୍ଗ ଆପଣଙ୍କ ଠିକ୍ GPS ବିନ୍ଦୁରୁ ଗଣନା ହେବ', 'पंचांग आपके सही GPS बिंदु से बनेगा', 'The Panchang will use your exact GPS point')}
         {shift != null &&
           (shift < 1
-            ? L(' — ସୂର୍ଯ୍ୟୋଦୟ ସମୟରେ ୧ ସେକେଣ୍ଡରୁ କମ୍ ଫରକ।', ' — सूर्योदय के समय में 1 सेकंड से भी कम फ़र्क।', ' — under 1 second off on sunrise.')
+            ? L(' — ସୂର୍ଯ୍ୟୋଦୟ ସମୟରେ ୧ ସେକେଣ୍ଡରୁ କମ୍ ଫରକ।', ' — सूर्योदय के समय में १ सेकंड से भी कम फ़र्क।', ' — under 1 second off on sunrise.')
             : L(
                 ` — ସୂର୍ଯ୍ୟୋଦୟ ସମୟରେ ପ୍ରାୟ ${localDigits(Math.round(shift), 'or')} ସେକେଣ୍ଡ ଫରକ।`,
                 ` — सूर्योदय के समय में लगभग ${localDigits(Math.round(shift), 'hi')} सेकंड का फ़र्क।`,

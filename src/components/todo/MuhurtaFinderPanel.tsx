@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import { getIstCivilDateParts } from '../../core/astronomy/istTime';
+import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 import { useCommerce } from '../../core/commerce/useCommerce';
+import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { NAKSHATRA_NAMES_TRILINGUAL, SIGN_NAMES_TRILINGUAL } from '../../core/jataka/jataka_localization';
 import {
@@ -14,6 +16,7 @@ import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { savePdfBlob, sharePdfBlob } from '../../core/share/mobilePosterShare';
 import {
   Sparkles,
   CalendarDays,
@@ -130,11 +133,28 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   defaultMonth,
 }) => {
   const { language, formatNumber, formatTime } = useI18n();
-  useCommerce();
+  const commerce = useCommerce();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
-  const istNowParts = useMemo(() => getIstCivilDateParts(new Date()), []);
+  const fmtSkuPrice = (sku: 'muhurta_pack' | 'muhurta_cert_19' | 'kundali_pandit_print_5') => {
+    const plan = getPlanBySku(sku);
+    return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
+  };
+
+  const formatIsoDateLocalized = (isoStr: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoStr);
+    if (!m) return formatNumber(isoStr);
+    const yr = Number(m[1]);
+    const moIdx = Number(m[2]) - 1;
+    const dy = Number(m[3]);
+    const moName = MONTHS_TRILINGUAL[language][moIdx] || m[2];
+    return `${formatNumber(dy)} ${moName} ${formatNumber(yr)}`;
+  };
+
+  const [nowTick, setNowTick] = useState<Date>(() => new Date());
+  useVisibilitySafeInterval(() => setNowTick(new Date()), 60000);
+  const istNowParts = useMemo(() => getIstCivilDateParts(nowTick), [nowTick]);
   const [eventType, setEventType] = useState<MuhurtaEventType>('business');
   const [natalNakIdx, setNatalNakIdx] = useState<number>(-1);
   const [natalRashiIdx, setNatalRashiIdx] = useState<number>(-1);
@@ -151,6 +171,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   const [certificateItem, setCertificateItem] = useState<MuhurtaRecommendation | null>(null);
   const [certTheme, setCertTheme] = useState<CertThemeKey>('saffron');
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [certError, setCertError] = useState('');
   const [rewardModal, setRewardModal] = useState<{
     open: boolean;
     passKey: string;
@@ -213,9 +234,9 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         tab: 'plans',
         focusSku: 'muhurta_pack',
         reason: L(
-          '୯୦ ବା ୩୬୫ ଦିନର ବ୍ୟକ୍ତିଗତ ମୁହୂର୍ତ୍ତ ସନ୍ଧାନ ଓ ପ୍ରମାଣପତ୍ର ପାଇଁ ମୁହୂର୍ତ୍ତ ପ୍ୟାକ୍ (₹୪୯) ବା PRO ନିଅନ୍ତୁ।',
-          '९० या ३६५ दिन की व्यक्तिगत मुहूर्त खोज व प्रमाणपत्र हेतु मुहूर्त पैक (₹४९) या PRO लें।',
-          'Unlock 90–365 day personalized Muhurta scans & clean certificates with Muhurta Pack (₹49) or PRO.'
+          `୯୦ ବା ୩୬୫ ଦିନର ବ୍ୟକ୍ତିଗତ ମୁହୂର୍ତ୍ତ ସନ୍ଧାନ ଓ ପ୍ରମାଣପତ୍ର ପାଇଁ ମୁହୂର୍ତ୍ତ ପ୍ୟାକ୍ (${fmtSkuPrice('muhurta_pack')}) ବା PRO ନିଅନ୍ତୁ।`,
+          `९० या ३६५ दिन की व्यक्तिगत मुहूर्त खोज व प्रमाणपत्र हेतु मुहूर्त पैक (${fmtSkuPrice('muhurta_pack')}) या PRO लें।`,
+          `Unlock 90–365 day personalized Muhurta scans & clean certificates with Muhurta Pack (${fmtSkuPrice('muhurta_pack')}) or PRO.`
         ),
       });
       return;
@@ -257,6 +278,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
     }
 
     setPdfBusy(true);
+    setCertError('');
     try {
       const { default: html2canvas } = await import('html2canvas');
       const { jsPDF } = await import('jspdf');
@@ -273,33 +295,83 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
       const h = canvas.height * ratio;
       pdf.addImage(canvas.toDataURL('image/jpeg', 0.96), 'JPEG', (pw - w) / 2, 8, w, h);
 
+      const fileName = `DivyaJyoti-Muhurta-${eventType}-${certificateItem.dateStr}.pdf`;
+      const blob = pdf.output('blob');
+      if (shareAfter) {
+        const res = await sharePdfBlob({
+          blob,
+          fileName,
+          title: fileName,
+          caption: `📜 ${activeEventCard.label[language]} — ${formatIsoDateLocalized(certificateItem.dateStr)} (${fmtWin(certificateItem.auspiciousWindow)}) • ${PLAY_STORE_QR_URL}`,
+        });
+        if (res === 'cancelled') return;
+      } else {
+        await savePdfBlob(blob, fileName);
+      }
       if (access.via === 'pandit_pack') {
         entitlementService.consumeKundaliPanditPrint();
       }
-
-      const fileName = `DivyaJyoti-Muhurta-${eventType}-${certificateItem.dateStr}.pdf`;
-      if (shareAfter) {
-        const blob = pdf.output('blob');
-        const file = new File([blob], fileName, { type: 'application/pdf' });
-        const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
-        if (typeof navigator.share === 'function' && nav.canShare?.({ files: [file] })) {
-          await navigator.share({ files: [file], title: fileName });
-          return;
-        }
-        pdf.save(fileName);
-        window.open(
-          `https://api.whatsapp.com/send?text=${encodeURIComponent(
-            `📜 ${activeEventCard.label[language]} — ${certificateItem.dateStr} (${certificateItem.auspiciousWindow}) • ${PLAY_STORE_QR_URL}`
-          )}`,
-          '_blank',
-          'noopener,noreferrer'
-        );
-      } else {
-        pdf.save(fileName);
-      }
+    } catch {
+      setCertError(
+        L(
+          'PDF ତିଆରି ହୋଇପାରିଲା ନାହିଁ। ଦୟାକରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+          'PDF नहीं बन सका। कृपया फिर कोशिश करें।',
+          'The PDF could not be made. Please try again.'
+        )
+      );
     } finally {
       setPdfBusy(false);
     }
+  };
+
+  // While the certificate is open, printing shows only the certificate. It stays so until the certificate
+  // is closed: the Android print dialog reads the page late and sends no "afterprint".
+  const isCertOpen = Boolean(certificateItem);
+  useEffect(() => {
+    if (!isCertOpen) return undefined;
+    const styleEl = document.createElement('style');
+    styleEl.setAttribute('data-muhurta-cert-print-style', '1');
+    styleEl.textContent = `
+      @media print {
+        body[data-muhurta-cert-printing="1"] > *:not([data-muhurta-cert-portal="1"]) { display: none !important; }
+        body[data-muhurta-cert-printing="1"] .odia-print-standalone-host { display: none !important; }
+        body[data-muhurta-cert-printing="1"] [data-muhurta-cert-portal="1"] {
+          position: static !important;
+          inset: auto !important;
+          background: #ffffff !important;
+          padding: 0 !important;
+        }
+      }
+    `;
+    document.head.appendChild(styleEl);
+    document.body.setAttribute('data-muhurta-cert-printing', '1');
+    return () => {
+      document.body.removeAttribute('data-muhurta-cert-printing');
+      styleEl.remove();
+      setCertError('');
+    };
+  }, [isCertOpen]);
+
+  const handlePrintCertificate = () => {
+    if (!certificateItem || !certSheetRef.current) return;
+    const access = entitlementService.getMuhurtaCertificateAccess(certKey);
+    if (!access.allowed) {
+      setRewardModal({
+        open: true,
+        passKey: 'muhurta_cert_ad',
+        title: L(
+          '୧-ପୃଷ୍ଠା ଶୁଭ ମୁହୂର୍ତ୍ତ ପ୍ରମାଣପତ୍ର ପ୍ରିଣ୍ଟ ମାଗଣା ଅନଲକ୍ କରନ୍ତୁ',
+          '१-पृष्ठ शुभ मुहूर्त प्रमाणपत्र प्रिंट निःशुल्क अनलॉक करें',
+          'Unlock 1-Page Shubha Muhurta Certificate Print Free'
+        ),
+        onUnlocked: () => { handlePrintCertificate(); },
+      });
+      return;
+    }
+    if (access.via === 'pandit_pack') {
+      entitlementService.consumeKundaliPanditPrint();
+    }
+    window.print();
   };
 
   const buyCleanCert19 = async () => {
@@ -394,7 +466,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
       {/* Controls Row 2: 1900–2150 Year + Month + Rashi + Nakshatra + Name */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
         <select
-          aria-label="Start Year"
+          aria-label={L('ଆରମ୍ଭ ବର୍ଷ', 'आरंभ वर्ष', 'Start Year')}
           value={scanYear}
           onChange={(e) => setScanYear(Number(e.target.value))}
           className="bg-black/60 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-bold text-amber-200 focus:outline-none focus:border-amber-400 cursor-pointer"
@@ -407,7 +479,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         </select>
 
         <select
-          aria-label="Start Month"
+          aria-label={L('ଆରମ୍ଭ ମାସ', 'आरंभ माह', 'Start Month')}
           value={scanMonth}
           onChange={(e) => setScanMonth(Number(e.target.value))}
           className="bg-black/60 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-bold text-amber-200 focus:outline-none focus:border-amber-400 cursor-pointer"
@@ -420,7 +492,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         </select>
 
         <select
-          aria-label="Moon Sign (Rashi)"
+          aria-label={L('ଜନ୍ମ ରାଶି', 'जन्म राशि', 'Moon Sign (Rashi)')}
           value={natalRashiIdx}
           onChange={(e) => setNatalRashiIdx(Number(e.target.value))}
           className="bg-black/60 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-bold text-cyan-200 focus:outline-none focus:border-amber-400 cursor-pointer"
@@ -436,7 +508,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         </select>
 
         <select
-          aria-label="Janma Nakshatra"
+          aria-label={L('ଜନ୍ମ ନକ୍ଷତ୍ର', 'जन्म नक्षत्र', 'Janma Nakshatra')}
           value={natalNakIdx}
           onChange={(e) => setNatalNakIdx(Number(e.target.value))}
           className="bg-black/60 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-bold text-amber-200 focus:outline-none focus:border-amber-400 cursor-pointer"
@@ -488,7 +560,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 text-cosmic-950 font-black text-xs cursor-pointer"
               >
                 <Crown className="w-3.5 h-3.5" />
-                <span>{L('୩୬୫-ଦିନ ସ୍କାନ୍ ଅନଲକ୍ (₹୪୯)', '३६५-दिन स्कैन अनलॉक (₹४९)', 'Unlock 365-Day Scan (₹49)')}</span>
+                <span>{L(`୩୬୫-ଦିନ ସ୍କାନ୍ ଅନଲକ୍ (${fmtSkuPrice('muhurta_pack')})`, `३६५-दिन स्कैन अनलॉक (${fmtSkuPrice('muhurta_pack')})`, `Unlock 365-Day Scan (${fmtSkuPrice('muhurta_pack')})`)}</span>
               </button>
             )}
           </div>
@@ -504,7 +576,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-200">
                     <CalendarDays className="w-3.5 h-3.5 text-amber-400" />
-                    <span>{formatNumber(item.dateStr)}</span>
+                    <span>{formatIsoDateLocalized(item.dateStr)}</span>
                   </span>
                   <span
                     className={`text-[10.5px] font-black px-2 py-0.5 rounded-full ${
@@ -548,7 +620,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
       {certificateItem &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[260] bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div data-muhurta-cert-portal="1" className="fixed inset-0 z-[260] bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-3 sm:p-6 overflow-y-auto">
             <div className="w-full max-w-2xl bg-slate-900 border border-amber-400/40 rounded-2xl p-3 mb-3 space-y-2.5 print:hidden">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-black text-amber-300">
@@ -576,7 +648,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                       className="px-3 py-1.5 rounded-xl bg-pink-500/20 border border-pink-400/45 text-pink-100 font-black text-xs flex items-center gap-1 cursor-pointer"
                     >
                       <Crown className="w-3.5 h-3.5 text-amber-300" />
-                      <span>{L('₹୧୯ ବିନା ୱାଟରମାର୍କ', '₹१९ क्लीन PDF', '₹19 Clean PDF')}</span>
+                      <span>{L(`${fmtSkuPrice('muhurta_cert_19')} ବିନା ୱାଟରମାର୍କ`, `${fmtSkuPrice('muhurta_cert_19')} क्लीन PDF`, `${fmtSkuPrice('muhurta_cert_19')} Clean PDF`)}</span>
                     </button>
                   )}
 
@@ -592,7 +664,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
 
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={handlePrintCertificate}
                     className="px-2.5 py-1.5 rounded-xl bg-white/10 text-slate-200 font-bold text-xs flex items-center gap-1 cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" />
@@ -602,12 +674,17 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => setCertificateItem(null)}
+                    aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
                     className="p-1.5 rounded-xl bg-white/10 text-slate-200 hover:bg-rose-500/30 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
               </div>
+
+              {certError && (
+                <p role="alert" className="text-xs font-bold text-rose-200">{certError}</p>
+              )}
 
               {/* 4 Theme Swatches + Pandit Pack Shortcut */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[11px]">
@@ -639,7 +716,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                     <span>
                       {panditQuota.remaining > 0
                         ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
-                        : L('ପଣ୍ଡିତ ୫-ପ୍ରିଣ୍ଟ ₹୯୯', 'पंडित ५-प्रिंट ₹९९', 'Pandit 5-Pack ₹99')}
+                        : L(`ପଣ୍ଡିତ ୫-ପ୍ରିଣ୍ଟ ${fmtSkuPrice('kundali_pandit_print_5')}`, `पंडित ५-प्रिंट ${fmtSkuPrice('kundali_pandit_print_5')}`, `Pandit 5-Pack ${fmtSkuPrice('kundali_pandit_print_5')}`)}
                     </span>
                   </button>
                 )}
@@ -648,6 +725,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
 
             <div
               ref={certSheetRef}
+              data-muhurta-cert-sheet="1"
               className={`relative w-full max-w-2xl bg-[#fffdf7] text-stone-900 border-4 border-double ${activeTheme.border} rounded-2xl p-6 shadow-2xl space-y-4 overflow-hidden`}
             >
               {certAccess.watermark && (
@@ -656,7 +734,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                   className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.055] select-none"
                 >
                   <span className="text-4xl font-black uppercase tracking-widest -rotate-12 text-stone-900">
-                    DIVYAJYOTI VEDIC PANCHANG
+                    {L('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति वैदिक पंचांग', 'DIVYAJYOTI VEDIC PANCHANG')}
                   </span>
                 </div>
               )}
@@ -674,11 +752,11 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                   <div className="text-[10px] font-extrabold uppercase tracking-widest text-amber-200">
                     {acharyaBrand?.tagline || L('॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ • ଶୁଭମସ୍ତୁ ॥', '॥ श्री गणेशाय नमः • शुभमस्तु ॥', '|| Om Sri Ganeshaya Namah ||')}
                   </div>
-                  <h2 className="text-base sm:text-lg font-black text-white truncate">
+                  <h2 className="text-base sm:text-lg font-black text-white leading-snug break-words">
                     {acharyaBrand?.studioName || L('ଦିବ୍ୟଜ୍ୟୋତି ଶାସ୍ତ୍ରୀୟ ଶୁଭ ମୁହୂର୍ତ୍ତ ପ୍ରମାଣପତ୍ର', 'दिव्यज्योति शास्त्रीय शुभ मुहूर्त प्रमाणपत्र', 'DivyaJyoti Shastric Shubha Muhurta Certificate')}
                   </h2>
                   {acharyaBrand && (
-                    <div className="text-[10px] font-bold text-amber-100 truncate">
+                    <div className="text-[10px] font-bold text-amber-100 break-words">
                       {[acharyaBrand.astrologerName, acharyaBrand.address, acharyaBrand.phone].filter(Boolean).join(' • ')}
                     </div>
                   )}
@@ -711,7 +789,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                 )}
                 <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
                   <span className="font-bold text-stone-600">{L('ନିର୍ଦ୍ଧାରିତ ଶୁଭ ତାରିଖ:', 'निर्धारित शुभ दिनांक:', 'Auspicious Date:')}</span>
-                  <span className="font-black text-emerald-800 text-sm">{formatNumber(certificateItem.dateStr)}</span>
+                  <span className="font-black text-emerald-800 text-sm">{formatIsoDateLocalized(certificateItem.dateStr)}</span>
                 </div>
                 <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
                   <span className="font-bold text-stone-600">{L('ଶୁଭ ସମୟ ବେଳା (ରାହୁ-ମୁକ୍ତ):', 'प्रशस्त शुभ समय (राहु-मुक्त):', 'Auspicious Window (Rahu-Free):')}</span>

@@ -480,7 +480,7 @@ export async function renderFamilyPatrikaDataUrl(input: FamilyPatrikaInput): Pro
 export async function exportFamilyPatrikaImage(
   input: FamilyPatrikaInput,
   channel: 'download' | 'share'
-): Promise<'shared' | 'downloaded' | 'unsupported'> {
+): Promise<'shared' | 'downloaded' | 'cancelled' | 'unsupported'> {
   const canvas = await renderFamilyPatrikaCanvas({ ...input, showPreviewWatermark: false });
   if (!canvas) return 'unsupported';
   const fileName = `DivyaJyoti-Family-Patrika-${input.targetYear}.png`;
@@ -493,6 +493,7 @@ export async function exportFamilyPatrikaImage(
         ? `🙏 ଆମ ପରିବାରର ${toCardDigits(input.targetYear, 'or')} ବୈଦିକ ତିଥି ଓ ଶ୍ରାଦ୍ଧ ପତ୍ରିକା:\n${PLAY_STORE_URL}`
         : `🙏 Our Family Sacred Vedic Tithi & Shraddha Patrika (${input.targetYear}):\n${PLAY_STORE_URL}`;
     const res = await sharePosterImage({ dataUrl, fileName, title: fileName, caption });
+    if (res === 'cancelled') return 'cancelled';
     return res === 'native_android' || res === 'web_share' ? 'shared' : 'downloaded';
   }
   await savePosterImage(dataUrl, fileName);
@@ -502,7 +503,7 @@ export async function exportFamilyPatrikaImage(
 export async function exportFamilyPatrikaPdf(
   input: FamilyPatrikaInput,
   channel: 'download' | 'share'
-): Promise<'shared' | 'downloaded' | 'unsupported'> {
+): Promise<'shared' | 'downloaded' | 'cancelled' | 'unsupported'> {
   const canvas = await renderFamilyPatrikaCanvas({ ...input, showPreviewWatermark: false });
   if (!canvas) return 'unsupported';
   const { jsPDF } = await import('jspdf');
@@ -523,6 +524,7 @@ export async function exportFamilyPatrikaPdf(
           ? `🙏 ଆମ ପରିବାରର ବୈଦିକ ତିଥି ଓ ଶ୍ରାଦ୍ଧ ପତ୍ରିକା (${toCardDigits(input.targetYear, 'or')})`
           : `🙏 Our Family Sacred Vedic Tithi Patrika (${input.targetYear})`,
     });
+    if (res === 'cancelled') return 'cancelled';
     return res === 'native_android' || res === 'web_share' ? 'shared' : 'downloaded';
   }
   await savePdfBlob(blob, fileName);
@@ -680,7 +682,7 @@ export async function renderPujaPatrikaDataUrl(input: PujaPatrikaInput): Promise
 export async function exportPujaPatrikaImage(
   input: PujaPatrikaInput,
   channel: 'download' | 'share'
-): Promise<'shared' | 'downloaded' | 'unsupported'> {
+): Promise<'shared' | 'downloaded' | 'cancelled' | 'unsupported'> {
   const canvas = await renderPujaPatrikaCanvas({ ...input, showPreviewWatermark: false });
   if (!canvas) return 'unsupported';
   const fileName = `DivyaJyoti-Puja-Card-${input.kitId}.png`;
@@ -688,6 +690,7 @@ export async function exportPujaPatrikaImage(
   if (channel === 'share') {
     const caption = `🪔 ${input.kitTitle} — ${input.dateHeader}\n${PLAY_STORE_URL}`;
     const res = await sharePosterImage({ dataUrl, fileName, title: input.kitTitle, caption });
+    if (res === 'cancelled') return 'cancelled';
     return res === 'native_android' || res === 'web_share' ? 'shared' : 'downloaded';
   }
   await savePosterImage(dataUrl, fileName);

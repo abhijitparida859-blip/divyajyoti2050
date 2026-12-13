@@ -238,7 +238,7 @@ describe('Live GPS location (free, offline match)', () => {
     expect(found).toContain('location-gps-confirm');
     expect(found).toContain('पुरी');
     expect(found).toContain('±१२ मी.');
-    expect(found).toContain('PIN 752001');
+    expect(found).toContain('पिन ७५२००१');
     expect(found).toContain('हाँ, यही जगह रखें');
   });
 

@@ -704,7 +704,7 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
     if (venueTxt) {
       ctx.fillStyle = pal.inkAccent;
       ctx.font = `italic 900 28px ${fontSerif}`;
-      ctx.fillText(language === 'or' ? 'ସ୍ଥାନ (Venue)' : language === 'hi' ? 'स्थल (Venue)' : 'Venue', W / 2, venueY);
+      ctx.fillText(language === 'or' ? 'ସ୍ଥାନ' : language === 'hi' ? 'स्थल' : 'Venue', W / 2, venueY);
       ctx.fillStyle = pal.inkPrimary;
       ctx.font = `bold 23px ${fontSans}`;
       ctx.fillText(fitSingleCanvasLine(ctx, venueTxt, contentW - 30), W / 2, venueY + 34);

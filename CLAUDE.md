@@ -89,6 +89,15 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
   - Order of the Today section: solar sky → Tithi hero → Now → `PanjikaQuickRow` (5 picture shortcuts) → limbs → Sun & Moon → Shubh-Ashubh (finished times folded) → Rashifal → festivals → travel direction → rules → book → 3D temple (phones: `emblemBelow`; tablets keep it in the hero) → Gita → share. Card titles carry a `SevaBadge` colour icon.
   - Tests: `src/tests/panchangSixUpgrades.test.tsx`.
 
+- Calendar audit (13 Dec 2026; the full phone redesign of `#calendar` is still to come):
+  - Kshaya tithi rule (`odia_calendar_engine.ts`): `isTithiObservanceToday(n)` = the day the tithi is at sunrise (two sunrises -> the second day), or, when it is at no sunrise at all, the day it begins (`isKshayaTithiToday`; Pratipada 1/16 have their own rules). `isEkadashi` / `isPurnima` / `isAmavasya` of a day mark the **observance**; for the sunrise tithi's name use `tithiNumber`. Exactly one Ekadashi per paksha.
+  - Bada Osha / Vaikuntha Chaturdashi = midnight (Nishitha) Chaturdashi; Nuakhai = first of two Madhyahna Panchami days.
+  - Srimandir Besha days: `findSrimandirBeshaDay()` maps the besha id to the engine's besha name (never match by words); beshas without a day rule open only their month.
+  - Solar eclipse visibility per city (`eclipse_engine.ts`): Moon latitude from Meeus table 47.B and real disc sizes.
+  - Month swipe works only on the calendar itself (`data-no-month-swipe` on the tools; portals ignored).
+  - Muhurta certificate: PDF goes through `savePdfBlob` / `sharePdfBlob` (the Android bridge); the print-only style stays while the certificate is open.
+  - Tests: `src/tests/calendarDeepAuditFixes.test.tsx` (published dates).
+
 ## 4. Mandatory Engineering Rules
 1. **Strict Page Isolation**: When working on one page/module, do not modify unrelated pages (especially finished `#panjika`, `#calendar`, `#jataka`) unless explicitly requested.
 2. **Trilingual Parity (`or` / `hi` / `en`)**: Odia (`src/localization/or.json`), Hindi (`src/localization/hi.json`), and English (`src/localization/en.json`) via `src/localization/i18n.tsx`. Never hardcode untranslated strings or leak Odisha-only text into non-Odisha states.

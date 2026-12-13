@@ -178,52 +178,27 @@ const BUSINESS_THEMES: Record<
     labelOr: string;
     labelHi: string;
     labelEn: string;
-    headerBg: string;
-    headerBorder: string;
-    titleColor: string;
-    accentBar: string;
-    accentText: string;
   }
 > = {
   royal_blue: {
     labelOr: 'ନୀଳ ଓ ସୁନା',
     labelHi: 'रॉयल नीला व सोना',
-    labelEn: 'Royal Blue & Gold',
-    headerBg: 'linear-gradient(90deg, #eff6ff 0%, #ffffff 50%, #fef9c3 100%)',
-    headerBorder: '#1e3a8a',
-    titleColor: '#1e3a8a',
-    accentBar: '#1e3a8a',
-    accentText: '#fde047'
+    labelEn: 'Royal Blue & Gold'
   },
   crimson_gold: {
     labelOr: 'ଲାଲ୍ ଓ ସୁନା',
     labelHi: 'सिंदूरी लाल व सोना',
-    labelEn: 'Crimson & Gold',
-    headerBg: 'linear-gradient(90deg, #fef2f2 0%, #ffffff 50%, #fffbeb 100%)',
-    headerBorder: '#991b1b',
-    titleColor: '#7f1d1d',
-    accentBar: '#991b1b',
-    accentText: '#fef08a'
+    labelEn: 'Crimson & Gold'
   },
   emerald_gold: {
     labelOr: 'ସବୁଜ ଓ ସୁନା',
     labelHi: 'हरा व सुनहरा',
-    labelEn: 'Emerald & Gold',
-    headerBg: 'linear-gradient(90deg, #ecfdf5 0%, #ffffff 50%, #fefce8 100%)',
-    headerBorder: '#065f46',
-    titleColor: '#064e3b',
-    accentBar: '#065f46',
-    accentText: '#fde68a'
+    labelEn: 'Emerald & Gold'
   },
   saffron_maroon: {
     labelOr: 'ଗେରୁଆ ଓ ମେରୁନ୍',
     labelHi: 'भगवा व मैरून',
-    labelEn: 'Saffron & Maroon',
-    headerBg: 'linear-gradient(90deg, #fff7ed 0%, #ffffff 50%, #fef2f2 100%)',
-    headerBorder: '#9a3412',
-    titleColor: '#7c2d12',
-    accentBar: '#7c2d12',
-    accentText: '#fed7aa'
+    labelEn: 'Saffron & Maroon'
   }
 };
 
@@ -236,11 +211,11 @@ const formatEndTimeCompact = (hour24: number, min: number, lang: SupportedLang):
   const clockLoc = toLocalizedDigits(clockRaw, lang);
 
   if (lang === 'or') {
-    const period = h < 6 ? 'ରା.' : h < 12 ? 'ପୂର୍ବା.' : h < 17 ? 'ଅପ.' : 'ରା.';
+    const period = h < 5 || h >= 20 ? 'ରା.' : h < 12 ? 'ପୂର୍ବା.' : h < 17 ? 'ଅପ.' : 'ସନ୍ଧ୍ୟା';
     return `${clockLoc} ${period} ଯାଏ`;
   }
   if (lang === 'hi') {
-    const period = h < 12 ? 'प्रातः' : h < 17 ? 'दोप.' : 'रात्रि';
+    const period = h < 5 || h >= 20 ? 'रात्रि' : h < 12 ? 'प्रातः' : h < 17 ? 'दोप.' : 'सायं';
     return `${clockLoc} ${period} तक`;
   }
   return `till ${clockRaw} ${h >= 12 ? 'PM' : 'AM'}`;
@@ -643,6 +618,9 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
   // Print Scope: Single Month (1 page) or Full Year Jan-Dec (12 pages)
   const [printScope, setPrintScope] = useState<PrintScope>('month');
   const [activeYearPreviewMonth, setActiveYearPreviewMonth] = useState<number>(currentMonth);
+  useEffect(() => {
+    setActiveYearPreviewMonth(currentMonth);
+  }, [currentMonth]);
 
   // Print Tier: Personal (₹20 • 5 Prints) vs Business / Agent Custom Ad (₹99 • 5 Prints)
   const [printTier, setPrintTier] = useState<PrintTier>(() => {
@@ -792,8 +770,8 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
   const businessPlan = CALENDAR_PRINT_PACKS[1];
   const personalPriceRaw = formatPlanPrice(personalPlan, commerce.currency);
   const businessPriceRaw = formatPlanPrice(businessPlan, commerce.currency);
-  const personalPriceLabel = language === 'or' ? toLocalizedDigits(personalPriceRaw, 'or') : personalPriceRaw;
-  const businessPriceLabel = language === 'or' ? toLocalizedDigits(businessPriceRaw, 'or') : businessPriceRaw;
+  const personalPriceLabel = toLocalizedDigits(personalPriceRaw, language);
+  const businessPriceLabel = toLocalizedDigits(businessPriceRaw, language);
 
   // Lazily compute all 12 months ONLY when user picks Full-Year Print inside preview modal
   const yearAllMonthsData = useMemo(() => {
@@ -863,10 +841,12 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
     language === 'or' ? effectiveCity.nameOr : language === 'hi' ? effectiveCity.nameHi : effectiveCity.nameEn;
 
   const getTithiDisplay = (day: DynamicOdiaDayInfo) => {
-    if (day.isAmavasya) {
+    // The cell names the sunrise tithi (its end time is printed below it). On a Kshaya day isPurnima /
+    // isAmavasya mark the observance, not the tithi at sunrise.
+    if (day.tithiNumber === 30) {
       return language === 'or' ? 'ଅମାବାସ୍ୟା' : language === 'hi' ? 'अमावस्या' : 'Amavasya';
     }
-    if (day.isPurnima) {
+    if (day.tithiNumber === 15) {
       return language === 'or' ? 'ପୂର୍ଣ୍ଣିମା' : language === 'hi' ? 'पूर्णिमा' : 'Purnima';
     }
     const idx = (day.tithiNumber - 1) % 15;
@@ -965,18 +945,27 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
 
   const handleExportPdf = async (channel: 'download' | 'share') => {
     if (pdfBusy !== 'none') return;
-    if (!consumePrintCreditWithNotice()) return;
+    // Check quota BEFORE heavy PDF capture, but deduct credit ONLY AFTER export/share succeeds (never on cancel or error!)
+    const preQuota = entitlementService.getCalendarPrintQuota();
+    const hasCreditAvailable =
+      preQuota.hasUnlimitedBusiness ||
+      (printTier === 'business' ? preQuota.businessRemaining > 0 : preQuota.personalRemaining > 0);
+    if (!hasCreditAvailable) {
+      consumePrintCreditWithNotice();
+      return;
+    }
+
+    const scaleBox = document.querySelector<HTMLElement>('.odia-print-modal-overlay .odia-preview-scale-box');
+    const sheetNodes = Array.from(
+      document.querySelectorAll<HTMLElement>('.odia-print-modal-overlay .odia-print-sheet')
+    );
+    if (!scaleBox || sheetNodes.length === 0) {
+      handlePrint();
+      return;
+    }
+
     setPdfBusy(channel);
     try {
-      const scaleBox = document.querySelector<HTMLElement>('.odia-print-modal-overlay .odia-preview-scale-box');
-      const sheetNodes = Array.from(
-        document.querySelectorAll<HTMLElement>('.odia-print-modal-overlay .odia-print-sheet')
-      );
-      if (!scaleBox || sheetNodes.length === 0) {
-        triggerNativeOrBrowserPrint(`DivyaJyoti_Calendar_${currentYear}`, () => window.print());
-        return;
-      }
-
       const prevZoom = scaleBox.style.zoom;
       const hiddenSheets = sheetNodes.filter((el) => el.classList.contains('hidden'));
       scaleBox.style.zoom = '1';
@@ -1027,7 +1016,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
             : `DivyaJyoti-Calendar-${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${safePlace}.pdf`;
 
         if (channel === 'share') {
-          await sharePdfBlob({
+          const shareRes = await sharePdfBlob({
             blob: pdfBlob,
             fileName,
             title: `DivyaJyoti Vedic Calendar ${currentYear}`,
@@ -1038,15 +1027,26 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                 ? `🙏 दिव्यज्योति वैदिक वॉल कैलेंडर (${toLocalizedDigits(currentYear, 'hi')}) — ${formatCityWithState(cityLabel, selectedStateLabel.hi)}`
                 : `🙏 DivyaJyoti Vedic Wall Calendar (${currentYear}) — ${formatCityWithState(cityLabel, selectedStateLabel.en)}`
           });
+          if (shareRes === 'cancelled') return;
         } else {
           await savePdfBlob(pdfBlob, fileName);
         }
+
+        consumePrintCreditWithNotice();
       } finally {
         scaleBox.style.zoom = prevZoom;
         hiddenSheets.forEach((el) => el.classList.add('hidden'));
       }
     } catch {
-      triggerNativeOrBrowserPrint(`DivyaJyoti_Calendar_${currentYear}`, () => window.print());
+      setPrintNotice({
+        type: 'limit',
+        text:
+          language === 'or'
+            ? 'PDF ତିଆରି ହୋଇପାରିଲା ନାହିଁ (କୌଣସି କ୍ରେଡିଟ୍ କଟିନାହିଁ)। ଦୟାକରି ପ୍ରିଣ୍ଟ ବଟନ୍ ଚେଷ୍ଟା କରନ୍ତୁ।'
+            : language === 'hi'
+            ? 'PDF तैयार नहीं हो सका (कोई क्रेडिट नहीं कटा)। कृपया प्रिंट बटन आज़माएँ।'
+            : 'PDF export failed (no print credit was deducted). Please try the Print button.'
+      });
     } finally {
       setPdfBusy('none');
     }
@@ -1069,7 +1069,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
             language === 'or'
               ? '✓ ୫ଟି ପ୍ରିଣ୍ଟ କ୍ରେଡିଟ୍ ସଫଳତାର ସହ ଯୋଡ଼ାଗଲା! ଏବେ ପ୍ରିଣ୍ଟ କରନ୍ତୁ।'
               : language === 'hi'
-              ? '✓ 5 प्रिंट क्रेडिट सफलतापूर्वक जुड़ गए! अब आप प्रिंट कर सकते हैं।'
+              ? '✓ ५ प्रिंट क्रेडिट सफलतापूर्वक जुड़ गए! अब आप प्रिंट कर सकते हैं।'
               : '✓ +5 Print Credits Unlocked! You can print Single Month or Full Year now.'
         });
       }
@@ -1196,8 +1196,9 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
 
     const mSankrantiDay = mDays.find((d) => d.isSankranti);
     const mEkadashis = mDays.filter((d) => d.isEkadashi);
-    const mAmavasyaDay = mDays.find((d) => d.isAmavasya);
-    const mPurnimaDay = mDays.find((d) => d.isPurnima);
+    // Support months with two Purnimas or two Amavasyas (e.g. May 2026: May 1 & May 31)
+    const mAmavasyaDays = mDays.filter((d) => d.isAmavasya);
+    const mPurnimaDays = mDays.filter((d) => d.isPurnima);
 
     const mVivahaMuhurtas = mMuhurtas.filter((m) => m.type === 'vivaha');
     const mBratopanayanaMuhurtas = mMuhurtas.filter((m) => m.type === 'bratopanayana');
@@ -1309,7 +1310,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                   <OfflineQrBadge
                     value={resolveSmartQrTarget(bizProfile.qrLink, bizProfile.pinAndPhone)}
                     size={42}
-                    caption="SCAN"
+                    caption={language === 'or' ? 'ସ୍କାନ୍' : language === 'hi' ? 'स्कैन' : 'SCAN'}
                   />
                 )}
                 <div className="w-12 h-14 sm:w-14 sm:h-16 shrink-0 rounded-lg border border-slate-400 bg-slate-100 overflow-hidden flex items-center justify-center">
@@ -1688,8 +1689,8 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                 <span>{language === 'or' ? 'ଅମାବାସ୍ୟା ଓ ପୂର୍ଣ୍ଣିମା' : language === 'hi' ? 'अमावस्या एवं पूर्णिमा' : 'Amavasya & Purnima'}</span>
               </div>
               <div className="space-y-1 text-[8.5px] print:text-[7.5px] leading-snug">
-                {mAmavasyaDay && (
-                  <div>
+                {mAmavasyaDays.map((mAmavasyaDay) => (
+                  <div key={`ama-${mAmavasyaDay.dayOfMonth}`}>
                     <span className="font-bold text-slate-900">
                       🌑 {language === 'or' ? 'ଅମାବାସ୍ୟା:' : language === 'hi' ? 'अमावस्या:' : 'Amavasya:'}
                     </span>{' '}
@@ -1698,13 +1699,15 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                       {language === 'or' ? WEEKDAY_HEADERS[mAmavasyaDay.weekdayIdx].or : language === 'hi' ? WEEKDAY_HEADERS[mAmavasyaDay.weekdayIdx].hi : WEEKDAY_HEADERS[mAmavasyaDay.weekdayIdx].en.slice(0, 3)}
                       )
                     </span>
-                    <span className="block text-[7.5px] text-slate-700">
-                      {formatEndTimeCompact(mAmavasyaDay.tithiTiming.endHour, mAmavasyaDay.tithiTiming.endMinute, language)}
-                    </span>
+                    {mAmavasyaDay.tithiNumber === 30 && (
+                      <span className="block text-[7.5px] text-slate-700">
+                        {formatEndTimeCompact(mAmavasyaDay.tithiTiming.endHour, mAmavasyaDay.tithiTiming.endMinute, language)}
+                      </span>
+                    )}
                   </div>
-                )}
-                {mPurnimaDay && (
-                  <div>
+                ))}
+                {mPurnimaDays.map((mPurnimaDay) => (
+                  <div key={`pur-${mPurnimaDay.dayOfMonth}`}>
                     <span className={`font-bold ${colorMode === 'bw' ? 'text-black' : 'text-amber-900'}`}>
                       🌕 {language === 'or' ? 'ପୂର୍ଣ୍ଣିମା:' : language === 'hi' ? 'पूर्णिमा:' : 'Purnima:'}
                     </span>{' '}
@@ -1713,11 +1716,13 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                       {language === 'or' ? WEEKDAY_HEADERS[mPurnimaDay.weekdayIdx].or : language === 'hi' ? WEEKDAY_HEADERS[mPurnimaDay.weekdayIdx].hi : WEEKDAY_HEADERS[mPurnimaDay.weekdayIdx].en.slice(0, 3)}
                       )
                     </span>
-                    <span className="block text-[7.5px] text-slate-700">
-                      {formatEndTimeCompact(mPurnimaDay.tithiTiming.endHour, mPurnimaDay.tithiTiming.endMinute, language)}
-                    </span>
+                    {mPurnimaDay.tithiNumber === 15 && (
+                      <span className="block text-[7.5px] text-slate-700">
+                        {formatEndTimeCompact(mPurnimaDay.tithiTiming.endHour, mPurnimaDay.tithiTiming.endMinute, language)}
+                      </span>
+                    )}
                   </div>
-                )}
+                ))}
               </div>
             </div>
           </div>
@@ -1841,15 +1846,28 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                         {isOdishaState ? (
                           <>
                             {toLocalizedDigits(day.odiaSolarDay, language)}{' '}
-                            {language === 'or' ? 'ତା' : language === 'hi' ? 'प्र.' : day.odiaSolarMonth.nameEn.slice(0, 3)}
+                            {language === 'or'
+                              ? 'ତା'
+                              : language === 'hi'
+                              ? day.odiaSolarMonth.nameHi
+                              : day.odiaSolarMonth.nameEn.slice(0, 3)}
                           </>
                         ) : day.regionalCalendar?.isSolarPrimary ? (
                           day.regionalCalendar.compactCellBadge[language]
                         ) : (
-                          day.lunarMonthName[language]
-                            .replace(/\s*\((?:ଅମାନ୍ତ|अमांत|Amanta)\)/gi, '')
-                            .replace(/\s*(?:ଚାନ୍ଦ୍ରମାସ|चंद्र मास|Lunar Month|ମାସ|मास)/gi, '')
-                            .trim()
+                          `${
+                            day.isShukla
+                              ? language === 'or'
+                                ? 'ଶୁ'
+                                : language === 'hi'
+                                ? 'शु'
+                                : 'S'
+                              : language === 'or'
+                              ? 'କୃ'
+                              : language === 'hi'
+                              ? 'कृ'
+                              : 'K'
+                          }.${toLocalizedDigits(day.tithiNumber === 30 ? 30 : ((day.tithiNumber - 1) % 15) + 1, language)}`
                         )}
                       </span>
                     </div>
@@ -2319,7 +2337,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                         ? language === 'or'
                           ? `${formatOdiaNum(12)} ମାସ (${formatOdiaNum(currentYear)})`
                           : language === 'hi'
-                          ? `संपूर्ण 12 माह (${toLocalizedDigits(currentYear, 'hi')})`
+                          ? `संपूर्ण १२ माह (${toLocalizedDigits(currentYear, 'hi')})`
                           : `Full 12 Months (${currentYear})`
                         : language === 'or'
                         ? '୧-ପୃଷ୍ଠା A4 ଫିଟ୍'
@@ -2494,9 +2512,9 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                   {pdfBusy === 'share'
                     ? '...'
                     : language === 'or'
-                    ? 'WhatsApp PDF'
+                    ? 'ସେୟାର୍ PDF'
                     : language === 'hi'
-                    ? 'WhatsApp PDF'
+                    ? 'शेयर PDF'
                     : 'Share PDF'}
                 </span>
               </button>
@@ -2591,10 +2609,10 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-black text-amber-300 flex items-center gap-1">
                       <Sparkles className="w-3.5 h-3.5" />
-                      {language === 'or' ? 'ବ୍ୟକ୍ତିଗତ ପ୍ରିଣ୍ଟ (୫ ଥର)' : language === 'hi' ? 'व्यक्तिगत पैक (5 प्रिंट)' : 'Personal Pack (5 Prints)'}
+                      {language === 'or' ? 'ବ୍ୟକ୍ତିଗତ ପ୍ରିଣ୍ଟ (୫ ଥର)' : language === 'hi' ? 'व्यक्तिगत पैक (५ प्रिंट)' : 'Personal Pack (5 Prints)'}
                     </span>
                     <span className="text-xs font-black text-emerald-300">
-                      {formatPlanPrice(personalPlan, commerce.currency)}
+                      {personalPriceLabel}
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-400 leading-snug">
@@ -2627,7 +2645,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                     : language === 'or'
                     ? `${personalPriceLabel} ରେ +୫ ପ୍ରିଣ୍ଟ କିଣନ୍ତୁ`
                     : language === 'hi'
-                    ? `${personalPriceLabel} में +5 प्रिंट खरीदें`
+                    ? `${personalPriceLabel} में +५ प्रिंट खरीदें`
                     : `Buy +5 Prints (${personalPriceLabel})`}
                 </button>
                 {!quota.hasUnlimitedBusiness && quota.personalRemaining === 0 && (
@@ -2636,7 +2654,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                     onClick={() => setTrialAdOpen(true)}
                     className="w-full py-1 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold text-[10px] cursor-pointer"
                   >
-                    🎬 {language === 'or' ? '୧ ଆଡ୍ ଦେଖନ୍ତୁ = ୧ ମାଗଣା ଟ୍ରାଏଲ୍ ପ୍ରିଣ୍ଟ' : language === 'hi' ? '1 ऐड देखें = 1 निःशुल्क ट्रायल प्रिंट' : 'Watch 1 Ad = 1 Free Trial Print'}
+                    🎬 {language === 'or' ? '୧ ଆଡ୍ ଦେଖନ୍ତୁ = ୧ ମାଗଣା ଟ୍ରାଏଲ୍ ପ୍ରିଣ୍ଟ' : language === 'hi' ? '१ ऐड देखें = १ निःशुल्क ट्रायल प्रिंट' : 'Watch 1 Ad = 1 Free Trial Print'}
                   </button>
                 )}
               </div>
@@ -2659,10 +2677,10 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-black text-cyan-300 flex items-center gap-1">
                       <Building2 className="w-3.5 h-3.5" />
-                      {language === 'or' ? 'ବିଜନେସ୍ / ବିଜ୍ଞାପନ (୫ ଥର)' : language === 'hi' ? 'बिज़नेस / विज्ञापन (5 प्रिंट)' : 'Business Ad Pack (5 Prints)'}
+                      {language === 'or' ? 'ବିଜନେସ୍ / ବିଜ୍ଞାପନ (୫ ଥର)' : language === 'hi' ? 'बिज़नेस / विज्ञापन (५ प्रिंट)' : 'Business Ad Pack (5 Prints)'}
                     </span>
                     <span className="text-xs font-black text-emerald-300">
-                      {formatPlanPrice(businessPlan, commerce.currency)}
+                      {businessPriceLabel}
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-400 leading-snug">
@@ -2696,7 +2714,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                       : language === 'or'
                       ? `${businessPriceLabel} ରେ +୫ ପ୍ରିଣ୍ଟ`
                       : language === 'hi'
-                      ? `${businessPriceLabel} में +5 प्रिंट`
+                      ? `${businessPriceLabel} में +५ प्रिंट`
                       : `Buy +5 (${businessPriceLabel})`}
                   </button>
                   <button
@@ -2751,7 +2769,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                     {language === 'or'
                       ? `ସମ୍ପୂର୍ଣ୍ଣ ${formatOdiaNum(currentYear)} (୧୨ ମାସ)`
                       : language === 'hi'
-                      ? `संपूर्ण ${toLocalizedDigits(currentYear, 'hi')} (12 माह)`
+                      ? `संपूर्ण ${toLocalizedDigits(currentYear, 'hi')} (१२ माह)`
                       : `Full Year ${currentYear} (All 12 Months)`}
                   </span>
                 </button>
@@ -2991,11 +3009,17 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                   type="button"
                   onClick={() => setPreviewShapeInAuto((p) => (p === 'landscape' ? 'portrait' : 'landscape'))}
                   className="px-2 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold text-[11px] cursor-pointer"
-                  title={language === 'or' ? 'ଆଡ଼ୁଆ / ସଳଖ ପ୍ରାକ୍‌ଦର୍ଶନ ବଦଳାନ୍ତୁ' : 'Toggle screen preview shape'}
+                  title={
+                    language === 'or'
+                      ? 'ଆଡ଼ୁଆ / ସଳଖ ପ୍ରାକ୍‌ଦର୍ଶନ ବଦଳାନ୍ତୁ'
+                      : language === 'hi'
+                      ? 'क्षैतिज / लंबवत पूर्वावलोकन बदलें'
+                      : 'Toggle screen preview shape'
+                  }
                 >
                   {previewShapeInAuto === 'landscape'
-                    ? language === 'or' ? '👁️ ଆଡ଼ୁଆ' : '👁️ H'
-                    : language === 'or' ? '👁️ ସଳଖ' : '👁️ V'}
+                    ? language === 'or' ? '👁️ ଆଡ଼ୁଆ' : language === 'hi' ? '👁️ क्षैतिज' : '👁️ H'
+                    : language === 'or' ? '👁️ ସଳଖ' : language === 'hi' ? '👁️ लंबवत' : '👁️ V'}
                 </button>
               )}
               <span className="text-[10px] text-slate-400 px-1.5 font-bold">
@@ -3103,7 +3127,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
               {language === 'or'
                 ? '🎨 ୫-ରଙ୍ଗ କ୍ୟାଲେଣ୍ଡର ଥିମ୍:'
                 : language === 'hi'
-                ? '🎨 5-रंग कैलेंडर थीम:'
+                ? '🎨 ५-रंग कैलेंडर थीम:'
                 : '🎨 5-Colour Print Themes:'}
             </span>
             {(Object.keys(CALENDAR_PRINT_THEMES) as CalendarPrintThemeId[]).map((tid) => {
@@ -3158,7 +3182,11 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                     key={row}
                     className="-rotate-[24deg] whitespace-nowrap text-xl sm:text-3xl font-black tracking-[0.22em] text-rose-900 uppercase"
                   >
-                    DIVYAJYOTI PREVIEW • UNLOCK PDF / PRINT • DIVYAJYOTI PREVIEW
+                    {language === 'or'
+                      ? 'ଦିବ୍ୟଜ୍ୟୋତି ପ୍ରାକ୍‌ଦର୍ଶନ • ପ୍ରିଣ୍ଟ / PDF ଅନଲକ୍ କରନ୍ତୁ'
+                      : language === 'hi'
+                      ? 'दिव्यज्योति पूर्वावलोकन • प्रिंट / PDF अनलॉक करें'
+                      : 'DIVYAJYOTI PREVIEW • UNLOCK PDF / PRINT • DIVYAJYOTI PREVIEW'}
                   </div>
                 ))}
               </div>
@@ -3189,7 +3217,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
             language === 'or'
               ? '୧ ମାଗଣା କ୍ୟାଲେଣ୍ଡର ପ୍ରିଣ୍ଟ କ୍ରେଡିଟ୍'
               : language === 'hi'
-              ? '1 निःशुल्क कैलेंडर प्रिंट क्रेडिट'
+              ? '१ निःशुल्क कैलेंडर प्रिंट क्रेडिट'
               : '1 Free Trial Calendar Print Credit'
           }
           onClose={() => setTrialAdOpen(false)}
@@ -3202,7 +3230,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                 language === 'or'
                   ? '✓ ୧ଟି ମାଗଣା ଟ୍ରାଏଲ୍ ପ୍ରିଣ୍ଟ କ୍ରେଡିଟ୍ ମିଳିଲା! ଏବେ ପ୍ରିଣ୍ଟ କରନ୍ତୁ।'
                   : language === 'hi'
-                  ? '✓ 1 निःशुल्क ट्रायल प्रिंट क्रेडिट मिल गया! अब प्रिंट करें।'
+                  ? '✓ १ निःशुल्क ट्रायल प्रिंट क्रेडिट मिल गया! अब प्रिंट करें।'
                   : '✓ +1 Free Trial Print Credit unlocked! Click Print / Save PDF now.',
             });
           }}

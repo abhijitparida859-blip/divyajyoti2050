@@ -102,6 +102,9 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
   const [tithiMode, setTithiMode] = useState<TithiOccasionMode>('janmatithi');
   const [sourceDateStr, setSourceDateStr] = useState<string>('1995-08-18');
   const [targetCalcYear, setTargetCalcYear] = useState<number>(currentYear);
+  useEffect(() => {
+    setTargetCalcYear(currentYear);
+  }, [currentYear]);
   const [quickFamilyName, setQuickFamilyName] = useState<string>('');
   const [familyExternalAddReq, setFamilyExternalAddReq] = useState<{
     reqId: number;
@@ -196,7 +199,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
     const txt =
       kind === 'sankalpa'
         ? `🕉️ ${activeKit.title[language]}\n\n${sankalpaMantraText}`
-        : `🪔 ${activeKit.title[language]} (${cityLabel}):\n${shoppingLines}\n\n✨ DivyaJyoti Vedic Panchang`;
+        : `🪔 ${activeKit.title[language]} (${cityLabel}):\n${shoppingLines}\n\n${L('✨ ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', '✨ दिव्यज्योति वैदिक पंचांग', '✨ DivyaJyoti Vedic Panchang')}`;
     try {
       await navigator.clipboard?.writeText(txt);
       setPujaNotice(
@@ -223,6 +226,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
         setPujaNotice(L('✓ ପୂଜା ପତ୍ରିକା A4 PDF ଡାଉନଲୋଡ଼ ହେଲା!', '✓ शाही पूजा पत्रिका A4 PDF डाउनलोड हुई!', '✓ Royal Puja Patrika A4 PDF saved!'));
       } else {
         const res = await exportPujaPatrikaImage(pujaPatrikaInput, mode === 'share' ? 'share' : 'download');
+        if (res === 'cancelled') return;
         setPujaNotice(
           res === 'shared'
             ? L('✓ ପୂଜା କାର୍ଡ WhatsApp ରେ ସେୟାର୍ ହେଲା!', '✓ शाही पूजा कार्ड WhatsApp पर शेयर हुआ!', '✓ Royal Puja Card shared!')
@@ -363,7 +367,7 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo(({
                   : 'bg-white/5 text-slate-300 border border-white/10'
               }`}
             >
-              🎂 {L('ବୈଦିକ ଜନ୍ମତିଥି (Tithi Birthday)', 'वैदिक जन्मतिथि (तिथि जन्मदिन)', 'Vedic Janmatithi Birthday')}
+              🎂 {L('ବୈଦିକ ଜନ୍ମତିଥି (ତିଥି ଜନ୍ମଦିନ)', 'वैदिक जन्मतिथि (तिथि जन्मदिन)', 'Vedic Janmatithi Birthday')}
             </button>
             <button
               type="button"

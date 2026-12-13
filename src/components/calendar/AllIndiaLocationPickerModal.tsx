@@ -184,8 +184,8 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
   };
 
   const handleChooseSearchPlace = (place: PlaceLocation) => {
-    const pinSuffixOr = place.pincode ? ` • ${place.pincode}` : '';
-    const pinSuffixHi = place.pincode ? ` • ${place.pincode}` : '';
+    const pinSuffixOr = place.pincode ? ` • ${localDigits(place.pincode, 'or')}` : '';
+    const pinSuffixHi = place.pincode ? ` • ${localDigits(place.pincode, 'hi')}` : '';
     const pinSuffixEn = place.pincode ? ` • PIN ${place.pincode}` : '';
     const nameLower = place.name.en.trim().toLowerCase();
     const hasDistinctDistrict = Boolean(place.district && place.district.en.trim().toLowerCase() !== nameLower);
@@ -220,7 +220,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
 
   const hasQuery = Boolean(query.trim()) && (!isPinOnly || query.trim().length >= 2);
   const title = isPinOnly
-    ? L('୬-ଅଙ୍କ PIN ଦ୍ୱାରା ସ୍ଥାନ ବାଛନ୍ତୁ', '6-अंक पिनकोड से जगह चुनें', 'Find your place by PIN code')
+    ? L('୬-ଅଙ୍କ PIN ଦ୍ୱାରା ସ୍ଥାନ ବାଛନ୍ତୁ', '६-अंक पिनकोड से जगह चुनें', 'Find your place by PIN code')
     : L('ନିଜ ସ୍ଥାନ ବାଛନ୍ତୁ', 'अपनी जगह चुनें', 'Choose your place');
 
   const dialogNode = (
@@ -233,7 +233,11 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={isPinOnly ? 'PIN Code Location Picker' : 'All-India State and District Location Picker'}
+        aria-label={
+          isPinOnly
+            ? L('ପିନ୍ କୋଡ୍ ସ୍ଥାନ ଚୟନ', 'पिनकोड स्थान चयन', 'PIN Code Location Picker')
+            : L('ସର୍ବଭାରତୀୟ ରାଜ୍ୟ ଓ ଜିଲ୍ଲା ଚୟନ', 'अखिल भारतीय राज्य व ज़िला चयन', 'All-India State and District Location Picker')
+        }
         data-testid="location-picker"
         className={`w-full ${isPinOnly ? 'sm:max-w-lg' : 'sm:max-w-2xl'} max-h-[92dvh] sm:max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-dj-bg text-dj-text border border-dj-line shadow-2xl overflow-hidden`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
@@ -285,15 +289,14 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
               e.preventDefault();
               const q = query.trim();
               if (!q) return;
-              if (searchResults.length > 0) {
-                handleChooseSearchPlace(searchResults[0]);
-                return;
-              }
+              const isExactSixDigitPin = /^[0-9୦-୯०-९]{6}$/.test(q);
               setIsSearching(true);
               try {
                 const hits = await searchPanIndiaOfflineAsync(q, 24);
                 setSearchResults(hits);
-                if (hits.length === 1) handleChooseSearchPlace(hits[0]);
+                if (hits.length === 1 || (isExactSixDigitPin && hits.length > 0)) {
+                  handleChooseSearchPlace(hits[0]);
+                }
               } finally {
                 setIsSearching(false);
               }
@@ -315,7 +318,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                 }}
                 placeholder={
                   isPinOnly
-                    ? L('୬-ଅଙ୍କ PIN (ଯଥା ୭୫୧୦୦୧)', '6 अंकों का पिनकोड (जैसे 751001)', '6-digit PIN (e.g. 751001)')
+                    ? L('୬-ଅଙ୍କ PIN (ଯଥା ୭୫୧୦୦୧)', '६ अंकों का पिनकोड (जैसे ७५१००१)', '6-digit PIN (e.g. 751001)')
                     : L('ସହର, ଗାଁ, ଜିଲ୍ଲା କିମ୍ବା PIN ଖୋଜନ୍ତୁ', 'शहर, गाँव, ज़िला या पिनकोड खोजें', 'Search town, village, district or PIN')
                 }
                 className="w-full min-h-[3rem] pl-10 pr-11 rounded-2xl bg-dj-surface border border-dj-line focus:border-dj-accent focus:outline-none text-base text-dj-text placeholder:text-dj-muted"
@@ -361,9 +364,11 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                       <span className="block text-[0.75rem] text-dj-muted truncate">
                         {Array.from(
                           new Set(
-                            [place.district?.[language], place.state[language], place.pincode ? `PIN ${place.pincode}` : undefined].filter(
-                              (v): v is string => Boolean(v)
-                            )
+                            [
+                              place.district?.[language],
+                              place.state[language],
+                              place.pincode ? `${L('ପିନ୍', 'पिन', 'PIN')} ${localDigits(place.pincode, language)}` : undefined,
+                            ].filter((v): v is string => Boolean(v))
                           )
                         ).join(' • ')}
                       </span>
@@ -376,7 +381,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                   {isPinOnly
                     ? L(
                         `PIN "${query}" ମିଳିଲା ନାହିଁ — ଠିକ୍ ୬-ଅଙ୍କ PIN ଦିଅନ୍ତୁ।`,
-                        `पिनकोड "${query}" नहीं मिला — सही 6 अंकों का पिनकोड डालें।`,
+                        `पिनकोड "${query}" नहीं मिला — सही ६ अंकों का पिनकोड डालें।`,
                         `PIN "${query}" not found — please check the 6 digits.`
                       )
                     : L(

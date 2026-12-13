@@ -33,6 +33,7 @@ import { entitlementService } from '../../core/commerce/entitlementService';
 import {
   STATUS_PACK_POSTER_CREDITS,
   STATUS_PACK_VIDEO_CREDITS,
+  formatPlanPrice,
   getPlanBySku,
   type PlanSku,
 } from '../../core/commerce/plans';
@@ -206,8 +207,12 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   host = 'page',
 }) => {
   const { language, formatNumber, tTithiFromKey, tNakshatra } = useI18n();
-  useCommerce();
+  const commerce = useCommerce();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const priceForSku = (sku: PlanSku) => {
+    const plan = getPlanBySku(sku);
+    return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
+  };
 
   // ── Daily Gita verse for the selected date (or the verse shown on the hero) ──
   const dailyGita = useMemo(() => {
@@ -270,6 +275,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const [videoActLabel, setVideoActLabel] = useState(1);
   const videoCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoTimeRef = useRef(0);
+  const videoAbortRef = useRef<AbortController | null>(null);
   const loadedImagesRef = useRef<LoadedRoyalImages>({ appLogo: null, recipientPhoto: null, senderPhoto: null });
 
   const [unlockSheetOpen, setUnlockSheetOpen] = useState(false);
@@ -280,7 +286,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     setEventDateStr(selectedDayInfo.dateStr);
   }, [selectedDayInfo.dateStr]);
 
-  useEffect(() => () => stopLiveMusicPreview(), []);
+  useEffect(() => () => {
+    stopLiveMusicPreview();
+    videoAbortRef.current?.abort();
+    videoAbortRef.current = null;
+  }, []);
 
   // Coming festivals for this state (computed after the first paint; the scan runs the real engine day by day).
   useEffect(() => {
@@ -838,9 +848,18 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         );
         return;
       }
-      const res = await downloadOrShareRoyalVideo({ ...videoBase, showPreviewWatermark: false }, action, (pct) =>
-        setVideoExportPct(pct)
+      videoAbortRef.current?.abort();
+      const abortCtrl = new AbortController();
+      videoAbortRef.current = abortCtrl;
+      const res = await downloadOrShareRoyalVideo(
+        { ...videoBase, showPreviewWatermark: false },
+        action,
+        (pct) => {
+          if (!abortCtrl.signal.aborted) setVideoExportPct(pct);
+        },
+        abortCtrl.signal
       );
+      if (abortCtrl.signal.aborted) return;
       if (res === 'cancelled') {
         setStatusFeedback(cancelledMsg());
         return;
@@ -853,6 +872,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
           : L('✓ ଭିଡିଓ ଫୋନରେ ସେଭ୍ ହେଲା!', '✓ वीडियो फ़ोन में सेव हो गया!', '✓ Video saved to your phone!')
       );
     } finally {
+      videoAbortRef.current = null;
       setStatusBusy('none');
       setVideoExportPct(0);
     }
@@ -1672,7 +1692,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   onClick={() => void handleBuy('status_pack_19')}
                   className="min-h-[3rem] rounded-xl bg-dj-surface border border-dj-line px-2 text-[0.8125rem] font-semibold text-dj-text inline-flex flex-col items-center justify-center cursor-pointer active:scale-95 disabled:opacity-60"
                 >
-                  <span>{buyBusy === 'status_pack_19' ? '…' : `₹${formatNumber(getPlanBySku('status_pack_19')?.priceInr ?? 0)}`}</span>
+                  <span>{buyBusy === 'status_pack_19' ? '…' : priceForSku('status_pack_19')}</span>
                   <span className="text-[0.6875rem] font-medium text-dj-muted">{L('ଶୁଭ ପ୍ୟାକ୍', 'शुभ पैक', 'Shubh Pack')}</span>
                 </button>
                 <button
@@ -1682,7 +1702,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   onClick={() => void handleBuy('status_vip_annual_99')}
                   className="min-h-[3rem] rounded-xl bg-dj-accent text-dj-on-accent px-2 text-[0.8125rem] font-semibold inline-flex flex-col items-center justify-center cursor-pointer active:scale-95 disabled:opacity-60"
                 >
-                  <span>{buyBusy === 'status_vip_annual_99' ? '…' : `₹${formatNumber(getPlanBySku('status_vip_annual_99')?.priceInr ?? 0)}`}</span>
+                  <span>{buyBusy === 'status_vip_annual_99' ? '…' : priceForSku('status_vip_annual_99')}</span>
                   <span className="text-[0.6875rem] font-medium opacity-90">{L('VIP • ୧ ବର୍ଷ', 'VIP • १ साल', 'VIP • 1 year')}</span>
                 </button>
               </div>

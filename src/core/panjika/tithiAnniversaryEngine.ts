@@ -4,6 +4,8 @@ import {
   formatOdiaTimeWindow,
   minutesToHindiTimeStr,
   minutesToOdiaTimeStr,
+  NAKSHATRA_HI_MAP,
+  NAKSHATRA_OR_MAP,
 } from './odia_calendar_engine';
 import { calculatePanjika } from './panjika_engine';
 import { civilDate, istInstantFromMinutes } from '../astronomy/istTime';
@@ -56,9 +58,18 @@ export function calculateVedicTithiAnniversary(options: {
   const clampedTargetYear = Math.max(1900, Math.min(2150, Math.round(targetYear)));
 
   const srcDate = civilDate(sy, sm - 1, sd);
+  // Reject invalid calendar dates like 1995-02-31 that JavaScript Date silently rolls over
+  if (
+    srcDate.getFullYear() !== sy ||
+    srcDate.getMonth() !== sm - 1 ||
+    srcDate.getDate() !== sd
+  ) {
+    return null;
+  }
   const srcInfo = calculateOdiaCalendarDay(srcDate, lat, lon, editionId, stateEn);
 
-  const targetMonthId = srcInfo.lunarMonthId;
+  const getEffectiveMonthId = (info: DynamicOdiaDayInfo) => info.displayLunarMonthId || info.lunarMonthId;
+  const targetMonthId = getEffectiveMonthId(srcInfo);
   const targetIsShukla = srcInfo.isShukla;
   const targetTithiNum = srcInfo.tithiNumber;
 
@@ -76,8 +87,9 @@ export function calculateVedicTithiAnniversary(options: {
 
     // Annual Janmatithi & Shraddha are observed in Shuddha (Nija) Masa, skipping Adhika Masa unless born in Adhika Masa
     if (dayInfo.isAdhikaMasa && !srcInfo.isAdhikaMasa) continue;
-    if (dayInfo.lunarMonthId !== targetMonthId) continue;
+    if (getEffectiveMonthId(dayInfo) !== targetMonthId) continue;
 
+    const adhikaMatchBonus = srcInfo.isAdhikaMasa && dayInfo.isAdhikaMasa ? 40 : 0;
     let score = 0;
     if (mode === 'shraddha') {
       // Pitru Shraddha prioritizes Aparahna-vyapini Tithi (evaluated during afternoon Kutapa/Aparahna window)
@@ -96,22 +108,22 @@ export function calculateVedicTithiAnniversary(options: {
       const udayaMatches =
         dayInfo.tithiNumber === targetTithiNum && dayInfo.isShukla === targetIsShukla;
       if (aparahnaMatches) {
-        score += 120;
+        score += 120 + adhikaMatchBonus;
         if (udayaMatches) score += 20;
       } else if (udayaMatches) {
-        score += 90;
+        score += 90 + adhikaMatchBonus;
       }
-      if (score > 0 && bestScore < 90) {
+      if (score > 0 && bestScore < 90 + adhikaMatchBonus) {
         score += 5;
       }
     } else if (dayInfo.tithiNumber === targetTithiNum && dayInfo.isShukla === targetIsShukla) {
-      score += 100;
+      score += 100 + adhikaMatchBonus;
       // If same Janma Nakshatra also aligns, supreme Yoga!
       if (dayInfo.panjika.nakshatra.nameKey === srcInfo.panjika.nakshatra.nameKey) {
         score += 25;
       }
       // Prefer first Udaya-Vyapini occurrence to avoid duplicate day selection
-      if (bestScore < 100) {
+      if (bestScore < 100 + adhikaMatchBonus) {
         score += 10;
       }
     }
@@ -122,14 +134,67 @@ export function calculateVedicTithiAnniversary(options: {
     }
   }
 
-  // Fallback if Kshaya Tithi skipped exact sunrise tithi in that lunar month: match closest tithi step
+  // Fallback 1: Kshaya Tithi recovery (e.g. Shukla Pratipada or any tithi skipped between two sunrises — check midday/afternoon touch!)
+  if (!bestMatch) {
+    let bestTouchScore = -1;
+    for (let i = 0; i < daysInTargetYear; i++) {
+      const dt = civilDate(clampedTargetYear, 0, 1 + i);
+      const dayInfo = calculateOdiaCalendarDay(dt, lat, lon, editionId, stateEn);
+      if (dayInfo.isAdhikaMasa && !srcInfo.isAdhikaMasa) continue;
+      // For Kshaya Shukla Pratipada (tithi 1), the midday/pradosha touch can occur on the Amavasya day just before Shukla Dwitiya
+      const monthMatches = getEffectiveMonthId(dayInfo) === targetMonthId;
+      const prevAmavasyaForPratipada = targetTithiNum === 1 && dayInfo.tithiNumber === 30;
+      if (!monthMatches && !prevAmavasyaForPratipada) continue;
+
+      const srMin = parseClockMinutes(dayInfo.panjika.sunrise, 360);
+      const ssMin = parseClockMinutes(dayInfo.panjika.sunset, 1080);
+      const daySpan = ssMin > srMin ? ssMin - srMin : 720;
+      const sampleMins = [
+        Math.round(srMin + daySpan * 0.5), // Madhyahna
+        Math.round(srMin + daySpan * 0.75), // Aparahna
+        ssMin + 36, // Pradosha
+      ];
+      let touched = false;
+      for (const smMin of sampleMins) {
+        const inst = istInstantFromMinutes(
+          { year: dayInfo.gregorianYear, month: dayInfo.gregorianMonth, day: dayInfo.dayOfMonth },
+          smMin
+        );
+        const p = calculatePanjika(inst, lat, lon);
+        if (p.tithi.number === targetTithiNum && (p.tithi.paksha === 'Shukla') === targetIsShukla) {
+          // Verify next day belongs to the target lunar month when checking Amavasya eve for Shukla Pratipada
+          if (prevAmavasyaForPratipada) {
+            const nextInfo = calculateOdiaCalendarDay(
+              civilDate(clampedTargetYear, 0, 1 + i + 1),
+              lat,
+              lon,
+              editionId,
+              stateEn
+            );
+            if (getEffectiveMonthId(nextInfo) !== targetMonthId) continue;
+          }
+          touched = true;
+          break;
+        }
+      }
+      if (touched) {
+        const touchScore = 80 + (srcInfo.isAdhikaMasa && dayInfo.isAdhikaMasa ? 40 : 0);
+        if (touchScore > bestTouchScore) {
+          bestTouchScore = touchScore;
+          bestMatch = dayInfo;
+        }
+      }
+    }
+  }
+
+  // Fallback 2: Closest tithi step in same lunar month & paksha
   if (!bestMatch) {
     for (let i = 0; i < daysInTargetYear; i++) {
       const dt = civilDate(clampedTargetYear, 0, 1 + i);
       const dayInfo = calculateOdiaCalendarDay(dt, lat, lon, editionId, stateEn);
       if (dayInfo.isAdhikaMasa && !srcInfo.isAdhikaMasa) continue;
       if (
-        dayInfo.lunarMonthId === targetMonthId &&
+        getEffectiveMonthId(dayInfo) === targetMonthId &&
         dayInfo.isShukla === targetIsShukla &&
         Math.abs(dayInfo.tithiNumber - targetTithiNum) <= 1
       ) {
@@ -158,10 +223,11 @@ export function calculateVedicTithiAnniversary(options: {
     en: isAmavasya ? 'Amavasya' : `${srcInfo.isShukla ? 'Shukla' : 'Krishna'} ${tithiNameEn}`,
   };
 
+  const nakKey = bestMatch.panjika.nakshatra.nameKey;
   const nakshatraLabel = {
-    or: bestMatch.panjika.nakshatra.nameKey,
-    hi: bestMatch.panjika.nakshatra.nameKey,
-    en: bestMatch.panjika.nakshatra.nameKey,
+    or: NAKSHATRA_OR_MAP[nakKey] || nakKey,
+    hi: NAKSHATRA_HI_MAP[nakKey] || nakKey,
+    en: nakKey,
   };
 
   const matchSrMin = parseClockMinutes(bestMatch.panjika.sunrise, 360);
@@ -227,7 +293,7 @@ export function calculateVedicTithiAnniversary(options: {
     sourceDateStr,
     targetYear: clampedTargetYear,
     lunarMonthId: targetMonthId,
-    lunarMonthLabel: srcInfo.lunarMonthName,
+    lunarMonthLabel: bestMatch.lunarMonthName,
     isShukla: targetIsShukla,
     tithiNumber: targetTithiNum,
     tithiLabel,

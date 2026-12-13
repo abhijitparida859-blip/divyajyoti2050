@@ -1200,23 +1200,25 @@ export function renderRoyalVideoFrame(
       ctx.fillStyle = pal.inkAccent;
       ctx.font = `italic 900 32px ${fontSerif}`;
       ctx.fillText(
-        lang === 'or' ? 'ସ୍ଥାନ (Venue)' : lang === 'hi' ? 'स्थल (Venue)' : 'Venue',
+        lang === 'or' ? 'ସ୍ଥାନ' : lang === 'hi' ? 'स्थल' : 'Venue',
         cx,
         yCursor
       );
       ctx.fillStyle = pal.inkPrimary;
       ctx.font = `bold 23px ${fontSans}`;
       const locFallback = formatCityWithState(spec.cityLabel, spec.stateLabel);
-      wrapLines(ctx, venueTxt || locFallback, W - 190, 2).forEach((ln, idx) => {
+      const venueLines = wrapLines(ctx, venueTxt || locFallback, W - 190, 2);
+      venueLines.forEach((ln, idx) => {
         ctx.fillText(ln, cx, yCursor + 36 + idx * 30);
       });
+      const afterVenueY = yCursor + 36 + Math.max(1, venueLines.length) * 30;
       if (dressTxt) {
         ctx.fillStyle = pal.inkAccent;
         ctx.font = `bold 17.5px ${fontSans}`;
-        ctx.fillText(fitLine(ctx, `👗 ${dressTxt}`, W - 210), cx, yCursor + 82);
-        yCursor += 120;
+        ctx.fillText(fitLine(ctx, `👗 ${dressTxt}`, W - 210), cx, afterVenueY + 8);
+        yCursor = afterVenueY + 40;
       } else {
-        yCursor += 105;
+        yCursor = afterVenueY + 26;
       }
     } else if (spec.gitaMeaning) {
       // Show Daily Gita wisdom snippet on Act 3 for non-venue cards
@@ -1340,9 +1342,10 @@ export function isRoyalVideoRecordingSupported(): boolean {
  */
 export async function exportRoyalGreetingVideoBlob(
   spec: RoyalVideoSpec,
-  onProgress?: (pct: number) => void
+  onProgress?: (pct: number) => void,
+  signal?: AbortSignal
 ): Promise<{ blob: Blob; ext: 'mp4' | 'webm' } | null> {
-  if (!isRoyalVideoRecordingSupported()) return null;
+  if (!isRoyalVideoRecordingSupported() || signal?.aborted) return null;
 
   const W = 720;
   const H = 1280;
@@ -1353,12 +1356,37 @@ export async function exportRoyalGreetingVideoBlob(
   if (!ctx) return null;
 
   const images = await preloadRoyalVideoImages({ ...spec, showPreviewWatermark: false });
+  if (signal?.aborted) return null;
+
   const captureCanvas = canvas as HTMLCanvasElement & { captureStream: (fps?: number) => MediaStream };
   const stream = captureCanvas.captureStream(30);
 
   let audioCleanup: (() => void) | null = null;
+  const releaseMediaResources = () => {
+    if (audioCleanup) {
+      try {
+        audioCleanup();
+      } catch {
+        /* ignore */
+      }
+      audioCleanup = null;
+    }
+    stream.getTracks().forEach((tr) => {
+      try {
+        tr.stop();
+      } catch {
+        /* ignore */
+      }
+    });
+  };
+
   if (spec.includeMusic !== false) {
     const music = await createRichMusicExportTrack(spec.musicTrackId, ROYAL_VIDEO_DURATION_SEC, spec.customAudioUrl);
+    if (signal?.aborted) {
+      music.stop?.();
+      releaseMediaResources();
+      return null;
+    }
     if (music.track) {
       stream.addTrack(music.track);
       audioCleanup = music.stop;
@@ -1372,15 +1400,26 @@ export async function exportRoyalGreetingVideoBlob(
     'video/webm;codecs=vp8,opus',
     'video/webm',
   ];
-  const chosenMime =
+  let chosenMime =
     mimeCandidates.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) ||
     'video/webm';
-  const ext: 'mp4' | 'webm' = chosenMime.includes('mp4') ? 'mp4' : 'webm';
 
-  const recorder = new MediaRecorder(stream, {
-    mimeType: chosenMime,
-    videoBitsPerSecond: 3_200_000,
-  });
+  let recorder: MediaRecorder;
+  try {
+    recorder = new MediaRecorder(stream, {
+      mimeType: chosenMime,
+      videoBitsPerSecond: 3_200_000,
+    });
+  } catch {
+    try {
+      recorder = new MediaRecorder(stream);
+      chosenMime = recorder.mimeType || 'video/webm';
+    } catch {
+      releaseMediaResources();
+      return null;
+    }
+  }
+  const ext: 'mp4' | 'webm' = chosenMime.includes('mp4') ? 'mp4' : 'webm';
 
   const chunks: BlobPart[] = [];
   recorder.ondataavailable = (ev) => {
@@ -1388,40 +1427,114 @@ export async function exportRoyalGreetingVideoBlob(
   };
 
   return new Promise((resolve) => {
+    let settled = false;
     let rafId = 0;
+    let bgIntervalId: ReturnType<typeof setInterval> | null = null;
+    let hardStopTimerId: ReturnType<typeof setTimeout> | null = null;
     const startMs = performance.now();
     const totalMs = ROYAL_VIDEO_DURATION_SEC * 1000;
 
+    const cleanupTimers = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (bgIntervalId !== null) {
+        clearInterval(bgIntervalId);
+        bgIntervalId = null;
+      }
+      if (hardStopTimerId !== null) {
+        clearTimeout(hardStopTimerId);
+        hardStopTimerId = null;
+      }
+      signal?.removeEventListener('abort', handleAbort);
+    };
+
+    const finish = (out: { blob: Blob; ext: 'mp4' | 'webm' } | null) => {
+      if (settled) return;
+      settled = true;
+      cleanupTimers();
+      releaseMediaResources();
+      resolve(out);
+    };
+
+    const stopRecording = () => {
+      if (recorder.state !== 'inactive') {
+        try {
+          recorder.stop();
+        } catch {
+          finish(null);
+        }
+      }
+    };
+
+    const handleAbort = () => {
+      stopRecording();
+      finish(null);
+    };
+
+    if (signal) {
+      if (signal.aborted) {
+        handleAbort();
+        return;
+      }
+      signal.addEventListener('abort', handleAbort, { once: true });
+    }
+
     recorder.onstop = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      if (audioCleanup) audioCleanup();
-      stream.getTracks().forEach((tr) => tr.stop());
+      if (signal?.aborted) {
+        finish(null);
+        return;
+      }
       onProgress?.(100);
-      const blob = new Blob(chunks, { type: chosenMime.split(';')[0] });
-      resolve(blob.size > 0 ? { blob, ext } : null);
+      const blob = new Blob(chunks, { type: (recorder.mimeType || chosenMime).split(';')[0] });
+      finish(blob.size > 0 ? { blob, ext } : null);
     };
 
     recorder.onerror = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      if (audioCleanup) audioCleanup();
-      stream.getTracks().forEach((tr) => tr.stop());
-      resolve(null);
+      finish(null);
     };
 
-    const tick = () => {
+    const stepFrame = () => {
+      if (settled) return;
       const elapsedMs = performance.now() - startMs;
       const elapsedSec = Math.min(ROYAL_VIDEO_DURATION_SEC, elapsedMs / 1000);
       renderRoyalVideoFrame(ctx, W, H, elapsedSec, { ...spec, showPreviewWatermark: false }, images);
       onProgress?.(Math.min(99, Math.round((elapsedMs / totalMs) * 100)));
-      if (elapsedMs < totalMs) {
-        rafId = requestAnimationFrame(tick);
-      } else if (recorder.state !== 'inactive') {
-        recorder.stop();
+      if (elapsedMs >= totalMs) {
+        stopRecording();
       }
     };
 
+    const tick = () => {
+      if (settled) return;
+      stepFrame();
+      if (performance.now() - startMs < totalMs && !settled) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    // Background-tab / screen-dim watchdog ensures rendering & stop() never hang when rAF pauses
+    bgIntervalId = setInterval(() => {
+      if (settled) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        stepFrame();
+      } else if (performance.now() - startMs >= totalMs) {
+        stopRecording();
+      }
+    }, 150);
+
+    hardStopTimerId = setTimeout(() => {
+      stopRecording();
+    }, totalMs + 800);
+
     renderRoyalVideoFrame(ctx, W, H, 0, { ...spec, showPreviewWatermark: false }, images);
-    recorder.start(250);
+    try {
+      recorder.start(250);
+    } catch {
+      finish(null);
+      return;
+    }
     rafId = requestAnimationFrame(tick);
   });
 }
@@ -1429,9 +1542,11 @@ export async function exportRoyalGreetingVideoBlob(
 export async function downloadOrShareRoyalVideo(
   spec: RoyalVideoSpec,
   action: 'download' | 'share',
-  onProgress?: (pct: number) => void
+  onProgress?: (pct: number) => void,
+  signal?: AbortSignal
 ): Promise<'shared' | 'downloaded' | 'cancelled' | 'unsupported'> {
-  const res = await exportRoyalGreetingVideoBlob(spec, onProgress);
+  const res = await exportRoyalGreetingVideoBlob(spec, onProgress, signal);
+  if (signal?.aborted) return 'cancelled';
   if (!res) return 'unsupported';
   const fileName = `DivyaJyoti-${spec.occasion}-${spec.dayInfo.dateStr}.${res.ext}`;
   const appName = getOfficialAppBrandName(spec.language, spec.stateEn);

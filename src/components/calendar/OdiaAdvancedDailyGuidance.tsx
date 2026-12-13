@@ -60,6 +60,10 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
 }) => {
   const { formatNumber, tTithiFromKey, tVaara, tNakshatra, formatTime } = useI18n();
   const isAbhijitAuspicious = dayInfo.panjika?.muhurtas?.abhijit?.isAuspicious !== false;
+  const isOdishaContext = useMemo(
+    () => inferStateFromLocation(selectedCity) === 'Odisha',
+    [selectedCity]
+  );
 
   // Format Abhijit Muhurta string from time strings (only auspicious when not Wednesday)
   const abhijitStr = useMemo(() => {
@@ -75,12 +79,23 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     return `${formatTime(start)} - ${formatTime(end)}`;
   }, [dayInfo, formatTime]);
 
-  // Format Amrita Bela cleanly per selected language (no Odia leak in Hindi/English)
+  // Format Odisha Amrita Bela (strictly Odisha-only); outside Odisha use Pan-India Vijaya Muhurta / Shubha Choghadiya
   const amritaBelaStr = useMemo(() => {
+    if (!isOdishaContext) {
+      const vijaya = dayInfo.advanceMuhurtas?.vijaya?.[language];
+      if (vijaya) {
+        return language === 'or'
+          ? `ବିଜୟ ମୁହୂର୍ତ୍ତ: ${vijaya}`
+          : language === 'hi'
+          ? `विजय मुहूर्त: ${vijaya}`
+          : `Vijaya Muhurta: ${vijaya}`;
+      }
+      return language === 'or' ? 'ଶୁଭ ଚୌଘଡ଼ିଆ' : language === 'hi' ? 'शुभ चौघड़िया' : 'Shubha Choghadiya';
+    }
     if (language === 'or') return dayInfo.belas?.amritaOr || dayInfo.belas?.amrita || 'ଅମୃତ ବେଳା';
     if (language === 'hi') return dayInfo.belas?.amritaHi || dayInfo.belas?.amrita || 'अमृत वेला';
     return dayInfo.belas?.amritaEn || dayInfo.belas?.amrita || 'Amrita Bela';
-  }, [dayInfo, language]);
+  }, [dayInfo, language, isOdishaContext]);
 
   // Practical Daily Action Suitability Evaluator (Calculated strictly from Shastric astronomical parameters)
   const actionSuitabilities = useMemo<ActionSuitabilityItem[]>(() => {
@@ -97,13 +112,19 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     let vehicleReason = {
       or: isAbhijitAuspicious
         ? 'ସାଧାରଣ ଅନୁକୂଳ; ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତରେ କାର୍ଯ୍ୟ କରିବା ହିତକର।'
-        : 'ସାଧାରଣ ଅନୁକୂଳ; ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ ହେତୁ ଅମୃତ ବେଳାରେ କାର୍ଯ୍ୟ କରିବା ହିତକର।',
+        : isOdishaContext
+        ? 'ସାଧାରଣ ଅନୁକୂଳ; ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ ହେତୁ ଅମୃତ ବେଳାରେ କାର୍ଯ୍ୟ କରିବା ହିତକର।'
+        : 'ସାଧାରଣ ଅନୁକୂଳ; ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ ହେତୁ ବିଜୟ ମୁହୂର୍ତ୍ତ ବା ଶୁଭ ଚୌଘଡ଼ିଆରେ କାର୍ଯ୍ୟ କରିବା ହିତକର।',
       hi: isAbhijitAuspicious
         ? 'सामान्य अनुकूल; अभिजित मुहूर्त में कार्य करना शुभ है।'
-        : 'सामान्य अनुकूल; बुधवार को अभिजित वर्जित होने से अमृत वेला में कार्य करना शुभ है।',
+        : isOdishaContext
+        ? 'सामान्य अनुकूल; बुधवार को अभिजित वर्जित होने से अमृत वेला में कार्य करना शुभ है।'
+        : 'सामान्य अनुकूल; बुधवार को अभिजित वर्जित होने से विजय मुहूर्त या शुभ चौघड़िया में कार्य करना शुभ है।',
       en: isAbhijitAuspicious
         ? 'Moderately favorable; prefer Abhijit Muhurta.'
-        : 'Moderately favorable; prefer Amrita Bela / Vijaya Muhurta (Abhijit avoided on Wednesday).'
+        : isOdishaContext
+        ? 'Moderately favorable; prefer Amrita Bela / Vijaya Muhurta (Abhijit avoided on Wednesday).'
+        : 'Moderately favorable; prefer Vijaya Muhurta / Shubha Choghadiya (Abhijit avoided on Wednesday).'
     };
     if (isRikta || isAmavasya || vaaraIdx === 2) {
       vehicleStatus = 'varjita';
@@ -126,9 +147,15 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     const goldNaks = [1, 4, 8, 13, 15, 17, 27];
     let goldStatus: 'shubha' | 'madhyama' | 'varjita' = 'madhyama';
     let goldReason = {
-      or: 'ମଧ୍ୟମ ଶୁଭ; ଅମୃତ ବେଳା ବା ଶୁଭ ଚୌଘଡ଼ିଆରେ କ୍ରୟ କରିପାରିବେ।',
-      hi: 'मध्यम शुभ; अमृत बेला या शुभ चौघड़िया में क्रय करें।',
-      en: 'Moderately auspicious; buy during Amrita Bela.'
+      or: isOdishaContext
+        ? 'ମଧ୍ୟମ ଶୁଭ; ଅମୃତ ବେଳା ବା ଶୁଭ ଚୌଘଡ଼ିଆରେ କ୍ରୟ କରିପାରିବେ।'
+        : 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ବା ବିଜୟ ମୁହୂର୍ତ୍ତରେ କ୍ରୟ କରିପାରିବେ।',
+      hi: isOdishaContext
+        ? 'मध्यम शुभ; अमृत बेला या शुभ चौघड़िया में क्रय करें।'
+        : 'मध्यम शुभ; शुभ चौघड़िया या विजय मुहूर्त में क्रय करें।',
+      en: isOdishaContext
+        ? 'Moderately auspicious; buy during Amrita Bela.'
+        : 'Moderately auspicious; buy during Shubha Choghadiya or Vijaya Muhurta.'
     };
     if (isRikta || isAmavasya) {
       goldStatus = 'varjita';
@@ -151,13 +178,19 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
     let bizReason = {
       or: isAbhijitAuspicious
         ? 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ଓ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତରେ ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ।'
-        : 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ଓ ଅମୃତ ବେଳାରେ ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ।',
+        : isOdishaContext
+        ? 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ଓ ଅମୃତ ବେଳାରେ ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ।'
+        : 'ମଧ୍ୟମ ଶୁଭ; ଶୁଭ ଚୌଘଡ଼ିଆ ଓ ବିଜୟ ମୁହୂର୍ତ୍ତରେ ନିଷ୍ପତ୍ତି ନିଅନ୍ତୁ।',
       hi: isAbhijitAuspicious
         ? 'मध्यम शुभ; शुभ चौघड़िया व अभिजित मुहूर्त में कार्य करें।'
-        : 'मध्यम शुभ; शुभ चौघड़िया व अमृत वेला में कार्य करें।',
+        : isOdishaContext
+        ? 'मध्यम शुभ; शुभ चौघड़िया व अमृत वेला में कार्य करें।'
+        : 'मध्यम शुभ; शुभ चौघड़िया व विजय मुहूर्त में कार्य करें।',
       en: isAbhijitAuspicious
         ? 'Moderately good; schedule deals during Abhijit Muhurta.'
-        : 'Moderately good; schedule deals during Amrita Bela / Vijaya Muhurta.'
+        : isOdishaContext
+        ? 'Moderately good; schedule deals during Amrita Bela / Vijaya Muhurta.'
+        : 'Moderately good; schedule deals during Shubha Choghadiya / Vijaya Muhurta.'
     };
     if (isRikta || isAmavasya) {
       bizStatus = 'varjita';
@@ -314,7 +347,7 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
         }
       }
     ];
-  }, [dayInfo, abhijitStr, amritaBelaStr, isAbhijitAuspicious, isViewingToday]);
+  }, [dayInfo, abhijitStr, amritaBelaStr, isAbhijitAuspicious, isViewingToday, isOdishaContext]);
 
   // Seasonal Ayurvedic Health Recommendation
   const seasonalHealthWisdom = useMemo(() => {
@@ -489,7 +522,7 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
           {/* Ayurvedic Seasonal Rule */}
           <div className="pt-2 border-t border-slate-800/80 text-[10.5px] text-slate-300 flex items-start gap-1.5">
             <span className="text-amber-400 shrink-0 font-bold">
-              🌿 {dayInfo.rituInfo?.[language] || dayInfo.rituInfo?.or || (language === 'or' ? 'ଋତୁ' : 'Season')}:
+              🌿 {dayInfo.rituInfo?.[language] || (language === 'or' ? 'ଋତୁ' : language === 'hi' ? 'ऋतु' : 'Season')}:
             </span>
             <span className="text-slate-300 leading-relaxed">{seasonalHealthWisdom[language]}</span>
           </div>
@@ -551,7 +584,9 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
               <span className="text-emerald-400 font-bold block">
                 {isAbhijitAuspicious
                   ? language === 'or' ? '✨ ଶୁଭ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ:' : language === 'hi' ? '✨ शुभ अभिजित मुहूर्त:' : '✨ Auspicious Abhijit:'
-                  : language === 'or' ? '✨ ଶୁଭ ଅମୃତ ବେଳା (ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ):' : language === 'hi' ? '✨ शुभ अमृत वेला (बुधवार अभिजित वर्जित):' : '✨ Amrita Bela (Wed Abhijit Avoided):'}
+                  : isOdishaContext
+                  ? language === 'or' ? '✨ ଶୁଭ ଅମୃତ ବେଳା (ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ):' : language === 'hi' ? '✨ शुभ अमृत वेला (बुधवार अभिजित वर्जित):' : '✨ Amrita Bela (Wed Abhijit Avoided):'
+                  : language === 'or' ? '✨ ଶୁଭ ବିଜୟ ମୁହୂର୍ତ୍ତ (ବୁଧବାର ଅଭିଜିତ୍ ତ୍ୟାଜ୍ୟ):' : language === 'hi' ? '✨ शुभ विजय मुहूर्त (बुधवार अभिजित वर्जित):' : '✨ Vijaya Muhurta (Wed Abhijit Avoided):'}
               </span>
               <span className="text-slate-200 font-mono font-bold">
                 {isAbhijitAuspicious
@@ -631,11 +666,17 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
           <div className="pt-2 border-t border-slate-800/80 text-[10px] text-slate-400 flex items-center gap-1.5">
             <Info className="w-3 h-3 text-amber-400 shrink-0" />
             <span>
-              {language === 'or'
-                ? 'ଉପରୋକ୍ତ ରାଶି ଓ ନକ୍ଷତ୍ରଧାରୀ ବ୍ୟକ୍ତିବିଶେଷଙ୍କ ପାଇଁ ଆଜି ନୂଆ କାର୍ଯ୍ୟ, ପରୀକ୍ଷା ଓ ବାର୍ତ୍ତାଳାପରେ ଉଚ୍ଚ ସଫଳତା ପ୍ରାପ୍ତ ହେବ।'
+              {isViewingToday
+                ? language === 'or'
+                  ? 'ଉପରୋକ୍ତ ରାଶି ଓ ନକ୍ଷତ୍ରଧାରୀ ବ୍ୟକ୍ତିବିଶେଷଙ୍କ ପାଇଁ ଆଜି ନୂଆ କାର୍ଯ୍ୟ, ପରୀକ୍ଷା ଓ ବାର୍ତ୍ତାଳାପରେ ଉଚ୍ଚ ସଫଳତା ପ୍ରାପ୍ତ ହେବ।'
+                  : language === 'hi'
+                  ? 'उपरोक्त राशि व नक्षत्र वालों के लिए आज का दिन कार्यसिद्धि व सफलता हेतु विशेष फलदायी है।'
+                  : 'Individuals born under the above Nakshatras or Moon signs enjoy strong lunar support today.'
+                : language === 'or'
+                ? 'ଉପରୋକ୍ତ ରାଶି ଓ ନକ୍ଷତ୍ରଧାରୀ ବ୍ୟକ୍ତିବିଶେଷଙ୍କ ପାଇଁ ଏହି ଦିନ ନୂଆ କାର୍ଯ୍ୟ, ପରୀକ୍ଷା ଓ ବାର୍ତ୍ତାଳାପରେ ଉଚ୍ଚ ସଫଳତା ପ୍ରାପ୍ତ ହେବ।'
                 : language === 'hi'
-                ? 'उपरोक्त राशि व नक्षत्र वालों के लिए आज का दिन कार्यसिद्धि व सफलता हेतु विशेष फलदायी है।'
-                : 'Individuals born under the above Nakshatras or Moon signs enjoy strong lunar support today.'}
+                ? 'उपरोक्त राशि व नक्षत्र वालों के लिए यह दिन कार्यसिद्धि व सफलता हेतु विशेष फलदायी है।'
+                : 'Individuals born under the above Nakshatras or Moon signs enjoy strong lunar support on this date.'}
             </span>
           </div>
         </div>
@@ -696,7 +737,7 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                 </span>
                 <span className="text-slate-200 font-semibold">
                   {language === 'or' ? dayInfo.suryaRashiInfo.rashiOr : language === 'hi' ? dayInfo.suryaRashiInfo.rashiHi : dayInfo.suryaRashiInfo.rashiEn} (
-                  {language === 'or' ? dayInfo.suryaRashiInfo.degreesStrOr : dayInfo.suryaRashiInfo.degreesStrEn})
+                  {language === 'or' ? dayInfo.suryaRashiInfo.degreesStrOr : formatNumber(dayInfo.suryaRashiInfo.degreesStrEn)})
                 </span>
               </div>
               <div>
@@ -705,7 +746,7 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
                 </span>
                 <span className="text-slate-200 font-semibold">
                   {language === 'or' ? dayInfo.chandraRashiInfo.rashiOr : language === 'hi' ? dayInfo.chandraRashiInfo.rashiHi : dayInfo.chandraRashiInfo.rashiEn} (
-                  {language === 'or' ? dayInfo.chandraRashiInfo.degreesStrOr : dayInfo.chandraRashiInfo.degreesStrEn})
+                  {language === 'or' ? dayInfo.chandraRashiInfo.degreesStrOr : formatNumber(dayInfo.chandraRashiInfo.degreesStrEn)})
                 </span>
               </div>
             </div>
@@ -716,7 +757,7 @@ export const OdiaAdvancedDailyGuidance: React.FC<OdiaAdvancedDailyGuidanceProps>
               {language === 'or'
                 ? `ଅୟନାଂଶ: ${formatNumber(dayInfo.panjika.ayanamsa.toFixed(2))}° ଲାହିଡ଼ୀ`
                 : language === 'hi'
-                ? `अयनांश: ${dayInfo.panjika.ayanamsa.toFixed(2)}° लाहिड़ी`
+                ? `अयनांश: ${formatNumber(dayInfo.panjika.ayanamsa.toFixed(2))}° लाहिड़ी`
                 : `Lahiri Ayanamsha: ${dayInfo.panjika.ayanamsa.toFixed(2)}°`}
             </span>
             <span className="text-amber-400/90 font-medium">

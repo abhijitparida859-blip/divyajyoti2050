@@ -276,8 +276,13 @@ import {
   getTithiFoodRestrictionI18n,
   getTarabalaChandrabalaI18n,
   getGhataItemI18n,
-  YOGA_SHASTRIC_INFO
+  YOGA_SHASTRIC_INFO,
+  formatOdiaTimeWindow,
+  findSrimandirBeshaDay,
+  LUNAR_MONTH_TO_GREGORIAN_APPROX
 } from '../../core/panjika/odia_calendar_engine';
+import { useCommerce } from '../../core/commerce/useCommerce';
+import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
 import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import { getIstCivilDateParts, getIstClockMinutes } from '../../core/astronomy/istTime';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
@@ -440,7 +445,16 @@ export interface OdiaCalendarViewProps {
 
 export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }) => {
   const { t, language, formatNumber, tTithiFromKey, tVaara, formatTime, tNakshatra, tYoga, tKarana, tGraha } = useI18n();
+  const commerce = useCommerce();
   const malaUid = useId().replace(/:/g, '');
+  const personalPrintPlan = getPlanBySku('calendar_print_personal_5');
+  const businessPrintPlan = getPlanBySku('calendar_print_business_5');
+  const personalPrintPriceLabel = personalPrintPlan
+    ? formatNumber(formatPlanPrice(personalPrintPlan, commerce.currency))
+    : language === 'or' ? '₹୨୦' : language === 'hi' ? '₹२०' : '₹20';
+  const businessPrintPriceLabel = businessPrintPlan
+    ? formatNumber(formatPlanPrice(businessPrintPlan, commerce.currency))
+    : language === 'or' ? '₹୯୯' : language === 'hi' ? '₹९९' : '₹99';
 
   const navigateToTab = (tab: NavTab) => {
     if (onNavigate) {
@@ -621,24 +635,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   const [selectedGhataRashiIdx, setSelectedGhataRashiIdx] = useState<number>(0); // 0 = Mesha
   const [sankalpaDevoteeName, setSankalpaDevoteeName] = useState<string>('');
   const [sankalpaGotra, setSankalpaGotra] = useState<string>('');
-  const [sankalpaPurpose, setSankalpaPurpose] = useState<string>(() => {
-    const initLoc = getSavedUserLocation() || ODISHA_CITIES[0];
-    const initIsOdisha = inferStateFromLocation(initLoc) === 'Odisha';
-    return initIsOdisha
-      ? 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଶ୍ରୀଜଗନ୍ନାଥ ପ୍ରୀତି'
-      : 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଈଶ୍ୱର ପ୍ରୀତି';
-  });
-  useEffect(() => {
-    setSankalpaPurpose((prev) => {
-      if (!isOdishaState && prev === 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଶ୍ରୀଜଗନ୍ନାଥ ପ୍ରୀତି') {
-        return 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଈଶ୍ୱର ପ୍ରୀତି';
-      }
-      if (isOdishaState && prev === 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଈଶ୍ୱର ପ୍ରୀତି') {
-        return 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଶ୍ରୀଜଗନ୍ନାଥ ପ୍ରୀତି';
-      }
-      return prev;
-    });
-  }, [isOdishaState]);
+  const [sankalpaPurpose, setSankalpaPurpose] = useState<string>('daily_puja');
   const [isPlayingSankalpaAudio, setIsPlayingSankalpaAudio] = useState<boolean>(false);
   const [sankalpaMode, setSankalpaMode] = useState<'sankalpa' | 'stotras'>(() => {
     if (typeof window !== 'undefined') {
@@ -682,7 +679,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
         if (recEd) {
           setSelectedPanjika((prev) => (stateChanged || !isPanIndiaPanchangId(prev.id) ? recEd : prev));
         }
-        setSelectedStotraId((prev) => (prev === 'ashtakam' ? 'gayatri' : prev));
+        setSelectedStotraId((prev) => (prev === 'ashtakam' ? 'ganesha_vishnu' : prev));
       } else {
         setSelectedPanjika((prev) => (isPanIndiaPanchangId(prev.id) ? ODIA_PANJIKA_EDITIONS[0] : prev));
       }
@@ -825,7 +822,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
       if (muhurtaDaySet.has(d.dayOfMonth)) muhurta++;
     }
     return { ekadashi, purnimaAmavasya, sankranti, besha, muhurta, holiday, bank };
-  }, [monthDays, monthMuhurtas]);
+  }, [monthDays, monthMuhurtas, isOdishaState]);
 
   // Perpetual year dropdown options (1900–2150 + dynamically includes currentYear even beyond 2150!)
   const perpetualYearOptions = useMemo(() => {
@@ -846,8 +843,9 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   const yearEclipses = useMemo(() => {
     if (viewMode !== 'eclipses') return [];
     const targetYr = eclipseFilterYear || currentYear;
-    return calculateEclipsesForYear(targetYr, selectedCity.lat, selectedCity.lon);
-  }, [viewMode, eclipseFilterYear, currentYear, selectedCity.lat, selectedCity.lon]);
+    const isAmanta = selectedPanjika.id === 'amanta_west_south';
+    return calculateEclipsesForYear(targetYr, selectedCity.lat, selectedCity.lon, isAmanta);
+  }, [viewMode, eclipseFilterYear, currentYear, selectedCity.lat, selectedCity.lon, selectedPanjika.id]);
 
   // Filtered 56 Bhogas (matches Odia, Hindi, and English names & localized ingredients)
   const filteredBhogas = useMemo(() => {
@@ -921,29 +919,31 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
     () => calculatePanjika(liveNow, selectedCity.lat, selectedCity.lon),
     [liveNow, selectedCity.lat, selectedCity.lon]
   );
-  const liveTodayPanjika = isSelectedToday ? liveNowPanjika : null;
-  const hasLiveTithiTransitioned = Boolean(
-    isSelectedToday && liveNowPanjika.tithi.nameKey !== selectedDayInfo.panjika.tithi.nameKey
+  const selectedSunriseMinutes = useMemo(
+    () => parseAmPmClockTime(selectedDayInfo.panjika.sunrise)?.total ?? 360,
+    [selectedDayInfo.panjika.sunrise]
   );
-  const activeDayPanjika = isSelectedToday ? liveNowPanjika : selectedDayInfo.panjika;
+  // Pre-sunrise (00:00–sunrise) belongs to the previous Vedic day; only apply live Tithi override once today's sunrise has occurred.
+  const canApplyLiveTodayOverride = isSelectedToday && liveIstClockMinutes >= selectedSunriseMinutes;
+  const liveTodayPanjika = canApplyLiveTodayOverride ? liveNowPanjika : null;
+  const hasLiveTithiTransitioned = Boolean(
+    canApplyLiveTodayOverride && liveNowPanjika.tithi.nameKey !== selectedDayInfo.panjika.tithi.nameKey
+  );
+  const activeDayPanjika = canApplyLiveTodayOverride ? liveNowPanjika : selectedDayInfo.panjika;
   const activeDayIsShukla = activeDayPanjika.tithi.paksha === 'Shukla';
-  const activeDayIsPurnima = activeDayPanjika.tithi.number === 15;
-  const activeDayIsEkadashi = activeDayPanjika.tithi.number === 11 || activeDayPanjika.tithi.number === 26;
-  const activeDayIsAmavasya = activeDayPanjika.tithi.number === 30;
   const activeDaySelectedInfo = useMemo(
     () =>
-      isSelectedToday
+      canApplyLiveTodayOverride
         ? {
             ...selectedDayInfo,
             panjika: liveNowPanjika,
             tithiNumber: liveNowPanjika.tithi.number,
             isShukla: activeDayIsShukla,
-            isEkadashi: activeDayIsEkadashi,
-            isPurnima: activeDayIsPurnima,
-            isAmavasya: activeDayIsAmavasya,
+            // isEkadashi / isPurnima / isAmavasya stay those of the day: the fast does not end (or begin)
+            // when the tithi changes in the afternoon.
           }
         : selectedDayInfo,
-    [selectedDayInfo, isSelectedToday, liveNowPanjika, activeDayIsShukla, activeDayIsEkadashi, activeDayIsPurnima, activeDayIsAmavasya]
+    [selectedDayInfo, canApplyLiveTodayOverride, liveNowPanjika, activeDayIsShukla]
   );
 
   const liveClockParam = isSelectedToday ? liveIstClockMinutes : -1;
@@ -1152,14 +1152,23 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   };
 
   // Centralized Location + Auto-Recommended State Panchang Pairing
-  const applySelectedLocation = (nextLoc: OdishaCityLocation, customToast?: string, durationMs = 3400) => {
+  const applySelectedLocation = (
+    nextLoc: OdishaCityLocation,
+    customToast?: string,
+    durationMs = 3400,
+    preferredEdition?: OdiaPanjikaEdition
+  ) => {
     const prevState = inferStateFromLocation(selectedCity);
     const nextState = inferStateFromLocation(nextLoc);
     setSelectedCity(nextLoc);
     saveUserLocation(nextLoc);
+    prevSyncedStateRef.current = nextState;
 
-    let activeEd = selectedPanjika;
-    if (nextState !== prevState || (nextState !== 'Odisha' && !isPanIndiaPanchangId(selectedPanjika.id))) {
+    let activeEd = preferredEdition || selectedPanjika;
+    if (preferredEdition) {
+      setSelectedPanjika(preferredEdition);
+      saveSelectedPanjikaEdition(preferredEdition.id);
+    } else if (nextState !== prevState || (nextState !== 'Odisha' && !isPanIndiaPanchangId(selectedPanjika.id))) {
       const recId = getRecommendedPanjikaForState(nextState);
       const recEd = ALL_PANCHANG_EDITIONS.find(p => p.id === recId);
       if (recEd && recEd.id !== selectedPanjika.id) {
@@ -1167,31 +1176,12 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
         setSelectedPanjika(recEd);
         saveSelectedPanjikaEdition(recEd.id);
       }
-      if (nextState !== 'Odisha') {
-        if (gridFilter === 'besha') setGridFilter('all');
-        if (festivalFilterType === 'jagannath') setFestivalFilterType('all');
-        if (viewMode === 'srimandir') setViewMode('month');
-        if (selectedStotraId === 'ashtakam') setSelectedStotraId('gayatri');
-        if (sankalpaPurpose.includes('ଶ୍ରୀଜଗନ୍ନାଥ') || sankalpaPurpose.includes('भगवत्प्रीति')) {
-          setSankalpaPurpose(
-            language === 'or'
-              ? 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଈଶ୍ୱର ପ୍ରୀତି'
-              : language === 'hi'
-              ? 'दैनिक नित्यपूजा एवं ईश्वर प्रीति'
-              : 'Daily Nitya Puja & Divine Devotion'
-          );
-        }
-      } else {
-        if (sankalpaPurpose.includes('ଈଶ୍ୱର ପ୍ରୀତି') || sankalpaPurpose.includes('ईश्वर प्रीति')) {
-          setSankalpaPurpose(
-            language === 'or'
-              ? 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଶ୍ରୀଜଗନ୍ନାଥ ପ୍ରୀତି'
-              : language === 'hi'
-              ? 'दैनिक नित्यपूजा एवं भगवत्प्रीति'
-              : 'Daily Nitya Puja & Devotion'
-          );
-        }
-      }
+    }
+    if (nextState !== 'Odisha') {
+      if (gridFilter === 'besha') setGridFilter('all');
+      if (festivalFilterType === 'jagannath') setFestivalFilterType('all');
+      if (viewMode === 'srimandir') setViewMode('month');
+      if (selectedStotraId === 'ashtakam') setSelectedStotraId('ganesha_vishnu');
     }
 
     if (customToast) {
@@ -1240,17 +1230,10 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
       selectedCity,
       sankalpaDevoteeName.trim() || (language === 'or' ? 'ଭକ୍ତ' : language === 'hi' ? 'भक्त' : 'Devotee'),
       sankalpaGotra.trim() || (language === 'or' ? 'କାଶ୍ୟପ' : language === 'hi' ? 'कश्यप' : 'Kashyapa'),
-      sankalpaPurpose.trim() ||
-        (language === 'or'
-          ? isOdishaState
-            ? 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଶ୍ରୀଜଗନ୍ନାଥ ପ୍ରୀତି'
-            : 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଈଶ୍ୱର ପ୍ରୀତି'
-          : language === 'hi'
-          ? 'दैनिक नित्यपूजा एवं ईश्वर प्रीति'
-          : 'Daily Nitya Puja'),
+      sankalpaPurpose.trim() || 'daily_puja',
       isSelectedToday
     );
-  }, [selectedDayInfo, selectedCity, sankalpaDevoteeName, sankalpaGotra, sankalpaPurpose, language, isOdishaState, isSelectedToday]);
+  }, [selectedDayInfo, selectedCity, sankalpaDevoteeName, sankalpaGotra, sankalpaPurpose, language, isSelectedToday]);
 
   // Audio Recitation Toggle
   const toggleSankalpaAudio = (text: string) => {
@@ -1298,15 +1281,19 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
         f.nameOr.toLowerCase().includes(q) ||
         f.nameHi.toLowerCase().includes(q) ||
         f.nameEn.toLowerCase().includes(q) ||
-        f.descriptionOr.toLowerCase().includes(q)
+        f.descriptionOr.toLowerCase().includes(q) ||
+        (f.descriptionHi || '').toLowerCase().includes(q) ||
+        (f.descriptionEn || '').toLowerCase().includes(q)
       );
       const matchTithi = tTithiFromKey(dayInfo.panjika.tithi.nameKey).toLowerCase().includes(q);
+      const matchNak = tNakshatra(dayInfo.panjika.nakshatra.nameKey).toLowerCase().includes(q);
       const matchVaara = tVaara(dayInfo.panjika.vaara).toLowerCase().includes(q);
       const matchBesha = isOdishaState && dayInfo.jagannathBesha && (
         dayInfo.jagannathBesha.or.toLowerCase().includes(q) ||
+        (dayInfo.jagannathBesha.hi || '').toLowerCase().includes(q) ||
         dayInfo.jagannathBesha.en.toLowerCase().includes(q)
       );
-      if (!matchFest && !matchTithi && !matchVaara && !matchBesha) return false;
+      if (!matchFest && !matchTithi && !matchNak && !matchVaara && !matchBesha) return false;
     }
 
     if (gridFilter === 'all') return true;
@@ -1448,9 +1435,12 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
     };
   }, [monthDays, primaryOdiaSolarMonth, selectedDayInfo, currentYear, currentMonth]);
 
-  // Month Navigation
+  // Month Navigation (clamped cleanly to supported perpetual span 1900–2150)
+  const minCalendarYear = PANJIKA_MIN_YEAR;
+  const maxCalendarYear = PANJIKA_MIN_YEAR + PANJIKA_YEAR_COUNT - 1;
   const prevMonth = () => {
     if (currentMonth === 0) {
+      if (currentYear <= minCalendarYear) return;
       setCurrentMonth(11);
       setCurrentYear(currentYear - 1);
     } else {
@@ -1460,6 +1450,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
 
   const nextMonth = () => {
     if (currentMonth === 11) {
+      if (currentYear >= maxCalendarYear) return;
       setCurrentMonth(0);
       setCurrentYear(currentYear + 1);
     } else {
@@ -1495,7 +1486,12 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   // Touch Swipe handlers for mobile calendar (respects horizontal strip scrollers and vertical scrolling)
   const handleTouchStart = (e: React.TouchEvent) => {
     const targetEl = e.target as HTMLElement | null;
-    if (targetEl?.closest?.('[data-horizontal-scroll="true"], input, select, textarea')) {
+    // A sideways swipe changes the month only on the calendar itself: never inside the tools
+    // (Status Studio has its own sideways rows) or in a sheet that React bubbles up from a portal.
+    if (
+      !e.currentTarget.contains(targetEl) ||
+      targetEl?.closest?.('[data-horizontal-scroll="true"], [data-no-month-swipe="true"], input, select, textarea')
+    ) {
       touchIgnoreSwipe.current = true;
       return;
     }
@@ -1550,6 +1546,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
         item.festival.nameHi.toLowerCase().includes(q) ||
         item.festival.nameEn.toLowerCase().includes(q) ||
         item.festival.descriptionOr.toLowerCase().includes(q) ||
+        (item.festival.descriptionHi || '').toLowerCase().includes(q) ||
         item.festival.descriptionEn.toLowerCase().includes(q);
 
       if (!matchesSearch) return false;
@@ -1728,7 +1725,19 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={isOdishaState ? 'Six Classical Panjika Comparison Matrix' : 'All-India Classical Panchang Comparison Matrix'}
+          aria-label={
+            isOdishaState
+              ? language === 'or'
+                ? '୬ଟି ପ୍ରାମାଣିକ ପାଞ୍ଜିକା ତୁଳନା ସାରଣୀ'
+                : language === 'hi'
+                ? '६ प्रामाणिक पंचांग तुलना तालिका'
+                : 'Six Classical Panjika Comparison Matrix'
+              : language === 'or'
+              ? 'ଅଖିଳ ଭାରତୀୟ ପ୍ରାମାଣିକ ପଞ୍ଚାଙ୍ଗ ତୁଳନା ସାରଣୀ'
+              : language === 'hi'
+              ? 'अखिल भारतीय प्रामाणिक पंचांग तुलना तालिका'
+              : 'All-India Classical Panchang Comparison Matrix'
+          }
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsPanjikaCompareOpen(false);
           }}
@@ -1867,11 +1876,17 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                           </div>
                           <div className="pt-1 border-t border-white/5 flex justify-between text-[10px]">
                             <span className="text-emerald-400">
-                              {language === 'or'
-                                ? `ଅମୃତ: ${entry.amritaBelaOr}`
+                              {isOdishaState
+                                ? language === 'or'
+                                  ? `ଅମୃତ: ${entry.amritaBelaOr}`
+                                  : language === 'hi'
+                                  ? `अमृत: ${entry.amritaBelaHi || selectedDayInfo.belas.amritaHi || ''}`
+                                  : `Amrita: ${entry.amritaBelaEn || selectedDayInfo.belas.amritaEn || ''}`
+                                : language === 'or'
+                                ? `ଅଭିଜିତ୍: ${selectedDayInfo.advanceMuhurtas?.abhijit?.or || formatTimeRange(selectedDayInfo.panjika.muhurtas.abhijit.start, selectedDayInfo.panjika.muhurtas.abhijit.end)}`
                                 : language === 'hi'
-                                ? `अमृत: ${entry.amritaBelaHi || selectedDayInfo.belas.amritaHi || ''}`
-                                : `Amrita: ${entry.amritaBelaEn || selectedDayInfo.belas.amritaEn || ''}`}
+                                ? `अभिजित: ${selectedDayInfo.advanceMuhurtas?.abhijit?.hi || formatTimeRange(selectedDayInfo.panjika.muhurtas.abhijit.start, selectedDayInfo.panjika.muhurtas.abhijit.end)}`
+                                : `Abhijit: ${selectedDayInfo.advanceMuhurtas?.abhijit?.en || formatTimeRange(selectedDayInfo.panjika.muhurtas.abhijit.start, selectedDayInfo.panjika.muhurtas.abhijit.end)}`}
                             </span>
                             <span className="text-rose-400">
                               {language === 'or'
@@ -2138,12 +2153,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                     const targetState = getDefaultStateForPanchangEdition(ed.id, selectedStateEn);
                     if (targetState && targetState !== selectedStateEn) {
                       const nextLoc = getRepresentativeLocationForState(targetState);
-                      setSelectedCity(nextLoc);
-                      saveUserLocation(nextLoc);
-                      prevSyncedStateRef.current = targetState;
+                      applySelectedLocation(nextLoc, undefined, 3400, ed);
+                    } else {
+                      setSelectedPanjika(ed);
+                      saveSelectedPanjikaEdition(ed.id);
                     }
-                    setSelectedPanjika(ed);
-                    saveSelectedPanjikaEdition(ed.id);
                   }
                 }}
                 className="bg-transparent text-xs font-bold text-amber-300 focus:outline-none cursor-pointer w-full truncate pr-1"
@@ -2197,7 +2211,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                   }
                 }}
                 className="bg-transparent text-xs font-bold text-cyan-200 focus:outline-none cursor-pointer w-full truncate pr-1"
-                title={language === 'or' ? 'ଭାରତର ୩୬ ରାଜ୍ୟ / କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ ବାଛନ୍ତୁ' : language === 'hi' ? 'भारत के 36 राज्य / केंद्रशासित प्रदेश चुनें' : 'Select any of 36 Indian States & UTs'}
+                title={language === 'or' ? 'ଭାରତର ୩୬ ରାଜ୍ୟ / କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ ବାଛନ୍ତୁ' : language === 'hi' ? 'भारत के ३६ राज्य / केंद्रशासित प्रदेश चुनें' : 'Select any of 36 Indian States & UTs'}
               >
                 {allIndiaStates.map((st) => (
                   <option key={st.en} value={st.en} className="bg-cosmic-950 text-slate-100">
@@ -2288,7 +2302,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                 language === 'or'
                   ? '୬-ଅଙ୍କ PIN କୋଡ୍ ଦେଇ ନିଜ ଗ୍ରାମ / ପୋଷ୍ଟ ଅଫିସ୍ ବାଛନ୍ତୁ (୧୯,୨୩୮ ପିନକୋଡ୍ ଅଫଲାଇନ୍)'
                   : language === 'hi'
-                  ? '6-अंक पिनकोड डालकर अपना गाँव / डाकघर चुनें (19,238 पिनकोड ऑफ़लाइन)'
+                  ? '६-अंक पिनकोड डालकर अपना गाँव / डाकघर चुनें (१९,२३८ पिनकोड ऑफ़लाइन)'
                   : 'Enter 6-digit PIN Code to select exact Post Office / Town (19,238 Offline PINs)'
               }
             >
@@ -2340,8 +2354,10 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
             <button
               type="button"
               onClick={prevMonth}
-              className="p-2 rounded-xl text-slate-300 hover:text-cosmic-gold hover:bg-white/5 transition-colors cursor-pointer touch-manipulation active:scale-95 shrink-0"
-              title="Previous Month"
+              disabled={currentYear <= minCalendarYear && currentMonth === 0}
+              className="p-2 rounded-xl text-slate-300 hover:text-cosmic-gold hover:bg-white/5 transition-colors cursor-pointer touch-manipulation active:scale-95 shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+              title={language === 'or' ? 'ପୂର୍ବ ମାସ' : language === 'hi' ? 'पिछला माह' : 'Previous Month'}
+              aria-label={language === 'or' ? 'ପୂର୍ବ ମାସ' : language === 'hi' ? 'पिछला माह' : 'Previous Month'}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -2376,8 +2392,10 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
             <button
               type="button"
               onClick={nextMonth}
-              className="p-2 rounded-xl text-slate-300 hover:text-cosmic-gold hover:bg-white/5 transition-colors cursor-pointer touch-manipulation active:scale-95 shrink-0"
-              title="Next Month"
+              disabled={currentYear >= maxCalendarYear && currentMonth === 11}
+              className="p-2 rounded-xl text-slate-300 hover:text-cosmic-gold hover:bg-white/5 transition-colors cursor-pointer touch-manipulation active:scale-95 shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+              title={language === 'or' ? 'ପର ମାସ' : language === 'hi' ? 'अगला माह' : 'Next Month'}
+              aria-label={language === 'or' ? 'ପର ମାସ' : language === 'hi' ? 'अगला माह' : 'Next Month'}
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -2388,7 +2406,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
             <button
               type="button"
               onClick={() => viewModeTabsRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
-              aria-label="Scroll calendar views left"
+              aria-label={language === 'or' ? 'କ୍ୟାଲେଣ୍ଡର ଦୃଶ୍ୟ ବାମକୁ ସ୍କ୍ରୋଲ୍ କରନ୍ତୁ' : language === 'hi' ? 'कैलेंडर दृश्य बाएँ स्क्रॉल करें' : 'Scroll calendar views left'}
               className="md:hidden p-1.5 rounded-xl bg-cosmic-950/90 border border-slate-800 text-amber-300 hover:text-amber-200 shrink-0 cursor-pointer active:scale-95"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -2430,7 +2448,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
             <button
               type="button"
               onClick={() => viewModeTabsRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
-              aria-label="Scroll calendar views right"
+              aria-label={language === 'or' ? 'କ୍ୟାଲେଣ୍ଡର ଦୃଶ୍ୟ ଡାହାଣକୁ ସ୍କ୍ରୋଲ୍ କରନ୍ତୁ' : language === 'hi' ? 'कैलेंडर दृश्य दाएँ स्क्रॉल करें' : 'Scroll calendar views right'}
               className="md:hidden p-1.5 rounded-xl bg-cosmic-950/90 border border-slate-800 text-amber-300 hover:text-amber-200 shrink-0 cursor-pointer active:scale-95"
             >
               <ChevronRight className="w-3.5 h-3.5" />
@@ -2596,11 +2614,94 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
       )}
 
       {/* VIEW MODE 1: MONTHLY GRID & MOBILE AGENDA LIST */}
-      {viewMode === 'month' && (
+      {viewMode === 'month' && (() => {
+        const printToolsStripNode = (
+          <div
+            data-testid="calendar-print-tools-strip"
+            className="mt-3.5 lg:mt-3.5 p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-amber-950/50 via-[#121933] to-orange-950/40 border border-amber-400/35 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shadow-lg"
+          >
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/45 flex items-center justify-center shrink-0">
+                <Printer className="w-4 h-4 text-amber-300" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-black text-amber-200 leading-snug">
+                  {language === 'or'
+                    ? `A4 କାନ୍ଥ କ୍ୟାଲେଣ୍ଡର ପ୍ରିଣ୍ଟ ଷ୍ଟୁଡିଓ (${personalPrintPriceLabel} ବ୍ୟକ୍ତିଗତ / ${businessPrintPriceLabel} ଦୋକାନ ଲୋଗୋ)`
+                    : language === 'hi'
+                    ? `A4 वॉल कैलेंडर प्रिंट स्टूडियो (${personalPrintPriceLabel} व्यक्तिगत / ${businessPrintPriceLabel} दुकान लोगो)`
+                    : `A4 Wall Calendar Print Studio (${personalPrintPriceLabel} Personal / ${businessPrintPriceLabel} Custom Shop Logo)`}
+                </div>
+                <div className="text-[10.5px] text-slate-300 leading-snug">
+                  {language === 'or'
+                    ? '୧ ଥର ମାଗଣା ଟ୍ରାଏଲ୍ (୧ ଆଡ୍) • ଜନ୍ମତିଥି/ଶ୍ରାଦ୍ଧ ଓ ପୂଜା ସାମଗ୍ରୀ ତାଲିକା ତଳେ ଅଛି'
+                    : language === 'hi'
+                    ? '१ निःशुल्क ट्रायल (१ विज्ञापन) • जन्मतिथि/श्राद्ध व पूजा सामग्री किट एक टैप में खोलें'
+                    : '1 Free Ad-Unlock Trial • Plus 1-tap Janmatithi/Shraddha & Puja Samagri Kit'}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid="calendar-promo-print-btn"
+                onClick={() => setIsPrintPreviewOpen(true)}
+                className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:brightness-105 text-slate-950 font-black text-[11px] flex items-center justify-center gap-1 shadow cursor-pointer active:scale-95 whitespace-nowrap"
+              >
+                <Printer className="w-3.5 h-3.5 shrink-0" />
+                <span>{language === 'or' ? 'ପ୍ରିଣ୍ଟ ଷ୍ଟୁଡିଓ' : language === 'hi' ? 'प्रिंट स्टूडियो' : 'Print Studio'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="calendar-quick-poster-btn"
+                onClick={() => jumpToTithiTool('status')}
+                className="px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer active:scale-95 whitespace-nowrap"
+              >
+                <span>🎬</span>
+                <span>{language === 'or' ? 'ପୋଷ୍ଟର / ଭିଡିଓ' : language === 'hi' ? 'पोस्टर / वीडियो' : 'Poster & Video'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="calendar-quick-janmatithi-btn"
+                onClick={() => jumpToTithiTool('tithi_calc')}
+                className="px-2.5 py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-amber-400/35 text-amber-200 font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer active:scale-95 whitespace-nowrap"
+              >
+                <span>🎂</span>
+                <span>{language === 'or' ? 'ଜନ୍ମତିଥି / ଶ୍ରାଦ୍ଧ' : language === 'hi' ? 'जन्मतिथि/श्राद्ध' : 'Janmatithi'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="calendar-quick-pujakit-btn"
+                onClick={() => jumpToTithiTool('puja_kit')}
+                className="px-2.5 py-2 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/40 text-orange-200 font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer active:scale-95 whitespace-nowrap"
+              >
+                <span>🪔</span>
+                <span>{language === 'or' ? 'ପୂଜା ସାମଗ୍ରୀ' : language === 'hi' ? 'पूजा सामग्री' : 'Puja Kit'}</span>
+              </button>
+            </div>
+          </div>
+        );
+
+        const advancedGuidanceNode = (
+          <div className="dj-section-cv">
+            <OdiaAdvancedDailyGuidance
+              dayInfo={activeDaySelectedInfo}
+              language={language}
+              selectedPanjika={selectedPanjika}
+              selectedCity={selectedCity}
+              currentYear={currentYear}
+              currentMonth={currentMonth}
+              isViewingToday={isSelectedToday}
+            />
+          </div>
+        );
+
+        return (
         <div
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start"
+          className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start"
         >
           {/* Left: Spacious Crystal-Clear Calendar Surface (Zero backdrop-blur -> silky 144Hz scroll + anti-capture protection!) */}
           <div
@@ -2641,7 +2742,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                 <div className="flex items-center justify-between sm:justify-end gap-2">
                   <div
                     role="group"
-                    aria-label="Calendar layout mode"
+                    aria-label={language === 'or' ? 'କ୍ୟାଲେଣ୍ଡର ଲେଆଉଟ୍ ମୋଡ୍' : language === 'hi' ? 'कैलेंडर लेआउट मोड' : 'Calendar layout mode'}
                     className="inline-flex items-center p-0.5 rounded-xl bg-[#060a17] border border-slate-700/80"
                   >
                     <button
@@ -2696,7 +2797,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                 <button
                   type="button"
                   onClick={() => filterPillsRef.current?.scrollBy({ left: -180, behavior: 'smooth' })}
-                  aria-label="Scroll filters left"
+                  aria-label={language === 'or' ? 'ଫିଲ୍ଟର୍ ବାମକୁ ସ୍କ୍ରୋଲ୍ କରନ୍ତୁ' : language === 'hi' ? 'फ़िल्टर बाएँ स्क्रॉल करें' : 'Scroll filters left'}
                   className="hidden sm:flex items-center justify-center w-7 h-7 rounded-xl bg-[#060a17] border border-amber-500/30 text-amber-300 hover:bg-amber-500 hover:text-slate-950 transition-colors shrink-0 cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
@@ -2747,7 +2848,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                 <button
                   type="button"
                   onClick={() => filterPillsRef.current?.scrollBy({ left: 180, behavior: 'smooth' })}
-                  aria-label="Scroll filters right"
+                  aria-label={language === 'or' ? 'ଫିଲ୍ଟର୍ ଡାହାଣକୁ ସ୍କ୍ରୋଲ୍ କରନ୍ତୁ' : language === 'hi' ? 'फ़िल्टर दाएँ स्क्रॉल करें' : 'Scroll filters right'}
                   className="hidden sm:flex items-center justify-center w-7 h-7 rounded-xl bg-[#060a17] border border-amber-500/30 text-amber-300 hover:bg-amber-500 hover:text-slate-950 transition-colors shrink-0 cursor-pointer"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -2767,8 +2868,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                       today.getDate() === day &&
                       today.getMonth() === currentMonth &&
                       today.getFullYear() === currentYear;
-                    const cellPanjika = isToday ? liveNowPanjika : dayInfo.panjika;
-                    const hasCellTransitioned = isToday && liveNowPanjika.tithi.nameKey !== dayInfo.panjika.tithi.nameKey;
+                    const isTodayPostSunrise =
+                      isToday && liveIstClockMinutes >= (parseAmPmClockTime(dayInfo.panjika.sunrise)?.total ?? 360);
+                    const cellPanjika = isTodayPostSunrise ? liveNowPanjika : dayInfo.panjika;
+                    const hasCellTransitioned =
+                      isTodayPostSunrise && liveNowPanjika.tithi.nameKey !== dayInfo.panjika.tithi.nameKey;
                     const fullTithiStr = tTithiFromKey(cellPanjika.tithi.nameKey);
                     const nextTithiShort = !hasCellTransitioned && dayInfo.isEarlyTithiChange && dayInfo.tithiTiming?.nextTithiKey
                       ? (tTithiFromKey(dayInfo.tithiTiming.nextTithiKey).split(' ').pop() || '')
@@ -2920,8 +3024,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
 
                 const primaryFest = dayInfo.festivals[0];
                 const isMatching = isDayMatchingFilter(dayInfo);
-                const cellPanjika = isToday ? liveNowPanjika : dayInfo.panjika;
-                const hasCellTransitioned = isToday && liveNowPanjika.tithi.nameKey !== dayInfo.panjika.tithi.nameKey;
+                const isTodayPostSunrise =
+                  isToday && liveIstClockMinutes >= (parseAmPmClockTime(dayInfo.panjika.sunrise)?.total ?? 360);
+                const cellPanjika = isTodayPostSunrise ? liveNowPanjika : dayInfo.panjika;
+                const hasCellTransitioned =
+                  isTodayPostSunrise && liveNowPanjika.tithi.nameKey !== dayInfo.panjika.tithi.nameKey;
                 const fullTithiStr = tTithiFromKey(cellPanjika.tithi.nameKey);
                 const tithiShort = fullTithiStr.split(' ').pop() || fullTithiStr;
                 const nextTithiShort =
@@ -3380,11 +3487,14 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                   </span>
                   <button
                     type="button"
-                    onClick={() => downloadIcsEvent(
-                      selectedDayInfo.festivals[0].nameEn,
-                      selectedDayInfo.date,
-                      selectedDayInfo.festivals[0].descriptionEn
-                    )}
+                    onClick={() => {
+                      const f = selectedDayInfo.festivals[0];
+                      downloadIcsEvent(
+                        language === 'or' ? f.nameOr : language === 'hi' ? f.nameHi : f.nameEn,
+                        selectedDayInfo.date,
+                        language === 'or' ? f.descriptionOr : language === 'hi' ? (f.descriptionHi || f.descriptionEn) : f.descriptionEn
+                      );
+                    }}
                     className="text-[10px] text-cyan-300 hover:underline shrink-0 flex items-center gap-0.5 cursor-pointer"
                   >
                     <CalendarPlus className="w-3 h-3" />
@@ -3531,205 +3641,137 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
               </button>
             </div>
 
-            {/* MOBILE 4-CHAPTER SMART HUB STRIP (Phone only, placed right under Quick Day Summary!) */}
-            {isMobileViewport && (
+            {/* Desktop Left Column: Print Studio Promo Strip & Advanced Daily Guidance */}
+            {!isMobileViewport && printToolsStripNode}
+            {!isMobileViewport && advancedGuidanceNode}
+          </div>
+
+          {/* MOBILE 4-CHAPTER SMART HUB STICKY STRIP — Direct child of full-height block container so position:sticky spans ALL 4 chapters! */}
+          {isMobileViewport && (
+            <>
               <div
                 ref={mobileHubAnchorRef}
                 style={{ scrollMarginTop: `${stickyHeaderHeight + 10}px` }}
-                className="lg:hidden mt-3"
-              >
-                <CalendarMobileTabStrip
-                  activeSection={mobileHubSection}
-                  allMode={mobileAllMode}
-                  onSelectSection={handleMobileSectionSelect}
-                  onToggleAllMode={() => setMobileAllMode((v) => !v)}
-                  language={language}
-                  stickyTopPx={stickyHeaderHeight}
-                  festivalCount={upcomingMonthFestivals.length}
-                  formatNumber={formatNumber}
-                />
-
-                {/* Mobile Chapter 2: Festivals of the Month + Yearly/Muhurta Deep Shortcuts */}
-                {(mobileHubSection === 'festivals' || mobileAllMode) && (
-                  <div className="mt-3 space-y-3" data-testid="mobile-festivals-chapter">
-                    {upcomingMonthFestivals.length > 0 ? (
-                      <div className="bg-gradient-to-r from-[#070b1a] via-[#0e1c36] to-[#070b1a] border border-cosmic-gold/30 rounded-2xl p-3 shadow-xl space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-                            <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                            <span>
-                              {language === 'or'
-                                ? `ଏହି ମାସର ପର୍ବପର୍ବାଣି (${formatNumber(upcomingMonthFestivals.length)})`
-                                : language === 'hi'
-                                ? `इस माह के पर्व एवं त्योहार (${formatNumber(upcomingMonthFestivals.length)})`
-                                : `Festivals in this Month (${upcomingMonthFestivals.length})`}
-                            </span>
-                          </h3>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {upcomingMonthFestivals.map((item, idx) => {
-                            const isSelected = selectedDay === item.dayOfMonth;
-                            const diff = item.daysDiff;
-                            const badgeLabel =
-                              diff === 0
-                                ? (language === 'or' ? '🔥 ଆଜି' : language === 'hi' ? '🔥 आज' : '🔥 Today')
-                                : diff === 1
-                                ? (language === 'or' ? '⚡ କାଲି' : language === 'hi' ? '⚡ कल' : '⚡ Tomorrow')
-                                : diff > 1 && diff <= 30
-                                ? (language === 'or' ? `${formatNumber(diff)} ଦିନ ପରେ` : language === 'hi' ? `${formatNumber(diff)} दिन बाद` : `In ${diff} days`)
-                                : diff < 0
-                                ? (language === 'or' ? 'ଅତୀତ' : language === 'hi' ? 'बीता' : 'Past')
-                                : '';
-                            return (
-                              <button
-                                key={`m-fest-${item.dayOfMonth}-${idx}`}
-                                type="button"
-                                onClick={() => setSelectedDay(item.dayOfMonth)}
-                                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                                  isSelected
-                                    ? 'bg-amber-500/20 border-amber-400 ring-1 ring-amber-400/50'
-                                    : 'bg-cosmic-950/75 border-slate-800 hover:border-amber-500/40'
-                                }`}
-                              >
-                                <div className="flex items-center justify-between gap-2 mb-1">
-                                  <span className="text-[10.5px] font-bold text-amber-300">
-                                    {formatNumber(item.dayOfMonth)} {GREGORIAN_MONTH_NAMES[language][currentMonth]} • {tVaara(item.dayInfo.panjika.vaara)}
-                                  </span>
-                                  {badgeLabel && (
-                                    <span className="text-[9.5px] px-1.5 py-0.5 rounded-full bg-white/10 text-amber-200 font-bold">
-                                      {badgeLabel}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="font-bold text-xs text-white leading-snug">
-                                  🚩 {item.festival[language === 'or' ? 'nameOr' : language === 'hi' ? 'nameHi' : 'nameEn']}
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="p-4 rounded-2xl bg-cosmic-950/75 border border-slate-800 text-xs text-slate-300 text-center">
-                        {language === 'or'
-                          ? 'ଏହି ମାସରେ କୌଣସି ପ୍ରମୁଖ ପର୍ବ ତାଲିକାଭୁକ୍ତ ହୋଇନାହିଁ।'
-                          : language === 'hi'
-                          ? 'इस माह में कोई प्रमुख पर्व सूचीबद्ध नहीं है।'
-                          : 'No major festivals listed for this month.'}
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setViewMode('festivals')}
-                        className="p-3 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-bold text-left cursor-pointer active:scale-95"
-                      >
-                        <div className="font-black">🎉 {t('view_festivals')}</div>
-                        <div className="text-[10px] text-amber-300/80 mt-0.5">
-                          {language === 'or' ? 'ସମ୍ପୂର୍ଣ୍ଣ ବର୍ଷର ପର୍ବ' : language === 'hi' ? 'संपूर्ण वर्ष के पर्व' : 'All Year Festivals'}
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setViewMode('muhurta')}
-                        className="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-bold text-left cursor-pointer active:scale-95"
-                      >
-                        <div className="font-black">💍 {language === 'or' ? 'ଶୁଭ ମୁହୂର୍ତ୍ତ' : language === 'hi' ? 'शुभ मुहूर्त' : 'Shubha Muhurta'}</div>
-                        <div className="text-[10px] text-emerald-300/80 mt-0.5">
-                          {language === 'or' ? `${formatNumber(monthMuhurtas.length)} ଶୁଭ ଯୋଗ` : language === 'hi' ? `${formatNumber(monthMuhurtas.length)} शुभ योग` : `${monthMuhurtas.length} Muhurtas`}
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Print A4 Wall Calendar (₹20 / ₹99 Custom Shop Logo) & Smart Tools Quick Funnel Strip */}
-            {(!isMobileViewport || mobileHubSection === 'studio' || mobileAllMode) && (
-            <div
-              data-testid="calendar-print-tools-strip"
-              className="mt-3.5 p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-amber-950/50 via-[#121933] to-orange-950/40 border border-amber-400/35 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shadow-lg"
-            >
-              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/45 flex items-center justify-center shrink-0">
-                  <Printer className="w-4 h-4 text-amber-300" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-black text-amber-200 leading-snug">
-                    {language === 'or'
-                      ? 'A4 କାନ୍ଥ କ୍ୟାଲେଣ୍ଡର ପ୍ରିଣ୍ଟ ଷ୍ଟୁଡିଓ (₹୨୦ ବ୍ୟକ୍ତିଗତ / ₹୯୯ ଦୋକାନ ଲୋଗୋ)'
-                      : language === 'hi'
-                      ? 'A4 वॉल कैलेंडर प्रिंट स्टूडियो (₹20 व्यक्तिगत / ₹99 दुकान लोगो)'
-                      : 'A4 Wall Calendar Print Studio (₹20 Personal / ₹99 Custom Shop Logo)'}
-                  </div>
-                  <div className="text-[10.5px] text-slate-300 leading-snug">
-                    {language === 'or'
-                      ? '୧ ଥର ମାଗଣା ଟ୍ରାଏଲ୍ (୧ ଆଡ୍) • ଜନ୍ମତିଥି/ଶ୍ରାଦ୍ଧ ଓ ପୂଜା ସାମଗ୍ରୀ ତାଲିକା ତଳେ ଅଛି'
-                      : language === 'hi'
-                      ? '१ निःशुल्क ट्रायल (१ विज्ञापन) • जन्मतिथि/श्राद्ध व पूजा सामग्री किट एक टैप में खोलें'
-                      : '1 Free Ad-Unlock Trial • Plus 1-tap Janmatithi/Shraddha & Puja Samagri Kit'}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  data-testid="calendar-promo-print-btn"
-                  onClick={() => setIsPrintPreviewOpen(true)}
-                  className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:brightness-105 text-slate-950 font-black text-[11px] flex items-center justify-center gap-1 shadow cursor-pointer active:scale-95 whitespace-nowrap"
-                >
-                  <Printer className="w-3.5 h-3.5 shrink-0" />
-                  <span>{language === 'or' ? 'ପ୍ରିଣ୍ଟ ଷ୍ଟୁଡିଓ' : language === 'hi' ? 'प्रिंट स्टूडियो' : 'Print Studio'}</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="calendar-quick-poster-btn"
-                  onClick={() => jumpToTithiTool('status')}
-                  className="px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer active:scale-95 whitespace-nowrap"
-                >
-                  <span>🎬</span>
-                  <span>{language === 'or' ? 'ପୋଷ୍ଟର / ଭିଡିଓ' : language === 'hi' ? 'पोस्टर / वीडियो' : 'Poster & Video'}</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="calendar-quick-janmatithi-btn"
-                  onClick={() => jumpToTithiTool('tithi_calc')}
-                  className="px-2.5 py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-amber-400/35 text-amber-200 font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer active:scale-95 whitespace-nowrap"
-                >
-                  <span>🎂</span>
-                  <span>{language === 'or' ? 'ଜନ୍ମତିଥି / ଶ୍ରାଦ୍ଧ' : language === 'hi' ? 'जन्मतिथि/श्राद्ध' : 'Janmatithi'}</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="calendar-quick-pujakit-btn"
-                  onClick={() => jumpToTithiTool('puja_kit')}
-                  className="px-2.5 py-2 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/40 text-orange-200 font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer active:scale-95 whitespace-nowrap"
-                >
-                  <span>🪔</span>
-                  <span>{language === 'or' ? 'ପୂଜା ସାମଗ୍ରୀ' : language === 'hi' ? 'पूजा सामग्री' : 'Puja Kit'}</span>
-                </button>
-              </div>
-            </div>
-            )}
-
-            {/* ADVANCED SHASTRIC & LIFE GUIDANCE DASHBOARD (content-visibility: auto -> 144Hz scroll!) */}
-            {(!isMobileViewport || mobileHubSection === 'guidance' || mobileAllMode) && (
-            <div className="dj-section-cv">
-              <OdiaAdvancedDailyGuidance
-                dayInfo={activeDaySelectedInfo}
-                language={language}
-                selectedPanjika={selectedPanjika}
-                selectedCity={selectedCity}
-                currentYear={currentYear}
-                currentMonth={currentMonth}
-                isViewingToday={isSelectedToday}
+                className="lg:hidden h-0 -mb-4"
+                aria-hidden="true"
               />
-            </div>
-            )}
-          </div>
+              <CalendarMobileTabStrip
+                activeSection={mobileHubSection}
+                allMode={mobileAllMode}
+                onSelectSection={handleMobileSectionSelect}
+                onToggleAllMode={() => setMobileAllMode((v) => !v)}
+                language={language}
+                stickyTopPx={stickyHeaderHeight}
+                festivalCount={upcomingMonthFestivals.length}
+                formatNumber={formatNumber}
+              />
+
+              {/* Mobile Chapter 2: Festivals of the Month + Yearly/Muhurta Deep Shortcuts */}
+              {(mobileHubSection === 'festivals' || mobileAllMode) && (
+                <div className="lg:hidden space-y-3" data-testid="mobile-festivals-chapter">
+                  {upcomingMonthFestivals.length > 0 ? (
+                    <div className="bg-gradient-to-r from-[#070b1a] via-[#0e1c36] to-[#070b1a] border border-cosmic-gold/30 rounded-2xl p-3 shadow-xl space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <span>
+                            {language === 'or'
+                              ? `ଏହି ମାସର ପର୍ବପର୍ବାଣି (${formatNumber(upcomingMonthFestivals.length)})`
+                              : language === 'hi'
+                              ? `इस माह के पर्व एवं त्योहार (${formatNumber(upcomingMonthFestivals.length)})`
+                              : `Festivals in this Month (${upcomingMonthFestivals.length})`}
+                          </span>
+                        </h3>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {upcomingMonthFestivals.map((item, idx) => {
+                          const isSelected = selectedDay === item.dayOfMonth;
+                          const diff = item.daysDiff;
+                          const badgeLabel =
+                            diff === 0
+                              ? (language === 'or' ? '🔥 ଆଜି' : language === 'hi' ? '🔥 आज' : '🔥 Today')
+                              : diff === 1
+                              ? (language === 'or' ? '⚡ କାଲି' : language === 'hi' ? '⚡ कल' : '⚡ Tomorrow')
+                              : diff > 1 && diff <= 30
+                              ? (language === 'or' ? `${formatNumber(diff)} ଦିନ ପରେ` : language === 'hi' ? `${formatNumber(diff)} दिन बाद` : `In ${diff} days`)
+                              : diff < 0
+                              ? (language === 'or' ? 'ଅତୀତ' : language === 'hi' ? 'बीता' : 'Past')
+                              : '';
+                          return (
+                            <button
+                              key={`m-fest-${item.dayOfMonth}-${idx}`}
+                              type="button"
+                              onClick={() => setSelectedDay(item.dayOfMonth)}
+                              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'bg-amber-500/20 border-amber-400 ring-1 ring-amber-400/50'
+                                  : 'bg-cosmic-950/75 border-slate-800 hover:border-amber-500/40'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <span className="text-[10.5px] font-bold text-amber-300">
+                                  {formatNumber(item.dayOfMonth)} {GREGORIAN_MONTH_NAMES[language][currentMonth]} • {tVaara(item.dayInfo.panjika.vaara)}
+                                </span>
+                                {badgeLabel && (
+                                  <span className="text-[9.5px] px-1.5 py-0.5 rounded-full bg-white/10 text-amber-200 font-bold">
+                                    {badgeLabel}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="font-bold text-xs text-white leading-snug">
+                                🚩 {item.festival[language === 'or' ? 'nameOr' : language === 'hi' ? 'nameHi' : 'nameEn']}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-2xl bg-cosmic-950/75 border border-slate-800 text-xs text-slate-300 text-center">
+                      {language === 'or'
+                        ? 'ଏହି ମାସରେ କୌଣସି ପ୍ରମୁଖ ପର୍ବ ତାଲିକାଭୁକ୍ତ ହୋଇନାହିଁ।'
+                        : language === 'hi'
+                        ? 'इस माह में कोई प्रमुख पर्व सूचीबद्ध नहीं है।'
+                        : 'No major festivals listed for this month.'}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('festivals')}
+                      className="p-3 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-bold text-left cursor-pointer active:scale-95"
+                    >
+                      <div className="font-black">🎉 {t('view_festivals')}</div>
+                      <div className="text-[10px] text-amber-300/80 mt-0.5">
+                        {language === 'or' ? 'ସମ୍ପୂର୍ଣ୍ଣ ବର୍ଷର ପର୍ବ' : language === 'hi' ? 'संपूर्ण वर्ष के पर्व' : 'All Year Festivals'}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('muhurta')}
+                      className="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-bold text-left cursor-pointer active:scale-95"
+                    >
+                      <div className="font-black">💍 {language === 'or' ? 'ଶୁଭ ମୁହୂର୍ତ୍ତ' : language === 'hi' ? 'शुभ मुहूर्त' : 'Shubha Muhurta'}</div>
+                      <div className="text-[10px] text-emerald-300/80 mt-0.5">
+                        {language === 'or' ? `${formatNumber(monthMuhurtas.length)} ଶୁଭ ଯୋଗ` : language === 'hi' ? `${formatNumber(monthMuhurtas.length)} शुभ योग` : `${monthMuhurtas.length} Muhurtas`}
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Mobile Chapter 4 Top: Print Studio & Quick Tools Strip */}
+              {(mobileHubSection === 'studio' || mobileAllMode) && (
+                <div className="lg:hidden">{printToolsStripNode}</div>
+              )}
+
+              {/* Mobile Chapter 3 Top: Advanced Daily Guidance */}
+              {(mobileHubSection === 'guidance' || mobileAllMode) && (
+                <div className="lg:hidden">{advancedGuidanceNode}</div>
+              )}
+            </>
+          )}
 
           {/* Right: Selected Day Inspector & Traditional Almanac Panel (Zero backdrop-blur -> zero scroll lag) */}
           {(!isMobileViewport || mobileAllMode || mobileHubSection === 'day' || mobileHubSection === 'guidance') && (
@@ -4030,11 +4072,14 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                     </div>
                     <button
                       type="button"
-                      onClick={() => downloadIcsEvent(
-                        selectedDayInfo.festivals[0].nameEn,
-                        selectedDayInfo.date,
-                        selectedDayInfo.festivals[0].descriptionEn
-                      )}
+                      onClick={() => {
+                        const f = selectedDayInfo.festivals[0];
+                        downloadIcsEvent(
+                          language === 'or' ? f.nameOr : language === 'hi' ? f.nameHi : f.nameEn,
+                          selectedDayInfo.date,
+                          language === 'or' ? f.descriptionOr : language === 'hi' ? (f.descriptionHi || f.descriptionEn) : f.descriptionEn
+                        );
+                      }}
                       className="inline-flex items-center gap-1 text-[10px] font-bold text-cyan-300 hover:text-cyan-200 cursor-pointer shrink-0"
                     >
                       <CalendarPlus className="w-3 h-3" />
@@ -4314,21 +4359,25 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                           </span>
                         </div>
 
-                        <div className="flex justify-between items-center gap-2">
-                          <span className="text-slate-300 flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                            <span>{language === 'or' ? 'ଅମୃତ ବେଳା:' : language === 'hi' ? 'अमृत वेला:' : 'Amrita Bela:'}</span>
-                          </span>
-                          <span className="font-bold text-emerald-300 font-mono text-right">{amritaStr}</span>
-                        </div>
+                        {isOdishaState && (
+                          <>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className="text-slate-300 flex items-center gap-1.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                                <span>{language === 'or' ? 'ଅମୃତ ବେଳା:' : language === 'hi' ? 'अमृत वेला:' : 'Amrita Bela:'}</span>
+                              </span>
+                              <span className="font-bold text-emerald-300 font-mono text-right">{amritaStr}</span>
+                            </div>
 
-                        <div className="flex justify-between items-center gap-2">
-                          <span className="text-slate-300 flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                            <span>{language === 'or' ? 'ମାହେନ୍ଦ୍ର ବେଳା:' : language === 'hi' ? 'माहेन्द्र वेला:' : 'Mahendra Bela:'}</span>
-                          </span>
-                          <span className="font-bold text-emerald-300 font-mono text-right">{mahendraStr}</span>
-                        </div>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className="text-slate-300 flex items-center gap-1.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                                <span>{language === 'or' ? 'ମାହେନ୍ଦ୍ର ବେଳା:' : language === 'hi' ? 'माहेन्द्र वेला:' : 'Mahendra Bela:'}</span>
+                              </span>
+                              <span className="font-bold text-emerald-300 font-mono text-right">{mahendraStr}</span>
+                            </div>
+                          </>
+                        )}
 
                         {selectedDayInfo.advanceMuhurtas?.brahmaMuhurta && (
                           <div className="flex justify-between items-center gap-2">
@@ -4474,21 +4523,25 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                           </span>
                         </div>
 
-                        <div className="flex justify-between items-center gap-2">
-                          <span className="text-slate-300 flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                            <span>{language === 'or' ? 'କାଳ ବେଳା:' : language === 'hi' ? 'काल वेला:' : 'Kala Bela:'}</span>
-                          </span>
-                          <span className="font-bold text-rose-300 font-mono text-right">{kalaStr}</span>
-                        </div>
+                        {isOdishaState && (
+                          <>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className="text-slate-300 flex items-center gap-1.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                                <span>{language === 'or' ? 'କାଳ ବେଳା:' : language === 'hi' ? 'काल वेला:' : 'Kala Bela:'}</span>
+                              </span>
+                              <span className="font-bold text-rose-300 font-mono text-right">{kalaStr}</span>
+                            </div>
 
-                        <div className="flex justify-between items-center gap-2">
-                          <span className="text-slate-300 flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                            <span>{language === 'or' ? 'ବାର ବେଳା:' : language === 'hi' ? 'वार वेला:' : 'Vara Bela:'}</span>
-                          </span>
-                          <span className="font-bold text-rose-300 font-mono text-right">{varaStr}</span>
-                        </div>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className="text-slate-300 flex items-center gap-1.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                                <span>{language === 'or' ? 'ବାର ବେଳା:' : language === 'hi' ? 'वार वेला:' : 'Vara Bela:'}</span>
+                              </span>
+                              <span className="font-bold text-rose-300 font-mono text-right">{varaStr}</span>
+                            </div>
+                          </>
+                        )}
 
                         {selectedDayInfo.advanceMuhurtas?.gulikaKaal && (
                           <div className="flex justify-between items-center gap-2">
@@ -4679,7 +4732,9 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                     <span className="font-bold font-mono text-amber-300">
                       {language === 'or'
                         ? liveNavagrahaSputa.ayanamsaStrOr
-                        : formatNumber(liveNavagrahaSputa.ayanamsaStrEn)}
+                        : language === 'hi'
+                        ? (liveNavagrahaSputa.ayanamsaStrHi || formatNumber(liveNavagrahaSputa.ayanamsaStrEn.replace(/\(Lahiri\)/i, '(लाहिड़ी)')))
+                        : liveNavagrahaSputa.ayanamsaStrEn}
                     </span>
                   </div>
 
@@ -4892,7 +4947,15 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                           return (
                             <div
                               key={`${slot.period}-${slot.index}`}
+                              role="button"
+                              tabIndex={0}
                               onClick={() => setSelectedChoghadiyaSlotIdx(slot.index)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setSelectedChoghadiyaSlotIdx(slot.index);
+                                }
+                              }}
                               className={`p-2.5 rounded-xl border transition-all cursor-pointer ${
                                 isLiveSlot || isFocusedSlot
                                   ? 'bg-amber-500/15 border-amber-400 shadow-[0_8px_18px_rgba(245,158,11,0.2)] ring-1 ring-amber-400/50 -translate-y-0.5'
@@ -4929,7 +4992,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                               </div>
                               <div className="flex items-center justify-between text-[11px] text-slate-300">
                                 <span className="font-mono text-amber-200/90 font-medium">
-                                  ⏰ {language === 'or' ? slot.timeRangeOr : formatNumber(slot.timeRangeEn)}
+                                  ⏰ {language === 'or'
+                                    ? slot.timeRangeOr
+                                    : language === 'hi'
+                                    ? formatOdiaTimeWindow(slot.startMinutes, slot.endMinutes).hi
+                                    : slot.timeRangeEn}
                                 </span>
                               </div>
                               <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">
@@ -4947,17 +5014,17 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                         <div className="p-2.5 rounded-xl bg-sky-950/35 border border-sky-500/35 text-[11px] text-sky-200 leading-relaxed">
                           {language === 'or' ? (
                             <>
-                              🪐 ସୂର୍ଯ୍ୟୋଦୟରୁ ଆରମ୍ଭ କରି ପ୍ରତ୍ୟେକ ଘଣ୍ଟା ଗୋଟିଏ ଗ୍ରହଙ୍କ ହୋରା ଅଧୀନରେ ଥାଏ। ଆଜି ପ୍ରଥମ ହୋରା:{' '}
+                              🪐 ସୂର୍ଯ୍ୟୋଦୟରୁ ଆରମ୍ଭ କରି ପ୍ରତ୍ୟେକ ଘଣ୍ଟା ଗୋଟିଏ ଗ୍ରହଙ୍କ ହୋରା ଅଧୀନରେ ଥାଏ। {isSelectedToday ? 'ଆଜି' : 'ଏହି ଦିନର'} ପ୍ରଥମ ହୋରା:{' '}
                               <strong className="text-amber-300">{liveHoras[0]?.planetNameOr}</strong>।
                             </>
                           ) : language === 'hi' ? (
                             <>
-                              🪐 सूर्योदय से प्रत्येक वैदिक घण्टा एक ग्रह होरा के अधीन होता है। आज की प्रथम होरा:{' '}
+                              🪐 सूर्योदय से प्रत्येक वैदिक घण्टा एक ग्रह होरा के अधीन होता है। {isSelectedToday ? 'आज की' : 'इस दिन की'} प्रथम होरा:{' '}
                               <strong className="text-amber-300">{liveHoras[0]?.planetNameHi}</strong>।
                             </>
                           ) : (
                             <>
-                              🪐 Starting from sunrise, each planetary hour is ruled by one Graha. First Hora Lord today:{' '}
+                              🪐 Starting from sunrise, each planetary hour is ruled by one Graha. {isSelectedToday ? 'First Hora Lord today:' : 'First Hora Lord on this date:'}{' '}
                               <strong className="text-amber-300">{liveHoras[0]?.planetNameEn}</strong>.
                             </>
                           )}
@@ -5085,7 +5152,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                             </strong>
                           </span>
                           <span className="font-mono text-amber-300 font-bold">
-                            ⏰ {language === 'or' ? liveCurrentLagna.timeRangeOr : formatNumber(liveCurrentLagna.timeRangeEn)}
+                            ⏰ {language === 'or'
+                              ? liveCurrentLagna.timeRangeOr
+                              : language === 'hi'
+                              ? formatOdiaTimeWindow(liveCurrentLagna.startMinutes, liveCurrentLagna.endMinutes).hi
+                              : liveCurrentLagna.timeRangeEn}
                           </span>
                         </div>
 
@@ -5171,7 +5242,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
 
                               <div className="flex items-center justify-between text-[10.5px] text-slate-300">
                                 <span className="font-mono text-amber-300">
-                                  ⏰ {language === 'or' ? lagna.timeRangeOr : formatNumber(lagna.timeRangeEn)}
+                                  ⏰ {language === 'or'
+                                    ? lagna.timeRangeOr
+                                    : language === 'hi'
+                                    ? formatOdiaTimeWindow(lagna.startMinutes, lagna.endMinutes).hi
+                                    : lagna.timeRangeEn}
                                 </span>
                                 <span className="text-[10px] text-slate-400">
                                   {language === 'or' ? 'ଅବଧି:' : language === 'hi' ? 'अवधि:' : 'Duration:'}{' '}
@@ -5316,7 +5391,12 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                       const rashiInfo = selectedDayInfo.ghataChakra?.[selectedGhataRashiIdx];
                       if (!rashiInfo) return null;
 
-                      const ghataI18n = getGhataItemI18n(rashiInfo);
+                      const ghataI18n = getGhataItemI18n(
+                        rashiInfo,
+                        isSelectedToday,
+                        selectedDayInfo.panjika.muhurtas.abhijit.isAuspicious !== false,
+                        isOdishaState
+                      );
                       const isChandra = rashiInfo.isChandrashtama;
                       const isVara = rashiInfo.isGhataVara;
                       const rashiTitle = rashiInfo[language === 'or' ? 'rashiNameOr' : language === 'hi' ? 'rashiNameHi' : 'rashiNameEn'];
@@ -5351,21 +5431,27 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                             <p className="text-[11px] leading-relaxed opacity-90">
                               {isChandra
                                 ? (language === 'or'
-                                    ? 'ଆଜି ଚନ୍ଦ୍ର ଆପଣଙ୍କ ରାଶିରୁ ଅଷ୍ଟମ ଭାବରେ ସ୍ଥିତ। ମାନସିକ ଅଶାନ୍ତି, କାର୍ଯ୍ୟରେ ବାଧା ଓ ଦୁର୍ଘଟଣାର ଆଶଙ୍କା ଥାଏ। ନୂତନ ଚୁକ୍ତି କିମ୍ବା ବଡ଼ ଆର୍ଥିକ ନିବେଶରୁ ବିରତ ରୁହନ୍ତୁ।'
+                                    ? (isSelectedToday
+                                        ? 'ଆଜି ଚନ୍ଦ୍ର ଆପଣଙ୍କ ରାଶିରୁ ଅଷ୍ଟମ ଭାବରେ ସ୍ଥିତ। ମାନସିକ ଅଶାନ୍ତି, କାର୍ଯ୍ୟରେ ବାଧା ଓ ଦୁର୍ଘଟଣାର ଆଶଙ୍କା ଥାଏ। ନୂତନ ଚୁକ୍ତି କିମ୍ବା ବଡ଼ ଆର୍ଥିକ ନିବେଶରୁ ବିରତ ରୁହନ୍ତୁ।'
+                                        : 'ଏହି ଦିନ ଚନ୍ଦ୍ର ଆପଣଙ୍କ ରାଶିରୁ ଅଷ୍ଟମ ଭାବରେ ସ୍ଥିତ। ମାନସିକ ଅଶାନ୍ତି, କାର୍ଯ୍ୟରେ ବାଧା ଓ ଦୁର୍ଘଟଣାର ଆଶଙ୍କା ଥାଏ। ନୂତନ ଚୁକ୍ତି କିମ୍ବା ବଡ଼ ଆର୍ଥିକ ନିବେଶରୁ ବିରତ ରୁହନ୍ତୁ।')
                                     : language === 'hi'
-                                    ? 'आज चंद्रमा आपकी राशि से अष्टम भाव में स्थित है। मानसिक तनाव व कार्य में अवरोध संभव है — नए अनुबंध और बड़े निवेश टालें।'
-                                    : 'Transit Moon is in your 8th house today (Chandrashtama). Exercise calm and postpone major financial deals or new contracts.')
+                                    ? (isSelectedToday
+                                        ? 'आज चंद्रमा आपकी राशि से अष्टम भाव में स्थित है। मानसिक तनाव व कार्य में अवरोध संभव है — नए अनुबंध और बड़े निवेश टालें।'
+                                        : 'इस दिन चंद्रमा आपकी राशि से अष्टम भाव में स्थित है। मानसिक तनाव व कार्य में अवरोध संभव है — नए अनुबंध और बड़े निवेश टालें।')
+                                    : (isSelectedToday
+                                        ? 'Transit Moon is in your 8th house today (Chandrashtama). Exercise calm and postpone major financial deals or new contracts.'
+                                        : 'Transit Moon is in your 8th house on this date (Chandrashtama). Exercise calm and postpone major financial deals or new contracts.'))
                                 : isVara
                                 ? (language === 'or'
-                                    ? `ଆଜି ଆପଣଙ୍କ ରାଶି ପାଇଁ ଘାତବାର (${ghataI18n.vara.or})। ଯାତ୍ରା ଓ ମହତ୍ତ୍ୱପୂର୍ଣ୍ଣ କାର୍ଯ୍ୟରେ ସାବଧାନତା ଅବଲମ୍ବନ କରନ୍ତୁ।`
+                                    ? `${isSelectedToday ? 'ଆଜି' : 'ଏହି ଦିନ'} ଆପଣଙ୍କ ରାଶି ପାଇଁ ଘାତବାର (${ghataI18n.vara.or})। ଯାତ୍ରା ଓ ମହତ୍ତ୍ୱପୂର୍ଣ୍ଣ କାର୍ଯ୍ୟରେ ସାବଧାନତା ଅବଲମ୍ବନ କରନ୍ତୁ।`
                                     : language === 'hi'
-                                    ? `आज आपकी राशि के लिए घातवार (${ghataI18n.vara.hi}) है। यात्रा एवं महत्वपूर्ण कार्यों में सावधानी रखें।`
-                                    : `Today is Ghata Vaara (${ghataI18n.vara.en}) for your Rashi. Exercise caution during travel and important negotiations.`)
+                                    ? `${isSelectedToday ? 'आज' : 'इस दिन'} आपकी राशि के लिए घातवार (${ghataI18n.vara.hi}) है। यात्रा एवं महत्वपूर्ण कार्यों में सावधानी रखें।`
+                                    : `${isSelectedToday ? 'Today is' : 'This date is'} Ghata Vaara (${ghataI18n.vara.en}) for your Rashi. Exercise caution during travel and important negotiations.`)
                                 : (language === 'or'
-                                    ? 'ଆଜି କୌଣସି ଚନ୍ଦ୍ରାଷ୍ଟମ କିମ୍ବା ଘାତବାର ଦୋଷ ନାହିଁ। ଆପଣ ଶୁଦ୍ଧ ମନରେ ଶୁଭ କାର୍ଯ୍ୟ, ଯାତ୍ରା ଓ ବ୍ୟବସାୟିକ କାରବାର କରିପାରିବେ।'
+                                    ? `${isSelectedToday ? 'ଆଜି' : 'ଏହି ଦିନ'} କୌଣସି ଚନ୍ଦ୍ରାଷ୍ଟମ କିମ୍ବା ଘାତବାର ଦୋଷ ନାହିଁ। ଆପଣ ଶୁଦ୍ଧ ମନରେ ଶୁଭ କାର୍ଯ୍ୟ, ଯାତ୍ରା ଓ ବ୍ୟବସାୟିକ କାରବାର କରିପାରିବେ।`
                                     : language === 'hi'
-                                    ? 'आज कोई चंद्राष्टम या घातवार दोष नहीं है। आप शांत मन से शुभ कार्य, यात्रा और व्यापार कर सकते हैं।'
-                                    : 'No Chandrashtama or Ghata Vaara affliction today. Auspicious for positive work, travel, and daily ventures.')}
+                                    ? `${isSelectedToday ? 'आज' : 'इस दिन'} कोई चंद्राष्टम या घातवार दोष नहीं है। आप शांत मन से शुभ कार्य, यात्रा और व्यापार कर सकते हैं।`
+                                    : `No Chandrashtama or Ghata Vaara affliction ${isSelectedToday ? 'today' : 'on this date'}. Auspicious for positive work, travel, and daily ventures.`)}
                             </p>
 
                             <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 text-[11px] space-y-0.5">
@@ -5404,8 +5490,16 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                                 <span className="font-semibold text-slate-200">{ghataI18n.vara[language]}</span>
                                 <span className="block text-[9px] mt-0.5 font-bold">
                                   {rashiInfo.isGhataVara
-                                    ? (language === 'or' ? '⚠️ ଆଜି ପଡ଼ିଛି' : language === 'hi' ? '⚠️ आज सक्रिय' : '⚠️ Active Today')
-                                    : (language === 'or' ? '✅ ଆଜି ନାହିଁ' : language === 'hi' ? '✅ आज नहीं' : '✅ Clear')}
+                                    ? (language === 'or'
+                                        ? (isSelectedToday ? '⚠️ ଆଜି ପଡ଼ିଛି' : '⚠️ ଏହି ଦିନ ପଡ଼ିଛି')
+                                        : language === 'hi'
+                                        ? (isSelectedToday ? '⚠️ आज सक्रिय' : '⚠️ इस दिन सक्रिय')
+                                        : (isSelectedToday ? '⚠️ Active Today' : '⚠️ Active'))
+                                    : (language === 'or'
+                                        ? (isSelectedToday ? '✅ ଆଜି ନାହିଁ' : '✅ ନାହିଁ')
+                                        : language === 'hi'
+                                        ? (isSelectedToday ? '✅ आज नहीं' : '✅ नहीं')
+                                        : '✅ Clear')}
                                 </span>
                               </div>
                               <div className="p-2 rounded-xl bg-black/35 border border-slate-800/60">
@@ -5419,7 +5513,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                                 </span>
                                 <span className="block text-[9px] mt-0.5 font-bold">
                                   {rashiInfo.isChandrashtama
-                                    ? (language === 'or' ? '⚠️ ଆଜି ଚନ୍ଦ୍ରାଷ୍ଟମ' : language === 'hi' ? '⚠️ आज चंद्राष्टम' : '⚠️ Active')
+                                    ? (language === 'or'
+                                        ? (isSelectedToday ? '⚠️ ଆଜି ଚନ୍ଦ୍ରାଷ୍ଟମ' : '⚠️ ଚନ୍ଦ୍ରାଷ୍ଟମ')
+                                        : language === 'hi'
+                                        ? (isSelectedToday ? '⚠️ आज चंद्राष्टम' : '⚠️ चंद्राष्टम')
+                                        : '⚠️ Active')
                                     : (language === 'or' ? '✅ ନାହିଁ' : language === 'hi' ? '✅ नहीं' : '✅ Clear')}
                                 </span>
                               </div>
@@ -5430,7 +5528,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                                 <span className="font-semibold text-slate-200">{translateGhataTithis(rashiInfo.ghataTithiNameOr)}</span>
                                 <span className="block text-[9px] mt-0.5 font-bold">
                                   {rashiInfo.isGhataTithi
-                                    ? (language === 'or' ? '⚠️ ଆଜି ଘାତ ତିଥି' : language === 'hi' ? '⚠️ आज घात तिथि' : '⚠️ Active')
+                                    ? (language === 'or'
+                                        ? (isSelectedToday ? '⚠️ ଆଜି ଘାତ ତିଥି' : '⚠️ ଘାତ ତିଥି')
+                                        : language === 'hi'
+                                        ? (isSelectedToday ? '⚠️ आज घात तिथि' : '⚠️ घात तिथि')
+                                        : '⚠️ Active')
                                     : (language === 'or' ? '✅ ନାହିଁ' : language === 'hi' ? '✅ नहीं' : '✅ Clear')}
                                 </span>
                               </div>
@@ -5441,7 +5543,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                                 <span className="font-semibold text-slate-200">{ghataI18n.nak[language]}</span>
                                 <span className="block text-[9px] mt-0.5 font-bold">
                                   {rashiInfo.isGhataNakshatra
-                                    ? (language === 'or' ? '⚠️ ଆଜି ଘାତ ନକ୍ଷତ୍ର' : language === 'hi' ? '⚠️ आज घात नक्षत्र' : '⚠️ Active')
+                                    ? (language === 'or'
+                                        ? (isSelectedToday ? '⚠️ ଆଜି ଘାତ ନକ୍ଷତ୍ର' : '⚠️ ଘାତ ନକ୍ଷତ୍ର')
+                                        : language === 'hi'
+                                        ? (isSelectedToday ? '⚠️ आज घात नक्षत्र' : '⚠️ घात नक्षत्र')
+                                        : '⚠️ Active')
                                     : (language === 'or' ? '✅ ନାହିଁ' : language === 'hi' ? '✅ नहीं' : '✅ Clear')}
                                 </span>
                               </div>
@@ -5538,13 +5644,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                             onChange={(e) => setSankalpaPurpose(e.target.value)}
                             className="w-full bg-black/50 border border-slate-700/80 rounded-lg px-2 py-1.5 text-xs text-white outline-none focus:border-amber-400"
                           >
-                            <option
-                              value={
-                                isOdishaState
-                                  ? 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଶ୍ରୀଜଗନ୍ନାଥ ପ୍ରୀତି'
-                                  : 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଈଶ୍ୱର ପ୍ରୀତି'
-                              }
-                            >
+                            <option value="daily_puja">
                               {isOdishaState
                                 ? language === 'or'
                                   ? 'ଦୈନିକ ନିତ୍ୟପୂଜା ଓ ଶ୍ରୀଜଗନ୍ନାଥ ପ୍ରୀତି'
@@ -5557,28 +5657,28 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                                 ? 'दैनिक नित्यपूजा एवं ईश्वर प्रीति'
                                 : 'Daily Nitya Puja & Divine Devotion'}
                             </option>
-                            <option value="ବ୍ରତ-ଉପବାସ ଉଦ୍ୟାପନ କର୍ମଣି">
+                            <option value="vrata">
                               {language === 'or'
                                 ? 'ବ୍ରତ-ଉପବାସ ଉଦ୍ୟାପନ କର୍ମଣି'
                                 : language === 'hi'
                                 ? 'व्रत-उपवास उद्यापन कर्मणि'
                                 : 'Vrata & Sacred Fast Observance'}
                             </option>
-                            <option value="ଗୃହ ଶାନ୍ତି, ସ୍ୱାସ୍ଥ୍ୟ ଓ ଐଶ୍ୱର୍ଯ୍ୟ ପ୍ରାପ୍ତି">
+                            <option value="gruha_shanti">
                               {language === 'or'
                                 ? 'ଗୃହ ଶାନ୍ତି, ସ୍ୱାସ୍ଥ୍ୟ ଓ ଐଶ୍ୱର୍ଯ୍ୟ ପ୍ରାପ୍ତି'
                                 : language === 'hi'
                                 ? 'गृह शांति, स्वास्थ्य एवं ऐश्वर्य प्राप्ति'
                                 : 'Home Peace, Health & Prosperity'}
                             </option>
-                            <option value="ଦାନ-ଧର୍ମ ଓ ପୂଣ୍ୟ ଲାଭାର୍ଥେ">
+                            <option value="dana_dharma">
                               {language === 'or'
                                 ? 'ଦାନ-ଧର୍ମ ଓ ପୂଣ୍ୟ ଲାଭାର୍ଥେ'
                                 : language === 'hi'
                                 ? 'दान-धर्म एवं पुण्य लाभार्थ'
                                 : 'Charity, Dharma & Spiritual Merit'}
                             </option>
-                            <option value="ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧି ଓ ସଙ୍କଟ ମୋଚନ">
+                            <option value="karya_siddhi">
                               {language === 'or'
                                 ? 'ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧି ଓ ସଙ୍କଟ ମୋଚନ'
                                 : language === 'hi'
@@ -6023,8 +6123,62 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
             </div>
           </div>
           )}
+
+          {/* Smart Vedic Value Tools (Desktop full-width row; Mobile Chapter 4 'studio' inside sticky hub container!) */}
+          {(!isMobileViewport || mobileHubSection === 'studio' || mobileAllMode) && (
+            <div className="lg:col-span-12" data-no-month-swipe="true">
+              <VedicTithiToolsSuite
+                selectedDayInfo={activeDaySelectedInfo}
+                cityLabel={selectedCity[language === 'or' ? 'nameOr' : language === 'hi' ? 'nameHi' : 'nameEn']}
+                stateLabel={selectedStateLabel[language]}
+                stateEn={selectedStateEn}
+                editionId={selectedPanjika.id}
+                lat={selectedCity.lat}
+                lon={selectedCity.lon}
+                currentYear={currentYear}
+                controlledTool={controlledTithiTool}
+                toolSignal={tithiToolSignal}
+                onJumpToDate={(yr, m0, d) => {
+                  setCurrentYear(yr);
+                  setCurrentMonth(m0);
+                  setSelectedDay(d);
+                  setViewMode('month');
+                  setMobileHubSection('day');
+                  showCalendarToast(
+                    language === 'or'
+                      ? `${formatNumber(d)} ${GREGORIAN_MONTH_NAMES.or[m0]} ${formatNumber(yr)} ଖୋଲାଗଲା`
+                      : language === 'hi'
+                      ? `${formatNumber(d)} ${GREGORIAN_MONTH_NAMES.hi[m0]} ${formatNumber(yr)} पर पहुँचे`
+                      : `Jumped to ${d} ${GREGORIAN_MONTH_NAMES.en[m0]} ${yr}`,
+                    2500
+                  );
+                  if (typeof document !== 'undefined') {
+                    setTimeout(() => {
+                      const targetEl = isMobileViewport
+                        ? document.getElementById('mobile-quick-day-summary')
+                        : document.getElementById('day-inspector-panel');
+                      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }, 90);
+                  }
+                }}
+              />
+            </div>
+          )}
+
+          {/* Mobile Chapter Prev / Next Navigation Footer (inside sticky hub container so tabs stay pinned to the bottom!) */}
+          {isMobileViewport && !mobileAllMode && (
+            <div className="lg:hidden">
+              <CalendarMobileStepFooter
+                activeSection={mobileHubSection}
+                onSelectSection={handleMobileSectionSelect}
+                language={language}
+                formatNumber={formatNumber}
+              />
+            </div>
+          )}
         </div>
-      )}
+        );
+      })()}
 
       {/* VIEW MODE 2: WEEKLY TIMELINE */}
       {viewMode === 'week' && (() => {
@@ -6094,15 +6248,27 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                   dInfo.gregorianYear === liveIstParts.year &&
                   dInfo.gregorianMonth === liveIstParts.month &&
                   dInfo.dayOfMonth === liveIstParts.day;
-                const weekPanjika = isWeekToday ? liveNowPanjika : dInfo.panjika;
+                const isWeekTodayPostSunrise =
+                  isWeekToday && liveIstClockMinutes >= (parseAmPmClockTime(dInfo.panjika.sunrise)?.total ?? 360);
+                const weekPanjika = isWeekTodayPostSunrise ? liveNowPanjika : dInfo.panjika;
                 const weekIsShukla = weekPanjika.tithi.paksha === 'Shukla';
-                const hasWeekTransitioned = isWeekToday && liveNowPanjika.tithi.nameKey !== dInfo.panjika.tithi.nameKey;
+                const hasWeekTransitioned =
+                  isWeekTodayPostSunrise && liveNowPanjika.tithi.nameKey !== dInfo.panjika.tithi.nameKey;
                 return (
                 <div
                   key={dInfo.dayOfMonth}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => {
                     setSelectedDay(dInfo.dayOfMonth);
                     setViewMode('daily');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedDay(dInfo.dayOfMonth);
+                      setViewMode('daily');
+                    }
                   }}
                   className={`p-4 rounded-3xl border transition-all duration-200 cursor-pointer hover:-translate-y-0.5 ${
                     selectedDay === dInfo.dayOfMonth
@@ -6206,7 +6372,8 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
               onClick={() => {
                 const prevDay = new Date(selectedDayInfo.date);
                 prevDay.setDate(prevDay.getDate() - 1);
-                if (prevDay.getMonth() !== currentMonth) {
+                if (prevDay.getFullYear() < minCalendarYear) return;
+                if (prevDay.getMonth() !== currentMonth || prevDay.getFullYear() !== currentYear) {
                   setCurrentMonth(prevDay.getMonth());
                   setCurrentYear(prevDay.getFullYear());
                 }
@@ -6225,7 +6392,8 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
               onClick={() => {
                 const nextDay = new Date(selectedDayInfo.date);
                 nextDay.setDate(nextDay.getDate() + 1);
-                if (nextDay.getMonth() !== currentMonth) {
+                if (nextDay.getFullYear() > maxCalendarYear) return;
+                if (nextDay.getMonth() !== currentMonth || nextDay.getFullYear() !== currentYear) {
                   setCurrentMonth(nextDay.getMonth());
                   setCurrentYear(nextDay.getFullYear());
                 }
@@ -6253,7 +6421,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                 moonPhase={activeDayPanjika.moonPhase}
                 isShukla={activeDayIsShukla}
                 size={26}
-                isHighlighted={activeDayIsPurnima || activeDayIsEkadashi}
+                isHighlighted={selectedDayInfo.isPurnima || selectedDayInfo.isEkadashi}
               />
             </h2>
             {hasLiveTithiTransitioned && (
@@ -6442,22 +6610,36 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                       formatTimeRange(selectedDayInfo.panjika.muhurtas.abhijit.start, selectedDayInfo.panjika.muhurtas.abhijit.end)}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">
-                    {language === 'or' ? 'ଅମୃତ ବେଳା:' : language === 'hi' ? 'अमृत वेला:' : 'Amrita Bela:'}
-                  </span>
-                  <span className="font-bold font-mono text-emerald-300">
-                    {selectedDayInfo.advanceMuhurtas?.amritaBela[language] || selectedDayInfo.belas.amrita}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">
-                    {language === 'or' ? 'ମାହେନ୍ଦ୍ର ବେଳା:' : language === 'hi' ? 'माहेन्द्र वेला:' : 'Mahendra Bela:'}
-                  </span>
-                  <span className="font-bold font-mono text-emerald-300">
-                    {selectedDayInfo.advanceMuhurtas?.mahendraBela[language] || selectedDayInfo.belas.mahendra}
-                  </span>
-                </div>
+                {isOdishaState && (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">
+                        {language === 'or' ? 'ଅମୃତ ବେଳା:' : language === 'hi' ? 'अमृत वेला:' : 'Amrita Bela:'}
+                      </span>
+                      <span className="font-bold font-mono text-emerald-300">
+                        {selectedDayInfo.advanceMuhurtas?.amritaBela[language] ||
+                          (language === 'or'
+                            ? selectedDayInfo.belas.amritaOr || selectedDayInfo.belas.amrita
+                            : language === 'hi'
+                            ? selectedDayInfo.belas.amritaHi || ''
+                            : selectedDayInfo.belas.amritaEn || '')}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">
+                        {language === 'or' ? 'ମାହେନ୍ଦ୍ର ବେଳା:' : language === 'hi' ? 'माहेन्द्र वेला:' : 'Mahendra Bela:'}
+                      </span>
+                      <span className="font-bold font-mono text-emerald-300">
+                        {selectedDayInfo.advanceMuhurtas?.mahendraBela[language] ||
+                          (language === 'or'
+                            ? selectedDayInfo.belas.mahendraOr || selectedDayInfo.belas.mahendra
+                            : language === 'hi'
+                            ? selectedDayInfo.belas.mahendraHi || ''
+                            : selectedDayInfo.belas.mahendraEn || '')}
+                      </span>
+                    </div>
+                  </>
+                )}
                 {selectedDayInfo.regionalCalendar?.tamilTimings && (
                   <>
                     <div className="flex justify-between pt-1.5 border-t border-emerald-500/25">
@@ -6510,14 +6692,21 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                       formatTimeRange(selectedDayInfo.panjika.muhurtas.yamaganda.start, selectedDayInfo.panjika.muhurtas.yamaganda.end)}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">
-                    {language === 'or' ? 'କାଳ ବେଳା:' : language === 'hi' ? 'काल वेला:' : 'Kala Bela:'}
-                  </span>
-                  <span className="font-bold font-mono text-rose-300">
-                    {selectedDayInfo.advanceMuhurtas?.kalaBela[language] || selectedDayInfo.belas.kalaBela}
-                  </span>
-                </div>
+                {isOdishaState && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">
+                      {language === 'or' ? 'କାଳ ବେଳା:' : language === 'hi' ? 'काल वेला:' : 'Kala Bela:'}
+                    </span>
+                    <span className="font-bold font-mono text-rose-300">
+                      {selectedDayInfo.advanceMuhurtas?.kalaBela[language] ||
+                        (language === 'or'
+                          ? selectedDayInfo.belas.kalaBelaOr || selectedDayInfo.belas.kalaBela
+                          : language === 'hi'
+                          ? selectedDayInfo.belas.kalaBelaHi || ''
+                          : selectedDayInfo.belas.kalaBelaEn || '')}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -6721,7 +6910,13 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
 
                     <button
                       type="button"
-                      onClick={() => downloadIcsEvent(fest.nameEn, festDate, fest.descriptionEn)}
+                      onClick={() =>
+                        downloadIcsEvent(
+                          language === 'or' ? fest.nameOr : language === 'hi' ? fest.nameHi : fest.nameEn,
+                          festDate,
+                          language === 'or' ? fest.descriptionOr : language === 'hi' ? (fest.descriptionHi || fest.descriptionEn) : fest.descriptionEn
+                        )
+                      }
                       className="inline-flex items-center gap-1 text-cyan-300 hover:text-cyan-200 cursor-pointer font-bold"
                     >
                       <CalendarPlus className="w-3 h-3" />
@@ -6959,7 +7154,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                           {language === 'or'
                             ? '୩୬-ଗୁଣ ବିବାହ ଯୋଟକ ମିଳନ ଯାଞ୍ଚ କରନ୍ତୁ →'
                             : language === 'hi'
-                            ? '36-गुण विवाह कुंडली मिलान जाँचें →'
+                            ? '३६-गुण विवाह कुंडली मिलान जाँचें →'
                             : 'Check 36-Guna Marriage Compatibility →'}
                         </span>
                       </button>
@@ -6985,7 +7180,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              {language === 'or' ? 'ଦୈନିକ ୧୪ ନୀତି' : language === 'hi' ? 'दैनिक 14 नीति' : '14 Daily Rituals'}
+              {language === 'or' ? 'ଦୈନିକ ୧୪ ନୀତି' : language === 'hi' ? 'दैनिक १४ नीति' : '14 Daily Rituals'}
             </button>
             <button
               onClick={() => setSrimandirTab('bhoga')}
@@ -6995,7 +7190,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              {language === 'or' ? 'ଛପନ ଭୋଗ (୫୬)' : language === 'hi' ? 'छप्पन भोग (56)' : '56 Bhogas'}
+              {language === 'or' ? 'ଛପନ ଭୋଗ (୫୬)' : language === 'hi' ? 'छप्पन भोग (५६)' : '56 Bhogas'}
             </button>
             <button
               onClick={() => setSrimandirTab('besha')}
@@ -7005,7 +7200,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              {language === 'or' ? '୩୨ ଦିବ୍ୟ ବେଶ' : language === 'hi' ? '32 दिव्य वेश' : '32 Sacred Beshas'}
+              {language === 'or' ? '୩୨ ଦିବ୍ୟ ବେଶ' : language === 'hi' ? '३२ दिव्य वेश' : '32 Sacred Beshas'}
             </button>
           </div>
 
@@ -7016,7 +7211,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                 {language === 'or'
                   ? 'ଶ୍ରୀମନ୍ଦିରରେ ପ୍ରତିଦିନ ପ୍ରଭୁ ଶ୍ରୀଜଗନ୍ନାଥ, ବଳଭଦ୍ର ଓ ସୁଭଦ୍ରାଙ୍କର ପ୍ରାତଃ ୫ଟା ଦ୍ୱାରଫିଟାରୁ ଆରମ୍ଭ କରି ରାତ୍ର ୧୧:୩୦ ପହୁଡ଼ ପର୍ଯ୍ୟନ୍ତ ୧୪ଟି ପ୍ରଧାନ ନୀତି ଶାସ୍ତ୍ରୋକ୍ତ ବିଧିରେ ଅନୁଷ୍ଠିତ ହୁଏ।'
                   : language === 'hi'
-                  ? 'श्रीजगन्नाथ मंदिर (पुरी) में प्रतिदिन प्रातः 05:00 द्वारफिता से लेकर रात्रि 11:30 पहुड़ (शयन) तक 14 प्रमुख शास्त्रीय नीतियाँ अविच्छिन्न परंपरा से संपन्न होती हैं।'
+                  ? 'श्रीजगन्नाथ मंदिर (पुरी) में प्रतिदिन प्रातः ०५:०० द्वारफिता से लेकर रात्रि ११:३० पहुड़ (शयन) तक १४ प्रमुख शास्त्रीय नीतियाँ अविच्छिन्न परंपरा से संपन्न होती हैं।'
                   : 'Lord Jagannath Temple follows an unbroken lineage of 14 canonical daily rites from 05:00 AM Dwaraphita to 11:30 PM Ratri Pahuda.'}
               </div>
 
@@ -7076,7 +7271,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                       language === 'or'
                         ? 'ଭୋଗ ନାମ ଖୋଜନ୍ତୁ (ଯଥା: ଖଜା, କାନିକା...)'
                         : language === 'hi'
-                        ? '56 भोग खोजें (जैसे: खाजा, कानिका...)'
+                        ? '५६ भोग खोजें (जैसे: खाजा, कानिका...)'
                         : 'Search 56 Bhogas (e.g. Khaja, Kanika...)'
                     }
                     className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-cosmic-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-400"
@@ -7085,7 +7280,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
 
                 <div className="flex flex-wrap gap-1.5">
                   {[
-                    { id: 'all', label: language === 'or' ? 'ସମସ୍ତ (୫୬)' : language === 'hi' ? 'सभी (56)' : 'All (56)' },
+                    { id: 'all', label: language === 'or' ? 'ସମସ୍ତ (୫୬)' : language === 'hi' ? 'सभी (५६)' : 'All (56)' },
                     { id: 'sukhila', label: language === 'or' ? 'ଶୁଖିଲା ଭୋଗ' : language === 'hi' ? 'सूखा भोग' : 'Dry Sweets' },
                     { id: 'sankhudi', label: language === 'or' ? 'ସଙ୍ଖୁଡ଼ି (ଅନ୍ନ-ଡାଲି-ତରକାରୀ)' : language === 'hi' ? 'पका अन्न भोग' : 'Cooked Feast' },
                     { id: 'dugdhajata', label: language === 'or' ? 'ଦୁଗ୍ଧଜାତ ଭୋଗ' : language === 'hi' ? 'दुग्ध भोग' : 'Milk Sweets' }
@@ -7159,7 +7354,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                       language === 'or'
                         ? 'ବେଶ ନାମ, ଋତୁ କିମ୍ବା ତିଥି ଖୋଜନ୍ତୁ (ଯଥା: ନାଗାର୍ଜୁନ, ସୁନା...)'
                         : language === 'hi'
-                        ? '32 दिव्य वेश खोजें (जैसे: सुना, पद्म, नागार्जुन...)'
+                        ? '३२ दिव्य वेश खोजें (जैसे: सुना, पद्म, नागार्जुन...)'
                         : 'Search 32 Jagannath Beshas...'
                     }
                     className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-cosmic-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-400"
@@ -7197,9 +7392,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                               <h4 className="font-bold text-sm text-cosmic-gold group-hover:text-amber-300 transition-colors">
                                 {language === 'or' ? besha.nameOr : language === 'hi' ? besha.nameHi : besha.nameEn}
                               </h4>
-                              <span className="text-[10px] text-slate-400 block">
-                                {besha.nameEn}
-                              </span>
+                              {language === 'en' && besha.nameOr && (
+                                <span className="text-[10px] text-slate-400 block">
+                                  {besha.nameOr}
+                                </span>
+                              )}
                             </div>
                           </div>
 
@@ -7248,32 +7445,40 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                       <button
                         type="button"
                         onClick={() => {
-                          const SOLAR_MONTH_TO_GREGORIAN_APPROX: Record<string, number> = {
-                            baisakha: 3,
-                            jyestha: 4,
-                            asadha: 5,
-                            sravana: 6,
-                            bhadraba: 7,
-                            aswina: 8,
-                            kartika: 9,
-                            margasira: 10,
-                            pausha: 11,
-                            magha: 0,
-                            phalguna: 1,
-                            chaitra: 2
-                          };
-                          const targetMonth = SOLAR_MONTH_TO_GREGORIAN_APPROX[besha.monthId] ?? currentMonth;
-                          setCurrentMonth(targetMonth);
-                          setSelectedDay(15);
-                          setViewMode('month');
-                          setCopiedToast(
-                            language === 'or'
-                              ? `${besha.nameOr} ମାସ କ୍ୟାଲେଣ୍ଡର ଖୋଲାଗଲା`
-                              : language === 'hi'
-                              ? `${besha.nameHi} माह कैलेंडर खोला गया`
-                              : `Opened ${besha.nameEn} in calendar`
+                          const exactMatch = findSrimandirBeshaDay(
+                            besha,
+                            currentYear,
+                            selectedCity.lat,
+                            selectedCity.lon,
+                            selectedPanjika.id
                           );
-                          setTimeout(() => setCopiedToast(null), 3000);
+                          if (exactMatch) {
+                            setCurrentMonth(exactMatch.gregorianMonth);
+                            setSelectedDay(exactMatch.dayOfMonth);
+                            setViewMode('month');
+                            const dateTxt = `${formatNumber(exactMatch.dayOfMonth)} ${GREGORIAN_MONTH_NAMES[language][exactMatch.gregorianMonth]} ${formatNumber(currentYear)}`;
+                            showCalendarToast(
+                              language === 'or'
+                                ? `${besha.nameOr} — ${dateTxt}`
+                                : language === 'hi'
+                                ? `${besha.nameHi} — ${dateTxt}`
+                                : `${besha.nameEn} — ${dateTxt}`,
+                              3000
+                            );
+                          } else {
+                            const targetMonth = LUNAR_MONTH_TO_GREGORIAN_APPROX[besha.monthId] ?? currentMonth;
+                            setCurrentMonth(targetMonth);
+                            setSelectedDay(15);
+                            setViewMode('month');
+                            showCalendarToast(
+                              language === 'or'
+                                ? `${besha.nameOr} (${GREGORIAN_MONTH_NAMES.or[targetMonth]} ମାସ)`
+                                : language === 'hi'
+                                ? `${besha.nameHi} (${GREGORIAN_MONTH_NAMES.hi[targetMonth]} माह)`
+                                : `Opened ${besha.nameEn} (${GREGORIAN_MONTH_NAMES.en[targetMonth]})`,
+                              3000
+                            );
+                          }
                         }}
                         className="w-full py-1.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                       >
@@ -7434,7 +7639,14 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
                       </div>
 
                       <div className="text-sm font-bold text-white">
-                        {formatNumber(eclipse.dateStr)} • {tithiLabel}
+                        {(() => {
+                          const [ey, em, ed] = eclipse.dateStr.split('-').map(Number);
+                          if (ey && em && ed && em >= 1 && em <= 12) {
+                            return `${formatNumber(ed)} ${GREGORIAN_MONTH_NAMES[language][em - 1]} ${formatNumber(ey)}`;
+                          }
+                          return formatNumber(eclipse.dateStr);
+                        })()}{' '}
+                        • {tithiLabel}
                       </div>
 
                       <div className="text-xs text-slate-300 space-y-1.5 bg-black/40 p-3 rounded-xl border border-white/5">
@@ -7475,57 +7687,6 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
           )}
         </div>
       )}
-
-        {/* Smart Vedic Value Tools (shown in 'month' viewMode; on Mobile inside Chapter 4 'studio' Hub or All Mode) */}
-        {viewMode === 'month' && (!isMobileViewport || mobileHubSection === 'studio' || mobileAllMode) && (
-        <div>
-          <VedicTithiToolsSuite
-            selectedDayInfo={activeDaySelectedInfo}
-            cityLabel={selectedCity[language === 'or' ? 'nameOr' : language === 'hi' ? 'nameHi' : 'nameEn']}
-            stateLabel={selectedStateLabel[language]}
-            stateEn={selectedStateEn}
-            editionId={selectedPanjika.id}
-            lat={selectedCity.lat}
-            lon={selectedCity.lon}
-            currentYear={currentYear}
-            controlledTool={controlledTithiTool}
-            toolSignal={tithiToolSignal}
-            onJumpToDate={(yr, m0, d) => {
-              setCurrentYear(yr);
-              setCurrentMonth(m0);
-              setSelectedDay(d);
-              setViewMode('month');
-              setMobileHubSection('day');
-              showCalendarToast(
-                language === 'or'
-                  ? `${formatNumber(d)} ${GREGORIAN_MONTH_NAMES.or[m0]} ${formatNumber(yr)} ଖୋଲାଗଲା`
-                  : language === 'hi'
-                  ? `${formatNumber(d)} ${GREGORIAN_MONTH_NAMES.hi[m0]} ${formatNumber(yr)} पर पहुँचे`
-                  : `Jumped to ${d} ${GREGORIAN_MONTH_NAMES.en[m0]} ${yr}`,
-                2500
-              );
-              if (typeof document !== 'undefined') {
-                setTimeout(() => {
-                  const targetEl = isMobileViewport
-                    ? document.getElementById('mobile-quick-day-summary')
-                    : document.getElementById('day-inspector-panel');
-                  targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }, 90);
-              }
-            }}
-          />
-        </div>
-        )}
-
-        {/* Mobile Chapter Prev / Next Navigation Footer */}
-        {isMobileViewport && viewMode === 'month' && !mobileAllMode && (
-          <CalendarMobileStepFooter
-            activeSection={mobileHubSection}
-            onSelectSection={handleMobileSectionSelect}
-            language={language}
-            formatNumber={formatNumber}
-          />
-        )}
 
         {/* Mandatory Vedic Panchang & Bank Holiday Legal Disclaimer (collapsible on mobile phones) */}
         <div

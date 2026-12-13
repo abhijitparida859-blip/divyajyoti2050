@@ -33,9 +33,15 @@ export function getCivilDateParts(date: Date): CivilDateParts {
   return { year: date.getFullYear(), month: date.getMonth(), day: date.getDate() };
 }
 
-/** Date-only carrier (local midnight) for a civil date. */
+const DATE_CARRIER_TAG = Symbol.for('divyajyoti.dateCarrier');
+
+type TaggedDate = Date & { [DATE_CARRIER_TAG]?: true };
+
+/** Date-only carrier (local midnight) for a civil date — resilient even to midnight DST transitions. */
 export function civilDate(year: number, month: number, day: number): Date {
-  return new Date(year, month, day);
+  const d = new Date(year, month, day) as TaggedDate;
+  d[DATE_CARRIER_TAG] = true;
+  return d;
 }
 
 /** Shifts a civil date by whole days (rollover safe, no DST arithmetic). */
@@ -115,6 +121,7 @@ export function formatIstClock(instant: Date): string {
  * date instead of the host's midnight.
  */
 export function isDateCarrier(date: Date): boolean {
+  if ((date as TaggedDate)[DATE_CARRIER_TAG]) return true;
   return date.getHours() === 0
     && date.getMinutes() === 0
     && date.getSeconds() === 0

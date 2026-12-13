@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
+import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
 import {
   TithiOccasionMode,
   calculateVedicTithiAnniversary,
@@ -105,9 +106,13 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
   onJumpToDate,
 }) => {
   const { language, formatNumber } = useI18n();
-  useCommerce();
+  const commerce = useCommerce();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
+  const lifetimePlan = getPlanBySku('family_tithi_sheet_29');
+  const lifetimePriceLabel = lifetimePlan
+    ? formatNumber(formatPlanPrice(lifetimePlan, commerce.currency))
+    : L('₹୨୯', '₹२९', '₹29');
 
   const [entries, setEntries] = useState<FamilyTithiEntry[]>(() => {
     const saved = loadSavedEntries();
@@ -135,6 +140,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
   const [buyBusy, setBuyBusy] = useState(false);
   const [exportBusy, setExportBusy] = useState<'none' | 'pdf_dl' | 'pdf_share' | 'png_dl' | 'png_share'>('none');
   const [notice, setNotice] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [lastExternalReqId, setLastExternalReqId] = useState(0);
 
   const isUnlocked = entitlementService.hasFamilyTithiSheetPass();
@@ -247,9 +253,14 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
   };
 
   const handleRemoveMember = (id: string) => {
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
     const next = entries.filter((e) => e.id !== id);
     setEntries(next);
     saveEntries(next);
+    setConfirmDeleteId(null);
   };
 
   const handleBuyLifetime = async () => {
@@ -281,6 +292,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
     setNotice('');
     try {
       const outcome = await exportFamilyPatrikaPdf(patrikaInput, channel);
+      if (outcome === 'cancelled') return;
       if (outcome === 'unsupported') {
         const imgUrl = patrikaPreviewUrl || (await renderFamilyPatrikaDataUrl(patrikaInput));
         printImageDataUrl(imgUrl, `DivyaJyoti_Family_Patrika_${targetYear}`, () => window.print());
@@ -308,7 +320,8 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
     setExportBusy(channel === 'share' ? 'png_share' : 'png_dl');
     setNotice('');
     try {
-      await exportFamilyPatrikaImage(patrikaInput, channel);
+      const outcome = await exportFamilyPatrikaImage(patrikaInput, channel);
+      if (outcome === 'cancelled') return;
       setNotice(
         channel === 'share'
           ? L('✓ HD ପରିବାର କାର୍ଡ WhatsApp ସେୟାର୍ ହେଲା!', '✓ HD शाही पत्रिका कार्ड शेयर हुआ!', '✓ Royal Patrika Card shared!')
@@ -448,22 +461,43 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
                 <button
                   type="button"
                   onClick={() => {
+                    setConfirmDeleteId(null);
                     const [yy, mm, dd] = res!.matchedDateStr.split('-').map(Number);
                     onJumpToDate(yy, mm - 1, dd);
                   }}
-                  className="p-0.5 text-amber-300 hover:text-amber-100 cursor-pointer"
+                  className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-100 cursor-pointer ml-1"
                   title={L('କ୍ୟାଲେଣ୍ଡରରେ ଦେଖନ୍ତୁ', 'कैलेंडर में देखें', 'View in Calendar')}
+                  aria-label={L('କ୍ୟାଲେଣ୍ଡରରେ ଦେଖନ୍ତୁ', 'कैलेंडर में देखें', 'View in Calendar')}
                 >
-                  <CalendarIcon className="w-3 h-3" />
+                  <CalendarIcon className="w-4 h-4" />
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => handleRemoveMember(entry.id)}
-                className="p-0.5 text-rose-400 hover:text-rose-200 cursor-pointer"
-                title={L('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove')}
+                onBlur={() => {
+                  if (confirmDeleteId === entry.id) setConfirmDeleteId(null);
+                }}
+                className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center gap-1 rounded-lg px-2 cursor-pointer transition-colors ${
+                  confirmDeleteId === entry.id
+                    ? 'bg-rose-500 text-white font-black text-[10px]'
+                    : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 hover:text-rose-100'
+                }`}
+                title={
+                  confirmDeleteId === entry.id
+                    ? L('ହଟାଇବାକୁ ପୁଣି ଟ୍ୟାପ୍ କରନ୍ତୁ', 'हटाने के लिए फिर टैप करें', 'Tap again to remove')
+                    : L('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove')
+                }
+                aria-label={
+                  confirmDeleteId === entry.id
+                    ? L('ହଟାଇବାକୁ ନିଶ୍ଚିତ କରନ୍ତୁ', 'हटाने की पुष्टि करें', 'Confirm remove member')
+                    : L('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove member')
+                }
               >
-                <Trash2 className="w-3 h-3" />
+                <Trash2 className="w-4 h-4 shrink-0" />
+                {confirmDeleteId === entry.id && (
+                  <span>{L('ନିଶ୍ଚିତ?', 'हटाएँ?', 'Remove?')}</span>
+                )}
               </button>
             </div>
           ))}
@@ -479,7 +513,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
             className="pointer-events-none select-none absolute inset-x-0 top-3 z-20 flex justify-center"
           >
             <span className="px-2.5 py-0.5 rounded-full bg-amber-950/85 border border-amber-400/50 text-[9.5px] font-black tracking-wider text-amber-200 uppercase shadow">
-              🔒 DIVYAJYOTI PREVIEW
+              🔒 {L('ଦିବ୍ୟଜ୍ୟୋତି ପ୍ରିଭ୍ୟୁ', 'दिव्यज्योति प्रीव्यू', 'DIVYAJYOTI PREVIEW')}
             </span>
           </div>
         )}
@@ -573,7 +607,11 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
               <span>
                 {buyBusy
                   ? '...'
-                  : L('₹୨୯ ଆଜୀବନ ଅନଲକ୍', '₹29 आजीवन अनलॉक', '₹29 Lifetime PDF')}
+                  : L(
+                      `${lifetimePriceLabel} ଆଜୀବନ ଅନଲକ୍`,
+                      `${lifetimePriceLabel} आजीवन अनलॉक`,
+                      `${lifetimePriceLabel} Lifetime PDF`
+                    )}
               </span>
             </button>
           </div>
@@ -616,7 +654,7 @@ export const FamilyTithiSheetBuilder: React.FC<Props> = React.memo(({
             className="flex-1 sm:flex-initial justify-center px-3.5 py-2 rounded-xl bg-emerald-500/25 border border-emerald-400/55 text-emerald-200 font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Share2 className="w-4 h-4 shrink-0" />
-            <span>WhatsApp PDF</span>
+            <span>{L('ସେୟାର୍ PDF', 'शेयर PDF', 'Share PDF')}</span>
           </button>
           <button
             type="button"

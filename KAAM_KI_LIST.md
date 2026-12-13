@@ -40,7 +40,7 @@ Effort = is kaam ke liye Opus 5.5 ki setting.
 | # | Kaam | Effort |
 |---|---|---|
 | ✅ | Panchang page final (6 nayi cheezein + naya kram) | — |
-| 1 | Calendar ka purana adhoora kaam (22 files) jaanchna, theek karna, commit; phir Android app me sab bhejna | high |
+| ✅ | Calendar ka purana adhoora kaam jaancha, theek kiya, commit kiya; Android app me sab bheja (13-12-2026) | — |
 | 2 | To-do ko beech me lana; Milan ka button Kundali par | medium |
 | 3 | Compass: poore screen ka, Seva menu me. Degree, 8 dishayein, aaj ki shubh/varjit disha ke rang. Muft, bina ad | medium |
 
