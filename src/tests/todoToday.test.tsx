@@ -129,6 +129,20 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
     expect(html).toContain('data-testid="todo-tab-day-chog"');
   });
 
+  it('keeps the folds in user order (all, shubh, finder, presets, focus, stats, new) right under the watch', () => {
+    const html = renderToStaticMarkup(
+      <I18nProvider>
+        <SmartVedicTodo />
+      </I18nProvider>
+    );
+    const at = (needle: string) => html.indexOf(needle);
+    expect(html).not.toContain('todo-jump-bar');
+    expect(at('data-testid="todo-fold-all"')).toBeGreaterThan(at('vedic-pala-vighati-card'));
+    const order = ['all', 'shubh', 'finder', 'presets', 'focus', 'stats', 'new'].map(id => at(`data-testid="todo-fold-${id}"`));
+    expect(order.every(n => n > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
   it('warns when the chosen time falls in Rahu Kaal and offers the nearest good time', () => {
     const now = new Date(2026, 11, 14, 7, 0); // Monday
     const windows = getTodayWindows(now, 'hi');

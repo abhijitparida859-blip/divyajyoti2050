@@ -3,6 +3,7 @@ import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { Crown, Sparkles } from 'lucide-react';
+import { PLANNER_ALL_FREE } from '../../core/commerce/plannerFreePreview';
 
 interface Props {
   activeTab: string;
@@ -19,6 +20,8 @@ export const SmartBannerAd: React.FC<Props> = ({ activeTab }) => {
   // Golden Rule from approved blueprint: zero ads during Japa / Meditation, and zero ads for paid tiers
   if (entitlementService.isAdFree()) return null;
   if (activeTab === 'mala' || activeTab === 'meditation') return null;
+  // Planner free preview: no ad strip on the Planner page while PLANNER_ALL_FREE is on.
+  if (activeTab === 'todo' && PLANNER_ALL_FREE) return null;
 
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;

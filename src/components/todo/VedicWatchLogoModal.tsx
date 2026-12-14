@@ -24,6 +24,7 @@ import { DayPanchangaSummary, DayWindows } from '../../core/todo/todoPlanner';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { PLANNER_ALL_FREE } from '../../core/commerce/plannerFreePreview';
 
 interface VedicWatchLogoModalProps {
   isOpen: boolean;
@@ -125,7 +126,7 @@ export const VedicWatchLogoModal: React.FC<VedicWatchLogoModalProps> = ({
   if (!isOpen) return null;
 
   const previewLogo = getWatchLogoById(hoveredLogoId || activeLogoId);
-  const isLogoUnlocked = (id: string) => entitlementService.canUseWatchLogo(id, FREE_WATCH_LOGO_IDS);
+  const isLogoUnlocked = (id: string) => PLANNER_ALL_FREE || entitlementService.canUseWatchLogo(id, FREE_WATCH_LOGO_IDS);
 
   const attemptApplyLogo = (logoId: string) => {
     if (isLogoUnlocked(logoId)) {
@@ -206,7 +207,9 @@ export const VedicWatchLogoModal: React.FC<VedicWatchLogoModalProps> = ({
                     )}
                   </h3>
                   <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 shrink-0">
-                    {L('୬ ମାଗଣା • ୧୪ VIP (୧ ବିଜ୍ଞାପନ)', '६ मुफ्त • १४ VIP (१ विज्ञापन)', '6 Free • 14 VIP (1 Ad)')}
+                    {PLANNER_ALL_FREE
+                      ? L('୨୦ ଡାଏଲ୍ • ସବୁ ମାଗଣା', '२० डायल • सब मुफ्त', '20 dials • all free')
+                      : L('୬ ମାଗଣା • ୧୪ VIP (୧ ବିଜ୍ଞାପନ)', '६ मुफ्त • १४ VIP (१ विज्ञापन)', '6 Free • 14 VIP (1 Ad)')}
                   </span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 truncate">

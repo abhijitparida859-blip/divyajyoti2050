@@ -31,6 +31,8 @@ interface Props {
   cityLabel?: string;
   defaultYear?: number;
   defaultMonth?: number; // 0..11
+  /** Planner free preview: every scan length and a clean sheet, with no price, ad or lock. */
+  allFree?: boolean;
 }
 
 type CertThemeKey = 'saffron' | 'sindoor' | 'indigo' | 'emerald';
@@ -115,6 +117,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   cityLabel,
   defaultYear,
   defaultMonth,
+  allFree = false,
 }) => {
   const { language, formatNumber, formatTime } = useI18n();
   const commerce = useCommerce();
@@ -150,7 +153,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   useEffect(() => {
     if (typeof defaultMonth === 'number') setScanMonth(defaultMonth);
   }, [defaultMonth]);
-  const [scanDays, setScanDays] = useState<number>(7);
+  const [scanDays, setScanDays] = useState<number>(allFree ? 30 : 7);
   const [devoteeName, setDevoteeName] = useState<string>('');
   const [certificateItem, setCertificateItem] = useState<MuhurtaRecommendation | null>(null);
   const [certTheme, setCertTheme] = useState<CertThemeKey>('saffron');
@@ -165,8 +168,8 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
 
   const certSheetRef = useRef<HTMLDivElement>(null);
 
-  const can30d = entitlementService.canScanMuhurtaDays(30);
-  const canLongScan = entitlementService.canScanMuhurtaDays(90);
+  const can30d = allFree || entitlementService.canScanMuhurtaDays(30);
+  const canLongScan = allFree || entitlementService.canScanMuhurtaDays(90);
 
   const effectiveDays =
     scanDays > 30 && !canLongScan
@@ -235,7 +238,9 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   const activeEventCard = EVENT_CARDS.find((e) => e.id === eventType) || EVENT_CARDS[0];
 
   const certKey = certificateItem ? `${eventType}|${certificateItem.dateStr}|${devoteeName.trim().toLowerCase()}` : 'muhurta';
-  const certAccess = entitlementService.getMuhurtaCertificateAccess(certKey);
+  const certAccessFor = (key: string): ReturnType<typeof entitlementService.getMuhurtaCertificateAccess> =>
+    allFree ? { allowed: true, watermark: false, via: 'pro' } : entitlementService.getMuhurtaCertificateAccess(key);
+  const certAccess = certAccessFor(certKey);
   const panditQuota = entitlementService.getKundaliPanditQuota();
   /** The good time; past midnight with the date it ends on. */
   const goodTime = (item: MuhurtaRecommendation) =>
@@ -249,7 +254,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
 
   const exportCertificatePdf = async (shareAfter = false) => {
     if (!certificateItem || !certSheetRef.current || pdfBusy) return;
-    const access = entitlementService.getMuhurtaCertificateAccess(certKey);
+    const access = certAccessFor(certKey);
     if (!access.allowed) {
       setRewardModal({
         open: true,
@@ -341,7 +346,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
 
   const handlePrintCertificate = () => {
     if (!certificateItem || !certSheetRef.current) return;
-    const access = entitlementService.getMuhurtaCertificateAccess(certKey);
+    const access = certAccessFor(certKey);
     if (!access.allowed) {
       setRewardModal({
         open: true,
@@ -513,7 +518,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                 : undefined
             }
             pandit={
-              panditQuota.hasUnlimited
+              allFree || panditQuota.hasUnlimited
                 ? undefined
                 : {
                     onClick: () => void entitlementService.purchasePlan('kundali_pandit_print_5'),

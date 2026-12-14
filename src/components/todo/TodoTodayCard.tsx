@@ -53,7 +53,7 @@ const WINDOW_NAME: Record<NextWindow['name'], Tr> = {
   vijaya: { or: 'ବିଜୟ ମୁହୂର୍ତ୍ତ', hi: 'विजय मुहूर्त', en: 'Vijaya Muhurta' },
 };
 
-const MONTH_NAMES: Tr[] = [
+export const MONTH_NAMES: Tr[] = [
   { or: 'ଜାନୁଆରୀ', hi: 'जनवरी', en: 'January' },
   { or: 'ଫେବୃଆରୀ', hi: 'फ़रवरी', en: 'February' },
   { or: 'ମାର୍ଚ୍ଚ', hi: 'मार्च', en: 'March' },
@@ -271,7 +271,7 @@ export const TodoTodayCard: React.FC<TodoTodayCardProps> = ({
             aria-label={L(TXT.add)}
             data-testid="todo-quick-add-btn"
             disabled={!draft.trim()}
-            className="w-12 h-12 rounded-2xl bg-dj-accent text-dj-on-accent grid place-items-center shrink-0 disabled:opacity-40"
+            className="dj-3d-tile dj-3d-press w-12 h-12 rounded-2xl grid place-items-center shrink-0 disabled:opacity-40"
           >
             <Plus className="w-6 h-6" />
           </button>

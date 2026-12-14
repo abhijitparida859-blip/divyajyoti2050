@@ -1887,3 +1887,30 @@ select {
 .dj-print-tools label {
   min-height: 2.75rem;
 }
+
+/* ── Planner 3D (Dec 2026) ──
+   .dj-3d-tile: a raised, lit gem for a section icon (accent face, bright top rim, dark lower
+   lip, soft accent glow below), tipped back a little so it reads as a solid tile.
+   .dj-3d-press: a row or button that sinks a pixel when pressed.
+   Paint-only (background, shadow, transform), so layout and stacking stay the same. */
+.dj-3d-tile {
+  background-image: linear-gradient(150deg, rgb(var(--dj-accent) / 1) 0%, rgb(var(--dj-accent) / 0.62) 100%);
+  color: rgb(var(--dj-on-accent));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    inset 0 -3px 0 rgb(0 0 0 / 0.22),
+    0 8px 16px -8px rgb(var(--dj-accent) / 0.75),
+    0 2px 4px rgb(0 0 0 / 0.28);
+  transform: perspective(260px) rotateX(10deg);
+}
+.dj-3d-press {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.dj-3d-press:active {
+  transform: translateY(1px) scale(0.985);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dj-3d-press:active {
+    transform: none;
+  }
+}

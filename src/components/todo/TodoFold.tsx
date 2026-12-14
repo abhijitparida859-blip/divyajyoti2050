@@ -58,9 +58,9 @@ export const TodoFold: React.FC<TodoFoldProps> = ({
         aria-controls={bodyId}
         data-testid={`todo-fold-toggle-${id}`}
         onClick={toggle}
-        className="w-full min-h-[3.25rem] flex items-center gap-3 px-4 py-3 text-left rounded-3xl"
+        className="dj-3d-press w-full min-h-[3.25rem] flex items-center gap-3 px-4 py-3 text-left rounded-3xl"
       >
-        <span className="w-9 h-9 rounded-2xl bg-dj-surface-2 text-dj-accent grid place-items-center shrink-0">
+        <span className="dj-3d-tile w-10 h-10 rounded-2xl grid place-items-center shrink-0" aria-hidden="true">
           {icon}
         </span>
         <span className="min-w-0 flex-1">
