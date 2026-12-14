@@ -1,30 +1,39 @@
 // ============================================================================
-//  TODO FOLD — one 3D tile per tool on the phone-first Planner page
-//  • The page shows only a small raised tile (icon + short name), so the page
-//    stays short: Aaj ke kaam, the 3D watch and one grid of tiles.
-//  • A tap opens the tool on its own full screen (like the Panchang page's
-//    picture tiles) with a back arrow; Esc and the Android back button close it.
+//  TODO FOLD — one tool card on the phone-first Planner page
+//  • The page shows only a small card per tool (drawn colour icon, name, one live
+//    value and one line), in an even 2-column grid, like the smart lists of the
+//    best to-do apps (Reminders, Things, TickTick). `wide` is the one full-width
+//    action card (New task).
+//  • A tap opens the tool on its own full screen with a coloured top band in the
+//    tool's own colour and a back arrow; Esc and the Android back button close it.
 //  • The body stays mounted while closed (hidden attribute) so state such as the
 //    focus timer, the new-task form and the filters survives closing.
-//  • `stage` wraps not-yet-redesigned dark panels in .dj-stage so they keep a
-//    dark canvas in light themes.
+//  • `stage` wraps a not-yet-themed dark panel in .dj-stage (dark canvas in light
+//    themes). Themed tools pass stage={false}.
 // ============================================================================
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useI18n } from "../../localization/i18n";
 import { useBackToClose } from "../../core/ui/useBackToClose";
+import { PlannerIcon, PLANNER_TONE, type PlannerIconId } from "./PlannerIcons";
 
 export interface TodoFoldProps {
   id: string;
-  icon: React.ReactNode;
+  /** Drawn colour icon of the tool (also picks the tool's colour). */
+  art: PlannerIconId;
   /** Full name, shown at the top of the open screen. */
   title: string;
   /** Short name under the tile (one or two words). Falls back to the title. */
   tileLabel?: string;
+  /** One line under the title on the open screen. */
   hint?: string;
-  /** Small value on the tile's corner (e.g. "6"). */
-  badge?: string;
+  /** One short line under the name on the card (a live fact). */
+  subline?: string;
+  /** Big live value on the card's top right (e.g. "6", "24:00", "40%"). */
+  value?: string;
+  /** Full-width action card (used for New task). */
+  wide?: boolean;
   defaultOpen?: boolean;
   /** Controlled open state (optional). */
   open?: boolean;
@@ -36,11 +45,13 @@ export interface TodoFoldProps {
 
 export const TodoFold: React.FC<TodoFoldProps> = ({
   id,
-  icon,
+  art,
   title,
   tileLabel,
   hint,
-  badge,
+  subline,
+  value,
+  wide = false,
   defaultOpen = false,
   open,
   onOpenChange,
@@ -56,6 +67,7 @@ export const TodoFold: React.FC<TodoFoldProps> = ({
   };
   const close = () => setOpen(false);
   const bodyId = `todo-fold-body-${id}`;
+  const tone = PLANNER_TONE[art];
   // The tool screen lives on <body> (like DetailScreen) so the fixed app header and bottom bar
   // cannot cover it. Server render / tests keep it inline (no document, no portal).
   const [onBody, setOnBody] = useState(false);
@@ -85,7 +97,16 @@ export const TodoFold: React.FC<TodoFoldProps> = ({
       }}
       className={`${isOpen ? "flex" : ""} dj-page fixed inset-0 z-[10030] flex-col bg-dj-bg text-dj-text outline-none print:hidden`}
     >
-      <div className="flex items-center gap-1 border-b border-dj-line bg-dj-surface px-2 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))]">
+      <div
+        data-testid={`todo-fold-head-${id}`}
+        className="relative flex items-center gap-2 border-b border-dj-line bg-dj-surface px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] overflow-hidden"
+      >
+        {/* The tool's own colour, as a soft band behind the title */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-30"
+          style={{ background: `linear-gradient(110deg, ${tone} 0%, transparent 70%)` }}
+        />
         <button
           type="button"
           data-testid={`todo-fold-back-${id}`}
@@ -97,18 +118,15 @@ export const TodoFold: React.FC<TodoFoldProps> = ({
                 ? "वापस जाएँ"
                 : "Go back"
           }
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-dj-surface-2 cursor-pointer active:scale-95"
+          className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-dj-surface-2 cursor-pointer active:scale-95"
         >
           <ArrowLeft className="h-6 w-6" aria-hidden="true" />
         </button>
-        <span
-          className="dj-3d-tile w-8 h-8 rounded-lg grid place-items-center shrink-0 [&>svg]:w-4 [&>svg]:h-4"
-          aria-hidden="true"
-        >
-          {icon}
+        <span className="relative rounded-xl bg-[#fff4dc] p-0.5 shadow-sm shrink-0" aria-hidden="true">
+          <PlannerIcon id={art} className="w-8 h-8" />
         </span>
-        <div className="min-w-0 flex-1 pl-1.5">
-          <h2 className="truncate text-[1.0625rem] font-bold leading-tight">
+        <div className="relative min-w-0 flex-1">
+          <h2 className="truncate text-[1.125rem] font-bold leading-tight">
             {title}
           </h2>
           {hint && (
@@ -116,7 +134,7 @@ export const TodoFold: React.FC<TodoFoldProps> = ({
           )}
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto overscroll-contain px-2 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div className={`${stage ? "dj-stage" : ""} mx-auto w-full max-w-2xl`}>
           <div className="space-y-4">{children}</div>
         </div>
@@ -134,27 +152,65 @@ export const TodoFold: React.FC<TodoFoldProps> = ({
         type="button"
         aria-expanded={isOpen}
         aria-controls={bodyId}
-        aria-label={hint ? `${title}: ${hint}` : title}
+        aria-label={[title, value, subline].filter(Boolean).join(": ")}
         data-testid={`todo-fold-toggle-${id}`}
         onClick={() => setOpen(!isOpen)}
-        className="dj-3d-press relative w-full min-h-[5.25rem] rounded-2xl border border-dj-line bg-dj-surface dj-gloss flex flex-col items-center justify-center gap-1.5 px-1 py-2 cursor-pointer"
+        className={`dj-3d-press dj-gloss relative w-full overflow-hidden rounded-2xl border border-dj-line bg-dj-surface text-left cursor-pointer ${
+          wide
+            ? "min-h-[3.25rem] flex items-center gap-2.5 px-3 py-1.5"
+            : "min-h-[5.5rem] flex flex-col justify-between gap-1 p-2.5"
+        }`}
       >
+        {/* Soft wash of the tool's own colour */}
         <span
-          className="dj-3d-tile w-10 h-10 rounded-xl grid place-items-center"
           aria-hidden="true"
-        >
-          {icon}
-        </span>
-        <span className="text-[0.75rem] font-semibold text-dj-text leading-tight text-center line-clamp-2">
-          {tileLabel || title}
-        </span>
-        {badge && (
-          <span
-            aria-hidden="true"
-            className="absolute top-1.5 right-1.5 min-w-[1.25rem] h-5 px-1 rounded-full bg-dj-accent text-dj-on-accent text-[0.6875rem] font-bold grid place-items-center"
-          >
-            {badge}
-          </span>
+          className="pointer-events-none absolute inset-0 opacity-[0.22]"
+          style={{ background: `radial-gradient(120% 90% at 0% 0%, ${tone} 0%, transparent 65%)` }}
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-1"
+          style={{ background: tone }}
+        />
+        {wide ? (
+          <>
+            <span className="relative rounded-xl bg-[#fff4dc] p-0.5 shadow-sm shrink-0" aria-hidden="true">
+              <PlannerIcon id={art} className="w-8 h-8" />
+            </span>
+            <span className="relative min-w-0 flex-1">
+              <span className="block text-[1rem] font-bold leading-tight text-dj-text">
+                {tileLabel || title}
+              </span>
+              {subline && (
+                <span className="block truncate text-[0.75rem] text-dj-muted">{subline}</span>
+              )}
+            </span>
+            <ChevronRight className="relative h-5 w-5 shrink-0 text-dj-muted" aria-hidden="true" />
+          </>
+        ) : (
+          <>
+            <span className="relative flex items-start justify-between gap-1">
+              <span className="rounded-xl bg-[#fff4dc] p-0.5 shadow-sm" aria-hidden="true">
+                <PlannerIcon id={art} className="w-8 h-8" />
+              </span>
+              {value && (
+                <span
+                  data-testid={`todo-fold-value-${id}`}
+                  className="text-[1.5rem] font-extrabold leading-none tabular-nums text-dj-text"
+                >
+                  {value}
+                </span>
+              )}
+            </span>
+            <span className="relative min-w-0">
+              <span className="block text-[0.9375rem] font-bold leading-tight text-dj-text line-clamp-2">
+                {tileLabel || title}
+              </span>
+              {subline && (
+                <span className="block truncate text-[0.75rem] text-dj-muted">{subline}</span>
+              )}
+            </span>
+          </>
         )}
       </button>
 

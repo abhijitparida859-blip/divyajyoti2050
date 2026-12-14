@@ -115,7 +115,7 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
     expect(html).toContain('data-testid="todo-quick-add-input"');
     expect(html).toContain('आज के काम');
 
-    for (const id of ['all', 'new', 'presets', 'shubh', 'focus', 'stats', 'finder']) {
+    for (const id of ['all', 'new', 'presets', 'focus', 'stats']) {
       const foldAt = html.indexOf(`data-testid="todo-fold-${id}"`);
       expect(foldAt, id).toBeGreaterThan(cardAt);
       expect(html).toContain(`id="todo-fold-body-${id}" hidden=""`);
@@ -125,11 +125,14 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
     expect(watchAt).toBeGreaterThan(cardAt);
     expect(watchAt).toBeLessThan(html.indexOf('data-testid="todo-fold-all"'));
     expect(html).not.toContain('data-testid="todo-fold-watch"');
-    // Tools keep working inside their folds (state survives folding)
-    expect(html).toContain('data-testid="todo-tab-day-chog"');
+    // Good times and the muhurta finder live on their own pages now; the Planner only links to them
+    expect(html).not.toContain('data-testid="todo-fold-shubh"');
+    expect(html).not.toContain('data-testid="todo-fold-finder"');
+    expect(html).toContain('data-testid="todo-elsewhere-muhurat"');
+    expect(html).toContain('data-testid="todo-elsewhere-calendar"');
   });
 
-  it('keeps the page short: tool tiles in user order (all, shubh, finder, presets, focus, stats, new), watch details folded', () => {
+  it('keeps the page short: tool tiles in user order (all, presets, focus, stats, new), watch details folded', () => {
     const html = renderToStaticMarkup(
       <I18nProvider>
         <SmartVedicTodo />
@@ -146,9 +149,14 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
     expect(html).toContain('data-testid="todo-week-strip"');
     expect(TODAY_CARD_MAX_ROWS).toBe(4);
     expect(at('data-testid="todo-fold-all"')).toBeGreaterThan(at('vedic-pala-vighati-card'));
-    const order = ['all', 'shubh', 'finder', 'presets', 'focus', 'stats', 'new'].map(id => at(`data-testid="todo-fold-${id}"`));
+    const order = ['all', 'presets', 'focus', 'stats', 'new'].map(id => at(`data-testid="todo-fold-${id}"`));
     expect(order.every(n => n > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // Each tile shows a live value (task count, routines, timer, progress) and its own drawn logo
+    for (const id of ['all', 'presets', 'focus', 'stats']) {
+      expect(html).toContain(`data-testid="todo-fold-value-${id}"`);
+    }
+    expect(at('data-testid="todo-elsewhere"')).toBeGreaterThan(at('data-testid="todo-fold-new"'));
   });
 
   it('warns when the chosen time falls in Rahu Kaal and offers the nearest good time', () => {

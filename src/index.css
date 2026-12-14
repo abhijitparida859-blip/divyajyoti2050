@@ -1914,3 +1914,18 @@ select {
     transform: none;
   }
 }
+
+/* Planner category tags: readable on dark and light themes alike */
+.dj-tag { border-width: 1px; }
+.dj-tag-indigo { background: rgb(99 102 241 / 0.16); border-color: rgb(99 102 241 / 0.35); color: rgb(165 180 252); }
+.dj-tag-amber { background: rgb(245 158 11 / 0.16); border-color: rgb(245 158 11 / 0.35); color: rgb(252 211 77); }
+.dj-tag-sky { background: rgb(14 165 233 / 0.16); border-color: rgb(14 165 233 / 0.35); color: rgb(125 211 252); }
+.dj-tag-emerald { background: rgb(16 185 129 / 0.16); border-color: rgb(16 185 129 / 0.35); color: rgb(110 231 183); }
+.dj-tag-rose { background: rgb(244 63 94 / 0.16); border-color: rgb(244 63 94 / 0.35); color: rgb(253 164 175); }
+.dj-tag-teal { background: rgb(20 184 166 / 0.16); border-color: rgb(20 184 166 / 0.35); color: rgb(94 234 212); }
+:root[data-dj-mode='light'] .dj-tag-indigo { color: rgb(67 56 202); }
+:root[data-dj-mode='light'] .dj-tag-amber { color: rgb(146 64 14); }
+:root[data-dj-mode='light'] .dj-tag-sky { color: rgb(3 105 161); }
+:root[data-dj-mode='light'] .dj-tag-emerald { color: rgb(4 120 87); }
+:root[data-dj-mode='light'] .dj-tag-rose { color: rgb(190 18 60); }
+:root[data-dj-mode='light'] .dj-tag-teal { color: rgb(15 118 110); }

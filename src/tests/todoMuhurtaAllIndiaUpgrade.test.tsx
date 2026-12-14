@@ -170,15 +170,14 @@ describe('All-India Shubha Karya & Vedic Muhurta Planner (#todo) 1900–2150 Aud
 
       expect(html).toContain('data-testid="vedic-pala-vighati-card"');
       expect(html).toContain('data-testid="open-viral-muhurta-card-btn"');
-      expect(html).toContain('data-testid="todo-state-select"');
-      expect(html).toContain('data-testid="todo-district-select"');
-      expect(html).toContain('data-testid="todo-dishashool-banner"');
-      expect(html).toContain('data-testid="todo-tab-day-chog"');
-      expect(html).toContain('data-testid="todo-tab-night-chog"');
-      expect(html).toContain('data-testid="todo-tab-all-horas"');
-      expect(html).toContain('data-testid="muhurta-event-gold"');
-      expect(html).toContain('data-testid="muhurta-event-property"');
-      expect(html).toContain('data-testid="muhurta-scan-30d-btn"');
+      // The place is changed in the top bar only; good times and the muhurta finder moved
+      // to the Panchang and Calendar pages, the Planner just links there.
+      expect(html).not.toContain('data-testid="todo-state-select"');
+      expect(html).not.toContain('data-testid="todo-district-select"');
+      expect(html).not.toContain('data-testid="todo-tab-day-chog"');
+      expect(html).not.toContain('data-testid="muhurta-scan-30d-btn"');
+      expect(html).toContain('data-testid="todo-elsewhere-muhurat"');
+      expect(html).toContain('data-testid="todo-elsewhere-calendar"');
     }
   });
 

@@ -37,7 +37,6 @@ import {
   OFFICIAL_INDIA_DISTRICTS_BY_STATE,
   findMatchingOfficialDistrictForLocation,
 } from '../core/geo/indiaOfficialDistricts';
-import { SmartVedicTodo } from '../components/todo/SmartVedicTodo';
 import { ODISHA_COMPREHENSIVE_LOCATIONS } from '../core/jataka/odisha_geography_db';
 
 const ODISHA_EXCLUSIVE_MARKERS = [
@@ -428,7 +427,7 @@ describe('State, District & Print Parba-Parbani Complete Isolation Suite', () =>
     expect(odStripOnly).not.toContain('Patna');
   });
 
-  it('strictly restricts District dropdowns across LocationSearchBox & Todo to ONLY official districts of the chosen State (zero extra towns or other states)', () => {
+  it('strictly restricts District dropdowns across LocationSearchBox to ONLY official districts of the chosen State (zero extra towns or other states)', () => {
     expect(findMatchingOfficialDistrictForLocation('Odisha', ODISHA_CITIES[0])?.en).toBe('Puri');
     expect(findMatchingOfficialDistrictForLocation('Odisha', { id: 'bhubaneswar', nameEn: 'Bhubaneswar' })?.en).toBe('Khordha');
     expect(findMatchingOfficialDistrictForLocation('Odisha', { id: 'rourkela', nameEn: 'Rourkela' })?.en).toBe('Sundargarh');
@@ -482,15 +481,7 @@ describe('State, District & Print Parba-Parbani Complete Isolation Suite', () =>
       expect(locOptions).toHaveLength(expectedDistricts.length);
       expect(locOptions).toEqual(expectedDistricts.map((d) => d.en));
 
-      const todoHtml = renderToStaticMarkup(
-        <I18nProvider>
-          <SmartVedicTodo />
-        </I18nProvider>
-      );
-      const todoSelect = extractDistrictSelectInner(todoHtml, 'todo-district-select');
-      const todoOptions = countEnabledOptions(todoSelect);
-      expect(todoOptions).toHaveLength(expectedDistricts.length);
-      expect(todoOptions).toEqual(expectedDistricts.map((d) => d.en));
+      // The Planner has no place picker of its own any more (one home: the top bar).
     }
 
     // Verify every single one of ALL 36 States/UTs maps its representative hub cleanly onto an official LGD district inside that same state

@@ -12,7 +12,8 @@ const read = (p: string) => readFileSync(p, 'utf8');
 describe('Planner free preview (one switch)', () => {
   it('is on for now, and every Planner gate reads the same switch', () => {
     expect(PLANNER_ALL_FREE).toBe(true);
-    expect(read('src/components/todo/SmartVedicTodo.tsx')).toMatch(/allFree=\{PLANNER_ALL_FREE\}/);
+    // The muhurta finder now lives on the Calendar page; the Planner links there
+    expect(read('src/components/todo/SmartVedicTodo.tsx')).toMatch(/requestCalendarScreen\('muhurta'\)/);
     expect(read('src/components/todo/VedicWatchLogoModal.tsx')).toMatch(/PLANNER_ALL_FREE \|\| entitlementService\.canUseWatchLogo/);
     expect(read('src/components/commerce/SmartBannerAd.tsx')).toMatch(/activeTab === 'todo' && PLANNER_ALL_FREE/);
   });

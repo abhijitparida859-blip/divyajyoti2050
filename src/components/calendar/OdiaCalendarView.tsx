@@ -8,6 +8,7 @@
 // ============================================================================
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
+import { takeCalendarScreen } from '../../core/ui/calendarTarget';
 import { useI18n } from '../../localization/i18n';
 import {
   ALL_PANCHANG_EDITIONS,
@@ -212,7 +213,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   const [filter, setFilter] = useState<DayFilter>('all');
   const [query, setQuery] = useState('');
   const [screen, setScreen] = useState<CalendarScreenId | null>(() => {
-    const s = screenFromUrl();
+    const s = takeCalendarScreen() ?? screenFromUrl();
     return s === 'srimandir' && !isOdisha ? null : s;
   });
   const [pujaPart, setPujaPart] = useState<PujaPart>(() => (param('sankalpaMode') === 'stotras' ? 'stotra' : 'sankalpa'));
