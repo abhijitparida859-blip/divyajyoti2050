@@ -28,6 +28,7 @@ import {
   renderLuxuryVedicWatch,
 } from '../../core/todo/vedicWatchLogos';
 import { VedicWatchLogoModal } from './VedicWatchLogoModal';
+import { StarfieldCanvas } from '../common/StarfieldCanvas';
 
 interface VedicWatch3DProps {
   now: Date;
@@ -67,6 +68,7 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
 }) => {
   const [showDetails, setShowDetails] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dialRef = useRef<HTMLDivElement>(null);
   const { t, formatNumber, formatTime, language } = useI18n();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
@@ -268,11 +270,14 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
     <div className="relative overflow-clip rounded-3xl dj-gloss bg-dj-surface border border-dj-line p-4 sm:p-6 lg:p-7 shadow-sm">
       <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-dj-accent/10 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-dj-info/10 blur-3xl pointer-events-none" />
+      {/* Live sky around the watch: drifting stars + an occasional shooting star (holds still on Lite / reduced motion). */}
+      <StarfieldCanvas seed={27} testId="vedic-watch-starfield" focusRef={dialRef} />
 
       <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         {/* ── Left Column: Rock-Solid High-DPI Luxury Chronometer ── */}
         <div className="lg:col-span-5 flex flex-col items-center justify-center">
           <div
+            ref={dialRef}
             onClick={() => setIsLogoModalOpen(true)}
             className="group relative w-64 h-64 sm:w-[276px] sm:h-[276px] flex items-center justify-center cursor-pointer select-none"
             title={L(
