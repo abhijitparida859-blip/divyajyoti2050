@@ -1,5 +1,6 @@
 import React from 'react';
-import { LocateFixed, MapPin, RotateCcw, Check, X } from 'lucide-react';
+import { LocateFixed, MapPin, RotateCcw, Check, X, Settings2 } from 'lucide-react';
+import { canOpenPhoneSettings, openPhoneSettings } from '../../core/geo/locationAccess';
 import {
   GPS_FAIL_TEXT,
   gradeAccuracy,
@@ -115,6 +116,11 @@ export const LocationGpsCard: React.FC<LocationGpsCardProps> = ({ language, stat
 
   if (state.phase === 'failed') {
     const text = GPS_FAIL_TEXT[state.reason];
+    // In the Android app one tap opens the right phone page: this app's permissions when
+    // location was refused, the Location switch when it is off or finds no signal.
+    const settingsKind: 'app' | 'location' | null =
+      state.reason === 'denied' ? 'app' : state.reason === 'unavailable' || state.reason === 'timeout' ? 'location' : null;
+    const showSettings = settingsKind != null && canOpenPhoneSettings(settingsKind);
     return (
       <div role="alert" data-testid="location-gps-error" className="w-full p-3.5 rounded-2xl border border-dj-bad/50 bg-dj-bad/10 space-y-2">
         <p className="flex items-center gap-2 text-base font-semibold text-dj-bad">
@@ -122,6 +128,20 @@ export const LocationGpsCard: React.FC<LocationGpsCardProps> = ({ language, stat
           <span>{text.title[language]}</span>
         </p>
         <p className="text-sm leading-relaxed">{text.help[language]}</p>
+        <div className="flex flex-wrap gap-2">
+        {showSettings && settingsKind && (
+          <button
+            type="button"
+            data-testid="location-gps-settings-btn"
+            onClick={() => openPhoneSettings(settingsKind)}
+            className="min-h-[2.75rem] px-4 rounded-xl bg-dj-accent text-dj-on-accent text-sm font-semibold flex items-center gap-2 cursor-pointer active:scale-95"
+          >
+            <Settings2 className="w-4 h-4" />
+            {settingsKind === 'app'
+              ? L('ଅନୁମତି ଖୋଲନ୍ତୁ', 'अनुमति खोलें', 'Open permissions')
+              : L('ଲୋକେସନ୍ ଚାଲୁ କରନ୍ତୁ', 'लोकेशन चालू करें', 'Turn on Location')}
+          </button>
+        )}
         <button
           type="button"
           onClick={onStart}
@@ -130,6 +150,7 @@ export const LocationGpsCard: React.FC<LocationGpsCardProps> = ({ language, stat
           <RotateCcw className="w-4 h-4" />
           {L('ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ', 'फिर से कोशिश करें', 'Try again')}
         </button>
+        </div>
       </div>
     );
   }

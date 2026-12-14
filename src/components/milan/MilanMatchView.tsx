@@ -25,6 +25,7 @@ import { WeddingInviteStudioModal } from './WeddingInviteStudioModal';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
 import { fitMilanPages } from '../../core/ui/sheetFit';
@@ -1465,7 +1466,9 @@ export const MilanMatchView: React.FC = () => {
               <div>
                 <h4 className="text-xs sm:text-sm font-black text-amber-200 flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-amber-400" />
-                  {language === 'or'
+                  {isAppAllFree()
+                    ? (language === 'or' ? 'ପଣ୍ଡିତ / ଜ୍ୟୋତିଷ / ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ପ୍ରିଣ୍ଟ ଷ୍ଟୁଡିଓ' : language === 'hi' ? 'पंडित / ज्योतिष / मैरिज ब्यूरो प्रिंट स्टूडियो' : 'Pandit / Astrologer / Marriage-Bureau Print Studio')
+                    : language === 'or'
                     ? 'ପଣ୍ଡିତ / ଜ୍ୟୋତିଷ / ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ୫-ପ୍ରିଣ୍ଟ ଷ୍ଟୁଡିଓ (₹୯୯)'
                     : language === 'hi'
                     ? 'पंडित / ज्योतिष / मैरिज ब्यूरो ५-प्रिंट स्टूडियो (₹९९)'

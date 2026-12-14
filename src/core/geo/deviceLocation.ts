@@ -35,6 +35,13 @@ export interface GeolocationLike {
     error?: (err: { code?: number } | null) => void,
     options?: PositionOptions
   ): void;
+  /** Optional: used to sharpen a rough first fix for a few seconds. */
+  watchPosition?(
+    success: (pos: { coords: { latitude: number; longitude: number; accuracy?: number | null }; timestamp?: number }) => void,
+    error?: (err: { code?: number } | null) => void,
+    options?: PositionOptions
+  ): number;
+  clearWatch?(id: number): void;
 }
 
 export interface DeviceEnv {
@@ -48,6 +55,13 @@ export interface DeviceEnv {
 export const GPS_PRECISE_OPTIONS: PositionOptions = { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 };
 /** Second try (no satellite lock indoors): network position, up to 10 min old. */
 export const GPS_QUICK_OPTIONS: PositionOptions = { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 };
+
+/** A first fix rougher than this (metres) is sharpened by watching the GPS for a few seconds. */
+export const REFINE_ABOVE_M = 50;
+/** Stop sharpening once the phone is this sure (metres). */
+export const REFINE_GOOD_M = 25;
+/** Longest time spent sharpening a fix. */
+export const REFINE_WINDOW_MS = 6000;
 
 /** Maps a GeolocationPositionError code to a reason the user can act on. */
 export function classifyGeoError(err: { code?: number } | null | undefined): GpsFailReason {
@@ -111,6 +125,66 @@ function attempt(geo: GeolocationLike, options: PositionOptions): Promise<Device
 }
 
 /**
+ * The first GPS answer is often the rough network position (hundreds of metres). While the
+ * satellites lock on, the phone keeps sending better fixes: watch them for a few seconds and
+ * keep the sharpest one. Ends early once the fix is good enough. Never worse than `first`.
+ */
+export function refineFix(geo: GeolocationLike, first: DeviceFix, windowMs = REFINE_WINDOW_MS): Promise<DeviceFix> {
+  if (!geo.watchPosition || !geo.clearWatch) return Promise.resolve(first);
+  if (first.accuracyM != null && first.accuracyM <= REFINE_ABOVE_M) return Promise.resolve(first);
+  return new Promise((resolve) => {
+    let best = first;
+    let done = false;
+    let id: number | null = null;
+    const stop = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (id != null) {
+        try {
+          geo.clearWatch!(id);
+        } catch {
+          /* ignore */
+        }
+      }
+      resolve(best);
+    };
+    const timer = setTimeout(stop, windowMs);
+    try {
+      id = geo.watchPosition!(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+          const acc = typeof accuracy === 'number' && Number.isFinite(accuracy) && accuracy > 0 ? accuracy : null;
+          if (acc == null) return;
+          if (best.accuracyM == null || acc < best.accuracyM) {
+            best = { lat: latitude, lon: longitude, accuracyM: acc, at: pos.timestamp || Date.now() };
+          }
+          if (acc <= REFINE_GOOD_M) stop();
+        },
+        () => stop(),
+        { enableHighAccuracy: true, timeout: windowMs, maximumAge: 0 }
+      );
+      if (done && id != null) geo.clearWatch!(id);
+    } catch {
+      stop();
+    }
+  });
+}
+
+/**
+ * Quick, quiet position (network / last known, up to 10 min old) without waiting for the
+ * satellites: enough to notice that the user is in another town. Never throws.
+ */
+export async function getQuickFix(env?: DeviceEnv): Promise<DeviceFixResult> {
+  const { geo, secure } = readEnv(env);
+  if (!geo) return { ok: false, reason: secure ? 'unsupported' : 'insecure' };
+  const res = await attempt(geo, GPS_QUICK_OPTIONS);
+  if (!res.ok && res.reason === 'denied' && !secure) return { ok: false, reason: 'insecure' };
+  return res;
+}
+
+/**
  * Asks the phone for its position: precise GPS first, then the quicker network
  * position if the satellites are not reachable (indoors). Never throws.
  */
@@ -119,11 +193,11 @@ export async function getDeviceFix(env?: DeviceEnv): Promise<DeviceFixResult> {
   if (!geo) return { ok: false, reason: secure ? 'unsupported' : 'insecure' };
 
   const first = await attempt(geo, GPS_PRECISE_OPTIONS);
-  if (first.ok) return first;
+  if (first.ok) return { ok: true, fix: await refineFix(geo, first.fix) };
   if (first.reason === 'denied') return { ok: false, reason: secure ? 'denied' : 'insecure' };
 
   const second = await attempt(geo, GPS_QUICK_OPTIONS);
-  if (second.ok) return second;
+  if (second.ok) return { ok: true, fix: await refineFix(geo, second.fix) };
   if (second.reason === 'denied') return { ok: false, reason: secure ? 'denied' : 'insecure' };
   return { ok: false, reason: first.reason === 'timeout' || second.reason === 'timeout' ? 'timeout' : second.reason };
 }

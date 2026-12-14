@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { showNativeRewardedAdAsync } from '../../core/commerce/adManager';
+import { areAdsOff } from '../../core/commerce/freeForNow';
 import { getPlanBySku } from '../../core/commerce/plans';
 import { Play, Sparkles, CheckCircle2, X, Crown } from 'lucide-react';
 
@@ -68,7 +69,17 @@ export const RewardedAdModal: React.FC<Props> = ({
     return () => clearTimeout(t);
   }, [open, phase, watchingNative, secondsLeft, passKey, isOneItem]);
 
-  if (!open || typeof document === 'undefined') return null;
+  // Ads are switched off for now (freeForNow.ts): whatever the ad used to unlock simply opens.
+  const adsOff = areAdsOff();
+  useEffect(() => {
+    if (!open || !adsOff) return;
+    grantReward();
+    onUnlocked();
+    onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, adsOff]);
+
+  if (!open || adsOff || typeof document === 'undefined') return null;
 
   const startRewarded = async () => {
     setErrMsg('');

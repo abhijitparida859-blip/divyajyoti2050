@@ -43,6 +43,7 @@ import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
 import {
   ALL_30_ODISHA_DISTRICTS,
   LOCATION_CHANGED_EVENT,
@@ -2482,7 +2483,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-black transition shadow-lg cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                <span>{tx('ରାଜକୀୟ PDF (₹୧୯ / ୧ Ad)', 'शाही PDF (₹१९ / १ Ad)', 'Royal PDF (₹19 / 1 Ad)')}</span>
+                <span>{isAppAllFree() ? tx('ରାଜକୀୟ PDF', 'शाही PDF', 'Royal PDF') : tx('ରାଜକୀୟ PDF (₹୧୯ / ୧ Ad)', 'शाही PDF (₹१९ / १ Ad)', 'Royal PDF (₹19 / 1 Ad)')}</span>
               </button>
             </div>
           </div>
@@ -2787,7 +2788,8 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
         </div>
       )}
 
-      {/* 8. Play Billing ₹19 / ₹29 / ₹49 Sachet & PRO/Pandit Bottom Upgrade Strip */}
+      {/* 8. Play Billing ₹19 / ₹29 / ₹49 Sachet & PRO/Pandit Bottom Upgrade Strip (hidden while everything is free for now) */}
+      {!isAppAllFree() && (
       <div className="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-slate-950/90 via-[#120e24]/90 to-slate-950/95 p-5 sm:p-6 space-y-4 shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -2863,6 +2865,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
           </button>
         </div>
       </div>
+      )}
 
       {/* Modals */}
       <AllIndiaLocationPickerModal

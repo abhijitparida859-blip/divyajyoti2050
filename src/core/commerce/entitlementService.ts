@@ -13,6 +13,7 @@ import {
   getPlanBySku,
 } from './plans';
 import { BillingCheckoutResult, executeCheckout } from './billingBridge';
+import { areAdsOff, isAppAllFree } from './freeForNow';
 
 export type AccountCaptureHandler = (plan: CommercialPlan) => Promise<boolean>;
 
@@ -528,15 +529,18 @@ export const entitlementService = {
   },
 
   isProOrHigher(): boolean {
+    if (isAppAllFree()) return true;
     const t = this.getActiveTier();
     return t === 'pro' || t === 'acharya';
   },
 
   isAcharya(): boolean {
+    if (isAppAllFree()) return true;
     return this.getActiveTier() === 'acharya';
   },
 
   isAdFree(): boolean {
+    if (areAdsOff()) return true;
     return this.isProOrHigher();
   },
 
@@ -947,7 +951,7 @@ export const entitlementService = {
 
   // ---- FAMILY / CLIENT KUNDALI VAULT ----
   getVaultLimit(): number {
-    return VAULT_LIMITS[this.getActiveTier()];
+    return VAULT_LIMITS[isAppAllFree() ? 'acharya' : this.getActiveTier()];
   },
 
   saveVaultProfile(profile: Omit<VaultKundaliProfile, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): {
@@ -956,7 +960,7 @@ export const entitlementService = {
     profile?: VaultKundaliProfile;
   } {
     const s = loadState();
-    const limit = VAULT_LIMITS[this.getActiveTier()];
+    const limit = this.getVaultLimit();
     const now = new Date().toISOString();
     const safePhoto =
       profile.photoDataUrl && profile.photoDataUrl.length <= 180000

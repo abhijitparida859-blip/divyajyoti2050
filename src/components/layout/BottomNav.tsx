@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { BottomSheet } from '../ui/BottomSheet';
 import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
@@ -86,7 +87,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
   };
 
   const tier = entitlementService.getActiveTier();
-  const isPaid = tier !== 'free' || Boolean(commerce.weddingVipPassUntil && commerce.weddingVipPassUntil > Date.now());
+  const isPaid = isAppAllFree() || tier !== 'free' || Boolean(commerce.weddingVipPassUntil && commerce.weddingVipPassUntil > Date.now());
 
   return (
     <>
@@ -175,7 +176,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
           >
             <Crown className="w-6 h-6 text-dj-accent shrink-0" />
             <span className="flex-1 text-base font-medium">
-              {isPaid
+              {isAppAllFree()
+                ? pick({ or: 'ମୋ ଆକାଉଣ୍ଟ ଓ ପରିବାର ଭଲ୍ଟ', hi: 'मेरा खाता व परिवार वॉल्ट', en: 'My account and family vault' })
+                : isPaid
                 ? pick({ or: 'ମୋ ପ୍ଲାନ୍ ଓ ପରିବାର ଭଲ୍ଟ', hi: 'मेरा प्लान व परिवार वॉल्ट', en: 'My plan and family vault' })
                 : pick({ or: 'PRO — ବିଜ୍ଞାପନ ମୁକ୍ତ', hi: 'PRO — विज्ञापन मुक्त', en: 'PRO — ad-free' })}
             </span>

@@ -7,6 +7,7 @@ import {
   OpenCommerceModalDetail,
   entitlementService,
 } from '../../core/commerce/entitlementService';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
 import {
   COMMERCIAL_PLANS,
   CommercialPlan,
@@ -99,7 +100,8 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
 
   useEffect(() => {
     return entitlementService.onOpenModal((detail: OpenCommerceModalDetail) => {
-      setTab(detail.tab || 'plans');
+      // While everything is free for now there is nothing to buy, so the plans tab is hidden.
+      setTab(isAppAllFree() && (!detail.tab || detail.tab === 'plans') ? 'vault' : detail.tab || 'plans');
       if (detail.focusSku) {
         const hit = getPlanBySku(detail.focusSku);
         if (hit) setPlanCategory(hit.category);
@@ -128,6 +130,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
   const activeTier = entitlementService.getActiveTier();
   const isAcharya = entitlementService.isAcharya();
   const vaultLimit = entitlementService.getVaultLimit();
+  const allFree = isAppAllFree();
   const billingChannel = detectBillingChannel(state.currency);
   const isSandbox = !hasProductionBillingConfigured();
 
@@ -317,7 +320,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
             { id: 'acharya', icon: Award, label: L('ଆଚାର୍ଯ୍ୟ ବ୍ରାଣ୍ଡିଂ', 'आचार्य ब्रांडिंग', 'Acharya Studio') },
             { id: 'account', icon: UserCheck, label: L('ଆକାଉଣ୍ଟ ଓ ରେଫରାଲ୍', 'खाता व रेफरल', 'Account & Referrals') },
             { id: 'about', icon: Info, label: L('ପରିଚୟ ଓ ଗୋପନୀୟତା', 'परिचय व गोपनीयता', 'About & Privacy') },
-          ] as const).map(item => (
+          ] as const).filter(item => !(allFree && item.id === 'plans')).map(item => (
             <button
               key={item.id}
               type="button"
@@ -581,7 +584,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
                 </div>
               )}
 
-              {activeTier !== 'acharya' && (
+              {activeTier !== 'acharya' && !allFree && (
                 <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3.5 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-amber-100 font-semibold">
                     {activeTier === 'free'

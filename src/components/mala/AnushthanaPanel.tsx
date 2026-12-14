@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
 import {
   ANUSHTHANA_TEMPLATES,
   type AnushthanaVow,
@@ -244,7 +245,7 @@ export const AnushthanaPanel: React.FC<Props> = ({
       <div className="space-y-2">
         <div className="text-[11px] font-bold text-slate-300 flex items-center justify-between">
           <span>
-            {L(
+            {isAppAllFree() ? L('୧-କ୍ଲିକ୍ ସଂକଳ୍ପ ଆରମ୍ଭ କରନ୍ତୁ:', '१-क्लिक संकल्प शुरू करें:', 'Start a Guided Sankalpa Vow:') : L(
               '୧-କ୍ଲିକ୍ ସଂକଳ୍ପ ଆରମ୍ଭ କରନ୍ତୁ (୧ମ ସଂକଳ୍ପ ମାଗଣା • ଅଧିକ ପାଇଁ ₹୨୯ ବା ୧ ବିଜ୍ଞାପନ):',
               '१-क्लिक संकल्प शुरू करें (पहला संकल्प मुफ्त • अधिक हेतु ₹२९ या १ विज्ञापन):',
               'Start a Guided Sankalpa Vow (1st Free Forever • Extra via 1 Ad or ₹29):'
@@ -382,7 +383,7 @@ export const AnushthanaPanel: React.FC<Props> = ({
               {L('🪐 ମୋ ଜନ୍ମ କୁଣ୍ଡଳୀରୁ ସଠିକ୍ ମନ୍ତ୍ର ଓ ଦଶା ଜାଣନ୍ତୁ', '🪐 अपनी जन्म कुण्डली से सटीक ग्रह मंत्र व दशा जानें', '🪐 Find Your Birth-Chart Weak Graha Remedy Mantra')}
             </div>
             <div className="text-[10.5px] text-slate-400 mt-0.5">
-              {L('ଜନ୍ମ କୁଣ୍ଡଳୀ (₹୨୯ / ₹୯୯ PDF) ସହ ଯୋଡ଼ନ୍ତୁ', 'जन्म कुण्डली व २९-पृष्ठ PDF रिपोर्ट देखें', 'Open Janma Kundali • Dashas • Dosha Remedies')}
+              {L('ଜନ୍ମ କୁଣ୍ଡଳୀ ଓ PDF ରିପୋର୍ଟ ଦେଖନ୍ତୁ', 'जन्म कुण्डली व २९-पृष्ठ PDF रिपोर्ट देखें', 'Open Janma Kundali • Dashas • Dosha Remedies')}
             </div>
           </div>
           <Compass className="w-5 h-5 text-violet-300 shrink-0" />
@@ -398,7 +399,7 @@ export const AnushthanaPanel: React.FC<Props> = ({
               {L('🕰️ ନୂତନ ଅନୁଷ୍ଠାନ ଆରମ୍ଭ ପାଇଁ ଶୁଭ ମୁହୂର୍ତ୍ତ ଦେଖନ୍ତୁ', '🕰️ नया अनुष्ठान आरंभ करने हेतु शुभ मुहूर्त देखें', '🕰️ Pick Pure Panchang & Muhurta for New Vow')}
             </div>
             <div className="text-[10.5px] text-slate-400 mt-0.5">
-              {L('ଦୈନିକ ଚୌଘଡ଼ିଆ, ହୋରା ଓ ପ୍ରମାଣପତ୍ର (₹୧୯)', 'दैनिक चौघड़िया, होरा व मुहूर्त प्रमाणपत्र', 'Open Day/Night Choghadiya & Personal Muhurta')}
+              {L('ଦୈନିକ ଚୌଘଡ଼ିଆ, ହୋରା ଓ ମୁହୂର୍ତ୍ତ ପ୍ରମାଣପତ୍ର', 'दैनिक चौघड़िया, होरा व मुहूर्त प्रमाणपत्र', 'Open Day/Night Choghadiya & Personal Muhurta')}
             </div>
           </div>
           <Sparkles className="w-5 h-5 text-emerald-300 shrink-0" />
