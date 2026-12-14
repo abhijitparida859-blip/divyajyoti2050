@@ -265,9 +265,9 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
     .filter((x): x is (typeof VEDIC_WATCH_LOGOS)[number] => !!x);
 
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B1228] via-[#090F22] to-[#050814] border border-amber-400/30 p-4 sm:p-6 lg:p-7 shadow-[0_24px_70px_rgba(2,6,23,0.75)]">
-      <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
+    <div className="relative overflow-clip rounded-3xl dj-gloss bg-dj-surface border border-dj-line p-4 sm:p-6 lg:p-7 shadow-sm">
+      <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-dj-accent/10 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-dj-info/10 blur-3xl pointer-events-none" />
 
       <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         {/* ── Left Column: Rock-Solid High-DPI Luxury Chronometer ── */}
@@ -312,8 +312,8 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
                   }
                   className={`w-6 h-6 rounded-full transition-all cursor-pointer border-2 ${
                     selected
-                      ? 'scale-115 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.65)]'
-                      : 'border-white/20 hover:border-amber-300/70 hover:scale-105 opacity-80 hover:opacity-100'
+                      ? 'scale-115 border-dj-accent shadow-[0_0_10px_rgb(var(--dj-accent)/0.55)]'
+                      : 'border-dj-line hover:border-dj-accent/70 hover:scale-105 opacity-80 hover:opacity-100'
                   }`}
                   style={{
                     background: `radial-gradient(circle at 35% 35%, ${item.accentColor}, ${item.dialInner} 55%, ${item.dialOuter})`,
@@ -328,10 +328,10 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
             <button
               type="button"
               onClick={toggleMovement}
-              className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl border text-[0.6875rem] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                 smoothSweep
-                  ? 'bg-emerald-500/12 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/20'
-                  : 'bg-sky-500/12 border-sky-400/40 text-sky-200 hover:bg-sky-500/20'
+                  ? 'bg-dj-good/10 border-dj-good/40 text-dj-good'
+                  : 'bg-dj-info/10 border-dj-info/40 text-dj-info'
               }`}
             >
               <Gauge className="w-3.5 h-3.5" />
@@ -346,9 +346,9 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
               type="button"
               data-testid="open-watch-faces-modal-btn"
               onClick={() => setIsLogoModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400/20 via-amber-500/25 to-yellow-500/20 hover:from-amber-400/35 hover:to-yellow-500/35 border border-amber-400/45 text-amber-200 text-[11px] font-bold transition-all shadow-md shadow-amber-500/10 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-dj-accent/12 border border-dj-accent/45 text-dj-accent text-[0.6875rem] font-bold transition-all cursor-pointer"
             >
-              <Crown className="w-3.5 h-3.5 text-amber-300" />
+              <Crown className="w-3.5 h-3.5" />
               <span className="max-w-[140px] truncate">
                 {language === 'or'
                   ? activeLogo.nameOr
@@ -356,7 +356,7 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
                     ? activeLogo.nameHi
                     : activeLogo.nameEn}
               </span>
-              <span className="text-[10px] bg-amber-400 text-cosmic-950 px-1.5 py-0.2 rounded-full font-mono font-black">
+              <span className="text-[0.6875rem] bg-dj-accent text-dj-on-accent px-1.5 py-px rounded-full font-mono font-black">
                 {formatNumber(20)}
               </span>
             </button>
@@ -366,27 +366,27 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
         {/* ── Right Column: 100% Real-Time Horological, Hora, Choghadiya & Panchanga Telemetry ── */}
         <div className="lg:col-span-7 space-y-3.5">
           {/* Header: Clean Single-Script Digital Time + Location + WhatsApp Status Card + Active Muhurta Pill */}
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-3">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-dj-line pb-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-300">
+                <span className="text-[0.6875rem] font-bold uppercase tracking-[0.18em] text-dj-accent">
                   {L(
                     'ପ୍ରତ୍ୟକ୍ଷ ବୈଦିକ କାଳ ଓ ହୋରା ଚକ୍ର',
                     'प्रत्यक्ष वैदिक काल व होरा चक्र',
                     'LIVE VEDIC HOROLOGY & CHRONOMETER'
                   )}
                 </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] text-slate-300">
-                  <MapPin className="w-3 h-3 text-amber-400" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-dj-surface-2 border border-dj-line text-[0.6875rem] text-dj-muted">
+                  <MapPin className="w-3 h-3 text-dj-accent" />
                   <span>{windows.locationName[language] || windows.locationName.en}</span>
-                  <span className="text-slate-400 hidden sm:inline">
+                  <span className="text-dj-muted hidden sm:inline">
                     ({localizedCoords})
                   </span>
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 mt-1.5">
-                <div className="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums bg-gradient-to-r from-white via-amber-100 to-amber-300 bg-clip-text text-transparent">
+                <div className="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-dj-text">
                   {primaryDigitalClock}
                 </div>
                 {onOpenViralCard && (
@@ -394,7 +394,7 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
                     type="button"
                     data-testid="open-viral-muhurta-card-btn"
                     onClick={onOpenViralCard}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-500 to-amber-400 text-slate-950 text-[11px] font-black shadow-lg hover:scale-[1.02] transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-500 to-amber-400 text-slate-950 text-[0.6875rem] font-black shadow-lg hover:scale-[1.02] transition cursor-pointer"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                     <span>
@@ -413,23 +413,23 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
             <div
               className={`px-3.5 py-2 rounded-2xl border text-xs font-bold flex items-center gap-2.5 shadow-lg shrink-0 ${
                 status.kind === 'auspicious'
-                  ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-200'
+                  ? 'bg-dj-good/12 border-dj-good/45 text-dj-good'
                   : status.kind === 'inauspicious'
-                    ? 'bg-rose-500/15 border-rose-400/45 text-rose-200'
-                    : 'bg-sky-500/15 border-sky-400/40 text-sky-200'
+                    ? 'bg-dj-bad/12 border-dj-bad/45 text-dj-bad'
+                    : 'bg-dj-info/12 border-dj-info/40 text-dj-info'
               }`}
             >
               <span
                 className={`w-2.5 h-2.5 rounded-full ${
                   status.kind === 'auspicious'
-                    ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                    ? 'bg-dj-good'
                     : status.kind === 'inauspicious'
-                      ? 'bg-rose-400 shadow-[0_0_8px_#fb7185]'
-                      : 'bg-sky-400 shadow-[0_0_8px_#38bdf8]'
+                      ? 'bg-dj-bad'
+                      : 'bg-dj-info'
                 }`}
               />
               <div>
-                <div className="text-[10px] opacity-80">
+                <div className="text-[0.6875rem] opacity-80">
                   {t('ms_td_now')}
                   {status.endsInMin > 0
                     ? ` · ${formatNumber(status.endsInMin)} ${L('ମି', 'मि', 'm')}`
@@ -442,30 +442,30 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
 
           {/* Live Ephemeris Panchanga Bar */}
           <div className="grid grid-cols-3 gap-2 text-xs">
-            <div className="rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2">
-              <div className="flex items-center justify-between gap-1 text-[10px] uppercase tracking-wider text-amber-300/85">
+            <div className="rounded-xl border border-dj-accent/25 bg-dj-accent/[0.07] px-3 py-2">
+              <div className="flex items-center justify-between gap-1 text-[0.6875rem] uppercase tracking-wider text-dj-accent">
                 <span>{L('ତିଥି', 'तिथि', 'Live Tithi')}</span>
-                <span className="font-mono text-[9.5px] text-amber-200/80">
+                <span className="font-mono text-[0.6875rem] text-dj-accent">
                   ☾ {formatNumber(panchanga.lunarIlluminationPct)}%
                 </span>
               </div>
-              <div className="font-bold text-slate-100 truncate mt-0.5">
+              <div className="font-bold text-dj-text truncate mt-0.5">
                 {panchanga.tithiLabel[language] || panchanga.tithiLabel.en}
               </div>
             </div>
-            <div className="rounded-xl border border-sky-400/20 bg-sky-400/[0.06] px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-sky-300/85">
+            <div className="rounded-xl border border-dj-info/25 bg-dj-info/[0.07] px-3 py-2">
+              <div className="text-[0.6875rem] uppercase tracking-wider text-dj-info">
                 {L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra')}
               </div>
-              <div className="font-bold text-slate-100 truncate mt-0.5">
+              <div className="font-bold text-dj-text truncate mt-0.5">
                 {panchanga.nakshatraLabel[language] || panchanga.nakshatraLabel.en}
               </div>
             </div>
-            <div className="rounded-xl border border-violet-400/20 bg-violet-400/[0.06] px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-violet-300/85">
+            <div className="rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2">
+              <div className="text-[0.6875rem] uppercase tracking-wider text-dj-muted">
                 {L('ଯୋଗ', 'योग', 'Yoga')}
               </div>
-              <div className="font-bold text-slate-100 truncate mt-0.5">
+              <div className="font-bold text-dj-text truncate mt-0.5">
                 {panchanga.yogaLabel[language] || panchanga.yogaLabel.en}
               </div>
             </div>
@@ -478,7 +478,7 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
               aria-expanded={showDetails}
               aria-controls="vedic-watch-details"
               onClick={() => setShowDetails(v => !v)}
-              className="dj-3d-press w-full min-h-[2.75rem] rounded-xl border border-white/10 bg-white/[0.04] text-[0.8125rem] font-semibold text-amber-200 flex items-center justify-center gap-1.5 cursor-pointer"
+              className="dj-3d-press w-full min-h-[2.75rem] rounded-xl border border-dj-line bg-dj-surface-2 text-[0.8125rem] font-semibold text-dj-accent flex items-center justify-center gap-1.5 cursor-pointer"
             >
               {showDetails
                 ? L('ବିବରଣୀ ଲୁଚାନ୍ତୁ', 'विवरण छिपाएँ', 'Hide details')
@@ -489,54 +489,54 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
           <div id="vedic-watch-details" hidden={compact && !showDetails} className="space-y-3.5">
           {/* Live Planetary Hora + Live Choghadiya */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+            <div className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] uppercase tracking-wider text-amber-300 flex items-center gap-1 font-bold">
+                <span className="text-[0.6875rem] uppercase tracking-wider text-dj-accent flex items-center gap-1 font-bold">
                   <Orbit className="w-3.5 h-3.5" />
                   {L('ବର୍ତ୍ତମାନ ଗ୍ରହ ହୋରା', 'वर्तमान ग्रह होरा', 'Active Planetary Hora')}
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold ${
                     curHora.kind === 'auspicious'
-                      ? 'bg-emerald-500/20 text-emerald-300'
+                      ? 'bg-dj-good/15 text-dj-good'
                       : curHora.kind === 'inauspicious'
-                        ? 'bg-rose-500/20 text-rose-300'
-                        : 'bg-sky-500/20 text-sky-300'
+                        ? 'bg-dj-bad/15 text-dj-bad'
+                        : 'bg-dj-info/15 text-dj-info'
                   }`}
                 >
                   {curHora.planet[language] || curHora.planet.en}
                 </span>
               </div>
-              <div className="text-[11px] font-mono text-slate-200 mt-1">
+              <div className="text-[0.6875rem] font-mono text-dj-text mt-1">
                 {formatTime(curHora.startTime)} – {formatTime(curHora.endTime)}
               </div>
-              <p className="text-[11px] text-slate-400 mt-1 leading-snug line-clamp-2">
+              <p className="text-[0.6875rem] text-dj-muted mt-1 leading-snug line-clamp-2">
                 {curHora.guidance[language] || curHora.guidance.en}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+            <div className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] uppercase tracking-wider text-emerald-300 flex items-center gap-1 font-bold">
+                <span className="text-[0.6875rem] uppercase tracking-wider text-dj-good flex items-center gap-1 font-bold">
                   <Compass className="w-3.5 h-3.5" />
                   {L('ବର୍ତ୍ତମାନ ଚୌଘଡ଼ିଆ', 'वर्तमान चौघड़िया', 'Active Choghadiya')}
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold ${
                     curChog.kind === 'auspicious'
-                      ? 'bg-emerald-500/20 text-emerald-300'
+                      ? 'bg-dj-good/15 text-dj-good'
                       : curChog.kind === 'inauspicious'
-                        ? 'bg-rose-500/20 text-rose-300'
-                        : 'bg-amber-500/20 text-amber-300'
+                        ? 'bg-dj-bad/15 text-dj-bad'
+                        : 'bg-dj-accent/15 text-dj-accent'
                   }`}
                 >
                   {curChog.name[language] || curChog.name.en}
                 </span>
               </div>
-              <div className="text-[11px] font-mono text-slate-200 mt-1">
+              <div className="text-[0.6875rem] font-mono text-dj-text mt-1">
                 {formatTime(curChog.startTime)} – {formatTime(curChog.endTime)}
               </div>
-              <p className="text-[11px] text-slate-400 mt-1 leading-snug line-clamp-2">
+              <p className="text-[0.6875rem] text-dj-muted mt-1 leading-snug line-clamp-2">
                 {curChog.guidance[language] || curChog.guidance.en}
               </p>
             </div>
@@ -544,53 +544,53 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
 
           {/* Authentic Surya Siddhanta Ghati (24m) / Pala-Vighati (24s) + Vipala (0.4s) / Prahara / Sunrise */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                <Sun className="w-3 h-3 text-amber-400" />
+            <div className="rounded-2xl border border-dj-line bg-dj-surface-2 p-2.5">
+              <div className="text-[0.6875rem] uppercase tracking-wider text-dj-muted flex items-center gap-1">
+                <Sun className="w-3 h-3 text-dj-accent" />
                 {L('ଘଡ଼ି (୨୪ମି)', 'घटी (२४मि)', 'Ghati (24m)')}
               </div>
-              <div className="mt-0.5 text-base font-bold text-amber-300 font-mono tabular-nums">
+              <div className="mt-0.5 text-base font-bold text-dj-accent font-mono tabular-nums">
                 {formatNumber(ghatiData.ghati)} / {formatNumber(60)}
               </div>
             </div>
 
             <div
               data-testid="vedic-pala-vighati-card"
-              className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5"
+              className="rounded-2xl border border-dj-line bg-dj-surface-2 p-2.5"
             >
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                <Moon className="w-3 h-3 text-sky-400" />
+              <div className="text-[0.6875rem] uppercase tracking-wider text-dj-muted flex items-center gap-1">
+                <Moon className="w-3 h-3 text-dj-info" />
                 {L('ପଳ / ବିଘଟୀ (୨୪ସେ)', 'पल / विघटी (२४से)', 'Pala / Vighati (24s)')}
               </div>
               <div className="mt-0.5 flex items-baseline justify-between gap-1">
-                <span className="text-base font-bold text-sky-300 font-mono tabular-nums">
+                <span className="text-base font-bold text-dj-info font-mono tabular-nums">
                   {formatNumber(ghatiData.pala)} / {formatNumber(60)}
                 </span>
-                <span className="text-[9.5px] font-semibold text-slate-400 tabular-nums">
+                <span className="text-[0.6875rem] font-semibold text-dj-muted tabular-nums">
                   {L('ବିପଳ', 'विपल', 'Vip')}: {formatNumber(ghatiData.vipala)}
                 </span>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-emerald-400" />
+            <div className="rounded-2xl border border-dj-line bg-dj-surface-2 p-2.5">
+              <div className="text-[0.6875rem] uppercase tracking-wider text-dj-muted flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-dj-good" />
                 {L('ପ୍ରହର', 'प्रहर', 'Prahara')}
               </div>
-              <div className="mt-0.5 text-base font-bold text-emerald-300 font-mono tabular-nums">
+              <div className="mt-0.5 text-base font-bold text-dj-good font-mono tabular-nums">
                 {formatNumber(chronometry.prahara)} / {formatNumber(8)}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            <div className="rounded-2xl border border-dj-line bg-dj-surface-2 p-2.5">
+              <div className="text-[0.6875rem] uppercase tracking-wider text-dj-muted flex items-center justify-between">
                 <span>{L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')}</span>
-                <span className="text-amber-300 font-mono">{formatNumber(chronometry.dayProgressPct)}%</span>
+                <span className="text-dj-accent font-mono">{formatNumber(chronometry.dayProgressPct)}%</span>
               </div>
-              <div className="mt-0.5 text-sm font-bold text-slate-100 font-mono">
+              <div className="mt-0.5 text-sm font-bold text-dj-text font-mono">
                 {formatTime(windows.sunrise)}
               </div>
-              <div className="mt-1 h-1 rounded-full bg-white/10 overflow-hidden">
+              <div className="mt-1 h-1 rounded-full bg-dj-line overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full"
                   style={{ width: `${chronometry.dayProgressPct}%` }}
@@ -600,23 +600,23 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
           </div>
 
           {/* Color-coded Muhurta Bezel Arc Legend */}
-          <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium bg-black/40 border border-white/10 rounded-2xl px-3.5 py-2">
-            <span className="text-slate-400">
+          <div className="flex flex-wrap items-center gap-3 text-[0.6875rem] font-medium bg-dj-surface-2 border border-dj-line rounded-2xl px-3.5 py-2">
+            <span className="text-dj-muted">
               {L('ଡାଏଲ୍ ଚକ୍ର:', 'डायल चक्र:', 'Dial Arcs:')}
             </span>
-            <div className="flex items-center gap-1.5 text-emerald-400">
+            <div className="flex items-center gap-1.5 text-dj-good">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
               <span>{t('brahma_muhurta')}</span>
             </div>
-            <div className="flex items-center gap-1.5 text-amber-400">
+            <div className="flex items-center gap-1.5 text-dj-accent">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
               <span>{t('abhijit')}</span>
             </div>
-            <div className="flex items-center gap-1.5 text-sky-400">
+            <div className="flex items-center gap-1.5 text-dj-info">
               <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
               <span>{L('ବିଜୟ ମୁହୂର୍ତ୍ତ', 'विजय मुहूर्त', 'Vijaya')}</span>
             </div>
-            <div className="flex items-center gap-1.5 text-rose-400">
+            <div className="flex items-center gap-1.5 text-dj-bad">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
               <span>{t('rahu_kaal')}</span>
             </div>

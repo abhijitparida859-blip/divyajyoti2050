@@ -54,7 +54,6 @@ import {
   inferStateFromLocation,
 } from '../../core/panjika/odia_calendar_engine';
 import {
-  buildRealInitialTasks,
   computeStreak,
   dayKey,
   evaluateTaskTimeSafety,
@@ -211,6 +210,19 @@ function isLegacyDemoSeed(parsed: unknown[]): boolean {
   );
 }
 
+/**
+ * Older versions added six starter tasks (ids `real-init-*`) on first open.
+ * They were never the user's own, so the ones never touched (not done, never
+ * ticked on any day) are dropped when the list loads.
+ */
+function isUntouchedStarterTask(t: Partial<VedicTask>): boolean {
+  return (
+    String(t?.id ?? '').startsWith('real-init-') &&
+    !t?.completed &&
+    !(Array.isArray(t?.completedDates) && t.completedDates.length > 0)
+  );
+}
+
 function loadTasks(): VedicTask[] {
   try {
     if (typeof localStorage !== 'undefined') {
@@ -221,7 +233,7 @@ function loadTasks(): VedicTask[] {
           return [];
         }
         if (Array.isArray(parsed) && parsed.length > 0 && !isLegacyDemoSeed(parsed)) {
-          return (parsed as VedicTask[]).map(t => ({
+          return (parsed as VedicTask[]).filter(t => !isUntouchedStarterTask(t)).map(t => ({
             id: String(t.id ?? Date.now()),
             title: String(t.title ?? ''),
             titleI18n: t.titleI18n,
@@ -284,10 +296,11 @@ function loadTasks(): VedicTask[] {
       }
     }
   } catch {
-    /* fallback to real starter tasks */
+    /* unreadable save: start with an empty list */
   }
 
-  return buildRealInitialTasks(getTodayWindows(new Date()));
+  // A new user starts with an empty list: no sample or starter tasks are added.
+  return [];
 }
 
 function useLocalizers() {
@@ -1296,7 +1309,7 @@ export const SmartVedicTodo: React.FC = () => {
   };
 
   return (
-    <div className="space-y-3 sm:space-y-4 animate-fade-in pb-16">
+    <div className="space-y-3 sm:space-y-4 animate-fade-in">
       {/* ═══ INTERACTIVE MODALS ═══ */}
       {showTimePicker && (
         <VedicTimePickerModal
@@ -1429,8 +1442,8 @@ export const SmartVedicTodo: React.FC = () => {
         </div>
       )}
 
-      {/* ═══ 3D VEDIC WATCH: always visible, first thing on the Planner (owner, 14 Dec 2026) (dark stage in light themes) ═══ */}
-      <div className="dj-stage">
+      {/* ═══ 3D VEDIC WATCH: always visible, first thing on the Planner (owner, 14 Dec 2026). The card follows the app theme; only the dial itself stays dark. ═══ */}
+      <div>
       <VedicWatch3D
         now={now}
         windows={liveWindows}
@@ -1684,15 +1697,33 @@ export const SmartVedicTodo: React.FC = () => {
 
         {/* Task Cards */}
         {visibleTasks.length === 0 ? (
-          <div className="text-center py-10 px-4 rounded-2xl bg-dj-surface-2 border border-dj-line">
-            <Sparkles className="w-9 h-9 text-dj-accent/40 mx-auto mb-2" />
-            <p className="text-sm text-dj-muted font-medium">
-              {L(
-                'ଏହି ଫିଲ୍ଟରରେ କୌଣସି କାର୍ଯ୍ୟ ନାହିଁ।',
-                'इस चयन में कोई कार्य नहीं है।',
-                'No tasks match this filter.'
-              )}
-            </p>
+          <div
+            data-testid="todo-all-empty"
+            className="text-center py-8 px-4 rounded-2xl bg-dj-surface-2 border border-dj-line"
+          >
+            <Sparkles className="w-9 h-9 text-dj-accent/50 mx-auto mb-2" />
+            {tasks.length === 0 ? (
+              <>
+                <p className="text-[0.9375rem] text-dj-text font-semibold">
+                  {L('ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି କାମ ନାହିଁ', 'अभी कोई काम नहीं है', 'No tasks yet')}
+                </p>
+                <p className="mt-1 text-[0.8125rem] text-dj-muted">
+                  {L(
+                    'ଉପରେ “ଆଜିର କାମ”ରେ ଲେଖନ୍ତୁ, କିମ୍ବା “ନୂଆ କାମ ଯୋଡ଼ନ୍ତୁ” ଓ “ଦିନଚର୍ଯ୍ୟା” ଟାଇଲ୍‌ରୁ ଯୋଡ଼ନ୍ତୁ।',
+                    'ऊपर “आज के काम” में लिखें, या “नया काम जोड़ें” और “दिनचर्या” टाइल से जोड़ें।',
+                    'Type one in “Today\u2019s tasks” above, or add one from the “Add a new task” and “Routines” tiles.'
+                  )}
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-dj-muted font-medium">
+                {L(
+                  'ଏହି ଫିଲ୍ଟରରେ କୌଣସି କାର୍ଯ୍ୟ ନାହିଁ।',
+                  'इस चयन में कोई कार्य नहीं है।',
+                  'No tasks match this filter.'
+                )}
+              </p>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
