@@ -22,6 +22,7 @@ import { hasSavedUserRashi, loadSavedUserRashiIndex } from '../../core/panjika/d
 import { timeRange } from '../../core/ui/timeRange';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { savePdfBlob, sharePdfBlob } from '../../core/share/mobilePosterShare';
+import { capturePage } from '../../core/ui/capturePage';
 import { Baby, Briefcase, Building2, Car, Coins, Crown, Download, Gem, Heart, Home, Landmark, Loader2, Lock, MessageCircle, Plane, Play, Printer, X } from 'lucide-react';
 
 interface Props {
@@ -266,9 +267,8 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
     setPdfBusy(true);
     setCertError('');
     try {
-      const { default: html2canvas } = await import('html2canvas');
       const { jsPDF } = await import('jspdf');
-      const canvas = await html2canvas(certSheetRef.current, {
+      const canvas = await capturePage(certSheetRef.current, {
         scale: 2.3,
         useCORS: true,
         backgroundColor: '#fffdf7',
@@ -622,11 +622,11 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                   <span className="font-black text-emerald-800 text-sm">{formatIsoDateLocalized(certificateItem.dateStr)}</span>
                 </div>
                 <div className="flex justify-between gap-3 border-b border-stone-300/70 pb-1.5 [&>:last-child]:text-right">
-                  <span className="font-bold text-stone-600">{L('ଶୁଭ ସମୟ ବେଳା (ରାହୁ-ମୁକ୍ତ):', 'प्रशस्त शुभ समय (राहु-मुक्त):', 'Auspicious Window (Rahu-Free):')}</span>
+                  <span className="font-bold text-stone-600">{L('ଶୁଭ ସମୟ:', 'शुभ समय:', 'Good time:')}</span>
                   <span className="font-black text-emerald-900">{goodTime(certificateItem)}</span>
                 </div>
                 <div className="flex justify-between gap-3 border-b border-stone-300/70 pb-1.5 [&>:last-child]:text-right">
-                  <span className="font-bold text-stone-600">{L('ବର୍ଜନୀୟ ରାହୁ କାଳ:', 'वर्जनीय राहु काल:', 'Avoid Rahu Kaal:')}</span>
+                  <span className="font-bold text-stone-600">{L('ଏଥିରୁ ରାହୁ କାଳ ଛାଡ଼ନ୍ତୁ:', 'इसमें से राहु काल छोड़ें:', 'Leave out Rahu Kaal:')}</span>
                   <span className="font-bold text-rose-800">{fmtWin(certificateItem.rahuKaal)}</span>
                 </div>
                 <div className="flex justify-between gap-3 border-b border-stone-300/70 pb-1.5 [&>:last-child]:text-right">

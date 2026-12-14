@@ -7,6 +7,8 @@ import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { savePdfBlob, sharePdfBlob } from '../../core/share/mobilePosterShare';
+import { capturePage } from '../../core/ui/capturePage';
 import { Building2, Crown, Download, Loader2, MessageCircle, Printer, X } from 'lucide-react';
 
 type CertThemeKey = 'saffron' | 'indigo' | 'emerald' | 'sindoor';
@@ -143,11 +145,8 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({
     }
     setPdfBusy(true);
     try {
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-        import('html2canvas'),
-        import('jspdf'),
-      ]);
-      const canvas = await html2canvas(el, {
+      const { jsPDF } = await import('jspdf');
+      const canvas = await capturePage(el, {
         scale: 2.1,
         backgroundColor: '#fffdf7',
         useCORS: true,
@@ -164,17 +163,12 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({
       const fileName = `DivyaJyoti_Samudrika_Patrika_${dateLabel}.pdf`;
       const pdfBlob = pdf.output('blob');
 
-      if (shareViaWhatsApp && navigator.share && typeof File === 'function') {
-        const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: fileName, files: [file] });
-          return;
-        }
-      }
-      pdf.save(fileName);
       if (shareViaWhatsApp) {
         const msg = `${L('📜 ଦିବ୍ୟଜ୍ୟୋତି ସାମୁଦ୍ରିକ ହସ୍ତରେଖା ପତ୍ରିକା:', '📜 दिव्यज्योति सामुद्रिक हस्तरेखा पत्रिका:', '📜 DivyaJyoti Samudrika Patrika:')} *${nativeName || 'Report'}* (${cityLabel})\n${PLAY_STORE_QR_URL}`;
-        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+        const result = await sharePdfBlob({ blob: pdfBlob, fileName, title: fileName, caption: msg });
+        if (result === 'downloaded') window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+      } else {
+        await savePdfBlob(pdfBlob, fileName);
       }
     } catch {
       window.print();

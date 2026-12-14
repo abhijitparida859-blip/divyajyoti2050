@@ -8,6 +8,7 @@ import { buildProfileKey, entitlementService } from '../../core/commerce/entitle
 import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
+import { capturePage } from '../../core/ui/capturePage';
 import {
   FileText,
   BookOpen,
@@ -294,10 +295,7 @@ export const PrintControls: React.FC<Props> = ({
 
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-      import('html2canvas'),
-      import('jspdf'),
-    ]);
+    const { jsPDF } = await import('jspdf');
 
     const pdfOrient = orientation === 'landscape' ? 'landscape' : 'portrait';
     const pdfW = orientation === 'landscape' ? 297 : 210;
@@ -318,7 +316,7 @@ export const PrintControls: React.FC<Props> = ({
       for (let i = 0; i < pageNodes.length; i++) {
         setPdfProgress({ current: i + 1, total: pageNodes.length });
         const pageEl = pageNodes[i];
-        const canvas = await html2canvas(pageEl, {
+        const canvas = await capturePage(pageEl, {
           scale: renderScale,
           useCORS: true,
           allowTaint: false,

@@ -1441,7 +1441,7 @@ button, a, select, [role="button"] { -webkit-tap-highlight-color: transparent; t
 }
 
 /* html2canvas finds the text baseline with a 1 x 1 picture; as a block (Tailwind's default) it makes
-   every line of text sit too low in the page picture. Set while the calendar and Panchang book pages are made. */
+   every line of text sit too low in the page picture. Set by capturePage() (core/ui/capturePage.ts) while any PDF page is drawn. */
 html.dj-page-capture body > div > img[width='1'][height='1'] { display: inline !important; }
 
 /* Print calendar: ready-made page pictures, one per sheet; nothing else of the app is printed */

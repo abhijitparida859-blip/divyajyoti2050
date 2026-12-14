@@ -42,6 +42,7 @@ import { DetailScreen } from '../ui/DetailScreen';
 import { BigPage, NameBand, PAGE_H, PAGE_W, PICTURE_BOX, PicturePage, SLIPS_PER_PAGE, SlipsPage, type PrintOwner } from './CalendarPrintPages';
 import { DesignSketch, OwnerCard, Switch } from './PrintStudioParts';
 import { PRINT_DESIGNS, PRINT_INKS, buildPrintMonth, defaultPrintYear, sceneForMonth, slipRows, suggestedDesign, type PrintDesignId } from './calendarPrint';
+import { capturePage } from '../../core/ui/capturePage';
 import { cropPicture, readPicture, scenePicture, toPaper } from './printPictures';
 
 type OwnerKind = PrintOwner['kind'];
@@ -302,14 +303,12 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
   const [printImages, setPrintImages] = useState<string[]>([]);
 
   const makePages = async (shownOnly: boolean, each: (page: HTMLCanvasElement) => void) => {
-    const { default: html2canvas } = await import('html2canvas');
     const phone = /Android|iPhone|iPad/i.test(navigator.userAgent);
     const scale = (prefs.paper === 'a3' && !phone ? 3.6 : 3) * (design === 'table' ? 0.72 : 1);
     const list = scope === 'year' && !shownOnly ? Array.from({ length: 12 }, (_, i) => monthIndex(year, i)) : [index];
     const total = shownOnly ? 1 : list.length * sheets;
     let done = 0;
     setProgress({ done, total });
-    document.documentElement.classList.add('dj-page-capture'); // see index.css
     for (const i of list) {
       const data = monthAt(i) ?? buildMonth(place, i);
       const from = shownOnly ? sheetNo : 0;
@@ -321,7 +320,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
         const node = captureRef.current;
         if (!node) throw new Error('page');
         await Promise.all(Array.from(node.querySelectorAll('img')).map((img) => img.decode().catch(() => undefined)));
-        const raw = await html2canvas(node, { scale, backgroundColor: '#ffffff', logging: false, useCORS: true });
+        const raw = await capturePage(node, { scale, backgroundColor: '#ffffff', logging: false, useCORS: true });
         each(toPaper(raw, gray, design === 'table'));
         done += 1;
         setProgress({ done, total });
@@ -388,7 +387,6 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     } catch {
       setNotice({ good: false, text: L('ପୃଷ୍ଠା ତିଆରି ହେଲା ନାହିଁ; କିଛି କଟିନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'पन्ना नहीं बना; कुछ नहीं कटा। फिर कोशिश करें।', 'The page could not be made; nothing was used up. Try again.') });
     } finally {
-      document.documentElement.classList.remove('dj-page-capture');
       setJob(null);
       setProgress(null);
     }

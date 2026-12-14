@@ -43,6 +43,7 @@ import {
 import { PANCHANG_BOOK_PDF_PASS, entitlementService } from '../../core/commerce/entitlementService';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { savePdfBlob, sharePdfBlob } from '../../core/share/mobilePosterShare';
+import { capturePage } from '../../core/ui/capturePage';
 import { isPageTurnSoundOn, playPageTurnSound, setPageTurnSoundOn } from '../../core/audio/pageTurnSound';
 
 type Tr = { or: string; hi: string; en: string };
@@ -449,13 +450,12 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
         const root = printRootRef.current;
         const nodes = root ? Array.from(root.querySelectorAll<HTMLElement>('[data-book-print-page]')) : [];
         if (!nodes.length) throw new Error('no pages');
-        const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
+        const { jsPDF } = await import('jspdf');
         const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5', compress: true });
         const pw = doc.internal.pageSize.getWidth();
         const ph = doc.internal.pageSize.getHeight();
-        document.documentElement.classList.add('dj-page-capture'); // text sits right in the PDF, see index.css
         for (let i = 0; i < nodes.length; i++) {
-          const canvas = await html2canvas(nodes[i], {
+          const canvas = await capturePage(nodes[i], {
             scale: 2,
             backgroundColor: BOOK_PAPER,
             useCORS: true,
@@ -505,7 +505,6 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
           text: L('PDF ତିଆରି ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'PDF नहीं बन सकी। फिर से कोशिश करें।', "Couldn't make the PDF. Try again."),
         });
       } finally {
-        document.documentElement.classList.remove('dj-page-capture');
         setRenderPrint(false);
         setPdfProgress(null);
       }

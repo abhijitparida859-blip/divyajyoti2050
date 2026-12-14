@@ -25,6 +25,8 @@ import { WeddingInviteStudioModal } from './WeddingInviteStudioModal';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
+import { savePdfBlob, sharePdfBlob } from '../../core/share/mobilePosterShare';
+import { capturePage } from '../../core/ui/capturePage';
 import {
   HeartHandshake, Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
   Users, Heart, Star, Crown, Share2, MessageCircle, Send, Mail,
@@ -586,7 +588,6 @@ export const MilanMatchView: React.FC = () => {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
     const { jsPDF } = await import('jspdf');
-    const { default: html2canvas } = await import('html2canvas');
 
     const pdf = new jsPDF({
       orientation: 'portrait',
@@ -647,7 +648,7 @@ export const MilanMatchView: React.FC = () => {
         }
 
         try {
-          const canvas = await html2canvas(page, {
+          const canvas = await capturePage(page, {
             ...canvasOpts,
             ignoreElements: (node) => {
               if (!(node instanceof Element)) return false;
@@ -818,7 +819,7 @@ export const MilanMatchView: React.FC = () => {
     setPdfBusy('download');
     try {
       const pdf = await generateMilanPdf();
-      pdf.save(pdfName());
+      await savePdfBlob(pdf.output('blob'), pdfName());
       consumePanditIfNeeded();
       setToastMsg(
         language === 'or'
@@ -860,16 +861,13 @@ export const MilanMatchView: React.FC = () => {
         Boolean(nav.canShare?.({ files: [file] }));
 
       const isTouchMobile = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-      if (canShareFile && (channel === 'native' || isTouchMobile)) {
-        try {
-          await navigator.share({ files: [file], title: shareTitle });
-          return;
-        } catch (e: any) {
-          if (e?.name === 'AbortError') return;
-        }
+      const inAndroidApp = typeof window !== 'undefined' && 'AndroidShareBridge' in window;
+      if (inAndroidApp || (canShareFile && (channel === 'native' || isTouchMobile))) {
+        const result = await sharePdfBlob({ blob, fileName, title: shareTitle, caption: shareTitle });
+        if (result !== 'downloaded') return;
+      } else {
+        await savePdfBlob(blob, fileName);
       }
-
-      pdf.save(fileName);
       const pdfAttachNote =
         language === 'or'
           ? `📄 ${shareTitle}\n(ସମ୍ପୂର୍ଣ୍ଣ ${formatNumber(editionPageCount)}-ପୃଷ୍ଠା ରାଜକୀୟ PDF ଫାଇଲ୍ "${fileName}" ସଂଲଗ୍ନ କରାଯାଇଛି)`
