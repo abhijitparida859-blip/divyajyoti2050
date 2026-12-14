@@ -55,7 +55,7 @@ Effort = is kaam ke liye Opus 5.5 ki setting.
 | ✅ | Panchang page ke naam aur jagah: 3 group me 12 button + 2 bade button, dohraav hataya, Panchak / Bhadra / Gand Mool ke asli samay jode. Calendar chhapne ka naya studio: 4 design, rajya ke hisab se suggestion, sthaniya lipi, apni photo, 20 dukaan tak ke naam (14-12-2026) | — |
 | ✅ | Saari PDF (Kundali, Milan, Hast Rekha, Japa, Dhyan, Muhurat patra): neeche khiske akshar theek, Kundali ka gaayab logo wapas, Milan / Hast Rekha / Japa / Dhyan ki PDF ab Android app me sach me save hoti hai (14-12-2026) | — |
 | ✅ | Har PDF kitaab ki tarah khulti hai (Kundali, Milan, Hast Rekha, chhapne ka Calendar); Japa, Dhyan, Muhurat patra poore screen par. Daba kar rakhne par zoom lens, laal button se band. Panchang aur Calendar ki lambi soochiyan kitaab bani. Kundali / Milan / Panchang PDF me rang aur graph; badi PDF 5 guna jaldi banti hai (14-12-2026) | — |
-| 5 | To-do naya roop: "aaj ke kaam" sabse upar, ek line me kaam jodna, baaki sab (timer, analytics) andar | high |
+| ✅ | To-do naya roop: "Aaj ke kaam" sabse upar (ginti, agla shubh samay, agla kaam), ek line me kaam jodna (samay chuno to alarm, Rahu Kaal par chetavani), baaki 8 tool band patti me (14-12-2026) | — |
 | 6 | Asli phone alarm: app band ho tab bhi baje (Android ka naya code + anumati). Abhi app band hone par alarm nahi bajta | high |
 | 7 | Ringtone ki ek hi list, healing / Hz ke daave hatana | medium |
 
