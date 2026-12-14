@@ -25,6 +25,16 @@ import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
 import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import { PLANNER_ALL_FREE } from '../../core/commerce/plannerFreePreview';
 import {
+  applyNativeAlarmActions,
+  buildNativeAlarmPlan,
+  hasNativeAlarms,
+  readNativeAlarmStatus,
+  sendNativeAlarms,
+  takeNativeAlarmActions,
+  getAndroidAlarmBridge,
+  type NativeAlarmStatus,
+} from '../../core/todo/nativeAlarms';
+import {
   buildQuickTask,
   buildTodayAgenda,
   computeTodayProgress,
@@ -301,6 +311,11 @@ function loadTasks(): VedicTask[] {
 
   // A new user starts with an empty list: no sample or starter tasks are added.
   return [];
+}
+
+/** One ring per task per minute: the in-app check and the phone's alarm share this key. */
+function alarmMinuteKey(d: Date): string {
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}_${d.getHours()}:${d.getMinutes()}`;
 }
 
 function useLocalizers() {
@@ -596,7 +611,7 @@ export const SmartVedicTodo: React.FC = () => {
   const triggeredAlarmsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    const currentMinKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}_${now.getHours()}:${now.getMinutes()}`;
+    const currentMinKey = alarmMinuteKey(now);
     for (const task of tasks) {
       const taskAlarmKey = `${task.id}_${currentMinKey}`;
       if (isTaskAlarmDue(task, now) && !triggeredAlarmsRef.current.has(taskAlarmKey)) {
@@ -775,6 +790,109 @@ export const SmartVedicTodo: React.FC = () => {
 
   const getTaskTitle = (task: VedicTask) =>
     task.titleI18n?.[language] || task.titleI18n?.en || task.title;
+
+  // ── Alarms that ring with the app closed (Android app only; see core/todo/nativeAlarms.ts) ──
+  const nativeAlarms = hasNativeAlarms();
+  const [nativeAlarmStatus, setNativeAlarmStatus] = useState<NativeAlarmStatus | null>(() =>
+    readNativeAlarmStatus()
+  );
+  const [nativeActionsRead, setNativeActionsRead] = useState(false);
+  const tasksRef = useRef(tasks);
+  tasksRef.current = tasks;
+
+  // Done / snooze pressed on the phone while the app was closed, and the alarm permissions.
+  useEffect(() => {
+    if (!nativeAlarms) return;
+    const pull = () => {
+      const actions = takeNativeAlarmActions();
+      if (actions.length > 0) setTasks(prev => applyNativeAlarmActions(prev, actions, new Date()));
+      setNativeAlarmStatus(readNativeAlarmStatus());
+    };
+    pull();
+    setNativeActionsRead(true);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') pull();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    const w = window as unknown as { __djOnAlarmStatus?: () => void };
+    w.__djOnAlarmStatus = pull;
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      if (w.__djOnAlarmStatus === pull) delete w.__djOnAlarmStatus;
+    };
+  }, [nativeAlarms]);
+
+  // The phone's alarm rang while the Planner is open: ring it here, with the chosen tune.
+  useEffect(() => {
+    if (!nativeAlarms) return;
+    const w = window as unknown as { __djOnNativeAlarm?: (json: string) => boolean };
+    const handler = (json: string) => {
+      try {
+        const alarm = JSON.parse(json) as { taskId?: string };
+        const task = tasksRef.current.find(t => t.id === alarm.taskId);
+        if (!task) return false;
+        const key = `${task.id}_${alarmMinuteKey(new Date())}`;
+        if (triggeredAlarmsRef.current.has(key)) return true;
+        triggeredAlarmsRef.current.add(key);
+        setActiveAlarmTask(task);
+        void vedicAlarmAudio.startAlarmLoop(task.ringtoneId || DEFAULT_RINGTONE_ID, {
+          customRingtoneId: task.customRingtoneId,
+          customAudioUrl: task.customAudioData,
+          loop: true,
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    w.__djOnNativeAlarm = handler;
+    return () => {
+      if (w.__djOnNativeAlarm === handler) delete w.__djOnNativeAlarm;
+    };
+  }, [nativeAlarms]);
+
+  // Send the coming alarms (30 days) to the phone whenever the tasks change.
+  useEffect(() => {
+    if (!nativeAlarms || !nativeActionsRead) return;
+    const timer = window.setTimeout(() => {
+      const plan = buildNativeAlarmPlan(tasksRef.current, new Date(), {
+        title: getTaskTitle,
+        body: task =>
+          `${L('ପ୍ଲାନର ଆଲାର୍ମ', 'प्लानर अलार्म', 'Planner alarm')} · ${fmtT(task.dueTime)}`,
+      });
+      sendNativeAlarms(plan, {
+        done: L('ହୋଇଗଲା', 'हो गया', 'Done'),
+        snooze: L(`${fmtN(5)} ମିନିଟ ପରେ`, `${fmtN(5)} मिनट बाद`, 'Snooze 5 min'),
+        stop: L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Stop'),
+        channel: L('ପ୍ଲାନର ଆଲାର୍ମ', 'प्लानर अलार्म', 'Planner alarms'),
+        channelDesc: L(
+          'ଆପଣଙ୍କ କାମର ସମୟରେ ବାଜେ, ଆପ୍ ବନ୍ଦ ଥିଲେ ମଧ୍ୟ',
+          'आपके काम के समय पर बजता है, ऐप बंद हो तब भी',
+          'Rings at the time of your tasks, even with the app closed'
+        ),
+        alarmTitle: L('ପ୍ଲାନର ଆଲାର୍ମ', 'प्लानर अलार्म', 'Planner alarm'),
+      });
+      setNativeAlarmStatus(readNativeAlarmStatus());
+    }, 600);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks, language, nativeAlarms, nativeActionsRead]);
+
+  const hasAlarmTasks = tasks.some(t => t.alarmEnabled && !!t.dueTime);
+  // The card shows only while a must-have is missing (notifications, on-time alarms); the
+  // lock-screen view is offered with them but never keeps the card up on its own, because some
+  // phones never allow it and the alarm still rings as a loud notification.
+  const alarmFixes =
+    nativeAlarms &&
+    nativeAlarmStatus &&
+    hasAlarmTasks &&
+    (!nativeAlarmStatus.notifications || !nativeAlarmStatus.exact)
+      ? [
+          !nativeAlarmStatus.notifications && ('notifications' as const),
+          !nativeAlarmStatus.exact && ('exact' as const),
+          !nativeAlarmStatus.fullScreen && ('fullScreen' as const),
+        ].filter((x): x is 'notifications' | 'exact' | 'fullScreen' => !!x)
+      : [];
 
   const toggleWeekday = (dayIndex: number) => {
     setSelectedWeekdays(prev =>
@@ -1471,6 +1589,58 @@ export const SmartVedicTodo: React.FC = () => {
         onOpenFullForm={openFullTaskForm}
         onOpenAll={() => openFoldAndScroll('all')}
       />
+
+      {alarmFixes.length > 0 && (
+        <section
+          data-testid="todo-alarm-permission"
+          className="dj-gloss bg-dj-surface border border-dj-accent/40 rounded-3xl p-3.5 shadow-sm space-y-2.5"
+        >
+          <div className="flex items-start gap-3">
+            <span className="w-10 h-10 shrink-0 rounded-2xl bg-dj-accent/15 text-dj-accent grid place-items-center">
+              <Bell className="w-5 h-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-[0.9375rem] font-bold text-dj-text leading-snug">
+                {L(
+                  'ଆପ୍ ବନ୍ଦ ଥିଲେ ମଧ୍ୟ ଆଲାର୍ମ ବାଜିବ',
+                  'ऐप बंद हो तब भी अलार्म बजे',
+                  'Let alarms ring with the app closed'
+                )}
+              </h3>
+              <p className="text-[0.8125rem] text-dj-muted leading-snug mt-0.5">
+                {L(
+                  'ଫୋନ୍‌ରେ ଏହି ଅନୁମତି ଦିଅନ୍ତୁ।',
+                  'फ़ोन में यह अनुमति दें।',
+                  'Allow this on your phone.'
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {alarmFixes.map(fix => (
+              <button
+                key={fix}
+                type="button"
+                data-testid={`todo-alarm-fix-${fix}`}
+                onClick={() => {
+                  const bridge = getAndroidAlarmBridge();
+                  if (!bridge) return;
+                  if (fix === 'notifications') bridge.requestNotifications();
+                  else if (fix === 'exact') bridge.openExactAlarmSettings();
+                  else bridge.openFullScreenSettings();
+                }}
+                className="dj-3d-press min-h-[2.75rem] px-3.5 rounded-full bg-dj-accent text-dj-on-accent text-[0.8125rem] font-bold cursor-pointer"
+              >
+                {fix === 'notifications'
+                  ? L('ସୂଚନା ଅନୁମତି', 'सूचना की अनुमति', 'Allow notifications')
+                  : fix === 'exact'
+                    ? L('ଠିକ୍ ସମୟରେ ଆଲାର୍ମ', 'ठीक समय पर अलार्म', 'Alarms on time')
+                    : L('ଲକ୍ ସ୍କ୍ରିନ୍‌ରେ ପୂରା ଦେଖାନ୍ତୁ', 'लॉक स्क्रीन पर पूरा दिखे', 'Show on lock screen')}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <ViralMuhurtaCardModal
         open={showViralMuhurtaCard}
