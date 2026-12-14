@@ -8,14 +8,12 @@ import {
   Disc3,
   Feather,
   Flame,
-  Headphones,
   Moon,
   Music,
   Pause,
   Play,
   Scissors,
   Sparkles,
-  Square,
   Star,
   Sun,
   Trash2,
@@ -25,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
+import { useBackToClose } from '../../core/ui/useBackToClose';
 import {
   BUILTIN_RINGTONES,
   RingtoneCategory,
@@ -139,6 +138,11 @@ export const VedicRingtoneStudioModal: React.FC<VedicRingtoneStudioModalProps> =
       window.removeEventListener('keydown', onKey);
     };
   }, [isOpen, onClose]);
+
+  useBackToClose(isOpen, 'djRingtoneSheet', () => {
+    vedicAlarmAudio.stop();
+    onClose();
+  });
 
   if (!isOpen) return null;
 
@@ -307,561 +311,453 @@ export const VedicRingtoneStudioModal: React.FC<VedicRingtoneStudioModalProps> =
       ? BUILTIN_RINGTONES
       : BUILTIN_RINGTONES.filter(r => r.category === catFilter);
 
+  const close = () => {
+    handleStop();
+    onClose();
+  };
+
+  const selectedName = (() => {
+    if (activeCustomRingtoneId || activeRingtoneId.startsWith('custom:')) {
+      const id = activeCustomRingtoneId || activeRingtoneId.slice('custom:'.length);
+      return customSongs.find(s => s.id === id)?.name || '';
+    }
+    const t = BUILTIN_RINGTONES.find(r => r.id === activeRingtoneId);
+    return t ? t.name[language] || t.name.en : '';
+  })();
+
+  const pickBuiltin = (tone: RingtoneOption) => {
+    onSelect({ ringtoneId: tone.id });
+    if (playingKey !== tone.id) void handlePreviewBuiltin(tone);
+  };
+
+  const pickSong = (song: CustomRingtoneMeta) => {
+    onSelect({ ringtoneId: `custom:${song.id}`, customRingtoneId: song.id, customAudioName: song.name });
+    if (playingKey !== `custom:${song.id}`) void handlePreviewCustomSong(song, false);
+  };
+
+  /** Round play button; while playing it shows how much of the tune has played. */
+  const PlayButton: React.FC<{ playing: boolean; onClick: () => void; testId: string; label: string }> = ({
+    playing,
+    onClick,
+    testId,
+    label,
+  }) => {
+    const pct = playing && playProgress.dur > 0 ? Math.min(1, playProgress.cur / playProgress.dur) : 0;
+    const C = 2 * Math.PI * 19;
+    return (
+      <button
+        type="button"
+        data-testid={testId}
+        aria-label={label}
+        aria-pressed={playing}
+        onClick={e => {
+          e.stopPropagation();
+          onClick();
+        }}
+        className={`relative w-11 h-11 shrink-0 rounded-full grid place-items-center cursor-pointer active:scale-95 transition ${
+          playing ? 'bg-dj-accent text-dj-on-accent' : 'bg-dj-surface-2 text-dj-accent border border-dj-line'
+        }`}
+      >
+        {playing && (
+          <svg viewBox="0 0 44 44" className="absolute inset-0 w-11 h-11 -rotate-90" aria-hidden="true">
+            <circle cx="22" cy="22" r="19" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+            <circle
+              cx="22"
+              cy="22"
+              r="19"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={C}
+              strokeDashoffset={C * (1 - pct)}
+            />
+          </svg>
+        )}
+        {playing ? <Pause className="relative w-4 h-4 fill-current" /> : <Play className="relative w-4 h-4 fill-current ml-0.5" />}
+      </button>
+    );
+  };
+
+  const Tick: React.FC<{ on: boolean }> = ({ on }) => (
+    <span
+      aria-hidden="true"
+      className={`w-7 h-7 shrink-0 rounded-full grid place-items-center border-2 ${
+        on ? 'bg-dj-accent border-dj-accent text-dj-on-accent' : 'border-dj-line'
+      }`}
+    >
+      {on && <Check className="w-4 h-4 stroke-[3]" />}
+    </span>
+  );
+
+  const categories = [
+    { id: 'all' as const, label: L('ସବୁ', 'सभी', 'All') },
+    { id: 'raga' as const, label: L('ରାଗ ଓ ବଂଶୀ', 'राग व बांसुरी', 'Ragas & flute') },
+    { id: 'modern' as const, label: L('ମଧୁର ସ୍ୱର', 'मधुर धुन', 'Melodies') },
+    { id: 'vedic' as const, label: L('ମନ୍ଦିର ଓ ଧ୍ୟାନ', 'मंदिर व ध्यान', 'Temple & calm') },
+  ];
+
   const modal = (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-2.5 sm:p-4 bg-black/82 backdrop-blur-md"
-      onClick={() => {
-        handleStop();
-        onClose();
+      data-testid="ringtone-sheet"
+      className="dj-page fixed inset-0 z-[10045] flex items-end sm:items-center justify-center bg-black/60 print:hidden"
+      onClick={e => {
+        if (e.target === e.currentTarget) close();
       }}
-      role="dialog"
-      aria-modal="true"
     >
       <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-3xl bg-gradient-to-br from-[#0B1228] via-[#0D1530] to-[#060916] border border-amber-400/40 shadow-[0_0_80px_rgba(245,158,11,0.22)] overflow-hidden"
-        onClick={e => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={L('ଆଲାର୍ମ ଧ୍ୱନି', 'अलार्म की धुन', 'Alarm sound')}
+        className="w-full sm:max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-dj-bg text-dj-text border border-dj-line shadow-2xl"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        {/* ── Header ── */}
-        <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-white/10 bg-cosmic-950/90">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-br from-amber-400/25 to-emerald-500/20 border border-amber-400/45 flex items-center justify-center shadow-lg">
-              <Headphones className="w-5 h-5 text-amber-300" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base sm:text-xl font-extrabold text-white tracking-tight truncate">
-                  {L(
-                    'ପ୍ରିମିୟମ୍ ରିଙ୍ଗଟୋନ୍ ଓ ନିଜସ୍ୱ ଗୀତ ଷ୍ଟୁଡିଓ',
-                    'प्रीमियम रिंगटोन व कस्टम गाना स्टूडियो',
-                    'Luxury Ringtone & Personal Song Studio'
-                  )}
-                </h3>
-                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 shrink-0">
-                  {L(`${formatNumber(BUILTIN_RINGTONES.length)} ଧ୍ୱନି + ନିଜ ଗୀତ`, `${formatNumber(BUILTIN_RINGTONES.length)} धुन + अपना गाना`, `${BUILTIN_RINGTONES.length} Tones + My Songs`)}
-                </span>
-              </div>
-              <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 truncate">
-                {L(
-                  'ମଧୁର ରାଗ, ଆଧୁନିକ ହାର୍ପ୍/ପିଆନୋ, ମନ୍ଦିର ଘଣ୍ଟି କିମ୍ବା ଆପଣଙ୍କ ମନପସନ୍ଦ MP3 ଗୀତ କଟ୍ କରି ଲଗାନ୍ତୁ',
-                  'मधुर राग, आधुनिक हार्प/पियानो, मंदिर घंटी या अपना मनपसंद MP3 गाना कट करके लगाएँ',
-                  'Classical ragas, modern chimes & temple bell — or upload & trim any MP3/WAV song'
-                )}
-              </p>
-            </div>
-          </div>
+        <div className="shrink-0 pt-2 flex justify-center sm:hidden" aria-hidden="true">
+          <span className="h-1.5 w-10 rounded-full bg-dj-line" />
+        </div>
 
+        {/* Header */}
+        <div className="shrink-0 flex items-center gap-3 px-4 pt-2 pb-2">
+          <span className="w-11 h-11 shrink-0 rounded-2xl bg-[#fff4dc] grid place-items-center shadow-sm" aria-hidden="true">
+            <Bell className="w-6 h-6 text-[#0f766e]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[1.0625rem] font-bold leading-tight">
+              {L('ଆଲାର୍ମ ଧ୍ୱନି', 'अलार्म की धुन', 'Alarm sound')}
+            </h2>
+            <p className="text-[0.75rem] text-dj-muted truncate" data-testid="ringtone-selected-name">
+              {selectedName
+                ? L(`ବଛା: ${selectedName}`, `चुनी हुई: ${selectedName}`, `Chosen: ${selectedName}`)
+                : L('ଗୋଟିଏ ଧ୍ୱନି ବାଛନ୍ତୁ', 'एक धुन चुनें', 'Pick a sound')}
+            </p>
+          </div>
           <button
             type="button"
-            onClick={() => {
-              handleStop();
-              onClose();
-            }}
-            className="w-9 h-9 shrink-0 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 text-slate-300 hover:text-rose-200 flex items-center justify-center transition-all cursor-pointer"
+            onClick={close}
+            data-testid="ringtone-close"
             aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
+            className="w-11 h-11 -mr-1 rounded-full grid place-items-center text-dj-muted hover:bg-dj-surface active:scale-95 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* ── Master Controls Strip (Tabs + Volume + Gentle Fade-In + Stop) ── */}
-        <div className="shrink-0 px-4 sm:px-6 py-3 bg-[#080E20] border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
-          {/* Mode Tabs */}
-          <div className="flex items-center gap-1.5 bg-black/50 p-1 rounded-2xl border border-white/10">
-            <button
-              type="button"
-              onClick={() => setTab('builtin')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                tab === 'builtin'
-                  ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-cosmic-950 font-black shadow'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>
-                {L(
-                  `ଶ୍ରେଷ୍ଠ ରିଙ୍ଗଟୋନ୍ (${formatNumber(BUILTIN_RINGTONES.length)})`,
-                  `श्रेष्ठ रिंगटोन (${formatNumber(BUILTIN_RINGTONES.length)})`,
-                  `Curated Tones (${BUILTIN_RINGTONES.length})`
-                )}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setTab('custom')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                tab === 'custom'
-                  ? 'bg-gradient-to-r from-emerald-400 to-teal-400 text-cosmic-950 font-black shadow'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <Music className="w-3.5 h-3.5" />
-              <span>
-                {L(
-                  `ମୋ ନିଜସ୍ୱ ଗୀତ (${formatNumber(customSongs.length)})`,
-                  `मेरे अपने गाने (${formatNumber(customSongs.length)})`,
-                  `My Songs (${customSongs.length})`
-                )}
-              </span>
-            </button>
-          </div>
-
-          {/* Volume + Fade-In + Live Stop */}
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <label className="flex items-center gap-2 text-slate-300">
-              <Volume2 className="w-4 h-4 text-amber-400 shrink-0" />
-              <input
-                type="range"
-                min={0.1}
-                max={1}
-                step={0.05}
-                value={volume}
-                onChange={e => {
-                  const v = parseFloat(e.target.value);
-                  setVolume(v);
-                  vedicAlarmAudio.setVolume(v);
-                }}
-                className="w-20 accent-amber-400 cursor-pointer"
-              />
-              <span className="font-mono text-[11px] text-amber-300 w-8">
-                {formatNumber(Math.round(volume * 100))}%
-              </span>
-            </label>
-
-            <button
-              type="button"
-              onClick={() => {
-                const next = !fadeIn;
-                setFadeIn(next);
-                vedicAlarmAudio.setFadeInEnabled(next);
-              }}
-              className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${
-                fadeIn
-                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
-                  : 'bg-white/5 border-white/10 text-slate-400'
-              }`}
-            >
-              {L('କୋମଳ ଫେଡ୍-ଇନ୍', 'कोमल फेड-इन', 'Gentle Fade-In')}: {fadeIn ? 'ON' : 'OFF'}
-            </button>
-
-            {playingKey && (
+        {/* Tabs */}
+        <div className="shrink-0 px-4 pb-2">
+          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-dj-surface-2 p-1 border border-dj-line" role="tablist">
+            {(
+              [
+                { id: 'builtin' as const, label: L('ଆପ୍‌ର ଧ୍ୱନି', 'ऐप की धुनें', 'App sounds'), n: BUILTIN_RINGTONES.length },
+                { id: 'custom' as const, label: L('ମୋ ଗୀତ', 'मेरे गाने', 'My songs'), n: customSongs.length },
+              ]
+            ).map(t => (
               <button
+                key={t.id}
                 type="button"
-                onClick={handleStop}
-                className="px-2.5 py-1 rounded-xl bg-rose-500/20 border border-rose-400/45 text-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                role="tab"
+                aria-selected={tab === t.id}
+                data-testid={`ringtone-tab-${t.id}`}
+                onClick={() => setTab(t.id)}
+                className={`min-h-[2.75rem] rounded-xl text-[0.875rem] font-bold cursor-pointer transition ${
+                  tab === t.id ? 'bg-dj-surface text-dj-text shadow-sm' : 'text-dj-muted'
+                }`}
               >
-                <Square className="w-3 h-3 fill-current" />
-                <span>{L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop')}</span>
+                {t.label} <span className="tabular-nums opacity-70">({formatNumber(t.n)})</span>
               </button>
-            )}
+            ))}
           </div>
+          {tab === 'builtin' && (
+            <div className="mt-2 flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1">
+              {categories.map(c => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCatFilter(c.id)}
+                  aria-pressed={catFilter === c.id}
+                  className={`shrink-0 min-h-[2.25rem] px-3 rounded-full text-[0.8125rem] font-semibold border cursor-pointer ${
+                    catFilter === c.id
+                      ? 'bg-dj-accent text-dj-on-accent border-dj-accent'
+                      : 'bg-dj-surface border-dj-line text-dj-text/85'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Error Alert Banner (Never Silently Fails!) */}
         {errorMsg && (
-          <div className="mx-4 sm:mx-6 mt-3 px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-400/45 text-rose-200 text-xs font-semibold flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-            <button type="button" onClick={() => setErrorMsg(null)} className="text-rose-300 hover:text-white cursor-pointer">
+          <div className="mx-4 mb-2 px-3 py-2 rounded-xl border border-dj-bad/40 bg-dj-bad/10 text-dj-bad text-[0.75rem] font-semibold flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="flex-1">{errorMsg}</span>
+            <button type="button" onClick={() => setErrorMsg(null)} aria-label={L('ବନ୍ଦ', 'बंद', 'Dismiss')} className="cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        {/* ── Scrollable Body ── */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+        {/* List */}
+        <div className="flex-1 overflow-y-auto px-4 pb-3">
           {tab === 'builtin' ? (
-            <>
-              {/* Category Pills */}
-              <div className="flex flex-wrap items-center gap-2">
-                {(
-                  [
-                    {
-                      id: 'all' as const,
-                      label: L(
-                        `ସମସ୍ତ (${formatNumber(BUILTIN_RINGTONES.length)})`,
-                        `सभी (${formatNumber(BUILTIN_RINGTONES.length)})`,
-                        `All (${BUILTIN_RINGTONES.length})`
-                      ),
-                    },
-                    { id: 'raga' as const, label: L('ଶାସ୍ତ୍ରୀୟ ରାଗ ଓ ବଂଶୀ', 'शास्त्रीय राग व बांसुरी', 'Classical Ragas') },
-                    { id: 'modern' as const, label: L('ଆଧୁନିକ ମଧୁର ସ୍ୱର', 'आधुनिक मधुर धुन', 'Modern Melodies') },
-                    { id: 'vedic' as const, label: L('ପବିତ୍ର ମନ୍ଦିର ଓ ଧ୍ୟାନ', 'पावन मंदिर व ध्यान', 'Temple & Meditation') },
-                  ]
-                ).map(c => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setCatFilter(c.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                      catFilter === c.id
-                        ? 'bg-amber-400 text-cosmic-950 border-amber-400'
-                        : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-amber-400/40'
-                    }`}
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* 14 Built-in Studio Ringtones Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {filteredBuiltins.map(tone => {
-                  const isSelected = activeRingtoneId === tone.id && !activeCustomRingtoneId;
-                  const isPlaying = playingKey === tone.id;
-
-                  return (
+            <ul className="divide-y divide-dj-line rounded-2xl border border-dj-line bg-dj-surface overflow-hidden" data-testid="ringtone-list">
+              {filteredBuiltins.map(tone => {
+                const isSelected = activeRingtoneId === tone.id && !activeCustomRingtoneId;
+                const isPlaying = playingKey === tone.id;
+                return (
+                  <li key={tone.id}>
                     <div
-                      key={tone.id}
-                      className={`group rounded-2xl p-3.5 border transition-all flex items-center gap-3 ${
-                        isSelected
-                          ? 'bg-gradient-to-r from-amber-500/16 to-amber-500/5 border-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.18)]'
-                          : 'bg-white/[0.03] border-white/10 hover:border-amber-400/45 hover:bg-white/[0.05]'
+                      role="radio"
+                      aria-checked={isSelected}
+                      tabIndex={0}
+                      data-testid={`ringtone-row-${tone.id}`}
+                      onClick={() => pickBuiltin(tone)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          pickBuiltin(tone);
+                        }
+                      }}
+                      className={`flex items-center gap-3 px-3 py-2.5 min-h-[3.75rem] cursor-pointer transition ${
+                        isSelected ? 'bg-dj-accent/10' : 'hover:bg-dj-surface-2'
                       }`}
                     >
-                      {/* Instant Play / Stop Button */}
-                      <button
-                        type="button"
+                      <PlayButton
+                        playing={isPlaying}
                         onClick={() => void handlePreviewBuiltin(tone)}
-                        className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border transition-all cursor-pointer ${
-                          isPlaying
-                            ? 'bg-emerald-400 text-cosmic-950 border-emerald-300 shadow-lg shadow-emerald-500/30'
-                            : 'bg-black/45 border-white/15 text-amber-300 hover:border-amber-400 hover:bg-amber-400/15'
-                        }`}
-                        title={isPlaying ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଶୁଣନ୍ତୁ', 'सुनें', 'Play Preview')}
+                        testId={`ringtone-play-${tone.id}`}
+                        label={isPlaying ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଶୁଣନ୍ତୁ', 'सुनें', 'Listen')}
+                      />
+                      <span
+                        className="w-8 h-8 shrink-0 rounded-xl grid place-items-center"
+                        style={{ backgroundColor: `${tone.color}22`, color: tone.color }}
+                        aria-hidden="true"
                       >
-                        {isPlaying ? (
-                          <Pause className="w-5 h-5 fill-current" />
-                        ) : (
-                          <Play className="w-5 h-5 fill-current ml-0.5" />
-                        )}
-                      </button>
-
-                      {/* Tone Details */}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className="w-5 h-5 rounded-lg flex items-center justify-center shrink-0"
-                            style={{ backgroundColor: `${tone.color}26`, color: tone.color }}
-                          >
-                            <RingtoneVectorIcon iconKey={tone.iconKey} className="w-3.5 h-3.5" />
-                          </span>
-                          <span className="text-xs sm:text-sm font-extrabold text-slate-100 truncate">
-                            {tone.name[language] || tone.name.en}
-                          </span>
-                          {tone.isRealAudio && (
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[9px] font-black text-emerald-300 shrink-0">
-                              HD
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                          {tone.description[language] || tone.description.en}
-                        </p>
-                      </div>
-
-                      {/* Select Button */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleStop();
-                          onSelect({ ringtoneId: tone.id });
-                          onClose();
-                        }}
-                        className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 transition-all cursor-pointer flex items-center gap-1 ${
-                          isSelected
-                            ? 'bg-amber-400 text-cosmic-950'
-                            : 'bg-white/10 hover:bg-amber-400 hover:text-cosmic-950 text-slate-200'
-                        }`}
-                      >
-                        {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                        <span>
-                          {isSelected
-                            ? L('ସକ୍ରିୟ', 'सक्रिय', 'Active')
-                            : L('ବାଛନ୍ତୁ', 'चुनें', 'Select')}
+                        <RingtoneVectorIcon iconKey={tone.iconKey} className="w-4 h-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[0.9375rem] font-semibold leading-tight truncate">
+                          {tone.name[language] || tone.name.en}
                         </span>
-                      </button>
+                        <span className="block text-[0.75rem] text-dj-muted truncate">
+                          {formatNumber(Math.round(tone.durationSec))} {L('ସେ', 'से', 's')} · {tone.description[language] || tone.description.en}
+                        </span>
+                      </span>
+                      <Tick on={isSelected} />
                     </div>
-                  );
-                })}
-              </div>
-            </>
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
-            /* ── TAB 2: PERSONAL CUSTOM SONG LIBRARY + INTERACTIVE RINGTONE CUTTER ── */
-            <div className="space-y-4">
-              {/* Upload Dropzone Card */}
-              <div
+            <div className="space-y-3">
+              <button
+                type="button"
+                data-testid="ringtone-upload"
                 onClick={() => fileInputRef.current?.click()}
                 onDragOver={e => e.preventDefault()}
                 onDrop={e => {
                   e.preventDefault();
                   void handleFileSelected(e.dataTransfer.files?.[0]);
                 }}
-                className="group rounded-2xl border-2 border-dashed border-emerald-400/40 hover:border-emerald-400 bg-gradient-to-br from-emerald-500/[0.08] via-teal-500/[0.04] to-transparent p-5 text-center cursor-pointer transition-all"
+                disabled={uploading}
+                className="dj-3d-press w-full min-h-[3.5rem] rounded-2xl border-2 border-dashed border-dj-line bg-dj-surface flex items-center gap-3 px-3 text-left cursor-pointer"
               >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
-                  onChange={e => void handleFileSelected(e.target.files?.[0])}
-                  className="hidden"
-                />
-                <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center group-hover:scale-105 transition-transform">
-                  <Upload className="w-6 h-6" />
-                </div>
-                <h4 className="text-sm sm:text-base font-extrabold text-white mt-2.5">
-                  {uploading
-                    ? L('ଗୀତ ଲୋଡ୍ ହେଉଛି...', 'गाना लोड हो रहा है...', 'Saving song to library...')
-                    : L(
-                        'ଆପଣଙ୍କ ମନପସନ୍ଦ ଗୀତ / ଭଜନ ଅପଲୋଡ୍ କରନ୍ତୁ (MP3, WAV, M4A)',
-                        'अपना मनपसंद गाना / भजन अपलोड करें (MP3, WAV, M4A)',
-                        'Upload Any Favorite Song or Bhajan (MP3, WAV, M4A, OGG)'
-                      )}
-                </h4>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  {L(
-                    '୫୦ MB ପର୍ଯ୍ୟନ୍ତ ବଡ଼ MP3 ଗୀତ ସ୍ଥାୟୀ ଭାବରେ IndexedDB ରେ ସେଭ୍ ହୁଏ — ଯେକୌଣସି ପ୍ରିୟ ଅଂଶ କଟ୍ କରି ରିଙ୍ଗଟୋନ୍ କରନ୍ତୁ!',
-                    '५० MB तक के बड़े MP3 गाने स्थायी रूप से सेव होते हैं — किसी भी हिस्से को कट कर रिंगटोन बनाएँ!',
-                    'Supports full songs up to 50 MB saved permanently offline — play instantly & trim your favorite chorus!'
-                  )}
-                </p>
-              </div>
+                <span className="w-10 h-10 shrink-0 rounded-xl bg-dj-accent/15 text-dj-accent grid place-items-center">
+                  <Upload className="w-5 h-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[0.9375rem] font-bold">
+                    {uploading
+                      ? L('ଗୀତ ସେଭ୍ ହେଉଛି…', 'गाना सेव हो रहा है…', 'Saving song…')
+                      : L('ଫୋନ୍‌ରୁ ଗୀତ ଯୋଡ଼ନ୍ତୁ', 'फ़ोन से गाना जोड़ें', 'Add a song from your phone')}
+                  </span>
+                  <span className="block text-[0.75rem] text-dj-muted">
+                    {L('MP3, WAV, M4A · ୫୦ MB ପର୍ଯ୍ୟନ୍ତ · ଫୋନ୍‌ରେ ହିଁ ରହେ', 'MP3, WAV, M4A · 50 MB तक · फ़ोन में ही रहता है', 'MP3, WAV, M4A · up to 50 MB · stays on your phone')}
+                  </span>
+                </span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
+                onChange={e => void handleFileSelected(e.target.files?.[0])}
+                className="hidden"
+              />
 
-              {/* Saved Personal Songs List */}
               {customSongs.length === 0 ? (
-                <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center">
-                  <Music className="w-10 h-10 text-slate-600 mx-auto mb-2" />
-                  <p className="text-xs sm:text-sm text-slate-400">
-                    {L(
-                      'ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ନିଜସ୍ୱ ଗୀତ ଯୋଡ଼ା ହୋଇନାହିଁ। ଉପରେ କ୍ଲିକ୍ କରି ଆପଣଙ୍କ ପ୍ରିୟ MP3 ଗୀତ ଯୋଡ଼ନ୍ତୁ।',
-                      'अभी तक कोई कस्टम गाना नहीं जोड़ा गया है। ऊपर क्लिक कर अपना मनपसंद MP3 जोड़ें।',
-                      'No personal songs added yet. Click above to add your favorite MP3 song from your device.'
-                    )}
-                  </p>
-                </div>
+                <p className="rounded-2xl border border-dj-line bg-dj-surface p-5 text-center text-[0.8125rem] text-dj-muted">
+                  {L('ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଗୀତ ନାହିଁ।', 'अभी कोई गाना नहीं है।', 'No songs yet.')}
+                </p>
               ) : (
-                <div className="space-y-3">
+                <ul className="divide-y divide-dj-line rounded-2xl border border-dj-line bg-dj-surface overflow-hidden">
                   {customSongs.map(song => {
                     const key = `custom:${song.id}`;
                     const isPlaying = playingKey === key;
-                    const isSelected =
-                      activeCustomRingtoneId === song.id || activeRingtoneId === key;
+                    const isSelected = activeCustomRingtoneId === song.id || activeRingtoneId === key;
                     const isTrimOpen = trimmingSongId === song.id;
                     const clipLen = Math.max(1, song.clipEndSec - song.clipStartSec);
-                    const pctPlayed =
-                      isPlaying && song.durationSec > 0
-                        ? Math.min(100, (playProgress.cur / song.durationSec) * 100)
-                        : 0;
-
                     return (
-                      <div
-                        key={song.id}
-                        className={`rounded-2xl border p-4 transition-all space-y-3 ${
-                          isSelected
-                            ? 'bg-gradient-to-br from-emerald-500/12 via-teal-500/5 to-transparent border-emerald-400/60 shadow-lg shadow-emerald-500/10'
-                            : 'bg-white/[0.03] border-white/10 hover:border-emerald-400/35'
-                        }`}
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0 flex-1 w-full">
-                            <button
-                              type="button"
-                              onClick={() => void handlePreviewCustomSong(song, false)}
-                              className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center border transition-all cursor-pointer ${
-                                isPlaying
-                                  ? 'bg-emerald-400 text-cosmic-950 border-emerald-300 shadow-lg'
-                                  : 'bg-black/50 border-emerald-400/40 text-emerald-300 hover:bg-emerald-400/15'
-                              }`}
-                              title={isPlaying ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଶୁଣନ୍ତୁ', 'सुनें', 'Play Clip')}
-                            >
-                              {isPlaying ? (
-                                <Pause className="w-5 h-5 fill-current" />
-                              ) : (
-                                <Play className="w-5 h-5 fill-current ml-0.5" />
+                      <li key={song.id} className={isSelected ? 'bg-dj-accent/10' : ''}>
+                        <div
+                          role="radio"
+                          aria-checked={isSelected}
+                          tabIndex={0}
+                          onClick={() => pickSong(song)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              pickSong(song);
+                            }
+                          }}
+                          className="flex items-center gap-3 px-3 py-2.5 min-h-[3.75rem] cursor-pointer"
+                        >
+                          <PlayButton
+                            playing={isPlaying}
+                            onClick={() => void handlePreviewCustomSong(song, false)}
+                            testId={`ringtone-play-custom-${song.id}`}
+                            label={isPlaying ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଶୁଣନ୍ତୁ', 'सुनें', 'Listen')}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[0.9375rem] font-semibold leading-tight truncate">{song.name}</span>
+                            <span className="block text-[0.75rem] text-dj-muted truncate tabular-nums">
+                              {formatAudioSeconds(song.clipStartSec)}–{formatAudioSeconds(song.clipEndSec)} ({formatNumber(Math.round(clipLen))}{L('ସେ', 'से', 's')}) · {formatFileSize(song.sizeBytes)}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={L('କଟ୍ କରନ୍ତୁ', 'काटें', 'Trim')}
+                            aria-pressed={isTrimOpen}
+                            onClick={e => {
+                              e.stopPropagation();
+                              setTrimmingSongId(isTrimOpen ? null : song.id);
+                            }}
+                            className={`w-11 h-11 shrink-0 rounded-full grid place-items-center cursor-pointer ${
+                              isTrimOpen ? 'bg-dj-accent/20 text-dj-accent' : 'text-dj-muted hover:bg-dj-surface-2'
+                            }`}
+                          >
+                            <Scissors className="w-4 h-4" />
+                          </button>
+                          <Tick on={isSelected} />
+                        </div>
+
+                        {isTrimOpen && (
+                          <div className="mx-3 mb-3 rounded-xl border border-dj-line bg-dj-surface-2 p-3 space-y-3 text-[0.75rem]">
+                            <div className="relative h-2 rounded-full bg-dj-line overflow-hidden" aria-hidden="true">
+                              {song.durationSec > 0 && (
+                                <div
+                                  className="absolute top-0 bottom-0 bg-dj-accent/60"
+                                  style={{
+                                    left: `${(song.clipStartSec / song.durationSec) * 100}%`,
+                                    width: `${((song.clipEndSec - song.clipStartSec) / song.durationSec) * 100}%`,
+                                  }}
+                                />
                               )}
-                            </button>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="text-xs sm:text-sm font-extrabold text-white truncate">
-                                {song.name}
-                              </div>
-                              <div className="flex flex-wrap items-center gap-2 text-[10.5px] text-slate-400 mt-0.5 font-mono">
-                                <span className="text-emerald-300">
-                                  {L('କ୍ଲିପ୍:', 'क्लिप:', 'Clip:')} {formatAudioSeconds(song.clipStartSec)} –{' '}
-                                  {formatAudioSeconds(song.clipEndSec)} ({formatNumber(Math.round(clipLen))}s)
-                                </span>
-                                <span>•</span>
-                                <span>
-                                  {L('ମୋଟ:', 'कुल:', 'Total:')} {formatAudioSeconds(song.durationSec)}
-                                </span>
-                                <span>•</span>
-                                <span>{formatFileSize(song.sizeBytes)}</span>
-                              </div>
                             </div>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => setTrimmingSongId(isTrimOpen ? null : song.id)}
-                              className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
-                                isTrimOpen
-                                  ? 'bg-amber-400/20 border-amber-400 text-amber-200'
-                                  : 'bg-white/5 border-white/15 text-slate-300 hover:border-amber-400/50'
-                              }`}
-                            >
-                              <Scissors className="w-3.5 h-3.5" />
-                              <span>{L('କଟ୍ / ଟ୍ରିମ୍', 'कट / ट्रिम', 'Trim')}</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                handleStop();
-                                onSelect({
-                                  ringtoneId: key,
-                                  customRingtoneId: song.id,
-                                  customAudioName: song.name,
-                                });
-                                onClose();
-                              }}
-                              className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1 cursor-pointer transition-all ${
-                                isSelected
-                                  ? 'bg-emerald-400 text-cosmic-950'
-                                  : 'bg-amber-400 hover:bg-amber-300 text-cosmic-950'
-                              }`}
-                            >
-                              {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                              <span>
-                                {isSelected
-                                  ? L('ସକ୍ରିୟ', 'सक्रिय', 'Active')
-                                  : L('ରିଙ୍ଗଟୋନ୍ କରନ୍ତୁ', 'रिंगटोन चुनें', 'Use Song')}
+                            <div className="flex flex-wrap gap-1.5">
+                              <button type="button" onClick={() => void handleClipChange(song, 0, Math.min(30, song.durationSec))} className="min-h-[2.25rem] px-3 rounded-full bg-dj-surface border border-dj-line font-semibold cursor-pointer">0:00–0:30</button>
+                              {song.durationSec > 60 && (
+                                <button type="button" onClick={() => void handleClipChange(song, 30, Math.min(60, song.durationSec))} className="min-h-[2.25rem] px-3 rounded-full bg-dj-surface border border-dj-line font-semibold cursor-pointer">0:30–1:00</button>
+                              )}
+                              <button type="button" onClick={() => void handleClipChange(song, 0, song.durationSec)} className="min-h-[2.25rem] px-3 rounded-full bg-dj-surface border border-dj-line font-semibold cursor-pointer">
+                                {L('ପୂରା ଗୀତ', 'पूरा गाना', 'Whole song')}
+                              </button>
+                            </div>
+                            <label className="block">
+                              <span className="flex justify-between text-dj-muted">
+                                <span>{L('ଆରମ୍ଭ', 'शुरुआत', 'Start')}</span>
+                                <span className="font-semibold text-dj-text tabular-nums">{formatAudioSeconds(song.clipStartSec)}</span>
                               </span>
-                            </button>
-
+                              <input
+                                type="range"
+                                min={0}
+                                max={Math.max(1, Math.floor(song.durationSec - 2))}
+                                step={1}
+                                value={Math.floor(song.clipStartSec)}
+                                onChange={e => {
+                                  const s = Number(e.target.value);
+                                  void handleClipChange(song, s, Math.max(s + 5, song.clipEndSec));
+                                }}
+                                className="w-full accent-[var(--dj-accent)] cursor-pointer"
+                              />
+                            </label>
+                            <label className="block">
+                              <span className="flex justify-between text-dj-muted">
+                                <span>{L('ଶେଷ', 'अंत', 'End')}</span>
+                                <span className="font-semibold text-dj-text tabular-nums">{formatAudioSeconds(song.clipEndSec)}</span>
+                              </span>
+                              <input
+                                type="range"
+                                min={Math.min(song.durationSec, Math.floor(song.clipStartSec + 2))}
+                                max={Math.max(2, Math.ceil(song.durationSec))}
+                                step={1}
+                                value={Math.ceil(song.clipEndSec)}
+                                onChange={e => void handleClipChange(song, song.clipStartSec, Number(e.target.value))}
+                                className="w-full accent-[var(--dj-accent)] cursor-pointer"
+                              />
+                            </label>
                             <button
                               type="button"
                               onClick={() => void handleDeleteSong(song)}
-                              className="p-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/25 border border-rose-400/25 text-rose-300 cursor-pointer"
-                              title={L('ବିଲୋପ କରନ୍ତୁ', 'हटाएँ', 'Delete song')}
+                              className="min-h-[2.5rem] px-3 rounded-full border border-dj-bad/40 text-dj-bad font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-4 h-4" />
+                              {L('ଗୀତ ହଟାନ୍ତୁ', 'गाना हटाएँ', 'Remove song')}
                             </button>
                           </div>
-                        </div>
-
-                        {/* Live Visual Playback Progress Bar + Highlighted Trim Segment */}
-                        <div className="relative h-2 rounded-full bg-white/10 overflow-hidden">
-                          {song.durationSec > 0 && (
-                            <div
-                              className="absolute top-0 bottom-0 bg-emerald-400/35"
-                              style={{
-                                left: `${(song.clipStartSec / song.durationSec) * 100}%`,
-                                width: `${((song.clipEndSec - song.clipStartSec) / song.durationSec) * 100}%`,
-                              }}
-                            />
-                          )}
-                          {isPlaying && (
-                            <div
-                              className="absolute top-0 bottom-0 left-0 bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-150"
-                              style={{ width: `${pctPlayed}%` }}
-                            />
-                          )}
-                        </div>
-
-                        {/* Interactive Chorus Trimmer / Ringtone Cutter Drawer */}
-                        {isTrimOpen && (
-                          <div className="rounded-xl bg-black/45 border border-white/10 p-3.5 space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                              <span className="font-bold text-amber-300 flex items-center gap-1.5">
-                                <Scissors className="w-3.5 h-3.5" />
-                                {L(
-                                  'ଗୀତର ପ୍ରିୟ ଅଂଶ (ଆରମ୍ଭ – ସମାପ୍ତି) ବାଛନ୍ତୁ',
-                                  'गाने का मनपसंद हिस्सा (शुरू – अंत) चुनें',
-                                  'Select Your Favorite Chorus Clip (Start – End)'
-                                )}
-                              </span>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => void handleClipChange(song, 0, Math.min(30, song.durationSec))}
-                                  className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-amber-400/20 text-slate-200 font-bold cursor-pointer"
-                                >
-                                  0:00–0:30
-                                </button>
-                                {song.durationSec > 60 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => void handleClipChange(song, 30, Math.min(60, song.durationSec))}
-                                    className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-amber-400/20 text-slate-200 font-bold cursor-pointer"
-                                  >
-                                    0:30–1:00
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => void handleClipChange(song, 0, song.durationSec)}
-                                  className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-emerald-400/20 text-emerald-300 font-bold cursor-pointer"
-                                >
-                                  {L('ସମ୍ପୂର୍ଣ୍ଣ ଗୀତ', 'पूरा गाना', 'Full Song')}
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px]">
-                              <label className="space-y-1">
-                                <div className="flex justify-between text-slate-300">
-                                  <span>{L('ଆରମ୍ଭ ସମୟ', 'शुरुआत', 'Start Time')}</span>
-                                  <span className="font-mono text-emerald-300 font-bold">
-                                    {formatAudioSeconds(song.clipStartSec)}
-                                  </span>
-                                </div>
-                                <input
-                                  type="range"
-                                  min={0}
-                                  max={Math.max(1, Math.floor(song.durationSec - 2))}
-                                  step={1}
-                                  value={Math.floor(song.clipStartSec)}
-                                  onChange={e => {
-                                    const s = Number(e.target.value);
-                                    void handleClipChange(song, s, Math.max(s + 5, song.clipEndSec));
-                                  }}
-                                  className="w-full accent-emerald-400 cursor-pointer"
-                                />
-                              </label>
-
-                              <label className="space-y-1">
-                                <div className="flex justify-between text-slate-300">
-                                  <span>{L('ସମାପ୍ତି ସମୟ', 'समाप्ति', 'End Time')}</span>
-                                  <span className="font-mono text-amber-300 font-bold">
-                                    {formatAudioSeconds(song.clipEndSec)}
-                                  </span>
-                                </div>
-                                <input
-                                  type="range"
-                                  min={Math.min(song.durationSec, Math.floor(song.clipStartSec + 2))}
-                                  max={Math.max(2, Math.ceil(song.durationSec))}
-                                  step={1}
-                                  value={Math.ceil(song.clipEndSec)}
-                                  onChange={e => {
-                                    const end = Number(e.target.value);
-                                    void handleClipChange(song, song.clipStartSec, end);
-                                  }}
-                                  className="w-full accent-amber-400 cursor-pointer"
-                                />
-                              </label>
-                            </div>
-                          </div>
                         )}
-                      </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               )}
             </div>
           )}
+        </div>
+
+        {/* Footer: loudness, gentle start, done */}
+        <div className="shrink-0 border-t border-dj-line px-4 pt-2.5 pb-3 space-y-2.5">
+          <div className="flex items-center gap-3">
+            <Volume2 className="w-5 h-5 shrink-0 text-dj-muted" aria-hidden="true" />
+            <input
+              type="range"
+              min={0.1}
+              max={1}
+              step={0.05}
+              value={volume}
+              aria-label={L('ଶବ୍ଦ', 'आवाज़', 'Volume')}
+              onChange={e => {
+                const v = parseFloat(e.target.value);
+                setVolume(v);
+                vedicAlarmAudio.setVolume(v);
+              }}
+              className="flex-1 accent-[var(--dj-accent)] cursor-pointer"
+            />
+            <button
+              type="button"
+              role="switch"
+              aria-checked={fadeIn}
+              data-testid="ringtone-fade"
+              onClick={() => {
+                const next = !fadeIn;
+                setFadeIn(next);
+                vedicAlarmAudio.setFadeInEnabled(next);
+              }}
+              className={`shrink-0 min-h-[2.5rem] px-3 rounded-full text-[0.75rem] font-semibold border cursor-pointer ${
+                fadeIn ? 'bg-dj-good/15 border-dj-good/40 text-dj-good' : 'bg-dj-surface border-dj-line text-dj-muted'
+              }`}
+            >
+              {L('ଧୀରେ ଆରମ୍ଭ', 'धीरे शुरू', 'Soft start')}
+            </button>
+          </div>
+          <button
+            type="button"
+            data-testid="ringtone-done"
+            onClick={close}
+            className="w-full min-h-[3rem] rounded-2xl bg-dj-accent text-dj-on-accent text-[0.9375rem] font-bold active:scale-[0.99] cursor-pointer"
+          >
+            {L('ହୋଇଗଲା', 'हो गया', 'Done')}
+          </button>
         </div>
       </div>
     </div>

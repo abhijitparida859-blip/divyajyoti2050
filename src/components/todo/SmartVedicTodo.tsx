@@ -1,4 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+/** Over the Planner's full-screen tools (z 10030): windows go to <body>, on top. */
+const portalToBody = (node: React.ReactNode) =>
+  typeof document !== 'undefined' ? createPortal(node, document.body) : node;
 import { useI18n } from '../../localization/i18n';
 import type {
   MuhurtaKey,
@@ -1342,7 +1347,6 @@ export const SmartVedicTodo: React.FC = () => {
                   : item
               )
             );
-            setRingtoneStudioTargetTaskId(null);
           } else {
             setRingtoneSel(sel.ringtoneId);
             setCustomRingtoneIdSel(sel.customRingtoneId);
@@ -1356,8 +1360,8 @@ export const SmartVedicTodo: React.FC = () => {
       />
 
       {/* ═══ 3D RINGING ALARM MODAL ═══ */}
-      {activeAlarmTask && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl animate-fade-in">
+      {activeAlarmTask && portalToBody(
+        <div className="fixed inset-0 z-[10060] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl animate-fade-in">
           <div className="relative w-full max-w-md rounded-3xl bg-gradient-to-b from-cosmic-900 via-cosmic-950 to-black border-2 border-cosmic-gold p-6 sm:p-8 shadow-[0_0_80px_rgba(245,158,11,0.45)] text-center">
             <div className="relative mx-auto w-20 h-20 mb-3 grid place-items-center text-5xl animate-bounce">
               🔔
@@ -1425,6 +1429,20 @@ export const SmartVedicTodo: React.FC = () => {
         </div>
       )}
 
+      {/* ═══ 3D VEDIC WATCH: always visible, first thing on the Planner (owner, 14 Dec 2026) (dark stage in light themes) ═══ */}
+      <div className="dj-stage">
+      <VedicWatch3D
+        now={now}
+        windows={liveWindows}
+        status={status}
+        panchanga={livePanchanga}
+        chronometry={liveChronometry}
+        activeStateEn={activeStateEn}
+        onOpenViralCard={() => setShowViralMuhurtaCard(true)}
+        compact
+      />
+      </div>
+
       {/* ═══ AAJ KE KAAM: today's list + one-line add (phone-first top of the page) ═══ */}
       <TodoTodayCard
         now={now}
@@ -1440,20 +1458,6 @@ export const SmartVedicTodo: React.FC = () => {
         onOpenFullForm={openFullTaskForm}
         onOpenAll={() => openFoldAndScroll('all')}
       />
-
-      {/* ═══ 3D VEDIC WATCH: always visible, right under Aaj ke kaam (dark stage in light themes) ═══ */}
-      <div className="dj-stage">
-      <VedicWatch3D
-        now={now}
-        windows={liveWindows}
-        status={status}
-        panchanga={livePanchanga}
-        chronometry={liveChronometry}
-        activeStateEn={activeStateEn}
-        onOpenViralCard={() => setShowViralMuhurtaCard(true)}
-        compact
-      />
-      </div>
 
       <ViralMuhurtaCardModal
         open={showViralMuhurtaCard}

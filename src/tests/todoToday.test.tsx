@@ -103,7 +103,7 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
     expect(nextOpenTimedTask(agenda, new Date(2026, 11, 14, 22, 0))).toBeNull();
   });
 
-  it('renders the today card first with the one-line add, and every other tool in a closed fold', () => {
+  it('renders the watch, then the today card with the one-line add, and every other tool in a closed fold', () => {
     localStorage.setItem('divyajyoti_lang', 'hi');
     const html = renderToStaticMarkup(
       <I18nProvider>
@@ -120,10 +120,11 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
       expect(foldAt, id).toBeGreaterThan(cardAt);
       expect(html).toContain(`id="todo-fold-body-${id}" hidden=""`);
     }
-    // The 3D Vedic watch stays on show, right after the today card and before the first fold
+    // The 3D Vedic watch is the first thing on the Planner, above the today card (owner's ask)
     const watchAt = html.indexOf('data-testid="vedic-pala-vighati-card"');
-    expect(watchAt).toBeGreaterThan(cardAt);
-    expect(watchAt).toBeLessThan(html.indexOf('data-testid="todo-fold-all"'));
+    expect(watchAt).toBeGreaterThan(-1);
+    expect(watchAt).toBeLessThan(cardAt);
+    expect(cardAt).toBeLessThan(html.indexOf('data-testid="todo-fold-all"'));
     expect(html).not.toContain('data-testid="todo-fold-watch"');
     // Good times and the muhurta finder live on their own pages now; the Planner only links to them
     expect(html).not.toContain('data-testid="todo-fold-shubh"');

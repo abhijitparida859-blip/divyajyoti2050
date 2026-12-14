@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import { Clock, Check, X, Sparkles, Sun, Moon } from 'lucide-react';
 
@@ -70,8 +71,8 @@ export const VedicTimePickerModal: React.FC<VedicTimePickerModalProps> = ({
   const hourAngle = (selectedHour % 12) * 30; // 360 / 12
   const minuteAngle = selectedMinute * 6;     // 360 / 60
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+  const sheet = (
+    <div className="fixed inset-0 z-[10050] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
       <div className="relative w-full max-w-sm rounded-3xl bg-gradient-to-b from-cosmic-950 via-cosmic-900 to-black border-2 border-cosmic-gold p-6 shadow-2xl text-center">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-4">
@@ -254,4 +255,6 @@ export const VedicTimePickerModal: React.FC<VedicTimePickerModalProps> = ({
       </div>
     </div>
   );
+  // Over the Planner's full-screen tools (z 10030): portal to <body> on top.
+  return typeof document !== 'undefined' ? createPortal(sheet, document.body) : sheet;
 };
