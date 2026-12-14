@@ -298,14 +298,9 @@ export const SmartVedicTodo: React.FC = () => {
     const m = MONTH_NAMES[d.getMonth()];
     return `${formatNumber(d.getDate())} ${m ? (language === 'or' ? m.or : language === 'hi' ? m.hi : m.en) : ''}`;
   };
-  const setFold = (id: string, open: boolean) => setOpenFolds(prev => ({ ...prev, [id]: open }));
-  const openFoldAndScroll = (id: string) => {
-    setFold(id, true);
-    if (typeof window === 'undefined') return;
-    window.setTimeout(() => {
-      document.getElementById(`todo-fold-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
-  };
+  // One tool screen at a time: opening one closes any other.
+  const setFold = (id: string, open: boolean) => setOpenFolds(prev => (open ? { [id]: true } : { ...prev, [id]: false }));
+  const openFoldAndScroll = (id: string) => setFold(id, true);
 
   // Sync automatically whenever Header / Calendar changes the user's Indian State or District
   useEffect(() => {
@@ -1442,6 +1437,7 @@ export const SmartVedicTodo: React.FC = () => {
         chronometry={liveChronometry}
         activeStateEn={activeStateEn}
         onOpenViralCard={() => setShowViralMuhurtaCard(true)}
+        compact
       />
       </div>
 
@@ -1455,8 +1451,16 @@ export const SmartVedicTodo: React.FC = () => {
       />
 
 
+      {/* ═══ PLANNER TOOLS: one 3D tile each; a tap opens the tool on its own full screen ═══ */}
+      <nav
+        data-testid="todo-tool-grid"
+        aria-label={L('ପ୍ଲାନର୍ ସାଧନ', 'प्लानर के साधन', 'Planner tools')}
+        className="flex flex-wrap justify-center gap-2"
+      >
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
       <TodoFold
         id="all"
+        tileLabel={L('ସବୁ କାମ', 'सारे काम', 'All tasks')}
         icon={<CheckSquare className="w-5 h-5" />}
         title={L('ସବୁ କାମ, ଖୋଜ ଓ ଫିଲ୍ଟର', 'सारे काम, खोज व फ़िल्टर', 'All tasks, search & filters')}
         hint={L('୭ ଦିନ, ସଂପାଦନ, ଉପ-କାମ', '7 दिन, बदलाव, उप-काम', '7 days, edit, sub-tasks')}
@@ -1512,7 +1516,8 @@ export const SmartVedicTodo: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        {/* Phone: one swipeable row of 7 days (no tall 2-column stack); wider screens: grid */}
+        <div data-testid="todo-week-strip" className="-mx-1 flex gap-2 overflow-x-auto snap-x px-1 pt-2.5 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-7">
           {next7DayCards.map(({ date: d, idx, panchanga, doneCount: dDone, scheduledCount: dTotal }) => {
             const isToday = idx === 0;
             const isSelected =
@@ -1529,7 +1534,7 @@ export const SmartVedicTodo: React.FC = () => {
                   setSelectedCalendarDate(d);
                   setCalendarFilter(isToday ? 'today' : 'custom_date');
                 }}
-                className={`relative rounded-2xl p-3 text-center border transition-all active:scale-95 ${
+                className={`relative shrink-0 w-[7.5rem] snap-start sm:w-auto rounded-2xl p-3 text-center border transition-all active:scale-95 ${
                   isSelected
                     ? 'bg-gradient-to-b from-cosmic-gold/20 to-cosmic-gold/5 border-cosmic-gold text-cosmic-gold shadow-lg shadow-cosmic-gold/15'
                     : 'bg-cosmic-950/55 border-white/10 text-slate-300 hover:border-cosmic-gold/35'
@@ -1552,7 +1557,7 @@ export const SmartVedicTodo: React.FC = () => {
                 <div className="text-[9px] text-sky-300/90 truncate">
                   ★ {panchanga.nakshatraLabel[language] || panchanga.nakshatraLabel.en}
                 </div>
-                <div className="mt-1.5 flex items-center justify-center gap-1.5 text-[9px] font-mono">
+                <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1 text-[0.6875rem] font-mono whitespace-nowrap">
                   <span className="px-1.5 py-0.5 rounded bg-white/5 text-slate-300">
                     ☀️ {fmtT(panchanga.sunrise).replace(/\s*(AM|ପୂର୍ବାହ୍ନ|पूर्वाह्न)/, '')}
                   </span>
@@ -2062,9 +2067,12 @@ export const SmartVedicTodo: React.FC = () => {
       </section>
 
       </TodoFold>
+      </div>
 
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
       <TodoFold
         id="shubh"
+        tileLabel={L('ଶୁଭ ସମୟ', 'शुभ समय', 'Good times')}
         icon={<Sunrise className="w-5 h-5" />}
         title={L('ଆଜିର ଶୁଭ ସମୟ', 'आज के शुभ समय', 'Good times today')}
         hint={L('ମୁହୂର୍ତ୍ତ, ଚୌଘଡ଼ିଆ, ହୋରା, ଦିଶାଶୂଳ', 'मुहूर्त, चौघड़िया, होरा, दिशाशूल', 'Muhurta, Choghadiya, Hora, Dishashool')}
@@ -2409,9 +2417,12 @@ export const SmartVedicTodo: React.FC = () => {
       </section>
 
       </TodoFold>
+      </div>
 
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
       <TodoFold
         id="finder"
+        tileLabel={L('ମୁହୂର୍ତ୍ତ ଖୋଜ', 'मुहूर्त खोजें', 'Find muhurta')}
         icon={<Search className="w-5 h-5" />}
         title={L('ଶୁଭ ମୁହୂର୍ତ୍ତ ଖୋଜନ୍ତୁ', 'शुभ मुहूर्त खोजें', 'Find a good muhurta')}
         hint={L('ସୁନା, ଗାଡ଼ି, ଘର, ବ୍ୟବସାୟ…', 'सोना, वाहन, घर, व्यापार…', 'Gold, vehicle, home, business…')}
@@ -2426,9 +2437,12 @@ export const SmartVedicTodo: React.FC = () => {
         cityLabel={activeWindows.locationName[language] || activeWindows.locationName.en}
       />
       </TodoFold>
+      </div>
 
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
       <TodoFold
         id="presets"
+        tileLabel={L('ଦିନଚର୍ଯ୍ୟା', 'दिनचर्या', 'Routines')}
         icon={<Wand2 className="w-5 h-5" />}
         title={L('ତିଆରି ଦିନଚର୍ଯ୍ୟା', 'तैयार दिनचर्या', 'Ready routines')}
         hint={L('ଗୋଟିଏ ଟ୍ୟାପ୍‌ରେ ସାଧନା ଓ କାମ', 'एक टैप में साधना व काम', 'Sadhana and work in one tap')}
@@ -2507,9 +2521,12 @@ export const SmartVedicTodo: React.FC = () => {
       </section>
 
       </TodoFold>
+      </div>
 
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
       <TodoFold
         id="focus"
+        tileLabel={L('ଟାଇମର୍', 'टाइमर', 'Timer')}
         icon={<Timer className="w-5 h-5" />}
         title={L('ଧ୍ୟାନ ଟାଇମର୍', 'फोकस टाइमर', 'Focus timer')}
         hint={L('୧ ଘଡ଼ି (୨୪ ମିନିଟ୍) ଓ ଅନ୍ୟ', '1 घटी (24 मिनट) व अन्य', '1 Ghati (24 min) and more')}
@@ -2623,9 +2640,12 @@ export const SmartVedicTodo: React.FC = () => {
       </section>
 
       </TodoFold>
+      </div>
 
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
       <TodoFold
         id="stats"
+        tileLabel={L('ପ୍ରଗତି', 'प्रगति', 'Progress')}
         icon={<Trophy className="w-5 h-5" />}
         title={L('ମୋ ପ୍ରଗତି', 'मेरी प्रगति', 'My progress')}
         hint={L('୩D କର୍ମ ଚକ୍ର, ଗୁଣ ସନ୍ତୁଳନ, ୭ ଦିନ', '3D कर्म चक्र, गुण संतुलन, 7 दिन', '3D Karma Chakra, guna balance, 7 days')}
@@ -2851,9 +2871,12 @@ export const SmartVedicTodo: React.FC = () => {
       </div>
 
       </TodoFold>
+      </div>
 
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
       <TodoFold
         id="new"
+        tileLabel={L('ନୂଆ କାମ', 'नया काम', 'New task')}
         icon={<Plus className="w-5 h-5" />}
         title={L('ନୂଆ କାମ: ପୂରା ବିକଳ୍ପ', 'नया काम: पूरे विकल्प', 'New task: all options')}
         hint={L('ଦୋହରାଇବା, ଗୁଣ, ରିଙ୍ଗଟୋନ୍, ଉପ-କାମ', 'दोहराना, गुण, रिंगटोन, उप-काम', 'Repeat, guna, ringtone, sub-tasks')}
@@ -3285,6 +3308,8 @@ export const SmartVedicTodo: React.FC = () => {
       </section>
 
       </TodoFold>
+      </div>
+      </nav>
 
     </div>
   );

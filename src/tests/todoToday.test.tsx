@@ -11,7 +11,7 @@ import {
 } from '../core/todo/todayAgenda';
 import { dayKey, isTaskScheduledForDate, toggleTaskCompletionOnDate } from '../core/todo/todoPlanner';
 import { SmartVedicTodo } from '../components/todo/SmartVedicTodo';
-import { TodoTodayCard } from '../components/todo/TodoTodayCard';
+import { TodoTodayCard, TODAY_CARD_MAX_ROWS } from '../components/todo/TodoTodayCard';
 import { getTodayWindows, getLiveAstroChronometry } from '../core/todo/todoPlanner';
 
 function installMemoryStorage() {
@@ -129,7 +129,7 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
     expect(html).toContain('data-testid="todo-tab-day-chog"');
   });
 
-  it('keeps the folds in user order (all, shubh, finder, presets, focus, stats, new) right under the watch', () => {
+  it('keeps the page short: tool tiles in user order (all, shubh, finder, presets, focus, stats, new), watch details folded', () => {
     const html = renderToStaticMarkup(
       <I18nProvider>
         <SmartVedicTodo />
@@ -137,6 +137,14 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
     );
     const at = (needle: string) => html.indexOf(needle);
     expect(html).not.toContain('todo-jump-bar');
+    // Short page: tools are one grid of 3D tiles, each opens its own screen; watch details fold away
+    expect(at('data-testid="todo-tool-grid"')).toBeGreaterThan(at('vedic-pala-vighati-card'));
+    expect(html).toMatch(/id="todo-fold-body-all" hidden="" role="dialog"/);
+    expect(html).toMatch(/data-testid="todo-fold-back-all"/);
+    expect(html).toMatch(/id="vedic-watch-details" hidden=""/);
+    expect(html).toContain('data-testid="vedic-watch-details-btn"');
+    expect(html).toContain('data-testid="todo-week-strip"');
+    expect(TODAY_CARD_MAX_ROWS).toBe(4);
     expect(at('data-testid="todo-fold-all"')).toBeGreaterThan(at('vedic-pala-vighati-card'));
     const order = ['all', 'shubh', 'finder', 'presets', 'focus', 'stats', 'new'].map(id => at(`data-testid="todo-fold-${id}"`));
     expect(order.every(n => n > 0)).toBe(true);

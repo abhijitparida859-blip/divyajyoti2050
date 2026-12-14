@@ -69,7 +69,7 @@ export const MONTH_NAMES: Tr[] = [
 ];
 
 /** How many rows the card shows before "See all tasks". */
-export const TODAY_CARD_MAX_ROWS = 8;
+export const TODAY_CARD_MAX_ROWS = 4;
 
 type TimeMode = 'none' | 'shubh' | 'own';
 
@@ -222,7 +222,7 @@ export const TodoTodayCard: React.FC<TodoTodayCardProps> = ({
       </div>
 
       {/* Next shubh time + next task */}
-      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <div data-testid="todo-today-next-shubh" className="rounded-2xl bg-dj-surface-2 px-3 py-2.5">
           <p className="text-[0.6875rem] font-semibold text-dj-muted flex items-center gap-1">
             <Sparkles className="w-3.5 h-3.5 text-dj-good" aria-hidden="true" />
@@ -244,7 +244,7 @@ export const TodoTodayCard: React.FC<TodoTodayCardProps> = ({
           </p>
           {nextTask ? (
             <p className="text-[0.875rem] font-bold text-dj-text leading-snug">
-              <span className="block truncate">{getTitle(nextTask)}</span>
+              <span className="block line-clamp-2">{getTitle(nextTask)}</span>
               <span className="block text-[0.75rem] font-medium text-dj-muted">{formatTime(nextTask.dueTime || '')}</span>
             </p>
           ) : (
