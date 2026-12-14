@@ -150,6 +150,8 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
   - Japa and Dhyan certificates can be saved only when something was really counted.
   - Tests: `bookAndLens.test.ts`, `bookFlip.test.ts`, `panchangBook.test.tsx`.
 
+- Disclaimer (14 Dec 2026, owner's decision): no page carries a disclaimer or a footer at its bottom. All notes about the app are in `settings/AboutAppSheet.tsx` (Settings → `settings-about-btn`); add a new note there, never under a page. PDFs keep their own short note on the last page, because they leave the app. Test: `aboutApp.test.tsx`.
+
 ## 4. Mandatory Engineering Rules
 1. **Strict Page Isolation**: When working on one page/module, do not modify unrelated pages (especially finished `#panjika`, `#calendar`, `#jataka`) unless explicitly requested.
 2. **Trilingual Parity (`or` / `hi` / `en`)**: Odia (`src/localization/or.json`), Hindi (`src/localization/hi.json`), and English (`src/localization/en.json`) via `src/localization/i18n.tsx`. Never hardcode untranslated strings or leak Odisha-only text into non-Odisha states.

@@ -94,7 +94,7 @@ describe('Final Panchang page — all 36 States/UTs × OR/HI/EN', () => {
         const broken = visible.match(BROKEN_RE);
         expect(broken, `${tag} shows broken text near "${broken ? visible.slice(Math.max(0, broken.index! - 60), broken.index! + 40) : ''}"`).toBeNull();
 
-        for (const id of ['panjika-hero-card', 'panjika-shubh-ashubh-card', 'panjika-rules-card', 'panjika-book-card', 'dcc-kalachakra-card', 'choghadiya-card', 'panjika-hora-card', 'panjika-lagna-card', 'panjika-daily-rashi-pulse', 'moon-orb-card', 'graha-observatory-section', 'panjika-ui-disclaimer']) {
+        for (const id of ['panjika-hero-card', 'panjika-shubh-ashubh-card', 'panjika-rules-card', 'panjika-book-card', 'dcc-kalachakra-card', 'choghadiya-card', 'panjika-hora-card', 'panjika-lagna-card', 'panjika-daily-rashi-pulse', 'moon-orb-card', 'graha-observatory-section']) {
           expect(html, `${tag} is missing ${id}`).toContain(`data-testid="${id}"`);
         }
         // Glossy cards + twinkling stars in the empty space beside card titles

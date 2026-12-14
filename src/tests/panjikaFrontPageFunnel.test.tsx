@@ -119,7 +119,7 @@ describe('Page #1 Panjika Conversion Funnel, 12-Rashi Hook & 8-Studio Launchpad'
 
       expect(html).toContain('data-testid="graha-bridge-cosmos"');
       expect(html).toContain('data-testid="festivals-bridge-calendar"');
-      expect(html).toContain('data-testid="panjika-ui-disclaimer"');
+      expect(html).not.toContain('ui-disclaimer');
     }
   });
 

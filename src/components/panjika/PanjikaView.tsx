@@ -19,9 +19,6 @@ import {
   ShieldAlert,
   Sparkles,
   Compass,
-  Info,
-  ChevronDown,
-  ChevronUp,
   CircleDot,
   Flower2,
   SquareCheckBig,
@@ -255,7 +252,6 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
   const [muhuratTab, setMuhuratTab] = useState<MuhuratSubTab>('muhurat');
   /** Phones: the Moon or the grahas, one at a time. */
   const [skyTab, setSkyTab] = useState<'moon' | 'graha'>('moon');
-  const [disclaimerOpenMobile, setDisclaimerOpenMobile] = useState(false);
   const [stickyHeaderHeight, setStickyHeaderHeight] = useState<number>(64);
   const topControlRef = useRef<HTMLDivElement | null>(null);
   const hubAnchorRef = useRef<HTMLDivElement | null>(null);
@@ -1803,66 +1799,6 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
           </div>
         )}
 
-        {/* 9. Mandatory Vedic Panchang & Astronomical Disclaimer (All 36 States × 3 Languages) */}
-        <div
-          data-testid="panjika-ui-disclaimer"
-          className="dj-gloss p-4 sm:p-5 rounded-2xl bg-dj-surface border border-dj-line text-[0.8125rem] sm:text-xs text-dj-muted leading-relaxed space-y-1.5"
-        >
-          {isMobileViewport ? (
-            <button
-              type="button"
-              data-testid="panjika-disclaimer-toggle"
-              onClick={() => setDisclaimerOpenMobile((v) => !v)}
-              className="w-full min-h-[2.75rem] flex items-center justify-between gap-2 text-left font-black text-dj-accent text-xs cursor-pointer"
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <Info className="w-4 h-4 text-dj-accent shrink-0" />
-                <span className="leading-snug">
-                  {language === 'or'
-                    ? 'ପଞ୍ଚାଙ୍ଗ ଓ ସରକାରୀ ଛୁଟି ବିଷୟରେ ସୂଚନା'
-                    : language === 'hi'
-                    ? 'पंचांग व सरकारी छुट्टियों के बारे में सूचना'
-                    : 'About this Panchang & holiday dates'}
-                </span>
-              </span>
-              {disclaimerOpenMobile ? (
-                <ChevronUp className="w-4 h-4 text-dj-accent shrink-0" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-dj-accent shrink-0" />
-              )}
-            </button>
-          ) : (
-            <div className="flex items-center gap-2 font-black text-dj-accent uppercase tracking-wider text-xs sm:text-xs">
-              <Info className="w-4 h-4 text-dj-accent shrink-0" />
-              <span>
-                {language === 'or'
-                  ? 'ପଞ୍ଚାଙ୍ଗ ଓ ସରକାରୀ ଛୁଟି ବିଷୟରେ ସୂଚନା'
-                  : language === 'hi'
-                  ? 'पंचांग व सरकारी छुट्टियों के बारे में सूचना'
-                  : 'About this Panchang & holiday dates'}
-              </span>
-            </div>
-          )}
-
-          {(!isMobileViewport || disclaimerOpenMobile) && (
-            <>
-              <p>
-                {language === 'or'
-                  ? 'ଏହି ଦୈନିକ ପଞ୍ଚାଙ୍ଗର ସମସ୍ତ ସୂର୍ଯ୍ୟୋଦୟ, ସୂର୍ଯ୍ୟାସ୍ତ, ତିଥି, ନକ୍ଷତ୍ର, ଯୋଗ, କରଣ, ରାହୁ କାଳ ଓ ଶୁଭ ମୁହୂର୍ତ୍ତ ଚିତ୍ରା-ପକ୍ଷ ଲାହିଡ଼ୀ ଅୟନାଂଶ ଏବଂ ଆପଣଙ୍କ ଚୟନିତ ରାଜ୍ୟ/ଜିଲ୍ଲାର ପ୍ରକୃତ ଅକ୍ଷାଂଶ-ଦ୍ରାଘିମାରୁ ଗଣିତ। ଆଞ୍ଚଳିକ ପଞ୍ଚାଙ୍ଗ ପରମ୍ପରା (ଅମାନ୍ତ, ପୂର୍ଣ୍ଣିମାନ୍ତ ବା ସୌର) ଓ ଉଦୟ-ତିଥି ନିୟମ ଅନୁସାରେ କିଛି ପର୍ବ-ବ୍ରତରେ ସ୍ଥାନୀୟ ଭିନ୍ନତା ରହିପାରେ।'
-                  : language === 'hi'
-                  ? 'इस दैनिक पंचांग के सभी सूर्योदय, सूर्यास्त, तिथि, नक्षत्र, योग, करण, राहु काल एवं शुभ मुहूर्त चित्रा-पक्ष लाहिड़ी अयनांश तथा आपके चुने हुए राज्य/ज़िले के वास्तविक अक्षांश-देशांतर के आधार पर गणित हैं। क्षेत्रीय पंचांग परंपरा (अमांत, पूर्णिमांत या सौर) व उदया-तिथि नियमों के कारण कुछ पर्व-व्रतों में स्थानीय भिन्नता संभव है।'
-                  : 'All daily sunrise/sunset timings, Tithi, Nakshatra, Yoga, Karana, Rahu Kaal, and Shubha Muhurtas are computed astronomically via Chitra-Paksha Lahiri Ayanamsa for your selected State & District coordinates. Minor regional variations may occur across Amanta, Purnimanta, and Solar Panchang traditions.'}
-              </p>
-              <p className="text-dj-muted">
-                {language === 'or'
-                  ? 'ବିବାହ, ଉପନୟନ, ଗୃହପ୍ରବେଶ ବା ଶ୍ରାଦ୍ଧ କର୍ମ ପୂର୍ବରୁ ସ୍ଥାନୀୟ ବିଦ୍ୱାନ୍ ପଣ୍ଡିତଙ୍କ ପରାମର୍ଶ ନିଅନ୍ତୁ। ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି କେବଳ ସୂଚନା ପାଇଁ — ଅନ୍ତିମ ନିଶ୍ଚିତତା ପାଇଁ ରାଜ୍ୟ ଗେଜେଟ୍ ଓ RBI ତାଲିକା ଯାଞ୍ଚ କରନ୍ତୁ।'
-                  : language === 'hi'
-                  ? 'विवाह, उपनयन, गृहप्रवेश आदि विशेष मांगलिक कर्मों से पूर्व स्थानीय विद्वान आचार्य से परामर्श अवश्य लें। राजकीय व बैंक अवकाश केवल मार्गदर्शन हेतु हैं — अंतिम पुष्टि हेतु संबंधित राज्य राजपत्र व RBI अधिसूचना देखें।'
-                  : 'Please consult a qualified local Acharya/Priest before finalizing auspicious ceremonies. Government and RBI Bank Holidays shown are indicative; always verify final notifications with your State Gazette and bank branch.'}
-              </p>
-            </>
-          )}
-        </div>
       </div>
 
       {/* Panchang tradition picker (regional Panchangs; in Odisha a note on how the Panji is worked out) */}

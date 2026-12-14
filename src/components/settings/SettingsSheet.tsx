@@ -31,6 +31,7 @@ import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerM
 import { SacredBellRingtoneModal } from '../common/SacredBellRingtoneModal';
 import { playQuickHeaderBellChime } from '../../core/audio/sacredRingtoneEngine';
 import { BottomSheet } from '../ui/BottomSheet';
+import { AboutAppSheet } from './AboutAppSheet';
 
 type Tri = { or: string; hi: string; en: string };
 
@@ -88,6 +89,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
   const [location, setLocation] = useState<OdishaCityLocation | null>(() => getSavedUserLocation());
   const [pickerOpen, setPickerOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   /** Picker opened from the GPS button starts finding the position right away. */
   const [pickerGps, setPickerGps] = useState(false);
 
@@ -329,10 +331,11 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           />
           <RowButton
             icon={<Info className="w-6 h-6" />}
-            label={pick({ or: 'ପରିଚୟ ଓ ଗୋପନୀୟତା', hi: 'परिचय व गोपनीयता', en: 'About and privacy' })}
+            testId="settings-about-btn"
+            label={pick({ or: 'ଆପ୍ ବିଷୟରେ ଓ ସୂଚନା', hi: 'ऐप के बारे में व सूचना', en: 'About the app and notes' })}
             onClick={() => {
               onClose();
-              entitlementService.openModal({ tab: 'about' });
+              setAboutOpen(true);
             }}
           />
         </div>
@@ -352,6 +355,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
         mode="full"
       />
 
+      <AboutAppSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />
       <SacredBellRingtoneModal open={bellOpen} onClose={() => setBellOpen(false)} />
     </>
   );

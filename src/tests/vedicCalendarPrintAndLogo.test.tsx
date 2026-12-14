@@ -569,7 +569,7 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     }
     expect(od.beshaCount).toBeGreaterThan(0);
 
-    // 4. UI Disclaimer across all 3 languages + Zero Odia/Odisha Leaks for Mumbai in Hindi & English
+    // 4. No disclaimer on the page itself, across all 3 languages + Zero Odia/Odisha Leaks for Mumbai in Hindi & English
     const mumbaiCity = {
       id: 'dist_maharashtra_mumbai',
       nameOr: 'ମୁମ୍ବାଇ (ମହାରାଷ୍ଟ୍ର)',
@@ -595,7 +595,7 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
           <OdiaCalendarView />
         </I18nProvider>
       );
-      expect(viewHtml).toContain('data-testid="calendar-ui-disclaimer"');
+      expect(viewHtml).not.toContain('ui-disclaimer');
       if (lang === 'hi' || lang === 'en') {
         const plain = stripMarkup(viewHtml);
         expect(plain).not.toMatch(/[\u0B00-\u0B7F]/);

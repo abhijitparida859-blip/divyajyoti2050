@@ -490,27 +490,6 @@ const MainAppContent: React.FC = () => {
         </div>
       )}
 
-      {/* Footer */}
-      <footer className="border-t border-dj-line bg-dj-surface py-4 px-6 text-center text-sm text-dj-muted z-10 print:hidden">
-        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>
-            ✨{' '}
-            <strong>{t('app_name')}</strong>{' '}
-            • {t('footer_credit')}
-          </span>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <span>{t('footer_sub')}</span>
-            <button
-              type="button"
-              onClick={() => entitlementService.openModal({ tab: 'about' })}
-              className="text-dj-accent underline underline-offset-2 font-semibold cursor-pointer min-h-[2.75rem]"
-            >
-              {language === 'or' ? 'ଗୋପନୀୟତା ଓ ଆପ୍ ସୂଚନା' : language === 'hi' ? 'गोपनीयता व ऐप जानकारी' : 'Privacy & App Info'}
-            </button>
-          </div>
-        </div>
-      </footer>
-
       {/* Daily Morning Rashifala Banner Toast */}
       {morningBanner && (
         <div style={{ bottom: 'calc(var(--dj-bottom-nav-h, 4.5rem) + 1rem)' }} className="fixed right-4 left-4 sm:left-auto z-[9998] max-w-sm rounded-2xl border-2 border-amber-400/70 bg-[#0b1228]/95 p-4 shadow-2xl space-y-2 print:hidden">

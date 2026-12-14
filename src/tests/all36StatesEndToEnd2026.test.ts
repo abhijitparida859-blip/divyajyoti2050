@@ -344,7 +344,8 @@ describe('Phase 7: Complete All-36-States × 3-Languages End-to-End Verification
 
         // 1. Full App Shell (Header + Panjika Front Page + Global Footer)
         const appRaw = renderToStaticMarkup(React.createElement(App));
-        expect(appRaw, `${stateEn} (${lang}) missing panjika-ui-disclaimer`).toContain('panjika-ui-disclaimer');
+        expect(appRaw, `${stateEn} (${lang}) page carries its own disclaimer`).not.toContain('ui-disclaimer');
+        expect(appRaw).not.toContain('<footer');
         const appVisible = appRaw.replace(/<[^>]+>/g, ' ');
 
         const headerVisible = renderToStaticMarkup(
@@ -354,12 +355,12 @@ describe('Phase 7: Complete All-36-States × 3-Languages End-to-End Verification
         const panjikaRaw = renderToStaticMarkup(
           React.createElement(I18nProvider, null, React.createElement(PanjikaView))
         );
-        expect(panjikaRaw).toContain('panjika-ui-disclaimer');
+        expect(panjikaRaw).not.toContain('ui-disclaimer');
 
         const calRaw = renderToStaticMarkup(
           React.createElement(I18nProvider, null, React.createElement(OdiaCalendarView))
         );
-        expect(calRaw, `${stateEn} (${lang}) missing calendar-ui-disclaimer`).toContain('calendar-ui-disclaimer');
+        expect(calRaw).not.toContain('ui-disclaimer');
         const calVisible = calRaw.replace(/<[^>]+>/g, ' ');
 
         if (isOdisha) {

@@ -440,7 +440,7 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
       }
     }
 
-    // PanjikaView SSR check (Tamil Nadu): retains top controls, hero, regional belas card, Tamil Nalla Neram & disclaimer,
+    // PanjikaView SSR check (Tamil Nadu): retains top controls, hero, regional belas card, Tamil Nalla Neram,
     // while removing duplicate MuhurtaMarquee and duplicate Rahu/Yamaganda/Gulika cards inside panjika-regional-belas-card
     const tnLoc = getRepresentativeLocationForState('Tamil Nadu');
     saveUserLocation(tnLoc);
@@ -455,15 +455,13 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     expect(tnHtml).not.toContain('top-whatsapp-poster-btn');
     expect(tnHtml).toContain('data-testid="panjika-regional-belas-card"');
     expect(tnHtml).toContain('data-testid="frontpage-tamil-nalla-neram"');
-    expect(tnHtml).toContain('data-testid="panjika-ui-disclaimer"');
+    expect(tnHtml).not.toContain('ui-disclaimer');
     expect(tnHtml).not.toContain("Today's Muhurtas &amp; Vedic Timings");
     expect(tnHtml).not.toContain("Today's Muhurtas &amp; Odia Belas");
 
     const belasStart = tnHtml.indexOf('data-testid="panjika-regional-belas-card"');
-    const disclaimerStart = tnHtml.indexOf('data-testid="panjika-ui-disclaimer"');
     expect(belasStart).toBeGreaterThan(-1);
-    expect(disclaimerStart).toBeGreaterThan(belasStart);
-    const belasSlice = tnHtml.slice(belasStart, disclaimerStart);
+    const belasSlice = tnHtml.slice(belasStart);
     expect(belasSlice).not.toMatch(/Rahu Kaal(?! or Yamagandam)/);
     expect(belasSlice).not.toMatch(/Yamaganda(?!m)/);
     expect(belasSlice).not.toContain('Gulika Kaal');

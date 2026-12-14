@@ -171,7 +171,7 @@ describe('Vedic Calendar (#calendar) Mobile Hub & Deep Bug Audit Regressions', (
   it('7. Renders OdiaCalendarView SSR shell cleanly and MuhurtaFinderPanel with IST-anchored default date', () => {
     const calendarHtml = renderWithLang('en', <OdiaCalendarView />);
     expect(calendarHtml).toContain('data-testid="calendar-book"');
-    expect(calendarHtml).toContain('calendar-ui-disclaimer');
+    expect(calendarHtml).not.toContain('ui-disclaimer');
 
     const istNow = getIstCivilDateParts(new Date());
     const finderHtml = renderWithLang(

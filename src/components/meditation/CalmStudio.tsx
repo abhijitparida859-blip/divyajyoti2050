@@ -1835,13 +1835,6 @@ export const CalmStudio: React.FC = () => {
           </div>
         )}
 
-        <p className="mt-3 text-[11px] text-slate-400 text-center">
-          {language === 'or'
-            ? 'ଧ୍ୟାନ ସହାୟକ ପାଇଁ ୱେବ୍ ଅଡିଓ ଦ୍ୱାରା ସୃଷ୍ଟି ଶୁଦ୍ଧ ଧ୍ୱନି — ଏହା କୌଣସି ଚିକିତ୍ସା ଉପକରଣ ନୁହେଁ।'
-            : language === 'hi'
-            ? 'ध्यान सहायता हेतु वेब ऑडियो द्वारा निर्मित शांत ध्वनि तरंगें — यह कोई चिकित्सा उपचार नहीं है।'
-            : 'Contemplative acoustic synthesizer for relaxation & meditation — not a medical device.'}
-        </p>
       </section>
 
       {/* Modals */}

@@ -586,23 +586,6 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
             </nav>
           </section>
 
-          <details data-testid="calendar-ui-disclaimer" className="order-5 rounded-2xl border border-dj-line bg-dj-surface px-3.5 py-1 text-sm text-dj-muted lg:order-none">
-            <summary className="flex min-h-[2.75rem] cursor-pointer items-center font-semibold">{L('ଏହି କ୍ୟାଲେଣ୍ଡର ବିଷୟରେ', 'इस कैलेंडर के बारे में', 'About this calendar')}</summary>
-            <p className="pb-2 leading-snug">
-              {L(
-                'ସବୁ ସମୟ, ତିଥି ଓ ପର୍ବ ଆପଣଙ୍କ ସ୍ଥାନର ସୂର୍ଯ୍ୟୋଦୟ ଓ ଲାହିଡ଼ୀ ଅୟନାଂଶରୁ ଏହି ଆପ୍ ନିଜେ ଗଣନା କରେ। ଅଞ୍ଚଳ ଓ ସମ୍ପ୍ରଦାୟ ଅନୁସାରେ କିଛି ବ୍ରତ-ପର୍ବ ଗୋଟିଏ ଦିନ ଆଗ-ପଛ ହୋଇପାରେ।',
-                'सभी समय, तिथि और पर्व यह ऐप आपकी जगह के सूर्योदय और लाहिड़ी अयनांश से ख़ुद निकालता है। क्षेत्र और संप्रदाय के अनुसार कुछ व्रत-पर्व एक दिन आगे-पीछे हो सकते हैं।',
-                'The app works out every time, Tithi and festival itself, from the sunrise of your place and the Lahiri ayanamsa. Some vrats and festivals can fall a day apart by region and tradition.'
-              )}
-            </p>
-            <p className="pb-2 leading-snug">
-              {L(
-                'ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି କେବଳ ସୂଚନା ପାଇଁ: ରାଜ୍ୟ ସରକାର ଓ ନିଜ ବ୍ୟାଙ୍କର ତାଲିକା ଦେଖି ନିଶ୍ଚିତ କରନ୍ତୁ।',
-                'सरकारी व बैंक छुट्टियाँ सिर्फ़ जानकारी के लिए हैं: राज्य सरकार और अपने बैंक की सूची से पक्का कर लें।',
-                'Government and bank holidays are for information only: please confirm them with your state government and your bank.'
-              )}
-            </p>
-          </details>
         </div>
       </div>
 

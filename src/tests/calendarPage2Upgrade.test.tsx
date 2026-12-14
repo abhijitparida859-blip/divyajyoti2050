@@ -149,7 +149,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         <OdiaCalendarView />
       </I18nProvider>
     );
-    const order = ['calendar-month-card', 'calendar-book', 'calendar-day-card', 'calendar-full-panchang', 'calendar-month-parva', 'calendar-tiles', 'calendar-ui-disclaimer'].map((id) =>
+    const order = ['calendar-month-card', 'calendar-book', 'calendar-day-card', 'calendar-full-panchang', 'calendar-month-parva', 'calendar-tiles'].map((id) =>
       html.indexOf(`data-testid="${id}"`)
     );
     expect(Math.min(...order)).toBeGreaterThan(-1);
