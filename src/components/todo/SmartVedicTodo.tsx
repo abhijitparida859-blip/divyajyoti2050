@@ -13,6 +13,14 @@ import { VedicTimePickerModal } from './VedicTimePickerModal';
 import { VedicDatePickerModal } from './VedicDatePickerModal';
 import { MuhurtaFinderPanel } from './MuhurtaFinderPanel';
 import { ViralMuhurtaCardModal } from './ViralMuhurtaCardModal';
+import { TodoTodayCard, MONTH_NAMES } from './TodoTodayCard';
+import { TodoFold } from './TodoFold';
+import { PLANNER_ALL_FREE } from '../../core/commerce/plannerFreePreview';
+import {
+  buildQuickTask,
+  buildTodayAgenda,
+  computeTodayProgress,
+} from '../../core/todo/todayAgenda';
 import {
   RingtoneVectorIcon,
   VedicRingtoneStudioModal,
@@ -283,6 +291,16 @@ export const SmartVedicTodo: React.FC = () => {
   const [justAddedToast, setJustAddedToast] = useState<string | null>(null);
   const [locationVersion, setLocationVersion] = useState(0);
   const [showViralMuhurtaCard, setShowViralMuhurtaCard] = useState(false);
+  // Phone-first layout: every tool below "Aaj ke kaam" sits in a closed fold
+  const [openFolds, setOpenFolds] = useState<Record<string, boolean>>({});
+  /** "14 दिसंबर" style date for panel headings (own month names: Odia locale data is often missing). */
+  const shortDateLabel = (d: Date) => {
+    const m = MONTH_NAMES[d.getMonth()];
+    return `${formatNumber(d.getDate())} ${m ? (language === 'or' ? m.or : language === 'hi' ? m.hi : m.en) : ''}`;
+  };
+  // One tool screen at a time: opening one closes any other.
+  const setFold = (id: string, open: boolean) => setOpenFolds(prev => (open ? { [id]: true } : { ...prev, [id]: false }));
+  const openFoldAndScroll = (id: string) => setFold(id, true);
 
   // Sync automatically whenever Header / Calendar changes the user's Indian State or District
   useEffect(() => {
@@ -869,6 +887,29 @@ export const SmartVedicTodo: React.FC = () => {
     setTimeout(() => setJustAddedToast(null), 4000);
   };
 
+  /** One-line add from the "Aaj ke kaam" card: a task for today, alarm only when a time is set. */
+  const quickAddTask = (title: string, time?: string) => {
+    const task = buildQuickTask({ title, date: now, dueTime: time });
+    if (!task) return;
+    setTasks(prev => [task, ...prev]);
+  };
+
+  /** Tick from the "Aaj ke kaam" card always means today, whatever the list filter shows. */
+  const toggleTaskToday = (id: string) => {
+    setTasks(prev =>
+      prev.map(x => {
+        if (x.id !== id) return x;
+        if (!isTaskCompletedOnDate(x, now)) setKarmaPulse(p => p + 1);
+        return toggleTaskCompletionOnDate(x, now, now);
+      })
+    );
+  };
+
+  const openFullTaskForm = (draftTitle: string) => {
+    if (draftTitle) setNewTitle(draftTitle);
+    openFoldAndScroll('new');
+  };
+
   const addPreset = (p: SadhanaPreset) => {
     const title = p.title[language] || p.title.en;
     const actualDueTime = resolvePresetDueTime(p, activeWindows);
@@ -1219,6 +1260,13 @@ export const SmartVedicTodo: React.FC = () => {
     tasks,
   ]);
 
+  // ── "Aaj ke kaam" (always today, independent of the list filters below) ──
+  const todayAgenda = useMemo(
+    () => buildTodayAgenda(tasks, now),
+    [tasks, now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes()]
+  );
+  const todayProgress = useMemo(() => computeTodayProgress(todayAgenda, now), [todayAgenda]);
+
   const formatCountdown = (mins: number): string => {
     if (mins < 60) return `${fmtN(mins)} ${t('ms_td_min_short')}`;
     const h = Math.floor(mins / 60);
@@ -1229,7 +1277,7 @@ export const SmartVedicTodo: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 sm:space-y-7 animate-fade-in pb-16">
+    <div className="space-y-3 sm:space-y-4 animate-fade-in pb-16">
       {/* ═══ INTERACTIVE MODALS ═══ */}
       {showTimePicker && (
         <VedicTimePickerModal
@@ -1363,7 +1411,24 @@ export const SmartVedicTodo: React.FC = () => {
         </div>
       )}
 
-      {/* ═══ 1. 3D HOROLOGICAL VEDIC WATCH + LIVE HORA & CHOGHADIYA ═══ */}
+      {/* ═══ AAJ KE KAAM: today's list + one-line add (phone-first top of the page) ═══ */}
+      <TodoTodayCard
+        now={now}
+        agenda={todayAgenda}
+        progress={todayProgress}
+        streak={streak}
+        upcoming={upcoming}
+        windows={liveWindows}
+        chronometry={liveChronometry}
+        getTitle={getTaskTitle}
+        onToggle={toggleTaskToday}
+        onQuickAdd={quickAddTask}
+        onOpenFullForm={openFullTaskForm}
+        onOpenAll={() => openFoldAndScroll('all')}
+      />
+
+      {/* ═══ 3D VEDIC WATCH: always visible, right under Aaj ke kaam (dark stage in light themes) ═══ */}
+      <div className="dj-stage">
       <VedicWatch3D
         now={now}
         windows={liveWindows}
@@ -1372,7 +1437,9 @@ export const SmartVedicTodo: React.FC = () => {
         chronometry={liveChronometry}
         activeStateEn={activeStateEn}
         onOpenViralCard={() => setShowViralMuhurtaCard(true)}
+        compact
       />
+      </div>
 
       <ViralMuhurtaCardModal
         open={showViralMuhurtaCard}
@@ -1383,343 +1450,24 @@ export const SmartVedicTodo: React.FC = () => {
         dateLabel={dayKey(now)}
       />
 
-      {/* ═══ 2. REAL ASTRONOMICAL MUHURTA RADAR + 8-SLOT CHOGHADIYA TIMELINE ═══ */}
-      <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cosmic-gold to-cosmic-saffron text-cosmic-950 grid place-items-center shadow-lg shrink-0">
-              <Sunrise className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold font-serif bg-gradient-to-r from-cosmic-gold via-yellow-200 to-cosmic-saffron bg-clip-text text-transparent">
-                  {t('ms_td_schedule')}
-                </h3>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-cosmic-gold/15 border border-cosmic-gold/30 text-cosmic-gold font-mono">
-                  {dayKey(activeTargetDate)}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                {t('ms_td_schedule_sub')} •{' '}
-                {language === 'or'
-                  ? 'କୌଣସି ଶୁଭ ମୁହୂର୍ତ୍ତରେ କ୍ଲିକ୍ କରି କାର୍ଯ୍ୟ ସମୟ ସେଟ୍ କରନ୍ତୁ'
-                  : language === 'hi'
-                    ? 'किसी भी शुभ मुहूर्त पर क्लिक कर कार्य का समय सेट करें'
-                    : 'Click any auspicious slot below to apply its exact real time'}
-              </p>
-            </div>
-          </div>
 
-          {/* All-India 36-State & 778-District Selector + Next Auspicious Countdown */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap items-center gap-1.5 bg-cosmic-950 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs">
-              <MapPin className="w-3.5 h-3.5 text-cosmic-gold shrink-0" />
-              <select
-                aria-label="Indian State or UT"
-                data-testid="todo-state-select"
-                value={activeStateEn}
-                onChange={e => handleStateChange(e.target.value)}
-                className="bg-transparent text-cosmic-gold font-bold focus:outline-none cursor-pointer max-w-[155px] truncate"
-              >
-                {Object.keys(OFFICIAL_INDIA_DISTRICTS_BY_STATE).map(stEn => {
-                  const stTri = getStateTrilingualName(stEn);
-                  return (
-                    <option key={stEn} value={stEn} className="bg-cosmic-950 text-slate-100">
-                      {stTri[language] || stTri.en}
-                    </option>
-                  );
-                })}
-              </select>
-              <span className="text-slate-600">•</span>
-              <select
-                aria-label="District"
-                data-testid="todo-district-select"
-                value={activeDistrictEn}
-                onChange={e => handleDistrictChange(e.target.value)}
-                className="bg-transparent text-amber-200 font-semibold focus:outline-none cursor-pointer max-w-[155px] truncate"
-              >
-                {stateDistricts.map(d => (
-                  <option key={d.en} value={d.en} className="bg-cosmic-950 text-slate-100">
-                    {language === 'or' ? d.or : language === 'hi' ? d.hi : d.en}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {upcoming && (
-              <div className="hidden xl:flex items-center gap-2 bg-cosmic-gold/10 border border-cosmic-gold/30 rounded-xl px-3 py-1.5 text-xs text-cosmic-gold">
-                <Sparkles className="w-3.5 h-3.5 animate-pulse" />
-                <span>
-                  {t('ms_td_next')}{' '}
-                  <b>
-                    {upcoming.name === 'brahma'
-                      ? t('brahma_muhurta')
-                      : upcoming.name === 'vijaya'
-                        ? language === 'or'
-                          ? 'ବିଜୟ ମୁହୂର୍ତ୍ତ'
-                          : language === 'hi'
-                            ? 'विजय मुहूर्त'
-                            : 'Vijaya Muhurta'
-                        : t('abhijit')}
-                  </b>{' '}
-                  ({fmtT(upcoming.start)}) · {formatCountdown(upcoming.startsInMin)}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* 8 Real Muhurta Cards (Clickable to sync time!) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-          {(
-            [
-              {
-                icon: <Sunrise className="w-3.5 h-3.5" />,
-                label: t('sunrise'),
-                time: activeWindows.sunrise,
-                tone: 'text-amber-300',
-                clickKey: 'any' as MuhurtaKey,
-                clickTime: activeWindows.sunrise,
-              },
-              {
-                icon: <Sparkles className="w-3.5 h-3.5" />,
-                label: t('brahma_muhurta'),
-                time: `${activeWindows.brahma.start}–${activeWindows.brahma.end}`,
-                tone: 'text-emerald-300',
-                clickKey: 'brahma' as MuhurtaKey,
-                clickTime: activeWindows.brahma.start,
-              },
-              {
-                icon: <CheckCircle2 className="w-3.5 h-3.5" />,
-                label: t('abhijit'),
-                time: activeWindows.abhijit.isAuspicious
-                  ? `${activeWindows.abhijit.start}–${activeWindows.abhijit.end}`
-                  : t('ms_td_avoid'),
-                tone: activeWindows.abhijit.isAuspicious ? 'text-emerald-300' : 'text-slate-500',
-                clickKey: activeWindows.abhijit.isAuspicious ? ('abhijit' as MuhurtaKey) : undefined,
-                clickTime: activeWindows.abhijit.start,
-              },
-              {
-                icon: <Target className="w-3.5 h-3.5" />,
-                label:
-                  language === 'or'
-                    ? 'ବିଜୟ ମୁହୂର୍ତ୍ତ'
-                    : language === 'hi'
-                      ? 'विजय मुहूर्त'
-                      : 'Vijaya',
-                time: `${activeWindows.vijaya.start}–${activeWindows.vijaya.end}`,
-                tone: 'text-sky-300',
-                clickKey: 'vijaya' as MuhurtaKey,
-                clickTime: activeWindows.vijaya.start,
-              },
-              {
-                icon: <BellOff className="w-3.5 h-3.5" />,
-                label: t('rahu_kaal'),
-                time: `${activeWindows.rahu.start}–${activeWindows.rahu.end}`,
-                tone: 'text-rose-300',
-              },
-              {
-                icon: <Timer className="w-3.5 h-3.5" />,
-                label: t('yamaganda'),
-                time: `${activeWindows.yamaganda.start}–${activeWindows.yamaganda.end}`,
-                tone: 'text-rose-300',
-              },
-              {
-                icon: <Clock className="w-3.5 h-3.5" />,
-                label: t('gulika'),
-                time: `${activeWindows.gulika.start}–${activeWindows.gulika.end}`,
-                tone: 'text-slate-300',
-              },
-              {
-                icon: <Sunset className="w-3.5 h-3.5" />,
-                label:
-                  language === 'or'
-                    ? 'ଗୋଧୂଳି / ସୂର୍ଯ୍ୟାସ୍ତ'
-                    : language === 'hi'
-                      ? 'गोधूलि / सूर्यास्त'
-                      : 'Sunset / Godhuli',
-                time: activeWindows.sunset,
-                tone: 'text-amber-300',
-                clickKey: 'any' as MuhurtaKey,
-                clickTime: activeWindows.sunset,
-              },
-            ] as Array<{
-              icon: React.ReactNode;
-              label: string;
-              time: string;
-              tone: string;
-              clickKey?: MuhurtaKey;
-              clickTime?: string;
-            }>
-          ).map((w, i) => (
-            <button
-              key={i}
-              type="button"
-              disabled={!w.clickKey || !w.clickTime}
-              onClick={() => w.clickKey && w.clickTime && applyMuhurtaTimeToForm(w.clickKey, w.clickTime)}
-              className={`text-left rounded-2xl border border-white/10 bg-cosmic-950/65 p-2.5 transition-all ${
-                w.clickKey
-                  ? 'hover:border-cosmic-gold/60 hover:bg-cosmic-900 cursor-pointer active:scale-95'
-                  : 'opacity-85 cursor-default'
-              }`}
-            >
-              <div className={`flex items-center gap-1 text-[10px] uppercase tracking-wider ${w.tone}`}>
-                {w.icon}
-                <span className="truncate">{w.label}</span>
-              </div>
-              <div className="mt-1 text-[11px] font-bold text-slate-100 leading-tight font-mono">
-                {fmtT(w.time.split('–')[0])}
-                {w.time.includes('–') ? `–${fmtT(w.time.split('–')[1])}` : ''}
-              </div>
-            </button>
-          ))}
-        </div>
-
-        {/* Daily Dishashool (Travel Direction Safety) & Shastric Parihara Strip */}
-        <div
-          data-testid="todo-dishashool-banner"
-          className="rounded-2xl border border-amber-400/25 bg-amber-500/[0.06] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-400/40 px-2.5 py-0.5 text-[10.5px] font-black text-rose-200">
-              <Compass className="w-3 h-3 text-rose-300" />
-              {L('ଆଜିର ଦିଶାଶୂଳ:', 'आज का दिशाशूल:', 'Today’s Dishashool:')} {activeChronometry.dishashool.avoidDirection[language]}
-            </span>
-            <span className="text-[11px] font-bold text-emerald-300">
-              ✓ {activeChronometry.dishashool.safeDirections[language]}
-            </span>
-          </div>
-          <div className="text-[11px] text-amber-100/90">
-            ✦ <span className="font-semibold">{L('ପରିହାର ଉପାୟ:', 'परिहार उपाय:', 'Remedy:')}</span>{' '}
-            {activeChronometry.dishashool.remedy[language]}
-          </div>
-        </div>
-
-        {/* 3-Tab Day Choghadiya (8) • Night Choghadiya (8) • 24 Planetary Horas */}
-        <div className="pt-2 border-t border-white/10">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] mb-2.5">
-            <div className="flex flex-wrap items-center gap-1.5 bg-cosmic-950/90 border border-white/10 p-1 rounded-xl">
-              <button
-                type="button"
-                data-testid="todo-tab-day-chog"
-                onClick={() => setSlotTab('day_chog')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold cursor-pointer transition ${
-                  slotTab === 'day_chog'
-                    ? 'bg-cosmic-gold text-cosmic-950 font-black'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Sun className="w-3.5 h-3.5" />
-                <span>{L('ଦିବା ଚୌଘଡ଼ିଆ (୮)', 'दिवा चौघड़िया (८)', 'Day Choghadiya (8)')}</span>
-              </button>
-              <button
-                type="button"
-                data-testid="todo-tab-night-chog"
-                onClick={() => setSlotTab('night_chog')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold cursor-pointer transition ${
-                  slotTab === 'night_chog'
-                    ? 'bg-indigo-400 text-cosmic-950 font-black'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Moon className="w-3.5 h-3.5" />
-                <span>{L('ରାତ୍ରି ଚୌଘଡ଼ିଆ (୮)', 'रात्रि चौघड़िया (८)', 'Night Choghadiya (8)')}</span>
-              </button>
-              <button
-                type="button"
-                data-testid="todo-tab-all-horas"
-                onClick={() => setSlotTab('horas')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold cursor-pointer transition ${
-                  slotTab === 'horas'
-                    ? 'bg-amber-400 text-cosmic-950 font-black'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Orbit className="w-3.5 h-3.5" />
-                <span>{L('୨୪ ଗ୍ରହ ହୋରା', '२४ ग्रह होरा', '24 Planetary Horas')}</span>
-              </button>
-            </div>
-            <span className="text-[10.5px] text-slate-400">
-              {L('ଯେକୌଣସି ସ୍ଲଟ୍ କ୍ଲିକ୍ କରି କାର୍ଯ୍ୟ ସମୟ ସେଟ୍ କରନ୍ତୁ', 'समय सेट करने हेतु किसी भी स्लॉट पर क्लिक करें', 'Click any slot to set task time')}
-            </span>
-          </div>
-
-          {slotTab === 'horas' ? (
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">
-              {activeChronometry.allHoras.map((h, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => applyMuhurtaTimeToForm('any', h.startTime)}
-                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer active:scale-95 ${
-                    h.isCurrent && dayKey(activeTargetDate) === dayKey(now)
-                      ? 'ring-2 ring-cosmic-gold bg-cosmic-gold/15 border-cosmic-gold'
-                      : h.kind === 'auspicious'
-                        ? 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-400'
-                        : h.kind === 'inauspicious'
-                          ? 'bg-rose-500/10 border-rose-500/25 hover:border-rose-400'
-                          : 'bg-sky-500/10 border-sky-500/25 hover:border-sky-400'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-amber-200 truncate">
-                      {formatNumber(idx + 1)}. {h.planet[language] || h.planet.en}
-                    </span>
-                    <span className="text-[8.5px] text-slate-400">
-                      {h.period === 'day' ? '☀️' : '🌙'}
-                    </span>
-                  </div>
-                  <div className="text-[10px] font-mono text-slate-300 mt-0.5 truncate">
-                    {fmtT(h.startTime)}
-                  </div>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5">
-              {(slotTab === 'night_chog' ? activeChronometry.nightChoghadiya : activeChronometry.dayChoghadiya).map((slot, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => applyMuhurtaTimeToForm('any', slot.startTime)}
-                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer active:scale-95 ${
-                    slot.isCurrent && dayKey(activeTargetDate) === dayKey(now)
-                      ? 'ring-2 ring-cosmic-gold bg-cosmic-gold/15 border-cosmic-gold'
-                      : slot.kind === 'auspicious'
-                        ? 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-400'
-                        : slot.kind === 'inauspicious'
-                          ? 'bg-rose-500/10 border-rose-500/25 hover:border-rose-400'
-                          : 'bg-sky-500/10 border-sky-500/25 hover:border-sky-400'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={`text-[11px] font-bold ${
-                        slot.kind === 'auspicious'
-                          ? 'text-emerald-300'
-                          : slot.kind === 'inauspicious'
-                            ? 'text-rose-300'
-                            : 'text-sky-300'
-                      }`}
-                    >
-                      {slot.name[language] || slot.name.en}
-                    </span>
-                    {slot.isCurrent && dayKey(activeTargetDate) === dayKey(now) && (
-                      <span className="text-[8px] px-1 py-0.2 rounded bg-amber-400 text-cosmic-950 font-black">
-                        {L('ଏବେ', 'अभी', 'LIVE')}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[10px] font-mono text-slate-300 mt-0.5 truncate">
-                    {fmtT(slot.startTime)}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
+      {/* ═══ PLANNER TOOLS: one 3D tile each; a tap opens the tool on its own full screen ═══ */}
+      <nav
+        data-testid="todo-tool-grid"
+        aria-label={L('ପ୍ଲାନର୍ ସାଧନ', 'प्लानर के साधन', 'Planner tools')}
+        className="flex flex-wrap justify-center gap-2"
+      >
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
+      <TodoFold
+        id="all"
+        tileLabel={L('ସବୁ କାମ', 'सारे काम', 'All tasks')}
+        icon={<CheckSquare className="w-5 h-5" />}
+        title={L('ସବୁ କାମ, ଖୋଜ ଓ ଫିଲ୍ଟର', 'सारे काम, खोज व फ़िल्टर', 'All tasks, search & filters')}
+        hint={L('୭ ଦିନ, ସଂପାଦନ, ଉପ-କାମ', '7 दिन, बदलाव, उप-काम', '7 days, edit, sub-tasks')}
+        badge={`${fmtN(tasks.length)}`}
+        open={!!openFolds['all']}
+        onOpenChange={o => setFold('all', o)}
+      >
       {/* ═══ 3. LIVE 7-DAY REAL PANCHANGA & TASK NAVIGATOR (CALENDAR STRIP) ═══ */}
       <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -1768,7 +1516,8 @@ export const SmartVedicTodo: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        {/* Phone: one swipeable row of 7 days (no tall 2-column stack); wider screens: grid */}
+        <div data-testid="todo-week-strip" className="-mx-1 flex gap-2 overflow-x-auto snap-x px-1 pt-2.5 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-7">
           {next7DayCards.map(({ date: d, idx, panchanga, doneCount: dDone, scheduledCount: dTotal }) => {
             const isToday = idx === 0;
             const isSelected =
@@ -1785,7 +1534,7 @@ export const SmartVedicTodo: React.FC = () => {
                   setSelectedCalendarDate(d);
                   setCalendarFilter(isToday ? 'today' : 'custom_date');
                 }}
-                className={`relative rounded-2xl p-3 text-center border transition-all active:scale-95 ${
+                className={`relative shrink-0 w-[7.5rem] snap-start sm:w-auto rounded-2xl p-3 text-center border transition-all active:scale-95 ${
                   isSelected
                     ? 'bg-gradient-to-b from-cosmic-gold/20 to-cosmic-gold/5 border-cosmic-gold text-cosmic-gold shadow-lg shadow-cosmic-gold/15'
                     : 'bg-cosmic-950/55 border-white/10 text-slate-300 hover:border-cosmic-gold/35'
@@ -1808,7 +1557,7 @@ export const SmartVedicTodo: React.FC = () => {
                 <div className="text-[9px] text-sky-300/90 truncate">
                   ★ {panchanga.nakshatraLabel[language] || panchanga.nakshatraLabel.en}
                 </div>
-                <div className="mt-1.5 flex items-center justify-center gap-1.5 text-[9px] font-mono">
+                <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1 text-[0.6875rem] font-mono whitespace-nowrap">
                   <span className="px-1.5 py-0.5 rounded bg-white/5 text-slate-300">
                     ☀️ {fmtT(panchanga.sunrise).replace(/\s*(AM|ପୂର୍ବାହ୍ନ|पूर्वाह्न)/, '')}
                   </span>
@@ -1827,825 +1576,6 @@ export const SmartVedicTodo: React.FC = () => {
           })}
         </div>
       </section>
-
-      {/* ═══ 4. BUILT-IN LIVE FOCUS / POMODORO & SADHANA TIMER STUDIO ═══ */}
-      <section className="bg-gradient-to-r from-cosmic-900/80 via-cosmic-950/90 to-indigo-950/70 border border-sky-500/30 rounded-3xl p-5 backdrop-blur-md shadow-xl animate-cosmic-rise">
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-600 text-white grid place-items-center shadow-lg shadow-sky-500/20 shrink-0">
-              <Timer className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-sky-300">
-                  {language === 'or'
-                    ? 'ଏକାଗ୍ରତା ଓ ସାଧନା ଟାଇମର୍'
-                    : language === 'hi'
-                      ? 'एकाग्रता एवं साधना टाइमर'
-                      : 'LIVE FOCUS & GHATI TIMER'}
-                </span>
-                {focusTask && (
-                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-cosmic-gold/20 text-cosmic-gold font-bold truncate max-w-[220px]">
-                    🎯 {getTaskTitle(focusTask)}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-baseline gap-3 mt-1">
-                <span className="text-3xl font-black font-mono text-white tracking-tight">
-                  {fmtTimer(focusRemainingSec)}
-                </span>
-                <span className="text-xs text-slate-400">
-                  {formatNumber(focusProgressPct)}%{' '}
-                  {language === 'or' ? 'ପୂର୍ଣ୍ଣ' : language === 'hi' ? 'पूर्ण' : 'elapsed'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Preset Sprint Buttons + Controls */}
-          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-start lg:justify-end">
-            {(
-              [
-                { mins: 11, labelOr: '୧୧ମି ଧ୍ୟାନ', labelHi: '११मि ध्यान', labelEn: '11m Dhyana' },
-                { mins: 24, labelOr: '୨୪ମି (୧ ଘଡ଼ି)', labelHi: '२४मि (१ घटी)', labelEn: '24m (1 Ghati)' },
-                { mins: 25, labelOr: '୨୫ମି ପୋମୋଡୋରୋ', labelHi: '२५मि फोकस', labelEn: '25m Focus' },
-                { mins: 48, labelOr: '୪୮ମି (୧ ମୁହୂର୍ତ୍ତ)', labelHi: '४८मि (१ मुहूर्त)', labelEn: '48m (1 Muhurta)' },
-                { mins: 5, labelOr: '୫ମି ବିଶ୍ରାମ', labelHi: '५मि विश्राम', labelEn: '5m Break' },
-              ]
-            ).map(preset => (
-              <button
-                key={preset.mins}
-                type="button"
-                onClick={() => startFocusDuration(preset.mins, focusTaskId || undefined)}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
-                  focusTotalSec === preset.mins * 60
-                    ? 'bg-sky-500/20 border-sky-400 text-sky-200'
-                    : 'bg-cosmic-950/70 border-white/10 text-slate-300 hover:border-sky-400/50'
-                }`}
-              >
-                {language === 'or'
-                  ? preset.labelOr
-                  : language === 'hi'
-                    ? preset.labelHi
-                    : preset.labelEn}
-              </button>
-            ))}
-
-            <button
-              type="button"
-              onClick={() => setFocusRunning(r => !r)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md transition-all active:scale-95 ${
-                focusRunning
-                  ? 'bg-amber-500 text-cosmic-950'
-                  : 'bg-gradient-to-r from-sky-400 to-indigo-500 text-white'
-              }`}
-            >
-              {focusRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              <span>
-                {focusRunning
-                  ? language === 'or'
-                    ? 'ଅଟକାନ୍ତୁ'
-                    : language === 'hi'
-                      ? 'रोकें'
-                      : 'Pause'
-                  : language === 'or'
-                    ? 'ଆରମ୍ଭ'
-                    : language === 'hi'
-                      ? 'शुरू करें'
-                      : 'Start'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={resetFocusTimer}
-              className="p-2 rounded-xl bg-cosmic-950 border border-white/10 text-slate-300 hover:text-white transition-colors"
-              title="Reset Timer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-        <div className="mt-3 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-sky-400 via-indigo-400 to-cosmic-gold transition-all duration-500"
-            style={{ width: `${focusProgressPct}%` }}
-          />
-        </div>
-      </section>
-
-      {/* ═══ 5. 1-CLICK DYNAMIC DAILY WORK & SADHANA PRESETS ═══ */}
-      <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-cosmic-950 grid place-items-center shadow-md">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold font-serif text-slate-100">
-                {t('presets_title')}
-              </h3>
-              <p className="text-[11px] text-slate-400">
-                {language === 'or'
-                  ? 'ପ୍ରତ୍ୟେକ ଟେମ୍ପଲେଟ୍ ଆଜିର ପ୍ରକୃତ ସୂର୍ଯ୍ୟୋଦୟ ଓ ମୁହୂର୍ତ୍ତ ସମୟ ସହ ସଂଯୁକ୍ତ'
-                  : language === 'hi'
-                    ? 'सभी टेम्पलेट आज के वास्तविक सूर्योदय व मुहूर्त समय से सिंक हैं'
-                    : 'Every template auto-resolves to today’s real Sunrise, Brahma, Abhijit & Sunset times'}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={syncAllTasksToRealMuhurtas}
-            className="px-3 py-1.5 rounded-xl bg-cosmic-950 hover:bg-cosmic-900 border border-cosmic-gold/40 text-[11px] font-bold text-cosmic-gold flex items-center gap-1.5 transition-all"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>
-              {language === 'or'
-                ? 'ଆଜିର ମୁହୂର୍ତ୍ତ ସହ ସମୟ ମିଳାନ୍ତୁ'
-                : language === 'hi'
-                  ? 'आज के मुहूर्त से समय सिंक करें'
-                  : 'Sync Tasks to Real Muhurtas'}
-            </span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-3">
-          {SADHANA_PRESETS.map(p => {
-            const title = p.title[language] || p.title.en;
-            const liveDue = resolvePresetDueTime(p, activeWindows);
-            const catMeta = CATEGORY_META[p.category];
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => addPreset(p)}
-                className="group p-3 rounded-2xl bg-cosmic-950/65 border border-white/10 hover:border-cosmic-gold/50 text-left transition-all active:scale-95 flex items-start gap-2.5"
-              >
-                <div className="w-7 h-7 rounded-lg bg-cosmic-gold/15 text-cosmic-gold grid place-items-center shrink-0 mt-0.5 group-hover:bg-cosmic-gold group-hover:text-cosmic-950 transition-colors">
-                  <Plus className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-slate-100 group-hover:text-cosmic-gold truncate transition-colors">
-                    {title}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400 mt-1">
-                    <Clock className="w-3 h-3 text-cosmic-gold" />
-                    <span className="font-mono text-slate-200">{fmtT(liveDue)}</span>
-                    <span>•</span>
-                    <span className={`px-1.5 py-0.2 rounded border text-[9px] font-bold ${catMeta.badge}`}>
-                      {catMeta.label[language] || catMeta.label.en}
-                    </span>
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ═══ 6. ADVANCED TASK CREATION WORKSTATION ═══ */}
-      <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise">
-        <div className="flex items-start gap-3 mb-4">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cosmic-gold to-cosmic-saffron text-cosmic-950 grid place-items-center shadow-lg shadow-cosmic-gold/20 shrink-0">
-            <Plus className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-base sm:text-lg font-bold font-serif bg-gradient-to-r from-cosmic-gold via-yellow-200 to-cosmic-saffron bg-clip-text text-transparent">
-              {t('add_task')}
-            </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">{t('ms_td_form_sub')}</p>
-          </div>
-        </div>
-
-        <form onSubmit={addTask} className="space-y-4">
-          <div className="flex flex-col md:flex-row gap-3">
-            <input
-              type="text"
-              value={newTitle}
-              onChange={e => setNewTitle(e.target.value)}
-              placeholder={t('task_placeholder')}
-              className="flex-1 bg-cosmic-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cosmic-gold transition-colors"
-            />
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={categorySel}
-                onChange={e => setCategorySel(e.target.value as TaskCategory)}
-                className="bg-cosmic-950 border border-slate-800 rounded-xl px-3 py-3 text-xs text-slate-200 focus:outline-none focus:border-cosmic-gold cursor-pointer"
-              >
-                {(Object.keys(CATEGORY_META) as TaskCategory[]).map(catKey => (
-                  <option key={catKey} value={catKey}>
-                    {CATEGORY_META[catKey].label[language] || CATEGORY_META[catKey].label.en}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={energy}
-                onChange={e => setEnergy(e.target.value as VedicTask['energyAlignment'])}
-                className="bg-cosmic-950 border border-slate-800 rounded-xl px-3 py-3 text-xs text-cosmic-gold focus:outline-none focus:border-cosmic-gold cursor-pointer"
-              >
-                <option value="Sattva">{L('ସତ୍ତ୍ୱ (ଶୁଦ୍ଧତା)', 'सत्त्व (शुद्धता)', 'Sattva (Purity)')}</option>
-                <option value="Rajas">{L('ରଜଃ (କର୍ମ)', 'रजः (कर्म)', 'Rajas (Action)')}</option>
-                <option value="Tamas">{L('ତମଃ (ବିଶ୍ରାମ)', 'तमः (विश्राम)', 'Tamas (Rest)')}</option>
-              </select>
-
-              <button
-                type="submit"
-                className="bg-gradient-to-r from-amber-400 via-cosmic-gold to-amber-500 text-cosmic-950 font-black px-6 py-3 rounded-xl text-xs hover:brightness-110 transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/20 active:scale-95 shrink-0 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                {t('add_task')}
-              </button>
-            </div>
-          </div>
-
-          <div className="bg-cosmic-950/75 border border-white/10 rounded-2xl p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                <CalendarIcon className="w-3.5 h-3.5" />
-                <span>
-                  {L(
-                    'କାର୍ଯ୍ୟର ଆବୃତ୍ତି ଓ ଶୁଭ ସମୟ',
-                    'कार्य की पुनरावृत्ति व शुभ समय',
-                    'Task Frequency & Astronomical Sync'
-                  )}
-                </span>
-              </div>
-
-              {/* Quick Astronomical Window Fill Chips */}
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                <span className="text-slate-400">
-                  {L('ଶୀଘ୍ର ଚୟନ:', 'त्वरित चुनें:', 'Quick Sync:')}
-                </span>
-                {[
-                  { label: t('brahma_muhurta'), key: 'brahma' as MuhurtaKey, tStr: activeWindows.brahma.start },
-                  { label: t('sunrise'), key: 'any' as MuhurtaKey, tStr: activeWindows.sunrise },
-                  { label: t('abhijit'), key: 'abhijit' as MuhurtaKey, tStr: activeWindows.abhijit.start },
-                  {
-                    label: L('ବିଜୟ', 'विजय', 'Vijaya'),
-                    key: 'vijaya' as MuhurtaKey,
-                    tStr: activeWindows.vijaya.start,
-                  },
-                ].map(chip => (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    onClick={() => applyMuhurtaTimeToForm(chip.key, chip.tStr)}
-                    className="px-2 py-0.5 rounded-lg bg-cosmic-900 hover:bg-cosmic-800 border border-amber-400/30 text-amber-200 font-semibold cursor-pointer"
-                  >
-                    {chip.label} ({fmtT(chip.tStr)})
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {(
-                [
-                  {
-                    key: 'daily' as const,
-                    label: t('freq_daily'),
-                    desc: L('ପ୍ରତିଦିନ', 'प्रतिदिन', 'Every day'),
-                  },
-                  {
-                    key: 'weekly' as const,
-                    label: t('freq_weekly'),
-                    desc: L('ନିର୍ଦ୍ଦିଷ୍ଟ ବାର', 'निश्चित वार', 'Specific days'),
-                  },
-                  {
-                    key: 'specific_date' as const,
-                    label: t('freq_specific_date'),
-                    desc: L('ନିର୍ଦ୍ଦିଷ୍ଟ ତାରିଖ', 'एक निश्चित तिथि', 'One-time date'),
-                  },
-                  {
-                    key: 'muhurta_sync' as const,
-                    label: t('freq_muhurta_sync'),
-                    desc: L('ଶୁଭ ମୁହୂର୍ତ୍ତ ସହ', 'शुभ मुहूर्त सिंक', 'Auspicious sync'),
-                  },
-                ]
-              ).map(f => (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => setFrequencySel(f.key)}
-                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                    frequencySel === f.key
-                      ? 'bg-amber-400/15 border-amber-400 text-amber-200 font-bold shadow-md'
-                      : 'bg-cosmic-900/40 border-white/10 text-slate-300 hover:border-amber-400/35'
-                  }`}
-                >
-                  <div className="text-xs font-bold">{f.label}</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">{f.desc}</div>
-                </button>
-              ))}
-            </div>
-
-            {frequencySel === 'weekly' && (
-              <div className="pt-2 border-t border-white/5 animate-fade-in">
-                <div className="text-[11px] text-slate-400 mb-2">
-                  {L('ସପ୍ତାହର ବାର ଚୟନ କରନ୍ତୁ:', 'सप्ताह के वार चुनें:', 'Select Weekdays:')}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {WEEKDAY_METADATA.map(w => {
-                    const active = selectedWeekdays.includes(w.index);
-                    return (
-                      <button
-                        key={w.index}
-                        type="button"
-                        onClick={() => toggleWeekday(w.index)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          active
-                            ? 'bg-amber-400 text-cosmic-950 shadow-md'
-                            : 'bg-cosmic-900 border border-white/10 text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        {w.short[language] || w.short.en}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {frequencySel === 'specific_date' && (
-              <div className="pt-2 border-t border-white/5 animate-fade-in flex flex-col sm:flex-row gap-3 items-center">
-                <label className="text-[11px] text-slate-400 flex items-center gap-2">
-                  <CalendarIcon className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{t('cal_select_date')}:</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowDatePicker(true)}
-                  className="px-4 py-2 rounded-xl bg-cosmic-900 hover:bg-cosmic-800 border border-amber-400/50 text-xs font-bold text-amber-300 flex items-center gap-2 transition-all cursor-pointer"
-                >
-                  <CalendarIcon className="w-4 h-4" />
-                  <span>{dueDate || todayStr()}</span>
-                </button>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-white/5 items-center">
-              <div className="sm:col-span-4 flex items-center gap-2">
-                <label className="text-[11px] text-slate-400 flex items-center gap-1.5 shrink-0">
-                  <Clock className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{L('ସମୟ:', 'समय:', 'Time:')}</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowTimePicker(true)}
-                  className="w-full bg-cosmic-900 hover:bg-cosmic-800 border border-amber-400/45 rounded-xl px-3 py-2 text-xs font-bold text-amber-200 flex items-center justify-between cursor-pointer"
-                >
-                  <span className="font-mono">{fmtT(dueTime)}</span>
-                  <span className="text-[10px] text-slate-400 uppercase">
-                    ⌚ {L('ବାଛନ୍ତୁ', 'चुनें', 'Dial')}
-                  </span>
-                </button>
-              </div>
-
-              <div className="sm:col-span-5 flex items-center gap-2">
-                <label className="text-[11px] text-slate-400 flex items-center gap-1 shrink-0">
-                  <Bell className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{L('ଧ୍ୱନି:', 'ध्वनि:', 'Tone:')}</span>
-                </label>
-                {(() => {
-                  const isCustomSelected =
-                    ringtoneSel.startsWith('custom:') || ringtoneSel === 'custom';
-                  const activeBuilt = getBuiltinRingtone(ringtoneSel);
-                  const activeCustomSong = customSongs.find(
-                    s =>
-                      s.id === customRingtoneIdSel ||
-                      `custom:${s.id}` === ringtoneSel
-                  );
-                  const displayName = isCustomSelected
-                    ? activeCustomSong?.name ||
-                      customAudioNameSel ||
-                      legacyCustomAudio?.name ||
-                      L('ନିଜସ୍ୱ ଗୀତ', 'कस्टम गाना', 'My Song')
-                    : activeBuilt.name[language] || activeBuilt.name.en;
-                  const isPlayingFormTone = previewingRingtone === `form:${ringtoneSel}`;
-
-                  return (
-                    <>
-                      <button
-                        type="button"
-                        data-testid="open-ringtone-studio-btn"
-                        onClick={() => {
-                          setRingtoneStudioTargetTaskId(null);
-                          setShowRingtoneStudio(true);
-                        }}
-                        className="flex-1 min-w-0 bg-cosmic-900 hover:bg-cosmic-800 border border-amber-400/40 hover:border-amber-400 rounded-xl px-2.5 py-2 text-xs font-bold text-amber-100 flex items-center justify-between gap-2 transition-all cursor-pointer"
-                        title={L(
-                          `ରିଙ୍ଗଟୋନ୍ ଷ୍ଟୁଡିଓ ଖୋଲନ୍ତୁ (${fmtN(BUILTIN_RINGTONES.length)}ଟି ଶ୍ରେଷ୍ଠ ଧ୍ୱନି + ନିଜ ଗୀତ)`,
-                          `रिंगटोन स्टूडियो खोलें (${fmtN(BUILTIN_RINGTONES.length)} श्रेष्ठ धुन + अपना गाना)`,
-                          `Open Ringtone Studio (${BUILTIN_RINGTONES.length} Luxury Tones + My Songs)`
-                        )}
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          {isCustomSelected ? (
-                            <span className="w-5 h-5 rounded-md bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
-                              <Music className="w-3 h-3" />
-                            </span>
-                          ) : (
-                            <span
-                              className="w-5 h-5 rounded-md flex items-center justify-center shrink-0"
-                              style={{
-                                backgroundColor: `${activeBuilt.color}26`,
-                                color: activeBuilt.color,
-                              }}
-                            >
-                              <RingtoneVectorIcon iconKey={activeBuilt.iconKey} className="w-3 h-3" />
-                            </span>
-                          )}
-                          <span className="truncate">{displayName}</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/35 text-[9.5px] font-black text-amber-300 shrink-0">
-                          <Headphones className="w-3 h-3" />
-                          <span>{fmtN(BUILTIN_RINGTONES.length + customSongs.length)}</span>
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        data-testid="preview-form-ringtone-btn"
-                        onClick={() =>
-                          void testRingtone(ringtoneSel, {
-                            previewKey: `form:${ringtoneSel}`,
-                            customRingtoneId: customRingtoneIdSel,
-                          })
-                        }
-                        className={`p-2 rounded-xl border text-xs font-bold shrink-0 cursor-pointer transition-all ${
-                          isPlayingFormTone
-                            ? 'bg-emerald-400 text-cosmic-950 border-emerald-300 shadow-md shadow-emerald-500/30'
-                            : 'bg-cosmic-900 border-amber-400/40 text-amber-300 hover:bg-cosmic-800'
-                        }`}
-                        title={
-                          isPlayingFormTone
-                            ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop preview')
-                            : L('ଧ୍ୱନି ଶୁଣନ୍ତୁ', 'ध्वनि सुनें', 'Preview tone')
-                        }
-                      >
-                        {isPlayingFormTone ? (
-                          <Pause className="w-3.5 h-3.5 fill-current" />
-                        ) : (
-                          <Play className="w-3.5 h-3.5 fill-current" />
-                        )}
-                      </button>
-                    </>
-                  );
-                })()}
-              </div>
-
-              <div className="sm:col-span-3 flex items-center justify-end gap-1.5">
-                <label className="cursor-pointer px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500/15 to-teal-500/15 hover:from-emerald-500/25 hover:to-teal-500/25 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold flex items-center gap-1.5 transition-all w-full justify-center">
-                  <Upload className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span className="truncate">
-                    {L('ନିଜ ଗୀତ ଯୋଡ଼ନ୍ତୁ', 'अपना गाना लगाएँ', 'Upload Song')}
-                  </span>
-                  <input
-                    type="file"
-                    accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
-                    onChange={e => void handleAudioUpload(e)}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-            </div>
-
-            {/* Real-Time Astronomical Muhurta Safety Check for Chosen Time */}
-            {formTimeSafety && (
-              <div
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px] font-semibold border ${
-                  formTimeSafety.level === 'caution'
-                    ? 'bg-rose-500/12 border-rose-400/40 text-rose-200'
-                    : formTimeSafety.level === 'auspicious'
-                      ? 'bg-emerald-500/12 border-emerald-400/35 text-emerald-200'
-                      : 'bg-white/[0.03] border-white/10 text-slate-300'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  {formTimeSafety.level === 'caution' ? (
-                    <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                  ) : (
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  )}
-                  <span>
-                    {L('ମୁହୂର୍ତ୍ତ ଯାଞ୍ଚ:', 'मुहूर्त जाँच:', 'Real Muhurta Check:')}{' '}
-                    <b>{formTimeSafety.label[language]}</b>
-                  </span>
-                </div>
-                {formTimeSafety.level === 'caution' && formTimeSafety.suggestedTime12 && formTimeSafety.suggestedLabel && (
-                  <button
-                    type="button"
-                    onClick={() => applyMuhurtaTimeToForm('any', formTimeSafety.suggestedTime12!)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-cosmic-950 font-black text-[10.5px] transition-colors cursor-pointer"
-                  >
-                    <Wand2 className="w-3 h-3" />
-                    <span>
-                      {L(
-                        `ଶୁଭ ସମୟକୁ ବଦଳାନ୍ତୁ (${fmtT(formTimeSafety.suggestedTime12)})`,
-                        `शुभ समय पर बदलें (${fmtT(formTimeSafety.suggestedTime12)})`,
-                        `Shift to ${formTimeSafety.suggestedLabel.en} (${fmtT(formTimeSafety.suggestedTime12)})`
-                      )}
-                    </span>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowAdvanced(v => !v)}
-            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300/90 hover:text-amber-200 transition-colors cursor-pointer"
-          >
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform ${showAdvanced ? 'rotate-180' : ''}`}
-            />
-            {t('ms_td_more')}
-          </button>
-
-          {showAdvanced && (
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-cosmic-950/50 border border-white/10 rounded-2xl p-4 animate-cosmic-rise">
-              <label className="text-[11px] text-slate-400 space-y-1">
-                {t('ms_td_muhurta')}
-                <select
-                  value={muhurtaSel}
-                  onChange={e => setMuhurtaSel(e.target.value as MuhurtaKey)}
-                  className="block w-full bg-cosmic-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400 cursor-pointer"
-                >
-                  <option value="any">{t('ms_td_any')}</option>
-                  <option value="brahma">{t('brahma_muhurta')}</option>
-                  <option value="abhijit">{t('abhijit')}</option>
-                  <option value="vijaya">{L('ବିଜୟ ମୁହୂର୍ତ୍ତ', 'विजय मुहूर्त', 'Vijaya Muhurta')}</option>
-                </select>
-              </label>
-
-              <label className="text-[11px] text-slate-400 space-y-1">
-                {t('ms_td_priority')}
-                <select
-                  value={prioritySel}
-                  onChange={e => setPrioritySel(e.target.value as PriorityLevel)}
-                  className="block w-full bg-cosmic-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400 cursor-pointer"
-                >
-                  <option value="high">{t('ms_td_high')}</option>
-                  <option value="medium">{t('ms_td_med')}</option>
-                  <option value="low">{t('ms_td_low')}</option>
-                </select>
-              </label>
-
-              <label className="text-[11px] text-slate-400 space-y-1">
-                {L('ଫୋକସ୍ ଅବଧି', 'फोकस अवधि', 'Focus Target')}
-                <select
-                  value={estimatedMinsSel}
-                  onChange={e => setEstimatedMinsSel(Number(e.target.value))}
-                  className="block w-full bg-cosmic-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400 cursor-pointer"
-                >
-                  <option value={11}>{L('୧୧ ମିନିଟ୍', '११ मिनट', '11 min')}</option>
-                  <option value={24}>{L('୨୪ ମିନିଟ୍ (୧ ଘଡ଼ି)', '२४ मिनट (१ घटी)', '24 min (1 Ghati)')}</option>
-                  <option value={25}>{L('୨୫ ମିନିଟ୍ (ପୋମୋଡୋରୋ)', '२५ मिनट (पोमोडोरो)', '25 min (Pomodoro)')}</option>
-                  <option value={48}>{L('୪୮ ମିନିଟ୍ (୧ ମୁହୂର୍ତ୍ତ)', '४८ मिनट (१ मुहूर्त)', '48 min (1 Muhurta)')}</option>
-                  <option value={60}>{L('୬୦ ମିନିଟ୍', '६० मिनट', '60 min')}</option>
-                </select>
-              </label>
-
-              <label className="text-[11px] text-slate-400 space-y-1">
-                {L(
-                  'ଉପ-କାର୍ଯ୍ୟ (କମା ଦେଇ ଲେଖନ୍ତୁ)',
-                  'उप-कार्य (कॉमा से लिखें)',
-                  'Subtasks (comma separated)'
-                )}
-                <input
-                  type="text"
-                  value={subtaskDraft}
-                  onChange={e => setSubtaskDraft(e.target.value)}
-                  placeholder={L('ପଦକ୍ଷେପ ୧, ପଦକ୍ଷେପ ୨...', 'चरण १, चरण २...', 'Step 1, Step 2...')}
-                  className="block w-full bg-cosmic-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
-                />
-              </label>
-            </div>
-          )}
-        </form>
-      </section>
-
-      {/* ═══ 7. PRECISION MULTI-RING KARMA TELEMETRY COCKPIT + REAL 7-DAY ANALYTICS ═══ */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise relative overflow-hidden">
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 text-cosmic-950 grid place-items-center shadow-lg shadow-amber-500/20">
-                <Trophy className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base sm:text-lg font-extrabold text-slate-100">
-                  {t('ms_td_progress')}
-                </h3>
-                <p className="text-[11px] text-slate-400">
-                  {L(
-                    `ଦୈନିକ କର୍ମ ଓ ତ୍ରିଗୁଣ ଚକ୍ର • ${dayKey(activeTargetDate)}`,
-                    `दैनिक कर्म एवं त्रिगुण चक्र • ${dayKey(activeTargetDate)}`,
-                    `Daily Karma & Guna Rings • ${dayKey(activeTargetDate)}`
-                  )}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <KarmaChakra3D
-            progress={pct * 100}
-            pulse={karmaPulse}
-            sattvaPct={gunaRingMetrics.Sattva.pct}
-            rajasPct={gunaRingMetrics.Rajas.pct}
-            tamasPct={gunaRingMetrics.Tamas.pct}
-            doneCount={doneCount}
-            totalCount={totalCount}
-          />
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
-            {[
-              {
-                icon: <Flame className="w-3.5 h-3.5 text-amber-400" />,
-                label: t('ms_td_streak'),
-                value: `${fmtN(streak)} ${t('palm_day')}`,
-              },
-              {
-                icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />,
-                label: t('ms_td_done'),
-                value: fmtN(doneCount),
-              },
-              {
-                icon: <Circle className="w-3.5 h-3.5 text-sky-400" />,
-                label: t('ms_td_open'),
-                value: fmtN(Math.max(0, totalCount - doneCount)),
-              },
-              {
-                icon: <Timer className="w-3.5 h-3.5 text-violet-400" />,
-                label: L('ଆଜିର ଧ୍ୟାନ', 'आज का ध्यान', 'Focused'),
-                value: `${fmtN(focusMinutesActiveDay)} ${t('ms_td_min_short')}`,
-              },
-            ].map((s, i) => (
-              <div
-                key={i}
-                className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-center"
-              >
-                <div className="flex items-center justify-center gap-1 text-[10px] uppercase tracking-wider text-slate-400">
-                  {s.icon}
-                  <span className="truncate">{s.label}</span>
-                </div>
-                <div className="mt-1 text-base font-extrabold text-slate-100 tabular-nums">
-                  {s.value}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Guna Energy Balance + Real Interactive 7-Day Karma Completion Trend */}
-        <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise flex flex-col justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 text-white grid place-items-center shadow-lg shadow-sky-500/20">
-                <Filter className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base sm:text-lg font-extrabold text-slate-100">
-                  {t('ms_td_energy')}
-                </h3>
-                <p className="text-[11px] text-slate-400">{t('ms_td_energy_sub')}</p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {(
-                [
-                  {
-                    key: 'Sattva' as const,
-                    label: L(
-                      'ସତ୍ତ୍ୱ — ଶୁଦ୍ଧତା ଓ ଧ୍ୟାନ',
-                      'सत्त्व — शुद्धता व ध्यान',
-                      'Sattva — Purity & Meditation'
-                    ),
-                    color: 'from-sky-400 to-indigo-500',
-                    chip: 'bg-sky-500/15 border border-sky-400/30 text-sky-200',
-                  },
-                  {
-                    key: 'Rajas' as const,
-                    label: L(
-                      'ରଜଃ — ସକ୍ରିୟ କର୍ମ ଓ କ୍ୟାରିୟର',
-                      'रजः — सक्रिय कर्म व करियर',
-                      'Rajas — Action & Career'
-                    ),
-                    color: 'from-amber-400 to-orange-500',
-                    chip: 'bg-amber-500/15 border border-amber-400/30 text-amber-200',
-                  },
-                  {
-                    key: 'Tamas' as const,
-                    label: L(
-                      'ତମଃ — ବିଶ୍ରାମ ଓ ପୁନର୍ଶକ୍ତି',
-                      'तमः — विश्राम व स्वास्थ्य',
-                      'Tamas — Rest & Recovery'
-                    ),
-                    color: 'from-violet-400 to-purple-500',
-                    chip: 'bg-violet-500/15 border border-violet-400/30 text-violet-200',
-                  },
-                ]
-              ).map(g => {
-                const stat = gunaRingMetrics[g.key];
-                const openCount = energyCounts[g.key];
-                const max = Math.max(
-                  1,
-                  gunaRingMetrics.Sattva.total,
-                  gunaRingMetrics.Rajas.total,
-                  gunaRingMetrics.Tamas.total
-                );
-                const pctW = (stat.total / max) * 100;
-                return (
-                  <div
-                    key={g.key}
-                    className="bg-white/[0.03] p-3 rounded-2xl border border-white/10"
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-lg ${g.chip}`}>
-                        {g.label}
-                      </span>
-                      <span className="text-[11px] font-bold text-slate-300 tabular-nums shrink-0">
-                        {fmtN(stat.done)}/{fmtN(stat.total)} · {fmtN(openCount)} {t('ms_td_open')}
-                      </span>
-                    </div>
-                    <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full bg-gradient-to-r ${g.color} transition-all duration-700`}
-                        style={{ width: `${Math.max(stat.total > 0 ? 6 : 0, pctW)}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 100% Real Interactive 7-Day Completion History (Every Bar Shows Exact Real Done/Total) */}
-          <div className="bg-black/35 border border-white/10 rounded-2xl p-3.5">
-            <div className="flex items-center justify-between text-[11px] font-bold text-amber-300 mb-3">
-              <span>
-                {L(
-                  'ବିଗତ ୭ ଦିନର ପ୍ରକୃତ କର୍ମ ରେକର୍ଡ',
-                  'पिछले ७ दिनों का वास्तविक कर्म रिकॉर्ड',
-                  'Real 7-Day Karma Record'
-                )}
-              </span>
-              <span className="font-mono text-slate-300 text-[10.5px]">
-                🔥 {fmtN(streak)} {L('ଦିନ ଧାରା', 'दिन धारा', 'day streak')}
-              </span>
-            </div>
-            <div className="grid grid-cols-7 gap-2 items-end h-24">
-              {past7DaysHistory.map(row => {
-                const denom = Math.max(1, row.scheduled);
-                const ratio = row.scheduled > 0 ? Math.round((row.done / denom) * 100) : 0;
-                const isSelectedDay = dayKey(activeTargetDate) === row.key;
-                return (
-                  <button
-                    key={row.key}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCalendarDate(row.date);
-                      setCalendarFilter(row.isToday ? 'today' : 'custom_date');
-                    }}
-                    title={`${row.key}: ${row.done}/${row.scheduled}`}
-                    className="flex flex-col items-center gap-1 h-full justify-end group cursor-pointer"
-                  >
-                    <span className="text-[9px] font-mono font-bold text-slate-400 group-hover:text-amber-300 tabular-nums">
-                      {fmtN(row.done)}/{fmtN(row.scheduled)}
-                    </span>
-                    <div
-                      className={`w-full flex-1 rounded-lg overflow-hidden flex items-end border transition-colors ${
-                        isSelectedDay
-                          ? 'bg-amber-400/10 border-amber-400/50'
-                          : 'bg-white/[0.04] border-white/5 group-hover:border-amber-400/35'
-                      }`}
-                    >
-                      <div
-                        className="w-full bg-gradient-to-t from-amber-500 via-amber-400 to-emerald-400 rounded-md transition-all duration-500"
-                        style={{
-                          height: row.done > 0 ? `${Math.max(14, ratio)}%` : '0%',
-                        }}
-                      />
-                    </div>
-                    <span
-                      className={`text-[9.5px] font-bold ${
-                        row.isToday ? 'text-amber-300' : 'text-slate-400'
-                      }`}
-                    >
-                      {row.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      </div>
 
       {/* ═══ 8. DAILY SANKALPA + SEARCH, FILTERS & WORLD-CLASS TASK WORKLIST ═══ */}
       <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise">
@@ -3136,12 +2066,1251 @@ export const SmartVedicTodo: React.FC = () => {
         )}
       </section>
 
-      {/* Personal Vedic Muhurta Finder Engine (7d Free • 30d Ad • 90/365d ₹49 Pack / PRO) */}
+      </TodoFold>
+      </div>
+
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
+      <TodoFold
+        id="shubh"
+        tileLabel={L('ଶୁଭ ସମୟ', 'शुभ समय', 'Good times')}
+        icon={<Sunrise className="w-5 h-5" />}
+        title={L('ଆଜିର ଶୁଭ ସମୟ', 'आज के शुभ समय', 'Good times today')}
+        hint={L('ମୁହୂର୍ତ୍ତ, ଚୌଘଡ଼ିଆ, ହୋରା, ଦିଶାଶୂଳ', 'मुहूर्त, चौघड़िया, होरा, दिशाशूल', 'Muhurta, Choghadiya, Hora, Dishashool')}
+        open={!!openFolds['shubh']}
+        onOpenChange={o => setFold('shubh', o)}
+      >
+      {/* ═══ 2. REAL ASTRONOMICAL MUHURTA RADAR + 8-SLOT CHOGHADIYA TIMELINE ═══ */}
+      <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cosmic-gold to-cosmic-saffron text-cosmic-950 grid place-items-center shadow-lg shrink-0">
+              <Sunrise className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base sm:text-lg font-bold font-serif bg-gradient-to-r from-cosmic-gold via-yellow-200 to-cosmic-saffron bg-clip-text text-transparent">
+                  {t('ms_td_schedule')}
+                </h3>
+                <span className="text-[0.6875rem] px-2 py-0.5 rounded-full bg-cosmic-gold/15 border border-cosmic-gold/30 text-cosmic-gold font-semibold">
+                  {shortDateLabel(activeTargetDate)}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                {t('ms_td_schedule_sub')} •{' '}
+                {language === 'or'
+                  ? 'କୌଣସି ଶୁଭ ମୁହୂର୍ତ୍ତରେ କ୍ଲିକ୍ କରି କାର୍ଯ୍ୟ ସମୟ ସେଟ୍ କରନ୍ତୁ'
+                  : language === 'hi'
+                    ? 'किसी भी शुभ मुहूर्त पर क्लिक कर कार्य का समय सेट करें'
+                    : 'Click any auspicious slot below to apply its exact real time'}
+              </p>
+            </div>
+          </div>
+
+          {/* All-India 36-State & 778-District Selector + Next Auspicious Countdown */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 bg-cosmic-950 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs">
+              <MapPin className="w-3.5 h-3.5 text-cosmic-gold shrink-0" />
+              <select
+                aria-label="Indian State or UT"
+                data-testid="todo-state-select"
+                value={activeStateEn}
+                onChange={e => handleStateChange(e.target.value)}
+                className="bg-transparent text-cosmic-gold font-bold focus:outline-none cursor-pointer max-w-[155px] truncate"
+              >
+                {Object.keys(OFFICIAL_INDIA_DISTRICTS_BY_STATE).map(stEn => {
+                  const stTri = getStateTrilingualName(stEn);
+                  return (
+                    <option key={stEn} value={stEn} className="bg-cosmic-950 text-slate-100">
+                      {stTri[language] || stTri.en}
+                    </option>
+                  );
+                })}
+              </select>
+              <span className="text-slate-600">•</span>
+              <select
+                aria-label="District"
+                data-testid="todo-district-select"
+                value={activeDistrictEn}
+                onChange={e => handleDistrictChange(e.target.value)}
+                className="bg-transparent text-amber-200 font-semibold focus:outline-none cursor-pointer max-w-[155px] truncate"
+              >
+                {stateDistricts.map(d => (
+                  <option key={d.en} value={d.en} className="bg-cosmic-950 text-slate-100">
+                    {language === 'or' ? d.or : language === 'hi' ? d.hi : d.en}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {upcoming && (
+              <div className="hidden xl:flex items-center gap-2 bg-cosmic-gold/10 border border-cosmic-gold/30 rounded-xl px-3 py-1.5 text-xs text-cosmic-gold">
+                <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+                <span>
+                  {t('ms_td_next')}{' '}
+                  <b>
+                    {upcoming.name === 'brahma'
+                      ? t('brahma_muhurta')
+                      : upcoming.name === 'vijaya'
+                        ? language === 'or'
+                          ? 'ବିଜୟ ମୁହୂର୍ତ୍ତ'
+                          : language === 'hi'
+                            ? 'विजय मुहूर्त'
+                            : 'Vijaya Muhurta'
+                        : t('abhijit')}
+                  </b>{' '}
+                  ({fmtT(upcoming.start)}) · {formatCountdown(upcoming.startsInMin)}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 8 Real Muhurta Cards (Clickable to sync time!) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+          {(
+            [
+              {
+                icon: <Sunrise className="w-3.5 h-3.5" />,
+                label: t('sunrise'),
+                time: activeWindows.sunrise,
+                tone: 'text-amber-300',
+                clickKey: 'any' as MuhurtaKey,
+                clickTime: activeWindows.sunrise,
+              },
+              {
+                icon: <Sparkles className="w-3.5 h-3.5" />,
+                label: t('brahma_muhurta'),
+                time: `${activeWindows.brahma.start}–${activeWindows.brahma.end}`,
+                tone: 'text-emerald-300',
+                clickKey: 'brahma' as MuhurtaKey,
+                clickTime: activeWindows.brahma.start,
+              },
+              {
+                icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+                label: t('abhijit'),
+                time: activeWindows.abhijit.isAuspicious
+                  ? `${activeWindows.abhijit.start}–${activeWindows.abhijit.end}`
+                  : t('ms_td_avoid'),
+                tone: activeWindows.abhijit.isAuspicious ? 'text-emerald-300' : 'text-slate-500',
+                clickKey: activeWindows.abhijit.isAuspicious ? ('abhijit' as MuhurtaKey) : undefined,
+                clickTime: activeWindows.abhijit.start,
+              },
+              {
+                icon: <Target className="w-3.5 h-3.5" />,
+                label:
+                  language === 'or'
+                    ? 'ବିଜୟ ମୁହୂର୍ତ୍ତ'
+                    : language === 'hi'
+                      ? 'विजय मुहूर्त'
+                      : 'Vijaya',
+                time: `${activeWindows.vijaya.start}–${activeWindows.vijaya.end}`,
+                tone: 'text-sky-300',
+                clickKey: 'vijaya' as MuhurtaKey,
+                clickTime: activeWindows.vijaya.start,
+              },
+              {
+                icon: <BellOff className="w-3.5 h-3.5" />,
+                label: t('rahu_kaal'),
+                time: `${activeWindows.rahu.start}–${activeWindows.rahu.end}`,
+                tone: 'text-rose-300',
+              },
+              {
+                icon: <Timer className="w-3.5 h-3.5" />,
+                label: t('yamaganda'),
+                time: `${activeWindows.yamaganda.start}–${activeWindows.yamaganda.end}`,
+                tone: 'text-rose-300',
+              },
+              {
+                icon: <Clock className="w-3.5 h-3.5" />,
+                label: t('gulika'),
+                time: `${activeWindows.gulika.start}–${activeWindows.gulika.end}`,
+                tone: 'text-slate-300',
+              },
+              {
+                icon: <Sunset className="w-3.5 h-3.5" />,
+                label:
+                  language === 'or'
+                    ? 'ଗୋଧୂଳି / ସୂର୍ଯ୍ୟାସ୍ତ'
+                    : language === 'hi'
+                      ? 'गोधूलि / सूर्यास्त'
+                      : 'Sunset / Godhuli',
+                time: activeWindows.sunset,
+                tone: 'text-amber-300',
+                clickKey: 'any' as MuhurtaKey,
+                clickTime: activeWindows.sunset,
+              },
+            ] as Array<{
+              icon: React.ReactNode;
+              label: string;
+              time: string;
+              tone: string;
+              clickKey?: MuhurtaKey;
+              clickTime?: string;
+            }>
+          ).map((w, i) => (
+            <button
+              key={i}
+              type="button"
+              disabled={!w.clickKey || !w.clickTime}
+              onClick={() => w.clickKey && w.clickTime && applyMuhurtaTimeToForm(w.clickKey, w.clickTime)}
+              className={`text-left rounded-2xl border border-white/10 bg-cosmic-950/65 p-2.5 transition-all ${
+                w.clickKey
+                  ? 'hover:border-cosmic-gold/60 hover:bg-cosmic-900 cursor-pointer active:scale-95'
+                  : 'opacity-85 cursor-default'
+              }`}
+            >
+              <div className={`flex items-center gap-1 text-[10px] uppercase tracking-wider ${w.tone}`}>
+                {w.icon}
+                <span className="truncate">{w.label}</span>
+              </div>
+              <div className="mt-1 text-[11px] font-bold text-slate-100 leading-tight font-mono">
+                {fmtT(w.time.split('–')[0])}
+                {w.time.includes('–') ? `–${fmtT(w.time.split('–')[1])}` : ''}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Daily Dishashool (Travel Direction Safety) & Shastric Parihara Strip */}
+        <div
+          data-testid="todo-dishashool-banner"
+          className="rounded-2xl border border-amber-400/25 bg-amber-500/[0.06] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-400/40 px-2.5 py-0.5 text-[10.5px] font-black text-rose-200">
+              <Compass className="w-3 h-3 text-rose-300" />
+              {L('ଆଜିର ଦିଶାଶୂଳ:', 'आज का दिशाशूल:', 'Today’s Dishashool:')} {activeChronometry.dishashool.avoidDirection[language]}
+            </span>
+            <span className="text-[11px] font-bold text-emerald-300">
+              ✓ {activeChronometry.dishashool.safeDirections[language]}
+            </span>
+          </div>
+          <div className="text-[11px] text-amber-100/90">
+            ✦ <span className="font-semibold">{L('ପରିହାର ଉପାୟ:', 'परिहार उपाय:', 'Remedy:')}</span>{' '}
+            {activeChronometry.dishashool.remedy[language]}
+          </div>
+        </div>
+
+        {/* 3-Tab Day Choghadiya (8) • Night Choghadiya (8) • 24 Planetary Horas */}
+        <div className="pt-2 border-t border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] mb-2.5">
+            <div className="flex flex-wrap items-center gap-1.5 bg-cosmic-950/90 border border-white/10 p-1 rounded-xl">
+              <button
+                type="button"
+                data-testid="todo-tab-day-chog"
+                onClick={() => setSlotTab('day_chog')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold cursor-pointer transition ${
+                  slotTab === 'day_chog'
+                    ? 'bg-cosmic-gold text-cosmic-950 font-black'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Sun className="w-3.5 h-3.5" />
+                <span>{L('ଦିବା ଚୌଘଡ଼ିଆ (୮)', 'दिवा चौघड़िया (८)', 'Day Choghadiya (8)')}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="todo-tab-night-chog"
+                onClick={() => setSlotTab('night_chog')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold cursor-pointer transition ${
+                  slotTab === 'night_chog'
+                    ? 'bg-indigo-400 text-cosmic-950 font-black'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Moon className="w-3.5 h-3.5" />
+                <span>{L('ରାତ୍ରି ଚୌଘଡ଼ିଆ (୮)', 'रात्रि चौघड़िया (८)', 'Night Choghadiya (8)')}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="todo-tab-all-horas"
+                onClick={() => setSlotTab('horas')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold cursor-pointer transition ${
+                  slotTab === 'horas'
+                    ? 'bg-amber-400 text-cosmic-950 font-black'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Orbit className="w-3.5 h-3.5" />
+                <span>{L('୨୪ ଗ୍ରହ ହୋରା', '२४ ग्रह होरा', '24 Planetary Horas')}</span>
+              </button>
+            </div>
+            <span className="text-[10.5px] text-slate-400">
+              {L('ଯେକୌଣସି ସ୍ଲଟ୍ କ୍ଲିକ୍ କରି କାର୍ଯ୍ୟ ସମୟ ସେଟ୍ କରନ୍ତୁ', 'समय सेट करने हेतु किसी भी स्लॉट पर क्लिक करें', 'Click any slot to set task time')}
+            </span>
+          </div>
+
+          {slotTab === 'horas' ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">
+              {activeChronometry.allHoras.map((h, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => applyMuhurtaTimeToForm('any', h.startTime)}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer active:scale-95 ${
+                    h.isCurrent && dayKey(activeTargetDate) === dayKey(now)
+                      ? 'ring-2 ring-cosmic-gold bg-cosmic-gold/15 border-cosmic-gold'
+                      : h.kind === 'auspicious'
+                        ? 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-400'
+                        : h.kind === 'inauspicious'
+                          ? 'bg-rose-500/10 border-rose-500/25 hover:border-rose-400'
+                          : 'bg-sky-500/10 border-sky-500/25 hover:border-sky-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-bold text-amber-200 truncate">
+                      {formatNumber(idx + 1)}. {h.planet[language] || h.planet.en}
+                    </span>
+                    <span className="text-[8.5px] text-slate-400">
+                      {h.period === 'day' ? '☀️' : '🌙'}
+                    </span>
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-300 mt-0.5 truncate">
+                    {fmtT(h.startTime)}
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5">
+              {(slotTab === 'night_chog' ? activeChronometry.nightChoghadiya : activeChronometry.dayChoghadiya).map((slot, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => applyMuhurtaTimeToForm('any', slot.startTime)}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer active:scale-95 ${
+                    slot.isCurrent && dayKey(activeTargetDate) === dayKey(now)
+                      ? 'ring-2 ring-cosmic-gold bg-cosmic-gold/15 border-cosmic-gold'
+                      : slot.kind === 'auspicious'
+                        ? 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-400'
+                        : slot.kind === 'inauspicious'
+                          ? 'bg-rose-500/10 border-rose-500/25 hover:border-rose-400'
+                          : 'bg-sky-500/10 border-sky-500/25 hover:border-sky-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={`text-[11px] font-bold ${
+                        slot.kind === 'auspicious'
+                          ? 'text-emerald-300'
+                          : slot.kind === 'inauspicious'
+                            ? 'text-rose-300'
+                            : 'text-sky-300'
+                      }`}
+                    >
+                      {slot.name[language] || slot.name.en}
+                    </span>
+                    {slot.isCurrent && dayKey(activeTargetDate) === dayKey(now) && (
+                      <span className="text-[8px] px-1 py-0.2 rounded bg-amber-400 text-cosmic-950 font-black">
+                        {L('ଏବେ', 'अभी', 'LIVE')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-300 mt-0.5 truncate">
+                    {fmtT(slot.startTime)}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      </TodoFold>
+      </div>
+
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
+      <TodoFold
+        id="finder"
+        tileLabel={L('ମୁହୂର୍ତ୍ତ ଖୋଜ', 'मुहूर्त खोजें', 'Find muhurta')}
+        icon={<Search className="w-5 h-5" />}
+        title={L('ଶୁଭ ମୁହୂର୍ତ୍ତ ଖୋଜନ୍ତୁ', 'शुभ मुहूर्त खोजें', 'Find a good muhurta')}
+        hint={L('ସୁନା, ଗାଡ଼ି, ଘର, ବ୍ୟବସାୟ…', 'सोना, वाहन, घर, व्यापार…', 'Gold, vehicle, home, business…')}
+        open={!!openFolds['finder']}
+        onOpenChange={o => setFold('finder', o)}
+      >
+      {/* Personal Vedic Muhurta Finder (Planner free preview: every range and a clean sheet while PLANNER_ALL_FREE is on) */}
       <MuhurtaFinderPanel
+        allFree={PLANNER_ALL_FREE}
         lat={activeWindows.lat}
         lon={activeWindows.lon}
         cityLabel={activeWindows.locationName[language] || activeWindows.locationName.en}
       />
+      </TodoFold>
+      </div>
+
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
+      <TodoFold
+        id="presets"
+        tileLabel={L('ଦିନଚର୍ଯ୍ୟା', 'दिनचर्या', 'Routines')}
+        icon={<Wand2 className="w-5 h-5" />}
+        title={L('ତିଆରି ଦିନଚର୍ଯ୍ୟା', 'तैयार दिनचर्या', 'Ready routines')}
+        hint={L('ଗୋଟିଏ ଟ୍ୟାପ୍‌ରେ ସାଧନା ଓ କାମ', 'एक टैप में साधना व काम', 'Sadhana and work in one tap')}
+        open={!!openFolds['presets']}
+        onOpenChange={o => setFold('presets', o)}
+      >
+      {/* ═══ 5. 1-CLICK DYNAMIC DAILY WORK & SADHANA PRESETS ═══ */}
+      <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-cosmic-950 grid place-items-center shadow-md">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-bold font-serif text-slate-100">
+                {t('presets_title')}
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                {language === 'or'
+                  ? 'ପ୍ରତ୍ୟେକ ଟେମ୍ପଲେଟ୍ ଆଜିର ପ୍ରକୃତ ସୂର୍ଯ୍ୟୋଦୟ ଓ ମୁହୂର୍ତ୍ତ ସମୟ ସହ ସଂଯୁକ୍ତ'
+                  : language === 'hi'
+                    ? 'सभी टेम्पलेट आज के वास्तविक सूर्योदय व मुहूर्त समय से सिंक हैं'
+                    : 'Every template auto-resolves to today’s real Sunrise, Brahma, Abhijit & Sunset times'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={syncAllTasksToRealMuhurtas}
+            className="px-3 py-1.5 rounded-xl bg-cosmic-950 hover:bg-cosmic-900 border border-cosmic-gold/40 text-[11px] font-bold text-cosmic-gold flex items-center gap-1.5 transition-all"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>
+              {language === 'or'
+                ? 'ଆଜିର ମୁହୂର୍ତ୍ତ ସହ ସମୟ ମିଳାନ୍ତୁ'
+                : language === 'hi'
+                  ? 'आज के मुहूर्त से समय सिंक करें'
+                  : 'Sync Tasks to Real Muhurtas'}
+            </span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-3">
+          {SADHANA_PRESETS.map(p => {
+            const title = p.title[language] || p.title.en;
+            const liveDue = resolvePresetDueTime(p, activeWindows);
+            const catMeta = CATEGORY_META[p.category];
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => addPreset(p)}
+                className="group p-3 rounded-2xl bg-cosmic-950/65 border border-white/10 hover:border-cosmic-gold/50 text-left transition-all active:scale-95 flex items-start gap-2.5"
+              >
+                <div className="w-7 h-7 rounded-lg bg-cosmic-gold/15 text-cosmic-gold grid place-items-center shrink-0 mt-0.5 group-hover:bg-cosmic-gold group-hover:text-cosmic-950 transition-colors">
+                  <Plus className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-100 group-hover:text-cosmic-gold truncate transition-colors">
+                    {title}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400 mt-1">
+                    <Clock className="w-3 h-3 text-cosmic-gold" />
+                    <span className="font-mono text-slate-200">{fmtT(liveDue)}</span>
+                    <span>•</span>
+                    <span className={`px-1.5 py-0.2 rounded border text-[9px] font-bold ${catMeta.badge}`}>
+                      {catMeta.label[language] || catMeta.label.en}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      </TodoFold>
+      </div>
+
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
+      <TodoFold
+        id="focus"
+        tileLabel={L('ଟାଇମର୍', 'टाइमर', 'Timer')}
+        icon={<Timer className="w-5 h-5" />}
+        title={L('ଧ୍ୟାନ ଟାଇମର୍', 'फोकस टाइमर', 'Focus timer')}
+        hint={L('୧ ଘଡ଼ି (୨୪ ମିନିଟ୍) ଓ ଅନ୍ୟ', '1 घटी (24 मिनट) व अन्य', '1 Ghati (24 min) and more')}
+        open={!!openFolds['focus']}
+        onOpenChange={o => setFold('focus', o)}
+      >
+      {/* ═══ 4. BUILT-IN LIVE FOCUS / POMODORO & SADHANA TIMER STUDIO ═══ */}
+      <section className="bg-gradient-to-r from-cosmic-900/80 via-cosmic-950/90 to-indigo-950/70 border border-sky-500/30 rounded-3xl p-5 backdrop-blur-md shadow-xl animate-cosmic-rise">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-600 text-white grid place-items-center shadow-lg shadow-sky-500/20 shrink-0">
+              <Timer className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-sky-300">
+                  {language === 'or'
+                    ? 'ଏକାଗ୍ରତା ଓ ସାଧନା ଟାଇମର୍'
+                    : language === 'hi'
+                      ? 'एकाग्रता एवं साधना टाइमर'
+                      : 'LIVE FOCUS & GHATI TIMER'}
+                </span>
+                {focusTask && (
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-cosmic-gold/20 text-cosmic-gold font-bold truncate max-w-[220px]">
+                    🎯 {getTaskTitle(focusTask)}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-baseline gap-3 mt-1">
+                <span className="text-3xl font-black font-mono text-white tracking-tight">
+                  {fmtTimer(focusRemainingSec)}
+                </span>
+                <span className="text-xs text-slate-400">
+                  {formatNumber(focusProgressPct)}%{' '}
+                  {language === 'or' ? 'ପୂର୍ଣ୍ଣ' : language === 'hi' ? 'पूर्ण' : 'elapsed'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Preset Sprint Buttons + Controls */}
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-start lg:justify-end">
+            {(
+              [
+                { mins: 11, labelOr: '୧୧ମି ଧ୍ୟାନ', labelHi: '११मि ध्यान', labelEn: '11m Dhyana' },
+                { mins: 24, labelOr: '୨୪ମି (୧ ଘଡ଼ି)', labelHi: '२४मि (१ घटी)', labelEn: '24m (1 Ghati)' },
+                { mins: 25, labelOr: '୨୫ମି ପୋମୋଡୋରୋ', labelHi: '२५मि फोकस', labelEn: '25m Focus' },
+                { mins: 48, labelOr: '୪୮ମି (୧ ମୁହୂର୍ତ୍ତ)', labelHi: '४८मि (१ मुहूर्त)', labelEn: '48m (1 Muhurta)' },
+                { mins: 5, labelOr: '୫ମି ବିଶ୍ରାମ', labelHi: '५मि विश्राम', labelEn: '5m Break' },
+              ]
+            ).map(preset => (
+              <button
+                key={preset.mins}
+                type="button"
+                onClick={() => startFocusDuration(preset.mins, focusTaskId || undefined)}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
+                  focusTotalSec === preset.mins * 60
+                    ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                    : 'bg-cosmic-950/70 border-white/10 text-slate-300 hover:border-sky-400/50'
+                }`}
+              >
+                {language === 'or'
+                  ? preset.labelOr
+                  : language === 'hi'
+                    ? preset.labelHi
+                    : preset.labelEn}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => setFocusRunning(r => !r)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md transition-all active:scale-95 ${
+                focusRunning
+                  ? 'bg-amber-500 text-cosmic-950'
+                  : 'bg-gradient-to-r from-sky-400 to-indigo-500 text-white'
+              }`}
+            >
+              {focusRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              <span>
+                {focusRunning
+                  ? language === 'or'
+                    ? 'ଅଟକାନ୍ତୁ'
+                    : language === 'hi'
+                      ? 'रोकें'
+                      : 'Pause'
+                  : language === 'or'
+                    ? 'ଆରମ୍ଭ'
+                    : language === 'hi'
+                      ? 'शुरू करें'
+                      : 'Start'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={resetFocusTimer}
+              className="p-2 rounded-xl bg-cosmic-950 border border-white/10 text-slate-300 hover:text-white transition-colors"
+              title="Reset Timer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+        <div className="mt-3 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-sky-400 via-indigo-400 to-cosmic-gold transition-all duration-500"
+            style={{ width: `${focusProgressPct}%` }}
+          />
+        </div>
+      </section>
+
+      </TodoFold>
+      </div>
+
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
+      <TodoFold
+        id="stats"
+        tileLabel={L('ପ୍ରଗତି', 'प्रगति', 'Progress')}
+        icon={<Trophy className="w-5 h-5" />}
+        title={L('ମୋ ପ୍ରଗତି', 'मेरी प्रगति', 'My progress')}
+        hint={L('୩D କର୍ମ ଚକ୍ର, ଗୁଣ ସନ୍ତୁଳନ, ୭ ଦିନ', '3D कर्म चक्र, गुण संतुलन, 7 दिन', '3D Karma Chakra, guna balance, 7 days')}
+        open={!!openFolds['stats']}
+        onOpenChange={o => setFold('stats', o)}
+      >
+      {/* ═══ 7. PRECISION MULTI-RING KARMA TELEMETRY COCKPIT + REAL 7-DAY ANALYTICS ═══ */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise relative overflow-hidden">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 text-cosmic-950 grid place-items-center shadow-lg shadow-amber-500/20">
+                <Trophy className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-extrabold text-slate-100">
+                  {t('ms_td_progress')}
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  {L(
+                    `ଦୈନିକ କର୍ମ ଓ ତ୍ରିଗୁଣ ଚକ୍ର • ${shortDateLabel(activeTargetDate)}`,
+                    `दैनिक कर्म एवं त्रिगुण चक्र • ${shortDateLabel(activeTargetDate)}`,
+                    `Daily Karma & Guna Rings • ${shortDateLabel(activeTargetDate)}`
+                  )}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <KarmaChakra3D
+            progress={pct * 100}
+            pulse={karmaPulse}
+            sattvaPct={gunaRingMetrics.Sattva.pct}
+            rajasPct={gunaRingMetrics.Rajas.pct}
+            tamasPct={gunaRingMetrics.Tamas.pct}
+            doneCount={doneCount}
+            totalCount={totalCount}
+          />
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+            {[
+              {
+                icon: <Flame className="w-3.5 h-3.5 text-amber-400" />,
+                label: t('ms_td_streak'),
+                value: `${fmtN(streak)} ${t('palm_day')}`,
+              },
+              {
+                icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />,
+                label: t('ms_td_done'),
+                value: fmtN(doneCount),
+              },
+              {
+                icon: <Circle className="w-3.5 h-3.5 text-sky-400" />,
+                label: t('ms_td_open'),
+                value: fmtN(Math.max(0, totalCount - doneCount)),
+              },
+              {
+                icon: <Timer className="w-3.5 h-3.5 text-violet-400" />,
+                label: L('ଆଜିର ଧ୍ୟାନ', 'आज का ध्यान', 'Focused'),
+                value: `${fmtN(focusMinutesActiveDay)} ${t('ms_td_min_short')}`,
+              },
+            ].map((s, i) => (
+              <div
+                key={i}
+                className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-center"
+              >
+                <div className="flex items-center justify-center gap-1 text-[10px] uppercase tracking-wider text-slate-400">
+                  {s.icon}
+                  <span className="truncate">{s.label}</span>
+                </div>
+                <div className="mt-1 text-base font-extrabold text-slate-100 tabular-nums">
+                  {s.value}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Guna Energy Balance + Real Interactive 7-Day Karma Completion Trend */}
+        <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 text-white grid place-items-center shadow-lg shadow-sky-500/20">
+                <Filter className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-extrabold text-slate-100">
+                  {t('ms_td_energy')}
+                </h3>
+                <p className="text-[11px] text-slate-400">{t('ms_td_energy_sub')}</p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {(
+                [
+                  {
+                    key: 'Sattva' as const,
+                    label: L(
+                      'ସତ୍ତ୍ୱ — ଶୁଦ୍ଧତା ଓ ଧ୍ୟାନ',
+                      'सत्त्व — शुद्धता व ध्यान',
+                      'Sattva — Purity & Meditation'
+                    ),
+                    color: 'from-sky-400 to-indigo-500',
+                    chip: 'bg-sky-500/15 border border-sky-400/30 text-sky-200',
+                  },
+                  {
+                    key: 'Rajas' as const,
+                    label: L(
+                      'ରଜଃ — ସକ୍ରିୟ କର୍ମ ଓ କ୍ୟାରିୟର',
+                      'रजः — सक्रिय कर्म व करियर',
+                      'Rajas — Action & Career'
+                    ),
+                    color: 'from-amber-400 to-orange-500',
+                    chip: 'bg-amber-500/15 border border-amber-400/30 text-amber-200',
+                  },
+                  {
+                    key: 'Tamas' as const,
+                    label: L(
+                      'ତମଃ — ବିଶ୍ରାମ ଓ ପୁନର୍ଶକ୍ତି',
+                      'तमः — विश्राम व स्वास्थ्य',
+                      'Tamas — Rest & Recovery'
+                    ),
+                    color: 'from-violet-400 to-purple-500',
+                    chip: 'bg-violet-500/15 border border-violet-400/30 text-violet-200',
+                  },
+                ]
+              ).map(g => {
+                const stat = gunaRingMetrics[g.key];
+                const openCount = energyCounts[g.key];
+                const max = Math.max(
+                  1,
+                  gunaRingMetrics.Sattva.total,
+                  gunaRingMetrics.Rajas.total,
+                  gunaRingMetrics.Tamas.total
+                );
+                const pctW = (stat.total / max) * 100;
+                return (
+                  <div
+                    key={g.key}
+                    className="bg-white/[0.03] p-3 rounded-2xl border border-white/10"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-lg ${g.chip}`}>
+                        {g.label}
+                      </span>
+                      <span className="text-[11px] font-bold text-slate-300 tabular-nums shrink-0">
+                        {fmtN(stat.done)}/{fmtN(stat.total)} · {fmtN(openCount)} {t('ms_td_open')}
+                      </span>
+                    </div>
+                    <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full bg-gradient-to-r ${g.color} transition-all duration-700`}
+                        style={{ width: `${Math.max(stat.total > 0 ? 6 : 0, pctW)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 100% Real Interactive 7-Day Completion History (Every Bar Shows Exact Real Done/Total) */}
+          <div className="bg-black/35 border border-white/10 rounded-2xl p-3.5">
+            <div className="flex items-center justify-between text-[11px] font-bold text-amber-300 mb-3">
+              <span>
+                {L(
+                  'ବିଗତ ୭ ଦିନର ପ୍ରକୃତ କର୍ମ ରେକର୍ଡ',
+                  'पिछले ७ दिनों का वास्तविक कर्म रिकॉर्ड',
+                  'Real 7-Day Karma Record'
+                )}
+              </span>
+              <span className="font-mono text-slate-300 text-[10.5px]">
+                🔥 {fmtN(streak)} {L('ଦିନ ଧାରା', 'दिन धारा', 'day streak')}
+              </span>
+            </div>
+            <div className="grid grid-cols-7 gap-2 items-end h-24">
+              {past7DaysHistory.map(row => {
+                const denom = Math.max(1, row.scheduled);
+                const ratio = row.scheduled > 0 ? Math.round((row.done / denom) * 100) : 0;
+                const isSelectedDay = dayKey(activeTargetDate) === row.key;
+                return (
+                  <button
+                    key={row.key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCalendarDate(row.date);
+                      setCalendarFilter(row.isToday ? 'today' : 'custom_date');
+                    }}
+                    title={`${row.key}: ${row.done}/${row.scheduled}`}
+                    className="flex flex-col items-center gap-1 h-full justify-end group cursor-pointer"
+                  >
+                    <span className="text-[9px] font-mono font-bold text-slate-400 group-hover:text-amber-300 tabular-nums">
+                      {fmtN(row.done)}/{fmtN(row.scheduled)}
+                    </span>
+                    <div
+                      className={`w-full flex-1 rounded-lg overflow-hidden flex items-end border transition-colors ${
+                        isSelectedDay
+                          ? 'bg-amber-400/10 border-amber-400/50'
+                          : 'bg-white/[0.04] border-white/5 group-hover:border-amber-400/35'
+                      }`}
+                    >
+                      <div
+                        className="w-full bg-gradient-to-t from-amber-500 via-amber-400 to-emerald-400 rounded-md transition-all duration-500"
+                        style={{
+                          height: row.done > 0 ? `${Math.max(14, ratio)}%` : '0%',
+                        }}
+                      />
+                    </div>
+                    <span
+                      className={`text-[9.5px] font-bold ${
+                        row.isToday ? 'text-amber-300' : 'text-slate-400'
+                      }`}
+                    >
+                      {row.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      </TodoFold>
+      </div>
+
+      <div className="basis-[calc(25%-0.375rem)] grow-0 shrink-0">
+      <TodoFold
+        id="new"
+        tileLabel={L('ନୂଆ କାମ', 'नया काम', 'New task')}
+        icon={<Plus className="w-5 h-5" />}
+        title={L('ନୂଆ କାମ: ପୂରା ବିକଳ୍ପ', 'नया काम: पूरे विकल्प', 'New task: all options')}
+        hint={L('ଦୋହରାଇବା, ଗୁଣ, ରିଙ୍ଗଟୋନ୍, ଉପ-କାମ', 'दोहराना, गुण, रिंगटोन, उप-काम', 'Repeat, guna, ringtone, sub-tasks')}
+        open={!!openFolds['new']}
+        onOpenChange={o => setFold('new', o)}
+      >
+      {/* ═══ 6. ADVANCED TASK CREATION WORKSTATION ═══ */}
+      <section className="bg-gradient-to-br from-[#0B1228]/95 via-[#090F22]/95 to-[#060A18]/95 border border-amber-400/25 rounded-3xl p-5 sm:p-6 shadow-2xl animate-cosmic-rise">
+        <div className="flex items-start gap-3 mb-4">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cosmic-gold to-cosmic-saffron text-cosmic-950 grid place-items-center shadow-lg shadow-cosmic-gold/20 shrink-0">
+            <Plus className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-base sm:text-lg font-bold font-serif bg-gradient-to-r from-cosmic-gold via-yellow-200 to-cosmic-saffron bg-clip-text text-transparent">
+              {t('add_task')}
+            </h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">{t('ms_td_form_sub')}</p>
+          </div>
+        </div>
+
+        <form onSubmit={addTask} className="space-y-4">
+          <div className="flex flex-col md:flex-row gap-3">
+            <input
+              type="text"
+              value={newTitle}
+              onChange={e => setNewTitle(e.target.value)}
+              placeholder={t('task_placeholder')}
+              className="flex-1 bg-cosmic-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-cosmic-gold transition-colors"
+            />
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={categorySel}
+                onChange={e => setCategorySel(e.target.value as TaskCategory)}
+                className="bg-cosmic-950 border border-slate-800 rounded-xl px-3 py-3 text-xs text-slate-200 focus:outline-none focus:border-cosmic-gold cursor-pointer"
+              >
+                {(Object.keys(CATEGORY_META) as TaskCategory[]).map(catKey => (
+                  <option key={catKey} value={catKey}>
+                    {CATEGORY_META[catKey].label[language] || CATEGORY_META[catKey].label.en}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={energy}
+                onChange={e => setEnergy(e.target.value as VedicTask['energyAlignment'])}
+                className="bg-cosmic-950 border border-slate-800 rounded-xl px-3 py-3 text-xs text-cosmic-gold focus:outline-none focus:border-cosmic-gold cursor-pointer"
+              >
+                <option value="Sattva">{L('ସତ୍ତ୍ୱ (ଶୁଦ୍ଧତା)', 'सत्त्व (शुद्धता)', 'Sattva (Purity)')}</option>
+                <option value="Rajas">{L('ରଜଃ (କର୍ମ)', 'रजः (कर्म)', 'Rajas (Action)')}</option>
+                <option value="Tamas">{L('ତମଃ (ବିଶ୍ରାମ)', 'तमः (विश्राम)', 'Tamas (Rest)')}</option>
+              </select>
+
+              <button
+                type="submit"
+                className="bg-gradient-to-r from-amber-400 via-cosmic-gold to-amber-500 text-cosmic-950 font-black px-6 py-3 rounded-xl text-xs hover:brightness-110 transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/20 active:scale-95 shrink-0 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                {t('add_task')}
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-cosmic-950/75 border border-white/10 rounded-2xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                <CalendarIcon className="w-3.5 h-3.5" />
+                <span>
+                  {L(
+                    'କାର୍ଯ୍ୟର ଆବୃତ୍ତି ଓ ଶୁଭ ସମୟ',
+                    'कार्य की पुनरावृत्ति व शुभ समय',
+                    'Task Frequency & Astronomical Sync'
+                  )}
+                </span>
+              </div>
+
+              {/* Quick Astronomical Window Fill Chips */}
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                <span className="text-slate-400">
+                  {L('ଶୀଘ୍ର ଚୟନ:', 'त्वरित चुनें:', 'Quick Sync:')}
+                </span>
+                {[
+                  { label: t('brahma_muhurta'), key: 'brahma' as MuhurtaKey, tStr: activeWindows.brahma.start },
+                  { label: t('sunrise'), key: 'any' as MuhurtaKey, tStr: activeWindows.sunrise },
+                  { label: t('abhijit'), key: 'abhijit' as MuhurtaKey, tStr: activeWindows.abhijit.start },
+                  {
+                    label: L('ବିଜୟ', 'विजय', 'Vijaya'),
+                    key: 'vijaya' as MuhurtaKey,
+                    tStr: activeWindows.vijaya.start,
+                  },
+                ].map(chip => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() => applyMuhurtaTimeToForm(chip.key, chip.tStr)}
+                    className="px-2 py-0.5 rounded-lg bg-cosmic-900 hover:bg-cosmic-800 border border-amber-400/30 text-amber-200 font-semibold cursor-pointer"
+                  >
+                    {chip.label} ({fmtT(chip.tStr)})
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(
+                [
+                  {
+                    key: 'daily' as const,
+                    label: t('freq_daily'),
+                    desc: L('ପ୍ରତିଦିନ', 'प्रतिदिन', 'Every day'),
+                  },
+                  {
+                    key: 'weekly' as const,
+                    label: t('freq_weekly'),
+                    desc: L('ନିର୍ଦ୍ଦିଷ୍ଟ ବାର', 'निश्चित वार', 'Specific days'),
+                  },
+                  {
+                    key: 'specific_date' as const,
+                    label: t('freq_specific_date'),
+                    desc: L('ନିର୍ଦ୍ଦିଷ୍ଟ ତାରିଖ', 'एक निश्चित तिथि', 'One-time date'),
+                  },
+                  {
+                    key: 'muhurta_sync' as const,
+                    label: t('freq_muhurta_sync'),
+                    desc: L('ଶୁଭ ମୁହୂର୍ତ୍ତ ସହ', 'शुभ मुहूर्त सिंक', 'Auspicious sync'),
+                  },
+                ]
+              ).map(f => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setFrequencySel(f.key)}
+                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    frequencySel === f.key
+                      ? 'bg-amber-400/15 border-amber-400 text-amber-200 font-bold shadow-md'
+                      : 'bg-cosmic-900/40 border-white/10 text-slate-300 hover:border-amber-400/35'
+                  }`}
+                >
+                  <div className="text-xs font-bold">{f.label}</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">{f.desc}</div>
+                </button>
+              ))}
+            </div>
+
+            {frequencySel === 'weekly' && (
+              <div className="pt-2 border-t border-white/5 animate-fade-in">
+                <div className="text-[11px] text-slate-400 mb-2">
+                  {L('ସପ୍ତାହର ବାର ଚୟନ କରନ୍ତୁ:', 'सप्ताह के वार चुनें:', 'Select Weekdays:')}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {WEEKDAY_METADATA.map(w => {
+                    const active = selectedWeekdays.includes(w.index);
+                    return (
+                      <button
+                        key={w.index}
+                        type="button"
+                        onClick={() => toggleWeekday(w.index)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          active
+                            ? 'bg-amber-400 text-cosmic-950 shadow-md'
+                            : 'bg-cosmic-900 border border-white/10 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {w.short[language] || w.short.en}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {frequencySel === 'specific_date' && (
+              <div className="pt-2 border-t border-white/5 animate-fade-in flex flex-col sm:flex-row gap-3 items-center">
+                <label className="text-[11px] text-slate-400 flex items-center gap-2">
+                  <CalendarIcon className="w-3.5 h-3.5 text-amber-400" />
+                  <span>{t('cal_select_date')}:</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowDatePicker(true)}
+                  className="px-4 py-2 rounded-xl bg-cosmic-900 hover:bg-cosmic-800 border border-amber-400/50 text-xs font-bold text-amber-300 flex items-center gap-2 transition-all cursor-pointer"
+                >
+                  <CalendarIcon className="w-4 h-4" />
+                  <span>{dueDate || todayStr()}</span>
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-white/5 items-center">
+              <div className="sm:col-span-4 flex items-center gap-2">
+                <label className="text-[11px] text-slate-400 flex items-center gap-1.5 shrink-0">
+                  <Clock className="w-3.5 h-3.5 text-amber-400" />
+                  <span>{L('ସମୟ:', 'समय:', 'Time:')}</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowTimePicker(true)}
+                  className="w-full bg-cosmic-900 hover:bg-cosmic-800 border border-amber-400/45 rounded-xl px-3 py-2 text-xs font-bold text-amber-200 flex items-center justify-between cursor-pointer"
+                >
+                  <span className="font-mono">{fmtT(dueTime)}</span>
+                  <span className="text-[10px] text-slate-400 uppercase">
+                    ⌚ {L('ବାଛନ୍ତୁ', 'चुनें', 'Dial')}
+                  </span>
+                </button>
+              </div>
+
+              <div className="sm:col-span-5 flex items-center gap-2">
+                <label className="text-[11px] text-slate-400 flex items-center gap-1 shrink-0">
+                  <Bell className="w-3.5 h-3.5 text-amber-400" />
+                  <span>{L('ଧ୍ୱନି:', 'ध्वनि:', 'Tone:')}</span>
+                </label>
+                {(() => {
+                  const isCustomSelected =
+                    ringtoneSel.startsWith('custom:') || ringtoneSel === 'custom';
+                  const activeBuilt = getBuiltinRingtone(ringtoneSel);
+                  const activeCustomSong = customSongs.find(
+                    s =>
+                      s.id === customRingtoneIdSel ||
+                      `custom:${s.id}` === ringtoneSel
+                  );
+                  const displayName = isCustomSelected
+                    ? activeCustomSong?.name ||
+                      customAudioNameSel ||
+                      legacyCustomAudio?.name ||
+                      L('ନିଜସ୍ୱ ଗୀତ', 'कस्टम गाना', 'My Song')
+                    : activeBuilt.name[language] || activeBuilt.name.en;
+                  const isPlayingFormTone = previewingRingtone === `form:${ringtoneSel}`;
+
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        data-testid="open-ringtone-studio-btn"
+                        onClick={() => {
+                          setRingtoneStudioTargetTaskId(null);
+                          setShowRingtoneStudio(true);
+                        }}
+                        className="flex-1 min-w-0 bg-cosmic-900 hover:bg-cosmic-800 border border-amber-400/40 hover:border-amber-400 rounded-xl px-2.5 py-2 text-xs font-bold text-amber-100 flex items-center justify-between gap-2 transition-all cursor-pointer"
+                        title={L(
+                          `ରିଙ୍ଗଟୋନ୍ ଷ୍ଟୁଡିଓ ଖୋଲନ୍ତୁ (${fmtN(BUILTIN_RINGTONES.length)}ଟି ଶ୍ରେଷ୍ଠ ଧ୍ୱନି + ନିଜ ଗୀତ)`,
+                          `रिंगटोन स्टूडियो खोलें (${fmtN(BUILTIN_RINGTONES.length)} श्रेष्ठ धुन + अपना गाना)`,
+                          `Open Ringtone Studio (${BUILTIN_RINGTONES.length} Luxury Tones + My Songs)`
+                        )}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          {isCustomSelected ? (
+                            <span className="w-5 h-5 rounded-md bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+                              <Music className="w-3 h-3" />
+                            </span>
+                          ) : (
+                            <span
+                              className="w-5 h-5 rounded-md flex items-center justify-center shrink-0"
+                              style={{
+                                backgroundColor: `${activeBuilt.color}26`,
+                                color: activeBuilt.color,
+                              }}
+                            >
+                              <RingtoneVectorIcon iconKey={activeBuilt.iconKey} className="w-3 h-3" />
+                            </span>
+                          )}
+                          <span className="truncate">{displayName}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/35 text-[9.5px] font-black text-amber-300 shrink-0">
+                          <Headphones className="w-3 h-3" />
+                          <span>{fmtN(BUILTIN_RINGTONES.length + customSongs.length)}</span>
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="preview-form-ringtone-btn"
+                        onClick={() =>
+                          void testRingtone(ringtoneSel, {
+                            previewKey: `form:${ringtoneSel}`,
+                            customRingtoneId: customRingtoneIdSel,
+                          })
+                        }
+                        className={`p-2 rounded-xl border text-xs font-bold shrink-0 cursor-pointer transition-all ${
+                          isPlayingFormTone
+                            ? 'bg-emerald-400 text-cosmic-950 border-emerald-300 shadow-md shadow-emerald-500/30'
+                            : 'bg-cosmic-900 border-amber-400/40 text-amber-300 hover:bg-cosmic-800'
+                        }`}
+                        title={
+                          isPlayingFormTone
+                            ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop preview')
+                            : L('ଧ୍ୱନି ଶୁଣନ୍ତୁ', 'ध्वनि सुनें', 'Preview tone')
+                        }
+                      >
+                        {isPlayingFormTone ? (
+                          <Pause className="w-3.5 h-3.5 fill-current" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                        )}
+                      </button>
+                    </>
+                  );
+                })()}
+              </div>
+
+              <div className="sm:col-span-3 flex items-center justify-end gap-1.5">
+                <label className="cursor-pointer px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500/15 to-teal-500/15 hover:from-emerald-500/25 hover:to-teal-500/25 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold flex items-center gap-1.5 transition-all w-full justify-center">
+                  <Upload className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  <span className="truncate">
+                    {L('ନିଜ ଗୀତ ଯୋଡ଼ନ୍ତୁ', 'अपना गाना लगाएँ', 'Upload Song')}
+                  </span>
+                  <input
+                    type="file"
+                    accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
+                    onChange={e => void handleAudioUpload(e)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Real-Time Astronomical Muhurta Safety Check for Chosen Time */}
+            {formTimeSafety && (
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px] font-semibold border ${
+                  formTimeSafety.level === 'caution'
+                    ? 'bg-rose-500/12 border-rose-400/40 text-rose-200'
+                    : formTimeSafety.level === 'auspicious'
+                      ? 'bg-emerald-500/12 border-emerald-400/35 text-emerald-200'
+                      : 'bg-white/[0.03] border-white/10 text-slate-300'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {formTimeSafety.level === 'caution' ? (
+                    <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                  ) : (
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  )}
+                  <span>
+                    {L('ମୁହୂର୍ତ୍ତ ଯାଞ୍ଚ:', 'मुहूर्त जाँच:', 'Real Muhurta Check:')}{' '}
+                    <b>{formTimeSafety.label[language]}</b>
+                  </span>
+                </div>
+                {formTimeSafety.level === 'caution' && formTimeSafety.suggestedTime12 && formTimeSafety.suggestedLabel && (
+                  <button
+                    type="button"
+                    onClick={() => applyMuhurtaTimeToForm('any', formTimeSafety.suggestedTime12!)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-cosmic-950 font-black text-[10.5px] transition-colors cursor-pointer"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    <span>
+                      {L(
+                        `ଶୁଭ ସମୟକୁ ବଦଳାନ୍ତୁ (${fmtT(formTimeSafety.suggestedTime12)})`,
+                        `शुभ समय पर बदलें (${fmtT(formTimeSafety.suggestedTime12)})`,
+                        `Shift to ${formTimeSafety.suggestedLabel.en} (${fmtT(formTimeSafety.suggestedTime12)})`
+                      )}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAdvanced(v => !v)}
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300/90 hover:text-amber-200 transition-colors cursor-pointer"
+          >
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform ${showAdvanced ? 'rotate-180' : ''}`}
+            />
+            {t('ms_td_more')}
+          </button>
+
+          {showAdvanced && (
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-cosmic-950/50 border border-white/10 rounded-2xl p-4 animate-cosmic-rise">
+              <label className="text-[11px] text-slate-400 space-y-1">
+                {t('ms_td_muhurta')}
+                <select
+                  value={muhurtaSel}
+                  onChange={e => setMuhurtaSel(e.target.value as MuhurtaKey)}
+                  className="block w-full bg-cosmic-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400 cursor-pointer"
+                >
+                  <option value="any">{t('ms_td_any')}</option>
+                  <option value="brahma">{t('brahma_muhurta')}</option>
+                  <option value="abhijit">{t('abhijit')}</option>
+                  <option value="vijaya">{L('ବିଜୟ ମୁହୂର୍ତ୍ତ', 'विजय मुहूर्त', 'Vijaya Muhurta')}</option>
+                </select>
+              </label>
+
+              <label className="text-[11px] text-slate-400 space-y-1">
+                {t('ms_td_priority')}
+                <select
+                  value={prioritySel}
+                  onChange={e => setPrioritySel(e.target.value as PriorityLevel)}
+                  className="block w-full bg-cosmic-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400 cursor-pointer"
+                >
+                  <option value="high">{t('ms_td_high')}</option>
+                  <option value="medium">{t('ms_td_med')}</option>
+                  <option value="low">{t('ms_td_low')}</option>
+                </select>
+              </label>
+
+              <label className="text-[11px] text-slate-400 space-y-1">
+                {L('ଫୋକସ୍ ଅବଧି', 'फोकस अवधि', 'Focus Target')}
+                <select
+                  value={estimatedMinsSel}
+                  onChange={e => setEstimatedMinsSel(Number(e.target.value))}
+                  className="block w-full bg-cosmic-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400 cursor-pointer"
+                >
+                  <option value={11}>{L('୧୧ ମିନିଟ୍', '११ मिनट', '11 min')}</option>
+                  <option value={24}>{L('୨୪ ମିନିଟ୍ (୧ ଘଡ଼ି)', '२४ मिनट (१ घटी)', '24 min (1 Ghati)')}</option>
+                  <option value={25}>{L('୨୫ ମିନିଟ୍ (ପୋମୋଡୋରୋ)', '२५ मिनट (पोमोडोरो)', '25 min (Pomodoro)')}</option>
+                  <option value={48}>{L('୪୮ ମିନିଟ୍ (୧ ମୁହୂର୍ତ୍ତ)', '४८ मिनट (१ मुहूर्त)', '48 min (1 Muhurta)')}</option>
+                  <option value={60}>{L('୬୦ ମିନିଟ୍', '६० मिनट', '60 min')}</option>
+                </select>
+              </label>
+
+              <label className="text-[11px] text-slate-400 space-y-1">
+                {L(
+                  'ଉପ-କାର୍ଯ୍ୟ (କମା ଦେଇ ଲେଖନ୍ତୁ)',
+                  'उप-कार्य (कॉमा से लिखें)',
+                  'Subtasks (comma separated)'
+                )}
+                <input
+                  type="text"
+                  value={subtaskDraft}
+                  onChange={e => setSubtaskDraft(e.target.value)}
+                  placeholder={L('ପଦକ୍ଷେପ ୧, ପଦକ୍ଷେପ ୨...', 'चरण १, चरण २...', 'Step 1, Step 2...')}
+                  className="block w-full bg-cosmic-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                />
+              </label>
+            </div>
+          )}
+        </form>
+      </section>
+
+      </TodoFold>
+      </div>
+      </nav>
+
     </div>
   );
 };

@@ -19,6 +19,7 @@ import {
   Orbit,
   Sparkles,
   Sun,
+  ChevronDown,
 } from 'lucide-react';
 import {
   VEDIC_WATCH_LOGOS,
@@ -36,6 +37,8 @@ interface VedicWatch3DProps {
   chronometry?: LiveAstroChronometry;
   activeStateEn?: string;
   onOpenViralCard?: () => void;
+  /** Phone Planner: hora, choghadiya, ghati, prahar and the arc legend sit behind a "Full details" button. */
+  compact?: boolean;
 }
 
 const WATCH_LOGO_STORAGE_KEY = 'vedic_watch_active_logo_v2';
@@ -60,7 +63,9 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
   chronometry: chronometryProp,
   activeStateEn,
   onOpenViralCard,
+  compact = false,
 }) => {
+  const [showDetails, setShowDetails] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { t, formatNumber, formatTime, language } = useI18n();
   const L = (orText: string, hiText: string, enText: string) =>
@@ -466,6 +471,22 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
             </div>
           </div>
 
+          {compact && (
+            <button
+              type="button"
+              data-testid="vedic-watch-details-btn"
+              aria-expanded={showDetails}
+              aria-controls="vedic-watch-details"
+              onClick={() => setShowDetails(v => !v)}
+              className="dj-3d-press w-full min-h-[2.75rem] rounded-xl border border-white/10 bg-white/[0.04] text-[0.8125rem] font-semibold text-amber-200 flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {showDetails
+                ? L('ବିବରଣୀ ଲୁଚାନ୍ତୁ', 'विवरण छिपाएँ', 'Hide details')
+                : L('ହୋରା, ଚୌଘଡ଼ିଆ, ଘଡ଼ି, ପ୍ରହର', 'होरा, चौघड़िया, घटी, प्रहर', 'Hora, Choghadiya, Ghati, Prahar')}
+              <ChevronDown className={`w-4 h-4 transition-transform ${showDetails ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+          )}
+          <div id="vedic-watch-details" hidden={compact && !showDetails} className="space-y-3.5">
           {/* Live Planetary Hora + Live Choghadiya */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
@@ -599,6 +620,7 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
               <span>{t('rahu_kaal')}</span>
             </div>
+          </div>
           </div>
         </div>
       </div>
