@@ -8,19 +8,16 @@ import { ORIGINAL_TRACK_DEFS, buildOriginalScore, parseMelody } from '../core/au
 import { renderOriginalTrack } from '../core/audio/originalMusicSynth';
 import { RINGTONE_TUNE_DEFS } from '../core/audio/ringtoneTunes';
 import {
-  CUSTOM_TONE_ID,
   DEFAULT_BELL_SETTINGS,
-  RINGTONE_CATEGORIES,
   RINGTONE_MADE_BY,
   SACRED_RINGTONE_CATALOG,
   encodeAudioBufferToWavBlob,
   getBellRingtoneSettings,
-  getRingtoneById,
+  notificationSoundLengthMs,
   playQuickHeaderBellChime,
-  ringtoneLoopSeconds,
   saveBellRingtoneSettings,
   startRingtonePreview,
-  type BellRingtoneSettings,
+  stopRingtonePreview,
 } from '../core/audio/sacredRingtoneEngine';
 import { BellRingtoneStudioBody, SacredBellRingtoneModal } from '../components/common/SacredBellRingtoneModal';
 
@@ -62,35 +59,34 @@ function renderBody(lang: 'or' | 'hi' | 'en'): string {
 }
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
-describe('Bell and ringtones (Settings) — only sounds the app makes itself', () => {
+describe('Notification sound (Settings) — short sounds the app makes itself', () => {
   afterEach(() => {
     saveBellRingtoneSettings(DEFAULT_BELL_SETTINGS);
   });
 
-  it('offers 3 bells, 6 short ringtone tunes and the 6 DivyaJyoti Originals — no bundled recordings', () => {
-    expect(SACRED_RINGTONE_CATALOG).toHaveLength(15);
-    expect(new Set(SACRED_RINGTONE_CATALOG.map((t) => t.id)).size).toBe(15);
-    expect(SACRED_RINGTONE_CATALOG.filter((t) => t.category === 'bell').map((t) => t.id)).toEqual([
+  it('offers only short notification sounds: bells struck by the app, no music, no files', () => {
+    expect(SACRED_RINGTONE_CATALOG.map((t) => t.id)).toEqual([
       'temple_bell_432',
       'temple_bell_528',
       'aarti_twin_bell',
+      'notify_ding',
+      'notify_two_tone',
+      'notify_three_tone',
     ]);
-    const tunes = SACRED_RINGTONE_CATALOG.filter((t) => t.category === 'tune');
-    expect(tunes.map((t) => t.id)).toEqual([...RINGTONE_TUNE_DEFS, ...ORIGINAL_TRACK_DEFS].map((d) => d.id));
+    const musicIds = new Set([...RINGTONE_TUNE_DEFS, ...ORIGINAL_TRACK_DEFS].map((d) => d.id));
     for (const t of SACRED_RINGTONE_CATALOG) {
-      // a bell the synthesiser strikes, or a sargam score it plays — never a file path or URL
-      expect(t.sourceType === 'synth_bell' ? Boolean(t.synthFreqHz) : Boolean(t.tune)).toBe(true);
+      expect(musicIds.has(t.id), t.id).toBe(false);
+      expect(t.strikes.length).toBeGreaterThan(0);
+      expect(t.strikes.length).toBeLessThanOrEqual(3);
+      // a notification, not a song: the last bell is struck within half a second
+      expect((t.strikes.length - 1) * t.gapMs).toBeLessThanOrEqual(500);
+      expect(notificationSoundLengthMs(t)).toBeLessThanOrEqual(4000);
       expect(JSON.stringify(t)).not.toMatch(/\.mp3|\.wav|https?:|\.\/audio\//i);
     }
-    expect(RINGTONE_CATEGORIES.map((c) => c.id)).toEqual(['all', 'bell', 'tune']);
   });
 
   it('every name and line is in its own script and makes no licence or healing claim', () => {
-    const texts = [
-      ...SACRED_RINGTONE_CATALOG.flatMap((t) => [t.name, t.moodTag]),
-      ...RINGTONE_CATEGORIES.map((c) => c.label),
-      RINGTONE_MADE_BY,
-    ];
+    const texts = [...SACRED_RINGTONE_CATALOG.flatMap((t) => [t.name, t.moodTag]), RINGTONE_MADE_BY];
     for (const t of texts) {
       expect(ODIA.test(t.or), t.or).toBe(true);
       expect(DEVANAGARI.test(t.hi), t.hi).toBe(true);
@@ -114,9 +110,7 @@ describe('Bell and ringtones (Settings) — only sounds the app makes itself', (
       const loop = buildOriginalScore(def).loopSec;
       expect(loop).toBeGreaterThan(6);
       expect(loop).toBeLessThan(16);
-      expect(ringtoneLoopSeconds(getRingtoneById(def.id))).toBe(Math.round(loop));
     }
-    expect(ringtoneLoopSeconds(getRingtoneById('temple_bell_432'))).toBeNull();
   });
 
   it('the ringtone tunes render as clean, even, seamless audio', { timeout: 120_000 }, async () => {
@@ -150,25 +144,18 @@ describe('Bell and ringtones (Settings) — only sounds the app makes itself', (
     }
   });
 
-  it('keeps the choice, and moves anyone on a removed recording back to the temple bell', () => {
+  it('keeps the choice, and moves anyone on music or an own file back to the temple bell', () => {
     expect(getBellRingtoneSettings()).toEqual(DEFAULT_BELL_SETTINGS);
-    saveBellRingtoneSettings({ activeToneId: 'dj_ring_bansuri', clipDurationSec: 15, startOffsetSec: 22, playQuickChimeOnOpen: false });
-    const s = getBellRingtoneSettings();
-    expect(s).toMatchObject({ activeToneId: 'dj_ring_bansuri', clipDurationSec: 15, startOffsetSec: 22, playQuickChimeOnOpen: false });
-
-    // Old saved choices: recorded MP3s, the Om WAV and "full length" are gone
-    for (const old of ['rom_lofi_sweetheart', 'om_sacred_wav', 'pce_infinite_peace']) {
+    saveBellRingtoneSettings({ activeToneId: 'notify_two_tone', playQuickChimeOnOpen: false });
+    expect(getBellRingtoneSettings()).toEqual({ activeToneId: 'notify_two_tone', playQuickChimeOnOpen: false });
+    // Old saved choices: recordings, ringtone tunes, Originals and own files are gone
+    for (const old of ['rom_lofi_sweetheart', 'om_sacred_wav', 'dj_ring_bansuri', ORIGINAL_TRACK_DEFS[0].id, 'custom_user_upload']) {
       expect(saveBellRingtoneSettings({ activeToneId: old }).activeToneId).toBe('temple_bell_432');
     }
-    expect(saveBellRingtoneSettings({ clipDurationSec: 0 as unknown as BellRingtoneSettings['clipDurationSec'] }).clipDurationSec).toBe(30);
-    expect(saveBellRingtoneSettings({ startOffsetSec: 500 }).startOffsetSec).toBe(60);
-    // Own file: only while its name is known
-    expect(saveBellRingtoneSettings({ activeToneId: CUSTOM_TONE_ID, customTrackName: undefined }).activeToneId).toBe('temple_bell_432');
-    expect(saveBellRingtoneSettings({ activeToneId: CUSTOM_TONE_ID, customTrackName: 'my.mp3' }).activeToneId).toBe(CUSTOM_TONE_ID);
-    // Playing an own file needs the file
-    expect(startRingtonePreview(CUSTOM_TONE_ID, {})).toBe(false);
-    // The quick chime never throws (no Web Audio in this test run)
+    // No Web Audio in this test run: nothing throws
     expect(() => playQuickHeaderBellChime()).not.toThrow();
+    expect(() => startRingtonePreview('notify_ding')).not.toThrow();
+    stopRingtonePreview();
   });
 
   it('encodes PCM WAV buffers with a valid RIFF/WAVE header', async () => {
@@ -189,37 +176,25 @@ describe('Bell and ringtones (Settings) — only sounds the app makes itself', (
   });
 
   it.each([
-    ['or', 'ଆପଣ ବାଛିଥିବା ଧ୍ୱନି', 'ମନ୍ଦିରର ପିତ୍ତଳ ଘଣ୍ଟି', 'ଦିବ୍ୟଜ୍ୟୋତି ମୌଳିକ', 'ସବୁ (୧୫)', '୩୦ ସେକେଣ୍ଡ', 'ଅନ୍ୟ କାହାର ରେକର୍ଡିଂ ନାହିଁ'],
-    ['hi', 'आपकी चुनी ध्वनि', 'मंदिर की पीतल घंटी', 'दिव्यज्योति ओरिजिनल', 'सभी (१५)', '३० सेकंड', 'किसी और की रिकॉर्डिंग नहीं'],
-    ['en', 'Your chosen sound', 'Brass temple bell', 'DivyaJyoti Original', 'All (15)', '30 sec', 'anyone else’s recording'],
-  ] as const)('%s: themed sheet with every sound, honest note and no old claims', (lang, chosen, bell, madeBy, all, clip, note) => {
+    ['or', 'ଆପଣ ବାଛିଥିବା ଧ୍ୱନି', 'ମନ୍ଦିରର ପିତ୍ତଳ ଘଣ୍ଟି', 'ଦିବ୍ୟଜ୍ୟୋତି ମୌଳିକ', 'ଛୋଟ ସୂଚନା ଧ୍ୱନି'],
+    ['hi', 'आपकी चुनी ध्वनि', 'मंदिर की पीतल घंटी', 'दिव्यज्योति ओरिजिनल', 'छोटी सूचना ध्वनियाँ'],
+    ['en', 'Your chosen sound', 'Brass temple bell', 'DivyaJyoti Original', 'short notification sounds'],
+  ] as const)('%s: themed sheet with the notification sounds only', (lang, chosen, bell, madeBy, note) => {
     const html = renderBody(lang);
     const t = text(html);
-    for (const id of [
-      'ringtone-active-card',
-      'ring-active-bell-btn',
-      'ringtone-chime-toggle',
-      'ringtone-clip-15',
-      'ringtone-clip-30',
-      'ringtone-clip-60',
-      'ringtone-cat-all',
-      'ringtone-cat-bell',
-      'ringtone-cat-tune',
-      'ringtone-list',
-      'ringtone-custom-section',
-      'upload-custom-ringtone-btn',
-      'ringtone-made-note',
-    ]) {
+    for (const id of ['ringtone-active-card', 'ring-active-bell-btn', 'ringtone-chime-toggle', 'ringtone-list', 'ringtone-made-note']) {
       expect(html, id).toContain(`data-testid="${id}"`);
     }
-    expect((html.match(/data-testid="ringtone-card-/g) || []).length).toBe(15);
-    expect((html.match(/data-testid="ringtone-play-/g) || []).length).toBe(15);
-    for (const s of [chosen, bell, madeBy, all, clip, note]) expect(t).toContain(s);
+    for (const gone of ['ringtone-clip-', 'ringtone-cat-', 'ringtone-custom-section', 'upload-custom-ringtone-btn']) {
+      expect(html, gone).not.toContain(`data-testid="${gone}`);
+    }
+    expect((html.match(/data-testid="ringtone-card-/g) || []).length).toBe(SACRED_RINGTONE_CATALOG.length);
+    expect((html.match(/data-testid="ringtone-play-/g) || []).length).toBe(SACRED_RINGTONE_CATALOG.length);
+    for (const s of [chosen, bell, madeBy, note]) expect(t).toContain(s);
     expect(t).not.toMatch(CLAIMS);
     expect(t).not.toMatch(/NaN|undefined/);
-    // the default bell is the one marked as chosen
     expect(html).toMatch(/data-testid="ringtone-set-temple_bell_432" aria-pressed="true"/);
-    expect((html.match(/aria-pressed="true"/g) || []).length).toBe(3); // chosen bell, "All" chip, 30-second length
+    expect((html.match(/aria-pressed="true"/g) || []).length).toBe(1);
   });
 
   it('uses the app theme tokens, rem text sizes and 44px taps; closed sheet renders nothing', () => {
@@ -230,7 +205,7 @@ describe('Bell and ringtones (Settings) — only sounds the app makes itself', (
     // every button is at least 44px tall (min-h-[2.75rem] / min-h-[3rem]) or a 44px round button (w-11 h-11)
     const buttons = src.match(/<button\b[\s\S]*?className=\{?[`"][^`"]*/g) || [];
     expect(buttons.length).toBe((src.match(/<button\b/g) || []).length);
-    expect(buttons.length).toBeGreaterThan(8);
+    expect(buttons.length).toBe(4);
     for (const b of buttons) expect(b, b).toMatch(/min-h-\[(2\.75|3)rem\]|w-11 h-11/);
     const closed = renderToString(
       <I18nProvider>

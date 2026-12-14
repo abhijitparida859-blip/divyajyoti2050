@@ -11,12 +11,13 @@
 // ============================================================================
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, ListOrdered, Loader2, SlidersHorizontal, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, ListOrdered, SlidersHorizontal, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { isPageTurnSoundOn, playPageTurnSound, setPageTurnSoundOn } from '../../core/audio/pageTurnSound';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { BottomSheet } from '../ui/BottomSheet';
 import type { SheetPage } from '../panjika/bookFlip';
+import { BookOpening, useBookOpenOnPage } from './BookOpening';
 import { BookStage } from './BookStage';
 import { useBookTurn } from './useBookTurn';
 import { clampZoom, fitScale, nextZoom, readPlace, savePlace } from './bookZoom';
@@ -98,12 +99,38 @@ function copySheet(page: HTMLElement, host: HTMLElement): HTMLElement {
   return out;
 }
 
+/**
+ * Copies are kept per sheet and made only once per version of the book: turning a
+ * page moves a ready copy instead of copying the whole sheet again (that was the
+ * stutter of the first turn). A copy that is on show elsewhere at the same moment
+ * (the page under a turning leaf) gets a fresh one.
+ */
+const copyCache = new WeakMap<HTMLElement, { version: number; node: HTMLElement }>();
+function cachedCopy(page: HTMLElement, host: HTMLElement, version: number): HTMLElement {
+  const hit = copyCache.get(page);
+  if (hit && hit.version === version) return hit.node.isConnected ? copySheet(page, host) : hit.node;
+  const node = copySheet(page, host);
+  copyCache.set(page, { version, node });
+  return node;
+}
+
 const SheetCopy: React.FC<{ page: HTMLElement; host: HTMLElement | null; version: number }> = ({ page, host, version }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   useIsoLayoutEffect(() => {
-    if (ref.current && host) ref.current.replaceChildren(copySheet(page, host));
+    if (ref.current && host) ref.current.replaceChildren(cachedCopy(page, host, version));
   }, [page, host, version]);
   return <div ref={ref} className="h-full w-full" />;
+};
+
+/** Runs when the phone has a free moment (a short timer where that is not known). */
+const whenIdle = (fn: () => void): (() => void) => {
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+  if (w.requestIdleCallback) {
+    const id = w.requestIdleCallback(fn, { timeout: 600 });
+    return () => w.cancelIdleCallback?.(id);
+  }
+  const id = window.setTimeout(fn, 120);
+  return () => window.clearTimeout(id);
 };
 
 export const BookScreen: React.FC<Props> = (p) => {
@@ -132,6 +159,28 @@ export const BookScreen: React.FC<Props> = (p) => {
   }, []);
   useBackToClose(open, backKey, onClose);
   useBackToClose(open && panelOpen, `${backKey}Panel`, () => setPanelOpen(false));
+  useBookOpenOnPage(open);
+
+  // The closed cover shows at once; the sheets (heavy for the Kundali) are made only
+  // after it is on screen, and the cover opens once the first pages are ready.
+  const [sourceOn, setSourceOn] = useState(typeof window === 'undefined');
+  const [coverOn, setCoverOn] = useState(true);
+  useEffect(() => {
+    if (!open) {
+      setSourceOn(typeof window === 'undefined');
+      setCoverOn(true);
+      return;
+    }
+    if (sourceOn || !source) return;
+    let t = 0;
+    const raf = window.requestAnimationFrame(() => {
+      t = window.setTimeout(() => setSourceOn(true), 30);
+    });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(t);
+    };
+  }, [open, source, sourceOn]);
 
   // ── The sheets behind the book ──
   const [host, setHost] = useState<HTMLDivElement | null>(null);
@@ -156,12 +205,13 @@ export const BookScreen: React.FC<Props> = (p) => {
     };
     const later = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(read, 60);
+      timer = window.setTimeout(read, 150);
     };
     read();
     (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready.then(later).catch(() => undefined);
     const mo = new MutationObserver(later); // another edition, colour or name
-    mo.observe(host, { subtree: true, childList: true, attributes: true, characterData: true });
+    // Only changes that can alter a page: another edition, colour, name or picture.
+    mo.observe(host, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'src'] });
     host.addEventListener('load', later, true); // pictures
     return () => {
       live = false;
@@ -224,6 +274,16 @@ export const BookScreen: React.FC<Props> = (p) => {
     ro.observe(el);
     return () => ro.disconnect();
   }, [open, scrollRef]);
+  // Copy the pages round the open one while the phone is idle, so the next turns are instant.
+  useEffect(() => {
+    if (!open || pages || !host || !sheets.els.length) return;
+    return whenIdle(() => {
+      for (let i = Math.max(0, viewStart - 2); i <= Math.min(sheets.els.length - 1, viewStart + 3); i++) {
+        const hit = copyCache.get(sheets.els[i]);
+        if (!hit || hit.version !== sheets.version) cachedCopy(sheets.els[i], host, sheets.version);
+      }
+    });
+  }, [open, pages, host, sheets, viewStart]);
   const fit = fitScale({ roomW: room.w - PAD * 2, roomH: room.h - PAD * 2, pageW, pageH, across: isSpread ? 2 : 1, gap: GAP });
   const scale = fit * zoom;
   useEffect(() => setZoom(1), [open, rememberKey, isSpread]);
@@ -365,10 +425,13 @@ export const BookScreen: React.FC<Props> = (p) => {
   const headingOf = (i: number) =>
     (pages ? pages.title(i) : sheets.headings[i]) || (i === 0 ? L('ମୁଖପୃଷ୍ଠା', 'मुखपृष्ठ', 'Cover') : `${L('ପୃଷ୍ଠା', 'पृष्ठ', 'Page')} ${formatNumber(i + 1)}`);
   const size = { width: pageW * scale, height: pageH * scale };
-  const renderSheet = (page: SheetPage) => (
-    <div className="overflow-hidden rounded-[0.5rem] bg-white shadow-lg" style={{ ...size, visibility: page === null ? 'hidden' : undefined }}>
+  const renderSheet = (page: SheetPage, live = true) => (
+    <div
+      className="overflow-hidden rounded-[0.5rem] bg-white shadow-lg"
+      style={{ ...size, visibility: page === null ? 'hidden' : undefined, boxShadow: live && page !== null ? pageEdges(page) : undefined }}
+    >
       {page !== null && (
-        <div style={{ width: pageW, height: pageH, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
+        <div style={{ width: pageW, height: pageH, transform: `scale(${scale})`, transformOrigin: '0 0', contain: 'strict' }}>
           {pages ? pages.render(page) : sheets.els[page] && <SheetCopy page={sheets.els[page]} host={host} version={sheets.version} />}
         </div>
       )}
@@ -378,6 +441,16 @@ export const BookScreen: React.FC<Props> = (p) => {
   const span = last > viewStart + 1 ? `${formatNumber(viewStart + 1)}–${formatNumber(last)}` : formatNumber(viewStart + 1);
   const pageLabel = `${L('ପୃଷ୍ଠା', 'पृष्ठ', 'Page')} ${span} / ${formatNumber(total)}`;
   const bigger = nextZoom(zoom, fit) > zoom;
+  /** The edges of the pages still to read (right) and already read (left), like a real book. */
+  const pageEdges = (page: number) => {
+    const leftPage = isSpread && page === viewStart;
+    const pagesLeft = leftPage ? viewStart : total - 1 - page;
+    const lines = Math.min(5, Math.ceil(pagesLeft / 6));
+    const dir = leftPage ? -1 : 1;
+    const edge: string[] = [];
+    for (let i = 1; i <= lines; i++) edge.push(`${dir * i * 1.5}px ${i * 0.75}px 0 ${i % 2 ? '#e8dcc0' : '#fbf6e8'}`);
+    return [...edge, '0 10px 24px -10px rgb(40 25 10 / 0.45)', '0 2px 6px rgb(40 25 10 / 0.18)'].join(', ');
+  };
   const iconBtn = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full cursor-pointer hover:bg-dj-surface-2 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35';
   const barBtn = `${iconBtn} border border-dj-line bg-dj-surface-2`;
 
@@ -393,7 +466,7 @@ export const BookScreen: React.FC<Props> = (p) => {
       className={`dj-page fixed inset-0 z-[10035] flex flex-col overflow-hidden bg-dj-bg text-dj-text outline-none ${source ? 'odia-print-modal-overlay' : 'print:hidden'}`}
     >
       {/* The real sheets: off-screen here, on paper when printing (index.css) */}
-      {source && (
+      {source && sourceOn && (
         <div ref={setHost} className="dj-book-source" aria-hidden="true">
           {source}
         </div>
@@ -431,19 +504,15 @@ export const BookScreen: React.FC<Props> = (p) => {
       </div>
 
       {/* The book. At full view a sideways drag turns the page; enlarged, the finger moves the page. */}
+      <div className="dj-book-desk relative min-h-0 flex-1 print:hidden">
       <div
         ref={scrollRef}
         data-no-drag-scroll=""
-        className="min-h-0 flex-1 select-none overflow-auto overscroll-contain print:hidden"
+        className="absolute inset-0 select-none overflow-auto overscroll-contain"
         style={{ touchAction: zoom > 1.02 ? 'pan-x pan-y' : 'pan-y' }}
         {...turn.dragProps}
       >
-        {total === 0 ? (
-          <div className="flex h-full items-center justify-center gap-2 text-sm text-dj-muted">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            {L('ପୁସ୍ତକ ପ୍ରସ୍ତୁତ ହେଉଛି…', 'पुस्तक तैयार हो रही है…', 'Preparing the book…')}
-          </div>
-        ) : (
+        {total === 0 ? null : (
           <div className="grid min-h-full w-max min-w-full content-center" style={{ padding: PAD }}>
             <BookStage
               turn={{ ...turn, isSpread }}
@@ -456,6 +525,21 @@ export const BookScreen: React.FC<Props> = (p) => {
             />
           </div>
         )}
+      </div>
+      {coverOn && (
+        <BookOpening
+          testId={testId}
+          title={title}
+          subtitle={subtitle}
+          ready={total > 0}
+          width={size.width}
+          height={size.height}
+          spread={total > 0 ? isSpread : turn.isSpread && !!pages && pages.total > 1}
+          gap={GAP}
+          waitText={L('ପୁସ୍ତକ ପ୍ରସ୍ତୁତ ହେଉଛି…', 'पुस्तक तैयार हो रही है…', 'Preparing the book…')}
+          onDone={() => setCoverOn(false)}
+        />
+      )}
       </div>
 
       <div className="border-t border-dj-line bg-dj-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] print:hidden">

@@ -3,6 +3,7 @@ import { ChevronDown, Crown, MapPin, Settings } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
 import {
   LOCATION_CHANGED_EVENT,
   getSavedUserLocation,
@@ -75,7 +76,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenSettings }) => 
             </button>
           </div>
 
-          {tier === 'free' && (
+          {tier === 'free' && !isAppAllFree() && (
             <button
               type="button"
               onClick={() => entitlementService.openModal({ tab: 'plans' })}

@@ -1,3 +1,4 @@
+import { areAdsOff } from './freeForNow';
 import { entitlementService } from './entitlementService';
 import './billingBridge';
 
@@ -240,6 +241,8 @@ export async function showNativeRewardedAdAsync(
   placement: string,
   timeoutMs = 60000
 ): Promise<{ rewarded: boolean; usedNative: boolean; error?: string }> {
+  // Ads are switched off for now: no ad is shown and the reward is simply given.
+  if (areAdsOff()) return { rewarded: true, usedNative: false };
   if (typeof window === 'undefined') {
     return { rewarded: false, usedNative: false };
   }

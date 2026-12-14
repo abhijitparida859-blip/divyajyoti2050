@@ -114,6 +114,14 @@ fs.writeFileSync(path.join(base, 'app/src/main/java/in/kaliapanjika/pro/AdMobCon
 // 2. Google Play Billing v7.1.1 (Subscriptions, One-Time Unlocks, Consumable Print Packs & Restore Purchases)
 // 3. Android PrintManager (Save as A4 PDF / Print Wall Calendar, 29p Kundali & 4p Milan)
 // 4. WebChromeClient.onShowFileChooser (Upload Studio/Business Logos, Palm Photos & Custom Mantra Audio)
+// Ads switch shared with the web app (src/core/commerce/freeForNow.ts, ADS_OFF): while it is
+// true the Android app does not load AdMob at all.
+const ADS_OFF_JAVA = /export const ADS_OFF = true;/.test(
+  fs.readFileSync(path.join(__dirname, 'src/core/commerce/freeForNow.ts'), 'utf8')
+)
+  ? 'true'
+  : 'false';
+
 const mainActivity = `package in.kaliapanjika.pro;
 
 import android.Manifest;
@@ -208,6 +216,9 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private PermissionRequest pendingWebAudioRequest;
     private ValueCallback<Uri[]> fileUploadCallback;
 
+    // All ads are switched off for now (freeForNow.ts ADS_OFF): AdMob is not loaded.
+    private static final boolean ADS_OFF = ${ADS_OFF_JAVA};
+
     // AdMob instances
     private AppOpenAd appOpenAd;
     private boolean isLoadingAppOpen = false;
@@ -257,6 +268,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidCompassBridge(), "AndroidCompassBridge");
         webView.addJavascriptInterface(new AndroidAlarmBridge(), "AndroidAlarmBridge");
         current = new WeakReference<>(this);
+        webView.addJavascriptInterface(new AndroidLocationBridge(), "AndroidLocationBridge");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -375,11 +387,13 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
         initPlayBilling();
 
-        MobileAds.initialize(this, initializationStatus -> {
-            preloadAppOpenAd();
-            preloadInterstitialAd();
-            preloadRewardedAd();
-        });
+        if (!ADS_OFF) {
+            MobileAds.initialize(this, initializationStatus -> {
+                preloadAppOpenAd();
+                preloadInterstitialAd();
+                preloadRewardedAd();
+            });
+        }
     }
 
     private void initPlayBilling() {
@@ -761,7 +775,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 }
                 Uri uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
                 if (uri == null) return null;
-                try (OutputStream out = resolver.openOutputStream(uri)) {
+                try (java.io.OutputStream out = resolver.openOutputStream(uri)) {
                     if (out == null) return null;
                     out.write(bytes);
                     out.flush();
@@ -809,6 +823,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     }
 
     private void preloadAppOpenAd() {
+        if (ADS_OFF) return;
         if (isLoadingAppOpen || appOpenAd != null) return;
         isLoadingAppOpen = true;
         AdRequest request = new AdRequest.Builder().build();
@@ -833,6 +848,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     }
 
     private void preloadInterstitialAd() {
+        if (ADS_OFF) return;
         if (isLoadingInterstitial || interstitialAd != null) return;
         isLoadingInterstitial = true;
         AdRequest request = new AdRequest.Builder().build();
@@ -857,6 +873,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     }
 
     private void preloadRewardedAd() {
+        if (ADS_OFF) return;
         if (isLoadingRewarded || rewardedAd != null) return;
         isLoadingRewarded = true;
         AdRequest request = new AdRequest.Builder().build();
@@ -1121,6 +1138,54 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             }
             startActivity(i);
         } catch (Exception ignored) {}
+    }
+
+    // Location state for the web app (src/core/geo/locationAccess.ts): permission + Location
+    // switch, and one-tap links to the phone's Location page / this app's permission page.
+    public class AndroidLocationBridge {
+        @JavascriptInterface
+        public String status() {
+            boolean allowed = true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                allowed = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            }
+            if (!allowed) return "prompt";
+            try {
+                android.location.LocationManager lm =
+                    (android.location.LocationManager) getSystemService(android.content.Context.LOCATION_SERVICE);
+                if (lm == null) return "granted";
+                boolean on = lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)
+                    || lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER);
+                return on ? "granted" : "off";
+            } catch (Exception e) {
+                return "granted";
+            }
+        }
+
+        @JavascriptInterface
+        public void openLocationSettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+                } catch (Exception e) {
+                    // ignore
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    intent.setData(Uri.fromParts("package", getPackageName(), null));
+                    startActivity(intent);
+                } catch (Exception e) {
+                    // ignore
+                }
+            });
+        }
     }
 
     public class AndroidAdBridge {

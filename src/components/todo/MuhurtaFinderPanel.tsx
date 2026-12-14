@@ -6,6 +6,7 @@ import { getIstCivilDateParts } from '../../core/astronomy/istTime';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { NAKSHATRA_NAMES_TRILINGUAL, SIGN_NAMES_TRILINGUAL } from '../../core/jataka/jataka_localization';
 import {
@@ -117,7 +118,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   cityLabel,
   defaultYear,
   defaultMonth,
-  allFree = false,
+  allFree = isAppAllFree(),
 }) => {
   const { language, formatNumber, formatTime } = useI18n();
   const commerce = useCommerce();

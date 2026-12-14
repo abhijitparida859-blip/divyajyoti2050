@@ -32,6 +32,7 @@ import type { PanchangBookData } from './panchangBook';
 import { BOOK_PAPER, PanchangBookBlankPage, PanchangBookPage } from './PanchangBookPages';
 import type { SheetPage } from './bookFlip';
 import { BookStage } from '../book/BookStage';
+import { BookOpening, useBookOpenOnPage } from '../book/BookOpening';
 import { useBookTurn } from '../book/useBookTurn';
 import { PANCHANG_BOOK_PDF_PASS, entitlementService } from '../../core/commerce/entitlementService';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
@@ -73,6 +74,11 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const autoPdfDoneRef = useRef(false);
+  useBookOpenOnPage(open);
+  const [coverOn, setCoverOn] = useState(true);
+  useEffect(() => {
+    if (!open) setCoverOn(true);
+  }, [open]);
 
   useEffect(() => {
     if (open) setNotice(null);
@@ -354,17 +360,13 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
         </div>
 
         {/* The book: sideways drags turn the page, up/down still scrolls */}
+        <div className="dj-book-desk relative min-h-0 flex-1">
         <div
           ref={scrollRef}
-          className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-4 sm:px-6 touch-pan-y touch-pinch-zoom select-none"
+          className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-4 sm:px-6 touch-pan-y touch-pinch-zoom select-none"
           {...turn.dragProps}
         >
-          {!data ? (
-            <div className="flex h-full items-center justify-center gap-2 text-sm text-dj-muted">
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-              {L('ପୁସ୍ତକ ପ୍ରସ୍ତୁତ ହେଉଛି…', 'पुस्तक तैयार हो रही है…', 'Preparing the book…')}
-            </div>
-          ) : (
+          {!data ? null : (
             <BookStage
               turn={turn}
               total={total}
@@ -374,6 +376,19 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
               className={isSpread ? 'max-w-[60rem]' : 'max-w-[30rem]'}
             />
           )}
+        </div>
+        {coverOn && (
+          <BookOpening
+            testId="panchang-book"
+            label={L('ପାଞ୍ଜି', 'पंचांग', 'Panchang')}
+            title={data?.title ?? L('ପାଞ୍ଜି ପୁସ୍ତକ', 'पंचांग पुस्तक', 'Panchang book')}
+            subtitle={data ? `${data.dateLabel} · ${data.placeLabel}` : undefined}
+            ready={!!data}
+            spread={isSpread}
+            waitText={L('ପୁସ୍ତକ ପ୍ରସ୍ତୁତ ହେଉଛି…', 'पुस्तक तैयार हो रही है…', 'Preparing the book…')}
+            onDone={() => setCoverOn(false)}
+          />
+        )}
         </div>
 
         {/* Bottom bar: page turn + PDF */}

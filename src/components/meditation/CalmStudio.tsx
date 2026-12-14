@@ -23,6 +23,7 @@ import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerM
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import {
   calculateOdiaCalendarDay,
@@ -676,7 +677,9 @@ export const CalmStudio: React.FC = () => {
                   ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
                   : 'bg-white/10 text-slate-300 border border-white/15'
               }`}>
-                {isPro
+                {isAppAllFree()
+                  ? L('ମାଗଣା', 'मुफ़्त', 'Free')
+                  : isPro
                   ? 'PRO'
                   : hasMixerUnlock || hasSleepUnlock
                   ? L('ମିକ୍ସର୍ ଅନଲକ୍', 'मिक्सर अनलॉक', 'PASS ACTIVE')
@@ -1330,7 +1333,7 @@ export const CalmStudio: React.FC = () => {
                   className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Award className="w-3.5 h-3.5" />
-                  <span>{L('ଡିପ୍ଲୋମା PDF (₹୧୯)', 'डिप्लोमा PDF (₹१९)', 'Diploma PDF (₹19)')}</span>
+                  <span>{isAppAllFree() ? L('ଡିପ୍ଲୋମା PDF', 'डिप्लोमा PDF', 'Diploma PDF') : L('ଡିପ୍ଲୋମା PDF (₹୧୯)', 'डिप्लोमा PDF (₹१९)', 'Diploma PDF (₹19)')}</span>
                 </button>
               </div>
             </div>
@@ -1774,7 +1777,8 @@ export const CalmStudio: React.FC = () => {
           </button>
         </div>
 
-        {/* Play Store Sachet Upgrade Strip (Zero Interruptions During Meditation) */}
+        {/* Play Store Sachet Upgrade Strip (hidden while everything is free for now) */}
+        {!isAppAllFree() && (
         <div className="mt-5 pt-4 border-t border-white/10 grid sm:grid-cols-3 gap-3">
           <button
             type="button"
@@ -1821,6 +1825,7 @@ export const CalmStudio: React.FC = () => {
             <p className="text-[11px] text-slate-300 mt-1">{L('୯ ଗ୍ରହ କସ୍ମିକ୍ ନାଦ ଓ ବ୍ୟକ୍ତିଗତ ଚକ୍ର ରିପୋର୍ଟ', '९ ग्रह कॉस्मिक नाद व व्यक्तिगत चक्र रिपोर्ट', '9 Graha Cosmic Tones + Personal Chakra PDF')}</p>
           </button>
         </div>
+        )}
 
         {!isPro && (
           <div className="mt-3 text-center">

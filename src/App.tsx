@@ -9,6 +9,7 @@ import { FirstLaunchSetup } from './components/onboarding/FirstLaunchSetup';
 import { isFirstLaunchSetupNeeded } from './core/ui/firstLaunch';
 import { AppTour } from './components/onboarding/AppTour';
 import { ZoomLens } from './components/common/ZoomLens';
+import { TravelLocationBanner } from './components/layout/TravelLocationBanner';
 import { isAppTourDone, markAppTourDone, START_APP_TOUR_EVENT } from './core/ui/appTour';
 import { applyAppearanceToDocument, loadAppearance } from './core/ui/appearance';
 import { PanjikaView } from './components/panjika/PanjikaView';
@@ -452,6 +453,9 @@ const MainAppContent: React.FC = () => {
 
       {/* Press and hold anywhere: a magnifying glass */}
       <ZoomLens />
+
+      {/* Opened in another town? Offer that place (location already allowed; saved only on "Yes") */}
+      <TravelLocationBanner enabled={!setupOpen && !tourOpen && isAppTourDone()} />
 
       {/* Mandatory Account Data Gate Triggered Automatically Whenever Guest Buys Paid Plan */}
       <PaidAccountCaptureModal />

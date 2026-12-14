@@ -1491,6 +1491,22 @@ html.dj-lens-hold, html.dj-lens-hold * { -webkit-user-select: none !important; u
   .dj-book-source { position: absolute; left: -20000px; top: 0; width: max-content; pointer-events: none; }
 }
 
+/* A book is open (BookOpening.tsx): the page behind it is covered, so it is not drawn
+   and its animations rest. Nothing changes size, so it comes back exactly as it was. */
+@media screen {
+  html[data-dj-book-open] main { visibility: hidden; }
+  html[data-dj-book-open] main *,
+  html[data-dj-book-open] main *::before,
+  html[data-dj-book-open] main *::after { animation-play-state: paused !important; }
+}
+
+/* The desk the open book lies on: a soft pool of light round the book. */
+.dj-book-desk {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgb(var(--dj-surface-2) / 0.9), rgb(var(--dj-surface-2) / 0) 70%),
+    rgb(var(--dj-bg));
+}
+
 /* Print calendar: ready-made page pictures, one per sheet; nothing else of the app is printed */
 .dj-print-sheets { display: none; }
 @media print {

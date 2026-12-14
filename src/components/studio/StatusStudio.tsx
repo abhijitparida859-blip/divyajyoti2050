@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import {
   STATUS_PACK_POSTER_CREDITS,
@@ -931,7 +932,9 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       return {
         tone: 'accent' as const,
         icon: <Crown className="w-4 h-4" />,
-        text: isPro
+        text: isAppAllFree()
+          ? L('ଏବେ ସବୁ ମାଗଣା', 'अभी सब मुफ़्त', 'All free for now')
+          : isPro
           ? L('PRO • ଅସୀମିତ', 'PRO • असीमित', 'PRO • unlimited')
           : statusVipUntil
           ? L('VIP • ଅସୀମିତ', 'VIP • असीमित', 'VIP • unlimited')

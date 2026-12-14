@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useI18n, type Language } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import {
   LOCATION_CHANGED_EVENT,
@@ -28,7 +29,7 @@ import { THEMES, TEXT_SIZES, THREE_D_QUALITIES, useAppearance } from '../../core
 import { requestAppTour } from '../../core/ui/appTour';
 import { saveLensSetting, useLensOn } from '../../core/ui/zoomLens';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
-import { SacredBellRingtoneModal } from '../common/SacredBellRingtoneModal';
+import { NOTIFICATION_SOUND_TITLE, SacredBellRingtoneModal } from '../common/SacredBellRingtoneModal';
 import { playQuickHeaderBellChime } from '../../core/audio/sacredRingtoneEngine';
 import { BottomSheet } from '../ui/BottomSheet';
 import { AboutAppSheet } from './AboutAppSheet';
@@ -145,7 +146,9 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
             <div className="flex-1 min-w-0">
               <div className="text-base font-semibold truncate">{displayName}</div>
               <div className="text-sm text-dj-muted">
-                {tier === 'free' ? pick({ or: 'ମାଗଣା ପ୍ଲାନ୍', hi: 'फ्री प्लान', en: 'Free plan' }) : tier === 'pro' ? 'PRO' : 'Acharya PRO'}
+                {isAppAllFree()
+                  ? pick({ or: 'ଏବେ ସବୁ ମାଗଣା', hi: 'अभी सब कुछ मुफ़्त', en: 'Everything is free for now' })
+                  : tier === 'free' ? pick({ or: 'ମାଗଣା ପ୍ଲାନ୍', hi: 'फ्री प्लान', en: 'Free plan' }) : tier === 'pro' ? 'PRO' : 'Acharya PRO'}
               </div>
             </div>
             <button
@@ -313,7 +316,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           />
           <RowButton
             icon={<Bell className="w-6 h-6" />}
-            label={pick({ or: 'ଘଣ୍ଟି ଓ ରିଙ୍ଗଟୋନ୍', hi: 'घंटी व रिंगटोन', en: 'Bell and ringtones' })}
+            label={pick(NOTIFICATION_SOUND_TITLE)}
             testId="settings-bell-btn"
             onClick={() => {
               playQuickHeaderBellChime();
@@ -323,10 +326,14 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           />
           <RowButton
             icon={<Crown className="w-6 h-6" />}
-            label={pick({ or: 'PRO ଓ ମୋ ଆକାଉଣ୍ଟ', hi: 'PRO व मेरा खाता', en: 'PRO and my account' })}
+            label={
+              isAppAllFree()
+                ? pick({ or: 'ମୋ ଆକାଉଣ୍ଟ', hi: 'मेरा खाता', en: 'My account' })
+                : pick({ or: 'PRO ଓ ମୋ ଆକାଉଣ୍ଟ', hi: 'PRO व मेरा खाता', en: 'PRO and my account' })
+            }
             onClick={() => {
               onClose();
-              entitlementService.openModal({ tab: tier === 'free' ? 'plans' : 'vault' });
+              entitlementService.openModal({ tab: tier === 'free' && !isAppAllFree() ? 'plans' : 'vault' });
             }}
           />
           <RowButton
