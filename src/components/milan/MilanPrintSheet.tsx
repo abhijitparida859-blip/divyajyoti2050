@@ -13,6 +13,8 @@ import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 
+import { fitMilanPages } from '../../core/ui/sheetFit';
+
 export type MilanPdfTheme = 'sindoor_gold' | 'rose_prem' | 'kashi_saffron' | 'royal_indigo';
 export type MilanPdfEdition = 'grantha_4p' | 'love_2p' | 'summary_1p';
 export type MilanChartStyle = 'east' | 'north' | 'south';
@@ -138,11 +140,13 @@ const RoyalCornerOrnament: React.FC<{ pos: 'tl' | 'tr' | 'bl' | 'br' }> = ({ pos
     transform: `rotate(${rot}deg)`,
   };
   return (
-    <svg viewBox="0 0 24 24" style={style} aria-hidden="true">
+    <div style={style} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" style={{ display: 'block' }}>
       <path d="M2 2 L16 2 M2 2 L2 16" stroke="#b45309" strokeWidth="1.8" strokeLinecap="round" fill="none" />
       <path d="M2 2 Q8 4 10 10 Q4 8 2 2 Z" fill="#d97706" fillOpacity="0.32" stroke="#92400e" strokeWidth="0.8" />
       <circle cx="5.5" cy="5.5" r="1.4" fill="#991b1b" />
-    </svg>
+      </svg>
+    </div>
   );
 };
 
@@ -583,30 +587,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
   useIsomorphicLayoutEffect(() => {
     const root = sheetRef.current;
     if (!root) return;
-    const pages = Array.from(root.querySelectorAll<HTMLElement>('.milan-sheet-page'));
-    pages.forEach(page => {
-      const frame = page.querySelector<HTMLElement>('.milan-page-border-frame');
-      const fitWrap = page.querySelector<HTMLElement>('.milan-page-content-fit');
-      const footer = frame?.querySelector<HTMLElement>('.footer-seal');
-      if (!frame || !fitWrap) return;
-
-      fitWrap.style.transform = '';
-      fitWrap.style.transformOrigin = 'top left';
-      fitWrap.style.width = '';
-      fitWrap.style.marginBottom = '';
-
-      if (frame.clientHeight < 400) return;
-      const footerH = footer ? footer.offsetHeight + 10 : 32;
-      const maxContentH = Math.max(200, frame.clientHeight - 20 - footerH);
-      const curH = fitWrap.scrollHeight;
-      if (curH > maxContentH) {
-        const fitRatio = Math.max(0.75, Math.min(0.995, (maxContentH - 2) / curH));
-        fitWrap.style.transformOrigin = 'top left';
-        fitWrap.style.transform = `scale(${fitRatio.toFixed(4)})`;
-        fitWrap.style.width = `${(100 / fitRatio).toFixed(3)}%`;
-        fitWrap.style.marginBottom = `-${Math.ceil(curH * (1 - fitRatio))}px`;
-      }
-    });
+    fitMilanPages(Array.from(root.querySelectorAll<HTMLElement>('.milan-sheet-page')));
   }, [result, langKey, activePageFilter, previewMode]);
 
   const statusLabel = (s: string) => {

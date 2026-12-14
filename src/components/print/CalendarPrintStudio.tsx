@@ -5,7 +5,7 @@
 // ============================================================================
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, ImagePlus, Loader2, MapPin, Printer, Share2, ZoomIn, ZoomOut } from 'lucide-react';
+import { BookOpen, Download, ImagePlus, Loader2, MapPin, Printer, Share2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
@@ -37,6 +37,7 @@ import { MAX_MONTH_INDEX, MIN_MONTH_INDEX, MONTH_NAMES, buildMonth, clampMonthIn
 import { Segments, Stepper, cardClass, rowButtonClass } from '../calendar/calendarUi';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { SevaBadge } from '../layout/SevaIcons';
+import { BookScreen } from '../book/BookScreen';
 import { BottomSheet } from '../ui/BottomSheet';
 import { DetailScreen } from '../ui/DetailScreen';
 import { BigPage, NameBand, PAGE_H, PAGE_W, PICTURE_BOX, PicturePage, SLIPS_PER_PAGE, SlipsPage, type PrintOwner } from './CalendarPrintPages';
@@ -269,8 +270,37 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     return () => ro.disconnect();
   }, []);
   const natural = design === 'table' ? TABLE_W : PAGE_W;
+  const monthTitle = `${MONTH_NAMES[language][month]} ${formatNumber(year)}`;
   const fitZoom = Math.min(1, stageW / natural);
   const zoom = large ? 1 : fitZoom;
+
+  // ── The whole calendar as a book ──
+  const [bookOpen, setBookOpen] = useState(false);
+  const closeBook = useCallback(() => setBookOpen(false), []);
+  const builtRef = useRef<{ place: CalendarPlace; map: Map<number, MonthData> } | null>(null);
+  /** A month the book jumps to may not be ready yet. */
+  const bookMonth = (i: number): MonthData => {
+    const ready = monthAt(i);
+    if (ready) return ready;
+    if (builtRef.current?.place !== place) builtRef.current = { place, map: new Map() };
+    const map = builtRef.current.map;
+    const data = map.get(i) ?? buildMonth(place, i);
+    map.set(i, data);
+    return data;
+  };
+  const inYear = scope === 'year';
+  const bookPages = {
+    total: inYear ? 12 : sheets,
+    width: natural,
+    height: design === 'table' ? Math.round((TABLE_W * 210) / 297) : PAGE_H,
+    title: (i: number) => (inYear ? `${MONTH_NAMES[language][i]} ${formatNumber(year)}` : `${monthTitle} · ${formatNumber(i * SLIPS_PER_PAGE + 1)}–${formatNumber(Math.min((i + 1) * SLIPS_PER_PAGE, shown?.days.length ?? 31))}`),
+    render: (i: number) => (
+      <div className="relative" style={{ filter: gray ? 'grayscale(1)' : undefined }}>
+        {inYear ? renderPage(bookMonth(monthIndex(year, i)), 0) : shown && renderPage(shown, i)}
+        {!canExport && sampleStamp}
+      </div>
+    ),
+  };
 
   // ── Paying: one credit = one calendar ──
   const quota = entitlementService.getCalendarPrintQuota();
@@ -295,6 +325,16 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     setPaid(next);
     writeJson(PAID_KEY, next);
   };
+
+  const sampleStamp = (
+    <div data-testid="print-sample-stamp" aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-around overflow-hidden">
+      {[0, 1, 2].map((i) => (
+        <span key={i} className="-rotate-[24deg] whitespace-nowrap text-3xl font-bold text-rose-900 opacity-20">
+          {L('ନମୁନା · ଦିବ୍ୟଜ୍ୟୋତି', 'नमूना · दिव्यज्योति', 'SAMPLE · DivyaJyoti')}
+        </span>
+      ))}
+    </div>
+  );
 
   // ── Making the pages ──
   const captureRef = useRef<HTMLDivElement | null>(null);
@@ -408,7 +448,6 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
   useBackToClose(adOpen, 'djPrintAd', () => setAdOpen(false));
 
   const script = localScriptFor(stateEn, language);
-  const monthTitle = `${MONTH_NAMES[language][month]} ${formatNumber(year)}`;
   const actionClass = 'inline-flex min-h-[3rem] flex-1 items-center justify-center gap-1.5 rounded-2xl px-2 text-sm font-semibold cursor-pointer active:scale-[0.98] disabled:opacity-60';
 
   return (
@@ -471,17 +510,15 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
                 {shown ? renderPage(shown, sheetNo) : <div style={{ width: natural, height: PAGE_H }} />}
               </div>
             </div>
-            {!canExport && (
-              <div data-testid="print-sample-stamp" aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-around overflow-hidden">
-                {[0, 1, 2].map((i) => (
-                  <span key={i} className="-rotate-[24deg] whitespace-nowrap text-3xl font-bold text-rose-900 opacity-20">
-                    {L('ନମୁନା · ଦିବ୍ୟଜ୍ୟୋତି', 'नमूना · दिव्यज्योति', 'SAMPLE · DivyaJyoti')}
-                  </span>
-                ))}
-              </div>
-            )}
+            {!canExport && sampleStamp}
           </div>
           <div className="mt-2.5 flex flex-wrap gap-2">
+            {bookPages.total > 1 && (
+              <button type="button" data-testid="print-open-book" onClick={() => setBookOpen(true)} className={`${rowButtonClass} w-full`}>
+                <BookOpen className="h-5 w-5 shrink-0" aria-hidden="true" />
+                {L(`ବହି ଭଳି ଦେଖନ୍ତୁ (${formatNumber(bookPages.total)} ପୃଷ୍ଠା)`, `किताब की तरह देखें (${formatNumber(bookPages.total)} पन्ने)`, `See it as a book (${bookPages.total} pages)`)}
+              </button>
+            )}
             <button type="button" data-testid="print-zoom" onClick={() => setLarge((v) => !v)} className={`${rowButtonClass} flex-1`}>
               {large ? <ZoomOut className="h-5 w-5 shrink-0" aria-hidden="true" /> : <ZoomIn className="h-5 w-5 shrink-0" aria-hidden="true" />}
               {large ? L('ଛୋଟ କରନ୍ତୁ', 'छोटा करें', 'Fit') : L('ବଡ଼ କରି ଦେଖନ୍ତୁ', 'बड़ा करके देखें', 'Look closer')}
@@ -680,6 +717,17 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
           </section>
         </div>
       </div>
+
+      <BookScreen
+        open={bookOpen}
+        onClose={closeBook}
+        title={`${L('କ୍ୟାଲେଣ୍ଡର', 'कैलेंडर', 'Calendar')} ${inYear ? formatNumber(year) : monthTitle}`}
+        subtitle={placeLabel}
+        testId="print-book"
+        backKey="djPrintBook"
+        pages={bookPages}
+        onPage={(i) => (inYear ? setIndex(monthIndex(year, i)) : setPart(i))}
+      />
 
       {/* The page being made into a picture, off-screen */}
       {job &&

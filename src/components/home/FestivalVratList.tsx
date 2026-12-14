@@ -2,11 +2,11 @@
 //  FESTIVALS & VRATS — coming days of the Panchang page, one row per day
 //  • Every festival of the state's calendar plus the monthly vrats (Ekadashi, Pradosh,
 //    Sankashti, Shivaratri, Purnima, Amavasya) from core/panjika/monthlyVrats.ts
-//  • All / Festivals / Vrats filter; more days on request
+//  • All / Festivals / Vrats filter; read as a small book, one month after the other
 //  • Days are worked out a few at a time so the screen never freezes on a small phone
 // ============================================================================
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Calendar, ChevronDown, ChevronRight, Moon } from 'lucide-react';
+import { ArrowUpRight, Calendar, ChevronRight } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { calculateOdiaCalendarDay } from '../../core/panjika/odia_calendar_engine';
 import { extraVratsOf, isVratFestival } from '../../core/panjika/monthlyVrats';
@@ -14,6 +14,7 @@ import { addCivilDays, civilDate, getIstCivilDateParts, type CivilDateParts } fr
 import type { NavTab } from '../layout/NavigationBar';
 import { SevaBadge } from '../layout/SevaIcons';
 import { TwinkleStars } from '../common/TwinkleStars';
+import { FlowBook } from '../book/FlowBook';
 
 type Tr = { or: string; hi: string; en: string };
 
@@ -83,16 +84,15 @@ const MONTHS: Tr[] = [
   { or: 'ଜୁଲାଇ', hi: 'जुलाई', en: 'Jul' }, { or: 'ଅଗଷ୍ଟ', hi: 'अगस्त', en: 'Aug' }, { or: 'ସେପ୍ଟେମ୍ବର', hi: 'सितंबर', en: 'Sep' },
   { or: 'ଅକ୍ଟୋବର', hi: 'अक्टूबर', en: 'Oct' }, { or: 'ନଭେମ୍ବର', hi: 'नवंबर', en: 'Nov' }, { or: 'ଡିସେମ୍ବର', hi: 'दिसंबर', en: 'Dec' },
 ];
-const WEEKDAYS: Tr[] = [
-  { or: 'ରବିବାର', hi: 'रविवार', en: 'Sun' }, { or: 'ସୋମବାର', hi: 'सोमवार', en: 'Mon' }, { or: 'ମଙ୍ଗଳବାର', hi: 'मंगलवार', en: 'Tue' },
-  { or: 'ବୁଧବାର', hi: 'बुधवार', en: 'Wed' }, { or: 'ଗୁରୁବାର', hi: 'गुरुवार', en: 'Thu' }, { or: 'ଶୁକ୍ରବାର', hi: 'शुक्रवार', en: 'Fri' },
-  { or: 'ଶନିବାର', hi: 'शनिवार', en: 'Sat' },
+const WEEKDAYS_SHORT: Tr[] = [
+  { or: 'ରବି', hi: 'रवि', en: 'Sun' }, { or: 'ସୋମ', hi: 'सोम', en: 'Mon' }, { or: 'ମଙ୍ଗଳ', hi: 'मंगल', en: 'Tue' },
+  { or: 'ବୁଧ', hi: 'बुध', en: 'Wed' }, { or: 'ଗୁରୁ', hi: 'गुरु', en: 'Thu' }, { or: 'ଶୁକ୍ର', hi: 'शुक्र', en: 'Fri' }, { or: 'ଶନି', hi: 'शनि', en: 'Sat' },
 ];
 
 type Filter = 'all' | 'fest' | 'vrat';
 const FIRST_DAYS = 8; // drawn at once
 const STEP = 4; // days per slice after that
-const PAGE = 60; // days per "more" tap
+const PAGE = 60; // days worked out ahead of the open page
 const MAX_DAYS = 360;
 
 interface Props {
@@ -204,31 +204,28 @@ export const FestivalVratList: React.FC<Props> = React.memo(({
         ))}
       </div>
 
-      <ul className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-2">
-        {rows.map((d) => (
-          <li key={d.iso}>
+      <div className="mt-3">
+        <FlowBook
+          key={`${baseIso}|${filter}`}
+          testId="festivals-book"
+          loading={loading}
+          onNearEnd={() => setLimit((v) => Math.min(MAX_DAYS, v + PAGE))}
+          groupTitle={(g) => `${MONTHS[Number(g.slice(5)) - 1][language]} ${formatNumber(Number(g.slice(0, 4)))}`}
+          groupTab={(g) => MONTHS[Number(g.slice(5)) - 1][language]}
+          items={rows.map((d) => ({ key: `${d.iso}|${d.entries.map((e) => e.id).join()}`, group: d.iso.slice(0, 7), node: (
             <button
               type="button"
               data-testid={`upcoming-festival-${d.iso}`}
               onClick={() => onSelectDate?.(d.iso)}
-              className={`flex h-full w-full items-start gap-3 rounded-2xl border p-2.5 text-left cursor-pointer transition-colors hover:border-dj-accent/60 active:scale-[0.99] ${
-                d.daysAway === 0 ? 'border-dj-good/50 bg-dj-good/10' : 'border-dj-line bg-dj-surface-2'
+              className={`flex w-full items-start gap-2.5 rounded-xl border-b p-2 text-left cursor-pointer transition-colors hover:bg-dj-surface-2 active:scale-[0.99] ${
+                d.daysAway === 0 ? 'border-dj-good/50 bg-dj-good/10' : 'border-dj-line'
               }`}
             >
-              <span className="flex w-[4.25rem] shrink-0 flex-col items-center rounded-xl bg-dj-surface px-1 py-1.5 text-center">
-                <span className="text-xl font-bold leading-none tabular-nums text-dj-accent">{formatNumber(d.parts.day)}</span>
-                <span className="mt-0.5 text-[0.6875rem] font-semibold leading-tight">{MONTHS[d.parts.month][language]}</span>
-                {d.parts.year !== todayParts.year && (
-                  <span className="text-[0.6875rem] leading-tight text-dj-muted tabular-nums">{formatNumber(d.parts.year)}</span>
-                )}
-                <span className="text-[0.6875rem] leading-tight text-dj-muted">{WEEKDAYS[d.weekday][language]}</span>
+              <span className={`flex w-[3.1rem] shrink-0 flex-col items-center rounded-xl px-0.5 py-1.5 text-center ${d.entries.some((e) => e.isHoliday) || d.weekday === 0 ? 'bg-dj-bad/10 text-dj-bad' : 'bg-dj-accent/10 text-dj-accent'}`}>
+                <span className="text-2xl font-bold leading-none tabular-nums">{formatNumber(d.parts.day)}</span>
+                <span className="mt-1 text-[0.6875rem] font-semibold leading-tight">{WEEKDAYS_SHORT[d.weekday][language]}</span>
               </span>
-              <span className="min-w-0 flex-1 space-y-1.5">
-                <span className="block text-xs font-semibold text-dj-muted leading-snug">
-                  <span className={d.daysAway <= 1 ? 'text-dj-good' : ''}>{away(d.daysAway)}</span>
-                  {' · '}
-                  <Moon className="inline h-3 w-3 -mt-0.5" aria-hidden="true" /> {tTithiFromKey(d.tithiKey)}
-                </span>
+              <span className="min-w-0 flex-1 space-y-0.5">
                 {d.entries.map((e) => (
                   <span key={e.id} className="block">
                     <span className="text-base font-semibold leading-snug break-words">{e.name[language]}</span>
@@ -237,7 +234,7 @@ export const FestivalVratList: React.FC<Props> = React.memo(({
                         {L('ସରକାରୀ ଛୁଟି', 'सरकारी छुट्टी', 'Govt holiday')}
                       </span>
                     )}
-                    {e.note[language] && <span className="text-sm text-dj-muted leading-snug line-clamp-3">{e.note[language]}</span>}
+                    {e.note[language] && <span className="text-sm text-dj-muted leading-snug line-clamp-2">{e.note[language]}</span>}
                     {e.moonrise && (
                       <span className="block text-sm leading-snug tabular-nums">
                         {L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Moonrise')}: {formatTime(e.moonrise)}
@@ -245,34 +242,22 @@ export const FestivalVratList: React.FC<Props> = React.memo(({
                     )}
                   </span>
                 ))}
-                <span className="block text-xs text-dj-muted leading-snug break-words">
-                  {d.isSolarMonth ? L('ସୌର ମାସ', 'सौर मास', 'Solar date') : L('ଚାନ୍ଦ୍ର ମାସ', 'चंद्र मास', 'Lunar month')}: {d.monthLine[language]}
+                <span className="block text-xs leading-snug text-dj-muted break-words">
+                  <span className={`font-semibold ${d.daysAway <= 1 ? 'text-dj-good' : 'text-dj-text'}`}>{away(d.daysAway)}</span>
+                  {' · '}
+                  {tTithiFromKey(d.tithiKey)} · {d.monthLine[language]}
                 </span>
               </span>
               <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-dj-muted" aria-hidden="true" />
             </button>
-          </li>
-        ))}
-      </ul>
+          ) }))}
+        />
+      </div>
 
       {rows.length === 0 && !loading && (
         <p className="mt-3 text-sm text-dj-muted">{L('ଏହି ଦିନମାନଙ୍କରେ କିଛି ନାହିଁ।', 'इन दिनों में कुछ नहीं है।', 'Nothing in these days.')}</p>
       )}
-      {loading ? (
-        <div data-testid="festivals-loading" className="mt-2 h-14 rounded-2xl bg-dj-surface-2 animate-pulse" aria-hidden="true" />
-      ) : (
-        limit < MAX_DAYS && (
-          <button
-            type="button"
-            data-testid="festivals-more"
-            onClick={() => setLimit((v) => Math.min(MAX_DAYS, v + PAGE))}
-            className="mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-dj-line px-3 min-h-[2.75rem] text-sm font-semibold text-dj-accent hover:bg-dj-surface-2 cursor-pointer"
-          >
-            {L('ଆହୁରି ୨ ମାସ ଦେଖନ୍ତୁ', 'अगले २ महीने और देखें', 'Show 2 more months')}
-            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )
-      )}
+      {loading && rows.length === 0 && <div data-testid="festivals-loading" className="mt-2 h-14 rounded-2xl bg-dj-surface-2 animate-pulse" aria-hidden="true" />}
       {onNavigate && (
         <button
           type="button"

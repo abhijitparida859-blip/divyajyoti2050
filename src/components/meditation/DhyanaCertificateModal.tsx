@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useRef, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
@@ -7,9 +6,10 @@ import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
-import { savePdfBlob, sharePdfBlob } from '../../core/share/mobilePosterShare';
+import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
-import { Building2, Crown, Download, Loader2, MessageCircle, Printer, X } from 'lucide-react';
+import { BookScreen } from '../book/BookScreen';
+import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
 
 type CertThemeKey = 'saffron' | 'indigo' | 'emerald' | 'sindoor';
 
@@ -115,16 +115,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
   const [pendingWhatsApp, setPendingWhatsApp] = useState(false);
   const certRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open || typeof window === 'undefined') return;
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open || typeof document === 'undefined') return null;
+  const [notice, setNotice] = useState<{ good: boolean; text: string } | null>(null);
 
   const certKey = `dhyana|${mode}|${dateLabel}|${(practitionerName || 'sadhaka').trim().toLowerCase()}`;
   const diplomaAccess = entitlementService.getDhyanaCertificateAccess(certKey);
@@ -150,6 +141,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
       entitlementService.consumeKundaliPanditPrint();
     }
     setPdfBusy(true);
+    setNotice(null);
     try {
       const { jsPDF } = await import('jspdf');
       const canvas = await capturePage(el, {
@@ -175,9 +167,10 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
         if (result === 'downloaded') window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
       } else {
         await savePdfBlob(pdfBlob, fileName);
+        setNotice({ good: true, text: L(`"${fileName}" ସେଭ୍ ହେଲା।`, `"${fileName}" सेव हो गई।`, `"${fileName}" saved.`) });
       }
     } catch {
-      window.print();
+      setNotice({ good: false, text: L('PDF ତିଆରି ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'PDF नहीं बन सकी। फिर कोशिश करें।', "Couldn't make the PDF. Try again.") });
     } finally {
       setPdfBusy(false);
     }
@@ -194,124 +187,57 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
 
   const buySku = mode === 'graha_rx' ? 'graha_dhyana_49' : 'dhyana_cert_19';
 
-  return createPortal(
+  // A certificate only for meditation that was really done (the Graha-Shanti sheet is a plan, not a certificate)
+  const nothingYet = mode !== 'graha_rx' && sessionsCount <= 0;
+  const themes = (Object.keys(CERT_THEMES) as CertThemeKey[]).map((id) => ({ id, dot: CERT_THEMES[id].dot, label: CERT_THEMES[id].label[language] }));
+  return (
     <>
-      <div
-        role="dialog"
-        aria-modal="true"
-        style={{ zIndex: 10030 }}
-        onClick={e => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-        className="fixed inset-0 z-[10030] bg-black/85 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 overflow-y-auto"
-      >
-        <div className="w-full max-w-2xl bg-slate-900 border border-amber-400/40 rounded-2xl p-3 mb-3 space-y-2.5 print:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-black text-amber-300">
-              {mode === 'graha_rx'
-                ? L('🪐 କୁଣ୍ଡଳୀ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ ରିପୋର୍ଟ ଷ୍ଟୁଡିଓ', '🪐 कुण्डली ग्रह-शांति ध्यान रिपोर्ट स्टूडियो', '🪐 Kundali Graha-Shanti Sound Rx PDF')
-                : L('📜 ୨୧/୪୦-ଦିନ ଧ୍ୟାନ ସାଧନା ଡିପ୍ଲୋମା ଷ୍ଟୁଡିଓ', '📜 २१/४०-दिन ध्यान साधना डिप्लोमा स्टूडियो', '📜 Dhyana Sadhana Diploma PDF Studio')}
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                data-testid="dhyana-cert-download-btn"
-                disabled={pdfBusy}
-                onClick={() => handleExportClick(false)}
-                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
-              >
-                {pdfBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                <span>
-                  {access.allowed
-                    ? L('PDF ଡାଉନଲୋଡ୍', 'PDF डाउनलोड', 'Download PDF')
-                    : L('ମାଗଣା PDF (୧ ବିଜ୍ଞାପନ)', 'मुफ्त PDF (१ विज्ञापन)', 'Free PDF (1 Ad)')}
-                </span>
-              </button>
-
-              {(!access.allowed || access.watermark) && (
-                <button
-                  type="button"
-                  data-testid="dhyana-cert-buy-btn"
-                  onClick={() => void entitlementService.purchasePlan(buySku, certKey)}
-                  className="px-3 py-1.5 rounded-xl bg-pink-500/20 border border-pink-400/45 text-pink-100 font-black text-xs flex items-center gap-1 cursor-pointer"
-                >
-                  <Crown className="w-3.5 h-3.5 text-amber-300" />
-                  <span>
-                    {mode === 'graha_rx'
-                      ? L('₹୪୯ ଗ୍ରହ-ଶାନ୍ତି PDF', '₹४९ ग्रह-शांति PDF', '₹49 Clean Graha PDF')
-                      : L('₹୧୯ ବିନା ୱାଟରମାର୍କ', '₹१९ क्लीन PDF', '₹19 Clean PDF')}
-                  </span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                disabled={pdfBusy}
-                onClick={() => handleExportClick(true)}
-                className="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs flex items-center gap-1 cursor-pointer"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>WhatsApp</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-2.5 py-1.5 rounded-xl bg-white/10 text-slate-200 font-bold text-xs flex items-center gap-1 cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>{L('ପ୍ରିଣ୍ଟ', 'प्रिंट', 'Print')}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1.5 rounded-xl bg-white/10 text-slate-200 hover:bg-rose-500/30 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[11px]">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(Object.keys(CERT_THEMES) as CertThemeKey[]).map(tk => (
-                <button
-                  key={tk}
-                  type="button"
-                  onClick={() => setTheme(tk)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-bold cursor-pointer ${
-                    theme === tk
-                      ? 'border-amber-300 bg-amber-400/20 text-amber-100'
-                      : 'border-white/15 bg-white/5 text-slate-300'
-                  }`}
-                >
-                  <span className={`w-2.5 h-2.5 rounded-full bg-gradient-to-br ${CERT_THEMES[tk].dot}`} />
-                  <span>{CERT_THEMES[tk].label[language]}</span>
-                </button>
-              ))}
-            </div>
-
-            {!panditQuota.hasUnlimited && (
-              <button
-                type="button"
-                onClick={() => void entitlementService.purchasePlan('kundali_pandit_print_5')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/35 text-amber-200 font-bold cursor-pointer"
-              >
-                <Building2 className="w-3 h-3" />
-                <span>
-                  {panditQuota.remaining > 0
-                    ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
-                    : L('ପଣ୍ଡିତ / ଯୋଗ ଷ୍ଟୁଡିଓ ₹୯୯', 'पंडित / योग स्टूडियो ₹९९', 'Yoga Studio 5-Pack ₹99')}
-                </span>
-              </button>
-            )}
-          </div>
-        </div>
-
+      <BookScreen
+        open={open}
+        onClose={onClose}
+        title={mode === 'graha_rx' ? L('ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ', 'ग्रह-शांति ध्यान', 'Graha-Shanti Dhyana') : L('ଧ୍ୟାନ ପ୍ରମାଣପତ୍ର', 'ध्यान प्रमाणपत्र', 'Dhyana certificate')}
+        testId="dhyana-cert"
+        backKey="djDhyanaCert"
+        pageSelector="[data-book-sheet]"
+        notice={
+          nothingYet
+            ? { good: false, text: L('ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଧ୍ୟାନ ସତ୍ର ହୋଇନାହିଁ। ଗୋଟିଏ ସତ୍ର ପୂରା କରନ୍ତୁ, ତାପରେ ପ୍ରମାଣପତ୍ର ସେଭ୍ ହେବ।', 'अभी कोई ध्यान सत्र दर्ज नहीं है। एक सत्र पूरा करें, फिर प्रमाणपत्र सेव होगा।', 'No meditation session yet. Finish one session first, then the certificate can be saved.') }
+            : notice
+        }
+        actions={
+          nothingYet ? undefined : <CertificateActions
+            busy={pdfBusy}
+            allowed={access.allowed}
+            saveTestId="dhyana-cert-download-btn"
+            onSave={() => handleExportClick(false)}
+            onShare={() => handleExportClick(true)}
+            onPrint={() => triggerNativeOrBrowserPrint(`DivyaJyoti_Dhyana_${dateLabel}`, () => window.print())}
+          />
+        }
+        panel={
+          <CertificatePanel
+            themes={themes}
+            theme={theme}
+            onTheme={(id) => setTheme(id as CertThemeKey)}
+            buy={!access.allowed || access.watermark ? { testId: 'dhyana-cert-buy-btn', label: mode === 'graha_rx' ? L('₹୪୯ ଗ୍ରହ-ଶାନ୍ତି PDF', '₹४९ ग्रह-शांति PDF', '₹49 Graha PDF') : L('₹୧୯ ବିନା ଛାପ', '₹१९ बिना छाप', '₹19 without stamp'), onClick: () => void entitlementService.purchasePlan(buySku, certKey) } : undefined}
+            pandit={
+              panditQuota.hasUnlimited
+                ? undefined
+                : {
+                    onClick: () => void entitlementService.purchasePlan('kundali_pandit_print_5'),
+                    label:
+                      panditQuota.remaining > 0
+                        ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
+                        : L('ପଣ୍ଡିତ / ଯୋଗ ଷ୍ଟୁଡିଓ ₹୯୯', 'पंडित / योग स्टूडियो ₹९९', 'Yoga Studio 5-Pack ₹99'),
+                  }
+            }
+          />
+        }
+        source={
         <div
           ref={certRef}
-          className={`relative w-full max-w-2xl bg-[#fffdf7] text-stone-900 border-4 border-double ${activeTheme.border} rounded-2xl p-6 shadow-2xl space-y-4 overflow-hidden`}
+          data-book-sheet=""
+          className={`relative w-[480px] bg-[#fffdf7] text-stone-900 border-4 border-double ${activeTheme.border} rounded-2xl p-6 space-y-4 overflow-hidden`}
         >
           {access.watermark && (
             <div
@@ -338,7 +264,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
                 {acharyaBrand?.tagline ||
                   L('ଓଁ ଶାନ୍ତି • ଶାସ୍ତ୍ରୀୟ ଧ୍ୟାନ ଓ ପ୍ରାଣାୟାମ', 'ॐ शांति • शास्त्रीय ध्यान एवं प्राणायाम', 'OM SHANTI • VEDIC DHYANA & PRANAYAMA')}
               </div>
-              <h2 className="text-base sm:text-lg font-black text-white truncate">
+              <h2 className="text-lg font-black leading-snug text-white break-words">
                 {acharyaBrand?.studioName ||
                   (mode === 'graha_rx'
                     ? L('କୁଣ୍ଡଳୀ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୱନି ଚିକିତ୍ସା ପ୍ରେସକ୍ରିପସନ୍', 'कुण्डली ग्रह-शांति ध्वनि चिकित्सा रिपोर्ट', 'Kundali Graha-Shanti Sound Therapy Rx')
@@ -360,23 +286,23 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
           </div>
 
           <div className={`rounded-xl ${activeTheme.boxBg} border ${activeTheme.boxBorder} p-4 space-y-2 text-xs relative`}>
-            <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+            <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ସାଧକଙ୍କ ନାମ:', 'साधक का नाम:', 'Practitioner:')}</span>
               <span className="font-black text-stone-900">{practitionerName.trim() || L('ଆଧ୍ୟାତ୍ମିକ ସାଧକ', 'आध्यात्मिक साधक', 'Dhyana Sadhaka')}</span>
             </div>
 
             {mode === 'graha_rx' ? (
               <>
-                <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+                <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
                   <span className="font-bold text-stone-600">{L('ମୁଖ୍ୟ ସନ୍ତୁଳନ ଗ୍ରହ:', 'मुख्य संतुलन ग्रह:', 'Recommended Graha Focus:')}</span>
                   <span className={`font-black ${activeTheme.titleInk}`}>{grahaTitle}</span>
                 </div>
-                <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+                <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
                   <span className="font-bold text-stone-600">{L('କସ୍ମିକ୍ ନାଦ ଆବୃତ୍ତି:', 'कॉस्मिक नाद आवृत्ति:', 'Cosmic Octave Frequency:')}</span>
                   <span className="font-black text-emerald-800">{grahaFreqLabel}</span>
                 </div>
                 {grahaMantra && (
-                  <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+                  <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
                     <span className="font-bold text-stone-600">{L('ଗ୍ରହ-ଶାନ୍ତି ବୀଜ ମନ୍ତ୍ର:', 'ग्रह-शांति बीज मंत्र:', 'Balancing Mantra:')}</span>
                     <span className="font-bold text-stone-900">{grahaMantra}</span>
                   </div>
@@ -384,13 +310,13 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
               </>
             ) : (
               <>
-                <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+                <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
                   <span className="font-bold text-stone-600">{L('ମୋଟ ଧ୍ୟାନ ସମୟ:', 'कुल ध्यान समय:', 'Total Dhyana Minutes:')}</span>
                   <span className="font-black text-emerald-800 text-sm">
                     {formatNumber(totalMinutes)} {L('ମିନିଟ୍', 'मिनट', 'Minutes')} ({formatNumber(sessionsCount)} {L('ସେସନ୍', 'सत्र', 'Sessions')})
                   </span>
                 </div>
-                <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+                <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
                   <span className="font-bold text-stone-600">{L('ନିୟମିତ ସାଧନା ଧାରା:', 'नियमित साधना स्ट्रीक:', 'Sankalpa Streak Progress:')}</span>
                   <span className={`font-black ${activeTheme.titleInk}`}>
                     🔥 {formatNumber(streakDays)} / {formatNumber(sankalpaDays)} {L('ଦିନ', 'दिन', 'Days')}
@@ -399,11 +325,11 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
               </>
             )}
 
-            <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+            <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ପ୍ରାଣାୟାମ ଅଭ୍ୟାସ:', 'प्राणायाम अभ्यास:', 'Core Breath Practice:')}</span>
               <span className="font-bold text-stone-900">{programName}</span>
             </div>
-            <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+            <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ସ୍ଥାନ ଓ ତାରିଖ:', 'स्थान एवं दिनांक:', 'Location & Date:')}</span>
               <span className="font-bold text-stone-900">{cityLabel} • {formatNumber(dateLabel)}</span>
             </div>
@@ -432,7 +358,8 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             <span>{L('ଶାସ୍ତ୍ରୀୟ ଧ୍ୟାନ ଓ ପଞ୍ଚାଙ୍ଗ ପ୍ରମାଣ', 'शास्त्रीय ध्यान एवं पंचांग प्रमाण', 'DivyaJyoti Certified Record')}</span>
           </div>
         </div>
-      </div>
+        }
+      />
 
       <RewardedAdModal
         open={rewardOpen}
@@ -448,7 +375,6 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
           void runExport(pendingWhatsApp);
         }}
       />
-    </>,
-    document.body
+    </>
   );
 };

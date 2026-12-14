@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import React, { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
+import React, { useCallback, useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
 import { calculateBirthChart, parseDateTimeWithTimezone } from '../../core/jataka/kundali_engine';
@@ -49,6 +49,8 @@ import { SpecialLagnasView } from './SpecialLagnasView';
 import { YearlyForecastView } from './YearlyForecastView';
 import { KundaliOverviewDashboard } from './KundaliOverviewDashboard';
 import { KundaliPdfTheme, KundaliPrintView, PrintOrientation } from './KundaliPrintView';
+import { BookScreen } from '../book/BookScreen';
+import { BookCover } from '../book/BookCover';
 import { PrintControls, PrintMode, ShareProfileMeta } from './PrintControls';
 import { ViralKundaliCardModal } from './ViralKundaliCardModal';
 import { KundaliChartsView } from './KundaliChartsView';
@@ -301,7 +303,6 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
     }
     return 'sindoor_gold';
   });
-  const [previewZoom, setPreviewZoom] = useState<'auto' | '75' | '100'>('auto');
   const [offscreenCaptureOpen, setOffscreenCaptureOpen] = useState(false);
 
   const handlePdfThemeChange = (nextTheme: KundaliPdfTheme) => {
@@ -568,12 +569,11 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   }, []);
 
   useEffect(() => {
-    if (!isQuickJumpOpen && !isPrintPreviewOpen && !isViralCardOpen) return;
+    if (!isQuickJumpOpen && !isViralCardOpen) return;
     document.body.style.overflow = 'hidden';
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsQuickJumpOpen(false);
-        setIsPrintPreviewOpen(false);
         setIsViralCardOpen(false);
       }
     };
@@ -582,7 +582,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isQuickJumpOpen, isPrintPreviewOpen, isViralCardOpen]);
+  }, [isQuickJumpOpen, isViralCardOpen]);
 
   const activeHouses = chartData.vargas[selectedVarga]?.houses || chartData.houses;
 
@@ -590,6 +590,8 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
     // Open the modern full-screen Print Preview modal instead of raw window.print()
     setIsPrintPreviewOpen(true);
   };
+
+  const closePrintPreview = useCallback(() => setIsPrintPreviewOpen(false), []);
 
   const executePrint = () => {
     const cleanName = (nativeName.trim() || 'Kundali').replace(/[^\w-]+/g, '_');
@@ -1139,97 +1141,60 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         document.body
       )}
 
-      {/* Modern Full-Screen Print Preview Modal (portal) */}
-      {isPrintPreviewOpen && typeof document !== 'undefined' && createPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={language === 'or' ? 'A4 କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ ଓ PDF ଷ୍ଟୁଡିଓ' : language === 'hi' ? 'A4 कुण्डली प्रिंट व PDF स्टूडियो' : 'A4 Kundali Print & PDF Studio'}
-          className="odia-print-modal-overlay fixed inset-0 z-[9999] flex flex-col bg-black/90 backdrop-blur-md animate-in fade-in duration-200"
-          onClick={(e) => { if (e.target === e.currentTarget) setIsPrintPreviewOpen(false); }}
-        >
-          {/* Compact Preview Modal Header (Zero duplicate print buttons; zoom controls + Close) */}
-          <div className="print:hidden shrink-0 flex items-center justify-between gap-2 px-4 sm:px-6 py-2.5 border-b border-cosmic-gold/30 bg-gradient-to-r from-cosmic-950 via-cosmic-900 to-cosmic-950 shadow-2xl">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-cosmic-gold/20 border border-cosmic-gold/50 flex items-center justify-center text-cosmic-gold shrink-0">
-                <Printer className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <h4 className="text-sm sm:text-base font-black text-slate-100 font-serif truncate flex items-center gap-2">
-                  <span>{language === 'or' ? 'A4 କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ ଓ PDF ଷ୍ଟୁଡିଓ' : language === 'hi' ? 'A4 कुण्डली प्रिंट व PDF स्टूडियो' : 'A4 Kundali Print & PDF Studio'}</span>
-                  <span className="hidden sm:inline text-[10px] px-2 py-0.5 rounded-full bg-cosmic-gold text-cosmic-950 font-sans font-black uppercase tracking-wider">A4</span>
-                </h4>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="hidden sm:flex rounded-lg overflow-hidden border border-slate-700/80 bg-cosmic-950 text-[11px] font-bold">
-                {(['auto', '75', '100'] as const).map(z => (
-                  <button
-                    key={z}
-                    type="button"
-                    onClick={() => setPreviewZoom(z)}
-                    className={`px-2.5 py-1 cursor-pointer transition-colors ${
-                      previewZoom === z ? 'bg-cosmic-gold text-cosmic-950 font-black' : 'text-slate-300 hover:bg-white/10'
-                    }`}
-                  >
-                    {z === 'auto' ? (language === 'or' ? 'ଫିଟ୍' : language === 'hi' ? 'फिट' : 'Fit') : `${z}%`}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPrintPreviewOpen(false)}
-                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer border border-slate-700/60"
-                title={language === 'or' ? 'ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'बंद करें' : 'Close'}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Edition Selector + A4 Orientation + Export & Share Suite */}
-          <div className="print:hidden shrink-0 px-3 sm:px-6 py-2 sm:py-2.5 border-b border-slate-700/60 bg-cosmic-950/90 max-h-[38vh] sm:max-h-none overflow-y-auto">
-            <PrintControls
-              chartData={chartData}
+      {/* The Kundali as a book: the same A4 sheets as the PDF, page by page */}
+      <BookScreen
+        open={isPrintPreviewOpen}
+        onClose={closePrintPreview}
+        title={`${language === 'or' ? 'କୁଣ୍ଡଳୀ ପୁସ୍ତକ' : language === 'hi' ? 'कुण्डली पुस्तक' : 'Kundali book'} · ${localizedNativeName}`}
+        subtitle={`${formatNumber(effectiveBirthDateStr.split('-').reverse().join('/'))} · ${activeBirthPlaceLabel}`}
+        testId="kundali-book"
+        backKey="djKundaliBook"
+        rememberKey={`kundali|${nativeName.trim()}|${effectiveBirthDateStr}|${birthTimeStr}|${printMode}|${printMode === 'year' ? printYear : ''}|${printOrientation}`}
+        pageSelector=".kundali-sheet-page"
+        headingSelector=".book-chapter-head, .book-month-head"
+        source={
+          isPrintPreviewOpen ? (
+            <KundaliPrintView
+              chartData={deferredChartData}
+              onPrint={executePrint}
+              hideHeader
               mode={printMode}
               year={printYear}
               orientation={printOrientation}
+              chartStyle={chartStyle}
               pdfTheme={pdfTheme}
-              onModeChange={setPrintMode}
-              onYearChange={setPrintYear}
-              onOrientationChange={setPrintOrientation}
-              onPdfThemeChange={handlePdfThemeChange}
-              onOpenViralCard={() => setIsViralCardOpen(true)}
-              onPrint={executePrint}
-              isPreviewModal
-              shareProfile={shareProfileMeta}
-              ensureOffscreenSheet={ensureOffscreenSheet}
-              releaseOffscreenSheet={releaseOffscreenSheet}
+              disableAutoViewportScale
             />
-          </div>
-
-          {/* Scrollable Paper Desk Preview Body */}
-          <div className="odia-print-inner-scroll odia-print-viewport-wrapper flex-1 overflow-y-auto custom-scrollbar bg-[#090e1a] px-2 sm:px-6 py-5">
-            <div
-              className={`mx-auto w-full ${printOrientation === 'landscape' ? 'max-w-[297mm]' : 'max-w-[210mm]'}`}
-              style={previewZoom === 'auto' ? undefined : { zoom: previewZoom === '75' ? 0.75 : 1 }}
-            >
-              <KundaliPrintView
-                chartData={deferredChartData}
-                onPrint={executePrint}
-                hideHeader
+          ) : null
+        }
+        panelLabel={language === 'or' ? 'PDF, ପ୍ରିଣ୍ଟ ଓ ରଙ୍ଗ' : language === 'hi' ? 'PDF, प्रिंट व रंग' : 'PDF, print & colours'}
+        panel={
+          isPrintPreviewOpen ? (
+            <div className="rounded-2xl bg-cosmic-950 p-3 text-slate-100">
+              <PrintControls
+                chartData={chartData}
                 mode={printMode}
                 year={printYear}
                 orientation={printOrientation}
-                chartStyle={chartStyle}
                 pdfTheme={pdfTheme}
-                disableAutoViewportScale={previewZoom !== 'auto'}
+                onModeChange={setPrintMode}
+                onYearChange={setPrintYear}
+                onOrientationChange={setPrintOrientation}
+                onPdfThemeChange={handlePdfThemeChange}
+                onOpenViralCard={() => {
+                  setIsPrintPreviewOpen(false);
+                  setIsViralCardOpen(true);
+                }}
+                onPrint={executePrint}
+                isPreviewModal
+                shareProfile={shareProfileMeta}
+                ensureOffscreenSheet={ensureOffscreenSheet}
+                releaseOffscreenSheet={releaseOffscreenSheet}
               />
             </div>
-          </div>
-        </div>,
-        document.body
-      )}
+          ) : null
+        }
+      />
 
       {/* Tab 0: Horoscope Summary + Crisp 2D/3D Cosmic Observatory */}
       {activeTab === 'overview' && (
@@ -1750,15 +1715,26 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
               releaseOffscreenSheet={releaseOffscreenSheet}
             />
           </div>
-          <KundaliPrintView
-            chartData={deferredChartData}
-            onPrint={handlePrint}
-            mode={printMode}
-            year={printYear}
-            orientation={printOrientation}
-            chartStyle={chartStyle}
-            pdfTheme={pdfTheme}
-          />
+          <button
+            type="button"
+            data-testid="kundali-open-book"
+            onClick={handlePrint}
+            className="flex w-full items-center gap-4 rounded-3xl border border-cosmic-gold/40 bg-cosmic-900/60 p-4 text-left cursor-pointer active:scale-[0.99] print:hidden"
+          >
+            <BookCover title={localizedNativeName} label={language === 'or' ? 'କୁଣ୍ଡଳୀ' : language === 'hi' ? 'कुण्डली' : 'Kundali'} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold text-slate-100">
+                {language === 'or' ? 'ବହି ଭଳି ପଢ଼ନ୍ତୁ' : language === 'hi' ? 'किताब की तरह पढ़ें' : 'Read it like a book'}
+              </span>
+              <span className="mt-1 block text-sm text-slate-300">
+                {language === 'or'
+                  ? 'ପୃଷ୍ଠା ଓଲଟାନ୍ତୁ, ସୂଚୀପତ୍ରରୁ ଅଧ୍ୟାୟ ଖୋଲନ୍ତୁ; ପଢ଼ିବା ମାଗଣା'
+                  : language === 'hi'
+                  ? 'पन्ने पलटें, विषय-सूची से अध्याय खोलें; पढ़ना मुफ़्त है'
+                  : 'Turn the pages or open a chapter from the contents; reading is free'}
+              </span>
+            </span>
+          </button>
         </div>
       )}
 

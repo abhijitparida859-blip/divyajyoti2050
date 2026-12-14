@@ -7,6 +7,7 @@
 // ============================================================================
 import React from 'react';
 import type { BookPage, BookRow, BookTone, PanchangBookData } from './panchangBook';
+import { PanchangDayWheel } from './PanchangDayWheel';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 
 export const BOOK_PAPER = '#FFFBF1';
@@ -21,6 +22,23 @@ const TONE_COLOR: Record<BookTone, string> = {
   info: '#1D4ED8',
   neutral: MUTED,
 };
+
+/** Every chapter has its own colour: header ribbon, section titles and its number in the contents. */
+const CHAPTER_COLOR: Record<string, string> = {
+  limbs: '#9A3412',
+  'sun-moon': '#A16207',
+  timings: '#166534',
+  'day-wheel': '#0F766E',
+  rules: '#1D4ED8',
+  choghadiya: '#6D28D9',
+  'hora-day': '#C2410C',
+  'hora-night': '#3730A3',
+  lagna: '#0E7490',
+  rashifal: '#BE185D',
+  festivals: '#B91C1C',
+  gita: '#854D0E',
+};
+const chapterColor = (id: string) => CHAPTER_COLOR[id] ?? ACCENT;
 
 /**
  * Rows whose value is a sentence are shown under their label instead of beside it.
@@ -60,14 +78,65 @@ const BookLogo: React.FC<{ size: string; sizer?: boolean }> = ({ size, sizer }) 
   </span>
 );
 
-const Diamond: React.FC = () => (
+const Diamond: React.FC<{ color?: string }> = ({ color = LOGO_RING }) => (
   <svg viewBox="0 0 10 10" aria-hidden="true" className="h-[0.55em] w-[0.55em] shrink-0">
-    <path d="M5 0L10 5L5 10L0 5Z" fill={ACCENT} />
+    <path d="M5 0L10 5L5 10L0 5Z" fill={color} />
   </svg>
 );
 
-/** `dense` (PDF pages) uses tighter row spacing so the long tables fit one A5 page. */
-const Row: React.FC<{ row: BookRow; dense?: boolean }> = ({ row, dense }) => {
+/** Lotus mandala behind the logo on the cover and the last page. */
+const Mandala: React.FC<{ size: string; children: React.ReactNode }> = ({ size, children }) => {
+  const ring = (n: number, from: number, to: number, w: number, fill: string, turn = 0) =>
+    Array.from({ length: n }, (_, i) => {
+      const a = ((i * 360) / n + turn) * (Math.PI / 180);
+      const p = (r: number, side: number) =>
+        `${(100 + r * Math.sin(a) + side * Math.cos(a)).toFixed(1)} ${(100 - r * Math.cos(a) + side * Math.sin(a)).toFixed(1)}`;
+      const mid = from + (to - from) * 0.45;
+      return (
+        <path
+          key={`${fill}${i}`}
+          d={`M${p(from, 0)}C${p(mid, -w)} ${p(mid + (to - mid) * 0.5, -w * 0.8)} ${p(to, 0)}C${p(mid + (to - mid) * 0.5, w * 0.8)} ${p(mid, w)} ${p(from, 0)}Z`}
+          fill={fill}
+          stroke="#FFFBF1"
+          strokeWidth="1"
+        />
+      );
+    });
+  return (
+    <span className="relative flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 200 200" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }}>
+        {ring(16, 44, 97, 13, '#F6C667')}
+        {ring(16, 44, 86, 12, '#E8793A', 11.25)}
+        {ring(16, 44, 74, 9, '#B4232A')}
+        {Array.from({ length: 32 }, (_, i) => {
+          const a = (i * Math.PI) / 16;
+          return <circle key={i} cx={100 + 98 * Math.sin(a)} cy={100 - 98 * Math.cos(a)} r={i % 2 ? 1.4 : 0.8} fill="#B4232A" />;
+        })}
+        <circle cx="100" cy="100" r="52" fill={BOOK_PAPER} />
+      </svg>
+      <span className="relative inline-flex">{children}</span>
+    </span>
+  );
+};
+
+/**
+ * Space above and below a row of the PDF page, in em: tight for the long tables so they fit
+ * one A5 page, wider for the short ones so half the page is not left empty.
+ */
+export function printRowPadding(page: Pick<BookPage, 'intro' | 'sections'>): number {
+  const sections = page.sections || [];
+  const rows = sections.flatMap((s) => s.rows);
+  if (!rows.length) return 0.24;
+  const lines = rows.reduce(
+    (sum, r) => sum + 1.25 + (visibleLength(r.value) > STACK_VALUE_OVER.print ? 1.3 * Math.ceil(visibleLength(r.value) / 55) : 0) + (r.note ? 1.15 * Math.ceil(visibleLength(r.note) / 65) : 0),
+    (page.intro ? 2.6 : 0) + sections.length * 0.7 + sections.filter((s) => s.title).length * 1.7
+  );
+  return Math.min(0.62, Math.max(0.24, (39 - lines) / rows.length / 2));
+}
+
+/** `pad` is set for PDF pages (see `printRowPadding`). */
+const Row: React.FC<{ row: BookRow; pad?: number }> = ({ row, pad }) => {
+  const dense = pad !== undefined;
   const stacked = visibleLength(row.value) > STACK_VALUE_OVER[dense ? 'print' : 'screen'];
   const valueColor = row.tone && row.tone !== 'neutral' ? TONE_COLOR[row.tone] : INK;
   const dot = row.tone ? (
@@ -78,7 +147,11 @@ const Row: React.FC<{ row: BookRow; dense?: boolean }> = ({ row, dense }) => {
     />
   ) : null;
   return (
-    <li className={dense ? 'py-[0.24em]' : 'py-[0.34em]'} data-book-row="" style={{ borderBottom: `1px dotted ${RULE}` }}>
+    <li
+      className={dense ? undefined : 'py-[0.34em]'}
+      data-book-row=""
+      style={{ borderBottom: `1px dotted ${RULE}`, ...(dense ? { paddingTop: `${pad}em`, paddingBottom: `${pad}em` } : null) }}
+    >
       <div className="flex items-start gap-[0.5em]">
         {dot}
         <div className="min-w-0 flex-1">
@@ -145,6 +218,7 @@ export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index,
   const page: BookPage = data.pages[index];
   if (!page) return null;
   const isPrint = variant === 'print';
+  const tint = chapterColor(page.id);
 
   const header =
     page.kind === 'cover' ? null : (
@@ -152,14 +226,12 @@ export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index,
         <div className="text-[0.75em] leading-snug" style={{ color: MUTED }}>
           {data.brandLine}
         </div>
-        <div className="mt-[0.3em] flex items-center gap-[0.5em]">
-          <span className="h-px flex-1" style={{ background: RULE }} />
-          <Diamond />
-          <h2 className="text-[1.05em] font-semibold leading-snug" style={{ color: ACCENT }}>
+        <div className="mt-[0.35em] flex items-center justify-center gap-[0.5em] rounded-[0.4em] px-[0.6em] py-[0.3em]" style={{ background: tint }}>
+          <Diamond color="#F6DC9A" />
+          <h2 className="text-[1.05em] font-semibold leading-snug" style={{ color: '#FFFBF1' }}>
             {page.chapter}
           </h2>
-          <Diamond />
-          <span className="h-px flex-1" style={{ background: RULE }} />
+          <Diamond color="#F6DC9A" />
         </div>
       </header>
     );
@@ -168,7 +240,9 @@ export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index,
   if (page.kind === 'cover') {
     body = (
       <div className={`flex flex-1 flex-col items-center justify-center gap-[0.45em] py-[0.5em] text-center ${isPrint ? '' : 'max-md:justify-start max-md:pt-[2.5em]'}`}>
-        <BookLogo size="6em" sizer={sizer} />
+        <Mandala size="13em">
+          <BookLogo size="6em" sizer={sizer} />
+        </Mandala>
         <div className="mt-[0.4em] text-[0.8125em]" style={{ color: MUTED }}>
           {data.brandLine}
         </div>
@@ -198,8 +272,11 @@ export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index,
           if (i < 2) return null;
           const inner = (
             <>
-              <span className="w-[1.7em] shrink-0 font-semibold" style={{ color: ACCENT }}>
-                {formatNumber(i - 1)}.
+              <span
+                className="flex h-[1.8em] w-[1.8em] shrink-0 items-center justify-center rounded-full text-[0.8125em] font-bold leading-none"
+                style={{ background: chapterColor(pg.id), color: '#FFFBF1' }}
+              >
+                {formatNumber(i - 1)}
               </span>
               <span className="min-w-0 flex-1 leading-snug">{pg.chapter}</span>
               <span className="shrink-0 tabular-nums" style={{ color: MUTED }}>
@@ -220,7 +297,7 @@ export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index,
                   {inner}
                 </button>
               ) : (
-                <div className="flex items-center gap-[0.5em] py-[0.42em] text-[0.9375em]">{inner}</div>
+                <div className="flex items-center gap-[0.6em] py-[0.3em] text-[0.9375em]">{inner}</div>
               )}
             </li>
           );
@@ -275,16 +352,20 @@ export const PanchangBookPage: React.FC<PanchangBookPageProps> = ({ data, index,
             {page.intro}
           </p>
         )}
+        {page.wheel && <PanchangDayWheel wheel={page.wheel} formatNumber={formatNumber} print={isPrint} />}
         {(page.sections || []).map((s, si) => (
           <section key={si} className="mt-[0.6em]">
             {s.title && (
-              <h3 className="mb-[0.15em] text-[0.875em] font-semibold" style={{ color: ACCENT }}>
+              <h3
+                className="mb-[0.15em] rounded-r-[0.3em] px-[0.5em] py-[0.12em] text-[0.875em] font-semibold"
+                style={{ color: tint, background: VERSE_BG, borderLeft: `3px solid ${tint}` }}
+              >
                 {s.title}
               </h3>
             )}
             <ul>
               {s.rows.map((r, ri) => (
-                <Row key={ri} row={r} dense={isPrint} />
+                <Row key={ri} row={r} pad={isPrint ? printRowPadding(page) : undefined} />
               ))}
             </ul>
           </section>

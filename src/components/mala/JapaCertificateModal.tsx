@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useRef, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
@@ -7,9 +6,10 @@ import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
-import { savePdfBlob, sharePdfBlob } from '../../core/share/mobilePosterShare';
+import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
-import { Building2, Crown, Download, Loader2, MessageCircle, Printer, X } from 'lucide-react';
+import { BookScreen } from '../book/BookScreen';
+import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
 
 type CertThemeKey = 'saffron' | 'sindoor' | 'indigo' | 'emerald';
 
@@ -109,16 +109,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
   const [pendingWhatsApp, setPendingWhatsApp] = useState(false);
   const certRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open || typeof window === 'undefined') return;
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open || typeof document === 'undefined') return null;
+  const [notice, setNotice] = useState<{ good: boolean; text: string } | null>(null);
 
   const certKey = `japa|${mantraId}|${dateLabel}|${(devoteeName || 'sadhaka').trim().toLowerCase()}`;
   const access = entitlementService.getJapaCertificateAccess(certKey);
@@ -136,6 +127,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
       entitlementService.consumeKundaliPanditPrint();
     }
     setPdfBusy(true);
+    setNotice(null);
     try {
       const { jsPDF } = await import('jspdf');
       const canvas = await capturePage(el, {
@@ -161,9 +153,10 @@ export const JapaCertificateModal: React.FC<Props> = ({
         if (result === 'downloaded') window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
       } else {
         await savePdfBlob(pdfBlob, fileName);
+        setNotice({ good: true, text: L(`"${fileName}" ସେଭ୍ ହେଲା।`, `"${fileName}" सेव हो गई।`, `"${fileName}" saved.`) });
       }
     } catch {
-      window.print();
+      setNotice({ good: false, text: L('PDF ତିଆରି ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'PDF नहीं बन सकी। फिर कोशिश करें।', "Couldn't make the PDF. Try again.") });
     } finally {
       setPdfBusy(false);
     }
@@ -178,116 +171,57 @@ export const JapaCertificateModal: React.FC<Props> = ({
     void runExport(shareViaWhatsApp);
   };
 
-  return createPortal(
+  // A certificate only for Japa that was really counted: no saving, sharing or printing before that
+  const nothingYet = verifiedChants <= 0;
+  const themes = (Object.keys(CERT_THEMES) as CertThemeKey[]).map((id) => ({ id, dot: CERT_THEMES[id].dot, label: CERT_THEMES[id].label[language] }));
+  return (
     <>
-      <div
-        style={{ zIndex: 10015 }}
-        onClick={e => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-        className="fixed inset-0 z-[10015] bg-black/85 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 overflow-y-auto"
-      >
-        <div className="w-full max-w-2xl bg-slate-900 border border-amber-400/40 rounded-2xl p-3 mb-3 space-y-2.5 print:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-black text-amber-300">
-              📜 {L('ସଂସ୍କୃତ ଜପ ସିଦ୍ଧି ପ୍ରମାଣପତ୍ର ଷ୍ଟୁଡିଓ', 'संस्कृत जप सिद्धि प्रमाणपत्र स्टूडियो', 'Sanskrit Japa Siddhi Certificate Studio')}
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                data-testid="japa-cert-download-btn"
-                disabled={pdfBusy}
-                onClick={() => handleExportClick(false)}
-                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
-              >
-                {pdfBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                <span>
-                  {access.allowed
-                    ? L('PDF ଡାଉନଲୋଡ୍', 'PDF डाउनलोड', 'Download PDF')
-                    : L('ମାଗଣା PDF (୧ ବିଜ୍ଞାପନ)', 'मुफ्त PDF (१ विज्ञापन)', 'Free PDF (1 Ad)')}
-                </span>
-              </button>
-
-              {(!access.allowed || access.watermark) && (
-                <button
-                  type="button"
-                  data-testid="japa-cert-buy19-btn"
-                  onClick={() => void entitlementService.purchasePlan('japa_cert_19', certKey)}
-                  className="px-3 py-1.5 rounded-xl bg-pink-500/20 border border-pink-400/45 text-pink-100 font-black text-xs flex items-center gap-1 cursor-pointer"
-                >
-                  <Crown className="w-3.5 h-3.5 text-amber-300" />
-                  <span>{L('₹୧୯ ବିନା ୱାଟରମାର୍କ', '₹१९ क्लीन PDF', '₹19 Clean PDF')}</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                disabled={pdfBusy}
-                onClick={() => handleExportClick(true)}
-                className="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs flex items-center gap-1 cursor-pointer"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>WhatsApp</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-2.5 py-1.5 rounded-xl bg-white/10 text-slate-200 font-bold text-xs flex items-center gap-1 cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>{L('ପ୍ରିଣ୍ଟ', 'प्रिंट', 'Print')}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1.5 rounded-xl bg-white/10 text-slate-200 hover:bg-rose-500/30 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[11px]">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(Object.keys(CERT_THEMES) as CertThemeKey[]).map(tk => (
-                <button
-                  key={tk}
-                  type="button"
-                  onClick={() => setTheme(tk)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-bold cursor-pointer ${
-                    theme === tk
-                      ? 'border-amber-300 bg-amber-400/20 text-amber-100'
-                      : 'border-white/15 bg-white/5 text-slate-300'
-                  }`}
-                >
-                  <span className={`w-2.5 h-2.5 rounded-full bg-gradient-to-br ${CERT_THEMES[tk].dot}`} />
-                  <span>{CERT_THEMES[tk].label[language]}</span>
-                </button>
-              ))}
-            </div>
-
-            {!panditQuota.hasUnlimited && (
-              <button
-                type="button"
-                onClick={() => void entitlementService.purchasePlan('kundali_pandit_print_5')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/35 text-amber-200 font-bold cursor-pointer"
-              >
-                <Building2 className="w-3 h-3" />
-                <span>
-                  {panditQuota.remaining > 0
-                    ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
-                    : L('ପଣ୍ଡିତ ୫-ପ୍ରିଣ୍ଟ ₹୯୯', 'पंडित ५-प्रिंट ₹९९', 'Pandit 5-Pack ₹99')}
-                </span>
-              </button>
-            )}
-          </div>
-        </div>
-
+      <BookScreen
+        open={open}
+        onClose={onClose}
+        title={L('ଜପ ପ୍ରମାଣପତ୍ର', 'जप प्रमाणपत्र', 'Japa certificate')}
+        testId="japa-cert"
+        backKey="djJapaCert"
+        pageSelector="[data-book-sheet]"
+        notice={
+          nothingYet
+            ? { good: false, text: L('ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଜପ ଗଣା ହୋଇନାହିଁ। ମାଳାରେ ଜପ କରନ୍ତୁ, ତାପରେ ପ୍ରମାଣପତ୍ର ସେଭ୍ ହେବ।', 'अभी कोई जप दर्ज नहीं है। माला पर जप करें, फिर प्रमाणपत्र सेव होगा।', 'No Japa counted yet. Chant on the Mala first, then the certificate can be saved.') }
+            : notice
+        }
+        actions={
+          nothingYet ? undefined : <CertificateActions
+            busy={pdfBusy}
+            allowed={access.allowed}
+            saveTestId="japa-cert-download-btn"
+            onSave={() => handleExportClick(false)}
+            onShare={() => handleExportClick(true)}
+            onPrint={() => triggerNativeOrBrowserPrint(`DivyaJyoti_Japa_${dateLabel}`, () => window.print())}
+          />
+        }
+        panel={
+          <CertificatePanel
+            themes={themes}
+            theme={theme}
+            onTheme={(id) => setTheme(id as CertThemeKey)}
+            buy={!access.allowed || access.watermark ? { testId: 'japa-cert-buy19-btn', label: L('₹୧୯ ବିନା ଛାପ', '₹१९ बिना छाप', '₹19 without stamp'), onClick: () => void entitlementService.purchasePlan('japa_cert_19', certKey) } : undefined}
+            pandit={
+              panditQuota.hasUnlimited
+                ? undefined
+                : {
+                    onClick: () => void entitlementService.purchasePlan('kundali_pandit_print_5'),
+                    label:
+                      panditQuota.remaining > 0
+                        ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
+                        : L('ପଣ୍ଡିତ ୫-ପ୍ରିଣ୍ଟ ₹୯୯', 'पंडित ५-प्रिंट ₹९९', 'Pandit 5-Pack ₹99'),
+                  }
+            }
+          />
+        }
+        source={
         <div
           ref={certRef}
-          className={`relative w-full max-w-2xl bg-[#fffdf7] text-stone-900 border-4 border-double ${activeTheme.border} rounded-2xl p-6 shadow-2xl space-y-4 overflow-hidden`}
+          data-book-sheet=""
+          className={`relative w-[480px] bg-[#fffdf7] text-stone-900 border-4 border-double ${activeTheme.border} rounded-2xl p-6 space-y-4 overflow-hidden`}
         >
           {access.watermark && (
             <div
@@ -313,7 +247,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
               <div className="text-[10px] font-extrabold uppercase tracking-widest text-amber-200">
                 {acharyaBrand?.tagline || L('॥ ଓଁ ତତ୍ ସତ୍ • ଶୁଭ ମନ୍ତ୍ର ସାଧନା ସିଦ୍ଧି ॥', '॥ ॐ तत् सत् • शुभ मंत्र साधना सिद्धि ॥', '|| OM TAT SAT • SACRED JAPA SIDDHI ||')}
               </div>
-              <h2 className="text-base sm:text-lg font-black text-white truncate">
+              <h2 className="text-lg font-black leading-snug text-white break-words">
                 {acharyaBrand?.studioName || L('ଦିବ୍ୟଜ୍ୟୋତି ଶାସ୍ତ୍ରୀୟ ଜପ ସିଦ୍ଧି ପ୍ରମାଣପତ୍ର', 'दिव्यज्योति शास्त्रीय जप सिद्धि प्रमाणपत्र', 'DivyaJyoti Shastric Japa Siddhi Certificate')}
               </h2>
               {acharyaBrand && (
@@ -333,30 +267,30 @@ export const JapaCertificateModal: React.FC<Props> = ({
 
           <div className={`rounded-xl ${activeTheme.boxBg} border ${activeTheme.boxBorder} p-4 space-y-2 text-xs relative`}>
             {devoteeName.trim() && (
-              <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+              <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
                 <span className="font-bold text-stone-600">{L('ସାଧକଙ୍କ ନାମ:', 'साधक का नाम:', 'Devotee Name:')}</span>
                 <span className="font-black text-stone-900">
                   {devoteeName.trim()}{gotra.trim() ? ` (${gotra.trim()})` : ''}
                 </span>
               </div>
             )}
-            <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+            <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ପବିତ୍ର ମନ୍ତ୍ର / ସ୍ତୋତ୍ର:', 'पावन मंत्र / स्तोत्र:', 'Sacred Mantra:')}</span>
               <span className={`font-black ${activeTheme.titleInk}`}>{mantraName}</span>
             </div>
-            <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+            <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ଅଧିଷ୍ଠାତା ଦେବତା:', 'अधिष्ठाता देवता:', 'Presiding Deity:')}</span>
               <span className="font-bold text-stone-900">{devataName}{rishiName ? ` • ${rishiName}` : ''}</span>
             </div>
-            <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+            <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ପ୍ରମାଣିତ ଜପ ସଂଖ୍ୟା:', 'प्रमाणित जप संख्या:', 'Verified Mantra Count:')}</span>
               <span className="font-black text-emerald-800 text-sm">{formatNumber(verifiedChants)} {L('ମନ୍ତ୍ର ଜପ', 'मंत्र जप', 'Chants')}</span>
             </div>
-            <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+            <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ସ୍ଥାନ ଓ ତାରିଖ:', 'स्थान एवं दिनांक:', 'Location & Date:')}</span>
               <span className="font-bold text-stone-900">{cityLabel} • {formatNumber(dateLabel)}</span>
             </div>
-            <div className="flex justify-between border-b border-stone-300/70 pb-1.5">
+            <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ପଞ୍ଚାଙ୍ଗ ଯୋଗ:', 'पंचांग योग:', 'Panchanga Tithi & Star:')}</span>
               <span className="font-bold text-stone-900">{tithiLabel} • {nakshatraLabel}</span>
             </div>
@@ -380,7 +314,8 @@ export const JapaCertificateModal: React.FC<Props> = ({
             <span>{L('ଶାସ୍ତ୍ରୀୟ ପଞ୍ଚାଙ୍ଗ ଓ ଜପ ଗଣନା', 'शास्त्रीय पंचांग एवं जप गणना', 'DivyaJyoti Certified Record')}</span>
           </div>
         </div>
-      </div>
+        }
+      />
 
       <RewardedAdModal
         open={rewardOpen}
@@ -392,7 +327,6 @@ export const JapaCertificateModal: React.FC<Props> = ({
           void runExport(pendingWhatsApp);
         }}
       />
-    </>,
-    document.body
+    </>
   );
 };

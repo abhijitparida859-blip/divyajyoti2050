@@ -115,7 +115,7 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
                 {language === 'or' ? '୮ କ୍ଷେତ୍ର' : language === 'hi' ? '८ क्षेत्र' : '8 Domains'}
               </span>
             </div>
-            <svg viewBox="-42 -8 344 260" className="w-full max-h-[104px]">
+            <svg viewBox="-42 -8 344 260" className="w-full max-h-[150px]">
               <defs>
                 <linearGradient id="printRadarFill" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stopColor="#6366f1" stopOpacity="0.38" />
@@ -150,7 +150,7 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
                 {formatNumber(result.totalScore)} / {formatNumber(36)}
               </span>
             </div>
-            <svg viewBox="0 0 260 210" className="w-full max-h-[104px]">
+            <svg viewBox="0 0 260 210" className="w-full max-h-[150px]">
               <circle cx={donut.cx} cy={donut.cy} r={59} fill="none" stroke="#f1f5f9" strokeWidth="30" />
               {donut.segs.map(s => (
                 <path key={s.k.key} d={s.d} fill={s.col} fillOpacity="0.92" stroke="#ffffff" strokeWidth="1.6" />
@@ -172,7 +172,7 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
                 {language === 'or' ? 'ଅଧିକୃତ ପଏଣ୍ଟ' : language === 'hi' ? 'प्राप्त अंक' : 'Obtained Points'}
               </span>
             </div>
-            <svg viewBox="0 0 340 220" className="w-full max-h-[104px]">
+            <svg viewBox="0 0 340 220" className="w-full max-h-[150px]">
               {kootaBars.map((k, i) => {
                 const y = 6 + i * 26;
                 const w = k.pct <= 0 ? 0 : Math.max(4, (k.pct / 100) * 206);
@@ -217,7 +217,7 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
               </div>
             </div>
             <div className="flex items-center justify-center my-auto">
-              <svg viewBox="0 0 200 150" className="w-full max-h-[86px]">
+              <svg viewBox="0 0 200 150" className="w-full max-h-[126px]">
                 <circle cx="100" cy="75" r="56" fill="none" stroke="#e2e8f0" strokeWidth="14" />
                 <circle
                   cx="100"

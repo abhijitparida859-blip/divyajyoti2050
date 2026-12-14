@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import { cleanAndConvertSpokenName, getLocalizedNativeName } from '../../localization/nameTransliteration';
@@ -25,14 +25,16 @@ import { WeddingInviteStudioModal } from './WeddingInviteStudioModal';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
-import { savePdfBlob, sharePdfBlob } from '../../core/share/mobilePosterShare';
+import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
+import { fitMilanPages } from '../../core/ui/sheetFit';
+import { BookScreen, bookActionClass } from '../book/BookScreen';
 import {
   HeartHandshake, Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
-  Users, Heart, Star, Crown, Share2, MessageCircle, Send, Mail,
+  Users, Heart, Star, Crown, MessageCircle, Send, Mail,
   Printer, Download, CalendarDays, Activity, Home, Briefcase, Baby,
-  TrendingUp, Sun, Orbit, ScrollText, Clock, X, Loader2, Eye,
-  ArrowLeftRight, BookmarkPlus, RotateCcw, Trash2, Grid, ZoomIn, BookOpen,
+  TrendingUp, Sun, Orbit, ScrollText, Clock, Loader2,
+  ArrowLeftRight, BookmarkPlus, RotateCcw, Trash2, Grid, BookOpen,
   Lock, Play, Building2, Palette, Award, Mic, MicOff,
 } from 'lucide-react';
 
@@ -468,10 +470,6 @@ export const MilanMatchView: React.FC = () => {
   const [pdfTheme, setPdfTheme] = useState<MilanPdfTheme>(() =>
     matchMode === 'love' ? 'rose_prem' : 'sindoor_gold'
   );
-  const [previewPage, setPreviewPage] = useState<0 | 1 | 2 | 3 | 4>(0);
-  const [previewZoom, setPreviewZoom] = useState<number>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 640 ? 0.45 : 0.9
-  );
 
   // ---- Share, Viral Couple Card, Rewarded Ad & Pandit Pack states ----
   const [isPrintOpen, setIsPrintOpen] = useState(false);
@@ -493,11 +491,9 @@ export const MilanMatchView: React.FC = () => {
     if (nextMode === 'love') {
       setPdfEdition('love_2p');
       setPdfTheme('rose_prem');
-      setPreviewPage(0);
     } else {
       setPdfEdition('grantha_4p');
       setPdfTheme('sindoor_gold');
-      setPreviewPage(0);
     }
   };
 
@@ -550,7 +546,7 @@ export const MilanMatchView: React.FC = () => {
   // ---- PDF (html2canvas + jsPDF multi-page 1P/2P/4P A4 render with resilient auto-fit & lazy mount) ----
   const findSheet = (): HTMLElement | null =>
     document.querySelector<HTMLElement>('#milan-offscreen-print-container .milan-report-sheet') ||
-    document.querySelector<HTMLElement>('.milan-print-overlay .milan-report-sheet') ||
+    document.querySelector<HTMLElement>('.dj-book-source .milan-report-sheet') ||
     document.querySelector<HTMLElement>('.milan-report-sheet');
 
   const pdfName = () => {
@@ -626,26 +622,10 @@ export const MilanMatchView: React.FC = () => {
       const renderPage = async (page: HTMLElement) => {
         const frame = page.querySelector<HTMLElement>('.milan-page-border-frame');
         const fitWrap = page.querySelector<HTMLElement>('.milan-page-content-fit');
-        const footer = frame?.querySelector<HTMLElement>('.footer-seal');
         if (!frame) throw new Error('Report page frame not found');
 
         const prevFitStyle = fitWrap ? fitWrap.getAttribute('style') : null;
-        if (fitWrap) {
-          fitWrap.style.transform = '';
-          fitWrap.style.transformOrigin = 'top left';
-          fitWrap.style.width = '';
-          fitWrap.style.marginBottom = '';
-          const footerH = footer ? footer.offsetHeight + 10 : 32;
-          const maxContentH = Math.max(200, frame.clientHeight - 20 - footerH);
-          const curH = fitWrap.scrollHeight;
-          if (curH > maxContentH) {
-            const fitRatio = Math.max(0.72, Math.min(0.995, (maxContentH - 2) / curH));
-            fitWrap.style.transformOrigin = 'top left';
-            fitWrap.style.transform = `scale(${fitRatio.toFixed(4)})`;
-            fitWrap.style.width = `${(100 / fitRatio).toFixed(3)}%`;
-            fitWrap.style.marginBottom = `-${Math.ceil(curH * (1 - fitRatio))}px`;
-          }
-        }
+        fitMilanPages([page]);
 
         try {
           const canvas = await capturePage(page, {
@@ -655,7 +635,7 @@ export const MilanMatchView: React.FC = () => {
               if (
                 node.id === 'root' ||
                 node.tagName === 'CANVAS' ||
-                node.classList.contains('milan-print-overlay') ||
+                node.classList.contains('odia-print-modal-overlay') ||
                 node.classList.contains('print:block')
               ) {
                 return true;
@@ -807,10 +787,13 @@ export const MilanMatchView: React.FC = () => {
     }
   };
 
+  const closePrint = useCallback(() => setIsPrintOpen(false), []);
+  // The Android app prints through its own bridge; window.print() does nothing there
+  const printNow = () => triggerNativeOrBrowserPrint(pdfName().replace(/\.pdf$/, ''), () => window.print());
   const executePrint = () => {
-    if (!requireEditionEntitlement(() => window.print())) return;
+    if (!requireEditionEntitlement(printNow)) return;
     consumePanditIfNeeded();
-    window.print();
+    printNow();
   };
 
   const downloadPdf = async () => {
@@ -1000,14 +983,6 @@ export const MilanMatchView: React.FC = () => {
       priceTag: { or: '₹୭୯ ସମ୍ପୂର୍ଣ୍ଣ', hi: '₹७९ संपूर्ण', en: '₹79 Complete' },
     },
   ];
-
-  const availablePageTabs = (
-    pdfEdition === 'summary_1p'
-      ? [0, 1]
-      : pdfEdition === 'love_2p'
-      ? [0, 1, 2]
-      : [0, 1, 2, 3, 4]
-  ) as (0 | 1 | 2 | 3 | 4)[];
 
   return (
     <>
@@ -1362,7 +1337,6 @@ export const MilanMatchView: React.FC = () => {
                     data-testid={`milan-edition-${ed.id}`}
                     onClick={() => {
                       setPdfEdition(ed.id);
-                      setPreviewPage(0);
                       if (ed.id === 'love_2p') setPdfTheme('rose_prem');
                     }}
                     className={`rounded-xl px-2 py-1.5 text-center transition cursor-pointer border ${
@@ -1416,8 +1390,8 @@ export const MilanMatchView: React.FC = () => {
                 onClick={() => setIsPrintOpen(true)}
                 className="group relative flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-bold text-slate-200 shadow-lg transition-all hover:border-cosmic-gold/30 hover:bg-white/10 active:scale-95 cursor-pointer"
               >
-                <Eye className="w-4 h-4 text-amber-400" />
-                <span>{language === 'or' ? 'ପୂର୍ବାବଲୋକନ' : language === 'hi' ? 'पूर्वावलोकन' : 'Preview'}</span>
+                <BookOpen className="w-4 h-4 text-amber-400" />
+                <span>{language === 'or' ? 'ବହି ଭଳି ଦେଖନ୍ତୁ' : language === 'hi' ? 'किताब में देखें' : 'See as a book'}</span>
               </button>
 
               <button
@@ -2663,186 +2637,92 @@ export const MilanMatchView: React.FC = () => {
       </div>
 
       {/* ============ PRINT PREVIEW MODAL (portal) ============ */}
-      {isPrintOpen && typeof document !== 'undefined' && createPortal(
-        <div
-          className="milan-print-overlay odia-print-modal-overlay fixed inset-0 z-[9999] flex flex-col bg-black/90"
-          onClick={(e) => { if (e.target === e.currentTarget) setIsPrintOpen(false); }}
-        >
-          <div className="print:hidden shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-cosmic-gold/30 bg-gradient-to-r from-cosmic-950 via-cosmic-900 to-cosmic-950 shadow-2xl">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-cosmic-gold/20 border border-cosmic-gold/50 flex items-center justify-center text-cosmic-gold shadow-lg shrink-0"><Printer className="w-5 h-5" /></div>
-              <div className="min-w-0">
-                <h4 className="text-sm sm:text-base font-black text-slate-100 font-serif truncate">
-                  {language === 'or' ? 'ମିଳନ ପ୍ରିଣ୍ଟ ପୂର୍ବାବଲୋକନ' : language === 'hi' ? 'मिलन प्रिंट पूर्वावलोकन' : 'Milan Print & PDF Studio'}
-                  <span className="hidden sm:inline text-[10px] px-2 py-0.5 rounded-full bg-cosmic-gold text-cosmic-950 font-sans font-black uppercase tracking-wider ml-2">
-                    A4 · {formatNumber(editionPageCount)}P
-                  </span>
-                </h4>
-                <p className="text-[11px] text-slate-400 truncate">
-                  {language === 'or'
-                    ? '୪ ରାଜକୀୟ ରଙ୍ଗ • ୩ ସଂସ୍କରଣ (୧P ମାଗଣା / ୨P ପ୍ରେମ ₹୨୯ / ୪P ଗ୍ରନ୍ଥ ₹୭୯) • ସ୍କାନ୍-ଯୋଗ୍ୟ QR ସହ'
-                    : language === 'hi'
-                    ? '४ शाही रंग • ३ संस्करण (१P मुफ्त / २P प्रेम ₹२९ / ४P ग्रंथ ₹७९) • स्कैन-योग्य QR सहित'
-                    : '4 Royal Themes • 3 Editions (1P Free Ad / 2P Love ₹29 / 4P Grantha ₹79) • Scannable QR'}
-                </p>
-              </div>
+      <BookScreen
+        open={isPrintOpen}
+        onClose={closePrint}
+        title={language === 'or' ? 'କୁଣ୍ଡଳୀ ମେଳକ ପୁସ୍ତକ' : language === 'hi' ? 'कुण्डली मिलान पुस्तक' : 'Kundali Milan book'}
+        subtitle={`${result.groomName} ♡ ${result.brideName}`}
+        testId="milan-book"
+        backKey="djMilanBook"
+        rememberKey={`milan|${milanPairKey}|${pdfEdition}`}
+        pageSelector=".milan-sheet-page"
+        headingSelector=".milan-sec-head > span"
+        notice={toastMsg ? { good: !toastMsg.startsWith('⚠'), text: toastMsg } : null}
+        source={
+          isPrintOpen ? (
+            <div className="milan-print-sheet w-[794px]">
+              <MilanPrintSheet
+                result={result}
+                groomLagna={groomLagnaLabel}
+                brideLagna={brideLagnaLabel}
+                groomBirth={groomBirthLabel}
+                brideBirth={brideBirthLabel}
+                groomCity={groomCityDisplay}
+                brideCity={brideCityDisplay}
+                groomCoordinates={formatCoordinates(groom.loc)}
+                brideCoordinates={formatCoordinates(bride.loc)}
+                groomChart={groomChart}
+                brideChart={brideChart}
+                pdfTheme={pdfTheme}
+                edition={pdfEdition}
+                chartStyle={chartStyle}
+                watermark={currentPdfAccess.watermark}
+              />
             </div>
-            <div className="flex items-center gap-2 shrink-0 flex-wrap">
-              <button
-                type="button"
-                onClick={downloadPdf}
-                disabled={pdfBusy !== 'none'}
-                className="flex items-center gap-2 px-3.5 sm:px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-cosmic-gold to-yellow-400 text-cosmic-950 font-black text-xs sm:text-sm cursor-pointer shadow-lg hover:scale-[1.02] transition-all disabled:opacity-60"
-              >
-                {pdfBusy === 'download' ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-cosmic-950" />
-                ) : (
-                  <Download className="w-4 h-4 text-cosmic-950" />
-                )}
-                <span>
-                  {pdfBusy === 'download'
-                    ? (language === 'or' ? 'ତିଆରି ହେଉଛି...' : language === 'hi' ? 'बन रहा है...' : 'Building...')
-                    : (language === 'or' ? 'PDF ଡାଉନଲୋଡ୍' : language === 'hi' ? 'PDF डाउनलोड' : 'Download PDF')}
-                </span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/15 font-bold">A4 · {formatNumber(editionPageCount)}P</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={executePrint}
-                className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-cosmic-gold/40 text-slate-100 font-bold text-xs sm:text-sm cursor-pointer shadow-lg"
-              >
-                <Printer className="w-4 h-4 text-cosmic-gold" />
-                <span>{language === 'or' ? 'ପ୍ରିଣ୍ଟ' : language === 'hi' ? 'प्रिंट' : 'Print'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => sharePdfVia('native')}
-                disabled={pdfBusy !== 'none'}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 border border-emerald-500/40 text-slate-200 text-xs font-bold hover:bg-white/10 cursor-pointer disabled:opacity-50"
-              >
-                <Send className="w-4 h-4 text-emerald-400" />
-                <span className="hidden sm:inline">
-                  {language === 'or' ? 'ସେୟାର PDF' : language === 'hi' ? 'शेयर PDF' : 'Share PDF'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsPrintOpen(false)}
-                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer border border-slate-700/60"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Edition + Theme + Page + Zoom Toolbar inside Print Preview */}
-          <div className="print:hidden shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-2 border-b border-white/[0.08] bg-cosmic-950/90">
-            <div className="flex items-center gap-1.5 flex-wrap">
+          ) : null
+        }
+        actions={
+          <>
+            <button type="button" data-testid="milan-book-save" onClick={() => void downloadPdf()} disabled={pdfBusy !== 'none'} className={bookActionClass(true)}>
+              {pdfBusy !== 'none' ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden="true" /> : <Download className="h-5 w-5 shrink-0" aria-hidden="true" />}
+              {language === 'or' ? 'PDF ସେଭ୍' : language === 'hi' ? 'PDF सेव' : 'Save PDF'}
+            </button>
+            <button type="button" onClick={() => void sharePdfVia('native')} disabled={pdfBusy !== 'none'} className={bookActionClass()}>
+              <Send className="h-5 w-5 shrink-0" aria-hidden="true" />
+              {language === 'or' ? 'ପଠାନ୍ତୁ' : language === 'hi' ? 'भेजें' : 'Send'}
+            </button>
+          </>
+        }
+        panelLabel={language === 'or' ? 'ରଙ୍ଗ, ପ୍ରିଣ୍ଟ' : language === 'hi' ? 'रंग, प्रिंट' : 'Colour, print'}
+        panel={
+          <div className="space-y-3">
+            <div className="grid gap-2 sm:grid-cols-3">
               {editionTabs.map(ed => (
                 <button
                   key={ed.id}
                   type="button"
+                  aria-pressed={pdfEdition === ed.id}
                   onClick={() => {
                     setPdfEdition(ed.id);
-                    setPreviewPage(0);
                     if (ed.id === 'love_2p') setPdfTheme('rose_prem');
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer border ${
-                    pdfEdition === ed.id
-                      ? 'bg-pink-500/25 text-pink-100 border-pink-400/50'
-                      : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
-                  }`}
+                  className={`min-h-[3rem] rounded-2xl border-2 px-3 text-left text-sm font-semibold cursor-pointer ${pdfEdition === ed.id ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'}`}
                 >
                   {pick(ed.badge)}
                 </button>
               ))}
-              <span className="text-slate-600 mx-1">|</span>
-              {availablePageTabs.map(pg => (
-                <button
-                  key={pg}
-                  type="button"
-                  onClick={() => setPreviewPage(pg)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
-                    previewPage === pg
-                      ? 'bg-cosmic-gold text-cosmic-950 border-cosmic-gold shadow'
-                      : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
-                  }`}
-                >
-                  {pg === 0
-                    ? (language === 'or' ? `ସମସ୍ତ (${formatNumber(editionPageCount)}P)` : language === 'hi' ? `सभी (${formatNumber(editionPageCount)}P)` : `All (${editionPageCount}P)`)
-                    : (language === 'or' ? `ପୃଷ୍ଠା ${formatNumber(pg)}` : language === 'hi' ? `पृष्ठ ${formatNumber(pg)}` : `Page ${pg}`)}
-                </button>
-              ))}
             </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="grid grid-cols-2 gap-2">
               {PDF_THEME_SWATCHES.map(sw => (
                 <button
                   key={sw.id}
                   type="button"
+                  aria-pressed={pdfTheme === sw.id}
                   onClick={() => setPdfTheme(sw.id)}
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold border cursor-pointer ${
-                    pdfTheme === sw.id
-                      ? 'border-cosmic-gold bg-cosmic-gold/20 text-amber-100'
-                      : 'border-white/10 bg-white/5 text-slate-300'
-                  }`}
+                  className={`inline-flex min-h-[3rem] items-center gap-2 rounded-2xl border-2 px-3 text-left text-sm font-semibold cursor-pointer ${pdfTheme === sw.id ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'}`}
                 >
-                  <span className={`h-2.5 w-2.5 rounded-full bg-gradient-to-br ${sw.dot}`} />
-                  <span className="hidden md:inline">{pick(sw.label)}</span>
-                </button>
-              ))}
-              <ZoomIn className="w-3.5 h-3.5 text-cosmic-gold ml-1" />
-              {([0.45, 0.75, 0.9, 1] as const).map(z => (
-                <button
-                  key={z}
-                  type="button"
-                  onClick={() => setPreviewZoom(z)}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
-                    previewZoom === z
-                      ? 'bg-amber-500/25 text-amber-200 border-amber-400/50'
-                      : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
-                  }`}
-                >
-                  {formatNumber(Math.round(z * 100))}%
+                  <span className={`h-5 w-5 shrink-0 rounded-full bg-gradient-to-br ${sw.dot}`} />
+                  {pick(sw.label)}
                 </button>
               ))}
             </div>
+            <button type="button" onClick={executePrint} className={`${bookActionClass()} w-full`}>
+              <Printer className="h-5 w-5 shrink-0" aria-hidden="true" />
+              {language === 'or' ? 'ପ୍ରିଣ୍ଟ' : language === 'hi' ? 'प्रिंट' : 'Print'}
+            </button>
           </div>
-
-          <div className="odia-print-inner-scroll flex-1 overflow-auto custom-scrollbar bg-slate-800/40 px-2 sm:px-6 py-4">
-            <div
-              className="odia-preview-scale-box mx-auto origin-top transition-transform duration-200 print:!transform-none"
-              style={{ width: '794px', transform: previewZoom !== 1 ? `scale(${previewZoom})` : undefined }}
-            >
-              <div className="milan-print-sheet w-[794px] mx-auto">
-                <MilanPrintSheet
-                  result={result}
-                  groomLagna={groomLagnaLabel}
-                  brideLagna={brideLagnaLabel}
-                  groomBirth={groomBirthLabel}
-                  brideBirth={brideBirthLabel}
-                  groomCity={groomCityDisplay}
-                  brideCity={brideCityDisplay}
-                  groomCoordinates={formatCoordinates(groom.loc)}
-                  brideCoordinates={formatCoordinates(bride.loc)}
-                  groomChart={groomChart}
-                  brideChart={brideChart}
-                  previewMode={true}
-                  activePageFilter={previewPage}
-                  pdfTheme={pdfTheme}
-                  edition={pdfEdition}
-                  chartStyle={chartStyle}
-                  watermark={currentPdfAccess.watermark}
-                />
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+        }
+      />
       </div>
 
       {/* ============ VIRAL WHATSAPP / INSTAGRAM COUPLE SOULMATE CARD MODAL ============ */}

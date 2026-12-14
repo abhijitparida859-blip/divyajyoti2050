@@ -1674,6 +1674,15 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
   const stepBtn =
     'inline-flex h-11 min-w-[2.75rem] items-center justify-center gap-0.5 rounded-xl border border-white/15 bg-slate-950/80 px-2 text-[0.75rem] font-bold text-slate-200 hover:border-amber-300/50 hover:text-amber-200 transition-colors cursor-pointer active:scale-95';
 
+  // On a phone the three lists share one place, chosen with a tab; wide screens show them all
+  const [part, setPart] = useState<'list' | 'next' | 'mine'>('list');
+  const onlyIf = (id: typeof part) => (part === id ? '' : 'max-md:hidden');
+  const parts: Array<{ id: typeof part; label: string }> = [
+    { id: 'list', label: L('୯ ଗ୍ରହ', '९ ग्रह', '9 grahas') },
+    { id: 'next', label: L('ରାଶି ବଦଳ', 'राशि बदलाव', 'Changes') },
+    { id: 'mine', label: L('ମୋ ଗୋଚର', 'मेरा गोचर', 'My gochar') },
+  ];
+
   const selState = statesByField[selectedField];
   const selNext = ingressByField[selectedField];
   const userHouse = (field: GrahaField) =>
@@ -1694,7 +1703,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
             <h2 className="text-base font-semibold text-dj-text leading-snug">
               {L('ନବଗ୍ରହ ଗୋଚର — 3D ବେଧଶାଳା', 'नवग्रह गोचर — 3D वेधशाला', 'Navagraha Gochar — 3D Observatory')}
             </h2>
-            <p className="text-sm text-dj-muted mt-0.5 leading-snug">
+            <p className="text-sm text-dj-muted mt-0.5 leading-snug max-md:hidden">
               {L(
                 'ଗ୍ରହ କେଉଁ ରାଶିରେ, କେବେ ବଦଳିବେ, ବକ୍ରୀ / ଅସ୍ତ — ସବୁ ଜ୍ୟୋତିଷ ଗଣନାରୁ',
                 'ग्रह किस राशि में, कब बदलेंगे, वक्री / अस्त — सब खगोलीय गणना से',
@@ -1860,7 +1869,22 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
         </div>
 
         {/* RIGHT: the 9 grahas — tap one to see its gochar details and its path in 3D */}
-        <div data-testid="graha-planet-list" className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-1.5 content-start">
+        <div role="tablist" aria-label={L('ଗ୍ରହ ବିଷୟ', 'ग्रह जानकारी', 'About the grahas')} className="flex gap-1 rounded-full border border-dj-line bg-dj-surface-2 p-1 md:hidden">
+          {parts.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={part === p.id}
+              data-testid={`graha-part-${p.id}`}
+              onClick={() => setPart(p.id)}
+              className={`min-h-[2.75rem] flex-1 rounded-full px-2 text-sm font-semibold cursor-pointer ${part === p.id ? 'bg-dj-accent text-dj-on-accent' : ''}`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <div data-testid="graha-planet-list" className={`${onlyIf('list')} lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-1.5 content-start`}>
           {telemetry.map((item) => {
             const { graha } = item;
             const st = statesByField[graha.field];
@@ -2028,8 +2052,8 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
       </div>
 
       {/* Coming Rashi changes + today's gochar summary */}
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div data-testid="graha-upcoming-ingress" className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5">
+      <div className={`${part === 'list' ? 'max-md:hidden' : ''} mt-4 grid grid-cols-1 md:grid-cols-2 gap-3`}>
+        <div data-testid="graha-upcoming-ingress" className={`${onlyIf('next')} rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5`}>
           <h3 className="text-sm font-semibold mb-2">{L('ଆଗାମୀ ରାଶି ପରିବର୍ତ୍ତନ', 'आने वाले राशि परिवर्तन', 'Coming Rashi changes')}</h3>
           <ol className="space-y-1">
             {ingresses.map((ing) => {
@@ -2038,7 +2062,10 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                 <li key={ing.field}>
                   <button
                     type="button"
-                    onClick={() => setSelectedKey(g.key)}
+                    onClick={() => {
+                      setSelectedKey(g.key);
+                      setPart('list');
+                    }}
                     className="w-full flex items-center gap-2.5 min-h-[2.75rem] rounded-xl px-2 text-left hover:bg-dj-surface cursor-pointer"
                   >
                     <GrahaOrbPreview graha={g} size={24} />
@@ -2054,7 +2081,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
           </ol>
         </div>
 
-        <div data-testid="graha-gochar-summary" className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5 space-y-3">
+        <div data-testid="graha-gochar-summary" className={`${onlyIf('mine')} rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5 space-y-3`}>
           <h3 className="text-sm font-semibold">{L('ଗୋଚର ସାରାଂଶ', 'गोचर सार', 'Gochar summary')}</h3>
 
           <div className="text-sm space-y-1">

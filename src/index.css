@@ -765,7 +765,7 @@ select optgroup {
 .chapter-sub { font-size: 10px; font-weight: 600; color: #44403c; letter-spacing: 0.02em; }
 .book-toc { font-size: 10.5px; line-height: 1.5; padding-left: 18px; columns: 2; column-gap: 16px; }
 .book-toc li { margin-bottom: 3px; break-inside: avoid; }
-.book-subhead { font-size: 10.8px; font-weight: 800; color: #7c1d18; margin: 7px 0 4px; border-left: 3.5px solid #d97706; background: linear-gradient(90deg, #fffbeb 0%, transparent 100%); padding: 2px 8px 3px 8px; line-height: 1.36; overflow-wrap: anywhere; word-break: break-word; }
+.book-subhead { font-size: 10.8px; font-weight: 800; color: #7c1d18; margin: 7px 0 4px; border-left: 3.5px solid #d97706; background: linear-gradient(90deg, #fde9b8 0%, rgba(253, 233, 184, 0) 100%); padding: 2px 8px 3px 8px; line-height: 1.36; overflow-wrap: anywhere; word-break: break-word; }
 .book-table { width: 100%; border-collapse: collapse; font-size: 9.8px; margin: 4px 0; table-layout: fixed; max-width: 100%; }
 .book-table thead { display: table-header-group; }
 .book-table tfoot { display: table-footer-group; }
@@ -820,7 +820,7 @@ select optgroup {
 .kundali-report-sheet[data-kundali-theme="kashi_saffron"] .book-subhead {
   color: #9a3412;
   border-left-color: #ea580c;
-  background: linear-gradient(90deg, #ffedd5 0%, transparent 100%);
+  background: linear-gradient(90deg, #ffe0bd 0%, rgba(255, 224, 189, 0) 100%);
 }
 .kundali-report-sheet[data-kundali-theme="kashi_saffron"] .book-table th {
   background: linear-gradient(180deg, #ffedd5 0%, #fed7aa 100%);
@@ -852,7 +852,7 @@ select optgroup {
 .kundali-report-sheet[data-kundali-theme="royal_indigo"] .book-subhead {
   color: #1e3a8a;
   border-left-color: #2563eb;
-  background: linear-gradient(90deg, #eef2ff 0%, transparent 100%);
+  background: linear-gradient(90deg, #dfe6ff 0%, rgba(223, 230, 255, 0) 100%);
 }
 .kundali-report-sheet[data-kundali-theme="royal_indigo"] .book-table th {
   background: linear-gradient(180deg, #e0e7ff 0%, #c7d2fe 100%);
@@ -1369,7 +1369,7 @@ select optgroup {
 }
 
 .milan-chart-card svg {
-  max-height: 112px !important;
+  max-height: 152px !important;
 }
 
 .milan-synastry-mandala-box svg {
@@ -1443,6 +1443,53 @@ button, a, select, [role="button"] { -webkit-tap-highlight-color: transparent; t
 /* html2canvas finds the text baseline with a 1 x 1 picture; as a block (Tailwind's default) it makes
    every line of text sit too low in the page picture. Set by capturePage() (core/ui/capturePage.ts) while any PDF page is drawn. */
 html.dj-page-capture body > div > img[width='1'][height='1'] { display: inline !important; }
+
+/* Zoom lens (components/common/ZoomLens.tsx) */
+html.dj-lens-hold, html.dj-lens-hold * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
+.dj-lens { animation: dj-lens-in 0.16s ease-out; filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.38)); }
+@keyframes dj-lens-in { from { opacity: 0; } }
+.dj-lens-glass { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 50%; pointer-events: auto; cursor: grab; contain: strict; }
+.dj-lens-stage { position: relative; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.dj-lens-stage *, .dj-lens-stage *::before, .dj-lens-stage *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+.dj-lens-shine {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 30% 18%, rgb(255 255 255 / 0.28), transparent 26%), radial-gradient(circle, transparent 82%, rgb(0 0 0 / 0.22));
+}
+.dj-lens-rim {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 40deg, #8a5a12, #f9e29b 12%, #c98f2b 28%, #fff3c4 45%, #a86d16 60%, #f5d67b 78%, #8a5a12);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 10px), #000 calc(100% - 9px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 10px), #000 calc(100% - 9px));
+}
+.dj-lens-arm { position: absolute; inset: 0; pointer-events: none; transform: rotate(var(--arm, 45deg)); transition: transform 0.28s ease-out; }
+.dj-lens-upright { display: inline-block; transform: rotate(calc(var(--arm, 45deg) * -1)); transition: transform 0.28s ease-out; }
+.dj-lens-handle {
+  position: absolute; left: 50%; width: 30px; margin-left: -15px; border-radius: 6px 6px 16px 16px; pointer-events: auto; cursor: grab;
+  background: linear-gradient(90deg, #1d0f08, #5b3420 35%, #7c4a2d 48%, #3a2013 70%, #170b05);
+}
+.dj-lens-ferrule { position: absolute; left: -2px; right: -2px; top: 0; height: 18px; border-radius: 4px; background: linear-gradient(90deg, #8a5a12, #fdeaa8 40%, #c98f2b 65%, #7a4d0d); }
+.dj-lens-switch {
+  position: absolute; left: 50%; bottom: -12px; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; margin-left: -23px;
+  border-radius: 50%; border: 3px solid #f5d67b; color: #fff; background: radial-gradient(circle at 35% 28%, #ff7d6b, #c5221f 55%, #7d0f0f); cursor: pointer;
+}
+.dj-lens-switch:active { scale: 0.92; }
+.dj-lens-switch svg { width: 22px; height: 22px; }
+.dj-lens-badge {
+  position: absolute; left: 50%; top: -30px; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; pointer-events: auto; cursor: pointer;
+  border: 3px solid #f5d67b; background: #2a1509; color: #ffe9b0; font-size: 15px; font-weight: 700; line-height: 1;
+}
+.dj-lens-hint {
+  position: absolute; left: 50%; translate: -50% 0; width: max-content; max-width: 88vw; margin: 0; padding: 10px 16px; border-radius: 16px;
+  background: rgb(24 12 6 / 0.94); color: #ffeec7; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dj-lens, .dj-lens-arm, .dj-lens-upright { animation: none; transition: none; }
+}
+
+/* BookScreen: the real sheets lie off-screen at full size; the book shows copies. The printer gets the real ones. */
+@media screen {
+  .dj-book-source { position: absolute; left: -20000px; top: 0; width: max-content; pointer-events: none; }
+}
 
 /* Print calendar: ready-made page pictures, one per sheet; nothing else of the app is printed */
 .dj-print-sheets { display: none; }

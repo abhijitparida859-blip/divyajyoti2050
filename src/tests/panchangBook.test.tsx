@@ -19,14 +19,14 @@ import { PANCHANG_BOOK_PDF_PASS, entitlementService } from '../core/commerce/ent
 import { isDecorMotionCalm } from '../core/ui/appearance';
 
 // Panchang book (Dec 2026): the page-turn "book" of one day and its PDF are built only from
-// engine output. Every State/UT × OR/HI/EN must give all 14 pages with real values — no NaN /
+// engine output. Every State/UT × OR/HI/EN must give all 15 pages with real values — no NaN /
 // undefined / broken text, no Odisha-only text outside Odisha — and the same Rahu Kaal,
 // Choghadiya, 24 Horas, 12 Lagnas and 12 Rashis as the Panchang page.
 
 const ODIA_RE = /[଀-୿]/;
 const BROKEN_RE = /\bNaN\b|\bundefined\b|Invalid Date|\[object Object\]|\bnull\b/;
 const ODISHA_ONLY = ['Kalia Panjika', 'Kohinoor Press', 'Gajapati', 'ରତ୍ନସିଂହାସନ', 'କୋହିନୂର', 'Amrita Bela', 'अमृत बेला', 'Odia Belas', 'ओड़िया बेला'];
-const PAGE_IDS = ['cover', 'contents', 'limbs', 'sun-moon', 'timings', 'rules', 'choghadiya', 'hora-day', 'hora-night', 'lagna', 'rashifal', 'festivals', 'gita', 'back'];
+const PAGE_IDS = ['cover', 'contents', 'limbs', 'sun-moon', 'timings', 'day-wheel', 'rules', 'choghadiya', 'hora-day', 'hora-night', 'lagna', 'rashifal', 'festivals', 'gita', 'back'];
 const DATES = ['2026-12-05', '2026-10-20'];
 
 const PREFERRED: Record<string, string> = {
@@ -104,7 +104,7 @@ describe('Panchang book — all 36 States/UTs × OR/HI/EN', () => {
 
   const STATES = Object.keys(OFFICIAL_INDIA_DISTRICTS_BY_STATE).sort();
 
-  it('covers exactly 36 States/UTs and 14 pages', () => {
+  it('covers exactly 36 States/UTs and 15 pages', () => {
     expect(STATES).toHaveLength(36);
     expect(PANCHANG_BOOK_PAGE_COUNT).toBe(PAGE_IDS.length);
   });

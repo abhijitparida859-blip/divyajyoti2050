@@ -9,6 +9,7 @@ import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
+import { fitKundaliPages } from '../../core/ui/sheetFit';
 import {
   FileText,
   BookOpen,
@@ -241,12 +242,8 @@ export const PrintControls: React.FC<Props> = ({
     const targetPxH = orientation === 'landscape' ? 794 : 1123;
 
     for (const pg of pageNodes) {
-      const frame = pg.querySelector<HTMLElement>('.kundali-page-border-frame');
       const fit = pg.querySelector<HTMLElement>('.kundali-page-content-fit');
-      const inner = pg.querySelector<HTMLElement>('.kundali-page-inner');
-      const footer = pg.querySelector<HTMLElement>('.kundali-page-footer');
-      if (!frame || !fit) continue;
-
+      if (!fit) continue;
       restoredScales.push({
         pg,
         hadSpacious: pg.classList.contains('kundali-page-spacious'),
@@ -256,42 +253,8 @@ export const PrintControls: React.FC<Props> = ({
         prevWidth: fit.style.width,
         prevMarginBottom: fit.style.marginBottom,
       });
-
-      pg.classList.remove('kundali-page-spacious');
-      fit.style.transform = '';
-      fit.style.transformOrigin = 'top left';
-      fit.style.width = '';
-      fit.style.marginBottom = '';
-
-      const cs = window.getComputedStyle(frame);
-      const padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-      const padH = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-      const footerH = footer ? footer.offsetHeight + 10 : 28;
-      const availH = Math.max(120, frame.clientHeight - padV - footerH);
-      const availW = Math.max(120, frame.clientWidth - padH);
-
-      const naturalH = inner ? inner.scrollHeight : fit.scrollHeight;
-      if (pg.dataset.pageId !== 'cover' && naturalH < availH * 0.80) {
-        pg.classList.add('kundali-page-spacious');
-      }
-
-      let scale = Math.min(1, (availH - 4) / Math.max(1, fit.scrollHeight), (availW - 2) / Math.max(1, fit.scrollWidth));
-      if (scale < 0.995) {
-        fit.style.transform = `scale(${scale.toFixed(4)})`;
-        fit.style.width = `${(100 / scale).toFixed(3)}%`;
-        const reflowH = fit.scrollHeight * scale;
-        const reflowW = fit.scrollWidth * scale;
-        if (reflowH > availH - 2 || reflowW > availW - 1) {
-          const corr = Math.min((availH - 3) / Math.max(1, fit.scrollHeight), (availW - 2) / Math.max(1, fit.scrollWidth));
-          if (corr < scale) {
-            scale = corr;
-            fit.style.transform = `scale(${scale.toFixed(4)})`;
-            fit.style.width = `${(100 / scale).toFixed(3)}%`;
-          }
-        }
-        fit.style.marginBottom = `-${Math.ceil(fit.scrollHeight * (1 - scale))}px`;
-      }
     }
+    fitKundaliPages(book);
 
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 

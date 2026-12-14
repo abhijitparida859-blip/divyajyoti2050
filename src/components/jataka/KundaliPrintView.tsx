@@ -18,6 +18,8 @@ import {
 } from '../../core/jataka/jataka_localization';
 import { KundaliChartsView } from './KundaliChartsView';
 import { RashiEmblem } from './RashiEmblem';
+import { fitKundaliPages } from '../../core/ui/sheetFit';
+import { BinduColumns, DashaRibbon, ShadbalaBars, TattvaBars, ZodiacWheel } from './KundaliPdfGraphs';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
@@ -201,58 +203,9 @@ export const KundaliPrintView: React.FC<Props> = ({
     const root = sheetRef.current;
     if (!root || typeof window === 'undefined') return;
 
-    const applyFit = () => {
-      const pages = Array.from(root.querySelectorAll<HTMLElement>('.kundali-sheet-page'));
-      pages.forEach((pg) => {
-        const frame = pg.querySelector<HTMLElement>('.kundali-page-border-frame');
-        const fit = pg.querySelector<HTMLElement>('.kundali-page-content-fit');
-        const inner = pg.querySelector<HTMLElement>('.kundali-page-inner');
-        const footer = pg.querySelector<HTMLElement>('.kundali-page-footer');
-        if (!frame || !fit) return;
+    const applyFit = () => fitKundaliPages(root);
 
-        pg.classList.remove('kundali-page-spacious');
-        fit.style.transform = '';
-        fit.style.transformOrigin = 'top left';
-        fit.style.width = '';
-        fit.style.marginBottom = '';
-
-        if (frame.clientHeight < 250 || frame.clientWidth < 250) return;
-        const cs = window.getComputedStyle(frame);
-        const padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-        const padH = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-        const footerH = footer ? footer.offsetHeight + 10 : 28;
-        const availH = Math.max(120, frame.clientHeight - padV - footerH);
-        const availW = Math.max(120, frame.clientWidth - padH);
-
-        const naturalH = inner ? inner.scrollHeight : fit.scrollHeight;
-        if (pg.dataset.pageId !== 'cover' && naturalH < availH * 0.80) {
-          pg.classList.add('kundali-page-spacious');
-        }
-
-        let scale = Math.min(
-          1,
-          (availH - 4) / Math.max(1, fit.scrollHeight),
-          (availW - 2) / Math.max(1, fit.scrollWidth)
-        );
-        if (scale < 0.995) {
-          fit.style.transform = `scale(${scale.toFixed(4)})`;
-          fit.style.width = `${(100 / scale).toFixed(3)}%`;
-          // Second reflow pass: shrinking width or font wrapping can adjust natural scrollHeight
-          const reflowH = fit.scrollHeight * scale;
-          const reflowW = fit.scrollWidth * scale;
-          if (reflowH > availH - 2 || reflowW > availW - 1) {
-            const corr = Math.min((availH - 3) / Math.max(1, fit.scrollHeight), (availW - 2) / Math.max(1, fit.scrollWidth));
-            if (corr < scale) {
-              scale = corr;
-              fit.style.transform = `scale(${scale.toFixed(4)})`;
-              fit.style.width = `${(100 / scale).toFixed(3)}%`;
-            }
-          }
-          fit.style.marginBottom = `-${Math.ceil(fit.scrollHeight * (1 - scale))}px`;
-        }
-      });
-    };
-
+    applyFit();
     applyFit();
     let cancelled = false;
     const fontsObj = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts;
@@ -1014,6 +967,20 @@ export const KundaliPrintView: React.FC<Props> = ({
     </>
   );
 
+  const graphProps = {
+    chartData,
+    language,
+    formatNumber,
+    graha: (p: PlanetName) => COMPACT_GRAHA[p][language],
+    rashi: shortRashi,
+  };
+  const strengthGraphs = (
+    <div className="grid grid-cols-2 gap-4">
+      <ShadbalaBars {...graphProps} />
+      <BinduColumns {...graphProps} />
+    </div>
+  );
+
   const ch5AshtakavargaBlock = (
     <>
       <div className="book-subhead">{L('ସର୍ବାଷ୍ଟକବର୍ଗ (୩୩୭ ବିନ୍ଦୁ — ଭାବ ଅନୁସାରେ)', 'सर्वाष्टकवर्ग (३३७ बिंदु — भाव क्रमानुसार)', 'Sarvashtakavarga (337 Bindus by House)')}</div>
@@ -1217,6 +1184,9 @@ export const KundaliPrintView: React.FC<Props> = ({
           </div>
         </div>
 
+        {/* The sky at birth in colour: free space on the portrait cover */}
+        {!isLandscape && <ZodiacWheel {...graphProps} />}
+
         {/* Lower Constitution & Avakahada Matrix (Eliminates Lower Blank Void cleanly!) */}
         {!isLandscape ? (
           <div className="text-left space-y-1.5">
@@ -1349,6 +1319,8 @@ export const KundaliPrintView: React.FC<Props> = ({
                   ))}
                 </tbody>
               </table>
+              <TattvaBars {...graphProps} />
+              <DashaRibbon {...graphProps} />
             </>
           ) : (
             <div className="grid grid-cols-2 gap-3 mt-1.5">
@@ -1620,6 +1592,7 @@ export const KundaliPrintView: React.FC<Props> = ({
       body: (
         <div className="space-y-2.5">
           {ch5StrengthBlock(false)}
+          {!isLandscape && strengthGraphs}
           <div>
             <div className="book-chapter-head">
               {L('ଅଧ୍ୟାୟ ୬ — ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଭବିଷ୍ୟବାଣୀ (୬ ପ୍ରମୁଖ କ୍ଷେତ୍ର)', 'अध्याय ६ — संपूर्ण जीवन भविष्यवाणी (६ प्रमुख क्षेत्र)', 'Chapter 6 — Complete Life Predictions (6 Pillars)')}
@@ -1759,8 +1732,8 @@ export const KundaliPrintView: React.FC<Props> = ({
       });
     }
 
-    sheetPages.push({ id: 'ch2', title: L('ଅଧ୍ୟାୟ ୨', 'अध्याय २', 'Ch. 2'), body: <div>{ch2ChartsPlanetsBlock}</div> });
-    sheetPages.push({ id: 'ch3', title: L('ଅଧ୍ୟାୟ ୩', 'अध्याय ३', 'Ch. 3'), body: <div>{ch3DashaBlock(true)}</div> });
+    sheetPages.push({ id: 'ch2', title: L('ଅଧ୍ୟାୟ ୨', 'अध्याय २', 'Ch. 2'), body: <div>{ch2ChartsPlanetsBlock}{!isLandscape && <TattvaBars {...graphProps} />}</div> });
+    sheetPages.push({ id: 'ch3', title: L('ଅଧ୍ୟାୟ ୩', 'अध्याय ३', 'Ch. 3'), body: <div>{ch3DashaBlock(true)}{!isLandscape && <DashaRibbon {...graphProps} />}</div> });
 
     if (lifetimeRoadmap.length > 0) {
       const roadmapSlices =
@@ -2435,7 +2408,10 @@ export const KundaliPrintView: React.FC<Props> = ({
       ),
     });
 
-    const bhavaDetailGroups = [chartData.bhavaAnalysis.bhavas.slice(0, 6), chartData.bhavaAnalysis.bhavas.slice(6, 12)];
+    // All 12 houses fit on one portrait page; a landscape page holds six.
+    const bhavaDetailGroups = isLandscape
+      ? [chartData.bhavaAnalysis.bhavas.slice(0, 6), chartData.bhavaAnalysis.bhavas.slice(6, 12)]
+      : [chartData.bhavaAnalysis.bhavas];
     bhavaDetailGroups.forEach((grp, idx) => {
       sheetPages.push({
         id: `ch14b_${idx}`,

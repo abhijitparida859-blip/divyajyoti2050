@@ -5,8 +5,9 @@ import { useI18n } from '../../localization/i18n';
 import { PANJIKA_MAX_YEAR, PANJIKA_MIN_YEAR, type DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
 import { isVratFestival } from '../../core/panjika/monthlyVrats';
 import { CalendarDayRows, daysFrom, type DayRow } from './CalendarDayRows';
-import { Chips, rowButtonClass, SearchBox, Stepper } from './calendarUi';
-import { buildMonth, isGovtHoliday, MONTH_NAMES, monthIndex, pickTri, type CalendarPlace } from './calendarShared';
+import { FlowBook } from '../book/FlowBook';
+import { Chips, SearchBox, Stepper } from './calendarUi';
+import { buildMonth, MONTH_NAMES, monthIndex, pickTri, type CalendarPlace } from './calendarShared';
 
 export type YearFilter = 'all' | 'festival' | 'vrat' | 'ekadashi' | 'purnima' | 'sankranti' | 'holiday' | 'besha';
 
@@ -62,7 +63,6 @@ export const CalendarYearScreen: React.FC<Props> = ({ place, year: startYear, to
   const [year, setYear] = useState(startYear);
   const [filter, setFilter] = useState<YearFilter>(initialFilter);
   const [query, setQuery] = useState('');
-  const [showPast, setShowPast] = useState(false);
   const key = `${place.lat},${place.lon},${place.editionId},${place.stateEn},${year}`;
   const monthsRef = useRef<{ key: string; months: Map<number, DayRow[]> }>({ key: '', months: new Map() });
   const [, redraw] = useState(0);
@@ -101,12 +101,22 @@ export const CalendarYearScreen: React.FC<Props> = ({ place, year: startYear, to
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [loaded, key, filter, query, isOdisha]
   );
-  // A search looks at the whole year; otherwise days gone by are folded away.
-  const foldPast = thisYear && !showPast && !query.trim();
-  const visible = groups
-    .map((g) => ({ ...g, rows: foldPast ? g.rows.filter((r) => daysFrom(today, r.day.date) >= 0) : g.rows }))
-    .filter((g) => g.rows.length > 0);
-  const pastCount = thisYear ? groups.reduce((n, g) => n + g.rows.filter((r) => daysFrom(today, r.day.date) < 0).length, 0) : 0;
+  const visible = groups.filter((g) => g.rows.length > 0);
+  // This year's book opens at the next day; the days gone by are the pages before it.
+  const items = useMemo(
+    () =>
+      visible.flatMap((g) =>
+        g.rows.map((r) => ({
+          key: `${r.day.dateStr}|${[...r.day.festivals, ...r.vrats].map((x) => x.id).join()}`,
+          group: String(g.month),
+          ahead: daysFrom(today, r.day.date) >= 0,
+          node: <CalendarDayRows kind="parva" testId={`calendar-year-day-${r.day.dateStr}`} rows={[r]} isOdisha={isOdisha} today={today} onSelect={onSelect} />,
+        }))
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [groups, language]
+  );
+  const startKey = thisYear ? items.find((i) => i.ahead)?.key : undefined;
 
   const filters: Array<{ id: YearFilter; label: string }> = [
     { id: 'all', label: L('ସବୁ', 'सभी', 'All') },
@@ -140,22 +150,17 @@ export const CalendarYearScreen: React.FC<Props> = ({ place, year: startYear, to
       />
       <Chips scroll items={filters} value={filter} onChange={setFilter} label={L('ବାଛନ୍ତୁ', 'छाँटें', 'Filter')} testId="calendar-year-filter" />
 
-      {foldPast && pastCount > 0 && (
-        <button type="button" data-testid="calendar-year-past" onClick={() => setShowPast(true)} className={`${rowButtonClass} w-full text-dj-accent`}>
-          {L(`ବିତିଯାଇଥିବା ${formatNumber(pastCount)} ଦିନ ମଧ୍ୟ ଦେଖନ୍ତୁ`, `बीते हुए ${formatNumber(pastCount)} दिन भी देखें`, `Show ${pastCount} earlier days too`)}
-        </button>
-      )}
+      <FlowBook
+        key={`${key}|${filter}|${query.trim()}`}
+        testId="calendar-year-book"
+        items={items}
+        startKey={startKey}
+        loading={loaded < 12}
+        groupTitle={(g) => `${MONTH_NAMES[language][Number(g)]} ${formatNumber(year)}`}
+        groupTab={(g) => MONTH_NAMES[language][Number(g)]}
+      />
 
-      {visible.map((g) => (
-        <section key={g.month} className="space-y-1.5">
-          <h3 className="sticky top-0 z-10 bg-dj-bg py-1 text-base font-bold text-dj-accent">
-            {MONTH_NAMES[language][g.month]} {formatNumber(year)}
-          </h3>
-          <CalendarDayRows kind="parva" testId={`calendar-year-month-${g.month}`} rows={g.rows} isOdisha={isOdisha} today={today} onSelect={onSelect} />
-        </section>
-      ))}
-
-      {loaded < 12 ? (
+      {loaded < 12 && items.length === 0 ? (
         <p data-testid="calendar-year-loading" className="animate-pulse rounded-2xl bg-dj-surface-2 p-3 text-center text-sm text-dj-muted">
           {L(`ଗଣନା ଚାଲିଛି… ${formatNumber(loaded)}/${formatNumber(12)} ମାସ`, `गणना चल रही है… ${formatNumber(loaded)}/${formatNumber(12)} महीने`, `Working out… ${loaded}/12 months`)}
         </p>

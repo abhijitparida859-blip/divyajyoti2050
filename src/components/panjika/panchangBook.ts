@@ -36,8 +36,8 @@ export const VAARA_LORDS: Record<string, Tr> = {
   Shanivara: { or: 'ଶନି ଦେବ (ସୌରି)', hi: 'शनि देव (सौरि)', en: 'Shani (Saturn)' },
 };
 
-/** Cover, contents, 11 chapters and the closing page. */
-export const PANCHANG_BOOK_PAGE_COUNT = 14;
+/** Cover, contents, 12 chapters and the closing page. */
+export const PANCHANG_BOOK_PAGE_COUNT = 15;
 
 export type BookTone = 'good' | 'bad' | 'neutral' | 'info';
 
@@ -53,7 +53,16 @@ export interface BookSection {
   rows: BookRow[];
 }
 
-export type BookPageKind = 'cover' | 'contents' | 'sections' | 'shloka' | 'back';
+export type BookPageKind = 'cover' | 'contents' | 'sections' | 'wheel' | 'shloka' | 'back';
+
+/** The day as a 24-hour wheel. All times are minutes after midnight (IST). */
+export interface BookWheel {
+  sunrise: number;
+  sunset: number;
+  slots: Array<{ name: string; from: number; to: number; tone: BookTone }>;
+  spans: Array<{ label: string; window: string; from: number; to: number; tone: BookTone }>;
+  labels: Record<'noon' | 'midnight' | 'sunrise' | 'sunset' | 'sunriseTime' | 'sunsetTime' | 'good' | 'info' | 'bad', string>;
+}
 
 export interface BookPage {
   id: string;
@@ -62,6 +71,7 @@ export interface BookPage {
   chapter: string;
   intro?: string;
   sections?: BookSection[];
+  wheel?: BookWheel;
   shlokas?: Array<{ heading: string; sanskrit: string; meaning: string; reference: string }>;
   paragraphs?: string[];
 }
@@ -321,6 +331,39 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
     tone: choghadiyaTone(s.name),
   });
 
+  // The same day as a wheel: these 16 Choghadiyas and the good / bad times listed before them
+  const istMinutes = (d: Date) => Math.round((((d.getTime() / 60000 + 330) % 1440) + 1440) % 1440);
+  const wheel: BookWheel | undefined =
+    clock.daySlots.length && clock.nightSlots.length
+      ? {
+          sunrise: istMinutes(clock.daySlots[0].start),
+          sunset: istMinutes(clock.nightSlots[0].start),
+          slots: [...clock.daySlots, ...clock.nightSlots].map((s) => ({
+            name: (CHOGHADIYA_NAME_TR[s.name]?.[language] ?? s.name).split(' ')[0],
+            from: istMinutes(s.start),
+            to: istMinutes(s.end),
+            tone: choghadiyaTone(s.name),
+          })),
+          spans: timing.flatMap((it) =>
+            it.startMin === undefined || it.endMin === undefined || it.tone === 'neutral'
+              ? []
+              : [{ label: it.label, window: it.window, from: it.startMin, to: it.endMin, tone: it.tone }]
+          ),
+          labels: {
+            noon: L('ଦିନ ୧୨', 'दिन १२', '12 noon'),
+            midnight: L('ରାତି ୧୨', 'रात १२', '12 night'),
+            sunrise: L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise'),
+            sunset: L('ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset'),
+            // Only the clock: "sunrise" and "sunset" already say morning or evening
+            sunriseTime: formatTime(p.sunrise).split(' ')[0],
+            sunsetTime: formatTime(p.sunset).split(' ')[0],
+            good: L('ଶୁଭ', 'शुभ', 'Good'),
+            info: L('ଯାତ୍ରା ପାଇଁ', 'यात्रा के लिए', 'For travel'),
+            bad: L('ବର୍ଜନୀୟ', 'वर्जित', 'Avoid'),
+          },
+        }
+      : undefined;
+
   // ── 6. Horas ──
   const horaNature: Record<'shubh' | 'ashubh' | 'sam', { label: string; tone: BookTone }> = {
     shubh: { label: L('ଶୁଭ', 'शुभ', 'Good'), tone: 'good' },
@@ -433,6 +476,17 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
       sections: belaRows.length
         ? [{ rows: timingRows }, { title: L('ଓଡ଼ିଆ ବେଳା', 'ओड़िया बेला', 'Odia Belas'), rows: belaRows }]
         : [{ rows: timingRows }],
+    },
+    {
+      id: 'day-wheel',
+      kind: 'wheel',
+      chapter: L('ଦିନର ରଙ୍ଗ-ଚକ୍ର', 'दिन का रंग-चक्र', 'The day in colour'),
+      intro: L(
+        'ଗୋଲ ଘଣ୍ଟା: ଉପରେ ଦିନ ୧୨ଟା, ତଳେ ରାତି ୧୨ଟା। ମଝି ପଟିରେ ଚୌଘଡ଼ିଆ, ବାହାର ପଟିରେ ନମ୍ବର ଥିବା ସମୟ।',
+        'गोल घड़ी: ऊपर दिन के १२, नीचे रात के १२। बीच की पट्टी में चौघड़िया, बाहर की पट्टी में नंबर वाले समय।',
+        'A 24-hour clock: noon on top, midnight below. The ring shows the Choghadiyas, the numbers outside the times listed here.'
+      ),
+      wheel,
     },
     {
       id: 'rules',

@@ -1,7 +1,6 @@
 // Finds days for one kind of work that suit the user's own Rashi and Nakshatra, with a one-page
 // sheet to print or send. Used on the Calendar page and in the Planner.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { getIstCivilDateParts } from '../../core/astronomy/istTime';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
@@ -20,10 +19,11 @@ import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { hasSavedUserRashi, loadSavedUserRashiIndex } from '../../core/panjika/dailyRashiEngine';
 import { timeRange } from '../../core/ui/timeRange';
-import { useBackToClose } from '../../core/ui/useBackToClose';
-import { savePdfBlob, sharePdfBlob } from '../../core/share/mobilePosterShare';
+import { BookScreen } from '../book/BookScreen';
+import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
+import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
-import { Baby, Briefcase, Building2, Car, Coins, Crown, Download, Gem, Heart, Home, Landmark, Loader2, Lock, MessageCircle, Plane, Play, Printer, X } from 'lucide-react';
+import { Baby, Briefcase, Car, Coins, Gem, Heart, Home, Landmark, Lock, Plane, Play, Printer } from 'lucide-react';
 
 interface Props {
   lat: number;
@@ -313,7 +313,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   // While the certificate is open, printing shows only the certificate. It stays so until the certificate
   // is closed: the Android print dialog reads the page late and sends no "afterprint".
   const isCertOpen = Boolean(certificateItem);
-  useBackToClose(isCertOpen, 'djMuhurtaSheet', () => setCertificateItem(null));
+  const closeCertificate = useCallback(() => setCertificateItem(null), []);
   useEffect(() => {
     if (!isCertOpen) return undefined;
     const styleEl = document.createElement('style');
@@ -358,7 +358,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
     if (access.via === 'pandit_pack') {
       entitlementService.consumeKundaliPanditPrint();
     }
-    window.print();
+    triggerNativeOrBrowserPrint(`DivyaJyoti-Muhurta-${certificateItem.dateStr}`, () => window.print());
   };
 
   const buyCleanCert19 = async () => {
@@ -490,73 +490,55 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
       )}
 
       {/* 1-Page Printable & Downloadable Royal Shubha Muhurta Certificate Modal */}
-      {certificateItem &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div data-muhurta-cert-portal="1" role="dialog" aria-modal="true" aria-label={L('ମୁହୂର୍ତ୍ତ ପତ୍ର', 'मुहूर्त पत्र', 'Muhurta sheet')} className="dj-page fixed inset-0 z-[10050] flex flex-col items-center overflow-y-auto bg-dj-bg p-3 text-dj-text sm:p-6">
-            <div className="mb-3 w-full max-w-2xl space-y-2 print:hidden">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-lg font-bold">{L('ମୁହୂର୍ତ୍ତ ପତ୍ର', 'मुहूर्त पत्र', 'Muhurta sheet')}</span>
-                <button type="button" onClick={() => setCertificateItem(null)} aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-dj-line bg-dj-surface cursor-pointer">
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-              <input
-                value={devoteeName}
-                onChange={(e) => setDevoteeName(e.target.value)}
-                placeholder={L('ନାମ (ପତ୍ରରେ ଲେଖାହେବ)', 'नाम (पत्र पर छपेगा)', 'Name (printed on the sheet)')}
-                aria-label={L('ନାମ', 'नाम', 'Name')}
-                className="min-h-[3rem] w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-base placeholder:text-dj-muted"
-              />
-              <div className="flex flex-wrap gap-1.5">
-                {(Object.keys(CERT_THEMES) as CertThemeKey[]).map((tk) => (
-                  <button
-                    key={tk}
-                    type="button"
-                    aria-pressed={certTheme === tk}
-                    onClick={() => setCertTheme(tk)}
-                    className={`inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border px-3 text-sm font-semibold cursor-pointer ${certTheme === tk ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface'}`}
-                  >
-                    <span className={`h-3 w-3 rounded-full bg-gradient-to-br ${CERT_THEMES[tk].dot}`} />
-                    {CERT_THEMES[tk].label[language]}
-                  </button>
-                ))}
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                <button type="button" disabled={pdfBusy} onClick={() => void exportCertificatePdf(true)} className="inline-flex min-h-[3rem] items-center justify-center gap-1.5 rounded-2xl bg-dj-accent px-3 text-base font-bold text-dj-on-accent cursor-pointer disabled:opacity-50">
-                  <MessageCircle className="h-5 w-5" aria-hidden="true" />WhatsApp
-                </button>
-                <button type="button" disabled={pdfBusy} onClick={() => void exportCertificatePdf(false)} className="inline-flex min-h-[3rem] items-center justify-center gap-1.5 rounded-2xl border border-dj-line bg-dj-surface px-3 text-sm font-semibold cursor-pointer disabled:opacity-50">
-                  {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
-                  {certAccess.allowed ? 'PDF' : L('PDF (୧ ବିଜ୍ଞାପନ)', 'PDF (१ विज्ञापन)', 'PDF (1 ad)')}
-                </button>
-                <button type="button" onClick={handlePrintCertificate} className="col-span-2 inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-2xl border border-dj-line bg-dj-surface px-3 text-sm font-semibold cursor-pointer sm:col-span-1">
-                  <Printer className="h-4 w-4" aria-hidden="true" />{L('ପ୍ରିଣ୍ଟ୍', 'प्रिंट', 'Print')}
-                </button>
-              </div>
-              {certError && <p role="alert" className="text-sm font-bold text-dj-bad">{certError}</p>}
-              <div className="flex flex-wrap gap-2 text-sm">
-                {(!certAccess.allowed || certAccess.watermark) && (
-                  <button type="button" onClick={() => void buyCleanCert19()} className="inline-flex min-h-[2.75rem] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dj-line bg-dj-surface px-3 font-semibold cursor-pointer">
-                    <Crown className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-                    {L(`ଛାପ ବିନା ${fmtSkuPrice('muhurta_cert_19')}`, `बिना छाप ${fmtSkuPrice('muhurta_cert_19')}`, `No stamp ${fmtSkuPrice('muhurta_cert_19')}`)}
-                  </button>
-                )}
-                {!panditQuota.hasUnlimited && (
-                  <button type="button" onClick={() => void entitlementService.purchasePlan('kundali_pandit_print_5')} className="inline-flex min-h-[2.75rem] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dj-line bg-dj-surface px-3 font-semibold cursor-pointer">
-                    <Building2 className="h-4 w-4 text-dj-info" aria-hidden="true" />
-                    {panditQuota.remaining > 0
-                      ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
-                      : L(`ପଣ୍ଡିତ ୫-ପ୍ରିଣ୍ଟ୍ ${fmtSkuPrice('kundali_pandit_print_5')}`, `पंडित ५-प्रिंट ${fmtSkuPrice('kundali_pandit_print_5')}`, `Pandit 5-Pack ${fmtSkuPrice('kundali_pandit_print_5')}`)}
-                  </button>
-                )}
-              </div>
-            </div>
-
+      <BookScreen
+        open={isCertOpen}
+        onClose={closeCertificate}
+        title={L('ମୁହୂର୍ତ୍ତ ପତ୍ର', 'मुहूर्त पत्र', 'Muhurta sheet')}
+        subtitle={activeEventCard.label[language]}
+        testId="muhurta-sheet"
+        backKey="djMuhurtaSheet"
+        rootProps={{ 'data-muhurta-cert-portal': '1' }}
+        pageSelector="[data-muhurta-cert-sheet]"
+        notice={certError ? { good: false, text: certError } : null}
+        actions={<CertificateActions busy={pdfBusy} allowed={certAccess.allowed} onSave={() => void exportCertificatePdf(false)} onShare={() => void exportCertificatePdf(true)} onPrint={handlePrintCertificate} />}
+        panelLabel={L('ନାମ ଓ ରଙ୍ଗ', 'नाम व रंग', 'Name & colour')}
+        panel={
+          <CertificatePanel
+            themes={(Object.keys(CERT_THEMES) as CertThemeKey[]).map((id) => ({ id, dot: CERT_THEMES[id].dot, label: CERT_THEMES[id].label[language] }))}
+            theme={certTheme}
+            onTheme={(id) => setCertTheme(id as CertThemeKey)}
+            buy={
+              !certAccess.allowed || certAccess.watermark
+                ? { label: L(`ଛାପ ବିନା ${fmtSkuPrice('muhurta_cert_19')}`, `बिना छाप ${fmtSkuPrice('muhurta_cert_19')}`, `No stamp ${fmtSkuPrice('muhurta_cert_19')}`), onClick: () => void buyCleanCert19() }
+                : undefined
+            }
+            pandit={
+              panditQuota.hasUnlimited
+                ? undefined
+                : {
+                    onClick: () => void entitlementService.purchasePlan('kundali_pandit_print_5'),
+                    label:
+                      panditQuota.remaining > 0
+                        ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
+                        : L(`ପଣ୍ଡିତ ୫-ପ୍ରିଣ୍ଟ୍ ${fmtSkuPrice('kundali_pandit_print_5')}`, `पंडित ५-प्रिंट ${fmtSkuPrice('kundali_pandit_print_5')}`, `Pandit 5-Pack ${fmtSkuPrice('kundali_pandit_print_5')}`),
+                  }
+            }
+          >
+            <input
+              value={devoteeName}
+              onChange={(e) => setDevoteeName(e.target.value)}
+              placeholder={L('ନାମ (ପତ୍ରରେ ଲେଖାହେବ)', 'नाम (पत्र पर छपेगा)', 'Name (printed on the sheet)')}
+              aria-label={L('ନାମ', 'नाम', 'Name')}
+              className="min-h-[3rem] w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-base placeholder:text-dj-muted"
+            />
+          </CertificatePanel>
+        }
+        source={
+          certificateItem && (
             <div
               ref={certSheetRef}
               data-muhurta-cert-sheet="1"
-              className={`relative w-full max-w-2xl bg-[#fffdf7] text-stone-900 border-4 border-double ${activeTheme.border} rounded-2xl p-3 sm:p-6 shadow-2xl space-y-4 shrink-0 overflow-hidden`}
+              className={`relative w-[480px] bg-[#fffdf7] text-stone-900 border-4 border-double ${activeTheme.border} rounded-2xl p-5 space-y-4 overflow-hidden`}
             >
               {certAccess.watermark && (
                 <div
@@ -582,7 +564,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                   <div className="text-[10px] font-extrabold uppercase tracking-widest text-amber-200">
                     {acharyaBrand?.tagline || L('॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ • ଶୁଭମସ୍ତୁ ॥', '॥ श्री गणेशाय नमः • शुभमस्तु ॥', '|| Om Sri Ganeshaya Namah ||')}
                   </div>
-                  <h2 className="text-base sm:text-lg font-black text-white leading-snug break-words">
+                  <h2 className="text-lg font-black text-white leading-snug break-words">
                     {acharyaBrand?.studioName || L('ଦିବ୍ୟଜ୍ୟୋତି ଶୁଭ ମୁହୂର୍ତ୍ତ ପତ୍ର', 'दिव्यज्योति शुभ मुहूर्त पत्र', 'DivyaJyoti Muhurta Sheet')}
                   </h2>
                   {acharyaBrand && (
@@ -635,7 +617,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                     {certificateItem.tithiName[language]} • {certificateItem.nakshatraName[language]}
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3 [&>:last-child]:text-right">
                   <span className="font-bold text-stone-600">{L('ଶୁଦ୍ଧି:', 'शुद्धि:', 'Shuddhi:')}</span>
                   <span className={`font-black ${activeTheme.titleInk}`}>
                     {formatNumber(certificateItem.score)} / {formatNumber(100)} • {certificateItem.shuddhiTag[language]}
@@ -655,9 +637,9 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                 <span>{L('ଲାହିଡ଼ୀ ଅୟନାଂଶ ସିଦ୍ଧାନ୍ତ ଗଣନା', 'लाहिड़ी अयनांश सिद्धांत गणना', 'Lahiri Sidereal Ephemeris')}</span>
               </div>
             </div>
-          </div>,
-          document.body
-        )}
+          )
+        }
+      />
 
       <RewardedAdModal
         open={rewardModal.open}

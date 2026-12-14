@@ -253,6 +253,8 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
   // A section opened from a tile: back returns to the tiles, not to the top
   const [mobileSection, setMobileSection] = useState<PanjikaMobileSectionId>('today');
   const [muhuratTab, setMuhuratTab] = useState<MuhuratSubTab>('muhurat');
+  /** Phones: the Moon or the grahas, one at a time. */
+  const [skyTab, setSkyTab] = useState<'moon' | 'graha'>('moon');
   const [disclaimerOpenMobile, setDisclaimerOpenMobile] = useState(false);
   const [stickyHeaderHeight, setStickyHeaderHeight] = useState<number>(64);
   const topControlRef = useRef<HTMLDivElement | null>(null);
@@ -1201,7 +1203,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
       isToday={isViewingToday}
       onOpen3D={() =>
         isMobileViewport
-          ? document.getElementById('panjika-graha-3d')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          ? setSkyTab('graha')
           : handleSelectMobileSection('observatory')
       }
     />
@@ -1260,6 +1262,28 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
   );
   const skyPanel = (
     <>
+            {isMobileViewport && (
+              <div role="tablist" aria-label={L('ଚନ୍ଦ୍ର ବା ଗ୍ରହ', 'चंद्र या ग्रह', 'Moon or grahas')} className="flex gap-1 rounded-full border border-dj-line bg-dj-surface p-1">
+                {([
+                  ['moon', L('ଆକାଶ ଓ ଚନ୍ଦ୍ର', 'आकाश व चंद्र', 'Sky & Moon')],
+                  ['graha', L('ନବଗ୍ରହ 3D', 'नवग्रह 3D', 'Navagraha 3D')],
+                ] as const).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={skyTab === id}
+                    data-testid={`panjika-sky-subtab-${id}`}
+                    onClick={() => setSkyTab(id)}
+                    className={`min-h-[2.75rem] flex-1 rounded-full px-3 text-sm font-semibold cursor-pointer ${skyTab === id ? 'bg-dj-accent text-dj-on-accent' : 'text-dj-text'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(!isMobileViewport || skyTab === 'moon') && (
+            <>
             {isMobileViewport && solarSky}
             <div className="animate-cosmic-rise">
               <MoonOrb3D
@@ -1271,6 +1295,9 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                 syncedLiveNow={isViewingToday ? liveNow : undefined}
               />
             </div>
+            </>
+            )}
+            {(!isMobileViewport || skyTab === 'graha') && (
             <div
               id="panjika-graha-3d"
               className="animate-cosmic-rise"
@@ -1282,6 +1309,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                 onNavigate={navigateToTab}
               />
             </div>
+            )}
     </>
   );
   const festivalsPanel = (

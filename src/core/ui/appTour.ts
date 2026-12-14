@@ -105,9 +105,9 @@ export const APP_TOUR_STEPS: readonly TourStep[] = [
     target: '[data-testid="header-settings-btn"]',
     title: { or: 'ସେଟିଂସ୍', hi: 'सेटिंग्स', en: 'Settings' },
     body: {
-      or: 'ଭାଷା, ରଙ୍ଗ, ଅକ୍ଷର ଆକାର ଓ 3D ଗୁଣବତ୍ତା ଏଠାରେ ବଦଳାନ୍ତୁ। ଏହି ଟୁର୍ ମଧ୍ୟ ଏଠାରୁ ପୁଣି ଦେଖିପାରିବେ।',
-      hi: 'भाषा, रंग, अक्षरों का आकार और 3D गुणवत्ता यहाँ बदलें। यह टूर भी यहीं से दोबारा देख सकते हैं।',
-      en: 'Change language, colours, text size and 3D quality here. You can replay this tour from here too.',
+      or: 'ଭାଷା, ରଙ୍ଗ, ଅକ୍ଷର ଆକାର ଓ 3D ଗୁଣବତ୍ତା ଏଠାରେ ବଦଳାନ୍ତୁ। ଛୋଟ ଅକ୍ଷର ପଢ଼ିବାକୁ ସେଠାରେ ଆଙ୍ଗୁଠି ଦବାଇ ରଖନ୍ତୁ — ଜୁମ୍ ଲେନ୍ସ ଖୋଲିବ।',
+      hi: 'भाषा, रंग, अक्षरों का आकार और 3D गुणवत्ता यहाँ बदलें। छोटे अक्षर पढ़ने हों तो वहीं उँगली दबाकर रखें — ज़ूम लेंस खुल जाएगा।',
+      en: 'Change language, colours, text size and 3D quality here. To read small letters, press and hold on them: a zoom lens opens.',
     },
   },
 ];

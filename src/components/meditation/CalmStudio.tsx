@@ -1863,7 +1863,7 @@ export const CalmStudio: React.FC = () => {
         practiceTitle={activeGoalScript?.title[language] || program.name[language]}
         soundLabel={activeSoundMeta?.name[language] || '136.1 Hz Cosmic Om'}
         sessionMinutes={Math.max(1, timerMin)}
-        totalMinutes={Math.max(1, totalMin)}
+        totalMinutes={totalMin}
         streakDays={streak}
         sankalpaDays={sankalpaTarget}
         cityLabel={activeCityLabel}
@@ -1881,8 +1881,8 @@ export const CalmStudio: React.FC = () => {
         dateLabel={dayKey(new Date())}
         tithiLabel={tTithiFromKey(today.tithi.nameKey)}
         nakshatraLabel={tNakshatra(today.nakshatra.nameKey)}
-        totalMinutes={Math.max(1, totalMin)}
-        sessionsCount={Math.max(1, stats.sessions)}
+        totalMinutes={totalMin}
+        sessionsCount={stats.sessions}
         streakDays={streak}
         sankalpaDays={sankalpaTarget}
         programName={program.name[language]}

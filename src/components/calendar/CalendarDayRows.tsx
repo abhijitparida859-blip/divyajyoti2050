@@ -47,6 +47,8 @@ export const CalendarDayRows: React.FC<Props> = ({ rows, isOdisha, today, select
               aria-pressed={picked}
               onClick={() => onSelect(day)}
               className={`flex w-full items-center gap-3 rounded-2xl border px-2 py-2 text-left text-dj-text cursor-pointer active:scale-[0.99] ${
+                kind === 'parva' ? 'border-x-transparent border-t-transparent ' : ''
+              }${
                 picked ? 'border-dj-accent bg-dj-accent/15' : isToday ? 'border-dj-good/60 bg-dj-good/10' : 'border-dj-line bg-dj-surface-2'
               }`}
             >

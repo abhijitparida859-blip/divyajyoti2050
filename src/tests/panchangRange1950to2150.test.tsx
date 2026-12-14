@@ -204,7 +204,7 @@ describe('Panchang book builds cleanly at both ends of the range', () => {
             paddhatiLabel: 'test',
             upcoming: [],
           });
-          expect(data.pages).toHaveLength(14);
+          expect(data.pages).toHaveLength(15);
           for (let i = 0; i < data.pages.length; i++) {
             const html = renderToStaticMarkup(
               <PanchangBookPage data={data} index={i} formatNumber={i18n.formatNumber} variant="print" onJump={() => {}} />

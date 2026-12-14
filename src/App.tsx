@@ -8,6 +8,7 @@ import { SettingsSheet } from './components/settings/SettingsSheet';
 import { FirstLaunchSetup } from './components/onboarding/FirstLaunchSetup';
 import { isFirstLaunchSetupNeeded } from './core/ui/firstLaunch';
 import { AppTour } from './components/onboarding/AppTour';
+import { ZoomLens } from './components/common/ZoomLens';
 import { isAppTourDone, markAppTourDone, START_APP_TOUR_EVENT } from './core/ui/appTour';
 import { applyAppearanceToDocument, loadAppearance } from './core/ui/appearance';
 import { PanjikaView } from './components/panjika/PanjikaView';
@@ -448,6 +449,9 @@ const MainAppContent: React.FC = () => {
 
       {/* First-time app tour (coach marks), replayable from Settings */}
       <AppTour open={tourOpen} onClose={closeTour} />
+
+      {/* Press and hold anywhere: a magnifying glass */}
+      <ZoomLens />
 
       {/* Mandatory Account Data Gate Triggered Automatically Whenever Guest Buys Paid Plan */}
       <PaidAccountCaptureModal />

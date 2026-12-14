@@ -20,16 +20,35 @@ export function layerInlineBoxes(doc: Document, el: HTMLElement): void {
   });
 }
 
+/**
+ * html2canvas copies the whole document for every picture: 40 pages of a book are copied 40 times.
+ * This leaves out everything that is not on the way to `el`. The neighbours stay as empty boxes
+ * (so :nth-child rules still hold), and so does every <style> of the page.
+ */
+export function outsideOf(el: HTMLElement): (node: Element) => boolean {
+  const keep = new Set<Node>();
+  document.body.querySelectorAll('style, link').forEach((s) => {
+    for (let n: Node | null = s; n; n = n.parentNode) keep.add(n);
+  });
+  return (node) => {
+    if (keep.has(node) || !document.body.contains(node)) return false;
+    const parent = node.parentNode;
+    return !!parent && !parent.contains(el) && !el.contains(node);
+  };
+}
+
 export async function capturePage(el: HTMLElement, options: Partial<Options> = {}): Promise<HTMLCanvasElement> {
   const { default: html2canvas } = await import('html2canvas');
   const root = document.documentElement;
   running++;
   root.classList.add('dj-page-capture');
+  const outside = outsideOf(el);
   try {
     return await html2canvas(el, {
       logging: false,
       useCORS: true,
       ...options,
+      ignoreElements: (node) => outside(node) || !!options.ignoreElements?.(node),
       onclone: async (doc, copy) => {
         await options.onclone?.(doc, copy);
         layerInlineBoxes(doc, copy);

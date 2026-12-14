@@ -155,11 +155,11 @@ describe('page-turn sound preference', () => {
 });
 
 describe('reader wiring', () => {
-  const reader = readFileSync(resolve(__dirname, '../components/panjika/PanchangBookReader.tsx'), 'utf8');
+  const reader = ['panjika/PanchangBookReader.tsx', 'book/BookStage.tsx', 'book/useBookTurn.ts'].map((f) => readFileSync(resolve(__dirname, '../components', f), 'utf8')).join('\n');
   const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
 
   it('turns pages with a 3D leaf, finger drag and a sound switch', () => {
-    expect(reader).toContain('data-testid="panchang-book-leaf"');
+    expect(reader).toContain('data-testid={`${testId}-leaf`}');
     expect(reader).toContain("transformStyle: 'preserve-3d'");
     expect(reader).toContain('touch-pan-y');
     expect(reader).toContain('data-testid="panchang-book-sound"');

@@ -13,6 +13,7 @@ import {
   Sparkles,
   Type,
   UserRound,
+  ZoomIn,
 } from 'lucide-react';
 import { useI18n, type Language } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
@@ -25,6 +26,7 @@ import {
 import { ODISHA_CITIES, type OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
 import { THEMES, TEXT_SIZES, THREE_D_QUALITIES, useAppearance } from '../../core/ui/appearance';
 import { requestAppTour } from '../../core/ui/appTour';
+import { saveLensSetting, useLensOn } from '../../core/ui/zoomLens';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
 import { SacredBellRingtoneModal } from '../common/SacredBellRingtoneModal';
 import { playQuickHeaderBellChime } from '../../core/audio/sacredRingtoneEngine';
@@ -80,6 +82,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
   const { language, setLanguage } = useI18n();
   const commerce = useCommerce();
   const [appearance, setAppearance] = useAppearance();
+  const lensOn = useLensOn();
   const pick = (t: Tri) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
 
   const [location, setLocation] = useState<OdishaCityLocation | null>(() => getSavedUserLocation());
@@ -245,6 +248,31 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
               ))}
             </div>
           </Section>
+
+          {/* Zoom lens */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={lensOn}
+            data-testid="settings-zoom-lens"
+            onClick={() => saveLensSetting({ on: !lensOn })}
+            className="flex w-full items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface p-4 text-left cursor-pointer"
+          >
+            <ZoomIn className="w-6 h-6 shrink-0 text-dj-accent" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-semibold">{pick({ or: 'ଜୁମ୍ ଲେନ୍ସ', hi: 'ज़ूम लेंस', en: 'Zoom lens' })}</span>
+              <span className="block text-sm leading-snug text-dj-muted">
+                {pick({
+                  or: 'ଯେଉଁଠି ବଡ଼ କରି ଦେଖିବାକୁ ଚାହାଁନ୍ତି, ସେଠାରେ ଆଙ୍ଗୁଠି ଦବାଇ ରଖନ୍ତୁ।',
+                  hi: 'जहाँ बड़ा करके देखना हो, वहाँ उँगली दबाकर रखें।',
+                  en: 'Press and hold where you want to see things larger.',
+                })}
+              </span>
+            </span>
+            <span aria-hidden="true" className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${lensOn ? 'bg-dj-accent' : 'bg-dj-line'}`}>
+              <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-[left] ${lensOn ? 'left-6' : 'left-1'}`} />
+            </span>
+          </button>
 
           {/* 3D quality */}
           <Section icon={<Box className="w-5 h-5" />} title={pick({ or: '3D ଗୁଣବତ୍ତା', hi: '3D क्वालिटी', en: '3D quality' })}>

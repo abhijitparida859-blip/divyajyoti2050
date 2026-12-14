@@ -264,8 +264,21 @@ export function calculateJanmaPanchanga(
           or: `ଜଳ ତତ୍ତ୍ୱ ପ୍ରଧାନ (${topPct}%)`,
         },
       };
+      // Two or more Tattvas with the same share: name them all, not just the first one.
+      const top = entries.filter(([, v]) => v === topPct).map(([k]) => k);
+      const NAMES: Record<keyof typeof pct, { en: string; hi: string; or: string }> = {
+        Agni: { en: 'Agni (Fire)', hi: 'अग्नि', or: 'ଅଗ୍ନି' },
+        Prithvi: { en: 'Prithvi (Earth)', hi: 'पृथ्वी', or: 'ପୃଥିବୀ' },
+        Vayu: { en: 'Vayu (Air)', hi: 'वायु', or: 'ବାୟୁ' },
+        Jala: { en: 'Jala (Water)', hi: 'जल', or: 'ଜଳ' },
+      };
+      const equal = {
+        en: `${top.map((k) => NAMES[k].en).join(' & ')} Equal • ${topPct}% each`,
+        hi: `${top.map((k) => NAMES[k].hi).join(' व ')} तत्त्व बराबर (${topPct}%)`,
+        or: `${top.map((k) => NAMES[k].or).join(' ଓ ')} ତତ୍ତ୍ୱ ସମାନ (${topPct}%)`,
+      };
       return {
-        dominantElement: LABELS[topKey],
+        dominantElement: top.length > 1 ? equal : LABELS[topKey],
         summary: {
           en: `Real Natal Tattva Balance — Fire ${pct.Agni}% • Earth ${pct.Prithvi}% • Air ${pct.Vayu}% • Water ${pct.Jala}%. Birth anchored in ${tithiName.en}, ${vara.name.en}, ${nakNames.en}, ${yoga.en}, and ${karanaObj.en}.`,
           hi: `वास्तविक पंचतत्त्व संतुलन — अग्नि ${pct.Agni}% • पृथ्वी ${pct.Prithvi}% • वायु ${pct.Vayu}% • जल ${pct.Jala}%। जन्म ${tithiName.hi}, ${vara.name.hi}, ${nakNames.hi}, ${yoga.hi} एवं ${karanaObj.hi} से पुष्ट है।`,

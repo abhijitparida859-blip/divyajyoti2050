@@ -1,12 +1,13 @@
 // Auspicious days: the list of a month by kind of work, and the finder for the user's own Rashi
 // and Nakshatra (todo/MuhurtaFinderPanel, shared with the Planner).
 import React, { useEffect, useMemo, useState } from 'react';
+import { FlowBook } from '../book/FlowBook';
 import { CalendarPlus, Heart } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import type { ShubhaMuhurta } from '../../core/panjika/odia_calendar_engine';
 import { MuhurtaFinderPanel } from '../todo/MuhurtaFinderPanel';
-import { cardClass, Chips, rowButtonClass, Segments, Stepper } from './calendarUi';
-import { addToCalendar, buildMonth, clampMonthIndex, MAX_MONTH_INDEX, MIN_MONTH_INDEX, MONTH_NAMES, monthIndex, monthOf, pickTri, type CalendarPlace, type MonthData, type Tri } from './calendarShared';
+import { Chips, rowButtonClass, Segments, Stepper } from './calendarUi';
+import { addToCalendar, buildMonth, clampMonthIndex, MAX_MONTH_INDEX, MIN_MONTH_INDEX, MONTH_NAMES, monthIndex, monthOf, pickTri, WEEKDAY_SHORT, type CalendarPlace, type MonthData, type Tri } from './calendarShared';
 
 type Kind = 'all' | ShubhaMuhurta['type'];
 const KINDS: ReadonlyArray<{ id: Kind; label: Tri }> = [
@@ -109,7 +110,11 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
               )}
             </p>
           ) : (
-            list.map((m) => {
+            <FlowBook
+              key={`${index}|${kind}|${showPast}`}
+              testId="muhurta-book"
+              groupTitle={() => `${MONTH_NAMES[language][month]} ${formatNumber(year)}`}
+              items={list.map((m) => {
               const type = pick(m.typeOr, m.typeHi, m.typeEn);
               const time = pick(m.timeWindow, m.timeWindowHi, m.timeWindowEn);
               const rows: Array<[string, string]> = [
@@ -118,29 +123,28 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
                 [L('ତିଥି', 'तिथि', 'Tithi'), pick(m.tithiNameOr, m.tithiNameHi, m.tithiNameEn)],
                 [L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra'), pick(m.nakshatraNameOr, m.nakshatraNameHi, m.nakshatraNameEn)],
               ];
-              return (
-                <article key={m.id} data-testid="muhurta-card" className={`${cardClass} ${m.date < today ? 'opacity-60' : ''}`}>
-                  <div className="flex items-start gap-3">
-                    <span className="flex w-16 shrink-0 flex-col items-center rounded-2xl bg-dj-surface-2 px-1 py-1.5 text-center">
-                      <span className="text-2xl font-bold leading-none tabular-nums text-dj-accent">{formatNumber(m.date.getDate())}</span>
-                      <span className="mt-0.5 text-xs font-semibold leading-tight">{MONTH_NAMES[language][m.date.getMonth()]}</span>
+              return { key: m.id, group: 'month', node: (
+                <article data-testid="muhurta-card" className={`rounded-2xl border border-dj-line bg-dj-surface-2 p-2.5 ${m.date < today ? 'opacity-60' : ''}`}>
+                  <div className="flex items-start gap-2.5">
+                    <span className="flex w-[3.1rem] shrink-0 flex-col items-center rounded-xl bg-dj-accent/10 px-0.5 py-1.5 text-center text-dj-accent">
+                      <span className="text-2xl font-bold leading-none tabular-nums">{formatNumber(m.date.getDate())}</span>
+                      <span className="mt-1 text-[0.6875rem] font-semibold leading-tight">{WEEKDAY_SHORT[language][m.date.getDay()]}</span>
                     </span>
                     <div className="min-w-0 flex-1">
                       <h3 className="text-base font-bold leading-snug">{type}</h3>
-                      <p className="text-sm leading-snug text-dj-muted">
-                        {[pick(m.dayOfWeekOr, m.dayOfWeekHi, m.dayOfWeekEn), language === 'or' ? m.odiaSolarDate : pick('', m.solarDateHi, m.solarDateEn)].filter(Boolean).join(' · ')}
+                      <p className="text-sm font-semibold leading-snug text-dj-good">{time}</p>
+                      <p className="text-sm leading-snug">
+                        {rows.slice(1).map(([k, v], i) => (
+                          <React.Fragment key={k}>
+                            {i > 0 && ' · '}
+                            <span className="text-dj-muted">{k}:</span> {v}
+                          </React.Fragment>
+                        ))}
                       </p>
+                      <p className="text-xs leading-snug text-dj-muted">{language === 'or' ? m.odiaSolarDate : pick('', m.solarDateHi, m.solarDateEn)}</p>
                     </div>
                   </div>
-                  <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
-                    {rows.map(([k, v]) => (
-                      <React.Fragment key={k}>
-                        <dt className="text-dj-muted">{k}</dt>
-                        <dd className="font-semibold leading-snug break-words">{v}</dd>
-                      </React.Fragment>
-                    ))}
-                  </dl>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div className="mt-1.5 grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => onSelectDate(m.date)} className={`${rowButtonClass} text-dj-accent`}>
                       {L('ଏହି ଦିନ ଦେଖନ୍ତୁ', 'यह दिन देखें', 'See this day')}
                     </button>
@@ -152,16 +156,17 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
                       <CalendarPlus className="h-4 w-4 text-dj-info" aria-hidden="true" />
                       {L('ମନେ ପକାଅ', 'याद दिलाएँ', 'Add reminder')}
                     </button>
-                    {m.type === 'vivaha' && (
-                      <button type="button" onClick={onOpenMilan} className={`${rowButtonClass} col-span-2`}>
-                        <Heart className="h-4 w-4 text-dj-bad" aria-hidden="true" />
-                        {L('ବର-କନ୍ୟା ଗୁଣ ମିଳନ', 'वर-कन्या गुण मिलान', 'Match the couple (Guna Milan)')}
-                      </button>
-                    )}
                   </div>
                 </article>
-              );
-            })
+              ) };
+            })}
+            />
+          )}
+          {list.some((m) => m.type === 'vivaha') && (
+            <button type="button" data-testid="muhurta-open-milan" onClick={onOpenMilan} className={`${rowButtonClass} w-full`}>
+              <Heart className="h-4 w-4 text-dj-bad" aria-hidden="true" />
+              {L('ବର-କନ୍ୟା ଗୁଣ ମିଳନ', 'वर-कन्या गुण मिलान', 'Match the couple (Guna Milan)')}
+            </button>
           )}
           <p className="text-xs leading-snug text-dj-muted">
             {L(
