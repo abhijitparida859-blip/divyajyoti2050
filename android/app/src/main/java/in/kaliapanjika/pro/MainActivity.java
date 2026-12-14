@@ -22,6 +22,7 @@ import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
 import android.view.WindowManager;
@@ -68,6 +69,7 @@ import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -77,6 +79,11 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private static final int FILE_CHOOSER_REQUEST_CODE = 1002;
     private static final int AUDIO_PERMISSION_REQUEST_CODE = 1003;
     private static final String APP_ORIGIN = "https://appassets.androidplatform.net";
+    private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 1004;
+    /** Intent extra: open this page (hash) of the app, e.g. "todo" from a Planner alarm. */
+    static final String EXTRA_OPEN_TAB = "dj_open_tab";
+    private static WeakReference<MainActivity> current = new WeakReference<>(null);
+    private boolean pageVisible = false;
 
     private WebView webView;
     private WebViewAssetLoader assetLoader;
@@ -132,6 +139,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidShareBridge(), "AndroidShareBridge");
         webView.addJavascriptInterface(new AndroidSecurityBridge(), "AndroidSecurityBridge");
         webView.addJavascriptInterface(new AndroidCompassBridge(), "AndroidCompassBridge");
+        webView.addJavascriptInterface(new AndroidAlarmBridge(), "AndroidAlarmBridge");
+        current = new WeakReference<>(this);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -243,7 +252,10 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         });
 
         webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
-        webView.loadUrl(APP_ORIGIN + "/assets/public/index.html");
+        String openTab = getIntent() != null ? getIntent().getStringExtra(EXTRA_OPEN_TAB) : null;
+        webView.loadUrl(APP_ORIGIN + "/assets/public/index.html" + (isSafeTab(openTab) ? "#" + openTab : ""));
+        AlarmNotifier.ensureChannel(this);
+        AlarmScheduler.scheduleNext(this);
 
         initPlayBilling();
 
@@ -840,6 +852,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
     @Override
     protected void onPause() {
+        pageVisible = false;
         updateCompass(false);
         super.onPause();
     }
@@ -847,7 +860,151 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     @Override
     protected void onResume() {
         super.onResume();
+        current = new WeakReference<>(this);
+        pageVisible = true;
         updateCompass(true);
+        // Back from the phone's settings: let the Planner read the alarm permissions again.
+        notifyAlarmStatusChanged();
+    }
+
+    private static boolean isSafeTab(String tab) {
+        return tab != null && tab.matches("[a-z]{2,16}");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String tab = intent != null ? intent.getStringExtra(EXTRA_OPEN_TAB) : null;
+        if (webView != null && isSafeTab(tab)) {
+            webView.evaluateJavascript("window.location.hash = '" + tab + "';", null);
+        }
+    }
+
+    private void notifyAlarmStatusChanged() {
+        if (webView == null) return;
+        webView.post(() -> webView.evaluateJavascript(
+                "window.__djOnAlarmStatus && window.__djOnAlarmStatus();", null));
+    }
+
+    /**
+     * An alarm is ringing while the app is on screen: give it to the web Planner, which rings it
+     * with the user's own tune. Returns false when the app is not on screen (the receiver then
+     * shows the notification). If the Planner is not the open page, the notification is shown too.
+     */
+    static boolean offerAlarmToPage(Context ctx, JSONObject alarm) {
+        final MainActivity a = current.get();
+        if (a == null || !a.pageVisible || a.webView == null) return false;
+        final Context app = ctx.getApplicationContext();
+        final String script = "!!(window.__djOnNativeAlarm && window.__djOnNativeAlarm("
+                + JSONObject.quote(alarm.toString()) + "))";
+        a.runOnUiThread(() -> a.webView.evaluateJavascript(script, value -> {
+            if (!"true".equals(value)) AlarmNotifier.show(app, alarm);
+        }));
+        return true;
+    }
+
+    /** Planner alarms on the phone: see AlarmStore / AlarmScheduler / AlarmReceiver. */
+    public class AndroidAlarmBridge {
+        @JavascriptInterface
+        public boolean isSupported() {
+            return true;
+        }
+
+        /** payload: { labels: {...}, alarms: [{ id, taskId, date, at, title, body }] } */
+        @JavascriptInterface
+        public boolean setAlarms(String payload) {
+            try {
+                JSONObject p = new JSONObject(payload);
+                JSONArray alarms = p.optJSONArray("alarms");
+                if (alarms == null) alarms = new JSONArray();
+                JSONObject labels = p.optJSONObject("labels");
+                if (labels != null) {
+                    AlarmStore.setLabels(MainActivity.this, labels);
+                    AlarmNotifier.ensureChannel(MainActivity.this);
+                }
+                AlarmStore.setAlarms(MainActivity.this, alarms);
+                AlarmScheduler.scheduleNext(MainActivity.this);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String getStatus() {
+            try {
+                JSONObject s = new JSONObject();
+                s.put("notifications", AlarmNotifier.notificationsAllowed(MainActivity.this));
+                s.put("exact", AlarmScheduler.canScheduleExact(MainActivity.this));
+                s.put("fullScreen", AlarmNotifier.fullScreenAllowed(MainActivity.this));
+                s.put("scheduled", AlarmStore.getAlarms(MainActivity.this).length());
+                return s.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public String takePendingActions() {
+            return AlarmStore.takePendingActions(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void requestNotifications() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                            NOTIFICATION_PERMISSION_REQUEST_CODE);
+                } else {
+                    openAppNotificationSettings();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openExactAlarmSettings() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    try {
+                        Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:" + getPackageName()));
+                        startActivity(i);
+                        return;
+                    } catch (Exception ignored) {}
+                }
+                openAppNotificationSettings();
+            });
+        }
+
+        @JavascriptInterface
+        public void openFullScreenSettings() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 34) {
+                    try {
+                        Intent i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                Uri.parse("package:" + getPackageName()));
+                        startActivity(i);
+                        return;
+                    } catch (Exception ignored) {}
+                }
+                openAppNotificationSettings();
+            });
+        }
+    }
+
+    private void openAppNotificationSettings() {
+        try {
+            Intent i;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            } else {
+                i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+            }
+            startActivity(i);
+        } catch (Exception ignored) {}
     }
 
     public class AndroidAdBridge {
@@ -978,6 +1135,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 pendingWebAudioRequest.deny();
             }
             pendingWebAudioRequest = null;
+        } else if (requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
+            notifyAlarmStatusChanged();
         }
     }
 
