@@ -1426,6 +1426,19 @@ export const SmartVedicTodo: React.FC = () => {
         onOpenAll={() => openFoldAndScroll('all')}
       />
 
+      {/* ═══ 3D VEDIC WATCH: always visible, right under Aaj ke kaam (dark stage in light themes) ═══ */}
+      <div className="dj-stage">
+      <VedicWatch3D
+        now={now}
+        windows={liveWindows}
+        status={status}
+        panchanga={livePanchanga}
+        chronometry={liveChronometry}
+        activeStateEn={activeStateEn}
+        onOpenViralCard={() => setShowViralMuhurtaCard(true)}
+      />
+      </div>
+
       <ViralMuhurtaCardModal
         open={showViralMuhurtaCard}
         onClose={() => setShowViralMuhurtaCard(false)}
@@ -3026,7 +3039,7 @@ export const SmartVedicTodo: React.FC = () => {
         id="stats"
         icon={<Trophy className="w-5 h-5" />}
         title={L('ମୋ ପ୍ରଗତି', 'मेरी प्रगति', 'My progress')}
-        hint={L('ଗୁଣ ସନ୍ତୁଳନ ଓ ୭ ଦିନର ହିସାବ', 'गुण संतुलन व 7 दिन का हिसाब', 'Guna balance and last 7 days')}
+        hint={L('୩D କର୍ମ ଚକ୍ର, ଗୁଣ ସନ୍ତୁଳନ, ୭ ଦିନ', '3D कर्म चक्र, गुण संतुलन, 7 दिन', '3D Karma Chakra, guna balance, 7 days')}
         open={!!openFolds['stats']}
         onOpenChange={o => setFold('stats', o)}
       >
@@ -3264,27 +3277,6 @@ export const SmartVedicTodo: React.FC = () => {
         lon={activeWindows.lon}
         cityLabel={activeWindows.locationName[language] || activeWindows.locationName.en}
       />
-      </TodoFold>
-
-      <TodoFold
-        id="watch"
-        icon={<Clock className="w-5 h-5" />}
-        title={L('ବୈଦିକ ଘଣ୍ଟା', 'वैदिक घड़ी', 'Vedic watch')}
-        hint={L('ଘଡ଼ି-ପଳ, ହୋରା, ଶେୟାର୍ କାର୍ଡ', 'घटी-पल, होरा, शेयर कार्ड', 'Ghati-pala, hora, share card')}
-        open={!!openFolds['watch']}
-        onOpenChange={o => setFold('watch', o)}
-      >
-      {/* ═══ 1. 3D HOROLOGICAL VEDIC WATCH + LIVE HORA & CHOGHADIYA ═══ */}
-      <VedicWatch3D
-        now={now}
-        windows={liveWindows}
-        status={status}
-        panchanga={livePanchanga}
-        chronometry={liveChronometry}
-        activeStateEn={activeStateEn}
-        onOpenViralCard={() => setShowViralMuhurtaCard(true)}
-      />
-
       </TodoFold>
 
     </div>

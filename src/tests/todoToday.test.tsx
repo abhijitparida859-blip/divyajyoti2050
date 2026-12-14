@@ -115,14 +115,18 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
     expect(html).toContain('data-testid="todo-quick-add-input"');
     expect(html).toContain('आज के काम');
 
-    for (const id of ['all', 'new', 'presets', 'shubh', 'focus', 'stats', 'finder', 'watch']) {
+    for (const id of ['all', 'new', 'presets', 'shubh', 'focus', 'stats', 'finder']) {
       const foldAt = html.indexOf(`data-testid="todo-fold-${id}"`);
       expect(foldAt, id).toBeGreaterThan(cardAt);
       expect(html).toContain(`id="todo-fold-body-${id}" hidden=""`);
     }
+    // The 3D Vedic watch stays on show, right after the today card and before the first fold
+    const watchAt = html.indexOf('data-testid="vedic-pala-vighati-card"');
+    expect(watchAt).toBeGreaterThan(cardAt);
+    expect(watchAt).toBeLessThan(html.indexOf('data-testid="todo-fold-all"'));
+    expect(html).not.toContain('data-testid="todo-fold-watch"');
     // Tools keep working inside their folds (state survives folding)
     expect(html).toContain('data-testid="todo-tab-day-chog"');
-    expect(html).toContain('data-testid="vedic-pala-vighati-card"');
   });
 
   it('warns when the chosen time falls in Rahu Kaal and offers the nearest good time', () => {
