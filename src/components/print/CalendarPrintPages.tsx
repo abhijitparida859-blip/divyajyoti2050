@@ -24,6 +24,80 @@ const page: React.CSSProperties = { width: PAGE_W, height: PAGE_H, boxSizing: 'b
 const letters = (s: string) => Math.max(1, Array.from(s.replace(/\p{M}/gu, '')).length);
 const fit = (s: string, width: number, max: number, min: number) => Math.round(Math.max(min, Math.min(max, (width / letters(s)) * 1.62)));
 
+// Width of a text on paper. In a browser the real font is measured on a canvas; elsewhere (tests)
+// a wide guess per letter is used. A small margin covers a fallback font that is a little wider.
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+export function paperTextWidth(text: string, size: number, weight = 500): number {
+  if (measureCtx === undefined) {
+    try {
+      measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+    } catch {
+      measureCtx = null;
+    }
+  }
+  if (measureCtx) {
+    measureCtx.font = `${weight} ${size}px ${PAPER_FONT}`;
+    const w = measureCtx.measureText(text).width;
+    if (w > 0) return w * 1.06;
+  }
+  return letters(text) * size * 0.62;
+}
+
+/** Largest size from max down to min (half steps) at which one line of text fits the width; min if none. */
+export function fitLine(text: string, width: number, max: number, min: number, weight = 500): number {
+  for (let size = max; size > min; size -= 0.5) if (paperTextWidth(text, size, weight) <= width) return size;
+  return min;
+}
+
+/** Lines that words take when wrapped into the width (a word wider than the line takes its own line). */
+export function wrapLines(text: string, width: number, size: number, weight = 500): number {
+  const space = paperTextWidth(' ', size, weight);
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const w = paperTextWidth(word, size, weight);
+    if (used > 0 && used + space + w > width) {
+      lines += Math.ceil(w / width) || 1;
+      used = w % width || w;
+    } else {
+      used += (used > 0 ? space : 0) + w;
+      if (used > width) {
+        lines += Math.ceil(used / width) - 1;
+        used = used % width;
+      }
+    }
+  }
+  return lines;
+}
+
+/**
+ * Festival names of a day cell: the biggest size (max down to min) at which every name fits in the
+ * given lines; if even the smallest size cannot hold them all, whole names are kept and the rest is
+ * counted as "+N" (the list under the grid names them all). A name is never cut in the middle.
+ */
+export function fitNames(names: string[], width: number, height: number, max: number, min: number): { text: string; size: number; lines: number } {
+  const linesAt = (size: number) => Math.max(1, Math.floor(height / Math.round(size * 1.28)));
+  // A little room is kept: the browser breaks lines a touch earlier than the estimate
+  width *= 0.92;
+  if (!names.length) return { text: '', size: max, lines: linesAt(max) };
+  const all = names.join(', ');
+  for (let size = max; size >= min; size -= 0.5) {
+    if (wrapLines(all, width, size, 700) <= linesAt(size)) return { text: all, size, lines: linesAt(size) };
+  }
+  for (let keep = names.length - 1; keep >= 1; keep--) {
+    const text = `${names.slice(0, keep).join(', ')} +${names.length - keep}`;
+    if (wrapLines(text, width, min, 700) <= linesAt(min)) return { text, size: min, lines: linesAt(min) };
+  }
+  // One very long name (several festivals named together): as many whole words as fit, then "…"
+  const words = names[0].split(/\s+/);
+  const more = names.length > 1 ? ` +${names.length - 1}` : '';
+  for (let keep = words.length - 1; keep >= 1; keep--) {
+    const text = `${words.slice(0, keep).join(' ').replace(/[,&·]+$/, '')}…${more}`;
+    if (wrapLines(text, width, min, 700) <= linesAt(min)) return { text, size: min, lines: linesAt(min) };
+  }
+  return { text: names[0], size: min, lines: linesAt(min) };
+}
+
 const Moon: React.FC<{ kind: 'full' | 'new'; size: number }> = ({ kind, size }) => (
   <span style={{ display: 'inline-block', width: size, height: size, borderRadius: size, background: kind === 'full' ? '#fff7d6' : '#1f2937', border: `1.5px solid ${kind === 'full' ? '#c98d14' : '#1f2937'}`, boxSizing: 'border-box' }} />
 );
@@ -105,10 +179,11 @@ const Lines: React.FC<{ lines: number; size: number; children: React.ReactNode; 
   return <div style={{ fontSize: size, lineHeight: `${lh}px`, maxHeight: lh * lines, overflow: 'hidden', ...style }}>{children}</div>;
 };
 
-/** Festival names of a day; with room for one line only the first one is written. */
-const Names: React.FC<{ names: string[]; lines: number; size: number; color: string }> = ({ names, lines, size, color }) => (
-  <Lines lines={lines} size={size} style={{ fontWeight: 700, color }}>{lines > 1 ? names.join(', ') : names[0]}</Lines>
-);
+/** Festival names of a day, sized to fit their lines whole. */
+const Names: React.FC<{ names: string[]; lines: number; size: number; width: number; color: string }> = ({ names, lines, size, width, color }) => {
+  const shown = fitNames(names, width, lines * Math.round(size * 1.28), size, 8.5);
+  return <Lines lines={shown.lines} size={shown.size} style={{ fontWeight: 700, color }}>{shown.text}</Lines>;
+};
 
 const Lists: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; height: number }> = ({ m, ink, lang, height }) => {
   const facts: [string, string][] = [
@@ -119,7 +194,14 @@ const Lists: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; height: n
     [tri(lang, 'ଗୃହ ପ୍ରବେଶ', 'गृह प्रवेश', 'Housewarming'), m.housewarming || '—'],
   ];
   const rows = Math.floor((height - 14) / 16);
-  const cols: PrintMonth['festivals'][] = [m.festivals.slice(0, rows), m.festivals.slice(rows, rows * 2)];
+  // One wide column while the festivals fit in it, two narrower ones after that
+  const cols: PrintMonth['festivals'][] = m.festivals.length <= rows ? [m.festivals] : [m.festivals.slice(0, rows), m.festivals.slice(rows, rows * 2)];
+  const listW = PAGE_W - EDGE * 2 - 250 - 8 - 20 - 2;
+  const colTextW = (cols.length > 1 ? (listW - 10) / 2 : listW) - 22 - 2;
+  // Values of the facts box: the biggest size at which all of them fit the box
+  const factW = 250 - 20 - 2 - 94;
+  const factSize = [11, 10.5, 10, 9.5, 9, 8.5].find((size) => facts.reduce((n, [, v]) => n + wrapLines(v, factW, size), 0) * Math.round(size * 1.42) <= height - 14) ?? 8.5;
+  const factLh = Math.round(factSize * 1.42);
   return (
     <div style={{ height, display: 'flex', gap: 8, fontSize: 11, lineHeight: '16px', color: ink.text }}>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', gap: 10, borderRadius: 8, background: ink.tint, border: `1px solid ${ink.gold}`, padding: '6px 10px', boxSizing: 'border-box', overflow: 'hidden' }}>
@@ -128,7 +210,7 @@ const Lists: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; height: n
             {c.map((f, j) => (
               <div key={j} style={{ height: 16, whiteSpace: 'nowrap', overflow: 'hidden', color: f.holiday ? ink.red : ink.text, fontWeight: f.holiday ? 700 : 500 }}>
                 <span style={{ display: 'inline-block', width: 22, fontWeight: 800 }}>{f.num}</span>
-                {f.text}
+                <span style={{ fontSize: fitLine(f.text, colTextW, 11, 7.5, f.holiday ? 700 : 500) }}>{f.text}</span>
               </div>
             ))}
           </div>
@@ -136,8 +218,8 @@ const Lists: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; height: n
       </div>
       <div style={{ width: 250, flexShrink: 0, borderRadius: 8, border: `1px solid ${ink.gold}`, padding: '6px 10px', boxSizing: 'border-box', overflow: 'hidden' }}>
         {facts.map(([k, v]) => (
-          <div key={k} style={{ display: 'flex', gap: 6 }}>
-            <span style={{ width: 88, flexShrink: 0, fontWeight: 700, color: ink.main }}>{k}</span>
+          <div key={k} style={{ display: 'flex', gap: 6, fontSize: factSize, lineHeight: `${factLh}px` }}>
+            <span style={{ width: 88, flexShrink: 0, fontWeight: 700, color: ink.main, whiteSpace: 'nowrap', overflow: 'hidden' }}>{k}</span>
             <span style={{ flex: 1, minWidth: 0 }}>{v}</span>
           </div>
         ))}
@@ -165,7 +247,7 @@ export const PicturePage: React.FC<MonthPageProps> = ({ m, ink, lang, owner, pla
   const lists = 110;
   const picH = PICTURE_BOX.picture.h;
   // Whatever the picture, heading, lists and name band leave is shared by the weeks.
-  const rowH = Math.floor((PAGE_H - EDGE * 2 - picH - 66 - 28 - lists - 13 - GAP * 4 - bandSpace(owner, band)) / weeks.length);
+  const rowH = Math.floor((PAGE_H - EDGE * 2 - picH - 66 - 28 - 2 - lists - 13 - GAP * 4 - bandSpace(owner, band)) / weeks.length);
   const colW = (PAGE_W - EDGE * 2) / 7;
   return (
     <div data-print-page="picture" style={{ ...page, padding: EDGE, display: 'flex', flexDirection: 'column', gap: GAP, color: ink.text }}>
@@ -184,7 +266,7 @@ export const PicturePage: React.FC<MonthPageProps> = ({ m, ink, lang, owner, pla
           <div key={r} style={{ display: 'flex', height: rowH }}>
             {week.map((d, c) => (
               <div key={c} style={{ width: colW, height: rowH, boxSizing: 'border-box', borderTop: `1px solid ${ink.gold}`, borderLeft: c ? `1px solid ${ink.gold}` : 'none', padding: '2px 5px', background: d?.holiday ? ink.tint : '#ffffff', overflow: 'hidden' }}>
-                {d && <PictureCell d={d} ink={ink} room={rowH - 4} />}
+                {d && <PictureCell d={d} ink={ink} room={rowH - 4} width={colW - 12} />}
               </div>
             ))}
           </div>
@@ -197,7 +279,7 @@ export const PicturePage: React.FC<MonthPageProps> = ({ m, ink, lang, owner, pla
   );
 };
 
-const PictureCell: React.FC<{ d: PrintDay; ink: PrintInk; room: number }> = ({ d, ink, room }) => {
+const PictureCell: React.FC<{ d: PrintDay; ink: PrintInk; room: number; width: number }> = ({ d, ink, room, width }) => {
   const num = 36;
   // A month of six weeks has lower cells: smaller text there
   const roomy = room >= 74;
@@ -213,7 +295,7 @@ const PictureCell: React.FC<{ d: PrintDay; ink: PrintInk; room: number }> = ({ d
         </div>
       </div>
       <div style={{ fontSize: roomy ? 13 : 11, lineHeight: `${tithiH}px`, color: '#4b3b2d', whiteSpace: 'nowrap', overflow: 'hidden' }}>{d.tithi}</div>
-      <Names names={d.names} lines={Math.max(1, Math.floor((room - 38 - tithiH) / nameH))} size={roomy ? 11 : 10} color={ink.red} />
+      <Names names={d.names} lines={Math.max(1, Math.floor((room - 38 - tithiH) / nameH))} size={roomy ? 11 : 10} width={width} color={ink.red} />
     </>
   );
 };
@@ -224,7 +306,7 @@ export const BigPage: React.FC<MonthPageProps> = ({ m, ink, lang, owner, place, 
   const band = 104;
   const lists = 110;
   const picH = PICTURE_BOX.big.h;
-  const rowH = Math.floor((PAGE_H - EDGE * 2 - picH - 66 - lists - 13 - GAP * 4 - 4 - bandSpace(owner, band)) / 7);
+  const rowH = Math.floor((PAGE_H - EDGE * 2 - picH - 66 - lists - 13 - GAP * 4 - 6 - bandSpace(owner, band)) / 7);
   const dayW = 86;
   const colW = Math.floor((PAGE_W - EDGE * 2 - dayW - 4) / weeks.length);
   return (
@@ -252,7 +334,7 @@ export const BigPage: React.FC<MonthPageProps> = ({ m, ink, lang, owner, place, 
                         </div>
                       </div>
                       <div style={{ fontSize: 13, lineHeight: '16px', color: '#4b3b2d', whiteSpace: 'nowrap', overflow: 'hidden' }}>{d.tithi}</div>
-                      <Names names={d.names} lines={Math.max(1, Math.floor((rowH - 67) / 14))} size={11} color={ink.red} />
+                      <Names names={d.names} lines={Math.max(1, Math.floor((rowH - 67) / 14))} size={11} width={colW - 14} color={ink.red} />
                     </>
                   )}
                 </div>

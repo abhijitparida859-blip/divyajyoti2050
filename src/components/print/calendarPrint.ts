@@ -3,6 +3,7 @@
 //  Every value comes from the Panchang engine for the chosen place. The design a
 //  state starts with is only a suggestion; all designs work for every state.
 // ============================================================================
+import { sceneForState } from '../../core/ui/regionalScenes';
 import type { MonthData } from '../calendar/calendarShared';
 import { MONTH_NAMES, WEEKDAY_SHORT, cellTithiName, clockMinutes, compactLabel, festName, isGovtHoliday } from '../calendar/calendarShared';
 import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
@@ -75,13 +76,9 @@ const SCENES: readonly ScenicLandscapeKind[] = [
   'sunflower_meadow', 'lotus_pond', 'rose_jharokha', 'parijat_blossom', 'himalayan_dawn', 'puri_sunrise',
   'peacock_garden', 'bansuri_plume', 'marigold_arch', 'kalash_aarti', 'diya_toran', 'swarna_mandir',
 ];
-/** Scenes that show a place of one state are used only there. */
-const STATE_SCENES: Record<string, Partial<Record<number, ScenicLandscapeKind>>> = {
-  Odisha: { 0: 'konark_beach', 1: 'chilika_swans' },
-  'Uttar Pradesh': { 0: 'varanasi_ghat', 5: 'marble_reflection' },
-};
+/** The state's own scene first (core/ui/regionalScenes: places are shown only in their own state). */
 export function sceneForMonth(month: number, stateEn: string): ScenicLandscapeKind {
-  const own = STATE_SCENES[stateEn]?.[month];
+  const own = sceneForState(month, stateEn);
   if (own) return own;
   const s = SCENES[month];
   return s === 'puri_sunrise' && stateEn !== 'Odisha' ? 'hibiscus_temple' : s;

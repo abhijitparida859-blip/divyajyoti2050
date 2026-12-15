@@ -141,7 +141,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(panjikaHtml).not.toMatch(/କୋହିନୂର|ମୁକ୍ତିମଣ୍ଡପ/);
   });
 
-  it('4. Month first: the book, the picked day in short, festivals of the month, then the tiles', () => {
+  it('4. Month first: the book, the picked day in short, then the tiles (no share / reminder buttons, no month list)', () => {
     localStorage.setItem('divyajyoti_lang', 'hi');
     saveUserLocation(getRepresentativeLocationForState('Odisha'));
     const html = renderToStaticMarkup(
@@ -149,10 +149,13 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         <OdiaCalendarView />
       </I18nProvider>
     );
-    const order = ['calendar-month-card', 'calendar-book', 'calendar-day-card', 'calendar-full-panchang', 'calendar-month-parva', 'calendar-tiles'].map((id) =>
+    const order = ['calendar-month-card', 'calendar-book', 'calendar-day-card', 'calendar-full-panchang', 'calendar-tools-card', 'calendar-tiles'].map((id) =>
       html.indexOf(`data-testid="${id}"`)
     );
     expect(Math.min(...order)).toBeGreaterThan(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // The user stays in the app: no WhatsApp text, no Google Calendar link; Greetings is a tile.
+    for (const gone of ['calendar-day-whatsapp', 'calendar-day-event', 'calendar-day-greeting', 'calendar-month-parva']) expect(html).not.toContain(`data-testid="${gone}"`);
     for (const id of ['year', 'muhurta', 'eclipse', 'family', 'puja', 'srimandir', 'ghata', 'greeting', 'print']) {
       expect(html, id).toContain(`data-testid="calendar-tile-${id}"`);
     }
@@ -248,7 +251,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
       expect(ODIA_SCRIPT_REGEX.test(navaHtml)).toBe(false);
     }
 
-    // Verify Odia Desktop Inspector action buttons are localized (not hardcoded English WhatsApp / Google Cal)
+    // Odia labels on the day card (the share / reminder buttons are gone)
     localStorage.setItem('divyajyoti_lang', 'or');
     saveUserLocation(getRepresentativeLocationForState('Mizoram'));
     const odiaCalHtml = renderToStaticMarkup(
@@ -256,8 +259,8 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         <OdiaCalendarView />
       </I18nProvider>
     );
-    expect(odiaCalHtml).toContain('data-testid="calendar-day-whatsapp"');
-    expect(odiaCalHtml).toContain('ମନେ ପକାଅ');
+    expect(odiaCalHtml).toContain('ପୂରା ପାଞ୍ଜି');
+    expect(odiaCalHtml).not.toContain('Google');
   });
 
   it('8. Kshaya/Viddha Ekadashi (e.g. Nov 20, 2026 Devuthani Ekadashi in Jaipur) sets isEkadashi=true and Hindi forenoon uses पूर्वाह्न instead of दोपहर', () => {

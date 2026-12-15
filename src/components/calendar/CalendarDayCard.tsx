@@ -1,16 +1,14 @@
 // The picked date in short: Tithi, Nakshatra, sunrise and sunset, festivals and vrats, and what can
 // be done with the day. The full Panchang of the day lives on the Panchang page (one tap).
 import React from 'react';
-import { BookOpen, CalendarPlus, ChevronRight, MessageCircle, Moon, Star, Sun, Sunset } from 'lucide-react';
+import { BookOpen, ChevronRight, Moon, Star, Sun, Sunset } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import type { DayPanjika } from '../../types/panjika';
 import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
 import type { MonthlyVrat } from '../../core/panjika/monthlyVrats';
 import { isVratFestival } from '../../core/panjika/monthlyVrats';
-import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
 import { limbUntilLabel } from '../home/LimbProgressTile';
 import { TwinkleStars } from '../common/TwinkleStars';
-import { SevaIcon } from '../layout/SevaIcons';
 import { LunarSphereMini3D } from './CelestialPanchangaStage3D';
 import { festName, festNote, isGovtHoliday, MONTH_NAMES, pickTri, solarDateLine } from './calendarShared';
 
@@ -46,9 +44,6 @@ interface Props {
   isOdisha: boolean;
   onFullPanchang: () => void;
   onMoon: () => void;
-  onWhatsApp: () => void;
-  onAddToCalendar: () => void;
-  onGreeting: () => void;
 }
 
 export const CalendarDayCard: React.FC<Props> = (p) => {
@@ -61,11 +56,6 @@ export const CalendarDayCard: React.FC<Props> = (p) => {
   const times = [
     { id: 'sunrise', icon: <Sun className="h-4 w-4 text-dj-accent" aria-hidden="true" />, name: L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise'), value: formatTime(day.panjika.sunrise) },
     { id: 'sunset', icon: <Sunset className="h-4 w-4 text-dj-accent-2" aria-hidden="true" />, name: L('ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset'), value: formatTime(day.panjika.sunset) },
-  ];
-  const actions = [
-    { id: 'whatsapp', icon: <MessageCircle className="h-5 w-5 text-dj-good" aria-hidden="true" />, label: 'WhatsApp', run: p.onWhatsApp },
-    ...(p.daysAway >= 0 ? [{ id: 'event', icon: <CalendarPlus className="h-5 w-5 text-dj-info" aria-hidden="true" />, label: L('ମନେ ପକାଅ', 'याद दिलाएँ', 'Add reminder'), run: p.onAddToCalendar }] : []),
-    { id: 'greeting', icon: <SevaIcon id="status" className="h-6 w-6" />, label: SHUBH_SANDESH_NAME[language], run: p.onGreeting },
   ];
 
   return (
@@ -172,20 +162,6 @@ export const CalendarDayCard: React.FC<Props> = (p) => {
         {p.daysAway === 0 ? L('ଆଜିର ପୂରା ପାଞ୍ଜି', 'आज का पूरा पंचांग', 'Full Panchang of today') : L('ଏହି ଦିନର ପୂରା ପାଞ୍ଜି', 'इस दिन का पूरा पंचांग', 'Full Panchang of this day')}
         <ChevronRight className="h-5 w-5" aria-hidden="true" />
       </button>
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        {actions.map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            data-testid={`calendar-day-${a.id}`}
-            onClick={a.run}
-            className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-2xl border border-dj-line bg-dj-surface-2 px-1 py-1.5 text-center text-xs font-semibold leading-tight cursor-pointer active:scale-[0.98]"
-          >
-            {a.icon}
-            <span className="max-w-full break-words">{a.label}</span>
-          </button>
-        ))}
-      </div>
     </section>
   );
 };
