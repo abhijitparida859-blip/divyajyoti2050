@@ -18,6 +18,8 @@ export interface PrimaryDailyProfile {
   lat: number;
   lon: number;
   tz: number;
+  /** IANA zone of a birth outside India (summer time on the birth date). */
+  tzName?: string;
   photoDataUrl?: string;
   savedAt: string;
 }

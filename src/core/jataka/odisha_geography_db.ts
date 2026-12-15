@@ -24,6 +24,8 @@ export interface PlaceLocation {
   latitude: number;
   longitude: number;
   timezone: number; // 5.5 for IST
+  /** IANA zone for a birth outside India (summer time is read from it for the birth date). */
+  tzName?: string;
   pincode?: string;
 }
 

@@ -7,7 +7,6 @@ import {
   searchAllIndiaLocationsAsync,
   findNearestAllIndiaLocationAsync,
   saveCustomLocation,
-  estimateTimezoneOffset
 } from '../../core/jataka/odisha_geography_db';
 import { getPopularQuickPlacesForState } from '../../core/geo/statePopularQuickPlaces';
 import {
@@ -23,6 +22,13 @@ import {
   getSavedUserLocation,
 } from '../../core/geo/mobileLocationService';
 import { GPS_FAIL_TEXT } from '../../core/geo/deviceLocation';
+import {
+  BIRTH_ZONES,
+  INDIA_TZ,
+  birthZoneLabel,
+  guessBirthZone,
+  zoneStandardOffsetHours,
+} from '../../core/geo/birthTimeZone';
 import {
   inferStateFromLocation,
   getStateTrilingualName,
@@ -70,6 +76,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
   const [customPincode, setCustomPincode] = useState('');
   const [customLat, setCustomLat] = useState(selectedLocation.latitude.toFixed(4));
   const [customLon, setCustomLon] = useState(selectedLocation.longitude.toFixed(4));
+  const [customZone, setCustomZone] = useState<string>('');
   const [customLookupBusy, setCustomLookupBusy] = useState(false);
   const [customLookupStatus, setCustomLookupStatus] = useState<string | null>(null);
 
@@ -78,8 +85,15 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
       setCustomStateEn(initialCustomStateEn);
       setCustomLat(selectedLocation.latitude.toFixed(4));
       setCustomLon(selectedLocation.longitude.toFixed(4));
+      setCustomZone(selectedLocation.tzName || '');
     }
-  }, [showCustomModal, initialCustomStateEn, selectedLocation.latitude, selectedLocation.longitude]);
+  }, [showCustomModal, initialCustomStateEn, selectedLocation.latitude, selectedLocation.longitude, selectedLocation.tzName]);
+
+  // A birth outside India needs that country's clock (with its summer time on the birth date).
+  const customLatNum = Number.parseFloat(customLat);
+  const customLonNum = Number.parseFloat(customLon);
+  const customCoordsOk = Number.isFinite(customLatNum) && Number.isFinite(customLonNum);
+  const customZoneEffective = customZone || (customCoordsOk ? guessBirthZone(customLatNum, customLonNum) : INDIA_TZ);
 
   const statesList = useMemo(() => getAllIndiaStatesSync(), []);
   const districtsList = useMemo(() => getDistrictsForStateSync(customStateEn), [customStateEn]);
@@ -219,7 +233,8 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
       const nearestOffline = await findNearestAllIndiaLocationAsync(res.location.lat, res.location.lon);
       const isNearKnownPlace = nearestOffline.distanceKm < 250;
       const inIndiaBounds = res.location.lat >= 6 && res.location.lat <= 37.5 && res.location.lon >= 68 && res.location.lon <= 97.5;
-      const tz = inIndiaBounds ? 5.5 : (nearestOffline.place.timezone ?? estimateTimezoneOffset(res.location.lon));
+      const gpsZone = inIndiaBounds ? undefined : guessBirthZone(res.location.lat, res.location.lon);
+      const tz = gpsZone ? zoneStandardOffsetHours(gpsZone) : 5.5;
 
       const matchedPlace = nearestOffline.place;
       const gpsPlace: PlaceLocation = {
@@ -254,6 +269,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
         latitude: res.location.lat,
         longitude: res.location.lon,
         timezone: tz,
+        ...(gpsZone ? { tzName: gpsZone } : {}),
         pincode: matchedPlace.pincode
       };
       onSelectLocation(gpsPlace);
@@ -317,7 +333,9 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
     const lat = Number.isFinite(parsedLat) ? Math.max(-89.9, Math.min(89.9, parsedLat)) : selectedLocation.latitude;
     const lon = Number.isFinite(parsedLon) ? Math.max(-180, Math.min(180, parsedLon)) : selectedLocation.longitude;
     const inIndiaBounds = lat >= 6 && lat <= 37.5 && lon >= 68 && lon <= 97.5;
-    const tz = inIndiaBounds ? 5.5 : estimateTimezoneOffset(lon);
+    const picked = customZone || guessBirthZone(lat, lon);
+    const zone = picked === INDIA_TZ ? undefined : picked;
+    const tz = zone ? zoneStandardOffsetHours(zone) : 5.5;
     const trimmedCustomName = customName.trim();
     const trimmedDist = customDistrict.trim();
     const tName = localizeGeoText(trimmedCustomName);
@@ -349,6 +367,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
       latitude: lat,
       longitude: lon,
       timezone: tz,
+      ...(zone ? { tzName: zone } : {}),
       pincode: customPincode.trim() || undefined,
     };
     saveCustomLocation(place);
@@ -383,7 +402,9 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
             <Globe2 className="w-3 h-3 text-dj-accent shrink-0" />
             <span>{formatLatLonHemisphere(selectedLocation.latitude, selectedLocation.longitude, 4, formatNumber)}</span>
             <span className="text-dj-muted">
-              • {selectedLocation.timezone === 5.5
+              • {selectedLocation.tzName && selectedLocation.tzName !== INDIA_TZ
+                ? birthZoneLabel(selectedLocation.tzName, language)
+                : selectedLocation.timezone === 5.5
                 ? `IST +${formatNumber('5.5')}h`
                 : `UTC${selectedLocation.timezone >= 0 ? '+' : ''}${formatNumber(selectedLocation.timezone)}h`}
             </span>
@@ -854,6 +875,38 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 />
               </div>
             </div>
+
+            {customCoordsOk && (
+              <div data-testid="locbox-custom-zone">
+                <label className="text-xs text-dj-muted block mb-1" htmlFor="locbox-custom-zone-select">
+                  {language === 'or'
+                    ? 'ଜନ୍ମ ଦେଶର ସମୟ ଅଞ୍ଚଳ'
+                    : language === 'hi'
+                    ? 'जन्म के देश का समय क्षेत्र'
+                    : 'Time zone of the birth country'}
+                </label>
+                <select
+                  id="locbox-custom-zone-select"
+                  data-testid="locbox-custom-zone-select"
+                  value={customZoneEffective}
+                  onChange={(e) => setCustomZone(e.target.value)}
+                  className="w-full min-h-[44px] bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text focus:outline-none"
+                >
+                  {BIRTH_ZONES.map(z => (
+                    <option key={z.id} value={z.id} className="bg-dj-surface text-dj-text">
+                      {z[language]}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[0.6875rem] text-dj-muted mt-1 leading-snug">
+                  {language === 'or'
+                    ? 'ଜନ୍ମ ଦିନର ଗ୍ରୀଷ୍ମ ସମୟ (DST) ନିଜେ ଗଣାଯିବ। ଜନ୍ମ ସମୟ ସେ ଦେଶର ଘଣ୍ଟା ଅନୁସାରେ ଦିଅନ୍ତୁ।'
+                    : language === 'hi'
+                    ? 'जन्म के दिन का समर टाइम (DST) अपने आप जुड़ेगा। जन्म समय उसी देश की घड़ी से भरें।'
+                    : 'Summer time (DST) on the birth date is applied for you. Enter the birth time as that country\'s clock showed it.'}
+                </p>
+              </div>
+            )}
 
             <div>
               <button

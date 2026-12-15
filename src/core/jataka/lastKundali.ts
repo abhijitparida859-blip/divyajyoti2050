@@ -33,6 +33,7 @@ export function loadLastKundali(): LastKundali | null {
       lat: p.lat as number,
       lon: p.lon as number,
       tz: Number.isFinite(p.tz) ? (p.tz as number) : 5.5,
+      ...(typeof p.tzName === 'string' && p.tzName ? { tzName: p.tzName } : {}),
       savedAt: typeof p.savedAt === 'string' ? p.savedAt : '',
     };
   } catch {

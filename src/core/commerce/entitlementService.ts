@@ -46,6 +46,7 @@ export interface VaultKundaliProfile {
   lat: number;
   lon: number;
   tz: number;
+  tzName?: string;
   photoDataUrl?: string;
   relation?: string;
   notes?: string;
