@@ -58,7 +58,11 @@ import { VargottamaPowerMatrixView } from './VargottamaPowerMatrixView';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
-import { JatakaMobileBottomNav, JatakaMobileChapterBar, JatakaMobileEditSheet, JatakaMobileProfilePill, JatakaMobileStepFooter } from './JatakaMobileHub';
+import { JatakaMobileEditSheet } from './JatakaMobileHub';
+import { JatakaPhoneHome, KUNDALI_SCREEN_TOOLS, findKundaliTool, kundaliToolTone, type KundaliToolId } from './JatakaPhoneHome';
+import { DetailScreen } from '../ui/DetailScreen';
+import { useBackToClose } from '../../core/ui/useBackToClose';
+import { loadLastKundali, saveLastKundali } from '../../core/jataka/lastKundali';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { localizeGeoText } from '../../core/geo/indiaOfflineSearch';
@@ -162,6 +166,14 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
     () => pendingInitVaultProf || entitlementService.getState().vault[0] || null,
     [pendingInitVaultProf]
   );
+  // Birth details entered last time (kept on the phone), used when no profile was saved.
+  const lastKundali = useMemo(() => loadLastKundali(), []);
+  const urlHasBirth =
+    typeof window !== 'undefined' && /^\d{4}-\d{2}-\d{2}$/.test(new URLSearchParams(window.location.search).get('dob') || '');
+  // A new user first sees "make your Kundali", not a chart of today's date that is nobody's.
+  const [detailsGiven, setDetailsGiven] = useState<boolean>(() =>
+    Boolean(pendingInitVaultProf || savedPrimaryProfile || initialVaultProfile || lastKundali || urlHasBirth)
+  );
 
   const [nativeName, setNativeName] = useState(() => {
     if (pendingInitVaultProf) return pendingInitVaultProf.nativeName || '';
@@ -169,7 +181,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       const p = new URLSearchParams(window.location.search);
       if (p.get('name')) return p.get('name')!;
     }
-    return savedPrimaryProfile?.nativeName || initialVaultProfile?.nativeName || '';
+    return savedPrimaryProfile?.nativeName || initialVaultProfile?.nativeName || lastKundali?.nativeName || '';
   });
   const [nativePhotoUrl, setNativePhotoUrl] = useState<string>(() => {
     if (pendingInitVaultProf) return pendingInitVaultProf.photoDataUrl || '';
@@ -181,7 +193,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       const g = new URLSearchParams(window.location.search).get('gender');
       if (g === 'male' || g === 'female' || g === 'other') return g;
     }
-    return savedPrimaryProfile?.gender || initialVaultProfile?.gender || 'male';
+    return savedPrimaryProfile?.gender || initialVaultProfile?.gender || lastKundali?.gender || 'male';
   });
   const [birthDateStr, setBirthDateStr] = useState(() => {
     if (pendingInitVaultProf?.dob) return pendingInitVaultProf.dob;
@@ -189,7 +201,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       const d = new URLSearchParams(window.location.search).get('dob');
       if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
     }
-    return savedPrimaryProfile?.dob || initialVaultProfile?.dob || getTodayIstDateStr();
+    return savedPrimaryProfile?.dob || initialVaultProfile?.dob || lastKundali?.dob || getTodayIstDateStr();
   });
   const [birthTimeStr, setBirthTimeStr] = useState(() => {
     if (pendingInitVaultProf?.tob) return pendingInitVaultProf.tob;
@@ -197,7 +209,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       const tb = new URLSearchParams(window.location.search).get('tob');
       if (tb && /^\d{2}:\d{2}(:\d{2})?$/.test(tb)) return tb;
     }
-    return savedPrimaryProfile?.tob || initialVaultProfile?.tob || '06:30';
+    return savedPrimaryProfile?.tob || initialVaultProfile?.tob || lastKundali?.tob || '06:30';
   });
   const [selectedLocation, setSelectedLocation] = useState<PlaceLocation>(() => {
     const findSavedOrDbLoc = (locId?: string, locName?: string): PlaceLocation | undefined => {
@@ -245,7 +257,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         };
       }
     }
-    const profSource = pendingInitVaultProf || savedPrimaryProfile || initialVaultProfile;
+    const profSource = pendingInitVaultProf || savedPrimaryProfile || initialVaultProfile || lastKundali;
     if (profSource) {
       const hit = findSavedOrDbLoc(profSource.locId, profSource.locName);
       if (hit) return hit;
@@ -284,6 +296,26 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   );
   const [selectedVarga, setSelectedVarga] = useState<VargaType>('D1');
   const [activeTab, setActiveTab] = useState<KundaliTab>('overview');
+  // Phone: the tool open on its own screen (null = the Kundali page with its tool tiles).
+  const [phoneTool, setPhoneTool] = useState<KundaliTab | null>(null);
+  const [isPhone, setIsPhone] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? !window.matchMedia('(min-width: 1024px)').matches
+      : false
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => setIsPhone(!mq.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+  useBackToClose(phoneTool !== null, 'kundali-tool', () => setPhoneTool(null));
+  /** Opens a Kundali section: its own screen on a phone, its tab on a wide screen. */
+  const goTab = (tb: KundaliTab) => {
+    if (isPhone) setPhoneTool(tb);
+    else setActiveTab(tb);
+  };
   const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
   const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
   const [isViralCardOpen, setIsViralCardOpen] = useState(false);
@@ -523,6 +555,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   useEffect(() => {
     return entitlementService.onLoadVaultProfile((prof) => {
       setIsSampleActive(false);
+      setDetailsGiven(true);
       setNativeName(prof.nativeName);
       setNativePhotoUrl(prof.photoDataUrl || '');
       setBirthDateStr(prof.dob);
@@ -721,6 +754,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       timezone: 5.5,
     });
     setIsSampleActive(true);
+    setDetailsGiven(true);
   };
 
   const handleResetToFreshForm = () => {
@@ -733,34 +767,61 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       setSelectedLocation(cityToPlaceLocation(savedLoc));
     }
     setIsSampleActive(false);
+    setDetailsGiven(false);
   };
+
+  // Remember the details the user entered (not the sample), so the chart is there next time.
+  useEffect(() => {
+    if (!detailsGiven || isSampleActive) return;
+    saveLastKundali({
+      nativeName,
+      dob: birthDateStr,
+      tob: birthTimeStr,
+      gender,
+      locId: selectedLocation.id,
+      locName: selectedLocation.name.en,
+      lat: selectedLocation.latitude,
+      lon: selectedLocation.longitude,
+      tz: selectedLocation.timezone ?? 5.5,
+    });
+  }, [detailsGiven, isSampleActive, nativeName, birthDateStr, birthTimeStr, gender, selectedLocation]);
 
   const jatakaFormProps = {
     nativeName,
     setNativeName: (n: string, opts?: { fromLangSync?: boolean }) => {
-      if (!opts?.fromLangSync) setIsSampleActive(false);
+      if (!opts?.fromLangSync) {
+        setIsSampleActive(false);
+        setDetailsGiven(true);
+      }
       setNativeName(n);
     },
     nativePhotoUrl,
     setNativePhotoUrl: (u: string) => {
       setIsSampleActive(false);
+      setDetailsGiven(true);
       setNativePhotoUrl(u);
     },
     gender,
-    setGender,
+    setGender: (g: 'male' | 'female' | 'other') => {
+      setDetailsGiven(true);
+      setGender(g);
+    },
     birthDateStr,
     setBirthDateStr: (d: string) => {
       setIsSampleActive(false);
+      setDetailsGiven(true);
       setBirthDateStr(d);
     },
     birthTimeStr,
     setBirthTimeStr: (tVal: string) => {
       setIsSampleActive(false);
+      setDetailsGiven(true);
       setBirthTimeStr(tVal);
     },
     selectedLocation,
     onSelectLocation: (loc: PlaceLocation) => {
       setIsSampleActive(false);
+      setDetailsGiven(true);
       setSelectedLocation(loc);
     },
     chartStyle,
@@ -775,36 +836,705 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
     moonSign: chartData.planets.Chandra.sign,
   };
 
+  /** A phone tool tile: most open their part on its own screen; book, card and save act at once. */
+  const openPhoneTool = (id: KundaliToolId | string) => {
+    if (id === 'print') {
+      handlePrint();
+      return;
+    }
+    if (id === 'share') {
+      setIsViralCardOpen(true);
+      return;
+    }
+    if (id === 'save') {
+      handleSaveToVault();
+      return;
+    }
+    if (id === 'chart3d') {
+      userPickedChartStyleRef.current = true;
+      setChartStyle('3d');
+      setPhoneTool('chart');
+      return;
+    }
+    if (id === 'chart' && chartStyle === '3d') {
+      setChartStyle(inferRegionalChartStyle(selectedLocation.state?.en || ''));
+    }
+    setPhoneTool(id as KundaliTab);
+  };
+
+  /** One Kundali section (a desktop tab, or a phone tool screen). */
+  const renderTab = (tab: KundaliTab): React.ReactNode => (
+    <>
+      {/* Tab 0: Horoscope Summary + Crisp 2D/3D Cosmic Observatory */}
+      {tab === 'overview' && (
+        <div className="space-y-4">
+          <KundaliOverviewDashboard
+            chartData={chartData}
+            onGo={(tb) => goTab(tb as KundaliTab)}
+            onGo3D={() => {
+              userPickedChartStyleRef.current = true;
+              setChartStyle('3d');
+              goTab('chart');
+            }}
+            onUnlockViaAd={(passKey, title) => setRewardModalState({ open: true, passKey, title })}
+            activeHouses={activeHouses}
+            selectedVarga={selectedVarga}
+            chartStyle={chartStyle}
+            onChangeChartStyle={(s) => {
+              userPickedChartStyleRef.current = true;
+              setChartStyle(s);
+            }}
+            onChangeVarga={(v) => setSelectedVarga(v)}
+            onNavigate={onNavigate}
+            part={isPhone ? 'rest' : 'all'}
+          />
+        </div>
+      )}
+
+      {/* Tab 1: Visual Chart with Shodashavarga 16 Divisional Charts Selector */}
+      {tab === 'chart' && (
+        <div className="space-y-5">
+          {/* Unified Chart Architecture Strip right inside Chart Tab */}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-dj-surface border border-dj-accent/30 rounded-2xl p-1.5">
+            <div className="flex items-center gap-1 overflow-x-auto mobile-touch-scroll no-scrollbar">
+              {([
+                { id: 'east', label: t('chart_east'), icon: <Grid className="w-3.5 h-3.5" /> },
+                { id: 'north', label: t('chart_north'), icon: <Layers className="w-3.5 h-3.5" /> },
+                { id: 'south', label: t('chart_south'), icon: <Grid className="w-3.5 h-3.5 rotate-45" /> },
+                { id: 'west', label: t('chart_west'), icon: <Compass className="w-3.5 h-3.5" /> },
+                { id: '3d', label: t('chart_3d'), icon: <Orbit className="w-3.5 h-3.5" /> },
+              ] as const).map(cs => {
+                const active = chartStyle === cs.id;
+                return (
+                  <button
+                    key={cs.id}
+                    type="button"
+                    onClick={() => {
+                      userPickedChartStyleRef.current = true;
+                      setChartStyle(cs.id);
+                    }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      active
+                        ? cs.id === '3d'
+                          ? 'bg-gradient-to-r from-dj-accent via-dj-accent to-dj-accent-2 text-dj-on-accent font-black shadow'
+                          : 'bg-gradient-to-r from-dj-accent to-dj-accent-2 text-dj-on-accent font-black shadow'
+                        : 'text-dj-muted hover:bg-dj-surface-2 hover:text-dj-accent'
+                    }`}
+                  >
+                    {cs.icon}
+                    <span>{cs.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <ShodashavargaSelector
+            selectedVarga={selectedVarga}
+            onSelectVarga={setSelectedVarga}
+          />
+
+          {/* Conditional Layout: Full-Width Cinema Mode for 3D, Balanced 2-Column for 2D Charts */}
+          {chartStyle === '3d' ? (
+            <div className="space-y-6">
+              {/* Full-Width 3D Cosmos Card */}
+              <div className="bg-dj-surface border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl">
+                <div className="flex items-center justify-between w-full mb-3">
+                  <span className="text-xs font-bold text-dj-accent uppercase tracking-wider flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-dj-accent" />
+                    <span>{chartData.vargas[selectedVarga]?.name[language]} ({selectedVarga})</span>
+                  </span>
+                  <span className="text-[0.6875rem] text-dj-accent font-bold bg-dj-accent/15 px-3 py-1 rounded-full border border-dj-accent/30">
+                    {language === 'or' ? '୩D ଭାଚକ୍ର ଗୋଳକ' : language === 'hi' ? '३D खगोल भचक्र' : '3D Celestial Orbit'}
+                  </span>
+                </div>
+
+                <KundaliCharts
+                  chartStyle={chartStyle}
+                  houses={activeHouses}
+                  vargaCode={selectedVarga}
+                  planetsRecord={chartData.planets}
+                  ascendantDegree={chartData.ascendantDegree}
+                />
+
+                <div className="mt-3 text-center text-xs text-dj-muted italic">
+                  {chartData.vargas[selectedVarga]?.purpose[language]}
+                </div>
+              </div>
+
+              {/* Full-Width 6-Column Astrometric Ledger Strip */}
+              <div className="bg-dj-surface border border-dj-accent/30 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-dj-line/80 pb-3">
+                  <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
+                    <Sparkles className="w-4 h-4 text-dj-accent" />
+                    <span>
+                      {language === 'or' ? 'ଜନ୍ମ କୁଣ୍ଡଳୀ ମୁଖ୍ୟ ଜ୍ୟୋତିଷ ତତ୍ତ୍ୱ' : language === 'hi' ? 'जन्म कुण्डली मुख्य ज्योतिषीय तत्त्व' : 'Horoscope Core Astrological Elements'}
+                    </span>
+                  </h3>
+                  <span className="text-xs text-dj-accent font-medium bg-dj-accent/10 px-3 py-1 rounded-full border border-dj-accent/25">
+                    {selectedLocation.name[language]} ({formatLatLonHemisphere(selectedLocation.latitude, selectedLocation.longitude, 2, formatNumber)}) • {language === 'or' ? 'ଗ୍ରହ ସ୍ଫୁଟ' : language === 'hi' ? 'ग्रह स्पष्ट' : 'Planet positions'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5 text-xs">
+                  {/* Item 1: Lagna */}
+                  <div className="p-3.5 bg-dj-surface/80 border border-dj-line/90 rounded-2xl flex flex-col justify-between shadow-inner">
+                    <span className="text-dj-muted text-[0.6875rem] font-medium flex items-center gap-1">
+                      <span>🚩</span> {language === 'or' ? 'ଜନ୍ମ ଲଗ୍ନ' : language === 'hi' ? 'जन्म लग्न' : 'Ascendant'}
+                    </span>
+                    <span className="font-bold text-dj-accent text-sm mt-1">
+                      {tRashi(chartData.ascendantSign)}
+                    </span>
+                    <span className="text-[0.6875rem] text-dj-muted font-mono mt-0.5">
+                      {formatSignDMS(chartData.ascendantDegree, false, formatNumber)}
+                    </span>
+                  </div>
+
+                  {/* Item 2: Janma Rashi */}
+                  <div className="p-3.5 bg-dj-surface/80 border border-dj-line/90 rounded-2xl flex flex-col justify-between shadow-inner">
+                    <span className="text-dj-muted text-[0.6875rem] font-medium flex items-center gap-1">
+                      <span>🌙</span> {language === 'or' ? 'ଚନ୍ଦ୍ର ରାଶି' : language === 'hi' ? 'चन्द्र राशि' : 'Moon Sign'}
+                    </span>
+                    <span className="font-bold text-dj-info text-sm mt-1">
+                      {tRashi(chartData.planets.Chandra.sign)}
+                    </span>
+                    <span className="text-[0.6875rem] text-dj-muted mt-0.5">
+                      {language === 'or' ? `${formatNumber(chartData.planets.Chandra.signIndex + 1)}ମ ରାଶି` : language === 'hi' ? `राशि ${formatNumber(chartData.planets.Chandra.signIndex + 1)}` : `Sign ${chartData.planets.Chandra.signIndex + 1}`}
+                    </span>
+                  </div>
+
+                  {/* Item 3: Janma Nakshatra */}
+                  <div className="p-3.5 bg-dj-surface/80 border border-dj-line/90 rounded-2xl flex flex-col justify-between shadow-inner">
+                    <span className="text-dj-muted text-[0.6875rem] font-medium flex items-center gap-1">
+                      <span>⭐</span> {language === 'or' ? 'ଜନ୍ମ ନକ୍ଷତ୍ର' : language === 'hi' ? 'जन्म नक्षत्र' : 'Nakshatra'}
+                    </span>
+                    <span className="font-bold text-dj-good text-sm mt-1 truncate">
+                      {tNakshatra(chartData.planets.Chandra.nakshatra)}
+                    </span>
+                    <span className="text-[0.6875rem] text-dj-muted mt-0.5">
+                      {t('pada_label')} {formatNumber(chartData.planets.Chandra.pada)}
+                    </span>
+                  </div>
+
+                  {/* Item 4: Current Dasha */}
+                  <div className="p-3.5 bg-dj-surface/80 border border-dj-line/90 rounded-2xl flex flex-col justify-between shadow-inner">
+                    <span className="text-dj-muted text-[0.6875rem] font-medium flex items-center gap-1">
+                      <span>⏳</span> {language === 'or' ? 'ସାମ୍ପ୍ରତିକ ଦଶା' : language === 'hi' ? 'वर्तमान दशा' : 'Current Dasha'}
+                    </span>
+                    <span className="font-bold text-dj-accent text-sm mt-1 truncate">
+                      {tGraha(chartData.currentDasha.mahadasha)}
+                    </span>
+                    <span className="text-[0.6875rem] text-dj-muted truncate mt-0.5">
+                      {tGraha(chartData.currentDasha.antardasha)}{chartData.currentDasha.pratyantardasha ? ` / ${tGraha(chartData.currentDasha.pratyantardasha)}` : ''}
+                    </span>
+                  </div>
+
+                  {/* Item 5: Atmakaraka */}
+                  <div className="p-3.5 bg-dj-surface/80 border border-dj-line/90 rounded-2xl flex flex-col justify-between shadow-inner">
+                    <span className="text-dj-muted text-[0.6875rem] font-medium flex items-center gap-1">
+                      <span>👑</span> {language === 'or' ? 'ଆତ୍ମକାରକ' : language === 'hi' ? 'आत्मकारक' : 'Atmakaraka'}
+                    </span>
+                    <span className="font-bold text-dj-accent text-sm mt-1">
+                      {tGraha(chartData.jaimini.charaKarakas[0].planet)}
+                    </span>
+                    <span className="text-[0.6875rem] text-dj-muted font-mono mt-0.5">
+                      {formatNumber(chartData.jaimini.charaKarakas[0].degreeInSign)}°
+                    </span>
+                  </div>
+
+                  {/* Item 6: Ayanamsha */}
+                  <div className="p-3.5 bg-dj-surface/80 border border-dj-line/90 rounded-2xl flex flex-col justify-between shadow-inner">
+                    <span className="text-dj-muted text-[0.6875rem] font-medium flex items-center gap-1">
+                      <span>📐</span> {t('lahiri_ayanamsa')}
+                    </span>
+                    <span className="font-bold text-dj-text text-sm mt-1">
+                      {formatNumber(chartData.ayanamsa.toFixed(3))}°
+                    </span>
+                    <span className="text-[0.6875rem] text-dj-accent mt-0.5">
+                      {language === 'or' ? 'ଚିତ୍ରପକ୍ଷ' : language === 'hi' ? 'चित्रपक्ष' : 'Chitra-Paksha'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* 2D Chart View */}
+              <div className="bg-dj-surface border border-dj-accent/30 rounded-3xl p-6 shadow-2xl">
+                <div className="flex items-center justify-between w-full mb-2">
+                  <span className="text-xs font-bold text-dj-accent uppercase tracking-wider flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-dj-accent" />
+                    <span>{chartData.vargas[selectedVarga]?.name[language]} ({selectedVarga})</span>
+                  </span>
+                  <span className="text-[0.6875rem] text-dj-muted bg-dj-surface px-2.5 py-1 rounded-full border border-dj-line">
+                    {chartStyle === 'east'
+                      ? (language === 'or' ? 'ପୂର୍ବ ଭାରତୀୟ ଚକ୍ର' : language === 'hi' ? 'पूर्व भारतीय चक्र' : 'East-Indian Chart')
+                      : chartStyle === 'north'
+                      ? (language === 'or' ? 'ଉତ୍ତର ହୀରା ଚକ୍ର' : language === 'hi' ? 'उत्तर भारतीय चक्र' : 'North Diamond')
+                      : chartStyle === 'south'
+                      ? (language === 'or' ? 'ଦକ୍ଷିଣ ଚୌକା ଚକ୍ର' : language === 'hi' ? 'दक्षिण भारतीय चक्र' : 'South Box')
+                      : (language === 'or' ? 'ପାଶ୍ଚାତ୍ୟ ୩୬୦° ଚକ୍ର' : language === 'hi' ? 'पाश्चात्य ३६०° चक्र' : 'Western 360° Wheel')}
+                  </span>
+                </div>
+
+                <KundaliCharts
+                  chartStyle={chartStyle}
+                  houses={activeHouses}
+                  vargaCode={selectedVarga}
+                  planetsRecord={chartData.planets}
+                  ascendantDegree={chartData.ascendantDegree}
+                />
+
+                <div className="mt-2 text-center text-xs text-dj-muted italic">
+                  {chartData.vargas[selectedVarga]?.purpose[language]}
+                </div>
+              </div>
+
+              {/* Core Astrological Elements in 2D Mode */}
+              <div className="bg-dj-surface border border-dj-accent/30 rounded-3xl p-6 shadow-2xl flex flex-col justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-dj-text mb-4 flex items-center gap-2 font-serif">
+                    <Sparkles className="w-4 h-4 text-dj-accent" />
+                    <span>
+                      {language === 'or' ? 'ଜନ୍ମ କୁଣ୍ଡଳୀ ମୁଖ୍ୟ ଜ୍ୟୋତିଷ ତତ୍ତ୍ୱ' : language === 'hi' ? 'जन्म कुण्डली मुख्य ज्योतिषीय तत्त्व' : 'Horoscope Core Astrological Elements'}
+                    </span>
+                  </h3>
+
+                  <div className="space-y-3 text-xs">
+                    <div className="p-3 bg-dj-surface/70 border border-dj-line rounded-2xl flex items-center justify-between">
+                      <span className="text-dj-muted">{t('ascendant')}</span>
+                      <span className="font-bold text-dj-accent">{tRashi(chartData.ascendantSign)} ({formatSignDMS(chartData.ascendantDegree, false, formatNumber)})</span>
+                    </div>
+
+                    <div className="p-3 bg-dj-surface/70 border border-dj-line rounded-2xl flex items-center justify-between">
+                      <span className="text-dj-muted">{language === 'or' ? 'ଜନ୍ମ ରାଶି (ଚନ୍ଦ୍ର ରାଶି)' : language === 'hi' ? 'जन्म राशि (चन्द्र राशि)' : 'Janma Rashi (Moon Sign)'}</span>
+                      <span className="font-bold text-dj-info">{tRashi(chartData.planets.Chandra.sign)}</span>
+                    </div>
+
+                    <div className="p-3 bg-dj-surface/70 border border-dj-line rounded-2xl flex items-center justify-between">
+                      <span className="text-dj-muted">{language === 'or' ? 'ଜନ୍ମ ନକ୍ଷତ୍ର ଓ ଚରଣ' : language === 'hi' ? 'जन्म नक्षत्र एवं चरण' : 'Janma Nakshatra'}</span>
+                      <span className="font-bold text-dj-good">{tNakshatra(chartData.planets.Chandra.nakshatra)} ({t('pada_label')} {formatNumber(chartData.planets.Chandra.pada)})</span>
+                    </div>
+
+                    <div className="p-3 bg-dj-surface/70 border border-dj-line rounded-2xl flex items-center justify-between">
+                      <span className="text-dj-muted">{language === 'or' ? 'ସାମ୍ପ୍ରତିକ ବିଂଶୋତ୍ତରୀ ଦଶା' : language === 'hi' ? 'वर्तमान विंशोत्तरी दशा' : 'Current Vimshottari Period'}</span>
+                      <span className="font-bold text-dj-accent">
+                        {tGraha(chartData.currentDasha.mahadasha)} / {tGraha(chartData.currentDasha.antardasha)}
+                        {chartData.currentDasha.pratyantardasha && ` / ${tGraha(chartData.currentDasha.pratyantardasha)}`}
+                      </span>
+                    </div>
+
+                    <div className="p-3 bg-dj-surface/70 border border-dj-line rounded-2xl flex items-center justify-between">
+                      <span className="text-dj-muted">{language === 'or' ? 'ଆତ୍ମକାରକ ଗ୍ରହ (ଜୈମିନି)' : language === 'hi' ? 'आत्मकारक ग्रह (जैमिनी)' : 'Atmakaraka (Soul Planet)'}</span>
+                      <span className="font-bold text-dj-accent">
+                        {tGraha(chartData.jaimini.charaKarakas[0].planet)} ({formatNumber(chartData.jaimini.charaKarakas[0].degreeInSign)}°)
+                      </span>
+                    </div>
+
+                    <div className="p-3 bg-dj-surface/70 border border-dj-line rounded-2xl flex items-center justify-between">
+                      <span className="text-dj-muted">{t('lahiri_ayanamsa')}</span>
+                      <span className="font-semibold text-dj-text">
+                        {formatNumber(chartData.ayanamsa.toFixed(3))}° ({language === 'or' ? 'ଚିତ୍ରପକ୍ଷ' : language === 'hi' ? 'चित्रपक्ष' : 'Chitra-Paksha'})
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-dj-line/80 text-[0.6875rem] text-dj-muted flex items-center justify-between">
+                  <span>{selectedLocation.name[language]} ({formatLatLonHemisphere(selectedLocation.latitude, selectedLocation.longitude, 2, formatNumber)})</span>
+                  <span className="text-dj-accent font-semibold">
+                    {language === 'or' ? 'ଲାହିରୀ ଅୟନାଂଶ' : language === 'hi' ? 'लाहिरी अयनांश' : 'Lahiri ayanamsha'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: Navagraha Sphutas Table with Rich Micro-Data */}
+      {tab === 'planets' && (
+        <NavagrahaTable
+          planets={chartData.planets}
+          kpSystem={chartData.kpSystem}
+          jaimini={chartData.jaimini}
+          vimsopakaBala={chartData.vimsopakaBala}
+        />
+      )}
+
+      {/* Advance PRO Tab Gate (Shown ONLY for locked advance modules when Free & without active 24h Rewarded Pass) */}
+      {!entitlementService.canAccessJatakaTab(tab) ? (
+        <div className="rounded-3xl border border-dj-accent/40 bg-gradient-to-br from-dj-surface via-dj-surface to-dj-surface p-6 sm:p-10 text-center shadow-2xl space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-dj-accent/15 border border-dj-accent/45 flex items-center justify-center text-dj-accent shadow-lg">
+            <Crown className="w-7 h-7" />
+          </div>
+          <div className="space-y-1.5 max-w-lg mx-auto">
+            <span className="inline-block text-[0.6875rem] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-dj-accent/20 border border-dj-accent/40 text-dj-accent">
+              {language === 'or' ? 'ଆଡଭାନ୍ସ ବୈଦିକ ଜ୍ୟୋତିଷ ବିଭାଗ' : language === 'hi' ? 'एडवांस वैदिक ज्योतिष विभाग' : 'Advance Jyotish Module'}
+            </span>
+            <h3 className="text-lg sm:text-xl font-extrabold text-dj-accent">
+              {TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === tab)?.label[language]}
+            </h3>
+            <p className="text-xs text-dj-muted leading-relaxed">
+              {language === 'or'
+                ? 'ଏକ ଛୋଟ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ପାଇଁ ମାଗଣାରେ ଦେଖନ୍ତୁ, କିମ୍ବା ଦିବ୍ୟଜ୍ୟୋତି PRO ନେଇ ସମସ୍ତ ୨୭ ବିଭାଗ, ସମ୍ପୂର୍ଣ୍ଣ A4 ଗ୍ରନ୍ଥ PDF ଏବଂ ୧୫ ପରିବାର ଭଲ୍ଟ ଅନଲକ୍ କରନ୍ତୁ।'
+                : language === 'hi'
+                ? 'एक छोटा विज्ञापन देखकर २४ घंटे के लिए मुफ्त पूर्वावलोकन करें, या दिव्यज्योति PRO लेकर सभी २७ विभाग, संपूर्ण A4 ग्रंथ PDF और १५ परिवार वॉल्ट अनलॉक करें।'
+                : 'Watch one short opt-in ad to unlock a free 24-hour preview, or upgrade to DivyaJyoti PRO for all 27 modules, unlimited A4 Grantha PDFs, and 15 Family Profiles.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() =>
+                setRewardModalState({
+                  open: true,
+                  passKey: `jataka_tab:${tab}`,
+                  title:
+                    TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === tab)?.label[language] ||
+                    tab,
+                })
+              }
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-dj-good to-dj-good text-dj-on-accent font-black text-xs shadow-lg cursor-pointer hover:brightness-105"
+            >
+              <Play className="w-3.5 h-3.5 fill-dj-on-accent" />
+              <span>{language === 'or' ? 'ଛୋଟ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ଅନଲକ୍' : language === 'hi' ? 'विज्ञापन देखकर २४ घंटे मुफ्त अनलॉक' : 'Watch Short Ad (24h Free)'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => entitlementService.openModal({ tab: 'plans', focusSku: 'pro_annual' })}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-black text-xs shadow-lg cursor-pointer hover:brightness-105"
+            >
+              <Crown className="w-3.5 h-3.5" />
+              <span>
+                {(() => {
+                  const proPlan = getPlanBySku('pro_annual');
+                  const pStr = proPlan ? formatPlanPrice(proPlan, commerce.currency) : '';
+                  return language === 'or'
+                    ? `PRO ଅନଲକ୍ (${pStr}/ବର୍ଷ)`
+                    : language === 'hi'
+                    ? `PRO अनलॉक (${pStr}/वर्ष)`
+                    : `Go PRO (${pStr}/yr)`;
+                })()}
+              </span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+      {/* Tab 3: Special Lagnas & Upagrahas (Śrī, Indu, Hora, Ghāti, Mandi, Gulika) */}
+      {tab === 'specialLagnas' && (
+        <SpecialLagnasView specialLagnas={chartData.specialLagnas} />
+      )}
+
+      {/* Tab: Janma Panchanga 5 Pillars */}
+      {tab === 'panchanga' && (
+        <JanmaPanchangaView janmaPanchanga={chartData.janmaPanchanga} />
+      )}
+
+      {/* Tab: Vimsopaka Bala & Ishta/Kashta Phala */}
+      {tab === 'vimsopaka' && (
+        <VimsopakaBalaView vimsopakaBala={chartData.vimsopakaBala} />
+      )}
+
+      {/* Tab: Bhrigu Nandi Nadi Conjunctions */}
+      {tab === 'nadi' && (
+        <BhriguNandiNadiView nadiAstrology={chartData.nadiAstrology} />
+      )}
+
+      {/* Tab: Sacred Nakshatra Lore & Trees */}
+      {tab === 'sacredNakshatra' && (
+        <NakshatraSacredView nakshatraSacred={chartData.nakshatraSacred} />
+      )}
+
+      {/* Tab: Comprehensive Life Domains Predictions */}
+      {tab === 'lifeDomains' && (
+        <LifeDomainPredictionsView lifeDomains={chartData.lifeDomains} />
+      )}
+
+      {/* Tab: Avakhada Chakra & Ghataka Warnings */}
+      {tab === 'avakhada' && (
+        <AvakhadaChakraView avakhada={chartData.avakhada} ghataka={chartData.ghataka} />
+      )}
+
+      {/* Tab: 12 Bhavas Detailed Predictive Analysis */}
+      {tab === 'bhavas' && (
+        <BhavaDetailedAnalysisView bhavaAnalysis={chartData.bhavaAnalysis} />
+      )}
+
+      {/* Tab: Planetary Avasthas (3-Fold) */}
+      {tab === 'avasthas' && (
+        <PlanetaryAvasthasView planetaryAvasthas={chartData.planetaryAvasthas} />
+      )}
+
+      {/* Tab: KP System 249 Sub-Lords */}
+      {tab === 'kp' && (
+        <KpSystemView kpSystem={chartData.kpSystem} />
+      )}
+
+      {/* Tab: Daily Personal Astro-Guide & 10-Ringtone Daily Destiny Alarm */}
+      {tab === 'dailyGuide' && (
+        <div className="space-y-5">
+          <DailyDestinyWidget
+            chartData={chartData}
+            nativeName={nativeName}
+            birthDateStr={birthDateStr}
+            birthTimeStr={birthTimeStr}
+            gender={gender}
+            selectedLocation={selectedLocation}
+            savedProfile={savedPrimaryProfile}
+            onSaveAsPrimary={handleSavePrimaryProfile}
+            onClearPrimary={handleClearPrimaryProfile}
+          />
+          <PersonalDailyAuspiciousView
+            dailyGuide={chartData.dailyGuide}
+            chartData={chartData}
+            showDailyBriefing={false}
+          />
+        </div>
+      )}
+
+      {/* Tab: 365-Day Yearly Forecast (every single day) */}
+      {tab === 'yearly' && (
+        <YearlyForecastView
+          chartData={chartData}
+          onExportYearPdf={(yr) => {
+            setPrintMode('year');
+            setPrintYear(yr);
+            setIsPrintPreviewOpen(true);
+          }}
+        />
+      )}
+
+      {/* Tab: Advance Charts & Graphs */}
+      {tab === 'charts' && (
+        <div className="space-y-4">
+          <div className="rounded-3xl border border-dj-accent/40 bg-gradient-to-r from-dj-accent/10 to-transparent p-4">
+            <h3 className="text-base font-black text-dj-text flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-dj-accent" />
+              {language === 'or' ? 'ଆଧୁନିକ ଚାର୍ଟ ଓ ଗ୍ରାଫ' : language === 'hi' ? 'एडवान्स चार्ट एवं ग्राफ' : 'Advance Charts & Graphs'}
+            </h3>
+            <p className="text-xs text-dj-muted mt-1">
+              {language === 'or'
+                ? 'ଷଡ଼ବଳ, ଅଷ୍ଟକବର୍ଗ, ବିଂଶୋପକ, ୩୬୫-ଦିନ ଟ୍ରେଣ୍ଡ, ଜୀବନ କ୍ଷେତ୍ର ରଡାର — ସବୁ ଏଠାରେ ଗ୍ରାଫ୍ ରୂପେ।'
+                : language === 'hi'
+                ? 'षड्बल, अष्टकवर्ग, विंशोपक, ३६५-दिन ट्रेंड, जीवन क्षेत्र रडार — सब यहाँ ग्राफ रूप में।'
+                : 'Shadbala, Ashtakavarga, Vimsopaka, 365-day trend, Life-domain radar — all as visual graphs.'}
+            </p>
+          </div>
+          <KundaliChartsView chartData={chartData} />
+        </div>
+      )}
+
+      {/* Tab: 1-Click Full Kundali Print */}
+      {tab === 'print' && (
+        <div className="space-y-4 w-full max-w-full overflow-x-hidden">
+          <div className="rounded-3xl border border-dj-accent/40 bg-dj-surface-2/60 p-4 sm:p-6 print:hidden">
+            <h3 className="text-base font-black text-dj-text flex items-center gap-2">
+              🖨 {language === 'or' ? 'କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ — ୩ଟି ସଂସ୍କରଣ' : language === 'hi' ? 'कुण्डली प्रिंट — ३ संस्करण' : 'Kundali Print — 3 Editions'}
+            </h3>
+            <p className="text-xs text-dj-muted mt-1 mb-3">
+              {language === 'or'
+                ? 'ସଂକ୍ଷିପ୍ତ (୫ ପୃଷ୍ଠା) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୨୦-ବର୍ଷ ଓ ୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ଚୟନିତ ବର୍ଷର ପ୍ରତିଟି ଦିନ) — ସିଧାସଳଖ PDF ସେୟାର: WhatsApp, Telegram, Gmail'
+                : language === 'hi'
+                ? 'संक्षिप्त (५ पृष्ठ) • संपूर्ण जीवन (१२०-वर्ष व १८ अध्याय) • वर्ष (चयनित वर्ष का हर दिन) — सीधा PDF शेयर: WhatsApp, Telegram, Gmail'
+                : 'Short (5P essentials) • Full Life (120-Yr & 18 chapters) • Year (every day of chosen year) — direct A4 PDF sharing via WhatsApp, Telegram & Gmail'}
+            </p>
+            <PrintControls
+              chartData={chartData}
+              mode={printMode}
+              year={printYear}
+              orientation={printOrientation}
+              pdfTheme={pdfTheme}
+              onModeChange={setPrintMode}
+              onYearChange={setPrintYear}
+              onOrientationChange={setPrintOrientation}
+              onPdfThemeChange={handlePdfThemeChange}
+              onOpenViralCard={() => setIsViralCardOpen(true)}
+              onPrint={handlePrint}
+              shareProfile={shareProfileMeta}
+              ensureOffscreenSheet={ensureOffscreenSheet}
+              releaseOffscreenSheet={releaseOffscreenSheet}
+            />
+          </div>
+          <button
+            type="button"
+            data-testid="kundali-open-book"
+            onClick={handlePrint}
+            className="flex w-full items-center gap-4 rounded-3xl border border-dj-accent/40 bg-dj-surface-2/60 p-4 text-left cursor-pointer active:scale-[0.99] print:hidden"
+          >
+            <BookCover title={localizedNativeName} label={language === 'or' ? 'କୁଣ୍ଡଳୀ' : language === 'hi' ? 'कुण्डली' : 'Kundali'} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold text-dj-text">
+                {language === 'or' ? 'ବହି ଭଳି ପଢ଼ନ୍ତୁ' : language === 'hi' ? 'किताब की तरह पढ़ें' : 'Read it like a book'}
+              </span>
+              <span className="mt-1 block text-sm text-dj-muted">
+                {language === 'or'
+                  ? 'ପୃଷ୍ଠା ଓଲଟାନ୍ତୁ, ସୂଚୀପତ୍ରରୁ ଅଧ୍ୟାୟ ଖୋଲନ୍ତୁ; ପଢ଼ିବା ମାଗଣା'
+                  : language === 'hi'
+                  ? 'पन्ने पलटें, विषय-सूची से अध्याय खोलें; पढ़ना मुफ़्त है'
+                  : 'Turn the pages or open a chapter from the contents; reading is free'}
+              </span>
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Tab: Shadbala 6-Fold Strength */}
+      {tab === 'shadbala' && <ShadbalaView shadbala={chartData.shadbala} />}
+      {tab === 'vargottama' && <VargottamaPowerMatrixView chartData={chartData} />}
+
+      {/* Tab: Ashtakavarga 8x12 Matrix */}
+      {tab === 'ashtakavarga' && (
+        <AshtakavargaMatrixView
+          ashtakavarga={chartData.ashtakavarga}
+          ascendantSignIndex={chartData.ascendantSignIndex}
+        />
+      )}
+
+      {/* Tab: 3-Tier Vimshottari Dashas Timeline */}
+      {tab === 'dashas' && (
+        <PratyantardashaTimeline
+          dashas={chartData.dashas}
+          currentDasha={chartData.currentDasha}
+        />
+      )}
+
+      {/* Tab: Yogas & Critical Doshas (Kala Sarpa, Manglik, Sade Sati) */}
+      {tab === 'yogas' && (
+        <YogasAndPredictions
+          viewType="yogas"
+          yogas={chartData.yogas}
+          predictions={chartData.predictions}
+          kalaSarpa={chartData.kalaSarpa}
+          manglik={chartData.manglik}
+          sadeSati={chartData.gochara.sadeSati}
+          onNavigate={onNavigate}
+        />
+      )}
+
+      {/* Tab: Jaimini Chara Karakas */}
+      {tab === 'jaimini' && <JaiminiAstrologyView jaimini={chartData.jaimini} />}
+
+      {/* Tab: Bhava Chalit Sripati Cusps */}
+      {tab === 'chalit' && <BhavaChalitView bhavaChalit={chartData.bhavaChalit} />}
+
+      {/* Tab: Live Gochara Transits */}
+      {tab === 'gochara' && <GocharaTransitView gochara={chartData.gochara} />}
+
+      {/* Tab: Vedic Remedies & Srimandir Seva */}
+      {tab === 'remedies' && <VedicRemediesView remedies={chartData.remedies} onNavigate={onNavigate} />}
+
+      {/* Tab: Classical Life Predictions */}
+      {tab === 'predictions' && (
+        <YogasAndPredictions
+          viewType="predictions"
+          yogas={chartData.yogas}
+          predictions={chartData.predictions}
+        />
+      )}
+        </>
+      )}
+
+    </>
+  );
+
   return (
     <div className="w-full min-w-0 space-y-3 sm:space-y-5 max-w-5xl mx-auto pb-16 lg:pb-12 print:p-0 print:max-w-none">
-      {/* Slim Mobile Active Profile Pill + Collapsible Drawer Trigger (<1024px) */}
-      <JatakaMobileProfilePill
-        nativeName={nativeName}
-        nativePhotoUrl={nativePhotoUrl}
-        birthDateLabel={pillBirthDateLabel}
-        birthTimeLabel={pillBirthTimeLabel}
-        placeLabel={activeBirthPlaceLabel}
-        ascSign={chartData.ascendantSign}
-        primaryRashi={chartData.planets.Chandra.sign || chartData.ascendantSign}
-        localizedAscLabel={`${tRashi(chartData.ascendantSign)}`}
+      {/* Phone (<1024px): who it is for, the chart, and every part of the Kundali as small tools */}
+      <JatakaPhoneHome
         language={language}
-        isFormOpen={mobileFormOpen}
-        onToggleForm={() => setMobileFormOpen(v => !v)}
+        hasDetails={detailsGiven}
+        nativeName={localizedNativeName && nativeName.trim() ? localizedNativeName : nativeName}
+        nativePhotoUrl={nativePhotoUrl}
+        birthLine={`${pillBirthDateLabel} • ${pillBirthTimeLabel} • ${activeBirthPlaceLabel}`}
+        rashiSign={chartData.planets.Chandra.sign || chartData.ascendantSign}
+        rashiLabel={tRashi(chartData.planets.Chandra.sign || chartData.ascendantSign)}
         isSampleActive={isSampleActive}
-        hasSavedPrimary={Boolean(savedPrimaryProfile)}
+        onEdit={() => setMobileFormOpen(true)}
         onLoadSample={handleLoadFamousSample}
-        onResetForm={handleResetToFreshForm}
-        onOpenPrintPreview={handlePrint}
+        onResetToMine={() => {
+          handleResetToFreshForm();
+          setMobileFormOpen(true);
+        }}
+        onOpenTool={openPhoneTool}
+        onSave={handleSaveToVault}
+        toast={vaultToast}
+        chartSlot={
+          detailsGiven ? (
+            <KundaliOverviewDashboard
+              part="hero"
+              chartData={chartData}
+              onGo={(tb) => openPhoneTool(tb as KundaliToolId)}
+              onGo3D={() => openPhoneTool('chart3d')}
+              activeHouses={activeHouses}
+              selectedVarga={selectedVarga}
+              chartStyle={chartStyle}
+              onChangeChartStyle={(st) => {
+                userPickedChartStyleRef.current = true;
+                setChartStyle(st);
+              }}
+              onChangeVarga={(v) => setSelectedVarga(v)}
+              onNavigate={onNavigate}
+            />
+          ) : null
+        }
+        milanSlot={
+          onNavigate ? (
+            <KundaliOverviewDashboard part="milan" chartData={chartData} onGo={() => {}} onNavigate={onNavigate} />
+          ) : null
+        }
       />
+
+      {/* Phone: one Kundali part on its own screen, with the previous / next part at the bottom */}
+      {phoneTool && (() => {
+        const idx = KUNDALI_SCREEN_TOOLS.findIndex(tl => tl.id === phoneTool);
+        const prev = idx > 0 ? KUNDALI_SCREEN_TOOLS[idx - 1] : null;
+        const next = idx >= 0 && idx < KUNDALI_SCREEN_TOOLS.length - 1 ? KUNDALI_SCREEN_TOOLS[idx + 1] : null;
+        const meta = findKundaliTool(phoneTool);
+        const title = meta
+          ? meta.label[language]
+          : TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === phoneTool)?.label[language] || '';
+        const navBtn = 'inline-flex min-h-[2.75rem] min-w-0 flex-1 items-center gap-1 rounded-xl border border-dj-line bg-dj-surface-2 px-2.5 text-sm font-semibold text-dj-text cursor-pointer active:scale-[0.98]';
+        return (
+          <DetailScreen
+            language={language}
+            testId="kundali-tool-screen"
+            title={title}
+            subtitle={`${nativeName.trim() ? `${localizedNativeName || nativeName} • ` : ''}${pillBirthDateLabel} • ${activeBirthPlaceLabel}`}
+            onClose={() => setPhoneTool(null)}
+            footer={
+              <div className="flex items-center gap-2">
+                {prev ? (
+                  <button type="button" data-testid="kundali-tool-prev" onClick={() => openPhoneTool(prev.id)} className={navBtn}>
+                    <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{prev.label[language]}</span>
+                  </button>
+                ) : <span className="flex-1" />}
+                {next ? (
+                  <button type="button" data-testid="kundali-tool-next" onClick={() => openPhoneTool(next.id)} className={`${navBtn} justify-end`}>
+                    <span className="truncate">{next.label[language]}</span>
+                    <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </button>
+                ) : <span className="flex-1" />}
+              </div>
+            }
+          >
+            <div key={phoneTool} data-kundali-tone={kundaliToolTone(phoneTool)} className="space-y-3">
+              {renderTab(phoneTool)}
+            </div>
+          </DetailScreen>
+        );
+      })()}
 
       {/* Desktop All-India Onboarding & 1-Click Sample Strip (kept in DOM; mobile uses compact pill above) */}
       {!savedPrimaryProfile && (nativeName.trim() === '' || isSampleActive) && (
         <div
           data-testid="jataka-onboarding-banner"
-          className="print:hidden hidden lg:flex rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-500/10 via-cosmic-900/90 to-emerald-500/10 px-4 py-2.5 flex-wrap items-center justify-between gap-2.5 shadow-lg"
+          className="print:hidden hidden lg:flex rounded-2xl border border-dj-accent/35 bg-gradient-to-r from-dj-accent/10 via-dj-surface-2/90 to-dj-good/10 px-4 py-2.5 flex-wrap items-center justify-between gap-2.5 shadow-lg"
         >
-          <div className="flex items-center gap-2 text-xs text-slate-200">
-            <Sparkles className="w-4 h-4 text-cosmic-gold shrink-0" />
+          <div className="flex items-center gap-2 text-xs text-dj-text">
+            <Sparkles className="w-4 h-4 text-dj-accent shrink-0" />
             <span>
               {isSampleActive
                 ? language === 'or'
@@ -825,7 +1555,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                 type="button"
                 data-testid="jataka-try-sample-btn"
                 onClick={handleLoadFamousSample}
-                className="text-[11px] font-extrabold px-3 py-1 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/45 text-amber-200 transition-all cursor-pointer"
+                className="text-[0.6875rem] font-extrabold px-3 py-1 rounded-xl bg-dj-accent/20 hover:bg-dj-accent/30 border border-dj-accent/45 text-dj-accent transition-all cursor-pointer"
               >
                 {language === 'or'
                   ? '✦ ଉଦାହରଣ ଦେଖନ୍ତୁ (ଡ. କଲାମ)'
@@ -838,7 +1568,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                 type="button"
                 data-testid="jataka-reset-form-btn"
                 onClick={handleResetToFreshForm}
-                className="inline-flex items-center gap-1 text-[11px] font-extrabold px-3 py-1 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-slate-200 transition-all cursor-pointer"
+                className="inline-flex items-center gap-1 text-[0.6875rem] font-extrabold px-3 py-1 rounded-xl bg-dj-text/10 hover:bg-dj-text/15 border border-dj-text/20 text-dj-text transition-all cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>
@@ -873,7 +1603,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       {/* Desktop Quick Save, Viral WhatsApp Card, Print Preview & Share Bar */}
       <div className="print:hidden hidden lg:flex flex-wrap items-center justify-end gap-2">
         {vaultToast && (
-          <span className="text-[11px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/35 px-3 py-1.5 rounded-xl">
+          <span className="text-[0.6875rem] font-bold text-dj-good bg-dj-good/15 border border-dj-good/35 px-3 py-1.5 rounded-xl">
             {vaultToast}
           </span>
         )}
@@ -881,7 +1611,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           type="button"
           data-testid="open-viral-kundali-card-btn"
           onClick={() => setIsViralCardOpen(true)}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 text-slate-950 text-xs font-black shadow-md transition-all cursor-pointer active:scale-95"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-dj-good to-dj-good text-dj-on-accent text-xs font-black shadow-md transition-all cursor-pointer active:scale-95"
         >
           <MessageCircle className="w-3.5 h-3.5" />
           <span>
@@ -895,16 +1625,16 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         <button
           type="button"
           onClick={handleSaveToVault}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition-all cursor-pointer active:scale-95"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-dj-good/15 hover:bg-dj-good/25 border border-dj-good/40 text-dj-good text-xs font-bold transition-all cursor-pointer active:scale-95"
         >
-          <BookmarkPlus className="w-3.5 h-3.5 text-emerald-400" />
+          <BookmarkPlus className="w-3.5 h-3.5 text-dj-good" />
           <span>{language === 'or' ? 'ଭଲ୍ଟରେ ସେଭ୍' : language === 'hi' ? 'वॉल्ट में सहेजें' : 'Save to Vault'}</span>
         </button>
 
         <button
           type="button"
           onClick={handlePrint}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-cosmic-gold to-amber-400 text-cosmic-950 text-xs font-black shadow-md transition-all cursor-pointer active:scale-95"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent text-xs font-black shadow-md transition-all cursor-pointer active:scale-95"
         >
           <Printer className="w-3.5 h-3.5" />
           <span>{language === 'or' ? 'A4 ପ୍ରିଣ୍ଟ / PDF' : language === 'hi' ? 'A4 प्रिंट / PDF' : 'A4 Grantha PDF'}</span>
@@ -913,32 +1643,20 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         <button
           type="button"
           onClick={() => setActiveTab('print')}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-bold transition-all cursor-pointer active:scale-95"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-dj-text/5 hover:bg-dj-text/10 border border-dj-text/15 text-dj-text text-xs font-bold transition-all cursor-pointer active:scale-95"
         >
-          <Share2 className="w-3.5 h-3.5 text-cosmic-gold" />
+          <Share2 className="w-3.5 h-3.5 text-dj-accent" />
           <span>{language === 'or' ? 'PDF ସେୟାର' : language === 'hi' ? 'PDF शेयर' : 'Share PDF'}</span>
         </button>
       </div>
 
-      {/* 5-Chapter Guided Mobile Navigation & Active Sub-Module Selector (<1024px) */}
-      <JatakaMobileChapterBar
-        activeTab={activeTab}
-        onSelectTab={(tb) => setActiveTab(tb as KundaliTab)}
-        allTabsMeta={TAB_CATEGORIES.flatMap(c => c.tabs)}
-        canAccessTab={(tb) => entitlementService.canAccessJatakaTab(tb)}
-        language={language}
-        totalSectionsCount={TOTAL_SECTIONS}
-        formattedTotalSections={language === 'or' ? toOdiaDigits(TOTAL_SECTIONS) : formatNumber(TOTAL_SECTIONS)}
-        onOpenQuickJump={() => setIsQuickJumpOpen(true)}
-      />
-
       {/* 2. Desktop Tab Navigation Bar with Smooth Scroll Arrows and Quick Jump Drawer (>=1024px) */}
-      <div className="hidden lg:block relative bg-[#080d1d] border border-cosmic-gold/30 rounded-2xl p-1.5 shadow-xl print:hidden">
+      <div className="hidden lg:block relative bg-dj-surface border border-dj-accent/30 rounded-2xl p-1.5 shadow-xl print:hidden">
         <div className="flex items-center gap-1 sm:gap-2">
           {/* Scroll Left Button */}
           <button
             onClick={() => scrollTabs('left')}
-            className="p-2 rounded-xl bg-cosmic-900 border border-slate-700/80 text-amber-300 hover:bg-cosmic-800 hover:border-amber-400 active:scale-95 transition-all shrink-0 cursor-pointer shadow-md"
+            className="p-2 rounded-xl bg-dj-surface-2 border border-dj-line/80 text-dj-accent hover:bg-cosmic-800 hover:border-dj-accent active:scale-95 transition-all shrink-0 cursor-pointer shadow-md"
             title={language === 'or' ? 'ବାମକୁ ସ୍କ୍ରୋଲ୍' : language === 'hi' ? 'बाएँ स्क्रॉल करें' : 'Scroll Left'}
           >
             <ChevronLeft className="w-4 h-4" />
@@ -961,14 +1679,14 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 touch-manipulation min-h-[36px] active:scale-95 ${
                     isActive
-                      ? 'bg-gradient-to-r from-cosmic-gold to-yellow-400 text-cosmic-950 shadow-lg shadow-cosmic-gold/25 font-black ring-1 ring-yellow-300'
-                      : 'bg-cosmic-900/70 text-slate-400 border border-slate-800 hover:text-slate-200 hover:border-slate-700'
+                      ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent shadow-lg shadow-cosmic-gold/25 font-black ring-1 ring-dj-accent'
+                      : 'bg-dj-surface-2/70 text-dj-muted border border-dj-line hover:text-dj-text hover:border-dj-line'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{tab.label[language]}</span>
                   {isLocked && (
-                    <Lock className={`w-3 h-3 shrink-0 ${isActive ? 'text-cosmic-950' : 'text-amber-400/80'}`} />
+                    <Lock className={`w-3 h-3 shrink-0 ${isActive ? 'text-dj-on-accent' : 'text-dj-accent/80'}`} />
                   )}
                 </button>
               );
@@ -978,7 +1696,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           {/* Scroll Right Button */}
           <button
             onClick={() => scrollTabs('right')}
-            className="p-2 rounded-xl bg-cosmic-900 border border-slate-700/80 text-amber-300 hover:bg-cosmic-800 hover:border-amber-400 active:scale-95 transition-all shrink-0 cursor-pointer shadow-md"
+            className="p-2 rounded-xl bg-dj-surface-2 border border-dj-line/80 text-dj-accent hover:bg-cosmic-800 hover:border-dj-accent active:scale-95 transition-all shrink-0 cursor-pointer shadow-md"
             title={language === 'or' ? 'ଡ଼ାହାଣକୁ ସ୍କ୍ରୋଲ୍' : language === 'hi' ? 'दाएँ स्क्रॉल करें' : 'Scroll Right'}
           >
             <ChevronRight className="w-4 h-4" />
@@ -989,8 +1707,8 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
             onClick={() => setIsQuickJumpOpen(!isQuickJumpOpen)}
             className={`flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold border transition-all shrink-0 cursor-pointer ${
               isQuickJumpOpen
-                ? 'bg-cosmic-gold text-cosmic-950 border-amber-300 shadow-md'
-                : 'bg-cosmic-900 text-amber-300 border-slate-700 hover:border-amber-400'
+                ? 'bg-dj-accent text-dj-on-accent border-dj-accent shadow-md'
+                : 'bg-dj-surface-2 text-dj-accent border-dj-line hover:border-dj-accent'
             }`}
             title={
               language === 'or'
@@ -1013,7 +1731,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           {/* Print / PDF Button */}
           <button
             onClick={handlePrint}
-            className="p-2 rounded-xl bg-cosmic-900 text-slate-300 border border-slate-700 hover:text-amber-300 hover:border-amber-400 transition-all shrink-0 cursor-pointer shadow-md"
+            className="p-2 rounded-xl bg-dj-surface-2 text-dj-muted border border-dj-line hover:text-dj-accent hover:border-dj-accent transition-all shrink-0 cursor-pointer shadow-md"
             title={language === 'or' ? 'ସମ୍ପୂର୍ଣ୍ଣ କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ / PDF' : language === 'hi' ? 'संपूर्ण कुण्डली प्रिंट / PDF' : 'Print Complete Kundali Report'}
           >
             <Printer className="w-4 h-4" />
@@ -1028,21 +1746,21 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           role="dialog"
           aria-modal="true"
           aria-label={language === 'or' ? 'ସମସ୍ତ ଜ୍ୟୋତିଷ ବିଭାଗ' : language === 'hi' ? 'सभी ज्योतिष अनुभाग' : 'All Advance Astro Sections'}
-          className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-6 bg-dj-surface/85 backdrop-blur-md animate-in fade-in duration-200"
           onClick={() => setIsQuickJumpOpen(false)}
         >
           <div
-            className="relative w-full max-w-2xl bg-gradient-to-b from-cosmic-900 via-cosmic-950 to-cosmic-900 border-t-2 sm:border-2 border-cosmic-gold/70 rounded-t-3xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl max-h-[86dvh] flex flex-col justify-between overflow-hidden animate-in zoom-in-95 duration-200"
+            className="relative w-full max-w-2xl bg-gradient-to-b from-dj-surface-2 via-dj-surface to-dj-surface-2 border-t-2 sm:border-2 border-dj-accent/70 rounded-t-3xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl max-h-[86dvh] flex flex-col justify-between overflow-hidden animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-cosmic-gold/30 pb-4 mb-4 shrink-0">
+            <div className="flex items-center justify-between border-b border-dj-accent/30 pb-4 mb-4 shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-cosmic-gold/20 border border-cosmic-gold/50 flex items-center justify-center text-cosmic-gold shadow-lg shadow-cosmic-gold/10">
+                <div className="w-10 h-10 rounded-2xl bg-dj-accent/20 border border-dj-accent/50 flex items-center justify-center text-dj-accent shadow-lg shadow-cosmic-gold/10">
                   <Grid className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-base sm:text-lg font-bold text-slate-100 font-serif flex flex-wrap items-center gap-2">
+                  <h4 className="text-base sm:text-lg font-bold text-dj-text font-serif flex flex-wrap items-center gap-2">
                     <span>
                       {language === 'or'
                         ? `ସମସ୍ତ ${formatNumber(TOTAL_SECTIONS)}ଟି ଆଡଭାନ୍ସ ଜ୍ୟୋତିଷ ବିଭାଗ`
@@ -1050,7 +1768,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                         ? `सभी ${formatNumber(TOTAL_SECTIONS)} एडवांस ज्योतिष अनुभाग`
                         : `All ${TOTAL_SECTIONS} Advance Astro Sections`}
                     </span>
-                    <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-cosmic-gold text-cosmic-950 font-sans font-black uppercase tracking-wider">
+                    <span className="text-[0.6875rem] px-2.5 py-0.5 rounded-full bg-dj-accent text-dj-on-accent font-sans font-black uppercase tracking-wider">
                       {language === 'or'
                         ? `${formatNumber(TOTAL_SECTIONS)} ବିଭାଗ`
                         : language === 'hi'
@@ -1058,7 +1776,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                         : `${TOTAL_SECTIONS} Sections`}
                     </span>
                   </h4>
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-dj-muted">
                     {language === 'or'
                       ? 'ଯେକୌଣସି ବିଭାଗ ଉପରେ କ୍ଲିକ୍ କରି ତୁରନ୍ତ ସେହି ବିଶ୍ଳେଷଣ ଦେଖନ୍ତୁ'
                       : language === 'hi'
@@ -1069,7 +1787,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
               </div>
               <button
                 onClick={() => setIsQuickJumpOpen(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer border border-slate-700/60"
+                className="p-2 rounded-xl text-dj-muted hover:text-dj-text hover:bg-dj-text/10 transition-colors cursor-pointer border border-dj-line/60"
                 title={language === 'or' ? 'ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'बंद करें' : 'Close'}
               >
                 <X className="w-5 h-5" />
@@ -1079,9 +1797,9 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
             {/* Scrollable Categories Body */}
             <div className="space-y-4 overflow-y-auto pr-1.5 custom-scrollbar flex-1">
               {TAB_CATEGORIES.map((cat, catIdx) => (
-                <div key={catIdx} className="bg-cosmic-950/80 border border-slate-800/90 rounded-2xl p-3.5 space-y-2.5 shadow-inner">
-                  <div className="text-[11px] font-bold text-cosmic-gold uppercase tracking-wider flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-cosmic-gold animate-pulse" />
+                <div key={catIdx} className="bg-dj-surface/80 border border-dj-line/90 rounded-2xl p-3.5 space-y-2.5 shadow-inner">
+                  <div className="text-[0.6875rem] font-bold text-dj-accent uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-dj-accent animate-pulse" />
                     <span>{cat.categoryName[language]}</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1098,16 +1816,16 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                           }}
                           className={`flex items-center justify-between gap-2 p-2.5 rounded-xl text-left text-xs font-semibold transition-all cursor-pointer ${
                             isActive
-                              ? 'bg-gradient-to-r from-cosmic-gold to-yellow-400 text-cosmic-950 font-bold shadow-lg shadow-cosmic-gold/25 scale-[1.02]'
-                              : 'bg-cosmic-900/90 text-slate-200 hover:bg-cosmic-800 hover:text-white border border-slate-800/90 hover:border-cosmic-gold/40'
+                              ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-bold shadow-lg shadow-cosmic-gold/25 scale-[1.02]'
+                              : 'bg-dj-surface-2/90 text-dj-text hover:bg-cosmic-800 hover:text-dj-text border border-dj-line/90 hover:border-dj-accent/40'
                           }`}
                         >
                           <span className="flex items-center gap-2 min-w-0">
-                            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-cosmic-950' : 'text-cosmic-gold'}`} />
+                            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-dj-on-accent' : 'text-dj-accent'}`} />
                             <span className="truncate">{tab.label[language]}</span>
                           </span>
                           {isLocked && (
-                            <Lock className={`w-3 h-3 shrink-0 ${isActive ? 'text-cosmic-950' : 'text-amber-400/80'}`} />
+                            <Lock className={`w-3 h-3 shrink-0 ${isActive ? 'text-dj-on-accent' : 'text-dj-accent/80'}`} />
                           )}
                         </button>
                       );
@@ -1118,20 +1836,20 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
             </div>
 
             {/* Footer */}
-            <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 shrink-0">
-              <span className="flex items-center gap-1.5 text-cosmic-gold font-medium">
-                <Sparkles className="w-3.5 h-3.5 text-cosmic-saffron" />
+            <div className="mt-4 pt-3 border-t border-dj-line/80 flex items-center justify-between text-xs text-dj-muted shrink-0">
+              <span className="flex items-center gap-1.5 text-dj-accent font-medium">
+                <Sparkles className="w-3.5 h-3.5 text-dj-accent" />
                 <span>
                   {language === 'or'
-                    ? '୧୦୦% ପ୍ରାମାଣିକ ବୈଦିକ ଜ୍ୟୋତିଷ ଗଣନା'
+                    ? 'ବୈଦିକ ଜ୍ୟୋତିଷ ଗଣନା (ଲାହିରୀ)'
                     : language === 'hi'
-                    ? '१००% प्रामाणिक वैदिक ज्योतिष गणना'
-                    : '100% Authentic Vedic Jyotish Calculation'}
+                    ? 'वैदिक ज्योतिष गणना (लाहिरी)'
+                    : 'Vedic Jyotish calculation (Lahiri)'}
                 </span>
               </span>
               <button
                 onClick={() => setIsQuickJumpOpen(false)}
-                className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition-all cursor-pointer border border-slate-700"
+                className="px-4 py-1.5 rounded-xl bg-dj-surface-2 hover:bg-dj-surface-2 text-dj-text font-bold transition-all cursor-pointer border border-dj-line"
               >
                 {language === 'or' ? 'ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'बंद करें' : 'Close'}
               </button>
@@ -1170,7 +1888,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         panelLabel={language === 'or' ? 'PDF, ପ୍ରିଣ୍ଟ ଓ ରଙ୍ଗ' : language === 'hi' ? 'PDF, प्रिंट व रंग' : 'PDF, print & colours'}
         panel={
           isPrintPreviewOpen ? (
-            <div className="rounded-2xl bg-cosmic-950 p-3 text-slate-100">
+            <div className="rounded-2xl bg-dj-surface p-3 text-dj-text">
               <PrintControls
                 chartData={chartData}
                 mode={printMode}
@@ -1196,616 +1914,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         }
       />
 
-      {/* Tab 0: Horoscope Summary + Crisp 2D/3D Cosmic Observatory */}
-      {activeTab === 'overview' && (
-        <div className="space-y-4">
-          <KundaliOverviewDashboard
-            chartData={chartData}
-            onGo={(tb) => setActiveTab(tb as KundaliTab)}
-            onGo3D={() => {
-              userPickedChartStyleRef.current = true;
-              setChartStyle('3d');
-              setActiveTab('chart');
-            }}
-            onUnlockViaAd={(passKey, title) => setRewardModalState({ open: true, passKey, title })}
-            activeHouses={activeHouses}
-            selectedVarga={selectedVarga}
-            chartStyle={chartStyle}
-            onChangeChartStyle={(s) => {
-              userPickedChartStyleRef.current = true;
-              setChartStyle(s);
-            }}
-            onChangeVarga={(v) => setSelectedVarga(v)}
-            onNavigate={onNavigate}
-          />
-          {/* Mobile Quick Save & WhatsApp Destiny Card strip neatly below Overview content */}
-          <div className="lg:hidden grid grid-cols-2 gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => setIsViralCardOpen(true)}
-              className="min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-500 text-slate-950 text-xs font-black shadow-md cursor-pointer active:scale-95"
-            >
-              <MessageCircle className="w-4 h-4 shrink-0" />
-              <span className="truncate">
-                {language === 'or' ? 'WhatsApp କାର୍ଡ' : language === 'hi' ? 'WhatsApp कार्ड' : 'WhatsApp Card'}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveToVault}
-              className="min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-bold cursor-pointer active:scale-95"
-            >
-              <BookmarkPlus className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span className="truncate">
-                {language === 'or' ? 'ଭଲ୍ଟରେ ସେଭ୍' : language === 'hi' ? 'वॉल्ट में सहेजें' : 'Save Profile'}
-              </span>
-            </button>
-          </div>
-          {vaultToast && (
-            <div className="lg:hidden text-center text-[11px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/35 px-3 py-1.5 rounded-xl">
-              {vaultToast}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Tab 1: Visual Chart with Shodashavarga 16 Divisional Charts Selector */}
-      {activeTab === 'chart' && (
-        <div className="space-y-5">
-          {/* Unified Chart Architecture Strip right inside Chart Tab */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#080d1d] border border-cosmic-gold/30 rounded-2xl p-1.5">
-            <div className="flex items-center gap-1 overflow-x-auto mobile-touch-scroll no-scrollbar">
-              {([
-                { id: 'east', label: t('chart_east'), icon: <Grid className="w-3.5 h-3.5" /> },
-                { id: 'north', label: t('chart_north'), icon: <Layers className="w-3.5 h-3.5" /> },
-                { id: 'south', label: t('chart_south'), icon: <Grid className="w-3.5 h-3.5 rotate-45" /> },
-                { id: 'west', label: t('chart_west'), icon: <Compass className="w-3.5 h-3.5" /> },
-                { id: '3d', label: t('chart_3d'), icon: <Orbit className="w-3.5 h-3.5" /> },
-              ] as const).map(cs => {
-                const active = chartStyle === cs.id;
-                return (
-                  <button
-                    key={cs.id}
-                    type="button"
-                    onClick={() => {
-                      userPickedChartStyleRef.current = true;
-                      setChartStyle(cs.id);
-                    }}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                      active
-                        ? cs.id === '3d'
-                          ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 text-slate-950 font-black shadow'
-                          : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black shadow'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-amber-200'
-                    }`}
-                  >
-                    {cs.icon}
-                    <span>{cs.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <ShodashavargaSelector
-            selectedVarga={selectedVarga}
-            onSelectVarga={setSelectedVarga}
-          />
-
-          {/* Conditional Layout: Full-Width Cinema Mode for 3D, Balanced 2-Column for 2D Charts */}
-          {chartStyle === '3d' ? (
-            <div className="space-y-6">
-              {/* Full-Width 3D Cosmos Card */}
-              <div className="bg-[#0b1224] border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl">
-                <div className="flex items-center justify-between w-full mb-3">
-                  <span className="text-xs font-bold text-cosmic-gold uppercase tracking-wider flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-cosmic-saffron" />
-                    <span>{chartData.vargas[selectedVarga]?.name[language]} ({selectedVarga})</span>
-                  </span>
-                  <span className="text-[11px] text-amber-300 font-bold bg-amber-500/15 px-3 py-1 rounded-full border border-amber-500/30">
-                    {language === 'or' ? '୩D ଭାଚକ୍ର ଗୋଳକ' : language === 'hi' ? '३D खगोल भचक्र' : '3D Celestial Orbit'}
-                  </span>
-                </div>
-
-                <KundaliCharts
-                  chartStyle={chartStyle}
-                  houses={activeHouses}
-                  vargaCode={selectedVarga}
-                  planetsRecord={chartData.planets}
-                  ascendantDegree={chartData.ascendantDegree}
-                />
-
-                <div className="mt-3 text-center text-xs text-slate-400 italic">
-                  {chartData.vargas[selectedVarga]?.purpose[language]}
-                </div>
-              </div>
-
-              {/* Full-Width 6-Column Astrometric Ledger Strip */}
-              <div className="bg-[#0b1224] border border-cosmic-gold/30 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
-                  <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 font-serif">
-                    <Sparkles className="w-4 h-4 text-cosmic-gold" />
-                    <span>
-                      {language === 'or' ? 'ଜନ୍ମ କୁଣ୍ଡଳୀ ମୁଖ୍ୟ ଜ୍ୟୋତିଷ ତତ୍ତ୍ୱ' : language === 'hi' ? 'जन्म कुण्डली मुख्य ज्योतिषीय तत्त्व' : 'Horoscope Core Astrological Elements'}
-                    </span>
-                  </h3>
-                  <span className="text-xs text-cosmic-gold font-medium bg-cosmic-gold/10 px-3 py-1 rounded-full border border-cosmic-gold/25">
-                    {selectedLocation.name[language]} ({formatLatLonHemisphere(selectedLocation.latitude, selectedLocation.longitude, 2, formatNumber)}) • {language === 'or' ? 'ପ୍ରାମାଣିକ ସ୍ଫୁଟ' : language === 'hi' ? 'प्रामाणिक स्पष्ट' : '100% Real Ephemeris'}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5 text-xs">
-                  {/* Item 1: Lagna */}
-                  <div className="p-3.5 bg-cosmic-950/80 border border-slate-800/90 rounded-2xl flex flex-col justify-between shadow-inner">
-                    <span className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
-                      <span>🚩</span> {language === 'or' ? 'ଜନ୍ମ ଲଗ୍ନ' : language === 'hi' ? 'जन्म लग्न' : 'Ascendant'}
-                    </span>
-                    <span className="font-bold text-cosmic-gold text-sm mt-1">
-                      {tRashi(chartData.ascendantSign)}
-                    </span>
-                    <span className="text-[10px] text-slate-300 font-mono mt-0.5">
-                      {formatSignDMS(chartData.ascendantDegree, false, formatNumber)}
-                    </span>
-                  </div>
-
-                  {/* Item 2: Janma Rashi */}
-                  <div className="p-3.5 bg-cosmic-950/80 border border-slate-800/90 rounded-2xl flex flex-col justify-between shadow-inner">
-                    <span className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
-                      <span>🌙</span> {language === 'or' ? 'ଚନ୍ଦ୍ର ରାଶି' : language === 'hi' ? 'चन्द्र राशि' : 'Moon Sign'}
-                    </span>
-                    <span className="font-bold text-cyan-300 text-sm mt-1">
-                      {tRashi(chartData.planets.Chandra.sign)}
-                    </span>
-                    <span className="text-[10px] text-slate-300 mt-0.5">
-                      {language === 'or' ? `${formatNumber(chartData.planets.Chandra.signIndex + 1)}ମ ରାଶି` : language === 'hi' ? `राशि ${formatNumber(chartData.planets.Chandra.signIndex + 1)}` : `Sign ${chartData.planets.Chandra.signIndex + 1}`}
-                    </span>
-                  </div>
-
-                  {/* Item 3: Janma Nakshatra */}
-                  <div className="p-3.5 bg-cosmic-950/80 border border-slate-800/90 rounded-2xl flex flex-col justify-between shadow-inner">
-                    <span className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
-                      <span>⭐</span> {language === 'or' ? 'ଜନ୍ମ ନକ୍ଷତ୍ର' : language === 'hi' ? 'जन्म नक्षत्र' : 'Nakshatra'}
-                    </span>
-                    <span className="font-bold text-emerald-400 text-sm mt-1 truncate">
-                      {tNakshatra(chartData.planets.Chandra.nakshatra)}
-                    </span>
-                    <span className="text-[10px] text-slate-400 mt-0.5">
-                      {t('pada_label')} {formatNumber(chartData.planets.Chandra.pada)}
-                    </span>
-                  </div>
-
-                  {/* Item 4: Current Dasha */}
-                  <div className="p-3.5 bg-cosmic-950/80 border border-slate-800/90 rounded-2xl flex flex-col justify-between shadow-inner">
-                    <span className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
-                      <span>⏳</span> {language === 'or' ? 'ସାମ୍ପ୍ରତିକ ଦଶା' : language === 'hi' ? 'वर्तमान दशा' : 'Current Dasha'}
-                    </span>
-                    <span className="font-bold text-cosmic-saffron text-sm mt-1 truncate">
-                      {tGraha(chartData.currentDasha.mahadasha)}
-                    </span>
-                    <span className="text-[10px] text-slate-300 truncate mt-0.5">
-                      {tGraha(chartData.currentDasha.antardasha)}{chartData.currentDasha.pratyantardasha ? ` / ${tGraha(chartData.currentDasha.pratyantardasha)}` : ''}
-                    </span>
-                  </div>
-
-                  {/* Item 5: Atmakaraka */}
-                  <div className="p-3.5 bg-cosmic-950/80 border border-slate-800/90 rounded-2xl flex flex-col justify-between shadow-inner">
-                    <span className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
-                      <span>👑</span> {language === 'or' ? 'ଆତ୍ମକାରକ' : language === 'hi' ? 'आत्मकारक' : 'Atmakaraka'}
-                    </span>
-                    <span className="font-bold text-amber-300 text-sm mt-1">
-                      {tGraha(chartData.jaimini.charaKarakas[0].planet)}
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-mono mt-0.5">
-                      {formatNumber(chartData.jaimini.charaKarakas[0].degreeInSign)}°
-                    </span>
-                  </div>
-
-                  {/* Item 6: Ayanamsha */}
-                  <div className="p-3.5 bg-cosmic-950/80 border border-slate-800/90 rounded-2xl flex flex-col justify-between shadow-inner">
-                    <span className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
-                      <span>📐</span> {t('lahiri_ayanamsa')}
-                    </span>
-                    <span className="font-bold text-slate-200 text-sm mt-1">
-                      {formatNumber(chartData.ayanamsa.toFixed(3))}°
-                    </span>
-                    <span className="text-[10px] text-cosmic-gold mt-0.5">
-                      {language === 'or' ? 'ଚିତ୍ରପକ୍ଷ' : language === 'hi' ? 'चित्रपक्ष' : 'Chitra-Paksha'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* 2D Chart View */}
-              <div className="bg-[#0b1224] border border-cosmic-gold/30 rounded-3xl p-6 shadow-2xl">
-                <div className="flex items-center justify-between w-full mb-2">
-                  <span className="text-xs font-bold text-cosmic-gold uppercase tracking-wider flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-cosmic-saffron" />
-                    <span>{chartData.vargas[selectedVarga]?.name[language]} ({selectedVarga})</span>
-                  </span>
-                  <span className="text-[11px] text-slate-400 bg-cosmic-950 px-2.5 py-1 rounded-full border border-slate-800">
-                    {chartStyle === 'east'
-                      ? (language === 'or' ? 'ପୂର୍ବ ଭାରତୀୟ ଚକ୍ର' : language === 'hi' ? 'पूर्व भारतीय चक्र' : 'East-Indian Chart')
-                      : chartStyle === 'north'
-                      ? (language === 'or' ? 'ଉତ୍ତର ହୀରା ଚକ୍ର' : language === 'hi' ? 'उत्तर भारतीय चक्र' : 'North Diamond')
-                      : chartStyle === 'south'
-                      ? (language === 'or' ? 'ଦକ୍ଷିଣ ଚୌକା ଚକ୍ର' : language === 'hi' ? 'दक्षिण भारतीय चक्र' : 'South Box')
-                      : (language === 'or' ? 'ପାଶ୍ଚାତ୍ୟ ୩୬୦° ଚକ୍ର' : language === 'hi' ? 'पाश्चात्य ३६०° चक्र' : 'Western 360° Wheel')}
-                  </span>
-                </div>
-
-                <KundaliCharts
-                  chartStyle={chartStyle}
-                  houses={activeHouses}
-                  vargaCode={selectedVarga}
-                  planetsRecord={chartData.planets}
-                  ascendantDegree={chartData.ascendantDegree}
-                />
-
-                <div className="mt-2 text-center text-xs text-slate-400 italic">
-                  {chartData.vargas[selectedVarga]?.purpose[language]}
-                </div>
-              </div>
-
-              {/* Core Astrological Elements in 2D Mode */}
-              <div className="bg-[#0b1224] border border-cosmic-gold/30 rounded-3xl p-6 shadow-2xl flex flex-col justify-between">
-                <div>
-                  <h3 className="text-base font-bold text-slate-100 mb-4 flex items-center gap-2 font-serif">
-                    <Sparkles className="w-4 h-4 text-cosmic-gold" />
-                    <span>
-                      {language === 'or' ? 'ଜନ୍ମ କୁଣ୍ଡଳୀ ମୁଖ୍ୟ ଜ୍ୟୋତିଷ ତତ୍ତ୍ୱ' : language === 'hi' ? 'जन्म कुण्डली मुख्य ज्योतिषीय तत्त्व' : 'Horoscope Core Astrological Elements'}
-                    </span>
-                  </h3>
-
-                  <div className="space-y-3 text-xs">
-                    <div className="p-3 bg-cosmic-950/70 border border-slate-800 rounded-2xl flex items-center justify-between">
-                      <span className="text-slate-400">{t('ascendant')}</span>
-                      <span className="font-bold text-cosmic-gold">{tRashi(chartData.ascendantSign)} ({formatSignDMS(chartData.ascendantDegree, false, formatNumber)})</span>
-                    </div>
-
-                    <div className="p-3 bg-cosmic-950/70 border border-slate-800 rounded-2xl flex items-center justify-between">
-                      <span className="text-slate-400">{language === 'or' ? 'ଜନ୍ମ ରାଶି (ଚନ୍ଦ୍ର ରାଶି)' : language === 'hi' ? 'जन्म राशि (चन्द्र राशि)' : 'Janma Rashi (Moon Sign)'}</span>
-                      <span className="font-bold text-cyan-300">{tRashi(chartData.planets.Chandra.sign)}</span>
-                    </div>
-
-                    <div className="p-3 bg-cosmic-950/70 border border-slate-800 rounded-2xl flex items-center justify-between">
-                      <span className="text-slate-400">{language === 'or' ? 'ଜନ୍ମ ନକ୍ଷତ୍ର ଓ ଚରଣ' : language === 'hi' ? 'जन्म नक्षत्र एवं चरण' : 'Janma Nakshatra'}</span>
-                      <span className="font-bold text-emerald-400">{tNakshatra(chartData.planets.Chandra.nakshatra)} ({t('pada_label')} {formatNumber(chartData.planets.Chandra.pada)})</span>
-                    </div>
-
-                    <div className="p-3 bg-cosmic-950/70 border border-slate-800 rounded-2xl flex items-center justify-between">
-                      <span className="text-slate-400">{language === 'or' ? 'ସାମ୍ପ୍ରତିକ ବିଂଶୋତ୍ତରୀ ଦଶା' : language === 'hi' ? 'वर्तमान विंशोत्तरी दशा' : 'Current Vimshottari Period'}</span>
-                      <span className="font-bold text-cosmic-saffron">
-                        {tGraha(chartData.currentDasha.mahadasha)} / {tGraha(chartData.currentDasha.antardasha)}
-                        {chartData.currentDasha.pratyantardasha && ` / ${tGraha(chartData.currentDasha.pratyantardasha)}`}
-                      </span>
-                    </div>
-
-                    <div className="p-3 bg-cosmic-950/70 border border-slate-800 rounded-2xl flex items-center justify-between">
-                      <span className="text-slate-400">{language === 'or' ? 'ଆତ୍ମକାରକ ଗ୍ରହ (ଜୈମିନି)' : language === 'hi' ? 'आत्मकारक ग्रह (जैमिनी)' : 'Atmakaraka (Soul Planet)'}</span>
-                      <span className="font-bold text-amber-300">
-                        {tGraha(chartData.jaimini.charaKarakas[0].planet)} ({formatNumber(chartData.jaimini.charaKarakas[0].degreeInSign)}°)
-                      </span>
-                    </div>
-
-                    <div className="p-3 bg-cosmic-950/70 border border-slate-800 rounded-2xl flex items-center justify-between">
-                      <span className="text-slate-400">{t('lahiri_ayanamsa')}</span>
-                      <span className="font-semibold text-slate-200">
-                        {formatNumber(chartData.ayanamsa.toFixed(3))}° ({language === 'or' ? 'ଚିତ୍ରପକ୍ଷ' : language === 'hi' ? 'चित्रपक्ष' : 'Chitra-Paksha'})
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between">
-                  <span>{selectedLocation.name[language]} ({formatLatLonHemisphere(selectedLocation.latitude, selectedLocation.longitude, 2, formatNumber)})</span>
-                  <span className="text-cosmic-gold font-semibold">
-                    {language === 'or' ? '୧୦୦% ସଠିକ୍ ଜ୍ୟୋତିର୍ବୈଜ୍ଞାନିକ ସ୍ଥିତି' : language === 'hi' ? '१००% सटीक खगोलीय स्थिति' : '100% Real Coordinates'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Tab 2: Navagraha Sphutas Table with Rich Micro-Data */}
-      {activeTab === 'planets' && (
-        <NavagrahaTable
-          planets={chartData.planets}
-          kpSystem={chartData.kpSystem}
-          jaimini={chartData.jaimini}
-          vimsopakaBala={chartData.vimsopakaBala}
-        />
-      )}
-
-      {/* Advance PRO Tab Gate (Shown ONLY for locked advance modules when Free & without active 24h Rewarded Pass) */}
-      {!entitlementService.canAccessJatakaTab(activeTab) ? (
-        <div className="rounded-3xl border border-amber-400/40 bg-gradient-to-br from-[#0e1730] via-[#090e1f] to-[#050814] p-6 sm:p-10 text-center shadow-2xl space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-400/45 flex items-center justify-center text-amber-300 shadow-lg">
-            <Crown className="w-7 h-7" />
-          </div>
-          <div className="space-y-1.5 max-w-lg mx-auto">
-            <span className="inline-block text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300">
-              {language === 'or' ? 'ଆଡଭାନ୍ସ ବୈଦିକ ଜ୍ୟୋତିଷ ବିଭାଗ' : language === 'hi' ? 'एडवांस वैदिक ज्योतिष विभाग' : 'Advance Jyotish Module'}
-            </span>
-            <h3 className="text-lg sm:text-xl font-extrabold text-amber-100">
-              {TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === activeTab)?.label[language]}
-            </h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              {language === 'or'
-                ? 'ଏକ ଛୋଟ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ପାଇଁ ମାଗଣାରେ ଦେଖନ୍ତୁ, କିମ୍ବା ଦିବ୍ୟଜ୍ୟୋତି PRO ନେଇ ସମସ୍ତ ୨୭ ବିଭାଗ, ସମ୍ପୂର୍ଣ୍ଣ A4 ଗ୍ରନ୍ଥ PDF ଏବଂ ୧୫ ପରିବାର ଭଲ୍ଟ ଅନଲକ୍ କରନ୍ତୁ।'
-                : language === 'hi'
-                ? 'एक छोटा विज्ञापन देखकर २४ घंटे के लिए मुफ्त पूर्वावलोकन करें, या दिव्यज्योति PRO लेकर सभी २७ विभाग, संपूर्ण A4 ग्रंथ PDF और १५ परिवार वॉल्ट अनलॉक करें।'
-                : 'Watch one short opt-in ad to unlock a free 24-hour preview, or upgrade to DivyaJyoti PRO for all 27 modules, unlimited A4 Grantha PDFs, and 15 Family Profiles.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() =>
-                setRewardModalState({
-                  open: true,
-                  passKey: `jataka_tab:${activeTab}`,
-                  title:
-                    TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === activeTab)?.label[language] ||
-                    activeTab,
-                })
-              }
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black text-xs shadow-lg cursor-pointer hover:brightness-105"
-            >
-              <Play className="w-3.5 h-3.5 fill-slate-950" />
-              <span>{language === 'or' ? 'ଛୋଟ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ଅନଲକ୍' : language === 'hi' ? 'विज्ञापन देखकर २४ घंटे मुफ्त अनलॉक' : 'Watch Short Ad (24h Free)'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => entitlementService.openModal({ tab: 'plans', focusSku: 'pro_annual' })}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cosmic-gold to-amber-400 text-cosmic-950 font-black text-xs shadow-lg cursor-pointer hover:brightness-105"
-            >
-              <Crown className="w-3.5 h-3.5" />
-              <span>
-                {(() => {
-                  const proPlan = getPlanBySku('pro_annual');
-                  const pStr = proPlan ? formatPlanPrice(proPlan, commerce.currency) : '';
-                  return language === 'or'
-                    ? `PRO ଅନଲକ୍ (${pStr}/ବର୍ଷ)`
-                    : language === 'hi'
-                    ? `PRO अनलॉक (${pStr}/वर्ष)`
-                    : `Go PRO (${pStr}/yr)`;
-                })()}
-              </span>
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-      {/* Tab 3: Special Lagnas & Upagrahas (Śrī, Indu, Hora, Ghāti, Mandi, Gulika) */}
-      {activeTab === 'specialLagnas' && (
-        <SpecialLagnasView specialLagnas={chartData.specialLagnas} />
-      )}
-
-      {/* Tab: Janma Panchanga 5 Pillars */}
-      {activeTab === 'panchanga' && (
-        <JanmaPanchangaView janmaPanchanga={chartData.janmaPanchanga} />
-      )}
-
-      {/* Tab: Vimsopaka Bala & Ishta/Kashta Phala */}
-      {activeTab === 'vimsopaka' && (
-        <VimsopakaBalaView vimsopakaBala={chartData.vimsopakaBala} />
-      )}
-
-      {/* Tab: Bhrigu Nandi Nadi Conjunctions */}
-      {activeTab === 'nadi' && (
-        <BhriguNandiNadiView nadiAstrology={chartData.nadiAstrology} />
-      )}
-
-      {/* Tab: Sacred Nakshatra Lore & Trees */}
-      {activeTab === 'sacredNakshatra' && (
-        <NakshatraSacredView nakshatraSacred={chartData.nakshatraSacred} />
-      )}
-
-      {/* Tab: Comprehensive Life Domains Predictions */}
-      {activeTab === 'lifeDomains' && (
-        <LifeDomainPredictionsView lifeDomains={chartData.lifeDomains} />
-      )}
-
-      {/* Tab: Avakhada Chakra & Ghataka Warnings */}
-      {activeTab === 'avakhada' && (
-        <AvakhadaChakraView avakhada={chartData.avakhada} ghataka={chartData.ghataka} />
-      )}
-
-      {/* Tab: 12 Bhavas Detailed Predictive Analysis */}
-      {activeTab === 'bhavas' && (
-        <BhavaDetailedAnalysisView bhavaAnalysis={chartData.bhavaAnalysis} />
-      )}
-
-      {/* Tab: Planetary Avasthas (3-Fold) */}
-      {activeTab === 'avasthas' && (
-        <PlanetaryAvasthasView planetaryAvasthas={chartData.planetaryAvasthas} />
-      )}
-
-      {/* Tab: KP System 249 Sub-Lords */}
-      {activeTab === 'kp' && (
-        <KpSystemView kpSystem={chartData.kpSystem} />
-      )}
-
-      {/* Tab: Daily Personal Astro-Guide & 10-Ringtone Daily Destiny Alarm */}
-      {activeTab === 'dailyGuide' && (
-        <div className="space-y-5">
-          <DailyDestinyWidget
-            chartData={chartData}
-            nativeName={nativeName}
-            birthDateStr={birthDateStr}
-            birthTimeStr={birthTimeStr}
-            gender={gender}
-            selectedLocation={selectedLocation}
-            savedProfile={savedPrimaryProfile}
-            onSaveAsPrimary={handleSavePrimaryProfile}
-            onClearPrimary={handleClearPrimaryProfile}
-          />
-          <PersonalDailyAuspiciousView
-            dailyGuide={chartData.dailyGuide}
-            chartData={chartData}
-            showDailyBriefing={false}
-          />
-        </div>
-      )}
-
-      {/* Tab: 365-Day Yearly Forecast (every single day) */}
-      {activeTab === 'yearly' && (
-        <YearlyForecastView
-          chartData={chartData}
-          onExportYearPdf={(yr) => {
-            setPrintMode('year');
-            setPrintYear(yr);
-            setIsPrintPreviewOpen(true);
-          }}
-        />
-      )}
-
-      {/* Tab: Advance Charts & Graphs */}
-      {activeTab === 'charts' && (
-        <div className="space-y-4">
-          <div className="rounded-3xl border border-cosmic-gold/40 bg-gradient-to-r from-cosmic-gold/10 to-transparent p-4">
-            <h3 className="text-base font-black text-slate-100 flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-cosmic-gold" />
-              {language === 'or' ? 'ଆଧୁନିକ ଚାର୍ଟ ଓ ଗ୍ରାଫ' : language === 'hi' ? 'एडवान्स चार्ट एवं ग्राफ' : 'Advance Charts & Graphs'}
-            </h3>
-            <p className="text-xs text-slate-400 mt-1">
-              {language === 'or'
-                ? 'ଷଡ଼ବଳ, ଅଷ୍ଟକବର୍ଗ, ବିଂଶୋପକ, ୩୬୫-ଦିନ ଟ୍ରେଣ୍ଡ, ଜୀବନ କ୍ଷେତ୍ର ରଡାର — ସବୁ ଏଠାରେ ଗ୍ରାଫ୍ ରୂପେ।'
-                : language === 'hi'
-                ? 'षड्बल, अष्टकवर्ग, विंशोपक, ३६५-दिन ट्रेंड, जीवन क्षेत्र रडार — सब यहाँ ग्राफ रूप में।'
-                : 'Shadbala, Ashtakavarga, Vimsopaka, 365-day trend, Life-domain radar — all as visual graphs.'}
-            </p>
-          </div>
-          <KundaliChartsView chartData={chartData} />
-        </div>
-      )}
-
-      {/* Tab: 1-Click Full Kundali Print */}
-      {activeTab === 'print' && (
-        <div className="space-y-4 w-full max-w-full overflow-x-hidden">
-          <div className="rounded-3xl border border-cosmic-gold/40 bg-cosmic-900/60 p-4 sm:p-6 print:hidden">
-            <h3 className="text-base font-black text-slate-100 flex items-center gap-2">
-              🖨 {language === 'or' ? 'କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ — ୩ଟି ସଂସ୍କରଣ' : language === 'hi' ? 'कुण्डली प्रिंट — ३ संस्करण' : 'Kundali Print — 3 Editions'}
-            </h3>
-            <p className="text-xs text-slate-400 mt-1 mb-3">
-              {language === 'or'
-                ? 'ସଂକ୍ଷିପ୍ତ (୫ ପୃଷ୍ଠା) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୨୦-ବର୍ଷ ଓ ୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ଚୟନିତ ବର୍ଷର ପ୍ରତିଟି ଦିନ) — ସିଧାସଳଖ PDF ସେୟାର: WhatsApp, Telegram, Gmail'
-                : language === 'hi'
-                ? 'संक्षिप्त (५ पृष्ठ) • संपूर्ण जीवन (१२०-वर्ष व १८ अध्याय) • वर्ष (चयनित वर्ष का हर दिन) — सीधा PDF शेयर: WhatsApp, Telegram, Gmail'
-                : 'Short (5P essentials) • Full Life (120-Yr & 18 chapters) • Year (every day of chosen year) — direct A4 PDF sharing via WhatsApp, Telegram & Gmail'}
-            </p>
-            <PrintControls
-              chartData={chartData}
-              mode={printMode}
-              year={printYear}
-              orientation={printOrientation}
-              pdfTheme={pdfTheme}
-              onModeChange={setPrintMode}
-              onYearChange={setPrintYear}
-              onOrientationChange={setPrintOrientation}
-              onPdfThemeChange={handlePdfThemeChange}
-              onOpenViralCard={() => setIsViralCardOpen(true)}
-              onPrint={handlePrint}
-              shareProfile={shareProfileMeta}
-              ensureOffscreenSheet={ensureOffscreenSheet}
-              releaseOffscreenSheet={releaseOffscreenSheet}
-            />
-          </div>
-          <button
-            type="button"
-            data-testid="kundali-open-book"
-            onClick={handlePrint}
-            className="flex w-full items-center gap-4 rounded-3xl border border-cosmic-gold/40 bg-cosmic-900/60 p-4 text-left cursor-pointer active:scale-[0.99] print:hidden"
-          >
-            <BookCover title={localizedNativeName} label={language === 'or' ? 'କୁଣ୍ଡଳୀ' : language === 'hi' ? 'कुण्डली' : 'Kundali'} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-lg font-bold text-slate-100">
-                {language === 'or' ? 'ବହି ଭଳି ପଢ଼ନ୍ତୁ' : language === 'hi' ? 'किताब की तरह पढ़ें' : 'Read it like a book'}
-              </span>
-              <span className="mt-1 block text-sm text-slate-300">
-                {language === 'or'
-                  ? 'ପୃଷ୍ଠା ଓଲଟାନ୍ତୁ, ସୂଚୀପତ୍ରରୁ ଅଧ୍ୟାୟ ଖୋଲନ୍ତୁ; ପଢ଼ିବା ମାଗଣା'
-                  : language === 'hi'
-                  ? 'पन्ने पलटें, विषय-सूची से अध्याय खोलें; पढ़ना मुफ़्त है'
-                  : 'Turn the pages or open a chapter from the contents; reading is free'}
-              </span>
-            </span>
-          </button>
-        </div>
-      )}
-
-      {/* Tab: Shadbala 6-Fold Strength */}
-      {activeTab === 'shadbala' && <ShadbalaView shadbala={chartData.shadbala} />}
-      {activeTab === 'vargottama' && <VargottamaPowerMatrixView chartData={chartData} />}
-
-      {/* Tab: Ashtakavarga 8x12 Matrix */}
-      {activeTab === 'ashtakavarga' && (
-        <AshtakavargaMatrixView
-          ashtakavarga={chartData.ashtakavarga}
-          ascendantSignIndex={chartData.ascendantSignIndex}
-        />
-      )}
-
-      {/* Tab: 3-Tier Vimshottari Dashas Timeline */}
-      {activeTab === 'dashas' && (
-        <PratyantardashaTimeline
-          dashas={chartData.dashas}
-          currentDasha={chartData.currentDasha}
-        />
-      )}
-
-      {/* Tab: Yogas & Critical Doshas (Kala Sarpa, Manglik, Sade Sati) */}
-      {activeTab === 'yogas' && (
-        <YogasAndPredictions
-          viewType="yogas"
-          yogas={chartData.yogas}
-          predictions={chartData.predictions}
-          kalaSarpa={chartData.kalaSarpa}
-          manglik={chartData.manglik}
-          sadeSati={chartData.gochara.sadeSati}
-          onNavigate={onNavigate}
-        />
-      )}
-
-      {/* Tab: Jaimini Chara Karakas */}
-      {activeTab === 'jaimini' && <JaiminiAstrologyView jaimini={chartData.jaimini} />}
-
-      {/* Tab: Bhava Chalit Sripati Cusps */}
-      {activeTab === 'chalit' && <BhavaChalitView bhavaChalit={chartData.bhavaChalit} />}
-
-      {/* Tab: Live Gochara Transits */}
-      {activeTab === 'gochara' && <GocharaTransitView gochara={chartData.gochara} />}
-
-      {/* Tab: Vedic Remedies & Srimandir Seva */}
-      {activeTab === 'remedies' && <VedicRemediesView remedies={chartData.remedies} onNavigate={onNavigate} />}
-
-      {/* Tab: Classical Life Predictions */}
-      {activeTab === 'predictions' && (
-        <YogasAndPredictions
-          viewType="predictions"
-          yogas={chartData.yogas}
-          predictions={chartData.predictions}
-        />
-      )}
-        </>
-      )}
-
-      {/* Mobile Next Chapter Stepper (<1024px) + Sticky App-Style Bottom Navigation */}
-      <JatakaMobileStepFooter
-        activeTab={activeTab}
-        onSelectTab={(tb) => setActiveTab(tb as KundaliTab)}
-        language={language}
-      />
-
-      <JatakaMobileBottomNav
-        activeTab={activeTab}
-        onSelectTab={(tb) => setActiveTab(tb as KundaliTab)}
-        language={language}
-      />
+      {!isPhone && renderTab(activeTab)}
 
       <ViralKundaliCardModal
         open={isViralCardOpen}

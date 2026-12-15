@@ -34,19 +34,19 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
   const primeFocus = lifeDomains.primeFocusDomainLocalized?.[language] ?? lifeDomains.primeFocusDomain;
 
   return (
-    <div className="bg-cosmic-900/85 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
+    <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
       {/* Header */}
-      <div className="border-b border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="border-b border-dj-line pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 font-serif">
-            <Briefcase className="w-5 h-5 text-cosmic-gold" />
+          <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
+            <Briefcase className="w-5 h-5 text-dj-accent" />
             <span>{pick({
               en: 'Exhaustive Multi-Domain Life Chapters',
               hi: 'विस्तृत जीवन क्षेत्र विश्लेषण',
               or: 'ବିସ୍ତୃତ ଜୀବନ କ୍ଷେତ୍ର ବିଶ୍ଳେଷଣ'
             })}</span>
           </h3>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-dj-muted mt-1">
             {pick({
               en: 'In-depth synthesis of natal houses, ruling lords, and Vimshottari Mahadasha milestones across major life areas.',
               hi: 'जन्म भाव, भावेश और विंशोत्तरी दशा वर्षों के आधार पर जीवन के प्रमुख क्षेत्रों का विस्तृत फल।',
@@ -55,7 +55,7 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
           </p>
         </div>
         {primeFocus && (
-          <div className="bg-amber-500/15 border border-amber-400/35 px-3 py-1 rounded-xl text-xs font-bold text-amber-300 self-start sm:self-auto">
+          <div className="bg-dj-accent/15 border border-dj-accent/35 px-3 py-1 rounded-xl text-xs font-bold text-dj-accent self-start sm:self-auto">
             ✦ {pick({ en: 'Prime Strength', hi: 'प्रमुख बल क्षेत्र', or: 'ପ୍ରମୁଖ ବଳ କ୍ଷେତ୍ର' })}: {primeFocus}
           </div>
         )}
@@ -73,19 +73,19 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
               onClick={() => setSelectedDomain(dom.domainId)}
               className={`p-3 rounded-2xl border text-left transition-colors cursor-pointer flex flex-col justify-between min-h-[72px] ${
                 isSelected
-                  ? 'bg-gradient-to-br from-cosmic-gold/20 via-slate-900 to-cosmic-950 border-cosmic-gold shadow-lg'
-                  : 'bg-cosmic-950/75 border-slate-800 hover:border-slate-700'
+                  ? 'bg-gradient-to-br from-dj-accent/20 via-dj-surface-2 to-dj-surface border-dj-accent shadow-lg'
+                  : 'bg-dj-surface/75 border-dj-line hover:border-dj-line'
               }`}
             >
               <div className="flex items-center justify-between gap-1 w-full mb-1">
-                <Icon className={`w-4 h-4 ${isSelected ? 'text-cosmic-gold' : 'text-slate-400'}`} />
-                <div className="flex text-amber-400 text-[10px]">
+                <Icon className={`w-4 h-4 ${isSelected ? 'text-dj-accent' : 'text-dj-muted'}`} />
+                <div className="flex text-dj-accent text-[0.6875rem]">
                   {Array.from({ length: dom.rating }).map((_, i) => (
                     <span key={i}>★</span>
                   ))}
                 </div>
               </div>
-              <span className={`text-xs font-bold truncate ${isSelected ? 'text-amber-200' : 'text-slate-300'}`}>
+              <span className={`text-xs font-bold truncate ${isSelected ? 'text-dj-accent' : 'text-dj-muted'}`}>
                 {dom.title[language]}
               </span>
             </button>
@@ -94,25 +94,25 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
       </div>
 
       {/* Active Domain Detailed Presentation */}
-      <div className="bg-cosmic-950/90 border border-cosmic-gold/40 rounded-2xl p-4 sm:p-6 space-y-4 shadow-xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+      <div className="bg-dj-surface/90 border border-dj-accent/40 rounded-2xl p-4 sm:p-6 space-y-4 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-dj-line/80 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-cosmic-gold/15 border border-cosmic-gold/40 flex items-center justify-center text-cosmic-gold shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-dj-accent/15 border border-dj-accent/40 flex items-center justify-center text-dj-accent shrink-0">
               <ActiveIcon className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-base font-bold text-slate-100 font-serif">
+              <h4 className="text-base font-bold text-dj-text font-serif">
                 {activeItem.title[language]}
               </h4>
-              <div className="text-xs text-slate-400 flex items-center gap-2 flex-wrap">
+              <div className="text-xs text-dj-muted flex items-center gap-2 flex-wrap">
                 <span>
                   {pick({ en: 'Key Grahas', hi: 'मुख्य ग्रह', or: 'ମୁଖ୍ୟ ଗ୍ରହ' })}:{' '}
-                  <b className="text-cosmic-gold">{activeItem.keyPlanets.map(p => tGraha(p)).join(', ')}</b>
+                  <b className="text-dj-accent">{activeItem.keyPlanets.map(p => tGraha(p)).join(', ')}</b>
                 </span>
                 <span>•</span>
                 <span>
                   {pick({ en: 'Houses', hi: 'संबंधित भाव', or: 'ସମ୍ବନ୍ଧିତ ଭାବ' })}:{' '}
-                  <b className="text-indigo-300">
+                  <b className="text-dj-info">
                     {activeItem.auspiciousHouses.map(h => pick({ en: `H${h}`, hi: `भाव ${formatNumber(h)}`, or: `ଭାବ ${formatNumber(h)}` })).join(', ')}
                   </b>
                 </span>
@@ -120,11 +120,11 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 self-start sm:self-auto bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-800">
-            <span className="text-xs text-slate-400 font-medium">{pick({ en: 'Potency', hi: 'बल', or: 'ଶକ୍ତି' })}:</span>
-            <div className="flex text-amber-400 text-xs">
+          <div className="flex items-center gap-1.5 self-start sm:self-auto bg-dj-surface-2 px-3 py-1.5 rounded-xl border border-dj-line">
+            <span className="text-xs text-dj-muted font-medium">{pick({ en: 'Potency', hi: 'बल', or: 'ଶକ୍ତି' })}:</span>
+            <div className="flex text-dj-accent text-xs">
               {Array.from({ length: 5 }).map((_, i) => (
-                <span key={i} className={i < activeItem.rating ? 'text-amber-400' : 'text-slate-700'}>
+                <span key={i} className={i < activeItem.rating ? 'text-dj-accent' : 'text-dj-muted'}>
                   ★
                 </span>
               ))}
@@ -133,26 +133,26 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
         </div>
 
         {/* Detailed Analysis Paragraph */}
-        <div className="bg-slate-900/70 p-4 rounded-xl border border-slate-800/90">
-          <span className="text-xs uppercase font-bold text-cosmic-gold block mb-2 tracking-wider">
+        <div className="bg-dj-surface-2/70 p-4 rounded-xl border border-dj-line/90">
+          <span className="text-xs uppercase font-bold text-dj-accent block mb-2 tracking-wider">
             {pick({ en: 'Shastric Synthesis & Life Prediction', hi: 'शास्त्रीय जीवन फलादेश', or: 'ଶାସ୍ତ୍ରୀୟ ଜୀବନ ଭବିଷ୍ୟବାଣୀ' })}
           </span>
-          <p className="text-xs text-slate-200 leading-relaxed font-serif">
+          <p className="text-xs text-dj-text leading-relaxed font-serif">
             {activeItem.analysis[language]}
           </p>
         </div>
 
         {/* Milestone Years Timeline */}
         <div className="space-y-1.5">
-          <span className="text-xs uppercase font-bold text-slate-400 flex items-center gap-1.5 tracking-wider">
-            <Clock className="w-3.5 h-3.5 text-amber-400" />
+          <span className="text-xs uppercase font-bold text-dj-muted flex items-center gap-1.5 tracking-wider">
+            <Clock className="w-3.5 h-3.5 text-dj-accent" />
             <span>{pick({ en: 'Favorable Milestone & Activation Ages', hi: 'शुभ उत्कर्ष एवं सक्रियता आयु', or: 'ଶୁଭ ଉନ୍ନତି ଓ ସକ୍ରିୟତା ବୟସ' })}</span>
           </span>
           <div className="flex gap-2 flex-wrap pt-1">
             {activeItem.milestoneYears.map((yr) => (
               <span
                 key={yr}
-                className="text-xs font-bold px-3 py-1 rounded-xl bg-slate-900 border border-cosmic-gold/30 text-amber-300"
+                className="text-xs font-bold px-3 py-1 rounded-xl bg-dj-surface-2 border border-dj-accent/30 text-dj-accent"
               >
                 {pick({ en: `Age ${yr}`, hi: `आयु ${formatNumber(yr)} वर्ष`, or: `ବୟସ ${formatNumber(yr)} ବର୍ଷ` })}
               </span>
@@ -161,13 +161,13 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
         </div>
 
         {/* Strategic Remedy */}
-        <div className="bg-gradient-to-r from-slate-900 via-cosmic-950 to-slate-900 border border-cosmic-gold/30 rounded-xl p-3.5 flex items-start gap-2.5">
-          <Sparkles className="w-4 h-4 text-cosmic-gold shrink-0 mt-0.5" />
+        <div className="bg-gradient-to-r from-dj-surface-2 via-dj-surface to-dj-surface-2 border border-dj-accent/30 rounded-xl p-3.5 flex items-start gap-2.5">
+          <Sparkles className="w-4 h-4 text-dj-accent shrink-0 mt-0.5" />
           <div className="text-xs">
-            <span className="font-bold text-cosmic-gold block mb-0.5">
+            <span className="font-bold text-dj-accent block mb-0.5">
               {pick({ en: 'Recommended Remedy:', hi: 'शास्त्रीय उपाय:', or: 'ଶାସ୍ତ୍ରୀୟ ଉପଚାର:' })}
             </span>
-            <span className="text-slate-300 leading-relaxed">{activeItem.strategicRemedy[language]}</span>
+            <span className="text-dj-muted leading-relaxed">{activeItem.strategicRemedy[language]}</span>
           </div>
         </div>
       </div>

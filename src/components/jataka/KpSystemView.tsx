@@ -18,19 +18,19 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
   ];
 
   return (
-    <div className="bg-cosmic-900/85 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
+    <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
       {/* Header */}
-      <div className="border-b border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="border-b border-dj-line pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 font-serif">
-            <Compass className="w-5 h-5 text-cosmic-gold" />
+          <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
+            <Compass className="w-5 h-5 text-dj-accent" />
             <span>{pick({
               en: 'Krishnamurti Paddhati (KP System) Sub-Lords',
               hi: 'कृष्णमूर्ति पद्धति (KP सिस्टम) उप-स्वामी',
               or: 'କୃଷ୍ଣମୂର୍ତ୍ତି ପଦ୍ଧତି (KP) ଉପ-ପତି ବିଚାର'
             })}</span>
           </h3>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-dj-muted mt-1">
             {pick({
               en: 'Authentic 249 KP sub-divisions with KP Ayanamsha: Sign Lord, Star Lord, and event-deciding Sub-Lord.',
               hi: 'KP अयनांश सहित २४९ उप-विभाग: राशि स्वामी, नक्षत्र स्वामी और फल-निर्णायक उप-स्वामी।',
@@ -40,14 +40,14 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
         </div>
 
         {/* Tab switch */}
-        <div className="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
+        <div className="flex bg-dj-surface/90 p-1 rounded-xl border border-dj-line self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setActiveTab('planets')}
             className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
               activeTab === 'planets'
-                ? 'bg-cosmic-gold text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-dj-accent text-dj-on-accent shadow-md'
+                : 'text-dj-muted hover:text-dj-text'
             }`}
           >
             {pick({ en: 'Planets', hi: 'ग्रह', or: 'ଗ୍ରହ' })}
@@ -57,8 +57,8 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
             onClick={() => setActiveTab('cusps')}
             className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
               activeTab === 'cusps'
-                ? 'bg-cosmic-gold text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-dj-accent text-dj-on-accent shadow-md'
+                : 'text-dj-muted hover:text-dj-text'
             }`}
           >
             {pick({ en: '12 Cusps', hi: '१२ भाव संधि', or: '୧୨ ଭାବ ସନ୍ଧି' })}
@@ -73,26 +73,26 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
             const kp = kpSystem.planets[pName];
             if (!kp) return null;
             return (
-              <div key={pName} className="rounded-2xl border border-slate-800 bg-cosmic-950/80 p-3 space-y-2">
+              <div key={pName} className="rounded-2xl border border-dj-line bg-dj-surface/80 p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-sm text-slate-100 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-cosmic-gold/80" />
+                  <span className="font-bold text-sm text-dj-text flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-dj-accent/80" />
                     {tGraha(pName)}
                   </span>
-                  <span className="text-[11px] font-mono text-slate-300">{tRashi(kp.sign)} • {formatSignDMS(kp.longitude, true, formatNumber)}</span>
+                  <span className="text-[0.6875rem] font-mono text-dj-muted">{tRashi(kp.sign)} • {formatSignDMS(kp.longitude, true, formatNumber)}</span>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5 text-[10px] bg-slate-900/70 rounded-xl p-2">
+                <div className="grid grid-cols-3 gap-1.5 text-[0.6875rem] bg-dj-surface-2/70 rounded-xl p-2">
                   <div>
-                    <span className="text-slate-400 block">{pick({ en: 'Sign Lord', hi: 'राशि स्वामी', or: 'ରାଶିପତି' })}</span>
-                    <span className="font-bold text-slate-200">{tGraha(kp.signLord)}</span>
+                    <span className="text-dj-muted block">{pick({ en: 'Sign Lord', hi: 'राशि स्वामी', or: 'ରାଶିପତି' })}</span>
+                    <span className="font-bold text-dj-text">{tGraha(kp.signLord)}</span>
                   </div>
                   <div>
-                    <span className="text-indigo-300/80 block">{pick({ en: 'Star Lord', hi: 'नक्षत्र स्वामी', or: 'ନକ୍ଷତ୍ରପତି' })}</span>
-                    <span className="font-bold text-indigo-300">{tGraha(kp.starLord)}</span>
+                    <span className="text-dj-info/80 block">{pick({ en: 'Star Lord', hi: 'नक्षत्र स्वामी', or: 'ନକ୍ଷତ୍ରପତି' })}</span>
+                    <span className="font-bold text-dj-info">{tGraha(kp.starLord)}</span>
                   </div>
-                  <div className="bg-amber-500/15 rounded-lg px-1.5 py-0.5 border border-amber-500/30">
-                    <span className="text-amber-300/80 block">{pick({ en: 'Sub-Lord', hi: 'उप-स्वामी', or: 'ଉପ-ପତି' })}</span>
-                    <span className="font-black text-amber-300">{tGraha(kp.subLord)}</span>
+                  <div className="bg-dj-accent/15 rounded-lg px-1.5 py-0.5 border border-dj-accent/30">
+                    <span className="text-dj-accent/80 block">{pick({ en: 'Sub-Lord', hi: 'उप-स्वामी', or: 'ଉପ-ପତି' })}</span>
+                    <span className="font-black text-dj-accent">{tGraha(kp.subLord)}</span>
                   </div>
                 </div>
               </div>
@@ -100,25 +100,25 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
           })
         ) : (
           kpSystem.cusps.map((c, idx) => (
-            <div key={idx} className="rounded-2xl border border-slate-800 bg-cosmic-950/80 p-3 space-y-2">
+            <div key={idx} className="rounded-2xl border border-dj-line bg-dj-surface/80 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-sm text-cosmic-gold">
+                <span className="font-bold text-sm text-dj-accent">
                   {pick({ en: `House ${idx + 1}`, hi: `भाव ${formatNumber(idx + 1)}`, or: `ଭାବ ${formatNumber(idx + 1)}` })}
                 </span>
-                <span className="text-[11px] font-mono text-slate-300">{tRashi(c.sign)} • {formatSignDMS(c.longitude, true, formatNumber)}</span>
+                <span className="text-[0.6875rem] font-mono text-dj-muted">{tRashi(c.sign)} • {formatSignDMS(c.longitude, true, formatNumber)}</span>
               </div>
-              <div className="grid grid-cols-3 gap-1.5 text-[10px] bg-slate-900/70 rounded-xl p-2">
+              <div className="grid grid-cols-3 gap-1.5 text-[0.6875rem] bg-dj-surface-2/70 rounded-xl p-2">
                 <div>
-                  <span className="text-slate-400 block">{pick({ en: 'Sign Lord', hi: 'राशि स्वामी', or: 'ରାଶିପତି' })}</span>
-                  <span className="font-bold text-slate-200">{tGraha(c.signLord)}</span>
+                  <span className="text-dj-muted block">{pick({ en: 'Sign Lord', hi: 'राशि स्वामी', or: 'ରାଶିପତି' })}</span>
+                  <span className="font-bold text-dj-text">{tGraha(c.signLord)}</span>
                 </div>
                 <div>
-                  <span className="text-indigo-300/80 block">{pick({ en: 'Star Lord', hi: 'नक्षत्र स्वामी', or: 'ନକ୍ଷତ୍ରପତି' })}</span>
-                  <span className="font-bold text-indigo-300">{tGraha(c.starLord)}</span>
+                  <span className="text-dj-info/80 block">{pick({ en: 'Star Lord', hi: 'नक्षत्र स्वामी', or: 'ନକ୍ଷତ୍ରପତି' })}</span>
+                  <span className="font-bold text-dj-info">{tGraha(c.starLord)}</span>
                 </div>
-                <div className="bg-amber-500/15 rounded-lg px-1.5 py-0.5 border border-amber-500/30">
-                  <span className="text-amber-300/80 block">{pick({ en: 'Sub-Lord', hi: 'उप-स्वामी', or: 'ଉପ-ପତି' })}</span>
-                  <span className="font-black text-amber-300">{tGraha(c.subLord)}</span>
+                <div className="bg-dj-accent/15 rounded-lg px-1.5 py-0.5 border border-dj-accent/30">
+                  <span className="text-dj-accent/80 block">{pick({ en: 'Sub-Lord', hi: 'उप-स्वामी', or: 'ଉପ-ପତି' })}</span>
+                  <span className="font-black text-dj-accent">{tGraha(c.subLord)}</span>
                 </div>
               </div>
             </div>
@@ -127,52 +127,52 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
       </div>
 
       {/* Desktop KP Table */}
-      <div className="hidden md:block overflow-x-auto mobile-touch-scroll rounded-2xl border border-slate-800">
+      <div className="hidden md:block overflow-x-auto mobile-touch-scroll rounded-2xl border border-dj-line">
         <table className="w-full text-left text-xs border-collapse min-w-[540px]">
           <thead>
-            <tr className="bg-slate-950 text-slate-400 font-bold border-b border-slate-800 uppercase tracking-wider text-[10px]">
+            <tr className="bg-dj-surface text-dj-muted font-bold border-b border-dj-line uppercase tracking-wider text-[0.6875rem]">
               <th className="p-3">{pick({ en: 'Entity', hi: 'ग्रह / भाव', or: 'ଗ୍ରହ / ଭାବ' })}</th>
               <th className="p-3">{pick({ en: 'Longitude', hi: 'राशि अंश', or: 'ରାଶି ଅଂଶ' })}</th>
               <th className="p-3">{pick({ en: 'Sign', hi: 'राशि', or: 'ରାଶି' })}</th>
               <th className="p-3">{pick({ en: 'Sign Lord', hi: 'राशि स्वामी', or: 'ରାଶିପତି' })}</th>
               <th className="p-3">{pick({ en: 'Star Lord', hi: 'नक्षत्र स्वामी', or: 'ନକ୍ଷତ୍ରପତି' })}</th>
-              <th className="p-3 text-amber-300">{pick({ en: 'Sub-Lord', hi: 'उप-स्वामी', or: 'ଉପ-ପତି' })}</th>
+              <th className="p-3 text-dj-accent">{pick({ en: 'Sub-Lord', hi: 'उप-स्वामी', or: 'ଉପ-ପତି' })}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/80 bg-cosmic-950/75">
+          <tbody className="divide-y divide-dj-line/80 bg-dj-surface/75">
             {activeTab === 'planets' ? (
               planetKeys.map((pName) => {
                 const kp = kpSystem.planets[pName];
                 if (!kp) return null;
                 return (
-                  <tr key={pName} className="hover:bg-slate-900/60 transition-colors">
-                    <td className="p-3 font-bold text-slate-200 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-cosmic-gold/80" />
+                  <tr key={pName} className="hover:bg-dj-surface-2/60 transition-colors">
+                    <td className="p-3 font-bold text-dj-text flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-dj-accent/80" />
                       <span>{tGraha(pName)}</span>
                     </td>
-                    <td className="p-3 font-mono text-slate-300">
+                    <td className="p-3 font-mono text-dj-muted">
                       {formatSignDMS(kp.longitude, true, formatNumber)}
                     </td>
-                    <td className="p-3 text-slate-300">{tRashi(kp.sign)}</td>
-                    <td className="p-3 text-slate-300">{tGraha(kp.signLord)}</td>
-                    <td className="p-3 text-indigo-300 font-medium">{tGraha(kp.starLord)}</td>
-                    <td className="p-3 font-bold text-amber-300 bg-amber-500/10">{tGraha(kp.subLord)}</td>
+                    <td className="p-3 text-dj-muted">{tRashi(kp.sign)}</td>
+                    <td className="p-3 text-dj-muted">{tGraha(kp.signLord)}</td>
+                    <td className="p-3 text-dj-info font-medium">{tGraha(kp.starLord)}</td>
+                    <td className="p-3 font-bold text-dj-accent bg-dj-accent/10">{tGraha(kp.subLord)}</td>
                   </tr>
                 );
               })
             ) : (
               kpSystem.cusps.map((c, idx) => (
-                <tr key={idx} className="hover:bg-slate-900/60 transition-colors">
-                  <td className="p-3 font-bold text-slate-200">
+                <tr key={idx} className="hover:bg-dj-surface-2/60 transition-colors">
+                  <td className="p-3 font-bold text-dj-text">
                     {pick({ en: `House ${idx + 1}`, hi: `भाव ${formatNumber(idx + 1)}`, or: `ଭାବ ${formatNumber(idx + 1)}` })}
                   </td>
-                  <td className="p-3 font-mono text-slate-300">
+                  <td className="p-3 font-mono text-dj-muted">
                     {formatSignDMS(c.longitude, true, formatNumber)}
                   </td>
-                  <td className="p-3 text-slate-300">{tRashi(c.sign)}</td>
-                  <td className="p-3 text-slate-300">{tGraha(c.signLord)}</td>
-                  <td className="p-3 text-indigo-300 font-medium">{tGraha(c.starLord)}</td>
-                  <td className="p-3 font-bold text-amber-300 bg-amber-500/10">{tGraha(c.subLord)}</td>
+                  <td className="p-3 text-dj-muted">{tRashi(c.sign)}</td>
+                  <td className="p-3 text-dj-muted">{tGraha(c.signLord)}</td>
+                  <td className="p-3 text-dj-info font-medium">{tGraha(c.starLord)}</td>
+                  <td className="p-3 font-bold text-dj-accent bg-dj-accent/10">{tGraha(c.subLord)}</td>
                 </tr>
               ))
             )}
@@ -181,10 +181,10 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
       </div>
 
       {/* KP Rule Info */}
-      <div className="bg-slate-950/85 border border-slate-800 rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
-        <Info className="w-4 h-4 text-cosmic-gold shrink-0 mt-0.5" />
+      <div className="bg-dj-surface/85 border border-dj-line rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-dj-muted leading-relaxed">
+        <Info className="w-4 h-4 text-dj-accent shrink-0 mt-0.5" />
         <div>
-          <span className="font-semibold text-slate-100">
+          <span className="font-semibold text-dj-text">
             {pick({ en: 'KP Rule of Fruition: ', hi: 'KP फल-सिद्धि नियम: ', or: 'KP ଫଳସିଦ୍ଧି ନିୟମ: ' })}
           </span>
           {pick({

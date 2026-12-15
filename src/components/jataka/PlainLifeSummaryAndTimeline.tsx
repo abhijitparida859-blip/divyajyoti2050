@@ -255,7 +255,7 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
           hi: 'पदोन्नति, नई ज़िम्मेदारी और कार्यक्षेत्र में अपनी अलग पहचान बनाने का सबसे सुनहरा समय।',
           en: 'Prime Dasha window for career promotion, leadership recognition, and decisive professional rise.',
         },
-        badgeCls: 'border-amber-400/45 bg-amber-500/12 text-amber-200',
+        badgeCls: 'border-dj-accent/45 bg-dj-accent/12 text-dj-accent',
       },
       {
         id: 'marriage_harmony',
@@ -268,7 +268,7 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
           hi: 'सप्तमेश व शुक्र/गुरु की अंतर्दशा से विवाह, शुभ मांगलिक कार्य एवं पारिवारिक आनंद का प्रबल योग।',
           en: '7th-house & Venus/Jupiter Dasha activation supporting marriage, auspicious alliance, or family joy.',
         },
-        badgeCls: 'border-rose-400/45 bg-rose-500/12 text-rose-200',
+        badgeCls: 'border-dj-bad/45 bg-dj-bad/12 text-dj-bad',
       },
       {
         id: 'education_skill',
@@ -281,7 +281,7 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
           hi: 'उच्च शिक्षा, प्रतियोगी परीक्षा एवं नए तकनीकी कौशल में सफलता का श्रेष्ठ समय।',
           en: '5th-house intellect activation ideal for degrees, competitive exams, and specialized mastery.',
         },
-        badgeCls: 'border-cyan-400/45 bg-cyan-500/12 text-cyan-200',
+        badgeCls: 'border-dj-info/45 bg-dj-info/12 text-dj-info',
       },
       {
         id: 'property_vehicle',
@@ -294,7 +294,7 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
           hi: 'चतुर्थ (सुख) व लाभ भाव सक्रिय होने से स्वयं का मकान, भूमि या वाहन लेने का प्रबल योग।',
           en: '4th & 11th house Dasha synergy favouring home construction, land purchase, and vehicle acquisition.',
         },
-        badgeCls: 'border-emerald-400/45 bg-emerald-500/12 text-emerald-200',
+        badgeCls: 'border-dj-good/45 bg-dj-good/12 text-dj-good',
       },
       {
         id: 'wealth_zenith',
@@ -307,7 +307,7 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
           hi: 'धनेश-लाभेश दशा संयोग से सर्वाधिक आर्थिक समृद्धि, स्थायी संपत्ति और सामाजिक प्रतिष्ठा का काल।',
           en: '2nd & 11th lord Dasha confluence bringing peak financial compounding, investments, and social honour.',
         },
-        badgeCls: 'border-purple-400/45 bg-purple-500/12 text-purple-200',
+        badgeCls: 'border-dj-info/45 bg-dj-info/12 text-dj-info',
       },
     ];
   }, [chartData, language, formatNumber]);
@@ -319,23 +319,23 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
       {/* 1. Plain-Language Life Summary (Zero Complex Jargon — Instant Joy & Clarity for Every Indian User) */}
       <div
         data-testid="jataka-plain-life-summary"
-        className="rounded-3xl border border-amber-400/40 bg-gradient-to-br from-[#131b38] via-[#0b1124] to-[#070b17] p-4 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.65)] space-y-4"
+        className="rounded-3xl border border-dj-accent/40 bg-gradient-to-br from-dj-surface via-dj-surface to-dj-surface p-4 sm:p-6 shadow-lg space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/20 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dj-accent/20 pb-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 px-3 py-0.5 text-[10.5px] font-black text-amber-200">
-              <Sparkles className="w-3 h-3 text-amber-300" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-dj-accent/15 border border-dj-accent/35 px-3 py-0.5 text-[0.6875rem] font-black text-dj-accent">
+              <Sparkles className="w-3 h-3 text-dj-accent" />
               {L('ସରଳ ଭାଷାରେ ଜୀବନ ସାରାଂଶ', 'सरल भाषा में जीवन सार', 'Plain-Language Horoscope Summary')}
             </span>
-            <h3 className="text-base sm:text-lg font-extrabold text-white mt-1.5">
+            <h3 className="text-base sm:text-lg font-extrabold text-dj-text mt-1.5">
               {L(
                 '୧ ମିନିଟ୍‌ରେ ଜାଣନ୍ତୁ ଆପଣଙ୍କ କୁଣ୍ଡଳୀର ୪ଟି ସବୁଠୁ ବଡ଼ ସତ୍ୟ',
                 '१ मिनट में जानें आपकी कुंडली के ४ सबसे महत्वपूर्ण उत्तर',
-                'Your 4 Most Important Life Answers (100% Mathematical BPHS Synthesis)'
+                'Your 4 most important life answers'
               )}
             </h3>
           </div>
-          <span className="text-[11px] font-bold text-emerald-300 bg-emerald-500/12 border border-emerald-400/35 px-3 py-1 rounded-xl flex items-center gap-1.5">
+          <span className="text-[0.6875rem] font-bold text-dj-good bg-dj-good/12 border border-dj-good/35 px-3 py-1 rounded-xl flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5" />
             {chartData.janmaPanchanga.elementalBalance.dominantElement[language]}
           </span>
@@ -343,49 +343,49 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {/* Card 1: Job vs Business */}
-          <div className="rounded-2xl border border-amber-400/30 bg-[#080e20]/90 p-4 space-y-2 hover:border-amber-400/60 transition-colors">
+          <div className="rounded-2xl border border-dj-accent/30 bg-dj-surface/90 p-4 space-y-2 hover:border-dj-accent/60 transition-colors">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-amber-300 flex items-center gap-1.5">
+              <span className="text-xs font-black text-dj-accent flex items-center gap-1.5">
                 <Briefcase className="w-4 h-4" />
                 {L('ଚାକିରି ନା ବ୍ୟବସାୟ?', 'नौकरी या व्यापार?', 'Job vs Business?')}
               </span>
-              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-100">
+              <span className="text-[0.6875rem] font-extrabold px-2.5 py-0.5 rounded-full bg-dj-accent/20 border border-dj-accent/40 text-dj-accent">
                 {summaryCards.careerVerdict.badge[language]}
               </span>
             </div>
-            <p className="text-xs text-slate-200 leading-relaxed">
+            <p className="text-xs text-dj-text leading-relaxed">
               {summaryCards.careerVerdict.body[language]}
             </p>
           </div>
 
           {/* Card 2: Wealth & Property */}
-          <div className="rounded-2xl border border-emerald-400/30 bg-[#080e20]/90 p-4 space-y-2 hover:border-emerald-400/60 transition-colors">
+          <div className="rounded-2xl border border-dj-good/30 bg-dj-surface/90 p-4 space-y-2 hover:border-dj-good/60 transition-colors">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-emerald-300 flex items-center gap-1.5">
+              <span className="text-xs font-black text-dj-good flex items-center gap-1.5">
                 <Coins className="w-4 h-4" />
                 {L('ଧନ, ଘର ଓ ବାହନ ଯୋଗ', 'धन, घर व वाहन योग', 'Wealth, Home & Vehicle')}
               </span>
-              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-100">
+              <span className="text-[0.6875rem] font-extrabold px-2.5 py-0.5 rounded-full bg-dj-good/20 border border-dj-good/40 text-dj-good">
                 {summaryCards.wealthEasy.badge[language]}
               </span>
             </div>
-            <p className="text-xs text-slate-200 leading-relaxed">
+            <p className="text-xs text-dj-text leading-relaxed">
               {summaryCards.wealthEasy.body[language]}
             </p>
           </div>
 
           {/* Card 3: Marriage & Relationships */}
-          <div className="rounded-2xl border border-rose-400/30 bg-[#080e20]/90 p-4 space-y-2 hover:border-rose-400/60 transition-colors">
+          <div className="rounded-2xl border border-dj-bad/30 bg-dj-surface/90 p-4 space-y-2 hover:border-dj-bad/60 transition-colors">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-rose-300 flex items-center gap-1.5">
+              <span className="text-xs font-black text-dj-bad flex items-center gap-1.5">
                 <Heart className="w-4 h-4" />
                 {L('ବିବାହ ଓ ଦାମ୍ପତ୍ୟ ସୁଖ', 'विवाह व पारिवारिक सुख', 'Marriage & Spouse')}
               </span>
-              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-100">
+              <span className="text-[0.6875rem] font-extrabold px-2.5 py-0.5 rounded-full bg-dj-bad/20 border border-dj-bad/40 text-dj-bad">
                 {summaryCards.marriageEasy.badge[language]}
               </span>
             </div>
-            <p className="text-xs text-slate-200 leading-relaxed">
+            <p className="text-xs text-dj-text leading-relaxed">
               {summaryCards.marriageEasy.body[language]}
             </p>
           </div>
@@ -394,18 +394,18 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => onGoTab('remedies')}
-            className="w-full text-left rounded-2xl border border-cyan-400/30 bg-[#080e20]/90 p-4 space-y-2 hover:border-cyan-400/60 transition-colors cursor-pointer"
+            className="w-full text-left rounded-2xl border border-dj-info/30 bg-dj-surface/90 p-4 space-y-2 hover:border-dj-info/60 transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-cyan-300 flex items-center gap-1.5">
+              <span className="text-xs font-black text-dj-info flex items-center gap-1.5">
                 <Gem className="w-4 h-4" />
                 {L('ଶୁଭ ରତ୍ନ ଓ ଭାଗ୍ୟ ଚାବିକାଠି', 'शुभ रत्न व भाग्य कुंजी', 'Safe Gem & Lucky Key')}
               </span>
-              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-100">
+              <span className="text-[0.6875rem] font-extrabold px-2.5 py-0.5 rounded-full bg-dj-info/20 border border-dj-info/40 text-dj-info">
                 {summaryCards.gemSafeEasy.badge[language]}
               </span>
             </div>
-            <p className="text-xs text-slate-200 leading-relaxed">
+            <p className="text-xs text-dj-text leading-relaxed">
               {summaryCards.gemSafeEasy.body[language]}
             </p>
           </button>
@@ -415,15 +415,15 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
       {/* 2. Golden Years Destiny Timeline (1900–2150 Real Dasha-Antardasha Windows) */}
       <div
         data-testid="jataka-golden-years-card"
-        className="rounded-3xl border border-amber-400/35 bg-gradient-to-br from-[#101730] via-[#090e1f] to-[#060914] p-4 sm:p-6 shadow-xl space-y-4"
+        className="rounded-3xl border border-dj-accent/35 bg-gradient-to-br from-dj-surface via-dj-surface to-dj-surface p-4 sm:p-6 shadow-xl space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-amber-300 uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 text-[0.6875rem] font-black text-dj-accent uppercase tracking-wider">
               <TrendingUp className="w-3.5 h-3.5" />
               {L('ଜୀବନର ସୁବର୍ଣ୍ଣ ଭାଗ୍ୟୋଦୟ ବର୍ଷ (୧୯୦୦–୨୧୫୦)', 'जीवन के सुनहरे भाग्योदय वर्ष (१९००–२१५०)', 'Golden Destiny Years Timeline (1900–2150)')}
             </span>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-dj-muted mt-0.5">
               {L(
                 'ଆପଣଙ୍କ ପ୍ରକୃତ ବିଂଶୋତ୍ତରୀ ମହାଦଶା-ଅନ୍ତର୍ଦ୍ଦଶା ଗଣନାରୁ ବାହାରିଥିବା ସବୁଠୁ ଶୁଭ ସମୟ',
                 'आपकी वास्तविक विंशोत्तरी महादशा-अंतर्दशा गणना से निकले सबसे शुभ वर्ष',
@@ -431,34 +431,34 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
               )}
             </p>
           </div>
-          <Sun className="w-5 h-5 text-amber-400 shrink-0 hidden sm:block" />
+          <Sun className="w-5 h-5 text-dj-accent shrink-0 hidden sm:block" />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {visibleWindows.map((w) => (
             <div
               key={w.id}
-              className="rounded-2xl border border-slate-700/80 bg-[#070c1a] p-3.5 flex flex-col justify-between gap-2"
+              className="rounded-2xl border border-dj-line/80 bg-dj-surface p-3.5 flex flex-col justify-between gap-2"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="text-xs font-extrabold text-white">{w.category[language]}</span>
-                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${w.badgeCls}`}>
+                  <span className="text-xs font-extrabold text-dj-text">{w.category[language]}</span>
+                  <span className={`text-[0.6875rem] font-black px-2 py-0.5 rounded-full border ${w.badgeCls}`}>
                     {w.yearRange}
                   </span>
                 </div>
-                <div className="text-[11px] font-bold text-amber-300 mb-1">
+                <div className="text-[0.6875rem] font-bold text-dj-accent mb-1">
                   {L('ବୟସ:', 'आयु:', 'Age:')} {w.ageRange} • {w.planetPair}
                 </div>
-                <p className="text-[11.5px] text-slate-300 leading-relaxed">{w.summary[language]}</p>
+                <p className="text-[0.7188rem] text-dj-muted leading-relaxed">{w.summary[language]}</p>
               </div>
             </div>
           ))}
 
           {!isTimelineUnlocked && (
-            <div className="rounded-2xl border border-dashed border-amber-400/55 bg-gradient-to-br from-amber-500/12 via-[#091024] to-amber-500/5 p-4 flex flex-col items-center justify-center text-center gap-2.5">
-              <div className="inline-flex items-center gap-1.5 text-xs font-black text-amber-200">
-                <Lock className="w-3.5 h-3.5 text-amber-300" />
+            <div className="rounded-2xl border border-dashed border-dj-accent/55 bg-gradient-to-br from-dj-accent/12 via-dj-surface to-dj-accent/5 p-4 flex flex-col items-center justify-center text-center gap-2.5">
+              <div className="inline-flex items-center gap-1.5 text-xs font-black text-dj-accent">
+                <Lock className="w-3.5 h-3.5 text-dj-accent" />
                 <span>
                   {L(
                     '+୩ଟି ସୁବର୍ଣ୍ଣ କାଳ ଅନଲକ୍ କରନ୍ତୁ (ଗୃହ, ବିଦ୍ୟା ଓ ମହାଧନ)',
@@ -477,16 +477,16 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
                       L('ସମ୍ପୂର୍ଣ୍ଣ ସୁବର୍ଣ୍ଣ ଭାଗ୍ୟୋଦୟ ବର୍ଷ', 'संपूर्ण सुनहरे भाग्योदय वर्ष', 'All 5 Golden Destiny Windows')
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black text-[11px] cursor-pointer shadow-md"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-dj-good to-dj-good text-dj-on-accent font-black text-[0.6875rem] cursor-pointer shadow-md"
                 >
-                  <Play className="w-3 h-3 fill-slate-950" />
+                  <Play className="w-3 h-3 fill-dj-on-accent" />
                   <span>{L('୧ ଛୋଟ Ad ଦେଖନ୍ତୁ (Free)', '१ छोटा Ad देखें (Free)', 'Watch 1 Ad (Free 24h)')}</span>
                 </button>
                 <button
                   type="button"
                   data-testid="unlock-golden-years-pro-btn"
                   onClick={() => entitlementService.openModal({ tab: 'plans', focusSku: 'pro_annual' })}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-[11px] cursor-pointer shadow-md"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-black text-[0.6875rem] cursor-pointer shadow-md"
                 >
                   <Crown className="w-3 h-3" />
                   <span>PRO</span>

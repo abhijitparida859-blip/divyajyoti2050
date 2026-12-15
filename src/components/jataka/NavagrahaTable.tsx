@@ -101,19 +101,19 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
   });
 
   return (
-    <div className="bg-cosmic-900/85 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4">
+    <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4">
       {/* Header and Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-dj-line/80 pb-4">
         <div>
-          <h3 className="text-base sm:text-lg font-bold text-slate-100 flex items-center gap-2 font-serif">
-            <Award className="w-5 h-5 text-cosmic-gold" />
+          <h3 className="text-base sm:text-lg font-bold text-dj-text flex items-center gap-2 font-serif">
+            <Award className="w-5 h-5 text-dj-accent" />
             <span>{pick({
               en: 'Navagraha Real Planetary Sphutas & Astrometric Ledger',
               hi: 'नवग्रह वास्तविक ग्रह स्फुट एवं खगोलीय सारणी',
               or: 'ନବଗ୍ରହ ବାସ୍ତବ ଗ୍ରହ ସ୍ଫୁଟ ଓ ଜ୍ୟୋତିଷ ସାରଣୀ'
             })}</span>
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-dj-muted mt-0.5">
             {pick({
               en: 'DMS Precision • KP Sub-Lord • Combustion Orb • Chara Karaka • Tatwa',
               hi: 'अंश-कला-विकला • KP उप-स्वामी • अस्त अंतर • चर कारक • तत्त्व',
@@ -128,7 +128,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
             type="button"
             onClick={() => setFilterType('all')}
             className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
-              filterType === 'all' ? 'bg-cosmic-gold text-cosmic-950 shadow-md' : 'bg-cosmic-950 text-slate-400 hover:text-slate-200 border border-slate-800'
+              filterType === 'all' ? 'bg-dj-accent text-dj-on-accent shadow-md' : 'bg-dj-surface text-dj-muted hover:text-dj-text border border-dj-line'
             }`}
           >
             {pick({ en: 'All (9)', hi: 'सभी (९)', or: 'ସମସ୍ତ (୯)' })}
@@ -137,7 +137,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
             type="button"
             onClick={() => setFilterType('benefics')}
             className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
-              filterType === 'benefics' ? 'bg-emerald-400 text-cosmic-950 shadow-md' : 'bg-cosmic-950 text-slate-400 hover:text-slate-200 border border-slate-800'
+              filterType === 'benefics' ? 'bg-dj-good text-dj-on-accent shadow-md' : 'bg-dj-surface text-dj-muted hover:text-dj-text border border-dj-line'
             }`}
           >
             {pick({ en: 'Benefics', hi: 'शुभ ग्रह', or: 'ଶୁଭ ଗ୍ରହ' })}
@@ -146,7 +146,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
             type="button"
             onClick={() => setFilterType('malefics')}
             className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
-              filterType === 'malefics' ? 'bg-rose-500 text-white shadow-md' : 'bg-cosmic-950 text-slate-400 hover:text-slate-200 border border-slate-800'
+              filterType === 'malefics' ? 'bg-dj-bad text-dj-on-accent shadow-md' : 'bg-dj-surface text-dj-muted hover:text-dj-text border border-dj-line'
             }`}
           >
             {pick({ en: 'Malefics', hi: 'क्रूर ग्रह', or: 'ପାପ ଗ୍ରହ' })}
@@ -155,7 +155,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
             type="button"
             onClick={() => setFilterType('retrograde')}
             className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
-              filterType === 'retrograde' ? 'bg-amber-400 text-cosmic-950 shadow-md' : 'bg-cosmic-950 text-slate-400 hover:text-slate-200 border border-slate-800'
+              filterType === 'retrograde' ? 'bg-dj-accent text-dj-on-accent shadow-md' : 'bg-dj-surface text-dj-muted hover:text-dj-text border border-dj-line'
             }`}
           >
             {pick({ en: 'Retrograde', hi: 'वक्री', or: 'ବକ୍ରୀ' })}
@@ -164,7 +164,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
             type="button"
             onClick={() => setFilterType('combust')}
             className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
-              filterType === 'combust' ? 'bg-orange-500 text-white shadow-md' : 'bg-cosmic-950 text-slate-400 hover:text-slate-200 border border-slate-800'
+              filterType === 'combust' ? 'bg-dj-accent-2 text-dj-on-accent shadow-md' : 'bg-dj-surface text-dj-muted hover:text-dj-text border border-dj-line'
             }`}
           >
             {pick({ en: 'Combust', hi: 'अस्त', or: 'ଅସ୍ତ' })}
@@ -185,18 +185,18 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
           return (
             <div
               key={`mob-${p.planet}`}
-              className="rounded-2xl bg-cosmic-950/90 border border-slate-800/90 p-3 space-y-2.5 shadow-md"
+              className="rounded-2xl bg-dj-surface/90 border border-dj-line/90 p-3 space-y-2.5 shadow-md"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                    p.dignity === 'Exalted' ? 'bg-emerald-400' :
-                    p.dignity === 'Moolatrikona' || p.dignity === 'Own' ? 'bg-indigo-400' :
-                    p.dignity === 'Debilitated' ? 'bg-rose-500' : 'bg-cosmic-gold'
+                    p.dignity === 'Exalted' ? 'bg-dj-good' :
+                    p.dignity === 'Moolatrikona' || p.dignity === 'Own' ? 'bg-dj-info' :
+                    p.dignity === 'Debilitated' ? 'bg-dj-bad' : 'bg-dj-accent'
                   }`} />
                   <div className="min-w-0">
-                    <div className="text-sm font-black text-slate-100 leading-tight">{tGraha(p.planet)}</div>
-                    <div className="text-[10px] text-slate-400">
+                    <div className="text-sm font-black text-dj-text leading-tight">{tGraha(p.planet)}</div>
+                    <div className="text-[0.6875rem] text-dj-muted">
                       {p.planet === 'Surya' || p.planet === 'Chandra'
                         ? pick({ en: 'Luminary', hi: 'ज्योति पिंड', or: 'ଜ୍ୟୋତି ପିଣ୍ଡ' })
                         : p.planet === 'Rahu' || p.planet === 'Ketu'
@@ -208,83 +208,83 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
 
                 <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
                   {karaka && (
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
-                      karaka === 'AK' ? 'bg-amber-400 text-cosmic-950' :
-                      karaka === 'AmK' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' :
-                      karaka === 'DK' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' :
-                      'bg-slate-800 text-slate-300'
+                    <span className={`px-1.5 py-0.5 rounded text-[0.6875rem] font-black ${
+                      karaka === 'AK' ? 'bg-dj-accent text-dj-on-accent' :
+                      karaka === 'AmK' ? 'bg-dj-info/20 text-dj-info border border-dj-info/40' :
+                      karaka === 'DK' ? 'bg-dj-bad/20 text-dj-bad border border-dj-bad/40' :
+                      'bg-dj-surface-2 text-dj-muted'
                     }`}>
                       {KARAKA_SHORT_LOCAL[karaka]?.[language] ?? karaka}{karaka === 'AK' ? ' 👑' : ''}
                     </span>
                   )}
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                    p.dignity === 'Exalted' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                    p.dignity === 'Moolatrikona' || p.dignity === 'Own' ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30' :
-                    p.dignity === 'Debilitated' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' :
-                    p.dignity === 'Friendly' ? 'bg-cyan-500/20 text-cyan-300' :
-                    'bg-slate-800 text-slate-300'
+                  <span className={`px-2 py-0.5 rounded text-[0.6875rem] font-bold ${
+                    p.dignity === 'Exalted' ? 'bg-dj-good/20 text-dj-good border border-dj-good/30' :
+                    p.dignity === 'Moolatrikona' || p.dignity === 'Own' ? 'bg-dj-info/20 text-dj-info border border-dj-info/30' :
+                    p.dignity === 'Debilitated' ? 'bg-dj-bad/20 text-dj-bad border border-dj-bad/30' :
+                    p.dignity === 'Friendly' ? 'bg-dj-info/20 text-dj-info' :
+                    'bg-dj-surface-2 text-dj-muted'
                   }`}>
                     {tDignity(p.dignity)}
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
-                <div className="rounded-xl bg-slate-900/75 border border-slate-800/80 px-2.5 py-1.5">
-                  <div className="text-[9.5px] text-slate-400">{t('rashi_col')} & {pick({ en: 'DMS', hi: 'अंश', or: 'ଅଂଶ' })}</div>
-                  <div className="font-bold text-cosmic-celestial">{tRashi(p.sign)}</div>
-                  <div className="font-mono text-[10px] text-amber-300">{formatSignDMS(p.longitude, true, formatNumber)}</div>
+              <div className="grid grid-cols-2 gap-2 text-[0.6875rem]">
+                <div className="rounded-xl bg-dj-surface-2/75 border border-dj-line/80 px-2.5 py-1.5">
+                  <div className="text-[0.6875rem] text-dj-muted">{t('rashi_col')} & {pick({ en: 'DMS', hi: 'अंश', or: 'ଅଂଶ' })}</div>
+                  <div className="font-bold text-dj-info">{tRashi(p.sign)}</div>
+                  <div className="font-mono text-[0.6875rem] text-dj-accent">{formatSignDMS(p.longitude, true, formatNumber)}</div>
                 </div>
-                <div className="rounded-xl bg-slate-900/75 border border-slate-800/80 px-2.5 py-1.5">
-                  <div className="text-[9.5px] text-slate-400">{t('nakshatra_col')}</div>
-                  <div className="font-bold text-slate-200 truncate">{tNakshatra(p.nakshatra)}</div>
-                  <div className="text-[10px] text-cosmic-gold font-bold">{t('pada_label')} {formatNumber(p.pada)}</div>
+                <div className="rounded-xl bg-dj-surface-2/75 border border-dj-line/80 px-2.5 py-1.5">
+                  <div className="text-[0.6875rem] text-dj-muted">{t('nakshatra_col')}</div>
+                  <div className="font-bold text-dj-text truncate">{tNakshatra(p.nakshatra)}</div>
+                  <div className="text-[0.6875rem] text-dj-accent font-bold">{t('pada_label')} {formatNumber(p.pada)}</div>
                 </div>
-                <div className="rounded-xl bg-slate-900/75 border border-slate-800/80 px-2.5 py-1.5">
-                  <div className="text-[9.5px] text-slate-400">{pick({ en: 'House & D9', hi: 'भाव एवं नवांश', or: 'ଭାବ ଓ ନବାଂଶ' })}</div>
-                  <div className="font-bold text-cosmic-gold">
+                <div className="rounded-xl bg-dj-surface-2/75 border border-dj-line/80 px-2.5 py-1.5">
+                  <div className="text-[0.6875rem] text-dj-muted">{pick({ en: 'House & D9', hi: 'भाव एवं नवांश', or: 'ଭାବ ଓ ନବାଂଶ' })}</div>
+                  <div className="font-bold text-dj-accent">
                     {pick({ en: `H${p.house}`, hi: `भाव ${formatNumber(p.house)}`, or: `${formatNumber(p.house)} ଭାବ` })}
                   </div>
-                  <div className="text-[10px] text-cosmic-saffron">{pick({ en: 'D9', hi: 'नवांश', or: 'ନବାଂଶ' })}: {tRashi(p.navamshaSign)}</div>
+                  <div className="text-[0.6875rem] text-dj-accent">{pick({ en: 'D9', hi: 'नवांश', or: 'ନବାଂଶ' })}: {tRashi(p.navamshaSign)}</div>
                 </div>
-                <div className="rounded-xl bg-slate-900/75 border border-slate-800/80 px-2.5 py-1.5">
-                  <div className="text-[9.5px] text-slate-400">{pick({ en: 'KP Star / Sub', hi: 'KP नक्षत्र / उप', or: 'KP ନକ୍ଷତ୍ର / ଉପ' })}</div>
+                <div className="rounded-xl bg-dj-surface-2/75 border border-dj-line/80 px-2.5 py-1.5">
+                  <div className="text-[0.6875rem] text-dj-muted">{pick({ en: 'KP Star / Sub', hi: 'KP नक्षत्र / उप', or: 'KP ନକ୍ଷତ୍ର / ଉପ' })}</div>
                   {kpInfo ? (
                     <>
-                      <div className="text-[10.5px] text-cosmic-gold font-bold truncate">
+                      <div className="text-[0.6875rem] text-dj-accent font-bold truncate">
                         {pick({ en: 'St', hi: 'न', or: 'ନ' })}: {tGraha(kpInfo.starLord)}
                       </div>
-                      <div className="text-[10.5px] text-cosmic-celestial font-bold truncate">
+                      <div className="text-[0.6875rem] text-dj-info font-bold truncate">
                         {pick({ en: 'Sub', hi: 'उ', or: 'ଉ' })}: {tGraha(kpInfo.subLord)}
                       </div>
                     </>
                   ) : (
-                    <span className="text-slate-600">—</span>
+                    <span className="text-dj-muted">—</span>
                   )}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-800/70 text-[10px]">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-dj-line/70 text-[0.6875rem]">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {p.isRetrograde ? (
-                    <span className="bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded font-bold">
+                    <span className="bg-dj-accent/20 text-dj-accent border border-dj-accent/30 px-1.5 py-0.5 rounded font-bold">
                       {pick({ en: 'Ⓡ Retrograde', hi: 'Ⓡ वक्री', or: 'Ⓡ ବକ୍ରୀ' })}
                     </span>
                   ) : (
-                    <span className="text-slate-400">{pick({ en: 'Direct', hi: 'मार्गी', or: 'ମାର୍ଗୀ' })}</span>
+                    <span className="text-dj-muted">{pick({ en: 'Direct', hi: 'मार्गी', or: 'ମାର୍ଗୀ' })}</span>
                   )}
                   {p.isCombust ? (
-                    <span className="bg-rose-500/20 text-rose-300 border border-rose-500/30 px-1.5 py-0.5 rounded font-bold inline-flex items-center gap-0.5">
+                    <span className="bg-dj-bad/20 text-dj-bad border border-dj-bad/30 px-1.5 py-0.5 rounded font-bold inline-flex items-center gap-0.5">
                       <Flame className="w-2.5 h-2.5" />
                       {pick({ en: 'Combust', hi: 'अस्त', or: 'ଅସ୍ତ' })} ({formatNumber(sunDist.toFixed(1))}°)
                     </span>
                   ) : p.planet !== 'Surya' ? (
-                    <span className="text-slate-500 font-mono">
+                    <span className="text-dj-muted font-mono">
                       {pick({ en: 'Sun', hi: 'सूर्य', or: 'ସୂର୍ଯ୍ୟ' })}: {formatNumber(sunDist.toFixed(1))}°
                     </span>
                   ) : null}
                 </div>
-                <div className="text-slate-400 font-medium">
+                <div className="text-dj-muted font-medium">
                   {vb ? `${pick({ en: 'Vim', hi: 'विंशो', or: 'ବିଂଶୋ' })}: ${formatNumber(vb.vimsopakaScore)}/${formatNumber(20)}` : ''}
                   {deityInfo ? ` • ${deityInfo.element[language]}` : ''}
                 </div>
@@ -296,9 +296,9 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
 
       {/* Desktop & Tablet Responsive Table (md+) */}
       <div className="hidden md:block overflow-x-auto mobile-touch-scroll">
-        <table className="w-full text-left text-xs text-slate-200 min-w-[780px]">
+        <table className="w-full text-left text-xs text-dj-text min-w-[780px]">
           <thead>
-            <tr className="border-b border-slate-800 text-slate-400 font-semibold text-[11px] uppercase tracking-wider">
+            <tr className="border-b border-dj-line text-dj-muted font-semibold text-[0.6875rem] uppercase tracking-wider">
               <th className="pb-3">{t('planet_col')}</th>
               <th className="pb-3">{t('rashi_col')}</th>
               <th className="pb-3">{pick({ en: 'Sign DMS', hi: 'अंश (DMS)', or: 'ଅଂଶ (DMS)' })}</th>
@@ -311,7 +311,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
               <th className="pb-3">{pick({ en: 'Deity & Element', hi: 'देवता व तत्त्व', or: 'ଦେବତା ଓ ତତ୍ତ୍ୱ' })}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/60">
+          <tbody className="divide-y divide-dj-line/60">
             {planetList.map((p) => {
               const kpInfo = kpSystem?.planets[p.planet as PlanetName];
               const karaka = karakaMap[p.planet];
@@ -322,17 +322,17 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
               if (sunDist > 180) sunDist = 360 - sunDist;
 
               return (
-                <tr key={p.planet} className="hover:bg-white/5 transition-colors">
-                  <td className="py-3 font-bold text-slate-100">
+                <tr key={p.planet} className="hover:bg-dj-text/5 transition-colors">
+                  <td className="py-3 font-bold text-dj-text">
                     <div className="flex items-center gap-2">
                       <span className={`w-2 h-2 rounded-full shrink-0 ${
-                        p.dignity === 'Exalted' ? 'bg-emerald-400' :
-                        p.dignity === 'Moolatrikona' || p.dignity === 'Own' ? 'bg-indigo-400' :
-                        p.dignity === 'Debilitated' ? 'bg-rose-500' : 'bg-cosmic-gold'
+                        p.dignity === 'Exalted' ? 'bg-dj-good' :
+                        p.dignity === 'Moolatrikona' || p.dignity === 'Own' ? 'bg-dj-info' :
+                        p.dignity === 'Debilitated' ? 'bg-dj-bad' : 'bg-dj-accent'
                       }`} />
                       <div>
-                        <div className="font-bold text-slate-100">{tGraha(p.planet)}</div>
-                        <span className="text-[10px] text-slate-400">
+                        <div className="font-bold text-dj-text">{tGraha(p.planet)}</div>
+                        <span className="text-[0.6875rem] text-dj-muted">
                           {p.planet === 'Surya' || p.planet === 'Chandra'
                             ? pick({ en: 'Luminary', hi: 'ज्योति पिंड', or: 'ଜ୍ୟୋତି ପିଣ୍ଡ' })
                             : p.planet === 'Rahu' || p.planet === 'Ketu'
@@ -344,81 +344,81 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
                   </td>
 
                   <td className="py-3">
-                    <div className="font-semibold text-cosmic-celestial">{tRashi(p.sign)}</div>
-                    <span className="text-[10px] text-slate-500 font-mono">
+                    <div className="font-semibold text-dj-info">{tRashi(p.sign)}</div>
+                    <span className="text-[0.6875rem] text-dj-muted font-mono">
                       #{formatNumber(p.signIndex + 1)}
                     </span>
                   </td>
 
                   <td className="py-3 font-mono">
-                    <div className="text-amber-300 font-bold">
+                    <div className="text-dj-accent font-bold">
                       {formatSignDMS(p.longitude, true, formatNumber)}
                     </div>
-                    <span className="text-[10px] text-slate-500 font-mono">
+                    <span className="text-[0.6875rem] text-dj-muted font-mono">
                       {pick({ en: 'Abs', hi: 'स्पष्ट', or: 'ସ୍ପଷ୍ଟ' })}: {formatNumber(p.longitude.toFixed(2))}°
                     </span>
                   </td>
 
                   <td className="py-3">
-                    <div className="text-slate-200 font-medium">{tNakshatra(p.nakshatra)}</div>
-                    <span className="text-[10px] text-cosmic-gold font-bold">
+                    <div className="text-dj-text font-medium">{tNakshatra(p.nakshatra)}</div>
+                    <span className="text-[0.6875rem] text-dj-accent font-bold">
                       {t('pada_label')} {formatNumber(p.pada)}
                     </span>
                   </td>
 
-                  <td className="py-3 font-mono text-[11px]">
+                  <td className="py-3 font-mono text-[0.6875rem]">
                     {kpInfo ? (
                       <div>
-                        <div className="text-slate-300">
-                          <span className="text-slate-500">{pick({ en: 'St', hi: 'न', or: 'ନ' })}: </span>
-                          <strong className="text-cosmic-gold font-sans">{tGraha(kpInfo.starLord)}</strong>
+                        <div className="text-dj-muted">
+                          <span className="text-dj-muted">{pick({ en: 'St', hi: 'न', or: 'ନ' })}: </span>
+                          <strong className="text-dj-accent font-sans">{tGraha(kpInfo.starLord)}</strong>
                         </div>
-                        <div className="text-slate-400">
-                          <span className="text-slate-500">{pick({ en: 'Sub', hi: 'उ', or: 'ଉ' })}: </span>
-                          <strong className="text-cosmic-celestial font-sans">{tGraha(kpInfo.subLord)}</strong>
+                        <div className="text-dj-muted">
+                          <span className="text-dj-muted">{pick({ en: 'Sub', hi: 'उ', or: 'ଉ' })}: </span>
+                          <strong className="text-dj-info font-sans">{tGraha(kpInfo.subLord)}</strong>
                         </div>
                       </div>
                     ) : (
-                      <span className="text-slate-600">—</span>
+                      <span className="text-dj-muted">—</span>
                     )}
                   </td>
 
                   <td className="py-3">
                     {karaka ? (
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
-                        karaka === 'AK' ? 'bg-amber-400 text-cosmic-950 shadow' :
-                        karaka === 'AmK' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' :
-                        karaka === 'DK' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' :
-                        'bg-slate-800 text-slate-300'
+                      <span className={`px-2 py-0.5 rounded text-[0.6875rem] font-black ${
+                        karaka === 'AK' ? 'bg-dj-accent text-dj-on-accent shadow' :
+                        karaka === 'AmK' ? 'bg-dj-info/20 text-dj-info border border-dj-info/40' :
+                        karaka === 'DK' ? 'bg-dj-bad/20 text-dj-bad border border-dj-bad/40' :
+                        'bg-dj-surface-2 text-dj-muted'
                       }`}>
                         {KARAKA_SHORT_LOCAL[karaka]?.[language] ?? karaka} {karaka === 'AK' && '👑'}
                       </span>
                     ) : (
-                      <span className="text-slate-600">—</span>
+                      <span className="text-dj-muted">—</span>
                     )}
                   </td>
 
-                  <td className="py-3 text-[11px]">
-                    <div className="font-bold text-cosmic-gold">
+                  <td className="py-3 text-[0.6875rem]">
+                    <div className="font-bold text-dj-accent">
                       {pick({ en: `H${p.house}`, hi: `भाव ${formatNumber(p.house)}`, or: `${formatNumber(p.house)} ଭାବ` })}
                     </div>
-                    <div className="text-cosmic-saffron text-[10px]">
+                    <div className="text-dj-accent text-[0.6875rem]">
                       {pick({ en: 'D9', hi: 'नवांश', or: 'ନବାଂଶ' })}: {tRashi(p.navamshaSign)}
                     </div>
                   </td>
 
                   <td className="py-3">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold block w-fit ${
-                      p.dignity === 'Exalted' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                      p.dignity === 'Moolatrikona' || p.dignity === 'Own' ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30' :
-                      p.dignity === 'Debilitated' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' :
-                      p.dignity === 'Friendly' ? 'bg-cyan-500/20 text-cyan-300' :
-                      'bg-slate-800 text-slate-300'
+                    <span className={`px-2 py-0.5 rounded text-[0.6875rem] font-bold block w-fit ${
+                      p.dignity === 'Exalted' ? 'bg-dj-good/20 text-dj-good border border-dj-good/30' :
+                      p.dignity === 'Moolatrikona' || p.dignity === 'Own' ? 'bg-dj-info/20 text-dj-info border border-dj-info/30' :
+                      p.dignity === 'Debilitated' ? 'bg-dj-bad/20 text-dj-bad border border-dj-bad/30' :
+                      p.dignity === 'Friendly' ? 'bg-dj-info/20 text-dj-info' :
+                      'bg-dj-surface-2 text-dj-muted'
                     }`}>
                       {tDignity(p.dignity)}
                     </span>
                     {vb && (
-                      <span className="text-[10px] text-slate-400 font-mono block mt-0.5">
+                      <span className="text-[0.6875rem] text-dj-muted font-mono block mt-0.5">
                         {pick({ en: 'Vim', hi: 'विंशो', or: 'ବିଂଶୋ' })}: {formatNumber(vb.vimsopakaScore)}/{formatNumber(20)}
                       </span>
                     )}
@@ -427,23 +427,23 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
                   <td className="py-3">
                     <div className="flex flex-col gap-1">
                       {p.isRetrograde ? (
-                        <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded font-bold w-fit">
+                        <span className="text-[0.6875rem] bg-dj-accent/20 text-dj-accent border border-dj-accent/30 px-1.5 py-0.5 rounded font-bold w-fit">
                           {pick({ en: 'Ⓡ Retrograde', hi: 'Ⓡ वक्री', or: 'Ⓡ ବକ୍ରୀ' })}
                         </span>
                       ) : (
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[0.6875rem] text-dj-muted">
                           {pick({ en: 'Direct', hi: 'मार्गी', or: 'ମାର୍ଗୀ' })}
                         </span>
                       )}
 
                       {p.isCombust ? (
-                        <span className="text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/30 px-1.5 py-0.5 rounded font-bold w-fit flex items-center gap-1">
+                        <span className="text-[0.6875rem] bg-dj-bad/20 text-dj-bad border border-dj-bad/30 px-1.5 py-0.5 rounded font-bold w-fit flex items-center gap-1">
                           <Flame className="w-2.5 h-2.5" />
                           <span>{pick({ en: 'Combust', hi: 'अस्त', or: 'ଅସ୍ତ' })} ({formatNumber(sunDist.toFixed(1))}°)</span>
                         </span>
                       ) : (
                         p.planet !== 'Surya' && (
-                          <span className="text-[10px] text-slate-500 font-mono">
+                          <span className="text-[0.6875rem] text-dj-muted font-mono">
                             {pick({ en: 'Sun', hi: 'सूर्य', or: 'ସୂର୍ଯ୍ୟ' })}: {formatNumber(sunDist.toFixed(1))}°
                           </span>
                         )
@@ -451,11 +451,11 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
                     </div>
                   </td>
 
-                  <td className="py-3 text-[10px]">
-                    <div className="text-slate-300 font-medium">
+                  <td className="py-3 text-[0.6875rem]">
+                    <div className="text-dj-muted font-medium">
                       {deityInfo ? deityInfo[language] : '—'}
                     </div>
-                    <span className="text-slate-400">
+                    <span className="text-dj-muted">
                       {deityInfo ? `${deityInfo.element[language]} • ${deityInfo.gender[language]}` : ''}
                     </span>
                   </td>

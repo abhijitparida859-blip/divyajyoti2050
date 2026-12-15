@@ -1931,6 +1931,39 @@ select {
   }
 }
 
+/* Kundali tool tiles (Dec 2026): one colour per group. --tone is an "r g b" triple. The tile keeps
+   .dj-3d-tile's light and depth; only its colour changes. */
+.dj-tone-accent { --tone: var(--dj-accent); }
+.dj-tone-warm { --tone: var(--dj-accent-2); }
+.dj-tone-info { --tone: var(--dj-info); }
+.dj-tone-good { --tone: var(--dj-good); }
+.dj-tone-bad { --tone: var(--dj-bad); }
+.dj-tone-plum { --tone: 167 139 250; }
+[data-dj-mode='light'] .dj-tone-plum { --tone: 109 40 217; }
+.dj-tone-tile-accent { --tone: var(--dj-accent); }
+.dj-tone-tile-warm { --tone: var(--dj-accent-2); }
+.dj-tone-tile-info { --tone: var(--dj-info); }
+.dj-tone-tile-good { --tone: var(--dj-good); }
+.dj-tone-tile-bad { --tone: var(--dj-bad); }
+.dj-tone-tile-plum { --tone: 167 139 250; }
+[data-dj-mode='light'] .dj-tone-tile-plum { --tone: 109 40 217; }
+.dj-3d-tile[class*='dj-tone-tile-'] {
+  background-image: linear-gradient(150deg, rgb(var(--tone) / 1) 0%, rgb(var(--tone) / 0.62) 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    inset 0 -3px 0 rgb(0 0 0 / 0.22),
+    0 8px 16px -8px rgb(var(--tone) / 0.75),
+    0 2px 4px rgb(0 0 0 / 0.28);
+}
+.dj-tone-dot {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 9999px;
+  background: rgb(var(--tone));
+  box-shadow: 0 0 0 3px rgb(var(--tone) / 0.2);
+}
+
 /* Planner category tags: readable on dark and light themes alike */
 .dj-tag { border-width: 1px; }
 .dj-tag-indigo { background: rgb(99 102 241 / 0.16); border-color: rgb(99 102 241 / 0.35); color: rgb(165 180 252); }

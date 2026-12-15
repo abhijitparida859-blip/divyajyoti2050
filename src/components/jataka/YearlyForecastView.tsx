@@ -105,19 +105,19 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
   const visibleList = showAll ? list : list.slice(0, 120);
 
   const colorOf = (r: string) =>
-    r === 'Excellent' ? 'text-emerald-300 border-emerald-400/50 bg-emerald-500/10'
-    : r === 'Good' ? 'text-cyan-300 border-cyan-400/40 bg-cyan-500/10'
-    : r === 'Average' ? 'text-amber-300 border-amber-400/40 bg-amber-500/10'
-    : r === 'Caution' ? 'text-orange-300 border-orange-400/50 bg-orange-500/10'
-    : 'text-rose-300 border-rose-400/50 bg-rose-500/10';
+    r === 'Excellent' ? 'text-dj-good border-dj-good/50 bg-dj-good/10'
+    : r === 'Good' ? 'text-dj-info border-dj-info/40 bg-dj-info/10'
+    : r === 'Average' ? 'text-dj-accent border-dj-accent/40 bg-dj-accent/10'
+    : r === 'Caution' ? 'text-dj-accent border-dj-accent/50 bg-dj-accent-2/10'
+    : 'text-dj-bad border-dj-bad/50 bg-dj-bad/10';
 
   return (
     <div className="space-y-5">
-      <div className="bg-gradient-to-r from-amber-500/15 via-cosmic-950 to-cosmic-950 border border-amber-400/40 rounded-3xl p-4 sm:p-6 space-y-4">
+      <div className="bg-gradient-to-r from-dj-accent/15 via-dj-surface to-dj-surface border border-dj-accent/40 rounded-3xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-base sm:text-lg font-black text-slate-100 flex items-center gap-2 font-serif">
-              <CalendarDays className="w-5 h-5 text-cosmic-gold" />
+            <h3 className="text-base sm:text-lg font-black text-dj-text flex items-center gap-2 font-serif">
+              <CalendarDays className="w-5 h-5 text-dj-accent" />
               <span>
                 {pick({
                   en: `${selectedYear} Complete Day-by-Day Varshaphala (365 Days)`,
@@ -126,7 +126,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
                 })}
               </span>
             </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">
+            <p className="text-[0.6875rem] text-dj-muted mt-0.5">
               {pick({
                 en: 'Select any year (1900–2150) for authentic Tajika Muntha, Guru/Shani transits, daily dress color, Abhijit Muhurta, Do/Avoid & remedies.',
                 hi: '१९००–२१५० तक कोई भी वर्ष चुनें: मुंथा फल, गुरु-शनि गोचर, शुभ रंग, अभिजित् मुहूर्त, क्या करें/न करें व उपाय।',
@@ -139,7 +139,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
             <select
               value={selectedYear}
               onChange={e => setSelectedYear(Number(e.target.value))}
-              className="bg-slate-950 border border-cosmic-gold/50 rounded-xl px-3 py-2 text-xs font-black text-cosmic-gold cursor-pointer focus:outline-none"
+              className="bg-dj-surface border border-dj-accent/50 rounded-xl px-3 py-2 text-xs font-black text-dj-accent cursor-pointer focus:outline-none"
             >
               {yearOptions.map(y => (
                 <option key={y} value={y}>{formatNumber(y)}</option>
@@ -149,7 +149,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
               <button
                 type="button"
                 onClick={() => onExportYearPdf(selectedYear)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cosmic-gold to-amber-400 px-3.5 py-2 text-xs font-black text-slate-950 shadow cursor-pointer hover:brightness-105"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent px-3.5 py-2 text-xs font-black text-dj-on-accent shadow cursor-pointer hover:brightness-105"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{pick({ en: `Export ${selectedYear} PDF`, hi: `${formatNumber(selectedYear)} PDF प्रिंट`, or: `${formatNumber(selectedYear)} PDF` })}</span>
@@ -159,9 +159,9 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
         </div>
 
         {/* Tajika Muntha & Mid-Year Major Transits Panel */}
-        <div className="rounded-2xl border border-indigo-400/30 bg-indigo-950/30 p-3.5 space-y-2.5 text-xs">
+        <div className="rounded-2xl border border-dj-info/30 bg-dj-info/10 p-3.5 space-y-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-black text-amber-300 flex items-center gap-1.5">
+            <div className="font-black text-dj-accent flex items-center gap-1.5">
               <Compass className="w-4 h-4" />
               <span>
                 {pick({
@@ -171,20 +171,20 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
                 })}
               </span>
             </div>
-            <span className="rounded-lg border border-white/15 bg-slate-950/70 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-200">
+            <span className="rounded-lg border border-dj-text/15 bg-dj-surface/70 px-2.5 py-0.5 text-[0.6875rem] font-bold text-dj-text">
               {pick({ en: 'Age', hi: 'आयु', or: 'ବୟସ' })} {formatNumber(tajika.ageCompleted)} • {tGraha(tajika.yearMaha)} / {tGraha(tajika.yearAntar)}
             </span>
           </div>
-          <p className="text-slate-200 text-[11px]">{tajika.munthaHouseInterpretation[langKey]}</p>
+          <p className="text-dj-text text-[0.6875rem]">{tajika.munthaHouseInterpretation[langKey]}</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {tajika.majorTransits.map(tr => (
               <div
                 key={tr.planet}
-                className={`rounded-xl border px-2.5 py-2 text-[10.5px] ${
-                  tr.isFavorable ? 'border-emerald-400/35 bg-emerald-950/25 text-emerald-100' : 'border-amber-400/30 bg-slate-950/70 text-slate-200'
+                className={`rounded-xl border px-2.5 py-2 text-[0.6875rem] ${
+                  tr.isFavorable ? 'border-dj-good/35 bg-dj-good/10 text-dj-good' : 'border-dj-accent/30 bg-dj-surface/70 text-dj-text'
                 }`}
               >
-                <div className="font-black text-amber-300">{tGraha(tr.planet)} · {tRashi(tr.transitSign)}</div>
+                <div className="font-black text-dj-accent">{tGraha(tr.planet)} · {tRashi(tr.transitSign)}</div>
                 <div className="mt-0.5">{tr.verdict[langKey]}</div>
               </div>
             ))}
@@ -193,30 +193,30 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {([
-            ['Excellent', data.excellent, 'text-emerald-300'],
-            ['Good', data.good, 'text-cyan-300'],
-            ['Average', data.average, 'text-amber-300'],
-            ['Caution', data.caution, 'text-orange-300'],
-            ['Avoid', data.avoid, 'text-rose-300']
+            ['Excellent', data.excellent, 'text-dj-good'],
+            ['Good', data.good, 'text-dj-info'],
+            ['Average', data.average, 'text-dj-accent'],
+            ['Caution', data.caution, 'text-dj-accent'],
+            ['Avoid', data.avoid, 'text-dj-bad']
           ] as const).map(([k, v, c], idx) => (
             <button
               key={k}
               type="button"
               onClick={() => setFilter(filter === k ? 'all' : k)}
-              className={`${idx === 0 ? 'col-span-2 sm:col-span-1' : ''} rounded-2xl border border-slate-700/70 bg-cosmic-950/75 p-2.5 text-center cursor-pointer hover:border-cosmic-gold/50 transition-colors ${filter === k ? 'ring-2 ring-cosmic-gold/70' : ''}`}
+              className={`${idx === 0 ? 'col-span-2 sm:col-span-1' : ''} rounded-2xl border border-dj-line/70 bg-dj-surface/75 p-2.5 text-center cursor-pointer hover:border-dj-accent/50 transition-colors ${filter === k ? 'ring-2 ring-dj-accent/70' : ''}`}
             >
               <div className={`text-lg font-black ${c}`}>{formatNumber(v)}</div>
-              <div className="text-[10px] text-slate-300 font-bold uppercase">{ratingLabel(k)}</div>
+              <div className="text-[0.6875rem] text-dj-muted font-bold uppercase">{ratingLabel(k)}</div>
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-2 mt-3 text-[11px]">
-          <span className="px-2.5 py-1 rounded-full bg-cosmic-900 border border-slate-700 text-slate-300 flex items-center gap-1">
-            <TrendingUp className="w-3 h-3 text-emerald-400 shrink-0" />
+        <div className="flex flex-wrap gap-2 mt-3 text-[0.6875rem]">
+          <span className="px-2.5 py-1 rounded-full bg-dj-surface-2 border border-dj-line text-dj-muted flex items-center gap-1">
+            <TrendingUp className="w-3 h-3 text-dj-good shrink-0" />
             {pick({ en: 'Best Months', hi: 'श्रेष्ठ मास', or: 'ଶ୍ରେଷ୍ଠ ମାସ' })}: {data.bestMonths.map(m => formatYmMonth(m.month)).join(' • ')}
           </span>
-          <span className="px-2.5 py-1 rounded-full bg-cosmic-900 border border-slate-700 text-slate-300 flex items-center gap-1">
-            <Star className="w-3 h-3 text-amber-400 shrink-0" />
+          <span className="px-2.5 py-1 rounded-full bg-dj-surface-2 border border-dj-line text-dj-muted flex items-center gap-1">
+            <Star className="w-3 h-3 text-dj-accent shrink-0" />
             {todayDayEntry
               ? `${pick({ en: 'Today', hi: 'आज', or: 'ଆଜି' })}: ${formatNumber(todayDayEntry.score)}/${formatNumber(100)}`
               : `${pick({ en: `${selectedYear} Avg`, hi: `${formatNumber(selectedYear)} औसत`, or: `${formatNumber(selectedYear)} ହାରାହାରି` })}: ${formatNumber(yearAvgScore)}/${formatNumber(100)}`}
@@ -225,7 +225,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
       </div>
 
       <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-dj-muted" />
         <input
           value={query}
           onChange={e => setQuery(e.target.value)}
@@ -234,89 +234,89 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
             hi: 'तिथि, मास या नक्षत्र खोजें…',
             or: 'ତାରିଖ, ମାସ ବା ନକ୍ଷତ୍ର ଖୋଜନ୍ତୁ…'
           })}
-          className="w-full pl-9 pr-3 py-2.5 rounded-2xl bg-cosmic-950 border border-slate-700 text-sm text-slate-100 outline-none focus:border-cosmic-gold/60"
+          className="w-full pl-9 pr-3 py-2.5 rounded-2xl bg-dj-surface border border-dj-line text-sm text-dj-text outline-none focus:border-dj-accent/60"
         />
       </div>
 
       <div className="space-y-2 md:max-h-[640px] md:overflow-y-auto pr-1 cosmic-scrollbar">
         {visibleList.map(d => (
-          <div key={d.dateStr} className="rounded-2xl border border-slate-800 bg-cosmic-950/75 overflow-hidden">
+          <div key={d.dateStr} className="rounded-2xl border border-dj-line bg-dj-surface/75 overflow-hidden">
             <button
               type="button"
               onClick={() => setOpenDate(openDate === d.dateStr ? null : d.dateStr)}
-              className="w-full p-3 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/5"
+              className="w-full p-3 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-dj-text/5"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border shrink-0 ${colorOf(d.rating)}`}>
+                  <span className={`text-[0.6875rem] font-black px-2 py-0.5 rounded-full border shrink-0 ${colorOf(d.rating)}`}>
                     {ratingLabel(d.rating)}
                   </span>
-                  <span className="font-mono text-xs text-slate-200 font-bold shrink-0">{formatNumber(d.dateStr)}</span>
-                  <span className="text-xs text-slate-300 truncate hidden sm:inline">{d.headline[language]}</span>
+                  <span className="font-mono text-xs text-dj-text font-bold shrink-0">{formatNumber(d.dateStr)}</span>
+                  <span className="text-xs text-dj-muted truncate hidden sm:inline">{d.headline[language]}</span>
                 </div>
-                <div className="text-[11px] text-slate-300 truncate sm:hidden mt-1">{d.headline[language]}</div>
+                <div className="text-[0.6875rem] text-dj-muted truncate sm:hidden mt-1">{d.headline[language]}</div>
               </div>
-              <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 shrink-0">
-                <span className="font-black text-cosmic-gold">{formatNumber(d.score)}</span>
+              <div className="flex items-center gap-2 text-[0.6875rem] font-mono text-dj-muted shrink-0">
+                <span className="font-black text-dj-accent">{formatNumber(d.score)}</span>
                 <span>{openDate === d.dateStr ? '▲' : '▼'}</span>
               </div>
             </button>
             {openDate === d.dateStr && (
-              <div className="border-t border-slate-800/70 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <div className="rounded-xl bg-cosmic-900/65 border border-slate-800 p-2.5">
-                  <div className="font-bold text-slate-100 mb-1">📜 {pick({ en: 'Summary', hi: 'विवरण', or: 'ବିବରଣୀ' })}</div>
-                  <div className="text-slate-300">{d.detail[language]}</div>
+              <div className="border-t border-dj-line/70 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
+                  <div className="font-bold text-dj-text mb-1">📜 {pick({ en: 'Summary', hi: 'विवरण', or: 'ବିବରଣୀ' })}</div>
+                  <div className="text-dj-muted">{d.detail[language]}</div>
                 </div>
-                <div className="rounded-xl bg-cosmic-900/65 border border-slate-800 p-2.5">
-                  <div className="font-bold text-slate-100 mb-1">💼 {pick({ en: 'Career', hi: 'कर्मक्षेत्र', or: 'କର୍ମକ୍ଷେତ୍ର' })}</div>
-                  <div className="text-slate-300">{d.career[language]}</div>
+                <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
+                  <div className="font-bold text-dj-text mb-1">💼 {pick({ en: 'Career', hi: 'कर्मक्षेत्र', or: 'କର୍ମକ୍ଷେତ୍ର' })}</div>
+                  <div className="text-dj-muted">{d.career[language]}</div>
                 </div>
-                <div className="rounded-xl bg-cosmic-900/65 border border-slate-800 p-2.5">
-                  <div className="font-bold text-slate-100 mb-1">💰 {pick({ en: 'Wealth', hi: 'धन-लाभ', or: 'ଧନ-ଲାଭ' })}</div>
-                  <div className="text-slate-300">{d.wealth[language]}</div>
+                <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
+                  <div className="font-bold text-dj-text mb-1">💰 {pick({ en: 'Wealth', hi: 'धन-लाभ', or: 'ଧନ-ଲାଭ' })}</div>
+                  <div className="text-dj-muted">{d.wealth[language]}</div>
                 </div>
-                <div className="rounded-xl bg-cosmic-900/65 border border-slate-800 p-2.5">
-                  <div className="font-bold text-slate-100 mb-1">🧘 {pick({ en: 'Health', hi: 'स्वास्थ्य', or: 'ସ୍ୱାସ୍ଥ୍ୟ' })}</div>
-                  <div className="text-slate-300">{d.health[language]}</div>
+                <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
+                  <div className="font-bold text-dj-text mb-1">🧘 {pick({ en: 'Health', hi: 'स्वास्थ्य', or: 'ସ୍ୱାସ୍ଥ୍ୟ' })}</div>
+                  <div className="text-dj-muted">{d.health[language]}</div>
                 </div>
-                <div className="rounded-xl bg-cosmic-900/65 border border-slate-800 p-2.5">
-                  <div className="font-bold text-slate-100 mb-1">❤️ {pick({ en: 'Relations', hi: 'संबंध', or: 'ସମ୍ପର୍କ' })}</div>
-                  <div className="text-slate-300">{d.relation[language]}</div>
+                <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
+                  <div className="font-bold text-dj-text mb-1">❤️ {pick({ en: 'Relations', hi: 'संबंध', or: 'ସମ୍ପର୍କ' })}</div>
+                  <div className="text-dj-muted">{d.relation[language]}</div>
                 </div>
-                <div className="rounded-xl bg-emerald-950/35 border border-emerald-500/35 p-2.5">
-                  <div className="font-bold text-emerald-300 mb-1 flex items-center gap-1">
+                <div className="rounded-xl bg-dj-good/10 border border-dj-good/35 p-2.5">
+                  <div className="font-bold text-dj-good mb-1 flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" /> {pick({ en: 'Do Today', hi: 'आज क्या करें', or: 'ଆଜି କ’ଣ କରିବେ' })}
                   </div>
-                  <div className="text-slate-200">{d.whatToDo[langKey]}</div>
+                  <div className="text-dj-text">{d.whatToDo[langKey]}</div>
                 </div>
-                <div className="rounded-xl bg-rose-950/35 border border-rose-500/35 p-2.5">
-                  <div className="font-bold text-rose-300 mb-1 flex items-center gap-1">
+                <div className="rounded-xl bg-dj-bad/10 border border-dj-bad/35 p-2.5">
+                  <div className="font-bold text-dj-bad mb-1 flex items-center gap-1">
                     <XCircle className="w-3.5 h-3.5" /> {pick({ en: 'Avoid Today', hi: 'क्या टालें', or: 'କ’ଣ ଟାଳିବେ' })}
                   </div>
-                  <div className="text-slate-200">{d.whatToAvoid[langKey]}</div>
+                  <div className="text-dj-text">{d.whatToAvoid[langKey]}</div>
                 </div>
-                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-                  <div className="rounded-xl bg-slate-900/90 border border-slate-800 px-2.5 py-2 flex items-center gap-1.5">
-                    <Shirt className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span className="w-2.5 h-2.5 rounded-full border border-white/40 shrink-0" style={{ backgroundColor: d.luckyColor.hex }} />
-                    <span className="truncate font-bold text-amber-200">{d.luckyColor[langKey]}</span>
+                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[0.6875rem]">
+                  <div className="rounded-xl bg-dj-surface-2/90 border border-dj-line px-2.5 py-2 flex items-center gap-1.5">
+                    <Shirt className="w-3.5 h-3.5 text-dj-accent shrink-0" />
+                    <span className="w-2.5 h-2.5 rounded-full border border-dj-text/40 shrink-0" style={{ backgroundColor: d.luckyColor.hex }} />
+                    <span className="truncate font-bold text-dj-accent">{d.luckyColor[langKey]}</span>
                   </div>
-                  <div className="rounded-xl bg-slate-900/90 border border-slate-800 px-2.5 py-2 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span className="font-mono font-bold text-emerald-300 truncate">{formatNumber(d.bestTimeWindow)}</span>
+                  <div className="rounded-xl bg-dj-surface-2/90 border border-dj-line px-2.5 py-2 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-dj-good shrink-0" />
+                    <span className="font-mono font-bold text-dj-good truncate">{formatNumber(d.bestTimeWindow)}</span>
                   </div>
-                  <div className="rounded-xl bg-slate-900/90 border border-slate-800 px-2.5 py-2 flex items-center gap-1.5">
-                    <ShieldAlert className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                    <span className="font-mono font-bold text-rose-300 truncate">{formatNumber(d.avoidTimeWindow)}</span>
+                  <div className="rounded-xl bg-dj-surface-2/90 border border-dj-line px-2.5 py-2 flex items-center gap-1.5">
+                    <ShieldAlert className="w-3.5 h-3.5 text-dj-bad shrink-0" />
+                    <span className="font-mono font-bold text-dj-bad truncate">{formatNumber(d.avoidTimeWindow)}</span>
                   </div>
                 </div>
-                <div className="sm:col-span-2 rounded-xl bg-amber-500/10 border border-amber-400/30 p-2.5">
-                  <div className="font-bold text-amber-200 mb-1 flex items-center gap-1">
+                <div className="sm:col-span-2 rounded-xl bg-dj-accent/10 border border-dj-accent/30 p-2.5">
+                  <div className="font-bold text-dj-accent mb-1 flex items-center gap-1">
                     <Sparkles className="w-3.5 h-3.5" /> {pick({ en: 'Remedy & Guidance', hi: 'उपाय व मंत्र', or: 'ଉପଚାର ଓ ମନ୍ତ୍ର' })}
                   </div>
-                  <div className="text-slate-200">{d.remedy[langKey]}</div>
+                  <div className="text-dj-text">{d.remedy[langKey]}</div>
                 </div>
-                <div className="sm:col-span-2 text-[11px] text-slate-400">
+                <div className="sm:col-span-2 text-[0.6875rem] text-dj-muted">
                   {pick({ en: 'Dasha', hi: 'दशा', or: 'ଦଶା' })}: {tGraha(d.maha)} / {tGraha(d.antar)} / {tGraha(d.prat)} •{' '}
                   {pick({ en: 'Nakshatra', hi: 'नक्षत्र', or: 'ନକ୍ଷତ୍ର' })}: {tNakshatra(d.nakshatra)} •{' '}
                   {pick({
@@ -334,7 +334,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
             <button
               type="button"
               onClick={() => setShowAll(prev => !prev)}
-              className="px-4 py-1.5 rounded-xl bg-cosmic-900 border border-cosmic-gold/40 text-xs font-bold text-cosmic-gold hover:bg-cosmic-gold/15 transition-colors cursor-pointer"
+              className="px-4 py-1.5 rounded-xl bg-dj-surface-2 border border-dj-accent/40 text-xs font-bold text-dj-accent hover:bg-dj-accent/15 transition-colors cursor-pointer"
             >
               {showAll
                 ? pick({ en: 'Show Compact (First 120 Days)', hi: 'संक्षिप्त सूची (प्रथम १२० दिन)', or: 'ସଂକ୍ଷିପ୍ତ ତାଲିକା (ପ୍ରଥମ ୧୨୦ ଦିନ)' })
@@ -347,7 +347,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
           </div>
         )}
         {list.length === 0 && (
-          <div className="text-center text-sm text-slate-400 py-8 flex items-center justify-center gap-2">
+          <div className="text-center text-sm text-dj-muted py-8 flex items-center justify-center gap-2">
             <AlertTriangle className="w-4 h-4" />
             <span>{pick({ en: 'No matching days found', hi: 'कोई मेल खाने वाला दिन नहीं मिला', or: 'କୌଣସି ମେଳ ଖାଉଥିବା ଦିନ ମିଳିଲା ନାହିଁ' })}</span>
           </div>

@@ -18,17 +18,17 @@ export const ShodashavargaSelector: React.FC<Props> = ({ selectedVarga, onSelect
   ];
 
   return (
-    <div className="bg-cosmic-950/85 border border-slate-800 rounded-2xl p-2.5 sm:p-3 mb-4">
+    <div className="bg-dj-surface/85 border border-dj-line rounded-2xl p-2.5 sm:p-3 mb-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <span className="text-[11px] font-bold text-cosmic-gold uppercase tracking-wider flex items-center gap-1.5">
-          <Layers className="w-3.5 h-3.5 text-amber-400" />
+        <span className="text-[0.6875rem] font-bold text-dj-accent uppercase tracking-wider flex items-center gap-1.5">
+          <Layers className="w-3.5 h-3.5 text-dj-accent" />
           <span>{pick({
             en: 'Shodashavarga — 16 Divisional Charts',
             hi: 'षोडशवर्ग — १६ विभागीय चक्र',
             or: 'ଷୋଡ଼ଶବର୍ଗ — ୧୬ ବିଭାଗୀୟ ଚକ୍ର'
           })}</span>
         </span>
-        <span className="text-[10px] text-slate-400 font-mono">
+        <span className="text-[0.6875rem] text-dj-muted font-mono">
           {pick({ en: 'BPHS Canonical Math', hi: 'बृहत्पाराशर गणित', or: 'ବୃହତ୍ ପାରାଶର ଗଣିତ' })}
         </span>
       </div>
@@ -45,13 +45,13 @@ export const ShodashavargaSelector: React.FC<Props> = ({ selectedVarga, onSelect
               onClick={() => onSelectVarga(v)}
               className={`min-w-[82px] sm:min-w-0 shrink-0 px-2 py-1.5 rounded-xl text-center border transition-colors cursor-pointer touch-manipulation ${
                 isSelected
-                  ? 'bg-gradient-to-b from-amber-500/30 to-amber-600/20 border-amber-400 text-amber-300 font-black ring-1 ring-amber-400'
-                  : 'bg-cosmic-900/60 border-slate-800/80 text-slate-300 hover:border-slate-700 hover:text-slate-100'
+                  ? 'bg-gradient-to-b from-dj-accent/30 to-dj-accent/20 border-dj-accent text-dj-accent font-black ring-1 ring-dj-accent'
+                  : 'bg-dj-surface-2/60 border-dj-line/80 text-dj-muted hover:border-dj-line hover:text-dj-text'
               }`}
               title={`${meta.name[language]} — ${meta.purpose[language]}`}
             >
               <div className="text-xs font-black tracking-tight">{v}</div>
-              <div className="text-[10px] whitespace-nowrap opacity-90">{shortName}</div>
+              <div className="text-[0.6875rem] whitespace-nowrap opacity-90">{shortName}</div>
             </button>
           );
         })}

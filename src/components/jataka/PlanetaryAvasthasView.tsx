@@ -16,17 +16,17 @@ export const PlanetaryAvasthasView: React.FC<Props> = ({ planetaryAvasthas }) =>
   ];
 
   return (
-    <div className="bg-cosmic-900/85 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
-      <div className="border-b border-slate-800 pb-4">
-        <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 font-serif">
-          <Zap className="w-5 h-5 text-cosmic-gold" />
+    <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
+      <div className="border-b border-dj-line pb-4">
+        <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
+          <Zap className="w-5 h-5 text-dj-accent" />
           <span>{pick({
             en: 'Planetary Avasthas (Baladi, Deeptadi & Jagradadi)',
             hi: 'ग्रह अवस्थाएं (बालादि, दीप्तादि एवं जाग्रतादि)',
             or: 'ଗ୍ରହ ଅବସ୍ଥା (ବଳାଦି, ଦୀପ୍ତାଦି ଓ ଜାଗ୍ରତାଦି ଅବସ୍ଥା)'
           })}</span>
         </h3>
-        <p className="text-xs text-slate-400 mt-1">
+        <p className="text-xs text-dj-muted mt-1">
           {pick({
             en: 'Classical 3-tier maturity states: Baladi (age & fruit %), Deeptadi (radiance & dignity), and Jagradadi (awareness).',
             hi: 'शास्त्रीय त्रिस्तरीय ग्रह अवस्था: बालादि (फल क्षमता %), दीप्तादि (तेज एवं गरिमा) तथा जाग्रतादि (चेतना स्तर)।',
@@ -42,28 +42,28 @@ export const PlanetaryAvasthasView: React.FC<Props> = ({ planetaryAvasthas }) =>
 
           const fruitColor =
             avastha.fruitPercentage >= 75
-              ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+              ? 'text-dj-good bg-dj-good/10 border-dj-good/30'
               : avastha.fruitPercentage >= 40
-              ? 'text-amber-400 bg-amber-500/10 border-amber-500/30'
-              : 'text-rose-400 bg-rose-500/10 border-rose-500/30';
+              ? 'text-dj-accent bg-dj-accent/10 border-dj-accent/30'
+              : 'text-dj-bad bg-dj-bad/10 border-dj-bad/30';
 
           const deeptadiBadge =
             avastha.deeptadiAvastha === 'Deepta' || avastha.deeptadiAvastha === 'Swastha'
-              ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+              ? 'bg-dj-accent/20 text-dj-accent border-dj-accent/40'
               : avastha.deeptadiAvastha === 'Mudita' || avastha.deeptadiAvastha === 'Shanta'
-              ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
-              : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+              ? 'bg-dj-info/20 text-dj-info border-dj-info/40'
+              : 'bg-dj-bad/20 text-dj-bad border-dj-bad/40';
 
           return (
             <div
               key={pName}
-              className="bg-cosmic-950/85 border border-slate-800 hover:border-cosmic-gold/40 rounded-2xl p-4 flex flex-col justify-between transition-colors"
+              className="bg-dj-surface/85 border border-dj-line hover:border-dj-accent/40 rounded-2xl p-4 flex flex-col justify-between transition-colors"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-cosmic-gold" />
-                    <span className="text-sm font-bold text-slate-100 font-serif">{tGraha(pName)}</span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-dj-accent" />
+                    <span className="text-sm font-bold text-dj-text font-serif">{tGraha(pName)}</span>
                   </div>
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-lg border ${fruitColor}`}>
                     {formatNumber(avastha.fruitPercentage)}% {pick({ en: 'Fruit', hi: 'फल', or: 'ଫଳ' })}
@@ -71,25 +71,25 @@ export const PlanetaryAvasthasView: React.FC<Props> = ({ planetaryAvasthas }) =>
                 </div>
 
                 <div className="space-y-2 mb-3 text-xs">
-                  <div className="bg-slate-900/90 p-2 rounded-xl border border-slate-800 flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-slate-400">{pick({ en: 'Baladi:', hi: 'बालादि:', or: 'ବଳାଦି:' })}</span>
-                    <span className="font-semibold text-slate-200">{avastha.baladiName[language]}</span>
+                  <div className="bg-dj-surface-2/90 p-2 rounded-xl border border-dj-line flex items-center justify-between">
+                    <span className="text-[0.6875rem] uppercase font-bold text-dj-muted">{pick({ en: 'Baladi:', hi: 'बालादि:', or: 'ବଳାଦି:' })}</span>
+                    <span className="font-semibold text-dj-text">{avastha.baladiName[language]}</span>
                   </div>
 
-                  <div className="bg-slate-900/90 p-2 rounded-xl border border-slate-800 flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-slate-400">{pick({ en: 'Deeptadi:', hi: 'दीप्तादि:', or: 'ଦୀପ୍ତାଦି:' })}</span>
-                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${deeptadiBadge}`}>
+                  <div className="bg-dj-surface-2/90 p-2 rounded-xl border border-dj-line flex items-center justify-between">
+                    <span className="text-[0.6875rem] uppercase font-bold text-dj-muted">{pick({ en: 'Deeptadi:', hi: 'दीप्तादि:', or: 'ଦୀପ୍ତାଦି:' })}</span>
+                    <span className={`px-2 py-0.5 rounded-md text-[0.6875rem] font-semibold border ${deeptadiBadge}`}>
                       {avastha.deeptadiName[language]}
                     </span>
                   </div>
 
-                  <div className="bg-slate-900/90 p-2 rounded-xl border border-slate-800 flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-slate-400">{pick({ en: 'Awareness:', hi: 'जाग्रतादि:', or: 'ଜାଗ୍ରତାଦି:' })}</span>
-                    <span className="font-semibold text-cyan-300">{avastha.jagradadiName[language]}</span>
+                  <div className="bg-dj-surface-2/90 p-2 rounded-xl border border-dj-line flex items-center justify-between">
+                    <span className="text-[0.6875rem] uppercase font-bold text-dj-muted">{pick({ en: 'Awareness:', hi: 'जाग्रतादि:', or: 'ଜାଗ୍ରତାଦି:' })}</span>
+                    <span className="font-semibold text-dj-info">{avastha.jagradadiName[language]}</span>
                   </div>
                 </div>
 
-                <p className="text-[11px] text-slate-300 leading-relaxed border-t border-slate-800/80 pt-2.5">
+                <p className="text-[0.6875rem] text-dj-muted leading-relaxed border-t border-dj-line/80 pt-2.5">
                   {avastha.interpretation[language]}
                 </p>
               </div>

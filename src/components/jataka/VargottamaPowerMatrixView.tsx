@@ -53,17 +53,17 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
   const weakest = ranked[ranked.length - 1];
 
   const powerBarColor = (idx: number) =>
-    idx >= 75 ? 'from-emerald-500 to-green-400'
-      : idx >= 55 ? 'from-amber-500 to-yellow-400'
-      : idx >= 35 ? 'from-indigo-500 to-blue-400'
-      : 'from-rose-500 to-red-400';
+    idx >= 75 ? 'from-dj-good to-dj-good'
+      : idx >= 55 ? 'from-dj-accent to-dj-accent'
+      : idx >= 35 ? 'from-dj-info to-dj-info'
+      : 'from-dj-bad to-dj-bad';
 
   const dignityBadge = (d: PlanetPosition['dignity']) =>
-    d === 'Exalted' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-    : d === 'Moolatrikona' || d === 'Own' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-    : d === 'Debilitated' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-    : d === 'Enemy' ? 'bg-orange-500/20 text-orange-300 border-orange-500/40'
-    : 'bg-slate-500/20 text-slate-300 border-slate-500/40';
+    d === 'Exalted' ? 'bg-dj-good/20 text-dj-good border-dj-good/40'
+    : d === 'Moolatrikona' || d === 'Own' ? 'bg-dj-accent/20 text-dj-accent border-dj-accent/40'
+    : d === 'Debilitated' ? 'bg-dj-bad/20 text-dj-bad border-dj-bad/40'
+    : d === 'Enemy' ? 'bg-dj-accent-2/20 text-dj-accent border-dj-accent/40'
+    : 'bg-dj-muted/20 text-dj-muted border-dj-line/40';
 
   const T = {
     title: language === 'or' ? 'ବର୍ଗୋତ୍ତମ ଓ ଗ୍ରହ ଶକ୍ତି ମାଟ୍ରିକ୍ସ' : language === 'hi' ? 'वर्गोत्तम एवं ग्रह शक्ति मैट्रिक्स' : 'Vargottama & Planetary Power Matrix',
@@ -86,23 +86,23 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
   };
 
   return (
-    <div className="bg-cosmic-900/85 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
+    <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
       {/* Header */}
-      <div className="border-b border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="border-b border-dj-line pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 font-serif">
-            <Gem className="w-5 h-5 text-cosmic-gold" />
+          <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
+            <Gem className="w-5 h-5 text-dj-accent" />
             <span>{T.title}</span>
           </h3>
-          <p className="text-xs text-slate-400 mt-1">{T.subtitle}</p>
+          <p className="text-xs text-dj-muted mt-1">{T.subtitle}</p>
         </div>
         <div className="flex gap-2 flex-wrap text-xs">
-          <div className="bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 px-3 py-1 rounded-xl flex items-center gap-1.5 font-medium">
-            <Crown className="w-3.5 h-3.5 text-emerald-400" />
+          <div className="bg-dj-good/10 border border-dj-good/40 text-dj-good px-3 py-1 rounded-xl flex items-center gap-1.5 font-medium">
+            <Crown className="w-3.5 h-3.5 text-dj-good" />
             <span>{T.strongest}: {strongest ? tGraha(strongest.pName) : '—'}</span>
           </div>
-          <div className="bg-amber-950/80 border border-amber-500/40 text-amber-300 px-3 py-1 rounded-xl flex items-center gap-1.5 font-medium">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+          <div className="bg-dj-accent/10 border border-dj-accent/40 text-dj-accent px-3 py-1 rounded-xl flex items-center gap-1.5 font-medium">
+            <Sparkles className="w-3.5 h-3.5 text-dj-accent" />
             <span>{T.vargottama}: {vargottamaPlanets.length ? vargottamaPlanets.map(p => tGraha(p)).join(', ') : T.none}</span>
           </div>
         </div>
@@ -111,35 +111,35 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
       {/* Mobile Power Matrix Cards */}
       <div className="md:hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {rows.map((r) => (
-          <div key={r.pName} className="rounded-2xl border border-slate-800 bg-cosmic-950/80 p-3 space-y-2">
+          <div key={r.pName} className="rounded-2xl border border-dj-line bg-dj-surface/80 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 font-bold text-sm text-slate-100 font-serif">
-                <span className="w-2.5 h-2.5 rounded-full bg-cosmic-gold shrink-0" />
+              <div className="flex items-center gap-1.5 font-bold text-sm text-dj-text font-serif">
+                <span className="w-2.5 h-2.5 rounded-full bg-dj-accent shrink-0" />
                 <span>{tGraha(r.pName)}</span>
                 {r.isVargottama && (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-sans">
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-dj-good/20 border border-dj-good/40 text-dj-good text-[0.6875rem] font-sans">
                     <Gem className="w-3 h-3" /> {T.vargottama}
                   </span>
                 )}
               </div>
-              <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold shrink-0 ${dignityBadge(r.p.dignity)}`}>
+              <span className={`px-2 py-0.5 rounded-lg border text-[0.6875rem] font-bold shrink-0 ${dignityBadge(r.p.dignity)}`}>
                 {DIGNITY_NAMES_TRILINGUAL[r.p.dignity]?.[language] ?? r.p.dignity}
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-xs text-slate-300 bg-slate-900/65 rounded-xl px-2.5 py-1.5">
-              <span>{T.d1}: <strong className="text-slate-100">{tRashi(r.p.sign)}</strong></span>
-              <span className="text-slate-500">➔</span>
-              <span>{T.d9}: <strong className={r.isVargottama ? 'text-emerald-300' : 'text-slate-200'}>{tRashi(r.p.navamshaSign)}</strong></span>
+            <div className="flex items-center justify-between text-xs text-dj-muted bg-dj-surface-2/65 rounded-xl px-2.5 py-1.5">
+              <span>{T.d1}: <strong className="text-dj-text">{tRashi(r.p.sign)}</strong></span>
+              <span className="text-dj-muted">➔</span>
+              <span>{T.d9}: <strong className={r.isVargottama ? 'text-dj-good' : 'text-dj-text'}>{tRashi(r.p.navamshaSign)}</strong></span>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div className="flex-1 h-2 rounded-full bg-dj-surface-2 overflow-hidden">
                 <div className={`h-full rounded-full bg-gradient-to-r ${powerBarColor(r.powerIndex)}`} style={{ width: `${r.powerIndex}%` }} />
               </div>
-              <span className="text-[11px] font-black text-slate-200 shrink-0">{formatNumber(r.powerIndex)}</span>
-              {r.p.isRetrograde && <RotateCcw className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
-              {r.p.isCombust && <Flame className="w-3.5 h-3.5 text-orange-400 shrink-0" />}
+              <span className="text-[0.6875rem] font-black text-dj-text shrink-0">{formatNumber(r.powerIndex)}</span>
+              {r.p.isRetrograde && <RotateCcw className="w-3.5 h-3.5 text-dj-accent shrink-0" />}
+              {r.p.isCombust && <Flame className="w-3.5 h-3.5 text-dj-accent shrink-0" />}
             </div>
           </div>
         ))}
@@ -149,7 +149,7 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
       <div className="hidden md:block overflow-x-auto mobile-touch-scroll">
         <table className="w-full text-xs sm:text-sm border-collapse min-w-[600px]">
           <thead>
-            <tr className="text-slate-400 border-b border-slate-800">
+            <tr className="text-dj-muted border-b border-dj-line">
               <th className="text-left py-2 px-2 font-semibold">{T.planet}</th>
               <th className="text-center py-2 px-2 font-semibold">{T.d1}</th>
               <th className="text-center py-2 px-2 font-semibold">{T.d9}</th>
@@ -161,40 +161,40 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.pName} className="border-b border-slate-800/60 hover:bg-cosmic-950/40 transition-colors">
-                <td className="py-2.5 px-2 font-bold text-slate-100 font-serif whitespace-nowrap">
-                  <span className="w-2.5 h-2.5 rounded-full bg-cosmic-gold inline-block mr-1.5" />
+              <tr key={r.pName} className="border-b border-dj-line/60 hover:bg-dj-surface/40 transition-colors">
+                <td className="py-2.5 px-2 font-bold text-dj-text font-serif whitespace-nowrap">
+                  <span className="w-2.5 h-2.5 rounded-full bg-dj-accent inline-block mr-1.5" />
                   {tGraha(r.pName)}
                 </td>
-                <td className="py-2.5 px-2 text-center text-slate-300">{tRashi(r.p.sign)}</td>
-                <td className={`py-2.5 px-2 text-center ${r.isVargottama ? 'text-emerald-300 font-bold' : 'text-slate-400'}`}>
+                <td className="py-2.5 px-2 text-center text-dj-muted">{tRashi(r.p.sign)}</td>
+                <td className={`py-2.5 px-2 text-center ${r.isVargottama ? 'text-dj-good font-bold' : 'text-dj-muted'}`}>
                   {tRashi(r.p.navamshaSign)}
                 </td>
                 <td className="py-2.5 px-2 text-center">
-                  <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold ${dignityBadge(r.p.dignity)}`}>
+                  <span className={`px-2 py-0.5 rounded-lg border text-[0.6875rem] font-bold ${dignityBadge(r.p.dignity)}`}>
                     {DIGNITY_NAMES_TRILINGUAL[r.p.dignity]?.[language] ?? r.p.dignity}
                   </span>
                 </td>
                 <td className="py-2.5 px-2 text-center">
                   {r.isVargottama ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-300 font-black" title={T.vargottama}>
+                    <span className="inline-flex items-center gap-1 text-dj-good font-black" title={T.vargottama}>
                       <Gem className="w-3.5 h-3.5" />✓
                     </span>
-                  ) : <span className="text-slate-600">—</span>}
+                  ) : <span className="text-dj-muted">—</span>}
                 </td>
                 <td className="py-2.5 px-2 text-center">
                   <span className="inline-flex items-center gap-1.5">
-                    {r.p.isRetrograde ? <RotateCcw className="w-3.5 h-3.5 text-amber-400" /> : null}
-                    {r.p.isCombust ? <Flame className="w-3.5 h-3.5 text-orange-400" /> : null}
-                    {!r.p.isRetrograde && !r.p.isCombust ? <span className="text-slate-600">—</span> : null}
+                    {r.p.isRetrograde ? <RotateCcw className="w-3.5 h-3.5 text-dj-accent" /> : null}
+                    {r.p.isCombust ? <Flame className="w-3.5 h-3.5 text-dj-accent" /> : null}
+                    {!r.p.isRetrograde && !r.p.isCombust ? <span className="text-dj-muted">—</span> : null}
                   </span>
                 </td>
                 <td className="py-2.5 px-2">
                   <div className="flex items-center gap-2">
-                    <div className="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+                    <div className="flex-1 h-2 rounded-full bg-dj-surface-2 overflow-hidden">
                       <div className={`h-full rounded-full bg-gradient-to-r ${powerBarColor(r.powerIndex)}`} style={{ width: `${r.powerIndex}%` }} />
                     </div>
-                    <span className="text-[11px] font-black text-slate-200 w-8 text-right">{formatNumber(r.powerIndex)}</span>
+                    <span className="text-[0.6875rem] font-black text-dj-text w-8 text-right">{formatNumber(r.powerIndex)}</span>
                   </div>
                 </td>
               </tr>
@@ -205,33 +205,33 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
 
       {/* Ranking + Insight Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-emerald-950/50 border border-emerald-500/30 rounded-2xl p-3 flex items-center gap-3">
-          <Crown className="w-6 h-6 text-emerald-400 shrink-0" />
+        <div className="bg-dj-good/10 border border-dj-good/30 rounded-2xl p-3 flex items-center gap-3">
+          <Crown className="w-6 h-6 text-dj-good shrink-0" />
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-emerald-300/80 font-bold">{T.strongest}</div>
-            <div className="text-sm font-black text-slate-100">{strongest ? `${tGraha(strongest.pName)} (${formatNumber(strongest.powerIndex)})` : '—'}</div>
+            <div className="text-[0.6875rem] uppercase tracking-wider text-dj-good/80 font-bold">{T.strongest}</div>
+            <div className="text-sm font-black text-dj-text">{strongest ? `${tGraha(strongest.pName)} (${formatNumber(strongest.powerIndex)})` : '—'}</div>
           </div>
         </div>
-        <div className="bg-rose-950/50 border border-rose-500/30 rounded-2xl p-3 flex items-center gap-3">
-          <ShieldAlert className="w-6 h-6 text-rose-400 shrink-0" />
+        <div className="bg-dj-bad/10 border border-dj-bad/30 rounded-2xl p-3 flex items-center gap-3">
+          <ShieldAlert className="w-6 h-6 text-dj-bad shrink-0" />
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-rose-300/80 font-bold">{T.weakest}</div>
-            <div className="text-sm font-black text-slate-100">{weakest ? `${tGraha(weakest.pName)} (${formatNumber(weakest.powerIndex)})` : '—'}</div>
+            <div className="text-[0.6875rem] uppercase tracking-wider text-dj-bad/80 font-bold">{T.weakest}</div>
+            <div className="text-sm font-black text-dj-text">{weakest ? `${tGraha(weakest.pName)} (${formatNumber(weakest.powerIndex)})` : '—'}</div>
           </div>
         </div>
-        <div className="bg-indigo-950/50 border border-indigo-500/30 rounded-2xl p-3 flex items-center gap-3">
-          <TrendingUp className="w-6 h-6 text-indigo-400 shrink-0" />
+        <div className="bg-dj-info/10 border border-dj-info/30 rounded-2xl p-3 flex items-center gap-3">
+          <TrendingUp className="w-6 h-6 text-dj-info shrink-0" />
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-indigo-300/80 font-bold">{T.vargottama}</div>
-            <div className="text-sm font-black text-slate-100">{formatNumber(vargottamaPlanets.length)} / {formatNumber(planetList.length)}</div>
+            <div className="text-[0.6875rem] uppercase tracking-wider text-dj-info/80 font-bold">{T.vargottama}</div>
+            <div className="text-sm font-black text-dj-text">{formatNumber(vargottamaPlanets.length)} / {formatNumber(planetList.length)}</div>
           </div>
         </div>
       </div>
 
       {/* Classical Note */}
-      <div className="bg-cosmic-950/75 border border-slate-800 rounded-2xl p-3 flex items-start gap-2.5">
-        <Info className="w-4 h-4 text-cosmic-gold shrink-0 mt-0.5" />
-        <p className="text-xs text-slate-300 leading-relaxed">{T.note}</p>
+      <div className="bg-dj-surface/75 border border-dj-line rounded-2xl p-3 flex items-start gap-2.5">
+        <Info className="w-4 h-4 text-dj-accent shrink-0 mt-0.5" />
+        <p className="text-xs text-dj-muted leading-relaxed">{T.note}</p>
       </div>
     </div>
   );

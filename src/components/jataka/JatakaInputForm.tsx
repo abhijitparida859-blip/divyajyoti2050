@@ -112,18 +112,18 @@ const RASHI_SPECS: Record<string, {
   glowBg: string;
   lord: PlanetName;
 }> = {
-  Mesha:     { glyph: '♈\uFE0E', or: 'ମେଷ', hi: 'मेष', en: 'Aries', element: 'Agni', elementColor: '#f97316', glowBg: 'from-orange-500/30 via-red-600/20 to-amber-500/30', lord: 'Mangala' },
-  Vrishabha: { glyph: '♉\uFE0E', or: 'ବୃଷ', hi: 'वृषभ', en: 'Taurus', element: 'Prithvi', elementColor: '#10b981', glowBg: 'from-emerald-500/30 via-teal-600/20 to-green-500/30', lord: 'Shukra' },
-  Mithuna:   { glyph: '♊\uFE0E', or: 'ମିଥୁନ', hi: 'मिथुन', en: 'Gemini', element: 'Vayu', elementColor: '#06b6d4', glowBg: 'from-cyan-500/30 via-sky-600/20 to-blue-500/30', lord: 'Budha' },
-  Karka:     { glyph: '♋\uFE0E', or: 'କର୍କଟ', hi: 'कर्क', en: 'Cancer', element: 'Jala', elementColor: '#3b82f6', glowBg: 'from-blue-500/30 via-indigo-600/20 to-sky-500/30', lord: 'Chandra' },
-  Simha:     { glyph: '♌\uFE0E', or: 'ସିଂହ', hi: 'सिंह', en: 'Leo', element: 'Agni', elementColor: '#f59e0b', glowBg: 'from-amber-500/30 via-orange-600/20 to-yellow-500/30', lord: 'Surya' },
-  Kanya:     { glyph: '♍\uFE0E', or: 'କନ୍ୟା', hi: 'कन्या', en: 'Virgo', element: 'Prithvi', elementColor: '#059669', glowBg: 'from-emerald-600/30 via-green-600/20 to-teal-500/30', lord: 'Budha' },
-  Tula:      { glyph: '♎\uFE0E', or: 'ତୁଳା', hi: 'तुला', en: 'Libra', element: 'Vayu', elementColor: '#0ea5e9', glowBg: 'from-sky-500/30 via-cyan-600/20 to-indigo-500/30', lord: 'Shukra' },
-  Vrischika: { glyph: '♏\uFE0E', or: 'ବିଛା', hi: 'वृश्चिक', en: 'Scorpio', element: 'Jala', elementColor: '#818cf8', glowBg: 'from-indigo-500/30 via-purple-600/20 to-violet-500/30', lord: 'Mangala' },
-  Dhanu:     { glyph: '♐\uFE0E', or: 'ଧନୁ', hi: 'धनु', en: 'Sagittarius', element: 'Agni', elementColor: '#ea580c', glowBg: 'from-orange-500/30 via-amber-600/20 to-red-500/30', lord: 'Guru' },
-  Makara:    { glyph: '♑\uFE0E', or: 'ମକର', hi: 'मकर', en: 'Capricorn', element: 'Prithvi', elementColor: '#14b8a6', glowBg: 'from-teal-500/30 via-emerald-600/20 to-cyan-500/30', lord: 'Shani' },
-  Kumbha:    { glyph: '♒\uFE0E', or: 'କୁମ୍ଭ', hi: 'कुम्भ', en: 'Aquarius', element: 'Vayu', elementColor: '#38bdf8', glowBg: 'from-cyan-500/30 via-blue-600/20 to-indigo-500/30', lord: 'Shani' },
-  Meena:     { glyph: '♓\uFE0E', or: 'ମୀନ', hi: 'मीन', en: 'Pisces', element: 'Jala', elementColor: '#8b5cf6', glowBg: 'from-violet-500/30 via-indigo-600/20 to-blue-500/30', lord: 'Guru' },
+  Mesha:     { glyph: '♈\uFE0E', or: 'ମେଷ', hi: 'मेष', en: 'Aries', element: 'Agni', elementColor: '#f97316', glowBg: 'from-dj-accent-2/30 via-dj-bad/20 to-dj-accent/30', lord: 'Mangala' },
+  Vrishabha: { glyph: '♉\uFE0E', or: 'ବୃଷ', hi: 'वृषभ', en: 'Taurus', element: 'Prithvi', elementColor: '#10b981', glowBg: 'from-dj-good/30 via-dj-good/20 to-dj-good/30', lord: 'Shukra' },
+  Mithuna:   { glyph: '♊\uFE0E', or: 'ମିଥୁନ', hi: 'मिथुन', en: 'Gemini', element: 'Vayu', elementColor: '#06b6d4', glowBg: 'from-dj-info/30 via-dj-info/20 to-dj-info/30', lord: 'Budha' },
+  Karka:     { glyph: '♋\uFE0E', or: 'କର୍କଟ', hi: 'कर्क', en: 'Cancer', element: 'Jala', elementColor: '#3b82f6', glowBg: 'from-dj-info/30 via-dj-info/20 to-dj-info/30', lord: 'Chandra' },
+  Simha:     { glyph: '♌\uFE0E', or: 'ସିଂହ', hi: 'सिंह', en: 'Leo', element: 'Agni', elementColor: '#f59e0b', glowBg: 'from-dj-accent/30 via-dj-accent-2/20 to-dj-accent/30', lord: 'Surya' },
+  Kanya:     { glyph: '♍\uFE0E', or: 'କନ୍ୟା', hi: 'कन्या', en: 'Virgo', element: 'Prithvi', elementColor: '#059669', glowBg: 'from-dj-good/30 via-dj-good/20 to-dj-good/30', lord: 'Budha' },
+  Tula:      { glyph: '♎\uFE0E', or: 'ତୁଳା', hi: 'तुला', en: 'Libra', element: 'Vayu', elementColor: '#0ea5e9', glowBg: 'from-dj-info/30 via-dj-info/20 to-dj-info/30', lord: 'Shukra' },
+  Vrischika: { glyph: '♏\uFE0E', or: 'ବିଛା', hi: 'वृश्चिक', en: 'Scorpio', element: 'Jala', elementColor: '#818cf8', glowBg: 'from-dj-info/30 via-dj-info/20 to-dj-info/30', lord: 'Mangala' },
+  Dhanu:     { glyph: '♐\uFE0E', or: 'ଧନୁ', hi: 'धनु', en: 'Sagittarius', element: 'Agni', elementColor: '#ea580c', glowBg: 'from-dj-accent-2/30 via-dj-accent/20 to-dj-bad/30', lord: 'Guru' },
+  Makara:    { glyph: '♑\uFE0E', or: 'ମକର', hi: 'मकर', en: 'Capricorn', element: 'Prithvi', elementColor: '#14b8a6', glowBg: 'from-dj-good/30 via-dj-good/20 to-dj-info/30', lord: 'Shani' },
+  Kumbha:    { glyph: '♒\uFE0E', or: 'କୁମ୍ଭ', hi: 'कुम्भ', en: 'Aquarius', element: 'Vayu', elementColor: '#38bdf8', glowBg: 'from-dj-info/30 via-dj-info/20 to-dj-info/30', lord: 'Shani' },
+  Meena:     { glyph: '♓\uFE0E', or: 'ମୀନ', hi: 'मीन', en: 'Pisces', element: 'Jala', elementColor: '#8b5cf6', glowBg: 'from-dj-info/30 via-dj-info/20 to-dj-info/30', lord: 'Guru' },
 };
 
 const VARA_INFO = [
@@ -345,19 +345,19 @@ export const JatakaInputForm: React.FC<Props> = ({
       className={
         sheetMode
           ? 'relative space-y-3.5'
-          : 'relative rounded-3xl border border-amber-400/35 bg-gradient-to-br from-[#0e162c] via-[#090f20] to-[#050812] p-3.5 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.68)] space-y-4'
+          : 'relative rounded-3xl border border-dj-accent/35 bg-gradient-to-br from-dj-surface via-dj-surface to-dj-surface p-3.5 sm:p-5 shadow-lg space-y-4'
       }
     >
       {/* Crisp Gold Crown Accent Line (Zero overflow-hidden so location dropdown never clips!) */}
       {!sheetMode && (
         <>
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] rounded-t-3xl bg-gradient-to-r from-transparent via-amber-400/80 to-transparent" />
-          <div className="pointer-events-none absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-amber-500/25 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] rounded-t-3xl bg-gradient-to-r from-transparent via-dj-accent/80 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-dj-accent/25 to-transparent" />
         </>
       )}
 
       {/* ===== 1. ROYAL 3D JYOTISHA CREST HERO & CONTROL DOCK ===== (kept mounted but hidden in the phone sheet so the photo <input> still works) */}
-      <div className={`relative z-10 flex-col gap-3 border-b border-amber-400/15 pb-3.5 ${sheetMode ? 'hidden' : 'flex'}`}>
+      <div className={`relative z-10 flex-col gap-3 border-b border-dj-accent/15 pb-3.5 ${sheetMode ? 'hidden' : 'flex'}`}>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Left: Photorealistic 3D 24K Gold Jyotisha Crest Medallion (or Native Portrait Photo!) + Native Title */}
           <div className="flex items-center gap-3 sm:gap-5 min-w-0">
@@ -387,8 +387,8 @@ export const JatakaInputForm: React.FC<Props> = ({
               }`}
             >
               {/* Outer Sculpted 24K Gold Bezel */}
-              <div className="w-full h-full rounded-full p-[3px] bg-gradient-to-br from-amber-200 via-amber-500 to-amber-800 shadow-[0_12px_30px_rgba(0,0,0,0.85),0_0_22px_rgba(245,158,11,0.28)]">
-                <div className="w-full h-full rounded-full overflow-hidden bg-[#070d1f] ring-1 ring-inset ring-amber-200/40">
+              <div className="w-full h-full rounded-full p-[3px] bg-gradient-to-br from-dj-accent via-dj-accent to-dj-accent shadow-lg">
+                <div className="w-full h-full rounded-full overflow-hidden bg-dj-surface ring-1 ring-inset ring-dj-accent/40">
                   {nativePhotoUrl ? (
                     <img
                       data-testid="jataka-medallion-native-photo"
@@ -413,22 +413,22 @@ export const JatakaInputForm: React.FC<Props> = ({
               </div>
               {/* Quick Camera Pill at Top-Left Rim when photo upload is enabled */}
               {setNativePhotoUrl && (
-                <span className="absolute -top-1 -left-1 w-6 h-6 rounded-full bg-amber-400 text-slate-950 border-2 border-[#091227] shadow flex items-center justify-center">
+                <span className="absolute -top-1 -left-1 w-6 h-6 rounded-full bg-dj-accent text-dj-on-accent border-2 border-dj-line shadow flex items-center justify-center">
                   <Camera className="w-3 h-3" />
                 </span>
               )}
               {/* Sculpted Metallic Rashi Coin Inset at Bottom-Right Rim */}
               <div
                 title={`${localizedPrimaryRashi} (${localizedLagnaSign})`}
-                className="absolute -bottom-1 -right-1 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#091227] border-2 border-amber-300 shadow-[0_4px_12px_rgba(0,0,0,0.85)] flex items-center justify-center"
+                className="absolute -bottom-1 -right-1 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-dj-surface border-2 border-dj-accent shadow-lg flex items-center justify-center"
               >
                 <RashiEmblem sign={primaryRashiKey} size={24} variant="cosmic" />
               </div>
             </div>
 
             <div className="min-w-0 flex-1 space-y-1">
-              <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] sm:text-[11px] font-bold tracking-wide text-amber-200">
-                <Sparkles className="w-3 h-3 shrink-0 text-amber-300" />
+              <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-dj-accent/15 border border-dj-accent/35 text-[0.6875rem] sm:text-[0.6875rem] font-bold tracking-wide text-dj-accent">
+                <Sparkles className="w-3 h-3 shrink-0 text-dj-accent" />
                 <span>
                   {language === 'or'
                     ? 'ପ୍ରାମାଣିକ ପରାଶରୀ ସିଦ୍ଧାନ୍ତ କୁଣ୍ଡଳୀ ଷ୍ଟୁଡିଓ'
@@ -438,47 +438,47 @@ export const JatakaInputForm: React.FC<Props> = ({
                 </span>
               </div>
 
-              <h2 className="text-lg sm:text-[28px] font-extrabold font-sans tracking-tight text-white leading-tight break-words">
-                <span className="bg-gradient-to-r from-amber-100 via-amber-200 to-yellow-300 bg-clip-text text-transparent">
+              <h2 className="text-lg sm:text-[1.75rem] font-extrabold font-sans tracking-tight text-dj-text leading-tight break-words">
+                <span className="bg-gradient-to-r from-dj-accent via-dj-accent to-dj-accent bg-clip-text text-transparent">
                   {heroDisplayName}
                 </span>{' '}
                 {nativeName.trim().length > 0 && (
-                  <span className="text-slate-300 font-semibold text-xs sm:text-lg whitespace-nowrap">
+                  <span className="text-dj-muted font-semibold text-xs sm:text-lg whitespace-nowrap">
                     • {language === 'or' ? 'ବୈଦିକ ଜନ୍ମ କୁଣ୍ଡଳୀ' : language === 'hi' ? 'वैदिक जन्म कुण्डली' : 'Vedic Birth Chart'}
                   </span>
                 )}
               </h2>
 
               {/* Compact Birth Summary Line (Always visible on mobile even when form is collapsed!) */}
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-amber-200/95 font-semibold">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.6875rem] text-dj-accent/95 font-semibold">
                 <span>📅 {localizedBirthDateLabel}</span>
-                <span className="text-slate-500">•</span>
+                <span className="text-dj-muted">•</span>
                 <span>
                   🕒 {formatNumber(String(hour12).padStart(2, '0'))}:{formatNumber(String(minutes).padStart(2, '0'))}:{formatNumber(String(seconds).padStart(2, '0'))}{' '}
                   {isPM
                     ? (language === 'or' ? 'ଅପରାହ୍ନ' : language === 'hi' ? 'अपराह्न' : 'PM')
                     : (language === 'or' ? 'ପୂର୍ବାହ୍ନ' : language === 'hi' ? 'पूर्वाह्न' : 'AM')}
                 </span>
-                <span className="text-slate-500">•</span>
-                <span className="inline-flex items-center gap-1 text-slate-200">
-                  <Globe className="w-3 h-3 text-amber-400 shrink-0" />
+                <span className="text-dj-muted">•</span>
+                <span className="inline-flex items-center gap-1 text-dj-text">
+                  <Globe className="w-3 h-3 text-dj-accent shrink-0" />
                   <span>{activePlaceWithState}</span>
                 </span>
               </div>
 
               {/* Unified High-Contrast Telemetry Strip (Sign-Relative DMS) */}
-              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] sm:text-xs text-slate-200 pt-0.5">
+              <div className="flex flex-wrap items-center gap-1.5 text-[0.6875rem] sm:text-xs text-dj-text pt-0.5">
                 {!sameRashiAndLagna && (
-                  <span className="inline-flex items-center gap-1 bg-indigo-950/90 border border-indigo-400/40 text-indigo-100 px-2 py-0.5 rounded-lg font-bold">
+                  <span className="inline-flex items-center gap-1 bg-dj-info/10 border border-dj-info/40 text-dj-info px-2 py-0.5 rounded-lg font-bold">
                     <RashiEmblem sign={primaryRashiKey} size={14} variant="cosmic" />
                     <span>{language === 'or' ? 'ରାଶି' : language === 'hi' ? 'राशि' : 'Moon'}: {tRashi(primaryRashiKey as any)}</span>
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1 bg-amber-950/75 border border-amber-400/45 text-amber-100 px-2 py-0.5 rounded-lg font-bold">
+                <span className="inline-flex items-center gap-1 bg-dj-accent/10 border border-dj-accent/45 text-dj-accent px-2 py-0.5 rounded-lg font-bold">
                   <RashiEmblem sign={ascSign} size={14} variant="cosmic" />
                   <span>{t('ascendant')}: {tRashi(ascSign)} ({ascSignDMS})</span>
                 </span>
-                <span className="hidden sm:inline-flex items-center gap-1 bg-slate-900/90 border border-slate-700/80 px-2.5 py-0.5 rounded-lg text-slate-200 font-medium">
+                <span className="hidden sm:inline-flex items-center gap-1 bg-dj-surface-2/90 border border-dj-line/80 px-2.5 py-0.5 rounded-lg text-dj-text font-medium">
                   {localizedElement} • {localizedLord}
                 </span>
               </div>
@@ -491,7 +491,7 @@ export const JatakaInputForm: React.FC<Props> = ({
               type="button"
               data-testid="jataka-mobile-edit-toggle"
               onClick={() => setMobileFormOpen(v => !v)}
-              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 text-xs font-black shadow-md active:scale-95 cursor-pointer"
+              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent text-xs font-black shadow-md active:scale-95 cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>
@@ -502,14 +502,14 @@ export const JatakaInputForm: React.FC<Props> = ({
               {mobileFormOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
 
-            <div className="flex items-center bg-[#060a16] border border-amber-400/25 p-1 rounded-xl shrink-0">
+            <div className="flex items-center bg-dj-surface border border-dj-accent/25 p-1 rounded-xl shrink-0">
               <button
                 type="button"
                 onClick={() => setDivisionalChart('D1')}
                 className={`px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs rounded-lg font-extrabold transition-colors cursor-pointer ${
                   divisionalChart === 'D1'
-                    ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-sm'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent shadow-sm'
+                    : 'text-dj-muted hover:text-dj-text'
                 }`}
               >
                 {language === 'or' ? 'ଲଗ୍ନ (D1)' : language === 'hi' ? 'लग्न (D1)' : 'Lagna (D1)'}
@@ -519,8 +519,8 @@ export const JatakaInputForm: React.FC<Props> = ({
                 onClick={() => setDivisionalChart('D9')}
                 className={`px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs rounded-lg font-extrabold transition-colors cursor-pointer ${
                   divisionalChart === 'D9'
-                    ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 shadow-sm'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent shadow-sm'
+                    : 'text-dj-muted hover:text-dj-text'
                 }`}
               >
                 {language === 'or' ? 'ନବାଂଶ (D9)' : language === 'hi' ? 'नवांश (D9)' : 'Navamsha (D9)'}
@@ -535,14 +535,14 @@ export const JatakaInputForm: React.FC<Props> = ({
       {/* ===== 2. CRISP 3-COLUMN BENTO INPUT CONSOLE (ZERO BLUR, PHONE-READY CONTRAST) ===== */}
       <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {/* Bento Card 1: Name, Compact Trilingual Bar & Segmented Gender */}
-        <div className="rounded-2xl border border-slate-700/75 bg-[#0c1428] hover:border-amber-400/45 p-4 flex flex-col justify-between gap-3 transition-colors">
+        <div className="rounded-2xl border border-dj-line/75 bg-dj-surface hover:border-dj-accent/45 p-4 flex flex-col justify-between gap-3 transition-colors">
           <div>
-            <label className="text-xs text-slate-100 font-bold flex items-center justify-between gap-2 mb-2">
-              <span className="flex items-center gap-1.5 text-amber-300">
+            <label className="text-xs text-dj-text font-bold flex items-center justify-between gap-2 mb-2">
+              <span className="flex items-center gap-1.5 text-dj-accent">
                 <User className="w-3.5 h-3.5" />
                 <span>{language === 'or' ? 'ଜାତକଙ୍କ ନାମ' : language === 'hi' ? 'जातक का नाम' : 'Native Name'}</span>
               </span>
-              <span className="text-[10.5px] text-slate-300 font-medium bg-slate-800/90 px-2 py-0.5 rounded-md">
+              <span className="text-[0.6875rem] text-dj-muted font-medium bg-dj-surface-2/90 px-2 py-0.5 rounded-md">
                 {language === 'or' ? 'ତ୍ରୈଭାଷିକ' : language === 'hi' ? 'त्रैभाषिक' : 'Trilingual'}
               </span>
             </label>
@@ -577,7 +577,7 @@ export const JatakaInputForm: React.FC<Props> = ({
                     }
                   }
                 }}
-                className="w-full min-h-[40px] bg-[#060b17] border border-slate-700 focus:border-amber-400 rounded-xl pl-3.5 pr-11 py-2 text-sm text-white font-bold placeholder-slate-400 focus:outline-none transition-colors"
+                className="w-full min-h-[40px] bg-dj-surface border border-dj-line focus:border-dj-accent rounded-xl pl-3.5 pr-11 py-2 text-sm text-dj-text font-bold placeholder-dj-muted focus:outline-none transition-colors"
               />
               <button
                 type="button"
@@ -592,25 +592,25 @@ export const JatakaInputForm: React.FC<Props> = ({
                 }
                 className={`absolute right-1.5 p-1.5 rounded-lg border transition-all cursor-pointer ${
                   isListeningName
-                    ? 'bg-rose-500 text-white border-rose-300 animate-pulse shadow-lg'
-                    : 'bg-amber-500/20 hover:bg-amber-400 text-amber-300 hover:text-slate-950 border-amber-400/35'
+                    ? 'bg-dj-bad text-dj-on-accent border-dj-bad animate-pulse shadow-lg'
+                    : 'bg-dj-accent/20 hover:bg-dj-accent text-dj-accent hover:text-dj-on-accent border-dj-accent/35'
                 }`}
               >
                 {isListeningName ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
               </button>
             </div>
             {voiceFeedback && (
-              <div className="mt-1.5 text-[10.5px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-400/30 rounded-lg px-2.5 py-1">
+              <div className="mt-1.5 text-[0.6875rem] font-bold text-dj-good bg-dj-good/10 border border-dj-good/30 rounded-lg px-2.5 py-1">
                 {voiceFeedback}
               </div>
             )}
             {nativeName.trim().length > 0 && (
-              <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-[#070d1b] border border-slate-800 text-[11px] text-slate-200 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="text-amber-300 font-semibold">{getLocalizedNativeName(nativeName, language)}</span>
+              <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-dj-surface border border-dj-line text-[0.6875rem] text-dj-text flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="text-dj-accent font-semibold">{getLocalizedNativeName(nativeName, language)}</span>
                 {trilingualName.en && trilingualName.en !== getLocalizedNativeName(nativeName, language) && (
                   <>
-                    <span className="text-slate-600">•</span>
-                    <span className="text-slate-300">{trilingualName.en}</span>
+                    <span className="text-dj-muted">•</span>
+                    <span className="text-dj-muted">{trilingualName.en}</span>
                   </>
                 )}
               </div>
@@ -618,18 +618,18 @@ export const JatakaInputForm: React.FC<Props> = ({
 
             {/* Optional Native Portrait Photo Picker (Prints on A4 PDF & WhatsApp Status Card!) */}
             {setNativePhotoUrl && (
-              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-[#070d1b] border border-amber-400/25 px-2.5 py-1.5">
+              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-dj-surface border border-dj-accent/25 px-2.5 py-1.5">
                 <div className="flex items-center gap-2 min-w-0">
                   {nativePhotoUrl ? (
                     <img
                       src={nativePhotoUrl}
                       alt={heroDisplayName}
-                      className="w-7 h-7 rounded-full object-cover border border-amber-400 shrink-0"
+                      className="w-7 h-7 rounded-full object-cover border border-dj-accent shrink-0"
                     />
                   ) : (
-                    <Camera className="w-4 h-4 text-amber-400 shrink-0" />
+                    <Camera className="w-4 h-4 text-dj-accent shrink-0" />
                   )}
-                  <span className="text-[11px] text-slate-300 truncate">
+                  <span className="text-[0.6875rem] text-dj-muted truncate">
                     {nativePhotoUrl
                       ? (language === 'or' ? 'ଫଟୋ ଯୋଡ଼ାଯାଇଛି (PDF/କାର୍ଡ)' : language === 'hi' ? 'फोटो जुड़ा है (PDF/कार्ड)' : 'Photo added (PDF/Card)')
                       : (language === 'or' ? 'ଜାତକଙ୍କ ଫଟୋ (PDF ଓ କାର୍ଡ)' : language === 'hi' ? 'जातक का फोटो (PDF व कार्ड)' : 'Native Photo (PDF/Card)')}
@@ -640,7 +640,7 @@ export const JatakaInputForm: React.FC<Props> = ({
                     type="button"
                     data-testid="jataka-photo-upload-btn"
                     onClick={() => photoInputRef.current?.click()}
-                    className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400 text-amber-200 hover:text-slate-950 border border-amber-400/40 text-[10.5px] font-extrabold transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-dj-accent/20 hover:bg-dj-accent text-dj-accent hover:text-dj-on-accent border border-dj-accent/40 text-[0.6875rem] font-extrabold transition-colors cursor-pointer"
                   >
                     {nativePhotoUrl
                       ? (language === 'or' ? 'ବଦଳାନ୍ତୁ' : language === 'hi' ? 'बदलें' : 'Change')
@@ -652,7 +652,7 @@ export const JatakaInputForm: React.FC<Props> = ({
                       data-testid="jataka-photo-remove-btn"
                       onClick={() => setNativePhotoUrl('')}
                       title={language === 'or' ? 'ଫଟୋ ହଟାନ୍ତୁ' : language === 'hi' ? 'फोटो हटाएँ' : 'Remove photo'}
-                      className="p-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-400/30 cursor-pointer"
+                      className="p-1 rounded-lg bg-dj-bad/15 hover:bg-dj-bad/30 text-dj-bad border border-dj-bad/30 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -664,10 +664,10 @@ export const JatakaInputForm: React.FC<Props> = ({
 
           {/* Segmented Horizontal Gender Control */}
           <div>
-            <span className="text-[11px] text-slate-300 font-semibold block mb-1.5">
+            <span className="text-[0.6875rem] text-dj-muted font-semibold block mb-1.5">
               {language === 'or' ? 'ଲିଙ୍ଗ' : language === 'hi' ? 'लिंग' : 'Gender'}
             </span>
-            <div className="grid grid-cols-3 p-1 rounded-xl bg-[#060b17] border border-slate-800 gap-1">
+            <div className="grid grid-cols-3 p-1 rounded-xl bg-dj-surface border border-dj-line gap-1">
               {([['male', 'ପୁରୁଷ', 'पुरुष', 'Male'], ['female', 'ମହିଳା', 'स्त्री', 'Female'], ['other', 'ଅନ୍ୟ', 'अन्य', 'Other']] as const).map(([g, or, hi, en]) => (
                 <button
                   key={g}
@@ -675,8 +675,8 @@ export const JatakaInputForm: React.FC<Props> = ({
                   onClick={() => setGender(g)}
                   className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                     gender === g
-                      ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black shadow-sm'
-                      : 'text-slate-300 hover:text-white'
+                      ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-black shadow-sm'
+                      : 'text-dj-muted hover:text-dj-text'
                   }`}
                 >
                   {language === 'or' ? or : language === 'hi' ? hi : en}
@@ -687,14 +687,14 @@ export const JatakaInputForm: React.FC<Props> = ({
         </div>
 
         {/* Bento Card 2: Birth Date & Live Solar Horizon Arc SVG */}
-        <div className="rounded-2xl border border-slate-700/75 bg-[#0c1428] hover:border-amber-400/45 p-4 flex flex-col justify-between gap-2.5 transition-colors">
+        <div className="rounded-2xl border border-dj-line/75 bg-dj-surface hover:border-dj-accent/45 p-4 flex flex-col justify-between gap-2.5 transition-colors">
           <div>
-            <label className="text-xs text-slate-100 font-bold flex items-center justify-between gap-2 mb-2">
-              <span className="flex items-center gap-1.5 text-orange-300">
+            <label className="text-xs text-dj-text font-bold flex items-center justify-between gap-2 mb-2">
+              <span className="flex items-center gap-1.5 text-dj-accent">
                 <Calendar className="w-3.5 h-3.5" />
                 <span>{language === 'or' ? 'ଜନ୍ମ ତାରିଖ' : language === 'hi' ? 'जन्म तिथि' : 'Birth Date'}</span>
               </span>
-              <span className="text-[10.5px] text-amber-200 font-bold bg-amber-500/15 px-2 py-0.5 rounded-md border border-amber-400/30">
+              <span className="text-[0.6875rem] text-dj-accent font-bold bg-dj-accent/15 px-2 py-0.5 rounded-md border border-dj-accent/30">
                 {language === 'or' ? currentVara.or : language === 'hi' ? currentVara.hi : currentVara.en}
               </span>
             </label>
@@ -707,7 +707,7 @@ export const JatakaInputForm: React.FC<Props> = ({
                 max="2150-12-31"
                 value={birthDateStr}
                 onChange={(e) => setBirthDateStr(e.target.value)}
-                className="w-full min-h-[40px] bg-[#060b17] border border-slate-700 focus:border-amber-400 rounded-xl pl-3.5 pr-11 py-2 text-sm text-white font-bold focus:outline-none cursor-pointer"
+                className="w-full min-h-[40px] bg-dj-surface border border-dj-line focus:border-dj-accent rounded-xl pl-3.5 pr-11 py-2 text-sm text-dj-text font-bold focus:outline-none cursor-pointer"
               />
               <button
                 type="button"
@@ -715,18 +715,18 @@ export const JatakaInputForm: React.FC<Props> = ({
                   try { dateInputRef.current?.showPicker?.(); } catch { dateInputRef.current?.focus(); }
                 }}
                 title={language === 'or' ? 'କ୍ୟାଲେଣ୍ଡର ଖୋଲନ୍ତୁ' : language === 'hi' ? 'कैलेंडर खोलें' : 'Open Calendar'}
-                className="absolute right-1.5 p-1.5 bg-amber-500/20 hover:bg-amber-400 text-amber-300 hover:text-slate-950 rounded-lg transition-colors cursor-pointer border border-amber-400/35"
+                className="absolute right-1.5 p-1.5 bg-dj-accent/20 hover:bg-dj-accent text-dj-accent hover:text-dj-on-accent rounded-lg transition-colors cursor-pointer border border-dj-accent/35"
               >
                 <Calendar className="w-4 h-4" />
               </button>
             </div>
-            <div className="mt-1.5 text-[11px] font-semibold text-amber-200/90 px-1">
+            <div className="mt-1.5 text-[0.6875rem] font-semibold text-dj-accent/90 px-1">
               {localizedBirthDateLabel}
             </div>
           </div>
 
           {/* Live Astronomical Solar Horizon Arc Visualizer */}
-          <div className="rounded-xl bg-[#070d1b] border border-slate-800 px-3 py-2">
+          <div className="rounded-xl bg-dj-surface border border-dj-line px-3 py-2">
             <svg viewBox="0 0 220 58" className="w-full h-11 overflow-visible">
               <line x1="12" y1="52" x2="208" y2="52" stroke="#334155" strokeWidth="1.2" strokeDasharray="3 3" />
               <path
@@ -742,11 +742,11 @@ export const JatakaInputForm: React.FC<Props> = ({
               <circle cx={orbX} cy={orbY} r="7.5" fill={solarInfo.isDayBirth ? '#f59e0b' : '#818cf8'} opacity="0.28" />
               <circle cx={orbX} cy={orbY} r="4.2" fill={solarInfo.isDayBirth ? '#fde047' : '#c7d2fe'} />
             </svg>
-            <div className="flex items-center justify-between text-[10.5px] pt-1 border-t border-slate-800">
-              <span className="text-amber-300 font-semibold">
+            <div className="flex items-center justify-between text-[0.6875rem] pt-1 border-t border-dj-line">
+              <span className="text-dj-accent font-semibold">
                 {language === 'or' ? 'ସୂର୍ଯ୍ୟୋଦୟ' : language === 'hi' ? 'सूर्योदय' : 'Sunrise'}: {formatSolarTime(solarInfo.sunriseMinutes)}
               </span>
-              <span className="text-orange-300 font-semibold">
+              <span className="text-dj-accent font-semibold">
                 {language === 'or' ? 'ସୂର୍ଯ୍ୟାସ୍ତ' : language === 'hi' ? 'सूर्यास्त' : 'Sunset'}: {formatSolarTime(solarInfo.sunsetMinutes)}
               </span>
             </div>
@@ -754,14 +754,14 @@ export const JatakaInputForm: React.FC<Props> = ({
         </div>
 
         {/* Bento Card 3: Sidereal Chronometer & 4-Prahar Dial */}
-        <div className="rounded-2xl border border-slate-700/75 bg-[#0c1428] hover:border-amber-400/45 p-4 flex flex-col justify-between gap-3 transition-colors">
+        <div className="rounded-2xl border border-dj-line/75 bg-dj-surface hover:border-dj-accent/45 p-4 flex flex-col justify-between gap-3 transition-colors">
           <div>
-            <label className="text-xs text-slate-100 font-bold flex items-center justify-between gap-2 mb-2">
-              <span className="flex items-center gap-1.5 text-amber-300">
+            <label className="text-xs text-dj-text font-bold flex items-center justify-between gap-2 mb-2">
+              <span className="flex items-center gap-1.5 text-dj-accent">
                 <Clock className="w-3.5 h-3.5" />
                 <span>{language === 'or' ? 'ସମୟ ଓ ଇଷ୍ଟକାଳ' : language === 'hi' ? 'समय व इष्टकाल' : 'Time & Ishtakala'}</span>
               </span>
-              <span className="text-[10.5px] text-amber-200 font-mono font-bold bg-amber-500/15 px-2 py-0.5 rounded-md border border-amber-400/30">
+              <span className="text-[0.6875rem] text-dj-accent font-mono font-bold bg-dj-accent/15 px-2 py-0.5 rounded-md border border-dj-accent/30">
                 {language === 'or'
                   ? `${formatNumber(solarInfo.ghati)} ଘ ${formatNumber(solarInfo.pala)} ପ`
                   : language === 'hi'
@@ -776,52 +776,52 @@ export const JatakaInputForm: React.FC<Props> = ({
                 data-testid="jataka-birth-hour-select"
                 value={hour12}
                 onChange={(e) => handleTimeChange(Number(e.target.value), minutes, seconds, isPM)}
-                className="min-h-[40px] min-w-0 bg-[#060b17] border border-slate-700 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer"
+                className="min-h-[40px] min-w-0 bg-dj-surface border border-dj-line rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-dj-text focus:outline-none focus:border-dj-accent cursor-pointer"
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map(h => (
-                  <option key={h} value={h} className="bg-[#060b17] text-white">
+                  <option key={h} value={h} className="bg-dj-surface text-dj-text">
                     {formatNumber(h.toString().padStart(2, '0'))}
                   </option>
                 ))}
               </select>
-              <span className="text-amber-400 font-black text-sm shrink-0">:</span>
+              <span className="text-dj-accent font-black text-sm shrink-0">:</span>
               <select
                 aria-label={language === 'or' ? 'ମିନିଟ୍' : language === 'hi' ? 'मिनट' : 'Minute'}
                 data-testid="jataka-birth-minute-select"
                 value={minutes}
                 onChange={(e) => handleTimeChange(hour12, Number(e.target.value), seconds, isPM)}
-                className="min-h-[40px] min-w-0 bg-[#060b17] border border-slate-700 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer"
+                className="min-h-[40px] min-w-0 bg-dj-surface border border-dj-line rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-dj-text focus:outline-none focus:border-dj-accent cursor-pointer"
               >
                 {Array.from({ length: 60 }, (_, i) => i).map(m => (
-                  <option key={m} value={m} className="bg-[#060b17] text-white">
+                  <option key={m} value={m} className="bg-dj-surface text-dj-text">
                     {formatNumber(m.toString().padStart(2, '0'))}
                   </option>
                 ))}
               </select>
-              <span className="text-amber-400 font-black text-sm shrink-0">:</span>
+              <span className="text-dj-accent font-black text-sm shrink-0">:</span>
               <select
                 aria-label={language === 'or' ? 'ସେକେଣ୍ଡ' : language === 'hi' ? 'सेकंड' : 'Second'}
                 data-testid="jataka-birth-second-select"
                 value={seconds}
                 onChange={(e) => handleTimeChange(hour12, minutes, Number(e.target.value), isPM)}
                 title={language === 'or' ? 'ସେକେଣ୍ଡ (୦୦–୫୯)' : language === 'hi' ? 'सेकंड (००–५९)' : 'Seconds (00–59)'}
-                className="min-h-[40px] min-w-0 bg-[#060b17] border border-amber-400/35 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-amber-200 focus:outline-none focus:border-amber-400 cursor-pointer"
+                className="min-h-[40px] min-w-0 bg-dj-surface border border-dj-accent/35 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-dj-accent focus:outline-none focus:border-dj-accent cursor-pointer"
               >
                 {Array.from({ length: 60 }, (_, i) => i).map(s => (
-                  <option key={s} value={s} className="bg-[#060b17] text-white">
+                  <option key={s} value={s} className="bg-dj-surface text-dj-text">
                     {formatNumber(s.toString().padStart(2, '0'))}
                   </option>
                 ))}
               </select>
 
-              <div className="ml-auto flex shrink-0 rounded-xl overflow-hidden border border-slate-700 bg-[#060b17] min-h-[40px] min-w-[68px]">
+              <div className="ml-auto flex shrink-0 rounded-xl overflow-hidden border border-dj-line bg-dj-surface min-h-[40px] min-w-[68px]">
                 <button
                   type="button"
                   data-testid="jataka-birth-ampm-am"
                   onClick={() => handleTimeChange(hour12, minutes, seconds, false)}
                   title={language === 'or' ? 'ପୂର୍ବାହ୍ନ (AM • 00:00–11:59)' : language === 'hi' ? 'पूर्वाह्न (AM • 00:00–11:59)' : 'AM (00:00–11:59)'}
                   className={`flex-1 py-2 px-2 text-xs font-black tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
-                    !isPM ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950' : 'text-slate-300 hover:text-white'
+                    !isPM ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent' : 'text-dj-muted hover:text-dj-text'
                   }`}
                 >
                   AM
@@ -832,14 +832,14 @@ export const JatakaInputForm: React.FC<Props> = ({
                   onClick={() => handleTimeChange(hour12, minutes, seconds, true)}
                   title={language === 'or' ? 'ଅପରାହ୍ନ (PM • 12:00–23:59)' : language === 'hi' ? 'अपराह्न (PM • 12:00–23:59)' : 'PM (12:00–23:59)'}
                   className={`flex-1 py-2 px-2 text-xs font-black tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
-                    isPM ? 'bg-gradient-to-r from-orange-400 to-amber-400 text-slate-950' : 'text-slate-300 hover:text-white'
+                    isPM ? 'bg-gradient-to-r from-dj-accent-2 to-dj-accent text-dj-on-accent' : 'text-dj-muted hover:text-dj-text'
                   }`}
                 >
                   PM
                 </button>
               </div>
             </div>
-            <div className="mt-1 flex items-center justify-between gap-1 text-[10.5px] font-semibold text-amber-300/90 px-0.5">
+            <div className="mt-1 flex items-center justify-between gap-1 text-[0.6875rem] font-semibold text-dj-accent/90 px-0.5">
               <span>
                 {hours >= 0 && hours < 4
                   ? (language === 'or' ? 'ମଧ୍ୟରାତ୍ରି' : language === 'hi' ? 'मध्यरात्रि' : 'Midnight Hours')
@@ -852,22 +852,22 @@ export const JatakaInputForm: React.FC<Props> = ({
                   : (language === 'or' ? 'ରାତ୍ରି' : language === 'hi' ? 'रात्रि' : 'Night (PM)')}{' '}
                 • {formatNumber(String(hours).padStart(2, '0'))}:{formatNumber(String(minutes).padStart(2, '0'))}:{formatNumber(String(seconds).padStart(2, '0'))} ({language === 'or' ? '୨୪ଘ' : language === 'hi' ? '२४घं' : '24h'})
               </span>
-              <span className="text-[9.5px] text-slate-400">
+              <span className="text-[0.6875rem] text-dj-muted">
                 {language === 'or' ? 'ଘ:ମି:ସେ' : language === 'hi' ? 'घं:मि:से' : 'HH:MM:SS'}
               </span>
             </div>
           </div>
 
           {/* 4-Prahar Day/Night Visual Telemetry */}
-          <div className="rounded-xl bg-[#070d1b] border border-slate-800 p-2.5 space-y-2">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="flex items-center gap-1.5 text-slate-100 font-semibold">
-                {solarInfo.isDayBirth ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-indigo-300" />}
+          <div className="rounded-xl bg-dj-surface border border-dj-line p-2.5 space-y-2">
+            <div className="flex items-center justify-between text-[0.6875rem]">
+              <span className="flex items-center gap-1.5 text-dj-text font-semibold">
+                {solarInfo.isDayBirth ? <Sun className="w-3.5 h-3.5 text-dj-accent" /> : <Moon className="w-3.5 h-3.5 text-dj-info" />}
                 {solarInfo.isDayBirth
                   ? (language === 'or' ? 'ଦିବା ଜନ୍ମ' : language === 'hi' ? 'दिवा जन्म' : 'Day Birth')
                   : (language === 'or' ? 'ରାତ୍ରି ଜନ୍ମ' : language === 'hi' ? 'रात्रि जन्म' : 'Night Birth')}
               </span>
-              <span className="text-amber-300 font-bold">
+              <span className="text-dj-accent font-bold">
                 {language === 'or'
                   ? `${formatNumber(solarInfo.praharIndex)}ମ ପ୍ରହର`
                   : language === 'hi'
@@ -882,9 +882,9 @@ export const JatakaInputForm: React.FC<Props> = ({
                   className={`h-2 rounded-full transition-colors ${
                     idx <= solarInfo.praharIndex
                       ? idx === solarInfo.praharIndex
-                        ? 'bg-gradient-to-r from-amber-400 to-yellow-300'
-                        : 'bg-amber-500/50'
-                      : 'bg-slate-800'
+                        ? 'bg-gradient-to-r from-dj-accent to-dj-accent'
+                        : 'bg-dj-accent/50'
+                      : 'bg-dj-surface-2'
                   }`}
                 />
               ))}

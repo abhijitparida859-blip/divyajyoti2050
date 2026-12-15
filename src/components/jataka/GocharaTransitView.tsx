@@ -19,18 +19,18 @@ export const GocharaTransitView: React.FC<Props> = ({ gochara }) => {
   };
 
   return (
-    <div className="bg-cosmic-900/85 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+    <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-dj-line pb-4">
         <div>
-          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 font-serif">
-            <Compass className="w-5 h-5 text-cosmic-gold" />
+          <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
+            <Compass className="w-5 h-5 text-dj-accent" />
             <span>{pick({
               en: 'Live Gochara Transit & Sade Sati',
               hi: 'वर्तमान ग्रह गोचर एवं शनि साढ़ेसाती',
               or: 'ବର୍ତ୍ତମାନ ଗ୍ରହ ଗୋଚର ଓ ଶନି ସାଢ଼େସାତୀ'
             })}</span>
           </h3>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-dj-muted mt-1">
             {pick({
               en: 'Real-time planetary transits overlaid on your natal horoscope with Ashtakavarga & Moon-house evaluation.',
               hi: 'जन्म कुंडली एवं अष्टकवर्ग बिंदु के आधार पर वर्तमान ग्रह गोचर फल।',
@@ -38,28 +38,28 @@ export const GocharaTransitView: React.FC<Props> = ({ gochara }) => {
             })}
           </p>
         </div>
-        <span className="text-xs text-amber-300 bg-amber-500/15 border border-amber-500/30 px-3 py-1 rounded-full font-mono self-start sm:self-auto">
+        <span className="text-xs text-dj-accent bg-dj-accent/15 border border-dj-accent/30 px-3 py-1 rounded-full font-mono self-start sm:self-auto">
           {pick({ en: 'Transit Date', hi: 'गोचर तिथि', or: 'ଗୋଚର ତାରିଖ' })}: {formatNumber(gochara.transitDate)}
         </span>
       </div>
 
       <div className={`p-4 rounded-2xl border ${
         gochara.sadeSati.isActive
-          ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
-          : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+          ? 'bg-dj-accent/15 border-dj-accent/40 text-dj-accent'
+          : 'bg-dj-good/15 border-dj-good/40 text-dj-good'
       }`}>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
           <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
             🪐 {pick({ en: 'Saturn Transit Status', hi: 'शनि गोचर / साढ़ेसाती स्थिति', or: 'ଶନି ଗୋଚର / ସାଢ଼େସାତୀ ସ୍ଥିତି' })}
           </span>
-          <span className="text-xs font-black px-2.5 py-0.5 rounded bg-black/45">
+          <span className="text-xs font-black px-2.5 py-0.5 rounded bg-dj-surface/45">
             {gochara.sadeSati.phaseLocalized?.[language] ?? gochara.sadeSati.phaseOr}
           </span>
         </div>
         <p className="text-xs leading-relaxed opacity-90">
           {gochara.sadeSati.description[language]}
         </p>
-        <div className="mt-2 text-[11px] font-semibold text-amber-300 border-t border-white/10 pt-2">
+        <div className="mt-2 text-[0.6875rem] font-semibold text-dj-accent border-t border-dj-text/10 pt-2">
           ✦ {pick({ en: 'Shanti Remedy', hi: 'शांति उपाय', or: 'ଶାନ୍ତି ଉପଚାର' })}: {gochara.sadeSati.remedy[language]}
         </div>
       </div>
@@ -69,46 +69,46 @@ export const GocharaTransitView: React.FC<Props> = ({ gochara }) => {
         {Object.values(gochara.planets).map((p) => (
           <div
             key={`mob-${p.planet}`}
-            className="rounded-2xl bg-cosmic-950/90 border border-slate-800/90 p-3 space-y-2"
+            className="rounded-2xl bg-dj-surface/90 border border-dj-line/90 p-3 space-y-2"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-sm font-black text-slate-100">{tGraha(p.planet)}</span>
+                <span className="text-sm font-black text-dj-text">{tGraha(p.planet)}</span>
                 {p.isRetrograde && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">
+                  <span className="text-[0.6875rem] px-1.5 py-0.5 rounded bg-dj-accent/20 text-dj-accent border border-dj-accent/40 font-bold">
                     {pick({ en: 'Rx', hi: 'वक्री', or: 'ବକ୍ରୀ' })}
                   </span>
                 )}
               </div>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
-                p.transitEffect === 'Auspicious' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                p.transitEffect === 'Inauspicious' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' :
-                'bg-slate-800 text-slate-300 border border-slate-700'
+              <span className={`text-[0.6875rem] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                p.transitEffect === 'Auspicious' ? 'bg-dj-good/20 text-dj-good border border-dj-good/30' :
+                p.transitEffect === 'Inauspicious' ? 'bg-dj-bad/20 text-dj-bad border border-dj-bad/30' :
+                'bg-dj-surface-2 text-dj-muted border border-dj-line'
               }`}>
                 {effectLabel(p.transitEffect)}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="rounded-xl bg-slate-900/75 border border-slate-800/80 px-2.5 py-1.5">
-                <div className="text-[9.5px] text-slate-400">{pick({ en: 'Transit Rashi', hi: 'गोचर राशि', or: 'ଗୋଚର ରାଶି' })}</div>
-                <div className="font-bold text-cosmic-celestial">{tRashi(p.sign)}</div>
-                <div className="font-mono text-[10px] text-slate-300">{formatSignDMS(p.degreeInSign, false, formatNumber)}</div>
+            <div className="grid grid-cols-2 gap-2 text-[0.6875rem]">
+              <div className="rounded-xl bg-dj-surface-2/75 border border-dj-line/80 px-2.5 py-1.5">
+                <div className="text-[0.6875rem] text-dj-muted">{pick({ en: 'Transit Rashi', hi: 'गोचर राशि', or: 'ଗୋଚର ରାଶି' })}</div>
+                <div className="font-bold text-dj-info">{tRashi(p.sign)}</div>
+                <div className="font-mono text-[0.6875rem] text-dj-muted">{formatSignDMS(p.degreeInSign, false, formatNumber)}</div>
               </div>
-              <div className="rounded-xl bg-slate-900/75 border border-slate-800/80 px-2.5 py-1.5">
-                <div className="text-[9.5px] text-slate-400">{pick({ en: 'House Transit', hi: 'गोचर भाव', or: 'ଗୋଚର ଭାବ' })}</div>
-                <div className="font-bold text-amber-300">
+              <div className="rounded-xl bg-dj-surface-2/75 border border-dj-line/80 px-2.5 py-1.5">
+                <div className="text-[0.6875rem] text-dj-muted">{pick({ en: 'House Transit', hi: 'गोचर भाव', or: 'ଗୋଚର ଭାବ' })}</div>
+                <div className="font-bold text-dj-accent">
                   {pick({ en: `Lagna H${p.houseFromLagna}`, hi: `लग्न: भाव ${formatNumber(p.houseFromLagna)}`, or: `ଲଗ୍ନ: ${formatNumber(p.houseFromLagna)} ଭାବ` })}
                 </div>
-                <div className="text-[10px] font-bold text-cosmic-gold">
+                <div className="text-[0.6875rem] font-bold text-dj-accent">
                   {pick({ en: `Moon H${p.houseFromMoon}`, hi: `चंद्र: भाव ${formatNumber(p.houseFromMoon)}`, or: `ଚନ୍ଦ୍ର: ${formatNumber(p.houseFromMoon)} ଭାବ` })}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[10.5px] pt-1 border-t border-slate-800/70">
-              <span className="text-slate-400">{pick({ en: 'SAV Bindus', hi: 'सर्वाष्टक बिंदु', or: 'ସର୍ବାଷ୍ଟକ ବିନ୍ଦୁ' })}</span>
-              <span className="font-black font-mono text-emerald-400">
+            <div className="flex items-center justify-between text-[0.6875rem] pt-1 border-t border-dj-line/70">
+              <span className="text-dj-muted">{pick({ en: 'SAV Bindus', hi: 'सर्वाष्टक बिंदु', or: 'ସର୍ବାଷ୍ଟକ ବିନ୍ଦୁ' })}</span>
+              <span className="font-black font-mono text-dj-good">
                 {formatNumber(p.savPointsInHouse)} {pick({ en: 'pts', hi: 'बिंदु', or: 'ବିନ୍ଦୁ' })}
               </span>
             </div>
@@ -118,9 +118,9 @@ export const GocharaTransitView: React.FC<Props> = ({ gochara }) => {
 
       {/* Desktop & Tablet Transit Table (md+) */}
       <div className="hidden md:block overflow-x-auto mobile-touch-scroll">
-        <table className="w-full text-left text-xs text-slate-200 min-w-[600px]">
+        <table className="w-full text-left text-xs text-dj-text min-w-[600px]">
           <thead>
-            <tr className="border-b border-slate-800 text-slate-400 font-semibold">
+            <tr className="border-b border-dj-line text-dj-muted font-semibold">
               <th className="pb-3">{t('planet_col')}</th>
               <th className="pb-3">{pick({ en: 'Transit Rashi', hi: 'गोचर राशि', or: 'ଗୋଚର ରାଶି' })}</th>
               <th className="pb-3">{pick({ en: 'Degree', hi: 'अंश', or: 'ଅଂଶ' })}</th>
@@ -130,33 +130,33 @@ export const GocharaTransitView: React.FC<Props> = ({ gochara }) => {
               <th className="pb-3">{pick({ en: 'Transit Result', hi: 'गोचर फल', or: 'ଗୋଚର ଫଳ' })}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/60 font-mono">
+          <tbody className="divide-y divide-dj-line/60 font-mono">
             {Object.values(gochara.planets).map(p => (
-              <tr key={p.planet} className="hover:bg-white/5 transition-colors">
-                <td className="py-2.5 font-bold text-slate-100 font-sans">
+              <tr key={p.planet} className="hover:bg-dj-text/5 transition-colors">
+                <td className="py-2.5 font-bold text-dj-text font-sans">
                   <span>{tGraha(p.planet)}</span>
                   {p.isRetrograde && (
-                    <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">
+                    <span className="ml-1.5 text-[0.6875rem] px-1.5 py-0.5 rounded bg-dj-accent/20 text-dj-accent border border-dj-accent/40 font-bold">
                       {pick({ en: 'Rx', hi: 'वक्री', or: 'ବକ୍ରୀ' })}
                     </span>
                   )}
                 </td>
-                <td className="py-2.5 text-cosmic-celestial font-semibold font-sans">{tRashi(p.sign)}</td>
-                <td className="py-2.5 text-slate-300">{formatSignDMS(p.degreeInSign, false, formatNumber)}</td>
-                <td className="py-2.5 font-bold text-amber-300">
+                <td className="py-2.5 text-dj-info font-semibold font-sans">{tRashi(p.sign)}</td>
+                <td className="py-2.5 text-dj-muted">{formatSignDMS(p.degreeInSign, false, formatNumber)}</td>
+                <td className="py-2.5 font-bold text-dj-accent">
                   {pick({ en: `H${p.houseFromLagna}`, hi: `${formatNumber(p.houseFromLagna)} भाव`, or: `${formatNumber(p.houseFromLagna)} ଭାବ` })}
                 </td>
-                <td className="py-2.5 font-bold text-cosmic-gold">
+                <td className="py-2.5 font-bold text-dj-accent">
                   {pick({ en: `H${p.houseFromMoon}`, hi: `${formatNumber(p.houseFromMoon)} भाव`, or: `${formatNumber(p.houseFromMoon)} ଭାବ` })}
                 </td>
-                <td className="py-2.5 font-bold text-emerald-400">
+                <td className="py-2.5 font-bold text-dj-good">
                   {formatNumber(p.savPointsInHouse)} {pick({ en: 'pts', hi: 'बिंदु', or: 'ବିନ୍ଦୁ' })}
                 </td>
                 <td className="py-2.5 font-sans">
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                    p.transitEffect === 'Auspicious' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                    p.transitEffect === 'Inauspicious' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' :
-                    'bg-slate-800 text-slate-300 border border-slate-700'
+                  <span className={`text-[0.6875rem] font-bold px-2 py-0.5 rounded-md ${
+                    p.transitEffect === 'Auspicious' ? 'bg-dj-good/20 text-dj-good border border-dj-good/30' :
+                    p.transitEffect === 'Inauspicious' ? 'bg-dj-bad/20 text-dj-bad border border-dj-bad/30' :
+                    'bg-dj-surface-2 text-dj-muted border border-dj-line'
                   }`}>
                     {effectLabel(p.transitEffect)}
                   </span>

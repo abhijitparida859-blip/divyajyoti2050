@@ -67,7 +67,7 @@ const PDF_THEME_OPTIONS: {
 }[] = [
   {
     id: 'sindoor_gold',
-    dot: 'bg-[#991b1b] border-[#fbbf24]',
+    dot: 'bg-dj-surface border-[#fbbf24]',
     label: { or: 'ସିନ୍ଦୂର ସ୍ୱର୍ଣ୍ଣ', hi: 'सिंदूर स्वर्ण', en: 'Sindoor Gold' },
   },
   {
@@ -77,12 +77,12 @@ const PDF_THEME_OPTIONS: {
   },
   {
     id: 'royal_indigo',
-    dot: 'bg-[#1e3a8a] border-[#fbbf24]',
+    dot: 'bg-dj-surface border-[#fbbf24]',
     label: { or: 'ରାଜ ନୀଳମ', hi: 'राज नीलम', en: 'Royal Indigo' },
   },
   {
     id: 'ivory_maroon',
-    dot: 'bg-[#fef3c7] border-[#7f1d1d]',
+    dot: 'bg-[#fef3c7] border-dj-line',
     label: { or: 'ଆଇଭରୀ ମେରୁନ୍', hi: 'शाही आइवरी', en: 'Ivory Maroon' },
   },
 ];
@@ -553,28 +553,28 @@ export const PrintControls: React.FC<Props> = ({
   ];
 
   const pill = (active: boolean) =>
-    `flex items-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[38px] text-[11px] sm:text-xs font-black transition-colors cursor-pointer ${
+    `flex items-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[38px] text-[0.6875rem] sm:text-xs font-black transition-colors cursor-pointer ${
       active
-        ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950'
-        : 'bg-[#090f20] text-slate-100 hover:bg-slate-800'
+        ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent'
+        : 'bg-dj-surface text-dj-text hover:bg-dj-surface-2'
     }`;
 
   const shareBtn =
-    'flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg bg-white/5 border border-white/10 hover:border-cosmic-gold/50 hover:bg-white/10 text-slate-200 text-[11px] font-bold transition-all cursor-pointer';
+    'flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg bg-dj-text/5 border border-dj-text/10 hover:border-dj-accent/50 hover:bg-dj-text/10 text-dj-text text-[0.6875rem] font-bold transition-all cursor-pointer';
 
   return (
     <div className="space-y-2.5">
       {/* Row 1: Edition Switcher + A4 Orientation + Primary Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl overflow-hidden border border-cosmic-gold/40">
+          <div className="flex rounded-xl overflow-hidden border border-dj-accent/40">
             {modes.map(m => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => onModeChange(m.id)}
                 title={m.hint}
-                className={`${pill(mode === m.id)} border-r border-cosmic-gold/20 last:border-r-0`}
+                className={`${pill(mode === m.id)} border-r border-dj-accent/20 last:border-r-0`}
               >
                 <m.icon className="w-3.5 h-3.5" />
                 <span>{m.label}</span>
@@ -587,7 +587,7 @@ export const PrintControls: React.FC<Props> = ({
               value={year}
               onChange={e => onYearChange(Number(e.target.value))}
               aria-label={T.fy}
-              className="bg-cosmic-950 border border-cosmic-gold/40 rounded-xl px-2.5 py-1.5 text-xs font-black text-cosmic-gold cursor-pointer focus:outline-none focus:border-cosmic-gold"
+              className="bg-dj-surface border border-dj-accent/40 rounded-xl px-2.5 py-1.5 text-xs font-black text-dj-accent cursor-pointer focus:outline-none focus:border-dj-accent"
             >
               {years.map(y => (
                 <option key={y} value={y}>{formatNumber(y)}</option>
@@ -596,11 +596,11 @@ export const PrintControls: React.FC<Props> = ({
           )}
 
           {onOrientationChange && (
-            <div className="flex rounded-xl overflow-hidden border border-amber-500/35">
+            <div className="flex rounded-xl overflow-hidden border border-dj-accent/35">
               <button
                 type="button"
                 onClick={() => onOrientationChange('portrait')}
-                className={`${pill(orientation === 'portrait')} border-r border-amber-500/20`}
+                className={`${pill(orientation === 'portrait')} border-r border-dj-accent/20`}
               >
                 <RectangleVertical className="w-3.5 h-3.5" />
                 <span>{T.portrait}</span>
@@ -621,17 +621,17 @@ export const PrintControls: React.FC<Props> = ({
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[11px] sm:text-xs font-black hover:bg-amber-500/30 transition-all cursor-pointer ${pdfBusy !== 'none' ? 'opacity-70 pointer-events-none' : ''}`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-dj-accent/20 border border-dj-accent/50 text-dj-accent text-[0.6875rem] sm:text-xs font-black hover:bg-dj-accent/30 transition-all cursor-pointer ${pdfBusy !== 'none' ? 'opacity-70 pointer-events-none' : ''}`}
             onClick={downloadPdf}
           >
             {exportAccess.allowed ? (
-              <Download className={`w-3.5 h-3.5 text-amber-400 ${pdfBusy === 'download' ? 'animate-pulse' : ''}`} />
+              <Download className={`w-3.5 h-3.5 text-dj-accent ${pdfBusy === 'download' ? 'animate-pulse' : ''}`} />
             ) : (
-              <Lock className="w-3.5 h-3.5 text-amber-400" />
+              <Lock className="w-3.5 h-3.5 text-dj-accent" />
             )}
             <span>{pdfBusy === 'download' ? T.pdfBusy : T.pdfDl}</span>
             {!exportAccess.allowed && (
-              <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-extrabold">
+              <span className="text-[0.6875rem] px-1.5 py-0.5 rounded bg-dj-accent/20 text-dj-accent font-extrabold">
                 {mode === 'short'
                   ? L(`ମାଗଣା Ad / ${priceLabel('kundali_short_pdf_29')}`, `मुफ्त Ad / ${priceLabel('kundali_short_pdf_29')}`, `Free Ad / ${priceLabel('kundali_short_pdf_29')}`)
                   : mode === 'full'
@@ -643,17 +643,17 @@ export const PrintControls: React.FC<Props> = ({
 
           <button
             type="button"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-[11px] sm:text-xs font-bold hover:bg-emerald-500/25 transition-all cursor-pointer ${pdfBusy !== 'none' ? 'opacity-70 pointer-events-none' : ''}`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-dj-good/15 border border-dj-good/40 text-dj-good text-[0.6875rem] sm:text-xs font-bold hover:bg-dj-good/25 transition-all cursor-pointer ${pdfBusy !== 'none' ? 'opacity-70 pointer-events-none' : ''}`}
             onClick={sharePdf}
           >
-            <Send className={`w-3.5 h-3.5 text-emerald-400 ${pdfBusy === 'share' ? 'animate-pulse' : ''}`} />
+            <Send className={`w-3.5 h-3.5 text-dj-good ${pdfBusy === 'share' ? 'animate-pulse' : ''}`} />
             <span>{pdfBusy === 'share' ? T.pdfBusy : T.pdfShare}</span>
           </button>
 
           <button
             type="button"
             onClick={handleNativeOrBrowserPrint}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cosmic-gold to-yellow-400 text-cosmic-950 font-black text-[11px] sm:text-xs cursor-pointer shadow-lg hover:scale-[1.02] transition-all"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-black text-[0.6875rem] sm:text-xs cursor-pointer shadow-lg hover:scale-[1.02] transition-all"
           >
             <Printer className="w-3.5 h-3.5" /><span>{T.print}</span>
           </button>
@@ -664,7 +664,7 @@ export const PrintControls: React.FC<Props> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
         {onPdfThemeChange && (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="kundali-pdf-theme-picker">
-            <span className="text-[10px] font-black uppercase tracking-wider text-amber-300/90 inline-flex items-center gap-1 mr-0.5">
+            <span className="text-[0.6875rem] font-black uppercase tracking-wider text-dj-accent/90 inline-flex items-center gap-1 mr-0.5">
               <Palette className="w-3 h-3" />
               <span>{L('ରଙ୍ଗ ଥିମ୍:', 'रंग थीम:', 'PDF Theme:')}</span>
             </span>
@@ -676,10 +676,10 @@ export const PrintControls: React.FC<Props> = ({
                   type="button"
                   data-testid={`pdf-theme-${th.id}`}
                   onClick={() => onPdfThemeChange(th.id)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border transition-all cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[0.6875rem] font-bold border transition-all cursor-pointer ${
                     active
-                      ? 'bg-amber-400/20 border-amber-400 text-amber-200 shadow-sm'
-                      : 'bg-cosmic-950/80 border-slate-800 text-slate-300 hover:border-slate-600'
+                      ? 'bg-dj-accent/20 border-dj-accent text-dj-accent shadow-sm'
+                      : 'bg-dj-surface/80 border-dj-line text-dj-muted hover:border-dj-line'
                   }`}
                 >
                   <span className={`w-2.5 h-2.5 rounded-full border ${th.dot}`} />
@@ -697,7 +697,7 @@ export const PrintControls: React.FC<Props> = ({
               disabled={packCheckoutBusy}
               onClick={() => void handleBuyShort29()}
               data-testid="buy-short-pdf-29-btn"
-              className="flex items-center gap-1 px-3 py-1.5 min-h-[38px] rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 text-[10.5px] font-extrabold cursor-pointer"
+              className="flex items-center gap-1 px-3 py-1.5 min-h-[38px] rounded-lg bg-dj-accent/15 hover:bg-dj-accent/25 border border-dj-accent/40 text-dj-accent text-[0.6875rem] font-extrabold cursor-pointer"
             >
               <span>{L(`${priceLabel('kundali_short_pdf_29')} ବିନା Ad ୫P PDF`, `${priceLabel('kundali_short_pdf_29')} बिना Ad ५P PDF`, `${priceLabel('kundali_short_pdf_29')} Ad-Free 5P PDF`)}</span>
             </button>
@@ -707,9 +707,9 @@ export const PrintControls: React.FC<Props> = ({
             type="button"
             data-testid="pandit-kundali-pack-btn"
             onClick={() => setPanditPanelOpen((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 text-purple-200 text-[10.5px] font-extrabold cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg bg-dj-info/15 hover:bg-dj-info/25 border border-dj-info/40 text-dj-info text-[0.6875rem] font-extrabold cursor-pointer"
           >
-            <Store className="w-3 h-3 text-purple-300" />
+            <Store className="w-3 h-3 text-dj-info" />
             <span>
               {panditQuota.hasUnlimited
                 ? L('ଆଚାର୍ଯ୍ୟ ବ୍ରାଣ୍ଡିଂ (ଅସୀମିତ)', 'आचार्य ब्रांडिंग (असीमित)', 'Acharya Branding (Unlimited)')
@@ -729,18 +729,18 @@ export const PrintControls: React.FC<Props> = ({
       {panditPanelOpen && (
         <div
           data-testid="pandit-branding-panel"
-          className="rounded-2xl border border-purple-400/40 bg-cosmic-950/95 p-3.5 space-y-2.5 text-xs"
+          className="rounded-2xl border border-dj-info/40 bg-dj-surface/95 p-3.5 space-y-2.5 text-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="font-black text-purple-200">
+              <div className="font-black text-dj-info">
                 {L(
                   'ପଣ୍ଡିତ / ଜ୍ୟୋତିଷ କେନ୍ଦ୍ର / ସାଇବର କାଫେ ଗ୍ରାହକ ପ୍ରିଣ୍ଟ ବ୍ରାଣ୍ଡିଂ',
                   'पंडित / ज्योतिष केंद्र / साइबर कैफ़े ग्राहक प्रिंट ब्रांडिंग',
                   'Pandit / Astro Shop / Cyber-Cafe Client Kundali Branding'
                 )}
               </div>
-              <div className="text-[11px] text-slate-400">
+              <div className="text-[0.6875rem] text-dj-muted">
                 {L(
                   'PDF କଭର୍ ଓ ପ୍ରତି ପୃଷ୍ଠାରେ ଆପଣଙ୍କ ନାମ, ଫୋନ୍, ଠିକଣା ଓ WhatsApp QR + ଦିବ୍ୟଜ୍ୟୋତି ପ୍ରମାଣିତ ମୋହର ରହିବ।',
                   'PDF कवर व हर पृष्ठ पर आपका नाम, फ़ोन, पता व WhatsApp QR + दिव्यज्योति प्रमाणित मुहर छपेगी।',
@@ -754,7 +754,7 @@ export const PrintControls: React.FC<Props> = ({
                 disabled={packCheckoutBusy}
                 onClick={() => void handleBuyPanditPack99()}
                 data-testid="activate-pandit-pack-99-btn"
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-black text-xs cursor-pointer shadow-md"
+                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-black text-xs cursor-pointer shadow-md"
               >
                 {L(`${priceLabel('kundali_pandit_print_5')} ରେ ୫ ଗ୍ରାହକ ପ୍ରିଣ୍ଟ କିଣନ୍ତୁ`, `${priceLabel('kundali_pandit_print_5')} में ५ ग्राहक प्रिंट लें`, `Unlock 5 Client Prints — ${priceLabel('kundali_pandit_print_5')}`)}
               </button>
@@ -767,21 +767,21 @@ export const PrintControls: React.FC<Props> = ({
               value={activeBrandingProfile.studioName}
               onChange={(e) => updateBrandingProfile({ studioName: e.target.value })}
               placeholder={L('ଜ୍ୟୋତିଷ କେନ୍ଦ୍ର / ଦୋକାନ ନାମ', 'ज्योतिष केंद्र / दुकान का नाम', 'Astro Center / Shop Name')}
-              className="bg-cosmic-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400"
+              className="bg-dj-surface-2 border border-dj-line rounded-xl px-3 py-1.5 text-xs text-dj-text focus:outline-none focus:border-dj-info"
             />
             <input
               type="text"
               value={activeBrandingProfile.astrologerName}
               onChange={(e) => updateBrandingProfile({ astrologerName: e.target.value })}
               placeholder={L('ପଣ୍ଡିତ / ଆଚାର୍ଯ୍ୟଙ୍କ ନାମ', 'पंडित / आचार्य का नाम', 'Pandit / Astrologer Name')}
-              className="bg-cosmic-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400"
+              className="bg-dj-surface-2 border border-dj-line rounded-xl px-3 py-1.5 text-xs text-dj-text focus:outline-none focus:border-dj-info"
             />
             <input
               type="text"
               value={activeBrandingProfile.phone}
               onChange={(e) => updateBrandingProfile({ phone: e.target.value })}
               placeholder={L('ମୋବାଇଲ୍ / WhatsApp ନମ୍ବର', 'मोबाइल / WhatsApp नंबर', 'Mobile / WhatsApp Number')}
-              className="bg-cosmic-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400"
+              className="bg-dj-surface-2 border border-dj-line rounded-xl px-3 py-1.5 text-xs text-dj-text focus:outline-none focus:border-dj-info"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -790,14 +790,14 @@ export const PrintControls: React.FC<Props> = ({
               value={activeBrandingProfile.address}
               onChange={(e) => updateBrandingProfile({ address: e.target.value })}
               placeholder={L('ଠିକଣା / ସହର', 'पता / शहर', 'Shop Address / City')}
-              className="bg-cosmic-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400"
+              className="bg-dj-surface-2 border border-dj-line rounded-xl px-3 py-1.5 text-xs text-dj-text focus:outline-none focus:border-dj-info"
             />
             <input
               type="text"
               value={activeBrandingProfile.qrLink || ''}
               onChange={(e) => updateBrandingProfile({ qrLink: e.target.value })}
               placeholder={L('UPI ID କିମ୍ବା ୱେବସାଇଟ୍ (ଐଚ୍ଛିକ)', 'UPI ID या वेबसाइट (वैकल्पिक)', 'Optional UPI ID or Website for QR')}
-              className="bg-cosmic-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400"
+              className="bg-dj-surface-2 border border-dj-line rounded-xl px-3 py-1.5 text-xs text-dj-text focus:outline-none focus:border-dj-info"
             />
           </div>
         </div>
@@ -806,7 +806,7 @@ export const PrintControls: React.FC<Props> = ({
       {/* Row 3: Direct PDF Share Strip (WhatsApp / Telegram / Gmail / Share PDF — Zero Copy/Link URLs) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 mr-0.5">
+          <span className="text-[0.6875rem] font-black uppercase tracking-widest text-dj-muted mr-0.5">
             {L('PDF ସେୟାର:', 'PDF शेयर:', 'Share PDF:')}
           </span>
           <button
@@ -816,7 +816,7 @@ export const PrintControls: React.FC<Props> = ({
             title="WhatsApp PDF"
             onClick={() => guardExportAction('whatsapp')}
           >
-            <MessageCircle className="w-3.5 h-3.5 text-green-400" /><span>WhatsApp</span>
+            <MessageCircle className="w-3.5 h-3.5 text-dj-good" /><span>WhatsApp</span>
           </button>
           <button
             type="button"
@@ -825,7 +825,7 @@ export const PrintControls: React.FC<Props> = ({
             title="Telegram PDF"
             onClick={() => guardExportAction('telegram')}
           >
-            <Send className="w-3.5 h-3.5 text-sky-400" /><span>Telegram</span>
+            <Send className="w-3.5 h-3.5 text-dj-info" /><span>Telegram</span>
           </button>
           <button
             type="button"
@@ -834,7 +834,7 @@ export const PrintControls: React.FC<Props> = ({
             title="Gmail PDF"
             onClick={() => guardExportAction('gmail')}
           >
-            <Mail className="w-3.5 h-3.5 text-red-400" /><span>Gmail</span>
+            <Mail className="w-3.5 h-3.5 text-dj-bad" /><span>Gmail</span>
           </button>
           <button
             type="button"
@@ -843,26 +843,26 @@ export const PrintControls: React.FC<Props> = ({
             title={T.more}
             onClick={() => guardExportAction('share')}
           >
-            <Share2 className="w-3.5 h-3.5 text-indigo-400" />
+            <Share2 className="w-3.5 h-3.5 text-dj-info" />
             <span className="hidden sm:inline">{T.more}</span>
           </button>
           {onOpenViralCard && (
             <button
               type="button"
               onClick={onOpenViralCard}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-400/40 hover:bg-emerald-500/25 text-emerald-200 text-[11px] font-extrabold transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-dj-good/15 border border-dj-good/40 hover:bg-dj-good/25 text-dj-good text-[0.6875rem] font-extrabold transition-all cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+              <Sparkles className="w-3.5 h-3.5 text-dj-good" />
               <span>{L('ଷ୍ଟାଟସ୍ କାର୍ଡ', 'स्टेटस कार्ड', 'Status Card')}</span>
             </button>
           )}
         </div>
 
-        <p className="text-[10.5px] text-slate-400 leading-snug">
+        <p className="text-[0.6875rem] text-dj-muted leading-snug">
           {pdfErr ? (
-            <span className="text-rose-300 font-bold">{pdfErr}</span>
+            <span className="text-dj-bad font-bold">{pdfErr}</span>
           ) : shareNotice ? (
-            <span className="text-emerald-300 font-bold">{shareNotice}</span>
+            <span className="text-dj-good font-bold">{shareNotice}</span>
           ) : (
             modes.find(m => m.id === mode)?.hint
           )}
