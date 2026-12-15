@@ -18,6 +18,7 @@ import {
 } from '../../core/geo/indiaOfflineSearch';
 import { transliterateName } from '../../localization/nameTransliteration';
 import { requestMobileGPSLocation } from '../../core/geo/mobileLocationService';
+import { guessBirthZone, isInIndiaBounds, zoneStandardOffsetHours } from '../../core/geo/birthTimeZone';
 import { ChevronLeft, ChevronRight, MapPin, Search, Loader2, Navigation, X, Clock, PlusCircle, Check, Edit3, Globe, Sparkles, Building2, Compass, AlertCircle } from 'lucide-react';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -380,9 +381,11 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
     doSearch(q);
   };
 
-  const estimateTimezoneOffset = (lat: number, lon: number): number => {
-    if (lat >= 6 && lat <= 37.5 && lon >= 68 && lon <= 97.5) return 5.5;
-    return Math.round((lon / 15) * 2) / 2;
+  // Abroad: the nearest listed country zone (its summer time is applied on the birth date).
+  const zoneFields = (lat: number, lon: number): { timezone: number; tzName?: string } => {
+    if (isInIndiaBounds(lat, lon)) return { timezone: 5.5 };
+    const tzName = guessBirthZone(lat, lon);
+    return { timezone: zoneStandardOffsetHours(tzName), tzName };
   };
 
   const formatCoordHemisphere = (lat: number, lon: number): string => {
@@ -426,7 +429,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
           : { en: 'Global', hi: 'वैश्विक', or: 'ବିଶ୍ୱ' },
         latitude: res.location.lat,
         longitude: res.location.lon,
-        timezone: inIndia ? 5.5 : (matched.timezone ?? estimateTimezoneOffset(res.location.lat, res.location.lon)),
+        ...zoneFields(res.location.lat, res.location.lon),
         pincode: matched.pincode,
       };
       onChange(place);
@@ -445,7 +448,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
               state: { en: 'India / Global', hi: 'भारत / वैश्विक', or: 'ଭାରତ / ବିଶ୍ୱ' },
               latitude: pos.coords.latitude,
               longitude: pos.coords.longitude,
-              timezone: estimateTimezoneOffset(pos.coords.latitude, pos.coords.longitude),
+              ...zoneFields(pos.coords.latitude, pos.coords.longitude),
             });
             setIsSearching(false);
             setOpen(false);
@@ -563,7 +566,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
       },
       latitude: safeLat,
       longitude: safeLon,
-      timezone: estimateTimezoneOffset(safeLat, safeLon),
+      ...zoneFields(safeLat, safeLon),
       pincode: customPincode.trim() || undefined,
     };
     saveCustomLocation(place);

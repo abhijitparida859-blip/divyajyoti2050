@@ -4,6 +4,7 @@ import { useI18n } from '../../localization/i18n';
 import { cleanAndConvertSpokenName, getLocalizedNativeName } from '../../localization/nameTransliteration';
 import { toggleVoiceNameRecognition, VoiceTargetLang } from '../../localization/voiceNameCapture';
 import { calculateBirthChart, parseDateTimeWithTimezone } from '../../core/jataka/kundali_engine';
+import { resolveBirthTzOffset } from '../../core/geo/birthTimeZone';
 import { formatSignDMS } from '../../core/jataka/jataka_localization';
 import { getSavedCustomLocations, ODISHA_COMPREHENSIVE_LOCATIONS, PlaceLocation } from '../../core/jataka/odisha_geography_db';
 import { getSavedUserLocation, PAN_INDIA_MAJOR_CITIES } from '../../core/geo/mobileLocationService';
@@ -433,15 +434,17 @@ export const MilanMatchView: React.FC = () => {
   // REAL charts — DECOUPLED from name keystrokes so typing is instant while exact location lat/lon/tz drives 100% real math!
   const groomChart = useMemo(() => {
     const loc = groom.loc;
-    const d = parseDateTimeWithTimezone(groom.date, groom.time, loc.timezone);
-    return calculateBirthChart('Groom', d, loc.latitude, loc.longitude, groomCityDisplay, 'male', loc.timezone);
-  }, [groom.date, groom.time, groom.loc.latitude, groom.loc.longitude, groom.loc.timezone, groom.loc.id, groomCityDisplay]);
+    const tz = resolveBirthTzOffset(loc, groom.date, groom.time);
+    const d = parseDateTimeWithTimezone(groom.date, groom.time, tz);
+    return calculateBirthChart('Groom', d, loc.latitude, loc.longitude, groomCityDisplay, 'male', tz);
+  }, [groom.date, groom.time, groom.loc.latitude, groom.loc.longitude, groom.loc.timezone, groom.loc.tzName, groom.loc.id, groomCityDisplay]);
 
   const brideChart = useMemo(() => {
     const loc = bride.loc;
-    const d = parseDateTimeWithTimezone(bride.date, bride.time, loc.timezone);
-    return calculateBirthChart('Bride', d, loc.latitude, loc.longitude, brideCityDisplay, 'female', loc.timezone);
-  }, [bride.date, bride.time, bride.loc.latitude, bride.loc.longitude, bride.loc.timezone, bride.loc.id, brideCityDisplay]);
+    const tz = resolveBirthTzOffset(loc, bride.date, bride.time);
+    const d = parseDateTimeWithTimezone(bride.date, bride.time, tz);
+    return calculateBirthChart('Bride', d, loc.latitude, loc.longitude, brideCityDisplay, 'female', tz);
+  }, [bride.date, bride.time, bride.loc.latitude, bride.loc.longitude, bride.loc.timezone, bride.loc.tzName, bride.loc.id, brideCityDisplay]);
 
   const baseResult = useMemo(
     () =>

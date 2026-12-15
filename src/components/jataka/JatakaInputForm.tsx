@@ -8,6 +8,7 @@ import {
 import { toggleVoiceNameRecognition } from '../../localization/voiceNameCapture';
 import { PlaceLocation } from '../../core/jataka/odisha_geography_db';
 import { parseDateTimeWithTimezone } from '../../core/jataka/kundali_engine';
+import { resolveBirthTzOffset } from '../../core/geo/birthTimeZone';
 import { getLocalSolarDayInfo } from '../../core/astronomy/solar_lunar';
 import { formatSignDMS, getLocalizedPlanet, JatakaLang } from '../../core/jataka/jataka_localization';
 import { formatCityWithState, getStateTrilingualName, inferStateFromLocation } from '../../core/panjika/odia_calendar_engine';
@@ -246,18 +247,15 @@ export const JatakaInputForm: React.FC<Props> = ({
   };
 
   const solarInfo = useMemo(() => {
-    const birthInstant = parseDateTimeWithTimezone(
-      birthDateStr,
-      birthTimeStr,
-      selectedLocation.timezone
-    );
+    const tz = resolveBirthTzOffset(selectedLocation, birthDateStr, birthTimeStr);
+    const birthInstant = parseDateTimeWithTimezone(birthDateStr, birthTimeStr, tz);
     return getLocalSolarDayInfo(
       birthInstant,
       selectedLocation.latitude,
       selectedLocation.longitude,
-      selectedLocation.timezone
+      tz
     );
-  }, [birthDateStr, birthTimeStr, selectedLocation.latitude, selectedLocation.longitude, selectedLocation.timezone]);
+  }, [birthDateStr, birthTimeStr, selectedLocation.latitude, selectedLocation.longitude, selectedLocation.timezone, selectedLocation.tzName]);
 
   const currentVara = VARA_INFO[solarInfo.vedicWeekday] || VARA_INFO[0];
 
