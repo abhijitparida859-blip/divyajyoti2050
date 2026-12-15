@@ -1,0 +1,1 @@
+import{dG as e,v as a,fz as t}from"./index-BlkgD7A7.js";function m({kind:r}){const s=e.find(n=>n.sceneKind===r&&!n.premium)??e[0];return a.jsx(t,{frame:s,className:"rounded-none"})}export{m as default};
