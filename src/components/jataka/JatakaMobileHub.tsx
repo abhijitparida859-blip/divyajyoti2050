@@ -553,6 +553,10 @@ interface EditSheetProps {
   isSampleActive: boolean;
   onLoadSample: () => void;
   onResetForm: () => void;
+  /** New user: which of date / time / place are still to be picked (the sheet then says "fill"). */
+  missing?: { date: boolean; time: boolean; place: boolean };
+  /** "View Kundali": the parent checks the details and closes. Defaults to onClose. */
+  onApply?: () => void;
   children: React.ReactNode;
 }
 
@@ -567,10 +571,24 @@ export const JatakaMobileEditSheet: React.FC<EditSheetProps> = ({
   isSampleActive,
   onLoadSample,
   onResetForm,
+  missing,
+  onApply,
   children,
 }) => {
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
+  const fresh = Boolean(missing);
+  const missingNames = missing
+    ? [
+        missing.date ? L('ଜନ୍ମ ତାରିଖ', 'जन्म तिथि', 'birth date') : '',
+        missing.time ? L('ଜନ୍ମ ସମୟ', 'जन्म समय', 'birth time') : '',
+        missing.place ? L('ଜନ୍ମ ସ୍ଥାନ', 'जन्म स्थान', 'birth place') : '',
+      ].filter(Boolean)
+    : [];
+  const canApply = missingNames.length === 0;
+  const sheetTitle = fresh
+    ? L('ଜନ୍ମ ବିବରଣୀ ଭରନ୍ତୁ', 'जन्म विवरण भरें', 'Enter Birth Details')
+    : L('ଜନ୍ମ ବିବରଣୀ ବଦଳାନ୍ତୁ', 'जन्म विवरण बदलें', 'Edit Birth Details');
   const swipeStartYRef = useRef<number | null>(null);
 
   const handleHeaderTouchStart = (e: React.TouchEvent) => {
@@ -604,7 +622,7 @@ export const JatakaMobileEditSheet: React.FC<EditSheetProps> = ({
       data-testid="jataka-mobile-edit-sheet"
       role="dialog"
       aria-modal="true"
-      aria-label={L('ଜନ୍ମ ବିବରଣୀ ବଦଳାନ୍ତୁ', 'जन्म विवरण बदलें', 'Edit Birth Details')}
+      aria-label={sheetTitle}
       className="lg:hidden fixed inset-0 z-[9998] flex flex-col justify-end bg-dj-surface/75 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -627,8 +645,8 @@ export const JatakaMobileEditSheet: React.FC<EditSheetProps> = ({
             <span className="w-8 h-8 rounded-xl bg-dj-accent/15 border border-dj-accent/35 flex items-center justify-center shrink-0">
               <SlidersHorizontal className="w-4 h-4 text-dj-accent" />
             </span>
-            <h4 className="text-sm font-black text-dj-accent truncate">
-              {L('ଜନ୍ମ ବିବରଣୀ ବଦଳାନ୍ତୁ', 'जन्म विवरण बदलें', 'Edit Birth Details')}
+            <h4 data-testid="jataka-sheet-title" className="text-sm font-black text-dj-accent truncate">
+              {sheetTitle}
             </h4>
           </div>
 
@@ -674,11 +692,21 @@ export const JatakaMobileEditSheet: React.FC<EditSheetProps> = ({
           className="shrink-0 border-t border-dj-accent/25 bg-dj-surface/95 px-4 pt-3 pb-3"
           style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
         >
+          {!canApply && (
+            <p
+              data-testid="jataka-sheet-missing"
+              className="mb-2 text-center text-[0.75rem] font-bold text-dj-muted"
+            >
+              {L('ବାକି ଅଛି', 'अभी चुनें', 'Still to pick')}: {missingNames.join(' • ')}
+            </p>
+          )}
           <button
             type="button"
             data-testid="jataka-sheet-apply-btn"
-            onClick={onClose}
-            className="w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-dj-accent via-dj-accent to-dj-accent text-dj-on-accent text-sm font-black shadow-[0_8px_24px_rgba(245,158,11,0.35)] flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+            onClick={onApply ?? onClose}
+            disabled={!canApply}
+            aria-disabled={!canApply}
+            className="w-full min-h-[48px] rounded-2xl bg-dj-accent text-dj-on-accent text-sm font-black shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100"
           >
             <Check className="w-4 h-4 stroke-[3]" />
             <span>{L('କୁଣ୍ଡଳୀ ଦେଖନ୍ତୁ', 'कुण्डली देखें', 'View Kundali')}</span>

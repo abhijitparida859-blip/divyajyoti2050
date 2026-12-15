@@ -1,11 +1,8 @@
 import React from 'react';
 import {
-  BarChart3,
   BookMarked,
   BookOpen,
   BookmarkPlus,
-  Briefcase,
-  Building2,
   CalendarDays,
   Clock,
   Compass,
@@ -21,7 +18,6 @@ import {
   RotateCcw,
   ScrollText,
   Shield,
-  ShieldCheck,
   Sparkles,
   Star,
   Sun,
@@ -110,7 +106,6 @@ export const KUNDALI_HUBS: readonly KundaliHub[] = [
     icon: Grid,
     tools: [
       { id: 'chart', label: { or: 'ଚକ୍ର ଓ ୧୬ ବର୍ଗ', hi: 'चक्र व १६ वर्ग', en: 'Charts D1–D60' }, icon: Grid },
-      { id: 'chart3d', label: { or: '୩D ଆକାଶ', hi: '३D आकाश', en: '3D sky' }, icon: Orbit },
       { id: 'planets', label: { or: 'ଗ୍ରହ ସ୍ଫୁଟ', hi: 'ग्रह स्पष्ट', en: 'Planets' }, icon: Sun },
       { id: 'avasthas', label: { or: 'ଗ୍ରହ ଅବସ୍ଥା', hi: 'ग्रह अवस्था', en: 'Planet states' }, icon: Orbit },
       { id: 'chalit', label: { or: 'ଭାବ ଚଳିତ', hi: 'भाव चलित', en: 'Bhava Chalit' }, icon: Grid },
@@ -129,7 +124,6 @@ export const KUNDALI_HUBS: readonly KundaliHub[] = [
       { id: 'maitri', label: { or: 'ଗ୍ରହ ମୈତ୍ରୀ', hi: 'ग्रह मैत्री', en: 'Planet friendship' }, icon: Users },
       { id: 'vimsopaka', label: { or: 'ବିଂଶୋପକ', hi: 'विंशोपक', en: 'Vimsopaka' }, icon: Shield },
       { id: 'vargottama', label: { or: 'ବର୍ଗୋତ୍ତମ', hi: 'वर्गोत्तम', en: 'Vargottama' }, icon: Gem },
-      { id: 'charts', label: { or: 'ଗ୍ରାଫ', hi: 'ग्राफ', en: 'Graphs' }, icon: BarChart3 },
     ],
   },
   {
@@ -150,12 +144,8 @@ export const KUNDALI_HUBS: readonly KundaliHub[] = [
     tone: 'plum',
     icon: BookOpen,
     tools: [
-      { id: 'granth', label: { or: 'ଫଳ ଗ୍ରନ୍ଥ', hi: 'फल ग्रंथ', en: 'Book of readings' }, icon: BookOpen },
       { id: 'overview', label: { or: 'ଜୀବନ ସାର', hi: 'जीवन सार', en: 'Life summary' }, icon: Sparkles },
-      { id: 'lifeDomains', label: { or: 'କର୍ମ, ଧନ, ବିବାହ', hi: 'काम, धन, विवाह', en: 'Work, money, marriage' }, icon: Briefcase },
-      { id: 'bhavas', label: { or: '୧୨ ଭାବ', hi: '१२ भाव', en: '12 houses' }, icon: Building2 },
-      { id: 'yogas', label: { or: 'ଯୋଗ ଓ ଦୋଷ', hi: 'योग व दोष', en: 'Yogas & doshas' }, icon: ShieldCheck },
-      { id: 'nadi', label: { or: 'ଭୃଗୁ ନାଡ଼ୀ', hi: 'भृगु नाड़ी', en: 'Bhrigu Nadi' }, icon: Orbit },
+      { id: 'granth', label: { or: 'ଫଳ ଗ୍ରନ୍ଥ', hi: 'फल ग्रंथ', en: 'Book of readings' }, icon: BookOpen },
     ],
   },
   {
@@ -177,11 +167,36 @@ export const KUNDALI_ACTIONS: readonly KundaliTool[] = [
 export const KUNDALI_SCREEN_TOOLS: readonly KundaliTool[] = KUNDALI_HUBS.flatMap(h => h.tools);
 
 /** Sections that are no screen of their own on a phone, and where they are read instead. */
-const MOVED_TOOLS: Partial<Record<KundaliToolId, KundaliToolId>> = { predictions: 'granth' };
+const MOVED_TOOLS: Partial<Record<KundaliToolId, KundaliToolId>> = {
+  // The book of readings holds these chapters, so they are not a second screen of their own.
+  predictions: 'granth',
+  lifeDomains: 'granth',
+  bhavas: 'granth',
+  yogas: 'granth',
+  nadi: 'granth',
+  // The graphs repeated Shadbala, Ashtakavarga, Vimsopaka and the year: each is in its own tool.
+  charts: 'shadbala',
+  // The 3D sky is the chart screen drawn in 3D (the chart's style row has 3D).
+  chart3d: 'chart',
+};
 
-/** The screen a section opens on a phone (life predictions are read in the book). */
+/** The chapter of the book of readings a moved section opens on. */
+const GRANTH_CHAPTER_OF: Partial<Record<KundaliToolId, string>> = {
+  predictions: 'jeevan',
+  lifeDomains: 'kshetra',
+  bhavas: 'bhava',
+  yogas: 'dosha',
+  nadi: 'nadi',
+};
+
+/** The screen a section opens on a phone (readings are in the book, graphs in their own tool). */
 export function phoneScreenFor(id: KundaliToolId): KundaliToolId {
   return MOVED_TOOLS[id] ?? id;
+}
+
+/** For a section read in the book of readings: the chapter to open (undefined = first page). */
+export function granthChapterFor(id: string): string | undefined {
+  return GRANTH_CHAPTER_OF[id as KundaliToolId];
 }
 
 export function findKundaliTool(id: string): KundaliTool | undefined {
@@ -279,18 +294,6 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
               'Enter name, birth date, time and place. The full chart is worked out right on this phone.'
             )}
           </p>
-          <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-            {[
-              t3('ଚକ୍ର ଓ ୧୬ ବର୍ଗ', 'चक्र व १६ वर्ग', 'Charts D1–D60'),
-              t3('ଦଶା ଓ ଯୋଗ', 'दशा व योग', 'Dasha & yogas'),
-              t3('ଉପଚାର', 'उपाय', 'Remedies'),
-              t3('PDF ବହି', 'PDF किताब', 'PDF book'),
-            ].map(chip => (
-              <span key={chip} className="rounded-full border border-dj-line bg-dj-surface-2 px-2.5 py-1 text-xs font-semibold text-dj-muted">
-                {chip}
-              </span>
-            ))}
-          </div>
           <button
             type="button"
             data-testid="jataka-phone-start-btn"
@@ -311,6 +314,31 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
           </button>
         </div>
         {milanSlot}
+        {/* What the Kundali will hold: the same six options, opened once the details are in */}
+        <div data-testid="jataka-phone-preview" className="rounded-3xl border border-dj-line bg-dj-surface p-3">
+          <h3 className="px-1 text-sm font-bold text-dj-text">
+            {t3('ଆପଣଙ୍କ କୁଣ୍ଡଳୀରେ ଯାହା ମିଳିବ', 'आपकी कुण्डली में क्या मिलेगा', 'What your Kundali will hold')}
+          </h3>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {KUNDALI_HUBS.map(hub => {
+              const Icon = hub.icon;
+              return (
+                <button
+                  key={hub.id}
+                  type="button"
+                  data-testid={`jataka-phone-preview-${hub.id}`}
+                  onClick={onEdit}
+                  className={`dj-hub-card dj-tone-${hub.tone} dj-3d-press flex min-h-[5.75rem] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1.5 py-2 text-center`}
+                >
+                  <span className={`dj-3d-tile dj-tone-tile-${hub.tone} grid h-10 w-10 place-items-center rounded-xl`}>
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="block w-full text-xs font-bold leading-tight text-dj-text">{L(language, hub.title)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </section>
     );
   }

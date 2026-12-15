@@ -62,6 +62,8 @@ interface Props {
   onMobileOpenChange?: (open: boolean) => void;
   /** Rendered inside the phone bottom sheet: drops the card chrome & duplicate hero (profile pill already shows it). */
   sheetMode?: boolean;
+  /** New user on the phone: date / time / place not picked yet (shown blank, sums hidden). */
+  missing?: { date: boolean; time: boolean; place: boolean };
 }
 
 function compressPortraitFile(file: File): Promise<string> {
@@ -150,7 +152,11 @@ export const JatakaInputForm: React.FC<Props> = ({
   mobileOpen,
   onMobileOpenChange,
   sheetMode = false,
+  missing,
 }) => {
+  const needDate = Boolean(missing?.date);
+  const needTime = Boolean(missing?.time);
+  const needPlace = Boolean(missing?.place);
   const { t, formatNumber, tRashi, language } = useI18n();
   const dateInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -164,6 +170,8 @@ export const JatakaInputForm: React.FC<Props> = ({
   };
   const [isListeningName, setIsListeningName] = useState(false);
   const [voiceFeedback, setVoiceFeedback] = useState('');
+  // "Time not known": the chart is made for 12 noon and a note says what that changes.
+  const [timeUnknown, setTimeUnknown] = useState(false);
   const prevLangRef = useRef(language);
 
   useEffect(() => {
@@ -190,7 +198,7 @@ export const JatakaInputForm: React.FC<Props> = ({
 
   const trilingualName = useMemo(() => transliterateName(nativeName), [nativeName]);
 
-  const timeTokens = birthTimeStr.split(':').map(n => Number(n));
+  const timeTokens = (needTime ? '00:00:00' : birthTimeStr).split(':').map(n => Number(n));
   const hours = Number.isFinite(timeTokens[0]) && timeTokens[0] >= 0 && timeTokens[0] <= 23 ? Math.trunc(timeTokens[0]) : 6;
   const minutes = Number.isFinite(timeTokens[1]) && timeTokens[1] >= 0 && timeTokens[1] <= 59 ? Math.trunc(timeTokens[1]) : 30;
   const seconds = Number.isFinite(timeTokens[2]) && timeTokens[2] >= 0 && timeTokens[2] <= 59 ? Math.trunc(timeTokens[2]) : 0;
@@ -204,6 +212,7 @@ export const JatakaInputForm: React.FC<Props> = ({
     const hStr = finalH24.toString().padStart(2, '0');
     const mStr = newM.toString().padStart(2, '0');
     const sStr = newS.toString().padStart(2, '0');
+    setTimeUnknown(false);
     setBirthTimeStr(`${hStr}:${mStr}:${sStr}`);
   };
 
@@ -532,6 +541,15 @@ export const JatakaInputForm: React.FC<Props> = ({
 
       {/* ===== 2 & 3. COLLAPSIBLE ON MOBILE (<1024px), OPEN ON DESKTOP ===== */}
       <div className={`${mobileFormOpen || typeof mobileOpen === 'undefined' ? 'block' : 'hidden lg:block'} space-y-3.5`}>
+      {missing && (
+        <p data-testid="jataka-form-intro" className="text-[0.8125rem] leading-relaxed text-dj-muted px-0.5">
+          {language === 'or'
+            ? 'କୁଣ୍ଡଳୀ ପାଇଁ ତିନୋଟି କଥା ଦରକାର: ଜନ୍ମ ତାରିଖ, ସମୟ ଓ ସ୍ଥାନ। ନାମ ଇଚ୍ଛା ଅନୁସାରେ।'
+            : language === 'hi'
+            ? 'कुण्डली के लिए तीन बातें चाहिए: जन्म तिथि, समय और स्थान। नाम चाहें तो लिखें।'
+            : 'A Kundali needs three things: birth date, time and place. The name is optional.'}
+        </p>
+      )}
       {/* ===== 2. CRISP 3-COLUMN BENTO INPUT CONSOLE (ZERO BLUR, PHONE-READY CONTRAST) ===== */}
       <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {/* Bento Card 1: Name, Compact Trilingual Bar & Segmented Gender */}
@@ -694,9 +712,11 @@ export const JatakaInputForm: React.FC<Props> = ({
                 <Calendar className="w-3.5 h-3.5" />
                 <span>{language === 'or' ? 'ଜନ୍ମ ତାରିଖ' : language === 'hi' ? 'जन्म तिथि' : 'Birth Date'}</span>
               </span>
-              <span className="text-[0.6875rem] text-dj-accent font-bold bg-dj-accent/15 px-2 py-0.5 rounded-md border border-dj-accent/30">
-                {language === 'or' ? currentVara.or : language === 'hi' ? currentVara.hi : currentVara.en}
-              </span>
+              {!needDate && (
+                <span className="text-[0.6875rem] text-dj-accent font-bold bg-dj-accent/15 px-2 py-0.5 rounded-md border border-dj-accent/30">
+                  {language === 'or' ? currentVara.or : language === 'hi' ? currentVara.hi : currentVara.en}
+                </span>
+              )}
             </label>
 
             <div className="relative flex items-center">
@@ -705,7 +725,8 @@ export const JatakaInputForm: React.FC<Props> = ({
                 type="date"
                 min="1900-01-01"
                 max="2150-12-31"
-                value={birthDateStr}
+                data-testid="jataka-birth-date-input"
+                value={needDate ? '' : birthDateStr}
                 onChange={(e) => setBirthDateStr(e.target.value)}
                 className="w-full min-h-[40px] bg-dj-surface border border-dj-line focus:border-dj-accent rounded-xl pl-3.5 pr-11 py-2 text-sm text-dj-text font-bold focus:outline-none cursor-pointer"
               />
@@ -720,27 +741,30 @@ export const JatakaInputForm: React.FC<Props> = ({
                 <Calendar className="w-4 h-4" />
               </button>
             </div>
-            <div className="mt-1.5 text-[0.6875rem] font-semibold text-dj-accent/90 px-1">
-              {localizedBirthDateLabel}
+            <div className={`mt-1.5 text-[0.6875rem] font-semibold px-1 ${needDate ? 'text-dj-muted' : 'text-dj-accent/90'}`}>
+              {needDate
+                ? (language === 'or' ? 'ଦିନ, ମାସ ଓ ବର୍ଷ ବାଛନ୍ତୁ' : language === 'hi' ? 'दिन, महीना और वर्ष चुनें' : 'Pick the day, month and year')
+                : localizedBirthDateLabel}
             </div>
           </div>
 
-          {/* Live Astronomical Solar Horizon Arc Visualizer */}
+          {/* Live Astronomical Solar Horizon Arc Visualizer (needs the date and the place) */}
+          {!needDate && !needPlace && (
           <div className="rounded-xl bg-dj-surface border border-dj-line px-3 py-2">
             <svg viewBox="0 0 220 58" className="w-full h-11 overflow-visible">
-              <line x1="12" y1="52" x2="208" y2="52" stroke="#334155" strokeWidth="1.2" strokeDasharray="3 3" />
+              <line x1="12" y1="52" x2="208" y2="52" style={{ stroke: 'rgb(var(--dj-line))' }} strokeWidth="1.2" strokeDasharray="3 3" />
               <path
                 d="M 16 52 Q 110 -6 204 52"
                 fill="none"
-                stroke={solarInfo.isDayBirth ? '#f59e0b' : '#818cf8'}
+                style={{ stroke: solarInfo.isDayBirth ? 'rgb(var(--dj-accent))' : 'rgb(var(--dj-info))' }}
                 strokeWidth="2"
                 strokeDasharray="4 2"
                 opacity="0.85"
               />
-              <circle cx="16" cy="52" r="3" fill="#f59e0b" />
-              <circle cx="204" cy="52" r="3" fill="#fb923c" />
-              <circle cx={orbX} cy={orbY} r="7.5" fill={solarInfo.isDayBirth ? '#f59e0b' : '#818cf8'} opacity="0.28" />
-              <circle cx={orbX} cy={orbY} r="4.2" fill={solarInfo.isDayBirth ? '#fde047' : '#c7d2fe'} />
+              <circle cx="16" cy="52" r="3" style={{ fill: 'rgb(var(--dj-accent))' }} />
+              <circle cx="204" cy="52" r="3" style={{ fill: 'rgb(var(--dj-accent-2))' }} />
+              <circle cx={orbX} cy={orbY} r="7.5" style={{ fill: solarInfo.isDayBirth ? 'rgb(var(--dj-accent))' : 'rgb(var(--dj-info))' }} opacity="0.28" />
+              <circle cx={orbX} cy={orbY} r="4.2" style={{ fill: solarInfo.isDayBirth ? 'rgb(var(--dj-accent))' : 'rgb(var(--dj-info))' }} />
             </svg>
             <div className="flex items-center justify-between text-[0.6875rem] pt-1 border-t border-dj-line">
               <span className="text-dj-accent font-semibold">
@@ -751,6 +775,7 @@ export const JatakaInputForm: React.FC<Props> = ({
               </span>
             </div>
           </div>
+          )}
         </div>
 
         {/* Bento Card 3: Sidereal Chronometer & 4-Prahar Dial */}
@@ -761,6 +786,7 @@ export const JatakaInputForm: React.FC<Props> = ({
                 <Clock className="w-3.5 h-3.5" />
                 <span>{language === 'or' ? 'ସମୟ ଓ ଇଷ୍ଟକାଳ' : language === 'hi' ? 'समय व इष्टकाल' : 'Time & Ishtakala'}</span>
               </span>
+              {!needTime && !needDate && !needPlace && (
               <span className="text-[0.6875rem] text-dj-accent font-mono font-bold bg-dj-accent/15 px-2 py-0.5 rounded-md border border-dj-accent/30">
                 {language === 'or'
                   ? `${formatNumber(solarInfo.ghati)} ଘ ${formatNumber(solarInfo.pala)} ପ`
@@ -768,16 +794,18 @@ export const JatakaInputForm: React.FC<Props> = ({
                   ? `${formatNumber(solarInfo.ghati)} घ ${formatNumber(solarInfo.pala)} प`
                   : `${solarInfo.ghati}Gh ${solarInfo.pala}Pa`}
               </span>
+              )}
             </label>
 
             <div className="flex min-w-0 items-center gap-1">
               <select
                 aria-label={language === 'or' ? 'ଘଣ୍ଟା' : language === 'hi' ? 'घंटा' : 'Hour'}
                 data-testid="jataka-birth-hour-select"
-                value={hour12}
+                value={needTime ? '' : hour12}
                 onChange={(e) => handleTimeChange(Number(e.target.value), minutes, seconds, isPM)}
                 className="min-h-[40px] min-w-0 bg-dj-surface border border-dj-line rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-dj-text focus:outline-none focus:border-dj-accent cursor-pointer"
               >
+                {needTime && <option value="" disabled className="bg-dj-surface text-dj-muted">--</option>}
                 {Array.from({ length: 12 }, (_, i) => i + 1).map(h => (
                   <option key={h} value={h} className="bg-dj-surface text-dj-text">
                     {formatNumber(h.toString().padStart(2, '0'))}
@@ -788,10 +816,11 @@ export const JatakaInputForm: React.FC<Props> = ({
               <select
                 aria-label={language === 'or' ? 'ମିନିଟ୍' : language === 'hi' ? 'मिनट' : 'Minute'}
                 data-testid="jataka-birth-minute-select"
-                value={minutes}
+                value={needTime ? '' : minutes}
                 onChange={(e) => handleTimeChange(hour12, Number(e.target.value), seconds, isPM)}
                 className="min-h-[40px] min-w-0 bg-dj-surface border border-dj-line rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-dj-text focus:outline-none focus:border-dj-accent cursor-pointer"
               >
+                {needTime && <option value="" disabled className="bg-dj-surface text-dj-muted">--</option>}
                 {Array.from({ length: 60 }, (_, i) => i).map(m => (
                   <option key={m} value={m} className="bg-dj-surface text-dj-text">
                     {formatNumber(m.toString().padStart(2, '0'))}
@@ -802,11 +831,12 @@ export const JatakaInputForm: React.FC<Props> = ({
               <select
                 aria-label={language === 'or' ? 'ସେକେଣ୍ଡ' : language === 'hi' ? 'सेकंड' : 'Second'}
                 data-testid="jataka-birth-second-select"
-                value={seconds}
+                value={needTime ? '' : seconds}
                 onChange={(e) => handleTimeChange(hour12, minutes, Number(e.target.value), isPM)}
                 title={language === 'or' ? 'ସେକେଣ୍ଡ (୦୦–୫୯)' : language === 'hi' ? 'सेकंड (००–५९)' : 'Seconds (00–59)'}
                 className="min-h-[40px] min-w-0 bg-dj-surface border border-dj-accent/35 rounded-xl px-1.5 sm:px-2 py-2 text-xs sm:text-sm font-bold text-dj-accent focus:outline-none focus:border-dj-accent cursor-pointer"
               >
+                {needTime && <option value="" disabled className="bg-dj-surface text-dj-muted">--</option>}
                 {Array.from({ length: 60 }, (_, i) => i).map(s => (
                   <option key={s} value={s} className="bg-dj-surface text-dj-text">
                     {formatNumber(s.toString().padStart(2, '0'))}
@@ -821,7 +851,7 @@ export const JatakaInputForm: React.FC<Props> = ({
                   onClick={() => handleTimeChange(hour12, minutes, seconds, false)}
                   title={language === 'or' ? 'ପୂର୍ବାହ୍ନ (AM • 00:00–11:59)' : language === 'hi' ? 'पूर्वाह्न (AM • 00:00–11:59)' : 'AM (00:00–11:59)'}
                   className={`flex-1 py-2 px-2 text-xs font-black tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
-                    !isPM ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent' : 'text-dj-muted hover:text-dj-text'
+                    !needTime && !isPM ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent' : 'text-dj-muted hover:text-dj-text'
                   }`}
                 >
                   AM
@@ -832,13 +862,18 @@ export const JatakaInputForm: React.FC<Props> = ({
                   onClick={() => handleTimeChange(hour12, minutes, seconds, true)}
                   title={language === 'or' ? 'ଅପରାହ୍ନ (PM • 12:00–23:59)' : language === 'hi' ? 'अपराह्न (PM • 12:00–23:59)' : 'PM (12:00–23:59)'}
                   className={`flex-1 py-2 px-2 text-xs font-black tracking-wide transition-colors cursor-pointer whitespace-nowrap ${
-                    isPM ? 'bg-gradient-to-r from-dj-accent-2 to-dj-accent text-dj-on-accent' : 'text-dj-muted hover:text-dj-text'
+                    !needTime && isPM ? 'bg-gradient-to-r from-dj-accent-2 to-dj-accent text-dj-on-accent' : 'text-dj-muted hover:text-dj-text'
                   }`}
                 >
                   PM
                 </button>
               </div>
             </div>
+            {needTime ? (
+              <div className="mt-1 text-[0.6875rem] font-semibold text-dj-muted px-0.5">
+                (language === 'or' ? 'ଘଣ୍ଟା, ମିନିଟ୍ ଓ AM/PM ବାଛନ୍ତୁ' : language === 'hi' ? 'घंटा, मिनट और AM/PM चुनें' : 'Pick the hour, minute and AM/PM')
+              </div>
+            ) : (
             <div className="mt-1 flex items-center justify-between gap-1 text-[0.6875rem] font-semibold text-dj-accent/90 px-0.5">
               <span>
                 {hours >= 0 && hours < 4
@@ -856,9 +891,38 @@ export const JatakaInputForm: React.FC<Props> = ({
                 {language === 'or' ? 'ଘ:ମି:ସେ' : language === 'hi' ? 'घं:मि:से' : 'HH:MM:SS'}
               </span>
             </div>
+            )}
+            {sheetMode && (
+              <button
+                type="button"
+                data-testid="jataka-time-unknown-btn"
+                aria-pressed={timeUnknown}
+                onClick={() => {
+                  setBirthTimeStr('12:00:00');
+                  setTimeUnknown(true);
+                }}
+                className={`mt-2 min-h-[44px] w-full rounded-xl border px-3 text-[0.75rem] font-bold cursor-pointer active:scale-[0.98] ${
+                  timeUnknown
+                    ? 'bg-dj-accent/15 border-dj-accent/50 text-dj-accent'
+                    : 'bg-dj-surface-2 border-dj-line text-dj-text'
+                }`}
+              >
+                {(language === 'or' ? 'ଠିକ୍ ସମୟ ଜଣା ନାହିଁ?' : language === 'hi' ? 'सही समय पता नहीं?' : 'Exact time not known?')}
+              </button>
+            )}
+            {timeUnknown && (
+              <p data-testid="jataka-time-unknown-note" className="mt-1.5 text-[0.6875rem] leading-relaxed text-dj-muted px-0.5">
+                {language === 'or'
+                  ? 'କୁଣ୍ଡଳୀ ମଧ୍ୟାହ୍ନ ୧୨ଟାରେ ତିଆରି ହେବ। ଲଗ୍ନ, ଭାବ ଓ ଦଶା ଆରମ୍ଭ ଠିକ୍ ହେବ ନାହିଁ; ଅଧିକାଂଶ ଗ୍ରହଙ୍କ ରାଶି ଠିକ୍ ରହିବ। ସମୟ ଜାଣିଲେ ପରେ ବଦଳାନ୍ତୁ।'
+                  : language === 'hi'
+                  ? 'कुण्डली दोपहर १२ बजे की बनेगी। लग्न, भाव और दशा का आरम्भ सही नहीं होगा; ज़्यादातर ग्रहों की राशि सही रहेगी। समय पता चले तो बाद में बदल दें।'
+                  : 'The Kundali is made for 12 noon. Lagna, houses and the dasha start will not be exact; most planet signs stay right. Change it once you know the time.'}
+              </p>
+            )}
           </div>
 
           {/* 4-Prahar Day/Night Visual Telemetry */}
+          {!needTime && !needDate && !needPlace && (
           <div className="rounded-xl bg-dj-surface border border-dj-line p-2.5 space-y-2">
             <div className="flex items-center justify-between text-[0.6875rem]">
               <span className="flex items-center gap-1.5 text-dj-text font-semibold">
@@ -890,6 +954,7 @@ export const JatakaInputForm: React.FC<Props> = ({
               ))}
             </div>
           </div>
+          )}
         </div>
       </div>
 
@@ -898,6 +963,7 @@ export const JatakaInputForm: React.FC<Props> = ({
         selectedLocation={selectedLocation}
         onSelectLocation={onSelectLocation}
         embedded
+        unconfirmed={needPlace}
       />
       </div>
     </div>
