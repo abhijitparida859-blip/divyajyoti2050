@@ -13,7 +13,7 @@ import {
 } from '../../core/jataka/jataka_localization';
 import {
   Sparkles, RotateCcw, Play, Pause,
-  Compass, Flame, X, Maximize2, ZoomIn, ZoomOut, Eye
+  Compass, Flame, X, Maximize2, ZoomIn, ZoomOut, Eye, Orbit
 } from 'lucide-react';
 
 interface Props {
@@ -380,33 +380,91 @@ function createShriYantraTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createTextSprite(text: string, subText: string, color: string): THREE.Sprite {
+/** Field of view of the 3D Kundali camera (degrees). */
+export const KUNDALI_3D_FOV = 44;
+
+/**
+ * Camera distance that keeps about `targetWidth` world units of the zodiac wheel in view across the
+ * canvas. A phone canvas is taller than wide, so at the old fixed distance most of the wheel and its
+ * labels were cut off at the sides.
+ */
+export function fitKundaliCameraDistance(baseDist: number, aspect: number, targetWidth: number, fovDeg = KUNDALI_3D_FOV): number {
+  const halfTan = Math.tan((fovDeg * Math.PI) / 360);
+  return Math.max(baseDist, targetWidth / (2 * halfTan * Math.max(0.2, aspect)));
+}
+
+/** World height that shows a label `px` CSS pixels tall on a canvas `viewH` pixels tall, seen from `dist`. */
+export function kundaliLabelWorldHeight(px: number, viewH: number, dist: number, fovDeg = KUNDALI_3D_FOV): number {
+  const halfTan = Math.tan((fovDeg * Math.PI) / 360);
+  return (px * 2 * dist * halfTan) / Math.max(1, viewH);
+}
+
+/**
+ * Screen size of the 3D labels. Phones get one short line (name only) at a size that can be read;
+ * wider screens keep the second line with the degrees.
+ */
+export function kundaliLabelPlan(viewW: number): { oneLine: boolean; px: number; lagnaPx: number } {
+  return viewW < 640 ? { oneLine: true, px: 20, lagnaPx: 22 } : { oneLine: false, px: 34, lagnaPx: 38 };
+}
+
+function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, size: number, family: string, maxW: number): void {
+  let s = size;
+  ctx.font = `${weight} ${s}px ${family}`;
+  while (s > 18 && ctx.measureText(text).width > maxW) {
+    s -= 2;
+    ctx.font = `${weight} ${s}px ${family}`;
+  }
+}
+
+/**
+ * A label that always faces the camera. `oneLine` draws only `text` (phones); otherwise `subText`
+ * goes on a second line. The sprite's scale is set by the caller from `userData.aspect` so that the
+ * label has a fixed size on screen.
+ */
+function createTextSprite(text: string, subText: string, color: string, oneLine = false): THREE.Sprite {
+  const H = oneLine ? 150 : 210;
+  const family = 'system-ui, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Oriya", sans-serif';
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 160;
   const ctx = canvas.getContext('2d');
   if (!ctx) return new THREE.Sprite();
+  // The box is as wide as its words (a short name gets a short box), 640 px at most.
+  ctx.font = `800 ${oneLine ? 84 : 66}px ${family}`;
+  let textW = ctx.measureText(text).width;
+  if (!oneLine) {
+    ctx.font = `700 46px ${family}`;
+    textW = Math.max(textW, ctx.measureText(subText).width);
+  }
+  const W = Math.round(Math.min(640, Math.max(oneLine ? 220 : 300, textW + 90)));
+  canvas.width = W;
+  canvas.height = H;
 
-  ctx.fillStyle = 'rgba(6, 10, 22, 0.90)';
+  const pad = 10;
+  ctx.fillStyle = 'rgba(4, 7, 16, 0.94)';
   ctx.strokeStyle = color;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 6;
   ctx.beginPath();
   if (ctx.roundRect) {
-    ctx.roundRect(14, 14, 484, 132, 30);
+    ctx.roundRect(pad, pad, W - pad * 2, H - pad * 2, oneLine ? 52 : 40);
   } else {
-    ctx.rect(14, 14, 484, 132);
+    ctx.rect(pad, pad, W - pad * 2, H - pad * 2);
   }
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = color;
-  ctx.font = 'bold 42px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(text, 256, 74);
-
-  ctx.fillStyle = '#f1f5f9';
-  ctx.font = 'bold 31px monospace';
-  ctx.fillText(subText, 256, 120);
+  ctx.textBaseline = 'middle';
+  if (oneLine) {
+    ctx.fillStyle = color;
+    fitFont(ctx, text, '800', 84, family, W - 70);
+    ctx.fillText(text, W / 2, H / 2 + 3);
+  } else {
+    ctx.fillStyle = color;
+    fitFont(ctx, text, '800', 66, family, W - 70);
+    ctx.fillText(text, W / 2, 78);
+    ctx.fillStyle = '#f1f5f9';
+    fitFont(ctx, subText, '700', 46, family, W - 70);
+    ctx.fillText(subText, W / 2, 146);
+  }
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -414,11 +472,20 @@ function createTextSprite(text: string, subText: string, color: string): THREE.S
     map: texture,
     depthTest: true,
     depthWrite: false,
-    transparent: true
+    transparent: true,
+    // Same size on screen near and far, and when the user zooms: the front labels no longer grow
+    // over the planets and the back ones no longer shrink into dots.
+    sizeAttenuation: false
   });
   const sprite = new THREE.Sprite(material);
-  sprite.scale.set(2.4, 0.78, 1);
+  sprite.userData.aspect = W / H;
+  sprite.scale.set(2.4, 2.4 / (W / H), 1);
   return sprite;
+}
+
+function sizeLabel(sprite: THREE.Sprite, worldH: number): void {
+  const aspect = Number(sprite.userData.aspect || 3.2);
+  sprite.scale.set(worldH * aspect, worldH, 1);
 }
 
 export const Kundali3DView: React.FC<Props> = ({
@@ -436,6 +503,9 @@ export const Kundali3DView: React.FC<Props> = ({
   const [isRotating, setIsRotating] = useState(true);
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetName | null>(null);
   const [cameraView, setCameraView] = useState<'perspective' | 'topdown' | 'lagna'>('perspective');
+  // WebGL can be missing or lost on some phones: show a small card instead of breaking the page.
+  const [glFailed, setGlFailed] = useState(false);
+  const [glAttempt, setGlAttempt] = useState(0);
 
   const isRotatingRef = useRef(isRotating);
   useEffect(() => {
@@ -488,7 +558,15 @@ export const Kundali3DView: React.FC<Props> = ({
     lang,
     vargaCode,
     compact ? '1' : '0',
+    String(glAttempt),
   ].join('|');
+
+  /** Where the camera starts: the old angle, pulled back on a tall phone canvas so the wheel fits. */
+  const basePerspectivePosition = (aspect: number): THREE.Vector3 => {
+    const dir = new THREE.Vector3(0, compact ? 14.5 : 16, compact ? 20.5 : 22);
+    const dist = fitKundaliCameraDistance(dir.length(), aspect, compact ? 27 : 28);
+    return dir.setLength(dist);
+  };
 
   const adjustZoom = (delta: number) => {
     if (!cameraRef.current) return;
@@ -505,7 +583,7 @@ export const Kundali3DView: React.FC<Props> = ({
     const cam = cameraRef.current;
 
     if (view === 'perspective') {
-      cam.position.set(0, compact ? 14.5 : 16, compact ? 20.5 : 22);
+      cam.position.copy(basePerspectivePosition(cam.aspect));
       cam.lookAt(0, 0, 0);
       if (celestialGroupRef.current) {
         celestialGroupRef.current.rotation.set(0, 0, 0);
@@ -538,14 +616,30 @@ export const Kundali3DView: React.FC<Props> = ({
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 1000);
-    camera.position.set(0, compact ? 14.5 : 16, compact ? 20.5 : 22);
+    const camera = new THREE.PerspectiveCamera(KUNDALI_3D_FOV, width / height, 0.1, 1000);
+    camera.position.copy(basePerspectivePosition(width / height));
     camera.lookAt(0, 0, 0);
     cameraRef.current = camera;
+    // Labels keep a fixed size on screen (see kundaliLabelPlan).
+    const labelPlan = kundaliLabelPlan(width);
+    const camDist = camera.position.length();
+    // World height of a label at the camera's distance (to place it above a planet) and its sprite
+    // scale (sizeAttenuation off: the scale is measured at distance 1).
+    const labelH = kundaliLabelWorldHeight(labelPlan.px, height, camDist);
+    const labelScale = kundaliLabelWorldHeight(labelPlan.px, height, 1);
+    const lagnaLabelScale = kundaliLabelWorldHeight(labelPlan.lagnaPx, height, 1);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    } catch {
+      setGlFailed(true);
+      return;
+    }
+    setGlFailed(false);
     renderer.setSize(width, height);
-    renderer.setPixelRatio(getSafePixelRatio(2));
+    // Text on a small canvas: allow 2x even on a low-end phone in "Auto" (Lite stays 1x).
+    renderer.setPixelRatio(getSafePixelRatio(2.5, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.28;
     rendererRef.current = renderer;
@@ -737,13 +831,15 @@ export const Kundali3DView: React.FC<Props> = ({
       const meta = ZODIAC_METADATA[i];
       const signName = tRashi(meta.sign);
       const degRange = `${formatNumber(i * 30)}°-${formatNumber((i + 1) * 30)}°`;
-      const glyphSprite = createTextSprite(`${meta.glyph} ${signName}`, degRange, meta.color);
+      // Phones: "♒ कुंभ" without the word for sign, so twelve labels fit round the wheel.
+      const shortSign = labelPlan.oneLine ? signName.replace(/\s*(राशि|ରାଶି)$/u, '') : signName;
+      const glyphSprite = createTextSprite(`${meta.glyph} ${shortSign}`, degRange, meta.color, labelPlan.oneLine);
       glyphSprite.position.set(
         Math.cos(midAngle) * (zodiacRadius + 1.38),
         0.38,
         Math.sin(midAngle) * (zodiacRadius + 1.38)
       );
-      glyphSprite.scale.set(2.05, 0.72, 1);
+      sizeLabel(glyphSprite, labelScale);
       celestialGroup.add(glyphSprite);
       if (glyphSprite.material.map) disposables.push(glyphSprite.material.map);
       disposables.push(glyphSprite.material);
@@ -761,13 +857,18 @@ export const Kundali3DView: React.FC<Props> = ({
     disposables.push(lagnaGeo, lagnaMat);
 
     const lagnaLabel = lang === 'or' ? '🚩 ଲଗ୍ନ (ASC)' : lang === 'hi' ? '🚩 लग्न (ASC)' : '🚩 Lagna (ASC)';
-    const lagnaSprite = createTextSprite(lagnaLabel, `${formatSignDMS(ascDeg, false, formatNumber)} (${vargaCode})`, '#fbbf24');
+    const lagnaSprite = createTextSprite(
+      labelPlan.oneLine ? lagnaLabel.replace(' (ASC)', '') : lagnaLabel,
+      `${formatSignDMS(ascDeg, false, formatNumber)} (${vargaCode})`,
+      '#fbbf24',
+      labelPlan.oneLine
+    );
     lagnaSprite.position.set(
       Math.cos(ascRad) * (zodiacRadius + 2.7),
       0.58,
       Math.sin(ascRad) * (zodiacRadius + 2.7)
     );
-    lagnaSprite.scale.set(2.45, 0.82, 1);
+    sizeLabel(lagnaSprite, lagnaLabelScale);
     celestialGroup.add(lagnaSprite);
     if (lagnaSprite.material.map) disposables.push(lagnaSprite.material.map);
     disposables.push(lagnaSprite.material);
@@ -892,7 +993,7 @@ export const Kundali3DView: React.FC<Props> = ({
 
         // Billboard Text Sprite
         const retroStr = pPos.isRetrograde ? ' Ⓡ' : '';
-        const combustStr = pPos.isCombust ? ' 🔥' : '';
+        const combustStr = pPos.isCombust && !labelPlan.oneLine ? ' 🔥' : '';
         const localizedGraha = getLocalizedPlanet(pName, lang);
         const effDegInSign = ((eff.lon % 30) + 30) % 30;
         const signMeta = ZODIAC_METADATA[eff.signIndex] || ZODIAC_METADATA[0];
@@ -900,9 +1001,12 @@ export const Kundali3DView: React.FC<Props> = ({
         const labelSprite = createTextSprite(
           `${spec.symbol} ${localizedGraha}${retroStr}${combustStr}`,
           `${formatNumber(effDegInSign.toFixed(1))}° • ${localizedSign}`,
-          spec.glowColor
+          spec.glowColor,
+          labelPlan.oneLine
         );
-        labelSprite.position.set(x, y + spec.size + 0.84, z);
+        sizeLabel(labelSprite, labelScale);
+        // Grahas in one sign stand one behind the other, so their labels step up one row each.
+        labelSprite.position.set(x, y + spec.size + labelH * (0.62 + indexInSign * 1.1) + 0.12, z);
         celestialGroup.add(labelSprite);
         if (labelSprite.material.map) disposables.push(labelSprite.material.map);
         disposables.push(labelSprite.material);
@@ -914,6 +1018,11 @@ export const Kundali3DView: React.FC<Props> = ({
 
     // Unified Pointer Events for Seamless Desktop Mouse + Mobile Touch Orbit
     const domElement = renderer.domElement;
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+      setGlFailed(true);
+    };
+    domElement.addEventListener('webglcontextlost', handleContextLost);
     const handlePointerDown = (e: PointerEvent) => {
       isDraggingRef.current = true;
       dragDistanceRef.current = 0;
@@ -1095,6 +1204,7 @@ export const Kundali3DView: React.FC<Props> = ({
       domElement.removeEventListener('pointerup', handlePointerUp);
       domElement.removeEventListener('pointercancel', handlePointerUp);
       domElement.removeEventListener('wheel', handleWheel);
+      domElement.removeEventListener('webglcontextlost', handleContextLost);
       if (drishtiGroupRef.current) {
         while (drishtiGroupRef.current.children.length > 0) {
           const child = drishtiGroupRef.current.children[0] as THREE.Mesh;
@@ -1192,6 +1302,13 @@ export const Kundali3DView: React.FC<Props> = ({
     topdown: lang === 'or' ? 'ଶୀର୍ଷ ଦୃଶ୍ୟ' : lang === 'hi' ? 'शीर्ष दृश्य' : 'Top-Down',
     lagnaView: lang === 'or' ? 'ଲଗ୍ନ ଦୃଶ୍ୟ' : lang === 'hi' ? 'लग्न दृश्य' : 'Lagna View',
     full3D: lang === 'or' ? 'ପୂର୍ଣ୍ଣ ୩D ଦର୍ଶନ' : lang === 'hi' ? 'पूर्ण 3D दर्शन' : 'Full 3D Stage',
+    noGl: lang === 'or' ? 'ଏହି ଫୋନରେ ୩D ଖୋଲିପାରିଲା ନାହିଁ' : lang === 'hi' ? 'इस फ़ोन पर 3D नहीं खुल पाया' : '3D could not open on this phone',
+    noGlHint: lang === 'or'
+      ? 'ଉପରୁ ଅନ୍ୟ କୁଣ୍ଡଳୀ ଶୈଳୀ ବାଛନ୍ତୁ, କିମ୍ବା ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।'
+      : lang === 'hi'
+      ? 'ऊपर से कुण्डली की कोई और शैली चुनें, या फिर से कोशिश करें।'
+      : 'Pick another chart style above, or try again.',
+    retry: lang === 'or' ? 'ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ' : lang === 'hi' ? 'फिर से कोशिश करें' : 'Try again',
     hint: lang === 'or'
       ? 'ମହାକାଶ ଘୂରାନ୍ତୁ କିମ୍ବା ଦୃଷ୍ଟି ଦେଖିବାକୁ ଗ୍ରହ ଚୟନ କରନ୍ତୁ'
       : lang === 'hi'
@@ -1206,15 +1323,35 @@ export const Kundali3DView: React.FC<Props> = ({
   return (
     <div
       className={`relative w-full ${
-        compact ? 'h-[340px] sm:h-[395px]' : 'h-[560px] sm:h-[620px]'
+        compact ? 'h-[420px] sm:h-[395px]' : 'h-[560px] sm:h-[620px]'
       } bg-gradient-to-b from-[#060913] via-[#090d1c] to-[#04060c] border-2 border-cosmic-gold/45 rounded-3xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.65)] flex flex-col justify-between select-none`}
     >
       {/* WebGL Canvas Mount with pointer touch-none so mobile orbit works cleanly */}
       <div ref={mountRef} className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing touch-none" />
 
+      {glFailed && (
+        <div
+          data-testid="kundali-3d-unavailable"
+          className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 p-6 text-center bg-[#050913]"
+        >
+          <Orbit className="w-9 h-9 text-cosmic-gold" />
+          <p className="text-[0.875rem] font-bold text-slate-100 max-w-[18rem] leading-snug">{lbl.noGl}</p>
+          <p className="text-[0.75rem] text-slate-400 max-w-[18rem] leading-snug">{lbl.noGlHint}</p>
+          <button
+            type="button"
+            data-testid="kundali-3d-retry"
+            onClick={() => setGlAttempt(n => n + 1)}
+            className="min-h-[2.75rem] px-4 rounded-xl bg-cosmic-gold text-cosmic-950 text-[0.8125rem] font-bold cursor-pointer"
+          >
+            {lbl.retry}
+          </button>
+        </div>
+      )}
+
       {/* Top Floating HUD Bar (solid opaque surface — zero backdrop-blur lag over WebGL) */}
       <div className="relative z-10 p-2 sm:p-4 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 pointer-events-none">
-        <div className="flex items-center gap-1.5 sm:gap-2 bg-[#070b18]/95 border border-cosmic-gold/40 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl shadow-xl pointer-events-auto">
+        {/* On a phone the card above already names this view, so the small 3D stage keeps its room for the sky. */}
+        <div className={`${compact ? 'hidden sm:flex' : 'flex'} items-center gap-1.5 sm:gap-2 bg-[#070b18]/95 border border-cosmic-gold/40 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl shadow-xl pointer-events-auto`}>
           <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cosmic-saffron shrink-0" />
           <span className="text-[11px] sm:text-xs font-bold text-slate-100 font-serif tracking-wide">
             {lbl.title}
@@ -1323,7 +1460,7 @@ export const Kundali3DView: React.FC<Props> = ({
             <button
               type="button"
               onClick={onOpenFull3D}
-              className="ml-0.5 px-2.5 py-1 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/40 text-indigo-200 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className={`${compact ? 'hidden sm:flex' : 'flex'} ml-0.5 px-2.5 py-1 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/40 text-indigo-200 text-[11px] font-bold items-center gap-1 transition-all cursor-pointer`}
             >
               <Maximize2 className="w-3 h-3" />
               <span>{lbl.full3D}</span>

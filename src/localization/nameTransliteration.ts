@@ -461,6 +461,62 @@ const NAME_DICTIONARY: Record<string, { hi: string; or: string; enCanonical?: st
   banerjee: { hi: 'बनर्जी', or: 'ବାନାର୍ଜୀ', enCanonical: 'Banerjee' },
   chatterjee: { hi: 'चटर्जी', or: 'ଚାଟାର୍ଜୀ', enCanonical: 'Chatterjee' },
   bose: { hi: 'बोस', or: 'ବୋଷ', enCanonical: 'Bose' },
+
+  // --- More names from all over India and abroad (checked spellings) ---
+  abdul: { hi: 'अब्दुल', or: 'ଅବଦୁଲ', enCanonical: 'Abdul' },
+  kalam: { hi: 'कलाम', or: 'କଲାମ', enCanonical: 'Kalam' },
+  avul: { hi: 'अवुल', or: 'ଅବୁଲ', enCanonical: 'Avul' },
+  pakir: { hi: 'पकीर', or: 'ପକୀର', enCanonical: 'Pakir' },
+  jainulabdeen: { hi: 'जैनुलाब्दीन', or: 'ଜୈନୁଲାବଦୀନ', enCanonical: 'Jainulabdeen' },
+  mohammed: { hi: 'मोहम्मद', or: 'ମହମ୍ମଦ', enCanonical: 'Mohammed' },
+  mohammad: { hi: 'मोहम्मद', or: 'ମହମ୍ମଦ', enCanonical: 'Mohammad' },
+  muhammad: { hi: 'मुहम्मद', or: 'ମୁହମ୍ମଦ', enCanonical: 'Muhammad' },
+  mohd: { hi: 'मोहम्मद', or: 'ମହମ୍ମଦ', enCanonical: 'Mohd.' },
+  ahmed: { hi: 'अहमद', or: 'ଅହମଦ', enCanonical: 'Ahmed' },
+  ahmad: { hi: 'अहमद', or: 'ଅହମଦ', enCanonical: 'Ahmad' },
+  ali: { hi: 'अली', or: 'ଅଲୀ', enCanonical: 'Ali' },
+  khan: { hi: 'ख़ान', or: 'ଖାନ', enCanonical: 'Khan' },
+  hussain: { hi: 'हुसैन', or: 'ହୁସେନ', enCanonical: 'Hussain' },
+  hussein: { hi: 'हुसैन', or: 'ହୁସେନ', enCanonical: 'Hussein' },
+  rahman: { hi: 'रहमान', or: 'ରହମାନ', enCanonical: 'Rahman' },
+  rafi: { hi: 'रफ़ी', or: 'ରଫି', enCanonical: 'Rafi' },
+  shaikh: { hi: 'शेख़', or: 'ସେଖ', enCanonical: 'Shaikh' },
+  sheikh: { hi: 'शेख़', or: 'ସେଖ', enCanonical: 'Sheikh' },
+  modi: { hi: 'मोदी', or: 'ମୋଦୀ', enCanonical: 'Modi' },
+  gandhi: { hi: 'गांधी', or: 'ଗାନ୍ଧୀ', enCanonical: 'Gandhi' },
+  nehru: { hi: 'नेहरू', or: 'ନେହେରୁ', enCanonical: 'Nehru' },
+  subhas: { hi: 'सुभाष', or: 'ସୁଭାଷ', enCanonical: 'Subhas' },
+  lata: { hi: 'लता', or: 'ଲତା', enCanonical: 'Lata' },
+  mangeshkar: { hi: 'मंगेशकर', or: 'ମଙ୍ଗେଶକର', enCanonical: 'Mangeshkar' },
+  chopra: { hi: 'चोपड़ा', or: 'ଚୋପ୍ରା', enCanonical: 'Chopra' },
+  sachin: { hi: 'सचिन', or: 'ସଚିନ', enCanonical: 'Sachin' },
+  tendulkar: { hi: 'तेंदुलकर', or: 'ତେନ୍ଦୁଲକର', enCanonical: 'Tendulkar' },
+  virat: { hi: 'विराट', or: 'ବିରାଟ', enCanonical: 'Virat' },
+  kohli: { hi: 'कोहली', or: 'କୋହଲି', enCanonical: 'Kohli' },
+  aishwarya: { hi: 'ऐश्वर्या', or: 'ଐଶ୍ୱର୍ଯ୍ୟା', enCanonical: 'Aishwarya' },
+  rai: { hi: 'राय', or: 'ରାୟ', enCanonical: 'Rai' },
+  ghoshal: { hi: 'घोषाल', or: 'ଘୋଷାଲ', enCanonical: 'Ghoshal' },
+  raj: { hi: 'राज', or: 'ରାଜ', enCanonical: 'Raj' },
+  rao: { hi: 'राव', or: 'ରାଓ', enCanonical: 'Rao' },
+  naidu: { hi: 'नायडू', or: 'ନାଇଡୁ', enCanonical: 'Naidu' },
+  sinha: { hi: 'सिन्हा', or: 'ସିହ୍ନା', enCanonical: 'Sinha' },
+  thakur: { hi: 'ठाकुर', or: 'ଠାକୁର', enCanonical: 'Thakur' },
+  sen: { hi: 'सेन', or: 'ସେନ', enCanonical: 'Sen' },
+  dey: { hi: 'दे', or: 'ଦେ', enCanonical: 'Dey' },
+  john: { hi: 'जॉन', or: 'ଜନ', enCanonical: 'John' },
+  smith: { hi: 'स्मिथ', or: 'ସ୍ମିଥ', enCanonical: 'Smith' },
+  david: { hi: 'डेविड', or: 'ଡେଭିଡ', enCanonical: 'David' },
+  joseph: { hi: 'जोसेफ़', or: 'ଜୋସେଫ', enCanonical: 'Joseph' },
+  mary: { hi: 'मैरी', or: 'ମେରି', enCanonical: 'Mary' },
+  thomas: { hi: 'थॉमस', or: 'ଥୋମାସ', enCanonical: 'Thomas' },
+  george: { hi: 'जॉर्ज', or: 'ଜର୍ଜ', enCanonical: 'George' },
+  peter: { hi: 'पीटर', or: 'ପିଟର', enCanonical: 'Peter' },
+  james: { hi: 'जेम्स', or: 'ଜେମ୍ସ', enCanonical: 'James' },
+  michael: { hi: 'माइकल', or: 'ମାଇକେଲ', enCanonical: 'Michael' },
+  babu: { hi: 'बाबू', or: 'ବାବୁ', enCanonical: 'Babu' },
+  raju: { hi: 'राजू', or: 'ରାଜୁ', enCanonical: 'Raju' },
+  ravi: { hi: 'रवि', or: 'ରବି', enCanonical: 'Ravi' },
+  sonali: { hi: 'सोनाली', or: 'ସୋନାଲୀ', enCanonical: 'Sonali' },
 };
 
 // Build reverse indexes for Hindi and Odia lookup
@@ -505,6 +561,7 @@ function phoneticEnglishToDevanagari(text: string): string {
   if (!s) return '';
 
   const CONSONANT_MAP: Record<string, string> = {
+    ck: 'क',
     ksh: 'क्ष',
     gny: 'ज्ञ',
     dny: 'ज्ञ',
@@ -594,7 +651,12 @@ function phoneticEnglishToDevanagari(text: string): string {
     }
 
     if (matchedVowel) {
-      if (prevWasConsonant) {
+      const atWordEnd = i + matchedVowel.length >= s.length || !/[a-z]/.test(s[i + matchedVowel.length]);
+      if (prevWasConsonant && atWordEnd && i >= 2 && matchedVowel === 'a') {
+        // Indian names say a final -a long: Lata -> लता, Kavita -> कविता.
+        // (A final -i stays short: Ravi -> रवि, Hari -> हरि.)
+        out += 'ा';
+      } else if (prevWasConsonant) {
         out += VOWEL_MATRA[matchedVowel];
       } else {
         out += VOWEL_INDEP[matchedVowel];
@@ -605,12 +667,20 @@ function phoneticEnglishToDevanagari(text: string): string {
     }
 
     let matchedConsonant = '';
-    for (const c of ['ksh', 'gny', 'dny', 'gya', 'shh', 'chh', 'kh', 'gh', 'ch', 'jh', 'th', 'dh', 'ph', 'bh', 'sh', 'wh', 'ng', 'ny', 'k', 'g', 'c', 'j', 'z', 't', 'd', 'n', 'p', 'f', 'b', 'm', 'y', 'r', 'l', 'v', 'w', 's', 'h', 'q', 'x']) {
+    for (const c of ['ck', 'ksh', 'gny', 'dny', 'gya', 'shh', 'chh', 'kh', 'gh', 'ch', 'jh', 'th', 'dh', 'ph', 'bh', 'sh', 'wh', 'ng', 'ny', 'k', 'g', 'c', 'j', 'z', 't', 'd', 'n', 'p', 'f', 'b', 'm', 'y', 'r', 'l', 'v', 'w', 's', 'h', 'q', 'x']) {
       if (s.startsWith(c, i)) {
         if (c === 'ng' && i === 0) continue;
         matchedConsonant = c;
         break;
       }
+    }
+
+    if (matchedConsonant === 'y' && prevWasConsonant && i >= 2 && (i + 1 >= s.length || !/[a-z]/.test(s[i + 1]))) {
+      // A final -y after a consonant is a long i: Reddy -> रेड्डी, Pinky -> पिंकी.
+      out += 'ी';
+      prevWasConsonant = false;
+      i += 1;
+      continue;
     }
 
     if (matchedConsonant) {
@@ -805,9 +875,47 @@ export function devanagariToEnglish(token: string): string {
 /**
  * Transliterates a single name token (e.g. "Abhijit", "राहुल", "ଅଭିଜିତ", "অভিজিৎ", "రవి")
  */
-function transliterateToken(rawToken: string): { hi: string; or: string; en: string } {
+// English letter names, for initials like "A.P.J." -> ए.पी.जे. / ଏ.ପି.ଜେ.
+const LETTER_NAMES: Record<string, { hi: string; or: string }> = {
+  a: { hi: 'ए', or: 'ଏ' }, b: { hi: 'बी', or: 'ବି' }, c: { hi: 'सी', or: 'ସି' },
+  d: { hi: 'डी', or: 'ଡି' }, e: { hi: 'ई', or: 'ଇ' }, f: { hi: 'एफ़', or: 'ଏଫ' },
+  g: { hi: 'जी', or: 'ଜି' }, h: { hi: 'एच', or: 'ଏଚ' }, i: { hi: 'आई', or: 'ଆଇ' },
+  j: { hi: 'जे', or: 'ଜେ' }, k: { hi: 'के', or: 'କେ' }, l: { hi: 'एल', or: 'ଏଲ' },
+  m: { hi: 'एम', or: 'ଏମ' }, n: { hi: 'एन', or: 'ଏନ' }, o: { hi: 'ओ', or: 'ଓ' },
+  p: { hi: 'पी', or: 'ପି' }, q: { hi: 'क्यू', or: 'କ୍ୟୁ' }, r: { hi: 'आर', or: 'ଆର' },
+  s: { hi: 'एस', or: 'ଏସ' }, t: { hi: 'टी', or: 'ଟି' }, u: { hi: 'यू', or: 'ୟୁ' },
+  v: { hi: 'वी', or: 'ଭି' }, w: { hi: 'डब्ल्यू', or: 'ଡବ୍ଲ୍ୟୁ' }, x: { hi: 'एक्स', or: 'ଏକ୍ସ' },
+  y: { hi: 'वाई', or: 'ୱାଇ' }, z: { hi: 'ज़ेड', or: 'ଜେଡ' },
+};
+
+/**
+ * Initials are spelt letter by letter: "A.P.J." / "A." always, and a short
+ * all-capital token like "APJ" when the rest of the name has small letters.
+ */
+function initialsOf(token: string, nameHasLowercase: boolean): { hi: string; or: string } | null {
+  let letters: string[] | null = null;
+  if (/^(?:[A-Za-z]\.)+[A-Za-z]?\.?$/.test(token) || /^[A-Za-z]$/.test(token)) {
+    letters = token.replace(/\./g, '').split('');
+  } else if (nameHasLowercase && /^[A-Z]{2,4}$/.test(token) && !NAME_DICTIONARY[token.toLowerCase()]) {
+    letters = token.split('');
+  }
+  if (!letters || letters.length === 0) return null;
+  const parts = letters.map((ch) => LETTER_NAMES[ch.toLowerCase()]);
+  if (parts.some((p) => !p)) return null;
+  return {
+    hi: parts.map((p) => `${p.hi}.`).join(''),
+    or: parts.map((p) => `${p.or}.`).join(''),
+  };
+}
+
+function transliterateToken(rawToken: string, nameHasLowercase = true): { hi: string; or: string; en: string } {
   const token = rawToken.trim();
   if (!token) return { en: '', hi: '', or: '' };
+
+  const initials = /^[A-Za-z.]+$/.test(token) && !NAME_DICTIONARY[token.toLowerCase().replace(/[^a-z]/g, '')]
+    ? initialsOf(token, nameHasLowercase)
+    : null;
+  if (initials) return { en: token, ...initials };
 
   // 1. If token is in Odia script
   if (isOdiaStr(token)) {
@@ -900,6 +1008,7 @@ export function transliterateName(fullName: string): TrilingualName {
   }
 
   const trimmed = fullName.trim();
+  const nameHasLowercase = /[a-z]/.test(trimmed);
 
   // Tokenize by spaces while preserving whitespace
   const tokens = trimmed.split(/(\s+)/);
@@ -915,7 +1024,7 @@ export function transliterateName(fullName: string): TrilingualName {
       continue;
     }
 
-    const { en, hi, or } = transliterateToken(part);
+    const { en, hi, or } = transliterateToken(part, nameHasLowercase);
     enParts.push(en);
     hiParts.push(hi);
     orParts.push(or);

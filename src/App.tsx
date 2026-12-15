@@ -362,7 +362,7 @@ const MainAppContent: React.FC = () => {
 
   return (
     <div
-      className="min-h-screen overflow-x-clip text-slate-100 flex flex-col font-sans bg-dj-bg selection:bg-cosmic-gold selection:text-cosmic-950"
+      className="min-h-screen min-h-dvh overflow-x-clip text-slate-100 flex flex-col font-sans bg-dj-bg selection:bg-cosmic-gold selection:text-cosmic-950"
       style={{ paddingBottom: 'calc(var(--dj-bottom-nav-h, 4.5rem) + var(--dj-peek-h, 0px))' }}
     >
       {/* Fixed top bar (brand + city + settings). Page switching lives in the bottom navigation. */}

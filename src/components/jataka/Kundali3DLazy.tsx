@@ -14,7 +14,7 @@ const Kundali3DFallback: React.FC<{ compact?: boolean }> = ({ compact }) => {
   return (
     <div
       data-testid="kundali-3d-loading"
-      className={`w-full ${compact ? 'h-[340px] sm:h-[395px]' : 'h-[420px] sm:h-[520px]'} rounded-3xl border border-amber-400/25 bg-[#050913] flex flex-col items-center justify-center gap-3`}
+      className={`w-full ${compact ? 'h-[420px] sm:h-[395px]' : 'h-[420px] sm:h-[520px]'} rounded-3xl border border-amber-400/25 bg-[#050913] flex flex-col items-center justify-center gap-3`}
     >
       <div className="w-9 h-9 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin" />
       <span className="text-[11px] font-bold text-amber-200/90">

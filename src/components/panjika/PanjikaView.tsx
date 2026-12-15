@@ -1401,11 +1401,17 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     },
   };
 
+  // Phones: the first screen (Today) grows down to the page edge, so no empty band is left below it.
+  const fillFirstScreen = isMobileViewport && isSectionVisible('today');
+
   return (
-    <div className="relative">
+    <div className="relative" data-dj-fill-chain={fillFirstScreen ? '' : undefined}>
       {/* Immersive cosmic sky only behind the default "Divya Raat" theme — other themes show their own colours */}
       {appearance.theme === 'divya-raat' && <CosmicBackground3D />}
-      <div className={`${isMobileViewport ? 'space-y-1.5' : 'space-y-4'} max-w-5xl mx-auto pb-1 relative z-10`}>
+      <div
+        className={`${isMobileViewport ? 'space-y-1.5' : 'space-y-4'} max-w-5xl mx-auto pb-1 relative z-10`}
+        data-dj-fill-chain={fillFirstScreen ? '' : undefined}
+      >
         {/* Date bar: ‹ previous day · date (tap = calendar, 1900–2150) · next day › + Panchang tradition */}
         <PanjikaDateBar
           ref={topControlRef}
@@ -1433,6 +1439,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
           <div
             id="panjika-section-today"
             style={sectionScrollMargin}
+            data-dj-fill={fillFirstScreen ? '' : undefined}
             className={`animate-cosmic-rise ${isMobileViewport ? 'flex flex-col gap-1.5' : 'space-y-3'}`}
           >
             {!isMobileViewport && solarSky}

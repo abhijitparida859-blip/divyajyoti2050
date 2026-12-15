@@ -207,14 +207,16 @@ export function isDecorMotionCalm(threeD: ThreeDQuality): boolean {
 
 /**
  * Pixel ratio for WebGL renderers. Respects the user's 3D quality setting:
- * full → up to `maxRatio`, lite → 1, auto → 1.25 on low-end phones, else `maxRatio`.
+ * full → up to `maxRatio`, lite → 1, auto → `lowEndCap` (1.25) on low-end phones, else `maxRatio`.
+ * A small canvas that carries text (the Kundali 3D labels) may pass a higher `lowEndCap`,
+ * because at 1.25 its letters are blurred on a 3x phone screen.
  */
-export function getSafePixelRatio(maxRatio = 2): number {
+export function getSafePixelRatio(maxRatio = 2, lowEndCap = 1.25): number {
   const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
   const { threeD } = loadAppearance();
   let cap = maxRatio;
   if (threeD === 'lite') cap = 1;
-  else if (threeD === 'auto' && isLowEndDevice()) cap = Math.min(maxRatio, 1.25);
+  else if (threeD === 'auto' && isLowEndDevice()) cap = Math.min(maxRatio, lowEndCap);
   return Math.max(1, Math.min(dpr, cap));
 }
 
