@@ -67,6 +67,7 @@ import {
   findKundaliTool,
   kundaliToolTone,
   phoneScreenFor,
+  granthChapterFor,
   type KundaliHubId,
   type KundaliToolId,
 } from './JatakaPhoneHome';
@@ -165,6 +166,9 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   const commerce = useCommerce();
   const [vaultToast, setVaultToast] = useState('');
   const [mobileFormOpen, setMobileFormOpen] = useState(false);
+  // A new user fills the phone form first: date, time and place must each be picked
+  // before the Kundali is made, so nobody gets a chart of "today 06:30" by accident.
+  const [freshDone, setFreshDone] = useState({ date: false, time: false, place: false });
   const [rewardModalState, setRewardModalState] = useState<{ open: boolean; passKey: string; title: string }>({
     open: false,
     passKey: '',
@@ -326,9 +330,13 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   }, []);
   useBackToClose(phoneTool !== null, 'kundali-tool', () => setPhoneTool(null));
   /** Opens a Kundali section: its own screen on a phone, its tab on a wide screen. */
+  // The chapter the book of readings opens on, when a reading section is opened on a phone
+  const [granthChapter, setGranthChapter] = useState<string | undefined>(undefined);
   const goTab = (tb: KundaliTab) => {
-    if (isPhone) setPhoneTool(phoneScreenFor(tb as KundaliToolId) as KundaliTab);
-    else setActiveTab(tb);
+    if (isPhone) {
+      setGranthChapter(granthChapterFor(tb));
+      setPhoneTool(phoneScreenFor(tb as KundaliToolId) as KundaliTab);
+    } else setActiveTab(tb);
   };
   const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
   const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
@@ -784,6 +792,24 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
     }
     setIsSampleActive(false);
     setDetailsGiven(false);
+    setFreshDone({ date: false, time: false, place: false });
+  };
+
+  /** The phone sheet is open for a new user: details are collected, not yet used. */
+  const freshSheet = mobileFormOpen && !detailsGiven;
+  const openBirthSheet = () => {
+    if (!detailsGiven) setFreshDone({ date: false, time: false, place: false });
+    setMobileFormOpen(true);
+  };
+  const freshMissing = freshSheet
+    ? { date: !freshDone.date, time: !freshDone.time, place: !freshDone.place }
+    : undefined;
+  const applyBirthSheet = () => {
+    if (freshSheet) {
+      if (!freshDone.date || !freshDone.time || !freshDone.place) return;
+      setDetailsGiven(true);
+    }
+    setMobileFormOpen(false);
   };
 
   // Remember the details the user entered (not the sample), so the chart is there next time.
@@ -807,37 +833,42 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
     setNativeName: (n: string, opts?: { fromLangSync?: boolean }) => {
       if (!opts?.fromLangSync) {
         setIsSampleActive(false);
-        setDetailsGiven(true);
+        if (!freshSheet) setDetailsGiven(true);
       }
       setNativeName(n);
     },
     nativePhotoUrl,
     setNativePhotoUrl: (u: string) => {
       setIsSampleActive(false);
-      setDetailsGiven(true);
+      if (!freshSheet) setDetailsGiven(true);
       setNativePhotoUrl(u);
     },
     gender,
     setGender: (g: 'male' | 'female' | 'other') => {
-      setDetailsGiven(true);
+      if (!freshSheet) setDetailsGiven(true);
       setGender(g);
     },
     birthDateStr,
     setBirthDateStr: (d: string) => {
       setIsSampleActive(false);
-      setDetailsGiven(true);
+      if (freshSheet) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d)) setFreshDone((f) => ({ ...f, date: true }));
+        else return;
+      } else setDetailsGiven(true);
       setBirthDateStr(d);
     },
     birthTimeStr,
     setBirthTimeStr: (tVal: string) => {
       setIsSampleActive(false);
-      setDetailsGiven(true);
+      if (freshSheet) setFreshDone((f) => ({ ...f, time: true }));
+      else setDetailsGiven(true);
       setBirthTimeStr(tVal);
     },
     selectedLocation,
     onSelectLocation: (loc: PlaceLocation) => {
       setIsSampleActive(false);
-      setDetailsGiven(true);
+      if (freshSheet) setFreshDone((f) => ({ ...f, place: true }));
+      else setDetailsGiven(true);
       setSelectedLocation(loc);
     },
     chartStyle,
@@ -875,6 +906,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
     if (id === 'chart' && chartStyle === '3d') {
       setChartStyle(inferRegionalChartStyle(selectedLocation.state?.en || ''));
     }
+    setGranthChapter(granthChapterFor(id));
     setPhoneTool(phoneScreenFor(id as KundaliToolId) as KundaliTab);
   };
 
@@ -1476,7 +1508,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
 
       {/* Tab: Book of readings (every written reading as a framed book) */}
       {tab === 'granth' && (
-        <PhalGranthBook chartData={chartData} birthLine={`${pillBirthDateLabel} • ${pillBirthTimeLabel} • ${activeBirthPlaceLabel}`} />
+        <PhalGranthBook key={granthChapter || 'start'} startChapter={granthChapter} chartData={chartData} birthLine={`${pillBirthDateLabel} • ${pillBirthTimeLabel} • ${activeBirthPlaceLabel}`} />
       )}
 
       {/* Tab: Classical Life Predictions */}
@@ -1494,7 +1526,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   );
 
   return (
-    <div className="w-full min-w-0 space-y-3 sm:space-y-5 max-w-5xl mx-auto pb-16 lg:pb-12 print:p-0 print:max-w-none">
+    <div className="w-full min-w-0 space-y-3 sm:space-y-5 max-w-5xl mx-auto pb-0 lg:pb-12 print:p-0 print:max-w-none">
       {/* Phone (<1024px): who it is for, the chart, and every part of the Kundali as small tools */}
       <JatakaPhoneHome
         language={language}
@@ -1505,11 +1537,11 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         rashiSign={chartData.planets.Chandra.sign || chartData.ascendantSign}
         rashiLabel={tRashi(chartData.planets.Chandra.sign || chartData.ascendantSign)}
         isSampleActive={isSampleActive}
-        onEdit={() => setMobileFormOpen(true)}
+        onEdit={openBirthSheet}
         onLoadSample={handleLoadFamousSample}
         onResetToMine={() => {
           handleResetToFreshForm();
-          setMobileFormOpen(true);
+          openBirthSheet();
         }}
         onOpenTool={openPhoneTool}
         onOpenHub={openPhoneHub}
@@ -1546,8 +1578,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       {/* Phone: an option on its own screen: its tools in a row at the top, one tool open below */}
       {phoneTool && (() => {
         const hub = findKundaliHub(phoneTool);
-        // The 3D sky is the chart screen drawn in 3D
-        const current = phoneTool === 'chart' && chartStyle === '3d' ? 'chart3d' : phoneTool;
+        const current = phoneTool;
         const idx = KUNDALI_SCREEN_TOOLS.findIndex(tl => tl.id === current);
         const prev = idx > 0 ? KUNDALI_SCREEN_TOOLS[idx - 1] : null;
         const next = idx >= 0 && idx < KUNDALI_SCREEN_TOOLS.length - 1 ? KUNDALI_SCREEN_TOOLS[idx + 1] : null;
@@ -1691,8 +1722,10 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         isSampleActive={isSampleActive}
         onLoadSample={handleLoadFamousSample}
         onResetForm={handleResetToFreshForm}
+        missing={freshMissing}
+        onApply={applyBirthSheet}
       >
-        <JatakaInputForm {...jatakaFormProps} sheetMode />
+        <JatakaInputForm {...jatakaFormProps} sheetMode missing={freshMissing} />
       </JatakaMobileEditSheet>
 
       {/* Desktop Quick Save, Viral WhatsApp Card, Print Preview & Share Bar */}

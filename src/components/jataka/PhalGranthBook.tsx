@@ -283,7 +283,11 @@ export function buildGranthItems(
 }
 
 /** The book of readings of one Kundali. */
-export const PhalGranthBook: React.FC<{ chartData: BirthChartData; birthLine: string }> = ({ chartData, birthLine }) => {
+export const PhalGranthBook: React.FC<{ chartData: BirthChartData; birthLine: string; startChapter?: string }> = ({
+  chartData,
+  birthLine,
+  startChapter,
+}) => {
   const { language, tRashi, tGraha, tNakshatra, formatNumber, t } = useI18n();
   const items = useMemo(
     () =>
@@ -296,6 +300,7 @@ export const PhalGranthBook: React.FC<{ chartData: BirthChartData; birthLine: st
       items={items}
       paper="granth"
       testId="kundali-granth"
+      startKey={startChapter ? items.find(i => i.group === startChapter)?.key : undefined}
       groupTitle={g => CHAPTER_TITLE[g as GranthChapter]?.[language] ?? g}
     />
   );

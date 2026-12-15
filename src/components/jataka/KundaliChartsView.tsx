@@ -56,10 +56,12 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
     ],
   );
 
-  const ink = printMode ? '#78350f' : '#f8fafc';
-  const axis = printMode ? '#78716c' : '#94a3b8';
-  const gold = printMode ? '#b45309' : '#f59e0b';
-  const grid = printMode ? '#e7e5e4' : '#334155';
+  // On screen the graphs follow the app theme (light and dark); the PDF keeps its own paper colours.
+  const ink = printMode ? '#78350f' : 'rgb(var(--dj-text))';
+  const axis = printMode ? '#78716c' : 'rgb(var(--dj-muted))';
+  const gold = printMode ? '#b45309' : 'rgb(var(--dj-accent))';
+  const grid = printMode ? '#e7e5e4' : 'rgb(var(--dj-line))';
+  const track = printMode ? '#f5f5f4' : 'rgb(var(--dj-surface))';
   const boxCls = printMode ? 'book-chart-box' : 'rounded-2xl border border-dj-accent/30 bg-dj-surface-2/60 p-4';
   const titleCls = printMode ? 'book-chart-title' : 'text-sm font-black text-dj-text mb-1';
   const subCls = printMode ? 'book-chart-sub' : 'text-[0.6875rem] text-dj-muted mb-2';
@@ -140,7 +142,7 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
             return (
               <g key={r.p}>
                 <text x={36} y={y + 12} fontSize="9" fill={ink} fontWeight="700" textAnchor="end">{PS[r.p]}</text>
-                <rect x={42} y={y} width={238} height={17} fill={printMode ? '#f5f5f4' : '#0f172a'} stroke={grid} rx="2" />
+                <rect x={42} y={y} width={238} height={17} fill={track} stroke={grid} rx="2" />
                 <rect x={42} y={y} width={w} height={17} fill={barCol(r.pct)} opacity="0.9" rx="2" />
                 <text
                   x={labelInside ? 42 + w - 4 : 42 + w + 4}
@@ -207,7 +209,7 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
             return (
               <g key={r.p}>
                 <text x={36} y={y + 12} fontSize="8.5" fill={ink} fontWeight="700" textAnchor="end">{PS[r.p]}</text>
-                <rect x={42} y={y} width={238} height={16} fill={printMode ? '#f5f5f4' : '#0f172a'} stroke={grid} rx="2" />
+                <rect x={42} y={y} width={238} height={16} fill={track} stroke={grid} rx="2" />
                 <rect x={42} y={y} width={w} height={16} fill={gradeCol(r.grade)} opacity="0.88" rx="2" />
                 <text
                   x={labelInside ? 42 + w - 4 : 42 + w + 4}
@@ -340,7 +342,7 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
                 return (
                   <path key={rc.r}
                     d={`M ${x0o} ${y0o} A ${R} ${R} 0 ${large} 1 ${x1o} ${y1o} L ${x1i} ${y1i} A ${r} ${r} 0 ${large} 0 ${x0i} ${y0i} Z`}
-                    fill={RATING_COLOR[rc.r]} opacity="0.9" stroke={printMode ? '#ffffff' : '#0f172a'} strokeWidth="1" />
+                    fill={RATING_COLOR[rc.r]} opacity="0.9" stroke={printMode ? '#ffffff' : 'rgb(var(--dj-surface))'} strokeWidth="1" />
                 );
               });
             })()}

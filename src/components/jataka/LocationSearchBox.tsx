@@ -19,7 +19,8 @@ import {
 import { findMatchingOfficialDistrictForLocation } from '../../core/geo/indiaOfficialDistricts';
 import {
   requestMobileGPSLocation,
-  getRepresentativeLocationForState
+  getRepresentativeLocationForState,
+  getSavedUserLocation,
 } from '../../core/geo/mobileLocationService';
 import { GPS_FAIL_TEXT } from '../../core/geo/deviceLocation';
 import {
@@ -36,9 +37,13 @@ interface Props {
   selectedLocation: PlaceLocation;
   onSelectLocation: (loc: PlaceLocation) => void;
   embedded?: boolean;
+  /** New user: the place shown is only a starting point and has not been picked yet. */
+  unconfirmed?: boolean;
 }
 
-export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectLocation, embedded = false }) => {
+export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectLocation, embedded = false, unconfirmed = false }) => {
+  // The city chosen in the top bar: offered as a one-tap birth place only while it is what is shown.
+  const appCityId = useMemo(() => (unconfirmed ? getSavedUserLocation()?.id ?? null : null), [unconfirmed]);
   const { formatNumber, language } = useI18n();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -373,7 +378,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
         </div>
 
         {/* Live GPS Telemetry Badge */}
-        <div className="flex items-center gap-2">
+        <div className={`${unconfirmed ? 'hidden' : 'flex'} items-center gap-2`}>
           <span className="text-[0.6875rem] font-mono text-dj-accent bg-dj-surface px-2.5 py-1 rounded-lg border border-dj-accent/30 flex items-center gap-1.5">
             <Globe2 className="w-3 h-3 text-dj-accent shrink-0" />
             <span>{formatLatLonHemisphere(selectedLocation.latitude, selectedLocation.longitude, 4, formatNumber)}</span>
@@ -565,10 +570,39 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
         })}
       </div>
 
+      {unconfirmed && (
+        <div
+          data-testid="locbox-unconfirmed"
+          className="mt-2.5 rounded-xl border border-dj-accent/40 bg-dj-accent/10 px-3 py-2 text-xs space-y-2"
+        >
+          <p className="font-bold text-dj-text">
+            {language === 'or'
+              ? 'ଜନ୍ମ ସ୍ଥାନ ଖୋଜନ୍ତୁ, ଜିଲ୍ଲା ବାଛନ୍ତୁ ବା GPS ନିଅନ୍ତୁ।'
+              : language === 'hi'
+              ? 'जन्म स्थान खोजें, ज़िला चुनें या GPS लें।'
+              : 'Search the birth place, pick a district or use GPS.'}
+          </p>
+          {appCityId && appCityId === selectedLocation.id && (
+          <button
+            type="button"
+            data-testid="locbox-confirm-current"
+            onClick={() => onSelectLocation(selectedLocation)}
+            className="min-h-[44px] w-full rounded-xl border border-dj-accent/50 bg-dj-surface px-3 text-[0.75rem] font-bold text-dj-accent cursor-pointer active:scale-[0.98] truncate"
+          >
+            {language === 'or'
+              ? `ଜନ୍ମ ${selectedLocation.name.or}ରେ`
+              : language === 'hi'
+              ? `जन्म ${selectedLocation.name.hi} में हुआ`
+              : `Born in ${selectedLocation.name.en}`}
+          </button>
+          )}
+        </div>
+      )}
+
       {/* Selected Location Summary Line (Always shows City/District AND State clearly) */}
       <div
         data-testid="locbox-selected-summary"
-        className="mt-2.5 flex flex-wrap items-center justify-between gap-2 bg-dj-surface/30 border border-dj-text/10 rounded-xl px-3 py-2 text-xs"
+        className={`mt-2.5 ${unconfirmed ? 'hidden' : 'flex'} flex-wrap items-center justify-between gap-2 bg-dj-surface/30 border border-dj-text/10 rounded-xl px-3 py-2 text-xs`}
       >
         <div className="flex items-center gap-2 min-w-0">
           <CheckCircle2 className="w-3.5 h-3.5 text-dj-good shrink-0" />

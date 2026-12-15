@@ -573,6 +573,8 @@ export const PrintControls: React.FC<Props> = ({
                 key={m.id}
                 type="button"
                 onClick={() => onModeChange(m.id)}
+                data-testid={`pdf-mode-${m.id}`}
+                aria-pressed={mode === m.id}
                 title={m.hint}
                 className={`${pill(mode === m.id)} border-r border-dj-accent/20 last:border-r-0`}
               >

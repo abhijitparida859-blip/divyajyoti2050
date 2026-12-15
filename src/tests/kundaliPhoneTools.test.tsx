@@ -11,7 +11,10 @@ import {
   findKundaliTool,
   kundaliToolTone,
   phoneScreenFor,
+  granthChapterFor,
 } from '../components/jataka/JatakaPhoneHome';
+import { JatakaInputForm } from '../components/jataka/JatakaInputForm';
+import { LocationSearchBox } from '../components/jataka/LocationSearchBox';
 import { KundaliRenderer } from '../components/jataka/KundaliRenderer';
 import { GRANTH_CHAPTERS, PhalGranthBook, buildGranthItems } from '../components/jataka/PhalGranthBook';
 import { GrahaMaitriView } from '../components/jataka/GrahaMaitriView';
@@ -51,7 +54,16 @@ describe('Kundali phone tools (Dec 2026 redesign)', () => {
     for (const s of ALL_SECTIONS) expect(ids).toContain(phoneScreenFor(s as never));
     expect(phoneScreenFor('predictions')).toBe('granth');
     expect(ids).not.toContain('predictions');
-    for (const extra of ['chart3d', 'granth', 'maitri']) expect(ids).toContain(extra);
+    for (const extra of ['granth', 'maitri']) expect(ids).toContain(extra);
+    // Nothing is shown twice: readings live in the book, graphs and 3D in their own tool
+    for (const moved of ['lifeDomains', 'bhavas', 'yogas', 'nadi', 'charts', 'chart3d']) expect(ids).not.toContain(moved);
+    expect(phoneScreenFor('yogas')).toBe('granth');
+    expect(granthChapterFor('yogas')).toBe('dosha');
+    expect(granthChapterFor('bhavas')).toBe('bhava');
+    expect(granthChapterFor('lifeDomains')).toBe('kshetra');
+    expect(granthChapterFor('dashas')).toBeUndefined();
+    expect(phoneScreenFor('charts')).toBe('shadbala');
+    expect(phoneScreenFor('chart3d')).toBe('chart');
     expect(KUNDALI_HUBS.length).toBe(6);
     expect(KUNDALI_ACTIONS.map(a => a.id)).toEqual(['print', 'share']);
     for (const g of KUNDALI_HUBS) {
@@ -212,5 +224,68 @@ describe('Kundali colours follow the app theme', () => {
     const card = fs.readFileSync('src/components/jataka/ViralKundaliCardModal.tsx', 'utf8');
     const sheet = card.slice(card.indexOf('return createPortal('));
     expect(sheet.match(fixed) ?? []).toEqual([]);
+  });
+
+  it('asks a new user for date, time and place on a clean form, with nothing filled in for them', () => {
+    const place = {
+      id: 'in_puri',
+      name: { or: 'ପୁରୀ', hi: 'पुरी', en: 'Puri' },
+      state: { or: 'ଓଡ଼ିଶା', hi: 'ओडिशा', en: 'Odisha' },
+      latitude: 19.81,
+      longitude: 85.83,
+      timezone: 5.5,
+    };
+    const props = {
+      nativeName: '',
+      setNativeName: () => {},
+      gender: 'male' as const,
+      setGender: () => {},
+      birthDateStr: '2026-12-15',
+      setBirthDateStr: () => {},
+      birthTimeStr: '06:30:00',
+      setBirthTimeStr: () => {},
+      selectedLocation: place,
+      onSelectLocation: () => {},
+      chartStyle: 'north' as const,
+      setChartStyle: () => {},
+      divisionalChart: 'D1' as const,
+      setDivisionalChart: () => {},
+      ascSign: 'Mesha',
+      ascDegree: 10,
+      sheetMode: true,
+    };
+    for (const lang of ['or', 'hi', 'en']) {
+      localStorage.setItem('divyajyoti_lang', lang);
+      const fresh = renderToStaticMarkup(
+        <I18nProvider>
+          <JatakaInputForm {...props} missing={{ date: true, time: true, place: true }} />
+        </I18nProvider>
+      );
+      expect(fresh).toContain('data-testid="jataka-form-intro"');
+      // Today's date and 06:30 are not offered as a birth date and time
+      expect(fresh).not.toContain('value="2026-12-15"');
+      expect(fresh).toMatch(/data-testid="jataka-birth-hour-select"[^>]*>(?:<option[^>]*value=""[^>]*disabled)/);
+      expect(fresh).toContain('data-testid="locbox-unconfirmed"');
+      expect(fresh).toContain('data-testid="jataka-time-unknown-btn"');
+      // Sums that need the date, time and place wait for them
+      expect(fresh).not.toMatch(/Prahar|प्रहर|ପ୍ରହର/);
+
+      const filled = renderToStaticMarkup(
+        <I18nProvider>
+          <JatakaInputForm {...props} />
+        </I18nProvider>
+      );
+      expect(filled).toContain('value="2026-12-15"');
+      expect(filled).not.toContain('data-testid="jataka-form-intro"');
+      expect(filled).not.toContain('data-testid="locbox-unconfirmed"');
+    }
+    // The place box on its own: no hint when the place is already chosen
+    const box = renderToStaticMarkup(
+      <I18nProvider>
+        <LocationSearchBox selectedLocation={place} onSelectLocation={() => {}} embedded />
+      </I18nProvider>
+    );
+    expect(box).toContain('data-testid="locbox-selected-summary"');
+    expect(box).not.toContain('data-testid="locbox-unconfirmed"');
   });
 });
