@@ -4,6 +4,8 @@ import { BirthChartData } from '../../types/jataka';
 import { calculateTajikaVarshaphala, calculateYearlyForecast } from '../../core/jataka/yearly_forecast_engine';
 import { getCivilDateInTimezone, getLocalDateStr } from '../../core/jataka/daily_horoscope_service';
 import { formatHouseOrdinal } from '../../core/jataka/jataka_localization';
+import { FlowBook } from '../book/FlowBook';
+import { BottomSheet } from '../ui/BottomSheet';
 
 const MONTH_SHORT_TRILINGUAL: Record<'en' | 'hi' | 'or', string[]> = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -29,7 +31,6 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'Excellent' | 'Good' | 'Average' | 'Caution' | 'Avoid'>('all');
   const [openDate, setOpenDate] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
 
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[langKey] || obj.or;
 
@@ -102,7 +103,16 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
     );
   });
 
-  const visibleList = showAll ? list : list.slice(0, 120);
+  const dayLabel = (dateStr: string) => {
+    const [, mm, dd] = dateStr.split('-').map(Number);
+    return `${formatNumber(dd)} ${MONTH_SHORT_TRILINGUAL[langKey]?.[(mm || 1) - 1] ?? ''}`;
+  };
+  // Tithi and nakshatra of the day (the engine's own detail line, without its date)
+  const dayLine = (detail: string) => {
+    const body = detail.includes(': ') ? detail.slice(detail.indexOf(': ') + 2) : detail;
+    return body.split(/[,،]\s*/).slice(0, 2).join(' • ').replace(/\d+/g, n => formatNumber(Number(n)));
+  };
+  const openDay = openDate ? data.days.find(d => d.dateStr === openDate) : undefined;
 
   const colorOf = (r: string) =>
     r === 'Excellent' ? 'text-dj-good border-dj-good/50 bg-dj-good/10'
@@ -191,22 +201,23 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div data-testid="kundali-year-counts" className="grid grid-cols-5 gap-1.5">
           {([
             ['Excellent', data.excellent, 'text-dj-good'],
             ['Good', data.good, 'text-dj-info'],
             ['Average', data.average, 'text-dj-accent'],
             ['Caution', data.caution, 'text-dj-accent'],
             ['Avoid', data.avoid, 'text-dj-bad']
-          ] as const).map(([k, v, c], idx) => (
+          ] as const).map(([k, v, c]) => (
             <button
               key={k}
               type="button"
               onClick={() => setFilter(filter === k ? 'all' : k)}
-              className={`${idx === 0 ? 'col-span-2 sm:col-span-1' : ''} rounded-2xl border border-dj-line/70 bg-dj-surface/75 p-2.5 text-center cursor-pointer hover:border-dj-accent/50 transition-colors ${filter === k ? 'ring-2 ring-dj-accent/70' : ''}`}
+              aria-pressed={filter === k}
+              className={`min-h-[2.75rem] rounded-xl border border-dj-line/70 bg-dj-surface/75 px-1 py-1.5 text-center cursor-pointer hover:border-dj-accent/50 transition-colors ${filter === k ? 'ring-2 ring-dj-accent/70' : ''}`}
             >
-              <div className={`text-lg font-black ${c}`}>{formatNumber(v)}</div>
-              <div className="text-[0.6875rem] text-dj-muted font-bold uppercase">{ratingLabel(k)}</div>
+              <div className={`text-base font-black leading-tight ${c}`}>{formatNumber(v)}</div>
+              <div className="truncate text-[0.6875rem] text-dj-muted font-bold">{ratingLabel(k)}</div>
             </button>
           ))}
         </div>
@@ -238,114 +249,115 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
         />
       </div>
 
-      <div className="space-y-2 md:max-h-[640px] md:overflow-y-auto pr-1 cosmic-scrollbar">
-        {visibleList.map(d => (
-          <div key={d.dateStr} className="rounded-2xl border border-dj-line bg-dj-surface/75 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setOpenDate(openDate === d.dateStr ? null : d.dateStr)}
-              className="w-full p-3 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-dj-text/5"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={`text-[0.6875rem] font-black px-2 py-0.5 rounded-full border shrink-0 ${colorOf(d.rating)}`}>
-                    {ratingLabel(d.rating)}
-                  </span>
-                  <span className="font-mono text-xs text-dj-text font-bold shrink-0">{formatNumber(d.dateStr)}</span>
-                  <span className="text-xs text-dj-muted truncate hidden sm:inline">{d.headline[language]}</span>
-                </div>
-                <div className="text-[0.6875rem] text-dj-muted truncate sm:hidden mt-1">{d.headline[language]}</div>
-              </div>
-              <div className="flex items-center gap-2 text-[0.6875rem] font-mono text-dj-muted shrink-0">
-                <span className="font-black text-dj-accent">{formatNumber(d.score)}</span>
-                <span>{openDate === d.dateStr ? '▲' : '▼'}</span>
-              </div>
-            </button>
-            {openDate === d.dateStr && (
-              <div className="border-t border-dj-line/70 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+      {/* The days of the year as a small book: one month after another, today's page first */}
+      {list.length > 0 && (
+        <FlowBook
+          key={`${selectedYear}|${filter}|${q}`}
+          testId="kundali-year-book"
+          items={list.map(d => ({
+            key: d.dateStr,
+            group: d.dateStr.slice(5, 7),
+            node: (
+              <button
+                type="button"
+                data-testid={`kundali-year-day-${d.dateStr}`}
+                onClick={() => setOpenDate(d.dateStr)}
+                className={`w-full min-h-[2.75rem] rounded-xl border px-2.5 py-1.5 flex items-center gap-2 text-left cursor-pointer ${
+                  d.dateStr === todayIso ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2/60'
+                }`}
+              >
+                <span className="w-14 shrink-0 text-sm font-bold text-dj-text">{dayLabel(d.dateStr)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={`inline-block text-[0.6875rem] font-black px-2 py-px rounded-full border ${colorOf(d.rating)}`}>{ratingLabel(d.rating)}</span>
+                  <span className="block truncate text-xs text-dj-muted mt-0.5">{dayLine(d.detail[language])}</span>
+                </span>
+                <span className="shrink-0 text-sm font-black text-dj-accent">{formatNumber(d.score)}</span>
+              </button>
+            ),
+          }))}
+          startKey={list.some(d => d.dateStr === todayIso) ? todayIso : undefined}
+          groupTitle={g => formatYmMonth(`${selectedYear}-${g}`)}
+          groupTab={g => MONTH_SHORT_TRILINGUAL[langKey]?.[Number(g) - 1] ?? g}
+        />
+      )}
+
+      <BottomSheet
+        open={Boolean(openDay)}
+        onClose={() => setOpenDate(null)}
+        backKey="kundali-year-day"
+        testId="kundali-year-day-sheet"
+        title={openDay ? `${dayLabel(openDay.dateStr)} ${formatNumber(selectedYear)} • ${ratingLabel(openDay.rating)} ${formatNumber(openDay.score)}/${formatNumber(100)}` : ''}
+        closeLabel={pick({ en: 'Close', hi: 'बंद करें', or: 'ବନ୍ଦ କରନ୍ତୁ' })}
+      >
+        {openDay && (
+          <div data-testid="kundali-year-day-detail" className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                 <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
                   <div className="font-bold text-dj-text mb-1">📜 {pick({ en: 'Summary', hi: 'विवरण', or: 'ବିବରଣୀ' })}</div>
-                  <div className="text-dj-muted">{d.detail[language]}</div>
+                  <div className="text-dj-muted">{openDay.detail[language]}</div>
                 </div>
                 <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
                   <div className="font-bold text-dj-text mb-1">💼 {pick({ en: 'Career', hi: 'कर्मक्षेत्र', or: 'କର୍ମକ୍ଷେତ୍ର' })}</div>
-                  <div className="text-dj-muted">{d.career[language]}</div>
+                  <div className="text-dj-muted">{openDay.career[language]}</div>
                 </div>
                 <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
                   <div className="font-bold text-dj-text mb-1">💰 {pick({ en: 'Wealth', hi: 'धन-लाभ', or: 'ଧନ-ଲାଭ' })}</div>
-                  <div className="text-dj-muted">{d.wealth[language]}</div>
+                  <div className="text-dj-muted">{openDay.wealth[language]}</div>
                 </div>
                 <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
                   <div className="font-bold text-dj-text mb-1">🧘 {pick({ en: 'Health', hi: 'स्वास्थ्य', or: 'ସ୍ୱାସ୍ଥ୍ୟ' })}</div>
-                  <div className="text-dj-muted">{d.health[language]}</div>
+                  <div className="text-dj-muted">{openDay.health[language]}</div>
                 </div>
                 <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
                   <div className="font-bold text-dj-text mb-1">❤️ {pick({ en: 'Relations', hi: 'संबंध', or: 'ସମ୍ପର୍କ' })}</div>
-                  <div className="text-dj-muted">{d.relation[language]}</div>
+                  <div className="text-dj-muted">{openDay.relation[language]}</div>
                 </div>
                 <div className="rounded-xl bg-dj-good/10 border border-dj-good/35 p-2.5">
                   <div className="font-bold text-dj-good mb-1 flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" /> {pick({ en: 'Do Today', hi: 'आज क्या करें', or: 'ଆଜି କ’ଣ କରିବେ' })}
                   </div>
-                  <div className="text-dj-text">{d.whatToDo[langKey]}</div>
+                  <div className="text-dj-text">{openDay.whatToDo[langKey]}</div>
                 </div>
                 <div className="rounded-xl bg-dj-bad/10 border border-dj-bad/35 p-2.5">
                   <div className="font-bold text-dj-bad mb-1 flex items-center gap-1">
                     <XCircle className="w-3.5 h-3.5" /> {pick({ en: 'Avoid Today', hi: 'क्या टालें', or: 'କ’ଣ ଟାଳିବେ' })}
                   </div>
-                  <div className="text-dj-text">{d.whatToAvoid[langKey]}</div>
+                  <div className="text-dj-text">{openDay.whatToAvoid[langKey]}</div>
                 </div>
                 <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[0.6875rem]">
                   <div className="rounded-xl bg-dj-surface-2/90 border border-dj-line px-2.5 py-2 flex items-center gap-1.5">
                     <Shirt className="w-3.5 h-3.5 text-dj-accent shrink-0" />
-                    <span className="w-2.5 h-2.5 rounded-full border border-dj-text/40 shrink-0" style={{ backgroundColor: d.luckyColor.hex }} />
-                    <span className="truncate font-bold text-dj-accent">{d.luckyColor[langKey]}</span>
+                    <span className="w-2.5 h-2.5 rounded-full border border-dj-text/40 shrink-0" style={{ backgroundColor: openDay.luckyColor.hex }} />
+                    <span className="truncate font-bold text-dj-accent">{openDay.luckyColor[langKey]}</span>
                   </div>
                   <div className="rounded-xl bg-dj-surface-2/90 border border-dj-line px-2.5 py-2 flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-dj-good shrink-0" />
-                    <span className="font-mono font-bold text-dj-good truncate">{formatNumber(d.bestTimeWindow)}</span>
+                    <span className="font-mono font-bold text-dj-good truncate">{formatNumber(openDay.bestTimeWindow)}</span>
                   </div>
                   <div className="rounded-xl bg-dj-surface-2/90 border border-dj-line px-2.5 py-2 flex items-center gap-1.5">
                     <ShieldAlert className="w-3.5 h-3.5 text-dj-bad shrink-0" />
-                    <span className="font-mono font-bold text-dj-bad truncate">{formatNumber(d.avoidTimeWindow)}</span>
+                    <span className="font-mono font-bold text-dj-bad truncate">{formatNumber(openDay.avoidTimeWindow)}</span>
                   </div>
                 </div>
                 <div className="sm:col-span-2 rounded-xl bg-dj-accent/10 border border-dj-accent/30 p-2.5">
                   <div className="font-bold text-dj-accent mb-1 flex items-center gap-1">
                     <Sparkles className="w-3.5 h-3.5" /> {pick({ en: 'Remedy & Guidance', hi: 'उपाय व मंत्र', or: 'ଉପଚାର ଓ ମନ୍ତ୍ର' })}
                   </div>
-                  <div className="text-dj-text">{d.remedy[langKey]}</div>
+                  <div className="text-dj-text">{openDay.remedy[langKey]}</div>
                 </div>
                 <div className="sm:col-span-2 text-[0.6875rem] text-dj-muted">
-                  {pick({ en: 'Dasha', hi: 'दशा', or: 'ଦଶା' })}: {tGraha(d.maha)} / {tGraha(d.antar)} / {tGraha(d.prat)} •{' '}
-                  {pick({ en: 'Nakshatra', hi: 'नक्षत्र', or: 'ନକ୍ଷତ୍ର' })}: {tNakshatra(d.nakshatra)} •{' '}
+                  {pick({ en: 'Dasha', hi: 'दशा', or: 'ଦଶା' })}: {tGraha(openDay.maha)} / {tGraha(openDay.antar)} / {tGraha(openDay.prat)} •{' '}
+                  {pick({ en: 'Nakshatra', hi: 'नक्षत्र', or: 'ନକ୍ଷତ୍ର' })}: {tNakshatra(openDay.nakshatra)} •{' '}
                   {pick({
-                    en: `Moon in ${formatHouseOrdinal(d.chandraHouse, 'en')} from natal`,
-                    hi: `जन्म राशि से ${formatHouseOrdinal(d.chandraHouse, 'hi')} चंद्र`,
-                    or: `ଜନ୍ମ ରାଶିରୁ ${formatHouseOrdinal(d.chandraHouse, 'or')} ଚନ୍ଦ୍ର`
+                    en: `Moon in ${formatHouseOrdinal(openDay.chandraHouse, 'en')} from natal`,
+                    hi: `जन्म राशि से ${formatHouseOrdinal(openDay.chandraHouse, 'hi')} चंद्र`,
+                    or: `ଜନ୍ମ ରାଶିରୁ ${formatHouseOrdinal(openDay.chandraHouse, 'or')} ଚନ୍ଦ୍ର`
                   })}
                 </div>
               </div>
-            )}
-          </div>
-        ))}
-        {list.length > 120 && (
-          <div className="text-center py-2">
-            <button
-              type="button"
-              onClick={() => setShowAll(prev => !prev)}
-              className="px-4 py-1.5 rounded-xl bg-dj-surface-2 border border-dj-accent/40 text-xs font-bold text-dj-accent hover:bg-dj-accent/15 transition-colors cursor-pointer"
-            >
-              {showAll
-                ? pick({ en: 'Show Compact (First 120 Days)', hi: 'संक्षिप्त सूची (प्रथम १२० दिन)', or: 'ସଂକ୍ଷିପ୍ତ ତାଲିକା (ପ୍ରଥମ ୧୨୦ ଦିନ)' })
-                : pick({
-                    en: `Show All ${list.length} Days`,
-                    hi: `सभी ${formatNumber(list.length)} दिन देखें`,
-                    or: `ସମସ୍ତ ${formatNumber(list.length)} ଦିନ ଦେଖନ୍ତୁ`
-                  })}
-            </button>
-          </div>
         )}
+      </BottomSheet>
+
+      <div>
         {list.length === 0 && (
           <div className="text-center text-sm text-dj-muted py-8 flex items-center justify-center gap-2">
             <AlertTriangle className="w-4 h-4" />

@@ -4,12 +4,20 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import {
   JatakaPhoneHome,
+  KUNDALI_ACTIONS,
+  KUNDALI_HUBS,
   KUNDALI_SCREEN_TOOLS,
-  KUNDALI_TOOL_GROUPS,
+  findKundaliHub,
   findKundaliTool,
   kundaliToolTone,
+  phoneScreenFor,
 } from '../components/jataka/JatakaPhoneHome';
 import { KundaliRenderer } from '../components/jataka/KundaliRenderer';
+import { GRANTH_CHAPTERS, PhalGranthBook, buildGranthItems } from '../components/jataka/PhalGranthBook';
+import { GrahaMaitriView } from '../components/jataka/GrahaMaitriView';
+import { buildMaitriTable, panchadhaRelation, temporaryRelation, naturalRelation, MAITRI_PLANETS } from '../core/jataka/grahaMaitri';
+import { calculateBirthChart } from '../core/jataka/kundali_engine';
+import type { PlanetName } from '../types/jataka';
 import { LAST_KUNDALI_KEY, clearLastKundali, loadLastKundali, saveLastKundali } from '../core/jataka/lastKundali';
 
 function installMemoryStorage() {
@@ -36,15 +44,17 @@ const ALL_SECTIONS = [
 describe('Kundali phone tools (Dec 2026 redesign)', () => {
   beforeEach(() => installMemoryStorage());
 
-  it('has a tile for every section, each once, with labels in all three languages', () => {
-    const ids = KUNDALI_TOOL_GROUPS.flatMap(g => g.tools.map(t => t.id));
+  it('puts every section inside one of six options, each once, with labels in all three languages', () => {
+    const ids = KUNDALI_HUBS.flatMap(g => g.tools.map(t => t.id));
     expect(new Set(ids).size).toBe(ids.length);
-    for (const s of ALL_SECTIONS) expect(ids).toContain(s);
-    expect(ids).toContain('chart3d');
-    expect(ids).toContain('print');
-    expect(ids).toContain('share');
-    expect(KUNDALI_TOOL_GROUPS.length).toBe(5);
-    for (const g of KUNDALI_TOOL_GROUPS) {
+    // Life predictions are read in the book of readings on a phone
+    for (const s of ALL_SECTIONS) expect(ids).toContain(phoneScreenFor(s as never));
+    expect(phoneScreenFor('predictions')).toBe('granth');
+    expect(ids).not.toContain('predictions');
+    for (const extra of ['chart3d', 'granth', 'maitri']) expect(ids).toContain(extra);
+    expect(KUNDALI_HUBS.length).toBe(6);
+    expect(KUNDALI_ACTIONS.map(a => a.id)).toEqual(['print', 'share']);
+    for (const g of KUNDALI_HUBS) {
       for (const l of [g.title, ...g.tools.map(t => t.label)]) {
         expect(l.or.trim()).not.toBe('');
         expect(l.hi.trim()).not.toBe('');
@@ -60,10 +70,12 @@ describe('Kundali phone tools (Dec 2026 redesign)', () => {
     expect(screens).not.toContain('share');
     expect(screens).not.toContain('save');
     expect(findKundaliTool('dashas')?.id).toBe('dashas');
+    expect(findKundaliHub('kp')?.id).toBe('chakra');
+    expect(findKundaliHub('granth')?.id).toBe('phal');
     expect(kundaliToolTone('remedies')).toBe('bad');
   });
 
-  it('shows a welcome card to a new user and the tool grid once details exist', () => {
+  it('shows a welcome card to a new user and six options once details exist', () => {
     for (const language of ['or', 'hi', 'en'] as const) {
       const base = {
         language,
@@ -76,30 +88,85 @@ describe('Kundali phone tools (Dec 2026 redesign)', () => {
         onLoadSample: () => {},
         onResetToMine: () => {},
         onOpenTool: () => {},
+        onOpenHub: () => {},
+        onOpenMilan: () => {},
         onSave: () => {},
         chartSlot: <div data-testid="chart-slot" />,
         milanSlot: <div data-testid="milan-slot" />,
+        hubFacts: { dasha: 'Guru / Shani' },
       };
       const fresh = renderToStaticMarkup(<JatakaPhoneHome {...base} hasDetails={false} />);
       expect(fresh).toContain('data-testid="jataka-phone-welcome"');
       expect(fresh).toContain('data-testid="jataka-phone-start-btn"');
       expect(fresh).toContain('data-testid="jataka-phone-sample-btn"');
-      expect(fresh).not.toContain('data-testid="kundali-tool-grid"');
+      expect(fresh).toContain('data-testid="milan-slot"');
+      expect(fresh).not.toContain('data-testid="kundali-hub-grid"');
       expect(fresh).not.toContain('data-testid="chart-slot"');
 
       const filled = renderToStaticMarkup(<JatakaPhoneHome {...base} hasDetails />);
       expect(filled).toContain('data-testid="jataka-mobile-profile-pill"');
-      expect(filled).toContain('data-testid="kundali-tool-grid"');
+      expect(filled).toContain('data-testid="kundali-hub-grid"');
       expect(filled).toContain('data-testid="kundali-tool-save"');
       expect(filled).toContain('data-testid="chart-slot"');
-      for (const g of KUNDALI_TOOL_GROUPS) {
-        expect(filled).toContain(`data-testid="kundali-tool-group-${g.id}"`);
-        for (const t of g.tools) expect(filled).toContain(`data-testid="kundali-tool-${t.id}"`);
-      }
+      expect(filled).toContain('data-testid="kundali-milan-btn"');
+      expect(filled).toContain('data-testid="kundali-hub-fact-dasha"');
+      for (const g of KUNDALI_HUBS) expect(filled).toContain(`data-testid="kundali-hub-${g.id}"`);
+      for (const a of KUNDALI_ACTIONS) expect(filled).toContain(`data-testid="kundali-tool-${a.id}"`);
+      // The home is no tile wall any more: tools are inside the options
+      expect(filled).not.toContain('data-testid="kundali-tool-dashas"');
       // Redesigned UI: theme tokens only, rem font sizes.
       expect(filled).not.toMatch(/text-\[\d+px\]/);
       expect(filled).not.toMatch(/bg-slate-9|bg-cosmic-9/);
     }
+  });
+
+  it('works out the planet friendship by the classical rules', () => {
+    // Temporary friends: 2nd, 3rd, 4th, 10th, 11th, 12th sign from the planet
+    expect([1, 2, 3, 9, 10, 11].map(s => temporaryRelation(0, s))).toEqual(Array(6).fill('friend'));
+    expect([0, 4, 5, 6, 7, 8].map(s => temporaryRelation(0, s))).toEqual(Array(6).fill('enemy'));
+    expect(temporaryRelation(11, 0)).toBe('friend'); // Meena -> Mesha is the 2nd
+    expect(panchadhaRelation('friend', 'friend')).toBe('adhiMitra');
+    expect(panchadhaRelation('friend', 'enemy')).toBe('sama');
+    expect(panchadhaRelation('neutral', 'friend')).toBe('mitra');
+    expect(panchadhaRelation('neutral', 'enemy')).toBe('shatru');
+    expect(panchadhaRelation('enemy', 'friend')).toBe('sama');
+    expect(panchadhaRelation('enemy', 'enemy')).toBe('adhiShatru');
+    expect(naturalRelation('Surya', 'Guru')).toBe('friend');
+    expect(naturalRelation('Surya', 'Shani')).toBe('enemy');
+    expect(naturalRelation('Chandra', 'Shani')).toBe('neutral');
+    const signOf = Object.fromEntries(MAITRI_PLANETS.map(p => [p, 0])) as Record<PlanetName, number>;
+    const table = buildMaitriTable(signOf);
+    expect(table).toHaveLength(7);
+    for (const row of table) {
+      expect(row.cells).toHaveLength(6);
+      // All in one sign: every temporary relation is enmity
+      for (const c of row.cells) expect(c.temporary).toBe('enemy');
+    }
+  });
+
+  it('builds the book of readings only from the chart, in all three languages', () => {
+    const chart = calculateBirthChart('Asha', new Date('1990-05-17T07:45:00+05:30'), 20.2961, 85.8245, 'Bhubaneswar', 'female', 5.5);
+    for (const language of ['or', 'hi', 'en'] as const) {
+      const items = buildGranthItems(chart, language, { tRashi: s => s, tGraha: s => s, tNakshatra: s => s, formatNumber: n => String(n), padaLabel: 'pada' }, 'line');
+      const groups = new Set(items.map(i => i.group));
+      for (const g of ['parichay', 'jeevan', 'kshetra', 'bhava', 'dosha']) expect(groups.has(g)).toBe(true);
+      for (const g of groups) expect(GRANTH_CHAPTERS).toContain(g);
+      expect(items.filter(i => i.group === 'bhava')).toHaveLength(12);
+      expect(items.filter(i => i.group === 'jeevan')).toHaveLength(6);
+      expect(new Set(items.map(i => i.key)).size).toBe(items.length);
+    }
+    localStorage.setItem('divyajyoti_lang', 'hi');
+    const html = renderToStaticMarkup(
+      <I18nProvider>
+        <PhalGranthBook chartData={chart} birthLine="17 मई 1990" />
+        <GrahaMaitriView chartData={chart} />
+      </I18nProvider>
+    );
+    expect(html).toContain('data-testid="kundali-granth"');
+    expect(html).toContain(chart.predictions.career.hi);
+    expect(html).toContain(chart.bhavaAnalysis.bhavas[0].detailedPrediction.hi);
+    expect(html).toContain('data-testid="graha-maitri"');
+    for (const p of MAITRI_PLANETS) expect(html).toContain(`data-testid="graha-maitri-row-${p}"`);
   });
 
   it('remembers the last Kundali on the phone and opens it again', () => {
@@ -126,12 +193,24 @@ describe('Kundali phone tools (Dec 2026 redesign)', () => {
         <KundaliRenderer />
       </I18nProvider>
     );
-    expect(html).toContain('data-testid="kundali-tool-grid"');
+    expect(html).toContain('data-testid="kundali-hub-grid"');
     expect(html).not.toContain('data-testid="jataka-phone-welcome"');
 
     localStorage.setItem(LAST_KUNDALI_KEY, '{"dob":"bad"}');
     expect(loadLastKundali()).toBeNull();
     clearLastKundali();
     expect(localStorage.getItem(LAST_KUNDALI_KEY)).toBeNull();
+  });
+});
+
+describe('Kundali colours follow the app theme', () => {
+  it('the 2D charts and the WhatsApp card sheet use only theme colours', async () => {
+    const fs = await import('node:fs');
+    const fixed = /\b(?:text|bg|border|from|to|via|stroke|fill)-(?:cosmic|slate|amber|emerald|gray|zinc)-?[a-z0-9/]*|#[0-9a-fA-F]{6}\b/g;
+    const charts = fs.readFileSync('src/components/jataka/KundaliCharts.tsx', 'utf8');
+    expect(charts.match(fixed) ?? []).toEqual([]);
+    const card = fs.readFileSync('src/components/jataka/ViralKundaliCardModal.tsx', 'utf8');
+    const sheet = card.slice(card.indexOf('return createPortal('));
+    expect(sheet.match(fixed) ?? []).toEqual([]);
   });
 });

@@ -59,7 +59,19 @@ import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
 import { JatakaMobileEditSheet } from './JatakaMobileHub';
-import { JatakaPhoneHome, KUNDALI_SCREEN_TOOLS, findKundaliTool, kundaliToolTone, type KundaliToolId } from './JatakaPhoneHome';
+import {
+  JatakaPhoneHome,
+  KUNDALI_HUBS,
+  KUNDALI_SCREEN_TOOLS,
+  findKundaliHub,
+  findKundaliTool,
+  kundaliToolTone,
+  phoneScreenFor,
+  type KundaliHubId,
+  type KundaliToolId,
+} from './JatakaPhoneHome';
+import { PhalGranthBook } from './PhalGranthBook';
+import { GrahaMaitriView } from './GrahaMaitriView';
 import { DetailScreen } from '../ui/DetailScreen';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { loadLastKundali, saveLastKundali } from '../../core/jataka/lastKundali';
@@ -72,7 +84,7 @@ import {
   BookOpen, Layers, Zap, Eye, Printer, HeartHandshake,
   Building2, Star, TreePine, Orbit, Shield, Briefcase,
   ChevronLeft, ChevronRight, Grid, Coins, X, CalendarDays, BarChart3, Gem,
-  Share2, BookmarkPlus, Lock, Crown, Play, MessageCircle, RotateCcw
+  Share2, BookmarkPlus, Lock, Crown, Play, MessageCircle, RotateCcw, Users
 } from 'lucide-react';
 
 export function inferRegionalChartStyle(stateEn: string): 'north' | 'south' | 'east' {
@@ -139,6 +151,8 @@ export type KundaliTab =
   | 'remedies'
   | 'predictions'
   | 'charts'
+  | 'maitri'
+  | 'granth'
   | 'print';
 
 interface TabCategory {
@@ -313,7 +327,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   useBackToClose(phoneTool !== null, 'kundali-tool', () => setPhoneTool(null));
   /** Opens a Kundali section: its own screen on a phone, its tab on a wide screen. */
   const goTab = (tb: KundaliTab) => {
-    if (isPhone) setPhoneTool(tb);
+    if (isPhone) setPhoneTool(phoneScreenFor(tb as KundaliToolId) as KundaliTab);
     else setActiveTab(tb);
   };
   const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
@@ -686,6 +700,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         { id: 'shadbala', label: { en: 'Shadbala 6-Fold Strength', hi: 'षड्बल शक्ति', or: 'ଷଡ଼ବଳ ଶକ୍ତି' }, icon: Zap },
         { id: 'vargottama', label: { en: 'Vargottama & Power Matrix', hi: 'वर्गोत्तम एवं शक्ति मैट्रिक्स', or: 'ବର୍ଗୋତ୍ତମ ଓ ଶକ୍ତି ମାଟ୍ରିକ୍ସ' }, icon: Gem },
         { id: 'ashtakavarga', label: { en: 'Ashtakavarga (337 Bindus)', hi: 'अष्टकवर्ग (३३७ बिंदु)', or: 'ଅଷ୍ଟକବର୍ଗ (୩୩୭ ବିନ୍ଦୁ)' }, icon: Layers },
+        { id: 'maitri', label: { en: 'Planet Friendship (Panchadha)', hi: 'ग्रह मैत्री (पंचधा)', or: 'ଗ୍ରହ ମୈତ୍ରୀ (ପଞ୍ଚଧା)' }, icon: Users },
         { id: 'avasthas', label: { en: 'Planetary Avasthas (3-Fold)', hi: 'ग्रह अवस्थाएं', or: 'ଗ୍ରହ ଅବସ୍ଥା (୩ ସ୍ତର)' }, icon: Zap },
         { id: 'dashas', label: { en: 'Vimshottari Dasha 5-Tier', hi: 'विंशोत्तरी महादशा', or: 'ବିଂଶୋତ୍ତରୀ ମହାଦଶା' }, icon: Clock },
       ]
@@ -721,6 +736,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         { id: 'print', label: { en: 'Print Full Kundali (1-Click)', hi: 'संपूर्ण कुंडली प्रिंट', or: 'ସମ୍ପୂର୍ଣ୍ଣ କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ' }, icon: Printer },
         { id: 'remedies', label: { en: 'Vedic Remedies & Seva', hi: 'वैदिक उपाय एवं रत्न', or: 'ବୈଦିକ ଉପଚାର ଓ ରତ୍ନ' }, icon: HeartHandshake },
         { id: 'predictions', label: { en: 'Classical Life Predictions', hi: 'शास्त्रीय जीवन भविष्यवाणी', or: 'ଶାସ୍ତ୍ରୀୟ ଭବିଷ୍ୟବାଣୀ' }, icon: BookOpen },
+        { id: 'granth', label: { en: 'Book of Readings', hi: 'फलादेश ग्रंथ', or: 'ଫଳାଦେଶ ଗ୍ରନ୍ଥ' }, icon: BookOpen },
       ]
     }
   ];
@@ -859,8 +875,36 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
     if (id === 'chart' && chartStyle === '3d') {
       setChartStyle(inferRegionalChartStyle(selectedLocation.state?.en || ''));
     }
-    setPhoneTool(id as KundaliTab);
+    setPhoneTool(phoneScreenFor(id as KundaliToolId) as KundaliTab);
   };
+
+  /** One of the six options of the phone home: opens on its first tool. */
+  const openPhoneHub = (id: KundaliHubId) => {
+    const hub = KUNDALI_HUBS.find(h => h.id === id);
+    if (hub) openPhoneTool(hub.tools[0].id);
+  };
+
+  /** One live line per option of the phone home, from this Kundali. */
+  const hubFacts = useMemo<Partial<Record<KundaliHubId, string>>>(() => {
+    const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+    // "कर्क राशि" -> "कर्क": the line already says Lagna / Moon
+    const bareRashi = (sign: string) => tRashi(sign).replace(/\s*(राशि|ରାଶି)$/u, '');
+    const moon = chartData.planets.Chandra;
+    const maha = chartData.currentDasha.mahadasha;
+    const antar = chartData.currentDasha.antardasha;
+    const sade = chartData.gochara.sadeSati.isActive;
+    const gem = chartData.remedies.gemstones[0]?.gemstone?.[language];
+    const rajayogas = chartData.yogas.filter(y => y.type === 'Rajayoga').length;
+    return {
+      janma: `${tNakshatra(moon.nakshatra)} • ${t('pada_label')} ${formatNumber(moon.pada)}`,
+      chakra: `${L('ଲଗ୍ନ', 'लग्न', 'Lagna')} ${bareRashi(chartData.ascendantSign)} • ${L('ଚନ୍ଦ୍ର', 'चन्द्र', 'Moon')} ${bareRashi(moon.sign)}`,
+      bal: `${L('ସବୁଠୁ ବଳୀ', 'सबसे बली', 'Strongest')}: ${tGraha(chartData.shadbala.strongestPlanet)}`,
+      dasha: `${tGraha(maha)} / ${tGraha(antar)}${sade ? ` • ${L('ସାଢ଼େସାତୀ', 'साढ़ेसाती', 'Sade Sati')}` : ''}`,
+      phal: `${formatNumber(chartData.yogas.length)} ${L('ଯୋଗ', 'योग', 'yogas')}${rajayogas ? ` • ${formatNumber(rajayogas)} ${L('ରାଜଯୋଗ', 'राजयोग', 'Rajayoga')}` : ''} • ${chartData.manglik.isManglik ? L('ମାଙ୍ଗଳିକ', 'मांगलिक', 'Manglik') : L('ମାଙ୍ଗଳିକ ନୁହେଁ', 'मांगलिक नहीं', 'Not Manglik')}`,
+      upay: gem ? `${L('ରତ୍ନ', 'रत्न', 'Gem')}: ${gem}` : undefined,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chartData, language]);
 
   /** One Kundali section (a desktop tab, or a phone tool screen). */
   const renderTab = (tab: KundaliTab): React.ReactNode => (
@@ -896,13 +940,13 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         <div className="space-y-5">
           {/* Unified Chart Architecture Strip right inside Chart Tab */}
           <div className="flex flex-wrap items-center justify-between gap-2 bg-dj-surface border border-dj-accent/30 rounded-2xl p-1.5">
-            <div className="flex items-center gap-1 overflow-x-auto mobile-touch-scroll no-scrollbar">
+            <div data-testid="chart-style-row" className="grid w-full grid-cols-5 lg:flex items-center gap-1 lg:overflow-x-auto mobile-touch-scroll no-scrollbar">
               {([
-                { id: 'east', label: t('chart_east'), icon: <Grid className="w-3.5 h-3.5" /> },
-                { id: 'north', label: t('chart_north'), icon: <Layers className="w-3.5 h-3.5" /> },
-                { id: 'south', label: t('chart_south'), icon: <Grid className="w-3.5 h-3.5 rotate-45" /> },
-                { id: 'west', label: t('chart_west'), icon: <Compass className="w-3.5 h-3.5" /> },
-                { id: '3d', label: t('chart_3d'), icon: <Orbit className="w-3.5 h-3.5" /> },
+                { id: 'east', label: t('chart_east'), short: language === 'or' ? 'ପୂର୍ବ' : language === 'hi' ? 'पूर्व' : 'East', icon: <Grid className="w-3.5 h-3.5" /> },
+                { id: 'north', label: t('chart_north'), short: language === 'or' ? 'ଉତ୍ତର' : language === 'hi' ? 'उत्तर' : 'North', icon: <Layers className="w-3.5 h-3.5" /> },
+                { id: 'south', label: t('chart_south'), short: language === 'or' ? 'ଦକ୍ଷିଣ' : language === 'hi' ? 'दक्षिण' : 'South', icon: <Grid className="w-3.5 h-3.5 rotate-45" /> },
+                { id: 'west', label: t('chart_west'), short: language === 'or' ? 'ପଶ୍ଚିମ' : language === 'hi' ? 'पश्चिमी' : 'West', icon: <Compass className="w-3.5 h-3.5" /> },
+                { id: '3d', label: t('chart_3d'), short: '3D', icon: <Orbit className="w-3.5 h-3.5" /> },
               ] as const).map(cs => {
                 const active = chartStyle === cs.id;
                 return (
@@ -913,7 +957,8 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                       userPickedChartStyleRef.current = true;
                       setChartStyle(cs.id);
                     }}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    aria-label={cs.label}
+                    className={`min-h-[2.75rem] lg:min-h-0 flex items-center justify-center gap-1.5 px-1 lg:px-3 py-1.5 rounded-xl text-[0.8125rem] lg:text-xs font-bold whitespace-nowrap min-w-0 lg:shrink-0 cursor-pointer transition-colors ${
                       active
                         ? cs.id === '3d'
                           ? 'bg-gradient-to-r from-dj-accent via-dj-accent to-dj-accent-2 text-dj-on-accent font-black shadow'
@@ -921,8 +966,9 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                         : 'text-dj-muted hover:bg-dj-surface-2 hover:text-dj-accent'
                     }`}
                   >
-                    {cs.icon}
-                    <span>{cs.label}</span>
+                    <span className="hidden lg:inline">{cs.icon}</span>
+                    <span className="lg:hidden truncate">{cs.short}</span>
+                    <span className="hidden lg:inline">{cs.label}</span>
                   </button>
                 );
               })}
@@ -1425,6 +1471,14 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       {/* Tab: Vedic Remedies & Srimandir Seva */}
       {tab === 'remedies' && <VedicRemediesView remedies={chartData.remedies} onNavigate={onNavigate} />}
 
+      {/* Tab: Planet friendship (Panchadha Maitri) */}
+      {tab === 'maitri' && <GrahaMaitriView chartData={chartData} />}
+
+      {/* Tab: Book of readings (every written reading as a framed book) */}
+      {tab === 'granth' && (
+        <PhalGranthBook chartData={chartData} birthLine={`${pillBirthDateLabel} • ${pillBirthTimeLabel} • ${activeBirthPlaceLabel}`} />
+      )}
+
       {/* Tab: Classical Life Predictions */}
       {tab === 'predictions' && (
         <YogasAndPredictions
@@ -1458,6 +1512,9 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           setMobileFormOpen(true);
         }}
         onOpenTool={openPhoneTool}
+        onOpenHub={openPhoneHub}
+        hubFacts={detailsGiven ? hubFacts : undefined}
+        onOpenMilan={onNavigate ? () => onNavigate('milan') : undefined}
         onSave={handleSaveToVault}
         toast={vaultToast}
         chartSlot={
@@ -1486,22 +1543,26 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         }
       />
 
-      {/* Phone: one Kundali part on its own screen, with the previous / next part at the bottom */}
+      {/* Phone: an option on its own screen: its tools in a row at the top, one tool open below */}
       {phoneTool && (() => {
-        const idx = KUNDALI_SCREEN_TOOLS.findIndex(tl => tl.id === phoneTool);
+        const hub = findKundaliHub(phoneTool);
+        // The 3D sky is the chart screen drawn in 3D
+        const current = phoneTool === 'chart' && chartStyle === '3d' ? 'chart3d' : phoneTool;
+        const idx = KUNDALI_SCREEN_TOOLS.findIndex(tl => tl.id === current);
         const prev = idx > 0 ? KUNDALI_SCREEN_TOOLS[idx - 1] : null;
         const next = idx >= 0 && idx < KUNDALI_SCREEN_TOOLS.length - 1 ? KUNDALI_SCREEN_TOOLS[idx + 1] : null;
-        const meta = findKundaliTool(phoneTool);
-        const title = meta
+        const meta = findKundaliTool(current);
+        const toolName = meta
           ? meta.label[language]
           : TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === phoneTool)?.label[language] || '';
         const navBtn = 'inline-flex min-h-[2.75rem] min-w-0 flex-1 items-center gap-1 rounded-xl border border-dj-line bg-dj-surface-2 px-2.5 text-sm font-semibold text-dj-text cursor-pointer active:scale-[0.98]';
+        const who = nativeName.trim() ? `${localizedNativeName || nativeName} • ` : '';
         return (
           <DetailScreen
             language={language}
             testId="kundali-tool-screen"
-            title={title}
-            subtitle={`${nativeName.trim() ? `${localizedNativeName || nativeName} • ` : ''}${pillBirthDateLabel} • ${activeBirthPlaceLabel}`}
+            title={hub ? hub.title[language] : toolName}
+            subtitle={`${who}${pillBirthDateLabel} • ${activeBirthPlaceLabel}`}
             onClose={() => setPhoneTool(null)}
             footer={
               <div className="flex items-center gap-2">
@@ -1520,6 +1581,40 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
               </div>
             }
           >
+            {hub && hub.tools.length > 1 && (
+              <div
+                data-testid="kundali-hub-chips"
+                className={`dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg/95 px-3 py-2 backdrop-blur`}
+              >
+                <div
+                  className="no-scrollbar flex gap-1.5 overflow-x-auto"
+                  ref={(row) => {
+                    const on = row?.querySelector<HTMLElement>('[aria-current="true"]');
+                    if (row && on && (on.offsetLeft < row.scrollLeft || on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth)) {
+                      row.scrollTo?.({ left: on.offsetLeft - 12 });
+                    }
+                  }}
+                >
+                  {hub.tools.map(tl => {
+                    const Icon = tl.icon;
+                    const on = tl.id === current;
+                    return (
+                      <button
+                        key={tl.id}
+                        type="button"
+                        data-testid={`kundali-hub-chip-${tl.id}`}
+                        aria-current={on}
+                        onClick={() => openPhoneTool(tl.id)}
+                        className="dj-hub-chip inline-flex min-h-[2.75rem] shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold cursor-pointer active:scale-[0.98]"
+                      >
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {tl.label[language]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div key={phoneTool} data-kundali-tone={kundaliToolTone(phoneTool)} className="space-y-3">
               {renderTab(phoneTool)}
             </div>
@@ -1656,7 +1751,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           {/* Scroll Left Button */}
           <button
             onClick={() => scrollTabs('left')}
-            className="p-2 rounded-xl bg-dj-surface-2 border border-dj-line/80 text-dj-accent hover:bg-cosmic-800 hover:border-dj-accent active:scale-95 transition-all shrink-0 cursor-pointer shadow-md"
+            className="p-2 rounded-xl bg-dj-surface-2 border border-dj-line/80 text-dj-accent hover:bg-dj-surface hover:border-dj-accent active:scale-95 transition-all shrink-0 cursor-pointer shadow-md"
             title={language === 'or' ? 'ବାମକୁ ସ୍କ୍ରୋଲ୍' : language === 'hi' ? 'बाएँ स्क्रॉल करें' : 'Scroll Left'}
           >
             <ChevronLeft className="w-4 h-4" />
@@ -1696,7 +1791,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           {/* Scroll Right Button */}
           <button
             onClick={() => scrollTabs('right')}
-            className="p-2 rounded-xl bg-dj-surface-2 border border-dj-line/80 text-dj-accent hover:bg-cosmic-800 hover:border-dj-accent active:scale-95 transition-all shrink-0 cursor-pointer shadow-md"
+            className="p-2 rounded-xl bg-dj-surface-2 border border-dj-line/80 text-dj-accent hover:bg-dj-surface hover:border-dj-accent active:scale-95 transition-all shrink-0 cursor-pointer shadow-md"
             title={language === 'or' ? 'ଡ଼ାହାଣକୁ ସ୍କ୍ରୋଲ୍' : language === 'hi' ? 'दाएँ स्क्रॉल करें' : 'Scroll Right'}
           >
             <ChevronRight className="w-4 h-4" />
@@ -1817,7 +1912,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                           className={`flex items-center justify-between gap-2 p-2.5 rounded-xl text-left text-xs font-semibold transition-all cursor-pointer ${
                             isActive
                               ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-bold shadow-lg shadow-cosmic-gold/25 scale-[1.02]'
-                              : 'bg-dj-surface-2/90 text-dj-text hover:bg-cosmic-800 hover:text-dj-text border border-dj-line/90 hover:border-dj-accent/40'
+                              : 'bg-dj-surface-2/90 text-dj-text hover:bg-dj-surface hover:text-dj-text border border-dj-line/90 hover:border-dj-accent/40'
                           }`}
                         >
                           <span className="flex items-center gap-2 min-w-0">

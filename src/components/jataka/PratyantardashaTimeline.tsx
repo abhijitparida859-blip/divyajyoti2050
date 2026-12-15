@@ -24,21 +24,14 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
   const [expandedAntar, setExpandedAntar] = useState<string | null>(
     `${currentDasha.mahadasha}_${currentDasha.antardasha}`
   );
-  const [expandedPrat, setExpandedPrat] = useState<string | null>(
-    currentDasha.pratyantardasha
-      ? `${currentDasha.mahadasha}_${currentDasha.antardasha}_${currentDasha.pratyantardasha}`
-      : null
-  );
+  // The running chain is already spelled out at the top, so the deepest level starts folded
+  const [expandedPrat, setExpandedPrat] = useState<string | null>(null);
   const [expandedSookshma, setExpandedSookshma] = useState<string | null>(null);
 
   useEffect(() => {
     setExpandedMaha(currentDasha.mahadasha);
     setExpandedAntar(`${currentDasha.mahadasha}_${currentDasha.antardasha}`);
-    setExpandedPrat(
-      currentDasha.pratyantardasha
-        ? `${currentDasha.mahadasha}_${currentDasha.antardasha}_${currentDasha.pratyantardasha}`
-        : null
-    );
+    setExpandedPrat(null);
     setExpandedSookshma(null);
   }, [currentDasha.mahadasha, currentDasha.antardasha, currentDasha.pratyantardasha]);
 

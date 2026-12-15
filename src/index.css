@@ -1964,6 +1964,94 @@ select {
   box-shadow: 0 0 0 3px rgb(var(--tone) / 0.2);
 }
 
+/* Kundali options (Dec 2026): a card per option, tinted with its colour. */
+.dj-tone-text { color: rgb(var(--tone)); }
+.dj-tone-chip {
+  color: rgb(var(--tone));
+  background: rgb(var(--tone) / 0.12);
+  border: 1px solid rgb(var(--tone) / 0.35);
+}
+.dj-hub-card {
+  border-color: rgb(var(--tone) / 0.38);
+  background-color: rgb(var(--dj-surface));
+  background-image:
+    radial-gradient(120% 75% at 100% 0%, rgb(var(--tone) / 0.18), transparent 62%),
+    linear-gradient(180deg, rgb(var(--tone) / 0.06), transparent 45%);
+}
+.dj-hub-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, rgb(var(--tone)), rgb(var(--tone) / 0.15));
+}
+/* The tool row at the top of an option's screen */
+.dj-hub-chip {
+  border: 1px solid rgb(var(--dj-line));
+  background: rgb(var(--dj-surface));
+  color: rgb(var(--dj-text));
+}
+.dj-hub-chip[aria-current='true'] {
+  border-color: rgb(var(--tone));
+  background-image: linear-gradient(150deg, rgb(var(--tone)) 0%, rgb(var(--tone) / 0.75) 100%);
+  color: rgb(255 255 255);
+  box-shadow: 0 6px 14px -8px rgb(var(--tone) / 0.9);
+}
+[data-dj-mode='dark'] .dj-hub-chip[aria-current='true'],
+:root:not([data-dj-mode='light']) .dj-hub-chip[aria-current='true'] {
+  color: rgb(15 10 30);
+}
+
+/* Phal Granth (Dec 2026): a cream page with a gold double frame and corner flowers. Like the
+   other books its paper, ink and gold stay the same in every theme, so the dj colours are reset
+   inside it to paper colours. */
+/* Phal Granth paper. Light themes: cream page and brown ink. Dark themes: the theme's own
+   surface with the accent as gold. The frame and corners always take the theme accent. */
+[data-dj-mode='light'] .dj-granth {
+  --dj-surface: 252 244 224;
+  --dj-surface-2: 247 234 204;
+  --dj-line: 207 164 99;
+  --dj-text: 56 30 10;
+  --dj-muted: 112 76 42;
+  --dj-accent: 146 58 8;
+  --dj-accent-2: 172 82 16;
+  --dj-on-accent: 255 255 255;
+  --dj-good: 4 98 70;
+  --dj-bad: 160 18 48;
+  --dj-info: 4 84 130;
+}
+.dj-granth {
+  color: rgb(var(--dj-text));
+}
+.dj-granth-page {
+  background-color: rgb(var(--dj-surface));
+  background-image:
+    radial-gradient(130% 90% at 50% 45%, rgb(var(--dj-surface-2) / 0.55), rgb(var(--dj-surface-2) / 0) 70%),
+    radial-gradient(160% 120% at 50% 50%, transparent 62%, rgb(var(--dj-accent) / 0.14) 100%);
+  box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.55), 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.dj-granth-frame {
+  position: absolute;
+  inset: 6px;
+  border: 3px double rgb(var(--dj-accent) / 0.85);
+  border-radius: 0.5rem;
+  pointer-events: none;
+}
+.dj-granth-frame::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgb(var(--dj-accent) / 0.45);
+  border-radius: 0.3rem;
+}
+.dj-granth-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  color: rgb(var(--dj-accent) / 0.9);
+  pointer-events: none;
+}
+
 /* Planner category tags: readable on dark and light themes alike */
 .dj-tag { border-width: 1px; }
 .dj-tag-indigo { background: rgb(99 102 241 / 0.16); border-color: rgb(99 102 241 / 0.35); color: rgb(165 180 252); }
