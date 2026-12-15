@@ -1,0 +1,4 @@
+# Keep source files with LF line endings on every computer (tests read them as text).
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
