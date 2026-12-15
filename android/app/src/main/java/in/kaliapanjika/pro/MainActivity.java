@@ -152,8 +152,13 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 Uri uri = request.getUrl();
                 if (uri != null && "appassets.androidplatform.net".equals(uri.getHost())) {
                     String p = uri.getPath() != null ? uri.getPath() : "/";
-                    if (!p.startsWith("/assets/")) {
-                        Uri rewritten = Uri.parse(APP_ORIGIN + "/assets/public" + (p.startsWith("/") ? p : "/" + p));
+                    // The web app lives in the APK under assets/public. Vite writes
+                    // absolute paths (/assets/index-*.js, /audio/..., /icon-192.png),
+                    // so every path that is not already under /assets/public/ is
+                    // moved there; /assets/x.js -> /assets/public/assets/x.js.
+                    if (!p.startsWith("/")) p = "/" + p;
+                    if (!p.startsWith("/assets/public/")) {
+                        Uri rewritten = uri.buildUpon().path("/assets/public" + p).build();
                         return assetLoader.shouldInterceptRequest(rewritten);
                     }
                     return assetLoader.shouldInterceptRequest(uri);
