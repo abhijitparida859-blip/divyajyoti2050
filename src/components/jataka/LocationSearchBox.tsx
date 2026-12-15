@@ -354,19 +354,19 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
   };
 
   const wrapperCls = embedded
-    ? 'relative rounded-2xl bg-[#0c1428] border border-slate-700/75 p-3.5 sm:p-4'
-    : 'relative bg-gradient-to-b from-[#0b1224] to-[#050811] border border-cosmic-gold/35 border-t-cosmic-gold/55 rounded-3xl p-4 sm:p-5 shadow-[0_14px_35px_rgba(0,0,0,0.65)]';
+    ? 'relative rounded-2xl bg-dj-surface border border-dj-line/75 p-3.5 sm:p-4'
+    : 'relative bg-gradient-to-b from-dj-surface to-dj-surface border border-dj-accent/35 border-t-dj-accent/55 rounded-3xl p-4 sm:p-5 shadow-lg';
 
   return (
     <div className={wrapperCls} ref={containerRef}>
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-2.5 mb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-dj-text/10 pb-2.5 mb-3">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-300">
+          <div className="p-1.5 rounded-lg bg-dj-accent/15 border border-dj-accent/30 text-dj-accent">
             <Compass className="w-3.5 h-3.5" />
           </div>
           <div>
-            <h4 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5">
+            <h4 className="text-xs sm:text-sm font-bold text-dj-text flex items-center gap-1.5">
               <span>{language === 'or' ? 'ଜନ୍ମ ସ୍ଥାନ ଓ ଭୌଗୋଳିକ ସ୍ଥିତି' : language === 'hi' ? 'जन्म स्थान व भौगोलिक निर्देशांक' : 'Birthplace & Coordinates'}</span>
             </h4>
           </div>
@@ -374,10 +374,10 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
 
         {/* Live GPS Telemetry Badge */}
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono text-amber-200 bg-[#060b17] px-2.5 py-1 rounded-lg border border-amber-400/30 flex items-center gap-1.5">
-            <Globe2 className="w-3 h-3 text-amber-400 shrink-0" />
+          <span className="text-[0.6875rem] font-mono text-dj-accent bg-dj-surface px-2.5 py-1 rounded-lg border border-dj-accent/30 flex items-center gap-1.5">
+            <Globe2 className="w-3 h-3 text-dj-accent shrink-0" />
             <span>{formatLatLonHemisphere(selectedLocation.latitude, selectedLocation.longitude, 4, formatNumber)}</span>
-            <span className="text-slate-300">
+            <span className="text-dj-muted">
               • {selectedLocation.timezone === 5.5
                 ? `IST +${formatNumber('5.5')}h`
                 : `UTC${selectedLocation.timezone >= 0 ? '+' : ''}${formatNumber(selectedLocation.timezone)}h`}
@@ -389,7 +389,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
       {/* Wide Search Input + Action Buttons */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-amber-400/80 absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-dj-accent/80 absolute left-3.5 top-3" />
           <input
             type="text"
             placeholder={
@@ -405,16 +405,16 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
               setSearchQuery(e.target.value);
               setIsDropdownOpen(true);
             }}
-            className="w-full min-h-[44px] bg-[#060b17] border border-slate-700 focus:border-amber-400 rounded-xl pl-10 pr-10 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none transition-colors"
+            className="w-full min-h-[44px] bg-dj-surface border border-dj-line focus:border-dj-accent rounded-xl pl-10 pr-10 py-2 text-xs sm:text-sm text-dj-text placeholder-dj-muted focus:outline-none transition-colors"
           />
           {isSearchingPanIndia ? (
-            <Loader2 className="w-4 h-4 text-amber-400 animate-spin absolute right-3 top-3.5" />
+            <Loader2 className="w-4 h-4 text-dj-accent animate-spin absolute right-3 top-3.5" />
           ) : searchQuery ? (
             <button
               type="button"
               aria-label={language === 'or' ? 'ଖୋଜ ସଫା କରନ୍ତୁ' : language === 'hi' ? 'खोज साफ़ करें' : 'Clear search'}
               onClick={() => setSearchQuery('')}
-              className="absolute right-1.5 top-1.5 p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+              className="absolute right-1.5 top-1.5 p-2 rounded-lg text-dj-muted hover:text-dj-text hover:bg-dj-text/10 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -426,7 +426,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
           onClick={handleUseDeviceGPS}
           disabled={isLocatingGps}
           title={language === 'or' ? 'ମୋର ପ୍ରକୃତ GPS ସ୍ଥାନ ନିଅନ୍ତୁ' : language === 'hi' ? 'मेरा वास्तविक GPS स्थान लें' : 'Use device GPS coordinates'}
-          className="min-h-[44px] px-3.5 py-2 bg-emerald-500/15 border border-emerald-500/40 hover:bg-emerald-500/25 disabled:opacity-60 text-emerald-300 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+          className="min-h-[44px] px-3.5 py-2 bg-dj-good/15 border border-dj-good/40 hover:bg-dj-good/25 disabled:opacity-60 text-dj-good rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
         >
           <Navigation className="w-3.5 h-3.5" />
           <span>{isLocatingGps ? (language === 'or' ? 'ଖୋଜୁଛି...' : language === 'hi' ? 'खोज रहा है...' : 'Locating...') : (language === 'or' ? 'ମୋର GPS' : language === 'hi' ? 'मेरा GPS' : 'Use GPS')}</span>
@@ -443,20 +443,20 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
             setShowCustomModal(true);
           }}
           title={language === 'or' ? 'ନିଜ ଗାଁ ଯୋଡ଼ନ୍ତୁ' : language === 'hi' ? 'कस्टम गांव जोड़ें' : 'Add custom village coordinates'}
-          className="min-h-[44px] px-3.5 py-2 bg-amber-500/10 border border-amber-400/35 hover:bg-amber-500/20 text-amber-300 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+          className="min-h-[44px] px-3.5 py-2 bg-dj-accent/10 border border-dj-accent/35 hover:bg-dj-accent/20 text-dj-accent rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
         >
           <PlusCircle className="w-3.5 h-3.5" />
           <span>{language === 'or' ? 'ଗାଁ ଯୋଡ଼ନ୍ତୁ' : language === 'hi' ? 'गांव जोड़ें' : 'Custom Place'}</span>
         </button>
       </div>
       {gpsNote && (
-        <p role="alert" data-testid="locbox-gps-note" className="mt-2 text-[0.75rem] leading-relaxed text-rose-300">{gpsNote}</p>
+        <p role="alert" data-testid="locbox-gps-note" className="mt-2 text-[0.75rem] leading-relaxed text-dj-bad">{gpsNote}</p>
       )}
 
       {/* Direct All-India 36 States/UTs + 778 Districts Instant Selector Row */}
       <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <div className="flex items-center gap-1.5 bg-[#060b17] border border-cyan-500/35 rounded-xl px-2.5 py-1.5">
-          <span className="text-[10px] font-bold text-cyan-300 shrink-0">
+        <div className="flex items-center gap-1.5 bg-dj-surface border border-dj-info/35 rounded-xl px-2.5 py-1.5">
+          <span className="text-[0.6875rem] font-bold text-dj-info shrink-0">
             🏛️ {language === 'or' ? 'ରାଜ୍ୟ:' : language === 'hi' ? 'राज्य:' : 'State:'}
           </span>
           <select
@@ -481,10 +481,10 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
               });
               setIsDropdownOpen(false);
             }}
-            className="flex-1 min-w-0 bg-transparent text-xs font-bold text-cyan-100 focus:outline-none cursor-pointer truncate"
+            className="flex-1 min-w-0 bg-transparent text-xs font-bold text-dj-info focus:outline-none cursor-pointer truncate"
           >
             {statesList.map((st) => (
-              <option key={st.en} value={st.en} className="bg-[#060b17] text-slate-100">
+              <option key={st.en} value={st.en} className="bg-dj-surface text-dj-text">
                 {st[language]}
                 {language !== 'en' ? ` (${st.en})` : ''}
               </option>
@@ -492,8 +492,8 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
           </select>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-[#060b17] border border-amber-400/35 rounded-xl px-2.5 py-1.5">
-          <span className="text-[10px] font-bold text-amber-300 shrink-0">
+        <div className="flex items-center gap-1.5 bg-dj-surface border border-dj-accent/35 rounded-xl px-2.5 py-1.5">
+          <span className="text-[0.6875rem] font-bold text-dj-accent shrink-0">
             📍 {language === 'or' ? 'ଜିଲ୍ଲା:' : language === 'hi' ? 'ज़िला:' : 'District:'}
           </span>
           <select
@@ -514,10 +514,10 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
               });
               setIsDropdownOpen(false);
             }}
-            className="flex-1 min-w-0 bg-transparent text-xs font-bold text-amber-100 focus:outline-none cursor-pointer truncate"
+            className="flex-1 min-w-0 bg-transparent text-xs font-bold text-dj-accent focus:outline-none cursor-pointer truncate"
           >
             {activeStateDistricts.map((d) => (
-              <option key={d.en} value={d.en} className="bg-[#060b17] text-slate-100">
+              <option key={d.en} value={d.en} className="bg-dj-surface text-dj-text">
                 {d[language]}
               </option>
             ))}
@@ -530,7 +530,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
         data-testid="locbox-quick-places-strip"
         className="mt-2.5 flex flex-nowrap sm:flex-wrap items-center gap-1.5 py-0.5 overflow-x-auto mobile-touch-scroll no-scrollbar"
       >
-        <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider shrink-0 mr-1">
+        <span className="text-[0.6875rem] text-dj-muted font-semibold uppercase tracking-wider shrink-0 mr-1">
           {language === 'or'
             ? `ଶୀଘ୍ର ଚୟନ (${activeStateObj.or}):`
             : language === 'hi'
@@ -553,10 +553,10 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 onSelectLocation(p);
                 setIsDropdownOpen(false);
               }}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap border shrink-0 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-[0.6875rem] font-semibold transition-all whitespace-nowrap border shrink-0 cursor-pointer ${
                 isSelected
-                  ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-cosmic-950 font-black border-amber-300 shadow-sm'
-                  : 'bg-black/30 text-slate-300 border-white/10 hover:border-amber-400/40 hover:text-amber-200'
+                  ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-black border-dj-accent shadow-sm'
+                  : 'bg-dj-surface/30 text-dj-muted border-dj-text/10 hover:border-dj-accent/40 hover:text-dj-accent'
               }`}
             >
               {p.name[language]}
@@ -568,11 +568,11 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
       {/* Selected Location Summary Line (Always shows City/District AND State clearly) */}
       <div
         data-testid="locbox-selected-summary"
-        className="mt-2.5 flex flex-wrap items-center justify-between gap-2 bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-xs"
+        className="mt-2.5 flex flex-wrap items-center justify-between gap-2 bg-dj-surface/30 border border-dj-text/10 rounded-xl px-3 py-2 text-xs"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span className="font-bold text-slate-100 truncate">
+          <CheckCircle2 className="w-3.5 h-3.5 text-dj-good shrink-0" />
+          <span className="font-bold text-dj-text truncate">
             {formatCityWithState(
               `${selectedLocation.name[language]}${
                 selectedLocation.district &&
@@ -584,18 +584,18 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
             )}
           </span>
           {selectedLocation.pincode && (
-            <span className="text-slate-400 text-[10px] font-mono bg-white/5 px-1.5 py-0.5 rounded">PIN: {selectedLocation.pincode}</span>
+            <span className="text-dj-muted text-[0.6875rem] font-mono bg-dj-text/5 px-1.5 py-0.5 rounded">PIN: {selectedLocation.pincode}</span>
           )}
         </div>
-        <span className="text-[10.5px] text-emerald-300/90 font-bold">
+        <span className="text-[0.6875rem] text-dj-good/90 font-bold">
           🏛️ {activeStateObj[language]} • {language === 'or' ? 'ପ୍ରକୃତ ଭୂ-କେନ୍ଦ୍ରିକ ଗଣନା' : language === 'hi' ? 'सटीक भू-केंद्रिक गणना' : 'Verified Sidereal Anchor'}
         </span>
       </div>
 
       {/* Autocomplete Search Dropdown */}
       {isDropdownOpen && (
-        <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-[#080e1e] border-2 border-cosmic-gold/60 rounded-3xl shadow-2xl p-3 max-h-72 overflow-y-auto mobile-touch-scroll-y touch-pan-y cosmic-visible-scrollbar pr-2">
-          <div className="text-[10px] text-slate-400 font-semibold px-2 pb-2 uppercase tracking-wider flex items-center justify-between gap-2 border-b border-slate-800">
+        <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-dj-surface border-2 border-dj-accent/60 rounded-3xl shadow-2xl p-3 max-h-72 overflow-y-auto mobile-touch-scroll-y touch-pan-y cosmic-visible-scrollbar pr-2">
+          <div className="text-[0.6875rem] text-dj-muted font-semibold px-2 pb-2 uppercase tracking-wider flex items-center justify-between gap-2 border-b border-dj-line">
             <span className="truncate">
               {!searchQuery.trim()
                 ? language === 'or'
@@ -609,7 +609,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 ? 'संपूर्ण भारत • 19,200+ पिन व 6,500+ शहर'
                 : 'All India • 19,200+ PINs & 6,500+ Cities • Offline'}
             </span>
-            <span className="text-cosmic-gold font-mono shrink-0">{formatNumber(displayedDropdownResults.length)}</span>
+            <span className="text-dj-accent font-mono shrink-0">{formatNumber(displayedDropdownResults.length)}</span>
           </div>
 
           <div role="listbox" aria-label="Matching birthplaces" className="space-y-1.5 mt-2">
@@ -628,23 +628,23 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                   }}
                   className={`w-full text-left p-2.5 rounded-2xl flex items-center justify-between text-xs cursor-pointer transition-all ${
                     isSelected
-                      ? 'bg-cosmic-gold/25 text-cosmic-gold border border-cosmic-gold/50 font-bold'
-                      : 'text-slate-200 hover:bg-white/10 hover:text-cosmic-gold'
+                      ? 'bg-dj-accent/25 text-dj-accent border border-dj-accent/50 font-bold'
+                      : 'text-dj-text hover:bg-dj-text/10 hover:text-dj-accent'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 truncate">
-                    <MapPin className="w-4 h-4 text-cosmic-saffron shrink-0" />
+                    <MapPin className="w-4 h-4 text-dj-accent shrink-0" />
                     <div className="truncate">
                       <div className="font-semibold truncate">
                         {loc.name[language]}
                         {loc.district ? ` • ${loc.district[language]}` : ''}
                       </div>
-                      <div className="text-[10px] text-slate-400 truncate">
+                      <div className="text-[0.6875rem] text-dj-muted truncate">
                         {loc.state[language]} {loc.pincode ? `• PIN: ${loc.pincode}` : ''}
                       </div>
                     </div>
                   </div>
-                  <span className="text-[10px] text-slate-300 font-mono shrink-0 ml-2 bg-slate-900 px-2 py-1 rounded-lg border border-slate-800">
+                  <span className="text-[0.6875rem] text-dj-muted font-mono shrink-0 ml-2 bg-dj-surface-2 px-2 py-1 rounded-lg border border-dj-line">
                     {formatLatLonHemisphere(loc.latitude, loc.longitude, 2, formatNumber)}
                   </span>
                 </button>
@@ -659,15 +659,15 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[10050] bg-black/80 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[10050] bg-dj-surface/80 flex items-center justify-center p-4"
           onClick={(e) => { if (e.target === e.currentTarget) setShowCustomModal(false); }}
         >
           <form
             onSubmit={handleSaveCustom}
-            className="w-full max-w-md bg-[#080e1e] border-2 border-cosmic-gold rounded-3xl p-5 sm:p-6 shadow-2xl space-y-3.5 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-md bg-dj-surface border-2 border-dj-accent rounded-3xl p-5 sm:p-6 shadow-2xl space-y-3.5 max-h-[90vh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h4 className="text-sm font-bold text-cosmic-gold flex items-center gap-2 font-serif">
+            <div className="flex items-center justify-between border-b border-dj-line pb-3">
+              <h4 className="text-sm font-bold text-dj-accent flex items-center gap-2 font-serif">
                 <PlusCircle className="w-4 h-4" />
                 <span>
                   {language === 'or'
@@ -681,7 +681,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 type="button"
                 aria-label={language === 'or' ? 'ମଡାଲ୍ ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'मोडल बंद करें' : 'Close dialog'}
                 onClick={() => setShowCustomModal(false)}
-                className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-white/10 cursor-pointer"
+                className="p-2 rounded-lg text-dj-muted hover:text-dj-text hover:bg-dj-text/10 cursor-pointer"
               >
                 ✕
               </button>
@@ -689,7 +689,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="sm:col-span-2">
-                <label className="text-xs text-slate-300 block mb-1">
+                <label className="text-xs text-dj-muted block mb-1">
                   {language === 'or'
                     ? 'ଗ୍ରାମ / ସହରର ନାମ *'
                     : language === 'hi'
@@ -702,12 +702,12 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
                   required
-                  className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none"
+                  className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="text-xs text-slate-300 block mb-1">
+                <label className="text-xs text-dj-muted block mb-1">
                   {language === 'or' ? 'ପିନ୍‌କୋଡ୍' : language === 'hi' ? 'पिनकोड' : 'PIN Code'}
                 </label>
                 <input
@@ -716,7 +716,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                   placeholder={language === 'or' ? 'ଯଥା: ୭୫୨୦୦୧' : language === 'hi' ? 'जैसे: ११०००१' : 'e.g. 110001'}
                   value={customPincode}
                   onChange={(e) => setCustomPincode(e.target.value)}
-                  className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none"
+                  className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text font-mono focus:outline-none"
                 />
               </div>
             </div>
@@ -725,16 +725,16 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
             {statesList.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="text-xs text-slate-300 block mb-1">
+                  <label className="text-xs text-dj-muted block mb-1">
                     {language === 'or' ? 'ରାଜ୍ୟ / କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ' : language === 'hi' ? 'राज्य / केंद्रशासित प्रदेश' : 'State / UT (All 36)'}
                   </label>
                   <select
                     value={customStateEn}
                     onChange={(e) => setCustomStateEn(e.target.value)}
-                    className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none cursor-pointer"
+                    className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-2.5 py-2 text-xs text-dj-text focus:outline-none cursor-pointer"
                   >
                     {statesList.map(st => (
-                      <option key={st.en} value={st.en} className="bg-cosmic-950 text-slate-100">
+                      <option key={st.en} value={st.en} className="bg-dj-surface text-dj-text">
                         {st[language]} ({st.en})
                       </option>
                     ))}
@@ -742,7 +742,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 </div>
 
                 <div>
-                  <label className="text-xs text-slate-300 block mb-1">
+                  <label className="text-xs text-dj-muted block mb-1">
                     {language === 'or' ? 'ଜିଲ୍ଲା ପ୍ରିସେଟ୍' : language === 'hi' ? 'ज़िला प्रीसेट' : 'District Preset'}
                   </label>
                   <select
@@ -755,13 +755,13 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                         setCustomLon(d.lon.toFixed(4));
                       }
                     }}
-                    className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none cursor-pointer"
+                    className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-2.5 py-2 text-xs text-dj-text focus:outline-none cursor-pointer"
                   >
-                    <option value="" className="bg-cosmic-950 text-slate-400">
+                    <option value="" className="bg-dj-surface text-dj-muted">
                       {language === 'or' ? 'ଜିଲ୍ଲା ବାଛନ୍ତୁ...' : language === 'hi' ? 'ज़िला चुनें...' : 'Pick district centroid...'}
                     </option>
                     {districtsList.map(d => (
-                      <option key={d.en} value={d.en} className="bg-cosmic-950 text-slate-100">
+                      <option key={d.en} value={d.en} className="bg-dj-surface text-dj-text">
                         {d[language]} ({d.en})
                       </option>
                     ))}
@@ -771,7 +771,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
             )}
 
             <div>
-              <label className="text-xs text-slate-300 block mb-1">
+              <label className="text-xs text-dj-muted block mb-1">
                 {language === 'or' ? 'ଜିଲ୍ଲା ନାମ' : language === 'hi' ? 'ज़िला' : 'District / Region'}
               </label>
               <input
@@ -779,13 +779,13 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 placeholder={language === 'or' ? 'ଯଥା: ପୁରୀ, ପାଟନା, ବାରଣାସୀ, ଜୟପୁର...' : language === 'hi' ? 'जैसे: जयपुर, पटना, वाराणसी, पुणे...' : 'e.g. Jaipur, Varanasi, Patna, Pune...'}
                 value={customDistrict}
                 onChange={(e) => setCustomDistrict(e.target.value)}
-                className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none"
+                className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs text-slate-300 block mb-1">
+                <label className="text-xs text-dj-muted block mb-1">
                   {language === 'or'
                     ? 'ଅକ୍ଷାଂଶ (Latitude, +N/-S)'
                     : language === 'hi'
@@ -798,12 +798,12 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                   value={customLat}
                   onChange={(e) => setCustomLat(e.target.value)}
                   required
-                  className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none"
+                  className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text font-mono focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="text-xs text-slate-300 block mb-1">
+                <label className="text-xs text-dj-muted block mb-1">
                   {language === 'or'
                     ? 'ଦ୍ରାଘିମାଂଶ (Longitude, +E/-W)'
                     : language === 'hi'
@@ -816,7 +816,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                   value={customLon}
                   onChange={(e) => setCustomLon(e.target.value)}
                   required
-                  className="w-full bg-cosmic-900 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none"
+                  className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text font-mono focus:outline-none"
                 />
               </div>
             </div>
@@ -826,9 +826,9 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 type="button"
                 onClick={handleAutoFillCustom}
                 disabled={customLookupBusy || (!customPincode.trim() && !customName.trim())}
-                className="w-full py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full py-2 px-3 rounded-xl bg-dj-info/15 hover:bg-dj-info/25 border border-dj-info/40 text-dj-info text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
               >
-                {customLookupBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Compass className="w-3.5 h-3.5 text-sky-300" />}
+                {customLookupBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Compass className="w-3.5 h-3.5 text-dj-info" />}
                 <span>
                   {language === 'or'
                     ? 'ପିନ୍‌କୋଡ୍ / ସହରରୁ ସଠିକ୍ ସ୍ଥାନ ଅଫ୍‌ଲାଇନ୍ ପୂରଣ କରନ୍ତୁ'
@@ -838,21 +838,21 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 </span>
               </button>
               {customLookupStatus && (
-                <p className="text-[11px] font-semibold text-emerald-300 text-center mt-1.5">{customLookupStatus}</p>
+                <p className="text-[0.6875rem] font-semibold text-dj-good text-center mt-1.5">{customLookupStatus}</p>
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-dj-line">
               <button
                 type="button"
                 onClick={() => setShowCustomModal(false)}
-                className="px-4 py-2 text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
+                className="px-4 py-2 text-xs text-dj-muted hover:text-dj-text cursor-pointer"
               >
                 {language === 'or' ? 'ବାତିଲ୍' : language === 'hi' ? 'रद्द करें' : 'Cancel'}
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-cosmic-gold hover:bg-yellow-400 text-cosmic-950 rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer"
+                className="px-5 py-2 bg-dj-accent hover:bg-dj-accent text-dj-on-accent rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer"
               >
                 {language === 'or' ? 'ସୁନିଶ୍ଚିତ କରନ୍ତୁ' : language === 'hi' ? 'सहेजें' : 'Save Place'}
               </button>

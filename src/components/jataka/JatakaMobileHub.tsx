@@ -174,7 +174,7 @@ export const JatakaMobileProfilePill: React.FC<ProfilePillProps> = ({
       data-testid="jataka-mobile-profile-pill"
       className="lg:hidden print:hidden space-y-1.5"
     >
-      <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-r from-[#0e162c] via-[#090f20] to-[#050812] p-2.5 shadow-lg flex items-center justify-between gap-2.5">
+      <div className="rounded-2xl border border-dj-accent/40 bg-gradient-to-r from-dj-surface via-dj-surface to-dj-surface p-2.5 shadow-lg flex items-center justify-between gap-2.5">
         {/* Left: Compact Crest / Photo + Name + Birth Telemetry */}
         <button
           type="button"
@@ -183,8 +183,8 @@ export const JatakaMobileProfilePill: React.FC<ProfilePillProps> = ({
           aria-label={L('ଜନ୍ମ ବିବରଣୀ ବଦଳାନ୍ତୁ', 'जन्म विवरण बदलें', 'Edit Birth Details')}
         >
           <div className="relative w-11 h-11 shrink-0">
-            <div className="w-full h-full rounded-full p-[2px] bg-gradient-to-br from-amber-200 via-amber-500 to-amber-800 shadow-md">
-              <div className="w-full h-full rounded-full overflow-hidden bg-[#070d1f]">
+            <div className="w-full h-full rounded-full p-[2px] bg-gradient-to-br from-dj-accent via-dj-accent to-dj-accent shadow-md">
+              <div className="w-full h-full rounded-full overflow-hidden bg-dj-surface">
                 {nativePhotoUrl ? (
                   <img
                     src={nativePhotoUrl}
@@ -204,20 +204,20 @@ export const JatakaMobileProfilePill: React.FC<ProfilePillProps> = ({
                 )}
               </div>
             </div>
-            <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#091227] border border-amber-300 flex items-center justify-center">
+            <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-dj-surface border border-dj-accent flex items-center justify-center">
               <RashiEmblem sign={primaryRashi} size={13} variant="cosmic" />
             </span>
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] sm:text-sm font-black text-amber-100 truncate leading-tight">
+            <div className="text-[0.8125rem] sm:text-sm font-black text-dj-accent truncate leading-tight">
               {displayName}
             </div>
             <div className="flex items-center gap-1.5 min-w-0 mt-0.5">
-              <span className="shrink-0 text-[9.5px] font-bold px-1.5 py-px rounded bg-amber-500/20 border border-amber-400/35 text-amber-200">
+              <span className="shrink-0 text-[0.6875rem] font-bold px-1.5 py-px rounded bg-dj-accent/20 border border-dj-accent/35 text-dj-accent">
                 {localizedAscLabel.split(' (')[0]}
               </span>
-              <span className="text-[10.5px] text-slate-300 truncate">
+              <span className="text-[0.6875rem] text-dj-muted truncate">
                 {birthDateLabel} • {birthTimeLabel} • {placeLabel}
               </span>
             </div>
@@ -231,7 +231,7 @@ export const JatakaMobileProfilePill: React.FC<ProfilePillProps> = ({
             onClick={onOpenPrintPreview}
             aria-label={L('A4 PDF ପ୍ରିଣ୍ଟ', 'A4 PDF प्रिंट', 'A4 PDF Print')}
             title={L('A4 PDF ପ୍ରିଣ୍ଟ', 'A4 PDF प्रिंट', 'A4 PDF Print')}
-            className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-amber-400/30 text-amber-200 flex items-center justify-center cursor-pointer active:scale-95"
+            className="w-10 h-10 rounded-xl bg-dj-text/5 hover:bg-dj-text/10 border border-dj-accent/30 text-dj-accent flex items-center justify-center cursor-pointer active:scale-95"
           >
             <Printer className="w-4 h-4" />
           </button>
@@ -239,7 +239,7 @@ export const JatakaMobileProfilePill: React.FC<ProfilePillProps> = ({
             type="button"
             data-testid="jataka-pill-edit-btn"
             onClick={onToggleForm}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 text-[11px] font-black shadow-md active:scale-95 cursor-pointer"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent text-[0.6875rem] font-black shadow-md active:scale-95 cursor-pointer"
           >
             {isFormOpen ? (
               <>
@@ -258,9 +258,9 @@ export const JatakaMobileProfilePill: React.FC<ProfilePillProps> = ({
 
       {/* Slim 1-Line Mobile Onboarding Sample Strip when viewing default/sample chart */}
       {!hasSavedPrimary && (nativeName.trim() === '' || isSampleActive) && (
-        <div className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 flex items-center justify-between gap-2 text-[10.5px]">
-          <span className="text-slate-200 truncate flex items-center gap-1.5 min-w-0">
-            <Sparkles className="w-3 h-3 text-cosmic-gold shrink-0" />
+        <div className="rounded-xl border border-dj-accent/25 bg-dj-accent/10 px-2.5 py-1 flex items-center justify-between gap-2 text-[0.6875rem]">
+          <span className="text-dj-text truncate flex items-center gap-1.5 min-w-0">
+            <Sparkles className="w-3 h-3 text-dj-accent shrink-0" />
             <span className="truncate">
               {isSampleActive
                 ? L('ଉଦାହରଣ: ଡ. ଏ.ପି.ଜେ. ଅବଦୁଲ କଲାମ', 'उदाहरण: डॉ. ए.पी.जे. अब्दुल कलाम', 'Sample: Dr. A.P.J. Abdul Kalam')
@@ -271,7 +271,7 @@ export const JatakaMobileProfilePill: React.FC<ProfilePillProps> = ({
             <button
               type="button"
               onClick={onLoadSample}
-              className="shrink-0 font-black px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-200 cursor-pointer"
+              className="shrink-0 font-black px-2 py-0.5 rounded-lg bg-dj-accent/20 border border-dj-accent/40 text-dj-accent cursor-pointer"
             >
               {L('✦ ଉଦାହରଣ', '✦ उदाहरण', '✦ Sample')}
             </button>
@@ -279,7 +279,7 @@ export const JatakaMobileProfilePill: React.FC<ProfilePillProps> = ({
             <button
               type="button"
               onClick={onResetForm}
-              className="shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-lg bg-white/10 border border-white/20 text-slate-200 cursor-pointer"
+              className="shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-lg bg-dj-text/10 border border-dj-text/20 text-dj-text cursor-pointer"
             >
               <RotateCcw className="w-2.5 h-2.5" />
               <span>{L('ମୋର', 'मेरा', 'Mine')}</span>
@@ -365,12 +365,12 @@ export const JatakaMobileChapterBar: React.FC<ChapterBarProps> = ({
     <div data-testid="jataka-mobile-chapter-bar" className="lg:hidden print:hidden space-y-2">
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-7 h-7 rounded-lg bg-amber-400/15 border border-amber-400/35 flex items-center justify-center shrink-0">
-            <ChapterIcon className="w-3.5 h-3.5 text-amber-300" />
+          <span className="w-7 h-7 rounded-lg bg-dj-accent/15 border border-dj-accent/35 flex items-center justify-center shrink-0">
+            <ChapterIcon className="w-3.5 h-3.5 text-dj-accent" />
           </span>
           <div className="min-w-0">
-            <div className="text-[13px] font-black text-amber-100 leading-tight truncate">{activeChapter.title[langKey]}</div>
-            <div className="text-[10px] text-slate-400 leading-tight truncate">{activeChapter.subtitle[langKey]}</div>
+            <div className="text-[0.8125rem] font-black text-dj-accent leading-tight truncate">{activeChapter.title[langKey]}</div>
+            <div className="text-[0.6875rem] text-dj-muted leading-tight truncate">{activeChapter.subtitle[langKey]}</div>
           </div>
         </div>
         <button
@@ -378,7 +378,7 @@ export const JatakaMobileChapterBar: React.FC<ChapterBarProps> = ({
           data-testid="jataka-all-sections-btn"
           onClick={onOpenQuickJump}
           aria-label={language === 'or' ? 'ସମସ୍ତ ବିଭାଗ' : language === 'hi' ? 'सभी अनुभाग' : 'All Sections'}
-          className="shrink-0 inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-xl bg-cosmic-900 border border-amber-400/35 text-amber-300 text-[11px] font-black cursor-pointer active:scale-95"
+          className="shrink-0 inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-xl bg-dj-surface-2 border border-dj-accent/35 text-dj-accent text-[0.6875rem] font-black cursor-pointer active:scale-95"
         >
           <LayoutGrid className="w-3.5 h-3.5" />
           <span>
@@ -406,15 +406,15 @@ export const JatakaMobileChapterBar: React.FC<ChapterBarProps> = ({
               aria-selected={isTabActive}
               data-testid={`jataka-subtab-${tab.id}`}
               onClick={() => onSelectTab(tab.id)}
-              className={`flex items-center gap-1.5 px-3 rounded-full text-[11.5px] font-bold whitespace-nowrap shrink-0 min-h-[38px] cursor-pointer transition-colors active:scale-95 ${
+              className={`flex items-center gap-1.5 px-3 rounded-full text-[0.7188rem] font-bold whitespace-nowrap shrink-0 min-h-[38px] cursor-pointer transition-colors active:scale-95 ${
                 isTabActive
-                  ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-black shadow-md shadow-amber-500/20'
-                  : 'bg-[#0b1224] border border-slate-700/80 text-slate-300'
+                  ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-black shadow-md shadow-amber-500/20'
+                  : 'bg-dj-surface border border-dj-line/80 text-dj-muted'
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 shrink-0 ${isTabActive ? 'text-slate-900' : 'text-amber-300/80'}`} />
+              <Icon className={`w-3.5 h-3.5 shrink-0 ${isTabActive ? 'text-dj-on-accent' : 'text-dj-accent/80'}`} />
               <span>{tab.label[langKey]}</span>
-              {isLocked && <Lock className={`w-3 h-3 shrink-0 ${isTabActive ? 'text-slate-900' : 'text-amber-400/80'}`} />}
+              {isLocked && <Lock className={`w-3 h-3 shrink-0 ${isTabActive ? 'text-dj-on-accent' : 'text-dj-accent/80'}`} />}
             </button>
           );
         })}
@@ -438,7 +438,7 @@ export const JatakaMobileBottomNav: React.FC<BottomNavProps> = ({ activeTab, onS
     <nav
       data-testid="jataka-mobile-bottom-nav"
       aria-label={language === 'or' ? 'କୁଣ୍ଡଳୀ ଅଧ୍ୟାୟ' : language === 'hi' ? 'कुण्डली अध्याय' : 'Kundali chapters'}
-      className="lg:hidden print:hidden fixed inset-x-0 z-40 border-t border-amber-400/30 bg-[#060916]/95 backdrop-blur-md shadow-[0_-12px_30px_rgba(0,0,0,0.65)]"
+      className="lg:hidden print:hidden fixed inset-x-0 z-40 border-t border-dj-accent/30 bg-dj-surface/95 backdrop-blur-md shadow-lg"
       style={{ bottom: 'var(--dj-bottom-nav-h, 0px)' }}
     >
       {/* pb-1.5 keeps the middle label clear of the raised Planner button in the bar below */}
@@ -460,18 +460,18 @@ export const JatakaMobileBottomNav: React.FC<BottomNavProps> = ({ activeTab, onS
             >
               <span
                 aria-hidden="true"
-                className={`absolute top-0 inset-x-4 h-[3px] rounded-b-full transition-colors ${isActive ? 'bg-gradient-to-r from-amber-400 to-yellow-300' : 'bg-transparent'}`}
+                className={`absolute top-0 inset-x-4 h-[3px] rounded-b-full transition-colors ${isActive ? 'bg-gradient-to-r from-dj-accent to-dj-accent' : 'bg-transparent'}`}
               />
               <span
                 className={`w-9 h-7 rounded-full flex items-center justify-center transition-colors ${
-                  isActive ? 'bg-amber-400/20' : ''
+                  isActive ? 'bg-dj-accent/20' : ''
                 }`}
               >
-                <Icon className={`w-[18px] h-[18px] ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
+                <Icon className={`w-[18px] h-[18px] ${isActive ? 'text-dj-accent' : 'text-dj-muted'}`} />
               </span>
               <span
-                className={`text-[10.5px] leading-tight max-w-full truncate ${
-                  isActive ? 'text-amber-200 font-black' : 'text-slate-400 font-semibold'
+                className={`text-[0.6875rem] leading-tight max-w-full truncate ${
+                  isActive ? 'text-dj-accent font-black' : 'text-dj-muted font-semibold'
                 }`}
               >
                 {CHAPTER_NAV_LABELS[ch.id][langKey]}
@@ -506,7 +506,7 @@ export const JatakaMobileStepFooter: React.FC<StepFooterProps> = ({
   return (
     <div
       data-testid="jataka-mobile-step-footer"
-      className="lg:hidden print:hidden mt-6 pt-4 border-t border-cosmic-gold/20 flex items-stretch gap-2"
+      className="lg:hidden print:hidden mt-6 pt-4 border-t border-dj-accent/20 flex items-stretch gap-2"
     >
       {nextChapter && NextIcon ? (
         <button
@@ -515,21 +515,21 @@ export const JatakaMobileStepFooter: React.FC<StepFooterProps> = ({
             onSelectTab(nextChapter.tabIds[0]);
             scrollWindowToTop();
           }}
-          className="flex-1 min-w-0 min-h-[52px] rounded-2xl border border-amber-400/45 bg-gradient-to-r from-amber-500/20 to-yellow-500/10 px-3.5 flex items-center gap-3 text-left cursor-pointer active:scale-[0.98]"
+          className="flex-1 min-w-0 min-h-[52px] rounded-2xl border border-dj-accent/45 bg-gradient-to-r from-dj-accent/20 to-dj-accent/10 px-3.5 flex items-center gap-3 text-left cursor-pointer active:scale-[0.98]"
         >
-          <span className="w-9 h-9 rounded-xl bg-amber-400/20 flex items-center justify-center shrink-0">
-            <NextIcon className="w-4 h-4 text-amber-300" />
+          <span className="w-9 h-9 rounded-xl bg-dj-accent/20 flex items-center justify-center shrink-0">
+            <NextIcon className="w-4 h-4 text-dj-accent" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[10px] uppercase tracking-wider text-amber-300/85 font-bold">
+            <span className="block text-[0.6875rem] uppercase tracking-wider text-dj-accent/85 font-bold">
               {language === 'or' ? 'ପରବର୍ତ୍ତୀ ଅଧ୍ୟାୟ' : language === 'hi' ? 'अगला अध्याय' : 'Next chapter'}
             </span>
-            <span className="block text-[13px] font-black text-amber-100 truncate">{nextChapter.title[langKey]}</span>
+            <span className="block text-[0.8125rem] font-black text-dj-accent truncate">{nextChapter.title[langKey]}</span>
           </span>
-          <ChevronRight className="w-5 h-5 text-amber-300 shrink-0" />
+          <ChevronRight className="w-5 h-5 text-dj-accent shrink-0" />
         </button>
       ) : (
-        <div className="flex-1 min-h-[52px] rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 flex items-center text-[12px] font-bold text-emerald-200">
+        <div className="flex-1 min-h-[52px] rounded-2xl border border-dj-good/30 bg-dj-good/10 px-3.5 flex items-center text-[0.75rem] font-bold text-dj-good">
           {language === 'or' ? '✓ ସମ୍ପୂର୍ଣ୍ଣ କୁଣ୍ଡଳୀ ଦେଖିଲେ' : language === 'hi' ? '✓ पूरी कुण्डली देख ली' : '✓ You have seen the full Kundali'}
         </div>
       )}
@@ -538,7 +538,7 @@ export const JatakaMobileStepFooter: React.FC<StepFooterProps> = ({
         type="button"
         onClick={scrollWindowToTop}
         aria-label={language === 'or' ? 'ଉପରକୁ ଯାଆନ୍ତୁ' : language === 'hi' ? 'ऊपर जाएँ' : 'Back to top'}
-        className="w-12 rounded-2xl border border-slate-700 bg-cosmic-900/80 text-amber-300 flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
+        className="w-12 rounded-2xl border border-dj-line bg-dj-surface-2/80 text-dj-accent flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
       >
         <ArrowUp className="w-4 h-4" />
       </button>
@@ -605,13 +605,13 @@ export const JatakaMobileEditSheet: React.FC<EditSheetProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={L('ଜନ୍ମ ବିବରଣୀ ବଦଳାନ୍ତୁ', 'जन्म विवरण बदलें', 'Edit Birth Details')}
-      className="lg:hidden fixed inset-0 z-[9998] flex flex-col justify-end bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
+      className="lg:hidden fixed inset-0 z-[9998] flex flex-col justify-end bg-dj-surface/75 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="w-full max-w-lg mx-auto rounded-t-3xl border-t-2 border-x border-amber-400/55 bg-gradient-to-b from-[#101933] via-[#090f20] to-[#060914] max-h-[88dvh] flex flex-col shadow-[0_-20px_60px_rgba(0,0,0,0.88)]"
+        className="w-full max-w-lg mx-auto rounded-t-3xl border-t-2 border-x border-dj-accent/55 bg-gradient-to-b from-dj-surface via-dj-surface to-dj-surface max-h-[88dvh] flex flex-col shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -619,15 +619,15 @@ export const JatakaMobileEditSheet: React.FC<EditSheetProps> = ({
           onTouchEnd={handleHeaderTouchEnd}
           className="shrink-0"
         >
-        <div aria-hidden="true" className="w-11 h-1.5 rounded-full bg-amber-300/35 mx-auto mt-2.5 shrink-0" />
+        <div aria-hidden="true" className="w-11 h-1.5 rounded-full bg-dj-accent/35 mx-auto mt-2.5 shrink-0" />
 
         {/* Sheet Header */}
-        <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-amber-400/20">
+        <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-dj-accent/20">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center shrink-0">
-              <SlidersHorizontal className="w-4 h-4 text-amber-300" />
+            <span className="w-8 h-8 rounded-xl bg-dj-accent/15 border border-dj-accent/35 flex items-center justify-center shrink-0">
+              <SlidersHorizontal className="w-4 h-4 text-dj-accent" />
             </span>
-            <h4 className="text-sm font-black text-amber-100 truncate">
+            <h4 className="text-sm font-black text-dj-accent truncate">
               {L('ଜନ୍ମ ବିବରଣୀ ବଦଳାନ୍ତୁ', 'जन्म विवरण बदलें', 'Edit Birth Details')}
             </h4>
           </div>
@@ -637,7 +637,7 @@ export const JatakaMobileEditSheet: React.FC<EditSheetProps> = ({
               <button
                 type="button"
                 onClick={onLoadSample}
-                className="min-h-[36px] px-2.5 py-1 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-200 text-[11px] font-bold cursor-pointer active:scale-95"
+                className="min-h-[36px] px-2.5 py-1 rounded-xl bg-dj-accent/15 border border-dj-accent/40 text-dj-accent text-[0.6875rem] font-bold cursor-pointer active:scale-95"
               >
                 {L('✦ ଉଦାହରଣ', '✦ उदाहरण', '✦ Sample')}
               </button>
@@ -645,7 +645,7 @@ export const JatakaMobileEditSheet: React.FC<EditSheetProps> = ({
               <button
                 type="button"
                 onClick={onResetForm}
-                className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white/10 border border-white/20 text-slate-200 text-[11px] font-bold cursor-pointer active:scale-95"
+                className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-dj-text/10 border border-dj-text/20 text-dj-text text-[0.6875rem] font-bold cursor-pointer active:scale-95"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>{L('ମୋର', 'मेरा', 'Mine')}</span>
@@ -656,7 +656,7 @@ export const JatakaMobileEditSheet: React.FC<EditSheetProps> = ({
               data-testid="jataka-sheet-close-btn"
               onClick={onClose}
               aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
-              className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-slate-700/70 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer active:scale-95"
+              className="w-10 h-10 rounded-xl bg-dj-text/5 hover:bg-dj-text/10 border border-dj-line/70 text-dj-muted hover:text-dj-text flex items-center justify-center cursor-pointer active:scale-95"
             >
               <X className="w-4 h-4" />
             </button>
@@ -671,14 +671,14 @@ export const JatakaMobileEditSheet: React.FC<EditSheetProps> = ({
 
         {/* Sticky Thumb-Friendly Apply CTA */}
         <div
-          className="shrink-0 border-t border-amber-400/25 bg-[#070c1a]/95 px-4 pt-3 pb-3"
+          className="shrink-0 border-t border-dj-accent/25 bg-dj-surface/95 px-4 pt-3 pb-3"
           style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
         >
           <button
             type="button"
             data-testid="jataka-sheet-apply-btn"
             onClick={onClose}
-            className="w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 text-sm font-black shadow-[0_8px_24px_rgba(245,158,11,0.35)] flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+            className="w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-dj-accent via-dj-accent to-dj-accent text-dj-on-accent text-sm font-black shadow-[0_8px_24px_rgba(245,158,11,0.35)] flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
           >
             <Check className="w-4 h-4 stroke-[3]" />
             <span>{L('କୁଣ୍ଡଳୀ ଦେଖନ୍ତୁ', 'कुण्डली देखें', 'View Kundali')}</span>

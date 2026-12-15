@@ -210,9 +210,11 @@ describe('Jataka Mobile Hub & Audit Bug Fixes', () => {
           <KundaliRenderer />
         </I18nProvider>
       );
-      expect(rendererHtml).toContain('data-testid="jataka-mobile-profile-pill"');
-      expect(rendererHtml).toContain('data-testid="jataka-mobile-chapter-bar"');
-      expect(rendererHtml).toContain('data-testid="jataka-mobile-bottom-nav"');
+      // Dec 2026 phone home: a new user sees the welcome card (no made-up chart),
+      // and the old chapter bar / bottom nav are gone (tools open as screens).
+      expect(rendererHtml).toContain('data-testid="jataka-phone-welcome"');
+      expect(rendererHtml).not.toContain('data-testid="jataka-mobile-chapter-bar"');
+      expect(rendererHtml).not.toContain('data-testid="jataka-mobile-bottom-nav"');
       expect(rendererHtml).toContain('data-testid="overview-2d-kundali-chart"');
       // Quick Map duplicate navigation & inline DailyDestiny audio uploader must NOT clutter initial overview fold
       expect(rendererHtml).not.toContain('data-testid="jataka-mobile-quick-map"');

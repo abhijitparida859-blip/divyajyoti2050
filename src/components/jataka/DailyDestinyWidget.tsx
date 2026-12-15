@@ -65,11 +65,11 @@ const WEEKDAY_SHORT: Record<'or' | 'hi' | 'en', string[]> = {
 };
 
 const RATING_BADGE: Record<string, { or: string; hi: string; en: string; cls: string }> = {
-  Excellent: { or: 'ଅତ୍ୟନ୍ତ ଶୁଭ', hi: 'अति उत्तम', en: 'Excellent', cls: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200' },
-  Good:      { or: 'ଶୁଭ ଦିବସ', hi: 'शुभ दिवस', en: 'Good Day', cls: 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200' },
-  Average:   { or: 'ମଧ୍ୟମ ଫଳ', hi: 'मध्यम फल', en: 'Balanced', cls: 'bg-amber-500/20 border-amber-400/50 text-amber-200' },
-  Caution:   { or: 'ସତର୍କ ରୁହନ୍ତୁ', hi: 'सावधान रहें', en: 'Caution', cls: 'bg-orange-500/20 border-orange-400/50 text-orange-200' },
-  Avoid:     { or: 'ଶାନ୍ତ ରୁହନ୍ତୁ', hi: 'शांत रहें', en: 'Take Care', cls: 'bg-rose-500/20 border-rose-400/50 text-rose-200' },
+  Excellent: { or: 'ଅତ୍ୟନ୍ତ ଶୁଭ', hi: 'अति उत्तम', en: 'Excellent', cls: 'bg-dj-good/20 border-dj-good/50 text-dj-good' },
+  Good:      { or: 'ଶୁଭ ଦିବସ', hi: 'शुभ दिवस', en: 'Good Day', cls: 'bg-dj-info/20 border-dj-info/50 text-dj-info' },
+  Average:   { or: 'ମଧ୍ୟମ ଫଳ', hi: 'मध्यम फल', en: 'Balanced', cls: 'bg-dj-accent/20 border-dj-accent/50 text-dj-accent' },
+  Caution:   { or: 'ସତର୍କ ରୁହନ୍ତୁ', hi: 'सावधान रहें', en: 'Caution', cls: 'bg-dj-accent-2/20 border-dj-accent/50 text-dj-accent' },
+  Avoid:     { or: 'ଶାନ୍ତ ରୁହନ୍ତୁ', hi: 'शांत रहें', en: 'Take Care', cls: 'bg-dj-bad/20 border-dj-bad/50 text-dj-bad' },
 };
 
 export const DailyDestinyWidget: React.FC<Props> = ({
@@ -219,7 +219,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
   const ringOffset = 2 * Math.PI * 26 * (1 - briefing.score / 100);
 
   return (
-    <div className="print:hidden rounded-3xl border border-amber-400/40 bg-gradient-to-br from-[#121936] via-[#0b1024] to-[#080b18] p-4 sm:p-5 shadow-[0_18px_45px_rgba(0,0,0,0.65)] space-y-4">
+    <div className="print:hidden rounded-3xl border border-dj-accent/40 bg-gradient-to-br from-dj-surface via-dj-surface to-dj-surface p-4 sm:p-5 shadow-lg space-y-4">
       {/* Top Bar: Profile Save CTA + Notification Studio Trigger + Score */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -240,46 +240,46 @@ export const DailyDestinyWidget: React.FC<Props> = ({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-sm font-black text-amber-300 leading-none">{formatNumber(briefing.score)}</span>
-              <span className="text-[8px] font-bold text-slate-400">/{formatNumber(100)}</span>
+              <span className="text-sm font-black text-dj-accent leading-none">{formatNumber(briefing.score)}</span>
+              <span className="text-[0.6875rem] font-bold text-dj-muted">/{formatNumber(100)}</span>
             </div>
           </div>
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/35 px-2.5 py-0.5 text-[10px] font-black text-amber-200">
-                <Sun className="w-3 h-3 text-amber-300" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-dj-accent/15 border border-dj-accent/35 px-2.5 py-0.5 text-[0.6875rem] font-black text-dj-accent">
+                <Sun className="w-3 h-3 text-dj-accent" />
                 {L('ଆଜିର ବ୍ୟକ୍ତିଗତ ରାଶିଫଳ', 'आज का व्यक्तिगत राशिफल', "Today's Personal Rashifala")}
               </span>
-              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-black ${ratingMeta.cls}`}>
+              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[0.6875rem] font-black ${ratingMeta.cls}`}>
                 {ratingMeta[langKey]}
               </span>
               {briefing.isChandrashtama && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-400/50 px-2 py-0.5 text-[10px] font-black text-rose-200">
+                <span className="inline-flex items-center gap-1 rounded-full bg-dj-bad/20 border border-dj-bad/50 px-2 py-0.5 text-[0.6875rem] font-black text-dj-bad">
                   <ShieldAlert className="w-3 h-3" />
                   {L('ଅଷ୍ଟମ ଚନ୍ଦ୍ର ସତର୍କତା', 'अष्टम चंद्र सतर्कता', 'Chandrashtama Alert')}
                 </span>
               )}
             </div>
 
-            <h3 className="text-xs sm:text-base font-black text-white mt-1 leading-snug break-words">
+            <h3 className="text-xs sm:text-base font-black text-dj-text mt-1 leading-snug break-words">
               {chartData.nativeName} • {formatNumber(briefing.dateStr)} • {tRashi(briefing.transitMoonSign)} ({tNakshatra(briefing.transitMoonNakshatra)})
             </h3>
-            <p className="text-[11px] text-slate-300 leading-snug break-words">{formatNumber(briefing.headline[langKey])}</p>
+            <p className="text-[0.6875rem] text-dj-muted leading-snug break-words">{formatNumber(briefing.headline[langKey])}</p>
           </div>
         </div>
 
         {/* Action Buttons: Save Daily Profile + Ringtone/Notification Studio + Expand */}
         <div className="flex flex-wrap items-center gap-2">
           {isCurrentSavedAsPrimary ? (
-            <div className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-black text-emerald-200">
-              <BookmarkCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <div className="inline-flex items-center gap-1 rounded-xl border border-dj-good/45 bg-dj-good/15 px-3 py-1.5 text-[0.6875rem] font-black text-dj-good">
+              <BookmarkCheck className="w-3.5 h-3.5 text-dj-good" />
               <span>{L('ଦୈନିକ ପ୍ରୋଫାଇଲ୍ ସେଭ୍ ଅଛି', 'दैनिक प्रोफ़ाइल सहेजी है', 'Daily Profile Saved')}</span>
               <button
                 type="button"
                 onClick={onClearPrimary}
                 title={L('ସେଭ୍ ହଟାନ୍ତୁ', 'सहेजी प्रोफ़ाइल हटाएं', 'Clear saved profile')}
-                className="ml-1 text-slate-400 hover:text-rose-300 cursor-pointer"
+                className="ml-1 text-dj-muted hover:text-dj-bad cursor-pointer"
               >
                 <Trash2 className="w-3 h-3" />
               </button>
@@ -288,7 +288,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             <button
               type="button"
               onClick={onSaveAsPrimary}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105 transition cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-dj-good to-dj-good px-3 py-1.5 text-[0.6875rem] font-black text-dj-on-accent shadow-md hover:brightness-105 transition cursor-pointer active:scale-95"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
               <span>{L('ମୋର ଦୈନିକ ରାଶିଫଳ ପାଇଁ ସେଭ୍', 'दैनिक राशिफल हेतु सहेजें', 'Save for Daily Horoscope')}</span>
@@ -298,13 +298,13 @@ export const DailyDestinyWidget: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setNotifOpen(v => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-black transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[0.6875rem] font-black transition cursor-pointer ${
               prefs.enabled
-                ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-                : 'border-white/15 bg-white/5 text-slate-200 hover:border-amber-400/45'
+                ? 'border-dj-accent/60 bg-dj-accent/20 text-dj-accent'
+                : 'border-dj-text/15 bg-dj-text/5 text-dj-text hover:border-dj-accent/45'
             }`}
           >
-            {prefs.enabled ? <BellRing className="w-3.5 h-3.5 text-amber-300 animate-pulse" /> : <Bell className="w-3.5 h-3.5 text-amber-400" />}
+            {prefs.enabled ? <BellRing className="w-3.5 h-3.5 text-dj-accent animate-pulse" /> : <Bell className="w-3.5 h-3.5 text-dj-accent" />}
             <span>{L(`ନୋଟିଫିକେସନ୍ ଓ ୧୦ ରିଙ୍ଗଟୋନ୍`, `सूचना व १० रिंगटोन`, `Alerts & 10 Ringtones`)}</span>
           </button>
 
@@ -312,7 +312,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => setExpanded(e => !e)}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900/80 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 hover:border-amber-400/50 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-xl border border-dj-line bg-dj-surface-2/80 px-2.5 py-1.5 text-[0.6875rem] font-bold text-dj-text hover:border-dj-accent/50 cursor-pointer"
             >
               <span>{expanded ? L('ସଂକ୍ଷିପ୍ତ', 'छोटा करें', 'Hide') : L('ଆଜିର ବିସ୍ତୃତ ଫଳ', 'विस्तार देखें', 'Today Guide')}</span>
               {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -322,22 +322,22 @@ export const DailyDestinyWidget: React.FC<Props> = ({
       </div>
 
       {statusToast && (
-        <div className="rounded-2xl border border-amber-400/45 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-100">
+        <div className="rounded-2xl border border-dj-accent/45 bg-dj-accent/15 px-3.5 py-2 text-xs font-bold text-dj-accent">
           {statusToast}
         </div>
       )}
 
       {/* ============ 10 MODERN RINGTONES & DAILY NOTIFICATION STUDIO DRAWER ============ */}
       {notifOpen && (
-        <div className="rounded-2xl border border-amber-400/40 bg-[#070b1a] p-4 space-y-4 shadow-inner">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div className="rounded-2xl border border-dj-accent/40 bg-dj-surface p-4 space-y-4 shadow-inner">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dj-text/10 pb-3">
             <div className="flex items-center gap-2">
-              <Volume2 className="w-4 h-4 text-amber-300" />
+              <Volume2 className="w-4 h-4 text-dj-accent" />
               <div>
-                <h4 className="text-xs sm:text-sm font-black text-white">
+                <h4 className="text-xs sm:text-sm font-black text-dj-text">
                   {L('ଦୈନିକ ରାଶିଫଳ ଆଲାର୍ମ ଓ ୧୦ଟି ମଡର୍ଣ୍ଣ ରିଙ୍ଗଟୋନ୍ ଷ୍ଟୁଡିଓ', 'दैनिक राशिफल नोटिफिकेशन व १० आधुनिक रिंगटोन', 'Daily Horoscope Notification & 10 Modern Ringtones')}
                 </h4>
-                <p className="text-[10.5px] text-slate-400">
+                <p className="text-[0.6875rem] text-dj-muted">
                   {L(
                     'ପ୍ରତିଦିନ ନିର୍ଦ୍ଧାରିତ ସମୟରେ ଆପଣଙ୍କ ଚୟନିତ ରିଙ୍ଗଟୋନ୍ ସହ ଆଜିର ରାଶିଫଳ ସୂଚନା ପାଇବେ।',
                     'रोज़ तय समय पर आपकी चुनी हुई रिंगटोन के साथ आज का राशिफल नोटिफिकेशन मिलेगा।',
@@ -355,13 +355,13 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                 title={L('ଆଲାର୍ମ ଘଣ୍ଟା ଖୋଲନ୍ତୁ', 'अलार्म घड़ी खोलें', 'Open Exact Alarm Watch')}
                 className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-black transition cursor-pointer ${
                   watchOpen
-                    ? 'border-amber-400 bg-amber-500/20 text-amber-200 shadow'
-                    : 'border-amber-400/45 bg-slate-950 text-white hover:border-amber-400'
+                    ? 'border-dj-accent bg-dj-accent/20 text-dj-accent shadow'
+                    : 'border-dj-accent/45 bg-dj-surface text-dj-text hover:border-dj-accent'
                 }`}
               >
-                <Clock className="w-3.5 h-3.5 text-amber-300" />
+                <Clock className="w-3.5 h-3.5 text-dj-accent" />
                 <span>{formattedAlarmLabel}</span>
-                {watchOpen ? <ChevronUp className="w-3.5 h-3.5 text-amber-300" /> : <ChevronDown className="w-3.5 h-3.5 text-amber-300" />}
+                {watchOpen ? <ChevronUp className="w-3.5 h-3.5 text-dj-accent" /> : <ChevronDown className="w-3.5 h-3.5 text-dj-accent" />}
               </button>
 
               <button
@@ -369,8 +369,8 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                 onClick={handleToggleNotif}
                 className={`rounded-xl px-3.5 py-2 text-xs font-black transition cursor-pointer ${
                   prefs.enabled
-                    ? 'bg-emerald-500 text-slate-950 shadow'
-                    : 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950'
+                    ? 'bg-dj-good text-dj-on-accent shadow'
+                    : 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent'
                 }`}
               >
                 {prefs.enabled
@@ -382,16 +382,16 @@ export const DailyDestinyWidget: React.FC<Props> = ({
 
           {/* Interactive Luxury Analog Watch + Exact 1-Minute Alarm Picker */}
           {watchOpen && (
-            <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-[#0b1228] via-[#070b1a] to-[#111834] p-3.5 sm:p-4 shadow-xl">
+            <div className="rounded-2xl border border-dj-accent/40 bg-gradient-to-br from-dj-surface via-dj-surface to-dj-surface p-3.5 sm:p-4 shadow-xl">
               <div className="grid grid-cols-1 md:grid-cols-[172px_1fr] gap-4 items-center">
                 {/* Interactive Analog Golden Watch */}
                 <div className="flex flex-col items-center gap-2">
-                  <div className="flex rounded-lg overflow-hidden border border-amber-400/35 text-[10px] font-black">
+                  <div className="flex rounded-lg overflow-hidden border border-dj-accent/35 text-[0.6875rem] font-black">
                     <button
                       type="button"
                       onClick={() => setWatchDialMode('hour')}
                       className={`px-2.5 py-1 cursor-pointer ${
-                        watchDialMode === 'hour' ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-300'
+                        watchDialMode === 'hour' ? 'bg-dj-accent text-dj-on-accent' : 'bg-dj-surface text-dj-muted'
                       }`}
                     >
                       {L('ଘଣ୍ଟା', 'घंटा', 'Hour')}
@@ -400,7 +400,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                       type="button"
                       onClick={() => setWatchDialMode('minute')}
                       className={`px-2.5 py-1 cursor-pointer ${
-                        watchDialMode === 'minute' ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-300'
+                        watchDialMode === 'minute' ? 'bg-dj-accent text-dj-on-accent' : 'bg-dj-surface text-dj-muted'
                       }`}
                     >
                       {L('ମିନିଟ୍', 'मिनट', 'Min')}
@@ -501,14 +501,14 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div className="text-xs font-black text-amber-200">
+                      <div className="text-xs font-black text-dj-accent">
                         {L('ସଠିକ୍ ଆଲାର୍ମ ସମୟ ବାଛନ୍ତୁ', 'सटीक अलार्म समय चुनें', 'Set Exact Daily Alarm Watch')}
                       </div>
-                      <div className="text-[10.5px] text-slate-400">
+                      <div className="text-[0.6875rem] text-dj-muted">
                         {L('ଘଣ୍ଟା-ମିନିଟ୍ ଡାଏଲ୍ ଉପରେ କ୍ଲିକ୍ କରନ୍ତୁ କିମ୍ବା ତଳୁ ସଠିକ୍ ମିନିଟ୍ ବାଛନ୍ତୁ', 'घड़ी डायल पर क्लिक करें या नीचे से सटीक समय चुनें', 'Tap watch dial numbers or dial exact Hour : Minute & AM/PM')}
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-amber-300">
+                    <span className="text-[0.6875rem] font-mono font-bold px-2 py-0.5 rounded bg-dj-surface-2 border border-dj-line text-dj-accent">
                       {formatNumber(prefs.timeHHMM)} ({L('୨୪ଘ', '२४घं', '24h')})
                     </span>
                   </div>
@@ -518,31 +518,31 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                       aria-label={L('ଘଣ୍ଟା', 'घंटा', 'Hour')}
                       value={alarmH12}
                       onChange={e => setAlarmParts(Number(e.target.value), safeMin, isAlarmPM)}
-                      className="rounded-xl border border-amber-400/40 bg-slate-950 px-3 py-2 text-sm font-black text-amber-200 cursor-pointer outline-none"
+                      className="rounded-xl border border-dj-accent/40 bg-dj-surface px-3 py-2 text-sm font-black text-dj-accent cursor-pointer outline-none"
                     >
                       {Array.from({ length: 12 }, (_, k) => k + 1).map(h => (
                         <option key={h} value={h}>{formatNumber(String(h).padStart(2, '0'))}</option>
                       ))}
                     </select>
-                    <span className="text-lg font-black text-amber-300">:</span>
+                    <span className="text-lg font-black text-dj-accent">:</span>
                     <select
                       aria-label={L('ମିନିଟ୍', 'मिनट', 'Minute')}
                       value={safeMin}
                       onChange={e => setAlarmParts(alarmH12, Number(e.target.value), isAlarmPM)}
-                      className="rounded-xl border border-amber-400/40 bg-slate-950 px-3 py-2 text-sm font-black text-amber-200 cursor-pointer outline-none"
+                      className="rounded-xl border border-dj-accent/40 bg-dj-surface px-3 py-2 text-sm font-black text-dj-accent cursor-pointer outline-none"
                     >
                       {Array.from({ length: 60 }, (_, m) => (
                         <option key={m} value={m}>{formatNumber(String(m).padStart(2, '0'))}</option>
                       ))}
                     </select>
 
-                    <div className="flex shrink-0 rounded-xl overflow-hidden border border-amber-400/45">
+                    <div className="flex shrink-0 rounded-xl overflow-hidden border border-dj-accent/45">
                       <button
                         type="button"
                         onClick={() => setAlarmParts(alarmH12, safeMin, false)}
                         title={L('ପୂର୍ବାହ୍ନ (AM)', 'पूर्वाह्न (AM)', 'AM')}
                         className={`px-3 py-2 text-xs font-black cursor-pointer transition whitespace-nowrap ${
-                          !isAlarmPM ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-300'
+                          !isAlarmPM ? 'bg-dj-accent text-dj-on-accent' : 'bg-dj-surface text-dj-muted'
                         }`}
                       >
                         AM
@@ -552,7 +552,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                         onClick={() => setAlarmParts(alarmH12, safeMin, true)}
                         title={L('ଅପରାହ୍ନ (PM)', 'अपराह्न (PM)', 'PM')}
                         className={`px-3 py-2 text-xs font-black cursor-pointer transition whitespace-nowrap ${
-                          isAlarmPM ? 'bg-amber-400 text-slate-950' : 'bg-slate-950 text-slate-300'
+                          isAlarmPM ? 'bg-dj-accent text-dj-on-accent' : 'bg-dj-surface text-dj-muted'
                         }`}
                       >
                         PM
@@ -573,10 +573,10 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                         key={preset.t}
                         type="button"
                         onClick={() => updatePrefs({ ...prefs, timeHHMM: preset.t })}
-                        className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold border cursor-pointer transition ${
+                        className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-bold border cursor-pointer transition ${
                           prefs.timeHHMM === preset.t
-                            ? 'border-amber-400 bg-amber-400/20 text-amber-200'
-                            : 'border-white/10 bg-slate-900/90 text-slate-300 hover:border-amber-400/40'
+                            ? 'border-dj-accent bg-dj-accent/20 text-dj-accent'
+                            : 'border-dj-text/10 bg-dj-surface-2/90 text-dj-muted hover:border-dj-accent/40'
                         }`}
                       >
                         {preset.label}
@@ -586,7 +586,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => setWatchOpen(false)}
-                      className="ml-auto px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[10.5px] font-black cursor-pointer"
+                      className="ml-auto px-3 py-1 rounded-lg bg-dj-good text-dj-on-accent text-[0.6875rem] font-black cursor-pointer"
                     >
                       ✓ {L('ସେଟ୍ ହେଲା', 'सेट हो गया', 'Done')}
                     </button>
@@ -599,7 +599,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
           {/* 10 Studio Modern Ringtones Selector */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <span className="text-[11px] font-extrabold text-amber-200 flex items-center gap-1.5">
+              <span className="text-[0.6875rem] font-extrabold text-dj-accent flex items-center gap-1.5">
                 <Music2 className="w-3.5 h-3.5" />
                 {L('୧୦ଟି ସୁମଧୁର ମଡର୍ଣ୍ଣ ରିଙ୍ଗଟୋନ୍ (କ୍ଲିକ୍ କରି ଶୁଣନ୍ତୁ ଓ ବାଛନ୍ତୁ):', '१० आधुनिक मधुर रिंगटोन (सुनें और चुनें):', '10 Modern Melodic Ringtones (Click Play to Preview & Select):')}
               </span>
@@ -614,7 +614,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => audioUploadRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-[10.5px] font-bold text-cyan-200 hover:bg-cyan-500/25 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-dj-info/40 bg-dj-info/15 px-2.5 py-1 text-[0.6875rem] font-bold text-dj-info hover:bg-dj-info/25 cursor-pointer"
                 >
                   <Upload className="w-3 h-3" />
                   <span>{L('ନିଜ ରିଙ୍ଗଟୋନ୍ ଅପଲୋଡ୍', 'अपनी रिंगटोन अपलोड', 'Upload Own Audio')}</span>
@@ -622,7 +622,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={handleTestAlertNow}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/45 bg-emerald-500/20 px-2.5 py-1 text-[10.5px] font-black text-emerald-200 hover:bg-emerald-500/30 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-dj-good/45 bg-dj-good/20 px-2.5 py-1 text-[0.6875rem] font-black text-dj-good hover:bg-dj-good/30 cursor-pointer"
                 >
                   <BellRing className="w-3 h-3" />
                   <span>{L('ଟେଷ୍ଟ ସୂଚନା + ଶବ୍ଦ', 'टेस्ट अलर्ट चलाएं', 'Test Alert + Sound')}</span>
@@ -630,7 +630,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => downloadDailyReminderIcs(prefs, nativeName, langKey)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[10.5px] font-bold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-dj-accent/40 bg-dj-accent/15 px-2.5 py-1 text-[0.6875rem] font-bold text-dj-accent hover:bg-dj-accent/25 cursor-pointer"
                 >
                   <CalendarPlus className="w-3 h-3" />
                   <span>{L('ଦୈନିକ କ୍ୟାଲେଣ୍ଡର ଆଲାର୍ମ (Google Cal)', 'दैनिक कैलेंडर अलार्म (Google Cal)', 'Daily Calendar Alarm (Google Cal)')}</span>
@@ -647,8 +647,8 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                     key={tone.id}
                     className={`rounded-xl border p-2 flex items-center justify-between gap-2 transition ${
                       selected
-                        ? 'border-amber-400 bg-amber-500/15 shadow-md'
-                        : 'border-white/10 bg-slate-900/80 hover:border-amber-400/40'
+                        ? 'border-dj-accent bg-dj-accent/15 shadow-md'
+                        : 'border-dj-text/10 bg-dj-surface-2/80 hover:border-dj-accent/40'
                     }`}
                   >
                     <button
@@ -656,8 +656,8 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                       onClick={() => updatePrefs({ ...prefs, ringtoneId: tone.id })}
                       className="min-w-0 flex-1 text-left cursor-pointer py-0.5"
                     >
-                      <div className="text-[11px] font-extrabold text-white truncate">{tone.title[langKey]}</div>
-                      <div className="text-[9.5px] text-amber-300/90 font-semibold">{tone.mood[langKey]}</div>
+                      <div className="text-[0.6875rem] font-extrabold text-dj-text truncate">{tone.title[langKey]}</div>
+                      <div className="text-[0.6875rem] text-dj-accent/90 font-semibold">{tone.mood[langKey]}</div>
                     </button>
                     <button
                       type="button"
@@ -669,10 +669,10 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                       title={playing ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଚଲାନ୍ତୁ', 'चलाएँ', 'Play')}
                       className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 cursor-pointer transition ${
                         playing
-                          ? 'bg-rose-500 text-white'
+                          ? 'bg-dj-bad text-dj-on-accent'
                           : selected
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'bg-white/10 text-slate-200 hover:bg-amber-400 hover:text-slate-950'
+                          ? 'bg-dj-accent text-dj-on-accent'
+                          : 'bg-dj-text/10 text-dj-text hover:bg-dj-accent hover:text-dj-on-accent'
                       }`}
                     >
                       {playing ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -683,16 +683,16 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             </div>
 
             {prefs.customRingtoneDataUrl && (
-              <div className="mt-2 flex items-center justify-between rounded-xl border border-cyan-400/40 bg-cyan-950/30 px-3 py-2 text-xs">
-                <span className="text-cyan-200 font-bold truncate">
+              <div className="mt-2 flex items-center justify-between rounded-xl border border-dj-info/40 bg-dj-info/10 px-3 py-2 text-xs">
+                <span className="text-dj-info font-bold truncate">
                   🎵 {L('ଆପଣଙ୍କ କଷ୍ଟମ୍ ରିଙ୍ଗଟୋନ୍:', 'आपकी कस्टम रिंगटोन:', 'Your Custom Ringtone:')} {prefs.customRingtoneName || 'Custom Audio'}
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => updatePrefs({ ...prefs, ringtoneId: 'custom' })}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer ${
-                      prefs.ringtoneId === 'custom' ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-cyan-200'
+                    className={`px-2 py-1 rounded-lg text-[0.6875rem] font-black cursor-pointer ${
+                      prefs.ringtoneId === 'custom' ? 'bg-dj-info text-dj-on-accent' : 'bg-dj-text/10 text-dj-info'
                     }`}
                   >
                     {prefs.ringtoneId === 'custom' ? L('ବ୍ୟବହୃତ', 'चयनित', 'Selected') : L('ବାଛନ୍ତୁ', 'चुनें', 'Select')}
@@ -700,7 +700,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => void handlePreviewTone('custom')}
-                    className="p-1.5 rounded-lg bg-cyan-500/20 text-cyan-200 cursor-pointer"
+                    className="p-1.5 rounded-lg bg-dj-info/20 text-dj-info cursor-pointer"
                   >
                     <Play className="w-3 h-3" />
                   </button>
@@ -709,7 +709,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             )}
 
             {permState === 'denied' && (
-              <p className="mt-2 text-[10.5px] text-rose-300">
+              <p className="mt-2 text-[0.6875rem] text-dj-bad">
                 ⚠ {L('ବ୍ରାଉଜର୍ ନୋଟିଫିକେସନ୍ ଅନୁମତି ବ୍ଲକ୍ ଅଛି — ବ୍ରାଉଜର୍ ଲକ୍ ଆଇକନ୍ ରୁ Allow କରନ୍ତୁ କିମ୍ବା .ics କ୍ୟାଲେଣ୍ଡର ଆଲାର୍ମ ଡାଉନଲୋଡ୍ କରନ୍ତୁ।', 'ब्राउज़र नोटिफिकेशन अनुमति ब्लॉक है — ब्राउज़र से Allow करें या .ics कैलेंडर अलार्म डाउनलोड करें।', 'Browser notifications blocked — enable in browser settings or download the .ics Calendar Alarm.')}
               </p>
             )}
@@ -719,50 +719,50 @@ export const DailyDestinyWidget: React.FC<Props> = ({
 
       {/* ============ EXPANDED DAILY RASHIFALA BRIEFING (WHAT TO WEAR, DO, AVOID, TIMINGS) ============ */}
       {expanded && (
-        <div className="space-y-3 pt-1 border-t border-white/10">
+        <div className="space-y-3 pt-1 border-t border-dj-text/10">
           {/* 5 Action Telemetry Pills: Wear Color, Best Window, Avoid Rahu Kaal, Lucky No & Direction */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-            <div className="rounded-2xl border border-amber-400/25 bg-slate-950/80 p-3">
-              <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
-                <Shirt className="w-3 h-3 text-amber-300" />
+            <div className="rounded-2xl border border-dj-accent/25 bg-dj-surface/80 p-3">
+              <div className="text-[0.6875rem] font-bold text-dj-muted flex items-center gap-1 mb-1">
+                <Shirt className="w-3 h-3 text-dj-accent" />
                 {L('ଆଜି କ’ଣ ପିନ୍ଧିବେ', 'आज क्या पहनें', 'Wear Today')}
               </div>
-              <div className="flex items-center gap-1.5 font-extrabold text-amber-200">
-                <span className="w-3 h-3 rounded-full border border-white/40 shrink-0" style={{ backgroundColor: briefing.wearColor.hex }} />
+              <div className="flex items-center gap-1.5 font-extrabold text-dj-accent">
+                <span className="w-3 h-3 rounded-full border border-dj-text/40 shrink-0" style={{ backgroundColor: briefing.wearColor.hex }} />
                 <span className="truncate">{briefing.wearColor[langKey]}</span>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-emerald-400/25 bg-slate-950/80 p-3">
-              <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
-                <Clock className="w-3 h-3 text-emerald-400" />
+            <div className="rounded-2xl border border-dj-good/25 bg-dj-surface/80 p-3">
+              <div className="text-[0.6875rem] font-bold text-dj-muted flex items-center gap-1 mb-1">
+                <Clock className="w-3 h-3 text-dj-good" />
                 {L('ଶୁଭ ସମୟ (ଅଭିଜିତ୍)', 'शुभ समय (अभिजित्)', 'Best Time (Abhijit)')}
               </div>
-              <div className="font-mono font-black text-emerald-300">{formatNumber(briefing.bestTimeWindow)}</div>
+              <div className="font-mono font-black text-dj-good">{formatNumber(briefing.bestTimeWindow)}</div>
             </div>
 
-            <div className="rounded-2xl border border-rose-400/25 bg-slate-950/80 p-3">
-              <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
-                <ShieldAlert className="w-3 h-3 text-rose-400" />
+            <div className="rounded-2xl border border-dj-bad/25 bg-dj-surface/80 p-3">
+              <div className="text-[0.6875rem] font-bold text-dj-muted flex items-center gap-1 mb-1">
+                <ShieldAlert className="w-3 h-3 text-dj-bad" />
                 {L('ବର୍ଜନୀୟ (ରାହୁକାଳ)', 'वर्जित समय (राहुकाल)', 'Avoid (Rahu Kaal)')}
               </div>
-              <div className="font-mono font-black text-rose-300">{formatNumber(briefing.avoidTimeWindow)}</div>
+              <div className="font-mono font-black text-dj-bad">{formatNumber(briefing.avoidTimeWindow)}</div>
             </div>
 
-            <div className="rounded-2xl border border-cyan-400/25 bg-slate-950/80 p-3">
-              <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
-                <Compass className="w-3 h-3 text-cyan-400" />
+            <div className="rounded-2xl border border-dj-info/25 bg-dj-surface/80 p-3">
+              <div className="text-[0.6875rem] font-bold text-dj-muted flex items-center gap-1 mb-1">
+                <Compass className="w-3 h-3 text-dj-info" />
                 {L('ଶୁଭ ଦିଗ', 'शुभ दिशा', 'Lucky Direction')}
               </div>
-              <div className="font-extrabold text-cyan-200 truncate">{briefing.luckyDirection[langKey]}</div>
+              <div className="font-extrabold text-dj-info truncate">{briefing.luckyDirection[langKey]}</div>
             </div>
 
-            <div className="rounded-2xl border border-indigo-400/25 bg-slate-950/80 p-3">
-              <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
-                <Sparkles className="w-3 h-3 text-indigo-300" />
+            <div className="rounded-2xl border border-dj-info/25 bg-dj-surface/80 p-3">
+              <div className="text-[0.6875rem] font-bold text-dj-muted flex items-center gap-1 mb-1">
+                <Sparkles className="w-3 h-3 text-dj-info" />
                 {L('ଶୁଭ ଅଙ୍କ ଓ ଦଶା', 'शुभ अंक व दशा', 'Lucky No & Dasha')}
               </div>
-              <div className="font-black text-indigo-200">
+              <div className="font-black text-dj-info">
                 #{formatNumber(briefing.luckyNumber)} · {tGraha(briefing.activeAntar)}
               </div>
             </div>
@@ -770,79 +770,79 @@ export const DailyDestinyWidget: React.FC<Props> = ({
 
           {/* Side-by-Side: What to Do Today vs What NOT to Do Today */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/25 p-3.5 space-y-1">
-              <div className="font-black text-emerald-300 flex items-center gap-1.5">
+            <div className="rounded-2xl border border-dj-good/35 bg-dj-good/10 p-3.5 space-y-1">
+              <div className="font-black text-dj-good flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{L('ଆଜି ନିଶ୍ଚୟ କରନ୍ତୁ', 'आज अवश्य करें', 'What To Do Today')}</span>
               </div>
-              <p className="text-slate-200 leading-relaxed">{formatNumber(briefing.whatToDo[langKey])}</p>
+              <p className="text-dj-text leading-relaxed">{formatNumber(briefing.whatToDo[langKey])}</p>
             </div>
 
-            <div className="rounded-2xl border border-rose-500/35 bg-rose-950/25 p-3.5 space-y-1">
-              <div className="font-black text-rose-300 flex items-center gap-1.5">
+            <div className="rounded-2xl border border-dj-bad/35 bg-dj-bad/10 p-3.5 space-y-1">
+              <div className="font-black text-dj-bad flex items-center gap-1.5">
                 <XCircle className="w-4 h-4 shrink-0" />
                 <span>{L('ଆଜି କ’ଣ କରିବେ ନାହିଁ', 'आज क्या न करें', 'What To Avoid Today')}</span>
               </div>
-              <p className="text-slate-200 leading-relaxed">{formatNumber(briefing.whatToAvoid[langKey])}</p>
+              <p className="text-dj-text leading-relaxed">{formatNumber(briefing.whatToAvoid[langKey])}</p>
             </div>
           </div>
 
           {/* 4 Pillar Cards: Career, Wealth, Health, Relations */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px]">
-            <div className="rounded-xl border border-white/10 bg-slate-950/70 p-3">
-              <div className="font-bold text-sky-300 flex items-center gap-1.5 mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[0.6875rem]">
+            <div className="rounded-xl border border-dj-text/10 bg-dj-surface/70 p-3">
+              <div className="font-bold text-dj-info flex items-center gap-1.5 mb-1">
                 <Briefcase className="w-3.5 h-3.5" /> {L('କର୍ମ ଓ କ୍ୟାରିଅର୍', 'करियर व कार्य', 'Career')}
               </div>
-              <p className="text-slate-300 leading-snug">{briefing.career[langKey]}</p>
+              <p className="text-dj-muted leading-snug">{briefing.career[langKey]}</p>
             </div>
-            <div className="rounded-xl border border-white/10 bg-slate-950/70 p-3">
-              <div className="font-bold text-amber-300 flex items-center gap-1.5 mb-1">
+            <div className="rounded-xl border border-dj-text/10 bg-dj-surface/70 p-3">
+              <div className="font-bold text-dj-accent flex items-center gap-1.5 mb-1">
                 <Wallet className="w-3.5 h-3.5" /> {L('ଧନ ଓ ଆର୍ଥିକ', 'धन व निवेश', 'Wealth')}
               </div>
-              <p className="text-slate-300 leading-snug">{briefing.wealth[langKey]}</p>
+              <p className="text-dj-muted leading-snug">{briefing.wealth[langKey]}</p>
             </div>
-            <div className="rounded-xl border border-white/10 bg-slate-950/70 p-3">
-              <div className="font-bold text-emerald-300 flex items-center gap-1.5 mb-1">
+            <div className="rounded-xl border border-dj-text/10 bg-dj-surface/70 p-3">
+              <div className="font-bold text-dj-good flex items-center gap-1.5 mb-1">
                 <TrendingUp className="w-3.5 h-3.5" /> {L('ସ୍ୱାସ୍ଥ୍ୟ ଓ ଶକ୍ତି', 'स्वास्थ्य व ऊर्जा', 'Health')}
               </div>
-              <p className="text-slate-300 leading-snug">{briefing.health[langKey]}</p>
+              <p className="text-dj-muted leading-snug">{briefing.health[langKey]}</p>
             </div>
-            <div className="rounded-xl border border-white/10 bg-slate-950/70 p-3">
-              <div className="font-bold text-pink-300 flex items-center gap-1.5 mb-1">
+            <div className="rounded-xl border border-dj-text/10 bg-dj-surface/70 p-3">
+              <div className="font-bold text-dj-bad flex items-center gap-1.5 mb-1">
                 <Heart className="w-3.5 h-3.5" /> {L('ପରିବାର ଓ ସମ୍ପର୍କ', 'परिवार व संबंध', 'Relations')}
               </div>
-              <p className="text-slate-300 leading-snug">{briefing.relation[langKey]}</p>
+              <p className="text-dj-muted leading-snug">{briefing.relation[langKey]}</p>
             </div>
           </div>
 
           {/* Mantra + Upaya + 7-Day Real Planner Strip */}
           <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-3 items-stretch">
-            <div className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.08] px-3.5 py-2.5 flex flex-col justify-center gap-1 text-xs">
-              <div className="text-amber-200 font-bold">
+            <div className="rounded-2xl border border-dj-accent/30 bg-dj-accent/[0.08] px-3.5 py-2.5 flex flex-col justify-center gap-1 text-xs">
+              <div className="text-dj-accent font-bold">
                 🪔 {L('ଆଜିର ମନ୍ତ୍ର ଓ ଉପଚାର:', 'आज का मंत्र व उपाय:', 'Today Mantra & Remedy:')}
               </div>
-              <div className="text-slate-100 font-semibold">
+              <div className="text-dj-text font-semibold">
                 {briefing.mantra[langKey]} • {briefing.remedy[langKey]}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-slate-950/75 px-3 py-2 flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar">
+            <div className="rounded-2xl border border-dj-text/10 bg-dj-surface/75 px-3 py-2 flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar">
               {briefing.next7Days.map((d, i) => (
                 <div
                   key={d.dateStr}
                   className={`flex flex-col items-center rounded-xl px-2 py-1 min-w-[44px] border ${
                     i === 0
-                      ? 'border-amber-400/60 bg-amber-500/15'
+                      ? 'border-dj-accent/60 bg-dj-accent/15'
                       : d.isChandrashtama
-                      ? 'border-rose-500/40 bg-rose-950/30'
-                      : 'border-white/5 bg-white/[0.03]'
+                      ? 'border-dj-bad/40 bg-dj-bad/10'
+                      : 'border-dj-text/5 bg-dj-text/[0.03]'
                   }`}
                 >
-                  <span className="text-[9px] font-bold text-slate-400">{WEEKDAY_SHORT[langKey][d.weekday]}</span>
-                  <span className="text-[11px] font-black text-white">{formatNumber(d.dateStr.slice(8))}</span>
+                  <span className="text-[0.6875rem] font-bold text-dj-muted">{WEEKDAY_SHORT[langKey][d.weekday]}</span>
+                  <span className="text-[0.6875rem] font-black text-dj-text">{formatNumber(d.dateStr.slice(8))}</span>
                   <span
-                    className={`text-[10px] font-black ${
-                      d.score >= 70 ? 'text-emerald-300' : d.score >= 48 ? 'text-amber-300' : 'text-rose-300'
+                    className={`text-[0.6875rem] font-black ${
+                      d.score >= 70 ? 'text-dj-good' : d.score >= 48 ? 'text-dj-accent' : 'text-dj-bad'
                     }`}
                   >
                     {formatNumber(d.score)}

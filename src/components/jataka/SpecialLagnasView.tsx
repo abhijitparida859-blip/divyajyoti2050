@@ -14,13 +14,13 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
   const { sriLagna, induLagna, horaLagna, ghatiLagna, pranapadaLagna, karakamshaLagna, mandi, gulika, upagrahas } = specialLagnas;
 
   const coreLagnas = [
-    { item: sriLagna, icon: Coins, color: 'text-amber-400', border: 'border-amber-500/30', bg: 'bg-amber-500/10' },
-    { item: horaLagna, icon: Compass, color: 'text-emerald-400', border: 'border-emerald-500/30', bg: 'bg-emerald-500/10' },
-    { item: ghatiLagna, icon: Crown, color: 'text-yellow-400', border: 'border-yellow-500/30', bg: 'bg-yellow-500/10' },
-    { item: pranapadaLagna, icon: Zap, color: 'text-cyan-400', border: 'border-cyan-500/30', bg: 'bg-cyan-500/10' },
-    { item: karakamshaLagna, icon: Award, color: 'text-purple-400', border: 'border-purple-500/30', bg: 'bg-purple-500/10' },
-    { item: mandi, icon: Flame, color: 'text-rose-400', border: 'border-rose-500/30', bg: 'bg-rose-500/10' },
-    { item: gulika, icon: ShieldAlert, color: 'text-orange-400', border: 'border-orange-500/30', bg: 'bg-orange-500/10' },
+    { item: sriLagna, icon: Coins, color: 'text-dj-accent', border: 'border-dj-accent/30', bg: 'bg-dj-accent/10' },
+    { item: horaLagna, icon: Compass, color: 'text-dj-good', border: 'border-dj-good/30', bg: 'bg-dj-good/10' },
+    { item: ghatiLagna, icon: Crown, color: 'text-dj-accent', border: 'border-dj-accent/30', bg: 'bg-dj-accent/10' },
+    { item: pranapadaLagna, icon: Zap, color: 'text-dj-info', border: 'border-dj-info/30', bg: 'bg-dj-info/10' },
+    { item: karakamshaLagna, icon: Award, color: 'text-dj-info', border: 'border-dj-info/30', bg: 'bg-dj-info/10' },
+    { item: mandi, icon: Flame, color: 'text-dj-bad', border: 'border-dj-bad/30', bg: 'bg-dj-bad/10' },
+    { item: gulika, icon: ShieldAlert, color: 'text-dj-accent', border: 'border-dj-accent/30', bg: 'bg-dj-accent-2/10' },
   ];
 
   const wealthTierLabel = (tier: typeof induLagna.wealthTier) => {
@@ -33,14 +33,14 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-cosmic-900/85 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+      <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-dj-line/80 pb-4">
           <div>
-            <div className="flex items-center gap-2 text-cosmic-gold text-xs font-bold uppercase tracking-wider mb-1">
-              <Sparkles className="w-4 h-4 text-cosmic-saffron" />
+            <div className="flex items-center gap-2 text-dj-accent text-xs font-bold uppercase tracking-wider mb-1">
+              <Sparkles className="w-4 h-4 text-dj-accent" />
               <span>{pick({ en: 'Special Lagnas & Upagraha Astrometry', hi: 'विशेष लग्न एवं उपग्रह गणित', or: 'ବିଶେଷ ଲଗ୍ନ ଓ ଉପଗ୍ରହ ଗଣିତ' })}</span>
             </div>
-            <h2 className="text-lg sm:text-2xl font-bold font-serif text-slate-100">
+            <h2 className="text-lg sm:text-2xl font-bold font-serif text-dj-text">
               {pick({
                 en: 'Parashari Special Lagnas, Indu Lagna & Aprakasha Upagrahas',
                 hi: 'पाराशरी विशेष लग्न, इन्दु लग्न एवं अप्रकाश उपग्रह स्फुट',
@@ -48,28 +48,28 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
               })}
             </h2>
           </div>
-          <span className="text-xs px-3 py-1 rounded-full bg-cosmic-950 border border-cosmic-gold/40 text-cosmic-gold font-bold shrink-0">
+          <span className="text-xs px-3 py-1 rounded-full bg-dj-surface border border-dj-accent/40 text-dj-accent font-bold shrink-0">
             {pick({ en: 'Classical BPHS Formulae', hi: 'बृहत्पाराशर होराशास्त्र', or: 'ବୃହତ୍ ପାରାଶର ହୋରାଶାସ୍ତ୍ର' })}
           </span>
         </div>
 
         {/* 1. Indu Lagna Spotlight */}
-        <div className="mt-5 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-950/40 via-cosmic-950 to-cosmic-900 border border-amber-500/40 shadow-xl">
+        <div className="mt-5 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-dj-accent/10 via-dj-surface to-dj-surface-2 border border-dj-accent/40 shadow-xl">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-4">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-500/50 flex items-center justify-center text-amber-300 shadow-lg shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-dj-accent/20 border border-dj-accent/50 flex items-center justify-center text-dj-accent shadow-lg shrink-0">
                 <Coins className="w-5 h-5" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-base sm:text-lg font-bold text-amber-300 font-serif">
+                  <span className="text-base sm:text-lg font-bold text-dj-accent font-serif">
                     {pick({ en: 'Indu Lagna (Wealth Point)', hi: 'इन्दु लग्न (धन बिंदु)', or: 'ଇନ୍ଦୁ ଲଗ୍ନ (ଧନ ବିନ୍ଦୁ)' })}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black tracking-wide bg-amber-400 text-cosmic-950 uppercase shadow-md">
+                  <span className="px-2.5 py-0.5 rounded-full text-[0.6875rem] font-black tracking-wide bg-dj-accent text-dj-on-accent uppercase shadow-md">
                     {wealthTierLabel(induLagna.wealthTier)}
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 mt-0.5">
+                <p className="text-xs text-dj-muted mt-0.5">
                   {tRashi(induLagna.sign)} ({formatSignDMS(induLagna.degreeInSign, false, formatNumber)}) •{' '}
                   {pick({ en: 'From Lagna', hi: 'लग्न से भाव', or: 'ଲଗ୍ନରୁ ଭାବ' })} {formatNumber(induLagna.houseFromLagna)} •{' '}
                   {pick({ en: 'From Moon', hi: 'चंद्र से भाव', or: 'ଚନ୍ଦ୍ରରୁ ଭାବ' })} {formatNumber(induLagna.houseFromMoon)}
@@ -78,39 +78,39 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <div className="px-3 py-1.5 rounded-xl bg-cosmic-950/85 border border-slate-800 text-slate-300">
-                <span className="text-slate-400">{pick({ en: 'Lagna 9th', hi: 'लग्न नवमेश', or: 'ଲଗ୍ନ ନବମେଶ' })} ({tGraha(induLagna.lagna9thLord)}): </span>
-                <strong className="text-amber-400 font-mono">{formatNumber(induLagna.lagnaRays)}</strong>
+              <div className="px-3 py-1.5 rounded-xl bg-dj-surface/85 border border-dj-line text-dj-muted">
+                <span className="text-dj-muted">{pick({ en: 'Lagna 9th', hi: 'लग्न नवमेश', or: 'ଲଗ୍ନ ନବମେଶ' })} ({tGraha(induLagna.lagna9thLord)}): </span>
+                <strong className="text-dj-accent font-mono">{formatNumber(induLagna.lagnaRays)}</strong>
               </div>
-              <div className="px-3 py-1.5 rounded-xl bg-cosmic-950/85 border border-slate-800 text-slate-300">
-                <span className="text-slate-400">{pick({ en: 'Moon 9th', hi: 'चंद्र नवमेश', or: 'ଚନ୍ଦ୍ର ନବମେଶ' })} ({tGraha(induLagna.moon9thLord)}): </span>
-                <strong className="text-amber-400 font-mono">{formatNumber(induLagna.moonRays)}</strong>
+              <div className="px-3 py-1.5 rounded-xl bg-dj-surface/85 border border-dj-line text-dj-muted">
+                <span className="text-dj-muted">{pick({ en: 'Moon 9th', hi: 'चंद्र नवमेश', or: 'ଚନ୍ଦ୍ର ନବମେଶ' })} ({tGraha(induLagna.moon9thLord)}): </span>
+                <strong className="text-dj-accent font-mono">{formatNumber(induLagna.moonRays)}</strong>
               </div>
-              <div className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold">
+              <div className="px-3 py-1.5 rounded-xl bg-dj-accent/20 border border-dj-accent/40 text-dj-accent font-bold">
                 {pick({ en: 'Total Kala', hi: 'कुल कला', or: 'ମୋଟ କଳା' })}: {formatNumber(induLagna.totalRays)}
               </div>
             </div>
           </div>
 
-          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed bg-cosmic-950/70 p-3.5 rounded-xl border border-slate-800/80">
+          <p className="text-xs sm:text-sm text-dj-text leading-relaxed bg-dj-surface/70 p-3.5 rounded-xl border border-dj-line/80">
             {induLagna.wealthPrediction[language]}
           </p>
 
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-400">
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-dj-muted">
             <span>
-              {pick({ en: 'Lord', hi: 'स्वामी', or: 'ଅଧିପତି' })}: <strong className="text-cosmic-gold">{tGraha(induLagna.signLord)}</strong>
+              {pick({ en: 'Lord', hi: 'स्वामी', or: 'ଅଧିପତି' })}: <strong className="text-dj-accent">{tGraha(induLagna.signLord)}</strong>
             </span>
             <span>•</span>
             <span>
               {pick({ en: 'Occupants', hi: 'स्थित ग्रह', or: 'ସ୍ଥିତ ଗ୍ରହ' })}:{' '}
               {induLagna.occupants.length > 0 ? (
                 induLagna.occupants.map(p => (
-                  <span key={p} className="inline-block px-2 py-0.5 ml-1 rounded bg-cosmic-900 border border-slate-700 text-amber-300 font-bold">
+                  <span key={p} className="inline-block px-2 py-0.5 ml-1 rounded bg-dj-surface-2 border border-dj-line text-dj-accent font-bold">
                     {tGraha(p)}
                   </span>
                 ))
               ) : (
-                <span className="text-slate-400 italic">
+                <span className="text-dj-muted italic">
                   {pick({ en: 'Unoccupied (evaluated by aspects & lord)', hi: 'रिक्त (दृष्टि व स्वामी द्वारा धन निर्णय)', or: 'କୌଣସି ଗ୍ରହ ନାହାନ୍ତି (ଶୁଭ ଦୃଷ୍ଟି ଦ୍ୱାରା ଧନ ନିର୍ଣ୍ଣୟ)' })}
                 </span>
               )}
@@ -121,7 +121,7 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
                 <span>
                   {pick({ en: 'Aspecting', hi: 'दृष्टिदाता ग्रह', or: 'ଦୃଷ୍ଟିଦାତା ଗ୍ରହ' })}:{' '}
                   {induLagna.aspectingPlanets.map(p => (
-                    <span key={p} className="inline-block px-2 py-0.5 ml-1 rounded bg-cosmic-900 border border-emerald-500/40 text-emerald-300 font-bold">
+                    <span key={p} className="inline-block px-2 py-0.5 ml-1 rounded bg-dj-surface-2 border border-dj-good/40 text-dj-good font-bold">
                       {tGraha(p)}
                     </span>
                   ))}
@@ -137,7 +137,7 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
         {coreLagnas.map(({ item, icon: Icon, color, border, bg }) => (
           <div
             key={item.id}
-            className={`bg-cosmic-900/85 border rounded-2xl p-4 shadow-xl flex flex-col justify-between transition-colors ${border}`}
+            className={`bg-dj-surface-2/85 border rounded-2xl p-4 shadow-xl flex flex-col justify-between transition-colors ${border}`}
           >
             <div>
               <div className="flex items-start justify-between gap-2 mb-2.5">
@@ -146,8 +146,8 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
                     <Icon className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-slate-100 leading-tight">{item.name[language]}</h4>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <h4 className="text-xs font-bold text-dj-text leading-tight">{item.name[language]}</h4>
+                    <span className="text-[0.6875rem] text-dj-muted font-mono">
                       {item.shortName} • {pick({ en: 'House', hi: 'भाव', or: 'ଭାବ' })} {formatNumber(item.house)}
                     </span>
                   </div>
@@ -158,21 +158,21 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
                 </span>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-cosmic-950/75 border border-slate-800/80 space-y-1 mb-2.5 text-xs">
-                <div className="flex justify-between items-center text-slate-300">
-                  <span className="text-slate-400">{pick({ en: 'Sign', hi: 'राशि', or: 'ରାଶି' })}:</span>
-                  <span className="font-bold text-cosmic-gold">{tRashi(item.sign)}</span>
+              <div className="p-2.5 rounded-xl bg-dj-surface/75 border border-dj-line/80 space-y-1 mb-2.5 text-xs">
+                <div className="flex justify-between items-center text-dj-muted">
+                  <span className="text-dj-muted">{pick({ en: 'Sign', hi: 'राशि', or: 'ରାଶି' })}:</span>
+                  <span className="font-bold text-dj-accent">{tRashi(item.sign)}</span>
                 </div>
-                <div className="flex justify-between items-center text-slate-300">
-                  <span className="text-slate-400">{pick({ en: 'Lord', hi: 'स्वामी', or: 'ଅଧିପତି' })}:</span>
-                  <span className="font-semibold text-slate-200">{tGraha(item.signLord)}</span>
+                <div className="flex justify-between items-center text-dj-muted">
+                  <span className="text-dj-muted">{pick({ en: 'Lord', hi: 'स्वामी', or: 'ଅଧିପତି' })}:</span>
+                  <span className="font-semibold text-dj-text">{tGraha(item.signLord)}</span>
                 </div>
               </div>
 
-              <p className="text-[11px] text-slate-300 leading-relaxed">{item.significance[language]}</p>
+              <p className="text-[0.6875rem] text-dj-muted leading-relaxed">{item.significance[language]}</p>
             </div>
 
-            <div className="mt-3 pt-2.5 border-t border-slate-800/80 text-[11px] text-amber-200/90 italic">
+            <div className="mt-3 pt-2.5 border-t border-dj-line/80 text-[0.6875rem] text-dj-accent/90 italic">
               {item.prediction[language]}
             </div>
           </div>
@@ -180,16 +180,16 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
       </div>
 
       {/* 3. Five Invisible Combustion Upagrahas */}
-      <div className="bg-cosmic-900/85 border border-cosmic-gold/30 rounded-3xl p-4 sm:p-6 shadow-2xl">
-        <h3 className="text-base font-bold text-slate-100 mb-2 flex items-center gap-2 font-serif">
-          <Flame className="w-4 h-4 text-orange-400" />
+      <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl">
+        <h3 className="text-base font-bold text-dj-text mb-2 flex items-center gap-2 font-serif">
+          <Flame className="w-4 h-4 text-dj-accent" />
           <span>{pick({
             en: '5 Aprakasha (Invisible) Parashari Upagrahas',
             hi: '५ अप्रकाश (अदृश्य) पाराशरी उपग्रह',
             or: '୫ଟି ଅପ୍ରକାଶିତ ପାରାଶରୀ ଉପଗ୍ରହ'
           })}</span>
         </h3>
-        <p className="text-xs text-slate-400 mb-4 leading-relaxed">
+        <p className="text-xs text-dj-muted mb-4 leading-relaxed">
           {pick({
             en: 'Five subtle solar mathematical shadow points from Brihat Parashara Hora Shastra indicating hidden drives, karmic shifts, and intuitive depth.',
             hi: 'बृहत्पाराशर होराशास्त्र के अनुसार सूर्य गति से उत्पन्न ५ सूक्ष्म छाया बिंदु — जो अंतर्प्रेरणा व आकस्मिक परिवर्तनों के सूचक हैं।',
@@ -199,17 +199,17 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {upagrahas.map((u, i) => (
-            <div key={i} className="p-3.5 bg-cosmic-950/85 border border-slate-800 rounded-2xl flex flex-col justify-between">
+            <div key={i} className="p-3.5 bg-dj-surface/85 border border-dj-line rounded-2xl flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-200">{u.name[language]}</span>
-                  <span className="text-[10px] text-amber-400 font-mono">H{formatNumber(u.house)}</span>
+                  <span className="text-xs font-bold text-dj-text">{u.name[language]}</span>
+                  <span className="text-[0.6875rem] text-dj-accent font-mono">H{formatNumber(u.house)}</span>
                 </div>
-                <div className="text-[11px] text-cosmic-gold font-semibold mb-2">
+                <div className="text-[0.6875rem] text-dj-accent font-semibold mb-2">
                   {tRashi(u.sign)} ({formatSignDMS(u.degreeInSign, false, formatNumber)})
                 </div>
               </div>
-              <p className="text-[11px] text-slate-300 leading-snug">{u.effect[language]}</p>
+              <p className="text-[0.6875rem] text-dj-muted leading-snug">{u.effect[language]}</p>
             </div>
           ))}
         </div>

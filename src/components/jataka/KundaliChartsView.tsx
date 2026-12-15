@@ -60,9 +60,9 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
   const axis = printMode ? '#78716c' : '#94a3b8';
   const gold = printMode ? '#b45309' : '#f59e0b';
   const grid = printMode ? '#e7e5e4' : '#334155';
-  const boxCls = printMode ? 'book-chart-box' : 'rounded-2xl border border-cosmic-gold/30 bg-cosmic-900/60 p-4';
-  const titleCls = printMode ? 'book-chart-title' : 'text-sm font-black text-slate-100 mb-1';
-  const subCls = printMode ? 'book-chart-sub' : 'text-[11px] text-slate-400 mb-2';
+  const boxCls = printMode ? 'book-chart-box' : 'rounded-2xl border border-dj-accent/30 bg-dj-surface-2/60 p-4';
+  const titleCls = printMode ? 'book-chart-title' : 'text-sm font-black text-dj-text mb-1';
+  const subCls = printMode ? 'book-chart-sub' : 'text-[0.6875rem] text-dj-muted mb-2';
 
   const shadbalaRows = PLANETS.map((p) => ({
     p,
