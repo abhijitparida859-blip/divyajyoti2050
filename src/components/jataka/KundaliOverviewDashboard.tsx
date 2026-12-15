@@ -9,6 +9,7 @@ import { Kundali3DLazy } from './Kundali3DLazy';
 import { PlainLifeSummaryAndTimeline } from './PlainLifeSummaryAndTimeline';
 import type { NavTab } from '../layout/NavigationBar';
 import { SevaIcon } from '../layout/SevaIcons';
+import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import {
   Crown, Moon, Star, Zap, ShieldCheck, Layers,
   HeartHandshake, CalendarDays, ChevronRight, Compass, Orbit, Sparkles, Grid, Hand
@@ -103,11 +104,11 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
               />
             )}
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-dj-accent text-[0.6875rem] sm:text-[0.6875rem] font-bold uppercase tracking-wider mb-0.5">
+              <div className="flex items-center gap-1.5 text-dj-accent text-[0.75rem] lg:text-[0.6875rem] font-bold uppercase tracking-wider mb-0.5">
                 <Orbit className="w-3.5 h-3.5 text-dj-accent shrink-0" />
                 <span>{lbl.observatoryTag} • {selectedVarga}</span>
               </div>
-              <h3 className="text-[0.9375rem] sm:text-xl font-black text-dj-text font-serif leading-snug truncate">
+              <h3 className="hidden lg:block text-[0.9375rem] sm:text-xl font-black text-dj-text font-serif leading-snug truncate">
                 {(() => {
                   const displayHeroName = (getLocalizedNativeName(chartData.nativeName, language) || chartData.nativeName || '').trim();
                   const isGenericPlaceholder =
@@ -124,6 +125,27 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
             </div>
           </div>
 
+          {onChangeVarga && (
+            <div data-testid="overview-varga-phone" className="lg:hidden inline-flex items-center bg-dj-surface border border-dj-accent/25 p-0.5 rounded-xl shrink-0">
+              {(['D1', 'D9'] as const).map(vCode => (
+                <button
+                  key={vCode}
+                  type="button"
+                  aria-pressed={selectedVarga === vCode}
+                  aria-label={vCode === 'D1'
+                    ? (language === 'or' ? 'ଲଗ୍ନ ଚକ୍ର D1' : language === 'hi' ? 'लग्न चक्र D1' : 'Lagna chart D1')
+                    : (language === 'or' ? 'ନବାଂଶ D9' : language === 'hi' ? 'नवांश D9' : 'Navamsha D9')}
+                  onClick={() => onChangeVarga(vCode)}
+                  className={`min-h-[2.5rem] min-w-[2.75rem] px-2 rounded-lg text-[0.75rem] font-extrabold cursor-pointer ${
+                    selectedVarga === vCode ? 'bg-gradient-to-r from-dj-accent to-dj-accent-2 text-dj-on-accent shadow-sm' : 'text-dj-muted'
+                  }`}
+                >
+                  {vCode}
+                </button>
+              ))}
+            </div>
+          )}
+
           {onGo3D && is3dMode && (
             <button
               type="button"
@@ -139,13 +161,13 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,390px)_1fr] gap-3 sm:gap-4 items-center w-full">
           {/* Unified Single Segmented Control Bar: Below Chart on Phone (order-2), Top Row on Desktop (lg:row-start-1) */}
           <div className="order-2 lg:order-none lg:col-span-2 lg:row-start-1 flex flex-wrap items-center justify-between gap-2 bg-dj-surface/95 border border-dj-line rounded-2xl p-1.5">
-            <div className="flex items-center gap-1 overflow-x-auto mobile-touch-scroll no-scrollbar min-w-0 flex-1">
+            <div data-testid="overview-style-row" className="grid grid-cols-5 lg:flex items-center gap-1 lg:overflow-x-auto mobile-touch-scroll no-scrollbar min-w-0 flex-1">
               {onChangeChartStyle &&
                 ([
-                  { id: 'east', label: t('chart_east'), icon: <Grid className="w-3 h-3" /> },
-                  { id: 'north', label: t('chart_north'), icon: <Layers className="w-3 h-3" /> },
-                  { id: 'south', label: t('chart_south'), icon: <Grid className="w-3 h-3 rotate-45" /> },
-                  { id: 'west', label: t('chart_west'), icon: <Compass className="w-3 h-3" /> },
+                  { id: 'east', label: t('chart_east'), short: language === 'or' ? 'ପୂର୍ବ' : language === 'hi' ? 'पूर्व' : 'East', icon: <Grid className="w-3 h-3" /> },
+                  { id: 'north', label: t('chart_north'), short: language === 'or' ? 'ଉତ୍ତର' : language === 'hi' ? 'उत्तर' : 'North', icon: <Layers className="w-3 h-3" /> },
+                  { id: 'south', label: t('chart_south'), short: language === 'or' ? 'ଦକ୍ଷିଣ' : language === 'hi' ? 'दक्षिण' : 'South', icon: <Grid className="w-3 h-3 rotate-45" /> },
+                  { id: 'west', label: t('chart_west'), short: language === 'or' ? 'ପଶ୍ଚିମ' : language === 'hi' ? 'पश्चिमी' : 'West', icon: <Compass className="w-3 h-3" /> },
                 ] as const).map(opt => {
                   const isStyleActive = !is3dMode && effective2DStyle === opt.id;
                   return (
@@ -156,14 +178,16 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
                         onChangeChartStyle(opt.id);
                         setStageMode('2d');
                       }}
-                      className={`min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[0.6875rem] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      aria-label={opt.label}
+                      className={`min-h-[2.75rem] lg:min-h-[38px] flex items-center justify-center gap-1 px-1 lg:px-2.5 py-1.5 rounded-xl text-[0.75rem] lg:text-[0.6875rem] font-bold whitespace-nowrap min-w-0 lg:shrink-0 cursor-pointer transition-colors ${
                         isStyleActive
                           ? 'bg-gradient-to-r from-dj-accent to-dj-accent-2 text-dj-on-accent font-black shadow-sm'
                           : 'text-dj-muted hover:bg-dj-surface-2 hover:text-dj-accent'
                       }`}
                     >
-                      {opt.icon}
-                      <span>{opt.label}</span>
+                      <span className="hidden lg:inline">{opt.icon}</span>
+                      <span className="lg:hidden truncate">{opt.short}</span>
+                      <span className="hidden lg:inline">{opt.label}</span>
                     </button>
                   );
                 })}
@@ -171,19 +195,20 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
                 type="button"
                 data-testid="overview-mode-3d-btn"
                 onClick={() => setStageMode('3d')}
-                className={`min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[0.6875rem] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`min-h-[2.75rem] lg:min-h-[38px] flex items-center justify-center gap-1 px-1 lg:px-2.5 py-1.5 rounded-xl text-[0.75rem] lg:text-[0.6875rem] font-bold whitespace-nowrap min-w-0 lg:shrink-0 cursor-pointer transition-colors ${
                   is3dMode
                     ? 'bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-black shadow-sm'
                     : 'text-dj-muted hover:bg-dj-surface-2 hover:text-dj-accent'
                 }`}
               >
-                <Orbit className="w-3 h-3" />
-                <span>{lbl.mode3d}</span>
+                <Orbit className="hidden lg:inline w-3 h-3" />
+                <span className="lg:hidden">3D</span>
+                <span className="hidden lg:inline">{lbl.mode3d}</span>
               </button>
             </div>
 
             {onChangeVarga && (
-              <div className="inline-flex items-center bg-dj-surface border border-dj-accent/25 p-0.5 rounded-xl shrink-0 ml-auto">
+              <div className="hidden lg:inline-flex items-center bg-dj-surface border border-dj-accent/25 p-0.5 rounded-xl shrink-0 ml-auto">
                 {(['D1', 'D9'] as const).map(vCode => {
                   const activeV = selectedVarga === vCode;
                   return (
@@ -214,7 +239,7 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
           {!is3dMode ? (
             <div
               data-testid="overview-2d-kundali-chart"
-              className="dj-stage order-1 lg:order-none lg:col-start-1 lg:row-start-2 w-full flex flex-col items-center rounded-2xl p-1.5"
+              className="order-1 lg:order-none lg:col-start-1 lg:row-start-2 w-full flex flex-col items-center rounded-2xl p-1.5"
             >
               <KundaliCharts
                 chartStyle={effective2DStyle}
@@ -239,7 +264,8 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
 
           {/* 3x2 Compact Key-Facts Chips on Phone (order-3); 2x3 beside Chart on Desktop */}
           <div
-            className={`order-3 lg:order-none grid gap-2 sm:gap-3 ${
+            data-testid="overview-key-facts"
+            className={`order-3 lg:order-none hidden lg:grid gap-2 sm:gap-3 ${
               is3dMode
                 ? 'lg:col-span-2 lg:row-start-3 grid-cols-3 sm:grid-cols-6'
                 : 'lg:col-start-2 lg:row-start-2 grid-cols-3 lg:grid-cols-2'
@@ -460,7 +486,12 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('todo')}
+              data-testid="jataka-bridge-muhurta"
+              onClick={() => {
+                // Personal good days live on the Calendar page (the Planner has no muhurta finder)
+                requestCalendarScreen('muhurta');
+                onNavigate('calendar');
+              }}
               className="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-dj-good/15 hover:bg-dj-good/25 border border-dj-good/35 text-dj-good text-[0.6875rem] font-bold transition-all active:scale-95 cursor-pointer"
             >
               <CalendarDays className="w-3.5 h-3.5 text-dj-good shrink-0" />

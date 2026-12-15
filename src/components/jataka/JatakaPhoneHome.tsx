@@ -26,12 +26,13 @@ import {
   Star,
   Sun,
   TreePine,
+  Users,
   Zap,
 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import { RashiEmblem } from './RashiEmblem';
 
-/** What a Kundali tool tile opens: a section of the Kundali, or one of the actions below. */
+/** What a Kundali tool opens: a section of the Kundali, or one of the actions below. */
 export type KundaliToolId =
   | 'overview'
   | 'chart'
@@ -42,6 +43,7 @@ export type KundaliToolId =
   | 'avakhada'
   | 'shadbala'
   | 'ashtakavarga'
+  | 'maitri'
   | 'vimsopaka'
   | 'vargottama'
   | 'avasthas'
@@ -50,6 +52,7 @@ export type KundaliToolId =
   | 'bhavas'
   | 'lifeDomains'
   | 'yogas'
+  | 'granth'
   | 'predictions'
   | 'dailyGuide'
   | 'gochara'
@@ -73,99 +76,124 @@ export interface KundaliTool {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-export interface KundaliToolGroup {
-  id: string;
+export type KundaliHubId = 'janma' | 'chakra' | 'bal' | 'dasha' | 'phal' | 'upay';
+
+export interface KundaliHub {
+  id: KundaliHubId;
   title: Tri;
   tone: KundaliToolTone;
+  icon: React.ComponentType<{ className?: string }>;
   tools: readonly KundaliTool[];
 }
 
 /**
- * Every part of the Kundali as a small tool, in five groups. Each tile opens its part on its own
- * full screen (the book and the card open their own windows). Short names; the screen bar shows them.
+ * The phone Kundali home shows only these six options. Every part of the Kundali sits inside the
+ * option it belongs to: an option opens on its own screen with a row of its tools at the top.
  */
-export const KUNDALI_TOOL_GROUPS: readonly KundaliToolGroup[] = [
+export const KUNDALI_HUBS: readonly KundaliHub[] = [
   {
-    id: 'kundali',
-    title: { or: 'ମୋ କୁଣ୍ଡଳୀ', hi: 'मेरी कुण्डली', en: 'My Kundali' },
-    tone: 'accent',
+    id: 'janma',
+    title: { or: 'ଜନ୍ମ ବିବରଣୀ', hi: 'जन्म विवरण', en: 'Birth details' },
+    tone: 'warm',
+    icon: Moon,
     tools: [
-      { id: 'overview', label: { or: 'ଜୀବନ ସାର', hi: 'जीवन सार', en: 'Life summary' }, icon: Sparkles },
-      { id: 'chart', label: { or: 'ଚକ୍ର ଓ ୧୬ ବର୍ଗ', hi: 'चक्र व १६ वर्ग', en: 'Charts D1–D60' }, icon: Grid },
-      { id: 'chart3d', label: { or: '୩D ଆକାଶ', hi: '३D आकाश', en: '3D sky' }, icon: Orbit },
-      { id: 'planets', label: { or: 'ଗ୍ରହ ସ୍ଫୁଟ', hi: 'ग्रह स्पष्ट', en: 'Planets' }, icon: Sun },
       { id: 'panchanga', label: { or: 'ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ', hi: 'जन्म पंचांग', en: 'Birth Panchang' }, icon: Moon },
       { id: 'avakhada', label: { or: 'ଅବକହଡ଼ା', hi: 'अवकहड़ा', en: 'Avakhada' }, icon: Compass },
       { id: 'specialLagnas', label: { or: 'ବିଶେଷ ଲଗ୍ନ', hi: 'विशेष लग्न', en: 'Special Lagnas' }, icon: Star },
-      { id: 'avasthas', label: { or: 'ଗ୍ରହ ଅବସ୍ଥା', hi: 'ग्रह अवस्था', en: 'Planet states' }, icon: Orbit },
+      { id: 'sacredNakshatra', label: { or: 'ନକ୍ଷତ୍ର ବୃକ୍ଷ', hi: 'नक्षत्र वृक्ष', en: 'Nakshatra tree' }, icon: TreePine },
     ],
   },
   {
-    id: 'strength',
+    id: 'chakra',
+    title: { or: 'ଚକ୍ର ଓ ପଦ୍ଧତି', hi: 'चक्र व पद्धति', en: 'Charts & systems' },
+    tone: 'accent',
+    icon: Grid,
+    tools: [
+      { id: 'chart', label: { or: 'ଚକ୍ର ଓ ୧୬ ବର୍ଗ', hi: 'चक्र व १६ वर्ग', en: 'Charts D1–D60' }, icon: Grid },
+      { id: 'chart3d', label: { or: '୩D ଆକାଶ', hi: '३D आकाश', en: '3D sky' }, icon: Orbit },
+      { id: 'planets', label: { or: 'ଗ୍ରହ ସ୍ଫୁଟ', hi: 'ग्रह स्पष्ट', en: 'Planets' }, icon: Sun },
+      { id: 'avasthas', label: { or: 'ଗ୍ରହ ଅବସ୍ଥା', hi: 'ग्रह अवस्था', en: 'Planet states' }, icon: Orbit },
+      { id: 'chalit', label: { or: 'ଭାବ ଚଳିତ', hi: 'भाव चलित', en: 'Bhava Chalit' }, icon: Grid },
+      { id: 'kp', label: { or: 'KP ପଦ୍ଧତି', hi: 'KP पद्धति', en: 'KP system' }, icon: Compass },
+      { id: 'jaimini', label: { or: 'ଜୈମିନି', hi: 'जैमिनी', en: 'Jaimini' }, icon: Star },
+    ],
+  },
+  {
+    id: 'bal',
     title: { or: 'ଗ୍ରହ ବଳ', hi: 'ग्रहों का बल', en: 'Planet strength' },
     tone: 'info',
+    icon: Zap,
     tools: [
       { id: 'shadbala', label: { or: 'ଷଡ଼ବଳ', hi: 'षड्बल', en: 'Shadbala' }, icon: Zap },
       { id: 'ashtakavarga', label: { or: 'ଅଷ୍ଟକବର୍ଗ', hi: 'अष्टकवर्ग', en: 'Ashtakavarga' }, icon: Layers },
+      { id: 'maitri', label: { or: 'ଗ୍ରହ ମୈତ୍ରୀ', hi: 'ग्रह मैत्री', en: 'Planet friendship' }, icon: Users },
       { id: 'vimsopaka', label: { or: 'ବିଂଶୋପକ', hi: 'विंशोपक', en: 'Vimsopaka' }, icon: Shield },
       { id: 'vargottama', label: { or: 'ବର୍ଗୋତ୍ତମ', hi: 'वर्गोत्तम', en: 'Vargottama' }, icon: Gem },
       { id: 'charts', label: { or: 'ଗ୍ରାଫ', hi: 'ग्राफ', en: 'Graphs' }, icon: BarChart3 },
     ],
   },
   {
-    id: 'life',
-    title: { or: 'ଦଶା, ଆଜି ଓ ଆଗାମୀ', hi: 'दशा, आज व आगे', en: 'Dasha, today & ahead' },
+    id: 'dasha',
+    title: { or: 'ଦଶା ଓ ଗୋଚର', hi: 'दशा व गोचर', en: 'Dasha & transits' },
     tone: 'good',
+    icon: Clock,
     tools: [
       { id: 'dashas', label: { or: 'ମହାଦଶା', hi: 'महादशा', en: 'Dasha' }, icon: Clock },
       { id: 'dailyGuide', label: { or: 'ଆଜି ମୋ ପାଇଁ', hi: 'आज मेरे लिए', en: 'Today for me' }, icon: Sun },
       { id: 'gochara', label: { or: 'ଗୋଚର ଓ ସାଢ଼େସାତୀ', hi: 'गोचर व साढ़ेसाती', en: 'Transits' }, icon: Eye },
       { id: 'yearly', label: { or: 'ବର୍ଷ ଫଳ', hi: 'वर्ष फल', en: 'Year ahead' }, icon: CalendarDays },
-      { id: 'bhavas', label: { or: '୧୨ ଭାବ', hi: '१२ भाव', en: '12 houses' }, icon: Building2 },
-      { id: 'lifeDomains', label: { or: 'କର୍ମ, ଧନ, ବିବାହ', hi: 'काम, धन, विवाह', en: 'Work, money, marriage' }, icon: Briefcase },
-      { id: 'yogas', label: { or: 'ଯୋଗ ଓ ଦୋଷ', hi: 'योग व दोष', en: 'Yogas & doshas' }, icon: ShieldCheck },
-      { id: 'predictions', label: { or: 'ଜୀବନ ଫଳ', hi: 'जीवन फल', en: 'Life predictions' }, icon: BookOpen },
     ],
   },
   {
-    id: 'deep',
-    title: { or: 'ଗଭୀର ପଦ୍ଧତି', hi: 'गहन पद्धतियाँ', en: 'Deeper methods' },
+    id: 'phal',
+    title: { or: 'ଫଳାଦେଶ ଗ୍ରନ୍ଥ', hi: 'फलादेश ग्रंथ', en: 'Readings book' },
     tone: 'plum',
+    icon: BookOpen,
     tools: [
+      { id: 'granth', label: { or: 'ଫଳ ଗ୍ରନ୍ଥ', hi: 'फल ग्रंथ', en: 'Book of readings' }, icon: BookOpen },
+      { id: 'overview', label: { or: 'ଜୀବନ ସାର', hi: 'जीवन सार', en: 'Life summary' }, icon: Sparkles },
+      { id: 'lifeDomains', label: { or: 'କର୍ମ, ଧନ, ବିବାହ', hi: 'काम, धन, विवाह', en: 'Work, money, marriage' }, icon: Briefcase },
+      { id: 'bhavas', label: { or: '୧୨ ଭାବ', hi: '१२ भाव', en: '12 houses' }, icon: Building2 },
+      { id: 'yogas', label: { or: 'ଯୋଗ ଓ ଦୋଷ', hi: 'योग व दोष', en: 'Yogas & doshas' }, icon: ShieldCheck },
       { id: 'nadi', label: { or: 'ଭୃଗୁ ନାଡ଼ୀ', hi: 'भृगु नाड़ी', en: 'Bhrigu Nadi' }, icon: Orbit },
-      { id: 'kp', label: { or: 'KP ପଦ୍ଧତି', hi: 'KP पद्धति', en: 'KP system' }, icon: Compass },
-      { id: 'jaimini', label: { or: 'ଜୈମିନି', hi: 'जैमिनी', en: 'Jaimini' }, icon: Star },
-      { id: 'chalit', label: { or: 'ଭାବ ଚଳିତ', hi: 'भाव चलित', en: 'Bhava Chalit' }, icon: Grid },
     ],
   },
   {
-    id: 'remedy',
-    title: { or: 'ଉପଚାର ଓ ବହି', hi: 'उपाय व किताब', en: 'Remedies & book' },
+    id: 'upay',
+    title: { or: 'ଉପଚାର ଓ ରତ୍ନ', hi: 'उपाय व रत्न', en: 'Remedies & gems' },
     tone: 'bad',
-    tools: [
-      { id: 'remedies', label: { or: 'ଉପଚାର ଓ ରତ୍ନ', hi: 'उपाय व रत्न', en: 'Remedies & gems' }, icon: HeartHandshake },
-      { id: 'sacredNakshatra', label: { or: 'ନକ୍ଷତ୍ର ବୃକ୍ଷ', hi: 'नक्षत्र वृक्ष', en: 'Nakshatra tree' }, icon: TreePine },
-      { id: 'print', label: { or: 'କୁଣ୍ଡଳୀ ବହି (PDF)', hi: 'कुण्डली किताब (PDF)', en: 'Kundali book (PDF)' }, icon: ScrollText },
-      { id: 'share', label: { or: 'WhatsApp କାର୍ଡ', hi: 'WhatsApp कार्ड', en: 'WhatsApp card' }, icon: MessageCircle },
-    ],
+    icon: HeartHandshake,
+    tools: [{ id: 'remedies', label: { or: 'ଉପଚାର ଓ ରତ୍ନ', hi: 'उपाय व रत्न', en: 'Remedies & gems' }, icon: HeartHandshake }],
   },
 ];
 
-/** Tools that open a screen, in tile order (for the screen's previous / next buttons). */
-export const KUNDALI_SCREEN_TOOLS: readonly KundaliTool[] = KUNDALI_TOOL_GROUPS.flatMap(g => g.tools).filter(
-  t => t.id !== 'print' && t.id !== 'share' && t.id !== 'save'
-);
+/** The quick actions under the options (they act at once, they are not screens). */
+export const KUNDALI_ACTIONS: readonly KundaliTool[] = [
+  { id: 'print', label: { or: 'କୁଣ୍ଡଳୀ ବହି (PDF)', hi: 'कुण्डली किताब (PDF)', en: 'Kundali book (PDF)' }, icon: ScrollText },
+  { id: 'share', label: { or: 'WhatsApp କାର୍ଡ', hi: 'WhatsApp कार्ड', en: 'WhatsApp card' }, icon: MessageCircle },
+];
+
+/** Tools that open a screen, in option order (for the screen's previous / next buttons). */
+export const KUNDALI_SCREEN_TOOLS: readonly KundaliTool[] = KUNDALI_HUBS.flatMap(h => h.tools);
+
+/** Sections that are no screen of their own on a phone, and where they are read instead. */
+const MOVED_TOOLS: Partial<Record<KundaliToolId, KundaliToolId>> = { predictions: 'granth' };
+
+/** The screen a section opens on a phone (life predictions are read in the book). */
+export function phoneScreenFor(id: KundaliToolId): KundaliToolId {
+  return MOVED_TOOLS[id] ?? id;
+}
 
 export function findKundaliTool(id: string): KundaliTool | undefined {
-  for (const g of KUNDALI_TOOL_GROUPS) {
-    const hit = g.tools.find(t => t.id === id);
-    if (hit) return hit;
-  }
-  return undefined;
+  return KUNDALI_SCREEN_TOOLS.find(t => t.id === id) ?? KUNDALI_ACTIONS.find(t => t.id === id);
+}
+
+export function findKundaliHub(toolId: string): KundaliHub | undefined {
+  return KUNDALI_HUBS.find(h => h.tools.some(t => t.id === toolId));
 }
 
 export function kundaliToolTone(id: string): KundaliToolTone {
-  return KUNDALI_TOOL_GROUPS.find(g => g.tools.some(t => t.id === id))?.tone || 'accent';
+  return findKundaliHub(id)?.tone || 'accent';
 }
 
 const L = (language: Language, tri: Tri) => (language === 'or' ? tri.or : language === 'hi' ? tri.hi : tri.en);
@@ -183,19 +211,26 @@ interface HomeProps {
   onEdit: () => void;
   onLoadSample: () => void;
   onResetToMine: () => void;
+  /** A quick action (PDF book, WhatsApp card). */
   onOpenTool: (id: KundaliToolId) => void;
+  /** Opens one of the six options on its own screen. */
+  onOpenHub: (id: KundaliHubId) => void;
+  /** One live line per option, worked out from this Kundali (e.g. the running dasha). */
+  hubFacts?: Partial<Record<KundaliHubId, string>>;
+  /** Opens the marriage match page. */
+  onOpenMilan?: () => void;
   /** Saves this Kundali among the family's profiles. */
   onSave: () => void;
   /** The chart card (chart, style switch and key facts). */
   chartSlot: React.ReactNode;
-  /** Marriage match door, under the chart. */
+  /** Marriage match door on the welcome card (before any details are given). */
   milanSlot?: React.ReactNode;
   toast?: string;
 }
 
 /**
- * The phone Kundali page: who it is for, the chart, then every part of the Kundali as small
- * tool tiles in five groups. A tile opens its part on its own screen, so the page stays short.
+ * The phone Kundali page: who it is for, the chart, six options and two quick actions. Every part
+ * of the Kundali is inside one option, which opens on its own screen, so the page stays short.
  */
 export const JatakaPhoneHome: React.FC<HomeProps> = ({
   language,
@@ -210,6 +245,9 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
   onLoadSample,
   onResetToMine,
   onOpenTool,
+  onOpenHub,
+  hubFacts,
+  onOpenMilan,
   onSave,
   chartSlot,
   milanSlot,
@@ -348,7 +386,6 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
       )}
 
       {chartSlot}
-      {milanSlot}
 
       {toast && (
         <div role="status" className="rounded-xl border border-dj-good/40 bg-dj-good/10 px-3 py-1.5 text-center text-sm font-semibold text-dj-good">
@@ -356,37 +393,74 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
         </div>
       )}
 
-      {/* Every part of the Kundali as a small tool */}
-      <div data-testid="kundali-tool-grid" className="space-y-3">
-        {KUNDALI_TOOL_GROUPS.map(group => (
-          <div key={group.id} data-testid={`kundali-tool-group-${group.id}`} className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-3 shadow-md">
-            <h3 className={`mb-2 flex items-center gap-2 px-0.5 text-sm font-bold text-dj-text`}>
-              <span className={`dj-tone-dot dj-tone-${group.tone}`} aria-hidden="true" />
-              {L(language, group.title)}
-            </h3>
-            <div className="grid grid-cols-4 gap-x-1.5 gap-y-2.5">
-              {group.tools.map(tool => {
-                const Icon = tool.icon;
-                return (
-                  <button
-                    key={tool.id}
-                    type="button"
-                    data-testid={`kundali-tool-${tool.id}`}
-                    onClick={() => onOpenTool(tool.id)}
-                    className="dj-3d-press flex min-h-[4.75rem] min-w-0 flex-col items-center gap-1.5 rounded-2xl px-0.5 py-1 text-center"
-                  >
-                    <span className={`dj-3d-tile dj-tone-tile-${group.tone} grid h-11 w-11 place-items-center rounded-2xl`}>
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="line-clamp-2 w-full break-words text-[0.75rem] font-semibold leading-tight text-dj-text">
-                      {L(language, tool.label)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+      {/* Six options; every tool is inside the option it belongs to */}
+      <div data-testid="kundali-hub-grid" className="grid grid-cols-2 gap-2.5">
+        {KUNDALI_HUBS.map(hub => {
+          const Icon = hub.icon;
+          const fact = hubFacts?.[hub.id];
+          return (
+            <button
+              key={hub.id}
+              type="button"
+              data-testid={`kundali-hub-${hub.id}`}
+              onClick={() => onOpenHub(hub.id)}
+              className={`dj-hub-card dj-tone-${hub.tone} dj-3d-press relative flex min-h-[8.75rem] min-w-0 flex-col overflow-hidden rounded-3xl border p-3 text-left shadow-md`}
+            >
+              <span className="flex items-start justify-between gap-1">
+                <span className={`dj-3d-tile dj-tone-tile-${hub.tone} grid h-11 w-11 shrink-0 place-items-center rounded-2xl`}>
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                {hub.tools.length > 1 && (
+                  <span className="dj-tone-chip rounded-full px-2 py-0.5 text-[0.6875rem] font-bold leading-tight">
+                    {t3(`${hub.tools.length} ଟି`, `${hub.tools.length} टूल`, `${hub.tools.length} tools`)
+                      .replace(/[0-9]/g, d => (language === 'or' ? '୦୧୨୩୪୫୬୭୮୯' : language === 'hi' ? '०१२३४५६७८९' : '0123456789')[Number(d)])}
+                  </span>
+                )}
+              </span>
+              <span className="mt-2 block text-[0.9375rem] font-bold leading-tight text-dj-text">{L(language, hub.title)}</span>
+              {fact && (
+                <span data-testid={`kundali-hub-fact-${hub.id}`} className="dj-tone-text mt-1 line-clamp-2 block text-xs font-semibold leading-snug">
+                  {fact}
+                </span>
+              )}
+              <span className="mt-auto block truncate pt-1.5 text-[0.6875rem] leading-tight text-dj-muted">
+                {hub.tools.map(tl => L(language, tl.label)).join(' · ')}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Quick actions */}
+      <div data-testid="kundali-quick-row" className="grid grid-cols-3 gap-2">
+        {KUNDALI_ACTIONS.map(act => {
+          const Icon = act.icon;
+          return (
+            <button
+              key={act.id}
+              type="button"
+              data-testid={`kundali-tool-${act.id}`}
+              onClick={() => onOpenTool(act.id)}
+              className="dj-3d-press flex min-h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-dj-line bg-dj-surface px-1 py-2 text-center shadow-sm"
+            >
+              <Icon className="h-5 w-5 text-dj-accent" aria-hidden="true" />
+              <span className="line-clamp-2 text-[0.75rem] font-semibold leading-tight text-dj-text">{L(language, act.label)}</span>
+            </button>
+          );
+        })}
+        {onOpenMilan && (
+          <button
+            type="button"
+            data-testid="kundali-milan-btn"
+            onClick={onOpenMilan}
+            className="dj-3d-press flex min-h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-dj-bad/40 bg-dj-surface px-1 py-2 text-center shadow-sm"
+          >
+            <HeartHandshake className="h-5 w-5 text-dj-bad" aria-hidden="true" />
+            <span className="line-clamp-2 text-[0.75rem] font-semibold leading-tight text-dj-bad">
+              {t3('ବିବାହ ମିଳନ', 'विवाह मिलान', 'Marriage match')}
+            </span>
+          </button>
+        )}
       </div>
     </section>
   );

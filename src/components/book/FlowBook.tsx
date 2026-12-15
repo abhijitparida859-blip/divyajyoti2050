@@ -31,7 +31,22 @@ interface Props {
   loading?: boolean;
   /** The last pages are open: time to get more rows. */
   onNearEnd?: () => void;
+  /** 'granth': cream paper with a gold double frame and corner flowers (the same in every theme). */
+  paper?: 'plain' | 'granth';
 }
+
+/** A gold corner flower of a granth page; turned for each corner. */
+const GranthCorner: React.FC<{ at: 'tl' | 'tr' | 'bl' | 'br' }> = ({ at }) => {
+  const place = { tl: 'left-[3px] top-[3px]', tr: 'right-[3px] top-[3px] -scale-x-100', bl: 'left-[3px] bottom-[3px] -scale-y-100', br: 'right-[3px] bottom-[3px] -scale-100' }[at];
+  return (
+    <svg aria-hidden="true" viewBox="0 0 26 26" className={`dj-granth-corner ${place}`}>
+      <path d="M2 2h9M2 2v9" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <path d="M6 6c4 0 7 2 8 6-4-1-6-4-8-6Z" fill="currentColor" opacity="0.85" />
+      <path d="M6 6c0 4 2 7 6 8-1-4-4-6-6-8Z" fill="currentColor" opacity="0.6" />
+      <circle cx="5" cy="5" r="1.6" fill="currentColor" />
+    </svg>
+  );
+};
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 const PAD = 11; // inside a page, left and right
@@ -39,7 +54,11 @@ const ROW_GAP = 6;
 const SPREAD_GAP = 6;
 const FOOT = 26; // page number
 
-export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKey, testId, loading, onNearEnd }) => {
+export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKey, testId, loading, onNearEnd, paper = 'plain' }) => {
+  const granth = paper === 'granth';
+  const pad = granth ? 26 : PAD;
+  const padTop = granth ? 22 : 8;
+  const foot = granth ? 34 : FOOT;
   const { language, formatNumber } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -80,7 +99,7 @@ export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKe
   // ── Heights: a row is drawn once out of sight, measured, and remembered ──
   const heightsRef = useRef<{ sig: string; map: Map<string, number> }>({ sig: '', map: new Map() });
   const [, measured] = useState(0);
-  const sig = `${Math.round(sheetWidth)}|${box.rem}|${language}`;
+  const sig = `${Math.round(sheetWidth)}|${box.rem}|${language}|${paper}`;
   if (heightsRef.current.sig !== sig) heightsRef.current = { sig, map: new Map() };
   const heights = heightsRef.current.map;
   const missing = box.width > 0 ? items.filter((i) => !heights.has(i.key)) : [];
@@ -94,8 +113,8 @@ export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKe
 
   const ready = box.width > 0 && missing.length === 0 && !needsHead && items.length > 0;
   const pages = useMemo<FlowPage[]>(
-    () => (ready ? layPages(items.map((i) => ({ key: i.key, group: i.group, height: heights.get(i.key) ?? 0 })), { room: box.room - FOOT, head: heights.get('#head') ?? 0, gap: ROW_GAP }) : []),
-    [ready, items, heights, box.room]
+    () => (ready ? layPages(items.map((i) => ({ key: i.key, group: i.group, height: heights.get(i.key) ?? 0 })), { room: box.room - foot - (padTop - 8), head: heights.get('#head') ?? 0, gap: ROW_GAP }) : []),
+    [ready, items, heights, box.room, foot, padTop]
   );
   // While new rows are being measured the old pages stay on screen
   if (pages.length) pagesRef.current = pages;
@@ -104,6 +123,8 @@ export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKe
 
   // ── The row being read stays on screen when pages are added before it ──
   const readingRef = useRef<string | undefined>(startKey);
+  // The page asked for: until the book shows it, the page on screen says nothing about what is read
+  const pendingRef = useRef<number | null>(null);
   useIsoLayoutEffect(() => {
     if (!pages.length) return;
     setTotal(pages.length);
@@ -111,10 +132,17 @@ export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKe
     let want = pageOf(readingRef.current);
     if (want < 0) want = Math.max(0, pageOf(startKey));
     const view = isSpread ? want - (want % 2) : want;
-    if (view !== viewStart || total === 0) setOpening((o) => ({ id: o.id + 1, page: want }));
+    if (view !== viewStart || total === 0) {
+      pendingRef.current = view;
+      setOpening((o) => ({ id: o.id + 1, page: want }));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pages]);
   useEffect(() => {
+    if (pendingRef.current !== null) {
+      if (viewStart !== pendingRef.current) return;
+      pendingRef.current = null;
+    }
     const page = pagesRef.current[viewStart];
     const keys = page && pageKeys(page);
     if (total && keys && !keys.includes(readingRef.current ?? '')) readingRef.current = keys[0];
@@ -147,20 +175,43 @@ export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKe
   }, [here[0], groups.length]);
 
   const headOf = useCallback((title: string) => (
-    <div className="flex items-center gap-2 pb-1.5 pt-0.5">
-      <span className="shrink-0 text-base font-bold leading-snug text-dj-accent">{title}</span>
-      <span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-dj-accent/60 to-transparent" />
-    </div>
-  ), []);
+    granth ? (
+      <div className="flex items-center gap-2 pb-2 pt-0.5">
+        <span aria-hidden="true" className="h-px flex-1 bg-gradient-to-l from-dj-accent/70 to-transparent" />
+        <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 bg-dj-accent/80" />
+        <span className="min-w-0 text-center text-[1.0625rem] font-bold leading-snug text-dj-accent">{title}</span>
+        <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 bg-dj-accent/80" />
+        <span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-dj-accent/70 to-transparent" />
+      </div>
+    ) : (
+      <div className="flex items-center gap-2 pb-1.5 pt-0.5">
+        <span className="shrink-0 text-base font-bold leading-snug text-dj-accent">{title}</span>
+        <span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-dj-accent/60 to-transparent" />
+      </div>
+    )
+  ), [granth]);
 
-  const bookHeight = Math.max(0, ...shown.map((p) => p.height)) + FOOT + 18;
+  const bookHeight = Math.max(0, ...shown.map((p) => p.height)) + foot + padTop + 10;
   const renderSheet = (page: SheetPage, live: boolean) => {
     const p = page === null ? undefined : shown[page];
     return (
       <div
-        className="relative overflow-hidden rounded-[0.5rem] border border-dj-line bg-dj-surface text-dj-text"
-        style={{ height: bookHeight, padding: `8px ${PAD - 1}px`, visibility: p ? undefined : 'hidden', pointerEvents: live ? undefined : 'none' }}
+        className={
+          granth
+            ? 'dj-granth dj-granth-page relative overflow-hidden rounded-[0.6rem] font-serif text-dj-text'
+            : 'relative overflow-hidden rounded-[0.5rem] border border-dj-line bg-dj-surface text-dj-text'
+        }
+        style={{ height: bookHeight, padding: `${padTop}px ${pad - 1}px 8px`, visibility: p ? undefined : 'hidden', pointerEvents: live ? undefined : 'none' }}
       >
+        {granth && (
+          <>
+            <span aria-hidden="true" className="dj-granth-frame" />
+            <GranthCorner at="tl" />
+            <GranthCorner at="tr" />
+            <GranthCorner at="bl" />
+            <GranthCorner at="br" />
+          </>
+        )}
         {p && (
           <>
             {p.blocks.map((b) => (
@@ -173,7 +224,9 @@ export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKe
                 ))}
               </div>
             ))}
-            <span className="absolute inset-x-0 bottom-1.5 text-center text-xs tabular-nums text-dj-muted">{formatNumber((page as number) + 1)}</span>
+            <span className={`absolute inset-x-0 text-center text-xs tabular-nums text-dj-muted ${granth ? 'bottom-3.5' : 'bottom-1.5'}`}>
+              {granth ? `— ${formatNumber((page as number) + 1)} —` : formatNumber((page as number) + 1)}
+            </span>
           </>
         )}
       </div>
@@ -185,7 +238,7 @@ export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKe
   return (
     <div ref={boxRef} data-testid={testId} className="relative" data-no-month-swipe="">
       {(missing.length > 0 || needsHead) && (
-        <div ref={measureRef} aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0 h-0 overflow-hidden" style={{ width: sheetWidth - PAD * 2 }}>
+        <div ref={measureRef} aria-hidden="true" className={`pointer-events-none invisible absolute left-0 top-0 h-0 overflow-hidden ${granth ? 'dj-granth font-serif' : ''}`} style={{ width: sheetWidth - pad * 2 }}>
           <div data-flow-key="#head">{headOf(items[0] ? groupTitle(items[0].group) : 'X')}</div>
           {missing.map((i) => (
             <div key={i.key} data-flow-key={i.key}>

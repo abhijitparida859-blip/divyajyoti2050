@@ -7,6 +7,7 @@ import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { savePosterImage, sharePosterImage } from '../../core/share/mobilePosterShare';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
+import { useBackToClose } from '../../core/ui/useBackToClose';
 
 export type ViralCardTheme = 'cosmic_gold' | 'sindoor_maroon' | 'emerald_peacock';
 
@@ -551,6 +552,8 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
     };
   }, [open, theme, chartData, birthPlaceLabel, language, displayNative, formatNumber, tGraha, tNakshatra, tRashi]);
 
+  useBackToClose(open, 'kundali-whatsapp-card', onClose);
+
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
     const onKey = (e: KeyboardEvent) => {
@@ -667,27 +670,27 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
       aria-modal="true"
       aria-label={L('WhatsApp ଶୁଭ କୁଣ୍ଡଳୀ ଷ୍ଟାଟସ୍ କାର୍ଡ', 'WhatsApp शुभ कुण्डली स्टेटस कार्ड', 'WhatsApp Royal Kundali Destiny Card')}
       data-testid="viral-kundali-card-modal"
-      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-lg rounded-3xl border-2 border-cosmic-gold/60 bg-gradient-to-b from-cosmic-900 via-cosmic-950 to-cosmic-900 p-4 sm:p-5 shadow-2xl max-h-[92vh] flex flex-col gap-3.5 overflow-hidden">
+      <div className="relative w-full max-w-lg rounded-3xl dj-gloss border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5 shadow-2xl max-h-[92vh] flex flex-col gap-3.5 overflow-hidden">
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between border-b border-cosmic-gold/25 pb-2.5">
+        <div className="shrink-0 flex items-center justify-between border-b border-dj-line pb-2.5">
           <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+            <div className="w-9 h-9 rounded-xl bg-dj-good/15 border border-dj-good/35 flex items-center justify-center text-dj-good">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-black text-slate-100">
+              <h3 className="text-sm sm:text-base font-black text-dj-text">
                 {L(
                   'WhatsApp ଶୁଭ କୁଣ୍ଡଳୀ ଷ୍ଟାଟସ୍ କାର୍ଡ',
                   'WhatsApp शुभ कुण्डली स्टेटस कार्ड',
                   'WhatsApp Royal Kundali Destiny Card'
                 )}
               </h3>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[0.6875rem] text-dj-muted">
                 {L(
                   'ପରିବାର ଓ ବନ୍ଧୁଙ୍କ ସହ ସେୟାର ପାଇଁ HD କାର୍ଡ (QR ସହ)',
                   'परिवार व मित्रों संग शेयर हेतु HD कार्ड (QR सहित)',
@@ -700,7 +703,7 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
             type="button"
             onClick={onClose}
             aria-label={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
-            className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/10 border border-slate-700/60 cursor-pointer shrink-0"
+            className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-xl text-dj-muted hover:text-dj-text hover:bg-dj-surface-2 border border-dj-line cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -716,13 +719,13 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
                 key={k}
                 type="button"
                 onClick={() => setTheme(k)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 min-h-[2.75rem] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                   active
-                    ? 'bg-cosmic-gold text-cosmic-950 border-amber-300 font-black shadow-md'
-                    : 'bg-cosmic-950/80 text-slate-300 border-slate-700 hover:border-amber-400/50'
+                    ? 'bg-dj-accent text-dj-on-accent border-dj-accent font-black shadow-md'
+                    : 'bg-dj-surface-2 text-dj-text border-dj-line hover:border-dj-accent/50'
                 }`}
               >
-                <span className={`w-3 h-3 rounded-full bg-gradient-to-br ${item.swatch} border border-white/40`} />
+                <span className={`w-3 h-3 rounded-full bg-gradient-to-br ${item.swatch} border border-dj-line`} />
                 <span>{item.label[language]}</span>
               </button>
             );
@@ -730,24 +733,24 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
         </div>
 
         {/* Live Card Preview */}
-        <div className="flex-1 min-h-0 overflow-y-auto flex items-center justify-center bg-black/40 rounded-2xl p-2.5 border border-white/10">
+        <div className="flex-1 min-h-0 overflow-y-auto flex items-center justify-center bg-dj-surface-2 rounded-2xl p-2.5 border border-dj-line">
           {previewUrl ? (
             <img
               data-testid="viral-kundali-card-preview-img"
               data-has-native-photo={Boolean(chartData.photoDataUrl)}
               src={previewUrl}
               alt="DivyaJyoti Kundali Destiny Card Preview"
-              className="max-h-[52vh] w-auto rounded-xl shadow-2xl border border-amber-400/30 object-contain"
+              className="max-h-[52vh] w-auto rounded-xl shadow-2xl border border-dj-line object-contain"
             />
           ) : (
-            <div className="py-16 text-xs text-slate-400">
+            <div className="py-16 text-xs text-dj-muted">
               {L('କାର୍ଡ ପ୍ରସ୍ତୁତ ହେଉଛି…', 'कार्ड तैयार हो रहा है…', 'Rendering HD Card…')}
             </div>
           )}
         </div>
 
         {statusMsg && (
-          <div className="shrink-0 text-center text-xs font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 rounded-xl py-1.5 px-3">
+          <div className="shrink-0 text-center text-xs font-bold text-dj-good bg-dj-good/10 border border-dj-good/30 rounded-xl py-1.5 px-3">
             {statusMsg}
           </div>
         )}
@@ -758,7 +761,7 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
             type="button"
             disabled={busy}
             onClick={() => void handleWhatsAppShare()}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 text-slate-950 font-black text-xs shadow-lg hover:brightness-105 cursor-pointer active:scale-95"
+            className="flex items-center justify-center gap-2 min-h-[2.75rem] px-4 py-2.5 rounded-xl bg-dj-good text-dj-surface font-black text-xs shadow-lg hover:brightness-105 cursor-pointer active:scale-95"
           >
             <MessageCircle className="w-4 h-4" />
             <span>
@@ -769,7 +772,7 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
             type="button"
             disabled={busy}
             onClick={() => void handleDownloadPng()}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cosmic-gold to-amber-400 text-cosmic-950 font-black text-xs shadow-lg hover:brightness-105 cursor-pointer active:scale-95"
+            className="flex items-center justify-center gap-2 min-h-[2.75rem] px-4 py-2.5 rounded-xl bg-dj-accent text-dj-on-accent font-black text-xs shadow-lg hover:brightness-105 cursor-pointer active:scale-95"
           >
             <Download className="w-4 h-4" />
             <span>{L('HD PNG ଡାଉନଲୋଡ୍', 'HD PNG डाउनलोड करें', 'Download HD PNG')}</span>
