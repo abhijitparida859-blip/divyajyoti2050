@@ -750,7 +750,7 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
       <>
         <section
           data-testid="panjika-hero-card"
-          className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text px-3 py-1.5 md:p-5"
+          className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text px-3 py-1.5 md:p-5 flex flex-col justify-center"
         >
           <div className="relative z-10 grid grid-cols-[auto,minmax(0,1fr)] items-center gap-3 md:gap-8">
             <button

@@ -151,6 +151,19 @@
   display: none;
 }
 
+/* Panchang first screen on phones: the Today cards fill the screen down to the page edge above
+   the bottom bar, so a tall phone shows no empty band under them (the temple card grows). */
+@media (max-width: 1023.98px) {
+  main.dj-page:has([data-dj-fill]) { display: flex; flex-direction: column; }
+  main.dj-page:has([data-dj-fill]) > * { width: 100%; }
+  [data-dj-fill-chain] { flex: 1 0 auto; display: flex; flex-direction: column; width: 100%; }
+  [data-dj-fill] { flex: 1 0 auto; }
+  [data-dj-fill] > [data-testid='panjika-hero-card'] { flex: 1 0 auto; }
+}
+
+/* No rubber-band / pull bounce past the ends of the page: it only showed an empty band. */
+html, body { overscroll-behavior-y: none; }
+
 /* Wide letter-spacing splits Devanagari/Odia conjuncts and matras apart ("ल इ व").
    Keep tracking for English only on redesigned pages. */
 html[lang]:not([lang='en']) .dj-page [class*='tracking-'] {

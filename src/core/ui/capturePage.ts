@@ -4,6 +4,8 @@
 //    every line of text sits too low. `dj-page-capture` (index.css) undoes that while it draws.
 //  • It paints the background of an inline-flex / inline-block box over block children such as a
 //    logo. A `position: relative` in the copy it draws from gives the box its own layer.
+//  • With any letter-spacing it draws text one piece at a time, and Odia / Hindi joined letters
+//    (ନ୍ଦ୍ର, ब्दु) fall apart. Indian-script text is drawn with no letter-spacing.
 import type { Options } from 'html2canvas';
 
 let running = 0;
@@ -18,6 +20,21 @@ export function layerInlineBoxes(doc: Document, el: HTMLElement): void {
     if (Array.from(box.querySelectorAll('*')).some((c) => view.getComputedStyle(c).position === 'absolute')) return;
     box.style.position = 'relative';
   });
+}
+
+const INDIC = /[\u0900-\u0DFF]/;
+
+/** Removes letter-spacing from every box whose own text is in an Indian script (copy only). */
+export function clearIndicLetterSpacing(doc: Document, el: HTMLElement): void {
+  const view = doc.defaultView;
+  if (!view) return;
+  const boxes = [el, ...Array.from(el.querySelectorAll<HTMLElement>('*'))];
+  for (const box of boxes) {
+    const ownText = Array.from(box.childNodes).some((n) => n.nodeType === 3 && INDIC.test(n.nodeValue || ''));
+    if (!ownText) continue;
+    const ls = view.getComputedStyle(box).letterSpacing;
+    if (ls && ls !== 'normal' && parseFloat(ls) !== 0) box.style.letterSpacing = '0px';
+  }
 }
 
 /**
@@ -52,6 +69,7 @@ export async function capturePage(el: HTMLElement, options: Partial<Options> = {
       onclone: async (doc, copy) => {
         await options.onclone?.(doc, copy);
         layerInlineBoxes(doc, copy);
+        clearIndicLetterSpacing(doc, copy);
       },
     });
   } finally {
