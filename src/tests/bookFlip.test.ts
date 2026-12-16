@@ -160,7 +160,7 @@ describe('reader wiring', () => {
 
   it('turns pages with a 3D leaf, finger drag and a sound switch', () => {
     expect(reader).toContain('data-testid={`${testId}-leaf`}');
-    expect(reader).toContain("transformStyle: 'preserve-3d'");
+    expect(reader).toContain("transformStyle: curl ? 'flat' : 'preserve-3d'");
     expect(reader).toContain('touch-pan-y');
     expect(reader).toContain('data-testid="panchang-book-sound"');
     expect(reader).toContain('prefers-reduced-motion');
