@@ -17,6 +17,7 @@ import {
   Music, Scissors, Sparkles, AlertCircle, Mic, Square
 } from 'lucide-react';
 import type { Mantra } from '../../core/japa/mantra_types';
+import { useBackToClose } from '../../core/ui/useBackToClose';
 import {
   saveCustomAudio,
   deleteCustomAudio,
@@ -304,6 +305,8 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
     }
   };
 
+  useBackToClose(isOpen, 'mala-audio-cutter', onClose);
+
   if (!isOpen || typeof document === 'undefined') return null;
 
   const cycleDuration = Math.max(0, cutEnd - cutStart);
@@ -311,39 +314,39 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
 
   return createPortal(
     <div
-      style={{ zIndex: 10015 }}
+      style={{ zIndex: 10045 }}
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[10015] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-[10045] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-xl bg-cosmic-950 border border-cosmic-gold/40 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
+      <div className="relative w-full max-w-xl bg-dj-surface text-dj-text border border-dj-accent/40 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
+        <div className="flex items-center justify-between border-b border-dj-line pb-4 mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-300">
+            <div className="p-2 rounded-xl bg-dj-accent/10 border border-dj-accent/30 text-dj-accent">
               <Scissors className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2">
+              <h3 className="text-lg font-bold text-dj-text flex items-center gap-2">
                 <span>{language === 'or' ? 'ମନ୍ତ୍ର ଅଡିଓ କଟର୍ ଓ ଲୁପର୍' : language === 'hi' ? 'मंत्र ऑडियो कटर एवं लूपर' : 'Mantra Audio Cutter & Looper'}</span>
               </h3>
-              <p className="text-xs text-amber-300/80 font-medium">
+              <p className="text-xs text-dj-accent/80 font-medium">
                 {mantraTitle}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-xl border border-dj-line text-dj-muted hover:text-dj-text hover:bg-dj-line/50 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Informational Guidance */}
-        <div className="bg-gradient-to-r from-amber-950/30 via-cosmic-900/40 to-amber-950/20 border border-amber-500/20 rounded-2xl p-3.5 mb-4 text-xs text-slate-300 leading-relaxed flex items-start gap-2.5">
-          <Sparkles className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+        <div className="bg-dj-accent/10 border border-dj-accent/20 rounded-2xl p-3.5 mb-4 text-xs text-dj-text/85 leading-relaxed flex items-start gap-2.5">
+          <Sparkles className="w-4 h-4 text-dj-accent shrink-0 mt-0.5" />
           <span>
             {language === 'or'
               ? 'YouTube ବା ଆପଣଙ୍କ ଫୋନ୍‌ରୁ ଡାଉନଲୋଡ୍ କରିଥିବା କୌଣସି ବି MP3/WAV ଅଡିଓ ବାଛନ୍ତୁ। ମନ୍ତ୍ରର ୧ ଥର ଉଚ୍ଚାରଣ ହେଉଥିବା ଆରମ୍ଭ (Start) ଓ ଶେଷ (End) ସେକେଣ୍ଡ ବାଛନ୍ତୁ। ଏହା ସ୍ୱୟଂଚାଳିତ ଭାବେ ୧୦୮ ଥର ଲୁପ୍‌ରେ ବାଜି ମାଳା ଗଣତି କରିବ।'
@@ -369,12 +372,12 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
 
         {/* File Picker or Active Audio Badge */}
         <div className="space-y-3 mb-5">
-          <label className="block text-xs font-semibold text-slate-300">
+          <label className="block text-xs font-semibold text-dj-text/85">
             {language === 'or' ? 'ଅଡିଓ ଫାଇଲ୍ ବାଛନ୍ତୁ (MP3 / WAV / M4A)' : language === 'hi' ? 'ऑडियो फ़ाइल चुनें (MP3 / WAV / M4A)' : 'Select Audio File (MP3 / WAV / M4A)'}
           </label>
           <div className="flex flex-col sm:flex-row items-center gap-3">
-            <label className="flex-1 w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-cosmic-900 border border-dashed border-amber-400/40 hover:border-amber-400 text-amber-200 text-xs font-bold cursor-pointer transition-all hover:bg-cosmic-800/80">
-              <Upload className="w-4 h-4 text-amber-400" />
+            <label className="flex-1 w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-dj-surface-2 border border-dashed border-dj-accent/40 hover:border-dj-accent text-dj-accent text-xs font-bold cursor-pointer transition-all hover:bg-dj-line/40">
+              <Upload className="w-4 h-4 text-dj-accent" />
               <span>
                 {selectedFile
                   ? selectedFile.name
@@ -396,8 +399,8 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
               onClick={() => void toggleMicRecording()}
               className={`px-3.5 py-3 rounded-2xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
                 isRecording
-                  ? 'bg-rose-600/80 border-rose-300 text-white animate-pulse'
-                  : 'bg-emerald-950/60 border-emerald-400/45 text-emerald-200 hover:bg-emerald-900/60'
+                  ? 'bg-dj-bad border-dj-bad text-dj-on-accent animate-pulse'
+                  : 'bg-dj-good/10 border-dj-good/45 text-dj-good hover:bg-dj-good/20'
               }`}
             >
               {isRecording ? <Square className="w-3.5 h-3.5 fill-current" /> : <Mic className="w-3.5 h-3.5" />}
@@ -412,7 +415,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
               <button
                 type="button"
                 onClick={handleDelete}
-                className="px-3.5 py-3 rounded-2xl bg-rose-950/40 border border-rose-500/30 hover:border-rose-400 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                className="px-3.5 py-3 rounded-2xl bg-dj-bad/10 border border-dj-bad/30 hover:border-dj-bad/40 text-dj-bad text-xs font-semibold flex items-center gap-1.5 transition-colors"
                 title="Remove custom audio"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -424,26 +427,26 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
 
         {/* Audio Player & Scrubbing */}
         {audioUrl ? (
-          <div className="bg-cosmic-900/60 border border-slate-800 rounded-2xl p-4 space-y-4 mb-5">
+          <div className="bg-dj-surface-2 border border-dj-line rounded-2xl p-4 space-y-4 mb-5">
             {/* Play / Pause & Time readout */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={togglePlay}
-                  className={`p-3 rounded-2xl flex items-center justify-center text-white transition-all ${
+                  className={`p-3 rounded-2xl flex items-center justify-center text-dj-on-accent transition-all ${
                     isPlaying
-                      ? 'bg-amber-600 shadow-lg shadow-amber-500/30'
-                      : 'bg-gradient-to-r from-amber-500 to-orange-500 shadow-lg shadow-amber-500/20 hover:scale-105'
+                      ? 'bg-dj-accent-2 shadow-lg shadow-dj-accent/30'
+                      : 'bg-dj-accent shadow-lg shadow-dj-accent/20 hover:scale-105'
                   }`}
                 >
                   {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
                 </button>
                 <div>
-                  <div className="text-sm font-bold text-slate-100 font-mono">
-                    {fmtSec(currentTime)} <span className="text-xs text-slate-400">/ {fmtSec(duration)}</span>
+                  <div className="text-sm font-bold text-dj-text font-mono">
+                    {fmtSec(currentTime)} <span className="text-xs text-dj-muted">/ {fmtSec(duration)}</span>
                   </div>
-                  <div className="text-[10px] text-amber-300 font-medium">
+                  <div className="text-[0.6875rem] text-dj-accent font-medium">
                     {isTestingCycle ? (language === 'or' ? '🔄 ୧ ଚକ୍ର ଲୁପ୍ ପରୀକ୍ଷା ଚାଲିଛି...' : language === 'hi' ? '🔄 1 चक्र लूप परीक्षण जारी...' : '🔄 Testing 1-cycle loop...') : ''}
                   </div>
                 </div>
@@ -453,9 +456,9 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
               <button
                 type="button"
                 onClick={testSingleCycle}
-                className="px-3 py-2 rounded-xl bg-violet-950/60 border border-violet-400/40 text-violet-200 text-xs font-bold hover:bg-violet-900/50 flex items-center gap-1.5 transition-colors"
+                className="px-3 py-2 rounded-xl bg-dj-pink/15 border border-dj-pink/40 text-dj-pink text-xs font-bold hover:bg-dj-pink/25 flex items-center gap-1.5 transition-colors"
               >
-                <RotateCcw className="w-3.5 h-3.5 text-violet-300" />
+                <RotateCcw className="w-3.5 h-3.5 text-dj-pink" />
                 <span>{language === 'or' ? '୧ ଚକ୍ର ପରୀକ୍ଷା' : language === 'hi' ? '1 चक्र टेस्ट' : 'Test Loop'}</span>
               </button>
             </div>
@@ -469,27 +472,27 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                 step={0.05}
                 value={currentTime}
                 onChange={(e) => handleSeek(parseFloat(e.target.value))}
-                className="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg appearance-none"
+                className="w-full accent-[rgb(var(--dj-accent))] cursor-pointer h-2 bg-dj-line/50 rounded-lg appearance-none"
               />
-              <div className="flex justify-between text-[10px] text-slate-500 font-mono">
+              <div className="flex justify-between text-[0.6875rem] text-dj-muted font-mono">
                 <span>00:00.0</span>
                 <span>{fmtSec(duration)}</span>
               </div>
             </div>
 
             {/* Loop Cutter Segment Markers */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800/80">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-dj-line">
               {/* Start Point */}
-              <div className="bg-cosmic-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-300">
+              <div className="bg-dj-surface-2 border border-dj-line rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold text-dj-text/85">
                   <span>{language === 'or' ? 'ଆରମ୍ଭ ବିନ୍ଦୁ (Start)' : language === 'hi' ? 'प्रारंभ समय (Start)' : 'Start Point'}</span>
-                  <span className="font-mono text-emerald-400">{fmtSec(cutStart)}</span>
+                  <span className="font-mono text-dj-good">{fmtSec(cutStart)}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setCutStart(prev => Math.max(0, parseFloat((prev - 0.2).toFixed(2))))}
-                    className="px-2 py-1 bg-slate-800 text-slate-200 rounded text-xs font-bold"
+                    className="px-2 py-1 bg-dj-line/50 text-dj-text rounded text-xs font-bold"
                   >
                     -0.2s
                   </button>
@@ -500,12 +503,12 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                     max={cutEnd}
                     value={cutStart}
                     onChange={(e) => setCutStart(Math.max(0, parseFloat(e.target.value) || 0))}
-                    className="flex-1 bg-cosmic-900 border border-slate-700 rounded px-2 py-1 text-xs text-center font-mono text-slate-100"
+                    className="flex-1 bg-dj-surface-2 border border-dj-line rounded px-2 py-1 text-xs text-center font-mono text-dj-text"
                   />
                   <button
                     type="button"
                     onClick={() => setCutStart(prev => Math.min(cutEnd - 0.2, parseFloat((prev + 0.2).toFixed(2))))}
-                    className="px-2 py-1 bg-slate-800 text-slate-200 rounded text-xs font-bold"
+                    className="px-2 py-1 bg-dj-line/50 text-dj-text rounded text-xs font-bold"
                   >
                     +0.2s
                   </button>
@@ -513,23 +516,23 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                 <button
                   type="button"
                   onClick={setStartToCurrent}
-                  className="w-full py-1.5 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold hover:bg-emerald-900/40 transition-colors"
+                  className="w-full py-1.5 rounded-lg bg-dj-good/10 border border-dj-good/30 text-dj-good text-[0.6875rem] font-semibold hover:bg-dj-good/20 transition-colors"
                 >
                   ⏱️ {language === 'or' ? `ଏହି ସମୟକୁ Start କରନ୍ତୁ (${currentTime.toFixed(1)}s)` : language === 'hi' ? `वर्तमान समय को Start करें (${currentTime.toFixed(1)}s)` : `Mark Current as Start (${currentTime.toFixed(1)}s)`}
                 </button>
               </div>
 
               {/* End Point */}
-              <div className="bg-cosmic-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-300">
+              <div className="bg-dj-surface-2 border border-dj-line rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold text-dj-text/85">
                   <span>{language === 'or' ? 'ଶେଷ ବିନ୍ଦୁ (End)' : language === 'hi' ? 'समाप्ति समय (End)' : 'End Point'}</span>
-                  <span className="font-mono text-amber-400">{fmtSec(cutEnd)}</span>
+                  <span className="font-mono text-dj-accent">{fmtSec(cutEnd)}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setCutEnd(prev => Math.max(cutStart + 0.2, parseFloat((prev - 0.2).toFixed(2))))}
-                    className="px-2 py-1 bg-slate-800 text-slate-200 rounded text-xs font-bold"
+                    className="px-2 py-1 bg-dj-line/50 text-dj-text rounded text-xs font-bold"
                   >
                     -0.2s
                   </button>
@@ -540,12 +543,12 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                     max={duration || 600}
                     value={cutEnd}
                     onChange={(e) => setCutEnd(Math.max(cutStart + 0.1, parseFloat(e.target.value) || 0))}
-                    className="flex-1 bg-cosmic-900 border border-slate-700 rounded px-2 py-1 text-xs text-center font-mono text-slate-100"
+                    className="flex-1 bg-dj-surface-2 border border-dj-line rounded px-2 py-1 text-xs text-center font-mono text-dj-text"
                   />
                   <button
                     type="button"
                     onClick={() => setCutEnd(prev => Math.min(duration || 600, parseFloat((prev + 0.2).toFixed(2))))}
-                    className="px-2 py-1 bg-slate-800 text-slate-200 rounded text-xs font-bold"
+                    className="px-2 py-1 bg-dj-line/50 text-dj-text rounded text-xs font-bold"
                   >
                     +0.2s
                   </button>
@@ -553,7 +556,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                 <button
                   type="button"
                   onClick={setEndToCurrent}
-                  className="w-full py-1.5 rounded-lg bg-amber-950/40 border border-amber-500/30 text-amber-300 text-[11px] font-semibold hover:bg-amber-900/40 transition-colors"
+                  className="w-full py-1.5 rounded-lg bg-dj-accent/10 border border-dj-accent/30 text-dj-accent text-[0.6875rem] font-semibold hover:bg-dj-accent/20 transition-colors"
                 >
                   ⏱️ {language === 'or' ? `ଏହି ସମୟକୁ End କରନ୍ତୁ (${currentTime.toFixed(1)}s)` : language === 'hi' ? `वर्तमान समय को End करें (${currentTime.toFixed(1)}s)` : `Mark Current as End (${currentTime.toFixed(1)}s)`}
                 </button>
@@ -561,39 +564,39 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
             </div>
 
             {/* Cycle summary duration badge */}
-            <div className="text-center bg-cosmic-950/80 border border-cosmic-gold/20 py-2 px-3 rounded-xl">
-              <span className="text-xs text-slate-400">
+            <div className="text-center bg-dj-surface-2 border border-dj-accent/20 py-2 px-3 rounded-xl">
+              <span className="text-xs text-dj-muted">
                 {language === 'or' ? '୧ ମନ୍ତ୍ର ଚକ୍ରର ଅବଧି: ' : language === 'hi' ? '1 मंत्र चक्र की अवधि: ' : '1-Cycle Recitation Length: '}
               </span>
-              <span className="text-sm font-bold font-mono text-cosmic-gold">
+              <span className="text-sm font-bold font-mono text-dj-accent">
                 {cycleDuration.toFixed(2)} {language === 'or' ? 'ସେକେଣ୍ଡ' : language === 'hi' ? 'सेकंड' : 'seconds'}
               </span>
-              <span className="text-[10px] text-slate-500 block mt-0.5">
+              <span className="text-[0.6875rem] text-dj-muted block mt-0.5">
                 (108× = {((cycleDuration * 108) / 60).toFixed(1)} {language === 'or' ? 'ମିନିଟ୍ ସାଧନା' : language === 'hi' ? 'मिनट साधना' : 'mins total sadhana'})
               </span>
             </div>
           </div>
         ) : (
-          <div className="border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-xs mb-5 space-y-2">
-            <Music className="w-8 h-8 mx-auto text-slate-600 mb-1" />
+          <div className="border border-dj-line rounded-2xl p-8 text-center text-dj-muted text-xs mb-5 space-y-2">
+            <Music className="w-8 h-8 mx-auto text-dj-muted mb-1" />
             <p>{language === 'or' ? 'କୌଣସି ଅଡିଓ ଫାଇଲ୍ ବଛାଯାଇନାହିଁ। ଉପରୁ ଏକ MP3 ବାଛନ୍ତୁ।' : language === 'hi' ? 'कोई ऑडियो फ़ाइल नहीं चुनी गई। ऊपर से एक MP3 चुनें।' : 'No audio file selected yet. Please upload an MP3 above.'}</p>
           </div>
         )}
 
         {/* Error / Status Message */}
         {statusMsg && (
-          <div className="p-3 mb-4 rounded-xl bg-amber-950/50 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
+          <div className="p-3 mb-4 rounded-xl bg-dj-accent/10 border border-dj-accent/30 text-dj-accent text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-dj-accent" />
             <span>{statusMsg}</span>
           </div>
         )}
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-800">
+        <div className="flex items-center justify-end gap-3 pt-2 border-t border-dj-line">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 text-xs font-semibold hover:bg-slate-800 transition-colors"
+            className="px-4 py-2.5 rounded-xl border border-dj-line text-dj-text/85 text-xs font-semibold hover:bg-dj-line/50 transition-colors"
           >
             {language === 'or' ? 'ବାତିଲ୍ କରନ୍ତୁ' : language === 'hi' ? 'रद्द करें' : 'Cancel'}
           </button>
@@ -602,7 +605,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
             type="button"
             disabled={!audioUrl || isSaving}
             onClick={handleSave}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-xs font-black flex items-center gap-2 shadow-lg shadow-amber-500/25 hover:from-amber-400 hover:to-orange-400 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+            className="px-5 py-2.5 rounded-xl bg-dj-accent text-dj-on-accent text-xs font-black flex items-center gap-2 shadow-lg shadow-dj-accent/25  disabled:opacity-50 disabled:cursor-not-allowed transition-all"
           >
             <Check className="w-4 h-4" />
             <span>

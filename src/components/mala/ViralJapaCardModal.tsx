@@ -5,6 +5,7 @@ import { toOdiaScript } from '../../localization/odiaTranslit';
 import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
+import { useBackToClose } from '../../core/ui/useBackToClose';
 
 export type ViralJapaTheme = 'rudra_vibhuti' | 'swarna_saffron' | 'vaishnava_tulasi';
 
@@ -350,6 +351,8 @@ export const ViralJapaCardModal: React.FC<Props> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  useBackToClose(open, 'mala-japa-card', onClose);
+
   if (!open || typeof document === 'undefined') return null;
 
   const handleDownload = () => {
@@ -384,24 +387,24 @@ export const ViralJapaCardModal: React.FC<Props> = ({
 
   return createPortal(
     <div
-      style={{ zIndex: 10010 }}
+      style={{ zIndex: 10040 }}
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[10010] bg-black/85 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-[10040] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-end sm:justify-center p-3 sm:p-5 overflow-y-auto"
     >
-      <div className="w-full max-w-lg rounded-3xl border border-amber-400/40 bg-gradient-to-b from-[#11172a] via-[#090d1a] to-[#04060d] p-4 sm:p-5 shadow-2xl space-y-3.5">
+      <div className="w-full max-w-lg rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5 shadow-2xl space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-300" />
-            <h3 className="text-sm sm:text-base font-black text-amber-100">
+            <Sparkles className="w-4 h-4 text-dj-accent" />
+            <h3 className="text-sm sm:text-base font-black text-dj-text">
               {L('WhatsApp ୧୦୮ ଜପ ଆଶୀର୍ବାଦ କାର୍ଡ', 'WhatsApp १०८ जप आशीर्वाद कार्ड', 'WhatsApp 108 Japa Blessing Card')}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-white/10 text-slate-200 hover:bg-rose-500/30 cursor-pointer"
+            className="grid h-11 w-11 place-items-center rounded-xl border border-dj-line bg-dj-surface-2 text-dj-text cursor-pointer"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -414,10 +417,10 @@ export const ViralJapaCardModal: React.FC<Props> = ({
               key={tk}
               type="button"
               onClick={() => setTheme(tk)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 min-h-[2.25rem] px-3 py-1 rounded-full border text-[0.6875rem] font-bold cursor-pointer ${
                 theme === tk
-                  ? 'border-amber-300 bg-amber-400/20 text-amber-100'
-                  : 'border-white/15 bg-white/5 text-slate-300'
+                  ? 'border-dj-accent bg-dj-accent/15 text-dj-text'
+                  : 'border-dj-line bg-dj-surface-2 text-dj-muted'
               }`}
             >
               <span className={`w-2.5 h-2.5 rounded-full bg-gradient-to-br ${CARD_THEMES[tk].swatch}`} />
@@ -426,7 +429,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
           ))}
         </div>
 
-        <div className="rounded-2xl overflow-hidden border border-amber-400/35 bg-black/50 max-h-[55vh] flex items-center justify-center">
+        <div className="rounded-2xl overflow-hidden dj-stage border border-dj-line max-h-[55vh] flex items-center justify-center">
           {dataUrl && (
             <img
               src={dataUrl}
@@ -441,7 +444,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
             type="button"
             disabled={busy || !dataUrl}
             onClick={() => void handleWhatsAppShare()}
-            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black text-xs cursor-pointer"
+            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-good text-dj-on-accent font-black text-xs cursor-pointer"
           >
             <MessageCircle className="w-4 h-4" />
             <span>{L('WhatsApp Status ସେୟାର', 'WhatsApp पर शेयर करें', 'Share on WhatsApp')}</span>
@@ -450,7 +453,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
             type="button"
             disabled={!dataUrl}
             onClick={handleDownload}
-            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
+            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-accent text-dj-on-accent font-black text-xs cursor-pointer"
           >
             <Download className="w-4 h-4" />
             <span>{L('HD PNG ଡାଉନଲୋଡ୍', 'HD PNG डाउनलोड', 'Download HD PNG')}</span>
