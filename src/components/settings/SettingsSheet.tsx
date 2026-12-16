@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Bell,
+  BookOpen,
   Box,
   Check,
   ChevronRight,
@@ -28,6 +29,7 @@ import { ODISHA_CITIES, type OdishaCityLocation } from '../../core/panjika/odia_
 import { THEMES, TEXT_SIZES, THREE_D_QUALITIES, useAppearance } from '../../core/ui/appearance';
 import { requestAppTour } from '../../core/ui/appTour';
 import { saveLensSetting, useLensOn } from '../../core/ui/zoomLens';
+import { PAGE_TURN_SPEED_MAX, PAGE_TURN_SPEED_MIN, savePageTurn, usePageTurn } from '../../core/ui/pageTurn';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
 import { NOTIFICATION_SOUND_TITLE, SacredBellRingtoneModal } from '../common/SacredBellRingtoneModal';
 import { playQuickHeaderBellChime } from '../../core/audio/sacredRingtoneEngine';
@@ -83,6 +85,7 @@ interface SettingsSheetProps {
 export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) => {
   const { language, setLanguage } = useI18n();
   const commerce = useCommerce();
+  const pageTurn = usePageTurn();
   const [appearance, setAppearance] = useAppearance();
   const lensOn = useLensOn();
   const pick = (t: Tri) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
@@ -278,6 +281,50 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
               <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-[left] ${lensOn ? 'left-6' : 'left-1'}`} />
             </span>
           </button>
+
+          {/* Page turn (calendar months and every book) */}
+          <Section icon={<BookOpen className="w-5 h-5" />} title={pick({ or: 'ପୃଷ୍ଠା ଓଲଟା', hi: 'पन्ना पलटना', en: 'Page turn' })}>
+            <div className="grid grid-cols-2 gap-2">
+              {(['curl', 'swing'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  data-testid={`settings-page-turn-${st}`}
+                  aria-pressed={pageTurn.style === st}
+                  onClick={() => savePageTurn({ style: st })}
+                  className={`flex flex-col items-center justify-center ${chip(pageTurn.style === st)}`}
+                >
+                  <span className="text-base">
+                    {st === 'curl'
+                      ? pick({ or: 'କାଗଜ ମୋଡ଼', hi: 'कागज़ मुड़े', en: 'Paper curl' })
+                      : pick({ or: 'ପୂରା ପୃଷ୍ଠା ଘୂରେ', hi: 'पूरा पन्ना घूमे', en: 'Whole page swings' })}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <label className="block">
+              <span className="flex items-center justify-between text-sm text-dj-muted">
+                <span>{pick({ or: 'ଗତି', hi: 'गति', en: 'Speed' })}</span>
+                <span className="font-semibold text-dj-text">
+                  {pageTurn.speed < 0.85
+                    ? pick({ or: 'ଧୀରେ', hi: 'धीरे', en: 'Slow' })
+                    : pageTurn.speed > 1.25
+                    ? pick({ or: 'ଶୀଘ୍ର', hi: 'तेज़', en: 'Fast' })
+                    : pick({ or: 'ସାଧାରଣ', hi: 'सामान्य', en: 'Normal' })}
+                </span>
+              </span>
+              <input
+                type="range"
+                data-testid="settings-page-turn-speed"
+                min={PAGE_TURN_SPEED_MIN}
+                max={PAGE_TURN_SPEED_MAX}
+                step={0.25}
+                value={pageTurn.speed}
+                onChange={(e) => savePageTurn({ speed: Number(e.target.value) })}
+                className="mt-2 h-11 w-full cursor-pointer accent-[rgb(var(--dj-accent))]"
+              />
+            </label>
+          </Section>
 
           {/* 3D quality */}
           <Section icon={<Box className="w-5 h-5" />} title={pick({ or: '3D ଗୁଣବତ୍ତା', hi: '3D क्वालिटी', en: '3D quality' })}>

@@ -6,6 +6,7 @@
 // ============================================================================
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type BookFlip, type FlipDir, flipDurationMs, flipEase, flipPose, shouldCompleteDrag } from '../panjika/bookFlip';
+import { applyCurl, curlEase, turnMs, usePageTurn } from '../../core/ui/pageTurn';
 import { playPageTurnSound } from '../../core/audio/pageTurnSound';
 
 type TurnRequest = { step: FlipDir } | { jump: number };
@@ -76,11 +77,32 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
   const landRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const suppressClickRef = useRef(false);
+  // Paper curl (Settings → Page turn) on one-page phones; a two-page spread keeps the swing.
+  const turnPref = usePageTurn();
+  const curlOn = turnPref.style === 'curl' && !isSpread;
+  const curlRef = useRef(curlOn);
+  curlRef.current = curlOn;
+  const faceRef = useRef<HTMLDivElement | null>(null);
+  const flapRef = useRef<HTMLDivElement | null>(null);
+  const flapShadeRef = useRef<HTMLDivElement | null>(null);
+  const foldShadeRef = useRef<HTMLDivElement | null>(null);
+  const curlSizeRef = useRef({ id: -1, w: 320, h: 480 });
 
   const paint = useCallback((p: number) => {
     const f = flipRef.current;
     const leaf = leafRef.current;
     if (!f || !leaf) return;
+    if (curlRef.current) {
+      if (curlSizeRef.current.id !== f.id) {
+        const box = leaf.getBoundingClientRect();
+        curlSizeRef.current = { id: f.id, w: box.width || 320, h: box.height || 480 };
+      }
+      const { w, h } = curlSizeRef.current;
+      leaf.style.transform = 'none';
+      applyCurl({ keep: faceRef.current, flap: flapRef.current, flapShade: flapShadeRef.current, foldShade: foldShadeRef.current }, f.dir === 'next' ? p : 1 - p, w, h);
+      if (castRef.current) castRef.current.style.opacity = '0';
+      return;
+    }
     const pose = flipPose(p, f.dir, liveRef.current.spread);
     leaf.style.transform = `rotateY(${pose.rotateDeg.toFixed(2)}deg)`;
     const shade = pose.leafShade.toFixed(3);
@@ -220,7 +242,7 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
     paint(progressRef.current);
     if (f.mode === 'auto') {
       const spread = liveRef.current.spread;
-      animateTo(1, flipDurationMs(spread, f.quick), (t) => flipEase(t, f.dir, spread), finishFlip);
+      animateTo(1, turnMs(flipDurationMs(spread, f.quick) * (curlRef.current ? 1.15 : 1)), curlRef.current ? curlEase : (t) => flipEase(t, f.dir, spread), finishFlip);
     }
   }, [flip?.id]);
 
@@ -375,7 +397,7 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
       const done = !cancelled && shouldCompleteDrag(p, d.v);
       const rest = done ? 1 - p : p;
       const ms = Math.max(140, rest * (liveRef.current.spread ? 620 : 480));
-      animateTo(done ? 1 : 0, ms, easeOutCubic, done ? finishFlip : cancelFlip);
+      animateTo(done ? 1 : 0, turnMs(ms), easeOutCubic, done ? finishFlip : cancelFlip);
       return;
     }
     if (d.state === 'pending' && !d.animate && !cancelled) {
@@ -402,6 +424,11 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
     backShadeRef,
     castRef,
     landRef,
+    curl: curlOn,
+    faceRef,
+    flapRef,
+    flapShadeRef,
+    foldShadeRef,
     /** For the scrolling area around the book. */
     dragProps: {
       onPointerDown,

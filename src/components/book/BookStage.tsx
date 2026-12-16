@@ -42,7 +42,7 @@ interface Props {
 }
 
 export const BookStage: React.FC<Props> = ({ turn, total, testId, sizer, renderSheet, className = '', style, onClick, depth = 1 }) => {
-  const { isSpread, viewStart, flip, bookRef, leafRef, frontShadeRef, backShadeRef, castRef, landRef } = turn;
+  const { isSpread, viewStart, flip, bookRef, leafRef, frontShadeRef, backShadeRef, castRef, landRef, curl, faceRef, flapRef, flapShadeRef, foldShadeRef } = turn;
   const columns = isSpread ? 'grid-cols-2 gap-1.5' : 'grid-cols-1';
   const layout = flip ? flipLayout(flip, total, isSpread) : null;
   const baseSheets: SheetPage[] = layout ? layout.base : isSpread ? [viewStart, viewStart + 1 < total ? viewStart + 1 : null] : [viewStart];
@@ -93,7 +93,7 @@ export const BookStage: React.FC<Props> = ({ turn, total, testId, sizer, renderS
             style={{
               gridColumn: layout.leafCol + 1,
               gridRow: 1,
-              transformStyle: 'preserve-3d',
+              transformStyle: curl ? 'flat' : 'preserve-3d',
               transformOrigin: layout.hingeRight
                 ? `calc(100% + ${SPINE_HALF_GAP}) 50%`
                 : isSpread
@@ -102,8 +102,26 @@ export const BookStage: React.FC<Props> = ({ turn, total, testId, sizer, renderS
               willChange: 'transform',
             }}
           >
-            <div className="relative grid min-w-0 grid-cols-1 items-stretch [grid-area:1/1]" style={FACE_STYLE}>
+            {curl && (
+              <div
+                className="relative grid min-w-0 grid-cols-1 items-stretch [grid-area:1/1]"
+                style={{ transformStyle: 'flat', filter: 'drop-shadow(-5px 6px 9px rgb(40 25 10 / 0.38))', zIndex: 2 }}
+              >
+                {/* The folded-over corner: the back of the paper, mirrored across the fold. */}
+                <div
+                  ref={flapRef}
+                  data-testid={`${testId}-flap`}
+                  className="absolute inset-0 overflow-hidden rounded-[0.5rem]"
+                  style={{ transformOrigin: '0 0', visibility: 'hidden', background: '#f7eedb', willChange: 'transform, clip-path' }}
+                >
+                  <div className="grid h-full opacity-[0.12]">{renderSheet(layout.front, false)}</div>
+                  <div ref={flapShadeRef} className="absolute inset-0" />
+                </div>
+              </div>
+            )}
+            <div ref={faceRef} className="relative grid min-w-0 grid-cols-1 items-stretch [grid-area:1/1]" style={FACE_STYLE}>
               {renderSheet(layout.front, false)}
+              {curl && <div ref={foldShadeRef} className="pointer-events-none absolute inset-0" />}
               <LeafGutter spineOnRight={layout.hingeRight} />
               <div
                 ref={frontShadeRef}

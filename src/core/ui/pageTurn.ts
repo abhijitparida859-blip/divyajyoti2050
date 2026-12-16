@@ -1,7 +1,7 @@
 // ============================================================================
-//  PAGE TURN — how the calendar's month pages turn (Settings → Page turn).
+//  PAGE TURN — how the calendar's month pages and every book (Panchang book, PDF books, FlowBook) turn (Settings → Page turn).
 //  style 'curl'  : the page bends from its lower corner and peels off like paper.
-//  style 'swing' : the page swings round the spine as one flat sheet (the older look).
+//  style 'swing' : the page swings round the spine as one flat sheet (two-page spreads always swing).
 //  speed         : 0.5 (slow) … 2 (quick); 1 is the normal speed. Every page turn in the app
 //                  (calendar, Panchang book, PDF books) takes its time from turnMs().
 //  The curl geometry below is plain maths (no DOM), so it can be tested.
@@ -145,3 +145,39 @@ export function curlPose(q: number, w: number, h: number): CurlPose {
 
 export const polygonCss = (pts: readonly Pt[]): string =>
   pts.length < 3 ? 'polygon(0 0, 0 0, 0 0)' : `polygon(${pts.map((p) => `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px`).join(', ')})`;
+
+/** The elements of a curling page: the part lying flat, the folded-over flap and their shading. */
+export interface CurlElements {
+  keep: HTMLElement | null;
+  flap: HTMLElement | null;
+  flapShade?: HTMLElement | null;
+  foldShade?: HTMLElement | null;
+}
+
+/** Draws one frame of the paper curl at progress q (0 flat → 1 gone off the left edge). */
+export function applyCurl(els: CurlElements, q: number, w: number, h: number): CurlPose {
+  const pose = curlPose(q, w, h);
+  if (els.keep) {
+    els.keep.style.transform = 'none';
+    els.keep.style.clipPath = polygonCss(pose.keep);
+  }
+  const angle = `${((Math.atan2(pose.normal.x, -pose.normal.y) * 180) / Math.PI).toFixed(1)}deg`;
+  if (els.flap) {
+    els.flap.style.transform = pose.flat ? 'none' : pose.mirror;
+    els.flap.style.clipPath = polygonCss(pose.lifted);
+    els.flap.style.visibility = pose.flat || pose.lifted.length < 3 ? 'hidden' : 'visible';
+  }
+  // Light on the back of the paper: bright at the fold, darker toward the lifted corner.
+  if (els.flapShade) {
+    els.flapShade.style.background = `linear-gradient(${angle}, rgb(255 255 255 / 0.35), rgb(0 0 0 / 0.04) 45%, rgb(0 0 0 / 0.2))`;
+  }
+  // The part still lying flat darkens a little toward the fold.
+  if (els.foldShade) {
+    const k = Math.min(1, pose.reach / Math.max(1, w * 0.6));
+    els.foldShade.style.background = `linear-gradient(${angle}, rgb(0 0 0 / 0) 55%, rgb(0 0 0 / ${(0.22 * k).toFixed(3)}))`;
+  }
+  return pose;
+}
+
+/** Ease for an automatic curl: slow lift, quick middle, soft landing. */
+export const curlEase = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
