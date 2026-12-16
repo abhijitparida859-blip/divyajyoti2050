@@ -1,6 +1,7 @@
 // Pictures for the printed page, made on the phone: app-drawn scenes and the user's own photos.
 import { PHOTO_SCENIC_FRAMES, type ScenicLandscapeKind } from '../../core/social/scenicFramesCatalog';
 import { paintScenePanorama } from '../../core/social/sceneArt';
+import { paintBirdScenery, type SceneryRegion } from '../../core/print/birdScenery';
 
 const SCALE = 2;
 const sceneCache = new Map<string, string>();
@@ -17,6 +18,23 @@ export function scenePicture(kind: ScenicLandscapeKind, w: number, h: number): s
   const ctx = canvas.getContext('2d');
   if (!ctx || !frame) return '';
   paintScenePanorama(ctx, { x: 0, y: 0, w: canvas.width, h: canvas.height }, frame, 1.8, false);
+  const url = canvas.toDataURL('image/jpeg', 0.92);
+  sceneCache.set(key, url);
+  return url;
+}
+
+/** The app's own scenery with birds for a region and month (core/print/birdScenery.ts). */
+export function birdScenePicture(region: SceneryRegion, month: number, w: number, h: number): string {
+  if (typeof document === 'undefined') return '';
+  const key = `birds|${region}|${month}|${w}x${h}`;
+  const hit = sceneCache.get(key);
+  if (hit) return hit;
+  const canvas = document.createElement('canvas');
+  canvas.width = w * SCALE;
+  canvas.height = h * SCALE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  paintBirdScenery(ctx, canvas.width, canvas.height, region, month);
   const url = canvas.toDataURL('image/jpeg', 0.92);
   sceneCache.set(key, url);
   return url;
