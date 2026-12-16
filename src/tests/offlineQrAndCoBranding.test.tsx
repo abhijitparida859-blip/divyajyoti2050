@@ -72,7 +72,8 @@ describe('Offline ISO/IEC 18004 QR Engine & Pandit/Business Co-Branding Stamp', 
     expect(qrHtml).toContain('SCAN');
 
     const stampEn = renderToStaticMarkup(<DivyaJyotiCoBrandStamp language="en" compact />);
-    expect(stampEn).toContain('Certified by DivyaJyoti Vedic Engine');
+    expect(stampEn).toContain('Made with the DivyaJyoti app');
+    expect(stampEn).not.toMatch(/certified/i);
     expect(stampEn).toContain('Google Play');
 
     if (typeof window === 'undefined') {

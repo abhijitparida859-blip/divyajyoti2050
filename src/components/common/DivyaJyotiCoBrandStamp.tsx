@@ -54,8 +54,8 @@ interface StampProps {
 }
 
 /**
- * Subtle, Royal 5% Prestige Co-Branding Seal placed on Pandit/Acharya & Business Prints.
- * Gives 95% spotlight to the Pandit/Shopkeeper while organically promoting DivyaJyoti on Google Play.
+ * Small co-branding seal on Pandit/Acharya and business prints: says the page was made with the app
+ * (never that anything is "certified" or "proven").
  */
 export const DivyaJyotiCoBrandStamp: React.FC<StampProps> = ({
   language,
@@ -65,15 +65,15 @@ export const DivyaJyotiCoBrandStamp: React.FC<StampProps> = ({
   const label =
     language === 'or'
       ? compact
-        ? 'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ଇଞ୍ଜିନ୍ ଦ୍ୱାରା ପ୍ରମାଣିତ • Google Play'
-        : 'ଶାସ୍ତ୍ରୀୟ ଗଣନା ପ୍ରମାଣିତ: ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ଇଞ୍ଜିନ୍ • Google Play ରେ ଉପଲବ୍ଧ'
+        ? 'ଦିବ୍ୟଜ୍ୟୋତି ଆପ୍‌ରେ ପ୍ରସ୍ତୁତ • Google Play'
+        : 'ଦିବ୍ୟଜ୍ୟୋତି ଆପ୍‌ରେ ପ୍ରସ୍ତୁତ • Google Play ରେ ଉପଲବ୍ଧ'
       : language === 'hi'
       ? compact
-        ? 'दिव्यज्योति वैदिक इंजन द्वारा प्रमाणित • Google Play'
-        : 'शास्त्रीय गणना प्रमाणित: दिव्यज्योति वैदिक इंजन • Google Play पर उपलब्ध'
+        ? 'दिव्यज्योति ऐप से बना • Google Play'
+        : 'दिव्यज्योति ऐप से बना • Google Play पर उपलब्ध'
       : compact
-      ? 'Certified by DivyaJyoti Vedic Engine • Google Play'
-      : 'Shastric Calculation Certified by DivyaJyoti Vedic Engine • Get App on Google Play';
+      ? 'Made with the DivyaJyoti app • Google Play'
+      : 'Made with the DivyaJyoti app • Get it on Google Play';
 
   const isDark = theme === 'dark_bar';
 

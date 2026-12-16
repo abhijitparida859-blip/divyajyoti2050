@@ -255,7 +255,7 @@ describe('Jataka Daily Rashifala, 10 Ringtones, Tajika Year & 3-Edition PDF Audi
         </I18nProvider>
       );
       expect(stHtml).toContain(`data-chart-style="${st}"`);
-      expect((stHtml.match(/class="kundali-sheet-page/g) || []).length).toBe(5);
+      expect((stHtml.match(/class="kundali-sheet-page/g) || []).length).toBe(6);
       expect(/[\u0900-\u0963\u0966-\u097F]/.test(stripTags(stHtml))).toBe(false);
     }
 

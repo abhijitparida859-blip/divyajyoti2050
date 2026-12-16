@@ -1,7 +1,7 @@
 // ============================================================================
 //  Fits every sheet of a report (Kundali, Milan) on its A4 page, for the screen and the PDF alike.
 //  Too much on a page: it gets smaller. Free space: letters and graphs grow (up to 1.4x),
-//  so there is no empty half page. The cover lays itself out and only ever shrinks.
+//  so there is no empty half page. The covers ('front' and 'cover') lay themselves out and only ever shrink.
 //  Every step writes to all pages first and measures after, so the browser lays the book out
 //  about ten times in all, not ten times per page (the full edition has 43 pages).
 // ============================================================================
@@ -42,7 +42,7 @@ function fitPages(sheets: HTMLElement[], names: SheetNames): void {
     if (!frame || !fit) return [];
     const inner = (names.inner && pg.querySelector<HTMLElement>(names.inner)) || fit;
     const footer = pg.querySelector<HTMLElement>(names.footer);
-    return [{ pg, frame, fit, inner, footer, cover: pg.dataset.pageId === 'cover', availH: 0, availW: 0, scale: 1 }];
+    return [{ pg, frame, fit, inner, footer, cover: pg.dataset.pageId === 'cover' || pg.dataset.pageId === 'front', availH: 0, availW: 0, scale: 1 }];
   });
   const setScale = (fit: HTMLElement, k: number) => {
     fit.style.transform = k === 1 ? '' : `scale(${k.toFixed(4)})`;
@@ -56,7 +56,8 @@ function fitPages(sheets: HTMLElement[], names: SheetNames): void {
     setScale(fit, 1);
   });
 
-  const live = pages.filter(({ frame }) => frame.clientHeight >= 250 && frame.clientWidth >= 250);
+  // The front cover draws itself to the exact page size: it is never scaled.
+  const live = pages.filter(({ pg, frame }) => pg.dataset.pageId !== 'front' && frame.clientHeight >= 250 && frame.clientWidth >= 250);
   const sparse = live.filter((p) => {
     const cs = window.getComputedStyle(p.frame);
     const padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
@@ -90,7 +91,7 @@ function fitPages(sheets: HTMLElement[], names: SheetNames): void {
 
   // Free space: bigger letters and graphs (up to 1.4x) instead of an empty half page.
   const growing = live
-    .filter((p) => !p.cover && p.inner.scrollHeight * p.scale < p.availH * 0.95)
+    .filter((p) => !p.cover && p.inner.scrollHeight * p.scale < p.availH * 0.985)
     .map((p) => ({ p, lo: p.scale, hi: 1.4, k: 1.4, best: p.scale, margin: p.fit.style.marginBottom }));
   for (let round = 0; round < 6; round++) {
     growing.forEach((g) => {

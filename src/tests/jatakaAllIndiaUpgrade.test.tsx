@@ -317,7 +317,7 @@ describe('All-India Janma Kundali (#jataka) 1900–2150 Comprehensive Audit', ()
       expect(pdfHtml).toContain('Shri Kashi Jyotish Kendra');
       expect(pdfHtml).toContain('data-testid="offline-qr-badge"');
       expect(pdfHtml).toContain('data-testid="divyajyoti-cobrand-stamp"');
-      expect((pdfHtml.match(/class="kundali-sheet-page/g) || []).length).toBe(5);
+      expect((pdfHtml.match(/class="kundali-sheet-page/g) || []).length).toBe(6);
       expect(/[\u0B00-\u0B7F\u0900-\u097F]/.test(stripTags(pdfHtml))).toBe(false);
     }
 

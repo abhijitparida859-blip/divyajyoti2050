@@ -49,7 +49,7 @@ describe('Jataka Kundali Grantha PDF & Print Preview', () => {
     );
 
     const shortPages = (htmlShort.match(/class="kundali-sheet-page/g) || []).length;
-    expect(shortPages).toBe(5);
+    expect(shortPages).toBe(6);
     expect(htmlShort).toContain('2000-04-04');
     expect(htmlShort).toContain('ରଘୁନାଥପୁର');
     expect(htmlShort).toContain('ଅଧ୍ୟାୟ ୬');
