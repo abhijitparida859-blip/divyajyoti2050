@@ -20,9 +20,9 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
   const grid = printMode ? '#e7e5e4' : '#334155';
   const boxCls = printMode
     ? 'book-chart-box'
-    : 'rounded-2xl border border-cosmic-gold/30 bg-gradient-to-br from-slate-900/85 via-cosmic-900/80 to-indigo-950/60 p-4 shadow-[0_14px_34px_rgba(2,6,23,0.55),inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-amber-400/50 transition-all';
-  const titleCls = printMode ? 'book-chart-title' : 'text-sm font-black text-slate-100 mb-1';
-  const subCls = printMode ? 'book-chart-sub' : 'text-[11px] text-slate-400 mb-2';
+    : 'rounded-2xl border border-dj-accent/30 bg-dj-surface p-4 shadow-[0_14px_34px_rgba(2,6,23,0.55),inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-amber-400/50 transition-all';
+  const titleCls = printMode ? 'book-chart-title' : 'text-sm font-black text-dj-text mb-1';
+  const subCls = printMode ? 'book-chart-sub' : 'text-[11px] text-dj-muted mb-2';
 
   const pick = (o: { en: string; hi: string; or: string }) => o[language as 'or'] || o.en;
   const shortKootaName = (k: { key: string; name: { en: string; hi: string; or: string } }) => {

@@ -25,6 +25,7 @@ export default {
           good: 'rgb(var(--dj-good) / <alpha-value>)',
           bad: 'rgb(var(--dj-bad) / <alpha-value>)',
           info: 'rgb(var(--dj-info) / <alpha-value>)',
+          pink: 'rgb(var(--dj-pink) / <alpha-value>)',
         }
       },
       fontFamily: {
