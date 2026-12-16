@@ -1,0 +1,1 @@
+import{dH as e,v as a,fC as t}from"./index-CN-va30y.js";function m({kind:r}){const s=e.find(n=>n.sceneKind===r&&!n.premium)??e[0];return a.jsx(t,{frame:s,className:"rounded-none"})}export{m as default};
