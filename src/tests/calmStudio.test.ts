@@ -92,14 +92,17 @@ describe('CalmStudio — Real Panchanga, Trilingual Script Purity & Catalog Inte
     expect(html).not.toMatch(/[\u0B00-\u0B7F]/);
   });
 
-  it('renders CalmStudio in English with live location and required frequencies', () => {
+  it('renders CalmStudio in English with the live city and no pitch numbers or healing claims', () => {
     setMockLang('en');
     const html = renderToString(
       React.createElement(I18nProvider, null, React.createElement(CalmStudio))
     );
 
     expect(html).toContain('Puri (Srikshetra)');
-    expect(html).toContain('432Hz');
-    expect(html).toContain('136.1Hz');
+    expect(html).not.toMatch(/\d\s?Hz/);
+    const text = html.replace(/<[^>]+>/g, ' ');
+    expect(text).not.toMatch(/Solfeggio|Schumann|Cousto|Proven Benefits|Cosmic Octave|synthesi[sz]er|heal/i);
+    expect(html).toContain('Om drone');
+    expect(html).toContain('My breath pattern');
   });
 });
