@@ -1,4 +1,5 @@
-import { calculateBirthChart } from '../jataka/kundali_engine';
+import { calculateBirthChart, parseDateTimeWithTimezone } from '../jataka/kundali_engine';
+import { resolveBirthTzOffset } from '../geo/birthTimeZone';
 import type { PlanetName } from '../../types/jataka';
 import type { VaultKundaliProfile } from '../commerce/entitlementService';
 import type { OdishaCityLocation } from '../panjika/odia_calendar_engine';
@@ -24,7 +25,7 @@ export const AMBIENT_LAYERS: AmbientSoundDef[] = [
     icon: '🌧️',
     accent: '#38BDF8',
     name: { or: 'ମନ୍ଦିର ଅଗଣା ବର୍ଷା', hi: 'मंदिर आँगन वर्षा', en: 'Courtyard Rain' },
-    desc: { or: 'ଶାନ୍ତ ମନ ଓ ଯୋଗନିଦ୍ରା ପାଇଁ ସ୍ନିଗ୍ଧ ବର୍ଷା ଧ୍ୱନି।', hi: 'शांत मन व योगनिद्रा हेतु कोमल वर्षा नाद।', en: 'Warm soothing rainfall synthesis for quiet unwind.' },
+    desc: { or: 'ଶାନ୍ତ ମନ ଓ ଯୋଗନିଦ୍ରା ପାଇଁ ସ୍ନିଗ୍ଧ ବର୍ଷା ଧ୍ୱନି।', hi: 'शांत मन व योगनिद्रा हेतु कोमल वर्षा नाद।', en: 'Soft rain on a temple courtyard, made by the app.' },
   },
   {
     id: 'ganga',
@@ -45,14 +46,14 @@ export const AMBIENT_LAYERS: AmbientSoundDef[] = [
     icon: '🪕',
     accent: '#F59E0B',
     name: { or: 'ଶାସ୍ତ୍ରୀୟ ତାନପୁରା', hi: 'शास्त्रीय तानपुरा', en: 'Vedic Tanpura Sa-Pa' },
-    desc: { or: '୧୩୬.୧ Hz ସା-ପା-ସା ସ୍ତରର ମନ୍ତ୍ର ସାଧନା ନାଦ।', hi: '१३६.१ Hz सा-पा-सा मंत्र व जप तानपुरा।', en: 'Harmonic Sa-Pa-Sa classical drone for mantra and sitting.' },
+    desc: { or: 'ସା-ପା-ସା ତାନପୁରା, ମନ୍ତ୍ର ଓ ଜପ ପାଇଁ।', hi: 'सा-पा-सा तानपुरा, मंत्र व जप के लिए।', en: 'Sa-Pa-Sa tanpura drone for mantra and sitting.' },
   },
   {
     id: 'bowl',
     icon: '🔔',
     accent: '#A855F7',
     name: { or: 'ହିମାଳୟ କଂସା ଘଣ୍ଟି', hi: 'हिमालयी कांस्य पात्र', en: 'Himalayan Bowl' },
-    desc: { or: 'ମଧୁର କଂସା-ପାତ୍ର ଅନୁନାଦ ଓ ଆଜ୍ଞା ଚକ୍ର ସ୍ଥିରତା।', hi: 'मधुर कांस्य-पात्र अनुनाद व आज्ञा चक्र एकाग्रता।', en: 'Overtones of hammered Himalayan bronze singing bowls.' },
+    desc: { or: 'କଂସା ପାତ୍ରର ମଧୁର ଗୁଞ୍ଜନ।', hi: 'कांसे के पात्र की मधुर गूँज।', en: 'The ring of a bronze singing bowl, made by the app.' },
   },
 ];
 
@@ -85,125 +86,128 @@ export interface GrahaSoundPreset {
   benefit: Record<'or' | 'hi' | 'en', string>;
 }
 
+// One plan per graha: its mantra, a breath practice and a soft background (tradition: the mantras
+// are the classical beej mantras). carrierHz / beatHz only tell the app's synthesiser what tone to
+// play; no pitch is shown and no effect is claimed for it.
 export const GRAHA_SOUND_PRESETS: GrahaSoundPreset[] = [
   {
     id: 'graha-surya',
     graha: 'Surya',
     carrierHz: 126.22,
-    chakra: { or: 'ମଣିପୁର ଚକ୍ର • ସୂର୍ଯ୍ୟ', hi: 'मणिपुर चक्र • सूर्य', en: 'Manipura • Sun (126.22 Hz)' },
+    chakra: { or: 'ମଣିପୁର ଚକ୍ର • ସୂର୍ଯ୍ୟ', hi: 'मणिपुर चक्र • सूर्य', en: 'Manipura • Sun' },
     breathId: 'bhastrika',
     ambientId: 'tanpura',
     color: '#F59E0B',
     icon: '☀️',
-    name: { or: 'ସୂର୍ଯ୍ୟ କସ୍ମିକ୍ ସ୍ୱର', hi: 'सूर्य कॉस्मिक स्वर', en: 'Surya Solar Resonance' },
+    name: { or: 'ସୂର୍ଯ୍ୟ ଧ୍ୟାନ', hi: 'सूर्य ध्यान', en: 'Surya meditation' },
     mantra: { or: 'ଓଁ ଘୃଣି ସୂର୍ଯ୍ୟାୟ ନମଃ', hi: 'ॐ घृणि सूर्याय नमः', en: 'Om Ghrini Suryaya Namah' },
-    benefit: { or: 'ଆତ୍ମବିଶ୍ୱାସ, ସ୍ପଷ୍ଟ ନିଷ୍ପତ୍ତି ଓ ପ୍ରଭାତ ତେଜ ବୃଦ୍ଧି କରେ।', hi: 'आत्मविश्वास, स्पष्ट निर्णय व प्रातः तेज बढ़ाता है।', en: 'Supports inner willpower, clarity, and morning vitality.' },
+    benefit: { or: 'ପରମ୍ପରାରେ ସୂର୍ଯ୍ୟ ଆତ୍ମବିଶ୍ୱାସ ଓ ତେଜର ଗ୍ରହ; ସକାଳେ ତାଙ୍କ ମନ୍ତ୍ର ସହ ବସନ୍ତୁ।', hi: 'परंपरा में सूर्य आत्मविश्वास और तेज के ग्रह हैं; सुबह उनके मंत्र के साथ बैठें।', en: 'In tradition the Sun stands for confidence and vigour; sit with its mantra in the morning.' },
   },
   {
     id: 'graha-chandra',
     graha: 'Chandra',
     carrierHz: 210.42,
-    chakra: { or: 'ସ୍ୱାଧିଷ୍ଠାନ/ଆଜ୍ଞା • ଚନ୍ଦ୍ର', hi: 'स्वाधिष्ठान/आज्ञा • चंद्र', en: 'Swadhisthana • Moon (210.42 Hz)' },
+    chakra: { or: 'ସ୍ୱାଧିଷ୍ଠାନ/ଆଜ୍ଞା • ଚନ୍ଦ୍ର', hi: 'स्वाधिष्ठान/आज्ञा • चंद्र', en: 'Swadhisthana • Moon' },
     breathId: 'sheetali',
     ambientId: 'ganga',
     color: '#38BDF8',
     icon: '🌙',
-    name: { or: 'ଚନ୍ଦ୍ର ଶୀତଳ ଶାନ୍ତି ନାଦ', hi: 'चंद्र शीतल शांति नाद', en: 'Chandra Lunar Calm' },
+    name: { or: 'ଚନ୍ଦ୍ର ଧ୍ୟାନ', hi: 'चंद्र ध्यान', en: 'Chandra meditation' },
     mantra: { or: 'ଓଁ ସୋଂ ସୋମାୟ ନମଃ', hi: 'ॐ सों सोमाय नमः', en: 'Om Som Somaya Namah' },
-    benefit: { or: 'ମାନସିକ ଅସ୍ଥିରତା, ଅତି ଚିନ୍ତା ଓ କ୍ରୋଧ ଶାନ୍ତ କରିବାରେ ସହାୟକ।', hi: 'मानसिक अस्थिरता, अति चिंता व भावनात्मक तनाव शांत करता है।', en: 'Soothes emotional turbulence, restlessness, and evening tension.' },
+    benefit: { or: 'ପରମ୍ପରାରେ ଚନ୍ଦ୍ର ମନର ଗ୍ରହ; ସନ୍ଧ୍ୟାରେ ଶୀତଳ ଶ୍ୱାସ ସହ ତାଙ୍କ ମନ୍ତ୍ର ଜପନ୍ତୁ।', hi: 'परंपरा में चंद्र मन के ग्रह हैं; शाम को शीतल श्वास के साथ उनका मंत्र जपें।', en: 'In tradition the Moon rules the mind; chant its mantra with a cooling breath in the evening.' },
   },
   {
     id: 'graha-mangala',
     graha: 'Mangala',
     carrierHz: 144.72,
-    chakra: { or: 'ମୂଳାଧାର • ମଙ୍ଗଳ', hi: 'मूलाधार • मंगल', en: 'Muladhara • Mars (144.72 Hz)' },
+    chakra: { or: 'ମୂଳାଧାର • ମଙ୍ଗଳ', hi: 'मूलाधार • मंगल', en: 'Muladhara • Mars' },
     breathId: 'ujjayi',
     ambientId: 'forest',
     color: '#EF4444',
     icon: '🔴',
-    name: { or: 'ମଙ୍ଗଳ ଧୈର୍ଯ୍ୟ ଓ ସ୍ଥିରତା', hi: 'मंगल धैर्य व स्थिरता', en: 'Mangala Courage Tone' },
+    name: { or: 'ମଙ୍ଗଳ ଧ୍ୟାନ', hi: 'मंगल ध्यान', en: 'Mangala meditation' },
     mantra: { or: 'ଓଁ ଅଂ ଅଙ୍ଗାରକାୟ ନମଃ', hi: 'ॐ अं अंगारकाय नमः', en: 'Om Ang Angarakaya Namah' },
-    benefit: { or: 'ଆବେଗ ନିୟନ୍ତ୍ରଣ ଓ ଶାନ୍ତ ଦୃଢ଼ ସଂକଳ୍ପ ଶକ୍ତି ଜାଗ୍ରତ କରେ।', hi: 'आवेग नियंत्रण व शांत दृढ़ संकल्प शक्ति जागृत करता है।', en: 'Channels restlessness into calm courage and grounded steadiness.' },
+    benefit: { or: 'ପରମ୍ପରାରେ ମଙ୍ଗଳ ସାହସର ଗ୍ରହ; ଉଜ୍ଜାୟୀ ଶ୍ୱାସ ସହ ତାଙ୍କ ମନ୍ତ୍ର ଜପନ୍ତୁ।', hi: 'परंपरा में मंगल साहस के ग्रह हैं; उज्जायी श्वास के साथ उनका मंत्र जपें।', en: 'In tradition Mars stands for courage; chant its mantra with Ujjayi breath.' },
   },
   {
     id: 'graha-budha',
     graha: 'Budha',
     carrierHz: 141.27,
-    chakra: { or: 'ବିଶୁଦ୍ଧ ଚକ୍ର • ବୁଧ', hi: 'विशुद्ध चक्र • बुध', en: 'Vishuddha • Mercury (141.27 Hz)' },
+    chakra: { or: 'ବିଶୁଦ୍ଧ ଚକ୍ର • ବୁଧ', hi: 'विशुद्ध चक्र • बुध', en: 'Vishuddha • Mercury' },
     breathId: 'nadi-shodhana',
     ambientId: 'bowl',
     color: '#10B981',
     icon: '🟢',
-    name: { or: 'ବୁଧ ବୁଦ୍ଧି ଓ ଏକାଗ୍ରତା', hi: 'बुध बुद्धि व एकाग्रता', en: 'Budha Clarity Tone' },
+    name: { or: 'ବୁଧ ଧ୍ୟାନ', hi: 'बुध ध्यान', en: 'Budha meditation' },
     mantra: { or: 'ଓଁ ବୁଂ ବୁଧାୟ ନମଃ', hi: 'ॐ बुं बुधाय नमः', en: 'Om Bum Budhaya Namah' },
-    benefit: { or: 'ବିଦ୍ୟାର୍ଥୀ ଓ କାର୍ଯ୍ୟରତ ସାଧକଙ୍କ ସ୍ପଷ୍ଟ ଚିନ୍ତନ ପାଇଁ ଉପଯୋଗୀ।', hi: 'विद्यार्थियों व कार्यरत साधकों की स्पष्ट एकाग्रता हेतु उपयोगी।', en: 'Supports balanced intellect, calm focus, and mindful study.' },
+    benefit: { or: 'ପରମ୍ପରାରେ ବୁଧ ବୁଦ୍ଧି ଓ ବାଣୀର ଗ୍ରହ; ପଢ଼ିବା ପୂର୍ବରୁ ନାଡ଼ୀ ଶୋଧନ ସହ ତାଙ୍କ ମନ୍ତ୍ର ଜପନ୍ତୁ।', hi: 'परंपरा में बुध बुद्धि और वाणी के ग्रह हैं; पढ़ाई से पहले नाड़ी शोधन के साथ उनका मंत्र जपें।', en: 'In tradition Mercury stands for intellect and speech; chant its mantra with Nadi Shodhana before study.' },
   },
   {
     id: 'graha-guru',
     graha: 'Guru',
     carrierHz: 183.58,
-    chakra: { or: 'ଅନାହତ/ଆଜ୍ଞା • ବୃହସ୍ପତି', hi: 'अनाहत/आज्ञा • गुरु', en: 'Anahata • Jupiter (183.58 Hz)' },
+    chakra: { or: 'ଅନାହତ/ଆଜ୍ଞା • ବୃହସ୍ପତି', hi: 'अनाहत/आज्ञा • गुरु', en: 'Anahata • Jupiter' },
     breathId: 'dirgha',
     ambientId: 'tanpura',
     color: '#EAB308',
     icon: '🟡',
-    name: { or: 'ଗୁରୁ ପ୍ରଜ୍ଞା ଓ କୃତଜ୍ଞତା', hi: 'गुरु प्रज्ञा व कृतज्ञता', en: 'Guru Wisdom Tone' },
+    name: { or: 'ଗୁରୁ ଧ୍ୟାନ', hi: 'गुरु ध्यान', en: 'Guru meditation' },
     mantra: { or: 'ଓଁ ବୃଂ ବୃହସ୍ପତୟେ ନମଃ', hi: 'ॐ बृं बृहस्पतये नमः', en: 'Om Brim Brihaspataye Namah' },
-    benefit: { or: 'ଧାର୍ମିକ ଶାନ୍ତି, ସତ୍‌ବୁଦ୍ଧି ଓ ହୃଦୟରେ କୃତଜ୍ଞତା ଭାବ ବଢ଼ାଏ।', hi: 'आध्यात्मिक शांति, सद्बुद्धि व हृदय में कृतज्ञता भाव जगाता है।', en: 'Deepens gratitude, balanced judgment, and serene optimism.' },
+    benefit: { or: 'ପରମ୍ପରାରେ ଗୁରୁ ଜ୍ଞାନ ଓ କୃତଜ୍ଞତାର ଗ୍ରହ; ଦୀର୍ଘ ଶ୍ୱାସ ସହ ତାଙ୍କ ମନ୍ତ୍ର ଜପନ୍ତୁ।', hi: 'परंपरा में गुरु ज्ञान और कृतज्ञता के ग्रह हैं; लंबी श्वास के साथ उनका मंत्र जपें।', en: 'In tradition Jupiter stands for wisdom and gratitude; chant its mantra with long, full breaths.' },
   },
   {
     id: 'graha-shukra',
     graha: 'Shukra',
     carrierHz: 221.23,
-    chakra: { or: 'ଅନାହତ ଚକ୍ର • ଶୁକ୍ର', hi: 'अनाहत चक्र • शुक्र', en: 'Anahata • Venus (221.23 Hz)' },
+    chakra: { or: 'ଅନାହତ ଚକ୍ର • ଶୁକ୍ର', hi: 'अनाहत चक्र • शुक्र', en: 'Anahata • Venus' },
     breathId: 'sama-vritti',
     ambientId: 'ganga',
     color: '#EC4899',
     icon: '✨',
-    name: { or: 'ଶୁକ୍ର ପ୍ରେମ ଓ ସୌହାର୍ଦ୍ଦ୍ୟ', hi: 'शुक्र प्रेम व सौहार्द', en: 'Shukra Harmony Tone' },
+    name: { or: 'ଶୁକ୍ର ଧ୍ୟାନ', hi: 'शुक्र ध्यान', en: 'Shukra meditation' },
     mantra: { or: 'ଓଁ ଶୁଂ ଶୁକ୍ରାୟ ନମଃ', hi: 'ॐ शुं शुक्राय नमः', en: 'Om Shum Shukraya Namah' },
-    benefit: { or: 'ସମ୍ପର୍କରେ ମଧୁରତା, କ୍ଷମା ଓ ଆଭ୍ୟନ୍ତରୀଣ ପ୍ରସନ୍ନତା ଆଣେ।', hi: 'संबंधों में मधुरता, क्षमा व आंतरिक प्रसन्नता लाता है।', en: 'Cultivates heart harmony, empathy, and gentle repose.' },
+    benefit: { or: 'ପରମ୍ପରାରେ ଶୁକ୍ର ପ୍ରେମ ଓ ମଧୁରତାର ଗ୍ରହ; ସମ ଶ୍ୱାସ ସହ ତାଙ୍କ ମନ୍ତ୍ର ଜପନ୍ତୁ।', hi: 'परंपरा में शुक्र प्रेम और मधुरता के ग्रह हैं; सम श्वास के साथ उनका मंत्र जपें।', en: 'In tradition Venus stands for love and harmony; chant its mantra with even breathing.' },
   },
   {
     id: 'graha-shani',
     graha: 'Shani',
     carrierHz: 147.85,
-    chakra: { or: 'ମୂଳାଧାର • ଶନି ଶାନ୍ତି', hi: 'मूलाधार • शनि शांति', en: 'Muladhara • Saturn (147.85 Hz)' },
+    chakra: { or: 'ମୂଳାଧାର • ଶନି ଶାନ୍ତି', hi: 'मूलाधार • शनि शांति', en: 'Muladhara • Saturn' },
     breathId: 'p478',
     ambientId: 'rain',
     color: '#6366F1',
     icon: '🪐',
-    name: { or: 'ଶନି ଗଭୀର ଧୈର୍ଯ୍ୟ ଓ ବିଶ୍ରାମ', hi: 'शनि गहन धैर्य व विश्राम', en: 'Shani Grounding Calm' },
+    name: { or: 'ଶନି ଧ୍ୟାନ', hi: 'शनि ध्यान', en: 'Shani meditation' },
     mantra: { or: 'ଓଁ ଶଂ ଶନୈଶ୍ଚରାୟ ନମଃ', hi: 'ॐ शं शनैश्चराय नमः', en: 'Om Sham Shanaischaraya Namah' },
-    benefit: { or: 'ଭୟ, ଦୀର୍ଘକାଳୀନ ମାନସିକ ଚାପ ଓ ଶନି ଶାନ୍ତି ଧ୍ୟାନ ପାଇଁ ଶ୍ରେଷ୍ଠ।', hi: 'भय, दीर्घकालिक मानसिक तनाव व शनि शांति ध्यान हेतु उत्तम।', en: 'Eases heavy tension and anchors patience during demanding transits.' },
+    benefit: { or: 'ପରମ୍ପରାରେ ଶନି ଧୈର୍ଯ୍ୟର ଗ୍ରହ; ୪-୭-୮ ଶ୍ୱାସ ସହ ଧୀରେ ତାଙ୍କ ମନ୍ତ୍ର ଜପନ୍ତୁ।', hi: 'परंपरा में शनि धैर्य के ग्रह हैं; ४-७-८ श्वास के साथ धीरे उनका मंत्र जपें।', en: 'In tradition Saturn stands for patience; chant its mantra slowly with 4-7-8 breathing.' },
   },
   {
     id: 'graha-rahu',
     graha: 'Rahu',
     carrierHz: 111.0,
     beatHz: 4.5,
-    chakra: { or: 'ଆଜ୍ଞା ଥେଟା • ରାହୁ ଶାନ୍ତି', hi: 'आज्ञा थीटा • राहु शांति', en: 'Ajna Theta • Rahu (111+4.5 Hz)' },
+    chakra: { or: 'ଆଜ୍ଞା • ରାହୁ', hi: 'आज्ञा • राहु', en: 'Ajna • Rahu' },
     breathId: 'bhramari',
     ambientId: 'rain',
     color: '#8B5CF6',
     icon: '🌑',
-    name: { or: 'ରାହୁ ବିଭ୍ରାନ୍ତି ମୁକ୍ତି ଥେଟା', hi: 'राहु भ्रम-मुक्ति थीटा', en: 'Rahu Stillness Theta' },
+    name: { or: 'ରାହୁ ଧ୍ୟାନ', hi: 'राहु ध्यान', en: 'Rahu meditation' },
     mantra: { or: 'ଓଁ ରାଂ ରାହବେ ନମଃ', hi: 'ॐ रां राहवे नमः', en: 'Om Ram Rahave Namah' },
-    benefit: { or: 'ଅଧିକ ଚିନ୍ତା ଓ ମନର ଚଞ୍ଚଳତା କମାଇ ନିରବ ଧ୍ୟାନରେ ରଖେ।', hi: 'अत्यधिक विचारों व मन की चंचलता को शांत कर स्थिर करता है।', en: 'Quiets racing thoughts and scatters mental fog via gentle theta pulse.' },
+    benefit: { or: 'ପରମ୍ପରାରେ ରାହୁ ଚଞ୍ଚଳ ମନ ସହ ଯୋଡ଼ା; ଭ୍ରାମରୀ ଗୁଞ୍ଜନ ସହ ତାଙ୍କ ମନ୍ତ୍ର ଜପନ୍ତୁ।', hi: 'परंपरा में राहु चंचल मन से जुड़े हैं; भ्रामरी गुंजन के साथ उनका मंत्र जपें।', en: 'In tradition Rahu is tied to a restless mind; chant its mantra with Bhramari humming.' },
   },
   {
     id: 'graha-ketu',
     graha: 'Ketu',
     carrierHz: 136.1,
     beatHz: 6.3,
-    chakra: { or: 'ସହସ୍ରାର • କେତୁ ମୌନ', hi: 'सहस्रार • केतु मौन', en: 'Sahasrara • Ketu (136.1 Hz)' },
+    chakra: { or: 'ସହସ୍ରାର • କେତୁ ମୌନ', hi: 'सहस्रार • केतु मौन', en: 'Sahasrara • Ketu' },
     breathId: 'nadi-shodhana',
     ambientId: 'bowl',
     color: '#A855F7',
     icon: '🕯️',
-    name: { or: 'କେତୁ ନିଶ୍ଚଳ ମୌନ ନାଦ', hi: 'केतु निश्चल मौन नाद', en: 'Ketu Silent Witness' },
+    name: { or: 'କେତୁ ଧ୍ୟାନ', hi: 'केतु ध्यान', en: 'Ketu meditation' },
     mantra: { or: 'ଓଁ କେଂ କେତବେ ନମଃ', hi: 'ॐ कें केतवे नमः', en: 'Om Kem Ketave Namah' },
-    benefit: { or: 'ଅନାସକ୍ତ ସାକ୍ଷୀ ଭାବ, ତ୍ରାତକ ଓ ଗଭୀର ମୌନ ପାଇଁ ସହାୟକ।', hi: 'अनासक्त साक्षी भाव, त्राटक व गहन मौन हेतु सहायक।', en: 'Encourages detached witnessing and deep contemplative stillness.' },
+    benefit: { or: 'ପରମ୍ପରାରେ କେତୁ ବୈରାଗ୍ୟର ଗ୍ରହ; ମୌନ ସାକ୍ଷୀ ଭାବରେ ତାଙ୍କ ମନ୍ତ୍ର ଜପନ୍ତୁ।', hi: 'परंपरा में केतु वैराग्य के ग्रह हैं; मौन साक्षी भाव से उनका मंत्र जपें।', en: 'In tradition Ketu stands for letting go; chant its mantra as a quiet witness.' },
   },
 ];
 
@@ -228,7 +232,7 @@ export const GUIDED_DHYANA_SCRIPTS: GuidedDhyanaScript[] = [
     ambientId: 'rain',
     visualizer: 'orb',
     title: { or: '୫-ମିନିଟ୍ ଚିନ୍ତା ଶାନ୍ତି', hi: '५-मिनट तनाव शांति', en: '5-Min Stress Reset' },
-    subtitle: { or: '୪-୭-୮ ପ୍ରାଣାୟାମ + ୫୨୮ Hz', hi: '४-७-८ प्राणायाम + ५२८ Hz', en: '4-7-8 Breath + 528 Hz Calm' },
+    subtitle: { or: '୪-୭-୮ ଶ୍ୱାସ + ମୈତ୍ରୀ ସ୍ୱର', hi: '४-७-८ श्वास + मैत्री स्वर', en: '4-7-8 breath + kindness tone' },
     cues: {
       or: [
         'ମେରୁଦଣ୍ଡ ସଳଖ ରଖି କାନ୍ଧକୁ ଢିଲା କରନ୍ତୁ — ତିନୋଟି ଧୀର ନିଃଶ୍ୱାସ।',
@@ -282,7 +286,7 @@ export const GUIDED_DHYANA_SCRIPTS: GuidedDhyanaScript[] = [
     ambientId: 'ganga',
     visualizer: 'sriyantra',
     title: { or: 'ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ ଏକାଗ୍ରତା', hi: 'ब्रह्म मुहूर्त एकाग्रता', en: 'Brahma Muhurta Focus' },
-    subtitle: { or: 'ନାଡ଼ୀ ଶୋଧନ + ୧୩୬.୧ Hz ଓଁକାର', hi: 'नाड़ी शोधन + १३६.१ Hz ओंकार', en: 'Nadi Shodhana + 136.1 Hz Om' },
+    subtitle: { or: 'ନାଡ଼ୀ ଶୋଧନ + ଓଁକାର ସ୍ୱର', hi: 'नाड़ी शोधन + ओंकार स्वर', en: 'Nadi Shodhana + Om drone' },
     cues: {
       or: [
         'ପୂର୍ବ କିମ୍ବା ଉତ୍ତର ଦିଗକୁ ମୁହଁ କରି ନାସିକା ବିଷ୍ଣୁ ମୁଦ୍ରାରେ ବସନ୍ତୁ।',
@@ -309,22 +313,22 @@ export const GUIDED_DHYANA_SCRIPTS: GuidedDhyanaScript[] = [
     ambientId: 'tanpura',
     visualizer: 'chakra',
     title: { or: 'କୁଣ୍ଡଳୀ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ', hi: 'कुण्डली ग्रह-शांति ध्यान', en: 'Kundali Graha Shanti' },
-    subtitle: { or: 'ଜନ୍ମ ନକ୍ଷତ୍ର ଓ ଷଡ଼ବଳ ଅନୁସାରେ', hi: 'जन्म नक्षत्र व षड्बल अनुसार', en: 'Tailored by Birth Chart & Nakshatra' },
+    subtitle: { or: 'କୁଣ୍ଡଳୀ ବା ଆଜିର ନକ୍ଷତ୍ର ଅନୁସାରେ', hi: 'कुण्डली या आज के नक्षत्र के अनुसार', en: 'From your Kundali or today’s Nakshatra' },
     cues: {
       or: [
-        'ଆପଣଙ୍କ ଜନ୍ମ ଗ୍ରହ ଶାନ୍ତି ପାଇଁ ପ୍ରସ୍ତୁତ ବୈଦିକ କସ୍ମିକ୍ ସ୍ୱରକୁ ହେଡ୍‌ଫୋନ୍‌ରେ ଶୁଣନ୍ତୁ।',
-        'ଭ୍ରାମରୀ ଗୁଞ୍ଜନ ସହ ମେରୁଦଣ୍ଡର ସପ୍ତ ଚକ୍ରରେ ଶାନ୍ତ ପ୍ରାଣ-ସଞ୍ଚାର ଅନୁଭବ କରନ୍ତୁ।',
-        'ପ୍ରତି ମନ୍ତ୍ର ସହ ଗ୍ରହ-ଦୋଷ ଶାନ୍ତି ଓ ମାନସିକ ସ୍ଥିରତା ପ୍ରାର୍ଥନା କରନ୍ତୁ।',
+        'ଆପଣଙ୍କ ଗ୍ରହର ସ୍ୱର ଶାନ୍ତ ଭାବେ ଶୁଣି ତାର ମନ୍ତ୍ର ଧୀରେ ଧୀରେ ଦୋହରାନ୍ତୁ।',
+        'ଭ୍ରାମରୀ ଗୁଞ୍ଜନ ସହ ଧ୍ୟାନକୁ ମେରୁଦଣ୍ଡରେ ତଳୁ ଉପରକୁ ନିଅନ୍ତୁ।',
+        'ପ୍ରତି ମନ୍ତ୍ର ସହ ଶାନ୍ତି ଓ ସ୍ଥିରତା ପାଇଁ ପ୍ରାର୍ଥନା କରନ୍ତୁ।',
       ],
       hi: [
-        'आपकी जन्म कुण्डली के ग्रह-संतुलन हेतु वैदिक कॉस्मिक स्वर को शांत भाव से सुनें।',
-        'भ्रामरी गुंजन के साथ मेरुदंड के सप्त चक्रों में प्राण-स्पंदन अनुभव करें।',
+        'अपने ग्रह का स्वर शांत भाव से सुनें और उसका मंत्र धीरे-धीरे दोहराएँ।',
+        'भ्रामरी गुंजन के साथ ध्यान को रीढ़ में नीचे से ऊपर ले जाएँ।',
         'प्रत्येक श्वास पर ग्रह-शांति और आंतरिक संतुलन का संकल्प दोहराएँ।',
       ],
       en: [
-        'Listen calmly to the Cosmic Octave frequency tuned to your balancing planet.',
-        'Pair Bhramari humming vibrations along the seven Chakras of the spine.',
-        'Dedicate the stillness of each breath to planetary harmony and equanimity.',
+        'Listen to the tone for your planet and repeat its mantra softly.',
+        'Hum with Bhramari and move your attention up the spine.',
+        'With each breath, pray for peace and steadiness.',
       ],
     },
   },
@@ -346,9 +350,12 @@ export function computeKundaliDhyanaMatch(
 ): KundaliDhyanaMatch {
   if (vaultProfile && vaultProfile.dob) {
     try {
-      const [y, m, d] = vaultProfile.dob.split('-').map(Number);
-      const [hh, mm] = (vaultProfile.tob || '06:30').split(':').map(Number);
-      const dt = new Date(y || 1995, Math.max(0, (m || 1) - 1), d || 1, hh || 6, mm || 30);
+      // The birth clock is read in the birth place's own offset (Indian War Time, zones abroad),
+      // never in the phone's time zone.
+      const tob = (vaultProfile.tob || '').slice(0, 5);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(vaultProfile.dob) || !/^\d{2}:\d{2}$/.test(tob)) throw new Error('incomplete birth details');
+      const tz = resolveBirthTzOffset({ timezone: vaultProfile.tz ?? 5.5, tzName: vaultProfile.tzName }, vaultProfile.dob, tob);
+      const dt = parseDateTimeWithTimezone(vaultProfile.dob, tob, tz);
       const chart = calculateBirthChart(
         vaultProfile.nativeName || 'Native',
         dt,
@@ -356,7 +363,7 @@ export function computeKundaliDhyanaMatch(
         vaultProfile.lon || activeLocation.lon,
         vaultProfile.locName || activeLocation.nameEn,
         vaultProfile.gender || 'male',
-        vaultProfile.tz ?? 5.5
+        tz
       );
       const weakestGraha: PlanetName = chart.shadbala.weakestPlanet || 'Chandra';
       const weakestInfo = chart.shadbala.planets[weakestGraha];

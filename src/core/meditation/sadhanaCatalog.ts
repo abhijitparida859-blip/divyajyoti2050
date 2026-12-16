@@ -78,17 +78,17 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
     benefits: {
       or: [
         'ମାନସିକ ଚଞ୍ଚଳତା, ଚିନ୍ତା ଓ ଅସ୍ଥିରତାକୁ ଶାନ୍ତ କରି ଏକାଗ୍ରତା ବଢ଼ାଏ।',
-        'ଶ୍ୱାସକ୍ରିୟା ଓ ହୃଦ୍‌ସ୍ପନ୍ଦନର ଲୟକୁ ଧୀର ଓ ସ୍ଥିର କରିବାରେ ସହାୟକ।',
+        'ଶ୍ୱାସକୁ ଧୀର ଓ ସମାନ ଲୟରେ ରଖିବା ଶିଖାଏ।',
         'ଯୋଗ ପରମ୍ପରା ଅନୁଯାୟୀ ନାଡ଼ୀ ସନ୍ତୁଳନ ଓ ପ୍ରାଣ ଶକ୍ତି ସଞ୍ଚାର କରେ।',
       ],
       hi: [
         'मानसिक चंचलता, तनाव और घबराहट शांत कर एकाग्रता बढ़ाता है।',
-        'श्वसन लय और हृदय गति को शांत व स्थिर बनाने में सहायक है।',
+        'सांस को धीमी और एक-सी लय में रखना सिखाता है।',
         'योग परंपरा के अनुसार नाड़ी संतुलन और प्राण ऊर्जा का संचार करता है।',
       ],
       en: [
         'Calms mental restlessness and encourages balanced, focused awareness.',
-        'Supports a slower breathing cadence and steady resting heart rhythm.',
+        'Trains a slow, even breathing rhythm.',
         'Tradition holds it harmonizes subtle Ida-Pingala breath channels.',
       ],
     },
@@ -102,7 +102,7 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
       { kind: 'exhale', seconds: 8 },
     ],
     name: { or: 'ଭ୍ରାମରୀ (ଗୁଞ୍ଜନ ପ୍ରାଣାୟାମ)', hi: 'भ्रामरी (गुंजन प्राणायाम)', en: 'Bhramari (Humming Bee Breath)' },
-    goal: { or: 'ସ୍ନାୟୁ ମଣ୍ଡଳକୁ ତତକ୍ଷଣାତ୍ ଶାନ୍ତ କରିବା ଓ ମସ୍ତିଷ୍କ କମ୍ପନ।', hi: 'तंत्रिका तंत्र को तुरंत शांत करना व मानसिक शांति।', en: 'Instantly soothe nerves and induce deep vibrational calm.' },
+    goal: { or: 'ଭ୍ରମର ପରି ଗୁଞ୍ଜନ କରି ମନକୁ ଶାନ୍ତ କରିବା।', hi: 'भौंरे जैसी गुंजन के साथ मन को शांत करना।', en: 'Hum like a bee and let the mind settle.' },
     source: { or: 'ହଠଯୋଗ ପ୍ରଦୀପିକା ୨.୬୮', hi: 'हठयोग प्रदीपिका २.६८', en: 'Hatha-Yoga-Pradipika 2.68' },
     posture: {
       or: 'ପଦ୍ମାସନ ବା ସୁଖାସନରେ ସଳଖ ବସନ୍ତୁ। କାନ୍ଧ ଢିଲା ଓ ଆଖି ବନ୍ଦ ରଖନ୍ତୁ।',
@@ -137,17 +137,17 @@ export const BREATH_PROGRAMS: BreathProgram[] = [
     benefits: {
       or: [
         'ମାନସିକ ଚଞ୍ଚଳତା କମାଇ ଗାଢ଼ ଓ ଶାନ୍ତିପୂର୍ଣ୍ଣ ନିଦ୍ରାରେ ସହାୟକ ହୁଏ।',
-        'ନାକ ଗହ୍ୱରରେ ପ୍ରାକୃତିକ ନାଇଟ୍ରିକ୍ ଅକ୍ସାଇଡ୍ ପ୍ରବାହ ବୃଦ୍ଧି କରି ଶ୍ୱାସପଥ ସୁଗମ କରେ।',
+        'ଲମ୍ବା ଗୁଞ୍ଜନ ସହ ନିଃଶ୍ୱାସ ଆପେ ଆପେ ଧୀର ଓ ଲମ୍ବା ହୁଏ।',
         'କ୍ରୋଧ, ଭୟ ଓ ମାନସିକ ଚାପରୁ ଶୀଘ୍ର ଆଶ୍ୱସ୍ତି ଦିଏ।',
       ],
       hi: [
         'मानसिक अशांति कम कर गहरी और सुकून भरी नींद में सहायक होता है।',
-        'नासा मार्ग में नाइट्रिक ऑक्साइड का प्राकृतिक प्रवाह बढ़ाकर श्वसन मार्ग सुगम बनाता है।',
+        'लंबी गुंजन के साथ सांस अपने आप धीमी और लंबी होती है।',
         'क्रोध, बेचैनी और मानसिक तनाव को शीघ्र शांत करता है।',
       ],
       en: [
         'Calms rapid thoughts and prepares mind and body for restful sleep.',
-        'Supports healthy sinus airflow and natural nasal nitric oxide release during humming.',
+        'The long hum makes each out-breath slow and long by itself.',
         'Helps ease anger, agitation, and mental fatigue through resonant sound.',
       ],
     },
