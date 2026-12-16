@@ -775,6 +775,9 @@ export const CalmStudio: React.FC = () => {
   const free = isAppAllFree();
   const pick3 = (x: Record<'or' | 'hi' | 'en', string>) => x[language] ?? x.en;
   const card = 'dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-4 sm:p-5 text-dj-text shadow-sm';
+  // A card that holds a live 3D canvas or drawing keeps its shine still: a sweeping shine repaints the
+  // whole card every frame over the canvas, which blanks some Android WebViews in a loop (see Mala).
+  const stillCard = `${card} dj-gloss-still`;
   const chipCls = (on: boolean) =>
     `inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] font-semibold cursor-pointer active:scale-[0.98] ${
       on ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface-2 text-dj-text'
@@ -858,7 +861,7 @@ export const CalmStudio: React.FC = () => {
 
   // ═══ Breath card: 3D orb with the live count (phone hero; wide screens beside the programs) ═══
   const secOrb = (
-    <section data-testid="dhyana-orb-card" className={`${card} space-y-3`}>
+    <section data-testid="dhyana-orb-card" className={`${stillCard} space-y-3`}>
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -904,7 +907,7 @@ export const CalmStudio: React.FC = () => {
       <div className="dj-stage relative overflow-hidden rounded-3xl">
         <BreathOrb3D phase={curKind} progress={phasePct} running={running} theme={vizTheme} />
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full border border-white/25 bg-black/55 px-3 text-center backdrop-blur-[3px] sm:h-40 sm:w-40">
+          <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full border border-white/25 bg-black/65 px-3 text-center sm:h-40 sm:w-40">
             <span data-testid="dhyana-phase-label" className="text-[0.75rem] font-bold leading-tight text-amber-200">{PHASE_LABEL[curKind][language]}</span>
             <span className="my-1 text-4xl font-black leading-none tabular-nums text-white">{formatNumber(Math.max(1, Math.ceil(curSec - runSt.elapsed)))}</span>
             <span className="line-clamp-2 text-[0.6875rem] font-semibold leading-snug text-white/85">{PHASE_ACTION_HINT[curKind][language]}</span>
@@ -1256,7 +1259,7 @@ export const CalmStudio: React.FC = () => {
     { tone: 'border-dj-line bg-dj-surface-2', title: L('ଘଣ୍ଟି', 'घंटी', 'Bell'), text: L('ପ୍ରତି ଧାପ ବଦଳିଲେ ଛୋଟ ଘଣ୍ଟି ବାଜେ, ଆଖି ବନ୍ଦ କରି ମଧ୍ୟ କରିହେବ।', 'हर चरण बदलने पर छोटी घंटी बजती है, आँखें बंद करके भी कर सकते हैं।', 'A soft bell marks each step, so you can keep your eyes closed.') },
   ];
   const secVisual = (
-    <section data-testid="dhyana-visual" className={`${card} space-y-3`}>
+    <section data-testid="dhyana-visual" className={`${stillCard} space-y-3`}>
       <Head icon={<Eye className="h-5 w-5" aria-hidden="true" />} title={L('ଦୃଷ୍ଟି ଧ୍ୟାନ', 'दृष्टि ध्यान', 'Visual focus')} sub={L('ଶ୍ୱାସ କାର୍ଡରେ କ’ଣ ଦେଖାଯିବ ବାଛନ୍ତୁ।', 'श्वास कार्ड पर क्या दिखे, चुनें।', 'Choose what the breath card shows.')} tone="plum" />
       <div className="grid grid-cols-2 gap-2">
         {VISUALIZER_THEMES.map(vt => {
@@ -1674,7 +1677,7 @@ export const CalmStudio: React.FC = () => {
         }
       >
         {hub && hub.tools.length > 1 && (
-          <div data-testid="dhyana-hub-chips" className={`dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg/95 px-3 py-2 backdrop-blur`}>
+          <div data-testid="dhyana-hub-chips" className={`dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg px-3 py-2`}>
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
               {hub.tools.map(tl => {
                 const Icon = tl.icon;

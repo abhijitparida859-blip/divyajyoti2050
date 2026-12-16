@@ -166,4 +166,12 @@ describe('Meditation phone redesign (Dec 2026)', () => {
     expect(card).toContain("useBackToClose(open, 'dhyana-share-card'");
     expect(read('components/meditation/DhyanaCertificateModal.tsx')).toContain('BookScreen');
   });
+  it('the breath orb card never makes a phone GPU repaint a moving shine over the 3D canvas', () => {
+    const s = read('components/meditation/CalmStudio.tsx');
+    expect(s).toContain("const stillCard = `${card} dj-gloss-still`");
+    expect(s).toMatch(/data-testid="dhyana-orb-card" className=\{`\$\{stillCard\}/);
+    for (const p of ['components/meditation/CalmStudio.tsx', 'components/meditation/MeditationPhoneHome.tsx', 'components/meditation/ViralDhyanaCardModal.tsx']) {
+      expect(read(p), p).not.toMatch(/backdrop-blur/);
+    }
+  });
 });

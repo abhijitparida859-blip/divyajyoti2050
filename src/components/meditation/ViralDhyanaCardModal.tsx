@@ -366,7 +366,7 @@ export const ViralDhyanaCardModal: React.FC<Props> = ({
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[10040] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-end sm:justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-[10040] bg-black/75 flex flex-col items-center justify-end sm:justify-center p-3 sm:p-5 overflow-y-auto"
     >
       <div data-testid="dhyana-card-sheet" className="w-full max-w-lg rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5 shadow-2xl space-y-3.5">
         <div className="flex items-center justify-between gap-2">
