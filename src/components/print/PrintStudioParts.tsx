@@ -64,6 +64,20 @@ export const DesignSketch: React.FC<{ id: PrintDesignId; color: string }> = ({ i
   return (
     <svg viewBox="0 0 42 59" className="h-[4.25rem] w-[3rem]" aria-hidden="true">
       <rect x="0.5" y="0.5" width="41" height="58" rx="2.5" fill="#fff" stroke={color} />
+      {id === 'regional' && (
+        <>
+          <rect x="2" y="2" width="38" height="55" rx="2" fill="none" stroke={color} strokeWidth="1.4" />
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <path key={i} d={`M${4 + i * 6} 4l3 3.5l3 -3.5z`} fill="#d99a1c" />
+          ))}
+          <rect x="4" y="9" width="34" height="11" rx="1.5" fill="#f6c667" />
+          <rect x="4" y="21.5" width="34" height="3" rx="1" fill={color} />
+          {cells(color, 4, 26, 34, 18, 7, 4)}
+          <rect x="4" y="46" width="20" height="8" rx="1" fill="none" stroke={color} strokeWidth=".7" />
+          <path d="M5.5 48.5h17M5.5 51h17" stroke={color} strokeWidth=".6" opacity=".6" />
+          <rect x="26" y="46" width="12" height="8" rx="1" fill={color} opacity=".25" />
+        </>
+      )}
       {id === 'picture' && (
         <>
           <rect x="3" y="3" width="36" height="17" rx="1.5" fill="#f6c667" />

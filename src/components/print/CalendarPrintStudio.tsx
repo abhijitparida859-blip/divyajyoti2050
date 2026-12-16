@@ -42,7 +42,8 @@ import { BottomSheet } from '../ui/BottomSheet';
 import { DetailScreen } from '../ui/DetailScreen';
 import { BigPage, NameBand, PAGE_H, PAGE_W, PICTURE_BOX, PicturePage, SLIPS_PER_PAGE, SlipsPage, type PrintOwner } from './CalendarPrintPages';
 import { DesignSketch, OwnerCard, Switch } from './PrintStudioParts';
-import { PRINT_DESIGNS, PRINT_INKS, buildPrintMonth, defaultPrintYear, sceneForMonth, slipRows, suggestedDesign, type PrintDesignId } from './calendarPrint';
+import { PRINT_DESIGNS, PRINT_INKS, buildPrintMonth, defaultPrintYear, printStyleFor, sceneForMonth, slipRows, suggestedDesign, type PrintDesignId } from './calendarPrint';
+import { RegionalPage } from './CalendarPrintRegional';
 import { capturePage } from '../../core/ui/capturePage';
 import { cropPicture, readPicture, scenePicture, toPaper } from './printPictures';
 
@@ -136,6 +137,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
   const monthAt = useCalendarMonths(place, index);
   const [designPick, setDesignPick] = useState<PrintDesignId | null>(null);
   const suggested = suggestedDesign(stateEn);
+  const printStyle = printStyleFor(stateEn);
   const design = designPick ?? suggested;
   const monthOnly = Boolean(PRINT_DESIGNS.find((d) => d.id === design)?.monthOnly);
   const pickScope = (s: Scope) => {
@@ -189,11 +191,12 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     }
     let live = true;
     const t = window.setTimeout(async () => {
-      const [picture, big] = await Promise.all([
+      const [picture, big, regional] = await Promise.all([
         cropPicture(photo, PICTURE_BOX.picture.w, PICTURE_BOX.picture.h, focus),
         cropPicture(photo, PICTURE_BOX.big.w, PICTURE_BOX.big.h, focus),
+        cropPicture(photo, PICTURE_BOX.regional.w, PICTURE_BOX.regional.h, focus),
       ]);
-      if (live) setCropped({ picture, big });
+      if (live) setCropped({ picture, big, regional });
     }, 120);
     return () => {
       live = false;
@@ -201,7 +204,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     };
   }, [photo, focus]);
   const pictureFor = (m: number): string => {
-    if (design !== 'picture' && design !== 'big') return '';
+    if (design !== 'picture' && design !== 'big' && design !== 'regional') return '';
     if (photo) return cropped[design] || '';
     return scenePicture(sceneForMonth(m, stateEn), PICTURE_BOX[design].w, PICTURE_BOX[design].h);
   };
@@ -233,7 +236,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
         </div>
       );
     }
-    const m = buildPrintMonth(data, { stateEn, language, num, tithiName: tTithiFromKey, nakshatraName: tNakshatra, useLocalScript: prefs.local });
+    const m = buildPrintMonth(data, { stateEn, language, num, tithiName: tTithiFromKey, nakshatraName: tNakshatra, useLocalScript: prefs.local, time: formatTime });
     if (design === 'daily') {
       const from = sheet * SLIPS_PER_PAGE;
       const slips = m.days.slice(from, from + SLIPS_PER_PAGE).map((day, i) => ({
@@ -241,6 +244,9 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
         rows: slipRows(data.days[from + i], { language, time: formatTime, tithiName: tTithiFromKey, nakshatraName: tNakshatra }),
       }));
       return <SlipsPage m={m} slips={slips} ink={ink} lang={language} owner={owner} place={cityLabel} />;
+    }
+    if (design === 'regional') {
+      return <RegionalPage m={m} ink={ink} lang={language} owner={owner} place={cityLabel} picture={pictureFor(at.month)} style={printStyle} />;
     }
     const Page = design === 'big' ? BigPage : PicturePage;
     return <Page m={m} ink={ink} lang={language} owner={owner} place={cityLabel} picture={pictureFor(at.month)} />;
@@ -569,12 +575,14 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
                   data-testid={`print-design-${d.id}`}
                   onClick={() => setDesignPick(d.id)}
                   className={`flex flex-col items-center gap-1 rounded-2xl border-2 p-2 text-center cursor-pointer active:scale-[0.98] ${
-                    design === d.id ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'
-                  }`}
+                    d.id === 'regional' ? 'col-span-2 sm:col-span-4 lg:col-span-2' : ''
+                  } ${design === d.id ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'}`}
                 >
                   <DesignSketch id={d.id} color={ink.main} />
-                  <span className="text-sm font-semibold leading-tight">{d.name[language]}</span>
-                  <span className="text-xs leading-tight text-dj-muted">{d.note[language]}</span>
+                  <span className="text-sm font-semibold leading-tight">{d.id === 'regional' ? printStyle.name[language] : d.name[language]}</span>
+                  <span className="text-xs leading-tight text-dj-muted" data-testid={d.id === 'regional' ? 'print-style-note' : undefined}>
+                    {d.id === 'regional' ? printStyle.note[language] : d.note[language]}
+                  </span>
                   {suggested === d.id && (
                     <span className="rounded-full border border-dj-good px-2 py-0.5 text-xs font-semibold text-dj-good">
                       {L('ଆପଣଙ୍କ ରାଜ୍ୟ ପାଇଁ', 'आपके राज्य के लिए', 'For your state')}
@@ -649,7 +657,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
                 />
               ))}
             </div>
-            {(design === 'picture' || design === 'big') && (
+            {(design === 'picture' || design === 'big' || design === 'regional') && (
               <div className="mt-3 space-y-2">
                 <label className={`${rowButtonClass} w-full py-2`}>
                   <ImagePlus className="h-5 w-5 shrink-0" aria-hidden="true" />
