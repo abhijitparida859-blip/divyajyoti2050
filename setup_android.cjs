@@ -133,6 +133,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.BitmapFactory;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -240,7 +241,11 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         super.onCreate(savedInstanceState);
         // Screenshot lock (WindowManager.LayoutParams.FLAG_SECURE) temporarily paused until final Play Store build
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        // Same night colour as the welcome screen (index.html), so the app never flashes white
+        // between the phone's own launch screen and the first page.
+        getWindow().setBackgroundDrawable(new ColorDrawable(0xFF140927));
         webView = new WebView(this);
+        webView.setBackgroundColor(0xFF140927);
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(webView);

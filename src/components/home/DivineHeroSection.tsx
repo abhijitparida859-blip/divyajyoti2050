@@ -5,7 +5,7 @@
 //  • 4 Panchanga limbs, Sun/Moon timings, regional month & era, daily Gita shloka
 //  • Uses dj-* theme tokens + rem text so all 5 themes & 4 text sizes apply
 // ============================================================================
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   ChevronDown,
@@ -328,10 +328,33 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
   const limbLabel = 'flex flex-wrap items-center gap-1.5 text-xs font-semibold text-dj-muted';
   const limbSub = 'mt-0.5 text-xs text-dj-muted leading-snug break-words';
 
+  // First screen (compact): the temple takes the room the card has. With small text, or on a tall
+  // phone, the card stretches to fill the screen; the temple then grows (up to about 56 % of the
+  // card's width) so the card looks full rather than empty. The slot holding it only asks for
+  // 160px of height itself, so the card's own height never depends on the temple's size.
+  const templeSlotRef = useRef<HTMLDivElement | null>(null);
+  const [templePx, setTemplePx] = useState(160);
+  useEffect(() => {
+    const slot = templeSlotRef.current;
+    if (!p.compact || !slot || typeof ResizeObserver === 'undefined') return;
+    const card = slot.closest('[data-testid="panjika-hero-card"]') as HTMLElement | null;
+    const fit = () => {
+      const width = card?.clientWidth || 0;
+      const next = heroTempleSize(slot.clientHeight, width);
+      setTemplePx(prev => (Math.abs(prev - next) >= 4 ? next : prev));
+    };
+    fit();
+    const obs = new ResizeObserver(fit);
+    obs.observe(slot);
+    if (card) obs.observe(card);
+    return () => obs.disconnect();
+  }, [p.compact, p.detail]);
+
   const makeEmblem = (size?: 'compact' | 'large') => (
     <SacredHeroEmblem3D
       compact={size === 'compact'}
       large={size === 'large'}
+      sizePx={size === 'compact' ? templePx : undefined}
       isShukla={pakshaInfo?.isShukla ?? true}
       tithiNumber={pakshaInfo?.num ?? 1}
       language={language}
@@ -790,17 +813,25 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
           data-testid="panjika-hero-card"
           className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text px-3 py-1.5 md:p-5 flex flex-col justify-center"
         >
-          <div className="relative z-10 grid grid-cols-[auto,minmax(0,1fr)] items-center gap-3 md:gap-8">
-            <button
-              type="button"
-              data-testid="hero-temple-btn"
-              onClick={open('temple')}
-              aria-label={L(`${shrine.shrineName.or} ବଡ଼ କରି ଦେଖନ୍ତୁ`, `${shrine.shrineName.hi} बड़ा करके देखें`, `See ${shrine.shrineName.en} in full size`)}
-              className="cursor-pointer rounded-full active:scale-[0.98]"
+          <div className="relative z-10 grid flex-1 grid-cols-[auto,minmax(0,1fr)] items-stretch gap-3 md:gap-8">
+            <div
+              ref={templeSlotRef}
+              data-testid="hero-temple-slot"
+              data-size={templePx}
+              className="relative flex min-h-[160px] items-center justify-center"
+              style={{ width: templePx }}
             >
-              {p.detail === 'temple' ? <span className="block w-[160px] h-[160px] md:w-[220px] md:h-[220px]" /> : compactEmblem}
-            </button>
-            <button type="button" data-testid="hero-tithi-btn" onClick={open('limbs')} className="min-w-0 text-left cursor-pointer space-y-1">
+              <button
+                type="button"
+                data-testid="hero-temple-btn"
+                onClick={open('temple')}
+                aria-label={L(`${shrine.shrineName.or} ବଡ଼ କରି ଦେଖନ୍ତୁ`, `${shrine.shrineName.hi} बड़ा करके देखें`, `See ${shrine.shrineName.en} in full size`)}
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full active:scale-[0.98]"
+              >
+                {p.detail === 'temple' ? <span className="block" style={{ width: templePx, height: templePx }} /> : compactEmblem}
+              </button>
+            </div>
+            <button type="button" data-testid="hero-tithi-btn" onClick={open('limbs')} className="min-w-0 self-center text-left cursor-pointer space-y-1">
               <span data-testid="hero-tithi-title" className="block font-serif text-[min(1.625rem,7vw)] md:text-[2.5rem] font-bold leading-tight break-words">
                 {displayedTithiLabel}
               </span>
@@ -1083,3 +1114,16 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
     </div>
   );
 };
+
+/**
+ * Size of the 3D temple on the first screen: as tall as its slot (the room the card has), at least
+ * 160px, at most about 56 % of the card's inner width so the Tithi keeps its column, and 280px.
+ */
+export function heroTempleSize(slotHeight: number, cardWidth: number): number {
+  const minPx = 160;
+  const inner = Math.max(0, cardWidth - 36); // px-3 on both sides + the gap
+  const byWidth = cardWidth > 0 ? Math.floor(inner * 0.56) : minPx;
+  const cap = Math.min(280, Math.max(minPx, byWidth));
+  const want = Math.floor((slotHeight || minPx) - 4);
+  return Math.max(minPx, Math.min(cap, want));
+}

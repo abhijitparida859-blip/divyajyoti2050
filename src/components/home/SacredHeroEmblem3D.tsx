@@ -20,6 +20,8 @@ interface SacredHeroEmblem3DProps {
   compact?: boolean;
   /** Own screen of the temple: as large as the phone allows. */
   large?: boolean;
+  /** Compact only: the size in px that the first screen has room for (default 160). */
+  sizePx?: number;
 }
 
 const NAVAGRAHA_META = [
@@ -69,7 +71,9 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
   sunriseMinutes = 360,
   compact = false,
   large = false,
+  sizePx,
 }) => {
+  const fitted = compact && typeof sizePx === 'number' && sizePx > 0 ? Math.round(sizePx) : undefined;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const medallionRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef({ active: false, lastX: 0, lastY: 0 });
@@ -159,6 +163,22 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     renderer.toneMappingExposure = 1.18;
     mount.innerHTML = '';
     mount.appendChild(renderer.domElement);
+
+    // The first screen can grow or shrink the temple (text size, phone height): keep the
+    // drawing sharp at its new size instead of stretching the first canvas.
+    let resizeObs: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObs = new ResizeObserver(() => {
+        const w = mount.clientWidth;
+        const h = mount.clientHeight;
+        if (!w || !h) return;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+      });
+      resizeObs.observe(mount);
+    }
 
     const disposables: Array<{ dispose: () => void }> = [];
     const track = <T extends { dispose: () => void }>(obj: T): T => {
@@ -361,6 +381,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     });
 
     return () => {
+      resizeObs?.disconnect();
       stopVisObserver();
       if (rafId !== 0) cancelAnimationFrame(rafId);
       disposables.forEach(d => {
@@ -443,9 +464,10 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     >
       {/* Interactive 3D Sanctuary Stage */}
       <div
-        className={`relative ${compact ? 'w-[160px] h-[160px] md:w-[220px] md:h-[220px]' : large ? 'w-[min(300px,82vw)] h-[min(300px,82vw)] md:w-[420px] md:h-[420px]' : 'w-[220px] h-[220px] sm:w-[292px] sm:h-[292px]'} flex items-center justify-center cursor-grab active:cursor-grabbing`}
+        className={`relative ${fitted ? '' : compact ? 'w-[160px] h-[160px] md:w-[220px] md:h-[220px]' : large ? 'w-[min(300px,82vw)] h-[min(300px,82vw)] md:w-[420px] md:h-[420px]' : 'w-[220px] h-[220px] sm:w-[292px] sm:h-[292px]'} flex items-center justify-center cursor-grab active:cursor-grabbing`}
         style={{
           perspective: '1000px',
+          ...(fitted ? { width: fitted, height: fitted } : null),
         }}
       >
         {/* Soft Warm State-Tuned Sanctum Halo */}
@@ -530,8 +552,9 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
           ref={medallionRef}
           data-testid="state-shrine-medallion"
           data-state-slug={shrineMeta.slug}
-          className={`relative ${compact ? 'w-[132px] h-[132px] md:w-[180px] md:h-[180px]' : large ? 'w-[82%] h-[82%]' : 'w-[180px] h-[180px] sm:w-[238px] sm:h-[238px]'} rounded-full overflow-hidden border border-amber-300/35 shadow-[0_0_48px_rgba(245,158,11,0.22),inset_0_0_26px_rgba(4,9,25,0.92)]`}
+          className={`relative ${fitted ? '' : compact ? 'w-[132px] h-[132px] md:w-[180px] md:h-[180px]' : large ? 'w-[82%] h-[82%]' : 'w-[180px] h-[180px] sm:w-[238px] sm:h-[238px]'} rounded-full overflow-hidden border border-amber-300/35 shadow-[0_0_48px_rgba(245,158,11,0.22),inset_0_0_26px_rgba(4,9,25,0.92)]`}
           style={{
+            ...(fitted ? { width: Math.round(fitted * 0.825), height: Math.round(fitted * 0.825) } : null),
             backgroundColor: '#050A1B',
             transform: 'rotateX(0deg) rotateY(0deg)',
             transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
