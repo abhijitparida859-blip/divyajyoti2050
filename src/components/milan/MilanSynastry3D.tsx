@@ -1405,9 +1405,9 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
               </h3>
               <p className="text-[11px] text-slate-400">
                 {langKey === 'or'
-                  ? `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • ପ୍ରକୃତ ନିରୟଣ ସ୍ଫୁଟ ଓ ୮-କୁଟ ରତ୍ନ ସ୍ତମ୍ଭ`
+                  ? `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • ନିରୟଣ ସ୍ଫୁଟ ଓ ୮-କୁଟ ରତ୍ନ ସ୍ତମ୍ଭ`
                   : langKey === 'hi'
-                  ? `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • वास्तविक निरयन स्फुट एवं अष्टकूट रत्न स्तंभ`
+                  ? `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • निरयन स्फुट एवं अष्टकूट रत्न स्तंभ`
                   : `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • Real NASA Planetary Spheres & 8 Koota Pillars`}
               </p>
             </div>

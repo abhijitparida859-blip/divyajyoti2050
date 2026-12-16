@@ -100,12 +100,14 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
       expect(html).not.toContain('ଅର୍ଜୁନ');
       expect(html).not.toContain('ପ୍ରିୟଙ୍କା');
 
+      // Clean start (Dec 2026): a new user sees only the welcome, mode and empty forms — no made-up result.
       expect(html).toContain('data-testid="milan-onboarding-banner"');
       expect(html).toContain('data-testid="milan-mode-arranged"');
       expect(html).toContain('data-testid="milan-mode-love"');
-      expect(html).toContain('data-testid="milan-love-insights-section"');
-      expect(html).toContain('data-testid="open-viral-milan-card-btn"');
-      expect(html).toContain('data-testid="milan-hero-score-ring"');
+      expect(html).toContain('data-testid="milan-confirm-bar"');
+      expect(html).not.toContain('data-testid="milan-love-insights-section"');
+      expect(html).not.toContain('data-testid="open-viral-milan-card-btn"');
+      expect(html).not.toContain('data-testid="milan-hero-score-ring"');
     }
   });
 
@@ -499,7 +501,16 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
     expect(entitlementService.getWeddingInviteAccess('video', pairKey).allowed).toBe(true);
     expect(entitlementService.getWeddingInviteAccess('video', pairKey).via).toBe('vip_suite');
 
-    // MilanMatchView renders new Studio launchpad CTA cleanly in all 3 languages
+    // MilanMatchView renders new Studio launchpad CTA cleanly in all 3 languages (once a couple is entered)
+    localStorage.setItem(
+      'divyajyoti_milan_state_v3',
+      JSON.stringify({
+        groom: { name: 'Ravi', date: '1994-03-12', time: '07:20:00', locId: 'in_jaipur' },
+        bride: { name: 'Meera', date: '1996-08-25', time: '18:40:00', locId: 'in_jaipur' },
+        matchMode: 'arranged',
+        ready: true,
+      })
+    );
     for (const lng of ['en', 'hi', 'or'] as const) {
       localStorage.setItem('divyajyoti_lang', lng);
       const html = renderToStaticMarkup(

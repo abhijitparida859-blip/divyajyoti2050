@@ -14,10 +14,10 @@ const KOOTA_COLORS = ['#f59e0b', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#8
 export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, compactPrint = false }) => {
   const { language, formatNumber, tVerdict } = useI18n();
 
-  const ink = printMode ? '#78350f' : '#f8fafc';
-  const axis = printMode ? '#78716c' : '#94a3b8';
-  const gold = printMode ? '#b45309' : '#f59e0b';
-  const grid = printMode ? '#e7e5e4' : '#334155';
+  const ink = printMode ? '#78350f' : 'rgb(var(--dj-text))';
+  const axis = printMode ? '#78716c' : 'rgb(var(--dj-muted))';
+  const gold = printMode ? '#b45309' : 'rgb(var(--dj-accent))';
+  const grid = printMode ? '#e7e5e4' : 'rgb(var(--dj-line))';
   const boxCls = printMode
     ? 'book-chart-box'
     : 'rounded-2xl border border-dj-accent/30 bg-dj-surface p-4 shadow-[0_14px_34px_rgba(2,6,23,0.55),inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-amber-400/50 transition-all';
@@ -269,7 +269,7 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
           {result.lifeDomains.map((d, i) => {
             const p = radar.pt(i, d.score / 100);
             return (
-              <circle key={i} cx={p.x} cy={p.y} r="4" fill={KOOTA_COLORS[i % KOOTA_COLORS.length]} stroke="#0f172a" strokeWidth="1.2">
+              <circle key={i} cx={p.x} cy={p.y} r="4" fill={KOOTA_COLORS[i % KOOTA_COLORS.length]} stroke="rgb(var(--dj-surface))" strokeWidth="1.2">
                 <title>{`${pick(d.label)}: ${d.score}%`}</title>
               </circle>
             );
@@ -291,9 +291,9 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
         <div className={titleCls}>{language === 'or' ? 'ଅଷ୍ଟକୂଟ ଡୋନଟ' : language === 'hi' ? 'अष्टकूट डोनट' : 'Ashtakoot Donut'}</div>
         <div className={subCls}>{language === 'or' ? 'ମୋଟ ୩୬ ଗୁଣର ବିତରଣ' : language === 'hi' ? 'कुल 36 गुण का वितरण' : `Distribution of ${formatNumber(result.totalScore)}/${formatNumber(36)} Guna`}</div>
         <svg viewBox="0 0 260 210" className="w-full h-auto">
-          <circle cx={donut.cx} cy={donut.cy} r={59} fill="none" stroke={printMode ? '#f3e8d2' : '#1e293b'} strokeWidth="30" />
+          <circle cx={donut.cx} cy={donut.cy} r={59} fill="none" stroke={printMode ? '#f3e8d2' : 'rgb(var(--dj-line))'} strokeWidth="30" />
           {donut.segs.map(s => (
-            <path key={s.k.key} d={s.d} fill={s.col} fillOpacity="0.9" stroke={printMode ? '#fff' : '#0f172a'} strokeWidth="1.5">
+            <path key={s.k.key} d={s.d} fill={s.col} fillOpacity="0.9" stroke={printMode ? '#fff' : 'rgb(var(--dj-surface))'} strokeWidth="1.5">
               <title>{`${pick(s.k.name)}: ${s.k.points}/${s.k.maxPoints}`}</title>
             </path>
           ))}
@@ -321,7 +321,7 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
             return (
               <g key={k.key}>
                 <text x={62} y={y + 13} fontSize="9" fill={ink} fontWeight="700" textAnchor="end">{shortKootaName(k)}</text>
-                <rect x={68} y={y} width={198} height={18} fill={printMode ? '#fafaf9' : '#0f172a'} stroke={grid} rx="3" />
+                <rect x={68} y={y} width={198} height={18} fill={printMode ? '#fafaf9' : 'rgb(var(--dj-surface-2, var(--dj-surface)))'} stroke={grid} rx="3" />
                 {w > 0 && <rect x={68} y={y} width={w} height={18} fill={k.col} opacity="0.9" rx="3" />}
                 <text x={isZeroOrSmall ? 68 + w + 6 : 74} y={y + 12.5} fontSize="8.5" fill={isZeroOrSmall ? ink : '#ffffff'} fontWeight="800">
                   {formatNumber(k.points)}/{formatNumber(k.maxPoints)}
