@@ -1449,21 +1449,32 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
   const secRing = (
           <div className="relative flex items-center justify-center w-full max-w-[320px] aspect-square">
+            {/* Soft glow and shadow behind the ring. Painted with plain radial gradients, never a CSS
+                blur or an SVG drop-shadow filter: on Android Chrome / WebView those filters over the
+                108 gradient beads made the GPU drop the whole screen for a few seconds (blank page loop). */}
             <div
-              className={`pointer-events-none absolute inset-4 rounded-full blur-2xl transition-all duration-300 ${
-                beadPulse
-                  ? 'bg-dj-accent/35 scale-105'
-                  : inBufferPhase
-                  ? 'bg-dj-accent/25 scale-100'
-                  : pacerRunning || loopAudioRunning
-                  ? 'bg-dj-good/20 scale-100'
-                  : 'bg-dj-accent/15 scale-95'
+              aria-hidden="true"
+              data-testid="mala-ring-shadow"
+              className="pointer-events-none absolute inset-[3%] translate-y-3 rounded-full"
+              style={{ backgroundImage: 'radial-gradient(circle, rgba(0,0,0,0) 74%, rgba(0,0,0,0.45) 84%, rgba(0,0,0,0) 97%)' }}
+            />
+            <div
+              aria-hidden="true"
+              data-testid="mala-ring-glow"
+              className={`pointer-events-none absolute inset-0 rounded-full transition-[opacity,transform] duration-300 ${
+                beadPulse ? 'opacity-100 scale-105' : inBufferPhase ? 'opacity-75 scale-100' : pacerRunning || loopAudioRunning ? 'opacity-60 scale-100' : 'opacity-45 scale-95'
               }`}
+              style={{
+                backgroundImage:
+                  (pacerRunning || loopAudioRunning) && !beadPulse && !inBufferPhase
+                    ? 'radial-gradient(circle, rgb(var(--dj-good) / 0.32) 0%, rgb(var(--dj-good) / 0.14) 45%, rgb(var(--dj-good) / 0) 70%)'
+                    : 'radial-gradient(circle, rgb(var(--dj-accent) / 0.38) 0%, rgb(var(--dj-accent) / 0.16) 45%, rgb(var(--dj-accent) / 0) 70%)',
+              }}
             />
 
             <svg
               viewBox="0 0 360 360"
-              className="w-full h-full drop-shadow-[0_12px_30px_rgba(0,0,0,0.75)] select-none"
+              className="relative w-full h-full select-none"
               aria-hidden="true"
             >
               <defs>
@@ -1859,7 +1870,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   );
 
   const phoneHero = (
-    <section data-testid="mala-phone-hero" className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-3 text-dj-text">
+    <section data-testid="mala-phone-hero" className="dj-gloss dj-gloss-still rounded-3xl border border-dj-line bg-dj-surface p-3 text-dj-text">
       <div className="flex items-start gap-2">
         <button
           type="button"
@@ -2073,7 +2084,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
         }
       >
         {hub && hub.tools.length > 1 && (
-          <div data-testid="mala-hub-chips" className={`dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg/95 px-3 py-2 backdrop-blur`}>
+          <div data-testid="mala-hub-chips" className={`dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg px-3 py-2`}>
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
               {hub.tools.map(tl => {
                 const Icon = tl.icon;

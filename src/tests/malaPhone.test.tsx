@@ -129,4 +129,15 @@ describe('Mala phone redesign (Dec 2026)', () => {
     expect(read('components/mala/MantraAudioCutterModal.tsx')).toContain('zIndex: 10045');
     expect(read('components/mala/ViralJapaCardModal.tsx')).toContain('zIndex: 10040');
   });
+
+  it('the counter card never makes a phone GPU repaint a filtered ring (blank screen loop)', () => {
+    const src = read('components/mala/DigitalMala108.tsx');
+    const ring = src.slice(src.indexOf('const secRing'), src.indexOf('Central Tactile Orb Button'));
+    expect(ring).not.toMatch(/blur-(sm|md|lg|xl|2xl|3xl)|drop-shadow-\[/);
+    expect(ring).toContain('mala-ring-glow');
+    expect(ring).toContain('mala-ring-shadow');
+    expect(src).toMatch(/data-testid="mala-phone-hero" className="dj-gloss dj-gloss-still/);
+    expect(src).not.toMatch(/mala-hub-chips[^\n]*backdrop-blur/);
+    expect(read('index.css')).toMatch(/\.dj-gloss\.dj-gloss-still \{\s*animation: none;/);
+  });
 });
