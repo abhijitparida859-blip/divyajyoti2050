@@ -94,6 +94,7 @@ import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { scanUpcomingFestivals, type UpcomingFestivalCard } from '../home/UpcomingFestivals';
 import { StatusStudioUnlockSheet, type StatusUnlockReason } from './StatusStudioUnlockSheet';
 import { ScenicThumb } from './ScenicThumb';
+import { openVivahStudio } from '../../core/ui/vivahStudio';
 
 export type StudioFormat = 'poster_png' | 'royal_video_916';
 
@@ -1449,6 +1450,23 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   />
                   {occasion === 'wedding_invite' && (
                     <>
+                      <button
+                        type="button"
+                        data-testid="poster-open-vivah-studio"
+                        onClick={() =>
+                          openVivahStudio({ groom: partnerOneName.trim() || undefined, bride: partnerTwoName.trim() || undefined })
+                        }
+                        className="sm:col-span-2 flex min-h-[2.75rem] items-center justify-between gap-2 rounded-xl border border-dj-accent/40 bg-dj-accent/10 px-3 py-2 text-left text-[0.8125rem] font-semibold text-dj-text"
+                      >
+                        <span>
+                          {L(
+                            'ପୂରା ବିବାହ ନିମନ୍ତ୍ରଣ: ୪ ପୃଷ୍ଠା, ଭିଡିଓ, ପ୍ରତି ଅତିଥିଙ୍କ ନାମ',
+                            'पूरा विवाह निमंत्रण: 4 पन्ने, वीडियो, हर मेहमान का नाम',
+                            'Full wedding invitation: 4 pages, video, each guest by name'
+                          )}
+                        </span>
+                        <span aria-hidden="true" className="text-dj-accent">›</span>
+                      </button>
                       <input
                         type="text"
                         value={partnerOneParents}

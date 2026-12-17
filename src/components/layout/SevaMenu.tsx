@@ -15,7 +15,7 @@ export interface SevaItem {
   tab: NavTab;
   target?: PanjikaTarget;
   /** Opens over the current page instead of changing it. */
-  action?: 'compass' | 'print' | 'tithiYaad' | 'journey';
+  action?: 'compass' | 'print' | 'tithiYaad' | 'journey' | 'vivah';
 }
 export interface SevaGroup {
   id: string;
@@ -47,6 +47,7 @@ export const SEVA_GROUPS: readonly SevaGroup[] = [
       { icon: 'print', tab: 'calendar', action: 'print', label: { or: 'କ୍ୟାଲେଣ୍ଡର ଛାପନ୍ତୁ', hi: 'कैलेंडर छापें', en: 'Print a calendar' } },
       { icon: 'todo', tab: 'todo', label: { or: 'ଶୁଭ ପ୍ଲାନର୍', hi: 'शुभ प्लानर', en: 'Shubh Planner' } },
       { icon: 'status', tab: 'panjika', target: 'status', label: SHUBH_SANDESH_NAME },
+      { icon: 'vivah', tab: 'panjika', action: 'vivah', label: { or: 'ବିବାହ ନିମନ୍ତ୍ରଣ', hi: 'विवाह निमंत्रण', en: 'Wedding invitation' } },
       { icon: 'family', tab: 'panjika', action: 'tithiYaad', label: { or: 'ପରିବାରର ତିଥି', hi: 'परिवार की तिथि', en: 'Family Tithi dates' } },
     ],
   },

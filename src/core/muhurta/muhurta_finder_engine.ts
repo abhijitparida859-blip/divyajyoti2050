@@ -220,7 +220,7 @@ function computeRealAuspiciousWindow(
  * Weddings and housewarming use the same day list as the calendar (samskaraMuhurta.ts): season,
  * Adhika Masa, Chaturmas, Guru / Shukra and the real hours of the nakshatra and tithi.
  */
-function ceremonyWindow(kind: 'vivaha' | 'gruhapravesha', dayCivil: { year: number; month: number; day: number }, weekday: number, lat: number, lon: number): SamskaraWindow | null {
+export function ceremonyWindow(kind: 'vivaha' | 'gruhapravesha', dayCivil: { year: number; month: number; day: number }, weekday: number, lat: number, lon: number): SamskaraWindow | null {
   const sun = calculateSunTimes(civilDate(dayCivil.year, dayCivil.month, dayCivil.day), lat, lon, IST_OFFSET_MINUTES);
   const at = (minutes: number) => istInstantFromMinutes(dayCivil, minutes).getTime();
   const sunrise = at(parseClockMinutes(sun.sunrise));

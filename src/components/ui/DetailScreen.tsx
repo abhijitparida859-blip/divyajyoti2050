@@ -14,6 +14,8 @@ interface Props {
   wide?: boolean;
   /** Buttons that stay at the bottom. */
   footer?: React.ReactNode;
+  /** Stacking layer; a screen opened from another full screen (z 10030–10035) passes a higher one. */
+  zClass?: string;
   children: React.ReactNode;
 }
 
@@ -22,7 +24,7 @@ interface Props {
  * place. The bar already names the topic, so a card title marked data-card-title is hidden
  * inside (index.css). The owner of the open/closed state adds useBackToClose() for the Android back button.
  */
-export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClose, testId, wide, footer, children }) => {
+export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClose, testId, wide, footer, zClass = 'z-[10030]', children }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
@@ -46,7 +48,7 @@ export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClo
         if (e.key === 'Escape') onClose();
       }}
       data-detail-screen=""
-      className="dj-page fixed inset-0 z-[10030] flex flex-col bg-dj-bg text-dj-text outline-none print:hidden"
+      className={`dj-page fixed inset-0 ${zClass} flex flex-col bg-dj-bg text-dj-text outline-none print:hidden`}
     >
       <div className="flex items-center gap-1 border-b border-dj-line bg-dj-surface px-2 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))]">
         <button

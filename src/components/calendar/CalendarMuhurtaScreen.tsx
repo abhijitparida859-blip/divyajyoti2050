@@ -2,12 +2,15 @@
 // and Nakshatra (todo/MuhurtaFinderPanel, shared with the Planner).
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlowBook } from '../book/FlowBook';
-import { CalendarPlus, Heart } from 'lucide-react';
+import { CalendarPlus, Heart, Mail } from 'lucide-react';
+import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { useI18n } from '../../localization/i18n';
 import type { ShubhaMuhurta } from '../../core/panjika/odia_calendar_engine';
 import { MuhurtaFinderPanel } from '../todo/MuhurtaFinderPanel';
 import { Chips, rowButtonClass, Segments, Stepper } from './calendarUi';
 import { addToCalendar, buildMonth, clampMonthIndex, MAX_MONTH_INDEX, MIN_MONTH_INDEX, MONTH_NAMES, monthIndex, monthOf, pickTri, WEEKDAY_SHORT, type CalendarPlace, type MonthData, type Tri } from './calendarShared';
+
+const isoDay = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 type Kind = 'all' | ShubhaMuhurta['type'];
 const KINDS: ReadonlyArray<{ id: Kind; label: Tri }> = [
@@ -157,6 +160,17 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
                       {L('ମନେ ପକାଅ', 'याद दिलाएँ', 'Add reminder')}
                     </button>
                   </div>
+                  {m.type === 'vivaha' && m.date >= today && (
+                    <button
+                      type="button"
+                      data-testid="muhurta-make-invite"
+                      onClick={() => openVivahStudio({ date: isoDay(m.date) })}
+                      className={`${rowButtonClass} mt-2 w-full`}
+                    >
+                      <Mail className="h-4 w-4 text-dj-bad" aria-hidden="true" />
+                      {L('ଏହି ଦିନର ନିମନ୍ତ୍ରଣ କାର୍ଡ ତିଆରି କରନ୍ତୁ', 'इस दिन का निमंत्रण बनाएँ', 'Make an invitation for this day')}
+                    </button>
+                  )}
                 </article>
               ) };
             })}

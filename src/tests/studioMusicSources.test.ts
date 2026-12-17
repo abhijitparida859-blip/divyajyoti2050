@@ -84,7 +84,7 @@ describe('Status Studio / Milan music — only tracks whose source and licence w
   it('4. no screen text promises "copyright-free" or "no claims" for this music', () => {
     for (const rel of [
       'src/components/studio/StatusStudio.tsx',
-      'src/components/milan/WeddingInviteStudioModal.tsx',
+      'src/components/wedding/VivahInviteStudio.tsx',
       'src/core/social/weddingInviteCatalog.ts',
       'src/core/social/royalWishCatalog.ts',
       'src/core/social/royalMusicStudio.ts',
