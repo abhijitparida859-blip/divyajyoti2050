@@ -41,10 +41,10 @@ const ODIA = /[଀-୿]/;
 describe('Phone redesign shell: themes, text size, 3D quality, bottom nav, first launch', () => {
   beforeEach(() => installMemoryStorages());
 
-  it('offers exactly 6 themes (3 dark + 3 light), 4 text sizes and 3 3D levels with trilingual labels', () => {
-    expect(THEMES).toHaveLength(6);
-    expect(THEMES.filter((t) => t.mode === 'dark')).toHaveLength(3);
-    expect(THEMES.filter((t) => t.mode === 'light')).toHaveLength(3);
+  it('offers exactly 9 themes (4 dark + 5 light), 4 text sizes and 3 3D levels with trilingual labels', () => {
+    expect(THEMES).toHaveLength(9);
+    expect(THEMES.filter((t) => t.mode === 'dark')).toHaveLength(4);
+    expect(THEMES.filter((t) => t.mode === 'light')).toHaveLength(5);
     expect(TEXT_SIZES.map((t) => t.id)).toEqual(['sm', 'md', 'lg', 'xl']);
     expect(THREE_D_QUALITIES.map((q) => q.id)).toEqual(['auto', 'full', 'lite']);
     for (const item of [...THEMES, ...TEXT_SIZES, ...THREE_D_QUALITIES]) {

@@ -42,6 +42,19 @@
     --dj-on-accent: 40 30 0;
     --dj-danger: 245 140 110;
   }
+  /* Neelkanth: deep ocean blue with sky-blue buttons and a gold second colour */
+  :root[data-dj-theme='neelkanth'] {
+    --dj-bg: 7 27 51;
+    --dj-surface: 13 40 72;
+    --dj-surface-2: 19 53 94;
+    --dj-line: 32 74 122;
+    --dj-text: 236 244 252;
+    --dj-muted: 160 186 214;
+    --dj-accent: 94 200 232;
+    --dj-accent-2: 245 185 66;
+    --dj-on-accent: 0 30 45;
+    --dj-danger: 255 140 120;
+  }
   :root[data-dj-theme='bhagwa-prabhat'] {
     --dj-bg: 255 246 234;
     --dj-surface: 255 255 255;
@@ -78,6 +91,34 @@
     --dj-accent-2: 184 84 14;
     --dj-on-accent: 255 255 255;
     --dj-danger: 165 30 24;
+  }
+
+  /* Kamal: light lotus pink with deep pink buttons */
+  :root[data-dj-theme='kamal'] {
+    --dj-bg: 255 241 245;
+    --dj-surface: 255 255 255;
+    --dj-surface-2: 255 228 237;
+    --dj-line: 240 190 208;
+    --dj-text: 59 16 32;
+    --dj-muted: 120 62 86;
+    --dj-accent: 184 24 88;
+    --dj-accent-2: 214 110 20;
+    --dj-on-accent: 255 255 255;
+    --dj-danger: 170 30 30;
+  }
+
+  /* Basanti: light turmeric yellow; buttons stay deep mustard, since plain yellow on white cannot be read */
+  :root[data-dj-theme='basanti'] {
+    --dj-bg: 255 249 222;
+    --dj-surface: 255 255 255;
+    --dj-surface-2: 255 240 180;
+    --dj-line: 232 205 120;
+    --dj-text: 52 38 4;
+    --dj-muted: 100 80 30;
+    --dj-accent: 138 92 0;
+    --dj-accent-2: 196 120 0;
+    --dj-on-accent: 255 255 255;
+    --dj-danger: 170 30 30;
   }
 
   /* Status colours: good (shubh), bad (ashubh), info — bright on dark themes, deep on light themes */
