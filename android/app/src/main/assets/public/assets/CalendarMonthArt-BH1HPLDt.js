@@ -1,1 +1,0 @@
-import{gd as n,v as a,ge as t}from"./index-Cl4Ymlb8.js";function m({kind:r}){const s=n.find(e=>e.sceneKind===r&&!e.premium)??n[0];return a.jsx(t,{frame:s,className:"rounded-none"})}export{m as default};
