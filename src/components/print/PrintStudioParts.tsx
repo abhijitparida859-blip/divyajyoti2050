@@ -1,7 +1,8 @@
 // Controls of the "Print calendar" screen: design sketches, switches and the name card.
 import React from 'react';
-import { ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react';
-import { MAX_PRINT_SHOPS, type PrintShop } from '../../core/print/printShops';
+import { Check, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { MAX_PRINT_SHOPS, MAX_SERVICE_LINES, isShopEmpty, type PrintShop } from '../../core/print/printShops';
+import { MONTH_NAMES } from '../calendar/calendarShared';
 import { Segments, cardClass, rowButtonClass } from '../calendar/calendarUi';
 import type { PrintOwner } from './CalendarPrintPages';
 import type { PrintDesignId, PrintLang } from './calendarPrint';
@@ -222,6 +223,40 @@ export const OwnerCard: React.FC<OwnerCardProps> = (p) => {
               <Field label={L('ଫୋନ ନମ୍ବର', 'फ़ोन नंबर', 'Phone number')} value={shop.phone} max={40} type="tel" testId="print-shop-phone" onChange={(phone) => p.onChange({ phone })} />
               <Field label={L('ଠିକଣା', 'पता', 'Address')} value={shop.address} max={80} testId="print-shop-address" onChange={(address) => p.onChange({ address })} />
               <Field label={L('ଅଫର୍ କିମ୍ବା ଶୁଭେଚ୍ଛା', 'ऑफ़र या शुभकामना', 'Offer or greeting')} hint={L('ଯେପରି: ନୂଆ ବର୍ଷର ଶୁଭେଚ୍ଛା', 'जैसे: नए साल की शुभकामनाएँ', 'e.g. Happy new year')} value={shop.offer} max={80} testId="print-shop-offer" onChange={(offer) => p.onChange({ offer })} />
+              <details data-testid="print-shop-month-offers" className="rounded-2xl border border-dj-line bg-dj-surface-2 px-3">
+                <summary className="flex min-h-[2.75rem] cursor-pointer items-center text-sm font-semibold">
+                  {L('ପ୍ରତି ମାସର ଅଲଗା ଅଫର୍ (ଇଚ୍ଛା ହେଲେ)', 'हर महीने का अलग ऑफ़र (चाहें तो)', 'A different offer each month (optional)')}
+                  {shop.monthOffers.some((o) => o.trim()) && <span className="ms-1 text-dj-accent">{`· ${p.formatNumber(shop.monthOffers.filter((o) => o.trim()).length)}`}</span>}
+                </summary>
+                <p className="pb-2 text-sm text-dj-muted">
+                  {L('ଖାଲି ମାସରେ ଉପରର ଅଫର୍ ଛପିବ।', 'खाली महीने में ऊपर वाला ऑफ़र छपेगा।', 'A month left empty prints the offer above.')}
+                </p>
+                <div className="space-y-2 pb-3">
+                  {MONTH_NAMES[language].map((m, i) => (
+                    <Field
+                      key={m}
+                      label={m}
+                      hint={shop.offer || L('ଯେପରି: ଦୀପାବଳି ଅଫର୍', 'जैसे: दीवाली ऑफ़र', 'e.g. Diwali offer')}
+                      value={shop.monthOffers[i] || ''}
+                      max={80}
+                      testId={`print-shop-month-offer-${i}`}
+                      onChange={(v) => p.onChange({ monthOffers: shop.monthOffers.map((o, k) => (k === i ? v : o)) })}
+                    />
+                  ))}
+                </div>
+              </details>
+              <label className="block text-sm font-semibold">
+                {L('ଆପଣଙ୍କ ସେବା (ପ୍ରତି ଧାଡ଼ିରେ ଗୋଟିଏ)', 'आपकी सेवाएँ (हर लाइन में एक)', 'Your services (one a line)')}
+                <textarea
+                  value={shop.services}
+                  rows={4}
+                  maxLength={MAX_SERVICE_LINES * 60}
+                  placeholder={L('ଯେପରି:\nବିବାହ ଅର୍ଡର\nଘରକୁ ଡେଲିଭରି', 'जैसे:\nशादी के ऑर्डर\nघर पर डिलीवरी', 'e.g.\nWedding orders\nHome delivery')}
+                  data-testid="print-shop-services"
+                  onChange={(e) => p.onChange({ services: e.target.value })}
+                  className="mt-1 w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-3 py-2.5 text-base font-normal text-dj-text placeholder:text-dj-muted"
+                />
+              </label>
               <Field
                 label={L('QR ପାଇଁ ଲିଙ୍କ (ଇଚ୍ଛା ହେଲେ)', 'QR के लिए लिंक (चाहें तो)', 'Link for the QR (optional)')}
                 hint={L('ଖାଲି ଥିଲେ QR ରୁ ଫୋନ ଲାଗିବ', 'खाली रहे तो QR से फ़ोन लगेगा', 'If empty, the QR calls your number')}
@@ -277,6 +312,75 @@ export const OwnerCard: React.FC<OwnerCardProps> = (p) => {
             ` ${L(`${p.price} ରେ ୫ଟି ଅଲଗା କ୍ୟାଲେଣ୍ଡର, ଯେପରି ୫ଟି ଦୋକାନ ପାଇଁ।`, `${p.price} में ५ अलग कैलेंडर, जैसे ५ दुकानों के लिए।`, `${p.price} covers 5 different calendars, for example for 5 shops.`)}`}
         </p>
       )}
+    </section>
+  );
+};
+
+export interface ShopBatchProps {
+  language: PrintLang;
+  formatNumber: (n: number | string) => string;
+  shops: PrintShop[];
+  picked: string[];
+  onPicked: (ids: string[]) => void;
+  /** Makes one PDF for each picked shop. */
+  onMake: () => void;
+  busy: boolean;
+  /** "3 of 5" while the PDFs are being made. */
+  progress: string;
+}
+
+/** A press or an agent: the same calendar for many shops, one PDF each. */
+export const ShopBatchCard: React.FC<ShopBatchProps> = (p) => {
+  const L = (or: string, hi: string, en: string) => (p.language === 'or' ? or : p.language === 'hi' ? hi : en);
+  const list = p.shops.filter((s) => !isShopEmpty(s));
+  if (list.length < 2) return null;
+  const toggle = (id: string) => p.onPicked(p.picked.includes(id) ? p.picked.filter((x) => x !== id) : [...p.picked, id]);
+  const n = p.picked.filter((id) => list.some((s) => s.id === id)).length;
+  return (
+    <section data-testid="print-batch-card" className={`${cardClass} mt-3`}>
+      <h3 className="text-base font-bold">{L('ଅନେକ ଦୋକାନ ଏକାଥରେ', 'कई दुकानें एक साथ', 'Many shops at once')}</h3>
+      <p className="mt-1 text-sm text-dj-muted">
+        {L('ସେହି ଏକା କ୍ୟାଲେଣ୍ଡର, ପ୍ରତି ଦୋକାନ ପାଇଁ ଅଲଗା PDF।', 'वही कैलेंडर, हर दुकान की अलग PDF।', 'The same calendar, one PDF for each shop.')}
+      </p>
+      <div className="mt-2 space-y-1.5">
+        {list.map((s) => {
+          const on = p.picked.includes(s.id);
+          return (
+            <button
+              key={s.id}
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              data-testid={`print-batch-${s.id}`}
+              onClick={() => toggle(s.id)}
+              className={`flex min-h-[2.75rem] w-full items-center gap-2.5 rounded-2xl border px-3 text-start text-sm font-semibold cursor-pointer ${on ? 'border-dj-accent bg-dj-surface-2' : 'border-dj-line'}`}
+            >
+              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${on ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line'}`}>
+                {on && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+              </span>
+              <span className="truncate">{s.name.trim() || s.phone || '—'}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex gap-2">
+        <button type="button" data-testid="print-batch-all" onClick={() => p.onPicked(n === list.length ? [] : list.map((s) => s.id))} className={rowButtonClass}>
+          {n === list.length ? L('କିଛି ନୁହେଁ', 'कोई नहीं', 'None') : L('ସବୁ', 'सभी', 'All')}
+        </button>
+        <button
+          type="button"
+          data-testid="print-batch-make"
+          disabled={n < 1 || p.busy}
+          onClick={p.onMake}
+          className="inline-flex min-h-[2.75rem] flex-1 items-center justify-center rounded-2xl bg-dj-accent px-3 text-sm font-semibold text-dj-on-accent cursor-pointer disabled:opacity-50"
+        >
+          {p.busy && p.progress
+            ? p.progress
+            : n < 1
+              ? L('ଉପରେ ଦୋକାନ ବାଛନ୍ତୁ', 'ऊपर दुकानें चुनें', 'Pick shops above')
+              : L(`${p.formatNumber(n)}ଟି PDF ତିଆରି କରନ୍ତୁ`, `${p.formatNumber(n)} PDF बनाएँ`, `Make ${p.formatNumber(n)} PDFs`)}
+        </button>
+      </div>
     </section>
   );
 };
