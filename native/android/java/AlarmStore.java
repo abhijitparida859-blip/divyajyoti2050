@@ -22,6 +22,12 @@ final class AlarmStore {
     private static final String KEY_ALARMS = "alarms";
     private static final String KEY_LABELS = "labels";
     private static final String KEY_ACTIONS = "pending_actions";
+    /**
+     * Gentle reminders (Family Tithi dates, the optional morning note): { id, kind: "reminder",
+     * at, title, body, tab }. Sent as one list by AndroidAlarmBridge.setReminders(), kept apart from
+     * the Planner's list so neither replaces the other; AlarmScheduler sets the earliest of both.
+     */
+    private static final String KEY_REMINDERS = "reminders";
 
     private AlarmStore() {}
 
@@ -39,6 +45,31 @@ final class AlarmStore {
 
     static synchronized void setAlarms(Context ctx, JSONArray alarms) {
         prefs(ctx).edit().putString(KEY_ALARMS, alarms.toString()).apply();
+    }
+
+    static synchronized JSONArray getReminders(Context ctx) {
+        try {
+            return new JSONArray(prefs(ctx).getString(KEY_REMINDERS, "[]"));
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    static synchronized void setReminders(Context ctx, JSONArray reminders) {
+        JSONArray clean = new JSONArray();
+        for (int i = 0; i < reminders.length(); i++) {
+            JSONObject r = reminders.optJSONObject(i);
+            if (r == null) continue;
+            try {
+                r.put("kind", "reminder");
+            } catch (Exception ignored) {}
+            clean.put(r);
+        }
+        prefs(ctx).edit().putString(KEY_REMINDERS, clean.toString()).apply();
+    }
+
+    static boolean isReminder(JSONObject a) {
+        return a != null && "reminder".equals(a.optString("kind"));
     }
 
     static synchronized JSONObject getLabels(Context ctx) {
@@ -64,6 +95,11 @@ final class AlarmStore {
             JSONObject a = all.optJSONObject(i);
             if (a != null && alarmId.equals(a.optString("id"))) return a;
         }
+        JSONArray rem = getReminders(ctx);
+        for (int i = 0; i < rem.length(); i++) {
+            JSONObject a = rem.optJSONObject(i);
+            if (a != null && alarmId.equals(a.optString("id"))) return a;
+        }
         return null;
     }
 
@@ -76,6 +112,13 @@ final class AlarmStore {
             if (a != null && !alarmId.equals(a.optString("id"))) keep.put(a);
         }
         setAlarms(ctx, keep);
+        JSONArray rem = getReminders(ctx);
+        JSONArray keepRem = new JSONArray();
+        for (int i = 0; i < rem.length(); i++) {
+            JSONObject a = rem.optJSONObject(i);
+            if (a != null && !alarmId.equals(a.optString("id"))) keepRem.put(a);
+        }
+        if (keepRem.length() != rem.length()) prefs(ctx).edit().putString(KEY_REMINDERS, keepRem.toString()).apply();
     }
 
     /** Removes every other alarm of this task on this date (after "done"). */
@@ -111,6 +154,17 @@ final class AlarmStore {
             if (best == null || at < best.optLong("at")) best = a;
         }
         if (keep.length() != all.length()) setAlarms(ctx, keep);
+        JSONArray rem = getReminders(ctx);
+        JSONArray keepRem = new JSONArray();
+        for (int i = 0; i < rem.length(); i++) {
+            JSONObject a = rem.optJSONObject(i);
+            if (a == null) continue;
+            long at = a.optLong("at", 0);
+            if (at <= 0 || at < now - graceMs) continue;
+            keepRem.put(a);
+            if (best == null || at < best.optLong("at")) best = a;
+        }
+        if (keepRem.length() != rem.length()) prefs(ctx).edit().putString(KEY_REMINDERS, keepRem.toString()).apply();
         return best;
     }
 

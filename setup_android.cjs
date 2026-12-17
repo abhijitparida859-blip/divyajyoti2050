@@ -1063,10 +1063,43 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 if (alarms == null) alarms = new JSONArray();
                 JSONObject labels = p.optJSONObject("labels");
                 if (labels != null) {
-                    AlarmStore.setLabels(MainActivity.this, labels);
+                    // Merged, so the reminder labels sent by setReminders() stay.
+                    JSONObject all = AlarmStore.getLabels(MainActivity.this);
+                    java.util.Iterator<String> keys = labels.keys();
+                    while (keys.hasNext()) {
+                        String k = keys.next();
+                        all.put(k, labels.optString(k));
+                    }
+                    AlarmStore.setLabels(MainActivity.this, all);
                     AlarmNotifier.ensureChannel(MainActivity.this);
                 }
                 AlarmStore.setAlarms(MainActivity.this, alarms);
+                AlarmScheduler.scheduleNext(MainActivity.this);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        /** payload: { labels: {...}, reminders: [{ id, at, title, body, tab }] } (Family Tithi dates, morning note) */
+        @JavascriptInterface
+        public boolean setReminders(String payload) {
+            try {
+                JSONObject p = new JSONObject(payload);
+                JSONArray list = p.optJSONArray("reminders");
+                if (list == null) list = new JSONArray();
+                JSONObject labels = p.optJSONObject("labels");
+                if (labels != null) {
+                    JSONObject all = AlarmStore.getLabels(MainActivity.this);
+                    java.util.Iterator<String> keys = labels.keys();
+                    while (keys.hasNext()) {
+                        String k = keys.next();
+                        all.put(k, labels.optString(k));
+                    }
+                    AlarmStore.setLabels(MainActivity.this, all);
+                }
+                AlarmNotifier.ensureReminderChannel(MainActivity.this);
+                AlarmStore.setReminders(MainActivity.this, list);
                 AlarmScheduler.scheduleNext(MainActivity.this);
                 return true;
             } catch (Exception e) {
@@ -1082,6 +1115,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 s.put("exact", AlarmScheduler.canScheduleExact(MainActivity.this));
                 s.put("fullScreen", AlarmNotifier.fullScreenAllowed(MainActivity.this));
                 s.put("scheduled", AlarmStore.getAlarms(MainActivity.this).length());
+                s.put("reminders", AlarmStore.getReminders(MainActivity.this).length());
                 return s.toString();
             } catch (Exception e) {
                 return "{}";

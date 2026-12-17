@@ -58,6 +58,7 @@ import { DISHAS, dishashoolDirection } from '../../core/panjika/yatraDisha';
 import { timeRange } from '../../core/ui/timeRange';
 import { toClockLabel } from '../home/divineTime';
 import { PanjikaPullSheet } from './PanjikaPullSheet';
+import { ForYouTodayCard } from '../daily/ForYouTodayCard';
 import { GitaVersePage, type GitaVerseText } from './GitaVersePage';
 import { PanjikaMoreGrid, type PanjikaDetailId, type PanjikaMoreId } from './PanjikaMoreGrid';
 import { DetailScreen } from '../ui/DetailScreen';
@@ -246,6 +247,11 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
   });
   // Phones & tablets: the pull-up sheet with the tiles, and the topic open on its own screen
   const [moreOpen, setMoreOpen] = useState(false);
+  // "For you today" is built the first time the sheet is pulled up, then kept.
+  const [moreSeen, setMoreSeen] = useState(false);
+  useEffect(() => {
+    if (moreOpen) setMoreSeen(true);
+  }, [moreOpen]);
   const [detail, setDetail] = useState<PanjikaDetailId | null>(null);
   // A section opened from a tile: back returns to the tiles, not to the top
   const [mobileSection, setMobileSection] = useState<PanjikaMobileSectionId>('today');
@@ -1541,6 +1547,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         {/* Phones & tablets: page edge above the bottom bar; pulled up it shows every other topic as a tile */}
         {isMobileViewport && mobileSection === 'today' && (
           <PanjikaPullSheet language={language} open={moreOpen} onOpenChange={setMoreOpen} topPx={stickyHeaderHeight}>
+            {moreSeen && <ForYouTodayCard language={language} onOpenStatus={() => openMore('status')} />}
             <PanjikaMoreGrid language={language} onOpen={openMore} />
             {myRashiCard}
             {nextFestivalsCard}

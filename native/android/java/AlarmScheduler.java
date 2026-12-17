@@ -54,7 +54,11 @@ final class AlarmScheduler {
         long at = Math.max(next.optLong("at"), now + 1000L);
         PendingIntent fire = firePendingIntent(app, next.optString("id"));
         try {
-            if (canScheduleExact(app)) {
+            if (AlarmStore.isReminder(next)) {
+                // A gentle reminder needs no alarm-clock icon and may come a few minutes late.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
+                else am.set(AlarmManager.RTC_WAKEUP, at, fire);
+            } else if (canScheduleExact(app)) {
                 Intent show = new Intent(app, MainActivity.class);
                 show.putExtra(MainActivity.EXTRA_OPEN_TAB, "todo");
                 show.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);

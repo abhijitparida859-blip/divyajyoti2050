@@ -28,6 +28,8 @@ import {
 } from './core/jataka/daily_horoscope_service';
 import { OPEN_COMPASS_EVENT } from './core/ui/compass';
 import { OPEN_PRINT_STUDIO_EVENT } from './core/ui/printStudio';
+import { OPEN_JOURNEY_EVENT, OPEN_TITHI_YAAD_EVENT } from './core/ui/dailyScreens';
+import { useDailyReminderSync } from './core/daily/useDailyReminderSync';
 import { useBackToClose } from './core/ui/useBackToClose';
 import { useVisibilitySafeInterval } from './core/perf/useFrameThrottle';
 import { getSavedUserLocation, LOCATION_CHANGED_EVENT } from './core/geo/mobileLocationService';
@@ -42,6 +44,8 @@ const CalmStudio = lazy(() => import('./components/meditation/CalmStudio').then(
 const SmartVedicTodo = lazy(() => import('./components/todo/SmartVedicTodo').then(m => ({ default: m.SmartVedicTodo })));
 const FullCompass = lazy(() => import('./components/compass/FullCompass').then(m => ({ default: m.FullCompass })));
 const CalendarPrintStudio = lazy(() => import('./components/print/CalendarPrintStudio').then(m => ({ default: m.CalendarPrintStudio })));
+const TithiYaadScreen = lazy(() => import('./components/daily/TithiYaadScreen').then(m => ({ default: m.TithiYaadScreen })));
+const JourneyScreen = lazy(() => import('./components/daily/JourneyScreen').then(m => ({ default: m.JourneyScreen })));
 const AdvancePalmReader = lazy(() => import('./components/palm/AdvancePalmReader').then(m => ({ default: m.AdvancePalmReader })));
 
 interface ErrorBoundaryProps {
@@ -360,6 +364,24 @@ const MainAppContent: React.FC = () => {
     return () => window.removeEventListener(OPEN_PRINT_STUDIO_EVENT, open);
   }, []);
 
+  // Family Tithi dates and the vrat / japa journey: opened from any page
+  const [tithiYaadOpen, setTithiYaadOpen] = useState(false);
+  const [journeyOpen, setJourneyOpen] = useState(false);
+  useBackToClose(tithiYaadOpen, 'djTithiYaad', () => setTithiYaadOpen(false));
+  useBackToClose(journeyOpen, 'djJourney', () => setJourneyOpen(false));
+  useEffect(() => {
+    const a = () => setTithiYaadOpen(true);
+    const b = () => setJourneyOpen(true);
+    window.addEventListener(OPEN_TITHI_YAAD_EVENT, a);
+    window.addEventListener(OPEN_JOURNEY_EVENT, b);
+    return () => {
+      window.removeEventListener(OPEN_TITHI_YAAD_EVENT, a);
+      window.removeEventListener(OPEN_JOURNEY_EVENT, b);
+    };
+  }, []);
+  // Android app: keeps the reminders (family dates, morning note) planned ahead
+  useDailyReminderSync(language);
+
   return (
     <div
       className="min-h-screen min-h-dvh overflow-x-clip text-slate-100 flex flex-col font-sans bg-dj-bg selection:bg-cosmic-gold selection:text-cosmic-950"
@@ -438,6 +460,22 @@ const MainAppContent: React.FC = () => {
         <ErrorBoundary language={language}>
           <Suspense fallback={null}>
             <CalendarPrintStudio onClose={() => setPrintOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
+      {tithiYaadOpen && (
+        <ErrorBoundary language={language}>
+          <Suspense fallback={null}>
+            <TithiYaadScreen onClose={() => setTithiYaadOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
+      {journeyOpen && (
+        <ErrorBoundary language={language}>
+          <Suspense fallback={null}>
+            <JourneyScreen onClose={() => setJourneyOpen(false)} />
           </Suspense>
         </ErrorBoundary>
       )}

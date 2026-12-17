@@ -149,6 +149,51 @@ final class AlarmNotifier {
         }
     }
 
+    static final String REMINDER_CHANNEL_ID = "dj_reminders_v1";
+
+    /** Family Tithi dates and the morning note: an ordinary notification with the phone's notification sound. */
+    static void ensureReminderChannel(Context ctx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        NotificationChannel ch = new NotificationChannel(REMINDER_CHANNEL_ID,
+                AlarmStore.label(ctx, "reminderChannel", "Reminders"),
+                NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setDescription(AlarmStore.label(ctx, "reminderChannelDesc", "Family Tithi dates and the morning note"));
+        nm.createNotificationChannel(ch);
+    }
+
+    @SuppressWarnings("deprecation")
+    static void showReminder(Context ctx, JSONObject r) {
+        Context app = ctx.getApplicationContext();
+        ensureReminderChannel(app);
+        NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        int id = notificationId(r);
+        String tab = r.optString("tab", "panjika");
+        Intent open = new Intent(app, MainActivity.class);
+        open.putExtra(MainActivity.EXTRA_OPEN_TAB, tab);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent openPi = PendingIntent.getActivity(app, id, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(app, REMINDER_CHANNEL_ID)
+                : new Notification.Builder(app);
+        b.setSmallIcon(R.drawable.ic_stat_alarm)
+                .setContentTitle(r.optString("title", ""))
+                .setContentText(r.optString("body", ""))
+                .setStyle(new Notification.BigTextStyle().bigText(r.optString("body", "")))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setContentIntent(openPi)
+                .setAutoCancel(true);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) b.setDefaults(Notification.DEFAULT_SOUND);
+        try {
+            nm.notify(id, b.build());
+        } catch (SecurityException ignored) {
+            // Notifications are off; the reminder screen shows how to turn them on.
+        }
+    }
+
     static void cancel(Context ctx, int notifId) {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null && notifId != 0) nm.cancel(notifId);

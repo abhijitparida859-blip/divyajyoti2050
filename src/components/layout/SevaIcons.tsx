@@ -224,6 +224,15 @@ const ICONS = {
       <path d="M24 35c-6-4-9-7-9-11a4.500 4.500 0 0 1 9-1.500A4.500 4.500 0 0 1 33 24c0 4-3 7-9 11z" fill={O} />
     </>
   ),
+  journey: (
+    <>
+      <path d="M4 42h40L30 18l-6 8-5-6z" fill={G} />
+      <path d="M12 42c6-4 4-8 10-11s10-5 8-9" fill="none" stroke={C} strokeWidth="3" strokeLinecap="round" strokeDasharray="1 4.5" />
+      <path d="M30 8c2.5 3 2.5 5 0 7-2.5-2-2.5-4 0-7z" fill={O} />
+      <path d="M25 15h10l-2 4h-6z" fill={Y} />
+      <circle cx="12" cy="42" r="2.5" fill={M} />
+    </>
+  ),
   puja: (
     <>
       <path d="M24 5c5 6 6 9 0 15-6-6-5-9 0-15z" fill={O} />
