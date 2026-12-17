@@ -11,6 +11,9 @@ import type { ScenicLandscapeKind } from '../../core/social/scenicFramesCatalog'
 import { localScriptFor, type LocalScript } from '../../core/print/localScript';
 
 export type PrintLang = 'or' | 'hi' | 'en';
+/** Letters of the printed page (paper does not follow the app's font or text size). */
+export const PAPER_FONT =
+  "'Outfit', 'Noto Sans Devanagari', 'Noto Sans Oriya', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Nirmala UI', sans-serif";
 type Tri = { or: string; hi: string; en: string };
 export type PrintDesignId = 'regional' | 'picture' | 'big' | 'daily' | 'table';
 
@@ -153,6 +156,10 @@ export const PRINT_INKS: readonly PrintInk[] = [
   { id: 'tulsi', name: { or: 'ତୁଳସୀ ସବୁଜ', hi: 'तुलसी हरा', en: 'Green' }, main: '#0f5b41', gold: '#cf8f17', red: '#b91c1c', tint: '#f1faf4', text: '#12291f' },
   { id: 'kesar', name: { or: 'କେଶରୀ', hi: 'केसरिया', en: 'Saffron' }, main: '#b4440c', gold: '#8a1c1c', red: '#b91c1c', tint: '#fff5ea', text: '#331a0c' },
   { id: 'jamun', name: { or: 'ଜାମୁ', hi: 'जामुनी', en: 'Purple' }, main: '#5b1f7a', gold: '#c98d14', red: '#be123c', tint: '#faf4ff', text: '#2a1338' },
+  { id: 'gulabi', name: { or: 'ରାଣୀ ଗୋଲାପୀ', hi: 'रानी गुलाबी', en: 'Rani pink' }, main: '#a0185a', gold: '#d99a1c', red: '#c81e1e', tint: '#fff3f8', text: '#33101f' },
+  { id: 'samudra', name: { or: 'ସମୁଦ୍ର ନୀଳ', hi: 'समुद्री', en: 'Teal' }, main: '#0b5f6b', gold: '#cf8f17', red: '#b91c1c', tint: '#effafa', text: '#0f2a2e' },
+  { id: 'gerua', name: { or: 'ଗେରୁଆ', hi: 'गेरुआ', en: 'Earth brown' }, main: '#7c3f10', gold: '#c98d14', red: '#b91c1c', tint: '#fdf6ee', text: '#2e1a0c' },
+  { id: 'kajal', name: { or: 'କଜ୍ଜଳ', hi: 'काजल', en: 'Charcoal' }, main: '#2b2b33', gold: '#c49a2c', red: '#c81e1e', tint: '#f6f5f2', text: '#1c1c22' },
 ];
 
 // ── Pictures: app-drawn scenes, one for each month ──────────────────────────
@@ -182,6 +189,37 @@ export interface PrintDay {
   names: string[];
   holiday: boolean;
   moon: 'full' | 'new' | null;
+  /** Tithi at sunrise, 1–15 Shukla, 16–30 Krishna (draws the Moon's shape). */
+  tithiNo: number;
+  ekadashi: boolean;
+  wedding: boolean;
+  housewarming: boolean;
+  /** Name of the public holiday of the day ('' on an ordinary Sunday). */
+  holidayName: string;
+  /** The regional solar month whose first day this is ('' on other days). */
+  newMonth: string;
+  /** Short clock times for the day box ("6:12"). */
+  sunrise: string;
+  sunset: string;
+  rahu: string;
+  /** The family's own Tithi dates that fall on this day. */
+  family: string[];
+}
+/** What a day box of the State style page shows. */
+export type PrintShowKey = 'tithi' | 'moon' | 'fest' | 'wedding' | 'family' | 'nakshatra' | 'sun' | 'rahu';
+export type PrintShow = Record<PrintShowKey, boolean>;
+export const PRINT_SHOW_KEYS: readonly PrintShowKey[] = ['tithi', 'moon', 'fest', 'wedding', 'family', 'nakshatra', 'sun', 'rahu'];
+/** What a style shows before the user changes it. */
+export function defaultShow(style: PrintStyle): PrintShow {
+  return { tithi: style.cell !== 'nakshatra', moon: true, fest: true, wedding: true, family: true, nakshatra: style.cell !== 'tithi', sun: false, rahu: false };
+}
+/** A small month (the one before and after, and the year page). */
+export interface PrintMiniMonth {
+  month: number;
+  year: number;
+  title: string;
+  firstWd: number;
+  nums: string[];
 }
 export interface PrintMonth {
   year: number;
@@ -196,6 +234,17 @@ export interface PrintMonth {
   days: PrintDay[];
   /** Festival list: "16 Dhanu Sankranti". */
   festivals: { num: string; text: string; holiday: boolean }[];
+  /** The same list with a name that comes back (a weekly vrat) written once: "3, 10, 17 Manabasa Gurubara". */
+  festGroups: { nums: string; text: string; holiday: boolean }[];
+  /** Sunrise and sunset of days 1, 8, 15, 22 and 29. */
+  sunRows: { num: string; rise: string; set: string }[];
+  prev: PrintMiniMonth;
+  next: PrintMiniMonth;
+  /** Dates of the months before and after that fill the empty boxes of the first and last week. */
+  lead: string[];
+  trail: string[];
+  /** 1 … 8 in the reader's numbers (Choghadiya table head). */
+  partNums: string[];
   ekadashi: string;
   purnima: string;
   amavasya: string;
@@ -251,6 +300,8 @@ export function buildPrintMonth(data: MonthData, opts: {
   useLocalScript: boolean;
   /** Writes a clock time ("06:12 AM") in the reader's numbers; plain when left out. */
   time?: (clock: string) => string;
+  /** The family's Tithi dates of this month by day of the month (already in the reader's words). */
+  family?: Record<number, string[]>;
 }): PrintMonth {
   const { language: lang, num } = opts;
   const first = data.days[0];
@@ -266,6 +317,9 @@ export function buildPrintMonth(data: MonthData, opts: {
     if (d.isEkadashi && !names.some((n) => /ଏକାଦଶୀ|एकादशी|ekadashi/i.test(n))) names.push(compactLabel(d.ekadashiName?.[lang] || ''));
     for (const v of data.vrats[i]) names.push(compactLabel(v.name[lang]));
     const solar = solarDayOf(d);
+    const govt = [...d.festivals].filter((f) => f.isGovernmentHoliday)[0];
+    const sunMin = clockMinutes(d.panjika.sunrise);
+    const setMin = clockMinutes(d.panjika.sunset);
     return {
       d: d.dayOfMonth,
       wd: d.weekdayIdx,
@@ -277,6 +331,16 @@ export function buildPrintMonth(data: MonthData, opts: {
       names: [...new Set(names.filter(Boolean))],
       holiday: d.weekdayIdx === 0 || isGovtHoliday(d),
       moon: oneDay(i, 'isPurnima') ? 'full' : oneDay(i, 'isAmavasya') ? 'new' : null,
+      tithiNo: d.tithiNumber,
+      ekadashi: Boolean(d.isEkadashi),
+      wedding: weddingDays.has(d.dayOfMonth),
+      housewarming: homeDays.has(d.dayOfMonth),
+      holidayName: govt ? compactLabel(festName(govt, lang)) : '',
+      newMonth: solar === 1 ? regionalMonthOf(d, lang) : '',
+      sunrise: sunMin === null ? '' : shortClock(sunMin, num),
+      sunset: setMin === null ? '' : shortClock(setMin, num),
+      rahu: shortRange(d.advanceMuhurtas?.rahuKaal.en ?? '', num),
+      family: opts.family?.[d.dayOfMonth] ?? [],
     };
   });
 
@@ -306,6 +370,20 @@ export function buildPrintMonth(data: MonthData, opts: {
     }];
   });
   const last = data.days[data.days.length - 1];
+  const festivals = data.days.flatMap((d) =>
+    d.festivals.map((f) => ({ num: num(d.dayOfMonth), text: compactLabel(festName(f, lang)), holiday: Boolean(f.isGovernmentHoliday) }))
+  );
+  const groups = new Map<string, { nums: string[]; holiday: boolean }>();
+  for (const f of festivals) {
+    const g = groups.get(f.text) ?? { nums: [], holiday: false };
+    if (!g.nums.includes(f.num)) g.nums.push(f.num);
+    g.holiday ||= f.holiday;
+    groups.set(f.text, g);
+  }
+  const prev = miniMonth(month === 0 ? year - 1 : year, (month + 11) % 12, lang, num);
+  const next = miniMonth(month === 11 ? year + 1 : year, (month + 1) % 12, lang, num);
+  const lead = Array.from({ length: first.weekdayIdx }, (_, i) => prev.nums[prev.nums.length - first.weekdayIdx + i]);
+  const trailCount = (7 - ((first.weekdayIdx + data.days.length) % 7)) % 7;
   const a = regionalMonthOf(first, lang);
   const b = regionalMonthOf(last, lang);
   return {
@@ -318,9 +396,16 @@ export function buildPrintMonth(data: MonthData, opts: {
     regionalSpan: a === b ? a : `${a} – ${b}`,
     era: last.regionalCalendar.primaryEra[lang],
     days,
-    festivals: data.days.flatMap((d) =>
-      d.festivals.map((f) => ({ num: num(d.dayOfMonth), text: compactLabel(festName(f, lang)), holiday: Boolean(f.isGovernmentHoliday) }))
-    ),
+    festivals,
+    festGroups: [...groups].map(([text, g]) => ({ text, nums: g.nums.join(', '), holiday: g.holiday })),
+    sunRows: [0, 7, 14, 21, 28]
+      .filter((i) => i < data.days.length)
+      .map((i) => ({ num: num(data.days[i].dayOfMonth), rise: opts.time ? opts.time(data.days[i].panjika.sunrise) : data.days[i].panjika.sunrise, set: opts.time ? opts.time(data.days[i].panjika.sunset) : data.days[i].panjika.sunset })),
+    prev,
+    next,
+    lead,
+    trail: next.nums.slice(0, trailCount),
+    partNums: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => num(n)),
     ekadashi: datesOf((d) => d.isEkadashi),
     purnima: datesOf((_, i) => oneDay(i, 'isPurnima')),
     amavasya: datesOf((_, i) => oneDay(i, 'isAmavasya')),
@@ -331,6 +416,89 @@ export function buildPrintMonth(data: MonthData, opts: {
     chogha,
     choghaTimes,
   };
+}
+
+/** "6:12" from minutes after midnight (12-hour clock, as wall calendars print it). */
+function shortClock(min: number, num: Num): string {
+  const m = ((Math.round(min) % 1440) + 1440) % 1440;
+  return num(`${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')}`);
+}
+/** "10:30–12:00" from the engine's "10:30 AM - 12:00 PM". */
+function shortRange(en: string, num: Num): string {
+  const parts = [...en.matchAll(/(\d{1,2}):(\d{2})\s*(AM|PM)/gi)].map((x) => ((Number(x[1]) % 12) + (/PM/i.test(x[3]) ? 12 : 0)) * 60 + Number(x[2]));
+  return parts.length === 2 ? `${shortClock(parts[0], num)}–${shortClock(parts[1], num)}` : '';
+}
+
+/** A month as a small table: the weekday of the 1st and its dates. */
+export function miniMonth(year: number, month: number, lang: PrintLang, num: Num): PrintMiniMonth {
+  const n = new Date(year, month + 1, 0).getDate();
+  return {
+    year,
+    month,
+    title: `${MONTH_NAMES[lang][month]} ${num(year)}`,
+    firstWd: new Date(year, month, 1).getDay(),
+    nums: Array.from({ length: n }, (_, i) => num(i + 1)),
+  };
+}
+
+// ── The year page ───────────────────────────────────────────────────────────
+export interface PrintGlanceMonth extends PrintMiniMonth {
+  /** Per date: 'h' public holiday, 'f' festival, '' other. */
+  marks: ('h' | 'f' | '')[];
+  moons: ('full' | 'new' | null)[];
+}
+export interface PrintGlance {
+  months: PrintGlanceMonth[];
+  /** Public holidays of the year in order: "26 January · Republic Day". */
+  holidays: { when: string; text: string }[];
+}
+/** Twelve months on one page, from the same printed months as the month pages. */
+export function buildGlance(months: PrintMonth[]): PrintGlance {
+  return {
+    months: months.map((m) => ({
+      year: m.year,
+      month: m.month,
+      title: m.monthName,
+      firstWd: m.days[0]?.wd ?? 0,
+      nums: m.days.map((d) => d.num),
+      marks: m.days.map((d) => (d.holidayName ? 'h' : d.names.length ? 'f' : '')),
+      moons: m.days.map((d) => d.moon),
+    })),
+    holidays: months.flatMap((m) => m.days.filter((d) => d.holidayName).map((d) => ({ when: `${d.num} ${m.monthName}`, text: d.holidayName }))),
+  };
+}
+
+// ── Paper ───────────────────────────────────────────────────────────────────
+export type PrintPaperId = 'a4' | 'a3' | 'p13x19' | 'a5';
+export const PRINT_PAPERS: ReadonlyArray<{ id: PrintPaperId; w: number; h: number; name: Tri; note: Tri }> = [
+  { id: 'a4', w: 210, h: 297, name: { or: 'A4', hi: 'A4', en: 'A4' }, note: { or: 'ଘର ପ୍ରିଣ୍ଟର', hi: 'घर का प्रिंटर', en: 'Home printer' } },
+  { id: 'a3', w: 297, h: 420, name: { or: 'A3', hi: 'A3', en: 'A3' }, note: { or: 'A4 ର ଦୁଇଗୁଣ', hi: 'A4 से दुगुना', en: 'Twice A4' } },
+  { id: 'p13x19', w: 330, h: 483, name: { or: '୧୩×୧୯"', hi: '१३×१९"', en: '13×19"' }, note: { or: 'ପ୍ରେସର ବଡ଼ କାଗଜ', hi: 'प्रेस का बड़ा काग़ज़', en: 'Press sheet' } },
+  { id: 'a5', w: 148, h: 210, name: { or: 'ଟେବୁଲ', hi: 'टेबल', en: 'Desk' }, note: { or: 'A5, ଟେବୁଲ କ୍ୟାଲେଣ୍ଡର', hi: 'A5, मेज़ वाला', en: 'A5, for a desk' } },
+];
+export const paperOf = (id: string) => PRINT_PAPERS.find((p) => p.id === id) ?? PRINT_PAPERS[0];
+/** Bleed and the room for cut marks around the page, in mm, when made for a print shop. */
+export const BLEED_MM = 3;
+export const MARK_ROOM_MM = 10;
+
+// ── Where the 12 months start ───────────────────────────────────────────────
+export type PrintYearStart = 'january' | 'chaitra' | 'state';
+/** The state's own new year where it is not Chaitra Shukla Pratipada (which every other state keeps). */
+export const STATE_NEW_YEAR: Partial<Record<PrintStyleId, { kind: 'mesha' | 'simha' | 'kartika'; name: Tri }>> = {
+  odia: { kind: 'mesha', name: { or: 'ପଣା ସଂକ୍ରାନ୍ତି', hi: 'पणा संक्रांति', en: 'Pana Sankranti' } },
+  purba: { kind: 'mesha', name: { or: 'ମେଷ ସଂକ୍ରାନ୍ତି', hi: 'मेष संक्रांति', en: 'Mesha Sankranti' } },
+  tamil: { kind: 'mesha', name: { or: 'ପୁଥାଣ୍ଡୁ', hi: 'पुथांडु', en: 'Puthandu' } },
+  punjabi: { kind: 'mesha', name: { or: 'ବୈଶାଖୀ', hi: 'वैसाखी', en: 'Vaisakhi' } },
+  kerala: { kind: 'simha', name: { or: 'ଚିଙ୍ଗମ୍ ୧', hi: 'चिंगम १', en: 'Chingam 1' } },
+  gujarati: { kind: 'kartika', name: { or: 'ବେସ୍ତୁ ବରସ', hi: 'बेसतु वरस', en: 'Bestu Varas' } },
+};
+/** True on the first day of the new year of that kind, from the engine's own month and Tithi. */
+export function isNewYearDay(d: DynamicOdiaDayInfo, kind: 'chaitra' | 'mesha' | 'simha' | 'kartika'): boolean {
+  if (kind === 'mesha') return d.odiaSolarMonth.index === 0 && d.odiaSolarDay === 1;
+  if (kind === 'simha') return d.odiaSolarMonth.index === 4 && d.odiaSolarDay === 1;
+  // Amanta months: 11 = Chaitra, 6 = Kartika; the first Shukla day (a Pratipada missing at sunrise falls to Dwitiya)
+  const want = kind === 'chaitra' ? 11 : 6;
+  return d.amantaMonthIdx === want && !d.isAdhikaMasa && d.tithiNumber <= 2;
 }
 
 /** Rows of one daily slip. Times are for the chosen place. */

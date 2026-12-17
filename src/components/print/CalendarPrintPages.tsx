@@ -4,18 +4,17 @@ import React from 'react';
 import { OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 import type { PrintShop } from '../../core/print/printShops';
-import { printWeeks, type PrintDay, type PrintInk, type PrintLang, type PrintMonth, type PrintSlipRow } from './calendarPrint';
+import { PAPER_FONT, printWeeks, type PrintShow, type PrintDay, type PrintInk, type PrintLang, type PrintMonth, type PrintSlipRow } from './calendarPrint';
 
 export const PAGE_W = 794;
 export const PAGE_H = 1123;
 export const EDGE = 18;
-export const PAPER_FONT =
-  "'Outfit', 'Noto Sans Devanagari', 'Noto Sans Oriya', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Nirmala UI', sans-serif";
+export { PAPER_FONT };
 
 /** Whose name is on the page: the app's own line, a shop's band, or an empty band for a stamp. */
 export type PrintOwner = { kind: 'home'; family: string } | { kind: 'shop'; shop: PrintShop } | { kind: 'blank' };
 /** Picture shape of each design (width × height in page px). */
-export const PICTURE_BOX = { picture: { w: PAGE_W - EDGE * 2, h: 318 }, big: { w: PAGE_W - EDGE * 2, h: 150 }, regional: { w: PAGE_W - EDGE * 2 - 16, h: 196 } } as const;
+export const PICTURE_BOX = { picture: { w: PAGE_W - EDGE * 2, h: 318 }, big: { w: PAGE_W - EDGE * 2, h: 150 }, regional: { w: 428, h: 248 }, cover: { w: 620, h: 520 }, coverHome: { w: 620, h: 640 } } as const;
 
 export const tri = (lang: PrintLang, or: string, hi: string, en: string) => (lang === 'or' ? or : lang === 'hi' ? hi : en);
 export const page: React.CSSProperties = { width: PAGE_W, height: PAGE_H, boxSizing: 'border-box', background: '#ffffff', fontFamily: PAPER_FONT, lineHeight: 1.25, overflow: 'hidden', position: 'relative' };
@@ -229,6 +228,8 @@ export const Lists: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; he
 };
 
 export interface MonthPageProps {
+  /** What the day boxes show (State style page); the style's own choice when left out. */
+  show?: PrintShow;
   m: PrintMonth;
   ink: PrintInk;
   lang: PrintLang;

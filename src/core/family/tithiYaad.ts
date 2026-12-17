@@ -159,6 +159,22 @@ export interface NextTithiYaad extends TithiYaadDate {
   daysLeft: number;
 }
 
+/**
+ * The days to keep in `year` for the given entries (used by the printed calendar). Results the
+ * engine works out are saved, like those of nextTithiYaad; a day before the event itself is left out.
+ */
+export function tithiYaadForYear(list: TithiYaadEntry[], year: number, place: DailyPlace): { entry: TithiYaadEntry; day: TithiYaadDate }[] {
+  const cache = readCache();
+  const before = Object.keys(cache).length;
+  const out: { entry: TithiYaadEntry; day: TithiYaadDate }[] = [];
+  for (const e of list) {
+    const v = tithiYaadIn(e, year, place, cache);
+    if (v && v.date > e.sourceDateStr) out.push({ entry: e, day: v });
+  }
+  if (Object.keys(cache).length !== before) writeJson(TITHI_YAAD_CACHE_KEY, cache);
+  return out;
+}
+
 /** The next day to keep, today included. */
 export function nextTithiYaad(e: TithiYaadEntry, today: string, place: DailyPlace): NextTithiYaad | null {
   const cache = readCache();
