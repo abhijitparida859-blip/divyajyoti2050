@@ -178,6 +178,10 @@ import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
 import com.android.billingclient.api.QueryPurchasesParams;
 
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.common.api.Scope;
 import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.FullScreenContentCallback;
@@ -205,6 +209,10 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private static final int AUDIO_PERMISSION_REQUEST_CODE = 1003;
     private static final String APP_ORIGIN = "https://appassets.androidplatform.net";
     private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 1004;
+    // Backup to the user's own Google Drive (src/core/backup/googleDrive.ts)
+    private static final int DRIVE_AUTH_REQUEST_CODE = 1005;
+    private static final String DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+    private String pendingDriveRequestId = null;
     /** Intent extra: open this page (hash) of the app, e.g. "todo" from a Planner alarm. */
     static final String EXTRA_OPEN_TAB = "dj_open_tab";
     private static WeakReference<MainActivity> current = new WeakReference<>(null);
@@ -274,6 +282,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidAlarmBridge(), "AndroidAlarmBridge");
         current = new WeakReference<>(this);
         webView.addJavascriptInterface(new AndroidLocationBridge(), "AndroidLocationBridge");
+        webView.addJavascriptInterface(new AndroidDriveBridge(), "AndroidDriveBridge");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -1232,6 +1241,57 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         }
     }
 
+    // Google Drive backup: asks Google Play services for a short access token with the
+    // drive.file permission (only files this app made). The web app then reads and writes its
+    // one backup file itself. Needs the app's Android OAuth client (package name + SHA-1) in the
+    // owner's Google Cloud project; without it Google answers with an error and JS says so.
+    public class AndroidDriveBridge {
+        @JavascriptInterface
+        public boolean available() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void authorize(final String requestId) {
+            runOnUiThread(() -> startDriveAuthorization(requestId));
+        }
+    }
+
+    private void startDriveAuthorization(final String requestId) {
+        pendingDriveRequestId = requestId;
+        try {
+            List<Scope> scopes = new ArrayList<>();
+            scopes.add(new Scope(DRIVE_SCOPE));
+            AuthorizationRequest request = AuthorizationRequest.builder().setRequestedScopes(scopes).build();
+            Identity.getAuthorizationClient(this)
+                .authorize(request)
+                .addOnSuccessListener(result -> {
+                    if (result.hasResolution()) {
+                        try {
+                            startIntentSenderForResult(result.getPendingIntent().getIntentSender(), DRIVE_AUTH_REQUEST_CODE, null, 0, 0, 0);
+                        } catch (Exception e) {
+                            notifyDriveToken(requestId, null, "failed");
+                        }
+                    } else {
+                        notifyDriveToken(requestId, result.getAccessToken(), null);
+                    }
+                })
+                .addOnFailureListener(e -> notifyDriveToken(requestId, null, "failed"));
+        } catch (Exception e) {
+            notifyDriveToken(requestId, null, "unavailable");
+        }
+    }
+
+    private void notifyDriveToken(String requestId, String token, String error) {
+        if (requestId == null) return;
+        if (requestId.equals(pendingDriveRequestId)) pendingDriveRequestId = null;
+        final String script = "if (window.__djOnDriveToken) { window.__djOnDriveToken("
+            + JSONObject.quote(requestId) + ", "
+            + (token != null ? JSONObject.quote(token) : "null") + ", "
+            + (error != null ? JSONObject.quote(error) : "null") + "); }";
+        runOnUiThread(() -> webView.evaluateJavascript(script, null));
+    }
+
     public class AndroidAdBridge {
         @JavascriptInterface
         public boolean isLaunchAdReady() {
@@ -1335,6 +1395,18 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
             fileUploadCallback.onReceiveValue(results);
             fileUploadCallback = null;
+        } else if (requestCode == DRIVE_AUTH_REQUEST_CODE) {
+            String id = pendingDriveRequestId;
+            if (resultCode != RESULT_OK || data == null) {
+                notifyDriveToken(id, null, "cancelled");
+                return;
+            }
+            try {
+                AuthorizationResult r = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data);
+                notifyDriveToken(id, r.getAccessToken(), r.getAccessToken() == null ? "failed" : null);
+            } catch (Exception e) {
+                notifyDriveToken(id, null, "failed");
+            }
         }
     }
 
@@ -1487,6 +1559,7 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'com.android.billingclient:billing:7.1.1'
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
+    implementation 'com.google.android.gms:play-services-auth:21.3.0'
 }`;
 fs.writeFileSync(path.join(base, 'app/build.gradle'), appGradle);
 
