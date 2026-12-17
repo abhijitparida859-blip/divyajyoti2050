@@ -75,7 +75,7 @@ describe('Phone redesign shell: themes, text size, 3D quality, bottom nav, first
   });
 
   it('renders the 5-button bottom nav and 5 "More" services in all 3 languages without script leaks', () => {
-    expect(MORE_ITEMS.map((m) => m.id).sort()).toEqual(['cosmos', 'mala', 'meditation', 'milan', 'palm']);
+    expect(MORE_ITEMS.map((m) => m.id).sort()).toEqual(['mala', 'meditation', 'milan', 'palm']);
     for (const lang of ['or', 'hi', 'en'] as const) {
       localStorage.setItem('divyajyoti_lang', lang);
       const html = renderToStaticMarkup(

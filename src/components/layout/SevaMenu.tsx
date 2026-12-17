@@ -68,7 +68,6 @@ export const SEVA_GROUPS: readonly SevaGroup[] = [
       { icon: 'meditation', tab: 'meditation', label: { or: 'ଧ୍ୟାନ', hi: 'ध्यान', en: 'Meditation' } },
       { icon: 'journey', tab: 'mala', action: 'journey', label: { or: 'ମୋ ବ୍ରତ-ଜପ ଯାତ୍ରା', hi: 'मेरा व्रत-जप सफ़र', en: 'My vrat & japa journey' } },
       { icon: 'sky', tab: 'panjika', target: 'sky', label: { or: 'ଗ୍ରହ-ଚନ୍ଦ୍ର 3D', hi: 'ग्रह-चंद्र 3D', en: 'Planets & Moon 3D' } },
-      { icon: 'cosmos', tab: 'cosmos', label: { or: 'ବ୍ରହ୍ମାଣ୍ଡ 3D', hi: 'ब्रह्मांड 3D', en: 'Cosmos 3D' } },
     ],
   },
 ];

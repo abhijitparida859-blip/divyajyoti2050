@@ -95,9 +95,9 @@ export const APP_TOUR_STEPS: readonly TourStep[] = [
     target: '[data-tour="nav-more"]',
     title: { or: 'ସେବା ମେନୁ', hi: 'सेवा मेनू', en: 'Services menu' },
     body: {
-      or: 'ବିବାହ ମିଳନ, ଜପ ମାଳା, ଧ୍ୟାନ, ହସ୍ତରେଖା ଓ 3D ବ୍ରହ୍ମାଣ୍ଡ ଏଠାରେ।',
-      hi: 'विवाह मिलान, जप माला, ध्यान, हस्तरेखा और 3D ब्रह्मांड यहाँ हैं।',
-      en: 'Marriage match, Japa Mala, Meditation, Palm Reading and Cosmos 3D are here.',
+      or: 'ବିବାହ ମିଳନ, ଜପ ମାଳା, ଧ୍ୟାନ, ହସ୍ତରେଖା ଓ ଅନ୍ୟ ସେବା ଏଠାରେ।',
+      hi: 'विवाह मिलान, जप माला, ध्यान, हस्तरेखा और बाकी सेवाएँ यहाँ हैं।',
+      en: 'Marriage match, Japa Mala, Meditation, Palm Reading and more are here.',
     },
   },
   {

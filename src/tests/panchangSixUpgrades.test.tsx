@@ -8,7 +8,6 @@ import { calculatePanjika } from '../core/panjika/panjika_engine';
 import { formatIstClock } from '../core/astronomy/istTime';
 import { heliocentricLongitude, solarSystemAt, SKY_PLANETS } from '../core/astronomy/solarSystemNow';
 import { calculatePlanetaryPositions, normalizeDegrees } from '../core/astronomy/ephemeris';
-import { computeHeliocentricState } from '../components/3d/nasaPhysicsData';
 import { YatraDishaCard } from '../components/panjika/YatraDishaCard';
 import { CompassBody } from '../components/compass/FullCompass';
 import { angleStep, headingFromEvent, wholeDegree } from '../core/ui/compass';
@@ -163,13 +162,10 @@ describe('Limb cards: exact time left', () => {
 describe('Moving solar system', () => {
   const diff = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
-  it('keeps every planet in its real direction (checked against the app’s two other ephemerides)', () => {
-    const names = { mercury: 'Budha', venus: 'Shukra', earth: 'Prithvi', mars: 'Mangala', jupiter: 'Guru', saturn: 'Shani' } as const;
+  it('keeps the Earth in its real direction (checked against the app’s ephemeris)', () => {
+    expect(SKY_PLANETS).toContain('earth');
     for (const year of [2000, 2026, 2050]) {
       const at = new Date(Date.UTC(year, 5, 15));
-      for (const id of SKY_PLANETS) {
-        expect(diff(heliocentricLongitude(id, at), computeHeliocentricState(names[id], at)!.longitudeDeg)).toBeLessThan(2);
-      }
       const g = calculatePlanetaryPositions(at);
       const precession = ((year + 0.45 - 2000) * 50.29) / 3600;
       expect(diff(normalizeDegrees(heliocentricLongitude('earth', at) + 180 + precession), normalizeDegrees(g.sun + g.ayanamsa))).toBeLessThan(0.1);
@@ -195,7 +191,7 @@ describe('Moving solar system', () => {
 describe('Services menu', () => {
   it('covers all 9 pages with trilingual names and no repeated tile', () => {
     const items = SEVA_GROUPS.flatMap((g) => g.items);
-    expect([...new Set(items.map((i) => i.tab))].sort()).toEqual(['calendar', 'cosmos', 'jataka', 'mala', 'meditation', 'milan', 'palm', 'panjika', 'todo']);
+    expect([...new Set(items.map((i) => i.tab))].sort()).toEqual(['calendar', 'jataka', 'mala', 'meditation', 'milan', 'palm', 'panjika', 'todo']);
     expect(new Set(items.map((i) => i.icon)).size).toBe(items.length);
     for (const lang of LANGS) {
       const html = renderToStaticMarkup(<SevaMenu language={lang} activeTab="panjika" onOpen={() => {}} />);

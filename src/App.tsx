@@ -37,7 +37,6 @@ import { inferStateFromLocation, ODISHA_CITIES } from './core/panjika/odia_calen
 
 // Code-split heavy secondary suites so initial PC & Mobile boot parses <40% JS and uses minimal RAM
 const KundaliRenderer = lazy(() => import('./components/jataka/KundaliRenderer').then(m => ({ default: m.KundaliRenderer })));
-const CosmosView = lazy(() => import('./components/3d/CosmosView').then(m => ({ default: m.CosmosView })));
 const MilanMatchView = lazy(() => import('./components/milan/MilanMatchView').then(m => ({ default: m.MilanMatchView })));
 const DigitalMala108 = lazy(() => import('./components/mala/DigitalMala108').then(m => ({ default: m.DigitalMala108 })));
 const CalmStudio = lazy(() => import('./components/meditation/CalmStudio').then(m => ({ default: m.CalmStudio })));
@@ -115,7 +114,6 @@ const VALID_TABS: NavTab[] = [
   'panjika',
   'calendar',
   'jataka',
-  'cosmos',
   'milan',
   'mala',
   'meditation',
@@ -426,7 +424,6 @@ const MainAppContent: React.FC = () => {
             {activeTab === 'panjika' && <PanjikaView onNavigate={handleTabChange} />}
             {activeTab === 'calendar' && <OdiaCalendarView onNavigate={handleTabChange} />}
             {activeTab === 'jataka' && <KundaliRenderer onNavigate={handleTabChange} />}
-            {activeTab === 'cosmos' && <CosmosView />}
             {activeTab === 'milan' && <MilanMatchView />}
             {activeTab === 'mala' && <DigitalMala108 />}
             {activeTab === 'meditation' && <CalmStudio />}

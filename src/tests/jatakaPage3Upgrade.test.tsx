@@ -615,12 +615,10 @@ describe('Page 3 (#jataka / Janma Kundali) 18-Item Production & Mobile Upgrade A
     const path = await import('node:path');
     const kundaliSrc = fs.readFileSync(path.resolve(__dirname, '../components/jataka/KundaliRenderer.tsx'), 'utf8');
     const navSrc = fs.readFileSync(path.resolve(__dirname, '../components/layout/NavigationBar.tsx'), 'utf8');
-    const cosmosSrc = fs.readFileSync(path.resolve(__dirname, '../components/3d/CosmicOrbChart3D.tsx'), 'utf8');
     const appSrc = fs.readFileSync(path.resolve(__dirname, '../App.tsx'), 'utf8');
 
     expect(kundaliSrc).not.toContain('scrollIntoView');
     expect(navSrc).not.toContain('scrollIntoView');
-    expect(cosmosSrc).not.toContain('scrollIntoView');
     expect(appSrc).toContain('TabScrollReset');
     expect(appSrc).toContain("scrollRestoration = 'manual'");
   });
