@@ -12,10 +12,11 @@ const ROOT = resolve(__dirname, '..', '..');
 const read = (p: string) => readFileSync(resolve(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
 
 describe('Rate and feedback (audit point 6)', () => {
-  it('has no made-up address: writing waits until the owner sets one', () => {
-    expect(FEEDBACK_EMAIL).toBe('');
-    expect(canWriteFeedback()).toBe(false);
-    expect(feedbackMailto('idea', 'hello', { appVersion: '1', language: 'en', page: 'panjika' })).toBeNull();
+  it("writes to the owner's address, the same one the privacy policy gives", () => {
+    expect(canWriteFeedback()).toBe(true);
+    expect(read('public/privacy-policy.html')).toContain(`mailto:${FEEDBACK_EMAIL}`);
+    expect(canWriteFeedback('')).toBe(false);
+    expect(feedbackMailto('idea', 'hello', { appVersion: '1', language: 'en', page: 'panjika' }, '')).toBeNull();
   });
 
   it('builds a mail with the words and plain app details once an address is set', () => {
