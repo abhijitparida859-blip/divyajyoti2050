@@ -2,6 +2,11 @@
 const path = require('path');
 
 const base = path.join(__dirname, 'android');
+// Crash reports (Firebase Crashlytics) are on only when the owner's Firebase file is in
+// native/android/google-services.json and is made for this package (native/android/firebaseConfig.cjs).
+const { readFirebaseConfig } = require('./native/android/firebaseConfig.cjs');
+const firebaseFile = path.join(__dirname, 'native/android/google-services.json');
+const firebase = readFirebaseConfig(firebaseFile);
 // The package was in.kaliapanjika.pro until 18 Dec 2026 (owner's yes to in.divyajyoti.panchang,
 // before the first Play upload). Remove the old Java folder so its classes are not built twice.
 const oldJavaDir = path.join(base, 'app/src/main/java/in/kaliapanjika');
@@ -60,7 +65,11 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
         <!-- Official Google AdMob Test App ID — Replace with your live AdMob App ID before Play Store release -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-3940256099942544~3347511713" />${firebase.on ? `
+        <!-- Crash reports wait for the user's choice (CrashReports.start reads Settings) -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />` : ''}
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -272,6 +281,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashReports.start(this);
         // Screenshot lock (WindowManager.LayoutParams.FLAG_SECURE) temporarily paused until final Play Store build
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         // Same night colour as the welcome screen (index.html), so the app never flashes white
@@ -310,6 +320,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidDriveBridge(), "AndroidDriveBridge");
         webView.addJavascriptInterface(new AndroidReviewBridge(), "AndroidReviewBridge");
         webView.addJavascriptInterface(new AndroidWidgetBridge(), "AndroidWidgetBridge");
+        webView.addJavascriptInterface(new AndroidCrashBridge(), "AndroidCrashBridge");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -1358,6 +1369,24 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         runOnUiThread(() -> webView.evaluateJavascript(script, null));
     }
 
+    // Crash reports (src/core/crash/crashReports.ts): no-op until Firebase is set up.
+    public class AndroidCrashBridge {
+        @JavascriptInterface
+        public boolean isAvailable() {
+            return CrashReports.isAvailable();
+        }
+
+        @JavascriptInterface
+        public void setEnabled(boolean on) {
+            CrashReports.setEnabled(MainActivity.this, on);
+        }
+
+        @JavascriptInterface
+        public void reportWebError(String kind, String message, String stack) {
+            CrashReports.reportWebError(kind, message, stack);
+        }
+    }
+
     // Google Play in-app review: Play decides whether the card shows (it has its own limit),
     // so the page only asks; it never learns whether a rating was given.
     public class AndroidReviewBridge {
@@ -1563,6 +1592,17 @@ for (const f of fs.readdirSync(path.join(nativeDir, 'java'))) {
     fs.copyFileSync(path.join(nativeDir, 'java', f), path.join(base, 'app/src/main/java/in/divyajyoti/panchang', f));
   }
 }
+// Crash reports: the Firebase version only with the owner's file, else a no-op class.
+fs.copyFileSync(
+  path.join(nativeDir, 'crash', firebase.on ? 'CrashReports.on.java' : 'CrashReports.off.java'),
+  path.join(base, 'app/src/main/java/in/divyajyoti/panchang/CrashReports.java'),
+);
+const appFirebaseFile = path.join(base, 'app/google-services.json');
+if (firebase.on) fs.copyFileSync(firebaseFile, appFirebaseFile);
+else fs.rmSync(appFirebaseFile, { force: true });
+if (!firebase.on && firebase.reason !== 'missing') {
+  console.warn(`Crash reports stay off: native/android/google-services.json is ${firebase.reason === 'not-json' ? 'not a valid JSON file' : 'made for another app package'}.`);
+}
 for (const sub of ['res/drawable', 'res/layout', 'res/xml']) {
   for (const f of fs.readdirSync(path.join(nativeDir, sub))) {
     fs.copyFileSync(path.join(nativeDir, sub, f), path.join(base, 'app/src/main', sub, f));
@@ -1594,6 +1634,8 @@ fs.writeFileSync(path.join(base, 'app/src/main/res/mipmap-anydpi-v26/ic_launcher
 
 // proguard-rules.pro (Keep JavascriptInterface methods safe in minified AAB release builds)
 const proguardRules = `-keepattributes JavascriptInterface
+# Readable code lines in crash reports (the Crashlytics plugin uploads the mapping file)
+-keepattributes SourceFile,LineNumberTable
 -keepclassmembers class in.divyajyoti.panchang.MainActivity$* {
     @android.webkit.JavascriptInterface <methods>;
 }
@@ -1608,7 +1650,9 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.5.2'
+        classpath 'com.android.tools.build:gradle:8.5.2'${firebase.on ? `
+        classpath 'com.google.gms:google-services:4.4.2'
+        classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.2'` : ''}
     }
 }
 allprojects {
@@ -1634,7 +1678,9 @@ fs.writeFileSync(path.join(base, 'gradle.properties'), gradleProps);
 
 // build.gradle (app level — Target SDK 35, Play Billing v7.1.1, WebViewAssetLoader, AdMob)
 const appGradle = `plugins {
-    id 'com.android.application'
+    id 'com.android.application'${firebase.on ? `
+    id 'com.google.gms.google-services'
+    id 'com.google.firebase.crashlytics'` : ''}
 }
 android {
     namespace 'in.divyajyoti.panchang'
@@ -1663,7 +1709,9 @@ dependencies {
     implementation 'com.android.billingclient:billing:7.1.1'
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
     implementation 'com.google.android.gms:play-services-auth:21.3.0'
-    implementation 'com.google.android.play:review:2.0.2'
+    implementation 'com.google.android.play:review:2.0.2'${firebase.on ? `
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-crashlytics'` : ''}
 }`;
 fs.writeFileSync(path.join(base, 'app/build.gradle'), appGradle);
 
@@ -1688,4 +1736,5 @@ function copyRecursive(src, dest) {
 }
 copyRecursive(distDir, assetsPublicDir);
 
+console.log(firebase.on ? 'Crash reports: ON (Firebase file found).' : 'Crash reports: off (add native/android/google-services.json to switch them on).');
 console.log('Android project setup complete (API 35 + Play Billing v7 + PrintManager + WebViewAssetLoader) and bundled with latest production dist!');

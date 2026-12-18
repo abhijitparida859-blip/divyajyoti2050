@@ -126,6 +126,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashReports.start(this);
         // Screenshot lock (WindowManager.LayoutParams.FLAG_SECURE) temporarily paused until final Play Store build
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         // Same night colour as the welcome screen (index.html), so the app never flashes white
@@ -164,6 +165,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidDriveBridge(), "AndroidDriveBridge");
         webView.addJavascriptInterface(new AndroidReviewBridge(), "AndroidReviewBridge");
         webView.addJavascriptInterface(new AndroidWidgetBridge(), "AndroidWidgetBridge");
+        webView.addJavascriptInterface(new AndroidCrashBridge(), "AndroidCrashBridge");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -1210,6 +1212,24 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             + (token != null ? JSONObject.quote(token) : "null") + ", "
             + (error != null ? JSONObject.quote(error) : "null") + "); }";
         runOnUiThread(() -> webView.evaluateJavascript(script, null));
+    }
+
+    // Crash reports (src/core/crash/crashReports.ts): no-op until Firebase is set up.
+    public class AndroidCrashBridge {
+        @JavascriptInterface
+        public boolean isAvailable() {
+            return CrashReports.isAvailable();
+        }
+
+        @JavascriptInterface
+        public void setEnabled(boolean on) {
+            CrashReports.setEnabled(MainActivity.this, on);
+        }
+
+        @JavascriptInterface
+        public void reportWebError(String kind, String message, String stack) {
+            CrashReports.reportWebError(kind, message, stack);
+        }
     }
 
     // Google Play in-app review: Play decides whether the card shows (it has its own limit),

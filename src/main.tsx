@@ -4,9 +4,13 @@ import App from './App';
 import './index.css';
 import { installDesktopRowScrolling } from './core/ui/desktopScroll';
 import { finishWelcomeSplash } from './core/ui/welcomeSplash';
+import { installCrashReporting } from './core/crash/crashReports';
 
 // PC / mouse: the wheel and a mouse drag scroll the sideways chip rows (phones swipe them).
 installDesktopRowScrolling();
+
+// Android app: uncaught errors go to crash reports (cleaned; off until Firebase is set up or when the user says no).
+installCrashReporting();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

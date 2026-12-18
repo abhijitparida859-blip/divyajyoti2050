@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShieldAlert, RotateCcw, Home } from 'lucide-react';
+import { reportWebError } from '../../core/crash/crashReports';
 
 interface Props {
   children: React.ReactNode;
@@ -25,6 +26,7 @@ export class SafeErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.warn('[SafeErrorBoundary] Shielded error caught safely:', error.message, errorInfo);
+    reportWebError(error);
   }
 
   handleReset = () => {
