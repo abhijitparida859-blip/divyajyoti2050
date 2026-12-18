@@ -1111,7 +1111,7 @@ class StudioVedicAlarmEngine {
     this.playPluckNote(408.3, 1.82, 2.4, 0.22, 'celesta', 0.8);
   }
 
-  /** Fallback Om synthesis if /audio/mantras/om.wav cannot load */
+  /** Om drone made on the device (no recorded file). */
   public playOmDrone() {
     this.playWarmDrone([68.05, 136.1, 204.15, 272.2], 0, 5.8, 0.32);
     this.playPluckNote(544.4, 0.4, 2.4, 0.14, 'celesta', 0.88);
