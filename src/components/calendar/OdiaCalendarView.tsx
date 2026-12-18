@@ -8,7 +8,7 @@
 // ============================================================================
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
-import { takeCalendarScreen } from '../../core/ui/calendarTarget';
+import { CALENDAR_TARGET_EVENT, takeCalendarScreen } from '../../core/ui/calendarTarget';
 import { openTithiYaad } from '../../core/ui/dailyScreens';
 import { useI18n } from '../../localization/i18n';
 import {
@@ -215,6 +215,16 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
     }
     return s === 'srimandir' && !isOdisha ? null : s;
   });
+  // A request while the Calendar is already open (Services > Puja guide) opens that screen now.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const open = () => {
+      const s = takeCalendarScreen();
+      if (s) setScreen(s);
+    };
+    window.addEventListener(CALENDAR_TARGET_EVENT, open);
+    return () => window.removeEventListener(CALENDAR_TARGET_EVENT, open);
+  }, []);
   const [pujaPart, setPujaPart] = useState<PujaPart>(() => (param('sankalpaMode') === 'stotras' ? 'stotra' : 'sankalpa'));
   const [pickerOpen, setPickerOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(() => isPageTurnSoundOn());

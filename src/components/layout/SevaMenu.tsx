@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
 import type { Language } from '../../localization/i18n';
 import type { PanjikaTarget } from '../../core/ui/panjikaTarget';
+import type { CalendarTargetScreen } from '../../core/ui/calendarTarget';
 import type { NavTab } from './navTab';
 import { SevaIcon, type SevaIconId } from './SevaIcons';
 
@@ -14,6 +15,8 @@ export interface SevaItem {
   label: Tri;
   tab: NavTab;
   target?: PanjikaTarget;
+  /** Opens this screen of the Calendar page. */
+  calendarScreen?: CalendarTargetScreen;
   /** Opens over the current page instead of changing it. */
   action?: 'compass' | 'print' | 'tithiYaad' | 'journey' | 'vivah';
 }
@@ -67,6 +70,7 @@ export const SEVA_GROUPS: readonly SevaGroup[] = [
     items: [
       { icon: 'mala', tab: 'mala', label: { or: 'ଜପ ମାଳା', hi: 'जप माला', en: 'Japa Mala' } },
       { icon: 'meditation', tab: 'meditation', label: { or: 'ଧ୍ୟାନ', hi: 'ध्यान', en: 'Meditation' } },
+      { icon: 'puja', tab: 'calendar', calendarScreen: 'puja', label: { or: 'ପୂଜା ସହାୟକ', hi: 'पूजा गाइड', en: 'Puja guide' } },
       { icon: 'journey', tab: 'mala', action: 'journey', label: { or: 'ମୋ ବ୍ରତ-ଜପ ଯାତ୍ରା', hi: 'मेरा व्रत-जप सफ़र', en: 'My vrat & japa journey' } },
       { icon: 'sky', tab: 'panjika', target: 'sky', label: { or: 'ଗ୍ରହ-ଚନ୍ଦ୍ର 3D', hi: 'ग्रह-चंद्र 3D', en: 'Planets & Moon 3D' } },
     ],
@@ -109,10 +113,10 @@ export const SevaMenu: React.FC<Props> = ({ language, activeTab, onOpen }) => {
                 key={item.icon}
                 type="button"
                 data-testid={`seva-tile-${item.icon}`}
-                aria-current={!item.target && !item.action && item.tab === activeTab ? 'page' : undefined}
+                aria-current={!item.target && !item.action && !item.calendarScreen && item.tab === activeTab ? 'page' : undefined}
                 onClick={() => onOpen(item)}
                 className={`flex flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 min-h-[6rem] text-center cursor-pointer active:scale-[0.97] shadow-sm ${
-                  !item.target && !item.action && item.tab === activeTab ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'
+                  !item.target && !item.action && !item.calendarScreen && item.tab === activeTab ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'
                 }`}
               >
                 {/* Cream plate so the same icon colours stay clear on dark themes too */}
