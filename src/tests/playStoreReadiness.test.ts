@@ -31,7 +31,7 @@ describe('Step 7: Google Play Store Production Readiness & API 35 Compliance', (
 
   it('ships complete Android mipmap launcher icons, Play Store 512x512 icon, PWA manifest & Privacy Policy', () => {
     const requiredFiles = [
-      'public/playstore-icon-512.png',
+      'store-listing/playstore-icon-512.png',
       'public/icon-512.png',
       'public/icon-192.png',
       'public/manifest.json',
