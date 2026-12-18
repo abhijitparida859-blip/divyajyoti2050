@@ -1639,7 +1639,7 @@ html.dj-lens-hold, html.dj-lens-hold * { -webkit-user-select: none !important; u
     box-shadow: none !important;
   }
 
-  /* Completely strip away all interactive app chrome: Header, NavigationBar, Footer, Cosmic Star Glows, Floating UI */
+  /* Completely strip away all interactive app chrome: Header, bottom bar, Footer, Cosmic Star Glows, Floating UI */
   header,
   nav,
   footer,

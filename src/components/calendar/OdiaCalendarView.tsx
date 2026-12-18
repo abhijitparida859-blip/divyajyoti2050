@@ -40,7 +40,7 @@ import { openPrintStudio } from '../../core/ui/printStudio';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { LaunchSessionAdModal } from '../commerce/LaunchSessionAdModal';
 import { TwinkleStars } from '../common/TwinkleStars';
-import type { NavTab } from '../layout/NavigationBar';
+import type { NavTab } from '../layout/navTab';
 import { SevaBadge, SevaIcon, type SevaIconId } from '../layout/SevaIcons';
 import { BottomSheet } from '../ui/BottomSheet';
 import { DetailScreen } from '../ui/DetailScreen';

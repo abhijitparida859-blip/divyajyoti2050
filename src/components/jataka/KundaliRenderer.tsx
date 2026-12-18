@@ -80,7 +80,7 @@ import { loadLastKundali, saveLastKundali } from '../../core/jataka/lastKundali'
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { localizeGeoText } from '../../core/geo/indiaOfflineSearch';
-import type { NavTab } from '../layout/NavigationBar';
+import type { NavTab } from '../layout/navTab';
 import {
   Compass, Sparkles, Award, Clock, ShieldCheck,
   BookOpen, Layers, Zap, Eye, Printer, HeartHandshake,

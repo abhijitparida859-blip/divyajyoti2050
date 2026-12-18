@@ -31,7 +31,7 @@ import { CHOGHADIYA_NAME_TR, CHOGHADIYA_QUALITY, buildChoghadiyaClock } from '..
 import { GrahaTransitStrip } from '../home/GrahaTransitStrip';
 import { MoonOrb3D } from '../home/MoonOrb3D';
 import { FestivalVratList, parvaDayAt } from '../home/FestivalVratList';
-import type { NavTab } from '../layout/NavigationBar';
+import type { NavTab } from '../layout/navTab';
 import { PANJIKA_DATE_CHANGED_EVENT } from '../layout/Header';
 import { DailyRashiPulseStrip } from './DailyRashiPulseStrip';
 import { PanjikaMobileSectionId, PanjikaMobileTabStrip, type PanjikaTabLive } from './PanjikaMobileHub';

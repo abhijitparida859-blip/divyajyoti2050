@@ -48,7 +48,7 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import type { NavTab } from '../layout/NavigationBar';
+import type { NavTab } from '../layout/navTab';
 
 const RASHIS = [
   'Mesha', 'Vrishabha', 'Mithuna', 'Karka',

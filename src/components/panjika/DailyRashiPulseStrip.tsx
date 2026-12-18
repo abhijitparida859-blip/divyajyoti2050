@@ -7,7 +7,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Clock, Compass, Hand, Info, MoonStar, Sparkles } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
-import type { NavTab } from '../layout/NavigationBar';
+import type { NavTab } from '../layout/navTab';
 import { SevaBadge } from '../layout/SevaIcons';
 import { TwinkleStars } from '../common/TwinkleStars';
 import {

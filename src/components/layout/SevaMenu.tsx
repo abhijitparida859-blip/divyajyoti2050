@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
 import type { Language } from '../../localization/i18n';
 import type { PanjikaTarget } from '../../core/ui/panjikaTarget';
-import type { NavTab } from './NavigationBar';
+import type { NavTab } from './navTab';
 import { SevaIcon, type SevaIconId } from './SevaIcons';
 
 type Tri = { or: string; hi: string; en: string };

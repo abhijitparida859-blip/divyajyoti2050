@@ -1,7 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../localization/i18n';
 import { VedicYoga, LifePredictions, KalaSarpaInfo, ManglikInfo, SadeSatiInfo } from '../../types/jataka';
-import type { NavTab } from '../layout/NavigationBar';
+import type { NavTab } from '../layout/navTab';
 import { ShieldCheck, BookOpen, AlertTriangle, ShieldAlert } from 'lucide-react';
 
 interface Props {

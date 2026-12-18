@@ -29,7 +29,6 @@ import { FestivalVratList } from '../components/home/FestivalVratList';
 import { DivineCommandCenter } from '../components/home/DivineCommandCenter';
 import { DivineHeroSection } from '../components/home/DivineHeroSection';
 import { GrahaTransitStrip } from '../components/home/GrahaTransitStrip';
-import { MuhurtaMarquee } from '../components/home/MuhurtaMarquee';
 import { DailyRashiPulseStrip } from '../components/panjika/DailyRashiPulseStrip';
 import { PANJIKA_MOBILE_SECTIONS, PanjikaMobileTabStrip } from '../components/panjika/PanjikaMobileHub';
 import { PanjikaView } from '../components/panjika/PanjikaView';
@@ -387,18 +386,6 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
     );
     expect(upcoming2028Html).toContain('Rama Navami');
     expect(upcoming2028Html).toContain('data-testid="upcoming-festival-2028-04-04"');
-
-    // 8) MuhurtaMarquee: non-today omits emerald live glow & Odia avoids font-mono
-    const marqueeNonToday = renderWithLang(
-      'or',
-      <MuhurtaMarquee
-        title="Test"
-        isViewingToday={false}
-        items={[{ emoji: '✨', label: 'ଅମୃତ', time: '୦୬:୧୦ ରୁ ୦୭:୪୦', good: true }]}
-      />
-    );
-    expect(marqueeNonToday).not.toContain('bg-emerald-400');
-    expect(marqueeNonToday).not.toContain('font-mono');
 
     // 9) DailyRashiPulseStrip: no reading until a Rashi is chosen, then the right Odia ordinal
     const strip = <DailyRashiPulseStrip chandraRashiIndex={1} bestWindowLabel="11:45" onNavigate={() => {}} />;

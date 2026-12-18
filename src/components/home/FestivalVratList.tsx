@@ -11,7 +11,7 @@ import { useI18n } from '../../localization/i18n';
 import { calculateOdiaCalendarDay } from '../../core/panjika/odia_calendar_engine';
 import { extraVratsOf, isVratFestival } from '../../core/panjika/monthlyVrats';
 import { addCivilDays, civilDate, getIstCivilDateParts, type CivilDateParts } from '../../core/astronomy/istTime';
-import type { NavTab } from '../layout/NavigationBar';
+import type { NavTab } from '../layout/navTab';
 import { SevaBadge } from '../layout/SevaIcons';
 import { TwinkleStars } from '../common/TwinkleStars';
 import { FlowBook } from '../book/FlowBook';

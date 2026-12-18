@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useState, useTransition 
 import { I18nProvider, useI18n } from './localization/i18n';
 import { ANTI_SCREENSHOT_LOCK_ENABLED, useAntiScreenshotGuard } from './core/security/screenCaptureGuard';
 import { Header } from './components/layout/Header';
-import type { NavTab } from './components/layout/NavigationBar';
+import type { NavTab } from './components/layout/navTab';
 import { BottomNav } from './components/layout/BottomNav';
 import { SettingsSheet } from './components/settings/SettingsSheet';
 import { FirstLaunchSetup } from './components/onboarding/FirstLaunchSetup';
