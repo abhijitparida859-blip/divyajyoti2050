@@ -1,4 +1,6 @@
-// Auto palm analysis: photo pixels -> shastra observations (100% real pixel & geometry extraction)
+// Auto palm analysis on the phone: photo pixels -> rough line / mount / hand-shape observations.
+// Crude by design (fixed parts of the hand box, light and shade); the page labels every result
+// "guessed from the photo" and lets the user correct it.
 import { Img, toGray, skinMask, boxMean, darkMap, palmBBox, Box } from './palmPixel';
 import { RekhaKey, RekhaObs, ParvatKey, ParvatObs, HastaType, AnguliTip } from './palmShastra1';
 
@@ -33,7 +35,7 @@ export interface AutoPalm {
   aspect: number;
   quality: 'good' | 'fair' | 'poor';
   warnings: string[]; // codes: low_skin | no_palm | cropped | flat_light
-  // Extended real biometric & geometric measurements from actual image pixels:
+  // Rough measurements from the image pixels:
   thumbLeft?: boolean;
   thumbFlex?: 'flexible' | 'medium' | 'stiff';
   fingerTip?: AnguliTip;

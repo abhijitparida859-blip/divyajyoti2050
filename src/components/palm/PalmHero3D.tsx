@@ -119,8 +119,8 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
     ry: 0.16,
     color: '#ef4444',
     symbol: '♂+',
-    nameOr: 'ଉଚ୍ଚ ମଙ୍ଗଳ',
-    nameHi: 'उच्च मंगल',
+    nameOr: 'ଉପର ମଙ୍ଗଳ',
+    nameHi: 'ऊपरी मंगल',
     nameEn: 'Upper Mars',
   },
   mangalNeg: {
@@ -130,8 +130,8 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
     ry: 0.15,
     color: '#f97316',
     symbol: '♂-',
-    nameOr: 'ନୀଚ ମଙ୍ଗଳ',
-    nameHi: 'निम्न मंगल',
+    nameOr: 'ତଳ ମଙ୍ଗଳ',
+    nameHi: 'निचला मंगल',
     nameEn: 'Lower Mars',
   },
   chandra: {
@@ -163,9 +163,9 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
     ry: 0.19,
     color: '#94a3b8',
     symbol: '☊',
-    nameOr: 'ରାହୁ-କେତୁ କ୍ଷେତ୍ର',
-    nameHi: 'राहु-केतु क्षेत्र',
-    nameEn: 'Rahu-Ketu Plain',
+    nameOr: 'ହାତର ମଝି',
+    nameHi: 'हथेली का बीच',
+    nameEn: 'Centre of the palm',
   },
 };
 
@@ -176,8 +176,8 @@ const REKHA_META_3D: Record<
 > = {
   ayu: {
     color: '#f59e0b',
-    nameOr: 'ଆୟୁ ରେଖା',
-    nameHi: 'आयु रेखा',
+    nameOr: 'ଜୀବନ ରେଖା',
+    nameHi: 'जीवन रेखा',
     nameEn: 'Life Line',
     pts2D: [
       [0.24, -0.19],
@@ -189,8 +189,8 @@ const REKHA_META_3D: Record<
   },
   buddhi: {
     color: '#10b981',
-    nameOr: 'ବୁଦ୍ଧି ରେଖା',
-    nameHi: 'बुद्धि रेखा',
+    nameOr: 'ମସ୍ତିଷ୍କ ରେଖା',
+    nameHi: 'मस्तिष्क रेखा',
     nameEn: 'Head Line',
     pts2D: [
       [0.22, -0.19],
@@ -249,9 +249,9 @@ const REKHA_META_3D: Record<
   },
   swasthya: {
     color: '#06b6d4',
-    nameOr: 'ସ୍ୱାସ୍ଥ୍ୟ ରେଖା',
-    nameHi: 'स्वास्थ्य रेखा',
-    nameEn: 'Health Line',
+    nameOr: 'ବୁଧ ରେଖା',
+    nameHi: 'बुध रेखा',
+    nameEn: 'Mercury Line',
     pts2D: [
       [-0.12, -0.72],
       [-0.25, -0.49],
@@ -702,7 +702,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       setMeshLoaded(true);
     });
 
-    // === BIOMETRIC LASER SCANNING PLANE ===
+    // === SCANNING PLANE (picture only) ===
     const scanBeam = new THREE.Mesh(
       new THREE.PlaneGeometry(2.1, 0.028),
       new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
@@ -824,7 +824,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       handGroup.scale.x += (targetScaleX - handGroup.scale.x) * 0.06;
       handGroup.scale.y += (targetScaleY - handGroup.scale.y) * 0.06;
 
-      // Visual Shader Modes: Real Photographic Skin vs Sculpted Bronze Relief vs Biometric Holoscan
+      // Visual Shader Modes: Real Photographic Skin vs Sculpted Bronze Relief vs glow view
       const mode = modeRef.current;
       if (mode === 'holo') {
         shaderUniforms.uVisualMode.value = 2.0;
@@ -1044,12 +1044,12 @@ export const Palm3D: React.FC<Palm3DProps> = ({
     >
       {/* Top 3D Viewport HUD Controls (Single-row sleek framing — zero overlap with fingertips) */}
       <div className="absolute top-2.5 inset-x-3 z-10 flex items-center justify-between gap-1.5 pointer-events-none">
-        <div className="flex items-center gap-1.5 bg-slate-950/75 backdrop-blur-md border border-white/15 rounded-full px-2.5 py-1 text-[10px] font-bold text-amber-200 pointer-events-auto shrink-0">
+        <div className="flex items-center gap-1.5 bg-slate-950/75 border border-white/15 rounded-full px-2.5 py-1 text-[0.6875rem] font-bold text-amber-200 pointer-events-auto shrink-0">
           <span className={`w-1.5 h-1.5 rounded-full ${hasData ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
           <span>
             {hasData
-              ? tx('3D ହସ୍ତ ଦର୍ପଣ', '3D हस्त दर्पण', '3D Palm Twin')
-              : tx('3D ମାନବ ହସ୍ତ', '3D मानव हस्त', '3D Human Hand')}
+              ? tx('ଆପଣଙ୍କ ପଢ଼ା', 'आपकी पढ़ाई', 'Your reading')
+              : tx('3D ହାତ', '3D हाथ', '3D hand')}
           </span>
         </div>
 
@@ -1065,7 +1065,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
               key={id}
               type="button"
               onClick={() => setViewPreset(id)}
-              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+              className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
                 viewPreset === id
                   ? 'bg-amber-400 text-slate-950 border-amber-300 shadow'
                   : 'bg-slate-950/75 text-slate-200 border-white/15 hover:border-amber-400/50'
@@ -1078,13 +1078,9 @@ export const Palm3D: React.FC<Palm3DProps> = ({
           <button
             type="button"
             onClick={() => {
-              if (!canUsePro3D && visualMode === 'skin') {
-                onRequestUnlock3D?.();
-                return;
-              }
               setVisualMode((m) => (m === 'skin' ? 'relief' : m === 'relief' ? 'holo' : 'skin'));
             }}
-            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+            className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
               visualMode === 'holo'
                 ? 'bg-sky-400 text-slate-950 border-sky-300 shadow'
                 : visualMode === 'relief'
@@ -1093,16 +1089,16 @@ export const Palm3D: React.FC<Palm3DProps> = ({
             }`}
           >
             {visualMode === 'skin'
-              ? `${canUsePro3D ? '' : '🔒 '}${tx('ତ୍ୱଚା / 3D', 'त्वचा / 3D', 'Real Skin')}`
+              ? tx('ତ୍ୱଚା', 'त्वचा', 'Skin')
               : visualMode === 'relief'
               ? tx('ମୂର୍ତ୍ତି', 'मूर्ति', 'Sculpt')
-              : tx('X-Ray', 'X-Ray', 'Holoscan')}
+              : tx('ରେଖା ଚମକ', 'रेखा चमक', 'Glow')}
           </button>
 
           <button
             type="button"
             onClick={() => setShowOverlayLines((v) => !v)}
-            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+            className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
               showOverlayLines
                 ? 'bg-amber-500/25 text-amber-200 border-amber-400/45'
                 : 'bg-slate-950/75 text-slate-400 border-white/15'
@@ -1114,7 +1110,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
           <button
             type="button"
             onClick={() => setShowLabels((v) => !v)}
-            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+            className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
               showLabels
                 ? 'bg-violet-500/30 text-violet-100 border-violet-400/50'
                 : 'bg-slate-950/75 text-slate-300 border-white/15 hover:border-white/30'
@@ -1126,7 +1122,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
           <button
             type="button"
             onClick={() => setAutoOrbit((v) => !v)}
-            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+            className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
               autoOrbit
                 ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
                 : 'bg-slate-950/75 text-slate-400 border-white/15'
@@ -1152,7 +1148,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
 
       {/* Clean Floating Localized Callout Pill */}
       {activeCallout && (
-        <div className="absolute bottom-11 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-lg pointer-events-none">
+        <div className="absolute bottom-11 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-950/85 border border-white/15 shadow-lg pointer-events-none">
           <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: activeCallout.color }} />
           <span className="text-xs font-bold text-slate-100 whitespace-nowrap">{activeCallout.label}</span>
         </div>
@@ -1160,11 +1156,11 @@ export const Palm3D: React.FC<Palm3DProps> = ({
 
       {/* Bottom Interactive Help Strip */}
       <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-center pointer-events-none">
-        <div className="text-[11px] text-slate-300/90 bg-slate-950/75 backdrop-blur-md px-3 py-1 rounded-full border border-white/10 truncate max-w-full">
+        <div className="text-[0.6875rem] text-slate-300/90 bg-slate-950/75 px-3 py-1 rounded-full border border-white/10 truncate max-w-full">
           {tx(
-            'ମାଉସ୍/ସ୍ପର୍ଶରେ 360° ଘୁରାନ୍ତୁ • ଜୁମ୍ କରନ୍ତୁ • ପର୍ବତ ବା ରେଖା କ୍ଲିକ୍ କରନ୍ତୁ',
-            'माउस/स्पर्श से 360° घुमाएं • ज़ूम करें • पर्वत या रेखा पर क्लिक करें',
-            'Drag to orbit 360° • Scroll to zoom • Click any Mount or Line'
+            'ଘୁରାଇବାକୁ ଟାଣନ୍ତୁ • ଜୁମ୍ କରନ୍ତୁ • ରେଖା ବା ପର୍ବତ ଛୁଅନ୍ତୁ',
+            'घुमाने के लिए खींचें • ज़ूम करें • रेखा या पर्वत छुएँ',
+            'Drag to turn • Zoom • Tap a line or mount'
           )}
         </div>
       </div>

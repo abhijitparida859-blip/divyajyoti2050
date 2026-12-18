@@ -1,6 +1,8 @@
+// Palm report as a book and an A4 PDF. Two pages: (1) the person, the summary and the seven
+// lines, (2) mounts, hand shape, marks, the books every meaning comes from and the notice.
+// It holds only what the reading holds; each item says whether the photo or the user gave it.
 import React, { useRef, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
-import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
@@ -14,339 +16,224 @@ import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 
 type CertThemeKey = 'saffron' | 'indigo' | 'emerald' | 'sindoor';
 
-const PLAY_STORE_QR_URL = APP_PLAY_STORE_URL;
-
-const CERT_THEMES: Record<
-  CertThemeKey,
-  {
-    border: string;
-    headerBg: string;
-    boxBg: string;
-    boxBorder: string;
-    titleInk: string;
-    dot: string;
-    label: { or: string; hi: string; en: string };
-  }
-> = {
-  saffron: {
-    border: 'border-amber-700',
-    headerBg: 'linear-gradient(135deg, #7c2d12, #c2410c, #b45309)',
-    boxBg: 'bg-amber-50/75',
-    boxBorder: 'border-amber-400/70',
-    titleInk: 'text-amber-900',
-    dot: 'from-amber-400 to-orange-600',
-    label: { or: 'କାଶୀ କେଶରୀ', hi: 'काशी केसरिया', en: 'Kashi Saffron' },
-  },
-  indigo: {
-    border: 'border-indigo-900',
-    headerBg: 'linear-gradient(135deg, #0f172a, #1e1b4b, #312e81)',
-    boxBg: 'bg-indigo-50/75',
-    boxBorder: 'border-indigo-300',
-    titleInk: 'text-indigo-900',
-    dot: 'from-indigo-600 to-blue-900',
-    label: { or: 'କସ୍ମିକ୍ ନୀଳ', hi: 'कॉस्मिक नील', en: 'Royal Indigo' },
-  },
-  emerald: {
-    border: 'border-emerald-800',
-    headerBg: 'linear-gradient(135deg, #064e3b, #047857, #0f766e)',
-    boxBg: 'bg-emerald-50/75',
-    boxBorder: 'border-emerald-300',
-    titleInk: 'text-emerald-900',
-    dot: 'from-emerald-500 to-teal-700',
-    label: { or: 'ଶୁଭ ମରକତ', hi: 'शुभ मरकत', en: 'Emerald Shubha' },
-  },
-  sindoor: {
-    border: 'border-rose-800',
-    headerBg: 'linear-gradient(135deg, #7f1d1d, #be123c, #9a3412)',
-    boxBg: 'bg-rose-50/75',
-    boxBorder: 'border-rose-300',
-    titleInk: 'text-rose-900',
-    dot: 'from-rose-500 to-red-700',
-    label: { or: 'ସିନ୍ଦୂର ସ୍ୱର୍ଣ୍ଣ', hi: 'सिंदूर स्वर्ण', en: 'Sindoor Gold' },
-  },
+const CERT_THEMES: Record<CertThemeKey, { border: string; headerBg: string; ink: string; dot: string; label: { or: string; hi: string; en: string } }> = {
+  saffron: { border: 'border-amber-700', headerBg: 'linear-gradient(135deg, #7c2d12, #c2410c, #b45309)', ink: 'text-amber-900', dot: 'from-amber-400 to-orange-600', label: { or: 'କେଶରୀ', hi: 'केसरिया', en: 'Saffron' } },
+  indigo: { border: 'border-indigo-900', headerBg: 'linear-gradient(135deg, #0f172a, #1e1b4b, #312e81)', ink: 'text-indigo-900', dot: 'from-indigo-600 to-blue-900', label: { or: 'ନୀଳ', hi: 'नीला', en: 'Indigo' } },
+  emerald: { border: 'border-emerald-800', headerBg: 'linear-gradient(135deg, #064e3b, #047857, #0f766e)', ink: 'text-emerald-900', dot: 'from-emerald-500 to-teal-700', label: { or: 'ସବୁଜ', hi: 'हरा', en: 'Green' } },
+  sindoor: { border: 'border-rose-800', headerBg: 'linear-gradient(135deg, #7f1d1d, #be123c, #9a3412)', ink: 'text-rose-900', dot: 'from-rose-500 to-red-700', label: { or: 'ସିନ୍ଦୂର', hi: 'सिंदूरी', en: 'Sindoor' } },
 };
+
+export interface PalmPdfItem {
+  key: string;
+  title: string;
+  seen: string;
+  origin: string;
+  meaning?: string;
+  refs?: string[];
+  leftOut?: string;
+}
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  mode: 'single' | 'couple_kundali';
   nativeName: string;
-  handContextLabel: string;
-  cityLabel: string;
+  handLabel: string;
   dateLabel: string;
-  elementLabel: string;
-  overallSummary: string;
-  lines: { key: string; title: string; phala: string; upay?: string }[];
-  mountsSummary: string;
-  yogas: { badge: string; title: string; meaning: string }[];
+  summary: string;
+  lines: PalmPdfItem[];
+  mounts: PalmPdfItem[];
+  shape: PalmPdfItem[];
+  marks: string[];
+  books: string[];
+  notice: string[];
+  never: string[];
   palmPhotoUrl?: string;
-  coupleHeadline?: string;
-  kundaliSummary?: string;
 }
 
-export const PalmPatrikaPdfModal: React.FC<Props> = ({
-  open,
-  onClose,
-  mode,
-  nativeName,
-  handContextLabel,
-  cityLabel,
-  dateLabel,
-  elementLabel,
-  overallSummary,
-  lines,
-  mountsSummary,
-  yogas,
-  palmPhotoUrl,
-  coupleHeadline,
-  kundaliSummary,
-}) => {
+const SHEET = 'relative w-[672px] min-h-[950px] bg-[#fffdf7] text-stone-900 border-4 border-double rounded-2xl p-6 space-y-3 overflow-hidden';
+
+export const PalmPatrikaPdfModal: React.FC<Props> = ({ open, onClose, nativeName, handLabel, dateLabel, summary, lines, mounts, shape, marks, books, notice, never, palmPhotoUrl }) => {
   const { language, formatNumber } = useI18n();
-  useCommerce();
-  const L = (orText: string, hiText: string, enText: string) =>
-    language === 'or' ? orText : language === 'hi' ? hiText : enText;
+  const L = (o: string, h: string, e: string) => (language === 'or' ? o : language === 'hi' ? h : e);
 
   const [theme, setTheme] = useState<CertThemeKey>('saffron');
   const [pdfBusy, setPdfBusy] = useState(false);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [pendingWhatsApp, setPendingWhatsApp] = useState(false);
-  const pdfRef = useRef<HTMLDivElement>(null);
+  const [notice2, setNotice2] = useState<{ good: boolean; text: string } | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
-  const [notice, setNotice] = useState<{ good: boolean; text: string } | null>(null);
-
-  const certKey = `palm|${mode}|${dateLabel}|${(nativeName || 'jataka').trim().toLowerCase()}`;
-  const baseAccess = entitlementService.getPalmPatrikaAccess(certKey);
-  const coupleUnlocked = entitlementService.canUsePalmCoupleOrKundaliSync();
-  const access =
-    mode === 'couple_kundali' && coupleUnlocked
-      ? { allowed: true, watermark: false, via: 'sachet' as const }
-      : baseAccess;
-
-  const activeTheme = CERT_THEMES[theme];
+  const certKey = `palm|single|${dateLabel}|${(nativeName || 'palm').trim().toLowerCase()}`;
+  const access = entitlementService.getPalmPatrikaAccess(certKey);
+  const ink = CERT_THEMES[theme];
   const acharyaBrand = entitlementService.getActiveAcharyaBranding();
-  const panditQuota = entitlementService.getKundaliPanditQuota();
-  const qrValue = acharyaBrand
-    ? resolveSmartQrTarget(acharyaBrand.qrLink, acharyaBrand.phone) || PLAY_STORE_QR_URL
-    : PLAY_STORE_QR_URL;
+  const qrValue = acharyaBrand ? resolveSmartQrTarget(acharyaBrand.qrLink, acharyaBrand.phone) || APP_PLAY_STORE_URL : APP_PLAY_STORE_URL;
+  const name = nativeName.trim() || L('ମୋ ହାତ', 'मेरी हथेली', 'My palm');
 
-  const runExport = async (shareViaWhatsApp: boolean) => {
-    const el = pdfRef.current;
-    if (!el) return;
-    if (access.via === 'pandit_pack') {
-      entitlementService.consumeKundaliPanditPrint();
-    }
+  const runExport = async (share: boolean) => {
+    const root = rootRef.current;
+    if (!root) return;
     setPdfBusy(true);
-    setNotice(null);
+    setNotice2(null);
     try {
       const { jsPDF } = await import('jspdf');
-      const canvas = await capturePage(el, {
-        scale: 2.1,
-        backgroundColor: '#fffdf7',
-        useCORS: true,
-        logging: false,
-      });
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const pdfW = pdf.internal.pageSize.getWidth();
       const pdfH = pdf.internal.pageSize.getHeight();
-      const imgData = canvas.toDataURL('image/png', 0.98);
-      const ratio = Math.min((pdfW - 12) / canvas.width, (pdfH - 12) / canvas.height);
-      const drawW = canvas.width * ratio;
-      const drawH = canvas.height * ratio;
-      pdf.addImage(imgData, 'PNG', (pdfW - drawW) / 2, (pdfH - drawH) / 2, drawW, drawH, undefined, 'FAST');
-      const fileName = `DivyaJyoti_Samudrika_Patrika_${dateLabel}.pdf`;
-      const pdfBlob = pdf.output('blob');
-
-      if (shareViaWhatsApp) {
-        const msg = `${L('📜 ଦିବ୍ୟଜ୍ୟୋତି ସାମୁଦ୍ରିକ ହସ୍ତରେଖା ପତ୍ରିକା:', '📜 दिव्यज्योति सामुद्रिक हस्तरेखा पत्रिका:', '📜 DivyaJyoti Samudrika Patrika:')} *${nativeName || 'Report'}* (${cityLabel})\n${PLAY_STORE_QR_URL}`;
-        const result = await sharePdfBlob({ blob: pdfBlob, fileName, title: fileName, caption: msg });
-        if (result === 'downloaded') window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+      const sheets = Array.from(root.querySelectorAll<HTMLElement>('[data-book-sheet]'));
+      for (let i = 0; i < sheets.length; i++) {
+        const canvas = await capturePage(sheets[i], { scale: 2.1, backgroundColor: '#fffdf7', useCORS: true, logging: false });
+        if (i > 0) pdf.addPage();
+        const ratio = Math.min((pdfW - 12) / canvas.width, (pdfH - 12) / canvas.height);
+        const w = canvas.width * ratio;
+        const h = canvas.height * ratio;
+        pdf.addImage(canvas.toDataURL('image/png', 0.98), 'PNG', (pdfW - w) / 2, (pdfH - h) / 2, w, h, undefined, 'FAST');
+      }
+      const fileName = `DivyaJyoti_Palm_${dateLabel}.pdf`;
+      const blob = pdf.output('blob');
+      if (share) {
+        const msg = `${L('ମୋ ହାତର ପଢ଼ା (ସାମୁଦ୍ରିକ ପରମ୍ପରା)', 'मेरी हथेली की पढ़ाई (सामुद्रिक परंपरा)', 'My palm reading (Samudrika tradition)')}: ${name}\n${APP_PLAY_STORE_URL}`;
+        await sharePdfBlob({ blob, fileName, title: fileName, caption: msg });
       } else {
-        await savePdfBlob(pdfBlob, fileName);
-        setNotice({ good: true, text: L(`"${fileName}" ସେଭ୍ ହେଲା।`, `"${fileName}" सेव हो गई।`, `"${fileName}" saved.`) });
+        await savePdfBlob(blob, fileName);
+        setNotice2({ good: true, text: L(`"${fileName}" ସେଭ୍ ହେଲା।`, `"${fileName}" सेव हो गई।`, `"${fileName}" saved.`) });
       }
     } catch {
-      setNotice({ good: false, text: L('PDF ତିଆରି ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'PDF नहीं बन सकी। फिर कोशिश करें।', "Couldn't make the PDF. Try again.") });
+      setNotice2({ good: false, text: L('PDF ତିଆରି ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'PDF नहीं बन सकी। फिर कोशिश करें।', "Couldn't make the PDF. Try again.") });
     } finally {
       setPdfBusy(false);
     }
   };
 
-  const handleExportClick = (shareViaWhatsApp: boolean) => {
+  const onExport = (share: boolean) => {
     if (!access.allowed) {
-      setPendingWhatsApp(shareViaWhatsApp);
+      setPendingWhatsApp(share);
       setRewardOpen(true);
       return;
     }
-    void runExport(shareViaWhatsApp);
+    void runExport(share);
   };
 
-  const buySku = mode === 'couple_kundali' ? 'palm_couple_kundali_49' : 'palm_cert_19';
+  const Item: React.FC<{ it: PalmPdfItem }> = ({ it }) => (
+    <div className="rounded-lg border border-stone-200 bg-white p-2.5 space-y-0.5 text-[0.6875rem] leading-snug">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className={`font-black ${ink.ink}`}>{it.title}</span>
+        <span className="shrink-0 text-stone-500">{it.origin}</span>
+      </div>
+      <div className="font-semibold text-stone-800">{it.seen}</div>
+      {it.meaning && <div className="text-stone-700">{it.meaning}</div>}
+      {it.leftOut && <div className="text-stone-500 italic">{it.leftOut}</div>}
+      {it.refs && it.refs.length > 0 && <div className="text-stone-500">{it.refs.join(' · ')}</div>}
+    </div>
+  );
 
-  const themes = (Object.keys(CERT_THEMES) as CertThemeKey[]).map((id) => ({ id, dot: CERT_THEMES[id].dot, label: CERT_THEMES[id].label[language] }));
+  const Head: React.FC<{ title: string }> = ({ title }) => (
+    <div className="flex items-center justify-between gap-3 rounded-xl p-3 text-white" style={{ background: ink.headerBg }}>
+      <img src={acharyaBrand?.logoDataUrl || brandLogoUrl} alt="" className="h-11 w-11 shrink-0 rounded-full border-2 border-amber-300 bg-[#050738] object-cover" />
+      <div className="min-w-0 flex-1 text-center">
+        <div className="text-[0.6875rem] font-bold uppercase tracking-wide text-amber-200">{L('ସାମୁଦ୍ରିକ ପରମ୍ପରା', 'सामुद्रिक परंपरा', 'Samudrika tradition')}</div>
+        <h2 className="break-words text-base font-black leading-snug">{acharyaBrand?.studioName || title}</h2>
+        {acharyaBrand && <div className="truncate text-[0.6875rem] font-bold text-amber-100">{[acharyaBrand.astrologerName, acharyaBrand.phone].filter(Boolean).join(' · ')}</div>}
+      </div>
+      <div className="shrink-0 rounded-lg bg-white p-1">
+        <OfflineQrBadge value={qrValue} size={44} caption={acharyaBrand ? L('ସମ୍ପର୍କ', 'संपर्क', 'CONTACT') : L('ଆପ୍', 'ऐप', 'APP')} />
+      </div>
+    </div>
+  );
+
+  const Foot: React.FC<{ n: number }> = ({ n }) => (
+    <div className="absolute inset-x-6 bottom-4 flex items-center justify-between gap-2 border-t border-stone-300 pt-2 text-[0.6875rem] text-stone-600">
+      <DivyaJyotiCoBrandStamp language={language} />
+      <span>{formatNumber(String(n))} / {formatNumber('2')}</span>
+    </div>
+  );
+
+  const watermark = access.watermark ? (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex select-none items-center justify-center opacity-[0.055]">
+      <span className="-rotate-12 text-4xl font-black uppercase tracking-widest text-stone-900">DivyaJyoti</span>
+    </div>
+  ) : null;
+
+  const themes = (Object.keys(CERT_THEMES) as CertThemeKey[]).map(id => ({ id, dot: CERT_THEMES[id].dot, label: CERT_THEMES[id].label[language] }));
+
   return (
     <>
       <BookScreen
         open={open}
         onClose={onClose}
-        title={L('ହସ୍ତରେଖା ପତ୍ରିକା', 'हस्तरेखा पत्रिका', 'Palm report')}
+        title={L('ହାତର ପଢ଼ା', 'हथेली की पढ़ाई', 'Palm report')}
         testId="palm-book"
         backKey="djPalmBook"
         pageSelector="[data-book-sheet]"
-        notice={notice}
+        notice={notice2}
         actions={
           <CertificateActions
             busy={pdfBusy}
             allowed={access.allowed}
             saveTestId="palm-pdf-download-btn"
-            onSave={() => handleExportClick(false)}
-            onShare={() => handleExportClick(true)}
-            onPrint={() => triggerNativeOrBrowserPrint(`DivyaJyoti_Samudrika_${dateLabel}`, () => window.print())}
+            onSave={() => onExport(false)}
+            onShare={() => onExport(true)}
+            onPrint={() => triggerNativeOrBrowserPrint(`DivyaJyoti_Palm_${dateLabel}`, () => window.print())}
           />
         }
-        panel={
-          <CertificatePanel
-            themes={themes}
-            theme={theme}
-            onTheme={(id) => setTheme(id as CertThemeKey)}
-            buy={!access.allowed || access.watermark ? { testId: 'palm-pdf-buy-btn', label: mode === 'couple_kundali' ? L('₹୪୯ ଦମ୍ପତି+କୁଣ୍ଡଳୀ PDF', '₹४९ दंपति+कुण्डली PDF', '₹49 Couple+Kundali PDF') : L('₹୧୯ ବିନା ଛାପ', '₹१९ बिना छाप', '₹19 without stamp'), onClick: () => void entitlementService.purchasePlan(buySku, certKey) } : undefined}
-            pandit={
-              panditQuota.hasUnlimited
-                ? undefined
-                : {
-                    onClick: () => void entitlementService.purchasePlan('kundali_pandit_print_5'),
-                    label:
-                      panditQuota.remaining > 0
-                        ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
-                        : L('ପଣ୍ଡିତ / ଜ୍ୟୋତିଷ ୫-ପ୍ରିଣ୍ଟ ₹୯୯', 'पंडित / ज्योतिष ५-प्रिंट ₹९९', 'Astro Shop 5-Pack ₹99'),
-                  }
-            }
-          />
-        }
+        panel={<CertificatePanel themes={themes} theme={theme} onTheme={id => setTheme(id as CertThemeKey)} />}
         source={
-        <div
-          ref={pdfRef}
-          data-book-sheet=""
-          className={`relative w-[672px] bg-[#fffdf7] text-stone-900 border-4 border-double ${activeTheme.border} rounded-2xl p-6 space-y-4 overflow-hidden`}
-        >
-          {access.watermark && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.055] select-none"
-            >
-              <span className="text-4xl font-black uppercase tracking-widest -rotate-12 text-stone-900">
-                DIVYAJYOTI SAMUDRIKA STUDIO
-              </span>
-            </div>
-          )}
-
-          <div
-            className="flex items-center justify-between gap-3 rounded-xl p-3.5 text-white shadow"
-            style={{ background: activeTheme.headerBg }}
-          >
-            <img
-              src={acharyaBrand?.logoDataUrl || brandLogoUrl}
-              alt="Logo"
-              className="w-12 h-12 rounded-full object-cover border-2 border-amber-300 bg-[#050738] shrink-0"
-            />
-            <div className="text-center flex-1 min-w-0">
-              <div className="text-[10px] font-extrabold uppercase tracking-widest text-amber-200">
-                {acharyaBrand?.tagline ||
-                  L('ଗରୁଡ଼ ପୁରାଣ (ଅଧ୍ୟାୟ ୬୩-୬୫) • ସାମୁଦ୍ରିକ ଶାସ୍ତ୍ର', 'गरुड़ पुराण (अध्याय ६३-६५) • सामुद्रिक शास्त्र', 'GARUDA PURANA • SAMUDRIKA SHASTRA')}
+          <div ref={rootRef} className="space-y-4">
+            <div data-book-sheet="" data-testid="palm-pdf-page-1" className={`${SHEET} ${ink.border} pb-14`}>
+              {watermark}
+              <Head title={L('ହାତର ପଢ଼ା', 'हथेली की पढ़ाई', 'Palm reading')} />
+              <div className="flex items-start justify-between gap-3 rounded-xl border border-stone-300 bg-stone-50 p-3 text-xs">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="text-base font-black text-stone-900">{name}</div>
+                  <div className="font-semibold text-stone-700">{handLabel} · {formatNumber(dateLabel)}</div>
+                  <div className="text-stone-800">{summary}</div>
+                </div>
+                {palmPhotoUrl && <img src={palmPhotoUrl} alt="" className="h-24 w-20 shrink-0 rounded-lg border-2 border-stone-300 object-cover" />}
               </div>
-              <h2 className="text-lg font-black leading-snug text-white break-words">
-                {acharyaBrand?.studioName ||
-                  L('ଦିବ୍ୟଜ୍ୟୋତି ହସ୍ତରେଖା ସାମୁଦ୍ରିକ ପତ୍ରିକା', 'दिव्यज्योति हस्तरेखा सामुद्रिक पत्रिका', 'DivyaJyoti Samudrika Hasta-Rekha Patrika')}
-              </h2>
-              {acharyaBrand && (
-                <div className="text-[10px] font-bold text-amber-100 truncate">
-                  {[acharyaBrand.astrologerName, acharyaBrand.address, acharyaBrand.phone].filter(Boolean).join(' • ')}
+              <div className={`text-sm font-black ${ink.ink}`}>{L('ରେଖା', 'रेखाएँ', 'Lines')}</div>
+              <div className="grid grid-cols-2 gap-2">
+                {lines.map(it => <Item key={it.key} it={it} />)}
+              </div>
+              <Foot n={1} />
+            </div>
+
+            <div data-book-sheet="" data-testid="palm-pdf-page-2" className={`${SHEET} ${ink.border} pb-14`}>
+              {watermark}
+              <div className={`text-sm font-black ${ink.ink}`}>{L('ପର୍ବତ', 'पर्वत', 'Mounts')}</div>
+              <div className="grid grid-cols-2 gap-2">
+                {mounts.map(it => <Item key={it.key} it={it} />)}
+              </div>
+              {shape.length > 0 && (
+                <>
+                  <div className={`text-sm font-black ${ink.ink}`}>{L('ହାତର ଗଢ଼ଣ', 'हाथ की बनावट', 'Hand shape')}</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {shape.map(it => <Item key={it.key} it={it} />)}
+                  </div>
+                </>
+              )}
+              {marks.length > 0 && (
+                <div className="rounded-lg border border-stone-200 bg-white p-2.5 text-[0.6875rem] text-stone-800">
+                  <strong className={ink.ink}>{L('ଚିହ୍ନ', 'निशान', 'Marks')}:</strong> {marks.join(' · ')}
                 </div>
               )}
-            </div>
-            <div className="bg-white rounded-lg p-1 shrink-0">
-              <OfflineQrBadge
-                value={qrValue}
-                size={46}
-                caption={acharyaBrand ? L('ସମ୍ପର୍କ', 'संपर्क', 'CONTACT') : L('ଆପ୍ ପାଆନ୍ତୁ', 'ऐप पाएं', 'GET APP')}
-              />
-            </div>
-          </div>
-
-          <div className={`rounded-xl ${activeTheme.boxBg} border ${activeTheme.boxBorder} p-3.5 text-xs space-y-2 relative`}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1 flex-1 min-w-[200px]">
-                <div><strong className="text-stone-600">{L('ଜାତକ ନାମ:', 'जातक नाम:', 'Seeker Name:')}</strong> <span className="font-black text-stone-900">{nativeName.trim() || L('ସାଧକ', 'साधक', 'Guest')}</span></div>
-                <div><strong className="text-stone-600">{L('ହସ୍ତ ବିଭାଗ:', 'हस्त विभाग:', 'Hand & Tradition:')}</strong> <span className="font-bold">{handContextLabel}</span></div>
-                <div><strong className="text-stone-600">{L('ହସ୍ତ ତତ୍ତ୍ୱ:', 'हस्त तत्त्व:', 'Elemental Type:')}</strong> <span className={`font-black ${activeTheme.titleInk}`}>{elementLabel}</span></div>
-                <div><strong className="text-stone-600">{L('ସ୍ଥାନ ଓ ତାରିଖ:', 'स्थान एवं दिनांक:', 'City & Date:')}</strong> <span className="font-bold">{cityLabel} • {formatNumber(dateLabel)}</span></div>
+              <div className="rounded-lg border border-stone-300 bg-stone-50 p-2.5 text-[0.6875rem] text-stone-700 space-y-1">
+                <div className={`font-black ${ink.ink}`}>{L('ଏହି ଅର୍ଥ କେଉଁଠୁ', 'ये अर्थ कहाँ से', 'Where these meanings come from')}</div>
+                {books.map(b => <div key={b}>• {b}</div>)}
               </div>
-              {palmPhotoUrl && (
-                <img
-                  src={palmPhotoUrl}
-                  alt="Scanned Palm"
-                  className="w-20 h-24 object-cover rounded-lg border-2 border-amber-500/60 shadow shrink-0"
-                />
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-xl bg-stone-100/90 border border-stone-300 p-3 text-xs space-y-1">
-            <div className={`font-black ${activeTheme.titleInk}`}>{L('ସମଗ୍ର ସାମୁଦ୍ରିକ ନିର୍ଣ୍ଣୟ:', 'समग्र सामुद्रिक निर्णय:', 'Holistic Verdict:')}</div>
-            <p className="text-stone-800 leading-relaxed">{overallSummary}</p>
-          </div>
-
-          {yogas.length > 0 && (
-            <div className="rounded-xl bg-amber-50 border border-amber-300 p-3 text-xs space-y-1.5">
-              <div className="font-black text-amber-900">{L('ସକ୍ରିୟ ସାମୁଦ୍ରିକ ରାଜଯୋଗ:', 'सक्रिय सामुद्रिक राजयोग:', 'Active Samudrika Yogas:')}</div>
-              {yogas.map((yg, i) => (
-                <div key={i} className="text-stone-800">
-                  <strong>{yg.badge} — {yg.title}:</strong> {yg.meaning}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {(coupleHeadline || kundaliSummary) && (
-            <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-xs space-y-1">
-              <div className="font-black text-indigo-900">{L('ଦମ୍ପତି ମିଳନ ଓ କୁଣ୍ଡଳୀ ସମନ୍ୱୟ:', 'दंपति मिलन व कुण्डली समन्वय:', 'Couple & Kundali Shadbala Sync:')}</div>
-              {coupleHeadline && <p className="text-indigo-950 font-semibold">{coupleHeadline}</p>}
-              {kundaliSummary && <p className="text-stone-800">{kundaliSummary}</p>}
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
-            {lines.slice(0, 7).map(ln => (
-              <div key={ln.key} className="rounded-lg border border-stone-200 bg-white p-2.5 space-y-0.5">
-                <div className={`font-black ${activeTheme.titleInk}`}>{ln.title}</div>
-                <div className="text-stone-700 leading-snug">{ln.phala}</div>
-                {ln.upay && <div className="text-emerald-800 font-semibold">{ln.upay}</div>}
+              <div className="rounded-lg border border-stone-300 bg-white p-2.5 text-[0.6875rem] text-stone-700 space-y-1" data-disclaimer="palm">
+                {notice.map(n => <div key={n}>{n}</div>)}
+                {never.map(n => <div key={n}>• {n}</div>)}
               </div>
-            ))}
+              <Foot n={2} />
+            </div>
           </div>
-
-          <div className="rounded-lg border border-stone-200 bg-stone-50 p-2.5 text-[11px] text-stone-700">
-            <strong>{L('୯ ଗ୍ରହ ପର୍ବତ ସାରାଂଶ:', '९ ग्रह पर्वत सारांश:', '9 Planetary Mounts Summary:')}</strong> {mountsSummary}
-          </div>
-
-          <div
-            data-disclaimer="jyotish"
-            className="border-t border-stone-300 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[9px] text-stone-600"
-          >
-            <DivyaJyotiCoBrandStamp language={language} />
-            <span>{L('ଶାସ୍ତ୍ରୀୟ ସାମୁଦ୍ରିକ ଓ ପଞ୍ଚାଙ୍ଗ ଗଣନା', 'शास्त्रीय सामुद्रिक एवं पंचांग गणना', 'DivyaJyoti Certified Record')}</span>
-          </div>
-        </div>
         }
       />
 
       <RewardedAdModal
         open={rewardOpen}
-        passKey={mode === 'couple_kundali' ? 'palm_couple_ad' : 'palm_patrika_pdf_ad'}
-        rewardTitle={
-          mode === 'couple_kundali'
-            ? L('ଦମ୍ପତି ମିଳନ ଓ କୁଣ୍ଡଳୀ PDF ଅନଲକ୍ କରନ୍ତୁ', 'दंपति मिलन व कुण्डली PDF अनलॉक करें', 'Unlock Couple & Kundali Palm PDF')
-            : L('ସାମୁଦ୍ରିକ ହସ୍ତରେଖା ପତ୍ରିକା PDF ଅନଲକ୍ କରନ୍ତୁ', 'सामुद्रिक हस्तरेखा पत्रिका PDF अनलॉक करें', 'Unlock Samudrika Patrika PDF (Free)')
-        }
+        passKey="palm_patrika_pdf_ad"
+        rewardTitle={L('ହାତର ପଢ଼ା PDF ଖୋଲନ୍ତୁ', 'हथेली की पढ़ाई PDF खोलें', 'Open the palm report PDF')}
         onClose={() => setRewardOpen(false)}
         onUnlocked={() => {
           setRewardOpen(false);
