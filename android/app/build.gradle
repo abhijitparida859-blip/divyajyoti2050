@@ -2,10 +2,10 @@ plugins {
     id 'com.android.application'
 }
 android {
-    namespace 'in.kaliapanjika.pro'
+    namespace 'in.divyajyoti.panchang'
     compileSdk 35
     defaultConfig {
-        applicationId "in.kaliapanjika.pro"
+        applicationId "in.divyajyoti.panchang"
         minSdk 24
         targetSdk 35
         versionCode 301

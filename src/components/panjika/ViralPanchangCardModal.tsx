@@ -17,6 +17,7 @@ import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine
 import { StatusStudio } from '../studio/StatusStudio';
 import type { PosterLayoutId } from '../../core/social/posterLayouts';
 import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
+import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 
 export type ViralPanchangTheme = 'saffron_gold' | 'cosmic_indigo' | 'tulsi_emerald';
 
@@ -51,7 +52,7 @@ interface Props {
   initialLayout?: PosterLayoutId;
 }
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
 const CARD_THEMES: Record<
   ViralPanchangTheme,

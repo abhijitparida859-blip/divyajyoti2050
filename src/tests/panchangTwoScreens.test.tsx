@@ -14,7 +14,7 @@ import { PanjikaDayTimesCard, PanjikaNowCard } from '../components/panjika/Panji
 import { COMPASS_PROBLEM_TEXT, CompassBody } from '../components/compass/FullCompass';
 import { compassProblem, type CompassProblem } from '../core/ui/compass';
 import { calculatePanjika } from '../core/panjika/panjika_engine';
-import mainActivitySource from '../../android/app/src/main/java/in/kaliapanjika/pro/MainActivity.java?raw';
+import mainActivitySource from '../../android/app/src/main/java/in/divyajyoti/panchang/MainActivity.java?raw';
 
 const DEVA = /[ऀ-ॣ०-ॿ]/;
 const ODIA = /[଀-୿]/;

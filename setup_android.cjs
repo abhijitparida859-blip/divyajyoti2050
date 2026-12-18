@@ -2,8 +2,12 @@
 const path = require('path');
 
 const base = path.join(__dirname, 'android');
+// The package was in.kaliapanjika.pro until 18 Dec 2026 (owner's yes to in.divyajyoti.panchang,
+// before the first Play upload). Remove the old Java folder so its classes are not built twice.
+const oldJavaDir = path.join(base, 'app/src/main/java/in/kaliapanjika');
+if (fs.existsSync(oldJavaDir)) fs.rmSync(oldJavaDir, { recursive: true, force: true });
 const dirs = [
-  'app/src/main/java/in/kaliapanjika/pro',
+  'app/src/main/java/in/divyajyoti/panchang',
   'app/src/main/assets/public',
   'app/src/main/res/values',
   'app/src/main/res/mipmap-mdpi',
@@ -92,7 +96,7 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
 fs.writeFileSync(path.join(base, 'app/src/main/AndroidManifest.xml'), manifest);
 
 // AdMobConfig.java
-const adMobConfig = `package in.kaliapanjika.pro;
+const adMobConfig = `package in.divyajyoti.panchang;
 
 /**
  * Central Google AdMob Unit ID Configuration.
@@ -107,7 +111,7 @@ public final class AdMobConfig {
     public static final String REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917";
     public static final String BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/6300978111";
 }`;
-fs.writeFileSync(path.join(base, 'app/src/main/java/in/kaliapanjika/pro/AdMobConfig.java'), adMobConfig);
+fs.writeFileSync(path.join(base, 'app/src/main/java/in/divyajyoti/panchang/AdMobConfig.java'), adMobConfig);
 
 // MainActivity.java — Complete 4-Pillar Google Play Store Native Host:
 // 1. WebViewAssetLoader (https://appassets.androidplatform.net — passes Play Console Security scan!)
@@ -122,7 +126,7 @@ const ADS_OFF_JAVA = /export const ADS_OFF = true;/.test(
   ? 'true'
   : 'false';
 
-const mainActivity = `package in.kaliapanjika.pro;
+const mainActivity = `package in.divyajyoti.panchang;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -1467,14 +1471,14 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         }
     }
 }`;
-fs.writeFileSync(path.join(base, 'app/src/main/java/in/kaliapanjika/pro/MainActivity.java'), mainActivity);
+fs.writeFileSync(path.join(base, 'app/src/main/java/in/divyajyoti/panchang/MainActivity.java'), mainActivity);
 
 // Planner alarms (ring when the app is closed): plain Java sources kept in native/android/,
 // copied as they are so they can be read and type-checked on their own.
 const nativeDir = path.join(__dirname, 'native/android');
 for (const f of fs.readdirSync(path.join(nativeDir, 'java'))) {
   if (f.endsWith('.java')) {
-    fs.copyFileSync(path.join(nativeDir, 'java', f), path.join(base, 'app/src/main/java/in/kaliapanjika/pro', f));
+    fs.copyFileSync(path.join(nativeDir, 'java', f), path.join(base, 'app/src/main/java/in/divyajyoti/panchang', f));
   }
 }
 for (const f of fs.readdirSync(path.join(nativeDir, 'res/drawable'))) {
@@ -1504,7 +1508,7 @@ fs.writeFileSync(path.join(base, 'app/src/main/res/mipmap-anydpi-v26/ic_launcher
 
 // proguard-rules.pro (Keep JavascriptInterface methods safe in minified AAB release builds)
 const proguardRules = `-keepattributes JavascriptInterface
--keepclassmembers class in.kaliapanjika.pro.MainActivity$* {
+-keepclassmembers class in.divyajyoti.panchang.MainActivity$* {
     @android.webkit.JavascriptInterface <methods>;
 }
 `;
@@ -1547,10 +1551,10 @@ const appGradle = `plugins {
     id 'com.android.application'
 }
 android {
-    namespace 'in.kaliapanjika.pro'
+    namespace 'in.divyajyoti.panchang'
     compileSdk 35
     defaultConfig {
-        applicationId "in.kaliapanjika.pro"
+        applicationId "in.divyajyoti.panchang"
         minSdk 24
         targetSdk 35
         versionCode 301

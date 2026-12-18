@@ -222,7 +222,7 @@ describe('Page #1 Panjika Conversion Funnel, 12-Rashi Hook & 8-Studio Launchpad'
     // Verify generated MainActivity.java carries AndroidShareBridge
     const mainJavaPath = path.resolve(
       __dirname,
-      '../../android/app/src/main/java/in/kaliapanjika/pro/MainActivity.java'
+      '../../android/app/src/main/java/in/divyajyoti/panchang/MainActivity.java'
     );
     const mainJava = fs.readFileSync(mainJavaPath, 'utf8');
     expect(mainJava).toContain('AndroidShareBridge');

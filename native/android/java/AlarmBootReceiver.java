@@ -1,4 +1,4 @@
-package in.kaliapanjika.pro;
+package in.divyajyoti.panchang;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

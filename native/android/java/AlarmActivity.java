@@ -1,4 +1,4 @@
-package in.kaliapanjika.pro;
+package in.divyajyoti.panchang;
 
 import android.app.Activity;
 import android.app.KeyguardManager;

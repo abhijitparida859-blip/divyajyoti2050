@@ -68,7 +68,7 @@ describe('Step 7: Google Play Store Production Readiness & API 35 Compliance', (
     expect(manifest).toContain('android:usesCleartextTraffic="false"');
 
     const mainJava = fs.readFileSync(
-      path.join(ROOT, 'android/app/src/main/java/in/kaliapanjika/pro/MainActivity.java'),
+      path.join(ROOT, 'android/app/src/main/java/in/divyajyoti/panchang/MainActivity.java'),
       'utf8'
     );
     expect(mainJava).toContain('WebViewAssetLoader');

@@ -25,6 +25,7 @@ import { CertificateActions, CertificatePanel } from '../book/CertificateControl
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
 import { Baby, Briefcase, Car, Coins, Gem, Heart, Home, Landmark, Lock, Plane, Play, Printer } from 'lucide-react';
+import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 
 interface Props {
   lat: number;
@@ -38,7 +39,7 @@ interface Props {
 
 type CertThemeKey = 'saffron' | 'sindoor' | 'indigo' | 'emerald';
 
-const PLAY_STORE_QR_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_QR_URL = APP_PLAY_STORE_URL;
 
 const EVENT_CARDS: {
   id: MuhurtaEventType;
