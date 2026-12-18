@@ -22,6 +22,7 @@ import {
   saveDailyReminderSettings,
 } from '../../core/daily/dailyReminders';
 import { ReminderPermissionCard } from './ReminderPermissionCard';
+import { FestivalTodayBlock } from './FestivalTodayBlock';
 
 const GREET: Record<Language, [string, string, string, string]> = {
   or: ['ଶୁଭ ପ୍ରଭାତ', 'ନମସ୍କାର', 'ଶୁଭ ସନ୍ଧ୍ୟା', 'ନମସ୍କାର'],
@@ -36,7 +37,13 @@ export function greetingFor(language: Language, hour: number): string {
 
 const rowClass = 'flex min-h-[3rem] w-full items-center gap-3 rounded-xl bg-dj-surface-2 px-3 py-2 text-left cursor-pointer active:scale-[0.99]';
 
-export const ForYouTodayCard: React.FC<{ language: Language; onOpenStatus: () => void }> = ({ language, onOpenStatus }) => {
+export const ForYouTodayCard: React.FC<{
+  language: Language;
+  onOpenStatus: () => void;
+  /** Festival day: open the Puja guide / today's good times. */
+  onOpenPuja?: () => void;
+  onOpenShubh?: () => void;
+}> = ({ language, onOpenStatus, onOpenPuja, onOpenShubh }) => {
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const now = useMemo(() => new Date(), []);
   const today = dateKey(now);
@@ -85,6 +92,9 @@ export const ForYouTodayCard: React.FC<{ language: Language; onOpenStatus: () =>
         {L('ଆଜି ଆପଣଙ୍କ ପାଇଁ', 'आज आपके लिए', 'For you today')}
         <TwinkleStars seed={7} />
       </h3>
+
+      {/* Festival day: what to do today */}
+      <FestivalTodayBlock language={language} place={place} now={now} skipNames={todayVrats.map((v) => v.name.en)} onOpenPuja={onOpenPuja} onOpenShubh={onOpenShubh} />
 
       {/* Today's greeting, ready to send */}
       <button type="button" data-testid="for-you-sandesh" onClick={onOpenStatus} className="mb-2 flex w-full items-center gap-3 rounded-2xl border border-dj-accent/50 bg-dj-accent/10 p-3 text-left cursor-pointer active:scale-[0.99]">
