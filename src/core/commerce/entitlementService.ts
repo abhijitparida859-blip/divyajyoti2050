@@ -47,6 +47,8 @@ export interface VaultKundaliProfile {
   lon: number;
   tz: number;
   tzName?: string;
+  /** Mumbai / Kolkata births of the old city-clock years: the clock the time was written in. */
+  birthClock?: 'local' | 'ist';
   photoDataUrl?: string;
   relation?: string;
   notes?: string;

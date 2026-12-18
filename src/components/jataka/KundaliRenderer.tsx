@@ -280,7 +280,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
     const profSource = pendingInitVaultProf || savedPrimaryProfile || initialVaultProfile || lastKundali;
     if (profSource) {
       const hit = findSavedOrDbLoc(profSource.locId, profSource.locName);
-      if (hit) return hit;
+      if (hit) return profSource.birthClock ? { ...hit, birthClock: profSource.birthClock } : hit;
       const inferredSt = inferStateFromLocation({
         id: profSource.locId || 'saved-loc',
         nameEn: profSource.locName,
@@ -299,6 +299,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         longitude: profSource.lon,
         timezone: Number.isFinite(profSource.tz) ? profSource.tz : 5.5,
         ...(profSource.tzName ? { tzName: profSource.tzName } : {}),
+        ...(profSource.birthClock ? { birthClock: profSource.birthClock } : {}),
       };
     }
 
@@ -443,7 +444,15 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   // The clock offset of this birth: Indian War Time 1941–45, or the zone (with summer time) of a birth abroad.
   const birthTz = useMemo(
     () => resolveBirthTzOffset(selectedLocation, effectiveBirthDateStr, birthTimeStr),
-    [selectedLocation.timezone, selectedLocation.tzName, effectiveBirthDateStr, birthTimeStr]
+    [
+      selectedLocation.timezone,
+      selectedLocation.tzName,
+      selectedLocation.latitude,
+      selectedLocation.longitude,
+      selectedLocation.birthClock,
+      effectiveBirthDateStr,
+      birthTimeStr,
+    ]
   );
 
   const baseChartData: BirthChartData = useMemo(() => {
@@ -504,6 +513,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       lon: selectedLocation.longitude,
       tz: selectedLocation.timezone,
       ...(selectedLocation.tzName ? { tzName: selectedLocation.tzName } : {}),
+      ...(selectedLocation.birthClock ? { birthClock: selectedLocation.birthClock } : {}),
       photoDataUrl: nativePhotoUrl || undefined,
       savedAt: new Date().toISOString().slice(0, 10),
     };
@@ -536,6 +546,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       lon: selectedLocation.longitude,
       tz: selectedLocation.timezone,
       ...(selectedLocation.tzName ? { tzName: selectedLocation.tzName } : {}),
+      birthClock: selectedLocation.birthClock,
       photoDataUrl: nativePhotoUrl || undefined,
     });
     if (res.ok) {
@@ -604,7 +615,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           c.name.or.toLowerCase() === qLower
       );
       if (matched) {
-        setSelectedLocation(matched);
+        setSelectedLocation(prof.birthClock ? { ...matched, birthClock: prof.birthClock } : matched);
         if (!userPickedChartStyleRef.current) {
           setChartStyle(inferRegionalChartStyle(matched.state.en));
         }
@@ -626,6 +637,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           longitude: prof.lon,
           timezone: Number.isFinite(prof.tz) ? prof.tz : 5.5,
           ...(prof.tzName ? { tzName: prof.tzName } : {}),
+          ...(prof.birthClock ? { birthClock: prof.birthClock } : {}),
         });
         if (!userPickedChartStyleRef.current) {
           setChartStyle(inferRegionalChartStyle(stObj.en));
@@ -838,6 +850,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       lon: selectedLocation.longitude,
       tz: selectedLocation.timezone ?? 5.5,
       ...(selectedLocation.tzName ? { tzName: selectedLocation.tzName } : {}),
+      ...(selectedLocation.birthClock ? { birthClock: selectedLocation.birthClock } : {}),
     });
   }, [detailsGiven, isSampleActive, nativeName, birthDateStr, birthTimeStr, gender, selectedLocation]);
 

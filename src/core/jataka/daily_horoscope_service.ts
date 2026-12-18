@@ -20,6 +20,8 @@ export interface PrimaryDailyProfile {
   tz: number;
   /** IANA zone of a birth outside India (summer time on the birth date). */
   tzName?: string;
+  /** Mumbai / Kolkata births of the old city-clock years: the clock the time was written in. */
+  birthClock?: 'local' | 'ist';
   photoDataUrl?: string;
   savedAt: string;
 }

@@ -34,6 +34,7 @@ import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
 import { fitMilanPages } from '../../core/ui/sheetFit';
+import { BirthClockChoice } from '../jataka/BirthClockChoice';
 import { BookScreen, bookActionClass } from '../book/BookScreen';
 import {
   HeartHandshake, Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
@@ -162,12 +163,14 @@ function buildBlankPartner(role: 'groom' | 'bride', language: string): PartnerIn
 }
 
 const hydrateLocation = (rawLoc: any, locId: string, fallback: PlaceLocation): PlaceLocation => {
+  const clock: Pick<PlaceLocation, 'birthClock'> =
+    rawLoc && (rawLoc.birthClock === 'local' || rawLoc.birthClock === 'ist') ? { birthClock: rawLoc.birthClock } : {};
   const byId =
     ODISHA_COMPREHENSIVE_LOCATIONS.find(l => l.id === locId) ||
     getSavedCustomLocations().find(l => l.id === locId);
-  if (byId) return byId;
+  if (byId) return { ...byId, ...clock };
   const panById = PAN_INDIA_MAJOR_CITIES.find(c => c.id === locId);
-  if (panById) return cityToPlaceLocation(panById);
+  if (panById) return { ...cityToPlaceLocation(panById), ...clock };
   if (
     rawLoc &&
     typeof rawLoc.latitude === 'number' &&
@@ -501,14 +504,14 @@ export const MilanMatchView: React.FC = () => {
     const tz = resolveBirthTzOffset(loc, groom.date, groom.time);
     const d = parseDateTimeWithTimezone(groom.date, groom.time, tz);
     return calculateBirthChart('Groom', d, loc.latitude, loc.longitude, groomCityDisplay, 'male', tz);
-  }, [groom.date, groom.time, groom.loc.latitude, groom.loc.longitude, groom.loc.timezone, groom.loc.tzName, groom.loc.id, groomCityDisplay]);
+  }, [groom.date, groom.time, groom.loc.latitude, groom.loc.longitude, groom.loc.timezone, groom.loc.tzName, groom.loc.birthClock, groom.loc.id, groomCityDisplay]);
 
   const brideChart = useMemo(() => {
     const loc = bride.loc;
     const tz = resolveBirthTzOffset(loc, bride.date, bride.time);
     const d = parseDateTimeWithTimezone(bride.date, bride.time, tz);
     return calculateBirthChart('Bride', d, loc.latitude, loc.longitude, brideCityDisplay, 'female', tz);
-  }, [bride.date, bride.time, bride.loc.latitude, bride.loc.longitude, bride.loc.timezone, bride.loc.tzName, bride.loc.id, brideCityDisplay]);
+  }, [bride.date, bride.time, bride.loc.latitude, bride.loc.longitude, bride.loc.timezone, bride.loc.tzName, bride.loc.birthClock, bride.loc.id, brideCityDisplay]);
 
   const baseResult = useMemo(
     () =>
@@ -1913,6 +1916,16 @@ export const MilanMatchView: React.FC = () => {
                 <label className="mb-1.5 block text-[11px] font-semibold text-dj-text/85">{language === 'or' ? 'ଜନ୍ମ ସ୍ଥାନ (ଗାଁ / ଜିଲ୍ଲା / ସମଗ୍ର ଭାରତ ଓ ବିଶ୍ୱ)' : language === 'hi' ? 'जन्म स्थान (गाँव / ज़िला / संपूर्ण भारत व विश्व)' : 'Birth Place (Village / District / All-India & World)'}</label>
                 <MilanLocationSearch empty={!filled[p.who].place} value={p.val.loc} onChange={l => { setIsSampleCouple(false); markFilled(p.who, 'place'); p.set(prev => ({ ...prev, loc: l, locId: l.id })); }} />
               </div>
+              {filled[p.who].date && filled[p.who].time && filled[p.who].place && (
+                <BirthClockChoice
+                  place={p.val.loc}
+                  dateStr={p.val.date}
+                  timeStr={p.val.time}
+                  language={language}
+                  idPrefix={`milan-${p.who}`}
+                  onPick={clock => { setIsSampleCouple(false); p.set(prev => ({ ...prev, loc: { ...prev.loc, birthClock: clock } })); }}
+                />
+              )}
               {filled[p.who].date && filled[p.who].time && filled[p.who].place && (
               <div className="grid grid-cols-3 gap-2 border-t border-dj-line/[0.08] pt-3">
                 <div className="min-w-0 rounded-xl border border-dj-line/[0.07] bg-dj-surface-2 px-1.5 py-2 text-center">
