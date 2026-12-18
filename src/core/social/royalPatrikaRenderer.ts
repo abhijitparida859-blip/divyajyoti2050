@@ -34,7 +34,7 @@ const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 export interface FamilyPatrikaRow {
   id: string;
   name: string;
-  mode: 'janmatithi' | 'shraddha';
+  mode: 'janmatithi' | 'vivah' | 'shraddha';
   sourceDateStr: string;
   matchedDateStr: string;
   lunarMonthLabel: string;
@@ -413,14 +413,19 @@ export async function renderFamilyPatrikaCanvas(input: FamilyPatrikaInput): Prom
       ctx.stroke();
 
       // Inner left accent bar
-      ctx.fillStyle = isBirth ? (pal.isLightPaper ? '#047857' : '#34d399') : (pal.isLightPaper ? '#b45309' : '#fbbf24');
+      const isWedding = row.mode === 'vivah';
+      ctx.fillStyle = isWedding
+        ? (pal.isLightPaper ? '#be185d' : '#f472b6')
+        : isBirth ? (pal.isLightPaper ? '#047857' : '#34d399') : (pal.isLightPaper ? '#b45309' : '#fbbf24');
       ctx.beginPath();
       ctx.roundRect(cx + 10, cy + 12, 6, cardH - 24, 3);
       ctx.fill();
 
       const tx = cx + 28;
       const maxTw = cardW - 42;
-      const modeBadge = isBirth
+      const modeBadge = isWedding
+        ? language === 'or' ? '💍 ବିବାହ ତିଥି' : language === 'hi' ? '💍 विवाह तिथि' : '💍 Wedding Tithi'
+        : isBirth
         ? language === 'or' ? '🎂 ବୈଦିକ ଜନ୍ମତିଥି' : language === 'hi' ? '🎂 वैदिक जन्मतिथि' : '🎂 Vedic Birthday'
         : language === 'or' ? '🙏 ପିତୃ ଶ୍ରାଦ୍ଧ' : language === 'hi' ? '🙏 पितृ श्राद्ध' : '🙏 Pitru Shraddha';
 
@@ -441,7 +446,7 @@ export async function renderFamilyPatrikaCanvas(input: FamilyPatrikaInput): Prom
         cy + (cardH > 130 ? 60 : 54)
       );
 
-      ctx.fillStyle = isBirth ? (pal.isLightPaper ? '#065f46' : '#a7f3d0') : pal.inkPrimary;
+      ctx.fillStyle = isBirth || isWedding ? (pal.isLightPaper ? '#065f46' : '#a7f3d0') : pal.inkPrimary;
       ctx.font = `bold ${useTwoCols ? 19 : 22}px ${fontSans}`;
       ctx.fillText(
         fitSingleCanvasLine(

@@ -1,23 +1,21 @@
-// Two tools of the Calendar: the Tithi birthday / yearly Shraddha date (with the family card) and
-// the Puja shopping list with its printable card. 'status' passes through to the greeting studio.
+// The Puja shopping list with its printable card. 'status' passes through to the greeting studio.
+// The family's Tithi dates live in one place: Family Tithi dates (daily/TithiYaadScreen).
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar as CalendarIcon, Copy, Download, PlayCircle, Plus, Printer, Share2 } from 'lucide-react';
+import { Copy, Download, PlayCircle, Printer, Share2 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
-import { formatGitaReference, getDailyGitaShloka } from '../../core/panjika/daily_gita_shlokas';
-import { calculateVedicTithiAnniversary, FESTIVAL_PUJA_SAMAGRI_KITS, type TithiOccasionMode } from '../../core/panjika/tithiAnniversaryEngine';
+import { FESTIVAL_PUJA_SAMAGRI_KITS } from '../../core/panjika/tithiAnniversaryEngine';
 import type { StatusPosterTheme, WishOccasionId } from '../../core/social/royalWishCatalog';
 import { exportPujaPatrikaImage, exportPujaPatrikaPdf, PATRIKA_THEMES, renderPujaPatrikaDataUrl, type PujaPatrikaInput } from '../../core/social/royalPatrikaRenderer';
 import { printImageDataUrl } from '../../core/share/mobilePosterShare';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { StatusStudio, type StudioFormat } from '../studio/StatusStudio';
 import { MONTH_NAMES } from './calendarShared';
-import { cardClass, Chips, rowButtonClass, Segments } from './calendarUi';
-import { FamilyTithiSheetBuilder } from './FamilyTithiSheetBuilder';
+import { cardClass, Chips, rowButtonClass } from './calendarUi';
 
-export type VedicTithiToolKey = 'status' | 'tithi_calc' | 'puja_kit';
+export type VedicTithiToolKey = 'status' | 'puja_kit';
 interface Props {
   selectedDayInfo: DynamicOdiaDayInfo;
   cityLabel: string;
@@ -49,7 +47,6 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo((props) => {
       {controlledTool === 'status' && (
         <StatusStudio {...place} initialOccasion={initialOccasion} initialFormat={initialFormat} gitaOverride={gitaOverride} formattedDateLabel={formattedDateLabel} host="sheet" />
       )}
-      {controlledTool === 'tithi_calc' && <TithiDates {...place} currentYear={currentYear} initialSourceDate={initialSourceDate} onJumpToDate={onJumpToDate} />}
       {controlledTool === 'puja_kit' && <PujaKit {...place} />}
     </section>
   );
@@ -57,124 +54,6 @@ export const VedicTithiToolsSuite: React.FC<Props> = React.memo((props) => {
 VedicTithiToolsSuite.displayName = 'VedicTithiToolsSuite';
 
 type PlaceProps = Pick<Props, 'selectedDayInfo' | 'cityLabel' | 'stateLabel' | 'stateEn' | 'editionId' | 'lat' | 'lon'>;
-
-// ── Tithi birthday and yearly Shraddha ─────────────────────────────────────────────
-const TithiDates: React.FC<PlaceProps & Pick<Props, 'currentYear' | 'initialSourceDate' | 'onJumpToDate'>> = ({
-  selectedDayInfo, cityLabel, stateLabel, stateEn, editionId, lat, lon, currentYear, initialSourceDate, onJumpToDate,
-}) => {
-  const { language, formatNumber, tVaara } = useI18n();
-  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
-  const [mode, setMode] = useState<TithiOccasionMode>('janmatithi');
-  const [source, setSource] = useState(initialSourceDate || '');
-  const [year, setYear] = useState(currentYear);
-  useEffect(() => setYear(currentYear), [currentYear]);
-  const [name, setName] = useState('');
-  const [addReq, setAddReq] = useState<{ reqId: number; name: string; mode: TithiOccasionMode; sourceDateStr: string } | null>(null);
-  const birth = mode === 'janmatithi';
-
-  const res = useMemo(
-    () => (source ? calculateVedicTithiAnniversary({ mode, sourceDateStr: source, targetYear: year, lat, lon, editionId, stateEn }) : null),
-    [mode, source, year, lat, lon, editionId, stateEn]
-  );
-  const gita = useMemo(() => {
-    const s = getDailyGitaShloka(selectedDayInfo.dateStr);
-    return `${formatGitaReference(s, language, formatNumber)} — ${language === 'or' ? s.meaningOr : language === 'hi' ? s.meaningHi : s.meaningEn}`;
-  }, [selectedDayInfo.dateStr, language, formatNumber]);
-  const d = res?.matchedDayInfo;
-
-  return (
-    <div className="space-y-3">
-      <Segments
-        testId="tithi-mode"
-        label={L('ବାଛନ୍ତୁ', 'चुनें', 'Choose')}
-        value={mode}
-        onChange={setMode}
-        items={[
-          { id: 'janmatithi', label: L('ତିଥି ଅନୁସାରେ ଜନ୍ମଦିନ', 'तिथि से जन्मदिन', 'Birthday by Tithi') },
-          { id: 'shraddha', label: L('ବାର୍ଷିକ ଶ୍ରାଦ୍ଧ', 'वार्षिक श्राद्ध', 'Yearly Shraddha') },
-        ]}
-      />
-      <section className={cardClass}>
-        <p data-testid="tithi-calc-explainer" className="text-sm leading-snug text-dj-muted">
-          {birth
-            ? L(
-                'ରାମନବମୀ ଭଳି ବୈଦିକ ଜନ୍ମତିଥି ପ୍ରତିବର୍ଷ ଅଲଗା ତାରିଖରେ ପଡ଼େ। ଜନ୍ମ ତାରିଖ ଦିଅନ୍ତୁ, ଏ ବର୍ଷ କେବେ ପଡ଼ିବ ଜାଣନ୍ତୁ।',
-                'रामनवमी की तरह वैदिक जन्मतिथि हर साल अलग तारीख को पड़ती है। जन्म की तारीख डालें और देखें कि इस साल कब है।',
-                'Like Ram Navami, a birthday by Tithi falls on a new date every year. Enter the date of birth to see when it is.'
-              )
-            : L(
-                'ସ୍ୱର୍ଗବାସର ତାରିଖ ଦିଅନ୍ତୁ: ସେହି ମାସ ଓ ତିଥିର ବାର୍ଷିକ ଶ୍ରାଦ୍ଧ ତାରିଖ ଏବଂ ଅପରାହ୍ନ ସମୟ ମିଳିବ।',
-                'स्वर्गवास की तारीख डालें: उसी मास और तिथि के वार्षिक श्राद्ध की तारीख और अपराह्न का समय मिलेगा।',
-                'Enter the date of passing to get the yearly Shraddha date of the same month and Tithi, with its afternoon time.'
-              )}
-        </p>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label className="block text-sm font-semibold">
-            {birth ? L('ଜନ୍ମ ତାରିଖ', 'जन्म की तारीख', 'Date of birth') : L('ସ୍ୱର୍ଗବାସର ତାରିଖ', 'स्वर्गवास की तारीख', 'Date of passing')}
-            <input type="date" data-testid="tithi-source-date" min="1900-01-01" max="2150-12-31" value={source} onChange={(e) => setSource(e.target.value)} className={`${inputClass} mt-1`} />
-          </label>
-          <label className="block text-sm font-semibold">
-            {L('କେଉଁ ବର୍ଷ ପାଇଁ?', 'किस साल के लिए?', 'For which year?')}
-            <select data-testid="tithi-target-year" value={year} onChange={(e) => setYear(Number(e.target.value))} className={`${inputClass} mt-1 font-semibold`}>
-              {Array.from({ length: 251 }, (_, i) => 1900 + i).map((y) => (
-                <option key={y} value={y}>{formatNumber(y)}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        {res && d && (
-          <div data-testid="tithi-result" className="mt-3 rounded-2xl bg-dj-surface-2 p-3">
-            <p className="text-sm text-dj-muted">
-              {birth ? L(`${formatNumber(year)}ରେ ଜନ୍ମତିଥି`, `${formatNumber(year)} में जन्मतिथि`, `Tithi birthday in ${year}`) : L(`${formatNumber(year)}ରେ ଶ୍ରାଦ୍ଧ`, `${formatNumber(year)} में श्राद्ध`, `Shraddha in ${year}`)}
-            </p>
-            <p className="text-xl font-bold leading-tight text-dj-accent">
-              {formatNumber(d.dayOfMonth)} {MONTH_NAMES[language][d.gregorianMonth]} {formatNumber(d.gregorianYear)}
-            </p>
-            <p className="text-sm font-semibold leading-snug">{tVaara(d.panjika.vaara)} · {res.lunarMonthLabel[language]} · {res.tithiLabel[language]}</p>
-            <p className="mt-1 text-sm leading-snug">{res.observanceWindow[language]}</p>
-            <p className="mt-1 text-sm leading-snug text-dj-muted">{res.shastricNote[language]}</p>
-            {onJumpToDate && (
-              <button type="button" onClick={() => onJumpToDate(d.gregorianYear, d.gregorianMonth, d.dayOfMonth)} className={`${rowButtonClass} mt-2 w-full text-dj-accent !bg-dj-surface`}>
-                <CalendarIcon className="h-4 w-4" aria-hidden="true" />
-                {L('କ୍ୟାଲେଣ୍ଡରରେ ଦେଖନ୍ତୁ', 'कैलेंडर में देखें', 'See in the calendar')}
-              </button>
-            )}
-          </div>
-        )}
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L('ନାମ (ଯଥା: ବାପା, ଜେଜେ)', 'नाम (जैसे: पापा, दादाजी)', 'Name (e.g. Father, Grandfather)')} aria-label={L('ନାମ', 'नाम', 'Name')} className={inputClass} />
-          <button
-            type="button"
-            data-testid="tithi-add-to-family-card-btn"
-            disabled={!res}
-            onClick={() => {
-              setAddReq({ reqId: Date.now(), name: name.trim(), mode, sourceDateStr: source });
-              setName('');
-            }}
-            className={`${rowButtonClass} !min-h-[3rem] shrink-0 disabled:opacity-50`}
-          >
-            <Plus className="h-4 w-4 text-dj-good" aria-hidden="true" />
-            {L('ପରିବାର ତାଲିକାରେ ଯୋଡ଼ନ୍ତୁ', 'परिवार सूची में जोड़ें', 'Add to the family list')}
-          </button>
-        </div>
-      </section>
-
-      <FamilyTithiSheetBuilder
-        targetYear={year}
-        lat={lat}
-        lon={lon}
-        editionId={editionId}
-        stateEn={stateEn}
-        cityLabel={cityLabel}
-        stateLabel={stateLabel}
-        gitaBlessing={gita}
-        externalAddRequest={addReq}
-        onJumpToDate={onJumpToDate}
-      />
-    </div>
-  );
-};
 
 // ── Puja shopping list and card ─────────────────────────────────────────────
 const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateLabel, stateEn }) => {

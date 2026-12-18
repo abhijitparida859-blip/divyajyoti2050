@@ -9,6 +9,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import { takeCalendarScreen } from '../../core/ui/calendarTarget';
+import { openTithiYaad } from '../../core/ui/dailyScreens';
 import { useI18n } from '../../localization/i18n';
 import {
   ALL_PANCHANG_EDITIONS,
@@ -93,7 +94,7 @@ export const CALENDAR_TILES: ReadonlyArray<{ id: TileId; icon: SevaIconId; label
   { id: 'year', icon: 'festivals', label: { or: 'ବର୍ଷର ପର୍ବ', hi: 'साल के पर्व', en: 'Festivals of the year' } },
   { id: 'muhurta', icon: 'muhurat', label: { or: 'ବିବାହ ଓ ଗୃହପ୍ରବେଶ ଦିନ', hi: 'विवाह व गृह प्रवेश के दिन', en: 'Wedding & home days' } },
   { id: 'eclipse', icon: 'eclipse', label: { or: 'ଗ୍ରହଣ', hi: 'ग्रहण', en: 'Eclipses' } },
-  { id: 'family', icon: 'family', label: { or: 'ଜନ୍ମତିଥି ଓ ଶ୍ରାଦ୍ଧ', hi: 'जन्मतिथि व श्राद्ध', en: 'Birth Tithi & Shraddha' } },
+  { id: 'family', icon: 'family', label: { or: 'ପରିବାରର ତିଥି', hi: 'परिवार की तिथि', en: 'Family Tithi dates' } },
   { id: 'puja', icon: 'puja', label: { or: 'ପୂଜା ସହାୟକ', hi: 'पूजा गाइड', en: 'Puja guide' } },
   { id: 'srimandir', icon: 'temple', label: { or: 'ଶ୍ରୀମନ୍ଦିର', hi: 'श्रीमंदिर', en: 'Srimandir' }, odishaOnly: true },
   { id: 'ghata', icon: 'shield', label: { or: 'ଘାତ ଚକ୍ର', hi: 'घात चक्र', en: 'Ghata Chakra' } },
@@ -206,10 +207,19 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   const [view, setView] = useState<ViewMode>(() => (param('view') === 'week' ? 'week' : 'month'));
   const [filter, setFilter] = useState<DayFilter>('all');
   const [query, setQuery] = useState('');
+  const familyLink = useRef(false);
   const [screen, setScreen] = useState<CalendarScreenId | null>(() => {
     const s = takeCalendarScreen() ?? screenFromUrl();
+    if (s === 'family') {
+      familyLink.current = true; // opened as Family Tithi dates below
+      return null;
+    }
     return s === 'srimandir' && !isOdisha ? null : s;
   });
+  // An old link to the Calendar's family list opens Family Tithi dates instead.
+  useEffect(() => {
+    if (familyLink.current) openTithiYaad();
+  }, []);
   const [pujaPart, setPujaPart] = useState<PujaPart>(() => (param('sankalpaMode') === 'stotras' ? 'stotra' : 'sankalpa'));
   const [pickerOpen, setPickerOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(() => isPageTurnSoundOn());
@@ -285,6 +295,8 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   };
   const openTile = (id: TileId) => {
     if (id === 'print') openPrintStudio(index);
+    // One home for the family's Tithi dates: the same screen as Services > Family Tithi dates.
+    else if (id === 'family') openTithiYaad();
     else setScreen(id);
   };
   const turn = (by: 1 | -1) => {
@@ -356,7 +368,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
     year: L('ବର୍ଷର ପର୍ବ, ବ୍ରତ ଓ ଛୁଟି', 'साल के पर्व, व्रत व छुट्टियाँ', 'Festivals, vrats & holidays'),
     muhurta: L('ଶୁଭ କାମର ଦିନ', 'शुभ काम के दिन', 'Days for ceremonies'),
     eclipse: L('ସୂର୍ଯ୍ୟ ଓ ଚନ୍ଦ୍ର ଗ୍ରହଣ', 'सूर्य व चंद्र ग्रहण', 'Solar & lunar eclipses'),
-    family: L('ଜନ୍ମତିଥି ଓ ଶ୍ରାଦ୍ଧ', 'जन्मतिथि व श्राद्ध', 'Birth Tithi & Shraddha'),
+    family: L('ପରିବାରର ତିଥି', 'परिवार की तिथि', 'Family Tithi dates'),
     puja: L('ପୂଜା ସହାୟକ', 'पूजा गाइड', 'Puja guide'),
     srimandir: L('ପୁରୀ ଶ୍ରୀମନ୍ଦିର', 'पुरी श्रीमंदिर', 'Puri Srimandir'),
     ghata: L('ଘାତ ଚକ୍ର ଓ ଚନ୍ଦ୍ରାଷ୍ଟମ', 'घात चक्र व चंद्राष्टम', 'Ghata Chakra & Chandrashtama'),
@@ -651,9 +663,6 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
               <CalendarSrimandirScreen place={place} year={year} initialPart={(['niti', 'bhoga', 'besha'] as const).find((p) => p === param('srimandirTab'))} onSelectDate={openDate} />
             )}
             {screen === 'ghata' && <CalendarGhataScreen day={info} isToday={isToday} isOdisha={isOdisha} />}
-            {screen === 'family' && (
-              <VedicTithiToolsSuite {...suiteProps} controlledTool="tithi_calc" onJumpToDate={(y, m, d) => openDate(new Date(y, m, d))} />
-            )}
             {screen === 'greeting' && (
               <StatusStudio
                 selectedDayInfo={info}
