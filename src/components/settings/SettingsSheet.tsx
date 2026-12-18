@@ -13,6 +13,7 @@ import {
   MapPin,
   Palette,
   Sparkles,
+  Star,
   Type,
   UserRound,
   ZoomIn,
@@ -37,6 +38,7 @@ import { playQuickHeaderBellChime } from '../../core/audio/sacredRingtoneEngine'
 import { BottomSheet } from '../ui/BottomSheet';
 import { AboutAppSheet } from './AboutAppSheet';
 import { BackupSheet } from './BackupSheet';
+import { FeedbackSheet } from './FeedbackSheet';
 
 type Tri = { or: string; hi: string; en: string };
 
@@ -97,6 +99,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
   const [bellOpen, setBellOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   /** Picker opened from the GPS button starts finding the position right away. */
   const [pickerGps, setPickerGps] = useState(false);
 
@@ -396,6 +399,15 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
             }}
           />
           <RowButton
+            icon={<Star className="w-6 h-6" />}
+            label={pick({ or: 'ମୂଲ୍ୟାଙ୍କନ ଓ ମତାମତ', hi: 'रेटिंग व सुझाव', en: 'Rate and feedback' })}
+            testId="settings-feedback-btn"
+            onClick={() => {
+              onClose();
+              setFeedbackOpen(true);
+            }}
+          />
+          <RowButton
             icon={<Info className="w-6 h-6" />}
             testId="settings-about-btn"
             label={pick({ or: 'ଆପ୍ ବିଷୟରେ ଓ ସୂଚନା', hi: 'ऐप के बारे में व सूचना', en: 'About the app and notes' })}
@@ -423,6 +435,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
 
       <AboutAppSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />
       <BackupSheet open={backupOpen} onClose={() => setBackupOpen(false)} />
+      <FeedbackSheet open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       <SacredBellRingtoneModal open={bellOpen} onClose={() => setBellOpen(false)} />
     </>
   );

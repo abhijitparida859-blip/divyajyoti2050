@@ -187,6 +187,8 @@ import com.android.billingclient.api.QueryPurchasesParams;
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
 import com.google.android.gms.auth.api.identity.AuthorizationResult;
 import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.play.core.review.ReviewManager;
+import com.google.android.play.core.review.ReviewManagerFactory;
 import com.google.android.gms.common.api.Scope;
 import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.AdRequest;
@@ -290,6 +292,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         current = new WeakReference<>(this);
         webView.addJavascriptInterface(new AndroidLocationBridge(), "AndroidLocationBridge");
         webView.addJavascriptInterface(new AndroidDriveBridge(), "AndroidDriveBridge");
+        webView.addJavascriptInterface(new AndroidReviewBridge(), "AndroidReviewBridge");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -1324,6 +1327,32 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         runOnUiThread(() -> webView.evaluateJavascript(script, null));
     }
 
+    // Google Play in-app review: Play decides whether the card shows (it has its own limit),
+    // so the page only asks; it never learns whether a rating was given.
+    public class AndroidReviewBridge {
+        @JavascriptInterface
+        public void requestReview(final String requestId) {
+            runOnUiThread(() -> {
+                try {
+                    final ReviewManager manager = ReviewManagerFactory.create(MainActivity.this);
+                    manager.requestReviewFlow()
+                        .addOnSuccessListener(info -> manager.launchReviewFlow(MainActivity.this, info)
+                            .addOnSuccessListener(done -> notifyReview(requestId, "done"))
+                            .addOnFailureListener(e -> notifyReview(requestId, "failed")))
+                        .addOnFailureListener(e -> notifyReview(requestId, "failed"));
+                } catch (Exception e) {
+                    notifyReview(requestId, "unavailable");
+                }
+            });
+        }
+    }
+
+    private void notifyReview(String requestId, String result) {
+        final String script = "if (window.__djOnReview) { window.__djOnReview("
+            + JSONObject.quote(requestId == null ? "" : requestId) + ", " + JSONObject.quote(result) + "); }";
+        runOnUiThread(() -> webView.evaluateJavascript(script, null));
+    }
+
     public class AndroidAdBridge {
         @JavascriptInterface
         public boolean isLaunchAdReady() {
@@ -1599,6 +1628,7 @@ dependencies {
     implementation 'com.android.billingclient:billing:7.1.1'
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
     implementation 'com.google.android.gms:play-services-auth:21.3.0'
+    implementation 'com.google.android.play:review:2.0.2'
 }`;
 fs.writeFileSync(path.join(base, 'app/build.gradle'), appGradle);
 
