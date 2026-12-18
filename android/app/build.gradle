@@ -1,6 +1,14 @@
 plugins {
     id 'com.android.application'
 }
+// Release signing: android/key.properties (storeFile, storePassword, keyAlias, keyPassword)
+// lives only on the owner's PC and is never committed. Without it the build still works
+// (debug builds, or an unsigned release).
+def keystorePropsFile = rootProject.file('key.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
 android {
     namespace 'in.divyajyoti.panchang'
     compileSdk 35
@@ -15,8 +23,21 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            release {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

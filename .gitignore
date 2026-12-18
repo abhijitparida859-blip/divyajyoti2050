@@ -29,3 +29,9 @@ Thumbs.db
 # Firebase config stays on the owner's PC only (crash reports)
 native/android/google-services.json
 android/app/google-services.json
+
+# Release signing key stays on the owner's PC only
+android/key.properties
+key.properties
+*.jks
+*.keystore
