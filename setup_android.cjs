@@ -17,7 +17,8 @@ const dirs = [
   'app/src/main/res/mipmap-xxxhdpi',
   'app/src/main/res/mipmap-anydpi-v26',
   'app/src/main/res/xml',
-  'app/src/main/res/drawable'
+  'app/src/main/res/drawable',
+  'app/src/main/res/layout'
 ];
 
 dirs.forEach(d => fs.mkdirSync(path.join(base, d), { recursive: true }));
@@ -82,6 +83,21 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
         <receiver
             android:name=".AlarmReceiver"
             android:exported="false" />
+        <!-- Home screen widget: today's Panchang (PanchangWidget.java, days sent by the app) -->
+        <receiver
+            android:name=".PanchangWidget"
+            android:label="@string/dj_widget_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dj_widget_info" />
+        </receiver>
         <receiver
             android:name=".AlarmBootReceiver"
             android:exported="true">
@@ -293,6 +309,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidLocationBridge(), "AndroidLocationBridge");
         webView.addJavascriptInterface(new AndroidDriveBridge(), "AndroidDriveBridge");
         webView.addJavascriptInterface(new AndroidReviewBridge(), "AndroidReviewBridge");
+        webView.addJavascriptInterface(new AndroidWidgetBridge(), "AndroidWidgetBridge");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -1082,6 +1099,20 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     }
 
     /** Planner alarms on the phone: see AlarmStore / AlarmScheduler / AlarmReceiver. */
+    /** Home screen widget: the app sends a few days of the Panchang (src/core/widget/homeWidget.ts). */
+    public class AndroidWidgetBridge {
+        @JavascriptInterface
+        public boolean setDays(String json) {
+            try {
+                new JSONObject(json);
+                PanchangWidget.saveDays(MainActivity.this, json);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+
     public class AndroidAlarmBridge {
         @JavascriptInterface
         public boolean isSupported() {
@@ -1532,14 +1563,18 @@ for (const f of fs.readdirSync(path.join(nativeDir, 'java'))) {
     fs.copyFileSync(path.join(nativeDir, 'java', f), path.join(base, 'app/src/main/java/in/divyajyoti/panchang', f));
   }
 }
-for (const f of fs.readdirSync(path.join(nativeDir, 'res/drawable'))) {
-  fs.copyFileSync(path.join(nativeDir, 'res/drawable', f), path.join(base, 'app/src/main/res/drawable', f));
+for (const sub of ['res/drawable', 'res/layout', 'res/xml']) {
+  for (const f of fs.readdirSync(path.join(nativeDir, sub))) {
+    fs.copyFileSync(path.join(nativeDir, sub, f), path.join(base, 'app/src/main', sub, f));
+  }
 }
 
 // strings.xml & adaptive launcher icon XMLs
 const strings = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DivyaJyoti Vedic Panchang</string>
+    <string name="dj_widget_label">Today's Panchang</string>
+    <string name="dj_widget_description">Tithi, Nakshatra, sunrise, sunset, Rahu Kaal and the festival of the day at your saved place.</string>
 </resources>`;
 fs.writeFileSync(path.join(base, 'app/src/main/res/values/strings.xml'), strings);
 

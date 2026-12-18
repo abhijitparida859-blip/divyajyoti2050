@@ -31,6 +31,7 @@ import { OPEN_PRINT_STUDIO_EVENT } from './core/ui/printStudio';
 import { OPEN_VIVAH_STUDIO_EVENT } from './core/ui/vivahStudio';
 import { OPEN_JOURNEY_EVENT, OPEN_TITHI_YAAD_EVENT } from './core/ui/dailyScreens';
 import { useDailyReminderSync } from './core/daily/useDailyReminderSync';
+import { useHomeWidgetSync } from './core/widget/useHomeWidgetSync';
 import { useBackToClose } from './core/ui/useBackToClose';
 import { useVisibilitySafeInterval } from './core/perf/useFrameThrottle';
 import { getSavedUserLocation, LOCATION_CHANGED_EVENT } from './core/geo/mobileLocationService';
@@ -142,7 +143,7 @@ const TabScrollReset: React.FC<{ activeTab: NavTab; onReset: () => void }> = Rea
 });
 
 const MainAppContent: React.FC = () => {
-  const { t, language } = useI18n();
+  const { t, language, tTithiFromKey, tNakshatra, formatTime, formatNumber } = useI18n();
   const [, startTabTransition] = useTransition();
   const { captureAlertVisible, dismissCaptureAlert } = useAntiScreenshotGuard(ANTI_SCREENSHOT_LOCK_ENABLED);
   const [morningBanner, setMorningBanner] = useState<{ title: string; body: string } | null>(null);
@@ -394,6 +395,8 @@ const MainAppContent: React.FC = () => {
   }, []);
   // Android app: keeps the reminders (family dates, morning note) planned ahead
   useDailyReminderSync(language);
+  // Android app: today's Panchang on the home screen widget
+  useHomeWidgetSync(language, { tTithiFromKey, tNakshatra, formatTime, formatNumber });
 
   return (
     <div

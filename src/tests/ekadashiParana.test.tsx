@@ -35,12 +35,12 @@ describe('Ekadashi Parana', () => {
   });
 
   it('comes from the calendar day itself and only on an Ekadashi', () => {
-    const fast = calculateOdiaCalendarDay(civilDate(2026, 10, 5), 28.6139, 77.209, 'drik', 'Delhi');
+    const fast = calculateOdiaCalendarDay(civilDate(2026, 10, 5), 28.6139, 77.209, 'kashi_purnimanta', 'Delhi');
     expect(fast.isEkadashi).toBe(true);
     const p = paranaOfDay(fast, 28.6139, 77.209)!;
     expect(p.date.day).toBe(6);
     expect(paranaClock(p.date, p.from)).toMatch(/^06:3\d AM$/);
-    const plain = calculateOdiaCalendarDay(civilDate(2026, 10, 9), 28.6139, 77.209, 'drik', 'Delhi');
+    const plain = calculateOdiaCalendarDay(civilDate(2026, 10, 9), 28.6139, 77.209, 'kashi_purnimanta', 'Delhi');
     expect(plain.isEkadashi).toBeFalsy();
     expect(paranaOfDay(plain, 28.6139, 77.209)).toBeNull();
   });
