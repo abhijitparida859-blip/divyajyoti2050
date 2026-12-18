@@ -864,6 +864,8 @@ async function loadIndiaOfflineIndex(): Promise<IndiaOfflineIndex> {
       );
     }
 
+    repairPinCoordinates(pins, cities, districts, states, official.resolveCanonicalDistrictAndState, official.ALL_OFFICIAL_DISTRICTS_FLAT);
+
     return {
       meta: {
         ...mod.GEO_CATALOG_META,
@@ -885,6 +887,99 @@ async function loadIndiaOfflineIndex(): Promise<IndiaOfflineIndex> {
   })();
 
   return cachedIndexPromise;
+}
+
+/**
+ * A few GeoNames postal rows carry a wrong position (Panvel at 74.7°E instead of
+ * 73.1°E, Repalle in another district, every Ladakh PIN on one point). A wrong
+ * position moves sunrise and the Lagna, so on load each row is checked against
+ * its own official district: a row much farther away than the district's other
+ * rows takes the position of the town of the same name in the same state (and
+ * that town's district), else the district centre. Returns how many rows moved.
+ */
+export interface PinRepairRow {
+  main: string;
+  distIdx: number;
+  stateIdx: number;
+  lat: number;
+  lon: number;
+}
+
+export function repairPinCoordinates(
+  pins: PinRepairRow[],
+  cities: readonly { nameLow: string; stateIdx: number; lat: number; lon: number }[],
+  districts: readonly string[],
+  states: readonly string[],
+  resolve: (rawDistEn: string, rawStateEn: string) => { stateEn: string; district?: OfficialDistrictEntry },
+  officialFlat: readonly FlatOfficialDistrictRecord[]
+): number {
+  const km = (a: number, b: number, c: number, d: number) => {
+    const r = Math.PI / 180;
+    const x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(x));
+  };
+  const resolved = pins.map((p) => resolve(p.distIdx >= 0 ? districts[p.distIdx] || '' : '', states[p.stateIdx] || ''));
+  const spread = new Map<string, number[]>();
+  pins.forEach((p, i) => {
+    const d = resolved[i].district;
+    if (!d) return;
+    const key = `${resolved[i].stateEn}|${d.en}`;
+    const list = spread.get(key) || [];
+    list.push(km(p.lat, p.lon, d.lat, d.lon));
+    spread.set(key, list);
+  });
+  const limit = new Map<string, number>();
+  for (const [key, list] of spread) {
+    const sorted = [...list].sort((a, b) => a - b);
+    limit.set(key, Math.max(90, 3 * sorted[sorted.length >> 1]));
+  }
+  // A point shared by rows of two or more districts is a placeholder, not a real place.
+  const pointDistricts = new Map<string, Set<string>>();
+  pins.forEach((p, i) => {
+    const d = resolved[i].district;
+    if (!d) return;
+    const key = `${p.lat},${p.lon}`;
+    const set = pointDistricts.get(key) || new Set<string>();
+    set.add(d.en);
+    pointDistricts.set(key, set);
+  });
+  const districtIdxByLow = new Map<string, number>();
+  districts.forEach((d, i) => districtIdxByLow.set(d.toLowerCase(), i));
+  const townsByState = new Map<number, Map<string, { lat: number; lon: number }>>();
+  for (const c of cities) {
+    let m = townsByState.get(c.stateIdx);
+    if (!m) townsByState.set(c.stateIdx, (m = new Map()));
+    if (!m.has(c.nameLow)) m.set(c.nameLow, c);
+  }
+  let moved = 0;
+  pins.forEach((p, i) => {
+    const d = resolved[i].district;
+    if (!d) return;
+    const stateEn = resolved[i].stateEn;
+    const far = km(p.lat, p.lon, d.lat, d.lon);
+    const placeholder = (pointDistricts.get(`${p.lat},${p.lon}`)?.size || 0) > 1;
+    if (far <= (placeholder ? 80 : limit.get(`${stateEn}|${d.en}`) || 90)) return;
+    const base = p.main.replace(/\s*\(.*$/, '').trim().toLowerCase();
+    const town = townsByState.get(p.stateIdx)?.get(base);
+    if (town) {
+      p.lat = town.lat;
+      p.lon = town.lon;
+      let best: FlatOfficialDistrictRecord | null = null;
+      let bestKm = Infinity;
+      for (const od of officialFlat) {
+        if (od.stateEn !== stateEn) continue;
+        const k = km(town.lat, town.lon, od.lat, od.lon);
+        if (k < bestKm) { bestKm = k; best = od; }
+      }
+      const idxOfBest = best ? districtIdxByLow.get(best.en.toLowerCase()) : undefined;
+      if (best && best.en !== d.en && idxOfBest !== undefined) p.distIdx = idxOfBest;
+    } else {
+      p.lat = d.lat;
+      p.lon = d.lon;
+    }
+    moved++;
+  });
+  return moved;
 }
 
 const POSTAL_STATE_TAG_RE =
@@ -1375,4 +1470,138 @@ export async function getIndiaCatalogMetaAsync(): Promise<GeoCatalogMeta> {
     totalWorldCities: 500,
     source: 'GeoNames (CC BY 4.0)',
   };
+}
+
+/** One PIN area (or town) inside a district, for the picker's district screen. */
+export interface DistrictPlaceEntry {
+  /** Ready to save: own coordinates of this PIN area / town. */
+  place: PlaceLocation;
+  /** Post offices / villages served by this PIN (GeoNames spelling). */
+  villages: string[];
+}
+
+const districtPlacesCache = new Map<string, DistrictPlaceEntry[]>();
+
+/**
+ * Every PIN area and town of one official district, with its own coordinates, for users who
+ * keep GPS off. A PIN belongs to the district when GeoNames names that district, or when the
+ * official district centre is the nearest one of its state (new districts carved out after the
+ * GeoNames data, and spelling differences, are caught that way). Sorted by name. Offline.
+ */
+export async function getPlacesInDistrictAsync(stateEn: string, districtEn: string): Promise<DistrictPlaceEntry[]> {
+  const key = `${stateEn}|${districtEn}`;
+  const hit = districtPlacesCache.get(key);
+  if (hit) return hit;
+  const idx = await loadIndiaOfflineIndex();
+  const official = getDistrictsForStateSync(stateEn);
+  const target = official.find((d) => d.en === districtEn);
+  if (!target) return [];
+  const nearestOfficial = (lat: number, lon: number): string => {
+    let best = '';
+    let bestD = Infinity;
+    for (const d of official) {
+      const km = haversineKmFast(lat, lon, d.lat, d.lon);
+      if (km < bestD) {
+        bestD = km;
+        best = d.en;
+      }
+    }
+    return best;
+  };
+  const stateLow = target.stateEn.toLowerCase();
+  const out: DistrictPlaceEntry[] = [];
+  const seen = new Set<string>();
+  for (const rec of idx.pins) {
+    const rawDistEn = rec.distIdx >= 0 ? idx.districts[rec.distIdx] || '' : '';
+    const resolved = idx.resolveDistrict(rawDistEn, idx.states[rec.stateIdx] || '');
+    if ((resolved.stateEn || '').toLowerCase() !== stateLow) continue;
+    const byName = resolved.district?.en === target.en;
+    if (!byName && nearestOfficial(rec.lat, rec.lon) !== target.en) continue;
+    const place = pinRecordToPlace(rec, idx);
+    // Show the district this list belongs to, even when GeoNames used an older one.
+    place.district = { en: target.en, hi: target.hi, or: target.or };
+    const villages = rec.aliasesRaw
+      ? Array.from(new Set(rec.aliasesRaw.split(',').map((v) => v.trim()).filter((v) => v && v.toLowerCase() !== rec.mainLow)))
+      : [];
+    seen.add(place.name.en.toLowerCase());
+    out.push({ place, villages });
+  }
+  idx.cities.forEach((c, i) => {
+    if ((idx.states[c.stateIdx] || '').toLowerCase() !== stateLow) return;
+    if (seen.has(c.nameLow)) return;
+    if (nearestOfficial(c.lat, c.lon) !== target.en) return;
+    const place = cityRecordToPlace(c, idx, i);
+    place.district = { en: target.en, hi: target.hi, or: target.or };
+    seen.add(c.nameLow);
+    out.push({ place, villages: [] });
+  });
+  out.sort((a, b) => a.place.name.en.localeCompare(b.place.name.en, 'en'));
+  districtPlacesCache.set(key, out);
+  return out;
+}
+
+/**
+ * Filters a district's list by what the user typed (English, Hindi or Odia letters, or a PIN).
+ * A village name hit is returned as its own row, named after the village, with the PIN area's
+ * coordinates (that is the most exact point the free data has for it).
+ */
+export function filterDistrictPlaces(entries: DistrictPlaceEntry[], query: string, limit = 60): DistrictPlaceEntry[] {
+  const q = normalizeGeoDigits((query || '').trim());
+  if (!q) return entries;
+  const tokens = /^[0-9]+$/.test(q) ? [q] : indicToLatinTokens(q).map((t) => t.toLowerCase()).filter(Boolean);
+  if (!tokens.length) return [];
+  // Odia / Hindi letters turned into Latin rarely match the English spelling letter for letter
+  // (ଖଲିକୋଟ → "khalikota", data "Khallikote"), so also compare consonant outlines.
+  const skeletons = tokens.map(placeSkeleton).filter((k) => k.length >= 3);
+  // 0 = name starts with what was typed, 1 = a word of it does, 2 = typed text inside,
+  // 3 = same consonant outline, -1 = no match. Best matches come first.
+  const rank = (s: string): number => {
+    const low = s.toLowerCase();
+    if (tokens.some((t) => low.startsWith(t))) return 0;
+    if (tokens.some((t) => low.split(/[^a-z0-9]+/).some((w) => w.startsWith(t)))) return 1;
+    if (tokens.some((t) => low.includes(t))) return 2;
+    if (!skeletons.length) return -1;
+    const sk = placeSkeleton(low);
+    if (skeletons.some((k) => sk.startsWith(k))) return 1;
+    return skeletons.some((k) => sk.includes(k)) ? 3 : -1;
+  };
+  const hits: { e: DistrictPlaceEntry; score: number }[] = [];
+  for (const e of entries) {
+    const own = e.place.pincode && e.place.pincode.startsWith(q) ? 0 : rank(e.place.name.en);
+    if (own >= 0) {
+      hits.push({ e, score: own });
+      continue;
+    }
+    let best = -1;
+    let village = '';
+    for (const v of e.villages) {
+      const r = rank(v);
+      if (r >= 0 && (best < 0 || r < best)) { best = r; village = v; }
+    }
+    if (best >= 0) {
+      const label = localizeGeoText(village);
+      hits.push({
+        e: {
+          place: { ...e.place, id: `${e.place.id}_${village.toLowerCase().replace(/[^a-z0-9]/g, '_')}`, name: label },
+          villages: [e.place.name.en],
+        },
+        score: best + 0.5,
+      });
+    }
+  }
+  const out = hits
+    .map((h, i) => ({ ...h, i }))
+    .sort((a, b) => a.score - b.score || a.i - b.i)
+    .slice(0, limit)
+    .map((h) => h.e);
+  return out;
+}
+
+/** Consonant outline of a Latin place name: no vowels, no doubled letters ("Khallikote" → "khlkt"). */
+export function placeSkeleton(text: string): string {
+  return (text || '')
+    .toLowerCase()
+    .replace(/[^a-z]/g, '')
+    .replace(/[aeiouy]/g, '')
+    .replace(/(.)\1+/g, '$1');
 }

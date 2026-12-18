@@ -14,12 +14,17 @@ import {
   getDistrictsForStateSync,
   getStateTrilingualLabelSync,
   searchPanIndiaOfflineAsync,
+  getPlacesInDistrictAsync,
+  type DistrictPlaceEntry,
   type GeoTrilingualLabel,
   type IndiaDistrictCentroid,
 } from '../../core/geo/indiaOfflineSearch';
 import { getRepresentativeLocationForState } from '../../core/geo/mobileLocationService';
 import { locateMe, type LocateSuccess } from '../../core/geo/deviceLocation';
+import { getLocationAccess } from '../../core/geo/locationAccess';
+import { useBackToClose } from '../../core/ui/useBackToClose';
 import { LocationGpsCard, localDigits, type GpsCardState } from './LocationGpsCard';
+import { DistrictPlacesStep } from './DistrictPlacesStep';
 import { MapPin, Search, X, CheckCircle2, ChevronRight } from 'lucide-react';
 
 interface AllIndiaLocationPickerModalProps {
@@ -39,7 +44,8 @@ interface AllIndiaLocationPickerModalProps {
 /**
  * Place picker used across the app (top-bar city chip, Settings, first launch, Calendar…).
  * Phone-first sheet: 1) use my GPS location (confirmed before saving), 2) offline search by
- * town / village / PIN, 3) state → district list. Everything is matched on the device.
+ * town / village / PIN, 3) state → district → every PIN area and village of that district,
+ * each with its own coordinates. Everything is matched on the device.
  */
 export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalProps> = ({
   open,
@@ -64,13 +70,50 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [gps, setGps] = useState<GpsCardState>({ phase: 'idle' });
   const gpsRun = useRef(0);
+  // District screen: the places inside one district (null = the district list).
+  const [pickedDistrict, setPickedDistrict] = useState<IndiaDistrictCentroid | null>(null);
+  const [districtPlaces, setDistrictPlaces] = useState<DistrictPlaceEntry[] | null>(null);
+  const [districtQuery, setDistrictQuery] = useState('');
+
+  useBackToClose(open, 'djPlacePicker', onClose);
+  useBackToClose(open && pickedDistrict != null, 'djPlaceDistrict', () => setPickedDistrict(null));
+
+  useEffect(() => {
+    if (!pickedDistrict) {
+      setDistrictPlaces(null);
+      return;
+    }
+    let cancelled = false;
+    setDistrictPlaces(null);
+    setDistrictQuery('');
+    getPlacesInDistrictAsync(pickedDistrict.stateEn, pickedDistrict.en)
+      .then((list) => {
+        if (!cancelled) setDistrictPlaces(list);
+      })
+      .catch(() => {
+        if (!cancelled) setDistrictPlaces([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pickedDistrict]);
 
   const startGps = useCallback(() => {
     const run = ++gpsRun.current;
     setGps({ phase: 'locating' });
-    locateMe()
+    // Phone Location switched off: say so at once instead of waiting for GPS to time out.
+    getLocationAccess()
+      .catch(() => 'unknown' as const)
+      .then((access) => {
+        if (gpsRun.current !== run) return null;
+        if (access === 'off') {
+          setGps({ phase: 'failed', reason: 'unavailable' });
+          return null;
+        }
+        return locateMe();
+      })
       .then((res) => {
-        if (gpsRun.current !== run) return;
+        if (!res || gpsRun.current !== run) return;
         setGps(res.ok ? { phase: 'found', result: res } : { phase: 'failed', reason: res.reason });
       })
       .catch(() => {
@@ -89,6 +132,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     if (!open) return;
     setQuery('');
     setSearchResults([]);
+    setPickedDistrict(null);
     const inferred = inferStateFromLocation(currentLocation);
     setSelectedStateEn(statesList.some((s) => s.en === inferred) ? inferred : 'Odisha');
     if (allowGps && startWithGps) startGps();
@@ -169,6 +213,10 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
   const handleApplyWholeState = (stateEn: string) => choose(getRepresentativeLocationForState(stateEn));
 
   const handleChooseDistrict = (dist: IndiaDistrictCentroid) => {
+    setPickedDistrict(dist);
+  };
+
+  const handleUseWholeDistrict = (dist: IndiaDistrictCentroid) => {
     const stObj = getStateTrilingualLabelSync(dist.stateEn);
     const isSameStateName = dist.en.trim().toLowerCase() === stObj.en.trim().toLowerCase();
     choose({
@@ -400,6 +448,18 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                 'Type your village or post-office PIN — state, district and exact sunrise are set for you.'
               )}
             </p>
+          ) : pickedDistrict ? (
+            <DistrictPlacesStep
+              language={language}
+              district={pickedDistrict}
+              stateLabel={getStateTrilingualLabelSync(pickedDistrict.stateEn)}
+              places={districtPlaces}
+              query={districtQuery}
+              onQuery={setDistrictQuery}
+              onBack={() => setPickedDistrict(null)}
+              onUseWholeDistrict={() => handleUseWholeDistrict(pickedDistrict)}
+              onChoose={handleChooseSearchPlace}
+            />
           ) : (
             <div className="space-y-3">
               <label className="block">
@@ -438,7 +498,10 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                     onClick={() => handleChooseDistrict(d)}
                     className="text-left min-h-[3rem] px-3 py-2 rounded-xl bg-dj-surface hover:bg-dj-surface-2 border border-dj-line text-[0.9375rem] font-medium leading-snug cursor-pointer break-words"
                   >
-                    {d[language]}
+                    <span className="flex items-center justify-between gap-1">
+                      <span className="min-w-0">{d[language]}</span>
+                      <ChevronRight className="w-4 h-4 shrink-0 text-dj-muted" />
+                    </span>
                   </button>
                 ))}
               </div>

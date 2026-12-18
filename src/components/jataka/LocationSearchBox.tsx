@@ -37,6 +37,7 @@ import {
   stripStateSuffix
 } from '../../core/panjika/odia_calendar_engine';
 import { formatLatLonHemisphere } from '../../core/jataka/jataka_localization';
+import { DistrictBrowseSheet } from '../calendar/DistrictBrowseSheet';
 import { MapPin, Search, Navigation, PlusCircle, CheckCircle2, X, Compass, Globe2, Loader2 } from 'lucide-react';
 
 interface Props {
@@ -54,6 +55,8 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  // Birth village by list (state → district → PIN areas / villages), no GPS.
+  const [browseOpen, setBrowseOpen] = useState(false);
   const [results, setResults] = useState<PlaceLocation[]>(() => searchLocalLocations(''));
   const [isSearchingPanIndia, setIsSearchingPanIndia] = useState(false);
   const [isLocatingGps, setIsLocatingGps] = useState(false);
@@ -550,6 +553,31 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
           </select>
         </div>
       </div>
+
+      <button
+        type="button"
+        data-testid="locbox-browse-villages"
+        onClick={() => {
+          setIsDropdownOpen(false);
+          setBrowseOpen(true);
+        }}
+        className="mt-2 w-full min-h-[2.75rem] px-3 rounded-xl border border-dj-accent/40 text-dj-accent text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.99]"
+      >
+        <MapPin className="w-4 h-4 shrink-0" />
+        {language === 'or'
+          ? 'ଜିଲ୍ଲାରୁ ଜନ୍ମ ଗାଁ / PIN ବାଛନ୍ତୁ'
+          : language === 'hi'
+          ? 'ज़िले से जन्म का गाँव / पिनकोड चुनें'
+          : 'Pick the birth village / PIN by district'}
+      </button>
+      <DistrictBrowseSheet
+        open={browseOpen}
+        onClose={() => setBrowseOpen(false)}
+        language={language}
+        startStateEn={activeStateEn}
+        onChoose={(place) => onSelectLocation(place)}
+        backKey="djBirthPlaceBrowse"
+      />
 
       {/* Quick Select Popular Places (strictly scoped to the active State/UT; single horizontal swipe row on mobile) */}
       <div
