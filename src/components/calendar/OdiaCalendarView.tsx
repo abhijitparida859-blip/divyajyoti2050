@@ -73,7 +73,6 @@ const CalendarYearScreen = React.lazy(() => import('./CalendarYearScreen').then(
 const CalendarMuhurtaScreen = React.lazy(() => import('./CalendarMuhurtaScreen').then((m) => ({ default: m.CalendarMuhurtaScreen })));
 const CalendarEclipseScreen = React.lazy(() => import('./CalendarEclipseScreen').then((m) => ({ default: m.CalendarEclipseScreen })));
 const CalendarSrimandirScreen = React.lazy(() => import('./CalendarSrimandirScreen').then((m) => ({ default: m.CalendarSrimandirScreen })));
-const CalendarGhataScreen = React.lazy(() => import('./CalendarGhataScreen').then((m) => ({ default: m.CalendarGhataScreen })));
 const CalendarSankalpa = React.lazy(() => import('./CalendarPujaScreens').then((m) => ({ default: m.CalendarSankalpa })));
 const CalendarStotras = React.lazy(() => import('./CalendarPujaScreens').then((m) => ({ default: m.CalendarStotras })));
 const VedicTithiToolsSuite = React.lazy(() => import('./VedicTithiToolsSuite').then((m) => ({ default: m.VedicTithiToolsSuite })));
@@ -207,19 +206,15 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   const [view, setView] = useState<ViewMode>(() => (param('view') === 'week' ? 'week' : 'month'));
   const [filter, setFilter] = useState<DayFilter>('all');
   const [query, setQuery] = useState('');
-  const familyLink = useRef(false);
+  const outLink = useRef<'family' | 'ghata' | null>(null);
   const [screen, setScreen] = useState<CalendarScreenId | null>(() => {
     const s = takeCalendarScreen() ?? screenFromUrl();
-    if (s === 'family') {
-      familyLink.current = true; // opened as Family Tithi dates below
+    if (s === 'family' || s === 'ghata') {
+      outLink.current = s; // opened in its one home below
       return null;
     }
     return s === 'srimandir' && !isOdisha ? null : s;
   });
-  // An old link to the Calendar's family list opens Family Tithi dates instead.
-  useEffect(() => {
-    if (familyLink.current) openTithiYaad();
-  }, []);
   const [pujaPart, setPujaPart] = useState<PujaPart>(() => (param('sankalpaMode') === 'stotras' ? 'stotra' : 'sankalpa'));
   const [pickerOpen, setPickerOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(() => isPageTurnSoundOn());
@@ -274,6 +269,16 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const chosen = useMemo(() => dayOf(picked), [picked, place, data]);
   const info = chosen.day;
+  // Old links to the Calendar's family list or Ghata Chakra open the one home of each.
+  useEffect(() => {
+    if (outLink.current === 'family') openTithiYaad();
+    else if (outLink.current === 'ghata') {
+      requestPanjikaTarget('ghata', info.dateStr);
+      go('panjika');
+    }
+    outLink.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const isToday = daysFrom(today, picked) === 0;
   // After sunrise today shows the limbs of this moment; before sunrise it is still the day's own sunrise limbs.
   const liveNow = isToday && getIstClockMinutes(now) >= (clockMinutes(info.panjika.sunrise) ?? 360);
@@ -297,7 +302,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
     if (id === 'print') openPrintStudio(index);
     // One home for the family's Tithi dates: the same screen as Services > Family Tithi dates.
     else if (id === 'family') openTithiYaad();
-    else setScreen(id);
+    // Ghata Chakra lives on the Panchang page next to My Rashifal: open it there for the picked day.
+    else if (id === 'ghata') {
+      requestPanjikaTarget('ghata', info.dateStr);
+      go('panjika');
+    } else setScreen(id);
   };
   const turn = (by: 1 | -1) => {
     if (view === 'week') showDate(new Date(picked.getFullYear(), picked.getMonth(), picked.getDate() + 7 * by));
@@ -371,11 +380,11 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
     family: L('ପରିବାରର ତିଥି', 'परिवार की तिथि', 'Family Tithi dates'),
     puja: L('ପୂଜା ସହାୟକ', 'पूजा गाइड', 'Puja guide'),
     srimandir: L('ପୁରୀ ଶ୍ରୀମନ୍ଦିର', 'पुरी श्रीमंदिर', 'Puri Srimandir'),
-    ghata: L('ଘାତ ଚକ୍ର ଓ ଚନ୍ଦ୍ରାଷ୍ଟମ', 'घात चक्र व चंद्राष्टम', 'Ghata Chakra & Chandrashtama'),
+    ghata: L('ଘାତ ଚକ୍ର ଓ ଚନ୍ଦ୍ରାଷ୍ଟମ', 'घात चक्र व चंद्राष्टम', 'Ghata Chakra & Chandrashtama'), // opens on the Panchang page
     greeting: SHUBH_SANDESH_NAME[language],
     moon: L('ଚନ୍ଦ୍ର 3D ରେ', 'चंद्रमा 3D में', 'The Moon in 3D'),
   };
-  const screenOfDay: ReadonlySet<CalendarScreenId> = new Set(['ghata', 'greeting', 'moon']);
+  const screenOfDay: ReadonlySet<CalendarScreenId> = new Set(['greeting', 'moon']);
   const suiteProps = {
     selectedDayInfo: info,
     cityLabel,
@@ -662,7 +671,6 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
             {screen === 'srimandir' && isOdisha && (
               <CalendarSrimandirScreen place={place} year={year} initialPart={(['niti', 'bhoga', 'besha'] as const).find((p) => p === param('srimandirTab'))} onSelectDate={openDate} />
             )}
-            {screen === 'ghata' && <CalendarGhataScreen day={info} isToday={isToday} isOdisha={isOdisha} />}
             {screen === 'greeting' && (
               <StatusStudio
                 selectedDayInfo={info}

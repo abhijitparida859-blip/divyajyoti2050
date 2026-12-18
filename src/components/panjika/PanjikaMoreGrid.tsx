@@ -11,7 +11,7 @@ type Tri = { or: string; hi: string; en: string };
 /** Topics shown on their own full screen over the page. */
 export type PanjikaDetailId = 
   | 'limbs' | 'shubh' | 'sun' | 'disha' | 'gita' | 'rules' | 'temple'
-  | 'choghadiya' | 'hora' | 'lagna' | 'rashi' | 'festivals' | 'sky' | 'dosha';
+  | 'choghadiya' | 'hora' | 'lagna' | 'rashi' | 'festivals' | 'sky' | 'dosha' | 'ghata';
 /** Topics with a window of their own. */
 export type PanjikaMoreId = PanjikaDetailId | 'compass' | 'book' | 'status' | 'print';
 

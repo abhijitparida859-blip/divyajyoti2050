@@ -9,6 +9,7 @@ export type PanjikaTarget =
   | 'hora'
   | 'lagna'
   | 'rashi'
+  | 'ghata'
   | 'sky'
   | 'festivals'
   | 'book'

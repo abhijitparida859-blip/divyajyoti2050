@@ -178,6 +178,7 @@ function savedCityToPlaceLocation(saved: OdishaCityLocation): PlaceLocation {
 
 // Page-turn Panchang book (and its PDF) — loaded only when the user opens it.
 const PanchangBookReader = lazy(() => import('./PanchangBookReader'));
+const GhataChakraScreen = lazy(() => import('./GhataChakraScreen').then((m) => ({ default: m.GhataChakraScreen })));
 
 export interface PanjikaViewProps {
   onNavigate?: (tab: NavTab) => void;
@@ -815,6 +816,11 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         setMobileSection('today');
         if (window.matchMedia('(max-width: 1023px)').matches) setDetail(target);
         else scrollToId(target === 'disha' ? 'panjika-yatra-disha' : 'panjika-dosha');
+      } else if (target === 'ghata') {
+        // Ghata Chakra sits with the Rashifal: its own screen on phones, under the Rashi section on wide screens.
+        setMobileSection('rashi');
+        if (window.matchMedia('(max-width: 1023px)').matches) setDetail('ghata');
+        else scrollToId('panjika-ghata');
       } else if (target === 'rashi' || target === 'festivals' || target === 'sky') {
         const id = target === 'sky' ? 'observatory' : target;
         setMobileSection(id);
@@ -1097,6 +1103,23 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         compact={variant === 'first'}
       />
     ) : null;
+  const openGhata = () => {
+    if (isMobileViewport) setDetail('ghata');
+    else {
+      handleSelectMobileSection('rashi');
+      window.setTimeout(() => document.getElementById('panjika-ghata')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    }
+  };
+  const ghataScreen = (
+    <Suspense fallback={null}>
+      <GhataChakraScreen
+        day={odiaDayInfo}
+        list={activeGhataChakra}
+        isToday={isViewingToday}
+        isOdisha={isOdishaState}
+      />
+    </Suspense>
+  );
   const ghataOf = (rashiIdx: number) => {
     const g = activeGhataChakra?.[rashiIdx];
     return { isGhataVara: Boolean(g?.isGhataVara), isGhataTithi: Boolean(g?.isGhataTithi) };
@@ -1107,6 +1130,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
       chandraRashiIndex={chandraRashiIndex}
       ghataOf={ghataOf}
       onOpen={() => (isMobileViewport ? setDetail('rashi') : handleSelectMobileSection('rashi'))}
+      onOpenGhata={openGhata}
     />
   );
   const nextFestivalsCard = (
@@ -1262,6 +1286,23 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               onNavigate={navigateToTab}
             />
   );
+  // Ghata Chakra of all 12 Rashis: a link on phones (its own screen), drawn in place on wide screens.
+  const ghataPanel = isMobileViewport ? (
+    <button
+      type="button"
+      data-testid="panjika-ghata-open"
+      onClick={openGhata}
+      className="mt-3 flex min-h-[3rem] w-full items-center justify-between gap-2 rounded-2xl border border-dj-line bg-dj-surface px-3 text-left cursor-pointer active:scale-[0.99]"
+    >
+      <span className="text-base font-semibold">{L('ଘାତ ଚକ୍ର ଓ ଚନ୍ଦ୍ରାଷ୍ଟମ', 'घात चक्र व चंद्राष्टम', 'Ghata Chakra & Chandrashtama')}</span>
+      <span className="text-sm font-semibold text-dj-accent">{L('ଦେଖନ୍ତୁ', 'देखें', 'Open')}</span>
+    </button>
+  ) : (
+    <section id="panjika-ghata" data-testid="panjika-ghata" className="mt-4 scroll-mt-24 space-y-2">
+      <h3 className="text-base font-semibold">{L('ଘାତ ଚକ୍ର ଓ ଚନ୍ଦ୍ରାଷ୍ଟମ', 'घात चक्र व चंद्राष्टम', 'Ghata Chakra & Chandrashtama')}</h3>
+      {ghataScreen}
+    </section>
+  );
   const skyPanel = (
     <>
             {isMobileViewport && (
@@ -1360,7 +1401,8 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     choghadiya: () => ({ title: L('ଚୌଘଡ଼ିଆ', 'चौघड़िया', 'Choghadiya'), body: choghadiyaPanel }),
     hora: () => ({ title: L('ହୋରା', 'होरा', 'Hora'), body: horaPanel }),
     lagna: () => ({ title: L('ଦୈନିକ ଲଗ୍ନ', 'दैनिक लग्न', 'Daily Lagna'), body: lagnaPanel }),
-    rashi: () => ({ title: L('ରାଶିଫଳ', 'राशिफल', 'Rashifal'), body: rashiPanel }),
+    rashi: () => ({ title: L('ରାଶିଫଳ', 'राशिफल', 'Rashifal'), body: <>{rashiPanel}{ghataPanel}</> }),
+    ghata: () => ({ title: L('ଘାତ ଚକ୍ର ଓ ଚନ୍ଦ୍ରାଷ୍ଟମ', 'घात चक्र व चंद्राष्टम', 'Ghata Chakra & Chandrashtama'), body: ghataScreen }),
     festivals: () => ({ title: L('ଆଗାମୀ ପର୍ବ ଓ ବ୍ରତ', 'आगामी पर्व व व्रत', 'Upcoming festivals'), body: festivalsPanel }),
     sky: () => ({ title: L('ଗ୍ରହ ଓ ଚନ୍ଦ୍ର', 'ग्रह व चंद्र', 'Planets and Moon'), body: skyPanel }),
     gita: () => ({
@@ -1787,6 +1829,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             )}
           <div className="animate-cosmic-rise" style={{ animationDelay: '0.05s' }}>
             {rashiPanel}
+            {ghataPanel}
           </div>
           </div>
         )}

@@ -634,6 +634,8 @@ interface MyRashiProps {
   chandraRashiIndex: number;
   /** Ghata Vaara / Ghata Tithi of a Rashi on this day. */
   ghataOf?: (rashiIndex: number) => DailyRashiAstroContext;
+  /** Opens Ghata Chakra & Chandrashtama of all 12 Rashis for the shown day. */
+  onOpenGhata?: () => void;
   onOpen: () => void;
 }
 
@@ -642,6 +644,7 @@ export const PanjikaMyRashiCard: React.FC<MyRashiProps> = ({
   chandraRashiIndex,
   ghataOf,
   onOpen,
+  onOpenGhata,
 }) => {
   // Read on every render so a Rashi picked here or in the Rashifal section shows up immediately.
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -696,6 +699,16 @@ export const PanjikaMyRashiCard: React.FC<MyRashiProps> = ({
             </span>
           </div>
           <p className="text-sm leading-relaxed">{reading.headline[language]}</p>
+          {onOpenGhata && (
+            <button
+              type="button"
+              data-testid="panjika-rashi-ghata"
+              onClick={onOpenGhata}
+              className="-ml-2 inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-dj-accent hover:bg-dj-surface-2 cursor-pointer active:scale-[0.98]"
+            >
+              {pick(language, { or: 'ଘାତ ଚକ୍ର ଓ ଚନ୍ଦ୍ରାଷ୍ଟମ', hi: 'घात चक्र व चंद्राष्टम', en: 'Ghata Chakra & Chandrashtama' })}
+            </button>
+          )}
         </div>
       ) : (
         <p className="mt-2 text-sm text-dj-muted leading-relaxed">
