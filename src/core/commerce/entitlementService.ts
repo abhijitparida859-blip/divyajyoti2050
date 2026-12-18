@@ -355,6 +355,9 @@ export function buildProfileKey(nativeName: string, dob: string, tob: string): s
 /** Rewarded-ad pass key for the Panchang book PDF (24 hours). */
 export const PANCHANG_BOOK_PDF_PASS = 'panchang_book_pdf';
 
+/** IndexedDB stores that hold the user's own audio (Japa recordings, own alarm tones). */
+export const LOCAL_AUDIO_DATABASES = ['divyajyoti_japa_db', 'divyajyoti_ringtone_vault_db'] as const;
+
 export const entitlementService = {
   getState(): CommerceState {
     return loadState();
@@ -1360,7 +1363,9 @@ export const entitlementService = {
             (k.startsWith('divyajyoti_') ||
               k.startsWith('dj_') ||
               k.startsWith('kalia_') ||
-              k.startsWith('palm_'))
+              k.startsWith('palm_') ||
+              k.startsWith('vedic_watch_') ||
+              k.startsWith('settings_bell_'))
           ) {
             keysToRemove.push(k);
           }
@@ -1369,6 +1374,13 @@ export const entitlementService = {
       } catch {
         /* ignore */
       }
+    }
+    // Own mantra recordings and own alarm tones live in IndexedDB.
+    try {
+      const idb = typeof indexedDB !== 'undefined' ? indexedDB : undefined;
+      for (const name of LOCAL_AUDIO_DATABASES) idb?.deleteDatabase(name);
+    } catch {
+      /* ignore */
     }
     persistState(defaultState());
   },

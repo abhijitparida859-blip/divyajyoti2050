@@ -1017,15 +1017,15 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
                     </span>
                   </div>
                   <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold">
-                    {L('୧୦୦% ସୁରକ୍ଷିତ ଓ ଶୁଦ୍ଧ', '१००% सुरक्षित व शुद्ध', '100% Pure & Private')}
+                    {L('ତଥ୍ୟ ଫୋନରେ ହିଁ ରହେ', 'डेटा फ़ोन में ही रहता है', 'Data stays on your phone')}
                   </span>
                 </div>
 
                 <p className="text-xs text-slate-200 leading-relaxed">
                   {L(
-                    'ସମଗ୍ର ଭାରତର ୩୬ଟି ରାଜ୍ୟ ଓ କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ ପାଇଁ ଶୁଦ୍ଧ ବୈଦିକ ପାଞ୍ଜି, କ୍ୟାଲେଣ୍ଡର, ୩୬-ଗୁଣ ଯୋଟକ ମେଳକ, ବିବାହ ନିମନ୍ତ୍ରଣ ଷ୍ଟୁଡିଓ ଓ ଜନ୍ମ କୁଣ୍ଡଳୀ ଇଣ୍ଟରନେଟ୍ ବିନା ମଧ୍ୟ ସୁରୁଖୁରୁରେ କାମ କରେ।',
-                    'संपूर्ण भारत के ३६ राज्यों व केंद्रशासित प्रदेशों के लिए शुद्ध वैदिक पंचांग, कैलेंडर, ३६-गुण मिलान, विवाह निमंत्रण स्टूडियो व जन्म कुण्डली बिना इंटरनेट के भी सुचारु रूप से चलते हैं।',
-                    'Authentic Indian Panchang, Regional Calendars across 36 States & UTs, 36-Guna Milan, Wedding Invite Studio, and Kundali reports work smoothly even offline.'
+                    'ସମଗ୍ର ଭାରତର ୩୬ଟି ରାଜ୍ୟ ଓ କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ ପାଇଁ ବୈଦିକ ପାଞ୍ଜି, କ୍ୟାଲେଣ୍ଡର, ୩୬-ଗୁଣ ଯୋଟକ ମେଳକ, ବିବାହ ନିମନ୍ତ୍ରଣ ଷ୍ଟୁଡିଓ ଓ ଜନ୍ମ କୁଣ୍ଡଳୀ ଇଣ୍ଟରନେଟ୍ ବିନା ମଧ୍ୟ ସୁରୁଖୁରୁରେ କାମ କରେ।',
+                    'संपूर्ण भारत के ३६ राज्यों व केंद्रशासित प्रदेशों के लिए वैदिक पंचांग, कैलेंडर, ३६-गुण मिलान, विवाह निमंत्रण स्टूडियो व जन्म कुण्डली बिना इंटरनेट के भी सुचारु रूप से चलते हैं।',
+                    'Indian Panchang, Regional Calendars across 36 States & UTs, 36-Guna Milan, Wedding Invite Studio, and Kundali reports work smoothly even offline.'
                   )}
                 </p>
 
