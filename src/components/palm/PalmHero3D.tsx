@@ -1051,7 +1051,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       className={`relative w-full ${heightClass} rounded-3xl overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,rgba(44,28,72,0.52)_0%,rgba(9,12,26,0.96)_60%,rgba(4,6,14,1)_100%)] border border-amber-400/25 shadow-[0_20px_50px_rgba(0,0,0,0.6)] flex items-center justify-center select-none`}
     >
       {/* Top 3D Viewport HUD Controls (Single-row sleek framing — zero overlap with fingertips) */}
-      <div className="absolute top-2.5 inset-x-3 z-10 flex items-center justify-between gap-1.5 pointer-events-none">
+      <div className="absolute top-2.5 inset-x-3 z-10 flex items-start justify-between gap-1.5 pointer-events-none">
         <div className="flex items-center gap-1.5 bg-slate-950/75 border border-white/15 rounded-full px-2.5 py-1 text-[0.6875rem] font-bold text-amber-200 pointer-events-auto shrink-0">
           <span className={`w-1.5 h-1.5 rounded-full ${hasData ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
           <span>
@@ -1061,7 +1061,8 @@ export const Palm3D: React.FC<Palm3DProps> = ({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-1 pointer-events-auto">
+        {/* The rows stand 1.5rem apart, so the tap area of one row never covers the buttons of the other. */}
+        <div className="flex flex-wrap items-center justify-end gap-x-1 gap-y-6 pointer-events-auto">
           {(
             [
               ['front', tx('ସମ୍ମୁଖ', 'सम्मुख', 'Front')],
@@ -1173,7 +1174,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
 
       {/* Bottom Interactive Help Strip */}
       <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-center pointer-events-none">
-        <div className="text-[0.6875rem] text-slate-300/90 bg-slate-950/75 px-3 py-1 rounded-full border border-white/10 truncate max-w-full">
+        <div className="text-[0.6875rem] text-slate-300/90 bg-slate-950/75 px-3 py-1 rounded-2xl border border-white/10 text-center leading-tight max-w-full">
           {tx(
             'ଘୁରାଇବାକୁ ଟାଣନ୍ତୁ • ଜୁମ୍ କରନ୍ତୁ • ରେଖା ବା ପର୍ବତ ଛୁଅନ୍ତୁ',
             'घुमाने के लिए खींचें • ज़ूम करें • रेखा या पर्वत छुएँ',

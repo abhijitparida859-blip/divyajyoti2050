@@ -171,7 +171,7 @@ export const MeditationPhoneHome: React.FC<MeditationPhoneHomeProps> = ({ langua
                   {fact}
                 </span>
               )}
-              <span className="mt-auto block truncate pt-1.5 text-[0.6875rem] leading-tight text-dj-muted">
+              <span className="mt-auto line-clamp-2 pt-1.5 text-[0.6875rem] leading-tight text-dj-muted">
                 {hub.tools.map(tl => L(language, tl.label)).join(' · ')}
               </span>
             </button>

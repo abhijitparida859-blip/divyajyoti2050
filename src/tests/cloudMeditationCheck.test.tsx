@@ -38,6 +38,13 @@ describe('Meditation cloud check (CLOUD_KAAM task 2)', () => {
     expect(end.match(/logSession\(/g)?.length).toBe(1);
   });
 
+  it('picking a goal stops a running timer, so only minutes really sat are logged', () => {
+    const page = read('components/meditation/CalmStudio.tsx');
+    const goal = page.slice(page.indexOf('const applyQuickGoal'), page.indexOf("if (script.id === 'graha_shanti') {", page.indexOf('const applyQuickGoal')));
+    expect(goal).toContain('setTRun(false);');
+    expect(goal).toContain('loggedTimer.current = 0;');
+  });
+
   it("today's and total minutes on the page follow the history card (under a minute counts as 1)", () => {
     const page = read('components/meditation/CalmStudio.tsx');
     expect(page).toContain('const todayMin = dhyanaMinutes(stats.days[dayKey(new Date())] || 0);');

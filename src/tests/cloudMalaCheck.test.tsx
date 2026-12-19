@@ -203,6 +203,20 @@ describe('Mala cloud check: every mantra opens in three languages', () => {
   });
 });
 
+describe('Mala: local review of the cloud check (20 Dec 2026)', () => {
+  it('writes each count to the history once, outside the state updater', () => {
+    const page = readFileSync(resolve(__dirname, '../components/mala/DigitalMala108.tsx'), 'utf8');
+    expect(page).toContain('setDailyHistory(recordDailyJapaHistory(1, dateK));');
+    expect(page).not.toMatch(/setDailyHistory\(\(\) =>/);
+  });
+
+  it('the card never says 108 chants or a mala are complete on its own', () => {
+    const card = readFileSync(resolve(__dirname, '../components/mala/ViralJapaCardModal.tsx'), 'utf8');
+    expect(card).not.toContain('१०८ जप सम्पूर्ण');
+    expect(card).not.toContain('MALA COMPLETE');
+  });
+});
+
 describe('Mala: edit your own mantra (added on the owner Abhi’s yes, 19 Dec 2026)', () => {
   it('an edit keeps the id, place and date and changes only the text', async () => {
     const { replaceCustomGuruMantra } = await import('../core/japa/anushthanaEngine');

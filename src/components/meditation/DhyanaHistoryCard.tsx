@@ -50,10 +50,10 @@ export const DhyanaHistoryCard: React.FC<Props> = ({ language, formatNumber, his
     <div data-testid={`dhyana-history-stat-${id}`} className="min-w-0 rounded-2xl border border-dj-line bg-dj-surface-2 p-2.5">
       <div className="flex items-center gap-1 text-[0.6875rem] font-semibold text-dj-muted">
         {icon}
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 break-words leading-tight">{label}</span>
       </div>
-      <div className="mt-0.5 truncate text-lg font-extrabold tabular-nums text-dj-text">{value}</div>
-      {sub && <div className="truncate text-[0.6875rem] text-dj-muted">{sub}</div>}
+      <div className="mt-0.5 break-words text-lg leading-tight font-extrabold tabular-nums text-dj-text">{value}</div>
+      {sub && <div className="line-clamp-2 text-[0.6875rem] leading-tight text-dj-muted">{sub}</div>}
     </div>
   );
 

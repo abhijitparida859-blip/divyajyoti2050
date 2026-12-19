@@ -49,6 +49,10 @@ Palm, following `CLOUD_KAAM.md`; the local session does everything else and leav
    Panchang: wrong dates, names and calendars fixed on `feature/panchang-date-fixes` (19 Dec 2026).
    Six small defects fixed and four long tools made into books on `feature/panchang-books` (19 Dec 2026):
    the Panchang page is done apart from the open questions below.
+   Mala, Meditation, Palm, Compass, Journey, Family Tithi: checked by the cloud session (`docs/cloud/*.md`),
+   reviewed locally, joined on `feature/cloud-pages-check` (20 Dec 2026); merge to `main` needs the owner's yes.
+   Kundali Milan: the cloud session says it is done there, but it is not on GitHub yet; it removed features
+   (percent scores, some remedies), so review it with the owner. Wedding card and video: a plan only, not approved.
    Owner still to decide: (a) the day the state keeps or the calculated day for Pongal and Rama Navami,
    (b) holidays of other religions, (c) which of the suggested new features of the Panchang tools to build.
 3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:

@@ -269,7 +269,7 @@ export const PalmHome: React.FC<HomeProps> = ({ language, reading, name, dateLab
                   {fact}
                 </span>
               )}
-              <span className="mt-auto block truncate pt-1.5 text-[0.6875rem] leading-tight text-dj-muted">
+              <span className="mt-auto line-clamp-2 pt-1.5 text-[0.6875rem] leading-tight text-dj-muted">
                 {hub.tools.map(t => L(language, t.label)).join(' · ')}
               </span>
             </button>

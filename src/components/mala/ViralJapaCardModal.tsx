@@ -192,7 +192,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fde68a';
       drawFittedText(
-        L('॥ ଶୁଭ ନିତ୍ୟ ସାଧନା • ୧୦୮ ଜପ ସମ୍ପୂର୍ଣ୍ଣ ॥', '॥ शुभ नित्य साधना • १०८ जप सम्पूर्ण ॥', '|| SACRED DAILY SADHANA • MALA COMPLETE ||'),
+        L('॥ ଶୁଭ ନିତ୍ୟ ସାଧନା • ମନ୍ତ୍ର ଜପ ॥', '॥ शुभ नित्य साधना • मंत्र जप ॥', '|| SACRED DAILY SADHANA • MANTRA JAPA ||'),
         W / 2,
         226,
         safeInnerW,

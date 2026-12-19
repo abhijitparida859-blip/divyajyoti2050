@@ -74,18 +74,22 @@ const validDate = (s: unknown): s is string => {
 function clean(list: unknown): TithiYaadEntry[] {
   if (!Array.isArray(list)) return [];
   const out: TithiYaadEntry[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
   for (const x of list) {
     if (!x || typeof x !== 'object') continue;
     const e = x as Partial<TithiYaadEntry>;
     if (typeof e.id !== 'string' || typeof e.name !== 'string' || !e.name.trim()) continue;
-    // Two entries with one id would be edited and removed together
-    if (seen.has(e.id)) continue;
-    seen.add(e.id);
     if (e.kind !== 'janmatithi' && e.kind !== 'vivah' && e.kind !== 'shraddha') continue;
     if (!validDate(e.sourceDateStr)) continue;
+    // Two entries with one id would be edited and removed together: a true copy is left out,
+    // another name gets its own id (the same one at every load), so no name is ever lost.
+    const what = `${e.name.trim()}|${e.kind}|${e.sourceDateStr}`;
+    let id = e.id;
+    for (let n = 2; seen.has(id) && seen.get(id) !== what; n += 1) id = `${e.id}~${n}`;
+    if (seen.has(id)) continue;
+    seen.set(id, what);
     out.push({
-      id: e.id,
+      id,
       name: e.name.trim().slice(0, 60),
       relation: typeof e.relation === 'string' && e.relation.trim() ? e.relation.trim().slice(0, 40) : undefined,
       kind: e.kind,

@@ -242,7 +242,8 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
     const shape = shapeSeen(lang, reading.shape);
     return {
       rekha: T({ or: `${od(c.linesKnown)}/୭ ରୁ ${od(c.linesClear)} ସ୍ପଷ୍ଟ`, hi: `${c.linesKnown}/7 में ${c.linesClear} साफ़`, en: `${c.linesClear} clear of ${c.linesKnown}/7` }),
-      parvat: T({ or: `${od(c.mountsRaised)} ଉଠା`, hi: `${c.mountsRaised} उभरे`, en: `${c.mountsRaised} raised` }),
+      // Nothing known yet is not "0 raised".
+      parvat: (Object.keys(reading.parvat) as (keyof typeof reading.parvat)[]).every(k => itemOrigin(reading, `mount:${k}`) === 'none') ? T(ORIGIN_LABEL.none) : T({ or: `${od(c.mountsRaised)} ଉଠା`, hi: `${c.mountsRaised} उभरे`, en: `${c.mountsRaised} raised` }),
       banavat: itemOrigin(reading, 'shape:hasta') === 'none' ? T(ORIGIN_LABEL.none) : shape.hasta.split(' · ')[0],
       chinh: T({ or: `${od(c.marks)} ଚିହ୍ନ`, hi: `${c.marks} निशान`, en: `${c.marks} marks` }),
       milan: T({ or: 'କୁଣ୍ଡଳୀ ମିଳାନ ଦେଖନ୍ତୁ', hi: 'कुण्डली मिलान देखें', en: 'See Kundali Milan' }),
@@ -391,14 +392,14 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
             {prev ? (
               <button type="button" data-testid="palm-tool-prev" onClick={() => setTool(prev.id)} className={navBtn}>
                 <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{T(prev.label)}</span>
+                <span className="line-clamp-2 min-w-0 text-left leading-tight">{T(prev.label)}</span>
               </button>
             ) : (
               <span className="flex-1" />
             )}
             {next ? (
               <button type="button" data-testid="palm-tool-next" onClick={() => setTool(next.id)} className={`${navBtn} justify-end`}>
-                <span className="truncate">{T(next.label)}</span>
+                <span className="line-clamp-2 min-w-0 text-right leading-tight">{T(next.label)}</span>
                 <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
             ) : (

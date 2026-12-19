@@ -442,7 +442,7 @@ export const HistoryTool: React.FC<{ lang: Lang; list: PalmReading[]; currentId?
             <span className="block text-sm font-bold text-dj-text">
               {fmtDate(r.date)} · {L(lang, HAND_LABEL[r.hand])}
             </span>
-            <span className="block truncate text-xs text-dj-muted">{readingSummary(lang, r)}</span>
+            <span className="line-clamp-2 text-xs text-dj-muted">{readingSummary(lang, r)}</span>
           </span>
         </button>
       ))}

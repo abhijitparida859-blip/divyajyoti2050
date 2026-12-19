@@ -599,7 +599,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     setMantraToday(recordMantraJapaToday(selectedMantraId, dateK));
 
     // Log daily streak + sync matching active Anushthana Vows (a finished vow takes no more)
-    setDailyHistory(() => recordDailyJapaHistory(1, dateK));
+    // Written once here, not inside the state updater: React may run an updater twice.
+    setDailyHistory(recordDailyJapaHistory(1, dateK));
     setVows(prev => {
       if (prev.length === 0) return prev;
       const { vows: updated, changed } = addJapaToVows(prev, selectedMantraId, dateK);
@@ -1144,7 +1145,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                     </span>
                   )}
                 </div>
-                <span className="block text-[0.6875rem] text-dj-muted truncate mt-0.5">{formatNumber(sub)}</span>
+                <span className="block text-[0.6875rem] text-dj-muted line-clamp-2 mt-0.5">{formatNumber(sub)}</span>
               </button>
             );
           })}
@@ -1457,7 +1458,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                     <span className={`h-9 w-9 shrink-0 rounded-full bg-gradient-to-br ${skin.swatchClass} border border-dj-line shadow-inner`} aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1 text-[0.8125rem] font-bold leading-tight text-dj-text">
-                        <span className="truncate">{skin.name[lang3]}</span>
+                        <span className="line-clamp-2 min-w-0 break-words">{skin.name[lang3]}</span>
                         {!unlocked && <Lock className="h-3 w-3 shrink-0 text-dj-accent" aria-hidden="true" />}
                       </span>
                       <span className="line-clamp-2 text-[0.6875rem] leading-tight text-dj-muted">{skin.tradition[lang3]}</span>
@@ -1886,7 +1887,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
         aria-label={tr('ଜପ ଲକ୍ଷ୍ୟ', 'जप लक्ष्य', 'Japa target')}
         value={japaTarget}
         onChange={e => changeTarget(parseInt(e.target.value, 10))}
-        className="cursor-pointer bg-transparent text-sm font-bold text-dj-accent focus:outline-none"
+        className="min-h-[2.75rem] cursor-pointer bg-transparent text-sm font-bold text-dj-accent focus:outline-none"
       >
         {TARGET_OPTIONS.map(n => (
           <option key={n} value={n}>
@@ -1906,8 +1907,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
           onClick={() => setPhoneTool('library')}
           className="min-h-[2.75rem] min-w-0 flex-1 text-left"
         >
-          <span className="block truncate text-base font-bold leading-tight text-dj-accent">{toOdiaScript(mName, language)}</span>
-          <span className="block truncate text-xs text-dj-muted">
+          <span className="line-clamp-2 text-base font-bold leading-tight text-dj-accent">{toOdiaScript(mName, language)}</span>
+          <span className="line-clamp-2 text-xs text-dj-muted">
             {mDevata} · <span className="font-semibold text-dj-text">{tr('ମନ୍ତ୍ର ବଦଳାନ୍ତୁ', 'मंत्र बदलें', 'Change mantra')}</span>
           </span>
         </button>
@@ -2095,14 +2096,14 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
             {prev ? (
               <button type="button" data-testid="mala-tool-prev" onClick={() => setPhoneTool(prev.id)} className={navBtn}>
                 <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{pick(prev.label)}</span>
+                <span className="line-clamp-2 min-w-0 text-left leading-tight">{pick(prev.label)}</span>
               </button>
             ) : (
               <span className="flex-1" />
             )}
             {next ? (
               <button type="button" data-testid="mala-tool-next" onClick={() => setPhoneTool(next.id)} className={`${navBtn} justify-end`}>
-                <span className="truncate">{pick(next.label)}</span>
+                <span className="line-clamp-2 min-w-0 text-right leading-tight">{pick(next.label)}</span>
                 <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
             ) : (

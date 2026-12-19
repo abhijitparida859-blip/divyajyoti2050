@@ -43,11 +43,13 @@ describe('Family Tithi dates cloud check', () => {
   beforeEach(() => vi.stubGlobal('localStorage', memoryStorage()));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('keeps one entry per id, so editing or removing one never touches another', () => {
-    localStorage.setItem(TITHI_YAAD_KEY, JSON.stringify([entry(1), { ...entry(1), name: 'Copy' }, entry(2)]));
+  it('gives every entry its own id and never loses a name that shared one', () => {
+    const other = { ...entry(1), name: 'Other' };
+    localStorage.setItem(TITHI_YAAD_KEY, JSON.stringify([entry(1), other, entry(1), other, { ...entry(1), name: 'Third' }, entry(2)]));
     const list = loadTithiYaad();
-    expect(list.map((e) => e.id)).toEqual(['t1', 't2']);
-    expect(list[0].name).toBe('Name 1');
+    expect(list.map((e) => e.name)).toEqual(['Name 1', 'Other', 'Third', 'Name 2']);
+    expect(list.map((e) => e.id)).toEqual(['t1', 't1~2', 't1~3', 't2']);
+    expect(loadTithiYaad()).toEqual(list);
   });
 
   it('gives old Calendar entries without an id their own id when they are copied in', () => {

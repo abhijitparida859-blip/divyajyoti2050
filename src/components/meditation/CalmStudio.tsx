@@ -704,6 +704,10 @@ export const CalmStudio: React.FC = () => {
   };
 
   const applyQuickGoal = (script: (typeof GUIDED_DHYANA_SCRIPTS)[number]) => {
+    // A new length: a running timer stops (as in pickTimer), or it would end at the old time and
+    // log the new goal's minutes.
+    setTRun(false);
+    loggedTimer.current = 0;
     setActiveGoalId(script.id);
     if (script.id === 'graha_shanti') {
       const gp = kundaliMatch.preset;
@@ -815,10 +819,10 @@ export const CalmStudio: React.FC = () => {
     <div data-testid={`dhyana-stat-${id}`} className="min-w-0 rounded-2xl border border-dj-line bg-dj-surface-2 p-2.5">
       <div className="flex items-center gap-1 text-[0.6875rem] font-semibold text-dj-muted">
         {icon}
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 break-words leading-tight">{label}</span>
       </div>
-      <div className="mt-0.5 truncate text-[0.9375rem] font-bold leading-tight text-dj-text">{value}</div>
-      {sub && <div className="truncate text-[0.6875rem] text-dj-muted">{sub}</div>}
+      <div className="mt-0.5 break-words text-[0.9375rem] font-bold leading-tight text-dj-text">{value}</div>
+      {sub && <div className="line-clamp-2 text-[0.6875rem] leading-tight text-dj-muted">{sub}</div>}
     </div>
   );
   const pakshaLabel = language === 'or' ? (today.tithi.paksha === 'Shukla' ? 'ଶୁକ୍ଳ' : 'କୃଷ୍ଣ') : language === 'hi' ? (today.tithi.paksha === 'Shukla' ? 'शुक्ल' : 'कृष्ण') : today.tithi.paksha;
@@ -884,8 +888,8 @@ export const CalmStudio: React.FC = () => {
         >
           <Wind className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-bold text-dj-text">{program.name[language]}</span>
-            <span className="block truncate text-[0.6875rem] text-dj-muted">
+            <span className="line-clamp-2 text-sm font-bold leading-tight text-dj-text">{program.name[language]}</span>
+            <span className="line-clamp-2 text-[0.6875rem] text-dj-muted">
               {t('ms_round_label')} {formatNumber(runSt.round)}/{formatNumber(program.rounds)} · {formatNumber(Math.max(1, Math.round(totalProgramSeconds(program) / 60)))} {t('ms_min_label')}
             </span>
           </span>
@@ -1040,8 +1044,10 @@ export const CalmStudio: React.FC = () => {
           const [lo, hi] = OWN_BREATH_LIMITS[r.key];
           const v = ownBreath[r.key];
           return (
-            <div key={r.key} className="flex items-center gap-2 rounded-2xl border border-dj-line bg-dj-surface-2 px-3 py-1.5">
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-dj-text">{r.label}</span>
+            <div key={r.key} className="flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-dj-line bg-dj-surface-2 px-3 py-1.5">
+              {/* The name takes its own line when the letters are large; it is never cut. */}
+              <span className="min-w-max flex-1 text-sm font-semibold text-dj-text">{r.label}</span>
+              <span className="flex shrink-0 items-center gap-2">
               <button type="button" data-testid={`dhyana-own-${r.key}-minus`} disabled={v <= lo} onClick={() => changeOwnBreath(r.key, -1)} aria-label={`${r.label} −`} className="grid h-11 w-11 place-items-center rounded-xl border border-dj-line bg-dj-surface text-dj-text disabled:opacity-40 cursor-pointer">
                 <Minus className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1051,6 +1057,7 @@ export const CalmStudio: React.FC = () => {
               <button type="button" data-testid={`dhyana-own-${r.key}-plus`} disabled={v >= hi} onClick={() => changeOwnBreath(r.key, 1)} aria-label={`${r.label} +`} className="grid h-11 w-11 place-items-center rounded-xl border border-dj-line bg-dj-surface text-dj-text disabled:opacity-40 cursor-pointer">
                 <Plus className="h-4 w-4" aria-hidden="true" />
               </button>
+              </span>
             </div>
           );
         })}
@@ -1584,11 +1591,11 @@ export const CalmStudio: React.FC = () => {
       <div className="grid grid-cols-2 gap-2">
         <button type="button" data-testid="dhyana-diploma-open-btn" onClick={() => setCertModal({ open: true, mode: 'diploma' })} className={btnSoft}>
           <Award className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-          <span className="truncate">{L('ପ୍ରମାଣପତ୍ର PDF', 'प्रमाणपत्र PDF', 'Certificate PDF')}</span>
+          <span className="line-clamp-2 min-w-0">{L('ପ୍ରମାଣପତ୍ର PDF', 'प्रमाणपत्र PDF', 'Certificate PDF')}</span>
         </button>
         <button type="button" onClick={() => setShowViralCard(true)} className={btnSoft}>
           <Share2 className="h-4 w-4 text-dj-good" aria-hidden="true" />
-          <span className="truncate">{L('WhatsApp କାର୍ଡ', 'WhatsApp कार्ड', 'WhatsApp card')}</span>
+          <span className="line-clamp-2 min-w-0">{L('WhatsApp କାର୍ଡ', 'WhatsApp कार्ड', 'WhatsApp card')}</span>
         </button>
       </div>
     </section>
@@ -1673,14 +1680,14 @@ export const CalmStudio: React.FC = () => {
             {prev ? (
               <button type="button" data-testid="dhyana-tool-prev" onClick={() => setPhoneTool(prev.id)} className={navBtn}>
                 <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{pick3(prev.label)}</span>
+                <span className="line-clamp-2 min-w-0 text-left leading-tight">{pick3(prev.label)}</span>
               </button>
             ) : (
               <span className="flex-1" />
             )}
             {next ? (
               <button type="button" data-testid="dhyana-tool-next" onClick={() => setPhoneTool(next.id)} className={`${navBtn} justify-end`}>
-                <span className="truncate">{pick3(next.label)}</span>
+                <span className="line-clamp-2 min-w-0 text-right leading-tight">{pick3(next.label)}</span>
                 <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
             ) : (
