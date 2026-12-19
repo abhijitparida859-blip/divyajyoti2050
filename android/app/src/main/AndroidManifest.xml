@@ -57,6 +57,21 @@
         <receiver
             android:name=".AlarmReceiver"
             android:exported="false" />
+        <!-- Home screen widget: today's Panchang (PanchangWidget.java, days sent by the app) -->
+        <receiver
+            android:name=".PanchangWidget"
+            android:label="@string/dj_widget_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dj_widget_info" />
+        </receiver>
         <receiver
             android:name=".AlarmBootReceiver"
             android:exported="true">

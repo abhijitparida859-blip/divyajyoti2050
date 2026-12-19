@@ -163,6 +163,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidLocationBridge(), "AndroidLocationBridge");
         webView.addJavascriptInterface(new AndroidDriveBridge(), "AndroidDriveBridge");
         webView.addJavascriptInterface(new AndroidReviewBridge(), "AndroidReviewBridge");
+        webView.addJavascriptInterface(new AndroidWidgetBridge(), "AndroidWidgetBridge");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -952,6 +953,20 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     }
 
     /** Planner alarms on the phone: see AlarmStore / AlarmScheduler / AlarmReceiver. */
+    /** Home screen widget: the app sends a few days of the Panchang (src/core/widget/homeWidget.ts). */
+    public class AndroidWidgetBridge {
+        @JavascriptInterface
+        public boolean setDays(String json) {
+            try {
+                new JSONObject(json);
+                PanchangWidget.saveDays(MainActivity.this, json);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+
     public class AndroidAlarmBridge {
         @JavascriptInterface
         public boolean isSupported() {
