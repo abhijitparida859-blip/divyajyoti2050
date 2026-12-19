@@ -14,6 +14,7 @@ import { formatSignDMS, getLocalizedPlanet, JatakaLang } from '../../core/jataka
 import { formatCityWithState, getStateTrilingualName, inferStateFromLocation } from '../../core/panjika/odia_calendar_engine';
 import { PlanetName } from '../../types/jataka';
 import { LocationSearchBox } from './LocationSearchBox';
+import { BirthClockChoice } from './BirthClockChoice';
 import { RashiEmblem } from './RashiEmblem';
 import {
   User,
@@ -255,7 +256,7 @@ export const JatakaInputForm: React.FC<Props> = ({
       selectedLocation.longitude,
       tz
     );
-  }, [birthDateStr, birthTimeStr, selectedLocation.latitude, selectedLocation.longitude, selectedLocation.timezone, selectedLocation.tzName]);
+  }, [birthDateStr, birthTimeStr, selectedLocation.latitude, selectedLocation.longitude, selectedLocation.timezone, selectedLocation.tzName, selectedLocation.birthClock]);
 
   const currentVara = VARA_INFO[solarInfo.vedicWeekday] || VARA_INFO[0];
 
@@ -918,6 +919,17 @@ export const JatakaInputForm: React.FC<Props> = ({
               </p>
             )}
           </div>
+
+          {!needTime && !needDate && !needPlace && (
+            <BirthClockChoice
+              place={selectedLocation}
+              dateStr={birthDateStr}
+              timeStr={birthTimeStr}
+              language={language}
+              idPrefix="jataka"
+              onPick={clock => onSelectLocation({ ...selectedLocation, birthClock: clock })}
+            />
+          )}
 
           {/* 4-Prahar Day/Night Visual Telemetry */}
           {!needTime && !needDate && !needPlace && (

@@ -34,6 +34,7 @@ export function loadLastKundali(): LastKundali | null {
       lon: p.lon as number,
       tz: Number.isFinite(p.tz) ? (p.tz as number) : 5.5,
       ...(typeof p.tzName === 'string' && p.tzName ? { tzName: p.tzName } : {}),
+      ...(p.birthClock === 'local' || p.birthClock === 'ist' ? { birthClock: p.birthClock } : {}),
       savedAt: typeof p.savedAt === 'string' ? p.savedAt : '',
     };
   } catch {

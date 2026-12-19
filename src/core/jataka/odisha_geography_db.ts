@@ -26,6 +26,8 @@ export interface PlaceLocation {
   timezone: number; // 5.5 for IST
   /** IANA zone for a birth outside India (summer time is read from it for the birth date). */
   tzName?: string;
+  /** Mumbai / Kolkata births of the old city-clock years: the clock the time was written in. */
+  birthClock?: 'local' | 'ist';
   pincode?: string;
 }
 

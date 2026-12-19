@@ -11,8 +11,15 @@
  *
  * The offset is read from the device's own time-zone rules (Intl / ICU, which
  * carry the IANA tz database), so it needs no network and no paid API.
- * Births before 1906 keep plain IST (+5:30): records of that time were kept in
- * local or railway time, and the app has always read them as IST.
+ * Births before 1906 elsewhere keep plain IST (+5:30): records of that time were
+ * kept in local or railway time, and the app has always read them as IST.
+ *  - Mumbai and Kolkata kept their own city clocks long after IST began in 1906:
+ *    Bombay Time (UTC+4:51) "until 1955" and Calcutta Time (UTC+5:53:20) "until
+ *    1948" (Wikipedia, "Time in India"; the IANA tz notes on Asia/Kolkata say the
+ *    same city/railway split). Other sources give other years (Calcutta 1947,
+ *    Bombay 1950), and a family may have written the railway / radio time, so the
+ *    birth form asks which clock was used (`oldCityClockFor`, `birthClock`).
+ *    In the 1941-45 War Time windows the app keeps War Time, as the tz data does.
  */
 import type { PlaceLocation } from '../jataka/odisha_geography_db';
 
@@ -178,13 +185,75 @@ function isIndianWarTime(dateStr: string, timeStr: string): boolean {
   return (key >= '1941-10-01T00:00' && key < '1942-05-15T00:00') || (key >= '1942-09-01T00:00' && key < '1945-10-15T00:00');
 }
 
-type TzPlace = Pick<PlaceLocation, 'timezone'> & { tzName?: string };
+/** Which clock a birth time was written in, for Mumbai / Kolkata births of the old city-clock years. */
+export type BirthClock = 'local' | 'ist';
+
+export interface OldCityClock {
+  city: 'bombay' | 'calcutta';
+  /** Offset of the city clock in hours (Bombay 4:51, Calcutta 5:53:20). */
+  offsetHours: number;
+  /** The clock the app reads the time in when the user has not picked one. */
+  defaultClock: BirthClock;
+}
+
+/** Bombay Time: 4 h 51 min ahead of GMT. */
+export const BOMBAY_TIME_HOURS = 4 + 51 / 60;
+/** Calcutta Time: 5 h 53 min 20 s ahead of GMT. */
+export const CALCUTTA_TIME_HOURS = 5 + 53 / 60 + 20 / 3600;
+
+/**
+ * City clock areas. Centres are the old observatories (Colaba, Bombay; Alipore, Calcutta);
+ * the radius takes in the city and its near suburbs (Thane / Howrah), where the city's
+ * clock was the one people lived by. Outside them the railway's IST applied.
+ *  - `localUntil`: before this date the city clock is the first choice ("until 1955",
+ *    "until 1948" in Wikipedia). `askUntil`: the question is still asked up to this
+ *    date (sources differ by a year or more), with IST as the first choice.
+ */
+const OLD_CITY_CLOCKS = [
+  { city: 'bombay' as const, lat: 18.92, lon: 72.83, radiusKm: 40, offsetHours: BOMBAY_TIME_HOURS, localUntil: '1955-01-01', askUntil: '1956-01-01' },
+  { city: 'calcutta' as const, lat: 22.54, lon: 88.33, radiusKm: 25, offsetHours: CALCUTTA_TIME_HOURS, localUntil: '1948-01-01', askUntil: '1949-01-01' },
+];
+
+/**
+ * The old city clock that may apply to a birth at this point and date, or null.
+ * Null inside the 1941-45 War Time windows (War Time is kept) and abroad.
+ */
+export function oldCityClockFor(
+  place: { latitude?: number; longitude?: number; timezone?: number; tzName?: string },
+  dateStr: string,
+  timeStr = '12:00'
+): OldCityClock | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return null;
+  if (place.tzName && place.tzName !== INDIA_TZ) return null;
+  if (Number.isFinite(place.timezone) && place.timezone !== 5.5 && place.tzName !== INDIA_TZ) return null;
+  const lat = Number(place.latitude);
+  const lon = Number(place.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const c = OLD_CITY_CLOCKS.find(x => distKm(lat, lon, x.lat, x.lon) <= x.radiusKm);
+  if (!c || dateStr >= c.askUntil) return null;
+  if (isIndianWarTime(dateStr, timeStr)) return null;
+  return { city: c.city, offsetHours: c.offsetHours, defaultClock: dateStr < c.localUntil ? 'local' : 'ist' };
+}
+
+/** The clock this birth's time is read in (the user's pick, else the first choice). */
+export function effectiveBirthClock(clock: OldCityClock, picked?: BirthClock): BirthClock {
+  return picked === 'local' || picked === 'ist' ? picked : clock.defaultClock;
+}
+
+type TzPlace = Pick<PlaceLocation, 'timezone'> & {
+  tzName?: string;
+  latitude?: number;
+  longitude?: number;
+  birthClock?: BirthClock;
+};
 
 /**
  * The UTC offset to read this birth's clock time with.
  *  - A place with its own zone (`tzName`, births abroad): that zone's offset on the
  *    birth date, summer time included.
  *  - An Indian place (+5:30): +6:30 inside the 1941–45 War Time windows, else +5:30.
+ *    Mumbai / Kolkata in the old city-clock years: the city clock (4:51 / 5:53:20)
+ *    unless the user picked IST (`birthClock`).
  *  - Anything else: the place's fixed offset.
  */
 export function resolveBirthTzOffset(place: TzPlace, dateStr: string, timeStr: string): number {
@@ -193,6 +262,8 @@ export function resolveBirthTzOffset(place: TzPlace, dateStr: string, timeStr: s
     return zoneOffsetHoursForLocal(place.tzName, dateStr, timeStr) ?? fixed;
   }
   if (fixed === 5.5 || place.tzName === INDIA_TZ) {
+    const city = oldCityClockFor(place, dateStr, timeStr);
+    if (city && effectiveBirthClock(city, place.birthClock) === 'local') return city.offsetHours;
     return isIndianWarTime(dateStr, timeStr) ? 6.5 : 5.5;
   }
   return fixed;
