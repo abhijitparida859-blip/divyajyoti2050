@@ -109,6 +109,9 @@ export const PalmScanScreen: React.FC<PalmScanScreenProps> = ({ lang, hand, onHa
   const [sound, setSound] = useState(isPalmSoundOn);
   const [auto, setAuto] = useState(readAuto);
   const [leaving, setLeaving] = useState(false);
+  // False once the screen is closed: a camera that opens late is stopped at once, and a photo
+  // still being read is not turned into a reading after the user went back.
+  const alive = useRef(true);
 
   useBackToClose(true, 'palm-scan', onClose);
 
@@ -146,6 +149,11 @@ export const PalmScanScreen: React.FC<PalmScanScreenProps> = ({ lang, hand, onHa
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } },
         audio: false,
       });
+      if (!alive.current) {
+        // The screen was closed while the phone was still opening the camera.
+        stream.getTracks().forEach(tr => tr.stop());
+        return;
+      }
       streamRef.current = stream;
       const v = videoRef.current;
       if (v) {
@@ -175,8 +183,10 @@ export const PalmScanScreen: React.FC<PalmScanScreenProps> = ({ lang, hand, onHa
   }, []);
 
   useEffect(() => {
+    alive.current = true;
     void startCamera();
     return () => {
+      alive.current = false;
       stopHum();
       stopCamera();
     };
@@ -218,11 +228,14 @@ export const PalmScanScreen: React.FC<PalmScanScreenProps> = ({ lang, hand, onHa
       const wait = Math.max(0, 1100 - (Date.now() - started));
       await new Promise(r => setTimeout(r, wait));
       stopHum();
+      if (!alive.current) return;
       if (res.ok) {
         setPhase('done');
         playReadyChime();
         setTimeout(() => setLeaving(true), 650);
-        setTimeout(onDone, 1050);
+        setTimeout(() => {
+          if (alive.current) onDone();
+        }, 1050);
       } else {
         setMessage(res.message);
         setPhase('retry');

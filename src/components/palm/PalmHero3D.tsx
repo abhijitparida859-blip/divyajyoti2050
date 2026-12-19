@@ -3,6 +3,10 @@ import React, { useRef, useState, useEffect } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RekhaKey, ParvatKey, PalmLang, HastaType } from './palmShastra1';
+import { Hand } from 'lucide-react';
+
+/** The small view buttons on the 3D hand keep their look; an invisible frame makes each one about 44 px tall to tap. */
+const HUD_HIT = "relative before:absolute before:-inset-x-0.5 before:-inset-y-3 before:content-['']";
 
 export function usePalmCamera(videoRef: React.RefObject<HTMLVideoElement>, lang?: string) {
   const [on, setOn] = useState(false);
@@ -312,6 +316,9 @@ export const Palm3D: React.FC<Palm3DProps> = ({
   const [viewPreset, setViewPreset] = useState<ViewPreset>('front');
   const [hoveredInfo, setHoveredInfo] = useState<{ label: string; color: string } | null>(null);
   const [meshLoaded, setMeshLoaded] = useState(false);
+  // No WebGL on this phone: a still drawing and a line in place of the 3D hand (not an endless
+  // "loading" pill).
+  const [glFailed, setGlFailed] = useState(false);
 
   const mountsRef = useRef(mounts);
   const linesRef = useRef(lines);
@@ -364,6 +371,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       renderer.toneMappingExposure = 1.06;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
     } catch {
+      setGlFailed(true);
       return;
     }
 
@@ -1065,7 +1073,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
               key={id}
               type="button"
               onClick={() => setViewPreset(id)}
-              className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
+              className={`${HUD_HIT} px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
                 viewPreset === id
                   ? 'bg-amber-400 text-slate-950 border-amber-300 shadow'
                   : 'bg-slate-950/75 text-slate-200 border-white/15 hover:border-amber-400/50'
@@ -1080,7 +1088,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
             onClick={() => {
               setVisualMode((m) => (m === 'skin' ? 'relief' : m === 'relief' ? 'holo' : 'skin'));
             }}
-            className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
+            className={`${HUD_HIT} px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
               visualMode === 'holo'
                 ? 'bg-sky-400 text-slate-950 border-sky-300 shadow'
                 : visualMode === 'relief'
@@ -1098,7 +1106,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
           <button
             type="button"
             onClick={() => setShowOverlayLines((v) => !v)}
-            className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
+            className={`${HUD_HIT} px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
               showOverlayLines
                 ? 'bg-amber-500/25 text-amber-200 border-amber-400/45'
                 : 'bg-slate-950/75 text-slate-400 border-white/15'
@@ -1110,7 +1118,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
           <button
             type="button"
             onClick={() => setShowLabels((v) => !v)}
-            className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
+            className={`${HUD_HIT} px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
               showLabels
                 ? 'bg-violet-500/30 text-violet-100 border-violet-400/50'
                 : 'bg-slate-950/75 text-slate-300 border-white/15 hover:border-white/30'
@@ -1122,7 +1130,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
           <button
             type="button"
             onClick={() => setAutoOrbit((v) => !v)}
-            className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
+            className={`${HUD_HIT} px-2 py-0.5 rounded-full text-[0.6875rem] font-bold border transition cursor-pointer ${
               autoOrbit
                 ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
                 : 'bg-slate-950/75 text-slate-400 border-white/15'
@@ -1133,7 +1141,16 @@ export const Palm3D: React.FC<Palm3DProps> = ({
         </div>
       </div>
 
-      {!meshLoaded && (
+      {glFailed && (
+        <div data-testid="palm-3d-still" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 px-6 text-center pointer-events-none">
+          <Hand className="h-24 w-24 text-amber-200/80" strokeWidth={1.25} aria-hidden="true" />
+          <div className="rounded-full bg-slate-950/80 border border-amber-400/30 px-3 py-1 text-xs font-bold text-amber-100">
+            {tx('ଏହି ଫୋନରେ 3D ଖୋଲିଲା ନାହିଁ। ରେଖା ଓ ପର୍ବତ ତଳେ ଦେଖନ୍ତୁ।', 'इस फ़ोन पर 3D नहीं खुला। रेखाएँ और पर्वत नीचे देखें।', '3D does not open on this phone. See the lines and mounts below.')}
+          </div>
+        </div>
+      )}
+
+      {!meshLoaded && !glFailed && (
         <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
           <div className="px-4 py-2 rounded-full bg-slate-950/80 border border-amber-400/30 text-xs font-bold text-amber-200 animate-pulse">
             {tx('3D ହସ୍ତ ଲୋଡ୍ ହେଉଛି...', '3D हस्त लोड हो रहा है...', 'Loading 3D Human Hand...')}
