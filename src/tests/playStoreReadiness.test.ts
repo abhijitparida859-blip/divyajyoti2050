@@ -53,7 +53,7 @@ describe('Step 7: Google Play Store Production Readiness & API 35 Compliance', (
 
     const policyHtml = fs.readFileSync(path.join(ROOT, 'public/privacy-policy.html'), 'utf8');
     expect(policyHtml).toContain('Google Play Billing');
-    expect(policyHtml).toContain('Delete / Reset All Local Data');
+    expect(policyHtml).toContain('Delete all data from this phone');
   });
 
   it('configures Android compileSdk 35, targetSdk 35, Play Billing v7.1.1, PrintManager, FileChooser & WebViewAssetLoader', () => {

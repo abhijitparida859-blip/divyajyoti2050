@@ -199,7 +199,7 @@ describe('For you today and the morning note', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('the morning note is off until the user turns it on', () => {
-    expect(loadDailyReminderSettings()).toEqual({ morning: false, morningTime: '06:30' });
+    expect(loadDailyReminderSettings()).toEqual({ morning: false, morningTime: '06:30', family: true });
     expect(buildDailyReminders('en', new Date(2026, 11, 17, 10), BBSR)).toHaveLength(0);
   });
 

@@ -37,6 +37,11 @@ Android build on his phone (RMX2001): it builds, installs and runs.
    land / house purchase, Mundan, Karnavedha; vehicle and naming days corrected. Still open, only
    with a published list to compare: Annaprashana and Vidyarambha (tried, several wrong days, so left
    out), and a check of Upanayana, business and Bhoomi Puja (rules unchanged, never compared).
+   **Page by page audit (owner's plan, 19 Dec 2026)**: for each page check every feature and its
+   data, say what to change, suggest new features, decide free / ad / paid, then build. Settings:
+   built on `feature/settings-redesign` (all free, no ads). Next: Panchang (first each state's
+   tithi, month, new year, Sankranti, festivals and muhurats against published lists), then
+   Calendar, Kundali, Milan, Planner, Mala / Meditation / Palm, Services.
 3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:
    free, ad, or paid, and the price. In the same pass decide notifications per feature (which ones
    notify, how long before, user can change it); build one shared notification system.

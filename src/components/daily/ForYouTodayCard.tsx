@@ -4,7 +4,7 @@
 // in the Android app, an optional morning note. Every line comes from the engine at the saved place
 // or from what the user did on this phone; a line with nothing to say is left out.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bell, BellOff, Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import { SevaIcon } from '../layout/SevaIcons';
 import { TwinkleStars } from '../common/TwinkleStars';
@@ -14,13 +14,8 @@ import { openJourney, openTithiYaad } from '../../core/ui/dailyScreens';
 import { DAILY_DATA_CHANGED_EVENT, dailyPlace, dateKey, daysBetween, localDigits, shortDate, whenWords } from '../../core/daily/dailyCommon';
 import { buildJourney, loadVratKept, toggleVratKept, upcomingVrats, type UpcomingVratDay } from '../../core/daily/sadhanaJourney';
 import { isTithiYaadKnown, loadTithiYaad, nextTithiYaad, occasionLine } from '../../core/family/tithiYaad';
-import {
-  MORNING_TIMES,
-  hasNativeReminders,
-  loadDailyReminderSettings,
-  morningTimeLabel,
-  saveDailyReminderSettings,
-} from '../../core/daily/dailyReminders';
+import { hasNativeReminders } from '../../core/daily/dailyReminders';
+import { MorningNoteSwitch, useReminderSettings } from './ReminderSwitches';
 import { ReminderPermissionCard } from './ReminderPermissionCard';
 import { FestivalTodayBlock } from './FestivalTodayBlock';
 
@@ -54,7 +49,7 @@ export const ForYouTodayCard: React.FC<{
   }, [now, place, language]);
   const [rev, setRev] = useState(0);
   const [vrats, setVrats] = useState<UpcomingVratDay[] | null>(null);
-  const [settings, setSettings] = useState(loadDailyReminderSettings);
+  const [settings] = useReminderSettings();
   const native = hasNativeReminders();
 
   useEffect(() => {
@@ -185,46 +180,7 @@ export const ForYouTodayCard: React.FC<{
         {/* Android app: an optional note every morning */}
         {native && (
           <>
-            <button
-              type="button"
-              aria-pressed={settings.morning}
-              data-testid="for-you-morning"
-              onClick={() => {
-                const next = { ...settings, morning: !settings.morning };
-                setSettings(next);
-                saveDailyReminderSettings(next);
-              }}
-              className={rowClass}
-            >
-              {settings.morning ? <Bell className="h-5 w-5 text-dj-accent" aria-hidden="true" /> : <BellOff className="h-5 w-5 text-dj-muted" aria-hidden="true" />}
-              <span className="min-w-0 flex-1 text-sm">
-                <span className="block font-semibold">{L('ପ୍ରତି ସକାଳେ ମନେ ପକାନ୍ତୁ', 'हर सुबह याद दिलाएँ', 'A note every morning')}</span>
-                <span className="block text-xs text-dj-muted">
-                  {settings.morning ? morningTimeLabel(language, settings.morningTime) : L('ବନ୍ଦ', 'बंद', 'Off')}
-                </span>
-              </span>
-            </button>
-            {settings.morning && (
-              <div className="flex gap-1.5 overflow-x-auto no-scrollbar" data-testid="for-you-morning-times">
-                {MORNING_TIMES.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    aria-pressed={settings.morningTime === t}
-                    onClick={() => {
-                      const next = { ...settings, morningTime: t };
-                      setSettings(next);
-                      saveDailyReminderSettings(next);
-                    }}
-                    className={`min-h-[2.75rem] shrink-0 rounded-full border px-3 text-sm font-semibold cursor-pointer ${
-                      settings.morningTime === t ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface'
-                    }`}
-                  >
-                    {morningTimeLabel(language, t)}
-                  </button>
-                ))}
-              </div>
-            )}
+            <MorningNoteSwitch testId="for-you-morning" />
             <ReminderPermissionCard show={settings.morning} />
           </>
         )}

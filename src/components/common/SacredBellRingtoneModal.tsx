@@ -32,6 +32,7 @@ export const SacredBellRingtoneModal: React.FC<SacredBellRingtoneModalProps> = (
   };
   return (
     <BottomSheet
+      backKey="djBell"
       open={open}
       onClose={close}
       title={NOTIFICATION_SOUND_TITLE[language]}

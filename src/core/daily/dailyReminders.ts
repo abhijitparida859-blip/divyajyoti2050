@@ -18,6 +18,8 @@ export interface DailyReminderSettings {
   morning: boolean;
   /** 'HH:MM', 24-hour. */
   morningTime: string;
+  /** Family Tithi dates (on until the user turns them all off; each date also has its own switch). */
+  family: boolean;
 }
 
 export const MORNING_TIMES = ['05:30', '06:00', '06:30', '07:00', '07:30', '08:00'] as const;
@@ -25,7 +27,7 @@ export const MORNING_TIMES = ['05:30', '06:00', '06:30', '07:00', '07:30', '08:0
 export function loadDailyReminderSettings(): DailyReminderSettings {
   const s = readJson<Partial<DailyReminderSettings>>(DAILY_REMINDER_KEY, {});
   const time = typeof s.morningTime === 'string' && /^\d{2}:\d{2}$/.test(s.morningTime) ? s.morningTime : '06:30';
-  return { morning: s.morning === true, morningTime: time };
+  return { morning: s.morning === true, morningTime: time, family: s.family !== false };
 }
 
 export function saveDailyReminderSettings(s: DailyReminderSettings): void {
@@ -69,7 +71,7 @@ export function morningReminders(lang: Lang, now: Date, place: DailyPlace, time:
 /** Everything to send: Family Tithi dates plus the morning notes when turned on. */
 export function buildDailyReminders(lang: Lang, now: Date, place: DailyPlace = dailyPlace()): PlannedReminder[] {
   const s = loadDailyReminderSettings();
-  const list = [...tithiYaadReminders(lang, loadTithiYaad(), now, place)];
+  const list = s.family ? [...tithiYaadReminders(lang, loadTithiYaad(), now, place)] : [];
   if (s.morning) list.push(...morningReminders(lang, now, place, s.morningTime));
   return list.sort((a, b) => a.at - b.at).slice(0, 120);
 }

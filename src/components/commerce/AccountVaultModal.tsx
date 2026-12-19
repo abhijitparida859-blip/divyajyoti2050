@@ -84,7 +84,6 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
   const [studioQrLink, setStudioQrLink] = useState(state.acharyaBranding.qrLink || '');
   const [brandingEnabled, setBrandingEnabled] = useState(state.acharyaBranding.enabled);
   const [logoDataUrl, setLogoDataUrl] = useState(state.acharyaBranding.logoDataUrl || '');
-  const [confirmDataWipe, setConfirmDataWipe] = useState(false);
   const [showLegalNotices, setShowLegalNotices] = useState(false);
 
   useEffect(() => {
@@ -913,47 +912,6 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
                     <span>{L('Google Play କ୍ରୟ ପୁନଃସ୍ଥାପନ (Restore Purchases)', 'Google Play खरीदारी बहाल करें (Restore Purchases)', 'Restore Google Play Purchases')}</span>
                   </button>
 
-                  {!confirmDataWipe ? (
-                    <button
-                      type="button"
-                      data-testid="delete-local-data-btn"
-                      onClick={() => setConfirmDataWipe(true)}
-                      className="w-full py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-bold text-rose-300 flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{L('ସମସ୍ତ ସ୍ଥାନୀୟ ଡାଟା ଡିଲିଟ୍ କରନ୍ତୁ', 'सभी स्थानीय डेटा हटाएँ (Delete Local Data)', 'Delete / Reset All Local Data')}</span>
-                    </button>
-                  ) : (
-                    <div className="rounded-xl bg-rose-950/60 border border-rose-400/50 p-2.5 space-y-2 text-xs">
-                      <p className="text-rose-200 font-semibold">
-                        {L(
-                          'ନିଶ୍ଚିତ କି? ଏହା ଡିଭାଇସ୍‌ରେ ସେଭ୍ ହୋଇଥିବା ସମସ୍ତ କୁଣ୍ଡଳୀ ଓ ସେଟିଂସ୍ ଲିଭାଇଦେବ।',
-                          'क्या आप निश्चित हैं? इससे डिवाइस पर सहेजी गई सभी कुण्डलियाँ व सेटिंग्स मिट जाएँगी।',
-                          'Are you sure? This permanently erases all locally saved Kundalis, preferences, and branding on this device.'
-                        )}
-                      </p>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            entitlementService.deleteAllLocalUserData();
-                            setConfirmDataWipe(false);
-                            showToast(L('✓ ସମସ୍ତ ସ୍ଥାନୀୟ ଡାଟା ସଫା ହେଲା।', '✓ सभी स्थानीय डेटा मिटा दिया गया।', '✓ All local device data erased.'));
-                          }}
-                          className="flex-1 py-1.5 rounded-lg bg-rose-500 text-white font-black cursor-pointer"
-                        >
-                          {L('ହଁ, ଡିଲିଟ୍ କରନ୍ତୁ', 'हाँ, मिटाएँ', 'Yes, Erase All')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDataWipe(false)}
-                          className="flex-1 py-1.5 rounded-lg bg-white/10 text-slate-200 font-bold cursor-pointer"
-                        >
-                          {L('ରଦ୍ଦ', 'रद्द करें', 'Cancel')}
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </div>
               </div>
 
