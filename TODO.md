@@ -1,0 +1,64 @@
+# DivyaJyoti — what is left (for a local Claude Code session)
+
+Read this first, then `CLAUDE.md` (the full handoff: how every page is built, rules, tests).
+State on 19 Dec 2026: all work so far (PRs #7–#36) is merged into `main`. The owner checked the
+Android build on his phone (RMX2001): it builds, installs and runs.
+
+## Rules the owner set (always)
+- Merge to `main` only when the owner says so. Work on a feature branch, open a draft PR.
+- Redesigns and big new features: show mockups / a written plan first, build only after his yes.
+- No made-up data anywhere: no sample charts, no invented verses or times, no "100% / authentic /
+  certified" claims. Name the source of every reading; disclaimers live in Settings → About.
+- No payment logic until prices are decided (the app is all free and ads are off for now:
+  `src/core/commerce/freeForNow.ts`).
+- Every user-facing text in Odia, Hindi and English; state data stays in its own state.
+- Never put passwords, keystores, `key.properties` or `google-services.json` in git (they are in
+  `.gitignore`).
+- Before finishing: `npx tsc --noEmit`, `npx vitest run`, `npm run build`, `node setup_android.cjs`.
+
+## Owner's own steps (outside the code)
+1. Play Console: create the app with package `in.divyajyoti.panchang`.
+2. After the first upload, copy the Play app-signing SHA-1 and add it as a third Android OAuth
+   client in Google Cloud (release and debug clients already exist).
+3. Google Cloud OAuth consent screen: move it from Testing to In production before launch
+   (scope is `drive.file` only).
+4. Firebase Crashlytics: press "Enable Crashlytics" in the Firebase console if it asks, then
+   check that the first test crash arrives.
+5. Keep a safe copy of the upload keystore and its passwords outside the PC. If it is lost, app
+   updates on Play become very hard.
+6. Play declaration forms: exact alarms and full-screen alarm (Planner alarm), camera (Palm),
+   data safety form (match `public/privacy-policy.html`).
+
+## Work left before launch (in this order)
+1. **Test Drive backup on a real phone** (Settings → Backup). OAuth is set up; no code change was
+   needed for Android. A Web client id (`VITE_GOOGLE_CLIENT_ID`) is needed only for backup in the
+   browser version.
+2. **More muhurats (audit point 16)**: add more ceremony-day types to
+   `src/core/panjika/samskaraMuhurta.ts`. Check each against a published list (Drik Panchang
+   blocked the cloud browser; open it in the owner's own browser). Do not add a type whose dates
+   do not match a published list.
+3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:
+   free, ad, or paid, and the price. In the same pass decide notifications per feature (which ones
+   notify, how long before, user can change it); build one shared notification system.
+4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
+   paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
+5. **Screenshot block**: suggested only on paid pages (Android `FLAG_SECURE`), not app-wide. The
+   owner has not answered yet; ask before building.
+6. **Data safety, feedback, donation plan (audit point 20)**: plan only, owner agreed to the
+   plan. Check Google Play payment policy before any donation option.
+7. **Low-end phone performance**: deep check only after all design and features are done
+   (lazy loading, light mode).
+
+## After launch (owner's words)
+- Per-state regional calendar design for all 36 states / UTs and more Indian languages.
+- Granth library: public-domain stotram / Purana / Gita texts (old public-domain editions only,
+  proofread), a few free, paid bundles later.
+- 360° photo tour: India list first (owner's list of 100), world list later; open-licence photos.
+- Daily 12-rashi audio as a two-voice talk (Sarvam Bulbul looked best for Odia; needs storage).
+- RSVP for wedding invitations (Firebase), only once the app earns money.
+- Income and AI-era plan (audit point 19): owner agreed; follow its timeline.
+
+## Where things are
+- Android sources: `native/android/` (copied by `setup_android.cjs`; never edit `android/` by hand).
+- Release signing reads `android/key.properties` only if it exists (on the owner's PC).
+- Crash reports switch on only when `native/android/google-services.json` is present.
