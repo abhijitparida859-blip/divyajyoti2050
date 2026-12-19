@@ -36,6 +36,7 @@ import { useBackToClose } from './core/ui/useBackToClose';
 import { useVisibilitySafeInterval } from './core/perf/useFrameThrottle';
 import { getSavedUserLocation, LOCATION_CHANGED_EVENT } from './core/geo/mobileLocationService';
 import { inferStateFromLocation, ODISHA_CITIES } from './core/panjika/odia_calendar_engine';
+import { reportWebError } from './core/crash/crashReports';
 
 // Code-split heavy secondary suites so initial PC & Mobile boot parses <40% JS and uses minimal RAM
 const KundaliRenderer = lazy(() => import('./components/jataka/KundaliRenderer').then(m => ({ default: m.KundaliRenderer })));
@@ -72,6 +73,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('Error caught by boundary:', error, errorInfo);
+    reportWebError(error);
   }
 
   render() {

@@ -22,6 +22,7 @@ import { useI18n, type Language } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { useCommerce } from '../../core/commerce/useCommerce';
+import { CrashReportsSwitch } from './CrashReportsSwitch';
 import {
   LOCATION_CHANGED_EVENT,
   getSavedUserLocation,
@@ -407,6 +408,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
               setFeedbackOpen(true);
             }}
           />
+          <CrashReportsSwitch language={language} />
           <RowButton
             icon={<Info className="w-6 h-6" />}
             testId="settings-about-btn"
