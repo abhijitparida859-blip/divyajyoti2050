@@ -45,7 +45,7 @@ export function milanCoverContents(edition: MilanPdfEdition, lang: Lang): { page
   }
   return [
     { page: 1, title: T(lang, 'ଦୁହିଁଙ୍କ କୁଣ୍ଡଳୀ ଓ ଅଷ୍ଟକୂଟ ଗୁଣ ମେଳକ', 'दोनों की कुण्डली व अष्टकूट गुण मिलान', 'Both charts & Ashtakoota Guna match') },
-    { page: 2, title: T(lang, 'ମଣ୍ଡଳ, ନବାଂଶ, କଳତ୍ର ଓ ଜୀବନର ୮ କ୍ଷେତ୍ର', 'मंडल, नवांश, कलत्र व जीवन के ८ क्षेत्र', 'Mandala, Navamsha, Kalatra & 8 life areas') },
+    { page: 2, title: T(lang, 'ମଣ୍ଡଳ, ନବାଂଶ, କଳତ୍ର ଓ ଜୀବନର ୬ କ୍ଷେତ୍ର', 'मंडल, नवांश, कलत्र व जीवन के ६ क्षेत्र', 'Mandala, Navamsha, Kalatra & 6 life areas') },
     { page: 3, title: T(lang, 'ଦୋଷ, ଗ୍ରହ, ବିବାହ ମୁହୂର୍ତ୍ତ ଓ ଉପାୟ', 'दोष, ग्रह, विवाह मुहूर्त व उपाय', 'Doshas, planets, wedding days & remedies') },
     { page: 4, title: T(lang, 'ଦାମ୍ପତ୍ୟ ଫଳ, ଦଶା ସମୟ ଓ ଶାସ୍ତ୍ରୀୟ ଉପାୟ', 'दांपत्य फल, दशा समय व शास्त्रीय उपाय', 'Married life, Dasha timeline & remedies') },
   ];

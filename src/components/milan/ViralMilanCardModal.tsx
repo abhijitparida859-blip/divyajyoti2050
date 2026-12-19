@@ -124,8 +124,9 @@ export const ViralMilanCardModal: React.FC<Props> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const loveInfo = result.loveMarriageAnalysis;
-  const heroPct = isLoveMode && loveInfo ? loveInfo.soulmateScore : result.compatibilityIndex;
-  const d9Score = result.navamshaCompatibility?.score ?? 70;
+  // Shastra check: the hero % is the plain Ashtakoot Guna % (no made-up soulmate or D9 score).
+  const heroPct = result.percentage;
+  const doshaLeft = result.doshaChecks.filter(d => d.active && !d.cancelled).length;
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
@@ -247,11 +248,9 @@ export const ViralMilanCardModal: React.FC<Props> = ({
       const colW = (W - 144 - 32) / 3;
       const pillars = [
         {
-          k: isLoveMode
-            ? L('ଆତ୍ମ-ସଂଯୋଗ', 'आत्म-साथी बल', 'SOULMATE SYNC')
-            : L('ସମଗ୍ର ସୂଚକ', 'समग्र सूचक', 'HOLISTIC SYNC'),
+          k: L('ଗୁଣ ପ୍ରତିଶତ', 'गुण प्रतिशत', 'GUNA %'),
           v: `${formatNumber(heroPct)}%`,
-          sub: L('ପ୍ରେମ ଓ ଧର୍ମ ବଳ', 'प्रेम व धर्म बल', 'Heart & Dharma'),
+          sub: L('ଅଷ୍ଟକୂଟ', 'अष्टकूट', 'Ashtakoot'),
         },
         {
           k: L('ଅଷ୍ଟକୂଟ ଗୁଣ', 'अष्टकूट गुण', 'ASHTAKOOT GUNA'),
@@ -259,9 +258,9 @@ export const ViralMilanCardModal: React.FC<Props> = ({
           sub: tVerdict(result.verdict),
         },
         {
-          k: L('ନବାଂଶ (D9) ବଳ', 'नवांश (D9) बल', 'D9 NAVAMSHA'),
-          v: `${formatNumber(d9Score)}%`,
-          sub: L('ବିବାହ ଭାଗ୍ୟ', 'दाम्पत्य भाग्य', 'Marital Destiny'),
+          k: L('ବାକି ଦୋଷ', 'बाकी दोष', 'DOSHA LEFT'),
+          v: formatNumber(doshaLeft),
+          sub: L('ପରିହାର ପରେ', 'परिहार के बाद', 'After parihar'),
         },
       ];
 
@@ -303,7 +302,7 @@ export const ViralMilanCardModal: React.FC<Props> = ({
         L(
           '✦ ଶାସ୍ତ୍ରୀୟ ପ୍ରେମ ଓ ବିବାହ ମେଳକ ମୁଖ୍ୟ ବିନ୍ଦୁ',
           '✦ शास्त्रीय प्रेम एवं दाम्पत्य मिलान मुख्य बिंदु',
-          '✦ AUTHENTIC VEDIC COMPATIBILITY HIGHLIGHTS'
+          '✦ KUNDALI MILAN HIGHLIGHTS'
         ),
         104,
         728
@@ -321,11 +320,6 @@ export const ViralMilanCardModal: React.FC<Props> = ({
 
       const rows = [
         `★ ${L('ନିର୍ଣ୍ଣୟ:', 'निर्णय:', 'Verdict:')} ${badgeVerdict}`,
-        `★ ${L('ସପ୍ତମ କଳତ୍ର ବଳ:', 'सप्तम कलत्र बल:', '7th Kalatra Strength:')} ${formatNumber(
-          result.kalatraAnalysis?.score ?? 72
-        )}%  •  ${L('ସମ୍ବାଦ ବଳ:', 'संवाद बल:', 'Dialogue Sync:')} ${formatNumber(
-          loveInfo?.communicationSync ?? 75
-        )}%`,
         dkNote ? `★ ${dkNote}` : '',
         bestWindow
           ? `★ ${L('ଶୁଭ ବିବାହ / ଆଲୋଚନା ତିଥି:', 'शुभ विवाह / चर्चा मुहूर्त:', 'Auspicious Dates:')} ${bestWindow}`
@@ -414,7 +408,7 @@ export const ViralMilanCardModal: React.FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, theme, result, isLoveMode, language, heroPct, d9Score, formatNumber, tNakshatra, tRashi, tVerdict]);
+  }, [open, theme, result, isLoveMode, language, heroPct, doshaLeft, formatNumber, tNakshatra, tRashi, tVerdict]);
 
   if (!open || typeof document === 'undefined') return null;
 
@@ -468,7 +462,7 @@ export const ViralMilanCardModal: React.FC<Props> = ({
         `💞 ${result.groomName} ❤️ ${result.brideName} — दिव्यज्योति प्रेम व कुण्डली मिलान (${formatNumber(
           heroPct
         )}% • ${formatNumber(result.totalScore)}/${formatNumber(36)} गुण)\nअपनी जोड़ी का मुफ़्त मिलान यहाँ देखें: ${PLAY_STORE_URL}`,
-        `💞 ${result.groomName} ❤️ ${result.brideName} — DivyaJyoti Love & Kundali Match (${heroPct}% Soulmate Sync • ${result.totalScore}/36 Guna)\nCheck your free couple compatibility on Google Play: ${PLAY_STORE_URL}`
+        `💞 ${result.groomName} ❤️ ${result.brideName} — DivyaJyoti Love & Kundali Match (${heroPct}% • ${result.totalScore}/36 Guna)\nCheck your free couple compatibility on Google Play: ${PLAY_STORE_URL}`
       );
 
       const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
@@ -525,7 +519,7 @@ export const ViralMilanCardModal: React.FC<Props> = ({
                 {L(
                   'WhatsApp / Insta ଯୋଡ଼ି ମେଳକ ଷ୍ଟାଟସ୍ କାର୍ଡ',
                   'WhatsApp / Insta कपल मिलान स्टेटस कार्ड',
-                  'WhatsApp / Insta Couple Soulmate Card'
+                  'WhatsApp / Insta Couple Match Card'
                 )}
               </h3>
               <p className="text-[11px] text-slate-400">
