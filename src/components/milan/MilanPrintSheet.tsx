@@ -14,6 +14,7 @@ import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBr
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 
 import { fitMilanPages } from '../../core/ui/sheetFit';
+import { MilanPdfCover } from './MilanPdfCover';
 
 export type MilanPdfTheme = 'sindoor_gold' | 'rose_prem' | 'kashi_saffron' | 'royal_indigo';
 export type MilanPdfEdition = 'grantha_4p' | 'love_2p' | 'summary_1p';
@@ -587,7 +588,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
   useIsomorphicLayoutEffect(() => {
     const root = sheetRef.current;
     if (!root) return;
-    fitMilanPages(Array.from(root.querySelectorAll<HTMLElement>('.milan-sheet-page')));
+    fitMilanPages(Array.from(root.querySelectorAll<HTMLElement>('.milan-sheet-page:not(.milan-sheet-cover)')));
   }, [result, langKey, activePageFilter, previewMode]);
 
   const statusLabel = (s: string) => {
@@ -749,6 +750,30 @@ export const MilanPrintSheet: React.FC<Props> = ({
             : "'Outfit', 'Noto Sans Oriya', sans-serif",
       }}
     >
+      {/* ================= FRONT COVER (not numbered, never scaled) ================= */}
+      <div className={`milan-sheet-page milan-sheet-cover ${activePageFilter !== 0 && activePageFilter !== 1 ? 'milan-page-screen-hidden' : ''}`} style={{ padding: 0 }}>
+        <MilanPdfCover
+          result={result}
+          language={langKey}
+          theme={pdfTheme}
+          edition={edition}
+          formatNumber={(v) => formatNumber(String(v))}
+          kootaName={(k) => k.name[langKey] || k.name.en}
+          rashi={(sign) => tRashi(sign)}
+          nakshatra={(n) => tNakshatra(n)}
+          verdict={tVerdict(result.verdict)}
+          invocation={
+            isOdishaPrint
+              ? langKey === 'or' ? '॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ ॥ ॥ ଶ୍ରୀଜଗନ୍ନାଥାୟ ନମଃ ॥' : langKey === 'hi' ? '॥ श्री गणेशाय नमः ॥ ॥ श्री जगन्नाथाय नमः ॥' : '॥ SRI GANESHAYA NAMAH ॥ ॥ SRI JAGANNATHAYA NAMAH ॥'
+              : langKey === 'or' ? '॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ ॥' : langKey === 'hi' ? '॥ श्री गणेशाय नमः ॥' : '॥ SRI GANESHAYA NAMAH ॥'
+          }
+          logoUrl={acharyaBrand?.logoDataUrl || brandLogoUrl}
+          groomLine={[groomBirth, groomCity].filter(Boolean).join(' · ')}
+          brideLine={[brideBirth, brideCity].filter(Boolean).join(' · ')}
+          madeOn={genDate}
+        />
+      </div>
+
       {/* ================= PAGE 1: ROYAL COVER BANNER + PROFILES + DUAL KUNDALIS + 8-KOOTA ================= */}
       <div className={`milan-sheet-page milan-sheet-page-1 ${activePageFilter !== 0 && activePageFilter !== 1 ? 'milan-page-screen-hidden' : ''}`}>
         <div className="milan-page-border-frame">
@@ -815,10 +840,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
                         ? acharyaBrand.studioName
                         : edition === 'love_2p'
                         ? langKey === 'or'
-                          ? 'ପ୍ରେମ ବିବାହ ଓ ପରିବାର ସମ୍ମତି ଶାସ୍ତ୍ରୀୟ ପ୍ରମାଣପତ୍ର'
+                          ? 'ପ୍ରେମ ବିବାହ ଓ ପରିବାର ସମ୍ମତି ଶାସ୍ତ୍ରୀୟ ବିବରଣୀ'
                           : langKey === 'hi'
-                          ? 'प्रेम विवाह एवं परिवार सहमति शास्त्रीय प्रमाणपत्र'
-                          : 'Love Marriage & Family-Approval Shastric Certificate'
+                          ? 'प्रेम विवाह एवं परिवार सहमति शास्त्रीय रिपोर्ट'
+                          : 'Love Marriage & Family-Approval Shastra Report'
                         : langKey === 'or'
                         ? 'କୁଣ୍ଡଳୀ ଯୋଟକ ମେଳକ ବିବରଣୀ (ରାଜକୀୟ ଗ୍ରନ୍ଥ)'
                         : langKey === 'hi'
@@ -1159,9 +1184,9 @@ export const MilanPrintSheet: React.FC<Props> = ({
               {watermark && (
                 <div style={{ textAlign: 'center', fontSize: '8.2px', fontWeight: 800, color: '#92400e', marginTop: '3px' }}>
                   {langKey === 'or'
-                    ? '✦ ଦିବ୍ୟଜ୍ୟୋତି ମାଗଣା ସଂକ୍ଷିପ୍ତ ପ୍ରମାଣପତ୍ର • ସମ୍ପୂର୍ଣ୍ଣ ୪-ପୃଷ୍ଠା ଗ୍ରନ୍ଥ ପାଇଁ Google Play ଆପ୍ ଖୋଲନ୍ତୁ ✦'
+                    ? '✦ ଦିବ୍ୟଜ୍ୟୋତି ମାଗଣା ସଂକ୍ଷିପ୍ତ ବିବରଣୀ • ସମ୍ପୂର୍ଣ୍ଣ ୪-ପୃଷ୍ଠା ଗ୍ରନ୍ଥ ପାଇଁ Google Play ଆପ୍ ଖୋଲନ୍ତୁ ✦'
                     : langKey === 'hi'
-                    ? '✦ दिव्यज्योति निःशुल्क संक्षिप्त प्रमाणपत्र • संपूर्ण ४-पृष्ठ ग्रंथ हेतु Google Play ऐप खोलें ✦'
+                    ? '✦ दिव्यज्योति निःशुल्क संक्षिप्त रिपोर्ट • संपूर्ण ४-पृष्ठ ग्रंथ हेतु Google Play ऐप खोलें ✦'
                     : '✦ DivyaJyoti Free Summary Edition • Unlock Ad-Free 2P/4P Royal PDF in App ✦'}
                 </div>
               )}
@@ -1211,7 +1236,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                   <tr>
                     <th style={{ width: '26%' }}>{langKey === 'or' ? 'ପ୍ରେମ ଓ ଦାମ୍ପତ୍ୟ ସ୍ତମ୍ଭ' : langKey === 'hi' ? 'प्रेम व दांपत्य स्तंभ' : 'Couple Harmony Pillar'}</th>
                     <th style={{ width: '14%', textAlign: 'center' }}>{langKey === 'or' ? 'ଶକ୍ତି' : langKey === 'hi' ? 'बल' : 'Score'}</th>
-                    <th style={{ width: '60%' }}>{langKey === 'or' ? 'ସକାରାତ୍ମକ ଶାସ୍ତ୍ରୀୟ ଫଳାଫଳ' : langKey === 'hi' ? 'सकारात्मक शास्त्रीय फलादेश' : 'Authentic Vedic Insight'}</th>
+                    <th style={{ width: '60%' }}>{langKey === 'or' ? 'ସକାରାତ୍ମକ ଶାସ୍ତ୍ରୀୟ ଫଳାଫଳ' : langKey === 'hi' ? 'सकारात्मक शास्त्रीय फलादेश' : 'Vedic Insight'}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1759,7 +1784,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                   : 'Chapter 9 — Post-Marriage Married Life Forecast (Dampatya Jibana Phala)'}
               </span>
               <span className="milan-sec-sub-light">
-                {langKey === 'or' ? 'ପ୍ରକୃତ ଜ୍ୟୋତିଷ ଗଣନା' : langKey === 'hi' ? 'वास्तविक ज्योतिष गणना' : 'Real Chart Forecast'}
+                {langKey === 'or' ? 'ଗ୍ରହ ଆଧାରିତ ଗଣନା' : langKey === 'hi' ? 'ग्रह आधारित गणना' : 'Chart-based Forecast'}
               </span>
             </div>
 
@@ -1986,10 +2011,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
               <div style={{ fontSize: '8.4px', color: '#78350f', fontWeight: 700, marginTop: '1px' }}>
                 ✦ {result.groomName} ♡ {result.brideName} —{' '}
                 {langKey === 'or'
-                  ? 'ଦିବ୍ୟଜ୍ୟୋତି ୧୯୦୦–୨୧୫୦ ପ୍ରାମାଣିକ ବୈଦିକ ଜ୍ୟୋତିଷ ଗଣନା ପ୍ରମାଣପତ୍ର'
+                  ? 'ଦିବ୍ୟଜ୍ୟୋତି ଆପ୍‌ରେ ପ୍ରସ୍ତୁତ ବୈଦିକ ମେଳକ ବିବରଣୀ'
                   : langKey === 'hi'
-                  ? 'दिव्यज्योति 1900–2150 प्रामाणिक वैदिक ज्योतिष गणना प्रमाणपत्र'
-                  : 'DivyaJyoti 1900–2150 Authentic Sidereal Vedic Horoscope Certificate'}{' '}
+                  ? 'दिव्यज्योति ऐप से बनी वैदिक मिलान रिपोर्ट'
+                  : 'Vedic match report made with the DivyaJyoti app'}{' '}
                 ✦
               </div>
             </div>

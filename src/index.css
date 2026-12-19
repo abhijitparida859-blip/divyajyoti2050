@@ -85,16 +85,19 @@
     --dj-good: 110 231 183;
     --dj-bad: 253 164 175;
     --dj-info: 125 211 252;
+    --dj-pink: 249 168 212;
   }
   :root[data-dj-mode='light'] {
     --dj-good: 4 120 87;
     --dj-bad: 190 18 60;
     --dj-info: 3 105 161;
+    --dj-pink: 190 24 93;
   }
   :root[data-dj-theme='chandan-kesar'] {
     --dj-good: 4 98 70;
     --dj-bad: 160 18 48;
     --dj-info: 4 84 130;
+    --dj-pink: 162 20 80;
   }
 
   /* User text size (Settings → Text size). Screen only, so A4 print layouts never change. */

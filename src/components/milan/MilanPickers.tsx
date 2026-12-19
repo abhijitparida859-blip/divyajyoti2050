@@ -34,11 +34,12 @@ const parseDate = (s: string): { y: number; m: number; d: number } => {
 };
 
 /** ============ ADVANCE DATE PICKER (calendar popup, Odia/Hi/En) ============ */
-export const MilanDatePicker: React.FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => {
+export const MilanDatePicker: React.FC<{ value: string; onChange: (v: string) => void; empty?: boolean }> = ({ value, onChange, empty = false }) => {
   const { language, formatNumber } = useI18n();
   const init = parseDate(value);
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState({ y: init.y, m: init.m });
+  // A blank picker (new user) opens the calendar on a neutral year, never on a made-up birth date.
+  const [view, setView] = useState(() => (empty ? { y: 1995, m: 0 } : { y: init.y, m: init.m }));
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -58,16 +59,20 @@ export const MilanDatePicker: React.FC<{ value: string; onChange: (v: string) =>
 
   const sel = parseDate(value);
   const display = `${String(sel.d).padStart(2, '0')}/${String(sel.m + 1).padStart(2, '0')}/${sel.y}`;
-  const [typed, setTyped] = useState(() => formatNumber(display));
+  const [typed, setTyped] = useState(() => (empty ? '' : formatNumber(display)));
   const [focused, setFocused] = useState(false);
 
   useEffect(() => {
     const s = parseDate(value);
     const fmt = `${String(s.d).padStart(2, '0')}/${String(s.m + 1).padStart(2, '0')}/${s.y}`;
+    if (empty) {
+      if (!focused) setTyped('');
+      return;
+    }
     if (!focused) setTyped(formatNumber(fmt));
     // Sync calendar view so a typed date also updates the open calendar month/year
     setView(v => (v.y === s.y && v.m === s.m) ? v : { y: s.y, m: s.m });
-  }, [value, language, focused, formatNumber]);
+  }, [value, language, focused, formatNumber, empty]);
 
   // Direct typing: accept DD/MM/YYYY, DD-MM-YYYY, or YYYY-MM-DD (also converts Odia/Hindi digits)
   const commitTyped = (raw: string) => {
@@ -84,6 +89,8 @@ export const MilanDatePicker: React.FC<{ value: string; onChange: (v: string) =>
     if (y >= 1900 && y <= 2150 && m >= 1 && m <= 12 && d >= 1 && d <= maxDay) {
       onChange(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
       setTyped(formatNumber(`${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`));
+    } else if (empty) {
+      setTyped(raw.trim() ? raw : '');
     } else {
       const s = parseDate(value);
       setTyped(formatNumber(`${String(s.d).padStart(2, '0')}/${String(s.m + 1).padStart(2, '0')}/${s.y}`));
@@ -113,45 +120,46 @@ export const MilanDatePicker: React.FC<{ value: string; onChange: (v: string) =>
           onChange={e => setTyped(e.target.value)}
           onBlur={e => { setFocused(false); commitTyped(e.target.value); }}
           onKeyDown={e => { if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); } }}
-          className="flex-1 min-w-0 bg-cosmic-950 border border-slate-700 focus:border-cosmic-gold/60 rounded-xl px-2.5 py-2.5 text-xs text-slate-100 font-bold text-center focus:outline-none"
+          data-testid="milan-date-input"
+          className="min-h-[2.75rem] flex-1 min-w-0 bg-dj-surface-2 border border-dj-line focus:border-dj-accent/60 rounded-xl px-2.5 py-2.5 text-[0.875rem] text-dj-text font-bold text-center placeholder:text-dj-muted placeholder:font-semibold focus:outline-none"
         />
-        <button type="button" onClick={() => setOpen(o => !o)} title={language === 'or' ? 'କ୍ୟାଲେଣ୍ଡର ଖୋଲନ୍ତୁ' : language === 'hi' ? 'कैलेंडर खोलें' : 'Open calendar'} className="shrink-0 bg-cosmic-950 border border-slate-700 hover:border-cosmic-gold/60 rounded-xl px-2.5 py-2.5 text-cosmic-gold focus:outline-none">
+        <button type="button" onClick={() => setOpen(o => !o)} title={language === 'or' ? 'କ୍ୟାଲେଣ୍ଡର ଖୋଲନ୍ତୁ' : language === 'hi' ? 'कैलेंडर खोलें' : 'Open calendar'} className="flex h-11 w-11 shrink-0 items-center justify-center bg-dj-surface-2 border border-dj-line hover:border-dj-accent/60 rounded-xl text-dj-accent focus:outline-none">
           📅
         </button>
       </div>
       {open && (
-        <div className="absolute z-50 mt-1 w-64 bg-cosmic-900 border border-cosmic-gold/40 rounded-2xl p-3 shadow-2xl">
+        <div className="absolute z-50 mt-1 w-64 bg-dj-surface-2 border border-dj-accent/40 rounded-2xl p-3 shadow-2xl">
           {/* Year + Month quick nav */}
           <div className="flex items-center justify-between gap-1 mb-2">
-            <button type="button" onClick={() => setView(v => ({ ...v, y: v.y - 1 }))} title="Previous year" className="p-1 rounded-lg hover:bg-white/10 text-cosmic-gold text-xs font-black">«</button>
-            <button type="button" onClick={() => setView(v => v.m === 0 ? { y: v.y - 1, m: 11 } : { ...v, m: v.m - 1 })} title="Previous month" className="p-1 rounded-lg hover:bg-white/10 text-cosmic-gold"><ChevronLeft className="w-4 h-4" /></button>
+            <button type="button" onClick={() => setView(v => ({ ...v, y: v.y - 1 }))} title="Previous year" className="p-1 rounded-lg hover:bg-dj-line/40 text-dj-accent text-xs font-black">«</button>
+            <button type="button" onClick={() => setView(v => v.m === 0 ? { y: v.y - 1, m: 11 } : { ...v, m: v.m - 1 })} title="Previous month" className="p-1 rounded-lg hover:bg-dj-line/40 text-dj-accent"><ChevronLeft className="w-4 h-4" /></button>
             <div className="flex items-center gap-1">
               <select value={view.m} onChange={e => setView(v => ({ ...v, m: Number(e.target.value) }))} aria-label="Month"
-                className="bg-cosmic-950 border border-slate-700 rounded-lg px-1 py-1 text-[11px] text-slate-100 font-bold focus:outline-none focus:border-cosmic-gold/60">
+                className="bg-dj-surface-2 border border-dj-line rounded-lg px-1 py-1 text-[11px] text-dj-text font-bold focus:outline-none focus:border-dj-accent/60">
                 {months.map((mn, i) => <option key={i} value={i}>{mn}</option>)}
               </select>
               <select value={view.y} onChange={e => setView(v => ({ ...v, y: Number(e.target.value) }))} aria-label="Year"
-                className="bg-cosmic-950 border border-slate-700 rounded-lg px-1 py-1 text-[11px] text-slate-100 font-bold focus:outline-none focus:border-cosmic-gold/60">
+                className="bg-dj-surface-2 border border-dj-line rounded-lg px-1 py-1 text-[11px] text-dj-text font-bold focus:outline-none focus:border-dj-accent/60">
                 {years.map(y => <option key={y} value={y}>{formatNumber(y)}</option>)}
               </select>
             </div>
-            <button type="button" onClick={() => setView(v => v.m === 11 ? { y: v.y + 1, m: 0 } : { ...v, m: v.m + 1 })} title="Next month" className="p-1 rounded-lg hover:bg-white/10 text-cosmic-gold"><ChevronRight className="w-4 h-4" /></button>
-            <button type="button" onClick={() => setView(v => ({ ...v, y: v.y + 1 }))} title="Next year" className="p-1 rounded-lg hover:bg-white/10 text-cosmic-gold text-xs font-black">»</button>
+            <button type="button" onClick={() => setView(v => v.m === 11 ? { y: v.y + 1, m: 0 } : { ...v, m: v.m + 1 })} title="Next month" className="p-1 rounded-lg hover:bg-dj-line/40 text-dj-accent"><ChevronRight className="w-4 h-4" /></button>
+            <button type="button" onClick={() => setView(v => ({ ...v, y: v.y + 1 }))} title="Next year" className="p-1 rounded-lg hover:bg-dj-line/40 text-dj-accent text-xs font-black">»</button>
           </div>
           <div className="grid grid-cols-7 gap-0.5 mb-1">
-            {dow.map(w => <div key={w} className="text-[9px] text-slate-500 text-center font-bold">{w}</div>)}
+            {dow.map(w => <div key={w} className="text-[9px] text-dj-muted text-center font-bold">{w}</div>)}
           </div>
           <div className="grid grid-cols-7 gap-0.5">
             {cells.map((c, i) => (
               <button key={i} type="button" disabled={!c} onClick={() => c && pick(c)}
-                className={`h-7 rounded-lg text-[11px] font-bold transition-colors ${
+                className={`h-9 rounded-lg text-[0.75rem] font-bold transition-colors ${
                   !c ? 'invisible' :
-                  sel.y === view.y && sel.m === view.m && sel.d === c ? 'bg-cosmic-gold text-cosmic-950' :
-                  'text-slate-200 hover:bg-cosmic-gold/30'
+                  !empty && sel.y === view.y && sel.m === view.m && sel.d === c ? 'bg-dj-accent text-dj-on-accent' :
+                  'text-dj-text hover:bg-dj-accent/30'
                 }`}>{c ? formatNumber(c) : ''}</button>
             ))}
           </div>
-          <button type="button" onClick={goToday} className="mt-2 w-full py-1.5 rounded-lg bg-cosmic-gold/15 border border-cosmic-gold/40 text-cosmic-gold text-[11px] font-black hover:bg-cosmic-gold/25">
+          <button type="button" onClick={goToday} className="mt-2 w-full py-1.5 rounded-lg bg-dj-accent/15 border border-dj-accent/40 text-dj-accent text-[11px] font-black hover:bg-dj-accent/25">
             {language === 'or' ? 'ଆଜି' : language === 'hi' ? 'आज' : 'Today'}
           </button>
         </div>
@@ -162,7 +170,7 @@ export const MilanDatePicker: React.FC<{ value: string; onChange: (v: string) =>
 
 
 /** ============ ADVANCE TIME PICKER (hour/min/sec/AM-PM) ============ */
-export const MilanTimePicker: React.FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => {
+export const MilanTimePicker: React.FC<{ value: string; onChange: (v: string) => void; empty?: boolean }> = ({ value, onChange, empty = false }) => {
   const { language, formatNumber } = useI18n();
   const tokens = (value || '12:00:00').split(':').map(Number);
   const h24 = Number.isFinite(tokens[0]) && tokens[0] >= 0 && tokens[0] <= 23 ? Math.trunc(tokens[0]) : 12;
@@ -196,58 +204,67 @@ export const MilanTimePicker: React.FC<{ value: string; onChange: (v: string) =>
   })();
 
   return (
-    <div className="w-full min-w-0 rounded-xl border border-slate-700 bg-cosmic-950 px-2 py-2">
+    <div className="w-full min-w-0 rounded-xl border border-dj-line bg-dj-surface-2 px-2 py-2">
       <div className="flex min-w-0 items-center gap-1">
-        <Clock className="h-3.5 w-3.5 shrink-0 text-cosmic-gold" />
+        <Clock className="h-3.5 w-3.5 shrink-0 text-dj-accent" />
         <div className="flex min-w-0 flex-1 flex-wrap sm:flex-nowrap items-center gap-1">
           <select
             data-testid="milan-time-hour"
-            value={dispH}
+            value={empty ? '' : dispH}
             onChange={e => setTime(Number(e.target.value), dispM, dispS, isPM)}
             aria-label={label.h}
-            className="w-[44px] shrink-0 rounded-lg border border-slate-700 bg-cosmic-900 px-1 py-1 text-[11px] font-bold text-slate-100 focus:border-cosmic-gold/60 focus:outline-none cursor-pointer"
+            className="h-11 min-w-[3.25rem] shrink-0 rounded-lg border border-dj-line bg-dj-surface-2 px-1.5 text-[0.875rem] font-bold text-dj-text focus:border-dj-accent/60 focus:outline-none cursor-pointer"
           >
+            {empty && <option value="" disabled>--</option>}
             {hours.map(h => <option key={h} value={h}>{formatNumber(String(h).padStart(2, '0'))}</option>)}
           </select>
-          <span className="shrink-0 text-cosmic-gold font-black">:</span>
+          <span className="shrink-0 text-dj-accent font-black">:</span>
           <select
             data-testid="milan-time-minute"
-            value={dispM}
+            value={empty ? '' : dispM}
             onChange={e => setTime(dispH, Number(e.target.value), dispS, isPM)}
             aria-label={label.m}
-            className="w-[44px] shrink-0 rounded-lg border border-slate-700 bg-cosmic-900 px-1 py-1 text-[11px] font-bold text-slate-100 focus:border-cosmic-gold/60 focus:outline-none cursor-pointer"
+            className="h-11 min-w-[3.25rem] shrink-0 rounded-lg border border-dj-line bg-dj-surface-2 px-1.5 text-[0.875rem] font-bold text-dj-text focus:border-dj-accent/60 focus:outline-none cursor-pointer"
           >
+            {empty && <option value="" disabled>--</option>}
             {minsAndSecs.map(m => <option key={m} value={m}>{formatNumber(String(m).padStart(2, '0'))}</option>)}
           </select>
-          <span className="shrink-0 text-cosmic-gold font-black">:</span>
+          <span className="shrink-0 text-dj-accent font-black">:</span>
           <select
             data-testid="milan-time-second"
-            value={dispS}
+            value={empty ? '' : dispS}
             onChange={e => setTime(dispH, dispM, Number(e.target.value), isPM)}
             aria-label={label.s}
             title={language === 'or' ? 'ସେକେଣ୍ଡ (୦୦–୫୯)' : language === 'hi' ? 'सेकंड (००–५९)' : 'Seconds (00–59)'}
-            className="w-[44px] shrink-0 rounded-lg border border-amber-400/35 bg-cosmic-900 px-1 py-1 text-[11px] font-bold text-amber-200 focus:border-cosmic-gold/60 focus:outline-none cursor-pointer"
+            className="h-11 min-w-[3.25rem] shrink-0 rounded-lg border border-dj-accent/35 bg-dj-surface-2 px-1.5 text-[0.875rem] font-bold text-dj-accent focus:border-dj-accent/60 focus:outline-none cursor-pointer"
           >
+            {empty && <option value="" disabled>--</option>}
             {minsAndSecs.map(s => <option key={s} value={s}>{formatNumber(String(s).padStart(2, '0'))}</option>)}
           </select>
-          <div className="ml-auto flex shrink-0 overflow-hidden rounded-lg border border-slate-700">
-            <button type="button" onClick={() => setTime(dispH, dispM, dispS, false)} title="AM (00:00–11:59)" className={`px-1.5 py-1 text-[10px] font-black cursor-pointer transition-colors ${!isPM ? 'bg-cosmic-gold text-cosmic-950' : 'bg-cosmic-900 text-slate-300 hover:text-white'}`}>AM</button>
-            <button type="button" onClick={() => setTime(dispH, dispM, dispS, true)} title="PM (12:00–23:59)" className={`px-1.5 py-1 text-[10px] font-black cursor-pointer transition-colors ${isPM ? 'bg-cosmic-gold text-cosmic-950' : 'bg-cosmic-900 text-slate-300 hover:text-white'}`}>PM</button>
+          <div className="ml-auto flex shrink-0 overflow-hidden rounded-lg border border-dj-line">
+            <button type="button" onClick={() => setTime(dispH, dispM, dispS, false)} title="AM (00:00–11:59)" className={`min-h-[2.75rem] px-2.5 text-[0.75rem] font-black cursor-pointer transition-colors ${!empty && !isPM ? 'bg-dj-accent text-dj-on-accent' : 'bg-dj-surface-2 text-dj-text/85 hover:text-dj-text'}`}>AM</button>
+            <button type="button" onClick={() => setTime(dispH, dispM, dispS, true)} title="PM (12:00–23:59)" className={`min-h-[2.75rem] px-2.5 text-[0.75rem] font-black cursor-pointer transition-colors ${!empty && isPM ? 'bg-dj-accent text-dj-on-accent' : 'bg-dj-surface-2 text-dj-text/85 hover:text-dj-text'}`}>PM</button>
           </div>
         </div>
       </div>
-      <div className="mt-1 flex items-center justify-between text-[9.5px] font-semibold text-amber-300/85 px-0.5">
+      {empty ? (
+        <div className="mt-1 px-0.5 text-[0.6875rem] font-semibold text-dj-muted">
+          {language === 'or' ? 'ଜନ୍ମ ସମୟ ବାଛନ୍ତୁ' : language === 'hi' ? 'जन्म का समय चुनें' : 'Pick the birth time'}
+        </div>
+      ) : (
+      <div className="mt-1 flex items-center justify-between text-[0.6875rem] font-semibold text-dj-accent/85 px-0.5">
         <span>✦ {praharLabel}</span>
-        <span className="font-mono text-slate-400">
+        <span className="font-mono text-dj-muted">
           {formatNumber(String(h24).padStart(2, '0'))}:{formatNumber(String(dispM).padStart(2, '0'))}:{formatNumber(String(dispS).padStart(2, '0'))} ({language === 'or' ? 'ଘ:ମି:ସେ' : language === 'hi' ? 'घं:मि:से' : 'H:M:S'})
         </span>
       </div>
+      )}
     </div>
   );
 };
 
 /** ============ WORLD & ODISHA ADVANCED LOCATION SEARCH & CUSTOM VILLAGE BUILDER ============ */
-export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l: PlaceLocation) => void }> = ({ value, onChange }) => {
+export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l: PlaceLocation) => void; empty?: boolean }> = ({ value, onChange, empty = false }) => {
   const { language, formatNumber } = useI18n();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PlaceLocation[]>([]);
@@ -590,31 +607,45 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
 
   return (
     <div className="relative" ref={ref}>
-      {/* ============ 1. VISIBLE SELECTED CARD (Default View) ============ */}
-      {!isSearching ? (
-        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-cosmic-950 border border-slate-700/80 hover:border-cosmic-gold/50 transition-all shadow-inner group">
+      {/* ============ 0. NOTHING PICKED YET (new user: no made-up city) ============ */}
+      {empty && !isSearching ? (
+        <button
+          type="button"
+          data-testid="milan-place-empty"
+          onClick={() => { setIsSearching(true); setOpen(true); }}
+          className="flex min-h-[2.75rem] w-full items-center gap-2.5 rounded-xl border border-dashed border-dj-accent/50 bg-dj-surface-2 p-2.5 text-left"
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-dj-accent/30 bg-dj-accent/15 text-dj-accent">
+            <MapPin className="h-4 w-4" />
+          </span>
+          <span className="text-[0.8125rem] font-bold text-dj-muted">
+            {language === 'or' ? 'ଜନ୍ମ ସ୍ଥାନ ବାଛନ୍ତୁ' : language === 'hi' ? 'जन्म स्थान चुनें' : 'Pick the birth place'}
+          </span>
+        </button>
+      ) : !isSearching ? (
+        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-dj-surface-2 border border-dj-line hover:border-dj-accent/50 transition-all shadow-inner group">
           <button
             type="button"
             onClick={() => { setIsSearching(true); setOpen(true); }}
             className="flex items-center gap-2.5 min-w-0 text-left flex-1 cursor-pointer"
             title={language === 'or' ? 'ସ୍ଥାନ ବଦଳାଇବା ପାଇଁ କ୍ଲିକ୍ କରନ୍ତୁ' : language === 'hi' ? 'स्थान बदलने के लिए क्लिक करें' : 'Click to change location'}
           >
-            <div className="w-8 h-8 rounded-lg bg-cosmic-gold/15 border border-cosmic-gold/30 flex items-center justify-center shrink-0 text-cosmic-gold group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-dj-accent/15 border border-dj-accent/30 flex items-center justify-center shrink-0 text-dj-accent group-hover:scale-105 transition-transform">
               <MapPin className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-black text-slate-100 truncate">
+                <span className="text-xs font-black text-dj-text truncate">
                   {value.name[language as 'or'] || value.name.en}
                 </span>
-                <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold shrink-0">
+                <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-dj-good font-bold shrink-0">
                   {t.selected}
                 </span>
               </div>
-              <div className="text-[10px] text-slate-400 truncate flex items-center gap-1.5 mt-0.5">
+              <div className="text-[10px] text-dj-muted truncate flex items-center gap-1.5 mt-0.5">
                 <span>{[value.district?.[language as 'or'] || value.district?.en, value.state?.[language as 'or'] || value.state?.en].filter(Boolean).join(', ')}</span>
                 <span>•</span>
-                <span className="font-mono text-cosmic-gold/90">{formatCoordHemisphere(value.latitude, value.longitude)}</span>
+                <span className="font-mono text-dj-accent">{formatCoordHemisphere(value.latitude, value.longitude)}</span>
               </div>
             </div>
           </button>
@@ -623,10 +654,10 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
             <button
               type="button"
               onClick={() => { setIsSearching(true); setOpen(true); }}
-              className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-slate-700 text-slate-200 hover:text-white text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg bg-dj-surface-2 hover:bg-dj-line/40 border border-dj-line text-dj-text hover:text-dj-text text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
               title={t.change}
             >
-              <Edit3 className="w-3 h-3 text-cosmic-gold" />
+              <Edit3 className="w-3 h-3 text-dj-accent" />
               <span>{t.change}</span>
             </button>
 
@@ -634,7 +665,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
               type="button"
               onClick={useGPS}
               title={t.gps}
-              className="p-1.5 rounded-lg bg-cosmic-gold/15 hover:bg-cosmic-gold/25 border border-cosmic-gold/40 text-cosmic-gold transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg bg-dj-accent/15 hover:bg-dj-accent/25 border border-dj-accent/40 text-dj-accent transition-colors cursor-pointer"
             >
               {gpsLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Navigation className="w-3.5 h-3.5" />}
             </button>
@@ -653,7 +684,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                 setShowCustomModal(true);
               }}
               title={t.addCustom}
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-cosmic-gold/20 border border-slate-700 hover:border-cosmic-gold/40 text-amber-300 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg bg-dj-surface-2 hover:bg-dj-accent/20 border border-dj-line hover:border-dj-accent/40 text-dj-accent transition-colors cursor-pointer"
             >
               <PlusCircle className="w-3.5 h-3.5" />
             </button>
@@ -664,7 +695,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
         <div className="space-y-1.5">
           <div className="flex gap-1.5">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-cosmic-gold" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-dj-accent" />
               <input
                 ref={inputRef}
                 type="text"
@@ -673,9 +704,9 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                 onChange={e => onQuery(e.target.value)}
                 onFocus={() => setOpen(true)}
                 placeholder={t.ph}
-                className="w-full bg-cosmic-950 border border-cosmic-gold/60 focus:border-cosmic-gold rounded-xl pl-9 pr-8 py-2.5 text-xs text-slate-100 font-bold focus:outline-none shadow-lg shadow-amber-500/5"
+                className="w-full bg-dj-surface-2 border border-dj-accent/60 focus:border-dj-accent rounded-xl pl-9 pr-8 py-2.5 text-xs text-dj-text font-bold focus:outline-none shadow-lg shadow-amber-500/5"
               />
-              {loading && <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-cosmic-gold animate-spin" />}
+              {loading && <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-dj-accent animate-spin" />}
               {!loading && (
                 <button
                   type="button"
@@ -688,7 +719,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                       setOpen(false);
                     }
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-dj-muted hover:text-dj-text"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -699,7 +730,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
               type="button"
               onClick={useGPS}
               title={t.gps}
-              className="px-3 rounded-xl bg-cosmic-gold/15 border border-cosmic-gold/40 text-cosmic-gold hover:bg-cosmic-gold/25 transition-colors flex items-center gap-1.5 text-xs font-bold cursor-pointer shrink-0"
+              className="px-3 rounded-xl bg-dj-accent/15 border border-dj-accent/40 text-dj-accent hover:bg-dj-accent/25 transition-colors flex items-center gap-1.5 text-xs font-bold cursor-pointer shrink-0"
             >
               {gpsLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Navigation className="w-4 h-4" />}
               <span className="hidden sm:inline">GPS</span>
@@ -712,9 +743,9 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                 setShowCustomModal(true);
               }}
               title={t.addCustom}
-              className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-amber-500/20 to-yellow-400/20 hover:from-amber-500/30 hover:to-yellow-400/30 border border-cosmic-gold/40 text-amber-200 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0"
+              className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-amber-500/20 to-yellow-400/20 hover:from-amber-500/30 hover:to-yellow-400/30 border border-dj-accent/40 text-dj-accent text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0"
             >
-              <PlusCircle className="w-3.5 h-3.5 text-cosmic-gold" />
+              <PlusCircle className="w-3.5 h-3.5 text-dj-accent" />
               <span className="hidden sm:inline">{language === 'or' ? 'କଷ୍ଟମ୍' : language === 'hi' ? 'कस्टम' : 'Custom'}</span>
             </button>
           </div>
@@ -723,13 +754,13 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
 
       {/* ============ 3. RICH DROPDOWN (Unclipped z-[95], Quick Picks + Instant 180+ Local + Worldwide + Custom) ============ */}
       {open && isSearching && (
-        <div className="absolute left-0 right-0 z-[95] mt-1.5 w-full bg-[#090d1e] border-2 border-cosmic-gold/55 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden">
+        <div className="absolute left-0 right-0 z-[95] mt-1.5 w-full bg-[#090d1e] border-2 border-dj-accent/55 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden">
           {/* Quick Popular Picks Chips (when query is empty) */}
           {!query.trim() && (
-            <div className="p-3 border-b border-slate-800 bg-cosmic-900/40">
-              <div className="text-[10px] font-bold text-cosmic-gold uppercase tracking-wider mb-2 flex items-center justify-between">
+            <div className="p-3 border-b border-dj-line bg-dj-surface-2">
+              <div className="text-[10px] font-bold text-dj-accent uppercase tracking-wider mb-2 flex items-center justify-between">
                 <span>{t.popular}</span>
-                <span className="text-slate-400 text-[9px] font-normal">
+                <span className="text-dj-muted text-[9px] font-normal">
                   {language === 'or' ? 'ସମଗ୍ର ଭାରତ • ୧୯,୨୦୦+ ପିନ୍' : language === 'hi' ? 'संपूर्ण भारत • 19,200+ पिन' : 'All India • 19,200+ PINs Offline'}
                 </span>
               </div>
@@ -746,8 +777,8 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                     }}
                     className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
                       value.id === p.id
-                        ? 'bg-cosmic-gold text-cosmic-950 border-cosmic-gold shadow-sm'
-                        : 'bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border-slate-700/80 hover:border-cosmic-gold/40'
+                        ? 'bg-dj-accent text-dj-on-accent border-dj-accent shadow-sm'
+                        : 'bg-dj-surface-2 hover:bg-dj-line/40 text-dj-text/85 hover:text-dj-text border-dj-line hover:border-dj-accent/40'
                     }`}
                   >
                     {p.name[language as 'or'] || p.name.en}
@@ -763,13 +794,13 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
             <button
               type="button"
               onClick={useGPS}
-              className="w-full text-left px-3 py-2 rounded-xl bg-emerald-950/30 hover:bg-emerald-900/40 border border-emerald-500/25 transition-colors flex items-center justify-between mb-1 cursor-pointer group"
+              className="w-full text-left px-3 py-2 rounded-xl bg-dj-surface-2 hover:bg-emerald-900/40 border border-emerald-500/25 transition-colors flex items-center justify-between mb-1 cursor-pointer group"
             >
               <div className="flex items-center gap-2">
-                <Navigation className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
+                <Navigation className="w-4 h-4 text-dj-good group-hover:scale-110 transition-transform" />
                 <div>
-                  <span className="block text-xs font-black text-emerald-200">{t.gps}</span>
-                  <span className="block text-[9.5px] text-emerald-400/80">
+                  <span className="block text-xs font-black text-dj-good">{t.gps}</span>
+                  <span className="block text-[9.5px] text-dj-good/80">
                     {language === 'or'
                       ? 'ମୋବାଇଲ୍ ସେନ୍ସର୍ରୁ ସଠିକ୍ ଅକ୍ଷାଂଶ ଓ ଦ୍ରାଘିମା ନିଅନ୍ତୁ'
                       : language === 'hi'
@@ -778,7 +809,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                   </span>
                 </div>
               </div>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">
+              <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-dj-good font-bold shrink-0">
                 {language === 'or' ? 'ଲାଇଭ୍' : language === 'hi' ? 'लाइव' : 'Live'}
               </span>
             </button>
@@ -796,21 +827,21 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                 }}
                 className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-start gap-2.5 my-0.5 cursor-pointer ${
                   value.id === r.id
-                    ? 'bg-cosmic-gold/20 border border-cosmic-gold/50 text-white'
-                    : 'hover:bg-cosmic-gold/15 text-slate-200 border border-transparent'
+                    ? 'bg-dj-accent/20 border border-dj-accent/50 text-white'
+                    : 'hover:bg-dj-accent/15 text-dj-text border border-transparent'
                 }`}
               >
-                <MapPin className="w-3.5 h-3.5 text-cosmic-gold shrink-0 mt-0.5" />
+                <MapPin className="w-3.5 h-3.5 text-dj-accent shrink-0 mt-0.5" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-bold text-slate-100 truncate">
+                    <span className="text-xs font-bold text-dj-text truncate">
                       {r.name[language as 'or'] || r.name.en}
                     </span>
-                    <span className="text-[9px] text-cosmic-gold font-mono shrink-0">
+                    <span className="text-[9px] text-dj-accent font-mono shrink-0">
                       {formatCoordHemisphere(r.latitude, r.longitude)}
                     </span>
                   </div>
-                  <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                  <div className="text-[10px] text-dj-muted truncate mt-0.5">
                     {[r.district?.[language as 'or'] || r.district?.en, r.state?.[language as 'or'] || r.state?.en].filter(Boolean).join(', ')}
                     {r.pincode ? ` • PIN: ${formatNumber(r.pincode)}` : ''}
                   </div>
@@ -820,23 +851,23 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
 
             {/* No search results feedback */}
             {query.trim().length >= 2 && results.length === 0 && !loading && (
-              <div className="p-3 text-center text-xs text-slate-400 space-y-1">
+              <div className="p-3 text-center text-xs text-dj-muted space-y-1">
                 <p>{t.none}</p>
               </div>
             )}
           </div>
 
           {/* Bottom Sticky Action: Add Custom Village */}
-          <div className="p-2 border-t border-slate-800 bg-cosmic-950 flex items-center justify-between gap-2">
+          <div className="p-2 border-t border-dj-line bg-dj-surface-2 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
                 setCustomName(query.trim());
                 setShowCustomModal(true);
               }}
-              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500/20 via-cosmic-gold/20 to-yellow-400/20 hover:from-amber-500/30 hover:to-yellow-400/30 border border-cosmic-gold/40 text-amber-200 text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md"
+              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500/20 via-cosmic-gold/20 to-yellow-400/20 hover:from-amber-500/30 hover:to-yellow-400/30 border border-dj-accent/40 text-dj-accent text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md"
             >
-              <PlusCircle className="w-4 h-4 text-cosmic-gold" />
+              <PlusCircle className="w-4 h-4 text-dj-accent" />
               <span>{query.trim() ? `➕ "${query.trim()}" ${language === 'or' ? 'ସ୍ଥାନକୁ ଯୋଡ଼ନ୍ତୁ' : language === 'hi' ? 'को कस्टम स्थान जोड़ें' : 'Add Custom Place'}` : t.addCustom}</span>
             </button>
           </div>
@@ -849,31 +880,31 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
           className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200"
           onClick={(e) => { if (e.target === e.currentTarget) setShowCustomModal(false); }}
         >
-          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-gradient-to-b from-cosmic-900 to-cosmic-950 border-2 border-cosmic-gold/50 rounded-3xl p-5 sm:p-6 shadow-2xl relative text-slate-100 space-y-4">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-gradient-to-b from-cosmic-900 to-cosmic-950 border-2 border-dj-accent/50 rounded-3xl p-5 sm:p-6 shadow-2xl relative text-dj-text space-y-4">
             <button
               type="button"
               onClick={() => setShowCustomModal(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="absolute top-4 right-4 p-1.5 rounded-xl text-dj-muted hover:text-dj-text hover:bg-dj-line/40 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div>
-              <div className="flex items-center gap-2 text-cosmic-gold text-xs font-bold uppercase tracking-wider mb-1">
+              <div className="flex items-center gap-2 text-dj-accent text-xs font-bold uppercase tracking-wider mb-1">
                 <Sparkles className="w-4 h-4" />
                 <span>{language === 'or' ? 'ଉନ୍ନତ ସ୍ଥାନ ଯୋଗ' : language === 'hi' ? 'उन्नत स्थान निर्माता' : 'Advanced Location Builder'}</span>
               </div>
-              <h3 className="text-base sm:text-lg font-black font-serif text-slate-100">
+              <h3 className="text-base sm:text-lg font-black font-serif text-dj-text">
                 {language === 'or' ? 'ସମଗ୍ର ଭାରତ: କଷ୍ଟମ୍ ଗାଁ / ସ୍ଥାନ ଯୋଡ଼ନ୍ତୁ' : language === 'hi' ? 'संपूर्ण भारत: अपना गाँव / स्थान जोड़ें' : 'All India: Add Custom Village / Location'}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-dj-muted mt-0.5">
                 {language === 'or' ? 'ସଠିକ୍ ଗ୍ରାମ ନାମ ଓ ଅକ୍ଷାଂଶ-ଦ୍ରାଘିମା ସହ ଜନ୍ମ କୁଣ୍ଡଳୀ ଓ ମେଳକ ତିଆରି କରନ୍ତୁ।' : language === 'hi' ? 'सटीक गाँव के नाम और अक्षांश-देशांतर के साथ लग्न और कुंडली मिलान गणना करें।' : 'Enter accurate village name and coordinates for precise Lagna & Milan calculation.'}
               </p>
             </div>
 
             <form onSubmit={handleSaveCustom} className="space-y-3.5">
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">
+                <label className="text-xs font-bold text-dj-text/85 block mb-1">
                   {language === 'or' ? 'ଗାଁ / ସ୍ଥାନର ନାମ *' : language === 'hi' ? 'गाँव / स्थान का नाम *' : 'Village / Place Name *'}
                 </label>
                 <input
@@ -882,7 +913,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                   value={customName}
                   onChange={e => setCustomName(e.target.value)}
                   placeholder={language === 'or' ? 'ଯଥା: କଳାରାବାଙ୍କ, ବାରଣାସୀ, ପୁଣେ...' : language === 'hi' ? 'जैसे: पुरी, वाराणसी, पुणे, पटना...' : 'e.g. Kalarabank, Varanasi, Pune, Patna...'}
-                  className="w-full bg-cosmic-950 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3.5 py-2.5 text-xs text-slate-100 font-bold focus:outline-none"
+                  className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3.5 py-2.5 text-xs text-dj-text font-bold focus:outline-none"
                 />
               </div>
 
@@ -890,16 +921,16 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
               {statesList.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                    <label className="text-[11px] font-bold text-dj-text/85 block mb-1">
                       {language === 'or' ? 'ରାଜ୍ୟ / କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ (୩୬)' : language === 'hi' ? 'राज्य / केंद्रशासित प्रदेश (36)' : 'All-India State / UT (36)'}
                     </label>
                     <select
                       value={customStateEn}
                       onChange={e => handleStatePresetChange(e.target.value)}
-                      className="w-full bg-cosmic-950 border border-slate-700 focus:border-cosmic-gold rounded-xl px-2.5 py-2 text-xs text-slate-100 font-bold focus:outline-none cursor-pointer"
+                      className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-2.5 py-2 text-xs text-dj-text font-bold focus:outline-none cursor-pointer"
                     >
                       {statesList.map(st => (
-                        <option key={st.en} value={st.en} className="bg-cosmic-950 text-slate-100">
+                        <option key={st.en} value={st.en} className="bg-dj-surface-2 text-dj-text">
                           {st[language]} ({st.en})
                         </option>
                       ))}
@@ -907,19 +938,19 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                    <label className="text-[11px] font-bold text-dj-text/85 block mb-1">
                       {language === 'or' ? 'ଜିଲ୍ଲା ପ୍ରିସେଟ୍ (କୋଅର୍ଡିନେଟ୍ସ)' : language === 'hi' ? 'ज़िला निर्देशांक प्रीसेट' : 'District Centroid Preset'}
                     </label>
                     <select
                       value=""
                       onChange={e => handleDistrictCentroidPick(e.target.value)}
-                      className="w-full bg-cosmic-950 border border-slate-700 focus:border-cosmic-gold rounded-xl px-2.5 py-2 text-xs text-slate-100 font-bold focus:outline-none cursor-pointer"
+                      className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-2.5 py-2 text-xs text-dj-text font-bold focus:outline-none cursor-pointer"
                     >
-                      <option value="" className="bg-cosmic-950 text-slate-400">
+                      <option value="" className="bg-dj-surface-2 text-dj-muted">
                         {language === 'or' ? 'ଜିଲ୍ଲା ବାଛନ୍ତୁ...' : language === 'hi' ? 'ज़िला चुनें...' : 'Pick district centroid...'}
                       </option>
                       {districtsList.map(d => (
-                        <option key={d.en} value={d.en} className="bg-cosmic-950 text-slate-100">
+                        <option key={d.en} value={d.en} className="bg-dj-surface-2 text-dj-text">
                           {d[language]} ({d.en}) • {formatCoordHemisphere(d.lat, d.lon)}
                         </option>
                       ))}
@@ -929,20 +960,20 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
               )}
 
               <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                <label className="text-[11px] font-bold text-dj-text/85 block mb-1">
                   {language === 'or' ? 'ଜିଲ୍ଲା ନାମ' : language === 'hi' ? 'ज़िला' : 'District / Region'}
                 </label>
                 <input
                   type="text"
                   value={customDistrict}
                   onChange={e => setCustomDistrict(e.target.value)}
-                  className="w-full bg-cosmic-950 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 font-bold focus:outline-none"
+                  className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text font-bold focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                  <label className="text-[11px] font-bold text-dj-text/85 block mb-1">
                     {language === 'or' ? 'ଅକ୍ଷାଂଶ (Latitude °N/S)' : language === 'hi' ? 'अक्षांश (Latitude °N/S)' : 'Latitude (°N/S)'}
                   </label>
                   <input
@@ -953,11 +984,11 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                     required
                     value={customLat}
                     onChange={e => setCustomLat(e.target.value)}
-                    className="w-full bg-cosmic-950 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 font-mono font-bold focus:outline-none text-center"
+                    className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text font-mono font-bold focus:outline-none text-center"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                  <label className="text-[11px] font-bold text-dj-text/85 block mb-1">
                     {language === 'or' ? 'ଦ୍ରାଘିମା (Longitude °E/W)' : language === 'hi' ? 'देशांतर (Longitude °E/W)' : 'Longitude (°E/W)'}
                   </label>
                   <input
@@ -968,25 +999,25 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                     required
                     value={customLon}
                     onChange={e => setCustomLon(e.target.value)}
-                    className="w-full bg-cosmic-950 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 font-mono font-bold focus:outline-none text-center"
+                    className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text font-mono font-bold focus:outline-none text-center"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                  <label className="text-[11px] font-bold text-dj-text/85 block mb-1">
                     {language === 'or' ? 'ରାଜ୍ୟ / ଦେଶ' : language === 'hi' ? 'राज्य / देश' : 'State / Country'}
                   </label>
                   <input
                     type="text"
                     value={customState}
                     onChange={e => setCustomState(e.target.value)}
-                    className="w-full bg-cosmic-950 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 font-bold focus:outline-none"
+                    className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text font-bold focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                  <label className="text-[11px] font-bold text-dj-text/85 block mb-1">
                     {language === 'or' ? 'ପିନ୍‌କୋଡ୍ (Pincode - ଇଚ୍ଛାଧୀନ)' : language === 'hi' ? 'पिनकोड (वैकल्पिक)' : 'Pincode (Optional)'}
                   </label>
                   <input
@@ -995,7 +1026,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                     value={customPincode}
                     onChange={e => setCustomPincode(e.target.value)}
                     placeholder="751001"
-                    className="w-full bg-cosmic-950 border border-slate-700 focus:border-cosmic-gold rounded-xl px-3 py-2 text-xs text-slate-100 font-mono font-bold focus:outline-none text-center"
+                    className="w-full bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text font-mono font-bold focus:outline-none text-center"
                   />
                 </div>
               </div>
@@ -1005,9 +1036,9 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                   type="button"
                   onClick={handleAutoLocateCustom}
                   disabled={customLookupBusy || (!customName.trim() && !customPincode.trim())}
-                  className="w-full py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-dj-info text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {customLookupBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Compass className="w-3.5 h-3.5 text-sky-300" />}
+                  {customLookupBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Compass className="w-3.5 h-3.5 text-dj-info" />}
                   <span>
                     {language === 'or'
                       ? 'ଗାଁ / ପିନ୍‌କୋଡ୍‌ରୁ ସଠିକ୍ ଅକ୍ଷାଂଶ-ଦ୍ରାଘିମା ଖୋଜନ୍ତୁ'
@@ -1017,7 +1048,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                   </span>
                 </button>
                 {customLookupStatus && (
-                  <p className="text-[11px] font-semibold text-emerald-300 text-center">{customLookupStatus}</p>
+                  <p className="text-[11px] font-semibold text-dj-good text-center">{customLookupStatus}</p>
                 )}
               </div>
 
@@ -1025,7 +1056,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                 <button
                   type="button"
                   onClick={() => setShowCustomModal(false)}
-                  className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-slate-700 text-xs font-bold text-slate-300 transition-colors"
+                  className="flex-1 py-2.5 rounded-xl bg-dj-surface-2 hover:bg-dj-line/40 border border-dj-line text-xs font-bold text-dj-text/85 transition-colors"
                 >
                   {language === 'or' ? 'ବାତିଲ' : language === 'hi' ? 'रद्द करें' : 'Cancel'}
                 </button>
