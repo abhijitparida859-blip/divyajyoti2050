@@ -15,10 +15,11 @@ const DAYS = 371; // 53 full weeks
 function YearMap({ days, language }: { days: ReturnType<typeof buildJourney>['days']; language: 'or' | 'hi' | 'en' }) {
   const cell = 11;
   const gap = 2;
+  const top = 16; // room for month names at 11 px
   const first = fromKey(days[0].key).getDay();
   const cols = Math.ceil((days.length + first) / 7);
   const w = cols * (cell + gap);
-  const h = 7 * (cell + gap) + 14;
+  const h = 7 * (cell + gap) + top;
   const months: { x: number; label: string }[] = [];
   days.forEach((d, i) => {
     const dt = fromKey(d.key);
@@ -36,9 +37,16 @@ function YearMap({ days, language }: { days: ReturnType<typeof buildJourney>['da
   }, [w]);
   return (
     <div ref={box} className="overflow-x-auto no-scrollbar" data-no-drag-scroll="">
-      <svg data-testid="journey-year-map" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label="year">
+      <svg
+        data-testid="journey-year-map"
+        width={w}
+        height={h}
+        viewBox={`0 0 ${w} ${h}`}
+        role="img"
+        aria-label={language === 'or' ? 'ଗତ ୧୨ ମାସର ଦିନ' : language === 'hi' ? 'पिछले १२ महीनों के दिन' : 'Days of the last 12 months'}
+      >
         {months.map((m) => (
-          <text key={m.x} x={m.x} y={9} fontSize="9" fill="rgb(var(--dj-muted))">
+          <text key={m.x} x={m.x} y={11} fontSize="11" fill="rgb(var(--dj-muted))">
             {m.label}
           </text>
         ))}
@@ -51,14 +59,14 @@ function YearMap({ days, language }: { days: ReturnType<typeof buildJourney>['da
             <rect
               key={d.key}
               x={col * (cell + gap)}
-              y={14 + row * (cell + gap)}
+              y={top + row * (cell + gap)}
               width={cell}
               height={cell}
               rx="2.5"
               fill={kinds ? 'rgb(var(--dj-accent))' : 'rgb(var(--dj-line))'}
               fillOpacity={kinds ? op : 0.6}
             >
-              <title>{d.key}</title>
+              <title>{longDate(language, d.key, true)}</title>
             </rect>
           );
         })}
