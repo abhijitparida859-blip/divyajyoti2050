@@ -32,8 +32,9 @@ import {
   type WeddingInviteSpec,
   type WeddingThemePalette,
 } from './weddingInviteCatalog';
+import { APP_PLAY_STORE_URL } from '../appLinks';
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
 const HI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
 const MONTHS: Record<LangCode, string[]> = {

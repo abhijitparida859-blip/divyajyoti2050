@@ -18,6 +18,7 @@ import type { LuxuryThemePalette } from './royalWishVideoEngine';
 import type { ScenicFrameMeta } from './scenicFramesCatalog';
 import type { PosterContent, PosterRow, PosterRowTone } from './posterContent';
 import { drawDiyaLamp, drawFlowerBlossom, drawLeafToran, drawRangoliMandala, drawScenicLandscape } from './scenicCanvasPainter';
+import { APP_PLAY_STORE_URL } from '../appLinks';
 
 export type PosterLayoutId = 'bold' | 'verse' | 'classic' | 'mandala' | 'patra' | 'modern' | 'toran';
 
@@ -41,7 +42,7 @@ export interface PosterLayoutImages {
   sender: HTMLImageElement | null;
 }
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 const SANS = 'system-ui, "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif';
 const SERIF = 'Georgia, "Noto Serif Oriya", "Noto Serif Devanagari", serif';
 

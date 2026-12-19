@@ -5,6 +5,7 @@ import { DayPanchangaSummary, DayWindows, LiveAstroChronometry } from '../../cor
 import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
+import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 
 export type ViralMuhurtaTheme = 'surya_saffron' | 'sindoor_royal' | 'neelam_gold';
 
@@ -17,7 +18,7 @@ interface Props {
   dateLabel: string;
 }
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
 const CARD_THEMES: Record<
   ViralMuhurtaTheme,

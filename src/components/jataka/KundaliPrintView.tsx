@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import { useI18n } from '../../localization/i18n';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
@@ -34,7 +35,7 @@ export type PrintOrientation = 'portrait' | 'landscape';
 export type PrintChartStyle = 'east' | 'north' | 'south' | 'west' | '3d';
 export type KundaliPdfTheme = 'sindoor_gold' | 'kashi_saffron' | 'royal_indigo' | 'ivory_maroon';
 
-const PLAY_STORE_QR_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_QR_URL = APP_PLAY_STORE_URL;
 
 interface Props {
   chartData: BirthChartData;

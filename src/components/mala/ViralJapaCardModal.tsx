@@ -6,6 +6,7 @@ import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
 import { useBackToClose } from '../../core/ui/useBackToClose';
+import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 
 export type ViralJapaTheme = 'rudra_vibhuti' | 'swarna_saffron' | 'vaishnava_tulasi';
 
@@ -25,7 +26,7 @@ interface Props {
   dateLabel: string;
 }
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
 const CARD_THEMES: Record<
   ViralJapaTheme,

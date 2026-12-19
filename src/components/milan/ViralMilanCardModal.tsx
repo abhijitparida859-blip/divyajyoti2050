@@ -5,6 +5,7 @@ import { AdvancedMilanResult } from '../../types/milan';
 import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { Download, Heart, MessageCircle, X } from 'lucide-react';
+import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 
 export type ViralMilanTheme = 'rose_prem' | 'sindoor_royal' | 'cosmic_neelam';
 
@@ -16,7 +17,7 @@ interface Props {
   onOpenWeddingStudio?: () => void;
 }
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
 const CARD_THEMES: Record<
   ViralMilanTheme,

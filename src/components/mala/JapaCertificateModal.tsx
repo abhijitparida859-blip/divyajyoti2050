@@ -10,10 +10,11 @@ import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../co
 import { capturePage } from '../../core/ui/capturePage';
 import { BookScreen } from '../book/BookScreen';
 import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
+import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 
 type CertThemeKey = 'saffron' | 'sindoor' | 'indigo' | 'emerald';
 
-const PLAY_STORE_QR_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_QR_URL = APP_PLAY_STORE_URL;
 
 const CERT_THEMES: Record<
   CertThemeKey,

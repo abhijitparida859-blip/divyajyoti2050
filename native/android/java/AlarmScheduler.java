@@ -1,4 +1,4 @@
-package in.kaliapanjika.pro;
+package in.divyajyoti.panchang;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -18,7 +18,7 @@ import org.json.JSONObject;
  * permission in that case.
  */
 final class AlarmScheduler {
-    static final String ACTION_FIRE = "in.kaliapanjika.pro.ALARM_FIRE";
+    static final String ACTION_FIRE = "in.divyajyoti.panchang.ALARM_FIRE";
     static final String EXTRA_ALARM_ID = "alarm_id";
     /** An alarm that was missed by more than this (phone off, time changed) is skipped. */
     static final long GRACE_MS = 10 * 60 * 1000L;

@@ -41,9 +41,10 @@ import {
   toWeddingDigits,
   type LoadedWeddingAssets,
 } from './weddingInviteRenderer';
+import { APP_PLAY_STORE_URL } from '../appLinks';
 
 export const WEDDING_VIDEO_DURATION_SEC = 15;
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
 function clamp01(x: number): number {
   return x < 0 ? 0 : x > 1 ? 1 : x;

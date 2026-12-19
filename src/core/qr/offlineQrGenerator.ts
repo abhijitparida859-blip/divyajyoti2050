@@ -1,3 +1,4 @@
+import { APP_PLAY_STORE_URL } from '../appLinks';
 /**
  * 100% Offline, Zero-Dependency ISO/IEC 18004 Standard QR Code Matrix & SVG Generator
  * - Supports Versions 1 to 6 (Byte Mode, Error Correction Level L, up to 134 UTF-8 bytes)
@@ -244,7 +245,7 @@ function computePenalty(modules: boolean[][], size: number): number {
 }
 
 export function generateQrMatrix(rawText: string): boolean[][] {
-  const clean = (rawText || '').trim() || 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+  const clean = (rawText || '').trim() || APP_PLAY_STORE_URL;
   let payload = encodeUtf8Bytes(clean);
   if (payload.length > 134) {
     payload = payload.slice(0, 134);

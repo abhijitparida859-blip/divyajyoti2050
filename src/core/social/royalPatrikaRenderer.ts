@@ -27,8 +27,9 @@ import {
   wrapCanvasLines,
 } from './statusCardRenderer';
 import { savePdfBlob, savePosterImage, sharePdfBlob, sharePosterImage } from '../share/mobilePosterShare';
+import { APP_PLAY_STORE_URL } from '../appLinks';
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
 export interface FamilyPatrikaRow {
   id: string;

@@ -4,6 +4,7 @@ import { useI18n } from '../../localization/i18n';
 import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
+import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 
 export type ViralPalmTheme = 'samudrika_gold' | 'cosmic_indigo' | 'shankha_emerald';
 
@@ -20,7 +21,7 @@ interface Props {
   palmPhotoUrl?: string;
 }
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
 const CARD_THEMES: Record<
   ViralPalmTheme,

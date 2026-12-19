@@ -1,4 +1,4 @@
-package in.kaliapanjika.pro;
+package in.divyajyoti.panchang;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -21,9 +21,9 @@ import org.json.JSONObject;
  */
 final class AlarmNotifier {
     static final String CHANNEL_ID = "dj_planner_alarm_v1";
-    static final String ACTION_DONE = "in.kaliapanjika.pro.ALARM_DONE";
-    static final String ACTION_SNOOZE = "in.kaliapanjika.pro.ALARM_SNOOZE";
-    static final String ACTION_STOP = "in.kaliapanjika.pro.ALARM_STOP";
+    static final String ACTION_DONE = "in.divyajyoti.panchang.ALARM_DONE";
+    static final String ACTION_SNOOZE = "in.divyajyoti.panchang.ALARM_SNOOZE";
+    static final String ACTION_STOP = "in.divyajyoti.panchang.ALARM_STOP";
     static final String EXTRA_ALARM_JSON = "alarm_json";
     static final String EXTRA_NOTIFICATION_ID = "notification_id";
     static final long RING_MS = 3 * 60 * 1000L;

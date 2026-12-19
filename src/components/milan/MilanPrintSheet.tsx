@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import { useI18n } from '../../localization/i18n';
 import { AdvancedMilanResult } from '../../types/milan';
@@ -20,7 +21,7 @@ export type MilanPdfTheme = 'sindoor_gold' | 'rose_prem' | 'kashi_saffron' | 'ro
 export type MilanPdfEdition = 'grantha_4p' | 'love_2p' | 'summary_1p';
 export type MilanChartStyle = 'east' | 'north' | 'south';
 
-const PLAY_STORE_QR_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_QR_URL = APP_PLAY_STORE_URL;
 
 interface Props {
   result: AdvancedMilanResult;

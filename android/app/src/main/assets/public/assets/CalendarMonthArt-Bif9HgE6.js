@@ -1,1 +1,0 @@
-import{g3 as e,j as a,g4 as t}from"./index-DOqf_gqf.js";function m({kind:r}){const s=e.find(n=>n.sceneKind===r&&!n.premium)??e[0];return a.jsx(t,{frame:s,className:"rounded-none"})}export{m as default};

@@ -8,6 +8,7 @@ import { savePosterImage, sharePosterImage } from '../../core/share/mobilePoster
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
 import { useBackToClose } from '../../core/ui/useBackToClose';
+import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 
 export type ViralCardTheme = 'cosmic_gold' | 'sindoor_maroon' | 'emerald_peacock';
 
@@ -18,7 +19,7 @@ interface Props {
   birthPlaceLabel: string;
 }
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
 const CARD_THEMES: Record<
   ViralCardTheme,

@@ -112,7 +112,7 @@ Effort = is kaam ke liye Opus 5.5 ki setting.
 
 ## 6. Publish se pehle sirf aap kar sakte hain
 
-1. **App ka package naam.** Abhi code me `in.kaliapanjika.pro` likha hai, jabki app ka naam DivyaJyoti hai. Publish ke baad ye kabhi nahi badalta. Agar is naam se app pehle se Play Store par nahi hai, to naya naam rakhna chahiye.
+1. **App ka package naam.** 18 Dec 2026 ko aapki haan se badal diya: ab `in.divyajyoti.panchang` (ek hi jagah: `src/core/appLinks.ts`). Play Console me app isi naam se banana. Google Cloud me Android OAuth client bhi isi naam aur release SHA-1 se banana.
 2. Asli AdMob ID (abhi Google ki test ID lagi hain, inse kamai nahi hogi).
 3. Play Console me kharidne wali cheezein aur unke daam banana.
 4. App signing key sambhal kar rakhna.

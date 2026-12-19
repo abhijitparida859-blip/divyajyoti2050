@@ -198,7 +198,7 @@ describe('Planner permission card', () => {
 
 describe('Android app files', () => {
   const root = 'android/app/src/main';
-  const java = (f: string) => readFileSync(`${root}/java/in/kaliapanjika/pro/${f}`, 'utf8');
+  const java = (f: string) => readFileSync(`${root}/java/in/divyajyoti/panchang/${f}`, 'utf8');
 
   it('the manifest has the alarm permissions, receivers and the lock-screen alarm screen', () => {
     const m = readFileSync(`${root}/AndroidManifest.xml`, 'utf8');

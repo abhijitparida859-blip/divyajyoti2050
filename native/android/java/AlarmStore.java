@@ -1,4 +1,4 @@
-package in.kaliapanjika.pro;
+package in.divyajyoti.panchang;
 
 import android.content.Context;
 import android.content.SharedPreferences;

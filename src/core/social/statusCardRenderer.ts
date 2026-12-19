@@ -34,8 +34,9 @@ import {
 import { drawScenicBackdropAndFrame, drawScenicCrestTab, getScenicSillY } from './scenicCanvasPainter';
 import { buildPosterContent } from './posterContent';
 import { PosterLayoutId, drawPosterLayout } from './posterLayouts';
+import { APP_PLAY_STORE_URL } from '../appLinks';
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.kaliapanjika.pro';
+const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
 export type StatusPosterMode = 'panchang' | 'festival_greeting';
 export type { StatusPosterTheme, WishOccasionId };
