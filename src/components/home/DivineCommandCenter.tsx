@@ -12,7 +12,7 @@ import { DayPanjika, MuhurtaWindow } from '../../types/panjika';
 import { MoonStar, Sunrise, Sunset, Sparkles, ShieldAlert, Clock, Calendar } from 'lucide-react';
 import { clockToIstInstant, pad2, parseClock } from './divineTime';
 import { TwinkleStars } from '../common/TwinkleStars';
-import type { NavTab } from '../layout/NavigationBar';
+import type { NavTab } from '../layout/navTab';
 import {
   CivilDateParts,
   IST_OFFSET_MS,

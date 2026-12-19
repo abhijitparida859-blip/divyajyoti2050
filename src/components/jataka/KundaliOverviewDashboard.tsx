@@ -7,7 +7,7 @@ import { formatSignDMS } from '../../core/jataka/jataka_localization';
 import { KundaliCharts } from './KundaliCharts';
 import { Kundali3DLazy } from './Kundali3DLazy';
 import { PlainLifeSummaryAndTimeline } from './PlainLifeSummaryAndTimeline';
-import type { NavTab } from '../layout/NavigationBar';
+import type { NavTab } from '../layout/navTab';
 import { SevaIcon } from '../layout/SevaIcons';
 import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import {

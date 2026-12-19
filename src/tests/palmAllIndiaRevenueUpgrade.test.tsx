@@ -12,7 +12,6 @@ import { entitlementService } from '../core/commerce/entitlementService';
 import { CONSUMABLE_SKUS } from '../core/commerce/billingBridge';
 import { AdvancePalmReader } from '../components/palm/AdvancePalmReader';
 import { DailyRashiPulseStrip } from '../components/panjika/DailyRashiPulseStrip';
-import { PanjikaAllPagesLaunchpad } from '../components/panjika/PanjikaAllPagesLaunchpad';
 
 function installMemoryStorage() {
   const store = new Map<string, string>();
@@ -139,13 +138,6 @@ describe('Hasta Rekha (#palm) All-India, Couple, Kundali & ₹0-Cost Revenue Upg
             <DailyRashiPulseStrip
               chandraRashiIndex={0}
               bestWindowLabel="11:45 - 12:30"
-              onNavigate={() => {}}
-            />
-            <PanjikaAllPagesLaunchpad
-              vaaraLabel="Ravivara"
-              vaaraLordLabel="Surya"
-              nakshatraLabel="Ashwini"
-              isOdishaState={false}
               onNavigate={() => {}}
             />
           </div>

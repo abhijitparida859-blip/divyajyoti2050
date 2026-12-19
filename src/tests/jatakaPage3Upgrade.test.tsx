@@ -610,11 +610,11 @@ describe('Page 3 (#jataka / Janma Kundali) 18-Item Production & Mobile Upgrade A
     expect(entitlementService.consumePendingVaultProfile()).toBeNull();
   });
 
-  it('Prevents mount-time scrollIntoView vertical page hijacking in KundaliRenderer, NavigationBar & Cosmos and resets scroll to top on tab switch', async () => {
+  it('Prevents mount-time scrollIntoView vertical page hijacking in KundaliRenderer & the bottom bar and resets scroll to top on tab switch', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const kundaliSrc = fs.readFileSync(path.resolve(__dirname, '../components/jataka/KundaliRenderer.tsx'), 'utf8');
-    const navSrc = fs.readFileSync(path.resolve(__dirname, '../components/layout/NavigationBar.tsx'), 'utf8');
+    const navSrc = fs.readFileSync(path.resolve(__dirname, '../components/layout/BottomNav.tsx'), 'utf8');
     const appSrc = fs.readFileSync(path.resolve(__dirname, '../App.tsx'), 'utf8');
 
     expect(kundaliSrc).not.toContain('scrollIntoView');

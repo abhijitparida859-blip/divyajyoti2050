@@ -21,7 +21,7 @@ npx vitest run
 npm run build; node setup_android.cjs
 ```
 
-## 3. App Modules (`src/App.tsx` + `src/components/layout/NavigationBar.tsx`)
+## 3. App Modules (`src/App.tsx` + `src/components/layout/BottomNav.tsx`)
 Hash navigation supports 8 portals (`#panjika`, `#calendar`, `#jataka`, `#milan`, `#mala`, `#meditation`, `#todo`, `#palm`; Cosmos was removed 17 Dec 2026, an old `#cosmos` link opens Panchang):
 
 ### Already Completed & Mobile-Refined (Keep Untouched Unless User Requests)
@@ -43,7 +43,7 @@ Hash navigation supports 8 portals (`#panjika`, `#calendar`, `#jataka`, `#milan`
 
 ## 3b. Phone Redesign Shell (Dec 2026, branch `redesign/phone-ui`)
 - Owner decision: ALL pages (incl. Panjika/Calendar/Jataka) get redesigned phone-first, one page at a time; keep every feature and all 3D.
-- Shell: slim top bar `src/components/layout/Header.tsx` (brand, city chip, PRO, Settings) + 5-button `BottomNav.tsx` (Panchang · Calendar · **Planner** = `#todo`, raised round centre button · Kundali · Services sheet). Milan is opened from the Services menu and the large `kundali-milan-btn` on the Kundali overview. The disc rises only 0.5rem because the Kundali chapter bar (`pb-1.5`) and the Status Studio bar sit right above the bar; nav labels use `min(0.75rem, 3.5vw)` so they fit at Extra large text. Old 9-tab `NavigationBar` component is no longer rendered (file kept for the `NavTab` type).
+- Shell: slim top bar `src/components/layout/Header.tsx` (brand, city chip, PRO, Settings) + 5-button `BottomNav.tsx` (Panchang · Calendar · **Planner** = `#todo`, raised round centre button · Kundali · Services sheet). Milan is opened from the Services menu and the large `kundali-milan-btn` on the Kundali overview. The disc rises only 0.5rem because the Kundali chapter bar (`pb-1.5`) and the Status Studio bar sit right above the bar; nav labels use `min(0.75rem, 3.5vw)` so they fit at Extra large text. The old 9-tab `NavigationBar` and `NavDrawer` were deleted (18 Dec 2026, audit point 9); the `NavTab` type lives in `layout/navTab.ts`. Also deleted as unused: `MuhurtaMarquee`, `PanjikaAllPagesLaunchpad`, `WeddingAccessGateModal`, `weddingVideoEngine`.
 - Appearance (`src/core/ui/appearance.ts`): 9 user themes (4 dark + 5 light; `chandan-kesar` gives `.dj-gloss` cards a cream-gold gradient; 17 Dec 2026 added `neelkanth` dark blue, `kamal` light pink, `basanti` light yellow with deep mustard buttons). A new theme needs its id in `THEMES`, a `:root[data-dj-theme=…]` block in `index.css` and the first-paint map in `index.html`; `themeColours.test.ts` checks all three and the contrast, 4 text sizes (rem scale, screen only), 3D quality (`getSafePixelRatio()` for every WebGL renderer). Use Tailwind `dj-*` colour tokens (`bg-dj-surface`, `text-dj-muted`, `bg-dj-accent`…) in redesigned UI — never hard-code dark colours.
 - `main.dj-legacy-page` keeps not-yet-redesigned pages on a dark canvas in light themes; remove that class once all pages use `dj-*` tokens.
 - First launch (`FirstLaunchSetup.tsx`): language → state/city; no launch ad in that session. Settings: `src/components/settings/SettingsSheet.tsx`.

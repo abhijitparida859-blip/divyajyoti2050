@@ -13,7 +13,6 @@ vi.mock('react-dom', async (importOriginal) => {
 import { I18nProvider } from '../localization/i18n';
 import { StatusStudio } from '../components/studio/StatusStudio';
 import { StatusStudioUnlockSheet } from '../components/studio/StatusStudioUnlockSheet';
-import { WeddingAccessGateModal } from '../components/milan/WeddingAccessGateModal';
 import { RewardedAdModal } from '../components/commerce/RewardedAdModal';
 import { entitlementService } from '../core/commerce/entitlementService';
 import { CONSUMABLE_SKUS } from '../core/commerce/billingBridge';
@@ -324,29 +323,6 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
     expect(DEVANAGARI.test(getPreviewStampText('hi'))).toBe(true);
     expect(ODIA.test(getPreviewStampText('hi'))).toBe(false);
     expect(DEVANAGARI.test(getPreviewStampText('or'))).toBe(false);
-  });
-
-  it('8. Wedding video gate sells the same Shubh Pack at the plans.ts price', () => {
-    localStorage.setItem('divyajyoti_lang', 'en');
-    const html = withFakeDocument(() =>
-      renderToStaticMarkup(
-        <I18nProvider>
-          <WeddingAccessGateModal
-            open
-            mode="video"
-            pairKey="test-pair"
-            onClose={() => {}}
-            onChooseWatchAd={() => {}}
-            onUnlockedViaPurchase={() => {}}
-          />
-        </I18nProvider>
-      )
-    );
-    expect(html).toContain('data-testid="wedding-gate-buy-status-pack-btn"');
-    expect(html).toContain(`₹${getPlanBySku('status_pack_19')!.priceInr}`);
-    expect(html).toContain(`₹${getPlanBySku('royal_video_annual_501')!.priceInr}`);
-    expect(ODIA.test(html)).toBe(false);
-    expect(DEVANAGARI.test(html)).toBe(false);
   });
 
   it('10. The 1-ad popup in the studio promises one item, not a 24-hour pass; other pages keep the 24-hour text', () => {

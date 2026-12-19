@@ -20,7 +20,7 @@ import { openPrintStudio } from '../../core/ui/printStudio';
 import { openJourney, openTithiYaad } from '../../core/ui/dailyScreens';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { SevaMenu } from './SevaMenu';
-import type { NavTab } from './NavigationBar';
+import type { NavTab } from './navTab';
 
 type Tri = { or: string; hi: string; en: string };
 

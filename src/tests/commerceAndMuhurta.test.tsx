@@ -8,7 +8,6 @@ import { buildProfileKey, entitlementService } from '../core/commerce/entitlemen
 import { SmartBannerAd } from '../components/commerce/SmartBannerAd';
 import { WelcomeOnboardingModal } from '../components/commerce/WelcomeOnboardingModal';
 import { PaidAccountCaptureModal } from '../components/commerce/PaidAccountCaptureModal';
-import { NavDrawer } from '../components/layout/NavDrawer';
 import { KundaliPrintView } from '../components/jataka/KundaliPrintView';
 import { calculateBirthChart, parseDateTimeWithTimezone } from '../core/jataka/kundali_engine';
 
@@ -269,7 +268,6 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
           <I18nProvider>
             <WelcomeOnboardingModal open={true} onClose={() => {}} />
             <PaidAccountCaptureModal />
-            <NavDrawer open={true} onClose={() => {}} onSelectTab={() => {}} />
           </I18nProvider>
         )
       ).not.toThrow();
