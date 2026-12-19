@@ -363,7 +363,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
                 <div className="flex flex-wrap items-center gap-1.5 bg-black/45 border border-white/10 p-1 rounded-2xl">
                   {([
                     { id: 'pro', label: L('PRO ପରିବାର (₹୪୯୯/ବର୍ଷ)', 'PRO परिवार (₹४९९/वर्ष)', 'PRO Family (₹499/yr)') },
-                    { id: 'sachet', label: L('ସିଙ୍ଗଲ୍ ଓ ପ୍ୟାକ୍ (₹୧୯–₹୧୦୧)', 'सिंगल व पैक (₹१९–₹१०१)', 'Single & Packs (₹19–₹101)') },
+                    { id: 'sachet', label: L('ସିଙ୍ଗଲ୍ ଓ ପ୍ୟାକ୍ (₹୧୯–₹୨୫୧)', 'सिंगल व पैक (₹१९–₹२५१)', 'Single & Packs (₹19–₹251)') },
                     { id: 'acharya', label: L('ଆଚାର୍ଯ୍ୟ B2B (₹୨,୯୯୯)', 'आचार्य B2B (₹२,९९९)', 'Acharya B2B (₹2,999)') },
                   ] as const).map(c => (
                     <button

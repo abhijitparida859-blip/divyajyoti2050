@@ -11,6 +11,8 @@ export type PlanSku =
   | 'calendar_print_business_5'
   | 'status_pack_21'
   | 'status_vip_3m_101'
+  | 'status_vip_6m_151'
+  | 'status_vip_12m_251'
   | 'royal_video_annual_501'
   | 'family_tithi_sheet_29'
   | 'kundali_short_pdf_29'
@@ -350,13 +352,54 @@ export const CALENDAR_PRINT_PACKS: CommercialPlan[] = [
  * Status Studio (photo + video greetings). Google Play's lowest price for an in-app product in
  * India is ₹10, so there are no ₹2 / ₹5 packs. Both packs are consumable in Play Billing
  * (CONSUMABLE_SKUS): the Shubh Pack can be bought again, and the VIP pass is renewed by
- * buying it again. Both are valid for 3 months (owner, 19 Dec 2026). PRO and Acharya include everything here.
+ * buying it again. The pack is valid for 3 months, the VIP pass for 3 or 6 months or a year
+ * (owner, 19 Dec 2026). PRO and Acharya include everything here.
  * Amounts and counts shown in the app are read from these objects — never typed into strings.
  */
 export const STATUS_PACK_POSTER_CREDITS = 25;
 export const STATUS_PACK_VIDEO_CREDITS = 5;
 /** "3 months" on screen: 92 days, so it is never shorter than three calendar months. */
 export const STATUS_VALID_DAYS = 92;
+
+type VipTerm = { sku: PlanSku; playProductId: string; days: number; priceInr: number; priceUsd: number; term: CommercialPlan['title']; highlight?: boolean };
+
+/** Greetings VIP: the same pass for three lengths. Days are the longest those calendar months can be. */
+const VIP_TERMS: VipTerm[] = [
+  { sku: 'status_vip_3m_101', playProductId: 'dj_status_vip_101', days: STATUS_VALID_DAYS, priceInr: 101, priceUsd: 2.99, term: { or: '୩ ମାସ', hi: '३ महीने', en: '3 months' } },
+  { sku: 'status_vip_6m_151', playProductId: 'dj_status_vip_6m_151', days: 184, priceInr: 151, priceUsd: 4.49, term: { or: '୬ ମାସ', hi: '६ महीने', en: '6 months' } },
+  { sku: 'status_vip_12m_251', playProductId: 'dj_status_vip_12m_251', days: 366, priceInr: 251, priceUsd: 6.99, term: { or: '୧ ବର୍ଷ', hi: '१ साल', en: '1 year' }, highlight: true },
+];
+
+/** "3 months", "6 months" or "1 year" of a VIP plan, in the three languages. */
+export const vipTermOf = (sku: PlanSku): CommercialPlan['title'] | undefined => VIP_TERMS.find((t) => t.sku === sku)?.term;
+
+export const STATUS_VIP_PLANS: CommercialPlan[] = VIP_TERMS.map(({ sku, playProductId, days, priceInr, priceUsd, term, highlight }) => ({
+  sku,
+  playProductId,
+  category: 'sachet',
+  isSubscription: false,
+  durationDays: days,
+  priceInr,
+  priceUsd,
+  highlight,
+  badge: { or: 'ଶୁଭ ବାର୍ତ୍ତା VIP', hi: 'शुभ संदेश VIP', en: 'Greetings VIP' },
+  title: {
+    or: `ଶୁଭ ବାର୍ତ୍ତା VIP — ${term.or}`,
+    hi: `शुभ संदेश VIP — ${term.hi}`,
+    en: `Greetings VIP — ${term.en}`,
+  },
+  subtitle: {
+    or: `${term.or} ପାଇଁ ଅସୀମିତ ଫଟୋ ଓ ଭିଡିଓ, ସବୁ ଡିଜାଇନ୍, ଦୋକାନ ନାମ ଓ ନମ୍ବର`,
+    hi: `${term.hi} तक असीमित फ़ोटो व वीडियो, सारे डिज़ाइन, दुकान का नाम व नंबर`,
+    en: `Unlimited photos and videos for ${term.en}, every design, your shop name and number`,
+  },
+  features: [
+    { or: `ଅସୀମିତ ଫଟୋ ଓ ଭିଡିଓ (${term.or})`, hi: `असीमित फ़ोटो व वीडियो (${term.hi})`, en: `Unlimited photos and videos (${term.en})` },
+    { or: 'ସବୁ ପ୍ରିମିୟମ୍ ଡିଜାଇନ୍ ଓ ପର୍ବ ପୋଷ୍ଟର', hi: 'सारे प्रीमियम डिज़ाइन व पर्व पोस्टर', en: 'All premium designs and festival posters' },
+    { or: `${term.or} ପାଞ୍ଜି ପେଜ୍‌ରେ ବିଜ୍ଞାପନ ନାହିଁ`, hi: `${term.hi} पंचांग पेज पर विज्ञापन नहीं`, en: `No ads on the Panchang page for ${term.en}` },
+    { or: 'ନିଜ ନାମ, ଫଟୋ, ଦୋକାନ ନାମ ଓ ନମ୍ବର', hi: 'अपना नाम, फ़ोटो, दुकान का नाम व नंबर', en: 'Your name, photo, shop name and number' },
+  ],
+}));
 
 export const STATUS_STUDIO_PACKS: CommercialPlan[] = [
   {
@@ -384,33 +427,7 @@ export const STATUS_STUDIO_PACKS: CommercialPlan[] = [
       { or: '୩ ମାସ ପାଞ୍ଜି ପେଜ୍‌ରେ ବିଜ୍ଞାପନ ନାହିଁ', hi: '३ महीने पंचांग पेज पर विज्ञापन नहीं', en: 'No ads on the Panchang page for 3 months' },
     ],
   },
-  {
-    sku: 'status_vip_3m_101',
-    playProductId: 'dj_status_vip_101',
-    category: 'sachet',
-    isSubscription: false,
-    durationDays: STATUS_VALID_DAYS,
-    priceInr: 101,
-    priceUsd: 2.99,
-    highlight: true,
-    badge: { or: 'ଶୁଭ ବାର୍ତ୍ତା VIP', hi: 'शुभ संदेश VIP', en: 'Greetings VIP' },
-    title: {
-      or: 'ଶୁଭ ବାର୍ତ୍ତା VIP — ୩ ମାସ',
-      hi: 'शुभ संदेश VIP — ३ महीने',
-      en: 'Greetings VIP — 3 months',
-    },
-    subtitle: {
-      or: '୩ ମାସ ପାଇଁ ଅସୀମିତ ଫଟୋ ଓ ଭିଡିଓ, ସବୁ ଡିଜାଇନ୍, ଦୋକାନ ନାମ ଓ ନମ୍ବର',
-      hi: '३ महीने तक असीमित फ़ोटो व वीडियो, सारे डिज़ाइन, दुकान का नाम व नंबर',
-      en: 'Unlimited photos and videos for 3 months, every design, your shop name and number',
-    },
-    features: [
-      { or: 'ଅସୀମିତ ଫଟୋ ଓ ଭିଡିଓ (୩ ମାସ)', hi: 'असीमित फ़ोटो व वीडियो (३ महीने)', en: 'Unlimited photos and videos (3 months)' },
-      { or: 'ସବୁ ପ୍ରିମିୟମ୍ ଡିଜାଇନ୍ ଓ ପର୍ବ ପୋଷ୍ଟର', hi: 'सारे प्रीमियम डिज़ाइन व पर्व पोस्टर', en: 'All premium designs and festival posters' },
-      { or: '୩ ମାସ ପାଞ୍ଜି ପେଜ୍‌ରେ ବିଜ୍ଞାପନ ନାହିଁ', hi: '३ महीने पंचांग पेज पर विज्ञापन नहीं', en: 'No ads on the Panchang page for 3 months' },
-      { or: 'ନିଜ ନାମ, ଫଟୋ, ଦୋକାନ ନାମ ଓ ନମ୍ବର', hi: 'अपना नाम, फ़ोटो, दुकान का नाम व नंबर', en: 'Your name, photo, shop name and number' },
-    ],
-  },
+  ...STATUS_VIP_PLANS,
   {
     sku: 'royal_video_annual_501',
     playProductId: 'dj_video_annual_501',

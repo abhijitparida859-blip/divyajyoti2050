@@ -29,6 +29,10 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 6. Play declaration forms: exact alarms and full-screen alarm (Planner alarm), camera (Palm),
    data safety form (match `public/privacy-policy.html`).
 
+## Two sessions at once (19 Dec 2026)
+The owner runs a cloud session beside the local one. The cloud session checks Mala, Meditation and
+Palm, following `CLOUD_KAAM.md`; the local session does everything else and leaves those three alone.
+
 ## Work left before launch (in this order)
 1. **Test Drive backup on a real phone** (Settings → Backup). OAuth is set up; no code change was
    needed for Android. A Web client id (`VITE_GOOGLE_CLIENT_ID`) is needed only for backup in the
@@ -48,12 +52,11 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:
    free, ad, or paid, and the price. In the same pass decide notifications per feature (which ones
    notify, how long before, user can change it); build one shared notification system.
-   Decided 19 Dec 2026 (branch `feature/greeting-prices`): Shubh Pack ₹21 and Greetings VIP ₹101, both
-   3 months; ad places of the Panchang page (`core/commerce/panjikaAds.ts`); a pack clears the ads of
-   the Panchang page only, the whole app only with PRO. The price of PRO (now ₹99 / ₹499 in the code)
-   is open: the owner finds ₹499 a year too low for every page together, so it is set last, after
-   each page has its own prices for 1, 3, 6 and 12 months. Proposed for Panchang, not yet approved:
-   ₹51 / ₹101 / ₹181 / ₹301.
+   Decided 19 Dec 2026 (branch `feature/greeting-prices`): Shubh Pack ₹21 for 3 months;
+   Greetings VIP ₹101 for 3 months, ₹151 for 6 months, ₹251 for a year; ad places of the Panchang page (`core/commerce/panjikaAds.ts`); a pack clears the ads of
+   the Panchang page only, the whole app only with PRO. The price of PRO (old ₹99 / ₹499 in the code,
+   not shown while the app is free; change it in `plans.ts` once decided, every screen reads it there) is open: the owner finds ₹499 a year too low for every page together, so it is set last, after
+   each page has its own prices for 1, 3, 6 and 12 months.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
 5. **Screenshot block**: suggested only on paid pages (Android `FLAG_SECURE`), not app-wide. The

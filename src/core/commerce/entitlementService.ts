@@ -8,6 +8,7 @@ import {
   STATUS_PACK_POSTER_CREDITS,
   STATUS_PACK_VIDEO_CREDITS,
   STATUS_VALID_DAYS,
+  STATUS_VIP_PLANS,
   SubscriptionTier,
   VAULT_LIMITS,
   detectDefaultCurrency,
@@ -131,7 +132,7 @@ export interface CommerceState {
   calendarBusinessProfile: CalendarBusinessAdProfile;
   // Status Studio: 1 ad = 1 credit (never ends); the Shubh Pack (status_pack_21) has its own photo +
   // video credits that end at statusPackUntil (3 months; buying again gives all that is left 3 more
-  // months); Status VIP (status_vip_3m_101) = unlimited for 3 months. festivalPosterPassUntil is the
+  // months); Status VIP (STATUS_VIP_PLANS) = unlimited for 3 or 6 months or a year. festivalPosterPassUntil is the
   // retired 1-year poster pass, still honoured if a saved state has it.
   posterStudioCredits: number;
   festivalPosterPassUntil: number | null;
@@ -1193,7 +1194,7 @@ export const entitlementService = {
       next.statusPackPosterCredits = left.poster + STATUS_PACK_POSTER_CREDITS;
       next.statusPackVideoCredits = left.video + STATUS_PACK_VIDEO_CREDITS;
       next.statusPackUntil = now + (plan.durationDays || STATUS_VALID_DAYS) * 86400 * 1000;
-    } else if (sku === 'status_vip_3m_101') {
+    } else if (STATUS_VIP_PLANS.some((p) => p.sku === sku)) {
       const days = plan.durationDays || STATUS_VALID_DAYS;
       const base = next.statusVipPassUntil && next.statusVipPassUntil > now ? next.statusVipPassUntil : now;
       next.statusVipPassUntil = base + days * 86400 * 1000;
@@ -1365,7 +1366,7 @@ export const entitlementService = {
     return left.poster + left.video > 0 ? left.until : null;
   },
 
-  /** Status VIP (₹101 / 3 months): unlimited Status Studio photos and videos. */
+  /** Status VIP (3 or 6 months or a year): unlimited Status Studio photos and videos. */
   hasStatusVipPass(): boolean {
     const until = loadState().statusVipPassUntil;
     return typeof until === 'number' && until > Date.now();

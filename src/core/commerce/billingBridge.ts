@@ -214,9 +214,11 @@ export const CONSUMABLE_SKUS = new Set([
   'dhyana_cert_19',
   'palm_cert_19',
   // Status Studio: the Shubh Pack can be bought again; Status VIP is renewed by buying it again
-  // (each purchase adds 365 days), so Play must consume both.
+  // (each purchase adds its own 3 months, 6 months or year), so Play must consume them all.
   'status_pack_21',
   'status_vip_3m_101',
+  'status_vip_6m_151',
+  'status_vip_12m_251',
 ]);
 
 /**

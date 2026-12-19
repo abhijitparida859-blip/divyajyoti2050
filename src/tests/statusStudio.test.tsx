@@ -20,6 +20,7 @@ import {
   STATUS_PACK_POSTER_CREDITS,
   STATUS_PACK_VIDEO_CREDITS,
   STATUS_STUDIO_PACKS,
+  STATUS_VIP_PLANS,
   getAllBillingPlans,
   getPlanBySku,
 } from '../core/commerce/plans';
@@ -131,7 +132,9 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
     }
 
     expect(CONSUMABLE_SKUS.has('status_pack_21')).toBe(true);
-    expect(CONSUMABLE_SKUS.has('status_vip_3m_101')).toBe(true);
+    for (const p of STATUS_VIP_PLANS) expect(CONSUMABLE_SKUS.has(p.sku)).toBe(true);
+    expect(STATUS_VIP_PLANS.map((p) => [p.priceInr, p.durationDays])).toEqual([[101, 92], [151, 184], [251, 366]]);
+    expect(new Set(STATUS_VIP_PLANS.map((p) => p.playProductId)).size).toBe(3);
 
     const pack = getPlanBySku('status_pack_21')!;
     const vip = getPlanBySku('status_vip_3m_101')!;
@@ -181,6 +184,15 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
     // Renewing early extends from the current end date
     entitlementService.applyVerifiedPlan('status_vip_3m_101', 'T-VIP-2', 'sandbox_preview');
     expect((entitlementService.getStatusVipUntil()! - Date.now()) / 86400000).toBeGreaterThan(183);
+    // The longer plans run their own length
+    for (const [sku, min, max] of [['status_vip_6m_151', 183, 184.01], ['status_vip_12m_251', 365, 366.01]] as const) {
+      entitlementService.resetSandboxState();
+      entitlementService.applyVerifiedPlan(sku, `T-${sku}`, 'sandbox_preview');
+      const left = (entitlementService.getStatusVipUntil()! - Date.now()) / 86400000;
+      expect(left).toBeGreaterThan(min);
+      expect(left).toBeLessThanOrEqual(max);
+      expect(entitlementService.getVideoStudioQuota().hasUnlimited).toBe(true);
+    }
 
     entitlementService.resetSandboxState();
     entitlementService.applyVerifiedPlan('pro_annual', 'T-PRO', 'sandbox_preview');
@@ -287,7 +299,7 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
       expect(html).toContain('data-testid="status-unlock-sheet"');
       expect(html).toContain('data-testid="status-unlock-ad-btn"');
       expect(html).toContain('data-testid="status-unlock-pack-btn"');
-      expect(html).toContain('data-testid="status-unlock-vip-btn"');
+      for (const p of STATUS_VIP_PLANS) expect(html).toContain(`data-testid="status-unlock-vip-${p.sku}"`);
       expect(html).toContain('data-testid="status-unlock-pro-btn"');
       expect(html).not.toContain('data-testid="status-unlock-have-line"');
       if (lang !== 'or') expect(ODIA.test(html)).toBe(false);

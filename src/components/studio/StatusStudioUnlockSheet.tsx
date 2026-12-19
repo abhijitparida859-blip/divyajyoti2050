@@ -5,6 +5,9 @@ import { useCommerce } from '../../core/commerce/useCommerce';
 import {
   STATUS_PACK_POSTER_CREDITS,
   STATUS_PACK_VIDEO_CREDITS,
+  STATUS_VIP_PLANS,
+  vipTermOf,
+  type CommercialPlan,
   formatPlanPrice,
   getPlanBySku,
   type PlanSku,
@@ -31,7 +34,7 @@ interface Props {
 }
 
 /**
- * Status Studio unlock choices: 1 ad = 1 free creation, the Shubh Pack, Status VIP for 3 months,
+ * Status Studio unlock choices: 1 ad = 1 free creation, the Shubh Pack, Status VIP for 3 or 6 months or a year,
  * and a line saying PRO already includes everything. Every amount and count comes from plans.ts.
  */
 export const StatusStudioUnlockSheet: React.FC<Props> = ({
@@ -53,6 +56,12 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
   const rupees = (sku: PlanSku) => {
     const plan = getPlanBySku(sku);
     return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
+  };
+  // What a longer plan saves against buying the 3-month one again and again (rupees only)
+  const vipSaving = (plan: CommercialPlan): number => {
+    const base = STATUS_VIP_PLANS[0];
+    if (commerce.currency === 'USD' || plan.sku === base.sku) return 0;
+    return Math.round((plan.durationDays ?? 0) / (base.durationDays ?? 1)) * base.priceInr - plan.priceInr;
   };
   const nPosters = formatNumber(STATUS_PACK_POSTER_CREDITS);
   const nVideos = formatNumber(STATUS_PACK_VIDEO_CREDITS);
@@ -163,47 +172,68 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
           </span>
         </button>
 
-        <button
-          type="button"
-          data-testid="status-unlock-vip-btn"
-          disabled={busy}
-          onClick={() => onBuy('status_vip_3m_101')}
-          className={`${optionBase} relative border-2 border-dj-accent bg-dj-accent/10 hover:bg-dj-accent/15 dj-gloss`}
+        {/* Greetings VIP: one pass, three lengths; a tap on a length buys it */}
+        <section
+          data-testid="status-unlock-vip"
+          aria-label={L('ଶୁଭ ବାର୍ତ୍ତା VIP', 'शुभ संदेश VIP', 'Greetings VIP')}
+          className="rounded-2xl border-2 border-dj-accent bg-dj-accent/10 p-3 space-y-3 dj-gloss"
         >
-          <span className="absolute -top-3 left-4 px-2 py-0.5 rounded-full bg-dj-accent text-dj-on-accent text-[0.75rem] font-bold">
-            {L('ସବୁଠୁ ଅଧିକ ଲାଭ', 'सबसे ज़्यादा फ़ायदा', 'Best value')}
-          </span>
-          <span className="w-11 h-11 rounded-xl bg-dj-accent/20 text-dj-accent flex items-center justify-center shrink-0">
-            <Crown className="w-6 h-6" />
-          </span>
-          <span className="flex-1 min-w-0">
-            <span className="block text-[0.9375rem] font-semibold text-dj-text">
-              {L('ଶୁଭ ବାର୍ତ୍ତା VIP • ୩ ମାସ', 'शुभ संदेश VIP • ३ महीने', 'Greetings VIP • 3 months')}
+          <div className="flex items-center gap-3">
+            <span className="w-11 h-11 rounded-xl bg-dj-accent/20 text-dj-accent flex items-center justify-center shrink-0">
+              <Crown className="w-6 h-6" />
             </span>
-            <span className="block text-sm text-dj-muted">
-              {L(
-                'ଅସୀମିତ ଫଟୋ ଓ ଭିଡିଓ, ସବୁ ଡିଜାଇନ୍, ଦୋକାନ ନାମ ଓ ନମ୍ବର',
-                'असीमित फ़ोटो व वीडियो, सारे डिज़ाइन, दुकान का नाम-नंबर',
-                'Unlimited photos and videos, every design, your shop name and number'
-              )}
+            <span className="flex-1 min-w-0">
+              <span className="block text-[0.9375rem] font-semibold text-dj-text">
+                {L('ଶୁଭ ବାର୍ତ୍ତା VIP • ଅସୀମିତ', 'शुभ संदेश VIP • असीमित', 'Greetings VIP • unlimited')}
+              </span>
+              <span className="block text-sm text-dj-muted">
+                {L(
+                  'ଯେତେ ଇଚ୍ଛା ଫଟୋ ଓ ଭିଡିଓ, ସବୁ ଡିଜାଇନ୍, ଦୋକାନ ନାମ ଓ ନମ୍ବର',
+                  'जितने चाहें फ़ोटो व वीडियो, सारे डिज़ाइन, दुकान का नाम-नंबर',
+                  'As many photos and videos as you like, every design, your shop name and number'
+                )}
+              </span>
             </span>
-          </span>
-          <span className="shrink-0 min-w-[3.5rem] text-center px-3 py-2 rounded-xl bg-dj-accent text-dj-on-accent text-[0.9375rem] font-bold">
-            {busySku === 'status_vip_3m_101' ? '…' : rupees('status_vip_3m_101')}
-          </span>
-        </button>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {STATUS_VIP_PLANS.map((plan) => {
+              const saved = vipSaving(plan);
+              return (
+                <button
+                  key={plan.sku}
+                  type="button"
+                  data-testid={`status-unlock-vip-${plan.sku}`}
+                  disabled={busy}
+                  onClick={() => onBuy(plan.sku)}
+                  className={`min-h-[4.5rem] min-w-0 rounded-xl border px-1 py-2 flex flex-col items-center justify-center text-center cursor-pointer active:scale-95 disabled:opacity-60 ${
+                    plan.highlight ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface text-dj-text'
+                  }`}
+                >
+                  <span className="text-sm font-semibold">{vipTermOf(plan.sku)?.[language]}</span>
+                  <span className="text-lg font-bold leading-tight">{busySku === plan.sku ? '…' : rupees(plan.sku)}</span>
+                  {saved > 0 && (
+                    <span className={`text-[0.75rem] font-semibold ${plan.highlight ? '' : 'text-dj-good'}`}>
+                      {L(`₹${formatNumber(saved)} ସଞ୍ଚୟ`, `₹${formatNumber(saved)} बचत`, `Save ₹${saved}`)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
         {/* Say before buying exactly where ads stop */}
         {!areAdsOff() && (
           <p data-testid="status-unlock-ads-note" className="rounded-xl bg-dj-surface-2 px-3 py-2 text-sm text-dj-text">
             {L(
-              `${rupees('status_pack_21')} ବା ${rupees('status_vip_3m_101')} ନେଲେ ୩ ମାସ କେବଳ ପାଞ୍ଜି ପେଜ୍‌ରେ ବିଜ୍ଞାପନ ଦେଖାଯିବ ନାହିଁ। ଅନ୍ୟ ପେଜ୍‌ରେ ଦେଖାଯିବ।`,
-              `${rupees('status_pack_21')} या ${rupees('status_vip_3m_101')} लेने पर ३ महीने सिर्फ़ पंचांग पेज पर विज्ञापन नहीं दिखेंगे। दूसरे पेज पर दिखेंगे।`,
-              `With ${rupees('status_pack_21')} or ${rupees('status_vip_3m_101')}, only the Panchang page has no ads for 3 months. Other pages still show them.`
+              'ଶୁଭ ପ୍ୟାକ୍ କିମ୍ବା VIP ଚାଲୁ ଥିବା ପର୍ଯ୍ୟନ୍ତ କେବଳ ପାଞ୍ଜି ପେଜ୍‌ରେ ବିଜ୍ଞାପନ ଦେଖାଯିବ ନାହିଁ। ଅନ୍ୟ ପେଜ୍‌ରେ ଦେଖାଯିବ।',
+              'शुभ पैक या VIP जब तक चालू है, सिर्फ़ पंचांग पेज पर विज्ञापन नहीं दिखेंगे। दूसरे पेज पर दिखेंगे।',
+              'While the Shubh Pack or VIP runs, only the Panchang page has no ads. Other pages still show them.'
             )}
           </p>
         )}
 
+        {/* The price of PRO is not final yet (owner, 19 Dec 2026): it is read from plans.ts, change it there */}
         <button
           type="button"
           data-testid="status-unlock-pro-btn"

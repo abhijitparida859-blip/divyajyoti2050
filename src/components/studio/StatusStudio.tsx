@@ -34,6 +34,7 @@ import { entitlementService } from '../../core/commerce/entitlementService';
 import {
   STATUS_PACK_POSTER_CREDITS,
   STATUS_PACK_VIDEO_CREDITS,
+  vipTermOf,
   formatPlanPrice,
   getPlanBySku,
   type PlanSku,
@@ -796,7 +797,8 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         `✓ Shubh Pack on — ${p} photos and ${v} videos for 3 months`
       );
     }
-    return L('✓ ଶୁଭ ବାର୍ତ୍ତା VIP ଚାଲୁ — ୩ ମାସ ଅସୀମିତ', '✓ शुभ संदेश VIP चालू — ३ महीने असीमित', '✓ Greetings VIP on — unlimited for 3 months');
+    const term = vipTermOf(sku)?.[language] ?? '';
+    return L(`✓ ଶୁଭ ବାର୍ତ୍ତା VIP ଚାଲୁ — ${term} ଅସୀମିତ`, `✓ शुभ संदेश VIP चालू — ${term} असीमित`, `✓ Greetings VIP on — unlimited for ${term}`);
   };
 
   const handleBuy = async (sku: PlanSku) => {
@@ -1823,11 +1825,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   type="button"
                   data-testid="poster-buy-vip-btn"
                   disabled={buyBusy !== 'none'}
-                  onClick={() => void handleBuy('status_vip_3m_101')}
+                  onClick={openUnlockSheet}
                   className="min-h-[3rem] rounded-xl bg-dj-accent text-dj-on-accent px-2 text-[0.8125rem] font-semibold inline-flex flex-col items-center justify-center cursor-pointer active:scale-95 disabled:opacity-60"
                 >
-                  <span>{buyBusy === 'status_vip_3m_101' ? '…' : priceForSku('status_vip_3m_101')}</span>
-                  <span className="text-[0.6875rem] font-medium opacity-90">{L('VIP • ୩ ମାସ', 'VIP • ३ महीने', 'VIP • 3 months')}</span>
+                  <span>{L(`${priceForSku('status_vip_3m_101')} ରୁ`, `${priceForSku('status_vip_3m_101')} से`, `From ${priceForSku('status_vip_3m_101')}`)}</span>
+                  <span className="text-[0.6875rem] font-medium opacity-90">{L('VIP • ଅସୀମିତ', 'VIP • असीमित', 'VIP • unlimited')}</span>
                 </button>
               </div>
               <button

@@ -53,7 +53,7 @@ describe('ads on the Panchang page', () => {
   it('the purchase sheet says where the ads stop', () => {
     const sheet = fs.readFileSync(path.resolve(__dirname, '../components/studio/StatusStudioUnlockSheet.tsx'), 'utf8');
     expect(sheet).toContain('data-testid="status-unlock-ads-note"');
-    expect(sheet).toContain('only the Panchang page has no ads for 3 months. Other pages still show them.');
+    expect(sheet).toContain('only the Panchang page has no ads. Other pages still show them.');
   });
 
   it('no strip for PRO, nor while ads are off', () => {
