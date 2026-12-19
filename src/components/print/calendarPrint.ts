@@ -65,6 +65,11 @@ export interface PrintStyle {
   solarBox: boolean;
   bottom: PrintBottom;
 }
+/** Each region's own page colour until the user picks one, so neighbouring states never print alike. */
+export const REGION_INK: Record<PrintStyleId, string> = {
+  odia: 'sindoor', purba: 'jamun', tamil: 'kesar', kerala: 'tulsi', deccan: 'neel',
+  marathi: 'kesar', gujarati: 'jamun', punjabi: 'neel', north: 'sindoor',
+};
 export const PRINT_STYLES: Record<PrintStyleId, PrintStyle> = {
   odia: {
     id: 'odia', cell: 'tithi', solarBox: true, bottom: 'lists',

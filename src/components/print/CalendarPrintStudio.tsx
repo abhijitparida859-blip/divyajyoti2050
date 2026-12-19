@@ -42,10 +42,10 @@ import { BottomSheet } from '../ui/BottomSheet';
 import { DetailScreen } from '../ui/DetailScreen';
 import { BigPage, NameBand, PAGE_H, PAGE_W, PICTURE_BOX, PicturePage, SLIPS_PER_PAGE, SlipsPage, type PrintOwner } from './CalendarPrintPages';
 import { DesignSketch, OwnerCard, Switch } from './PrintStudioParts';
-import { PRINT_DESIGNS, PRINT_INKS, buildPrintMonth, defaultPrintYear, printStyleFor, sceneForMonth, slipRows, suggestedDesign, type PrintDesignId } from './calendarPrint';
+import { PRINT_DESIGNS, PRINT_INKS, buildPrintMonth, defaultPrintYear, printStyleFor, REGION_INK, slipRows, suggestedDesign, type PrintDesignId } from './calendarPrint';
 import { RegionalPage } from './CalendarPrintRegional';
 import { capturePage } from '../../core/ui/capturePage';
-import { cropPicture, readPicture, scenePicture, toPaper } from './printPictures';
+import { birdScenePicture, cropPicture, readPicture, toPaper } from './printPictures';
 
 type OwnerKind = PrintOwner['kind'];
 type Action = 'save' | 'share' | 'print' | 'photo';
@@ -67,7 +67,7 @@ interface Prefs {
   /** १ २ ३ instead of 1 2 3 (Hindi / Odia). */
   localNums: boolean;
 }
-const DEFAULT_PREFS: Prefs = { ink: 'sindoor', kind: 'home', family: '', shopId: '', paper: 'a4', local: true, localNums: true };
+const DEFAULT_PREFS: Prefs = { ink: '', kind: 'home', family: '', shopId: '', paper: 'a4', local: true, localNums: true };
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -88,7 +88,8 @@ const loadPrefs = (): Prefs => {
   const p = { ...DEFAULT_PREFS, ...readJson<Partial<Prefs>>(PREFS_KEY, {}) };
   return {
     ...p,
-    ink: PRINT_INKS.some((i) => i.id === p.ink) ? p.ink : 'sindoor',
+    // '' = not chosen yet: the page takes its region's own colour (REGION_INK)
+    ink: PRINT_INKS.some((i) => i.id === p.ink) ? p.ink : '',
     kind: ['home', 'shop', 'blank'].includes(p.kind) ? p.kind : 'home',
     paper: p.paper === 'a3' ? 'a3' : 'a4',
   };
@@ -158,7 +159,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
       writeJson(PREFS_KEY, next);
       return next;
     });
-  const ink = PRINT_INKS.find((i) => i.id === prefs.ink) || PRINT_INKS[0];
+  const ink = PRINT_INKS.find((i) => i.id === prefs.ink) || PRINT_INKS.find((i) => i.id === REGION_INK[printStyle.id]) || PRINT_INKS[0];
   const [gray, setGray] = useState(false);
 
   // ── Names that go on the calendar ──
@@ -206,7 +207,8 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
   const pictureFor = (m: number): string => {
     if (design !== 'picture' && design !== 'big' && design !== 'regional') return '';
     if (photo) return cropped[design] || '';
-    return scenePicture(sceneForMonth(m, stateEn), PICTURE_BOX[design].w, PICTURE_BOX[design].h);
+    // The app's own drawing: the landscape of the reader's region, birds, and the month's season
+    return birdScenePicture(printStyle.id, m, PICTURE_BOX[design].w, PICTURE_BOX[design].h);
   };
 
   // ── One page ──
