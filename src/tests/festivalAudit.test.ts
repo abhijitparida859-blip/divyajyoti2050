@@ -29,7 +29,7 @@ describe('All-Year 2026 Canonical Odia Festival Audit', () => {
 
     // 3. Jyestha / Deva Snana Purnima: 2026 has Adhika Jyestha (May 17 - Jun 15), so Nija Sabitri falls on May 16 and Snana Purnima on Jun 30
     expect(festivalDates['sabitri_amavasya']).toEqual(['2026-05-16']);
-    expect(festivalDates['snana_purnima']).toEqual(['2026-06-30']);
+    expect(festivalDates['snana_purnima']).toEqual(['2026-06-29']);
     expect(festivalDates['ratha_yatra']).toEqual(['2026-07-16']);
     expect(festivalDates['bahuda_yatra']).toEqual(['2026-07-24']);
 

@@ -420,10 +420,7 @@ export function isStatePurnimaToday(ctx: StateFestivalContext): boolean {
 
 /** Checks Amavasya observance (tithi 30) with Vriddhi deduplication & Kshaya Amavasya recovery. */
 export function isStateAmavasyaToday(ctx: StateFestivalContext): boolean {
-  return (
-    (ctx.isAmavasya && ctx.nextSunriseTithiNumber !== 30) ||
-    (!ctx.isShukla && ctx.tithiNumber === 29 && ctx.nextSunriseTithiNumber === 1)
-  );
+  return isStateTithiToday(ctx, 30);
 }
 
 /**

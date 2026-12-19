@@ -237,16 +237,16 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
   },
   {
     id: 'assam_bhaskarabda',
-    nameOr: 'ଅସମୀୟା ପଞ୍ଜିକା • ଭାସ୍କରାବ୍ଦ (ଆସାମ ଓ ଉତ୍ତର-ପୂର୍ବ)',
-    nameHi: 'असमिया पंजिका • भास्कराब्द (असम व पूर्वोत्तर)',
-    nameEn: 'Assamese Bhaskarabda Panjika (Assam & Northeast)',
+    nameOr: 'ଅସମୀୟା ପଞ୍ଜିକା • ଭାସ୍କରାବ୍ଦ (ଆସାମ)',
+    nameHi: 'असमिया पंजिका • भास्कराब्द (असम)',
+    nameEn: 'Assamese Bhaskarabda Panjika (Assam)',
     foundedOr: 'ଭାସ୍କରାବ୍ଦ ଯୁଗ (କାମରୂପ ରାଜା ଭାସ୍କରବର୍ମା, ୧ ବୋହାଗ)',
     traditionOr: 'ପୂର୍ବ ଭାରତୀୟ ସୌର ମାସ (ବୋହାଗ ରୁ ସୋଟ)',
-    authorityOr: 'ଆସାମ ଓ ଉତ୍ତର-ପୂର୍ବ ଭାରତ ଭାସ୍କରାବ୍ଦ ପରମ୍ପରା',
+    authorityOr: 'ଆସାମର ଭାସ୍କରାବ୍ଦ ପରମ୍ପରା',
     methodologyOr: 'ମଧ୍ୟରାତ୍ରି ସଂକ୍ରାନ୍ତି ନିୟମ, ରଙ୍ଗାଲି ବିହୁ (୧ ବୋହାଗ), କାତି ବିହୁ ଓ ମାଘ ବିହୁ।',
-    descriptionOr: 'ଆସାମ, ଅରୁଣାଚଳ, ମେଘାଳୟ, ମଣିପୁର, ମିଜୋରାମ, ନାଗାଲାଣ୍ଡ ଓ ସିକ୍କିମ୍ ପାଇଁ ଭାସ୍କରାବ୍ଦ ପଞ୍ଜିକା।',
-    descriptionHi: 'असम एवं पूर्वोत्तर राज्यों के लिए भास्कराब्द सौर पंजिका — बोहाग बिहू एवं स्थानीय असमिया मास।',
-    descriptionEn: 'Assamese Bhaskarabda solar Panjika starting on 1 Bohag (Rongali Bihu) for Assam & Northeast India.',
+    descriptionOr: 'ଆସାମ ପାଇଁ ଭାସ୍କରାବ୍ଦ ପଞ୍ଜିକା।',
+    descriptionHi: 'असम के लिए भास्कराब्द सौर पंजिका — बोहाग बिहू एवं स्थानीय असमिया मास।',
+    descriptionEn: 'Assamese Bhaskarabda solar Panjika starting on 1 Bohag (Rongali Bihu) for Assam.',
     badgeColor: 'from-violet-500/20 to-fuchsia-500/20 text-violet-200 border-violet-500/40'
   },
   {
@@ -372,9 +372,9 @@ export function getPanjikaEditionMetaI18n(
       traditionEn: 'Midnight Sankranti Rule & Pohela Boishakh Bangabda Era'
     },
     assam_bhaskarabda: {
-      authorityHi: 'असमिया भास्कराब्द परंपरा (असम व पूर्वोत्तर भारत)',
+      authorityHi: 'असमिया भास्कराब्द परंपरा (असम)',
       traditionHi: 'बोहाग बिहू नववर्ष एवं कामरूप भास्कराब्द संवत्',
-      authorityEn: 'Assamese Bhaskarabda Tradition (Assam & Northeast India)',
+      authorityEn: 'Assamese Bhaskarabda Tradition (Assam)',
       traditionEn: '1 Bohag (Rongali Bihu) Solar New Year & Bhaskarabda Era'
     },
     punjab_bikrami: {
@@ -1222,9 +1222,14 @@ export function calculateOdiaCalendarDay(
     targetTithi !== 16 &&
     tithiNumber === targetTithi - 1 &&
     getNextSunriseTithiNumber() === (targetTithi === 30 ? 1 : targetTithi + 1);
-  // Sunrise rule only: a Vriddhi tithi (at two sunrises) is kept on the second day.
+  // A Vriddhi tithi (at two sunrises) fills the whole first day, so a festival is kept on the FIRST day.
+  // Published: Pola 2024-09-02, Ratha Yatra 2024-07-07, Chhath 2025-10-27, Snana Purnima 2026-06-29,
+  // Durga Ashtami 2027-10-07. Only the Ekadashi fast (11 / 26) moves to the second day (Padmini 2026-05-27).
   const isUdayaTithiObservanceToday = (targetTithi: number): boolean =>
-    tithiNumber === targetTithi && getNextSunriseTithiNumber() !== targetTithi;
+    tithiNumber === targetTithi &&
+    (targetTithi === 11 || targetTithi === 26
+      ? getNextSunriseTithiNumber() !== targetTithi
+      : prevTithiNumber !== targetTithi);
   const isTithiObservanceToday = (targetTithi: number): boolean =>
     isUdayaTithiObservanceToday(targetTithi) || isKshayaTithiToday(targetTithi);
 

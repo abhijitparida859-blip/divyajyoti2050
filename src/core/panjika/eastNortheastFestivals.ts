@@ -149,7 +149,12 @@ export function addEastNortheastStateFestivals(
 
     // Asadha
     if (lunarMonthId === 'asadha') {
-      if (stateEn === 'Tripura' && isShukla && isTithiToday(8)) {
+      // Kharchi Puja keeps the second day when Ashtami is at two sunrises (Tripura holiday list: 22 July 2026).
+      const isKharchiDay =
+        isShukla &&
+        ((ctx.tithiNumber === 8 && ctx.nextSunriseTithiNumber !== 8) ||
+          (ctx.tithiNumber === 7 && ctx.nextSunriseTithiNumber === 9));
+      if (stateEn === 'Tripura' && isKharchiDay) {
         pushUnique({
           id: 'kharchi_puja',
           nameOr: 'ଖର୍ଚ୍ଚୀ ପୂଜା (ଚତୁର୍ଦ୍ଦଶ ଦେବତା ମହୋତ୍ସବ)',

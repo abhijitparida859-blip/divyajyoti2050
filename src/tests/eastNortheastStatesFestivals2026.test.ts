@@ -242,7 +242,7 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     expectFestivalOn(wb, 'poila_boishakh', '2026-04-15', { govt: true, nameEnIncludes: 'Poila Boishakh' });
     expectFestivalOn(wb, 'rabindra_jayanti', '2026-05-09', { govt: true, nameEnIncludes: 'Rabindra Jayanti' });
     expectFestivalOn(wb, 'jamai_sasthi', '2026-06-20', { govt: false });
-    expectFestivalOn(wb, 'snan_yatra_bengal', '2026-06-30', { govt: false, nameEnIncludes: 'Mahesh' });
+    expectFestivalOn(wb, 'snan_yatra_bengal', '2026-06-29', { govt: false, nameEnIncludes: 'Mahesh' });
     expectFestivalOn(wb, 'ratha_yatra', '2026-07-16', { govt: false });
     expectFestivalOn(wb, 'ulta_rath', '2026-07-24', { govt: false, nameEnIncludes: 'Ulta Rath' });
     expectFestivalOn(wb, 'vishwakarma_puja', '2026-09-17', { govt: false, nameEnIncludes: 'Vishwakarma Puja' });

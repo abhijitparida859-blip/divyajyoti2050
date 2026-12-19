@@ -331,7 +331,7 @@ describe('All-India Official 36 States / 778 Districts & 2026 Panchang Audit', (
     expect(odisha.festivalDates['shesa_raja']).toEqual(['2026-06-16']);
     expect(odisha.festivalDates['basumati_snana']).toEqual(['2026-06-17']);
     expect(odisha.festivalDates['sabitri_amavasya']).toEqual(['2026-05-16']);
-    expect(odisha.festivalDates['snana_purnima']).toEqual(['2026-06-30']);
+    expect(odisha.festivalDates['snana_purnima']).toEqual(['2026-06-29']);
 
     // Sanskrit Sankranti names (never Western Zodiac)
     const allSankrantisJoined = odisha.sankrantiNamesEn.join(' ');

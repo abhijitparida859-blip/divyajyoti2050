@@ -668,11 +668,11 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
 
   const lunarMonthLabel =
     language === 'or'
-      ? odiaDayInfo.lunarMonthName.or.endsWith('ମାସ')
+      ? odiaDayInfo.lunarMonthName.or.includes('ମାସ')
         ? odiaDayInfo.lunarMonthName.or
         : `${odiaDayInfo.lunarMonthName.or} ମାସ`
       : language === 'hi'
-        ? odiaDayInfo.lunarMonthName.hi.endsWith('मास')
+        ? odiaDayInfo.lunarMonthName.hi.includes('मास')
           ? odiaDayInfo.lunarMonthName.hi
           : `${odiaDayInfo.lunarMonthName.hi} मास`
         : /masa|month/i.test(odiaDayInfo.lunarMonthName.en)

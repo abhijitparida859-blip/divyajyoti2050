@@ -147,19 +147,24 @@ export function monthlyVratsOf(day: DynamicOdiaDayInfo, lat: number, lon: number
       });
     }
   }
-  // The day flags also mark the first of two Purnima sunrises; the vrat list keeps one day only.
-  const nextSunriseTithi = () => {
-    const n = boundsOf(addCivilDays(parts, 1), lat, lon);
-    return tithiNumberAt(istInstantFromTotalMinutes(n.parts, n.sunrise));
-  };
-  if (day.isPurnima && !(at === 15 && nextSunriseTithi() === 15)) {
+  // Purnima vrat: the first day that has Purnima at midday; with none at any midday, the sunrise Purnima.
+  // Published 2026 list: 1 Apr, 30 May, 29 Jun, 27 Aug, 25 Oct, 23 Dec.
+  if (
+    [14, 15].includes(at) &&
+    decidedBy(b, [15], lat, lon, (d) => (tithiNumberAt(istInstantFromTotalMinutes(d.parts, (d.sunrise + d.sunset) / 2)) === 15 ? 1 : 0), 'first')
+  ) {
     out.push({
       id: 'purnima',
       name: { or: 'ପୂର୍ଣ୍ଣିମା ବ୍ରତ', hi: 'पूर्णिमा व्रत', en: 'Purnima Vrat' },
-      note: { or: 'ସ୍ନାନ, ଦାନ ଓ ସତ୍ୟନାରାୟଣ ପୂଜା।', hi: 'स्नान, दान व सत्यनारायण पूजा।', en: 'Holy bath, charity and Satyanarayan puja.' },
+      note: { or: 'ସତ୍ୟନାରାୟଣ ପୂଜା ଓ ଚନ୍ଦ୍ର ଅର୍ଘ୍ୟ।', hi: 'सत्यनारायण पूजा व चंद्र अर्घ्य।', en: 'Satyanarayan puja and an offering to the Moon.' },
     });
   }
-  if (day.isAmavasya && !(at === 30 && nextSunriseTithi() === 30)) {
+  // An Amavasya at two sunrises fills the first day, so the first day is the one kept (2 Sep 2024).
+  const yesterdayTithi = () => {
+    const y = boundsOf(addCivilDays(parts, -1), lat, lon);
+    return tithiNumberAt(istInstantFromTotalMinutes(y.parts, y.sunrise));
+  };
+  if (day.isAmavasya && !(at === 30 && yesterdayTithi() === 30)) {
     out.push({
       id: 'amavasya',
       name: { or: 'ଅମାବାସ୍ୟା', hi: 'अमावस्या', en: 'Amavasya' },

@@ -89,8 +89,8 @@ describe('Print calendar', () => {
 
   it('names one day for an Amavasya that is there at two sunrises', () => {
     const m = page(monthFor('Odisha', 2026, 11), 'Odisha', 'en');
-    expect(m.amavasya).toBe('9');
-    expect(m.days.filter((d) => d.moon === 'new').map((d) => d.d)).toEqual([9]);
+    expect(m.amavasya).toBe('8');
+    expect(m.days.filter((d) => d.moon === 'new').map((d) => d.d)).toEqual([8]);
     expect(m.purnima).toBe('24');
   });
 

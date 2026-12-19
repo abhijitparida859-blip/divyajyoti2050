@@ -4,6 +4,8 @@
 //  state starts with is only a suggestion; all designs work for every state.
 // ============================================================================
 import { sceneForState } from '../../core/ui/regionalScenes';
+import { addCivilDays, istInstantFromMinutes } from '../../core/astronomy/istTime';
+import { tithiNumberAt } from '../../core/panjika/monthlyVrats';
 import type { MonthData } from '../calendar/calendarShared';
 import { MONTH_NAMES, WEEKDAY_SHORT, cellTithiName, clockMinutes, compactLabel, festName, isGovtHoliday } from '../calendar/calendarShared';
 import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
@@ -280,15 +282,16 @@ const regionalMonthOf = (d: DynamicOdiaDayInfo, lang: PrintLang) =>
     : d.regionalCalendar.primaryMonthName[lang]);
 
 /** The engine marks both days when a Purnima / Amavasya is there at two sunrises; a printed
- *  calendar names one, the day of the vrat (the second one). */
+ *  calendar names one, the first (the tithi fills that whole day: Amavasya 2 Sep 2024, Purnima 29 Jun 2026). */
 export function isOneMoonDay(days: DynamicOdiaDayInfo[], i: number, kind: 'isPurnima' | 'isAmavasya'): boolean {
   const d = days[i];
   if (!d[kind]) return false;
-  const next = days[i + 1];
-  if (next) return !next[kind];
-  const t = d.tithiTiming;
-  const again = (t.endsNextDay || t.endHour >= 24) && (t.endHour % 24) * 60 + t.endMinute > (clockMinutes(d.panjika.sunrise) ?? 360);
-  return !(again && d.tithiNumber === (kind === 'isPurnima' ? 15 : 30));
+  const prev = days[i - 1];
+  if (prev) return !prev[kind];
+  // First day of the list: was the same tithi already there at yesterday's sunrise?
+  const before = addCivilDays({ year: d.gregorianYear, month: d.gregorianMonth, day: d.dayOfMonth }, -1);
+  const tithi = kind === 'isPurnima' ? 15 : 30;
+  return !(d.tithiNumber === tithi && tithiNumberAt(istInstantFromMinutes(before, clockMinutes(d.panjika.sunrise) ?? 360)) === tithi);
 }
 
 export function buildPrintMonth(data: MonthData, opts: {

@@ -81,9 +81,9 @@ describe('Tithi-bound festivals are observed on a single day (udaya-vyapini)', (
     return byId;
   };
 
-  it('emits Deva Snana Purnima only on 2026-06-30 (Purnima spans 29-30 June)', () => {
+  it('emits Deva Snana Purnima only on 2026-06-29 (Purnima spans 29-30 June)', () => {
     const festivals2026 = scanYear(2026);
-    expect(festivals2026['snana_purnima']).toEqual(['2026-06-30']);
+    expect(festivals2026['snana_purnima']).toEqual(['2026-06-29']);
   });
 
   it('emits Maha Saptami only on 2026-10-18 (Saptami spans 17-18 October)', () => {

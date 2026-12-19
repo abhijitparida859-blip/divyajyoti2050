@@ -308,7 +308,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Himachal Pradesh', 'himachal_day', '2026-04-15', { govt: true });
     expectSingleDate('Himachal Pradesh', 'maharana_pratap_jayanti', '2026-06-17', { govt: true });
     // Shimla Vriddhi Jyestha Purnima (2026-06-29 & 06-30) resolves to Udaya Purnima on 2026-06-30
-    expectSingleDate('Himachal Pradesh', 'kabir_jayanti', '2026-06-30', { govt: true });
+    expectSingleDate('Himachal Pradesh', 'kabir_jayanti', '2026-06-29', { govt: true });
     expectSingleDate('Himachal Pradesh', 'sair_festival', '2026-09-17');
     // Vijayadashami 2026 = 20 Oct (Aparahna Dashami); the Kullu Dussehra fair opens on the Udaya Dashami, 21 Oct
     expectSingleDate('Himachal Pradesh', 'vijaya_dashami', '2026-10-20', { govt: true, enContains: 'Vijaya Dashami' });
