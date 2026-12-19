@@ -44,13 +44,11 @@ Sirf ye files badli: `src/components/daily/JourneyScreen.tsx`, `src/core/daily/s
 7. Naksha mein jap / dhyan / vrat ke alag rang ka option.
 8. Backup mein vrat tick pehle se hain; restore ke baad ek "sab wapas aaya" line.
 
-## Free / ad / paid (sirf sujhav, owner tay karenge)
-| Feature | Sujhav |
-|---|---|
-| 4 ginti, naksha, padav | free |
-| Vrat tick | free |
-| Share card (idea 2), alag rang, parivar journey | baad mein: rewarded ad ya paid, owner ki marzi |
-| Ad | neeche chhota banner hi, full-screen nahi (page par log kuch karte nahi, sirf dekhte hain) |
+## Free / ad / paid
+Owner ka faisla (19 Dec): Journey page free; neeche sirf chhota banner, full-screen ad nahi; Premium lene par banner
+hat jaye. Abhi bana nahi hai (ads aur Premium system ke baad).
+
+Mere baaki idea (share card, alag rang, parivar journey) baad mein, owner ki marzi.
 
 ## Tests
 - `npx tsc --noEmit`: ok
