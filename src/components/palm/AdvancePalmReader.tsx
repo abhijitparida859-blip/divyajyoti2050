@@ -101,6 +101,9 @@ async function smallPhoto(url: string): Promise<string | undefined> {
   }
 }
 
+/** Odia digits in Odia text (the Palm page writes Hindi and English counts with 0-9, as `readingSummary` does). */
+const od = (x: number) => String(x).replace(/[0-9]/g, d => '୦୧୨୩୪୫୬୭୮୯'[Number(d)]);
+
 const readFile = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const fr = new FileReader();
@@ -238,10 +241,10 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
     const c = readingCounts(reading);
     const shape = shapeSeen(lang, reading.shape);
     return {
-      rekha: T({ or: `${c.linesKnown}/7 ରୁ ${c.linesClear} ସ୍ପଷ୍ଟ`, hi: `${c.linesKnown}/7 में ${c.linesClear} साफ़`, en: `${c.linesClear} clear of ${c.linesKnown}/7` }),
-      parvat: T({ or: `${c.mountsRaised} ଉଠା`, hi: `${c.mountsRaised} उभरे`, en: `${c.mountsRaised} raised` }),
+      rekha: T({ or: `${od(c.linesKnown)}/୭ ରୁ ${od(c.linesClear)} ସ୍ପଷ୍ଟ`, hi: `${c.linesKnown}/7 में ${c.linesClear} साफ़`, en: `${c.linesClear} clear of ${c.linesKnown}/7` }),
+      parvat: T({ or: `${od(c.mountsRaised)} ଉଠା`, hi: `${c.mountsRaised} उभरे`, en: `${c.mountsRaised} raised` }),
       banavat: itemOrigin(reading, 'shape:hasta') === 'none' ? T(ORIGIN_LABEL.none) : shape.hasta.split(' · ')[0],
-      chinh: T({ or: `${c.marks} ଚିହ୍ନ`, hi: `${c.marks} निशान`, en: `${c.marks} marks` }),
+      chinh: T({ or: `${od(c.marks)} ଚିହ୍ନ`, hi: `${c.marks} निशान`, en: `${c.marks} marks` }),
       milan: T({ or: 'କୁଣ୍ଡଳୀ ମିଳାନ ଦେଖନ୍ତୁ', hi: 'कुण्डली मिलान देखें', en: 'See Kundali Milan' }),
       patrika: T({ or: 'PDF · କାର୍ଡ · ଗ୍ରନ୍ଥ', hi: 'PDF · कार्ड · ग्रंथ', en: 'PDF · card · books' }),
     };
@@ -276,11 +279,14 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
       refs: MOUNT_TRADITION[k].refs.map(r => refLabel(lang, r)),
     }));
     const s = shapeSeen(lang, reading.shape);
+    // An item nobody picked (and the photo did not measure) shows "not picked yet", never the
+    // default value the reading starts with.
+    const shapeVal = (k: 'hasta' | 'flex' | 'tip' | 'knots') => (itemOrigin(reading, `shape:${k}`) === 'none' ? T(ORIGIN_LABEL.none) : s[k]);
     const shape: PalmPdfItem[] = [
-      { key: 'hasta', title: T({ or: 'ହାତର ଗଢ଼ଣ', hi: 'हाथ की बनावट', en: 'Hand shape' }), seen: s.hasta, origin: originText(reading, 'shape:hasta'), refs: [refLabel(lang, HASTA_REF)] },
-      { key: 'flex', title: T({ or: 'ବୁଢ଼ା ଆଙ୍ଗୁଠି', hi: 'अँगूठा', en: 'Thumb' }), seen: s.flex, origin: originText(reading, 'shape:flex'), refs: [refLabel(lang, THUMB_REF)] },
-      { key: 'tip', title: T({ or: 'ଆଙ୍ଗୁଠି ମୁନ', hi: 'उँगलियों के सिरे', en: 'Finger tips' }), seen: s.tip, origin: originText(reading, 'shape:tip'), refs: [refLabel(lang, FINGERS_REF)] },
-      { key: 'knots', title: T({ or: 'ଆଙ୍ଗୁଠି ଗଣ୍ଠି', hi: 'उँगलियों के जोड़', en: 'Finger joints' }), seen: s.knots, origin: originText(reading, 'shape:knots'), refs: [refLabel(lang, FINGERS_REF)] },
+      { key: 'hasta', title: T({ or: 'ହାତର ଗଢ଼ଣ', hi: 'हाथ की बनावट', en: 'Hand shape' }), seen: shapeVal('hasta'), origin: originText(reading, 'shape:hasta'), refs: [refLabel(lang, HASTA_REF)] },
+      { key: 'flex', title: T({ or: 'ବୁଢ଼ା ଆଙ୍ଗୁଠି', hi: 'अँगूठा', en: 'Thumb' }), seen: shapeVal('flex'), origin: originText(reading, 'shape:flex'), refs: [refLabel(lang, THUMB_REF)] },
+      { key: 'tip', title: T({ or: 'ଆଙ୍ଗୁଠି ମୁନ', hi: 'उँगलियों के सिरे', en: 'Finger tips' }), seen: shapeVal('tip'), origin: originText(reading, 'shape:tip'), refs: [refLabel(lang, FINGERS_REF)] },
+      { key: 'knots', title: T({ or: 'ଆଙ୍ଗୁଠି ଗଣ୍ଠି', hi: 'उँगलियों के जोड़', en: 'Finger joints' }), seen: shapeVal('knots'), origin: originText(reading, 'shape:knots'), refs: [refLabel(lang, FINGERS_REF)] },
     ].filter(it => !(it.key === 'hasta' && reading.shape.hasta === 'akasha'));
     const marks = seenMarks(reading).map(m => `${T(MARK_NAME[m.mark])} (${markPlace(lang, m)})`);
     return {
