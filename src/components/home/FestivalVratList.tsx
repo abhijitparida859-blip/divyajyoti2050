@@ -6,7 +6,8 @@
 //  • Days are worked out a few at a time so the screen never freezes on a small phone
 // ============================================================================
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Calendar, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Calendar, ChevronRight } from 'lucide-react';
+import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import { useI18n } from '../../localization/i18n';
 import { calculateOdiaCalendarDay } from '../../core/panjika/odia_calendar_engine';
 import { extraVratsOf, isVratFestival } from '../../core/panjika/monthlyVrats';
@@ -258,6 +259,20 @@ export const FestivalVratList: React.FC<Props> = React.memo(({
         <p className="mt-3 text-sm text-dj-muted">{L('ଏହି ଦିନମାନଙ୍କରେ କିଛି ନାହିଁ।', 'इन दिनों में कुछ नहीं है।', 'Nothing in these days.')}</p>
       )}
       {loading && rows.length === 0 && <div data-testid="festivals-loading" className="mt-2 h-14 rounded-2xl bg-dj-surface-2 animate-pulse" aria-hidden="true" />}
+      {onNavigate && (
+        <button
+          type="button"
+          data-testid="festivals-full-year"
+          onClick={() => {
+            requestCalendarScreen('year');
+            onNavigate('calendar');
+          }}
+          className="mt-3 w-full inline-flex items-center justify-center gap-1.5 rounded-2xl bg-dj-accent px-3 min-h-[3rem] text-base font-semibold text-dj-on-accent cursor-pointer active:scale-[0.98]"
+        >
+          <BookOpen className="h-5 w-5" aria-hidden="true" />
+          {L('ପୂରା ବର୍ଷର ପର୍ବ', 'पूरे साल के पर्व', 'Festivals of the whole year')}
+        </button>
+      )}
       {onNavigate && (
         <button
           type="button"

@@ -1,7 +1,7 @@
 // Opens one screen of the Calendar page from another page (e.g. the Planner's link to the
 // good-days finder, or the Services menu's Puja guide). The Calendar reads the request when it
 // mounts, and listens for CALENDAR_TARGET_EVENT while it is already on screen.
-export type CalendarTargetScreen = 'muhurta' | 'puja';
+export type CalendarTargetScreen = 'muhurta' | 'puja' | 'year';
 
 export const CALENDAR_TARGET_EVENT = 'divyajyoti:calendar-target';
 
