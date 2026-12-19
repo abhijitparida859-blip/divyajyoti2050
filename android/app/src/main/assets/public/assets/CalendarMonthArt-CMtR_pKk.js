@@ -1,0 +1,1 @@
+import{dI as e,v as a,fB as t}from"./index-hCvM1wOa.js";function m({kind:r}){const s=e.find(n=>n.sceneKind===r&&!n.premium)??e[0];return a.jsx(t,{frame:s,className:"rounded-none"})}export{m as default};

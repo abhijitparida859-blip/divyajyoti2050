@@ -28,7 +28,8 @@ import { useI18n } from '../../localization/i18n';
 import { NAKSHATRA_NAMES, TITHI_NAMES, calculatePanjika } from '../../core/panjika/panjika_engine';
 import { formatIstClock, getIstCivilDateParts, getIstClockMinutes } from '../../core/astronomy/istTime';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
-import { LimbProgressTile, limbUntilLabel } from './LimbProgressTile';
+import { LimbProgressTile, istDaysBetween, limbUntilLabel } from './LimbProgressTile';
+import { moonRashiSpanAt, sunriseInstant, vaaraSpanAt } from '../../core/panjika/dayLimbs';
 import { MoonPhaseDisc, SunDayArc } from './SunMoonPicture';
 import { SacredHeroEmblem3D } from './SacredHeroEmblem3D';
 import { TwinkleStars } from '../common/TwinkleStars';
@@ -137,7 +138,7 @@ const cardCls = 'dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-d
 
 export const DivineHeroSection: React.FC<Props> = (p) => {
   const { day, language, formatNumber, formatTime } = p;
-  const { tTithiFromKey, tNakshatra, tYoga, tKarana, tKaranaType, tGraha } = useI18n();
+  const { tTithiFromKey, tNakshatra, tYoga, tKarana, tKaranaType, tGraha, tVaara, tRashi } = useI18n();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
@@ -274,6 +275,32 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
     formatTime,
     nowMs: liveAstro.isViewingToday ? effectiveNow.getTime() : undefined,
   };
+  // Vaara (sunrise to sunrise) and Chandra Rashi as running limbs: for today at this minute, for any
+  // other date at that day's sunrise. Both come from the astronomy code (core/panjika/dayLimbs.ts).
+  const refMs = useMemo(() => {
+    if (liveAstro.isViewingToday || !day?.panjika?.date) return effectiveNow.getTime();
+    const [y, m, d] = day.panjika.date.split('-').map(Number);
+    return sunriseInstant(y, m - 1, d, lat, lon) + 60000;
+  }, [liveAstro.isViewingToday, day?.panjika?.date, effectiveNow, lat, lon]);
+  const vaaraSpan = useMemo(() => vaaraSpanAt(refMs, lat, lon), [refMs, lat, lon]);
+  const moonSpan = useMemo(() => moonRashiSpanAt(refMs), [Math.floor(refMs / 60000)]);
+  const spanUntil = (endAt: number): string | undefined => {
+    if (liveAstro.isViewingToday) return undefined;
+    const days = istDaysBetween(refMs, endAt);
+    if (days < 2) return undefined;
+    const t = formatTime(formatIstClock(new Date(endAt)));
+    const dp = getIstCivilDateParts(new Date(endAt));
+    const date = new Intl.DateTimeFormat(language === 'or' ? 'or-IN' : language === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+      .format(new Date(Date.UTC(dp.year, dp.month, dp.day)));
+    return L(`${formatNumber(date)} ${t} ପର୍ଯ୍ୟନ୍ତ`, `${formatNumber(date)} ${t} तक`, `until ${date}, ${t}`);
+  };
+  const spanTile = (s: { endAt: number; percentage: number }) => ({
+    endAt: s.endAt,
+    endTime: formatIstClock(new Date(s.endAt)),
+    endTimeNextDay: istDaysBetween(refMs, s.endAt) >= 1,
+    percentage: s.percentage,
+    untilOverride: spanUntil(s.endAt),
+  });
   const istMinNow = getIstClockMinutes(effectiveNow);
   // Real astronomical daytime check anchored to actual city Sunrise & Sunset
   const isDayHour = istMinNow >= sunriseMinVal && istMinNow < sunsetMinVal;
@@ -354,27 +381,25 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
           {L('ଆଜିର ପଞ୍ଚାଙ୍ଗ', 'पंचांग', 'Panchang')}
           <TwinkleStars seed={1} />
         </h3>
-        <div
-          data-testid="hero-vaara-line"
-          className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-2xl bg-dj-surface-2 px-3 py-2.5 text-sm"
-        >
-          <span className="flex flex-wrap items-center gap-1.5 font-semibold">
-            <Calendar className="w-4 h-4 shrink-0 text-dj-accent" aria-hidden="true" />
-            {p.vaaraLabel}
-            {liveAstro.isPreDawn && (
-              <span className="rounded-full bg-dj-bg px-1.5 py-0.5 text-[0.6875rem] font-semibold text-dj-muted">
-                {L('ଉଦୟ ପୂର୍ବ', 'उदय पूर्व', 'Pre-Sun')}
-              </span>
-            )}
-          </span>
-          <span className="text-dj-muted">
-            {p.vaaraLordLabel
-              ? L(`ଅଧିପତି: ${p.vaaraLordLabel}`, `स्वामी: ${p.vaaraLordLabel}`, `Lord: ${p.vaaraLordLabel}`)
-              : p.formattedDateLabel || ''}
-          </span>
-        </div>
         {activePanjika && (
-          <div className="grid grid-cols-1 min-[340px]:grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className="grid grid-cols-1 min-[340px]:grid-cols-2 lg:grid-cols-3 gap-2">
+            <LimbProgressTile
+              {...tileBase}
+              {...spanTile(vaaraSpan)}
+              testId="hero-limb-vaara"
+              icon={<Calendar className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />}
+              title={L('ବାର', 'वार', 'Vaara')}
+              badge={
+                liveAstro.isPreDawn ? (
+                  <span className="rounded-full bg-dj-bg px-1.5 py-0.5 text-[0.6875rem] font-semibold text-dj-muted whitespace-nowrap">
+                    {L('ଉଦୟ ପୂର୍ବ', 'उदय पूर्व', 'Pre-Sun')}
+                  </span>
+                ) : undefined
+              }
+              value={tVaara(vaaraSpan.key)}
+              note={p.vaaraLordLabel && !liveAstro.isPreDawn ? L(`ଅଧିପତି: ${p.vaaraLordLabel}`, `स्वामी: ${p.vaaraLordLabel}`, `Lord: ${p.vaaraLordLabel}`) : L('ସୂର୍ଯ୍ୟୋଦୟରୁ ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय से सूर्योदय', 'Sunrise to sunrise')}
+              next={tVaara(vaaraSpan.nextKey)}
+            />
             <LimbProgressTile
               {...tileBase}
               {...activePanjika.tithi}
@@ -427,6 +452,18 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
               note={tKaranaType(activePanjika.karana.type)}
               next={secondKaranaLabel}
             />
+            {moonSpan && (
+              <LimbProgressTile
+                {...tileBase}
+                {...spanTile(moonSpan)}
+                testId="hero-limb-moonrashi"
+                icon={<MoonStar className="w-3.5 h-3.5 shrink-0 text-dj-accent" aria-hidden="true" />}
+                title={L('ଚନ୍ଦ୍ର ରାଶି', 'चंद्र राशि', 'Moon sign')}
+                value={tRashi(moonSpan.key)}
+                note={L('ଚନ୍ଦ୍ର ଏହି ରାଶିରେ', 'चंद्रमा इस राशि में', 'The Moon is in this sign')}
+                next={tRashi(moonSpan.nextKey)}
+              />
+            )}
           </div>
         )}
 
@@ -685,16 +722,17 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
     const shrine = getStateSacredShrine(p.stateEn || (isOdisha ? 'Odisha' : 'Delhi'));
     const until = (limb?: { endTime?: string; endTimeNextDay?: boolean; endAt?: number }) =>
       limbUntilLabel(language, formatTime, limb, liveAstro.isViewingToday ? effectiveNow.getTime() : undefined);
-    const cells: Array<{ id: string; title: string; value: string; note?: string; bad?: boolean }> = activePanjika
+    const cells: Array<{ id: string; title: string; value: string; note?: string; bad?: boolean; pct?: number }> = activePanjika
       ? [
-          { id: 'nakshatra', title: L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra'), value: displayedNakshatraLabel, note: until(activePanjika.nakshatra) },
-          { id: 'yoga', title: L('ଯୋଗ', 'योग', 'Yoga'), value: displayedYogaLabel, note: until(activePanjika.yoga) },
+          { id: 'nakshatra', title: L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra'), value: displayedNakshatraLabel, note: until(activePanjika.nakshatra), pct: activePanjika.nakshatra.percentage },
+          { id: 'yoga', title: L('ଯୋଗ', 'योग', 'Yoga'), value: displayedYogaLabel, note: until(activePanjika.yoga), pct: activePanjika.yoga.percentage },
           {
             id: 'karana',
             title: L('କରଣ', 'करण', 'Karana'),
             value: displayedKaranaLabel,
             note: until(activePanjika.karana),
             bad: activePanjika.karana.nameKey === 'Vishti',
+            pct: activePanjika.karana.percentage,
           },
         ]
       : [];
@@ -807,6 +845,11 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
                 <span className="block text-xs text-dj-muted">{c.title}</span>
                 <span className={`block text-sm font-semibold leading-tight break-words ${c.bad ? 'text-dj-bad' : 'text-dj-accent'}`}>{c.value}</span>
                 {c.note && <span className="mt-0.5 block text-[0.6875rem] leading-tight text-dj-muted">{c.note}</span>}
+                {liveAstro.isViewingToday && typeof c.pct === 'number' && (
+                  <span data-testid={`hero-cell-bar-${c.id}`} aria-hidden="true" className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-dj-line">
+                    <span className={`block h-full rounded-full ${c.bad ? 'bg-dj-bad' : 'bg-dj-accent'}`} style={{ width: `${Math.min(100, Math.max(3, c.pct))}%` }} />
+                  </span>
+                )}
               </span>
             ))}
           </button>

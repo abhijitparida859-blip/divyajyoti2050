@@ -419,4 +419,28 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
       expect(ODIA.test(f.titleHi) || ODIA.test(f.titleEn)).toBe(false);
     }
   });
+
+  it('12. Photo poster has a Post and a full-screen Status size; free-for-now hides premium and pack text', async () => {
+    const en = renderStudio('en');
+    expect(en).toContain('data-testid="poster-shape-post"');
+    expect(en).toContain('data-testid="poster-shape-status"');
+    expect(en).toContain('Full screen');
+    for (const lang of ['or', 'hi'] as const) {
+      const html = renderStudio(lang);
+      expect(html).toContain('data-testid="poster-shape-status"');
+      expect(html).not.toContain('Full screen');
+    }
+    const renderer = fs.readFileSync(path.join(__dirname, '../core/social/statusCardRenderer.ts'), 'utf8');
+    expect(renderer).toContain('function renderShapedCanvas');
+    expect(renderer).toMatch(/STATUS_SHAPE_SIZE\s*=\s*\{\s*w:\s*1080,\s*h:\s*1920\s*\}/);
+    const { setFreeForNowForTests } = await import('../core/commerce/freeForNow');
+    setFreeForNowForTests({ allFree: true, adsOff: true });
+    try {
+      const free = renderStudio('en');
+      expect(free).not.toContain('data-testid="studio-premium-badge"');
+      expect(free).not.toContain('data-testid="poster-unlock-strip"');
+    } finally {
+      setFreeForNowForTests({ allFree: false, adsOff: false });
+    }
+  });
 });

@@ -83,7 +83,12 @@ export interface StatusCardInput {
   customSenderSubtitle?: string;
   customSenderPhotoDataUrl?: string;
   showPreviewWatermark?: boolean;
+  /** 'post' = 1080×1350 (feeds, chats); 'status' = 1080×1920 for WhatsApp Status and stories. */
+  posterShape?: PosterShape;
 }
+
+export type PosterShape = 'post' | 'status';
+export const STATUS_SHAPE_SIZE = { w: 1080, h: 1920 } as const;
 
 export function loadImageSafe(src?: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -1024,8 +1029,69 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
   return canvas;
 }
 
+/**
+ * The poster in the shape asked for. The Status shape keeps the poster whole (nothing is cut or
+ * redrawn) and fills the taller page with a blurred, darkened copy of the same poster behind it,
+ * the day's blessing (or, for other posters, their date) above it and a thin gold rule below, so a phone shows it full screen.
+ */
+async function renderShapedCanvas(input: StatusCardInput): Promise<HTMLCanvasElement | null> {
+  const card = await renderDailyPanchangStatusCanvas(input);
+  if (!card || input.posterShape !== 'status') return card;
+  const { w: W, h: H } = STATUS_SHAPE_SIZE;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return card;
+  // Background: the poster itself, stretched to cover, blurred where the browser can, then darkened
+  const cover = Math.max(W / card.width, H / card.height) * 1.08;
+  const bw = card.width * cover;
+  const bh = card.height * cover;
+  ctx.save();
+  if ('filter' in ctx) ctx.filter = 'blur(36px) saturate(1.15)';
+  ctx.drawImage(card, (W - bw) / 2, (H - bh) / 2, bw, bh);
+  ctx.restore();
+  const shade = ctx.createLinearGradient(0, 0, 0, H);
+  shade.addColorStop(0, 'rgba(8,6,20,0.72)');
+  shade.addColorStop(0.5, 'rgba(8,6,20,0.45)');
+  shade.addColorStop(1, 'rgba(8,6,20,0.78)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, W, H);
+  // The poster, whole, in the middle with a soft shadow
+  const top = Math.round((H - card.height) / 2);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 48;
+  ctx.shadowOffsetY = 14;
+  ctx.drawImage(card, 0, top);
+  ctx.restore();
+  // Date line above and a gold rule below
+  const fontSans = 'system-ui, "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffe9b0';
+  // A day's poster opens with the day's blessing ("Shubh Budhwar"); any other poster with its date
+  const daily = !input.occasion || input.occasion === 'panchang' || input.occasion === 'gita_suvichar';
+  const wd = ((input.dayInfo.weekdayIdx % 7) + 7) % 7;
+  const blessing =
+    input.language === 'or'
+      ? `ଶୁଭ ${['ରବିବାର', 'ସୋମବାର', 'ମଙ୍ଗଳବାର', 'ବୁଧବାର', 'ଗୁରୁବାର', 'ଶୁକ୍ରବାର', 'ଶନିବାର'][wd]}`
+      : input.language === 'hi'
+      ? `शुभ ${['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'][wd]}`
+      : `Shubh ${['Ravivar', 'Somvar', 'Mangalvar', 'Budhvar', 'Guruvar', 'Shukravar', 'Shanivar'][wd]}`;
+  ctx.font = `700 ${daily ? 56 : 44}px ${fontSans}`;
+  ctx.fillText(fitSingleCanvasLine(ctx, daily ? blessing : formatCardDateHeader(input.dayInfo, input.language), W - 120), W / 2, top / 2 + 6);
+  const rule = ctx.createLinearGradient(W * 0.2, 0, W * 0.8, 0);
+  rule.addColorStop(0, 'rgba(217,154,28,0)');
+  rule.addColorStop(0.5, 'rgba(217,154,28,0.95)');
+  rule.addColorStop(1, 'rgba(217,154,28,0)');
+  ctx.fillStyle = rule;
+  ctx.fillRect(W * 0.2, top + card.height + (H - top - card.height) / 2, W * 0.6, 3);
+  return canvas;
+}
+
 export async function renderStatusCardPreviewDataUrl(input: StatusCardInput): Promise<string | null> {
-  const canvas = await renderDailyPanchangStatusCanvas(input);
+  const canvas = await renderShapedCanvas(input);
   if (!canvas) return null;
   return canvas.toDataURL('image/jpeg', 0.84);
 }
@@ -1045,7 +1111,7 @@ export async function renderStatusCardThumb(input: StatusCardInput, width = 240)
 }
 
 export async function renderDailyPanchangStatusBlob(input: StatusCardInput): Promise<Blob | null> {
-  const canvas = await renderDailyPanchangStatusCanvas(input);
+  const canvas = await renderShapedCanvas(input);
   if (!canvas) return null;
   return new Promise((resolve) => {
     canvas.toBlob((b) => resolve(b), 'image/png', 0.95);
@@ -1053,20 +1119,20 @@ export async function renderDailyPanchangStatusBlob(input: StatusCardInput): Pro
 }
 
 export async function downloadStatusCard(input: StatusCardInput): Promise<'downloaded' | 'unsupported'> {
-  const canvas = await renderDailyPanchangStatusCanvas(input);
+  const canvas = await renderShapedCanvas(input);
   if (!canvas) return 'unsupported';
   const occ = input.occasion || 'panchang';
-  const fileName = `DivyaJyoti-${occ}-${input.dayInfo.dateStr}.png`;
+  const fileName = `DivyaJyoti-${occ}-${input.dayInfo.dateStr}${input.posterShape === 'status' ? '-status' : ''}.png`;
   const dataUrl = canvas.toDataURL('image/png', 0.95);
   await savePosterImage(dataUrl, fileName);
   return 'downloaded';
 }
 
 export async function shareOrDownloadStatusCard(input: StatusCardInput): Promise<'shared' | 'downloaded' | 'cancelled' | 'unsupported'> {
-  const canvas = await renderDailyPanchangStatusCanvas(input);
+  const canvas = await renderShapedCanvas(input);
   if (!canvas) return 'unsupported';
   const occ = input.occasion || 'panchang';
-  const fileName = `DivyaJyoti-${occ}-${input.dayInfo.dateStr}.png`;
+  const fileName = `DivyaJyoti-${occ}-${input.dayInfo.dateStr}${input.posterShape === 'status' ? '-status' : ''}.png`;
   const dataUrl = canvas.toDataURL('image/png', 0.95);
   const humanDate = formatCardDateHeader(input.dayInfo, input.language);
   const appName = getOfficialAppBrandName(input.language, input.stateEn);

@@ -1,4 +1,4 @@
-// One Panchang limb (Tithi / Nakshatra / Yoga / Karana): name, end time, time left with a bar,
+// One Panchang limb (Tithi / Nakshatra / Yoga / Karana, and Vaara / Chandra Rashi): name, end time, time left with a bar,
 // and what comes next. "Time left" needs the engine's exact end instant (endAt) and is shown
 // only while the user is looking at today.
 import React from 'react';
@@ -65,13 +65,15 @@ interface Props {
   next?: string;
   /** Current instant when viewing today; undefined on other dates. */
   nowMs?: number;
+  /** Ready-made "until …" line (used when the end is more than a day after the date shown). */
+  untilOverride?: string;
 }
 
 export const LimbProgressTile: React.FC<Props> = (p) => {
   const { language, formatNumber } = p;
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const leftMs = p.nowMs !== undefined && p.endAt !== undefined ? p.endAt - p.nowMs : null;
-  const until = limbUntilLabel(language, p.formatTime, p, p.nowMs);
+  const until = p.untilOverride ?? limbUntilLabel(language, p.formatTime, p, p.nowMs);
 
   return (
     <div data-testid={p.testId} className="rounded-2xl bg-dj-surface-2 px-3 py-2.5 min-w-0 flex flex-col">

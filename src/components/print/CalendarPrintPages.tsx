@@ -8,17 +8,17 @@ import { printWeeks, type PrintDay, type PrintInk, type PrintLang, type PrintMon
 
 export const PAGE_W = 794;
 export const PAGE_H = 1123;
-const EDGE = 18;
+export const EDGE = 18;
 export const PAPER_FONT =
   "'Outfit', 'Noto Sans Devanagari', 'Noto Sans Oriya', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Nirmala UI', sans-serif";
 
 /** Whose name is on the page: the app's own line, a shop's band, or an empty band for a stamp. */
 export type PrintOwner = { kind: 'home'; family: string } | { kind: 'shop'; shop: PrintShop } | { kind: 'blank' };
 /** Picture shape of each design (width × height in page px). */
-export const PICTURE_BOX = { picture: { w: PAGE_W - EDGE * 2, h: 318 }, big: { w: PAGE_W - EDGE * 2, h: 150 } } as const;
+export const PICTURE_BOX = { picture: { w: PAGE_W - EDGE * 2, h: 318 }, big: { w: PAGE_W - EDGE * 2, h: 150 }, regional: { w: PAGE_W - EDGE * 2 - 16, h: 196 } } as const;
 
-const tri = (lang: PrintLang, or: string, hi: string, en: string) => (lang === 'or' ? or : lang === 'hi' ? hi : en);
-const page: React.CSSProperties = { width: PAGE_W, height: PAGE_H, boxSizing: 'border-box', background: '#ffffff', fontFamily: PAPER_FONT, lineHeight: 1.25, overflow: 'hidden', position: 'relative' };
+export const tri = (lang: PrintLang, or: string, hi: string, en: string) => (lang === 'or' ? or : lang === 'hi' ? hi : en);
+export const page: React.CSSProperties = { width: PAGE_W, height: PAGE_H, boxSizing: 'border-box', background: '#ffffff', fontFamily: PAPER_FONT, lineHeight: 1.25, overflow: 'hidden', position: 'relative' };
 
 /** Letters a reader sees (vowel signs do not count), used to size a name so that it fills its place. */
 const letters = (s: string) => Math.max(1, Array.from(s.replace(/\p{M}/gu, '')).length);
@@ -98,7 +98,7 @@ export function fitNames(names: string[], width: number, height: number, max: nu
   return { text: names[0], size: min, lines: linesAt(min) };
 }
 
-const Moon: React.FC<{ kind: 'full' | 'new'; size: number }> = ({ kind, size }) => (
+export const Moon: React.FC<{ kind: 'full' | 'new'; size: number }> = ({ kind, size }) => (
   <span style={{ display: 'inline-block', width: size, height: size, borderRadius: size, background: kind === 'full' ? '#fff7d6' : '#1f2937', border: `1.5px solid ${kind === 'full' ? '#c98d14' : '#1f2937'}`, boxSizing: 'border-box' }} />
 );
 
@@ -144,7 +144,7 @@ export const NameBand: React.FC<{ owner: PrintOwner; ink: PrintInk; lang: PrintL
   );
 };
 
-const Source: React.FC<{ lang: PrintLang; place: string }> = ({ lang, place }) => (
+export const Source: React.FC<{ lang: PrintLang; place: string }> = ({ lang, place }) => (
   <div style={{ fontSize: 9, lineHeight: '13px', color: '#6b5b4b', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>
     {tri(
       lang,
@@ -155,7 +155,7 @@ const Source: React.FC<{ lang: PrintLang; place: string }> = ({ lang, place }) =
   </div>
 );
 
-const Heading: React.FC<{ m: PrintMonth; ink: PrintInk }> = ({ m, ink }) => (
+export const Heading: React.FC<{ m: PrintMonth; ink: PrintInk }> = ({ m, ink }) => (
   <div style={{ height: 66, display: 'flex', alignItems: 'center', gap: 14, borderRadius: 10, background: ink.main, color: '#ffffff', padding: '0 18px', boxSizing: 'border-box', overflow: 'hidden' }}>
     <div style={{ fontSize: 38, fontWeight: 800, lineHeight: 1.2, whiteSpace: 'nowrap' }}>{m.monthName}</div>
     {m.local && <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.3, color: '#ffe9b0', whiteSpace: 'nowrap' }}>{m.local.months[m.month]}</div>}
@@ -167,26 +167,26 @@ const Heading: React.FC<{ m: PrintMonth; ink: PrintInk }> = ({ m, ink }) => (
   </div>
 );
 
-const Picture: React.FC<{ src: string; h: number; gold: string }> = ({ src, h, gold }) => (
-  <div style={{ width: PAGE_W - EDGE * 2, height: h, borderRadius: 10, overflow: 'hidden', border: `2px solid ${gold}`, boxSizing: 'border-box' }}>
-    {src && <img src={src} alt="" style={{ width: PAGE_W - EDGE * 2 - 4, height: h - 4, display: 'block' }} />}
+export const Picture: React.FC<{ src: string; h: number; gold: string; w?: number }> = ({ src, h, gold, w = PAGE_W - EDGE * 2 }) => (
+  <div style={{ width: w, height: h, borderRadius: 10, overflow: 'hidden', border: `2px solid ${gold}`, boxSizing: 'border-box' }}>
+    {src && <img src={src} alt="" style={{ width: w - 4, height: h - 4, display: 'block' }} />}
   </div>
 );
 
 /** Text of at most `lines` lines; the rest is cut, never spilled over the next cell. */
-const Lines: React.FC<{ lines: number; size: number; children: React.ReactNode; style?: React.CSSProperties }> = ({ lines, size, children, style }) => {
+export const Lines: React.FC<{ lines: number; size: number; children: React.ReactNode; style?: React.CSSProperties }> = ({ lines, size, children, style }) => {
   const lh = Math.round(size * 1.28);
   return <div style={{ fontSize: size, lineHeight: `${lh}px`, maxHeight: lh * lines, overflow: 'hidden', ...style }}>{children}</div>;
 };
 
 /** Festival names of a day, sized to fit their lines whole. */
-const Names: React.FC<{ names: string[]; lines: number; size: number; width: number; color: string }> = ({ names, lines, size, width, color }) => {
+export const Names: React.FC<{ names: string[]; lines: number; size: number; width: number; color: string }> = ({ names, lines, size, width, color }) => {
   const shown = fitNames(names, width, lines * Math.round(size * 1.28), size, 8.5);
   return <Lines lines={shown.lines} size={shown.size} style={{ fontWeight: 700, color }}>{shown.text}</Lines>;
 };
 
-const Lists: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; height: number }> = ({ m, ink, lang, height }) => {
-  const facts: [string, string][] = [
+export const Lists: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; height: number; facts?: [string, string][]; width?: number }> = ({ m, ink, lang, height, facts: own, width = PAGE_W - EDGE * 2 }) => {
+  const facts: [string, string][] = own ?? [
     [tri(lang, 'ଏକାଦଶୀ', 'एकादशी', 'Ekadashi'), m.ekadashi],
     [tri(lang, 'ପୂର୍ଣ୍ଣିମା', 'पूर्णिमा', 'Purnima'), m.purnima],
     [tri(lang, 'ଅମାବାସ୍ୟା', 'अमावस्या', 'Amavasya'), m.amavasya],
@@ -196,7 +196,7 @@ const Lists: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; height: n
   const rows = Math.floor((height - 14) / 16);
   // One wide column while the festivals fit in it, two narrower ones after that
   const cols: PrintMonth['festivals'][] = m.festivals.length <= rows ? [m.festivals] : [m.festivals.slice(0, rows), m.festivals.slice(rows, rows * 2)];
-  const listW = PAGE_W - EDGE * 2 - 250 - 8 - 20 - 2;
+  const listW = width - 250 - 8 - 20 - 2;
   const colTextW = (cols.length > 1 ? (listW - 10) / 2 : listW) - 22 - 2;
   // Values of the facts box: the biggest size at which all of them fit the box
   const factW = 250 - 20 - 2 - 94;
@@ -237,8 +237,8 @@ export interface MonthPageProps {
   picture: string;
 }
 
-const GAP = 7;
-const bandSpace = (owner: PrintOwner, big: number) => (owner.kind === 'home' ? (owner.family.trim() ? 34 + GAP : 0) : big + GAP);
+export const GAP = 7;
+export const bandSpace = (owner: PrintOwner, big: number) => (owner.kind === 'home' ? (owner.family.trim() ? 34 + GAP : 0) : big + GAP);
 
 /** Design 1 — picture on top, seven columns below. */
 export const PicturePage: React.FC<MonthPageProps> = ({ m, ink, lang, owner, place, picture }) => {

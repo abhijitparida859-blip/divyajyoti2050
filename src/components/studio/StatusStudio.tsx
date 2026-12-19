@@ -65,6 +65,7 @@ import {
   renderStatusCardThumb,
   shareOrDownloadStatusCard,
   type StatusCardInput,
+  type PosterShape,
 } from '../../core/social/statusCardRenderer';
 import {
   ROYAL_VIDEO_DURATION_SEC,
@@ -103,6 +104,7 @@ interface SavedPosterProfile {
 }
 
 const POSTER_PROFILE_KEY = 'divyajyoti_poster_profile_v1';
+const POSTER_SHAPE_KEY = 'divyajyoti_poster_shape_v1';
 
 function loadPosterProfile(): SavedPosterProfile {
   try {
@@ -333,6 +335,22 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const activeQuota = isVideoMode ? videoQuota : posterQuota;
   const activeMeta = getWishOccasionMeta(occasion);
   const activeFrameId = isVideoMode ? scenicVideoFrameId : scenicPhotoFrameId;
+  // Shape of the photo: a 4:5 post, or a full-screen 9:16 picture for WhatsApp Status and stories
+  const [posterShape, setPosterShapeState] = useState<PosterShape>(() => {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem(POSTER_SHAPE_KEY) === 'status' ? 'status' : 'post';
+    } catch {
+      return 'post';
+    }
+  });
+  const setPosterShape = (shape: PosterShape) => {
+    setPosterShapeState(shape);
+    try {
+      localStorage.setItem(POSTER_SHAPE_KEY, shape);
+    } catch {
+      /* private mode: the choice lasts for this visit */
+    }
+  };
   const isPremiumDesign = isPremiumScenicFrame(activeFrameId);
   const hasPersonalTouch = Boolean(
     posterProfile.senderName.trim() || posterProfile.senderSubtitle.trim() || posterProfile.photoDataUrl || recipientPhotoDataUrl
@@ -434,6 +452,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       customSenderName: posterProfile.senderName.trim() || undefined,
       customSenderSubtitle: posterProfile.senderSubtitle.trim() || undefined,
       customSenderPhotoDataUrl: posterProfile.photoDataUrl || undefined,
+      posterShape,
     }),
     [
       effectiveEventDayInfo,
@@ -467,6 +486,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       eventTimeStr,
       eventVenue,
       posterProfile,
+      posterShape,
     ]
   );
 
@@ -572,7 +592,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       if (!layout) return;
       timer = window.setTimeout(
         () => {
-          void renderStatusCardThumb({ ...thumbBaseRef.current, posterLayout: layout }).then((url) => {
+          void renderStatusCardThumb({ ...thumbBaseRef.current, posterLayout: layout, posterShape: 'post' }).then((url) => {
             if (cancelled) return;
             if (url) setLayoutThumbs((prev) => ({ ...prev, [layout]: url }));
             draw(i + 1);
@@ -1104,7 +1124,12 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                 </div>
               </>
             ) : (
-              <div className="w-full max-w-[19rem] aspect-[4/5] rounded-2xl overflow-hidden border border-white/15 bg-[#050738] shadow-xl flex items-center justify-center">
+              <div
+                data-testid="poster-preview-frame"
+                className={`w-full rounded-2xl overflow-hidden border border-white/15 bg-[#050738] shadow-xl flex items-center justify-center ${
+                  posterShape === 'status' ? 'max-w-[13.5rem] aspect-[9/16]' : 'max-w-[19rem] aspect-[4/5]'
+                }`}
+              >
                 {previewDataUrl ? (
                   <img
                     src={previewDataUrl}
@@ -1120,6 +1145,29 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
               </div>
             )}
           </div>
+
+          {!isVideoMode && (
+            <div role="group" aria-label={L('ଫଟୋର ଆକାର', 'फ़ोटो का आकार', 'Photo size')} data-testid="poster-shape" className="grid grid-cols-2 gap-2">
+              {([
+                ['post', L('ପୋଷ୍ଟ', 'पोस्ट', 'Post'), L('ଚାଟ୍ ଓ ଫିଡ୍ ପାଇଁ', 'चैट व फ़ीड के लिए', 'For chats and feeds')],
+                ['status', L('ଷ୍ଟାଟସ୍', 'स्टेटस', 'Status'), L('ପୂରା ସ୍କ୍ରିନ୍', 'पूरी स्क्रीन', 'Full screen')],
+              ] as const).map(([id, name, note]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={posterShape === id}
+                  data-testid={`poster-shape-${id}`}
+                  onClick={() => setPosterShape(id)}
+                  className={`min-h-[2.75rem] rounded-xl border-2 px-2 py-1 text-left cursor-pointer active:scale-[0.98] ${
+                    posterShape === id ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'
+                  }`}
+                >
+                  <span className="block text-[0.875rem] font-semibold text-dj-text leading-tight">{name}</span>
+                  <span className="block text-[0.75rem] text-dj-muted leading-tight">{note}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="flex items-center justify-between gap-2">
             <p className="min-w-0 text-[0.8125rem] text-dj-muted leading-snug">
@@ -1221,7 +1269,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                 >
                   <span aria-hidden="true">{item.emoji}</span>
                   <span>{item.label[language]}</span>
-                  {item.id === 'panchang' && (
+                  {item.id === 'panchang' && !isAppAllFree() && (
                     <span className={`text-[0.6875rem] font-semibold ${occasion === item.id ? '' : 'text-dj-good'}`}>
                       {L('ମାଗଣା', 'मुफ़्त', 'Free')}
                     </span>
@@ -1310,7 +1358,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                       style={{ background: `linear-gradient(160deg, ${fr.palette.skyTop}, ${fr.palette.skyMid}, ${fr.palette.skyBot})` }}
                     >
                       <ScenicThumb frame={fr} />
-                      {fr.premium && (
+                      {fr.premium && !isAppAllFree() && (
                         <span
                           data-testid="studio-premium-badge"
                           className="absolute top-1 left-1/2 -translate-x-1/2 whitespace-nowrap inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/60 text-amber-200 text-[0.6875rem] font-semibold leading-none"
@@ -1607,13 +1655,13 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                 </button>
               )}
             </div>
-            <p className="text-[0.8125rem] text-dj-muted">
+            {!isAppAllFree() && (<p className="text-[0.8125rem] text-dj-muted">
               {L(
                 'ନାମ ଓ ଫଟୋ ଥିବା ପୋଷ୍ଟର ଶୁଭ ପ୍ୟାକ୍, VIP କିମ୍ବା ବିଜ୍ଞାପନ ଦେଖି ମିଳେ।',
                 'नाम और फ़ोटो वाला पोस्टर शुभ पैक, VIP या विज्ञापन देखकर मिलता है।',
                 'Posters with your name and photo come with the Shubh Pack, VIP, or by watching an ad.'
               )}
-            </p>
+            </p>)}
           </section>
 
           {isVideoMode && (
