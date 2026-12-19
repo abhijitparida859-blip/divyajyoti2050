@@ -15,6 +15,7 @@ import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { BottomSheet } from '../ui/BottomSheet';
 import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
+import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import { openCompass } from '../../core/ui/compass';
 import { openPrintStudio } from '../../core/ui/printStudio';
 import { openJourney, openTithiYaad } from '../../core/ui/dailyScreens';
@@ -165,6 +166,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
               return;
             }
             if (item.target) requestPanjikaTarget(item.target);
+            if (item.calendarScreen) requestCalendarScreen(item.calendarScreen);
             go(item.tab);
           }}
         />
