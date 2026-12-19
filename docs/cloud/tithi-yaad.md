@@ -46,12 +46,11 @@ Koi naya feature nahi, koi daam nahi (card ka daam aur ad wahi hai), merge nahi.
 7. Card par parivar ki photo.
 8. List bhari hone par purane naam ek saath hatane ka tareeka.
 
-## Free / ad / paid (sirf sujhav, owner tay karenge)
-| Feature | Sujhav |
-|---|---|
-| Naam jodna, agli tithi, yaad | free |
-| Parivar card | jaisa hai: ek ad se 24 ghante, ya ek baar kharid (daam nahi chhua) |
-| Page par ad | neeche chhota banner; yaad wale notification mein kabhi ad nahi |
+## Free / ad / paid
+Owner ka faisla (19 Dec): page free; neeche sirf chhota banner, full-screen ad nahi; yaad wale notification mein
+kabhi ad nahi; Premium lene par banner hat jaye. Abhi bana nahi hai (ads aur Premium system ke baad).
+
+Parivar card jaisa hai waisa hi: ek ad se 24 ghante, ya ek baar kharid (daam nahi chhua).
 
 ## Tests
 - `npx tsc --noEmit`: ok
