@@ -744,9 +744,9 @@ export const PrintControls: React.FC<Props> = ({
               </div>
               <div className="text-[0.6875rem] text-dj-muted">
                 {L(
-                  'PDF କଭର୍ ଓ ପ୍ରତି ପୃଷ୍ଠାରେ ଆପଣଙ୍କ ନାମ, ଫୋନ୍, ଠିକଣା ଓ WhatsApp QR + ଦିବ୍ୟଜ୍ୟୋତି ପ୍ରମାଣିତ ମୋହର ରହିବ।',
-                  'PDF कवर व हर पृष्ठ पर आपका नाम, फ़ोन, पता व WhatsApp QR + दिव्यज्योति प्रमाणित मुहर छपेगी।',
-                  'Prints your Studio Name, Phone, Address & WhatsApp QR on Cover & Footer + Certified DivyaJyoti Seal.'
+                  'PDF କଭର୍ ଓ ପ୍ରତି ପୃଷ୍ଠାରେ ଆପଣଙ୍କ ନାମ, ଫୋନ୍, ଠିକଣା ଓ WhatsApp QR + ଦିବ୍ୟଜ୍ୟୋତି ଆପ୍‌ର ଛୋଟ ମୋହର ରହିବ।',
+                  'PDF कवर व हर पृष्ठ पर आपका नाम, फ़ोन, पता व WhatsApp QR + दिव्यज्योति ऐप की छोटी मुहर छपेगी।',
+                  'Prints your Studio Name, Phone, Address & WhatsApp QR on Cover & Footer + a small DivyaJyoti app seal.'
                 )}
               </div>
             </div>

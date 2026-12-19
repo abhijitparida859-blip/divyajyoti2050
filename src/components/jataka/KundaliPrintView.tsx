@@ -19,7 +19,9 @@ import {
 import { KundaliChartsView } from './KundaliChartsView';
 import { RashiEmblem } from './RashiEmblem';
 import { fitKundaliPages } from '../../core/ui/sheetFit';
-import { BinduColumns, DashaRibbon, ShadbalaBars, TattvaBars, ZodiacWheel } from './KundaliPdfGraphs';
+import { BhavaStrengthColumns, BinduColumns, DashaRibbon, ShadbalaBars, TattvaBars, ZodiacWheel } from './KundaliPdfGraphs';
+import { KundaliPdfCover } from './KundaliPdfCover';
+import { YearScoreMap } from './KundaliYearScoreMap';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
@@ -131,6 +133,19 @@ const CHOUKA_CELLS = [
   { h: 5, r: 2, c: 4 }, { h: 6, r: 3, c: 4 }, { h: 7, r: 4, c: 4 }, { h: 8, r: 4, c: 3 },
   { h: 9, r: 4, c: 2 }, { h: 10, r: 4, c: 1 }, { h: 11, r: 3, c: 1 }, { h: 12, r: 2, c: 1 },
 ];
+
+/** Contents with page numbers; reads the numbers when it draws, after every page is known. */
+const TocWithPages: React.FC<{ items: string[]; pages: (number | null)[]; formatNumber: (v: string | number) => string }> = ({ items, pages, formatNumber }) => (
+  <div className="book-toc-grid">
+    {items.map((it, i) => (
+      <div key={i} className="book-toc-row">
+        <span className="book-toc-name">{it}</span>
+        <span className="book-toc-dots" />
+        <span className="book-toc-no">{pages[i] ? formatNumber(pages[i] as number) : ''}</span>
+      </div>
+    ))}
+  </div>
+);
 
 export const KundaliPrintView: React.FC<Props> = ({
   chartData,
@@ -394,6 +409,8 @@ export const KundaliPrintView: React.FC<Props> = ({
   }, [mode, selYear, language, formatNumber]);
 
   const sheetPages: { id: string; title: string; body: React.ReactNode }[] = [];
+  /** Page number of each chapter of the whole-life book, filled in once all pages are known. */
+  const tocPageNumbers: (number | null)[] = [];
 
   const shortRashi = (s: string) =>
     language === 'en' ? (COMPACT_RASHI_EN[s] || s) : tRashi(s as any);
@@ -1165,11 +1182,11 @@ export const KundaliPrintView: React.FC<Props> = ({
         {/* Core Lagna Chart + Panchanga Summary */}
         <div className="grid grid-cols-2 gap-3 text-left items-stretch">
           {renderPrintChakra(L('ଲଗ୍ନ କୁଣ୍ଡଳୀ (D1)', 'लग्न कुण्डली (D1)', 'Lagna Kundali (D1)'), chartData.houses, chartData.ascendantSign, true)}
-          <div className="flex flex-col justify-between">
+          <div className="flex flex-col">
             <div className="text-[10.5px] font-extrabold text-amber-900 border-b border-amber-400 pb-0.5 mb-1">
               {L('ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ ସାରାଂଶ', 'जन्म पंचांग सारांश', 'Janma Panchanga Glance')}
             </div>
-            <table className="book-table !my-0">
+            <table className="book-table book-table-fill !my-0" data-testid="kundali-glance-table">
               <tbody>
                 <tr><td className="k" style={{ width: '38%' }}>{L('ତିଥି', 'तिथि', 'Tithi')}</td><td>{chartData.janmaPanchanga.tithi.value[language]}</td></tr>
                 <tr><td className="k">{L('ବାର', 'वार', 'Vara')}</td><td>{chartData.janmaPanchanga.vara.value[language]}</td></tr>
@@ -1720,11 +1737,9 @@ export const KundaliPrintView: React.FC<Props> = ({
         title: L('ସୂଚୀ ଓ ଅଧ୍ୟାୟ ୧', 'सूची एवं अध्याय १', 'TOC & Ch. 1'),
         body: (
           <div className="space-y-3">
-            <div className="book-note !mt-0">
-              <b>{L('ସୂଚୀପତ୍ର — ୧୮ ଅଧ୍ୟାୟ:', 'सूचीपत्रम् — १८ अध्याय:', 'Contents — 18 Chapters:')}</b>
-              <div className="grid grid-cols-3 gap-x-3 gap-y-0.5 mt-1 text-[9.2px]">
-                {tocItems.map((it, idx) => <div key={idx}>{it}</div>)}
-              </div>
+            <div className="book-toc-box" data-testid="kundali-toc-pages">
+              <div className="book-toc-title">{L('ସୂଚୀପତ୍ର — ୧୮ ଅଧ୍ୟାୟ', 'सूचीपत्र — १८ अध्याय', 'Contents — 18 Chapters')}</div>
+              <TocWithPages items={tocItems} pages={tocPageNumbers} formatNumber={formatNumber} />
             </div>
             {ch1ProfileBlock}
           </div>
@@ -1932,7 +1947,7 @@ export const KundaliPrintView: React.FC<Props> = ({
       });
     }
 
-    sheetPages.push({
+    const ch5bPart1 = {
       id: 'ch5b_1',
       title: L('ଅଧ୍ୟାୟ ୫.୫ (କ)', 'अध्याय ५.५ (क)', 'Ch. 5B (1/2)'),
       body: (
@@ -1948,10 +1963,10 @@ export const KundaliPrintView: React.FC<Props> = ({
           </div>
         </div>
       ),
-    });
+    };
 
     const topDomainsSorted = [...chartData.lifeDomains.domains].sort((a, b) => b.rating - a.rating).slice(0, 3);
-    sheetPages.push({
+    const ch5bPart2 = {
       id: 'ch5b_2',
       title: L('ଅଧ୍ୟାୟ ୫.୫ (ଖ)', 'अध्याय ५.५ (ख)', 'Ch. 5B (2/2)'),
       body: (
@@ -1970,7 +1985,30 @@ export const KundaliPrintView: React.FC<Props> = ({
           </div>
         </div>
       ),
-    });
+    };
+
+    if (isLandscape) {
+      sheetPages.push(ch5bPart1, ch5bPart2);
+    } else {
+      // Portrait: all graphs on one page (two pages left half of the second sheet empty).
+      sheetPages.push({
+        id: 'ch5b',
+        title: L('ଅଧ୍ୟାୟ ୫.୫', 'अध्याय ५.५', 'Ch. 5B'),
+        body: (
+          <div className="book-graphs-page">
+            <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୫.୫ — ଗ୍ରହ ବଳ, ବିନ୍ଦୁ, ବାର୍ଷିକ ଧାରା ଓ ଜୀବନ ରଡାର୍', 'अध्याय ५.५ — ग्रह बल, बिंदु, वार्षिक प्रवृत्ति एवं जीवन रडार', 'Chapter 5B — Strength, Bindus, Yearly Trend & Life Radar')}</div>
+            <KundaliChartsView chartData={chartData} printMode subset="all" />
+            <div className="book-note mt-2">
+              <b>{L('ବଳ ସାରାଂଶ:', 'बल सारांश:', 'Strength Summary:')}</b>{' '}
+              {L('ସର୍ବାଧିକ ବଳବାନ:', 'सर्वाधिक बलवान:', 'Strongest:')} <b>{tGraha(chartData.shadbala.strongestPlanet)}</b> •{' '}
+              {L('ଦୁର୍ବଳ ଗ୍ରହ:', 'दुर्बल ग्रह:', 'Weakest:')} <b>{tGraha(chartData.shadbala.weakestPlanet)}</b> •{' '}
+              {L('ପ୍ରମୁଖ ସଫଳ କ୍ଷେତ୍ର:', 'प्रमुख सफल क्षेत्र:', 'Top Life Domains:')}{' '}
+              {topDomainsSorted.map(dm => `${dm.title[language]} (${formatNumber(dm.rating)}★)`).join(' • ')}
+            </div>
+          </div>
+        ),
+      });
+    }
 
     const domainsNode = (
       <>
@@ -2404,6 +2442,7 @@ export const KundaliPrintView: React.FC<Props> = ({
               ))}
             </tbody>
           </table>
+          {!isLandscape && <BhavaStrengthColumns {...graphProps} />}
         </div>
       ),
     });
@@ -2651,6 +2690,16 @@ export const KundaliPrintView: React.FC<Props> = ({
             </div>
           </div>
         )}
+        <YearScoreMap
+          months={monthGroups}
+          monthName={(ym) => {
+            const [yy, mm] = ym.split('-').map(Number);
+            return `${MONTH_LONG_NAMES[language][(mm || 1) - 1] ?? ym}${mode === 'full' ? ` ${formatNumber(String(yy).slice(2))}` : ''}`;
+          }}
+          ratingName={(r) => mapTok(RATING_LABELS, r)}
+          formatNumber={formatNumber}
+          title={L('୩୬୫ ଦିନର ରଙ୍ଗ-ମାନଚିତ୍ର — ପ୍ରତି ଦିନ ଗୋଟିଏ ଘର', '३६५ दिन का रंग-नक्शा — हर दिन एक खाना', '365-day colour map — one square per day')}
+        />
         {mode === 'year' && (
           <div className="mt-2.5">
             <div className="book-subhead">{L('ଜନ୍ମ କୁଣ୍ଡଳୀ ଓ ପଞ୍ଚାଙ୍ଗ ଆଧାର', 'जन्म कुण्डली व पंचांग आधार', 'Natal Panchanga Anchor')}</div>
@@ -2816,7 +2865,78 @@ export const KundaliPrintView: React.FC<Props> = ({
     });
   }
 
+  // ============ FRONT COVER: a real book cover with the native's own sky ============
+  {
+    const coverPages = sheetPages.length + 1;
+    const monthBars =
+      mode === 'year'
+        ? monthGroups.map(([ym, mDays]) => ({
+            label: (() => {
+              try {
+                return new Date(ym + '-01T00:00:00').toLocaleDateString(language === 'or' ? 'or-IN' : language === 'hi' ? 'hi-IN' : 'en-GB', { month: 'short' });
+              } catch {
+                return ym.slice(5);
+              }
+            })(),
+            avg: Math.round(mDays.reduce((acc, d) => acc + d.score, 0) / Math.max(1, mDays.length)),
+          })).map((m) => ({ ...m, shown: formatNumber(m.avg) }))
+        : undefined;
+    const birthDateShown = formatNumber(birthDateRaw.split('-').reverse().join('-'));
+    sheetPages.unshift({
+      id: 'front',
+      title: L('ମୁଖ ପୃଷ୍ଠା', 'मुख पृष्ठ', 'Front cover'),
+      body: (
+        <KundaliPdfCover
+          chartData={chartData}
+          language={language}
+          theme={pdfTheme}
+          landscape={isLandscape}
+          graha={(g) => COMPACT_GRAHA[g][language]}
+          rashi={shortRashi}
+          invocation={acharyaBrand?.tagline || L('ଓଁ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ', 'ॐ श्री गणेशाय नमः', 'Om Shri Ganeshaya Namah')}
+          brandName={acharyaBrand?.studioName || L('ଦିବ୍ୟଜ୍ୟୋତି', 'दिव्यज्योति', 'DivyaJyoti')}
+          logoUrl={acharyaBrand?.logoDataUrl || brandLogoUrl}
+          bookTitle={L('ଜନ୍ମ କୁଣ୍ଡଳୀ', 'जन्म कुण्डली', 'Janma Kundali')}
+          editionTitle={
+            mode === 'short'
+              ? L('ସଂକ୍ଷିପ୍ତ ସଂସ୍କରଣ', 'संक्षिप्त संस्करण', 'Short Edition')
+              : mode === 'year'
+              ? L(`ବର୍ଷଫଳ ${formatNumber(selYear)}`, `वर्षफल ${formatNumber(selYear)}`, `Varshaphala ${selYear}`)
+              : L('ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଗ୍ରନ୍ଥ', 'सम्पूर्ण जीवन ग्रंथ', 'Whole-Life Book')
+          }
+          name={displayNativeName}
+          birthLine={`${L('ଜନ୍ମ', 'जन्म', 'Born')}: ${birthDateShown}${birthTimeFormatted ? ` • ${birthTimeFormatted}` : ''}`}
+          placeLine={chartData.birthPlace}
+          facts={[
+            { label: L('ଲଗ୍ନ', 'लग्न', 'Lagna'), value: tRashi(chartData.ascendantSign) },
+            { label: L('ଚନ୍ଦ୍ର ରାଶି', 'चन्द्र राशि', 'Moon'), value: tRashi(chartData.planets.Chandra.sign) },
+            { label: L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra'), value: `${tNakshatra(chartData.planets.Chandra.nakshatra)}-${formatNumber(chartData.planets.Chandra.pada)}` },
+          ]}
+          contentsTitle={L('ଏହି ପୁସ୍ତକରେ', 'इस पुस्तक में', 'In this book')}
+          contents={tocItems}
+          monthBars={monthBars}
+          monthBarsTitle={L(`ସନ୍ ${formatNumber(selYear)} — ମାସ ଅନୁସାରେ ଦିନର ହାରାହାରି ଅଙ୍କ`, `सन् ${formatNumber(selYear)} — महीने भर के दिनों का औसत अंक`, `${selYear} — average day score of each month`)}
+          footerLeft={`${formatNumber(coverPages)} ${L('ପୃଷ୍ଠା', 'पृष्ठ', 'pages')}`}
+          footerRight={`${L('ପ୍ରସ୍ତୁତ', 'तैयार', 'Made on')}: ${genDate}`}
+        />
+      ),
+    });
+  }
+
   const totalPages = sheetPages.length;
+  if (mode === 'full') {
+    const at = (...ids: string[]) => {
+      const i = sheetPages.findIndex((pg) => ids.includes(pg.id));
+      return i >= 0 ? i + 1 : null;
+    };
+    tocPageNumbers.splice(
+      0,
+      tocPageNumbers.length,
+      at('toc_ch1'), at('ch2'), at('ch3'), at('ch4'), at('ch5'), at('ch5b', 'ch5b_1'), at('ch6', 'ch6a', 'ch5_6'),
+      at('ch7'), at('ch8_9'), at('ch8_9'), at('ch10', 'ch10_11'), at('ch11', 'ch10_11'), at('ch12_13'), at('ch12_13'),
+      at('ch14a'), at('ch15_16'), at('ch15_16'), at('predictions', 'predictions_varsha'), at('predictions_varsha', 'varsha_summary'),
+    );
+  }
 
   const jyotishDisclaimerNode = (
     <div className="book-disclaimer" data-disclaimer="jyotish">

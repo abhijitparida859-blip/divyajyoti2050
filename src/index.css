@@ -717,6 +717,20 @@ select optgroup {
   display: flex;
   flex-direction: column;
 }
+/* Front cover of the Kundali book: the cover draws its own frame, no page number. */
+.kundali-report-sheet .kundali-sheet-page[data-page-id="front"] .kundali-page-border-frame { padding: 0; border: none; outline: none; background: transparent; }
+.kundali-sheet-page[data-page-id="front"] .kundali-page-footer { display: none; }
+.kundali-sheet-page[data-page-id="front"] .kundali-page-inner { flex: 1; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+/* Contents page of the whole-life book: chapter ...... page */
+.book-toc-box { border: 1px solid #d97706; border-radius: 8px; padding: 8px 12px 9px; background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%); }
+.book-toc-title { text-align: center; font-size: 12px; font-weight: 900; color: #7c1d18; margin-bottom: 5px; }
+.book-toc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 18px; }
+.book-toc-row { display: flex; align-items: baseline; gap: 4px; font-size: 9.6px; line-height: 1.55; color: #292524; min-width: 0; }
+.book-toc-name { min-width: 0; overflow-wrap: anywhere; }
+.book-toc-dots { flex: 1 1 auto; border-bottom: 1px dotted #b45309; min-width: 10px; transform: translateY(-3px); }
+.book-toc-no { font-weight: 800; color: #7c1d18; min-width: 16px; text-align: right; }
+/* A table that fills the height of its column (Janma Panchanga next to the chart). */
+.book-table-fill { flex: 1 1 auto; }
 .kundali-page-spacious .book-table th { padding-top: 6px; padding-bottom: 7.5px; }
 .kundali-page-spacious .book-table td { padding-top: 5.5px; padding-bottom: 7px; line-height: 1.44; }
 .kundali-page-spacious .book-note { padding: 7px 10px 8px; margin: 6px 0; line-height: 1.48; }
