@@ -9,6 +9,8 @@ interface Props {
   progress: number;
   running: boolean;
   theme?: VisualizerThemeId;
+  /** True while something covers the card (a phone tool screen): no frames are drawn then. */
+  paused?: boolean;
 }
 
 function createStarTexture(sparkle: boolean): THREE.CanvasTexture | null {
@@ -84,7 +86,7 @@ function createLunarSurfaceTexture(): THREE.CanvasTexture | null {
 }
 
 /** Breath-reactive 3D mandala orb + Trataka Flame + Sri Yantra + 7-Chakra Spine + Live 3D Moon & Twinkling Stars (SSR-safe). */
-export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme = 'orb' }) => {
+export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme = 'orb', paused = false }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const phaseRef = useRef(phase);
@@ -95,6 +97,8 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
   runningRef.current = running;
   const themeRef = useRef<VisualizerThemeId>(theme);
   themeRef.current = theme;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -429,7 +433,7 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
       const clock = new THREE.Clock();
       const render = () => {
         raf = requestAnimationFrame(render);
-        if (!group) return;
+        if (!group || pausedRef.current) return;
         const t = clock.getElapsedTime();
         const ph = phaseRef.current;
         const pr = progressRef.current;
