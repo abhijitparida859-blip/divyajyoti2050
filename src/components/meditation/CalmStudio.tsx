@@ -20,6 +20,8 @@ import { BreathOrb3D } from './BreathOrb3D';
 import { ViralDhyanaCardModal } from './ViralDhyanaCardModal';
 import { DhyanaCertificateModal } from './DhyanaCertificateModal';
 import { DhyanaHistoryCard } from './DhyanaHistoryCard';
+import { dhyanaMinutes } from '../../core/meditation/dhyanaHistory';
+import { timerEndsAt, timerSecondsLeft } from '../../core/meditation/dhyanaTimer';
 import {
   MEDITATION_HUBS,
   MEDITATION_SCREEN_TOOLS,
@@ -360,20 +362,22 @@ export const CalmStudio: React.FC = () => {
       if ((stats.days[dayKey(d)] || 0) > 0) { count++; d.setDate(d.getDate() - 1); } else break;
     }
     return count;
-  }, [stats]);
+    // nowTick: worked out again when the day changes with the page open
+  }, [stats, nowTick]);
 
-  const todayMin = Math.round((stats.days[dayKey(new Date())] || 0) / 60);
-  const totalMin = Math.round(Object.values(stats.days).reduce((a, b) => a + b, 0) / 60);
+  // Minutes as the history card shows them (a session under a minute counts as 1, never as 0).
+  const todayMin = dhyanaMinutes(stats.days[dayKey(new Date())] || 0);
+  const totalMin = dhyanaMinutes(Object.values(stats.days).reduce((a, b) => a + (b > 0 ? b : 0), 0));
 
   const last7 = useMemo(() => {
     const out: { label: string; min: number; isToday: boolean }[] = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
-      out.push({ label: String(d.getDate()), min: Math.round((stats.days[dayKey(d)] || 0) / 60), isToday: i === 0 });
+      out.push({ label: String(d.getDate()), min: dhyanaMinutes(stats.days[dayKey(d)] || 0), isToday: i === 0 });
     }
     return out;
-  }, [stats]);
+  }, [stats, nowTick]);
   const barMax = Math.max(1, ...last7.map(x => x.min));
 
   // ── Guided Quick-Launch Goal & Modals State ──
@@ -519,10 +523,19 @@ export const CalmStudio: React.FC = () => {
   const [sleepFadeMode, setSleepFadeMode] = useState(false);
   const [intervalBellOn, setIntervalBellOn] = useState(false);
 
+  // Counted from the clock (timerEndsAt), so a timer still ends on time after the screen was off.
+  const tLeftRef = useRef(tLeft);
+  tLeftRef.current = tLeft;
   useEffect(() => {
     if (!tRun) return;
-    const iv = window.setInterval(() => setTLeft(l => Math.max(0, l - 1)), 1000);
-    return () => window.clearInterval(iv);
+    const endAt = timerEndsAt(tLeftRef.current, Date.now());
+    const tick = () => setTLeft(timerSecondsLeft(endAt, Date.now()));
+    const iv = window.setInterval(tick, 250);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(iv);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, [tRun]);
 
   useEffect(() => {
@@ -905,7 +918,7 @@ export const CalmStudio: React.FC = () => {
       )}
 
       <div className="dj-stage relative overflow-hidden rounded-3xl">
-        <BreathOrb3D phase={curKind} progress={phasePct} running={running} theme={vizTheme} />
+        <BreathOrb3D phase={curKind} progress={phasePct} running={running} theme={vizTheme} paused={isPhone && phoneTool !== null} />
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full border border-white/25 bg-black/65 px-3 text-center sm:h-40 sm:w-40">
             <span data-testid="dhyana-phase-label" className="text-[0.75rem] font-bold leading-tight text-amber-200">{PHASE_LABEL[curKind][language]}</span>
@@ -1711,8 +1724,8 @@ export const CalmStudio: React.FC = () => {
         open={showViralCard}
         onClose={() => setShowViralCard(false)}
         practiceTitle={activeGoalScript?.title[language] || program.name[language]}
-        soundLabel={playingName || L('ଓଁ ନାଦ', 'ॐ नाद', 'Om drone')}
-        sessionMinutes={Math.max(1, timerMin)}
+        soundLabel={playingName || L('ମୌନ (କୌଣସି ଧ୍ୱନି ନାହିଁ)', 'मौन (कोई ध्वनि नहीं)', 'Silence (no sound)')}
+        sessionMinutes={todayMin}
         totalMinutes={totalMin}
         streakDays={streak}
         sankalpaDays={sankalpaTarget}

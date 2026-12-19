@@ -354,6 +354,8 @@ export function computeKundaliDhyanaMatch(
       // never in the phone's time zone.
       const tob = (vaultProfile.tob || '').slice(0, 5);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(vaultProfile.dob) || !/^\d{2}:\d{2}$/.test(tob)) throw new Error('incomplete birth details');
+      // A chart only from the real birth place: never the city of the top bar in its place.
+      if (!Number.isFinite(vaultProfile.lat) || !Number.isFinite(vaultProfile.lon)) throw new Error('no birth place');
       const tz = resolveBirthTzOffset(
         {
           timezone: vaultProfile.tz ?? 5.5,
@@ -369,8 +371,8 @@ export function computeKundaliDhyanaMatch(
       const chart = calculateBirthChart(
         vaultProfile.nativeName || 'Native',
         dt,
-        vaultProfile.lat || activeLocation.lat,
-        vaultProfile.lon || activeLocation.lon,
+        vaultProfile.lat,
+        vaultProfile.lon,
         vaultProfile.locName || activeLocation.nameEn,
         vaultProfile.gender || 'male',
         tz

@@ -14,6 +14,7 @@ interface Props {
   onClose: () => void;
   practiceTitle: string;
   soundLabel: string;
+  /** Today's real minutes of finished practice (0 = nothing yet: the card cannot be sent). */
   sessionMinutes: number;
   totalMinutes: number;
   streakDays: number;
@@ -331,8 +332,11 @@ export const ViralDhyanaCardModal: React.FC<Props> = ({
 
   if (!open || typeof document === 'undefined') return null;
 
+  // A card only for practice that was really finished today (same rule as the certificate).
+  const nothingYet = sessionMinutes <= 0;
+
   const handleDownload = () => {
-    if (!dataUrl) return;
+    if (!dataUrl || nothingYet) return;
     const a = document.createElement('a');
     a.href = dataUrl;
     a.download = `DivyaJyoti_Dhyana_Card_${dateLabel}.png`;
@@ -340,9 +344,10 @@ export const ViralDhyanaCardModal: React.FC<Props> = ({
   };
 
   const handleWhatsAppShare = async () => {
+    if (nothingYet) return;
     setBusy(true);
     try {
-      const caption = `${L('🧘 ଆଜିର ଧ୍ୟାନ ସାଧନା ସମ୍ପୂର୍ଣ୍ଣ ହେଲା:', '🧘 आज की ध्यान साधना पूर्ण हुई:', '🧘 Completed Today’s Sacred Dhyana:')} *${practiceTitle}* (${formatNumber(sessionMinutes)} min • 🔥 ${formatNumber(streakDays)}d) — ${cityLabel}\n📲 DivyaJyoti App: ${PLAY_STORE_URL}`;
+      const caption = `${L('🧘 ଆଜିର ଧ୍ୟାନ ସାଧନା ସମ୍ପୂର୍ଣ୍ଣ ହେଲା:', '🧘 आज की ध्यान साधना पूर्ण हुई:', '🧘 Completed Today’s Sacred Dhyana:')} *${practiceTitle}* (${formatNumber(sessionMinutes)} ${L('ମିନିଟ୍', 'मिनट', 'min')} • 🔥 ${formatNumber(streakDays)} ${L('ଦିନ', 'दिन', 'd')}) — ${cityLabel}\n📲 DivyaJyoti App: ${PLAY_STORE_URL}`;
       if (dataUrl && navigator.share && typeof File === 'function') {
         const res = await fetch(dataUrl);
         const blob = await res.blob();
@@ -411,21 +416,30 @@ export const ViralDhyanaCardModal: React.FC<Props> = ({
           )}
         </div>
 
+        {nothingYet && (
+          <p data-testid="dhyana-card-nothing-yet" className="rounded-xl border border-dj-line bg-dj-surface-2 p-2.5 text-xs leading-snug text-dj-muted">
+            {L(
+              'ଆଜି ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଅଭ୍ୟାସ ବା ଟାଇମର୍ ଶେଷ ହୋଇନାହିଁ। ଗୋଟିଏ ଶେଷ କରନ୍ତୁ, ତାପରେ କାର୍ଡ ପଠାଇ ହେବ।',
+              'आज अभी तक कोई अभ्यास या टाइमर पूरा नहीं हुआ। एक पूरा करें, फिर कार्ड भेज सकेंगे।',
+              'No practice or timer finished today yet. Finish one, then the card can be sent.'
+            )}
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            disabled={busy || !dataUrl}
+            disabled={busy || !dataUrl || nothingYet}
             onClick={() => void handleWhatsAppShare()}
-            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-good text-dj-on-accent font-black text-xs cursor-pointer"
+            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-good text-dj-on-accent font-black text-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <MessageCircle className="w-4 h-4" />
             <span>{L('WhatsApp ସେୟାର୍', 'WhatsApp पर शेयर करें', 'Share on WhatsApp')}</span>
           </button>
           <button
             type="button"
-            disabled={!dataUrl}
+            disabled={!dataUrl || nothingYet}
             onClick={handleDownload}
-            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-accent text-dj-on-accent font-black text-xs cursor-pointer"
+            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-accent text-dj-on-accent font-black text-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
             <span>{L('ଛବି ସେଭ୍', 'फोटो सेव करें', 'Save picture')}</span>
