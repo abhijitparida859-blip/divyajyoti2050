@@ -230,6 +230,12 @@ html[data-dj-motion='calm'] .dj-gloss:nth-child(3n + 2) {
 html[data-dj-motion='calm'] .dj-gloss:nth-child(3n + 3) {
   animation-delay: -10s;
 }
+/* A card that holds a heavy picture (a 108-bead SVG ring, a 3D canvas) keeps the glaze but never
+   sweeps it: every sweep frame repaints the whole card and everything inside it, and on Android
+   Chrome / WebView that repaint over a heavy ring blanked the screen in a loop (Mala, Dec 2026). */
+.dj-gloss.dj-gloss-still {
+  animation: none;
+}
 /* The user chose 3D "Lite" (battery saver): the glaze holds still. */
 html[data-dj-3d='lite'] .dj-gloss {
   animation: none;
