@@ -5,6 +5,7 @@ import {
   Box,
   Check,
   ChevronRight,
+  CloudUpload,
   Crown,
   Info,
   Languages,
@@ -35,6 +36,7 @@ import { NOTIFICATION_SOUND_TITLE, SacredBellRingtoneModal } from '../common/Sac
 import { playQuickHeaderBellChime } from '../../core/audio/sacredRingtoneEngine';
 import { BottomSheet } from '../ui/BottomSheet';
 import { AboutAppSheet } from './AboutAppSheet';
+import { BackupSheet } from './BackupSheet';
 
 type Tri = { or: string; hi: string; en: string };
 
@@ -94,6 +96,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
   const [pickerOpen, setPickerOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
   /** Picker opened from the GPS button starts finding the position right away. */
   const [pickerGps, setPickerGps] = useState(false);
 
@@ -384,6 +387,15 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
             }}
           />
           <RowButton
+            icon={<CloudUpload className="w-6 h-6" />}
+            label={pick({ or: 'ବ୍ୟାକଅପ୍ (Google Drive)', hi: 'बैकअप (Google Drive)', en: 'Backup (Google Drive)' })}
+            testId="settings-backup-btn"
+            onClick={() => {
+              onClose();
+              setBackupOpen(true);
+            }}
+          />
+          <RowButton
             icon={<Info className="w-6 h-6" />}
             testId="settings-about-btn"
             label={pick({ or: 'ଆପ୍ ବିଷୟରେ ଓ ସୂଚନା', hi: 'ऐप के बारे में व सूचना', en: 'About the app and notes' })}
@@ -410,6 +422,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
       />
 
       <AboutAppSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      <BackupSheet open={backupOpen} onClose={() => setBackupOpen(false)} />
       <SacredBellRingtoneModal open={bellOpen} onClose={() => setBellOpen(false)} />
     </>
   );

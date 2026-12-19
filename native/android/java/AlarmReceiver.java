@@ -25,7 +25,10 @@ public class AlarmReceiver extends BroadcastReceiver {
                 JSONObject next = AlarmStore.next(ctx, now, AlarmScheduler.GRACE_MS);
                 if (next != null && next.optLong("at") <= now + 60_000L) alarm = next;
             }
-            if (alarm != null) {
+            if (alarm != null && AlarmStore.isReminder(alarm)) {
+                AlarmStore.remove(ctx, alarm.optString("id"));
+                AlarmNotifier.showReminder(ctx, alarm);
+            } else if (alarm != null) {
                 AlarmStore.remove(ctx, alarm.optString("id"));
                 if (!MainActivity.offerAlarmToPage(ctx, alarm)) {
                     AlarmNotifier.show(ctx, alarm);

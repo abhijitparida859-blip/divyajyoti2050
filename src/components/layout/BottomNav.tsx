@@ -17,6 +17,7 @@ import { BottomSheet } from '../ui/BottomSheet';
 import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
 import { openCompass } from '../../core/ui/compass';
 import { openPrintStudio } from '../../core/ui/printStudio';
+import { openJourney, openTithiYaad } from '../../core/ui/dailyScreens';
 import { SevaMenu } from './SevaMenu';
 import type { NavTab } from './NavigationBar';
 
@@ -157,6 +158,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
             if (item.action) {
               setMoreOpen(false);
               if (item.action === 'print') openPrintStudio();
+              else if (item.action === 'tithiYaad') openTithiYaad();
+              else if (item.action === 'journey') openJourney();
               else openCompass();
               return;
             }
