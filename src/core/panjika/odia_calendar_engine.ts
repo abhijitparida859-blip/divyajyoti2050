@@ -161,7 +161,7 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
     authorityOr: 'ସର୍ବଭାରତୀୟ ଦୃକ୍ ଜ୍ୟୋତିଷ ମାନକ (Chitra-Paksha Lahiri)',
     methodologyOr: 'ସମଗ୍ର ଭାରତର ଯେକୌଣସି ସହରର ସଠିକ୍ ଅକ୍ଷାଂଶ-ଦ୍ରାଘିମା ଅନୁସାରେ ସୂର୍ଯ୍ୟୋଦୟ, ତିଥି, ନକ୍ଷତ୍ର ଓ ପର୍ବ ଗଣନା।',
     descriptionOr: 'ଭାରତର ସମସ୍ତ ୨୮ ରାଜ୍ୟ ଓ ୮ କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ ପାଇଁ ଉପଯୁକ୍ତ ସର୍ବଭାରତୀୟ ବୈଜ୍ଞାନିକ ବୈଦିକ ପଞ୍ଚାଙ୍ଗ।',
-    descriptionHi: 'भारत के सभी 28 राज्यों और 8 केंद्र शासित प्रदेशों के लिए सटीक खगोलीय वैदिक पंचांग।',
+    descriptionHi: 'भारत के सभी 28 राज्यों और 8 केंद्र शासित प्रदेशों के लिए खगोलीय वैदिक पंचांग।',
     descriptionEn: 'Astronomical Lahiri Chitra-Paksha Panchang valid across all 28 Indian States & 8 UTs based on local coordinates.',
     badgeColor: 'from-sky-500/20 to-indigo-500/20 text-sky-300 border-sky-500/40'
   },
@@ -188,9 +188,9 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
     traditionOr: 'ଅମାବାସ୍ୟାରେ ମାସ ସମାପ୍ତ ହେଉଥିବା ଅମାନ୍ତ ଚାନ୍ଦ୍ରମାସ ପଦ୍ଧତି',
     authorityOr: 'ମହାରାଷ୍ଟ୍ର, ଗୁଜରାଟ, କର୍ଣ୍ଣାଟକ, ଆନ୍ଧ୍ର, ତେଲେଙ୍ଗାନା ଓ ଗୋଆ ପଞ୍ଚାଙ୍ଗ',
     methodologyOr: 'ଶୁକ୍ଳ ପ୍ରତିପଦାରୁ ଅମାବାସ୍ୟା ପର୍ଯ୍ୟନ୍ତ ମାସ ଗଣନା (କୃଷ୍ଣପକ୍ଷରେ ପୂର୍ବ ମାସ ନାମ ଅକ୍ଷୁଣ୍ଣ ରହେ)।',
-    descriptionOr: 'ମହାରାଷ୍ଟ୍ର, ଗୁଜରାଟ, କର୍ଣ୍ଣାଟକ, ଆନ୍ଧ୍ରପ୍ରଦେଶ, ତେଲେଙ୍ଗାନା ଓ ଗୋଆ ବାସିନ୍ଦାଙ୍କ ପାଇଁ ପ୍ରାମାଣିକ ଅମାନ୍ତ ପଞ୍ଚାଙ୍ଗ।',
-    descriptionHi: 'महाराष्ट्र, गुजरात, कर्नाटक, आंध्र प्रदेश, तेलंगाना व गोवा के लिए प्रामाणिक अमांत चंद्र मास पंचांग।',
-    descriptionEn: 'Authentic Amanta lunar-month system (month ends on Amavasya) followed across Maharashtra, Gujarat, Karnataka, AP, Telangana & Goa.',
+    descriptionOr: 'ମହାରାଷ୍ଟ୍ର, ଗୁଜରାଟ, କର୍ଣ୍ଣାଟକ, ଆନ୍ଧ୍ରପ୍ରଦେଶ, ତେଲେଙ୍ଗାନା ଓ ଗୋଆ ବାସିନ୍ଦାଙ୍କ ପାଇଁ ଅମାନ୍ତ ପଞ୍ଚାଙ୍ଗ।',
+    descriptionHi: 'महाराष्ट्र, गुजरात, कर्नाटक, आंध्र प्रदेश, तेलंगाना व गोवा के लिए अमांत चंद्र मास पंचांग।',
+    descriptionEn: 'Amanta lunar-month system (month ends on Amavasya) followed across Maharashtra, Gujarat, Karnataka, AP, Telangana & Goa.',
     badgeColor: 'from-teal-500/20 to-emerald-500/20 text-teal-300 border-teal-500/40'
   },
   {
@@ -202,9 +202,9 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
     traditionOr: 'ସୂର୍ଯ୍ୟାସ୍ତ-ଆଧାରିତ ସୌର ମାସ (ଚିତ୍ତିରାଇ ରୁ ପଙ୍ଗୁନୀ)',
     authorityOr: 'ତାମିଲନାଡ଼ୁ ଓ ପୁଦୁଚେରୀ ସୌର ପଞ୍ଚାଙ୍ଗମ୍',
     methodologyOr: 'ସୂର୍ଯ୍ୟାସ୍ତ ପୂର୍ବ ସଂକ୍ରାନ୍ତି ନିୟମ, ଗୌରୀ ନଲ୍ଲ ନେରମ୍ ଓ ତିରୁଭଲ୍ଲୁଭର ବର୍ଷ।',
-    descriptionOr: 'ତାମିଲନାଡ଼ୁ ଓ ପୁଦୁଚେରୀ ପାଇଁ ପ୍ରାମାଣିକ ତିରୁକଣିତ ସୌର ପଞ୍ଚାଙ୍ଗମ୍ — ଚିତ୍ତିରାଇ ମାସ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍।',
-    descriptionHi: 'तमिलनाडु एवं पुदुचेरी का प्रामाणिक तिरुकणित सौर पंचांगम् — चित्तिरई आदि १२ मास एवं गौरी नल्ल नेरम्।',
-    descriptionEn: 'Authentic Tamil Thirukanitha solar Panchangam with sunset Sankranti rule, 60-year Samvatsara, Thiruvalluvar era & Gowri Nalla Neram.',
+    descriptionOr: 'ତାମିଲନାଡ଼ୁ ଓ ପୁଦୁଚେରୀ ପାଇଁ ତିରୁକଣିତ ସୌର ପଞ୍ଚାଙ୍ଗମ୍ — ଚିତ୍ତିରାଇ ମାସ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍।',
+    descriptionHi: 'तमिलनाडु एवं पुदुचेरी का तिरुकणित सौर पंचांगम् — चित्तिरई आदि १२ मास एवं गौरी नल्ल नेरम्।',
+    descriptionEn: 'Tamil Thirukanitha solar Panchangam with sunset Sankranti rule, 60-year Samvatsara, Thiruvalluvar era & Gowri Nalla Neram.',
     badgeColor: 'from-yellow-500/20 to-amber-500/20 text-yellow-200 border-yellow-500/40'
   },
   {
@@ -216,9 +216,9 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
     traditionOr: 'ଅପରାହ୍ଣ-ଆଧାରିତ ମାଲାୟାଲମ୍ ସୌର ମାସ (ଚିଙ୍ଗମ ଆରମ୍ଭ)',
     authorityOr: 'କେରଳ ଓ ଲାକ୍ଷାଦ୍ୱୀପ କୋଲ୍ଲବର୍ଷମ୍ ପରମ୍ପରା',
     methodologyOr: '୧୮ ଘଟିକା ଅପରାହ୍ଣ ସଂକ୍ରାନ୍ତି ନିୟମ, ଚିଙ୍ଗମ ୧ ନବବର୍ଷ ଏବଂ ୨୭ ନକ୍ଷତ୍ର ମାଲାୟାଲମ୍ ନୀତି।',
-    descriptionOr: 'କେରଳ ଓ ଲାକ୍ଷାଦ୍ୱୀପ ପାଇଁ ପ୍ରାମାଣିକ କୋଲ୍ଲବର୍ଷମ୍ ପଞ୍ଚାଙ୍ଗମ୍ — ଚିଙ୍ଗମ, ମେଡ଼ମ, ବିଷୁ ଓ ଓଣମ୍।',
-    descriptionHi: 'केरल एवं लक्षद्वीप का प्रामाणिक कोल्लवर्षम् सौर पंचांगम् — चिंगम १ नववर्ष, विशु एवं ओणम् गणना।',
-    descriptionEn: 'Authentic Kerala Malayalam Kollavarsham solar calendar with Aparahna cutoff rule and Chingam 1 era epoch.',
+    descriptionOr: 'କେରଳ ଓ ଲାକ୍ଷାଦ୍ୱୀପ ପାଇଁ କୋଲ୍ଲବର୍ଷମ୍ ପଞ୍ଚାଙ୍ଗମ୍ — ଚିଙ୍ଗମ, ମେଡ଼ମ, ବିଷୁ ଓ ଓଣମ୍।',
+    descriptionHi: 'केरल एवं लक्षद्वीप का कोल्लवर्षम् सौर पंचांगम् — चिंगम १ नववर्ष, विशु एवं ओणम् गणना।',
+    descriptionEn: 'Kerala Malayalam Kollavarsham solar calendar with Aparahna cutoff rule and Chingam 1 era epoch.',
     badgeColor: 'from-lime-500/20 to-emerald-500/20 text-lime-200 border-lime-500/40'
   },
   {
@@ -230,9 +230,9 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
     traditionOr: 'ମଧ୍ୟରାତ୍ରି-ଆଧାରିତ ବଙ୍ଗାଳୀ ସୌର ମାସ (ବୈଶାଖ ରୁ ଚୈତ୍ର)',
     authorityOr: 'ପଶ୍ଚିମବଙ୍ଗ ଓ ତ୍ରିପୁରା ପଞ୍ଜିକା ପରମ୍ପରା',
     methodologyOr: 'ମଧ୍ୟରାତ୍ରି ପୂର୍ବ ସଂକ୍ରାନ୍ତି ନିୟମ, ବଙ୍ଗାବ୍ଦ ସମ୍ବତ୍ସର ଓ ଶାରଦୀୟ ଦୁର୍ଗାପୂଜା ନିଷ୍ପତ୍ତି।',
-    descriptionOr: 'ପଶ୍ଚିମବଙ୍ଗ, ତ୍ରିପୁରା ଓ ଆଣ୍ଡାମାନ ପାଇଁ ପ୍ରାମାଣିକ ବଙ୍ଗାବ୍ଦ ପଞ୍ଜିକା (ପହେଲା ବୈଶାଖ ଓ ସଠିକ୍ ବଙ୍ଗୀୟ ସୌର ତାରିଖ)।',
-    descriptionHi: 'पश्चिम बंगाल, त्रिपुरा एवं अंडमान के लिए प्रामाणिक बंगाब्द पंजिका — पहेला बैशाख नववर्ष एवं बंगाली सौर मास।',
-    descriptionEn: 'Authentic Bengali solar Panjika following the Bengal midnight Sankranti rule and Bangabda era (Boishakh to Choitro).',
+    descriptionOr: 'ପଶ୍ଚିମବଙ୍ଗ, ତ୍ରିପୁରା ଓ ଆଣ୍ଡାମାନ ପାଇଁ ବଙ୍ଗାବ୍ଦ ପଞ୍ଜିକା (ପହେଲା ବୈଶାଖ ଓ ସଠିକ୍ ବଙ୍ଗୀୟ ସୌର ତାରିଖ)।',
+    descriptionHi: 'पश्चिम बंगाल, त्रिपुरा एवं अंडमान के लिए बंगाब्द पंजिका — पहेला बैशाख नववर्ष एवं बंगाली सौर मास।',
+    descriptionEn: 'Bengali solar Panjika following the Bengal midnight Sankranti rule and Bangabda era (Boishakh to Choitro).',
     badgeColor: 'from-rose-500/20 to-pink-500/20 text-rose-200 border-rose-500/40'
   },
   {
@@ -244,9 +244,9 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
     traditionOr: 'ପୂର୍ବ ଭାରତୀୟ ସୌର ମାସ (ବୋହାଗ ରୁ ସୋଟ)',
     authorityOr: 'ଆସାମ ଓ ଉତ୍ତର-ପୂର୍ବ ଭାରତ ଭାସ୍କରାବ୍ଦ ପରମ୍ପରା',
     methodologyOr: 'ମଧ୍ୟରାତ୍ରି ସଂକ୍ରାନ୍ତି ନିୟମ, ରଙ୍ଗାଲି ବିହୁ (୧ ବୋହାଗ), କାତି ବିହୁ ଓ ମାଘ ବିହୁ।',
-    descriptionOr: 'ଆସାମ, ଅରୁଣାଚଳ, ମେଘାଳୟ, ମଣିପୁର, ମିଜୋରାମ, ନାଗାଲାଣ୍ଡ ଓ ସିକ୍କିମ୍ ପାଇଁ ପ୍ରାମାଣିକ ଭାସ୍କରାବ୍ଦ ପଞ୍ଜିକା।',
-    descriptionHi: 'असम एवं पूर्वोत्तर राज्यों के लिए प्रामाणिक भास्कराब्द सौर पंजिका — बोहाग बिहू एवं स्थानीय असमिया मास।',
-    descriptionEn: 'Authentic Assamese Bhaskarabda solar Panjika starting on 1 Bohag (Rongali Bihu) for Assam & Northeast India.',
+    descriptionOr: 'ଆସାମ, ଅରୁଣାଚଳ, ମେଘାଳୟ, ମଣିପୁର, ମିଜୋରାମ, ନାଗାଲାଣ୍ଡ ଓ ସିକ୍କିମ୍ ପାଇଁ ଭାସ୍କରାବ୍ଦ ପଞ୍ଜିକା।',
+    descriptionHi: 'असम एवं पूर्वोत्तर राज्यों के लिए भास्कराब्द सौर पंजिका — बोहाग बिहू एवं स्थानीय असमिया मास।',
+    descriptionEn: 'Assamese Bhaskarabda solar Panjika starting on 1 Bohag (Rongali Bihu) for Assam & Northeast India.',
     badgeColor: 'from-violet-500/20 to-fuchsia-500/20 text-violet-200 border-violet-500/40'
   },
   {
@@ -258,9 +258,9 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
     traditionOr: 'ସଙ୍ଗ୍ରାନ୍ଦ-ଆଧାରିତ ପଞ୍ଜାବୀ ସୌର ମାସ (ଚେତ ରୁ ଫାଗୁନ)',
     authorityOr: 'ପଞ୍ଜାବ ଓ ଚଣ୍ଡିଗଡ଼ ବିକ୍ରମୀ-ନାନକଶାହୀ ପରମ୍ପରା',
     methodologyOr: 'ସଙ୍ଗ୍ରାନ୍ଦ ସୌର ଦିବସ, ୧ ଚେତ ନାନକଶାହୀ-ବିକ୍ରମୀ ନବବର୍ଷ ଓ ୧ ବୈସାଖୀ ନିର୍ଣ୍ଣୟ।',
-    descriptionOr: 'ପଞ୍ଜାବ ଓ ଚଣ୍ଡିଗଡ଼ ପାଇଁ ପ୍ରାମାଣିକ ବିକ୍ରମୀ ଓ ନାନକଶାହୀ ପଞ୍ଚାଙ୍ଗ — ସଙ୍ଗ୍ରାନ୍ଦ, ବୈସାଖୀ, ଲୋହଡ଼ି ଓ ଗୁରୁପର୍ବ।',
-    descriptionHi: 'पंजाब एवं चंडीगढ़ के लिए प्रामाणिक बिक्रमी व नानकशाही पंचांग — संग्रांद, १ चेत नववर्ष, बैसाखी एवं गुरुपर्व।',
-    descriptionEn: 'Authentic Punjab Sangrand-based solar calendar with Bikrami Samvat and Nanakshahi era starting 1 Chet.',
+    descriptionOr: 'ପଞ୍ଜାବ ଓ ଚଣ୍ଡିଗଡ଼ ପାଇଁ ବିକ୍ରମୀ ଓ ନାନକଶାହୀ ପଞ୍ଚାଙ୍ଗ — ସଙ୍ଗ୍ରାନ୍ଦ, ବୈସାଖୀ, ଲୋହଡ଼ି ଓ ଗୁରୁପର୍ବ।',
+    descriptionHi: 'पंजाब एवं चंडीगढ़ के लिए बिक्रमी व नानकशाही पंचांग — संग्रांद, १ चेत नववर्ष, बैसाखी एवं गुरुपर्व।',
+    descriptionEn: 'Punjab Sangrand-based solar calendar with Bikrami Samvat and Nanakshahi era starting 1 Chet.',
     badgeColor: 'from-amber-500/20 to-orange-500/20 text-amber-200 border-amber-500/40'
   }
 ];
