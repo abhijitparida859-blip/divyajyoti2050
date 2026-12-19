@@ -19,7 +19,8 @@ export type RegionalCalendarSystemId =
   | 'kerala_kollavarsham'
   | 'bengal_bangabda'
   | 'assam_bhaskarabda'
-  | 'punjab_bikrami';
+  | 'punjab_bikrami'
+  | 'india_national';
 
 export type RegionalSankrantiRule =
   | 'odisha_transit_day'
@@ -212,6 +213,19 @@ export const SAMVATSARA_60: readonly TrilingualText[] = [
 export function getSamvatsaraForYear(gregorianBaseYear: number): TrilingualText {
   const idx = (((gregorianBaseYear - 1987) % 60) + 60) % 60;
   return SAMVATSARA_60[idx];
+}
+
+/**
+ * Samvatsara of the northern (Barhaspatya) count, which follows Jupiter and skips one name about every 85 years.
+ * Published: Vikram 2078 (2021) = Rakshasa, because Ananda was skipped; 2079 = Nala; 2083 (2026) = Raudra.
+ * The skips before and after this one (about 1936 and 2106) are not checked against a published Panchang, so
+ * outside 1940-2103 no name is given.
+ */
+export function getNorthSamvatsaraForYear(chaitradiBaseYear: number): TrilingualText | undefined {
+  if (chaitradiBaseYear < 1940 || chaitradiBaseYear > 2103) return undefined;
+  const idx = chaitradiBaseYear >= 2021 ? chaitradiBaseYear - 2021 + 48 : chaitradiBaseYear - 2020 + 46;
+  const name = SAMVATSARA_60[((idx % 60) + 60) % 60];
+  return name.en === 'Raudri' ? { en: 'Raudra', hi: 'रौद्र', or: 'ରୌଦ୍ର' } : name;
 }
 
 // Indexed strictly by Nirayana Solar Rashi (0 = Mesha .. 11 = Meena)
@@ -623,8 +637,9 @@ export function calculateTamilNallaNeram(
 const TAMIL_STATES = new Set(['Tamil Nadu', 'Puducherry']);
 const KERALA_STATES = new Set(['Kerala', 'Lakshadweep']);
 const BENGAL_STATES = new Set(['West Bengal', 'Tripura', 'Andaman and Nicobar Islands']);
-const ASSAM_NE_STATES = new Set([
-  'Assam',
+const ASSAM_STATES = new Set(['Assam']);
+/** States without a Panjika of their own: the Government of India's National (Shaka) calendar is shown. */
+const NATIONAL_CALENDAR_STATES = new Set([
   'Arunachal Pradesh',
   'Meghalaya',
   'Manipur',
@@ -653,7 +668,8 @@ export function resolveRegionalCalendarSystem(
   if (editionId === 'tamil_thirukanitha') return 'tamil_thirukanitha';
   if (editionId === 'kerala_kollavarsham') return 'kerala_kollavarsham';
   if (editionId === 'bengal_bangabda') return 'bengal_bangabda';
-  if (editionId === 'assam_bhaskarabda') return 'assam_bhaskarabda';
+  // An Assamese edition saved earlier for a neighbouring state still gives the National calendar there.
+  if (editionId === 'assam_bhaskarabda') return NATIONAL_CALENDAR_STATES.has(stateEn) ? 'india_national' : 'assam_bhaskarabda';
   if (editionId === 'punjab_bikrami') return 'punjab_bikrami';
   if (editionId === 'kashi_purnimanta') return 'north_purnimanta';
   if (editionId === 'amanta_west_south') return 'west_deccan_amanta';
@@ -662,7 +678,8 @@ export function resolveRegionalCalendarSystem(
   if (TAMIL_STATES.has(stateEn)) return 'tamil_thirukanitha';
   if (KERALA_STATES.has(stateEn)) return 'kerala_kollavarsham';
   if (BENGAL_STATES.has(stateEn)) return 'bengal_bangabda';
-  if (ASSAM_NE_STATES.has(stateEn)) return 'assam_bhaskarabda';
+  if (ASSAM_STATES.has(stateEn)) return 'assam_bhaskarabda';
+  if (NATIONAL_CALENDAR_STATES.has(stateEn)) return 'india_national';
   if (PUNJAB_STATES.has(stateEn)) return 'punjab_bikrami';
   if (WEST_DECCAN_STATES.has(stateEn)) return 'west_deccan_amanta';
   return 'north_purnimanta';
@@ -680,7 +697,7 @@ const CALENDAR_NAMES: Record<RegionalCalendarSystemId, TrilingualText> = {
     en: 'Vikram Samvat (Purnimanta)',
   },
   west_deccan_amanta: {
-    or: 'ଶాలిବାହନ / ଅମାନ୍ତ ପଞ୍ଚାଙ୍ଗ',
+    or: 'ଶାଲିବାହନ / ଅମାନ୍ତ ପଞ୍ଚାଙ୍ଗ',
     hi: 'शालिवाहन / अमांत पंचांग',
     en: 'Amanta Panchang',
   },
@@ -709,7 +726,46 @@ const CALENDAR_NAMES: Record<RegionalCalendarSystemId, TrilingualText> = {
     hi: 'पंजाबी बिक्रमी एवं नानकशाही',
     en: 'Punjabi Bikrami & Nanakshahi',
   },
+  india_national: {
+    or: 'ଭାରତୀୟ ଜାତୀୟ ପଞ୍ଚାଙ୍ଗ (ଶକାବ୍ଦ)',
+    hi: 'भारतीय राष्ट्रीय पंचांग (शक संवत्)',
+    en: 'Indian National Calendar (Shaka)',
+  },
 };
+
+const NATIONAL_MONTHS: readonly RegionalMonthEntry[] = [
+  { en: 'Chaitra', hi: 'चैत्र', or: 'ଚୈତ୍ର', shortEn: 'Cha' },
+  { en: 'Vaishakha', hi: 'वैशाख', or: 'ବୈଶାଖ', shortEn: 'Vai' },
+  { en: 'Jyeshtha', hi: 'ज्येष्ठ', or: 'ଜ୍ୟେଷ୍ଠ', shortEn: 'Jye' },
+  { en: 'Ashadha', hi: 'आषाढ़', or: 'ଆଷାଢ଼', shortEn: 'Ash' },
+  { en: 'Shravana', hi: 'श्रावण', or: 'ଶ୍ରାବଣ', shortEn: 'Shr' },
+  { en: 'Bhadra', hi: 'भाद्र', or: 'ଭାଦ୍ର', shortEn: 'Bha' },
+  { en: 'Ashvina', hi: 'आश्विन', or: 'ଆଶ୍ୱିନ', shortEn: 'Asv' },
+  { en: 'Kartika', hi: 'कार्तिक', or: 'କାର୍ତ୍ତିକ', shortEn: 'Kar' },
+  { en: 'Agrahayana', hi: 'अग्रहायण', or: 'ଅଗ୍ରହାୟଣ', shortEn: 'Agr' },
+  { en: 'Pausha', hi: 'पौष', or: 'ପୌଷ', shortEn: 'Pau' },
+  { en: 'Magha', hi: 'माघ', or: 'ମାଘ', shortEn: 'Mag' },
+  { en: 'Phalguna', hi: 'फाल्गुन', or: 'ଫାଲ୍ଗୁନ', shortEn: 'Pha' },
+];
+
+/**
+ * Date of the Government of India's National calendar: 1 Chaitra = 22 March (21 March in a leap year); Chaitra
+ * has 30 days (31 in a leap year), Vaishakha to Bhadra 31 each, Ashvina to Phalguna 30 each.
+ * The calendar is official since 22 March 1957; earlier dates are counted back with the same rule.
+ */
+export function nationalCalendarDate(p: CivilDateParts): { year: number; monthIdx: number; day: number; monthLength: number } {
+  const leap = (g: number) => (g % 4 === 0 && g % 100 !== 0) || g % 400 === 0;
+  const opens = (g: number) => daySerialFromParts({ year: g, month: 2, day: leap(g) ? 21 : 22 });
+  const serial = daySerialFromParts(p);
+  const g = serial >= opens(p.year) ? p.year : p.year - 1;
+  let left = serial - opens(g);
+  for (let i = 0; i < 12; i++) {
+    const len = i === 0 ? (leap(g) ? 31 : 30) : i <= 5 ? 31 : 30;
+    if (left < len) return { year: g - 78, monthIdx: i, day: left + 1, monthLength: len };
+    left -= len;
+  }
+  throw new Error('nationalCalendarDate: day outside the year');
+}
 
 export interface RegionalCalendarParams {
   civilParts: CivilDateParts;
@@ -771,6 +827,47 @@ export function calculateRegionalCalendarInfo(params: RegionalCalendarParams): R
     ((amantaMonthIdx === 6 && !isAdhikaMasa) || amantaMonthIdx === 7 || amantaMonthIdx === 8);
   const gujaratiVikramYear = isPostGujaratiNewYear ? y + 57 : y + 56;
   const isGujarat = stateEn === 'Gujarat';
+
+  if (systemId === 'india_national') {
+    const n = nationalCalendarDate(civilParts);
+    const m = NATIONAL_MONTHS[n.monthIdx];
+    const era = {
+      or: `ଶକାବ୍ଦ ${toOdiaDigits(n.year)}`,
+      hi: `शक संवत् ${toDevaDigits(n.year)}`,
+      en: `Shaka ${n.year}`,
+    };
+    const dayMonth = {
+      or: `${toOdiaDigits(n.day)} ${m.or}`,
+      hi: `${toDevaDigits(n.day)} ${m.hi}`,
+      en: `${n.day} ${m.en}`,
+    };
+    return {
+      systemId,
+      isSolarPrimary: true,
+      calendarName: CALENDAR_NAMES.india_national,
+      primaryMonthName: { or: m.or, hi: m.hi, en: m.en },
+      shortMonthName: { or: m.or, hi: m.hi, en: m.shortEn },
+      primaryDayNumber: n.day,
+      monthLength: n.monthLength,
+      compactCellBadge: dayMonth,
+      fullDateLine: {
+        or: `${dayMonth.or}, ${era.or}`,
+        hi: `${dayMonth.hi}, ${era.hi}`,
+        en: `${dayMonth.en}, ${era.en}`,
+      },
+      primaryEra: era,
+      primaryEraNumber: n.year,
+      secondaryEra: {
+        or: `ବିକ୍ରମ ସମ୍ବତ୍ ${toOdiaDigits(chaitradiVikram)}`,
+        hi: `विक्रम संवत् ${toDevaDigits(chaitradiVikram)}`,
+        en: `Vikram Samvat ${chaitradiVikram}`,
+      },
+      secondaryEraNumber: chaitradiVikram,
+      vikramSamvatYear: chaitradiVikram,
+      shakaSamvatYear: shakaYear,
+      kaliyugaYear,
+    };
+  }
 
   const ruleMap: Partial<Record<RegionalCalendarSystemId, RegionalSankrantiRule>> = {
     odisha_solar: 'odisha_transit_day',
@@ -1053,7 +1150,6 @@ export function calculateRegionalCalendarInfo(params: RegionalCalendarParams): R
 
   if (systemId === 'west_deccan_amanta') {
     if (isGujarat) {
-      const samv = getSamvatsaraForYear(gujaratiVikramYear - 57);
       return {
         systemId,
         isSolarPrimary: false,
@@ -1078,7 +1174,6 @@ export function calculateRegionalCalendarInfo(params: RegionalCalendarParams): R
           en: `Shaka ${shakaYear}`,
         },
         secondaryEraNumber: shakaYear,
-        samvatsara: samv,
         vikramSamvatYear: gujaratiVikramYear,
         shakaSamvatYear: shakaYear,
         kaliyugaYear,
@@ -1114,7 +1209,7 @@ export function calculateRegionalCalendarInfo(params: RegionalCalendarParams): R
   }
 
   // north_purnimanta
-  const samv = getSamvatsaraForYear(chaitradiBase);
+  const samv = getNorthSamvatsaraForYear(chaitradiBase);
   return {
     systemId: 'north_purnimanta',
     isSolarPrimary: false,
@@ -1124,9 +1219,9 @@ export function calculateRegionalCalendarInfo(params: RegionalCalendarParams): R
     compactCellBadge: conciseBadge,
     fullDateLine: { ...lunarMonthName },
     primaryEra: {
-      or: `ବିକ୍ରମ ସମ୍ବତ୍ ${toOdiaDigits(chaitradiVikram)} (${samv.or})`,
-      hi: `विक्रम संवत् ${toDevaDigits(chaitradiVikram)} (${samv.hi})`,
-      en: `Vikram Samvat ${chaitradiVikram} (${samv.en})`,
+      or: `ବିକ୍ରମ ସମ୍ବତ୍ ${toOdiaDigits(chaitradiVikram)}${samv ? ` (${samv.or})` : ''}`,
+      hi: `विक्रम संवत् ${toDevaDigits(chaitradiVikram)}${samv ? ` (${samv.hi})` : ''}`,
+      en: `Vikram Samvat ${chaitradiVikram}${samv ? ` (${samv.en})` : ''}`,
     },
     primaryEraNumber: chaitradiVikram,
     secondaryEra: {

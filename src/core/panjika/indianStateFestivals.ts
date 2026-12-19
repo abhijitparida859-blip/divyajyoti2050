@@ -1,3 +1,4 @@
+import type { StarFestivalId } from './starFestivals';
 import { INDIA_STATE_I18N } from '../geo/indiaOfflineSearch';
 import { ALL_OFFICIAL_DISTRICTS_FLAT } from '../geo/indiaOfficialDistricts';
 import { addEastNortheastStateFestivals } from './eastNortheastFestivals';
@@ -13,6 +14,7 @@ import type { SankrantiObservanceRule } from './regionalCalendars';
 
 export interface StateFestivalContext {
   stateEn: string;
+  localYear?: number;
   localMonth: number; // 0-11
   localDay: number; // 1-31
   weekday: number; // 0=Sun..6=Sat
@@ -57,8 +59,20 @@ export interface StateFestivalContext {
   isDeepavaliToday: boolean;
   isDhanterasToday: boolean;
   isJitiyaToday?: boolean;
-  nakshatraKey: string;
-  prevNakshatraKey: string;
+  /** Kartika Krishna Chaturthi at moonrise. */
+  isKarwaChauthToday?: boolean;
+  /** Chaitra Shukla Dwitiya in the evening (the new Moon is seen). */
+  isChetiChandToday?: boolean;
+  /** Baisakha Shukla Tritiya at midday (the sunrise rule is kept in SUNRISE_TRITIYA_STATES). */
+  isAkshayaTritiyaMiddayToday?: boolean;
+  /** Holika Dahan today, Holi (colours) today, or neither. */
+  holiDayOf?: (mode: 'general' | 'first_evening') => 'dahan' | 'colours' | null;
+  /** Star festival of Tamil Nadu / Kerala on this day, or `offset` days later (starFestivals.ts). */
+  isStarDayToday?: (id: StarFestivalId, offset?: number) => boolean;
+  /** Tithi (1–30) at the sunrise `n` days later. */
+  sunriseTithiInDays?: (n: number) => number;
+  /** Another Amavasya later (1) / earlier (-1) in this solar month. In 2023 Tamil Nadu kept the second (16 August), Kerala the first (17 July). */
+  isAnotherAmavasyaInSolarMonth?: (dir: 1 | -1) => boolean;
   rashiNameHi: string;
   rashiNameSanskritEn: string;
 }
@@ -248,15 +262,7 @@ const BENGAL_SOLAR_STATES = new Set<string>([
   'Tripura',
   'Andaman and Nicobar Islands',
 ]);
-const ASSAM_SOLAR_STATES = new Set<string>([
-  'Assam',
-  'Arunachal Pradesh',
-  'Meghalaya',
-  'Manipur',
-  'Mizoram',
-  'Nagaland',
-  'Sikkim',
-]);
+const ASSAM_SOLAR_STATES = new Set<string>(['Assam']);
 const PUNJAB_SOLAR_STATES = new Set<string>(['Punjab', 'Chandigarh']);
 
 export function getStateTrilingualName(stateEn: string): { en: string; hi: string; or: string } {
@@ -365,6 +371,11 @@ export function getRecommendedPanjikaForState(stateEn: string): OdiaPanjikaEditi
   return 'drik_all_india';
 }
 
+/** Akshaya Tritiya on the sunrise Tritiya: Basava Jayanti lists of 2026 say 20 April (elsewhere 19 April). */
+const SUNRISE_TRITIYA_STATES = ['Karnataka', 'Andhra Pradesh', 'Telangana'];
+/** States whose 2026 holiday lists have the colours on 3 March, the day after the first Purnima evening. */
+const HOLI_FIRST_EVENING_STATES = ['Maharashtra', 'Goa', 'Rajasthan', 'Madhya Pradesh', 'Punjab', 'Andhra Pradesh', 'Karnataka', 'Meghalaya'];
+
 function inStates(stateEn: string, allowed: readonly string[]): boolean {
   return allowed.includes(stateEn);
 }
@@ -454,8 +465,6 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
     isGaneshChaturthiToday,
     isDeepavaliToday,
     isDhanterasToday,
-    nakshatraKey,
-    prevNakshatraKey,
     rashiNameHi,
     rashiNameSanskritEn,
     tithiPurvahna,
@@ -830,8 +839,23 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
     });
   }
 
+  // Krittika star of the Tamil month Karthigai, at dusk (2023-11-26, 2024-12-13, 2025-12-03, 2026-11-24)
+  if (inStates(stateEn, ['Tamil Nadu', 'Puducherry', 'Kerala']) && ctx.isStarDayToday?.('karthigai_deepam')) {
+    festivals.push({
+      id: 'karthigai_deepam',
+      nameOr: 'କାର୍ତ୍ତିଗାଇ ଦୀପମ୍ (ତିରୁଭନ୍ନାମଲାଇ ଦୀପ ଉତ୍ସବ)',
+      nameHi: 'कार्तिगई दीपम (दक्षिण भारत दीप पर्व)',
+      nameEn: 'Karthigai Deepam',
+      type: 'major',
+      descriptionOr: 'ତାମିଲନାଡ଼ୁ ଓ କେରଳର ପ୍ରାଚୀନ ଦୀପ ପର୍ବ; କାର୍ତ୍ତିଗାଇ ମାସର କୃତ୍ତିକା ନକ୍ଷତ୍ର ସନ୍ଧ୍ୟାରେ ଦୀପ ଜଳାଯାଏ।',
+      descriptionHi: 'तमिलनाडु व केरल का प्राचीन दीप पर्व; कार्तिगई मास के कृत्तिका नक्षत्र की संध्या को दीप जलाए जाते हैं।',
+      descriptionEn: 'Ancient Tamil & Kerala festival of lamps, lit in the evening of the Krittika star of the month Karthigai.',
+      isGovernmentHoliday: false,
+    });
+  }
+
   if (inStates(stateEn, ['Kerala', 'Lakshadweep'])) {
-    if (solarRashiIdx === 4 && nakshatraKey === 'Shravana' && prevNakshatraKey !== 'Shravana') {
+    if (ctx.isStarDayToday?.('thiruvonam')) {
       festivals.push({
         id: 'thiruvonam',
         nameOr: 'ଥିରୁଭୋଣମ୍ (ଓଣମ୍ ମହୋତ୍ସବ)',
@@ -844,7 +868,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         isGovernmentHoliday: stateEn === 'Kerala',
       });
     }
-    if (solarRashiIdx === 3 && isAmavasyaToday()) {
+    if (solarRashiIdx === 3 && isAmavasyaToday() && !ctx.isAnotherAmavasyaInSolarMonth?.(-1)) {
       festivals.push({
         id: 'karkidaka_vavu',
         nameOr: 'କର୍କିଡକ ଭାଭୁ ବଳି (ପିତୃ ତର୍ପଣ)',
@@ -886,7 +910,11 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
     }
   } else {
   if (lunarMonthId === 'baisakha') {
-    if (isShukla && isTithiToday(3)) {
+    if (
+      inStates(stateEn, SUNRISE_TRITIYA_STATES) || ctx.isAkshayaTritiyaMiddayToday === undefined
+        ? isShukla && isTithiToday(3)
+        : ctx.isAkshayaTritiyaMiddayToday
+    ) {
       const isKarnatakaBasava = stateEn === 'Karnataka';
       festivals.push({
         id: 'akshaya_tritiya',
@@ -1075,7 +1103,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         isGovernmentHoliday: false,
       });
     }
-    if (inStates(stateEn, ['Karnataka', 'Andhra Pradesh', 'Telangana', 'Tamil Nadu', 'Maharashtra']) && weekday === 5 && isShukla && tithiNumber >= 8 && tithiNumber <= 14) {
+    if (inStates(stateEn, ['Karnataka', 'Andhra Pradesh', 'Telangana', 'Tamil Nadu', 'Maharashtra']) && weekday === 5 && isShukla && tithiNumber >= 6 && tithiNumber <= 14 && (ctx.sunriseTithiInDays?.(7) ?? 15) > 14) {
       festivals.push({
         id: 'varalakshmi_vratam',
         nameOr: 'ବରଲକ୍ଷ୍ମୀ ବ୍ରତ (ଶ୍ରାବଣ ଶୁକ୍ରବାର)',
@@ -1279,7 +1307,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         descriptionOr: 'ଆଶ୍ୱିନ ଶୁକ୍ଳ ପ୍ରତିପଦାରେ ଘଟସ୍ଥାପନା ଓ ନବଦୁର୍ଗା ଉପାସନା ଆରମ୍ଭ।',
         descriptionHi: 'आश्विन शुक्ल प्रतिपदा को कलश स्थापना व माँ दुर्गा के नौ रूपों की आराधना आरंभ।',
         descriptionEn: 'First day of Sharadiya Navratri marked by Ghatasthapana.',
-        isGovernmentHoliday: inStates(stateEn, ['Uttar Pradesh', 'Rajasthan', 'Bihar', 'Haryana', 'Himachal Pradesh']),
+        isGovernmentHoliday: inStates(stateEn, ['Uttar Pradesh', 'Rajasthan', 'Bihar']),
       });
     }
     const isMahaShashthiDay =
@@ -1332,7 +1360,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         descriptionEn: isTelanganaSaddula
           ? 'Grand Saddula Bathukamma culmination festival of Telangana & Durga Ashtami.'
           : 'Peak day of Navratri & Durga Puja observed with Kanya Puja and Sandhi Puja.',
-        isGovernmentHoliday: true,
+        isGovernmentHoliday: inStates(stateEn, ['West Bengal', 'Tripura', 'Assam', 'Bihar', 'Jharkhand', 'Manipur', 'Rajasthan', 'Telangana', 'Arunachal Pradesh', 'Sikkim']),
       });
     }
     // Maha Navami: the Aparahna-vyapini Navami for most of India — Drik (Delhi) 2024-10-11, 2025-10-01,
@@ -1354,7 +1382,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         descriptionOr: 'ମହାନବମୀ ହୋମ, ଆୟୁଧ ପୂଜା ଓ ବିଦ୍ୟା-ଯନ୍ତ୍ର ବନ୍ଦନା।',
         descriptionHi: 'महानवमी हवन, माँ सिद्धिदात्री पूजन एवं आयुध/शस्त्र पूजा।',
         descriptionEn: 'Ninth day of Navratri celebrated with Ayudha Puja and Maha Navami Homa.',
-        isGovernmentHoliday: true,
+        isGovernmentHoliday: inStates(stateEn, ['West Bengal', 'Tripura', 'Assam', 'Bihar', 'Jharkhand', 'Kerala', 'Karnataka', 'Tamil Nadu', 'Puducherry', 'Telangana', 'Meghalaya', 'Sikkim']),
       });
     }
     // Vijaya Dashami day by regional practice (checked against 2024-2027 government lists / panchangs):
@@ -1494,8 +1522,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
 
   if (lunarMonthId === 'kartika') {
     if (
-      !isShukla &&
-      isTithiToday(19) &&
+      (ctx.isKarwaChauthToday ?? (!isShukla && isTithiToday(19))) &&
       inStates(stateEn, [
         'Punjab',
         'Haryana',
@@ -1746,17 +1773,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
           isGovernmentHoliday: true,
         });
       } else if (inStates(stateEn, ['Tamil Nadu', 'Puducherry', 'Kerala'])) {
-        festivals.push({
-          id: 'karthigai_deepam',
-          nameOr: 'କାର୍ତ୍ତିଗାଇ ଦୀପମ୍ (ତିରୁଭନ୍ନାମଲାଇ ଦୀପ ଉତ୍ସବ)',
-          nameHi: 'कार्तिगई दीपम (दक्षिण भारत दीप पर्व)',
-          nameEn: 'Karthigai Deepam (Kartika Purnima)',
-          type: 'major',
-          descriptionOr: 'ତାମିଲନାଡ଼ୁ ଓ କେରଳର ପ୍ରାଚୀନ ଦୀପ ପର୍ବ (କାର୍ତ୍ତିଗାଇ ଦୀପମ୍)।',
-          descriptionHi: 'तमिलनाडु व केरल का प्राचीन पावन दीप उत्सव कार्तिगई दीपम।',
-          descriptionEn: 'Ancient Tamil & Kerala festival of lamps observed on Kartika full moon.',
-          isGovernmentHoliday: false,
-        });
+        // Karthigai Deepam goes by the star, not by this Purnima (see below).
       } else if (stateEn === 'Uttar Pradesh') {
         festivals.push({
           id: 'dev_deepawali',
@@ -1968,69 +1985,81 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         isGovernmentHoliday: true,
       });
     }
-    if (isPurnimaToday()) {
-      const isEastDol = inStates(stateEn, ['West Bengal', 'Assam', 'Tripura', 'Manipur']);
+    if (isPurnimaToday() && inStates(stateEn, ['West Bengal', 'Assam', 'Tripura', 'Manipur'])) {
       const isManipurYaoshang = stateEn === 'Manipur';
       const isAssamDoul = stateEn === 'Assam';
-      const isGoaShigmo = stateEn === 'Goa';
       festivals.push({
-        id: isEastDol ? 'dol_jatra' : 'holi',
+        id: 'dol_jatra',
         nameOr: isManipurYaoshang
           ? 'ୟାଓଶାଙ୍ଗ ମହୋତ୍ସବ (ମଣିପୁର ଦୋଳ ଯାତ୍ରା ଓ ହୋଲି)'
           : isAssamDoul
           ? 'ଦୌଳ ଉତ୍ସବ / ଫାକୁୱା (ଦୋଳ ଯାତ୍ରା ଓ ହୋଲି)'
-          : isEastDol
-          ? 'ଦୋଳ ଯାତ୍ରା ଓ ହୋଲି (ବସନ୍ତ ଉତ୍ସବ)'
-          : isGoaShigmo
-          ? 'ଶିଗମୋ ମହୋତ୍ସବ (ହୋଲି)'
-          : 'ହୋଲିକା ଦହନ ଓ ହୋଲି (ରଙ୍ଗ ଉତ୍ସବ)',
+          : 'ଦୋଳ ଯାତ୍ରା (ବସନ୍ତ ଉତ୍ସବ)',
         nameHi: isManipurYaoshang
           ? 'याओशांग महोत्सव (मणिपुर डोल जात्रा एवं होली)'
           : isAssamDoul
           ? 'दौल उत्सव / फाकुवा (डोल जात्रा एवं होली)'
-          : isEastDol
-          ? 'डोल जात्रा एवं होली (वसंत उत्सव)'
-          : isGoaShigmo
-          ? 'शिगमो महोत्सव (होली)'
-          : 'होलिका दहन एवं होली (रंगोत्सव)',
+          : 'डोल जात्रा (वसंत उत्सव)',
         nameEn: isManipurYaoshang
           ? 'Yaoshang (Manipur Dol Jatra & Holi)'
           : isAssamDoul
           ? 'Doul Utsav / Phakuwa (Dol Jatra & Holi)'
-          : isEastDol
-          ? 'Dol Jatra & Holi (Basanta Utsav)'
-          : isGoaShigmo
-          ? 'Shigmo (Holi Festival)'
-          : 'Holika Dahan & Holi (Festival of Colors)',
+          : 'Dol Jatra (Basanta Utsav)',
         type: 'major',
         descriptionOr: isManipurYaoshang
           ? 'ମଣିପୁରର ୫-ଦିନିଆ ପ୍ରମୁଖ ବସନ୍ତ ଉତ୍ସବ ୟାଓଶାଙ୍ଗ, ଥାବାଲ ଚୋଙ୍ଗବା ନୃତ୍ୟ ଓ ଦୋଳ ଯାତ୍ରା (ସରକାରୀ ଛୁଟି)।'
           : isAssamDoul
           ? 'ଆସାମର ବରପେଟା ସତ୍ର ପ୍ରସିଦ୍ଧ ଦୌଳ ମହୋତ୍ସବ, ଫାକୁୱା ଓ ରଙ୍ଗ ଉତ୍ସବ।'
-          : isEastDol
-          ? 'ବଙ୍ଗଳା-ତ୍ରିପୁରା ଦୋଳ ଯାତ୍ରା, ଶାନ୍ତିନିକେତନ ବସନ୍ତ ଉତ୍ସବ ଓ ଫଗୁ ଖେଳ।'
-          : isGoaShigmo
-          ? 'ଗୋଆର ପାରମ୍ପରିକ ବସନ୍ତ ଓ ରଙ୍ଗ ଶୋଭାଯାତ୍ରା ମହୋତ୍ସବ ଶିଗମୋ ଓ ହୋଲି।'
-          : 'ଭକ୍ତ ପ୍ରହ୍ଲାଦ ସ୍ମୃତିରେ ହୋଲିକା ଦହନ ଓ ସର୍ବଭାରତୀୟ ରଙ୍ଗୋତ୍ସବ ହୋଲି।',
+          : 'ବଙ୍ଗଳା-ତ୍ରିପୁରା ଦୋଳ ଯାତ୍ରା, ଶାନ୍ତିନିକେତନ ବସନ୍ତ ଉତ୍ସବ ଓ ଫଗୁ ଖେଳ।',
         descriptionHi: isManipurYaoshang
           ? 'मणिपुर का पांच दिवसीय प्रमुख वसंत उत्सव याओशांग, थाबल चोंगबा नृत्य एवं डोल जात्रा (राजकीय अवकाश)।'
           : isAssamDoul
           ? 'असम के बरपेटा सत्र का प्रसिद्ध दौल महोत्सव, फाकुवा एवं रंगोत्सव।'
-          : isEastDol
-          ? 'डोल यात्रा, शांतिनिकेतन वसंत उत्सव एवं अबीर-गुलाल का पर्व।'
-          : isGoaShigmo
-          ? 'गोवा का पारंपरिक वसंत उत्सव शिगमो महोत्सव एवं होली पर्व।'
-          : 'होलिका दहन, श्रीकृष्ण-राधा फाग एवं समूचे भारत का पावन रंगोत्सव होली।',
+          : 'डोल यात्रा, शांतिनिकेतन वसंत उत्सव एवं अबीर-गुलाल का पर्व।',
         descriptionEn: isManipurYaoshang
           ? 'Premier 5-day Manipuri spring festival Yaoshang featuring Thabal Chongba dance and colors (Official State Holiday).'
           : isAssamDoul
           ? 'Celebrated Barpeta Satra Doul Mahotsav and Phakuwa spring color festival of Assam.'
-          : isEastDol
-          ? 'Spring festival of colors celebrated as Dol Jatra and Basanta Utsav.'
-          : isGoaShigmo
+          : 'Spring festival of colors celebrated as Dol Jatra and Basanta Utsav.',
+        isGovernmentHoliday: true,
+      });
+    }
+  }
+
+  // Holika Dahan (the bonfire) and Holi (colours, the next day) are two days.
+  if (!inStates(stateEn, ['Assam', 'Manipur'])) {
+    const holiDay = ctx.holiDayOf?.(inStates(stateEn, HOLI_FIRST_EVENING_STATES) ? 'first_evening' : 'general') ?? null;
+    if (holiDay === 'dahan' && !inStates(stateEn, ['West Bengal', 'Tripura'])) {
+      festivals.push({
+        id: 'holika_dahan',
+        nameOr: 'ହୋଲିକା ଦହନ',
+        nameHi: 'होलिका दहन',
+        nameEn: 'Holika Dahan',
+        type: 'major',
+        descriptionOr: 'ଫାଲ୍ଗୁନ ପୂର୍ଣ୍ଣିମା ସନ୍ଧ୍ୟାରେ ଭକ୍ତ ପ୍ରହ୍ଲାଦଙ୍କ ସ୍ମୃତିରେ ହୋଲିକା ଅଗ୍ନି। ରଙ୍ଗ ଖେଳ ପରଦିନ।',
+        descriptionHi: 'फाल्गुन पूर्णिमा की शाम भक्त प्रह्लाद की स्मृति में होलिका की अग्नि। रंग अगले दिन खेला जाता है।',
+        descriptionEn: 'Bonfire on the evening of Phalguna Purnima in memory of Prahlada. Colours are played the next day.',
+        isGovernmentHoliday: inStates(stateEn, ['Delhi', 'Chandigarh', 'Chhattisgarh', 'Jharkhand', 'Bihar', 'Uttar Pradesh', 'Rajasthan', 'Gujarat', 'Karnataka']),
+      });
+    }
+    if (holiDay === 'colours') {
+      const isGoaShigmo = stateEn === 'Goa';
+      festivals.push({
+        id: 'holi',
+        nameOr: isGoaShigmo ? 'ଶିଗମୋ ମହୋତ୍ସବ (ହୋଲି)' : 'ହୋଲି (ରଙ୍ଗ ଉତ୍ସବ)',
+        nameHi: isGoaShigmo ? 'शिगमो महोत्सव (होली)' : 'होली (रंगोत्सव, धुलेंडी)',
+        nameEn: isGoaShigmo ? 'Shigmo (Holi Festival)' : 'Holi (Festival of Colors)',
+        type: 'major',
+        descriptionOr: isGoaShigmo
+          ? 'ଗୋଆର ପାରମ୍ପରିକ ବସନ୍ତ ଓ ରଙ୍ଗ ଶୋଭାଯାତ୍ରା ମହୋତ୍ସବ ଶିଗମୋ ଓ ହୋଲି।'
+          : 'ହୋଲିକା ଦହନର ପରଦିନ ରଙ୍ଗ ଓ ଅବିରର ପର୍ବ ହୋଲି।',
+        descriptionHi: isGoaShigmo
+          ? 'गोवा का पारंपरिक वसंत उत्सव शिगमो महोत्सव एवं होली पर्व।'
+          : 'होलिका दहन के अगले दिन रंग व अबीर-गुलाल का पर्व होली।',
+        descriptionEn: isGoaShigmo
           ? 'Traditional Goan spring festival Shigmo celebrated alongside Holi festivities.'
-          : 'Pan-India Festival of Colors preceded by auspicious Holika Dahan bonfire.',
-        isGovernmentHoliday: !inStates(stateEn, ['Tamil Nadu', 'Kerala', 'Puducherry', 'Lakshadweep']),
+          : 'The festival of colours, played on the day after Holika Dahan.',
+        isGovernmentHoliday: !inStates(stateEn, ['Tamil Nadu', 'Kerala', 'Puducherry', 'Sikkim', 'Karnataka']),
       });
     }
   }
@@ -2103,7 +2132,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         festivals.push({
           id: 'chaitra_navratri',
           nameOr: isVikramSamvatBelt
-            ? 'ଚୈତ୍ର ନବରାତ୍ରୀ ଓ ବିକ୍ରମ ସମ୍ବତ୍ ନବବର୍ଷ (ଚେଟି ଚାନ୍ଦ)'
+            ? 'ଚୈତ୍ର ନବରାତ୍ରୀ ଓ ବିକ୍ରମ ସମ୍ବତ୍ ନବବର୍ଷ'
             : 'ଚୈତ୍ର ଶୁକ୍ଳ ପ୍ରତିପଦା (ବାସନ୍ତୀ ନବରାତ୍ରୀ ଆରମ୍ଭ)',
           nameHi: isVikramSamvatBelt
             ? 'चैत्र नवरात्रि घटस्थापना एवं विक्रम संवत् नववर्ष'
@@ -2116,12 +2145,12 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
             ? 'ଚୈତ୍ର ବାସନ୍ତୀ ନବରାତ୍ରୀ କଳସ ସ୍ଥାପନା ଓ ହିନ୍ଦୁ ବିକ୍ରମ ସମ୍ବତ୍ ନବବର୍ଷ ପ୍ରାରମ୍ଭ।'
             : 'ଚୈତ୍ର ଶୁକ୍ଳ ପ୍ରତିପଦା ବାସନ୍ତୀ ନବରାତ୍ରୀ ଶୁଭାରମ୍ଭ।',
           descriptionHi: isVikramSamvatBelt
-            ? 'हिंदू विक्रम संवत् नववर्ष प्रारंभ, चैत्र नवरात्रि कलश स्थापना एवं चेटी चंड।'
+            ? 'हिंदू विक्रम संवत् नववर्ष प्रारंभ, चैत्र नवरात्रि कलश स्थापना।'
             : 'चैत्र शुक्ल प्रतिपदा एवं वासंतिक नवरात्रि का पावन शुभारंभ।',
           descriptionEn: isVikramSamvatBelt
             ? 'Vikram Samvat New Year commencement and Day 1 of Chaitra (Basanti) Navratri.'
             : 'First day of Chaitra Shukla Paksha marking Vasanta Navratri.',
-          isGovernmentHoliday: inStates(stateEn, ['Uttar Pradesh', 'Rajasthan', 'Madhya Pradesh', 'Gujarat', 'Haryana']),
+          isGovernmentHoliday: inStates(stateEn, ['Uttar Pradesh', 'Rajasthan', 'Madhya Pradesh', 'Gujarat']),
         });
       }
     }
@@ -2137,6 +2166,19 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         descriptionEn: 'Vibrant Rajasthan & MP celebration honoring Goddess Gauri & Lord Shiva.',
       });
     }
+    if (ctx.isChetiChandToday && inStates(stateEn, ['Gujarat', 'Maharashtra', 'Rajasthan', 'Madhya Pradesh', 'Chhattisgarh', 'Uttar Pradesh', 'Uttarakhand', 'Delhi'])) {
+      festivals.push({
+        id: 'cheti_chand',
+        nameOr: 'ଚେଟି ଚାନ୍ଦ (ଝୁଲେଲାଲ ଜୟନ୍ତୀ)',
+        nameHi: 'चेटी चंड (झूलेलाल जयंती)',
+        nameEn: 'Cheti Chand (Jhulelal Jayanti)',
+        type: 'major',
+        descriptionOr: 'ସିନ୍ଧୀ ସମାଜର ନବବର୍ଷ ଓ ଭଗବାନ ଝୁଲେଲାଲଙ୍କ ଜନ୍ମୋତ୍ସବ।',
+        descriptionHi: 'सिंधी समाज का नववर्ष एवं भगवान झूलेलाल का जन्मोत्सव।',
+        descriptionEn: 'New Year of the Sindhi community and the birthday of Lord Jhulelal.',
+        isGovernmentHoliday: inStates(stateEn, ['Rajasthan', 'Madhya Pradesh', 'Chhattisgarh']),
+      });
+    }
     if (isRamaNavamiToday) {
       festivals.push({
         id: 'rama_navami',
@@ -2147,7 +2189,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         descriptionOr: 'ମର୍ଯ୍ୟାଦା ପୁରୁଷୋତ୍ତମ ପ୍ରଭୁ ଶ୍ରୀରାମଚନ୍ଦ୍ରଙ୍କ ପବିତ୍ର ଜନ୍ମୋତ୍ସବ।',
         descriptionHi: 'मर्यादा पुरुषोत्तम भगवान श्रीरामचंद्र का पावन प्राकट्योत्सव।',
         descriptionEn: 'Auspicious birth celebration of Lord Sri Rama.',
-        isGovernmentHoliday: true,
+        isGovernmentHoliday: !inStates(stateEn, ['Assam', 'Kerala', 'Manipur', 'Meghalaya', 'Nagaland', 'Tamil Nadu', 'Tripura']),
       });
     }
     if (isShukla && isTithiToday(13)) {
@@ -2240,7 +2282,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
     addFixed(3, 1, 'rbi_annual_closing', 'ବ୍ୟାଙ୍କ ବାର୍ଷିକ ହିସାବ ବନ୍ଦ (RBI)', 'वार्षिक बैंक खाता बंदी दिवस (RBI)', 'Annual Bank Accounts Closing (RBI)', '୧ ଏପ୍ରିଲ ସର୍ବଭାରତୀୟ RBI ବ୍ୟାଙ୍କ ବାର୍ଷିକ ହିସାବ ବନ୍ଦ ଦିବସ (ଜନସାଧାରଣ ବ୍ୟାଙ୍କିଂ ବନ୍ଦ)।', '1 अप्रैल अखिल भारतीय आरबीआई वार्षिक बैंक लेखा बंदी दिवस (बैंक अवकाश)।', 'All-India RBI Annual Closing of Bank Accounts (Public banking closed; commercial offices open).', false);
   }
 
-  addFixed(3, 14, 'ambedkar_jayanti', 'ଡଃ ବି.ଆର୍. ଆମ୍ବେଦକର ଜୟନ୍ତୀ', 'डॉ. भीमराव आंबेडकर जयंती', 'Dr. B.R. Ambedkar Jayanti', 'ଭାରତୀୟ ସମ୍ବିଧାନ ପ୍ରଣେତା ବାବାସାହେବ ଡଃ ଆମ୍ବେଦକରଙ୍କ ଜୟନ୍ତୀ।', 'संविधान निर्माता बाबासाहेब डॉ. आंबेडकर की जन्म जयंती।', 'Birth anniversary of Dr. B.R. Ambedkar — National & Bank Holiday.', true);
+  addFixed(3, 14, 'ambedkar_jayanti', 'ଡଃ ବି.ଆର୍. ଆମ୍ବେଦକର ଜୟନ୍ତୀ', 'डॉ. भीमराव आंबेडकर जयंती', 'Dr. B.R. Ambedkar Jayanti', 'ଭାରତୀୟ ସମ୍ବିଧାନ ପ୍ରଣେତା ବାବାସାହେବ ଡଃ ଆମ୍ବେଦକରଙ୍କ ଜୟନ୍ତୀ।', 'संविधान निर्माता बाबासाहेब डॉ. आंबेडकर की जन्म जयंती।', 'Birth anniversary of Dr. B.R. Ambedkar.', !inStates(stateEn, ['Lakshadweep', 'Meghalaya', 'Mizoram', 'Nagaland']));
   addFixed(5, 21, 'yoga_day', 'ଆନ୍ତର୍ଜାତୀୟ ଯୋଗ ଦିବସ', 'अंतर्राष्ट्रीय योग दिवस', 'International Day of Yoga', 'ଭାରତର ପ୍ରାଚୀନ ଯୋଗ ପରମ୍ପରାର ବିଶ୍ୱବ୍ୟାପୀ ଉତ୍ସବ।', 'भारत की प्राचीन योग परंपरा का विश्वव्यापी उत्सव।', 'Annual celebration of ancient Indian Yoga heritage.', false);
   addFixed(7, 15, 'independence_day', 'ସ୍ୱାଧୀନତା ଦିବସ (ଜାତୀୟ ଛୁଟି)', 'स्वतंत्रता दिवस (राष्ट्रीय अवकाश)', 'Independence Day of India', 'ଭାରତର ସ୍ୱାଧୀନତା ଦିବସ — ଜାତୀୟ ଓ ବ୍ୟାଙ୍କ ଛୁଟି।', 'भारत का स्वतंत्रता दिवस — राष्ट्रीय एवं बैंक अवकाश।', 'Independence Day of India — Gazetted National & Bank Holiday.', true);
   addFixed(8, 5, 'teachers_day', 'ଗୁରୁ ଦିବସ (ଡଃ ରାଧାକୃଷ୍ଣନ ଜୟନ୍ତୀ)', 'शिक्षक दिवस (डॉ. सर्वपल्ली राधाकृष्णन जयंती)', "Teachers' Day (Dr. S. Radhakrishnan Jayanti)", 'ଡଃ ସର୍ବପଲ୍ଲୀ ରାଧାକୃଷ୍ଣନଙ୍କ ଜୟନ୍ତୀ ଓ ଶିକ୍ଷକ ଦିବସ।', 'डॉ. सर्वपल्ली राधाकृष्णन की जयंती एवं शिक्षक दिवस।', "Teachers' Day commemorating Dr. Sarvepalli Radhakrishnan.", false);
@@ -2249,6 +2291,26 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
   addFixed(10, 14, 'nehru_jayanti', 'ଶିଶୁ ଦିବସ ଓ ପଣ୍ଡିତ ଜବାହରଲାଲ ନେହେରୁ ଜୟନ୍ତୀ', 'बाल दिवस एवं पं. जवाहरलाल नेहरू जयंती', "Children's Day & Pt. Jawaharlal Nehru Jayanti", 'ପଣ୍ଡିତ ଜବାହରଲାଲ ନେହେରୁଙ୍କ ଜୟନ୍ତୀ ଓ ଶିଶୁ ଦିବସ।', 'पं. जवाहरलाल नेहरू जयंती एवं राष्ट्रीय बाल दिवस।', "Children's Day celebrating Pt. Jawaharlal Nehru.", false);
   addFixed(10, 26, 'constitution_day', 'ଭାରତୀୟ ସମ୍ବିଧାନ ଦିବସ', 'भारतीय संविधान दिवस', 'Constitution Day of India', '୨୬ ନଭେମ୍ବର ୧୯୪୯ ଭାରତୀୟ ସମ୍ବିଧାନ ଗୃହୀତ ଦିବସ।', '26 नवंबर 1949 भारतीय संविधान अंगीकरण दिवस।', 'Samvidhan Diwas commemorating the adoption of the Constitution of India.', false);
   addFixed(11, 25, 'christmas_day', 'ବଡ଼ଦିନ (ଖ୍ରୀଷ୍ଟମାସ)', 'क्रिसमस (बड़ा दिन)', 'Christmas Day', 'ଖ୍ରୀଷ୍ଟମାସ — ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି।', 'क्रिसमस दिवस — राष्ट्रीय एवं बैंक अवकाश।', 'Christmas Day — Gazetted Government & Bank Holiday.', true);
+
+  // Days of the states' own 2026 holiday lists that fall on a fixed date
+  if (stateEn === 'Punjab') {
+    addFixed(3, 8, 'guru_nabha_dass_jayanti', 'ଗୁରୁ ନାଭା ଦାସ ଜୟନ୍ତୀ', 'गुरु नाभा दास जयंती', 'Guru Nabha Dass Jayanti', 'ଭକ୍ତମାଳ ରଚୟିତା ସନ୍ଥ ଗୁରୁ ନାଭା ଦାସଙ୍କ ଜୟନ୍ତୀ।', 'भक्तमाल के रचयिता संत गुरु नाभा दास की जयंती।', 'Birthday of the saint Guru Nabha Dass, author of the Bhaktamal.', true);
+  }
+  if (stateEn === 'Mizoram') {
+    addFixed(6, 6, 'mhip_day', 'MHIP ଦିବସ', 'MHIP दिवस', 'MHIP Day', 'ମିଜୋ ମହିଳା ସଙ୍ଗଠନ MHIP ର ଦିବସ।', 'मिजो महिला संगठन MHIP का दिवस।', 'Day of the Mizo women’s organisation MHIP.', true);
+  }
+  if (stateEn === 'Meghalaya') {
+    addFixed(5, 22, 'thomas_jones_day', 'ରେଭରେଣ୍ଡ ଥମାସ୍ ଜୋନ୍ସ ଦିବସ', 'रेवरेंड थॉमस जोन्स दिवस', 'Rev. Thomas Jones Day', 'ଖାସୀ ଲିପିର ଜନକ ଥମାସ୍ ଜୋନ୍ସଙ୍କ ସ୍ମୃତି ଦିବସ।', 'खासी लिपि के जनक थॉमस जोन्स की स्मृति।', 'In memory of Thomas Jones, who gave the Khasi language its script.', true);
+  }
+  if (stateEn === 'Manipur') {
+    addFixed(10, 1, 'kut_festival', 'କୁଟ ଉତ୍ସବ', 'कुट उत्सव', 'Kut Festival', 'ମଣିପୁରର କୁକି-ଚିନ-ମିଜୋ ସମୁଦାୟର ଫସଲ ଉତ୍ସବ।', 'मणिपुर के कुकी-चिन-मिजो समुदायों का फसल उत्सव।', 'Harvest festival of the Kuki-Chin-Mizo communities of Manipur.', true);
+  }
+  if (inStates(stateEn, ['Chhattisgarh', 'Rajasthan', 'Jharkhand', 'Madhya Pradesh'])) {
+    addFixed(7, 9, 'world_tribal_day', 'ବିଶ୍ୱ ଆଦିବାସୀ ଦିବସ', 'विश्व आदिवासी दिवस', 'World Tribal Day', 'ଆଦିବାସୀ ସମାଜର ସଂସ୍କୃତି ଓ ଅଧିକାରର ଦିବସ।', 'आदिवासी समाज की संस्कृति व अधिकारों का दिवस।', 'International Day of the World’s Indigenous Peoples.', inStates(stateEn, ['Chhattisgarh', 'Rajasthan', 'Jharkhand']));
+  }
+  if (inStates(stateEn, ['Bihar', 'Jharkhand', 'Uttar Pradesh', 'Madhya Pradesh', 'Uttarakhand', 'Himachal Pradesh', 'Delhi', 'Karnataka'])) {
+    addFixed(8, 17, 'vishwakarma_puja', 'ବିଶ୍ୱକର୍ମା ପୂଜା', 'विश्वकर्मा पूजा', 'Vishwakarma Puja', 'ଦେବଶିଳ୍ପୀ ବିଶ୍ୱକର୍ମାଙ୍କ ପୂଜା; ଯନ୍ତ୍ରପାତି ଓ କାରଖାନାର ପୂଜା।', 'देवशिल्पी विश्वकर्मा की पूजा; औज़ारों व कारखानों का पूजन।', 'Worship of the divine architect Vishwakarma, and of tools and workshops.', false);
+  }
 
   // State-Specific Official Foundation & Historical Dates (zero cross-state mixing!)
   if (inStates(stateEn, ['Punjab', 'Haryana', 'Chandigarh', 'Himachal Pradesh', 'Delhi', 'Jammu and Kashmir'])) {

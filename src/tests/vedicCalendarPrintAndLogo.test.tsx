@@ -492,8 +492,9 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     expect(getRecommendedPanjikaForState('West Bengal')).toBe('bengal_bangabda');
     expect(getRecommendedPanjikaForState('Tripura')).toBe('bengal_bangabda');
     expect(getRecommendedPanjikaForState('Andaman and Nicobar Islands')).toBe('bengal_bangabda');
-    for (const st of ['Assam', 'Arunachal Pradesh', 'Meghalaya', 'Manipur', 'Mizoram', 'Nagaland', 'Sikkim']) {
-      expect(getRecommendedPanjikaForState(st)).toBe('assam_bhaskarabda');
+    expect(getRecommendedPanjikaForState('Assam')).toBe('assam_bhaskarabda');
+    for (const st of ['Arunachal Pradesh', 'Meghalaya', 'Manipur', 'Mizoram', 'Nagaland', 'Sikkim']) {
+      expect(getRecommendedPanjikaForState(st)).toBe('drik_all_india');
     }
     expect(
       inferStateFromLocation({

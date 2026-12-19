@@ -309,7 +309,7 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
       expectDates(tnPy, 'mattu_pongal', ['2026-01-15'], { govt: true });
       expectDates(tnPy, 'kaanum_pongal', ['2026-01-16'], { govt: true });
       expectDates(tnPy, 'thai_poosam', ['2026-02-01']);
-      expectDates(tnPy, 'masi_magam', ['2026-03-03']);
+      expectDates(tnPy, 'masi_magam', ['2026-03-02']);
       expectDates(tnPy, 'panguni_uthiram', ['2026-04-01']);
       expectDates(tnPy, 'puthandu', ['2026-04-14'], { govt: true });
       expectDates(tnPy, 'chitra_pournami', ['2026-05-01']);
@@ -329,9 +329,9 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     expectDates('Kerala', 'mannam_jayanti', ['2026-01-02'], { govt: true });
     expectDates('Kerala', 'thiruvathira_kerala', ['2026-01-03', '2026-12-24']);
     expectDates('Kerala', 'makaravilakku', ['2026-01-14']);
-    expectDates('Kerala', 'attukal_pongala', ['2026-03-04']);
+    expectDates('Kerala', 'attukal_pongala', ['2026-03-03']);
     expectDates('Kerala', 'vishu', ['2026-04-15'], { govt: true });
-    expectDates('Kerala', 'thrissur_pooram', ['2026-04-27']);
+    expectDates('Kerala', 'thrissur_pooram', ['2026-04-26']);
     expectDates('Kerala', 'karkidaka_vavu', ['2026-08-12']);
     expectDates('Kerala', 'first_onam', ['2026-08-25'], { govt: true });
     expectDates('Kerala', 'thiruvonam', ['2026-08-26'], { govt: true });

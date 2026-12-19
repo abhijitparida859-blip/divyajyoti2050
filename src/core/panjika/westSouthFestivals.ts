@@ -39,8 +39,6 @@ export function addWestSouthStateFestivals(
     tithiNumber,
     isShukla,
     weekday,
-    nakshatraKey,
-    prevNakshatraKey,
   } = ctx;
 
   if (!inStates(stateEn, WEST_SOUTH_STATES)) {
@@ -115,7 +113,7 @@ export function addWestSouthStateFestivals(
 
   // Tamil Nadu & Puducherry Solar-Nakshatra Calendar Festivals
   if (inStates(stateEn, ['Tamil Nadu', 'Puducherry'])) {
-    if (solarRashiIdx === 10 && nakshatraKey === 'Magha' && prevNakshatraKey !== 'Magha') {
+    if (ctx.isStarDayToday?.('masi_magam')) {
       pushUnique({
         id: 'masi_magam',
         nameOr: 'ମାସି ମାଗମ୍ (ତୀର୍ଥ ସ୍ନାନ ମହୋତ୍ସବ)',
@@ -129,7 +127,7 @@ export function addWestSouthStateFestivals(
       });
     }
 
-    if (solarRashiIdx === 11 && nakshatraKey === 'Uttara Phalguni' && prevNakshatraKey !== 'Uttara Phalguni') {
+    if (ctx.isStarDayToday?.('panguni_uthiram')) {
       pushUnique({
         id: 'panguni_uthiram',
         nameOr: 'ପଙ୍ଗୁନି ଉଥିରମ୍ (ଶିବ-ଶକ୍ତି ଓ ମୁରୁଗନ୍ କଲ୍ୟାଣୋତ୍ସବ)',
@@ -157,7 +155,7 @@ export function addWestSouthStateFestivals(
       });
     }
 
-    if (solarRashiIdx === 1 && nakshatraKey === 'Vishakha' && prevNakshatraKey !== 'Vishakha') {
+    if (ctx.isStarDayToday?.('vaikasi_visakam')) {
       pushUnique({
         id: 'vaikasi_visakam',
         nameOr: 'ବୈକାଶି ବିଶାଖମ୍ (ଭଗବାନ ମୁରୁଗନ୍ ଆବିର୍ଭାବ)',
@@ -185,7 +183,7 @@ export function addWestSouthStateFestivals(
       });
     }
 
-    if (solarRashiIdx === 3 && nakshatraKey === 'Krittika' && prevNakshatraKey !== 'Krittika') {
+    if (ctx.isStarDayToday?.('aadi_krithigai')) {
       pushUnique({
         id: 'aadi_krithigai',
         nameOr: 'ଆଡ଼ି କୃତିଗାଇ (ଶ୍ରୀ ମୁରୁଗନ୍ ଆରାଧନା)',
@@ -199,7 +197,7 @@ export function addWestSouthStateFestivals(
       });
     }
 
-    if (solarRashiIdx === 3 && isAmavasyaToday()) {
+    if (solarRashiIdx === 3 && isAmavasyaToday() && !ctx.isAnotherAmavasyaInSolarMonth?.(1)) {
       pushUnique({
         id: 'aadi_amavasai',
         nameOr: 'ଆଡ଼ି ଅମାବାସ୍ୟା (ପିତୃ ତର୍ପଣ ଓ ରାମେଶ୍ୱରମ୍ ସ୍ନାନ)',
@@ -213,7 +211,7 @@ export function addWestSouthStateFestivals(
       });
     }
 
-    if (solarRashiIdx === 8 && nakshatraKey === 'Ardra' && prevNakshatraKey !== 'Ardra') {
+    if (ctx.isStarDayToday?.('arudra_darshan')) {
       pushUnique({
         id: 'arudra_darshan',
         nameOr: 'ଆରୁଦ୍ରା ଦର୍ଶନମ୍ (ଥିରୁବାଧିରାଇ ନଟରାଜ ଉତ୍ସବ)',
@@ -230,7 +228,7 @@ export function addWestSouthStateFestivals(
 
   // Kerala Solar-Nakshatra Festivals
   if (stateEn === 'Kerala') {
-    if (solarRashiIdx === 10 && nakshatraKey === 'Purva Phalguni' && prevNakshatraKey !== 'Purva Phalguni') {
+    if (ctx.isStarDayToday?.('attukal_pongala')) {
       pushUnique({
         id: 'attukal_pongala',
         nameOr: 'ଆଟ୍ଟୁକାଲ ପୋଙ୍ଗାଲା ମହୋତ୍ସବ (ତିରୁବନନ୍ତପୁରମ୍)',
@@ -244,7 +242,7 @@ export function addWestSouthStateFestivals(
       });
     }
 
-    if (solarRashiIdx === 0 && nakshatraKey === 'Purva Phalguni' && prevNakshatraKey !== 'Purva Phalguni') {
+    if (ctx.isStarDayToday?.('thrissur_pooram')) {
       pushUnique({
         id: 'thrissur_pooram',
         nameOr: 'ତ୍ରିଶୂର ପୂରମ୍ (କେରଳ ମହାମନ୍ଦିର ଉତ୍ସବ)',
@@ -258,7 +256,7 @@ export function addWestSouthStateFestivals(
       });
     }
 
-    if (solarRashiIdx === 4 && nakshatraKey === 'Uttara Ashadha' && prevNakshatraKey !== 'Uttara Ashadha') {
+    if (ctx.isStarDayToday?.('thiruvonam', 1)) {
       pushUnique({
         id: 'first_onam',
         nameOr: 'ପ୍ରଥମ ଓଣମ୍ — ଉତ୍ରାଡ଼ମ୍ (କେରଳ ସରକାରୀ ଛୁଟି)',
@@ -272,7 +270,7 @@ export function addWestSouthStateFestivals(
       });
     }
 
-    if (solarRashiIdx === 4 && nakshatraKey === 'Shatabhisha' && prevNakshatraKey !== 'Shatabhisha') {
+    if (ctx.isStarDayToday?.('chathayam')) {
       pushUnique({
         id: 'sree_narayana_guru_jayanti',
         nameOr: 'ଶ୍ରୀ ନାରାୟଣ ଗୁରୁ ଜୟନ୍ତୀ (ଚଥୟମ୍)',
@@ -286,7 +284,7 @@ export function addWestSouthStateFestivals(
       });
     }
 
-    if (solarRashiIdx === 8 && nakshatraKey === 'Ardra' && prevNakshatraKey !== 'Ardra') {
+    if (ctx.isStarDayToday?.('arudra_darshan')) {
       pushUnique({
         id: 'thiruvathira_kerala',
         nameOr: 'ଥିରୁବାଥିରା (ଧନୁ ଆର୍ଦ୍ରା ଦର୍ଶନ)',

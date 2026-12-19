@@ -148,6 +148,8 @@ interface NowCardProps {
   nowLabel: string;
   nowIstMinutes: number;
   rahu?: { window: string; startMin: number; endMin: number };
+  /** Yamagandam of the day; the time is not called good while it (or Rahu Kaal) runs. */
+  yama?: { window: string; startMin: number; endMin: number };
   /** Next Amrit / Shubh / Labh Choghadiya after the running one. */
   nextShubh?: { name: string; start: Date; end: Date } | null;
   /** Left out on the screen that already lists the timings. */
@@ -164,13 +166,23 @@ export const PanjikaNowCard: React.FC<NowCardProps> = ({
   nowLabel,
   nowIstMinutes,
   rahu,
+  yama,
   nextShubh,
   onOpenTimings,
   compact = false,
 }) => {
-  const q: ChoghadiyaQuality = CHOGHADIYA_QUALITY[slot.name] || 'travel';
-  const st = QUALITY_STYLE[q];
   const rahuStatus = rahu ? getWindowStatus(rahu.startMin, rahu.endMin, nowIstMinutes) : null;
+  const yamaLive = !!yama && getWindowStatus(yama.startMin, yama.endMin, nowIstMinutes) === 'live';
+  const blocked = rahuStatus === 'live' || yamaLive;
+  const q: ChoghadiyaQuality = blocked ? 'bad' : CHOGHADIYA_QUALITY[slot.name] || 'travel';
+  const st = QUALITY_STYLE[q];
+  const yamaText = yama && yamaLive
+    ? pick(language, {
+        or: `ଯମଗଣ୍ଡ ଚାଲିଛି — ${formatTime(istMinutesToClock(yama.endMin))} ପର୍ଯ୍ୟନ୍ତ ନୂଆ କାମ ଟାଳନ୍ତୁ`,
+        hi: `यमगण्ड चल रहा है — ${formatTime(istMinutesToClock(yama.endMin))} तक नया काम टालें`,
+        en: `Yamagandam is on — avoid new work until ${formatTime(istMinutesToClock(yama.endMin))}`,
+      })
+    : null;
 
   if (compact) {
     const slotName = pick(language, CHOGHADIYA_NAME_TR[slot.name] || { or: slot.name, hi: slot.name, en: slot.name });
@@ -212,6 +224,9 @@ export const PanjikaNowCard: React.FC<NowCardProps> = ({
             </span>{' '}
             <span className="tabular-nums">{rahu.window}</span>
           </span>
+        )}
+        {yamaText && (
+          <span data-testid="panjika-now-yama" className="mt-0.5 block text-sm font-semibold leading-snug text-dj-bad">{yamaText}</span>
         )}
       </button>
     );
@@ -303,6 +318,12 @@ export const PanjikaNowCard: React.FC<NowCardProps> = ({
                     en: `Today's Rahu Kaal is over (${rahu.window})`,
                   })}
           </span>
+        </div>
+      )}
+      {yamaText && (
+        <div data-testid="panjika-now-yama" className="mt-2 flex items-start gap-2.5 rounded-2xl bg-dj-bad/15 px-3 py-2.5 text-sm text-dj-text">
+          <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5 text-dj-bad" aria-hidden="true" />
+          <span className="leading-snug">{yamaText}</span>
         </div>
       )}
     </section>

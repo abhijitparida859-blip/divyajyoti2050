@@ -194,7 +194,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     }
 
     // 1. Rajasthan
-    expectSingleDate('Rajasthan', 'rangwali_holi', '2026-03-04', { govt: true });
+    expectSingleDate('Rajasthan', 'holi', '2026-03-03', { govt: true });
     expectSingleDate('Rajasthan', 'sheetala_ashtami', '2026-03-11');
     expectSingleDate('Rajasthan', 'gangaur', '2026-03-21');
     expectSingleDate('Rajasthan', 'rajasthan_diwas', '2026-03-30');
@@ -209,7 +209,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     // 2. Uttar Pradesh
     expectSingleDate('Uttar Pradesh', 'mauni_amavasya', '2026-01-18');
     expectSingleDate('Uttar Pradesh', 'up_diwas', '2026-01-24');
-    expectSingleDate('Uttar Pradesh', 'rangwali_holi', '2026-03-04', { govt: true });
+    expectSingleDate('Uttar Pradesh', 'holi', '2026-03-04', { govt: true });
     expectSingleDate('Uttar Pradesh', 'mahavir_jayanti', '2026-03-31', { govt: true });
     expectSingleDate('Uttar Pradesh', 'ganga_dussehra', '2026-06-24');
     expectSingleDate('Uttar Pradesh', 'nirjala_ekadashi', '2026-06-25');
@@ -263,7 +263,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
 
     // 7. Delhi
     expectSingleDate('Delhi', 'lohri', '2026-01-13');
-    expectSingleDate('Delhi', 'rangwali_holi', '2026-03-04', { govt: true });
+    expectSingleDate('Delhi', 'holi', '2026-03-04', { govt: true });
     expectSingleDate('Delhi', 'sheetala_ashtami', '2026-03-11');
     expectSingleDate('Delhi', 'mahavir_jayanti', '2026-03-31', { govt: true });
     expectSingleDate('Delhi', 'sharad_purnima', '2026-10-26', { govt: true });
@@ -287,7 +287,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
       expectSingleDate(pbUt, 'guru_granth_sahib_parkash', '2026-09-12');
       expectSingleDate(pbUt, 'guru_ram_das_prakash', '2026-10-27');
       expectSingleDate(pbUt, 'deepavali', '2026-11-08', { govt: true, enContains: 'Bandi Chhor Divas' });
-      expectSingleDate(pbUt, 'guru_tegh_bahadur_martyrdom', '2026-11-24', { govt: true });
+      expectSingleDate(pbUt, 'guru_tegh_bahadur_martyrdom', pbUt === 'Punjab' ? '2026-12-14' : '2026-11-24', { govt: true });
     }
     expectSingleDate('Punjab', 'guru_arjan_dev_martyrdom', '2026-06-18', { govt: true });
     expectSingleDate('Chandigarh', 'guru_arjan_dev_martyrdom', '2026-06-18', { govt: false });
@@ -376,7 +376,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
       ['maharaja_hari_singh_jayanti', ['Jammu and Kashmir']],
       ['jk_accession_day', ['Jammu and Kashmir']],
       ['hola_mohalla', ['Punjab', 'Chandigarh']],
-      ['guru_arjan_dev_martyrdom', ['Punjab', 'Chandigarh']],
+      ['guru_arjan_dev_martyrdom', ['Punjab', 'Chandigarh', 'Haryana']],
       ['guru_granth_sahib_parkash', ['Punjab', 'Chandigarh']],
       ['guru_ram_das_prakash', ['Punjab', 'Chandigarh']],
       ['bhagat_singh_jayanti', ['Punjab']],

@@ -33,12 +33,12 @@ const EAST_NORTHEAST_SPECS: Batch3StateSpec[] = [
   { stateEn: 'West Bengal', cityEn: 'Kolkata', cityHi: 'कोलकाता', cityOr: 'କଲିକତା', lat: 22.5726, lon: 88.3639, expectedEdition: 'bengal_bangabda' },
   { stateEn: 'Assam', cityEn: 'Guwahati', cityHi: 'गुवाहाटी', cityOr: 'ଗୁଆହାଟୀ', lat: 26.1445, lon: 91.7362, expectedEdition: 'assam_bhaskarabda' },
   { stateEn: 'Tripura', cityEn: 'Agartala', cityHi: 'अगरतला', cityOr: 'ଆଗରତାଲା', lat: 23.8315, lon: 91.2868, expectedEdition: 'bengal_bangabda' },
-  { stateEn: 'Manipur', cityEn: 'Imphal', cityHi: 'इम्फाल', cityOr: 'ଇମ୍ଫାଲ', lat: 24.817, lon: 93.9368, expectedEdition: 'assam_bhaskarabda' },
-  { stateEn: 'Meghalaya', cityEn: 'Shillong', cityHi: 'शिलांग', cityOr: 'ଶିଲଙ୍ଗ', lat: 25.5788, lon: 91.8933, expectedEdition: 'assam_bhaskarabda' },
-  { stateEn: 'Mizoram', cityEn: 'Aizawl', cityHi: 'आइजोल', cityOr: 'ଆଇଜୋଲ', lat: 23.7271, lon: 92.7176, expectedEdition: 'assam_bhaskarabda' },
-  { stateEn: 'Nagaland', cityEn: 'Kohima', cityHi: 'कोहिमा', cityOr: 'କୋହିମା', lat: 25.6751, lon: 94.1086, expectedEdition: 'assam_bhaskarabda' },
-  { stateEn: 'Sikkim', cityEn: 'Gangtok', cityHi: 'गंगटोक', cityOr: 'ଗ୍ୟାଙ୍ଗଟକ', lat: 27.3389, lon: 88.6065, expectedEdition: 'assam_bhaskarabda' },
-  { stateEn: 'Arunachal Pradesh', cityEn: 'Itanagar', cityHi: 'ईटानगर', cityOr: 'ଇଟାନଗର', lat: 27.0844, lon: 93.6053, expectedEdition: 'assam_bhaskarabda' },
+  { stateEn: 'Manipur', cityEn: 'Imphal', cityHi: 'इम्फाल', cityOr: 'ଇମ୍ଫାଲ', lat: 24.817, lon: 93.9368, expectedEdition: 'drik_all_india' },
+  { stateEn: 'Meghalaya', cityEn: 'Shillong', cityHi: 'शिलांग', cityOr: 'ଶିଲଙ୍ଗ', lat: 25.5788, lon: 91.8933, expectedEdition: 'drik_all_india' },
+  { stateEn: 'Mizoram', cityEn: 'Aizawl', cityHi: 'आइजोल', cityOr: 'ଆଇଜୋଲ', lat: 23.7271, lon: 92.7176, expectedEdition: 'drik_all_india' },
+  { stateEn: 'Nagaland', cityEn: 'Kohima', cityHi: 'कोहिमा', cityOr: 'କୋହିମା', lat: 25.6751, lon: 94.1086, expectedEdition: 'drik_all_india' },
+  { stateEn: 'Sikkim', cityEn: 'Gangtok', cityHi: 'गंगटोक', cityOr: 'ଗ୍ୟାଙ୍ଗଟକ', lat: 27.3389, lon: 88.6065, expectedEdition: 'drik_all_india' },
+  { stateEn: 'Arunachal Pradesh', cityEn: 'Itanagar', cityHi: 'ईटानगर', cityOr: 'ଇଟାନଗର', lat: 27.0844, lon: 93.6053, expectedEdition: 'drik_all_india' },
   { stateEn: 'Andaman and Nicobar Islands', cityEn: 'Port Blair', cityHi: 'पोर्ट ब्लेयर', cityOr: 'ପୋର୍ଟ ବ୍ଲେୟାର', lat: 11.6234, lon: 92.7265, expectedEdition: 'bengal_bangabda' },
 ];
 
@@ -297,7 +297,7 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     const ml = scans.get('Meghalaya')!;
     expectFestivalOn(ml, 'ne_statehood_day', '2026-01-21', { govt: true, nameEnIncludes: 'Meghalaya Statehood' });
     expectFestivalOn(ml, 'u_tirot_sing_day', '2026-07-17', { govt: true, nameEnIncludes: 'U Tirot Sing' });
-    expectFestivalOn(ml, 'wangala_festival', '2026-11-10', { govt: false, nameEnIncludes: 'Wangala' });
+    expectFestivalOn(ml, 'wangala_festival', '2026-11-13', { govt: true, nameEnIncludes: 'Wangala' });
     expectFestivalOn(ml, 'seng_kut_snem', '2026-11-23', { govt: true, nameEnIncludes: 'Seng Kut Snem' });
     expectFestivalOn(ml, 'pa_togan_sangma_day', '2026-12-12', { govt: true, nameEnIncludes: 'Pa Togan' });
     expectFestivalOn(ml, 'u_soso_tham_day', '2026-12-18', { govt: true, nameEnIncludes: 'U Soso Tham' });
@@ -307,7 +307,7 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     const mz = scans.get('Mizoram')!;
     expectFestivalOn(mz, 'missionary_day_mizoram', '2026-01-11', { govt: true, nameEnIncludes: 'Missionary Day' });
     expectFestivalOn(mz, 'statehood_feb20', '2026-02-20', { govt: true, nameEnIncludes: 'Mizoram Statehood' });
-    expectFestivalOn(mz, 'chapchar_kut', '2026-03-06', { govt: true, nameEnIncludes: 'Chapchar Kut' });
+    expectFestivalOn(mz, 'chapchar_kut', '2026-03-13', { govt: true, nameEnIncludes: 'Chapchar Kut' });
     expectFestivalOn(mz, 'yma_day', '2026-06-15', { govt: true, nameEnIncludes: 'YMA Day' });
     expectFestivalOn(mz, 'remna_ni', '2026-06-30', { govt: true, nameEnIncludes: 'Remna Ni' });
     expectFestivalOn(mz, 'pawl_kut', '2026-12-15', { govt: false, nameEnIncludes: 'Pawl Kut' });
@@ -496,7 +496,7 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
       { stateEn: 'West Bengal', date: '2026-11-12', expectedEn: 'Jagaddhatri Puja', expectedHi: 'जगद्धात्री पूजा' },
       { stateEn: 'Assam', date: '2026-06-15', expectedEn: 'Ambubachi Mela', expectedHi: 'अंबुबाची मेला' },
       { stateEn: 'Sikkim', date: '2026-09-20', expectedEn: 'Pang Lhabsol', expectedHi: 'पांग ल्हाबसोल' },
-      { stateEn: 'Mizoram', date: '2026-03-01', expectedEn: 'Chapchar Kut', expectedHi: 'चपचार कुट' },
+      { stateEn: 'Mizoram', date: '2026-03-10', expectedEn: 'Chapchar Kut', expectedHi: 'चपचार कुट' },
     ];
 
     for (const uc of upcomingCases) {

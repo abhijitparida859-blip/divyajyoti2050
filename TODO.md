@@ -42,6 +42,9 @@ Android build on his phone (RMX2001): it builds, installs and runs.
    built on `feature/settings-redesign` (all free, no ads). Next: Panchang (first each state's
    tithi, month, new year, Sankranti, festivals and muhurats against published lists), then
    Calendar, Kundali, Milan, Planner, Mala / Meditation / Palm, Services.
+   Panchang: wrong dates, names and calendars fixed on `feature/panchang-date-fixes` (19 Dec 2026).
+   Owner still to decide: (a) the day the state keeps or the calculated day for Pongal and Rama Navami,
+   (b) holidays of other religions, (c) which of the suggested new features of the Panchang tools to build.
 3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:
    free, ad, or paid, and the price. In the same pass decide notifications per feature (which ones
    notify, how long before, user can change it); build one shared notification system.

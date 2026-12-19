@@ -329,7 +329,7 @@ describe('Phase 3: All 8 Regional Indian Calendar Systems, Consecutive Solar Day
 
     const mar19Rj = calculateOdiaCalendarDay(new Date(2026, 2, 19), 26.9124, 75.7873, 'kashi_purnimanta', 'Rajasthan');
     expect(mar19Rj.regionalCalendar.vikramSamvatYear).toBe(2083);
-    expect(mar19Rj.regionalCalendar.samvatsara?.en).toBe('Parabhava');
+    expect(mar19Rj.regionalCalendar.samvatsara?.en).toBe('Raudra');
 
     // Sankalpa uses Parabhava & Gujarat Kartikadi accurately
     const gjNovSankalpa = generateVedicSankalpa(nov08Gj, {

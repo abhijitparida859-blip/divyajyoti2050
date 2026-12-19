@@ -870,8 +870,13 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         ? [...c.nightSlots, ...c.daySlots]
         : c.nightSlots;
     const nowMs = liveNow.getTime();
-    return seq.find((s) => s.start.getTime() > nowMs && CHOGHADIYA_QUALITY[s.name] === 'good') || null;
-  }, [choghadiyaClock, liveNow]);
+    // A good Choghadiya that falls in Rahu Kaal or Yamagandam is not offered as the next good time.
+    const bad = [odiaDayInfo.advanceMuhurtas?.rahuKaal, odiaDayInfo.advanceMuhurtas?.yamaganda];
+    const istMin = (d: Date) => (Math.round(d.getTime() / 60000) + 330) % 1440;
+    const inBad = (s: { start: Date; end: Date }) =>
+      bad.some((w) => w && istMin(s.start) < w.endMin - 2 && istMin(s.end) > w.startMin + 2 && istMin(s.end) > istMin(s.start));
+    return seq.find((s) => s.start.getTime() > nowMs && CHOGHADIYA_QUALITY[s.name] === 'good' && !inBad(s)) || null;
+  }, [choghadiyaClock, liveNow, odiaDayInfo]);
   const adv = odiaDayInfo.advanceMuhurtas;
   const clockMinutes = (s: string): number | undefined => {
     const m = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(s || '');
@@ -1089,6 +1094,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         nowLabel={formatTime(formatIstClock(liveNow))}
         nowIstMinutes={nowIstMinutes}
         rahu={rahuNow}
+        yama={adv?.yamaganda && { window: adv.yamaganda[language], startMin: adv.yamaganda.startMin, endMin: adv.yamaganda.endMin }}
         nextShubh={nextShubhSlot}
         onOpenTimings={variant === 'screen' ? undefined : () => handleSelectMobileSection('timings')}
         compact={variant === 'first'}
@@ -1417,12 +1423,14 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
   // One live fact under each tab
   const nowQuality = isViewingToday && choghadiyaClock.liveIdx >= 0 && choghadiyaClock.activeSlot ? CHOGHADIYA_QUALITY[choghadiyaClock.activeSlot.name] : undefined;
   const nextFest = festivalPreview?.[0];
+  const badWindowNow =
+    isViewingToday && [rahuNow, adv?.yamaganda].some((w) => !!w && nowIstMinutes >= w.startMin && nowIstMinutes < w.endMin);
   const tabLive: Partial<Record<PanjikaMobileSectionId, PanjikaTabLive>> = {
     today: { text: tTithiFromKey(activePanjika.tithi.nameKey).trim().split(/\s+/).pop() || '' },
     timings:
-      nowQuality === 'good'
+      nowQuality === 'good' && !badWindowNow
         ? { text: L('ଏବେ ଶୁଭ', 'अभी शुभ', 'Good now'), tone: 'good' }
-        : nowQuality === 'bad'
+        : nowQuality === 'bad' || badWindowNow
           ? { text: L('ଏବେ ଅଶୁଭ', 'अभी अशुभ', 'Bad now'), tone: 'bad' }
           : nowQuality
             ? { text: L('ଏବେ ମଧ୍ୟମ', 'अभी मध्यम', 'Neutral') }

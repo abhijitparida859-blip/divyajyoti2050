@@ -64,10 +64,10 @@ export const PanjikaDateBar = React.forwardRef<HTMLDivElement, DateBarProps>(
           {/* Tapping the date opens the device's calendar picker */}
           <div className="relative flex-1 min-w-0 rounded-2xl hover:bg-dj-surface-2 transition-colors">
             <div className="flex items-center justify-center gap-2 min-h-[2.75rem] px-1 text-center pointer-events-none">
-              <CalendarDays className="w-5 h-5 shrink-0 text-dj-accent" aria-hidden="true" />
+              <CalendarDays className="hidden min-[400px]:block w-5 h-5 shrink-0 text-dj-accent" aria-hidden="true" />
               <div className="min-w-0 leading-tight">
-                <div className="text-base font-semibold truncate">{weekdayLabel.split(' (')[0]}</div>
-                <div className="text-sm text-dj-muted truncate">{dateLabel}</div>
+                <div className="text-base font-semibold break-words">{weekdayLabel.split(' (')[0]}</div>
+                <div className="text-sm text-dj-muted break-words">{dateLabel}</div>
               </div>
               <ChevronDown className="w-4 h-4 shrink-0 text-dj-muted" aria-hidden="true" />
             </div>
@@ -100,7 +100,7 @@ export const PanjikaDateBar = React.forwardRef<HTMLDivElement, DateBarProps>(
               onClick={onGoToday}
               className="shrink-0 inline-flex items-center gap-1 rounded-full bg-dj-accent text-dj-on-accent px-3 min-h-[2.75rem] text-sm font-semibold cursor-pointer active:scale-95"
             >
-              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              <RotateCcw className="hidden min-[400px]:block w-4 h-4" aria-hidden="true" />
               {L('ଆଜି', 'आज', 'Today')}
             </button>
           )}

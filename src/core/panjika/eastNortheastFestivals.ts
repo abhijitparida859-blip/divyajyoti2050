@@ -351,18 +351,18 @@ export function addEastNortheastStateFestivals(
   }
 
   // 3. Dynamic Weekday & Official Fixed State Festivals / Holidays
-  // Mizoram: Chapchar Kut (First Friday of March) + Official State Days
+  // Mizoram: Chapchar Kut (the first Friday of March; the state's 2026 list has 13 March) + Official State Days
   if (stateEn === 'Mizoram') {
-    if (localMonth === 2 && weekday === 5 && localDay <= 7) {
+    if (localMonth === 2 && (ctx.localYear === 2026 ? localDay === 13 : weekday === 5 && localDay <= 7)) {
       pushUnique({
         id: 'chapchar_kut',
         nameOr: 'ଚପଚାର କୁଟ (ମିଜୋରାମ ବସନ୍ତ ଓ ଚେରାଓ ନୃତ୍ୟ ମହୋତ୍ସବ)',
         nameHi: 'चपचार कुट (मिजोरम वसंत एवं बांस नृत्य महापर्व)',
         nameEn: 'Chapchar Kut (Mizoram Spring Festival)',
         type: 'major',
-        descriptionOr: 'ମାର୍ଚ୍ଚ ପ୍ରଥମ ଶୁକ୍ରବାରରେ ମିଜୋରାମର ସର୍ବପ୍ରମୁଖ ବସନ୍ତ ଉତ୍ସବ ଚପଚାର କୁଟ ଓ ପାରମ୍ପରିକ ଚେରାଓ ବାଉଁଶ ନୃତ୍ୟ (ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି)।',
-        descriptionHi: 'मार्च के प्रथम शुक्रवार को मिजोरम का सर्वप्रमुख वसंत महापर्व चपचार कुट एवं पारंपरिक चेराव नृत्य (राजकीय एवं बैंक अवकाश)।',
-        descriptionEn: 'Premier Mizoram spring festival observed on the first Friday of March featuring Cheraw bamboo dance (State & Bank Holiday).',
+        descriptionOr: 'ମାର୍ଚ୍ଚର ଏକ ଶୁକ୍ରବାରରେ ମିଜୋରାମର ସର୍ବପ୍ରମୁଖ ବସନ୍ତ ଉତ୍ସବ ଚପଚାର କୁଟ ଓ ପାରମ୍ପରିକ ଚେରାଓ ବାଉଁଶ ନୃତ୍ୟ (ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି)।',
+        descriptionHi: 'मार्च के एक शुक्रवार को मिजोरम का सर्वप्रमुख वसंत महापर्व चपचार कुट एवं पारंपरिक चेराव नृत्य (राजकीय एवं बैंक अवकाश)।',
+        descriptionEn: 'Premier Mizoram spring festival observed on a Friday of March featuring Cheraw bamboo dance (State & Bank Holiday).',
         isGovernmentHoliday: true,
       });
     }
@@ -538,9 +538,10 @@ export function addEastNortheastStateFestivals(
       'Official Meghalaya State & Bank Holiday honoring Khasi freedom fighter U Tirot Sing (July 17).',
       true
     );
+    // Wangala: the Friday between 7 and 13 November (state lists: 8 Nov 2024, 7 Nov 2025, 13 Nov 2026).
     addFixed(
       10,
-      10,
+      weekday === 5 && localDay >= 7 && localDay <= 13 ? localDay : 0,
       'wangala_festival',
       'ୱାଙ୍ଗାଲା ମହୋତ୍ସବ (ଶତ ଢୋଲ ଗାରୋ ଫସଲ ଉତ୍ସବ)',
       'वांगाला महोत्सव (सौ ढोल गारो फसल पर्व)',
@@ -548,7 +549,7 @@ export function addEastNortheastStateFestivals(
       'ମେଘାଳୟର ଗାରୋ ପାହାଡ଼ରେ ସୂର୍ଯ୍ୟଦେବ ସାଲଜୋଙ୍ଗଙ୍କ ସମ୍ମାନରେ ପାଳିତ ପ୍ରସିଦ୍ଧ ଶତ-ଢୋଲ ଫସଲ ଉତ୍ସବ ୱାଙ୍ଗାଲା।',
       'मेघालय की गारो पहाड़ियों में सूर्य देव सालजोंग के सम्मान में मनाया जाने वाला प्रसिद्ध सौ-ढोल फसल पर्व वांगाला।',
       'Iconic Garo post-harvest 100 Drums festival honoring Sun deity Saljong in Meghalaya.',
-      false
+      true
     );
     addFixed(
       10,

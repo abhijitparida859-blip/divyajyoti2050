@@ -82,53 +82,41 @@ export function addNorthCentralStateFestivals(
 
   // 1. Nija Lunar Month Festivals (Adhika Masa never hosts annual state vratas/festivals)
   if (!isAdhikaMasa) {
+    // Maghar Shukla 5 (published: 2024-12-06, 2025-11-25, 2026-12-14)
+    if (lunarMonthId === 'margasira' && isShukla && isTithiToday(5) && inStates(stateEn, ['Punjab', 'Haryana'])) {
+      pushUnique({
+        id: 'guru_tegh_bahadur_martyrdom',
+        nameOr: 'ଶ୍ରୀ ଗୁରୁ ତେଗ ବାହାଦୁର ଜୀ ଶହୀଦୀ ଦିବସ',
+        nameHi: 'श्री गुरु तेग बहादुर जी शहीदी दिवस',
+        nameEn: 'Guru Tegh Bahadur Ji Martyrdom Day',
+        type: 'major',
+        descriptionOr: 'ନବମ ଶିଖ ଗୁରୁ ଶ୍ରୀ ଗୁରୁ ତେଗ ବାହାଦୁର ଜୀଙ୍କ ବଳିଦାନ ସ୍ମରଣ।',
+        descriptionHi: 'नवम गुरु श्री गुरु तेग बहादुर जी के बलिदान की स्मृति।',
+        descriptionEn: 'In memory of the martyrdom of the ninth Sikh Guru, Sri Guru Tegh Bahadur Ji.',
+        isGovernmentHoliday: stateEn === 'Punjab',
+      });
+    }
+
+    // Hola Mohalla = Chet Vadi 1 (not simply the day of colours). When that Pratipada is at no sunrise
+    // (2100), the day it falls in: sunrise has Purnima and the next sunrise already Dwitiya.
+    const isChetVadi1 =
+      (lunarMonthId === 'chaitra' && !isShukla && isTithiToday(16)) ||
+      (lunarMonthId === 'phalguna' && ctx.sunriseTithiInDays?.(0) === 15 && ctx.sunriseTithiInDays?.(1) === 17);
+    if (isChetVadi1 && inStates(stateEn, ['Punjab', 'Chandigarh'])) {
+      pushUnique({
+        id: 'hola_mohalla',
+        nameOr: 'ହୋଲା ମୋହଲ୍ଲା (ଆନନ୍ଦପୁର ସାହିବ ପର୍ବ)',
+        nameHi: 'होला मोहल्ला (श्री आनंदपुर साहिब पर्व)',
+        nameEn: 'Hola Mohalla',
+        type: 'major',
+        descriptionOr: 'ଶ୍ରୀ ଆନନ୍ଦପୁର ସାହିବରେ ଗୁରୁ ଗୋବିନ୍ଦ ସିଂହ ଜୀଙ୍କ ଦ୍ୱାରା ପ୍ରବର୍ତ୍ତିତ ପାରମ୍ପରିକ ଶିଖ ବୀରତ୍ୱ ଓ ବସନ୍ତ ଉତ୍ସବ।',
+        descriptionHi: 'श्री आनंदपुर साहिब में दशम गुरु गोबिंद सिंह जी द्वारा स्थापित पावन सिख शौर्य एवं वसंत महापर्व।',
+        descriptionEn: 'Annual Sikh martial heritage and spring festival founded by Guru Gobind Singh Ji at Anandpur Sahib.',
+        isGovernmentHoliday: false,
+      });
+    }
+
     if (lunarMonthId === 'chaitra') {
-      if (
-        !isShukla &&
-        isTithiToday(16) &&
-        inStates(stateEn, [
-          'Rajasthan',
-          'Uttar Pradesh',
-          'Madhya Pradesh',
-          'Bihar',
-          'Jharkhand',
-          'Chhattisgarh',
-          'Delhi',
-          'Haryana',
-          'Punjab',
-          'Chandigarh',
-          'Uttarakhand',
-          'Himachal Pradesh',
-          'Jammu and Kashmir',
-        ])
-      ) {
-        pushUnique({
-          id: 'rangwali_holi',
-          nameOr: 'ରଙ୍ଗୱାଲୀ ହୋଲି (ଧୁଳଣ୍ଡି / ଫଗୁଆ)',
-          nameHi: 'रंगवाली होली (धुलंडी / फगुआ)',
-          nameEn: 'Rangwali Holi (Dhulandi)',
-          type: 'major',
-          descriptionOr: 'ହୋଲିକା ଦହନ ପରଦିନ ଚୈତ୍ର କୃଷ୍ଣ ପ୍ରତିପଦାରେ ଉତ୍ତର ଓ ମଧ୍ୟ ଭାରତର ମୁଖ୍ୟ ରଙ୍ଗ ଉତ୍ସବ ଧୁଳଣ୍ଡି।',
-          descriptionHi: 'होलिका दहन के अगले दिन चैत्र कृष्ण प्रतिपदा को उत्तर एवं मध्य भारत का प्रमुख रंगोत्सव धुलंडी।',
-          descriptionEn: 'Primary North & Central India festival of colors (Dhulandi / Phagua) observed on Chaitra Krishna Pratipada.',
-          isGovernmentHoliday: true,
-        });
-      }
-
-      if (!isShukla && isTithiToday(16) && inStates(stateEn, ['Punjab', 'Chandigarh'])) {
-        pushUnique({
-          id: 'hola_mohalla',
-          nameOr: 'ହୋଲା ମୋହଲ୍ଲା (ଆନନ୍ଦପୁର ସାହିବ ପର୍ବ)',
-          nameHi: 'होला मोहल्ला (श्री आनंदपुर साहिब पर्व)',
-          nameEn: 'Hola Mohalla',
-          type: 'major',
-          descriptionOr: 'ଶ୍ରୀ ଆନନ୍ଦପୁର ସାହିବରେ ଗୁରୁ ଗୋବିନ୍ଦ ସିଂହ ଜୀଙ୍କ ଦ୍ୱାରା ପ୍ରବର୍ତ୍ତିତ ପାରମ୍ପରିକ ଶିଖ ବୀରତ୍ୱ ଓ ବସନ୍ତ ଉତ୍ସବ।',
-          descriptionHi: 'श्री आनंदपुर साहिब में दशम गुरु गोबिंद सिंह जी द्वारा स्थापित पावन सिख शौर्य एवं वसंत महापर्व।',
-          descriptionEn: 'Annual Sikh martial heritage and spring festival founded by Guru Gobind Singh Ji at Anandpur Sahib.',
-          isGovernmentHoliday: false,
-        });
-      }
-
       if (!isShukla && isTithiToday(20) && inStates(stateEn, ['Madhya Pradesh', 'Rajasthan'])) {
         pushUnique({
           id: 'rang_panchami',
@@ -225,7 +213,7 @@ export function addNorthCentralStateFestivals(
         });
       }
 
-      if (isShukla && isTithiToday(4) && inStates(stateEn, ['Punjab', 'Chandigarh'])) {
+      if (isShukla && isTithiToday(4) && inStates(stateEn, ['Punjab', 'Chandigarh', 'Haryana'])) {
         pushUnique({
           id: 'guru_arjan_dev_martyrdom',
           nameOr: 'ଶ୍ରୀ ଗୁରୁ ଅର୍ଜନ ଦେବ ଜୀ ଶହୀଦୀ ଦିବସ',
@@ -235,7 +223,7 @@ export function addNorthCentralStateFestivals(
           descriptionOr: 'ଜ୍ୟେଷ୍ଠ ଶୁକ୍ଳ ଚତୁର୍ଥୀରେ ପଞ୍ଚମ ଶିଖ ଗୁରୁ ଶ୍ରୀ ଗୁରୁ ଅର୍ଜନ ଦେବ ଜୀଙ୍କ ପବିତ୍ର ବଳିଦାନ ସ୍ମରଣ ଓ ଛବିଲ ସେବା।',
           descriptionHi: 'ज्येष्ठ शुक्ल चतुर्थी को पंचम गुरु श्री गुरु अर्जन देव जी का पावन बलिदान दिवस व मीठे जल की छबील सेवा।',
           descriptionEn: 'Martyrdom commemoration of Fifth Sikh Guru Sri Guru Arjan Dev Ji marked by Chhabeel service.',
-          isGovernmentHoliday: stateEn === 'Punjab',
+          isGovernmentHoliday: inStates(stateEn, ['Punjab', 'Haryana']),
         });
       }
 
@@ -867,7 +855,7 @@ export function addNorthCentralStateFestivals(
     );
   }
 
-  if (inStates(stateEn, ['Punjab', 'Chandigarh', 'Delhi', 'Haryana'])) {
+  if (inStates(stateEn, ['Chandigarh', 'Delhi'])) {
     addFixed(
       10,
       24,
@@ -878,7 +866,7 @@ export function addNorthCentralStateFestivals(
       'ଧର୍ମ ଓ ମାନବତା ରକ୍ଷା ପାଇଁ ନବମ ଶିଖ ଗୁରୁ ଶ୍ରୀ ଗୁରୁ ତେଗ ବାହାଦୁର ଜୀଙ୍କ ସର୍ବୋଚ୍ଚ ବଳିଦାନ ଦିବସ।',
       'धर्म, सत्य व मानवता की रक्षा हेतु नवम गुरु श्री गुरु तेग बहादुर जी का पावन बलिदान दिवस।',
       'Martyrdom Day of Ninth Sikh Guru Sri Guru Tegh Bahadur Ji (Nov 24).',
-      inStates(stateEn, ['Punjab', 'Chandigarh'])
+      stateEn === 'Chandigarh'
     );
   }
 

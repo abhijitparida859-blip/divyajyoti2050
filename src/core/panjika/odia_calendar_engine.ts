@@ -1,3 +1,4 @@
+import { isStarFestivalDay, type StarFestivalId } from './starFestivals';
 import { calculatePlanetaryPositions, normalizeDegrees, toRadians, toDegrees } from '../astronomy/ephemeris';
 import { getJulianDay, getJulianCenturies } from '../astronomy/julian';
 import { getLahiriAyanamsha } from '../astronomy/ayanamsha';
@@ -1539,9 +1540,80 @@ export function calculateOdiaCalendarDay(
     return false;
   })();
 
+  // Karwa Chauth: Kartika Krishna Chaturthi at moonrise (the first such day), else at sunrise.
+  // Published: 2024-10-20, 2025-10-10, 2026-10-29, 2027-10-18.
+  const isKarwaChauthToday = (() => {
+    if (lunarMonthId !== 'kartika' || isAdhikaMasa || isShukla || (tithiNumber !== 18 && tithiNumber !== 19)) return false;
+    const has19AtMoonrise = (offset: number): boolean => {
+      const c = addCivilDays(civilParts, offset);
+      const p = calculatePanjika(civilDate(c.year, c.month, c.day), latitude, longitude);
+      if (p.noMoonrise || !p.moonrise) return false;
+      const min = _globalTimeParse(p.moonrise) + (p.moonriseNextDay ? 1440 : 0);
+      return getTithiInfoAt(istInstantFromTotalMinutes(c, min)).tithiNumber === 19;
+    };
+    if (has19AtMoonrise(0)) return !has19AtMoonrise(-1);
+    return tithiNumber === 19 && !has19AtMoonrise(-1) && !has19AtMoonrise(1);
+  })();
+
+  // Akshaya Tritiya outside the sunrise states: the first day with Tritiya at midday, else at sunrise.
+  // Published: 2022-05-03, 2023-04-22, 2024-05-10, 2025-04-30, 2026-04-19.
+  const isAkshayaTritiyaMiddayToday = (() => {
+    if (lunarMonthId !== 'baisakha' || isAdhikaMasa || !isShukla || tithiNumber < 2 || tithiNumber > 4) return false;
+    const at = (offset: number) =>
+      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, offset), madhyahnaMinute)).tithiNumber === 3;
+    if (at(0)) return !at(-1);
+    return tithiNumber === 3 && !at(-1) && !at(1);
+  })();
+
+  // Cheti Chand: the evening of Chaitra Shukla Dwitiya, else the sunrise day (2023-03-23, 2025-03-30, 2026-03-20).
+  const isChetiChandToday = (() => {
+    if (lunarMonthId !== 'chaitra' || isAdhikaMasa || tithiNumber > 3) return false;
+    const evening = (o: number) =>
+      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), pradoshaMinute)).tithiNumber === 2;
+    if (evening(0)) return !evening(-1);
+    return tithiNumber === 2 && !evening(-1) && !evening(1);
+  })();
+
+  // Holika Dahan: the first evening (Pradosh) with Phalguna Purnima. When Purnima begins late in the day
+  // and is still there in the last fifth of the next day, the next evening is taken (the first night is
+  // Bhadra). Colours are played on the day after. Checked with the published Holi days 2012-2026.
+  // Some states always keep the first evening (Maharashtra and Rajasthan colours: 2023-03-07, 2026-03-03).
+  const holiDayOf = (mode: 'general' | 'first_evening'): 'dahan' | 'colours' | null => {
+    const month = (lunarMonthId === 'phalguna' && isShukla) || (lunarMonthId === 'chaitra' && !isShukla);
+    if (!month || isAdhikaMasa || tithiNumber < 14 || tithiNumber > 17) return null;
+    const at15 = (offset: number, minute: number) =>
+      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, offset), minute)).tithiNumber === 15;
+    const evening = (o: number) => at15(o, pradoshaMinute);
+    const lastFifth = (o: number) => at15(o, sunriseMinutes + (4 * dayLength) / 5);
+    const first = (o: number) =>
+      evening(o) ? !evening(o - 1) : at15(o, sunriseMinutes) && !evening(o - 1);
+    const dahan = (o: number) =>
+      mode === 'first_evening' ? first(o) : (first(o) && !lastFifth(o + 1)) || (first(o - 1) && lastFifth(o));
+    return dahan(0) ? 'dahan' : dahan(-1) ? 'colours' : null;
+  };
+
+  // Star festivals of Tamil Nadu and Kerala (Onam, Karthigai Deepam, Thrissur Pooram…)
+  const isStarDayToday = (id: StarFestivalId, offset = 0): boolean =>
+    isStarFestivalDay(
+      id,
+      {
+        sunTimes: (o) => {
+          if (o === 0) return { sunrise: sunriseMinutes, sunset: sunsetMinutes };
+          const t = calculateSunTimes(istInstantFromTotalMinutes(addCivilDays(civilParts, o), 720), latitude, longitude, IST_OFFSET_MINUTES);
+          return { sunrise: _globalTimeParse(t.sunrise), sunset: _globalTimeParse(t.sunset) };
+        },
+        at: (o, minute) => {
+          const p = calculatePlanetaryPositions(istInstantFromTotalMinutes(addCivilDays(civilParts, o), minute));
+          return { sun: normalizeDegrees(p.sun), moon: normalizeDegrees(p.moon) };
+        },
+      },
+      offset
+    );
+
   if (!isOdishaState) {
     const stateResult = buildNonOdishaStateFestivals({
       stateEn: effectiveState,
+      localYear: civilParts.year,
       localMonth,
       localDay,
       weekday,
@@ -1579,8 +1651,19 @@ export function calculateOdiaCalendarDay(
       isDeepavaliToday,
       isDhanterasToday,
       isJitiyaToday,
-      nakshatraKey: panjika.nakshatra.nameKey,
-      prevNakshatraKey: prevPanajika.nakshatra.nameKey,
+      isKarwaChauthToday,
+      isAkshayaTritiyaMiddayToday,
+      isChetiChandToday,
+      holiDayOf,
+      isStarDayToday,
+      sunriseTithiInDays: (n) => getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, n), sunriseMinutes)).tithiNumber,
+      isAnotherAmavasyaInSolarMonth: (dir) =>
+        [28, 29, 30, 31].some((o) => {
+          const day = addCivilDays(civilParts, o * dir);
+          const p = calculatePlanetaryPositions(istInstantFromTotalMinutes(day, sunriseMinutes));
+          if (Math.floor(normalizeDegrees(p.sun) / 30) !== solarRashiIdx) return false;
+          return [sunriseMinutes, madhyahnaMinute].some((m) => getTithiInfoAt(istInstantFromTotalMinutes(day, m)).tithiNumber === 30);
+        }),
       rashiNameHi: RASHI_OR_MAP[sankrantiRashiIdx ?? solarRashiIdx]?.hi || odiaSolarMonth.nameHi,
       rashiNameSanskritEn: RASHI_SANSKRIT_EN[sankrantiRashiIdx ?? solarRashiIdx] || odiaSolarMonth.rashiEn,
     });
@@ -2156,7 +2239,7 @@ export function calculateOdiaCalendarDay(
 
   // Kartika Festivals (Pan-India + Odisha)
   if (lunarMonthId === 'kartika') {
-    if (!isShukla && isTithiObservanceToday(19)) {
+    if (isKarwaChauthToday) {
       festivals.push({
         id: 'karwa_chauth',
         nameOr: 'କରୱା ଚୌଥ୍ ବ୍ରତ',
@@ -3114,7 +3197,7 @@ export function calculateOdiaCalendarDay(
     };
   }
 
-  // 6 Ritus (Seasons) of Odisha
+  // 6 Ritus of the eastern solar calendars (Odisha, Bengal, Assam): Baisakha is the first month of summer
   const RITU_MAP: Array<{ or: string; hi: string; en: string }> = [
     { or: 'ଗ୍ରୀଷ୍ମ ଋତୁ', hi: 'ग्रीष्म ऋतु', en: 'Summer' }, // 0: Baisakha
     { or: 'ଗ୍ରୀଷ୍ମ ଋତୁ', hi: 'ग्रीष्म ऋतु', en: 'Summer' }, // 1: Jyestha
@@ -3129,7 +3212,21 @@ export function calculateOdiaCalendarDay(
     { or: 'ବସନ୍ତ ଋତୁ', hi: 'बसंत ऋतु', en: 'Spring' },  // 10: Phalguna
     { or: 'ବସନ୍ତ ଋତୁ', hi: 'बसंत ऋतु', en: 'Spring' }   // 11: Chaitra
   ];
-  const rituInfo = RITU_MAP[solarRashiIdx] || RITU_MAP[0];
+  // Everywhere else Chaitra + Vaishakha = Vasanta … Margashirsha + Pausha = Hemanta, Magha + Phalguna = Shishira
+  // (by the lunar month shown); Tamil Nadu and Kerala count the same six from the solar month Chithirai / Medam.
+  const SHASTRIC_RITUS: Array<{ or: string; hi: string; en: string }> = [
+    { or: 'ବସନ୍ତ ଋତୁ', hi: 'बसंत ऋतु', en: 'Spring' },
+    { or: 'ଗ୍ରୀଷ୍ମ ଋତୁ', hi: 'ग्रीष्म ऋतु', en: 'Summer' },
+    { or: 'ବର୍ଷା ଋତୁ', hi: 'वर्षा ऋतु', en: 'Monsoon' },
+    { or: 'ଶରତ ଋତୁ', hi: 'शरद ऋतु', en: 'Autumn' },
+    { or: 'ହେମନ୍ତ ଋତୁ', hi: 'हेमंत ऋतु', en: 'Pre-Winter' },
+    { or: 'ଶିଶିର ଋତୁ', hi: 'शिशिर ऋतु', en: 'Winter' },
+  ];
+  const rituInfo = isOdishaState || ['West Bengal', 'Tripura', 'Assam', 'Andaman and Nicobar Islands'].includes(effectiveState)
+    ? RITU_MAP[solarRashiIdx] || RITU_MAP[0]
+    : ['Tamil Nadu', 'Puducherry', 'Kerala', 'Lakshadweep'].includes(effectiveState)
+      ? SHASTRIC_RITUS[Math.floor(solarRashiIdx / 2)]
+      : SHASTRIC_RITUS[Math.floor(((displayLunarMonthIdx + 1) % 12) / 2)];
 
   const odiaEraForDay = isOdishaState
     ? getGajapatiAnkaAndAmli(

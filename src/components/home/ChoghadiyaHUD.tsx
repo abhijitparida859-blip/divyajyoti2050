@@ -87,8 +87,8 @@ const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
                   s.live ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'
                 } ${over ? 'opacity-60' : ''}`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                  <div className="flex items-center gap-2">
                     <span
                       className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[q] ?? 'bg-dj-muted'} ${
                         s.live ? 'animate-pulse' : ''
@@ -105,7 +105,7 @@ const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
                     </div>
                   </div>
 
-                  <div className="text-right shrink-0">
+                  <div className="ml-auto max-w-full text-right">
                     <div className="text-sm font-medium text-dj-text tabular-nums">
                       {timeRange(formatTime(toClockLabel(s.start)), formatTime(toClockLabel(s.end)))}
                     </div>
