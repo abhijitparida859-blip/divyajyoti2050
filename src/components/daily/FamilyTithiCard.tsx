@@ -25,6 +25,9 @@ import type { DailyPlace } from '../../core/daily/dailyCommon';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { Chips, Segments, rowButtonClass } from '../calendar/calendarUi';
 
+/** The card has room for this many names (royalPatrikaRenderer draws the first ones only). */
+export const FAMILY_CARD_ROWS = 10;
+
 const inputClass = 'min-h-[3rem] w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-base text-dj-text placeholder:text-dj-muted';
 const primaryClass =
   'inline-flex min-h-[3rem] items-center justify-center gap-2 rounded-2xl bg-dj-accent px-3 text-base font-bold text-dj-on-accent cursor-pointer active:scale-[0.98] disabled:opacity-50';
@@ -173,6 +176,15 @@ export const FamilyTithiCard: React.FC<{ entries: readonly TithiYaadEntry[]; pla
             className={inputClass}
           />
           <Chips scroll testId="tithi-yaad-card-theme" label={L('କାର୍ଡର ରଙ୍ଗ', 'कार्ड का रंग', 'Card colour')} value={theme} onChange={setTheme} items={PATRIKA_THEMES.map((th) => ({ id: th.id, label: th.label[language], color: th.dot }))} />
+          {rows.length > FAMILY_CARD_ROWS && (
+            <p data-testid="tithi-yaad-card-left-out" role="note" className="rounded-xl bg-dj-surface-2 px-3 py-2 text-sm">
+              {L(
+                `କାର୍ଡରେ ପ୍ରଥମ ${formatNumber(FAMILY_CARD_ROWS)}ଟି ତିଥି ଆସିବ; ବାକି ${formatNumber(rows.length - FAMILY_CARD_ROWS)}ଟି ତାଲିକାରେ ଅଛି।`,
+                `कार्ड पर पहली ${formatNumber(FAMILY_CARD_ROWS)} तिथियाँ आएँगी; बाकी ${formatNumber(rows.length - FAMILY_CARD_ROWS)} सूची में हैं।`,
+                `The card shows the first ${FAMILY_CARD_ROWS} dates; the other ${rows.length - FAMILY_CARD_ROWS} are in the list above.`
+              )}
+            </p>
+          )}
           <div className="dj-no-capture relative mx-auto flex aspect-[210/297] w-full max-w-[24rem] items-center justify-center overflow-hidden rounded-2xl border border-dj-line bg-dj-surface-2">
             {preview ? (
               <img src={preview} alt={L('ପରିବାର ତିଥି କାର୍ଡ', 'परिवार तिथि कार्ड', 'Family Tithi card')} draggable={false} className="pointer-events-none h-full w-full select-none object-contain" />
