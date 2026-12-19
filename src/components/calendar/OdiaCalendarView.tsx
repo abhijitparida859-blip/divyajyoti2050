@@ -51,6 +51,7 @@ import { CalendarMonthPage } from './CalendarMonthPage';
 import { CalendarPageTurner, type CalendarPageTurnerHandle } from './CalendarPageTurner';
 import { CelestialTithiOrbStage3D } from './CelestialPanchangaStage3D';
 import { cardClass, Chips, rowButtonClass, SearchBox, Segments, Stepper } from './calendarUi';
+import { paranaOfDay } from '../../core/panjika/ekadashiParana';
 import {
   clampMonthIndex,
   clockMinutes,
@@ -279,6 +280,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const chosen = useMemo(() => dayOf(picked), [picked, place, data]);
   const info = chosen.day;
+  const parana = useMemo(() => paranaOfDay(info, city.lat, city.lon), [info, city.lat, city.lon]);
   // Old links to the Calendar's family list or Ghata Chakra open the one home of each.
   useEffect(() => {
     if (outLink.current === 'family') openTithiYaad();
@@ -556,6 +558,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
             <CalendarDayCard
               day={info}
               vrats={chosen.vrats}
+              parana={parana}
               panjika={panjika}
               nowMs={liveNow ? now.getTime() : undefined}
               daysAway={daysFrom(today, picked)}

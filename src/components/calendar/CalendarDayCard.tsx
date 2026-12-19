@@ -7,6 +7,8 @@ import type { DayPanjika } from '../../types/panjika';
 import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
 import type { MonthlyVrat } from '../../core/panjika/monthlyVrats';
 import { isVratFestival } from '../../core/panjika/monthlyVrats';
+import type { EkadashiParana } from '../../core/panjika/ekadashiParana';
+import { ParanaLine } from '../common/ParanaLine';
 import { limbUntilLabel } from '../home/LimbProgressTile';
 import { TwinkleStars } from '../common/TwinkleStars';
 import { LunarSphereMini3D } from './CelestialPanchangaStage3D';
@@ -36,6 +38,8 @@ export const DayTag: React.FC<{ tone: 'bad' | 'info' | 'good' | 'accent'; childr
 interface Props {
   day: DynamicOdiaDayInfo;
   vrats: MonthlyVrat[];
+  /** Parana of the Ekadashi fast, on an Ekadashi day. */
+  parana?: EkadashiParana | null;
   /** Panchang to show: at this moment for today after sunrise, otherwise at sunrise. */
   panjika: DayPanjika;
   /** Now, only while the picked date is today. */
@@ -129,6 +133,11 @@ export const CalendarDayCard: React.FC<Props> = (p) => {
               {festNote(f, language) && <p className="mt-0.5 text-sm leading-snug text-dj-muted">{festNote(f, language)}</p>}
             </li>
           ))}
+          {p.parana && (
+            <li className="rounded-2xl bg-dj-good/10 px-3 py-2">
+              <ParanaLine parana={p.parana} testId="calendar-day-parana" />
+            </li>
+          )}
           {p.vrats.map((v) => (
             <li key={v.id} className="rounded-2xl bg-dj-surface-2 px-3 py-2">
               <span className="text-base font-semibold leading-snug">{v.name[language]}</span>

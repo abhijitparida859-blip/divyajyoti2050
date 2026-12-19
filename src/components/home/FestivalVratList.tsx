@@ -11,6 +11,8 @@ import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import { useI18n } from '../../localization/i18n';
 import { calculateOdiaCalendarDay } from '../../core/panjika/odia_calendar_engine';
 import { extraVratsOf, isVratFestival } from '../../core/panjika/monthlyVrats';
+import { paranaOfDay, type EkadashiParana } from '../../core/panjika/ekadashiParana';
+import { ParanaLine } from '../common/ParanaLine';
 import { addCivilDays, civilDate, getIstCivilDateParts, type CivilDateParts } from '../../core/astronomy/istTime';
 import type { NavTab } from '../layout/navTab';
 import { SevaBadge } from '../layout/SevaIcons';
@@ -39,6 +41,8 @@ export interface ParvaDay {
   monthLine: Tr;
   isSolarMonth: boolean;
   entries: ParvaEntry[];
+  /** When the fast of an Ekadashi on this day is broken. */
+  parana?: EkadashiParana | null;
 }
 
 const isoOf = (p: CivilDateParts) => `${p.year}-${String(p.month + 1).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
@@ -76,6 +80,7 @@ export function parvaDayAt(args: {
     monthLine: rc?.isSolarPrimary ? rc.fullDateLine : day.lunarMonthName,
     isSolarMonth: Boolean(rc?.isSolarPrimary),
     entries,
+    parana: paranaOfDay(day, args.latitude, args.longitude),
   };
 }
 
@@ -243,6 +248,7 @@ export const FestivalVratList: React.FC<Props> = React.memo(({
                     )}
                   </span>
                 ))}
+                {d.parana && <ParanaLine parana={d.parana} testId={`festival-parana-${d.iso}`} />}
                 <span className="block text-xs leading-snug text-dj-muted break-words">
                   <span className={`font-semibold ${d.daysAway <= 1 ? 'text-dj-good' : 'text-dj-text'}`}>{away(d.daysAway)}</span>
                   {' · '}
