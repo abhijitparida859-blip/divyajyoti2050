@@ -59,6 +59,7 @@ import { timeRange } from '../../core/ui/timeRange';
 import { toClockLabel } from '../home/divineTime';
 import { PanjikaPullSheet } from './PanjikaPullSheet';
 import { ForYouTodayCard } from '../daily/ForYouTodayCard';
+import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import { GitaVersePage, type GitaVerseText } from './GitaVersePage';
 import { PanjikaMoreGrid, type PanjikaDetailId, type PanjikaMoreId } from './PanjikaMoreGrid';
 import { DetailScreen } from '../ui/DetailScreen';
@@ -1589,7 +1590,17 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         {/* Phones & tablets: page edge above the bottom bar; pulled up it shows every other topic as a tile */}
         {isMobileViewport && mobileSection === 'today' && (
           <PanjikaPullSheet language={language} open={moreOpen} onOpenChange={setMoreOpen} topPx={stickyHeaderHeight}>
-            {moreSeen && <ForYouTodayCard language={language} onOpenStatus={() => openMore('status')} />}
+            {moreSeen && (
+              <ForYouTodayCard
+                language={language}
+                onOpenStatus={() => openMore('status')}
+                onOpenPuja={() => {
+                  requestCalendarScreen('puja');
+                  navigateToTab('calendar');
+                }}
+                onOpenShubh={() => openMore('shubh')}
+              />
+            )}
             <PanjikaMoreGrid language={language} onOpen={openMore} />
             {myRashiCard}
             {nextFestivalsCard}

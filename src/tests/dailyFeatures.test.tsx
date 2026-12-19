@@ -210,7 +210,7 @@ describe('For you today and the morning note', () => {
 
   it('sits in the pull-up sheet of the Panchang page, not on the first screen', () => {
     const src = read('components/panjika/PanjikaView.tsx');
-    expect(src).toContain('{moreSeen && <ForYouTodayCard');
+    expect(src).toContain('{moreSeen && (\n              <ForYouTodayCard');
     expect(read('components/daily/ForYouTodayCard.tsx')).toContain('dj-gloss dj-gloss-still');
   });
 });
