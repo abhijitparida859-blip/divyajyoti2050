@@ -6,3 +6,12 @@
  */
 export const APP_PACKAGE_ID = 'in.divyajyoti.panchang';
 export const APP_PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${APP_PACKAGE_ID}`;
+
+/**
+ * Where "Write to us" sends feedback. Empty until the owner picks the address: while it is
+ * empty the app shows only the Play rating, never a made-up address.
+ */
+export const FEEDBACK_EMAIL = '';
+
+/** Shown in feedback mails; keep equal to versionName in setup_android.cjs (a test checks it). */
+export const APP_VERSION_NAME = '3.1.0';
