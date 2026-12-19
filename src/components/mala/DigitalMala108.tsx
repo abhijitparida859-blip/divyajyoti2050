@@ -70,6 +70,7 @@ import {
   saveAnushthanaVows,
   saveCustomGuruMantras,
 } from '../../core/japa/anushthanaEngine';
+import { addJapaToVows, loadMantraJapaToday, malasEarned, recordMantraJapaToday } from '../../core/japa/japaCount';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
@@ -95,6 +96,7 @@ const TOTAL_BEADS_RING = 108;
 const SPEED_OPTIONS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0] as const;
 const BUFFER_OPTIONS = [0, 3, 5, 8] as const;
 const TARGET_OPTIONS = [11, 21, 27, 54, 108, 1008] as const;
+const MALA_SOUND_KEY = 'divyajyoti_mala_sounds_v1';
 
 interface BeadCoord {
   index: number;
@@ -235,11 +237,12 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
   // --- Counting & Daily Persistence -----------------------------------------
   const [todayDateKey, setTodayDateKey] = useState<string>(() => formatLocalDateKey());
-  const todayStorageKey = useMemo(() => `divyajyoti_today_chants_${todayDateKey}`, [todayDateKey]);
   const [japaTarget, setJapaTarget] = useState<number>(108);
   const [beadCount, setBeadCount] = useState<number>(0);
   const [todayChants, setTodayChants] = useState<number>(() => readInt(`divyajyoti_today_chants_${formatLocalDateKey()}`, 0));
   const [completedMalas, setCompletedMalas] = useState<number>(() => readInt('divyajyoti_malas', 0));
+  // Today's count of the mantra on the mala (for the certificate and the card).
+  const [mantraToday, setMantraToday] = useState<number>(0);
   const [totalLifetimeChants, setTotalLifetimeChants] = useState<number>(() => readInt('divyajyoti_chants', 0));
   const [celebrated, setCelebrated] = useState<boolean>(false);
   const [beadPulse, setBeadPulse] = useState<boolean>(false);
@@ -264,8 +267,20 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   useBackToClose(eyesClosedMode, 'mala-eyes-closed', () => setEyesClosedMode(false));
 
   // --- Offline WebAudio Soundscapes & Voice/Custom 108× Looper --------------
-  const [beadClickOn, setBeadClickOn] = useState<boolean>(false);
-  const [bellOn, setBellOn] = useState<boolean>(true);
+  // Bead click and bell are remembered (MALA_SOUND_KEY); tanpura and hum are never switched on by
+  // themselves when the page opens.
+  const [beadClickOn, setBeadClickOn] = useState<boolean>(() => readStr(MALA_SOUND_KEY).includes('click'));
+  const [bellOn, setBellOn] = useState<boolean>(() => {
+    const v = readStr(MALA_SOUND_KEY, 'bell');
+    return v.includes('bell');
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(MALA_SOUND_KEY, [beadClickOn && 'click', bellOn && 'bell'].filter(Boolean).join(',') || 'none');
+    } catch {
+      /* ignore */
+    }
+  }, [beadClickOn, bellOn]);
   const [omDroneOn, setOmDroneOn] = useState<boolean>(false);
   const [bowl432On, setBowl432On] = useState<boolean>(false);
   const [cutterOpen, setCutterOpen] = useState<boolean>(false);
@@ -294,6 +309,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const teleprompterRef = useRef<HTMLDivElement>(null);
   const beadRef = useRef<number>(beadCount);
   const todayRef = useRef<number>(todayChants);
+  const todayKeyRef = useRef<string>(todayDateKey);
   const totalRef = useRef<number>(totalLifetimeChants);
   const malasRef = useRef<number>(completedMalas);
   const celebratedRef = useRef<boolean>(celebrated);
@@ -303,6 +319,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
   useEffect(() => { beadRef.current = beadCount; }, [beadCount]);
   useEffect(() => { todayRef.current = todayChants; }, [todayChants]);
+  useEffect(() => { todayKeyRef.current = todayDateKey; }, [todayDateKey]);
   useEffect(() => { totalRef.current = totalLifetimeChants; }, [totalLifetimeChants]);
   useEffect(() => { malasRef.current = completedMalas; }, [completedMalas]);
   useEffect(() => { celebratedRef.current = celebrated; }, [celebrated]);
@@ -314,6 +331,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   useEffect(() => {
     const dk = formatLocalDateKey();
     if (dk !== todayDateKey) {
+      todayKeyRef.current = dk;
       setTodayDateKey(dk);
       setTodayChants(readInt(`divyajyoti_today_chants_${dk}`, 0));
     }
@@ -349,6 +367,10 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     }
     return base;
   }, [activeCategory, allCustomAsMantras]);
+
+  useEffect(() => {
+    setMantraToday(loadMantraJapaToday(selectedMantraId, todayDateKey));
+  }, [selectedMantraId, todayDateKey]);
 
   // Load saved custom voice/audio for currently selected mantra
   useEffect(() => {
@@ -492,7 +514,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     }
   }, [todayPanchangaDay, activeCity, devoteeName, devoteeGotra, activeMantra, language, lang3]);
 
-  const streakDays = useMemo(() => computeJapaStreakDays(dailyHistory), [dailyHistory]);
+  // todayDateKey: the streak is worked out again when the day changes with the page open.
+  const streakDays = useMemo(() => computeJapaStreakDays(dailyHistory), [dailyHistory, todayDateKey]);
   const activeSkin = useMemo(() => getMalaSkinById(selectedSkinId), [selectedSkinId]);
 
   const activeMantraName = activeMantra.name[lang3] ?? activeMantra.name.en;
@@ -500,18 +523,18 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
   // --- Persistence & Celebration --------------------------------------------
   const persistStats = useCallback(
-    (lifetime: number, malas: number, daily: number) => {
+    (lifetime: number, malas: number, daily: number, dayKey: string) => {
       try {
         if (typeof localStorage !== 'undefined') {
           localStorage.setItem('divyajyoti_chants', lifetime.toString());
           localStorage.setItem('divyajyoti_malas', malas.toString());
-          localStorage.setItem(todayStorageKey, daily.toString());
+          localStorage.setItem(`divyajyoti_today_chants_${dayKey}`, daily.toString());
         }
       } catch {
         /* ignore */
       }
     },
-    [todayStorageKey]
+    []
   );
 
   const celebrateComplete = useCallback(() => {
@@ -551,12 +574,16 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
     const nextBead = Math.min(prevBead + 1, target);
     const nextLifetime = totalRef.current + 1;
-    const nextToday = todayRef.current + 1;
-    let nextMalas = malasRef.current;
-
-    if (nextBead >= target && target >= 108) {
-      nextMalas += target === 1008 ? 9 : 1;
+    // The day is read now, not at the next minute tick: a count right after midnight belongs
+    // to the new day in "today", in the history and in the vows alike.
+    const dateK = formatLocalDateKey();
+    if (dateK !== todayKeyRef.current) {
+      todayKeyRef.current = dateK;
+      todayRef.current = readInt(`divyajyoti_today_chants_${dateK}`, 0);
+      setTodayDateKey(dateK);
     }
+    const nextToday = todayRef.current + 1;
+    const nextMalas = malasRef.current + malasEarned(nextBead, target);
 
     beadRef.current = nextBead;
     totalRef.current = nextLifetime;
@@ -567,23 +594,14 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     setTotalLifetimeChants(nextLifetime);
     setTodayChants(nextToday);
     setCompletedMalas(nextMalas);
-    persistStats(nextLifetime, nextMalas, nextToday);
+    persistStats(nextLifetime, nextMalas, nextToday, dateK);
+    setMantraToday(recordMantraJapaToday(selectedMantraId, dateK));
 
-    // Log daily streak + sync matching active Anushthana Vows
-    const dateK = formatLocalDateKey();
+    // Log daily streak + sync matching active Anushthana Vows (a finished vow takes no more)
     setDailyHistory(() => recordDailyJapaHistory(1, dateK));
     setVows(prev => {
       if (prev.length === 0) return prev;
-      let changed = false;
-      const updated = prev.map(v => {
-        if (v.mantraId === selectedMantraId || v.kind === 'mandala') {
-          changed = true;
-          const nextCount = v.completedChants + 1;
-          const nextDays = v.daysLogged.includes(dateK) ? v.daysLogged : [...v.daysLogged, dateK];
-          return { ...v, completedChants: nextCount, daysLogged: nextDays };
-        }
-        return v;
-      });
+      const { vows: updated, changed } = addJapaToVows(prev, selectedMantraId, dateK);
       if (changed) saveAnushthanaVows(updated);
       return updated;
     });
@@ -881,7 +899,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 type="button"
                 data-testid="mala-eyes-closed-btn"
                 onClick={() => setEyesClosedMode(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-dj-pink/15 border border-dj-pink/40 text-dj-pink text-[0.6875rem] font-bold hover:bg-dj-pink/15 cursor-pointer"
+                className="inline-flex min-h-[2.75rem] items-center gap-1.5 px-3 py-1.5 rounded-xl bg-dj-pink/15 border border-dj-pink/40 text-dj-pink text-[0.6875rem] font-bold hover:bg-dj-pink/15 cursor-pointer"
               >
                 <Eye className="w-3.5 h-3.5 text-dj-pink" />
                 <span>{tr('ଆଖି ବନ୍ଦ ଜପ ମୋଡ୍', 'आँखें बंद जप मोड', 'Eyes-Closed Tap Mode')}</span>
@@ -890,7 +908,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 type="button"
                 data-testid="open-viral-japa-card-btn"
                 onClick={() => setShowViralCard(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-dj-good/40 bg-dj-good/15 text-dj-good text-[0.6875rem] font-black cursor-pointer"
+                className="inline-flex min-h-[2.75rem] items-center gap-1.5 px-3 py-1.5 rounded-xl border border-dj-good/40 bg-dj-good/15 text-dj-good text-[0.6875rem] font-black cursor-pointer"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
                 <span>{tr('WhatsApp ଆଶୀର୍ବାଦ କାର୍ଡ', 'WhatsApp आशीर्वाद कार्ड', 'WhatsApp Japa Card')}</span>
@@ -902,7 +920,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                   setCertModalVow(null);
                   setShowCertModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-dj-accent/20 border border-dj-accent/45 text-dj-text text-[0.6875rem] font-bold hover:bg-dj-accent/30 cursor-pointer"
+                className="inline-flex min-h-[2.75rem] items-center gap-1.5 px-3 py-1.5 rounded-xl bg-dj-accent/20 border border-dj-accent/45 text-dj-text text-[0.6875rem] font-bold hover:bg-dj-accent/30 cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5 text-dj-accent" />
                 <span>{tr('ଜପ ସିଦ୍ଧି ପ୍ରମାଣପତ୍ର PDF', 'जप सिद्धि प्रमाणपत्र PDF', 'Japa Certificate PDF')}</span>
@@ -958,7 +976,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
             {!isPhone && <button
               type="button"
               onClick={() => setSankalpaExpanded(e => !e)}
-              className="text-[0.6875rem] font-bold text-dj-accent hover:text-dj-text cursor-pointer"
+              className="min-h-[2.75rem] text-[0.6875rem] font-bold text-dj-accent hover:text-dj-text cursor-pointer"
             >
               {sankalpaExpanded ? tr('ସଂକୁଚିତ', 'संकुचित करें', 'Hide Inputs') : tr('ନାମ ଓ ଗୋତ୍ର ଯୋଡ଼ନ୍ତୁ', 'नाम व गोत्र जोड़ें', 'Customize Name & Gotra')}
             </button>}
@@ -1083,7 +1101,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 key={cat}
                 type="button"
                 onClick={() => setActiveCategory(cat)}
-                className={`shrink-0 px-4 py-2 rounded-full text-xs font-bold border cursor-pointer whitespace-nowrap transition-all ${
+                className={`shrink-0 min-h-[2.75rem] px-4 py-2 rounded-full text-xs font-bold border cursor-pointer whitespace-nowrap transition-all ${
                   on
                     ? 'bg-dj-accent/15 border-dj-accent text-dj-text'
                     : 'bg-dj-surface-2 border-dj-line text-dj-muted hover:text-dj-text hover:border-dj-line'
@@ -1139,7 +1157,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Sparkle className="w-4 h-4 text-dj-accent shrink-0" />
-                <h3 className="text-sm sm:text-base font-black uppercase tracking-wider text-dj-accent truncate">
+                <h3 className="min-w-0 line-clamp-2 break-words text-sm sm:text-base font-black uppercase tracking-wider text-dj-accent">
                   {toOdiaScript(mName, language)}
                 </h3>
                 <span className="shrink-0 text-[0.6875rem] px-2 py-0.5 rounded-full bg-dj-accent/15 border border-dj-accent/35 text-dj-accent font-bold">
@@ -1159,7 +1177,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                         setRecitationMode('mula');
                         resetTeleprompterScroll();
                       }}
-                      className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-all ${
+                      className={`min-h-[2.75rem] px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-all ${
                         recitationMode === 'mula'
                           ? 'bg-dj-accent/30 text-dj-text border border-dj-accent/50'
                           : 'text-dj-muted hover:text-dj-text'
@@ -1174,7 +1192,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                         setRecitationMode('full');
                         resetTeleprompterScroll();
                       }}
-                      className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-all ${
+                      className={`min-h-[2.75rem] px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-all ${
                         recitationMode === 'full'
                           ? 'bg-dj-accent/30 text-dj-text border border-dj-accent/50'
                           : 'text-dj-muted hover:text-dj-text'
@@ -1195,7 +1213,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                       key={sz}
                       type="button"
                       onClick={() => setReaderFontSize(sz)}
-                      className={`px-2 py-1 rounded-lg cursor-pointer ${
+                      aria-pressed={readerFontSize === sz}
+                      className={`min-h-[2.75rem] min-w-[2.75rem] px-2 py-1 rounded-lg cursor-pointer ${
                         readerFontSize === sz
                           ? 'bg-dj-info/25 text-dj-info border border-dj-info/40'
                           : 'text-dj-muted hover:text-dj-text'
@@ -1221,7 +1240,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                     }
                     setPacerRunning(r => !r);
                   }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold cursor-pointer border transition-all ${
+                  className={`flex min-h-[2.75rem] items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold cursor-pointer border transition-all ${
                     pacerRunning
                       ? 'bg-dj-bad/10 border-dj-bad/60 text-dj-bad'
                       : 'bg-dj-good/10 border-dj-good/50 text-dj-good hover:border-dj-good/40'
@@ -1263,7 +1282,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                     aria-label="teleprompter scroll speed"
                     value={scrollSpeed}
                     onChange={e => setScrollSpeed(parseFloat(e.target.value))}
-                    className="bg-dj-surface-2 border border-dj-line rounded-lg px-1.5 py-1 text-dj-info font-bold cursor-pointer text-[0.6875rem]"
+                    className="min-h-[2.75rem] bg-dj-surface-2 border border-dj-line rounded-lg px-1.5 py-1 text-dj-info font-bold cursor-pointer text-[0.6875rem]"
                   >
                     {SPEED_OPTIONS.map(spd => (
                       <option key={spd} value={spd}>
@@ -1279,7 +1298,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                       key={buf}
                       type="button"
                       onClick={() => setBufferSeconds(buf)}
-                      className={`px-2 py-1 rounded-lg font-bold cursor-pointer border text-[0.6875rem] transition-all ${
+                      aria-pressed={bufferSeconds === buf}
+                      className={`min-h-[2.75rem] px-2 py-1 rounded-lg font-bold cursor-pointer border text-[0.6875rem] transition-all ${
                         bufferSeconds === buf
                           ? 'bg-dj-accent/30 border-dj-accent text-dj-text'
                           : 'bg-dj-surface-2 border-dj-line text-dj-muted hover:text-dj-text'
@@ -1343,7 +1363,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
             <button
               type="button"
               onClick={() => setViniyogaExpanded(v => !v)}
-              className="w-full flex items-center justify-between text-xs font-bold text-dj-text/85 hover:text-dj-accent cursor-pointer"
+              className="w-full min-h-[2.75rem] flex items-center justify-between text-xs font-bold text-dj-text/85 hover:text-dj-accent cursor-pointer"
             >
               <span className="flex items-center gap-1.5">
                 <BookOpen className="w-3.5 h-3.5 text-dj-accent" />
@@ -1634,7 +1654,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
               <button
                 type="button"
                 onClick={() => setBeadClickOn(v => !v)}
-                className={`px-2.5 py-1 rounded-xl border font-bold cursor-pointer ${
+                className={`min-h-[2.75rem] px-2.5 py-1 rounded-xl border font-bold cursor-pointer ${
                   beadClickOn ? 'border-dj-good/40 bg-dj-good/20 text-dj-good' : 'border-dj-line bg-dj-surface-2 text-dj-text/85'
                 }`}
               >
@@ -1643,7 +1663,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
               <button
                 type="button"
                 onClick={() => setBellOn(v => !v)}
-                className={`px-2.5 py-1 rounded-xl border font-bold cursor-pointer ${
+                className={`min-h-[2.75rem] px-2.5 py-1 rounded-xl border font-bold cursor-pointer ${
                   bellOn ? 'border-dj-accent bg-dj-accent/20 text-dj-text' : 'border-dj-line bg-dj-surface-2 text-dj-text/85'
                 }`}
               >
@@ -1653,7 +1673,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 type="button"
                 data-testid="mala-om-drone-btn"
                 onClick={handleToggleOmDrone}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border font-bold cursor-pointer ${
+                className={`inline-flex items-center gap-1 min-h-[2.75rem] px-2.5 py-1 rounded-xl border font-bold cursor-pointer ${
                   omDroneOn ? 'border-dj-accent bg-dj-accent/30 text-dj-text' : 'border-dj-line bg-dj-surface-2 text-dj-text/85'
                 }`}
               >
@@ -1663,7 +1683,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
               <button
                 type="button"
                 onClick={handleToggleBowl432}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border font-bold cursor-pointer ${
+                className={`inline-flex items-center gap-1 min-h-[2.75rem] px-2.5 py-1 rounded-xl border font-bold cursor-pointer ${
                   bowl432On ? 'border-dj-info bg-dj-info/15 text-dj-info' : 'border-dj-line bg-dj-surface-2 text-dj-text/85'
                 }`}
               >
@@ -1674,7 +1694,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 type="button"
                 data-testid="mala-open-looper-modal-btn"
                 onClick={() => requireAudioStudio(() => setCutterOpen(true))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-dj-pink/40 bg-dj-pink/15 text-dj-pink font-bold cursor-pointer hover:bg-dj-pink/15"
+                className="inline-flex items-center gap-1 min-h-[2.75rem] px-2.5 py-1 rounded-xl border border-dj-pink/40 bg-dj-pink/15 text-dj-pink font-bold cursor-pointer hover:bg-dj-pink/15"
               >
                 {!canAudioStudio && <Lock className="w-2.5 h-2.5 text-dj-accent" />}
                 <Mic className="w-3 h-3" />
@@ -1684,7 +1704,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 <button
                   type="button"
                   onClick={() => void handleToggleLoopAudio()}
-                  className={`px-2.5 py-1 rounded-xl font-black cursor-pointer ${
+                  className={`min-h-[2.75rem] px-2.5 py-1 rounded-xl font-black cursor-pointer ${
                     loopAudioRunning ? 'bg-dj-bad text-dj-text' : 'bg-dj-good text-dj-on-accent'
                   }`}
                 >
@@ -1744,7 +1764,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                   }
                   setPacerRunning(r => !r);
                 }}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border transition-all ${
+                className={`flex min-h-[2.75rem] items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border transition-all ${
                   pacerRunning
                     ? 'bg-dj-bad/10 border-dj-bad/50 text-dj-bad'
                     : 'bg-dj-good/10 border-dj-good/50 text-dj-good hover:border-dj-good/40'
@@ -1769,7 +1789,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                     setCelebrated(false);
                     resetTeleprompterScroll();
                   }}
-                  className="bg-dj-surface-2 border border-dj-line rounded-lg px-2 py-1.5 text-dj-accent font-bold cursor-pointer"
+                  className="min-h-[2.75rem] bg-dj-surface-2 border border-dj-line rounded-lg px-2 py-1.5 text-dj-accent font-bold cursor-pointer"
                 >
                   {TARGET_OPTIONS.map(n => (
                     <option key={n} value={n}>
@@ -1781,7 +1801,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-dj-surface-2 border border-dj-line text-dj-text/85 hover:text-dj-text cursor-pointer font-semibold"
+                  className="flex min-h-[2.75rem] items-center gap-1 px-2.5 py-1.5 rounded-lg bg-dj-surface-2 border border-dj-line text-dj-text/85 hover:text-dj-text cursor-pointer font-semibold"
                   title={t('reset_mala')}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -2143,7 +2163,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                   e.stopPropagation();
                   setEyesClosedMode(false);
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-dj-surface-2 text-dj-text text-xs font-bold hover:bg-white/20 cursor-pointer"
+                className="inline-flex min-h-[2.75rem] items-center gap-1 px-3 py-1.5 rounded-full bg-dj-surface-2 text-dj-text text-xs font-bold hover:bg-white/20 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>{tr('ବାହାରନ୍ତୁ', 'बाहर निकलें', 'Exit Mode')}</span>
@@ -2199,7 +2219,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
         mantraName={toOdiaScript(mName, language)}
         mantraTextOriginal={activeMantra.text.original}
         devataName={mDevata}
-        sessionTarget={Math.max(beadCount, japaTarget)}
+        sessionTarget={mantraToday}
         todayChants={todayChants}
         totalLifetimeChants={totalLifetimeChants}
         streakDays={streakDays}
@@ -2217,7 +2237,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
         mantraName={certModalVow?.mantraName || toOdiaScript(mName, language)}
         devataName={mDevata}
         rishiName={mRishi}
-        verifiedChants={certModalVow ? certModalVow.completedChants : Math.max(beadCount, todayChants)}
+        verifiedChants={certModalVow ? certModalVow.completedChants : mantraToday}
         streakDays={streakDays}
         devoteeName={devoteeName}
         gotra={devoteeGotra}
