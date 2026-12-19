@@ -2143,3 +2143,34 @@ select {
 :root[data-dj-mode='light'] .dj-tag-emerald { color: rgb(4 120 87); }
 :root[data-dj-mode='light'] .dj-tag-rose { color: rgb(190 18 60); }
 :root[data-dj-mode='light'] .dj-tag-teal { color: rgb(15 118 110); }
+
+/* Palm scan (PalmScanScreen): a glowing line that runs down the dashed hand outline while the
+   hand holds still and while the photo is read. Still for reduced motion and 3D Lite. */
+.dj-palm-scanline {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  top: 0;
+  height: 18%;
+  background: linear-gradient(to bottom, rgba(251, 191, 36, 0) 0%, rgba(251, 191, 36, 0.22) 70%, rgba(253, 230, 138, 0.95) 96%, rgba(251, 191, 36, 0) 100%);
+  animation: dj-palm-scan 1.1s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes dj-palm-scan {
+  from { transform: translateY(-10%); }
+  to { transform: translateY(470%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dj-palm-scanline { animation: none; top: 41%; }
+}
+html[data-dj-motion='calm'] .dj-palm-scanline { animation-duration: 1.8s; }
+
+/* Palm page: the reading glows once when it arrives from the scan. */
+@keyframes dj-palm-arrive {
+  from { opacity: 0; transform: translateY(0.75rem) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+.dj-palm-arrive { animation: dj-palm-arrive 0.55s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .dj-palm-arrive { animation: none; }
+}

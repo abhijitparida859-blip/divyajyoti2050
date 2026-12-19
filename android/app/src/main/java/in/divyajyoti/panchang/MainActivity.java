@@ -99,6 +99,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private String pendingGeoOrigin;
     private GeolocationPermissions.Callback pendingGeoCallback;
     private PermissionRequest pendingWebAudioRequest;
+    private String[] pendingWebResources = new String[0];
     private ValueCallback<Uri[]> fileUploadCallback;
 
     // All ads are switched off for now (freeForNow.ts ADS_OFF): AdMob is not loaded.
@@ -236,27 +237,39 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> {
-                    boolean wantsAudio = false;
+                    // The page may ask for the microphone (own audio) or the camera (palm scan).
+                    // Grant only those two, each after the phone's own permission.
+                    java.util.ArrayList<String> want = new java.util.ArrayList<>();
+                    java.util.ArrayList<String> need = new java.util.ArrayList<>();
                     for (String res : request.getResources()) {
                         if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
-                            wantsAudio = true;
-                            break;
+                            want.add(res);
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                                    && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                                need.add(Manifest.permission.RECORD_AUDIO);
+                            }
+                        } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                            want.add(res);
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                                    && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                                need.add(Manifest.permission.CAMERA);
+                            }
                         }
                     }
-                    if (!wantsAudio) {
+                    if (want.isEmpty()) {
                         request.deny();
                         return;
                     }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                            && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                        if (pendingWebAudioRequest != null) {
-                            pendingWebAudioRequest.deny();
-                        }
-                        pendingWebAudioRequest = request;
-                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, AUDIO_PERMISSION_REQUEST_CODE);
-                    } else {
-                        request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    if (need.isEmpty()) {
+                        request.grant(want.toArray(new String[0]));
+                        return;
                     }
+                    if (pendingWebAudioRequest != null) {
+                        pendingWebAudioRequest.deny();
+                    }
+                    pendingWebAudioRequest = request;
+                    pendingWebResources = want.toArray(new String[0]);
+                    requestPermissions(need.toArray(new String[0]), AUDIO_PERMISSION_REQUEST_CODE);
                 });
             }
 
@@ -1314,13 +1327,20 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             pendingGeoCallback = null;
             pendingGeoOrigin = null;
         } else if (requestCode == AUDIO_PERMISSION_REQUEST_CODE && pendingWebAudioRequest != null) {
-            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            if (granted) {
-                pendingWebAudioRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            boolean granted = grantResults.length > 0;
+            for (int result : grantResults) {
+                if (result != PackageManager.PERMISSION_GRANTED) {
+                    granted = false;
+                    break;
+                }
+            }
+            if (granted && pendingWebResources.length > 0) {
+                pendingWebAudioRequest.grant(pendingWebResources);
             } else {
                 pendingWebAudioRequest.deny();
             }
             pendingWebAudioRequest = null;
+            pendingWebResources = new String[0];
         } else if (requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
             notifyAlarmStatusChanged();
         }
