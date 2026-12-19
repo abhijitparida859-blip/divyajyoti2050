@@ -44,7 +44,6 @@ export const MORE_ITEMS: ReadonlyArray<{ id: NavTab }> = [
   { id: 'mala' },
   { id: 'meditation' },
   { id: 'palm' },
-  { id: 'cosmos' },
 ];
 
 const MORE_TAB_IDS = new Set<NavTab>(MORE_ITEMS.map((m) => m.id));

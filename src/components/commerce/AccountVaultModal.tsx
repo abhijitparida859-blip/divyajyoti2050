@@ -227,7 +227,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
     const text = L(
       `ଦିବ୍ୟଜ୍ୟୋତି — ଶୁଦ୍ଧ ବୈଦିକ ପଞ୍ଜିକା, କୁଣ୍ଡଳୀ ଓ କ୍ୟାଲେଣ୍ଡର ଦେଖନ୍ତୁ (${state.account.referralCode}): ${shareUrl}`,
       `दिव्यज्योति — शुद्ध वैदिक पंचांग, कुण्डली व कैलेंडर देखें (${state.account.referralCode}): ${shareUrl}`,
-      `Explore authentic Vedic Panchang, Kundali & 3D Cosmos on DivyaJyoti (${state.account.referralCode}): ${shareUrl}`
+      `Explore authentic Vedic Panchang, Kundali & Marriage Match on DivyaJyoti (${state.account.referralCode}): ${shareUrl}`
     );
     try {
       if (navigator.share) {

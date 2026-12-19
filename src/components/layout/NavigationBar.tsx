@@ -14,7 +14,7 @@ import {
   Hand,
 } from 'lucide-react';
 
-export type NavTab = 'panjika' | 'calendar' | 'jataka' | 'cosmos' | 'milan' | 'mala' | 'meditation' | 'todo' | 'palm';
+export type NavTab = 'panjika' | 'calendar' | 'jataka' | 'milan' | 'mala' | 'meditation' | 'todo' | 'palm';
 
 interface NavigationBarProps {
   activeTab: NavTab;
@@ -25,7 +25,6 @@ const NAV_ITEMS: { id: NavTab; labelKey: string; icon: React.ReactNode }[] = [
   { id: 'panjika', labelKey: 'nav_panjika', icon: <Calendar className="w-4 h-4 shrink-0" /> },
   { id: 'calendar', labelKey: 'nav_calendar', icon: <CalendarDays className="w-4 h-4 shrink-0" /> },
   { id: 'jataka', labelKey: 'nav_jataka', icon: <Compass className="w-4 h-4 shrink-0" /> },
-  { id: 'cosmos', labelKey: 'nav_cosmos', icon: <Globe2 className="w-4 h-4 shrink-0" /> },
   { id: 'milan', labelKey: 'nav_milan', icon: <HeartHandshake className="w-4 h-4 shrink-0" /> },
   { id: 'mala', labelKey: 'nav_mala', icon: <CircleDot className="w-4 h-4 shrink-0" /> },
   { id: 'meditation', labelKey: 'nav_meditation', icon: <Music className="w-4 h-4 shrink-0" /> },

@@ -120,28 +120,6 @@ export const SEVA_ITEMS: SevaItem[] = [
     bgGradient: 'linear-gradient(135deg, rgba(6,78,59,0.55) 0%, rgba(12,16,34,0.92) 55%, rgba(19,78,74,0.65) 100%)',
   },
   {
-    id: 'cosmos',
-    emoji: '🪐',
-    labelOr: 'ବ୍ରହ୍ମାଣ୍ଡ ଓ ନବଗ୍ରହ ଦର୍ଶନ',
-    labelHi: 'ब्रह्मांड व नवग्रह दर्शन',
-    labelEn: '3D Brahmanda Observatory',
-    descOr: 'ସୌରମଣ୍ଡଳ କକ୍ଷପଥ, ୨୭ ନକ୍ଷତ୍ର ମଣ୍ଡଳ, ସୃଷ୍ଟି ତତ୍ତ୍ୱ ଓ ପୃଥିବୀ ପରିଭ୍ରମଣ ଦର୍ଶନ',
-    descHi: 'सौरमंडल कक्षाएं, २७ नक्षत्र मण्डल, सृष्टि तत्त्व व पृथ्वी परिभ्रमण दर्शन',
-    descEn: 'Interactive 3D solar system, 27 Nakshatra sphere, Big Bang & Earth globe',
-    badgeOr: 'ତ୍ରି-ଆୟାମୀ ମଣ୍ଡଳ',
-    badgeHi: 'त्रि-आयामी मण्डल',
-    badgeEn: '3D Planetarium',
-    chipsOr: ['ନବଗ୍ରହ କକ୍ଷପଥ', '୨୭ ନକ୍ଷତ୍ର', 'ଭୂ-ମଣ୍ଡଳ ଦର୍ଶନ'],
-    chipsHi: ['नवग्रह कक्षा', '२७ नक्षत्र', 'भू-मण्डल दर्शन'],
-    chipsEn: ['9 Planet Orbits', '27 Nakshatras', '3D Earth Globe'],
-    tab: 'cosmos',
-    glow: 'rgba(56,189,248,0.42)',
-    accentHex: '#38bdf8',
-    secondaryHex: '#818cf8',
-    border: 'border-sky-400/45 hover:border-sky-300/80',
-    bgGradient: 'linear-gradient(135deg, rgba(12,74,110,0.58) 0%, rgba(10,14,34,0.92) 55%, rgba(30,58,138,0.65) 100%)',
-  },
-  {
     id: 'todo',
     emoji: '✅',
     labelOr: 'ଶୁଭ କାର୍ଯ୍ୟ ଓ ନିତ୍ୟକର୍ମ ଯୋଜନା',
@@ -362,35 +340,6 @@ const SacredPortalEmblem3D: React.FC<{ id: string; accent: string; secondary: st
           </g>
         )}
 
-        {id === 'cosmos' && (
-          <g>
-            {/* 3D Armillary Planetary Orbits & Ringed Sphere */}
-            <ellipse
-              cx="32"
-              cy="32"
-              rx="23"
-              ry="9"
-              transform="rotate(-24 32 32)"
-              fill="none"
-              stroke={`url(#${gradId})`}
-              strokeWidth="2.2"
-            />
-            <ellipse
-              cx="32"
-              cy="32"
-              rx="21"
-              ry="8"
-              transform="rotate(32 32 32)"
-              fill="none"
-              stroke="#fde047"
-              strokeWidth="1.4"
-              strokeOpacity="0.75"
-            />
-            <circle cx="32" cy="32" r="9.5" fill={`url(#${coreId})`} />
-            <circle cx="15" cy="24" r="2.6" fill="#fde047" />
-            <circle cx="49" cy="39" r="2.3" fill="#38bdf8" />
-          </g>
-        )}
 
         {id === 'todo' && (
           <g>
@@ -536,12 +485,12 @@ export const SevaMandala: React.FC<{ language: 'or' | 'hi' | 'en'; isOdishaState
                   ? 'ଜନ୍ମ କୁଣ୍ଡଳୀ, ଯୋଟକ ମେଳକ, ୧୦୮ ଜପ ମାଳା, ଧ୍ୟାନ, ବ୍ରହ୍ମାଣ୍ଡ, ହସ୍ତରେଖା ଓ ଓଡ଼ିଆ ପାଞ୍ଜିର ସମ୍ପୂର୍ଣ୍ଣ ଦ୍ୱାର'
                   : language === 'hi'
                     ? 'जन्म कुंडली, कुंडली मिलान, १०८ जप माला, ध्यान, ब्रह्मांड, हस्तरेखा व ओड़िया पंचांग के प्रमुख द्वार'
-                    : 'Direct interactive portals to Kundali, Matching, 108 Mala, Dhyana, 3D Cosmos, Palm Reader & Panjika'
+                    : 'Direct interactive portals to Kundali, Matching, 108 Mala, Dhyana, Palm Reader & Panjika'
                 : language === 'or'
                   ? 'ଜନ୍ମ କୁଣ୍ଡଳୀ, ଯୋଟକ ମେଳକ, ୧୦୮ ଜପ ମାଳା, ଧ୍ୟାନ, ବ୍ରହ୍ମାଣ୍ଡ, ହସ୍ତରେଖା ଓ ବୈଦିକ ପଞ୍ଚାଙ୍ଗର ସମ୍ପୂର୍ଣ୍ଣ ଦ୍ୱାର'
                   : language === 'hi'
                     ? 'जन्म कुंडली, कुंडली मिलान, १०८ जप माला, ध्यान, ब्रह्मांड, हस्तरेखा व वैदिक पंचांग के प्रमुख द्वार'
-                    : 'Direct interactive portals to Kundali, Matching, 108 Mala, Dhyana, 3D Cosmos, Palm Reader & Panchang'}
+                    : 'Direct interactive portals to Kundali, Matching, 108 Mala, Dhyana, Palm Reader & Panchang'}
             </p>
           </div>
         </div>

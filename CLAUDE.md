@@ -22,7 +22,7 @@ npm run build; node setup_android.cjs
 ```
 
 ## 3. App Modules (`src/App.tsx` + `src/components/layout/NavigationBar.tsx`)
-Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#cosmos`, `#milan`, `#mala`, `#meditation`, `#todo`, `#palm`):
+Hash navigation supports 8 portals (`#panjika`, `#calendar`, `#jataka`, `#milan`, `#mala`, `#meditation`, `#todo`, `#palm`; Cosmos was removed 17 Dec 2026, an old `#cosmos` link opens Panchang):
 
 ### Already Completed & Mobile-Refined (Keep Untouched Unless User Requests)
 1. **`#panjika` (`src/components/panjika/PanjikaView.tsx`)** — Mobile hub refactor, deduplication, and deep audit bug fixes completed.
@@ -34,7 +34,7 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
    - Phone birth-details editor opens in a portal bottom sheet (`JatakaMobileEditSheet`, `sheetMode`) with sticky `"View Kundali"` CTA; `LocationSearchBox` Custom Place modal uses `createPortal` (`z-[10050]`).
 
 ### Remaining Modules (Next Candidates for Mobile UI / Cleanup)
-4. `#cosmos` — `src/components/3d/CosmosView.tsx` (`lazy`)
+4. ~~`#cosmos`~~ — removed 17 Dec 2026 (owner's yes): the 3D solar system, globe, Big Bang and science pages are gone with `src/components/3d/`; the code stays in git history. The live planets stay in the Panchang 3D tab. Do not bring it back without the owner.
 5. `#milan` — `src/components/milan/MilanMatchView.tsx` (`lazy`)
 6. `#mala` — `src/components/mala/DigitalMala108.tsx` (`lazy`)
 7. `#meditation` — `src/components/meditation/CalmStudio.tsx` (`lazy`)
@@ -42,7 +42,7 @@ Hash navigation supports all 9 portals (`#panjika`, `#calendar`, `#jataka`, `#co
 9. `#palm` — `src/components/palm/AdvancePalmReader.tsx` (`lazy`)
 
 ## 3b. Phone Redesign Shell (Dec 2026, branch `redesign/phone-ui`)
-- Owner decision: ALL 9 pages (incl. Panjika/Calendar/Jataka) get redesigned phone-first, one page at a time; keep every feature and all 3D.
+- Owner decision: ALL pages (incl. Panjika/Calendar/Jataka) get redesigned phone-first, one page at a time; keep every feature and all 3D.
 - Shell: slim top bar `src/components/layout/Header.tsx` (brand, city chip, PRO, Settings) + 5-button `BottomNav.tsx` (Panchang · Calendar · **Planner** = `#todo`, raised round centre button · Kundali · Services sheet). Milan is opened from the Services menu and the large `kundali-milan-btn` on the Kundali overview. The disc rises only 0.5rem because the Kundali chapter bar (`pb-1.5`) and the Status Studio bar sit right above the bar; nav labels use `min(0.75rem, 3.5vw)` so they fit at Extra large text. Old 9-tab `NavigationBar` component is no longer rendered (file kept for the `NavTab` type).
 - Appearance (`src/core/ui/appearance.ts`): 9 user themes (4 dark + 5 light; `chandan-kesar` gives `.dj-gloss` cards a cream-gold gradient; 17 Dec 2026 added `neelkanth` dark blue, `kamal` light pink, `basanti` light yellow with deep mustard buttons). A new theme needs its id in `THEMES`, a `:root[data-dj-theme=…]` block in `index.css` and the first-paint map in `index.html`; `themeColours.test.ts` checks all three and the contrast, 4 text sizes (rem scale, screen only), 3D quality (`getSafePixelRatio()` for every WebGL renderer). Use Tailwind `dj-*` colour tokens (`bg-dj-surface`, `text-dj-muted`, `bg-dj-accent`…) in redesigned UI — never hard-code dark colours.
 - `main.dj-legacy-page` keeps not-yet-redesigned pages on a dark canvas in light themes; remove that class once all pages use `dj-*` tokens.

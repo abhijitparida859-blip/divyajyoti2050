@@ -200,31 +200,6 @@ export const PanjikaAllPagesLaunchpad: React.FC<Props> = ({
       tagStyle: 'bg-teal-500/20 text-teal-200 border-teal-400/45',
       bg: 'linear-gradient(145deg, rgba(17,94,89,0.5) 0%, rgba(13,16,38,0.94) 65%)',
     },
-    {
-      tab: 'cosmos',
-      emoji: '🪐',
-      tag: { or: '🌌 ୩ଡି ଆକାଶ', hi: '🌌 ३डी दर्शन', en: '🌌 3D SKY' },
-      title: {
-        or: 'ବ୍ରହ୍ମାଣ୍ଡ ଓ ନବଗ୍ରହ ୩ଡି',
-        hi: '३डी ब्रह्मांड दर्शन',
-        en: '3D Brahmanda Sky',
-      },
-      hook: isViewingToday
-        ? {
-            or: 'ଅନ୍ତରୀକ୍ଷରେ ଆଜିର ନବଗ୍ରହ, ୨୭ ନକ୍ଷତ୍ର ଓ ପୃଥିବୀକୁ ୩ଡି ରେ ଘୂରାଇ ଦେଖନ୍ତୁ',
-            hi: 'अंतरिक्ष में आज के नवग्रह, २७ नक्षत्र और पृथ्वी को ३डी में घुमाकर देखें',
-            en: 'Explore live 3D solar orbits, 27 Nakshatras & interactive Earth globe',
-          }
-        : {
-            or: 'ଅନ୍ତରୀକ୍ଷରେ ନବଗ୍ରହ, ୨୭ ନକ୍ଷତ୍ର ଓ ପୃଥିବୀକୁ ୩ଡି ରେ ଘୂରାଇ ଦେଖନ୍ତୁ',
-            hi: 'अंतरिक्ष में नवग्रह, २७ नक्षत्र और पृथ्वी को ३डी में घुमाकर देखें',
-            en: 'Explore 3D planetary orbits, 27 Nakshatras & interactive Earth globe',
-          },
-      cta: { or: '୩ଡି ଦର୍ଶନ କରନ୍ତୁ', hi: '३डी दर्शन करें', en: 'Launch 3D Sky' },
-      border: 'border-sky-400/45 hover:border-sky-300',
-      tagStyle: 'bg-sky-500/20 text-sky-200 border-sky-400/45',
-      bg: 'linear-gradient(145deg, rgba(12,74,110,0.52) 0%, rgba(13,16,38,0.94) 65%)',
-    },
   ];
 
   return (

@@ -117,7 +117,7 @@ describe('Page #1 Panjika Conversion Funnel, 12-Rashi Hook & 8-Studio Launchpad'
       // The "8 services" launchpad is gone from this page — the bottom navigation + More sheet open every page.
       expect(html).not.toContain('panjika-all-pages-launchpad');
 
-      expect(html).toContain('data-testid="graha-bridge-cosmos"');
+      expect(html).not.toContain('data-testid="graha-bridge-cosmos"');
       expect(html).toContain('data-testid="festivals-bridge-calendar"');
       expect(html).not.toContain('ui-disclaimer');
     }

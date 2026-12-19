@@ -36,7 +36,6 @@ import {
 import { hasSavedUserRashi, loadSavedUserRashiIndex, saveUserRashiIndex } from '../../core/panjika/dailyRashiEngine';
 import { SHORT_MONTHS_I18N, observeCanvasVisibility, useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 import {
-  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -1722,17 +1721,6 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
             </span>
           </span>
 
-          {onNavigate && (
-            <button
-              type="button"
-              data-testid="graha-bridge-cosmos"
-              onClick={() => onNavigate('cosmos')}
-              className="inline-flex min-h-[2.75rem] items-center gap-1 rounded-full border border-dj-info/40 bg-dj-info/10 hover:bg-dj-info/20 px-3.5 py-1.5 text-sm font-semibold text-dj-info transition-colors cursor-pointer"
-            >
-              <span>{L('3D ବ୍ରହ୍ମାଣ୍ଡ ଦେଖନ୍ତୁ', '3D ब्रह्मांड देखें', 'Open 3D Cosmos')}</span>
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
         </div>
       </div>
 

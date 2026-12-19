@@ -22,7 +22,6 @@ const VALID_NAV_TABS = new Set<string>([
   'panjika',
   'calendar',
   'jataka',
-  'cosmos',
   'milan',
   'mala',
   'meditation',

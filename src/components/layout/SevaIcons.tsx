@@ -154,15 +154,6 @@ const ICONS = {
       <circle cx="37" cy="25" r="1.500" fill={C} />
     </>
   ),
-  cosmos: (
-    <>
-      <circle cx="24" cy="24" r="8" fill={Y} />
-      <ellipse cx="24" cy="24" rx="20" ry="8" fill="none" stroke={M} strokeWidth="2" transform="rotate(-25 24 24)" />
-      <ellipse cx="24" cy="24" rx="20" ry="8" fill="none" stroke={O} strokeWidth="2" transform="rotate(40 24 24)" />
-      <circle cx="42" cy="16" r="3.500" fill={B} />
-      <circle cx="9" cy="11" r="3" fill={O} />
-    </>
-  ),
   sun: (
     <>
       <circle cx="18" cy="20" r="9" fill={O} />
