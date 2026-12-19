@@ -84,8 +84,11 @@ export async function cropPicture(src: string, w: number, h: number, focus: numb
 }
 
 /** Puts a captured page in the middle of a white sheet of the paper's shape (A4 and A3 have the same one). */
-export function toPaper(src: HTMLCanvasElement, gray: boolean, landscape: boolean): HTMLCanvasElement {
-  const ratio = landscape ? 210 / 297 : 297 / 210;
+/**
+ * Puts a captured page on paper of the given shape (height ÷ width): a page of another shape is
+ * centred on it with a plain border of `fill`, never stretched.
+ */
+export function toPaper(src: HTMLCanvasElement, gray: boolean, ratio: number, fill = '#ffffff'): HTMLCanvasElement {
   const fits = Math.abs(src.height / src.width - ratio) < 0.004;
   const out = fits ? src : document.createElement('canvas');
   if (!fits) {
@@ -96,7 +99,7 @@ export function toPaper(src: HTMLCanvasElement, gray: boolean, landscape: boolea
   if (!ctx) return src;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (!fits) {
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = fill;
     ctx.fillRect(0, 0, out.width, out.height);
     ctx.drawImage(src, Math.round((out.width - src.width) / 2), Math.round((out.height - src.height) / 2));
   }

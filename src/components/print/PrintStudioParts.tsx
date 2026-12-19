@@ -271,11 +271,10 @@ export const OwnerCard: React.FC<OwnerCardProps> = (p) => {
 
       {p.kind !== 'home' && (
         <p data-testid="print-sell-note" className="mt-3 rounded-2xl bg-dj-surface-2 px-3 py-2.5 text-sm">
-          {L(
-            `ଗୋଟିଏ PDF ରୁ ଯେତେ ଇଚ୍ଛା କପି ଛପାଇ ବାଣ୍ଟି କିମ୍ବା ବିକ୍ରି କରିପାରିବେ। ${p.price} ରେ ୫ଟି ଅଲଗା କ୍ୟାଲେଣ୍ଡର, ଯେପରି ୫ଟି ଦୋକାନ ପାଇଁ।`,
-            `एक PDF से जितनी चाहें कॉपी छपवाकर बाँट या बेच सकते हैं। ${p.price} में ५ अलग कैलेंडर, जैसे ५ दुकानों के लिए।`,
-            `Print as many copies of one PDF as you like, to give away or to sell. ${p.price} covers 5 different calendars, for example for 5 shops.`
-          )}
+          {L('ଗୋଟିଏ PDF ରୁ ଯେତେ ଇଚ୍ଛା କପି ଛପାଇ ବାଣ୍ଟି କିମ୍ବା ବିକ୍ରି କରିପାରିବେ।', 'एक PDF से जितनी चाहें कॉपी छपवाकर बाँट या बेच सकते हैं।', 'Print as many copies of one PDF as you like, to give away or to sell.')}
+          {/* No amount on screen while the app is free for now */}
+          {p.price &&
+            ` ${L(`${p.price} ରେ ୫ଟି ଅଲଗା କ୍ୟାଲେଣ୍ଡର, ଯେପରି ୫ଟି ଦୋକାନ ପାଇଁ।`, `${p.price} में ५ अलग कैलेंडर, जैसे ५ दुकानों के लिए।`, `${p.price} covers 5 different calendars, for example for 5 shops.`)}`}
         </p>
       )}
     </section>
