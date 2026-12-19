@@ -184,7 +184,7 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ open, onClose, nativeName
               <Head title={L('ହାତର ପଢ଼ା', 'हथेली की पढ़ाई', 'Palm reading')} />
               <div className="flex items-start justify-between gap-3 rounded-xl border border-stone-300 bg-stone-50 p-3 text-xs">
                 <div className="min-w-0 flex-1 space-y-1">
-                  <div className="text-base font-black text-stone-900">{name}</div>
+                  <div className="break-words text-base font-black text-stone-900">{name}</div>
                   <div className="font-semibold text-stone-700">{handLabel} · {formatNumber(dateLabel)}</div>
                   <div className="text-stone-800">{summary}</div>
                 </div>
