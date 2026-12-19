@@ -15,18 +15,49 @@ export interface PrintShop {
   link: string;
   logo: string;
   photo: string;
+  /** What they offer, one item a line, for the "services" back page. */
+  services: string;
+  /** An offer for each month (January = 0). Empty = the month page shows `offer`. Always 12 long. */
+  monthOffers: string[];
 }
+
+/** Back page of a shop's 12-month book: the year's months, a big offer, or the list of services. */
+export type ShopBackDesign = 'year' | 'offer' | 'services';
+export const SHOP_BACK_DESIGNS: readonly ShopBackDesign[] = ['year', 'offer', 'services'];
 
 export const MAX_PRINT_SHOPS = 20;
 const KEY = 'divyajyoti_print_shops_v1';
 
-export const emptyShop = (id: string): PrintShop => ({ id, name: '', line: '', phone: '', address: '', offer: '', link: '', logo: '', photo: '' });
-export const isShopEmpty = (s: PrintShop) => !(s.name || s.line || s.phone || s.address || s.offer || s.link || s.logo || s.photo);
+export const MAX_SERVICE_LINES = 16;
+const noOffers = () => Array.from({ length: 12 }, () => '');
+
+export const emptyShop = (id: string): PrintShop => ({ id, name: '', line: '', phone: '', address: '', offer: '', link: '', logo: '', photo: '', services: '', monthOffers: noOffers() });
+export const isShopEmpty = (s: PrintShop) =>
+  !(s.name || s.line || s.phone || s.address || s.offer || s.link || s.logo || s.photo || s.services.trim() || s.monthOffers.some((o) => o.trim()));
+
+/** The services as lines, empty ones left out. */
+export const serviceLines = (s: PrintShop): string[] =>
+  s.services
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, MAX_SERVICE_LINES);
+
+/** The offer printed on one month's page (month 0 = January). */
+export const offerForMonth = (s: PrintShop, month: number): string => s.monthOffers[month]?.trim() || s.offer;
+
+/** The shop as it is printed on that month's page. */
+export const shopForMonth = (s: PrintShop, month: number): PrintShop => ({ ...s, offer: offerForMonth(s, month) });
 
 function clean(raw: unknown, i: number): PrintShop {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const s = (k: string) => (typeof r[k] === 'string' ? (r[k] as string) : '');
-  return { id: s('id') || `shop-${i}`, name: s('name'), line: s('line'), phone: s('phone'), address: s('address'), offer: s('offer'), link: s('link'), logo: s('logo'), photo: s('photo') };
+  const offers = Array.isArray(r.monthOffers) ? r.monthOffers : [];
+  return {
+    id: s('id') || `shop-${i}`, name: s('name'), line: s('line'), phone: s('phone'), address: s('address'), offer: s('offer'), link: s('link'), logo: s('logo'), photo: s('photo'),
+    services: s('services'),
+    monthOffers: noOffers().map((_, m) => (typeof offers[m] === 'string' ? (offers[m] as string).slice(0, 80) : '')),
+  };
 }
 
 /** Saved shops; a business name saved by an older version of the app becomes the first one. */

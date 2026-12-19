@@ -26,7 +26,7 @@ const firstNewYearDay = (stateEn: string, year: number, months: number[], kind: 
   }
   return '';
 };
-const shop = { id: 's', name: 'Ganesh Sweets', line: 'Sweets and snacks', phone: '9876543210', address: 'Main road', offer: 'Wedding orders welcome', link: '', logo: '', photo: '' };
+const shop = { id: 's', name: 'Ganesh Sweets', line: 'Sweets and snacks', phone: '9876543210', address: 'Main road', offer: 'Wedding orders welcome', link: '', logo: '', photo: '', services: '', monthOffers: Array(12).fill('') };
 
 describe('Print calendar v2', () => {
   it('moon: dark on Amavasya, full on Purnima, half on the eighth day', () => {
@@ -95,7 +95,7 @@ describe('Print calendar v2', () => {
 
   it('a home cover has a taller picture, since it has no name band', () => {
     expect(coverBoxFor('home')).toBe(PICTURE_BOX.coverHome);
-    expect(coverBoxFor('shop')).toBe(PICTURE_BOX.cover);
+    expect(coverBoxFor('shop')).toBe(PICTURE_BOX.coverShop);
     expect(PICTURE_BOX.coverHome.h).toBeGreaterThan(PICTURE_BOX.cover.h);
   });
 

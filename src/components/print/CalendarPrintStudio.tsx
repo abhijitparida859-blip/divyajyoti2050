@@ -30,7 +30,7 @@ import {
 } from '../../core/panjika/odia_calendar_engine';
 import { printStudioStart } from '../../core/ui/printStudio';
 import { useBackToClose } from '../../core/ui/useBackToClose';
-import { emptyShop, isShopEmpty, loadPrintShops, savePrintShops, type PrintShop } from '../../core/print/printShops';
+import { SHOP_BACK_DESIGNS, emptyShop, isShopEmpty, loadPrintShops, savePrintShops, shopForMonth, type PrintShop, type ShopBackDesign } from '../../core/print/printShops';
 import { localScriptFor } from '../../core/print/localScript';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
 import { OdiaPrintableWallCalendar, type CalendarPrintThemeId } from '../calendar/OdiaPrintableWallCalendar';
@@ -44,7 +44,7 @@ import { DetailScreen } from '../ui/DetailScreen';
 import { BigPage, NameBand, PAGE_H, PAGE_W, PICTURE_BOX, PicturePage, SLIPS_PER_PAGE, SlipsPage, type PrintOwner } from './CalendarPrintPages';
 import { BackPage, CoverPage, NotesPage, YearGlancePage, coverBoxFor, type FamilyDate } from './CalendarPrintBook';
 import { KIND_LABEL, loadTithiYaad, tithiYaadForYear } from '../../core/family/tithiYaad';
-import { DesignSketch, OwnerCard, Switch } from './PrintStudioParts';
+import { DesignSketch, OwnerCard, ShopBatchCard, Switch } from './PrintStudioParts';
 import {
   BLEED_MM,
   MARK_ROOM_MM,
@@ -105,8 +105,10 @@ interface Prefs {
   local: boolean;
   /** १ २ ३ instead of 1 2 3 (Hindi / Odia). */
   localNums: boolean;
+  /** The shop's back page in a 12-month book. */
+  backDesign: ShopBackDesign;
 }
-const DEFAULT_PREFS: Prefs = { ink: '', kind: 'home', family: '', shopId: '', paper: 'a4', marks: false, yearStart: 'january', extras: true, show: {}, local: true, localNums: true };
+const DEFAULT_PREFS: Prefs = { ink: '', kind: 'home', family: '', shopId: '', paper: 'a4', marks: false, yearStart: 'january', extras: true, show: {}, local: true, localNums: true, backDesign: 'year' };
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -134,6 +136,7 @@ const loadPrefs = (): Prefs => {
     marks: p.marks === true,
     yearStart: (['january', 'chaitra', 'state'] as const).includes(p.yearStart) ? p.yearStart : 'january',
     extras: p.extras !== false,
+    backDesign: SHOP_BACK_DESIGNS.includes(p.backDesign) ? p.backDesign : 'year',
     show: p.show && typeof p.show === 'object' ? Object.fromEntries(Object.entries(p.show).filter(([k, v]) => PRINT_SHOW_KEYS.includes(k as PrintShowKey) && typeof v === 'boolean')) : {},
   };
 };
@@ -291,8 +294,13 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     setPref({ shopId: fresh.id, kind: 'shop' });
     setEditing(true);
   };
+  // While several shops' calendars are made one after another, the pages carry that shop
+  const [batchShop, setBatchShop] = useState<PrintShop | null>(null);
+  const activeShop = batchShop || shop;
   const owner: PrintOwner =
-    prefs.kind === 'shop' ? { kind: 'shop', shop: shop || emptyShop('none') } : prefs.kind === 'blank' ? { kind: 'blank' } : { kind: 'home', family: prefs.family };
+    prefs.kind === 'shop' ? { kind: 'shop', shop: activeShop || emptyShop('none') } : prefs.kind === 'blank' ? { kind: 'blank' } : { kind: 'home', family: prefs.family };
+  /** A month page shows that month's own offer when the shop gave one. */
+  const ownerForMonth = (month: number): PrintOwner => (owner.kind === 'shop' ? { kind: 'shop', shop: shopForMonth(owner.shop, month) } : owner);
 
   // ── Picture ──
   const [photo, setPhoto] = useState<string | null>(null);
@@ -377,6 +385,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     buildPrintMonth(data, { stateEn, language, num, tithiName: tTithiFromKey, nakshatraName: tNakshatra, useLocalScript: prefs.local, time: formatTime, family: familyOf(data) });
   const renderPage = (data: MonthData, sheet: number, d: PrintDesignId = design): React.ReactElement => {
     const at = monthOf(data.index);
+    const owner = ownerForMonth(at.month);
     if (d === 'table') {
       return (
         <div style={{ width: TABLE_W, background: '#ffffff', padding: 8, boxSizing: 'border-box' }}>
@@ -496,8 +505,8 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
       return <YearGlancePage glance={buildGlance(months)} weekdays={months[0].weekdays} ink={ink} lang={language} place={placeLabel} yearLabel={yearLabel} />;
     }
     if (j.kind === 'notes') return <NotesPage ink={ink} lang={language} place={placeLabel} yearLabel={yearLabel} />;
-    const backMonths = owner.kind === 'shop' ? glanceMonths(now) : null;
-    return <BackPage ink={ink} lang={language} owner={owner} place={placeLabel} yearLabel={yearLabel} family={familyList} months={backMonths ? buildGlance(backMonths).months : []} weekdays={backMonths?.[0]?.weekdays} />;
+    const backMonths = owner.kind === 'shop' && prefs.backDesign === 'year' ? glanceMonths(now) : null;
+    return <BackPage ink={ink} lang={language} owner={owner} place={placeLabel} yearLabel={yearLabel} family={familyList} months={backMonths ? buildGlance(backMonths).months : []} weekdays={backMonths?.[0]?.weekdays} design={prefs.backDesign} />;
   };
   const jobTitle = (j: Job): string => {
     if (j.kind === 'month') {
@@ -562,7 +571,8 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     const list = readJson<unknown>(PAID_KEY, []);
     return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
   });
-  const calendarKey = JSON.stringify([tier, prefs.kind === 'shop' ? shop?.name.trim() ?? '' : '', city.id, stateEn, scope, scope === 'year' ? year : index]);
+  const keyFor = (s: PrintShop | undefined) => JSON.stringify([tier, prefs.kind === 'shop' ? s?.name.trim() ?? '' : '', city.id, stateEn, scope, scope === 'year' ? year : index]);
+  const calendarKey = keyFor(shop);
   const isPaid = paid.includes(calendarKey);
   const canExport = isPaid || left > 0;
   const plan = CALENDAR_PRINT_PACKS[tier === 'business' ? 1 : 0];
@@ -621,10 +631,33 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     }
   };
 
-  const fileBase = () => {
-    const who = (prefs.kind === 'shop' && shop?.name.trim() ? shop.name : city.nameEn).replace(/\s*\(.*?\)/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+  const fileBase = (forShop: PrintShop | undefined = shop) => {
+    const who = (prefs.kind === 'shop' && forShop?.name.trim() ? forShop.name : city.nameEn).replace(/\s*\(.*?\)/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
     const when = scope === 'year' ? `${bookYear}${crossesYear ? `-${String((bookYear + 1) % 100).padStart(2, '0')}` : ''}` : `${year}-${String(month + 1).padStart(2, '0')}`;
     return `Calendar-${who || 'DivyaJyoti'}-${when}${prefs.marks ? '-press' : ''}`;
+  };
+
+  /** The whole calendar as one PDF. */
+  const buildPdf = async (): Promise<Blob> => {
+    const { jsPDF } = await import('jspdf');
+    // For a print shop: the page sits in a white border with cut marks at its corners
+    const room = prefs.marks ? MARK_ROOM_MM : 0;
+    const size: [number, number] = [sheetW + room * 2, sheetH + room * 2];
+    const shape = landscape ? 'landscape' : 'portrait';
+    const doc = new jsPDF({ orientation: shape, unit: 'mm', format: size, compress: true });
+    let n = 0;
+    await makePages(false, (p, j) => {
+      if (n++) doc.addPage(size, shape);
+      const colour = edgeColour(j);
+      if (room && colour) {
+        const [r, g, b] = gray ? grayOf(colour) : rgbOf(colour);
+        doc.setFillColor(r, g, b);
+        doc.rect(room - BLEED_MM, room - BLEED_MM, sheetW + BLEED_MM * 2, sheetH + BLEED_MM * 2, 'F');
+      }
+      doc.addImage(p.toDataURL('image/jpeg', 0.92), 'JPEG', room, room, sheetW, sheetH, undefined, 'FAST');
+      if (room) drawCutMarks(doc, room, sheetW, sheetH);
+    });
+    return doc.output('blob') as Blob;
   };
 
   const run = async (action: Action) => {
@@ -659,25 +692,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
         triggerNativeOrBrowserPrint(fileBase(), () => window.print());
         return;
       }
-      const { jsPDF } = await import('jspdf');
-      // For a print shop: the page sits in a white border with cut marks at its corners
-      const room = prefs.marks ? MARK_ROOM_MM : 0;
-      const size: [number, number] = [sheetW + room * 2, sheetH + room * 2];
-      const shape = landscape ? 'landscape' : 'portrait';
-      const doc = new jsPDF({ orientation: shape, unit: 'mm', format: size, compress: true });
-      let n = 0;
-      await makePages(false, (p, j) => {
-        if (n++) doc.addPage(size, shape);
-        const colour = edgeColour(j);
-        if (room && colour) {
-          const [r, g, b] = gray ? grayOf(colour) : rgbOf(colour);
-          doc.setFillColor(r, g, b);
-          doc.rect(room - BLEED_MM, room - BLEED_MM, sheetW + BLEED_MM * 2, sheetH + BLEED_MM * 2, 'F');
-        }
-        doc.addImage(p.toDataURL('image/jpeg', 0.92), 'JPEG', room, room, sheetW, sheetH, undefined, 'FAST');
-        if (room) drawCutMarks(doc, room, sheetW, sheetH);
-      });
-      const blob = doc.output('blob') as Blob;
+      const blob = await buildPdf();
       const fileName = `${fileBase()}.pdf`;
       if (action === 'share') {
         const res = await sharePdfBlob({ blob, fileName, title, caption });
@@ -689,6 +704,55 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     } catch {
       setNotice({ good: false, text: L('ପୃଷ୍ଠା ତିଆରି ହେଲା ନାହିଁ; କିଛି କଟିନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'पन्ना नहीं बना; कुछ नहीं कटा। फिर कोशिश करें।', 'The page could not be made; nothing was used up. Try again.') });
     } finally {
+      setCapture(null);
+      setProgress(null);
+    }
+  };
+
+  // ── Many shops at once (a press or an agent): one PDF for each picked shop ──
+  const [batchPicked, setBatchPicked] = useState<string[]>([]);
+  const [batchAt, setBatchAt] = useState<{ done: number; total: number } | null>(null);
+  const runBatch = async () => {
+    if (progress || batchAt) return;
+    const list = shops.filter((s) => batchPicked.includes(s.id) && !isShopEmpty(s));
+    if (!list.length) return;
+    // Each shop's calendar is one calendar, as when it is made on its own
+    if (!quota.hasUnlimitedBusiness && list.filter((s) => !paid.includes(keyFor(s))).length > left) {
+      setUnlockOpen(true);
+      return;
+    }
+    setNotice(null);
+    let made = 0;
+    let paidNow = paid;
+    try {
+      for (const s of list) {
+        setBatchAt({ done: made, total: list.length });
+        setBatchShop(s);
+        await wait(60); // the pages take this shop before they are drawn
+        const blob = await buildPdf();
+        await savePdfBlob(blob, `${fileBase(s)}.pdf`);
+        const key = keyFor(s);
+        if (!paidNow.includes(key)) {
+          entitlementService.consumeCalendarPrintCredit(tier);
+          paidNow = [...paidNow, key].slice(-60);
+        }
+        made += 1;
+      }
+      setNotice({ good: true, text: L(`${formatNumber(made)}ଟି PDF ସେଭ୍ ହେଲା।`, `${formatNumber(made)} PDF सेव हो गईं।`, `${formatNumber(made)} PDFs saved.`) });
+    } catch {
+      setNotice({
+        good: false,
+        text: L(
+          `${formatNumber(made)}ଟି ହେଲା, ବାକି ହେଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।`,
+          `${formatNumber(made)} बनीं, बाकी नहीं बनीं। फिर कोशिश करें।`,
+          `${formatNumber(made)} made; the rest could not be made. Try again.`
+        ),
+      });
+    } finally {
+      setPaid(paidNow);
+      writeJson(PAID_KEY, paidNow);
+      setBatchShop(null);
+      setBatchAt(null);
       setCapture(null);
       setProgress(null);
     }
@@ -960,6 +1024,18 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
               price={isAppAllFree() ? '' : price}
               title={<Title icon="family">{L('କାହା ନାମରେ?', 'किसके नाम से?', 'In whose name?')}</Title>}
             />
+            {prefs.kind === 'shop' && (
+              <ShopBatchCard
+                language={language}
+                formatNumber={formatNumber}
+                shops={shops}
+                picked={batchPicked}
+                onPicked={setBatchPicked}
+                onMake={() => void runBatch()}
+                busy={Boolean(batchAt || progress)}
+                progress={batchAt ? `${formatNumber(batchAt.done + 1)} / ${formatNumber(batchAt.total)}` : ''}
+              />
+            )}
           </div>
 
           {/* 3 · What goes on it */}
@@ -1018,6 +1094,19 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
                       onChange={(extras) => setPref({ extras })}
                       label={L('ମୁଖ ପୃଷ୍ଠା ଓ ବର୍ଷ ପୃଷ୍ଠା', 'मुखपृष्ठ व साल का पन्ना', 'Cover and year page')}
                       note={L('ମୁଖ ପୃଷ୍ଠା, ବର୍ଷ ଏକ ନଜରରେ, ଟିପ୍ପଣୀ ଓ ଶେଷ ପୃଷ୍ଠା', 'मुखपृष्ठ, साल एक नज़र में, नोट्स और आख़िरी पन्ना', 'Cover, year at a glance, notes and a back page')}
+                    />
+                  )}
+                  {extras && prefs.kind === 'shop' && (
+                    <Segments<ShopBackDesign>
+                      label={L('ଶେଷ ପୃଷ୍ଠାରେ କ’ଣ', 'आख़िरी पन्ने पर क्या', 'On the back page')}
+                      testId="print-back-design"
+                      value={prefs.backDesign}
+                      onChange={(backDesign) => setPref({ backDesign })}
+                      items={[
+                        { id: 'year', label: L('୧୨ ମାସ', '१२ महीने', '12 months') },
+                        { id: 'offer', label: L('ବଡ଼ ଅଫର୍', 'बड़ा ऑफ़र', 'Big offer') },
+                        { id: 'services', label: L('ସେବା ତାଲିକା', 'सेवाओं की सूची', 'Services') },
+                      ]}
                     />
                   )}
                 </div>

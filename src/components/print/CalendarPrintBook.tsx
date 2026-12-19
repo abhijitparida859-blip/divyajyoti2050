@@ -5,7 +5,8 @@ import React from 'react';
 import { OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 import { ArchPicture, DATE_FONT, FAMILY_COLOR, Heart, Kalash, Leaf, MiniMonthBox, MoonPhase, SunMark, weekdayLetters } from './CalendarPrintArt';
-import { EDGE, GAP, NameBand, PAGE_H, PAGE_W, PICTURE_BOX, Source, fitLine, page, tri, type PrintOwner } from './CalendarPrintPages';
+import { EDGE, GAP, NameBand, PAGE_H, PAGE_W, PICTURE_BOX, Source, fitLine, page, tri, wrapLines, type PrintOwner } from './CalendarPrintPages';
+import { serviceLines, type ShopBackDesign } from '../../core/print/printShops';
 import type { PrintGlance, PrintInk, PrintLang, PrintMiniMonth } from './calendarPrint';
 
 const FRAME = 3;
@@ -30,7 +31,7 @@ const PageTitle: React.FC<{ ink: PrintInk; title: string; sub: string }> = ({ in
 );
 
 // ── Front cover ─────────────────────────────────────────────────────────────
-export const coverBoxFor = (kind: PrintOwner['kind']) => (kind === 'home' ? PICTURE_BOX.coverHome : PICTURE_BOX.cover);
+export const coverBoxFor = (kind: PrintOwner['kind']) => (kind === 'home' ? PICTURE_BOX.coverHome : kind === 'shop' ? PICTURE_BOX.coverShop : PICTURE_BOX.cover);
 
 export interface CoverProps {
   ink: PrintInk;
@@ -56,7 +57,11 @@ export const CoverPage: React.FC<CoverProps> = ({ ink, lang, owner, place, pictu
     [<Kalash key="k" size={22} color={ink.gold} />, tri(lang, 'ବିବାହ ଓ ଗୃହ ପ୍ରବେଶ', 'विवाह व गृह प्रवेश', 'Wedding and housewarming')],
     [<Leaf key="l" size={20} />, tri(lang, 'ଏକାଦଶୀ ଓ ବ୍ରତ', 'एकादशी व व्रत', 'Ekadashi and vrats')],
   ];
-  const title = owner.kind === 'home' && owner.family.trim() ? owner.family.trim() : tri(lang, 'ପାଞ୍ଜି କ୍ୟାଲେଣ୍ଡର', 'पंचांग कैलेंडर', 'Panchang calendar');
+  const calendarWord = tri(lang, 'ପାଞ୍ଜି କ୍ୟାଲେଣ୍ଡର', 'पंचांग कैलेंडर', 'Panchang calendar');
+  // A shop's cover carries its own name as the big title; "Panchang calendar" moves to the top line
+  const shopName = owner.kind === 'shop' ? owner.shop.name.trim() || tri(lang, 'ଆପଣଙ୍କ ଦୋକାନର ନାମ', 'आपकी दुकान का नाम', 'Your shop name') : '';
+  const title = shopName || (owner.kind === 'home' && owner.family.trim() ? owner.family.trim() : calendarWord);
+  const titleMax = shopName ? 48 : 36;
   const chipW = (inner - 5 * 8) / 6;
   // A home cover has no name band at the bottom, so its picture takes that room (no empty band)
   const box = coverBoxFor(owner.kind);
@@ -64,11 +69,11 @@ export const CoverPage: React.FC<CoverProps> = ({ ink, lang, owner, place, pictu
     <div data-print-page="cover" style={{ ...page, padding: EDGE, background: ink.main }}>
       <div style={{ width: w, height: h, boxSizing: 'border-box', border: `4px solid ${ink.gold}`, borderRadius: 14, padding: 18, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, overflow: 'hidden', boxShadow: `inset 0 0 0 3px ${ink.main}, inset 0 0 0 5px ${ink.gold}` }}>
         <div style={{ height: 22, lineHeight: '22px', fontSize: 14, fontWeight: 700, color: ink.gold, whiteSpace: 'nowrap', letterSpacing: 0 }}>
-          {owner.kind === 'shop' ? '' : tri(lang, 'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति वैदिक पंचांग', 'DivyaJyoti Vedic Panchang')}
+          {owner.kind === 'shop' ? calendarWord : owner.kind === 'blank' ? '' : tri(lang, 'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति वैदिक पंचांग', 'DivyaJyoti Vedic Panchang')}
         </div>
         <ArchPicture src={picture} width={box.w + 24} height={box.h + 24} picW={box.w} picH={box.h} ink={ink} />
         <div data-print-part="cover-year" style={{ fontFamily: DATE_FONT, fontSize: 92, lineHeight: '104px', fontWeight: 800, color: '#ffd77a', whiteSpace: 'nowrap' }}>{yearLabel}</div>
-        <div style={{ fontFamily: DATE_FONT, fontSize: fitLine(title, inner, 36, 20, 800), lineHeight: '52px', fontWeight: 800, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', maxWidth: inner }}>{title}</div>
+        <div data-print-part="cover-title" style={{ fontFamily: DATE_FONT, fontSize: fitLine(title, inner, titleMax, 20, 800), lineHeight: shopName ? '70px' : '52px', fontWeight: 800, color: shopName ? '#ffe9b0' : '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', maxWidth: inner }}>{title}</div>
         <div style={{ fontSize: fitLine(span ? `${place} · ${span}` : place, inner, 17, 11, 600), lineHeight: '22px', fontWeight: 600, color: '#ffe9b0', whiteSpace: 'nowrap', overflow: 'hidden', maxWidth: inner }}>
           {span ? `${place} · ${span}` : place}
         </div>
@@ -88,7 +93,7 @@ export const CoverPage: React.FC<CoverProps> = ({ ink, lang, owner, place, pictu
         <div style={{ flex: 1 }} />
         {owner.kind !== 'home' && (
           <div style={{ width: inner }}>
-            <NameBand owner={owner} ink={ink} lang={lang} height={110} width={inner} />
+            <NameBand owner={owner} ink={ink} lang={lang} height={110} width={inner} noName={!!shopName} />
           </div>
         )}
       </div>
@@ -234,7 +239,13 @@ export interface FamilyDate {
   what: string;
 }
 
-export const BackPage: React.FC<{ ink: PrintInk; lang: PrintLang; owner: PrintOwner; place: string; yearLabel: string; family: FamilyDate[]; months?: PrintMiniMonth[]; weekdays?: readonly string[] }> = ({ ink, lang, owner, place, yearLabel, family, months = [], weekdays = [] }) => {
+/** Biggest size (max to min) at which the text, wrapped, fits the box. */
+function fitBlock(text: string, width: number, height: number, max: number, min: number, weight = 800, lead = 1.3): number {
+  for (let size = max; size > min; size -= 1) if (wrapLines(text, width, size, weight) * size * lead <= height) return size;
+  return min;
+}
+
+export const BackPage: React.FC<{ ink: PrintInk; lang: PrintLang; owner: PrintOwner; place: string; yearLabel: string; family: FamilyDate[]; months?: PrintMiniMonth[]; weekdays?: readonly string[]; design?: ShopBackDesign }> = ({ ink, lang, owner, place, yearLabel, family, months = [], weekdays = [], design = 'year' }) => {
   if (owner.kind === 'shop') {
     const { shop } = owner;
     const name = shop.name.trim() || tri(lang, 'ଆପଣଙ୍କ ଦୋକାନର ନାମ', 'आपकी दुकान का नाम', 'Your shop name');
@@ -243,18 +254,23 @@ export const BackPage: React.FC<{ ink: PrintInk; lang: PrintLang; owner: PrintOw
     const pad = 26;
     const inner = w - pad * 2 - 8;
     const gap = 12;
-    // Fixed parts first; the 12-month card takes what is left, so the page is always full
+    const offer = shop.offer.trim();
+    const services = serviceLines(shop);
+    // Fixed parts first; the design's own part takes what is left, so the page is always full
     const parts: number[] = [24, 84];
     if (shop.logo) parts.push(120);
     if (shop.line.trim()) parts.push(34);
-    if (shop.offer.trim()) parts.push(46);
-    if (shop.photo) parts.push(220);
+    const pill = offer && design !== 'offer';
+    if (pill) parts.push(46);
+    const smallPhoto = shop.photo && design !== 'offer';
+    if (smallPhoto) parts.push(design === 'services' ? 180 : 220);
     const bottomH = qr ? 160 : shop.address.trim() || shop.phone.trim() ? 90 : 0;
     if (bottomH) parts.push(bottomH);
     parts.push(16);
     const bodyH = PAGE_H - EDGE * 2 - 8 - pad * 2;
+    // The design's part counts as one more item between gaps
     const left = bodyH - parts.reduce((a, b) => a + b, 0) - gap * parts.length;
-    const showYear = months.length === 12 && left >= 230;
+    const showYear = design === 'year' && months.length === 12 && left >= 230;
     const cols = left > 420 ? 4 : 6;
     const rows = 12 / cols;
     const miniGap = 8;
@@ -267,8 +283,77 @@ export const BackPage: React.FC<{ ink: PrintInk; lang: PrintLang; owner: PrintOw
         {shop.phone.trim() && <div style={{ fontSize: fitLine(shop.phone, qr ? inner - 200 : inner, 36, 20, 800), lineHeight: '42px', fontWeight: 800, color: '#ffe9b0', whiteSpace: 'nowrap' }}>{shop.phone}</div>}
       </div>
     );
+    const photoBox = (height: number) => (
+      <div data-print-part="back-photo" style={{ width: inner, height, flexShrink: 0, boxSizing: 'border-box', borderRadius: 14, border: `3px solid ${ink.gold}`, background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        <img src={shop.photo} alt="" style={{ maxWidth: inner - 6, maxHeight: height - 6, display: 'block' }} />
+      </div>
+    );
+
+    // ── The design's own part ──
+    let body: React.ReactNode = <div style={{ flex: 1 }} />;
+    if (showYear) {
+      body = (
+        <div data-print-part="back-year" style={{ width: inner, height: left, flexShrink: 0, boxSizing: 'border-box', borderRadius: 12, background: '#fffaf1', padding: 10, color: ink.text }}>
+          <div style={{ height: 30, lineHeight: '24px', fontSize: 15, fontWeight: 800, color: ink.main, whiteSpace: 'nowrap' }}>{tri(lang, `${yearLabel} କ୍ୟାଲେଣ୍ଡର`, `${yearLabel} का कैलेंडर`, `${yearLabel} calendar`)}</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: miniGap }}>
+            {months.map((m) => (
+              <MiniMonthBox key={`${m.year}-${m.month}`} mini={m} letters={letters} ink={ink} width={miniW} height={miniH} size={Math.max(9.5, Math.min(13, miniH / 12))} />
+            ))}
+          </div>
+        </div>
+      );
+    } else if (design === 'offer') {
+      // A big offer card; the photo, when there is one, takes the rest of the page
+      const text = offer || tri(lang, `ନୂଆ ବର୍ଷ ${yearLabel}ର ଶୁଭେଚ୍ଛା`, `नव वर्ष ${yearLabel} की शुभकामनाएँ`, `Happy new year ${yearLabel}`);
+      const cardH = shop.photo ? Math.min(300, Math.max(200, Math.round(left * 0.42))) : left;
+      const photoH = left - cardH - gap;
+      const textW = inner - 60;
+      // Big Devanagari needs about 1.45x line height, or the top of ि and the anusvara are cut
+      const size = fitBlock(text, textW, cardH - 90, shop.photo ? 60 : 84, 22, 800, 1.45);
+      body = (
+        <>
+          <div data-print-part="back-offer" style={{ width: inner, height: cardH, flexShrink: 0, boxSizing: 'border-box', borderRadius: 18, background: ink.gold, color: ink.main, border: '3px solid #ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18, padding: '0 30px', overflow: 'hidden' }}>
+            <SunMark size={40} color={ink.main} />
+            <div style={{ fontFamily: DATE_FONT, fontSize: size, lineHeight: 1.45, fontWeight: 800, maxWidth: textW }}>{text}</div>
+          </div>
+          {shop.photo && photoH >= 160 && photoBox(photoH)}
+        </>
+      );
+    } else if (design === 'services') {
+      const twoCols = services.length > 8;
+      const listRows = twoCols ? Math.ceil(services.length / 2) : services.length;
+      const headH = 40;
+      const avail = left - 24 - headH;
+      const rowH = Math.min(64, Math.floor(avail / Math.max(listRows, 8)));
+      // The rest of a short list is ruled lines to write on by hand, so the card never looks empty
+      const blankRows = twoCols ? 0 : Math.max(0, Math.floor(avail / rowH) - listRows);
+      const colW = twoCols ? (inner - 24 - 14) / 2 : inner - 24;
+      const fitted = services.length ? Math.min(...services.map((l) => fitLine(l, colW - 30, Math.min(26, rowH * 0.48), 11, 700))) : 20;
+      body = (
+        <div data-print-part="back-services" style={{ width: inner, height: left, flexShrink: 0, boxSizing: 'border-box', borderRadius: 14, background: '#fffaf1', padding: 12, color: ink.text, textAlign: 'left', overflow: 'hidden' }}>
+          <div style={{ height: headH, lineHeight: '36px', fontSize: 24, fontWeight: 800, color: ink.main, borderBottom: `2px solid ${ink.gold}`, whiteSpace: 'nowrap', textAlign: 'center' }}>{tri(lang, 'ଆମର ସେବା', 'हमारी सेवाएँ', 'What we offer')}</div>
+          {/* Two plain columns side by side (html2canvas draws a wrapped flex column badly) */}
+          <div style={{ display: 'flex', gap: 14 }}>
+            {(twoCols ? [services.slice(0, listRows), services.slice(listRows)] : [services]).map((col, c) => (
+              <div key={c} style={{ width: colW }}>
+                {col.map((l, i) => (
+                  <div key={i} data-print-part="back-service" style={{ height: rowH, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid #e6d9c2', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                    <span style={{ width: 12, height: 12, flexShrink: 0, borderRadius: 3, background: ink.gold, transform: 'rotate(45deg)' }} />
+                    <span style={{ fontSize: fitted, lineHeight: `${rowH}px`, fontWeight: 700 }}>{l}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+          {Array.from({ length: blankRows }, (_, i) => (
+            <div key={`b${i}`} style={{ height: rowH, boxSizing: 'border-box', borderBottom: '1px solid #e6d9c2' }} />
+          ))}
+        </div>
+      );
+    }
+
     return (
-      <div data-print-page="back" style={{ ...page, padding: EDGE, background: ink.main }}>
+      <div data-print-page="back" data-print-back={design} style={{ ...page, padding: EDGE, background: ink.main }}>
         <div style={{ width: w, height: PAGE_H - EDGE * 2, boxSizing: 'border-box', border: `4px solid ${ink.gold}`, borderRadius: 14, padding: pad, display: 'flex', flexDirection: 'column', alignItems: 'center', gap, color: '#ffffff', textAlign: 'center', overflow: 'hidden', boxShadow: `inset 0 0 0 3px ${ink.main}, inset 0 0 0 5px ${ink.gold}` }}>
           <div style={{ height: 24, fontSize: 18, lineHeight: '24px', fontWeight: 700, color: ink.gold }}>{tri(lang, 'ଶୁଭେଚ୍ଛା ସହିତ', 'शुभकामनाओं सहित', 'With best wishes from')}</div>
           {shop.logo && (
@@ -278,26 +363,11 @@ export const BackPage: React.FC<{ ink: PrintInk; lang: PrintLang; owner: PrintOw
           )}
           <div data-print-part="back-shop-name" style={{ height: 84, display: 'flex', alignItems: 'center', fontFamily: DATE_FONT, fontSize: fitLine(name, inner, 56, 26, 800), lineHeight: '84px', fontWeight: 800, color: '#ffe9b0', maxWidth: inner, whiteSpace: 'nowrap', overflow: 'hidden' }}>{name}</div>
           {shop.line.trim() && <div style={{ height: 34, fontSize: fitLine(shop.line, inner, 26, 13, 600), lineHeight: '34px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', maxWidth: inner }}>{shop.line}</div>}
-          {shop.offer.trim() && (
-            <div style={{ height: 46, boxSizing: 'border-box', maxWidth: inner, padding: '0 22px', borderRadius: 23, background: ink.gold, color: ink.main, fontWeight: 800, fontSize: fitLine(shop.offer, inner - 44, 22, 12, 800), lineHeight: '46px', whiteSpace: 'nowrap', overflow: 'hidden' }}>{shop.offer}</div>
+          {pill && (
+            <div style={{ height: 46, boxSizing: 'border-box', maxWidth: inner, padding: '0 22px', borderRadius: 23, background: ink.gold, color: ink.main, fontWeight: 800, fontSize: fitLine(offer, inner - 44, 22, 12, 800), lineHeight: '46px', whiteSpace: 'nowrap', overflow: 'hidden' }}>{offer}</div>
           )}
-          {shop.photo && (
-            <div style={{ width: inner, height: 220, flexShrink: 0, boxSizing: 'border-box', borderRadius: 14, border: `3px solid ${ink.gold}`, background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-              <img src={shop.photo} alt="" style={{ maxWidth: inner - 6, maxHeight: 214, display: 'block' }} />
-            </div>
-          )}
-          {showYear ? (
-            <div data-print-part="back-year" style={{ width: inner, height: left, flexShrink: 0, boxSizing: 'border-box', borderRadius: 12, background: '#fffaf1', padding: 10, color: ink.text }}>
-              <div style={{ height: 30, lineHeight: '24px', fontSize: 15, fontWeight: 800, color: ink.main, whiteSpace: 'nowrap' }}>{tri(lang, `${yearLabel} କ୍ୟାଲେଣ୍ଡର`, `${yearLabel} का कैलेंडर`, `${yearLabel} calendar`)}</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: miniGap }}>
-                {months.map((m) => (
-                  <MiniMonthBox key={`${m.year}-${m.month}`} mini={m} letters={letters} ink={ink} width={miniW} height={miniH} size={Math.max(9.5, Math.min(13, miniH / 12))} />
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div style={{ flex: 1 }} />
-          )}
+          {smallPhoto && photoBox(design === 'services' ? 180 : 220)}
+          {body}
           {bottomH > 0 && (
             <div style={{ width: inner, height: bottomH, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 20 }}>
               {contact}

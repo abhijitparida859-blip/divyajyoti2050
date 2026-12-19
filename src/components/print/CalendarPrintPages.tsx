@@ -14,7 +14,7 @@ export { PAPER_FONT };
 /** Whose name is on the page: the app's own line, a shop's band, or an empty band for a stamp. */
 export type PrintOwner = { kind: 'home'; family: string } | { kind: 'shop'; shop: PrintShop } | { kind: 'blank' };
 /** Picture shape of each design (width × height in page px). */
-export const PICTURE_BOX = { picture: { w: PAGE_W - EDGE * 2, h: 318 }, big: { w: PAGE_W - EDGE * 2, h: 150 }, regional: { w: 428, h: 248 }, cover: { w: 620, h: 520 }, coverHome: { w: 620, h: 640 } } as const;
+export const PICTURE_BOX = { picture: { w: PAGE_W - EDGE * 2, h: 318 }, big: { w: PAGE_W - EDGE * 2, h: 150 }, regional: { w: 428, h: 248 }, cover: { w: 620, h: 520 }, coverShop: { w: 620, h: 502 }, coverHome: { w: 620, h: 640 } } as const;
 
 export const tri = (lang: PrintLang, or: string, hi: string, en: string) => (lang === 'or' ? or : lang === 'hi' ? hi : en);
 export const page: React.CSSProperties = { width: PAGE_W, height: PAGE_H, boxSizing: 'border-box', background: '#ffffff', fontFamily: PAPER_FONT, lineHeight: 1.25, overflow: 'hidden', position: 'relative' };
@@ -102,7 +102,8 @@ export const Moon: React.FC<{ kind: 'full' | 'new'; size: number }> = ({ kind, s
 );
 
 // ── The name band ───────────────────────────────────────────────────────────
-export const NameBand: React.FC<{ owner: PrintOwner; ink: PrintInk; lang: PrintLang; height: number; width?: number }> = ({ owner, ink, lang, height, width = PAGE_W - EDGE * 2 }) => {
+/** `noName`: the shop's name is already printed big right above (the shop cover), so the band skips it. */
+export const NameBand: React.FC<{ owner: PrintOwner; ink: PrintInk; lang: PrintLang; height: number; width?: number; noName?: boolean }> = ({ owner, ink, lang, height, width = PAGE_W - EDGE * 2, noName = false }) => {
   if (owner.kind === 'home') {
     if (!owner.family.trim()) return null;
     return (
@@ -126,8 +127,8 @@ export const NameBand: React.FC<{ owner: PrintOwner; ink: PrintInk; lang: PrintL
     <div data-print-band="shop" style={{ height, boxSizing: 'border-box', borderRadius: 10, background: ink.main, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 12, padding: '0 16px', overflow: 'hidden' }}>
       {shop.logo && <div style={box}><img src={shop.logo} alt="" style={{ maxWidth: pic, maxHeight: pic, display: 'block' }} /></div>}
       <div style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
-        <div style={{ fontSize: fit(name, room, nameMax, 20), fontWeight: 800, lineHeight: 1.2, color: '#ffe9b0', whiteSpace: letters(name) > 42 ? 'normal' : 'nowrap' }}>{name}</div>
-        {shop.line.trim() && <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3 }}>{shop.line}</div>}
+        {!noName && <div style={{ fontSize: fit(name, room, nameMax, 20), fontWeight: 800, lineHeight: 1.2, color: '#ffe9b0', whiteSpace: letters(name) > 42 ? 'normal' : 'nowrap' }}>{name}</div>}
+        {shop.line.trim() && <div style={{ fontSize: noName ? 19 : 15, fontWeight: 600, lineHeight: 1.3 }}>{shop.line}</div>}
         {(shop.address.trim() || shop.phone.trim()) && (
           <div style={{ fontSize: 14, lineHeight: 1.35 }}>
             {shop.address}
