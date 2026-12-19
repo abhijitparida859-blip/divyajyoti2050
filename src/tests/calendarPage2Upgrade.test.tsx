@@ -357,7 +357,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(ODIA_SCRIPT_REGEX.test(posterHtml)).toBe(false);
 
     // The paid family card now lives in Family Tithi dates (FamilyTithiCard); the pass stays the same.
-    entitlementService.applyVerifiedPlan('status_vip_annual_99', 'TEST-POSTER-1', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('status_vip_3m_101', 'TEST-POSTER-1', 'sandbox_preview');
     entitlementService.applyVerifiedPlan('family_tithi_sheet_29', 'TEST-FAMILY-1', 'sandbox_preview');
     expect(entitlementService.hasFestivalPosterPass()).toBe(true);
     expect(entitlementService.hasFamilyTithiSheetPass()).toBe(true);
@@ -403,12 +403,12 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(ids).toContain('griha_pravesh');
     expect(ids).toContain('shraddhanjali');
 
-    // 3. Pricing Verification: Shubh Pack ₹19 & Status VIP ₹99 / 365 days (Google Play India minimum is ₹10)
-    const pack = getPlanBySku('status_pack_19');
-    const vip = getPlanBySku('status_vip_annual_99');
-    expect(pack?.priceInr).toBe(19);
-    expect(vip?.priceInr).toBe(99);
-    expect(vip?.durationDays).toBe(365);
+    // 3. Pricing Verification: Shubh Pack ₹21 & Status VIP ₹101, both 3 months (Google Play India minimum is ₹10)
+    const pack = getPlanBySku('status_pack_21');
+    const vip = getPlanBySku('status_vip_3m_101');
+    expect(pack?.priceInr).toBe(21);
+    expect(vip?.priceInr).toBe(101);
+    expect(vip?.durationDays).toBe(92);
 
     // 4. Credit Ledger Verification: 0 -> 1 Ad (+1) -> consume (0) -> Shubh Pack (+25) -> consume (24) -> VIP (unlimited)
     entitlementService.resetSandboxState();
@@ -422,13 +422,13 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(afterAdConsume.remaining).toBe(0);
     expect(entitlementService.getPosterStudioQuota().canExport).toBe(false);
 
-    entitlementService.applyVerifiedPlan('status_pack_19', 'ORD-RS19', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('status_pack_21', 'ORD-RS19', 'sandbox_preview');
     expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(25);
     const afterPackConsume = entitlementService.consumePosterStudioCredit();
     expect(afterPackConsume.ok).toBe(true);
     expect(afterPackConsume.remaining).toBe(24);
 
-    entitlementService.applyVerifiedPlan('status_vip_annual_99', 'ORD-RS99', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('status_vip_3m_101', 'ORD-RS99', 'sandbox_preview');
     expect(entitlementService.getPosterStudioQuota().hasUnlimited).toBe(true);
     const afterVipConsume = entitlementService.consumePosterStudioCredit();
     expect(afterVipConsume.ok).toBe(true);
@@ -499,7 +499,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(LUXURY_THEME_PALETTES.blush_rose_royal).toBeDefined();
 
     // 3. Every Status Studio SKU is at or above Google Play's ₹10 India minimum; the yearly video pass stays
-    const pack = getPlanBySku('status_pack_19');
+    const pack = getPlanBySku('status_pack_21');
     const vid501 = getPlanBySku('royal_video_annual_501');
     expect(pack?.priceInr).toBeGreaterThanOrEqual(10);
     expect(vid501?.priceInr).toBe(501);
@@ -519,7 +519,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(entitlementService.consumeVideoStudioCredit().remaining).toBe(0);
 
     // Shubh Pack adds 25 photo + 5 video credits, each ledger consumed on its own
-    entitlementService.applyVerifiedPlan('status_pack_19', 'ORD-V19', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('status_pack_21', 'ORD-V19', 'sandbox_preview');
     expect(entitlementService.getVideoStudioQuota().creditsRemaining).toBe(5);
     expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(26);
     expect(entitlementService.consumeVideoStudioCredit().remaining).toBe(4);

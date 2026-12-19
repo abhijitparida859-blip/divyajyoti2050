@@ -7,6 +7,7 @@ import {
   KundaliPrintPackSku,
   STATUS_PACK_POSTER_CREDITS,
   STATUS_PACK_VIDEO_CREDITS,
+  STATUS_VALID_DAYS,
   SubscriptionTier,
   VAULT_LIMITS,
   detectDefaultCurrency,
@@ -128,14 +129,18 @@ export interface CommerceState {
   calendarBusinessPrintsRemaining: number;
   calendarBusinessPrintsTotal: number;
   calendarBusinessProfile: CalendarBusinessAdProfile;
-  // Status Studio: 1 ad = 1 credit, Shubh Pack (status_pack_19) adds poster + video credits,
-  // Status VIP (status_vip_annual_99) = unlimited for 365 days. festivalPosterPassUntil is the
+  // Status Studio: 1 ad = 1 credit (never ends); the Shubh Pack (status_pack_21) has its own photo +
+  // video credits that end at statusPackUntil (3 months; buying again gives all that is left 3 more
+  // months); Status VIP (status_vip_3m_101) = unlimited for 3 months. festivalPosterPassUntil is the
   // retired 1-year poster pass, still honoured if a saved state has it.
   posterStudioCredits: number;
   festivalPosterPassUntil: number | null;
   videoStudioCredits: number;
   royalVideoPassUntil: number | null;
   statusVipPassUntil: number | null;
+  statusPackPosterCredits: number;
+  statusPackVideoCredits: number;
+  statusPackUntil: number | null;
   unlockedFamilyTithiSheet: boolean;
   // 24-hour opt-in rewarded ad unlocks (key -> expiry epoch ms)
   rewardedPasses: Record<string, number>;
@@ -230,6 +235,9 @@ function defaultState(): CommerceState {
     videoStudioCredits: 0,
     royalVideoPassUntil: null,
     statusVipPassUntil: null,
+    statusPackPosterCredits: 0,
+    statusPackVideoCredits: 0,
+    statusPackUntil: null,
     unlockedFamilyTithiSheet: false,
     rewardedPasses: {},
     acharyaBranding: {
@@ -315,6 +323,9 @@ function loadState(): CommerceState {
       videoStudioCredits: Math.max(0, Number(parsed.videoStudioCredits) || 0),
       royalVideoPassUntil: typeof parsed.royalVideoPassUntil === 'number' ? parsed.royalVideoPassUntil : null,
       statusVipPassUntil: typeof parsed.statusVipPassUntil === 'number' ? parsed.statusVipPassUntil : null,
+      statusPackPosterCredits: Math.max(0, Number(parsed.statusPackPosterCredits) || 0),
+      statusPackVideoCredits: Math.max(0, Number(parsed.statusPackVideoCredits) || 0),
+      statusPackUntil: typeof parsed.statusPackUntil === 'number' ? parsed.statusPackUntil : null,
       unlockedFamilyTithiSheet: Boolean(parsed.unlockedFamilyTithiSheet),
       rewardedPasses: parsed.rewardedPasses && typeof parsed.rewardedPasses === 'object' ? parsed.rewardedPasses : {},
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
@@ -330,6 +341,12 @@ function loadState(): CommerceState {
     cachedState = fallback;
     return cachedState;
   }
+}
+
+/** What is left of the Shubh Pack; nothing once its 3 months are over. */
+function shubhPackLeft(s: CommerceState, now = Date.now()): { poster: number; video: number; until: number | null } {
+  if (!s.statusPackUntil || s.statusPackUntil <= now) return { poster: 0, video: 0, until: null };
+  return { poster: s.statusPackPosterCredits, video: s.statusPackVideoCredits, until: s.statusPackUntil };
 }
 
 function persistState(next: CommerceState) {
@@ -550,6 +567,18 @@ export const entitlementService = {
     return this.isProOrHigher();
   },
 
+  /**
+   * No ad strip on the Panchang page: PRO, or a running Shubh Pack / Greetings VIP (owner, 19 Dec 2026).
+   * A pack clears only the Panchang page; the whole app without ads stays with PRO. The pack counts to
+   * its last day, also when its photos and videos are used up.
+   */
+  isPanjikaAdFree(): boolean {
+    if (this.isAdFree()) return true;
+    const s = loadState();
+    const now = Date.now();
+    return (s.statusPackUntil ?? 0) > now || (s.statusVipPassUntil ?? 0) > now;
+  },
+
   hasRewardedPass(passKey: string): boolean {
     const s = loadState();
     const exp = s.rewardedPasses[passKey];
@@ -684,14 +713,16 @@ export const entitlementService = {
       if (pairKey && s.unlockedWeddingCardKeys?.includes(pairKey)) {
         return { allowed: true, watermark: false, via: 'sachet', creditsRemaining: 999 };
       }
-      if (s.posterStudioCredits > 0) {
-        return { allowed: true, watermark: false, via: 'credit', creditsRemaining: s.posterStudioCredits };
+      const photos = this.getPosterStudioQuota().creditsRemaining;
+      if (photos > 0) {
+        return { allowed: true, watermark: false, via: 'credit', creditsRemaining: photos };
       }
       return { allowed: false, watermark: true, via: 'locked', creditsRemaining: 0 };
     }
 
-    if (s.videoStudioCredits > 0) {
-      return { allowed: true, watermark: false, via: 'credit', creditsRemaining: s.videoStudioCredits };
+    const videos = this.getVideoStudioQuota().creditsRemaining;
+    if (videos > 0) {
+      return { allowed: true, watermark: false, via: 'credit', creditsRemaining: videos };
     }
     return { allowed: false, watermark: true, via: 'locked', creditsRemaining: 0 };
   },
@@ -1157,11 +1188,13 @@ export const entitlementService = {
     } else if (sku === 'calendar_print_business_5') {
       next.calendarBusinessPrintsRemaining += 5;
       next.calendarBusinessPrintsTotal += 5;
-    } else if (sku === 'status_pack_19') {
-      next.posterStudioCredits = Math.max(0, next.posterStudioCredits) + STATUS_PACK_POSTER_CREDITS;
-      next.videoStudioCredits = Math.max(0, next.videoStudioCredits) + STATUS_PACK_VIDEO_CREDITS;
-    } else if (sku === 'status_vip_annual_99') {
-      const days = plan.durationDays || 365;
+    } else if (sku === 'status_pack_21') {
+      const left = shubhPackLeft(next, now);
+      next.statusPackPosterCredits = left.poster + STATUS_PACK_POSTER_CREDITS;
+      next.statusPackVideoCredits = left.video + STATUS_PACK_VIDEO_CREDITS;
+      next.statusPackUntil = now + (plan.durationDays || STATUS_VALID_DAYS) * 86400 * 1000;
+    } else if (sku === 'status_vip_3m_101') {
+      const days = plan.durationDays || STATUS_VALID_DAYS;
       const base = next.statusVipPassUntil && next.statusVipPassUntil > now ? next.statusVipPassUntil : now;
       next.statusVipPassUntil = base + days * 86400 * 1000;
     } else if (sku === 'royal_video_annual_501') {
@@ -1232,7 +1265,7 @@ export const entitlementService = {
       this.hasStatusVipPass() ||
       Boolean(s.royalVideoPassUntil && s.royalVideoPassUntil > now) ||
       Boolean(s.festivalPosterPassUntil && s.festivalPosterPassUntil > now);
-    const creditsRemaining = Math.max(0, s.posterStudioCredits || 0);
+    const creditsRemaining = Math.max(0, s.posterStudioCredits || 0) + shubhPackLeft(s, now).poster;
     return {
       hasUnlimited,
       creditsRemaining,
@@ -1259,10 +1292,14 @@ export const entitlementService = {
       return { ok: true, unlimited: true, remaining: 999 };
     }
     const s = loadState();
+    // The pack goes first: it has an end date, an ad credit has none
+    if (shubhPackLeft(s).poster > 0) {
+      persistState({ ...s, statusPackPosterCredits: s.statusPackPosterCredits - 1 });
+      return { ok: true, unlimited: false, remaining: q.creditsRemaining - 1 };
+    }
     if (s.posterStudioCredits > 0) {
-      const nextRem = s.posterStudioCredits - 1;
-      persistState({ ...s, posterStudioCredits: nextRem });
-      return { ok: true, unlimited: false, remaining: nextRem };
+      persistState({ ...s, posterStudioCredits: s.posterStudioCredits - 1 });
+      return { ok: true, unlimited: false, remaining: q.creditsRemaining - 1 };
     }
     return { ok: false, unlimited: false, remaining: 0 };
   },
@@ -1281,7 +1318,7 @@ export const entitlementService = {
       this.isProOrHigher() ||
       this.hasStatusVipPass() ||
       Boolean(s.royalVideoPassUntil && s.royalVideoPassUntil > Date.now());
-    const creditsRemaining = Math.max(0, s.videoStudioCredits || 0);
+    const creditsRemaining = Math.max(0, s.videoStudioCredits || 0) + shubhPackLeft(s).video;
     return {
       hasUnlimited,
       creditsRemaining,
@@ -1307,10 +1344,13 @@ export const entitlementService = {
       return { ok: true, unlimited: true, remaining: 999 };
     }
     const s = loadState();
+    if (shubhPackLeft(s).video > 0) {
+      persistState({ ...s, statusPackVideoCredits: s.statusPackVideoCredits - 1 });
+      return { ok: true, unlimited: false, remaining: q.creditsRemaining - 1 };
+    }
     if (s.videoStudioCredits > 0) {
-      const nextRem = s.videoStudioCredits - 1;
-      persistState({ ...s, videoStudioCredits: nextRem });
-      return { ok: true, unlimited: false, remaining: nextRem };
+      persistState({ ...s, videoStudioCredits: s.videoStudioCredits - 1 });
+      return { ok: true, unlimited: false, remaining: q.creditsRemaining - 1 };
     }
     return { ok: false, unlimited: false, remaining: 0 };
   },
@@ -1319,7 +1359,13 @@ export const entitlementService = {
     return this.getVideoStudioQuota().canExport;
   },
 
-  /** Status VIP (₹99 / 365 days): unlimited Status Studio photos and videos. */
+  /** Epoch ms when the Shubh Pack ends, or null when nothing of it is left. */
+  getShubhPackUntil(): number | null {
+    const left = shubhPackLeft(loadState());
+    return left.poster + left.video > 0 ? left.until : null;
+  },
+
+  /** Status VIP (₹101 / 3 months): unlimited Status Studio photos and videos. */
   hasStatusVipPass(): boolean {
     const until = loadState().statusVipPassUntil;
     return typeof until === 'number' && until > Date.now();

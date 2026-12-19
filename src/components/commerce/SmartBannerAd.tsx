@@ -4,22 +4,27 @@ import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { Crown, Sparkles } from 'lucide-react';
 import { PLANNER_ALL_FREE } from '../../core/commerce/plannerFreePreview';
+import { isStripAdPlace, type PanjikaStripAdPlace } from '../../core/commerce/panjikaAds';
 
 interface Props {
   activeTab: string;
+  /** The Panchang page places the strip itself, only where panjikaAds.ts allows it. */
+  place?: PanjikaStripAdPlace;
 }
 
 /**
  * Polite Non-Intrusive Bottom Strip for Free Users ONLY.
  * Strictly hidden for PRO / Acharya users AND never rendered on sacred Japa Mala or Calm Meditation tabs.
  */
-export const SmartBannerAd: React.FC<Props> = ({ activeTab }) => {
+export const SmartBannerAd: React.FC<Props> = ({ activeTab, place }) => {
   const { language } = useI18n();
   useCommerce(); // reactive subscription to tier updates
 
   // Golden Rule from approved blueprint: zero ads during Japa / Meditation, and zero ads for paid tiers
   if (entitlementService.isAdFree()) return null;
   if (activeTab === 'mala' || activeTab === 'meditation') return null;
+  if (!isStripAdPlace(activeTab, place)) return null;
+  if (activeTab === 'panjika' && entitlementService.isPanjikaAdFree()) return null;
   // Planner free preview: no ad strip on the Planner page while PLANNER_ALL_FREE is on.
   if (activeTab === 'todo' && PLANNER_ALL_FREE) return null;
 
@@ -29,9 +34,10 @@ export const SmartBannerAd: React.FC<Props> = ({ activeTab }) => {
   return (
     <div
       data-testid="smart-banner-ad"
+      data-ad-place={place}
       // relative z-10: pages with a fixed sky background (Panchang, Calendar) paint it at z-0,
       // which would otherwise hide this strip and leave an empty dark gap above the footer.
-      className="print:hidden relative z-10 mt-3 mb-1 rounded-2xl border border-dj-line bg-dj-surface text-dj-text px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+      className={`print:hidden relative z-10 ${place ? 'mt-4 mb-6' : 'mt-3 mb-1'} rounded-2xl border border-dj-line bg-dj-surface text-dj-text px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2`}
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <span className="text-[0.6875rem] font-semibold px-1.5 py-0.5 rounded border border-dj-line bg-dj-surface-2 text-dj-muted shrink-0">

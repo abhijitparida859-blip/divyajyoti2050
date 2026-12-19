@@ -111,8 +111,8 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
 
   it('1. Shubh Pack and Status VIP are valid Play products (≥ ₹10), consumable, and PRO costs more than both', () => {
     const skus = STATUS_STUDIO_PACKS.map((p) => p.sku);
-    expect(skus).toContain('status_pack_19');
-    expect(skus).toContain('status_vip_annual_99');
+    expect(skus).toContain('status_pack_21');
+    expect(skus).toContain('status_vip_3m_101');
     for (const p of STATUS_STUDIO_PACKS) {
       expect(p.priceInr).toBeGreaterThanOrEqual(10);
       expect(p.playProductId.length).toBeGreaterThan(3);
@@ -130,14 +130,14 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
       if (p.priceInr > 0) expect(p.priceInr).toBeGreaterThanOrEqual(10);
     }
 
-    expect(CONSUMABLE_SKUS.has('status_pack_19')).toBe(true);
-    expect(CONSUMABLE_SKUS.has('status_vip_annual_99')).toBe(true);
+    expect(CONSUMABLE_SKUS.has('status_pack_21')).toBe(true);
+    expect(CONSUMABLE_SKUS.has('status_vip_3m_101')).toBe(true);
 
-    const pack = getPlanBySku('status_pack_19')!;
-    const vip = getPlanBySku('status_vip_annual_99')!;
+    const pack = getPlanBySku('status_pack_21')!;
+    const vip = getPlanBySku('status_vip_3m_101')!;
     const pro = getPlanBySku('pro_annual')!;
-    expect(vip.durationDays).toBe(365);
-    expect(pack.durationDays).toBeNull();
+    expect([pack.priceInr, vip.priceInr]).toEqual([21, 101]);
+    expect([pack.durationDays, vip.durationDays]).toEqual([92, 92]);
     expect(pack.priceInr).toBeLessThan(vip.priceInr);
     expect(vip.priceInr).toBeLessThan(pro.priceInr);
   });
@@ -146,26 +146,41 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
     expect(entitlementService.getPosterStudioQuota().canExport).toBe(false);
     expect(entitlementService.getVideoStudioQuota().canExport).toBe(false);
 
-    entitlementService.applyVerifiedPlan('status_pack_19', 'T-PACK', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('status_pack_21', 'T-PACK', 'sandbox_preview');
     expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(STATUS_PACK_POSTER_CREDITS);
     expect(entitlementService.getVideoStudioQuota().creditsRemaining).toBe(STATUS_PACK_VIDEO_CREDITS);
-    // A second pack adds on top (credits never expire)
-    entitlementService.applyVerifiedPlan('status_pack_19', 'T-PACK-2', 'sandbox_preview');
+    // A second pack adds on top (and gives all that is left a fresh 3 months)
+    entitlementService.applyVerifiedPlan('status_pack_21', 'T-PACK-2', 'sandbox_preview');
     expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(STATUS_PACK_POSTER_CREDITS * 2);
+    // After 3 months the pack is over; a credit earned with an ad stays
+    entitlementService.grantPosterStudioAdCredit(1);
+    const realNow = Date.now;
+    try {
+      Date.now = () => realNow() + 91 * 86400000;
+      expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(STATUS_PACK_POSTER_CREDITS * 2 + 1);
+      expect(entitlementService.getShubhPackUntil()).not.toBeNull();
+      Date.now = () => realNow() + 93 * 86400000;
+      expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(1);
+      expect(entitlementService.getVideoStudioQuota().canExport).toBe(false);
+      expect(entitlementService.getShubhPackUntil()).toBeNull();
+      expect(entitlementService.getWeddingInviteAccess('video').allowed).toBe(false);
+    } finally {
+      Date.now = realNow;
+    }
 
     entitlementService.resetSandboxState();
     expect(entitlementService.hasStatusVipPass()).toBe(false);
-    entitlementService.applyVerifiedPlan('status_vip_annual_99', 'T-VIP', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('status_vip_3m_101', 'T-VIP', 'sandbox_preview');
     expect(entitlementService.hasStatusVipPass()).toBe(true);
     const until = entitlementService.getStatusVipUntil()!;
     const days = (until - Date.now()) / 86400000;
-    expect(days).toBeGreaterThan(364);
-    expect(days).toBeLessThanOrEqual(365.01);
+    expect(days).toBeGreaterThan(91);
+    expect(days).toBeLessThanOrEqual(92.01);
     expect(entitlementService.getPosterStudioQuota().hasUnlimited).toBe(true);
     expect(entitlementService.getVideoStudioQuota().hasUnlimited).toBe(true);
     // Renewing early extends from the current end date
-    entitlementService.applyVerifiedPlan('status_vip_annual_99', 'T-VIP-2', 'sandbox_preview');
-    expect((entitlementService.getStatusVipUntil()! - Date.now()) / 86400000).toBeGreaterThan(729);
+    entitlementService.applyVerifiedPlan('status_vip_3m_101', 'T-VIP-2', 'sandbox_preview');
+    expect((entitlementService.getStatusVipUntil()! - Date.now()) / 86400000).toBeGreaterThan(183);
 
     entitlementService.resetSandboxState();
     entitlementService.applyVerifiedPlan('pro_annual', 'T-PRO', 'sandbox_preview');
@@ -209,13 +224,13 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
   });
 
   it('4. Access pill shows pack credits, VIP and PRO correctly', () => {
-    entitlementService.applyVerifiedPlan('status_pack_19', 'T-PACK', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('status_pack_21', 'T-PACK', 'sandbox_preview');
     const hiPack = renderStudio('hi', { initialOccasion: 'festival' });
     expect(hiPack).toContain('फ़ोटो बाकी');
     expect(hiPack).not.toContain('data-testid="poster-unlock-strip"');
 
     entitlementService.resetSandboxState();
-    entitlementService.applyVerifiedPlan('status_vip_annual_99', 'T-VIP', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('status_vip_3m_101', 'T-VIP', 'sandbox_preview');
     const enVip = renderStudio('en', { initialFormat: 'royal_video_916' });
     expect(enVip).toContain('VIP • unlimited');
     expect(enVip).not.toContain('data-testid="poster-unlock-strip"');
@@ -278,8 +293,8 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
       if (lang !== 'or') expect(ODIA.test(html)).toBe(false);
       if (lang !== 'hi') expect(DEVANAGARI.test(html)).toBe(false);
       if (lang === 'en') {
-        expect(html).toContain(`₹${getPlanBySku('status_pack_19')!.priceInr}`);
-        expect(html).toContain(`₹${getPlanBySku('status_vip_annual_99')!.priceInr}`);
+        expect(html).toContain(`₹${getPlanBySku('status_pack_21')!.priceInr}`);
+        expect(html).toContain(`₹${getPlanBySku('status_vip_3m_101')!.priceInr}`);
         expect(html).toContain(`₹${getPlanBySku('pro_annual')!.priceInr}`);
         expect(html).toContain(`${STATUS_PACK_POSTER_CREDITS} photos + ${STATUS_PACK_VIDEO_CREDITS} videos`);
         expect(html).not.toContain('Google Play');
@@ -294,7 +309,7 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
             open
             mode="video"
             reason="video"
-            busySku="status_pack_19"
+            busySku="status_pack_21"
             posterCredits={3}
             videoCredits={1}
             onClose={() => {}}

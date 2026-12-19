@@ -34,6 +34,7 @@ import { FestivalVratList, parvaDayAt } from '../home/FestivalVratList';
 import type { NavTab } from '../layout/navTab';
 import { PANJIKA_DATE_CHANGED_EVENT } from '../layout/Header';
 import { DailyRashiPulseStrip } from './DailyRashiPulseStrip';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { PanjikaMobileSectionId, PanjikaMobileTabStrip, type PanjikaTabLive } from './PanjikaMobileHub';
 import { PanjikaDateBar, PanjikaPaddhatiChip, PanjikaPaddhatiSheet, type PaddhatiOption } from './PanjikaDateBar';
 import {
@@ -1840,6 +1841,8 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             {rashiPanel}
             {ghataPanel}
           </div>
+          {/* Ad strip: only after the Rashifal and the festival list (panjikaAds.ts); wide screens show both sections, so one is enough */}
+          {isMobileViewport && <SmartBannerAd activeTab="panjika" place="rashi" />}
           </div>
         )}
 
@@ -1862,6 +1865,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             <div className="animate-cosmic-rise">
               {festivalsPanel}
             </div>
+            <SmartBannerAd activeTab="panjika" place="festivals" />
           </div>
         )}
 

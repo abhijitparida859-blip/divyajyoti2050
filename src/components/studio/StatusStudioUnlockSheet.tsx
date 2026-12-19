@@ -9,6 +9,7 @@ import {
   getPlanBySku,
   type PlanSku,
 } from '../../core/commerce/plans';
+import { areAdsOff } from '../../core/commerce/freeForNow';
 import { BottomSheet } from '../ui/BottomSheet';
 
 export type StatusUnlockReason = 'premium_design' | 'video' | 'personal' | 'occasion' | 'plans';
@@ -21,6 +22,8 @@ interface Props {
   busySku: string;
   posterCredits: number;
   videoCredits: number;
+  /** When the Shubh Pack ends (epoch ms), if one is running. */
+  packUntil?: number | null;
   onClose: () => void;
   onWatchAd: () => void;
   onBuy: (sku: PlanSku) => void;
@@ -28,7 +31,7 @@ interface Props {
 }
 
 /**
- * Status Studio unlock choices: 1 ad = 1 free creation, the Shubh Pack, Status VIP for a year,
+ * Status Studio unlock choices: 1 ad = 1 free creation, the Shubh Pack, Status VIP for 3 months,
  * and a line saying PRO already includes everything. Every amount and count comes from plans.ts.
  */
 export const StatusStudioUnlockSheet: React.FC<Props> = ({
@@ -38,6 +41,7 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
   busySku,
   posterCredits,
   videoCredits,
+  packUntil = null,
   onClose,
   onWatchAd,
   onBuy,
@@ -74,6 +78,9 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
           `You have: ${posterCredits} photos • ${videoCredits} videos`
         )
       : '';
+  const packUntilText = packUntil
+    ? formatNumber(new Date(packUntil).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }))
+    : '';
 
   const optionBase =
     'w-full min-h-[4rem] text-left rounded-2xl border p-3 flex items-center gap-3 cursor-pointer transition-colors active:scale-[0.99] disabled:opacity-60';
@@ -98,6 +105,11 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
         {haveLine && (
           <p data-testid="status-unlock-have-line" className="text-sm font-semibold text-dj-good">
             {haveLine}
+            {packUntilText && (
+              <span data-testid="status-unlock-pack-until" className="block font-medium text-dj-muted">
+                {L(`ଶୁଭ ପ୍ୟାକ୍ ${packUntilText} ପର୍ଯ୍ୟନ୍ତ`, `शुभ पैक ${packUntilText} तक`, `Shubh Pack until ${packUntilText}`)}
+              </span>
+            )}
           </p>
         )}
 
@@ -128,7 +140,7 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
           type="button"
           data-testid="status-unlock-pack-btn"
           disabled={busy}
-          onClick={() => onBuy('status_pack_19')}
+          onClick={() => onBuy('status_pack_21')}
           className={`${optionBase} border-dj-line bg-dj-surface hover:bg-dj-surface-2`}
         >
           <span className="w-11 h-11 rounded-xl bg-dj-info/15 text-dj-info flex items-center justify-center shrink-0">
@@ -140,14 +152,14 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
             </span>
             <span className="block text-sm text-dj-muted">
               {L(
-                `${nPosters} ଫଟୋ + ${nVideos} ଭିଡିଓ, କେବେ ଶେଷ ହୁଏ ନାହିଁ`,
-                `${nPosters} फ़ोटो + ${nVideos} वीडियो, कभी ख़त्म नहीं`,
-                `${nPosters} photos + ${nVideos} videos, never expire`
+                `${nPosters} ଫଟୋ + ${nVideos} ଭିଡିଓ • ୩ ମାସ`,
+                `${nPosters} फ़ोटो + ${nVideos} वीडियो • ३ महीने`,
+                `${nPosters} photos + ${nVideos} videos • 3 months`
               )}
             </span>
           </span>
           <span className="shrink-0 min-w-[3.5rem] text-center px-3 py-2 rounded-xl bg-dj-surface-2 text-[0.9375rem] font-bold text-dj-text">
-            {busySku === 'status_pack_19' ? '…' : rupees('status_pack_19')}
+            {busySku === 'status_pack_21' ? '…' : rupees('status_pack_21')}
           </span>
         </button>
 
@@ -155,7 +167,7 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
           type="button"
           data-testid="status-unlock-vip-btn"
           disabled={busy}
-          onClick={() => onBuy('status_vip_annual_99')}
+          onClick={() => onBuy('status_vip_3m_101')}
           className={`${optionBase} relative border-2 border-dj-accent bg-dj-accent/10 hover:bg-dj-accent/15 dj-gloss`}
         >
           <span className="absolute -top-3 left-4 px-2 py-0.5 rounded-full bg-dj-accent text-dj-on-accent text-[0.75rem] font-bold">
@@ -166,7 +178,7 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
           </span>
           <span className="flex-1 min-w-0">
             <span className="block text-[0.9375rem] font-semibold text-dj-text">
-              {L('ଶୁଭ ବାର୍ତ୍ତା VIP • ୧ ବର୍ଷ', 'शुभ संदेश VIP • १ साल', 'Greetings VIP • 1 year')}
+              {L('ଶୁଭ ବାର୍ତ୍ତା VIP • ୩ ମାସ', 'शुभ संदेश VIP • ३ महीने', 'Greetings VIP • 3 months')}
             </span>
             <span className="block text-sm text-dj-muted">
               {L(
@@ -177,9 +189,20 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
             </span>
           </span>
           <span className="shrink-0 min-w-[3.5rem] text-center px-3 py-2 rounded-xl bg-dj-accent text-dj-on-accent text-[0.9375rem] font-bold">
-            {busySku === 'status_vip_annual_99' ? '…' : rupees('status_vip_annual_99')}
+            {busySku === 'status_vip_3m_101' ? '…' : rupees('status_vip_3m_101')}
           </span>
         </button>
+
+        {/* Say before buying exactly where ads stop */}
+        {!areAdsOff() && (
+          <p data-testid="status-unlock-ads-note" className="rounded-xl bg-dj-surface-2 px-3 py-2 text-sm text-dj-text">
+            {L(
+              `${rupees('status_pack_21')} ବା ${rupees('status_vip_3m_101')} ନେଲେ ୩ ମାସ କେବଳ ପାଞ୍ଜି ପେଜ୍‌ରେ ବିଜ୍ଞାପନ ଦେଖାଯିବ ନାହିଁ। ଅନ୍ୟ ପେଜ୍‌ରେ ଦେଖାଯିବ।`,
+              `${rupees('status_pack_21')} या ${rupees('status_vip_3m_101')} लेने पर ३ महीने सिर्फ़ पंचांग पेज पर विज्ञापन नहीं दिखेंगे। दूसरे पेज पर दिखेंगे।`,
+              `With ${rupees('status_pack_21')} or ${rupees('status_vip_3m_101')}, only the Panchang page has no ads for 3 months. Other pages still show them.`
+            )}
+          </p>
+        )}
 
         <button
           type="button"

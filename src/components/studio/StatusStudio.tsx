@@ -787,16 +787,16 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const openUnlockSheet = () => setUnlockSheetOpen(true);
 
   const purchaseMessage = (sku: PlanSku): string => {
-    if (sku === 'status_pack_19') {
+    if (sku === 'status_pack_21') {
       const p = formatNumber(STATUS_PACK_POSTER_CREDITS);
       const v = formatNumber(STATUS_PACK_VIDEO_CREDITS);
       return L(
-        `✓ ଶୁଭ ପ୍ୟାକ୍ ଚାଲୁ — ${p} ଫଟୋ ଓ ${v} ଭିଡିଓ ଯୋଗ ହେଲା`,
-        `✓ शुभ पैक चालू — ${p} फ़ोटो और ${v} वीडियो जुड़ गए`,
-        `✓ Shubh Pack on — ${p} photos and ${v} videos added`
+        `✓ ଶୁଭ ପ୍ୟାକ୍ ଚାଲୁ — ${p} ଫଟୋ ଓ ${v} ଭିଡିଓ, ୩ ମାସ ପାଇଁ`,
+        `✓ शुभ पैक चालू — ${p} फ़ोटो और ${v} वीडियो, ३ महीने के लिए`,
+        `✓ Shubh Pack on — ${p} photos and ${v} videos for 3 months`
       );
     }
-    return L('✓ ଶୁଭ ବାର୍ତ୍ତା VIP ଚାଲୁ — ୧ ବର୍ଷ ଅସୀମିତ', '✓ शुभ संदेश VIP चालू — १ साल असीमित', '✓ Greetings VIP on — unlimited for 1 year');
+    return L('✓ ଶୁଭ ବାର୍ତ୍ତା VIP ଚାଲୁ — ୩ ମାସ ଅସୀମିତ', '✓ शुभ संदेश VIP चालू — ३ महीने असीमित', '✓ Greetings VIP on — unlimited for 3 months');
   };
 
   const handleBuy = async (sku: PlanSku) => {
@@ -1813,21 +1813,21 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   type="button"
                   data-testid="poster-buy-pack-btn"
                   disabled={buyBusy !== 'none'}
-                  onClick={() => void handleBuy('status_pack_19')}
+                  onClick={() => void handleBuy('status_pack_21')}
                   className="min-h-[3rem] rounded-xl bg-dj-surface border border-dj-line px-2 text-[0.8125rem] font-semibold text-dj-text inline-flex flex-col items-center justify-center cursor-pointer active:scale-95 disabled:opacity-60"
                 >
-                  <span>{buyBusy === 'status_pack_19' ? '…' : priceForSku('status_pack_19')}</span>
+                  <span>{buyBusy === 'status_pack_21' ? '…' : priceForSku('status_pack_21')}</span>
                   <span className="text-[0.6875rem] font-medium text-dj-muted">{L('ଶୁଭ ପ୍ୟାକ୍', 'शुभ पैक', 'Shubh Pack')}</span>
                 </button>
                 <button
                   type="button"
                   data-testid="poster-buy-vip-btn"
                   disabled={buyBusy !== 'none'}
-                  onClick={() => void handleBuy('status_vip_annual_99')}
+                  onClick={() => void handleBuy('status_vip_3m_101')}
                   className="min-h-[3rem] rounded-xl bg-dj-accent text-dj-on-accent px-2 text-[0.8125rem] font-semibold inline-flex flex-col items-center justify-center cursor-pointer active:scale-95 disabled:opacity-60"
                 >
-                  <span>{buyBusy === 'status_vip_annual_99' ? '…' : priceForSku('status_vip_annual_99')}</span>
-                  <span className="text-[0.6875rem] font-medium opacity-90">{L('VIP • ୧ ବର୍ଷ', 'VIP • १ साल', 'VIP • 1 year')}</span>
+                  <span>{buyBusy === 'status_vip_3m_101' ? '…' : priceForSku('status_vip_3m_101')}</span>
+                  <span className="text-[0.6875rem] font-medium opacity-90">{L('VIP • ୩ ମାସ', 'VIP • ३ महीने', 'VIP • 3 months')}</span>
                 </button>
               </div>
               <button
@@ -1930,6 +1930,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         busySku={buyBusy}
         posterCredits={posterQuota.creditsRemaining}
         videoCredits={videoQuota.creditsRemaining}
+        packUntil={entitlementService.getShubhPackUntil()}
         onClose={() => setUnlockSheetOpen(false)}
         onWatchAd={() => {
           setUnlockSheetOpen(false);

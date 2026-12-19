@@ -48,6 +48,12 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:
    free, ad, or paid, and the price. In the same pass decide notifications per feature (which ones
    notify, how long before, user can change it); build one shared notification system.
+   Decided 19 Dec 2026 (branch `feature/greeting-prices`): Shubh Pack ₹21 and Greetings VIP ₹101, both
+   3 months; ad places of the Panchang page (`core/commerce/panjikaAds.ts`); a pack clears the ads of
+   the Panchang page only, the whole app only with PRO. The price of PRO (now ₹99 / ₹499 in the code)
+   is open: the owner finds ₹499 a year too low for every page together, so it is set last, after
+   each page has its own prices for 1, 3, 6 and 12 months. Proposed for Panchang, not yet approved:
+   ₹51 / ₹101 / ₹181 / ₹301.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
 5. **Screenshot block**: suggested only on paid pages (Android `FLAG_SECURE`), not app-wide. The
