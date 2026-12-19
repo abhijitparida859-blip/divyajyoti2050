@@ -20,7 +20,9 @@ import { openCompass } from '../../core/ui/compass';
 import { openPrintStudio } from '../../core/ui/printStudio';
 import { openJourney, openTithiYaad } from '../../core/ui/dailyScreens';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
-import { SevaMenu } from './SevaMenu';
+import { SevaMenu, type SevaItem } from './SevaMenu';
+import { SevaSearch } from './SevaSearch';
+import type { SearchTool } from '../../core/search/appSearch';
 import type { NavTab } from './navTab';
 
 type Tri = { or: string; hi: string; en: string };
@@ -61,6 +63,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
   const { language } = useI18n();
   const commerce = useCommerce();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const navRef = useRef<HTMLElement | null>(null);
   const pick = (t: Tri) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
 
@@ -86,6 +89,26 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
   const go = (tab: NavTab) => {
     setMoreOpen(false);
     onSelectTab(tab);
+  };
+  // A new visit to the menu starts with an empty search box.
+  useEffect(() => {
+    if (!moreOpen) setQuery('');
+  }, [moreOpen]);
+
+  const openItem = (item: SevaItem | SearchTool) => {
+    if (item.action) {
+      setMoreOpen(false);
+      if (item.action === 'print') openPrintStudio();
+      else if (item.action === 'tithiYaad') openTithiYaad();
+      else if (item.action === 'journey') openJourney();
+      else if (item.action === 'vivah') openVivahStudio();
+      else if (item.action === 'settings') onOpenSettings();
+      else openCompass();
+      return;
+    }
+    if (item.target) requestPanjikaTarget(item.target);
+    if (item.calendarScreen) requestCalendarScreen(item.calendarScreen);
+    go(item.tab);
   };
 
   const tier = entitlementService.getActiveTier();
@@ -152,26 +175,18 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
         testId="dj-more-sheet"
         backKey="djSevaSheet"
       >
-        <SevaMenu
-          language={language}
-          activeTab={activeTab}
-          onOpen={(item) => {
-            if (item.action) {
-              setMoreOpen(false);
-              if (item.action === 'print') openPrintStudio();
-              else if (item.action === 'tithiYaad') openTithiYaad();
-              else if (item.action === 'journey') openJourney();
-              else if (item.action === 'vivah') openVivahStudio();
-              else openCompass();
-              return;
-            }
-            if (item.target) requestPanjikaTarget(item.target);
-            if (item.calendarScreen) requestCalendarScreen(item.calendarScreen);
-            go(item.tab);
+        <SevaSearch
+          query={query}
+          onQuery={setQuery}
+          onTool={openItem}
+          onFestival={(hit) => {
+            requestPanjikaTarget('day', hit.iso);
+            go('panjika');
           }}
         />
+        {!query.trim() && <SevaMenu language={language} activeTab={activeTab} onOpen={openItem} />}
 
-        <div className="mt-4 space-y-2">
+        <div className={`mt-4 space-y-2 ${query.trim() ? 'hidden' : ''}`}>
           <button
             type="button"
             onClick={() => {
