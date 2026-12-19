@@ -8,7 +8,7 @@ import { calculateOdiaCalendarDay, type DynamicOdiaDayInfo } from '../panjika/od
 import { isVratFestival, extraVratsOf } from '../panjika/monthlyVrats';
 import { loadJapaDailyHistory } from '../japa/anushthanaEngine';
 import { longestJapaStreak } from '../japa/japaHistory';
-import { cleanDhyanaDays, longestDhyanaStreak } from '../meditation/dhyanaHistory';
+import { cleanDhyanaDays, dhyanaMinutes, longestDhyanaStreak } from '../meditation/dhyanaHistory';
 import { type DailyPlace, type Tri, addDays, dateKey, fromKey, readJson, writeJson, announceDailyChange } from './dailyCommon';
 
 export const VRAT_KEPT_KEY = 'divyajyoti_vrat_kept_v1';
@@ -166,7 +166,8 @@ export function buildJourney(
 
   const japaStreak = longestJapaStreak(japa);
   const dhyanStreak = longestDhyanaStreak(dhyan);
-  const dhyanMin = Math.round(dhyanSec / 60);
+  // Same rounding as the Meditation page, so both show the same minutes (a short sit is 1 minute, not 0)
+  const dhyanMin = dhyanaMinutes(dhyanSec);
   const ekadashis = Object.values(vrat).reduce((s, ids) => s + ids.filter((x) => /ekadashi/i.test(x)).length, 0);
 
   const milestones: Milestone[] = [
