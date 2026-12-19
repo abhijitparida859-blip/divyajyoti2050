@@ -251,6 +251,16 @@ const ICONS = {
       <path d="M29 33h10" stroke={C} strokeWidth="3" strokeLinecap="round" />
     </>
   ),
+  vivah: (
+    <>
+      <rect x="6" y="7" width="36" height="36" rx="5" fill={M} />
+      <path d="M11 43V24a13 13 0 0 1 26 0v19z" fill={C} />
+      <path d="M6 9c6 6 12 6 18 2 6 4 12 4 18-2" fill="none" stroke={Y} strokeWidth="3.500" strokeLinecap="round" />
+      <circle cx="20" cy="30" r="5" fill="none" stroke={O} strokeWidth="2.500" />
+      <circle cx="28" cy="30" r="5" fill="none" stroke={Y} strokeWidth="2.500" />
+      <path d="M17 39h14" stroke={M} strokeWidth="2.500" strokeLinecap="round" />
+    </>
+  ),
   print: (
     <>
       <path d="M13 5h22v11H13z" fill={C} stroke={M} strokeWidth="2" />

@@ -26,7 +26,7 @@ import { useAppearance, getThemeMeta } from '../../core/ui/appearance';
 import { DetailScreen } from '../ui/DetailScreen';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { ViralMilanCardModal } from './ViralMilanCardModal';
-import { WeddingInviteStudioModal } from './WeddingInviteStudioModal';
+import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
@@ -542,7 +542,6 @@ export const MilanMatchView: React.FC = () => {
   // ---- Share, Viral Couple Card, Rewarded Ad & Pandit Pack states ----
   const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [isViralCardOpen, setIsViralCardOpen] = useState(false);
-  const [isWeddingStudioOpen, setIsWeddingStudioOpen] = useState(false);
   const [panditPanelOpen, setPanditPanelOpen] = useState(false);
   const [rewardModal, setRewardModal] = useState<{
     open: boolean;
@@ -602,6 +601,9 @@ export const MilanMatchView: React.FC = () => {
   };
 
   const milanPairKey = `${(groom.name.trim() || 'partner1').toLowerCase()}|${groom.date}|${(bride.name.trim() || 'partner2').toLowerCase()}|${bride.date}`;
+  /** Opens the wedding invitation maker with this couple's names (the date is theirs to pick there). */
+  const openWeddingMaker = () =>
+    openVivahStudio(isSampleCouple ? undefined : { groom: groom.name.trim() || undefined, bride: bride.name.trim() || undefined });
   const currentPdfAccess = entitlementService.getMilanPdfAccess(pdfEdition, milanPairKey);
   const panditQuota = entitlementService.getKundaliPanditQuota();
 
@@ -1212,7 +1214,7 @@ export const MilanMatchView: React.FC = () => {
           <button
             type="button"
             data-testid="open-wedding-invite-studio-btn"
-            onClick={() => setIsWeddingStudioOpen(true)}
+            onClick={openWeddingMaker}
             className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 via-red-600 to-amber-400 border border-amber-300/60 px-3.5 py-2 text-[11px] font-black text-white shadow-lg shadow-rose-500/30 hover:scale-[1.02] active:scale-95 transition cursor-pointer"
           >
             <Crown className="w-3.5 h-3.5 text-dj-accent" />
@@ -1259,7 +1261,7 @@ export const MilanMatchView: React.FC = () => {
         </div>
         <button
           type="button"
-          onClick={() => setIsWeddingStudioOpen(true)}
+          onClick={openWeddingMaker}
           className="shrink-0 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-400 to-rose-400 text-slate-950 px-4 py-2 text-xs font-black shadow-lg hover:brightness-105 cursor-pointer transition"
         >
           {language === 'or' ? '✨ କାର୍ଡ ଓ ଭିଡିଓ ତିଆରି କରନ୍ତୁ' : language === 'hi' ? '✨ विवाह कार्ड व वीडियो बनाएँ' : '✨ Create Cards & 3D Video'}
@@ -3033,7 +3035,7 @@ export const MilanMatchView: React.FC = () => {
           onClear={resetPartners}
           onBook={() => setPhoneTool('report')}
           onCard={() => setIsViralCardOpen(true)}
-          onWedding={() => setIsWeddingStudioOpen(true)}
+          onWedding={openWeddingMaker}
           saved={savedMatches.map(m => ({
             id: m.id,
             label: `${localizePartnerDisplayName(m.groom.name, 'groom', language)} ♡ ${localizePartnerDisplayName(m.bride.name, 'bride', language)}`,
@@ -3186,20 +3188,10 @@ export const MilanMatchView: React.FC = () => {
         isLoveMode={matchMode === 'love'}
         onOpenWeddingStudio={() => {
           setIsViralCardOpen(false);
-          setIsWeddingStudioOpen(true);
+          openWeddingMaker();
         }}
       />
 
-      {/* ============ ROYAL WEDDING & RING CEREMONY CARDS + 9:16 3D VIDEO STUDIO ============ */}
-      <WeddingInviteStudioModal
-        open={isWeddingStudioOpen}
-        onClose={() => setIsWeddingStudioOpen(false)}
-        result={result}
-        pairKey={milanPairKey}
-        groomCity={groomCityDisplay}
-        brideCity={brideCityDisplay}
-        stateEn={groom.loc.state?.en || inferStateFromLocation(groom.loc)}
-      />
 
       {/* ============ OPT-IN REWARDED VIDEO AD UNLOCK MODAL ============ */}
       <RewardedAdModal

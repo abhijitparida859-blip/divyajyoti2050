@@ -1,1 +1,0 @@
-import{g1 as e,j as a,g2 as t}from"./index-BvcDV3JW.js";function m({kind:r}){const s=e.find(n=>n.sceneKind===r&&!n.premium)??e[0];return a.jsx(t,{frame:s,className:"rounded-none"})}export{m as default};

@@ -28,6 +28,7 @@ import {
 } from './core/jataka/daily_horoscope_service';
 import { OPEN_COMPASS_EVENT } from './core/ui/compass';
 import { OPEN_PRINT_STUDIO_EVENT } from './core/ui/printStudio';
+import { OPEN_VIVAH_STUDIO_EVENT } from './core/ui/vivahStudio';
 import { OPEN_JOURNEY_EVENT, OPEN_TITHI_YAAD_EVENT } from './core/ui/dailyScreens';
 import { useDailyReminderSync } from './core/daily/useDailyReminderSync';
 import { useBackToClose } from './core/ui/useBackToClose';
@@ -43,6 +44,7 @@ const CalmStudio = lazy(() => import('./components/meditation/CalmStudio').then(
 const SmartVedicTodo = lazy(() => import('./components/todo/SmartVedicTodo').then(m => ({ default: m.SmartVedicTodo })));
 const FullCompass = lazy(() => import('./components/compass/FullCompass').then(m => ({ default: m.FullCompass })));
 const CalendarPrintStudio = lazy(() => import('./components/print/CalendarPrintStudio').then(m => ({ default: m.CalendarPrintStudio })));
+const VivahInviteStudio = lazy(() => import('./components/wedding/VivahInviteStudio').then(m => ({ default: m.VivahInviteStudio })));
 const TithiYaadScreen = lazy(() => import('./components/daily/TithiYaadScreen').then(m => ({ default: m.TithiYaadScreen })));
 const JourneyScreen = lazy(() => import('./components/daily/JourneyScreen').then(m => ({ default: m.JourneyScreen })));
 const AdvancePalmReader = lazy(() => import('./components/palm/AdvancePalmReader').then(m => ({ default: m.AdvancePalmReader })));
@@ -362,6 +364,19 @@ const MainAppContent: React.FC = () => {
     return () => window.removeEventListener(OPEN_PRINT_STUDIO_EVENT, open);
   }, []);
 
+  // Wedding card and video maker: opened from any page with openVivahStudio()
+  const [vivahOpen, setVivahOpen] = useState(false);
+  const [vivahKey, setVivahKey] = useState(0);
+  useBackToClose(vivahOpen, 'djVivah', () => setVivahOpen(false));
+  useEffect(() => {
+    const open = () => {
+      setVivahKey((k) => k + 1);
+      setVivahOpen(true);
+    };
+    window.addEventListener(OPEN_VIVAH_STUDIO_EVENT, open);
+    return () => window.removeEventListener(OPEN_VIVAH_STUDIO_EVENT, open);
+  }, []);
+
   // Family Tithi dates and the vrat / japa journey: opened from any page
   const [tithiYaadOpen, setTithiYaadOpen] = useState(false);
   const [journeyOpen, setJourneyOpen] = useState(false);
@@ -457,6 +472,14 @@ const MainAppContent: React.FC = () => {
         <ErrorBoundary language={language}>
           <Suspense fallback={null}>
             <CalendarPrintStudio onClose={() => setPrintOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
+      {vivahOpen && (
+        <ErrorBoundary language={language}>
+          <Suspense fallback={null}>
+            <VivahInviteStudio key={vivahKey} onClose={() => setVivahOpen(false)} />
           </Suspense>
         </ErrorBoundary>
       )}

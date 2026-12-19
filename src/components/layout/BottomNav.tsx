@@ -18,6 +18,7 @@ import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
 import { openCompass } from '../../core/ui/compass';
 import { openPrintStudio } from '../../core/ui/printStudio';
 import { openJourney, openTithiYaad } from '../../core/ui/dailyScreens';
+import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { SevaMenu } from './SevaMenu';
 import type { NavTab } from './NavigationBar';
 
@@ -159,6 +160,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
               if (item.action === 'print') openPrintStudio();
               else if (item.action === 'tithiYaad') openTithiYaad();
               else if (item.action === 'journey') openJourney();
+              else if (item.action === 'vivah') openVivahStudio();
               else openCompass();
               return;
             }
