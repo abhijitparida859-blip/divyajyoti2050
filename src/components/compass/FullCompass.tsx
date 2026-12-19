@@ -66,16 +66,18 @@ interface BodyProps {
   problem?: CompassProblem | null;
   onStart: () => void;
   now: Date;
+  /** The full-screen compass turns this group itself on every animation frame. */
+  dialRef?: React.Ref<SVGGElement>;
 }
 
-export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, weak, problem, onStart, now }) => {
+export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, weak, problem, onStart, now, dialRef }) => {
   const { language, formatNumber, formatTime } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const place = useMemo(() => getActiveLocationInfo(language), [language]);
   const tithi = useMemo(() => calculatePanjika(now, place.lat, place.lon).tithi, [now, place]);
   const weekday = getCivilWeekday(getIstCivilDateParts(now));
   const data = useMemo(() => computeYatraDisha(weekday, tithi.number), [weekday, tithi.number]);
-  const nextYogini = computeYatraDisha(weekday, (tithi.number % 30) + 1).yogini;
+  const nextYogini = useMemo(() => computeYatraDisha(weekday, (tithi.number % 30) + 1).yogini, [weekday, tithi.number]);
   const shool = DIGASHULA_DATA[weekday];
   const remedy = L(shool.remedyOr, shool.remedyHi, shool.remedyEn);
 
@@ -85,11 +87,11 @@ export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, weak, p
   const shown = live ? Math.round(degree / 45) % 8 : picked ?? 0;
   const shownDir = data.directions[shown];
 
-  return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 md:flex-row md:items-start md:justify-center md:gap-8">
-      <div className="relative w-full max-w-[min(26rem,58vh)] shrink-0 aspect-square md:w-1/2">
-        <svg viewBox="0 0 400 400" className="h-full w-full" role="group" aria-label={L('୮ ଦିଗର କମ୍ପାସ୍', '8 दिशाओं का कंपास', 'Compass with 8 directions')}>
-          <g style={{ transform: `rotate(${live ? -angle : 0}deg)`, transformOrigin: '200px 200px' }}>
+  // The dial's tick marks and its 8 directions change only with the language, the day, the
+  // facing direction or a tap, not with every degree; so a new degree redraws only the numbers.
+  const ring = useMemo(
+    () => (
+      <>
             <circle cx={C} cy={C} r={R_RING} fill="rgb(var(--dj-surface))" stroke="rgb(var(--dj-line))" strokeWidth="2" />
             {Array.from({ length: 72 }, (_, i) => {
               const major = i % 6 === 0;
@@ -105,28 +107,40 @@ export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, weak, p
                 </text>
               );
             })}
-            {data.directions.map((d) => {
+      </>
+    ),
+    [formatNumber]
+  );
+  const sectors = useMemo(
+    () => data.directions.map((d) => {
               const a = d.index * 45;
               const [x, y] = polar(134, a);
               // On the fixed, north-up dial the lower names are turned so that they can be read
               const flip = !live && d.index >= 3 && d.index <= 5 ? 180 : 0;
               const marks = [...(d.isDishashool ? ['!'] : []), ...(d.hasYogini ? ['●'] : [])];
+              // While the sensor turns the dial, the card follows the phone, so a tap could change
+              // nothing: the directions are buttons only on the still, north-up dial.
+              const tap = live
+                ? {}
+                : {
+                    role: 'button',
+                    tabIndex: 0,
+                    onClick: () => setPicked(d.index),
+                    onKeyDown: (e: React.KeyboardEvent) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setPicked(d.index);
+                      }
+                    },
+                    className: 'cursor-pointer outline-none',
+                  };
               return (
                 <g
                   key={d.index}
-                  role="button"
-                  tabIndex={0}
                   data-testid={`compass-disha-${d.index}`}
                   data-verdict={d.verdict}
                   aria-label={`${DISHAS[d.index].label[language]}: ${VERDICT[d.verdict].label[language]}`}
-                  onClick={() => setPicked(d.index)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setPicked(d.index);
-                    }
-                  }}
-                  className="cursor-pointer outline-none"
+                  {...tap}
                 >
                   <path d={sectorPath(d.index)} fill={VERDICT[d.verdict].fill} stroke="rgb(var(--dj-text))" strokeWidth={shown === d.index ? 5 : 0} />
                   <text x={x} y={y} fill="#fff" fontSize="18" fontWeight="700" textAnchor="middle" dominantBaseline="central" transform={`rotate(${a + flip} ${x} ${y})`}>
@@ -145,7 +159,17 @@ export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, weak, p
                   })}
                 </g>
               );
-            })}
+            }),
+    [data, language, live, shown]
+  );
+
+  return (
+    <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 md:flex-row md:items-start md:justify-center md:gap-8">
+      <div className="relative w-full max-w-[min(26rem,58vh)] shrink-0 aspect-square md:w-1/2">
+        <svg viewBox="0 0 400 400" className="h-full w-full" role="group" aria-label={L('୮ ଦିଗର କମ୍ପାସ୍', '8 दिशाओं का कंपास', 'Compass with 8 directions')}>
+          <g ref={dialRef} style={{ transform: `rotate(${live ? -angle : 0}deg)`, transformOrigin: '200px 200px', willChange: live ? 'transform' : undefined }}>
+            {ring}
+            {sectors}
             <circle cx={C} cy={C} r={R_IN - 2} fill="rgb(var(--dj-surface-2))" stroke="rgb(var(--dj-line))" strokeWidth="2" />
             {/* Red arrow: always north */}
             <path d="M200 116 L212 137 L188 137 Z" fill="#dc2626" aria-hidden="true" />
@@ -176,13 +200,13 @@ export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, weak, p
         </div>
 
         {tilted && live && (
-          <p data-testid="compass-tilted" role="status" className="rounded-2xl bg-dj-accent/15 px-4 py-2.5 font-semibold text-dj-accent">
+          <p data-testid="compass-tilted" role="status" className="rounded-2xl border border-dj-accent bg-dj-accent/15 px-4 py-2.5 font-semibold text-dj-text">
             {L('ଫୋନ୍‌କୁ ସମତଳ ଧରନ୍ତୁ, ତେବେ ଦିଗ ଠିକ୍ ଆସିବ।', 'फ़ोन को सपाट पकड़ें, तभी दिशा सही आएगी।', 'Hold the phone flat for a right reading.')}
           </p>
         )}
 
         {weak && live && !tilted && (
-          <p data-testid="compass-weak" role="status" className="rounded-2xl bg-dj-accent/15 px-4 py-2.5 font-semibold text-dj-accent">
+          <p data-testid="compass-weak" role="status" className="rounded-2xl border border-dj-accent bg-dj-accent/15 px-4 py-2.5 font-semibold text-dj-text">
             {L('ସଠିକ୍ ଦିଗ ପାଇଁ ଫୋନ୍‌କୁ ହାୱାରେ ୮ ଆକାରରେ ଘୁରାନ୍ତୁ।', 'सही दिशा के लिए फ़ोन को हवा में 8 के आकार में घुमाएँ।', 'For a right reading, move the phone in a figure of 8.')}
           </p>
         )}
@@ -269,7 +293,11 @@ export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, weak, p
 export const FullCompass: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { language } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
-  const compass = useCompass(true);
+  const dialRef = useRef<SVGGElement | null>(null);
+  // The dial turns here on every frame; React redraws only the number and the card, a few times a second.
+  const compass = useCompass(true, (a) => {
+    if (dialRef.current) dialRef.current.style.transform = `rotate(${-a}deg)`;
+  });
   const [now, setNow] = useState(() => new Date());
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
@@ -310,7 +338,7 @@ export const FullCompass: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{L('କମ୍ପାସ୍', 'कंपास', 'Compass')}</h2>
       </div>
       <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <CompassBody state={compass.state} angle={compass.angle} tilted={compass.tilted} weak={compass.weak} problem={compass.problem} onStart={compass.start} now={now} />
+        <CompassBody state={compass.state} angle={compass.angle} tilted={compass.tilted} weak={compass.weak} problem={compass.problem} onStart={compass.start} now={now} dialRef={dialRef} />
       </div>
     </div>,
     document.body
