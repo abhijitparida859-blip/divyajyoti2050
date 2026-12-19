@@ -101,8 +101,8 @@ describe('Vedic Panjika Almanac Engine', () => {
       React.createElement(I18nProvider, null, React.createElement(CalmStudio))
     );
 
-    expect(html).toContain('432Hz');
-    expect(html).toContain('136.1Hz');
+    expect(html).toContain('dhyana-orb-card');
+    expect(html).not.toMatch(/\d\s?Hz/);
   });
 
   it('calculates 100% dynamic Day & Night Choghadiyas covering entire 24 hours continuously', async () => {

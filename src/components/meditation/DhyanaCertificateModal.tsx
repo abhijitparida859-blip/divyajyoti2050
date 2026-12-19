@@ -267,8 +267,8 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
               <h2 className="text-lg font-black leading-snug text-white break-words">
                 {acharyaBrand?.studioName ||
                   (mode === 'graha_rx'
-                    ? L('କୁଣ୍ଡଳୀ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୱନି ଚିକିତ୍ସା ପ୍ରେସକ୍ରିପସନ୍', 'कुण्डली ग्रह-शांति ध्वनि चिकित्सा रिपोर्ट', 'Kundali Graha-Shanti Sound Therapy Rx')
-                    : L('ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ସାଧନା ଡିପ୍ଲୋମା', 'दिव्यज्योति ध्यान साधना डिप्लोमा', 'DivyaJyoti Verified Dhyana Sadhana Diploma'))}
+                    ? L('କୁଣ୍ଡଳୀ ଅନୁସାରେ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ', 'कुण्डली अनुसार ग्रह-शांति ध्यान', 'Graha-Shanti meditation from the Kundali')
+                    : L('ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ସାଧନା ଡିପ୍ଲୋମା', 'दिव्यज्योति ध्यान साधना डिप्लोमा', 'DivyaJyoti Dhyana Sadhana Diploma'))}
               </h2>
               {acharyaBrand && (
                 <div className="text-[10px] font-bold text-amber-100 truncate">
@@ -298,7 +298,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
                   <span className={`font-black ${activeTheme.titleInk}`}>{grahaTitle}</span>
                 </div>
                 <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
-                  <span className="font-bold text-stone-600">{L('କସ୍ମିକ୍ ନାଦ ଆବୃତ୍ତି:', 'कॉस्मिक नाद आवृत्ति:', 'Cosmic Octave Frequency:')}</span>
+                  <span className="font-bold text-stone-600">{L('ସାଥିରେ ପ୍ରାଣାୟାମ:', 'साथ में प्राणायाम:', 'Breath practice:')}</span>
                   <span className="font-black text-emerald-800">{grahaFreqLabel}</span>
                 </div>
                 {grahaMantra && (
@@ -355,7 +355,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             className="border-t border-stone-300 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[9px] text-stone-600"
           >
             <DivyaJyotiCoBrandStamp language={language} />
-            <span>{L('ଶାସ୍ତ୍ରୀୟ ଧ୍ୟାନ ଓ ପଞ୍ଚାଙ୍ଗ ପ୍ରମାଣ', 'शास्त्रीय ध्यान एवं पंचांग प्रमाण', 'DivyaJyoti Certified Record')}</span>
+            <span>{L('ଆପ୍‌ରେ ଗଣାଯାଇଥିବା ଧ୍ୟାନ ସମୟ', 'ऐप में गिना गया ध्यान समय', 'Meditation time counted in the app')}</span>
           </div>
         </div>
         }
@@ -366,7 +366,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
         passKey={mode === 'graha_rx' ? 'dhyana_graha_24h' : 'dhyana_cert_ad'}
         rewardTitle={
           mode === 'graha_rx'
-            ? L('ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ PDF ଅନଲକ୍ କରନ୍ତୁ', 'ग्रह-शांति ध्यान PDF अनलॉक करें', 'Unlock Graha-Shanti Sound Rx PDF')
+            ? L('ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ PDF ଅନଲକ୍ କରନ୍ତୁ', 'ग्रह-शांति ध्यान PDF अनलॉक करें', 'Unlock Graha-Shanti meditation PDF')
             : L('ଧ୍ୟାନ ସାଧନା ଡିପ୍ଲୋମା PDF ଅନଲକ୍ କରନ୍ତୁ', 'ध्यान साधना डिप्लोमा PDF अनलॉक करें', 'Unlock Dhyana Diploma PDF')
         }
         onClose={() => setRewardOpen(false)}

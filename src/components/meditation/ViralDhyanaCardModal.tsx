@@ -4,6 +4,7 @@ import { useI18n } from '../../localization/i18n';
 import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
+import { useBackToClose } from '../../core/ui/useBackToClose';
 
 export type ViralDhyanaTheme = 'cosmic_indigo' | 'kashi_saffron' | 'tapovan_emerald';
 
@@ -228,7 +229,7 @@ export const ViralDhyanaCardModal: React.FC<Props> = ({
       drawBox(72, 650, W - 144, 390, pal.cardStroke, 'rgba(8, 12, 26, 0.72)');
       ctx.fillStyle = '#fcd34d';
       drawFitted(
-        L('🎧 ଆଜିର ନାଦ ଓ ସ୍ୱର ତରଙ୍ଗ', '🎧 आज का पावन नाद व स्वर तरंग', '🎧 SACRED FREQUENCY RESONATED'),
+        L('🎧 ଆଜିର ଧ୍ୱନି', '🎧 आज की ध्वनि', '🎧 SOUND OF THE SESSION'),
         W / 2,
         718,
         safeW,
@@ -268,7 +269,7 @@ export const ViralDhyanaCardModal: React.FC<Props> = ({
       );
       ctx.fillStyle = '#e2e8f0';
       drawFitted(
-        L('୧୦ ପ୍ରାଣାୟାମ • ଗଙ୍ଗା-ବର୍ଷା ନାଦ • ନବଗ୍ରହ ଧ୍ୟାନ • କୁଣ୍ଡଳୀ', '१० प्राणायाम • गंगा-वर्षा नाद • नवग्रह ध्यान • कुण्डली', '10 Pranayamas • Rain & Ganga Mixer • Graha-Shanti Sound Rx'),
+        L('୧୦ ପ୍ରାଣାୟାମ • ଗଙ୍ଗା-ବର୍ଷା ନାଦ • ନବଗ୍ରହ ଧ୍ୟାନ • କୁଣ୍ଡଳୀ', '१० प्राणायाम • गंगा-वर्षा ध्वनि • नवग्रह मंत्र • कुण्डली', '10 Pranayamas • Rain & river sounds • Graha mantras'),
         106,
         1194,
         coW,
@@ -316,6 +317,8 @@ export const ViralDhyanaCardModal: React.FC<Props> = ({
     };
   }, [open, theme, practiceTitle, soundLabel, sessionMinutes, totalMinutes, streakDays, sankalpaDays, cityLabel, tithiLabel, nakshatraLabel, dateLabel, language]);
 
+  useBackToClose(open, 'dhyana-share-card', onClose);
+
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
     const onKey = (ev: KeyboardEvent) => {
@@ -359,37 +362,38 @@ export const ViralDhyanaCardModal: React.FC<Props> = ({
 
   return createPortal(
     <div
-      style={{ zIndex: 10025 }}
+      style={{ zIndex: 10040 }}
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[10025] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-[10040] bg-black/75 flex flex-col items-center justify-end sm:justify-center p-3 sm:p-5 overflow-y-auto"
     >
-      <div className="w-full max-w-lg rounded-3xl bg-slate-950 border border-amber-400/40 p-4 sm:p-5 shadow-2xl space-y-3.5">
+      <div data-testid="dhyana-card-sheet" className="w-full max-w-lg rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5 shadow-2xl space-y-3.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-amber-300 font-black text-sm">
-            <Sparkles className="w-4 h-4" />
-            <span>{L('ଧ୍ୟାନ ସାଧନା ସେୟାର୍ କାର୍ଡ', 'ध्यान साधना शेयर कार्ड', 'Sadhana WhatsApp Status Card')}</span>
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-dj-accent" />
+            <h3 className="text-sm sm:text-base font-black text-dj-text">
+              {L('ଧ୍ୟାନ ସେୟାର୍ କାର୍ଡ', 'ध्यान शेयर कार्ड', 'Meditation share card')}
+            </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-white/10 text-slate-300 hover:bg-rose-500/30 cursor-pointer"
+            className="grid h-11 w-11 place-items-center rounded-xl border border-dj-line bg-dj-surface-2 text-dj-text cursor-pointer"
+            aria-label={L('ବନ୍ଦ', 'बंद', 'Close')}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 justify-center">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(Object.keys(CARD_THEMES) as ViralDhyanaTheme[]).map(tk => (
             <button
               key={tk}
               type="button"
               onClick={() => setTheme(tk)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${
-                theme === tk
-                  ? 'border-amber-300 bg-amber-400/20 text-amber-100'
-                  : 'border-white/15 bg-white/5 text-slate-300'
+              className={`inline-flex items-center gap-1.5 min-h-[2.75rem] px-3 py-1 rounded-full border text-xs font-bold cursor-pointer ${
+                theme === tk ? 'border-dj-accent bg-dj-accent/15 text-dj-text' : 'border-dj-line bg-dj-surface-2 text-dj-muted'
               }`}
             >
               <span className={`w-2.5 h-2.5 rounded-full bg-gradient-to-br ${CARD_THEMES[tk].swatch}`} />
@@ -398,36 +402,32 @@ export const ViralDhyanaCardModal: React.FC<Props> = ({
           ))}
         </div>
 
-        {dataUrl ? (
-          <img
-            src={dataUrl}
-            alt={practiceTitle}
-            className="w-full max-h-[55vh] object-contain rounded-2xl border border-amber-400/30 bg-black"
-          />
-        ) : (
-          <div className="h-64 rounded-2xl bg-slate-900/70 grid place-items-center text-xs text-slate-400">
-            {L('କାର୍ଡ ପ୍ରସ୍ତୁତ ହେଉଛି...', 'कार्ड तैयार हो रहा है...', 'Rendering Sacred Card...')}
-          </div>
-        )}
+        <div className="rounded-2xl overflow-hidden dj-stage border border-dj-line max-h-[55vh] min-h-[12rem] flex items-center justify-center">
+          {dataUrl ? (
+            <img src={dataUrl} alt={practiceTitle} className="max-h-[54vh] w-auto object-contain rounded-xl" />
+          ) : (
+            <span className="text-xs text-dj-muted">{L('କାର୍ଡ ତିଆରି ହେଉଛି…', 'कार्ड बन रहा है…', 'Making the card…')}</span>
+          )}
+        </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            disabled={!dataUrl}
-            onClick={handleDownload}
-            className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>{L('PNG ସେଭ୍', 'PNG सेव', 'Save Status PNG')}</span>
-          </button>
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             disabled={busy || !dataUrl}
             onClick={() => void handleWhatsAppShare()}
-            className="py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-good text-dj-on-accent font-black text-xs cursor-pointer"
           >
             <MessageCircle className="w-4 h-4" />
-            <span>WhatsApp</span>
+            <span>{L('WhatsApp ସେୟାର୍', 'WhatsApp पर शेयर करें', 'Share on WhatsApp')}</span>
+          </button>
+          <button
+            type="button"
+            disabled={!dataUrl}
+            onClick={handleDownload}
+            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-accent text-dj-on-accent font-black text-xs cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>{L('ଛବି ସେଭ୍', 'फोटो सेव करें', 'Save picture')}</span>
           </button>
         </div>
       </div>

@@ -19,7 +19,19 @@ import {
 import { BreathOrb3D } from './BreathOrb3D';
 import { ViralDhyanaCardModal } from './ViralDhyanaCardModal';
 import { DhyanaCertificateModal } from './DhyanaCertificateModal';
-import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
+import { DhyanaHistoryCard } from './DhyanaHistoryCard';
+import {
+  MEDITATION_HUBS,
+  MEDITATION_SCREEN_TOOLS,
+  MeditationPhoneHome,
+  hubOfMeditationTool,
+  type MeditationHubId,
+  type MeditationToolId,
+} from './MeditationPhoneHome';
+import { DetailScreen } from '../ui/DetailScreen';
+import { useBackToClose } from '../../core/ui/useBackToClose';
+import { loadLastKundali } from '../../core/jataka/lastKundali';
+import type { VaultKundaliProfile } from '../../core/commerce/entitlementService';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
@@ -34,7 +46,6 @@ import {
   ALL_30_ODISHA_DISTRICTS,
   LOCATION_CHANGED_EVENT,
   getSavedUserLocation,
-  saveUserLocation,
 } from '../../core/geo/mobileLocationService';
 import {
   Music,
@@ -60,18 +71,92 @@ import {
   BookOpen,
   CheckCircle2,
   Compass,
-  MapPin,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
   Lock,
   Crown,
   Share2,
   FileText,
   Award,
   Sliders,
+  Eye,
+  TrendingUp,
+  History as HistoryIcon,
 } from 'lucide-react';
 
 const ALL_PROGRAMS: BreathProgram[] = [...BREATH_PROGRAMS, ...MORE_BREATH];
 const TIMER_PRESETS = [3, 5, 10, 15, 20, 30, 45, 60];
 const STATS_KEY = 'dj_sadhana_v1';
+const OWN_BREATH_KEY = 'dj_dhyana_own_breath_v1';
+
+// "My breath pattern": the user sets the count of each phase and the number of rounds; the
+// practice then runs on the same engine as the classical programs. Limits keep holds gentle.
+export interface OwnBreath {
+  inhale: number;
+  hold: number;
+  exhale: number;
+  holdEmpty: number;
+  rounds: number;
+}
+export const OWN_BREATH_LIMITS: Record<keyof OwnBreath, [number, number]> = {
+  inhale: [2, 12],
+  hold: [0, 20],
+  exhale: [2, 16],
+  holdEmpty: [0, 20],
+  rounds: [1, 20],
+};
+const OWN_BREATH_DEFAULT: OwnBreath = { inhale: 4, hold: 4, exhale: 6, holdEmpty: 0, rounds: 6 };
+
+export function clampOwnBreath(o: Partial<OwnBreath>): OwnBreath {
+  const out = { ...OWN_BREATH_DEFAULT };
+  (Object.keys(OWN_BREATH_LIMITS) as (keyof OwnBreath)[]).forEach(k => {
+    const v = Number(o[k]);
+    const [lo, hi] = OWN_BREATH_LIMITS[k];
+    if (Number.isFinite(v)) out[k] = Math.min(hi, Math.max(lo, Math.round(v)));
+  });
+  return out;
+}
+
+function loadOwnBreath(): OwnBreath {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(OWN_BREATH_KEY);
+      if (raw) return clampOwnBreath(JSON.parse(raw) as Partial<OwnBreath>);
+    }
+  } catch { /* ignore */ }
+  return { ...OWN_BREATH_DEFAULT };
+}
+
+const langDigits = (lang: 'or' | 'hi' | 'en', n: number) =>
+  String(n).replace(/[0-9]/g, d => (lang === 'or' ? '୦୧୨୩୪୫୬୭୮୯' : lang === 'hi' ? '०१२३४५६७८९' : '0123456789')[Number(d)]);
+
+export function buildOwnBreathProgram(o: OwnBreath): BreathProgram {
+  const phases: BreathProgram['phases'] = [{ kind: 'inhale', seconds: o.inhale }];
+  if (o.hold > 0) phases.push({ kind: 'hold', seconds: o.hold });
+  phases.push({ kind: 'exhale', seconds: o.exhale });
+  if (o.holdEmpty > 0) phases.push({ kind: 'holdEmpty', seconds: o.holdEmpty });
+  const count = (lang: 'or' | 'hi' | 'en') => [o.inhale, o.hold, o.exhale, o.holdEmpty].map(n => langDigits(lang, n)).join('-');
+  return {
+    id: 'own',
+    rounds: o.rounds,
+    restSec: 0,
+    phases,
+    name: { or: 'ମୋ ଶ୍ୱାସ କ୍ରମ', hi: 'मेरा श्वास क्रम', en: 'My breath pattern' },
+    goal: {
+      or: `ଆପଣଙ୍କ ନିଜ ଗଣନା ${count('or')}, ${langDigits('or', o.rounds)} ଥର।`,
+      hi: `आपकी अपनी गिनती ${count('hi')}, ${langDigits('hi', o.rounds)} बार।`,
+      en: `Your own count ${count('en')}, ${o.rounds} rounds.`,
+    },
+    source: { or: 'ଆପଣ ନିଜେ ବାଛିଥିବା ଗଣନା', hi: 'आपकी अपनी चुनी गिनती', en: 'The count you set yourself' },
+    caution: {
+      or: 'ପ୍ରଥମେ ଶ୍ୱାସ ଧରିବା ଛୋଟ ରଖନ୍ତୁ; ମୁଣ୍ଡ ବୁଲାଇଲେ ବନ୍ଦ କରନ୍ତୁ।',
+      hi: 'शुरू में साँस रोकना छोटा रखें; चक्कर आए तो रुक जाएँ।',
+      en: 'Keep the holds short at first; stop if you feel dizzy.',
+    },
+  };
+}
 
 interface RoundStep {
   kind: BreathPhaseKind;
@@ -145,24 +230,6 @@ function saveStats(s: SadhanaStats) {
   } catch { /* ignore */ }
 }
 
-const SectionHead: React.FC<{ icon: React.ReactNode; title: string; sub?: string }> = ({ icon, title, sub }) => (
-  <div className="flex items-start gap-3 mb-5">
-    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cosmic-gold to-cosmic-saffron text-cosmic-950 grid place-items-center shadow-lg shadow-cosmic-gold/20 shrink-0">{icon}</div>
-    <div className="min-w-0">
-      <h3 className="text-lg sm:text-xl font-bold font-serif bg-gradient-to-r from-cosmic-gold via-yellow-200 to-cosmic-saffron bg-clip-text text-transparent">{title}</h3>
-      {sub && <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">{sub}</p>}
-    </div>
-  </div>
-);
-
-const Tile: React.FC<{ icon: React.ReactNode; label: string; value: string; sub?: string }> = ({ icon, label, value, sub }) => (
-  <div className="rounded-2xl border border-white/10 p-3 sm:p-3.5 bg-cosmic-950/50 hover:border-cosmic-gold/40 transition-colors">
-    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-slate-400">{icon}{label}</div>
-    <div className="mt-1 text-sm sm:text-base font-bold text-slate-100 leading-tight">{value}</div>
-    {sub && <div className="text-[10px] text-slate-500 mt-0.5 truncate">{sub}</div>}
-  </div>
-);
-
 export const CalmStudio: React.FC = () => {
   const { t, language, formatNumber, formatTime, tTithiFromKey, tNakshatra, tGraha, tVaara, tYoga } = useI18n();
   const commerce = useCommerce();
@@ -172,7 +239,6 @@ export const CalmStudio: React.FC = () => {
   // ── 100% real data: today's Panchanga synced to live minute tick & All-India Location Events ──
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [locVersion, setLocVersion] = useState(0);
-  const [locPickerOpen, setLocPickerOpen] = useState(false);
 
   useEffect(() => {
     const iv = window.setInterval(() => setNowTick(Date.now()), 60000);
@@ -235,7 +301,13 @@ export const CalmStudio: React.FC = () => {
 
   // ── Personal Kundali Graha-Shanti Matcher (Vault #1 or Live Panchanga Nakshatra Lord) ──
   const kundaliMatch = useMemo(() => {
-    return computeKundaliDhyanaMatch(commerce.vault[0], activeLocation, today.nakshatra.ruler);
+    // The saved Kundali first, else the birth details last entered on the Kundali page.
+    let profile: VaultKundaliProfile | undefined = commerce.vault[0];
+    if (!profile) {
+      const last = loadLastKundali();
+      if (last) profile = { id: 'last-kundali', ...last, createdAt: last.savedAt, updatedAt: last.savedAt };
+    }
+    return computeKundaliDhyanaMatch(profile, activeLocation, today.nakshatra.ruler);
   }, [commerce.vault, activeLocation, today.nakshatra.ruler]);
 
   // ── Entitlements & Rewarded Unlock Modal ──
@@ -292,12 +364,6 @@ export const CalmStudio: React.FC = () => {
 
   const todayMin = Math.round((stats.days[dayKey(new Date())] || 0) / 60);
   const totalMin = Math.round(Object.values(stats.days).reduce((a, b) => a + b, 0) / 60);
-  const needsStreakRescue = useMemo(() => {
-    if (stats.sessions === 0 || todayMin > 0) return false;
-    const yest = new Date();
-    yest.setDate(yest.getDate() - 1);
-    return (stats.days[dayKey(yest)] || 0) === 0;
-  }, [stats, todayMin]);
 
   const last7 = useMemo(() => {
     const out: { label: string; min: number; isToday: boolean }[] = [];
@@ -321,7 +387,22 @@ export const CalmStudio: React.FC = () => {
 
   // ── Pranayama engine: rounds -> phases -> rest at 100ms precision ──
   const [selId, setSelId] = useState('p478');
-  const program = ALL_PROGRAMS.find(p => p.id === selId) || ALL_PROGRAMS[0];
+  const [ownBreath, setOwnBreath] = useState<OwnBreath>(loadOwnBreath);
+  const ownProgram = useMemo(() => buildOwnBreathProgram(ownBreath), [ownBreath]);
+  const program = selId === 'own' ? ownProgram : ALL_PROGRAMS.find(p => p.id === selId) || ALL_PROGRAMS[0];
+  const changeOwnBreath = (key: keyof OwnBreath, delta: number) => {
+    setOwnBreath(prev => {
+      const next = clampOwnBreath({ ...prev, [key]: prev[key] + delta });
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(OWN_BREATH_KEY, JSON.stringify(next));
+      } catch { /* ignore */ }
+      return next;
+    });
+    if (selId === 'own') {
+      setRunning(false);
+      setRunSt(prev => ({ round: 1, idx: 0, elapsed: 0, completed: prev.completed }));
+    }
+  };
   const [running, setRunning] = useState(false);
   const [cues, setCues] = useState(true);
   const [doneMsg, setDoneMsg] = useState(false);
@@ -398,7 +479,7 @@ export const CalmStudio: React.FC = () => {
   };
 
   const pickProgram = (id: string) => {
-    if (!entitlementService.canUseDhyanaBreath(id, FREE_BREATH_IDS)) {
+    if (id !== 'own' && !entitlementService.canUseDhyanaBreath(id, FREE_BREATH_IDS)) {
       const pName = ALL_PROGRAMS.find(x => x.id === id)?.name[language] || id;
       promptRewardUnlock(
         'dhyana_sleep_24h',
@@ -660,1206 +741,977 @@ export const CalmStudio: React.FC = () => {
     ? Math.min(2, Math.floor((1 - tPct) * activeGoalScript.cues[language].length))
     : 0;
 
-  return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* ═══ COMPACT GOAL-LAUNCH HERO & ALL-INDIA ACCESS BAR ═══ */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-cosmic-900/95 via-cosmic-800/85 to-cosmic-900/95 border border-cosmic-gold/30 rounded-3xl p-5 sm:p-6 shadow-2xl backdrop-blur-md animate-cosmic-rise space-y-4">
-        <div className="absolute -top-20 -right-16 w-64 h-64 bg-cosmic-gold/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-cosmic-gold text-xs font-semibold uppercase tracking-[0.22em] mb-1">
-              <Music className="w-4 h-4 text-cosmic-saffron shrink-0" />
-              <span>{t('meditation_studio')}</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-wider ${
-                isPro
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                  : hasMixerUnlock || hasSleepUnlock
-                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-                  : 'bg-white/10 text-slate-300 border border-white/15'
-              }`}>
-                {isAppAllFree()
-                  ? L('ମାଗଣା', 'मुफ़्त', 'Free')
-                  : isPro
-                  ? 'PRO'
-                  : hasMixerUnlock || hasSleepUnlock
-                  ? L('ମିକ୍ସର୍ ଅନଲକ୍', 'मिक्सर अनलॉक', 'PASS ACTIVE')
-                  : L('₹୨୯ ନିଦ୍ରା/ମିକ୍ସର୍', '₹२९ निद्रा/मिक्सर', '₹29 Sleep & Mix')}
-              </span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold font-serif bg-gradient-to-r from-white via-cosmic-gold to-cosmic-saffron bg-clip-text text-transparent">
-              {t('meditation_hero_title')}
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">{t('meditation_hero_sub')}</p>
-          </div>
+  // ── Phone layout (< 1024px): one short home and one tool screen at a time ──
+  const [isPhone, setIsPhone] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? !window.matchMedia('(min-width: 1024px)').matches
+      : false
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const on = () => setIsPhone(!mq.matches);
+    on();
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  const [phoneTool, setPhoneTool] = useState<MeditationToolId | null>(null);
+  useBackToClose(isPhone && phoneTool !== null, 'dhyana-tool', () => setPhoneTool(null));
+  const openHub = (id: MeditationHubId) => {
+    const hub = MEDITATION_HUBS.find(h => h.id === id);
+    if (hub) setPhoneTool(hub.tools[0].id);
+  };
+  /** On a phone, closes the tool screen so the breath card with the orb is in view. */
+  const backToOrb = () => {
+    if (isPhone) setPhoneTool(null);
+  };
+  const startPractice = () => {
+    setDoneMsg(false);
+    setRunSt(prev => ({ round: 1, idx: 0, elapsed: 0, completed: prev.completed }));
+    setRunning(true);
+    backToOrb();
+  };
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setLocPickerOpen(true)}
-              data-testid="dhyana-city-picker-btn"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/25 text-xs font-bold transition-all cursor-pointer"
-            >
-              <MapPin className="w-3.5 h-3.5 text-emerald-300" />
-              <span>{activeCityLabel}</span>
-            </button>
-
-            <div className="hidden sm:grid w-14 h-14 rounded-2xl place-items-center bg-gradient-to-br from-cosmic-gold/20 to-cosmic-saffron/20 border border-cosmic-gold/40 shadow-lg shadow-cosmic-gold/10 shrink-0">
-              <span className="text-2xl font-bold text-cosmic-gold">{language === 'or' ? 'ଓଁ' : 'ॐ'}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Goal Quick-Launch Pills */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
-          {GUIDED_DHYANA_SCRIPTS.map(goal => {
-            const locked =
-              (goal.id === 'deep_sleep' && !hasSleepUnlock) ||
-              (goal.id === 'graha_shanti' && !hasGrahaUnlock);
-            const active = activeGoalId === goal.id;
-            return (
-              <button
-                key={goal.id}
-                type="button"
-                data-testid={`dhyana-goal-${goal.id}`}
-                onClick={() => launchQuickGoal(goal.id)}
-                className={`text-left p-3 rounded-2xl border transition-all cursor-pointer ${
-                  active
-                    ? 'bg-gradient-to-r from-cosmic-gold/20 to-cosmic-saffron/15 border-cosmic-gold text-amber-100 shadow-lg'
-                    : 'bg-cosmic-950/60 border-white/10 hover:border-cosmic-gold/40 text-slate-200'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1 text-xs font-bold">
-                  <span className="truncate">{goal.title[language]}</span>
-                  {locked && <Lock className="w-3 h-3 text-amber-300 shrink-0" />}
-                </div>
-                <div className="text-[10px] text-slate-400 mt-0.5 truncate">{goal.subtitle[language]}</div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Active Guided Visual Prompt Banner */}
-        {activeGoalScript && (
-          <div className="rounded-2xl bg-black/40 border border-amber-400/35 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="min-w-0">
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                {activeGoalScript.title[language]} • {formatNumber(activeStepHintIdx + 1)}/{formatNumber(activeGoalScript.cues[language].length)}
-              </span>
-              <p className="text-slate-100 font-medium mt-0.5">{activeGoalScript.cues[language][activeStepHintIdx]}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveGoalId(null)}
-              className="text-[11px] font-bold text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-white/5 cursor-pointer"
-            >
-              {L('ବନ୍ଦ', 'बंद', 'Dismiss')}
-            </button>
-          </div>
-        )}
+  const free = isAppAllFree();
+  const pick3 = (x: Record<'or' | 'hi' | 'en', string>) => x[language] ?? x.en;
+  const card = 'dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-4 sm:p-5 text-dj-text shadow-sm';
+  // A card that holds a live 3D canvas or drawing keeps its shine still: a sweeping shine repaints the
+  // whole card every frame over the canvas, which blanks some Android WebViews in a loop (see Mala).
+  const stillCard = `${card} dj-gloss-still`;
+  const chipCls = (on: boolean) =>
+    `inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] font-semibold cursor-pointer active:scale-[0.98] ${
+      on ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface-2 text-dj-text'
+    }`;
+  const btnPrimary =
+    'inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-2xl bg-dj-accent px-4 text-sm font-bold text-dj-on-accent shadow-sm cursor-pointer active:scale-[0.98]';
+  const btnSoft =
+    'inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-2xl border border-dj-line bg-dj-surface-2 px-4 text-sm font-semibold text-dj-text cursor-pointer active:scale-[0.98]';
+  const priceTag = (or: string, hi: string, en: string) =>
+    free ? null : <span className="rounded-full border border-dj-accent/40 bg-dj-accent/15 px-2 py-0.5 text-[0.6875rem] font-bold text-dj-text">{L(or, hi, en)}</span>;
+  const lockIcon = (locked: boolean) => (locked ? <Lock className="h-3.5 w-3.5 shrink-0 text-dj-accent-2" aria-hidden="true" /> : null);
+  const Head = ({ icon, title, sub, tone = 'accent' }: { icon: React.ReactNode; title: string; sub?: string; tone?: string }) => (
+    <div className="mb-3 flex items-start gap-3">
+      <div className={`dj-3d-tile dj-tone-tile-${tone} grid h-10 w-10 shrink-0 place-items-center rounded-2xl`}>{icon}</div>
+      <div className="min-w-0">
+        <h3 className="text-base font-bold leading-tight text-dj-text sm:text-lg">{title}</h3>
+        {sub && <p className="mt-0.5 text-[0.8125rem] leading-snug text-dj-muted">{sub}</p>}
       </div>
+    </div>
+  );
+  const Stat = ({ id, icon, label, value, sub }: { id: string; icon: React.ReactNode; label: string; value: string; sub?: string }) => (
+    <div data-testid={`dhyana-stat-${id}`} className="min-w-0 rounded-2xl border border-dj-line bg-dj-surface-2 p-2.5">
+      <div className="flex items-center gap-1 text-[0.6875rem] font-semibold text-dj-muted">
+        {icon}
+        <span className="truncate">{label}</span>
+      </div>
+      <div className="mt-0.5 truncate text-[0.9375rem] font-bold leading-tight text-dj-text">{value}</div>
+      {sub && <div className="truncate text-[0.6875rem] text-dj-muted">{sub}</div>}
+    </div>
+  );
+  const pakshaLabel = language === 'or' ? (today.tithi.paksha === 'Shukla' ? 'ଶୁକ୍ଳ' : 'କୃଷ୍ଣ') : language === 'hi' ? (today.tithi.paksha === 'Shukla' ? 'शुक्ल' : 'कृष्ण') : today.tithi.paksha;
+  const grahaBreathName = (ALL_PROGRAMS.find(p => p.id === kundaliMatch.preset.breathId)?.name[language]) || program.name[language];
+  const phaseTone =
+    curKind === 'inhale'
+      ? 'border-dj-accent/50 bg-dj-accent/15'
+      : curKind === 'hold' || curKind === 'holdEmpty'
+      ? 'border-dj-info/50 bg-dj-info/15'
+      : curKind === 'exhale'
+      ? 'border-dj-good/50 bg-dj-good/15'
+      : 'border-dj-line bg-dj-surface-2';
+  const shareAndCert = (
+    <div className="flex flex-wrap gap-2">
+      <button type="button" onClick={() => setShowViralCard(true)} className={btnSoft}>
+        <Share2 className="h-4 w-4 text-dj-good" aria-hidden="true" />
+        <span>{L('WhatsApp କାର୍ଡ', 'WhatsApp कार्ड', 'WhatsApp card')}</span>
+      </button>
+      <button type="button" onClick={() => setCertModal({ open: true, mode: 'diploma' })} className={btnSoft}>
+        <Award className="h-4 w-4 text-dj-accent" aria-hidden="true" />
+        <span>{free ? L('ପ୍ରମାଣପତ୍ର PDF', 'प्रमाणपत्र PDF', 'Certificate PDF') : L('ପ୍ରମାଣପତ୍ର PDF (₹୧୯)', 'प्रमाणपत्र PDF (₹१९)', 'Certificate PDF (₹19)')}</span>
+      </button>
+    </div>
+  );
 
-      {/* ═══ TODAY: 100% REAL PANCHANGA + KUNDALI GRAHA-SHANTI PRESCRIPTION ═══ */}
-      <section className="bg-cosmic-900/60 border border-cosmic-gold/20 rounded-3xl p-5 sm:p-6 backdrop-blur-md shadow-xl animate-cosmic-rise" style={{ animationDelay: '60ms' }}>
-        <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
-          <SectionHead icon={<Sparkles className="w-5 h-5" />} title={t('ms_today_title')} sub={`${t('tithi')} • ${t('nakshatra')} • ${t('vaara')}`} />
-          <button
-            type="button"
-            onClick={() => setLocPickerOpen(true)}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20 transition-all shrink-0 cursor-pointer"
-          >
-            <MapPin className="w-3.5 h-3.5" />
-            <span>{activeCityLabel}</span>
-            <span className="text-emerald-200/70 font-mono text-[10px]">({formatNumber(activeLocation.lat.toFixed(2))}°N, {formatNumber(activeLocation.lon.toFixed(2))}°E)</span>
-          </button>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <Tile icon={<MoonStar className="w-3.5 h-3.5" />} label={t('tithi')} value={tTithiFromKey(today.tithi.nameKey)} sub={`${formatNumber(today.tithi.percentage)}%`} />
-          <Tile icon={<Sparkles className="w-3.5 h-3.5" />} label={t('nakshatra')} value={tNakshatra(today.nakshatra.nameKey)} sub={`${t('pada_label')} ${formatNumber(today.nakshatra.pada)} • ${t('ruler_label')} ${tGraha(today.nakshatra.ruler)}`} />
-          <Tile icon={<Sun className="w-3.5 h-3.5" />} label={t('vaara')} value={tVaara(today.vaara)} sub={tYoga(today.yoga.nameKey)} />
-          <Tile icon={<Sunrise className="w-3.5 h-3.5" />} label={t('sunrise')} value={formatTime(today.sunrise)} />
-          <Tile icon={<Sunset className="w-3.5 h-3.5" />} label={t('sunset')} value={formatTime(today.sunset)} />
-          <Tile
-            icon={<Moon className="w-3.5 h-3.5" />}
-            label={t('moon_phase')}
-            value={`${formatNumber(Math.round(today.moonPhase * 100))}%`}
-            sub={`${t('paksha_label')}: ${language === 'or' ? (today.tithi.paksha === 'Shukla' ? 'ଶୁକ୍ଳ' : 'କୃଷ୍ଣ') : language === 'hi' ? (today.tithi.paksha === 'Shukla' ? 'शुक्ल' : 'कृष्ण') : today.tithi.paksha}`}
-          />
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] px-3 py-1.5 rounded-full bg-cosmic-celestial/10 border border-cosmic-celestial/30 text-sky-200">
-            <Clock className="w-3.5 h-3.5" /> {t('brahma_muhurta')}: {formatTime(today.muhurtas.brahmaMuhurta.start)} – {formatTime(today.muhurtas.brahmaMuhurta.end)}
+  // ═══ Header (wide screens): title, Om and what the page holds ═══
+  const secHeader = (
+    <div data-testid="dhyana-header" className={`${card} flex flex-wrap items-center justify-between gap-3`}>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2 text-[0.75rem] font-semibold text-dj-muted">
+          <Music className="h-4 w-4 text-dj-accent" aria-hidden="true" />
+          <span>{L('ଧ୍ୟାନ ଓ ପ୍ରାଣାୟାମ', 'ध्यान व प्राणायाम', 'Meditation & breathing')}</span>
+          <span className="rounded-full border border-dj-line bg-dj-surface-2 px-2 py-0.5 text-[0.6875rem] font-bold text-dj-text">
+            {free
+              ? L('ମାଗଣା', 'मुफ़्त', 'Free')
+              : isPro
+              ? 'PRO'
+              : hasMixerUnlock || hasSleepUnlock
+              ? L('ମିକ୍ସର୍ ଅନଲକ୍', 'मिक्सर अनलॉक', 'Pass active')
+              : L('₹୨୯ ନିଦ୍ରା/ମିକ୍ସର୍', '₹२९ निद्रा/मिक्सर', '₹29 Sleep & Mix')}
           </span>
-          {localizedFestivals.map(f => (
-            <span key={f} className="inline-flex items-center gap-1.5 text-[11px] px-3 py-1.5 rounded-full bg-cosmic-gold/10 border border-cosmic-gold/30 text-cosmic-gold">
-              <Flame className="w-3.5 h-3.5" /> {f}
+        </div>
+        <h2 className="mt-1 text-xl font-bold text-dj-text sm:text-2xl">{L('ଶ୍ୱାସ, ଧ୍ୟାନ ଓ ଶାନ୍ତ ନାଦ', 'श्वास, ध्यान व शांत नाद', 'Breath, meditation and calm sounds')}</h2>
+        <p className="mt-0.5 text-[0.8125rem] text-dj-muted">
+          {L('ସବୁ ଧ୍ୱନି ଏହି ଫୋନରେ ତିଆରି ହୁଏ; ଇଣ୍ଟରନେଟ୍ ଦରକାର ନାହିଁ।', 'सारी ध्वनियाँ इसी फ़ोन पर बनती हैं; इंटरनेट की ज़रूरत नहीं।', 'Every sound is made on this phone; no internet needed.')}
+        </p>
+      </div>
+      <div className="dj-3d-tile dj-tone-tile-accent grid h-14 w-14 shrink-0 place-items-center rounded-2xl">
+        <span className="text-2xl font-bold">{language === 'or' ? 'ଓଁ' : 'ॐ'}</span>
+      </div>
+    </div>
+  );
+
+  // ═══ Breath card: 3D orb with the live count (phone hero; wide screens beside the programs) ═══
+  const secOrb = (
+    <section data-testid="dhyana-orb-card" className={`${stillCard} space-y-3`}>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          data-testid="dhyana-hero-practice"
+          onClick={() => (isPhone ? setPhoneTool('practice') : undefined)}
+          className="flex min-h-[2.75rem] min-w-0 flex-1 items-center gap-2 rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-left cursor-pointer"
+        >
+          <Wind className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold text-dj-text">{program.name[language]}</span>
+            <span className="block truncate text-[0.6875rem] text-dj-muted">
+              {t('ms_round_label')} {formatNumber(runSt.round)}/{formatNumber(program.rounds)} · {formatNumber(Math.max(1, Math.round(totalProgramSeconds(program) / 60)))} {t('ms_min_label')}
             </span>
-          ))}
-        </div>
-        <div className="mt-4 grid md:grid-cols-2 gap-3">
-          <div className="flex gap-3 items-start bg-gradient-to-r from-cosmic-gold/10 via-cosmic-gold/5 to-transparent border border-cosmic-gold/25 rounded-2xl p-4">
-            <div className="w-9 h-9 rounded-xl bg-cosmic-gold/15 border border-cosmic-gold/40 grid place-items-center text-cosmic-gold shrink-0 mt-0.5">🪔</div>
-            <div className="min-w-0">
-              <b className="text-[11px] uppercase tracking-[0.2em] text-cosmic-gold">{t('ms_rec_label')}</b>
-              <p className="text-sm text-slate-200 mt-1 leading-relaxed">{t(recKey)}</p>
-            </div>
-          </div>
-
-          {/* Kundali Graha-Shanti Recommendation Bridge (#jataka <-> #meditation) */}
-          <div className="flex flex-col justify-between gap-2 bg-gradient-to-r from-indigo-500/15 via-purple-500/10 to-transparent border border-indigo-400/35 rounded-2xl p-4">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <b className="text-[11px] uppercase tracking-[0.16em] text-indigo-300">
-                  {kundaliMatch.source === 'vault_chart'
-                    ? L(`କୁଣ୍ଡଳୀ ଗ୍ରହ-ଶାନ୍ତି (${kundaliMatch.nativeName})`, `कुण्डली ग्रह-शांति (${kundaliMatch.nativeName})`, `Kundali Rx (${kundaliMatch.nativeName})`)
-                    : L('ଆଜିର ନକ୍ଷତ୍ର ଗ୍ରହ-ଶାନ୍ତି ନାଦ', 'आज का नक्षत्र ग्रह-शांति नाद', "Today's Nakshatra Graha Rx")}
-                </b>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
-                  {tGraha(kundaliMatch.primaryGraha)} • {formatNumber(kundaliMatch.preset.carrierHz)}Hz
-                </span>
-              </div>
-              <p className="text-xs text-slate-200 mt-1 leading-relaxed">
-                {kundaliMatch.preset.mantra[language]} — {kundaliMatch.preset.benefit[language]}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => toggleGrahaTone(kundaliMatch.preset.id)}
-                className="px-3 py-1.5 rounded-xl bg-indigo-500/25 border border-indigo-400/45 text-indigo-100 text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:bg-indigo-500/35"
-              >
-                <Play className="w-3 h-3 fill-current" />
-                <span>{L('ଗ୍ରହ ସ୍ୱର ଶୁଣନ୍ତୁ', 'ग्रह स्वर सुनें', 'Play Graha Frequency')}</span>
-              </button>
-              <button
-                type="button"
-                data-testid="dhyana-graha-pdf-btn"
-                onClick={() => setCertModal({ open: true, mode: 'graha_rx' })}
-                className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:bg-amber-500/30"
-              >
-                <FileText className="w-3 h-3" />
-                <span>{hasGrahaUnlock ? L('ଗ୍ରହ PDF', 'ग्रह PDF', 'Graha Rx PDF') : L('₹୪୯ ଗ୍ରହ PDF', '₹४९ ग्रह PDF', '₹49 Graha Rx PDF')}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══ PRANAYAMA 3D + SACRED VISUALIZER MODES ═══ */}
-      <section className="bg-cosmic-900/60 border border-cosmic-gold/20 rounded-3xl p-5 sm:p-6 backdrop-blur-md shadow-xl animate-cosmic-rise" style={{ animationDelay: '120ms' }}>
-        <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
-          <SectionHead icon={<Wind className="w-5 h-5" />} title={t('ms_pranayama_title')} sub={t('ms_pranayama_sub')} />
-          <div className="flex flex-wrap gap-1.5">
-            {VISUALIZER_THEMES.map(vt => {
-              const locked = !vt.isFree && !hasSleepUnlock;
-              const active = vizTheme === vt.id;
-              return (
-                <button
-                  key={vt.id}
-                  type="button"
-                  data-testid={`dhyana-viz-${vt.id}`}
-                  onClick={() => pickVisualizerTheme(vt.id, vt.isFree)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 border transition-all cursor-pointer ${
-                    active
-                      ? 'bg-cosmic-gold text-cosmic-950 border-cosmic-gold'
-                      : 'bg-cosmic-950/60 text-slate-300 border-white/15 hover:border-cosmic-gold/40'
-                  }`}
-                >
-                  <span>{vt.icon}</span>
-                  <span>{vt.name[language]}</span>
-                  {locked && <Lock className="w-3 h-3 text-amber-300" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="grid lg:grid-cols-2 gap-6 items-start">
-          {/* programs + controls */}
-          <div className="space-y-4">
-            <div>
-              <div className="text-[10px] uppercase tracking-[0.2em] text-slate-500 mb-2">{t('ms_programs_label')} ({formatNumber(ALL_PROGRAMS.length)})</div>
-              <div className="flex flex-wrap gap-2">
-                {ALL_PROGRAMS.map(p => {
-                  const locked = !entitlementService.canUseDhyanaBreath(p.id, FREE_BREATH_IDS);
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => pickProgram(p.id)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer ${selId === p.id ? 'bg-gradient-to-r from-cosmic-gold to-cosmic-saffron text-cosmic-950 shadow-lg shadow-cosmic-gold/20' : 'bg-white/5 border border-white/10 text-slate-300 hover:border-cosmic-gold/40 hover:text-cosmic-gold'}`}
-                    >
-                      <span>{p.name[language]}</span>
-                      {locked && <Lock className="w-3 h-3 text-amber-300" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="bg-cosmic-950/60 border border-cosmic-gold/15 rounded-2xl p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <b className="text-cosmic-gold font-serif text-base">{program.name[language]}</b>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-cosmic-amethyst/20 text-purple-200 border border-cosmic-amethyst/40 whitespace-nowrap">
-                  {t('ms_round_label')} {formatNumber(runSt.round)}/{formatNumber(program.rounds)}
-                </span>
-              </div>
-              <p className="text-xs text-slate-300">{program.goal[language]}</p>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                <span className="text-slate-500">{t('ms_phases_label')}: </span>
-                {program.phases.map(ph => `${PHASE_LABEL[ph.kind][language]} ${formatNumber(ph.seconds)} ${t('ms_sec')}`).join(' • ')}
-                {program.cyclesPerRound && program.cyclesPerRound > 1 && ` (×${formatNumber(program.cyclesPerRound)})`}
-                {program.holdAfterCyclesSec ? ` • ${PHASE_LABEL.hold[language]} ${formatNumber(program.holdAfterCyclesSec)} ${t('ms_sec')}` : ''}
-                {' — '}{PHASE_LABEL.rest[language]} {formatNumber(program.restSec)} {t('ms_sec')}
-              </p>
-              <p className="text-[10px] italic text-slate-500">{t('ms_source_label')}: {program.source[language]}</p>
-              {program.caution && (
-                <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
-                  ⚠️ {t('ms_caution_label')}: {program.caution[language]}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  if (doneMsg) setDoneMsg(false);
-                  setRunning(r => !r);
-                }}
-                className="px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all active:scale-95 bg-gradient-to-r from-cosmic-gold to-cosmic-saffron text-cosmic-950 shadow-lg shadow-cosmic-gold/20 cursor-pointer"
-              >
-                {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />} {running ? t('ms_pause') : t('ms_start')}
-              </button>
-              <button
-                type="button"
-                onClick={resetRun}
-                className="px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 bg-white/5 border border-white/15 text-slate-300 hover:border-cosmic-gold/40 transition-all active:scale-95 cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" /> {t('ms_reset')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setCues(c => !c)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 border transition-all active:scale-95 cursor-pointer ${cues ? 'bg-cosmic-celestial/10 border-cosmic-celestial/40 text-sky-300' : 'bg-white/5 border-white/15 text-slate-500'}`}
-              >
-                {cues ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />} {t('ms_cues_label')}
-              </button>
-            </div>
-            {doneMsg && (
-              <div className="text-sm text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3 animate-cosmic-rise space-y-2.5">
-                <div>✅ {t('ms_done')}</div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowViralCard(true)}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                    <span>{L('WhatsApp କାର୍ଡ ସେୟାର୍', 'WhatsApp कार्ड शेयर', 'Share Peace Card')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCertModal({ open: true, mode: 'diploma' })}
-                    className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Award className="w-3.5 h-3.5" />
-                    <span>{L('ସାଧନା ଡିପ୍ଲୋମା PDF', 'साधना डिप्लोमा PDF', 'Sadhana Diploma PDF')}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-          {/* 3D breath orb */}
-          <div className="relative">
-            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 rounded-full bg-cosmic-gold/10 blur-3xl pointer-events-none" />
-            <div className="relative">
-              <BreathOrb3D phase={curKind} progress={phasePct} running={running} theme={vizTheme} />
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="flex flex-col items-center justify-center w-40 h-40 rounded-full bg-cosmic-950/70 backdrop-blur-[3px] border border-cosmic-gold/30 shadow-2xl px-3 py-2 text-center">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-cosmic-gold leading-tight">
-                    {PHASE_LABEL[curKind][language]}
-                  </span>
-                  <span className="text-3xl sm:text-4xl font-black font-serif leading-none my-1 bg-gradient-to-b from-white via-amber-100 to-cosmic-gold bg-clip-text text-transparent drop-shadow-md">
-                    {formatNumber(Math.max(1, Math.ceil(curSec - runSt.elapsed)))}
-                  </span>
-                  <span className="text-[10px] text-amber-200 font-semibold leading-snug line-clamp-2">
-                    {PHASE_ACTION_HINT[curKind][language]}
-                  </span>
-                  <span className="text-[9px] text-slate-400 mt-0.5 whitespace-nowrap">
-                    {activeStep.strokeIndex && program.cyclesPerRound
-                      ? `${formatNumber(activeStep.strokeIndex)}/${formatNumber(program.cyclesPerRound)} • `
-                      : ''}
-                    {t('ms_round_label')} {formatNumber(runSt.round)}/{formatNumber(program.rounds)}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className="h-1.5 bg-white/10 rounded-full overflow-hidden mx-4 mt-2">
-              <div className="h-full bg-gradient-to-r from-cosmic-gold to-cosmic-saffron transition-[width] duration-100 ease-linear rounded-full" style={{ width: `${phasePct * 100}%` }} />
-            </div>
-
-            <div className="mt-3.5 mx-auto max-w-xs text-center">
-              <div className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all shadow-md flex items-center justify-center gap-1.5 ${
-                curKind === 'inhale' ? 'bg-amber-500/20 border-amber-400/50 text-amber-200 shadow-amber-500/10' :
-                curKind === 'hold' || curKind === 'holdEmpty' ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200 shadow-indigo-500/10' :
-                curKind === 'exhale' ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200 shadow-cyan-500/10' :
-                'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 shadow-emerald-500/10'
-              }`}>
-                <span>{running ? '🌀' : '🧘'}</span>
-                <span>{PHASE_ACTION_HINT[curKind][language]}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ═══ INTERACTIVE DETAILED PRANAYAMA MASTER GUIDE ═══ */}
-        <div className="mt-6 pt-6 border-t border-white/10 space-y-4">
-          <div className="flex items-center justify-between flex-wrap gap-2.5">
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-cosmic-gold" />
-              <h4 className="text-sm sm:text-base font-bold text-slate-100 font-serif">
-                {language === 'or' ? `"${program.name.or}" — ଅଭ୍ୟାସ ବିଧି ଓ ଶାସ୍ତ୍ରୋକ୍ତ ଲାଭ` :
-                 language === 'hi' ? `"${program.name.hi}" — अभ्यास विधि एवं स्वास्थ्य लाभ` :
-                 `How to Practice "${program.name.en}" & Proven Benefits`}
-              </h4>
-            </div>
-            <div className="flex flex-wrap gap-1 bg-cosmic-950/80 p-1 rounded-xl border border-white/10 text-xs">
-              <button
-                type="button"
-                onClick={() => setActiveGuideTab('steps')}
-                className={`px-3 py-1 rounded-lg font-semibold transition-all ${
-                  activeGuideTab === 'steps' ? 'bg-cosmic-gold text-cosmic-950 shadow' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {language === 'or' ? '📋 ପ୍ରଣାଳୀ ଓ ବିଧି' : language === 'hi' ? '📋 अभ्यास विधि' : '📋 How-To Steps'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveGuideTab('benefits')}
-                className={`px-3 py-1 rounded-lg font-semibold transition-all ${
-                  activeGuideTab === 'benefits' ? 'bg-cosmic-gold text-cosmic-950 shadow' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {language === 'or' ? '✨ ଶାସ୍ତ୍ରୋକ୍ତ ଲାଭ' : language === 'hi' ? '✨ स्वास्थ्य लाभ' : '✨ Benefits'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveGuideTab('posture')}
-                className={`px-3 py-1 rounded-lg font-semibold transition-all ${
-                  activeGuideTab === 'posture' ? 'bg-cosmic-gold text-cosmic-950 shadow' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {language === 'or' ? '🧘 ଆସନ ଓ ସମୟ' : language === 'hi' ? '🧘 आसन व समय' : '🧘 Posture & Time'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveGuideTab('orbGuide')}
-                className={`px-3 py-1 rounded-lg font-semibold transition-all ${
-                  activeGuideTab === 'orbGuide' ? 'bg-cosmic-gold text-cosmic-950 shadow' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {language === 'or' ? '🔮 ୩ଡି ମଣ୍ଡଳ ଗାଇଡ୍' : language === 'hi' ? '🔮 ३डी मंडल गाइड' : '🔮 3D Orb Guide'}
-              </button>
-            </div>
-          </div>
-
-          <div className="bg-cosmic-950/70 border border-cosmic-gold/15 rounded-2xl p-4 sm:p-5">
-            {activeGuideTab === 'steps' && (
-              <div className="space-y-3">
-                <div className="text-xs font-bold text-cosmic-gold uppercase tracking-wider flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  {language === 'or' ? 'ପର୍ଯ୍ୟାୟକ୍ରମେ ଅଭ୍ୟାସ ବିଧି:' : language === 'hi' ? 'क्रमबद्ध अभ्यास विधि:' : 'Step-by-Step Instructions:'}
-                </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {program.steps ? (
-                    program.steps[language].map((st, i) => (
-                      <div key={i} className="flex gap-2.5 items-start p-3 rounded-xl bg-white/[0.03] border border-white/5 text-xs text-slate-200 leading-relaxed">
-                        <span className="w-5 h-5 rounded-full bg-cosmic-gold/20 text-cosmic-gold font-bold grid place-items-center shrink-0 text-[11px]">
-                          {formatNumber(i + 1)}
-                        </span>
-                        <span>{st}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-xs text-slate-400 col-span-2">{program.goal[language]}</div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {activeGuideTab === 'benefits' && (
-              <div className="space-y-3">
-                <div className="text-xs font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {language === 'or' ? 'ଶାସ୍ତ୍ରୀୟ ଓ ଶ୍ୱାସ ପ୍ରକ୍ରିୟା ଲାଭ:' : language === 'hi' ? 'शास्त्रीय एवं स्वास्थ्य लाभ:' : 'Practice & Mindfulness Benefits:'}
-                </div>
-                <div className="grid gap-2.5 sm:grid-cols-3">
-                  {program.benefits ? (
-                    program.benefits[language].map((bf, i) => (
-                      <div key={i} className="flex gap-2.5 items-start p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-xs text-emerald-100 leading-relaxed">
-                        <span className="text-emerald-400 font-bold shrink-0">✦</span>
-                        <span>{bf}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-xs text-slate-400 col-span-3">{program.goal[language]}</div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {activeGuideTab === 'posture' && (
-              <div className="grid gap-3 sm:grid-cols-3 text-xs">
-                <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/5 space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">
-                    <Compass className="w-3.5 h-3.5 text-cosmic-gold" />
-                    {language === 'or' ? 'ଉପଯୁକ୍ତ ଆସନ ଓ ମୁଦ୍ରା' : language === 'hi' ? 'उपयुक्त आसन व मुद्रा' : 'Recommended Posture'}
-                  </span>
-                  <p className="text-slate-200 mt-1 leading-relaxed">
-                    {program.posture
-                      ? program.posture[language]
-                      : language === 'or'
-                      ? 'ସୁଖାସନରେ ସଳଖ ବସନ୍ତୁ।'
-                      : language === 'hi'
-                      ? 'सुखासन में रीढ़ सीधी रखकर बैठें।'
-                      : 'Sit tall in Sukhasana.'}
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/5 space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-cosmic-celestial" />
-                    {language === 'or' ? 'ସର୍ବୋତ୍ତମ ସମୟ' : language === 'hi' ? 'सर्वोत्तम समय' : 'Best Time to Practice'}
-                  </span>
-                  <p className="text-slate-200 mt-1 leading-relaxed">
-                    {program.bestTime
-                      ? program.bestTime[language]
-                      : language === 'or'
-                      ? 'ପ୍ରାତଃକାଳ ଖାଲି ପେଟରେ।'
-                      : language === 'hi'
-                      ? 'प्रातःकाल खाली पेट।'
-                      : 'Morning on an empty stomach.'}
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/5 space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">
-                    <Flame className="w-3.5 h-3.5 text-amber-400" />
-                    {language === 'or' ? 'ମୂଳ ଶାସ୍ତ୍ରୀୟ ଉତ୍ସ' : language === 'hi' ? 'मूल शास्त्रीय स्रोत' : 'Classical Reference'}
-                  </span>
-                  <p className="text-cosmic-gold font-medium mt-1 leading-relaxed">
-                    📜 {program.source[language]}
-                  </p>
-                  {program.caution && (
-                    <div className="mt-2 pt-2 border-t border-amber-500/20 text-amber-300 text-[11px]">
-                      ⚠️ {program.caution[language]}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {activeGuideTab === 'orbGuide' && (
-              <div className="grid gap-3 sm:grid-cols-4 text-xs">
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200">
-                  <div className="font-bold flex items-center gap-1.5 text-xs text-amber-300">
-                    <span>🟡</span> {language === 'or' ? 'ମଣ୍ଡଳ ବୃଦ୍ଧି (ପୂରକ)' : language === 'hi' ? 'मंडल फैलाव (पूरक)' : 'Orb Expands (Inhale)'}
-                  </div>
-                  <p className="mt-1 text-[11px] text-slate-200 leading-relaxed">
-                    {language === 'or' ? 'ମଣ୍ଡଳ ବଡ଼ ହେବା ସହ ଫୁସଫୁସ ପ୍ରସାରିତ କରି ଶ୍ୱାସ ଧୀରେ ଭିତରକୁ ନିଅନ୍ତୁ।' :
-                     language === 'hi' ? 'जैसे ही मंडल बड़ा हो, फेफड़ों को फुलाते हुए शांत भाव से सांस अंदर भरें।' :
-                     'As the orb expands, steadily inhale through your nose filling your lungs.'}
-                  </p>
-                </div>
-                <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-200">
-                  <div className="font-bold flex items-center gap-1.5 text-xs text-indigo-300">
-                    <span>🔵</span> {language === 'or' ? 'ମଣ୍ଡଳ ସ୍ଥିରତା (କୁମ୍ଭକ)' : language === 'hi' ? 'मंडल ठहराव (कुंभक)' : 'Orb Glows (Hold)'}
-                  </div>
-                  <p className="mt-1 text-[11px] text-slate-200 leading-relaxed">
-                    {language === 'or' ? 'ମଣ୍ଡଳ ସ୍ଥିର ରହିବା ସମୟରେ ଶ୍ୱାସକୁ ଶାନ୍ତ ଭାବେ ଧରି ରଖନ୍ତୁ।' :
-                     language === 'hi' ? 'जब तक मंडल चमके व स्थिर रहे, सांस को भीतर बिना तनाव रोककर रखें।' :
-                     'While the orb maintains its luminous hold, calmly retain your breath.'}
-                  </p>
-                </div>
-                <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-200">
-                  <div className="font-bold flex items-center gap-1.5 text-xs text-cyan-300">
-                    <span>🟣</span> {language === 'or' ? 'ମଣ୍ଡଳ ସଙ୍କୋଚନ (ରେଚକ)' : language === 'hi' ? 'मंडल सिकुड़ना (रेचक)' : 'Orb Shrinks (Exhale)'}
-                  </div>
-                  <p className="mt-1 text-[11px] text-slate-200 leading-relaxed">
-                    {language === 'or' ? 'ମଣ୍ଡଳ ଛୋଟ ହେବା ସହ ଧୀରେ ଧୀରେ ସମ୍ପୂର୍ଣ୍ଣ ଶ୍ୱାସ ବାହାରକୁ ଛାଡ଼ନ୍ତୁ।' :
-                     language === 'hi' ? 'जैसे ही मंडल छोटा हो, नियंत्रित गति से पूरी सांस बाहर निकालें।' :
-                     'As the orb shrinks, exhale completely and smoothly.'}
-                  </p>
-                </div>
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200">
-                  <div className="font-bold flex items-center gap-1.5 text-xs text-emerald-300">
-                    <span>🔔</span> {language === 'or' ? 'ଧ୍ୱନି ସଙ୍କେତ ଘଣ୍ଟି' : language === 'hi' ? 'ध्वनि संकेत घंटी' : 'Audio Bell Chime'}
-                  </div>
-                  <p className="mt-1 text-[11px] text-slate-200 leading-relaxed">
-                    {language === 'or' ? 'ପ୍ରତି ପର୍ଯ୍ୟାୟ ପରିବର୍ତ୍ତନରେ ଏକ ସୁମଧୁର ଘଣ୍ଟି ବାଜିବ, ଯାହାଫଳରେ ଆଖି ବନ୍ଦ କରି ସାଧନା କରିହେବ।' :
-                     language === 'hi' ? 'प्रत्येक चरण बदलने पर मधुर घंटी बजेगी, जिससे आंखें बंद रखकर भी साधना कर सकते हैं।' :
-                     'A gentle temple chime rings at each transition so you can practice with closed eyes.'}
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* TIMER + SANKALPA JOURNEY */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        <section className="bg-cosmic-900/60 border border-cosmic-gold/20 rounded-3xl p-5 sm:p-6 backdrop-blur-md shadow-xl animate-cosmic-rise" style={{ animationDelay: '180ms' }}>
-          <SectionHead icon={<Timer className="w-5 h-5" />} title={t('ms_timer_title')} sub={t('ms_timer_sub')} />
-          <div className="flex flex-wrap gap-2 justify-center mb-4">
-            {TIMER_PRESETS.map(m => {
-              const lockedSleep = m >= 45 && !hasSleepUnlock;
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => pickTimer(m)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all active:scale-95 flex items-center gap-1 cursor-pointer ${timerMin === m ? 'bg-gradient-to-r from-cosmic-gold to-cosmic-saffron text-cosmic-950' : 'bg-white/5 border border-white/10 text-slate-300 hover:border-cosmic-gold/40'}`}
-                >
-                  <span>{formatNumber(m)} {t('ms_min_label')}</span>
-                  {lockedSleep && <Lock className="w-2.5 h-2.5 text-amber-300" />}
-                </button>
-              );
-            })}
-          </div>
-          <div className="relative w-44 h-44 mx-auto">
-            <svg viewBox="0 0 120 120" className="w-44 h-44 -rotate-90">
-              <defs>
-                <linearGradient id="msTimerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#FFD700" />
-                  <stop offset="100%" stopColor="#FF6F00" />
-                </linearGradient>
-              </defs>
-              <circle cx="60" cy="60" r={RING_R} fill="none" stroke="rgba(255,215,0,0.14)" strokeWidth="7" />
-              <circle
-                cx="60" cy="60" r={RING_R} fill="none" stroke="url(#msTimerGrad)" strokeWidth="7"
-                strokeDasharray={RING_C} strokeDashoffset={RING_C * (1 - tPct)}
-                className="transition-[stroke-dashoffset] duration-1000"
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-4xl font-bold font-serif bg-gradient-to-b from-white to-cosmic-gold bg-clip-text text-transparent">
-                {formatNumber(mm)}:{formatNumber(String(ss).padStart(2, '0'))}
-              </span>
-              <span className="text-[10px] uppercase tracking-[0.25em] text-slate-400 mt-1">{t('ms_timer_title')}</span>
-            </div>
-          </div>
-          <div className="flex flex-wrap justify-center gap-2 mt-4">
-            <button
-              type="button"
-              onClick={() => {
-                if (tLeft === 0) {
-                  setTLeft(timerMin * 60);
-                  setTDone(false);
-                  loggedTimer.current = 0;
-                  if (timerBell) audioSynth.playBeadClick();
-                  setTRun(true);
-                  return;
-                }
-                if (tDone) setTDone(false);
-                if (!tRun && timerBell) audioSynth.playBeadClick();
-                setTRun(r => !r);
-              }}
-              className="px-6 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all active:scale-95 bg-gradient-to-r from-cosmic-gold to-cosmic-saffron text-cosmic-950 shadow-lg shadow-cosmic-gold/20 cursor-pointer"
-            >
-              {tRun ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />} {tRun ? t('ms_pause') : t('ms_start')}
-            </button>
-            <button
-              type="button"
-              onClick={resetTimer}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 bg-white/5 border border-white/15 text-slate-300 hover:border-cosmic-gold/40 transition-all active:scale-95 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" /> {t('ms_reset')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setTimerBell(b => !b)}
-              className={`px-3 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all active:scale-95 cursor-pointer ${timerBell ? 'bg-cosmic-celestial/10 border-cosmic-celestial/40 text-sky-300' : 'bg-white/5 border-white/15 text-slate-500'}`}
-            >
-              {timerBell ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              <span>{language === 'or' ? 'ଘଣ୍ଟି' : language === 'hi' ? 'घंटी' : 'Bell'}</span>
-            </button>
-          </div>
-          {/* Sleep Auto-Fade & 5m Interval Bell Toggles */}
-          <div className="flex flex-wrap justify-center gap-2 mt-3 text-[11px]">
-            <button
-              type="button"
-              onClick={() => {
-                if (!hasSleepUnlock) {
-                  promptRewardUnlock(
-                    'dhyana_sleep_24h',
-                    L('ଯୋଗନିଦ୍ରା ଶୟନ ଫେଡ୍-ଆଉଟ୍ ଅନଲକ୍ କରନ୍ତୁ', 'योगनिद्रा शयन फेड-आउट अनलॉक करें', 'Unlock Sleep Audio Auto-Fade (24h)'),
-                    () => setSleepFadeMode(true)
-                  );
-                  return;
-                }
-                setSleepFadeMode(s => !s);
-              }}
-              className={`px-3 py-1.5 rounded-full border font-bold flex items-center gap-1.5 cursor-pointer ${
-                sleepFadeMode ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200' : 'bg-white/5 border-white/10 text-slate-400'
-              }`}
-            >
-              <Moon className="w-3 h-3" />
-              <span>{L('ଶୟନ ଫେଡ୍-ଆଉଟ୍', 'शयन फेड-आउट', 'Sleep Auto-Fade')}</span>
-              {!hasSleepUnlock && <Lock className="w-2.5 h-2.5 text-amber-300" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIntervalBellOn(b => !b)}
-              className={`px-3 py-1.5 rounded-full border font-bold flex items-center gap-1.5 cursor-pointer ${
-                intervalBellOn ? 'bg-amber-500/20 border-amber-400/50 text-amber-200' : 'bg-white/5 border-white/10 text-slate-400'
-              }`}
-            >
-              <Bell className="w-3 h-3" />
-              <span>{L('୫-ମିନିଟ୍ ସଙ୍କେତ', '५-मिनट घंटी', '5-Min Chime')}</span>
-            </button>
-          </div>
-
-          {tDone && (
-            <div className="mt-4 text-center text-sm text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3 animate-cosmic-rise space-y-2.5">
-              <div>{t('ms_timer_done')}</div>
-              <div className="flex flex-wrap justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowViralCard(true)}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Share2 className="w-3.5 h-3.5" />
-                  <span>{L('WhatsApp କାର୍ଡ', 'WhatsApp कार्ड', 'Share Status Card')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCertModal({ open: true, mode: 'diploma' })}
-                  className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Award className="w-3.5 h-3.5" />
-                  <span>{isAppAllFree() ? L('ଡିପ୍ଲୋମା PDF', 'डिप्लोमा PDF', 'Diploma PDF') : L('ଡିପ୍ଲୋମା PDF (₹୧୯)', 'डिप्लोमा PDF (₹१९)', 'Diploma PDF (₹19)')}</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-
-        <section className="bg-cosmic-900/60 border border-cosmic-gold/20 rounded-3xl p-5 sm:p-6 backdrop-blur-md shadow-xl animate-cosmic-rise" style={{ animationDelay: '240ms' }}>
-          <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
-            <SectionHead icon={<Trophy className="w-5 h-5" />} title={t('ms_stats_title')} />
-            <div className="flex items-center gap-1.5 bg-cosmic-950/60 p-1 rounded-xl border border-white/10 text-[11px] font-bold">
-              {([21, 40] as const).map(goalD => (
-                <button
-                  key={goalD}
-                  type="button"
-                  onClick={() => setSankalpaGoal(goalD)}
-                  className={`px-2.5 py-1 rounded-lg cursor-pointer ${sankalpaTarget === goalD ? 'bg-cosmic-gold text-cosmic-950 font-black' : 'text-slate-400'}`}
-                >
-                  {formatNumber(goalD)} {L('ଦିନ', 'दिन', 'Days')}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Tile icon={<Sparkles className="w-3.5 h-3.5" />} label={t('ms_sessions')} value={formatNumber(stats.sessions)} />
-            <Tile icon={<Flame className="w-3.5 h-3.5" />} label={t('ms_total_min')} value={formatNumber(totalMin)} />
-            <Tile icon={<Flame className="w-3.5 h-3.5" />} label={t('ms_streak')} value={`${formatNumber(streak)}/${formatNumber(sankalpaTarget)}`} />
-            <Tile icon={<Timer className="w-3.5 h-3.5" />} label={t('ms_today_min')} value={formatNumber(todayMin)} />
-          </div>
-
-          {/* 21/40-Day Sankalpa Bar */}
-          <div className="mt-4 bg-cosmic-950/60 border border-white/10 rounded-2xl p-3 space-y-2">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold text-amber-200">
-                {L(`${formatNumber(sankalpaTarget)}-ଦିନ ଧ୍ୟାନ ସଂକଳ୍ପ`, `${formatNumber(sankalpaTarget)}-दिन ध्यान संकल्प`, `${sankalpaTarget}-Day Sadhana Sankalpa`)}
-              </span>
-              <span className="font-mono font-bold text-emerald-300">
-                {formatNumber(Math.min(100, Math.round((streak / sankalpaTarget) * 100)))}%
-              </span>
-            </div>
-            <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-amber-400 to-emerald-400 rounded-full transition-all"
-                style={{ width: `${Math.min(100, Math.round((streak / sankalpaTarget) * 100))}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <div className="text-[10px] uppercase tracking-[0.2em] text-slate-500 mb-2">{t('ms_last7')}</div>
-            <div className="flex items-end justify-between gap-2 h-20">
-              {last7.map((d, i) => (
-                <div key={i} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                  <span className="text-[9px] text-slate-400">{formatNumber(d.min)}</span>
-                  <div
-                    className={`w-full rounded-t-md transition-all duration-500 ${d.isToday ? 'bg-gradient-to-t from-cosmic-saffron to-cosmic-gold' : 'bg-gradient-to-t from-cosmic-700 to-cosmic-celestial/60'}`}
-                    style={{ height: `${Math.max(4, (d.min / barMax) * 100)}%` }}
-                  />
-                  <span className={`text-[9px] ${d.isToday ? 'text-cosmic-gold font-bold' : 'text-slate-500'}`}>{formatNumber(d.label)}</span>
-                </div>
-              ))}
-            </div>
-            {stats.sessions === 0 && <p className="text-xs text-slate-500 text-center mt-2">{t('ms_no_sessions')}</p>}
-          </div>
-
-          {/* Journey Action Strip: Certificate PDF + Viral Share + Streak Saver Ad */}
-          <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap gap-2">
-            <button
-              type="button"
-              data-testid="dhyana-diploma-open-btn"
-              onClick={() => setCertModal({ open: true, mode: 'diploma' })}
-              className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-amber-500/20 border border-amber-400/45 text-amber-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-amber-500/30"
-            >
-              <Award className="w-3.5 h-3.5" />
-              <span>{L('ସାଧନା ଡିପ୍ଲୋମା PDF', 'साधना डिप्लोमा PDF', 'Sadhana Diploma PDF')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowViralCard(true)}
-              className="flex-1 min-w-[130px] py-2 px-3 rounded-xl bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-emerald-500/30"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>{L('WhatsApp କାର୍ଡ', 'WhatsApp कार्ड', 'Share Status')}</span>
-            </button>
-            {needsStreakRescue && (
-              <button
-                type="button"
-                onClick={() =>
-                  promptRewardUnlock(
-                    'dhyana_streak_rescue',
-                    L('ଗତକାଲିର ଧ୍ୟାନ ଧାରା ପୁନରୁଦ୍ଧାର କରନ୍ତୁ', 'कल की ध्यान स्ट्रीक बहाल करें', 'Restore Broken Dhyana Streak'),
-                    () => logSession(300)
-                  )
-                }
-                className="w-full py-2 px-3 rounded-xl bg-rose-500/20 border border-rose-400/45 text-rose-200 text-xs font-bold cursor-pointer"
-              >
-                🔥 {L('ଧାରା ଭାଙ୍ଗିଛି? ୧ ବିଜ୍ଞାପନରେ ପୁନଃଯୋଡ଼ନ୍ତୁ', 'स्ट्रीक टूटी? १ विज्ञापन से बहाल करें', 'Streak Broken? Restore Free (1 Ad)')}
-              </button>
-            )}
-          </div>
-        </section>
+          </span>
+          {isPhone && <ChevronRight className="h-4 w-4 shrink-0 text-dj-muted" aria-hidden="true" />}
+        </button>
+        <button
+          type="button"
+          data-testid="dhyana-cues-btn"
+          onClick={() => setCues(c => !c)}
+          aria-pressed={cues}
+          aria-label={t('ms_cues_label')}
+          className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border cursor-pointer ${cues ? 'border-dj-accent bg-dj-accent/15 text-dj-text' : 'border-dj-line bg-dj-surface-2 text-dj-muted'}`}
+        >
+          {cues ? <Volume2 className="h-5 w-5" aria-hidden="true" /> : <VolumeX className="h-5 w-5" aria-hidden="true" />}
+        </button>
       </div>
 
-      {/* SOUND LAB + LAYER-2 AMBIENT NATURE MIXER + 9 GRAHA OCTAVE */}
-      <section className="bg-cosmic-900/60 border border-cosmic-gold/20 rounded-3xl p-5 sm:p-6 backdrop-blur-md shadow-xl animate-cosmic-rise" style={{ animationDelay: '300ms' }}>
-        <SectionHead icon={<Headphones className="w-5 h-5" />} title={t('ms_sound_title')} sub={t('ms_sound_sub')} />
-
-        {/* Master Audio Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 bg-cosmic-950/60 border border-white/10 rounded-2xl p-3.5 shadow-inner">
-          <div className="flex items-center gap-3 flex-1 min-w-[200px]">
-            <Volume2 className="w-4 h-4 text-cosmic-gold shrink-0" />
-            <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">{t('ms_volume')}</span>
-            <input
-              type="range"
-              min={5}
-              max={100}
-              value={volume}
-              onChange={e => changeVolume(Number(e.target.value))}
-              className="flex-1 min-w-[120px] accent-amber-400 cursor-pointer h-1.5 bg-white/10 rounded-lg"
-              aria-label={t('ms_volume')}
-            />
-            <span className="text-xs font-mono font-bold text-cosmic-gold w-9 text-right">{formatNumber(volume)}%</span>
+      {activeGoalScript && (
+        <div data-testid="dhyana-goal-cue" className="flex items-start justify-between gap-2 rounded-2xl border border-dj-accent/40 bg-dj-accent/10 px-3 py-2">
+          <div className="min-w-0">
+            <div className="text-[0.6875rem] font-bold text-dj-muted">
+              {activeGoalScript.title[language]} · {formatNumber(activeStepHintIdx + 1)}/{formatNumber(activeGoalScript.cues[language].length)}
+            </div>
+            <p className="mt-0.5 text-[0.8125rem] leading-snug text-dj-text">{activeGoalScript.cues[language][activeStepHintIdx]}</p>
           </div>
+          <button type="button" onClick={() => setActiveGoalId(null)} className="min-h-[2.75rem] shrink-0 rounded-xl px-2 text-[0.75rem] font-semibold text-dj-muted cursor-pointer">
+            {L('ବନ୍ଦ', 'बंद', 'Close')}
+          </button>
+        </div>
+      )}
 
-          <div className="flex items-center gap-2">
-            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-400 bg-white/5 border border-white/10 px-2.5 py-1 rounded-lg">
-              <Headphones className="w-3.5 h-3.5 text-cosmic-celestial" />
-              <span>{language === 'or' ? 'ହେଡ୍‌ଫୋନ୍ ଅନୁକୂଳ' : language === 'hi' ? 'हेडफ़ोन अनुशंसित' : 'Headphones Recommended'}</span>
-            </span>
-            <button
-              type="button"
-              onClick={stopEverything}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 bg-rose-500/15 border border-rose-500/40 text-rose-300 hover:bg-rose-500/25 transition-all active:scale-95 shadow-sm cursor-pointer"
-            >
-              <Square className="w-3.5 h-3.5" />
-              <span>{t('ms_stop_all')}</span>
+      <div className="dj-stage relative overflow-hidden rounded-3xl">
+        <BreathOrb3D phase={curKind} progress={phasePct} running={running} theme={vizTheme} />
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full border border-white/25 bg-black/65 px-3 text-center sm:h-40 sm:w-40">
+            <span data-testid="dhyana-phase-label" className="text-[0.75rem] font-bold leading-tight text-amber-200">{PHASE_LABEL[curKind][language]}</span>
+            <span className="my-1 text-4xl font-black leading-none tabular-nums text-white">{formatNumber(Math.max(1, Math.ceil(curSec - runSt.elapsed)))}</span>
+            <span className="line-clamp-2 text-[0.6875rem] font-semibold leading-snug text-white/85">{PHASE_ACTION_HINT[curKind][language]}</span>
+            {activeStep.strokeIndex && program.cyclesPerRound ? (
+              <span className="mt-0.5 text-[0.6875rem] text-white/70">{formatNumber(activeStep.strokeIndex)}/{formatNumber(program.cyclesPerRound)}</span>
+            ) : null}
+          </div>
+        </div>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-dj-surface-2">
+        <div className="h-full rounded-full bg-dj-accent transition-[width] duration-100 ease-linear" style={{ width: `${phasePct * 100}%` }} />
+      </div>
+      <div className={`rounded-2xl border px-3 py-2 text-center text-[0.8125rem] font-semibold text-dj-text ${phaseTone}`}>
+        {PHASE_ACTION_HINT[curKind][language]}
+      </div>
+
+      <div className="grid grid-cols-[1fr_auto] gap-2">
+        <button
+          type="button"
+          data-testid="dhyana-start-btn"
+          onClick={() => {
+            if (doneMsg) setDoneMsg(false);
+            setRunning(r => !r);
+          }}
+          className={btnPrimary}
+        >
+          {running ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+          {running ? t('ms_pause') : t('ms_start')}
+        </button>
+        <button type="button" data-testid="dhyana-reset-btn" onClick={resetRun} className={btnSoft} aria-label={t('ms_reset')}>
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+          <span>{t('ms_reset')}</span>
+        </button>
+      </div>
+
+      {doneMsg && (
+        <div data-testid="dhyana-done" className="space-y-2 rounded-2xl border border-dj-good/40 bg-dj-good/10 p-3">
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-dj-text">
+            <CheckCircle2 className="h-4 w-4 text-dj-good" aria-hidden="true" />
+            <span>{L('ଅଭ୍ୟାସ ସମ୍ପୂର୍ଣ୍ଣ। ସମୟ ଗଣାଗଲା।', 'अभ्यास पूरा। समय गिना गया।', 'Practice done. The time is counted.')}</span>
+          </div>
+          {shareAndCert}
+        </div>
+      )}
+
+      {isPhone && (
+        <div data-testid="dhyana-hero-stats" className="grid grid-cols-3 gap-2">
+          <Stat id="today" icon={<Timer className="h-3.5 w-3.5 text-dj-accent" aria-hidden="true" />} label={L('ଆଜି', 'आज', 'Today')} value={`${formatNumber(todayMin)} ${t('ms_min_label')}`} />
+          <Stat id="streak" icon={<Flame className="h-3.5 w-3.5 text-dj-accent-2" aria-hidden="true" />} label={L('ଲଗାତାର', 'लगातार', 'In a row')} value={`${formatNumber(streak)} ${L('ଦିନ', 'दिन', 'days')}`} />
+          <Stat id="sessions" icon={<Sparkles className="h-3.5 w-3.5 text-dj-info" aria-hidden="true" />} label={t('ms_sessions')} value={formatNumber(stats.sessions)} />
+        </div>
+      )}
+    </section>
+  );
+
+  // ═══ Breath practices: the list and the chosen one in short ═══
+  const secPractice = (
+    <section data-testid="dhyana-practice" className={`${card} space-y-3`}>
+      <Head icon={<Wind className="h-5 w-5" aria-hidden="true" />} title={L('ପ୍ରାଣାୟାମ ଅଭ୍ୟାସ', 'प्राणायाम अभ्यास', 'Breath practices')} sub={`${formatNumber(ALL_PROGRAMS.length)} ${L('ଅଭ୍ୟାସ; ମଣ୍ଡଳ ସହ ଗଣନା କରନ୍ତୁ', 'अभ्यास; मंडल के साथ गिनें', 'practices; count along with the orb')}`} />
+      <div className="flex flex-wrap gap-2">
+        {ALL_PROGRAMS.map(p => {
+          const locked = !entitlementService.canUseDhyanaBreath(p.id, FREE_BREATH_IDS);
+          return (
+            <button key={p.id} type="button" data-testid={`dhyana-program-${p.id}`} aria-pressed={selId === p.id} onClick={() => pickProgram(p.id)} className={chipCls(selId === p.id)}>
+              <span>{p.name[language]}</span>
+              {lockIcon(locked)}
             </button>
-          </div>
+          );
+        })}
+        <button type="button" data-testid="dhyana-program-own" aria-pressed={selId === 'own'} onClick={() => (isPhone ? setPhoneTool('own') : pickProgram('own'))} className={chipCls(selId === 'own')}>
+          <span>{ownProgram.name[language]}</span>
+        </button>
+      </div>
+      <div className="space-y-1.5 rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <b className="text-[0.9375rem] text-dj-text">{program.name[language]}</b>
+          <span className="whitespace-nowrap rounded-full border border-dj-line px-2 py-0.5 text-[0.6875rem] font-semibold text-dj-muted">
+            {formatNumber(program.rounds)} {L('ଥର', 'बार', 'rounds')} · {formatNumber(Math.max(1, Math.round(totalProgramSeconds(program) / 60)))} {t('ms_min_label')}
+          </span>
         </div>
+        <p className="text-[0.8125rem] text-dj-text">{program.goal[language]}</p>
+        <p className="text-[0.75rem] leading-relaxed text-dj-muted">
+          {program.phases.map(ph => `${PHASE_LABEL[ph.kind][language]} ${formatNumber(ph.seconds)} ${t('ms_sec')}`).join(' · ')}
+          {program.cyclesPerRound && program.cyclesPerRound > 1 && ` (×${formatNumber(program.cyclesPerRound)})`}
+          {program.holdAfterCyclesSec ? ` · ${PHASE_LABEL.hold[language]} ${formatNumber(program.holdAfterCyclesSec)} ${t('ms_sec')}` : ''}
+          {program.restSec > 0 ? ` · ${PHASE_LABEL.rest[language]} ${formatNumber(program.restSec)} ${t('ms_sec')}` : ''}
+        </p>
+        <p className="text-[0.6875rem] text-dj-muted">{t('ms_source_label')}: {program.source[language]}</p>
+        {program.caution && (
+          <p className="rounded-xl border border-dj-bad/40 bg-dj-bad/10 px-2.5 py-1.5 text-[0.75rem] text-dj-text">
+            {t('ms_caution_label')}: {program.caution[language]}
+          </p>
+        )}
+      </div>
+      {isPhone && (
+        <button type="button" data-testid="dhyana-practice-start" onClick={startPractice} className={`${btnPrimary} w-full`}>
+          <Play className="h-4 w-4" aria-hidden="true" />
+          {L('ଏହି ଅଭ୍ୟାସ ଆରମ୍ଭ କରନ୍ତୁ', 'यह अभ्यास शुरू करें', 'Start this practice')}
+        </button>
+      )}
+    </section>
+  );
 
-        {/* Layer-2 Ambient Nature & Temple Soundscape Mixer */}
-        <div className="mb-5 rounded-2xl border border-cyan-500/25 bg-cosmic-950/60 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-cyan-200">
-              <Sliders className="w-4 h-4 text-cyan-300" />
-              <span>
-                {L('ଡୁଆଲ୍-ଲେୟାର ପ୍ରକୃତି ଓ ମନ୍ଦିର ମିକ୍ସର୍ (ଯେକୌଣସି ସ୍ୱର ସହ ମିଶାନ୍ତୁ)', 'डुअल-लेयर प्रकृति व मंदिर मिक्सर (किसी भी स्वर के साथ चलाएँ)', 'Layer-2 Nature & Temple Ambient Mixer (Play Simultaneous)')}
+  // ═══ My breath pattern (new): own counts for each phase ═══
+  const ownRows: { key: keyof OwnBreath; label: string; unit: string }[] = [
+    { key: 'inhale', label: PHASE_LABEL.inhale[language], unit: t('ms_sec') },
+    { key: 'hold', label: PHASE_LABEL.hold[language], unit: t('ms_sec') },
+    { key: 'exhale', label: PHASE_LABEL.exhale[language], unit: t('ms_sec') },
+    { key: 'holdEmpty', label: PHASE_LABEL.holdEmpty[language], unit: t('ms_sec') },
+    { key: 'rounds', label: L('କେତେ ଥର', 'कितनी बार', 'Rounds'), unit: L('ଥର', 'बार', 'times') },
+  ];
+  const secOwn = (
+    <section data-testid="dhyana-own" className={`${card} space-y-3`}>
+      <Head icon={<Sliders className="h-5 w-5" aria-hidden="true" />} title={ownProgram.name[language]} sub={L('ପ୍ରତି ଧାପର ସେକେଣ୍ଡ ନିଜେ ବାଛନ୍ତୁ; ଏହା ଫୋନରେ ରହିବ।', 'हर चरण के सेकंड खुद चुनें; यह फ़ोन पर रहेगा।', 'Set the seconds of each step yourself; it stays on this phone.')} />
+      <div className="space-y-2">
+        {ownRows.map(r => {
+          const [lo, hi] = OWN_BREATH_LIMITS[r.key];
+          const v = ownBreath[r.key];
+          return (
+            <div key={r.key} className="flex items-center gap-2 rounded-2xl border border-dj-line bg-dj-surface-2 px-3 py-1.5">
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-dj-text">{r.label}</span>
+              <button type="button" data-testid={`dhyana-own-${r.key}-minus`} disabled={v <= lo} onClick={() => changeOwnBreath(r.key, -1)} aria-label={`${r.label} −`} className="grid h-11 w-11 place-items-center rounded-xl border border-dj-line bg-dj-surface text-dj-text disabled:opacity-40 cursor-pointer">
+                <Minus className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span data-testid={`dhyana-own-${r.key}`} className="w-16 text-center text-base font-bold tabular-nums text-dj-text">
+                {formatNumber(v)} <span className="text-[0.6875rem] font-semibold text-dj-muted">{r.unit}</span>
               </span>
-            </div>
-            {!hasMixerUnlock && (
-              <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40">
-                {L('୨୪ ଘଣ୍ଟା ମାଗଣା / ₹୨୯', '२४घंटे मुफ्त / ₹२९', '24h Ad / ₹29')}
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {AMBIENT_LAYERS.map(amb => {
-              const active = activeAmbient === amb.id;
-              return (
-                <button
-                  key={amb.id}
-                  type="button"
-                  data-testid={`dhyana-amb-${amb.id}`}
-                  onClick={() => toggleAmbient(amb.id)}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all cursor-pointer ${
-                    active
-                      ? 'bg-cyan-500/25 border-cyan-400 text-white shadow-md'
-                      : 'bg-white/5 border-white/10 text-slate-300 hover:border-cyan-400/40'
-                  }`}
-                >
-                  <span>{amb.icon}</span>
-                  <span>{amb.name[language]}</span>
-                  {!hasMixerUnlock && <Lock className="w-3 h-3 text-amber-300" />}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex items-center gap-3 text-[11px] text-slate-400">
-            <span>{L('ପ୍ରକୃତି ମିକ୍ସ ଭଲ୍ୟୁମ୍:', 'प्रकृति मिक्स वॉल्यूम:', 'Ambient Layer Volume:')}</span>
-            <input
-              type="range"
-              min={5}
-              max={100}
-              value={ambientVol}
-              onChange={e => changeAmbientVol(Number(e.target.value))}
-              className="flex-1 max-w-xs accent-cyan-400 cursor-pointer h-1.5 bg-white/10 rounded-lg"
-            />
-            <span className="font-mono font-bold text-cyan-300">{formatNumber(ambientVol)}%</span>
-          </div>
-        </div>
-
-        {/* Live Playing Studio HUD */}
-        {activeSoundMeta && (
-          <div className="mb-5 p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-cosmic-gold/10 to-cosmic-celestial/15 border border-cosmic-gold/50 shadow-[0_0_30px_rgba(255,215,0,0.15)] flex flex-wrap items-center justify-between gap-3 animate-cosmic-rise">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-cosmic-gold/20 border border-cosmic-gold/40 flex items-center justify-center text-cosmic-gold shadow-inner shrink-0">
-                <Music className="w-5 h-5 animate-spin-slow" />
-              </div>
-              <div>
-                <div className="text-[10px] uppercase font-bold tracking-widest text-cosmic-gold flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
-                  <span>{language === 'or' ? 'ଏବେ ଧ୍ୱନି ପ୍ରବାହ ଚାଲିଛି' : language === 'hi' ? 'लाइव ध्वनि प्रवाह' : 'Now Resonating Live'}</span>
-                </div>
-                <div className="text-sm font-bold text-white flex items-center gap-2 mt-0.5">
-                  <span>{activeSoundMeta.name[language]}</span>
-                  <span className="text-xs text-amber-300 font-mono">
-                    ({formatNumber(activeSoundMeta.carrierHz)}Hz{activeSoundMeta.beatHz ? `+${formatNumber(activeSoundMeta.beatHz)}Hz` : ''})
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="flex items-end gap-1 h-6 px-2.5 py-1 rounded-lg bg-black/40 border border-white/10">
-                <span className="w-1 bg-amber-400 rounded-full animate-pulse h-3" />
-                <span className="w-1 bg-amber-300 rounded-full animate-pulse h-6" style={{ animationDelay: '150ms' }} />
-                <span className="w-1 bg-cosmic-saffron rounded-full animate-pulse h-4" style={{ animationDelay: '300ms' }} />
-                <span className="w-1 bg-amber-200 rounded-full animate-pulse h-5" style={{ animationDelay: '450ms' }} />
-                <span className="w-1 bg-emerald-400 rounded-full animate-pulse h-3" style={{ animationDelay: '200ms' }} />
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  audioSynth.stopTone();
-                  setActiveTone(null);
-                }}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/20 border border-rose-500/50 text-rose-300 hover:bg-rose-500/30 transition-all active:scale-95 cursor-pointer"
-              >
-                {t('ms_stop')}
+              <button type="button" data-testid={`dhyana-own-${r.key}-plus`} disabled={v >= hi} onClick={() => changeOwnBreath(r.key, 1)} aria-label={`${r.label} +`} className="grid h-11 w-11 place-items-center rounded-xl border border-dj-line bg-dj-surface text-dj-text disabled:opacity-40 cursor-pointer">
+                <Plus className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-          </div>
-        )}
+          );
+        })}
+      </div>
+      <p data-testid="dhyana-own-total" className="text-[0.8125rem] text-dj-muted">
+        {ownProgram.goal[language]} {L('ମୋଟ', 'कुल', 'About')} {formatNumber(Math.max(1, Math.round(totalProgramSeconds(ownProgram) / 60)))} {t('ms_min_label')}.
+      </p>
+      {ownProgram.caution && <p className="rounded-xl border border-dj-bad/40 bg-dj-bad/10 px-2.5 py-1.5 text-[0.75rem] text-dj-text">{ownProgram.caution[language]}</p>}
+      <button
+        type="button"
+        data-testid="dhyana-own-use"
+        onClick={() => {
+          applyProgram('own');
+          if (isPhone) startPractice();
+        }}
+        className={`${btnPrimary} w-full`}
+      >
+        <Play className="h-4 w-4" aria-hidden="true" />
+        {isPhone ? L('ଏହି କ୍ରମରେ ଆରମ୍ଭ କରନ୍ତୁ', 'इस क्रम से शुरू करें', 'Start with this pattern') : L('ଏହି କ୍ରମ ବାଛନ୍ତୁ', 'यह क्रम चुनें', 'Use this pattern')}
+      </button>
+    </section>
+  );
 
-        {/* Category Filter Pills (Including 9 Graha Octave) */}
-        <div className="flex flex-wrap gap-1.5 mb-5 bg-cosmic-950/70 p-1.5 rounded-2xl border border-white/10 text-xs">
+  // ═══ How to do the chosen practice ═══
+  const guideTabs: { id: 'steps' | 'benefits' | 'posture'; label: string }[] = [
+    { id: 'steps', label: L('ବିଧି', 'विधि', 'Steps') },
+    { id: 'benefits', label: L('ଲାଭ', 'लाभ', 'Benefits') },
+    { id: 'posture', label: L('ଆସନ ଓ ସମୟ', 'आसन व समय', 'Posture & time') },
+  ];
+  const guideTab = activeGuideTab === 'orbGuide' ? 'steps' : activeGuideTab;
+  const secGuide = (
+    <section data-testid="dhyana-guide" className={`${card} space-y-3`}>
+      <Head icon={<BookOpen className="h-5 w-5" aria-hidden="true" />} title={L(`${program.name.or} — କିପରି କରିବେ`, `${program.name.hi} — कैसे करें`, `${program.name.en}: how to do it`)} tone="info" />
+      <div role="tablist" className="grid grid-cols-3 gap-1 rounded-2xl bg-dj-surface-2 p-1">
+        {guideTabs.map(g => (
           <button
+            key={g.id}
             type="button"
-            onClick={() => setSoundFilter('all')}
-            className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
-              soundFilter === 'all' ? 'bg-gradient-to-r from-cosmic-gold to-cosmic-saffron text-cosmic-950 shadow-md shadow-cosmic-gold/20' : 'text-slate-300 hover:text-white hover:bg-white/5'
-            }`}
+            role="tab"
+            aria-selected={guideTab === g.id}
+            data-testid={`dhyana-guide-${g.id}`}
+            onClick={() => setActiveGuideTab(g.id)}
+            className={`min-h-[2.75rem] rounded-xl px-2 text-[0.8125rem] font-semibold cursor-pointer ${guideTab === g.id ? 'bg-dj-surface text-dj-text shadow' : 'text-dj-muted'}`}
           >
-            {language === 'or' ? `ସମସ୍ତ ତରଙ୍ଗ (${formatNumber(SOUND_PROGRAMS.length)})` :
-             language === 'hi' ? `सभी तरंगें (${formatNumber(SOUND_PROGRAMS.length)})` :
-             `All Frequencies (${formatNumber(SOUND_PROGRAMS.length)})`}
+            {g.label}
           </button>
-          <button
-            type="button"
-            onClick={() => setSoundFilter('chakra')}
-            className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
-              soundFilter === 'chakra' ? 'bg-gradient-to-r from-cosmic-gold to-cosmic-saffron text-cosmic-950 shadow-md shadow-cosmic-gold/20' : 'text-slate-300 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            {language === 'or' ? '🌈 ସପ୍ତ ଚକ୍ର ଧ୍ୟାନ ତରଙ୍ଗ' : language === 'hi' ? '🌈 सप्त चक्र ध्यान तरंगें' : '🌈 7 Chakra Frequencies'}
+        ))}
+      </div>
+      {guideTab === 'steps' && (
+        <ol className="space-y-2">
+          {(program.steps?.[language] ?? [program.goal[language]]).map((st, i) => (
+            <li key={i} className="flex items-start gap-2.5 rounded-2xl border border-dj-line bg-dj-surface-2 p-3 text-[0.8125rem] leading-relaxed text-dj-text">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-dj-accent/20 text-[0.75rem] font-bold text-dj-text">{formatNumber(i + 1)}</span>
+              <span>{st}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {guideTab === 'benefits' && (
+        <ul className="space-y-2">
+          {(program.benefits?.[language] ?? [program.goal[language]]).map((bf, i) => (
+            <li key={i} className="flex items-start gap-2.5 rounded-2xl border border-dj-good/30 bg-dj-good/10 p-3 text-[0.8125rem] leading-relaxed text-dj-text">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-dj-good" aria-hidden="true" />
+              <span>{bf}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {guideTab === 'posture' && (
+        <div className="grid gap-2 sm:grid-cols-3">
+          {[
+            { icon: <Compass className="h-4 w-4 text-dj-accent" aria-hidden="true" />, label: L('ଆସନ', 'आसन', 'Posture'), text: program.posture?.[language] ?? L('ସୁଖାସନରେ ସଳଖ ବସନ୍ତୁ।', 'सुखासन में रीढ़ सीधी रखकर बैठें।', 'Sit tall in Sukhasana.') },
+            { icon: <Clock className="h-4 w-4 text-dj-info" aria-hidden="true" />, label: L('ସମୟ', 'समय', 'Best time'), text: program.bestTime?.[language] ?? L('ପ୍ରାତଃକାଳ ଖାଲି ପେଟରେ।', 'प्रातःकाल खाली पेट।', 'Morning on an empty stomach.') },
+            { icon: <BookOpen className="h-4 w-4 text-dj-accent-2" aria-hidden="true" />, label: t('ms_source_label'), text: program.source[language] },
+          ].map((b, i) => (
+            <div key={i} className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
+              <div className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-dj-muted">{b.icon}{b.label}</div>
+              <p className="mt-1 text-[0.8125rem] leading-relaxed text-dj-text">{b.text}</p>
+            </div>
+          ))}
+          {program.caution && (
+            <p className="rounded-2xl border border-dj-bad/40 bg-dj-bad/10 p-3 text-[0.8125rem] text-dj-text sm:col-span-3">
+              {t('ms_caution_label')}: {program.caution[language]}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+
+  // ═══ Ready plans (breath + timer + sound in one tap) ═══
+  const secGoals = (
+    <section data-testid="dhyana-goals" className={`${card} space-y-3`}>
+      <Head icon={<Sparkles className="h-5 w-5" aria-hidden="true" />} title={L('ତିଆରି ଯୋଜନା', 'तैयार योजना', 'Ready plans')} sub={L('ଗୋଟିଏ ଟ୍ୟାପରେ ଶ୍ୱାସ, ସମୟ ଓ ଧ୍ୱନି ସେଟ୍ ହୁଏ।', 'एक टैप में श्वास, समय और ध्वनि सेट हो जाते हैं।', 'One tap sets the breath, the time and the sound.')} tone="info" />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {GUIDED_DHYANA_SCRIPTS.map(goal => {
+          const locked = (goal.id === 'deep_sleep' && !hasSleepUnlock) || (goal.id === 'graha_shanti' && !hasGrahaUnlock);
+          const active = activeGoalId === goal.id;
+          return (
+            <button
+              key={goal.id}
+              type="button"
+              data-testid={`dhyana-goal-${goal.id}`}
+              aria-pressed={active}
+              onClick={() => {
+                launchQuickGoal(goal.id);
+                if (!locked) backToOrb();
+              }}
+              className={`min-h-[4rem] rounded-2xl border p-3 text-left cursor-pointer active:scale-[0.99] ${active ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2'}`}
+            >
+              <div className="flex items-center justify-between gap-1 text-sm font-bold text-dj-text">
+                <span className="truncate">{goal.title[language]}</span>
+                {lockIcon(locked)}
+              </div>
+              <div className="mt-0.5 text-[0.75rem] text-dj-muted">
+                {goal.subtitle[language]} · {formatNumber(goal.defaultMinutes)} {t('ms_min_label')}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+
+  // ═══ Meditation timer ═══
+  const secTimer = (
+    <section data-testid="dhyana-timer" className={`${card} space-y-3`}>
+      <Head icon={<Timer className="h-5 w-5" aria-hidden="true" />} title={L('ଧ୍ୟାନ ଟାଇମର୍', 'ध्यान टाइमर', 'Meditation timer')} sub={L('ଘଣ୍ଟି ବାଜିବା ପର୍ଯ୍ୟନ୍ତ ସ୍ଥିର ବସନ୍ତୁ।', 'घंटी बजने तक स्थिर बैठें।', 'Sit still until the bell rings.')} tone="info" />
+      <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        {TIMER_PRESETS.map(m => (
+          <button key={m} type="button" data-testid={`dhyana-timer-${m}`} aria-pressed={timerMin === m} onClick={() => pickTimer(m)} className={`${chipCls(timerMin === m)} shrink-0`}>
+            <span>{formatNumber(m)} {t('ms_min_label')}</span>
+            {lockIcon(m >= 45 && !hasSleepUnlock)}
           </button>
-          <button
-            type="button"
-            onClick={() => setSoundFilter('cosmic')}
-            className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
-              soundFilter === 'cosmic' ? 'bg-gradient-to-r from-cosmic-gold to-cosmic-saffron text-cosmic-950 shadow-md shadow-cosmic-gold/20' : 'text-slate-300 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            {language === 'or' ? '🕉️ ଓଁକାର ଓ ପୃଥିବୀ ନାଦ' : language === 'hi' ? '🕉️ ओंकार एवं पृथ्वी नाद' : '🕉️ Cosmic Om & Schumann'}
+        ))}
+      </div>
+      <div className="relative mx-auto h-44 w-44">
+        <svg viewBox="0 0 120 120" className="h-44 w-44 -rotate-90" aria-hidden="true">
+          <circle cx="60" cy="60" r={RING_R} fill="none" stroke="rgb(var(--dj-line))" strokeWidth="7" />
+          <circle cx="60" cy="60" r={RING_R} fill="none" stroke="rgb(var(--dj-accent))" strokeWidth="7" strokeLinecap="round" strokeDasharray={RING_C} strokeDashoffset={RING_C * (1 - tPct)} className="transition-[stroke-dashoffset] duration-1000" />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span data-testid="dhyana-timer-left" className="text-4xl font-bold tabular-nums text-dj-text">
+            {formatNumber(mm)}:{formatNumber(String(ss).padStart(2, '0'))}
+          </span>
+          <span className="mt-1 text-[0.75rem] text-dj-muted">{formatNumber(timerMin)} {t('ms_min_label')}</span>
+        </div>
+      </div>
+      <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+        <button
+          type="button"
+          data-testid="dhyana-timer-start"
+          onClick={() => {
+            if (tLeft === 0) {
+              setTLeft(timerMin * 60);
+              setTDone(false);
+              loggedTimer.current = 0;
+              if (timerBell) audioSynth.playBeadClick();
+              setTRun(true);
+              return;
+            }
+            if (tDone) setTDone(false);
+            if (!tRun && timerBell) audioSynth.playBeadClick();
+            setTRun(r => !r);
+          }}
+          className={btnPrimary}
+        >
+          {tRun ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+          {tRun ? t('ms_pause') : t('ms_start')}
+        </button>
+        <button type="button" onClick={resetTimer} className={btnSoft} aria-label={t('ms_reset')}>
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => setTimerBell(b => !b)} aria-pressed={timerBell} className={`${btnSoft} ${timerBell ? '' : 'text-dj-muted'}`}>
+          {timerBell ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
+          <span>{L('ଘଣ୍ଟି', 'घंटी', 'Bell')}</span>
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          data-testid="dhyana-sleep-fade"
+          aria-pressed={sleepFadeMode}
+          onClick={() => {
+            if (!hasSleepUnlock) {
+              promptRewardUnlock('dhyana_sleep_24h', L('ଶୟନ ଫେଡ୍-ଆଉଟ୍ ଅନଲକ୍ କରନ୍ତୁ', 'शयन फेड-आउट अनलॉक करें', 'Unlock sleep fade-out (24h)'), () => setSleepFadeMode(true));
+              return;
+            }
+            setSleepFadeMode(s => !s);
+          }}
+          className={chipCls(sleepFadeMode)}
+        >
+          <Moon className="h-4 w-4" aria-hidden="true" />
+          <span>{L('ଶେଷରେ ଧ୍ୱନି ଧୀରେ ବନ୍ଦ', 'अंत में ध्वनि धीरे बंद', 'Fade sounds at the end')}</span>
+          {lockIcon(!hasSleepUnlock)}
+        </button>
+        <button type="button" data-testid="dhyana-interval-bell" aria-pressed={intervalBellOn} onClick={() => setIntervalBellOn(b => !b)} className={chipCls(intervalBellOn)}>
+          <Bell className="h-4 w-4" aria-hidden="true" />
+          <span>{L('ପ୍ରତି ୫ ମିନିଟ୍‌ରେ ଘଣ୍ଟି', 'हर ५ मिनट पर घंटी', 'Bell every 5 min')}</span>
+        </button>
+      </div>
+      {tDone && (
+        <div data-testid="dhyana-timer-done" className="space-y-2 rounded-2xl border border-dj-good/40 bg-dj-good/10 p-3">
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-dj-text">
+            <CheckCircle2 className="h-4 w-4 text-dj-good" aria-hidden="true" />
+            <span>{L('ଧ୍ୟାନ ସମ୍ପୂର୍ଣ୍ଣ। ସମୟ ଗଣାଗଲା।', 'ध्यान पूरा। समय गिना गया।', 'Meditation done. The time is counted.')}</span>
+          </div>
+          {shareAndCert}
+        </div>
+      )}
+    </section>
+  );
+
+  // ═══ Visual focus: the 3D modes of the breath card and how to follow them ═══
+  const orbGuide = [
+    { tone: 'border-dj-accent/40 bg-dj-accent/10', title: L('ମଣ୍ଡଳ ବଡ଼ ହୁଏ: ଶ୍ୱାସ ନିଅନ୍ତୁ', 'मंडल बड़ा हो: साँस लें', 'Orb grows: breathe in'), text: L('ମଣ୍ଡଳ ବଡ଼ ହେବା ସହ ନାକ ଦେଇ ଧୀରେ ଶ୍ୱାସ ନିଅନ୍ତୁ।', 'मंडल बड़ा होते समय नाक से धीरे साँस लें।', 'As it grows, breathe in slowly through the nose.') },
+    { tone: 'border-dj-info/40 bg-dj-info/10', title: L('ମଣ୍ଡଳ ସ୍ଥିର: ଧରି ରଖନ୍ତୁ', 'मंडल ठहरे: रोकें', 'Orb stays: hold'), text: L('ମଣ୍ଡଳ ସ୍ଥିର ଥିବା ବେଳେ ଶ୍ୱାସ ଶାନ୍ତ ଭାବେ ଧରନ୍ତୁ।', 'मंडल ठहरे तब साँस बिना ज़ोर रोकें।', 'While it stays, hold without strain.') },
+    { tone: 'border-dj-good/40 bg-dj-good/10', title: L('ମଣ୍ଡଳ ଛୋଟ ହୁଏ: ଛାଡ଼ନ୍ତୁ', 'मंडल छोटा हो: छोड़ें', 'Orb shrinks: breathe out'), text: L('ମଣ୍ଡଳ ଛୋଟ ହେବା ସହ ଧୀରେ ପୂରା ଶ୍ୱାସ ଛାଡ଼ନ୍ତୁ।', 'मंडल छोटा होते समय धीरे पूरी साँस छोड़ें।', 'As it shrinks, breathe out fully and slowly.') },
+    { tone: 'border-dj-line bg-dj-surface-2', title: L('ଘଣ୍ଟି', 'घंटी', 'Bell'), text: L('ପ୍ରତି ଧାପ ବଦଳିଲେ ଛୋଟ ଘଣ୍ଟି ବାଜେ, ଆଖି ବନ୍ଦ କରି ମଧ୍ୟ କରିହେବ।', 'हर चरण बदलने पर छोटी घंटी बजती है, आँखें बंद करके भी कर सकते हैं।', 'A soft bell marks each step, so you can keep your eyes closed.') },
+  ];
+  const secVisual = (
+    <section data-testid="dhyana-visual" className={`${stillCard} space-y-3`}>
+      <Head icon={<Eye className="h-5 w-5" aria-hidden="true" />} title={L('ଦୃଷ୍ଟି ଧ୍ୟାନ', 'दृष्टि ध्यान', 'Visual focus')} sub={L('ଶ୍ୱାସ କାର୍ଡରେ କ’ଣ ଦେଖାଯିବ ବାଛନ୍ତୁ।', 'श्वास कार्ड पर क्या दिखे, चुनें।', 'Choose what the breath card shows.')} tone="plum" />
+      <div className="grid grid-cols-2 gap-2">
+        {VISUALIZER_THEMES.map(vt => {
+          const locked = !vt.isFree && !hasSleepUnlock;
+          const active = vizTheme === vt.id;
+          return (
+            <button key={vt.id} type="button" data-testid={`dhyana-viz-${vt.id}`} aria-pressed={active} onClick={() => pickVisualizerTheme(vt.id, vt.isFree)} className={`flex min-h-[3.5rem] items-center gap-2 rounded-2xl border px-3 text-left cursor-pointer ${active ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2'}`}>
+              <span className="text-xl" aria-hidden="true">{vt.icon}</span>
+              <span className="min-w-0 flex-1 text-[0.8125rem] font-semibold leading-tight text-dj-text">{vt.name[language]}</span>
+              {lockIcon(locked)}
+            </button>
+          );
+        })}
+      </div>
+      {isPhone && (
+        <button type="button" data-testid="dhyana-visual-show" onClick={backToOrb} className={`${btnSoft} w-full`}>
+          <Eye className="h-4 w-4" aria-hidden="true" />
+          {L('ଶ୍ୱାସ କାର୍ଡରେ ଦେଖନ୍ତୁ', 'श्वास कार्ड पर देखें', 'See it on the breath card')}
+        </button>
+      )}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {orbGuide.map((g, i) => (
+          <div key={i} className={`rounded-2xl border p-3 ${g.tone}`}>
+            <div className="text-[0.8125rem] font-bold text-dj-text">{g.title}</div>
+            <p className="mt-0.5 text-[0.75rem] leading-relaxed text-dj-muted">{g.text}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
+  // ═══ Today: the day's Panchang at the city chosen in the top bar ═══
+  const secToday = (
+    <section data-testid="dhyana-today" className={`${card} space-y-3`}>
+      <Head icon={<Sun className="h-5 w-5" aria-hidden="true" />} title={L('ଆଜିର ଦିନ', 'आज का दिन', 'Today')} sub={`${activeCityLabel} · ${t('tithi')} · ${t('nakshatra')} · ${t('vaara')}`} tone="warm" />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Stat id="tithi" icon={<MoonStar className="h-3.5 w-3.5 text-dj-accent" aria-hidden="true" />} label={t('tithi')} value={tTithiFromKey(today.tithi.nameKey)} sub={`${t('paksha_label')}: ${pakshaLabel}`} />
+        <Stat id="nakshatra" icon={<Sparkles className="h-3.5 w-3.5 text-dj-info" aria-hidden="true" />} label={t('nakshatra')} value={tNakshatra(today.nakshatra.nameKey)} sub={`${t('pada_label')} ${formatNumber(today.nakshatra.pada)} · ${t('ruler_label')} ${tGraha(today.nakshatra.ruler)}`} />
+        <Stat id="vaara" icon={<Sun className="h-3.5 w-3.5 text-dj-accent-2" aria-hidden="true" />} label={t('vaara')} value={tVaara(today.vaara)} sub={tYoga(today.yoga.nameKey)} />
+        <Stat id="sunrise" icon={<Sunrise className="h-3.5 w-3.5 text-dj-accent" aria-hidden="true" />} label={t('sunrise')} value={formatTime(today.sunrise)} />
+        <Stat id="sunset" icon={<Sunset className="h-3.5 w-3.5 text-dj-accent-2" aria-hidden="true" />} label={t('sunset')} value={formatTime(today.sunset)} />
+        <Stat id="moon" icon={<Moon className="h-3.5 w-3.5 text-dj-info" aria-hidden="true" />} label={t('moon_phase')} value={`${formatNumber(Math.round(today.moonPhase * 100))}%`} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <span data-testid="dhyana-brahma-muhurta" className="inline-flex items-center gap-1.5 rounded-full border border-dj-info/40 bg-dj-info/10 px-3 py-1.5 text-[0.75rem] font-semibold text-dj-text">
+          <Clock className="h-3.5 w-3.5 text-dj-info" aria-hidden="true" /> {t('brahma_muhurta')}: {formatTime(today.muhurtas.brahmaMuhurta.start)} – {formatTime(today.muhurtas.brahmaMuhurta.end)}
+        </span>
+        {localizedFestivals.map(f => (
+          <span key={f} className="inline-flex items-center gap-1.5 rounded-full border border-dj-accent/40 bg-dj-accent/10 px-3 py-1.5 text-[0.75rem] font-semibold text-dj-text">
+            <Flame className="h-3.5 w-3.5 text-dj-accent" aria-hidden="true" /> {f}
+          </span>
+        ))}
+      </div>
+      <div className="rounded-2xl border border-dj-accent/30 bg-dj-accent/10 p-3">
+        <b className="text-[0.75rem] font-bold text-dj-muted">{L('ଆଜି ପାଇଁ ପରାମର୍ଶ', 'आज के लिए सुझाव', 'For today')}</b>
+        <p className="mt-1 text-[0.875rem] leading-relaxed text-dj-text">{t(recKey)}</p>
+      </div>
+    </section>
+  );
+
+  // ═══ Graha meditation: from the Kundali (or today's nakshatra lord) + all nine grahas ═══
+  const secGraha = (
+    <section data-testid="dhyana-graha" className={`${card} space-y-3`}>
+      <Head icon={<Sparkles className="h-5 w-5" aria-hidden="true" />} title={L('ଗ୍ରହ ଧ୍ୟାନ', 'ग्रह ध्यान', 'Graha meditation')} sub={L('ଗ୍ରହର ମନ୍ତ୍ର, ଶ୍ୱାସ ଅଭ୍ୟାସ ଓ ଶାନ୍ତ ସ୍ୱର।', 'ग्रह का मंत्र, श्वास अभ्यास और शांत स्वर।', 'A graha’s mantra, a breath practice and a soft tone.')} tone="warm" />
+      <div data-testid="dhyana-graha-match" className="space-y-2 rounded-2xl border border-dj-info/40 bg-dj-info/10 p-3">
+        <div className="text-[0.75rem] font-semibold text-dj-muted">
+          {kundaliMatch.source === 'vault_chart'
+            ? L(`${kundaliMatch.nativeName} ଙ୍କ କୁଣ୍ଡଳୀରୁ (ସବୁଠୁ ଦୁର୍ବଳ ଗ୍ରହ)`, `${kundaliMatch.nativeName} की कुण्डली से (सबसे कमज़ोर ग्रह)`, `From ${kundaliMatch.nativeName}’s Kundali (weakest graha)`)
+            : L('ଆଜିର ନକ୍ଷତ୍ରର ସ୍ୱାମୀ ଗ୍ରହ', 'आज के नक्षत्र के स्वामी ग्रह', 'Lord of today’s nakshatra')}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-2xl" aria-hidden="true">{kundaliMatch.preset.icon}</span>
+          <div className="min-w-0">
+            <div className="text-base font-bold text-dj-text">{kundaliMatch.preset.name[language]}</div>
+            <div className="text-[0.75rem] text-dj-muted">{kundaliMatch.preset.chakra[language]} · {grahaBreathName}</div>
+          </div>
+        </div>
+        <p className="text-[0.875rem] font-semibold text-dj-text">{kundaliMatch.preset.mantra[language]}</p>
+        <p className="text-[0.8125rem] leading-relaxed text-dj-muted">{kundaliMatch.preset.benefit[language]}</p>
+        {kundaliMatch.source !== 'vault_chart' && (
+          <p className="text-[0.75rem] text-dj-muted">
+            {L('କୁଣ୍ଡଳୀ ପୃଷ୍ଠାରେ ଜନ୍ମ ବିବରଣୀ ଦେଲେ ଏହା ଆପଣଙ୍କ କୁଣ୍ଡଳୀରୁ ବଛାଯିବ।', 'कुण्डली पेज पर जन्म विवरण भरने पर यह आपकी कुण्डली से चुना जाएगा।', 'Fill your birth details on the Kundali page and this is picked from your own chart.')}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" data-testid="dhyana-graha-play" onClick={() => toggleGrahaTone(kundaliMatch.preset.id)} className={btnPrimary}>
+            {activeTone === kundaliMatch.preset.id ? <Square className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+            {activeTone === kundaliMatch.preset.id ? t('ms_stop') : L('ସ୍ୱର ଶୁଣନ୍ତୁ', 'स्वर सुनें', 'Play the tone')}
           </button>
-          <button
-            type="button"
-            onClick={() => setSoundFilter('healing')}
-            className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
-              soundFilter === 'healing' ? 'bg-gradient-to-r from-cosmic-gold to-cosmic-saffron text-cosmic-950 shadow-md shadow-cosmic-gold/20' : 'text-slate-300 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            {language === 'or' ? '🌿 ଗଭୀର ଶାନ୍ତି ଓ ବିଶ୍ରାମ' : language === 'hi' ? '🌿 गहन शांति व विश्राम' : '🌿 Deep Rest & Grounding'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSoundFilter('graha')}
-            className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
-              soundFilter === 'graha' ? 'bg-gradient-to-r from-indigo-400 to-purple-400 text-slate-950 shadow-md' : 'text-indigo-200 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            {L(`🪐 ନବଗ୍ରହ ଅଷ୍ଟକ (${formatNumber(GRAHA_SOUND_PRESETS.length)})`, `🪐 नवग्रह ऑक्टेव (${formatNumber(GRAHA_SOUND_PRESETS.length)})`, `🪐 9 Graha Octave (${GRAHA_SOUND_PRESETS.length})`)}
+          <button type="button" data-testid="dhyana-graha-pdf-btn" onClick={() => setCertModal({ open: true, mode: 'graha_rx' })} className={btnSoft}>
+            <FileText className="h-4 w-4 text-dj-accent" aria-hidden="true" />
+            <span>{hasGrahaUnlock || free ? L('ଗ୍ରହ ଧ୍ୟାନ PDF', 'ग्रह ध्यान PDF', 'Graha meditation PDF') : L('₹୪୯ ଗ୍ରହ PDF', '₹४९ ग्रह PDF', '₹49 Graha PDF')}</span>
           </button>
         </div>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <b className="text-[0.8125rem] text-dj-text">{L('ନବଗ୍ରହ', 'नवग्रह', 'All nine grahas')}</b>
+        {!hasGrahaUnlock && !hasMixerUnlock && priceTag('୨୪ ଘଣ୍ଟା ମାଗଣା / ₹୪୯', '२४ घंटे मुफ़्त / ₹४९', '24h free / ₹49')}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {GRAHA_SOUND_PRESETS.map(gp => {
+          const active = activeTone === gp.id;
+          const locked = !hasGrahaUnlock && !hasMixerUnlock;
+          return (
+            <div key={gp.id} data-testid={`dhyana-graha-${gp.graha}`} className={`flex flex-col gap-1.5 rounded-2xl border p-3 ${active ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'}`}>
+              <div className="flex items-center gap-2">
+                <span className="text-lg" aria-hidden="true">{gp.icon}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-bold text-dj-text">{gp.name[language]}</span>
+                {lockIcon(locked && !active)}
+              </div>
+              <div className="text-[0.75rem] font-semibold text-dj-text">{gp.mantra[language]}</div>
+              <p className="text-[0.75rem] leading-snug text-dj-muted">{gp.benefit[language]}</p>
+              <button type="button" onClick={() => toggleGrahaTone(gp.id)} className={`${active ? btnPrimary : btnSoft} mt-auto w-full`}>
+                {active ? <Square className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                {active ? t('ms_stop') : t('ms_play')}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 
-        {/* Cards Grid: Standard 12 Solfeggio/Cosmic OR 9 Graha Octave */}
-        {soundFilter !== 'graha' ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {SOUND_PROGRAMS.filter(sp => (soundFilter === 'all' ? true : (sp.category ?? 'chakra') === soundFilter)).map(sp => {
-              const active = activeTone === sp.id;
-              const locked = !entitlementService.canUseDhyanaSound(sp.id, FREE_SOUND_IDS);
-              const chakraLabel = sp.chakra?.[language] ?? (language === 'or' ? 'ଧ୍ୟାନ ତରଙ୍ଗ' : language === 'hi' ? 'ध्यान तरंग' : 'Meditative Tone');
-              const accentColor = sp.color ?? '#FFD700';
-              const iconSymbol = sp.icon ?? '✦';
-
-              return (
-                <div
-                  key={sp.id}
-                  className={`relative rounded-2xl border p-4 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 ${
-                    active
-                      ? 'border-amber-400 bg-gradient-to-b from-amber-500/15 via-cosmic-950/80 to-cosmic-950 shadow-[0_0_25px_rgba(255,215,0,0.2)] ring-1 ring-amber-400/50'
-                      : 'border-white/10 bg-cosmic-950/50 hover:border-cosmic-gold/40 hover:bg-cosmic-950/70 hover:shadow-lg'
-                  }`}
-                >
-                  <div className="absolute top-0 left-4 right-4 h-0.5 rounded-full opacity-60" style={{ backgroundColor: accentColor }} />
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span
-                        className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full border truncate"
-                        style={{ backgroundColor: `${accentColor}15`, color: accentColor, borderColor: `${accentColor}40` }}
-                      >
-                        <span>{iconSymbol}</span>
-                        <span className="truncate">{chakraLabel}</span>
-                      </span>
-                      <span
-                        className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-slate-200 shrink-0"
-                        data-freq={`${sp.carrierHz}Hz`}
-                      >
-                        {`${formatNumber(sp.carrierHz)}Hz${sp.beatHz ? `+${formatNumber(sp.beatHz)}` : ''}`}
-                      </span>
-                    </div>
-
-                    <h4 className="text-sm sm:text-base font-bold text-slate-100 flex items-center justify-between gap-2">
-                      <span className="truncate">{sp.name[language]}</span>
-                      {locked && !active && <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
-                    </h4>
-                    <p className="text-xs text-slate-300 mt-1 leading-snug">{sp.desc[language]}</p>
-                    {sp.benefit && <p className="text-[11px] text-slate-400 mt-1 leading-snug">{sp.benefit[language]}</p>}
-                    <p className="text-[10px] text-slate-500 mt-1.5 flex items-center gap-1 italic">
-                      <span>📜</span>
-                      <span className="truncate">{sp.source[language]}</span>
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => toggleTone(sp.id)}
-                    className={`mt-4 w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer ${
-                      active
-                        ? 'bg-rose-500/25 border border-rose-500/60 text-rose-200 hover:bg-rose-500/35 shadow-[0_0_15px_rgba(244,63,94,0.3)]'
-                        : locked
-                        ? 'bg-amber-500/15 border border-amber-400/45 text-amber-200 hover:bg-amber-500/25'
-                        : 'bg-gradient-to-r from-cosmic-gold/20 via-cosmic-gold/15 to-cosmic-saffron/20 hover:from-cosmic-gold/30 hover:to-cosmic-saffron/35 border border-cosmic-gold/40 text-amber-100 hover:text-white hover:border-cosmic-gold'
-                    }`}
-                  >
-                    {active ? (
-                      <>
-                        <Square className="w-3.5 h-3.5 fill-current" />
-                        <span>{t('ms_stop')}</span>
-                      </>
-                    ) : locked ? (
-                      <>
-                        <Lock className="w-3.5 h-3.5 text-amber-300" />
-                        <span>{L('୨୪ ଘଣ୍ଟା ମାଗଣା / ₹୨୯', '२४ घंटे मुफ्त / ₹२९', 'Unlock 24h / ₹29')}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3.5 h-3.5 fill-current text-cosmic-gold" />
-                        <span>{t('ms_play')}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {GRAHA_SOUND_PRESETS.map(gp => {
-              const active = activeTone === gp.id;
-              const locked = !hasGrahaUnlock && !hasMixerUnlock;
-              return (
-                <div
-                  key={gp.id}
-                  className={`relative rounded-2xl border p-4 flex flex-col justify-between transition-all ${
-                    active ? 'border-indigo-400 bg-indigo-500/15 shadow-lg' : 'border-white/10 bg-cosmic-950/50 hover:border-indigo-400/40'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span
-                        className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full border truncate"
-                        style={{ backgroundColor: `${gp.color}15`, color: gp.color, borderColor: `${gp.color}40` }}
-                      >
-                        <span>{gp.icon}</span>
-                        <span className="truncate">{gp.chakra[language]}</span>
-                      </span>
-                      <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-slate-200 shrink-0">
-                        {formatNumber(gp.carrierHz)}Hz{gp.beatHz ? `+${formatNumber(gp.beatHz)}` : ''}
-                      </span>
-                    </div>
-                    <h4 className="text-sm font-bold text-slate-100">{gp.name[language]}</h4>
-                    <p className="text-[11px] text-amber-200 mt-1 font-medium">{gp.mantra[language]}</p>
-                    <p className="text-xs text-slate-300 mt-1 leading-snug">{gp.benefit[language]}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => toggleGrahaTone(gp.id)}
-                    className={`mt-4 w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer ${
-                      active
-                        ? 'bg-rose-500/25 border border-rose-500/60 text-rose-200'
-                        : locked
-                        ? 'bg-indigo-500/20 border border-indigo-400/45 text-indigo-100'
-                        : 'bg-indigo-500/30 border border-indigo-400/60 text-white'
-                    }`}
-                  >
-                    {active ? <Square className="w-3.5 h-3.5 fill-current" /> : locked ? <Lock className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-                    <span>
-                      {active
-                        ? t('ms_stop')
-                        : locked
-                        ? L('୨୪ ଘଣ୍ଟା ମାଗଣା / ₹୪୯', '२४ घंटे मुफ्त / ₹४९', 'Unlock 24h / ₹49')
-                        : t('ms_play')}
-                    </span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Sacred Drone & Bell Shortcuts */}
-        <div className="grid sm:grid-cols-2 gap-3 mt-5 pt-4 border-t border-white/10">
-          <button
-            type="button"
-            onClick={() => setOmOn(audioSynth.toggleOmDrone(Math.max(0.05, volume / 100)))}
-            className={`py-3 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-2.5 border transition-all active:scale-95 shadow-md cursor-pointer ${
-              omOn ? 'bg-rose-500/20 border-rose-500/50 text-rose-200 shadow-rose-500/10' : 'bg-cosmic-950/70 border-cosmic-gold/40 text-cosmic-gold hover:border-cosmic-gold hover:bg-cosmic-gold/10'
-            }`}
-          >
-            {omOn ? <Square className="w-4 h-4" /> : <Music className="w-4 h-4 text-cosmic-saffron" />}
-            <span>{omOn ? t('stop_om') : t('resonate_om')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => audioSynth.playTempleChime(432)}
-            className="py-3 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-2.5 bg-cosmic-950/70 border border-cosmic-gold/40 text-cosmic-gold hover:border-cosmic-gold hover:bg-cosmic-gold/10 transition-all active:scale-95 shadow-md cursor-pointer"
-          >
-            <Bell className="w-4 h-4 text-amber-300" />
-            <span>{t('ring_bell')}</span>
-          </button>
+  // ═══ Sounds: shared volume bar and "now playing" ═══
+  const nowPlaying = (activeSoundMeta || activeAmbient || omOn) && (
+    <div data-testid="dhyana-now-playing" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dj-accent/40 bg-dj-accent/10 p-3">
+      <div className="min-w-0 text-[0.8125rem] text-dj-text">
+        <div className="text-[0.6875rem] font-semibold text-dj-muted">{L('ଏବେ ବାଜୁଛି', 'अभी बज रहा है', 'Now playing')}</div>
+        <div className="truncate font-bold">
+          {[activeSoundMeta?.name[language], activeAmbient ? AMBIENT_LAYERS.find(a => a.id === activeAmbient)?.name[language] : null, omOn ? L('ଓଁ ନାଦ', 'ॐ नाद', 'Om drone') : null].filter(Boolean).join(' + ')}
         </div>
+      </div>
+      <button type="button" data-testid="dhyana-stop-all" onClick={stopEverything} className={btnSoft}>
+        <Square className="h-4 w-4 text-dj-bad" aria-hidden="true" />
+        <span>{t('ms_stop_all')}</span>
+      </button>
+    </div>
+  );
 
-        {/* Play Store Sachet Upgrade Strip (hidden while everything is free for now) */}
-        {!isAppAllFree() && (
-        <div className="mt-5 pt-4 border-t border-white/10 grid sm:grid-cols-3 gap-3">
-          <button
-            type="button"
-            data-testid="dhyana-sachet-19"
-            onClick={() => setCertModal({ open: true, mode: 'diploma' })}
-            className="text-left p-3.5 rounded-2xl bg-cosmic-950/70 border border-white/10 hover:border-amber-400/50 transition-all cursor-pointer"
-          >
-            <div className="flex items-center justify-between text-xs font-black text-amber-300">
-              <span>{L('ସାଧନା ଡିପ୍ଲୋମା PDF', 'साधना डिप्लोमा PDF', 'Sadhana Diploma PDF')}</span>
+  const secAmbient = (
+    <section data-testid="dhyana-ambient" className={`${card} space-y-3`}>
+      <Head icon={<Headphones className="h-5 w-5" aria-hidden="true" />} title={L('ପ୍ରକୃତି ଧ୍ୱନି', 'प्रकृति ध्वनि', 'Nature sounds')} sub={L('ଯେକୌଣସି ଅଭ୍ୟାସ ବା ସ୍ୱର ସହ ପଛରେ ବଜାନ୍ତୁ।', 'किसी भी अभ्यास या स्वर के साथ पीछे बजाएँ।', 'Play softly behind any practice or tone.')} tone="good" />
+      {nowPlaying}
+      <div className="flex items-center justify-end">{!hasMixerUnlock && priceTag('୨୪ ଘଣ୍ଟା ମାଗଣା / ₹୨୯', '२४ घंटे मुफ़्त / ₹२९', '24h free / ₹29')}</div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {AMBIENT_LAYERS.map(amb => {
+          const active = activeAmbient === amb.id;
+          return (
+            <button key={amb.id} type="button" data-testid={`dhyana-amb-${amb.id}`} aria-pressed={active} onClick={() => toggleAmbient(amb.id)} className={`flex min-h-[3.5rem] items-start gap-2 rounded-2xl border p-3 text-left cursor-pointer ${active ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2'}`}>
+              <span className="text-xl" aria-hidden="true">{amb.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-dj-text">{amb.name[language]}</span>
+                <span className="block text-[0.75rem] leading-snug text-dj-muted">{amb.desc[language]}</span>
+              </span>
+              {active ? <Square className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" /> : lockIcon(!hasMixerUnlock)}
+            </button>
+          );
+        })}
+      </div>
+      <label className="flex items-center gap-3 text-[0.8125rem] text-dj-muted">
+        <span className="shrink-0">{L('ପ୍ରକୃତି ଧ୍ୱନି ଭଲ୍ୟୁମ୍', 'प्रकृति ध्वनि वॉल्यूम', 'Nature volume')}</span>
+        <input type="range" min={5} max={100} value={ambientVol} onChange={e => changeAmbientVol(Number(e.target.value))} className="h-11 min-w-0 flex-1 accent-current text-dj-accent cursor-pointer" />
+        <span className="w-10 text-right font-semibold tabular-nums text-dj-text">{formatNumber(ambientVol)}%</span>
+      </label>
+    </section>
+  );
+
+  // ═══ Om & tones (made on the phone; plain names, no pitch numbers) ═══
+  const toneFilters: { id: 'all' | 'cosmic' | 'chakra' | 'healing'; label: string }[] = [
+    { id: 'all', label: L('ସବୁ', 'सभी', 'All') },
+    { id: 'cosmic', label: L('ଓଁ ଓ ଜପ', 'ॐ व जप', 'Om & japa') },
+    { id: 'chakra', label: L('ଚକ୍ର ଧ୍ୟାନ', 'चक्र ध्यान', 'Chakra focus') },
+    { id: 'healing', label: L('ବିଶ୍ରାମ', 'विश्राम', 'Rest') },
+  ];
+  const toneFilter = soundFilter === 'graha' ? 'all' : soundFilter;
+  const secTones = (
+    <section data-testid="dhyana-tones" className={`${card} space-y-3`}>
+      <Head icon={<Music className="h-5 w-5" aria-hidden="true" />} title={L('ଓଁ ଓ ଧ୍ୟାନ ସ୍ୱର', 'ॐ व ध्यान स्वर', 'Om & meditation tones')} sub={L('ଆପ୍ ନିଜେ ବଜାଉଥିବା ଶାନ୍ତ ସ୍ୱର; କେଉଁଟି ମନକୁ ଭଲ ଲାଗେ ଦେଖନ୍ତୁ।', 'ऐप खुद बजाता है ये शांत स्वर; जो मन को अच्छा लगे, वही चुनें।', 'Soft tones the app plays itself; keep the one that feels calm to you.')} tone="good" />
+      {nowPlaying}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" data-testid="dhyana-om-btn" aria-pressed={omOn} onClick={() => setOmOn(audioSynth.toggleOmDrone(Math.max(0.05, volume / 100)))} className={omOn ? btnPrimary : btnSoft}>
+          {omOn ? <Square className="h-4 w-4" aria-hidden="true" /> : <Music className="h-4 w-4 text-dj-accent" aria-hidden="true" />}
+          <span>{omOn ? L('ଓଁ ବନ୍ଦ', 'ॐ बंद', 'Stop Om') : L('ଓଁ ନାଦ', 'ॐ नाद', 'Om drone')}</span>
+        </button>
+        <button type="button" data-testid="dhyana-bell-btn" onClick={() => audioSynth.playTempleChime(432)} className={btnSoft}>
+          <Bell className="h-4 w-4 text-dj-accent-2" aria-hidden="true" />
+          <span>{L('ମନ୍ଦିର ଘଣ୍ଟି', 'मंदिर घंटी', 'Temple bell')}</span>
+        </button>
+      </div>
+      <label className="flex items-center gap-3 text-[0.8125rem] text-dj-muted">
+        <Volume2 className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
+        <span className="shrink-0">{t('ms_volume')}</span>
+        <input type="range" min={5} max={100} value={volume} onChange={e => changeVolume(Number(e.target.value))} aria-label={t('ms_volume')} className="h-11 min-w-0 flex-1 accent-current text-dj-accent cursor-pointer" />
+        <span className="w-10 text-right font-semibold tabular-nums text-dj-text">{formatNumber(volume)}%</span>
+      </label>
+      <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        {toneFilters.map(f => (
+          <button key={f.id} type="button" data-testid={`dhyana-tone-filter-${f.id}`} aria-pressed={toneFilter === f.id} onClick={() => setSoundFilter(f.id)} className={`${chipCls(toneFilter === f.id)} shrink-0`}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {SOUND_PROGRAMS.filter(sp => (toneFilter === 'all' ? true : (sp.category ?? 'chakra') === toneFilter)).map(sp => {
+          const active = activeTone === sp.id;
+          const locked = !entitlementService.canUseDhyanaSound(sp.id, FREE_SOUND_IDS);
+          return (
+            <div key={sp.id} data-testid={`dhyana-tone-${sp.id}`} className={`flex flex-col gap-1.5 rounded-2xl border p-3 ${active ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'}`}>
+              <div className="flex items-center gap-2">
+                <span className="text-lg" aria-hidden="true">{sp.icon ?? '✦'}</span>
+                <span className="min-w-0 flex-1 text-sm font-bold leading-tight text-dj-text">{sp.name[language]}</span>
+                {lockIcon(locked && !active)}
+              </div>
+              {sp.chakra && <div className="text-[0.75rem] font-semibold text-dj-muted">{sp.chakra[language]}</div>}
+              <p className="text-[0.75rem] leading-snug text-dj-text">{sp.desc[language]}</p>
+              {sp.benefit && <p className="text-[0.75rem] leading-snug text-dj-muted">{sp.benefit[language]}</p>}
+              <p className="text-[0.6875rem] text-dj-muted">{sp.source[language]}</p>
+              <button type="button" onClick={() => toggleTone(sp.id)} className={`${active ? btnPrimary : btnSoft} mt-auto w-full`}>
+                {active ? <Square className="h-4 w-4" aria-hidden="true" /> : locked ? <Lock className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                {active ? t('ms_stop') : locked ? L('୨୪ ଘଣ୍ଟା ମାଗଣା / ₹୨୯', '२४ घंटे मुफ़्त / ₹२९', 'Unlock 24h / ₹29') : t('ms_play')}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {!free && (
+        <div className="grid gap-2 sm:grid-cols-3">
+          <button type="button" data-testid="dhyana-sachet-19" onClick={() => setCertModal({ open: true, mode: 'diploma' })} className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3 text-left cursor-pointer">
+            <div className="flex items-center justify-between text-[0.8125rem] font-bold text-dj-text">
+              <span>{L('ଧ୍ୟାନ ପ୍ରମାଣପତ୍ର PDF', 'ध्यान प्रमाणपत्र PDF', 'Meditation certificate PDF')}</span>
               <span>₹{formatNumber(19)}</span>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">{L('୨୧/୪୦-ଦିନ QR ପ୍ରମାଣିତ A4 ସାର୍ଟିଫିକେଟ୍', '२१/४०-दिन QR प्रमाणित A4 सर्टिफिकेट', 'Verified 21/40-Day QR A4 Certificate')}</p>
+            <p className="mt-1 text-[0.75rem] text-dj-muted">{L('୨୧/୪୦ ଦିନର ସଂକଳ୍ପ ପ୍ରମାଣପତ୍ର', '२१/४० दिन के संकल्प का प्रमाणपत्र', '21/40-day sankalpa certificate')}</p>
           </button>
-
-          <button
-            type="button"
-            data-testid="dhyana-sachet-29"
-            onClick={() => void entitlementService.purchasePlan('dhyana_pack_29')}
-            className="text-left p-3.5 rounded-2xl bg-gradient-to-br from-amber-500/15 to-cosmic-950/80 border border-amber-400/45 hover:border-amber-300 transition-all cursor-pointer"
-          >
-            <div className="flex items-center justify-between text-xs font-black text-amber-200">
-              <span>{hasMixerUnlock ? L('✓ ମିକ୍ସର୍ ଅନଲକ୍', '✓ मिक्सर अनलॉक', '✓ Mixer Unlocked') : L('ନିଦ୍ରା ଓ ପ୍ରକୃତି ମିକ୍ସର୍', 'निद्रा व प्रकृति मिक्सर', 'Sleep & Nature Mixer')}</span>
+          <button type="button" data-testid="dhyana-sachet-29" onClick={() => void entitlementService.purchasePlan('dhyana_pack_29')} className="rounded-2xl border border-dj-accent/40 bg-dj-accent/10 p-3 text-left cursor-pointer">
+            <div className="flex items-center justify-between text-[0.8125rem] font-bold text-dj-text">
+              <span>{hasMixerUnlock ? L('ମିକ୍ସର୍ ଅନଲକ୍', 'मिक्सर अनलॉक', 'Mixer unlocked') : L('ନିଦ୍ରା ଓ ପ୍ରକୃତି ମିକ୍ସର୍', 'निद्रा व प्रकृति मिक्सर', 'Sleep & nature mixer')}</span>
               <span>₹{formatNumber(29)}</span>
             </div>
-            <p className="text-[11px] text-slate-300 mt-1">{L('ବର୍ଷା, ଗଙ୍ଗା, ତାନପୁରା, ତ୍ରାତକ ୩ଡି ଓ ୧୨ ସ୍ୱର', 'वर्षा, गंगा, तानपुरा, त्राटक ३डी व १२ स्वर', 'Rain, Ganga, Tanpura, 3D Trataka & 12 Tones')}</p>
+            <p className="mt-1 text-[0.75rem] text-dj-muted">{L('ବର୍ଷା, ନଦୀ, ତାନପୁରା, ତ୍ରାଟକ ଓ ସବୁ ସ୍ୱର', 'वर्षा, नदी, तानपुरा, त्राटक व सभी स्वर', 'Rain, river, tanpura, trataka and every tone')}</p>
           </button>
-
           <button
             type="button"
             data-testid="dhyana-sachet-49"
-            onClick={() => {
-              if (hasGrahaUnlock) {
-                setCertModal({ open: true, mode: 'graha_rx' });
-              } else {
-                void entitlementService.purchasePlan('graha_dhyana_49');
-              }
-            }}
-            className="text-left p-3.5 rounded-2xl bg-gradient-to-br from-indigo-500/15 to-cosmic-950/80 border border-indigo-400/45 hover:border-indigo-300 transition-all cursor-pointer"
+            onClick={() => (hasGrahaUnlock ? setCertModal({ open: true, mode: 'graha_rx' }) : void entitlementService.purchasePlan('graha_dhyana_49'))}
+            className="rounded-2xl border border-dj-info/40 bg-dj-info/10 p-3 text-left cursor-pointer"
           >
-            <div className="flex items-center justify-between text-xs font-black text-indigo-200">
-              <span>{hasGrahaUnlock ? L('✓ ଗ୍ରହ-ଶାନ୍ତି PDF', '✓ ग्रह-शांति PDF', '✓ Graha Rx Active') : L('କୁଣ୍ଡଳୀ ଗ୍ରହ-ଶାନ୍ତି PDF', 'कुण्डली ग्रह-शांति PDF', 'Kundali Graha Rx')}</span>
+            <div className="flex items-center justify-between text-[0.8125rem] font-bold text-dj-text">
+              <span>{hasGrahaUnlock ? L('ଗ୍ରହ ଧ୍ୟାନ PDF', 'ग्रह ध्यान PDF', 'Graha meditation PDF') : L('କୁଣ୍ଡଳୀ ଗ୍ରହ ଧ୍ୟାନ', 'कुण्डली ग्रह ध्यान', 'Kundali graha meditation')}</span>
               <span>₹{formatNumber(49)}</span>
             </div>
-            <p className="text-[11px] text-slate-300 mt-1">{L('୯ ଗ୍ରହ କସ୍ମିକ୍ ନାଦ ଓ ବ୍ୟକ୍ତିଗତ ଚକ୍ର ରିପୋର୍ଟ', '९ ग्रह कॉस्मिक नाद व व्यक्तिगत चक्र रिपोर्ट', '9 Graha Cosmic Tones + Personal Chakra PDF')}</p>
+            <p className="mt-1 text-[0.75rem] text-dj-muted">{L('୯ ଗ୍ରହର ମନ୍ତ୍ର ଓ ସ୍ୱର, ନିଜ PDF', '९ ग्रहों के मंत्र व स्वर, अपना PDF', 'Mantras and tones of 9 grahas, your own PDF')}</p>
           </button>
         </div>
-        )}
+      )}
+      {!isPro && (
+        <button type="button" onClick={() => entitlementService.openModal({ tab: 'plans', focusSku: 'pro_annual' })} className="inline-flex min-h-[2.75rem] items-center gap-1.5 text-[0.8125rem] font-semibold text-dj-accent cursor-pointer">
+          <Crown className="h-4 w-4" aria-hidden="true" />
+          <span>{L('ସବୁ ଧ୍ୟାନ, ଜପ ଓ କୁଣ୍ଡଳୀ ପାଇଁ PRO (₹୪୯୯/ବର୍ଷ)', 'सभी ध्यान, जप व कुण्डली के लिए PRO (₹४९९/वर्ष)', 'All meditation, japa and Kundali with PRO (₹499/yr)')}</span>
+        </button>
+      )}
+    </section>
+  );
 
-        {!isPro && (
-          <div className="mt-3 text-center">
-            <button
-              type="button"
-              onClick={() => entitlementService.openModal({ tab: 'plans', focusSku: 'pro_annual' })}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 hover:text-amber-200 cursor-pointer"
-            >
-              <Crown className="w-3.5 h-3.5" />
-              <span>{L('ସମସ୍ତ ଧ୍ୟାନ, ଜପ ଓ କୁଣ୍ଡଳୀ ଅନଲକ୍ ପାଇଁ PRO ନିଅନ୍ତୁ (₹୪୯୯/ବର୍ଷ)', 'सभी ध्यान, जप व कुण्डली अनलॉक हेतु PRO लें (₹४९९/वर्ष)', 'Unlock All Dhyana, Mala & Kundali with PRO (₹499/yr)')}</span>
+  // ═══ Sankalpa & streak ═══
+  const sankalpaPct = Math.min(100, Math.round((streak / sankalpaTarget) * 100));
+  const secJourney = (
+    <section data-testid="dhyana-journey" className={`${card} space-y-3`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <Head icon={<Trophy className="h-5 w-5" aria-hidden="true" />} title={L('ସଂକଳ୍ପ ଓ ଧାରା', 'संकल्प व लय', 'Sankalpa & streak')} tone="bad" />
+        <div role="radiogroup" aria-label={L('ସଂକଳ୍ପ', 'संकल्प', 'Sankalpa')} className="grid grid-cols-2 gap-1 rounded-2xl bg-dj-surface-2 p-1">
+          {([21, 40] as const).map(goalD => (
+            <button key={goalD} type="button" role="radio" aria-checked={sankalpaTarget === goalD} data-testid={`dhyana-sankalpa-${goalD}`} onClick={() => setSankalpaGoal(goalD)} className={`min-h-[2.75rem] rounded-xl px-3 text-[0.8125rem] font-semibold cursor-pointer ${sankalpaTarget === goalD ? 'bg-dj-surface text-dj-text shadow' : 'text-dj-muted'}`}>
+              {formatNumber(goalD)} {L('ଦିନ', 'दिन', 'days')}
             </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Stat id="sessions-all" icon={<Sparkles className="h-3.5 w-3.5 text-dj-info" aria-hidden="true" />} label={t('ms_sessions')} value={formatNumber(stats.sessions)} />
+        <Stat id="total-min" icon={<TrendingUp className="h-3.5 w-3.5 text-dj-accent" aria-hidden="true" />} label={t('ms_total_min')} value={formatNumber(totalMin)} />
+        <Stat id="streak-all" icon={<Flame className="h-3.5 w-3.5 text-dj-accent-2" aria-hidden="true" />} label={t('ms_streak')} value={`${formatNumber(streak)}/${formatNumber(sankalpaTarget)}`} />
+        <Stat id="today-min" icon={<Timer className="h-3.5 w-3.5 text-dj-good" aria-hidden="true" />} label={t('ms_today_min')} value={formatNumber(todayMin)} />
+      </div>
+      <div className="space-y-1.5 rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
+        <div className="flex items-center justify-between text-[0.8125rem]">
+          <span className="font-semibold text-dj-text">{L(`${formatNumber(sankalpaTarget)} ଦିନର ଧ୍ୟାନ ସଂକଳ୍ପ`, `${formatNumber(sankalpaTarget)} दिन का ध्यान संकल्प`, `${sankalpaTarget}-day meditation sankalpa`)}</span>
+          <span data-testid="dhyana-sankalpa-pct" className="font-bold tabular-nums text-dj-text">{formatNumber(sankalpaPct)}%</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-dj-surface">
+          <div className="h-full rounded-full bg-dj-good transition-all" style={{ width: `${sankalpaPct}%` }} />
+        </div>
+        <p className="text-[0.75rem] text-dj-muted">{L('ପ୍ରତିଦିନ ଅତି କମରେ ଗୋଟିଏ ଅଭ୍ୟାସ ବା ଟାଇମର୍ ଶେଷ କଲେ ଦିନ ଗଣାଯାଏ।', 'हर दिन कम से कम एक अभ्यास या टाइमर पूरा करने पर दिन गिना जाता है।', 'A day counts when you finish at least one practice or timer.')}</p>
+      </div>
+      <div>
+        <div className="mb-2 text-[0.75rem] font-semibold text-dj-muted">{L('ଗତ ୭ ଦିନ (ମିନିଟ୍)', 'पिछले ७ दिन (मिनट)', 'Last 7 days (min)')}</div>
+        <div className="flex h-24 items-end justify-between gap-2">
+          {last7.map((d, i) => (
+            <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+              <span className="text-[0.6875rem] tabular-nums text-dj-muted">{formatNumber(d.min)}</span>
+              <div className={`w-full rounded-t-md ${d.isToday ? 'bg-dj-accent' : 'bg-dj-info/60'}`} style={{ height: `${d.min > 0 ? Math.max(6, (d.min / barMax) * 100) : 3}%` }} />
+              <span className={`text-[0.6875rem] ${d.isToday ? 'font-bold text-dj-text' : 'text-dj-muted'}`}>{formatNumber(d.label)}</span>
+            </div>
+          ))}
+        </div>
+        {stats.sessions === 0 && <p className="mt-2 text-center text-[0.8125rem] text-dj-muted">{L('ଗୋଟିଏ ଅଭ୍ୟାସ ଶେଷ କରି ଯାତ୍ରା ଆରମ୍ଭ କରନ୍ତୁ।', 'एक अभ्यास पूरा करके यात्रा शुरू करें।', 'Finish one session to begin.')}</p>}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" data-testid="dhyana-diploma-open-btn" onClick={() => setCertModal({ open: true, mode: 'diploma' })} className={btnSoft}>
+          <Award className="h-4 w-4 text-dj-accent" aria-hidden="true" />
+          <span className="truncate">{L('ପ୍ରମାଣପତ୍ର PDF', 'प्रमाणपत्र PDF', 'Certificate PDF')}</span>
+        </button>
+        <button type="button" onClick={() => setShowViralCard(true)} className={btnSoft}>
+          <Share2 className="h-4 w-4 text-dj-good" aria-hidden="true" />
+          <span className="truncate">{L('WhatsApp କାର୍ଡ', 'WhatsApp कार्ड', 'WhatsApp card')}</span>
+        </button>
+      </div>
+    </section>
+  );
+
+  // ═══ My meditation (new): 30 days / 12 months from the real minutes ═══
+  const secHistory = (
+    <section className={`${card} space-y-3`}>
+      <Head icon={<HistoryIcon className="h-5 w-5" aria-hidden="true" />} title={L('ମୋ ଧ୍ୟାନ', 'मेरा ध्यान', 'My meditation')} sub={L('ଏହି ଫୋନରେ ଶେଷ କରିଥିବା ଅଭ୍ୟାସର ମିନିଟ୍।', 'इस फ़ोन पर पूरे किए अभ्यास के मिनट।', 'Minutes of the sessions finished on this phone.')} tone="bad" />
+      <DhyanaHistoryCard language={language} formatNumber={formatNumber} history={stats.days} streakDays={streak} sessions={stats.sessions} />
+    </section>
+  );
+
+  const toolBody = (id: MeditationToolId): React.ReactNode => {
+    switch (id) {
+      case 'practice':
+        return secPractice;
+      case 'own':
+        return secOwn;
+      case 'guide':
+        return secGuide;
+      case 'goals':
+        return secGoals;
+      case 'timer':
+        return secTimer;
+      case 'visual':
+        return secVisual;
+      case 'today':
+        return secToday;
+      case 'graha':
+        return secGraha;
+      case 'ambient':
+        return secAmbient;
+      case 'tones':
+        return secTones;
+      case 'journey':
+        return secJourney;
+      case 'history':
+        return secHistory;
+      default:
+        return null;
+    }
+  };
+
+  const playingName =
+    activeSoundMeta?.name[language] ||
+    (activeAmbient ? AMBIENT_LAYERS.find(a => a.id === activeAmbient)?.name[language] : '') ||
+    (omOn ? L('ଓଁ ନାଦ', 'ॐ नाद', 'Om drone') : '');
+  const hubFacts: Partial<Record<MeditationHubId, string>> = {
+    shvas: `${program.name[language]} · ${formatNumber(Math.max(1, Math.round(totalProgramSeconds(program) / 60)))} ${t('ms_min_label')}`,
+    dhyan: tRun
+      ? `${L('ଚାଲିଛି', 'चल रहा', 'Running')} ${formatNumber(mm)}:${formatNumber(String(ss).padStart(2, '0'))}`
+      : activeGoalScript
+      ? activeGoalScript.title[language]
+      : `${L('ଟାଇମର୍', 'टाइमर', 'Timer')} ${formatNumber(timerMin)} ${t('ms_min_label')}`,
+    drishti: VISUALIZER_THEMES.find(v => v.id === vizTheme)?.name[language] ?? '',
+    aaj: `${tTithiFromKey(today.tithi.nameKey)} · ${kundaliMatch.preset.name[language]}`,
+    naad: playingName
+      ? `${L('ବାଜୁଛି', 'बज रहा', 'Playing')}: ${playingName}`
+      : `${formatNumber(AMBIENT_LAYERS.length)} ${L('ପ୍ରକୃତି', 'प्रकृति', 'nature')} · ${formatNumber(SOUND_PROGRAMS.length)} ${L('ସ୍ୱର', 'स्वर', 'tones')}`,
+    yatra: `${formatNumber(streak)}/${formatNumber(sankalpaTarget)} ${L('ଦିନ', 'दिन', 'days')} · ${formatNumber(totalMin)} ${t('ms_min_label')}`,
+  };
+
+  const toolScreen = (() => {
+    if (!isPhone || !phoneTool) return null;
+    const hub = hubOfMeditationTool(phoneTool);
+    const list = MEDITATION_SCREEN_TOOLS;
+    const idx = list.findIndex(tl => tl.id === phoneTool);
+    const prev = idx > 0 ? list[idx - 1] : null;
+    const next = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null;
+    const navBtn =
+      'inline-flex min-h-[2.75rem] min-w-0 flex-1 items-center gap-1 rounded-xl border border-dj-line bg-dj-surface-2 px-2.5 text-sm font-semibold text-dj-text cursor-pointer active:scale-[0.98]';
+    return (
+      <DetailScreen
+        language={language}
+        testId="dhyana-tool-screen"
+        title={hub ? pick3(hub.title) : ''}
+        subtitle={`${program.name[language]} · ${formatNumber(todayMin)} ${t('ms_min_label')} ${L('ଆଜି', 'आज', 'today')}`}
+        onClose={() => setPhoneTool(null)}
+        footer={
+          <div className="flex items-center gap-2">
+            {prev ? (
+              <button type="button" data-testid="dhyana-tool-prev" onClick={() => setPhoneTool(prev.id)} className={navBtn}>
+                <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{pick3(prev.label)}</span>
+              </button>
+            ) : (
+              <span className="flex-1" />
+            )}
+            {next ? (
+              <button type="button" data-testid="dhyana-tool-next" onClick={() => setPhoneTool(next.id)} className={`${navBtn} justify-end`}>
+                <span className="truncate">{pick3(next.label)}</span>
+                <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
+            ) : (
+              <span className="flex-1" />
+            )}
+          </div>
+        }
+      >
+        {hub && hub.tools.length > 1 && (
+          <div data-testid="dhyana-hub-chips" className={`dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg px-3 py-2`}>
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
+              {hub.tools.map(tl => {
+                const Icon = tl.icon;
+                return (
+                  <button
+                    key={tl.id}
+                    type="button"
+                    data-testid={`dhyana-hub-chip-${tl.id}`}
+                    aria-current={tl.id === phoneTool}
+                    onClick={() => setPhoneTool(tl.id)}
+                    className="dj-hub-chip inline-flex min-h-[2.75rem] shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold cursor-pointer active:scale-[0.98]"
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {pick3(tl.label)}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
+        <div key={phoneTool} className="space-y-3 pt-1">
+          {toolBody(phoneTool)}
+        </div>
+      </DetailScreen>
+    );
+  })();
 
-      </section>
-
-      {/* Modals */}
-      <AllIndiaLocationPickerModal
-        open={locPickerOpen}
-        onClose={() => setLocPickerOpen(false)}
-        language={language}
-        currentLocation={activeLocation}
-        onSelectLocation={loc => {
-          saveUserLocation(loc);
-          setLocVersion(v => v + 1);
-          setLocPickerOpen(false);
-        }}
-      />
-
+  const secOverlays = (
+    <>
       <ViralDhyanaCardModal
         open={showViralCard}
         onClose={() => setShowViralCard(false)}
         practiceTitle={activeGoalScript?.title[language] || program.name[language]}
-        soundLabel={activeSoundMeta?.name[language] || '136.1 Hz Cosmic Om'}
+        soundLabel={playingName || L('ଓଁ ନାଦ', 'ॐ नाद', 'Om drone')}
         sessionMinutes={Math.max(1, timerMin)}
         totalMinutes={totalMin}
         streakDays={streak}
@@ -1884,8 +1736,8 @@ export const CalmStudio: React.FC = () => {
         streakDays={streak}
         sankalpaDays={sankalpaTarget}
         programName={program.name[language]}
-        grahaTitle={`${tGraha(kundaliMatch.primaryGraha)} (${kundaliMatch.preset.chakra[language]})`}
-        grahaFreqLabel={`${formatNumber(kundaliMatch.preset.carrierHz)} Hz${kundaliMatch.preset.beatHz ? ` + ${formatNumber(kundaliMatch.preset.beatHz)} Hz` : ''}`}
+        grahaTitle={`${kundaliMatch.preset.name[language]} (${kundaliMatch.preset.chakra[language]})`}
+        grahaFreqLabel={grahaBreathName}
         grahaMantra={kundaliMatch.preset.mantra[language]}
         grahaAdvice={kundaliMatch.preset.benefit[language]}
       />
@@ -1901,6 +1753,51 @@ export const CalmStudio: React.FC = () => {
           cb?.();
         }}
       />
+    </>
+  );
+
+  if (isPhone) {
+    return (
+      <div data-testid="dhyana-page" className="mx-auto max-w-2xl pb-4">
+        <MeditationPhoneHome
+          language={language}
+          hero={<div data-testid="dhyana-phone-hero">{secOrb}</div>}
+          hubFacts={hubFacts}
+          onOpenHub={openHub}
+          onCard={() => setShowViralCard(true)}
+          onCertificate={() => setCertModal({ open: true, mode: 'diploma' })}
+        />
+        {toolScreen}
+        {secOverlays}
+      </div>
+    );
+  }
+
+  return (
+    <div data-testid="dhyana-page" className="mx-auto max-w-5xl space-y-5 pb-12">
+      {secHeader}
+      {secGoals}
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        {secOrb}
+        <div className="space-y-5">
+          {secPractice}
+          {secOwn}
+        </div>
+      </div>
+      {secGuide}
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        {secTimer}
+        {secJourney}
+      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        {secToday}
+        {secVisual}
+      </div>
+      {secGraha}
+      {secAmbient}
+      {secTones}
+      {secHistory}
+      {secOverlays}
     </div>
   );
 };
