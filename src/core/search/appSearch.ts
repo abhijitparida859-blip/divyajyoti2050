@@ -72,8 +72,8 @@ const EXTRA_TOOLS: SearchTool[] = [
     icon: 'muhurat',
     tab: 'calendar',
     calendarScreen: 'muhurta',
-    label: { or: 'ବିବାହ ଓ ଗୃହପ୍ରବେଶ ଦିନ', hi: 'विवाह व गृह प्रवेश के दिन', en: 'Wedding & housewarming days' },
-    keys: 'wedding date shaadi date vivah muhurat griha pravesh grih pravesh housewarming mundan namkaran annaprashan',
+    label: { or: 'ବିବାହ, ଗୃହପ୍ରବେଶ ଓ ଅନ୍ୟ ଶୁଭ ଦିନ', hi: 'विवाह, गृह प्रवेश व अन्य शुभ दिन', en: 'Wedding, housewarming & other good days' },
+    keys: 'wedding date shaadi date vivah muhurat griha pravesh grih pravesh housewarming mundan chudakarana first haircut namkaran naming karnavedh ear piercing upanayan janeu bhoomi puja vehicle car bike gaadi property land plot house registry registration flat jameen zameen makaan business shop मुंडन कर्णवेध नामकरण जनेऊ उपनयन भूमि पूजन वाहन गाड़ी ज़मीन जमीन मकान रजिस्ट्री ମୁଣ୍ଡନ କର୍ଣ୍ଣବେଧ ନାମକରଣ ବ୍ରତଘର ଭୂମି ପୂଜା ଗାଡ଼ି ଜମି ଘର କିଣା',
   },
   {
     id: 'settings',

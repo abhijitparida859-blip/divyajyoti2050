@@ -47,7 +47,7 @@ import {
   type TamilNallaNeramInfo,
 } from './regionalCalendars';
 
-import { isChaturmasDay, samskaraWindows, type SamskaraWindow } from './samskaraMuhurta';
+import { isChaturmasDay, isPitruPakshaDay, samskaraWindows, type SamskaraKind, type SamskaraWindow } from './samskaraMuhurta';
 
 export type { OdishaEclipseEvent, RegionalCalendarInfo, RegionalCalendarSystemId, TamilNallaNeramInfo };
 export {
@@ -3351,7 +3351,7 @@ function minutesToTimeStr(totalMinutes: number): string {
 
 export interface ShubhaMuhurta {
   id: string;
-  type: 'vivaha' | 'bratopanayana' | 'gruhapravesha' | 'namakarana' | 'vahana' | 'vyavasaya' | 'bhoomipuja';
+  type: SamskaraKind;
   typeOr: string;
   typeHi: string;
   typeEn: string;
@@ -3430,6 +3430,21 @@ function findAuspiciousLagnaWindow(
   };
 }
 
+const MORE_MUHURTA_KINDS: ReadonlyArray<Pick<ShubhaMuhurta, 'type' | 'typeOr' | 'typeHi' | 'typeEn' | 'significanceOr' | 'significanceHi' | 'significanceEn'>> = [
+  {
+    type: 'sampatti', typeOr: 'ଜମି / ଘର କିଣା', typeHi: 'ज़मीन / मकान ख़रीद', typeEn: 'Buying land or a house',
+    significanceOr: 'ଜମି ବା ଘର କିଣିବା ଓ ରେଜିଷ୍ଟ୍ରି ପାଇଁ ଶୁଭ ସମୟ।', significanceHi: 'ज़मीन या मकान की ख़रीद और रजिस्ट्री के लिए शुभ समय।', significanceEn: 'Good time to buy and register land or a house.'
+  },
+  {
+    type: 'mundana', typeOr: 'ମୁଣ୍ଡନ (ଚୂଡ଼ାକରଣ)', typeHi: 'मुंडन (चूड़ाकरण)', typeEn: 'First haircut (Mundan)',
+    significanceOr: 'ଶିଶୁର ପ୍ରଥମ ମୁଣ୍ଡନ ପାଇଁ ଶୁଭ ସମୟ।', significanceHi: 'शिशु के पहले मुंडन के लिए शुभ समय।', significanceEn: "Good time for the child's first haircut."
+  },
+  {
+    type: 'karnavedha', typeOr: 'କର୍ଣ୍ଣବେଧ', typeHi: 'कर्णवेध', typeEn: 'Ear piercing (Karnavedha)',
+    significanceOr: 'ଶିଶୁର କାନ ଫୋଡ଼ିବା ପାଇଁ ଶୁଭ ସମୟ।', significanceHi: 'शिशु के कान छिदवाने के लिए शुभ समय।', significanceEn: "Good time to pierce the child's ears."
+  },
+];
+
 export function calculateMonthMuhurtas(
   year: number,
   month: number, // 0-indexed (0=Jan ... 11=Dec)
@@ -3500,7 +3515,9 @@ export function calculateMonthMuhurtas(
       weekday,
       isAdhikaMasa: !!dayInfo.isAdhikaMasa,
       isChaturmas: isChaturmasDay(amantaMonth, panjika.tithi.number),
-      amantaMonth
+      isPitruPaksha: isPitruPakshaDay(amantaMonth, panjika.tithi.number),
+      amantaMonth,
+      lagnas: dayInfo.dailyLagnas?.map((l) => ({ sign: l.rashiIdx, from: midnight + l.startMinutes * 60000, to: midnight + l.endMinutes * 60000 }))
     });
     /** Tithi, nakshatra, Lagna and time of the good window (not of sunrise). */
     const windowFields = (w: SamskaraWindow, natures: string[]) => {
@@ -3597,19 +3614,19 @@ export function calculateMonthMuhurtas(
       });
     }
 
-    // 6. Namakarana & Annaprashana (ନାମକରଣ ଓ ଅନ୍ନପ୍ରାଶନ)
+    // 6. Namakarana (ନାମକରଣ)
     if (windows.namakarana) {
       list.push({
         id: `namakarana_${dateStr}`,
         type: 'namakarana',
-        typeOr: 'ନାମକରଣ ଓ ଅନ୍ନପ୍ରାଶନ',
-        typeHi: 'नामकरण एवं अन्नप्राशन',
-        typeEn: 'Namakarana & Annaprashana',
+        typeOr: 'ନାମକରଣ',
+        typeHi: 'नामकरण',
+        typeEn: 'Naming (Namakarana)',
         ...commonDayFields,
         ...windowFields(windows.namakarana, ['dwiswabhava']),
-        significanceOr: 'ଶିଶୁର ଦୀର୍ଘ ଆୟୁ, ଆରୋଗ୍ୟ ଓ ସୌଭାଗ୍ୟ ପ୍ରାପ୍ତି ପାଇଁ ପବିତ୍ର ନାମକରଣ ଓ ପ୍ରଥମ ଅନ୍ନପ୍ରାଶନ ବିହିତ।',
-        significanceHi: 'शिशु के दीर्घायु व उत्तम स्वास्थ्य हेतु पावन नामकरण व अन्नप्राशन वेला।',
-        significanceEn: 'Auspicious timing for giving the sacred name and first grain offering to the child.'
+        significanceOr: 'ଶିଶୁର ନାମକରଣ ପାଇଁ ଶୁଭ ସମୟ।',
+        significanceHi: 'शिशु के नामकरण के लिए शुभ समय।',
+        significanceEn: 'Good time for naming the child.'
       });
     }
 
@@ -3627,6 +3644,12 @@ export function calculateMonthMuhurtas(
         significanceHi: 'वास्तु देवता व शेषनाग पूजन सहित गृह निर्माण प्रारंभ हेतु शुभ मुहूर्त।',
         significanceEn: 'Sacred foundation laying ensuring obstacle-free construction with Vastu and Sheshanaga blessings.'
       });
+    }
+
+    // 8. Buying a house or land, and the child ceremonies (rules and checks: samskaraMuhurta.ts)
+    for (const kind of MORE_MUHURTA_KINDS) {
+      const w = windows[kind.type];
+      if (w) list.push({ id: `${kind.type}_${dateStr}`, ...kind, ...commonDayFields, ...windowFields(w, ['chara', 'sthira', 'dwiswabhava']) });
     }
   }
 

@@ -155,9 +155,9 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
 
   it('renders the Calendar page with a tile for every topic, in all three languages', () => {
     const words = {
-      or: ['ପୁରୀ', 'ବର୍ଷର ପର୍ବ', 'ବିବାହ ଓ ଗୃହପ୍ରବେଶ ଦିନ', 'ଗ୍ରହଣ', 'ପୂଜା ସହାୟକ', 'ଶ୍ରୀମନ୍ଦିର', 'ଘାତ ଚକ୍ର', 'କ୍ୟାଲେଣ୍ଡର ଛାପନ୍ତୁ'],
-      hi: ['ओड़िया पंचांग पद्धति', 'विवाह व गृह प्रवेश के दिन', 'ग्रहण', 'पूजा गाइड', 'श्रीमंदिर'],
-      en: ['Odia Panji tradition', 'Wedding &amp; home days', 'Eclipses', 'Puja guide', 'Srimandir'],
+      or: ['ପୁରୀ', 'ବର୍ଷର ପର୍ବ', 'ବିବାହ, ଗାଡ଼ି ଓ ଶୁଭ ଦିନ', 'ଗ୍ରହଣ', 'ପୂଜା ସହାୟକ', 'ଶ୍ରୀମନ୍ଦିର', 'ଘାତ ଚକ୍ର', 'କ୍ୟାଲେଣ୍ଡର ଛାପନ୍ତୁ'],
+      hi: ['ओड़िया पंचांग पद्धति', 'विवाह, वाहन व शुभ दिन', 'ग्रहण', 'पूजा गाइड', 'श्रीमंदिर'],
+      en: ['Odia Panji tradition', 'Wedding &amp; good days', 'Eclipses', 'Puja guide', 'Srimandir'],
     };
     for (const lang of ['or', 'hi', 'en'] as const) {
       (globalThis as any).localStorage = { getItem: (k: string) => (k === 'divyajyoti_lang' ? lang : null), setItem: () => {} };

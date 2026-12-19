@@ -92,7 +92,7 @@ type PujaPart = 'sankalpa' | 'samagri' | 'stotra';
 
 export const CALENDAR_TILES: ReadonlyArray<{ id: TileId; icon: SevaIconId; label: Tri; odishaOnly?: boolean }> = [
   { id: 'year', icon: 'festivals', label: { or: 'ବର୍ଷର ପର୍ବ', hi: 'साल के पर्व', en: 'Festivals of the year' } },
-  { id: 'muhurta', icon: 'muhurat', label: { or: 'ବିବାହ ଓ ଗୃହପ୍ରବେଶ ଦିନ', hi: 'विवाह व गृह प्रवेश के दिन', en: 'Wedding & home days' } },
+  { id: 'muhurta', icon: 'muhurat', label: { or: 'ବିବାହ, ଗାଡ଼ି ଓ ଶୁଭ ଦିନ', hi: 'विवाह, वाहन व शुभ दिन', en: 'Wedding & good days' } },
   { id: 'eclipse', icon: 'eclipse', label: { or: 'ଗ୍ରହଣ', hi: 'ग्रहण', en: 'Eclipses' } },
   { id: 'family', icon: 'family', label: { or: 'ପରିବାରର ତିଥି', hi: 'परिवार की तिथि', en: 'Family Tithi dates' } },
   { id: 'puja', icon: 'puja', label: { or: 'ପୂଜା ସହାୟକ', hi: 'पूजा गाइड', en: 'Puja guide' } },

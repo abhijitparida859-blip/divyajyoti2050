@@ -9,7 +9,7 @@ const walk = (dir: string, out: string[] = []): string[] => {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (/\.(ts|tsx|java|cjs|html|gradle|xml|pro)$/.test(f)) out.push(p);
+    else if (/\.(ts|tsx|java|cjs|html|gradle|xml|pro)$/.test(f)) out.push(p.replace(/\\/g, '/')); // same paths on Windows
   }
   return out;
 };

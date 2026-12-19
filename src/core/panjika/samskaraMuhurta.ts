@@ -1,14 +1,20 @@
-﻿// ============================================================================
+// ============================================================================
 //  GOOD DAYS FOR WEDDINGS, HOUSEWARMING AND OTHER WORK
 //  A day counts when a favourable nakshatra, tithi and yoga stand together for long enough, without
 //  Bhadra (not only at the moment of sunrise), in the right season; weddings, housewarming and
 //  Upanayana also need Guru and Shukra to be visible. The wedding and housewarming rules are those of
 //  the common almanacs, checked against the 2026 lists published by Drik Panchang
 //  (src/tests/samskaraMuhurta.test.ts).
+//  Vehicle, property, Mundan and Karnavedha follow the rules Drik Panchang states on its page of
+//  each, checked day by day against its 2026 and 2027 results (src/tests/samskaraKinds.test.ts).
+//  First rice and Vidyarambha were tried the same way (Dec 2026) and left out: on days not used to
+//  find the rules, several of ours were not in its list. Upanayana, business and Bhoomi Puja keep the
+//  common almanac rules: no published list of their days could be compared.
 // ============================================================================
+import { getLahiriAyanamsha } from '../astronomy/ayanamsha';
 import { calculatePlanetaryPositions, normalizeDegrees } from '../astronomy/ephemeris';
 
-export type SamskaraKind = 'vivaha' | 'gruhapravesha' | 'bratopanayana' | 'vahana' | 'vyavasaya' | 'namakarana' | 'bhoomipuja';
+export type SamskaraKind = 'vivaha' | 'gruhapravesha' | 'bratopanayana' | 'vahana' | 'vyavasaya' | 'namakarana' | 'bhoomipuja' | 'sampatti' | 'mundana' | 'karnavedha';
 
 export interface SamskaraWindow {
   /** Longest favourable stretch, epoch ms. */
@@ -40,6 +46,29 @@ export function areGuruShukraVisible(ms: number): boolean {
 // 0 = Vishkambha … 26 = Vaidhriti: Shula, Ganda, Vajra, Vyatipata, Parigha, Vaidhriti
 const BAD_YOGAS = new Set([8, 9, 14, 16, 18, 26]);
 
+/**
+ * The bad part of a yoga, in sixtieths of it (Muhurta Chintamani): Vishkambha and Vajra 3, Shula 5,
+ * Ganda and Atiganda 6, Vyaghata 9, Parigha the first half, Vyatipata and Vaidhriti all of it.
+ */
+const BAD_YOGA_PART: Record<number, number> = { 0: 3, 5: 6, 8: 5, 9: 6, 12: 9, 14: 3, 16: 60, 18: 30, 26: 60 };
+
+/** Kranti Samya: the Sun and the Moon stand within this many degrees of the same declination. */
+const KRANTI_SAMYA_DEG = 0.6;
+const RAD = Math.PI / 180;
+const declination = (lon: number, lat: number) => {
+  const e = 23.44 * RAD;
+  return Math.asin(Math.sin(lat * RAD) * Math.cos(e) + Math.cos(lat * RAD) * Math.sin(e) * Math.sin(lon * RAD)) / RAD;
+};
+
+/** Varjyam (tyajya): four sixtieths of each nakshatra to leave out, from here on. 0 = Ashwini. */
+const VARJYAM_START = [50, 24, 30, 40, 14, 21, 30, 20, 32, 30, 20, 18, 21, 20, 14, 14, 10, 14, 20, 24, 20, 10, 10, 18, 16, 24, 30];
+
+/** Houses 1-12 of the seven grahas from the rising sign. */
+type Houses = Record<'sun' | 'moon' | 'mars' | 'mercury' | 'jupiter' | 'venus' | 'saturn', number>;
+const GRAHAS = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'] as const;
+const inHouse = (h: Houses, house: number) => GRAHAS.filter((g) => h[g] === house);
+const KENDRA = [1, 4, 7, 10];
+
 interface Rule {
   /** 0 = Ashwini … 26 = Revati */
   nakshatras: ReadonlySet<number>;
@@ -52,10 +81,30 @@ interface Rule {
   /** Only between sunrise and sunset. */
   dayOnly: boolean;
   season: (day: SamskaraDay, sunSign: number, sunSignNext: number) => boolean;
+  /**
+   * What spoils a moment besides tithi and nakshatra: 'whole' = Bhadra and the whole of a bad yoga
+   * (default); 'part' = Bhadra, only the bad part of a yoga, Varjyam, Gandanta, Kranti Samya,
+   * and the time from 16 ghatis before to 40 ghatis after a Sankranti; 'none' = nothing (buying a
+   * vehicle or property).
+   */
+  dosha?: 'whole' | 'part' | 'none';
+  /** Good rising signs (0 = Mesha). Needs the Lagnas of the day. */
+  lagnas?: ReadonlySet<number>;
+  /** The grahas stand well from the rising sign. */
+  houses?: (h: Houses) => boolean;
+  /** Only before Aparahna, the fourth fifth of the day. */
+  beforeAparahna?: boolean;
 }
 const set = (...n: number[]) => new Set(n);
 const EVERY_DAY = set(0, 1, 2, 3, 4, 5, 6);
 const notAdhika = (d: SamskaraDay) => !d.isAdhikaMasa;
+/** The tithi counted inside its own paksha (1-15). */
+const inPaksha = (t: number, ...allowed: number[]) => t !== 30 && allowed.includes(t > 15 ? t - 15 : t);
+// Nakshatra groups: fixed, movable, soft (friendly), short
+const FIXED = [3, 11, 20, 25];
+const MOVABLE = [6, 14, 21, 22, 23];
+const SOFT = [4, 13, 16, 26];
+const SHORT = [0, 7, 12];
 
 const RULES: Record<SamskaraKind, Rule> = {
   vivaha: {
@@ -90,13 +139,25 @@ const RULES: Record<SamskaraKind, Rule> = {
     season: (d, a) => notAdhika(d) && [9, 10, 11, 0, 1].includes(a),
   },
   vahana: {
-    nakshatras: set(0, 3, 6, 7, 12, 14, 21, 23),
-    tithi: (t) => ![4, 9, 14, 19, 24, 29, 30].includes(t),
+    nakshatras: set(3, 4, 6, 7, 12, 13, 14, 16, 21, 22, 23, 26),
+    // Not on the first day after Amavasya
+    tithi: (t) => t !== 1 && inPaksha(t, 1, 3, 5, 6, 8, 10, 11, 13, 15),
     weekdays: set(0, 1, 3, 4, 5),
     guruShukra: false,
-    minHours: 1.75,
+    minHours: 0.75,
     dayOnly: true,
-    season: () => true,
+    dosha: 'none',
+    season: (d) => notAdhika(d) && !d.isPitruPaksha,
+  },
+  sampatti: {
+    nakshatras: set(4, 6, 8, 10, 15, 16, 18, 19, 24, 26),
+    tithi: () => true,
+    weekdays: set(4, 5),
+    guruShukra: false,
+    minHours: 0.75,
+    dayOnly: true,
+    dosha: 'none',
+    season: notAdhika,
   },
   vyavasaya: {
     nakshatras: set(7, 11, 12, 13, 16, 26),
@@ -108,13 +169,17 @@ const RULES: Record<SamskaraKind, Rule> = {
     season: () => true,
   },
   namakarana: {
-    nakshatras: set(0, 3, 4, 6, 7, 12, 16, 21, 26),
-    tithi: (t) => [2, 3, 5, 7, 10, 12].includes(t),
+    nakshatras: set(...FIXED, ...MOVABLE, ...SOFT, ...SHORT),
+    tithi: (t) => inPaksha(t, 1, 2, 3, 5, 7, 10, 11, 12, 13),
     weekdays: set(1, 3, 4, 5),
     guruShukra: false,
-    minHours: 1.75,
+    minHours: 0.5,
     dayOnly: true,
+    dosha: 'part',
     season: () => true,
+    lagnas: set(1, 2, 4, 5, 7, 8, 10, 11),
+    // The eighth house empty; Sun, Mars and Saturn neither in the Lagna nor looking at it
+    houses: (h) => !inHouse(h, 8).length && ![1, 7].includes(h.sun) && ![1, 5, 6, 7, 10].includes(h.mars) && ![1, 4, 7, 11].includes(h.saturn),
   },
   bhoomipuja: {
     nakshatras: set(3, 4, 11, 12, 13, 16, 20, 25),
@@ -125,6 +190,32 @@ const RULES: Record<SamskaraKind, Rule> = {
     dayOnly: true,
     // Not with the Sun in Vrishabha, Mithuna or Mina
     season: (d, a) => notAdhika(d) && ![1, 2, 11].includes(a),
+  },
+  mundana: {
+    nakshatras: set(...MOVABLE, 4, 13, 26, ...SHORT, 17),
+    tithi: (t) => inPaksha(t, 2, 3, 5, 7, 10, 11, 13),
+    weekdays: set(1, 3, 4, 5),
+    guruShukra: true,
+    minHours: 0.5,
+    dayOnly: true,
+    dosha: 'part',
+    season: (d, a) => notAdhika(d) && !d.isChaturmas && [9, 10, 0, 1, 2].includes(a),
+    lagnas: set(1, 2, 3, 5, 6, 8, 11),
+    // The eighth house empty (Shukra may stand there); Sun, Mars and Saturn not in a Kendra
+    houses: (h) => inHouse(h, 8).every((g) => g === 'venus') && ![h.sun, h.mars, h.saturn].some((x) => KENDRA.includes(x)),
+  },
+  karnavedha: {
+    nakshatras: set(...SOFT, ...SHORT, 6, 21, 22),
+    tithi: (t) => t !== 30 && !inPaksha(t, 4, 9, 14),
+    weekdays: set(1, 3, 4, 5),
+    guruShukra: true,
+    minHours: 0.5,
+    dayOnly: true,
+    dosha: 'part',
+    season: (d, a) => notAdhika(d) && !d.isChaturmas && ![8, 11].includes(a),
+    lagnas: set(1, 6, 8, 11),
+    houses: (h) => !inHouse(h, 8).length,
+    beforeAparahna: true,
   },
 };
 
@@ -139,11 +230,18 @@ export interface SamskaraDay {
   isChaturmas: boolean;
   /** Month from Amavasya to Amavasya, 0 = Vaishakha … 11 = Chaitra. */
   amantaMonth: number;
+  /** Pitru Paksha: the dark half of Bhadrapada (Amavasya to Amavasya month). */
+  isPitruPaksha?: boolean;
+  /** Rising signs of the day, epoch ms. Without them the ceremonies that need a Lagna have no window. */
+  lagnas?: ReadonlyArray<{ sign: number; from: number; to: number }>;
 }
 
 /** Chaturmas from the month and the tithi at sunrise: Ashadha Shukla Ekadashi … Kartika Shukla Dashami. */
 export const isChaturmasDay = (amantaMonth: number, tithiAtSunrise: number): boolean =>
   (amantaMonth === 2 && tithiAtSunrise >= 11) || (amantaMonth > 2 && amantaMonth < 6) || (amantaMonth === 6 && tithiAtSunrise < 11);
+
+/** Pitru Paksha from the month and the tithi at sunrise. */
+export const isPitruPakshaDay = (amantaMonth: number, tithiAtSunrise: number): boolean => amantaMonth === 4 && tithiAtSunrise > 15;
 
 /** Month (Amavasya to Amavasya, 0 = Vaishakha), Adhika Masa and tithi at a moment. */
 export function lunarMonthAt(ms: number): { amantaMonth: number; isAdhikaMasa: boolean; tithi: number } {
@@ -173,6 +271,7 @@ export function samskaraWindows(day: SamskaraDay): Record<SamskaraKind, Samskara
   const signBefore = Math.floor(normalizeDegrees(a.sun - 0.25) / 30);
   const signAfter = Math.floor(normalizeDegrees(a.sun + 0.85) / 30);
   const visible = areGuruShukraVisible(day.sunrise);
+  const ayanamsha = getLahiriAyanamsha(day.sunrise / DAY_MS + 2440587.5);
 
   // Sun and Moon at sunrise, midway and next sunrise; a parabola through them is good to a few arc seconds.
   const span = day.nextSunrise - day.sunrise;
@@ -192,13 +291,51 @@ export function samskaraWindows(day: SamskaraDay): Record<SamskaraKind, Samskara
     return {
       nakshatra: Math.floor(normalizeDegrees(moon) / NAK) % 27,
       tithi: Math.floor(elong / 12) + 1,
+      /** Sixtieths of the nakshatra and of the yoga that are over. */
+      nakshatraPart: ((normalizeDegrees(moon) / NAK) % 1) * 60,
       yoga: Math.floor(normalizeDegrees(moon + sun) / NAK) % 27,
+      yogaPart: ((normalizeDegrees(moon + sun) / NAK) % 1) * 60,
+      moon,
+      sun,
       bhadra: karana >= 1 && karana <= 56 && (karana - 1) % 7 === 6,
     };
   };
+  const signOf = (deg: number) => Math.floor(normalizeDegrees(deg) / 30) % 12;
+  const housesAt = (f: number, s: ReturnType<typeof stateAt>, lagna: number) => {
+    const h = {} as Houses;
+    for (const g of GRAHAS) {
+      // The slow ones move less than two degrees a day: a straight line is enough.
+      const deg = g === 'moon' ? s.moon : g === 'sun' ? s.sun : a[g] + (normalizeDegrees(c[g] - a[g] + 180) - 180) * f;
+      h[g] = ((signOf(deg) - lagna + 12) % 12) + 1;
+    }
+    return h;
+  };
   const good = (rule: Rule, f: number) => {
     const s = stateAt(f);
-    return !s.bhadra && !BAD_YOGAS.has(s.yoga) && rule.nakshatras.has(s.nakshatra) && rule.tithi(s.tithi);
+    if (!rule.nakshatras.has(s.nakshatra) || !rule.tithi(s.tithi)) return false;
+    const dosha = rule.dosha ?? 'whole';
+    if (dosha !== 'none' && s.bhadra) return false;
+    if (dosha === 'whole' && BAD_YOGAS.has(s.yoga)) return false;
+    if (dosha === 'part') {
+      if (s.yogaPart < (BAD_YOGA_PART[s.yoga] ?? 0)) return false;
+      const v = s.nakshatraPart - VARJYAM_START[s.nakshatra];
+      if (v >= 0 && v < 4) return false;
+      // Gandanta: two ghatis on each side of Revati-Ashwini, Ashlesha-Magha and Jyeshtha-Mula
+      if ((s.nakshatra % 9 === 8 && s.nakshatraPart > 58) || (s.nakshatra % 9 === 0 && s.nakshatraPart < 2)) return false;
+      // Sankranti: 6 h 24 min before (0.265 degrees of the Sun) to 16 h after (0.67 degrees)
+      const x = normalizeDegrees(s.sun) % 30;
+      if (x < 0.67 || x > 29.735) return false;
+      const moonLat = 5.128 * Math.sin((s.moon - a.rahu) * RAD) + 0.173 * Math.sin((2 * (s.moon - s.sun) - (s.moon - a.rahu)) * RAD);
+      const kranti = Math.abs(declination(s.sun + ayanamsha, 0)) - Math.abs(declination(s.moon + ayanamsha, moonLat));
+      if (Math.abs(kranti) < KRANTI_SAMYA_DEG) return false;
+    }
+    if (rule.lagnas) {
+      const ms = day.sunrise + f * span;
+      const lagna = day.lagnas?.find((l) => ms >= l.from && ms < l.to);
+      if (!lagna || !rule.lagnas.has(lagna.sign)) return false;
+      if (rule.houses && !rule.houses(housesAt(f, s, lagna.sign))) return false;
+    }
+    return true;
   };
   const steps = Math.round(span / 120000);
   const daySteps = Math.round((day.sunset - day.sunrise) / 120000);
@@ -207,7 +344,7 @@ export function samskaraWindows(day: SamskaraDay): Record<SamskaraKind, Samskara
     if (!rule.season(day, signBefore, signAfter)) return null;
     // The month changes during the day: the new one has not been checked.
     if (rule === RULES.gruhapravesha && stateAt(0).tithi === 30) return null;
-    const end = rule.dayOnly ? daySteps : steps;
+    const end = rule.beforeAparahna ? Math.round(daySteps * 0.6) : rule.dayOnly ? daySteps : steps;
     let best: [number, number] | null = null;
     let start = -1;
     for (let i = 0; i <= end; i++) {

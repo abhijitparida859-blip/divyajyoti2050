@@ -24,7 +24,7 @@ import { BookScreen } from '../book/BookScreen';
 import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
-import { Baby, Briefcase, Car, Coins, Gem, Heart, Home, Landmark, Lock, Plane, Play, Printer } from 'lucide-react';
+import { Baby, Briefcase, Car, Coins, Gem, Hammer, Heart, Home, Landmark, Lock, Plane, Play, Printer } from 'lucide-react';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 
 interface Props {
@@ -50,9 +50,10 @@ const EVENT_CARDS: {
   { id: 'griha_pravesh', icon: Home, label: { or: 'ଗୃହପ୍ରବେଶ', hi: 'गृह प्रवेश', en: 'Housewarming' } },
   { id: 'vehicle', icon: Car, label: { or: 'ଗାଡ଼ି କିଣା', hi: 'वाहन खरीद', en: 'Vehicle' } },
   { id: 'gold', icon: Gem, label: { or: 'ସୁନା କିଣା', hi: 'सोना खरीद', en: 'Gold' } },
-  { id: 'property', icon: Landmark, label: { or: 'ଜମି ଓ ଭୂମି ପୂଜା', hi: 'ज़मीन व भूमि पूजन', en: 'Land & Bhoomi Puja' } },
+  { id: 'property', icon: Landmark, label: { or: 'ଜମି / ଘର କିଣା', hi: 'ज़मीन / मकान ख़रीद', en: 'Land / house' } },
+  { id: 'bhoomi_puja', icon: Hammer, label: { or: 'ଭୂମି ପୂଜା', hi: 'भूमि पूजन', en: 'Bhoomi Puja' } },
   { id: 'business', icon: Briefcase, label: { or: 'ବ୍ୟବସାୟ ଆରମ୍ଭ', hi: 'व्यापार आरंभ', en: 'Business' } },
-  { id: 'naming', icon: Baby, label: { or: 'ନାମକରଣ ଓ ବିଦ୍ୟାରମ୍ଭ', hi: 'नामकरण व विद्यारंभ', en: 'Naming & first lessons' } },
+  { id: 'naming', icon: Baby, label: { or: 'ନାମକରଣ', hi: 'नामकरण', en: 'Naming' } },
   { id: 'travel', icon: Plane, label: { or: 'ଯାତ୍ରା', hi: 'यात्रा', en: 'Travel' } },
   { id: 'finance', icon: Coins, label: { or: 'ଟଙ୍କା ଜମା', hi: 'धन जमा', en: 'Savings' } },
 ];
