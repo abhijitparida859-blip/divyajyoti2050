@@ -4514,7 +4514,7 @@ export function calculatePlanetaryHoras(
 
 const RASHI_GHATA_DATA = [
   { idx: 0, nameOr: 'ମେଷ', nameHi: 'मेष', nameEn: 'Aries', ghataVara: 0, ghataVaraOr: 'ରବିବାର', ghataTithi: [1, 6, 11], ghataTithiOr: 'ପ୍ରତିପଦ, ଷଷ୍ଠୀ, ଏକାଦଶୀ (ନନ୍ଦା)', ghataNakIdx: 9, ghataNakOr: 'ମଘା' },
-  { idx: 1, nameOr: 'ବୃଷ', nameHi: 'वृष', nameEn: 'Taurus', ghataVara: 6, ghataVaraOr: 'ଶନିବାର', ghataTithi: [5, 10, 15], ghataTithiOr: 'ପଞ୍ଚମୀ, ଦଶମୀ, ପୂର୍ଣ୍ଣିମା (ପୂର୍ଣ୍ଣା)', ghataNakIdx: 12, ghataNakOr: 'ହସ୍ତା' },
+  { idx: 1, nameOr: 'ବୃଷ', nameHi: 'वृषभ', nameEn: 'Taurus', ghataVara: 6, ghataVaraOr: 'ଶନିବାର', ghataTithi: [5, 10, 15], ghataTithiOr: 'ପଞ୍ଚମୀ, ଦଶମୀ, ପୂର୍ଣ୍ଣିମା (ପୂର୍ଣ୍ଣା)', ghataNakIdx: 12, ghataNakOr: 'ହସ୍ତା' },
   { idx: 2, nameOr: 'ମିଥୁନ', nameHi: 'मिथुन', nameEn: 'Gemini', ghataVara: 1, ghataVaraOr: 'ସୋମବାର', ghataTithi: [2, 7, 12], ghataTithiOr: 'ଦ୍ୱିତୀୟା, ସପ୍ତମୀ, ଦ୍ୱାଦଶୀ (ଭଦ୍ରା)', ghataNakIdx: 14, ghataNakOr: 'ସ୍ୱାତୀ' },
   { idx: 3, nameOr: 'କର୍କଟ', nameHi: 'कर्क', nameEn: 'Cancer', ghataVara: 3, ghataVaraOr: 'ବୁଧବାର', ghataTithi: [2, 7, 12], ghataTithiOr: 'ଦ୍ୱିତୀୟା, ସପ୍ତମୀ, ଦ୍ୱାଦଶୀ (ଭଦ୍ରା)', ghataNakIdx: 16, ghataNakOr: 'ଅନୁରାଧା' },
   { idx: 4, nameOr: 'ସିଂହ', nameHi: 'सिंह', nameEn: 'Leo', ghataVara: 6, ghataVaraOr: 'ଶନିବାର', ghataTithi: [3, 8, 13], ghataTithiOr: 'ତୃତୀୟା, ଅଷ୍ଟମୀ, ତ୍ରୟୋଦଶୀ (ଜୟା)', ghataNakIdx: 18, ghataNakOr: 'ମୂଳା' },

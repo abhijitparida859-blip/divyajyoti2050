@@ -14,6 +14,8 @@ import { toClockLabel } from './divineTime';
 import { formatTimeLeft } from './LimbProgressTile';
 import { TwinkleStars } from '../common/TwinkleStars';
 import { SevaBadge } from '../layout/SevaIcons';
+import { FinishedToggle } from './FinishedToggle';
+import { avoidPartsIn, istMinutesToClock, type AvoidWindow } from '../panjika/PanjikaTodayCards';
 import {
   CHOGHADIYA_NAME_TR as NAME_TR,
   CHOGHADIYA_QUALITY as QUALITY,
@@ -27,7 +29,12 @@ interface Props {
   tomorrowSunrise: string;
   yesterdaySunset: string;
   selectedDate?: string;
+  /** Rahu Kaal and Yamaganda: named on every Choghadiya they touch. */
+  avoid?: AvoidWindow[];
 }
+
+const NO_AVOID: AvoidWindow[] = [];
+const istMin = (d: Date) => (Math.round(d.getTime() / 60000) + 330) % 1440;
 
 const DOT: Record<string, string> = {
   good: 'bg-dj-good',
@@ -54,13 +61,19 @@ interface ColumnProps {
   /** Extra classes (used to hide the non-selected column on phones). */
   className?: string;
   testId?: string;
+  avoid: AvoidWindow[];
 }
 
 // Hoisted outside ChoghadiyaHUD so React reconciles in-place instead of remounting 16 DOM rows every second!
 const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
-  ({ title, icon, slots, language, formatNumber, formatTime, className = '', testId }) => {
+  ({ title, icon, slots, language, formatNumber, formatTime, className = '', testId, avoid }) => {
     const L = (or: string, hi: string, en: string) =>
       language === 'or' ? or : language === 'hi' ? hi : en;
+    // On phones the running one comes first: finished ones wait behind one button
+    const [showDone, setShowDone] = useState(false);
+    const isOver = (s: Slot) => !s.live && s.progressPct >= 100;
+    const doneCount = slots.filter(isOver).length;
+    const foldable = doneCount > 0 && doneCount < slots.length;
 
     return (
       <div data-testid={testId} className={`rounded-2xl border border-dj-line bg-dj-surface-2 p-3 ${className}`}>
@@ -76,16 +89,18 @@ const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
           )}
         </div>
 
+        {foldable && <FinishedToggle language={language} count={doneCount} open={showDone} onToggle={() => setShowDone((v) => !v)} testId={`${testId}-finished`} />}
         <div className="space-y-1.5">
           {slots.map((s, i) => {
             const q = QUALITY[s.name];
-            const over = !s.live && s.progressPct >= 100;
+            const over = isOver(s);
+            const inBad = istMin(s.end) > istMin(s.start) ? avoidPartsIn(istMin(s.start), istMin(s.end), avoid) : [];
             return (
               <div
                 key={i}
                 className={`relative overflow-hidden rounded-xl border px-3 py-2 transition-colors duration-200 ${
                   s.live ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'
-                } ${over ? 'opacity-60' : ''}`}
+                } ${over ? 'opacity-60' : ''} ${foldable && over && !showDone ? 'max-md:hidden' : ''}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                   <div className="flex items-center gap-2">
@@ -111,6 +126,12 @@ const ChoghadiyaColumn: React.FC<ColumnProps> = React.memo(
                     </div>
                   </div>
                 </div>
+
+                {inBad.map((w) => (
+                  <div key={w.label} className="mt-0.5 text-xs font-semibold leading-snug text-dj-bad">
+                    {w.label} {timeRange(formatTime(istMinutesToClock(w.startMin)), formatTime(istMinutesToClock(w.endMin)))}
+                  </div>
+                ))}
 
                 {s.live && (
                   <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-dj-line" aria-hidden="true">
@@ -157,6 +178,7 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
   tomorrowSunrise,
   yesterdaySunset,
   selectedDate,
+  avoid = NO_AVOID,
 }) => {
   const { language, formatNumber, formatTime } = useI18n();
   const L = (or: string, hi: string, en: string) =>
@@ -437,6 +459,7 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
           title={L('ଦିନର ଚୌଘଡ଼ିଆ', 'दिन का चौघड़िया', 'Day Choghadiya')}
           icon={<Sun className="h-4 w-4 text-amber-500" aria-hidden="true" />}
           slots={daySlots}
+          avoid={avoid}
           language={language}
           formatNumber={formatNumber}
           formatTime={formatTime}
@@ -451,6 +474,7 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
           }
           icon={<Moon className="h-4 w-4 text-dj-info" aria-hidden="true" />}
           slots={nightSlots}
+          avoid={avoid}
           language={language}
           formatNumber={formatNumber}
           formatTime={formatTime}

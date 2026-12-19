@@ -99,6 +99,11 @@ function bhadraAt(ms: number): DoshaWindow {
 
 const AT: Record<DoshaKind, (ms: number) => DoshaWindow> = { panchak: panchakAt, bhadra: bhadraAt, gandmool: gandMoolAt };
 
+/** The stretches that touch the civil day beginning at `dayStartMs` (IST midnight). */
+export function doshaOnDay(kind: DoshaKind, dayStartMs: number): DoshaWindow[] {
+  return doshaWindows(kind, dayStartMs, 3).filter((w) => w.from < dayStartMs + DAY);
+}
+
 /** The running stretch (if any) and those after it, `count` in all. */
 export function doshaWindows(kind: DoshaKind, fromMs: number, count: number): DoshaWindow[] {
   const out: DoshaWindow[] = [];

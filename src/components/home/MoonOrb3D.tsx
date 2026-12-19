@@ -409,9 +409,9 @@ export const MoonOrb3D: React.FC<Props> = ({
           type="button"
           onClick={() => setAutoRotate((v) => !v)}
           title={autoRotate ? L('ଘୂର୍ଣ୍ଣନ ରୋକନ୍ତୁ', 'घूर्णन रोकें', 'Pause Rotation') : L('ଘୂର୍ଣ୍ଣନ ଆରମ୍ଭ କରନ୍ତୁ', 'घूर्णन शुरू करें', 'Resume Rotation')}
-          className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 rounded-lg border border-amber-400/35 bg-[#060918]/92 px-2 py-1 after:absolute after:-inset-[0.5625rem] after:content-[''] text-[0.6875rem] font-bold text-amber-200 hover:bg-amber-500/20 transition cursor-pointer"
+          className="absolute top-2 right-2 z-20 flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-amber-400/35 bg-[#060918]/92 px-3.5 text-xs font-bold text-amber-200 hover:bg-amber-500/20 transition cursor-pointer"
         >
-          {autoRotate ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5" />}
+          {autoRotate ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
           <span>{autoRotate ? L('ଘୂର୍ଣ୍ଣନ', 'घूर्णन', 'Spin') : L('ସ୍ଥିର', 'स्थिर', 'Paused')}</span>
         </button>
 
@@ -435,9 +435,9 @@ export const MoonOrb3D: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="pointer-events-auto relative inline-flex items-center gap-1 rounded-full border border-cyan-300/45 bg-[#060918]/94 px-2.5 py-1 after:absolute after:-inset-[0.5625rem] after:content-[''] text-[0.6875rem] font-bold text-cyan-200 hover:bg-cyan-500/20 transition cursor-pointer shrink-0"
+            className="pointer-events-auto inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-cyan-300/45 bg-[#060918]/94 px-3.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/20 transition cursor-pointer shrink-0"
           >
-            <Eye className="h-3 w-3" />
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
             {L('ପୂରା ବିବରଣୀ', 'पूरा विवरण', 'Details')}
           </button>
         </div>

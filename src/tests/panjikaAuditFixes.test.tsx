@@ -448,7 +448,8 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
 
     const belasStart = tnHtml.indexOf('data-testid="panjika-regional-belas-card"');
     expect(belasStart).toBeGreaterThan(-1);
-    const belasSlice = tnHtml.slice(belasStart);
+    // up to the Choghadiya and Hora lists, which name Rahu Kaal on the rows it touches
+    const belasSlice = tnHtml.slice(belasStart, tnHtml.indexOf('data-testid="choghadiya-card"', belasStart));
     expect(belasSlice).not.toMatch(/Rahu Kaal(?! or Yamagandam)/);
     expect(belasSlice).not.toMatch(/Yamaganda(?!m)/);
     expect(belasSlice).not.toContain('Gulika Kaal');

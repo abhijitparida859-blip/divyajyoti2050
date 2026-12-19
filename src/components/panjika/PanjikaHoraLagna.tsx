@@ -10,7 +10,9 @@ import { ChevronDown, Moon, Orbit, Sun, Sunrise } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import type { DailyLagnaInfo, PlanetaryHoraSlot } from '../../core/panjika/odia_calendar_engine';
 import { TWELVE_RASHIS } from '../../core/panjika/dailyRashiEngine';
-import { istMinutesToClock } from './PanjikaTodayCards';
+import { avoidPartsIn, istMinutesToClock, type AvoidWindow } from './PanjikaTodayCards';
+import { FlowBook } from '../book/FlowBook';
+import { FinishedToggle } from '../home/FinishedToggle';
 import { timeRange } from '../../core/ui/timeRange';
 import { TwinkleStars } from '../common/TwinkleStars';
 
@@ -122,11 +124,14 @@ interface HoraCardProps {
   language: Language;
   formatTime: (s: string) => string;
   horas: PlanetaryHoraSlot[];
+  /** Rahu Kaal and Yamaganda: named on every hour they touch. */
+  avoid?: AvoidWindow[];
   /** IST minutes after midnight when the selected day is today; null for other days. */
   nowIstMinutes: number | null;
 }
 
-export const PanjikaHoraCard: React.FC<HoraCardProps> = ({ language, formatTime, horas, nowIstMinutes }) => {
+export const PanjikaHoraCard: React.FC<HoraCardProps> = ({ language, formatTime, horas, avoid = [], nowIstMinutes }) => {
+  const [showDone, setShowDone] = useState(false);
   const sunriseMin = horas[0]?.startMinutes ?? 360;
   const nowRel =
     nowIstMinutes === null ? null : nowIstMinutes < sunriseMin ? null : nowIstMinutes - sunriseMin;
@@ -147,7 +152,12 @@ export const PanjikaHoraCard: React.FC<HoraCardProps> = ({ language, formatTime,
   const guide = (h: PlanetaryHoraSlot) =>
     language === 'or' ? h.recommendationOr : HORA_GUIDE[h.planetKey][language === 'hi' ? 'hi' : 'en'];
 
-  const renderList = (period: 'day' | 'night') => (
+  const renderList = (period: 'day' | 'night') => {
+    const list = rows.filter((r) => r.h.period === period);
+    // On phones the running hour comes first: finished ones wait behind one button
+    const doneCount = list.filter((r) => r.status === 'done').length;
+    const foldable = doneCount > 0 && doneCount < list.length;
+    return (
     <div
       data-testid={`panjika-hora-${period}-list`}
       className={`rounded-2xl border border-dj-line bg-dj-surface-2 p-2 ${half === period ? '' : 'hidden md:block'}`}
@@ -162,20 +172,20 @@ export const PanjikaHoraCard: React.FC<HoraCardProps> = ({ language, formatTime,
           ? pick(language, { or: 'ଦିବା ହୋରା (୧୨)', hi: 'दिन की होरा (१२)', en: 'Day Horas (12)' })
           : pick(language, { or: 'ରାତ୍ରି ହୋରା (୧୨)', hi: 'रात की होरा (१२)', en: 'Night Horas (12)' })}
       </div>
+      {foldable && <FinishedToggle language={language} count={doneCount} open={showDone} onToggle={() => setShowDone((v) => !v)} testId={`hora-finished-${period}`} />}
       <ul className="space-y-1">
-        {rows
-          .filter((r) => r.h.period === period)
-          .map(({ h, status }) => {
+        {list.map(({ h, status }) => {
             const nat = HORA_NATURE[h.nature];
+            const inBad = avoidPartsIn(h.startMinutes, h.endMinutes, avoid);
             return (
-              <li key={h.index} data-testid={`panjika-hora-row-${h.index}`}>
+              <li key={h.index} data-testid={`panjika-hora-row-${h.index}`} className={foldable && status === 'done' && !showDone ? 'max-md:hidden' : undefined}>
                 <details
                   open={status === 'live' || undefined}
                   className={`group rounded-xl border ${
                     status === 'live' ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'
                   } ${status === 'done' ? 'opacity-60' : ''}`}
                 >
-                  <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 min-h-[2.75rem] [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2 min-h-[2.75rem] [&::-webkit-details-marker]:hidden">
                     <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${nat.dot}`} aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -191,6 +201,12 @@ export const PanjikaHoraCard: React.FC<HoraCardProps> = ({ language, formatTime,
                       className="h-4 w-4 shrink-0 text-dj-muted transition-transform group-open:rotate-180"
                       aria-hidden="true"
                     />
+                    {/* On a line of its own, under the name and the time */}
+                    {inBad.map((w) => (
+                      <span key={w.label} data-testid={`panjika-hora-avoid-${h.index}`} className="basis-full pl-[1.125rem] text-xs font-semibold leading-snug text-dj-bad">
+                        {w.label} {timeRange(formatTime(istMinutesToClock(w.startMin)), formatTime(istMinutesToClock(w.endMin)))}
+                      </span>
+                    ))}
                   </summary>
                   <p className="px-3 pb-2.5 pl-[2.125rem] text-sm leading-snug text-dj-muted">{guide(h)}</p>
                 </details>
@@ -199,7 +215,8 @@ export const PanjikaHoraCard: React.FC<HoraCardProps> = ({ language, formatTime,
           })}
       </ul>
     </div>
-  );
+    );
+  };
 
   return (
     <section data-testid="panjika-hora-card" className={cardCls}>
@@ -262,11 +279,13 @@ interface LagnaCardProps {
   formatNumber: (n: number | string) => string;
   formatTime: (s: string) => string;
   lagnas: DailyLagnaInfo[];
+  /** Sunset, minutes after midnight: the book has a chapter for the day and one for the night. */
+  sunsetMin?: number;
   /** IST minutes after midnight when the selected day is today; null for other days. */
   nowIstMinutes: number | null;
 }
 
-export const PanjikaLagnaCard: React.FC<LagnaCardProps> = ({ language, formatNumber, formatTime, lagnas, nowIstMinutes }) => {
+export const PanjikaLagnaCard: React.FC<LagnaCardProps> = ({ language, formatNumber, formatTime, lagnas, sunsetMin = 1080, nowIstMinutes }) => {
   const sunriseMin = lagnas[0]?.startMinutes ?? 360;
   const nowRel =
     nowIstMinutes === null ? null : nowIstMinutes < sunriseMin ? null : nowIstMinutes - sunriseMin;
@@ -288,6 +307,10 @@ export const PanjikaLagnaCard: React.FC<LagnaCardProps> = ({ language, formatNum
     }
     return LAGNA_GUIDE[l.rashiIdx]?.[language === 'hi' ? 'hi' : 'en'] ?? '';
   };
+  const statusOf = (l: DailyLagnaInfo) => relStatus(l.startMinutes - sunriseMin, l.endMinutes - sunriseMin, nowRel);
+  const keyOf = (l: DailyLagnaInfo) => `${l.index}|${l.rashiIdx}|${l.startMinutes}|${statusOf(l) === 'live'}`;
+  const live = lagnas.find((l) => statusOf(l) === 'live');
+  const liveKey = live && keyOf(live);
   const lord = (l: DailyLagnaInfo) => (language === 'or' ? l.lordOr : language === 'hi' ? l.lordHi : l.lordEn);
 
   return (
@@ -304,26 +327,22 @@ export const PanjikaLagnaCard: React.FC<LagnaCardProps> = ({ language, formatNum
           en: 'The sign rising in the east from sunrise to the next sunrise. Fixed Lagnas are best for marriage and housewarming.',
         })}
       </p>
-      <Suspense fallback={null}>
-        <div data-testid="panjika-lagna-wheel" className="dj-stage mb-3 overflow-hidden rounded-2xl p-2">
-          <BhachakraLagnaRing3D lagnas={lagnas} isToday={nowIstMinutes !== null} language={language} formatNumber={formatNumber} />
-        </div>
-      </Suspense>
-      <ul className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
-        {lagnas.map((l) => {
-          const s = l.startMinutes - sunriseMin;
-          const e = l.endMinutes - sunriseMin;
-          const status = relStatus(s, e, nowRel);
+      <FlowBook
+        testId="panjika-lagna-book"
+        startKey={liveKey}
+        groupTitle={(g) => (g === 'day' ? pick(language, { or: 'ଦିନର ଲଗ୍ନ', hi: 'दिन के लग्न', en: 'Lagnas of the day' }) : pick(language, { or: 'ରାତିର ଲଗ୍ନ', hi: 'रात के लग्न', en: 'Lagnas of the night' }))}
+        groupTab={(g) => (g === 'day' ? pick(language, { or: 'ଦିନ', hi: 'दिन', en: 'Day' }) : pick(language, { or: 'ରାତି', hi: 'रात', en: 'Night' }))}
+        items={lagnas.map((l) => {
+          const status = statusOf(l);
           const nat = LAGNA_NATURE[l.nature];
-          return (
-            <li key={l.index} data-testid={`panjika-lagna-row-${l.index}`}>
-              <details
-                open={status === 'live' || undefined}
-                className={`group h-full rounded-xl border ${
+          return { key: keyOf(l), group: l.startMinutes < sunsetMin ? 'day' : 'night', node: (
+            <div data-testid={`panjika-lagna-row-${l.index}`}>
+              <div
+                className={`rounded-xl border ${
                   status === 'live' ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'
                 } ${status === 'done' ? 'opacity-60' : ''}`}
               >
-                <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 min-h-[2.75rem] [&::-webkit-details-marker]:hidden">
+                <div className="flex items-center gap-2 px-3 pt-2 pb-1">
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                       <span className="text-sm font-semibold leading-snug">
@@ -345,22 +364,23 @@ export const PanjikaLagnaCard: React.FC<LagnaCardProps> = ({ language, formatNum
                   <span className="shrink-0 text-sm font-medium tabular-nums">
                     {timeRange(formatTime(istMinutesToClock(l.startMinutes)), formatTime(istMinutesToClock(l.endMinutes)))}
                   </span>
-                  <ChevronDown
-                    className="h-4 w-4 shrink-0 text-dj-muted transition-transform group-open:rotate-180"
-                    aria-hidden="true"
-                  />
-                </summary>
-                <p className="px-3 pb-2.5 text-sm leading-snug text-dj-muted">
+                </div>
+                <p className="px-3 pb-2 text-sm leading-snug text-dj-muted">
                   <span className="font-medium text-dj-text">
                     {pick(language, nat.label)} {pick(language, { or: 'ଲଗ୍ନ', hi: 'लग्न', en: 'Lagna' })}
                   </span>{' '}
                   ({pick(language, nat.hint)}) — {guide(l)}
                 </p>
-              </details>
-            </li>
-          );
+              </div>
+            </div>
+          ) };
         })}
-      </ul>
+      />
+      <Suspense fallback={null}>
+        <div data-testid="panjika-lagna-wheel" className="dj-stage mt-3 overflow-hidden rounded-2xl p-2">
+          <BhachakraLagnaRing3D lagnas={lagnas} isToday={nowIstMinutes !== null} language={language} formatNumber={formatNumber} />
+        </div>
+      </Suspense>
     </section>
   );
 };

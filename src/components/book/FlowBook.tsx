@@ -33,6 +33,10 @@ interface Props {
   onNearEnd?: () => void;
   /** 'granth': cream paper with a gold double frame and corner flowers (the same in every theme). */
   paper?: 'plain' | 'granth';
+  /** The first chapter on the open page and all of them (called when it changes). */
+  onShowGroup?: (group: string, all: string[]) => void;
+  /** Opens the page with this row whenever `n` changes. */
+  goTo?: { key: string; n: number };
 }
 
 /** A gold corner flower of a granth page; turned for each corner. */
@@ -54,7 +58,7 @@ const ROW_GAP = 6;
 const SPREAD_GAP = 6;
 const FOOT = 26; // page number
 
-export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKey, testId, loading, onNearEnd, paper = 'plain' }) => {
+export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKey, testId, loading, onNearEnd, paper = 'plain', onShowGroup, goTo }) => {
   const granth = paper === 'granth';
   const pad = granth ? 26 : PAD;
   const padTop = granth ? 22 : 8;
@@ -123,6 +127,7 @@ export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKe
 
   // ── The row being read stays on screen when pages are added before it ──
   const readingRef = useRef<string | undefined>(startKey);
+  const readingGroupRef = useRef<string | undefined>(undefined);
   // The page asked for: until the book shows it, the page on screen says nothing about what is read
   const pendingRef = useRef<number | null>(null);
   useIsoLayoutEffect(() => {
@@ -130,7 +135,14 @@ export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKe
     setTotal(pages.length);
     const pageOf = (key?: string) => (key ? pages.findIndex((p) => pageKeys(p).includes(key)) : -1);
     let want = pageOf(readingRef.current);
-    if (want < 0) want = Math.max(0, pageOf(startKey));
+    if (want < 0) {
+      // The row itself is gone (its content changed): stay in the chapter that is being read
+      const start = pageOf(startKey);
+      const group = readingGroupRef.current;
+      const inGroup = (i: number) => i >= 0 && pages[i].blocks.some((b) => b.group === group);
+      const chapter = pages.findIndex((_, i) => inGroup(i));
+      want = Math.max(0, chapter < 0 || inGroup(start) ? start : chapter);
+    }
     const view = isSpread ? want - (want % 2) : want;
     if (view !== viewStart || total === 0) {
       pendingRef.current = view;
@@ -145,6 +157,7 @@ export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKe
     }
     const page = pagesRef.current[viewStart];
     const keys = page && pageKeys(page);
+    if (total && page) readingGroupRef.current = page.blocks[0]?.group;
     if (total && keys && !keys.includes(readingRef.current ?? '')) readingRef.current = keys[0];
   }, [viewStart, total]);
 
@@ -166,6 +179,18 @@ export const FlowBook: React.FC<Props> = ({ items, groupTitle, groupTab, startKe
     return out;
   }, [shown]);
   const here = (shown[viewStart]?.blocks ?? []).map((b) => b.group);
+  const onShowGroupRef = useRef(onShowGroup);
+  onShowGroupRef.current = onShowGroup;
+  useEffect(() => {
+    if (here[0] && pendingRef.current === null) onShowGroupRef.current?.(here[0], here);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here[0], viewStart]);
+  useEffect(() => {
+    if (!goTo) return;
+    const page = pagesRef.current.findIndex((p) => pageKeys(p).includes(goTo.key));
+    if (page >= 0) jumpTo(page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo?.n]);
   const tabRowRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const row = tabRowRef.current;

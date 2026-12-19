@@ -45,6 +45,8 @@ import {
   PanjikaNowCard,
   PanjikaRulesCard,
   PanjikaShubhAshubhCard,
+  avoidWindowsOf,
+  badPartsIn,
   buildAllTimings,
   buildShubhAshubhItems,
   type DayRule,
@@ -68,7 +70,8 @@ import { DetailScreen } from '../ui/DetailScreen';
 import { openCompass } from '../../core/ui/compass';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { PanjikaQuickRow } from './PanjikaQuickRow';
-import { DoshaWindowsCard } from './DoshaWindowsCard';
+import { DOSHA_NAME, DoshaWindowsCard, doshaDaySpan } from './DoshaWindowsCard';
+import { doshaOnDay } from '../../core/panjika/doshaWindows';
 import { openPrintStudio } from '../../core/ui/printStudio';
 import { SolarSystemSky } from '../home/SolarSystemSky';
 import { PANJIKA_TARGET_EVENT, takePanjikaTarget, takePanjikaTargetDate, } from '../../core/ui/panjikaTarget';
@@ -106,6 +109,7 @@ import {
   getIstCivilDateParts,
   getIstClockMinutes,
   istInstantFromTotalMinutes,
+  istInstantFromMinutes,
 } from '../../core/astronomy/istTime';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 
@@ -737,7 +741,8 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
   const vaaraLord = VAARA_LORDS[udayaPanjika.vaara] || VAARA_LORDS.Ravivara;
   const abhijitWindowStr = `${formatTime(mu.abhijit.start)} – ${formatTime(mu.abhijit.end)}`;
   const rahuKaalWindowStr = `${formatTime(mu.rahuKaal.start)} – ${formatTime(mu.rahuKaal.end)}`;
-  const bestWindowPreview = isAbhijitAuspicious ? abhijitWindowStr : vijayaWindowStr;
+  const bestIsAbhijit = isAbhijitAuspicious && badPartsIn(mu.abhijit, odiaDayInfo.advanceMuhurtas).length === 0;
+  const bestWindowPreview = bestIsAbhijit ? abhijitWindowStr : vijayaWindowStr;
   const formattedSelectedDateLabel = useMemo(() => {
     const [yStr, mStr, dStr] = selectedDate.split('-');
     const y = Number(yStr);
@@ -1162,6 +1167,11 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
       }
     />
   );
+  const bhadraOfDay = useMemo(() => {
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    const start = istInstantFromMinutes({ year: y, month: m - 1, day: d }, 0).getTime();
+    return { start, windows: doshaOnDay('bhadra', start) };
+  }, [selectedDate]);
   const dayRules: DayRule[] = [];
   if (festNames.length > 0) {
     const f = odiaDayInfo.festivals[0];
@@ -1186,23 +1196,13 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
       note: `${L('ଯିବାକୁ ପଡ଼ିଲେ', 'जाना ज़रूरी हो तो', 'If you must go')}: ${language === 'or' ? d.remedyOr : language === 'hi' ? d.remedyHi : d.remedyEn}`,
     });
   }
-  {
-    const k = activePanjika.karana;
-    const now = k.nameKey === 'Vishti';
-    if (now || k.secondNameKey === 'Vishti') {
-      const end = limbUntilLabel(language, formatTime, k, isViewingToday ? liveNow.getTime() : undefined);
-      dayRules.push({
-        key: 'bhadra',
-        label: L('ଭଦ୍ରାରେ ଶୁଭ କାମ କରନ୍ତୁ ନାହିଁ', 'भद्रा में शुभ काम न करें', 'No auspicious work during Bhadra'),
-        value: now
-          ? L(`ଭଦ୍ରା ${end}`, `भद्रा ${end}`, `Bhadra ${end}`)
-          : L(
-              `${tKarana(k.nameKey)} (${end}) ପରେ ଭଦ୍ରା ଆରମ୍ଭ`,
-              `${tKarana(k.nameKey)} (${end}) के बाद भद्रा शुरू`,
-              `Bhadra begins after ${tKarana(k.nameKey)} (${end})`
-            ),
-      });
-    }
+  for (const w of bhadraOfDay.windows) {
+    if (isViewingToday && w.to <= liveNow.getTime()) continue; // over for today
+    dayRules.push({
+      key: 'bhadra',
+      label: L('ଭଦ୍ରାରେ ଶୁଭ କାମ କରନ୍ତୁ ନାହିଁ', 'भद्रा में शुभ काम न करें', 'No auspicious work during Bhadra'),
+      value: `${DOSHA_NAME.bhadra[language]}: ${doshaDaySpan(language, formatTime, w, bhadraOfDay.start)}`,
+    });
   }
   if (foodRestrictionLocalized) {
     dayRules.push({ key: 'ahara', label: L('ଖାଇବା ନିୟମ (ତିଥି ଅନୁସାରେ)', 'खान-पान (तिथि के अनुसार)', 'Food rule (by Tithi)'), value: foodRestrictionLocalized });
@@ -1233,12 +1233,14 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     />
   );
 
+  const avoidWindows = avoidWindowsOf(language, adv);
   const choghadiyaPanel = (
                 <ChoghadiyaHUD
                   panjika={udayaPanjika}
                   tomorrowSunrise={astroBounds.tomorrowSunrise}
                   yesterdaySunset={astroBounds.yesterdaySunset}
                   selectedDate={selectedDate}
+                  avoid={avoidWindows}
                 />
   );
   const horaPanel = (
@@ -1246,6 +1248,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                   language={language}
                   formatTime={formatTime}
                   horas={odiaDayInfo.planetaryHoras ?? []}
+                  avoid={avoidWindows}
                   nowIstMinutes={isViewingToday ? nowIstMinutes : null}
                 />
   );
@@ -1255,11 +1258,12 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                   formatNumber={formatNumber}
                   formatTime={formatTime}
                   lagnas={odiaDayInfo.dailyLagnas ?? []}
+                  sunsetMin={clockMinutes(udayaPanjika.sunset)}
                   nowIstMinutes={isViewingToday ? nowIstMinutes : null}
                 />
   );
   // Today, once the day's best Muhurta is over, the next good Choghadiya is shown instead
-  const bestMuhurta = isAbhijitAuspicious ? adv?.abhijit : adv?.vijaya;
+  const bestMuhurta = bestIsAbhijit ? adv?.abhijit : adv?.vijaya;
   const nextGood = isViewingToday && bestMuhurta && nowIstMinutes >= bestMuhurta.endMin ? nextShubhSlot : null;
   const rashiPanel = (
             <DailyRashiPulseStrip
@@ -1273,7 +1277,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               bestWindowName={
                 nextGood
                   ? `${L('ପରବର୍ତ୍ତୀ ଶୁଭ ସମୟ', 'अगला शुभ समय', 'Next good time')} (${CHOGHADIYA_NAME_TR[nextGood.name]?.[language] ?? nextGood.name})`
-                  : isAbhijitAuspicious
+                  : bestIsAbhijit
                   ? L('ଶୁଭ ସମୟ (ଅଭିଜିତ୍)', 'शुभ समय (अभिजित)', 'Good time (Abhijit)')
                   : L('ଶୁଭ ସମୟ (ବିଜୟ ମୁହୂର୍ତ୍ତ)', 'शुभ समय (विजय मुहूर्त)', 'Good time (Vijaya)')
               }
@@ -1348,6 +1352,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                 selectedDate={selectedDate}
                 sunrise={udayaPanjika.sunrise}
                 onNavigate={navigateToTab}
+                asBook={isMobileViewport}
               />
             </div>
             )}
@@ -1436,7 +1441,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
           : nowQuality
             ? { text: L('ଏବେ ମଧ୍ୟମ', 'अभी मध्यम', 'Neutral') }
             : { text: L('ଚୌଘଡ଼ିଆ', 'चौघड़िया', 'Timings') },
-    rashi: { text: hasSavedUserRashi() ? TWELVE_RASHIS[loadSavedUserRashiIndex()]?.name[language] ?? '' : L('ରାଶି ବାଛନ୍ତୁ', 'राशि चुनें', 'Pick yours') },
+    rashi: { text: hasSavedUserRashi() ? (TWELVE_RASHIS[loadSavedUserRashiIndex()]?.name[language] ?? '').replace(/\s*\(.*\)/, '') : L('ରାଶି ବାଛନ୍ତୁ', 'राशि चुनें', 'Pick yours') },
     observatory: { text: L('ଚନ୍ଦ୍ର, ଗ୍ରହ', 'चंद्र, ग्रह', 'Moon') },
     festivals: {
       text: !nextFest || !isViewingToday

@@ -355,6 +355,43 @@ function clockTextToMinutes(s: string): number | undefined {
   return h * 60 + parseInt(m[2], 10);
 }
 
+/** Rahu Kaal and Yamaganda, the two times in which nothing new is begun. Minutes after midnight. */
+export interface AvoidWindow {
+  label: string;
+  startMin: number;
+  endMin: number;
+}
+export function avoidWindowsOf(language: Language, adv?: Partial<Record<'rahuKaal' | 'yamaganda', { startMin: number; endMin: number }>>): AvoidWindow[] {
+  const out: AvoidWindow[] = [];
+  if (adv?.rahuKaal) out.push({ label: pick(language, { or: 'ରାହୁ କାଳ', hi: 'राहु काल', en: 'Rahu Kaal' }), startMin: adv.rahuKaal.startMin, endMin: adv.rahuKaal.endMin });
+  if (adv?.yamaganda) out.push({ label: pick(language, { or: 'ଯମଗଣ୍ଡ', hi: 'यमगण्ड', en: 'Yamaganda' }), startMin: adv.yamaganda.startMin, endMin: adv.yamaganda.endMin });
+  return out;
+}
+/** The parts of a window that lie in them. Two minutes of touching edges do not count. */
+export function avoidPartsIn(startMin: number | undefined, endMin: number | undefined, avoid: AvoidWindow[]): AvoidWindow[] {
+  if (startMin === undefined || endMin === undefined) return [];
+  return avoid
+    .map((w) => ({ label: w.label, startMin: Math.max(startMin, w.startMin), endMin: Math.min(endMin, w.endMin) }))
+    .filter((w) => w.endMin - w.startMin > 2);
+}
+export const badPartsIn = (w: MuWindow, adv?: Parameters<typeof avoidWindowsOf>[1]) =>
+  avoidPartsIn(clockTextToMinutes(w.start), clockTextToMinutes(w.end), avoidWindowsOf('en', adv));
+
+/** "Yamaganda is in it (12:05 – 12:28 PM): leave that part out" under a good time. */
+function withAvoidNotes(items: TimingItem[], avoid: AvoidWindow[], language: Language, formatTime: (s: string) => string): TimingItem[] {
+  return items.map((it) => {
+    const parts = it.tone === 'good' ? avoidPartsIn(it.startMin, it.endMin, avoid) : [];
+    if (!parts.length) return it;
+    const text = parts
+      .map((w) => {
+        const when = timeRange(formatTime(istMinutesToClock(w.startMin)), formatTime(istMinutesToClock(w.endMin)));
+        return pick(language, { or: `${when} ${w.label}, ସେତିକି ଛାଡ଼ନ୍ତୁ`, hi: `${when} ${w.label} है, उतना छोड़ दें`, en: `${w.label} ${when}: leave that part out` });
+      })
+      .join('; ');
+    return { ...it, note: it.note ? `${it.note}${language === 'en' ? '.' : '।'} ${text}` : text };
+  });
+}
+
 /**
  * Shubh / Ashubh list of the day (Abhijit, Vijaya, Rahu, Yamaganda, Gulika).
  * Shared by the Aaj card and the Panchang book so both always show the same windows.
@@ -403,8 +440,15 @@ export function buildShubhAshubhItems(args: {
   if (yama) items.push({ key: 'yamaganda', label: pick(language, { or: 'ଯମଗଣ୍ଡ', hi: 'यमगण्ड', en: 'Yamaganda' }), tone: 'bad', ...yama });
   const gulika = fromAdv('gulikaKaal', mu.gulika);
   if (gulika) items.push({ key: 'gulika', label: pick(language, { or: 'ଗୁଳିକ କାଳ', hi: 'गुलिक काल', en: 'Gulika Kaal' }), tone: 'bad', ...gulika });
-  return items;
+  return withAvoidNotes(items, avoidWindowsOf(language, avoidOf(items)), language, formatTime);
 }
+const avoidOf = (items: TimingItem[]) => {
+  const w = (key: string) => {
+    const i = items.find((x) => x.key === key);
+    return i?.startMin !== undefined && i.endMin !== undefined ? { startMin: i.startMin, endMin: i.endMin } : undefined;
+  };
+  return { rahuKaal: w('rahu'), yamaganda: w('yamaganda') };
+};
 
 /**
  * Everything on the "Good & bad times" screen: the list above plus Brahma Muhurta, Godhuli and,
@@ -427,6 +471,7 @@ export function buildAllTimings(args: {
   const one = (key: string, label: string, tone: TimingItem['tone'], w: AdvWindow, note?: string): TimingItem => ({
     key, label, tone, note, window: w[language], startMin: w.startMin, endMin: w.endMin,
   });
+  const avoid = avoidWindowsOf(language, avoidOf(items));
   const out = [
     one('brahma', pick(language, { or: 'ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', hi: 'ब्रह्म मुहूर्त', en: 'Brahma Muhurta' }), 'good', adv.brahmaMuhurta,
       pick(language, { or: 'ପୂଜା, ଧ୍ୟାନ ଓ ପଢ଼ା ପାଇଁ', hi: 'पूजा, ध्यान और पढ़ाई के लिए', en: 'For worship, meditation and study' })),
@@ -447,13 +492,18 @@ export function buildAllTimings(args: {
     );
     out.push(one('varabela', pick(language, { or: 'ବାର ବେଳା', hi: 'वार बेला', en: 'Vara Bela' }), 'bad', adv.varaBela));
   }
-  return out.sort((a, b) => (a.startMin ?? 0) - (b.startMin ?? 0));
+  // the items handed in carry their notes already
+  const noted = out.map((it) => (it.key === 'brahma' || it.key === 'godhuli' ? withAvoidNotes([it], avoid, language, formatTime)[0] : it));
+  return noted.sort((a, b) => (a.startMin ?? 0) - (b.startMin ?? 0));
 }
 
 /** First screen of the phone on any other date (there is no "now"): one good window and Rahu Kaal. */
 export const PanjikaDayTimesCard: React.FC<{ language: Language; items: TimingItem[]; onOpen: () => void }> = ({ language, items, onOpen }) => {
-  const good = items.find((i) => i.tone === 'good');
   const rahu = items.find((i) => i.key === 'rahu');
+  const avoid = avoidWindowsOf(language, avoidOf(items));
+  const goods = items.filter((i) => i.tone === 'good');
+  // one line only: a good time without Rahu Kaal or Yamaganda in it, when there is one
+  const good = goods.find((i) => avoidPartsIn(i.startMin, i.endMin, avoid).length === 0) ?? goods[0];
   if (!good && !rahu) return null;
   return (
     <button

@@ -858,14 +858,29 @@ export const BhachakraLagnaRing3D: React.FC<{
             ? formatOdiaTimeWindow(active.startMinutes, active.endMinutes).hi
             : active.timeRangeEn}
         </div>
-        <div className="text-[10.5px] text-emerald-300 font-semibold">
+        <div className="text-xs text-emerald-300 font-semibold">
           {language === 'or'
             ? `ଅଧିପତି: ${activeLoc.lord} • ତତ୍ତ୍ୱ: ${activeLoc.element}`
             : language === 'hi'
             ? `अधिपति: ${activeLoc.lord} • तत्व: ${activeLoc.element}`
             : `Lord: ${activeLoc.lord} • Element: ${activeLoc.element}`}
         </div>
-        <p className="text-[11px] text-slate-300 leading-relaxed">{activeLoc.suitability}</p>
+        <p className="text-xs text-slate-300 leading-relaxed">{activeLoc.suitability}</p>
+        {/* a sign cut by the sunrise is a sliver too thin to tap: these step through all of them */}
+        <div className="flex items-center justify-center gap-2 pt-1 sm:justify-start">
+          {([[-1, '‹', language === 'or' ? 'ପୂର୍ବ ଲଗ୍ନ' : language === 'hi' ? 'पिछला लग्न' : 'Previous Lagna'], [1, '›', language === 'or' ? 'ପର ଲଗ୍ନ' : language === 'hi' ? 'अगला लग्न' : 'Next Lagna']] as const).map(([step, sign, label]) => (
+            <button
+              key={step}
+              type="button"
+              aria-label={label}
+              data-testid={step < 0 ? 'lagna-wheel-prev' : 'lagna-wheel-next'}
+              onClick={() => setSelectedIdx((i) => (i + step + lagnas.length) % lagnas.length)}
+              className="h-11 w-14 rounded-full border border-cyan-400/45 bg-cyan-500/15 text-xl font-bold leading-none text-cyan-100 cursor-pointer active:scale-95"
+            >
+              {sign}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -884,7 +899,7 @@ export const NavagrahaMandala3D: React.FC<{
   const [focusedId, setFocusedId] = useState<string>('sun');
 
   const RASHI_SHORT_OR = ['ମେଷ', 'ବୃଷ', 'ମିଥୁନ', 'କର୍କଟ', 'ସିଂହ', 'କନ୍ୟା', 'ତୁଳା', 'ବିଛା', 'ଧନୁ', 'ମକର', 'କୁମ୍ଭ', 'ମୀନ'];
-  const RASHI_SHORT_HI = ['मेष', 'वृष', 'मिथुन', 'कर्क', 'सिंह', 'कन्या', 'तुला', 'वृश्चिक', 'धनु', 'मकर', 'कुंभ', 'मीन'];
+  const RASHI_SHORT_HI = ['मेष', 'वृषभ', 'मिथुन', 'कर्क', 'सिंह', 'कन्या', 'तुला', 'वृश्चिक', 'धनु', 'मकर', 'कुंभ', 'मीन'];
   const RASHI_SHORT_EN = ['Ari', 'Tau', 'Gem', 'Can', 'Leo', 'Vir', 'Lib', 'Sco', 'Sag', 'Cap', 'Aqu', 'Pis'];
 
   const focusedGraha = sputa.grahas.find((g) => g.id === focusedId) || sputa.grahas[0];
@@ -1079,7 +1094,7 @@ export const GhataChakraShield3D: React.FC<{
 
   return (
     <div className="rounded-2xl p-3 bg-gradient-to-br from-[#1f0d16] via-[#060913] to-[#0a1626] border border-rose-500/30 shadow-[0_14px_32px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center">
-      <svg viewBox="0 0 210 210" className="w-40 h-40 drop-shadow-[0_8px_18px_rgba(0,0,0,0.9)]">
+      <svg viewBox="8 8 194 194" className="h-auto w-full max-w-[19rem] drop-shadow-[0_8px_18px_rgba(0,0,0,0.9)]">
         <defs>
           <radialGradient id={`ghataHub_${uid}`} cx="45%" cy="40%" r="65%">
             <stop offset="0%" stopColor="#1e293b" />
@@ -1131,7 +1146,7 @@ export const GhataChakraShield3D: React.FC<{
                 stroke={isSel ? '#fde047' : 'rgba(148,163,184,0.35)'}
                 strokeWidth={isSel ? '2' : '1'}
               />
-              <text x={lx} y={ly + 3} textAnchor="middle" fontSize="8" fontWeight="800" fill="#f8fafc">
+              <text x={lx} y={ly + 3} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#f8fafc">
                 {language === 'or' ? r.rashiNameOr : language === 'hi' ? r.rashiNameHi : r.rashiNameEn.slice(0, 3)}
               </text>
             </g>
@@ -1146,7 +1161,7 @@ export const GhataChakraShield3D: React.FC<{
           x={cx}
           y={cy + 13}
           textAnchor="middle"
-          fontSize="8.5"
+          fontSize="10"
           fontWeight="800"
           fill={selected.overallStatus === 'ashubh' ? '#fda4af' : selected.overallStatus === 'madhyam' ? '#fcd34d' : '#6ee7b7'}
         >

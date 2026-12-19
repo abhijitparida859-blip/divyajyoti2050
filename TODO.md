@@ -47,6 +47,8 @@ Palm, following `CLOUD_KAAM.md`; the local session does everything else and leav
    tithi, month, new year, Sankranti, festivals and muhurats against published lists), then
    Calendar, Kundali, Milan, Planner, Mala / Meditation / Palm, Services.
    Panchang: wrong dates, names and calendars fixed on `feature/panchang-date-fixes` (19 Dec 2026).
+   Six small defects fixed and four long tools made into books on `feature/panchang-books` (19 Dec 2026):
+   the Panchang page is done apart from the open questions below.
    Owner still to decide: (a) the day the state keeps or the calculated day for Pongal and Rama Navami,
    (b) holidays of other religions, (c) which of the suggested new features of the Panchang tools to build.
 3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:

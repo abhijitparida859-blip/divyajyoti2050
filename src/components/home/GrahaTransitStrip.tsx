@@ -49,6 +49,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { NavTab } from '../layout/navTab';
+import { FlowBook, type FlowItem } from '../book/FlowBook';
 
 const RASHIS = [
   'Mesha', 'Vrishabha', 'Mithuna', 'Karka',
@@ -619,9 +620,13 @@ interface Props {
   onNavigate?: (tab: NavTab) => void;
   /** Graha shown first in the detail card (default Surya). */
   initialGrahaKey?: string;
+  /** Phones: the details are read as a book, one page for each graha. */
+  asBook?: boolean;
 }
 
-export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNavigate, initialGrahaKey }) => {
+export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNavigate, initialGrahaKey, asBook = false }) => {
+  /** The book is sent to a graha's page from the list of coming changes. */
+  const [goTo, setGoTo] = useState<{ key: string; n: number } | undefined>();
   const { language, formatNumber, formatTime, tRashi, tGraha, tNakshatra } = useI18n();
   const L = (or: string, hi: string, en: string) =>
     language === 'or' ? or : language === 'hi' ? hi : en;
@@ -748,18 +753,31 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     () => Object.fromEntries(ingresses.map((x) => [x.field, x])) as Partial<Record<GrahaField, UpcomingIngress>>,
     [ingresses]
   );
-  const selPrev = useMemo(() => findSignChange(selectedField, evalDate, -1), [selectedField, evalDate]);
-  const selStation = useMemo(() => findNextStation(selectedField, evalDate), [selectedField, evalDate]);
-  // Spashta (true) Rahu / Ketu next to the Madhyam (mean) one the app uses everywhere else
-  const selNode = selectedField === 'rahu' || selectedField === 'ketu' ? selectedField : null;
-  const trueNode = useMemo(() => {
-    if (!selNode) return null;
-    return {
-      lon: trueNodeLongitudeAt(selNode, evalDate),
-      prev: findTrueNodeSignChange(selNode, evalDate, -1),
-      next: findTrueNodeSignChange(selNode, evalDate, 1),
+  // Searches of one graha, done only when its page or row is drawn and remembered for the moment shown
+  const detailOf = useMemo(() => {
+    const done = new Map<GrahaField, ReturnType<typeof search>>();
+    const search = (field: GrahaField) => {
+      // Spashta (true) Rahu / Ketu next to the Madhyam (mean) one the app uses everywhere else
+      const node = field === 'rahu' || field === 'ketu' ? field : null;
+      return {
+        prev: findSignChange(field, evalDate, -1),
+        station: findNextStation(field, evalDate),
+        node,
+        trueNode: node && {
+          lon: trueNodeLongitudeAt(node, evalDate),
+          prev: findTrueNodeSignChange(node, evalDate, -1),
+          next: findTrueNodeSignChange(node, evalDate, 1),
+        },
+      };
     };
-  }, [selNode, evalDate]);
+    return (field: GrahaField) => {
+      const known = done.get(field);
+      if (known) return known;
+      const fresh = search(field);
+      done.set(field, fresh);
+      return fresh;
+    };
+  }, [evalDate]);
   const yutis = useMemo(() => findYutis(states), [states]);
   const shaniPhaseNow: ShaniPhase = userRashi === null ? null : shaniPhase(statesByField.saturn.rashi, userRashi);
   const favourableCount =
@@ -1673,19 +1691,287 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
   const stepBtn =
     'inline-flex h-11 min-w-[2.75rem] items-center justify-center gap-0.5 rounded-xl border border-white/15 bg-slate-950/80 px-2 text-[0.75rem] font-bold text-slate-200 hover:border-amber-300/50 hover:text-amber-200 transition-colors cursor-pointer active:scale-95';
 
-  // On a phone the three lists share one place, chosen with a tab; wide screens show them all
-  const [part, setPart] = useState<'list' | 'next' | 'mine'>('list');
-  const onlyIf = (id: typeof part) => (part === id ? '' : 'max-md:hidden');
-  const parts: Array<{ id: typeof part; label: string }> = [
-    { id: 'list', label: L('୯ ଗ୍ରହ', '९ ग्रह', '9 grahas') },
-    { id: 'next', label: L('ରାଶି ବଦଳ', 'राशि बदलाव', 'Changes') },
-    { id: 'mine', label: L('ମୋ ଗୋଚର', 'मेरा गोचर', 'My gochar') },
-  ];
-
-  const selState = statesByField[selectedField];
-  const selNext = ingressByField[selectedField];
   const userHouse = (field: GrahaField) =>
     userRashi === null ? null : houseFromRashi(statesByField[field].rashi, userRashi);
+
+  /** 'all' on the list; in the book the Spashta Rahu / Ketu block is a row of its own. */
+  const renderDetail = (item: (typeof telemetry)[number], part: 'all' | 'main' | 'node' = 'all') => {
+    const field = item.graha.field;
+    const selState = statesByField[field];
+    const selNext = ingressByField[field];
+    const { prev: selPrev, station: selStation, node: selNode, trueNode } = detailOf(field);
+    const trueNodeBlock = trueNode && selNode && (
+      <div data-testid="graha-true-node" className="sm:col-span-2 rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5">
+        <dt className="text-xs text-dj-muted">
+          {selNode === 'rahu'
+            ? L('ସ୍ପଷ୍ଟ (True) ରାହୁ', 'स्पष्ट (True) राहु', 'Spashta (true) Rahu')
+            : L('ସ୍ପଷ୍ଟ (True) କେତୁ', 'स्पष्ट (True) केतु', 'Spashta (true) Ketu')}
+        </dt>
+        <dd className="font-semibold">
+          {tRashi(RASHIS[rashiIndexOf(trueNode.lon)])} {formatNumber(Math.floor(trueNode.lon % 30))}°
+          {formatNumber(String(Math.floor(((trueNode.lon % 30) % 1) * 60)).padStart(2, '0'))}′
+        </dd>
+        {(trueNode.prev || trueNode.next) && (
+          <dd className="text-xs text-dj-muted leading-relaxed mt-0.5">
+            {trueNode.prev &&
+              L(
+                `${fmtDay(trueNode.prev.at)} ଠାରୁ`,
+                `${fmtDay(trueNode.prev.at)} से`,
+                `since ${fmtDay(trueNode.prev.at)}`
+              )}
+            {trueNode.prev && trueNode.next && ' · '}
+            {trueNode.next &&
+              `${L('ପରବର୍ତ୍ତୀ:', 'अगला:', 'next:')} ${tRashi(RASHIS[trueNode.next.toRashi])} ${fmtDay(trueNode.next.at)}`}
+          </dd>
+        )}
+        <dd className="mt-1.5 text-xs text-dj-muted leading-relaxed">
+          {selNode === 'rahu'
+            ? L(
+                'ଉପରେ ଦିଆଯାଇଥିବା ରାହୁ ହେଉଛି ମଧ୍ୟମ ରାହୁ — ଅଧିକାଂଶ ପାଞ୍ଜି ଓ କୁଣ୍ଡଳୀ ଏହାକୁ ହିଁ ନିଅନ୍ତି। ସ୍ପଷ୍ଟ ରାହୁ ସେହି ମୁହୂର୍ତ୍ତରେ ଚନ୍ଦ୍ରଙ୍କ ପଥର ପ୍ରକୃତ କଟା ସ୍ଥାନ; ଏହା ମଧ୍ୟମ ରାହୁର ଆଗପଛ ଦୋହଲେ, ତେଣୁ ଏହାର ରାଶି ପରିବର୍ତ୍ତନ ତାରିଖ କିଛି ଦିନରୁ କିଛି ସପ୍ତାହ ଅଲଗା ହୁଏ। ଦୁହେଁ ଠିକ୍ — କେବଳ ଗଣନା ପଦ୍ଧତି ଭିନ୍ନ।',
+                'ऊपर दिया राहु मध्यम राहु है — ज़्यादातर पंचांग और कुंडली यही लेते हैं। स्पष्ट राहु उस पल चंद्रमा के पथ का असली कटान-बिंदु है; यह मध्यम राहु के आगे-पीछे डोलता है, इसलिए इसकी राशि बदलने की तारीख़ कुछ दिन से कुछ हफ़्ते तक अलग होती है। दोनों सही हैं — बस गिनने का तरीका अलग है।',
+                'The Rahu above is Madhyam (mean) Rahu, the one most Panchangs and Kundalis use. Spashta Rahu is where the Moon’s path really crosses at this moment; it swings around the mean one, so its Rashi-change date can differ by days or weeks. Both are correct — they are two ways of counting.'
+              )
+            : L(
+                'ଉପରେ ଦିଆଯାଇଥିବା କେତୁ ହେଉଛି ମଧ୍ୟମ କେତୁ — ଅଧିକାଂଶ ପାଞ୍ଜି ଓ କୁଣ୍ଡଳୀ ଏହାକୁ ହିଁ ନିଅନ୍ତି। ସ୍ପଷ୍ଟ କେତୁ ସେହି ମୁହୂର୍ତ୍ତରେ ଚନ୍ଦ୍ରଙ୍କ ପଥର ପ୍ରକୃତ କଟା ସ୍ଥାନ; ଏହା ମଧ୍ୟମ କେତୁର ଆଗପଛ ଦୋହଲେ, ତେଣୁ ଏହାର ରାଶି ପରିବର୍ତ୍ତନ ତାରିଖ କିଛି ଦିନରୁ କିଛି ସପ୍ତାହ ଅଲଗା ହୁଏ। ଦୁହେଁ ଠିକ୍ — କେବଳ ଗଣନା ପଦ୍ଧତି ଭିନ୍ନ।',
+                'ऊपर दिया केतु मध्यम केतु है — ज़्यादातर पंचांग और कुंडली यही लेते हैं। स्पष्ट केतु उस पल चंद्रमा के पथ का असली कटान-बिंदु है; यह मध्यम केतु के आगे-पीछे डोलता है, इसलिए इसकी राशि बदलने की तारीख़ कुछ दिन से कुछ हफ़्ते तक अलग होती है। दोनों सही हैं — बस गिनने का तरीका अलग है।',
+                'The Ketu above is Madhyam (mean) Ketu, the one most Panchangs and Kundalis use. Spashta Ketu is where the Moon’s path really crosses at this moment; it swings around the mean one, so its Rashi-change date can differ by days or weeks. Both are correct — they are two ways of counting.'
+              )}
+        </dd>
+      </div>
+    );
+    if (part === 'node') return <dl className="text-sm">{trueNodeBlock}</dl>;
+    return (
+    <dl data-testid="graha-detail" className="px-3 pb-3 pt-0.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
+      <div>
+        <dt className="text-xs text-dj-muted">{L('ଗତି', 'गति', 'Motion')}</dt>
+        <dd className="font-semibold">
+          {fmtSpeed(selState.speed)} · {selState.retro ? L('ବକ୍ରୀ', 'वक्री', 'Vakri (retro)') : L('ମାର୍ଗୀ', 'मार्गी', 'Margi (direct)')}
+        </dd>
+      </div>
+      {selState.sunGap !== null && (
+        <div>
+          <dt className="text-xs text-dj-muted">{L('ସୂର୍ଯ୍ୟଙ୍କ ଠାରୁ ଦୂରତା', 'सूर्य से दूरी', 'Distance from the Sun')}</dt>
+          <dd className="font-semibold">
+            {formatNumber(selState.sunGap.toFixed(1))}°
+            {selState.asta ? ` · ${L('ଅସ୍ତ', 'अस्त', 'combust')}` : ''}
+          </dd>
+        </div>
+      )}
+      {selPrev && (
+        <div>
+          <dt className="text-xs text-dj-muted">
+            {L(`${tRashi(item.rashiKey)} ରେ କେବେଠାରୁ`, `${tRashi(item.rashiKey)} में कब से`, `In ${tRashi(item.rashiKey)} since`)}
+          </dt>
+          <dd className="font-semibold">{fmtWhen(selPrev.at, field)}</dd>
+        </div>
+      )}
+      {selNext && (
+        <div data-testid="graha-next-ingress">
+          <dt className="text-xs text-dj-muted">
+            {L('ପରବର୍ତ୍ତୀ:', 'अगला:', 'Next:')} {tRashi(RASHIS[selNext.toRashi])}
+          </dt>
+          <dd className="font-semibold">
+            {fmtWhen(selNext.at, field)} <span className="text-dj-muted font-normal">({fmtIn(selNext.at)})</span>
+          </dd>
+        </div>
+      )}
+      {selStation && (
+        <div data-testid="graha-next-station">
+          <dt className="text-xs text-dj-muted">
+            {selStation.becomes === 'retro' ? L('ବକ୍ରୀ ହେବେ', 'वक्री होंगे', 'Turns Vakri') : L('ମାର୍ଗୀ ହେବେ', 'मार्गी होंगे', 'Turns Margi')}
+          </dt>
+          <dd className="font-semibold">
+            {fmtDay(selStation.at)} <span className="text-dj-muted font-normal">({fmtIn(selStation.at)})</span>
+          </dd>
+        </div>
+      )}
+      {userRashi !== null && (
+        <div>
+          <dt className="text-xs text-dj-muted">
+            {L(`ଆପଣଙ୍କ ରାଶି (${tRashi(RASHIS[userRashi])}) ରୁ`, `आपकी राशि (${tRashi(RASHIS[userRashi])}) से`, `From your Rashi (${tRashi(RASHIS[userRashi])})`)}
+          </dt>
+          <dd className="font-semibold">
+            {houseLabel(userHouse(field)!)} ·{' '}
+            {GOCHARA_FAVOURABLE_FROM_MOON[field].includes(userHouse(field)!) ? (
+              <span className="text-dj-good">{L('ଅନୁକୂଳ', 'अनुकूल', 'favourable')}</span>
+            ) : (
+              <span className="text-dj-bad">{L('ପ୍ରତିକୂଳ', 'प्रतिकूल', 'unfavourable')}</span>
+            )}
+          </dd>
+        </div>
+      )}
+      {part === 'all' && trueNodeBlock}
+    </dl>
+    );
+  };
+  const accuracyNote = (
+      <p className="text-[0.6875rem] text-dj-muted leading-relaxed">
+        {L(
+          'ରାଶି ପରିବର୍ତ୍ତନ: ସୂର୍ଯ୍ୟ, ଚନ୍ଦ୍ର ଓ ଶୁକ୍ରଙ୍କ ସମୟ ମିନିଟ୍ ପର୍ଯ୍ୟନ୍ତ; ଅନ୍ୟ ଗ୍ରହଙ୍କ ତାରିଖ (ମଧ୍ୟରାତ୍ରି ପାଖରେ ପରିବର୍ତ୍ତନ ଏକ ଦିନ ଆଗପଛ ହୋଇପାରେ)। ଗୁରୁ ଓ ଶନିଙ୍କ ସ୍ଥିତି NASA/JPL ତଥ୍ୟ ସହ ମିଳାଯାଇଛି। ଅୟନାଂଶ: ରାଷ୍ଟ୍ରୀୟ ପଞ୍ଚାଙ୍ଗର ଲାହିଡ଼ୀ; କିଛି ପାଞ୍ଜି ଟିକେ ଅଲଗା ଅୟନାଂଶ ନିଅନ୍ତି, ତେଣୁ ସେଠାରେ ଧୀର ଗ୍ରହଙ୍କ ସମୟ କିଛି ଘଣ୍ଟା ଅଲଗା ଦେଖାଯାଇପାରେ। ରାହୁ-କେତୁ ମଧ୍ୟମ; ସ୍ପଷ୍ଟ ରାହୁ-କେତୁ ସେମାନଙ୍କ ବିବରଣୀରେ।',
+          'राशि परिवर्तन: सूर्य, चंद्र व शुक्र का समय मिनट तक; बाकी ग्रहों की तारीख़ (आधी रात के पास का बदलाव एक दिन आगे-पीछे हो सकता है)। गुरु व शनि की स्थिति NASA/JPL के आँकड़ों से जाँची गई है। अयनांश: राष्ट्रीय पंचांग वाला लाहिड़ी; कुछ पंचांग थोड़ा अलग अयनांश लेते हैं, इसलिए वहाँ धीमे ग्रहों का समय कुछ घंटे अलग दिख सकता है। राहु-केतु मध्यम हैं; स्पष्ट राहु-केतु उनके विवरण में।',
+          'Rashi changes: Sun, Moon and Venus to the minute; other grahas by date (a change near midnight can be a day off). Guru and Shani positions are checked against NASA/JPL data. Ayanamsha: Lahiri, as in India’s Rashtriya Panchang; some Panchangs use a slightly different ayanamsha, so slow grahas can show a few hours apart there. Rahu and Ketu are Madhyam (mean); Spashta (true) Rahu-Ketu are in their details.'
+        )}
+      </p>
+  );
+  const nextCard = (
+    <div data-testid="graha-upcoming-ingress" className={asBook ? '' : 'rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5'}>
+      <h3 className={asBook ? 'hidden' : 'text-sm font-semibold mb-2'}>{L('ଆଗାମୀ ରାଶି ପରିବର୍ତ୍ତନ', 'आने वाले राशि परिवर्तन', 'Coming Rashi changes')}</h3>
+      <ol className="space-y-1">
+        {ingresses.map((ing) => {
+          const g = GRAHAS.find((x) => x.field === ing.field)!;
+          return (
+            <li key={ing.field}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedKey(g.key);
+                  setGoTo((x) => ({ key: g.key, n: (x?.n ?? 0) + 1 }));
+                }}
+                className="w-full flex items-center gap-2.5 min-h-[2.75rem] rounded-xl px-2 text-left hover:bg-dj-surface cursor-pointer"
+              >
+                <GrahaOrbPreview graha={g} size={24} />
+                <span className="flex-1 min-w-0 text-sm leading-snug">
+                  <span className="font-semibold">{tGraha(g.key)}</span> → {tRashi(RASHIS[ing.toRashi])}
+                  <span className="block text-xs text-dj-muted">{fmtWhen(ing.at, ing.field)}</span>
+                </span>
+                <span className="shrink-0 text-xs text-dj-muted">{fmtIn(ing.at)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+  const mineCard = (
+    <div data-testid="graha-gochar-summary" className={asBook ? 'space-y-2.5' : 'rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5 space-y-3'}>
+      <h3 className={asBook ? 'hidden' : 'text-sm font-semibold'}>{L('ଗୋଚର ସାରାଂଶ', 'गोचर सार', 'Gochar summary')}</h3>
+
+      <div className="text-sm space-y-1">
+        <div>
+          <span className="text-dj-muted">{L('ଯୁତି:', 'युति:', 'Yuti:')}</span>{' '}
+          {yutis.length === 0
+            ? L('କୌଣସି ଦୁଇ ଗ୍ରହ ଗୋଟିଏ ରାଶିରେ ନାହାନ୍ତି', 'कोई दो ग्रह एक राशि में नहीं', 'no two grahas share a Rashi')
+            : yutis.map((y, i) => (
+                <span key={y.rashi}>
+                  {i > 0 && '; '}
+                  <strong>{tRashi(RASHIS[y.rashi])}</strong> — {y.fields.map((f) => grahaName(f)).join(' + ')}
+                </span>
+              ))}
+        </div>
+        <div>
+          <span className="text-dj-muted">{L('ବକ୍ରୀ:', 'वक्री:', 'Vakri:')}</span>{' '}
+          {[...states.filter((s) => s.retro && s.field !== 'rahu' && s.field !== 'ketu').map((s) => grahaName(s.field)), L('ରାହୁ-କେତୁ (ସଦା)', 'राहु-केतु (सदा)', 'Rahu-Ketu (always)')].join(', ')}
+        </div>
+        <div>
+          <span className="text-dj-muted">{L('ଅସ୍ତ:', 'अस्त:', 'Asta:')}</span>{' '}
+          {states.some((s) => s.asta) ? states.filter((s) => s.asta).map((s) => grahaName(s.field)).join(', ') : L('କେହି ନାହାନ୍ତି', 'कोई नहीं', 'none')}
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-dj-line bg-dj-surface p-3 space-y-2">
+        <label className="block">
+          <span className="block text-xs text-dj-muted mb-1">{L('ଆପଣଙ୍କ ଚନ୍ଦ୍ର ରାଶି', 'आपकी चंद्र राशि', 'Your Moon sign (Rashi)')}</span>
+          <select
+            data-testid="graha-user-rashi"
+            value={userRashi === null ? '' : String(userRashi)}
+            onChange={(e) => {
+              if (e.target.value === '') return;
+              const idx = Number(e.target.value);
+              saveUserRashiIndex(idx);
+              setUserRashi(idx);
+            }}
+            className="w-full min-h-[2.75rem] rounded-xl border border-dj-line bg-dj-bg px-3 text-sm text-dj-text cursor-pointer"
+          >
+            {userRashi === null && <option value="">{L('ରାଶି ବାଛନ୍ତୁ', 'राशि चुनें', 'Choose your Rashi')}</option>}
+            {RASHIS.map((r, i) => (
+              <option key={r} value={i}>
+                {tRashi(r)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {userRashi !== null ? (
+          <div className="text-sm space-y-1" data-testid="graha-user-gochar">
+            <div className={shaniPhaseNow ? 'font-semibold text-dj-bad' : 'font-semibold text-dj-good'}>{shaniPhaseLabel(shaniPhaseNow)}</div>
+            <div className="text-dj-muted">
+              {L(
+                `୯ ଗ୍ରହରୁ ${formatNumber(favourableCount)} ଜଣ ଆପଣଙ୍କ ରାଶି ପାଇଁ ଅନୁକୂଳ ଗୋଚରରେ (ଫଳଦୀପିକା)`,
+                `${formatNumber(9)} में से ${formatNumber(favourableCount)} ग्रह आपकी राशि के लिए अनुकूल गोचर में (फलदीपिका)`,
+                `${favourableCount} of 9 grahas are in a favourable transit for your Rashi (Phaladeepika)`
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-dj-muted">
+            {L(
+              'ରାଶି ବାଛିଲେ ଶନି ସାଢ଼େସାତି / ଅଢ଼େଇ ଓ ପ୍ରତି ଗ୍ରହର ଗୋଚର ଫଳ ଦେଖିବେ।',
+              'राशि चुनें तो शनि साढ़ेसाती / ढैया और हर ग्रह का गोचर फल दिखेगा।',
+              'Pick your Rashi to see Shani Sade Sati / Dhaiya and each graha’s transit effect.'
+            )}
+          </p>
+        )}
+      </div>
+
+      {!asBook && accuracyNote}
+    </div>
+  );
+
+  // Phones: one page for each graha, then the coming changes and the user's own gochar. Turning the page
+  // also turns the 3D view to that graha.
+  const pageKey = (key: string) => {
+    const item = telemetry.find((x) => x.graha.key === key);
+    const st = item && statesByField[item.graha.field];
+    return [key, item?.rashiKey, st?.dignity ?? '', st?.asta ? 'asta' : ''].join('|');
+  };
+  const bookItems: FlowItem[] = !asBook
+    ? []
+    : [
+        ...telemetry.flatMap((item): FlowItem[] => {
+          const { graha } = item;
+          const st = statesByField[graha.field];
+          const page: FlowItem = {
+            key: pageKey(graha.key),
+            group: graha.key,
+            node: (
+              <div data-testid={`graha-page-${graha.key}`}>
+                <div className="flex items-center gap-3 rounded-2xl bg-dj-surface-2 px-3 py-2.5">
+                  <GrahaOrbPreview graha={graha} size={44} active={activeKey === graha.key} />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-base font-semibold leading-snug">
+                      {tRashi(item.rashiKey)}{' '}
+                      <span className="tabular-nums">
+                        {formatNumber(item.degWhole)}°{formatNumber(String(item.arcMin).padStart(2, '0'))}′
+                      </span>
+                    </div>
+                    <div className="text-sm leading-snug text-dj-muted">
+                      {tNakshatra(item.nakKey)} · {L('ପାଦ', 'पाद', 'Pada')} {formatNumber(item.nakPada)}
+                    </div>
+                    {(st.dignity || st.asta) && (
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {st.dignity && (
+                          <span className={`rounded-full px-2 text-xs font-semibold ${st.dignity === 'neecha' ? 'bg-dj-bad/15 text-dj-bad' : 'bg-dj-good/15 text-dj-good'}`}>{dignityLabel(st.dignity)}</span>
+                        )}
+                        {st.asta && <span className="rounded-full bg-dj-info/15 px-2 text-xs font-semibold text-dj-info">{L('ଅସ୍ତ', 'अस्त', 'Combust')}</span>}
+                      </div>
+                    )}
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-dj-line" aria-hidden="true">
+                      <div className="h-full rounded-full" style={{ width: `${item.transitPct.toFixed(1)}%`, background: graha.barGradient }} />
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2.5">{renderDetail(item, 'main')}</div>
+              </div>
+            ),
+          };
+          return graha.shadowNode ? [page, { key: `${pageKey(graha.key)}|node`, group: graha.key, node: renderDetail(item, 'node') }] : [page];
+        }),
+        { key: 'next', group: 'next', node: nextCard },
+        { key: `mine|${userRashi}|${yutis.length}`, group: 'mine', node: mineCard },
+        { key: 'note', group: 'mine', node: accuracyNote },
+      ];
+  const bookTitle = (g: string) =>
+    g === 'next' ? L('ଆଗାମୀ ରାଶି ପରିବର୍ତ୍ତନ', 'आने वाले राशि परिवर्तन', 'Coming Rashi changes') : g === 'mine' ? L('ମୋ ଗୋଚର', 'मेरा गोचर', 'My gochar') : tGraha(g);
+  const bookTab = (g: string) => (g === 'next' ? L('ରାଶି ବଦଳ', 'राशि बदलाव', 'Changes') : bookTitle(g));
 
   return (
     <section
@@ -1857,22 +2143,8 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
         </div>
 
         {/* RIGHT: the 9 grahas — tap one to see its gochar details and its path in 3D */}
-        <div role="tablist" aria-label={L('ଗ୍ରହ ବିଷୟ', 'ग्रह जानकारी', 'About the grahas')} className="flex gap-1 rounded-full border border-dj-line bg-dj-surface-2 p-1 md:hidden">
-          {parts.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              role="tab"
-              aria-selected={part === p.id}
-              data-testid={`graha-part-${p.id}`}
-              onClick={() => setPart(p.id)}
-              className={`min-h-[2.75rem] flex-1 rounded-full px-2 text-sm font-semibold cursor-pointer ${part === p.id ? 'bg-dj-accent text-dj-on-accent' : ''}`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-        <div data-testid="graha-planet-list" className={`${onlyIf('list')} lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-1.5 content-start`}>
+        {!asBook && (
+        <div data-testid="graha-planet-list" className={`lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-1.5 content-start`}>
           {telemetry.map((item) => {
             const { graha } = item;
             const st = statesByField[graha.field];
@@ -1932,221 +2204,34 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
                   </div>
                 </button>
 
-                {isSelected && (
-                  <dl data-testid="graha-detail" className="px-3 pb-3 pt-0.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                    <div>
-                      <dt className="text-xs text-dj-muted">{L('ଗତି', 'गति', 'Motion')}</dt>
-                      <dd className="font-semibold">
-                        {fmtSpeed(selState.speed)} · {selState.retro ? L('ବକ୍ରୀ', 'वक्री', 'Vakri (retro)') : L('ମାର୍ଗୀ', 'मार्गी', 'Margi (direct)')}
-                      </dd>
-                    </div>
-                    {selState.sunGap !== null && (
-                      <div>
-                        <dt className="text-xs text-dj-muted">{L('ସୂର୍ଯ୍ୟଙ୍କ ଠାରୁ ଦୂରତା', 'सूर्य से दूरी', 'Distance from the Sun')}</dt>
-                        <dd className="font-semibold">
-                          {formatNumber(selState.sunGap.toFixed(1))}°
-                          {selState.asta ? ` · ${L('ଅସ୍ତ', 'अस्त', 'combust')}` : ''}
-                        </dd>
-                      </div>
-                    )}
-                    {selPrev && (
-                      <div>
-                        <dt className="text-xs text-dj-muted">
-                          {L(`${tRashi(item.rashiKey)} ରେ କେବେଠାରୁ`, `${tRashi(item.rashiKey)} में कब से`, `In ${tRashi(item.rashiKey)} since`)}
-                        </dt>
-                        <dd className="font-semibold">{fmtWhen(selPrev.at, selectedField)}</dd>
-                      </div>
-                    )}
-                    {selNext && (
-                      <div data-testid="graha-next-ingress">
-                        <dt className="text-xs text-dj-muted">
-                          {L('ପରବର୍ତ୍ତୀ:', 'अगला:', 'Next:')} {tRashi(RASHIS[selNext.toRashi])}
-                        </dt>
-                        <dd className="font-semibold">
-                          {fmtWhen(selNext.at, selectedField)} <span className="text-dj-muted font-normal">({fmtIn(selNext.at)})</span>
-                        </dd>
-                      </div>
-                    )}
-                    {selStation && (
-                      <div data-testid="graha-next-station">
-                        <dt className="text-xs text-dj-muted">
-                          {selStation.becomes === 'retro' ? L('ବକ୍ରୀ ହେବେ', 'वक्री होंगे', 'Turns Vakri') : L('ମାର୍ଗୀ ହେବେ', 'मार्गी होंगे', 'Turns Margi')}
-                        </dt>
-                        <dd className="font-semibold">
-                          {fmtDay(selStation.at)} <span className="text-dj-muted font-normal">({fmtIn(selStation.at)})</span>
-                        </dd>
-                      </div>
-                    )}
-                    {userRashi !== null && (
-                      <div>
-                        <dt className="text-xs text-dj-muted">
-                          {L(`ଆପଣଙ୍କ ରାଶି (${tRashi(RASHIS[userRashi])}) ରୁ`, `आपकी राशि (${tRashi(RASHIS[userRashi])}) से`, `From your Rashi (${tRashi(RASHIS[userRashi])})`)}
-                        </dt>
-                        <dd className="font-semibold">
-                          {houseLabel(userHouse(selectedField)!)} ·{' '}
-                          {GOCHARA_FAVOURABLE_FROM_MOON[selectedField].includes(userHouse(selectedField)!) ? (
-                            <span className="text-dj-good">{L('ଅନୁକୂଳ', 'अनुकूल', 'favourable')}</span>
-                          ) : (
-                            <span className="text-dj-bad">{L('ପ୍ରତିକୂଳ', 'प्रतिकूल', 'unfavourable')}</span>
-                          )}
-                        </dd>
-                      </div>
-                    )}
-                    {trueNode && selNode && (
-                      <div data-testid="graha-true-node" className="sm:col-span-2 rounded-xl border border-dj-line bg-dj-surface px-3 py-2.5">
-                        <dt className="text-xs text-dj-muted">
-                          {selNode === 'rahu'
-                            ? L('ସ୍ପଷ୍ଟ (True) ରାହୁ', 'स्पष्ट (True) राहु', 'Spashta (true) Rahu')
-                            : L('ସ୍ପଷ୍ଟ (True) କେତୁ', 'स्पष्ट (True) केतु', 'Spashta (true) Ketu')}
-                        </dt>
-                        <dd className="font-semibold">
-                          {tRashi(RASHIS[rashiIndexOf(trueNode.lon)])} {formatNumber(Math.floor(trueNode.lon % 30))}°
-                          {formatNumber(String(Math.floor(((trueNode.lon % 30) % 1) * 60)).padStart(2, '0'))}′
-                        </dd>
-                        {(trueNode.prev || trueNode.next) && (
-                          <dd className="text-xs text-dj-muted leading-relaxed mt-0.5">
-                            {trueNode.prev &&
-                              L(
-                                `${fmtDay(trueNode.prev.at)} ଠାରୁ`,
-                                `${fmtDay(trueNode.prev.at)} से`,
-                                `since ${fmtDay(trueNode.prev.at)}`
-                              )}
-                            {trueNode.prev && trueNode.next && ' · '}
-                            {trueNode.next &&
-                              `${L('ପରବର୍ତ୍ତୀ:', 'अगला:', 'next:')} ${tRashi(RASHIS[trueNode.next.toRashi])} ${fmtDay(trueNode.next.at)}`}
-                          </dd>
-                        )}
-                        <dd className="mt-1.5 text-xs text-dj-muted leading-relaxed">
-                          {selNode === 'rahu'
-                            ? L(
-                                'ଉପରେ ଦିଆଯାଇଥିବା ରାହୁ ହେଉଛି ମଧ୍ୟମ ରାହୁ — ଅଧିକାଂଶ ପାଞ୍ଜି ଓ କୁଣ୍ଡଳୀ ଏହାକୁ ହିଁ ନିଅନ୍ତି। ସ୍ପଷ୍ଟ ରାହୁ ସେହି ମୁହୂର୍ତ୍ତରେ ଚନ୍ଦ୍ରଙ୍କ ପଥର ପ୍ରକୃତ କଟା ସ୍ଥାନ; ଏହା ମଧ୍ୟମ ରାହୁର ଆଗପଛ ଦୋହଲେ, ତେଣୁ ଏହାର ରାଶି ପରିବର୍ତ୍ତନ ତାରିଖ କିଛି ଦିନରୁ କିଛି ସପ୍ତାହ ଅଲଗା ହୁଏ। ଦୁହେଁ ଠିକ୍ — କେବଳ ଗଣନା ପଦ୍ଧତି ଭିନ୍ନ।',
-                                'ऊपर दिया राहु मध्यम राहु है — ज़्यादातर पंचांग और कुंडली यही लेते हैं। स्पष्ट राहु उस पल चंद्रमा के पथ का असली कटान-बिंदु है; यह मध्यम राहु के आगे-पीछे डोलता है, इसलिए इसकी राशि बदलने की तारीख़ कुछ दिन से कुछ हफ़्ते तक अलग होती है। दोनों सही हैं — बस गिनने का तरीका अलग है।',
-                                'The Rahu above is Madhyam (mean) Rahu, the one most Panchangs and Kundalis use. Spashta Rahu is where the Moon’s path really crosses at this moment; it swings around the mean one, so its Rashi-change date can differ by days or weeks. Both are correct — they are two ways of counting.'
-                              )
-                            : L(
-                                'ଉପରେ ଦିଆଯାଇଥିବା କେତୁ ହେଉଛି ମଧ୍ୟମ କେତୁ — ଅଧିକାଂଶ ପାଞ୍ଜି ଓ କୁଣ୍ଡଳୀ ଏହାକୁ ହିଁ ନିଅନ୍ତି। ସ୍ପଷ୍ଟ କେତୁ ସେହି ମୁହୂର୍ତ୍ତରେ ଚନ୍ଦ୍ରଙ୍କ ପଥର ପ୍ରକୃତ କଟା ସ୍ଥାନ; ଏହା ମଧ୍ୟମ କେତୁର ଆଗପଛ ଦୋହଲେ, ତେଣୁ ଏହାର ରାଶି ପରିବର୍ତ୍ତନ ତାରିଖ କିଛି ଦିନରୁ କିଛି ସପ୍ତାହ ଅଲଗା ହୁଏ। ଦୁହେଁ ଠିକ୍ — କେବଳ ଗଣନା ପଦ୍ଧତି ଭିନ୍ନ।',
-                                'ऊपर दिया केतु मध्यम केतु है — ज़्यादातर पंचांग और कुंडली यही लेते हैं। स्पष्ट केतु उस पल चंद्रमा के पथ का असली कटान-बिंदु है; यह मध्यम केतु के आगे-पीछे डोलता है, इसलिए इसकी राशि बदलने की तारीख़ कुछ दिन से कुछ हफ़्ते तक अलग होती है। दोनों सही हैं — बस गिनने का तरीका अलग है।',
-                                'The Ketu above is Madhyam (mean) Ketu, the one most Panchangs and Kundalis use. Spashta Ketu is where the Moon’s path really crosses at this moment; it swings around the mean one, so its Rashi-change date can differ by days or weeks. Both are correct — they are two ways of counting.'
-                              )}
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-                )}
+                {isSelected && renderDetail(item)}
               </div>
             );
           })}
         </div>
+        )}
       </div>
 
-      {/* Coming Rashi changes + today's gochar summary */}
-      <div className={`${part === 'list' ? 'max-md:hidden' : ''} mt-4 grid grid-cols-1 md:grid-cols-2 gap-3`}>
-        <div data-testid="graha-upcoming-ingress" className={`${onlyIf('next')} rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5`}>
-          <h3 className="text-sm font-semibold mb-2">{L('ଆଗାମୀ ରାଶି ପରିବର୍ତ୍ତନ', 'आने वाले राशि परिवर्तन', 'Coming Rashi changes')}</h3>
-          <ol className="space-y-1">
-            {ingresses.map((ing) => {
-              const g = GRAHAS.find((x) => x.field === ing.field)!;
-              return (
-                <li key={ing.field}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedKey(g.key);
-                      setPart('list');
-                    }}
-                    className="w-full flex items-center gap-2.5 min-h-[2.75rem] rounded-xl px-2 text-left hover:bg-dj-surface cursor-pointer"
-                  >
-                    <GrahaOrbPreview graha={g} size={24} />
-                    <span className="flex-1 min-w-0 text-sm leading-snug">
-                      <span className="font-semibold">{tGraha(g.key)}</span> → {tRashi(RASHIS[ing.toRashi])}
-                      <span className="block text-xs text-dj-muted">{fmtWhen(ing.at, ing.field)}</span>
-                    </span>
-                    <span className="shrink-0 text-xs text-dj-muted">{fmtIn(ing.at)}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+      {asBook ? (
+        <div data-testid="graha-book-wrap" className="mt-3">
+          <FlowBook
+            testId="graha-book"
+            items={bookItems}
+            groupTitle={bookTitle}
+            groupTab={bookTab}
+            startKey={pageKey(selectedKey)}
+            goTo={goTo && { key: pageKey(goTo.key), n: goTo.n }}
+            onShowGroup={(g, all) => {
+              if (!all.includes(selectedKey) && GRAHAS.some((x) => x.key === g)) setSelectedKey(g);
+            }}
+          />
         </div>
-
-        <div data-testid="graha-gochar-summary" className={`${onlyIf('mine')} rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5 space-y-3`}>
-          <h3 className="text-sm font-semibold">{L('ଗୋଚର ସାରାଂଶ', 'गोचर सार', 'Gochar summary')}</h3>
-
-          <div className="text-sm space-y-1">
-            <div>
-              <span className="text-dj-muted">{L('ଯୁତି:', 'युति:', 'Yuti:')}</span>{' '}
-              {yutis.length === 0
-                ? L('କୌଣସି ଦୁଇ ଗ୍ରହ ଗୋଟିଏ ରାଶିରେ ନାହାନ୍ତି', 'कोई दो ग्रह एक राशि में नहीं', 'no two grahas share a Rashi')
-                : yutis.map((y, i) => (
-                    <span key={y.rashi}>
-                      {i > 0 && '; '}
-                      <strong>{tRashi(RASHIS[y.rashi])}</strong> — {y.fields.map((f) => grahaName(f)).join(' + ')}
-                    </span>
-                  ))}
-            </div>
-            <div>
-              <span className="text-dj-muted">{L('ବକ୍ରୀ:', 'वक्री:', 'Vakri:')}</span>{' '}
-              {[...states.filter((s) => s.retro && s.field !== 'rahu' && s.field !== 'ketu').map((s) => grahaName(s.field)), L('ରାହୁ-କେତୁ (ସଦା)', 'राहु-केतु (सदा)', 'Rahu-Ketu (always)')].join(', ')}
-            </div>
-            <div>
-              <span className="text-dj-muted">{L('ଅସ୍ତ:', 'अस्त:', 'Asta:')}</span>{' '}
-              {states.some((s) => s.asta) ? states.filter((s) => s.asta).map((s) => grahaName(s.field)).join(', ') : L('କେହି ନାହାନ୍ତି', 'कोई नहीं', 'none')}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-dj-line bg-dj-surface p-3 space-y-2">
-            <label className="block">
-              <span className="block text-xs text-dj-muted mb-1">{L('ଆପଣଙ୍କ ଚନ୍ଦ୍ର ରାଶି', 'आपकी चंद्र राशि', 'Your Moon sign (Rashi)')}</span>
-              <select
-                data-testid="graha-user-rashi"
-                value={userRashi === null ? '' : String(userRashi)}
-                onChange={(e) => {
-                  if (e.target.value === '') return;
-                  const idx = Number(e.target.value);
-                  saveUserRashiIndex(idx);
-                  setUserRashi(idx);
-                }}
-                className="w-full min-h-[2.75rem] rounded-xl border border-dj-line bg-dj-bg px-3 text-sm text-dj-text cursor-pointer"
-              >
-                {userRashi === null && <option value="">{L('ରାଶି ବାଛନ୍ତୁ', 'राशि चुनें', 'Choose your Rashi')}</option>}
-                {RASHIS.map((r, i) => (
-                  <option key={r} value={i}>
-                    {tRashi(r)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {userRashi !== null ? (
-              <div className="text-sm space-y-1" data-testid="graha-user-gochar">
-                <div className={shaniPhaseNow ? 'font-semibold text-dj-bad' : 'font-semibold text-dj-good'}>{shaniPhaseLabel(shaniPhaseNow)}</div>
-                <div className="text-dj-muted">
-                  {L(
-                    `୯ ଗ୍ରହରୁ ${formatNumber(favourableCount)} ଜଣ ଆପଣଙ୍କ ରାଶି ପାଇଁ ଅନୁକୂଳ ଗୋଚରରେ (ଫଳଦୀପିକା)`,
-                    `${formatNumber(9)} में से ${formatNumber(favourableCount)} ग्रह आपकी राशि के लिए अनुकूल गोचर में (फलदीपिका)`,
-                    `${favourableCount} of 9 grahas are in a favourable transit for your Rashi (Phaladeepika)`
-                  )}
-                </div>
-              </div>
-            ) : (
-              <p className="text-xs text-dj-muted">
-                {L(
-                  'ରାଶି ବାଛିଲେ ଶନି ସାଢ଼େସାତି / ଅଢ଼େଇ ଓ ପ୍ରତି ଗ୍ରହର ଗୋଚର ଫଳ ଦେଖିବେ।',
-                  'राशि चुनें तो शनि साढ़ेसाती / ढैया और हर ग्रह का गोचर फल दिखेगा।',
-                  'Pick your Rashi to see Shani Sade Sati / Dhaiya and each graha’s transit effect.'
-                )}
-              </p>
-            )}
-          </div>
-
-          <p className="text-[0.6875rem] text-dj-muted leading-relaxed">
-            {L(
-              'ରାଶି ପରିବର୍ତ୍ତନ: ସୂର୍ଯ୍ୟ, ଚନ୍ଦ୍ର ଓ ଶୁକ୍ରଙ୍କ ସମୟ ମିନିଟ୍ ପର୍ଯ୍ୟନ୍ତ; ଅନ୍ୟ ଗ୍ରହଙ୍କ ତାରିଖ (ମଧ୍ୟରାତ୍ରି ପାଖରେ ପରିବର୍ତ୍ତନ ଏକ ଦିନ ଆଗପଛ ହୋଇପାରେ)। ଗୁରୁ ଓ ଶନିଙ୍କ ସ୍ଥିତି NASA/JPL ତଥ୍ୟ ସହ ମିଳାଯାଇଛି। ଅୟନାଂଶ: ରାଷ୍ଟ୍ରୀୟ ପଞ୍ଚାଙ୍ଗର ଲାହିଡ଼ୀ; କିଛି ପାଞ୍ଜି ଟିକେ ଅଲଗା ଅୟନାଂଶ ନିଅନ୍ତି, ତେଣୁ ସେଠାରେ ଧୀର ଗ୍ରହଙ୍କ ସମୟ କିଛି ଘଣ୍ଟା ଅଲଗା ଦେଖାଯାଇପାରେ। ରାହୁ-କେତୁ ମଧ୍ୟମ; ସ୍ପଷ୍ଟ ରାହୁ-କେତୁ ସେମାନଙ୍କ ବିବରଣୀରେ।',
-              'राशि परिवर्तन: सूर्य, चंद्र व शुक्र का समय मिनट तक; बाकी ग्रहों की तारीख़ (आधी रात के पास का बदलाव एक दिन आगे-पीछे हो सकता है)। गुरु व शनि की स्थिति NASA/JPL के आँकड़ों से जाँची गई है। अयनांश: राष्ट्रीय पंचांग वाला लाहिड़ी; कुछ पंचांग थोड़ा अलग अयनांश लेते हैं, इसलिए वहाँ धीमे ग्रहों का समय कुछ घंटे अलग दिख सकता है। राहु-केतु मध्यम हैं; स्पष्ट राहु-केतु उनके विवरण में।',
-              'Rashi changes: Sun, Moon and Venus to the minute; other grahas by date (a change near midnight can be a day off). Guru and Shani positions are checked against NASA/JPL data. Ayanamsha: Lahiri, as in India’s Rashtriya Panchang; some Panchangs use a slightly different ayanamsha, so slow grahas can show a few hours apart there. Rahu and Ketu are Madhyam (mean); Spashta (true) Rahu-Ketu are in their details.'
-            )}
-          </p>
+      ) : (
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+          {nextCard}
+          {mineCard}
         </div>
-      </div>
+      )}
     </section>
   );
 };

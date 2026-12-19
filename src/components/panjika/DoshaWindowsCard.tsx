@@ -1,14 +1,30 @@
 // Panchak, Bhadra and Gand Mool: is it running, until when, and the next ones.
 // Times come from core/panjika/doshaWindows.ts; the meanings are tradition and said to be so.
 import React, { useMemo } from 'react';
+import { FlowBook, type FlowItem } from '../book/FlowBook';
 import type { Language } from '../../localization/i18n';
 import { formatIstClock, getCivilWeekday, getIstCivilDateParts, istInstantFromMinutes } from '../../core/astronomy/istTime';
 import { doshaWindows, type BhadraLoka, type DoshaKind, type DoshaWindow, type PanchakType } from '../../core/panjika/doshaWindows';
 import { NAKSHATRA_NAMES } from '../../core/panjika/panjika_engine';
+import { timeRange } from '../../core/ui/timeRange';
 import { MONTH_NAMES, WEEKDAY_SHORT } from '../calendar/calendarShared';
-import { SevaBadge } from '../layout/SevaIcons';
 
 type Tri = { or: string; hi: string; en: string };
+const DAY_MS = 86400000;
+
+/** The part of a stretch that matters on the day shown: "09:18 AM – 08:15 PM", "until 08:15 AM", "all day" … */
+export function doshaDaySpan(language: Language, formatTime: (clock: string) => string, w: { from: number; to: number }, dayStart: number): string {
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const clock = (ms: number) => formatTime(formatIstClock(new Date(ms)));
+  const before = w.from <= dayStart;
+  const after = w.to >= dayStart + DAY_MS;
+  if (before && after) return L('ସାରା ଦିନ', 'पूरे दिन', 'all day');
+  if (before) return L(`${clock(w.to)} ପର୍ଯ୍ୟନ୍ତ`, `${clock(w.to)} तक`, `until ${clock(w.to)}`);
+  if (!after) return timeRange(clock(w.from), clock(w.to));
+  return w.to < dayStart + 2 * DAY_MS
+    ? L(`${clock(w.from)} ରୁ ପରଦିନ ${clock(w.to)} ପର୍ଯ୍ୟନ୍ତ`, `${clock(w.from)} से अगले दिन ${clock(w.to)} तक`, `from ${clock(w.from)} to ${clock(w.to)} the next day`)
+    : L(`${clock(w.from)} ରୁ`, `${clock(w.from)} से`, `from ${clock(w.from)}`);
+}
 
 export const DOSHA_NAME: Record<DoshaKind, Tri> = {
   panchak: { or: 'ପଞ୍ଚକ', hi: 'पंचक', en: 'Panchak' },
@@ -77,6 +93,8 @@ export const DoshaWindowsCard: React.FC<Props> = ({ language, dateIso, nowMs, fo
   };
   const weekday = (ms: number) => WEEKDAY_SHORT[language][getCivilWeekday(getIstCivilDateParts(new Date(ms)))];
   const when = (ms: number) => `${day(ms)} (${weekday(ms)}), ${clock(ms)}`;
+  const span = (w: DoshaWindow) =>
+    L(`${when(w.from)} ରୁ ${when(w.to)} ପର୍ଯ୍ୟନ୍ତ`, `${when(w.from)} से ${when(w.to)} तक`, `${when(w.from)} to ${when(w.to)}`);
 
   const extra = (w: DoshaWindow): string => {
     if (w.kind === 'panchak') return w.panchakType ? PANCHAK_TYPE[w.panchakType][language] : '';
@@ -91,51 +109,68 @@ export const DoshaWindowsCard: React.FC<Props> = ({ language, dateIso, nowMs, fo
       : here;
   };
 
-  return (
-    <div className="space-y-3" data-testid="panjika-dosha">
-      {lists.map(({ kind, windows }) => {
-        const first = windows[0];
-        const running = first.from <= at;
-        const rest = running ? windows.slice(1) : windows;
-        return (
-          <section key={kind} data-testid={`dosha-${kind}`} data-running={running} className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-4 text-dj-text sm:p-5">
-            <h3 className="flex items-center gap-2 text-base font-semibold">
-              <SevaBadge id={kind === 'panchak' ? 'calendar' : kind === 'bhadra' ? 'dosha' : 'rashi'} />
-              {DOSHA_NAME[kind][language]}
-            </h3>
-            <div className={`mt-2.5 rounded-2xl px-3 py-2.5 ${running ? 'border border-dj-bad bg-dj-surface-2' : 'bg-dj-surface-2'}`}>
-              <div className={`text-base font-semibold ${running ? 'text-dj-bad' : 'text-dj-good'}`}>
-                {running
-                  ? minute === undefined
-                    ? L('ଦିନ ଆରମ୍ଭରୁ ଚାଲିଛି', 'दिन शुरू होने से पहले से है', 'On since before this day began')
-                    : L('ଏବେ ଚାଲିଛି', 'अभी चल रहा है', 'Running now')
-                  : minute === undefined
-                    ? L('ଦିନ ଆରମ୍ଭରେ ନାହିଁ', 'दिन की शुरुआत में नहीं है', 'Not on when this day begins')
-                    : L('ଏବେ ନାହିଁ', 'अभी नहीं है', 'Not running now')}
+  const items: FlowItem[] = lists.flatMap(({ kind, windows }) => {
+    const running = windows[0].from <= at;
+    // Today: what runs now, or still comes today. Another date: whatever touches that day.
+    const onDay = windows.filter((w) => w.from < start + DAY_MS);
+    const shown = running && minute !== undefined ? windows.slice(0, 1) : onDay;
+    const rest = windows.slice(shown.length);
+    const active = shown.length > 0;
+    const status =
+      minute !== undefined
+        ? running
+          ? L('ଏବେ ଚାଲିଛି', 'अभी चल रहा है', 'Running now')
+          : active
+            ? L('ଏବେ ନାହିଁ, ଆଜି ପରେ ଅଛି', 'अभी नहीं, आज आगे है', 'Not now, later today')
+            : L('ଏବେ ନାହିଁ', 'अभी नहीं है', 'Not running now')
+        : active
+          ? L('ଏହି ଦିନ ଅଛି', 'इस दिन है', 'On this day')
+          : L('ଏହି ଦିନ ନାହିଁ', 'इस दिन नहीं है', 'Not on this day');
+    const times = (w: DoshaWindow) =>
+      running && minute !== undefined
+        ? L(`${when(w.to)} ପର୍ଯ୍ୟନ୍ତ`, `${when(w.to)} तक`, `until ${when(w.to)}`)
+        : doshaDaySpan(language, formatTime, w, start);
+    return [
+      {
+        key: `${kind}|now|${status}|${shown.map(times).join()}`,
+        group: kind,
+        node: (
+          <div data-testid={`dosha-${kind}`} data-running={active}>
+            <div className={`rounded-2xl bg-dj-surface-2 px-3 py-2.5 ${active ? 'border border-dj-bad' : ''}`}>
+              <div className={`text-base font-semibold ${active ? 'text-dj-bad' : 'text-dj-good'}`}>
+                {DOSHA_NAME[kind][language]}: {status}
               </div>
-              {running && (
-                <div className="mt-0.5 text-sm">
-                  {L(`${when(first.to)} ପର୍ଯ୍ୟନ୍ତ`, `${when(first.to)} तक`, `until ${when(first.to)}`)}
-                  {extra(first) && <span className="block text-dj-muted">{extra(first)}</span>}
-                </div>
-              )}
-            </div>
-            <p className="mt-2.5 text-sm leading-relaxed text-dj-muted">{ABOUT[kind][language]}</p>
-            <h4 className="mt-3 text-sm font-semibold">{L('ଆଗକୁ', 'आगे', 'Coming up')}</h4>
-            <ul className="divide-y divide-dj-line">
-              {rest.map((w) => (
-                <li key={w.from} className="py-2 text-sm">
-                  <span className="font-semibold">{when(w.from)}</span>
-                  {L(' ରୁ ', ' से ', ' to ')}
-                  <span className="font-semibold">{when(w.to)}</span>
-                  {L(' ପର୍ଯ୍ୟନ୍ତ', ' तक', '')}
+              {shown.map((w) => (
+                <div key={w.from} data-testid={`dosha-${kind}-span`} className="mt-0.5 text-sm">
+                  <span className="font-semibold tabular-nums">{times(w)}</span>
+                  {!(running && minute !== undefined) && (w.from < start || w.to > start + DAY_MS) && (
+                    <span className="block text-dj-muted">{span(w)}</span>
+                  )}
                   {extra(w) && <span className="block text-dj-muted">{extra(w)}</span>}
-                </li>
+                </div>
               ))}
-            </ul>
-          </section>
-        );
-      })}
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-dj-muted">{ABOUT[kind][language]}</p>
+            <h4 className="mt-2.5 text-sm font-semibold">{L('ଆଗକୁ', 'आगे', 'Coming up')}</h4>
+          </div>
+        ),
+      },
+      ...rest.map((w) => ({
+        key: `${kind}|${span(w)}`,
+        group: kind,
+        node: (
+          <div className="border-b border-dj-line pb-1.5 text-sm">
+            <span className="font-semibold">{span(w)}</span>
+            {extra(w) && <span className="block text-dj-muted">{extra(w)}</span>}
+          </div>
+        ),
+      })),
+    ];
+  });
+
+  return (
+    <div data-testid="panjika-dosha">
+      <FlowBook testId="dosha-book" items={items} groupTitle={(g) => DOSHA_NAME[g as DoshaKind][language]} />
     </div>
   );
 };

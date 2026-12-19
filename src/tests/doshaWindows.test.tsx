@@ -3,6 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DoshaWindowsCard } from '../components/panjika/DoshaWindowsCard';
+import { I18nProvider } from '../localization/i18n';
 import { doshaWindows, type DoshaKind } from '../core/panjika/doshaWindows';
 import { calculatePanjika } from '../core/panjika/panjika_engine';
 
@@ -70,7 +71,7 @@ describe('Panchak, Bhadra, Gand Mool', () => {
 
   it('the screen names all three, says what is running, and keeps to one script', () => {
     const show = (language: 'or' | 'hi' | 'en', nowMs?: number) =>
-      renderToStaticMarkup(<DoshaWindowsCard language={language} dateIso="2026-02-18" nowMs={nowMs} formatNumber={String} formatTime={(s) => s.slice(0, 5)} nakshatraName={() => ''} />);
+      renderToStaticMarkup(<I18nProvider><DoshaWindowsCard language={language} dateIso="2026-02-18" nowMs={nowMs} formatNumber={String} formatTime={(s) => s.slice(0, 5)} nakshatraName={() => ''} /></I18nProvider>);
     const plain = (html: string) => html.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ');
     for (const [lang, name, foreign] of [
       ['or', 'ପଞ୍ଚକ', /[\u0900-\u0963A-Za-z]/],
