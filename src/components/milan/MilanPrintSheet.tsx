@@ -620,6 +620,9 @@ export const MilanPrintSheet: React.FC<Props> = ({
 
   const manglikLabel = (summary?: AdvancedMilanResult['groomSummary']) => {
     if (!summary) return '—';
+    if (summary.manglikUnsure) {
+      return langKey === 'or' ? 'ମାଙ୍ଗଳିକ: ନିଶ୍ଚିତ ନୁହେଁ (ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ)' : langKey === 'hi' ? 'मांगलिक: पक्का नहीं (जन्म समय पता नहीं)' : 'Manglik: not sure (birth time not known)';
+    }
     if (!summary.manglikActive) {
       return langKey === 'or' ? 'ଅମାଙ୍ଗଳିକ (ଶୁଭ)' : langKey === 'hi' ? 'अमांगलिक (शुभ)' : 'Non-Manglik (Clear)';
     }
@@ -1476,14 +1479,14 @@ export const MilanPrintSheet: React.FC<Props> = ({
               </div>
               <MilanChartsView result={result} printMode={true} compactPrint={true} />
 
-              {/* Chapter 5: 8 Life Domains Table with Colorful Progress Bars */}
+              {/* Chapter 5: 6 life areas (health and children were removed, 19 Dec 2026) */}
               <div className="milan-sec-head milan-sec-head-teal">
                 <span>
                   {langKey === 'or'
-                    ? 'ଅଧ୍ୟାୟ ୫ — ଅଷ୍ଟବିଧ ଜୀବନ କ୍ଷେତ୍ର ଅନୁକୂଳତା'
+                    ? 'ଅଧ୍ୟାୟ ୫ — ଜୀବନର ୬ କ୍ଷେତ୍ର ଅନୁକୂଳତା'
                     : langKey === 'hi'
-                    ? 'अध्याय ५ — अष्टविध जीवन क्षेत्र अनुकूलता'
-                    : 'Chapter 5 — 8 Life Domains Compatibility'}
+                    ? 'अध्याय ५ — जीवन के ६ क्षेत्र अनुकूलता'
+                    : 'Chapter 5 — 6 Life Areas Compatibility'}
                 </span>
                 <span className="milan-sec-sub-light">
                   {langKey === 'or' ? '୦–୧୦୦% ସୂଚକ' : langKey === 'hi' ? '०–१००% सूचक' : '0–100% Score'}
@@ -1560,13 +1563,15 @@ export const MilanPrintSheet: React.FC<Props> = ({
                 <tbody>
                   {result.doshaChecks.map(d => {
                     const ok = !d.active || d.cancelled;
-                    const rowBg = ok ? '#f0fdf4' : '#fef2f2';
+                    const rowBg = d.unsure ? '#f5f5f4' : ok ? '#f0fdf4' : '#fef2f2';
                     return (
                       <tr key={d.key}>
                         <td className="font-bold" style={{ background: rowBg, color: ok ? '#065f46' : '#991b1b' }}>{pick(d.label)}</td>
                         <td style={{ textAlign: 'center', background: rowBg }}>
-                          <span className={ok ? 'status-badge badge-auspicious' : 'status-badge badge-dosha'}>
-                            {ok
+                          <span className={d.unsure ? 'status-badge' : ok ? 'status-badge badge-auspicious' : 'status-badge badge-dosha'}>
+                            {d.unsure
+                              ? langKey === 'or' ? 'ନିଶ୍ଚିତ ନୁହେଁ' : langKey === 'hi' ? 'पक्का नहीं' : 'Not sure'
+                              : ok
                               ? d.cancelled
                                 ? langKey === 'or' ? 'ଖଣ୍ଡିତ (ଶୁଭ)' : langKey === 'hi' ? 'परिहार (शुभ)' : 'Cancelled (OK)'
                                 : langKey === 'or' ? 'ଦୋଷମୁକ୍ତ (ଶୁଭ)' : langKey === 'hi' ? 'दोषमुक्त (शुभ)' : 'Clear'

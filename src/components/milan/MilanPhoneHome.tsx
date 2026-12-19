@@ -103,7 +103,7 @@ export const MILAN_HUBS: MilanHub[] = [
     tone: 'good',
     icon: HeartHandshake,
     tools: [
-      { id: 'domains', label: { or: 'ଜୀବନର ୮ ଦିଗ', hi: 'जीवन के ८ पहलू', en: '8 parts of life' }, icon: LineChart },
+      { id: 'domains', label: { or: 'ଜୀବନର ୬ ଦିଗ', hi: 'जीवन के ६ पहलू', en: '6 parts of life' }, icon: LineChart },
       { id: 'dampatya', label: { or: 'ବିବାହ ପରେ', hi: 'विवाह के बाद', en: 'After marriage' }, icon: HeartHandshake },
     ],
   },

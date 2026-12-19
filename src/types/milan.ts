@@ -79,6 +79,8 @@ export interface PartnerChartSummary {
   manglikActive: boolean;
   manglikSeverity: string;
   manglikCancelled: boolean;
+  /** Birth time not known: Manglik cannot be read, so it is shown as "not sure". */
+  manglikUnsure?: boolean;
   planets: {
     planet: string;
     sign: string;
@@ -124,6 +126,8 @@ export interface DoshaCheck {
   label: { en: string; hi: string; or: string };
   active: boolean;
   cancelled: boolean;
+  /** Cannot be judged (birth time not known): neither clear nor active. */
+  unsure?: boolean;
   note: { en: string; hi: string; or: string };
   remedy?: { en: string; hi: string; or: string };
 }
@@ -253,6 +257,8 @@ export interface MuhurtaGuidance {
 export interface AdvancedMilanResult {
   groomName: string;
   brideName: string;
+  /** Set when a birth time is not known: gun is from the noon Moon, Manglik and Lagna are not sure. */
+  birthTimeUnknown?: { groom: boolean; bride: boolean };
   groomMoon: { nakshatra: string; nakshatraIndex: number; sign: string; pada: number };
   brideMoon: { nakshatra: string; nakshatraIndex: number; sign: string; pada: number };
   totalScore: number;

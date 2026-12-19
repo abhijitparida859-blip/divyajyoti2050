@@ -21,7 +21,8 @@ describe('Advanced Milan Engine (real charts)', () => {
   });
 
   it('computes 8 life domains, 7 dosha checks, composite index in 0-100', () => {
-    expect(r.lifeDomains.length).toBe(8);
+    // Health and children scores were removed on the owner's word (19 Dec 2026): no made-up data
+    expect(r.lifeDomains.length).toBe(6);
     expect(r.doshaChecks.length).toBe(7);
     r.lifeDomains.forEach(d => {
       expect(d.score).toBeGreaterThanOrEqual(0);
@@ -265,7 +266,8 @@ describe('Advanced Milan Engine (real charts)', () => {
 
   it('computes real Post-Marriage Dampatya Forecast & Shastriya Dosha-Nivaran Upaya Protocol without script leakage', () => {
     expect(r.dampatyaForecast).toBeDefined();
-    expect(r.dampatyaForecast!.pillars.length).toBe(5);
+    // Children and lifespan pillars were removed on the owner's word (19 Dec 2026)
+    expect(r.dampatyaForecast!.pillars.length).toBe(3);
     expect(r.dampatyaForecast!.timelinePhases.length).toBe(3);
     r.dampatyaForecast!.pillars.forEach(p => {
       expect(p.score).toBeGreaterThanOrEqual(0);
@@ -310,7 +312,7 @@ describe('Advanced Milan Engine (real charts)', () => {
       expect(res.totalScore).toBeGreaterThanOrEqual(0);
       expect(res.totalScore).toBeLessThanOrEqual(36);
       expect(Number.isFinite(res.compatibilityIndex)).toBe(true);
-      expect(res.dampatyaForecast?.pillars.length).toBe(5);
+      expect(res.dampatyaForecast?.pillars.length).toBe(3);
       expect(res.shastricUpayaPlan?.items.length).toBeGreaterThanOrEqual(2);
     }
   });

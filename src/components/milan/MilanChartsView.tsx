@@ -32,7 +32,7 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
     return pick(k.name).split(' ')[0];
   };
 
-  // ---- 1. Radar of 8 life domains ----
+  // ---- 1. Radar of the life areas (6 since 19 Dec 2026) ----
   const radar = (() => {
     const cx = 130, cy = 120, R = 82, n = result.lifeDomains.length;
     const pt = (i: number, frac: number) => {
@@ -278,7 +278,7 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
             const p = radar.pt(i, 1.24);
             const anch = Math.abs(p.x - radar.cx) < 12 ? 'middle' : p.x > radar.cx ? 'start' : 'end';
             return (
-              <text key={i} x={p.x} y={p.y + 3} fontSize="8.5" fill={ink} fontWeight="700" textAnchor={anch}>
+              <text key={i} x={p.x} y={p.y + 3} fontSize="11" fill={ink} fontWeight="700" textAnchor={anch}>
                 {pick(d.label).split(' ')[0]} · {formatNumber(d.score)}%
               </text>
             );
@@ -298,11 +298,11 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
             </path>
           ))}
           <text x={donut.cx} y={donut.cy - 2} fontSize="26" fill={gold} fontWeight="900" textAnchor="middle">{formatNumber(result.totalScore)}</text>
-          <text x={donut.cx} y={donut.cy + 14} fontSize="9" fill={axis} textAnchor="middle">/ {formatNumber(36)} • {formatNumber(result.percentage)}%</text>
+          <text x={donut.cx} y={donut.cy + 14} fontSize="11" fill={axis} textAnchor="middle">/ {formatNumber(36)} • {formatNumber(result.percentage)}%</text>
         </svg>
         <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
           {result.kootas.map((k, i) => (
-            <span key={k.key} className="flex items-center gap-1 text-[9.5px]" style={{ color: ink }}>
+            <span key={k.key} className="flex items-center gap-1 text-[0.6875rem]" style={{ color: ink }}>
               <span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: KOOTA_COLORS[i % KOOTA_COLORS.length] }} />
               {shortKootaName(k)} {formatNumber(k.points)}/{formatNumber(k.maxPoints)}
             </span>
@@ -320,13 +320,13 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
             const isZeroOrSmall = w < 38;
             return (
               <g key={k.key}>
-                <text x={62} y={y + 13} fontSize="9" fill={ink} fontWeight="700" textAnchor="end">{shortKootaName(k)}</text>
+                <text x={62} y={y + 13} fontSize="11" fill={ink} fontWeight="700" textAnchor="end">{shortKootaName(k)}</text>
                 <rect x={68} y={y} width={198} height={18} fill={printMode ? '#fafaf9' : 'rgb(var(--dj-surface-2, var(--dj-surface)))'} stroke={grid} rx="3" />
                 {w > 0 && <rect x={68} y={y} width={w} height={18} fill={k.col} opacity="0.9" rx="3" />}
-                <text x={isZeroOrSmall ? 68 + w + 6 : 74} y={y + 12.5} fontSize="8.5" fill={isZeroOrSmall ? ink : '#ffffff'} fontWeight="800">
+                <text x={isZeroOrSmall ? 68 + w + 6 : 74} y={y + 12.5} fontSize="11" fill={isZeroOrSmall ? ink : '#ffffff'} fontWeight="800">
                   {formatNumber(k.points)}/{formatNumber(k.maxPoints)}
                 </text>
-                <text x={335} y={y + 12.5} fontSize="8" fill={statusCol(k.status)} fontWeight="800" textAnchor="end">{statusText(k.status)}</text>
+                <text x={335} y={y + 12.5} fontSize="11" fill={statusCol(k.status)} fontWeight="800" textAnchor="end">{statusText(k.status)}</text>
               </g>
             );
           })}

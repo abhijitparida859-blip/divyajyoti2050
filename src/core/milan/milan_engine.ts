@@ -32,6 +32,9 @@ export interface MilanOptions {
   brideGotra?: string;
   loveInterCasteMode?: boolean;
   isOdishaRegion?: boolean;
+  /** The birth time is not known: the chart is drawn for noon, so only the Moon (gun) is used. */
+  groomTimeUnknown?: boolean;
+  brideTimeUnknown?: boolean;
 }
 
 type I18nText = { en: string; hi: string; or: string };
@@ -883,9 +886,9 @@ export function calculateAdvancedMilan(
           `ସମାନ ${RAJJU_NAMES[gRajju].or} ରଜ୍ଜୁ କିନ୍ତୁ ବିପରୀତ ଆରୋହ-ଅବରୋହ ଦିଗ — ମୃଦୁ ପ୍ରଭାବ; ରଜ୍ଜୁ ଶାନ୍ତି ଶୁଭ।`
         )
       : L(
-          `Same ${RAJJU_NAMES[gRajju].en} Rajju — classical caution for longevity; perform Rajju Shanti.`,
-          `समान ${RAJJU_NAMES[gRajju].hi} रज्जु — दीर्घायु हेतु सावधानी; रज्जु शांति कराएं।`,
-          `ସମାନ ${RAJJU_NAMES[gRajju].or} ରଜ୍ଜୁ — ଦୀର୍ଘାୟୁ ସାବଧାନତା; ରଜ୍ଜୁ ଶାନ୍ତି ପୂଜା କରାନ୍ତୁ।`
+          `Same ${RAJJU_NAMES[gRajju].en} Rajju — a classical caution; Rajju Shanti is advised.`,
+          `समान ${RAJJU_NAMES[gRajju].hi} रज्जु — शास्त्रीय सावधानी; रज्जु शांति कराएं।`,
+          `ସମାନ ${RAJJU_NAMES[gRajju].or} ରଜ୍ଜୁ — ଶାସ୍ତ୍ରୀୟ ସାବଧାନତା; ରଜ୍ଜୁ ଶାନ୍ତି ପୂଜା କରାନ୍ତୁ।`
         )
     : L(
         `Distinct Rajju (${RAJJU_NAMES[gRajju].en} vs ${RAJJU_NAMES[bRajju].en}) — completely auspicious.`,
@@ -1018,7 +1021,7 @@ export function calculateAdvancedMilan(
     taraGroomI18n: taraG,
     taraBrideI18n: taraB,
     note: L(
-      'Ceremonies timed on Sampat, Sadhaka, or Mitra Tara amplify longevity and fortune.',
+      'Wedding rites on Sampat, Sadhaka or Mitra Tara days are especially auspicious.',
       'सम्पत, साधक एवं मित्र तारा के दिनों में वैवाहिक कार्य विशेष शुभ होते हैं।',
       'ସମ୍ପତ୍, ସାଧକ ଓ ମିତ୍ର ତାରା ଦିନରେ ବିବାହ କାର୍ଯ୍ୟ ବିଶେଷ ଶୁଭଦାୟକ ହୁଏ।'
     ),
@@ -1047,6 +1050,8 @@ export function calculateAdvancedMilan(
   const mangalAnyRaw = gRawMangal || bRawMangal;
   const mangalCancelled =
     mangalAnyRaw && (mangalBalanced || synastryMaleficCancel || (!gEffMangal && !bEffMangal));
+  // Manglik is read from the Lagna and the houses, which need the birth time: without it, say so.
+  const mangalUnsure = Boolean(options.groomTimeUnknown || options.brideTimeUnknown);
 
   const sevMap: Record<string, I18nText> = {
     None: L('None', 'नहीं', 'ନାହିଁ'),
@@ -1060,9 +1065,16 @@ export function calculateAdvancedMilan(
   doshaChecks.push({
     key: 'mangal',
     label: L('Mangal (Kuja) Dosha', 'मांगलिक दोष', 'ମାଙ୍ଗଳିକ ଦୋଷ'),
-    active: mangalAnyRaw,
-    cancelled: mangalCancelled,
-    note: !mangalAnyRaw
+    active: mangalUnsure ? false : mangalAnyRaw,
+    cancelled: mangalUnsure ? false : mangalCancelled,
+    unsure: mangalUnsure || undefined,
+    note: mangalUnsure
+      ? L(
+          'Not sure: the birth time is not known, and Manglik needs the Lagna and houses. Check it once the time is known.',
+          'पक्का नहीं: जन्म का समय पता नहीं, और मांगलिक के लिए लग्न व भाव चाहिए। समय पता चलने पर देखें।',
+          'ନିଶ୍ଚିତ ନୁହେଁ: ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ, ଓ ମାଙ୍ଗଳିକ ପାଇଁ ଲଗ୍ନ ଓ ଭାବ ଦରକାର। ସମୟ ଜଣାପଡ଼ିଲେ ଦେଖନ୍ତୁ।'
+        )
+      : !mangalAnyRaw
       ? L('Both non-Manglik — completely clear.', 'दोनों अमांगलिक — पूर्णतः शुभ।', 'ଉଭୟ ଅମାଙ୍ଗଳିକ — ସମ୍ପୂର୍ଣ୍ଣ ଶୁଭ।')
       : gEffMangal && bEffMangal
       ? L(
@@ -1087,7 +1099,7 @@ export function calculateAdvancedMilan(
           `असंतुलन: वर ${gEffMangal ? 'मांगलिक' : 'मुक्त'} (${gSev.hi}), वधू ${bEffMangal ? 'मांगलिक' : 'मुक्त'} (${bSev.hi})।`,
           `ଅସମାନତା: ବର ${gEffMangal ? 'ମାଙ୍ଗଳିକ' : 'ମୁକ୍ତ'} (${gSev.or}), ବଧୂ ${bEffMangal ? 'ମାଙ୍ଗଳିକ' : 'ମୁକ୍ତ'} (${bSev.or})।`
         ),
-    remedy: mangalAnyRaw && !mangalCancelled
+    remedy: !mangalUnsure && mangalAnyRaw && !mangalCancelled
       ? L('Kumbha Vivaha, Tuesday Hanuman Chalisa, Mangal Shanti Puja', 'कुम्भ विवाह, मंगलवार हनुमान चालीसा, मंगल शांति पूजा', 'କୁମ୍ଭ ବିବାହ, ମଙ୍ଗଳବାର ହନୁମାନ ଚାଳିସା, ମଙ୍ଗଳ ଶାନ୍ତି ପୂଜା')
       : undefined,
   });
@@ -1319,22 +1331,10 @@ export function calculateAdvancedMilan(
       note: L('Tara + Bhakoot + Maitri & D9 Navamsha', 'तारा + भकूट + मैत्री एवं D9 नवांश से', 'ତାରା + ଭକୂଟ + ମୈତ୍ରୀ ଓ D9 ନବାଂଶରୁ'),
     },
     {
-      key: 'health',
-      label: L('Health & Vitality', 'स्वास्थ्य एवं जीवनशक्ति', 'ସ୍ୱାସ୍ଥ୍ୟ ଓ ଜୀବନଶକ୍ତି'),
-      score: blendDomain(kScore('nadi'), lagnaSynastry),
-      note: L('Nadi constitution & Lagna vitality', 'नाड़ी कूट एवं लग्न बल से', 'ନାଡ଼ି କୂଟ ଓ ଲଗ୍ନ ବଳରୁ'),
-    },
-    {
       key: 'wealth',
       label: L('Wealth & Prosperity', 'धन एवं समृद्धि', 'ଧନ ଓ ସମୃଦ୍ଧି'),
       score: blendDomain((kScore('bhakoot') + kScore('grahaMaitri')) / 2, guruSynastry),
       note: L('Bhakoot + Maitri & Guru dhana yogas', 'भकूट + मैत्री एवं गुरु धन योग से', 'ଭକୂଟ + ମୈତ୍ରୀ ଓ ଗୁରୁ ଧନ ଯୋଗରୁ'),
-    },
-    {
-      key: 'progeny',
-      label: L('Progeny & Family', 'संतान एवं परिवार', 'ସନ୍ତାନ ଓ ପରିବାର'),
-      score: blendDomain((kScore('nadi') + kScore('gana')) / 2, guruSynastry),
-      note: L('Nadi + Gana & Putrakaraka Guru balance', 'नाड़ी + गण एवं पुत्रकारक गुरु से', 'ନାଡ଼ି + ଗଣ ଓ ପୁତ୍ରକାରକ ଗୁରୁରୁ'),
     },
     {
       key: 'family',
@@ -1473,17 +1473,6 @@ export function calculateAdvancedMilan(
   const prosperityScore = Math.max(10, Math.min(100, Math.round(
     kScore('bhakoot') * 0.42 + guruSynastry * 0.28 + wealthLordStrength * 0.30
   )));
-  const fifthStrength = Math.round(
-    ((dignityPoints(groom.planets[g5Lord].dignity) + dignityPoints(bride.planets[b5Lord].dignity) +
-      dignityPoints(groom.planets.Guru.dignity) + dignityPoints(bride.planets.Guru.dignity)) / 100) * 100
-  );
-  const progenyScore = Math.max(10, Math.min(100, Math.round(
-    kScore('nadi') * 0.45 + fifthStrength * 0.35 + (mahendraAus ? 20 : 8)
-  )));
-  const manglikHealthScore = (!mangalAnyRaw || mangalCancelled) ? 90 : 42;
-  const longevityScore = Math.max(10, Math.min(100, Math.round(
-    kScore('tara') * 0.28 + (rajjuClash ? 25 : 95) * 0.24 + manglikHealthScore * 0.24 + d9Score * 0.24
-  )));
 
   const dampatyaPillars: DampatyaPillar[] = [
     {
@@ -1568,62 +1557,6 @@ export function calculateAdvancedMilan(
         `Bhakoot ${bhakootPts}/7 • Guru Synastry ${guruSynastry}% • 2nd/11th Lords ${wealthLordStrength}%`,
         `भकूट ${bhakootPts}/7 • गुरु बल ${guruSynastry}% • धन/लाभेश ${wealthLordStrength}%`,
         `ଭକୂଟ ${bhakootPts}/7 • ଗୁରୁ ବଳ ${guruSynastry}% • ଧନ/ଲାଭେଶ ${wealthLordStrength}%`
-      ),
-    },
-    {
-      key: 'progeny',
-      title: L('Progeny, Children & Family Expansion', 'संतान सुख एवं वंश वृद्धि', 'ସନ୍ତାନ ସୁଖ ଓ ପରିବାର ବୃଦ୍ଧି'),
-      score: progenyScore,
-      rating: toRating(progenyScore),
-      prediction: progenyScore >= 70
-        ? L(
-            `Clear Nadi (${nadiPts}/8) and auspicious 5th-house lords (${GRAHA_NAMES[g5Lord].en} & ${GRAHA_NAMES[b5Lord].en}) strongly favor healthy, bright children and family joy.`,
-            `शुद्ध नाड़ी (${nadiPts}/8) तथा पंचमेश (${GRAHA_NAMES[g5Lord].hi} व ${GRAHA_NAMES[b5Lord].hi}) बल से स्वस्थ, तेजस्वी संतान व पारिवारिक आनंद के योग हैं।`,
-            `ଶୁଦ୍ଧ ନାଡ଼ି (${nadiPts}/8) ଓ ପଞ୍ଚମେଶ (${GRAHA_NAMES[g5Lord].or} ଓ ${GRAHA_NAMES[b5Lord].or}) ବଳରୁ ସୁସ୍ଥ, ମେଧାବୀ ସନ୍ତାନ ଓ ପରିବାର ସୁଖ ପ୍ରବଳ.`
-          )
-        : progenyScore >= 48
-        ? L(
-            `Moderate progeny indicators — balanced health habits, Santana Gopala prayer, and timely medical care ensure joyful parenthood.`,
-            `मध्यम संतान योग — संतुलित स्वास्थ्य, संतान गोपाल स्तोत्र पाठ और उचित देखभाल से संतान सुख प्राप्त होगा।`,
-            `ମଧ୍ୟମ ସନ୍ତାନ ଯୋଗ — ସୁସ୍ଥ ଜୀବନଶୈଳୀ ଓ ସନ୍ତାନ ଗୋପାଳ ସ୍ତୋତ୍ର ପାଠରୁ ଶୁଭ ସନ୍ତାନ ସୁଖ ମିଳିବ.`
-          )
-        : L(
-            `Same Nadi (${NADI_NAMES[gNadi].en}) requires classical Nadi Nivaran Puja & modern pre-marital medical screening before marriage for safe, healthy progeny.`,
-            `समान नाड़ी (${NADI_NAMES[gNadi].hi}) हेतु विवाह पूर्व नाड़ी दोष निवारण पूजा एवं चिकित्सकीय जांच अवश्य कराएं।`,
-            `ସମାନ ନାଡ଼ି (${NADI_NAMES[gNadi].or}) ପାଇଁ ବିବାହ ପୂର୍ବରୁ ନାଡ଼ି ଦୋଷ ନିବାରଣ ପୂଜା ଓ ସ୍ୱାସ୍ଥ୍ୟ ପରୀକ୍ଷା ଅବଶ୍ୟ କରାନ୍ତୁ.`
-          ),
-      astroBasis: L(
-        `Nadi ${nadiPts}/8 • 5th Lords & Guru ${fifthStrength}% • Mahendra ${mahendraAus ? 'Yes' : 'No'}`,
-        `नाड़ी ${nadiPts}/8 • पंचमेश व गुरु ${fifthStrength}%`,
-        `ନାଡ଼ି ${nadiPts}/8 • ପଞ୍ଚମେଶ ଓ ଗୁରୁ ${fifthStrength}%`
-      ),
-    },
-    {
-      key: 'longevity',
-      title: L('Longevity, Health & Crisis Resilience', 'दीर्घायु, स्वास्थ्य एवं पारस्परिक सुरक्षा', 'ଦୀର୍ଘାୟୁ, ସ୍ୱାସ୍ଥ୍ୟ ଓ ପାରସ୍ପରିକ ସୁରକ୍ଷା'),
-      score: longevityScore,
-      rating: toRating(longevityScore),
-      prediction: longevityScore >= 70
-        ? L(
-            `Distinct Rajju, balanced Kuja/Manglik parity, and strong D9 shield the couple through life changes with enduring companionship.`,
-            `भिन्न रज्जु, संतुलित मांगलिक स्थिति और सुदृढ़ नवांश जीवन के हर मोड़ पर दीर्घकालीन साथ व सुरक्षा प्रदान करते हैं।`,
-            `ଭିନ୍ନ ରଜ୍ଜୁ, ସନ୍ତୁଳିତ ମାଙ୍ଗଳିକ ସ୍ଥିତି ଓ ଦୃଢ଼ ନବାଂଶ ଜୀବନର ପ୍ରତ୍ୟେକ ସୋପାନରେ ଦୀର୍ଘକାଳୀନ ସାଥ ଓ ସୁରକ୍ଷା ଦେବ.`
-          )
-        : longevityScore >= 48
-        ? L(
-            `Workable resilience — prioritizing regular wellness routines, calm conflict resolution, and auspicious Vivaha timing ensures lasting stability.`,
-            `संतुलित स्थायित्व — नियमित स्वास्थ्य देखभाल, शांत संवाद और शुद्ध विवाह मुहूर्त से जीवन सुरक्षित रहेगा।`,
-            `ସନ୍ତୁଳିତ ସ୍ଥାୟିତ୍ୱ — ନିୟମିତ ସ୍ୱାସ୍ଥ୍ୟ ଯତ୍ନ, ଶାନ୍ତ ସମ୍ପର୍କ ଓ ଶୁଦ୍ଧ ବିବାହ ମୁହୂର୍ତ୍ତରୁ ଜୀବନ ନିରାପଦ ରହିବ.`
-          )
-        : L(
-            `Manglik/Rajju/Tara sensitivity detected — performing the prescribed Shanti rituals before Vivaha specifically neutralizes health & longevity friction.`,
-            `मंगल/रज्जु/तारा संवेदनशीलता — विवाह पूर्व शास्त्रीय शांति अनुष्ठान करने से अवरोध शांत होते हैं।`,
-            `ମଙ୍ଗଳ/ରଜ୍ଜୁ/ତାରା ସମ୍ବେଦନଶୀଳତା — ବିବାହ ପୂର୍ବରୁ ଶାସ୍ତ୍ରୀୟ ଶାନ୍ତି ପୂଜା କଲେ ସମସ୍ତ ବିଘ୍ନ ପ୍ରଶମିତ ହୁଏ.`
-          ),
-      astroBasis: L(
-        `Tara ${taraPts}/3 • Rajju ${rajjuClash ? 'Same' : 'Clear'} • Manglik ${(!mangalAnyRaw || mangalCancelled) ? 'Balanced' : 'Active'}`,
-        `तारा ${taraPts}/3 • रज्जु ${rajjuClash ? 'समान' : 'शुभ'} • मंगल ${(!mangalAnyRaw || mangalCancelled) ? 'संतुलित' : 'सक्रिय'}`,
-        `ତାରା ${taraPts}/3 • ରଜ୍ଜୁ ${rajjuClash ? 'ସମାନ' : 'ଶୁଭ'} • ମଙ୍ଗଳ ${(!mangalAnyRaw || mangalCancelled) ? 'ସନ୍ତୁଳିତ' : 'ସକ୍ରିୟ'}`
       ),
     },
   ];
@@ -1734,7 +1667,7 @@ export function calculateAdvancedMilan(
       ),
     });
   }
-  if (mangalAnyRaw && !mangalCancelled) {
+  if (!mangalUnsure && mangalAnyRaw && !mangalCancelled) {
     upayaItems.push({
       id: 'mangal_shanti',
       priority: 'essential',
@@ -2026,9 +1959,9 @@ export function calculateAdvancedMilan(
         `ଯୌଥ ଧନ-ଲାଭେଶ (${wealthLordStrength}%), ଗୁରୁ ବଳ (${guruSynastry}%) ଓ ମହାଦଶା (${gMdTxt.or}/${bMdTxt.or}) ବିବାହ ପରେ ଗୃହ, ବାହନ ଓ କର୍ମ ଉନ୍ନତିକୁ ଶକ୍ତି ଦିଏ.`
       ),
       astroBasis: L(
-        `Prosperity ${prosperityScore}% • Progeny ${progenyScore}%`,
-        `समृद्धि ${prosperityScore}% • संतान ${progenyScore}%`,
-        `ସମୃଦ୍ଧି ${prosperityScore}% • ସନ୍ତାନ ${progenyScore}%`
+        `Prosperity ${prosperityScore}%`,
+        `समृद्धि ${prosperityScore}%`,
+        `ସମୃଦ୍ଧି ${prosperityScore}%`
       ),
     },
   ];
@@ -2105,8 +2038,9 @@ export function calculateAdvancedMilan(
     taraTiming,
     mahendra,
     streeDeergha,
-    groomSummary: buildPartnerSummary(groom),
-    brideSummary: buildPartnerSummary(bride),
+    groomSummary: { ...buildPartnerSummary(groom), manglikUnsure: Boolean(options.groomTimeUnknown) || undefined },
+    brideSummary: { ...buildPartnerSummary(bride), manglikUnsure: Boolean(options.brideTimeUnknown) || undefined },
+    birthTimeUnknown: mangalUnsure ? { groom: Boolean(options.groomTimeUnknown), bride: Boolean(options.brideTimeUnknown) } : undefined,
     navamshaCompatibility,
     kalatraAnalysis,
     loveMarriageAnalysis,

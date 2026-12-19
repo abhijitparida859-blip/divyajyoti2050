@@ -1508,7 +1508,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
                 : `Guna Score: ${formatNumber(result.totalScore)}/${formatNumber(36)}`}
             </span>
           </div>
-          <div className="mt-0.5 text-[10px] font-bold text-slate-300">
+          <div className="mt-0.5 text-[0.6875rem] font-bold text-slate-300">
             {formatNumber(result.compatibilityIndex)}% • {tVerdict(result.verdict)}
           </div>
         </div>
@@ -1551,7 +1551,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
         )}
 
         {/* Bottom Hint */}
-        <div className="pointer-events-none absolute bottom-3 right-3 rounded-xl border border-amber-400/25 bg-[#060a17]/90 px-3 py-1.5 text-[10px] text-slate-300 shadow-lg flex items-center gap-1.5">
+        <div className="pointer-events-none absolute bottom-3 right-3 rounded-xl border border-amber-400/25 bg-[#060a17]/90 px-3 py-1.5 text-[0.6875rem] text-slate-300 shadow-lg flex items-center gap-1.5">
           <Compass className="h-3.5 w-3.5 text-amber-400" />
           <span>
             {langKey === 'or'
