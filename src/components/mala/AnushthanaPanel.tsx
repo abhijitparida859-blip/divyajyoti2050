@@ -19,6 +19,7 @@ import {
   Crown,
   Flame,
   Lock,
+  Pencil,
   Plus,
   Sparkles,
   Trash2,
@@ -35,6 +36,8 @@ interface Props {
   onSelectMantra: (mantraId: string) => void;
   onAddCustomMantra: (rec: CustomGuruMantraRecord) => void;
   onDeleteCustomMantra: (id: string) => void;
+  /** Saves changes to one of the user's own mantras (same id). */
+  onUpdateCustomMantra?: (rec: CustomGuruMantraRecord) => void;
   onOpenCertificate: (vow?: AnushthanaVow) => void;
   /** Which part to draw: everything (wide screens) or one phone tool. */
   part?: 'all' | 'vows' | 'own';
@@ -51,6 +54,7 @@ export const AnushthanaPanel: React.FC<Props> = ({
   onSelectMantra,
   onAddCustomMantra,
   onDeleteCustomMantra,
+  onUpdateCustomMantra,
   onOpenCertificate,
   part = 'all',
 }) => {
@@ -66,6 +70,8 @@ export const AnushthanaPanel: React.FC<Props> = ({
   const [guruDevata, setGuruDevata] = useState('');
   const [guruSanskrit, setGuruSanskrit] = useState('');
   const [guruMeaning, setGuruMeaning] = useState('');
+  // The own mantra being changed (its id), or null when the form adds a new one.
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
 
@@ -106,8 +112,39 @@ export const AnushthanaPanel: React.FC<Props> = ({
     }
   };
 
+  const clearForm = () => {
+    setGuruName('');
+    setGuruDevata('');
+    setGuruSanskrit('');
+    setGuruMeaning('');
+    setEditingId(null);
+  };
+
+  const startEdit = (cm: CustomGuruMantraRecord) => {
+    setEditingId(cm.id);
+    setGuruName(cm.name);
+    setGuruDevata(cm.devata);
+    setGuruSanskrit(cm.sanskrit);
+    setGuruMeaning(cm.meaning);
+    setShowCustomForm(true);
+  };
+
   const handleSaveCustomMantra = () => {
     if (!guruName.trim() || !guruSanskrit.trim()) return;
+    const editing = editingId ? customMantras.find(x => x.id === editingId) : undefined;
+    if (editing && onUpdateCustomMantra) {
+      // Changing a mantra already saved: no ad and no new entry.
+      onUpdateCustomMantra({
+        ...editing,
+        name: guruName.trim(),
+        devata: guruDevata.trim(),
+        sanskrit: guruSanskrit.trim(),
+        meaning: guruMeaning.trim(),
+      });
+      clearForm();
+      setShowCustomForm(false);
+      return;
+    }
     const createCustom = () => {
       const id = `custom-guru-${Date.now()}`;
       onAddCustomMantra({
@@ -289,9 +326,24 @@ export const AnushthanaPanel: React.FC<Props> = ({
                     <span className="truncate">{cm.name}</span>
                     {cm.id === activeMantraId && <CheckCircle2 className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />}
                   </button>
+                  {onUpdateCustomMantra && (
+                    <button
+                      type="button"
+                      data-testid={`edit-custom-mantra-${cm.id}`}
+                      onClick={() => startEdit(cm)}
+                      aria-pressed={editingId === cm.id}
+                      className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${editingId === cm.id ? 'bg-dj-accent/15 text-dj-accent' : 'text-dj-muted hover:text-dj-accent'}`}
+                      aria-label={L('ମନ୍ତ୍ର ବଦଳାନ୍ତୁ', 'मंत्र बदलें', 'Edit mantra')}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => onDeleteCustomMantra(cm.id)}
+                    onClick={() => {
+                      if (editingId === cm.id) clearForm();
+                      onDeleteCustomMantra(cm.id);
+                    }}
                     className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-dj-muted hover:text-dj-bad"
                     aria-label={L('ମନ୍ତ୍ର ହଟାନ୍ତୁ', 'मंत्र हटाएँ', 'Delete mantra')}
                   >
@@ -303,7 +355,12 @@ export const AnushthanaPanel: React.FC<Props> = ({
           )}
 
           {showCustomForm || part === 'own' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-2xl border border-dj-line bg-dj-surface p-3">
+            <div data-testid="custom-mantra-form" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-2xl border border-dj-line bg-dj-surface p-3">
+              {editingId && (
+                <p data-testid="custom-mantra-editing" className="sm:col-span-2 text-sm font-semibold text-dj-accent">
+                  {L('ଏହି ମନ୍ତ୍ର ବଦଳାଉଛନ୍ତି', 'यह मंत्र बदल रहे हैं', 'Changing this mantra')}
+                </p>
+              )}
               <input type="text" value={guruName} onChange={e => setGuruName(e.target.value)} placeholder={L('ମନ୍ତ୍ରର ନାମ', 'मंत्र का नाम', 'Name of the mantra')} className={inputCls} />
               <input type="text" value={guruDevata} onChange={e => setGuruDevata(e.target.value)} placeholder={L('ଇଷ୍ଟ ଦେବତା / ଗୁରୁ', 'इष्ट देवता / गुरु', 'Deity / Guru')} className={inputCls} />
               <textarea
@@ -321,8 +378,20 @@ export const AnushthanaPanel: React.FC<Props> = ({
                 disabled={!guruName.trim() || !guruSanskrit.trim()}
                 className="min-h-[2.75rem] rounded-xl bg-dj-accent px-4 text-sm font-bold text-dj-on-accent disabled:opacity-50"
               >
-                {L('ସଞ୍ଚୟ କରି ମାଳାରେ ଖୋଲନ୍ତୁ', 'सहेजें और माला में खोलें', 'Save and open on the mala')}
+                {editingId
+                  ? L('ବଦଳ ସଞ୍ଚୟ କରନ୍ତୁ', 'बदलाव सहेजें', 'Save changes')
+                  : L('ସଞ୍ଚୟ କରି ମାଳାରେ ଖୋଲନ୍ତୁ', 'सहेजें और माला में खोलें', 'Save and open on the mala')}
               </button>
+              {editingId && (
+                <button
+                  type="button"
+                  data-testid="cancel-edit-custom-mantra-btn"
+                  onClick={clearForm}
+                  className="min-h-[2.75rem] rounded-xl border border-dj-line bg-dj-surface-2 px-4 text-sm font-semibold text-dj-text"
+                >
+                  {L('ବାତିଲ୍', 'रद्द करें', 'Cancel')}
+                </button>
+              )}
             </div>
           ) : (
             <button

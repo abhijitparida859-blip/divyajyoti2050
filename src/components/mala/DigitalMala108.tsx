@@ -69,6 +69,7 @@ import {
   recordDailyJapaHistory,
   saveAnushthanaVows,
   saveCustomGuruMantras,
+  replaceCustomGuruMantra,
 } from '../../core/japa/anushthanaEngine';
 import { addJapaToVows, loadMantraJapaToday, malasEarned, recordMantraJapaToday } from '../../core/japa/japaCount';
 import { entitlementService } from '../../core/commerce/entitlementService';
@@ -1831,6 +1832,13 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     onSelectMantra: selectMantra,
     onAddCustomMantra: (rec: CustomGuruMantraRecord) => {
       const next = [rec, ...customMantras];
+      setCustomMantras(next);
+      saveCustomGuruMantras(next);
+    },
+    onUpdateCustomMantra: (rec: CustomGuruMantraRecord) => {
+      // Edit of an own mantra (owner's yes, 19 Dec 2026). The mala reads the new text at once
+      // through allCustomAsMantras; its counts stay with the same id.
+      const next = replaceCustomGuruMantra(customMantras, rec);
       setCustomMantras(next);
       saveCustomGuruMantras(next);
     },

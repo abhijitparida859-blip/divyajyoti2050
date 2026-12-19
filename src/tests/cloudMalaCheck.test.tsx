@@ -202,3 +202,47 @@ describe('Mala cloud check: every mantra opens in three languages', () => {
     expect(new Set(inChips)).toEqual(new Set(MANTRA_LIBRARY.map(m => m.id)));
   });
 });
+
+describe('Mala: edit your own mantra (added on the owner Abhi’s yes, 19 Dec 2026)', () => {
+  it('an edit keeps the id, place and date and changes only the text', async () => {
+    const { replaceCustomGuruMantra } = await import('../core/japa/anushthanaEngine');
+    const a = { id: 'custom-guru-1', name: 'A', devata: 'x', sanskrit: 'om a', meaning: '', targetCount: 108, createdAt: 1 };
+    const b = { id: 'custom-guru-2', name: 'B', devata: '', sanskrit: 'om b', meaning: '', targetCount: 108, createdAt: 2 };
+    const next = replaceCustomGuruMantra([a, b], { ...b, name: 'B2', sanskrit: 'om b2', createdAt: 99 });
+    expect(next.map(x => x.id)).toEqual(['custom-guru-1', 'custom-guru-2']);
+    expect(next[1]).toMatchObject({ name: 'B2', sanskrit: 'om b2', createdAt: 2 });
+    expect(next[0]).toBe(a);
+    const unknown = [a];
+    expect(replaceCustomGuruMantra(unknown, { ...b, id: 'nope' })).toBe(unknown);
+  });
+
+  it('each own mantra has an edit button, the form fills and saves without a new entry or ad', async () => {
+    const { AnushthanaPanel } = await import('../components/mala/AnushthanaPanel');
+    const html = renderToStaticMarkup(
+      <I18nProvider>
+        <AnushthanaPanel
+          activeMantraId="custom-guru-1"
+          activeMantraName="A"
+          vows={[]}
+          customMantras={[{ id: 'custom-guru-1', name: 'A', devata: '', sanskrit: 'om a', meaning: '', targetCount: 108, createdAt: 1 }]}
+          streakDays={0}
+          onStartVow={() => {}}
+          onDeleteVow={() => {}}
+          onSelectMantra={() => {}}
+          onAddCustomMantra={() => {}}
+          onDeleteCustomMantra={() => {}}
+          onUpdateCustomMantra={() => {}}
+          onOpenCertificate={() => {}}
+          part="own"
+        />
+      </I18nProvider>,
+    );
+    expect(html).toContain('edit-custom-mantra-custom-guru-1');
+    const src = read('components/mala/AnushthanaPanel.tsx');
+    const save = src.slice(src.indexOf('const handleSaveCustomMantra'), src.indexOf('const createCustom'));
+    expect(save).toContain('onUpdateCustomMantra({');
+    expect(save).not.toContain('requireSadhanaPass');
+    for (const w of ["'Save changes'", "'बदलाव सहेजें'", "'ବଦଳ ସଞ୍ଚୟ କରନ୍ତୁ'", "'Edit mantra'", "'मंत्र बदलें'", "'ମନ୍ତ୍ର ବଦଳାନ୍ତୁ'"]) expect(src).toContain(w);
+    expect(read('components/mala/DigitalMala108.tsx')).toContain('replaceCustomGuruMantra(customMantras, rec)');
+  });
+});
