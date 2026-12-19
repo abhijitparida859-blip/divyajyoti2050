@@ -11,9 +11,9 @@ import {
   isDateCarrier,
   istInstantFromMinutes,
 } from '../astronomy/istTime';
-import { isChaturmasDay, lunarMonthAt, samskaraWindows, type SamskaraWindow } from '../panjika/samskaraMuhurta';
+import { isChaturmasDay, isPitruPakshaDay, lunarMonthAt, samskaraWindows, type SamskaraKind, type SamskaraWindow } from '../panjika/samskaraMuhurta';
 import { calculateMuhurtas } from '../panjika/muhurta';
-import { calculateChoghadiya } from '../panjika/odia_calendar_engine';
+import { calculateChoghadiya, calculateDailyLagnas } from '../panjika/odia_calendar_engine';
 import { TITHI_NAMES_TRILINGUAL, NAKSHATRA_NAMES_TRILINGUAL } from '../jataka/jataka_localization';
 
 export type MuhurtaEventType =
@@ -22,6 +22,7 @@ export type MuhurtaEventType =
   | 'vehicle'
   | 'gold'
   | 'property'
+  | 'bhoomi_puja'
   | 'business'
   | 'naming'
   | 'travel'
@@ -61,16 +62,15 @@ const EVENT_FAVORABLE_NAKSHATRAS: Record<MuhurtaEventType, number[]> = {
   vivaha: [3, 4, 9, 11, 12, 14, 16, 18, 20, 25, 26],
   // Rohini(3), Mrigashira(4), Uttara Phalguni(11), Chitra(13), Anuradha(16), Uttara Ashadha(20), Shatabhisha(23), Uttara Bhadrapada(25), Revati(26)
   griha_pravesh: [3, 4, 11, 13, 16, 20, 23, 25, 26],
-  // Ashwini(0), Punarvasu(6), Pushya(7), Hasta(12), Chitra(13), Swati(14), Shravana(21), Dhanishta(22), Shatabhisha(23), Revati(26)
-  vehicle: [0, 6, 7, 12, 13, 14, 21, 22, 23, 26],
+  // Vehicle, property, Bhoomi Puja and naming: the nakshatras of samskaraMuhurta.ts
+  vehicle: [3, 4, 6, 7, 12, 13, 14, 16, 21, 22, 23, 26],
   // Pushya(7 - Gurupushya/Ravipushya!), Rohini(3), Uttara Phalguni(11), Hasta(12), Chitra(13), Swati(14), Anuradha(16), Shravana(21), Dhanishta(22), Revati(26), Ashwini(0)
   gold: [0, 3, 6, 7, 11, 12, 13, 14, 16, 21, 22, 26],
-  // Rohini(3), Mrigashira(4), Pushya(7), Uttara Phalguni(11), Visakha(15), Anuradha(16), Uttara Ashadha(20), Shravana(21), Uttara Bhadrapada(25), Revati(26)
-  property: [3, 4, 7, 11, 15, 16, 20, 21, 25, 26],
+  property: [4, 6, 8, 10, 15, 16, 18, 19, 24, 26],
+  bhoomi_puja: [3, 4, 11, 12, 13, 16, 20, 25],
   // Ashwini(0), Rohini(3), Punarvasu(6), Pushya(7), Uttara Phalguni(11), Hasta(12), Chitra(13), Swati(14), Anuradha(16), Shravana(21), Dhanishta(22), Revati(26)
   business: [0, 3, 6, 7, 11, 12, 13, 14, 16, 21, 22, 26],
-  // Ashwini(0), Rohini(3), Mrigashira(4), Punarvasu(6), Pushya(7), Uttara Phalguni(11), Hasta(12), Swati(14), Anuradha(16), Shravana(21), Uttara Bhadrapada(25), Revati(26)
-  naming: [0, 3, 4, 6, 7, 11, 12, 14, 16, 21, 25, 26],
+  naming: [0, 3, 4, 6, 7, 11, 12, 13, 14, 16, 20, 21, 22, 23, 25, 26],
   // Ashwini(0), Mrigashira(4), Punarvasu(6), Pushya(7), Hasta(12), Anuradha(16), Mula(18), Shravana(21), Dhanishta(22), Revati(26)
   travel: [0, 4, 6, 7, 12, 16, 18, 21, 22, 26],
   // Rohini(3), Punarvasu(6), Pushya(7), Uttara Phalguni(11), Hasta(12), Swati(14), Anuradha(16), Uttara Ashadha(20), Shravana(21), Revati(26)
@@ -83,11 +83,22 @@ const EVENT_FAVORABLE_WEEKDAYS: Record<MuhurtaEventType, number[]> = {
   griha_pravesh: [1, 3, 4, 5, 6],
   vehicle: [0, 1, 3, 4, 5],
   gold: [0, 1, 3, 4, 5],
-  property: [1, 3, 4, 5, 6],
+  property: [4, 5],
+  bhoomi_puja: [1, 3, 4, 5],
   business: [0, 1, 3, 4, 5],
   naming: [1, 3, 4, 5],
   travel: [0, 1, 3, 4, 5],
   finance: [1, 3, 4, 5],
+};
+
+/** Kinds of work whose days come from the same day list as the Calendar page. */
+const DAY_LIST_KIND: Partial<Record<MuhurtaEventType, SamskaraKind>> = {
+  vivaha: 'vivaha',
+  griha_pravesh: 'gruhapravesha',
+  vehicle: 'vahana',
+  property: 'sampatti',
+  bhoomi_puja: 'bhoomipuja',
+  naming: 'namakarana',
 };
 
 // Rikta tithis (4, 9, 14, 19, 24, 29) and Amavasya (30) avoided for auspicious starts
@@ -217,14 +228,17 @@ function computeRealAuspiciousWindow(
 }
 
 /**
- * Weddings and housewarming use the same day list as the calendar (samskaraMuhurta.ts): season,
+ * Weddings, housewarming and the kinds above use the same day list as the calendar (samskaraMuhurta.ts): season,
  * Adhika Masa, Chaturmas, Guru / Shukra and the real hours of the nakshatra and tithi.
  */
-export function ceremonyWindow(kind: 'vivaha' | 'gruhapravesha', dayCivil: { year: number; month: number; day: number }, weekday: number, lat: number, lon: number): SamskaraWindow | null {
-  const sun = calculateSunTimes(civilDate(dayCivil.year, dayCivil.month, dayCivil.day), lat, lon, IST_OFFSET_MINUTES);
+export function ceremonyWindow(kind: SamskaraKind, dayCivil: { year: number; month: number; day: number }, weekday: number, lat: number, lon: number): SamskaraWindow | null {
+  const carrier = civilDate(dayCivil.year, dayCivil.month, dayCivil.day);
+  const sun = calculateSunTimes(carrier, lat, lon, IST_OFFSET_MINUTES);
   const at = (minutes: number) => istInstantFromMinutes(dayCivil, minutes).getTime();
   const sunrise = at(parseClockMinutes(sun.sunrise));
   const month = lunarMonthAt(sunrise);
+  const midnight = at(0);
+  const needsLagna = kind === 'namakarana' || kind === 'mundana' || kind === 'karnavedha';
   return samskaraWindows({
     sunrise,
     sunset: at(parseClockMinutes(sun.sunset)),
@@ -232,7 +246,11 @@ export function ceremonyWindow(kind: 'vivaha' | 'gruhapravesha', dayCivil: { yea
     weekday,
     isAdhikaMasa: month.isAdhikaMasa,
     isChaturmas: isChaturmasDay(month.amantaMonth, month.tithi),
+    isPitruPaksha: isPitruPakshaDay(month.amantaMonth, month.tithi),
     amantaMonth: month.amantaMonth,
+    lagnas: needsLagna
+      ? calculateDailyLagnas(carrier, lat, lon, parseClockMinutes(sun.sunrise)).map((l) => ({ sign: l.rashiIdx, from: midnight + l.startMinutes * 60000, to: midnight + l.endMinutes * 60000 }))
+      : undefined,
   })[kind];
 }
 
@@ -273,16 +291,16 @@ export function findPersonalMuhurtas(options: {
   const favDays = new Set(EVENT_FAVORABLE_WEEKDAYS[eventType]);
   const candidates: MuhurtaRecommendation[] = [];
 
+  const dayListKind = DAY_LIST_KIND[eventType];
+  // Only these are checked for Guru / Shukra and Kharmas.
   const needsMajorSamskaraShuddhi = eventType === 'vivaha' || eventType === 'griha_pravesh';
 
   for (let offset = 0; offset < clampedDays; offset++) {
     const dayCivil = addCivilDays(baseCivil, offset);
     // Anchor strictly at 09:30 AM IST (570 min) so results are 100% identical in every host timezone!
     const weekday = getCivilWeekday(dayCivil);
-    const ceremony = needsMajorSamskaraShuddhi
-      ? ceremonyWindow(eventType === 'vivaha' ? 'vivaha' : 'gruhapravesha', dayCivil, weekday, lat, lon)
-      : null;
-    if (needsMajorSamskaraShuddhi && !ceremony) continue;
+    const ceremony = dayListKind ? ceremonyWindow(dayListKind, dayCivil, weekday, lat, lon) : null;
+    if (dayListKind && !ceremony) continue;
     // A ceremony is judged in the middle of its own good window.
     const dtIst = ceremony ? new Date((ceremony.from + ceremony.to) / 2) : istInstantFromMinutes(dayCivil, 9 * 60 + 30);
     const p = calculatePanjika(dtIst, lat, lon);
@@ -369,13 +387,18 @@ export function findPersonalMuhurtas(options: {
       if (minutesOf(ceremony.to) > 1440) windowEndDate = addCivilDays(dayCivil, 1).day;
     }
 
-    const shuddhiTag = isGuruRaviPushya
+    // The window of a day list may hold Rahu Kaal (shown beside it): never call it Rahu-free.
+    const shuddhiTag = dayListKind && !needsMajorSamskaraShuddhi
+      ? isGuruRaviPushya
+        ? { en: 'Pushya Nakshatra', hi: 'पुष्य नक्षत्र', or: 'ପୁଷ୍ୟା ନକ୍ଷତ୍ର' }
+        : { en: 'Good Tithi and Nakshatra', hi: 'शुभ तिथि-नक्षत्र', or: 'ଶୁଭ ତିଥି-ନକ୍ଷତ୍ର' }
+      : isGuruRaviPushya
       ? {
           en: 'Siddha Pushya Yoga • Rahu-Free',
           hi: 'सिद्ध पुष्य महायोग • राहु-मुक्त',
           or: 'ସିଦ୍ଧ ପୁଷ୍ୟ ମହାଯୋଗ • ରାହୁ-ମୁକ୍ତ',
         }
-      : ceremony || (!guruCombust && !shukraCombust && !isKharmas)
+      : (ceremony && needsMajorSamskaraShuddhi) || (!guruCombust && !shukraCombust && !isKharmas)
       ? {
           en: 'Guru-Shukra Udaya • Kharmas-Free',
           hi: 'गुरु-शुक्र उदय • खरमास-मुक्त',

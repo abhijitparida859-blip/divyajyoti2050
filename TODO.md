@@ -33,10 +33,10 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 1. **Test Drive backup on a real phone** (Settings → Backup). OAuth is set up; no code change was
    needed for Android. A Web client id (`VITE_GOOGLE_CLIENT_ID`) is needed only for backup in the
    browser version.
-2. **More muhurats (audit point 16)**: add more ceremony-day types to
-   `src/core/panjika/samskaraMuhurta.ts`. Check each against a published list (Drik Panchang
-   blocked the cloud browser; open it in the owner's own browser). Do not add a type whose dates
-   do not match a published list.
+2. ~~More muhurats (audit point 16)~~: done 19 Dec 2026, branch `feature/more-muhurats`. Added:
+   land / house purchase, Mundan, Karnavedha; vehicle and naming days corrected. Still open, only
+   with a published list to compare: Annaprashana and Vidyarambha (tried, several wrong days, so left
+   out), and a check of Upanayana, business and Bhoomi Puja (rules unchanged, never compared).
 3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:
    free, ad, or paid, and the price. In the same pass decide notifications per feature (which ones
    notify, how long before, user can change it); build one shared notification system.

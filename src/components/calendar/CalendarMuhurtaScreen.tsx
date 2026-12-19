@@ -1,6 +1,6 @@
 // Auspicious days: the list of a month by kind of work, and the finder for the user's own Rashi
 // and Nakshatra (todo/MuhurtaFinderPanel, shared with the Planner).
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlowBook } from '../book/FlowBook';
 import { CalendarPlus, Heart, Mail } from 'lucide-react';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
@@ -18,11 +18,17 @@ const KINDS: ReadonlyArray<{ id: Kind; label: Tri }> = [
   { id: 'vivaha', label: { or: 'ବିବାହ', hi: 'विवाह', en: 'Marriage' } },
   { id: 'gruhapravesha', label: { or: 'ଗୃହପ୍ରବେଶ', hi: 'गृह प्रवेश', en: 'Housewarming' } },
   { id: 'vahana', label: { or: 'ଗାଡ଼ି କିଣା', hi: 'वाहन खरीद', en: 'Vehicle' } },
+  { id: 'sampatti', label: { or: 'ଜମି / ଘର କିଣା', hi: 'ज़मीन / मकान', en: 'Land / house' } },
   { id: 'vyavasaya', label: { or: 'ବ୍ୟବସାୟ ଆରମ୍ଭ', hi: 'व्यापार आरंभ', en: 'Business' } },
   { id: 'bhoomipuja', label: { or: 'ଭୂମି ପୂଜା', hi: 'भूमि पूजन', en: 'Bhoomi Puja' } },
   { id: 'bratopanayana', label: { or: 'ବ୍ରତଘର (ଉପନୟନ)', hi: 'उपनयन (जनेऊ)', en: 'Sacred thread' } },
   { id: 'namakarana', label: { or: 'ନାମକରଣ', hi: 'नामकरण', en: 'Naming' } },
+  { id: 'mundana', label: { or: 'ମୁଣ୍ଡନ', hi: 'मुंडन', en: 'Mundan' } },
+  { id: 'karnavedha', label: { or: 'କର୍ଣ୍ଣବେଧ', hi: 'कर्णवेध', en: 'Ear piercing' } },
 ];
+
+/** How far "Find the next good day" looks. */
+const SEARCH_MONTHS = 18;
 
 interface Props {
   place: CalendarPlace;
@@ -62,6 +68,29 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
   const past = all.filter((m) => m.date < today);
   const fold = past.length > 0 && index === monthIndex(today.getFullYear(), today.getMonth()) && !showPast;
   const list = fold ? all.filter((m) => m.date >= today) : all;
+
+  // Some ceremonies have only a few days a year: look through the coming months, one at a time.
+  const [search, setSearch] = useState<'idle' | 'busy' | 'none'>('idle');
+  const searchTimer = useRef(0);
+  const stopSearch = () => window.clearTimeout(searchTimer.current);
+  useEffect(() => stopSearch, []);
+  useEffect(() => {
+    stopSearch();
+    setSearch('idle');
+  }, [index, kind]);
+  const findNext = () => {
+    setSearch('busy');
+    const step = (i: number) => {
+      if (i > index + SEARCH_MONTHS || i > MAX_MONTH_INDEX) {
+        setSearch('none');
+        return;
+      }
+      const found = (monthAt(i) ?? buildMonth(place, i)).muhurtas.some((m) => (kind === 'all' || m.type === kind) && m.date >= today);
+      if (found) setIndex(i);
+      else searchTimer.current = window.setTimeout(() => step(i + 1), 20);
+    };
+    searchTimer.current = window.setTimeout(() => step(index + 1), 30);
+  };
 
   return (
     <div className="space-y-3">
@@ -105,13 +134,22 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
           {!data ? (
             <p className="animate-pulse rounded-2xl bg-dj-surface-2 p-4 text-center text-sm text-dj-muted">{L('ଗଣନା ଚାଲିଛି…', 'गणना चल रही है…', 'Working out…')}</p>
           ) : list.length === 0 ? (
-            <p data-testid="muhurta-none" className="rounded-2xl bg-dj-surface-2 p-4 text-center text-sm leading-snug text-dj-muted">
-              {L(
-                'ଏହି ମାସରେ ଏହି କାମ ପାଇଁ (ଆଉ) ଶୁଭ ଦିନ ନାହିଁ। ମଳମାସ, ଖରମାସ ବା ଚାତୁର୍ମାସ୍ୟରେ ଅନେକ ଶୁଭ କାମ ବନ୍ଦ ରହେ।',
-                'इस महीने इस काम के लिए (अब) शुभ दिन नहीं है। अधिकमास, खरमास या चातुर्मास में कई शुभ काम नहीं होते।',
-                'No (more) good days for this work in this month. Many ceremonies are not held in Adhika Masa, Kharmas or Chaturmasya.'
-              )}
-            </p>
+            <div className="space-y-3 rounded-2xl bg-dj-surface-2 p-4">
+              <p data-testid="muhurta-none" className="text-center text-sm leading-snug text-dj-muted">
+                {L(
+                  'ଏହି ମାସରେ ଏହି କାମ ପାଇଁ (ଆଉ) ଶୁଭ ଦିନ ନାହିଁ। ମଳମାସ, ଖରମାସ ବା ଚାତୁର୍ମାସ୍ୟରେ ଅନେକ ଶୁଭ କାମ ବନ୍ଦ ରହେ।',
+                  'इस महीने इस काम के लिए (अब) शुभ दिन नहीं है। अधिकमास, खरमास या चातुर्मास में कई शुभ काम नहीं होते।',
+                  'No (more) good days for this work in this month. Many ceremonies are not held in Adhika Masa, Kharmas or Chaturmasya.'
+                )}
+              </p>
+              <button type="button" data-testid="muhurta-find-next" disabled={search !== 'idle'} onClick={findNext} className={`${rowButtonClass} w-full text-dj-accent`}>
+                {search === 'busy'
+                  ? L('ଖୋଜା ଚାଲିଛି…', 'खोज रहे हैं…', 'Looking…')
+                  : search === 'none'
+                    ? L('ଆଗାମୀ ୧୮ ମାସରେ ମିଳିଲା ନାହିଁ', 'अगले १८ महीनों में नहीं मिला', 'None in the next 18 months')
+                    : L('ପରବର୍ତ୍ତୀ ଶୁଭ ଦିନ ଖୋଜନ୍ତୁ', 'अगला शुभ दिन खोजें', 'Find the next good day')}
+              </button>
+            </div>
           ) : (
             <FlowBook
               key={`${index}|${kind}|${showPast}`}
@@ -182,11 +220,29 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
               {L('ବର-କନ୍ୟା ଗୁଣ ମିଳନ', 'वर-कन्या गुण मिलान', 'Match the couple (Guna Milan)')}
             </button>
           )}
+          {(kind === 'vahana' || kind === 'sampatti') && (
+            <p data-testid="muhurta-rahu-note" className="text-sm leading-snug">
+              {L(
+                'ଏହି ସମୟ ଭିତରେ ରାହୁ କାଳ ପଡ଼ିପାରେ। “ଏହି ଦିନ ଦେଖନ୍ତୁ”ରୁ ସେହି ଦିନର ରାହୁ କାଳ ଦେଖି ତାହା ଛାଡ଼ନ୍ତୁ।',
+                'इस समय के बीच राहु काल आ सकता है। “यह दिन देखें” से उस दिन का राहु काल देखकर उसे छोड़ दें।',
+                'Rahu Kaal may fall inside this time. Open “See this day” for the Rahu Kaal of that day and leave it out.'
+              )}
+            </p>
+          )}
+          {kind === 'mundana' && (
+            <p data-testid="muhurta-mundan-note" className="text-sm leading-snug">
+              {L(
+                'ଏଠାରେ କେବଳ ସବୁ ନିୟମ ପୂରଣ କରୁଥିବା ଦିନ ଅଛି, ତେଣୁ ବର୍ଷକୁ ଅଳ୍ପ ଦିନ ମିଳେ। ପରିବାରର ପରମ୍ପରା ଅନୁସାରେ ପଣ୍ଡିତ ଅନ୍ୟ ଦିନ ମଧ୍ୟ ଦେଇପାରନ୍ତି।',
+                'यहाँ केवल वही दिन हैं जो सब नियम पूरे करते हैं, इसलिए साल में थोड़े ही दिन मिलते हैं। परिवार की परंपरा के अनुसार पंडित जी दूसरे दिन भी दे सकते हैं।',
+                'Only days that keep every rule are listed, so there are few in a year. Your priest may give other days by your family tradition.'
+              )}
+            </p>
+          )}
           <p className="text-xs leading-snug text-dj-muted">
             {L(
-              'ଏହା ସାଧାରଣ ତାଲିକା। ବିବାହ, ବ୍ରତଘର ଓ ଗୃହପ୍ରବେଶ ପୂର୍ବରୁ ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।',
-              'यह सामान्य सूची है। विवाह, उपनयन और गृह प्रवेश से पहले अपने पंडित जी से पूछें।',
-              'This is a general list. Ask your own priest before a wedding, Upanayana or housewarming.'
+              'ଏହା ସାଧାରଣ ତାଲିକା। ବିବାହ, ବ୍ରତଘର, ଗୃହପ୍ରବେଶ ଓ ଶିଶୁ ସଂସ୍କାର ପୂର୍ବରୁ ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।',
+              'यह सामान्य सूची है। विवाह, उपनयन, गृह प्रवेश और शिशु संस्कार से पहले अपने पंडित जी से पूछें।',
+              'This is a general list. Ask your own priest before a wedding, Upanayana, housewarming or a child ceremony.'
             )}
           </p>
         </>
