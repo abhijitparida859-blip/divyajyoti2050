@@ -1,1 +1,0 @@
-import{g4 as e,j as a,g5 as t}from"./index-BatCoJUy.js";function m({kind:r}){const s=e.find(n=>n.sceneKind===r&&!n.premium)??e[0];return a.jsx(t,{frame:s,className:"rounded-none"})}export{m as default};
