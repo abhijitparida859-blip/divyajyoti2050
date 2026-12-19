@@ -11,7 +11,7 @@ interface QrProps {
 
 export const OfflineQrBadge: React.FC<QrProps> = ({ value, size = 46, caption, className = '' }) => {
   const qr = useMemo(() => (value ? generateQrSvgData(value, 2) : null), [value]);
-  if (!qr) return null;
+  if (!qr || qr.moduleCount === 0) return null;
 
   return (
     <div

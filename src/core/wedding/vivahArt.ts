@@ -391,12 +391,13 @@ function drawQr(ctx: Ctx, text: string, x: number, y: number, size: number, ink:
     return;
   }
   const n = m.length;
-  const quiet = 2;
+  if (!n) return;
+  const quiet = 4;
   const cell = size / (n + quiet * 2);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(x, y, size, size);
   ctx.fillStyle = ink;
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m[r][c]) ctx.fillRect(x + (c + quiet) * cell, y + (r + quiet) * cell, Math.ceil(cell), Math.ceil(cell));
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m[r][c]) ctx.fillRect(x + (c + quiet) * cell, y + (r + quiet) * cell, cell + 0.3, cell + 0.3);
 }
 
 function ornamentLine(ctx: Ctx, cx: number, y: number, half: number, color: string, unit: number) {
@@ -718,7 +719,7 @@ function drawVenue(ctx: Ctx, inv: VivahInvite, guest: string, W: number, H: numb
   const url = venueMapUrl(inv);
   let y = H * 0.66;
   if (inv.mapQr && url) {
-    const size = u * 24;
+    const size = u * 28;
     ctx.fillStyle = look.gold[1];
     ctx.fillRect(W / 2 - size / 2 - u * 0.6, y - u * 0.6, size + u * 1.2, size + u * 1.2);
     drawQr(ctx, url, W / 2 - size / 2, y, size, '#1a1206');

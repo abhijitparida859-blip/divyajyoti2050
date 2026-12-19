@@ -1,29 +1,45 @@
 import { APP_PLAY_STORE_URL } from '../appLinks';
 /**
- * 100% Offline, Zero-Dependency ISO/IEC 18004 Standard QR Code Matrix & SVG Generator
- * - Supports Versions 1 to 6 (Byte Mode, Error Correction Level L, up to 134 UTF-8 bytes)
- * - Authentic GF(256) Reed-Solomon ECC (primitive polynomial 0x11D), Alignment Patterns,
- *   Timing Strips, Dark Module, Zigzag Bit Placement, 8-Mask Penalty Selection & BCH(15,5) Format Info.
- * - ₹0 external API / network cost — scannable by any Android/iOS Camera, WhatsApp, Google Lens, or UPI app.
+ * QR codes made on the phone, after ISO/IEC 18004: versions 1 to 20, error correction level L.
+ * A long run of capital letters, digits and % (an address in Odia or Hindi inside a link) is stored
+ * in the alphanumeric mode, which needs a third less room than bytes.
+ * A text that does not fit gives no code at all, never a shortened one that opens something else.
+ * src/tests/qrReadsBack.test.ts reads the codes back with a reader of its own.
  */
 
 interface QrVersionSpec {
   version: number;
   size: number;
-  totalDataCodewords: number;
   ecCodewordsPerBlock: number;
-  numBlocks: number;
+  /** [how many blocks, data codewords in each], shorter blocks first. */
+  blocks: readonly (readonly [number, number])[];
   alignmentCenters: number[];
 }
 
 const VERSION_SPECS_L: readonly QrVersionSpec[] = [
-  { version: 1, size: 21, totalDataCodewords: 19, ecCodewordsPerBlock: 7, numBlocks: 1, alignmentCenters: [] },
-  { version: 2, size: 25, totalDataCodewords: 34, ecCodewordsPerBlock: 10, numBlocks: 1, alignmentCenters: [6, 18] },
-  { version: 3, size: 29, totalDataCodewords: 55, ecCodewordsPerBlock: 15, numBlocks: 1, alignmentCenters: [6, 22] },
-  { version: 4, size: 33, totalDataCodewords: 80, ecCodewordsPerBlock: 20, numBlocks: 1, alignmentCenters: [6, 26] },
-  { version: 5, size: 37, totalDataCodewords: 108, ecCodewordsPerBlock: 26, numBlocks: 1, alignmentCenters: [6, 30] },
-  { version: 6, size: 41, totalDataCodewords: 136, ecCodewordsPerBlock: 18, numBlocks: 2, alignmentCenters: [6, 34] },
+  { version: 1, size: 21, ecCodewordsPerBlock: 7, blocks: [[1, 19]], alignmentCenters: [] },
+  { version: 2, size: 25, ecCodewordsPerBlock: 10, blocks: [[1, 34]], alignmentCenters: [6, 18] },
+  { version: 3, size: 29, ecCodewordsPerBlock: 15, blocks: [[1, 55]], alignmentCenters: [6, 22] },
+  { version: 4, size: 33, ecCodewordsPerBlock: 20, blocks: [[1, 80]], alignmentCenters: [6, 26] },
+  { version: 5, size: 37, ecCodewordsPerBlock: 26, blocks: [[1, 108]], alignmentCenters: [6, 30] },
+  { version: 6, size: 41, ecCodewordsPerBlock: 18, blocks: [[2, 68]], alignmentCenters: [6, 34] },
+  { version: 7, size: 45, ecCodewordsPerBlock: 20, blocks: [[2, 78]], alignmentCenters: [6, 22, 38] },
+  { version: 8, size: 49, ecCodewordsPerBlock: 24, blocks: [[2, 97]], alignmentCenters: [6, 24, 42] },
+  { version: 9, size: 53, ecCodewordsPerBlock: 30, blocks: [[2, 116]], alignmentCenters: [6, 26, 46] },
+  { version: 10, size: 57, ecCodewordsPerBlock: 18, blocks: [[2, 68], [2, 69]], alignmentCenters: [6, 28, 50] },
+  { version: 11, size: 61, ecCodewordsPerBlock: 20, blocks: [[4, 81]], alignmentCenters: [6, 30, 54] },
+  { version: 12, size: 65, ecCodewordsPerBlock: 24, blocks: [[2, 92], [2, 93]], alignmentCenters: [6, 32, 58] },
+  { version: 13, size: 69, ecCodewordsPerBlock: 26, blocks: [[4, 107]], alignmentCenters: [6, 34, 62] },
+  { version: 14, size: 73, ecCodewordsPerBlock: 30, blocks: [[3, 115], [1, 116]], alignmentCenters: [6, 26, 46, 66] },
+  { version: 15, size: 77, ecCodewordsPerBlock: 22, blocks: [[5, 87], [1, 88]], alignmentCenters: [6, 26, 48, 70] },
+  { version: 16, size: 81, ecCodewordsPerBlock: 24, blocks: [[5, 98], [1, 99]], alignmentCenters: [6, 26, 50, 74] },
+  { version: 17, size: 85, ecCodewordsPerBlock: 28, blocks: [[1, 107], [5, 108]], alignmentCenters: [6, 30, 54, 78] },
+  { version: 18, size: 89, ecCodewordsPerBlock: 30, blocks: [[5, 120], [1, 121]], alignmentCenters: [6, 30, 56, 82] },
+  { version: 19, size: 93, ecCodewordsPerBlock: 28, blocks: [[3, 113], [4, 114]], alignmentCenters: [6, 30, 58, 86] },
+  { version: 20, size: 97, ecCodewordsPerBlock: 28, blocks: [[3, 107], [5, 108]], alignmentCenters: [6, 34, 62, 90] },
 ];
+
+const dataCodewords = (s: QrVersionSpec) => s.blocks.reduce((sum, [count, data]) => sum + count * data, 0);
 
 // GF(256) log/antilog tables with primitive polynomial x^8 + x^4 + x^3 + x^2 + 1 (0x11D)
 const GF_EXP = new Uint8Array(512);
@@ -90,69 +106,82 @@ function encodeUtf8Bytes(text: string): Uint8Array {
   return new Uint8Array(out);
 }
 
-function buildCodewords(payloadBytes: Uint8Array, spec: QrVersionSpec): Uint8Array {
+const ALPHANUMERIC = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+const ALPHANUMERIC_RUN = /[0-9A-Z $%*+\-./:]{16,}/g;
+
+/** The text as QR segments. The length fields are wider from version 10 on. */
+function buildDataBits(text: string, version: number): number[] {
   const bits: number[] = [];
-  const pushBits = (val: number, len: number) => {
-    for (let i = len - 1; i >= 0; i--) {
-      bits.push((val >>> i) & 1);
+  const push = (val: number, len: number) => {
+    for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+  };
+  const pushBytes = (part: string) => {
+    if (!part) return;
+    const bytes = encodeUtf8Bytes(part);
+    push(0b0100, 4);
+    push(bytes.length, version < 10 ? 8 : 16);
+    bytes.forEach((b) => push(b, 8));
+  };
+  const pushAlphanumeric = (part: string) => {
+    push(0b0010, 4);
+    push(part.length, version < 10 ? 9 : 11);
+    for (let i = 0; i < part.length; i += 2) {
+      const a = ALPHANUMERIC.indexOf(part[i]);
+      if (i + 1 < part.length) push(a * 45 + ALPHANUMERIC.indexOf(part[i + 1]), 11);
+      else push(a, 6);
     }
   };
-
-  // Mode indicator: Byte mode = 0100 (4 bits)
-  pushBits(0b0100, 4);
-  // Character count indicator: 8 bits for Versions 1–9 in Byte mode
-  pushBits(payloadBytes.length, 8);
-  for (let i = 0; i < payloadBytes.length; i++) {
-    pushBits(payloadBytes[i], 8);
+  let done = 0;
+  for (const run of text.matchAll(ALPHANUMERIC_RUN)) {
+    pushBytes(text.slice(done, run.index));
+    pushAlphanumeric(run[0]);
+    done = (run.index ?? 0) + run[0].length;
   }
+  pushBytes(text.slice(done));
+  return bits;
+}
 
-  const maxDataBits = spec.totalDataCodewords * 8;
-  const terminatorLen = Math.min(4, maxDataBits - bits.length);
-  pushBits(0, terminatorLen);
+/** The smallest version the text fits in, or null when it is too long. */
+function fitVersion(text: string): { spec: QrVersionSpec; bits: number[] } | null {
+  for (const spec of VERSION_SPECS_L) {
+    const bits = buildDataBits(text, spec.version);
+    if (bits.length <= dataCodewords(spec) * 8) return { spec, bits };
+  }
+  return null;
+}
+
+export const fitsInQr = (text: string): boolean => fitVersion(text.trim()) !== null;
+
+function buildCodewords(dataBits: number[], spec: QrVersionSpec): Uint8Array {
+  const total = dataCodewords(spec);
+  const bits = dataBits.slice();
+  for (let i = Math.min(4, total * 8 - bits.length); i > 0; i--) bits.push(0);
   while (bits.length % 8 !== 0) bits.push(0);
 
-  const dataWords = new Uint8Array(spec.totalDataCodewords);
+  const words = new Uint8Array(total);
   const byteCount = bits.length / 8;
   for (let i = 0; i < byteCount; i++) {
     let b = 0;
-    for (let j = 0; j < 8; j++) {
-      b = (b << 1) | bits[i * 8 + j];
-    }
-    dataWords[i] = b;
+    for (let j = 0; j < 8; j++) b = (b << 1) | bits[i * 8 + j];
+    words[i] = b;
   }
-
   // Pad alternating 0xEC, 0x11
-  const pads = [0xec, 0x11];
-  for (let i = byteCount; i < spec.totalDataCodewords; i++) {
-    dataWords[i] = pads[(i - byteCount) % 2];
-  }
+  for (let i = byteCount; i < total; i++) words[i] = (i - byteCount) % 2 === 0 ? 0xec : 0x11;
 
-  if (spec.numBlocks === 1) {
-    const ec = computeReedSolomonEc(dataWords, spec.ecCodewordsPerBlock);
-    const all = new Uint8Array(dataWords.length + ec.length);
-    all.set(dataWords, 0);
-    all.set(ec, dataWords.length);
-    return all;
-  }
-
-  // Multi-block interleaving (Version 6 Level L: 2 blocks × 68 data + 18 EC)
-  const blockDataLen = spec.totalDataCodewords / spec.numBlocks;
   const dataBlocks: Uint8Array[] = [];
-  const ecBlocks: Uint8Array[] = [];
-  for (let b = 0; b < spec.numBlocks; b++) {
-    const slice = dataWords.slice(b * blockDataLen, (b + 1) * blockDataLen);
-    dataBlocks.push(slice);
-    ecBlocks.push(computeReedSolomonEc(slice, spec.ecCodewordsPerBlock));
+  let at = 0;
+  for (const [count, len] of spec.blocks) {
+    for (let b = 0; b < count; b++) {
+      dataBlocks.push(words.slice(at, at + len));
+      at += len;
+    }
   }
-
-  const interleaved: number[] = [];
-  for (let i = 0; i < blockDataLen; i++) {
-    for (let b = 0; b < spec.numBlocks; b++) interleaved.push(dataBlocks[b][i]);
-  }
-  for (let i = 0; i < spec.ecCodewordsPerBlock; i++) {
-    for (let b = 0; b < spec.numBlocks; b++) interleaved.push(ecBlocks[b][i]);
-  }
-  return new Uint8Array(interleaved);
+  const ecBlocks = dataBlocks.map((d) => computeReedSolomonEc(d, spec.ecCodewordsPerBlock));
+  const out: number[] = [];
+  const longest = Math.max(...dataBlocks.map((d) => d.length));
+  for (let i = 0; i < longest; i++) for (const d of dataBlocks) if (i < d.length) out.push(d[i]);
+  for (let i = 0; i < spec.ecCodewordsPerBlock; i++) for (const e of ecBlocks) out.push(e[i]);
+  return new Uint8Array(out);
 }
 
 function computeFormatBits(ecLevelBits: number, mask: number): number {
@@ -189,12 +218,12 @@ function drawFormatBits(modules: boolean[][], isFunc: boolean[][], size: number,
     isFunc[r][c] = true;
   };
 
-  // Top-left format strip
-  for (let i = 0; i <= 5; i++) setF(8, i, i);
-  setF(8, 7, 6);
+  // Top-left copy: bit 0 at the top of column 8, down to the corner, then left along row 8
+  for (let i = 0; i <= 5; i++) setF(i, 8, i);
+  setF(7, 8, 6);
   setF(8, 8, 7);
-  setF(7, 8, 8);
-  for (let i = 9; i < 15; i++) setF(14 - i, 8, i);
+  setF(8, 7, 8);
+  for (let i = 9; i < 15; i++) setF(8, 14 - i, i);
 
   // Top-right & bottom-left format strips
   for (let i = 0; i < 8; i++) setF(8, size - 1 - i, i);
@@ -203,6 +232,23 @@ function drawFormatBits(modules: boolean[][], isFunc: boolean[][], size: number,
   // Dark module
   modules[size - 8][8] = true;
   isFunc[size - 8][8] = true;
+}
+
+/** From version 7 on the code also carries its version number, twice. */
+function drawVersionBits(modules: boolean[][], isFunc: boolean[][], size: number, version: number): void {
+  if (version < 7) return;
+  let rem = version << 12;
+  for (let i = 17; i >= 12; i--) if ((rem >>> i) & 1) rem ^= 0x1f25 << (i - 12);
+  const bits = (version << 12) | rem;
+  for (let i = 0; i < 18; i++) {
+    const dark = ((bits >>> i) & 1) === 1;
+    const a = size - 11 + (i % 3);
+    const b = Math.floor(i / 3);
+    modules[a][b] = dark;
+    isFunc[a][b] = true;
+    modules[b][a] = dark;
+    isFunc[b][a] = true;
+  }
 }
 
 function computePenalty(modules: boolean[][], size: number): number {
@@ -244,17 +290,12 @@ function computePenalty(modules: boolean[][], size: number): number {
   return score;
 }
 
+/** Dark modules row by row; an empty list when the text is too long for a code that phones can read. */
 export function generateQrMatrix(rawText: string): boolean[][] {
   const clean = (rawText || '').trim() || APP_PLAY_STORE_URL;
-  let payload = encodeUtf8Bytes(clean);
-  if (payload.length > 134) {
-    payload = payload.slice(0, 134);
-  }
-
-  // Pick smallest Version 1..6 that fits payload + 2 header bytes
-  const spec =
-    VERSION_SPECS_L.find((s) => payload.length + 2 <= s.totalDataCodewords) ||
-    VERSION_SPECS_L[VERSION_SPECS_L.length - 1];
+  const fit = fitVersion(clean);
+  if (!fit) return [];
+  const { spec, bits } = fit;
   const size = spec.size;
 
   const baseMod: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
@@ -290,7 +331,7 @@ export function generateQrMatrix(rawText: string): boolean[][] {
     setFunctionModule(i, 6, i % 2 === 0);
   }
 
-  // 3. Alignment Patterns (Versions 2..6)
+  // 3. Alignment Patterns (from version 2 on)
   const centers = spec.alignmentCenters;
   for (let i = 0; i < centers.length; i++) {
     for (let j = 0; j < centers.length; j++) {
@@ -315,9 +356,10 @@ export function generateQrMatrix(rawText: string): boolean[][] {
 
   // Reserve Format Info slots first so zigzag skips them
   drawFormatBits(baseMod, isFunc, size, 0);
+  drawVersionBits(baseMod, isFunc, size, spec.version);
 
   // 4. Zigzag Data + EC Bit Placement
-  const codewords = buildCodewords(payload, spec);
+  const codewords = buildCodewords(bits, spec);
   let bitIdx = 0;
   const totalBits = codewords.length * 8;
 

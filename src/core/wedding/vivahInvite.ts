@@ -6,6 +6,7 @@
 //  a time only when the user types one (the Pheras take the Lagna time they set).
 //  The draft stays on the phone (localStorage), never on a server.
 // ============================================================================
+import { fitsInQr } from '../qr/offlineQrGenerator';
 import type { Language } from '../../localization/i18n';
 
 export type VivahOccasion = 'vivah' | 'sagai' | 'save_date' | 'reception';
@@ -370,10 +371,19 @@ export function ritualLabel(id: RitualId, lang: Language): string {
   return pick((RITUALS.find((r) => r.id === id) || RITUALS[0]).label, lang);
 }
 
-/** Address the map QR opens (typed by the family; nothing is looked up). */
+/**
+ * Address the map QR opens (typed by the family; nothing is looked up). An address too long for one
+ * QR code loses whole words from its start: the hall's name, the town and the PIN code stay.
+ */
 export function venueMapUrl(inv: VivahInvite): string {
-  const q = [inv.venue, inv.address].map((s) => s.trim()).filter(Boolean).join(', ');
-  return q ? `https://maps.google.com/?q=${encodeURIComponent(q)}` : '';
+  const venue = inv.venue.trim();
+  const words = inv.address.trim().split(/\s+/).filter(Boolean);
+  for (let from = 0; from <= words.length; from++) {
+    const q = [venue, words.slice(from).join(' ')].filter(Boolean).join(', ');
+    const url = q ? `https://maps.google.com/?q=${encodeURIComponent(q)}` : '';
+    if (fitsInQr(url)) return url;
+  }
+  return '';
 }
 
 /** File name part from a name, kept to letters and digits of any script. */
