@@ -2,7 +2,7 @@
 // Shraddha by Tithi, with the next date of each worked out by the app's engine at the user's city,
 // and gentle reminders in the Android app. Opened over any page with openTithiYaad().
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell, BellOff, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Bell, BellOff, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { DetailScreen } from '../ui/DetailScreen';
 import { BottomSheet } from '../ui/BottomSheet';
@@ -23,6 +23,7 @@ import {
 } from '../../core/family/tithiYaad';
 import { DAILY_DATA_CHANGED_EVENT, announceDailyChange, dailyPlace, dateKey, longDate, whenWords } from '../../core/daily/dailyCommon';
 import { ReminderPermissionCard } from './ReminderPermissionCard';
+import { FamilyTithiCard } from './FamilyTithiCard';
 
 const inputClass = 'min-h-[3rem] w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-base text-dj-text placeholder:text-dj-muted';
 const primaryClass =
@@ -78,6 +79,7 @@ export const TithiYaadScreen: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const [entries, setEntries] = useState<TithiYaadEntry[]>(() => loadTithiYaad());
   const today = useMemo(() => dateKey(new Date()), []);
   const { of, place } = useNextDates(entries, today);
+  const [cardOpen, setCardOpen] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
@@ -257,6 +259,21 @@ export const TithiYaadScreen: React.FC<{ onClose: () => void }> = ({ onClose }) 
           )}
         </p>
       )}
+
+      {entries.length > 0 &&
+        (cardOpen ? (
+          <FamilyTithiCard entries={entries} place={place} thisYear={+today.slice(0, 4)} />
+        ) : (
+          <button
+            type="button"
+            data-testid="tithi-yaad-card-open"
+            onClick={() => setCardOpen(true)}
+            className="flex min-h-[3rem] w-full items-center justify-center gap-2 rounded-2xl border border-dj-line bg-dj-surface px-3 text-base font-semibold text-dj-accent cursor-pointer"
+          >
+            <Share2 className="h-5 w-5" aria-hidden="true" />
+            {L('ପରିବାର କାର୍ଡ: WhatsApp / PDF', 'परिवार कार्ड: WhatsApp / PDF', 'Family card: WhatsApp / PDF')}
+          </button>
+        ))}
 
       <BottomSheet
         open={draft !== null}

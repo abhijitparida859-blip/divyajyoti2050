@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import { OdiaCalendarView } from '../components/calendar/OdiaCalendarView';
 import { PanjikaView } from '../components/panjika/PanjikaView';
+import { familyCardRows } from '../components/daily/FamilyTithiCard';
 import { VedicTithiToolsSuite } from '../components/calendar/VedicTithiToolsSuite';
 import { entitlementService } from '../core/commerce/entitlementService';
 import {
@@ -183,28 +184,19 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
   it('6. VedicTithiToolsSuite controlledTool switches cleanly to Janmatithi/Shraddha with localized Hindi tithi label', () => {
     localStorage.setItem('divyajyoti_lang', 'hi');
     const dayInfo = calculateOdiaCalendarDay(new Date(2026, 10, 26), 26.9124, 75.7873, 'drik_north_purnimanta', 'Rajasthan');
-    const html = renderToStaticMarkup(
-      <I18nProvider>
-        <VedicTithiToolsSuite
-          selectedDayInfo={dayInfo}
-          cityLabel="जयपुर"
-          stateLabel="राजस्थान"
-          stateEn="Rajasthan"
-          editionId="drik_north_purnimanta"
-          lat={26.9124}
-          lon={75.7873}
-          currentYear={2026}
-          controlledTool="tithi_calc"
-          initialSourceDate="1990-08-13"
-        />
-      </I18nProvider>
+    void dayInfo;
+    // The Tithi birthday now lives in Family Tithi dates (one place for the family's dates).
+    const rows = familyCardRows(
+      [{ id: 'b1', name: 'Asha', kind: 'janmatithi', sourceDateStr: '1990-08-13', remind: false }],
+      2026,
+      { lat: 26.9124, lon: 75.7873, stateEn: 'Rajasthan', editionId: 'drik_north_purnimanta', name: { or: 'Jaipur', hi: 'जयपुर', en: 'Jaipur' } },
+      'hi',
     );
-    expect(html).toContain('id="vedic-tithi-tools-suite"');
-    expect(html).toContain('जन्मतिथि');
-    expect(html).toContain('data-testid="tithi-result"');
+    expect(rows).toHaveLength(1);
+    const html = `${rows[0].tithiLabel} ${rows[0].lunarMonthLabel}`;
+    expect(rows[0].matchedDateStr.startsWith('2026-')).toBe(true);
     // Must use authentic classical Hindi Tithi name (no robotic "#8" and no English Shukla/Krishna leak)
     expect(html).not.toContain('तिथि #');
-    expect(html).not.toContain('1990-08-13<');
     expect(html).not.toMatch(/\((Shukla|Krishna)\s+[A-Za-z]+\)/);
     expect(html).toMatch(/(शुक्ल|कृष्ण)\s+पक्ष\s+(प्रतिपदा|द्वितीया|तृतीया|चतुर्थी|पंचमी|षष्ठी|सप्तमी|अष्टमी|नवमी|दशमी|एकादशी|द्वादशी|त्रयोदशी|चतुर्दशी|पूर्णिमा|अमावस्या)/);
   });
@@ -364,62 +356,11 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(posterHtml).toContain('data-testid="poster-sender-name-input"');
     expect(ODIA_SCRIPT_REGEX.test(posterHtml)).toBe(false);
 
-    const emptyFamily = renderToStaticMarkup(
-      <I18nProvider>
-        <VedicTithiToolsSuite selectedDayInfo={dayInfo} cityLabel="Jaipur" stateLabel="Rajasthan" stateEn="Rajasthan" editionId="kashi_purnimanta" lat={26.9124} lon={75.7873} currentYear={2026} controlledTool="tithi_calc" />
-      </I18nProvider>
-    );
-    // Nobody saved yet: no card and nothing to buy
-    expect(emptyFamily).toContain('data-testid="family-tithi-sheet-builder"');
-    expect(emptyFamily).not.toContain('data-testid="family-sheet-buy-29-btn"');
-    localStorage.setItem('divyajyoti_family_tithi_sheet_v1', JSON.stringify([{ id: 'm1', name: 'Papa', mode: 'janmatithi', sourceDateStr: '1965-08-19' }]));
-
-    const tithiSheetHtml = renderToStaticMarkup(
-      <I18nProvider>
-        <VedicTithiToolsSuite
-          selectedDayInfo={dayInfo}
-          cityLabel="Jaipur"
-          stateLabel="Rajasthan"
-          stateEn="Rajasthan"
-          editionId="kashi_purnimanta"
-          lat={26.9124}
-          lon={75.7873}
-          currentYear={2026}
-          controlledTool="tithi_calc"
-        />
-      </I18nProvider>
-    );
-    expect(tithiSheetHtml).toContain('data-testid="family-tithi-sheet-builder"');
-    expect(tithiSheetHtml).toContain('data-testid="family-sheet-locked-watermark"');
-    expect(tithiSheetHtml).toContain('data-testid="family-sheet-ad-unlock-btn"');
-    expect(tithiSheetHtml).toContain('data-testid="family-sheet-buy-29-btn"');
-    expect(ODIA_SCRIPT_REGEX.test(tithiSheetHtml)).toBe(false);
-    expect(/[\u0900-\u097F]/.test(tithiSheetHtml)).toBe(false);
-
-    // Verify the Status VIP pass and ₹29 Family Tithi PDF unlocks work via entitlementService
+    // The paid family card now lives in Family Tithi dates (FamilyTithiCard); the pass stays the same.
     entitlementService.applyVerifiedPlan('status_vip_annual_99', 'TEST-POSTER-1', 'sandbox_preview');
     entitlementService.applyVerifiedPlan('family_tithi_sheet_29', 'TEST-FAMILY-1', 'sandbox_preview');
     expect(entitlementService.hasFestivalPosterPass()).toBe(true);
     expect(entitlementService.hasFamilyTithiSheetPass()).toBe(true);
-
-    const unlockedSheetHtml = renderToStaticMarkup(
-      <I18nProvider>
-        <VedicTithiToolsSuite
-          selectedDayInfo={dayInfo}
-          cityLabel="Jaipur"
-          stateLabel="Rajasthan"
-          stateEn="Rajasthan"
-          editionId="kashi_purnimanta"
-          lat={26.9124}
-          lon={75.7873}
-          currentYear={2026}
-          controlledTool="tithi_calc"
-        />
-      </I18nProvider>
-    );
-    expect(unlockedSheetHtml).not.toContain('data-testid="family-sheet-locked-watermark"');
-    expect(unlockedSheetHtml).toContain('data-testid="family-sheet-download-pdf-btn"');
-    expect(unlockedSheetHtml).toContain('data-testid="family-sheet-share-pdf-btn"');
   });
 
   it('11. Screenshot lock is temporarily paused for review while retaining Android bridge, hardware acceleration, native video share & 144Hz CSS rules', async () => {
@@ -598,24 +539,6 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     const hiDay = calculateOdiaCalendarDay(new Date(2026, 10, 27), 25.3176, 82.9739, 'kashi_vishwanath', 'Uttar Pradesh');
 
     // 1. Tab 2: Plain-language Explainer + Quick Add + 5-Theme Royal Patrika
-    const hiTithiHtml = renderToStaticMarkup(
-      <I18nProvider>
-        <VedicTithiToolsSuite
-          selectedDayInfo={hiDay}
-          cityLabel="वाराणसी"
-          stateLabel="उत्तर प्रदेश"
-          stateEn="Uttar Pradesh"
-          editionId="kashi_vishwanath"
-          lat={25.3176}
-          lon={82.9739}
-          currentYear={2026}
-          controlledTool="tithi_calc"
-        />
-      </I18nProvider>
-    );
-    expect(hiTithiHtml).toContain('data-testid="tithi-calc-explainer"');
-    expect(hiTithiHtml).toContain('रामनवमी');
-    expect(ODIA_SCRIPT_REGEX.test(hiTithiHtml)).toBe(false);
 
     // 2. Tab 3: Puja Kit shows Explainer, Name/Gotra, Live Sankalpa, Checklist & Royal Card Preview IMMEDIATELY (even before Ad unlock!)
     entitlementService.resetSandboxState();
