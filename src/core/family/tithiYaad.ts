@@ -74,10 +74,14 @@ const validDate = (s: unknown): s is string => {
 function clean(list: unknown): TithiYaadEntry[] {
   if (!Array.isArray(list)) return [];
   const out: TithiYaadEntry[] = [];
+  const seen = new Set<string>();
   for (const x of list) {
     if (!x || typeof x !== 'object') continue;
     const e = x as Partial<TithiYaadEntry>;
     if (typeof e.id !== 'string' || typeof e.name !== 'string' || !e.name.trim()) continue;
+    // Two entries with one id would be edited and removed together
+    if (seen.has(e.id)) continue;
+    seen.add(e.id);
     if (e.kind !== 'janmatithi' && e.kind !== 'vivah' && e.kind !== 'shraddha') continue;
     if (!validDate(e.sourceDateStr)) continue;
     out.push({
@@ -99,9 +103,10 @@ export function loadTithiYaad(): TithiYaadEntry[] {
   if (readJson<boolean>(IMPORTED_KEY, false)) return [];
   const old = readJson<unknown[]>(FAMILY_SHEET_KEY, []);
   const copied = clean(
-    (Array.isArray(old) ? old : []).map((o) => {
+    (Array.isArray(old) ? old : []).map((o, i) => {
       const r = (o || {}) as { id?: string; name?: string; mode?: string; sourceDateStr?: string };
-      return { id: `cal-${r.id}`, name: r.name, kind: r.mode === 'shraddha' ? 'shraddha' : 'janmatithi', sourceDateStr: r.sourceDateStr, remind: true };
+      // An old entry without an id still gets its own one
+      return { id: typeof r.id === 'string' && r.id ? `cal-${r.id}` : `cal-${i}`, name: r.name, kind: r.mode === 'shraddha' ? 'shraddha' : 'janmatithi', sourceDateStr: r.sourceDateStr, remind: true };
     })
   );
   writeJson(IMPORTED_KEY, true);
