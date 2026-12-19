@@ -7,7 +7,7 @@
 // ============================================================================
 import { useEffect, useState } from 'react';
 
-export type ThemeId = 'divya-raat' | 'mandir-laal' | 'tulsi-van' | 'bhagwa-prabhat' | 'gangajal' | 'chandan-kesar';
+export type ThemeId = 'divya-raat' | 'mandir-laal' | 'tulsi-van' | 'neelkanth' | 'bhagwa-prabhat' | 'gangajal' | 'chandan-kesar' | 'kamal' | 'basanti';
 export type TextSizeId = 'sm' | 'md' | 'lg' | 'xl';
 export type ThreeDQuality = 'auto' | 'full' | 'lite';
 
@@ -44,6 +44,13 @@ export const THEMES: readonly ThemeMeta[] = [
     statusBar: '#0A1F17',
   },
   {
+    id: 'neelkanth',
+    mode: 'dark',
+    label: { or: 'ନୀଳକଣ୍ଠ', hi: 'नीलकंठ', en: 'Neelkanth Blue' },
+    swatch: { bg: '#071B33', accent: '#5EC8E8' },
+    statusBar: '#071B33',
+  },
+  {
     id: 'bhagwa-prabhat',
     mode: 'light',
     label: { or: 'ଗେରୁଆ ପ୍ରଭାତ', hi: 'भगवा प्रभात', en: 'Saffron Morning' },
@@ -63,6 +70,20 @@ export const THEMES: readonly ThemeMeta[] = [
     label: { or: 'ଚନ୍ଦନ କେଶର', hi: 'चंदन केसर', en: 'Sandal Gold' },
     swatch: { bg: '#F7E0B8', accent: '#9A4208' },
     statusBar: '#FFF3E3',
+  },
+  {
+    id: 'kamal',
+    mode: 'light',
+    label: { or: 'କମଳ', hi: 'कमल', en: 'Lotus Pink' },
+    swatch: { bg: '#FFE4ED', accent: '#B81858' },
+    statusBar: '#FFF1F5',
+  },
+  {
+    id: 'basanti',
+    mode: 'light',
+    label: { or: 'ବସନ୍ତୀ', hi: 'बसंती', en: 'Basanti Yellow' },
+    swatch: { bg: '#FFF0B4', accent: '#8A5C00' },
+    statusBar: '#FFF9DE',
   },
 ];
 
