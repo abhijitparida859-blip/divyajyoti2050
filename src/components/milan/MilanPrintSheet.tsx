@@ -1043,9 +1043,9 @@ export const MilanPrintSheet: React.FC<Props> = ({
                     <td>{pick(result.rajjuVedha.rajjuBride)} • {gotraBrideDisplay}</td>
                   </tr>
                   <tr>
-                    <td className="font-bold bg-amber-50/60">{langKey === 'or' ? 'ମାଙ୍ଗଳିକ ଓ ଦଶା' : langKey === 'hi' ? 'मांगलिक व दशा' : 'Manglik & Dasha'}</td>
-                    <td>{manglikLabel(result.groomSummary)} • {tGraha(result.dashaSync.groomDasha as any)}</td>
-                    <td>{manglikLabel(result.brideSummary)} • {tGraha(result.dashaSync.brideDasha as any)}</td>
+                    <td className="font-bold bg-amber-50/60">{langKey === 'or' ? 'ମାଙ୍ଗଳିକ' : langKey === 'hi' ? 'मांगलिक' : 'Manglik'}</td>
+                    <td>{manglikLabel(result.groomSummary)}</td>
+                    <td>{manglikLabel(result.brideSummary)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1201,7 +1201,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
         </div>
 
       {/* ================= EDITION B: PAGE 2 OF 2-PAGE LOVE MARRIAGE & FAMILY APPROVAL CERTIFICATE ================= */}
-      {edition === 'love_2p' && result.loveMarriageAnalysis && (
+      {edition === 'love_2p' && (
         <div className={`milan-sheet-page milan-sheet-page-2 ${activePageFilter !== 0 && activePageFilter !== 2 ? 'milan-page-screen-hidden' : ''}`}>
           <div className="milan-page-border-frame">
             <RoyalCornerOrnament pos="tl" />
@@ -1210,6 +1210,8 @@ export const MilanPrintSheet: React.FC<Props> = ({
             <RoyalCornerOrnament pos="br" />
             <div className="milan-page-content-fit">
               {runningBanner(2)}
+              {/* The love "soulmate %" section had no classical source (shastra check, 19 Dec 2026) */}
+              {result.loveMarriageAnalysis && (<>
 
               <div className="milan-sec-head milan-sec-head-royal" style={{ marginTop: 0 }}>
                 <span>
@@ -1259,6 +1261,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                 </tbody>
               </table>
 
+              </>)}
               {upcomingDates.length > 0 && (
                 <>
                   <div className="milan-sec-head milan-sec-head-teal">
@@ -1480,6 +1483,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
               <MilanChartsView result={result} printMode={true} compactPrint={true} />
 
               {/* Chapter 5: 6 life areas (health and children were removed, 19 Dec 2026) */}
+              {result.lifeDomains.length > 0 && (<>
               <div className="milan-sec-head milan-sec-head-teal">
                 <span>
                   {langKey === 'or'
@@ -1519,6 +1523,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                   ))}
                 </tbody>
               </table>
+              </>)}
             </div>
             {sealFooter(2)}
           </div>
@@ -1538,10 +1543,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
               <div className="milan-sec-head milan-sec-head-royal" style={{ marginTop: 0 }}>
                 <span>
                   {langKey === 'or'
-                    ? 'ଅଧ୍ୟାୟ ୬ — ସପ୍ତବିଧ ଦୋଷ ବିଚାର, ଖଣ୍ଡନ ଓ ଉପଚାର'
+                    ? 'ଅଧ୍ୟାୟ ୫ — ସପ୍ତବିଧ ଦୋଷ ବିଚାର, ଖଣ୍ଡନ ଓ ଉପଚାର'
                     : langKey === 'hi'
-                    ? 'अध्याय ६ — सप्तविध दोष जांच, परिहार एवं उपाय'
-                    : 'Chapter 6 — Comprehensive 7-Dosha Checks & Mitigations'}
+                    ? 'अध्याय ५ — सप्तविध दोष जांच, परिहार एवं उपाय'
+                    : 'Chapter 5 — Comprehensive 7-Dosha Checks & Mitigations'}
                 </span>
                 <span className="milan-sec-sub-light">
                   {langKey === 'or'
@@ -1592,10 +1597,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
                   <div className="milan-sec-head milan-sec-head-indigo">
                     <span>
                       {langKey === 'or'
-                        ? 'ଅଧ୍ୟାୟ ୭ — ବର ଓ କନ୍ୟାଙ୍କ ନବଗ୍ରହ ନିରୟଣ ସ୍ଫୁଟ ଓ ନବାଂଶ (D9)'
+                        ? 'ଅଧ୍ୟାୟ ୬ — ବର ଓ କନ୍ୟାଙ୍କ ନବଗ୍ରହ ନିରୟଣ ସ୍ଫୁଟ ଓ ନବାଂଶ (D9)'
                         : langKey === 'hi'
-                        ? 'अध्याय ७ — वर व कन्या की नवग्रह निरयन स्थिति व नवांश (D9)'
-                        : 'Chapter 7 — Partner 9-Planet Sidereal & Navamsha (D9) Table'}
+                        ? 'अध्याय ६ — वर व कन्या की नवग्रह निरयन स्थिति व नवांश (D9)'
+                        : 'Chapter 6 — Partner 9-Planet Sidereal & Navamsha (D9) Table'}
                     </span>
                     <span className="milan-sec-sub-light">
                       {langKey === 'or' ? 'ରାଶି • ଅଂଶ/ଭା • ନକ୍ଷତ୍ର • D9 (*ବକ୍ରୀ)' : langKey === 'hi' ? 'राशि • अंश/भा • नक्षत्र • D9 (*वक्री)' : 'Sign • Deg/H • Star • D9 (*Retro)'}
@@ -1686,24 +1691,28 @@ export const MilanPrintSheet: React.FC<Props> = ({
               <div className="milan-sec-head milan-sec-head-teal">
                 <span>
                   {langKey === 'or'
-                    ? 'ଅଧ୍ୟାୟ ୮ — ଦଶା ସମନ୍ୱୟ, ଗୁରୁ-ଶୁକ୍ର ଶୁଦ୍ଧ ବିବାହ ମୁହୂର୍ତ୍ତ ଓ ବୈଦିକ ଉପାୟ'
+                    ? 'ଅଧ୍ୟାୟ ୭ — ଗୁରୁ-ଶୁକ୍ର ଶୁଦ୍ଧ ବିବାହ ମୁହୂର୍ତ୍ତ ଓ ବୈଦିକ ଉପାୟ'
                     : langKey === 'hi'
-                    ? 'अध्याय ८ — दशा समन्वय, गुरु-शुक्र शुद्ध विवाह मुहूर्त व वैदिक उपाय'
-                    : 'Chapter 8 — Dasha Sync, Pure Vivaha Muhurtas & Vedic Remedies'}
+                    ? 'अध्याय ७ — गुरु-शुक्र शुद्ध विवाह मुहूर्त व वैदिक उपाय'
+                    : 'Chapter 7 — Pure Vivaha Muhurtas & Vedic Remedies'}
                 </span>
               </div>
 
               <div className="milan-note-box">
+{result.dashaSync && (
+<>
                 <b>{langKey === 'or' ? 'ବିଂଶୋତ୍ତରୀ ଦଶା:' : langKey === 'hi' ? 'विंशोत्तरी दशा:' : 'Dasha Sync:'}</b>{' '}
-                {pick(result.dashaSync.note)}
-                {result.dashaSync.nextTransitions.length > 0 && (
+                {pick(result.dashaSync!.note)}
+                {result.dashaSync!.nextTransitions.length > 0 && (
                   <span>
                     {' • '}
-                    {result.dashaSync.nextTransitions
+                    {result.dashaSync!.nextTransitions
                       .map(tr => `${tr.who === 'groom' ? result.groomName : result.brideName}: ${formatNumber(tr.date)} → ${tGraha(tr.to)}`)
                       .join(' | ')}
                   </span>
                 )}
+</>
+)}
                 {result.muhurta.dashaSandhiWarnings.length > 0 && (
                   <span>
                     {' • '}
@@ -1781,6 +1790,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
             {runningBanner(4)}
 
             {/* Chapter 9: Post-Marriage Married Life Forecast (Dampatya Jibana Phala) */}
+            {result.dampatyaForecast && (<>
             <div className="milan-sec-head milan-sec-head-royal" style={{ marginTop: 0 }}>
               <span>
                 {langKey === 'or'
@@ -1793,6 +1803,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                 {langKey === 'or' ? 'ଗ୍ରହ ଆଧାରିତ ଗଣନା' : langKey === 'hi' ? 'ग्रह आधारित गणना' : 'Chart-based Forecast'}
               </span>
             </div>
+            </>)}
 
             {result.dampatyaForecast && (
               <>
@@ -1926,10 +1937,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
                 <div className="milan-sec-head milan-sec-head-teal">
                   <span>
                     {langKey === 'or'
-                      ? 'ଅଧ୍ୟାୟ ୧୦ — ଶାସ୍ତ୍ରସମ୍ମତ ଦୋଷ ନିବାରଣ ଓ ଦାମ୍ପତ୍ୟ ସୁଖ ବିଧି'
+                      ? 'ଅଧ୍ୟାୟ ୮ — ଶାସ୍ତ୍ରସମ୍ମତ ଦୋଷ ନିବାରଣ ଓ ଦାମ୍ପତ୍ୟ ସୁଖ ବିଧି'
                       : langKey === 'hi'
-                      ? 'अध्याय १० — शास्त्रसम्मत दोष निवारण व दांपत्य सुख उपाय विधि'
-                      : 'Chapter 10 — Shastriya Dosha-Nivaran & Marital Harmony Protocol'}
+                      ? 'अध्याय ८ — शास्त्रसम्मत दोष निवारण व दांपत्य सुख उपाय विधि'
+                      : 'Chapter 8 — Shastriya Dosha-Nivaran & Marital Harmony Protocol'}
                   </span>
                   <span className="milan-sec-sub-light">
                     {result.shastricUpayaPlan.needsSpecialParihara

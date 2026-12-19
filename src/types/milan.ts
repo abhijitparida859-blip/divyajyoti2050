@@ -277,7 +277,7 @@ export interface AdvancedMilanResult {
   kalatraAnalysis?: KalatraAnalysis;
   loveMarriageAnalysis?: LoveMarriageAnalysis;
   lifeDomains: LifeDomainScore[];
-  dashaSync: DashaSyncInfo;
+  dashaSync?: DashaSyncInfo;
   doshaChecks: DoshaCheck[];
   compatibilityIndex: number; // 0-100 composite
   indexBreakdown?: CompatibilityIndexBreakdown;

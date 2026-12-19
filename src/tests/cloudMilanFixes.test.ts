@@ -33,7 +33,8 @@ describe('Kundali Milan fixes', () => {
     expect(pillars).not.toContain('longevity');
     const engine = readFileSync('src/core/milan/milan_engine.ts', 'utf8');
     expect(engine).not.toMatch(/caution for longevity|दीर्घायु हेतु|ଦୀର୍ଘାୟୁ ସାବଧାନତା|Progeny \$\{/);
-    expect(read('MilanPhoneHome.tsx')).toContain('6 parts of life');
+    // The life-area hub itself was removed in the shastra check (no classical source).
+    expect(read('MilanPhoneHome.tsx')).not.toContain("id: 'jeevan'");
   });
 
   it('with the birth time not known, keeps the gun and says Manglik is not sure', () => {
@@ -64,5 +65,32 @@ describe('Kundali Milan fixes', () => {
     expect(view).toContain('data-testid="milan-moon-shift"');
     expect(view).toMatch(/nakAt\('00:00'\) !== nakAt\('23:59'\)/);
     expect(read('MilanPrintSheet.tsx')).toContain("'पक्का नहीं'");
+  });
+
+  it('shastra check: shows only items with a classical basis', () => {
+    const r = calculateAdvancedMilan(groom, bride);
+    // Made-up scores are gone from the result
+    expect(r.lifeDomains).toEqual([]);
+    expect(r.dampatyaForecast).toBeUndefined();
+    expect(r.loveMarriageAnalysis).toBeUndefined();
+    expect(r.navamshaCompatibility).toBeUndefined();
+    expect(r.kalatraAnalysis).toBeUndefined();
+    expect(r.dashaSync).toBeUndefined();
+    expect(r.muhurta.dashaSandhiWarnings).toEqual([]);
+    expect(r.compatibilityIndex).toBe(r.percentage);
+    // Remedies with a made-up source are gone; the rest say they come from tradition
+    const ids = (r.shastricUpayaPlan?.items || []).map((u) => u.id);
+    for (const gone of ['gana_shanti', 'maitri_shanti', 'kalatra_blessing']) expect(ids).not.toContain(gone);
+    for (const u of r.shastricUpayaPlan?.items || []) expect(u.shastraRef.en).toMatch(/Traditional remedy/);
+    // Gotra is never guessed from the birth star
+    expect(r.gotra.gotraGroom).toBe('Not given');
+    const engine = readFileSync('src/core/milan/milan_engine.ts', 'utf8');
+    expect(engine).not.toContain('NAK_RISHI_NAMES');
+  });
+
+  it('share card has no made-up numbers or "authentic" claim', () => {
+    const card = read('ViralMilanCardModal.tsx');
+    expect(card).not.toMatch(/\?\? 70|\?\? 72|\?\? 75|AUTHENTIC|Soulmate Sync/);
+    expect(card).toContain('const heroPct = result.percentage;');
   });
 });

@@ -1063,10 +1063,8 @@ export const MilanMatchView: React.FC = () => {
 
   // ---- Zero-Overlap Hero Score Ring (Clean Flat 188x188 ViewBox) ----
   const loveAnalysis = result.loveMarriageAnalysis;
-  const activeHeroPct =
-    matchMode === 'love' && loveAnalysis
-      ? Math.max(0, Math.min(100, loveAnalysis.soulmateScore))
-      : Math.max(0, Math.min(100, result.compatibilityIndex));
+  // The ring shows the 36-gun Ashtakoot share only (no composite or "soulmate" index since 19 Dec 2026)
+  const activeHeroPct = Math.max(0, Math.min(100, result.percentage));
   const ringR = 76;
   const ringC = 2 * Math.PI * ringR;
   const ringOffset = ringC * (1 - activeHeroPct / 100);
@@ -1197,10 +1195,10 @@ export const MilanMatchView: React.FC = () => {
             <Heart className="w-4 h-4 shrink-0 fill-current" />
             <span>
               {language === 'or'
-                ? 'ପ୍ରେମ ବିବାହ ଓ ପରିବାର ସମ୍ମତି (Love Sync)'
+                ? 'ପ୍ରେମ ବିବାହ'
                 : language === 'hi'
-                ? 'प्रेम विवाह व परिवार सहमति (Love Sync)'
-                : 'Love Marriage & Couple Sync'}
+                ? 'प्रेम विवाह'
+                : 'Love marriage'}
             </span>
           </button>
         </div>
@@ -1645,24 +1643,16 @@ export const MilanMatchView: React.FC = () => {
                   <span className="text-base ml-0.5">%</span>
                 </div>
                 <div className="mt-1.5 text-[0.6875rem] font-extrabold leading-tight text-dj-text max-w-[116px]">
-                  {matchMode === 'love'
-                    ? (language === 'or' ? 'ପ୍ରେମ ଆତ୍ମୀୟତା' : language === 'hi' ? 'प्रेम आत्मीयता' : 'Soulmate Sync')
-                    : (language === 'or' ? 'ସମଗ୍ର ସୂଚକ' : language === 'hi' ? 'समग्र सूचक' : 'Holistic Index')}
+                  {language === 'or' ? 'ଅଷ୍ଟକୂଟ ଗୁଣ' : language === 'hi' ? 'अष्टकूट गुण' : 'Ashtakoot gun'}
                 </div>
               </div>
             </div>
             <div className="mt-1.5 text-[0.6875rem] text-dj-muted text-center leading-snug">
-              {matchMode === 'love'
-                ? (language === 'or'
-                    ? 'ଶୁକ୍ର-ମଙ୍ଗଳ + D9 + ଜୈମିନୀ UL'
-                    : language === 'hi'
-                    ? 'शुक्र-मंगल + D9 + जैमिनी UL'
-                    : 'Shukra-Mangala + D9 + Jaimini UL')
-                : (language === 'or'
-                    ? `ଗୁଣ ${formatNumber(result.percentage)}% + କ୍ଷେତ୍ର − ଦୋଷ`
-                    : language === 'hi'
-                    ? `गुण ${formatNumber(result.percentage)}% + क्षेत्र − दोष`
-                    : `Guna ${result.percentage}% + Domains − Dosha`)}
+              {language === 'or'
+                ? `${formatNumber(result.totalScore)} / ${formatNumber(36)} ଗୁଣ`
+                : language === 'hi'
+                ? `${formatNumber(result.totalScore)} / ${formatNumber(36)} गुण`
+                : `${result.totalScore} / 36 gun`}
             </div>
           </div>
 
@@ -2011,155 +2001,8 @@ export const MilanMatchView: React.FC = () => {
     </>
   );
 
-  const secLove = (
-    <>
-      {/* ============ LOVE MARRIAGE, SOULMATE & PARENTS-APPROVAL 5-CARD SECTION ============ */}
-      {loveAnalysis && (
-        <div
-          data-testid="milan-love-insights-section"
-          className="rounded-3xl border border-pink-400/35 bg-dj-surface p-4 sm:p-6 shadow-2xl space-y-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dj-line pb-3.5">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-pink-400/45 bg-pink-500/20 text-dj-pink shadow-inner">
-                <Heart className="h-5 w-5 fill-current" />
-              </span>
-              <div className="min-w-0">
-                <h3 className="text-sm sm:text-base font-black text-dj-text">
-                  {language === 'or'
-                    ? 'ପ୍ରେମ ବିବାହ, ଆତ୍ମୀୟତା ଓ ମାତା-ପିତା ସମ୍ମତି ବିଶ୍ଳେଷଣ (୫ମ-୭ମ-୯ମ ଓ ଜୈମିନୀ UL/DK)'
-                    : language === 'hi'
-                    ? 'प्रेम विवाह, आत्मीयता एवं माता-पिता सहमति विश्लेषण (५वें-७वें-९वें भाव व जैमिनी UL/DK)'
-                    : 'Love Marriage, Soulmate & Parents-Approval Insights (5th-7th-9th & Jaimini UL/DK)'}
-                </h3>
-                <p className="text-[11px] text-dj-pink/85">
-                  {language === 'or'
-                    ? `ପରିବାର ସହ କଥା ହେବାର ଶ୍ରେଷ୍ଠ ସମୟ: ${pick(loveAnalysis.bestApprovalMonths)}`
-                    : language === 'hi'
-                    ? `परिवार से विवाह चर्चा का श्रेष्ठ समय: ${pick(loveAnalysis.bestApprovalMonths)}`
-                    : `Best Window for Family / Parents Marriage Talk: ${pick(loveAnalysis.bestApprovalMonths)}`}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-pink-400/40 bg-pink-500/20 px-3 py-1 text-[11px] font-black text-dj-pink">
-                {language === 'or'
-                  ? `ଆତ୍ମୀୟତା: ${formatNumber(loveAnalysis.soulmateScore)}%`
-                  : language === 'hi'
-                  ? `आत्मीयता: ${formatNumber(loveAnalysis.soulmateScore)}%`
-                  : `Soulmate Sync: ${loveAnalysis.soulmateScore}%`}
-              </span>
-              <button
-                type="button"
-                data-testid="buy-milan-love-29-btn"
-                onClick={() => {
-                  setPdfEdition('love_2p');
-                  setPdfTheme('rose_prem');
-                  void downloadPdf();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 px-3.5 py-1.5 text-[11px] font-black text-white shadow-lg cursor-pointer hover:scale-[1.02] transition"
-              >
-                <Award className="w-3.5 h-3.5" />
-                <span>
-                  {entitlementService.getMilanPdfAccess('love_2p', milanPairKey).allowed
-                    ? (language === 'or' ? '୨P ପ୍ରେମ ବିବରଣୀ PDF' : language === 'hi' ? '२P प्रेम रिपोर्ट PDF' : 'Download 2P Love PDF')
-                    : (language === 'or' ? '₹୨୯ ପରିବାର ସମ୍ମତି PDF' : language === 'hi' ? '₹२९ परिवार सहमति PDF' : '₹29 Parents-Approval PDF')}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Parents Reassurance Positive Guidance */}
-          <div className="rounded-2xl border border-emerald-400/30 bg-dj-surface-2 px-4 py-3 text-xs leading-relaxed text-dj-good">
-            <span className="font-black text-dj-good mr-1.5">
-              {language === 'or' ? '💚 ଅଭିଭାବକ ଆଶ୍ୱାସନା:' : language === 'hi' ? '💚 अभिभावक आश्वासन:' : '💚 Parents & Elders Reassurance:'}
-            </span>
-            {pick(loveAnalysis.parentsReassurance)}
-          </div>
-
-          {/* First 2 Cards Always Free + Next 3 Cards Unlocked via Free 1-Ad or ₹29 / PRO */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {loveAnalysis.cards.slice(0, loveCardsUnlocked ? 5 : 2).map((card) => (
-              <div
-                key={card.id}
-                className="rounded-2xl border border-pink-300/20 bg-dj-surface-2 p-4 flex flex-col justify-between gap-2.5 hover:border-pink-400/45 transition"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-black text-dj-pink leading-snug">{pick(card.title)}</span>
-                    <span className="shrink-0 rounded-full bg-pink-500/20 border border-pink-400/40 px-2.5 py-0.5 text-[11px] font-black text-dj-accent">
-                      {formatNumber(card.score)}%
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-dj-line/60 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-pink-500 via-rose-400 to-amber-300"
-                      style={{ width: `${card.score}%` }}
-                    />
-                  </div>
-                  <p className="text-[0.6875rem] font-bold text-dj-accent/90">{pick(card.badge)}</p>
-                  <p className="text-[11px] leading-relaxed text-dj-text">{pick(card.body)}</p>
-                </div>
-                <div className="space-y-1 pt-2 border-t border-dj-line/[0.08]">
-                  <div className="text-[0.6875rem] font-semibold text-dj-good/90">✦ {pick(card.astroBasis)}</div>
-                </div>
-              </div>
-            ))}
-
-            {!loveCardsUnlocked && (
-              <div className="rounded-2xl border-2 border-dashed border-amber-400/45 bg-dj-accent/10 p-4 flex flex-col justify-between gap-3">
-                <div className="space-y-1.5">
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[0.6875rem] font-black text-dj-accent">
-                    <Lock className="w-3 h-3" />
-                    {language === 'or' ? '+୩ ଗୁପ୍ତ ପ୍ରେମ ଓ ପରିବାର କାର୍ଡ' : language === 'hi' ? '+३ विशेष प्रेम व परिवार कार्ड' : '+3 Deep Love & Family Cards'}
-                  </div>
-                  <h4 className="text-xs sm:text-sm font-black text-dj-text leading-snug">
-                    {language === 'or'
-                      ? 'ପରିବାର ସମ୍ମତି ସମୟ • କଳହ ଶାନ୍ତି ମନ୍ତ୍ର • ବିବାହ ପର ଭାଗ୍ୟୋଦୟ'
-                      : language === 'hi'
-                      ? 'परिवार सहमति योग • तकरार शांति मंत्र • विवाह पश्चात् भाग्योदय'
-                      : 'Parents-Approval Timing • Conflict Peace Mantra • Post-Wedding Bhagyodaya'}
-                  </h4>
-                  <p className="text-[11px] text-dj-text/85 leading-relaxed">
-                    {language === 'or'
-                      ? '୧ଟି ଛୋଟ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ପାଇଁ ମାଗଣାରେ ଅନଲକ୍ କରନ୍ତୁ, କିମ୍ବା ₹୨୯ ପରିବାର ସମ୍ମତି PDF ନିଅନ୍ତୁ!'
-                      : language === 'hi'
-                      ? '१ छोटा विज्ञापन देखकर २४ घंटे के लिए बिल्कुल मुफ्त अनलॉक करें, या ₹२९ परिवार सहमति PDF लें!'
-                      : 'Watch 1 short sponsored ad to unlock all 3 cards FREE for 24 hours, or get the ₹29 Report PDF!'}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    data-testid="unlock-milan-love-ad-btn"
-                    onClick={() =>
-                      setRewardModal({
-                        open: true,
-                        passKey: 'milan_love_unlock',
-                        title:
-                          language === 'or'
-                            ? 'ସମସ୍ତ ୫ଟି ପ୍ରେମ ଓ ପରିବାର ସମ୍ମତି କାର୍ଡ ମାଗଣାରେ ଅନଲକ୍ କରନ୍ତୁ'
-                            : language === 'hi'
-                            ? 'सभी ५ प्रेम विवाह व परिवार सहमति कार्ड निःशुल्क अनलॉक करें'
-                            : 'Unlock All 5 Love Marriage & Parents-Approval Cards Free',
-                      })
-                    }
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 px-3 py-2 text-[11px] font-black text-cosmic-950 shadow cursor-pointer hover:scale-[1.02] transition"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>
-                      {language === 'or' ? 'ମାଗଣା ଅନଲକ୍ (୧ ବିଜ୍ଞାପନ)' : language === 'hi' ? 'मुफ्त अनलॉक (१ विज्ञापन)' : 'Unlock Free (1 Ad)'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </>
-  );
+  // Removed on 19 Dec 2026: the life-area and love-marriage scores have no basis in the Muhurta texts.
+  const secLove: React.ReactNode = null;
 
   const secChakras = (
     <>
@@ -2409,38 +2252,8 @@ export const MilanMatchView: React.FC = () => {
     </>
   );
 
-  const secDomains = (
-    <>
-      {/* ============ LIFE DOMAIN SCORES ============ */}
-      <div className="bg-dj-surface-2 border border-dj-accent/25 rounded-2xl p-5 shadow-xl">
-        <h3 className="text-sm font-bold text-dj-text flex items-center gap-2 mb-4">
-          <TrendingUp className="w-4 h-4 text-dj-accent" />
-          {language === 'or' ? 'ଜୀବନ କ୍ଷେତ୍ର ମେଳକ' : language === 'hi' ? 'जीवन क्षेत्र अनुकूलता' : 'Life-Domain Compatibility'}
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
-          {result.lifeDomains.map(d => {
-            const Icon = domIcon[d.key] || Star;
-            return (
-              <div key={d.key} className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-dj-accent/15 border border-dj-accent/30 flex items-center justify-center shrink-0">
-                  <Icon className="w-4 h-4 text-dj-accent" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between text-[11px] mb-1">
-                    <span className="font-bold text-dj-text truncate">{pick(d.label)}</span>
-                    <span className="font-extrabold text-dj-accent">{formatNumber(d.score)}%</span>
-                  </div>
-                  <div className="w-full bg-dj-line/60 rounded-full h-1.5 overflow-hidden">
-                    <div className={`h-full rounded-full bg-gradient-to-r ${sevColor(d.score >= 70 ? 'good' : d.score >= 45 ? 'mixed' : 'dosha')}`} style={{ width: `${d.score}%`, transition: 'width .6s ease' }} />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </>
-  );
+  // Removed on 19 Dec 2026: the life-area and love-marriage scores have no basis in the Muhurta texts.
+  const secDomains: React.ReactNode = null;
 
   const secGraphs = (
     <>
@@ -2551,18 +2364,19 @@ export const MilanMatchView: React.FC = () => {
           </div>
         </div>
 
+{result.dashaSync && (
         <div className="bg-dj-surface-2 border border-dj-accent/25 rounded-2xl p-4 shadow-xl">
           <h4 className="text-xs font-bold text-dj-accent flex items-center gap-1.5 mb-2">
             <Clock className="w-3.5 h-3.5" />
             {language === 'or' ? 'ଦଶା ସମନ୍ୱୟ' : language === 'hi' ? 'दशा समन्वय' : 'Dasha Sync'}
           </h4>
           <div className="space-y-1 text-[11px] text-dj-text/85">
-            <div>{result.groomName}: <b className="text-dj-accent">{tGraha(result.dashaSync.groomDasha as any)}</b></div>
-            <div>{result.brideName}: <b className="text-dj-accent">{tGraha(result.dashaSync.brideDasha as any)}</b></div>
-            <p className="text-[0.6875rem] text-dj-muted mt-1">{pick(result.dashaSync.note)}</p>
-            {result.dashaSync.nextTransitions.length > 0 && (
+            <div>{result.groomName}: <b className="text-dj-accent">{tGraha(result.dashaSync!.groomDasha as any)}</b></div>
+            <div>{result.brideName}: <b className="text-dj-accent">{tGraha(result.dashaSync!.brideDasha as any)}</b></div>
+            <p className="text-[0.6875rem] text-dj-muted mt-1">{pick(result.dashaSync!.note)}</p>
+            {result.dashaSync!.nextTransitions.length > 0 && (
               <div className="pt-1 text-[0.6875rem] text-dj-accent/80 space-y-0.5 border-t border-dj-line/[0.06]">
-                {result.dashaSync.nextTransitions.map((tr, i) => (
+                {result.dashaSync!.nextTransitions.map((tr, i) => (
                   <div key={i}>
                     {tr.who === 'groom' ? result.groomName : result.brideName}: {formatNumber(tr.date)} → {tGraha(tr.to as any)}
                   </div>
@@ -2571,6 +2385,7 @@ export const MilanMatchView: React.FC = () => {
             )}
           </div>
         </div>
+        )}
       </div>
     </>
   );

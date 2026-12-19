@@ -21,8 +21,8 @@ describe('Advanced Milan Engine (real charts)', () => {
   });
 
   it('computes 8 life domains, 7 dosha checks, composite index in 0-100', () => {
-    // Health and children scores were removed on the owner's word (19 Dec 2026): no made-up data
-    expect(r.lifeDomains.length).toBe(6);
+    // Shastra check (19 Dec 2026): the life-area scores have no classical source, so none are shown
+    expect(r.lifeDomains.length).toBe(0);
     expect(r.doshaChecks.length).toBe(7);
     r.lifeDomains.forEach(d => {
       expect(d.score).toBeGreaterThanOrEqual(0);
@@ -99,11 +99,8 @@ describe('Advanced Milan Engine (real charts)', () => {
     expect(r.brideSummary?.navamshaLagnaSign).toBeTruthy();
     expect(r.groomSummary?.planets.every(p => Boolean(p.navamshaSign))).toBe(true);
     expect(r.brideSummary?.planets.every(p => Boolean(p.navamshaSign))).toBe(true);
-    expect(r.navamshaCompatibility).toBeDefined();
-    expect(r.navamshaCompatibility!.score).toBeGreaterThanOrEqual(0);
-    expect(r.navamshaCompatibility!.score).toBeLessThanOrEqual(100);
-    expect(/[\u0900-\u097F]/.test(r.navamshaCompatibility!.note.or)).toBe(false);
-    expect(/[\u0B00-\u0B7F]/.test(r.navamshaCompatibility!.note.hi)).toBe(false);
+    // The D9 placements stay (real chart data); the made-up D9 "compatibility %" was removed (19 Dec 2026)
+    expect(r.navamshaCompatibility).toBeUndefined();
   });
 
   it('computes real upcoming Vivaha Muhurta dates from ephemeris with clean localization', () => {
@@ -201,16 +198,10 @@ describe('Advanced Milan Engine (real charts)', () => {
   });
 
   it('computes real 7th-house Kalatra Analysis, Guru-Shukra-pure Muhurtas & transparent indexBreakdown', () => {
-    expect(r.kalatraAnalysis).toBeDefined();
-    expect(r.kalatraAnalysis!.score).toBeGreaterThanOrEqual(10);
-    expect(r.kalatraAnalysis!.score).toBeLessThanOrEqual(100);
-    expect(/[\u0900-\u097F]/.test(r.kalatraAnalysis!.note.or)).toBe(false);
-    expect(/[\u0B00-\u0B7F]/.test(r.kalatraAnalysis!.note.hi)).toBe(false);
-
-    expect(r.indexBreakdown).toBeDefined();
-    const bd = r.indexBreakdown!;
-    const expectedIdx = Math.max(0, Math.min(100, Math.round(bd.gunaPct * 0.6 + bd.domainAvg * 0.4 - bd.doshaPenalty)));
-    expect(r.compatibilityIndex).toBe(expectedIdx);
+    // Kalatra % and the composite index had no classical source; the index is now the plain Guna %
+    expect(r.kalatraAnalysis).toBeUndefined();
+    expect(r.indexBreakdown).toBeUndefined();
+    expect(r.compatibilityIndex).toBe(r.percentage);
 
     // Every upcoming Vivaha date carries real Guru-Shukra Udaya purity verification
     r.muhurta.upcomingVivahaDates?.forEach(m => {
@@ -265,18 +256,9 @@ describe('Advanced Milan Engine (real charts)', () => {
   });
 
   it('computes real Post-Marriage Dampatya Forecast & Shastriya Dosha-Nivaran Upaya Protocol without script leakage', () => {
-    expect(r.dampatyaForecast).toBeDefined();
-    // Children and lifespan pillars were removed on the owner's word (19 Dec 2026)
-    expect(r.dampatyaForecast!.pillars.length).toBe(3);
-    expect(r.dampatyaForecast!.timelinePhases.length).toBe(3);
-    r.dampatyaForecast!.pillars.forEach(p => {
-      expect(p.score).toBeGreaterThanOrEqual(0);
-      expect(p.score).toBeLessThanOrEqual(100);
-      expect(/[\u0900-\u097F]/.test(p.prediction.or)).toBe(false);
-      expect(/[\u0B00-\u0B7F]/.test(p.prediction.hi)).toBe(false);
-    });
+    // The after-marriage forecast had no classical source and was removed (19 Dec 2026)
+    expect(r.dampatyaForecast).toBeUndefined();
     expect(r.shastricUpayaPlan).toBeDefined();
-    expect(r.shastricUpayaPlan!.items.length).toBeGreaterThanOrEqual(2);
     r.shastricUpayaPlan!.items.forEach(item => {
       expect(/[\u0900-\u097F]/.test(item.ritual.or)).toBe(false);
       expect(/[\u0B00-\u0B7F]/.test(item.ritual.hi)).toBe(false);
@@ -312,8 +294,8 @@ describe('Advanced Milan Engine (real charts)', () => {
       expect(res.totalScore).toBeGreaterThanOrEqual(0);
       expect(res.totalScore).toBeLessThanOrEqual(36);
       expect(Number.isFinite(res.compatibilityIndex)).toBe(true);
-      expect(res.dampatyaForecast?.pillars.length).toBe(3);
-      expect(res.shastricUpayaPlan?.items.length).toBeGreaterThanOrEqual(2);
+      expect(res.dampatyaForecast).toBeUndefined();
+      expect(Array.isArray(res.shastricUpayaPlan?.items)).toBe(true);
     }
   });
 });
