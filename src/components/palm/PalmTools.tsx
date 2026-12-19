@@ -1,6 +1,6 @@
 // The tool screens of the Palm page. Each one shows what the reading holds, lets the user change
 // it (the change is marked "you picked"), and gives the book's view with the book and place.
-import React from 'react';
+import React, { useState } from 'react';
 import { BookOpen, ExternalLink, FileText, Heart, MessageCircle, Trash2 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import type { HastaType, ParvatKey, RekhaKey, RekhaObs, ParvatObs } from './palmShastra1';
@@ -423,34 +423,70 @@ export const PatrikaTool: React.FC<{ lang: Lang; reading: PalmReading; onPdf: ()
   </div>
 );
 
-export const HistoryTool: React.FC<{ lang: Lang; list: PalmReading[]; currentId?: string; onOpen: (r: PalmReading) => void; onClear: () => void; fmtDate: (d: string) => string }> = ({ lang, list, currentId, onOpen, onClear, fmtDate }) => (
-  <div className="space-y-2" data-testid="palm-history">
-    {list.length === 0 && <div className={`${card} text-sm text-dj-muted`}>{L(lang, { or: 'ଏପର୍ଯ୍ୟନ୍ତ କିଛି ନାହିଁ।', hi: 'अभी कुछ नहीं।', en: 'Nothing yet.' })}</div>}
-    {list.map(r => (
-      <button
-        key={r.id}
-        type="button"
-        onClick={() => onOpen(r)}
-        aria-current={r.id === currentId}
-        className={`flex w-full min-h-[3.25rem] items-center gap-3 rounded-2xl border p-2.5 text-left cursor-pointer ${r.id === currentId ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'}`}
-      >
-        {r.photo ? <img src={r.photo} alt="" className="h-12 w-9 shrink-0 rounded-lg object-cover" /> : <span className="h-12 w-9 shrink-0 rounded-lg bg-dj-surface-2" />}
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold text-dj-text">
-            {fmtDate(r.date)} · {L(lang, HAND_LABEL[r.hand])}
+export const HistoryTool: React.FC<{ lang: Lang; list: PalmReading[]; currentId?: string; onOpen: (r: PalmReading) => void; onClear: () => void; fmtDate: (d: string) => string }> = ({ lang, list, currentId, onOpen, onClear, fmtDate }) => {
+  // "Delete all" asks once more before anything is removed (owner Abhi's yes, 19 Dec 2026).
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="space-y-2" data-testid="palm-history">
+      {list.length === 0 && <div className={`${card} text-sm text-dj-muted`}>{L(lang, { or: 'ଏପର୍ଯ୍ୟନ୍ତ କିଛି ନାହିଁ।', hi: 'अभी कुछ नहीं।', en: 'Nothing yet.' })}</div>}
+      {list.map(r => (
+        <button
+          key={r.id}
+          type="button"
+          onClick={() => onOpen(r)}
+          aria-current={r.id === currentId}
+          className={`flex w-full min-h-[3.25rem] items-center gap-3 rounded-2xl border p-2.5 text-left cursor-pointer ${r.id === currentId ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'}`}
+        >
+          {r.photo ? <img src={r.photo} alt="" className="h-12 w-9 shrink-0 rounded-lg object-cover" /> : <span className="h-12 w-9 shrink-0 rounded-lg bg-dj-surface-2" />}
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold text-dj-text">
+              {fmtDate(r.date)} · {L(lang, HAND_LABEL[r.hand])}
+            </span>
+            <span className="block truncate text-xs text-dj-muted">{readingSummary(lang, r)}</span>
           </span>
-          <span className="block truncate text-xs text-dj-muted">{readingSummary(lang, r)}</span>
-        </span>
-      </button>
-    ))}
-    {list.length > 0 && (
-      <button type="button" data-testid="palm-history-clear" onClick={onClear} className="flex min-h-[2.75rem] items-center gap-2 rounded-xl px-2 text-sm font-semibold text-dj-bad cursor-pointer">
-        <Trash2 className="h-4 w-4" aria-hidden="true" />
-        {L(lang, { or: 'ସବୁ ପଢ଼ା ଓ ଫଟୋ ଡିଲିଟ୍ କରନ୍ତୁ', hi: 'सारी पढ़ाई और फोटो मिटाएँ', en: 'Delete all readings and photos' })}
-      </button>
-    )}
-  </div>
-);
+        </button>
+      ))}
+      {list.length > 0 && !confirming && (
+        <button type="button" data-testid="palm-history-clear" onClick={() => setConfirming(true)} className="flex min-h-[2.75rem] items-center gap-2 rounded-xl px-2 text-sm font-semibold text-dj-bad cursor-pointer">
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+          {L(lang, { or: 'ସବୁ ପଢ଼ା ଓ ଫଟୋ ଡିଲିଟ୍ କରନ୍ତୁ', hi: 'सारी पढ़ाई और फोटो मिटाएँ', en: 'Delete all readings and photos' })}
+        </button>
+      )}
+      {list.length > 0 && confirming && (
+        <div data-testid="palm-history-confirm" role="alertdialog" className="space-y-2 rounded-2xl border border-dj-bad/40 bg-dj-bad/10 p-3">
+          <p className="text-sm font-semibold leading-snug text-dj-text">
+            {L(lang, {
+              or: `${String(list.length).replace(/[0-9]/g, d => '୦୧୨୩୪୫୬୭୮୯'[Number(d)])}ଟି ପଢ଼ା ଓ ସେମାନଙ୍କ ଫଟୋ ଏହି ଫୋନରୁ ସବୁଦିନ ପାଇଁ ଡିଲିଟ୍ ହେବ। ପକ୍କା?`,
+              hi: `${list.length} पढ़ाई और उनकी फोटो इस फ़ोन से हमेशा के लिए मिट जाएँगी। पक्का?`,
+              en: `${list.length} readings and their photos will be deleted from this phone for good. Are you sure?`,
+            })}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="palm-history-confirm-yes"
+              onClick={() => {
+                setConfirming(false);
+                onClear();
+              }}
+              className="min-h-[2.75rem] rounded-xl bg-dj-bad px-3 text-sm font-bold text-dj-on-accent cursor-pointer"
+            >
+              {L(lang, { or: 'ହଁ, ସବୁ ଡିଲିଟ୍', hi: 'हाँ, सब मिटाएँ', en: 'Yes, delete all' })}
+            </button>
+            <button
+              type="button"
+              data-testid="palm-history-confirm-no"
+              onClick={() => setConfirming(false)}
+              className="min-h-[2.75rem] rounded-xl border border-dj-line bg-dj-surface px-3 text-sm font-semibold text-dj-text cursor-pointer"
+            >
+              {L(lang, { or: 'ନା, ରଖନ୍ତୁ', hi: 'नहीं, रहने दें', en: 'No, keep them' })}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const SourcesTool: React.FC<{ lang: Lang }> = ({ lang }) => (
   <div className="space-y-3" data-testid="palm-sources">

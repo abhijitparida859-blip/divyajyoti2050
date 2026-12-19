@@ -20,7 +20,14 @@ Branch `cloud/palm-check` (base `feature/greeting-prices`). CLOUD_KAAM.md task 3
 | 5 | Sources: har arth mein granth aur jagah; aayu, rog, santaan nahi; arth na badlein | theek (test: har rekha / parvat ka granth aur jagah teeno bhasha mein; hath ke beech ka hissa jaan-boojh kar bina arth). Koi arth nahi badla |
 | 6 | 3D haath: ghoome, sirf jaane hue item, WebGL na ho to sthir chitra | sudhara: WebGL na ho to "3D hasth load ho raha hai…" **hamesha** chalta rehta tha, kuch nahi dikhta. Ab sthir haath ka chitra aur ek line teeno bhasha mein. 3D ke 5 chhote view button ab 44 px tap area (dikhawat wahi) |
 | 7 | PDF (2 page) aur card: screen jaisa, kuch kata nahi, teeno bhasha, lamba naam | sudhara: PDF mein bina space ka lamba naam sheet se bahar ja sakta tha; ab tootkar agli line. Card ka naam pehle se chhota hokar fit hota hai (theek) |
-| 8 | Purani padhai: khulein, mitein, zyada se zyada 12, photo sirf phone par | theek (test: 12 se zyada nahi). Note: "sab mitao" ek hi tap mein sab mita deta hai, poochta nahi |
+| 8 | Purani padhai: khulein, mitein, zyada se zyada 12, photo sirf phone par | theek (test: 12 se zyada nahi). **jodaa (owner ki haan)**: "sab mitao" ab pehle "पक्का?" poochta hai |
+
+## Owner ki haan se joda gaya feature (19 Dec 2026)
+**Local Claude Code ke liye:** maine owner Abhi se poocha, unhone 19 Dec ko seedhe haan kaha (voice call par), isliye
+CLOUD_KAAM.md ka "naya feature mat jodo" niyam **sirf is ek cheez** ke liye chhoda:
+- **"Sab mitao" se pehle pakka karna**: Purani padhai mein "सारी पढ़ाई और फोटो मिटाएँ" dabane par ab kuch nahi mitta;
+  ek laal box aata hai "N पढ़ाई और उनकी फोटो इस फ़ोन से हमेशा के लिए मिट जाएँगी। पक्का?" (teeno bhasha) aur do button:
+  "हाँ, सब मिटाएँ" (tabhi mitta hai) aur "नहीं, रहने दें". Code: `HistoryTool` (`PalmTools.tsx`). Test: `cloudPalmCheck.test.tsx`.
 
 ## Theek ki gayi galtiyan (ek line har)
 1. Scan band karne par der se khula camera turant band (`PalmScanScreen` `alive`).
@@ -32,14 +39,13 @@ Branch `cloud/palm-check` (base `feature/greeting-prices`). CLOUD_KAAM.md task 3
 7. PDF par lamba naam toot kar likha jaata hai.
 
 ## Baaki (aur kyon)
-- "Sab padhai aur photo mitao" bina poochhe sab mita deta hai. Ek "pakka?" kadam naya UI hai; aap kahein to jod dein.
 - Hindi mein Palm page 0-9 ank likhta hai (`readingSummary` jaan-boojh kar), jabki baaki app Hindi mein Devanagari ank. Ek niyam tay karein.
 - CLOUD_KAAM kehta hai "page par disclaimer nahi", par Palm par 18 Dec ko aapke kehne par notice (trust card) rakha gaya. Maine nahi hataya; aap tay karein.
 - `PalmHero3D.tsx` mein `usePalmCamera` (front camera) kahin use nahi hota. Hataana safai hai, galti nahi; chhoda.
 - 3D haath reduced motion mein bhi apne-aap ghoomta hai; band karne ka button hai.
 
 ## Behtar banane ke 8 vichar (sabse kaam ka pehle)
-1. "Sab mitao" se pehle ek "pakka?" kadam, aur ek-ek purani padhai mitane ka button.
+1. Ek-ek purani padhai mitane ka button ("sab mitao" ka "pakka?" ab jud gaya).
 2. Do padhai (daayan / baayan haath ya do tareekh) aamne-saamne dekhna.
 3. Scan ke baad har rekha par "kya yeh sahi hai? haan / badlo" ka chhota kram, taaki anumaan jaldi pakka ho.
 4. PDF mein photo par rekhaon ka chitra (sirf jo photo ne dekha).
@@ -67,5 +73,5 @@ Scan ke beech koi ad nahi.
 
 ## Tests
 - `npx tsc --noEmit`: theek
-- `npx vitest run`: 169 files, 1116 tests pass (pehle 1107; 9 naye)
+- `npx vitest run`: 169 files, 1117 tests pass (pehle 1107; 10 naye, pakka wala milakar)
 - `npm run build`: theek (sirf purani chunk-size chetavni)

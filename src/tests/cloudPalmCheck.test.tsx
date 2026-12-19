@@ -105,3 +105,30 @@ describe('Palm cloud check (CLOUD_KAAM task 3)', () => {
     expect(list[0].id).toBe(`r${PALM_MAX_READINGS + 2}`);
   });
 });
+
+describe('Palm: confirm before deleting all readings (added on the owner Abhi’s yes, 19 Dec 2026)', () => {
+  it('the first tap only asks; nothing is deleted until "Yes, delete all"', async () => {
+    const React = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { HistoryTool } = await import('../components/palm/PalmTools');
+    const html = renderToStaticMarkup(
+      React.createElement(HistoryTool, {
+        lang: 'hi',
+        list: [blankReading('right')],
+        onOpen: () => {},
+        onClear: () => {},
+        fmtDate: (d: string) => d,
+      }),
+    );
+    expect(html).toContain('palm-history-clear');
+    expect(html).not.toContain('palm-history-confirm');
+    const src = read('components/palm/PalmTools.tsx');
+    const tool = src.slice(src.indexOf('export const HistoryTool'), src.indexOf('export const SourcesTool'));
+    expect(tool).toContain("data-testid=\"palm-history-clear\" onClick={() => setConfirming(true)}");
+    // onClear runs only from the yes button
+    expect(tool.match(/onClear\(\)/g)?.length).toBe(1);
+    const yes = tool.slice(tool.indexOf('palm-history-confirm-yes'), tool.indexOf('palm-history-confirm-no'));
+    expect(yes).toContain('onClear();');
+    for (const w of ['पक्का?', 'Are you sure?', 'ପକ୍କା?', 'हाँ, सब मिटाएँ', 'Yes, delete all', 'ହଁ, ସବୁ ଡିଲିଟ୍', 'नहीं, रहने दें', 'No, keep them', 'ନା, ରଖନ୍ତୁ']) expect(tool).toContain(w);
+  });
+});
