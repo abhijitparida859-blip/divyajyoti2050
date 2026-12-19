@@ -72,7 +72,7 @@ export const MILAN_HUBS: MilanHub[] = [
     icon: Star,
     tools: [
       { id: 'kootas', label: { or: '୮ କୁଟ', hi: '८ कूट', en: '8 Kootas' }, icon: Star },
-      { id: 'extras', label: { or: 'ରଜ୍ଜୁ, ଗୋତ୍ର ଓ ଦଶା', hi: 'रज्जु, गोत्र व दशा', en: 'Rajju, Gotra & Dasha' }, icon: ScrollText },
+      { id: 'extras', label: { or: 'ରଜ୍ଜୁ, ବେଧ ଓ ଗୋତ୍ର', hi: 'रज्जु, वेध व गोत्र', en: 'Rajju, Vedha & Gotra' }, icon: ScrollText },
     ],
   },
   {
@@ -96,23 +96,6 @@ export const MILAN_HUBS: MilanHub[] = [
       { id: 'planets', label: { or: '୯ ଗ୍ରହ', hi: '९ ग्रह', en: '9 planets' }, icon: Orbit },
       { id: 'sky3d', label: { or: '3D ଆକାଶ', hi: '3D आकाश', en: '3D sky' }, icon: Sparkles },
     ],
-  },
-  {
-    id: 'jeevan',
-    title: { or: 'ଦାମ୍ପତ୍ୟ ଜୀବନ', hi: 'दांपत्य जीवन', en: 'Married life' },
-    tone: 'good',
-    icon: HeartHandshake,
-    tools: [
-      { id: 'domains', label: { or: 'ଜୀବନର ୮ ଦିଗ', hi: 'जीवन के ८ पहलू', en: '8 parts of life' }, icon: LineChart },
-      { id: 'dampatya', label: { or: 'ବିବାହ ପରେ', hi: 'विवाह के बाद', en: 'After marriage' }, icon: HeartHandshake },
-    ],
-  },
-  {
-    id: 'prem',
-    title: { or: 'ପ୍ରେମ ବିବାହ', hi: 'प्रेम विवाह', en: 'Love marriage' },
-    tone: 'plum',
-    icon: Heart,
-    tools: [{ id: 'love', label: { or: 'ପ୍ରେମ ଓ ପରିବାର ସମ୍ମତି', hi: 'प्रेम व परिवार सहमति', en: 'Love & family' }, icon: Heart }],
   },
   {
     id: 'muhurta',
