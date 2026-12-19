@@ -5,7 +5,7 @@
 //  (MainActivity.java), which also says for certain whether the phone has a compass.
 //  Elsewhere the browser's orientation events are used; browsers give them only on https.
 // ============================================================================
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Fired (on window) to open the full-screen compass; App.tsx listens. */
 export const OPEN_COMPASS_EVENT = 'divyajyoti:open-compass';
@@ -61,8 +61,22 @@ export function wholeDegree(angle: number): number {
   return ((Math.round(angle) % 360) + 360) % 360;
 }
 
-const SMOOTHING = 0.25;
+/** How fast the shown dial catches up with the sensor: about 63 % of the way in this many ms. */
+export const FOLLOW_MS = 80;
+/** The degree number and the facing card change at most this often; the dial itself moves every frame. */
+export const TEXT_EVERY_MS = 120;
 const TILT_LIMIT = 50;
+
+/**
+ * One animation frame: moves the shown angle toward the sensor's angle by the time that passed,
+ * so the dial glides at the screen's own frame rate instead of jumping once per sensor reading.
+ */
+export function easeToward(shown: number, target: number, dtMs: number, followMs = FOLLOW_MS): number {
+  if (!(dtMs > 0)) return shown;
+  const k = 1 - Math.exp(-Math.min(dtMs, 250) / followMs);
+  const next = shown + (target - shown) * k;
+  return Math.abs(target - next) < 0.05 ? target : next;
+}
 
 export interface CompassReading {
   state: CompassState;
@@ -76,8 +90,14 @@ export interface CompassReading {
   start: () => void;
 }
 
-export function useCompass(autoStart: boolean): CompassReading {
+/**
+ * @param onFrame called on every animation frame with the running angle while the compass is on;
+ *   the full-screen compass turns its dial there directly, without a React render per frame.
+ */
+export function useCompass(autoStart: boolean, onFrame?: (angle: number) => void): CompassReading {
   const [state, setState] = useState<CompassState>('off');
+  const onFrameRef = useRef(onFrame);
+  onFrameRef.current = onFrame;
   const [angle, setAngle] = useState(0);
   const [tilted, setTilted] = useState(false);
   const [weak, setWeak] = useState(false);
@@ -85,17 +105,47 @@ export function useCompass(autoStart: boolean): CompassReading {
 
   useEffect(() => {
     if (!listening || typeof window === 'undefined') return;
-    let smooth: number | null = null;
-    let shown = NaN;
+    // target: the sensor's latest heading as a running angle (it goes past 360, never jumps back).
+    // shown: where the dial is now; one animation frame at a time it glides to target.
+    let target: number | null = null;
+    let shown = 0;
+    let lastFrame = 0;
+    let lastText = 0;
+    let textAngle = NaN;
+    let frame = 0;
+    const raf = typeof window.requestAnimationFrame === 'function' ? window.requestAnimationFrame.bind(window) : null;
+    const tick = (t: number) => {
+      frame = 0;
+      if (target === null) return;
+      // After a rest the loop starts again with one normal frame, so the dial does not jump.
+      shown = easeToward(shown, target, lastFrame ? t - lastFrame : 16);
+      lastFrame = t;
+      onFrameRef.current?.(shown);
+      if (t - lastText >= TEXT_EVERY_MS && shown !== textAngle) {
+        lastText = t;
+        textAngle = shown;
+        setAngle(shown);
+      }
+      // Keep going while the dial is still on its way; a new reading starts the loop again.
+      if (shown !== target || shown !== textAngle) frame = raf ? raf(tick) : 0;
+      else lastFrame = 0;
+    };
     const onReading = (h: number, pitch: number, roll: number) => {
       window.clearTimeout(timer);
       setState('on');
-      smooth = smooth === null ? h : smooth + angleStep(smooth, h) * SMOOTHING;
-      if (Number.isNaN(shown) || Math.abs(smooth - shown) >= 0.7) {
-        shown = smooth;
-        setAngle(smooth);
+      if (target === null) shown = h;
+      target = target === null ? h : target + angleStep(target, h);
+      if (!raf) {
+        shown = target;
+        setAngle(shown);
+      } else if (!frame) {
+        frame = raf(tick);
       }
       setTilted(Math.abs(pitch) > TILT_LIMIT || Math.abs(roll) > TILT_LIMIT);
+    };
+    const stopFrames = () => {
+      if (frame && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(frame);
+      frame = 0;
     };
     const screenAngle = () => window.screen?.orientation?.angle ?? 0;
     const timer = window.setTimeout(() => setState('missing'), 2500);
@@ -110,6 +160,7 @@ export function useCompass(autoStart: boolean): CompassReading {
       native.start();
       return () => {
         window.clearTimeout(timer);
+        stopFrames();
         native.stop();
         delete w.__djOnCompass;
       };
@@ -124,6 +175,7 @@ export function useCompass(autoStart: boolean): CompassReading {
     window.addEventListener('deviceorientation', onEvent);
     return () => {
       window.clearTimeout(timer);
+      stopFrames();
       window.removeEventListener('deviceorientationabsolute', onEvent);
       window.removeEventListener('deviceorientation', onEvent);
     };
