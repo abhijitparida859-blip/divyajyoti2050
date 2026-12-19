@@ -217,6 +217,9 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                         }
                         pendingGeoOrigin = origin;
                         pendingGeoCallback = callback;
+                        // Remember that Android was asked once: after a "Don't allow" with no
+                        // second chance, status() can then say "denied" instead of "prompt".
+                        getSharedPreferences("dj_location", MODE_PRIVATE).edit().putBoolean("asked", true).apply();
                         requestPermissions(
                             new String[]{
                                 Manifest.permission.ACCESS_FINE_LOCATION,
@@ -1079,7 +1082,17 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 allowed = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                     || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
             }
-            if (!allowed) return "prompt";
+            if (!allowed) {
+                // Asked before and Android will not show its dialog again: only the app's
+                // permission page can turn it on, so the web side shows that button at once.
+                boolean asked = getSharedPreferences("dj_location", MODE_PRIVATE).getBoolean("asked", false);
+                if (asked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                        && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+                        && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+                    return "denied";
+                }
+                return "prompt";
+            }
             try {
                 android.location.LocationManager lm =
                     (android.location.LocationManager) getSystemService(android.content.Context.LOCATION_SERVICE);

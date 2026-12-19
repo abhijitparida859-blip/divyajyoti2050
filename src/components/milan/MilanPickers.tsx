@@ -18,6 +18,7 @@ import {
 } from '../../core/geo/indiaOfflineSearch';
 import { transliterateName } from '../../localization/nameTransliteration';
 import { requestMobileGPSLocation } from '../../core/geo/mobileLocationService';
+import { DistrictBrowseSheet } from '../calendar/DistrictBrowseSheet';
 import { guessBirthZone, isInIndiaBounds, zoneStandardOffsetHours } from '../../core/geo/birthTimeZone';
 import { ChevronLeft, ChevronRight, MapPin, Search, Loader2, Navigation, X, Clock, PlusCircle, Check, Edit3, Globe, Sparkles, Building2, Compass, AlertCircle } from 'lucide-react';
 
@@ -273,6 +274,8 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
   const [open, setOpen] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [showCustomModal, setShowCustomModal] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const browseKey = useMemo(() => `djMilanBirthPlace_${Math.random().toString(36).slice(2, 8)}`, []);
 
   // Custom Village Form State (All-India 36 States & 778 Districts + PIN Auto-Fill — initialized from active location!)
   const [customName, setCustomName] = useState('');
@@ -749,8 +752,34 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
               <span className="hidden sm:inline">{language === 'or' ? 'କଷ୍ଟମ୍' : language === 'hi' ? 'कस्टम' : 'Custom'}</span>
             </button>
           </div>
+          <button
+            type="button"
+            data-testid="milan-browse-villages"
+            onClick={() => setBrowseOpen(true)}
+            className="w-full min-h-[44px] px-3 rounded-xl bg-dj-surface-2 hover:bg-dj-line/40 border border-dj-line text-dj-text text-[0.75rem] font-bold flex items-center gap-2 cursor-pointer"
+          >
+            <MapPin className="w-4 h-4 text-dj-accent shrink-0" />
+            <span className="flex-1 text-left">
+              {language === 'or' ? 'ଜିଲ୍ଲାରୁ ଜନ୍ମ ଗାଁ / ପିନ୍‌କୋଡ୍ ବାଛନ୍ତୁ' : language === 'hi' ? 'ज़िले से जन्म का गाँव / पिनकोड चुनें' : 'Pick birth village / PIN from the district'}
+            </span>
+            <ChevronRight className="w-4 h-4 text-dj-muted shrink-0" />
+          </button>
         </div>
       )}
+
+      <DistrictBrowseSheet
+        open={browseOpen}
+        onClose={() => setBrowseOpen(false)}
+        language={language}
+        startStateEn={value.state?.en}
+        onChoose={(place) => {
+          onChange(place);
+          setIsSearching(false);
+          setOpen(false);
+          setQuery('');
+        }}
+        backKey={browseKey}
+      />
 
       {/* ============ 3. RICH DROPDOWN (Unclipped z-[95], Quick Picks + Instant 180+ Local + Worldwide + Custom) ============ */}
       {open && isSearching && (
