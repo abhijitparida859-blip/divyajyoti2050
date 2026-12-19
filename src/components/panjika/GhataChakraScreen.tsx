@@ -1,12 +1,13 @@
-// Ghata Chakra and Chandrashtama of the picked date for one Moon sign, with the 3D shield.
+// Ghata Chakra and Chandrashtama of the shown date for one Moon sign, with the 3D shield.
+// Lives on the Panchang page next to My Rashifal (the Calendar keeps only a link here).
 import React, { useState } from 'react';
 import { CheckCircle2, ShieldAlert } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
-import { getGhataItemI18n, type DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
+import { getGhataItemI18n, type DynamicOdiaDayInfo, type RashiGhataInfo } from '../../core/panjika/odia_calendar_engine';
 import { hasSavedUserRashi, loadSavedUserRashiIndex } from '../../core/panjika/dailyRashiEngine';
-import { GhataChakraShield3D } from './CelestialPanchangaStage3D';
-import { cardClass } from './calendarUi';
-import { pickTri } from './calendarShared';
+import { GhataChakraShield3D } from '../calendar/CelestialPanchangaStage3D';
+import { cardClass } from '../calendar/calendarUi';
+import { pickTri } from '../calendar/calendarShared';
 
 const TITHI_WORDS: Record<string, { hi: string; en: string }> = {
   'ପ୍ରତିପଦ': { hi: 'प्रतिपदा', en: 'Pratipada' }, 'ପ୍ରତିପଦା': { hi: 'प्रतिपदा', en: 'Pratipada' },
@@ -28,15 +29,17 @@ export const ghataTithiText = (or: string, language: 'or' | 'hi' | 'en') =>
 
 interface Props {
   day: DynamicOdiaDayInfo;
+  /** The Panchang page passes the list worked out from the Tithi and Nakshatra now (today). */
+  list?: RashiGhataInfo[];
   isToday: boolean;
   isOdisha: boolean;
 }
 
-export const CalendarGhataScreen: React.FC<Props> = ({ day, isToday, isOdisha }) => {
+export const GhataChakraScreen: React.FC<Props> = ({ day, list: listNow, isToday, isOdisha }) => {
   const { language } = useI18n();
   const L = (or: string, hi: string, en: string) => pickTri(language, or, hi, en);
   const [rashi, setRashi] = useState(() => (hasSavedUserRashi() ? loadSavedUserRashiIndex() : 0));
-  const list = day.ghataChakra || [];
+  const list = listNow || day.ghataChakra || [];
   const info = list[rashi];
   if (!info) return null;
   const rashiName = (r: typeof info) => L(r.rashiNameOr, r.rashiNameHi, r.rashiNameEn);
