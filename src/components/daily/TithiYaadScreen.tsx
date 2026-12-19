@@ -21,7 +21,7 @@ import {
   type TithiYaadEntry,
   type TithiYaadKind,
 } from '../../core/family/tithiYaad';
-import { DAILY_DATA_CHANGED_EVENT, announceDailyChange, dailyPlace, dateKey, longDate, whenWords } from '../../core/daily/dailyCommon';
+import { DAILY_DATA_CHANGED_EVENT, announceDailyChange, dailyPlace, dateKey, localDigits, longDate, whenWords } from '../../core/daily/dailyCommon';
 import { ReminderPermissionCard } from './ReminderPermissionCard';
 import { FamilyTithiCard } from './FamilyTithiCard';
 
@@ -128,7 +128,9 @@ export const TithiYaadScreen: React.FC<{ onClose: () => void }> = ({ onClose }) 
       footer={
         <button type="button" data-testid="tithi-yaad-add" disabled={full} onClick={() => setDraft(emptyDraft())} className={`${primaryClass} w-full`}>
           <Plus className="h-5 w-5" aria-hidden="true" />
-          {L('ନାମ ଯୋଡ଼ନ୍ତୁ', 'नाम जोड़ें', 'Add a name')}
+          {full
+            ? L(`${localDigits(language, TITHI_YAAD_MAX)} ନାମ ପୂରା ହେଲା`, `${localDigits(language, TITHI_YAAD_MAX)} नाम पूरे हो गए`, `The list is full (${TITHI_YAAD_MAX} names)`)
+            : L('ନାମ ଯୋଡ଼ନ୍ତୁ', 'नाम जोड़ें', 'Add a name')}
         </button>
       }
     >
