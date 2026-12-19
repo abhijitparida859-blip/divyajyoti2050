@@ -147,6 +147,15 @@ export function saveCustomGuruMantras(list: CustomGuruMantraRecord[]): void {
   }
 }
 
+/**
+ * Puts the edited own mantra in place of the one with the same id (its id, place in the list and
+ * creation time stay); an unknown id changes nothing. Added 19 Dec 2026 on the owner's yes.
+ */
+export function replaceCustomGuruMantra(list: CustomGuruMantraRecord[], edited: CustomGuruMantraRecord): CustomGuruMantraRecord[] {
+  if (!list.some(x => x.id === edited.id)) return list;
+  return list.map(x => (x.id === edited.id ? { ...edited, id: x.id, createdAt: x.createdAt } : x));
+}
+
 export function customRecordToMantra(rec: CustomGuruMantraRecord): Mantra {
   return {
     id: rec.id,

@@ -284,7 +284,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
               <span className="font-bold text-stone-900">{devataName}{rishiName ? ` • ${rishiName}` : ''}</span>
             </div>
             <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
-              <span className="font-bold text-stone-600">{L('ପ୍ରମାଣିତ ଜପ ସଂଖ୍ୟା:', 'प्रमाणित जप संख्या:', 'Verified Mantra Count:')}</span>
+              <span className="font-bold text-stone-600">{L('ଜପ ସଂଖ୍ୟା:', 'जप संख्या:', 'Japa count:')}</span>
               <span className="font-black text-emerald-800 text-sm">{formatNumber(verifiedChants)} {L('ମନ୍ତ୍ର ଜପ', 'मंत्र जप', 'Chants')}</span>
             </div>
             <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
@@ -312,7 +312,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
             className="border-t border-stone-300 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[9px] text-stone-600"
           >
             <DivyaJyotiCoBrandStamp language={language} />
-            <span>{L('ଶାସ୍ତ୍ରୀୟ ପଞ୍ଚାଙ୍ଗ ଓ ଜପ ଗଣନା', 'शास्त्रीय पंचांग एवं जप गणना', 'DivyaJyoti Certified Record')}</span>
+            <span>{L('ଶାସ୍ତ୍ରୀୟ ପଞ୍ଚାଙ୍ଗ ଓ ଜପ ଗଣନା', 'शास्त्रीय पंचांग एवं जप गणना', 'Panchang and japa count')}</span>
           </div>
         </div>
         }

@@ -16,6 +16,7 @@ interface Props {
   mantraName: string;
   mantraTextOriginal: string;
   devataName: string;
+  /** Today's true count of this mantra (the big number on the card). */
   sessionTarget: number;
   todayChants: number;
   totalLifetimeChants: number;
@@ -218,7 +219,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
       drawBox(72, 372, W - 144, 210);
       ctx.fillStyle = pal.accent;
       drawFittedText(
-        `📿 ${formatNumber(sessionTarget)} ${L('ମନ୍ତ୍ର ଜପ ସଂକଳ୍ପ ସମ୍ପୂର୍ଣ୍ଣ!', 'मंत्र जप संकल्प पूर्ण!', 'Sacred Chants Completed Today!')}`,
+        `📿 ${formatNumber(sessionTarget)} ${L('ଥର ମନ୍ତ୍ର ଜପ ହେଲା', 'बार मंत्र जप हुआ', 'chants of this mantra today')}`,
         W / 2,
         444,
         safeInnerW,
@@ -356,8 +357,11 @@ export const ViralJapaCardModal: React.FC<Props> = ({
 
   if (!open || typeof document === 'undefined') return null;
 
+  // A card only for japa that was really counted (same rule as the certificate).
+  const nothingYet = sessionTarget <= 0;
+
   const handleDownload = () => {
-    if (!dataUrl) return;
+    if (!dataUrl || nothingYet) return;
     const a = document.createElement('a');
     a.href = dataUrl;
     a.download = `DivyaJyoti_108_Japa_${dateLabel}.png`;
@@ -365,9 +369,10 @@ export const ViralJapaCardModal: React.FC<Props> = ({
   };
 
   const handleWhatsAppShare = async () => {
+    if (nothingYet) return;
     setBusy(true);
     try {
-      const caption = `${L('🙏 ଆଜି ମୋର ୧୦୮ ଜପ ସଂକଳ୍ପ ସମ୍ପୂର୍ଣ୍ଣ ହେଲା:', '🙏 आज मेरा १०८ मंत्र जप संकल्प पूर्ण हुआ:', '🙏 Completed Today’s 108 Sacred Japa:')} *${mantraName}* (${formatNumber(todayChants)} • 🔥 ${formatNumber(streakDays)}d) — ${cityLabel}\n📲 DivyaJyoti App: ${PLAY_STORE_URL}`;
+      const caption = `${L(`🙏 ଆଜି ମୋର ${formatNumber(sessionTarget)} ଥର ଜପ:`, `🙏 आज मेरा ${formatNumber(sessionTarget)} बार जप:`, `🙏 My japa today, ${formatNumber(sessionTarget)} times:`)} *${mantraName}* (${formatNumber(todayChants)} • 🔥 ${formatNumber(streakDays)}${L(' ଦିନ', ' दिन', 'd')}) — ${cityLabel}\n📲 DivyaJyoti App: ${PLAY_STORE_URL}`;
       if (dataUrl && navigator.share && typeof File === 'function') {
         const res = await fetch(dataUrl);
         const blob = await res.blob();
@@ -418,7 +423,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
               key={tk}
               type="button"
               onClick={() => setTheme(tk)}
-              className={`inline-flex items-center gap-1.5 min-h-[2.25rem] px-3 py-1 rounded-full border text-[0.6875rem] font-bold cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 min-h-[2.75rem] px-3 py-1 rounded-full border text-[0.6875rem] font-bold cursor-pointer ${
                 theme === tk
                   ? 'border-dj-accent bg-dj-accent/15 text-dj-text'
                   : 'border-dj-line bg-dj-surface-2 text-dj-muted'
@@ -440,21 +445,30 @@ export const ViralJapaCardModal: React.FC<Props> = ({
           )}
         </div>
 
+        {nothingYet && (
+          <p data-testid="japa-card-nothing-yet" className="rounded-xl border border-dj-line bg-dj-surface-2 p-2.5 text-xs leading-snug text-dj-muted">
+            {L(
+              'ଆଜି ଏହି ମନ୍ତ୍ରର କୌଣସି ଜପ ଗଣା ହୋଇନାହିଁ। ମାଳାରେ ଜପ କରନ୍ତୁ, ତାପରେ କାର୍ଡ ପଠାଇ ହେବ।',
+              'आज इस मंत्र का कोई जप नहीं गिना गया। माला पर जप करें, फिर कार्ड भेज सकेंगे।',
+              'No japa of this mantra counted today. Chant on the mala first, then the card can be sent.'
+            )}
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            disabled={busy || !dataUrl}
+            disabled={busy || !dataUrl || nothingYet}
             onClick={() => void handleWhatsAppShare()}
-            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-good text-dj-on-accent font-black text-xs cursor-pointer"
+            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-good text-dj-on-accent font-black text-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <MessageCircle className="w-4 h-4" />
             <span>{L('WhatsApp Status ସେୟାର', 'WhatsApp पर शेयर करें', 'Share on WhatsApp')}</span>
           </button>
           <button
             type="button"
-            disabled={!dataUrl}
+            disabled={!dataUrl || nothingYet}
             onClick={handleDownload}
-            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-accent text-dj-on-accent font-black text-xs cursor-pointer"
+            className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-accent text-dj-on-accent font-black text-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
             <span>{L('HD PNG ଡାଉନଲୋଡ୍', 'HD PNG डाउनलोड', 'Download HD PNG')}</span>
