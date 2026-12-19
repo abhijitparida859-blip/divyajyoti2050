@@ -1570,10 +1570,12 @@ for (const sub of ['res/drawable', 'res/layout', 'res/xml']) {
 }
 
 // strings.xml & adaptive launcher icon XMLs
+// Android resource strings: write an apostrophe as \' and a double quote as \" (in this JS
+// template: \\' and \\"), and & as &amp;, or the Android resource build stops (mergeDebugResources).
 const strings = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DivyaJyoti Vedic Panchang</string>
-    <string name="dj_widget_label">Today's Panchang</string>
+    <string name="dj_widget_label">Today\\'s Panchang</string>
     <string name="dj_widget_description">Tithi, Nakshatra, sunrise, sunset, Rahu Kaal and the festival of the day at your saved place.</string>
 </resources>`;
 fs.writeFileSync(path.join(base, 'app/src/main/res/values/strings.xml'), strings);

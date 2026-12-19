@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DivyaJyoti Vedic Panchang</string>
-    <string name="dj_widget_label">Today's Panchang</string>
+    <string name="dj_widget_label">Today\'s Panchang</string>
     <string name="dj_widget_description">Tithi, Nakshatra, sunrise, sunset, Rahu Kaal and the festival of the day at your saved place.</string>
 </resources>
