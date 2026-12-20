@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { BookOpen, Building2, Check, ChevronRight, Download, Loader2, Mail, MessageCircle, Palette, Printer, Send } from 'lucide-react';
 import type { AcharyaBranding } from '../../core/commerce/entitlementService';
+import { brandName } from '../../core/commerce/acharyaBrand';
 import { MILAN_COVER_PALETTES, milanCoverContents } from './MilanPdfCover';
 import type { MilanPdfEdition, MilanPdfTheme } from './MilanPrintSheet';
 import { AcharyaStudioScreen } from '../brand/AcharyaStudioScreen';
@@ -74,7 +75,8 @@ export interface MilanPdfStudioProps {
   themes: { id: MilanPdfTheme; dot: string; label: Tri }[];
   onTheme: (id: MilanPdfTheme) => void;
   busy: 'none' | 'download' | 'share';
-  onBook: () => void;
+  /** Opens the PDF as a book; with true on its last page, the pandit's own one. */
+  onBook: (ownPage?: boolean) => void;
   onSave: () => void;
   onShare: () => void;
   onPrint: () => void;
@@ -94,10 +96,10 @@ export const MilanPdfStudio: React.FC<MilanPdfStudioProps> = (p) => {
   const pick = (o: Tri) => o[language] || o.en;
   const [brandOpen, setBrandOpen] = useState(false);
   const working = p.busy !== 'none';
-  const brandOn = p.brand.enabled && p.brand.studioName.trim().length > 0;
+  const brandOn = p.brand.enabled && brandName(p.brand).length > 0;
 
   const actions = [
-    { id: 'book', icon: BookOpen, main: false, on: p.onBook, label: L('ବହି ଭଳି ଦେଖନ୍ତୁ', 'किताब में देखें', 'See as a book') },
+    { id: 'book', icon: BookOpen, main: false, on: () => p.onBook(), label: L('ବହି ଭଳି ଦେଖନ୍ତୁ', 'किताब में देखें', 'See as a book') },
     { id: 'save', icon: Download, main: true, on: p.onSave, label: L('PDF ସେଭ୍ କରନ୍ତୁ', 'PDF सेव करें', 'Save PDF') },
     { id: 'share', icon: Send, main: false, on: p.onShare, label: L('ପଠାନ୍ତୁ', 'भेजें', 'Send') },
     { id: 'print', icon: Printer, main: false, on: p.onPrint, label: L('ପ୍ରିଣ୍ଟ', 'प्रिंट', 'Print') },
@@ -238,7 +240,7 @@ export const MilanPdfStudio: React.FC<MilanPdfStudioProps> = (p) => {
             <span className="block text-[0.9375rem] font-bold text-dj-text">{L('ଆଚାର୍ଯ୍ୟ ଷ୍ଟୁଡିଓ', 'आचार्य स्टूडियो', 'Acharya Studio')}</span>
             <span data-testid="milan-brand-status" className={`block text-xs leading-snug ${brandOn ? 'font-semibold text-dj-good' : 'text-dj-muted'}`}>
               {brandOn
-                ? `${L('PDF ରେ ଛାପା ହେବ', 'PDF पर छपेगा', 'Will be on the PDF')}: ${p.brand.studioName.trim()}`
+                ? `${L('PDF ରେ ଛାପା ହେବ', 'PDF पर छपेगा', 'Will be on the PDF')}: ${brandName(p.brand)}`
                 : L('ପଣ୍ଡିତ ଓ ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ପାଇଁ: ନିଜ ନାମ, ଫଟୋ, ସେବା, QR ଓ ହସ୍ତାକ୍ଷର ସହ PDF', 'पंडित व मैरिज ब्यूरो के लिए: अपना नाम, फ़ोटो, सेवाएँ, QR और हस्ताक्षर वाली PDF', 'For pandits and marriage bureaus: a PDF with your name, photo, services, QR and signature')}
             </span>
           </span>

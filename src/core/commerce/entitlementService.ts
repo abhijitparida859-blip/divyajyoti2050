@@ -16,6 +16,7 @@ import {
 } from './plans';
 import { BillingCheckoutResult, executeCheckout } from './billingBridge';
 import { areAdsOff, isAppAllFree } from './freeForNow';
+import { brandName, printedBrand } from './acharyaBrand';
 
 export type AccountCaptureHandler = (plan: CommercialPlan) => Promise<boolean>;
 
@@ -922,15 +923,15 @@ export const entitlementService = {
 
   getActiveAcharyaBranding(): AcharyaBranding | null {
     const s = loadState();
-    if (this.isAcharya() && s.acharyaBranding.enabled && s.acharyaBranding.studioName.trim()) {
-      return s.acharyaBranding;
+    if (this.isAcharya() && s.acharyaBranding.enabled && brandName(s.acharyaBranding)) {
+      return printedBrand(s.acharyaBranding);
     }
     if (
       s.kundaliPanditPrintsRemaining > 0 &&
       s.kundaliPanditProfile.enabled &&
-      s.kundaliPanditProfile.studioName.trim()
+      brandName(s.kundaliPanditProfile)
     ) {
-      return s.kundaliPanditProfile;
+      return printedBrand(s.kundaliPanditProfile);
     }
     return null;
   },

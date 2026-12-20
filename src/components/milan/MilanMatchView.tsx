@@ -598,6 +598,8 @@ export const MilanMatchView: React.FC = () => {
 
   // ---- Share, Viral Couple Card, Rewarded Ad & Pandit Pack states ----
   const [isPrintOpen, setIsPrintOpen] = useState(false);
+  /** The book was opened from Acharya Studio: show the pandit's own page first. */
+  const [bookOnOwnPage, setBookOnOwnPage] = useState(false);
   const [isViralCardOpen, setIsViralCardOpen] = useState(false);
   /** Print was asked for while the sheets were not on screen: print as soon as the book has them. */
   const [printWhenReady, setPrintWhenReady] = useState(false);
@@ -925,7 +927,10 @@ export const MilanMatchView: React.FC = () => {
     }
   };
 
-  const closePrint = useCallback(() => setIsPrintOpen(false), []);
+  const closePrint = useCallback(() => {
+    setIsPrintOpen(false);
+    setBookOnOwnPage(false);
+  }, []);
   // The Android app prints through its own bridge; window.print() does nothing there
   const printNow = () => triggerNativeOrBrowserPrint(pdfName().replace(/\.pdf$/, ''), () => window.print());
   const executePrint = () => {
@@ -1329,7 +1334,7 @@ export const MilanMatchView: React.FC = () => {
       themes={PDF_THEME_SWATCHES}
       onTheme={(id) => { setPdfTheme(id); setSavedPdf(null); }}
       busy={pdfBusy}
-      onBook={() => setIsPrintOpen(true)}
+      onBook={(ownPage) => { setBookOnOwnPage(ownPage === true); setIsPrintOpen(true); }}
       onSave={() => void downloadPdf()}
       onShare={() => void sharePdf()}
       onPrint={executePrint}
@@ -2564,6 +2569,7 @@ export const MilanMatchView: React.FC = () => {
         testId="milan-book"
         backKey="djMilanBook"
         rememberKey={`milan|${milanPairKey}|${pdfEdition}`}
+        startOnLast={bookOnOwnPage}
         pageSelector=".milan-sheet-page"
         headingSelector=".milan-sec-head > span"
         notice={toastMsg ? { good: !toastMsg.startsWith('⚠'), text: toastMsg } : null}

@@ -6,7 +6,7 @@ import { DetailScreen } from '../ui/DetailScreen';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { compressProfilePhotoFile } from '../common/imageCompress';
 import type { AcharyaBranding } from '../../core/commerce/entitlementService';
-import { BRAND_MESSAGES, BRAND_SERVICES, MAX_SERVICES, MAX_SERVICE_LENGTH, cleanServices, hasPhone, isEmail, isUpiId, logoFromFile, signatureFromFile } from '../../core/commerce/acharyaBrand';
+import { BRAND_MESSAGES, BRAND_SERVICES, MAX_SERVICES, MAX_SERVICE_LENGTH, brandName, cleanServices, hasCardPage, hasPhone, isEmail, isUpiId, logoFromFile, printedBrand, signatureFromFile } from '../../core/commerce/acharyaBrand';
 import type { CoverPalette } from '../milan/MilanPdfCover';
 import { AcharyaCardPage } from './AcharyaCardPage';
 
@@ -19,8 +19,8 @@ interface Props {
   brand: AcharyaBranding;
   onBrand: (patch: Partial<AcharyaBranding>) => void;
   palette: CoverPalette;
-  /** Opens the whole PDF as a book. */
-  onBook: () => void;
+  /** Opens the whole PDF as a book; with true on the pandit's own page. */
+  onBook: (ownPage: boolean) => void;
   onClose: () => void;
 }
 
@@ -53,15 +53,21 @@ export const AcharyaStudioScreen: React.FC<Props> = ({ language, brand, onBrand,
     return () => ro?.disconnect();
   }, []);
 
+  const seeLarge = () => {
+    setBig(true);
+    boxRef.current?.scrollIntoView({ block: 'start' });
+  };
+
   const services = cleanServices(brand.services);
-  const named = brand.studioName.trim().length > 0;
+  const named = brandName(brand).length > 0;
   const on = brand.enabled && named;
+  const ownPage = on && hasCardPage(brand);
   const design = brand.cardDesign || 'royal';
   const full = services.length >= MAX_SERVICES;
 
   const setText = (key: TextKey, value: string) =>
     // The first letter of the name switches printing on; after that only the switch decides
-    onBrand(key === 'studioName' && !named && value.trim() ? { studioName: value, enabled: true } : { [key]: value });
+    onBrand((key === 'studioName' || key === 'astrologerName') && !named && value.trim() ? { [key]: value, enabled: true } : { [key]: value });
 
   const toggleService = (s: string) => onBrand({ services: services.includes(s) ? services.filter((x) => x !== s) : cleanServices([...services, s]) });
   const addOwn = () => {
@@ -186,8 +192,17 @@ export const AcharyaStudioScreen: React.FC<Props> = ({ language, brand, onBrand,
 
   const suggested = BRAND_SERVICES.map((s) => s[language]);
   const own = services.filter((s) => !suggested.includes(s));
-  const shown: AcharyaBranding = named ? brand : { ...brand, studioName: L('ଆପଣଙ୍କ କେନ୍ଦ୍ରର ନାମ', 'आपके केंद्र का नाम', 'Your centre’s name') };
+  const shown: AcharyaBranding = named ? printedBrand(brand) : { ...brand, studioName: L('ଆପଣଙ୍କ କେନ୍ଦ୍ରର ନାମ', 'आपके केंद्र का नाम', 'Your centre’s name') };
   const small = Math.min(148, Math.round(room * 0.42));
+  const nameFirst = () => document.querySelector<HTMLInputElement>('[data-testid="milan-brand-studioName"]')?.focus();
+  // What happens next, always in sight: nobody has to guess where the details have gone
+  const next = !named
+    ? { head: L('ପ୍ରଥମେ ନାମ ଲେଖନ୍ତୁ', 'पहले नाम लिखें', 'Write the name first'), note: L('ଲେଖିବା ମାତ୍ରେ ଆପଣଙ୍କ ପୃଷ୍ଠା ଏଠାରେ ଦେଖାଯିବ', 'लिखते ही आपका पन्ना यहाँ दिखेगा', 'Your page shows here as you type') }
+    : !on
+      ? { head: L('ନାମ ଛାପିବା ବନ୍ଦ ଅଛି', 'नाम छापना बंद है', 'Printing your name is off'), note: L('ଚାଲୁ କରନ୍ତୁ, ତା’ପରେ PDF ରେ ଆସିବ', 'चालू करें, तब PDF में आएगा', 'Switch it on to have it on the PDF') }
+      : ownPage
+        ? { head: L('ସେଭ୍ ହୋଇଛି, ଆପଣଙ୍କ ପୃଷ୍ଠା ପ୍ରସ୍ତୁତ', 'सेव हो गया, आपका पन्ना तैयार है', 'Saved, your page is ready'), note: L('ଏହା PDF ର ଶେଷ ପୃଷ୍ଠା; ନାମ ମଲାଟରେ ମଧ୍ୟ', 'यह PDF का आख़िरी पन्ना है; नाम कवर पर भी है', 'It is the last page of the PDF; your name is on the cover too') }
+        : { head: L('ସେଭ୍ ହୋଇଛି, ନାମ ମଲାଟରେ ଛପିବ', 'सेव हो गया, नाम कवर पर छपेगा', 'Saved, your name is on the cover'), note: brand.cardPage === false ? L('ଶେଷ ପୃଷ୍ଠା ଆପଣ ବନ୍ଦ ରଖିଛନ୍ତି', 'आख़िरी पन्ना आपने बंद रखा है', 'You have switched the last page off') : L('ଫୋନ୍ କିମ୍ବା ସେବା ଲେଖିଲେ ଶେଷ ପୃଷ୍ଠା ମଧ୍ୟ ଆସିବ', 'फ़ोन या सेवा लिखने पर आख़िरी पन्ना भी आएगा', 'Add a phone or a service to get your own last page') };
 
   return (
     <DetailScreen
@@ -199,15 +214,27 @@ export const AcharyaStudioScreen: React.FC<Props> = ({ language, brand, onBrand,
       zClass="z-[10034]"
       wide
       footer={
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" data-testid="acharya-see-book" disabled={!on} onClick={onBook} className="inline-flex min-h-[3rem] items-center justify-center gap-2 rounded-2xl border border-dj-line bg-dj-surface px-3 text-sm font-bold text-dj-text cursor-pointer disabled:opacity-50">
-            <BookOpen className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />
-            {L('ବହିରେ ଦେଖନ୍ତୁ', 'किताब में देखें', 'See in the book')}
+        <div className="flex items-center gap-3">
+          <button type="button" data-testid="acharya-mini" aria-label={L('ବଡ଼ କରି ଦେଖନ୍ତୁ', 'बड़ा करके देखें', 'See it larger')} onClick={seeLarge} className="shrink-0 cursor-pointer lg:hidden">
+            <PagePreview width={62}>
+              <AcharyaCardPage brand={shown} language={language} palette={palette} />
+            </PagePreview>
           </button>
-          <button type="button" data-testid="acharya-done" onClick={onClose} className="inline-flex min-h-[3rem] items-center justify-center gap-2 rounded-2xl bg-dj-accent px-3 text-sm font-bold text-dj-on-accent cursor-pointer">
-            <Check className="h-5 w-5 shrink-0" aria-hidden="true" />
-            {L('ହୋଇଗଲା', 'हो गया', 'Done')}
-          </button>
+          <div className="min-w-0 flex-1 space-y-1.5 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
+            <div role="status" data-testid="acharya-next" className="min-w-0 flex-1 leading-snug">
+              <div className={`text-sm font-bold ${on ? 'text-dj-good' : 'text-dj-text'}`}>{next.head}</div>
+              <div className="text-xs text-dj-muted">{next.note}</div>
+            </div>
+            <button
+              type="button"
+              data-testid="acharya-see-book"
+              onClick={() => (!named ? nameFirst() : !on ? onBrand({ enabled: true }) : onBook(ownPage))}
+              className="inline-flex min-h-[3rem] w-full items-center justify-center gap-2 rounded-2xl bg-dj-accent px-3 text-sm font-bold leading-tight text-dj-on-accent cursor-pointer lg:w-auto lg:px-6"
+            >
+              {on ? <BookOpen className="h-5 w-5 shrink-0" aria-hidden="true" /> : null}
+              {!named ? L('ନାମ ଲେଖନ୍ତୁ', 'नाम लिखें', 'Write the name') : !on ? L('ଚାଲୁ କରନ୍ତୁ', 'चालू करें', 'Switch on') : L('PDF ଦେଖନ୍ତୁ, ସେଭ୍ କରନ୍ତୁ, ପଠାନ୍ତୁ', 'PDF देखें, सेव करें, भेजें', 'See, save or send the PDF')}
+            </button>
+          </div>
         </div>
       }
     >
@@ -260,7 +287,7 @@ export const AcharyaStudioScreen: React.FC<Props> = ({ language, brand, onBrand,
           <div className="space-y-2">
             {toggle(L('ମୋ ନାମ PDF ରେ ଛାପନ୍ତୁ', 'मेरा नाम PDF पर छापें', 'Print my name on the PDF'), on, () => onBrand({ enabled: !brand.enabled }), 'milan-brand-switch', !named)}
             {toggle(L('PDF ଶେଷରେ ଏହି ପୃଷ୍ଠା ଯୋଡ଼ନ୍ତୁ', 'PDF के आख़िर में यह पन्ना जोड़ें', 'Add this page at the end of the PDF'), on && brand.cardPage !== false, () => onBrand({ cardPage: brand.cardPage === false }), 'acharya-card-switch', !on)}
-            {!named && <p className="text-xs font-semibold leading-snug text-dj-muted">{L('କେନ୍ଦ୍ରର ନାମ ଲେଖିଲେ ଛପା ଚାଲୁ ହେବ।', 'केंद्र का नाम लिखते ही छपाई चालू हो जाएगी।', 'Printing switches on as soon as you type the name of your centre.')}</p>}
+            {!named && <p className="text-xs font-semibold leading-snug text-dj-muted">{L('କେନ୍ଦ୍ର କିମ୍ବା ନିଜ ନାମ ଲେଖିଲେ ଛପା ଚାଲୁ ହେବ।', 'केंद्र का या अपना नाम लिखते ही छपाई चालू हो जाएगी।', 'Printing switches on as soon as you type your centre’s or your own name.')}</p>}
           </div>
         </div>
 
@@ -269,7 +296,7 @@ export const AcharyaStudioScreen: React.FC<Props> = ({ language, brand, onBrand,
             L('୧. ପରିଚୟ', '१. पहचान', '1. Who you are'),
             <>
               <div className="grid gap-3 sm:grid-cols-2">
-                {field('studioName', L('କେନ୍ଦ୍ର ବା ବ୍ୟୁରୋର ନାମ (ଜରୁରୀ)', 'केंद्र या ब्यूरो का नाम (ज़रूरी)', 'Centre or bureau name (needed)'), 50)}
+                {field('studioName', L('କେନ୍ଦ୍ର ବା ବ୍ୟୁରୋର ନାମ', 'केंद्र या ब्यूरो का नाम', 'Centre or bureau name'), 50)}
                 {field('astrologerName', L('ପଣ୍ଡିତ ବା ଆଚାର୍ଯ୍ୟଙ୍କ ନାମ', 'पंडित या आचार्य का नाम', 'Name of the pandit or acharya'), 45)}
                 {field('title', L('ଉପାଧି ବା ଅନୁଭବ', 'उपाधि या अनुभव', 'Degree or experience'), 70, { place: L('ଯେପରି: ଜ୍ୟୋତିଷାଚାର୍ଯ୍ୟ', 'जैसे: ज्योतिषाचार्य', 'e.g. Jyotishacharya') })}
                 {field('tagline', L('ଛୋଟ ପରିଚୟ ଲାଇନ୍', 'छोटी परिचय पंक्ति', 'A short line about you'), 70)}

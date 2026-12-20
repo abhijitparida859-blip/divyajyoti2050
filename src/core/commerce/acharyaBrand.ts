@@ -41,6 +41,12 @@ export const isUpiId = (s?: string) => /^[a-z0-9._-]{2,}@[a-z][a-z0-9]{1,}$/i.te
 export const isEmail = (s?: string) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test((s || '').trim());
 export const hasPhone = (s?: string) => (s || '').replace(/\D/g, '').length >= 10;
 
+/** The name that is printed: the centre's, or the pandit's own when there is no centre. */
+export const brandName = (b: AcharyaBranding) => b.studioName.trim() || b.astrologerName.trim();
+
+/** The details as they are printed: with no centre, the pandit's name takes its place and is not repeated. */
+export const printedBrand = (b: AcharyaBranding): AcharyaBranding => (b.studioName.trim() || !b.astrologerName.trim() ? b : { ...b, studioName: b.astrologerName.trim(), astrologerName: '' });
+
 /** Own services, cleaned: no empty or repeated lines, never more than fit on the page. */
 export function cleanServices(list?: readonly string[]): string[] {
   const out: string[] = [];
@@ -78,7 +84,7 @@ export function brandQrs(b: AcharyaBranding): BrandQr[] {
 
 /** The page at the end of the PDF is drawn only when it has more to say than the name. */
 export function hasCardPage(b: AcharyaBranding | null | undefined): boolean {
-  if (!b || b.cardPage === false || !b.studioName.trim()) return false;
+  if (!b || b.cardPage === false || !brandName(b)) return false;
   return [b.phone, b.phone2, b.email, b.website, b.upiId, b.address, b.message, b.title].some((s) => (s || '').trim()) || cleanServices(b.services).length > 0 || !!b.photoDataUrl;
 }
 

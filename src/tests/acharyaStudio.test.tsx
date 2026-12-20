@@ -7,7 +7,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AcharyaCardPage } from '../components/brand/AcharyaCardPage';
 import { MILAN_COVER_PALETTES } from '../components/milan/MilanPdfCover';
-import { BRAND_MESSAGES, BRAND_SERVICES, MAX_SERVICES, brandQrs, cleanServices, hasCardPage, inkBox, inkMask, isUpiId } from '../core/commerce/acharyaBrand';
+import { BRAND_MESSAGES, BRAND_SERVICES, MAX_SERVICES, brandQrs, cleanServices, hasCardPage, inkBox, inkMask, isUpiId, printedBrand } from '../core/commerce/acharyaBrand';
 import type { AcharyaBranding } from '../core/commerce/entitlementService';
 import { generateQrMatrix } from '../core/qr/offlineQrGenerator';
 import { readQr } from './fixtures/qrReader';
@@ -56,6 +56,11 @@ describe('Acharya Studio', () => {
     expect(hasCardPage({ ...blank, phone: '98765 43210' })).toBe(true);
     expect(hasCardPage({ ...blank, phone: '98765 43210', cardPage: false })).toBe(false);
     expect(hasCardPage({ ...blank, studioName: ' ', phone: '98765 43210' })).toBe(false);
+    // a pandit without a centre: the own name is enough, and is not printed twice
+    const alone = { ...blank, studioName: '', astrologerName: 'Pt. Test', phone: '98765 43210' };
+    expect(hasCardPage(alone)).toBe(true);
+    expect(printedBrand(alone)).toMatchObject({ studioName: 'Pt. Test', astrologerName: '' });
+    expect(printedBrand({ ...alone, studioName: 'Kendra' }).astrologerName).toBe('Pt. Test');
     expect(cleanServices(Array.from({ length: 20 }, (_, i) => `S${i}`))).toHaveLength(MAX_SERVICES);
   });
 
@@ -87,6 +92,10 @@ describe('Acharya Studio', () => {
     const screen = read('components/brand/AcharyaStudioScreen.tsx');
     expect(screen).toContain("useBackToClose(true, 'djAcharyaStudio', onClose)");
     // an edit never switches printing back on once the pandit has switched it off
-    expect(screen.match(/enabled: true/g)).toHaveLength(1);
+    // (the second one is the pandit's own tap on "Switch on")
+    expect(screen.match(/enabled: true/g)).toHaveLength(2);
+    // the way on is always in sight and opens the book on the pandit's own page
+    for (const id of ['acharya-mini', 'acharya-next', 'acharya-see-book']) expect(screen).toContain(`data-testid="${id}"`);
+    expect(read('components/milan/MilanMatchView.tsx')).toContain('startOnLast={bookOnOwnPage}');
   });
 });
