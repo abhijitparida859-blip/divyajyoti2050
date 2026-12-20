@@ -71,19 +71,27 @@ One page is finished before the next begins. Details of each piece are in the li
    the Panchang page only, the whole app only with PRO. The price of PRO (old ₹99 / ₹499 in the code,
    not shown while the app is free; change it in `plans.ts` once decided, every screen reads it there) is open: the owner finds ₹499 a year too low for every page together, so it is set last, after
    each page has its own prices for 1, 3, 6 and 12 months.
-   Kundali Milan, the owner's own numbers (20 Dec 2026, not built): ordinary people ₹51 for 5 matches of anybody (₹49 was the other
-   choice); ₹169 for 1 month with 25 matches. Suggested, waiting for the owner's yes: 3 months ₹399 / 75, 6 months ₹649 / 150,
-   12 months ₹999 / 300; for pandits (own name on the PDF) ₹149 for 5, then ₹299 / 50, ₹799 / 150, ₹1,399 / 300, ₹2,499 / 600 for
-   1 / 3 / 6 / 12 months. One match = one couple: every PDF of it again and one wrong name or date put right cost nothing.
+   **Kundali Milan page with the wedding card: prices decided by the owner, 20 Dec 2026 (not built; all prices are built at once).**
+   One pass for ordinary people, one for pandits; each opens this page only. They replace the older ₹169 / ₹399 / ₹649 / ₹999 ideas.
+   Free: the whole result on screen (36 gun, dosha, kundali, good days), the Milan WhatsApp card with the app name, every video seen
+   inside the app. One rewarded ad = one wedding photo card with the app name, the next after 10 minutes. Never a video by ad.
+   Ordinary pass (photo cards without limit, card PDF, no ads on this page):
+   | Price | Time | Milan PDFs | Videos + moving cards | Weddings (couples) |
+   |---|---|---|---|---|
+   | ₹51 | 1 month | 5 | none | 1 |
+   | ₹101 | 1 month | 10 | 100 | 1 |
+   | ₹149 | 3 months | 25 | 100 | 1 |
+   | ₹251 | 6 months | 50 | 200 | 2 |
+   | ₹451 | 1 year | 100 | 300 | 3 |
+   Pandit pass (everything without limit, own name / logo / QR of Acharya Studio on the PDF): ₹149 to try (5 Milan PDFs with the own
+   name), ₹299 for 1 month, ₹799 for 3, ₹1,399 for 6, ₹2,499 for a year.
+   One match or wedding = one couple: the same couple again, a put-right name, date or place costs nothing. These are launch prices.
+   Ads of the page (with the list above): a strip under the result's options; one full-screen ad a session, only when a second
+   couple is started; none on the birth form, dosha pages, PDF or while a card is made or sent; none for who has a pass.
+   Later: remove the old wedding invite inside Greetings (owner leans to removing it, ask once before).
    Acharya Studio is new on `feature/acharya-studio` (own page with photo, services, QR, signature; after the Milan merge).
    Left: the same page in the Kundali PDF (with the Kundali page work), the details in the Drive backup.
-   Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026). Owner's words (20 Dec 2026): not free; an ad gives a photo
-   card only, never a video (the moving card is a video too); the old wedding invite inside Greetings will probably be removed, later.
-   Suggested, waiting for the owner's yes: one wedding for 6 months, photo cards and PDF ₹49, with moving card and video ₹149 (date or
-   place change free); one ad = one photo card with the small app name, 3 a day. The pandit plans above also hold wedding cards with
-   video: 2 / 6 / 15 / 40 weddings for 1 / 3 / 6 / 12 months. Ads of the Milan page: a strip under the result's options, one
-   full-screen ad a session only when a second couple is started, none on the birth form, dosha pages, PDF or while a card is made;
-   a buyer of any Milan or wedding pack sees no ads on this page while it runs.
+   Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026).
    Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
