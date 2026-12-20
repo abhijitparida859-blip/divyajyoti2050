@@ -1,4 +1,4 @@
-﻿const fs = require('fs');
+const fs = require('fs');
 const path = require('path');
 
 const base = path.join(__dirname, 'android');
@@ -118,6 +118,16 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- Lets another app read the one file the user sends from here (cache/shared only) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="\${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/dj_share_paths" />
+        </provider>
     </application>
 </manifest>`;
 fs.writeFileSync(path.join(base, 'app/src/main/AndroidManifest.xml'), manifest);
@@ -158,6 +168,7 @@ const mainActivity = `package in.divyajyoti.panchang;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -194,6 +205,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
 import com.android.billingclient.api.AcknowledgePurchaseParams;
@@ -694,6 +706,42 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     }
 
     public class AndroidShareBridge {
+        /** Opens the phone's list of apps. The file stays in the app's cache: "Send" saves nothing on the phone. */
+        private boolean sendFile(String base64, String fileName, String ext, String mime, final String caption) {
+            try {
+                if (base64 == null || base64.isEmpty()) return false;
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                java.io.File dir = new java.io.File(getCacheDir(), "shared");
+                if (!dir.exists() && !dir.mkdirs()) return false;
+                java.io.File[] old = dir.listFiles();
+                if (old != null) {
+                    long dayAgo = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
+                    for (java.io.File f : old) if (f.lastModified() < dayAgo) f.delete();
+                }
+                String name = (fileName != null && !fileName.isEmpty()) ? fileName.replace('/', '_') : ("DivyaJyoti_" + System.currentTimeMillis());
+                if (!name.toLowerCase().endsWith(ext)) name = name + ext;
+                java.io.File file = new java.io.File(dir, name);
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+                    out.write(bytes);
+                }
+                final Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".share", file);
+                final Intent share = new Intent(Intent.ACTION_SEND);
+                share.setType(mime);
+                share.putExtra(Intent.EXTRA_STREAM, uri);
+                if (caption != null && !caption.isEmpty()) share.putExtra(Intent.EXTRA_TEXT, caption);
+                share.setClipData(ClipData.newRawUri(null, uri));
+                share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(Intent.createChooser(share, null));
+                    } catch (Exception ignored) {}
+                });
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
         private Uri insertPngIntoMediaStore(String base64Png, String fileName) {
             try {
                 if (base64Png == null || base64Png.isEmpty()) return null;
@@ -781,21 +829,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
         @JavascriptInterface
         public boolean sharePngImage(final String base64Png, final String fileName, final String caption) {
-            final Uri uri = insertPngIntoMediaStore(base64Png, fileName);
-            if (uri == null) return false;
-            runOnUiThread(() -> {
-                try {
-                    Intent share = new Intent(Intent.ACTION_SEND);
-                    share.setType("image/png");
-                    share.putExtra(Intent.EXTRA_STREAM, uri);
-                    if (caption != null && !caption.isEmpty()) {
-                        share.putExtra(Intent.EXTRA_TEXT, caption);
-                    }
-                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(share, "Share Sacred Card"));
-                } catch (Exception ignored) {}
-            });
-            return true;
+            return sendFile(base64Png, fileName, ".png", "image/png", caption);
         }
 
         @JavascriptInterface
@@ -810,21 +844,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
         @JavascriptInterface
         public boolean sharePdfFile(final String base64Pdf, final String fileName, final String caption) {
-            final Uri uri = insertPdfIntoDownloads(base64Pdf, fileName);
-            if (uri == null) return false;
-            runOnUiThread(() -> {
-                try {
-                    Intent share = new Intent(Intent.ACTION_SEND);
-                    share.setType("application/pdf");
-                    share.putExtra(Intent.EXTRA_STREAM, uri);
-                    if (caption != null && !caption.isEmpty()) {
-                        share.putExtra(Intent.EXTRA_TEXT, caption);
-                    }
-                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(share, "Share Kundali PDF"));
-                } catch (Exception ignored) {}
-            });
-            return true;
+            return sendFile(base64Pdf, fileName, ".pdf", "application/pdf", caption);
         }
 
         private Uri insertVideoIntoGallery(String base64Video, String fileName, String mimeType) {
@@ -875,22 +895,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
         @JavascriptInterface
         public boolean shareVideoFile(final String base64Video, final String fileName, final String mimeType, final String caption) {
-            final Uri uri = insertVideoIntoGallery(base64Video, fileName, mimeType);
-            if (uri == null) return false;
-            final String safeMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "video/webm";
-            runOnUiThread(() -> {
-                try {
-                    Intent share = new Intent(Intent.ACTION_SEND);
-                    share.setType(safeMime);
-                    share.putExtra(Intent.EXTRA_STREAM, uri);
-                    if (caption != null && !caption.isEmpty()) {
-                        share.putExtra(Intent.EXTRA_TEXT, caption);
-                    }
-                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(share, "Share Royal Greeting Video"));
-                } catch (Exception ignored) {}
-            });
-            return true;
+            String mime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "video/webm";
+            return sendFile(base64Video, fileName, mime.contains("mp4") ? ".mp4" : ".webm", mime, caption);
         }
     }
 
@@ -1728,6 +1734,7 @@ android {
     }
 }
 dependencies {
+    implementation 'androidx.core:core:1.15.0'
     implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'com.android.billingclient:billing:7.1.1'
     implementation 'com.google.android.gms:play-services-ads:23.6.0'

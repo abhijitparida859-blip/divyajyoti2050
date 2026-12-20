@@ -1,10 +1,9 @@
 // The PDF and sharing part of Kundali Milan, drawn once for phones and wide screens:
 // pick a PDF, pick its colour, then four buttons (see, save, send, print) and the card for
 // pandits and marriage bureaus. One "Send" button: the phone's own list already has WhatsApp,
-// Telegram and Gmail. Where a browser cannot hand over a file, the PDF is saved and the person is
-// told to attach it; nothing on screen says a file is attached when it is not.
+// Telegram and Gmail (components/common/ShareSheet.tsx); sending never saves the PDF by itself.
 import React, { useState } from 'react';
-import { BookOpen, Building2, Check, ChevronRight, Download, Loader2, Mail, MessageCircle, Palette, Printer, Send } from 'lucide-react';
+import { BookOpen, Building2, Check, ChevronRight, Download, Loader2, Palette, Printer, Send } from 'lucide-react';
 import type { AcharyaBranding } from '../../core/commerce/entitlementService';
 import { brandName } from '../../core/commerce/acharyaBrand';
 import { MILAN_COVER_PALETTES, milanCoverContents } from './MilanPdfCover';
@@ -19,14 +18,6 @@ export const MILAN_PDF_EDITIONS: { id: MilanPdfEdition; pages: number; title: Tr
   { id: 'love_2p', pages: 2, title: { or: 'ପ୍ରେମ ବିବାହ', hi: 'प्रेम विवाह', en: 'Love marriage' } },
   { id: 'grantha_4p', pages: 4, title: { or: 'ପୂରା ମେଳକ ବହି', hi: 'पूरी मिलान किताब', en: 'Full match book' } },
 ];
-
-/** Where the saved PDF can be taken next. The words never claim that a file is attached. */
-export function milanShareLink(app: 'whatsapp' | 'telegram' | 'gmail', title: string): string {
-  const text = encodeURIComponent(title);
-  if (app === 'whatsapp') return `https://api.whatsapp.com/send?text=${text}`;
-  if (app === 'telegram') return `https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${text}`;
-  return `https://mail.google.com/mail/?view=cm&fs=1&su=${text}`;
-}
 
 /** A small drawing of the PDF in the chosen colour: one sheet, two sheets with a heart, or a book. */
 const EditionArt: React.FC<{ id: MilanPdfEdition; theme: MilanPdfTheme }> = ({ id, theme }) => {
@@ -80,10 +71,6 @@ export interface MilanPdfStudioProps {
   onSave: () => void;
   onShare: () => void;
   onPrint: () => void;
-  /** Set when the PDF was only saved, because this browser could not hand the file over by itself. */
-  saved: { canSend: boolean } | null;
-  onSendSaved: () => void;
-  onOpenApp: (app: 'whatsapp' | 'telegram' | 'gmail') => void;
   brand: AcharyaBranding;
   onBrand: (patch: Partial<AcharyaBranding>) => void;
   /** Paid pack of prints with the pandit's own name; null when it needs no purchase. */
@@ -189,36 +176,6 @@ export const MilanPdfStudio: React.FC<MilanPdfStudioProps> = (p) => {
           );
         })}
       </div>
-
-      {p.saved && (
-        <div data-testid="milan-pdf-saved" role="status" className="space-y-2 rounded-2xl border border-dj-good/50 bg-dj-good/10 p-3">
-          <p className="text-sm font-semibold leading-snug text-dj-text">
-            {L(
-              'PDF ଏହି ଡିଭାଇସ୍‌ରେ ସେଭ୍ ହୋଇଛି। ଆପ୍ ଖୋଲି ସେହି ଫାଇଲ୍ ନିଜେ ଯୋଡ଼ି ପଠାନ୍ତୁ।',
-              'PDF इस डिवाइस पर सेव हो गई है। ऐप खोलकर वही फ़ाइल ख़ुद जोड़ें और भेजें।',
-              'The PDF is saved on this device. Open an app, attach that file yourself and send it.'
-            )}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {p.saved.canSend && (
-              <button type="button" data-testid="milan-pdf-send-again" onClick={p.onSendSaved} className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl bg-dj-accent px-3 text-sm font-bold text-dj-on-accent cursor-pointer">
-                <Send className="h-4 w-4" aria-hidden="true" />
-                {L('ଫାଇଲ୍ ପଠାନ୍ତୁ', 'फ़ाइल भेजें', 'Send the file')}
-              </button>
-            )}
-            {([
-              ['whatsapp', 'WhatsApp', MessageCircle],
-              ['telegram', 'Telegram', Send],
-              ['gmail', 'Gmail', Mail],
-            ] as const).map(([app, name, Icon]) => (
-              <button key={app} type="button" data-testid={`milan-open-${app}`} onClick={() => p.onOpenApp(app)} className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface px-3 text-sm font-semibold text-dj-text cursor-pointer">
-                <Icon className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-                {name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* 4. For pandits and marriage bureaus */}
       <div className="overflow-hidden rounded-2xl border border-dj-line bg-dj-surface">

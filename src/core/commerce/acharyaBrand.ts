@@ -61,24 +61,27 @@ export interface BrandQr {
   id: 'whatsapp' | 'upi' | 'website';
   value: string;
   caption: Tri;
+  /** The number, UPI ID or address the code opens: printed below it, so nobody scans blindly. */
+  shown: string;
 }
 
 /** The QR codes the typed details allow. A detail that is not complete gives no code. */
 export function brandQrs(b: AcharyaBranding): BrandQr[] {
   const out: BrandQr[] = [];
   const wa = hasPhone(b.phone) ? resolveSmartQrTarget('', b.phone) : '';
-  if (wa) out.push({ id: 'whatsapp', value: wa, caption: { or: 'WhatsApp ରେ ଲେଖନ୍ତୁ', hi: 'WhatsApp पर लिखें', en: 'Write on WhatsApp' } });
+  if (wa) out.push({ id: 'whatsapp', value: wa, caption: { or: 'WhatsApp ରେ କଥା ହୁଅନ୍ତୁ', hi: 'WhatsApp पर बात करें', en: 'Chat on WhatsApp' }, shown: b.phone.trim() });
   if (isUpiId(b.upiId)) {
     const name = encodeURIComponent((b.astrologerName.trim() || b.studioName.trim()).slice(0, 24).trim());
     out.push({
       id: 'upi',
       value: `upi://pay?pa=${b.upiId!.trim()}&pn=${name}&cu=INR`,
-      caption: { or: 'UPI ରେ ଦେୟ', hi: 'UPI से भुगतान', en: 'Pay by UPI' },
+      caption: { or: 'UPI ରେ ଦକ୍ଷିଣା ଦିଅନ୍ତୁ', hi: 'UPI से दक्षिणा दें', en: 'Pay by UPI' },
+      shown: b.upiId!.trim(),
     });
   }
   const site = (b.website || '').trim() || (/^https?:/i.test(b.qrLink || '') ? b.qrLink!.trim() : '');
   const web = /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site) ? (/^https?:/i.test(site) ? site : `https://${site}`) : '';
-  if (web) out.push({ id: 'website', value: web, caption: { or: 'ୱେବସାଇଟ୍', hi: 'वेबसाइट', en: 'Website' } });
+  if (web) out.push({ id: 'website', value: web, caption: { or: 'ୱେବସାଇଟ୍ ଖୋଲନ୍ତୁ', hi: 'वेबसाइट खोलें', en: 'Open the website' }, shown: site.replace(/^https?:\/\//i, '') });
   return out.filter((q) => fitsInQr(q.value));
 }
 

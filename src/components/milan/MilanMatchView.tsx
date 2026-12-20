@@ -20,7 +20,8 @@ import {
   MilanPrintSheet,
   MilanRegionalChakraSvg,
 } from './MilanPrintSheet';
-import { MilanPdfStudio, MILAN_PDF_EDITIONS, milanShareLink } from './MilanPdfStudio';
+import { MilanPdfStudio, MILAN_PDF_EDITIONS } from './MilanPdfStudio';
+import { milanShareText } from '../../core/milan/milanShareText';
 import { MilanSynastry3D } from './MilanSynastry3D';
 import { MilanDatePicker, MilanTimePicker, MilanLocationSearch } from './MilanPickers';
 import { MILAN_HUBS, MILAN_SCREEN_TOOLS, MilanPhoneHome, MilanWelcome, hubOfMilanTool, type MilanHubId, type MilanToolId } from './MilanPhoneHome';
@@ -604,7 +605,8 @@ export const MilanMatchView: React.FC = () => {
   /** Print was asked for while the sheets were not on screen: print as soon as the book has them. */
   const [printWhenReady, setPrintWhenReady] = useState(false);
   /** The last PDF this browser could only save, kept so one more tap can send it. */
-  const [savedPdf, setSavedPdf] = useState<{ blob: Blob; fileName: string } | null>(null);
+  /** The last PDF made: "Send" right after "Save" needs no second wait. */
+  const madePdf = useRef<{ key: string; blob: Blob } | null>(null);
   const [rewardModal, setRewardModal] = useState<{
     open: boolean;
     passKey: string;
@@ -691,6 +693,13 @@ export const MilanMatchView: React.FC = () => {
     const clean = (s: string) => s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'Match';
     const tag = pdfEdition === 'love_2p' ? 'LoveCert' : pdfEdition === 'summary_1p' ? 'Summary' : 'Grantha';
     return `DivyaJyoti-Milan-${tag}-${clean(result.groomName)}-${clean(result.brideName)}.pdf`;
+  };
+
+  /** Everything that is printed; the same words give the same PDF. */
+  const milanPdfBlob = async (): Promise<Blob> => {
+    const key = JSON.stringify([pdfEdition, pdfTheme, chartStyle, language, currentPdfAccess.watermark, groom, bride, matchMode, result.totalScore, groomEffectiveGotra, brideEffectiveGotra, entitlementService.getActiveAcharyaBranding(), new Date().toDateString()]);
+    if (madePdf.current?.key !== key) madePdf.current = { key, blob: (await generateMilanPdf()).output('blob') };
+    return madePdf.current.blob;
   };
 
   const generateMilanPdf = async () => {
@@ -973,8 +982,7 @@ export const MilanMatchView: React.FC = () => {
     if (!requireEditionEntitlement(() => { void downloadPdf(); })) return;
     setPdfBusy('download');
     try {
-      const pdf = await generateMilanPdf();
-      await savePdfBlob(pdf.output('blob'), pdfName());
+      await savePdfBlob(await milanPdfBlob(), pdfName());
       consumePanditIfNeeded();
       setToastMsg(
         language === 'or'
@@ -999,25 +1007,17 @@ export const MilanMatchView: React.FC = () => {
     }
   };
 
-  const canSendFile = (file: File): boolean => {
-    const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { canShare?: (d: unknown) => boolean }) : null;
-    return Boolean(nav && typeof nav.share === 'function' && nav.canShare?.({ files: [file] }));
-  };
-  const asPdfFile = (f: { blob: Blob; fileName: string }) => new File([f.blob], f.fileName, { type: 'application/pdf' });
-
   /** One "Send" for every app: the phone's own list holds WhatsApp, Telegram, Gmail and the rest. */
   const sharePdf = async () => {
     if (pdfBusy !== 'none') return;
     if (!requireEditionEntitlement(() => { void sharePdf(); })) return;
     setPdfBusy('share');
-    setSavedPdf(null);
     try {
-      const pdf = await generateMilanPdf();
-      const made = { blob: pdf.output('blob'), fileName: pdfName() };
-      const result = await sharePdfBlob({ ...made, title: shareTitle, caption: shareTitle });
-      if (result !== 'cancelled') consumePanditIfNeeded();
-      // Only saved: the browser has no share list, or the PDF took longer than it allows after a tap
-      if (result === 'downloaded') setSavedPdf(made);
+      const blob = await milanPdfBlob();
+      // The sheet that follows needs no "making it" on the button behind it
+      setPdfBusy('none');
+      const how = await sharePdfBlob({ blob, fileName: pdfName(), title: shareTitle, caption: shareText() });
+      if (how !== 'cancelled') consumePanditIfNeeded();
     } catch (err) {
       console.error('Share PDF failed:', err);
       setToastMsg(
@@ -1030,15 +1030,6 @@ export const MilanMatchView: React.FC = () => {
       setTimeout(() => setToastMsg(null), 3000);
     } finally {
       setPdfBusy('none');
-    }
-  };
-  const sendSavedPdf = async () => {
-    if (!savedPdf) return;
-    try {
-      await navigator.share({ files: [asPdfFile(savedPdf)], title: shareTitle, text: shareTitle });
-      setSavedPdf(null);
-    } catch {
-      /* closed by the user, or refused: the saved file and the app buttons stay */
     }
   };
 
@@ -1081,6 +1072,18 @@ export const MilanMatchView: React.FC = () => {
   const manglikActive = result.doshaChecks.find(d => d.key === 'mangal');
   const nadiActive = result.doshaChecks.find(d => d.key === 'nadi');
   const activeDoshas = result.doshaChecks.filter(d => d.active && !d.cancelled);
+  /** The message that goes with the PDF: the result in words, without anyone's birth details. */
+  const shareText = () =>
+    milanShareText(language as 'or' | 'hi' | 'en', {
+      groom: result.groomName,
+      bride: result.brideName,
+      gun: gunRange && gunRange.min !== gunRange.max ? `${formatNumber(gunRange.min)}-${formatNumber(gunRange.max)}` : formatNumber(result.totalScore),
+      outOf: formatNumber(36),
+      verdict: gunRange && gunRange.min !== gunRange.max ? '' : tVerdict(result.verdict),
+      mangal: !manglikActive || manglikActive.unsure ? 'unsure' : !manglikActive.active ? 'none' : manglikActive.cancelled ? 'cancelled' : 'yes',
+      nadi: !nadiActive || nadiActive.unsure ? 'unsure' : !nadiActive.active ? 'none' : nadiActive.cancelled ? 'cancelled' : 'yes',
+      brand: entitlementService.getActiveAcharyaBranding(),
+    });
   const verdictTone: 'good' | 'accent' | 'bad' =
     result.verdict === 'Excellent' || result.verdict === 'Very Good' ? 'good' : result.verdict === 'Average' ? 'accent' : 'bad';
   const phoneChips: { id: string; label: string; tone: 'good' | 'bad' | 'muted' }[] = [];
@@ -1106,7 +1109,6 @@ export const MilanMatchView: React.FC = () => {
 
   const pickEdition = (id: MilanPdfEdition) => {
     setPdfEdition(id);
-    setSavedPdf(null);
     if (id === 'love_2p') setPdfTheme('rose_prem');
   };
   const planPrice = (sku: 'milan_love_cert_29' | 'pdf_milan_3p' | 'kundali_pandit_print_5') => {
@@ -1332,15 +1334,12 @@ export const MilanMatchView: React.FC = () => {
       editionTag={editionTag}
       theme={pdfTheme}
       themes={PDF_THEME_SWATCHES}
-      onTheme={(id) => { setPdfTheme(id); setSavedPdf(null); }}
+      onTheme={setPdfTheme}
       busy={pdfBusy}
       onBook={(ownPage) => { setBookOnOwnPage(ownPage === true); setIsPrintOpen(true); }}
       onSave={() => void downloadPdf()}
       onShare={() => void sharePdf()}
       onPrint={executePrint}
-      saved={savedPdf ? { canSend: canSendFile(asPdfFile(savedPdf)) } : null}
-      onSendSaved={() => void sendSavedPdf()}
-      onOpenApp={(app) => window.open(milanShareLink(app, shareTitle), '_blank', 'noopener,noreferrer')}
       brand={brandProfile}
       onBrand={updateBrand}
       brandPack={panditQuota.hasUnlimited ? null : {

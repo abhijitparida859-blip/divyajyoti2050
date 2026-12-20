@@ -6,7 +6,7 @@ import { DetailScreen } from '../ui/DetailScreen';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { compressProfilePhotoFile } from '../common/imageCompress';
 import type { AcharyaBranding } from '../../core/commerce/entitlementService';
-import { BRAND_MESSAGES, BRAND_SERVICES, MAX_SERVICES, MAX_SERVICE_LENGTH, brandName, cleanServices, hasCardPage, hasPhone, isEmail, isUpiId, logoFromFile, printedBrand, signatureFromFile } from '../../core/commerce/acharyaBrand';
+import { BRAND_MESSAGES, BRAND_SERVICES, MAX_SERVICES, MAX_SERVICE_LENGTH, brandName, brandQrs, cleanServices, hasCardPage, hasPhone, isEmail, isUpiId, logoFromFile, printedBrand, signatureFromFile } from '../../core/commerce/acharyaBrand';
 import type { CoverPalette } from '../milan/MilanPdfCover';
 import { AcharyaCardPage } from './AcharyaCardPage';
 
@@ -102,6 +102,8 @@ export const AcharyaStudioScreen: React.FC<Props> = ({ language, brand, onBrand,
     upiId: (brand.upiId || '').trim() && !isUpiId(brand.upiId) ? L('UPI ID ଏପରି ହୁଏ: name@bank', 'UPI ID ऐसी होती है: name@bank', 'A UPI ID looks like this: name@bank') : '',
     email: (brand.email || '').trim() && !isEmail(brand.email) ? L('ଇମେଲ୍ ପୂରା ନୁହେଁ।', 'ईमेल पूरा नहीं है।', 'The email is not complete.') : '',
   };
+
+  const qrs = brandQrs(brand);
 
   // Plain functions, not components: a component made inside this one would lose the keyboard at every letter
   const field = (key: TextKey, label: string, max: number, opts: { type?: string; place?: string; wide?: boolean } = {}) => (
@@ -317,6 +319,32 @@ export const AcharyaStudioScreen: React.FC<Props> = ({ language, brand, onBrand,
               {field('email', L('ଇମେଲ୍', 'ईमेल', 'Email'), 60, { type: 'email' })}
               {field('website', L('ୱେବସାଇଟ୍', 'वेबसाइट', 'Website'), 80, { type: 'url', place: 'example.com' })}
               {field('upiId', L('UPI ID (ଦକ୍ଷିଣା ପାଇଁ QR)', 'UPI ID (दक्षिणा के लिए QR)', 'UPI ID (QR for payments)'), 60, { place: 'name@bank', wide: true })}
+              {qrs.length > 0 && (
+                <div data-testid="acharya-qr-check" className="space-y-2 rounded-2xl border border-dj-line bg-dj-surface-2 p-3 sm:col-span-2">
+                  <div className="text-sm font-bold text-dj-text">{L('QR କେଉଁଠାକୁ ଯାଏ', 'QR कहाँ ले जाता है', 'Where each QR goes')}</div>
+                  {qrs.map((q) => (
+                    <div key={q.id} className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1 text-sm leading-snug text-dj-muted">
+                        <span className="block break-all font-semibold text-dj-text">{q.shown}</span>
+                        {q.id === 'whatsapp'
+                          ? L('ସ୍କାନ୍ କଲେ ଆପଣଙ୍କ ଏହି ନମ୍ବରର WhatsApp ଚାଟ୍ ଖୋଲିବ।', 'स्कैन करने पर आपके इसी नंबर की WhatsApp चैट खुलेगी।', 'A scan opens a WhatsApp chat with this number of yours.')
+                          : q.id === 'upi'
+                            ? L('ସ୍କାନ୍ କଲେ PhonePe, Google Pay ଭଳି ଆପ୍ ଖୋଲିବ, ଟଙ୍କା ସିଧା ଆପଣଙ୍କ UPI ID କୁ ଯିବ। ଟଙ୍କା ଦେବା ଲୋକ ନିଜେ ପରିମାଣ ଲେଖିବେ।', 'स्कैन करने पर PhonePe, Google Pay जैसा ऐप खुलेगा और पैसा सीधे आपकी UPI ID पर जाएगा। रकम देने वाला ख़ुद लिखेगा।', 'A scan opens PhonePe, Google Pay or the like; the money goes straight to your UPI ID. The payer types the amount.')
+                            : L('ସ୍କାନ୍ କଲେ ଆପଣଙ୍କ ୱେବସାଇଟ୍ ଖୋଲିବ।', 'स्कैन करने पर आपकी वेबसाइट खुलेगी।', 'A scan opens your website.')}
+                      </div>
+                      <a
+                        href={q.value}
+                        target={q.id === 'upi' ? undefined : '_blank'}
+                        rel="noopener noreferrer"
+                        data-testid={`acharya-qr-try-${q.id}`}
+                        className="inline-flex min-h-[2.75rem] shrink-0 items-center rounded-xl border border-dj-line bg-dj-surface px-3 text-sm font-bold text-dj-text"
+                      >
+                        {L('ପରଖନ୍ତୁ', 'जाँचें', 'Try it')}
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>,
             'acharya-part-contact'
           )}

@@ -150,8 +150,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
 
       if (shareViaWhatsApp) {
         const msg = `${L('📜 ଶାସ୍ତ୍ରୀୟ ଜପ ସିଦ୍ଧି ପ୍ରମାଣପତ୍ର:', '📜 शास्त्रीय जप सिद्धि प्रमाणपत्र:', '📜 Shastric Japa Siddhi Certificate:')} *${mantraName}* — ${formatNumber(verifiedChants)} ${L('ମନ୍ତ୍ର ଜପ', 'मंत्र जप', 'Chants')} (${cityLabel})\n${PLAY_STORE_QR_URL}`;
-        const result = await sharePdfBlob({ blob: pdfBlob, fileName, title: mantraName, caption: msg });
-        if (result === 'downloaded') window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+        await sharePdfBlob({ blob: pdfBlob, fileName, title: mantraName, caption: msg });
       } else {
         await savePdfBlob(pdfBlob, fileName);
         setNotice({ good: true, text: L(`"${fileName}" ସେଭ୍ ହେଲା।`, `"${fileName}" सेव हो गई।`, `"${fileName}" saved.`) });

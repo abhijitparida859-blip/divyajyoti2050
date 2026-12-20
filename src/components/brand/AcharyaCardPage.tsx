@@ -44,7 +44,7 @@ const Divider: React.FC<{ color: string }> = ({ color }) => (
   </svg>
 );
 
-const QrTile: React.FC<{ value: string; caption: string; line: string; ink: string; size: number }> = ({ value, caption, line, ink, size }) => {
+const QrTile: React.FC<{ value: string; caption: string; shown: string; line: string; ink: string; size: number }> = ({ value, caption, shown, line, ink, size }) => {
   const qr = useMemo(() => generateQrSvgData(value, 3), [value]);
   if (!qr.moduleCount) return null;
   return (
@@ -53,6 +53,7 @@ const QrTile: React.FC<{ value: string; caption: string; line: string; ink: stri
         <path d={qr.pathD} fill="#000000" />
       </svg>
       <div style={{ fontSize: 14, fontWeight: 800, color: ink, marginTop: 3, lineHeight: 1.4 }}>{caption}</div>
+      <div style={{ fontSize: shown.length > 24 ? 10 : 12, fontWeight: 600, color: '#475569', maxWidth: size + 26, margin: '0 auto', lineHeight: 1.35, overflowWrap: 'anywhere' }}>{shown}</div>
     </div>
   );
 };
@@ -205,7 +206,7 @@ export const AcharyaCardPage: React.FC<AcharyaCardPageProps> = ({ brand, languag
       {qrs.length > 0 && (
         <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', gap: 20 }}>
           {qrs.map((q) => (
-            <QrTile key={q.id} value={q.value} caption={q.caption[language]} line={c.line} ink={palette.deep} size={size(112, 128, qrs.length > 2 ? 150 : 190)} />
+            <QrTile key={q.id} value={q.value} caption={q.caption[language]} shown={q.shown} line={c.line} ink={palette.deep} size={size(112, 128, qrs.length > 2 ? 150 : 190)} />
           ))}
         </div>
       )}

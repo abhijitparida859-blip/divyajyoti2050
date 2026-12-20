@@ -164,8 +164,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
 
       if (shareViaWhatsApp) {
         const msg = `${L('📜 ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ସାଧନା ପ୍ରମାଣପତ୍ର:', '📜 दिव्यज्योति ध्यान साधना प्रमाणपत्र:', '📜 DivyaJyoti Dhyana Certificate:')} *${practitionerName || 'Sadhaka'}* — ${formatNumber(totalMinutes)} min (${cityLabel})\n${PLAY_STORE_QR_URL}`;
-        const result = await sharePdfBlob({ blob: pdfBlob, fileName, title: fileName, caption: msg });
-        if (result === 'downloaded') window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+        await sharePdfBlob({ blob: pdfBlob, fileName, title: fileName, caption: msg });
       } else {
         await savePdfBlob(pdfBlob, fileName);
         setNotice({ good: true, text: L(`"${fileName}" ସେଭ୍ ହେଲା।`, `"${fileName}" सेव हो गई।`, `"${fileName}" saved.`) });

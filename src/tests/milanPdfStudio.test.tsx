@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MILAN_PDF_EDITIONS, MilanPdfStudio, milanShareLink, type MilanPdfStudioProps } from '../components/milan/MilanPdfStudio';
+import { MILAN_PDF_EDITIONS, MilanPdfStudio, type MilanPdfStudioProps } from '../components/milan/MilanPdfStudio';
+import { milanShareText } from '../core/milan/milanShareText';
 import { milanCoverContents } from '../components/milan/MilanPdfCover';
 import { entitlementService } from '../core/commerce/entitlementService';
 import { setFreeForNowForTests } from '../core/commerce/freeForNow';
@@ -27,9 +28,6 @@ const base: MilanPdfStudioProps = {
   onSave: () => {},
   onShare: () => {},
   onPrint: () => {},
-  saved: null,
-  onSendSaved: () => {},
-  onOpenApp: () => {},
   brand: { enabled: false, studioName: '', astrologerName: '', phone: '', address: '', tagline: '' },
   onBrand: () => {},
   brandPack: null,
@@ -52,16 +50,15 @@ describe('Kundali Milan: PDF and sharing', () => {
     }
   });
 
-  it('never says that a file is attached when it was only saved', () => {
-    const html = draw({ saved: { canSend: false } });
-    expect(html).toContain('ख़ुद जोड़ें');
-    for (const app of ['whatsapp', 'telegram', 'gmail'] as const) {
-      expect(html).toContain(`milan-open-${app}`);
-      expect(decodeURIComponent(milanShareLink(app, 'A & B'))).toContain('A & B');
-    }
-    expect(html).not.toContain('milan-pdf-send-again');
-    expect(draw({ saved: { canSend: true } })).toContain('milan-pdf-send-again');
-    expect(view).not.toMatch(/संलग्न|ସଂଲଗ୍ନ|PDF "\$\{fileName\}" attached/);
+  it('writes the whole result in the message, and nobody’s birth details', () => {
+    const facts = { groom: 'राम', bride: 'सीता', gun: '28', outOf: '36', verdict: 'उत्तम', mangal: 'cancelled', nadi: 'none', brand: null } as const;
+    const hi = milanShareText('hi', facts);
+    for (const w of ['राम', 'सीता', '28 / 36', 'उत्तम', 'मंगल दोष', 'परिहार', 'नाड़ी दोष']) expect(hi).toContain(w);
+    const en = milanShareText('en', { ...facts, mangal: 'unsure', brand: { ...base.brand, astrologerName: 'Pt. Sample', phone: '9876543210' } });
+    expect(en).toContain('not sure without the birth time');
+    expect(en).toContain('Pt. Sample');
+    expect(en).toContain('9876543210');
+    expect(view).toContain('caption: shareText()');
   });
 
   it('prints only once the sheets are there: Print opens the book first', () => {
