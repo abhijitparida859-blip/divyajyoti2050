@@ -16,7 +16,7 @@ describe('Panchang festivals: whole-year button (audit point 4)', () => {
   });
   it('the Calendar shows the year screen it is asked for', () => {
     const cal = read('components/calendar/OdiaCalendarView.tsx');
-    expect(cal).toContain("const s = takeCalendarScreen() ?? screenFromUrl();");
+    expect(cal).toContain("const s = peekCalendarScreen() ?? screenFromUrl();");
     expect(cal).toContain("{screen === 'year' && <CalendarYearScreen");
   });
 });

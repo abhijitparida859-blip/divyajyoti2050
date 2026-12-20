@@ -21,6 +21,8 @@ interface Props {
   palette: CoverPalette;
   /** Opens the whole PDF as a book; with true on the pandit's own page. */
   onBook: (ownPage: boolean) => void;
+  /** Opened before any couple is filled in: the button then leads to the birth details. */
+  onFillCouple?: () => void;
   onClose: () => void;
 }
 
@@ -34,7 +36,7 @@ const PagePreview: React.FC<{ width: number; children: React.ReactNode }> = ({ w
   </div>
 );
 
-export const AcharyaStudioScreen: React.FC<Props> = ({ language, brand, onBrand, palette, onBook, onClose }) => {
+export const AcharyaStudioScreen: React.FC<Props> = ({ language, brand, onBrand, palette, onBook, onFillCouple, onClose }) => {
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   useBackToClose(true, 'djAcharyaStudio', onClose);
   const [big, setBig] = useState(false);
@@ -230,11 +232,11 @@ export const AcharyaStudioScreen: React.FC<Props> = ({ language, brand, onBrand,
             <button
               type="button"
               data-testid="acharya-see-book"
-              onClick={() => (!named ? nameFirst() : !on ? onBrand({ enabled: true }) : onBook(ownPage))}
+              onClick={() => (!named ? nameFirst() : !on ? onBrand({ enabled: true }) : onFillCouple ? onFillCouple() : onBook(ownPage))}
               className="inline-flex min-h-[3rem] w-full items-center justify-center gap-2 rounded-2xl bg-dj-accent px-3 text-sm font-bold leading-tight text-dj-on-accent cursor-pointer lg:w-auto lg:px-6"
             >
               {on ? <BookOpen className="h-5 w-5 shrink-0" aria-hidden="true" /> : null}
-              {!named ? L('ନାମ ଲେଖନ୍ତୁ', 'नाम लिखें', 'Write the name') : !on ? L('ଚାଲୁ କରନ୍ତୁ', 'चालू करें', 'Switch on') : L('PDF ଦେଖନ୍ତୁ, ସେଭ୍ କରନ୍ତୁ, ପଠାନ୍ତୁ', 'PDF देखें, सेव करें, भेजें', 'See, save or send the PDF')}
+              {!named ? L('ନାମ ଲେଖନ୍ତୁ', 'नाम लिखें', 'Write the name') : !on ? L('ଚାଲୁ କରନ୍ତୁ', 'चालू करें', 'Switch on') : onFillCouple ? L('ଏବେ ଯୋଡ଼ିର ଜନ୍ମ ବିବରଣୀ ଦିଅନ୍ତୁ', 'अब जोड़ी का जन्म विवरण भरें', "Now enter the couple's birth details") : L('PDF ଦେଖନ୍ତୁ, ସେଭ୍ କରନ୍ତୁ, ପଠାନ୍ତୁ', 'PDF देखें, सेव करें, भेजें', 'See, save or send the PDF')}
             </button>
           </div>
         </div>

@@ -8,7 +8,7 @@
 // ============================================================================
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
-import { CALENDAR_TARGET_EVENT, takeCalendarScreen } from '../../core/ui/calendarTarget';
+import { CALENDAR_TARGET_EVENT, peekCalendarScreen, takeCalendarScreen } from '../../core/ui/calendarTarget';
 import { openTithiYaad } from '../../core/ui/dailyScreens';
 import { useI18n } from '../../localization/i18n';
 import {
@@ -209,7 +209,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   const [query, setQuery] = useState('');
   const outLink = useRef<'family' | 'ghata' | null>(null);
   const [screen, setScreen] = useState<CalendarScreenId | null>(() => {
-    const s = takeCalendarScreen() ?? screenFromUrl();
+    const s = peekCalendarScreen() ?? screenFromUrl();
     if (s === 'family' || s === 'ghata') {
       outLink.current = s; // opened in its one home below
       return null;
@@ -218,6 +218,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   });
   // A request while the Calendar is already open (Services > Puja guide) opens that screen now.
   useEffect(() => {
+    takeCalendarScreen(); // read above, done with
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     const open = () => {
       const s = takeCalendarScreen();

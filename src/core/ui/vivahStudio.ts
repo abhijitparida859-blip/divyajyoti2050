@@ -13,6 +13,9 @@ export function openVivahStudio(from?: VivahStart): void {
   }
 }
 
+/** For the maker's first drawing, which React may do twice; take it once the maker is open. */
+export const peekVivahStudioStart = (): VivahStart | null => start;
+
 /** Read once by the maker when it opens. */
 export function takeVivahStudioStart(): VivahStart | null {
   const s = start;

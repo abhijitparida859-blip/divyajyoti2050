@@ -1,15 +1,19 @@
 // Marriage Match (Vivah Milan) on phones and tablets (< 1024px): one short home and six options.
-// A new user sees only the welcome card (fill both birth details, or look at the sample couple);
+// A new user sees the welcome page (fill both birth details, or look at the sample couple; wedding
+// card, good days, one Kundali, Acharya Studio);
 // nothing is worked out from made-up dates. With details: the couple card, the score card, six
 // option cards (each with a live fact from the match), quick actions and saved couples. Every
 // section of the page belongs to exactly one option; new Milan features go into an option's
 // tools, never as another card on this home.
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   ArrowLeftRight,
+  Award,
   BookOpen,
   BookmarkPlus,
+  CalendarCheck,
   CalendarDays,
+  ChevronRight,
   Crown,
   Grid,
   Heart,
@@ -27,6 +31,10 @@ import {
   Users,
 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
+import { OCCASIONS, type VivahOccasion } from '../../core/wedding/vivahInvite';
+import { VIVAH_LOOKS } from '../../core/wedding/vivahLooks';
+
+const MilanCardFan = lazy(() => import('./MilanCardFan'));
 
 type Tri = { or: string; hi: string; en: string };
 const L = (language: Language, t: Tri) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
@@ -112,7 +120,20 @@ const digits = (language: Language, s: string) =>
 
 /* ───────────────────────────── New user ───────────────────────────── */
 
-export const MilanWelcome: React.FC<{ language: Language; onFill: () => void; onSample: () => void }> = ({ language, onFill, onSample }) => (
+export interface MilanWelcomeProps {
+  language: Language;
+  onFill: () => void;
+  onSample: () => void;
+  /** Opens the wedding card maker, with the kind of card that was tapped. */
+  onWedding: (occasion?: VivahOccasion) => void;
+  onGoodDays: () => void;
+  onKundali: () => void;
+  /** Opens Acharya Studio: the pandit's own page in the match PDF. */
+  onAcharya: () => void;
+}
+
+/** Only things about a wedding belong here, and only ones the app has (owner, 20 Dec 2026). */
+export const MilanWelcome: React.FC<MilanWelcomeProps> = ({ language, onFill, onSample, onWedding, onGoodDays, onKundali, onAcharya }) => (
   <div className="space-y-3">
     <section data-testid="milan-phone-welcome" className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-4 text-dj-text">
       <div className="flex items-center gap-3">
@@ -152,20 +173,100 @@ export const MilanWelcome: React.FC<{ language: Language; onFill: () => void; on
       </div>
     </section>
 
-    <section aria-label={L(language, { or: 'ଏଠାରେ କ’ଣ ମିଳିବ', hi: 'यहाँ क्या मिलेगा', en: "What you'll get" })} className="grid grid-cols-2 gap-2.5">
-      {MILAN_HUBS.map(hub => {
-        const Icon = hub.icon;
-        return (
-          <div key={hub.id} className={`dj-hub-card dj-tone-${hub.tone} flex min-h-[5.5rem] min-w-0 flex-col rounded-3xl border p-3 opacity-90`}>
-            <span className={`dj-3d-tile dj-tone-tile-${hub.tone} grid h-10 w-10 place-items-center rounded-2xl`}>
-              <Icon className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span className="mt-2 text-[0.875rem] font-bold leading-tight text-dj-text">{L(language, hub.title)}</span>
-            <span className="mt-0.5 truncate text-[0.6875rem] text-dj-muted">{hub.tools.map(t => L(language, t.label)).join(' · ')}</span>
-          </div>
-        );
-      })}
+    {/* What the match will show: a list to read, so it does not look like buttons */}
+    <section data-testid="milan-welcome-shows" className="rounded-3xl border border-dj-line bg-dj-surface p-3">
+      <h3 className="mb-2 text-sm font-semibold text-dj-muted">{L(language, { or: 'ମେଳକରେ କ’ଣ କ’ଣ ଦେଖାଯିବ', hi: 'मिलान में क्या-क्या दिखेगा', en: 'What the match shows' })}</h3>
+      <ul className="grid grid-cols-4 gap-1.5">
+        {MILAN_HUBS.map(hub => {
+          const Icon = hub.icon;
+          return (
+            <li key={hub.id} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+              <span className={`dj-3d-tile dj-tone-tile-${hub.tone} grid h-10 w-10 place-items-center rounded-2xl`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="max-w-full break-words text-[0.75rem] font-semibold leading-tight text-dj-text">{L(language, hub.title)}</span>
+            </li>
+          );
+        })}
+      </ul>
     </section>
+
+    <section data-testid="milan-welcome-card" className="dj-gloss dj-gloss-still overflow-hidden rounded-3xl border border-dj-line bg-dj-surface p-4">
+      <button
+        type="button"
+        data-testid="milan-welcome-card-art"
+        onClick={() => onWedding()}
+        aria-label={L(language, { or: 'ବିବାହ କାର୍ଡ ଖୋଲନ୍ତୁ', hi: 'विवाह कार्ड खोलें', en: 'Open the wedding card maker' })}
+        className="relative mb-3 block h-[200px] w-full cursor-pointer"
+      >
+        <Suspense fallback={null}>
+          <MilanCardFan language={language} />
+        </Suspense>
+      </button>
+      <h3 className="text-lg font-bold leading-tight text-dj-text">{L(language, { or: 'ବିବାହ କାର୍ଡ ଓ ଭିଡିଓ ତିଆରି କରନ୍ତୁ', hi: 'शादी का कार्ड और वीडियो बनाएँ', en: 'Make the wedding card and video' })}</h3>
+      <p className="mt-1 text-sm leading-snug text-dj-muted">
+        {L(language, {
+          or: `${digits(language, String(VIVAH_LOOKS.length))}ଟି ଡିଜାଇନ୍, ପ୍ରତି ଅତିଥିଙ୍କ ନାମରେ, ସଙ୍ଗୀତ ସହ ଭିଡିଓ`,
+          hi: `${digits(language, String(VIVAH_LOOKS.length))} डिज़ाइन, हर मेहमान के नाम से, संगीत वाला वीडियो`,
+          en: `${VIVAH_LOOKS.length} designs, each guest by name, a video with music`,
+        })}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {OCCASIONS.map(o => (
+          <button
+            key={o.id}
+            type="button"
+            data-testid={`milan-welcome-card-${o.id}`}
+            onClick={() => onWedding(o.id)}
+            className="inline-flex min-h-[2.75rem] items-center rounded-full border border-dj-line bg-dj-surface-2 px-3 text-[0.8125rem] font-semibold text-dj-text cursor-pointer active:scale-95"
+          >
+            {L(language, o.label)}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        data-testid="milan-welcome-card-start"
+        onClick={() => onWedding()}
+        className="dj-3d-press mt-3 flex min-h-[3rem] w-full items-center justify-center rounded-2xl bg-dj-accent px-3 text-[0.9375rem] font-bold text-dj-on-accent shadow cursor-pointer"
+      >
+        {L(language, { or: 'କାର୍ଡ ତିଆରି ଆରମ୍ଭ କରନ୍ତୁ', hi: 'कार्ड बनाना शुरू करें', en: 'Start making the card' })}
+      </button>
+    </section>
+
+    <div className="grid grid-cols-2 gap-2.5">
+      {(
+        [
+          { id: 'days', tone: 'good', icon: CalendarCheck, on: onGoodDays, title: { or: 'ବିବାହର ଶୁଭ ଦିନ', hi: 'शादी के शुभ दिन', en: 'Good wedding days' }, sub: { or: 'ଏହି ମାସର ଓ ଆଗକୁ', hi: 'इस महीने और आगे के', en: 'This month and ahead' } },
+          { id: 'kundali', tone: 'info', icon: Grid, on: onKundali, title: { or: 'ଜଣଙ୍କ କୁଣ୍ଡଳୀ', hi: 'एक की कुण्डली', en: "One person's Kundali" }, sub: { or: 'ବର କିମ୍ବା କନ୍ୟାଙ୍କ ପୂରା କୁଣ୍ଡଳୀ', hi: 'वर या वधू की पूरी कुण्डली', en: 'The full chart of either one' } },
+        ] as const
+      ).map(x => (
+        <button key={x.id} type="button" data-testid={`milan-welcome-${x.id}`} onClick={x.on} className={`dj-hub-card dj-tone-${x.tone} flex min-w-0 flex-col items-start rounded-3xl border p-3 text-left cursor-pointer active:scale-[0.98]`}>
+          <span className={`dj-3d-tile dj-tone-tile-${x.tone} grid h-10 w-10 place-items-center rounded-2xl`}>
+            <x.icon className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="mt-2 text-[0.875rem] font-bold leading-tight text-dj-text">{L(language, x.title)}</span>
+          <span className="mt-0.5 text-[0.75rem] leading-snug text-dj-muted">{L(language, x.sub)}</span>
+        </button>
+      ))}
+    </div>
+
+    <button
+      type="button"
+      data-testid="milan-welcome-acharya"
+      aria-haspopup="dialog"
+      onClick={onAcharya}
+      className="flex w-full items-center gap-3 rounded-3xl border border-dj-line bg-dj-surface p-3 text-left cursor-pointer active:scale-[0.99]"
+    >
+      <span className="dj-3d-tile dj-tone-tile-accent grid h-12 w-12 shrink-0 place-items-center rounded-2xl">
+        <Award className="h-6 w-6" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.9375rem] font-bold leading-tight text-dj-text">{L(language, { or: 'ପଣ୍ଡିତ ଓ ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ', hi: 'पंडित जी और मैरिज ब्यूरो', en: 'Pandits and marriage bureaus' })}</span>
+        <span className="mt-0.5 block text-[0.8125rem] leading-snug text-dj-muted">{L(language, { or: 'ମେଳକ PDF ରେ ନିଜ ନାମ, ଲୋଗୋ ଓ QR ଦିଅନ୍ତୁ', hi: 'मिलान की PDF पर अपना नाम, लोगो और QR लगाएँ', en: 'Put your own name, logo and QR on the match PDF' })}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-dj-muted" aria-hidden="true" />
+    </button>
   </div>
 );
 

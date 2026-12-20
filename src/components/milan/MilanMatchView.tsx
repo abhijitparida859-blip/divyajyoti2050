@@ -28,6 +28,10 @@ import { MILAN_HUBS, MILAN_SCREEN_TOOLS, MilanPhoneHome, MilanWelcome, hubOfMila
 import { useAppearance, getThemeMeta } from '../../core/ui/appearance';
 import { DetailScreen } from '../ui/DetailScreen';
 import { useBackToClose } from '../../core/ui/useBackToClose';
+import { requestCalendarScreen } from '../../core/ui/calendarTarget';
+import type { NavTab } from '../layout/navTab';
+import { AcharyaStudioScreen } from '../brand/AcharyaStudioScreen';
+import { MILAN_COVER_PALETTES } from './MilanPdfCover';
 import { ViralMilanCardModal } from './ViralMilanCardModal';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
@@ -266,7 +270,7 @@ const PDF_THEME_SWATCHES: {
   },
 ];
 
-export const MilanMatchView: React.FC = () => {
+export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = ({ onNavigate }) => {
   const { t, formatNumber, tNakshatra, tRashi, tGraha, tVerdict, language } = useI18n();
   const commerce = useCommerce();
   const [portalMounted, setPortalMounted] = useState(false);
@@ -307,6 +311,8 @@ export const MilanMatchView: React.FC = () => {
     (['date', 'time', 'place'] as const).filter(part => !filled[who][part]).map(part => ({ who, part }))
   );
   const [formOpen, setFormOpen] = useState(false);
+  /** Acharya Studio opened from the welcome page, before there is a couple. */
+  const [acharyaOpen, setAcharyaOpen] = useState(false);
   const [isPhone, setIsPhone] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? !window.matchMedia('(min-width: 1024px)').matches
@@ -2480,7 +2486,18 @@ export const MilanMatchView: React.FC = () => {
   const phoneBody = (
     <div className="space-y-3">
       {!detailsReady ? (
-        <MilanWelcome language={language} onFill={() => setFormOpen(true)} onSample={applySampleCouple} />
+        <MilanWelcome
+          language={language}
+          onFill={() => setFormOpen(true)}
+          onSample={applySampleCouple}
+          onWedding={(occasion) => openVivahStudio(occasion && { occasion })}
+          onGoodDays={() => {
+            requestCalendarScreen('muhurta', true);
+            onNavigate?.('calendar');
+          }}
+          onKundali={() => onNavigate?.('jataka')}
+          onAcharya={() => setAcharyaOpen(true)}
+        />
       ) : (
         <MilanPhoneHome
           language={language}
@@ -2525,6 +2542,20 @@ export const MilanMatchView: React.FC = () => {
       )}
       {toolScreen}
       {formScreen}
+      {acharyaOpen && !detailsReady && (
+        <AcharyaStudioScreen
+          language={language as 'or' | 'hi' | 'en'}
+          brand={brandProfile}
+          onBrand={updateBrand}
+          palette={MILAN_COVER_PALETTES[pdfTheme] || MILAN_COVER_PALETTES.sindoor_gold}
+          onBook={() => undefined}
+          onFillCouple={() => {
+            setAcharyaOpen(false);
+            setFormOpen(true);
+          }}
+          onClose={() => setAcharyaOpen(false)}
+        />
+      )}
     </div>
   );
 

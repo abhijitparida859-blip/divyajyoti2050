@@ -1,6 +1,7 @@
 // Auspicious days: the list of a month by kind of work, and the finder for the user's own Rashi
 // and Nakshatra (todo/MuhurtaFinderPanel, shared with the Planner).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { forgetWeddingDays, wantsWeddingDays } from '../../core/ui/calendarTarget';
 import { FlowBook } from '../book/FlowBook';
 import { CalendarPlus, Heart, Mail } from 'lucide-react';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
@@ -46,7 +47,8 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
   const pick = (or?: string, hi?: string, en?: string) => (language === 'or' ? or : language === 'hi' ? hi || en || or : en || or) || '';
   const [part, setPart] = useState<'month' | 'mine'>('month');
   const [index, setIndex] = useState(start);
-  const [kind, setKind] = useState<Kind>('all');
+  const [kind, setKind] = useState<Kind>(() => (wantsWeddingDays() ? 'vivaha' : 'all'));
+  useEffect(() => forgetWeddingDays(), []);
   const [data, setData] = useState<MonthData | undefined>(() => monthAt(start));
 
   useEffect(() => {

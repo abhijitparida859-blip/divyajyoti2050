@@ -239,6 +239,8 @@ export function savePhoto(dataUrl: string): void {
 
 /** Where the maker was opened from, and what that place already knows. */
 export interface VivahStart {
+  /** Wedding, engagement, save the date or reception. */
+  occasion?: VivahOccasion;
   groom?: string;
   bride?: string;
   /** yyyy-mm-dd */
@@ -252,6 +254,7 @@ export function applyStart(inv: VivahInvite, start: VivahStart | null): VivahInv
   if (!start) return inv;
   const next = { ...inv };
   const sameCouple = (!start.groom || start.groom === inv.groom) && (!start.bride || start.bride === inv.bride);
+  if (start.occasion) next.occasion = start.occasion;
   if (start.groom) next.groom = start.groom.slice(0, 60);
   if (start.bride) next.bride = start.bride.slice(0, 60);
   if (start.date && isIsoDate(start.date) && (!inv.date || !sameCouple || start.lagna)) {

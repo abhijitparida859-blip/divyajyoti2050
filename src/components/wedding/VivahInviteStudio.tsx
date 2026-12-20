@@ -9,7 +9,7 @@ import { DetailScreen } from '../ui/DetailScreen';
 import { Chips, Segments, cardClass, rowButtonClass } from '../calendar/calendarUi';
 import { dailyPlace } from '../../core/daily/dailyCommon';
 import { getSavedUserLocation } from '../../core/geo/mobileLocationService';
-import { takeVivahStudioStart } from '../../core/ui/vivahStudio';
+import { peekVivahStudioStart, takeVivahStudioStart } from '../../core/ui/vivahStudio';
 import {
   MAX_GUESTS,
   OCCASIONS,
@@ -71,8 +71,9 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
     const fresh = !saved.groom && !saved.bride && !saved.date && !saved.venue;
     // The look of the user's own state comes first; with no city chosen yet, the all-India one.
     const base = fresh ? { ...saved, look: getSavedUserLocation() ? firstLookFor(place.stateEn) : 'jharokha' as const } : saved;
-    return applyStart(base, takeVivahStudioStart());
+    return applyStart(base, peekVivahStudioStart());
   });
+  useEffect(() => void takeVivahStudioStart(), []);
   const [photoUrl, setPhotoUrl] = useState<string>(() => loadPhoto());
   const [photo, setPhoto] = useState<PhotoImage>(null);
   const [step, setStep] = useState<Step>(1);

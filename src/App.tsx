@@ -445,7 +445,7 @@ const MainAppContent: React.FC = () => {
             {activeTab === 'panjika' && <PanjikaView onNavigate={handleTabChange} />}
             {activeTab === 'calendar' && <OdiaCalendarView onNavigate={handleTabChange} />}
             {activeTab === 'jataka' && <KundaliRenderer onNavigate={handleTabChange} />}
-            {activeTab === 'milan' && <MilanMatchView />}
+            {activeTab === 'milan' && <MilanMatchView onNavigate={handleTabChange} />}
             {activeTab === 'mala' && <DigitalMala108 />}
             {activeTab === 'meditation' && <CalmStudio />}
             {activeTab === 'todo' && <SmartVedicTodo />}
