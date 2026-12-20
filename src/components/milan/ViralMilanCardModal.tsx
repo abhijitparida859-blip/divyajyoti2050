@@ -6,6 +6,7 @@ import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { Download, Heart, MessageCircle, X } from 'lucide-react';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
+import { savePosterImage, sharePosterImage } from '../../core/share/mobilePosterShare';
 
 export type ViralMilanTheme = 'rose_prem' | 'sindoor_royal' | 'cosmic_neelam';
 
@@ -13,7 +14,6 @@ interface Props {
   open: boolean;
   onClose: () => void;
   result: AdvancedMilanResult;
-  isLoveMode?: boolean;
   onOpenWeddingStudio?: () => void;
 }
 
@@ -110,7 +110,6 @@ export const ViralMilanCardModal: React.FC<Props> = ({
   open,
   onClose,
   result,
-  isLoveMode = true,
   onOpenWeddingStudio,
 }) => {
   const { language, tRashi, tNakshatra, formatNumber, tVerdict } = useI18n();
@@ -123,9 +122,8 @@ export const ViralMilanCardModal: React.FC<Props> = ({
   const [statusMsg, setStatusMsg] = useState('');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const loveInfo = result.loveMarriageAnalysis;
-  // Shastra check: the hero % is the plain Ashtakoot Guna % (no made-up soulmate or D9 score).
-  const heroPct = result.percentage;
+  // Kootas with their full points: shown beside the gun (no made-up score on the card)
+  const fullKootas = result.kootas.filter(k => k.points === k.maxPoints).length;
   const doshaLeft = result.doshaChecks.filter(d => d.active && !d.cancelled).length;
 
   useEffect(() => {
@@ -213,9 +211,7 @@ export const ViralMilanCardModal: React.FC<Props> = ({
       ctx.fillStyle = pal.accent;
       ctx.font = `800 29px ${fontStack}`;
       ctx.fillText(
-        isLoveMode
-          ? L('ଦିବ୍ୟଜ୍ୟୋତି • ପ୍ରେମ ଓ କୁଣ୍ଡଳୀ ମେଳକ କାର୍ଡ', 'दिव्यज्योति • प्रेम व कुण्डली मिलान कार्ड', 'DIVYAJYOTI • LOVE & KUNDALI MATCH CARD')
-          : L('ଦିବ୍ୟଜ୍ୟୋତି • ୩୬-ଗୁଣ ଯୋଟକ ମେଳକ କାର୍ଡ', 'दिव्यज्योति • ३६-गुण कुण्डली मिलान कार्ड', 'DIVYAJYOTI • ROYAL 36-GUNA MATCH CARD'),
+        L('ଦିବ୍ୟଜ୍ୟୋତି • ୩୬ ଗୁଣ କୁଣ୍ଡଳୀ ମେଳକ', 'दिव्यज्योति • ३६ गुण कुण्डली मिलान', 'DIVYAJYOTI • 36 GUNA KUNDALI MATCH'),
         W / 2,
         248
       );
@@ -248,14 +244,14 @@ export const ViralMilanCardModal: React.FC<Props> = ({
       const colW = (W - 144 - 32) / 3;
       const pillars = [
         {
-          k: L('ଗୁଣ ପ୍ରତିଶତ', 'गुण प्रतिशत', 'GUNA %'),
-          v: `${formatNumber(heroPct)}%`,
-          sub: L('ଅଷ୍ଟକୂଟ', 'अष्टकूट', 'Ashtakoot'),
-        },
-        {
           k: L('ଅଷ୍ଟକୂଟ ଗୁଣ', 'अष्टकूट गुण', 'ASHTAKOOT GUNA'),
           v: `${formatNumber(result.totalScore)}/${formatNumber(36)}`,
           sub: tVerdict(result.verdict),
+        },
+        {
+          k: L('ପୂରା ଅଙ୍କର କୂଟ', 'पूरे अंक वाले कूट', 'FULL KOOTAS'),
+          v: `${formatNumber(fullKootas)}/${formatNumber(8)}`,
+          sub: L('ଅଷ୍ଟକୂଟ', 'अष्टकूट', 'Ashtakoot'),
         },
         {
           k: L('ବାକି ଦୋଷ', 'बाकी दोष', 'DOSHA LEFT'),
@@ -300,37 +296,40 @@ export const ViralMilanCardModal: React.FC<Props> = ({
       ctx.font = `800 26px ${fontStack}`;
       ctx.fillText(
         L(
-          '✦ ଶାସ୍ତ୍ରୀୟ ପ୍ରେମ ଓ ବିବାହ ମେଳକ ମୁଖ୍ୟ ବିନ୍ଦୁ',
-          '✦ शास्त्रीय प्रेम एवं दाम्पत्य मिलान मुख्य बिंदु',
-          '✦ KUNDALI MILAN HIGHLIGHTS'
+          '✦ ମେଳକର ମୁଖ୍ୟ କଥା',
+          '✦ मिलान की मुख्य बातें',
+          '✦ MAIN POINTS OF THE MATCH'
         ),
         104,
         728
       );
 
-      const badgeVerdict = loveInfo
-        ? loveInfo.verdictBadge[language]
-        : tVerdict(result.verdict);
-      const dkNote = loveInfo
-        ? loveInfo.upapadaDarakarakaSync.note[language]
-        : '';
-      const bestWindow = loveInfo
-        ? loveInfo.bestApprovalMonths[language]
-        : '';
-
+      const doshaRow = (key: string) => {
+        const d = result.doshaChecks.find((x) => x.key === key);
+        if (!d) return '';
+        const state = d.unsure
+          ? L('ନିଶ୍ଚିତ ନୁହେଁ (ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ)', 'पक्का नहीं (जन्म समय पता नहीं)', 'not sure (birth time not known)')
+          : !d.active
+          ? L('ଦୋଷ ନାହିଁ', 'दोष नहीं', 'no dosha')
+          : d.cancelled
+          ? L('ଦୋଷର ପରିହାର ଅଛି', 'दोष का परिहार है', 'dosha cancelled')
+          : L('ଦୋଷ ବାକି ଅଛି', 'दोष बाकी है', 'dosha left');
+        return `★ ${d.label[language]}: ${state}`;
+      };
+      const nextDay = result.muhurta.upcomingVivahaDates?.[0];
       const rows = [
-        `★ ${L('ନିର୍ଣ୍ଣୟ:', 'निर्णय:', 'Verdict:')} ${badgeVerdict}`,
-        dkNote ? `★ ${dkNote}` : '',
-        bestWindow
-          ? `★ ${L('ଶୁଭ ବିବାହ / ଆଲୋଚନା ତିଥି:', 'शुभ विवाह / चर्चा मुहूर्त:', 'Auspicious Dates:')} ${bestWindow}`
-          : '',
+        `★ ${L('ଗୁଣ ଅନୁସାରେ:', 'गुण के अनुसार:', 'By the gun:')} ${tVerdict(result.verdict)}`,
+        doshaRow('mangal'),
+        doshaRow('nadi'),
+        doshaRow('bhakoot'),
+        nextDay ? `★ ${L('ପରବର୍ତ୍ତୀ ଶୁଭ ବିବାହ ଦିନ:', 'अगला शुभ विवाह दिन:', 'Next good wedding day:')} ${formatNumber(nextDay.displayDate[language])}` : '',
       ].filter(Boolean);
 
       ctx.fillStyle = '#ffffff';
       ctx.font = `700 25px ${fontStack}`;
       rows.forEach((rText, idx) => {
         ctx.fillStyle = idx === 0 ? pal.accentSoft : '#f1f5f9';
-        ctx.fillText(wrapLine(ctx, rText, W - 210), 104, 788 + idx * 66);
+        ctx.fillText(wrapLine(ctx, rText, W - 210), 104, 784 + idx * 62);
       });
 
       // Viral Acquisition Footer + Real Scannable Play Store QR
@@ -369,9 +368,9 @@ export const ViralMilanCardModal: React.FC<Props> = ({
       ctx.font = `900 28px ${fontStack}`;
       ctx.fillText(
         L(
-          'ଦିବ୍ୟଜ୍ୟୋତି: ପ୍ରେମ ଓ ବୈଦିକ ବିବାହ ମେଳକ',
-          'दिव्यज्योति: प्रेम व वैदिक कुण्डली मिलान',
-          'DivyaJyoti: Love & Vedic Kundali Match'
+          'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ',
+          'दिव्यज्योति वैदिक पंचांग',
+          'DivyaJyoti Vedic Panchang'
         ),
         102,
         1158
@@ -381,9 +380,9 @@ export const ViralMilanCardModal: React.FC<Props> = ({
       ctx.font = `700 22px ${fontStack}`;
       ctx.fillText(
         L(
-          'ନିଜ ଯୋଡ଼ିର ମାଗଣା ପ୍ରେମ ଓ ୩୬-ଗୁଣ ମେଳକ ଯାଞ୍ଚ କରନ୍ତୁ!',
-          'अपनी जोड़ी का मुफ़्त प्रेम व ३६-गुण मिलान अभी जांचें!',
-          'Check Your Free Love & 36-Guna Match (1900–2150)!'
+          'ନିଜ ଯୋଡ଼ିର ୩୬ ଗୁଣ ମେଳକ ଦେଖନ୍ତୁ',
+          'अपनी जोड़ी का ३६ गुण मिलान देखें',
+          'See the 36 guna match of your own pair'
         ),
         102,
         1204
@@ -395,7 +394,7 @@ export const ViralMilanCardModal: React.FC<Props> = ({
         L(
           'Google Play ରୁ ଡାଉନଲୋଡ୍ ପାଇଁ QR ସ୍କାନ୍ କରନ୍ତୁ →',
           'Google Play से ऐप पाने हेतु QR स्कैन करें →',
-          'Scan QR to Download Free on Google Play →'
+          'Scan the QR for the app on Google Play →'
         ),
         102,
         1248
@@ -408,15 +407,11 @@ export const ViralMilanCardModal: React.FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, theme, result, isLoveMode, language, heroPct, doshaLeft, formatNumber, tNakshatra, tRashi, tVerdict]);
+  }, [open, theme, result, language, fullKootas, doshaLeft, formatNumber, tNakshatra, tRashi, tVerdict]);
 
   if (!open || typeof document === 'undefined') return null;
 
-  const buildBlob = async (): Promise<Blob | null> => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 0.96));
-  };
+  const cardDataUrl = () => canvasRef.current?.toDataURL('image/png') || '';
 
   const fileName = () => {
     const clean = (s: string) =>
@@ -428,73 +423,46 @@ export const ViralMilanCardModal: React.FC<Props> = ({
     return `DivyaJyoti-Match-${clean(result.groomName)}-${clean(result.brideName)}.png`;
   };
 
+  const failed = L('⚠ ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', '⚠ नहीं हो पाया। फिर कोशिश करें।', '⚠ That did not work. Please try again.');
+
+  // Saved and sent through the app's own helpers: a plain browser download does nothing inside the Android app
   const handleDownload = async () => {
-    if (busy) return;
+    const dataUrl = cardDataUrl();
+    if (busy || !dataUrl) return;
     setBusy(true);
     try {
-      const blob = await buildBlob();
-      if (!blob) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = fileName();
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 12000);
-      setStatusMsg(L('✓ HD ଯୋଡ଼ି କାର୍ଡ ଡାଉନଲୋଡ୍ ହେଲା!', '✓ HD जोड़ी कार्ड डाउनलोड हो गया!', '✓ HD Couple Card Downloaded!'));
+      const how = await savePosterImage(dataUrl, fileName());
+      setStatusMsg(
+        how === 'native_android'
+          ? L('✓ କାର୍ଡ ଗ୍ୟାଲେରୀରେ ସେଭ୍ ହେଲା', '✓ कार्ड गैलरी में सेव हुआ', '✓ Card saved to the gallery')
+          : L('✓ କାର୍ଡ ସେଭ୍ ହେଲା', '✓ कार्ड सेव हुआ', '✓ Card saved')
+      );
+    } catch {
+      setStatusMsg(failed);
     } finally {
       setBusy(false);
     }
   };
 
   const handleShare = async () => {
-    if (busy) return;
+    const dataUrl = cardDataUrl();
+    if (busy || !dataUrl) return;
     setBusy(true);
     try {
-      const blob = await buildBlob();
-      if (!blob) return;
-      const fn = fileName();
-      const file = new File([blob], fn, { type: 'image/png' });
-      const caption = L(
-        `💞 ${result.groomName} ❤️ ${result.brideName} — ଦିବ୍ୟଜ୍ୟୋତି ପ୍ରେମ ଓ କୁଣ୍ଡଳୀ ମେଳକ (${formatNumber(
-          heroPct
-        )}% • ${formatNumber(result.totalScore)}/${formatNumber(36)} ଗୁଣ)\nନିଜ ଯୋଡ଼ିର ମାଗଣା ମେଳକ ଦେଖନ୍ତୁ: ${PLAY_STORE_URL}`,
-        `💞 ${result.groomName} ❤️ ${result.brideName} — दिव्यज्योति प्रेम व कुण्डली मिलान (${formatNumber(
-          heroPct
-        )}% • ${formatNumber(result.totalScore)}/${formatNumber(36)} गुण)\nअपनी जोड़ी का मुफ़्त मिलान यहाँ देखें: ${PLAY_STORE_URL}`,
-        `💞 ${result.groomName} ❤️ ${result.brideName} — DivyaJyoti Love & Kundali Match (${heroPct}% • ${result.totalScore}/36 Guna)\nCheck your free couple compatibility on Google Play: ${PLAY_STORE_URL}`
-      );
-
-      const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
-      if (
-        typeof navigator !== 'undefined' &&
-        typeof navigator.share === 'function' &&
-        Boolean(nav.canShare?.({ files: [file] }))
-      ) {
-        try {
-          await navigator.share({ files: [file], title: `${result.groomName} ❤️ ${result.brideName}`, text: caption });
-          setStatusMsg(L('✓ ସଫଳତାର ସହ ସେୟାର ହେଲା!', '✓ सफलतापूर्वक शेयर किया गया!', '✓ Shared successfully!'));
-          return;
-        } catch {
-          /* fallback below */
-        }
+      const gun = `${formatNumber(result.totalScore)}/${formatNumber(36)}`;
+      const how = await sharePosterImage({
+        dataUrl,
+        fileName: fileName(),
+        title: `${result.groomName} ♡ ${result.brideName}`,
+        caption: `${result.groomName} ♡ ${result.brideName}: ${L(`ଗୁଣ ମେଳକ ${gun}`, `गुण मिलान ${gun}`, `Guna match ${gun}`)}\n${L('ଦିବ୍ୟଜ୍ୟୋତି ଆପ୍', 'दिव्यज्योति ऐप', 'DivyaJyoti app')}: ${PLAY_STORE_URL}`,
+      });
+      if (how === 'downloaded') {
+        setStatusMsg(L('✓ କାର୍ଡ ସେଭ୍ ହେଲା। ଏବେ WhatsApp ରେ ପଠାନ୍ତୁ।', '✓ कार्ड सेव हुआ। अब WhatsApp पर भेजें।', '✓ Card saved. Now send it on WhatsApp.'));
+      } else if (how !== 'cancelled') {
+        setStatusMsg('');
       }
-
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = fn;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 12000);
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(caption)}`, '_blank', 'noopener,noreferrer');
-      setStatusMsg(
-        L(
-          '✓ କାର୍ଡ ଡାଉନଲୋଡ୍ ହେଲା! WhatsApp ରେ ଫଟୋ ଆଟାଚ୍ କରି ପଠାନ୍ତୁ।',
-          '✓ कार्ड डाउनलोड हुआ! WhatsApp या Instagram पर इमेज शेयर करें।',
-          '✓ Card saved! Attach the PNG in WhatsApp chat or Status.'
-        )
-      );
+    } catch {
+      setStatusMsg(failed);
     } finally {
       setBusy(false);
     }

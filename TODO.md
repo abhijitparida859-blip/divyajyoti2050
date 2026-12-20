@@ -33,7 +33,15 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 The owner runs a cloud session beside the local one. The cloud session checks Mala, Meditation and
 Palm, following `CLOUD_KAAM.md`; the local session does everything else and leaves those three alone.
 
-## Work left before launch (in this order)
+## Order of work (owner's yes, 20 Dec 2026)
+1. Kundali Milan into `main` (needs the owner's separate yes). 2. Android 16 and Play Billing 8 (item 8
+below). 3. Closed test with 12 people, started by the owner. 4. Calendar page. 5. Kundali page.
+6. Planner, then Services. 7. Wedding card and video. 8. All prices and ad places built at once, PRO
+last (write the owner's decisions down during each page; Compass, Journey and Family Tithi banners come
+here too). 9. Google Play payment. 10. Low-end phone check, then launch.
+One page is finished before the next begins. Details of each piece are in the list below.
+
+## Work left before launch (details)
 1. **Test Drive backup on a real phone** (Settings → Backup). OAuth is set up; no code change was
    needed for Android. A Web client id (`VITE_GOOGLE_CLIENT_ID`) is needed only for backup in the
    browser version.
@@ -50,9 +58,9 @@ Palm, following `CLOUD_KAAM.md`; the local session does everything else and leav
    Six small defects fixed and four long tools made into books on `feature/panchang-books` (19 Dec 2026):
    the Panchang page is done apart from the open questions below.
    Mala, Meditation, Palm, Compass, Journey, Family Tithi: checked by the cloud session (`docs/cloud/*.md`),
-   reviewed locally, joined on `feature/cloud-pages-check` (20 Dec 2026); merge to `main` needs the owner's yes.
-   Kundali Milan: the cloud session says it is done there, but it is not on GitHub yet; it removed features
-   (percent scores, some remedies), so review it with the owner. Wedding card and video: a plan only, not approved.
+   reviewed locally, joined on `feature/cloud-pages-check` and merged into `main` with the owner's yes (20 Dec 2026).
+   Kundali Milan: the cloud's work (`docs/cloud/milan.md`) is reviewed and corrected on `feature/milan-check`
+   (20 Dec 2026); it removed scores and remedies without a source, so merging needs the owner's yes. Wedding card and video: a plan only, not approved.
    Owner still to decide: (a) the day the state keeps or the calculated day for Pongal and Rama Navami,
    (b) holidays of other religions, (c) which of the suggested new features of the Panchang tools to build.
 3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:
@@ -71,6 +79,14 @@ Palm, following `CLOUD_KAAM.md`; the local session does everything else and leav
    plan. Check Google Play payment policy before any donation option.
 7. **Low-end phone performance**: deep check only after all design and features are done
    (lazy loading, light mode).
+
+8. **Google Play blockers (found 20 Dec 2026)**: since 31 Aug 2026 a new app must target Android 16
+   (API 36) and use Play Billing Library 8 or later; `setup_android.cjs` still has `targetSdk 35` and
+   `billing:7.1.1`. Upgrade both, then test on a real phone (back button, edge-to-edge screen, alarms).
+   With API 36 Android no longer calls `onBackPressed()`, which `MainActivity` uses for every in-app
+   Back: move it to the new back callback. Android platform 36 is not installed on the owner's PC yet.
+   A personal Play account made after 13 Nov 2023 also needs a closed test with at least 12 testers for
+   14 days without a break before production; updates may be uploaded meanwhile, so start it early.
 
 ## After launch (owner's words)
 - Per-state regional calendar design for all 36 states / UTs and more Indian languages.

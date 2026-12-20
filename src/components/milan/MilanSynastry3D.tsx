@@ -578,7 +578,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
     brideChart.planets.Surya.longitude.toFixed(4),
     brideChart.planets.Shani.longitude.toFixed(4),
     result.totalScore.toFixed(2),
-    result.compatibilityIndex,
+    result.percentage,
     langKey,
     showAllLabels ? '1' : '0',
   ].join('|');
@@ -1509,7 +1509,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
             </span>
           </div>
           <div className="mt-0.5 text-[0.6875rem] font-bold text-slate-300">
-            {formatNumber(result.compatibilityIndex)}% • {tVerdict(result.verdict)}
+            {formatNumber(result.percentage)}% • {tVerdict(result.verdict)}
           </div>
         </div>
 
@@ -1696,7 +1696,7 @@ export const MilanSynastryMandalaSvg: React.FC<{
         {formatNumber(result.totalScore)}/{formatNumber(36)}
       </text>
       <text x={cx} y={cy + 10} fontSize="6.8" fontWeight="800" fill={sub} textAnchor="middle">
-        {formatNumber(result.compatibilityIndex)}%
+        {formatNumber(result.percentage)}%
       </text>
 
       {/* Nodes */}

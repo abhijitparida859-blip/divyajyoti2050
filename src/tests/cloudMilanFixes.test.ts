@@ -24,13 +24,6 @@ describe('Kundali Milan fixes', () => {
   });
 
   it('shows no made-up health, children or lifespan score', () => {
-    const r = calculateAdvancedMilan(groom, bride);
-    const keys = r.lifeDomains.map((d) => d.key);
-    expect(keys).not.toContain('health');
-    expect(keys).not.toContain('progeny');
-    const pillars = (r.dampatyaForecast?.pillars || []).map((p) => p.key);
-    expect(pillars).not.toContain('progeny');
-    expect(pillars).not.toContain('longevity');
     const engine = readFileSync('src/core/milan/milan_engine.ts', 'utf8');
     expect(engine).not.toMatch(/caution for longevity|दीर्घायु हेतु|ଦୀର୍ଘାୟୁ ସାବଧାନତା|Progeny \$\{/);
     // The life-area hub itself was removed in the shastra check (no classical source).
@@ -63,21 +56,16 @@ describe('Kundali Milan fixes', () => {
     expect(view).toContain("'जन्म का समय पता नहीं'");
     expect(view).toContain('data-testid="milan-time-unknown-banner"');
     expect(view).toContain('data-testid="milan-moon-shift"');
-    expect(view).toMatch(/nakAt\('00:00'\) !== nakAt\('23:59'\)/);
+    expect(view).toContain('gunRange.min !== gunRange.max');
     expect(read('MilanPrintSheet.tsx')).toContain("'पक्का नहीं'");
   });
 
   it('shastra check: shows only items with a classical basis', () => {
     const r = calculateAdvancedMilan(groom, bride);
     // Made-up scores are gone from the result
-    expect(r.lifeDomains).toEqual([]);
-    expect(r.dampatyaForecast).toBeUndefined();
-    expect(r.loveMarriageAnalysis).toBeUndefined();
-    expect(r.navamshaCompatibility).toBeUndefined();
-    expect(r.kalatraAnalysis).toBeUndefined();
-    expect(r.dashaSync).toBeUndefined();
-    expect(r.muhurta.dashaSandhiWarnings).toEqual([]);
-    expect(r.compatibilityIndex).toBe(r.percentage);
+    for (const gone of ['lifeDomains', 'dampatyaForecast', 'loveMarriageAnalysis', 'navamshaCompatibility', 'kalatraAnalysis', 'dashaSync', 'compatibilityIndex']) {
+      expect(r).not.toHaveProperty(gone);
+    }
     // Remedies with a made-up source are gone; the rest say they come from tradition
     const ids = (r.shastricUpayaPlan?.items || []).map((u) => u.id);
     for (const gone of ['gana_shanti', 'maitri_shanti', 'kalatra_blessing']) expect(ids).not.toContain(gone);
@@ -91,6 +79,6 @@ describe('Kundali Milan fixes', () => {
   it('share card has no made-up numbers or "authentic" claim', () => {
     const card = read('ViralMilanCardModal.tsx');
     expect(card).not.toMatch(/\?\? 70|\?\? 72|\?\? 75|AUTHENTIC|Soulmate Sync/);
-    expect(card).toContain('const heroPct = result.percentage;');
+    expect(card).not.toMatch(/मुफ़्त|ମାଗଣା/);
   });
 });

@@ -14,7 +14,6 @@ import {
   Grid,
   Heart,
   HeartHandshake,
-  LineChart,
   MessageCircle,
   Orbit,
   PenLine,
@@ -41,13 +40,10 @@ export type MilanToolId =
   | 'charts'
   | 'planets'
   | 'sky3d'
-  | 'domains'
-  | 'dampatya'
-  | 'love'
   | 'muhurta'
   | 'report';
 
-export type MilanHubId = 'guna' | 'dosh' | 'kundali' | 'jeevan' | 'prem' | 'muhurta';
+export type MilanHubId = 'guna' | 'dosh' | 'kundali' | 'muhurta';
 export type MilanTone = 'accent' | 'info' | 'good' | 'warm' | 'bad' | 'plum';
 
 export interface MilanTool {
@@ -82,7 +78,7 @@ export const MILAN_HUBS: MilanHub[] = [
     icon: Shield,
     tools: [
       { id: 'dosha', label: { or: 'ଦୋଷ ଯାଞ୍ଚ', hi: 'दोष जाँच', en: 'Dosha check' }, icon: Shield },
-      { id: 'upaya', label: { or: 'ଶାସ୍ତ୍ରୀୟ ଉପାୟ', hi: 'शास्त्रीय उपाय', en: 'Shastra remedies' }, icon: ShieldCheck },
+      { id: 'upaya', label: { or: 'ପରମ୍ପରାରୁ ଉପାୟ', hi: 'परंपरा के उपाय', en: 'Traditional remedies' }, icon: ShieldCheck },
       { id: 'remedies', label: { or: 'ସହଜ ଉପାୟ', hi: 'आसान उपाय', en: 'Simple remedies' }, icon: Sparkles },
     ],
   },
@@ -189,7 +185,6 @@ export interface MilanPhoneHomeProps {
   percentage: number;
   verdictLabel: string;
   verdictTone: 'good' | 'accent' | 'bad';
-  loveScore?: number;
   chips: { id: string; label: string; tone: 'good' | 'bad' | 'muted' }[];
   hubFacts: Partial<Record<MilanHubId, string>>;
   onOpenHub: (id: MilanHubId) => void;
@@ -210,7 +205,7 @@ export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
   const t = (or: string, hi: string, en: string) => L(language, { or, hi, en });
   const ringR = 34;
   const ringC = 2 * Math.PI * ringR;
-  const shownPct = p.matchMode === 'love' && typeof p.loveScore === 'number' ? p.loveScore : p.percentage;
+  const shownPct = p.percentage;
   const toneText = p.verdictTone === 'good' ? 'text-dj-good' : p.verdictTone === 'bad' ? 'text-dj-bad' : 'text-dj-accent';
   const toneBg = p.verdictTone === 'good' ? 'bg-dj-good/15' : p.verdictTone === 'bad' ? 'bg-dj-bad/15' : 'bg-dj-accent/15';
   const iconBtn =
@@ -281,21 +276,13 @@ export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-              {p.matchMode === 'love' && typeof p.loveScore === 'number' ? (
-                <span className="text-xl font-extrabold text-dj-pink">{formatNumber(Math.round(p.loveScore))}%</span>
-              ) : (
-                <>
-                  <span className="text-xl font-extrabold text-dj-accent">{formatNumber(p.totalScore)}</span>
-                  <span className="text-[0.6875rem] text-dj-muted">/ {formatNumber(36)}</span>
-                </>
-              )}
+              <span className="text-xl font-extrabold text-dj-accent">{formatNumber(p.totalScore)}</span>
+              <span className="text-[0.6875rem] text-dj-muted">/ {formatNumber(36)}</span>
             </div>
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-dj-muted">
-              {p.matchMode === 'love' ? t('ପ୍ରେମ ମେଳ', 'प्रेम मेल', 'Love match') : t('ଗୁଣ ମେଳ', 'गुण मिलान', 'Guna score')}
-              {p.matchMode !== 'love' && ` · ${formatNumber(p.percentage)}%`}
-              {p.matchMode === 'love' && ` · ${formatNumber(p.totalScore)}/${formatNumber(36)} ${t('ଗୁଣ', 'गुण', 'Guna')}`}
+              {t('ଗୁଣ ମେଳ', 'गुण मिलान', 'Guna score')} · {formatNumber(p.percentage)}%
             </div>
             <div data-testid="milan-phone-verdict" className={`mt-1 inline-flex max-w-full rounded-full px-2.5 py-1 text-sm font-bold leading-tight ${toneBg} ${toneText}`}>
               {p.verdictLabel}

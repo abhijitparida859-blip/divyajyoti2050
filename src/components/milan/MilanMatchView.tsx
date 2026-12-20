@@ -7,8 +7,9 @@ import { calculateBirthChart, parseDateTimeWithTimezone } from '../../core/jatak
 import { resolveBirthTzOffset } from '../../core/geo/birthTimeZone';
 import { formatSignDMS } from '../../core/jataka/jataka_localization';
 import { getSavedCustomLocations, ODISHA_COMPREHENSIVE_LOCATIONS, PlaceLocation } from '../../core/jataka/odisha_geography_db';
-import { getSavedUserLocation, PAN_INDIA_MAJOR_CITIES } from '../../core/geo/mobileLocationService';
+import { getSavedUserLocation, LOCATION_CHANGED_EVENT, PAN_INDIA_MAJOR_CITIES } from '../../core/geo/mobileLocationService';
 import { getStateTrilingualName, inferStateFromLocation, OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
+import { dailyPlace } from '../../core/daily/dailyCommon';
 import { inferRegionalChartStyle } from '../jataka/KundaliRenderer';
 import { calculateAdvancedMilan, VEDIC_GOTRA_OPTIONS } from '../../core/milan/milan_engine';
 import { MilanChartsView } from './MilanChartsView';
@@ -37,12 +38,12 @@ import { fitMilanPages } from '../../core/ui/sheetFit';
 import { BirthClockChoice } from '../jataka/BirthClockChoice';
 import { BookScreen, bookActionClass } from '../book/BookScreen';
 import {
-  HeartHandshake, Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
+  Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
   Users, Heart, Star, Crown, MessageCircle, Send, Mail,
-  Printer, Download, CalendarDays, Activity, Home, Briefcase, Baby,
-  TrendingUp, Sun, Orbit, ScrollText, Clock, Loader2,
+  Printer, Download, CalendarDays,
+  Orbit, ScrollText, Loader2,
   ArrowLeftRight, BookmarkPlus, RotateCcw, Trash2, Grid, BookOpen,
-  Lock, Play, Building2, Palette, Award, Mic, MicOff, ChevronLeft, ChevronRight,
+  Building2, Palette, Mic, MicOff, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 
 const sanitizeName = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 60);
@@ -296,6 +297,7 @@ export const MilanMatchView: React.FC = () => {
   // Nothing is drawn for a couple until both birth details are really entered (or the sample is shown).
   const [detailsReady, setDetailsReady] = useState<boolean>(readSavedMilanReady);
   const [filled, setFilled] = useState<FilledMap>(() => (readSavedMilanReady() ? ALL_FILLED : NONE_FILLED));
+  const timePickedBefore = useRef<Record<'groom' | 'bride', boolean>>({ groom: false, bride: false });
   const markFilled = (who: 'groom' | 'bride', part: keyof FilledParts) =>
     setFilled(prev => (prev[who][part] ? prev : { ...prev, [who]: { ...prev[who], [part]: true } }));
   const missingParts = (['groom', 'bride'] as const).flatMap(who =>
@@ -506,7 +508,7 @@ export const MilanMatchView: React.FC = () => {
     return gState === 'odisha' && bState === 'odisha';
   }, [groom.loc.state?.en, bride.loc.state?.en]);
 
-  // REAL charts — DECOUPLED from name keystrokes so typing is instant while exact location lat/lon/tz drives 100% real math!
+  // REAL charts — DECOUPLED from name keystrokes so typing is instant while exact location lat/lon/tz drives the maths
   const groomChart = useMemo(() => {
     const loc = groom.loc;
     const time = effectiveTime(groom);
@@ -523,23 +525,42 @@ export const MilanMatchView: React.FC = () => {
     return calculateBirthChart('Bride', d, loc.latitude, loc.longitude, brideCityDisplay, 'female', tz);
   }, [bride.date, bride.time, bride.timeUnknown, bride.loc.latitude, bride.loc.longitude, bride.loc.timezone, bride.loc.tzName, bride.loc.birthClock, bride.loc.id, brideCityDisplay]);
 
-  // Without a birth time the Moon may change Nakshatra during that day; then the gun can differ.
-  const moonShift = useMemo(() => {
-    const shifts = (p: PartnerInput, who: string): boolean => {
-      if (!p.timeUnknown || !p.date) return false;
-      const nakAt = (t: string) => {
-        const tz = resolveBirthTzOffset(p.loc, p.date, t);
-        return calculateBirthChart(who, parseDateTimeWithTimezone(p.date, t, tz), p.loc.latitude, p.loc.longitude, '', 'male', tz).planets.Chandra.nakshatraIndex;
-      };
-      try {
-        return nakAt('00:00') !== nakAt('23:59');
-      } catch {
-        return false;
+  // The good wedding days are those of the city in the top bar
+  const [weddingPlace, setWeddingPlace] = useState(dailyPlace);
+  useEffect(() => {
+    const onPlace = () => setWeddingPlace(dailyPlace());
+    window.addEventListener(LOCATION_CHANGED_EVENT, onPlace);
+    return () => window.removeEventListener(LOCATION_CHANGED_EVENT, onPlace);
+  }, []);
+
+  // Without a birth time the Moon moves up to 15° in that day, so the gun can differ: try the whole
+  // day in steps of 2 hours (under 1.3° of the Moon, so no pada or half sign is missed) and keep the
+  // lowest and highest.
+  const gunRange = useMemo((): { min: number; max: number } | null => {
+    if (!groom.timeUnknown && !bride.timeUnknown) return null;
+    const hours = [...Array.from({ length: 12 }, (_, h) => `${String(h * 2).padStart(2, '0')}:00`), '23:59'];
+    const chartsOf = (p: PartnerInput, own: typeof groomChart, sex: 'male' | 'female') =>
+      !p.timeUnknown || !p.date
+        ? [own]
+        : hours.map(t => {
+            const tz = resolveBirthTzOffset(p.loc, p.date, t);
+            return calculateBirthChart('x', parseDateTimeWithTimezone(p.date, t, tz), p.loc.latitude, p.loc.longitude, '', sex, tz);
+          });
+    // One chart for each different Moon (same nakshatra, pada and half sign give the same gun)
+    const distinct = (charts: (typeof groomChart)[]) => [...new Map(charts.map(c => [`${c.planets.Chandra.nakshatraIndex}-${c.planets.Chandra.pada}-${Math.floor(c.planets.Chandra.longitude / 15)}`, c])).values()];
+    try {
+      const all: number[] = [];
+      for (const g of distinct(chartsOf(groom, groomChart, 'male'))) {
+        for (const b of distinct(chartsOf(bride, brideChart, 'female'))) {
+          all.push(calculateAdvancedMilan(g, b, { isOdishaRegion, skipWeddingDays: true }).totalScore);
+        }
       }
-    };
-    return { groom: shifts(groom, 'Groom'), bride: shifts(bride, 'Bride') };
+      return { min: Math.min(...all), max: Math.max(...all) };
+    } catch {
+      return null;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groom.timeUnknown, groom.date, groom.loc.latitude, groom.loc.longitude, groom.loc.id, bride.timeUnknown, bride.date, bride.loc.latitude, bride.loc.longitude, bride.loc.id]);
+  }, [groomChart, brideChart, groom.timeUnknown, bride.timeUnknown, isOdishaRegion]);
 
   const baseResult = useMemo(
     () =>
@@ -550,8 +571,9 @@ export const MilanMatchView: React.FC = () => {
         isOdishaRegion,
         groomTimeUnknown: Boolean(groom.timeUnknown),
         brideTimeUnknown: Boolean(bride.timeUnknown),
+        place: weddingPlace,
       }),
-    [groomChart, brideChart, groomEffectiveGotra, brideEffectiveGotra, matchMode, loveGotraFree, isOdishaRegion, groom.timeUnknown, bride.timeUnknown]
+    [groomChart, brideChart, groomEffectiveGotra, brideEffectiveGotra, matchMode, loveGotraFree, isOdishaRegion, groom.timeUnknown, bride.timeUnknown, weddingPlace]
   );
 
   // O(1) attachment of localized partner names — ZERO ephemeris or 3D recomputation on name typing!
@@ -639,11 +661,6 @@ export const MilanMatchView: React.FC = () => {
     openVivahStudio(isSampleCouple ? undefined : { groom: groom.name.trim() || undefined, bride: bride.name.trim() || undefined });
   const currentPdfAccess = entitlementService.getMilanPdfAccess(pdfEdition, milanPairKey);
   const panditQuota = entitlementService.getKundaliPanditQuota();
-
-  const loveCardsUnlocked =
-    entitlementService.isProOrHigher() ||
-    entitlementService.hasRewardedPass('milan_love_unlock') ||
-    entitlementService.getMilanPdfAccess('love_2p', milanPairKey).allowed;
 
   const editionPageCount = pdfEdition === 'summary_1p' ? 1 : pdfEdition === 'love_2p' ? 2 : 4;
 
@@ -833,10 +850,10 @@ export const MilanMatchView: React.FC = () => {
     if (res.success) {
       setToastMsg(
         language === 'or'
-          ? '✓ ୨-ପୃଷ୍ଠା ପ୍ରେମ ଓ ପରିବାର ସମ୍ମତି ବିବରଣୀ ଅନଲକ୍ ହେଲା!'
+          ? '✓ ୨-ପୃଷ୍ଠା ପ୍ରେମ ବିବାହ ବିବରଣୀ ଅନଲକ୍ ହେଲା!'
           : language === 'hi'
-          ? '✓ २-पृष्ठ प्रेम विवाह व परिवार सहमति रिपोर्ट अनलॉक हुआ!'
-          : '✓ 2-Page Love & Family-Approval Report unlocked!'
+          ? '✓ २-पृष्ठ प्रेम विवाह रिपोर्ट अनलॉक हुई!'
+          : '✓ 2-page love marriage report unlocked!'
       );
       setTimeout(() => setToastMsg(null), 3200);
       afterSuccess?.();
@@ -1038,7 +1055,10 @@ export const MilanMatchView: React.FC = () => {
   };
   const formatCoordinates = (loc: PlaceLocation) =>
     `${formatNumber(Math.abs(loc.latitude).toFixed(4))}°${loc.latitude < 0 ? 'S' : 'N'}, ${formatNumber(Math.abs(loc.longitude).toFixed(4))}°${loc.longitude < 0 ? 'W' : 'E'}`;
-  const formatBirthInfo = (dateIso: string, timeStr: string, tz: number) => {
+  const formatBirthInfo = (dateIso: string, timeStr: string, tz: number, timeUnknown?: boolean) => {
+    if (timeUnknown) {
+      return `${formatNumber(dateIso)} • ${language === 'or' ? 'ସମୟ ଜଣା ନାହିଁ' : language === 'hi' ? 'समय पता नहीं' : 'time not known'}`;
+    }
     const tokens = (timeStr || '12:00:00').split(':').map(Number);
     const h24 = Number.isFinite(tokens[0]) && tokens[0] >= 0 && tokens[0] <= 23 ? Math.trunc(tokens[0]) : 12;
     const mVal = Number.isFinite(tokens[1]) && tokens[1] >= 0 && tokens[1] <= 59 ? Math.trunc(tokens[1]) : 0;
@@ -1048,10 +1068,11 @@ export const MilanMatchView: React.FC = () => {
     const prahar = getVedicPraharShort(h24, language);
     return `${formatNumber(dateIso)} • ${formatNumber(String(h12).padStart(2, '0'))}:${formatNumber(String(mVal).padStart(2, '0'))}:${formatNumber(String(sVal).padStart(2, '0'))} ${isPm ? 'PM' : 'AM'} (${prahar}, ${formatUtcOffset(tz)})`;
   };
-  const groomLagnaLabel = `${tRashi(groomChart.ascendantSign)} · ${formatSignDMS(groomChart.ascendantDegree, false, formatNumber)}`;
-  const brideLagnaLabel = `${tRashi(brideChart.ascendantSign)} · ${formatSignDMS(brideChart.ascendantDegree, false, formatNumber)}`;
-  const groomBirthLabel = formatBirthInfo(groom.date, groom.time, groom.loc.timezone);
-  const brideBirthLabel = formatBirthInfo(bride.date, bride.time, bride.loc.timezone);
+  const lagnaUnsure = language === 'or' ? 'ଲଗ୍ନ ନିଶ୍ଚିତ ନୁହେଁ' : language === 'hi' ? 'लग्न पक्का नहीं' : 'Lagna not sure';
+  const groomLagnaLabel = groom.timeUnknown ? lagnaUnsure : `${tRashi(groomChart.ascendantSign)} · ${formatSignDMS(groomChart.ascendantDegree, false, formatNumber)}`;
+  const brideLagnaLabel = bride.timeUnknown ? lagnaUnsure : `${tRashi(brideChart.ascendantSign)} · ${formatSignDMS(brideChart.ascendantDegree, false, formatNumber)}`;
+  const groomBirthLabel = formatBirthInfo(groom.date, groom.time, groom.loc.timezone, groom.timeUnknown);
+  const brideBirthLabel = formatBirthInfo(bride.date, bride.time, bride.loc.timezone, bride.timeUnknown);
 
   const sevColor = (s: string) =>
     s === 'auspicious' || s === 'Excellent' ? 'from-emerald-500 to-green-400'
@@ -1061,18 +1082,30 @@ export const MilanMatchView: React.FC = () => {
 
   const shareBtn = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-dj-surface-2 border border-dj-line hover:border-dj-accent/50 hover:bg-dj-line/40 text-dj-text text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 
+  const T3 = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const manglikActive = result.doshaChecks.find(d => d.key === 'mangal');
+  const nadiActive = result.doshaChecks.find(d => d.key === 'nadi');
+  const activeDoshas = result.doshaChecks.filter(d => d.active && !d.cancelled);
+  const verdictTone: 'good' | 'accent' | 'bad' =
+    result.verdict === 'Excellent' || result.verdict === 'Very Good' ? 'good' : result.verdict === 'Average' ? 'accent' : 'bad';
+  const phoneChips: { id: string; label: string; tone: 'good' | 'bad' | 'muted' }[] = [];
+  if (manglikActive?.unsure) {
+    phoneChips.push({ id: 'mangal', label: T3('ମଙ୍ଗଳ: ନିଶ୍ଚିତ ନୁହେଁ', 'मंगल: पक्का नहीं', 'Manglik: not sure'), tone: 'muted' });
+  } else if (manglikActive) {
+    const on = manglikActive.active && !manglikActive.cancelled;
+    phoneChips.push({ id: 'mangal', label: on ? T3('ମଙ୍ଗଳ ଦୋଷ', 'मंगल दोष', 'Manglik dosha') : T3('ମଙ୍ଗଳ ଠିକ୍', 'मंगल ठीक', 'Manglik fine'), tone: on ? 'bad' : 'good' });
+  }
+  if (nadiActive) {
+    const on = nadiActive.active && !nadiActive.cancelled;
+    phoneChips.push({ id: 'nadi', label: on ? T3('ନାଡ଼ି ଦୋଷ', 'नाड़ी दोष', 'Nadi dosha') : T3('ନାଡ଼ି ଠିକ୍', 'नाड़ी ठीक', 'Nadi fine'), tone: on ? 'bad' : 'good' });
+  }
+
   // ---- Zero-Overlap Hero Score Ring (Clean Flat 188x188 ViewBox) ----
-  const loveAnalysis = result.loveMarriageAnalysis;
   // The ring shows the 36-gun Ashtakoot share only (no composite or "soulmate" index since 19 Dec 2026)
   const activeHeroPct = Math.max(0, Math.min(100, result.percentage));
   const ringR = 76;
   const ringC = 2 * Math.PI * ringR;
   const ringOffset = ringC * (1 - activeHeroPct / 100);
-
-  const domIcon: Record<string, React.FC<{ className?: string }>> = {
-    love: Heart, marriage: HeartHandshake, health: Activity, wealth: Briefcase,
-    progeny: Baby, family: Home, career: TrendingUp, spiritual: Sun,
-  };
 
   const showOnboardingBanner = (!groom.name.trim() && !bride.name.trim()) || isSampleCouple;
 
@@ -1088,7 +1121,7 @@ export const MilanMatchView: React.FC = () => {
     },
     {
       id: 'love_2p',
-      badge: { or: '୨P ପ୍ରେମ ଓ ପରିବାର', hi: '२P प्रेम व परिवार', en: '2P Love & Family' },
+      badge: { or: '୨P ପ୍ରେମ ବିବାହ', hi: '२P प्रेम विवाह', en: '2P Love marriage' },
       priceTag: { or: '₹୨୯ ରିପୋର୍ଟ', hi: '₹२९ रिपोर्ट', en: '₹29 Report' },
     },
     {
@@ -1313,12 +1346,12 @@ export const MilanMatchView: React.FC = () => {
               </div>
               <div
                 className={`inline-flex max-w-full items-center justify-center rounded-full px-3.5 py-1.5 text-center text-[0.6875rem] font-black leading-tight shadow-lg sm:text-[11px] ${
-                  matchMode === 'love' && loveAnalysis
+                  matchMode === 'love'
                     ? 'bg-gradient-to-r from-pink-500 via-rose-400 to-amber-300 text-cosmic-950'
                     : `bg-gradient-to-r ${sevColor(result.verdict)} text-cosmic-950 uppercase`
                 }`}
               >
-                {matchMode === 'love' && loveAnalysis ? pick(loveAnalysis.verdictBadge) : tVerdict(result.verdict)}
+                {tVerdict(result.verdict)}
               </div>
             </div>
 
@@ -1556,10 +1589,10 @@ export const MilanMatchView: React.FC = () => {
               <span>
                 {matchMode === 'love'
                   ? (language === 'or'
-                      ? 'ପ୍ରେମ ବିବାହ, ଆତ୍ମୀୟତା ଓ ପରିବାର ସମ୍ମତି ବିଶ୍ଳେଷଣ'
+                      ? 'ପ୍ରେମ ବିବାହ ପାଇଁ ଗୁଣ ମେଳକ'
                       : language === 'hi'
-                      ? 'प्रेम विवाह, आत्मीयता व परिवार सहमति विश्लेषण'
-                      : 'Love Marriage, Soulmate & Family-Approval Analysis')
+                      ? 'प्रेम विवाह के लिए गुण मिलान'
+                      : 'Guna match for a love marriage')
                   : t('milan_title')}
               </span>
             </div>
@@ -1569,9 +1602,7 @@ export const MilanMatchView: React.FC = () => {
               <span className="max-w-full bg-gradient-to-r from-pink-300 to-rose-100 bg-clip-text text-transparent">{result.brideName}</span>
             </h2>
             <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-dj-text/85 md:mx-0">
-              {matchMode === 'love' && loveAnalysis
-                ? pick(loveAnalysis.parentsReassurance)
-                : t('milan_subtitle')}
+              {t('milan_subtitle')}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 md:justify-start">
               <span className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/12 px-3 py-1.5 text-[0.6875rem] font-bold leading-relaxed text-dj-info sm:text-[11px]">
@@ -1583,28 +1614,11 @@ export const MilanMatchView: React.FC = () => {
                 <span className="min-w-0">{result.brideName}: {tNakshatra(result.brideMoon.nakshatra)}-{formatNumber(result.brideMoon.pada)} <span className="text-dj-pink/60">·</span> {tRashi(result.brideMoon.sign)}</span>
               </span>
             </div>
-            {/* Transparent Mathematical Breakdown Pills */}
+            {/* Manglik and Nadi at a glance */}
             <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[0.6875rem] font-bold md:justify-start">
-              <span className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-dj-accent">
-                {language === 'or' ? 'ଅଷ୍ଟକୂଟ' : language === 'hi' ? 'अष्टकूट' : 'Ashtakoot'}: {formatNumber(result.percentage)}%
-              </span>
-              {result.navamshaCompatibility && (
-                <span className="rounded-lg border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-1 text-dj-info">
-                  D9 {language === 'or' ? 'ନବାଂଶ' : language === 'hi' ? 'नवांश' : 'Navamsha'}: {formatNumber(result.navamshaCompatibility.score)}%
-                </span>
-              )}
-              {loveAnalysis && (
-                <span className="rounded-lg border border-pink-400/30 bg-pink-500/15 px-2.5 py-1 text-dj-pink">
-                  {language === 'or' ? 'ଜୈମିନୀ UL-DK' : language === 'hi' ? 'जैमिनी UL-DK' : 'Jaimini UL-DK'}: {formatNumber(loveAnalysis.upapadaDarakarakaSync.score)}%
-                </span>
-              )}
-              {result.indexBreakdown && (
-                <span className={`rounded-lg border px-2.5 py-1 ${result.indexBreakdown.activeDoshaCount > 0 ? 'border-amber-400/30 bg-amber-500/10 text-dj-accent' : 'border-emerald-400/30 bg-emerald-500/10 text-dj-good'}`}>
-                  {result.indexBreakdown.activeDoshaCount > 0
-                    ? `${language === 'or' ? 'ପରିହାର ଯୋଗ୍ୟ' : language === 'hi' ? 'परिहार योग्य' : 'Remedy Guided'} (−${formatNumber(result.indexBreakdown.doshaPenalty)}%)`
-                    : (language === 'or' ? 'ପ୍ରମୁଖ ଦୋଷ ମୁକ୍ତ' : language === 'hi' ? 'प्रमुख दोष मुक्त' : 'Dosha Clear')}
-                </span>
-              )}
+              {phoneChips.map(c => (
+                <span key={c.id} className={`rounded-lg border border-dj-line px-2.5 py-1 ${c.tone === 'good' ? 'bg-dj-good/15 text-dj-good' : c.tone === 'bad' ? 'bg-dj-bad/15 text-dj-bad' : 'bg-dj-surface-2 text-dj-muted'}`}>{c.label}</span>
+              ))}
             </div>
           </div>
 
@@ -1947,8 +1961,12 @@ export const MilanMatchView: React.FC = () => {
                     data-testid={`milan-time-unknown-${p.who}`}
                     onClick={() => {
                       setIsSampleCouple(false);
-                      markFilled(p.who, 'time');
-                      p.set(prev => ({ ...prev, timeUnknown: prev.timeUnknown ? undefined : true, time: prev.time || UNKNOWN_BIRTH_TIME }));
+                      // Switched off again: back to the time picked before, or to "not picked" (never to a made-up noon)
+                      const on = !p.val.timeUnknown;
+                      if (on) timePickedBefore.current[p.who] = filled[p.who].time;
+                      const picked = on || timePickedBefore.current[p.who];
+                      setFilled(prev => ({ ...prev, [p.who]: { ...prev[p.who], time: picked } }));
+                      p.set(prev => ({ ...prev, timeUnknown: on ? true : undefined, time: prev.time || UNKNOWN_BIRTH_TIME }));
                     }}
                     className={`mt-2 inline-flex min-h-[2.75rem] w-full items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold cursor-pointer ${
                       p.val.timeUnknown ? 'border-dj-accent bg-dj-accent/15 text-dj-text' : 'border-dj-line bg-dj-surface-2 text-dj-text'
@@ -1979,8 +1997,8 @@ export const MilanMatchView: React.FC = () => {
               <div className="grid grid-cols-3 gap-2 border-t border-dj-line/[0.08] pt-3">
                 <div className="min-w-0 rounded-xl border border-dj-line/[0.07] bg-dj-surface-2 px-1.5 py-2 text-center">
                   <div className="mb-0.5 text-[0.6875rem] font-bold uppercase tracking-wider text-dj-muted">{language === 'or' ? 'ଲଗ୍ନ' : language === 'hi' ? 'लग्न' : 'Ascendant'}</div>
-                  <div className="truncate text-[0.6875rem] font-bold text-dj-accent sm:text-[11px]">{tRashi(p.who === 'groom' ? groomChart.ascendantSign : brideChart.ascendantSign)}</div>
-                  <div className="truncate text-[0.6875rem] font-mono text-dj-muted">{formatSignDMS(p.who === 'groom' ? groomChart.ascendantDegree : brideChart.ascendantDegree, false, formatNumber)}</div>
+                  <div className="truncate text-[0.6875rem] font-bold text-dj-accent sm:text-[11px]">{p.val.timeUnknown ? (language === 'or' ? 'ନିଶ୍ଚିତ ନୁହେଁ' : language === 'hi' ? 'पक्का नहीं' : 'Not sure') : tRashi(p.who === 'groom' ? groomChart.ascendantSign : brideChart.ascendantSign)}</div>
+                  <div className="truncate text-[0.6875rem] font-mono text-dj-muted">{p.val.timeUnknown ? '—' : formatSignDMS(p.who === 'groom' ? groomChart.ascendantDegree : brideChart.ascendantDegree, false, formatNumber)}</div>
                 </div>
                 <div className="min-w-0 rounded-xl border border-dj-line/[0.07] bg-dj-surface-2 px-1.5 py-2 text-center">
                   <div className="mb-0.5 text-[0.6875rem] font-bold uppercase tracking-wider text-dj-muted">{language === 'or' ? 'ଚନ୍ଦ୍ର ରାଶି' : language === 'hi' ? 'चंद्र राशि' : 'Moon Sign'}</div>
@@ -2000,9 +2018,6 @@ export const MilanMatchView: React.FC = () => {
       </div>
     </>
   );
-
-  // Removed on 19 Dec 2026: the life-area and love-marriage scores have no basis in the Muhurta texts.
-  const secLove: React.ReactNode = null;
 
   const secChakras = (
     <>
@@ -2119,53 +2134,6 @@ export const MilanMatchView: React.FC = () => {
               : '* = Retrograde planet • Su Sun, Mo Moon, Ma Mars, Me Mercury, Ju Jupiter, Ve Venus, Sa Saturn, Ra Rahu, Ke Ketu'}
           </span>
         </div>
-
-        {(result.navamshaCompatibility || result.kalatraAnalysis) && (
-          <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
-            {result.navamshaCompatibility && (
-              <div className="rounded-2xl border border-indigo-400/30 bg-dj-surface-2 px-3.5 py-3 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="rounded-lg bg-indigo-500/20 border border-indigo-400/40 px-2.5 py-0.5 text-[11px] font-black text-dj-info">
-                    {language === 'or'
-                      ? `D9 ନବାଂଶ ବଳ: ${formatNumber(result.navamshaCompatibility.score)}%`
-                      : language === 'hi'
-                      ? `D9 नवांश बल: ${formatNumber(result.navamshaCompatibility.score)}%`
-                      : `D9 Navamsha Synergy: ${result.navamshaCompatibility.score}%`}
-                  </span>
-                  <span className="text-[0.6875rem] font-semibold text-dj-text">
-                    {pick(result.navamshaCompatibility.lagnaRelation)} · {pick(result.navamshaCompatibility.moonRelation)}
-                  </span>
-                </div>
-                <p className="text-[11px] text-dj-info/90">✦ {pick(result.navamshaCompatibility.note)}</p>
-              </div>
-            )}
-            {result.kalatraAnalysis && (
-              <div className="rounded-2xl border border-pink-400/30 bg-dj-surface-2 px-3.5 py-3 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="rounded-lg bg-pink-500/20 border border-pink-400/40 px-2.5 py-0.5 text-[11px] font-black text-dj-pink">
-                    {language === 'or'
-                      ? `୭ମ କଳତ୍ର ଭାବ ବଳ: ${formatNumber(result.kalatraAnalysis.score)}%`
-                      : language === 'hi'
-                      ? `सप्तम कलत्र भाव बल: ${formatNumber(result.kalatraAnalysis.score)}%`
-                      : `7th House Kalatra Strength: ${result.kalatraAnalysis.score}%`}
-                  </span>
-                  <span className="text-[0.6875rem] font-semibold text-dj-text">
-                    {pick(result.kalatraAnalysis.lordRelation)}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem] text-dj-text/85">
-                  <span>
-                    {result.groomName}: {tRashi(result.kalatraAnalysis.groom7thSign)} ({tGraha(result.kalatraAnalysis.groom7thLord as any)} H{formatNumber(result.kalatraAnalysis.groom7thLordHouse)}) · {tGraha('Shukra')} H{formatNumber(result.kalatraAnalysis.groomVenusHouse)}
-                  </span>
-                  <span>
-                    {result.brideName}: {tRashi(result.kalatraAnalysis.bride7thSign)} ({tGraha(result.kalatraAnalysis.bride7thLord as any)} H{formatNumber(result.kalatraAnalysis.bride7thLordHouse)}) · {tGraha('Guru')} H{formatNumber(result.kalatraAnalysis.brideJupiterHouse)}
-                  </span>
-                </div>
-                <p className="text-[11px] text-dj-pink/90">✦ {pick(result.kalatraAnalysis.note)}</p>
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </>
   );
@@ -2179,11 +2147,10 @@ export const MilanMatchView: React.FC = () => {
     </>
   );
 
-  // Shown above the gun and dosha sections when a birth time is not known
+  // Shown above every section that needs the birth time when it is not known
   const unknownWho = result.birthTimeUnknown
     ? [result.birthTimeUnknown.groom && result.groomName, result.birthTimeUnknown.bride && result.brideName].filter(Boolean).join(', ')
     : '';
-  const anyMoonShift = (result.birthTimeUnknown?.groom && moonShift.groom) || (result.birthTimeUnknown?.bride && moonShift.bride);
   const timeUnknownNote = result.birthTimeUnknown ? (
     <div data-testid="milan-time-unknown-banner" role="note" className="mb-3 rounded-2xl border border-dj-accent/50 bg-dj-accent/10 px-4 py-3 text-sm leading-snug text-dj-text">
       <p className="font-semibold">
@@ -2193,13 +2160,22 @@ export const MilanMatchView: React.FC = () => {
           ? `${unknownWho}: जन्म का समय पता नहीं। गुण दोपहर 12 बजे के चंद्र से; मांगलिक और लग्न पक्के नहीं।`
           : `${unknownWho}: birth time not known. Gun uses the Moon at noon; Manglik and Lagna are not sure.`}
       </p>
-      {anyMoonShift && (
+      {gunRange && gunRange.min === gunRange.max && (
+        <p data-testid="milan-gun-same" className="mt-1">
+          {language === 'or'
+            ? 'ସେହି ଦିନ ଯେକୌଣସି ସମୟରେ ଜନ୍ମ ହୋଇଥିଲେ ମଧ୍ୟ ଗୁଣ ସମାନ ରହିବ।'
+            : language === 'hi'
+            ? 'उस दिन किसी भी समय जन्म हुआ हो, गुण यही रहेंगे।'
+            : 'Whatever the hour of birth that day, the gun stays the same.'}
+        </p>
+      )}
+      {gunRange && gunRange.min !== gunRange.max && (
         <p data-testid="milan-moon-shift" className="mt-1">
           {language === 'or'
-            ? 'ସେହି ଦିନ ଚନ୍ଦ୍ରର ନକ୍ଷତ୍ର ବଦଳେ, ତେଣୁ ଗୁଣ ଭିନ୍ନ ହୋଇପାରେ। ସମୟ ଜାଣି ପୁଣି ଦେଖନ୍ତୁ।'
+            ? `ସେହି ଦିନ ଚନ୍ଦ୍ର ଆଗକୁ ବଢ଼େ, ତେଣୁ ଜନ୍ମ ସମୟ ଅନୁସାରେ ଗୁଣ ${formatNumber(gunRange.min)} ରୁ ${formatNumber(gunRange.max)} ହୋଇପାରେ; ନାଡ଼ି ଓ ଭକୂଟ ମଧ୍ୟ ବଦଳିପାରେ। ସମୟ ଜାଣି ପୁଣି ଦେଖନ୍ତୁ।`
             : language === 'hi'
-            ? 'उस दिन चंद्र का नक्षत्र बदलता है, इसलिए गुण अलग हो सकते हैं। समय पता करके फिर देखें।'
-            : 'The Moon changes Nakshatra that day, so the gun can differ. Check again once the time is known.'}
+            ? `उस दिन चंद्र आगे बढ़ता है, इसलिए जन्म के समय के हिसाब से गुण ${formatNumber(gunRange.min)} से ${formatNumber(gunRange.max)} तक हो सकते हैं; नाड़ी और भकूट भी बदल सकते हैं। समय पता करके फिर देखें।`
+            : `The Moon moves on that day, so with the hour of birth the gun can be ${formatNumber(gunRange.min)} to ${formatNumber(gunRange.max)}; Nadi and Bhakoot can change too. Check again once the time is known.`}
         </p>
       )}
     </div>
@@ -2252,9 +2228,6 @@ export const MilanMatchView: React.FC = () => {
     </>
   );
 
-  // Removed on 19 Dec 2026: the life-area and love-marriage scores have no basis in the Muhurta texts.
-  const secDomains: React.ReactNode = null;
-
   const secGraphs = (
     <>
       {/* ============ GRAPHS (SVG) ============ */}
@@ -2295,7 +2268,7 @@ export const MilanMatchView: React.FC = () => {
                 </div>
                 <p className={`text-[11px] font-bold mb-1 ${ok ? 'text-dj-good' : 'text-dj-bad'}`}>
                   {ok ? (d.cancelled ? (language === 'or' ? 'ବାତିଳ (ଶାସ୍ତ୍ରୀୟ ପରିହାର)' : language === 'hi' ? 'निरसित (शास्त्रीय परिहार)' : 'Cancelled (Parihara)') : (language === 'or' ? 'ସ୍ଥିତି ଶୁଭ' : language === 'hi' ? 'स्थिति शुभ' : 'Clear'))
-                      : (language === 'or' ? 'ସକ୍ରିୟ — ସହଜ ଉପାୟ ଉପଲବ୍ଧ' : language === 'hi' ? 'सक्रिय — सरल उपाय उपलब्ध' : 'Active — Remedy Guided')}
+                      : (language === 'or' ? 'ଦୋଷ ବାକି ଅଛି' : language === 'hi' ? 'दोष बाकी है' : 'Dosha left')}
                 </p>
                 <p className="text-[0.6875rem] text-dj-muted leading-snug">{pick(d.note)}</p>
                 {!ok && d.remedy && <p className="text-[0.6875rem] text-dj-accent mt-1.5">✦ {pick(d.remedy)}</p>}
@@ -2363,29 +2336,6 @@ export const MilanMatchView: React.FC = () => {
             )}
           </div>
         </div>
-
-{result.dashaSync && (
-        <div className="bg-dj-surface-2 border border-dj-accent/25 rounded-2xl p-4 shadow-xl">
-          <h4 className="text-xs font-bold text-dj-accent flex items-center gap-1.5 mb-2">
-            <Clock className="w-3.5 h-3.5" />
-            {language === 'or' ? 'ଦଶା ସମନ୍ୱୟ' : language === 'hi' ? 'दशा समन्वय' : 'Dasha Sync'}
-          </h4>
-          <div className="space-y-1 text-[11px] text-dj-text/85">
-            <div>{result.groomName}: <b className="text-dj-accent">{tGraha(result.dashaSync!.groomDasha as any)}</b></div>
-            <div>{result.brideName}: <b className="text-dj-accent">{tGraha(result.dashaSync!.brideDasha as any)}</b></div>
-            <p className="text-[0.6875rem] text-dj-muted mt-1">{pick(result.dashaSync!.note)}</p>
-            {result.dashaSync!.nextTransitions.length > 0 && (
-              <div className="pt-1 text-[0.6875rem] text-dj-accent/80 space-y-0.5 border-t border-dj-line/[0.06]">
-                {result.dashaSync!.nextTransitions.map((tr, i) => (
-                  <div key={i}>
-                    {tr.who === 'groom' ? result.groomName : result.brideName}: {formatNumber(tr.date)} → {tGraha(tr.to as any)}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-        )}
       </div>
     </>
   );
@@ -2406,7 +2356,7 @@ export const MilanMatchView: React.FC = () => {
             ].map((side, sIdx) => (
               <div key={sIdx} className={`rounded-xl border p-3 ${side.accent}`}>
                 <div className="flex items-center justify-between gap-2 mb-2 text-xs font-extrabold text-dj-text">
-                  <span>{sIdx === 0 ? '👨' : '👩'} {side.name} • {tRashi(side.summary.lagnaSign)}</span>
+                  <span>{sIdx === 0 ? '👨' : '👩'} {side.name} • {side.summary.manglikUnsure ? lagnaUnsure : tRashi(side.summary.lagnaSign)}</span>
                   <span className={`text-[0.6875rem] px-2 py-0.5 rounded-full border ${
                     side.summary.manglikUnsure
                       ? 'bg-dj-surface border-dj-line text-dj-text'
@@ -2448,12 +2398,12 @@ export const MilanMatchView: React.FC = () => {
                           </span>
                           {digText ? (
                             <span className={`text-[0.6875rem] font-black px-1 py-0.2 rounded border shrink-0 ${digCol}`}>{digText}</span>
-                          ) : (
+                          ) : side.summary.manglikUnsure ? null : (
                             <span className="text-[0.6875rem] text-dj-muted font-mono shrink-0">H{formatNumber(pl.house)}</span>
                           )}
                         </div>
-                        <div className="text-dj-text truncate">{tRashi(pl.sign)} {formatNumber(pl.degreeInSign.toFixed(1))}°</div>
-                        <div className="text-dj-muted truncate">
+                        <div className="text-dj-text">{tRashi(pl.sign)} {formatNumber(pl.degreeInSign.toFixed(1))}°</div>
+                        <div className="text-dj-muted">
                           {tNakshatra(pl.nakshatra)}-{formatNumber(pl.pada)}
                           {pl.navamshaSign ? ` · D9 ${tRashi(pl.navamshaSign).split(' ')[0]}` : ''}
                         </div>
@@ -2464,117 +2414,6 @@ export const MilanMatchView: React.FC = () => {
               </div>
             ))}
           </div>
-        </div>
-      )}
-    </>
-  );
-
-  const secDampatya = (
-    <>
-      {/* ============ POST-MARRIAGE MARRIED LIFE FORECAST (DAMPATYA JIBANA PHALA) ============ */}
-      {result.dampatyaForecast && (
-        <div className="rounded-3xl border border-dj-accent/30 bg-dj-surface p-4 sm:p-6 shadow-2xl space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dj-line/[0.08] pb-3.5">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-pink-400/40 bg-gradient-to-br from-pink-500/20 to-amber-500/20 text-dj-pink shadow-inner">
-                <HeartHandshake className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <h3 className="text-sm sm:text-base font-black text-dj-text">
-                  {language === 'or'
-                    ? 'ବିବାହ ପରବର୍ତ୍ତୀ ଦାମ୍ପତ୍ୟ ଜୀବନ ଫଳାଫଳ (ସମ୍ପୂର୍ଣ୍ଣ ବୈଦିକ ପୂର୍ବାନୁମାନ)'
-                    : language === 'hi'
-                    ? 'विवाह के पश्चात् दांपत्य जीवन फल (वैदिक भविष्यफल)'
-                    : 'Post-Marriage Married Life Forecast (Dampatya Jibana Phala)'}
-                </h3>
-                <p className="text-[11px] text-dj-muted">
-                  {language === 'or'
-                    ? `${result.groomName} ଓ ${result.brideName}ଙ୍କ D1, D9 ନବାଂଶ, ୭ମ-୨ୟ-୫ମ-୧୧ଶ ଭାବ ଓ ବିଂଶୋତ୍ତରୀ ଦଶା ଆଧାରିତ`
-                    : language === 'hi'
-                    ? `${result.groomName} एवं ${result.brideName} की D1, D9 नवांश, ७वें-२रे-५वें-११वें भाव व विंशोत्तरी दशा पर आधारित`
-                    : `Derived mathematically from both D1, D9 Navamsha, 2nd/5th/7th/11th houses & Vimshottari Mahadasha`}
-                </p>
-              </div>
-            </div>
-            <span className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wide text-cosmic-950 bg-gradient-to-r ${sevColor(result.dampatyaForecast.overallTone)} shadow`}>
-              {result.dampatyaForecast.overallTone === 'auspicious'
-                ? (language === 'or' ? 'ଅତ୍ୟନ୍ତ ସୁଖମୟ ଦାମ୍ପତ୍ୟ' : language === 'hi' ? 'अत्यंत सुखमय दांपत्य' : 'Blissful Married Life')
-                : result.dampatyaForecast.overallTone === 'good'
-                ? (language === 'or' ? 'ସୁଖଦ ଓ ସ୍ଥିର ଦାମ୍ପତ୍ୟ' : language === 'hi' ? 'सुखद व स्थिर दांपत्य' : 'Harmonious & Stable')
-                : result.dampatyaForecast.overallTone === 'mixed'
-                ? (language === 'or' ? 'ସନ୍ତୁଳିତ (ଉପାୟ ସହ ଶୁଭ)' : language === 'hi' ? 'संतुलित (उपाय सहित शुभ)' : 'Balanced (Strong with Care)')
-                : (language === 'or' ? 'ବିଶେଷ ଶାନ୍ତି ଓ ଯତ୍ନ ଆବଶ୍ୟକ' : language === 'hi' ? 'विशेष शांति व देखभाल आवश्यक' : 'Needs Shastric Parihara')}
-            </span>
-          </div>
-
-          <p className="rounded-2xl border border-amber-400/25 bg-amber-500/[0.08] px-4 py-3 text-xs leading-relaxed text-dj-accent/95">
-            ✦ {pick(result.dampatyaForecast.summary)}
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            {result.dampatyaForecast.pillars.map((pillar) => (
-              <div
-                key={pillar.key}
-                className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5 flex flex-col justify-between gap-2 hover:border-dj-accent/40 transition-colors"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-1.5 mb-2">
-                    <span className="text-[11px] font-extrabold text-dj-text leading-tight">{pick(pillar.title)}</span>
-                    <span className="shrink-0 text-xs font-black text-dj-accent font-mono">{formatNumber(pillar.score)}%</span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-dj-line/60 overflow-hidden mb-2">
-                    <div
-                      className={`h-full rounded-full bg-gradient-to-r ${sevColor(pillar.rating)}`}
-                      style={{ width: `${pillar.score}%` }}
-                    />
-                  </div>
-                  <p className="text-[0.6875rem] leading-relaxed text-dj-text/85">{pick(pillar.prediction)}</p>
-                </div>
-                <div className="pt-2 border-t border-dj-line/[0.06] text-[0.6875rem] font-semibold text-dj-accent/80">
-                  {pick(pillar.astroBasis)}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {result.dampatyaForecast.timelinePhases.length > 0 && (
-            <div>
-              <div className="mb-2.5 flex items-center gap-2 text-xs font-extrabold text-dj-accent">
-                <Clock className="h-3.5 w-3.5" />
-                <span>
-                  {language === 'or'
-                    ? 'ବିବାହ ପରବର୍ତ୍ତୀ ବିଂଶୋତ୍ତରୀ ମହାଦଶା କାଳଚକ୍ର (ବର ଓ କନ୍ୟା)'
-                    : language === 'hi'
-                    ? 'विवाह उपरांत विंशोत्तरी महादशा कालचक्र (वर व वधू)'
-                    : 'Post-Marriage Vimshottari Mahadasha Timeline'}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {result.dampatyaForecast.timelinePhases.map((ph, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-2xl border border-indigo-400/25 bg-dj-surface-2 p-3.5 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-black text-dj-accent">{pick(ph.periodLabel)}</span>
-                      <span className="rounded-md border border-dj-line bg-dj-surface-2 px-2 py-0.5 text-[0.6875rem] font-mono font-bold text-dj-text">
-                        {formatNumber(ph.yearsRange)}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[0.6875rem]">
-                      <span className="rounded-md bg-sky-500/15 border border-sky-400/30 px-2 py-0.5 text-dj-info font-bold">
-                        {result.groomName}: {tGraha(ph.groomPlanet as any)}
-                      </span>
-                      <span className="rounded-md bg-pink-500/15 border border-pink-400/30 px-2 py-0.5 text-dj-pink font-bold">
-                        {result.brideName}: {tGraha(ph.bridePlanet as any)}
-                      </span>
-                    </div>
-                    <p className="text-[0.6875rem] leading-relaxed text-dj-text/85">{pick(ph.outlook)}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
     </>
@@ -2605,10 +2444,10 @@ export const MilanMatchView: React.FC = () => {
               <div className="min-w-0">
                 <h3 className="text-sm sm:text-base font-black text-dj-text">
                   {language === 'or'
-                    ? 'ଶାସ୍ତ୍ରସମ୍ମତ ଦୋଷ ନିବାରଣ ଓ ଦାମ୍ପତ୍ୟ ସୁଖ ବିଧି (ପରିହାର ପ୍ରୋଟୋକଲ୍)'
+                    ? 'ପରମ୍ପରାରୁ ଉପାୟ'
                     : language === 'hi'
-                    ? 'शास्त्रसम्मत दोष निवारण एवं दांपत्य सुख उपाय (परिहार विधि)'
-                    : 'Shastriya Dosha-Nivaran & Marital Harmony Protocol'}
+                    ? 'परंपरा से उपाय'
+                    : 'Traditional remedies'}
                 </h3>
                 <p className="text-[11px] text-dj-text/85 mt-0.5">{pick(result.shastricUpayaPlan.headline)}</p>
               </div>
@@ -2621,8 +2460,10 @@ export const MilanMatchView: React.FC = () => {
               }`}
             >
               {result.shastricUpayaPlan.needsSpecialParihara
-                ? (language === 'or' ? 'ବିଶେଷ ଶାନ୍ତି ବିଧି ସକ୍ରିୟ' : language === 'hi' ? 'विशेष शांति विधि सक्रिय' : 'Parihara Protocol Active')
-                : (language === 'or' ? 'ମଙ୍ଗଳ ଆଶୀର୍ବାଦ ବିଧି' : language === 'hi' ? 'मंगल आशीर्वाद विधि' : 'Auspicious Blessing Rituals')}
+                ? `${formatNumber(result.shastricUpayaPlan.items.length)} ${language === 'or' ? 'ଉପାୟ' : language === 'hi' ? 'उपाय' : result.shastricUpayaPlan.items.length === 1 ? 'remedy' : 'remedies'}`
+                : activeDoshas.length
+                ? (language === 'or' ? 'ପୁରୋହିତଙ୍କୁ ପଚାରନ୍ତୁ' : language === 'hi' ? 'पुरोहित से पूछें' : 'Ask your priest')
+                : (language === 'or' ? 'ଉପାୟ ଦରକାର ନାହିଁ' : language === 'hi' ? 'उपाय की ज़रूरत नहीं' : 'No remedy needed')}
             </span>
           </div>
 
@@ -2636,9 +2477,9 @@ export const MilanMatchView: React.FC = () => {
                   : 'border-emerald-400/40 bg-emerald-500/15 text-dj-good';
               const badgeText =
                 item.priority === 'essential'
-                  ? (language === 'or' ? 'ଅତ୍ୟାବଶ୍ୟକ' : language === 'hi' ? 'अत्यावश्यक' : 'Essential')
+                  ? (language === 'or' ? 'ମୁଖ୍ୟ' : language === 'hi' ? 'मुख्य' : 'Main')
                   : item.priority === 'recommended'
-                  ? (language === 'or' ? 'ପରାମର୍ଶିତ' : language === 'hi' ? 'परामर्शित' : 'Recommended')
+                  ? (language === 'or' ? 'ଚାହିଁଲେ' : language === 'hi' ? 'चाहें तो' : 'If you wish')
                   : (language === 'or' ? 'ଶୁଭ ବିଧି' : language === 'hi' ? 'शुभ विधि' : 'Blessing');
               return (
                 <div
@@ -2672,10 +2513,11 @@ export const MilanMatchView: React.FC = () => {
     </>
   );
 
+  const dayPlace = result.muhurta.place ? ` · ${pick(result.muhurta.place)}` : '';
   const secMuhurta = (
         <div className="bg-dj-surface-2 border border-dj-accent/25 rounded-2xl p-5 shadow-xl">
           <h3 className="text-sm font-bold text-dj-text flex items-center gap-2 mb-3"><CalendarDays className="w-4 h-4 text-dj-accent" />{language === 'or' ? 'ମୁହୂର୍ତ୍ତ ମାର୍ଗଦର୍ଶନ' : language === 'hi' ? 'मुहूर्त मार्गदर्शन' : 'Muhurta Guidance'}</h3>
-          <div className="space-y-2 text-[11px] text-dj-text/85">
+          <div className="space-y-2 text-xs leading-relaxed text-dj-text/85">
             <p className="bg-dj-surface-2 p-2.5 rounded-xl border border-dj-line">✦ {pick(result.muhurta.seasonNote)}</p>
             <p className="bg-dj-surface-2 p-2.5 rounded-xl border border-dj-line">✦ {pick(result.muhurta.classicalDates)}</p>
             {result.muhurta.upcomingVivahaDates && result.muhurta.upcomingVivahaDates.length > 0 && (
@@ -2683,10 +2525,10 @@ export const MilanMatchView: React.FC = () => {
                 <div className="text-[0.6875rem] font-bold uppercase tracking-wider text-dj-accent mb-2 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
                   {language === 'or'
-                    ? 'ଆଗାମୀ ଶୁଭ ବିବାହ ମୁହୂର୍ତ୍ତ (ପଞ୍ଜିକା + ତାରା-ଚନ୍ଦ୍ରବଳ)'
+                    ? `ଦୁହିଁଙ୍କ ପାଇଁ ଆଗାମୀ ଶୁଭ ବିବାହ ଦିନ${dayPlace}`
                     : language === 'hi'
-                    ? 'आगामी शुभ विवाह मुहूर्त (पंचांग + तारा-चंद्रबल)'
-                    : 'Upcoming Auspicious Vivaha Muhurtas (Ephemeris + Tara Bala)'}
+                    ? `दोनों के लिए आने वाले शुभ विवाह दिन${dayPlace}`
+                    : `Coming good wedding days for both${dayPlace}`}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {result.muhurta.upcomingVivahaDates.slice(0, 6).map((m) => (
@@ -2695,30 +2537,22 @@ export const MilanMatchView: React.FC = () => {
                       className="rounded-xl bg-dj-surface-2 border border-emerald-500/25 px-3 py-2 flex flex-col gap-1 hover:border-dj-accent/45 transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="font-bold text-dj-text text-[11px] truncate">
+                        <div className="text-sm font-bold text-dj-text">
                           {pick(m.displayDate)} <span className="text-dj-muted font-normal">({pick(m.weekday)})</span>
                         </div>
-                        <span className="shrink-0 text-[0.6875rem] font-black px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-dj-good border border-emerald-500/30">
-                          {formatNumber(m.auspiciousScore)}%
-                        </span>
                       </div>
-                      <div className="text-[0.6875rem] text-dj-accent/90 truncate">
+                      <div data-testid="milan-day-time" className="text-[0.8125rem] font-semibold text-dj-good">{pick(m.time)}</div>
+                      <div className="text-xs text-dj-accent">
                         {pick(m.tithi)} • {tNakshatra(m.nakshatra)}
                       </div>
-                      <div className="text-[0.6875rem] text-dj-muted truncate">
+                      <div className="text-[0.6875rem] text-dj-muted">
                         {result.groomName}: <span className="text-dj-text">{pick(m.groomTara)}</span> · {result.brideName}: <span className="text-dj-text">{pick(m.brideTara)}</span>
                       </div>
-                      {m.purityTag && (
-                        <div className="text-[0.6875rem] font-bold text-dj-good/90 truncate">✓ {pick(m.purityTag)}</div>
-                      )}
                     </div>
                   ))}
                 </div>
               </div>
             )}
-            {result.muhurta.dashaSandhiWarnings.map((w, i) => (
-              <p key={i} className="bg-dj-surface-2 p-2.5 rounded-xl border border-amber-500/30 text-dj-accent">⚠ {pick(w)}</p>
-            ))}
           </div>
         </div>
   );
@@ -2748,7 +2582,6 @@ export const MilanMatchView: React.FC = () => {
 
 
   // ───────────── Phones and tablets: a short home, six options, each tool on its own screen ─────────────
-  const T3 = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const partLabel = (part: 'date' | 'time' | 'place') =>
     part === 'date' ? T3('ତାରିଖ', 'तारीख', 'date') : part === 'time' ? T3('ସମୟ', 'समय', 'time') : T3('ସ୍ଥାନ', 'स्थान', 'place');
   const whoLabel = (who: 'groom' | 'bride') =>
@@ -2774,26 +2607,6 @@ export const MilanMatchView: React.FC = () => {
     </div>
   );
 
-  const manglikActive = result.doshaChecks.find(d => d.key === 'mangal');
-  const nadiActive = result.doshaChecks.find(d => d.key === 'nadi');
-  const activeDoshas = result.doshaChecks.filter(d => d.active && !d.cancelled);
-  const verdictTone: 'good' | 'accent' | 'bad' =
-    result.verdict === 'Excellent' || result.verdict === 'Very Good' ? 'good' : result.verdict === 'Average' ? 'accent' : 'bad';
-  const phoneChips: { id: string; label: string; tone: 'good' | 'bad' | 'muted' }[] = [];
-  if (manglikActive?.unsure) {
-    phoneChips.push({ id: 'mangal', label: T3('ମଙ୍ଗଳ: ନିଶ୍ଚିତ ନୁହେଁ', 'मंगल: पक्का नहीं', 'Manglik: not sure'), tone: 'muted' });
-  } else if (manglikActive) {
-    const on = manglikActive.active && !manglikActive.cancelled;
-    phoneChips.push({ id: 'mangal', label: on ? T3('ମଙ୍ଗଳ ଦୋଷ', 'मंगल दोष', 'Manglik dosha') : T3('ମଙ୍ଗଳ ଠିକ୍', 'मंगल ठीक', 'Manglik fine'), tone: on ? 'bad' : 'good' });
-  }
-  if (nadiActive) {
-    const on = nadiActive.active && !nadiActive.cancelled;
-    phoneChips.push({ id: 'nadi', label: on ? T3('ନାଡ଼ି ଦୋଷ', 'नाड़ी दोष', 'Nadi dosha') : T3('ନାଡ଼ି ଠିକ୍', 'नाड़ी ठीक', 'Nadi fine'), tone: on ? 'bad' : 'good' });
-  }
-  if (result.navamshaCompatibility) {
-    phoneChips.push({ id: 'd9', label: `D9 ${formatNumber(Math.round((result.navamshaCompatibility as { score?: number }).score ?? 0))}%`, tone: 'muted' });
-  }
-  const bestDomain = [...result.lifeDomains].sort((a, b) => b.score - a.score)[0];
   const nextDate = result.muhurta.upcomingVivahaDates?.[0];
   const hubFacts: Partial<Record<MilanHubId, string>> = {
     guna: `${formatNumber(result.totalScore)}/${formatNumber(36)} · ${tVerdict(result.verdict)}`,
@@ -2801,24 +2614,19 @@ export const MilanMatchView: React.FC = () => {
       ? `${formatNumber(activeDoshas.length)} ${T3('ଦୋଷ', 'दोष', activeDoshas.length === 1 ? 'dosha' : 'doshas')}: ${activeDoshas.map(d => pick(d.label)).join(', ')}`
       : T3('କୌଣସି ଦୋଷ ବାକି ନାହିଁ', 'कोई दोष बाकी नहीं', 'No dosha left'),
     kundali: `${tRashi(result.groomMoon.sign)} · ${tRashi(result.brideMoon.sign)}`,
-    jeevan: bestDomain ? `${pick(bestDomain.label)} ${formatNumber(bestDomain.score)}%` : undefined,
-    prem: loveAnalysis ? `${T3('ପ୍ରେମ ମେଳ', 'प्रेम मेल', 'Love match')} ${formatNumber(Math.round(loveAnalysis.soulmateScore))}%` : undefined,
-    muhurta: nextDate ? `${T3('ପରବର୍ତ୍ତୀ', 'अगला', 'Next')}: ${pick(nextDate.displayDate)}` : T3('ଋତୁ ଓ ଶୁଭ ମାସ', 'ऋतु व शुभ मास', 'Season & good months'),
+    muhurta: nextDate ? `${T3('ପରବର୍ତ୍ତୀ', 'अगला', 'Next')}: ${pick(nextDate.displayDate)}` : T3('ଏକ ବର୍ଷରେ ଦିନ ନାହିଁ', 'एक साल में दिन नहीं', 'No day in a year'),
   };
 
   const toolBody = (id: MilanToolId): React.ReactNode => {
     switch (id) {
-      case 'kootas': return secKootas;
+      case 'kootas': return <>{secKootas}{secGraphs}</>;
       case 'extras': return secExtras;
       case 'dosha': return secDosha;
       case 'upaya': return secUpaya;
       case 'remedies': return secRemedies;
-      case 'charts': return secChakras;
-      case 'planets': return secPlanets;
-      case 'sky3d': return secSky3d;
-      case 'domains': return <>{secDomains}{secGraphs}</>;
-      case 'dampatya': return secDampatya;
-      case 'love': return loveAnalysis ? secLove : null;
+      case 'charts': return <>{timeUnknownNote}{secChakras}</>;
+      case 'planets': return <>{timeUnknownNote}{secPlanets}</>;
+      case 'sky3d': return <>{timeUnknownNote}{secSky3d}</>;
       case 'muhurta': return secMuhurta;
       case 'report': return <>{exportColumn}{panditPanel}{phonePdfThemes}</>;
       default: return null;
@@ -2909,11 +2717,7 @@ export const MilanMatchView: React.FC = () => {
           </div>
         )}
         <div key={phoneTool} className="milan-phone-tool space-y-3 pt-1">
-          {toolBody(phoneTool) ?? (
-            <p className="rounded-2xl border border-dj-line bg-dj-surface p-4 text-sm text-dj-muted">
-              {T3('ଏହା ପ୍ରେମ ବିବାହ ପାଇଁ। ଉପରେ "ପ୍ରେମ ବିବାହ" ବାଛନ୍ତୁ।', 'यह प्रेम विवाह के लिए है। ऊपर "प्रेम विवाह" चुनें।', 'This is for a love marriage. Choose "Love" on the home.')}
-            </p>
-          )}
+          {toolBody(phoneTool)}
         </div>
       </DetailScreen>
     );
@@ -2957,9 +2761,8 @@ export const MilanMatchView: React.FC = () => {
           onMode={switchMode}
           totalScore={result.totalScore}
           percentage={result.percentage}
-          verdictLabel={matchMode === 'love' && loveAnalysis ? pick(loveAnalysis.verdictBadge) : tVerdict(result.verdict)}
+          verdictLabel={tVerdict(result.verdict)}
           verdictTone={verdictTone}
-          loveScore={loveAnalysis?.soulmateScore}
           chips={phoneChips}
           hubFacts={hubFacts}
           onOpenHub={openHub}
@@ -3010,16 +2813,13 @@ export const MilanMatchView: React.FC = () => {
           {secHero}
           {secToolbar}
           {secForms}
-          {secLove}
           {secChakras}
           {secSky3d}
           {secKootas}
-          {secDomains}
           {secGraphs}
           {secDosha}
           {secExtras}
           {secPlanets}
-          {secDampatya}
           {secUpaya}
           {secMuhurtaRemedies}
         </>
@@ -3119,7 +2919,6 @@ export const MilanMatchView: React.FC = () => {
         open={isViralCardOpen}
         onClose={() => setIsViralCardOpen(false)}
         result={result}
-        isLoveMode={matchMode === 'love'}
         onOpenWeddingStudio={() => {
           setIsViralCardOpen(false);
           openWeddingMaker();

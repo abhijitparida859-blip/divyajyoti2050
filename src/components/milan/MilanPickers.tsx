@@ -626,11 +626,11 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
           </span>
         </button>
       ) : !isSearching ? (
-        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-dj-surface-2 border border-dj-line hover:border-dj-accent/50 transition-all shadow-inner group">
+        <div className="flex flex-wrap items-center justify-end gap-2 p-2.5 rounded-xl bg-dj-surface-2 border border-dj-line hover:border-dj-accent/50 transition-all shadow-inner group">
           <button
             type="button"
             onClick={() => { setIsSearching(true); setOpen(true); }}
-            className="flex items-center gap-2.5 min-w-0 text-left flex-1 cursor-pointer"
+            className="flex items-center gap-2.5 min-w-[min(100%,13rem)] text-left flex-1 cursor-pointer"
             title={language === 'or' ? 'ସ୍ଥାନ ବଦଳାଇବା ପାଇଁ କ୍ଲିକ୍ କରନ୍ତୁ' : language === 'hi' ? 'स्थान बदलने के लिए क्लिक करें' : 'Click to change location'}
           >
             <div className="w-8 h-8 rounded-lg bg-dj-accent/15 border border-dj-accent/30 flex items-center justify-center shrink-0 text-dj-accent group-hover:scale-105 transition-transform">
@@ -645,7 +645,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                   {t.selected}
                 </span>
               </div>
-              <div className="text-[0.6875rem] text-dj-muted truncate flex items-center gap-1.5 mt-0.5">
+              <div className="text-[0.6875rem] text-dj-muted flex flex-wrap items-center gap-x-1.5 mt-0.5">
                 <span>{[value.district?.[language as 'or'] || value.district?.en, value.state?.[language as 'or'] || value.state?.en].filter(Boolean).join(', ')}</span>
                 <span>•</span>
                 <span className="font-mono text-dj-accent">{formatCoordHemisphere(value.latitude, value.longitude)}</span>

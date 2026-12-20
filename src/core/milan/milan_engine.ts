@@ -2,32 +2,24 @@ import { BirthChartData, PlanetName } from '../../types/jataka';
 import {
   AdvancedMilanResult,
   ExtendedKootaDetail,
-  LifeDomainScore,
   DoshaCheck,
   PartnerChartSummary,
   VivahaMuhurtaDate,
-  NavamshaCompatibility,
-  KalatraAnalysis,
-  DampatyaForecast,
-  DampatyaPillar,
-  DampatyaPhase,
   ShastricUpayaItem,
   ShastricUpayaPlan,
-  LoveCompatibilityCard,
-  LoveMarriageAnalysis,
-  MatchSeverity,
 } from '../../types/milan';
 import { transliterateName } from '../../localization/nameTransliteration';
-import { calculatePlanetaryPositions, normalizeDegrees } from '../astronomy/ephemeris';
-import {
-  addCivilDays,
-  getCivilWeekday,
-  getIstCivilDateParts,
-  istInstantFromMinutes,
-} from '../astronomy/istTime';
+import { normalizeDegrees } from '../astronomy/ephemeris';
+import { addCivilDays } from '../astronomy/istTime';
 import { NAKSHATRA_NAMES, TITHI_NAMES } from '../panjika/panjika_engine';
+import { formatOdiaTimeWindow } from '../panjika/odia_calendar_engine';
+import { coupleWeddingDays, type CoupleMoon, type WeddingPlace } from './coupleWeddingDays';
 
 export interface MilanOptions {
+  /** Place whose Calendar gives the good wedding days (the city of the top bar), with its name. */
+  place?: WeddingPlace & { name?: I18nText };
+  /** Only the gun is wanted (trying the hours of a day): the wedding days are left out. */
+  skipWeddingDays?: boolean;
   groomGotra?: string;
   brideGotra?: string;
   loveInterCasteMode?: boolean;
@@ -312,12 +304,6 @@ const friendStatus = (a: PlanetName, b: PlanetName): 'friend' | 'enemy' | 'neutr
   return 'neutral';
 };
 
-const FRIEND_STATUS_I18N: Record<'friend' | 'enemy' | 'neutral', I18nText> = {
-  friend: L('Friendly', 'मित्र', 'ମିତ୍ର'),
-  neutral: L('Neutral', 'सम', 'ସମ'),
-  enemy: L('Inimical', 'शत्रु', 'ଶତ୍ରୁ'),
-};
-
 function mutualMaitriPoints(a: PlanetName, b: PlanetName): { points: number; relLabel: I18nText; status: 'friend' | 'neutral' | 'enemy' } {
   if (a === b) return { points: 5, relLabel: L('Same Lord', 'समान स्वामी', 'ସମାନ ସ୍ୱାମୀ'), status: 'friend' };
   const ab = friendStatus(a, b);
@@ -342,20 +328,7 @@ const SIGN_NAMES_CANON = [
   'Dhanu', 'Makara', 'Kumbha', 'Meena',
 ] as const;
 
-const SIGN_NAMES_I18N: I18nText[] = [
-  L('Mesha', 'मेष', 'ମେଷ'),
-  L('Vrishabha', 'वृषभ', 'ବୃଷ'),
-  L('Mithuna', 'मिथुन', 'ମିଥୁନ'),
-  L('Karka', 'कर्क', 'କର୍କଟ'),
-  L('Simha', 'सिंह', 'ସିଂହ'),
-  L('Kanya', 'कन्या', 'କନ୍ୟା'),
-  L('Tula', 'तुला', 'ତୁଳା'),
-  L('Vrischika', 'वृश्चिक', 'ବିଛା'),
-  L('Dhanu', 'धनु', 'ଧନୁ'),
-  L('Makara', 'मकर', 'ମକର'),
-  L('Kumbha', 'कुम्भ', 'କୁମ୍ଭ'),
-  L('Meena', 'मीन', 'ମୀନ'),
-];
+
 
 const WEEKDAY_I18N: I18nText[] = [
   L('Sun', 'रविवार', 'ରବିବାର'),
@@ -408,12 +381,6 @@ function getNavamshaSignIdx(longitude: number): number {
   return (start + part) % 12;
 }
 
-const VIVAHA_NAKSHATRA_INDICES = new Set([3, 4, 9, 11, 12, 14, 16, 18, 20, 25, 26]); // Rohini, Mrigashira, Magha, U.Phalguni, Hasta, Swati, Anuradha, Mula, U.Ashadha, U.Bhadrapada, Revati
-const SHUKLA_VIVAHA_TITHIS = new Set([2, 3, 5, 7, 10, 11, 12, 13]);
-const KRISHNA_VIVAHA_TITHIS = new Set([1, 2, 3, 5, 7, 10]);
-
-const VIVAHA_MUHURTA_CACHE = new Map<string, VivahaMuhurtaDate[]>();
-
 function formatEnOrdinal(n: number): string {
   const mod100 = n % 100;
   if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
@@ -424,122 +391,37 @@ function formatEnOrdinal(n: number): string {
   return `${n}th`;
 }
 
-function angularSeparationDeg(a: number, b: number): number {
-  const diff = Math.abs(normalizeDegrees(a) - normalizeDegrees(b));
-  return diff > 180 ? 360 - diff : diff;
-}
-
-/**
- * Computes real upcoming auspicious Vivaha Muhurta dates from planetary ephemeris
- * filtered by Solar Masa (no Khara Masa, no Chaturmasya), Guru-Shukra Udaya (non-combust),
- * Tithi, Nakshatra, Vara, Chandra Bala & Partner Tara Bala.
- * Cached by (date, gNak, gSign, bNak, bSign) so repeated renders or name edits take <0.1ms.
- */
-function computeUpcomingVivahaMuhurtas(
-  gNak: number,
-  gSign: number,
-  bNak: number,
-  bSign: number
-): VivahaMuhurtaDate[] {
-  const startParts = getIstCivilDateParts(new Date());
-  const cacheKey = `${startParts.year}-${startParts.month}-${startParts.day}|${gNak}|${gSign}|${bNak}|${bSign}`;
-  const cached = VIVAHA_MUHURTA_CACHE.get(cacheKey);
-  if (cached) return cached;
-
-  const candidates: VivahaMuhurtaDate[] = [];
-  const nakSpan = 360 / 27;
-
-  for (let offset = 1; offset <= 365; offset++) {
-    const parts = addCivilDays(startParts, offset);
-    const weekdayIdx = getCivilWeekday(parts);
-    // Avoid Tuesday & Saturday for primary classical Vivaha
-    if (weekdayIdx === 2 || weekdayIdx === 6) continue;
-
-    // Evaluate at auspicious sunrise (06:00 IST)
-    const instant = istInstantFromMinutes(parts, 6 * 60);
-    const pos = calculatePlanetaryPositions(instant);
-
-    // 1. Exclude Khara Masa (Sun in Dhanu [8] or Meena [11]) & Chaturmasya (Sun in Karka [3], Simha [4], Kanya [5])
-    const sunLon = normalizeDegrees(pos.sun);
-    const sunSignIdx = Math.floor(sunLon / 30);
-    if (sunSignIdx === 8 || sunSignIdx === 11 || sunSignIdx === 3 || sunSignIdx === 4 || sunSignIdx === 5) continue;
-
-    // 1b. Exclude Guru Asta (Jupiter combust < 11°) & Shukra Asta (Venus combust < 10°) — strict Surya Siddhanta Vivaha rule
-    const jupSep = angularSeparationDeg(sunLon, pos.jupiter);
-    const venSep = angularSeparationDeg(sunLon, pos.venus);
-    if (jupSep < 11 || venSep < 10) continue;
-
-    // 2. Moon Nakshatra & Rashi
-    const moonLon = normalizeDegrees(pos.moon);
-    const dayNakIdx = Math.floor(moonLon / nakSpan) % 27;
-    if (!VIVAHA_NAKSHATRA_INDICES.has(dayNakIdx)) continue;
-    const dayMoonSignIdx = Math.floor(moonLon / 30);
-
-    // 3. Tithi check
-    const elong = normalizeDegrees(moonLon - sunLon);
-    const tithiNum = Math.floor(elong / 12) + 1; // 1..30
-    const isShukla = tithiNum <= 15;
-    const tithiInPaksha = ((tithiNum - 1) % 15) + 1;
-    if (isShukla ? !SHUKLA_VIVAHA_TITHIS.has(tithiInPaksha) : !KRISHNA_VIVAHA_TITHIS.has(tithiInPaksha)) {
-      continue;
-    }
-
-    // 4. Couple's Tara Bala (strictly avoid Vipat 2, Pratyari 4, Vadha 6 for BOTH)
-    const taraG = ((dayNakIdx - gNak + 27) % 27) % 9;
-    const taraB = ((dayNakIdx - bNak + 27) % 27) % 9;
-    if (BAD_TARA_INDICES.has(taraG) || BAD_TARA_INDICES.has(taraB)) continue;
-
-    // 5. Couple's Chandra Bala (strictly forbid Ashtama Chandra [8th] and 12th)
-    const relG = ((dayMoonSignIdx - gSign + 12) % 12) + 1;
-    const relB = ((dayMoonSignIdx - bSign + 12) % 12) + 1;
-    if (relG === 8 || relB === 8 || relG === 12 || relB === 12) continue;
-
-    // Score calculation
-    let score = 72;
-    if (isShukla) score += 10;
-    if (weekdayIdx === 4 || weekdayIdx === 5 || weekdayIdx === 1 || weekdayIdx === 3) score += 6; // Guru, Shukra, Soma, Budha
-    if ([3, 11, 12, 20, 25, 26].includes(dayNakIdx)) score += 6; // Rohini, Uttara trio, Hasta, Revati
-    if ([1, 3, 5, 7, 8].includes(taraG)) score += 3;
-    if ([1, 3, 5, 7, 8].includes(taraB)) score += 3;
-    score = Math.min(100, score);
-
-    const yyyy = String(parts.year);
-    const mm = String(parts.month + 1).padStart(2, '0');
-    const dd = String(parts.day).padStart(2, '0');
-    const dateIso = `${yyyy}-${mm}-${dd}`;
-    const mInfo = MONTH_I18N[parts.month];
-    const tIdx = (tithiInPaksha - 1) % 15;
-    const tNameEn = TITHI_NAMES[tIdx];
-    const tNameHi = TITHI_NAMES_HI[tIdx];
-    const tNameOr = TITHI_NAMES_OR[tIdx];
-    const pakshaEn = isShukla ? 'Shukla' : 'Krishna';
-    const pakshaHi = isShukla ? 'शुक्ल' : 'कृष्ण';
-    const pakshaOr = isShukla ? 'ଶୁକ୍ଳ' : 'କୃଷ୍ଣ';
-
-    candidates.push({
-      dateIso,
-      displayDate: L(
-        `${parts.day} ${MONTH_SHORT_EN[parts.month]} ${yyyy}`,
-        `${parts.day} ${mInfo.hi} ${yyyy}`,
-        `${parts.day} ${mInfo.or} ${yyyy}`
-      ),
-      weekday: WEEKDAY_I18N[weekdayIdx],
-      tithi: L(`${pakshaEn} ${tNameEn}`, `${pakshaHi} ${tNameHi}`, `${pakshaOr} ${tNameOr}`),
-      nakshatra: NAKSHATRA_NAMES[dayNakIdx],
-      groomTara: TARA_NAMES[taraG],
-      brideTara: TARA_NAMES[taraB],
-      auspiciousScore: score,
-      purityTag: L('Guru-Shukra Udaya • Pure', 'गुरु-शुक्र उदय • शुद्ध', 'ଗୁରୁ-ଶୁକ୍ର ଉଦୟ • ଶୁଦ୍ଧ'),
-    });
-  }
-
-  // Pick top 6 highest-scoring upcoming dates and sort chronologically
-  const topSix = candidates
-    .sort((a, b) => b.auspiciousScore - a.auspiciousScore || a.dateIso.localeCompare(b.dateIso))
-    .slice(0, 6)
-    .sort((a, b) => a.dateIso.localeCompare(b.dateIso));
-  VIVAHA_MUHURTA_CACHE.set(cacheKey, topSix);
-  return topSix;
+/** The couple's good wedding days written out (the days themselves: coupleWeddingDays.ts). */
+function weddingDayRows(moon: CoupleMoon, place: WeddingPlace): VivahaMuhurtaDate[] {
+  return coupleWeddingDays(moon, place).map((d) => {
+    const { year, month, day } = d.day;
+    const shukla = d.tithi <= 15;
+    const t = (d.tithi - 1) % 15;
+    const purnimaIdx = 14;
+    const tithi = d.tithi === 15 || d.tithi === 30
+      ? L(d.tithi === 15 ? TITHI_NAMES[purnimaIdx] : 'Amavasya', d.tithi === 15 ? TITHI_NAMES_HI[purnimaIdx] : 'अमावस्या', d.tithi === 15 ? TITHI_NAMES_OR[purnimaIdx] : 'ଅମାବାସ୍ୟା')
+      : L(
+          `${shukla ? 'Shukla' : 'Krishna'} ${TITHI_NAMES[t]}`,
+          `${shukla ? 'शुक्ल' : 'कृष्ण'} ${TITHI_NAMES_HI[t]}`,
+          `${shukla ? 'ଶୁକ୍ଳ' : 'କୃଷ୍ଣ'} ${TITHI_NAMES_OR[t]}`
+        );
+    const w = formatOdiaTimeWindow(d.fromMinutes, d.toMinutes);
+    // After midnight it is the next date: say which one
+    const next = addCivilDays(d.day, 1).day;
+    const late = d.toMinutes > 1440;
+    return {
+      dateIso: `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      displayDate: L(`${day} ${MONTH_SHORT_EN[month]} ${year}`, `${day} ${MONTH_I18N[month].hi} ${year}`, `${day} ${MONTH_I18N[month].or} ${year}`),
+      weekday: WEEKDAY_I18N[d.weekday],
+      tithi,
+      nakshatra: NAKSHATRA_NAMES[d.nakshatra],
+      time: late
+        ? L(`${w.en} (date ${next})`, `${w.hi} (${next} तारीख)`, `${w.or} (${next} ତାରିଖ)`)
+        : L(w.en, w.hi, w.or),
+      groomTara: TARA_NAMES[d.groomTara],
+      brideTara: TARA_NAMES[d.brideTara],
+    };
+  });
 }
 
 function buildPartnerSummary(chart: BirthChartData): PartnerChartSummary {
@@ -669,8 +551,8 @@ export function calculateAdvancedMilan(
     maxPoints: 3,
     status: taraPts === 3 ? 'auspicious' : taraPts === 0 ? 'dosha' : 'mixed',
     headline: taraPts === 3
-      ? L('Destiny & health harmony', 'भाग्य एवं स्वास्थ्य सामंजस्य', 'ଭାଗ୍ୟ ଓ ସ୍ୱାସ୍ଥ୍ୟ ସାମଞ୍ଜସ୍ୟ')
-      : L('Destiny Tara needs caution', 'भाग्य तारा सावधानी अपेक्षित', 'ଭାଗ୍ୟ ତାରା ସାବଧାନତା'),
+      ? L('The Tara of both is good', 'दोनों की तारा शुभ', 'ଦୁହିଁଙ୍କ ତାରା ଶୁଭ')
+      : L('The Tara of one or both is not good', 'एक या दोनों की तारा शुभ नहीं', 'ଜଣେ ବା ଦୁହିଁଙ୍କ ତାରା ଶୁଭ ନୁହେଁ'),
     detail: L(
       `Groom←Bride: ${taraG.en} • Bride←Groom: ${taraB.en}`,
       `वर←वधू: ${taraG.hi} • वधू←वर: ${taraB.hi}`,
@@ -791,8 +673,8 @@ export function calculateAdvancedMilan(
     maxPoints: 7,
     status: bhakootPts === 7 ? 'auspicious' : 'dosha',
     headline: bhakootPts === 7
-      ? L('Domestic prosperity & emotional longevity', 'गृहस्थी समृद्धि एवं भावनात्मक दीर्घायु', 'ଗୃହସ୍ଥୀ ସମୃଦ୍ଧି ଓ ଭାବନାତ୍ମକ ଦୀର୍ଘାୟୁ')
-      : L('Bhakoot Dosha — financial/emotional friction', 'भकूट दोष — आर्थिक/भावनात्मक घर्षण', 'ଭକୂଟ ଦୋଷ — ଆର୍ଥିକ/ଭାବନାତ୍ମକ ଘର୍ଷଣ'),
+      ? L('The two Moon signs suit each other', 'दोनों की चंद्र राशि का मेल शुभ', 'ଦୁହିଁଙ୍କ ଚନ୍ଦ୍ର ରାଶିର ମେଳ ଶୁଭ')
+      : L('Bhakoot Dosha: the two Moon signs do not suit', 'भकूट दोष: दोनों की चंद्र राशि का मेल शुभ नहीं', 'ଭକୂଟ ଦୋଷ: ଦୁହିଁଙ୍କ ଚନ୍ଦ୍ର ରାଶିର ମେଳ ଶୁଭ ନୁହେଁ'),
     detail: L(
       `Rashi axis: ${rel}/${rel === 1 ? 1 : 14 - rel}${bhakootCancelReason ? ` • ${bhakootCancelReason.en}` : ''}`,
       `राशि स्थिति: ${rel}/${rel === 1 ? 1 : 14 - rel}${bhakootCancelReason ? ` • ${bhakootCancelReason.hi}` : ''}`,
@@ -825,12 +707,8 @@ export function calculateAdvancedMilan(
       nadiPts = 8;
       nadiCancelled = true;
       nadiCancelNote = L('cancelled (different Pada in same Nakshatra)', 'निरसित (भिन्न चरण)', 'ବାତିଲ (ଭିନ୍ନ ପାଦ)');
-    } else if (false) {
-      // Removed 19 Dec 2026: "friendly Rashi lords cancel Nadi" is not among the Nadi exceptions of
+      // "Friendly Rashi lords cancel Nadi" is not used: it is not among the Nadi exceptions of
       // Muhurta Chintamani (Vivaha Prakarana); only the three above are kept.
-      nadiPts = 8;
-      nadiCancelled = true;
-      nadiCancelNote = L('mitigated (mutual friendly Rashi lords per Piyushadhara)', 'निरसित (परस्पर मित्र राशि स्वामी • पीयूषधारा)', 'ବାତିଲ (ପାରସ୍ପରିକ ମିତ୍ର ରାଶି ସ୍ୱାମୀ • ପୀୟୂଷଧାରା)');
     } else {
       nadiPts = 0;
     }
@@ -842,8 +720,10 @@ export function calculateAdvancedMilan(
     maxPoints: 8,
     status: nadiPts === 8 ? 'auspicious' : 'dosha',
     headline: nadiPts === 8
-      ? L('Health, genetics & progeny harmony', 'स्वास्थ्य, आनुवंशिक एवं संतान सामंजस्य', 'ସ୍ୱାସ୍ଥ୍ୟ, ବଂଶଗତ ଓ ସନ୍ତାନ ସାମଞ୍ଜସ୍ୟ')
-      : L('Nadi Dosha — progeny & health caution', 'नाड़ी दोष — संतान एवं स्वास्थ्य सावधानी', 'ନାଡ଼ି ଦୋଷ — ସନ୍ତାନ ଓ ସ୍ୱାସ୍ଥ୍ୟ ସାବଧାନତା'),
+      ? nadiCancelled
+        ? L('Same Nadi, but the dosha is cancelled', 'नाड़ी समान, पर दोष का परिहार', 'ନାଡ଼ି ସମାନ, କିନ୍ତୁ ଦୋଷର ପରିହାର')
+        : L('Different Nadi: no Nadi Dosha', 'नाड़ी अलग: नाड़ी दोष नहीं', 'ନାଡ଼ି ଭିନ୍ନ: ନାଡ଼ି ଦୋଷ ନାହିଁ')
+      : L('Nadi Dosha: both have the same Nadi', 'नाड़ी दोष: दोनों की नाड़ी समान', 'ନାଡ଼ି ଦୋଷ: ଦୁହିଁଙ୍କ ନାଡ଼ି ସମାନ'),
     detail: L(
       `Groom: ${NADI_NAMES[gNadi].en} • Bride: ${NADI_NAMES[bNadi].en}${nadiCancelNote ? ` • ${nadiCancelNote.en}` : ''}`,
       `वर: ${NADI_NAMES[gNadi].hi} • वधू: ${NADI_NAMES[bNadi].hi}${nadiCancelNote ? ` • ${nadiCancelNote.hi}` : ''}`,
@@ -969,8 +849,8 @@ export function calculateAdvancedMilan(
         )
       : userProvided
       ? sameGotra
-        ? L('Same family Gotra: Dharmashastra (Gautama Dharmasutra) forbids a same-Gotra marriage. Please ask your priest.', 'समान गोत्र: धर्मशास्त्र (गौतम धर्मसूत्र) में समान गोत्र विवाह वर्जित है। अपने पंडित जी से पूछें।', 'ସମାନ ଗୋତ୍ର: ଧର୍ମଶାସ୍ତ୍ର (ଗୌତମ ଧର୍ମସୂତ୍ର) ରେ ସମାନ ଗୋତ୍ରରେ ବିବାହ ନିଷେଧ। ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।')
-        : L('Different family Gotras / Upa-Gotras — completely clear for Vivaha.', 'भिन्न पारिवारिक गोत्र / उपगोत्र — विवाह हेतु सर्वोत्तम।', 'ଭିନ୍ନ ପାରିବାରିକ ଗୋତ୍ର / ଉପଗୋତ୍ର — ବିବାହ ପାଇଁ ସମ୍ପୂର୍ଣ୍ଣ ଶୁଭ.')
+        ? L('Same family Gotra: Dharmashastra (Apastamba Dharmasutra) forbids a same-Gotra marriage. Please ask your priest.', 'समान गोत्र: धर्मशास्त्र (आपस्तम्ब धर्मसूत्र) में समान गोत्र विवाह वर्जित है। अपने पंडित जी से पूछें।', 'ସମାନ ଗୋତ୍ର: ଧର୍ମଶାସ୍ତ୍ର (ଆପସ୍ତମ୍ବ ଧର୍ମସୂତ୍ର) ରେ ସମାନ ଗୋତ୍ରରେ ବିବାହ ନିଷେଧ। ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।')
+        : L('The family Gotras are different — no same-Gotra dosha.', 'दोनों के गोत्र अलग हैं — सगोत्र दोष नहीं।', 'ଦୁହିଁଙ୍କ ଗୋତ୍ର ଅଲଗା — ସଗୋତ୍ର ଦୋଷ ନାହିଁ।')
       : L(
           'Family Gotras not entered: give both to check that they differ.',
           'पारिवारिक गोत्र नहीं दिए: अलग हैं या नहीं, यह जानने के लिए दोनों गोत्र दें।',
@@ -986,7 +866,7 @@ export function calculateAdvancedMilan(
     auspicious: mahendraAus,
     valueText: String(distFromBrideInclusive),
     note: mahendraAus
-      ? L(`Groom is ${distOrdEn} from Bride — Mahendra present (growth & progeny).`, `वधू से वर का नक्षत्र ${distFromBrideInclusive}वाँ है — महेन्द्र योग शुभ।`, `ବଧୂଠାରୁ ବର ନକ୍ଷତ୍ର ${distFromBrideInclusive}ତମ — ମହେନ୍ଦ୍ର ଯୋଗ ଶୁଭ।`)
+      ? L(`Groom is ${distOrdEn} from Bride — Mahendra present (good).`, `वधू से वर का नक्षत्र ${distFromBrideInclusive}वाँ है — महेन्द्र योग शुभ।`, `ବଧୂଠାରୁ ବର ନକ୍ଷତ୍ର ${distFromBrideInclusive}ତମ — ମହେନ୍ଦ୍ର ଯୋଗ ଶୁଭ।`)
       : L(`Count is ${distOrdEn} (non-Mahendra; auxiliary factor only).`, `नक्षत्र गणना ${distFromBrideInclusive} है (गौण विचार)।`, `ନକ୍ଷତ୍ର ଗଣନା ${distFromBrideInclusive} (ସହାୟକ ବିଚାର)।`),
   };
 
@@ -1059,7 +939,7 @@ export function calculateAdvancedMilan(
           'ନିଶ୍ଚିତ ନୁହେଁ: ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ, ଓ ମାଙ୍ଗଳିକ ପାଇଁ ଲଗ୍ନ ଓ ଭାବ ଦରକାର। ସମୟ ଜଣାପଡ଼ିଲେ ଦେଖନ୍ତୁ।'
         )
       : !mangalAnyRaw
-      ? L('Both non-Manglik — completely clear.', 'दोनों अमांगलिक — पूर्णतः शुभ।', 'ଉଭୟ ଅମାଙ୍ଗଳିକ — ସମ୍ପୂର୍ଣ୍ଣ ଶୁଭ।')
+      ? L('Neither is Manglik — no Mangal dosha.', 'दोनों मांगलिक नहीं हैं — मंगल दोष नहीं।', 'ଦୁହେଁ ମାଙ୍ଗଳିକ ନୁହଁନ୍ତି — ମଙ୍ଗଳ ଦୋଷ ନାହିଁ।')
       : gEffMangal && bEffMangal
       ? L(
           `Both Manglik — Dosha cancels by mutual parity. Groom: ${gSev.en}, Bride: ${bSev.en}.`,
@@ -1154,257 +1034,30 @@ export function calculateAdvancedMilan(
     remedy: sameGotra ? L('Consult family Kulaguru for Gotra Shanti', 'गोत्र शांति हेतु कुलगुरु से परामर्श', 'ଗୋତ୍ର ଶାନ୍ତି ପାଇଁ କୁଳଗୁରୁଙ୍କ ପରାମର୍ଶ ନିଅନ୍ତୁ') : undefined,
   });
 
-  // ---- Navamsha (D9) Marital Chart Compatibility ----
-  const gD9LagnaIdx = getNavamshaSignIdx(groom.ascendantDegree);
-  const bD9LagnaIdx = getNavamshaSignIdx(bride.ascendantDegree);
-  const gD9MoonIdx = getNavamshaSignIdx(groom.planets.Chandra.longitude);
-  const bD9MoonIdx = getNavamshaSignIdx(bride.planets.Chandra.longitude);
-  const d9LagnaMaitri = mutualMaitriPoints(SIGN_LORDS[gD9LagnaIdx], SIGN_LORDS[bD9LagnaIdx]);
-  const d9MoonMaitri = mutualMaitriPoints(SIGN_LORDS[gD9MoonIdx], SIGN_LORDS[bD9MoonIdx]);
-  const d9AxisRel = ((bD9LagnaIdx - gD9LagnaIdx + 12) % 12) + 1;
-  const d9AxisBonus = [1, 5, 7, 9].includes(d9AxisRel) ? 18 : [3, 11].includes(d9AxisRel) ? 10 : 0;
-  const d9Score = Math.min(
-    100,
-    Math.round(((d9LagnaMaitri.points / 5) * 45 + (d9MoonMaitri.points / 5) * 37 + d9AxisBonus))
+  // ---- Good wedding days ----
+  const upcomingVivahaDates = options.skipWeddingDays ? [] : weddingDayRows(
+    { groomNak: gNak, groomSign: gSign, brideNak: bNak, brideSign: bSign },
+    options.place ?? { lat: 28.6139, lon: 77.209 }
   );
-  const navamshaCompatibility: NavamshaCompatibility = {
-    score: d9Score,
-    lagnaRelation: L(
-      `${SIGN_NAMES_I18N[gD9LagnaIdx].en} ↔ ${SIGN_NAMES_I18N[bD9LagnaIdx].en} (${d9LagnaMaitri.relLabel.en})`,
-      `${SIGN_NAMES_I18N[gD9LagnaIdx].hi} ↔ ${SIGN_NAMES_I18N[bD9LagnaIdx].hi} (${d9LagnaMaitri.relLabel.hi})`,
-      `${SIGN_NAMES_I18N[gD9LagnaIdx].or} ↔ ${SIGN_NAMES_I18N[bD9LagnaIdx].or} (${d9LagnaMaitri.relLabel.or})`
-    ),
-    moonRelation: L(
-      `${SIGN_NAMES_I18N[gD9MoonIdx].en} ↔ ${SIGN_NAMES_I18N[bD9MoonIdx].en} (${d9MoonMaitri.relLabel.en})`,
-      `${SIGN_NAMES_I18N[gD9MoonIdx].hi} ↔ ${SIGN_NAMES_I18N[bD9MoonIdx].hi} (${d9MoonMaitri.relLabel.hi})`,
-      `${SIGN_NAMES_I18N[gD9MoonIdx].or} ↔ ${SIGN_NAMES_I18N[bD9MoonIdx].or} (${d9MoonMaitri.relLabel.or})`
-    ),
-    note: d9Score >= 70
-      ? L('Strong D9 Navamsha alignment reinforces long-term marital bond & karma.', 'नवांश (D9) कुण्डली का उत्तम तालमेल दीर्घकालीन दाम्पत्य सुख बढ़ाता है।', 'ନବାଂଶ (D9) କୁଣ୍ଡଳୀର ଉତ୍ତମ ସାମଞ୍ଜସ୍ୟ ଦୀର୍ଘକାଳୀନ ଦାମ୍ପତ୍ୟ ସୁଖ ବଢ଼ାଏ.')
-      : d9Score >= 45
-      ? L('Balanced D9 Navamsha bond — mutual patience strengthens dharma.', 'संतुलित नवांश संबंध — पारस्परिक धैर्य से वैवाहिक धर्म मजबूत होता है।', 'ସନ୍ତୁଳିତ ନବାଂଶ ସମ୍ପର୍କ — ପାରସ୍ପରିକ ଧୈର୍ଯ୍ୟରୁ ଦାମ୍ପତ୍ୟ ଧର୍ମ ଦୃଢ଼ ହୁଏ.')
-      : L('Contrasting D9 Navamsha lords — conscious harmony & Shukra-Guru puja recommended.', 'नवांश स्वामियों में भिन्नता — सचेत संवाद एवं गुरु-शुक्र आराधना शुभ है।', 'ନବାଂଶ ସ୍ୱାମୀରେ ଭିନ୍ନତା — ସଚେତନ ସମ୍ପର୍କ ଓ ଗୁରୁ-ଶୁକ୍ର ଆରାଧନା ଶୁଭ.'),
-  };
-
-  // ---- Real 7th House (Kalatra Bhava) & Shukra/Guru Marital Strength ----
-  const g7SignIdx = (groom.ascendantSignIndex + 6) % 12;
-  const b7SignIdx = (bride.ascendantSignIndex + 6) % 12;
-  const g7Lord = SIGN_LORDS[g7SignIdx];
-  const b7Lord = SIGN_LORDS[b7SignIdx];
-  const g7LordPos = groom.planets[g7Lord];
-  const b7LordPos = bride.planets[b7Lord];
-  const gVenusPos = groom.planets.Shukra;
-  const bJupiterPos = bride.planets.Guru;
-
-  const dignityPoints = (dig?: string): number => {
-    if (dig === 'Exalted' || dig === 'Moolatrikona') return 25;
-    if (dig === 'Own') return 22;
-    if (dig === 'Friendly') return 17;
-    if (dig === 'Neutral') return 13;
-    if (dig === 'Enemy') return 8;
-    if (dig === 'Debilitated') return 4;
-    return 13;
-  };
-  const houseBonus = (h: number): number =>
-    [1, 4, 5, 7, 9, 10, 11].includes(h) ? 10 : [2, 3].includes(h) ? 6 : 2;
-
-  const kalatraLordMaitri = mutualMaitriPoints(g7Lord, b7Lord);
-  const gKalatraRaw = dignityPoints(g7LordPos.dignity) + houseBonus(g7LordPos.house) + dignityPoints(gVenusPos.dignity) * 0.6;
-  const bKalatraRaw = dignityPoints(b7LordPos.dignity) + houseBonus(b7LordPos.house) + dignityPoints(bJupiterPos.dignity) * 0.6;
-  const kalatraScore = Math.max(
-    10,
-    Math.min(100, Math.round((gKalatraRaw + bKalatraRaw) * 0.68 + (kalatraLordMaitri.points / 5) * 32))
-  );
-
-  const kalatraAnalysis: KalatraAnalysis = {
-    score: kalatraScore,
-    groom7thSign: SIGN_NAMES_CANON[g7SignIdx],
-    groom7thLord: g7Lord,
-    groom7thLordHouse: g7LordPos.house,
-    groom7thLordDignity: g7LordPos.dignity || 'Neutral',
-    groomVenusSign: gVenusPos.sign,
-    groomVenusHouse: gVenusPos.house,
-    groomVenusDignity: gVenusPos.dignity || 'Neutral',
-    bride7thSign: SIGN_NAMES_CANON[b7SignIdx],
-    bride7thLord: b7Lord,
-    bride7thLordHouse: b7LordPos.house,
-    bride7thLordDignity: b7LordPos.dignity || 'Neutral',
-    brideJupiterSign: bJupiterPos.sign,
-    brideJupiterHouse: bJupiterPos.house,
-    brideJupiterDignity: bJupiterPos.dignity || 'Neutral',
-    lordRelation: L(
-      `${GRAHA_NAMES[g7Lord].en} ↔ ${GRAHA_NAMES[b7Lord].en} (${kalatraLordMaitri.relLabel.en})`,
-      `${GRAHA_NAMES[g7Lord].hi} ↔ ${GRAHA_NAMES[b7Lord].hi} (${kalatraLordMaitri.relLabel.hi})`,
-      `${GRAHA_NAMES[g7Lord].or} ↔ ${GRAHA_NAMES[b7Lord].or} (${kalatraLordMaitri.relLabel.or})`
-    ),
-    note: kalatraScore >= 72
-      ? L(
-          'Strong 7th-house (Kalatra) lords & Venus/Jupiter karakas bless marital longevity and devotion.',
-          'सप्तमेश (कलत्र भाव) एवं शुक्र-गुरु कारक सुदृढ़ हैं — दीर्घकालीन दाम्पत्य सुख प्रबल।',
-          'ସପ୍ତମେଶ (କଳତ୍ର ଭାବ) ଓ ଶୁକ୍ର-ଗୁରୁ କାରକ ସୁଦୃଢ଼ — ଦୀର୍ଘକାଳୀନ ଦାମ୍ପତ୍ୟ ସୁଖ ପ୍ରବଳ.'
-        )
-      : kalatraScore >= 50
-      ? L(
-          'Steady 7th-house marital foundation — mutual warmth and respect nurture enduring harmony.',
-          'संतुलित सप्तम भाव एवं कलत्र कारक — पारस्परिक स्नेह व सम्मान से सुख बढ़ता है।',
-          'ସନ୍ତୁଳିତ ସପ୍ତମ ଭାବ ଓ କଳତ୍ର କାରକ — ପାରସ୍ପରିକ ସ୍ନେହ ଓ ସମ୍ମାନରୁ ସୁଖ ବଢ଼େ.'
-        )
-      : L(
-          'Sensitive 7th-house lords — strengthening Venus (Friday) and Jupiter (Thursday) brings calm.',
-          'संवेदनशील सप्तमेश — शुक्रवार शुक्र व गुरुवार गुरु आराधना से दाम्पत्य शांति मिलती है।',
-          'ସମ୍ବେଦନଶୀଳ ସପ୍ତମେଶ — ଶୁକ୍ରବାର ଶୁକ୍ର ଓ ଗୁରୁବାର ଗୁରୁ ଆରାଧନାରୁ ଦାମ୍ପତ୍ୟ ଶାନ୍ତି ମିଳେ.'
-        ),
-  };
-
-  // ---- Real Synastry Aspects (True Sign-Distance Shukra-Mangala, Guru-Chandra Drishti, Lagna Lords) ----
-  const signDistScore = (sA: number, sB: number): number => {
-    const relAxis = ((sB - sA + 12) % 12) + 1;
-    if (relAxis === 7) return 96; // Samasaptaka magnetic polarity
-    if (relAxis === 5 || relAxis === 9) return 92; // Panchama-Navama Trikona
-    if (relAxis === 1) return 86; // Conjunction resonance
-    if (relAxis === 3 || relAxis === 11) return 80; // Friendly Upachaya
-    if (relAxis === 4 || relAxis === 10) return 72; // Kendra stability
-    if (relAxis === 2 || relAxis === 12) return 50; // Dwirdwadasha
-    return 38; // 6/8 Shadashtaka
-  };
-  const smDisp1 = (mutualMaitriPoints(SIGN_LORDS[groom.planets.Shukra.signIndex], SIGN_LORDS[bride.planets.Mangala.signIndex]).points / 5) * 100;
-  const smDisp2 = (mutualMaitriPoints(SIGN_LORDS[bride.planets.Shukra.signIndex], SIGN_LORDS[groom.planets.Mangala.signIndex]).points / 5) * 100;
-  const smAxis1 = signDistScore(groom.planets.Shukra.signIndex, bride.planets.Mangala.signIndex);
-  const smAxis2 = signDistScore(bride.planets.Shukra.signIndex, groom.planets.Mangala.signIndex);
-  const venusMarsSynastry = Math.round(((smAxis1 + smAxis2) / 2) * 0.65 + ((smDisp1 + smDisp2) / 2) * 0.35);
-
-  // Authentic Guru Synastry: checks Guru's benefic 1/5/7/9 aspect on partner's Moon, Lagna & 7th sign + natal Guru dignity (never inflates same-year births!)
-  const guruAspectsSign = (guruSign: number, targetSign: number): boolean => {
-    const d = ((targetSign - guruSign + 12) % 12) + 1;
-    return d === 1 || d === 5 || d === 7 || d === 9;
-  };
-  const gGuruHits =
-    (guruAspectsSign(groom.planets.Guru.signIndex, bSign) ? 18 : 0) +
-    (guruAspectsSign(groom.planets.Guru.signIndex, bride.ascendantSignIndex) ? 12 : 0) +
-    (guruAspectsSign(groom.planets.Guru.signIndex, b7SignIdx) ? 10 : 0);
-  const bGuruHits =
-    (guruAspectsSign(bride.planets.Guru.signIndex, gSign) ? 18 : 0) +
-    (guruAspectsSign(bride.planets.Guru.signIndex, groom.ascendantSignIndex) ? 12 : 0) +
-    (guruAspectsSign(bride.planets.Guru.signIndex, g7SignIdx) ? 10 : 0);
-  const guruDignityBase = Math.round(((dignityPoints(groom.planets.Guru.dignity) + dignityPoints(bride.planets.Guru.dignity)) / 50) * 45);
-  const guruSynastry = Math.max(25, Math.min(100, 28 + guruDignityBase + Math.round((gGuruHits + bGuruHits) * 0.65)));
-
-  const lagnaSynastry = Math.round(
-    signDistScore(groom.ascendantSignIndex, bride.ascendantSignIndex) * 0.45 +
-    (mutualMaitriPoints(SIGN_LORDS[groom.ascendantSignIndex], SIGN_LORDS[bride.ascendantSignIndex]).points / 5) * 55
-  );
-  const blendDomain = (kootaBase: number, synastryVal: number) =>
-    Math.max(0, Math.min(100, Math.round(kootaBase * 0.85 + synastryVal * 0.15)));
-
-  // ---- Life-domain scores (real chart-derived + Koota synthesis, 0-100) ----
-  const kScore = (key: string) => {
-    const k = kootas.find(x => x.key === key);
-    return k ? Math.round((k.points / k.maxPoints) * 100) : 50;
-  };
-  const lifeDomains: LifeDomainScore[] = [
-    {
-      key: 'love',
-      label: L('Love & Attraction', 'प्रेम एवं आकर्षण', 'ପ୍ରେମ ଓ ଆକର୍ଷଣ'),
-      score: blendDomain((kScore('vashya') + kScore('yoni')) / 2, venusMarsSynastry),
-      note: L('Vashya + Yoni & Shukra-Mangala synastry', 'वश्य + योनि एवं शुक्र-मंगल संयोग से', 'ବଶ୍ୟ + ଯୋନି ଓ ଶୁକ୍ର-ମଙ୍ଗଳ ସଂଯୋଗରୁ'),
-    },
-    {
-      key: 'marriage',
-      label: L('Marriage & Bond', 'विवाह एवं बंधन', 'ବିବାହ ଓ ବନ୍ଧନ'),
-      score: blendDomain((kScore('tara') + kScore('bhakoot') + kScore('grahaMaitri')) / 3, d9Score),
-      note: L('Tara + Bhakoot + Maitri & D9 Navamsha', 'तारा + भकूट + मैत्री एवं D9 नवांश से', 'ତାରା + ଭକୂଟ + ମୈତ୍ରୀ ଓ D9 ନବାଂଶରୁ'),
-    },
-    {
-      key: 'wealth',
-      label: L('Wealth & Prosperity', 'धन एवं समृद्धि', 'ଧନ ଓ ସମୃଦ୍ଧି'),
-      score: blendDomain((kScore('bhakoot') + kScore('grahaMaitri')) / 2, guruSynastry),
-      note: L('Bhakoot + Maitri & Guru dhana yogas', 'भकूट + मैत्री एवं गुरु धन योग से', 'ଭକୂଟ + ମୈତ୍ରୀ ଓ ଗୁରୁ ଧନ ଯୋଗରୁ'),
-    },
-    {
-      key: 'family',
-      label: L('Home Harmony', 'गृह सामंजस्य', 'ଗୃହ ସାମଞ୍ଜସ୍ୟ'),
-      score: blendDomain(kScore('gana'), d9Score),
-      note: L('Gana temperament & D9 Moon peace', 'गण स्वभाव एवं D9 चंद्र शांति से', 'ଗଣ ସ୍ୱଭାବ ଓ D9 ଚନ୍ଦ୍ର ଶାନ୍ତିରୁ'),
-    },
-    {
-      key: 'career',
-      label: L('Career & Growth', 'कर्म एवं प्रगति', 'କର୍ମ ଓ ଉନ୍ନତି'),
-      score: blendDomain(kScore('grahaMaitri'), lagnaSynastry),
-      note: L('Graha Maitri & mutual Lagna lords', 'ग्रह मैत्री एवं लग्न स्वामी समन्वय से', 'ଗ୍ରହ ମୈତ୍ରୀ ଓ ଲଗ୍ନ ସ୍ୱାମୀ ସମନ୍ୱୟରୁ'),
-    },
-    {
-      key: 'spiritual',
-      label: L('Spiritual Growth', 'आध्यात्मिक उन्नति', 'ଆଧ୍ୟାତ୍ମିକ ଉନ୍ନତି'),
-      score: blendDomain(kScore('varna'), guruSynastry),
-      note: L('Varna harmony & Guru dharma alignment', 'वर्ण कूट एवं गुरु धर्म योग से', 'ବର୍ଣ୍ଣ କୂଟ ଓ ଗୁରୁ ଧର୍ମ ଯୋଗରୁ'),
-    },
-  ];
-
-  // ---- Dasha sync (current running dashas + real next transition planet) ----
-  const gMd = groom.currentDasha.mahadasha as PlanetName;
-  const bMd = bride.currentDasha.mahadasha as PlanetName;
-  const dashaFriend = friendStatus(gMd, bMd);
-  const nextTransitions: { who: 'groom' | 'bride'; date: string; to: string }[] = [];
-  const gIdx = groom.dashas.findIndex(d => d.planet === gMd);
-  const bIdx = bride.dashas.findIndex(d => d.planet === bMd);
-  const gNextEnd = gIdx >= 0 ? groom.dashas[gIdx]?.endDate : '';
-  const bNextEnd = bIdx >= 0 ? bride.dashas[bIdx]?.endDate : '';
-  const gNextPlanet = gIdx >= 0 ? (groom.dashas[(gIdx + 1) % groom.dashas.length]?.planet || gMd) : gMd;
-  const bNextPlanet = bIdx >= 0 ? (bride.dashas[(bIdx + 1) % bride.dashas.length]?.planet || bMd) : bMd;
-
-  if (gNextEnd) nextTransitions.push({ who: 'groom', date: gNextEnd, to: gNextPlanet });
-  if (bNextEnd) nextTransitions.push({ who: 'bride', date: bNextEnd, to: bNextPlanet });
-
-  const gMdTxt = GRAHA_NAMES[gMd] || L(gMd, gMd, gMd);
-  const bMdTxt = GRAHA_NAMES[bMd] || L(bMd, bMd, bMd);
-  const dfTxt = FRIEND_STATUS_I18N[dashaFriend];
-
-  const dashaSync = {
-    groomDasha: gMd,
-    brideDasha: bMd,
-    friendship: dashaFriend === 'friend' ? 'auspicious' as const : dashaFriend === 'enemy' ? 'dosha' as const : 'mixed' as const,
-    note: L(
-      `Groom running ${gMdTxt.en} • Bride running ${bMdTxt.en} • lords: ${dfTxt.en}.`,
-      `वर महादशा: ${gMdTxt.hi} • वधू महादशा: ${bMdTxt.hi} • संबंध: ${dfTxt.hi}।`,
-      `ବର ମହାଦଶା: ${gMdTxt.or} • ବଧୂ ମହାଦଶା: ${bMdTxt.or} • ସମ୍ପର୍କ: ${dfTxt.or}।`
-    ),
-    nextTransitions,
-  };
-
-  // ---- Muhurta guidance (real proximity-filtered Dasha Sandhi + REAL Astronomical Vivaha Dates) ----
-  const nowMs = Date.now();
-  const nearTransitions = nextTransitions.filter(nt => {
-    const tMs = Date.parse(nt.date);
-    if (!Number.isFinite(tMs)) return false;
-    const monthsDiff = Math.abs(tMs - nowMs) / (1000 * 60 * 60 * 24 * 30.4375);
-    return monthsDiff <= 24;
-  });
-
-  const upcomingVivahaDates = computeUpcomingVivahaMuhurtas(gNak, gSign, bNak, bSign);
-  const topDatesEn = upcomingVivahaDates.slice(0, 3).map(d => `${d.displayDate.en} (${d.nakshatra})`).join(', ');
-  const topDatesHi = upcomingVivahaDates.slice(0, 3).map(d => `${d.displayDate.hi} (${d.tithi.hi})`).join(', ');
-  const topDatesOr = upcomingVivahaDates.slice(0, 3).map(d => `${d.displayDate.or} (${d.tithi.or})`).join(', ');
-
   const muhurta = {
     seasonNote: L(
-      'Classical Vivaha months exclude Khara Masa (Sun in Dhanu/Meena), Chaturmasya, and Guru/Shukra Asta (combustion).',
-      'शास्त्रीय विवाह मास खरमास (धनु/मीन सूर्य), चातुर्मास एवं गुरु-शुक्र अस्त से मुक्त शुद्ध मुहूर्त पर आधारित हैं।',
-      'ଶାସ୍ତ୍ରୀୟ ବିବାହ ମାସ ଖରମାସ (ଧନୁ/ମୀନ ସୂର୍ଯ୍ୟ), ଚାତୁର୍ମାସ୍ୟ ଓ ଗୁରୁ-ଶୁକ୍ର ଅସ୍ତରୁ ମୁକ୍ତ ଶୁଦ୍ଧ ମୁହୂର୍ତ୍ତ ଉପରେ ଆଧାରିତ।'
+      'Not counted as wedding days: Kharmas (Sun in Dhanu or Meena), Chaturmas, an Adhika month, and days when Guru or Shukra is not visible.',
+      'इन दिनों को विवाह के लिए नहीं गिना गया: खरमास (धनु या मीन का सूर्य), चातुर्मास, अधिक मास और गुरु या शुक्र अस्त के दिन।',
+      'ବିବାହ ପାଇଁ ଏହି ଦିନ ଗଣାଯାଇନାହିଁ: ଖରମାସ (ଧନୁ ବା ମୀନ ସୂର୍ଯ୍ୟ), ଚାତୁର୍ମାସ୍ୟ, ଅଧିକ ମାସ ଏବଂ ଗୁରୁ ବା ଶୁକ୍ର ଅସ୍ତ ଦିନ।'
     ),
-    // Shastra check: the 6-month Dasha Sandhi rule had no classical source, so no warnings are shown.
-    dashaSandhiWarnings: [],
-    classicalDates: L(
-      upcomingVivahaDates.length > 0
-        ? `Guru-Shukra Udaya & Tara-Chandra Bala verified dates: ${topDatesEn}.`
-        : 'Prefer Shukla Paksha, Monday/Wednesday/Thursday/Friday; avoid Ashtami/Chaturdashi & inauspicious Tara days.',
-      upcomingVivahaDates.length > 0
-        ? `गुरु-शुक्र उदय व तारा-चंद्र बल शुद्ध आगामी विवाह तिथियाँ: ${topDatesHi}।`
-        : 'शुक्ल पक्ष, सोम/बुध/गुरु/शुक्र वार चुनें; अष्टमी, चतुर्दशी एवं अशुभ तारा त्यागें।',
-      upcomingVivahaDates.length > 0
-        ? `ଗୁରୁ-ଶୁକ୍ର ଉଦୟ ଓ ତାରା-ଚନ୍ଦ୍ର ବଳ ଶୁଦ୍ଧ ଆଗାମୀ ବିବାହ ତିଥି: ${topDatesOr}।`
-        : 'ଶୁକ୍ଳ ପକ୍ଷ, ସୋମ/ବୁଧ/ଗୁରୁ/ଶୁକ୍ରବାର ବାଛନ୍ତୁ; ଅଷ୍ଟମୀ, ଚତୁର୍ଦ୍ଦଶୀ ଓ ଅଶୁଭ ତାରା ଏଡ଼ାନ୍ତୁ।'
-    ),
+    classicalDates: upcomingVivahaDates.length > 0
+      ? L(
+          'These are the good days of the app’s Calendar that also suit the Tara and Moon of both. For the exact Lagna, ask your priest.',
+          'ये ऐप के कैलेंडर के वही शुभ दिन हैं जो दोनों के तारा और चंद्र से भी मेल खाते हैं। सही लग्न अपने पंडित जी से पूछें।',
+          'ଏହା ଆପ୍‌ର କ୍ୟାଲେଣ୍ଡରର ସେହି ଶୁଭ ଦିନ, ଯାହା ଦୁହିଁଙ୍କ ତାରା ଓ ଚନ୍ଦ୍ର ସହ ମେଳ ଖାଏ। ସଠିକ୍ ଲଗ୍ନ ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।'
+        )
+      : L(
+          'No day of the coming year suits the Tara and Moon of both. Please ask your priest.',
+          'आने वाले एक साल में ऐसा दिन नहीं मिला जो दोनों के तारा और चंद्र से मेल खाए। अपने पंडित जी से पूछें।',
+          'ଆସନ୍ତା ଏକ ବର୍ଷରେ ଦୁହିଁଙ୍କ ତାରା ଓ ଚନ୍ଦ୍ର ସହ ମେଳ ଖାଉଥିବା ଦିନ ମିଳିଲା ନାହିଁ। ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।'
+        ),
     upcomingVivahaDates,
+    place: options.place?.name,
   };
 
   // ---- Aggregate remedies (real, from active uncancelled doshas) ----
@@ -1420,199 +1073,9 @@ export function calculateAdvancedMilan(
     ));
   }
 
-  // ---- Composite compatibility index (36-Guna 60% + Life Domains 40% - active dosha penalty) ----
-  const domainAvg = Math.round(lifeDomains.reduce((s, d) => s + d.score, 0) / lifeDomains.length);
   const activeUncancelled = doshaChecks.filter(d => d.active && !d.cancelled).length;
-  const doshaPenalty = activeUncancelled * 4;
-  const compatibilityIndex = Math.max(0, Math.min(100, Math.round(percentage * 0.6 + domainAvg * 0.4 - doshaPenalty)));
 
-  // ---- REAL POST-MARRIAGE DAMPATYA JIBANA FORECAST (100% chart-derived, zero fake data) ----
-  const toRating = (s: number): MatchSeverity =>
-    s >= 72 ? 'auspicious' : s >= 52 ? 'good' : s >= 35 ? 'mixed' : 'dosha';
-
-  // 5th House & 2nd/11th House real lords from both birth charts
-  const g5Lord = SIGN_LORDS[(groom.ascendantSignIndex + 4) % 12];
-  const b5Lord = SIGN_LORDS[(bride.ascendantSignIndex + 4) % 12];
-  const g2Lord = SIGN_LORDS[(groom.ascendantSignIndex + 1) % 12];
-  const b2Lord = SIGN_LORDS[(bride.ascendantSignIndex + 1) % 12];
-  const g11Lord = SIGN_LORDS[(groom.ascendantSignIndex + 10) % 12];
-  const b11Lord = SIGN_LORDS[(bride.ascendantSignIndex + 10) % 12];
-
-  const emotionalScore = Math.max(10, Math.min(100, Math.round(
-    kScore('grahaMaitri') * 0.45 + kScore('gana') * 0.25 + d9Score * 0.30
-  )));
-  const romanceScore = Math.max(10, Math.min(100, Math.round(
-    kScore('vashya') * 0.28 + kScore('yoni') * 0.32 + venusMarsSynastry * 0.22 + kalatraScore * 0.18
-  )));
-  const wealthLordStrength = Math.round(
-    ((dignityPoints(groom.planets[g2Lord].dignity) + dignityPoints(bride.planets[b2Lord].dignity) +
-      dignityPoints(groom.planets[g11Lord].dignity) + dignityPoints(bride.planets[b11Lord].dignity)) / 100) * 100
-  );
-  const prosperityScore = Math.max(10, Math.min(100, Math.round(
-    kScore('bhakoot') * 0.42 + guruSynastry * 0.28 + wealthLordStrength * 0.30
-  )));
-
-  const dampatyaPillars: DampatyaPillar[] = [
-    {
-      key: 'emotional',
-      title: L('Emotional Understanding & Mind Sync', 'मानसिक सामंजस्य एवं संवाद', 'ମାନସିକ ସାମଞ୍ଜସ୍ୟ ଓ ବୁଝାମଣା'),
-      score: emotionalScore,
-      rating: toRating(emotionalScore),
-      prediction: emotionalScore >= 70
-        ? L(
-            `Strong Moon-lord resonance (${gLordLbl.en} & ${bLordLbl.en}) and D9 balance foster deep trust, gentle dialogue, and shared life values after marriage.`,
-            `राशि स्वामी (${gLordLbl.hi} व ${bLordLbl.hi}) एवं नवांश संतुलन से विवाह के बाद गहरा विश्वास, मधुर संवाद और आपसी समझ बनी रहेगी।`,
-            `ରାଶି ସ୍ୱାମୀ (${gLordLbl.or} ଓ ${bLordLbl.or}) ଏବଂ ନବାଂଶ ବଳ ଯୋଗୁଁ ବିବାହ ପରେ ଗଭୀର ବିଶ୍ୱାସ, ମଧୁର ସମ୍ପର୍କ ଓ ଉତ୍ତମ ବୁଝାମଣା ରହିବ.`
-          )
-        : emotionalScore >= 48
-        ? L(
-            `Moderate mental polarity between ${gLordLbl.en} and ${bLordLbl.en} — mutual listening and patience turn contrasting viewpoints into complementary strengths.`,
-            `${gLordLbl.hi} एवं ${bLordLbl.hi} में मध्यम संतुलन — धैर्य और खुले संवाद से विचार-भिन्नता शक्ति में बदलेगी।`,
-            `${gLordLbl.or} ଓ ${bLordLbl.or} ମଧ୍ୟରେ ମଧ୍ୟମ ସାମଞ୍ଜସ୍ୟ — ଧୈର୍ଯ୍ୟ ଓ ଖୋଲା କଥାବାର୍ତ୍ତାରୁ ଦାମ୍ପତ୍ୟ ସମ୍ପର୍କ ଦୃଢ଼ ହେବ.`
-          )
-        : L(
-            `Distinct emotional temperaments (${GANA_NAMES[gGana].en} vs ${GANA_NAMES[bGana].en}, ${gLordLbl.en} vs ${bLordLbl.en}) — avoid impulsive words and follow the Shastriya harmony protocol below.`,
-            `स्वभाव व राशि स्वामियों में भिन्नता (${GANA_NAMES[gGana].hi} व ${GANA_NAMES[bGana].hi}) — क्रोध से बचें और नीचे दिए शास्त्रीय उपाय अपनाएं।`,
-            `ସ୍ୱଭାବ ଓ ରାଶି ସ୍ୱାମୀରେ ଭିନ୍ନତା (${GANA_NAMES[gGana].or} ଓ ${GANA_NAMES[bGana].or}) — ରାଗ ପରିତ୍ୟାଗ କରନ୍ତୁ ଓ ନିମ୍ନ ଶାସ୍ତ୍ରୀୟ ଉପାୟ ପାଳନ କରନ୍ତୁ.`
-          ),
-      astroBasis: L(
-        `Graha Maitri ${maitriPts}/5 • Gana ${ganaPts}/6 • D9 ${d9Score}%`,
-        `ग्रह मैत्री ${maitriPts}/5 • गण ${ganaPts}/6 • D9 ${d9Score}%`,
-        `ଗ୍ରହ ମୈତ୍ରୀ ${maitriPts}/5 • ଗଣ ${ganaPts}/6 • D9 ${d9Score}%`
-      ),
-    },
-    {
-      key: 'romance',
-      title: L('Love, Warmth & Marital Attraction', 'प्रेम, आकर्षण एवं दाम्पत्य माधुर्य', 'ପ୍ରେମ, ଆକର୍ଷଣ ଓ ଦାମ୍ପତ୍ୟ ମାଧୁର୍ଯ୍ୟ'),
-      score: romanceScore,
-      rating: toRating(romanceScore),
-      prediction: romanceScore >= 70
-        ? L(
-            `Harmonious Yoni (${YONI_NAMES[gY].en}–${YONI_NAMES[bY].en}) and strong Venus–Mars synastry sustain lasting romance, tenderness, and mutual devotion.`,
-            `अनुकूल योनि (${YONI_NAMES[gY].hi}–${YONI_NAMES[bY].hi}) और शुक्र-मंगल तालमेल से विवाह के बाद प्रगाढ़ प्रेम व आकर्षण बना रहेगा।`,
-            `ଅନୁକୂଳ ଯୋନି (${YONI_NAMES[gY].or}–${YONI_NAMES[bY].or}) ଓ ଶୁକ୍ର-ମଙ୍ଗଳ ସଂଯୋଗରୁ ବିବାହ ପରେ ଗଭୀର ପ୍ରେମ ଓ ଆକର୍ଷଣ ଅଟୁଟ ରହିବ.`
-          )
-        : romanceScore >= 48
-        ? L(
-            `Balanced affection (${YONI_NAMES[gY].en}–${YONI_NAMES[bY].en}) — Venus in H${gVenusPos.house} (Groom) & Jupiter in H${bJupiterPos.house} (Bride) grow steadily warmer with shared time.`,
-            `संतुलित स्नेह (${YONI_NAMES[gY].hi}–${YONI_NAMES[bY].hi}) — वर के शुक्र (भाव ${gVenusPos.house}) व वधू के गुरु (भाव ${bJupiterPos.house}) से प्रेम धीरे-धीरे प्रगाढ़ होगा।`,
-            `ସନ୍ତୁଳିତ ସ୍ନେହ (${YONI_NAMES[gY].or}–${YONI_NAMES[bY].or}) — ବରଙ୍କ ଶୁକ୍ର (ଭାବ ${gVenusPos.house}) ଓ ବଧୂଙ୍କ ଗୁରୁ (ଭାବ ${bJupiterPos.house}) ଯୋଗୁଁ ସମୟ ସହ ପ୍ରେମ ବଢ଼ିବ.`
-          )
-        : L(
-            `Sensitive Venus/Yoni polarity — conscious romance, Friday Shukra worship, and gentle appreciation nurture marital sweetness.`,
-            `संवेदनशील शुक्र/योनि स्थिति — शुक्रवार शुक्र आराधना और स्नेहपूर्ण संवाद से दाम्पत्य माधुर्य बढ़ेगा।`,
-            `ସମ୍ବେଦନଶୀଳ ଶୁକ୍ର/ଯୋନି ସ୍ଥିତି — ଶୁକ୍ରବାର ଶୁକ୍ର ଆରାଧନା ଓ ସ୍ନେହପୂର୍ଣ୍ଣ ବ୍ୟବହାରରୁ ଦାମ୍ପତ୍ୟ ମଧୁର ହେବ.`
-          ),
-      astroBasis: L(
-        `Vashya ${vashyaPts}/2 • Yoni ${yoniPts}/4 • 7th Kalatra ${kalatraScore}%`,
-        `वश्य ${vashyaPts}/2 • योनि ${yoniPts}/4 • सप्तम कलत्र ${kalatraScore}%`,
-        `ବଶ୍ୟ ${vashyaPts}/2 • ଯୋନି ${yoniPts}/4 • ୭ମ କଳତ୍ର ${kalatraScore}%`
-      ),
-    },
-    {
-      key: 'prosperity',
-      title: L('Post-Marriage Wealth & Fortune (Bhagyodaya)', 'विवाह पश्चात् धन, समृद्धि एवं भाग्योदय', 'ବିବାହ ପରବର୍ତ୍ତୀ ଧନ, ସମୃଦ୍ଧି ଓ ଭାଗ୍ୟୋଦୟ'),
-      score: prosperityScore,
-      rating: toRating(prosperityScore),
-      prediction: prosperityScore >= 70
-        ? L(
-            `Auspicious Bhakoot (${bhakootPts}/7, axis ${rel}/${rel === 1 ? 1 : 14 - rel}) and supportive 2nd/11th wealth lords indicate clear financial rise and asset building after marriage.`,
-            `शुभ भकूट (${bhakootPts}/7) एवं धन-लाभेश बल से विवाह के बाद आर्थिक उन्नति, गृह-संपत्ति और समृद्धि में स्पष्ट वृद्धि होगी।`,
-            `ଶୁଭ ଭକୂଟ (${bhakootPts}/7) ଓ ଧନ-ଲାଭେଶ ବଳ ଯୋଗୁଁ ବିବାହ ପରେ ଆର୍ଥିକ ଉନ୍ନତି, ଗୃହ-ସମ୍ପତ୍ତି ଓ ଭାଗ୍ୟୋଦୟ ସୁନିଶ୍ଚିତ.`
-          )
-        : prosperityScore >= 48
-        ? L(
-            `Steady financial progress — joint budgeting and disciplined savings turn gradual income growth into long-term household stability.`,
-            `स्थिर आर्थिक प्रगति — संयुक्त वित्तीय योजना और धैर्यपूर्ण निवेश से परिवार में स्थायी समृद्धि आएगी।`,
-            `ସ୍ଥିର ଆର୍ଥିକ ଉନ୍ନତି — ଯୌଥ ସଞ୍ଚୟ ଓ ସୁଶୃଙ୍ଖଳିତ ପରିଚାଳନାରୁ ପରିବାରରେ ସ୍ଥାୟୀ ସମୃଦ୍ଧି ଆସିବ.`
-          )
-        : L(
-            `Bhakoot financial caution (${rel}/${rel === 1 ? 1 : 14 - rel} axis) — avoid speculative debt together; joint Vishnu Sahasranama & Guru-Thursday charity stabilize prosperity.`,
-            `भकूट आर्थिक सावधानी — अनावश्यक ऋण से बचें; संयुक्त विष्णु सहस्रनाम पाठ व गुरुवार दान से धन स्थिर होगा।`,
-            `ଭକୂଟ ଆର୍ଥିକ ସାବଧାନତା — ଅଯଥା ଋଣ ଏଡ଼ାନ୍ତୁ; ଯୌଥ ବିଷ୍ଣୁ ସହସ୍ରନାମ ପାଠ ଓ ଗୁରୁବାର ଦାନରୁ ଧନ ସ୍ଥିର ହେବ.`
-          ),
-      astroBasis: L(
-        `Bhakoot ${bhakootPts}/7 • Guru Synastry ${guruSynastry}% • 2nd/11th Lords ${wealthLordStrength}%`,
-        `भकूट ${bhakootPts}/7 • गुरु बल ${guruSynastry}% • धन/लाभेश ${wealthLordStrength}%`,
-        `ଭକୂଟ ${bhakootPts}/7 • ଗୁରୁ ବଳ ${guruSynastry}% • ଧନ/ଲାଭେଶ ${wealthLordStrength}%`
-      ),
-    },
-  ];
-
-  // Real Post-Marriage Vimshottari Mahadasha Timeline Phases (from BOTH real dasha tables!)
-  const curYear = new Date().getFullYear();
-  const findDashaAtYear = (dashas: BirthChartData['dashas'], targetYear: number): PlanetName => {
-    for (const d of dashas) {
-      const sy = Number(d.startDate.slice(0, 4));
-      const ey = Number(d.endDate.slice(0, 4));
-      if (targetYear >= sy && targetYear <= ey) return d.planet as PlanetName;
-    }
-    return (dashas[0]?.planet || 'Surya') as PlanetName;
-  };
-  const buildPhase = (
-    pLabel: I18nText,
-    yStart: number,
-    yEnd: number
-  ): DampatyaPhase => {
-    const midY = Math.round((yStart + yEnd) / 2);
-    const gp = findDashaAtYear(groom.dashas, midY);
-    const bp = findDashaAtYear(bride.dashas, midY);
-    const relP = mutualMaitriPoints(gp, bp);
-    const harm: MatchSeverity = relP.points >= 4 ? 'auspicious' : relP.points >= 3 ? 'good' : relP.points >= 1 ? 'mixed' : 'dosha';
-    const gpLbl = GRAHA_NAMES[gp];
-    const bpLbl = GRAHA_NAMES[bp];
-    return {
-      periodLabel: pLabel,
-      yearsRange: `${yStart}–${yEnd}`,
-      groomPlanet: gp,
-      bridePlanet: bp,
-      harmony: harm,
-      outlook: harm === 'auspicious' || harm === 'good'
-        ? L(
-            `Groom in ${gpLbl.en} & Bride in ${bpLbl.en} Mahadasha (${relP.relLabel.en}) — harmonious period for home growth, career milestones & family joy.`,
-            `वर ${gpLbl.hi} व वधू ${bpLbl.hi} महादशा (${relP.relLabel.hi}) — गृहस्थी विस्तार, प्रगति व सुख-शांति का अनुकूल काल।`,
-            `ବର ${gpLbl.or} ଓ ବଧୂ ${bpLbl.or} ମହାଦଶା (${relP.relLabel.or}) — ଗୃହସ୍ଥୀ ଉନ୍ନତି, କର୍ମ ସଫଳତା ଓ ପରିବାର ସୁଖର ଶୁଭ ସମୟ.`
-          )
-        : L(
-            `Groom in ${gpLbl.en} & Bride in ${bpLbl.en} Mahadasha (${relP.relLabel.en}) — requires extra patience, joint spiritual practice, and calm financial decisions.`,
-            `वर ${gpLbl.hi} व वधू ${bpLbl.hi} महादशा (${relP.relLabel.hi}) — इस अवधि में धैर्य, संयम और आपसी सहयोग विशेष लाभकारी रहेगा।`,
-            `ବର ${gpLbl.or} ଓ ବଧୂ ${bpLbl.or} ମହାଦଶା (${relP.relLabel.or}) — ଏହି ସମୟରେ ଧୈର୍ଯ୍ୟ, ସଂଯମ ଓ ପାରସ୍ପରିକ ସହଯୋଗ ବିଶେଷ ଲାଭଦାୟକ ହେବ.`
-          ),
-    };
-  };
-
-  const timelinePhases: DampatyaPhase[] = [
-    buildPhase(L('Early Married Years (Foundation)', 'प्रारंभिक दाम्पत्य काल (आधार)', 'ପ୍ରାରମ୍ଭିକ ଦାମ୍ପତ୍ୟ କାଳ (ଭିତ୍ତି)'), curYear, curYear + 3),
-    buildPhase(L('Middle Expansion Phase (Growth)', 'मध्यम विस्तार काल (उन्नति)', 'ମଧ୍ୟମ ବିସ୍ତାର କାଳ (ଉନ୍ନତି)'), curYear + 4, curYear + 10),
-    buildPhase(L('Long-Term Maturity Phase (Legacy)', 'दीर्घकालीन परिपक्व काल (स्थायित्व)', 'ଦୀର୍ଘକାଳୀନ ସ୍ଥାୟିତ୍ୱ କାଳ'), curYear + 11, curYear + 20),
-  ];
-
-  const dampatyaAvg = Math.round(dampatyaPillars.reduce((s, p) => s + p.score, 0) / dampatyaPillars.length);
-  const overallTone = toRating(dampatyaAvg);
-  const dampatyaForecast: DampatyaForecast = {
-    overallTone,
-    summary: dampatyaAvg >= 70
-      ? L(
-          `Post-marriage outlook is highly auspicious (${dampatyaAvg}%): strong planetary harmony supports affection, prosperity, and lifelong companionship.`,
-          `विवाह के बाद दाम्पत्य जीवन अत्यंत शुभ (${dampatyaAvg}%) दिखता है — प्रेम, समृद्धि और आजीवन सहचर्य का प्रबल योग है।`,
-          `ବିବାହ ପରବର୍ତ୍ତୀ ଦାମ୍ପତ୍ୟ ଜୀବନ ଅତ୍ୟନ୍ତ ଶୁଭ (${dampatyaAvg}%) — ପ୍ରେମ, ସମୃଦ୍ଧି ଓ ଆଜୀବନ ସାଥର ପ୍ରବଳ ଯୋଗ ରହିଛି.`
-        )
-      : dampatyaAvg >= 50
-      ? L(
-          `Post-marriage life shows balanced, steady growth (${dampatyaAvg}%): strengths in key houses compensate minor mismatches when paired with mutual respect and timely remedies.`,
-          `विवाह पश्चात् दाम्पत्य जीवन संतुलित व प्रगतिशील (${dampatyaAvg}%) रहेगा — आपसी सम्मान एवं शास्त्रीय उपायों से सुख-समृद्धि निरंतर बढ़ेगी।`,
-          `ବିବାହ ପରବର୍ତ୍ତୀ ଦାମ୍ପତ୍ୟ ଜୀବନ ସନ୍ତୁଳିତ ଓ ପ୍ରଗତିଶୀଳ (${dampatyaAvg}%) ରହିବ — ପାରସ୍ପରିକ ସମ୍ମାନ ଓ ଶାସ୍ତ୍ରୀୟ ଉପାୟରୁ ସୁଖ-ସମୃଦ୍ଧି ବଢ଼ିବ.`
-        )
-      : L(
-          `Sensitive post-marriage planetary alignment (${dampatyaAvg}%): before proceeding, complete the Shastriya Dosha-Nivaran Vidhi below and consult an Acharya for personalized Muhurta & strengthening.`,
-          `विवाह पश्चात् ग्रह स्थिति संवेदनशील (${dampatyaAvg}%) है — आगे बढ़ने से पूर्व नीचे दिए शास्त्रीय दोष-निवारण उपाय व शुद्ध मुहूर्त का पालन अनिवार्य रूप से करें।`,
-          `ବିବାହ ପରବର୍ତ୍ତୀ ଗ୍ରହ ସ୍ଥିତି ସମ୍ବେଦନଶୀଳ (${dampatyaAvg}%) — ଆଗେଇବା ପୂର୍ବରୁ ନିମ୍ନ ଶାସ୍ତ୍ରୀୟ ଦୋଷ-ନିବାରଣ ବିଧି ଓ ଶୁଦ୍ଧ ମୁହୂର୍ତ୍ତ ପାଳନ କରିବା ଅତ୍ୟନ୍ତ ଜରୁରୀ.`
-        ),
-    pillars: dampatyaPillars,
-    timelinePhases,
-  };
-
-  // ---- AUTHENTIC SHASTRIYA DOSHA-NIVARAN & HARMONY UPAYA PLAN (strictly chart-driven) ----
+  // ---- Traditional remedies, only for a dosha that is really there ----
   const PLANET_BEEJ: Record<PlanetName, I18nText> = {
     Surya: L('Om Hraam Hreem Hraum Sah Suryaya Namah', 'ॐ ह्रां ह्रीं ह्रौं सः सूर्याय नमः', 'ଓଁ ହ୍ରାଂ ହ୍ରୀଂ ହ୍ରୌଂ ସଃ ସୂର୍ଯ୍ୟାୟ ନମଃ'),
     Chandra: L('Om Shraam Shreem Shraum Sah Chandramase Namah', 'ॐ श्रां श्रीं श्रौं सः चन्द्रमसे नमः', 'ଓଁ ଶ୍ରାଂ ଶ୍ରୀଂ ଶ୍ରୌଂ ସଃ ଚନ୍ଦ୍ରମସେ ନମଃ'),
@@ -1705,218 +1168,21 @@ export function calculateAdvancedMilan(
   // Shastra check (Dec 19): Gana Shanti ('Shiva Purana'), Maitri Shanti ('Phaladeepika') and the
   // always-on Lakshmi-Narayana 'Kalatra' sadhana ('BPHS Vivaha Adhyaya') had no real source, so they were removed.
 
-  // ---- REAL LOVE MARRIAGE, SOULMATE (D9 + JAIMINI UL/DK) & PARENTS-APPROVAL ENGINE ----
-  const groomDK = (groom.jaimini?.charaKarakas?.[groom.jaimini.charaKarakas.length - 1]?.planet || g7Lord) as PlanetName;
-  const brideDK = (bride.jaimini?.charaKarakas?.[bride.jaimini.charaKarakas.length - 1]?.planet || b7Lord) as PlanetName;
-  const groomULSign = groom.jaimini?.upapadaLagna?.sign || SIGN_NAMES_CANON[g7SignIdx];
-  const brideULSign = bride.jaimini?.upapadaLagna?.sign || SIGN_NAMES_CANON[b7SignIdx];
-  const groomULIdx = Math.max(0, SIGN_NAMES_CANON.indexOf(groomULSign as any));
-  const brideULIdx = Math.max(0, SIGN_NAMES_CANON.indexOf(brideULSign as any));
-
-  const dkMaitriPts = mutualMaitriPoints(groomDK, brideDK).points;
-  const ulToMoon1 = signDistScore(groomULIdx, bSign);
-  const ulToMoon2 = signDistScore(brideULIdx, gSign);
-  const ulAxisScore = signDistScore(groomULIdx, brideULIdx);
-  const upapadaDkScore = Math.min(
-    100,
-    Math.round((dkMaitriPts / 5) * 35 + ((ulToMoon1 + ulToMoon2) / 2) * 0.40 + ulAxisScore * 0.25)
-  );
-
-  // 5th-7th Prem-Vivaha Connection (5th lord <-> 7th lord / Venus / Mars / Rahu)
-  const hasPremLink = (c: BirthChartData, l5: PlanetName, l7: PlanetName): number => {
-    let pts = 52;
-    const p5 = c.planets[l5];
-    const p7 = c.planets[l7];
-    if (p5.house === 7 || p7.house === 5 || p5.signIndex === p7.signIndex) pts += 24;
-    if (c.planets.Shukra.house === 5 || c.planets.Shukra.house === 7 || p5.signIndex === c.planets.Shukra.signIndex) pts += 12;
-    if (c.planets.Rahu.house === 5 || c.planets.Rahu.house === 7) pts += 8;
-    if (mutualMaitriPoints(l5, l7).points >= 4) pts += 8;
-    return Math.min(98, pts);
-  };
-  const premVivahaStrength = Math.round(
-    (hasPremLink(groom, g5Lord, g7Lord) + hasPremLink(bride, b5Lord, b7Lord)) * 0.35 + venusMarsSynastry * 0.30
-  );
-
-  // Moon-Mercury Conflict Resolution & Communication Harmony
-  const mercSync = signDistScore(groom.planets.Budha.signIndex, bride.planets.Budha.signIndex);
-  const moonMerc1 = signDistScore(gSign, bride.planets.Budha.signIndex);
-  const moonMerc2 = signDistScore(bSign, groom.planets.Budha.signIndex);
-  const communicationSync = Math.round(
-    mercSync * 0.35 + ((moonMerc1 + moonMerc2) / 2) * 0.35 + (maitriPts / 5) * 30
-  );
-
-  // Holistic Soulmate Score (evaluates real marital bond fairly even when arranged 36-Guna is moderate!)
-  const soulmateScore = Math.max(
-    38,
-    Math.min(
-      99,
-      Math.round(
-        d9Score * 0.28 +
-        kalatraScore * 0.22 +
-        upapadaDkScore * 0.20 +
-        venusMarsSynastry * 0.15 +
-        communicationSync * 0.15
-      )
-    )
-  );
-
-  // Family & Parents Approval Timing (4th/9th house lords + upcoming auspicious Vivaha/Guru months)
-  const g9Lord = SIGN_LORDS[(groom.ascendantSignIndex + 8) % 12];
-  const b9Lord = SIGN_LORDS[(bride.ascendantSignIndex + 8) % 12];
-  const familySupportScore = Math.min(
-    98,
-    Math.round(
-      ((dignityPoints(groom.planets[g9Lord].dignity) + dignityPoints(bride.planets[b9Lord].dignity)) / 50) * 45 +
-      guruSynastry * 0.35 +
-      (dashaFriend === 'friend' ? 20 : dashaFriend === 'neutral' ? 14 : 8)
-    )
-  );
-  const approvalDateWindowEn = upcomingVivahaDates.slice(0, 3).map(d => d.displayDate.en).join(' • ') || 'Upcoming Shukla Paksha Guru/Shukra days';
-  const approvalDateWindowHi = upcomingVivahaDates.slice(0, 3).map(d => d.displayDate.hi).join(' • ') || 'आगामी शुक्ल पक्ष गुरु/शुक्र दिवस';
-  const approvalDateWindowOr = upcomingVivahaDates.slice(0, 3).map(d => d.displayDate.or).join(' • ') || 'ଆଗାମୀ ଶୁକ୍ଳ ପକ୍ଷ ଗୁରୁ/ଶୁକ୍ର ଦିବସ';
-
-  const loveCards: LoveCompatibilityCard[] = [
-    {
-      id: 'spark_chemistry',
-      isFree: true,
-      score: Math.max(premVivahaStrength, venusMarsSynastry),
-      badge: premVivahaStrength >= 72
-        ? L('Strong Prem-Vivaha Yoga', 'प्रबल प्रेम-विवाह योग', 'ପ୍ରବଳ ପ୍ରେମ-ବିବାହ ଯୋଗ')
-        : L('Steady Heart Bond', 'स्थिर स्नेह संबंध', 'ସ୍ଥିର ସ୍ନେହ ବନ୍ଧନ'),
-      title: L('Why You Two Click (Love & Attraction)', 'आप दोनों का आकर्षण व प्रेम योग', 'ଆପଣ ଦୁହିଁଙ୍କ ପ୍ରେମ ଓ ଆକର୍ଷଣ ଯୋଗ'),
-      body: L(
-        `5th–7th lords (${GRAHA_NAMES[g5Lord].en}/${GRAHA_NAMES[g7Lord].en} & ${GRAHA_NAMES[b5Lord].en}/${GRAHA_NAMES[b7Lord].en}) with ${venusMarsSynastry}% Shukra–Mangala polarity create natural romantic warmth and emotional loyalty.`,
-        `पंचमेश-सप्तमेश (${GRAHA_NAMES[g5Lord].hi}/${GRAHA_NAMES[g7Lord].hi} व ${GRAHA_NAMES[b5Lord].hi}/${GRAHA_NAMES[b7Lord].hi}) तथा ${venusMarsSynastry}% शुक्र-मंगल आकर्षण से स्वाभाविक प्रेम, अपनापन और निष्ठा बनती है।`,
-        `ପଞ୍ଚମେଶ-ସପ୍ତମେଶ (${GRAHA_NAMES[g5Lord].or}/${GRAHA_NAMES[g7Lord].or} ଓ ${GRAHA_NAMES[b5Lord].or}/${GRAHA_NAMES[b7Lord].or}) ତଥା ${venusMarsSynastry}% ଶୁକ୍ର-ମଙ୍ଗଳ ଆକର୍ଷଣରୁ ସ୍ୱାଭାବିକ ପ୍ରେମ ଓ ନିଷ୍ଠା ସୃଷ୍ଟି ହୁଏ.`
-      ),
-      astroBasis: L(
-        `Prem Yoga ${premVivahaStrength}% • Shukra-Mangala ${venusMarsSynastry}%`,
-        `प्रेम योग ${premVivahaStrength}% • शुक्र-मंगल ${venusMarsSynastry}%`,
-        `ପ୍ରେମ ଯୋଗ ${premVivahaStrength}% • ଶୁକ୍ର-ମଙ୍ଗଳ ${venusMarsSynastry}%`
-      ),
-    },
-    {
-      id: 'soulmate_d9_ul',
-      isFree: true,
-      score: Math.round((d9Score + upapadaDkScore) / 2),
-      badge: soulmateScore >= 72
-        ? L('D9 Soulmate Blessed', 'नवांश आत्म-संयोग शुभ', 'ନବାଂଶ ଆତ୍ମ-ସଂଯୋଗ ଶୁଭ')
-        : L('Dharma Bond Active', 'संतुलित धर्म बंधन', 'ସନ୍ତୁଳିତ ଧର୍ମ ବନ୍ଧନ'),
-      title: L('Soulmate & Lifelong Marriage Strength (D9 + Jaimini)', 'आजीवन साथ व नवांश-जैमिनी बल (D9 + UL)', 'ଆଜୀବନ ସାଥ ଓ ନବାଂଶ-ଜୈମିନୀ ବଳ (D9 + UL)'),
-      body: L(
-        `In Vedic Shastra, D9 Navamsha (${d9Score}%), 7th Kalatra (${kalatraScore}%), and Jaimini Darakaraka (${GRAHA_NAMES[groomDK].en} ↔ ${GRAHA_NAMES[brideDK].en}) govern actual married life far deeper than surface star points alone.`,
-        `वैदिक शास्त्र में केवल बाहरी गुणों से अधिक नवांश कुण्डली (${d9Score}%), सप्तम बल (${kalatraScore}%) और जैमिनी दाराकारक (${GRAHA_NAMES[groomDK].hi} ↔ ${GRAHA_NAMES[brideDK].hi}) वास्तविक वैवाहिक सुख तय करते हैं।`,
-        `ବୈଦିକ ଶାସ୍ତ୍ରରେ କେବଳ ବାହ୍ୟ ଗୁଣ ଅପେକ୍ଷା ନବାଂଶ କୁଣ୍ଡଳୀ (${d9Score}%), ସପ୍ତମ ବଳ (${kalatraScore}%) ଓ ଜୈମିନୀ ଦାରାକାରକ (${GRAHA_NAMES[groomDK].or} ↔ ${GRAHA_NAMES[brideDK].or}) ପ୍ରକୃତ ବୈବାହିକ ସୁଖ ନିର୍ଦ୍ଧାରଣ କରେ.`
-      ),
-      astroBasis: L(
-        `D9 ${d9Score}% • Jaimini UL/DK ${upapadaDkScore}% • 7th House ${kalatraScore}%`,
-        `D9 ${d9Score}% • जैमिनी UL/DK ${upapadaDkScore}% • सप्तम ${kalatraScore}%`,
-        `D9 ${d9Score}% • ଜୈମିନୀ UL/DK ${upapadaDkScore}% • ୭ମ ଭାବ ${kalatraScore}%`
-      ),
-    },
-    {
-      id: 'family_approval',
-      isFree: false,
-      score: familySupportScore,
-      badge: familySupportScore >= 70
-        ? L('Smooth Family Consent', 'परिवार सहमति अनुकूल', 'ପରିବାର ସମ୍ମତି ଅନୁକୂଳ')
-        : L('Gradual Persuasion', 'धैर्यपूर्ण संवाद शुभ', 'ଧୈର୍ଯ୍ୟପୂର୍ଣ୍ଣ ଆଲୋଚନା ଶୁଭ'),
-      title: L('Parents & Family Approval Timing (When to Talk)', 'माता-पिता व परिवार सहमति का शुभ समय', 'ମାତା-ପିତା ଓ ପରିବାର ସମ୍ମତିର ଶୁଭ ସମୟ'),
-      body: L(
-        `9th Dharma lords (${GRAHA_NAMES[g9Lord].en} & ${GRAHA_NAMES[b9Lord].en}) with ${guruSynastry}% Guru blessing favor respectful family talks around: ${approvalDateWindowEn}. Speak on Thursday/Friday mornings.`,
-        `नवमेश (${GRAHA_NAMES[g9Lord].hi} व ${GRAHA_NAMES[b9Lord].hi}) तथा ${guruSynastry}% गुरु दृष्टि से परिवार से विवाह चर्चा हेतु सर्वोत्तम तिथियाँ: ${approvalDateWindowHi}। गुरुवार/शुक्रवार प्रातः बात रखें।`,
-        `ନବମେଶ (${GRAHA_NAMES[g9Lord].or} ଓ ${GRAHA_NAMES[b9Lord].or}) ତଥା ${guruSynastry}% ଗୁରୁ ଦୃଷ୍ଟିରୁ ପରିବାର ସହ ବିବାହ ଆଲୋଚନା ପାଇଁ ଶ୍ରେଷ୍ଠ ତିଥି: ${approvalDateWindowOr}; ଗୁରୁବାର/ଶୁକ୍ରବାର ପ୍ରାତଃରେ କଥା ରଖନ୍ତୁ.`
-      ),
-      astroBasis: L(
-        `9th Dharma Lords & Guru Blessing ${familySupportScore}%`,
-        `नवम धर्म भाव व गुरु कृपा ${familySupportScore}%`,
-        `୯ମ ଧର୍ମ ଭାବ ଓ ଗୁରୁ କୃପା ${familySupportScore}%`
-      ),
-    },
-    {
-      id: 'conflict_peace',
-      isFree: false,
-      score: communicationSync,
-      badge: communicationSync >= 70
-        ? L('Quick Reconciliation', 'शीघ्र सुलह स्वभाव', 'ଶୀଘ୍ର ବୁଝାମଣା ସ୍ୱଭାବ')
-        : L('Mindful Listening Key', 'शांत संवाद आवश्यक', 'ଶାନ୍ତ କଥାବାର୍ତ୍ତା ଜରୁରୀ'),
-      title: L('Small Fight Triggers & 2-Minute Peace Formula', 'नोक-झोंक का कारण व तुरंत सुलह सूत्र', 'ମନୋମାଳିନ୍ୟ କାରଣ ଓ ତୁରନ୍ତ ସମାଧାନ ସୂତ୍ର'),
-      body: communicationSync >= 68
-        ? L(
-            `Moon–Budha communication sync (${communicationSync}%) means misunderstandings dissolve fast when neither partner stays silent; sharing plans openly keeps ego away.`,
-            `चन्द्र-बुध संवाद बल (${communicationSync}%) के कारण छोटी नोक-झोंक शीघ्र शांत हो जाती है; मन में बात दबाने के बजाय खुलकर स्नेह से कहें।`,
-            `ଚନ୍ଦ୍ର-ବୁଧ ସମ୍ବାଦ ବଳ (${communicationSync}%) ଯୋଗୁଁ ଛୋଟ ମନୋମାଳିନ୍ୟ ଶୀଘ୍ର ଶାନ୍ତ ହୁଏ; ମନରେ କଥା ନ ରଖି ସ୍ନେହରେ ଖୋଲାଖୋଲି କୁହନ୍ତୁ.`
-          )
-        : L(
-            `Contrasting temperaments (${GANA_NAMES[gGana].en} & ${GANA_NAMES[bGana].en}) can spark quick reactions — pause 10 minutes during stress and never argue late at night (Rahu/Tuesday hours).`,
-            `स्वभाव भिन्नता (${GANA_NAMES[gGana].hi} व ${GANA_NAMES[bGana].hi}) से कभी-कभी त्वरित प्रतिक्रिया हो सकती है — तनाव में १० मिनट शांत रहें और देर रात्रि बहस से बचें।`,
-            `ସ୍ୱଭାବ ଭିନ୍ନତା (${GANA_NAMES[gGana].or} ଓ ${GANA_NAMES[bGana].or}) ଯୋଗୁଁ ବେଳେବେଳେ ତୁରନ୍ତ ପ୍ରତିକ୍ରିୟା ହୋଇପାରେ — ରାଗ ସମୟରେ ୧୦ ମିନିଟ୍ ନୀରବ ରୁହନ୍ତୁ.`
-          ),
-      astroBasis: L(
-        `Chandra-Budha Dialogue ${communicationSync}% • Gana ${ganaPts}/6`,
-        `चन्द्र-बुध संवाद ${communicationSync}% • गण ${ganaPts}/6`,
-        `ଚନ୍ଦ୍ର-ବୁଧ ସମ୍ବାଦ ${communicationSync}% • ଗଣ ${ganaPts}/6`
-      ),
-    },
-    {
-      id: 'post_wedding_bhagyodaya',
-      isFree: false,
-      score: prosperityScore,
-      badge: prosperityScore >= 70
-        ? L('Joint Bhagyodaya Surge', 'संयुक्त भाग्योदय प्रबल', 'ଯୌଥ ଭାଗ୍ୟୋଦୟ ପ୍ରବଳ')
-        : L('Steady Joint Growth', 'स्थिर संयुक्त उन्नति', 'ସ୍ଥିର ଯୌଥ ଉନ୍ନତି'),
-      title: L('Joint Wealth, Home & Career Rise Together', 'विवाह के बाद संयुक्त धन, घर व करियर भाग्योदय', 'ବିବାହ ପରେ ଯୌଥ ଧନ, ଗୃହ ଓ କ୍ୟାରିୟର ଭାଗ୍ୟୋଦୟ'),
-      body: L(
-        `Combined 2nd/11th wealth lords (${wealthLordStrength}%), Guru blessing (${guruSynastry}%), and Dasha sync (${gMdTxt.en}/${bMdTxt.en}) support steady home-building and career rise after marriage.`,
-        `संयुक्त धन-लाभेश (${wealthLordStrength}%), गुरु बल (${guruSynastry}%) एवं महादशा (${gMdTxt.hi}/${bMdTxt.hi}) विवाह के बाद घर, वाहन और करियर उन्नति को बल देते हैं।`,
-        `ଯୌଥ ଧନ-ଲାଭେଶ (${wealthLordStrength}%), ଗୁରୁ ବଳ (${guruSynastry}%) ଓ ମହାଦଶା (${gMdTxt.or}/${bMdTxt.or}) ବିବାହ ପରେ ଗୃହ, ବାହନ ଓ କର୍ମ ଉନ୍ନତିକୁ ଶକ୍ତି ଦିଏ.`
-      ),
-      astroBasis: L(
-        `Prosperity ${prosperityScore}%`,
-        `समृद्धि ${prosperityScore}%`,
-        `ସମୃଦ୍ଧି ${prosperityScore}%`
-      ),
-    },
-  ];
-
-  const loveMarriageAnalysis: LoveMarriageAnalysis = {
-    soulmateScore,
-    premVivahaStrength,
-    communicationSync,
-    upapadaDarakarakaSync: {
-      groomDK,
-      brideDK,
-      groomUL: groomULSign,
-      brideUL: brideULSign,
-      score: upapadaDkScore,
-      note: L(
-        `Groom UL ${SIGN_NAMES_I18N[groomULIdx].en} / DK ${GRAHA_NAMES[groomDK].en} • Bride UL ${SIGN_NAMES_I18N[brideULIdx].en} / DK ${GRAHA_NAMES[brideDK].en}`,
-        `वर उपपद ${SIGN_NAMES_I18N[groomULIdx].hi} / दाराकारक ${GRAHA_NAMES[groomDK].hi} • वधू उपपद ${SIGN_NAMES_I18N[brideULIdx].hi} / दाराकारक ${GRAHA_NAMES[brideDK].hi}`,
-        `ବର ଉପପଦ ${SIGN_NAMES_I18N[groomULIdx].or} / ଦାରାକାରକ ${GRAHA_NAMES[groomDK].or} • ବଧୂ ଉପପଦ ${SIGN_NAMES_I18N[brideULIdx].or} / ଦାରାକାରକ ${GRAHA_NAMES[brideDK].or}`
-      ),
-    },
-    verdictBadge: soulmateScore >= 76
-      ? L('Soulmate & Dharma Match', 'श्रेष्ठ आत्म-साथी योग', 'ଶ୍ରେଷ୍ଠ ଆତ୍ମ-ସାଥୀ ଯୋଗ')
-      : soulmateScore >= 58
-      ? L('Harmonious Love Vivaha (Blessed)', 'सुखद प्रेम-विवाह योग्य (शुभ)', 'ସୁଖଦ ପ୍ରେମ-ବିବାହ ଯୋଗ୍ୟ (ଶୁଭ)')
-      : L('Supported with Simple Shastric Upaya', 'सरल शास्त्रीय उपाय सहित शुभ', 'ସରଳ ଶାସ୍ତ୍ରୀୟ ଉପାୟ ସହିତ ଶୁଭ'),
-    parentsReassurance: L(
-      `Classical BPHS & Muhurta Chintamani affirm that mutual affection (Manonukula Preeti), D9 Navamsha (${d9Score}%), 7th-house Kalatra (${kalatraScore}%), and a Guru-Shukra pure wedding Muhurta successfully harmonize Guna differences when paired with simple Vedic Shanti.`,
-      `बृहत् पाराशर होरा शास्त्र व मुहूर्त चिन्तामणि के अनुसार जहाँ आपसी स्नेह (मनोनुकूल प्रीति), नवांश कुण्डली (${d9Score}%) और सप्तम कलत्र बल (${kalatraScore}%) सुदृढ़ हों, वहाँ सरल वैदिक शांति एवं शुद्ध विवाह मुहूर्त से सुखमय व दीर्घायु दाम्पत्य पूर्णतः संभव है।`,
-      `ବୃହତ୍ ପରାଶର ହୋରା ଶାସ୍ତ୍ର ଓ ମୁହୂର୍ତ୍ତ ଚିନ୍ତାମଣି ଅନୁଯାୟୀ ଯେଉଁଠାରେ ପାରସ୍ପରିକ ସ୍ନେହ (ମନୋନୁକୂଳ ପ୍ରୀତି), ନବାଂଶ କୁଣ୍ଡଳୀ (${d9Score}%) ଓ ସପ୍ତମ କଳତ୍ର ବଳ (${kalatraScore}%) ସୁଦୃଢ଼ ଥାଏ, ସେଠାରେ ସରଳ ବୈଦିକ ଶାନ୍ତି ଓ ଶୁଦ୍ଧ ବିବାହ ମୁହୂର୍ତ୍ତ ଦ୍ୱାରା ସୁଖମୟ ଦାମ୍ପତ୍ୟ ସମ୍ପୂର୍ଣ୍ଣ ସମ୍ଭବ.`
-    ),
-    bestApprovalMonths: L(approvalDateWindowEn, approvalDateWindowHi, approvalDateWindowOr),
-    cards: loveCards,
-  };
-
-  const needsSpecialParihara = totalScore < 18 || activeUncancelled > 0;
+  // A remedy list is shown only when there is one; a dosha without a remedy here is never called "no dosha".
+  const needsSpecialParihara = upayaItems.length > 0;
   const shastricUpayaPlan: ShastricUpayaPlan = {
     needsSpecialParihara,
     headline: needsSpecialParihara
       ? L(
-          'Remedies for the doshas still left. They come from tradition, not from a named text.',
+          'Remedies for what is still left. They come from tradition, not from a named text.',
           'जो दोष अभी बाकी हैं, उनके लिए परंपरा से चले आ रहे उपाय। ये किसी ग्रंथ से नहीं, परंपरा से हैं।',
           'ଯେଉଁ ଦୋଷ ଏବେ ବି ବାକି ଅଛି, ତା ପାଇଁ ପରମ୍ପରାରୁ ଚାଲି ଆସୁଥିବା ଉପାୟ। ଏହା କୌଣସି ଗ୍ରନ୍ଥରୁ ନୁହେଁ, ପରମ୍ପରାରୁ।'
+        )
+      : activeUncancelled > 0
+      ? L(
+          'A dosha is still left (see the dosha check). Please ask your family priest what to do about it.',
+          'एक दोष अभी बाकी है (दोष जाँच में देखें)। इसके लिए अपने कुल पुरोहित से पूछें।',
+          'ଗୋଟିଏ ଦୋଷ ଏବେ ବି ବାକି ଅଛି (ଦୋଷ ଯାଞ୍ଚରେ ଦେଖନ୍ତୁ)। ଏଥିପାଇଁ ନିଜ କୁଳ ପୁରୋହିତଙ୍କୁ ପଚାରନ୍ତୁ।'
         )
       : L(
           'No major dosha is left, so no remedy is needed. Pick a good wedding day.',
@@ -1956,16 +1222,8 @@ export function calculateAdvancedMilan(
     birthTimeUnknown: mangalUnsure ? { groom: Boolean(options.groomTimeUnknown), bride: Boolean(options.brideTimeUnknown) } : undefined,
     // Removed on the owner's word (19 Dec 2026), as they have no basis in the Muhurta texts: the D9 and
     // Kalatra percentages, the love-marriage "soulmate" score, the life-area and after-marriage
-    // percentages, the Dasha "sync" and the composite index. The score shown is the 36-gun Ashtakoot only.
-    navamshaCompatibility: undefined,
-    kalatraAnalysis: undefined,
-    loveMarriageAnalysis: undefined,
-    lifeDomains: [],
-    dashaSync: undefined,
+    // percentages, the Dasha "sync" and the composite index. The score is the 36-gun Ashtakoot only.
     doshaChecks,
-    compatibilityIndex: percentage,
-    indexBreakdown: undefined,
-    dampatyaForecast: undefined,
     shastricUpayaPlan,
     remedies,
     muhurta,

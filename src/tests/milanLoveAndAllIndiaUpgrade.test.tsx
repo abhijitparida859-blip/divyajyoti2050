@@ -139,8 +139,6 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
       isOdishaRegion: false,
     });
     expect(arrangedSameGotra.gotra.sameGotra).toBe(true);
-    // Shastra check (19 Dec 2026): the love "soulmate %" had no classical source and was removed
-    expect(arrangedSameGotra.loveMarriageAnalysis).toBeUndefined();
 
     // Love / Inter-Caste Gotra-Free mode removes Sagotra penalty cleanly
     const loveGotraFreeRes = calculateAdvancedMilan(groom1999, bride1999, {
@@ -150,7 +148,7 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
       isOdishaRegion: false,
     });
     expect(loveGotraFreeRes.gotra.sameGotra).toBe(false);
-    expect(loveGotraFreeRes.compatibilityIndex).toBeGreaterThanOrEqual(arrangedSameGotra.compatibilityIndex);
+    expect(loveGotraFreeRes.totalScore).toBe(arrangedSameGotra.totalScore);
 
     // All-India Gotra list has love_intercaste option & regional blessing isolation
     expect(VEDIC_GOTRA_OPTIONS.some((g) => g.id === 'love_intercaste')).toBe(true);
@@ -230,6 +228,9 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
         const pageMatches = pdfHtml.match(/milan-sheet-page-\d/g) || [];
         const uniquePages = new Set(pageMatches);
         expect(uniquePages.size).toBe(ed.expectedPages);
+
+        // Nothing that was removed is promised or drawn any more (cover, headings, tables)
+        expect(pdfHtml).not.toMatch(/Soulmate|कलत्र|କଳତ୍ର|Kalatra|दांपत्य फल|ଦାମ୍ପତ୍ୟ ଫଳ|6 life areas|Holistic|समग्र सूचकांक|undefined|NaN/);
 
         if (lng === 'or') {
           expect(/[\u0900-\u0963\u0966-\u097F]/.test(pdfHtml)).toBe(false);
