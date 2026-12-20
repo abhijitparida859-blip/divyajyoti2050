@@ -8,6 +8,7 @@ import { SettingsSheet } from './components/settings/SettingsSheet';
 import { FirstLaunchSetup } from './components/onboarding/FirstLaunchSetup';
 import { isFirstLaunchSetupNeeded } from './core/ui/firstLaunch';
 import { AppTour } from './components/onboarding/AppTour';
+import { ShareSheet } from './components/common/ShareSheet';
 import { ZoomLens } from './components/common/ZoomLens';
 import { TravelLocationBanner } from './components/layout/TravelLocationBanner';
 import { isAppTourDone, markAppTourDone, START_APP_TOUR_EVENT } from './core/ui/appTour';
@@ -444,7 +445,7 @@ const MainAppContent: React.FC = () => {
             {activeTab === 'panjika' && <PanjikaView onNavigate={handleTabChange} />}
             {activeTab === 'calendar' && <OdiaCalendarView onNavigate={handleTabChange} />}
             {activeTab === 'jataka' && <KundaliRenderer onNavigate={handleTabChange} />}
-            {activeTab === 'milan' && <MilanMatchView />}
+            {activeTab === 'milan' && <MilanMatchView onNavigate={handleTabChange} />}
             {activeTab === 'mala' && <DigitalMala108 />}
             {activeTab === 'meditation' && <CalmStudio />}
             {activeTab === 'todo' && <SmartVedicTodo />}
@@ -513,6 +514,9 @@ const MainAppContent: React.FC = () => {
 
       {/* First-time app tour (coach marks), replayable from Settings */}
       <AppTour open={tourOpen} onClose={closeTour} />
+
+      {/* A finished PDF, picture or video waits here for the tap that opens the list of apps */}
+      <ShareSheet />
 
       {/* Press and hold anywhere: a magnifying glass */}
       <ZoomLens />

@@ -139,7 +139,6 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
       isOdishaRegion: false,
     });
     expect(arrangedSameGotra.gotra.sameGotra).toBe(true);
-    expect(arrangedSameGotra.loveMarriageAnalysis).toBeDefined();
 
     // Love / Inter-Caste Gotra-Free mode removes Sagotra penalty cleanly
     const loveGotraFreeRes = calculateAdvancedMilan(groom1999, bride1999, {
@@ -149,30 +148,12 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
       isOdishaRegion: false,
     });
     expect(loveGotraFreeRes.gotra.sameGotra).toBe(false);
-    expect(loveGotraFreeRes.compatibilityIndex).toBeGreaterThanOrEqual(arrangedSameGotra.compatibilityIndex);
-
-    // Love analysis fields & 5 cards exist with 100% trilingual script purity
-    const lm = loveGotraFreeRes.loveMarriageAnalysis!;
-    expect(lm.soulmateScore).toBeGreaterThanOrEqual(35);
-    expect(lm.soulmateScore).toBeLessThanOrEqual(99);
-    expect(lm.cards.length).toBe(5);
-    for (const c of lm.cards) {
-      expect(/[\u0900-\u097F]/.test(c.body.or)).toBe(false);
-      expect(/[\u0B00-\u0B7F]/.test(c.body.hi)).toBe(false);
-      expect(/[\u0900-\u097F\u0B00-\u0B7F]/.test(c.body.en)).toBe(false);
-    }
+    expect(loveGotraFreeRes.totalScore).toBe(arrangedSameGotra.totalScore);
 
     // All-India Gotra list has love_intercaste option & regional blessing isolation
     expect(VEDIC_GOTRA_OPTIONS.some((g) => g.id === 'love_intercaste')).toBe(true);
-    const nonOdishaBlessing = loveGotraFreeRes.shastricUpayaPlan?.items.find((i) => i.id === 'kalatra_blessing');
-    expect(nonOdishaBlessing?.ritual.en).not.toContain('Jagannath');
-    expect(nonOdishaBlessing?.ritual.en).toContain('Gauri-Shankara');
-
-    const odishaRes = calculateAdvancedMilan(groom1999, bride1999, {
-      isOdishaRegion: true,
-    });
-    const odishaBlessing = odishaRes.shastricUpayaPlan?.items.find((i) => i.id === 'kalatra_blessing');
-    expect(odishaBlessing?.ritual.en).toContain('Jagannath');
+    // The always-on Lakshmi-Narayana 'Kalatra' blessing had no real source and was removed
+    expect(loveGotraFreeRes.shastricUpayaPlan?.items.some((i) => i.id === 'kalatra_blessing')).toBe(false);
   });
 
   it('renders North, South & East Regional Chakras and all 3 PDF Editions × 4 Color Themes with scannable QR & zero script mixing', () => {
@@ -247,6 +228,9 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
         const pageMatches = pdfHtml.match(/milan-sheet-page-\d/g) || [];
         const uniquePages = new Set(pageMatches);
         expect(uniquePages.size).toBe(ed.expectedPages);
+
+        // Nothing that was removed is promised or drawn any more (cover, headings, tables)
+        expect(pdfHtml).not.toMatch(/Soulmate|कलत्र|କଳତ୍ର|Kalatra|दांपत्य फल|ଦାମ୍ପତ୍ୟ ଫଳ|6 life areas|Holistic|समग्र सूचकांक|undefined|NaN/);
 
         if (lng === 'or') {
           expect(/[\u0900-\u0963\u0966-\u097F]/.test(pdfHtml)).toBe(false);

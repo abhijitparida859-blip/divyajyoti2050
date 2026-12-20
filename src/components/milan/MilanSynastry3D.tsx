@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BirthChartData, PlanetName, ZodiacSign } from '../../types/jataka';
 import { AdvancedMilanResult, ExtendedKootaDetail } from '../../types/milan';
 import { useI18n } from '../../localization/i18n';
+import { gunText, gunVaries, gunVariesLabel } from '../../core/milan/gunText';
 import { formatSignDMS } from '../../core/jataka/jataka_localization';
 import {
   Sparkles,
@@ -562,7 +563,11 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
   const latestRef = useRef({ groomChart, brideChart, result, formatNumber });
   latestRef.current = { groomChart, brideChart, result, formatNumber };
 
+  // Without a birth time there is no Lagna: it is then drawn for neither, as it is compared with the other
+  const noLagna = Boolean(result.groomSummary?.manglikUnsure || result.brideSummary?.manglikUnsure);
+
   const astroKey = [
+    noLagna ? 'noLagna' : 'lagna',
     groomChart.ascendantDegree.toFixed(4),
     groomChart.planets.Chandra.longitude.toFixed(4),
     groomChart.planets.Shukra.longitude.toFixed(4),
@@ -578,7 +583,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
     brideChart.planets.Surya.longitude.toFixed(4),
     brideChart.planets.Shani.longitude.toFixed(4),
     result.totalScore.toFixed(2),
-    result.compatibilityIndex,
+    result.percentage,
     langKey,
     showAllLabels ? '1' : '0',
   ].join('|');
@@ -896,6 +901,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
     const getSign = (chart: BirthChartData, key: NodeKey): ZodiacSign =>
       key === 'lagna' ? chart.ascendantSign : chart.planets[key].sign;
 
+    const nodes = noLagna ? NODE_META.filter((n) => n.key !== 'lagna') : NODE_META;
     const interactiveMeshes: THREE.Object3D[] = [];
     const spinningPlanets: THREE.Mesh[] = [];
 
@@ -914,7 +920,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
       yBase: number
     ) => {
       const positions: Record<string, THREE.Vector3> = {};
-      const sorted = [...NODE_META]
+      const sorted = [...nodes]
         .map(n => ({ meta: n, lon: ((getLon(chart, n.key) % 360) + 360) % 360 }))
         .sort((a, b) => a.lon - b.lon);
 
@@ -944,7 +950,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
         }
       }
 
-      NODE_META.forEach(n => {
+      nodes.forEach(n => {
         const lon = getLon(chart, n.key);
         const sign = getSign(chart, n.key);
         const cSlot = clusterSlot.get(n.id) || 0;
@@ -1146,7 +1152,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
     const vmCurve1 = buildSecondaryArc(gPos.Shukra, bPos.Mangala, 1.55, 0xf472b6);
     const vmCurve2 = buildSecondaryArc(gPos.Mangala, bPos.Shukra, 1.32, 0xf97316);
     buildSecondaryArc(gPos.Guru, bPos.Chandra, 1.72, 0xfbbf24);
-    buildSecondaryArc(gPos.lagna, bPos.lagna, 1.88, 0xfde047);
+    if (!noLagna) buildSecondaryArc(gPos.lagna, bPos.lagna, 1.88, 0xfde047);
 
     const vmBead1 = new THREE.Mesh(
       track(new THREE.SphereGeometry(0.062, 12, 12)),
@@ -1398,17 +1404,17 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
             <div>
               <h3 className="text-sm font-black text-slate-100 sm:text-base font-serif tracking-wide">
                 {langKey === 'or'
-                  ? '୩D ବୈଦିକ ଯୋଟକ ଓ ଗ୍ରହ ମେଳକ ମଣ୍ଡଳ (NASA ଜ୍ୟୋତିର୍ବିଜ୍ଞାନ)'
+                  ? 'ଦୁହିଁଙ୍କ ଗ୍ରହ 3D ରେ'
                   : langKey === 'hi'
-                  ? '3D वैदिक कुण्डली एवं ग्रह मिलान वेधशाला (NASA खगोल)'
-                  : '3D Vedic Synastry & NASA Planetary Armillary Observatory'}
+                  ? 'दोनों के ग्रह 3D में'
+                  : 'Both charts in 3D'}
               </h3>
               <p className="text-[11px] text-slate-400">
                 {langKey === 'or'
-                  ? `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • ନିରୟଣ ସ୍ଫୁଟ ଓ ୮-କୁଟ ରତ୍ନ ସ୍ତମ୍ଭ`
+                  ? `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • ଗ୍ରହ ଓ ୮ କୁଟର ସ୍ତମ୍ଭ`
                   : langKey === 'hi'
-                  ? `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • निरयन स्फुट एवं अष्टकूट रत्न स्तंभ`
-                  : `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • Real NASA Planetary Spheres & 8 Koota Pillars`}
+                  ? `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • ग्रह और ८ कूट के स्तंभ`
+                  : `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • planets and 8 Koota pillars`}
               </p>
             </div>
           </div>
@@ -1502,14 +1508,14 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
             <Sparkles className="h-3.5 w-3.5" />
             <span>
               {langKey === 'or'
-                ? `ଗୁଣ ମେଳକ: ${formatNumber(result.totalScore)}/${formatNumber(36)}`
+                ? `ଗୁଣ ମେଳକ: ${formatNumber(gunText(result))}/${formatNumber(36)}`
                 : langKey === 'hi'
-                ? `गुण मिलान: ${formatNumber(result.totalScore)}/${formatNumber(36)}`
-                : `Guna Score: ${formatNumber(result.totalScore)}/${formatNumber(36)}`}
+                ? `गुण मिलान: ${formatNumber(gunText(result))}/${formatNumber(36)}`
+                : `Guna Score: ${formatNumber(gunText(result))}/${formatNumber(36)}`}
             </span>
           </div>
-          <div className="mt-0.5 text-[10px] font-bold text-slate-300">
-            {formatNumber(result.compatibilityIndex)}% • {tVerdict(result.verdict)}
+          <div className="mt-0.5 text-[0.6875rem] font-bold text-slate-300">
+            {gunVaries(result) ? gunVariesLabel(langKey) : `${formatNumber(result.percentage)}% • ${tVerdict(result.verdict)}`}
           </div>
         </div>
 
@@ -1551,7 +1557,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
         )}
 
         {/* Bottom Hint */}
-        <div className="pointer-events-none absolute bottom-3 right-3 rounded-xl border border-amber-400/25 bg-[#060a17]/90 px-3 py-1.5 text-[10px] text-slate-300 shadow-lg flex items-center gap-1.5">
+        <div className="pointer-events-none absolute bottom-3 right-3 rounded-xl border border-amber-400/25 bg-[#060a17]/90 px-3 py-1.5 text-[0.6875rem] text-slate-300 shadow-lg flex items-center gap-1.5">
           <Compass className="h-3.5 w-3.5 text-amber-400" />
           <span>
             {langKey === 'or'
@@ -1640,6 +1646,7 @@ export const MilanSynastryMandalaSvg: React.FC<{
   const bMars = pt(brideChart.planets.Mangala.longitude, rBride);
   const gMars = pt(groomChart.planets.Mangala.longitude, rGroom);
   const bVenus = pt(brideChart.planets.Shukra.longitude, rBride);
+  const noLagna = Boolean(result.groomSummary?.manglikUnsure || result.brideSummary?.manglikUnsure);
   const gLagna = pt(groomChart.ascendantDegree, rGroom);
   const bLagna = pt(brideChart.ascendantDegree, rBride);
 
@@ -1686,17 +1693,17 @@ export const MilanSynastryMandalaSvg: React.FC<{
       })}
 
       {/* Synastry Chords */}
-      <line x1={gLagna.x} y1={gLagna.y} x2={bLagna.x} y2={bLagna.y} stroke="#ca8a04" strokeWidth="1.2" strokeDasharray="2.5 2" />
+      {!noLagna && <line x1={gLagna.x} y1={gLagna.y} x2={bLagna.x} y2={bLagna.y} stroke="#ca8a04" strokeWidth="1.2" strokeDasharray="2.5 2" />}
       <line x1={gVenus.x} y1={gVenus.y} x2={bMars.x} y2={bMars.y} stroke="#ec4899" strokeWidth="1.25" strokeOpacity="0.8" />
       <line x1={gMars.x} y1={gMars.y} x2={bVenus.x} y2={bVenus.y} stroke="#f97316" strokeWidth="1.25" strokeOpacity="0.8" />
       <line x1={gMoon.x} y1={gMoon.y} x2={bMoon.x} y2={bMoon.y} stroke={moonStroke} strokeWidth="2.6" strokeLinecap="round" />
 
       {/* Center Guna Core */}
       <text x={cx} y={cy - 1} fontSize="11" fontWeight="900" fill={dark ? '#fbbf24' : '#7c1d18'} textAnchor="middle">
-        {formatNumber(result.totalScore)}/{formatNumber(36)}
+        {formatNumber(gunText(result))}/{formatNumber(36)}
       </text>
       <text x={cx} y={cy + 10} fontSize="6.8" fontWeight="800" fill={sub} textAnchor="middle">
-        {formatNumber(result.compatibilityIndex)}%
+        {gunVaries(result) ? '' : `${formatNumber(result.percentage)}%`}
       </text>
 
       {/* Nodes */}
@@ -1707,8 +1714,12 @@ export const MilanSynastryMandalaSvg: React.FC<{
         { p: bVenus, col: '#e11d48', lbl: '♀' },
         { p: gMars, col: '#1d4ed8', lbl: '♂' },
         { p: bMars, col: '#9d174d', lbl: '♂' },
-        { p: gLagna, col: '#b45309', lbl: 'L' },
-        { p: bLagna, col: '#7c3aed', lbl: 'L' },
+        ...(noLagna
+          ? []
+          : [
+              { p: gLagna, col: '#b45309', lbl: 'L' },
+              { p: bLagna, col: '#7c3aed', lbl: 'L' },
+            ]),
       ].map((n, idx) => (
         <g key={idx}>
           <circle cx={n.p.x} cy={n.p.y} r="6.4" fill={n.col} stroke="#ffffff" strokeWidth="1.2" />

@@ -5,6 +5,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import { MilanMatchView, savedMilanDetailsReady } from '../components/milan/MilanMatchView';
+import { applyStart, emptyInvite } from '../core/wedding/vivahInvite';
+import { requestCalendarScreen, takeCalendarScreen, wantsWeddingDays } from '../core/ui/calendarTarget';
 import { MILAN_HUBS, MILAN_SCREEN_TOOLS, MilanWelcome, hubOfMilanTool } from '../components/milan/MilanPhoneHome';
 
 function installMemoryStorage() {
@@ -79,13 +81,29 @@ describe('Marriage Match phone redesign (Dec 2026)', () => {
       localStorage.setItem('divyajyoti_lang', lng);
       const html = renderToStaticMarkup(
         <I18nProvider>
-          <MilanWelcome language={lng} onFill={() => {}} onSample={() => {}} />
+          <MilanWelcome language={lng} formatNumber={String} saved={[{ id: 'a', label: 'A ♡ B', score: '18–26' }]} onOpenSaved={() => {}} onRemoveSaved={() => {}} onFill={() => {}} onSample={() => {}} onWedding={() => {}} onGoodDays={() => {}} onKundali={() => {}} onAcharya={() => {}} />
         </I18nProvider>
       );
       expect(html).toContain('data-testid="milan-phone-welcome"');
       expect(html).toContain('data-testid="milan-phone-fill"');
       expect(html).toContain('data-testid="milan-try-sample-btn"');
+      // Saved couples can be found again after "New"; an unknown birth time keeps its range.
+      expect(html).toContain('data-testid="milan-phone-saved"');
+      expect(html).toContain('18–26/36');
+      for (const id of ['shows', 'card-start', 'card-vivah', 'card-sagai', 'card-save_date', 'card-reception', 'days', 'kundali', 'acharya']) expect(html, id).toContain(`data-testid="milan-welcome-${id}"`);
+      expect(html).not.toMatch(/₹/);
     }
+  });
+
+  it('the welcome page opens the kind of card and the good days that were tapped', () => {
+    const inv = { ...emptyInvite('hi'), groom: 'A', date: '2027-02-12' };
+    expect(applyStart(inv, { occasion: 'sagai' })).toMatchObject({ occasion: 'sagai', groom: 'A', date: '2027-02-12' });
+    requestCalendarScreen('muhurta', true);
+    expect(wantsWeddingDays()).toBe(true);
+    expect(takeCalendarScreen()).toBe('muhurta');
+    requestCalendarScreen('muhurta');
+    expect(wantsWeddingDays()).toBe(false);
+    takeCalendarScreen();
   });
 
   it('a saved couple shows the result sections', () => {

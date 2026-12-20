@@ -2,15 +2,17 @@ import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useSt
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import { cleanAndConvertSpokenName, getLocalizedNativeName } from '../../localization/nameTransliteration';
-import { toggleVoiceNameRecognition, VoiceTargetLang } from '../../localization/voiceNameCapture';
+import type { VoiceTargetLang } from '../../localization/voiceNameCapture';
+import { PersonNameField } from '../common/PersonNameField';
 import { calculateBirthChart, parseDateTimeWithTimezone } from '../../core/jataka/kundali_engine';
 import { resolveBirthTzOffset } from '../../core/geo/birthTimeZone';
 import { formatSignDMS } from '../../core/jataka/jataka_localization';
 import { getSavedCustomLocations, ODISHA_COMPREHENSIVE_LOCATIONS, PlaceLocation } from '../../core/jataka/odisha_geography_db';
-import { getSavedUserLocation, PAN_INDIA_MAJOR_CITIES } from '../../core/geo/mobileLocationService';
+import { getSavedUserLocation, LOCATION_CHANGED_EVENT, PAN_INDIA_MAJOR_CITIES } from '../../core/geo/mobileLocationService';
 import { getStateTrilingualName, inferStateFromLocation, OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
+import { dailyPlace } from '../../core/daily/dailyCommon';
 import { inferRegionalChartStyle } from '../jataka/KundaliRenderer';
-import { calculateAdvancedMilan, VEDIC_GOTRA_OPTIONS } from '../../core/milan/milan_engine';
+import { calculateAdvancedMilan, MONTH_I18N, VEDIC_GOTRA_OPTIONS } from '../../core/milan/milan_engine';
 import { MilanChartsView } from './MilanChartsView';
 import {
   MilanChartStyle,
@@ -19,30 +21,39 @@ import {
   MilanPrintSheet,
   MilanRegionalChakraSvg,
 } from './MilanPrintSheet';
+import { MilanPdfStudio, MILAN_PDF_EDITIONS } from './MilanPdfStudio';
+import { milanShareText } from '../../core/milan/milanShareText';
+import { gunSure, gunText, gunVaries, gunVariesLabel, plainScoreNote } from '../../core/milan/gunText';
+import { VIVAH_LOOKS } from '../../core/wedding/vivahLooks';
 import { MilanSynastry3D } from './MilanSynastry3D';
 import { MilanDatePicker, MilanTimePicker, MilanLocationSearch } from './MilanPickers';
 import { MILAN_HUBS, MILAN_SCREEN_TOOLS, MilanPhoneHome, MilanWelcome, hubOfMilanTool, type MilanHubId, type MilanToolId } from './MilanPhoneHome';
 import { useAppearance, getThemeMeta } from '../../core/ui/appearance';
 import { DetailScreen } from '../ui/DetailScreen';
 import { useBackToClose } from '../../core/ui/useBackToClose';
+import { requestCalendarScreen } from '../../core/ui/calendarTarget';
+import type { NavTab } from '../layout/navTab';
+import { AcharyaStudioScreen } from '../brand/AcharyaStudioScreen';
+import { MILAN_COVER_PALETTES } from './MilanPdfCover';
 import { ViralMilanCardModal } from './ViralMilanCardModal';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
+import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
 import { fitMilanPages } from '../../core/ui/sheetFit';
 import { BirthClockChoice } from '../jataka/BirthClockChoice';
 import { BookScreen, bookActionClass } from '../book/BookScreen';
 import {
-  HeartHandshake, Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
-  Users, Heart, Star, Crown, MessageCircle, Send, Mail,
-  Printer, Download, CalendarDays, Activity, Home, Briefcase, Baby,
-  TrendingUp, Sun, Orbit, ScrollText, Clock, Loader2,
+  Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
+  Users, Heart, Star, Crown, Send,
+  Printer, Download, CalendarDays,
+  Orbit, ScrollText, Loader2,
   ArrowLeftRight, BookmarkPlus, RotateCcw, Trash2, Grid, BookOpen,
-  Lock, Play, Building2, Palette, Award, Mic, MicOff, ChevronLeft, ChevronRight,
+  ChevronLeft, ChevronRight,
 } from 'lucide-react';
 
 const sanitizeName = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 60);
@@ -55,13 +66,27 @@ interface PartnerInput {
   loc: PlaceLocation;
   gotra: string;
   customGotra?: string;
+  /** "Birth time not known": the chart is drawn for noon and only the Moon (gun) is used. */
+  timeUnknown?: boolean;
 }
+
+/** Noon is used when the birth time is not known: the Moon is then at most half a day off. */
+export const UNKNOWN_BIRTH_TIME = '12:00';
+/** The same birth details (the name may be written in another language). */
+const samePerson = (a: PartnerInput, b: PartnerInput) =>
+  a.date === b.date && effectiveTime(a) === effectiveTime(b) && a.loc.latitude === b.loc.latitude && a.loc.longitude === b.loc.longitude;
+/** A couple saved before the range was kept has no sure number when a birth time is unknown. */
+const savedGun = (m: SavedMatchEntry) => m.gun || (m.groom.timeUnknown || m.bride.timeUnknown ? '?' : String(m.score));
+
+const effectiveTime = (p: { time: string; timeUnknown?: boolean }) => (p.timeUnknown ? UNKNOWN_BIRTH_TIME : p.time);
 
 interface SavedMatchEntry {
   id: string;
   groom: PartnerInput;
   bride: PartnerInput;
   score: number;
+  /** The gun as written: a range when a birth time is not known. */
+  gun?: string;
   savedAt: string;
 }
 
@@ -196,21 +221,6 @@ const localizePartnerDisplayName = (raw: string, role: 'groom' | 'bride', lang: 
   return getLocalizedNativeName(trimmed, langKey) || trimmed;
 };
 
-const getPartnerPlaceholder = (role: 'groom' | 'bride', lang: string): string => {
-  if (role === 'groom') {
-    return lang === 'or'
-      ? 'ଯଥା: ଆରବ ଶର୍ମା • 🎤 କୁହନ୍ତୁ'
-      : lang === 'hi'
-      ? 'नाम लिखें या 🎤 बोलें (स्वतः हिंदी में)'
-      : 'Type or 🎤 speak groom name';
-  }
-  return lang === 'or'
-    ? 'ଯଥା: ଅନନ୍ୟା ବର୍ମା • 🎤 କୁହନ୍ତୁ'
-    : lang === 'hi'
-    ? 'नाम लिखें या 🎤 बोलें (स्वतः हिंदी में)'
-    : 'Type or 🎤 speak bride name';
-};
-
 const getLocalizedPlaceLabel = (loc: PlaceLocation, lang: string): string => {
   const langKey = (lang === 'or' || lang === 'hi' ? lang : 'en') as 'en' | 'hi' | 'or';
   const raw = loc.name[langKey] || loc.name.en;
@@ -256,9 +266,9 @@ const PDF_THEME_SWATCHES: {
   },
 ];
 
-export const MilanMatchView: React.FC = () => {
+export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = ({ onNavigate }) => {
   const { t, formatNumber, tNakshatra, tRashi, tGraha, tVerdict, language } = useI18n();
-  useCommerce();
+  const commerce = useCommerce();
   const [portalMounted, setPortalMounted] = useState(false);
   useEffect(() => {
     setPortalMounted(true);
@@ -290,12 +300,15 @@ export const MilanMatchView: React.FC = () => {
   // Nothing is drawn for a couple until both birth details are really entered (or the sample is shown).
   const [detailsReady, setDetailsReady] = useState<boolean>(readSavedMilanReady);
   const [filled, setFilled] = useState<FilledMap>(() => (readSavedMilanReady() ? ALL_FILLED : NONE_FILLED));
+  const timePickedBefore = useRef<Record<'groom' | 'bride', boolean>>({ groom: false, bride: false });
   const markFilled = (who: 'groom' | 'bride', part: keyof FilledParts) =>
     setFilled(prev => (prev[who][part] ? prev : { ...prev, [who]: { ...prev[who], [part]: true } }));
   const missingParts = (['groom', 'bride'] as const).flatMap(who =>
     (['date', 'time', 'place'] as const).filter(part => !filled[who][part]).map(part => ({ who, part }))
   );
   const [formOpen, setFormOpen] = useState(false);
+  /** Acharya Studio opened from the welcome page, before there is a couple. */
+  const [acharyaOpen, setAcharyaOpen] = useState(false);
   const [isPhone, setIsPhone] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? !window.matchMedia('(min-width: 1024px)').matches
@@ -334,6 +347,7 @@ export const MilanMatchView: React.FC = () => {
             loc: hydrateLocation(parsed.groom.loc, parsed.groom.locId, blank.loc),
             gotra: parsed.groom.gotra || 'different',
             customGotra: sanitizeName(parsed.groom.customGotra || ''),
+            timeUnknown: parsed.groom.timeUnknown === true || undefined,
           };
         }
       }
@@ -361,6 +375,7 @@ export const MilanMatchView: React.FC = () => {
             loc: hydrateLocation(parsed.bride.loc, parsed.bride.locId, blank.loc),
             gotra: parsed.bride.gotra || 'different',
             customGotra: sanitizeName(parsed.bride.customGotra || ''),
+            timeUnknown: parsed.bride.timeUnknown === true || undefined,
           };
         }
       }
@@ -370,10 +385,6 @@ export const MilanMatchView: React.FC = () => {
 
   const targetLang: VoiceTargetLang = language === 'or' || language === 'hi' ? language : 'en';
   const prevLangRef = useRef<string>(language);
-  const partnerRecognitionRef = useRef<any>(null);
-  const voiceFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [listeningPartner, setListeningPartner] = useState<'groom' | 'bride' | null>(null);
-  const [partnerVoiceFeedback, setPartnerVoiceFeedback] = useState<{ who: 'groom' | 'bride'; text: string } | null>(null);
 
   useEffect(() => {
     if (prevLangRef.current !== language) {
@@ -391,50 +402,6 @@ export const MilanMatchView: React.FC = () => {
     }
   }, [language, targetLang]);
 
-  useEffect(() => {
-    return () => {
-      if (voiceFeedbackTimerRef.current) clearTimeout(voiceFeedbackTimerRef.current);
-      try {
-        partnerRecognitionRef.current?.abort?.();
-      } catch {
-        /* ignore cleanup errors */
-      }
-    };
-  }, []);
-
-  const handleTogglePartnerVoice = (who: 'groom' | 'bride') => {
-    if (listeningPartner && listeningPartner !== who && partnerRecognitionRef.current) {
-      try {
-        partnerRecognitionRef.current.stop();
-      } catch {
-        /* ignore */
-      }
-    }
-    const setter = who === 'groom' ? setGroom : setBride;
-    toggleVoiceNameRecognition({
-      language: targetLang,
-      isListening: listeningPartner === who,
-      recognitionRef: partnerRecognitionRef,
-      onListeningChange: (listening) => setListeningPartner(listening ? who : null),
-      onNameCaptured: (convertedName) => {
-        const clean = sanitizeName(convertedName);
-        if (clean) {
-          setIsSampleCouple(false);
-          setter(prev => ({ ...prev, name: clean }));
-        }
-      },
-      onFeedback: (msg, autoClearMs) => {
-        if (voiceFeedbackTimerRef.current) clearTimeout(voiceFeedbackTimerRef.current);
-        setPartnerVoiceFeedback(msg ? { who, text: msg } : null);
-        if (msg && autoClearMs) {
-          voiceFeedbackTimerRef.current = setTimeout(() => {
-            setPartnerVoiceFeedback(curr => (curr?.who === who ? null : curr));
-          }, autoClearMs);
-        }
-      },
-    });
-  };
-
   const [chartStyle, setChartStyle] = useState<MilanChartStyle>(() =>
     inferRegionalChartStyle(groom.loc.state?.en || '')
   );
@@ -451,7 +418,7 @@ export const MilanMatchView: React.FC = () => {
       const raw = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_SAVED_KEY) : null;
       if (raw) {
         const arr = JSON.parse(raw);
-        if (Array.isArray(arr)) return arr.slice(0, 8);
+        if (Array.isArray(arr)) return arr.slice(0, 40);
       }
     } catch { /* ignore storage errors */ }
     return [];
@@ -498,20 +465,83 @@ export const MilanMatchView: React.FC = () => {
     return gState === 'odisha' && bState === 'odisha';
   }, [groom.loc.state?.en, bride.loc.state?.en]);
 
-  // REAL charts — DECOUPLED from name keystrokes so typing is instant while exact location lat/lon/tz drives 100% real math!
+  // REAL charts — DECOUPLED from name keystrokes so typing is instant while exact location lat/lon/tz drives the maths
   const groomChart = useMemo(() => {
     const loc = groom.loc;
-    const tz = resolveBirthTzOffset(loc, groom.date, groom.time);
-    const d = parseDateTimeWithTimezone(groom.date, groom.time, tz);
+    const time = effectiveTime(groom);
+    const tz = resolveBirthTzOffset(loc, groom.date, time);
+    const d = parseDateTimeWithTimezone(groom.date, time, tz);
     return calculateBirthChart('Groom', d, loc.latitude, loc.longitude, groomCityDisplay, 'male', tz);
-  }, [groom.date, groom.time, groom.loc.latitude, groom.loc.longitude, groom.loc.timezone, groom.loc.tzName, groom.loc.birthClock, groom.loc.id, groomCityDisplay]);
+  }, [groom.date, groom.time, groom.timeUnknown, groom.loc.latitude, groom.loc.longitude, groom.loc.timezone, groom.loc.tzName, groom.loc.birthClock, groom.loc.id, groomCityDisplay]);
 
   const brideChart = useMemo(() => {
     const loc = bride.loc;
-    const tz = resolveBirthTzOffset(loc, bride.date, bride.time);
-    const d = parseDateTimeWithTimezone(bride.date, bride.time, tz);
+    const time = effectiveTime(bride);
+    const tz = resolveBirthTzOffset(loc, bride.date, time);
+    const d = parseDateTimeWithTimezone(bride.date, time, tz);
     return calculateBirthChart('Bride', d, loc.latitude, loc.longitude, brideCityDisplay, 'female', tz);
-  }, [bride.date, bride.time, bride.loc.latitude, bride.loc.longitude, bride.loc.timezone, bride.loc.tzName, bride.loc.birthClock, bride.loc.id, brideCityDisplay]);
+  }, [bride.date, bride.time, bride.timeUnknown, bride.loc.latitude, bride.loc.longitude, bride.loc.timezone, bride.loc.tzName, bride.loc.birthClock, bride.loc.id, brideCityDisplay]);
+
+  // The good wedding days are those of the city in the top bar
+  const [weddingPlace, setWeddingPlace] = useState(dailyPlace);
+  useEffect(() => {
+    const onPlace = () => setWeddingPlace(dailyPlace());
+    window.addEventListener(LOCATION_CHANGED_EVENT, onPlace);
+    return () => window.removeEventListener(LOCATION_CHANGED_EVENT, onPlace);
+  }, []);
+
+  // Without a birth time the Moon moves up to 15° in that day, so the gun can differ: try the whole
+  // day in steps of 2 hours (under 1.3° of the Moon, so no pada or half sign is missed) and keep the
+  // lowest and highest.
+  const dayOfBirth = useMemo(() => {
+    if (!groom.timeUnknown && !bride.timeUnknown) return null;
+    const hours = [...Array.from({ length: 12 }, (_, h) => `${String(h * 2).padStart(2, '0')}:00`), '23:59'];
+    const chartsOf = (p: PartnerInput, own: typeof groomChart, sex: 'male' | 'female') =>
+      !p.timeUnknown || !p.date
+        ? [own]
+        : hours.map(t => {
+            const tz = resolveBirthTzOffset(p.loc, p.date, t);
+            return calculateBirthChart('x', parseDateTimeWithTimezone(p.date, t, tz), p.loc.latitude, p.loc.longitude, '', sex, tz);
+          });
+    // One chart for each different Moon (same nakshatra, pada and half sign give the same gun)
+    const distinct = (charts: (typeof groomChart)[]) => [...new Map(charts.map(c => [`${c.planets.Chandra.nakshatraIndex}-${c.planets.Chandra.pada}-${Math.floor(c.planets.Chandra.longitude / 15)}`, c])).values()];
+    try {
+      const all: number[] = [];
+      const seen = new Map<string, Set<boolean>>();
+      const groomCharts = distinct(chartsOf(groom, groomChart, 'male'));
+      const brideCharts = distinct(chartsOf(bride, brideChart, 'female'));
+      for (const g of groomCharts) {
+        for (const b of brideCharts) {
+          const r = calculateAdvancedMilan(g, b, { isOdishaRegion, skipWeddingDays: true });
+          all.push(r.totalScore);
+          for (const d of r.doshaChecks) {
+            if (d.unsure || d.key === 'mangal') continue;
+            if (!seen.has(d.key)) seen.set(d.key, new Set());
+            seen.get(d.key)!.add(d.active && !d.cancelled);
+          }
+        }
+      }
+      const moonsOf = (charts: (typeof groomChart)[]) => [
+        ...new Map(
+          charts.map(c => {
+            const m = { nak: (c.planets.Chandra.nakshatraIndex - 1 + 27) % 27, sign: c.planets.Chandra.signIndex };
+            return [`${m.nak}-${m.sign}`, m] as const;
+          })
+        ).values(),
+      ];
+      return {
+        range: { min: Math.min(...all), max: Math.max(...all) },
+        unsteady: [...seen].filter(([, states]) => states.size > 1).map(([key]) => key),
+        groomMoons: moonsOf(groomCharts),
+        brideMoons: moonsOf(brideCharts),
+      };
+    } catch {
+      return null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groomChart, brideChart, groom.timeUnknown, bride.timeUnknown, isOdishaRegion]);
+
+  const gunRange = dayOfBirth ? dayOfBirth.range : null;
 
   const baseResult = useMemo(
     () =>
@@ -520,14 +550,20 @@ export const MilanMatchView: React.FC = () => {
         brideGotra: brideEffectiveGotra,
         loveInterCasteMode: matchMode === 'love' && loveGotraFree,
         isOdishaRegion,
+        groomTimeUnknown: Boolean(groom.timeUnknown),
+        brideTimeUnknown: Boolean(bride.timeUnknown),
+        place: weddingPlace,
+        groomMoons: dayOfBirth?.groomMoons,
+        brideMoons: dayOfBirth?.brideMoons,
+        unsteadyDoshas: dayOfBirth?.unsteady,
       }),
-    [groomChart, brideChart, groomEffectiveGotra, brideEffectiveGotra, matchMode, loveGotraFree, isOdishaRegion]
+    [groomChart, brideChart, groomEffectiveGotra, brideEffectiveGotra, matchMode, loveGotraFree, isOdishaRegion, groom.timeUnknown, bride.timeUnknown, weddingPlace, dayOfBirth]
   );
 
   // O(1) attachment of localized partner names — ZERO ephemeris or 3D recomputation on name typing!
   const result = useMemo(
-    () => ({ ...baseResult, groomName: groomDisplayName, brideName: brideDisplayName }),
-    [baseResult, groomDisplayName, brideDisplayName]
+    () => ({ ...baseResult, gunRange: gunRange || undefined, groomName: groomDisplayName, brideName: brideDisplayName }),
+    [baseResult, gunRange, groomDisplayName, brideDisplayName]
   );
 
   // Deferred copy for background print-only DOM so keystrokes never trigger offscreen A4 layout work
@@ -544,8 +580,13 @@ export const MilanMatchView: React.FC = () => {
 
   // ---- Share, Viral Couple Card, Rewarded Ad & Pandit Pack states ----
   const [isPrintOpen, setIsPrintOpen] = useState(false);
+  /** The book was opened from Acharya Studio: show the pandit's own page first. */
+  const [bookOnOwnPage, setBookOnOwnPage] = useState(false);
   const [isViralCardOpen, setIsViralCardOpen] = useState(false);
-  const [panditPanelOpen, setPanditPanelOpen] = useState(false);
+  /** Print was asked for while the sheets were not on screen: print as soon as the book has them. */
+  const [printWhenReady, setPrintWhenReady] = useState(false);
+  /** The last PDF made: "Send" right after "Save" needs no second wait. */
+  const madePdf = useRef<{ key: string; blob: Blob } | null>(null);
   const [rewardModal, setRewardModal] = useState<{
     open: boolean;
     passKey: string;
@@ -609,13 +650,11 @@ export const MilanMatchView: React.FC = () => {
     openVivahStudio(isSampleCouple ? undefined : { groom: groom.name.trim() || undefined, bride: bride.name.trim() || undefined });
   const currentPdfAccess = entitlementService.getMilanPdfAccess(pdfEdition, milanPairKey);
   const panditQuota = entitlementService.getKundaliPanditQuota();
+  // The same two places as on the Kundali page: the PDF reads the acharya profile while prints are unlimited
+  const brandProfile = panditQuota.hasUnlimited ? commerce.acharyaBranding : panditQuota.profile;
+  const updateBrand = (patch: Partial<typeof brandProfile>) =>
+    panditQuota.hasUnlimited ? entitlementService.updateAcharyaBranding(patch) : entitlementService.updateKundaliPanditProfile(patch);
 
-  const loveCardsUnlocked =
-    entitlementService.isProOrHigher() ||
-    entitlementService.hasRewardedPass('milan_love_unlock') ||
-    entitlementService.getMilanPdfAccess('love_2p', milanPairKey).allowed;
-
-  const editionPageCount = pdfEdition === 'summary_1p' ? 1 : pdfEdition === 'love_2p' ? 2 : 4;
 
   const shareTitle = language === 'or'
     ? `କୁଣ୍ଡଳୀ ଯୋଟକ ମେଳକ — ${result.groomName} ଓ ${result.brideName}`
@@ -623,8 +662,6 @@ export const MilanMatchView: React.FC = () => {
     ? `कुण्डली मिलान — ${result.groomName} एवं ${result.brideName}`
     : `Kundali Milan — ${result.groomName} & ${result.brideName}`;
 
-  const enc = encodeURIComponent;
-  const openExternal = (u: string) => window.open(u, '_blank', 'noopener,noreferrer');
 
   // ---- PDF (html2canvas + jsPDF multi-page 1P/2P/4P A4 render with resilient auto-fit & lazy mount) ----
   const findSheet = (): HTMLElement | null =>
@@ -636,6 +673,13 @@ export const MilanMatchView: React.FC = () => {
     const clean = (s: string) => s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'Match';
     const tag = pdfEdition === 'love_2p' ? 'LoveCert' : pdfEdition === 'summary_1p' ? 'Summary' : 'Grantha';
     return `DivyaJyoti-Milan-${tag}-${clean(result.groomName)}-${clean(result.brideName)}.pdf`;
+  };
+
+  /** Everything that is printed; the same words give the same PDF. */
+  const milanPdfBlob = async (): Promise<Blob> => {
+    const key = JSON.stringify([pdfEdition, pdfTheme, chartStyle, language, currentPdfAccess.watermark, groom, bride, matchMode, gunText(result), weddingPlace, groomEffectiveGotra, brideEffectiveGotra, entitlementService.getActiveAcharyaBranding(), new Date().toDateString()]);
+    if (madePdf.current?.key !== key) madePdf.current = { key, blob: (await generateMilanPdf()).output('blob') };
+    return madePdf.current.blob;
   };
 
   const generateMilanPdf = async () => {
@@ -777,9 +821,10 @@ export const MilanMatchView: React.FC = () => {
       groom: { ...groom, name: groom.name.trim() || groomDisplayName },
       bride: { ...bride, name: bride.name.trim() || brideDisplayName },
       score: result.totalScore,
+      gun: gunText(result),
       savedAt: new Date().toISOString().slice(0, 10),
     };
-    setSavedMatches(prev => [entry, ...prev.filter(x => x.id !== entry.id)].slice(0, 8));
+    setSavedMatches(prev => [entry, ...prev.filter(x => x.id !== entry.id)].slice(0, 40));
     setToastMsg(
       language === 'or'
         ? `✓ ${groomDisplayName} ♡ ${brideDisplayName} ସଂରକ୍ଷିତ ହେଲା!`
@@ -803,10 +848,10 @@ export const MilanMatchView: React.FC = () => {
     if (res.success) {
       setToastMsg(
         language === 'or'
-          ? '✓ ୨-ପୃଷ୍ଠା ପ୍ରେମ ଓ ପରିବାର ସମ୍ମତି ବିବରଣୀ ଅନଲକ୍ ହେଲା!'
+          ? '✓ ୨-ପୃଷ୍ଠା ପ୍ରେମ ବିବାହ ବିବରଣୀ ଅନଲକ୍ ହେଲା!'
           : language === 'hi'
-          ? '✓ २-पृष्ठ प्रेम विवाह व परिवार सहमति रिपोर्ट अनलॉक हुआ!'
-          : '✓ 2-Page Love & Family-Approval Report unlocked!'
+          ? '✓ २-पृष्ठ प्रेम विवाह रिपोर्ट अनलॉक हुई!'
+          : '✓ 2-page love marriage report unlocked!'
       );
       setTimeout(() => setToastMsg(null), 3200);
       afterSuccess?.();
@@ -816,7 +861,6 @@ export const MilanMatchView: React.FC = () => {
   const triggerPanditPackPurchase = async () => {
     const res = await entitlementService.purchasePlan('kundali_pandit_print_5');
     if (res.success) {
-      setPanditPanelOpen(true);
       setToastMsg(
         language === 'or'
           ? '✓ ପଣ୍ଡିତ / ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ୫-ପ୍ରିଣ୍ଟ ପ୍ୟାକ୍ (₹୯୯) ସକ୍ରିୟ ହେଲା!'
@@ -873,29 +917,60 @@ export const MilanMatchView: React.FC = () => {
     }
   };
 
-  const closePrint = useCallback(() => setIsPrintOpen(false), []);
+  const closePrint = useCallback(() => {
+    setIsPrintOpen(false);
+    setBookOnOwnPage(false);
+  }, []);
   // The Android app prints through its own bridge; window.print() does nothing there
   const printNow = () => triggerNativeOrBrowserPrint(pdfName().replace(/\.pdf$/, ''), () => window.print());
   const executePrint = () => {
-    if (!requireEditionEntitlement(printNow)) return;
+    if (!requireEditionEntitlement(executePrint)) return;
+    // The printer gets the sheets of the open book; without them the paper stays blank
+    if (!document.querySelector('.dj-book-source .milan-sheet-page')) {
+      setPrintWhenReady(true);
+      setIsPrintOpen(true);
+      return;
+    }
     consumePanditIfNeeded();
     printNow();
   };
+  useEffect(() => {
+    if (!printWhenReady) return;
+    if (!isPrintOpen) {
+      setPrintWhenReady(false);
+      return;
+    }
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const sheets = document.querySelectorAll('.dj-book-source .milan-sheet-page').length;
+      const pictures = Array.from(document.querySelectorAll<HTMLImageElement>('.dj-book-source img'));
+      if (sheets > 0 && (tries > 20 || pictures.every(img => img.complete))) {
+        window.clearInterval(timer);
+        setPrintWhenReady(false);
+        consumePanditIfNeeded();
+        printNow();
+      } else if (++tries > 60) {
+        window.clearInterval(timer);
+        setPrintWhenReady(false);
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [printWhenReady, isPrintOpen]);
 
   const downloadPdf = async () => {
     if (pdfBusy !== 'none') return;
     if (!requireEditionEntitlement(() => { void downloadPdf(); })) return;
     setPdfBusy('download');
     try {
-      const pdf = await generateMilanPdf();
-      await savePdfBlob(pdf.output('blob'), pdfName());
+      await savePdfBlob(await milanPdfBlob(), pdfName());
       consumePanditIfNeeded();
       setToastMsg(
         language === 'or'
-          ? `✓ ${formatNumber(editionPageCount)}-ପୃଷ୍ଠା ରାଜକୀୟ ଯୋଟକ PDF ଡାଉନଲୋଡ୍ ହେଲା!`
+          ? '✓ ମେଳକ PDF ସେଭ୍ ହେଲା'
           : language === 'hi'
-          ? `✓ ${formatNumber(editionPageCount)}-पृष्ठ शाही कुण्डली मिलान PDF डाउनलोड हुआ!`
-          : `✓ ${editionPageCount}-Page Royal Kundali Milan PDF downloaded!`
+          ? '✓ मिलान PDF सेव हो गई'
+          : '✓ Match PDF saved'
       );
       setTimeout(() => setToastMsg(null), 3500);
     } catch (err) {
@@ -913,78 +988,17 @@ export const MilanMatchView: React.FC = () => {
     }
   };
 
-  const sharePdfVia = async (channel: 'native' | 'whatsapp' | 'telegram' | 'gmail') => {
+  /** One "Send" for every app: the phone's own list holds WhatsApp, Telegram, Gmail and the rest. */
+  const sharePdf = async () => {
     if (pdfBusy !== 'none') return;
-    if (!requireEditionEntitlement(() => { void sharePdfVia(channel); })) return;
+    if (!requireEditionEntitlement(() => { void sharePdf(); })) return;
     setPdfBusy('share');
     try {
-      const pdf = await generateMilanPdf();
-      const fileName = pdfName();
-      const blob = pdf.output('blob');
-      const file = new File([blob], fileName, { type: 'application/pdf' });
-      consumePanditIfNeeded();
-      const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
-      const canShareFile =
-        typeof navigator !== 'undefined' &&
-        typeof navigator.share === 'function' &&
-        Boolean(nav.canShare?.({ files: [file] }));
-
-      const isTouchMobile = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-      const inAndroidApp = typeof window !== 'undefined' && 'AndroidShareBridge' in window;
-      if (inAndroidApp || (canShareFile && (channel === 'native' || isTouchMobile))) {
-        const result = await sharePdfBlob({ blob, fileName, title: shareTitle, caption: shareTitle });
-        if (result !== 'downloaded') return;
-      } else {
-        await savePdfBlob(blob, fileName);
-      }
-      const pdfAttachNote =
-        language === 'or'
-          ? `📄 ${shareTitle}\n(ସମ୍ପୂର୍ଣ୍ଣ ${formatNumber(editionPageCount)}-ପୃଷ୍ଠା ରାଜକୀୟ PDF ଫାଇଲ୍ "${fileName}" ସଂଲଗ୍ନ କରାଯାଇଛି)`
-          : language === 'hi'
-          ? `📄 ${shareTitle}\n(संपूर्ण ${formatNumber(editionPageCount)}-पृष्ठ शाही PDF फ़ाइल "${fileName}" संलग्न है)`
-          : `📄 ${shareTitle}\n(Full ${editionPageCount}-Page Royal PDF "${fileName}" attached)`;
-
-      if (channel === 'whatsapp') {
-        openExternal(`https://api.whatsapp.com/send?text=${enc(pdfAttachNote)}`);
-        setToastMsg(
-          language === 'or'
-            ? `✓ PDF "${fileName}" ଡାଉନଲୋଡ୍ ହେଲା! WhatsApp ରେ ସିଧା ଫାଇଲ୍ ଆଟାଚ୍ କରି ପଠାନ୍ତୁ।`
-            : language === 'hi'
-            ? `✓ PDF "${fileName}" डाउनलोड हुआ! WhatsApp में सीधे फ़ाइल अटैच कर भेजें।`
-            : `✓ Exact PDF "${fileName}" downloaded! Attach it in WhatsApp to send.`
-        );
-      } else if (channel === 'telegram') {
-        openExternal(`https://t.me/share/url?url=${enc(' ')}&text=${enc(pdfAttachNote)}`);
-        setToastMsg(
-          language === 'or'
-            ? `✓ PDF "${fileName}" ଡାଉନଲୋଡ୍ ହେଲା! Telegram ରେ ସିଧା ଫାଇଲ୍ ଆଟାଚ୍ କରି ପଠାନ୍ତୁ।`
-            : language === 'hi'
-            ? `✓ PDF "${fileName}" डाउनलोड हुआ! Telegram में सीधे फ़ाइल अटैच कर भेजें।`
-            : `✓ Exact PDF "${fileName}" downloaded! Attach it in Telegram to send.`
-        );
-      } else if (channel === 'gmail') {
-        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${enc(shareTitle)}&body=${enc(pdfAttachNote)}`;
-        const win = window.open(gmailUrl, '_blank', 'noopener,noreferrer');
-        if (!win) {
-          window.location.href = `mailto:?subject=${enc(shareTitle)}&body=${enc(pdfAttachNote)}`;
-        }
-        setToastMsg(
-          language === 'or'
-            ? `✓ PDF "${fileName}" ଡାଉନଲୋଡ୍ ହେଲା! Gmail ରେ ଫାଇଲ୍ ଆଟାଚ୍ କରି ପଠାନ୍ତୁ।`
-            : language === 'hi'
-            ? `✓ PDF "${fileName}" डाउनलोड हुआ! Gmail में फ़ाइल अटैच कर भेजें।`
-            : `✓ Exact PDF "${fileName}" downloaded! Attach it in Gmail to send.`
-        );
-      } else {
-        setToastMsg(
-          language === 'or'
-            ? `✓ ${formatNumber(editionPageCount)}-ପୃଷ୍ଠା PDF "${fileName}" ଡାଉନଲୋଡ୍ ହେଲା! ଏବେ ଯେକୌଣସି ଆପ୍‌ରେ ସେୟାର କରନ୍ତୁ।`
-            : language === 'hi'
-            ? `✓ ${formatNumber(editionPageCount)}-पृष्ठ PDF "${fileName}" डाउनलोड हुआ! अब किसी भी ऐप में शेयर करें।`
-            : `✓ ${editionPageCount}-Page Royal PDF "${fileName}" ready to share!`
-        );
-      }
-      setTimeout(() => setToastMsg(null), 5000);
+      const blob = await milanPdfBlob();
+      // The sheet that follows needs no "making it" on the button behind it
+      setPdfBusy('none');
+      const how = await sharePdfBlob({ blob, fileName: pdfName(), title: shareTitle, caption: shareText() });
+      if (how !== 'cancelled') consumePanditIfNeeded();
     } catch (err) {
       console.error('Share PDF failed:', err);
       setToastMsg(
@@ -1008,7 +1022,16 @@ export const MilanMatchView: React.FC = () => {
   };
   const formatCoordinates = (loc: PlaceLocation) =>
     `${formatNumber(Math.abs(loc.latitude).toFixed(4))}°${loc.latitude < 0 ? 'S' : 'N'}, ${formatNumber(Math.abs(loc.longitude).toFixed(4))}°${loc.longitude < 0 ? 'W' : 'E'}`;
-  const formatBirthInfo = (dateIso: string, timeStr: string, tz: number) => {
+  /** 1943-05-10 -> 10 May 1943 */
+  const readableDate = (dateIso: string) => {
+    const [y, m, d] = dateIso.split('-').map(Number);
+    const month = MONTH_I18N[m - 1];
+    return month && y && d ? `${formatNumber(d)} ${month[language as 'or' | 'hi' | 'en'] || month.en} ${formatNumber(y)}` : formatNumber(dateIso);
+  };
+  const formatBirthInfo = (dateIso: string, timeStr: string, tz: number, timeUnknown?: boolean) => {
+    if (timeUnknown) {
+      return `${readableDate(dateIso)} • ${language === 'or' ? 'ସମୟ ଜଣା ନାହିଁ' : language === 'hi' ? 'समय पता नहीं' : 'time not known'}`;
+    }
     const tokens = (timeStr || '12:00:00').split(':').map(Number);
     const h24 = Number.isFinite(tokens[0]) && tokens[0] >= 0 && tokens[0] <= 23 ? Math.trunc(tokens[0]) : 12;
     const mVal = Number.isFinite(tokens[1]) && tokens[1] >= 0 && tokens[1] <= 59 ? Math.trunc(tokens[1]) : 0;
@@ -1016,12 +1039,13 @@ export const MilanMatchView: React.FC = () => {
     const isPm = h24 >= 12;
     const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
     const prahar = getVedicPraharShort(h24, language);
-    return `${formatNumber(dateIso)} • ${formatNumber(String(h12).padStart(2, '0'))}:${formatNumber(String(mVal).padStart(2, '0'))}:${formatNumber(String(sVal).padStart(2, '0'))} ${isPm ? 'PM' : 'AM'} (${prahar}, ${formatUtcOffset(tz)})`;
+    return `${readableDate(dateIso)} • ${formatNumber(String(h12).padStart(2, '0'))}:${formatNumber(String(mVal).padStart(2, '0'))}${sVal ? `:${formatNumber(String(sVal).padStart(2, '0'))}` : ''} ${isPm ? 'PM' : 'AM'} (${prahar}, ${formatUtcOffset(tz)})`;
   };
-  const groomLagnaLabel = `${tRashi(groomChart.ascendantSign)} · ${formatSignDMS(groomChart.ascendantDegree, false, formatNumber)}`;
-  const brideLagnaLabel = `${tRashi(brideChart.ascendantSign)} · ${formatSignDMS(brideChart.ascendantDegree, false, formatNumber)}`;
-  const groomBirthLabel = formatBirthInfo(groom.date, groom.time, groom.loc.timezone);
-  const brideBirthLabel = formatBirthInfo(bride.date, bride.time, bride.loc.timezone);
+  const lagnaUnsure = language === 'or' ? 'ଲଗ୍ନ ନିଶ୍ଚିତ ନୁହେଁ' : language === 'hi' ? 'लग्न पक्का नहीं' : 'Lagna not sure';
+  const groomLagnaLabel = groom.timeUnknown ? lagnaUnsure : `${tRashi(groomChart.ascendantSign)} · ${formatSignDMS(groomChart.ascendantDegree, false, formatNumber)}`;
+  const brideLagnaLabel = bride.timeUnknown ? lagnaUnsure : `${tRashi(brideChart.ascendantSign)} · ${formatSignDMS(brideChart.ascendantDegree, false, formatNumber)}`;
+  const groomBirthLabel = formatBirthInfo(groom.date, groom.time, resolveBirthTzOffset(groom.loc, groom.date, effectiveTime(groom)), groom.timeUnknown);
+  const brideBirthLabel = formatBirthInfo(bride.date, bride.time, resolveBirthTzOffset(bride.loc, bride.date, effectiveTime(bride)), bride.timeUnknown);
 
   const sevColor = (s: string) =>
     s === 'auspicious' || s === 'Excellent' ? 'from-emerald-500 to-green-400'
@@ -1029,46 +1053,66 @@ export const MilanMatchView: React.FC = () => {
     : s === 'mixed' || s === 'Average' ? 'from-orange-500 to-amber-400'
     : 'from-rose-500 to-red-400';
 
-  const shareBtn = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-dj-surface-2 border border-dj-line hover:border-dj-accent/50 hover:bg-dj-line/40 text-dj-text text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+
+
+  const T3 = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const manglikActive = result.doshaChecks.find(d => d.key === 'mangal');
+  const nadiActive = result.doshaChecks.find(d => d.key === 'nadi');
+  const activeDoshas = result.doshaChecks.filter(d => d.active && !d.cancelled);
+  const doshaUnsure = result.doshaChecks.some(d => d.unsure && d.key !== 'gotra');
+  /** The message that goes with the PDF: the result in words, without anyone's birth details. */
+  const shareText = () =>
+    milanShareText(language as 'or' | 'hi' | 'en', {
+      groom: result.groomName,
+      bride: result.brideName,
+      gun: formatNumber(gunText(result)),
+      outOf: formatNumber(36),
+      verdict: gunVaries(result) ? '' : tVerdict(result.verdict),
+      mangal: !manglikActive || manglikActive.unsure ? 'unsure' : !manglikActive.active ? 'none' : manglikActive.cancelled ? 'cancelled' : 'yes',
+      nadi: !nadiActive || nadiActive.unsure ? 'unsure' : !nadiActive.active ? 'none' : nadiActive.cancelled ? 'cancelled' : 'yes',
+      brand: entitlementService.getActiveAcharyaBranding(),
+    });
+  const verdictLabel = gunVaries(result) ? gunVariesLabel(language as 'or' | 'hi' | 'en') : tVerdict(result.verdict);
+  const scoreNote = plainScoreNote(result, language as 'or' | 'hi' | 'en');
+  const verdictTone: 'good' | 'accent' | 'bad' = gunVaries(result) ? 'accent' :
+    result.verdict === 'Excellent' || result.verdict === 'Very Good' ? 'good' : result.verdict === 'Average' ? 'accent' : 'bad';
+  const phoneChips: { id: string; label: string; tone: 'good' | 'bad' | 'muted' }[] = [];
+  if (manglikActive?.unsure) {
+    phoneChips.push({ id: 'mangal', label: T3('ମଙ୍ଗଳ: ନିଶ୍ଚିତ ନୁହେଁ', 'मंगल: पक्का नहीं', 'Manglik: not sure'), tone: 'muted' });
+  } else if (manglikActive) {
+    const on = manglikActive.active && !manglikActive.cancelled;
+    phoneChips.push({ id: 'mangal', label: on ? T3('ମଙ୍ଗଳ ଦୋଷ', 'मंगल दोष', 'Manglik dosha') : T3('ମଙ୍ଗଳ ଠିକ୍', 'मंगल ठीक', 'Manglik fine'), tone: on ? 'bad' : 'good' });
+  }
+  if (nadiActive?.unsure) {
+    phoneChips.push({ id: 'nadi', label: T3('ନାଡ଼ି: ନିଶ୍ଚିତ ନୁହେଁ', 'नाड़ी: पक्का नहीं', 'Nadi: not sure'), tone: 'muted' });
+  } else if (nadiActive) {
+    const on = nadiActive.active && !nadiActive.cancelled;
+    phoneChips.push({ id: 'nadi', label: on ? T3('ନାଡ଼ି ଦୋଷ', 'नाड़ी दोष', 'Nadi dosha') : T3('ନାଡ଼ି ଠିକ୍', 'नाड़ी ठीक', 'Nadi fine'), tone: on ? 'bad' : 'good' });
+  }
 
   // ---- Zero-Overlap Hero Score Ring (Clean Flat 188x188 ViewBox) ----
-  const loveAnalysis = result.loveMarriageAnalysis;
-  const activeHeroPct =
-    matchMode === 'love' && loveAnalysis
-      ? Math.max(0, Math.min(100, loveAnalysis.soulmateScore))
-      : Math.max(0, Math.min(100, result.compatibilityIndex));
+  // The ring shows the 36-gun Ashtakoot share only (no composite or "soulmate" index since 19 Dec 2026)
+  const activeHeroPct = Math.max(0, Math.min(100, Math.round((gunSure(result) / 36) * 100)));
   const ringR = 76;
   const ringC = 2 * Math.PI * ringR;
   const ringOffset = ringC * (1 - activeHeroPct / 100);
 
-  const domIcon: Record<string, React.FC<{ className?: string }>> = {
-    love: Heart, marriage: HeartHandshake, health: Activity, wealth: Briefcase,
-    progeny: Baby, family: Home, career: TrendingUp, spiritual: Sun,
-  };
-
   const showOnboardingBanner = (!groom.name.trim() && !bride.name.trim()) || isSampleCouple;
 
-  const editionTabs: {
-    id: MilanPdfEdition;
-    badge: { or: string; hi: string; en: string };
-    priceTag: { or: string; hi: string; en: string };
-  }[] = [
-    {
-      id: 'summary_1p',
-      badge: { or: '୧P ସାରାଂଶ', hi: '१P सारांश', en: '1P Summary' },
-      priceTag: { or: 'ମାଗଣା (୧ ବିଜ୍ଞାପନ)', hi: 'मुफ्त (१ विज्ञापन)', en: 'Free (1 Ad)' },
-    },
-    {
-      id: 'love_2p',
-      badge: { or: '୨P ପ୍ରେମ ଓ ପରିବାର', hi: '२P प्रेम व परिवार', en: '2P Love & Family' },
-      priceTag: { or: '₹୨୯ ରିପୋର୍ଟ', hi: '₹२९ रिपोर्ट', en: '₹29 Report' },
-    },
-    {
-      id: 'grantha_4p',
-      badge: { or: '୪P ରାଜକୀୟ ଗ୍ରନ୍ଥ', hi: '४P शाही ग्रंथ', en: '4P Full Grantha' },
-      priceTag: { or: '₹୭୯ ସମ୍ପୂର୍ଣ୍ଣ', hi: '₹७९ संपूर्ण', en: '₹79 Complete' },
-    },
-  ];
+  const pickEdition = (id: MilanPdfEdition) => {
+    setPdfEdition(id);
+    if (id === 'love_2p') setPdfTheme('rose_prem');
+  };
+  const planPrice = (sku: 'milan_love_cert_29' | 'pdf_milan_3p' | 'kundali_pandit_print_5') => {
+    const plan = getPlanBySku(sku);
+    return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
+  };
+  const editionTag = (id: MilanPdfEdition): { text: string; ready: boolean } | null => {
+    if (isAppAllFree()) return null;
+    if (entitlementService.getMilanPdfAccess(id, milanPairKey).allowed) return { text: T3('✓ ଖୋଲା ଅଛି', '✓ खुला है', '✓ Unlocked'), ready: true };
+    if (id === 'summary_1p') return { text: T3('୧ ବିଜ୍ଞାପନ ଦେଖି ମାଗଣା', '१ विज्ञापन देखकर मुफ़्त', 'Free with 1 ad'), ready: false };
+    return { text: planPrice(id === 'love_2p' ? 'milan_love_cert_29' : 'pdf_milan_3p'), ready: false };
+  };
 
   const secOnboarding = (
     <>
@@ -1096,7 +1140,7 @@ export const MilanMatchView: React.FC = () => {
                       ? 'अखिल भारतीय वैदिक कुण्डली मिलान एवं प्रेम विवाह अनुकूलता (१९००–२१५०)'
                       : 'All-India Vedic Kundali Milan & Love Marriage Compatibility (1900–2150)')}
               </p>
-              <p className="text-[10.5px] text-dj-text/85">
+              <p className="text-[0.6875rem] text-dj-text/85">
                 {language === 'or'
                   ? '୩୬ ରାଜ୍ୟ ଓ ୭୭୮ ଜିଲ୍ଲା • ପ୍ରେମ ବିବାହ, ଆନ୍ତଃ-ଜାତି ଓ ପାରମ୍ପରିକ ୩୬-ଗୁଣ ମେଳକ, ଗ୍ରହ ଗଣନା ସହିତ'
                   : language === 'hi'
@@ -1167,10 +1211,10 @@ export const MilanMatchView: React.FC = () => {
             <Heart className="w-4 h-4 shrink-0 fill-current" />
             <span>
               {language === 'or'
-                ? 'ପ୍ରେମ ବିବାହ ଓ ପରିବାର ସମ୍ମତି (Love Sync)'
+                ? 'ପ୍ରେମ ବିବାହ'
                 : language === 'hi'
-                ? 'प्रेम विवाह व परिवार सहमति (Love Sync)'
-                : 'Love Marriage & Couple Sync'}
+                ? 'प्रेम विवाह'
+                : 'Love marriage'}
             </span>
           </button>
         </div>
@@ -1223,10 +1267,10 @@ export const MilanMatchView: React.FC = () => {
             <Crown className="w-3.5 h-3.5 text-dj-accent" />
             <span>
               {language === 'or'
-                ? '💍 ବିବାହ ଓ ନିର୍ବନ୍ଧ କାର୍ଡ + 3D ଭିଡିଓ'
+                ? '💍 ବିବାହ ଓ ନିର୍ବନ୍ଧ କାର୍ଡ ଓ ଭିଡିଓ'
                 : language === 'hi'
-                ? '💍 विवाह व सगाई कार्ड + 9:16 3D वीडियो'
-                : '💍 Wedding & Ring Cards + 9:16 Video'}
+                ? '💍 विवाह व सगाई कार्ड और वीडियो'
+                : '💍 Wedding & engagement cards and video'}
             </span>
           </button>
         </div>
@@ -1236,30 +1280,30 @@ export const MilanMatchView: React.FC = () => {
 
   const secLaunchpad = (
     <>
-      {/* ============ ROYAL WEDDING & RING CEREMONY CARD + 9:16 VIDEO STUDIO LAUNCHPAD ============ */}
+      {/* ============ WEDDING CARD AND VIDEO MAKER (wide screens) ============ */}
       <div
         data-testid="milan-wedding-studio-launchpad"
         className="rounded-2xl border border-amber-400/35 bg-dj-surface px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-3"
       >
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-[9.5px] font-black text-dj-accent uppercase">
-              {language === 'or' ? 'ନୂଆ • ୭ ଉତ୍ସବ + 9:16 3D ଭିଡିଓ' : language === 'hi' ? 'नया • ७ उत्सव + 9:16 3D वीडियो' : 'NEW • 7 CEREMONIES + 9:16 3D VIDEO'}
+            <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-[0.6875rem] font-black text-dj-accent uppercase">
+              {T3('ବିବାହ କାର୍ଡ', 'विवाह कार्ड', 'Wedding card')}
             </span>
             <span className="text-xs sm:text-sm font-black text-dj-accent">
               {language === 'or'
-                ? 'ଶୁଭ ବିବାହ ଓ ନିର୍ବନ୍ଧ (Sagai) ଡିଜିଟାଲ୍ କାର୍ଡ, ୩-ପୃଷ୍ଠା PDF ଓ 9:16 3D ଭିଡିଓ ଷ୍ଟୁଡିଓ'
+                ? 'ବିବାହ କାର୍ଡ ଓ ଭିଡିଓ ତିଆରି କରନ୍ତୁ'
                 : language === 'hi'
-                ? 'सगाई से विवाह तक शाही डिजिटल कार्ड्स, ३-पृष्ठ पत्रिका PDF व 9:16 3D वीडियो स्टूडियो'
-                : 'Ring Ceremony to Shubha Vivaha Cards, 3-Page Booklet PDF & 9:16 3D Video Studio'}
+                ? 'शादी का कार्ड और वीडियो बनाएँ'
+                : 'Make the wedding card and video'}
             </span>
           </div>
-          <p className="text-[10.5px] text-dj-text/85">
+          <p className="text-[0.6875rem] text-dj-text/85">
             {language === 'or'
-              ? 'ରିଙ୍ଗ୍ ସେରେମନି • Save the Date • ହଳଦୀ • ସଙ୍ଗୀତ • ବରଯାତ୍ରୀ • ବିବାହ ଓ ରିସେପ୍ସନ୍ — ମ୍ୟାପ୍ QR ଓ ନିଜ ଗୀତ ସହିତ!'
+              ? `${formatNumber(VIVAH_LOOKS.length)}ଟି ଡିଜାଇନ୍, ପ୍ରତି ଅତିଥିଙ୍କ ନାମରେ କାର୍ଡ, ସଙ୍ଗୀତ ସହ ଭିଡିଓ ଓ PDF`
               : language === 'hi'
-              ? 'रिंग सेरेमनी • सेव द डेट • हल्दी • संगीत • बारात • विवाह व रिसेप्शन — गूगल मैप QR व निज फ़ोन गाने सहित!'
-              : 'Ring Ceremony • Save Date • Haldi • Sangeet • Baraat • Panigrahan & Reception — with Maps QR & Own Song!'}
+              ? `${formatNumber(VIVAH_LOOKS.length)} डिज़ाइन, हर मेहमान के नाम से कार्ड, संगीत वाला वीडियो और PDF`
+              : `${VIVAH_LOOKS.length} designs, each guest by name, a video with music and a PDF`}
           </p>
         </div>
         <button
@@ -1267,247 +1311,39 @@ export const MilanMatchView: React.FC = () => {
           onClick={openWeddingMaker}
           className="shrink-0 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-400 to-rose-400 text-slate-950 px-4 py-2 text-xs font-black shadow-lg hover:brightness-105 cursor-pointer transition"
         >
-          {language === 'or' ? '✨ କାର୍ଡ ଓ ଭିଡିଓ ତିଆରି କରନ୍ତୁ' : language === 'hi' ? '✨ विवाह कार्ड व वीडियो बनाएँ' : '✨ Create Cards & 3D Video'}
+          {language === 'or' ? '✨ କାର୍ଡ ଓ ଭିଡିଓ ତିଆରି କରନ୍ତୁ' : language === 'hi' ? '✨ विवाह कार्ड व वीडियो बनाएँ' : '✨ Make the card and video'}
         </button>
       </div>
     </>
   );
 
-  const exportColumn = (
-          <div className="min-w-0 md:col-span-2 xl:col-span-1 space-y-3">
-            <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-dj-accent/20 bg-dj-surface-2 p-3.5 sm:flex-row sm:justify-between">
-              <div className="text-center sm:text-left">
-                <div className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-dj-muted">{t('total_score')}</div>
-                <div className="font-serif text-2xl sm:text-3xl font-extrabold leading-none text-dj-accent">
-                  {formatNumber(result.totalScore)} <span className="text-sm font-medium text-dj-muted">/ {formatNumber(36)}</span>
-                  <span className="ml-1.5 text-xs font-sans font-bold text-dj-accent/80">({formatNumber(result.percentage)}%)</span>
-                </div>
-              </div>
-              <div
-                className={`inline-flex max-w-full items-center justify-center rounded-full px-3.5 py-1.5 text-center text-[10px] font-black leading-tight shadow-lg sm:text-[11px] ${
-                  matchMode === 'love' && loveAnalysis
-                    ? 'bg-gradient-to-r from-pink-500 via-rose-400 to-amber-300 text-cosmic-950'
-                    : `bg-gradient-to-r ${sevColor(result.verdict)} text-cosmic-950 uppercase`
-                }`}
-              >
-                {matchMode === 'love' && loveAnalysis ? pick(loveAnalysis.verdictBadge) : tVerdict(result.verdict)}
-              </div>
-            </div>
-
-            {/* 3 PDF Edition Selector Pills (Free 1P Ad • ₹29 2P Love • ₹79 4P Grantha) */}
-            <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-dj-line bg-dj-surface-2 p-1.5">
-              {editionTabs.map(ed => {
-                const active = pdfEdition === ed.id;
-                const unlocked = entitlementService.getMilanPdfAccess(ed.id, milanPairKey).allowed;
-                return (
-                  <button
-                    key={ed.id}
-                    type="button"
-                    data-testid={`milan-edition-${ed.id}`}
-                    onClick={() => {
-                      setPdfEdition(ed.id);
-                      if (ed.id === 'love_2p') setPdfTheme('rose_prem');
-                    }}
-                    className={`rounded-xl px-2 py-1.5 text-center transition cursor-pointer border ${
-                      active
-                        ? 'border-dj-accent bg-dj-accent/20 text-dj-accent shadow'
-                        : 'border-transparent bg-dj-surface-2 text-dj-text/85 hover:bg-dj-line/30'
-                    }`}
-                  >
-                    <div className="text-[10px] font-black truncate">{pick(ed.badge)}</div>
-                    <div className={`text-[9px] font-bold truncate ${unlocked ? 'text-dj-good' : 'text-dj-accent/90'}`}>
-                      {unlocked
-                        ? (language === 'or' ? '✓ ଅନଲକ୍' : language === 'hi' ? '✓ अनलॉक' : '✓ Ready')
-                        : pick(ed.priceTag)}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Primary Action CTAs */}
-            <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start xl:justify-end">
-              <button
-                type="button"
-                onClick={downloadPdf}
-                disabled={pdfBusy !== 'none'}
-                className="group relative flex min-h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 via-cosmic-gold to-yellow-400 px-4 py-2 text-[11px] font-black uppercase tracking-wide text-cosmic-950 shadow-lg shadow-amber-500/20 transition-all hover:shadow-amber-500/40 hover:scale-[1.02] active:scale-95 sm:text-xs cursor-pointer"
-              >
-                {pdfBusy === 'download' ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-cosmic-950" />
-                ) : (
-                  <Download className="w-4 h-4 relative text-cosmic-950" />
-                )}
-                <span>
-                  {pdfBusy === 'download'
-                    ? (language === 'or' ? 'ତିଆରି ହେଉଛି...' : language === 'hi' ? 'बन रहा है...' : 'Building...')
-                    : currentPdfAccess.allowed
-                    ? (language === 'or' ? 'PDF ଡାଉନଲୋଡ୍' : language === 'hi' ? 'PDF डाउनलोड' : 'Download PDF')
-                    : pdfEdition === 'summary_1p'
-                    ? (language === 'or' ? 'ମାଗଣା ୧P PDF' : language === 'hi' ? 'मुफ्त १P PDF' : 'Free 1P PDF')
-                    : pdfEdition === 'love_2p'
-                    ? (language === 'or' ? '₹୨୯ ପ୍ରେମ PDF' : language === 'hi' ? '₹२९ प्रेम PDF' : '₹29 Love PDF')
-                    : (language === 'or' ? '₹୭୯ ଗ୍ରନ୍ଥ PDF' : language === 'hi' ? '₹७९ ग्रंथ PDF' : '₹79 Grantha PDF')}
-                </span>
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/15 text-cosmic-950">
-                  A4 · {formatNumber(editionPageCount)}P
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsPrintOpen(true)}
-                className="group relative flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text shadow-lg transition-all hover:border-dj-accent/30 hover:bg-dj-line/40 active:scale-95 cursor-pointer"
-              >
-                <BookOpen className="w-4 h-4 text-dj-accent" />
-                <span>{language === 'or' ? 'ବହି ଭଳି ଦେଖନ୍ତୁ' : language === 'hi' ? 'किताब में देखें' : 'See as a book'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={executePrint}
-                className="group relative flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text shadow-lg transition-all hover:border-dj-accent/40 hover:bg-dj-line/40 active:scale-95 cursor-pointer"
-              >
-                <Printer className="w-4 h-4 text-dj-accent" />
-                <span>{language === 'or' ? 'ପ୍ରିଣ୍ଟ' : language === 'hi' ? 'प्रिंट' : 'Print'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => sharePdfVia('native')}
-                disabled={pdfBusy !== 'none'}
-                className="group relative flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-3 py-2 text-xs font-bold text-cosmic-950 shadow-lg shadow-emerald-500/20 transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-60 cursor-pointer"
-              >
-                {pdfBusy === 'share' ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-cosmic-950" />
-                ) : (
-                  <Send className="w-4 h-4 text-cosmic-950" />
-                )}
-                <span>{language === 'or' ? 'ସେୟାର PDF' : language === 'hi' ? 'शेयर PDF' : 'Share PDF'}</span>
-              </button>
-            </div>
-
-            {/* Direct Share Row + Pandit ₹99 Pack Button */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-dj-line/[0.08] pt-2.5 md:justify-start xl:justify-end">
-              <button type="button" disabled={pdfBusy !== 'none'} className={shareBtn} onClick={() => sharePdfVia('whatsapp')}>
-                <MessageCircle className="w-3.5 h-3.5 text-dj-good" />
-                <span>WhatsApp PDF</span>
-              </button>
-              <button type="button" disabled={pdfBusy !== 'none'} className={shareBtn} onClick={() => sharePdfVia('telegram')}>
-                <Send className="w-3.5 h-3.5 text-dj-info" />
-                <span>Telegram PDF</span>
-              </button>
-              <button type="button" disabled={pdfBusy !== 'none'} className={shareBtn} onClick={() => sharePdfVia('gmail')}>
-                <Mail className="w-3.5 h-3.5 text-dj-bad" />
-                <span>Gmail PDF</span>
-              </button>
-              <button
-                type="button"
-                data-testid="milan-pandit-pack-btn"
-                onClick={() => setPanditPanelOpen(v => !v)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 hover:bg-amber-500/25 text-dj-accent text-[11px] font-extrabold transition-all cursor-pointer"
-              >
-                <Building2 className="w-3.5 h-3.5 text-dj-accent" />
-                <span>
-                  {panditQuota.hasUnlimited
-                    ? (language === 'or' ? 'ଆଚାର୍ଯ୍ୟ ଷ୍ଟୁଡିଓ' : language === 'hi' ? 'आचार्य स्टूडियो' : 'Acharya Studio')
-                    : panditQuota.remaining > 0
-                    ? (language === 'or'
-                        ? `ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)}/${formatNumber(panditQuota.total)})`
-                        : language === 'hi'
-                        ? `पंडित पैक (${formatNumber(panditQuota.remaining)}/${formatNumber(panditQuota.total)})`
-                        : `Pandit Pack (${panditQuota.remaining}/${panditQuota.total})`)
-                    : (language === 'or' ? 'ପଣ୍ଡିତ ୫-ପ୍ରିଣ୍ଟ ₹୯୯' : language === 'hi' ? 'पंडित ५-प्रिंट ₹९९' : 'Pandit 5-Pack ₹99')}
-                </span>
-              </button>
-            </div>
-          </div>
-  );
-
-  const panditPanel = (
-    <>
-        {/* Collapsible Pandit / Marriage-Bureau Co-Branded Print Studio Panel */}
-        {panditPanelOpen && (
-          <div
-            data-testid="milan-pandit-studio-panel"
-            className="mt-4 rounded-2xl border border-amber-400/35 bg-dj-surface-2 p-4 space-y-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h4 className="text-xs sm:text-sm font-black text-dj-accent flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-dj-accent" />
-                  {isAppAllFree()
-                    ? (language === 'or' ? 'ପଣ୍ଡିତ / ଜ୍ୟୋତିଷ / ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ପ୍ରିଣ୍ଟ ଷ୍ଟୁଡିଓ' : language === 'hi' ? 'पंडित / ज्योतिष / मैरिज ब्यूरो प्रिंट स्टूडियो' : 'Pandit / Astrologer / Marriage-Bureau Print Studio')
-                    : language === 'or'
-                    ? 'ପଣ୍ଡିତ / ଜ୍ୟୋତିଷ / ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ୫-ପ୍ରିଣ୍ଟ ଷ୍ଟୁଡିଓ (₹୯୯)'
-                    : language === 'hi'
-                    ? 'पंडित / ज्योतिष / मैरिज ब्यूरो ५-प्रिंट स्टूडियो (₹९९)'
-                    : 'Pandit / Astrologer / Marriage-Bureau 5-Match Print Studio (₹99)'}
-                </h4>
-                <p className="text-[10.5px] text-dj-text/85">
-                  {language === 'or'
-                    ? 'PDF ଓ ପ୍ରିଣ୍ଟରେ ଆପଣଙ୍କ ସଂସ୍ଥା ନାମ, ଫୋନ୍ ଓ ସ୍କାନ୍-ଯୋଗ୍ୟ QR ସହ ଦିବ୍ୟଜ୍ୟୋତି ଆପ୍ ଚିହ୍ନ ରହିବ'
-                    : language === 'hi'
-                    ? 'PDF व प्रिंट पर आपके केंद्र का नाम, फ़ोन व स्कैन-योग्य QR के साथ दिव्यज्योति ऐप का चिह्न रहेगा'
-                    : 'Prints your Marriage Bureau / Jyotish Kendra name, phone & scannable QR alongside the DivyaJyoti app mark'}
-                </p>
-              </div>
-              {!panditQuota.hasUnlimited && (
-                <button
-                  type="button"
-                  onClick={triggerPanditPackPurchase}
-                  className="rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 px-3.5 py-2 text-xs font-black text-cosmic-950 shadow hover:scale-[1.02] transition cursor-pointer"
-                >
-                  {language === 'or'
-                    ? `+୫ ପ୍ରିଣ୍ଟ କିଣନ୍ତୁ ₹୯୯ (ବାକି: ${formatNumber(panditQuota.remaining)})`
-                    : language === 'hi'
-                    ? `+५ प्रिंट लें ₹९९ (शेष: ${formatNumber(panditQuota.remaining)})`
-                    : `Buy +5 Match Prints ₹99 (Left: ${panditQuota.remaining})`}
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              <input
-                type="text"
-                maxLength={50}
-                value={panditQuota.profile.studioName}
-                onChange={e => entitlementService.updateKundaliPanditProfile({ studioName: e.target.value, enabled: true })}
-                placeholder={language === 'or' ? 'ଜ୍ୟୋତିଷ କେନ୍ଦ୍ର / ବ୍ୟୁରୋ ନାମ' : language === 'hi' ? 'ज्योतिष केंद्र / ब्यूरो नाम' : 'Marriage Bureau / Studio Name'}
-                className="rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text outline-none focus:border-amber-400"
-              />
-              <input
-                type="text"
-                maxLength={45}
-                value={panditQuota.profile.astrologerName}
-                onChange={e => entitlementService.updateKundaliPanditProfile({ astrologerName: e.target.value, enabled: true })}
-                placeholder={language === 'or' ? 'ପଣ୍ଡିତ / ଆଚାର୍ଯ୍ୟଙ୍କ ନାମ' : language === 'hi' ? 'पंडित / आचार्य का नाम' : 'Pandit / Counselor Name'}
-                className="rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text outline-none focus:border-amber-400"
-              />
-              <input
-                type="text"
-                maxLength={25}
-                value={panditQuota.profile.phone}
-                onChange={e => entitlementService.updateKundaliPanditProfile({ phone: e.target.value, enabled: true })}
-                placeholder={language === 'or' ? 'WhatsApp / ଫୋନ୍ ନମ୍ବର' : language === 'hi' ? 'WhatsApp / फ़ोन नंबर' : 'WhatsApp / Phone Number'}
-                className="rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text outline-none focus:border-amber-400"
-              />
-              <input
-                type="text"
-                maxLength={60}
-                value={panditQuota.profile.address}
-                onChange={e => entitlementService.updateKundaliPanditProfile({ address: e.target.value, enabled: true })}
-                placeholder={language === 'or' ? 'ସହର ଓ ରାଜ୍ୟ' : language === 'hi' ? 'शहर व राज्य' : 'City & State'}
-                className="rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text outline-none focus:border-amber-400"
-              />
-            </div>
-          </div>
-        )}
-    </>
+  const secPdf = (
+    <MilanPdfStudio
+      language={language as 'or' | 'hi' | 'en'}
+      formatNumber={formatNumber}
+      edition={pdfEdition}
+      onEdition={pickEdition}
+      editionTag={editionTag}
+      theme={pdfTheme}
+      themes={PDF_THEME_SWATCHES}
+      onTheme={setPdfTheme}
+      busy={pdfBusy}
+      onBook={(ownPage) => { setBookOnOwnPage(ownPage === true); setIsPrintOpen(true); }}
+      onSave={() => void downloadPdf()}
+      onShare={() => void sharePdf()}
+      onPrint={executePrint}
+      brand={brandProfile}
+      onBrand={updateBrand}
+      brandPack={panditQuota.hasUnlimited ? null : {
+        text: `${T3('ନିଜ ନାମ ସହ ୫ ପ୍ରିଣ୍ଟ', 'अपने नाम वाले ५ प्रिंट', '5 prints with your name')} ${planPrice('kundali_pandit_print_5')} (${T3('ବାକି', 'बाकी', 'left')}: ${formatNumber(panditQuota.remaining)})`,
+        onBuy: () => void triggerPanditPackPurchase(),
+      }}
+    />
   );
 
   const secHero = (
     <>
-      {/* ============ HERO SCORE & EXPORT STUDIO ============ */}
+      {/* ============ HERO SCORE ============ */}
       <div
         className={`relative isolate overflow-hidden rounded-[2rem] border p-4 shadow-[0_24px_70px_-30px_rgba(217,119,6,0.42)] sm:p-6 lg:p-8 ${
           matchMode === 'love' ? 'border-pink-400/35' : 'border-dj-accent/30'
@@ -1519,64 +1355,46 @@ export const MilanMatchView: React.FC = () => {
               : 'radial-gradient(circle at 86% 12%, rgb(var(--dj-accent) / 0.14), rgb(var(--dj-accent) / 0) 44%), radial-gradient(circle at 18% 92%, rgb(var(--dj-pink) / 0.1), rgb(var(--dj-pink) / 0) 48%), rgb(var(--dj-surface))',
         }}
       >
-        <div className="relative grid grid-cols-1 items-center gap-5 md:grid-cols-[minmax(0,1fr)_minmax(210px,0.78fr)] md:gap-x-6 md:gap-y-5 xl:grid-cols-[minmax(0,1fr)_200px_minmax(315px,0.95fr)] xl:gap-7">
+        <div className="relative grid grid-cols-1 items-center gap-5 md:grid-cols-[minmax(0,1fr)_minmax(210px,0.78fr)] md:gap-x-6 md:gap-y-5">
           <div className="min-w-0 text-center md:text-left">
-            <div className="mb-3 flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-dj-accent sm:text-xs md:justify-start">
+            <div className="mb-3 flex items-center justify-center gap-2 text-[0.6875rem] font-bold uppercase tracking-[0.2em] text-dj-accent sm:text-xs md:justify-start">
               <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-dj-accent/30 bg-dj-accent/15 shadow-inner">
                 <Sparkles className="h-3.5 w-3.5" />
               </span>
               <span>
                 {matchMode === 'love'
                   ? (language === 'or'
-                      ? 'ପ୍ରେମ ବିବାହ, ଆତ୍ମୀୟତା ଓ ପରିବାର ସମ୍ମତି ବିଶ୍ଳେଷଣ'
+                      ? 'ପ୍ରେମ ବିବାହ ପାଇଁ ଗୁଣ ମେଳକ'
                       : language === 'hi'
-                      ? 'प्रेम विवाह, आत्मीयता व परिवार सहमति विश्लेषण'
-                      : 'Love Marriage, Soulmate & Family-Approval Analysis')
+                      ? 'प्रेम विवाह के लिए गुण मिलान'
+                      : 'Guna match for a love marriage')
                   : t('milan_title')}
               </span>
             </div>
             <h2 className="flex flex-col items-center gap-1.5 break-words text-3xl font-black leading-tight text-dj-text sm:text-4xl md:flex-row md:flex-wrap md:items-center md:gap-2.5">
-              <span className="max-w-full bg-gradient-to-r from-sky-300 to-sky-100 bg-clip-text text-transparent">{result.groomName}</span>
+              <span className="max-w-full text-dj-info">{result.groomName}</span>
               <Heart className="h-5 w-5 text-dj-pink fill-pink-400/30 sm:h-6 sm:w-6" />
-              <span className="max-w-full bg-gradient-to-r from-pink-300 to-rose-100 bg-clip-text text-transparent">{result.brideName}</span>
+              <span className="max-w-full text-dj-pink">{result.brideName}</span>
             </h2>
             <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-dj-text/85 md:mx-0">
-              {matchMode === 'love' && loveAnalysis
-                ? pick(loveAnalysis.parentsReassurance)
-                : t('milan_subtitle')}
+              {t('milan_subtitle')}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 md:justify-start">
-              <span className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/12 px-3 py-1.5 text-[10px] font-bold leading-relaxed text-dj-info sm:text-[11px]">
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/12 px-3 py-1.5 text-[0.6875rem] font-bold leading-relaxed text-dj-info sm:text-[11px]">
                 <span aria-hidden="true">☾</span>
                 <span className="min-w-0">{result.groomName}: {tNakshatra(result.groomMoon.nakshatra)}-{formatNumber(result.groomMoon.pada)} <span className="text-dj-info/60">·</span> {tRashi(result.groomMoon.sign)}</span>
               </span>
-              <span className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-pink-400/30 bg-pink-500/12 px-3 py-1.5 text-[10px] font-bold leading-relaxed text-dj-pink sm:text-[11px]">
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-pink-400/30 bg-pink-500/12 px-3 py-1.5 text-[0.6875rem] font-bold leading-relaxed text-dj-pink sm:text-[11px]">
                 <span aria-hidden="true">☾</span>
                 <span className="min-w-0">{result.brideName}: {tNakshatra(result.brideMoon.nakshatra)}-{formatNumber(result.brideMoon.pada)} <span className="text-dj-pink/60">·</span> {tRashi(result.brideMoon.sign)}</span>
               </span>
             </div>
-            {/* Transparent Mathematical Breakdown Pills */}
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-bold md:justify-start">
-              <span className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-dj-accent">
-                {language === 'or' ? 'ଅଷ୍ଟକୂଟ' : language === 'hi' ? 'अष्टकूट' : 'Ashtakoot'}: {formatNumber(result.percentage)}%
-              </span>
-              {result.navamshaCompatibility && (
-                <span className="rounded-lg border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-1 text-dj-info">
-                  D9 {language === 'or' ? 'ନବାଂଶ' : language === 'hi' ? 'नवांश' : 'Navamsha'}: {formatNumber(result.navamshaCompatibility.score)}%
-                </span>
-              )}
-              {loveAnalysis && (
-                <span className="rounded-lg border border-pink-400/30 bg-pink-500/15 px-2.5 py-1 text-dj-pink">
-                  {language === 'or' ? 'ଜୈମିନୀ UL-DK' : language === 'hi' ? 'जैमिनी UL-DK' : 'Jaimini UL-DK'}: {formatNumber(loveAnalysis.upapadaDarakarakaSync.score)}%
-                </span>
-              )}
-              {result.indexBreakdown && (
-                <span className={`rounded-lg border px-2.5 py-1 ${result.indexBreakdown.activeDoshaCount > 0 ? 'border-amber-400/30 bg-amber-500/10 text-dj-accent' : 'border-emerald-400/30 bg-emerald-500/10 text-dj-good'}`}>
-                  {result.indexBreakdown.activeDoshaCount > 0
-                    ? `${language === 'or' ? 'ପରିହାର ଯୋଗ୍ୟ' : language === 'hi' ? 'परिहार योग्य' : 'Remedy Guided'} (−${formatNumber(result.indexBreakdown.doshaPenalty)}%)`
-                    : (language === 'or' ? 'ପ୍ରମୁଖ ଦୋଷ ମୁକ୍ତ' : language === 'hi' ? 'प्रमुख दोष मुक्त' : 'Dosha Clear')}
-                </span>
-              )}
+            {/* Manglik and Nadi at a glance */}
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[0.6875rem] font-bold md:justify-start">
+              <span className={`rounded-lg bg-gradient-to-r ${sevColor(gunVaries(result) ? 'Average' : result.verdict)} px-2.5 py-1 text-cosmic-950`}>{verdictLabel}</span>
+              {phoneChips.map(c => (
+                <span key={c.id} className={`rounded-lg border border-dj-line px-2.5 py-1 ${c.tone === 'good' ? 'bg-dj-good/15 text-dj-good' : c.tone === 'bad' ? 'bg-dj-bad/15 text-dj-bad' : 'bg-dj-surface-2 text-dj-muted'}`}>{c.label}</span>
+              ))}
             </div>
           </div>
 
@@ -1611,35 +1429,24 @@ export const MilanMatchView: React.FC = () => {
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
                 <div className="font-serif text-3xl sm:text-4xl font-black leading-none tracking-tight text-dj-accent">
-                  {formatNumber(activeHeroPct)}
-                  <span className="text-base ml-0.5">%</span>
+                  {gunVaries(result) ? <span className="whitespace-nowrap text-2xl">{formatNumber(gunText(result))}</span> : <>{formatNumber(activeHeroPct)}<span className="text-base ml-0.5">%</span></>}
                 </div>
-                <div className="mt-1.5 text-[9.5px] font-extrabold leading-tight text-dj-text max-w-[116px]">
-                  {matchMode === 'love'
-                    ? (language === 'or' ? 'ପ୍ରେମ ଆତ୍ମୀୟତା' : language === 'hi' ? 'प्रेम आत्मीयता' : 'Soulmate Sync')
-                    : (language === 'or' ? 'ସମଗ୍ର ସୂଚକ' : language === 'hi' ? 'समग्र सूचक' : 'Holistic Index')}
+                <div className="mt-1.5 text-[0.6875rem] font-extrabold leading-tight text-dj-text max-w-[116px]">
+                  {language === 'or' ? 'ଅଷ୍ଟକୂଟ ଗୁଣ' : language === 'hi' ? 'अष्टकूट गुण' : 'Ashtakoot gun'}
                 </div>
               </div>
             </div>
-            <div className="mt-1.5 text-[9.5px] text-dj-muted text-center leading-snug">
-              {matchMode === 'love'
-                ? (language === 'or'
-                    ? 'ଶୁକ୍ର-ମଙ୍ଗଳ + D9 + ଜୈମିନୀ UL'
-                    : language === 'hi'
-                    ? 'शुक्र-मंगल + D9 + जैमिनी UL'
-                    : 'Shukra-Mangala + D9 + Jaimini UL')
-                : (language === 'or'
-                    ? `ଗୁଣ ${formatNumber(result.percentage)}% + କ୍ଷେତ୍ର − ଦୋଷ`
-                    : language === 'hi'
-                    ? `गुण ${formatNumber(result.percentage)}% + क्षेत्र − दोष`
-                    : `Guna ${result.percentage}% + Domains − Dosha`)}
+            <div className="mt-1.5 text-[0.6875rem] text-dj-muted text-center leading-snug">
+              {language === 'or'
+                ? `${formatNumber(gunText(result))} / ${formatNumber(36)} ଗୁଣ`
+                : language === 'hi'
+                ? `${formatNumber(gunText(result))} / ${formatNumber(36)} गुण`
+                : `${gunText(result)} / 36 gun`}
             </div>
+            {scoreNote && <div className="mt-1 text-center text-[0.6875rem] leading-snug text-dj-muted">{formatNumber(scoreNote)}</div>}
           </div>
 
-          {exportColumn}
         </div>
-
-        {panditPanel}
       </div>
     </>
   );
@@ -1676,50 +1483,28 @@ export const MilanMatchView: React.FC = () => {
           </button>
         </div>
 
-        {/* 4 PDF Color Theme Swatches */}
-        <div data-testid="milan-pdf-theme-picker" className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-dj-muted mr-1">
-            <Palette className="w-3.5 h-3.5 text-dj-accent" />
-            {language === 'or' ? 'PDF ରଙ୍ଗ:' : language === 'hi' ? 'PDF रंग:' : 'PDF Theme:'}
-          </span>
-          {PDF_THEME_SWATCHES.map(sw => (
-            <button
-              key={sw.id}
-              type="button"
-              onClick={() => setPdfTheme(sw.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold border transition cursor-pointer ${
-                pdfTheme === sw.id
-                  ? 'border-dj-accent bg-dj-accent/15 text-dj-accent shadow'
-                  : 'border-dj-line bg-dj-surface-2 text-dj-text/85 hover:border-dj-line'
-              }`}
-            >
-              <span className={`h-2.5 w-2.5 rounded-full bg-gradient-to-br ${sw.dot}`} />
-              <span>{pick(sw.label)}</span>
-            </button>
-          ))}
-        </div>
-
         {savedMatches.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 w-full pt-1.5 border-t border-dj-line/[0.06]">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-dj-muted mr-1">
+            <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-dj-muted mr-1">
               {language === 'or' ? 'ସଂରକ୍ଷିତ:' : language === 'hi' ? 'सहेजे गए:' : 'Saved:'}
             </span>
             {savedMatches.map(item => (
               <div
                 key={item.id}
-                className="inline-flex items-center gap-1 rounded-full border border-dj-accent/30 bg-dj-surface-2 pl-2.5 pr-1 py-1 text-[10px] font-bold text-dj-text"
+                className="inline-flex items-center gap-1 rounded-full border border-dj-accent/30 bg-dj-surface-2 pl-2.5 pr-1 py-1 text-[0.6875rem] font-bold text-dj-text"
               >
                 <button
                   type="button"
                   onClick={() => { setGroom(item.groom); setBride(item.bride); setIsSampleCouple(false); setFilled(ALL_FILLED); setDetailsReady(true); }}
                   className="hover:text-dj-accent cursor-pointer truncate max-w-[160px]"
                 >
-                  {localizePartnerDisplayName(item.groom.name, 'groom', language)} ♡ {localizePartnerDisplayName(item.bride.name, 'bride', language)} ({formatNumber(item.score)}/{formatNumber(36)})
+                  {localizePartnerDisplayName(item.groom.name, 'groom', language)} ♡ {localizePartnerDisplayName(item.bride.name, 'bride', language)} ({formatNumber(savedGun(item))}/{formatNumber(36)})
                 </button>
                 <button
                   type="button"
                   onClick={() => setSavedMatches(prev => prev.filter(x => x.id !== item.id))}
-                  title="Remove"
+                  title={T3('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove')}
+                  aria-label={T3('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove')}
                   className="p-0.5 rounded-full text-dj-muted hover:text-dj-bad cursor-pointer"
                 >
                   <Trash2 className="h-3 w-3" />
@@ -1746,8 +1531,7 @@ export const MilanMatchView: React.FC = () => {
             accent: 'sky',
             val: groom,
             localizedVal: groomDisplayName,
-            placeholderVal: getPartnerPlaceholder('groom', language),
-            set: setGroom,
+                  set: setGroom,
           },
           {
             who: 'bride' as const,
@@ -1758,8 +1542,7 @@ export const MilanMatchView: React.FC = () => {
             accent: 'pink',
             val: bride,
             localizedVal: brideDisplayName,
-            placeholderVal: getPartnerPlaceholder('bride', language),
-            set: setBride,
+                  set: setBride,
           },
         ]).map(p => (
             <div
@@ -1785,12 +1568,12 @@ export const MilanMatchView: React.FC = () => {
                 </span>
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-extrabold text-dj-text">{p.label}</h3>
-                  <p className="mt-0.5 text-[10px] font-medium text-dj-muted">
+                  <p className="mt-0.5 text-[0.6875rem] font-medium text-dj-muted">
                     {language === 'or' ? 'ଜନ୍ମ ତାରିଖ, ସମୟ ଓ ସ୍ଥାନ ଦିଅନ୍ତୁ' : language === 'hi' ? 'जन्म तिथि, समय व स्थान भरें' : 'Enter real birth date, time & place'}
                   </p>
                 </div>
               </div>
-              <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider ${
+              <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[0.6875rem] font-bold uppercase tracking-wider ${
                 p.accent === 'sky'
                   ? 'border-sky-400/20 bg-sky-400/10 text-dj-info'
                   : 'border-pink-400/20 bg-pink-400/10 text-dj-pink'
@@ -1804,76 +1587,18 @@ export const MilanMatchView: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-[1.35fr_1fr] gap-3">
                 <div>
                   <label className="mb-1.5 block text-[11px] font-semibold text-dj-text/85">{t('name_label')}</label>
-                  <div className="relative flex items-center">
-                    <input
-                      type="text"
-                      data-testid={p.who === 'groom' ? 'milan-groom-name-input' : 'milan-bride-name-input'}
-                      value={p.val.name}
-                      placeholder={p.placeholderVal}
-                      maxLength={60}
-                      autoComplete="off"
-                      onChange={e => {
-                        setIsSampleCouple(false);
-                        p.set(prev => ({ ...prev, name: sanitizeName(e.target.value) }));
-                      }}
-                      onBlur={() => {
-                        if (p.val.name.trim()) {
-                          const converted = sanitizeName(cleanAndConvertSpokenName(p.val.name, targetLang));
-                          if (converted && converted !== p.val.name) {
-                            p.set(prev => ({ ...prev, name: converted }));
-                          }
-                        }
-                      }}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter' && p.val.name.trim()) {
-                          const converted = sanitizeName(cleanAndConvertSpokenName(p.val.name, targetLang));
-                          if (converted && converted !== p.val.name) {
-                            p.set(prev => ({ ...prev, name: converted }));
-                          }
-                        }
-                      }}
-                      className="w-full rounded-xl border border-dj-line bg-dj-surface-2 pl-3.5 pr-11 py-2.5 text-xs font-bold text-dj-text shadow-inner outline-none transition placeholder:text-dj-muted focus:border-dj-accent/50 focus:ring-2 focus:ring-dj-accent/10"
-                    />
-                    <button
-                      type="button"
-                      data-testid={p.who === 'groom' ? 'milan-voice-name-groom-btn' : 'milan-voice-name-bride-btn'}
-                      onClick={() => handleTogglePartnerVoice(p.who)}
-                      title={
-                        language === 'or'
-                          ? 'ଫୋନ୍ ମାଇକ୍ ରେ ନାମ କୁହନ୍ତୁ — ଆପେଆପେ ଓଡ଼ିଆରେ ଲେଖାଯିବ'
-                          : language === 'hi'
-                          ? 'माइक पर नाम बोलें — स्वतः हिंदी में लिखा जाएगा'
-                          : 'Speak name on phone mic — writes in active app language'
-                      }
-                      aria-label={
-                        language === 'or'
-                          ? 'ଭଏସ୍ ନାମ ଇନପୁଟ୍'
-                          : language === 'hi'
-                          ? 'माइक द्वारा नाम दर्ज करें'
-                          : 'Voice Name Input'
-                      }
-                      className={`absolute right-1.5 p-1.5 rounded-lg border transition-all cursor-pointer ${
-                        listeningPartner === p.who
-                          ? 'bg-rose-500 text-white border-rose-300 animate-pulse shadow-lg'
-                          : 'bg-amber-500/20 hover:bg-amber-400 text-dj-accent hover:text-slate-950 border-amber-400/35'
-                      }`}
-                    >
-                      {listeningPartner === p.who ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                  {partnerVoiceFeedback?.who === p.who && (
-                    <div className="mt-1.5 text-[10px] font-bold text-dj-good bg-emerald-500/10 border border-emerald-400/30 rounded-lg px-2 py-1">
-                      {partnerVoiceFeedback.text}
-                    </div>
-                  )}
-                  {p.val.name.trim() && p.localizedVal.trim() !== p.val.name.trim() && (
-                    <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-dj-accent/90">
-                      <Sparkles className="h-2.5 w-2.5 shrink-0" />
-                      <span className="truncate">
-                        {language === 'or' ? 'ଓଡ଼ିଆରେ:' : language === 'hi' ? 'हिन्दी में:' : 'Display:'} <strong>{p.localizedVal}</strong>
-                      </span>
-                    </div>
-                  )}
+                  <PersonNameField
+                    language={targetLang}
+                    value={p.val.name}
+                    onChange={name => {
+                      setIsSampleCouple(false);
+                      p.set(prev => ({ ...prev, name: sanitizeName(name) }));
+                    }}
+                    maxLength={60}
+                    label={p.label}
+                    inputTestId={p.who === 'groom' ? 'milan-groom-name-input' : 'milan-bride-name-input'}
+                    micTestId={p.who === 'groom' ? 'milan-voice-name-groom-btn' : 'milan-voice-name-bride-btn'}
+                  />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[11px] font-semibold text-dj-text/85">
@@ -1909,7 +1634,40 @@ export const MilanMatchView: React.FC = () => {
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[11px] font-semibold text-dj-text/85">{language === 'or' ? 'ଜନ୍ମ ସମୟ (ଘ:ମି:ସେ • AM / PM)' : language === 'hi' ? 'जन्म समय (घं:मि:से • AM / PM)' : 'Birth Time (H:M:S • AM / PM)'}</label>
-                  <MilanTimePicker empty={!filled[p.who].time} value={p.val.time} onChange={v => { setIsSampleCouple(false); markFilled(p.who, 'time'); p.set(prev => ({ ...prev, time: v })); }} />
+                  {p.val.timeUnknown ? (
+                    <p data-testid={`milan-time-unknown-note-${p.who}`} className="rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-sm leading-snug text-dj-text">
+                      {language === 'or'
+                        ? 'ଦିନର ମଝି (୧୨ଟା) ର ଚନ୍ଦ୍ରରୁ ଗୁଣ ମିଳିବ। ମାଙ୍ଗଳିକ ଓ ଲଗ୍ନ ନିଶ୍ଚିତ ନୁହେଁ।'
+                        : language === 'hi'
+                        ? 'दोपहर 12 बजे के चंद्र से गुण मिलेंगे। मांगलिक और लग्न पक्के नहीं।'
+                        : 'Gun is matched from the Moon at noon. Manglik and Lagna are not sure.'}
+                    </p>
+                  ) : (
+                    <MilanTimePicker empty={!filled[p.who].time} value={p.val.time} onChange={v => { setIsSampleCouple(false); markFilled(p.who, 'time'); p.set(prev => ({ ...prev, time: v })); }} />
+                  )}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(p.val.timeUnknown)}
+                    data-testid={`milan-time-unknown-${p.who}`}
+                    onClick={() => {
+                      setIsSampleCouple(false);
+                      // Switched off again: back to the time picked before, or to "not picked" (never to a made-up noon)
+                      const on = !p.val.timeUnknown;
+                      if (on) timePickedBefore.current[p.who] = filled[p.who].time;
+                      const picked = on || timePickedBefore.current[p.who];
+                      setFilled(prev => ({ ...prev, [p.who]: { ...prev[p.who], time: picked } }));
+                      p.set(prev => ({ ...prev, timeUnknown: on ? true : undefined, time: prev.time || UNKNOWN_BIRTH_TIME }));
+                    }}
+                    className={`mt-2 inline-flex min-h-[2.75rem] w-full items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold cursor-pointer ${
+                      p.val.timeUnknown ? 'border-dj-accent bg-dj-accent/15 text-dj-text' : 'border-dj-line bg-dj-surface-2 text-dj-text'
+                    }`}
+                  >
+                    <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded border ${p.val.timeUnknown ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line'}`}>
+                      {p.val.timeUnknown ? '✓' : ''}
+                    </span>
+                    {language === 'or' ? 'ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ' : language === 'hi' ? 'जन्म का समय पता नहीं' : 'Birth time not known'}
+                  </button>
                 </div>
               </div>
               <div>
@@ -1929,19 +1687,19 @@ export const MilanMatchView: React.FC = () => {
               {filled[p.who].date && filled[p.who].time && filled[p.who].place && (
               <div className="grid grid-cols-3 gap-2 border-t border-dj-line/[0.08] pt-3">
                 <div className="min-w-0 rounded-xl border border-dj-line/[0.07] bg-dj-surface-2 px-1.5 py-2 text-center">
-                  <div className="mb-0.5 text-[9px] font-bold uppercase tracking-wider text-dj-muted">{language === 'or' ? 'ଲଗ୍ନ' : language === 'hi' ? 'लग्न' : 'Ascendant'}</div>
-                  <div className="truncate text-[10px] font-bold text-dj-accent sm:text-[11px]">{tRashi(p.who === 'groom' ? groomChart.ascendantSign : brideChart.ascendantSign)}</div>
-                  <div className="truncate text-[9px] font-mono text-dj-muted">{formatSignDMS(p.who === 'groom' ? groomChart.ascendantDegree : brideChart.ascendantDegree, false, formatNumber)}</div>
+                  <div className="mb-0.5 text-[0.6875rem] font-bold uppercase tracking-wider text-dj-muted">{language === 'or' ? 'ଲଗ୍ନ' : language === 'hi' ? 'लग्न' : 'Ascendant'}</div>
+                  <div className="truncate text-[0.6875rem] font-bold text-dj-accent sm:text-[11px]">{p.val.timeUnknown ? (language === 'or' ? 'ନିଶ୍ଚିତ ନୁହେଁ' : language === 'hi' ? 'पक्का नहीं' : 'Not sure') : tRashi(p.who === 'groom' ? groomChart.ascendantSign : brideChart.ascendantSign)}</div>
+                  <div className="truncate text-[0.6875rem] font-mono text-dj-muted">{p.val.timeUnknown ? '—' : formatSignDMS(p.who === 'groom' ? groomChart.ascendantDegree : brideChart.ascendantDegree, false, formatNumber)}</div>
                 </div>
                 <div className="min-w-0 rounded-xl border border-dj-line/[0.07] bg-dj-surface-2 px-1.5 py-2 text-center">
-                  <div className="mb-0.5 text-[9px] font-bold uppercase tracking-wider text-dj-muted">{language === 'or' ? 'ଚନ୍ଦ୍ର ରାଶି' : language === 'hi' ? 'चंद्र राशि' : 'Moon Sign'}</div>
-                  <div className="truncate text-[10px] font-bold text-dj-accent sm:text-[11px]">{tRashi(p.who === 'groom' ? result.groomMoon.sign : result.brideMoon.sign)}</div>
-                  <div className="truncate text-[9px] font-mono text-dj-muted">{formatSignDMS(p.who === 'groom' ? groomChart.planets.Chandra.degreeInSign : brideChart.planets.Chandra.degreeInSign, false, formatNumber)}</div>
+                  <div className="mb-0.5 text-[0.6875rem] font-bold uppercase tracking-wider text-dj-muted">{language === 'or' ? 'ଚନ୍ଦ୍ର ରାଶି' : language === 'hi' ? 'चंद्र राशि' : 'Moon Sign'}</div>
+                  <div className="truncate text-[0.6875rem] font-bold text-dj-accent sm:text-[11px]">{tRashi(p.who === 'groom' ? result.groomMoon.sign : result.brideMoon.sign)}</div>
+                  <div className="truncate text-[0.6875rem] font-mono text-dj-muted">{formatSignDMS(p.who === 'groom' ? groomChart.planets.Chandra.degreeInSign : brideChart.planets.Chandra.degreeInSign, false, formatNumber)}</div>
                 </div>
                 <div className="min-w-0 rounded-xl border border-dj-line/[0.07] bg-dj-surface-2 px-1.5 py-2 text-center">
-                  <div className="mb-0.5 text-[9px] font-bold uppercase tracking-wider text-dj-muted">{language === 'or' ? 'ନକ୍ଷତ୍ର ଓ ପାଦ' : language === 'hi' ? 'नक्षत्र व पाद' : 'Nakshatra'}</div>
-                  <div className="truncate text-[10px] font-bold text-dj-accent sm:text-[11px]">{tNakshatra(p.who === 'groom' ? result.groomMoon.nakshatra : result.brideMoon.nakshatra)}</div>
-                  <div className="truncate text-[9px] text-dj-muted">{language === 'or' ? 'ପାଦ' : language === 'hi' ? 'पाद' : 'Pada'} {formatNumber(p.who === 'groom' ? result.groomMoon.pada : result.brideMoon.pada)}</div>
+                  <div className="mb-0.5 text-[0.6875rem] font-bold uppercase tracking-wider text-dj-muted">{language === 'or' ? 'ନକ୍ଷତ୍ର ଓ ପାଦ' : language === 'hi' ? 'नक्षत्र व पाद' : 'Nakshatra'}</div>
+                  <div className="truncate text-[0.6875rem] font-bold text-dj-accent sm:text-[11px]">{tNakshatra(p.who === 'groom' ? result.groomMoon.nakshatra : result.brideMoon.nakshatra)}</div>
+                  <div className="truncate text-[0.6875rem] text-dj-muted">{language === 'or' ? 'ପାଦ' : language === 'hi' ? 'पाद' : 'Pada'} {formatNumber(p.who === 'groom' ? result.groomMoon.pada : result.brideMoon.pada)}</div>
                 </div>
               </div>
               )}
@@ -1949,156 +1707,6 @@ export const MilanMatchView: React.FC = () => {
           </div>
         ))}
       </div>
-    </>
-  );
-
-  const secLove = (
-    <>
-      {/* ============ LOVE MARRIAGE, SOULMATE & PARENTS-APPROVAL 5-CARD SECTION ============ */}
-      {loveAnalysis && (
-        <div
-          data-testid="milan-love-insights-section"
-          className="rounded-3xl border border-pink-400/35 bg-dj-surface p-4 sm:p-6 shadow-2xl space-y-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dj-line pb-3.5">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-pink-400/45 bg-pink-500/20 text-dj-pink shadow-inner">
-                <Heart className="h-5 w-5 fill-current" />
-              </span>
-              <div className="min-w-0">
-                <h3 className="text-sm sm:text-base font-black text-dj-text">
-                  {language === 'or'
-                    ? 'ପ୍ରେମ ବିବାହ, ଆତ୍ମୀୟତା ଓ ମାତା-ପିତା ସମ୍ମତି ବିଶ୍ଳେଷଣ (୫ମ-୭ମ-୯ମ ଓ ଜୈମିନୀ UL/DK)'
-                    : language === 'hi'
-                    ? 'प्रेम विवाह, आत्मीयता एवं माता-पिता सहमति विश्लेषण (५वें-७वें-९वें भाव व जैमिनी UL/DK)'
-                    : 'Love Marriage, Soulmate & Parents-Approval Insights (5th-7th-9th & Jaimini UL/DK)'}
-                </h3>
-                <p className="text-[11px] text-dj-pink/85">
-                  {language === 'or'
-                    ? `ପରିବାର ସହ କଥା ହେବାର ଶ୍ରେଷ୍ଠ ସମୟ: ${pick(loveAnalysis.bestApprovalMonths)}`
-                    : language === 'hi'
-                    ? `परिवार से विवाह चर्चा का श्रेष्ठ समय: ${pick(loveAnalysis.bestApprovalMonths)}`
-                    : `Best Window for Family / Parents Marriage Talk: ${pick(loveAnalysis.bestApprovalMonths)}`}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-pink-400/40 bg-pink-500/20 px-3 py-1 text-[11px] font-black text-dj-pink">
-                {language === 'or'
-                  ? `ଆତ୍ମୀୟତା: ${formatNumber(loveAnalysis.soulmateScore)}%`
-                  : language === 'hi'
-                  ? `आत्मीयता: ${formatNumber(loveAnalysis.soulmateScore)}%`
-                  : `Soulmate Sync: ${loveAnalysis.soulmateScore}%`}
-              </span>
-              <button
-                type="button"
-                data-testid="buy-milan-love-29-btn"
-                onClick={() => {
-                  setPdfEdition('love_2p');
-                  setPdfTheme('rose_prem');
-                  void downloadPdf();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 px-3.5 py-1.5 text-[11px] font-black text-white shadow-lg cursor-pointer hover:scale-[1.02] transition"
-              >
-                <Award className="w-3.5 h-3.5" />
-                <span>
-                  {entitlementService.getMilanPdfAccess('love_2p', milanPairKey).allowed
-                    ? (language === 'or' ? '୨P ପ୍ରେମ ବିବରଣୀ PDF' : language === 'hi' ? '२P प्रेम रिपोर्ट PDF' : 'Download 2P Love PDF')
-                    : (language === 'or' ? '₹୨୯ ପରିବାର ସମ୍ମତି PDF' : language === 'hi' ? '₹२९ परिवार सहमति PDF' : '₹29 Parents-Approval PDF')}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Parents Reassurance Positive Guidance */}
-          <div className="rounded-2xl border border-emerald-400/30 bg-dj-surface-2 px-4 py-3 text-xs leading-relaxed text-dj-good">
-            <span className="font-black text-dj-good mr-1.5">
-              {language === 'or' ? '💚 ଅଭିଭାବକ ଆଶ୍ୱାସନା:' : language === 'hi' ? '💚 अभिभावक आश्वासन:' : '💚 Parents & Elders Reassurance:'}
-            </span>
-            {pick(loveAnalysis.parentsReassurance)}
-          </div>
-
-          {/* First 2 Cards Always Free + Next 3 Cards Unlocked via Free 1-Ad or ₹29 / PRO */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {loveAnalysis.cards.slice(0, loveCardsUnlocked ? 5 : 2).map((card) => (
-              <div
-                key={card.id}
-                className="rounded-2xl border border-pink-300/20 bg-dj-surface-2 p-4 flex flex-col justify-between gap-2.5 hover:border-pink-400/45 transition"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-black text-dj-pink leading-snug">{pick(card.title)}</span>
-                    <span className="shrink-0 rounded-full bg-pink-500/20 border border-pink-400/40 px-2.5 py-0.5 text-[11px] font-black text-dj-accent">
-                      {formatNumber(card.score)}%
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-dj-line/60 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-pink-500 via-rose-400 to-amber-300"
-                      style={{ width: `${card.score}%` }}
-                    />
-                  </div>
-                  <p className="text-[10.5px] font-bold text-dj-accent/90">{pick(card.badge)}</p>
-                  <p className="text-[11px] leading-relaxed text-dj-text">{pick(card.body)}</p>
-                </div>
-                <div className="space-y-1 pt-2 border-t border-dj-line/[0.08]">
-                  <div className="text-[9.5px] font-semibold text-dj-good/90">✦ {pick(card.astroBasis)}</div>
-                </div>
-              </div>
-            ))}
-
-            {!loveCardsUnlocked && (
-              <div className="rounded-2xl border-2 border-dashed border-amber-400/45 bg-dj-accent/10 p-4 flex flex-col justify-between gap-3">
-                <div className="space-y-1.5">
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-black text-dj-accent">
-                    <Lock className="w-3 h-3" />
-                    {language === 'or' ? '+୩ ଗୁପ୍ତ ପ୍ରେମ ଓ ପରିବାର କାର୍ଡ' : language === 'hi' ? '+३ विशेष प्रेम व परिवार कार्ड' : '+3 Deep Love & Family Cards'}
-                  </div>
-                  <h4 className="text-xs sm:text-sm font-black text-dj-text leading-snug">
-                    {language === 'or'
-                      ? 'ପରିବାର ସମ୍ମତି ସମୟ • କଳହ ଶାନ୍ତି ମନ୍ତ୍ର • ବିବାହ ପର ଭାଗ୍ୟୋଦୟ'
-                      : language === 'hi'
-                      ? 'परिवार सहमति योग • तकरार शांति मंत्र • विवाह पश्चात् भाग्योदय'
-                      : 'Parents-Approval Timing • Conflict Peace Mantra • Post-Wedding Bhagyodaya'}
-                  </h4>
-                  <p className="text-[11px] text-dj-text/85 leading-relaxed">
-                    {language === 'or'
-                      ? '୧ଟି ଛୋଟ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ପାଇଁ ମାଗଣାରେ ଅନଲକ୍ କରନ୍ତୁ, କିମ୍ବା ₹୨୯ ପରିବାର ସମ୍ମତି PDF ନିଅନ୍ତୁ!'
-                      : language === 'hi'
-                      ? '१ छोटा विज्ञापन देखकर २४ घंटे के लिए बिल्कुल मुफ्त अनलॉक करें, या ₹२९ परिवार सहमति PDF लें!'
-                      : 'Watch 1 short sponsored ad to unlock all 3 cards FREE for 24 hours, or get the ₹29 Report PDF!'}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    data-testid="unlock-milan-love-ad-btn"
-                    onClick={() =>
-                      setRewardModal({
-                        open: true,
-                        passKey: 'milan_love_unlock',
-                        title:
-                          language === 'or'
-                            ? 'ସମସ୍ତ ୫ଟି ପ୍ରେମ ଓ ପରିବାର ସମ୍ମତି କାର୍ଡ ମାଗଣାରେ ଅନଲକ୍ କରନ୍ତୁ'
-                            : language === 'hi'
-                            ? 'सभी ५ प्रेम विवाह व परिवार सहमति कार्ड निःशुल्क अनलॉक करें'
-                            : 'Unlock All 5 Love Marriage & Parents-Approval Cards Free',
-                      })
-                    }
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 px-3 py-2 text-[11px] font-black text-cosmic-950 shadow cursor-pointer hover:scale-[1.02] transition"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>
-                      {language === 'or' ? 'ମାଗଣା ଅନଲକ୍ (୧ ବିଜ୍ଞାପନ)' : language === 'hi' ? 'मुफ्त अनलॉक (१ विज्ञापन)' : 'Unlock Free (1 Ad)'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </>
   );
 
@@ -2119,7 +1727,7 @@ export const MilanMatchView: React.FC = () => {
                   ? 'वर व वधू कुण्डली चक्र तुलना (D1 • चन्द्र • D9 नवांश)'
                   : 'Side-by-Side Kundali Chakras (D1 • Moon • D9 Navamsha)'}
               </h3>
-              <p className="text-[10.5px] text-dj-muted">
+              <p className="text-[0.6875rem] text-dj-muted">
                 {language === 'or'
                   ? 'ଉତ୍ତର-ଭାରତୀୟ ହୀରା • ଦକ୍ଷିଣ-ଭାରତୀୟ ରାଶି • ପୂର୍ବ-ଭାରତୀୟ ଚଉକା ଢାଞ୍ଚାରେ ନିରୟଣ ଗ୍ରହ ସ୍ଥିତି'
                   : language === 'hi'
@@ -2144,7 +1752,7 @@ export const MilanMatchView: React.FC = () => {
                   type="button"
                   data-testid={`milan-chart-style-${st.id}`}
                   onClick={() => { setChartStyle(st.id); setChartStyleManual(true); }}
-                  className={`rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold transition cursor-pointer ${
+                  className={`rounded-lg px-2.5 py-1 text-[0.6875rem] font-extrabold transition cursor-pointer ${
                     chartStyle === st.id
                       ? 'bg-pink-500/25 border border-pink-400/50 text-dj-pink'
                       : 'text-dj-muted hover:text-dj-text'
@@ -2192,6 +1800,7 @@ export const MilanMatchView: React.FC = () => {
               dark={themeDark}
               accent="sky"
               maxHeightClass="max-h-[260px]"
+              noLagna={groom.timeUnknown}
             />
           </div>
           <div className="rounded-2xl border border-pink-400/20 bg-dj-surface-2 p-3">
@@ -2204,66 +1813,20 @@ export const MilanMatchView: React.FC = () => {
               dark={themeDark}
               accent="pink"
               maxHeightClass="max-h-[260px]"
+              noLagna={bride.timeUnknown}
             />
           </div>
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-dj-muted px-1">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[0.6875rem] text-dj-muted px-1">
           <span>
             {language === 'or'
-              ? '* = ବକ୍ରୀ ଗ୍ରହ (Retrograde) • ସୂ = ସୂର୍ଯ୍ୟ, ଚ = ଚନ୍ଦ୍ର, ମ = ମଙ୍ଗଳ, ବୁ = ବୁଧ, ଗୁ = ଗୁରୁ, ଶୁ = ଶୁକ୍ର, ଶ = ଶନି, ରା = ରାହୁ, କେ = କେତୁ'
+              ? '* = ବକ୍ରୀ ଗ୍ରହ • ସୂ = ସୂର୍ଯ୍ୟ, ଚ = ଚନ୍ଦ୍ର, ମ = ମଙ୍ଗଳ, ବୁ = ବୁଧ, ଗୁ = ଗୁରୁ, ଶୁ = ଶୁକ୍ର, ଶ = ଶନି, ରା = ରାହୁ, କେ = କେତୁ'
               : language === 'hi'
-              ? '* = वक्री ग्रह (Retrograde) • सू = सूर्य, चं = चन्द्र, मं = मंगल, बु = बुध, गु = गुरु, शु = शुक्र, श = शनि, रा = राहु, के = केतु'
+              ? '* = वक्री ग्रह • सू = सूर्य, चं = चन्द्र, मं = मंगल, बु = बुध, गु = गुरु, शु = शुक्र, श = शनि, रा = राहु, के = केतु'
               : '* = Retrograde planet • Su Sun, Mo Moon, Ma Mars, Me Mercury, Ju Jupiter, Ve Venus, Sa Saturn, Ra Rahu, Ke Ketu'}
           </span>
         </div>
-
-        {(result.navamshaCompatibility || result.kalatraAnalysis) && (
-          <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
-            {result.navamshaCompatibility && (
-              <div className="rounded-2xl border border-indigo-400/30 bg-dj-surface-2 px-3.5 py-3 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="rounded-lg bg-indigo-500/20 border border-indigo-400/40 px-2.5 py-0.5 text-[11px] font-black text-dj-info">
-                    {language === 'or'
-                      ? `D9 ନବାଂଶ ବଳ: ${formatNumber(result.navamshaCompatibility.score)}%`
-                      : language === 'hi'
-                      ? `D9 नवांश बल: ${formatNumber(result.navamshaCompatibility.score)}%`
-                      : `D9 Navamsha Synergy: ${result.navamshaCompatibility.score}%`}
-                  </span>
-                  <span className="text-[10.5px] font-semibold text-dj-text">
-                    {pick(result.navamshaCompatibility.lagnaRelation)} · {pick(result.navamshaCompatibility.moonRelation)}
-                  </span>
-                </div>
-                <p className="text-[11px] text-dj-info/90">✦ {pick(result.navamshaCompatibility.note)}</p>
-              </div>
-            )}
-            {result.kalatraAnalysis && (
-              <div className="rounded-2xl border border-pink-400/30 bg-dj-surface-2 px-3.5 py-3 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="rounded-lg bg-pink-500/20 border border-pink-400/40 px-2.5 py-0.5 text-[11px] font-black text-dj-pink">
-                    {language === 'or'
-                      ? `୭ମ କଳତ୍ର ଭାବ ବଳ: ${formatNumber(result.kalatraAnalysis.score)}%`
-                      : language === 'hi'
-                      ? `सप्तम कलत्र भाव बल: ${formatNumber(result.kalatraAnalysis.score)}%`
-                      : `7th House Kalatra Strength: ${result.kalatraAnalysis.score}%`}
-                  </span>
-                  <span className="text-[10.5px] font-semibold text-dj-text">
-                    {pick(result.kalatraAnalysis.lordRelation)}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-dj-text/85">
-                  <span>
-                    {result.groomName}: {tRashi(result.kalatraAnalysis.groom7thSign)} ({tGraha(result.kalatraAnalysis.groom7thLord as any)} H{formatNumber(result.kalatraAnalysis.groom7thLordHouse)}) · {tGraha('Shukra')} H{formatNumber(result.kalatraAnalysis.groomVenusHouse)}
-                  </span>
-                  <span>
-                    {result.brideName}: {tRashi(result.kalatraAnalysis.bride7thSign)} ({tGraha(result.kalatraAnalysis.bride7thLord as any)} H{formatNumber(result.kalatraAnalysis.bride7thLordHouse)}) · {tGraha('Guru')} H{formatNumber(result.kalatraAnalysis.brideJupiterHouse)}
-                  </span>
-                </div>
-                <p className="text-[11px] text-dj-pink/90">✦ {pick(result.kalatraAnalysis.note)}</p>
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </>
   );
@@ -2277,8 +1840,43 @@ export const MilanMatchView: React.FC = () => {
     </>
   );
 
+  // Shown above every section that needs the birth time when it is not known
+  const unknownWho = result.birthTimeUnknown
+    ? [result.birthTimeUnknown.groom && result.groomName, result.birthTimeUnknown.bride && result.brideName].filter(Boolean).join(', ')
+    : '';
+  const timeUnknownNote = result.birthTimeUnknown ? (
+    <div data-testid="milan-time-unknown-banner" role="note" className="mb-3 rounded-2xl border border-dj-accent/50 bg-dj-accent/10 px-4 py-3 text-sm leading-snug text-dj-text">
+      <p className="font-semibold">
+        {language === 'or'
+          ? `${unknownWho}: ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ। ଗୁଣ ଦିନ ୧୨ଟାର ଚନ୍ଦ୍ରରୁ; ମାଙ୍ଗଳିକ ଓ ଲଗ୍ନ ନିଶ୍ଚିତ ନୁହେଁ।`
+          : language === 'hi'
+          ? `${unknownWho}: जन्म का समय पता नहीं। गुण दोपहर 12 बजे के चंद्र से; मांगलिक और लग्न पक्के नहीं।`
+          : `${unknownWho}: birth time not known. Gun uses the Moon at noon; Manglik and Lagna are not sure.`}
+      </p>
+      {gunRange && gunRange.min === gunRange.max && (
+        <p data-testid="milan-gun-same" className="mt-1">
+          {language === 'or'
+            ? 'ସେହି ଦିନ ଯେକୌଣସି ସମୟରେ ଜନ୍ମ ହୋଇଥିଲେ ମଧ୍ୟ ଗୁଣ ସମାନ ରହିବ।'
+            : language === 'hi'
+            ? 'उस दिन किसी भी समय जन्म हुआ हो, गुण यही रहेंगे।'
+            : 'Whatever the hour of birth that day, the gun stays the same.'}
+        </p>
+      )}
+      {gunRange && gunRange.min !== gunRange.max && (
+        <p data-testid="milan-moon-shift" className="mt-1">
+          {language === 'or'
+            ? `ସେହି ଦିନ ଚନ୍ଦ୍ର ଆଗକୁ ବଢ଼େ, ତେଣୁ ଜନ୍ମ ସମୟ ଅନୁସାରେ ଗୁଣ ${formatNumber(gunRange.min)} ରୁ ${formatNumber(gunRange.max)} ହୋଇପାରେ; ନାଡ଼ି ଓ ଭକୂଟ ମଧ୍ୟ ବଦଳିପାରେ। ସମୟ ଜାଣି ପୁଣି ଦେଖନ୍ତୁ।`
+            : language === 'hi'
+            ? `उस दिन चंद्र आगे बढ़ता है, इसलिए जन्म के समय के हिसाब से गुण ${formatNumber(gunRange.min)} से ${formatNumber(gunRange.max)} तक हो सकते हैं; नाड़ी और भकूट भी बदल सकते हैं। समय पता करके फिर देखें।`
+            : `The Moon moves on that day, so with the hour of birth the gun can be ${formatNumber(gunRange.min)} to ${formatNumber(gunRange.max)}; Nadi and Bhakoot can change too. Check again once the time is known.`}
+        </p>
+      )}
+    </div>
+  ) : null;
+
   const secKootas = (
     <>
+      {timeUnknownNote}
       {/* ============ 8 KOOTA CARDS ============ */}
       <div>
         <h3 className="text-sm font-bold text-dj-text flex items-center gap-2 mb-3">
@@ -2294,63 +1892,30 @@ export const MilanMatchView: React.FC = () => {
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-xs font-black text-dj-text truncate">{pick(k.name)}</span>
-                  <span className={`text-[9.5px] font-black px-1.5 py-0.5 rounded-md border shrink-0 ${
+                  <span className={`text-[0.6875rem] font-black px-1.5 py-0.5 rounded-md border shrink-0 ${
                     k.status === 'auspicious' ? 'bg-emerald-500/15 border-emerald-500/40 text-dj-good'
                     : k.status === 'good' ? 'bg-amber-500/15 border-amber-500/40 text-dj-accent'
                     : k.status === 'mixed' ? 'bg-orange-500/15 border-orange-500/40 text-dj-accent-2'
                     : 'bg-rose-500/15 border-rose-500/40 text-dj-bad'
                   }`}>
-                    {language === 'or' ? (k.status === 'auspicious' ? 'ଶୁଭ' : k.status === 'good' ? 'ଉତ୍ତମ' : k.status === 'mixed' ? 'ମଧ୍ୟମ' : 'ଦୋଷ')
-                     : language === 'hi' ? (k.status === 'auspicious' ? 'शुभ' : k.status === 'good' ? 'उत्तम' : k.status === 'mixed' ? 'मध्यम' : 'दोष')
+                    {language === 'or' ? (k.status === 'auspicious' ? 'ଶୁଭ' : k.status === 'good' ? 'ଠିକ୍' : k.status === 'mixed' ? 'ମଧ୍ୟମ' : 'ଦୋଷ')
+                     : language === 'hi' ? (k.status === 'auspicious' ? 'शुभ' : k.status === 'good' ? 'ठीक' : k.status === 'mixed' ? 'मध्यम' : 'दोष')
                      : (k.status === 'auspicious' ? 'Auspicious' : k.status === 'good' ? 'Good' : k.status === 'mixed' ? 'Mixed' : 'Dosha')}
                   </span>
                 </div>
                 <div className="shrink-0 text-right">
                   <span className="text-sm font-black text-dj-accent">{formatNumber(k.points)}</span>
-                  <span className="text-[10px] font-bold text-dj-muted">/{formatNumber(k.maxPoints)}</span>
+                  <span className="text-[0.6875rem] font-bold text-dj-muted">/{formatNumber(k.maxPoints)}</span>
                 </div>
               </div>
               <div className="w-full bg-dj-line/60 rounded-full h-2 mb-2 overflow-hidden">
                 <div className={`h-full rounded-full bg-gradient-to-r ${sevColor(k.status)}`} style={{ width: `${(k.points / k.maxPoints) * 100}%`, transition: 'width .6s ease' }} />
               </div>
               <p className="text-[11px] text-dj-text/85 font-semibold line-clamp-2">{pick(k.headline)}</p>
-              <p className="text-[10px] text-dj-muted mt-1">{pick(k.detail)}</p>
-              <span className="absolute -bottom-2 -right-2 w-7 h-7 rounded-full bg-dj-surface-2 border border-dj-accent/30 flex items-center justify-center text-[10px] font-black text-dj-accent opacity-70 group-hover:opacity-100 transition-opacity">{formatNumber(i + 1)}</span>
+              <p className="text-[0.6875rem] text-dj-muted mt-1">{pick(k.detail)}</p>
+              <span className="absolute -bottom-2 -right-2 w-7 h-7 rounded-full bg-dj-surface-2 border border-dj-accent/30 flex items-center justify-center text-[0.6875rem] font-black text-dj-accent opacity-70 group-hover:opacity-100 transition-opacity">{formatNumber(i + 1)}</span>
             </div>
           ))}
-        </div>
-      </div>
-    </>
-  );
-
-  const secDomains = (
-    <>
-      {/* ============ LIFE DOMAIN SCORES ============ */}
-      <div className="bg-dj-surface-2 border border-dj-accent/25 rounded-2xl p-5 shadow-xl">
-        <h3 className="text-sm font-bold text-dj-text flex items-center gap-2 mb-4">
-          <TrendingUp className="w-4 h-4 text-dj-accent" />
-          {language === 'or' ? 'ଜୀବନ କ୍ଷେତ୍ର ମେଳକ' : language === 'hi' ? 'जीवन क्षेत्र अनुकूलता' : 'Life-Domain Compatibility'}
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
-          {result.lifeDomains.map(d => {
-            const Icon = domIcon[d.key] || Star;
-            return (
-              <div key={d.key} className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-dj-accent/15 border border-dj-accent/30 flex items-center justify-center shrink-0">
-                  <Icon className="w-4 h-4 text-dj-accent" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between text-[11px] mb-1">
-                    <span className="font-bold text-dj-text truncate">{pick(d.label)}</span>
-                    <span className="font-extrabold text-dj-accent">{formatNumber(d.score)}%</span>
-                  </div>
-                  <div className="w-full bg-dj-line/60 rounded-full h-1.5 overflow-hidden">
-                    <div className={`h-full rounded-full bg-gradient-to-r ${sevColor(d.score >= 70 ? 'good' : d.score >= 45 ? 'mixed' : 'dosha')}`} style={{ width: `${d.score}%`, transition: 'width .6s ease' }} />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
         </div>
       </div>
     </>
@@ -2365,6 +1930,7 @@ export const MilanMatchView: React.FC = () => {
 
   const secDosha = (
     <>
+      {timeUnknownNote}
       {/* ============ DOSHA CHECKS ============ */}
       <div>
         <h3 className="text-sm font-bold text-dj-text flex items-center gap-2 mb-3">
@@ -2374,6 +1940,21 @@ export const MilanMatchView: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {result.doshaChecks.map(d => {
             const ok = !d.active || d.cancelled;
+            if (d.unsure) {
+              return (
+                <div key={d.key} data-testid={`milan-dosha-unsure-${d.key}`} className="rounded-2xl p-4 border shadow-lg bg-dj-surface-2 border-dj-line">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-xs font-black text-dj-text">{pick(d.label)}</span>
+                  </div>
+                  <p className="text-[11px] font-bold mb-1 text-dj-text">
+                    {d.key === 'gotra'
+                      ? T3('ଯାଞ୍ଚ ହୋଇନାହିଁ', 'जाँचा नहीं', 'Not checked')
+                      : T3('ନିଶ୍ଚିତ ନୁହେଁ', 'पक्का नहीं', 'Not sure')}
+                  </p>
+                  <p className="text-[0.6875rem] text-dj-muted leading-snug">{pick(d.note)}</p>
+                </div>
+              );
+            }
             return (
               <div key={d.key} className={`rounded-2xl p-4 border shadow-lg ${ok ? 'bg-dj-surface-2 border-emerald-500/30' : 'bg-dj-surface-2 border-rose-500/40'}`}>
                 <div className="flex items-center justify-between mb-1.5">
@@ -2382,10 +1963,10 @@ export const MilanMatchView: React.FC = () => {
                 </div>
                 <p className={`text-[11px] font-bold mb-1 ${ok ? 'text-dj-good' : 'text-dj-bad'}`}>
                   {ok ? (d.cancelled ? (language === 'or' ? 'ବାତିଳ (ଶାସ୍ତ୍ରୀୟ ପରିହାର)' : language === 'hi' ? 'निरसित (शास्त्रीय परिहार)' : 'Cancelled (Parihara)') : (language === 'or' ? 'ସ୍ଥିତି ଶୁଭ' : language === 'hi' ? 'स्थिति शुभ' : 'Clear'))
-                      : (language === 'or' ? 'ସକ୍ରିୟ — ସହଜ ଉପାୟ ଉପଲବ୍ଧ' : language === 'hi' ? 'सक्रिय — सरल उपाय उपलब्ध' : 'Active — Remedy Guided')}
+                      : (language === 'or' ? 'ଦୋଷ ବାକି ଅଛି' : language === 'hi' ? 'दोष बाकी है' : 'Dosha left')}
                 </p>
-                <p className="text-[10px] text-dj-muted leading-snug">{pick(d.note)}</p>
-                {!ok && d.remedy && <p className="text-[10px] text-dj-accent mt-1.5">✦ {pick(d.remedy)}</p>}
+                <p className="text-[0.6875rem] text-dj-muted leading-snug">{pick(d.note)}</p>
+                {!ok && d.remedy && <p className="text-[0.6875rem] text-dj-accent mt-1.5">✦ {pick(d.remedy)}</p>}
               </div>
             );
           })}
@@ -2406,7 +1987,7 @@ export const MilanMatchView: React.FC = () => {
           <div className="space-y-1 text-[11px] text-dj-text/85">
             <div>{result.groomName}: <b className="text-dj-accent">{pick(result.rajjuVedha.rajjuGroom)}</b></div>
             <div>{result.brideName}: <b className="text-dj-accent">{pick(result.rajjuVedha.rajjuBride)}</b></div>
-            <p className="text-[10px] text-dj-muted mt-1">{pick(result.rajjuVedha.note)}</p>
+            <p className="text-[0.6875rem] text-dj-muted mt-1">{pick(result.rajjuVedha.note)}</p>
           </div>
         </div>
 
@@ -2422,7 +2003,7 @@ export const MilanMatchView: React.FC = () => {
             <div>
               {result.brideName}: <b className="text-dj-accent">{result.gotra.gotraBrideI18n ? pick(result.gotra.gotraBrideI18n) : result.gotra.gotraBride}</b>
             </div>
-            <p className="text-[10px] text-dj-muted mt-1">{pick(result.gotra.note)}</p>
+            <p className="text-[0.6875rem] text-dj-muted mt-1">{pick(result.gotra.note)}</p>
           </div>
         </div>
 
@@ -2437,7 +2018,7 @@ export const MilanMatchView: React.FC = () => {
                 <span className={result.mahendra.auspicious ? 'text-dj-good font-bold' : 'text-dj-accent font-bold'}>
                   {language === 'or' ? 'ମହେନ୍ଦ୍ର:' : language === 'hi' ? 'महेन्द्र:' : 'Mahendra:'} {formatNumber(result.mahendra.valueText)}
                 </span>
-                <p className="text-[10px] text-dj-muted">{pick(result.mahendra.note)}</p>
+                <p className="text-[0.6875rem] text-dj-muted">{pick(result.mahendra.note)}</p>
               </div>
             )}
             {result.streeDeergha && (
@@ -2445,28 +2026,7 @@ export const MilanMatchView: React.FC = () => {
                 <span className={result.streeDeergha.auspicious ? 'text-dj-good font-bold' : 'text-dj-accent font-bold'}>
                   {language === 'or' ? 'ସ୍ତ୍ରୀ ଦୀର୍ଘ:' : language === 'hi' ? 'स्त्री दीर्घ:' : 'Stree Deergha:'} {formatNumber(result.streeDeergha.valueText)}
                 </span>
-                <p className="text-[10px] text-dj-muted">{pick(result.streeDeergha.note)}</p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="bg-dj-surface-2 border border-dj-accent/25 rounded-2xl p-4 shadow-xl">
-          <h4 className="text-xs font-bold text-dj-accent flex items-center gap-1.5 mb-2">
-            <Clock className="w-3.5 h-3.5" />
-            {language === 'or' ? 'ଦଶା ସମନ୍ୱୟ' : language === 'hi' ? 'दशा समन्वय' : 'Dasha Sync'}
-          </h4>
-          <div className="space-y-1 text-[11px] text-dj-text/85">
-            <div>{result.groomName}: <b className="text-dj-accent">{tGraha(result.dashaSync.groomDasha as any)}</b></div>
-            <div>{result.brideName}: <b className="text-dj-accent">{tGraha(result.dashaSync.brideDasha as any)}</b></div>
-            <p className="text-[10px] text-dj-muted mt-1">{pick(result.dashaSync.note)}</p>
-            {result.dashaSync.nextTransitions.length > 0 && (
-              <div className="pt-1 text-[9.5px] text-dj-accent/80 space-y-0.5 border-t border-dj-line/[0.06]">
-                {result.dashaSync.nextTransitions.map((tr, i) => (
-                  <div key={i}>
-                    {tr.who === 'groom' ? result.groomName : result.brideName}: {formatNumber(tr.date)} → {tGraha(tr.to as any)}
-                  </div>
-                ))}
+                <p className="text-[0.6875rem] text-dj-muted">{pick(result.streeDeergha.note)}</p>
               </div>
             )}
           </div>
@@ -2491,20 +2051,24 @@ export const MilanMatchView: React.FC = () => {
             ].map((side, sIdx) => (
               <div key={sIdx} className={`rounded-xl border p-3 ${side.accent}`}>
                 <div className="flex items-center justify-between gap-2 mb-2 text-xs font-extrabold text-dj-text">
-                  <span>{sIdx === 0 ? '👨' : '👩'} {side.name} • {tRashi(side.summary.lagnaSign)}</span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full border ${
-                    !side.summary.manglikActive || side.summary.manglikCancelled
+                  <span>{sIdx === 0 ? '👨' : '👩'} {side.name} • {side.summary.manglikUnsure ? lagnaUnsure : `${T3('ଲଗ୍ନ', 'लग्न', 'Lagna')}: ${tRashi(side.summary.lagnaSign)}`}</span>
+                  <span className={`text-[0.6875rem] px-2 py-0.5 rounded-full border ${
+                    side.summary.manglikUnsure
+                      ? 'bg-dj-surface border-dj-line text-dj-text'
+                      : !side.summary.manglikActive || side.summary.manglikCancelled
                       ? 'bg-emerald-500/15 border-emerald-500/30 text-dj-good'
                       : 'bg-rose-500/15 border-rose-500/30 text-dj-bad'
                   }`}>
-                    {!side.summary.manglikActive
+                    {side.summary.manglikUnsure
+                      ? (language === 'or' ? 'ମାଙ୍ଗଳିକ: ନିଶ୍ଚିତ ନୁହେଁ' : language === 'hi' ? 'मांगलिक: पक्का नहीं' : 'Manglik: not sure')
+                      : !side.summary.manglikActive
                       ? (language === 'or' ? 'ଅମାଙ୍ଗଳିକ' : language === 'hi' ? 'अमांगलिक' : 'Non-Manglik')
                       : side.summary.manglikCancelled
                       ? (language === 'or' ? 'ମାଙ୍ଗଳିକ ଭଙ୍ଗ' : language === 'hi' ? 'मांगलिक भंग' : 'Manglik Cancelled')
                       : (language === 'or' ? 'ମାଙ୍ଗଳିକ' : language === 'hi' ? 'मांगलिक' : 'Manglik')}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px]">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[0.6875rem]">
                   {side.summary.planets.map(pl => {
                     const digCol =
                       pl.dignity === 'Exalted' || pl.dignity === 'Moolatrikona'
@@ -2525,16 +2089,16 @@ export const MilanMatchView: React.FC = () => {
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-bold text-dj-accent truncate">
                             {tGraha(pl.planet as any)}
-                            {pl.isRetrograde ? <span className="text-dj-bad ml-0.5" title="Retrograde">*</span> : null}
+                            {pl.isRetrograde ? <span className="text-dj-bad ml-0.5" title={T3('ବକ୍ରୀ', 'वक्री', 'Retrograde')}>*</span> : null}
                           </span>
                           {digText ? (
-                            <span className={`text-[8.5px] font-black px-1 py-0.2 rounded border shrink-0 ${digCol}`}>{digText}</span>
-                          ) : (
-                            <span className="text-[8.5px] text-dj-muted font-mono shrink-0">H{formatNumber(pl.house)}</span>
+                            <span className={`text-[0.6875rem] font-black px-1 py-0.2 rounded border shrink-0 ${digCol}`}>{digText}</span>
+                          ) : side.summary.manglikUnsure ? null : (
+                            <span className="text-[0.6875rem] text-dj-muted shrink-0">{T3('ଭାବ', 'भाव', 'House')} {formatNumber(pl.house)}</span>
                           )}
                         </div>
-                        <div className="text-dj-text truncate">{tRashi(pl.sign)} {formatNumber(pl.degreeInSign.toFixed(1))}°</div>
-                        <div className="text-dj-muted truncate">
+                        <div className="text-dj-text">{tRashi(pl.sign)} {formatNumber(pl.degreeInSign.toFixed(1))}°</div>
+                        <div className="text-dj-muted">
                           {tNakshatra(pl.nakshatra)}-{formatNumber(pl.pada)}
                           {pl.navamshaSign ? ` · D9 ${tRashi(pl.navamshaSign).split(' ')[0]}` : ''}
                         </div>
@@ -2545,117 +2109,6 @@ export const MilanMatchView: React.FC = () => {
               </div>
             ))}
           </div>
-        </div>
-      )}
-    </>
-  );
-
-  const secDampatya = (
-    <>
-      {/* ============ POST-MARRIAGE MARRIED LIFE FORECAST (DAMPATYA JIBANA PHALA) ============ */}
-      {result.dampatyaForecast && (
-        <div className="rounded-3xl border border-dj-accent/30 bg-dj-surface p-4 sm:p-6 shadow-2xl space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dj-line/[0.08] pb-3.5">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-pink-400/40 bg-gradient-to-br from-pink-500/20 to-amber-500/20 text-dj-pink shadow-inner">
-                <HeartHandshake className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <h3 className="text-sm sm:text-base font-black text-dj-text">
-                  {language === 'or'
-                    ? 'ବିବାହ ପରବର୍ତ୍ତୀ ଦାମ୍ପତ୍ୟ ଜୀବନ ଫଳାଫଳ (ସମ୍ପୂର୍ଣ୍ଣ ବୈଦିକ ପୂର୍ବାନୁମାନ)'
-                    : language === 'hi'
-                    ? 'विवाह के पश्चात् दांपत्य जीवन फल (वैदिक भविष्यफल)'
-                    : 'Post-Marriage Married Life Forecast (Dampatya Jibana Phala)'}
-                </h3>
-                <p className="text-[11px] text-dj-muted">
-                  {language === 'or'
-                    ? `${result.groomName} ଓ ${result.brideName}ଙ୍କ D1, D9 ନବାଂଶ, ୭ମ-୨ୟ-୫ମ-୧୧ଶ ଭାବ ଓ ବିଂଶୋତ୍ତରୀ ଦଶା ଆଧାରିତ`
-                    : language === 'hi'
-                    ? `${result.groomName} एवं ${result.brideName} की D1, D9 नवांश, ७वें-२रे-५वें-११वें भाव व विंशोत्तरी दशा पर आधारित`
-                    : `Derived mathematically from both D1, D9 Navamsha, 2nd/5th/7th/11th houses & Vimshottari Mahadasha`}
-                </p>
-              </div>
-            </div>
-            <span className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wide text-cosmic-950 bg-gradient-to-r ${sevColor(result.dampatyaForecast.overallTone)} shadow`}>
-              {result.dampatyaForecast.overallTone === 'auspicious'
-                ? (language === 'or' ? 'ଅତ୍ୟନ୍ତ ସୁଖମୟ ଦାମ୍ପତ୍ୟ' : language === 'hi' ? 'अत्यंत सुखमय दांपत्य' : 'Blissful Married Life')
-                : result.dampatyaForecast.overallTone === 'good'
-                ? (language === 'or' ? 'ସୁଖଦ ଓ ସ୍ଥିର ଦାମ୍ପତ୍ୟ' : language === 'hi' ? 'सुखद व स्थिर दांपत्य' : 'Harmonious & Stable')
-                : result.dampatyaForecast.overallTone === 'mixed'
-                ? (language === 'or' ? 'ସନ୍ତୁଳିତ (ଉପାୟ ସହ ଶୁଭ)' : language === 'hi' ? 'संतुलित (उपाय सहित शुभ)' : 'Balanced (Strong with Care)')
-                : (language === 'or' ? 'ବିଶେଷ ଶାନ୍ତି ଓ ଯତ୍ନ ଆବଶ୍ୟକ' : language === 'hi' ? 'विशेष शांति व देखभाल आवश्यक' : 'Needs Shastric Parihara')}
-            </span>
-          </div>
-
-          <p className="rounded-2xl border border-amber-400/25 bg-amber-500/[0.08] px-4 py-3 text-xs leading-relaxed text-dj-accent/95">
-            ✦ {pick(result.dampatyaForecast.summary)}
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            {result.dampatyaForecast.pillars.map((pillar) => (
-              <div
-                key={pillar.key}
-                className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3.5 flex flex-col justify-between gap-2 hover:border-dj-accent/40 transition-colors"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-1.5 mb-2">
-                    <span className="text-[11px] font-extrabold text-dj-text leading-tight">{pick(pillar.title)}</span>
-                    <span className="shrink-0 text-xs font-black text-dj-accent font-mono">{formatNumber(pillar.score)}%</span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-dj-line/60 overflow-hidden mb-2">
-                    <div
-                      className={`h-full rounded-full bg-gradient-to-r ${sevColor(pillar.rating)}`}
-                      style={{ width: `${pillar.score}%` }}
-                    />
-                  </div>
-                  <p className="text-[10.5px] leading-relaxed text-dj-text/85">{pick(pillar.prediction)}</p>
-                </div>
-                <div className="pt-2 border-t border-dj-line/[0.06] text-[9.5px] font-semibold text-dj-accent/80">
-                  {pick(pillar.astroBasis)}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {result.dampatyaForecast.timelinePhases.length > 0 && (
-            <div>
-              <div className="mb-2.5 flex items-center gap-2 text-xs font-extrabold text-dj-accent">
-                <Clock className="h-3.5 w-3.5" />
-                <span>
-                  {language === 'or'
-                    ? 'ବିବାହ ପରବର୍ତ୍ତୀ ବିଂଶୋତ୍ତରୀ ମହାଦଶା କାଳଚକ୍ର (ବର ଓ କନ୍ୟା)'
-                    : language === 'hi'
-                    ? 'विवाह उपरांत विंशोत्तरी महादशा कालचक्र (वर व वधू)'
-                    : 'Post-Marriage Vimshottari Mahadasha Timeline'}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {result.dampatyaForecast.timelinePhases.map((ph, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-2xl border border-indigo-400/25 bg-dj-surface-2 p-3.5 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-black text-dj-accent">{pick(ph.periodLabel)}</span>
-                      <span className="rounded-md border border-dj-line bg-dj-surface-2 px-2 py-0.5 text-[10px] font-mono font-bold text-dj-text">
-                        {formatNumber(ph.yearsRange)}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                      <span className="rounded-md bg-sky-500/15 border border-sky-400/30 px-2 py-0.5 text-dj-info font-bold">
-                        {result.groomName}: {tGraha(ph.groomPlanet as any)}
-                      </span>
-                      <span className="rounded-md bg-pink-500/15 border border-pink-400/30 px-2 py-0.5 text-dj-pink font-bold">
-                        {result.brideName}: {tGraha(ph.bridePlanet as any)}
-                      </span>
-                    </div>
-                    <p className="text-[10.5px] leading-relaxed text-dj-text/85">{pick(ph.outlook)}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
     </>
@@ -2686,24 +2139,28 @@ export const MilanMatchView: React.FC = () => {
               <div className="min-w-0">
                 <h3 className="text-sm sm:text-base font-black text-dj-text">
                   {language === 'or'
-                    ? 'ଶାସ୍ତ୍ରସମ୍ମତ ଦୋଷ ନିବାରଣ ଓ ଦାମ୍ପତ୍ୟ ସୁଖ ବିଧି (ପରିହାର ପ୍ରୋଟୋକଲ୍)'
+                    ? 'ପରମ୍ପରାରୁ ଉପାୟ'
                     : language === 'hi'
-                    ? 'शास्त्रसम्मत दोष निवारण एवं दांपत्य सुख उपाय (परिहार विधि)'
-                    : 'Shastriya Dosha-Nivaran & Marital Harmony Protocol'}
+                    ? 'परंपरा से उपाय'
+                    : 'Traditional remedies'}
                 </h3>
                 <p className="text-[11px] text-dj-text/85 mt-0.5">{pick(result.shastricUpayaPlan.headline)}</p>
               </div>
             </div>
             <span
-              className={`shrink-0 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wider ${
+              className={`shrink-0 rounded-full border px-3 py-1 text-[0.6875rem] font-black uppercase tracking-wider ${
                 result.shastricUpayaPlan.needsSpecialParihara
                   ? 'border-amber-400/50 bg-amber-500/20 text-dj-accent'
                   : 'border-emerald-400/40 bg-emerald-500/20 text-dj-good'
               }`}
             >
               {result.shastricUpayaPlan.needsSpecialParihara
-                ? (language === 'or' ? 'ବିଶେଷ ଶାନ୍ତି ବିଧି ସକ୍ରିୟ' : language === 'hi' ? 'विशेष शांति विधि सक्रिय' : 'Parihara Protocol Active')
-                : (language === 'or' ? 'ମଙ୍ଗଳ ଆଶୀର୍ବାଦ ବିଧି' : language === 'hi' ? 'मंगल आशीर्वाद विधि' : 'Auspicious Blessing Rituals')}
+                ? `${formatNumber(result.shastricUpayaPlan.items.length)} ${language === 'or' ? 'ଉପାୟ' : language === 'hi' ? 'उपाय' : result.shastricUpayaPlan.items.length === 1 ? 'remedy' : 'remedies'}`
+                : activeDoshas.length
+                ? (language === 'or' ? 'ପୁରୋହିତଙ୍କୁ ପଚାରନ୍ତୁ' : language === 'hi' ? 'पुरोहित से पूछें' : 'Ask your priest')
+                : doshaUnsure
+                ? T3('ନିଶ୍ଚିତ ନୁହେଁ', 'पक्का नहीं', 'Not sure')
+                : (language === 'or' ? 'ଉପାୟ ଦରକାର ନାହିଁ' : language === 'hi' ? 'उपाय की ज़रूरत नहीं' : 'No remedy needed')}
             </span>
           </div>
 
@@ -2717,9 +2174,9 @@ export const MilanMatchView: React.FC = () => {
                   : 'border-emerald-400/40 bg-emerald-500/15 text-dj-good';
               const badgeText =
                 item.priority === 'essential'
-                  ? (language === 'or' ? 'ଅତ୍ୟାବଶ୍ୟକ' : language === 'hi' ? 'अत्यावश्यक' : 'Essential')
+                  ? (language === 'or' ? 'ମୁଖ୍ୟ' : language === 'hi' ? 'मुख्य' : 'Main')
                   : item.priority === 'recommended'
-                  ? (language === 'or' ? 'ପରାମର୍ଶିତ' : language === 'hi' ? 'परामर्शित' : 'Recommended')
+                  ? (language === 'or' ? 'ଚାହିଁଲେ' : language === 'hi' ? 'चाहें तो' : 'If you wish')
                   : (language === 'or' ? 'ଶୁଭ ବିଧି' : language === 'hi' ? 'शुभ विधि' : 'Blessing');
               return (
                 <div
@@ -2728,12 +2185,12 @@ export const MilanMatchView: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <h4 className="text-xs font-black text-dj-accent leading-snug">✦ {pick(item.title)}</h4>
-                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[9.5px] font-black ${badgeCls}`}>
+                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[0.6875rem] font-black ${badgeCls}`}>
                       {badgeText}
                     </span>
                   </div>
                   <p className="text-[11px] leading-relaxed text-dj-text">{pick(item.ritual)}</p>
-                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px]">
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[0.6875rem]">
                     <span className="rounded-lg bg-dj-surface-2 border border-dj-line px-2 py-0.5 text-dj-info font-semibold">
                       ⏱ {pick(item.timing)}
                     </span>
@@ -2741,7 +2198,7 @@ export const MilanMatchView: React.FC = () => {
                       📜 {pick(item.shastraRef)}
                     </span>
                   </div>
-                  <div className="text-[10.5px] font-semibold text-dj-good/95 pt-1 border-t border-dj-line/[0.06]">
+                  <div className="text-[0.6875rem] font-semibold text-dj-good/95 pt-1 border-t border-dj-line/[0.06]">
                     ✓ {pick(item.benefit)}
                   </div>
                 </div>
@@ -2753,21 +2210,22 @@ export const MilanMatchView: React.FC = () => {
     </>
   );
 
+  const dayPlace = result.muhurta.place ? ` · ${pick(result.muhurta.place)}` : '';
   const secMuhurta = (
         <div className="bg-dj-surface-2 border border-dj-accent/25 rounded-2xl p-5 shadow-xl">
           <h3 className="text-sm font-bold text-dj-text flex items-center gap-2 mb-3"><CalendarDays className="w-4 h-4 text-dj-accent" />{language === 'or' ? 'ମୁହୂର୍ତ୍ତ ମାର୍ଗଦର୍ଶନ' : language === 'hi' ? 'मुहूर्त मार्गदर्शन' : 'Muhurta Guidance'}</h3>
-          <div className="space-y-2 text-[11px] text-dj-text/85">
+          <div className="space-y-2 text-xs leading-relaxed text-dj-text/85">
             <p className="bg-dj-surface-2 p-2.5 rounded-xl border border-dj-line">✦ {pick(result.muhurta.seasonNote)}</p>
             <p className="bg-dj-surface-2 p-2.5 rounded-xl border border-dj-line">✦ {pick(result.muhurta.classicalDates)}</p>
             {result.muhurta.upcomingVivahaDates && result.muhurta.upcomingVivahaDates.length > 0 && (
               <div className="pt-1">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-dj-accent mb-2 flex items-center gap-1.5">
+                <div className="text-[0.6875rem] font-bold uppercase tracking-wider text-dj-accent mb-2 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
                   {language === 'or'
-                    ? 'ଆଗାମୀ ଶୁଭ ବିବାହ ମୁହୂର୍ତ୍ତ (ପଞ୍ଜିକା + ତାରା-ଚନ୍ଦ୍ରବଳ)'
+                    ? `ଦୁହିଁଙ୍କ ପାଇଁ ଆଗାମୀ ଶୁଭ ବିବାହ ଦିନ${dayPlace}`
                     : language === 'hi'
-                    ? 'आगामी शुभ विवाह मुहूर्त (पंचांग + तारा-चंद्रबल)'
-                    : 'Upcoming Auspicious Vivaha Muhurtas (Ephemeris + Tara Bala)'}
+                    ? `दोनों के लिए आने वाले शुभ विवाह दिन${dayPlace}`
+                    : `Coming good wedding days for both${dayPlace}`}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {result.muhurta.upcomingVivahaDates.slice(0, 6).map((m) => (
@@ -2776,37 +2234,29 @@ export const MilanMatchView: React.FC = () => {
                       className="rounded-xl bg-dj-surface-2 border border-emerald-500/25 px-3 py-2 flex flex-col gap-1 hover:border-dj-accent/45 transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="font-bold text-dj-text text-[11px] truncate">
+                        <div className="text-sm font-bold text-dj-text">
                           {pick(m.displayDate)} <span className="text-dj-muted font-normal">({pick(m.weekday)})</span>
                         </div>
-                        <span className="shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-dj-good border border-emerald-500/30">
-                          {formatNumber(m.auspiciousScore)}%
-                        </span>
                       </div>
-                      <div className="text-[10px] text-dj-accent/90 truncate">
+                      <div data-testid="milan-day-time" className="text-[0.8125rem] font-semibold text-dj-good">{pick(m.time)}</div>
+                      <div className="text-xs text-dj-accent">
                         {pick(m.tithi)} • {tNakshatra(m.nakshatra)}
                       </div>
-                      <div className="text-[9.5px] text-dj-muted truncate">
+                      <div className="text-[0.6875rem] text-dj-muted">
                         {result.groomName}: <span className="text-dj-text">{pick(m.groomTara)}</span> · {result.brideName}: <span className="text-dj-text">{pick(m.brideTara)}</span>
                       </div>
-                      {m.purityTag && (
-                        <div className="text-[8.5px] font-bold text-dj-good/90 truncate">✓ {pick(m.purityTag)}</div>
-                      )}
                     </div>
                   ))}
                 </div>
               </div>
             )}
-            {result.muhurta.dashaSandhiWarnings.map((w, i) => (
-              <p key={i} className="bg-dj-surface-2 p-2.5 rounded-xl border border-amber-500/30 text-dj-accent">⚠ {pick(w)}</p>
-            ))}
           </div>
         </div>
   );
 
   const secRemedies = (
         <div className="bg-dj-surface-2 border border-dj-accent/25 rounded-2xl p-5 shadow-xl">
-          <h3 className="text-sm font-bold text-dj-text flex items-center gap-2 mb-3"><CheckCircle className="w-4 h-4 text-dj-good" />{t('remedies')}</h3>
+          <h3 className="text-sm font-bold text-dj-text flex items-center gap-2 mb-3"><CheckCircle className="w-4 h-4 text-dj-good" />{T3('ସହଜ ଉପାୟ', 'आसान उपाय', 'Simple remedies')}</h3>
           <ul className="space-y-2 text-xs text-dj-text/85">
             {result.remedies.map((r, i) => (
               <li key={i} className="flex items-start gap-2 bg-dj-surface-2 p-2.5 rounded-xl border border-dj-line">
@@ -2829,7 +2279,6 @@ export const MilanMatchView: React.FC = () => {
 
 
   // ───────────── Phones and tablets: a short home, six options, each tool on its own screen ─────────────
-  const T3 = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const partLabel = (part: 'date' | 'time' | 'place') =>
     part === 'date' ? T3('ତାରିଖ', 'तारीख', 'date') : part === 'time' ? T3('ସମୟ', 'समय', 'time') : T3('ସ୍ଥାନ', 'स्थान', 'place');
   const whoLabel = (who: 'groom' | 'bride') =>
@@ -2855,79 +2304,33 @@ export const MilanMatchView: React.FC = () => {
     </div>
   );
 
-  const manglikActive = result.doshaChecks.find(d => d.key === 'mangal');
-  const nadiActive = result.doshaChecks.find(d => d.key === 'nadi');
-  const activeDoshas = result.doshaChecks.filter(d => d.active && !d.cancelled);
-  const verdictTone: 'good' | 'accent' | 'bad' =
-    result.verdict === 'Excellent' || result.verdict === 'Very Good' ? 'good' : result.verdict === 'Average' ? 'accent' : 'bad';
-  const phoneChips: { id: string; label: string; tone: 'good' | 'bad' | 'muted' }[] = [];
-  if (manglikActive) {
-    const on = manglikActive.active && !manglikActive.cancelled;
-    phoneChips.push({ id: 'mangal', label: on ? T3('ମଙ୍ଗଳ ଦୋଷ', 'मंगल दोष', 'Manglik dosha') : T3('ମଙ୍ଗଳ ଠିକ୍', 'मंगल ठीक', 'Manglik fine'), tone: on ? 'bad' : 'good' });
-  }
-  if (nadiActive) {
-    const on = nadiActive.active && !nadiActive.cancelled;
-    phoneChips.push({ id: 'nadi', label: on ? T3('ନାଡ଼ି ଦୋଷ', 'नाड़ी दोष', 'Nadi dosha') : T3('ନାଡ଼ି ଠିକ୍', 'नाड़ी ठीक', 'Nadi fine'), tone: on ? 'bad' : 'good' });
-  }
-  if (result.navamshaCompatibility) {
-    phoneChips.push({ id: 'd9', label: `D9 ${formatNumber(Math.round((result.navamshaCompatibility as { score?: number }).score ?? 0))}%`, tone: 'muted' });
-  }
-  const bestDomain = [...result.lifeDomains].sort((a, b) => b.score - a.score)[0];
   const nextDate = result.muhurta.upcomingVivahaDates?.[0];
   const hubFacts: Partial<Record<MilanHubId, string>> = {
-    guna: `${formatNumber(result.totalScore)}/${formatNumber(36)} · ${tVerdict(result.verdict)}`,
+    guna: `${formatNumber(gunText(result))}/${formatNumber(36)} · ${verdictLabel}`,
     dosh: activeDoshas.length
       ? `${formatNumber(activeDoshas.length)} ${T3('ଦୋଷ', 'दोष', activeDoshas.length === 1 ? 'dosha' : 'doshas')}: ${activeDoshas.map(d => pick(d.label)).join(', ')}`
+      : doshaUnsure
+      ? T3('କିଛି ଦୋଷ ନିଶ୍ଚିତ ନୁହେଁ (ସମୟ ଜଣା ନାହିଁ)', 'कुछ दोष पक्के नहीं (समय पता नहीं)', 'Some not sure (time not known)')
       : T3('କୌଣସି ଦୋଷ ବାକି ନାହିଁ', 'कोई दोष बाकी नहीं', 'No dosha left'),
     kundali: `${tRashi(result.groomMoon.sign)} · ${tRashi(result.brideMoon.sign)}`,
-    jeevan: bestDomain ? `${pick(bestDomain.label)} ${formatNumber(bestDomain.score)}%` : undefined,
-    prem: loveAnalysis ? `${T3('ପ୍ରେମ ମେଳ', 'प्रेम मेल', 'Love match')} ${formatNumber(Math.round(loveAnalysis.soulmateScore))}%` : undefined,
-    muhurta: nextDate ? `${T3('ପରବର୍ତ୍ତୀ', 'अगला', 'Next')}: ${pick(nextDate.displayDate)}` : T3('ଋତୁ ଓ ଶୁଭ ମାସ', 'ऋतु व शुभ मास', 'Season & good months'),
+    muhurta: nextDate ? `${T3('ପରବର୍ତ୍ତୀ', 'अगला', 'Next')}: ${pick(nextDate.displayDate)}` : T3('ଏକ ବର୍ଷରେ ଦିନ ନାହିଁ', 'एक साल में दिन नहीं', 'No day in a year'),
   };
 
   const toolBody = (id: MilanToolId): React.ReactNode => {
     switch (id) {
-      case 'kootas': return secKootas;
+      case 'kootas': return <>{secKootas}{secGraphs}</>;
       case 'extras': return secExtras;
       case 'dosha': return secDosha;
       case 'upaya': return secUpaya;
       case 'remedies': return secRemedies;
-      case 'charts': return secChakras;
-      case 'planets': return secPlanets;
-      case 'sky3d': return secSky3d;
-      case 'domains': return <>{secDomains}{secGraphs}</>;
-      case 'dampatya': return secDampatya;
-      case 'love': return loveAnalysis ? secLove : null;
+      case 'charts': return <>{timeUnknownNote}{secChakras}</>;
+      case 'planets': return <>{timeUnknownNote}{secPlanets}</>;
+      case 'sky3d': return <>{timeUnknownNote}{secSky3d}</>;
       case 'muhurta': return secMuhurta;
-      case 'report': return <>{exportColumn}{panditPanel}{phonePdfThemes}</>;
+      case 'report': return secPdf;
       default: return null;
     }
   };
-
-  const phonePdfThemes = (
-    <div data-testid="milan-pdf-theme-picker" className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
-      <div className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-dj-muted">
-        <Palette className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-        {T3('PDF ରଙ୍ଗ', 'PDF के रंग', 'PDF colours')}
-      </div>
-      <div className="grid grid-cols-2 gap-1.5">
-        {PDF_THEME_SWATCHES.map(sw => (
-          <button
-            key={sw.id}
-            type="button"
-            aria-pressed={pdfTheme === sw.id}
-            onClick={() => setPdfTheme(sw.id)}
-            className={`flex min-h-[2.75rem] items-center gap-2 rounded-xl border px-2.5 text-left text-[0.8125rem] font-semibold ${
-              pdfTheme === sw.id ? 'border-dj-accent bg-dj-accent/15 text-dj-accent' : 'border-dj-line bg-dj-surface text-dj-text'
-            }`}
-          >
-            <span className={`h-4 w-4 shrink-0 rounded-full bg-gradient-to-br ${sw.dot}`} />
-            <span className="truncate">{pick(sw.label)}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 
   const coupleSubtitle = `${groomDisplayName} ♡ ${brideDisplayName}`;
   const toolScreen = (() => {
@@ -2988,11 +2391,7 @@ export const MilanMatchView: React.FC = () => {
           </div>
         )}
         <div key={phoneTool} className="milan-phone-tool space-y-3 pt-1">
-          {toolBody(phoneTool) ?? (
-            <p className="rounded-2xl border border-dj-line bg-dj-surface p-4 text-sm text-dj-muted">
-              {T3('ଏହା ପ୍ରେମ ବିବାହ ପାଇଁ। ଉପରେ "ପ୍ରେମ ବିବାହ" ବାଛନ୍ତୁ।', 'यह प्रेम विवाह के लिए है। ऊपर "प्रेम विवाह" चुनें।', 'This is for a love marriage. Choose "Love" on the home.')}
-            </p>
-          )}
+          {toolBody(phoneTool)}
         </div>
       </DetailScreen>
     );
@@ -3019,10 +2418,41 @@ export const MilanMatchView: React.FC = () => {
     if (hub) setPhoneTool(hub.tools[0].id);
   };
 
+  const savedProps = {
+    saved: savedMatches.map(m => ({
+      id: m.id,
+      label: `${localizePartnerDisplayName(m.groom.name, 'groom', language)} ♡ ${localizePartnerDisplayName(m.bride.name, 'bride', language)}`,
+      score: savedGun(m),
+    })),
+    onOpenSaved: (id: string) => {
+      const m = savedMatches.find(x => x.id === id);
+      if (!m) return;
+      setGroom(m.groom);
+      setBride(m.bride);
+      setIsSampleCouple(false);
+      setFilled(ALL_FILLED);
+      setDetailsReady(true);
+    },
+    onRemoveSaved: (id: string) => setSavedMatches(prev => prev.filter(x => x.id !== id)),
+  };
+
   const phoneBody = (
     <div className="space-y-3">
       {!detailsReady ? (
-        <MilanWelcome language={language} onFill={() => setFormOpen(true)} onSample={applySampleCouple} />
+        <MilanWelcome
+          language={language}
+          formatNumber={formatNumber}
+          {...savedProps}
+          onFill={() => setFormOpen(true)}
+          onSample={applySampleCouple}
+          onWedding={(occasion) => openVivahStudio(occasion && { occasion })}
+          onGoodDays={() => {
+            requestCalendarScreen('muhurta', true);
+            onNavigate?.('calendar');
+          }}
+          onKundali={() => onNavigate?.('jataka')}
+          onAcharya={() => setAcharyaOpen(true)}
+        />
       ) : (
         <MilanPhoneHome
           language={language}
@@ -3034,11 +2464,13 @@ export const MilanMatchView: React.FC = () => {
           isSample={isSampleCouple}
           matchMode={matchMode}
           onMode={switchMode}
-          totalScore={result.totalScore}
-          percentage={result.percentage}
-          verdictLabel={matchMode === 'love' && loveAnalysis ? pick(loveAnalysis.verdictBadge) : tVerdict(result.verdict)}
+          gun={gunText(result)}
+          percentLabel={gunVaries(result) ? '' : `${formatNumber(result.percentage)}%`}
+          percentage={activeHeroPct}
+          scoreNote={scoreNote}
+          isSaved={savedMatches.some(m => samePerson(m.groom, groom) && samePerson(m.bride, bride))}
+          verdictLabel={verdictLabel}
           verdictTone={verdictTone}
-          loveScore={loveAnalysis?.soulmateScore}
           chips={phoneChips}
           hubFacts={hubFacts}
           onOpenHub={openHub}
@@ -3049,25 +2481,25 @@ export const MilanMatchView: React.FC = () => {
           onBook={() => setPhoneTool('report')}
           onCard={() => setIsViralCardOpen(true)}
           onWedding={openWeddingMaker}
-          saved={savedMatches.map(m => ({
-            id: m.id,
-            label: `${localizePartnerDisplayName(m.groom.name, 'groom', language)} ♡ ${localizePartnerDisplayName(m.bride.name, 'bride', language)}`,
-            score: m.score,
-          }))}
-          onOpenSaved={(id) => {
-            const m = savedMatches.find(x => x.id === id);
-            if (!m) return;
-            setGroom(m.groom);
-            setBride(m.bride);
-            setIsSampleCouple(false);
-            setFilled(ALL_FILLED);
-            setDetailsReady(true);
-          }}
-          onRemoveSaved={(id) => setSavedMatches(prev => prev.filter(x => x.id !== id))}
+          {...savedProps}
         />
       )}
       {toolScreen}
       {formScreen}
+      {acharyaOpen && !detailsReady && (
+        <AcharyaStudioScreen
+          language={language as 'or' | 'hi' | 'en'}
+          brand={brandProfile}
+          onBrand={updateBrand}
+          palette={MILAN_COVER_PALETTES[pdfTheme] || MILAN_COVER_PALETTES.sindoor_gold}
+          onBook={() => undefined}
+          onFillCouple={() => {
+            setAcharyaOpen(false);
+            setFormOpen(true);
+          }}
+          onClose={() => setAcharyaOpen(false)}
+        />
+      )}
     </div>
   );
 
@@ -3087,18 +2519,16 @@ export const MilanMatchView: React.FC = () => {
           {secMode}
           {secLaunchpad}
           {secHero}
+          {secPdf}
           {secToolbar}
           {secForms}
-          {secLove}
           {secChakras}
           {secSky3d}
           {secKootas}
-          {secDomains}
           {secGraphs}
           {secDosha}
           {secExtras}
           {secPlanets}
-          {secDampatya}
           {secUpaya}
           {secMuhurtaRemedies}
         </>
@@ -3113,6 +2543,7 @@ export const MilanMatchView: React.FC = () => {
         testId="milan-book"
         backKey="djMilanBook"
         rememberKey={`milan|${milanPairKey}|${pdfEdition}`}
+        startOnLast={bookOnOwnPage}
         pageSelector=".milan-sheet-page"
         headingSelector=".milan-sec-head > span"
         notice={toastMsg ? { good: !toastMsg.startsWith('⚠'), text: toastMsg } : null}
@@ -3145,7 +2576,7 @@ export const MilanMatchView: React.FC = () => {
               {pdfBusy !== 'none' ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden="true" /> : <Download className="h-5 w-5 shrink-0" aria-hidden="true" />}
               {language === 'or' ? 'PDF ସେଭ୍' : language === 'hi' ? 'PDF सेव' : 'Save PDF'}
             </button>
-            <button type="button" onClick={() => void sharePdfVia('native')} disabled={pdfBusy !== 'none'} className={bookActionClass()}>
+            <button type="button" onClick={() => void sharePdf()} disabled={pdfBusy !== 'none'} className={bookActionClass()}>
               <Send className="h-5 w-5 shrink-0" aria-hidden="true" />
               {language === 'or' ? 'ପଠାନ୍ତୁ' : language === 'hi' ? 'भेजें' : 'Send'}
             </button>
@@ -3155,18 +2586,15 @@ export const MilanMatchView: React.FC = () => {
         panel={
           <div className="space-y-3">
             <div className="grid gap-2 sm:grid-cols-3">
-              {editionTabs.map(ed => (
+              {MILAN_PDF_EDITIONS.map(ed => (
                 <button
                   key={ed.id}
                   type="button"
                   aria-pressed={pdfEdition === ed.id}
-                  onClick={() => {
-                    setPdfEdition(ed.id);
-                    if (ed.id === 'love_2p') setPdfTheme('rose_prem');
-                  }}
+                  onClick={() => pickEdition(ed.id)}
                   className={`min-h-[3rem] rounded-2xl border-2 px-3 text-left text-sm font-semibold cursor-pointer ${pdfEdition === ed.id ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'}`}
                 >
-                  {pick(ed.badge)}
+                  {pick(ed.title)}
                 </button>
               ))}
             </div>
@@ -3198,7 +2626,6 @@ export const MilanMatchView: React.FC = () => {
         open={isViralCardOpen}
         onClose={() => setIsViralCardOpen(false)}
         result={result}
-        isLoveMode={matchMode === 'love'}
         onOpenWeddingStudio={() => {
           setIsViralCardOpen(false);
           openWeddingMaker();

@@ -2174,3 +2174,14 @@ html[data-dj-motion='calm'] .dj-palm-scanline { animation-duration: 1.8s; }
 @media (prefers-reduced-motion: reduce) {
   .dj-palm-arrive { animation: none; }
 }
+
+/* Milan on phones and tablets: every button of a tool screen and of the birth form is easy to tap */
+.milan-phone-tool button,
+.milan-phone-form button,
+.milan-phone-form select,
+.milan-phone-form input {
+  min-height: 2.75rem;
+}
+.milan-phone-form button {
+  min-width: 2.75rem;
+}

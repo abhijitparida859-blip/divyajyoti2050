@@ -977,7 +977,7 @@ export function buildDefaultWeddingInviteSpec(params: {
     includeMapsQr: true,
     programmes: buildDefaultProgrammes(weddingDateStr, '07:30 PM'),
     totalGunaScore: result.totalScore,
-    holisticPct: result.loveMarriageAnalysis?.soulmateScore ?? result.compatibilityIndex,
+    holisticPct: result.percentage,
     groomRashiNakshatra: `${result.groomMoon.sign} (${result.groomMoon.nakshatra})`,
     brideRashiNakshatra: `${result.brideMoon.sign} (${result.brideMoon.nakshatra})`,
     musicTrackId: regionRec.recommendedTrackId,

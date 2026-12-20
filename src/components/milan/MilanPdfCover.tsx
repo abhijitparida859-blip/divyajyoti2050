@@ -9,11 +9,12 @@
 // ============================================================================
 import React from 'react';
 import type { AdvancedMilanResult } from '../../types/milan';
+import { gunSure, gunText } from '../../core/milan/gunText';
 import type { MilanPdfEdition, MilanPdfTheme } from './MilanPrintSheet';
 
 type Lang = 'or' | 'hi' | 'en';
 
-interface CoverPalette {
+export interface CoverPalette {
   deep: string;
   deep2: string;
   gold: string;
@@ -40,14 +41,14 @@ export function milanCoverContents(edition: MilanPdfEdition, lang: Lang): { page
   if (edition === 'love_2p') {
     return [
       { page: 1, title: T(lang, 'ଦୁହିଁଙ୍କ କୁଣ୍ଡଳୀ ଓ ଅଷ୍ଟକୂଟ ଗୁଣ ମେଳକ', 'दोनों की कुण्डली व अष्टकूट गुण मिलान', 'Both charts & Ashtakoota Guna match') },
-      { page: 2, title: T(lang, 'ପ୍ରେମ ବିବାହ ଓ ପରିବାର ସମ୍ମତି', 'प्रेम विवाह व परिवार सहमति', 'Love marriage & family approval') },
+      { page: 2, title: T(lang, 'ଦୋଷ ଯାଞ୍ଚ, ଚନ୍ଦ୍ର ଓ ନବାଂଶ ଚକ୍ର, ଶୁଭ ଦିନ', 'दोष जाँच, चंद्र व नवांश चक्र, शुभ दिन', 'Dosha check, Moon & Navamsha charts, good days') },
     ];
   }
   return [
     { page: 1, title: T(lang, 'ଦୁହିଁଙ୍କ କୁଣ୍ଡଳୀ ଓ ଅଷ୍ଟକୂଟ ଗୁଣ ମେଳକ', 'दोनों की कुण्डली व अष्टकूट गुण मिलान', 'Both charts & Ashtakoota Guna match') },
-    { page: 2, title: T(lang, 'ମଣ୍ଡଳ, ନବାଂଶ, କଳତ୍ର ଓ ଜୀବନର ୮ କ୍ଷେତ୍ର', 'मंडल, नवांश, कलत्र व जीवन के ८ क्षेत्र', 'Mandala, Navamsha, Kalatra & 8 life areas') },
+    { page: 2, title: T(lang, 'ଗ୍ରହ ମଣ୍ଡଳ, ରଜ୍ଜୁ-ବେଧ, ଗୋତ୍ର ଓ ଗ୍ରାଫ୍', 'ग्रह मंडल, रज्जु-वेध, गोत्र व ग्राफ़', 'Mandala, Rajju-Vedha, Gotra & graphs') },
     { page: 3, title: T(lang, 'ଦୋଷ, ଗ୍ରହ, ବିବାହ ମୁହୂର୍ତ୍ତ ଓ ଉପାୟ', 'दोष, ग्रह, विवाह मुहूर्त व उपाय', 'Doshas, planets, wedding days & remedies') },
-    { page: 4, title: T(lang, 'ଦାମ୍ପତ୍ୟ ଫଳ, ଦଶା ସମୟ ଓ ଶାସ୍ତ୍ରୀୟ ଉପାୟ', 'दांपत्य फल, दशा समय व शास्त्रीय उपाय', 'Married life, Dasha timeline & remedies') },
+    { page: 4, title: T(lang, 'ଚନ୍ଦ୍ର ଓ ନବାଂଶ ଚକ୍ର, ପରମ୍ପରାରୁ ଉପାୟ', 'चंद्र व नवांश चक्र, परंपरा के उपाय', 'Moon & Navamsha charts, traditional remedies') },
   ];
 }
 
@@ -65,11 +66,13 @@ export interface MilanCoverProps {
   logoUrl: string;
   groomLine: string;
   brideLine: string;
+  /** The pandit's or bureau's own name, over the title; the logo is then shown whole, not in a circle. */
+  brand?: { name: string; line: string } | null;
   /** Date the report was made, already formatted. */
   madeOn: string;
 }
 
-const Corner: React.FC<{ pos: 'tl' | 'tr' | 'bl' | 'br'; color: string }> = ({ pos, color }) => {
+export const CoverCorner: React.FC<{ pos: 'tl' | 'tr' | 'bl' | 'br'; color: string }> = ({ pos, color }) => {
   const rot = { tl: 0, tr: 90, br: 180, bl: 270 }[pos];
   const place: React.CSSProperties =
     pos === 'tl' ? { top: 10, left: 10 } : pos === 'tr' ? { top: 10, right: 10 } : pos === 'bl' ? { bottom: 10, left: 10 } : { bottom: 10, right: 10 };
@@ -103,10 +106,12 @@ export const MilanPdfCover: React.FC<MilanCoverProps> = ({
   groomLine,
   brideLine,
   madeOn,
+  brand,
 }) => {
   const p = MILAN_COVER_PALETTES[theme] || MILAN_COVER_PALETTES.sindoor_gold;
   const contents = milanCoverContents(edition, language);
-  const score = result.totalScore;
+  const score = gunSure(result);
+  const scoreText = gunText(result);
   const frac = Math.max(0, Math.min(1, score / 36));
   const R = 96;
   const C = 2 * Math.PI * R;
@@ -149,10 +154,10 @@ export const MilanPdfCover: React.FC<MilanCoverProps> = ({
     >
       <div style={{ position: 'absolute', inset: 8, border: `2.5px solid ${p.gold}`, borderRadius: 8, pointerEvents: 'none' }} />
       <div style={{ position: 'absolute', inset: 16, border: `1px solid ${p.gold}`, borderRadius: 6, opacity: 0.7, pointerEvents: 'none' }} />
-      <Corner pos="tl" color={p.gold} />
-      <Corner pos="tr" color={p.gold} />
-      <Corner pos="bl" color={p.gold} />
-      <Corner pos="br" color={p.gold} />
+      <CoverCorner pos="tl" color={p.gold} />
+      <CoverCorner pos="tr" color={p.gold} />
+      <CoverCorner pos="bl" color={p.gold} />
+      <CoverCorner pos="br" color={p.gold} />
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <div style={{ fontSize: 15, fontWeight: 800, color: p.goldSoft, letterSpacing: language === 'en' ? '0.06em' : 0 }}>{invocation}</div>
@@ -163,9 +168,15 @@ export const MilanPdfCover: React.FC<MilanCoverProps> = ({
         height={84}
         loading="eager"
         decoding="sync"
-        style={{ width: 84, height: 84, borderRadius: 9999, border: `2px solid ${p.gold}`, marginTop: 12, objectFit: 'cover', display: 'block' }}
+        style={{ width: 84, height: 84, borderRadius: brand ? 14 : 9999, background: brand ? '#ffffff' : undefined, border: `2px solid ${p.gold}`, marginTop: 12, objectFit: 'cover', display: 'block' }}
       />
-      <div style={{ fontSize: 40, fontWeight: 900, color: p.gold, marginTop: 10, textAlign: 'center', lineHeight: 1.2 }}>
+      {brand && (
+        <div data-testid="milan-cover-brand" style={{ textAlign: 'center', marginTop: 6 }}>
+          <div style={{ fontSize: 23, fontWeight: 900, color: p.ink, lineHeight: 1.35 }}>{brand.name}</div>
+          {brand.line && <div style={{ fontSize: 14, fontWeight: 700, color: p.inkSoft, lineHeight: 1.45 }}>{brand.line}</div>}
+        </div>
+      )}
+      <div style={{ fontSize: brand ? 34 : 40, fontWeight: 900, color: p.gold, marginTop: brand ? 4 : 10, textAlign: 'center', lineHeight: 1.2 }}>
         {T(language, 'ବିବାହ ମେଳକ', 'विवाह मिलान', 'Marriage Match')}
       </div>
       <div style={{ fontSize: 18, fontWeight: 700, color: p.inkSoft, marginTop: 4 }}>{editionTitle}</div>
@@ -204,8 +215,8 @@ export const MilanPdfCover: React.FC<MilanCoverProps> = ({
             />
           </svg>
           <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <div data-testid="milan-cover-score" style={{ fontSize: 50, fontWeight: 900, color: p.ink, lineHeight: 1 }}>
-              {formatNumber(score)}
+            <div data-testid="milan-cover-score" style={{ fontSize: scoreText.length > 5 ? 34 : 50, fontWeight: 900, color: p.ink, lineHeight: 1, whiteSpace: 'nowrap' }}>
+              {formatNumber(scoreText)}
             </div>
             <div style={{ fontSize: 15, fontWeight: 700, color: p.inkSoft }}>/ {formatNumber(36)} {T(language, 'ଗୁଣ', 'गुण', 'Guna')}</div>
             <div style={{ fontSize: 16, fontWeight: 900, color: p.gold, marginTop: 5, textAlign: 'center', maxWidth: 150 }}>{verdict}</div>
