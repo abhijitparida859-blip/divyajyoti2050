@@ -7,7 +7,7 @@ import { entitlementService } from '../core/commerce/entitlementService';
 
 const ROOT = path.resolve(__dirname, '../..');
 
-describe('Step 7: Google Play Store Production Readiness & API 35 Compliance', () => {
+describe('Step 7: Google Play Store Production Readiness & API 36 Compliance', () => {
   beforeEach(() => {
     if (typeof window === 'undefined') {
       const map = new Map<string, string>();
@@ -56,12 +56,17 @@ describe('Step 7: Google Play Store Production Readiness & API 35 Compliance', (
     expect(policyHtml).toContain('Delete all data from this phone');
   });
 
-  it('configures Android compileSdk 35, targetSdk 35, Play Billing v7.1.1, PrintManager, FileChooser & WebViewAssetLoader', () => {
-    const gradle = fs.readFileSync(path.join(ROOT, 'android/app/build.gradle'), 'utf8');
-    expect(gradle).toContain('compileSdk 35');
-    expect(gradle).toContain('targetSdk 35');
-    expect(gradle).toContain("com.android.billingclient:billing:7.1.1");
-    expect(gradle).toContain("androidx.webkit:webkit:1.12.1");
+  it('configures Android compileSdk 36, targetSdk 36, Play Billing 9, PrintManager, FileChooser & WebViewAssetLoader', () => {
+    // Google Play takes a new app only with API 36 and Play Billing 8 or later (since 31 Aug 2026).
+    const setup = fs.readFileSync(path.join(ROOT, 'setup_android.cjs'), 'utf8');
+    expect(Number(setup.match(/compileSdk (\d+)/)![1])).toBeGreaterThanOrEqual(36);
+    expect(Number(setup.match(/targetSdk (\d+)/)![1])).toBeGreaterThanOrEqual(36);
+    expect(Number(setup.match(/billingclient:billing:(\d+)/)![1])).toBeGreaterThanOrEqual(8);
+    expect(setup).toContain('androidx.webkit:webkit:1.12.1');
+    // With API 36 Android no longer calls onBackPressed(), and the window lies under the system bars.
+    expect(setup).toContain('registerOnBackInvokedCallback(');
+    expect(setup).toContain('if (Build.VERSION.SDK_INT >= 36) listenForBack();');
+    expect(setup).toContain('if (Build.VERSION.SDK_INT >= 35) keepClearOfSystemBars(root);');
 
     const manifest = fs.readFileSync(path.join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
     expect(manifest).toContain('com.android.vending.BILLING');
