@@ -71,6 +71,11 @@ One page is finished before the next begins. Details of each piece are in the li
    the Panchang page only, the whole app only with PRO. The price of PRO (old ₹99 / ₹499 in the code,
    not shown while the app is free; change it in `plans.ts` once decided, every screen reads it there) is open: the owner finds ₹499 a year too low for every page together, so it is set last, after
    each page has its own prices for 1, 3, 6 and 12 months.
+   Kundali Milan, the owner's own numbers (20 Dec 2026, not built): ordinary people ₹51 for 5 matches of anybody (₹49 was the other
+   choice); ₹169 for 1 month with 25 matches. Suggested, waiting for the owner's yes: 3 months ₹399 / 75, 6 months ₹649 / 150,
+   12 months ₹999 / 300; for pandits (own name on the PDF) ₹149 for 5, then ₹299 / 50, ₹799 / 150, ₹1,399 / 300, ₹2,499 / 600 for
+   1 / 3 / 6 / 12 months. One match = one couple: every PDF of it again and one wrong name or date put right cost nothing.
+   Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
 5. **Screenshot block**: suggested only on paid pages (Android `FLAG_SECURE`), not app-wide. The
