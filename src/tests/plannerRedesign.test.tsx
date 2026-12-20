@@ -11,6 +11,7 @@ import {
   clampSwipe,
   dayArcMarks,
   dayPartOf,
+  dayRecord,
   gunaFillPct,
   groupByDayPart,
   nextTaskLine,
@@ -243,5 +244,11 @@ describe('checks before the merge (21 Dec 2026)', () => {
     const w = getTodayWindows(new Date(2026, 11, 23, 9, 0));
     expect(w.abhijit.isAuspicious).toBe(false);
     expect(dayArcMarks(w).map(m => m.key)).not.toContain('abhijit');
+  });
+
+  it('a task added today is not counted as missed on the days before', () => {
+    const task = { id: 'a', title: 'x', completed: false, completedDates: [], frequency: 'daily', createdAt: '2026-12-21' } as unknown as VedicTask;
+    expect(dayRecord([task], new Date(2026, 11, 20))).toEqual({ scheduled: 0, done: 0 });
+    expect(dayRecord([task], new Date(2026, 11, 21))).toEqual({ scheduled: 1, done: 0 });
   });
 });

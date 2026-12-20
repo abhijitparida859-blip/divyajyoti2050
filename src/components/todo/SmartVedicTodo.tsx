@@ -22,7 +22,7 @@ import { TodoTodayCard, MONTH_NAMES } from './TodoTodayCard';
 import { TodoFold } from './TodoFold';
 import { FocusDiya } from './FocusDiya';
 import { PlannerWeekChart } from './PlannerWeekChart';
-import { gunaFillPct, groupByDayPart, dayPartOf, type DayPart } from '../../core/todo/plannerView';
+import { dayRecord, gunaFillPct, groupByDayPart, dayPartOf, type DayPart } from '../../core/todo/plannerView';
 import { DayArc } from './DayArc';
 import { ShubhStrip } from './ShubhStrip';
 import { canDictateTask, startTaskDictation } from '../../core/todo/voiceTask';
@@ -1436,10 +1436,7 @@ export const SmartVedicTodo: React.FC = () => {
     for (let offset = -6; offset <= 0; offset++) {
       const d = new Date(now);
       d.setDate(d.getDate() + offset);
-      const scheduled = tasks.filter(item => isTaskScheduledForDate(item, d)).length;
-      const done = tasks.filter(
-        item => isTaskScheduledForDate(item, d) && isTaskCompletedOnDate(item, d)
-      ).length;
+      const { scheduled, done } = dayRecord(tasks, d);
       const wd = WEEKDAY_METADATA[d.getDay()];
       rows.push({
         key: dayKey(d),

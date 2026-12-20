@@ -1,7 +1,7 @@
 // Small pure helpers for the Planner screens (Dec 2026 redesign, owner-approved mockup).
 // No React here, so every rule is easy to test.
 import type { VedicTask } from '../../types/todo';
-import { timeStrToMinutes, type DayWindows } from './todoPlanner';
+import { dayKey, isTaskCompletedOnDate, isTaskScheduledForDate, timeStrToMinutes, type DayWindows } from './todoPlanner';
 
 /** How full a guna bar is: the share of that guna's tasks that are done (0 when it has none). */
 export function gunaFillPct(done: number, total: number): number {
@@ -46,6 +46,15 @@ export function clampSwipe(dx: number): number {
 
 export function swipeTicks(dx: number): boolean {
   return clampSwipe(dx) >= SWIPE_DONE_PX;
+}
+
+/** Planned and done on one past day. A task counts only from the day it was added (or when it was ticked that day). */
+export function dayRecord(tasks: VedicTask[], day: Date): WeekChartRow {
+  const key = dayKey(day);
+  const planned = tasks.filter(
+    t => isTaskScheduledForDate(t, day) && (!t.createdAt || t.createdAt.slice(0, 10) <= key || isTaskCompletedOnDate(t, day))
+  );
+  return { scheduled: planned.length, done: planned.filter(t => isTaskCompletedOnDate(t, day)).length };
 }
 
 export interface WeekChartRow {

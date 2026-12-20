@@ -50,9 +50,9 @@ export const DayArc: React.FC<DayArcProps> = ({ windows, nowMinutes, label, fmtT
               <text
                 x={p.x + (m.key === 'abhijit' ? -6 : m.key === 'sunrise' || m.key === 'vijaya' ? 6 : 0)}
                 y={below ? Math.min(108, p.y + 16) : p.y - 9}
-                fontSize="10"
+                fontSize="11"
                 textAnchor={anchor}
-                fill={COLORS[m.key]}
+                style={{ fill: 'rgb(var(--dj-text))' }}
               >
                 {label(m.key)} {fmtT(m.time)}
               </text>
