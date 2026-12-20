@@ -4,10 +4,11 @@
 // Telegram and Gmail. Where a browser cannot hand over a file, the PDF is saved and the person is
 // told to attach it; nothing on screen says a file is attached when it is not.
 import React, { useState } from 'react';
-import { BookOpen, Building2, Check, ChevronDown, Download, Loader2, Mail, MessageCircle, Palette, Printer, Send } from 'lucide-react';
+import { BookOpen, Building2, Check, ChevronRight, Download, Loader2, Mail, MessageCircle, Palette, Printer, Send } from 'lucide-react';
 import type { AcharyaBranding } from '../../core/commerce/entitlementService';
 import { MILAN_COVER_PALETTES, milanCoverContents } from './MilanPdfCover';
 import type { MilanPdfEdition, MilanPdfTheme } from './MilanPrintSheet';
+import { AcharyaStudioScreen } from '../brand/AcharyaStudioScreen';
 
 type Lang = 'or' | 'hi' | 'en';
 type Tri = { or: string; hi: string; en: string };
@@ -100,12 +101,6 @@ export const MilanPdfStudio: React.FC<MilanPdfStudioProps> = (p) => {
     { id: 'save', icon: Download, main: true, on: p.onSave, label: L('PDF ସେଭ୍ କରନ୍ତୁ', 'PDF सेव करें', 'Save PDF') },
     { id: 'share', icon: Send, main: false, on: p.onShare, label: L('ପଠାନ୍ତୁ', 'भेजें', 'Send') },
     { id: 'print', icon: Printer, main: false, on: p.onPrint, label: L('ପ୍ରିଣ୍ଟ', 'प्रिंट', 'Print') },
-  ];
-  const fields: { key: 'studioName' | 'astrologerName' | 'phone' | 'address'; max: number; label: string; tel?: boolean }[] = [
-    { key: 'studioName', max: 50, label: L('କେନ୍ଦ୍ର ବା ବ୍ୟୁରୋର ନାମ (ଜରୁରୀ)', 'केंद्र या ब्यूरो का नाम (ज़रूरी)', 'Centre or bureau name (needed)') },
-    { key: 'astrologerName', max: 45, label: L('ପଣ୍ଡିତ ବା ଆଚାର୍ଯ୍ୟଙ୍କ ନାମ', 'पंडित या आचार्य का नाम', 'Name of the pandit or acharya') },
-    { key: 'phone', max: 25, tel: true, label: L('WhatsApp / ଫୋନ୍ ନମ୍ବର', 'WhatsApp / फ़ोन नंबर', 'WhatsApp / phone number') },
-    { key: 'address', max: 60, label: L('ସହର ଓ ରାଜ୍ୟ', 'शहर व राज्य', 'City and state') },
   ];
 
   return (
@@ -224,73 +219,49 @@ export const MilanPdfStudio: React.FC<MilanPdfStudioProps> = (p) => {
       )}
 
       {/* 4. For pandits and marriage bureaus */}
-      <div className="rounded-2xl border border-dj-line bg-dj-surface">
+      <div className="overflow-hidden rounded-2xl border border-dj-line bg-dj-surface">
         <button
           type="button"
           data-testid="milan-pandit-pack-btn"
-          aria-expanded={brandOpen}
-          onClick={() => setBrandOpen((v) => !v)}
+          aria-haspopup="dialog"
+          onClick={() => setBrandOpen(true)}
           className="flex min-h-[3.75rem] w-full items-center gap-3 px-3 py-2.5 text-left cursor-pointer"
         >
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-dj-accent/15 text-dj-accent">
-            <Building2 className="h-5 w-5" aria-hidden="true" />
+          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-dj-accent/15 text-dj-accent">
+            {p.brand.logoDataUrl || p.brand.photoDataUrl ? (
+              <img src={p.brand.logoDataUrl || p.brand.photoDataUrl} alt="" className="h-full w-full bg-white object-cover" />
+            ) : (
+              <Building2 className="h-6 w-6" aria-hidden="true" />
+            )}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[0.9375rem] font-bold text-dj-text">{L('ଆଚାର୍ଯ୍ୟ ଷ୍ଟୁଡିଓ', 'आचार्य स्टूडियो', 'Acharya Studio')}</span>
             <span data-testid="milan-brand-status" className={`block text-xs leading-snug ${brandOn ? 'font-semibold text-dj-good' : 'text-dj-muted'}`}>
               {brandOn
                 ? `${L('PDF ରେ ଛାପା ହେବ', 'PDF पर छपेगा', 'Will be on the PDF')}: ${p.brand.studioName.trim()}`
-                : L('ପଣ୍ଡିତ ଓ ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ପାଇଁ: PDF ରେ ନିଜ ନାମ, ଫୋନ୍ ଓ QR', 'पंडित व मैरिज ब्यूरो के लिए: PDF पर अपना नाम, फ़ोन व QR', 'For pandits and marriage bureaus: your name, phone and QR on the PDF')}
+                : L('ପଣ୍ଡିତ ଓ ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ପାଇଁ: ନିଜ ନାମ, ଫଟୋ, ସେବା, QR ଓ ହସ୍ତାକ୍ଷର ସହ PDF', 'पंडित व मैरिज ब्यूरो के लिए: अपना नाम, फ़ोटो, सेवाएँ, QR और हस्ताक्षर वाली PDF', 'For pandits and marriage bureaus: a PDF with your name, photo, services, QR and signature')}
             </span>
           </span>
-          <ChevronDown className={`h-5 w-5 shrink-0 text-dj-muted transition-transform ${brandOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+          <ChevronRight className="h-5 w-5 shrink-0 text-dj-muted" aria-hidden="true" />
         </button>
-        {brandOpen && (
-          <div data-testid="milan-pandit-studio-panel" className="space-y-3 border-t border-dj-line p-3">
-            {p.brandPack && (
-              <button type="button" onClick={p.brandPack.onBuy} className="min-h-[2.75rem] w-full rounded-xl bg-dj-accent px-3 text-sm font-bold text-dj-on-accent cursor-pointer">
-                {p.brandPack.text}
-              </button>
-            )}
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {fields.map((f) => (
-                <label key={f.key} className="block text-xs font-semibold text-dj-muted">
-                  {f.label}
-                  <input
-                    type={f.tel ? 'tel' : 'text'}
-                    maxLength={f.max}
-                    value={p.brand[f.key]}
-                    data-testid={`milan-brand-${f.key}`}
-                    onChange={(e) => p.onBrand({ [f.key]: e.target.value, enabled: true })}
-                    className="mt-1 block min-h-[2.75rem] w-full rounded-xl border border-dj-line bg-dj-surface-2 px-3 text-base font-semibold text-dj-text outline-none focus:border-dj-accent"
-                  />
-                </label>
-              ))}
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={brandOn}
-              disabled={!p.brand.studioName.trim()}
-              data-testid="milan-brand-switch"
-              onClick={() => p.onBrand({ enabled: !p.brand.enabled })}
-              className="flex min-h-[3rem] w-full items-center gap-3 rounded-xl bg-dj-surface-2 px-3 py-2 text-left cursor-pointer disabled:opacity-60"
-            >
-              <span className="min-w-0 flex-1 text-sm font-semibold text-dj-text">{L('ମୋ ନାମ PDF ରେ ଛାପନ୍ତୁ', 'मेरा नाम PDF पर छापें', 'Print my name on the PDF')}</span>
-              <span aria-hidden="true" className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${brandOn ? 'bg-dj-accent' : 'bg-dj-line'}`}>
-                <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-[left] ${brandOn ? 'left-6' : 'left-1'}`} />
-              </span>
+        {p.brandPack && (
+          <div className="border-t border-dj-line p-3">
+            <button type="button" onClick={p.brandPack.onBuy} className="min-h-[2.75rem] w-full rounded-xl bg-dj-accent px-3 text-sm font-bold text-dj-on-accent cursor-pointer">
+              {p.brandPack.text}
             </button>
-            <p className="text-xs leading-snug text-dj-muted">
-              {L(
-                'QR ସ୍କାନ୍ କଲେ ଏହି ନମ୍ବରର WhatsApp ଖୋଲିବ। ଦିବ୍ୟଜ୍ୟୋତି ଆପ୍‌ର ଛୋଟ ଚିହ୍ନ ମଧ୍ୟ ରହିବ।',
-                'QR स्कैन करने पर इसी नंबर का WhatsApp खुलेगा। दिव्यज्योति ऐप का छोटा चिह्न भी रहेगा।',
-                'The QR opens WhatsApp for this number. The small DivyaJyoti app mark stays too.'
-              )}
-            </p>
           </div>
         )}
       </div>
+      {brandOpen && (
+        <AcharyaStudioScreen
+          language={language}
+          brand={p.brand}
+          onBrand={p.onBrand}
+          palette={MILAN_COVER_PALETTES[p.theme] || MILAN_COVER_PALETTES.sindoor_gold}
+          onBook={p.onBook}
+          onClose={() => setBrandOpen(false)}
+        />
+      )}
     </section>
   );
 };

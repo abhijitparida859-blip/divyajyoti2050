@@ -15,7 +15,9 @@ import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBr
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 
 import { fitMilanPages } from '../../core/ui/sheetFit';
-import { MilanPdfCover } from './MilanPdfCover';
+import { MilanPdfCover, MILAN_COVER_PALETTES } from './MilanPdfCover';
+import { AcharyaCardPage } from '../brand/AcharyaCardPage';
+import { hasCardPage } from '../../core/commerce/acharyaBrand';
 
 export type MilanPdfTheme = 'sindoor_gold' | 'rose_prem' | 'kashi_saffron' | 'royal_indigo';
 export type MilanPdfEdition = 'grantha_4p' | 'love_2p' | 'summary_1p';
@@ -835,7 +837,8 @@ export const MilanPrintSheet: React.FC<Props> = ({
               ? langKey === 'or' ? '॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ ॥ ॥ ଶ୍ରୀଜଗନ୍ନାଥାୟ ନମଃ ॥' : langKey === 'hi' ? '॥ श्री गणेशाय नमः ॥ ॥ श्री जगन्नाथाय नमः ॥' : '॥ SRI GANESHAYA NAMAH ॥ ॥ SRI JAGANNATHAYA NAMAH ॥'
               : langKey === 'or' ? '॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ ॥' : langKey === 'hi' ? '॥ श्री गणेशाय नमः ॥' : '॥ SRI GANESHAYA NAMAH ॥'
           }
-          logoUrl={acharyaBrand?.logoDataUrl || brandLogoUrl}
+          logoUrl={acharyaBrand?.logoDataUrl || acharyaBrand?.photoDataUrl || brandLogoUrl}
+          brand={acharyaBrand ? { name: acharyaBrand.studioName.trim(), line: [acharyaBrand.astrologerName, acharyaBrand.phone].map((s) => s.trim()).filter(Boolean).join(' · ') } : null}
           groomLine={[groomBirth, groomCity].filter(Boolean).join(' · ')}
           brideLine={[brideBirth, brideCity].filter(Boolean).join(' · ')}
           madeOn={genDate}
@@ -1794,6 +1797,13 @@ export const MilanPrintSheet: React.FC<Props> = ({
         </div>
       </div>
         </>
+      )}
+
+      {/* ================= OWN PAGE OF THE PANDIT OR BUREAU (not numbered, never scaled) ================= */}
+      {acharyaBrand && hasCardPage(acharyaBrand) && (
+        <div className={`milan-sheet-page milan-sheet-cover milan-sheet-brand ${activePageFilter !== 0 ? 'milan-page-screen-hidden' : ''}`} style={{ padding: 0 }}>
+          <AcharyaCardPage brand={acharyaBrand} language={langKey} palette={MILAN_COVER_PALETTES[pdfTheme] || MILAN_COVER_PALETTES.sindoor_gold} />
+        </div>
       )}
     </div>
   );

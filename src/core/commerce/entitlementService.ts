@@ -67,6 +67,21 @@ export interface AcharyaBranding {
   tagline: string;
   qrLink?: string;
   logoDataUrl?: string;
+  /** Degree, experience or place of study, in the pandit's own words. */
+  title?: string;
+  phone2?: string;
+  email?: string;
+  website?: string;
+  upiId?: string;
+  services?: string[];
+  /** Blessing or message printed over the signature. */
+  message?: string;
+  photoDataUrl?: string;
+  /** Only the ink, on a clear ground. */
+  signatureDataUrl?: string;
+  /** Own page at the end of the PDF; on unless switched off. */
+  cardPage?: boolean;
+  cardDesign?: 'royal' | 'cream' | 'modern';
 }
 
 export interface OrderRecord {

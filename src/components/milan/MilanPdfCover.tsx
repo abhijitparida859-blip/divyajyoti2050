@@ -13,7 +13,7 @@ import type { MilanPdfEdition, MilanPdfTheme } from './MilanPrintSheet';
 
 type Lang = 'or' | 'hi' | 'en';
 
-interface CoverPalette {
+export interface CoverPalette {
   deep: string;
   deep2: string;
   gold: string;
@@ -65,11 +65,13 @@ export interface MilanCoverProps {
   logoUrl: string;
   groomLine: string;
   brideLine: string;
+  /** The pandit's or bureau's own name, over the title; the logo is then shown whole, not in a circle. */
+  brand?: { name: string; line: string } | null;
   /** Date the report was made, already formatted. */
   madeOn: string;
 }
 
-const Corner: React.FC<{ pos: 'tl' | 'tr' | 'bl' | 'br'; color: string }> = ({ pos, color }) => {
+export const CoverCorner: React.FC<{ pos: 'tl' | 'tr' | 'bl' | 'br'; color: string }> = ({ pos, color }) => {
   const rot = { tl: 0, tr: 90, br: 180, bl: 270 }[pos];
   const place: React.CSSProperties =
     pos === 'tl' ? { top: 10, left: 10 } : pos === 'tr' ? { top: 10, right: 10 } : pos === 'bl' ? { bottom: 10, left: 10 } : { bottom: 10, right: 10 };
@@ -103,6 +105,7 @@ export const MilanPdfCover: React.FC<MilanCoverProps> = ({
   groomLine,
   brideLine,
   madeOn,
+  brand,
 }) => {
   const p = MILAN_COVER_PALETTES[theme] || MILAN_COVER_PALETTES.sindoor_gold;
   const contents = milanCoverContents(edition, language);
@@ -149,10 +152,10 @@ export const MilanPdfCover: React.FC<MilanCoverProps> = ({
     >
       <div style={{ position: 'absolute', inset: 8, border: `2.5px solid ${p.gold}`, borderRadius: 8, pointerEvents: 'none' }} />
       <div style={{ position: 'absolute', inset: 16, border: `1px solid ${p.gold}`, borderRadius: 6, opacity: 0.7, pointerEvents: 'none' }} />
-      <Corner pos="tl" color={p.gold} />
-      <Corner pos="tr" color={p.gold} />
-      <Corner pos="bl" color={p.gold} />
-      <Corner pos="br" color={p.gold} />
+      <CoverCorner pos="tl" color={p.gold} />
+      <CoverCorner pos="tr" color={p.gold} />
+      <CoverCorner pos="bl" color={p.gold} />
+      <CoverCorner pos="br" color={p.gold} />
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <div style={{ fontSize: 15, fontWeight: 800, color: p.goldSoft, letterSpacing: language === 'en' ? '0.06em' : 0 }}>{invocation}</div>
@@ -163,9 +166,15 @@ export const MilanPdfCover: React.FC<MilanCoverProps> = ({
         height={84}
         loading="eager"
         decoding="sync"
-        style={{ width: 84, height: 84, borderRadius: 9999, border: `2px solid ${p.gold}`, marginTop: 12, objectFit: 'cover', display: 'block' }}
+        style={{ width: 84, height: 84, borderRadius: brand ? 14 : 9999, background: brand ? '#ffffff' : undefined, border: `2px solid ${p.gold}`, marginTop: 12, objectFit: 'cover', display: 'block' }}
       />
-      <div style={{ fontSize: 40, fontWeight: 900, color: p.gold, marginTop: 10, textAlign: 'center', lineHeight: 1.2 }}>
+      {brand && (
+        <div data-testid="milan-cover-brand" style={{ textAlign: 'center', marginTop: 6 }}>
+          <div style={{ fontSize: 23, fontWeight: 900, color: p.ink, lineHeight: 1.35 }}>{brand.name}</div>
+          {brand.line && <div style={{ fontSize: 14, fontWeight: 700, color: p.inkSoft, lineHeight: 1.45 }}>{brand.line}</div>}
+        </div>
+      )}
+      <div style={{ fontSize: brand ? 34 : 40, fontWeight: 900, color: p.gold, marginTop: brand ? 4 : 10, textAlign: 'center', lineHeight: 1.2 }}>
         {T(language, 'ବିବାହ ମେଳକ', 'विवाह मिलान', 'Marriage Match')}
       </div>
       <div style={{ fontSize: 18, fontWeight: 700, color: p.inkSoft, marginTop: 4 }}>{editionTitle}</div>

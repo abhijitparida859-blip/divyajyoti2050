@@ -75,6 +75,8 @@ One page is finished before the next begins. Details of each piece are in the li
    choice); ₹169 for 1 month with 25 matches. Suggested, waiting for the owner's yes: 3 months ₹399 / 75, 6 months ₹649 / 150,
    12 months ₹999 / 300; for pandits (own name on the PDF) ₹149 for 5, then ₹299 / 50, ₹799 / 150, ₹1,399 / 300, ₹2,499 / 600 for
    1 / 3 / 6 / 12 months. One match = one couple: every PDF of it again and one wrong name or date put right cost nothing.
+   Acharya Studio is new on `feature/acharya-studio` (own page with photo, services, QR, signature; after the Milan merge).
+   Left: the same page in the Kundali PDF (with the Kundali page work), the details in the Drive backup.
    Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
