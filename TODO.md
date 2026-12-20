@@ -29,9 +29,10 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 6. Play declaration forms: exact alarms and full-screen alarm (Planner alarm), camera (Palm),
    data safety form (match `public/privacy-policy.html`).
 
-## Two sessions at once (19 Dec 2026)
-The owner runs a cloud session beside the local one. The cloud session checks Mala, Meditation and
-Palm, following `CLOUD_KAAM.md`; the local session does everything else and leaves those three alone.
+## Cloud session (21 Dec 2026)
+The cloud session does the next pages (Calendar, Kundali, Services, then prices), following the task table
+in `CLOUD_KAAM.md`. Done so far: Milan with the wedding card and Planner are in `main` (21 Dec 2026).
+`feature/android-16` is built and waits for a test on the owner's phone and their yes.
 
 ## Order of work (owner's yes, 20 Dec 2026)
 1. Kundali Milan into `main` (needs the owner's separate yes). 2. Android 16 and Play Billing 8 (item 8
