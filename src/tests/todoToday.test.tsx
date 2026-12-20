@@ -183,7 +183,7 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
         />
       </I18nProvider>
     );
-    expect(html).toContain('No good muhurta left today');
+    expect(html).toContain('Tomorrow, Brahma Muhurta');
     expect(html).toContain('Nothing for today yet');
     expect(html).toContain('data-testid="todo-today-streak"');
     // no time chosen yet, so no warning

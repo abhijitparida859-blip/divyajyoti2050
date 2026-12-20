@@ -1,6 +1,20 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
+
+/** Quick times under the dial. Words and digits follow the app language (Odia text showed in Hindi before). */
+export const PRESETS: Array<{ id: string; h: number; m: number; ap: 'AM' | 'PM'; name: { or: string; hi: string; en: string }; cls: string }> = [
+  { id: 'brahma', h: 4, m: 30, ap: 'AM', name: { or: 'ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', hi: 'ब्रह्म मुहूर्त', en: 'Brahma Muhurta' }, cls: 'border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10' },
+  { id: 'sunrise', h: 6, m: 0, ap: 'AM', name: { or: 'ସୂର୍ଯ୍ୟୋଦୟ', hi: 'सूर्योदय', en: 'Sunrise' }, cls: 'border-amber-500/30 text-amber-300 hover:bg-amber-500/10' },
+  { id: 'abhijit', h: 11, m: 45, ap: 'AM', name: { or: 'ଅଭିଜିତ୍', hi: 'अभिजित', en: 'Abhijit' }, cls: 'border-cosmic-gold/30 text-cosmic-gold hover:bg-cosmic-gold/10' },
+  { id: 'sandhya', h: 6, m: 30, ap: 'PM', name: { or: 'ସାୟଂ ସନ୍ଧ୍ୟା', hi: 'सायं संध्या', en: 'Evening sandhya' }, cls: 'border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/10' },
+];
+
+const AM_PM = {
+  or: { am: 'ପୂର୍ବାହ୍ନ', pm: 'ଅପରାହ୍ନ' },
+  hi: { am: 'पूर्वाह्न', pm: 'अपराह्न' },
+  en: { am: 'AM', pm: 'PM' },
+} as const;
 import { Clock, Check, X, Sparkles, Sun, Moon } from 'lucide-react';
 
 interface VedicTimePickerModalProps {
@@ -78,7 +92,7 @@ export const VedicTimePickerModal: React.FC<VedicTimePickerModalProps> = ({
         <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-4">
           <div className="flex items-center gap-2 text-cosmic-gold font-bold text-sm">
             <Clock className="w-4 h-4 text-cosmic-saffron" />
-            <span>{language === 'or' ? 'ସମୟ ବାଛନ୍ତୁ (Time Picker)' : language === 'hi' ? 'समय चुनें (Time Picker)' : 'Select Time'}</span>
+            <span>{language === 'or' ? 'ସମୟ ବାଛନ୍ତୁ' : language === 'hi' ? 'समय चुनें' : 'Select time'}</span>
           </div>
           <button
             type="button"
@@ -203,34 +217,18 @@ export const VedicTimePickerModal: React.FC<VedicTimePickerModalProps> = ({
             <span>{language === 'or' ? 'ଶୁଭ ମୁହୂର୍ତ୍ତ ସର୍ଟକଟ୍' : language === 'hi' ? 'शुभ मुहूर्त शॉर्टकट' : 'Vedic Muhurta Presets'}</span>
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => applyPreset(4, 30, 'AM')}
-              className="px-2.5 py-1.5 rounded-xl bg-cosmic-950 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 text-left truncate transition-colors"
-            >
-              🌅 ୦୪:୩୦ AM ବ୍ରାହ୍ମ ମୁହୂର୍ତ୍ତ
-            </button>
-            <button
-              type="button"
-              onClick={() => applyPreset(6, 0, 'AM')}
-              className="px-2.5 py-1.5 rounded-xl bg-cosmic-950 border border-amber-500/30 text-amber-300 hover:bg-amber-500/10 text-left truncate transition-colors"
-            >
-              ☀️ ୦୬:୦୦ AM ସୂର୍ଯ୍ୟୋଦୟ
-            </button>
-            <button
-              type="button"
-              onClick={() => applyPreset(11, 45, 'AM')}
-              className="px-2.5 py-1.5 rounded-xl bg-cosmic-950 border border-cosmic-gold/30 text-cosmic-gold hover:bg-cosmic-gold/10 text-left truncate transition-colors"
-            >
-              ☀️ ୧୧:୪୫ AM ଅଭିଜିତ୍
-            </button>
-            <button
-              type="button"
-              onClick={() => applyPreset(6, 30, 'PM')}
-              className="px-2.5 py-1.5 rounded-xl bg-cosmic-950 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/10 text-left truncate transition-colors"
-            >
-              🪔 ୦୬:୩୦ PM ସାୟଂ ସନ୍ଧ୍ୟା
-            </button>
+            {PRESETS.map(p => (
+              <button
+                key={p.id}
+                type="button"
+                data-testid={`time-preset-${p.id}`}
+                onClick={() => applyPreset(p.h, p.m, p.ap)}
+                className={`px-2.5 py-1.5 rounded-xl bg-cosmic-950 border text-left truncate transition-colors ${p.cls}`}
+              >
+                {formatNumber(`${String(p.h).padStart(2, '0')}:${String(p.m).padStart(2, '0')}`)} {p.ap === 'AM' ? AM_PM[language].am : AM_PM[language].pm}{' '}
+                {language === 'or' ? p.name.or : language === 'hi' ? p.name.hi : p.name.en}
+              </button>
+            ))}
           </div>
         </div>
 

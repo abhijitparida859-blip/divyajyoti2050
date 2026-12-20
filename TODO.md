@@ -92,8 +92,15 @@ One page is finished before the next begins. Details of each piece are in the li
    Acharya Studio is new on `feature/acharya-studio` (own page with photo, services, QR, signature; after the Milan merge).
    Left: the same page in the Kundali PDF (with the Kundali page work), the details in the Drive backup.
    Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026). Names (typed or spoken) show spellings to tap, same date; the mic and the voice typing window still need a check on a real phone.
-   First page of Kundali Milan is new on the same branch (20 Dec 2026): the high-effort check is done (gun numbers, unknown birth time, saved couples, wedding card of a second couple); the merge waits for the owner's word.
+   First page of Kundali Milan is new on the same branch (20 Dec 2026): the high-effort check is done (gun numbers, unknown birth time, saved couples, wedding card of a second couple); merged into `main` on 21 Dec 2026.
    Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.
+   **Planner page: prices and ad places decided by the owner, 21 Dec 2026 (not built; all prices are built at once).**
+   Always free: tasks, alarms, reminders, ready routines, the good-time strip, focus timer, progress, the WhatsApp time card, 6 of the
+   20 watch dials. The other 14 dials: one rewarded ad opens one dial for 24 hours, or the pass.
+   Planner pass (all 20 dials, no ads on this page): ₹51 for 3 months, ₹75 for 6, ₹101 for a year.
+   Ads: one strip at the very bottom of the Planner page and one under "My progress". Never while an alarm rings, on the new-task form,
+   the focus timer or the task list; no full-screen ad on this page.
+   Note for building: `FREE_WATCH_LOGO_IDS` has 7 free dials today, so one moves behind the ad (ask the owner which).
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
 5. **Screenshot block**: suggested only on paid pages (Android `FLAG_SECURE`), not app-wide. The

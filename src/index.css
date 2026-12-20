@@ -2175,6 +2175,37 @@ html[data-dj-motion='calm'] .dj-palm-scanline { animation-duration: 1.8s; }
   .dj-palm-arrive { animation: none; }
 }
 
+/* Planner focus timer diya (FocusDiya.tsx, Dec 2026): slow mandalas, a flickering flame, a
+   breathing glow and a few sparks. Transform/opacity only. Still for reduced motion and 3D Lite. */
+@keyframes dj-diya-spin { to { transform: rotate(360deg); } }
+@keyframes dj-diya-spin-back { to { transform: rotate(-360deg); } }
+@keyframes dj-diya-flick {
+  0%, 100% { transform: scale(1, 1) skewX(0); }
+  25% { transform: scale(0.95, 1.07) skewX(-2deg); }
+  50% { transform: scale(1.03, 0.96) skewX(1.5deg); }
+  75% { transform: scale(0.97, 1.04) skewX(-1deg); }
+}
+@keyframes dj-diya-core { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(0.9, 1.1); } }
+@keyframes dj-diya-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.55; } }
+@keyframes dj-diya-rise { from { transform: translate(0, 0); opacity: 0.9; } to { transform: translate(6px, -46px); opacity: 0; } }
+.dj-diya-m1 { transform-origin: 150px 150px; animation: dj-diya-spin 90s linear infinite; }
+.dj-diya-m2 { transform-origin: 150px 150px; animation: dj-diya-spin-back 140s linear infinite; }
+.dj-diya-flame { transform-origin: 203px 158px; animation: dj-diya-flick 1.6s ease-in-out infinite; }
+.dj-diya-core { transform-origin: 203px 156px; animation: dj-diya-core 0.9s ease-in-out infinite; }
+.dj-diya-halo { opacity: 0.42; animation: dj-diya-pulse 2.4s ease-in-out infinite; }
+.dj-diya-spark { opacity: 0; animation: dj-diya-rise 2.6s ease-out infinite; }
+.dj-diya-spark-2 { animation-delay: 0.9s; }
+.dj-diya-spark-3 { animation-delay: 1.7s; }
+@media (prefers-reduced-motion: reduce) {
+  .dj-diya-m1, .dj-diya-m2, .dj-diya-flame, .dj-diya-core, .dj-diya-halo, .dj-diya-spark { animation: none; }
+}
+html[data-dj-motion='calm'] .dj-diya-m1,
+html[data-dj-motion='calm'] .dj-diya-m2,
+html[data-dj-motion='calm'] .dj-diya-flame,
+html[data-dj-motion='calm'] .dj-diya-core,
+html[data-dj-motion='calm'] .dj-diya-halo,
+html[data-dj-motion='calm'] .dj-diya-spark { animation: none; }
+
 /* Milan on phones and tablets: every button of a tool screen and of the birth form is easy to tap */
 .milan-phone-tool button,
 .milan-phone-form button,
