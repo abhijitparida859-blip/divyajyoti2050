@@ -77,10 +77,13 @@ One page is finished before the next begins. Details of each piece are in the li
    1 / 3 / 6 / 12 months. One match = one couple: every PDF of it again and one wrong name or date put right cost nothing.
    Acharya Studio is new on `feature/acharya-studio` (own page with photo, services, QR, signature; after the Milan merge).
    Left: the same page in the Kundali PDF (with the Kundali page work), the details in the Drive backup.
-   Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026, pulled forward by the owner). Prices suggested, waiting for
-   the owner's yes: photo card free with the small app name; card pack (no app name, all looks, PDF, moving card, every guest) ₹49;
-   card + video ₹149; one payment for one wedding, 6 months, date or place change free. Ads: none while a card is made or sent; one
-   rewarded ad of the user's own choice for one moving card; a small strip only under the list of guests.
+   Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026). Owner's words (20 Dec 2026): not free; an ad gives a photo
+   card only, never a video (the moving card is a video too); the old wedding invite inside Greetings will probably be removed, later.
+   Suggested, waiting for the owner's yes: one wedding for 6 months, photo cards and PDF ₹49, with moving card and video ₹149 (date or
+   place change free); one ad = one photo card with the small app name, 3 a day. The pandit plans above also hold wedding cards with
+   video: 2 / 6 / 15 / 40 weddings for 1 / 3 / 6 / 12 months. Ads of the Milan page: a strip under the result's options, one
+   full-screen ad a session only when a second couple is started, none on the birth form, dosha pages, PDF or while a card is made;
+   a buyer of any Milan or wedding pack sees no ads on this page while it runs.
    Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
