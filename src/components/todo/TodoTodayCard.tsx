@@ -19,6 +19,7 @@ import {
   WEEKDAY_METADATA,
 } from '../../core/todo/todoPlanner';
 import { nextOpenTimedTask, type TodayProgress } from '../../core/todo/todayAgenda';
+import { CATEGORY_COLOR, CATEGORY_LABEL, nextTaskLine } from '../../core/todo/plannerView';
 import { VedicTimePickerModal } from './VedicTimePickerModal';
 import { TwinkleStars } from '../common/TwinkleStars';
 
@@ -35,6 +36,13 @@ const TXT = {
   nextShubh: { or: 'ପରବର୍ତ୍ତୀ ଶୁଭ ସମୟ', hi: 'अगला शुभ समय', en: 'Next good time' },
   noShubhLeft: { or: 'ଆଜି ଆଉ ଶୁଭ ମୁହୂର୍ତ୍ତ ବାକି ନାହିଁ', hi: 'आज कोई शुभ मुहूर्त बाकी नहीं', en: 'No good muhurta left today' },
   nextTask: { or: 'ପରବର୍ତ୍ତୀ କାମ', hi: 'अगला काम', en: 'Next task' },
+  tomorrowBrahma: { or: 'କାଲି ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', hi: 'कल ब्रह्म मुहूर्त', en: 'Tomorrow, Brahma Muhurta' },
+  about: { or: 'ପ୍ରାୟ', hi: 'लगभग', en: 'about' },
+  noTaskYet: { or: 'ଆଜି କୌଣସି କାମ ନାହିଁ', hi: 'आज कोई काम नहीं', en: 'Nothing planned today' },
+  addBelow: { or: 'ତଳେ ଲେଖି ଯୋଡ଼ନ୍ତୁ', hi: 'नीचे लिखकर जोड़ें', en: 'Type below to add one' },
+  allDoneShort: { or: 'ସବୁ କାମ ସରିଲା', hi: 'सारे काम पूरे', en: 'All done' },
+  planTomorrow: { or: 'କାଲିର ଯୋଜନା କରନ୍ତୁ', hi: 'कल की योजना बनाएँ', en: 'Plan tomorrow' },
+  anyTime: { or: 'ସମୟ ନାହିଁ', hi: 'कोई समय नहीं', en: 'No set time' },
   empty: {
     or: 'ଆଜି ପାଇଁ କୌଣସି କାମ ନାହିଁ। ଉପରେ ଲେଖି ଯୋଡ଼ନ୍ତୁ।',
     hi: 'आज के लिए कोई काम नहीं। ऊपर लिखकर जोड़ें।',
@@ -143,6 +151,10 @@ export const TodoTodayCard: React.FC<TodoTodayCardProps> = ({
   );
 
   const nextTask = useMemo(() => nextOpenTimedTask(agenda, now), [agenda, now]);
+  const nextLine = useMemo(
+    () => nextTaskLine(agenda, t => isTaskCompletedOnDate(t, now), nextTask),
+    [agenda, now, nextTask]
+  );
   const rows = agenda.slice(0, TODAY_CARD_MAX_ROWS);
   const hiddenCount = agenda.length - rows.length;
 
@@ -234,7 +246,12 @@ export const TodoTodayCard: React.FC<TodoTodayCardProps> = ({
               <span className="block text-[0.75rem] font-medium text-dj-muted">{countdown(upcoming.startsInMin)}</span>
             </p>
           ) : (
-            <p className="text-[0.8125rem] text-dj-muted">{L(TXT.noShubhLeft)}</p>
+            <p className="text-[0.875rem] font-bold text-dj-text leading-snug">
+              {L(TXT.tomorrowBrahma)}
+              <span className="block text-[0.75rem] font-medium text-dj-muted">
+                {L(TXT.about)} {formatTime(windows.brahma.start)}
+              </span>
+            </p>
           )}
         </div>
         <div className="rounded-2xl bg-dj-surface-2 px-3 py-2.5">
@@ -242,13 +259,20 @@ export const TodoTodayCard: React.FC<TodoTodayCardProps> = ({
             <Clock className="w-3.5 h-3.5 text-dj-info" aria-hidden="true" />
             {L(TXT.nextTask)}
           </p>
-          {nextTask ? (
-            <p className="text-[0.875rem] font-bold text-dj-text leading-snug">
-              <span className="block line-clamp-2">{getTitle(nextTask)}</span>
-              <span className="block text-[0.75rem] font-medium text-dj-muted">{formatTime(nextTask.dueTime || '')}</span>
+          {nextLine.kind === 'task' ? (
+            <p className="text-[0.875rem] font-bold text-dj-text leading-snug" data-testid="todo-today-next-task">
+              <span className="block line-clamp-2">{getTitle(nextLine.task)}</span>
+              <span className="block text-[0.75rem] font-medium text-dj-muted">
+                {nextLine.task.dueTime ? formatTime(nextLine.task.dueTime) : L(TXT.anyTime)}
+              </span>
             </p>
           ) : (
-            <p className="text-[0.8125rem] text-dj-muted">—</p>
+            <p className="text-[0.875rem] font-bold text-dj-text leading-snug" data-testid="todo-today-next-task">
+              {nextLine.kind === 'empty' ? L(TXT.noTaskYet) : L(TXT.allDoneShort)}
+              <span className="block text-[0.75rem] font-medium text-dj-muted">
+                {nextLine.kind === 'empty' ? L(TXT.addBelow) : L(TXT.planTomorrow)}
+              </span>
+            </p>
           )}
         </div>
       </div>
@@ -360,44 +384,50 @@ export const TodoTodayCard: React.FC<TodoTodayCardProps> = ({
       {agenda.length === 0 ? (
         <p className="text-[0.875rem] text-dj-muted text-center py-3">{L(TXT.empty)}</p>
       ) : (
-        <ul className="divide-y divide-dj-line/70" data-testid="todo-today-list">
+        <ul className="space-y-0.5" data-testid="todo-today-list">
           {progress.total > 0 && progress.done === progress.total && (
             <li className="py-2 text-[0.8125rem] font-semibold text-dj-good">{L(TXT.allDone)}</li>
           )}
           {rows.map(task => {
             const done = isTaskCompletedOnDate(task, now);
+            const cat = task.category || 'sadhana';
+            const color = CATEGORY_COLOR[cat];
             return (
-              <li key={task.id} className="flex items-center gap-3 py-1.5">
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={done}
-                  aria-label={getTitle(task)}
-                  data-testid={`todo-today-check-${task.id}`}
-                  onClick={() => onToggle(task.id)}
-                  className="w-11 h-11 -ml-1.5 grid place-items-center shrink-0"
-                >
-                  <span
-                    className={`w-6 h-6 rounded-lg border-2 grid place-items-center transition-colors ${
-                      done ? 'bg-dj-good border-dj-good text-dj-bg' : 'border-dj-muted text-transparent'
-                    }`}
+              <li key={task.id} className="py-1">
+                <div className="relative flex items-center gap-2 rounded-2xl border border-dj-line bg-dj-bg/40 pl-3 pr-2 overflow-hidden">
+                  <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-1" style={{ background: color }} />
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={done}
+                    aria-label={getTitle(task)}
+                    data-testid={`todo-today-check-${task.id}`}
+                    onClick={() => onToggle(task.id)}
+                    className="w-11 h-11 grid place-items-center shrink-0"
                   >
-                    <Check className="w-4 h-4" strokeWidth={3} />
+                    <span
+                      className={`w-6 h-6 rounded-full border-2 grid place-items-center transition-colors ${done ? 'text-white' : 'text-transparent'}`}
+                      style={{ borderColor: color, background: done ? color : 'transparent' }}
+                    >
+                      <Check className="w-4 h-4" strokeWidth={3} />
+                    </span>
+                  </button>
+                  <span className="min-w-0 flex-1 py-1.5">
+                    <span className={`block text-[0.9375rem] leading-snug ${done ? 'line-through text-dj-muted' : 'text-dj-text font-semibold'}`}>
+                      {getTitle(task)}
+                    </span>
+                    <span className="flex items-center gap-1 text-[0.75rem] text-dj-muted whitespace-nowrap">
+                      {task.alarmEnabled && !done && <Bell className="w-3 h-3" aria-hidden="true" />}
+                      {task.dueTime ? formatTime(task.dueTime) : L(TXT.anyTime)}
+                    </span>
                   </span>
-                </button>
-                <span
-                  className={`min-w-0 flex-1 text-[0.9375rem] leading-snug ${
-                    done ? 'line-through text-dj-muted' : 'text-dj-text'
-                  }`}
-                >
-                  {getTitle(task)}
-                </span>
-                {task.dueTime && (
-                  <span className="text-[0.75rem] font-semibold text-dj-muted shrink-0 flex items-center gap-1 whitespace-nowrap">
-                    {task.alarmEnabled && !done && <Bell className="w-3 h-3" aria-hidden="true" />}
-                    {formatTime(task.dueTime)}
+                  <span
+                    className="text-[0.6875rem] font-semibold px-2 py-0.5 rounded-full border shrink-0"
+                    style={{ color, borderColor: color }}
+                  >
+                    {L(CATEGORY_LABEL[cat])}
                   </span>
-                )}
+                </div>
               </li>
             );
           })}
