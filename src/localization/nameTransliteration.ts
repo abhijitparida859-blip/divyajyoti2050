@@ -9,6 +9,8 @@
  */
 
 import { devanagariToOdia } from './odiaTranslit';
+import { COMMON_NAMES } from './nameList';
+import { odiaNasals, rememberedByNative, rememberedSpelling } from './nameMemory';
 
 export interface TrilingualName {
   en: string;
@@ -519,6 +521,17 @@ const NAME_DICTIONARY: Record<string, { hi: string; or: string; enCanonical?: st
   sonali: { hi: 'सोनाली', or: 'ସୋନାଲୀ', enCanonical: 'Sonali' },
 };
 
+// The long list of common names; a name already written above keeps its spelling.
+for (const line of COMMON_NAMES.split('\n')) {
+  const [latin, hi, or] = line.trim().split('|');
+  if (!latin || !hi) continue;
+  for (const key of latin.split(',')) {
+    if (/^[a-z]+$/.test(key) && !Object.prototype.hasOwnProperty.call(NAME_DICTIONARY, key)) {
+      NAME_DICTIONARY[key] = { hi, or: or || odiaNasals(devanagariToOdia(hi)) };
+    }
+  }
+}
+
 // Build reverse indexes for Hindi and Odia lookup
 const HINDI_MAP = new Map<string, { en: string; hi: string; or: string }>();
 const ODIA_MAP = new Map<string, { en: string; hi: string; or: string }>();
@@ -526,8 +539,9 @@ const ODIA_MAP = new Map<string, { en: string; hi: string; or: string }>();
 for (const [key, val] of Object.entries(NAME_DICTIONARY)) {
   const en = val.enCanonical || (key.charAt(0).toUpperCase() + key.slice(1));
   const entry = { en, hi: val.hi, or: val.or };
-  HINDI_MAP.set(val.hi, entry);
-  ODIA_MAP.set(val.or, entry);
+  // The first spelling of a name is the usual one (Sunita before Suneeta).
+  if (!HINDI_MAP.has(val.hi)) HINDI_MAP.set(val.hi, entry);
+  if (!ODIA_MAP.has(val.or)) ODIA_MAP.set(val.or, entry);
   const noViramaOr = val.or.replace(/୍$/u, '');
   if (noViramaOr !== val.or && !ODIA_MAP.has(noViramaOr)) {
     ODIA_MAP.set(noViramaOr, entry);
@@ -565,7 +579,7 @@ function phoneticEnglishToDevanagari(text: string): string {
     ksh: 'क्ष',
     gny: 'ज्ञ',
     dny: 'ज्ञ',
-    gya: 'ज्ञ',
+    gya: 'ज्ञा',
     shh: 'ष',
     chh: 'छ',
     kh: 'ख',
@@ -656,6 +670,10 @@ function phoneticEnglishToDevanagari(text: string): string {
         // Indian names say a final -a long: Lata -> लता, Kavita -> कविता.
         // (A final -i stays short: Ravi -> रवि, Hari -> हरि.)
         out += 'ा';
+      } else if (prevWasConsonant && atWordEnd && i >= 3 && matchedVowel === 'i' && !/(?:[^a]t|jal|sh?m)$/.test(s.slice(0, i))) {
+        // Longer names in -i mostly end long (Priyadarshini, Vaishnavi, Chaudhari);
+        // -ti after a consonant or i, -jali and -mi stay short (Kirti, Anjali, Rashmi).
+        out += 'ी';
       } else if (prevWasConsonant) {
         out += VOWEL_MATRA[matchedVowel];
       } else {
@@ -670,6 +688,8 @@ function phoneticEnglishToDevanagari(text: string): string {
     for (const c of ['ck', 'ksh', 'gny', 'dny', 'gya', 'shh', 'chh', 'kh', 'gh', 'ch', 'jh', 'th', 'dh', 'ph', 'bh', 'sh', 'wh', 'ng', 'ny', 'k', 'g', 'c', 'j', 'z', 't', 'd', 'n', 'p', 'f', 'b', 'm', 'y', 'r', 'l', 'v', 'w', 's', 'h', 'q', 'x']) {
       if (s.startsWith(c, i)) {
         if (c === 'ng' && i === 0) continue;
+        // "Gyan" begins with ज्ञा; inside a name it is plain ग्य (Bhagya -> भाग्य).
+        if (c === 'gya' && i !== 0) continue;
         matchedConsonant = c;
         break;
       }
@@ -688,7 +708,7 @@ function phoneticEnglishToDevanagari(text: string): string {
         out += '्';
       }
       out += CONSONANT_MAP[matchedConsonant];
-      prevWasConsonant = true;
+      prevWasConsonant = matchedConsonant !== 'gya';
       i += matchedConsonant.length;
       continue;
     }
@@ -704,7 +724,22 @@ function phoneticEnglishToDevanagari(text: string): string {
     i++;
   }
 
-  return out;
+  return (
+    out
+      // The nasal before a consonant is written with a dot in Hindi: रंजन, चंद्र.
+      .replace(/न्(?=[कखगघचछजझटठडढतथदधशस])/g, 'ं')
+      .replace(/म्(?=[पफबभ])/g, 'ं')
+      // Two consonants side by side in English mostly hide an "a": Namdev -> नामदेव, Alka -> अलका.
+      .replace(/([मलवबभ])्(?=[कखगघचजटठडतदधशसह])/g, '$1')
+      .replace(/(?<=.)(व)्(?=र)/g, '$1')
+      // Harshad -> हर्षद, Trishna -> तृष्णा (but Darshan -> दर्शन).
+      .replace(/(?<![दप])र्श/g, 'र्ष')
+      .replace(/श्न/g, 'ष्ण')
+      .replace(/([क-ह])्रिष्ण/g, '$1ृष्ण')
+      // Girish -> गिरीश; Birendra ends in -endra, never -endraa.
+      .replace(/िश$/, 'ीश')
+      .replace(/([ेीि]ंद्र)ा$/, '$1')
+  );
 }
 
 // Check if string contains any non-Devanagari/non-Odia Indic Brahmic script
@@ -908,6 +943,31 @@ function initialsOf(token: string, nameHasLowercase: boolean): { hi: string; or:
   };
 }
 
+/** Second halves of Indian names, so their long vowels are right: Hansraj -> हंसराज. */
+const NAME_ENDINGS: [string, string][] = [
+  ['anjali', 'ांजलि'], ['anand', 'ानंद'], ['ansh', 'ांश'], ['ash', 'ाश'],
+  ['krishnan', 'कृष्णन'], ['krishna', 'कृष्ण'], ['krushna', 'कृष्ण'], ['krishan', 'कृष्ण'],
+  ['narayan', 'नारायण'], ['prasad', 'प्रसाद'], ['prakash', 'प्रकाश'], ['kumar', 'कुमार'], ['mohan', 'मोहन'],
+  ['charan', 'चरण'], ['chandra', 'चंद्र'], ['ranjan', 'रंजन'], ['gopal', 'गोपाल'], ['eshwar', 'ेश्वर'], ['eswar', 'ेश्वर'],
+  ['laxmi', 'लक्ष्मी'], ['lakshmi', 'लक्ष्मी'], ['shree', 'श्री'], ['shri', 'श्री'], ['sree', 'श्री'],
+  ['priya', 'प्रिया'], ['kanta', 'कांता'], ['kant', 'कांत'], ['nath', 'नाथ'], ['lata', 'लता'], ['rani', 'रानी'],
+  ['jeet', 'जीत'], ['jit', 'जीत'], ['deep', 'दीप'], ['veer', 'वीर'], ['vir', 'वीर'],
+  ['raj', 'राज'], ['ram', 'राम'], ['lal', 'लाल'], ['dev', 'देव'], ['das', 'दास'], ['pal', 'पाल'], ['wal', 'वाल'], ['kar', 'कर'],
+];
+
+function compoundName(key: string): string | null {
+  for (const [latin, deva] of NAME_ENDINGS) {
+    if (!key.endsWith(latin) || key.length < latin.length + 3) continue;
+    const stem = key.slice(0, -latin.length);
+    const joins = /^[aeiou]/.test(latin);
+    if (joins && /[aeiou]$/.test(stem)) continue;
+    const first = NAME_DICTIONARY[stem]?.hi || phoneticEnglishToDevanagari(stem);
+    if (joins && !/[क-ह]$/.test(first)) continue;
+    return first + deva;
+  }
+  return null;
+}
+
 function transliterateToken(rawToken: string, nameHasLowercase = true): { hi: string; or: string; en: string } {
   const token = rawToken.trim();
   if (!token) return { en: '', hi: '', or: '' };
@@ -919,8 +979,11 @@ function transliterateToken(rawToken: string, nameHasLowercase = true): { hi: st
 
   // 1. If token is in Odia script
   if (isOdiaStr(token)) {
+    const picked = rememberedByNative(token);
+    if (picked) return { en: picked.en, hi: picked.hi || transliterateToken(picked.en).hi, or: token };
     if (ODIA_MAP.has(token)) {
-      return ODIA_MAP.get(token)!;
+      // What the user wrote stays as it is, letter for letter.
+      return { ...ODIA_MAP.get(token)!, or: token };
     }
     const deva = anyIndicToDevanagari(token);
     if (HINDI_MAP.has(deva)) {
@@ -936,13 +999,15 @@ function transliterateToken(rawToken: string, nameHasLowercase = true): { hi: st
 
   // 2. If token is in Devanagari script
   if (isDevanagariStr(token)) {
+    const picked = rememberedByNative(token);
+    if (picked) return { en: picked.en, hi: token, or: picked.or || transliterateToken(picked.en).or };
     if (HINDI_MAP.has(token)) {
       return HINDI_MAP.get(token)!;
     }
     return {
       en: devanagariToEnglish(token),
       hi: token,
-      or: devanagariToOdia(token),
+      or: odiaNasals(devanagariToOdia(token)),
     };
   }
 
@@ -961,27 +1026,33 @@ function transliterateToken(rawToken: string, nameHasLowercase = true): { hi: st
 
   const cleanKey = token.toLowerCase().replace(/[^a-z]/g, '');
 
-  // 3. Check exact English dictionary match
-  if (NAME_DICTIONARY[cleanKey]) {
+  // 3. A spelling the user picked before, then the dictionary
+  const picked = /^[A-Za-z]+$/.test(token) ? rememberedSpelling(token) : undefined;
+  if (NAME_DICTIONARY[cleanKey] || (picked?.hi && picked.or)) {
     const dict = NAME_DICTIONARY[cleanKey];
     return {
       en: token,
-      hi: dict.hi,
-      or: dict.or,
+      hi: picked?.hi || dict.hi,
+      // A Hindi spelling the user picked decides the Odia letters too.
+      or: picked?.or || (picked?.hi && picked.hi !== dict?.hi ? odiaNasals(devanagariToOdia(picked.hi)) : dict.or),
     };
   }
 
   // 4. Phonetic fallback (clean trailing -garh suffix -> गढ़ / ଗଡ଼ for rural towns)
   let devanagari: string;
   let odia: string;
-  if (cleanKey.length > 4 && cleanKey.endsWith('garh')) {
+  const compound = compoundName(cleanKey);
+  if (compound) {
+    devanagari = compound;
+    odia = odiaNasals(devanagariToOdia(compound));
+  } else if (cleanKey.length > 4 && cleanKey.endsWith('garh')) {
     const stemHi = phoneticEnglishToDevanagari(cleanKey.slice(0, -4));
     const stemOr = devanagariToOdia(stemHi);
     devanagari = `${stemHi}गढ़`;
     odia = `${stemOr}ଗଡ଼`;
   } else {
     devanagari = phoneticEnglishToDevanagari(token);
-    odia = devanagariToOdia(devanagari);
+    odia = odiaNasals(devanagariToOdia(devanagari));
   }
 
   // Odia refinement: surnames ending in 'da' like 'pada' often use 'ଡ଼ା'
@@ -991,8 +1062,8 @@ function transliterateToken(rawToken: string, nameHasLowercase = true): { hi: st
 
   return {
     en: token,
-    hi: devanagari,
-    or: odia,
+    hi: picked?.hi || devanagari,
+    or: picked?.or || (picked?.hi ? odiaNasals(devanagariToOdia(picked.hi)) : odia),
   };
 }
 
@@ -1061,6 +1132,12 @@ export function cleanAndConvertSpokenName(
   rawTranscript: string,
   targetLang: 'en' | 'hi' | 'or'
 ): string {
+  const cleaned = cleanSpokenName(rawTranscript);
+  return cleaned ? getLocalizedNativeName(cleaned, targetLang).slice(0, 80) : '';
+}
+
+/** The name alone: no "my name is", no commas, English words with a capital letter. */
+export function cleanSpokenName(rawTranscript: string): string {
   if (!rawTranscript) return '';
   let cleaned = rawTranscript
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
@@ -1096,5 +1173,5 @@ export function cleanAndConvertSpokenName(
       .join(' ');
   }
 
-  return getLocalizedNativeName(cleaned, targetLang).slice(0, 80);
+  return cleaned;
 }

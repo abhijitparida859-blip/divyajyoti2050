@@ -102,7 +102,8 @@ export function dayArcMarks(w: DayWindows): ArcMark[] {
   ];
   return marks
     .map(([key, time]) => ({ key, time, minutes: timeStrToMinutes(time) }))
-    .filter(m => m.minutes >= 0)
+    // On a Wednesday Abhijit is not a good time, so it gets no mark.
+    .filter(m => m.minutes >= 0 && (m.key !== 'abhijit' || w.abhijit.isAuspicious))
     .sort((a, b) => a.minutes - b.minutes);
 }
 

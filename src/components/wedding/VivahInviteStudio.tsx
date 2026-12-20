@@ -1,23 +1,26 @@
-// Wedding card and video maker: 4 steps (who · when and where · design · send) with the card
-// always on top. Everything is drawn on the phone (core/wedding/vivahArt.ts); nothing is sent
-// anywhere until the family taps share.
+// Wedding card and video maker: 4 steps (who · when and where · design · send). The forms have the
+// whole screen with a small live card in the bottom bar; the design step shows the card large.
+// Everything is drawn on the phone (core/wedding/vivahArt.ts, vivahVideo.ts); nothing is sent
+// anywhere until the family taps a button.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Check, ChevronLeft, ChevronRight, Download, FileText, Image as ImageIcon, Pause, Play, Plus, Trash2, Video, X } from 'lucide-react';
-import { useI18n, type Language } from '../../localization/i18n';
+import { Camera, Check, ChevronLeft, ChevronRight, Download, FileText, Image as ImageIcon, Plus, Sparkles, Trash2, Video, X } from 'lucide-react';
+import { useI18n } from '../../localization/i18n';
 import { DetailScreen } from '../ui/DetailScreen';
 import { Chips, Segments, cardClass, rowButtonClass } from '../calendar/calendarUi';
 import { dailyPlace } from '../../core/daily/dailyCommon';
 import { getSavedUserLocation } from '../../core/geo/mobileLocationService';
-import { takeVivahStudioStart } from '../../core/ui/vivahStudio';
+import { peekVivahStudioStart, takeVivahStudioStart } from '../../core/ui/vivahStudio';
 import {
   MAX_GUESTS,
   OCCASIONS,
   RITUALS,
-  VIVAH_PAGES,
   addDays,
   applyStart,
+  cardForNewCouple,
   clockWords,
   dateWords,
+  digits,
+  isOtherCouple,
   loadInvite,
   loadPhoto,
   missingFor,
@@ -25,51 +28,31 @@ import {
   saveInvite,
   savePhoto,
   type VivahInvite,
-  type VivahPage,
   type VivahRitual,
 } from '../../core/wedding/vivahInvite';
-import { firstLookFor, looksFor } from '../../core/wedding/vivahLooks';
-import { CARD_H, CARD_W, VIDEO_H, VIDEO_W, drawVivahPage, drawVivahVideoFrame, type PhotoImage } from '../../core/wedding/vivahArt';
+import { firstLookFor } from '../../core/wedding/vivahLooks';
+import type { PhotoImage } from '../../core/wedding/vivahArt';
+import { MOVING_SEC, dropVideoPictures } from '../../core/wedding/vivahVideo';
 import {
   canRecordVideo,
+  cardFonts,
   loadImage,
   nextVivahDays,
+  recordMovingCard,
   recordVivahVideo,
   sharePageImage,
   shareVivahPdf,
   shareVivahVideo,
   shrinkPhoto,
   vivahMuhurtaOn,
+  type VivahClip,
 } from '../../core/wedding/vivahExport';
-import {
-  ORIGINAL_MUSIC_TRACKS,
-  ROYAL_MUSIC_TRACKS,
-  musicCreditLine,
-  startLiveMusicPreview,
-  stopLiveMusicPreview,
-  type RoyalMusicTrack,
-} from '../../core/social/royalMusicStudio';
+import { stopLiveMusicPreview } from '../../core/social/royalMusicStudio';
+import { PageCanvas, VivahStage, VivahViewer, type VivahView } from './VivahPreview';
+import { VivahDesignStep } from './VivahDesignStep';
 
 type Step = 1 | 2 | 3 | 4;
 const STEPS: Step[] = [1, 2, 3, 4];
-
-/** Recorded tracks that suit a wedding (each with its proved free source in royalMusicStudio.ts). */
-const WEDDING_RECORDED = [
-  'wed_royal_coupling',
-  'wed_bollywood_groove',
-  'wed_breaking_bollywood',
-  'wed_nomadic_sunset',
-  'wed_waltz_naseem',
-  'bhk_auspicious_flutes',
-  'rom_hold_love',
-  'rom_sincere_love',
-  'rom_dream_pop',
-  'rom_inspiration',
-];
-export const VIVAH_MUSIC: readonly RoyalMusicTrack[] = [
-  ...ORIGINAL_MUSIC_TRACKS,
-  ...WEDDING_RECORDED.map((id) => ROYAL_MUSIC_TRACKS.find((t) => t.id === id)).filter((t): t is RoyalMusicTrack => Boolean(t)),
-];
 
 const inputClass =
   'w-full min-h-[2.75rem] rounded-2xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-base text-dj-text placeholder:text-dj-muted focus:border-dj-accent focus:outline-none';
@@ -82,31 +65,6 @@ const Field: React.FC<{ label: string; hint?: string; children: React.ReactNode 
   </label>
 );
 
-/** Draws one card page into a canvas that follows the inputs. */
-const PageCanvas: React.FC<{ inv: VivahInvite; page: VivahPage; guest: string; photo: PhotoImage; width: number; className?: string; testId?: string }> = ({
-  inv,
-  page,
-  guest,
-  photo,
-  width,
-  className,
-  testId,
-}) => {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  const height = Math.round((width * CARD_H) / CARD_W);
-  useEffect(() => {
-    const c = ref.current;
-    const ctx = c?.getContext?.('2d');
-    if (!c || !ctx) return;
-    const id = requestAnimationFrame(() => {
-      ctx.clearRect(0, 0, c.width, c.height);
-      drawVivahPage(ctx, inv, page, guest, photo, c.width, c.height);
-    });
-    return () => cancelAnimationFrame(id);
-  }, [inv, page, guest, photo, width, height]);
-  return <canvas ref={ref} width={width} height={height} data-testid={testId} className={className} aria-hidden="true" />;
-};
-
 export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { language } = useI18n();
   const L = useCallback((or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en), [language]);
@@ -116,25 +74,35 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
     const fresh = !saved.groom && !saved.bride && !saved.date && !saved.venue;
     // The look of the user's own state comes first; with no city chosen yet, the all-India one.
     const base = fresh ? { ...saved, look: getSavedUserLocation() ? firstLookFor(place.stateEn) : 'jharokha' as const } : saved;
-    return applyStart(base, takeVivahStudioStart());
+    return applyStart(base, peekVivahStudioStart());
   });
+  // Opened for another couple while the last one's card is filled in: ask, never mix the two families.
+  const [other, setOther] = useState(() => {
+    const start = peekVivahStudioStart();
+    const saved = loadInvite(language);
+    return isOtherCouple(saved, start) ? { start, saved } : null;
+  });
+  useEffect(() => void takeVivahStudioStart(), []);
   const [photoUrl, setPhotoUrl] = useState<string>(() => loadPhoto());
   const [photo, setPhoto] = useState<PhotoImage>(null);
   const [step, setStep] = useState<Step>(1);
-  const [page, setPage] = useState<VivahPage>('cover');
-  const [mode, setMode] = useState<'card' | 'video'>('card');
+  const [view, setView] = useState<VivahView>('cover');
+  const [viewer, setViewer] = useState(false);
+  const [sendMode, setSendMode] = useState<'share' | 'save'>('share');
+  const [fonts, setFonts] = useState(0);
+  const topRef = useRef<HTMLDivElement | null>(null);
   const [guestView, setGuestView] = useState('');
   const [guestDraft, setGuestDraft] = useState('');
   const [busy, setBusy] = useState<{ label: string; pct?: number } | null>(null);
   const [note, setNote] = useState('');
   const cancelRef = useRef<{ cancelled: boolean }>({ cancelled: false });
-  const [playingTrack, setPlayingTrack] = useState('');
 
   // Keep the draft on the phone as the family types.
   useEffect(() => {
+    if (other) return;
     const id = setTimeout(() => saveInvite(inv), 300);
     return () => clearTimeout(id);
-  }, [inv]);
+  }, [inv, other]);
   useEffect(() => {
     let live = true;
     loadImage(photoUrl).then((img) => live && setPhoto(img));
@@ -142,7 +110,27 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
       live = false;
     };
   }, [photoUrl]);
-  useEffect(() => () => stopLiveMusicPreview(), []);
+  useEffect(
+    () => () => {
+      stopLiveMusicPreview();
+      dropVideoPictures();
+    },
+    [],
+  );
+  // The card is drawn again once its letters have arrived.
+  useEffect(() => {
+    let live = true;
+    const id = setTimeout(() => cardFonts(inv).then(() => live && setFonts((n) => n + 1)), 250);
+    return () => {
+      live = false;
+      clearTimeout(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inv.nameStyle, inv.lang, inv.groom, inv.bride]);
+  // Every step starts at its top.
+  useEffect(() => {
+    topRef.current?.closest('.overflow-y-auto')?.scrollTo({ top: 0 });
+  }, [step]);
 
   const set = <K extends keyof VivahInvite>(key: K, value: VivahInvite[K]) => setInv((v) => ({ ...v, [key]: value }));
   const setRitual = (id: VivahRitual['id'], patch: Partial<VivahRitual>) =>
@@ -162,12 +150,6 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
     3: L('ଡିଜାଇନ୍', 'डिज़ाइन', 'Design'),
     4: L('ପଠାନ୍ତୁ', 'भेजें', 'Send'),
   };
-  const PAGE_NAME: Record<VivahPage, string> = {
-    cover: L('ମୁଖ ପୃଷ୍ଠା', 'मुख्य कार्ड', 'Cover'),
-    programme: L('କାର୍ଯ୍ୟକ୍ରମ', 'कार्यक्रम', 'Programme'),
-    venue: L('ସ୍ଥଳ', 'स्थल', 'Venue'),
-    family: L('ପରିବାର', 'परिवार', 'Family'),
-  };
 
   // ── Wedding day check at the top-bar place ──
   const dayCheck = useMemo(() => (inv.date ? vivahMuhurtaOn(inv.date, place.lat, place.lon) : null), [inv.date, place]);
@@ -177,47 +159,6 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
     setNextDays([]);
     const from = inv.date || new Date().toISOString().slice(0, 10);
     setNextDays(await nextVivahDays(addDays(from, 1), place.lat, place.lon, 4));
-  };
-
-  // ── Video preview in the card window ──
-  const videoRef = useRef<HTMLCanvasElement | null>(null);
-  const [videoPlaying, setVideoPlaying] = useState(false);
-  useEffect(() => {
-    if (mode !== 'video' || !videoPlaying) return;
-    const c = videoRef.current;
-    const ctx = c?.getContext?.('2d');
-    if (!c || !ctx) return;
-    const start = performance.now();
-    let raf = 0;
-    const tick = () => {
-      const t = (performance.now() - start) / 1000;
-      if (t >= inv.videoSec) {
-        drawVivahVideoFrame(ctx, inv, guestView, photo, inv.videoSec - 0.01, inv.videoSec, c.width, c.height);
-        setVideoPlaying(false);
-        stopLiveMusicPreview();
-        return;
-      }
-      drawVivahVideoFrame(ctx, inv, guestView, photo, t, inv.videoSec, c.width, c.height);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [mode, videoPlaying, inv, guestView, photo]);
-  useEffect(() => {
-    if (mode !== 'video' || videoPlaying) return;
-    const c = videoRef.current;
-    const ctx = c?.getContext?.('2d');
-    if (c && ctx) drawVivahVideoFrame(ctx, inv, guestView, photo, inv.videoSec * 0.3, inv.videoSec, c.width, c.height);
-  }, [mode, videoPlaying, inv, guestView, photo]);
-  const toggleVideo = () => {
-    if (videoPlaying) {
-      setVideoPlaying(false);
-      stopLiveMusicPreview();
-      return;
-    }
-    setPlayingTrack('');
-    startLiveMusicPreview(inv.music);
-    setVideoPlaying(true);
   };
 
   // ── Saving and sharing ──
@@ -232,34 +173,51 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
       setBusy(null);
     }
   };
-  const sharePhoto = (guest: string) => run(L('କାର୍ଡ ତିଆରି ହେଉଛି…', 'कार्ड बन रहा है…', 'Making the card…'), () => sharePageImage(inv, 'cover', guest, photo, 'share'));
-  const sharePdf = (guest: string) => run(L('୪ ପୃଷ୍ଠାର କାର୍ଡ ତିଆରି ହେଉଛି…', '4 पन्नों का कार्ड बन रहा है…', 'Making the 4-page card…'), () => shareVivahPdf(inv, guest, photo, 'share'));
-  const shareVideo = async (guest: string) => {
+  const markSent = (guest: string) => guest && setInv((v) => (v.sent.includes(guest) ? v : { ...v, sent: [...v.sent, guest] }));
+  /** Photo card or PDF: made at once, then handed to the phone's apps (or kept on the phone). */
+  const giveStill = (guest: string, kind: 'photo' | 'pdf') =>
+    run(kind === 'photo' ? L('କାର୍ଡ ତିଆରି ହେଉଛି…', 'कार्ड बन रहा है…', 'Making the card…') : L('୪ ପୃଷ୍ଠାର କାର୍ଡ ତିଆରି ହେଉଛି…', '4 पन्नों का कार्ड बन रहा है…', 'Making the 4-page card…'), async () => {
+      const done = await (kind === 'photo' ? sharePageImage(inv, 'cover', guest, photo, sendMode) : shareVivahPdf(inv, guest, photo, sendMode));
+      if (done && sendMode === 'share') markSent(guest);
+    });
+  /** The clip made last, so sending it to a second app does not make it again. */
+  const lastClip = useRef<{ key: string; clip: VivahClip } | null>(null);
+  const giveClip = async (guest: string, kind: 'moving' | 'video') => {
     if (!canRecordVideo()) {
       setNote(L('ଏହି ଫୋନ୍‌ରେ ଭିଡିଓ ତିଆରି ହୋଇପାରିବ ନାହିଁ। ଫଟୋ କାର୍ଡ ବା PDF ପଠାନ୍ତୁ।', 'इस फ़ोन पर वीडियो नहीं बन सकता। फ़ोटो कार्ड या PDF भेजें।', 'This phone cannot make the video. Send the photo card or PDF.'));
       return;
     }
     stopLiveMusicPreview();
-    setVideoPlaying(false);
-    setPlayingTrack('');
+    setView('cover');
     cancelRef.current = { cancelled: false };
-    const label = L('ଭିଡିଓ ତିଆରି ହେଉଛି…', 'वीडियो बन रहा है…', 'Making the video…');
+    const sec = kind === 'video' ? inv.videoSec : MOVING_SEC;
+    const label = L(`ତିଆରି ହେଉଛି (ପ୍ରାୟ ${digits(sec, 'or')} ସେକେଣ୍ଡ)। ଆପ୍ ଖୋଲା ରଖନ୍ତୁ।`, `बन रहा है (लगभग ${digits(sec, 'hi')} सेकंड)। ऐप खुला रखें।`, `Being made (about ${sec} seconds). Keep the app open.`);
+    const failed = L('ଭିଡିଓ ତିଆରି ହେଲା ନାହିଁ।', 'वीडियो नहीं बन पाया।', 'The video could not be made.');
     setNote('');
-    setBusy({ label, pct: 0 });
+    const key = JSON.stringify([kind, guest, photoUrl.length, { ...inv, guests: 0, sent: 0 }]);
     try {
-      const out = await recordVivahVideo(inv, guest, photo, (pct) => setBusy({ label, pct }), cancelRef.current);
-      if (out) await shareVivahVideo(inv, guest, out, 'share');
-      else if (!cancelRef.current.cancelled) setNote(L('ଭିଡିଓ ତିଆରି ହେଲା ନାହିଁ।', 'वीडियो नहीं बन पाया।', 'The video could not be made.'));
+      let clip = lastClip.current?.key === key ? lastClip.current.clip : null;
+      if (!clip) {
+        setBusy({ label, pct: 0 });
+        const make = kind === 'video' ? recordVivahVideo : recordMovingCard;
+        clip = await make(inv, guest, photo, (pct) => setBusy({ label, pct }), cancelRef.current);
+        setBusy(null);
+        if (clip) lastClip.current = { key, clip };
+      }
+      if (!clip) {
+        if (!cancelRef.current.cancelled) setNote(failed);
+      } else if ((await shareVivahVideo(inv, guest, clip, sendMode)) && sendMode === 'share') markSent(guest);
     } catch {
-      setNote(L('ଭିଡିଓ ତିଆରି ହେଲା ନାହିଁ।', 'वीडियो नहीं बन पाया।', 'The video could not be made.'));
+      setNote(failed);
     } finally {
       setBusy(null);
     }
   };
   const saveAll = () =>
     run(L('ସବୁ କାର୍ଡ ସେଭ୍ ହେଉଛି…', 'सभी कार्ड सेव हो रहे हैं…', 'Saving all cards…'), async () => {
-      const list = inv.guests.length ? inv.guests : [''];
-      for (let i = 0; i < list.length; i++) {
+      cancelRef.current = { cancelled: false };
+      const list = inv.guests;
+      for (let i = 0; i < list.length && !cancelRef.current.cancelled; i++) {
         setBusy({ label: L('ସବୁ କାର୍ଡ ସେଭ୍ ହେଉଛି…', 'सभी कार्ड सेव हो रहे हैं…', 'Saving all cards…'), pct: Math.round((i / list.length) * 100) });
         await sharePageImage(inv, 'cover', list[i], photo, 'save');
       }
@@ -284,82 +242,67 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
     savePhoto(url);
   };
 
-  const looks = looksFor(place.stateEn);
-  const cardLang = inv.lang;
   const placeName = place.name[language];
 
-  // ── The card window (always on top) ──
-  const preview = (
-    <div data-testid="vivah-preview" className="sticky top-0 z-10 -mx-3 -mt-3 space-y-2 border-b border-dj-line bg-dj-bg px-3 pb-2 pt-3">
-      <div className="flex items-start justify-center gap-2">
-        <div className="relative">
-          {mode === 'card' ? (
-            <PageCanvas
-              inv={inv}
-              page={page}
-              guest={guestView}
-              photo={photo}
-              width={540}
-              testId="vivah-preview-card"
-              className="block h-[min(28vh,15rem)] w-auto rounded-xl shadow-md"
-            />
-          ) : (
-            <canvas
-              ref={videoRef}
-              width={VIDEO_W / 2}
-              height={VIDEO_H / 2}
-              data-testid="vivah-preview-video"
-              aria-hidden="true"
-              className="block h-[min(28vh,15rem)] w-auto rounded-xl shadow-md"
-            />
-          )}
-          {mode === 'video' && (
-            <button
-              type="button"
-              data-testid="vivah-video-play"
-              onClick={toggleVideo}
-              aria-label={videoPlaying ? L('ରୋକନ୍ତୁ', 'रोकें', 'Pause') : L('ଭିଡିଓ ଦେଖନ୍ତୁ', 'वीडियो देखें', 'Play the video')}
-              className="absolute inset-x-0 bottom-2 mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-dj-accent text-dj-on-accent shadow cursor-pointer"
-            >
-              {videoPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1" role="group" aria-label={L('ପୃଷ୍ଠା', 'पन्ना', 'Page')}>
-        {VIVAH_PAGES.map((p) => (
-          <button
-            key={p}
-            type="button"
-            data-testid={`vivah-page-${p}`}
-            aria-pressed={mode === 'card' && page === p}
-            onClick={() => {
-              setMode('card');
-              setVideoPlaying(false);
-              stopLiveMusicPreview();
-              setPage(p);
-            }}
-            className={`inline-flex min-h-[2.75rem] shrink-0 items-center rounded-full border px-3 text-sm font-semibold cursor-pointer ${
-              mode === 'card' && page === p ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface-2'
-            }`}
-          >
-            {PAGE_NAME[p]}
-          </button>
-        ))}
-        <button
-          type="button"
-          data-testid="vivah-page-video"
-          aria-pressed={mode === 'video'}
-          onClick={() => setMode('video')}
-          className={`inline-flex min-h-[2.75rem] shrink-0 items-center gap-1 rounded-full border px-3 text-sm font-semibold cursor-pointer ${
-            mode === 'video' ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface-2'
-          }`}
-        >
-          <Video className="h-4 w-4" aria-hidden="true" />
-          {L('ଭିଡିଓ', 'वीडियो', 'Video')}
-        </button>
-      </div>
-    </div>
+  const otherCouple = other && (
+    <section data-testid="vivah-other-couple" className="space-y-3 rounded-3xl border border-dj-line bg-dj-surface p-4 text-dj-text">
+      <h3 className="text-base font-bold">{L('ଏହା ନୂଆ ଯୋଡ଼ିର କାର୍ଡ କି?', 'क्या यह नई जोड़ी का कार्ड है?', 'Is this card for a new couple?')}</h3>
+      <p className="text-sm text-dj-muted">
+        {L(
+          `ଫୋନରେ ${other.saved.groom} ଓ ${other.saved.bride} ଙ୍କ କାର୍ଡ ରହିଛି (ପରିବାର, ସ୍ଥଳ, ଅତିଥି)।`,
+          `फ़ोन में ${other.saved.groom} और ${other.saved.bride} का कार्ड भरा हुआ है (परिवार, स्थल, मेहमान)।`,
+          `The card of ${other.saved.groom} and ${other.saved.bride} is on this phone (family, venue, guests).`,
+        )}
+      </p>
+      <button
+        type="button"
+        data-testid="vivah-other-new"
+        onClick={() => {
+          setInv(cardForNewCouple(other.saved, other.start));
+          setPhotoUrl('');
+          savePhoto('');
+          setOther(null);
+        }}
+        className="min-h-[3rem] w-full rounded-2xl bg-dj-accent px-4 py-2 text-left text-sm font-bold text-dj-on-accent"
+      >
+        {L('ହଁ, ନୂଆ ଯୋଡ଼ି', 'हाँ, नई जोड़ी', 'Yes, a new couple')}
+        <span className="block text-[0.8125rem] font-medium">{L('ପୁରୁଣା ପରିବାର, ସ୍ଥଳ, ଅତିଥି ଓ ଫଟୋ ହଟିଯିବ', 'पुराना परिवार, स्थल, मेहमान और फ़ोटो हट जाएँगे', 'The old family, venue, guests and photo are removed')}</span>
+      </button>
+      <button type="button" data-testid="vivah-other-same" onClick={() => setOther(null)} className="min-h-[3rem] w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-4 py-2 text-left text-sm font-bold">
+        {L('ନା, ସେହି ଯୋଡ଼ି', 'नहीं, वही जोड़ी', 'No, the same couple')}
+        <span className="block text-[0.8125rem] font-medium text-dj-muted">{L('କେବଳ ନାମ ବଦଳିବ, ବାକି ସବୁ ରହିବ', 'सिर्फ़ नाम बदलेंगे, बाकी सब रहेगा', 'Only the names change, everything else stays')}</span>
+      </button>
+      <button
+        type="button"
+        data-testid="vivah-other-old"
+        onClick={() => {
+          setInv(other.saved);
+          setOther(null);
+        }}
+        className="min-h-[2.75rem] w-full text-sm font-semibold text-dj-accent"
+      >
+        {L('ପୁରୁଣା କାର୍ଡ ହିଁ ଖୋଲନ୍ତୁ', 'पुराना कार्ड ही खोलें', 'Open the old card as it was')}
+      </button>
+    </section>
+  );
+
+  const stage = { language, inv, guest: guestView, photo, fonts, view, onView: setView };
+  /** Small live card in the bottom bar: the form keeps the whole screen, a tap shows the card large. */
+  const mini = (
+    <button
+      type="button"
+      data-testid="vivah-preview"
+      onClick={() => setViewer(true)}
+      aria-label={L('କାର୍ଡ ଦେଖନ୍ତୁ', 'कार्ड देखें', 'See the card')}
+      className="flex shrink-0 items-center gap-2 rounded-xl border border-dj-line bg-dj-surface-2 p-1 pr-2 cursor-pointer active:scale-95"
+    >
+      <PageCanvas inv={inv} page="cover" guest={guestView} photo={photo} fonts={fonts} width={120} delay={220} className="block h-[3.25rem] w-auto rounded-md" />
+      <span className="text-left text-[0.75rem] font-semibold leading-tight">{L('କାର୍ଡ\nଦେଖନ୍ତୁ', 'कार्ड\nदेखें', 'See\ncard')
+        .split('\n')
+        .map((w) => (
+          <span key={w} className="block">{w}</span>
+        ))}</span>
+    </button>
   );
 
   const stepBar = (
@@ -378,7 +321,7 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
                 s === step ? 'bg-dj-accent text-dj-on-accent' : s < step ? 'bg-dj-surface-2 text-dj-text' : 'border border-dj-line text-dj-muted'
               }`}
             >
-              <span className="text-[0.6875rem] opacity-80">{s < step ? <Check className="inline h-3.5 w-3.5" aria-hidden="true" /> : s}</span>
+              <span className="text-[0.6875rem] opacity-80">{s < step ? <Check className="inline h-3.5 w-3.5" aria-hidden="true" /> : digits(s, language)}</span>
               <span className="truncate">{STEP_NAME[s]}</span>
             </button>
           </li>
@@ -417,7 +360,7 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
       <div className={`${cardClass} space-y-3`}>
         <Field
           label={L('ବର ପକ୍ଷର ପରିବାର', 'वर पक्ष का परिवार', "Groom's family")}
-          hint={L('ଗୋଟିଏ ଧାଡ଼ିରେ ଜଣେ (୧୨ ଯାଏଁ)', 'एक पंक्ति में एक नाम (12 तक)', 'One name a line (up to 12)')}
+          hint={L('ଗୋଟିଏ ଧାଡ଼ିରେ ଜଣେ (୧୨ ଯାଏଁ)', 'एक पंक्ति में एक नाम (१२ तक)', 'One name a line (up to 12)')}
         >
           <textarea data-testid="vivah-groom-family" rows={3} className={inputClass} value={inv.groomFamily} maxLength={900} onChange={(e) => set('groomFamily', e.target.value)} />
         </Field>
@@ -584,120 +527,35 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
     </section>
   );
 
-  // ── Step 3: design ──
-  const selectedTrack = VIVAH_MUSIC.find((t) => t.id === inv.music) || VIVAH_MUSIC[0];
-  const stepDesign = (
-    <section data-testid="vivah-step-design" className="space-y-3">
-      <div className={`${cardClass} space-y-2`}>
-        <h3 className="text-base font-semibold">{L('ରୂପ', 'रूप', 'Look')}</h3>
-        <div className="grid grid-cols-3 gap-2">
-          {looks.map((look) => (
-            <button
-              key={look.id}
-              type="button"
-              data-testid={`vivah-look-${look.id}`}
-              aria-pressed={inv.look === look.id}
-              onClick={() => set('look', look.id)}
-              className={`rounded-2xl border-2 p-1 text-center cursor-pointer ${inv.look === look.id ? 'border-dj-accent' : 'border-transparent'}`}
-            >
-              <PageCanvas inv={{ ...inv, look: look.id }} page="cover" guest="" photo={photo} width={216} className="block w-full rounded-lg" />
-              <span className="mt-1 block text-[0.8125rem] font-semibold leading-tight">{pick(look.name, language)}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className={`${cardClass} space-y-2`}>
-        <h3 className="text-base font-semibold">{L('କାର୍ଡର ଭାଷା', 'कार्ड की भाषा', 'Card language')}</h3>
-        <Segments<Language>
-          items={[
-            { id: 'or', label: 'ଓଡ଼ିଆ' },
-            { id: 'hi', label: 'हिंदी' },
-            { id: 'en', label: 'English' },
-          ]}
-          value={cardLang}
-          onChange={(id) => set('lang', id)}
-          label={L('କାର୍ଡର ଭାଷା', 'कार्ड की भाषा', 'Card language')}
-          testId="vivah-lang"
-        />
-        <p className="text-[0.8125rem] text-dj-muted">
-          {L('ନାମ ଯେପରି ଲେଖିଛନ୍ତି ସେପରି ରହିବ।', 'नाम जैसे लिखे हैं वैसे ही रहेंगे।', 'Names stay as you typed them.')}
-        </p>
-      </div>
-      <div className={`${cardClass} space-y-2`}>
-        <h3 className="text-base font-semibold">{L('ଭିଡିଓ', 'वीडियो', 'Video')}</h3>
-        <Segments<'15' | '30'>
-          items={[
-            { id: '15', label: L('୧୫ ସେକେଣ୍ଡ', '15 सेकंड', '15 seconds') },
-            { id: '30', label: L('୩୦ ସେକେଣ୍ଡ', '30 सेकंड', '30 seconds') },
-          ]}
-          value={String(inv.videoSec) as '15' | '30'}
-          onChange={(id) => set('videoSec', id === '30' ? 30 : 15)}
-          label={L('ଭିଡିଓ ଲମ୍ବ', 'वीडियो की लंबाई', 'Video length')}
-          testId="vivah-video-length"
-        />
-        <h4 className="pt-1 text-sm font-semibold">{L('ସଙ୍ଗୀତ', 'संगीत', 'Music')}</h4>
-        <ul className="space-y-1.5" data-testid="vivah-music-list">
-          {VIVAH_MUSIC.map((t) => (
-            <li key={t.id} className="flex items-center gap-2">
-              <button
-                type="button"
-                data-testid={`vivah-music-${t.id}`}
-                aria-pressed={inv.music === t.id}
-                onClick={() => set('music', t.id)}
-                className={`flex min-h-[2.75rem] flex-1 items-center gap-2 rounded-2xl border px-3 text-left text-sm cursor-pointer ${
-                  inv.music === t.id ? 'border-dj-accent bg-dj-surface-2 font-semibold' : 'border-dj-line'
-                }`}
-              >
-                {inv.music === t.id && <Check className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />}
-                <span className="min-w-0 truncate">{t.name[language]}</span>
-              </button>
-              <button
-                type="button"
-                aria-label={playingTrack === t.id ? L('ରୋକନ୍ତୁ', 'रोकें', 'Stop') : L('ଶୁଣନ୍ତୁ', 'सुनें', 'Listen')}
-                onClick={() => {
-                  if (playingTrack === t.id) {
-                    stopLiveMusicPreview();
-                    setPlayingTrack('');
-                  } else {
-                    setVideoPlaying(false);
-                    startLiveMusicPreview(t.id);
-                    setPlayingTrack(t.id);
-                  }
-                }}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-dj-line bg-dj-surface-2 cursor-pointer"
-              >
-                {playingTrack === t.id ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p data-testid="vivah-music-note" className="text-[0.8125rem] leading-snug text-dj-muted break-words">
-          {selectedTrack.credit
-            ? `${selectedTrack.name.en} — ${musicCreditLine(selectedTrack.credit)} · ${L('ସମସ୍ତଙ୍କ ପାଇଁ ମାଗଣା', 'सबके लिए मुफ़्त', 'free for anyone to use')}`
-            : `${selectedTrack.moodTag[language]} · ${L('ଦିବ୍ୟଜ୍ୟୋତିର ନିଜ ଧୁନ୍', 'दिव्यज्योति की अपनी धुन', "DivyaJyoti's own tune")}`}
-        </p>
-      </div>
-    </section>
-  );
-
   // ── Step 4: send ──
   const guestRow = (guest: string, key: string, testId: string) => (
     <li key={key} data-testid={testId} className="rounded-2xl border border-dj-line p-2.5">
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => setGuestView(guest)}
+          data-testid={`${testId}-see`}
+          onClick={() => {
+            setGuestView(guest);
+            setView('cover');
+            setViewer(true);
+          }}
           aria-pressed={guestView === guest}
           className={`min-h-[2.75rem] min-w-0 flex-1 truncate rounded-xl px-2 text-left text-sm font-semibold cursor-pointer ${guestView === guest ? 'text-dj-accent' : ''}`}
         >
           {guest || L('ନାମ ବିନା (ସମସ୍ତଙ୍କ ପାଇଁ)', 'बिना नाम (सबके लिए)', 'Without a name (for everyone)')}
         </button>
+        {guest && inv.sent.includes(guest) && (
+          <span data-testid={`${testId}-sent`} className="inline-flex shrink-0 items-center gap-1 text-[0.8125rem] font-semibold text-dj-good">
+            <Check className="h-4 w-4" aria-hidden="true" />
+            {L('ପଠାଗଲା', 'भेजा', 'Sent')}
+          </span>
+        )}
         {guest && (
           <button
             type="button"
             aria-label={L('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove')}
             onClick={() => {
-              setInv((v) => ({ ...v, guests: v.guests.filter((g) => g !== guest) }));
+              setInv((v) => ({ ...v, guests: v.guests.filter((g) => g !== guest), sent: v.sent.filter((g) => g !== guest) }));
               if (guestView === guest) setGuestView('');
             }}
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-dj-muted cursor-pointer"
@@ -706,16 +564,20 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
           </button>
         )}
       </div>
-      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-        <button type="button" data-testid={`${testId}-photo`} disabled={!!busy} onClick={() => sharePhoto(guest)} className={rowButtonClass}>
+      <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        <button type="button" data-testid={`${testId}-photo`} disabled={!!busy} onClick={() => giveStill(guest, 'photo')} className={rowButtonClass}>
           <ImageIcon className="h-4 w-4" aria-hidden="true" />
           {L('ଫଟୋ', 'फ़ोटो', 'Photo')}
         </button>
-        <button type="button" data-testid={`${testId}-video`} disabled={!!busy} onClick={() => shareVideo(guest)} className={rowButtonClass}>
+        <button type="button" data-testid={`${testId}-moving`} disabled={!!busy} onClick={() => giveClip(guest, 'moving')} className={rowButtonClass}>
+          <Sparkles className="h-4 w-4" aria-hidden="true" />
+          {L('ଚଳନ୍ତା କାର୍ଡ', 'चलता कार्ड', 'Moving card')}
+        </button>
+        <button type="button" data-testid={`${testId}-video`} disabled={!!busy} onClick={() => giveClip(guest, 'video')} className={rowButtonClass}>
           <Video className="h-4 w-4" aria-hidden="true" />
           {L('ଭିଡିଓ', 'वीडियो', 'Video')}
         </button>
-        <button type="button" data-testid={`${testId}-pdf`} disabled={!!busy} onClick={() => sharePdf(guest)} className={rowButtonClass}>
+        <button type="button" data-testid={`${testId}-pdf`} disabled={!!busy} onClick={() => giveStill(guest, 'pdf')} className={rowButtonClass}>
           <FileText className="h-4 w-4" aria-hidden="true" />
           PDF
         </button>
@@ -725,7 +587,29 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
   const stepSend = (
     <section data-testid="vivah-step-send" className="space-y-3">
       <div className={`${cardClass} space-y-2`}>
-        <h3 className="text-base font-semibold">{L('ଅତିଥି', 'मेहमान', 'Guests')}</h3>
+        <Segments<'share' | 'save'>
+          items={[
+            { id: 'share', label: L('ପଠାନ୍ତୁ', 'भेजें', 'Send') },
+            { id: 'save', label: L('ଫୋନରେ ସେଭ୍', 'फ़ोन में सेव करें', 'Save on phone') },
+          ]}
+          value={sendMode}
+          onChange={setSendMode}
+          label={L('ବଟନ୍ କଣ କରିବ', 'बटन क्या करे', 'What the buttons do')}
+          testId="vivah-send-mode"
+        />
+        <p className="text-[0.8125rem] leading-snug text-dj-muted">
+          {sendMode === 'share'
+            ? L('ଫୋନର ସବୁ ଆପ୍ ଦେଖାଯିବ; ତାରିଖ, ସ୍ଥଳ ଓ ରାସ୍ତା ଲେଖା ସନ୍ଦେଶ ସାଥିରେ ଯିବ।', 'फ़ोन के सारे ऐप दिखेंगे; तारीख़, स्थल और रास्ते वाला संदेश साथ जाएगा।', 'All your apps are shown; a message with the date, venue and directions goes along.')
+            : L('ଫାଇଲ୍ କେବଳ ଆପଣଙ୍କ ଫୋନରେ ରହିବ।', 'फ़ाइल सिर्फ़ आपके फ़ोन में रहेगी।', 'The file stays on your phone only.')}
+        </p>
+        <h3 className="flex items-baseline justify-between gap-2 text-base font-semibold">
+          {L('ଅତିଥି', 'मेहमान', 'Guests')}
+          {inv.guests.length > 0 && (
+            <span data-testid="vivah-sent-count" className="text-[0.8125rem] font-normal text-dj-muted">
+              {L(`${digits(inv.guests.length, 'or')} ଜଣରୁ ${digits(inv.sent.length, 'or')} ଜଣଙ୍କୁ ପଠାଗଲା`, `${digits(inv.guests.length, 'hi')} में से ${digits(inv.sent.length, 'hi')} को भेजा`, `${inv.sent.length} of ${inv.guests.length} sent`)}
+            </span>
+          )}
+        </h3>
         <p className="text-[0.8125rem] leading-snug text-dj-muted">
           {L(
             'ପ୍ରତି ଅତିଥିଙ୍କ ନାମ କାର୍ଡ ଓ ଭିଡିଓରେ ଲେଖାଯିବ। କମା ଦେଇ ଅନେକ ନାମ ଏକାଥରେ ଲେଖିପାରିବେ।',
@@ -764,7 +648,7 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
         {inv.guests.length > 1 && (
           <button type="button" data-testid="vivah-save-all" disabled={!!busy} onClick={saveAll} className={`${rowButtonClass} w-full`}>
             <Download className="h-4 w-4" aria-hidden="true" />
-            {L(`ସବୁ ${inv.guests.length}ଟି ଫଟୋ କାର୍ଡ ସେଭ୍ କରନ୍ତୁ`, `सभी ${inv.guests.length} फ़ोटो कार्ड सेव करें`, `Save all ${inv.guests.length} photo cards`)}
+            {L(`ସବୁ ${digits(inv.guests.length, 'or')}ଟି ଫଟୋ କାର୍ଡ ସେଭ୍ କରନ୍ତୁ`, `सभी ${digits(inv.guests.length, 'hi')} फ़ोटो कार्ड सेव करें`, `Save all ${inv.guests.length} photo cards`)}
           </button>
         )}
       </div>
@@ -779,7 +663,8 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
           {missing.map((m) => MISSING_WORD[m]).join(', ')}
         </p>
       )}
-      <div className="flex gap-2">
+      <div className="flex items-stretch gap-2">
+        {step !== 3 && mini}
         {step > 1 && (
           <button type="button" data-testid="vivah-back-step" onClick={() => setStep((s) => (s - 1) as Step)} className={`${rowButtonClass} px-4`}>
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -817,28 +702,37 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
       language={language}
       zClass="z-[10040]"
       title={L('ବିବାହ ନିମନ୍ତ୍ରଣ', 'विवाह निमंत्रण', 'Wedding invitation')}
-      subtitle={`${step}/4 · ${STEP_NAME[step]}${dw ? ` · ${dw.short}` : ''}`}
+      subtitle={other ? undefined : `${digits(step, language)}/${digits(4, language)} · ${STEP_NAME[step]}${dw ? ` · ${dw.short}` : ''}`}
       onClose={() => {
         cancelRef.current.cancelled = true;
         stopLiveMusicPreview();
         onClose();
       }}
       testId="vivah-studio"
-      footer={footer}
+      footer={other ? undefined : footer}
     >
-      {preview}
-      {stepBar}
+      {other ? (
+        otherCouple
+      ) : (
+        <>
+      <div ref={topRef}>{stepBar}</div>
+      {step === 3 && <VivahStage {...stage} size={view === 'video' ? 'h-[min(46dvh,30rem)]' : 'h-[min(40dvh,26rem)]'} onOpen={() => setViewer(true)} />}
       {step === 1 && stepWho}
       {step === 2 && stepWhen}
-      {step === 3 && stepDesign}
+      {step === 3 && (
+        <VivahDesignStep language={language} inv={inv} set={set} photo={photo} hasPhoto={Boolean(photoUrl)} fonts={fonts} stateEn={place.stateEn} onPickPhoto={pickPhoto} onView={setView} />
+      )}
       {step === 4 && stepSend}
       {note && (
         <p role="status" data-testid="vivah-note" className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3 text-sm">
           {note}
         </p>
       )}
+      <VivahViewer {...stage} open={viewer} onClose={() => setViewer(false)} />
+        </>
+      )}
       {busy && (
-        <div role="status" data-testid="vivah-busy" className="fixed inset-x-0 bottom-0 z-[10040] border-t border-dj-line bg-dj-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg">
+        <div role="status" data-testid="vivah-busy" className="fixed inset-x-0 bottom-0 z-[10055] border-t border-dj-line bg-dj-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg">
           <div className="mx-auto flex max-w-2xl items-center gap-3">
             <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold">{busy.label}</div>

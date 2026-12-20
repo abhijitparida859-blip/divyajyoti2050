@@ -1001,6 +1001,8 @@ export const SmartVedicTodo: React.FC = () => {
     };
     const hit = pickFor[categorySel];
     if (!hit || (hit.key === 'abhijit' && !activeWindows.abhijit.isAuspicious)) return null;
+    // Vijaya (Thursday) and Abhijit (Monday) can begin inside Rahu Kaal or Yamagandam: never offer that.
+    if (evaluateTaskTimeSafety(hit.time, activeWindows)?.level === 'caution') return null;
     const cat = CATEGORY_META[categorySel].label;
     return {
       key: hit.key,
@@ -1380,7 +1382,7 @@ export const SmartVedicTodo: React.FC = () => {
     };
     const PART_HINT: Record<DayPart, string> = {
       morning: `${L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')} ${fmtT(activeWindows.sunrise)}`,
-      day: `${L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit')} ${fmtT(activeWindows.abhijit.start)}`,
+      day: activeWindows.abhijit.isAuspicious ? `${L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit')} ${fmtT(activeWindows.abhijit.start)}` : '',
       evening: `${L('ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset')} ${fmtT(activeWindows.sunset)}`,
       anytime: '',
     };
@@ -2448,7 +2450,7 @@ export const SmartVedicTodo: React.FC = () => {
       {/* ═══ FOCUS TIMER: one big ring (like TickTick's focus screen), Vedic lengths as chips ═══ */}
       <section
         data-testid="todo-focus-panel"
-        className="dj-gloss bg-dj-surface border border-dj-line rounded-3xl p-4 sm:p-6 shadow-sm flex flex-col items-center gap-4"
+        className="dj-gloss dj-gloss-still bg-dj-surface border border-dj-line rounded-3xl p-4 sm:p-6 shadow-sm flex flex-col items-center gap-4"
       >
         {focusTask && (
           <span className="max-w-full truncate rounded-full bg-dj-accent/15 px-3 py-1 text-[0.8125rem] font-semibold text-dj-accent">
@@ -2787,9 +2789,11 @@ export const SmartVedicTodo: React.FC = () => {
           <div className="bg-dj-surface-2 border border-dj-line rounded-2xl p-3 space-y-2">
             <div className="flex items-center justify-between gap-2 text-[0.8125rem] font-semibold">
               <span className="text-dj-accent">{L('ଶୁଭ ସମୟ ପଟି', 'शुभ समय पट्टी', 'Good-time strip')} · {shortDateLabel(activeTargetDate)}</span>
-              <span className={formTimeSafety?.level === 'caution' ? 'text-dj-bad' : 'text-dj-good'}>
-                {formTimeSafety?.level === 'caution' ? L('ରାହୁ କାଳ, ବଦଳାନ୍ତୁ', 'अशुभ समय, बदलें', 'Bad time, change it') : L('ଶୁଭ ସମୟ', 'शुभ समय', 'Good time')}
-              </span>
+              {formTimeSafety && formTimeSafety.level !== 'neutral' && (
+                <span data-testid="todo-strip-verdict" className={formTimeSafety.level === 'caution' ? 'text-dj-bad' : 'text-dj-good'}>
+                  {formTimeSafety.level === 'caution' ? L('ଅଶୁଭ ସମୟ, ବଦଳାନ୍ତୁ', 'अशुभ समय, बदलें', 'Bad time, change it') : L('ଶୁଭ ସମୟ', 'शुभ समय', 'Good time')}
+                </span>
+              )}
             </div>
             <ShubhStrip
               windows={activeWindows}
@@ -2813,7 +2817,7 @@ export const SmartVedicTodo: React.FC = () => {
                     dueTime === chip.tStr ? 'bg-dj-accent/15 border-dj-accent text-dj-accent' : 'bg-dj-surface border-dj-line text-dj-text'
                   }`}
                 >
-                  <span className="text-dj-good">●</span> {chip.label} {fmtT(chip.tStr)}
+                  <span className={evaluateTaskTimeSafety(chip.tStr, activeWindows)?.level === 'caution' ? 'text-dj-bad' : 'text-dj-good'}>●</span> {chip.label} {fmtT(chip.tStr)}
                 </button>
               ))}
               <button

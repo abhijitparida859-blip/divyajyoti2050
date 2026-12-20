@@ -8,12 +8,15 @@ import {
   VIVAH_INVITE_KEY,
   addDays,
   applyStart,
+  cardForNewCouple,
   cleanInvite,
   dateWords,
   dearLine,
   emptyInvite,
+  isOtherCouple,
   familyLines,
   guestLine,
+  inviteMessage,
   loadInvite,
   missingFor,
   ritualDate,
@@ -24,6 +27,9 @@ import {
 } from '../core/wedding/vivahInvite';
 import { VIVAH_LOOKS, firstLookFor, looksFor, lookOf } from '../core/wedding/vivahLooks';
 import { vivahMuhurtaOn } from '../core/wedding/vivahExport';
+import { videoScenes } from '../core/wedding/vivahVideo';
+import { VIVAH_MOODS } from '../components/wedding/VivahDesignStep';
+import { ORIGINAL_MUSIC_TRACKS, ROYAL_MUSIC_TRACKS } from '../core/social/royalMusicStudio';
 import { OPEN_VIVAH_STUDIO_EVENT, openVivahStudio, takeVivahStudioStart } from '../core/ui/vivahStudio';
 import { VivahInviteStudio } from '../components/wedding/VivahInviteStudio';
 import { SEVA_GROUPS } from '../components/layout/SevaMenu';
@@ -100,6 +106,13 @@ describe('Wedding invitation: the saved invitation', () => {
 
   it('a start from Milan or the Calendar fills the names or the day, never more', () => {
     const inv = { ...emptyInvite('en'), groom: 'A', bride: 'B', date: '2026-11-21', lagna: '19:30' };
+    // Another couple: the last family's parents, guests and venue never stay on the card.
+    const old = { ...emptyInvite('en'), groom: 'A', bride: 'B', groomParents: 'P', venue: 'V', guests: ['G'], look: 'mandir' as const };
+    const two = { groom: 'C', bride: 'D' };
+    expect(isOtherCouple(old, two)).toBe(true);
+    expect(isOtherCouple(old, { groom: 'A', bride: 'Bina' })).toBe(false);
+    expect(isOtherCouple(emptyInvite('en'), two)).toBe(false);
+    expect(cardForNewCouple(old, two)).toMatchObject({ groom: 'C', bride: 'D', groomParents: '', venue: '', guests: [], look: 'mandir' });
     const named = applyStart(inv, { groom: 'Rahul', bride: 'Priya' });
     expect(named.groom).toBe('Rahul');
     expect(named.bride).toBe('Priya');
@@ -137,14 +150,58 @@ describe('Wedding invitation: the saved invitation', () => {
 });
 
 describe('Wedding invitation: looks', () => {
-  it('has 6 looks in 3 drawn frames, and the state’s own look comes first', () => {
-    expect(VIVAH_LOOKS.length).toBe(6);
-    expect(new Set(VIVAH_LOOKS.map((l) => l.frame))).toEqual(new Set(['jharokha', 'floral', 'temple']));
+  it('has 9 looks in 5 drawn frames, each in 3 colours, and the state’s own look comes first', () => {
+    expect(VIVAH_LOOKS.length).toBe(9);
+    expect(new Set(VIVAH_LOOKS.map((l) => l.frame))).toEqual(new Set(['jharokha', 'floral', 'temple', 'scene', 'photo']));
     expect(firstLookFor('Odisha')).toBe('pattachitra');
     expect(firstLookFor('Tamil Nadu')).toBe('mandir');
-    expect(looksFor('Delhi').length).toBe(6);
+    expect(looksFor('Delhi').length).toBe(9);
+    for (const l of VIVAH_LOOKS) {
+      const colours = ([0, 1, 2] as const).map((t) => JSON.stringify([lookOf(l.id, t).outer, lookOf(l.id, t).gold, lookOf(l.id, t).paper]));
+      expect(new Set(colours).size, l.id).toBe(3);
+    }
     expect(lookOf('pattachitra').tower).toBe('deula');
     expect(lookOf('mandir').tower).toBe('gopuram');
+  });
+});
+
+describe('Wedding invitation: message, video and music', () => {
+  const full = { ...emptyInvite('en'), groom: 'Rahul', bride: 'Priya', date: '2026-12-02', lagna: '21:15', venue: 'Shiv Mandap', address: 'Sector 5, Bhubaneswar', groomParents: 'Mr A, Mrs A' };
+
+  it('the message on WhatsApp / Telegram says everything, not only the two names', () => {
+    const text = inviteMessage(full, 'Sharma family');
+    for (const part of ['Sharma family', 'Rahul', 'Priya', 'December', '2026', '9:15', 'Shiv Mandap', 'Sector 5', 'https://maps.google.com/']) expect(text, part).toContain(part);
+    const bare = inviteMessage({ ...emptyInvite('en'), groom: 'Rahul', bride: 'Priya' }, '');
+    expect(bare).not.toMatch(/undefined|null|maps\.google/);
+  });
+
+  it('the video fills its whole length and leaves out what the family did not give', () => {
+    for (const sec of [15, 30, 60] as const) {
+      const scenes = videoScenes({ ...full, videoSec: sec }, true, sec);
+      expect(scenes[0].from).toBe(0);
+      expect(scenes[scenes.length - 1].to).toBeCloseTo(sec, 5);
+      scenes.forEach((s, i) => i && expect(s.from).toBeCloseTo(scenes[i - 1].to, 5));
+      expect(Math.min(...scenes.map((s) => s.to - s.from))).toBeGreaterThan(1.5);
+    }
+    const ids = videoScenes({ ...emptyInvite('en'), groom: 'A', bride: 'B', rituals: [] }, false, 30).map((s) => s.id);
+    for (const id of ['photo', 'venue', 'date', 'family']) expect(ids).not.toContain(id);
+    expect(videoScenes(full, true, 60).length).toBeGreaterThan(videoScenes(full, true, 15).length);
+  });
+
+  it('every tune in the four moods exists, and the recorded ones name their free source', () => {
+    for (const id of VIVAH_MOODS.flatMap((m) => m.tracks)) {
+      const own = ORIGINAL_MUSIC_TRACKS.find((t) => t.id === id);
+      const recorded = ROYAL_MUSIC_TRACKS.find((t) => t.id === id);
+      expect(own || recorded?.credit, id).toBeTruthy();
+    }
+  });
+
+  it('reads an older saved card and unknown choices without breaking', () => {
+    const inv = cleanInvite({ groom: 'A', tone: 9, nameStyle: 'comic', effect: 'snow', videoSec: 20, sent: ['X'], guests: ['Y'] }, 'hi');
+    expect([0, 1, 2]).toContain(inv.tone);
+    expect(['serif', 'royal', 'soft']).toContain(inv.nameStyle);
+    expect(['petals', 'dust', 'fireworks', 'none']).toContain(inv.effect);
+    expect([15, 30, 60]).toContain(inv.videoSec);
   });
 });
 
@@ -210,7 +267,7 @@ describe('Wedding invitation: where it opens', () => {
   }
 
   it('no screen text claims a price or a guarantee', () => {
-    for (const rel of ['components/wedding/VivahInviteStudio.tsx', 'core/wedding/vivahInvite.ts', 'core/wedding/vivahArt.ts']) {
+    for (const rel of ['components/wedding/VivahInviteStudio.tsx', 'components/wedding/VivahDesignStep.tsx', 'components/wedding/VivahPreview.tsx', 'core/wedding/vivahInvite.ts', 'core/wedding/vivahArt.ts', 'core/wedding/vivahVideo.ts']) {
       const src = read(rel);
       expect(src, rel).not.toMatch(/₹|100%|certified|copyright-free/i);
     }

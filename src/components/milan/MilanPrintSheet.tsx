@@ -15,7 +15,10 @@ import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBr
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 
 import { fitMilanPages } from '../../core/ui/sheetFit';
-import { MilanPdfCover } from './MilanPdfCover';
+import { gunText, gunVaries, gunVariesLabel, plainScoreNote } from '../../core/milan/gunText';
+import { MilanPdfCover, MILAN_COVER_PALETTES } from './MilanPdfCover';
+import { AcharyaCardPage } from '../brand/AcharyaCardPage';
+import { hasCardPage } from '../../core/commerce/acharyaBrand';
 
 export type MilanPdfTheme = 'sindoor_gold' | 'rose_prem' | 'kashi_saffron' | 'royal_indigo';
 export type MilanPdfEdition = 'grantha_4p' | 'love_2p' | 'summary_1p';
@@ -153,6 +156,26 @@ const RoyalCornerOrnament: React.FC<{ pos: 'tl' | 'tr' | 'bl' | 'br' }> = ({ pos
 };
 
 /**
+ * First house of a chart. With the birth time not known there is no Lagna: the houses are then
+ * counted from the Moon and no Lagna mark is drawn.
+ */
+const milanChartBase = (chart: BirthChartData, mode: 'D1' | 'Chandra' | 'D9', noLagna: boolean): number =>
+  mode === 'D9'
+    ? calculateNavamshaSign(noLagna ? chart.planets.Chandra.longitude : chart.ascendantDegree).signIndex
+    : mode === 'Chandra' || noLagna
+    ? chart.planets.Chandra.signIndex
+    : chart.ascendantSignIndex;
+
+const milanChartBadge = (mode: 'D1' | 'Chandra' | 'D9', noLagna: boolean, l: 'or' | 'hi' | 'en'): string =>
+  mode === 'D1'
+    ? noLagna
+      ? l === 'or' ? 'ଚନ୍ଦ୍ରରୁ (ସମୟ ନାହିଁ)' : l === 'hi' ? 'चंद्र से (समय नहीं)' : 'From Moon (no time)'
+      : l === 'or' ? 'ଲଗ୍ନ (D1)' : l === 'hi' ? 'लग्न (D1)' : 'Lagna D1'
+    : mode === 'Chandra'
+    ? l === 'or' ? 'ଚନ୍ଦ୍ର କୁଣ୍ଡଳୀ' : l === 'hi' ? 'चन्द्र कुण्डली' : 'Moon Chart'
+    : l === 'or' ? 'ନବାଂଶ (D9)' : l === 'hi' ? 'नवांश (D9)' : 'Navamsha D9';
+
+/**
  * Pure SVG Odia / East-Indian 4x4 Chouka Kundali Chakra.
  * Renders real astronomical D1 Lagna, Chandra (with Lagna placed in its TRUE house from Moon),
  * or D9 Navamsha house placements cleanly in both live dark UI and A4 print/PDF modes.
@@ -165,24 +188,22 @@ export const MilanChoukaSvg: React.FC<{
   dark?: boolean;
   accent?: 'sky' | 'pink';
   maxHeightClass?: string;
-}> = ({ chart, title, subtitle, mode = 'D1', dark = false, accent = 'sky', maxHeightClass = 'max-h-[146px]' }) => {
+  noLagna?: boolean;
+}> = ({ chart, title, subtitle, mode = 'D1', dark = false, accent = 'sky', maxHeightClass = 'max-h-[146px]', noLagna = false }) => {
   const { language, formatNumber } = useI18n();
   const langKey = (language === 'or' || language === 'hi' ? language : 'en') as 'or' | 'hi' | 'en';
   const abbr = PLANET_ABBR[langKey];
   const rashiShort = RASHI_SHORT[langKey];
 
-  const baseSignIdx =
-    mode === 'D1'
-      ? chart.ascendantSignIndex
-      : mode === 'Chandra'
-      ? chart.planets.Chandra.signIndex
-      : calculateNavamshaSign(chart.ascendantDegree).signIndex;
+  const baseSignIdx = milanChartBase(chart, mode, noLagna);
 
   const occupantsByHouse: Record<number, { label: string; isLagna?: boolean; isRetro?: boolean }[]> = {};
   for (let h = 1; h <= 12; h++) occupantsByHouse[h] = [];
 
   // Place Lagna in its TRUE house: House 1 in D1 & D9, or actual relative house from Moon in Chandra chart!
-  if (mode === 'Chandra') {
+  if (noLagna) {
+    // no Lagna mark
+  } else if (mode === 'Chandra') {
     const lagnaFromMoon = ((chart.ascendantSignIndex - baseSignIdx + 12) % 12) + 1;
     occupantsByHouse[lagnaFromMoon].push({ label: abbr.Lagna, isLagna: true });
   } else {
@@ -199,12 +220,7 @@ export const MilanChoukaSvg: React.FC<{
     });
   }
 
-  const modeBadge =
-    mode === 'D1'
-      ? langKey === 'or' ? 'ଲଗ୍ନ (D1)' : langKey === 'hi' ? 'लग्न (D1)' : 'Lagna D1'
-      : mode === 'Chandra'
-      ? langKey === 'or' ? 'ଚନ୍ଦ୍ର କୁଣ୍ଡଳୀ' : langKey === 'hi' ? 'चन्द्र कुण्डली' : 'Moon Chart'
-      : langKey === 'or' ? 'ନବାଂଶ (D9)' : langKey === 'hi' ? 'नवांश (D9)' : 'Navamsha D9';
+  const modeBadge = milanChartBadge(mode, noLagna, langKey);
 
   const W = 336;
   const H = 196;
@@ -329,6 +345,8 @@ export const MilanRegionalChakraSvg: React.FC<{
   dark?: boolean;
   accent?: 'sky' | 'pink';
   maxHeightClass?: string;
+  /** The birth time is not known. */
+  noLagna?: boolean;
 }> = ({
   chart,
   title,
@@ -338,6 +356,7 @@ export const MilanRegionalChakraSvg: React.FC<{
   dark = false,
   accent = 'sky',
   maxHeightClass = 'max-h-[146px]',
+  noLagna = false,
 }) => {
   const { language, formatNumber } = useI18n();
   if (chartStyle === 'east') {
@@ -351,6 +370,7 @@ export const MilanRegionalChakraSvg: React.FC<{
           dark={dark}
           accent={accent}
           maxHeightClass={maxHeightClass}
+          noLagna={noLagna}
         />
       </div>
     );
@@ -360,12 +380,7 @@ export const MilanRegionalChakraSvg: React.FC<{
   const abbr = PLANET_ABBR[langKey];
   const rashiShort = RASHI_SHORT[langKey];
 
-  const baseSignIdx =
-    mode === 'D1'
-      ? chart.ascendantSignIndex
-      : mode === 'Chandra'
-      ? chart.planets.Chandra.signIndex
-      : calculateNavamshaSign(chart.ascendantDegree).signIndex;
+  const baseSignIdx = milanChartBase(chart, mode, noLagna);
 
   const occupantsByHouse: Record<number, { label: string; isLagna?: boolean }[]> = {};
   const occupantsBySign: Record<number, { label: string; isLagna?: boolean }[]> = {};
@@ -374,8 +389,10 @@ export const MilanRegionalChakraSvg: React.FC<{
 
   const lagnaSignIdx = mode === 'D9' ? calculateNavamshaSign(chart.ascendantDegree).signIndex : chart.ascendantSignIndex;
   const lagnaHouse = mode === 'Chandra' ? ((chart.ascendantSignIndex - baseSignIdx + 12) % 12) + 1 : 1;
-  occupantsByHouse[lagnaHouse].push({ label: abbr.Lagna, isLagna: true });
-  occupantsBySign[lagnaSignIdx].push({ label: abbr.Lagna, isLagna: true });
+  if (!noLagna) {
+    occupantsByHouse[lagnaHouse].push({ label: abbr.Lagna, isLagna: true });
+    occupantsBySign[lagnaSignIdx].push({ label: abbr.Lagna, isLagna: true });
+  }
 
   for (const pName of PLANET_ORDER) {
     const pos = chart.planets[pName];
@@ -403,12 +420,7 @@ export const MilanRegionalChakraSvg: React.FC<{
   const bodyInk = dark ? '#f8fafc' : '#1c1917';
   const subInk = dark ? '#cbd5e1' : '#57534e';
 
-  const modeBadge =
-    mode === 'D1'
-      ? langKey === 'or' ? 'ଲଗ୍ନ (D1)' : langKey === 'hi' ? 'लग्न (D1)' : 'Lagna D1'
-      : mode === 'Chandra'
-      ? langKey === 'or' ? 'ଚନ୍ଦ୍ର କୁଣ୍ଡଳୀ' : langKey === 'hi' ? 'चन्द्र कुण्डली' : 'Moon Chart'
-      : langKey === 'or' ? 'ନବାଂଶ (D9)' : langKey === 'hi' ? 'नवांश (D9)' : 'Navamsha D9';
+  const modeBadge = milanChartBadge(mode, noLagna, langKey);
 
   const W = 336;
   const H = 196;
@@ -573,7 +585,9 @@ export const MilanPrintSheet: React.FC<Props> = ({
   const langKey = (language === 'or' || language === 'hi' ? language : 'en') as 'en' | 'hi' | 'or';
   const pick = (o: { en: string; hi: string; or: string }) => formatNumber(o[langKey] || o.en);
   const genDate = formatNumber(new Date().toLocaleDateString('en-GB'));
-  const pct = result.compatibilityIndex;
+  const pct = result.percentage;
+  const doshaLeft = result.doshaChecks.filter(d => d.active && !d.cancelled).length;
+  const doshaUnsure = result.doshaChecks.filter(d => d.unsure && d.key !== 'gotra').length;
   const totalPageCount = edition === 'summary_1p' ? 1 : edition === 'love_2p' ? 2 : 4;
   const isOdishaPrint = /odisha|orissa|puri|bhubaneswar|cuttack|ଓଡ଼ିଶା|ପୁରୀ|ଭୁବନେଶ୍ୱର/i.test(
     `${groomCity || ''} ${brideCity || ''}`
@@ -594,7 +608,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
 
   const statusLabel = (s: string) => {
     if (s === 'auspicious') return langKey === 'or' ? 'ଶୁଭ' : langKey === 'hi' ? 'शुभ' : 'Auspicious';
-    if (s === 'good') return langKey === 'or' ? 'ଉତ୍ତମ' : langKey === 'hi' ? 'उत्तम' : 'Good';
+    if (s === 'good') return langKey === 'or' ? 'ଠିକ୍' : langKey === 'hi' ? 'ठीक' : 'Good';
     if (s === 'mixed') return langKey === 'or' ? 'ମଧ୍ୟମ' : langKey === 'hi' ? 'मध्यम' : 'Average';
     return langKey === 'or' ? 'ଦୋଷ' : langKey === 'hi' ? 'दोष' : 'Dosha';
   };
@@ -606,7 +620,17 @@ export const MilanPrintSheet: React.FC<Props> = ({
     return 'status-badge badge-dosha';
   };
 
-  const overallStatus =
+  /** With a birth time not known the gun is a range: then no percent and no verdict word. */
+  const varies = gunVaries(result);
+  const gun = gunText(result);
+  const verdictText = varies ? gunVariesLabel(langKey) : tVerdict(result.verdict);
+  const plainNote = plainScoreNote(result, langKey);
+  const lagnaTitle = (label: string, unsure?: boolean) =>
+    unsure ? label : `${langKey === 'or' ? 'ଲଗ୍ନ' : langKey === 'hi' ? 'लग्न' : 'Lagna'}: ${label}`;
+
+  const notChecked = langKey === 'or' ? 'ଯାଞ୍ଚ ହୋଇନାହିଁ' : langKey === 'hi' ? 'जाँचा नहीं' : 'Not checked';
+
+  const overallStatus = varies ? 'mixed' :
     result.totalScore >= 28 ? 'auspicious' : result.totalScore >= 21 ? 'good' : result.totalScore >= 18 ? 'mixed' : 'dosha';
 
   const verdictPalette =
@@ -620,6 +644,9 @@ export const MilanPrintSheet: React.FC<Props> = ({
 
   const manglikLabel = (summary?: AdvancedMilanResult['groomSummary']) => {
     if (!summary) return '—';
+    if (summary.manglikUnsure) {
+      return langKey === 'or' ? 'ମାଙ୍ଗଳିକ: ନିଶ୍ଚିତ ନୁହେଁ (ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ)' : langKey === 'hi' ? 'मांगलिक: पक्का नहीं (जन्म समय पता नहीं)' : 'Manglik: not sure (birth time not known)';
+    }
     if (!summary.manglikActive) {
       return langKey === 'or' ? 'ଅମାଙ୍ଗଳିକ (ଶୁଭ)' : langKey === 'hi' ? 'अमांगलिक (शुभ)' : 'Non-Manglik (Clear)';
     }
@@ -637,13 +664,14 @@ export const MilanPrintSheet: React.FC<Props> = ({
     return langKey === 'or' ? `ମାଙ୍ଗଳିକ (${sTxt})` : langKey === 'hi' ? `मांगलिक (${sTxt})` : `Manglik (${sTxt})`;
   };
 
+  const gotraUnsure = Boolean(result.doshaChecks.find(d => d.key === 'gotra')?.unsure);
   const gotraGroomDisplay = result.gotra.gotraGroomI18n ? pick(result.gotra.gotraGroomI18n) : result.gotra.gotraGroom;
   const gotraBrideDisplay = result.gotra.gotraBrideI18n ? pick(result.gotra.gotraBrideI18n) : result.gotra.gotraBride;
   const taraGroomDisplay = result.taraTiming.taraGroomI18n ? pick(result.taraTiming.taraGroomI18n) : result.taraTiming.taraGroomFromBride;
   const taraBrideDisplay = result.taraTiming.taraBrideI18n ? pick(result.taraTiming.taraBrideI18n) : result.taraTiming.taraBrideFromGroom;
   const groomPlanets = result.groomSummary?.planets || [];
   const bridePlanets = result.brideSummary?.planets || [];
-  const upcomingDates = (result.muhurta.upcomingVivahaDates || []).slice(0, 4);
+  const upcomingDates = (result.muhurta.upcomingVivahaDates || []).slice(0, edition === 'love_2p' ? 6 : 4);
 
   const runningBanner = (pageNum: number) => (
     <div
@@ -666,8 +694,8 @@ export const MilanPrintSheet: React.FC<Props> = ({
         ✦ {result.groomName} ♡ {result.brideName}
       </span>
       <span style={{ color: '#ffffff' }}>
-        {formatNumber(result.totalScore)}/{formatNumber(36)} {langKey === 'or' ? 'ଗୁଣ' : langKey === 'hi' ? 'गुण' : 'Guna'} •{' '}
-        {formatNumber(pct)}% • {tVerdict(result.verdict)}
+        {formatNumber(gun)}/{formatNumber(36)} {langKey === 'or' ? 'ଗୁଣ' : langKey === 'hi' ? 'गुण' : 'Guna'} •{' '}
+        {varies ? '' : `${formatNumber(pct)}% • `}{verdictText}
       </span>
       <span
         style={{
@@ -716,8 +744,74 @@ export const MilanPrintSheet: React.FC<Props> = ({
   const kootaBarColor = (s: string) =>
     s === 'auspicious' ? '#059669' : s === 'good' ? '#0284c7' : s === 'mixed' ? '#d97706' : '#dc2626';
 
-  const domainBarColor = (score: number) =>
-    score >= 75 ? '#059669' : score >= 55 ? '#0284c7' : score >= 40 ? '#d97706' : '#dc2626';
+  const dayPlace = result.muhurta.place ? ` (${pick(result.muhurta.place)})` : '';
+
+  // Moon chart and Navamsha of both: page 4 of the book, page 2 of the love report
+  const moonAndD9Charts = (['Chandra', 'D9'] as const).map((mode) => (
+      <div key={mode} className="milan-dual-chakra-row">
+        {[
+          { chart: resolvedGroomChart, name: result.groomName, accent: 'sky' as const, border: '#0284c7', bg: '#f8fafc', noLagna: result.groomSummary?.manglikUnsure },
+          { chart: resolvedBrideChart, name: result.brideName, accent: 'pink' as const, border: '#db2777', bg: '#fdf2f8', noLagna: result.brideSummary?.manglikUnsure },
+        ].map((c) => (
+          <div key={c.accent} className="milan-chakra-box" style={{ borderColor: c.border, background: c.bg }}>
+            <MilanRegionalChakraSvg
+              chart={c.chart}
+              title={c.name}
+              subtitle={
+                mode === 'D9'
+                  ? langKey === 'or' ? 'ନବାଂଶ (D9)' : langKey === 'hi' ? 'नवांश (D9)' : 'Navamsha (D9)'
+                  : langKey === 'or' ? 'ଚନ୍ଦ୍ର କୁଣ୍ଡଳୀ' : langKey === 'hi' ? 'चंद्र कुण्डली' : 'Moon chart'
+              }
+              mode={mode}
+              chartStyle={chartStyle}
+              dark={false}
+              accent={c.accent}
+              maxHeightClass="max-h-[170px]"
+              noLagna={c.noLagna}
+            />
+          </div>
+        ))}
+      </div>
+    ));
+
+  const doshaTable = (
+    <table className="milan-table">
+      <thead>
+        <tr>
+          <th style={{ width: '19%' }}>{langKey === 'or' ? 'ଦୋଷ' : langKey === 'hi' ? 'दोष' : 'Dosha'}</th>
+          <th style={{ width: '19%', textAlign: 'center' }}>{langKey === 'or' ? 'ସ୍ଥିତି' : langKey === 'hi' ? 'स्थिति' : 'Status'}</th>
+          <th style={{ width: '40%' }}>{langKey === 'or' ? 'କାରଣ ଓ ଖଣ୍ଡନ ବିଚାର' : langKey === 'hi' ? 'कारण व परिहार विवरण' : 'Explanation'}</th>
+          <th style={{ width: '22%' }}>{langKey === 'or' ? 'ପ୍ରତିକାର' : langKey === 'hi' ? 'उपाय' : 'Remedy'}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {result.doshaChecks.map(d => {
+          const ok = !d.active || d.cancelled;
+          const rowBg = d.unsure ? '#f5f5f4' : ok ? '#f0fdf4' : '#fef2f2';
+          return (
+            <tr key={d.key}>
+              <td className="font-bold" style={{ background: rowBg, color: d.unsure ? '#44403c' : ok ? '#065f46' : '#991b1b' }}>{pick(d.label)}</td>
+              <td style={{ textAlign: 'center', background: rowBg }}>
+                <span className={d.unsure ? 'status-badge' : ok ? 'status-badge badge-auspicious' : 'status-badge badge-dosha'}>
+                  {d.unsure
+                    ? d.key === 'gotra'
+                      ? notChecked
+                      : langKey === 'or' ? 'ନିଶ୍ଚିତ ନୁହେଁ' : langKey === 'hi' ? 'पक्का नहीं' : 'Not sure'
+                    : ok
+                    ? d.cancelled
+                      ? langKey === 'or' ? 'ଖଣ୍ଡିତ (ଶୁଭ)' : langKey === 'hi' ? 'परिहार (शुभ)' : 'Cancelled (OK)'
+                      : langKey === 'or' ? 'ଦୋଷମୁକ୍ତ (ଶୁଭ)' : langKey === 'hi' ? 'दोषमुक्त (शुभ)' : 'Clear'
+                    : langKey === 'or' ? 'ସକ୍ରିୟ — ଉପାୟ' : langKey === 'hi' ? 'सक्रिय — उपाय' : 'Active'}
+                </span>
+              </td>
+              <td style={{ background: rowBg }}>{pick(d.note)}</td>
+              <td style={{ background: rowBg }}>{d.remedy && !ok ? pick(d.remedy) : '—'}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 
   const disclaimerBox = (
     <div className="book-disclaimer" data-disclaimer="jyotish" style={{ marginTop: '4px', padding: '4px 7px', fontSize: '7.6px', lineHeight: 1.32 }}>
@@ -729,10 +823,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
           : 'Vedic Jyotish Disclaimer:'}
       </b>{' '}
       {langKey === 'or'
-        ? 'ଏହି ଯୋତକ ମେଳକ ରିପୋର୍ଟ ଶୁଦ୍ଧ ଲାହିରି ଚିତ୍ରପକ୍ଷ ଅୟନାଂଶ ଓ ଅଷ୍ଟକୂଟ-ନବାଂଶ ଶାସ୍ତ୍ରୀୟ ଗଣନା ଉପରେ ଆଧାରିତ. ଏହା କେବଳ ଶିକ୍ଷାଗତ, ଆଧ୍ୟାତ୍ମିକ ଓ ସାଂସ୍କୃତିକ ମାର୍ଗଦର୍ଶନ ନିମନ୍ତେ ଉଦ୍ଦିଷ୍ଟ — ଚିକିତ୍ସା, ଆଇନଗତ କିମ୍ବା ବ୍ୟକ୍ତିଗତ ନିଷ୍ପତ୍ତିର ବିକଳ୍ପ ନୁହେଁ.'
+        ? 'ଏହି ଯୋତକ ମେଳକ ରିପୋର୍ଟ ଲାହିରି ଅୟନାଂଶ ଓ ଅଷ୍ଟକୂଟ ଗଣନା ଉପରେ ଆଧାରିତ. ଏହା କେବଳ ଶିକ୍ଷାଗତ, ଆଧ୍ୟାତ୍ମିକ ଓ ସାଂସ୍କୃତିକ ମାର୍ଗଦର୍ଶନ ନିମନ୍ତେ ଉଦ୍ଦିଷ୍ଟ — ଚିକିତ୍ସା, ଆଇନଗତ କିମ୍ବା ବ୍ୟକ୍ତିଗତ ନିଷ୍ପତ୍ତିର ବିକଳ୍ପ ନୁହେଁ.'
         : langKey === 'hi'
-        ? 'यह गुण-मिलान रिपोर्ट शुद्ध लाहिड़ी चित्रपक्ष अयनांश व अष्टकूट-नवांश शास्त्रीय गणना पर आधारित है। यह केवल शैक्षणिक, आध्यात्मिक व सांस्कृतिक मार्गदर्शन हेतु है — चिकित्सा, कानूनी या व्यक्तिगत निर्णय का विकल्प नहीं है।'
-        : 'This compatibility report is mathematically computed using Lahiri Chitra-Paksha sidereal ephemeris and classical Ashtakoota-Navamsha rules for educational, spiritual, and cultural guidance only; it does not substitute medical, legal, or personal counseling.'}
+        ? 'यह गुण-मिलान रिपोर्ट लाहिड़ी अयनांश व अष्टकूट गणना पर आधारित है। यह केवल शैक्षणिक, आध्यात्मिक व सांस्कृतिक मार्गदर्शन हेतु है — चिकित्सा, कानूनी या व्यक्तिगत निर्णय का विकल्प नहीं है।'
+        : 'This compatibility report is worked out with the Lahiri ayanamsha and the Ashtakoota rules, for educational, spiritual, and cultural guidance only; it does not substitute medical, legal, or personal counseling.'}
     </div>
   );
 
@@ -762,13 +856,14 @@ export const MilanPrintSheet: React.FC<Props> = ({
           kootaName={(k) => k.name[langKey] || k.name.en}
           rashi={(sign) => tRashi(sign)}
           nakshatra={(n) => tNakshatra(n)}
-          verdict={tVerdict(result.verdict)}
+          verdict={verdictText}
           invocation={
             isOdishaPrint
               ? langKey === 'or' ? '॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ ॥ ॥ ଶ୍ରୀଜଗନ୍ନାଥାୟ ନମଃ ॥' : langKey === 'hi' ? '॥ श्री गणेशाय नमः ॥ ॥ श्री जगन्नाथाय नमः ॥' : '॥ SRI GANESHAYA NAMAH ॥ ॥ SRI JAGANNATHAYA NAMAH ॥'
               : langKey === 'or' ? '॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ ॥' : langKey === 'hi' ? '॥ श्री गणेशाय नमः ॥' : '॥ SRI GANESHAYA NAMAH ॥'
           }
-          logoUrl={acharyaBrand?.logoDataUrl || brandLogoUrl}
+          logoUrl={acharyaBrand?.logoDataUrl || acharyaBrand?.photoDataUrl || brandLogoUrl}
+          brand={acharyaBrand ? { name: acharyaBrand.studioName.trim(), line: [acharyaBrand.astrologerName, acharyaBrand.phone].map((s) => s.trim()).filter(Boolean).join(' · ') } : null}
           groomLine={[groomBirth, groomCity].filter(Boolean).join(' · ')}
           brideLine={[brideBirth, brideCity].filter(Boolean).join(' · ')}
           madeOn={genDate}
@@ -841,15 +936,15 @@ export const MilanPrintSheet: React.FC<Props> = ({
                         ? acharyaBrand.studioName
                         : edition === 'love_2p'
                         ? langKey === 'or'
-                          ? 'ପ୍ରେମ ବିବାହ ଓ ପରିବାର ସମ୍ମତି ଶାସ୍ତ୍ରୀୟ ବିବରଣୀ'
+                          ? 'ପ୍ରେମ ବିବାହ ଗୁଣ ମେଳକ ବିବରଣୀ'
                           : langKey === 'hi'
-                          ? 'प्रेम विवाह एवं परिवार सहमति शास्त्रीय रिपोर्ट'
-                          : 'Love Marriage & Family-Approval Shastra Report'
+                          ? 'प्रेम विवाह गुण मिलान रिपोर्ट'
+                          : 'Love Marriage Guna Match Report'
                         : langKey === 'or'
-                        ? 'କୁଣ୍ଡଳୀ ଯୋଟକ ମେଳକ ବିବରଣୀ (ରାଜକୀୟ ଗ୍ରନ୍ଥ)'
+                        ? `କୁଣ୍ଡଳୀ ଯୋଟକ ମେଳକ ବିବରଣୀ${edition === 'summary_1p' ? '' : ' (ସମ୍ପୂର୍ଣ୍ଣ ଗ୍ରନ୍ଥ)'}`
                         : langKey === 'hi'
-                        ? 'कुण्डली योटक मिलान विवरण (राजकीय ग्रन्थ)'
-                        : 'Royal Vedic Kundali Matching Grantha'}
+                        ? `कुण्डली योटक मिलान विवरण${edition === 'summary_1p' ? '' : ' (संपूर्ण ग्रंथ)'}`
+                        : edition === 'summary_1p' ? 'Kundali Match Summary' : 'Kundali Match Book'}
                     </h1>
                     {acharyaBrand && (acharyaBrand.astrologerName || acharyaBrand.phone || acharyaBrand.address) && (
                       <div style={{ fontSize: '8.8px', fontWeight: 700, color: '#fde68a', marginTop: '1px' }}>
@@ -914,8 +1009,8 @@ export const MilanPrintSheet: React.FC<Props> = ({
                     {langKey === 'or' ? '୩୬ ଗୁଣ ମେଳକ' : langKey === 'hi' ? '३६ गुण मिलान' : '36-Guna Ashtakoot'}
                   </div>
                   <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#78350f', marginTop: '1px' }}>
-                    {formatNumber(result.totalScore)} / {formatNumber(36)}{' '}
-                    <span style={{ fontSize: '9px', fontWeight: 700, color: '#b45309' }}>({formatNumber(result.percentage)}%)</span>
+                    {formatNumber(gun)} / {formatNumber(36)}{' '}
+                    {!varies && <span style={{ fontSize: '9px', fontWeight: 700, color: '#b45309' }}>({formatNumber(result.percentage)}%)</span>}
                   </div>
                 </div>
 
@@ -929,15 +1024,15 @@ export const MilanPrintSheet: React.FC<Props> = ({
                   }}
                 >
                   <div style={{ fontSize: '8.2px', fontWeight: 800, color: '#3730a3', textTransform: 'uppercase' }}>
-                    {langKey === 'or' ? 'ସମଗ୍ର ସୂଚକାଙ୍କ' : langKey === 'hi' ? 'समग्र सूचकांक' : 'Holistic Index'}
+                    {langKey === 'or' ? 'ବାକି ଦୋଷ' : langKey === 'hi' ? 'बाकी दोष' : 'Doshas left'}
                   </div>
                   <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#312e81', marginTop: '1px' }}>
-                    {formatNumber(pct)}%
-                    {result.navamshaCompatibility && (
-                      <span style={{ fontSize: '8.5px', fontWeight: 700, color: '#4338ca' }}>
-                        {' '}· D9 {formatNumber(result.navamshaCompatibility.score)}%
-                      </span>
-                    )}
+                    {formatNumber(doshaLeft)}{' '}
+                    <span style={{ fontSize: '9px', fontWeight: 700, color: '#4338ca' }}>
+                      ({doshaUnsure > 0
+                        ? langKey === 'or' ? `${formatNumber(doshaUnsure)} ନିଶ୍ଚିତ ନୁହେଁ` : langKey === 'hi' ? `${formatNumber(doshaUnsure)} पक्के नहीं` : `${doshaUnsure} not sure`
+                        : langKey === 'or' ? 'ପରିହାର ପରେ' : langKey === 'hi' ? 'परिहार के बाद' : 'after parihar'})
+                    </span>
                   </div>
                 </div>
 
@@ -951,7 +1046,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                   }}
                 >
                   <div style={{ fontSize: '8.2px', fontWeight: 800, color: verdictPalette.label, textTransform: 'uppercase' }}>
-                    {langKey === 'or' ? 'ଶାସ୍ତ୍ରୀୟ ନିର୍ଣ୍ଣୟ' : langKey === 'hi' ? 'शास्त्रीय निर्णय' : 'Vedic Verdict'}
+                    {langKey === 'or' ? 'ଗୁଣ ଅନୁସାରେ' : langKey === 'hi' ? 'गुण के अनुसार' : 'By the gun'}
                   </div>
                   <div style={{ fontSize: '11.5px', fontWeight: 900, color: verdictPalette.text, marginTop: '2px', lineHeight: 1.25 }}>
                     {tVerdict(result.verdict)}
@@ -1018,11 +1113,11 @@ export const MilanPrintSheet: React.FC<Props> = ({
                     <td className="font-bold bg-amber-50/60">{langKey === 'or' ? 'ଲଗ୍ନ ଓ ନବାଂଶ (D9)' : langKey === 'hi' ? 'लग्न व नवांश (D9)' : 'Lagna & D9 Sign'}</td>
                     <td>
                       {groomLagna}
-                      {result.groomSummary?.navamshaLagnaSign ? ` · D9 ${shortRashi(result.groomSummary.navamshaLagnaSign)}` : ''}
+                      {result.groomSummary?.navamshaLagnaSign && !result.groomSummary.manglikUnsure ? ` · D9 ${shortRashi(result.groomSummary.navamshaLagnaSign)}` : ''}
                     </td>
                     <td>
                       {brideLagna}
-                      {result.brideSummary?.navamshaLagnaSign ? ` · D9 ${shortRashi(result.brideSummary.navamshaLagnaSign)}` : ''}
+                      {result.brideSummary?.navamshaLagnaSign && !result.brideSummary.manglikUnsure ? ` · D9 ${shortRashi(result.brideSummary.navamshaLagnaSign)}` : ''}
                     </td>
                   </tr>
                   <tr>
@@ -1040,9 +1135,9 @@ export const MilanPrintSheet: React.FC<Props> = ({
                     <td>{pick(result.rajjuVedha.rajjuBride)} • {gotraBrideDisplay}</td>
                   </tr>
                   <tr>
-                    <td className="font-bold bg-amber-50/60">{langKey === 'or' ? 'ମାଙ୍ଗଳିକ ଓ ଦଶା' : langKey === 'hi' ? 'मांगलिक व दशा' : 'Manglik & Dasha'}</td>
-                    <td>{manglikLabel(result.groomSummary)} • {tGraha(result.dashaSync.groomDasha as any)}</td>
-                    <td>{manglikLabel(result.brideSummary)} • {tGraha(result.dashaSync.brideDasha as any)}</td>
+                    <td className="font-bold bg-amber-50/60">{langKey === 'or' ? 'ମାଙ୍ଗଳିକ' : langKey === 'hi' ? 'मांगलिक' : 'Manglik'}</td>
+                    <td>{manglikLabel(result.groomSummary)}</td>
+                    <td>{manglikLabel(result.brideSummary)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1059,6 +1154,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                     dark={false}
                     accent="sky"
                     maxHeightClass="max-h-[146px]"
+                    noLagna={result.groomSummary?.manglikUnsure}
                   />
                 </div>
                 <div className="milan-chakra-box" style={{ borderColor: '#db2777', background: '#fdf2f8' }}>
@@ -1071,6 +1167,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                     dark={false}
                     accent="pink"
                     maxHeightClass="max-h-[146px]"
+                    noLagna={result.brideSummary?.manglikUnsure}
                   />
                 </div>
               </div>
@@ -1086,10 +1183,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
                 </span>
                 <span className="milan-sec-sub-light">
                   {langKey === 'or'
-                    ? `ମୋଟ: ${formatNumber(result.totalScore)}/${formatNumber(36)} ଗୁଣ`
+                    ? `ମୋଟ: ${formatNumber(gun)}/${formatNumber(36)} ଗୁଣ`
                     : langKey === 'hi'
-                    ? `कुल: ${formatNumber(result.totalScore)}/${formatNumber(36)} गुण`
-                    : `Total: ${result.totalScore}/36 Guna`}
+                    ? `कुल: ${formatNumber(gun)}/${formatNumber(36)} गुण`
+                    : `Total: ${gun}/36 Guna`}
                 </span>
               </div>
               <table className="milan-table">
@@ -1130,13 +1227,19 @@ export const MilanPrintSheet: React.FC<Props> = ({
                       {langKey === 'or' ? 'ସର୍ବମୋଟ ଗୁଣ' : langKey === 'hi' ? 'कुल गुण योग' : 'Total Guna'}
                     </td>
                     <td style={{ textAlign: 'center', color: '#78350f', fontSize: '10.5px', background: '#fef3c7' }}>
-                      {formatNumber(result.totalScore)}/{formatNumber(36)}
+                      {formatNumber(gun)}/{formatNumber(36)}
                     </td>
                     <td style={{ textAlign: 'center', background: '#fef3c7' }}>
-                      <span className={statusBadgeClass(overallStatus)}>{tVerdict(result.verdict)}</span>
+                      <span className={statusBadgeClass(overallStatus)}>{verdictText}</span>
                     </td>
                     <td style={{ color: '#78350f', background: '#fef3c7' }}>
-                      {langKey === 'or'
+                      {varies
+                        ? langKey === 'or'
+                          ? 'ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ: ଉପରର ୮ କୂଟ ଦିନ ୧୨ଟାର ଚନ୍ଦ୍ରରୁ; ସେହି ଦିନର ଅନ୍ୟ ସମୟରେ ଗୁଣ ବଦଳିପାରେ।'
+                          : langKey === 'hi'
+                          ? 'जन्म का समय पता नहीं: ऊपर के ८ कूट दोपहर १२ बजे के चंद्र से हैं; उस दिन के दूसरे समय में गुण बदल सकते हैं।'
+                          : 'Birth time not known: the 8 Kootas above use the Moon at noon; at another hour of that day the gun can differ.'
+                        : langKey === 'or'
                         ? result.totalScore >= 18
                           ? `ପାରମ୍ପରିକ ୧୮-ଗୁଣ ସୀମା ପୂରଣ (${formatNumber(result.percentage)}%)। ଏହା ଶାସ୍ତ୍ରୀୟ ମେଳକ ସୂଚକ।`
                           : `ପାରମ୍ପରିକ ୧୮-ଗୁଣ ସୀମା ପୂରଣ ହୋଇନାହିଁ (${formatNumber(result.percentage)}%)। ବିସ୍ତୃତ ଜ୍ୟୋତିଷ ବିଚାର କରନ୍ତୁ।`
@@ -1147,6 +1250,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                         : result.totalScore >= 18
                         ? `Traditional 18-guna threshold achieved (${result.percentage}%). Classical Vedic compatibility indicator.`
                         : `Below 18-guna threshold (${result.percentage}%). Detailed astrological consultation recommended.`}
+                      {plainNote ? ` ${formatNumber(plainNote)}` : ''}
                     </td>
                   </tr>
                 </tbody>
@@ -1197,8 +1301,8 @@ export const MilanPrintSheet: React.FC<Props> = ({
           </div>
         </div>
 
-      {/* ================= EDITION B: PAGE 2 OF 2-PAGE LOVE MARRIAGE & FAMILY APPROVAL CERTIFICATE ================= */}
-      {edition === 'love_2p' && result.loveMarriageAnalysis && (
+      {/* ================= EDITION B: PAGE 2 OF THE 2-PAGE LOVE MARRIAGE REPORT ================= */}
+      {edition === 'love_2p' && (
         <div className={`milan-sheet-page milan-sheet-page-2 ${activePageFilter !== 0 && activePageFilter !== 2 ? 'milan-page-screen-hidden' : ''}`}>
           <div className="milan-page-border-frame">
             <RoyalCornerOrnament pos="tl" />
@@ -1207,64 +1311,25 @@ export const MilanPrintSheet: React.FC<Props> = ({
             <RoyalCornerOrnament pos="br" />
             <div className="milan-page-content-fit">
               {runningBanner(2)}
-
               <div className="milan-sec-head milan-sec-head-royal" style={{ marginTop: 0 }}>
-                <span>
-                  {langKey === 'or'
-                    ? 'ପ୍ରେମ ବିବାହ, ଆତ୍ମ-ସଂଯୋଗ (D9 + ଜୈମିନୀ) ଓ ପରିବାର ସମ୍ମତି ବିଶ୍ଳେଷଣ'
-                    : langKey === 'hi'
-                    ? 'प्रेम विवाह, आत्म-संयोग (D9 + जैमिनी) एवं परिवार सहमति विश्लेषण'
-                    : 'Love Marriage, Soulmate Synergy (D9 + Jaimini) & Family Approval Dossier'}
-                </span>
-                <span className="milan-sec-sub-light">
-                  {formatNumber(result.loveMarriageAnalysis.soulmateScore)}% • {pick(result.loveMarriageAnalysis.verdictBadge)}
-                </span>
+                <span>{langKey === 'or' ? 'ଦୋଷ ଯାଞ୍ଚ' : langKey === 'hi' ? 'दोष जाँच' : 'Dosha check'}</span>
               </div>
+              {doshaTable}
 
-              <div className="milan-note-box" style={{ background: '#fdf2f8', borderColor: '#f472b6', borderLeftColor: '#db2777', color: '#500724' }}>
-                <b>
-                  {langKey === 'or'
-                    ? 'ମାତା-ପିତା ଓ ଗୁରୁଜନଙ୍କ ପାଇଁ ଶାସ୍ତ୍ରୀୟ ଆଶ୍ୱାସନା:'
-                    : langKey === 'hi'
-                    ? 'माता-पिता व वरिष्ठजनों हेतु शास्त्रीय आश्वासन:'
-                    : 'Shastric Reassurance for Parents & Elders:'}
-                </b>{' '}
-                {pick(result.loveMarriageAnalysis.parentsReassurance)}
+              <div className="milan-sec-head milan-sec-head-indigo">
+                <span>{langKey === 'or' ? 'ଚନ୍ଦ୍ର କୁଣ୍ଡଳୀ ଓ ନବାଂଶ (D9)' : langKey === 'hi' ? 'चंद्र कुण्डली व नवांश (D9)' : 'Moon chart & Navamsha (D9)'}</span>
               </div>
-
-              <table className="milan-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: '26%' }}>{langKey === 'or' ? 'ପ୍ରେମ ଓ ଦାମ୍ପତ୍ୟ ସ୍ତମ୍ଭ' : langKey === 'hi' ? 'प्रेम व दांपत्य स्तंभ' : 'Couple Harmony Pillar'}</th>
-                    <th style={{ width: '14%', textAlign: 'center' }}>{langKey === 'or' ? 'ଶକ୍ତି' : langKey === 'hi' ? 'बल' : 'Score'}</th>
-                    <th style={{ width: '60%' }}>{langKey === 'or' ? 'ସକାରାତ୍ମକ ଶାସ୍ତ୍ରୀୟ ଫଳାଫଳ' : langKey === 'hi' ? 'सकारात्मक शास्त्रीय फलादेश' : 'Vedic Insight'}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.loveMarriageAnalysis.cards.map((c) => (
-                    <tr key={c.id}>
-                      <td className="font-bold bg-amber-50/50">
-                        <div>{pick(c.title)}</div>
-                        <div style={{ fontSize: '8px', color: '#92400e', marginTop: '1px' }}>{pick(c.astroBasis)}</div>
-                      </td>
-                      <td style={{ textAlign: 'center', fontWeight: 900, color: domainBarColor(c.score) }}>
-                        {formatNumber(c.score)}%
-                      </td>
-                      <td>{pick(c.body)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {moonAndD9Charts}
 
               {upcomingDates.length > 0 && (
                 <>
                   <div className="milan-sec-head milan-sec-head-teal">
                     <span>
                       {langKey === 'or'
-                        ? 'ଗୁରୁ-ଶୁକ୍ର ଉଦୟ ଓ ତାରା-ଶୁଦ୍ଧ ଆଗାମୀ ବିବାହ ମୁହୂର୍ତ୍ତ'
+                        ? `ଦୁହିଁଙ୍କ ପାଇଁ ଆଗାମୀ ଶୁଭ ବିବାହ ଦିନ${dayPlace}`
                         : langKey === 'hi'
-                        ? 'गुरु-शुक्र उदय व तारा-शुद्ध आगामी शुभ विवाह मुहूर्त'
-                        : 'Upcoming Guru-Shukra Pure Auspicious Wedding Muhurtas'}
+                        ? `दोनों के लिए आने वाले शुभ विवाह दिन${dayPlace}`
+                        : `Coming good wedding days for both${dayPlace}`}
                     </span>
                   </div>
                   <table className="milan-table">
@@ -1273,7 +1338,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                         <th>{langKey === 'or' ? 'ତାରିଖ' : langKey === 'hi' ? 'तिथि' : 'Date'}</th>
                         <th>{langKey === 'or' ? 'ବାର' : langKey === 'hi' ? 'वार' : 'Day'}</th>
                         <th>{langKey === 'or' ? 'ପକ୍ଷ ଓ ତିଥି' : langKey === 'hi' ? 'पक्ष व तिथि' : 'Paksha & Tithi'}</th>
-                        <th>{langKey === 'or' ? 'ନକ୍ଷତ୍ର ଓ ଶୁଦ୍ଧତା' : langKey === 'hi' ? 'नक्षत्र व शुद्धता' : 'Star & Purity'}</th>
+                        <th>{langKey === 'or' ? 'ନକ୍ଷତ୍ର ଓ ସମୟ' : langKey === 'hi' ? 'नक्षत्र व समय' : 'Nakshatra & time'}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1282,7 +1347,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                           <td className="font-bold">{pick(m.displayDate)}</td>
                           <td>{pick(m.weekday)}</td>
                           <td>{pick(m.tithi)}</td>
-                          <td>{tNakshatra(m.nakshatra)} ({formatNumber(m.auspiciousScore)}%)</td>
+                          <td>{tNakshatra(m.nakshatra)} • <b>{pick(m.time)}</b></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1295,15 +1360,16 @@ export const MilanPrintSheet: React.FC<Props> = ({
                   <div className="milan-sec-head milan-sec-head-indigo">
                     <span>
                       {langKey === 'or'
-                        ? 'ସରଳ ମଙ୍ଗଳ ଆଶୀର୍ବାଦ ଓ ଶାନ୍ତି ବିଧି'
+                        ? 'ପରମ୍ପରାରୁ ଉପାୟ'
                         : langKey === 'hi'
-                        ? 'सरल मंगल आशीर्वाद एवं शांति उपाय विधि'
-                        : 'Simple Shastric Harmony & Blessing Protocol'}
+                        ? 'परंपरा से उपाय'
+                        : 'Traditional remedies'}
                     </span>
                   </div>
+                  <div className="milan-note-box">{pick(result.shastricUpayaPlan.headline)}</div>
                   <table className="milan-table">
                     <tbody>
-                      {result.shastricUpayaPlan.items.slice(0, 3).map((it) => (
+                      {result.shastricUpayaPlan.items.slice(0, 5).map((it) => (
                         <tr key={it.id}>
                           <td className="font-bold bg-amber-50/40" style={{ width: '28%' }}>✦ {pick(it.title)}</td>
                           <td>{pick(it.ritual)} ({pick(it.timing)})</td>
@@ -1338,17 +1404,17 @@ export const MilanPrintSheet: React.FC<Props> = ({
               <div className="milan-sec-head milan-sec-head-royal" style={{ marginTop: 0 }}>
                 <span>
                   {langKey === 'or'
-                    ? 'ଅଧ୍ୟାୟ ୩ — ଗ୍ରହ ମେଳକ ମଣ୍ଡଳ, ନବାଂଶ (D9) ଓ କଳତ୍ର ଭାବ'
+                    ? 'ଅଧ୍ୟାୟ ୩ — ଗ୍ରହ ମେଳକ ମଣ୍ଡଳ, ରଜ୍ଜୁ-ବେଧ ଓ ଗୋତ୍ର'
                     : langKey === 'hi'
-                    ? 'अध्याय ३ — ग्रह मिलान मण्डल, नवांश (D9) व कलत्र भाव'
-                    : 'Chapter 3 — Cosmic Synastry Mandala, D9 & 7th House Yogas'}
+                    ? 'अध्याय ३ — ग्रह मिलान मण्डल, रज्जु-वेध व गोत्र'
+                    : 'Chapter 3 — Planet Mandala, Rajju-Vedha & Gotra'}
                 </span>
                 <span className="milan-sec-sub-light">
                   {langKey === 'or'
-                    ? 'ରଜ୍ଜୁ • ବେଧ • ମହେନ୍ଦ୍ର • ସ୍ତ୍ରୀ ଦୀର୍ଘ • D9'
+                    ? 'ରଜ୍ଜୁ • ବେଧ • ମହେନ୍ଦ୍ର • ସ୍ତ୍ରୀ ଦୀର୍ଘ • ଗୋତ୍ର'
                     : langKey === 'hi'
-                    ? 'रज्जु • वेध • महेन्द्र • स्त्री दीर्घ • D9'
-                    : 'Rajju • Vedha • Mahendra • D9 • 7th'}
+                    ? 'रज्जु • वेध • महेन्द्र • स्त्री दीर्घ • गोत्र'
+                    : 'Rajju • Vedha • Mahendra • Stree Deergha • Gotra'}
                 </span>
               </div>
 
@@ -1356,10 +1422,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
                 <div className="milan-synastry-mandala-box">
                   <div className="text-[9px] font-black text-amber-950 text-center mb-0.5">
                     {langKey === 'or'
-                      ? 'ନିରୟଣ ଗ୍ରହ ମେଳକ ମଣ୍ଡଳ (☽ ♀ ♂ L)'
+                      ? 'ନିରୟଣ ଗ୍ରହ ମେଳକ ମଣ୍ଡଳ'
                       : langKey === 'hi'
-                      ? 'निरयन ग्रह मिलान मण्डल (☽ ♀ ♂ L)'
-                      : 'Sidereal Synastry Mandala (☽ ♀ ♂ L)'}
+                      ? 'निरयन ग्रह मिलान मण्डल'
+                      : 'Sidereal Synastry Mandala'}
                   </div>
                   <MilanSynastryMandalaSvg
                     groomChart={resolvedGroomChart}
@@ -1421,8 +1487,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
                       <span className="font-black text-teal-950 text-[9.5px]">
                         {langKey === 'or' ? 'ଗୋତ୍ର ବିଚାର' : langKey === 'hi' ? 'गोत्र विचार' : 'Gotra Check'}
                       </span>
-                      <span className={statusBadgeClass(result.gotra.sameGotra ? 'dosha' : 'auspicious')}>
-                        {result.gotra.sameGotra
+                      <span className={gotraUnsure ? 'status-badge' : statusBadgeClass(result.gotra.sameGotra ? 'dosha' : 'auspicious')}>
+                        {gotraUnsure
+                          ? notChecked
+                          : result.gotra.sameGotra
                           ? langKey === 'or' ? 'ସମାନ ଗୋତ୍ର' : langKey === 'hi' ? 'समान गोत्र' : 'Same Gotra'
                           : statusLabel('auspicious')}
                       </span>
@@ -1432,90 +1500,18 @@ export const MilanPrintSheet: React.FC<Props> = ({
                 </div>
               </div>
 
-              {(result.navamshaCompatibility || result.kalatraAnalysis) && (
-                <div style={{ display: 'grid', gridTemplateColumns: result.navamshaCompatibility && result.kalatraAnalysis ? '1fr 1fr' : '1fr', gap: '6px', marginBottom: '5px' }}>
-                  {result.navamshaCompatibility && (
-                    <div className="milan-note-box" style={{ margin: 0, background: '#eef2ff', borderColor: '#a5b4fc', borderLeftColor: '#4f46e5', color: '#1e1b4b' }}>
-                      <b>
-                        {langKey === 'or'
-                          ? `ନବାଂଶ (D9) ବଳ (${formatNumber(result.navamshaCompatibility.score)}%):`
-                          : langKey === 'hi'
-                          ? `नवांश (D9) बल (${formatNumber(result.navamshaCompatibility.score)}%):`
-                          : `Navamsha (D9) Synergy (${result.navamshaCompatibility.score}%):`}
-                      </b>{' '}
-                      {pick(result.navamshaCompatibility.lagnaRelation)} • {pick(result.navamshaCompatibility.moonRelation)}
-                    </div>
-                  )}
-                  {result.kalatraAnalysis && (
-                    <div className="milan-note-box" style={{ margin: 0, background: '#fdf2f8', borderColor: '#f9a8d4', borderLeftColor: '#db2777', color: '#500724' }}>
-                      <b>
-                        {langKey === 'or'
-                          ? `୭ମ ଭାବ / କଳତ୍ର ବଳ (${formatNumber(result.kalatraAnalysis.score)}%):`
-                          : langKey === 'hi'
-                          ? `सप्तम भाव / कलत्र बल (${formatNumber(result.kalatraAnalysis.score)}%):`
-                          : `7th House / Kalatra Strength (${result.kalatraAnalysis.score}%):`}
-                      </b>{' '}
-                      {pick(result.kalatraAnalysis.lordRelation)} — {pick(result.kalatraAnalysis.note)}
-                    </div>
-                  )}
-                </div>
-              )}
-
               {/* Chapter 4: 4 Visual Charts */}
               <div className="milan-sec-head milan-sec-head-indigo">
                 <span>
                   {langKey === 'or'
-                    ? 'ଅଧ୍ୟାୟ ୪ — ଚତୁର୍ବିଧ ଜ୍ୟୋତିଷ ଚିତ୍ରଲେଖ (ଗ୍ରାଫ୍)'
+                    ? 'ଅଧ୍ୟାୟ ୪ — ଅଷ୍ଟକୂଟ ଗ୍ରାଫ୍'
                     : langKey === 'hi'
-                    ? 'अध्याय ४ — चतुर्विध ज्योतिष आलेख (ग्राफ़)'
-                    : 'Chapter 4 — Visual Analytical Charts'}
-                </span>
-                <span className="milan-sec-sub-light">
-                  {langKey === 'or' ? '୪ ଗ୍ରାଫିକ୍ସ ଆଲେଖ୍ୟ' : langKey === 'hi' ? '४ ग्राफ़िक्स विश्लेषण' : '4 Charts'}
+                    ? 'अध्याय ४ — अष्टकूट ग्राफ़'
+                    : 'Chapter 4 — Ashtakoot graphs'}
                 </span>
               </div>
               <MilanChartsView result={result} printMode={true} compactPrint={true} />
 
-              {/* Chapter 5: 8 Life Domains Table with Colorful Progress Bars */}
-              <div className="milan-sec-head milan-sec-head-teal">
-                <span>
-                  {langKey === 'or'
-                    ? 'ଅଧ୍ୟାୟ ୫ — ଅଷ୍ଟବିଧ ଜୀବନ କ୍ଷେତ୍ର ଅନୁକୂଳତା'
-                    : langKey === 'hi'
-                    ? 'अध्याय ५ — अष्टविध जीवन क्षेत्र अनुकूलता'
-                    : 'Chapter 5 — 8 Life Domains Compatibility'}
-                </span>
-                <span className="milan-sec-sub-light">
-                  {langKey === 'or' ? '୦–୧୦୦% ସୂଚକ' : langKey === 'hi' ? '०–१००% सूचक' : '0–100% Score'}
-                </span>
-              </div>
-              <table className="milan-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: '24%' }}>{langKey === 'or' ? 'ଜୀବନ କ୍ଷେତ୍ର' : langKey === 'hi' ? 'जीवन क्षेत्र' : 'Life Domain'}</th>
-                    <th style={{ width: '20%', textAlign: 'center' }}>{langKey === 'or' ? 'ଅନୁକୂଳତା' : langKey === 'hi' ? 'अनुकूलता' : 'Score'}</th>
-                    <th style={{ width: '56%' }}>{langKey === 'or' ? 'ଶାସ୍ତ୍ରୀୟ ବିଶ୍ଳେଷଣ' : langKey === 'hi' ? 'शास्त्रीय विश्लेषण' : 'Astrological Basis'}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.lifeDomains.map(d => (
-                    <tr key={d.key}>
-                      <td className="font-bold bg-amber-50/40">{pick(d.label)}</td>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <div style={{ flex: 1, height: '6px', background: '#e2e8f0', borderRadius: '99px', overflow: 'hidden' }}>
-                            <div style={{ width: `${d.score}%`, height: '100%', background: domainBarColor(d.score), borderRadius: '99px' }} />
-                          </div>
-                          <span style={{ fontWeight: 900, fontSize: '9px', color: domainBarColor(d.score), minWidth: '28px', textAlign: 'right' }}>
-                            {formatNumber(d.score)}%
-                          </span>
-                        </div>
-                      </td>
-                      <td>{pick(d.note)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
             {sealFooter(2)}
           </div>
@@ -1535,10 +1531,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
               <div className="milan-sec-head milan-sec-head-royal" style={{ marginTop: 0 }}>
                 <span>
                   {langKey === 'or'
-                    ? 'ଅଧ୍ୟାୟ ୬ — ସପ୍ତବିଧ ଦୋଷ ବିଚାର, ଖଣ୍ଡନ ଓ ଉପଚାର'
+                    ? 'ଅଧ୍ୟାୟ ୫ — ସପ୍ତବିଧ ଦୋଷ ବିଚାର, ଖଣ୍ଡନ ଓ ଉପଚାର'
                     : langKey === 'hi'
-                    ? 'अध्याय ६ — सप्तविध दोष जांच, परिहार एवं उपाय'
-                    : 'Chapter 6 — Comprehensive 7-Dosha Checks & Mitigations'}
+                    ? 'अध्याय ५ — सप्तविध दोष जांच, परिहार एवं उपाय'
+                    : 'Chapter 5 — Comprehensive 7-Dosha Checks & Mitigations'}
                 </span>
                 <span className="milan-sec-sub-light">
                   {langKey === 'or'
@@ -1548,38 +1544,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                     : 'All 7 Dosha Checks'}
                 </span>
               </div>
-              <table className="milan-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: '19%' }}>{langKey === 'or' ? 'ଦୋଷ' : langKey === 'hi' ? 'दोष' : 'Dosha'}</th>
-                    <th style={{ width: '19%', textAlign: 'center' }}>{langKey === 'or' ? 'ସ୍ଥିତି' : langKey === 'hi' ? 'स्थिति' : 'Status'}</th>
-                    <th style={{ width: '40%' }}>{langKey === 'or' ? 'କାରଣ ଓ ଖଣ୍ଡନ ବିଚାର' : langKey === 'hi' ? 'कारण व परिहार विवरण' : 'Explanation'}</th>
-                    <th style={{ width: '22%' }}>{langKey === 'or' ? 'ପ୍ରତିକାର' : langKey === 'hi' ? 'उपाय' : 'Remedy'}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.doshaChecks.map(d => {
-                    const ok = !d.active || d.cancelled;
-                    const rowBg = ok ? '#f0fdf4' : '#fef2f2';
-                    return (
-                      <tr key={d.key}>
-                        <td className="font-bold" style={{ background: rowBg, color: ok ? '#065f46' : '#991b1b' }}>{pick(d.label)}</td>
-                        <td style={{ textAlign: 'center', background: rowBg }}>
-                          <span className={ok ? 'status-badge badge-auspicious' : 'status-badge badge-dosha'}>
-                            {ok
-                              ? d.cancelled
-                                ? langKey === 'or' ? 'ଖଣ୍ଡିତ (ଶୁଭ)' : langKey === 'hi' ? 'परिहार (शुभ)' : 'Cancelled (OK)'
-                                : langKey === 'or' ? 'ଦୋଷମୁକ୍ତ (ଶୁଭ)' : langKey === 'hi' ? 'दोषमुक्त (शुभ)' : 'Clear'
-                              : langKey === 'or' ? 'ସକ୍ରିୟ — ଉପାୟ' : langKey === 'hi' ? 'सक्रिय — उपाय' : 'Active'}
-                          </span>
-                        </td>
-                        <td style={{ background: rowBg }}>{pick(d.note)}</td>
-                        <td style={{ background: rowBg }}>{d.remedy && !ok ? pick(d.remedy) : '—'}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              {doshaTable}
 
               {/* Chapter 7: 9-Planet Partner Planetary + D9 Tables */}
               {groomPlanets.length > 0 && bridePlanets.length > 0 && (
@@ -1587,10 +1552,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
                   <div className="milan-sec-head milan-sec-head-indigo">
                     <span>
                       {langKey === 'or'
-                        ? 'ଅଧ୍ୟାୟ ୭ — ବର ଓ କନ୍ୟାଙ୍କ ନବଗ୍ରହ ନିରୟଣ ସ୍ଫୁଟ ଓ ନବାଂଶ (D9)'
+                        ? 'ଅଧ୍ୟାୟ ୬ — ବର ଓ କନ୍ୟାଙ୍କ ନବଗ୍ରହ ନିରୟଣ ସ୍ଫୁଟ ଓ ନବାଂଶ (D9)'
                         : langKey === 'hi'
-                        ? 'अध्याय ७ — वर व कन्या की नवग्रह निरयन स्थिति व नवांश (D9)'
-                        : 'Chapter 7 — Partner 9-Planet Sidereal & Navamsha (D9) Table'}
+                        ? 'अध्याय ६ — वर व कन्या की नवग्रह निरयन स्थिति व नवांश (D9)'
+                        : 'Chapter 6 — Partner 9-Planet Sidereal & Navamsha (D9) Table'}
                     </span>
                     <span className="milan-sec-sub-light">
                       {langKey === 'or' ? 'ରାଶି • ଅଂଶ/ଭା • ନକ୍ଷତ୍ର • D9 (*ବକ୍ରୀ)' : langKey === 'hi' ? 'राशि • अंश/भा • नक्षत्र • D9 (*वक्री)' : 'Sign • Deg/H • Star • D9 (*Retro)'}
@@ -1599,22 +1564,24 @@ export const MilanPrintSheet: React.FC<Props> = ({
                   <div className="milan-planet-grid">
                     {[
                       {
-                        title: `${result.groomName} • ${groomLagna}`,
+                        title: `${result.groomName} • ${lagnaTitle(groomLagna, result.groomSummary?.manglikUnsure)}`,
                         dot: '#0284c7',
                         headerBg: '#e0f2fe',
                         headerText: '#0c4a6e',
                         borderCol: '#0284c7',
                         boxBg: '#f8fafc',
                         list: groomPlanets,
+                        unsure: result.groomSummary?.manglikUnsure,
                       },
                       {
-                        title: `${result.brideName} • ${brideLagna}`,
+                        title: `${result.brideName} • ${lagnaTitle(brideLagna, result.brideSummary?.manglikUnsure)}`,
                         dot: '#db2777',
                         headerBg: '#fce7f3',
                         headerText: '#831843',
                         borderCol: '#db2777',
                         boxBg: '#fdf2f8',
                         list: bridePlanets,
+                        unsure: result.brideSummary?.manglikUnsure,
                       },
                     ].map((col, idx) => (
                       <div key={idx} className="milan-planet-col" style={{ borderColor: col.borderCol, background: col.boxBg }}>
@@ -1660,7 +1627,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                                     )}
                                   </td>
                                   <td className="text-center">
-                                    {formatNumber(p.degreeInSign.toFixed(1))}°/{formatNumber(p.house)}
+                                    {formatNumber(p.degreeInSign.toFixed(1))}°{col.unsure ? '' : `/${formatNumber(p.house)}`}
                                   </td>
                                   <td>
                                     {tNakshatra(p.nakshatra)}-{formatNumber(p.pada)}
@@ -1681,42 +1648,24 @@ export const MilanPrintSheet: React.FC<Props> = ({
               <div className="milan-sec-head milan-sec-head-teal">
                 <span>
                   {langKey === 'or'
-                    ? 'ଅଧ୍ୟାୟ ୮ — ଦଶା ସମନ୍ୱୟ, ଗୁରୁ-ଶୁକ୍ର ଶୁଦ୍ଧ ବିବାହ ମୁହୂର୍ତ୍ତ ଓ ବୈଦିକ ଉପାୟ'
+                    ? 'ଅଧ୍ୟାୟ ୭ — ଶୁଭ ବିବାହ ଦିନ ଓ ସହଜ ଉପାୟ'
                     : langKey === 'hi'
-                    ? 'अध्याय ८ — दशा समन्वय, गुरु-शुक्र शुद्ध विवाह मुहूर्त व वैदिक उपाय'
-                    : 'Chapter 8 — Dasha Sync, Pure Vivaha Muhurtas & Vedic Remedies'}
+                    ? 'अध्याय ७ — शुभ विवाह दिन व आसान उपाय'
+                    : 'Chapter 7 — Good wedding days & simple remedies'}
                 </span>
               </div>
 
-              <div className="milan-note-box">
-                <b>{langKey === 'or' ? 'ବିଂଶୋତ୍ତରୀ ଦଶା:' : langKey === 'hi' ? 'विंशोत्तरी दशा:' : 'Dasha Sync:'}</b>{' '}
-                {pick(result.dashaSync.note)}
-                {result.dashaSync.nextTransitions.length > 0 && (
-                  <span>
-                    {' • '}
-                    {result.dashaSync.nextTransitions
-                      .map(tr => `${tr.who === 'groom' ? result.groomName : result.brideName}: ${formatNumber(tr.date)} → ${tGraha(tr.to)}`)
-                      .join(' | ')}
-                  </span>
-                )}
-                {result.muhurta.dashaSandhiWarnings.length > 0 && (
-                  <span>
-                    {' • '}
-                    <b style={{ color: '#b91c1c' }}>{langKey === 'or' ? 'ସନ୍ଧି:' : langKey === 'hi' ? 'संधि:' : 'Sandhi:'}</b>{' '}
-                    {result.muhurta.dashaSandhiWarnings.map(w => pick(w)).join(' ')}
-                  </span>
-                )}
-              </div>
+              <div className="milan-note-box">{pick(result.muhurta.classicalDates)}{dayPlace}</div>
 
               {upcomingDates.length > 0 && (
                 <table className="milan-table">
                   <thead>
                     <tr>
-                      <th style={{ width: '21%', background: '#ecfdf5', color: '#065f46' }}>{langKey === 'or' ? 'ଶୁଭ ବିବାହ ତାରିଖ' : langKey === 'hi' ? 'शुभ विवाह तिथि' : 'Auspicious Date'}</th>
-                      <th style={{ width: '13%', background: '#ecfdf5', color: '#065f46' }}>{langKey === 'or' ? 'ବାର' : langKey === 'hi' ? 'वार' : 'Day'}</th>
-                      <th style={{ width: '23%', background: '#ecfdf5', color: '#065f46' }}>{langKey === 'or' ? 'ତିଥି' : langKey === 'hi' ? 'तिथि' : 'Tithi'}</th>
-                      <th style={{ width: '19%', background: '#ecfdf5', color: '#065f46' }}>{langKey === 'or' ? 'ନକ୍ଷତ୍ର' : langKey === 'hi' ? 'नक्षत्र' : 'Nakshatra'}</th>
-                      <th style={{ width: '24%', background: '#ecfdf5', color: '#065f46' }}>{langKey === 'or' ? 'ବର / ବଧୂ ତାରା (ଶୁଦ୍ଧ)' : langKey === 'hi' ? 'वर / वधू तारा (शुद्ध)' : 'Partner Tara & Purity'}</th>
+                      <th style={{ width: '15%', background: '#ecfdf5', color: '#065f46' }}>{langKey === 'or' ? 'ଶୁଭ ବିବାହ ତାରିଖ' : langKey === 'hi' ? 'शुभ विवाह तिथि' : 'Auspicious Date'}</th>
+                      <th style={{ width: '11%', background: '#ecfdf5', color: '#065f46' }}>{langKey === 'or' ? 'ବାର' : langKey === 'hi' ? 'वार' : 'Day'}</th>
+                      <th style={{ width: '17%', background: '#ecfdf5', color: '#065f46' }}>{langKey === 'or' ? 'ତିଥି' : langKey === 'hi' ? 'तिथि' : 'Tithi'}</th>
+                      <th style={{ width: '17%', background: '#ecfdf5', color: '#065f46' }}>{langKey === 'or' ? 'ନକ୍ଷତ୍ର' : langKey === 'hi' ? 'नक्षत्र' : 'Nakshatra'}</th>
+                      <th style={{ width: '40%', background: '#ecfdf5', color: '#065f46' }}>{langKey === 'or' ? 'ସମୟ • ବର / ବଧୂ ତାରା' : langKey === 'hi' ? 'समय • वर / वधू तारा' : 'Time • Tara of both'}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1727,10 +1676,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                         <td>{pick(m.tithi)}</td>
                         <td>{tNakshatra(m.nakshatra)}</td>
                         <td>
-                          {pick(m.groomTara)} / {pick(m.brideTara)}{' '}
-                          <span className="status-badge badge-auspicious" style={{ padding: '0px 5px 3px 5px', fontSize: '8px' }}>
-                            {formatNumber(m.auspiciousScore)}%
-                          </span>
+                          <b>{pick(m.time)}</b> • {pick(m.groomTara)} / {pick(m.brideTara)}
                         </td>
                       </tr>
                     ))}
@@ -1744,10 +1690,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
                     <th style={{ width: '7%', textAlign: 'center', background: '#fef3c7', color: '#78350f' }}>#</th>
                     <th style={{ width: '93%', background: '#fef3c7', color: '#78350f' }}>
                       {langKey === 'or'
-                        ? 'ଶାସ୍ତ୍ରୋକ୍ତ ଶୁଭ ଫଳପ୍ରଦ ବୈଦିକ ଉପଚାର ଓ ଆଶୀର୍ବାଦ'
+                        ? 'ସହଜ ଉପାୟ'
                         : langKey === 'hi'
-                        ? 'शास्त्रोक्त शुभ फलप्रद वैदिक उपाय एवं आशीर्वाद'
-                        : 'Prescribed Shastriya Vedic Remedies'}
+                        ? 'आसान उपाय'
+                        : 'Simple remedies'}
                     </th>
                   </tr>
                 </thead>
@@ -1775,145 +1721,13 @@ export const MilanPrintSheet: React.FC<Props> = ({
           <div className="milan-page-content-fit">
             {runningBanner(4)}
 
-            {/* Chapter 9: Post-Marriage Married Life Forecast (Dampatya Jibana Phala) */}
+            {/* Chapter 8: Moon chart and Navamsha of both */}
             <div className="milan-sec-head milan-sec-head-royal" style={{ marginTop: 0 }}>
               <span>
-                {langKey === 'or'
-                  ? 'ଅଧ୍ୟାୟ ୯ — ବିବାହ ପରବର୍ତ୍ତୀ ଦାମ୍ପତ୍ୟ ଜୀବନ ଫଳାଫଳ (୫ ସ୍ତମ୍ଭ ଓ ମହାଦଶା କାଳଚକ୍ର)'
-                  : langKey === 'hi'
-                  ? 'अध्याय ९ — विवाह उपरांत दांपत्य जीवन फल (५ स्तंभ व महादशा कालचक्र)'
-                  : 'Chapter 9 — Post-Marriage Married Life Forecast (Dampatya Jibana Phala)'}
-              </span>
-              <span className="milan-sec-sub-light">
-                {langKey === 'or' ? 'ଗ୍ରହ ଆଧାରିତ ଗଣନା' : langKey === 'hi' ? 'ग्रह आधारित गणना' : 'Chart-based Forecast'}
+                {langKey === 'or' ? 'ଅଧ୍ୟାୟ ୮ — ଚନ୍ଦ୍ର କୁଣ୍ଡଳୀ ଓ ନବାଂଶ (D9)' : langKey === 'hi' ? 'अध्याय ८ — चंद्र कुण्डली व नवांश (D9)' : 'Chapter 8 — Moon chart & Navamsha (D9)'}
               </span>
             </div>
-
-            {result.dampatyaForecast && (
-              <>
-                <div
-                  className="milan-note-box"
-                  style={{
-                    background: '#fffbeb',
-                    borderColor: '#f59e0b',
-                    borderLeftColor: '#b45309',
-                    color: '#451a03',
-                    marginBottom: '5px',
-                  }}
-                >
-                  <b>
-                    {langKey === 'or'
-                      ? 'ସମଗ୍ର ଦାମ୍ପତ୍ୟ ସାରାଂଶ:'
-                      : langKey === 'hi'
-                      ? 'समग्र दांपत्य सारांश:'
-                      : 'Married Life Summary:'}
-                  </b>{' '}
-                  {pick(result.dampatyaForecast.summary)}
-                </div>
-
-                {/* 5 Core Marital Pillars Table */}
-                <table className="milan-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '21%', background: '#fef3c7', color: '#78350f' }}>
-                        {langKey === 'or' ? 'ଦାମ୍ପତ୍ୟ ସ୍ତମ୍ଭ' : langKey === 'hi' ? 'दांपत्य स्तंभ' : 'Marital Pillar'}
-                      </th>
-                      <th style={{ width: '16%', textAlign: 'center', background: '#fef3c7', color: '#78350f' }}>
-                        {langKey === 'or' ? 'ଶକ୍ତି' : langKey === 'hi' ? 'बल' : 'Strength'}
-                      </th>
-                      <th style={{ width: '43%', background: '#fef3c7', color: '#78350f' }}>
-                        {langKey === 'or' ? 'ବିବାହ ପରବର୍ତ୍ତୀ ଫଳାଫଳ' : langKey === 'hi' ? 'विवाह उपरांत फलादेश' : 'Post-Marriage Outlook'}
-                      </th>
-                      <th style={{ width: '20%', background: '#fef3c7', color: '#78350f' }}>
-                        {langKey === 'or' ? 'ଜ୍ୟୋତିଷ ଆଧାର' : langKey === 'hi' ? 'ज्योतिष आधार' : 'Astrological Basis'}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.dampatyaForecast.pillars.map((pillar) => (
-                      <tr key={pillar.key}>
-                        <td className="font-bold bg-amber-50/40" style={{ color: '#78350f' }}>
-                          {pick(pillar.title)}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                            <div style={{ flex: 1, height: '5px', background: '#e2e8f0', borderRadius: '99px', overflow: 'hidden' }}>
-                              <div
-                                style={{
-                                  width: `${pillar.score}%`,
-                                  height: '100%',
-                                  background: domainBarColor(pillar.score),
-                                  borderRadius: '99px',
-                                }}
-                              />
-                            </div>
-                            <span style={{ fontWeight: 900, fontSize: '8.5px', color: domainBarColor(pillar.score) }}>
-                              {formatNumber(pillar.score)}%
-                            </span>
-                          </div>
-                        </td>
-                        <td>{pick(pillar.prediction)}</td>
-                        <td style={{ fontSize: '8.2px', color: '#57534e' }}>{pick(pillar.astroBasis)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                {/* 3 Real Vimshottari Mahadasha Timeline Phases */}
-                {result.dampatyaForecast.timelinePhases.length > 0 && (
-                  <>
-                    <div className="milan-sec-head milan-sec-head-indigo">
-                      <span>
-                        {langKey === 'or'
-                          ? 'ବିବାହ ପରବର୍ତ୍ତୀ ବିଂଶୋତ୍ତରୀ ମହାଦଶା କାଳଚକ୍ର (ବର ଓ କନ୍ୟା)'
-                          : langKey === 'hi'
-                          ? 'विवाह उपरांत विंशोत्तरी महादशा कालचक्र (वर व वधू)'
-                          : 'Post-Marriage Real Vimshottari Mahadasha Timeline'}
-                      </span>
-                      <span className="milan-sec-sub-light">
-                        {langKey === 'or' ? '୩ କାଳଖଣ୍ଡ' : langKey === 'hi' ? '३ कालखंड' : '3 Life Phases'}
-                      </span>
-                    </div>
-                    <table className="milan-table">
-                      <thead>
-                        <tr>
-                          <th style={{ width: '18%', background: '#eef2ff', color: '#312e81' }}>
-                            {langKey === 'or' ? 'କାଳଖଣ୍ଡ' : langKey === 'hi' ? 'कालखंड' : 'Phase & Years'}
-                          </th>
-                          <th style={{ width: '24%', background: '#eef2ff', color: '#312e81' }}>
-                            {langKey === 'or' ? 'ବର / କନ୍ୟା ମହାଦଶା' : langKey === 'hi' ? 'वर / वधू महादशा' : 'Active Mahadashas'}
-                          </th>
-                          <th style={{ width: '58%', background: '#eef2ff', color: '#312e81' }}>
-                            {langKey === 'or' ? 'ଦାମ୍ପତ୍ୟ ଓ ଭାଗ୍ୟୋଦୟ ଫଳାଫଳ' : langKey === 'hi' ? 'दांपत्य व भाग्योदय फलादेश' : 'Phase Forecast & Guidance'}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {result.dampatyaForecast.timelinePhases.map((ph, idx) => (
-                          <tr key={idx}>
-                            <td className="font-bold" style={{ background: '#f5f3ff', color: '#312e81' }}>
-                              <div>{pick(ph.periodLabel)}</div>
-                              <div style={{ fontSize: '8px', color: '#4338ca' }}>{formatNumber(ph.yearsRange)}</div>
-                            </td>
-                            <td>
-                              <div>
-                                <PartnerDot color="#0284c7" size={6} />
-                                <b>{tGraha(ph.groomPlanet)}</b>
-                              </div>
-                              <div>
-                                <PartnerDot color="#db2777" size={6} />
-                                <b>{tGraha(ph.bridePlanet)}</b>
-                              </div>
-                            </td>
-                            <td>{pick(ph.outlook)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </>
-                )}
-              </>
-            )}
+            {moonAndD9Charts}
 
             {/* Chapter 10: Shastriya Dosha-Nivaran & Marital Harmony Protocol */}
             {result.shastricUpayaPlan && (
@@ -1921,15 +1735,10 @@ export const MilanPrintSheet: React.FC<Props> = ({
                 <div className="milan-sec-head milan-sec-head-teal">
                   <span>
                     {langKey === 'or'
-                      ? 'ଅଧ୍ୟାୟ ୧୦ — ଶାସ୍ତ୍ରସମ୍ମତ ଦୋଷ ନିବାରଣ ଓ ଦାମ୍ପତ୍ୟ ସୁଖ ବିଧି'
+                      ? 'ଅଧ୍ୟାୟ ୯ — ପରମ୍ପରାରୁ ଉପାୟ'
                       : langKey === 'hi'
-                      ? 'अध्याय १० — शास्त्रसम्मत दोष निवारण व दांपत्य सुख उपाय विधि'
-                      : 'Chapter 10 — Shastriya Dosha-Nivaran & Marital Harmony Protocol'}
-                  </span>
-                  <span className="milan-sec-sub-light">
-                    {result.shastricUpayaPlan.needsSpecialParihara
-                      ? (langKey === 'or' ? 'ପରିହାର ପ୍ରୋଟୋକଲ୍' : langKey === 'hi' ? 'परिहार विधि' : 'Parihara Active')
-                      : (langKey === 'or' ? 'ମଙ୍ଗଳ ଆଶୀର୍ବାଦ' : langKey === 'hi' ? 'मंगल आशीर्वाद' : 'Blessing Rituals')}
+                      ? 'अध्याय ९ — परंपरा से उपाय'
+                      : 'Chapter 9 — Traditional remedies'}
                   </span>
                 </div>
 
@@ -1945,20 +1754,20 @@ export const MilanPrintSheet: React.FC<Props> = ({
                   ✦ {pick(result.shastricUpayaPlan.headline)}
                 </div>
 
-                <table className="milan-table">
+                {result.shastricUpayaPlan.items.length > 0 && <table className="milan-table">
                   <thead>
                     <tr>
                       <th style={{ width: '22%', background: '#f0fdfa', color: '#115e59' }}>
-                        {langKey === 'or' ? 'ଉପାୟ ଓ ପ୍ରାଥମିକତା' : langKey === 'hi' ? 'उपाय व प्राथमिकता' : 'Upaya & Priority'}
+                        {langKey === 'or' ? 'ଉପାୟ' : langKey === 'hi' ? 'उपाय' : 'Remedy'}
                       </th>
                       <th style={{ width: '43%', background: '#f0fdfa', color: '#115e59' }}>
-                        {langKey === 'or' ? 'ଶାସ୍ତ୍ରୀୟ ପୂଜା / ମନ୍ତ୍ର ବିଧି' : langKey === 'hi' ? 'शास्त्रीय पूजा / मंत्र विधि' : 'Classical Shastric Procedure'}
+                        {langKey === 'or' ? 'ପୂଜା / ମନ୍ତ୍ର ବିଧି' : langKey === 'hi' ? 'पूजा / मंत्र विधि' : 'What is done'}
                       </th>
                       <th style={{ width: '16%', background: '#f0fdfa', color: '#115e59' }}>
-                        {langKey === 'or' ? 'ଶୁଭ ବାର ଓ ପ୍ରମାଣ' : langKey === 'hi' ? 'शुभ वार व प्रमाण' : 'Timing & Shastra'}
+                        {langKey === 'or' ? 'ଦିନ ଓ ଆଧାର' : langKey === 'hi' ? 'दिन व आधार' : 'Day & source'}
                       </th>
                       <th style={{ width: '19%', background: '#f0fdfa', color: '#115e59' }}>
-                        {langKey === 'or' ? 'ଦାମ୍ପତ୍ୟ ସୁଫଳ' : langKey === 'hi' ? 'दांपत्य सुफल' : 'Benefit'}
+                        {langKey === 'or' ? 'କାହିଁକି' : langKey === 'hi' ? 'क्यों' : 'Why'}
                       </th>
                     </tr>
                   </thead>
@@ -1972,9 +1781,9 @@ export const MilanPrintSheet: React.FC<Props> = ({
                           : 'status-badge badge-auspicious';
                       const pLabel =
                         item.priority === 'essential'
-                          ? (langKey === 'or' ? 'ଅତ୍ୟାବଶ୍ୟକ' : langKey === 'hi' ? 'अत्यावश्यक' : 'Essential')
+                          ? (langKey === 'or' ? 'ମୁଖ୍ୟ' : langKey === 'hi' ? 'मुख्य' : 'Main')
                           : item.priority === 'recommended'
-                          ? (langKey === 'or' ? 'ପରାମର୍ଶିତ' : langKey === 'hi' ? 'परामर्शित' : 'Recommended')
+                          ? (langKey === 'or' ? 'ଚାହିଁଲେ' : langKey === 'hi' ? 'चाहें तो' : 'If you wish')
                           : (langKey === 'or' ? 'ଶୁଭ ବିଧି' : langKey === 'hi' ? 'शुभ विधि' : 'Blessing');
                       return (
                         <tr key={item.id}>
@@ -1996,7 +1805,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                       );
                     })}
                   </tbody>
-                </table>
+                </table>}
               </>
             )}
 
@@ -2026,6 +1835,13 @@ export const MilanPrintSheet: React.FC<Props> = ({
         </div>
       </div>
         </>
+      )}
+
+      {/* ================= OWN PAGE OF THE PANDIT OR BUREAU (not numbered, never scaled) ================= */}
+      {acharyaBrand && hasCardPage(acharyaBrand) && (
+        <div className={`milan-sheet-page milan-sheet-cover milan-sheet-brand ${activePageFilter !== 0 ? 'milan-page-screen-hidden' : ''}`} style={{ padding: 0 }}>
+          <AcharyaCardPage brand={acharyaBrand} language={langKey} palette={MILAN_COVER_PALETTES[pdfTheme] || MILAN_COVER_PALETTES.sindoor_gold} />
+        </div>
       )}
     </div>
   );

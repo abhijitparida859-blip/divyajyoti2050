@@ -45,6 +45,8 @@ interface Props {
   headingSelector?: string;
   pages?: DrawnPages;
   rememberKey?: string;
+  /** Opens on the last page instead of the cover or the page read last. */
+  startOnLast?: boolean;
   /** Buttons under the book. */
   actions?: React.ReactNode;
   /** Choices (edition, colour…) behind one button. */
@@ -134,7 +136,7 @@ const whenIdle = (fn: () => void): (() => void) => {
 };
 
 export const BookScreen: React.FC<Props> = (p) => {
-  const { open, onClose, title, subtitle, testId, backKey, source, pageSelector, headingSelector, pages, rememberKey = '', actions, panel, panelLabel, notice, onPage, rootProps } = p;
+  const { open, onClose, title, subtitle, testId, backKey, source, pageSelector, headingSelector, pages, rememberKey = '', startOnLast, actions, panel, panelLabel, notice, onPage, rootProps } = p;
   const { language, formatNumber } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
 
@@ -230,7 +232,7 @@ export const BookScreen: React.FC<Props> = (p) => {
   const zoomRef = useRef(1);
   const pinchRef = useRef(false);
   const canDrag = useCallback(() => zoomRef.current < 1.02 && !pinchRef.current, []);
-  const startAt = useMemo(() => (open ? readPlace(rememberKey) : 0), [open, rememberKey]);
+  const startAt = useMemo(() => (!open ? 0 : startOnLast ? Number.MAX_SAFE_INTEGER - 1 : readPlace(rememberKey)), [open, rememberKey, startOnLast]);
   const turn = useBookTurn({
     open,
     total,

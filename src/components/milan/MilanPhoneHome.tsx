@@ -1,20 +1,23 @@
 // Marriage Match (Vivah Milan) on phones and tablets (< 1024px): one short home and six options.
-// A new user sees only the welcome card (fill both birth details, or look at the sample couple);
+// A new user sees the welcome page (fill both birth details, or look at the sample couple; wedding
+// card, good days, one Kundali, Acharya Studio);
 // nothing is worked out from made-up dates. With details: the couple card, the score card, six
 // option cards (each with a live fact from the match), quick actions and saved couples. Every
 // section of the page belongs to exactly one option; new Milan features go into an option's
 // tools, never as another card on this home.
-import React from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import {
   ArrowLeftRight,
+  Award,
   BookOpen,
   BookmarkPlus,
+  CalendarCheck,
   CalendarDays,
+  ChevronRight,
   Crown,
   Grid,
   Heart,
   HeartHandshake,
-  LineChart,
   MessageCircle,
   Orbit,
   PenLine,
@@ -28,6 +31,10 @@ import {
   Users,
 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
+import { OCCASIONS, type VivahOccasion } from '../../core/wedding/vivahInvite';
+import { VIVAH_LOOKS } from '../../core/wedding/vivahLooks';
+
+const MilanCardFan = lazy(() => import('./MilanCardFan'));
 
 type Tri = { or: string; hi: string; en: string };
 const L = (language: Language, t: Tri) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
@@ -41,13 +48,10 @@ export type MilanToolId =
   | 'charts'
   | 'planets'
   | 'sky3d'
-  | 'domains'
-  | 'dampatya'
-  | 'love'
   | 'muhurta'
   | 'report';
 
-export type MilanHubId = 'guna' | 'dosh' | 'kundali' | 'jeevan' | 'prem' | 'muhurta';
+export type MilanHubId = 'guna' | 'dosh' | 'kundali' | 'muhurta';
 export type MilanTone = 'accent' | 'info' | 'good' | 'warm' | 'bad' | 'plum';
 
 export interface MilanTool {
@@ -72,7 +76,7 @@ export const MILAN_HUBS: MilanHub[] = [
     icon: Star,
     tools: [
       { id: 'kootas', label: { or: '୮ କୁଟ', hi: '८ कूट', en: '8 Kootas' }, icon: Star },
-      { id: 'extras', label: { or: 'ରଜ୍ଜୁ, ଗୋତ୍ର ଓ ଦଶା', hi: 'रज्जु, गोत्र व दशा', en: 'Rajju, Gotra & Dasha' }, icon: ScrollText },
+      { id: 'extras', label: { or: 'ରଜ୍ଜୁ, ବେଧ ଓ ଗୋତ୍ର', hi: 'रज्जु, वेध व गोत्र', en: 'Rajju, Vedha & Gotra' }, icon: ScrollText },
     ],
   },
   {
@@ -82,7 +86,7 @@ export const MILAN_HUBS: MilanHub[] = [
     icon: Shield,
     tools: [
       { id: 'dosha', label: { or: 'ଦୋଷ ଯାଞ୍ଚ', hi: 'दोष जाँच', en: 'Dosha check' }, icon: Shield },
-      { id: 'upaya', label: { or: 'ଶାସ୍ତ୍ରୀୟ ଉପାୟ', hi: 'शास्त्रीय उपाय', en: 'Shastra remedies' }, icon: ShieldCheck },
+      { id: 'upaya', label: { or: 'ପରମ୍ପରାରୁ ଉପାୟ', hi: 'परंपरा के उपाय', en: 'Traditional remedies' }, icon: ShieldCheck },
       { id: 'remedies', label: { or: 'ସହଜ ଉପାୟ', hi: 'आसान उपाय', en: 'Simple remedies' }, icon: Sparkles },
     ],
   },
@@ -96,23 +100,6 @@ export const MILAN_HUBS: MilanHub[] = [
       { id: 'planets', label: { or: '୯ ଗ୍ରହ', hi: '९ ग्रह', en: '9 planets' }, icon: Orbit },
       { id: 'sky3d', label: { or: '3D ଆକାଶ', hi: '3D आकाश', en: '3D sky' }, icon: Sparkles },
     ],
-  },
-  {
-    id: 'jeevan',
-    title: { or: 'ଦାମ୍ପତ୍ୟ ଜୀବନ', hi: 'दांपत्य जीवन', en: 'Married life' },
-    tone: 'good',
-    icon: HeartHandshake,
-    tools: [
-      { id: 'domains', label: { or: 'ଜୀବନର ୮ ଦିଗ', hi: 'जीवन के ८ पहलू', en: '8 parts of life' }, icon: LineChart },
-      { id: 'dampatya', label: { or: 'ବିବାହ ପରେ', hi: 'विवाह के बाद', en: 'After marriage' }, icon: HeartHandshake },
-    ],
-  },
-  {
-    id: 'prem',
-    title: { or: 'ପ୍ରେମ ବିବାହ', hi: 'प्रेम विवाह', en: 'Love marriage' },
-    tone: 'plum',
-    icon: Heart,
-    tools: [{ id: 'love', label: { or: 'ପ୍ରେମ ଓ ପରିବାର ସମ୍ମତି', hi: 'प्रेम व परिवार सहमति', en: 'Love & family' }, icon: Heart }],
   },
   {
     id: 'muhurta',
@@ -133,7 +120,79 @@ const digits = (language: Language, s: string) =>
 
 /* ───────────────────────────── New user ───────────────────────────── */
 
-export const MilanWelcome: React.FC<{ language: Language; onFill: () => void; onSample: () => void }> = ({ language, onFill, onSample }) => (
+export interface SavedCouple {
+  id: string;
+  label: string;
+  /** The gun as it is written: one number, or a range. */
+  score: string;
+}
+
+const SAVED_SHOWN = 4;
+
+/** The couples kept on the phone: on the result and on the first page, so "New" never hides them. */
+const SavedCouples: React.FC<{
+  language: Language;
+  formatNumber: (v: string | number) => string;
+  saved: SavedCouple[];
+  onOpen: (id: string) => void;
+  onRemove: (id: string) => void;
+}> = ({ language, formatNumber, saved, onOpen, onRemove }) => {
+  const [all, setAll] = useState(false);
+  if (!saved.length) return null;
+  return (
+    <section data-testid="milan-phone-saved" className="rounded-3xl border border-dj-line bg-dj-surface p-3 text-dj-text">
+      <h3 className="mb-2 text-sm font-semibold text-dj-muted">{L(language, { or: 'ସଂରକ୍ଷିତ ଯୋଡ଼ି', hi: 'सहेजी गई जोड़ियाँ', en: 'Saved couples' })}</h3>
+      <ul className="space-y-1.5">
+        {(all ? saved : saved.slice(0, SAVED_SHOWN)).map(c => (
+          <li key={c.id} className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onOpen(c.id)}
+              className="flex min-h-[2.75rem] min-w-0 flex-1 items-center justify-between gap-2 rounded-xl bg-dj-surface-2 px-3 text-left text-sm"
+            >
+              <span className="line-clamp-2 min-w-0 py-1.5 font-semibold leading-snug">{c.label}</span>
+              <span className="shrink-0 tabular-nums text-dj-accent">
+                {formatNumber(c.score)}/{formatNumber(36)}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onRemove(c.id)}
+              aria-label={L(language, { or: `${c.label} ହଟାନ୍ତୁ`, hi: `${c.label} हटाएँ`, en: `Remove ${c.label}` })}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-dj-muted"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!all && saved.length > SAVED_SHOWN && (
+        <button type="button" data-testid="milan-saved-all" onClick={() => setAll(true)} className="mt-1 min-h-[2.75rem] w-full text-sm font-semibold text-dj-accent">
+          {L(language, { or: 'ସବୁ ଦେଖନ୍ତୁ', hi: 'सभी देखें', en: 'Show all' })} ({formatNumber(saved.length)})
+        </button>
+      )}
+    </section>
+  );
+};
+
+export interface MilanWelcomeProps {
+  language: Language;
+  formatNumber: (v: string | number) => string;
+  saved: SavedCouple[];
+  onOpenSaved: (id: string) => void;
+  onRemoveSaved: (id: string) => void;
+  onFill: () => void;
+  onSample: () => void;
+  /** Opens the wedding card maker, with the kind of card that was tapped. */
+  onWedding: (occasion?: VivahOccasion) => void;
+  onGoodDays: () => void;
+  onKundali: () => void;
+  /** Opens Acharya Studio: the pandit's own page in the match PDF. */
+  onAcharya: () => void;
+}
+
+/** Only things about a wedding belong here, and only ones the app has (owner, 20 Dec 2026). */
+export const MilanWelcome: React.FC<MilanWelcomeProps> = ({ language, formatNumber, saved, onOpenSaved, onRemoveSaved, onFill, onSample, onWedding, onGoodDays, onKundali, onAcharya }) => (
   <div className="space-y-3">
     <section data-testid="milan-phone-welcome" className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-4 text-dj-text">
       <div className="flex items-center gap-3">
@@ -173,20 +232,102 @@ export const MilanWelcome: React.FC<{ language: Language; onFill: () => void; on
       </div>
     </section>
 
-    <section aria-label={L(language, { or: 'ଏଠାରେ କ’ଣ ମିଳିବ', hi: 'यहाँ क्या मिलेगा', en: "What you'll get" })} className="grid grid-cols-2 gap-2.5">
-      {MILAN_HUBS.map(hub => {
-        const Icon = hub.icon;
-        return (
-          <div key={hub.id} className={`dj-hub-card dj-tone-${hub.tone} flex min-h-[5.5rem] min-w-0 flex-col rounded-3xl border p-3 opacity-90`}>
-            <span className={`dj-3d-tile dj-tone-tile-${hub.tone} grid h-10 w-10 place-items-center rounded-2xl`}>
-              <Icon className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span className="mt-2 text-[0.875rem] font-bold leading-tight text-dj-text">{L(language, hub.title)}</span>
-            <span className="mt-0.5 truncate text-[0.6875rem] text-dj-muted">{hub.tools.map(t => L(language, t.label)).join(' · ')}</span>
-          </div>
-        );
-      })}
+    <SavedCouples language={language} formatNumber={formatNumber} saved={saved} onOpen={onOpenSaved} onRemove={onRemoveSaved} />
+
+    {/* What the match will show: a list to read, so it does not look like buttons */}
+    <section data-testid="milan-welcome-shows" className="rounded-3xl border border-dj-line bg-dj-surface p-3">
+      <h3 className="mb-2 text-sm font-semibold text-dj-muted">{L(language, { or: 'ମେଳକରେ କ’ଣ କ’ଣ ଦେଖାଯିବ', hi: 'मिलान में क्या-क्या दिखेगा', en: 'What the match shows' })}</h3>
+      <ul className="grid grid-cols-4 gap-1.5">
+        {MILAN_HUBS.map(hub => {
+          const Icon = hub.icon;
+          return (
+            <li key={hub.id} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+              <span className={`dj-3d-tile dj-tone-tile-${hub.tone} grid h-10 w-10 place-items-center rounded-2xl`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="max-w-full break-words text-[0.75rem] font-semibold leading-tight text-dj-text">{L(language, hub.title)}</span>
+            </li>
+          );
+        })}
+      </ul>
     </section>
+
+    <section data-testid="milan-welcome-card" className="dj-gloss dj-gloss-still overflow-hidden rounded-3xl border border-dj-line bg-dj-surface p-4">
+      <button
+        type="button"
+        data-testid="milan-welcome-card-art"
+        onClick={() => onWedding()}
+        aria-label={L(language, { or: 'ବିବାହ କାର୍ଡ ଖୋଲନ୍ତୁ', hi: 'विवाह कार्ड खोलें', en: 'Open the wedding card maker' })}
+        className="relative mb-3 block h-[200px] w-full cursor-pointer"
+      >
+        <Suspense fallback={null}>
+          <MilanCardFan language={language} />
+        </Suspense>
+      </button>
+      <h3 className="text-lg font-bold leading-tight text-dj-text">{L(language, { or: 'ବିବାହ କାର୍ଡ ଓ ଭିଡିଓ ତିଆରି କରନ୍ତୁ', hi: 'शादी का कार्ड और वीडियो बनाएँ', en: 'Make the wedding card and video' })}</h3>
+      <p className="mt-1 text-sm leading-snug text-dj-muted">
+        {L(language, {
+          or: `${digits(language, String(VIVAH_LOOKS.length))}ଟି ଡିଜାଇନ୍, ପ୍ରତି ଅତିଥିଙ୍କ ନାମରେ, ସଙ୍ଗୀତ ସହ ଭିଡିଓ`,
+          hi: `${digits(language, String(VIVAH_LOOKS.length))} डिज़ाइन, हर मेहमान के नाम से, संगीत वाला वीडियो`,
+          en: `${VIVAH_LOOKS.length} designs, each guest by name, a video with music`,
+        })}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {OCCASIONS.map(o => (
+          <button
+            key={o.id}
+            type="button"
+            data-testid={`milan-welcome-card-${o.id}`}
+            onClick={() => onWedding(o.id)}
+            className="inline-flex min-h-[2.75rem] items-center rounded-full border border-dj-line bg-dj-surface-2 px-3 text-[0.8125rem] font-semibold text-dj-text cursor-pointer active:scale-95"
+          >
+            {L(language, o.label)}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        data-testid="milan-welcome-card-start"
+        onClick={() => onWedding()}
+        className="dj-3d-press mt-3 flex min-h-[3rem] w-full items-center justify-center rounded-2xl bg-dj-accent px-3 text-[0.9375rem] font-bold text-dj-on-accent shadow cursor-pointer"
+      >
+        {L(language, { or: 'କାର୍ଡ ତିଆରି ଆରମ୍ଭ କରନ୍ତୁ', hi: 'कार्ड बनाना शुरू करें', en: 'Start making the card' })}
+      </button>
+    </section>
+
+    <div className="grid grid-cols-2 gap-2.5">
+      {(
+        [
+          { id: 'days', tone: 'good', icon: CalendarCheck, on: onGoodDays, title: { or: 'ବିବାହର ଶୁଭ ଦିନ', hi: 'शादी के शुभ दिन', en: 'Good wedding days' }, sub: { or: 'ଏହି ମାସର ଓ ଆଗକୁ', hi: 'इस महीने और आगे के', en: 'This month and ahead' } },
+          { id: 'kundali', tone: 'info', icon: Grid, on: onKundali, title: { or: 'ଜଣଙ୍କ କୁଣ୍ଡଳୀ', hi: 'एक की कुण्डली', en: "One person's Kundali" }, sub: { or: 'ବର କିମ୍ବା କନ୍ୟାଙ୍କ ପୂରା କୁଣ୍ଡଳୀ', hi: 'वर या वधू की पूरी कुण्डली', en: 'The full chart of either one' } },
+        ] as const
+      ).map(x => (
+        <button key={x.id} type="button" data-testid={`milan-welcome-${x.id}`} onClick={x.on} className={`dj-hub-card dj-tone-${x.tone} flex min-w-0 flex-col items-start rounded-3xl border p-3 text-left cursor-pointer active:scale-[0.98]`}>
+          <span className={`dj-3d-tile dj-tone-tile-${x.tone} grid h-10 w-10 place-items-center rounded-2xl`}>
+            <x.icon className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="mt-2 text-[0.875rem] font-bold leading-tight text-dj-text">{L(language, x.title)}</span>
+          <span className="mt-0.5 text-[0.75rem] leading-snug text-dj-muted">{L(language, x.sub)}</span>
+        </button>
+      ))}
+    </div>
+
+    <button
+      type="button"
+      data-testid="milan-welcome-acharya"
+      aria-haspopup="dialog"
+      onClick={onAcharya}
+      className="flex w-full items-center gap-3 rounded-3xl border border-dj-line bg-dj-surface p-3 text-left cursor-pointer active:scale-[0.99]"
+    >
+      <span className="dj-3d-tile dj-tone-tile-accent grid h-12 w-12 shrink-0 place-items-center rounded-2xl">
+        <Award className="h-6 w-6" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.9375rem] font-bold leading-tight text-dj-text">{L(language, { or: 'ପଣ୍ଡିତ ଓ ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ', hi: 'पंडित जी और मैरिज ब्यूरो', en: 'Pandits and marriage bureaus' })}</span>
+        <span className="mt-0.5 block text-[0.8125rem] leading-snug text-dj-muted">{L(language, { or: 'ମେଳକ PDF ରେ ନିଜ ନାମ, ଲୋଗୋ ଓ QR ଦିଅନ୍ତୁ', hi: 'मिलान की PDF पर अपना नाम, लोगो और QR लगाएँ', en: 'Put your own name, logo and QR on the match PDF' })}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-dj-muted" aria-hidden="true" />
+    </button>
   </div>
 );
 
@@ -202,11 +343,17 @@ export interface MilanPhoneHomeProps {
   isSample: boolean;
   matchMode: 'arranged' | 'love';
   onMode: (m: 'arranged' | 'love') => void;
-  totalScore: number;
+  /** The gun as it is written: one number, or a range when a birth time is not known. */
+  gun: string;
+  /** Empty for a range. */
+  percentLabel: string;
   percentage: number;
+  /** Said under the score when a cancelled dosha gave its points back. */
+  scoreNote: string;
+  /** The couple is in the saved list already: "New" loses nothing. */
+  isSaved: boolean;
   verdictLabel: string;
   verdictTone: 'good' | 'accent' | 'bad';
-  loveScore?: number;
   chips: { id: string; label: string; tone: 'good' | 'bad' | 'muted' }[];
   hubFacts: Partial<Record<MilanHubId, string>>;
   onOpenHub: (id: MilanHubId) => void;
@@ -217,7 +364,7 @@ export interface MilanPhoneHomeProps {
   onBook: () => void;
   onCard: () => void;
   onWedding: () => void;
-  saved: { id: string; label: string; score: number }[];
+  saved: SavedCouple[];
   onOpenSaved: (id: string) => void;
   onRemoveSaved: (id: string) => void;
 }
@@ -225,13 +372,15 @@ export interface MilanPhoneHomeProps {
 export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
   const { language, formatNumber } = p;
   const t = (or: string, hi: string, en: string) => L(language, { or, hi, en });
+  const [askNew, setAskNew] = useState(false);
+  const onNew = () => (p.isSample || p.isSaved ? p.onClear() : setAskNew(true));
   const ringR = 34;
   const ringC = 2 * Math.PI * ringR;
-  const shownPct = p.matchMode === 'love' && typeof p.loveScore === 'number' ? p.loveScore : p.percentage;
+  const shownPct = p.percentage;
   const toneText = p.verdictTone === 'good' ? 'text-dj-good' : p.verdictTone === 'bad' ? 'text-dj-bad' : 'text-dj-accent';
   const toneBg = p.verdictTone === 'good' ? 'bg-dj-good/15' : p.verdictTone === 'bad' ? 'bg-dj-bad/15' : 'bg-dj-accent/15';
   const iconBtn =
-    'dj-3d-press flex min-h-[2.75rem] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface-2 px-2 text-[0.8125rem] font-semibold text-dj-text';
+    'dj-3d-press flex min-h-[2.75rem] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-dj-line bg-dj-surface-2 px-0.5 py-1.5 text-center text-[min(0.75rem,3.4vw)] font-semibold leading-tight text-dj-text';
 
   return (
     <div data-testid="milan-phone-home" className="space-y-3">
@@ -248,35 +397,61 @@ export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
       <section data-testid="milan-phone-couple" className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-3 text-dj-text">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div className="min-w-0 text-center">
-            <div className="truncate text-[0.9375rem] font-bold">{p.groomName}</div>
+            <div className="line-clamp-2 break-words text-[0.9375rem] font-bold leading-snug">{p.groomName}</div>
             <div className="line-clamp-2 text-[0.6875rem] leading-tight text-dj-muted">{p.groomLine}</div>
           </div>
           <Heart className="h-5 w-5 shrink-0 fill-current text-dj-pink" aria-hidden="true" />
           <div className="min-w-0 text-center">
-            <div className="truncate text-[0.9375rem] font-bold">{p.brideName}</div>
+            <div className="line-clamp-2 break-words text-[0.9375rem] font-bold leading-snug">{p.brideName}</div>
             <div className="line-clamp-2 text-[0.6875rem] leading-tight text-dj-muted">{p.brideLine}</div>
           </div>
         </div>
         <div className="mt-2.5 flex gap-1.5">
           <button type="button" data-testid="milan-phone-edit" onClick={p.onEdit} className={iconBtn}>
             <PenLine className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-            <span className="truncate">{t('ବଦଳାନ୍ତୁ', 'बदलें', 'Edit')}</span>
+            <span>{t('ବଦଳାନ୍ତୁ', 'बदलें', 'Edit')}</span>
           </button>
           <button type="button" data-testid="milan-phone-swap" onClick={p.onSwap} className={iconBtn} aria-label={t('ବର ⇄ କନ୍ୟା', 'वर ⇄ वधू', 'Swap')}>
             <ArrowLeftRight className="h-4 w-4 text-dj-info" aria-hidden="true" />
-            <span className="truncate">{t('ଅଦଳବଦଳ', 'अदला-बदली', 'Swap')}</span>
+            <span>{t('ଅଦଳବଦଳ', 'अदला-बदली', 'Swap')}</span>
           </button>
           {!p.isSample && (
             <button type="button" data-testid="milan-phone-save" onClick={p.onSave} className={iconBtn}>
               <BookmarkPlus className="h-4 w-4 text-dj-good" aria-hidden="true" />
-              <span className="truncate">{t('ସଂରକ୍ଷଣ', 'सहेजें', 'Save')}</span>
+              <span>{t('ସଂରକ୍ଷଣ', 'सहेजें', 'Save')}</span>
             </button>
           )}
-          <button type="button" data-testid="milan-reset-btn" onClick={p.onClear} className={iconBtn}>
+          <button type="button" data-testid="milan-reset-btn" onClick={onNew} aria-expanded={askNew} className={iconBtn}>
             <RotateCcw className="h-4 w-4 text-dj-muted" aria-hidden="true" />
-            <span className="truncate">{t('ନୂଆ', 'नया', 'New')}</span>
+            <span>{t('ନୂଆ', 'नया', 'New')}</span>
           </button>
         </div>
+        {askNew && (
+          <div data-testid="milan-new-ask" role="alertdialog" aria-label={t('ନୂଆ ଯୋଡ଼ି', 'नई जोड़ी', 'New couple')} className="mt-2.5 rounded-2xl border border-dj-accent/40 bg-dj-accent/10 p-3">
+            <p className="text-sm leading-snug">
+              {t('ଏହି ଯୋଡ଼ି ସଂରକ୍ଷିତ ହୋଇନାହିଁ। ନୂଆ ଆରମ୍ଭ କଲେ ଏହାର ବିବରଣୀ ଚାଲିଯିବ।', 'यह जोड़ी सहेजी नहीं है। नया शुरू करने पर इसका विवरण चला जाएगा।', 'This couple is not saved. Starting a new one removes these details.')}
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-testid="milan-new-save"
+                onClick={() => {
+                  p.onSave();
+                  p.onClear();
+                }}
+                className="min-h-[2.75rem] rounded-xl bg-dj-accent px-2 text-[0.8125rem] font-bold leading-tight text-dj-on-accent"
+              >
+                {t('ସଂରକ୍ଷଣ କରି ନୂଆ', 'सहेजकर नया', 'Save, then new')}
+              </button>
+              <button type="button" data-testid="milan-new-drop" onClick={p.onClear} className="min-h-[2.75rem] rounded-xl border border-dj-line bg-dj-surface px-2 text-[0.8125rem] font-semibold leading-tight">
+                {t('ସଂରକ୍ଷଣ ନକରି ନୂଆ', 'बिना सहेजे नया', 'New without saving')}
+              </button>
+            </div>
+            <button type="button" data-testid="milan-new-cancel" onClick={() => setAskNew(false)} className="mt-1 min-h-[2.75rem] w-full text-[0.8125rem] font-semibold text-dj-muted">
+              {t('ରହିବାକୁ ଦିଅନ୍ତୁ', 'रहने दें', 'Keep this couple')}
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Score */}
@@ -298,21 +473,13 @@ export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-              {p.matchMode === 'love' && typeof p.loveScore === 'number' ? (
-                <span className="text-xl font-extrabold text-dj-pink">{formatNumber(Math.round(p.loveScore))}%</span>
-              ) : (
-                <>
-                  <span className="text-xl font-extrabold text-dj-accent">{formatNumber(p.totalScore)}</span>
-                  <span className="text-[0.6875rem] text-dj-muted">/ {formatNumber(36)}</span>
-                </>
-              )}
+              <span className={`${p.gun.length > 5 ? 'text-sm' : 'text-xl'} whitespace-nowrap font-extrabold text-dj-accent`}>{formatNumber(p.gun)}</span>
+              <span className="text-[0.6875rem] text-dj-muted">/ {formatNumber(36)}</span>
             </div>
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-dj-muted">
-              {p.matchMode === 'love' ? t('ପ୍ରେମ ମେଳ', 'प्रेम मेल', 'Love match') : t('ଗୁଣ ମେଳ', 'गुण मिलान', 'Guna score')}
-              {p.matchMode !== 'love' && ` · ${formatNumber(p.percentage)}%`}
-              {p.matchMode === 'love' && ` · ${formatNumber(p.totalScore)}/${formatNumber(36)} ${t('ଗୁଣ', 'गुण', 'Guna')}`}
+              {t('ଗୁଣ ମେଳ', 'गुण मिलान', 'Guna score')}{p.percentLabel && ` · ${p.percentLabel}`}
             </div>
             <div data-testid="milan-phone-verdict" className={`mt-1 inline-flex max-w-full rounded-full px-2.5 py-1 text-sm font-bold leading-tight ${toneBg} ${toneText}`}>
               {p.verdictLabel}
@@ -334,6 +501,9 @@ export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
             )}
           </div>
         </div>
+        {p.scoreNote && (
+          <p data-testid="milan-phone-score-note" className="mt-2.5 rounded-xl bg-dj-surface-2 px-3 py-2 text-[0.75rem] leading-snug text-dj-muted">{formatNumber(p.scoreNote)}</p>
+        )}
         <div role="radiogroup" aria-label={t('ମେଳକ ପ୍ରକାର', 'मिलान का प्रकार', 'Kind of match')} className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-dj-surface-2 p-1">
           {(['arranged', 'love'] as const).map(m => (
             <button
@@ -354,7 +524,7 @@ export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
         </div>
       </section>
 
-      {/* Six options */}
+      {/* Four options */}
       <div data-testid="milan-hub-grid" className="grid grid-cols-2 gap-2.5">
         {MILAN_HUBS.map(hub => {
           const Icon = hub.icon;
@@ -383,7 +553,7 @@ export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
                   {fact}
                 </span>
               )}
-              <span className="mt-auto block truncate pt-1.5 text-[0.6875rem] leading-tight text-dj-muted">
+              <span className="mt-auto line-clamp-2 pt-1.5 text-[0.6875rem] leading-tight text-dj-muted">
                 {hub.tools.map(tl => L(language, tl.label)).join(' · ')}
               </span>
             </button>
@@ -414,35 +584,7 @@ export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
         })}
       </div>
 
-      {p.saved.length > 0 && (
-        <section data-testid="milan-phone-saved" className="rounded-3xl border border-dj-line bg-dj-surface p-3 text-dj-text">
-          <h3 className="mb-2 text-sm font-semibold text-dj-muted">{t('ସଂରକ୍ଷିତ ଯୋଡ଼ି', 'सहेजी गई जोड़ियाँ', 'Saved couples')}</h3>
-          <ul className="space-y-1.5">
-            {p.saved.map(s => (
-              <li key={s.id} className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => p.onOpenSaved(s.id)}
-                  className="flex min-h-[2.75rem] min-w-0 flex-1 items-center justify-between gap-2 rounded-xl bg-dj-surface-2 px-3 text-left text-sm"
-                >
-                  <span className="truncate font-semibold">{s.label}</span>
-                  <span className="shrink-0 tabular-nums text-dj-accent">
-                    {formatNumber(s.score)}/{formatNumber(36)}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => p.onRemoveSaved(s.id)}
-                  aria-label={t('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove')}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-dj-muted"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <SavedCouples language={language} formatNumber={formatNumber} saved={p.saved} onOpen={p.onOpenSaved} onRemove={p.onRemoveSaved} />
     </div>
   );
 };

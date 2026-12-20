@@ -148,7 +148,7 @@ export const MilanDatePicker: React.FC<{ value: string; onChange: (v: string) =>
             <button type="button" onClick={() => setView(v => ({ ...v, y: v.y + 1 }))} title="Next year" className="p-1 rounded-lg hover:bg-dj-line/40 text-dj-accent text-xs font-black">»</button>
           </div>
           <div className="grid grid-cols-7 gap-0.5 mb-1">
-            {dow.map(w => <div key={w} className="text-[9px] text-dj-muted text-center font-bold">{w}</div>)}
+            {dow.map(w => <div key={w} className="text-[0.6875rem] text-dj-muted text-center font-bold">{w}</div>)}
           </div>
           <div className="grid grid-cols-7 gap-0.5">
             {cells.map((c, i) => (
@@ -626,11 +626,11 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
           </span>
         </button>
       ) : !isSearching ? (
-        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-dj-surface-2 border border-dj-line hover:border-dj-accent/50 transition-all shadow-inner group">
+        <div className="flex flex-wrap items-center justify-end gap-2 p-2.5 rounded-xl bg-dj-surface-2 border border-dj-line hover:border-dj-accent/50 transition-all shadow-inner group">
           <button
             type="button"
             onClick={() => { setIsSearching(true); setOpen(true); }}
-            className="flex items-center gap-2.5 min-w-0 text-left flex-1 cursor-pointer"
+            className="flex items-center gap-2.5 min-w-[min(100%,13rem)] text-left flex-1 cursor-pointer"
             title={language === 'or' ? 'ସ୍ଥାନ ବଦଳାଇବା ପାଇଁ କ୍ଲିକ୍ କରନ୍ତୁ' : language === 'hi' ? 'स्थान बदलने के लिए क्लिक करें' : 'Click to change location'}
           >
             <div className="w-8 h-8 rounded-lg bg-dj-accent/15 border border-dj-accent/30 flex items-center justify-center shrink-0 text-dj-accent group-hover:scale-105 transition-transform">
@@ -641,11 +641,11 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                 <span className="text-xs font-black text-dj-text truncate">
                   {value.name[language as 'or'] || value.name.en}
                 </span>
-                <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-dj-good font-bold shrink-0">
+                <span className="text-[0.6875rem] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-dj-good font-bold shrink-0">
                   {t.selected}
                 </span>
               </div>
-              <div className="text-[10px] text-dj-muted truncate flex items-center gap-1.5 mt-0.5">
+              <div className="text-[0.6875rem] text-dj-muted flex flex-wrap items-center gap-x-1.5 mt-0.5">
                 <span>{[value.district?.[language as 'or'] || value.district?.en, value.state?.[language as 'or'] || value.state?.en].filter(Boolean).join(', ')}</span>
                 <span>•</span>
                 <span className="font-mono text-dj-accent">{formatCoordHemisphere(value.latitude, value.longitude)}</span>
@@ -787,9 +787,9 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
           {/* Quick Popular Picks Chips (when query is empty) */}
           {!query.trim() && (
             <div className="p-3 border-b border-dj-line bg-dj-surface-2">
-              <div className="text-[10px] font-bold text-dj-accent uppercase tracking-wider mb-2 flex items-center justify-between">
+              <div className="text-[0.6875rem] font-bold text-dj-accent uppercase tracking-wider mb-2 flex items-center justify-between">
                 <span>{t.popular}</span>
-                <span className="text-dj-muted text-[9px] font-normal">
+                <span className="text-dj-muted text-[0.6875rem] font-normal">
                   {language === 'or' ? 'ସମଗ୍ର ଭାରତ • ୧୯,୨୦୦+ ପିନ୍' : language === 'hi' ? 'संपूर्ण भारत • 19,200+ पिन' : 'All India • 19,200+ PINs Offline'}
                 </span>
               </div>
@@ -804,7 +804,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                       setOpen(false);
                       setQuery('');
                     }}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                    className={`px-2 py-1 rounded-lg text-[0.6875rem] font-bold border transition-all cursor-pointer ${
                       value.id === p.id
                         ? 'bg-dj-accent text-dj-on-accent border-dj-accent shadow-sm'
                         : 'bg-dj-surface-2 hover:bg-dj-line/40 text-dj-text/85 hover:text-dj-text border-dj-line hover:border-dj-accent/40'
@@ -829,7 +829,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                 <Navigation className="w-4 h-4 text-dj-good group-hover:scale-110 transition-transform" />
                 <div>
                   <span className="block text-xs font-black text-dj-good">{t.gps}</span>
-                  <span className="block text-[9.5px] text-dj-good/80">
+                  <span className="block text-[0.6875rem] text-dj-good/80">
                     {language === 'or'
                       ? 'ମୋବାଇଲ୍ ସେନ୍ସର୍ରୁ ସଠିକ୍ ଅକ୍ଷାଂଶ ଓ ଦ୍ରାଘିମା ନିଅନ୍ତୁ'
                       : language === 'hi'
@@ -838,7 +838,7 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                   </span>
                 </div>
               </div>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-dj-good font-bold shrink-0">
+              <span className="text-[0.6875rem] px-2 py-0.5 rounded bg-emerald-500/20 text-dj-good font-bold shrink-0">
                 {language === 'or' ? 'ଲାଇଭ୍' : language === 'hi' ? 'लाइव' : 'Live'}
               </span>
             </button>
@@ -866,11 +866,11 @@ export const MilanLocationSearch: React.FC<{ value: PlaceLocation; onChange: (l:
                     <span className="text-xs font-bold text-dj-text truncate">
                       {r.name[language as 'or'] || r.name.en}
                     </span>
-                    <span className="text-[9px] text-dj-accent font-mono shrink-0">
+                    <span className="text-[0.6875rem] text-dj-accent font-mono shrink-0">
                       {formatCoordHemisphere(r.latitude, r.longitude)}
                     </span>
                   </div>
-                  <div className="text-[10px] text-dj-muted truncate mt-0.5">
+                  <div className="text-[0.6875rem] text-dj-muted truncate mt-0.5">
                     {[r.district?.[language as 'or'] || r.district?.en, r.state?.[language as 'or'] || r.state?.en].filter(Boolean).join(', ')}
                     {r.pincode ? ` • PIN: ${formatNumber(r.pincode)}` : ''}
                   </div>

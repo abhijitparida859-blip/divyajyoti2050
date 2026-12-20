@@ -2,8 +2,10 @@
 //  UNIVERSAL MOBILE & ANDROID APK POSTER SHARE / DOWNLOAD BRIDGE (₹0 Offline)
 //  1. Native Android APK (`window.AndroidShareBridge`) -> MediaStore + Intent.ACTION_SEND
 //  2. Mobile Web / PWA (`navigator.share` with PNG File)
-//  3. Desktop / Fallback -> Blob PNG download + WhatsApp caption deeplink
+//  3. No fresh tap, or a browser without file sharing -> the share sheet (shareSheet.ts).
+//     "Send" never saves a file by itself.
 // ============================================================================
+import { askShareSheet, canSendFile, openAppList, type ShareOutcome } from './shareSheet';
 
 export interface PosterSharePayload {
   dataUrl: string;
@@ -26,10 +28,6 @@ interface AndroidShareBridgeGlobal {
 interface AndroidPrintBridgeGlobal {
   printCurrentPage?: (jobName: string) => void;
   triggerPrint?: () => void;
-}
-
-function isShareAbortError(err: unknown): boolean {
-  return Boolean(err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError');
 }
 
 function getAndroidShareBridge(): AndroidShareBridgeGlobal | null {
@@ -103,6 +101,32 @@ function triggerBrowserBlobDownload(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 12000);
 }
 
+/** Opens the list of apps, else the share sheet; saves the file only where neither exists. */
+async function handOver(file: File, title: string, caption: string): Promise<ShareOutcome> {
+  const canSend = canSendFile(file);
+  if (canSend) {
+    const how = await openAppList(file, title, caption);
+    if (how !== 'refused') return how;
+  }
+  const asked = askShareSheet({ file, title, caption, canSend });
+  if (asked) return asked;
+  triggerBrowserBlobDownload(file, file.name);
+  return 'downloaded';
+}
+
+/** "Save" of the share sheet: the gallery or Downloads in the Android app, else a browser download. */
+export async function saveFileToDevice(file: File, fileName: string): Promise<'native_android' | 'downloaded'> {
+  if (file.type.startsWith('video')) return saveVideoBlob(file, fileName);
+  if (file.type.startsWith('audio')) return saveAudioRingtone(file, fileName);
+  if (file.type.startsWith('image')) {
+    const bridge = getAndroidShareBridge();
+    if (bridge && typeof bridge.savePngToGallery === 'function' && bridge.savePngToGallery(await blobToBase64(file), fileName)) return 'native_android';
+    triggerBrowserBlobDownload(file, fileName);
+    return 'downloaded';
+  }
+  return savePdfBlob(file, fileName);
+}
+
 export async function savePosterImage(
   dataUrl: string,
   fileName: string
@@ -129,42 +153,8 @@ export async function sharePosterImage(
     if (ok) return 'native_android';
   }
 
-  // 2. Mobile Browser Web Share API with PNG File
   const blob = await dataUrlToBlob(dataUrl);
-  const file = new File([blob], fileName, { type: 'image/png' });
-  const nav = (typeof navigator !== 'undefined' ? navigator : null) as
-    | (Navigator & { canShare?: (d: ShareData) => boolean })
-    | null;
-
-  if (nav && typeof nav.share === 'function') {
-    const canShareFiles = typeof nav.canShare === 'function' ? nav.canShare({ files: [file] }) : true;
-    if (canShareFiles) {
-      try {
-        await nav.share({ title, text: caption, files: [file] });
-        return 'web_share';
-      } catch (err) {
-        // User cancelled share sheet — do not force unwanted download or deduct credits
-        if (isShareAbortError(err)) {
-          return 'cancelled';
-        }
-      }
-    }
-  }
-
-  // 3. Desktop / Unsupported WebView fallback: download PNG + open WhatsApp caption
-  triggerBrowserBlobDownload(blob, fileName);
-  if (typeof window !== 'undefined' && typeof window.open === 'function') {
-    try {
-      window.open(
-        `https://api.whatsapp.com/send?text=${encodeURIComponent(caption)}`,
-        '_blank',
-        'noopener,noreferrer'
-      );
-    } catch {
-      /* ignore popup blocker */
-    }
-  }
-  return 'downloaded';
+  return handOver(new File([blob], fileName, { type: 'image/png' }), title, caption);
 }
 
 export async function savePdfBlob(
@@ -205,28 +195,7 @@ export async function sharePdfBlob(payload: {
     }
   }
 
-  // 2. Mobile Browser Web Share API with PDF File
-  const file = new File([blob], fileName, { type: 'application/pdf' });
-  const nav = (typeof navigator !== 'undefined' ? navigator : null) as
-    | (Navigator & { canShare?: (d: ShareData) => boolean })
-    | null;
-  if (nav && typeof nav.share === 'function') {
-    const canShareFiles = typeof nav.canShare === 'function' ? nav.canShare({ files: [file] }) : true;
-    if (canShareFiles) {
-      try {
-        await nav.share({ files: [file], title, text: caption });
-        return 'web_share';
-      } catch (err) {
-        if (isShareAbortError(err)) {
-          return 'cancelled';
-        }
-      }
-    }
-  }
-
-  // 3. Desktop / Unsupported browser fallback
-  triggerBrowserBlobDownload(blob, fileName);
-  return 'downloaded';
+  return handOver(new File([blob], fileName, { type: 'application/pdf' }), title, caption);
 }
 
 export async function saveVideoBlob(
@@ -269,28 +238,7 @@ export async function shareVideoBlob(payload: {
     }
   }
 
-  // 2. Mobile Browser Web Share API with Video File
-  const file = new File([blob], fileName, { type: mime });
-  const nav = (typeof navigator !== 'undefined' ? navigator : null) as
-    | (Navigator & { canShare?: (d: ShareData) => boolean })
-    | null;
-  if (nav && typeof nav.share === 'function') {
-    const canShareFiles = typeof nav.canShare === 'function' ? nav.canShare({ files: [file] }) : true;
-    if (canShareFiles) {
-      try {
-        await nav.share({ files: [file], title, text: caption });
-        return 'web_share';
-      } catch (err) {
-        if (isShareAbortError(err)) {
-          return 'cancelled';
-        }
-      }
-    }
-  }
-
-  // 3. Desktop / Unsupported browser fallback
-  triggerBrowserBlobDownload(blob, fileName);
-  return 'downloaded';
+  return handOver(new File([blob], fileName, { type: mime }), title, caption);
 }
 
 export async function saveAudioRingtone(
@@ -334,27 +282,7 @@ export async function shareAudioRingtone(payload: {
     }
   }
 
-  const file = new File([blob], fileName, { type: mime });
-  const nav = (typeof navigator !== 'undefined' ? navigator : null) as
-    | (Navigator & { canShare?: (d: ShareData) => boolean })
-    | null;
-  if (nav && typeof nav.share === 'function') {
-    const canShareFiles =
-      typeof nav.canShare === 'function' ? nav.canShare({ files: [file] }) : true;
-    if (canShareFiles) {
-      try {
-        await nav.share({ files: [file], title, text: caption });
-        return 'web_share';
-      } catch (err) {
-        if (isShareAbortError(err)) {
-          return 'cancelled';
-        }
-      }
-    }
-  }
-
-  triggerBrowserBlobDownload(blob, fileName);
-  return 'downloaded';
+  return handOver(new File([blob], fileName, { type: mime }), title, caption);
 }
 
 /**

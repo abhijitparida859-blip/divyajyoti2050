@@ -97,7 +97,7 @@ export function devanagariToOdia(input: string): string {
       const prev = i > 0 ? chars[i - 1] : '';
       const midWord =
         !!prev &&
-        (!!CONSONANTS[prev] || !!MATRAS[prev] || prev === VIRAMA ||
+        (!!CONSONANTS[prev] || prev === 'व' || !!MATRAS[prev] || prev === VIRAMA ||
           prev === 'ं' || prev === 'ँ' || prev === 'ः' || prev === '़');
       out += midWord ? 'ୟ' : 'ଯ';
       continue;

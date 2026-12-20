@@ -33,7 +33,15 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 The owner runs a cloud session beside the local one. The cloud session checks Mala, Meditation and
 Palm, following `CLOUD_KAAM.md`; the local session does everything else and leaves those three alone.
 
-## Work left before launch (in this order)
+## Order of work (owner's yes, 20 Dec 2026)
+1. Kundali Milan into `main` (needs the owner's separate yes). 2. Android 16 and Play Billing 8 (item 8
+below). 3. Closed test with 12 people, started by the owner. 4. Calendar page. 5. Kundali page.
+6. Planner, then Services. 7. Wedding card and video. 8. All prices and ad places built at once, PRO
+last (write the owner's decisions down during each page; Compass, Journey and Family Tithi banners come
+here too). 9. Google Play payment. 10. Low-end phone check, then launch.
+One page is finished before the next begins. Details of each piece are in the list below.
+
+## Work left before launch (details)
 1. **Test Drive backup on a real phone** (Settings → Backup). OAuth is set up; no code change was
    needed for Android. A Web client id (`VITE_GOOGLE_CLIENT_ID`) is needed only for backup in the
    browser version.
@@ -50,9 +58,9 @@ Palm, following `CLOUD_KAAM.md`; the local session does everything else and leav
    Six small defects fixed and four long tools made into books on `feature/panchang-books` (19 Dec 2026):
    the Panchang page is done apart from the open questions below.
    Mala, Meditation, Palm, Compass, Journey, Family Tithi: checked by the cloud session (`docs/cloud/*.md`),
-   reviewed locally, joined on `feature/cloud-pages-check` (20 Dec 2026); merge to `main` needs the owner's yes.
-   Kundali Milan: the cloud session says it is done there, but it is not on GitHub yet; it removed features
-   (percent scores, some remedies), so review it with the owner. Wedding card and video: a plan only, not approved.
+   reviewed locally, joined on `feature/cloud-pages-check` and merged into `main` with the owner's yes (20 Dec 2026).
+   Kundali Milan: the cloud's work (`docs/cloud/milan.md`) is reviewed and corrected, and its PDF and sharing part is new, on `feature/milan-check`
+   (20 Dec 2026); it removed scores and remedies without a source, so merging needs the owner's yes. Wedding card and video: rebuilt, see item 3.
    Owner still to decide: (a) the day the state keeps or the calculated day for Pongal and Rama Navami,
    (b) holidays of other religions, (c) which of the suggested new features of the Panchang tools to build.
 3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:
@@ -63,6 +71,29 @@ Palm, following `CLOUD_KAAM.md`; the local session does everything else and leav
    the Panchang page only, the whole app only with PRO. The price of PRO (old ₹99 / ₹499 in the code,
    not shown while the app is free; change it in `plans.ts` once decided, every screen reads it there) is open: the owner finds ₹499 a year too low for every page together, so it is set last, after
    each page has its own prices for 1, 3, 6 and 12 months.
+   **Kundali Milan page with the wedding card: prices decided by the owner, 20 Dec 2026 (not built; all prices are built at once).**
+   One pass for ordinary people, one for pandits; each opens this page only. They replace the older ₹169 / ₹399 / ₹649 / ₹999 ideas.
+   Free: the whole result on screen (36 gun, dosha, kundali, good days), the Milan WhatsApp card with the app name, every video seen
+   inside the app. One rewarded ad = one wedding photo card with the app name, the next after 10 minutes. Never a video by ad.
+   Ordinary pass (photo cards without limit, card PDF, no ads on this page):
+   | Price | Time | Milan PDFs | Videos + moving cards | Weddings (couples) |
+   |---|---|---|---|---|
+   | ₹51 | 1 month | 5 | none | 1 |
+   | ₹101 | 1 month | 10 | 100 | 1 |
+   | ₹149 | 3 months | 25 | 100 | 1 |
+   | ₹251 | 6 months | 50 | 200 | 2 |
+   | ₹451 | 1 year | 100 | 300 | 3 |
+   Pandit pass (everything without limit, own name / logo / QR of Acharya Studio on the PDF): ₹149 to try (5 Milan PDFs with the own
+   name), ₹299 for 1 month, ₹799 for 3, ₹1,399 for 6, ₹2,499 for a year.
+   One match or wedding = one couple: the same couple again, a put-right name, date or place costs nothing. These are launch prices.
+   Ads of the page (with the list above): a strip under the result's options; one full-screen ad a session, only when a second
+   couple is started; none on the birth form, dosha pages, PDF or while a card is made or sent; none for who has a pass.
+   Later: remove the old wedding invite inside Greetings (owner leans to removing it, ask once before).
+   Acharya Studio is new on `feature/acharya-studio` (own page with photo, services, QR, signature; after the Milan merge).
+   Left: the same page in the Kundali PDF (with the Kundali page work), the details in the Drive backup.
+   Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026). Names (typed or spoken) show spellings to tap, same date; the mic and the voice typing window still need a check on a real phone.
+   First page of Kundali Milan is new on the same branch (20 Dec 2026): the high-effort check is done (gun numbers, unknown birth time, saved couples, wedding card of a second couple); the merge waits for the owner's word.
+   Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
 5. **Screenshot block**: suggested only on paid pages (Android `FLAG_SECURE`), not app-wide. The
@@ -71,6 +102,14 @@ Palm, following `CLOUD_KAAM.md`; the local session does everything else and leav
    plan. Check Google Play payment policy before any donation option.
 7. **Low-end phone performance**: deep check only after all design and features are done
    (lazy loading, light mode).
+
+8. **Google Play blockers (found 20 Dec 2026)**: since 31 Aug 2026 a new app must target Android 16
+   (API 36) and use Play Billing Library 8 or later; `setup_android.cjs` still has `targetSdk 35` and
+   `billing:7.1.1`. Upgrade both, then test on a real phone (back button, edge-to-edge screen, alarms).
+   With API 36 Android no longer calls `onBackPressed()`, which `MainActivity` uses for every in-app
+   Back: move it to the new back callback. Android platform 36 is not installed on the owner's PC yet.
+   A personal Play account made after 13 Nov 2023 also needs a closed test with at least 12 testers for
+   14 days without a break before production; updates may be uploaded meanwhile, so start it early.
 
 ## After launch (owner's words)
 - Per-state regional calendar design for all 36 states / UTs and more Indian languages.

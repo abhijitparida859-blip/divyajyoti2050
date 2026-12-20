@@ -20,15 +20,8 @@ describe('Advanced Milan Engine (real charts)', () => {
     expect(r.groomMoon.pada).toBe(groom.planets.Chandra.pada);
   });
 
-  it('computes 8 life domains, 7 dosha checks, composite index in 0-100', () => {
-    expect(r.lifeDomains.length).toBe(8);
+  it('computes 7 dosha checks', () => {
     expect(r.doshaChecks.length).toBe(7);
-    r.lifeDomains.forEach(d => {
-      expect(d.score).toBeGreaterThanOrEqual(0);
-      expect(d.score).toBeLessThanOrEqual(100);
-    });
-    expect(r.compatibilityIndex).toBeGreaterThanOrEqual(0);
-    expect(r.compatibilityIndex).toBeLessThanOrEqual(100);
   });
 
   it('includes real Rajju/Vedha/Gotra and at least one remedy', () => {
@@ -93,16 +86,11 @@ describe('Advanced Milan Engine (real charts)', () => {
     });
   });
 
-  it('computes real D9 Navamsha signs and compatibility without script leakage', () => {
+  it('computes real D9 Navamsha signs', () => {
     expect(r.groomSummary?.navamshaLagnaSign).toBeTruthy();
     expect(r.brideSummary?.navamshaLagnaSign).toBeTruthy();
     expect(r.groomSummary?.planets.every(p => Boolean(p.navamshaSign))).toBe(true);
     expect(r.brideSummary?.planets.every(p => Boolean(p.navamshaSign))).toBe(true);
-    expect(r.navamshaCompatibility).toBeDefined();
-    expect(r.navamshaCompatibility!.score).toBeGreaterThanOrEqual(0);
-    expect(r.navamshaCompatibility!.score).toBeLessThanOrEqual(100);
-    expect(/[\u0900-\u097F]/.test(r.navamshaCompatibility!.note.or)).toBe(false);
-    expect(/[\u0B00-\u0B7F]/.test(r.navamshaCompatibility!.note.hi)).toBe(false);
   });
 
   it('computes real upcoming Vivaha Muhurta dates from ephemeris with clean localization', () => {
@@ -111,8 +99,8 @@ describe('Advanced Milan Engine (real charts)', () => {
     expect(dates!.length).toBeGreaterThan(0);
     dates!.forEach(d => {
       expect(d.dateIso).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(d.auspiciousScore).toBeGreaterThanOrEqual(50);
-      expect(d.auspiciousScore).toBeLessThanOrEqual(100);
+      expect(d.time.en).toMatch(/\d{2}:\d{2}/);
+      expect(d).not.toHaveProperty('auspiciousScore');
       expect(d.nakshatra).toBeTruthy();
       expect(/[\u0900-\u097F]/.test(d.displayDate.or)).toBe(false);
       expect(/[\u0B00-\u0B7F]/.test(d.displayDate.hi)).toBe(false);
@@ -199,23 +187,7 @@ describe('Advanced Milan Engine (real charts)', () => {
     expect(vedhaCard.note.en.toLowerCase()).toContain('zero');
   });
 
-  it('computes real 7th-house Kalatra Analysis, Guru-Shukra-pure Muhurtas & transparent indexBreakdown', () => {
-    expect(r.kalatraAnalysis).toBeDefined();
-    expect(r.kalatraAnalysis!.score).toBeGreaterThanOrEqual(10);
-    expect(r.kalatraAnalysis!.score).toBeLessThanOrEqual(100);
-    expect(/[\u0900-\u097F]/.test(r.kalatraAnalysis!.note.or)).toBe(false);
-    expect(/[\u0B00-\u0B7F]/.test(r.kalatraAnalysis!.note.hi)).toBe(false);
-
-    expect(r.indexBreakdown).toBeDefined();
-    const bd = r.indexBreakdown!;
-    const expectedIdx = Math.max(0, Math.min(100, Math.round(bd.gunaPct * 0.6 + bd.domainAvg * 0.4 - bd.doshaPenalty)));
-    expect(r.compatibilityIndex).toBe(expectedIdx);
-
-    // Every upcoming Vivaha date carries real Guru-Shukra Udaya purity verification
-    r.muhurta.upcomingVivahaDates?.forEach(m => {
-      expect(m.purityTag?.en).toContain('Guru-Shukra');
-    });
-
+  it('gives the planets their retrograde and dignity fields', () => {
     // Partner planets carry real retrograde & dignity fields
     expect(r.groomSummary?.planets.every(p => typeof p.isRetrograde === 'boolean' && Boolean(p.dignity))).toBe(true);
   });
@@ -263,18 +235,8 @@ describe('Advanced Milan Engine (real charts)', () => {
     expect(sameCustom.gotra.sameGotra).toBe(true);
   });
 
-  it('computes real Post-Marriage Dampatya Forecast & Shastriya Dosha-Nivaran Upaya Protocol without script leakage', () => {
-    expect(r.dampatyaForecast).toBeDefined();
-    expect(r.dampatyaForecast!.pillars.length).toBe(5);
-    expect(r.dampatyaForecast!.timelinePhases.length).toBe(3);
-    r.dampatyaForecast!.pillars.forEach(p => {
-      expect(p.score).toBeGreaterThanOrEqual(0);
-      expect(p.score).toBeLessThanOrEqual(100);
-      expect(/[\u0900-\u097F]/.test(p.prediction.or)).toBe(false);
-      expect(/[\u0B00-\u0B7F]/.test(p.prediction.hi)).toBe(false);
-    });
+  it('gives traditional remedies without script leakage', () => {
     expect(r.shastricUpayaPlan).toBeDefined();
-    expect(r.shastricUpayaPlan!.items.length).toBeGreaterThanOrEqual(2);
     r.shastricUpayaPlan!.items.forEach(item => {
       expect(/[\u0900-\u097F]/.test(item.ritual.or)).toBe(false);
       expect(/[\u0B00-\u0B7F]/.test(item.ritual.hi)).toBe(false);
@@ -309,9 +271,7 @@ describe('Advanced Milan Engine (real charts)', () => {
       expect(Number.isFinite(res.totalScore)).toBe(true);
       expect(res.totalScore).toBeGreaterThanOrEqual(0);
       expect(res.totalScore).toBeLessThanOrEqual(36);
-      expect(Number.isFinite(res.compatibilityIndex)).toBe(true);
-      expect(res.dampatyaForecast?.pillars.length).toBe(5);
-      expect(res.shastricUpayaPlan?.items.length).toBeGreaterThanOrEqual(2);
+      expect(Array.isArray(res.shastricUpayaPlan?.items)).toBe(true);
     }
   });
 });

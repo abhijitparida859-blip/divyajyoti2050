@@ -1,6 +1,7 @@
 // Focus timer art (Dec 2026, owner-approved mockup): a brass diya with a living flame in front
 // of two slow mandalas, inside the gold time ring. Pure SVG + CSS (index.css .dj-diya-*), no
-// images, so it is light on low-end phones. Motion stops for reduced motion and 3D Lite
+// images, so it is light on low-end phones. No blur filter: glow and shadow are gradients,
+// because a blur under moving parts blanked a real Android phone. Motion stops for reduced motion and 3D Lite
 // (html[data-dj-motion='calm']); the picture is complete without it.
 import React from 'react';
 
@@ -58,12 +59,14 @@ export const FocusDiya: React.FC<FocusDiyaProps> = ({ leftPct, running, label, c
             <stop offset="0" stopColor="#F6D27A" stopOpacity="0.55" />
             <stop offset="1" stopColor="#E8B64C" stopOpacity="0" />
           </radialGradient>
-          <filter id="djDiyaBlur8" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="8" />
-          </filter>
-          <filter id="djDiyaBlur3" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="3" />
-          </filter>
+          <radialGradient id="djDiyaShade" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stopColor="#000000" stopOpacity="0.6" />
+            <stop offset="1" stopColor="#000000" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="djDiyaFlameGlow" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stopColor="#FF9A2E" stopOpacity="0.6" />
+            <stop offset="1" stopColor="#FF9A2E" stopOpacity="0" />
+          </radialGradient>
         </defs>
         <circle cx="150" cy="150" r="128" fill="#0B1330" />
         <g className="dj-diya-m1">
@@ -93,11 +96,11 @@ export const FocusDiya: React.FC<FocusDiyaProps> = ({ leftPct, running, label, c
           <circle cx="150" cy="150" r="96" fill="none" stroke="#E8B64C" strokeOpacity="0.5" strokeWidth="1" strokeDasharray="2 6" />
         </g>
         <circle cx="150" cy="150" r={R} fill="none" stroke="#1F2A52" strokeWidth="10" />
-        <circle cx="150" cy="150" r={R} fill="none" stroke="#FFB347" strokeOpacity="0.6" strokeWidth="14" strokeLinecap="round" strokeDasharray={dash} transform="rotate(-90 150 150)" filter="url(#djDiyaBlur3)" />
+        <circle cx="150" cy="150" r={R} fill="none" stroke="#FFB347" strokeOpacity="0.22" strokeWidth="17" strokeLinecap="round" strokeDasharray={dash} transform="rotate(-90 150 150)" />
         <circle data-testid="todo-focus-ring" cx="150" cy="150" r={R} fill="none" stroke="#F2C462" strokeWidth="10" strokeLinecap="round" strokeDasharray={dash} transform="rotate(-90 150 150)" style={{ transition: 'stroke-dasharray 0.5s' }} />
         {left > 0 && <circle cx={bx} cy={by} r="8" fill="#FFF1C1" stroke="#E8B64C" strokeWidth="3" />}
         <circle className="dj-diya-halo" cx="185" cy="140" r="92" fill="url(#djDiyaHalo)" />
-        <ellipse cx="140" cy="232" rx="58" ry="9" fill="#000000" opacity="0.55" filter="url(#djDiyaBlur3)" />
+        <ellipse cx="140" cy="232" rx="66" ry="13" fill="url(#djDiyaShade)" />
         <path d="M120 214 L160 214 L167 227 Q140 234 113 227 Z" fill="url(#djDiyaBrassH)" />
         <path d="M88 176 Q90 212 138 216 Q176 214 188 192 L210 168 Q202 163 188 171 Q172 179 138 179 Q104 179 88 176 Z" fill="url(#djDiyaBrass)" />
         <path d="M96 190 Q112 208 138 209" fill="none" stroke="#FFF4D6" strokeOpacity="0.55" strokeWidth="3" strokeLinecap="round" />
@@ -105,7 +108,7 @@ export const FocusDiya: React.FC<FocusDiyaProps> = ({ leftPct, running, label, c
         <ellipse cx="138" cy="178" rx="42" ry="4.4" fill="#4A2806" />
         <ellipse cx="128" cy="177" rx="14" ry="1.4" fill="#FFD98A" opacity="0.5" />
         <path d="M194 170 Q199 165 203 159" fill="none" stroke="#2A1608" strokeWidth="2.6" strokeLinecap="round" />
-        <ellipse cx="203" cy="138" rx="30" ry="44" fill="#FF9A2E" opacity="0.45" filter="url(#djDiyaBlur8)" />
+        <ellipse cx="203" cy="138" rx="44" ry="60" fill="url(#djDiyaFlameGlow)" />
         <g className="dj-diya-flame">
           <path d="M203 92 C215 116 223 138 214 152 C209 160 197 160 192 152 C183 138 191 116 203 92 Z" fill="url(#djDiyaFlame)" />
           <ellipse cx="203" cy="154" rx="6" ry="4" fill="#5B8CFF" opacity="0.55" />

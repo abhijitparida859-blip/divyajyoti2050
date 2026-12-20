@@ -1,5 +1,6 @@
 // Planner redesign (Dec 2026, owner-approved mockup): pure rules + the bugs seen while
 // checking the page (Sattva bar full at 0/3, Odia text in the Hindi time picker, mixed digits).
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -228,5 +229,19 @@ describe('Planner redesign: screens', () => {
     expect(html).toContain('२४:००');
     expect(html).not.toContain('>24:00<');
     expect(html).not.toContain('1 घटी');
+  });
+});
+
+describe('checks before the merge (21 Dec 2026)', () => {
+  it('the diya has no blur filter and its card does not sweep', () => {
+    const diya = readFileSync('src/components/todo/FocusDiya.tsx', 'utf8');
+    expect(diya).not.toMatch(/feGaussianBlur|filter=/);
+    expect(readFileSync('src/components/todo/SmartVedicTodo.tsx', 'utf8')).toContain('dj-gloss dj-gloss-still');
+  });
+
+  it('Abhijit gets no mark on a day when it is not a good time', () => {
+    const w = getTodayWindows(new Date(2026, 11, 23, 9, 0));
+    expect(w.abhijit.isAuspicious).toBe(false);
+    expect(dayArcMarks(w).map(m => m.key)).not.toContain('abhijit');
   });
 });
