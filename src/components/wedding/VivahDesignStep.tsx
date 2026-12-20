@@ -186,7 +186,7 @@ export const VivahDesignStep: React.FC<Props> = ({ language, inv, set, photo, ha
         <>
           <h3 className="text-sm font-semibold">{L('ଭିଡିଓ କେତେ ଲମ୍ବ', 'वीडियो कितना लंबा', 'How long')}</h3>
           <Segments<string>
-            items={VIDEO_LENGTHS.map((s) => ({ id: String(s), label: s === 60 ? L('୧ ମିନିଟ୍', '1 मिनट', '1 minute') : L(`${s === 15 ? '୧୫' : '୩୦'} ସେକେଣ୍ଡ`, `${s} सेकंड`, `${s} seconds`) }))}
+            items={VIDEO_LENGTHS.map((s) => ({ id: String(s), label: s === 60 ? L('୧ ମିନିଟ୍', '१ मिनट', '1 minute') : L(`${s === 15 ? '୧୫' : '୩୦'} ସେକେଣ୍ଡ`, `${s === 15 ? '१५' : '३०'} सेकंड`, `${s} seconds`) }))}
             value={String(inv.videoSec)}
             onChange={(id) => set('videoSec', Number(id) as VideoLength)}
             label={L('ଭିଡିଓ ଲମ୍ବ', 'वीडियो की लंबाई', 'Video length')}

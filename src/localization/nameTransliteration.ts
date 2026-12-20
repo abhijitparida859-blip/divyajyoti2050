@@ -656,6 +656,9 @@ function phoneticEnglishToDevanagari(text: string): string {
         // Indian names say a final -a long: Lata -> लता, Kavita -> कविता.
         // (A final -i stays short: Ravi -> रवि, Hari -> हरि.)
         out += 'ा';
+      } else if (prevWasConsonant && atWordEnd && i >= 3 && matchedVowel === 'i' && s[i - 1] === 'n' && s[i - 2] === 'i') {
+        // Names in -ini end long: Priyadarshini -> प्रियदर्शिनी, Nalini -> नलिनी.
+        out += 'ी';
       } else if (prevWasConsonant) {
         out += VOWEL_MATRA[matchedVowel];
       } else {

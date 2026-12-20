@@ -8,10 +8,12 @@ import {
   VIVAH_INVITE_KEY,
   addDays,
   applyStart,
+  cardForNewCouple,
   cleanInvite,
   dateWords,
   dearLine,
   emptyInvite,
+  isOtherCouple,
   familyLines,
   guestLine,
   inviteMessage,
@@ -104,6 +106,13 @@ describe('Wedding invitation: the saved invitation', () => {
 
   it('a start from Milan or the Calendar fills the names or the day, never more', () => {
     const inv = { ...emptyInvite('en'), groom: 'A', bride: 'B', date: '2026-11-21', lagna: '19:30' };
+    // Another couple: the last family's parents, guests and venue never stay on the card.
+    const old = { ...emptyInvite('en'), groom: 'A', bride: 'B', groomParents: 'P', venue: 'V', guests: ['G'], look: 'mandir' as const };
+    const two = { groom: 'C', bride: 'D' };
+    expect(isOtherCouple(old, two)).toBe(true);
+    expect(isOtherCouple(old, { groom: 'A', bride: 'Bina' })).toBe(false);
+    expect(isOtherCouple(emptyInvite('en'), two)).toBe(false);
+    expect(cardForNewCouple(old, two)).toMatchObject({ groom: 'C', bride: 'D', groomParents: '', venue: '', guests: [], look: 'mandir' });
     const named = applyStart(inv, { groom: 'Rahul', bride: 'Priya' });
     expect(named.groom).toBe('Rahul');
     expect(named.bride).toBe('Priya');

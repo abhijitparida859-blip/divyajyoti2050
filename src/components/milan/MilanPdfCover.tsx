@@ -9,6 +9,7 @@
 // ============================================================================
 import React from 'react';
 import type { AdvancedMilanResult } from '../../types/milan';
+import { gunSure, gunText } from '../../core/milan/gunText';
 import type { MilanPdfEdition, MilanPdfTheme } from './MilanPrintSheet';
 
 type Lang = 'or' | 'hi' | 'en';
@@ -109,7 +110,8 @@ export const MilanPdfCover: React.FC<MilanCoverProps> = ({
 }) => {
   const p = MILAN_COVER_PALETTES[theme] || MILAN_COVER_PALETTES.sindoor_gold;
   const contents = milanCoverContents(edition, language);
-  const score = result.totalScore;
+  const score = gunSure(result);
+  const scoreText = gunText(result);
   const frac = Math.max(0, Math.min(1, score / 36));
   const R = 96;
   const C = 2 * Math.PI * R;
@@ -213,8 +215,8 @@ export const MilanPdfCover: React.FC<MilanCoverProps> = ({
             />
           </svg>
           <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <div data-testid="milan-cover-score" style={{ fontSize: 50, fontWeight: 900, color: p.ink, lineHeight: 1 }}>
-              {formatNumber(score)}
+            <div data-testid="milan-cover-score" style={{ fontSize: scoreText.length > 5 ? 34 : 50, fontWeight: 900, color: p.ink, lineHeight: 1, whiteSpace: 'nowrap' }}>
+              {formatNumber(scoreText)}
             </div>
             <div style={{ fontSize: 15, fontWeight: 700, color: p.inkSoft }}>/ {formatNumber(36)} {T(language, 'ଗୁଣ', 'गुण', 'Guna')}</div>
             <div style={{ fontSize: 16, fontWeight: 900, color: p.gold, marginTop: 5, textAlign: 'center', maxWidth: 150 }}>{verdict}</div>

@@ -13,7 +13,7 @@ import { normalizeDegrees } from '../astronomy/ephemeris';
 import { addCivilDays } from '../astronomy/istTime';
 import { NAKSHATRA_NAMES, TITHI_NAMES } from '../panjika/panjika_engine';
 import { formatOdiaTimeWindow } from '../panjika/odia_calendar_engine';
-import { coupleWeddingDays, type CoupleMoon, type WeddingPlace } from './coupleWeddingDays';
+import { coupleWeddingDays, type BirthMoon, type CoupleMoon, type WeddingPlace } from './coupleWeddingDays';
 
 export interface MilanOptions {
   /** Place whose Calendar gives the good wedding days (the city of the top bar), with its name. */
@@ -27,6 +27,11 @@ export interface MilanOptions {
   /** The birth time is not known: the chart is drawn for noon, so only the Moon (gun) is used. */
   groomTimeUnknown?: boolean;
   brideTimeUnknown?: boolean;
+  /** Every Moon of the birth day when the time is not known: a wedding day must suit them all. */
+  groomMoons?: BirthMoon[];
+  brideMoons?: BirthMoon[];
+  /** Doshas that are there at one hour of that day and not at another: shown as "not sure". */
+  unsteadyDoshas?: string[];
 }
 
 type I18nText = { en: string; hi: string; or: string };
@@ -341,7 +346,7 @@ const WEEKDAY_I18N: I18nText[] = [
 ];
 
 const MONTH_SHORT_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTH_I18N: I18nText[] = [
+export const MONTH_I18N: I18nText[] = [
   L('Jan', 'जनवरी', 'ଜାନୁଆରୀ'),
   L('Feb', 'फ़रवरी', 'ଫେବୃଆରୀ'),
   L('Mar', 'मार्च', 'ମାର୍ଚ୍ଚ'),
@@ -391,6 +396,13 @@ function formatEnOrdinal(n: number): string {
   return `${n}th`;
 }
 
+/** The Tara of a day, or both when the birth star is one of two. */
+function taraText(dayNak: number, moons: BirthMoon[] | undefined, tara: number): I18nText {
+  const all = moons?.length ? [...new Set(moons.map((m) => ((dayNak - m.nak + 27) % 27) % 9))] : [tara];
+  const join = (k: 'en' | 'hi' | 'or') => all.map((t) => TARA_NAMES[t][k]).join(' / ');
+  return L(join('en'), join('hi'), join('or'));
+}
+
 /** The couple's good wedding days written out (the days themselves: coupleWeddingDays.ts). */
 function weddingDayRows(moon: CoupleMoon, place: WeddingPlace): VivahaMuhurtaDate[] {
   return coupleWeddingDays(moon, place).map((d) => {
@@ -409,17 +421,20 @@ function weddingDayRows(moon: CoupleMoon, place: WeddingPlace): VivahaMuhurtaDat
     // After midnight it is the next date: say which one
     const next = addCivilDays(d.day, 1).day;
     const late = d.toMinutes > 1440;
+    const allAfterMidnight = d.fromMinutes >= 1440;
     return {
       dateIso: `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
       displayDate: L(`${day} ${MONTH_SHORT_EN[month]} ${year}`, `${day} ${MONTH_I18N[month].hi} ${year}`, `${day} ${MONTH_I18N[month].or} ${year}`),
       weekday: WEEKDAY_I18N[d.weekday],
       tithi,
       nakshatra: NAKSHATRA_NAMES[d.nakshatra],
-      time: late
+      time: allAfterMidnight
+        ? L(`On date ${next}: ${w.en}`, `${next} तारीख को ${w.hi}`, `${next} ତାରିଖରେ ${w.or}`)
+        : late
         ? L(`${w.en} (date ${next})`, `${w.hi} (${next} तारीख)`, `${w.or} (${next} ତାରିଖ)`)
         : L(w.en, w.hi, w.or),
-      groomTara: TARA_NAMES[d.groomTara],
-      brideTara: TARA_NAMES[d.brideTara],
+      groomTara: taraText(d.nakshatra, moon.groomMoons, d.groomTara),
+      brideTara: taraText(d.nakshatra, moon.brideMoons, d.brideTara),
     };
   });
 }
@@ -736,6 +751,7 @@ export function calculateAdvancedMilan(
 
   // ---- Totals ----
   const totalScore = Math.round(kootas.reduce((s, k) => s + k.points, 0) * 10) / 10;
+  const givenBack = (bhakootCancelled ? 7 : 0) + (nadiCancelled ? 8 : 0);
   const percentage = Math.round((totalScore / 36) * 100);
   const verdict: AdvancedMilanResult['verdict'] =
     totalScore >= 28 ? 'Excellent' : totalScore >= 21 ? 'Very Good' : totalScore >= 18 ? 'Average' : 'Not Recommended';
@@ -1030,13 +1046,31 @@ export function calculateAdvancedMilan(
     label: L('Gotra Match', 'गोत्र मिलान', 'ଗୋତ୍ର ମେଳ'),
     active: sameGotra,
     cancelled: false,
+    // Nothing was compared: never "clear"
+    unsure: !userProvided || isLoveGotraFree ? true : undefined,
     note: gotra.note,
     remedy: sameGotra ? L('Consult family Kulaguru for Gotra Shanti', 'गोत्र शांति हेतु कुलगुरु से परामर्श', 'ଗୋତ୍ର ଶାନ୍ତି ପାଇଁ କୁଳଗୁରୁଙ୍କ ପରାମର୍ଶ ନିଅନ୍ତୁ') : undefined,
   });
 
+  // With the birth time not known a dosha can be there at one hour and not at another
+  for (const d of doshaChecks) {
+    if (!options.unsteadyDoshas?.includes(d.key)) continue;
+    d.active = false;
+    d.cancelled = false;
+    d.unsure = true;
+    d.remedy = undefined;
+    d.note = L(
+      'Not sure: at some hours of that day it is there, at others not. Look again once the birth time is known.',
+      'पक्का नहीं: उस दिन के कुछ समय में यह दोष है, कुछ में नहीं। जन्म का समय पता चलने पर फिर देखें।',
+      'ନିଶ୍ଚିତ ନୁହେଁ: ସେହି ଦିନର କିଛି ସମୟରେ ଏହି ଦୋଷ ଅଛି, କିଛି ସମୟରେ ନାହିଁ। ଜନ୍ମ ସମୟ ଜଣାପଡ଼ିଲେ ପୁଣି ଦେଖନ୍ତୁ।'
+    );
+  }
+  const isUnsteady = (key: string) => Boolean(options.unsteadyDoshas?.includes(key));
+  const manyMoons = (options.groomMoons?.length || 0) > 1 || (options.brideMoons?.length || 0) > 1;
+
   // ---- Good wedding days ----
   const upcomingVivahaDates = options.skipWeddingDays ? [] : weddingDayRows(
-    { groomNak: gNak, groomSign: gSign, brideNak: bNak, brideSign: bSign },
+    { groomNak: gNak, groomSign: gSign, brideNak: bNak, brideSign: bSign, groomMoons: options.groomMoons, brideMoons: options.brideMoons },
     options.place ?? { lat: 28.6139, lon: 77.209 }
   );
   const muhurta = {
@@ -1046,7 +1080,13 @@ export function calculateAdvancedMilan(
       'ବିବାହ ପାଇଁ ଏହି ଦିନ ଗଣାଯାଇନାହିଁ: ଖରମାସ (ଧନୁ ବା ମୀନ ସୂର୍ଯ୍ୟ), ଚାତୁର୍ମାସ୍ୟ, ଅଧିକ ମାସ ଏବଂ ଗୁରୁ ବା ଶୁକ୍ର ଅସ୍ତ ଦିନ।'
     ),
     classicalDates: upcomingVivahaDates.length > 0
-      ? L(
+      ? manyMoons
+        ? L(
+            'Birth time not known: only the good days of the app’s Calendar that suit every Moon of that birth day are shown. For the exact Lagna, ask your priest.',
+            'जन्म का समय पता नहीं: ऐप के कैलेंडर के केवल वे शुभ दिन दिखाए हैं जो उस दिन के हर संभव चंद्र से मेल खाते हैं। सही लग्न अपने पंडित जी से पूछें।',
+            'ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ: ଆପ୍‌ର କ୍ୟାଲେଣ୍ଡରର କେବଳ ସେହି ଶୁଭ ଦିନ ଦେଖାଯାଇଛି ଯାହା ସେହି ଦିନର ପ୍ରତ୍ୟେକ ସମ୍ଭାବ୍ୟ ଚନ୍ଦ୍ର ସହ ମେଳ ଖାଏ। ସଠିକ୍ ଲଗ୍ନ ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।'
+          )
+        : L(
           'These are the good days of the app’s Calendar that also suit the Tara and Moon of both. For the exact Lagna, ask your priest.',
           'ये ऐप के कैलेंडर के वही शुभ दिन हैं जो दोनों के तारा और चंद्र से भी मेल खाते हैं। सही लग्न अपने पंडित जी से पूछें।',
           'ଏହା ଆପ୍‌ର କ୍ୟାଲେଣ୍ଡରର ସେହି ଶୁଭ ଦିନ, ଯାହା ଦୁହିଁଙ୍କ ତାରା ଓ ଚନ୍ଦ୍ର ସହ ମେଳ ଖାଏ। ସଠିକ୍ ଲଗ୍ନ ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।'
@@ -1064,6 +1104,15 @@ export function calculateAdvancedMilan(
   const remedies: AdvancedMilanResult['remedies'] = [];
   for (const d of doshaChecks) {
     if (d.active && !d.cancelled && d.remedy) remedies.push(d.remedy);
+  }
+  /** Manglik, Nadi, Bhakoot… cannot be told yet: never call that "no dosha". */
+  const someUnsure = doshaChecks.some(d => d.unsure && d.key !== 'gotra');
+  if (remedies.length === 0 && someUnsure) {
+    remedies.push(L(
+      'Some doshas are not sure, as the birth time is not known. Look again once it is known.',
+      'जन्म का समय पता नहीं, इसलिए कुछ दोष पक्के नहीं हैं। समय पता चलने पर फिर देखें।',
+      'ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ, ତେଣୁ କିଛି ଦୋଷ ନିଶ୍ଚିତ ନୁହେଁ। ସମୟ ଜଣାପଡ଼ିଲେ ପୁଣି ଦେଖନ୍ତୁ।'
+    ));
   }
   if (remedies.length === 0) {
     remedies.push(L(
@@ -1089,7 +1138,7 @@ export function calculateAdvancedMilan(
   };
 
   const upayaItems: ShastricUpayaItem[] = [];
-  if (nadiPts === 0) {
+  if (nadiPts === 0 && !isUnsteady('nadi')) {
     upayaItems.push({
       id: 'nadi_shanti',
       priority: 'essential',
@@ -1127,7 +1176,7 @@ export function calculateAdvancedMilan(
       ),
     });
   }
-  if (bhakootPts === 0) {
+  if (bhakootPts === 0 && !isUnsteady('bhakoot')) {
     upayaItems.push({
       id: 'bhakoot_shanti',
       priority: 'essential',
@@ -1146,7 +1195,7 @@ export function calculateAdvancedMilan(
       ),
     });
   }
-  if (rajjuClash || vedhaClash || taraPts < 3) {
+  if ((rajjuClash && !isUnsteady('rajju')) || (vedhaClash && !isUnsteady('vedha')) || (taraPts < 3 && !manyMoons)) {
     upayaItems.push({
       id: 'nakshatra_shanti',
       priority: rajjuClash ? 'essential' : 'recommended',
@@ -1184,6 +1233,12 @@ export function calculateAdvancedMilan(
           'एक दोष अभी बाकी है (दोष जाँच में देखें)। इसके लिए अपने कुल पुरोहित से पूछें।',
           'ଗୋଟିଏ ଦୋଷ ଏବେ ବି ବାକି ଅଛି (ଦୋଷ ଯାଞ୍ଚରେ ଦେଖନ୍ତୁ)। ଏଥିପାଇଁ ନିଜ କୁଳ ପୁରୋହିତଙ୍କୁ ପଚାରନ୍ତୁ।'
         )
+      : someUnsure
+      ? L(
+          'Some doshas are not sure, as the birth time is not known. Look again once it is known.',
+          'जन्म का समय पता नहीं, इसलिए कुछ दोष पक्के नहीं हैं। समय पता चलने पर फिर देखें।',
+          'ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ, ତେଣୁ କିଛି ଦୋଷ ନିଶ୍ଚିତ ନୁହେଁ। ସମୟ ଜଣାପଡ଼ିଲେ ପୁଣି ଦେଖନ୍ତୁ।'
+        )
       : L(
           'No major dosha is left, so no remedy is needed. Pick a good wedding day.',
           'कोई बड़ा दोष बाकी नहीं, इसलिए उपाय की ज़रूरत नहीं। विवाह के लिए शुभ दिन चुनें।',
@@ -1208,6 +1263,7 @@ export function calculateAdvancedMilan(
       pada: bride.planets.Chandra.pada,
     },
     totalScore,
+    plainScore: givenBack ? Math.round((totalScore - givenBack) * 10) / 10 : undefined,
     maxScore: 36,
     percentage,
     verdict,

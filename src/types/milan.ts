@@ -111,7 +111,7 @@ export interface DoshaCheck {
   label: { en: string; hi: string; or: string };
   active: boolean;
   cancelled: boolean;
-  /** Cannot be judged (birth time not known): neither clear nor active. */
+  /** Cannot be judged (birth time not known, or the Gotras were not given): neither clear nor active. */
   unsure?: boolean;
   note: { en: string; hi: string; or: string };
   remedy?: { en: string; hi: string; or: string };
@@ -161,6 +161,10 @@ export interface AdvancedMilanResult {
   groomMoon: { nakshatra: string; nakshatraIndex: number; sign: string; pada: number };
   brideMoon: { nakshatra: string; nakshatraIndex: number; sign: string; pada: number };
   totalScore: number;
+  /** The gun without the points given back for a cancelled Bhakoot or Nadi; only set when it differs. */
+  plainScore?: number;
+  /** Lowest and highest gun of the day when a birth time is not known. */
+  gunRange?: { min: number; max: number };
   maxScore: 36;
   percentage: number;
   verdict: 'Excellent' | 'Very Good' | 'Average' | 'Not Recommended';

@@ -22,6 +22,14 @@ export interface CoupleMoon {
   groomSign: number;
   brideNak: number;
   brideSign: number;
+  /** Birth time not known: every Moon of that birth day. A day must then suit all of them. */
+  groomMoons?: BirthMoon[];
+  brideMoons?: BirthMoon[];
+}
+
+export interface BirthMoon {
+  nak: number;
+  sign: number;
 }
 
 export interface CoupleWeddingDay {
@@ -62,6 +70,10 @@ const taraOf = (dayNak: number, birthNak: number) => ((dayNak - birthNak + 27) %
 export function coupleWeddingDays(moon: CoupleMoon, place: WeddingPlace, count = 6, now: Date = new Date(), maxDays = 365): CoupleWeddingDay[] {
   const today = getIstCivilDateParts(now);
   const out: CoupleWeddingDay[] = [];
+  const births: BirthMoon[] = [
+    ...(moon.groomMoons?.length ? moon.groomMoons : [{ nak: moon.groomNak, sign: moon.groomSign }]),
+    ...(moon.brideMoons?.length ? moon.brideMoons : [{ nak: moon.brideNak, sign: moon.brideSign }]),
+  ];
   for (let i = 1; i <= maxDays && out.length < count; i++) {
     const day = addCivilDays(today, i);
     const weekday = getCivilWeekday(day);
@@ -72,11 +84,8 @@ export function coupleWeddingDays(moon: CoupleMoon, place: WeddingPlace, count =
       const lon = normalizeDegrees(calculatePlanetaryPositions(new Date(ms)).moon);
       const nak = Math.floor(lon / NAK) % 27;
       const sign = Math.floor(lon / 30) % 12;
-      return (
-        !BAD_TARAS.has(taraOf(nak, moon.groomNak)) &&
-        !BAD_TARAS.has(taraOf(nak, moon.brideNak)) &&
-        !BAD_MOON_HOUSES.has(((sign - moon.groomSign + 12) % 12) + 1) &&
-        !BAD_MOON_HOUSES.has(((sign - moon.brideSign + 12) % 12) + 1)
+      return births.every(
+        (m) => !BAD_TARAS.has(taraOf(nak, m.nak)) && !BAD_MOON_HOUSES.has(((sign - m.sign + 12) % 12) + 1)
       );
     });
     if (!fits) continue;

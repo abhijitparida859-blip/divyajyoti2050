@@ -264,6 +264,21 @@ export function applyStart(inv: VivahInvite, start: VivahStart | null): VivahInv
   return next;
 }
 
+/** True when the maker is opened for another couple while the card of an earlier one is still filled in. */
+export function isOtherCouple(saved: VivahInvite, start: VivahStart | null): boolean {
+  if (!start?.groom || !start.bride || !saved.groom || !saved.bride) return false;
+  if (start.groom.slice(0, 60) === saved.groom || start.bride.slice(0, 60) === saved.bride) return false;
+  return Boolean(
+    saved.groomParents || saved.brideParents || saved.groomFamily || saved.brideFamily || saved.date || saved.venue || saved.address || saved.phone || saved.guests.length,
+  );
+}
+
+/** A clean card for a new couple: only the chosen design, music and language stay. */
+export function cardForNewCouple(saved: VivahInvite, start: VivahStart | null): VivahInvite {
+  const { look, tone, nameStyle, effect, music, videoSec } = saved;
+  return applyStart({ ...emptyInvite(saved.lang), look: look === 'photo' ? 'jharokha' : look, tone, nameStyle, effect, music, videoSec }, start);
+}
+
 /** A ceremony's date: the one typed, else the day that follows from the wedding date. */
 export function ritualDate(inv: VivahInvite, r: VivahRitual): string {
   if (r.date) return r.date;

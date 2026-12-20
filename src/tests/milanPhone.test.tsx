@@ -81,12 +81,15 @@ describe('Marriage Match phone redesign (Dec 2026)', () => {
       localStorage.setItem('divyajyoti_lang', lng);
       const html = renderToStaticMarkup(
         <I18nProvider>
-          <MilanWelcome language={lng} onFill={() => {}} onSample={() => {}} onWedding={() => {}} onGoodDays={() => {}} onKundali={() => {}} onAcharya={() => {}} />
+          <MilanWelcome language={lng} formatNumber={String} saved={[{ id: 'a', label: 'A ♡ B', score: '18–26' }]} onOpenSaved={() => {}} onRemoveSaved={() => {}} onFill={() => {}} onSample={() => {}} onWedding={() => {}} onGoodDays={() => {}} onKundali={() => {}} onAcharya={() => {}} />
         </I18nProvider>
       );
       expect(html).toContain('data-testid="milan-phone-welcome"');
       expect(html).toContain('data-testid="milan-phone-fill"');
       expect(html).toContain('data-testid="milan-try-sample-btn"');
+      // Saved couples can be found again after "New"; an unknown birth time keeps its range.
+      expect(html).toContain('data-testid="milan-phone-saved"');
+      expect(html).toContain('18–26/36');
       for (const id of ['shows', 'card-start', 'card-vivah', 'card-sagai', 'card-save_date', 'card-reception', 'days', 'kundali', 'acharya']) expect(html, id).toContain(`data-testid="milan-welcome-${id}"`);
       expect(html).not.toMatch(/₹/);
     }
