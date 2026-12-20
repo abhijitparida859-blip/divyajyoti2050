@@ -191,7 +191,6 @@ export type StudioStep = 1 | 2 | 3 | 4;
 const OCCASION_SCENE: Partial<Record<WishOccasionId, string>> = {
   gita_suvichar: '13_tulsi_chaura',
   birthday: '03_marigold_arch',
-  wedding_invite: '04_rose_jharokha',
   anniversary: '17_moonlit_jasmine',
   festival: '20_kalash_aarti',
   griha_pravesh: '08_hibiscus_temple',
@@ -204,7 +203,6 @@ const OCCASION_SCENE: Partial<Record<WishOccasionId, string>> = {
 const OCCASION_NOTE: Partial<Record<WishOccasionId, TrilingualString>> = {
   birthday: { or: 'ନାମ ଓ ଫଟୋ ସହ', hi: 'नाम और फ़ोटो के साथ', en: 'With name and photo' },
   anniversary: { or: 'ଯୋଡ଼ିଙ୍କ ନାମ ସହ', hi: 'जोड़े के नाम के साथ', en: "With the couple's names" },
-  wedding_invite: { or: 'ତାରିଖ, ସମୟ, ସ୍ଥାନ', hi: 'तारीख, समय, जगह', en: 'Date, time, place' },
   festival: { or: 'ଯେକୌଣସି ପର୍ବ', hi: 'कोई भी त्योहार', en: 'Any festival' },
   griha_pravesh: { or: 'ନୂଆ ଘରର ନିମନ୍ତ୍ରଣ', hi: 'नए घर का न्योता', en: 'New home invitation' },
 };
@@ -1412,7 +1410,24 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             <section className={sectionCls}>
               <h3 className={sectionTitle}>{L('ବିଶେଷ ଅବସର', 'ख़ास मौके', 'Special occasions')}</h3>
               <div data-testid="royal-occasion-strip" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {ROYAL_WISH_OCCASIONS.filter((item) => item.id !== 'panchang' && item.id !== 'gita_suvichar').map((item) => {
+                {/* The old wedding invitation is gone from here (owner, 21 Dec 2026): weddings open the Vivah card maker */}
+                <button
+                  type="button"
+                  data-testid="poster-open-vivah-studio"
+                  onClick={() => openVivahStudio()}
+                  className="text-left rounded-2xl overflow-hidden border border-dj-accent/50 cursor-pointer active:scale-[0.98] bg-dj-bg"
+                >
+                  <span className="block h-[4.5rem]">
+                    <ScenicThumb frame={sceneOf('04_rose_jharokha') || PHOTO_SCENIC_FRAMES[0]} className="rounded-none" />
+                  </span>
+                  <span className="block px-2.5 pt-1.5 text-[0.875rem] font-semibold text-dj-text leading-snug">
+                    {L('ବିବାହ କାର୍ଡ ଓ ଭିଡିଓ', 'विवाह कार्ड और वीडियो', 'Wedding card and video')}
+                  </span>
+                  <span className="block px-2.5 pb-2 text-[0.75rem] text-dj-muted leading-snug min-h-[1.25rem]">
+                    {L('ନୂଆ ବିବାହ କାର୍ଡ ତିଆରି', 'नया विवाह कार्ड मेकर', 'The new wedding card maker')}
+                  </span>
+                </button>
+                {ROYAL_WISH_OCCASIONS.filter((item) => item.id !== 'panchang' && item.id !== 'gita_suvichar' && item.id !== 'wedding_invite').map((item) => {
                   const active = occasion === item.id;
                   const frame = sceneOf(OCCASION_SCENE[item.id]) || PHOTO_SCENIC_FRAMES[0];
                   const note = OCCASION_NOTE[item.id];
@@ -1630,57 +1645,6 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                     placeholder={L('କନ୍ୟାଙ୍କ ନାମ', 'वधू का नाम', 'Bride / partner 2 name')}
                     className={inputCls}
                   />
-                  {occasion === 'wedding_invite' && (
-                    <>
-                      <button
-                        type="button"
-                        data-testid="poster-open-vivah-studio"
-                        onClick={() =>
-                          openVivahStudio({ groom: partnerOneName.trim() || undefined, bride: partnerTwoName.trim() || undefined })
-                        }
-                        className="sm:col-span-2 flex min-h-[2.75rem] items-center justify-between gap-2 rounded-xl border border-dj-accent/40 bg-dj-accent/10 px-3 py-2 text-left text-[0.8125rem] font-semibold text-dj-text"
-                      >
-                        <span>
-                          {L(
-                            'ପୂରା ବିବାହ ନିମନ୍ତ୍ରଣ: ୪ ପୃଷ୍ଠା, ଭିଡିଓ, ପ୍ରତି ଅତିଥିଙ୍କ ନାମ',
-                            'पूरा विवाह निमंत्रण: 4 पन्ने, वीडियो, हर मेहमान का नाम',
-                            'Full wedding invitation: 4 pages, video, each guest by name'
-                          )}
-                        </span>
-                        <span aria-hidden="true" className="text-dj-accent">›</span>
-                      </button>
-                      <input
-                        type="text"
-                        value={partnerOneParents}
-                        onChange={(e) => setPartnerOneParents(e.target.value)}
-                        placeholder={L('ବରଙ୍କ ବାପା-ମା (ଇଚ୍ଛାଧୀନ)', 'वर के माता-पिता (वैकल्पिक)', "Groom's parents (optional)")}
-                        className={inputCls}
-                      />
-                      <input
-                        type="text"
-                        value={partnerTwoParents}
-                        onChange={(e) => setPartnerTwoParents(e.target.value)}
-                        placeholder={L('କନ୍ୟାଙ୍କ ବାପା-ମା (ଇଚ୍ଛାଧୀନ)', 'वधू के माता-पिता (वैकल्पिक)', "Bride's parents (optional)")}
-                        className={inputCls}
-                      />
-                      <input
-                        type="text"
-                        data-testid="poster-wedding-functions-input"
-                        value={weddingFunctions}
-                        onChange={(e) => setWeddingFunctions(e.target.value)}
-                        placeholder={L('କାର୍ଯ୍ୟକ୍ରମ (ହଳଦୀ • ବରଯାତ୍ରୀ • ଭୋଜି)', 'कार्यक्रम (हल्दी • बारात • भोज)', 'Events (Haldi • Baraat • Reception)')}
-                        className={inputCls}
-                      />
-                      <input
-                        type="text"
-                        data-testid="poster-dresscode-input"
-                        value={dressCode}
-                        onChange={(e) => setDressCode(e.target.value)}
-                        placeholder={L('ପୋଷାକ (ଇଚ୍ଛାଧୀନ)', 'पहनावा (वैकल्पिक)', 'Dress code (optional)')}
-                        className={inputCls}
-                      />
-                    </>
-                  )}
                   <input
                     type="text"
                     value={eventHashtag}
