@@ -3,9 +3,8 @@ import { useI18n } from '../../localization/i18n';
 import {
   cleanAndConvertSpokenName,
   getLocalizedNativeName,
-  transliterateName,
 } from '../../localization/nameTransliteration';
-import { toggleVoiceNameRecognition } from '../../localization/voiceNameCapture';
+import { PersonNameField } from '../common/PersonNameField';
 import { PlaceLocation } from '../../core/jataka/odisha_geography_db';
 import { parseDateTimeWithTimezone } from '../../core/jataka/kundali_engine';
 import { resolveBirthTzOffset } from '../../core/geo/birthTimeZone';
@@ -28,8 +27,6 @@ import {
   ChevronUp,
   SlidersHorizontal,
   Camera,
-  Mic,
-  MicOff,
   X,
 } from 'lucide-react';
 
@@ -162,7 +159,6 @@ export const JatakaInputForm: React.FC<Props> = ({
   const { t, formatNumber, tRashi, language } = useI18n();
   const dateInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
-  const recognitionRef = useRef<any>(null);
   const [internalMobileOpen, setInternalMobileOpen] = useState(false);
   const mobileFormOpen = mobileOpen ?? internalMobileOpen;
   const setMobileFormOpen = (val: boolean | ((prev: boolean) => boolean)) => {
@@ -170,8 +166,6 @@ export const JatakaInputForm: React.FC<Props> = ({
     if (onMobileOpenChange) onMobileOpenChange(next);
     else setInternalMobileOpen(next);
   };
-  const [isListeningName, setIsListeningName] = useState(false);
-  const [voiceFeedback, setVoiceFeedback] = useState('');
   // "Time not known": the chart is made for 12 noon and a note says what that changes.
   const [timeUnknown, setTimeUnknown] = useState(false);
   const prevLangRef = useRef(language);
@@ -187,18 +181,6 @@ export const JatakaInputForm: React.FC<Props> = ({
       }
     }
   }, [language, nativeName, setNativeName]);
-
-  useEffect(() => {
-    return () => {
-      try {
-        recognitionRef.current?.abort?.();
-      } catch {
-        /* ignore */
-      }
-    };
-  }, []);
-
-  const trilingualName = useMemo(() => transliterateName(nativeName), [nativeName]);
 
   const timeTokens = (needTime ? '00:00:00' : birthTimeStr).split(':').map(n => Number(n));
   const hours = Number.isFinite(timeTokens[0]) && timeTokens[0] >= 0 && timeTokens[0] <= 23 ? Math.trunc(timeTokens[0]) : 6;
@@ -229,22 +211,6 @@ export const JatakaInputForm: React.FC<Props> = ({
     } catch {
       /* ignore corrupt file */
     }
-  };
-
-  const handleToggleVoiceName = () => {
-    toggleVoiceNameRecognition({
-      language,
-      isListening: isListeningName,
-      recognitionRef,
-      onListeningChange: setIsListeningName,
-      onNameCaptured: setNativeName,
-      onFeedback: (msg, autoClearMs) => {
-        setVoiceFeedback(msg);
-        if (autoClearMs) {
-          setTimeout(() => setVoiceFeedback(''), autoClearMs);
-        }
-      },
-    });
   };
 
   const solarInfo = useMemo(() => {
@@ -563,75 +529,15 @@ export const JatakaInputForm: React.FC<Props> = ({
                 {language === 'or' ? 'ତ୍ରୈଭାଷିକ' : language === 'hi' ? 'त्रैभाषिक' : 'Trilingual'}
               </span>
             </label>
-            <div className="relative flex items-center">
-              <input
-                data-testid="jataka-native-name-input"
-                type="text"
-                value={nativeName}
-                maxLength={80}
-                autoComplete="off"
-                placeholder={
-                  language === 'or'
-                    ? 'ନାମ ଲେଖନ୍ତୁ ବା 🎤 କୁହନ୍ତୁ'
-                    : language === 'hi'
-                    ? 'नाम लिखें या 🎤 बोलें'
-                    : 'Type or 🎤 speak name'
-                }
-                onChange={(e) => setNativeName(e.target.value.replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 80))}
-                onBlur={() => {
-                  if (nativeName.trim()) {
-                    const converted = cleanAndConvertSpokenName(nativeName, language);
-                    if (converted && converted !== nativeName) {
-                      setNativeName(converted);
-                    }
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && nativeName.trim()) {
-                    const converted = cleanAndConvertSpokenName(nativeName, language);
-                    if (converted && converted !== nativeName) {
-                      setNativeName(converted);
-                    }
-                  }
-                }}
-                className="w-full min-h-[40px] bg-dj-surface border border-dj-line focus:border-dj-accent rounded-xl pl-3.5 pr-11 py-2 text-sm text-dj-text font-bold placeholder-dj-muted focus:outline-none transition-colors"
-              />
-              <button
-                type="button"
-                data-testid="jataka-voice-name-btn"
-                onClick={handleToggleVoiceName}
-                title={
-                  language === 'or'
-                    ? 'ଯେକୌଣସି ଭାଷାରେ ନାମ କୁହନ୍ତୁ — ଓଡ଼ିଆରେ ଲେଖାଯିବ'
-                    : language === 'hi'
-                    ? 'किसी भी भाषा में नाम बोलें — हिंदी में लिखा जाएगा'
-                    : 'Speak name in any language — writes in English'
-                }
-                className={`absolute right-1.5 p-1.5 rounded-lg border transition-all cursor-pointer ${
-                  isListeningName
-                    ? 'bg-dj-bad text-dj-on-accent border-dj-bad animate-pulse shadow-lg'
-                    : 'bg-dj-accent/20 hover:bg-dj-accent text-dj-accent hover:text-dj-on-accent border-dj-accent/35'
-                }`}
-              >
-                {isListeningName ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-              </button>
-            </div>
-            {voiceFeedback && (
-              <div className="mt-1.5 text-[0.6875rem] font-bold text-dj-good bg-dj-good/10 border border-dj-good/30 rounded-lg px-2.5 py-1">
-                {voiceFeedback}
-              </div>
-            )}
-            {nativeName.trim().length > 0 && (
-              <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-dj-surface border border-dj-line text-[0.6875rem] text-dj-text flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="text-dj-accent font-semibold">{getLocalizedNativeName(nativeName, language)}</span>
-                {trilingualName.en && trilingualName.en !== getLocalizedNativeName(nativeName, language) && (
-                  <>
-                    <span className="text-dj-muted">•</span>
-                    <span className="text-dj-muted">{trilingualName.en}</span>
-                  </>
-                )}
-              </div>
-            )}
+            <PersonNameField
+              language={language}
+              value={nativeName}
+              onChange={(n) => setNativeName(n)}
+              maxLength={80}
+              label={language === 'or' ? 'ଜାତକଙ୍କ ନାମ' : language === 'hi' ? 'जातक का नाम' : 'Native Name'}
+              inputTestId="jataka-native-name-input"
+              micTestId="jataka-voice-name-btn"
+            />
 
             {/* Optional Native Portrait Photo Picker (Prints on A4 PDF & WhatsApp Status Card!) */}
             {setNativePhotoUrl && (

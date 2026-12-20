@@ -2,7 +2,8 @@ import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useSt
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import { cleanAndConvertSpokenName, getLocalizedNativeName } from '../../localization/nameTransliteration';
-import { toggleVoiceNameRecognition, VoiceTargetLang } from '../../localization/voiceNameCapture';
+import type { VoiceTargetLang } from '../../localization/voiceNameCapture';
+import { PersonNameField } from '../common/PersonNameField';
 import { calculateBirthChart, parseDateTimeWithTimezone } from '../../core/jataka/kundali_engine';
 import { resolveBirthTzOffset } from '../../core/geo/birthTimeZone';
 import { formatSignDMS } from '../../core/jataka/jataka_localization';
@@ -52,7 +53,7 @@ import {
   Printer, Download, CalendarDays,
   Orbit, ScrollText, Loader2,
   ArrowLeftRight, BookmarkPlus, RotateCcw, Trash2, Grid, BookOpen,
-  Mic, MicOff, ChevronLeft, ChevronRight,
+  ChevronLeft, ChevronRight,
 } from 'lucide-react';
 
 const sanitizeName = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 60);
@@ -220,21 +221,6 @@ const localizePartnerDisplayName = (raw: string, role: 'groom' | 'bride', lang: 
   return getLocalizedNativeName(trimmed, langKey) || trimmed;
 };
 
-const getPartnerPlaceholder = (role: 'groom' | 'bride', lang: string): string => {
-  if (role === 'groom') {
-    return lang === 'or'
-      ? 'ଯଥା: ଆରବ ଶର୍ମା • 🎤 କୁହନ୍ତୁ'
-      : lang === 'hi'
-      ? 'नाम लिखें या 🎤 बोलें (स्वतः हिंदी में)'
-      : 'Type or 🎤 speak groom name';
-  }
-  return lang === 'or'
-    ? 'ଯଥା: ଅନନ୍ୟା ବର୍ମା • 🎤 କୁହନ୍ତୁ'
-    : lang === 'hi'
-    ? 'नाम लिखें या 🎤 बोलें (स्वतः हिंदी में)'
-    : 'Type or 🎤 speak bride name';
-};
-
 const getLocalizedPlaceLabel = (loc: PlaceLocation, lang: string): string => {
   const langKey = (lang === 'or' || lang === 'hi' ? lang : 'en') as 'en' | 'hi' | 'or';
   const raw = loc.name[langKey] || loc.name.en;
@@ -399,10 +385,6 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
 
   const targetLang: VoiceTargetLang = language === 'or' || language === 'hi' ? language : 'en';
   const prevLangRef = useRef<string>(language);
-  const partnerRecognitionRef = useRef<any>(null);
-  const voiceFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [listeningPartner, setListeningPartner] = useState<'groom' | 'bride' | null>(null);
-  const [partnerVoiceFeedback, setPartnerVoiceFeedback] = useState<{ who: 'groom' | 'bride'; text: string } | null>(null);
 
   useEffect(() => {
     if (prevLangRef.current !== language) {
@@ -419,50 +401,6 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       });
     }
   }, [language, targetLang]);
-
-  useEffect(() => {
-    return () => {
-      if (voiceFeedbackTimerRef.current) clearTimeout(voiceFeedbackTimerRef.current);
-      try {
-        partnerRecognitionRef.current?.abort?.();
-      } catch {
-        /* ignore cleanup errors */
-      }
-    };
-  }, []);
-
-  const handleTogglePartnerVoice = (who: 'groom' | 'bride') => {
-    if (listeningPartner && listeningPartner !== who && partnerRecognitionRef.current) {
-      try {
-        partnerRecognitionRef.current.stop();
-      } catch {
-        /* ignore */
-      }
-    }
-    const setter = who === 'groom' ? setGroom : setBride;
-    toggleVoiceNameRecognition({
-      language: targetLang,
-      isListening: listeningPartner === who,
-      recognitionRef: partnerRecognitionRef,
-      onListeningChange: (listening) => setListeningPartner(listening ? who : null),
-      onNameCaptured: (convertedName) => {
-        const clean = sanitizeName(convertedName);
-        if (clean) {
-          setIsSampleCouple(false);
-          setter(prev => ({ ...prev, name: clean }));
-        }
-      },
-      onFeedback: (msg, autoClearMs) => {
-        if (voiceFeedbackTimerRef.current) clearTimeout(voiceFeedbackTimerRef.current);
-        setPartnerVoiceFeedback(msg ? { who, text: msg } : null);
-        if (msg && autoClearMs) {
-          voiceFeedbackTimerRef.current = setTimeout(() => {
-            setPartnerVoiceFeedback(curr => (curr?.who === who ? null : curr));
-          }, autoClearMs);
-        }
-      },
-    });
-  };
 
   const [chartStyle, setChartStyle] = useState<MilanChartStyle>(() =>
     inferRegionalChartStyle(groom.loc.state?.en || '')
@@ -1593,8 +1531,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
             accent: 'sky',
             val: groom,
             localizedVal: groomDisplayName,
-            placeholderVal: getPartnerPlaceholder('groom', language),
-            set: setGroom,
+                  set: setGroom,
           },
           {
             who: 'bride' as const,
@@ -1605,8 +1542,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
             accent: 'pink',
             val: bride,
             localizedVal: brideDisplayName,
-            placeholderVal: getPartnerPlaceholder('bride', language),
-            set: setBride,
+                  set: setBride,
           },
         ]).map(p => (
             <div
@@ -1651,76 +1587,18 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
               <div className="grid grid-cols-1 sm:grid-cols-[1.35fr_1fr] gap-3">
                 <div>
                   <label className="mb-1.5 block text-[11px] font-semibold text-dj-text/85">{t('name_label')}</label>
-                  <div className="relative flex items-center">
-                    <input
-                      type="text"
-                      data-testid={p.who === 'groom' ? 'milan-groom-name-input' : 'milan-bride-name-input'}
-                      value={p.val.name}
-                      placeholder={p.placeholderVal}
-                      maxLength={60}
-                      autoComplete="off"
-                      onChange={e => {
-                        setIsSampleCouple(false);
-                        p.set(prev => ({ ...prev, name: sanitizeName(e.target.value) }));
-                      }}
-                      onBlur={() => {
-                        if (p.val.name.trim()) {
-                          const converted = sanitizeName(cleanAndConvertSpokenName(p.val.name, targetLang));
-                          if (converted && converted !== p.val.name) {
-                            p.set(prev => ({ ...prev, name: converted }));
-                          }
-                        }
-                      }}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter' && p.val.name.trim()) {
-                          const converted = sanitizeName(cleanAndConvertSpokenName(p.val.name, targetLang));
-                          if (converted && converted !== p.val.name) {
-                            p.set(prev => ({ ...prev, name: converted }));
-                          }
-                        }
-                      }}
-                      className="w-full rounded-xl border border-dj-line bg-dj-surface-2 pl-3.5 pr-11 py-2.5 text-xs font-bold text-dj-text shadow-inner outline-none transition placeholder:text-dj-muted focus:border-dj-accent/50 focus:ring-2 focus:ring-dj-accent/10"
-                    />
-                    <button
-                      type="button"
-                      data-testid={p.who === 'groom' ? 'milan-voice-name-groom-btn' : 'milan-voice-name-bride-btn'}
-                      onClick={() => handleTogglePartnerVoice(p.who)}
-                      title={
-                        language === 'or'
-                          ? 'ଫୋନ୍ ମାଇକ୍ ରେ ନାମ କୁହନ୍ତୁ — ଆପେଆପେ ଓଡ଼ିଆରେ ଲେଖାଯିବ'
-                          : language === 'hi'
-                          ? 'माइक पर नाम बोलें — स्वतः हिंदी में लिखा जाएगा'
-                          : 'Speak name on phone mic — writes in active app language'
-                      }
-                      aria-label={
-                        language === 'or'
-                          ? 'ଭଏସ୍ ନାମ ଇନପୁଟ୍'
-                          : language === 'hi'
-                          ? 'माइक द्वारा नाम दर्ज करें'
-                          : 'Voice Name Input'
-                      }
-                      className={`absolute right-1.5 p-1.5 rounded-lg border transition-all cursor-pointer ${
-                        listeningPartner === p.who
-                          ? 'bg-rose-500 text-white border-rose-300 animate-pulse shadow-lg'
-                          : 'bg-amber-500/20 hover:bg-amber-400 text-dj-accent hover:text-slate-950 border-amber-400/35'
-                      }`}
-                    >
-                      {listeningPartner === p.who ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                  {partnerVoiceFeedback?.who === p.who && (
-                    <div className="mt-1.5 text-[0.6875rem] font-bold text-dj-good bg-emerald-500/10 border border-emerald-400/30 rounded-lg px-2 py-1">
-                      {partnerVoiceFeedback.text}
-                    </div>
-                  )}
-                  {p.val.name.trim() && p.localizedVal.trim() !== p.val.name.trim() && (
-                    <div className="mt-1 flex items-center gap-1 text-[0.6875rem] font-semibold text-dj-accent/90">
-                      <Sparkles className="h-2.5 w-2.5 shrink-0" />
-                      <span className="truncate">
-                        {language === 'or' ? 'ଓଡ଼ିଆରେ:' : language === 'hi' ? 'हिन्दी में:' : 'Display:'} <strong>{p.localizedVal}</strong>
-                      </span>
-                    </div>
-                  )}
+                  <PersonNameField
+                    language={targetLang}
+                    value={p.val.name}
+                    onChange={name => {
+                      setIsSampleCouple(false);
+                      p.set(prev => ({ ...prev, name: sanitizeName(name) }));
+                    }}
+                    maxLength={60}
+                    label={p.label}
+                    inputTestId={p.who === 'groom' ? 'milan-groom-name-input' : 'milan-bride-name-input'}
+                    micTestId={p.who === 'groom' ? 'milan-voice-name-groom-btn' : 'milan-voice-name-bride-btn'}
+                  />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[11px] font-semibold text-dj-text/85">

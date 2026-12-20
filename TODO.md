@@ -91,7 +91,7 @@ One page is finished before the next begins. Details of each piece are in the li
    Later: remove the old wedding invite inside Greetings (owner leans to removing it, ask once before).
    Acharya Studio is new on `feature/acharya-studio` (own page with photo, services, QR, signature; after the Milan merge).
    Left: the same page in the Kundali PDF (with the Kundali page work), the details in the Drive backup.
-   Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026).
+   Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026). Names (typed or spoken) show spellings to tap, same date; the mic and the voice typing window still need a check on a real phone.
    First page of Kundali Milan is new on the same branch (20 Dec 2026): the high-effort check is done (gun numbers, unknown birth time, saved couples, wedding card of a second couple); the merge waits for the owner's word.
    Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of

@@ -190,6 +190,7 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.view.View;
 import android.view.WindowManager;
@@ -256,6 +257,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 1004;
     // Backup to the user's own Google Drive (src/core/backup/googleDrive.ts)
     private static final int DRIVE_AUTH_REQUEST_CODE = 1005;
+    private static final int VOICE_REQUEST_CODE = 1010;
+    private String pendingVoiceRequestId;
     private static final String DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
     private String pendingDriveRequestId = null;
     /** Intent extra: open this page (hash) of the app, e.g. "todo" from a Planner alarm. */
@@ -332,6 +335,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidDriveBridge(), "AndroidDriveBridge");
         webView.addJavascriptInterface(new AndroidReviewBridge(), "AndroidReviewBridge");
         webView.addJavascriptInterface(new AndroidWidgetBridge(), "AndroidWidgetBridge");
+        webView.addJavascriptInterface(new AndroidVoiceBridge(), "AndroidVoiceBridge");
         webView.addJavascriptInterface(new AndroidCrashBridge(), "AndroidCrashBridge");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -1419,6 +1423,35 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         runOnUiThread(() -> webView.evaluateJavascript(script, null));
     }
 
+    // Says a name: the phone's own voice typing window, up to five guesses. That window holds the
+    // microphone, so the app needs no microphone permission for it and never gets the sound.
+    public class AndroidVoiceBridge {
+        @JavascriptInterface
+        public void listen(final String requestId, final String languageTag) {
+            runOnUiThread(() -> {
+                pendingVoiceRequestId = requestId;
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag);
+                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+                try {
+                    startActivityForResult(intent, VOICE_REQUEST_CODE);
+                } catch (Exception e) {
+                    notifyVoice(null, "unavailable");
+                }
+            });
+        }
+    }
+
+    private void notifyVoice(List<String> results, String error) {
+        final String id = pendingVoiceRequestId == null ? "" : pendingVoiceRequestId;
+        pendingVoiceRequestId = null;
+        final JSONArray list = new JSONArray(results == null ? new ArrayList<String>() : results);
+        final String script = "if (window.__djOnVoice) { window.__djOnVoice("
+            + JSONObject.quote(id) + ", " + list.toString() + ", " + JSONObject.quote(error) + "); }";
+        runOnUiThread(() -> webView.evaluateJavascript(script, null));
+    }
+
     public class AndroidAdBridge {
         @JavascriptInterface
         public boolean isLaunchAdReady() {
@@ -1522,6 +1555,12 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
             fileUploadCallback.onReceiveValue(results);
             fileUploadCallback = null;
+        } else if (requestCode == VOICE_REQUEST_CODE) {
+            if (resultCode == RESULT_OK && data != null) {
+                notifyVoice(data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS), "");
+            } else {
+                notifyVoice(null, resultCode == RESULT_CANCELED ? "cancelled" : "failed");
+            }
         } else if (requestCode == DRIVE_AUTH_REQUEST_CODE) {
             String id = pendingDriveRequestId;
             if (resultCode != RESULT_OK || data == null) {
