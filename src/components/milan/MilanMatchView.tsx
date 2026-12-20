@@ -20,6 +20,7 @@ import {
   MilanPrintSheet,
   MilanRegionalChakraSvg,
 } from './MilanPrintSheet';
+import { MilanPdfStudio, MILAN_PDF_EDITIONS, milanShareLink } from './MilanPdfStudio';
 import { MilanSynastry3D } from './MilanSynastry3D';
 import { MilanDatePicker, MilanTimePicker, MilanLocationSearch } from './MilanPickers';
 import { MILAN_HUBS, MILAN_SCREEN_TOOLS, MilanPhoneHome, MilanWelcome, hubOfMilanTool, type MilanHubId, type MilanToolId } from './MilanPhoneHome';
@@ -32,6 +33,7 @@ import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
+import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
 import { fitMilanPages } from '../../core/ui/sheetFit';
@@ -39,11 +41,11 @@ import { BirthClockChoice } from '../jataka/BirthClockChoice';
 import { BookScreen, bookActionClass } from '../book/BookScreen';
 import {
   Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
-  Users, Heart, Star, Crown, MessageCircle, Send, Mail,
+  Users, Heart, Star, Crown, Send,
   Printer, Download, CalendarDays,
   Orbit, ScrollText, Loader2,
   ArrowLeftRight, BookmarkPlus, RotateCcw, Trash2, Grid, BookOpen,
-  Building2, Palette, Mic, MicOff, ChevronLeft, ChevronRight,
+  Mic, MicOff, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 
 const sanitizeName = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 60);
@@ -265,7 +267,7 @@ const PDF_THEME_SWATCHES: {
 
 export const MilanMatchView: React.FC = () => {
   const { t, formatNumber, tNakshatra, tRashi, tGraha, tVerdict, language } = useI18n();
-  useCommerce();
+  const commerce = useCommerce();
   const [portalMounted, setPortalMounted] = useState(false);
   useEffect(() => {
     setPortalMounted(true);
@@ -597,7 +599,10 @@ export const MilanMatchView: React.FC = () => {
   // ---- Share, Viral Couple Card, Rewarded Ad & Pandit Pack states ----
   const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [isViralCardOpen, setIsViralCardOpen] = useState(false);
-  const [panditPanelOpen, setPanditPanelOpen] = useState(false);
+  /** Print was asked for while the sheets were not on screen: print as soon as the book has them. */
+  const [printWhenReady, setPrintWhenReady] = useState(false);
+  /** The last PDF this browser could only save, kept so one more tap can send it. */
+  const [savedPdf, setSavedPdf] = useState<{ blob: Blob; fileName: string } | null>(null);
   const [rewardModal, setRewardModal] = useState<{
     open: boolean;
     passKey: string;
@@ -661,8 +666,11 @@ export const MilanMatchView: React.FC = () => {
     openVivahStudio(isSampleCouple ? undefined : { groom: groom.name.trim() || undefined, bride: bride.name.trim() || undefined });
   const currentPdfAccess = entitlementService.getMilanPdfAccess(pdfEdition, milanPairKey);
   const panditQuota = entitlementService.getKundaliPanditQuota();
+  // The same two places as on the Kundali page: the PDF reads the acharya profile while prints are unlimited
+  const brandProfile = panditQuota.hasUnlimited ? commerce.acharyaBranding : panditQuota.profile;
+  const updateBrand = (patch: Partial<typeof brandProfile>) =>
+    panditQuota.hasUnlimited ? entitlementService.updateAcharyaBranding(patch) : entitlementService.updateKundaliPanditProfile(patch);
 
-  const editionPageCount = pdfEdition === 'summary_1p' ? 1 : pdfEdition === 'love_2p' ? 2 : 4;
 
   const shareTitle = language === 'or'
     ? `କୁଣ୍ଡଳୀ ଯୋଟକ ମେଳକ — ${result.groomName} ଓ ${result.brideName}`
@@ -670,8 +678,6 @@ export const MilanMatchView: React.FC = () => {
     ? `कुण्डली मिलान — ${result.groomName} एवं ${result.brideName}`
     : `Kundali Milan — ${result.groomName} & ${result.brideName}`;
 
-  const enc = encodeURIComponent;
-  const openExternal = (u: string) => window.open(u, '_blank', 'noopener,noreferrer');
 
   // ---- PDF (html2canvas + jsPDF multi-page 1P/2P/4P A4 render with resilient auto-fit & lazy mount) ----
   const findSheet = (): HTMLElement | null =>
@@ -863,7 +869,6 @@ export const MilanMatchView: React.FC = () => {
   const triggerPanditPackPurchase = async () => {
     const res = await entitlementService.purchasePlan('kundali_pandit_print_5');
     if (res.success) {
-      setPanditPanelOpen(true);
       setToastMsg(
         language === 'or'
           ? '✓ ପଣ୍ଡିତ / ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ୫-ପ୍ରିଣ୍ଟ ପ୍ୟାକ୍ (₹୯୯) ସକ୍ରିୟ ହେଲା!'
@@ -924,10 +929,39 @@ export const MilanMatchView: React.FC = () => {
   // The Android app prints through its own bridge; window.print() does nothing there
   const printNow = () => triggerNativeOrBrowserPrint(pdfName().replace(/\.pdf$/, ''), () => window.print());
   const executePrint = () => {
-    if (!requireEditionEntitlement(printNow)) return;
+    if (!requireEditionEntitlement(executePrint)) return;
+    // The printer gets the sheets of the open book; without them the paper stays blank
+    if (!document.querySelector('.dj-book-source .milan-sheet-page')) {
+      setPrintWhenReady(true);
+      setIsPrintOpen(true);
+      return;
+    }
     consumePanditIfNeeded();
     printNow();
   };
+  useEffect(() => {
+    if (!printWhenReady) return;
+    if (!isPrintOpen) {
+      setPrintWhenReady(false);
+      return;
+    }
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const sheets = document.querySelectorAll('.dj-book-source .milan-sheet-page').length;
+      const pictures = Array.from(document.querySelectorAll<HTMLImageElement>('.dj-book-source img'));
+      if (sheets > 0 && (tries > 20 || pictures.every(img => img.complete))) {
+        window.clearInterval(timer);
+        setPrintWhenReady(false);
+        consumePanditIfNeeded();
+        printNow();
+      } else if (++tries > 60) {
+        window.clearInterval(timer);
+        setPrintWhenReady(false);
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [printWhenReady, isPrintOpen]);
 
   const downloadPdf = async () => {
     if (pdfBusy !== 'none') return;
@@ -939,10 +973,10 @@ export const MilanMatchView: React.FC = () => {
       consumePanditIfNeeded();
       setToastMsg(
         language === 'or'
-          ? `✓ ${formatNumber(editionPageCount)}-ପୃଷ୍ଠା ରାଜକୀୟ ଯୋଟକ PDF ଡାଉନଲୋଡ୍ ହେଲା!`
+          ? '✓ ମେଳକ PDF ସେଭ୍ ହେଲା'
           : language === 'hi'
-          ? `✓ ${formatNumber(editionPageCount)}-पृष्ठ शाही कुण्डली मिलान PDF डाउनलोड हुआ!`
-          : `✓ ${editionPageCount}-Page Royal Kundali Milan PDF downloaded!`
+          ? '✓ मिलान PDF सेव हो गई'
+          : '✓ Match PDF saved'
       );
       setTimeout(() => setToastMsg(null), 3500);
     } catch (err) {
@@ -960,78 +994,25 @@ export const MilanMatchView: React.FC = () => {
     }
   };
 
-  const sharePdfVia = async (channel: 'native' | 'whatsapp' | 'telegram' | 'gmail') => {
+  const canSendFile = (file: File): boolean => {
+    const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { canShare?: (d: unknown) => boolean }) : null;
+    return Boolean(nav && typeof nav.share === 'function' && nav.canShare?.({ files: [file] }));
+  };
+  const asPdfFile = (f: { blob: Blob; fileName: string }) => new File([f.blob], f.fileName, { type: 'application/pdf' });
+
+  /** One "Send" for every app: the phone's own list holds WhatsApp, Telegram, Gmail and the rest. */
+  const sharePdf = async () => {
     if (pdfBusy !== 'none') return;
-    if (!requireEditionEntitlement(() => { void sharePdfVia(channel); })) return;
+    if (!requireEditionEntitlement(() => { void sharePdf(); })) return;
     setPdfBusy('share');
+    setSavedPdf(null);
     try {
       const pdf = await generateMilanPdf();
-      const fileName = pdfName();
-      const blob = pdf.output('blob');
-      const file = new File([blob], fileName, { type: 'application/pdf' });
-      consumePanditIfNeeded();
-      const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
-      const canShareFile =
-        typeof navigator !== 'undefined' &&
-        typeof navigator.share === 'function' &&
-        Boolean(nav.canShare?.({ files: [file] }));
-
-      const isTouchMobile = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-      const inAndroidApp = typeof window !== 'undefined' && 'AndroidShareBridge' in window;
-      if (inAndroidApp || (canShareFile && (channel === 'native' || isTouchMobile))) {
-        const result = await sharePdfBlob({ blob, fileName, title: shareTitle, caption: shareTitle });
-        if (result !== 'downloaded') return;
-      } else {
-        await savePdfBlob(blob, fileName);
-      }
-      const pdfAttachNote =
-        language === 'or'
-          ? `📄 ${shareTitle}\n(ସମ୍ପୂର୍ଣ୍ଣ ${formatNumber(editionPageCount)}-ପୃଷ୍ଠା ରାଜକୀୟ PDF ଫାଇଲ୍ "${fileName}" ସଂଲଗ୍ନ କରାଯାଇଛି)`
-          : language === 'hi'
-          ? `📄 ${shareTitle}\n(संपूर्ण ${formatNumber(editionPageCount)}-पृष्ठ शाही PDF फ़ाइल "${fileName}" संलग्न है)`
-          : `📄 ${shareTitle}\n(Full ${editionPageCount}-Page Royal PDF "${fileName}" attached)`;
-
-      if (channel === 'whatsapp') {
-        openExternal(`https://api.whatsapp.com/send?text=${enc(pdfAttachNote)}`);
-        setToastMsg(
-          language === 'or'
-            ? `✓ PDF "${fileName}" ଡାଉନଲୋଡ୍ ହେଲା! WhatsApp ରେ ସିଧା ଫାଇଲ୍ ଆଟାଚ୍ କରି ପଠାନ୍ତୁ।`
-            : language === 'hi'
-            ? `✓ PDF "${fileName}" डाउनलोड हुआ! WhatsApp में सीधे फ़ाइल अटैच कर भेजें।`
-            : `✓ Exact PDF "${fileName}" downloaded! Attach it in WhatsApp to send.`
-        );
-      } else if (channel === 'telegram') {
-        openExternal(`https://t.me/share/url?url=${enc(' ')}&text=${enc(pdfAttachNote)}`);
-        setToastMsg(
-          language === 'or'
-            ? `✓ PDF "${fileName}" ଡାଉନଲୋଡ୍ ହେଲା! Telegram ରେ ସିଧା ଫାଇଲ୍ ଆଟାଚ୍ କରି ପଠାନ୍ତୁ।`
-            : language === 'hi'
-            ? `✓ PDF "${fileName}" डाउनलोड हुआ! Telegram में सीधे फ़ाइल अटैच कर भेजें।`
-            : `✓ Exact PDF "${fileName}" downloaded! Attach it in Telegram to send.`
-        );
-      } else if (channel === 'gmail') {
-        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${enc(shareTitle)}&body=${enc(pdfAttachNote)}`;
-        const win = window.open(gmailUrl, '_blank', 'noopener,noreferrer');
-        if (!win) {
-          window.location.href = `mailto:?subject=${enc(shareTitle)}&body=${enc(pdfAttachNote)}`;
-        }
-        setToastMsg(
-          language === 'or'
-            ? `✓ PDF "${fileName}" ଡାଉନଲୋଡ୍ ହେଲା! Gmail ରେ ଫାଇଲ୍ ଆଟାଚ୍ କରି ପଠାନ୍ତୁ।`
-            : language === 'hi'
-            ? `✓ PDF "${fileName}" डाउनलोड हुआ! Gmail में फ़ाइल अटैच कर भेजें।`
-            : `✓ Exact PDF "${fileName}" downloaded! Attach it in Gmail to send.`
-        );
-      } else {
-        setToastMsg(
-          language === 'or'
-            ? `✓ ${formatNumber(editionPageCount)}-ପୃଷ୍ଠା PDF "${fileName}" ଡାଉନଲୋଡ୍ ହେଲା! ଏବେ ଯେକୌଣସି ଆପ୍‌ରେ ସେୟାର କରନ୍ତୁ।`
-            : language === 'hi'
-            ? `✓ ${formatNumber(editionPageCount)}-पृष्ठ PDF "${fileName}" डाउनलोड हुआ! अब किसी भी ऐप में शेयर करें।`
-            : `✓ ${editionPageCount}-Page Royal PDF "${fileName}" ready to share!`
-        );
-      }
-      setTimeout(() => setToastMsg(null), 5000);
+      const made = { blob: pdf.output('blob'), fileName: pdfName() };
+      const result = await sharePdfBlob({ ...made, title: shareTitle, caption: shareTitle });
+      if (result !== 'cancelled') consumePanditIfNeeded();
+      // Only saved: the browser has no share list, or the PDF took longer than it allows after a tap
+      if (result === 'downloaded') setSavedPdf(made);
     } catch (err) {
       console.error('Share PDF failed:', err);
       setToastMsg(
@@ -1044,6 +1025,15 @@ export const MilanMatchView: React.FC = () => {
       setTimeout(() => setToastMsg(null), 3000);
     } finally {
       setPdfBusy('none');
+    }
+  };
+  const sendSavedPdf = async () => {
+    if (!savedPdf) return;
+    try {
+      await navigator.share({ files: [asPdfFile(savedPdf)], title: shareTitle, text: shareTitle });
+      setSavedPdf(null);
+    } catch {
+      /* closed by the user, or refused: the saved file and the app buttons stay */
     }
   };
 
@@ -1080,7 +1070,7 @@ export const MilanMatchView: React.FC = () => {
     : s === 'mixed' || s === 'Average' ? 'from-orange-500 to-amber-400'
     : 'from-rose-500 to-red-400';
 
-  const shareBtn = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-dj-surface-2 border border-dj-line hover:border-dj-accent/50 hover:bg-dj-line/40 text-dj-text text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+
 
   const T3 = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const manglikActive = result.doshaChecks.find(d => d.key === 'mangal');
@@ -1109,27 +1099,21 @@ export const MilanMatchView: React.FC = () => {
 
   const showOnboardingBanner = (!groom.name.trim() && !bride.name.trim()) || isSampleCouple;
 
-  const editionTabs: {
-    id: MilanPdfEdition;
-    badge: { or: string; hi: string; en: string };
-    priceTag: { or: string; hi: string; en: string };
-  }[] = [
-    {
-      id: 'summary_1p',
-      badge: { or: '୧P ସାରାଂଶ', hi: '१P सारांश', en: '1P Summary' },
-      priceTag: { or: 'ମାଗଣା (୧ ବିଜ୍ଞାପନ)', hi: 'मुफ्त (१ विज्ञापन)', en: 'Free (1 Ad)' },
-    },
-    {
-      id: 'love_2p',
-      badge: { or: '୨P ପ୍ରେମ ବିବାହ', hi: '२P प्रेम विवाह', en: '2P Love marriage' },
-      priceTag: { or: '₹୨୯ ରିପୋର୍ଟ', hi: '₹२९ रिपोर्ट', en: '₹29 Report' },
-    },
-    {
-      id: 'grantha_4p',
-      badge: { or: '୪P ରାଜକୀୟ ଗ୍ରନ୍ଥ', hi: '४P शाही ग्रंथ', en: '4P Full Grantha' },
-      priceTag: { or: '₹୭୯ ସମ୍ପୂର୍ଣ୍ଣ', hi: '₹७९ संपूर्ण', en: '₹79 Complete' },
-    },
-  ];
+  const pickEdition = (id: MilanPdfEdition) => {
+    setPdfEdition(id);
+    setSavedPdf(null);
+    if (id === 'love_2p') setPdfTheme('rose_prem');
+  };
+  const planPrice = (sku: 'milan_love_cert_29' | 'pdf_milan_3p' | 'kundali_pandit_print_5') => {
+    const plan = getPlanBySku(sku);
+    return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
+  };
+  const editionTag = (id: MilanPdfEdition): { text: string; ready: boolean } | null => {
+    if (isAppAllFree()) return null;
+    if (entitlementService.getMilanPdfAccess(id, milanPairKey).allowed) return { text: T3('✓ ଖୋଲା ଅଛି', '✓ खुला है', '✓ Unlocked'), ready: true };
+    if (id === 'summary_1p') return { text: T3('୧ ବିଜ୍ଞାପନ ଦେଖି ମାଗଣା', '१ विज्ञापन देखकर मुफ़्त', 'Free with 1 ad'), ready: false };
+    return { text: planPrice(id === 'love_2p' ? 'milan_love_cert_29' : 'pdf_milan_3p'), ready: false };
+  };
 
   const secOnboarding = (
     <>
@@ -1334,241 +1318,36 @@ export const MilanMatchView: React.FC = () => {
     </>
   );
 
-  const exportColumn = (
-          <div className="min-w-0 md:col-span-2 xl:col-span-1 space-y-3">
-            <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-dj-accent/20 bg-dj-surface-2 p-3.5 sm:flex-row sm:justify-between">
-              <div className="text-center sm:text-left">
-                <div className="mb-0.5 text-[0.6875rem] font-bold uppercase tracking-[0.18em] text-dj-muted">{t('total_score')}</div>
-                <div className="font-serif text-2xl sm:text-3xl font-extrabold leading-none text-dj-accent">
-                  {formatNumber(result.totalScore)} <span className="text-sm font-medium text-dj-muted">/ {formatNumber(36)}</span>
-                  <span className="ml-1.5 text-xs font-sans font-bold text-dj-accent/80">({formatNumber(result.percentage)}%)</span>
-                </div>
-              </div>
-              <div
-                className={`inline-flex max-w-full items-center justify-center rounded-full px-3.5 py-1.5 text-center text-[0.6875rem] font-black leading-tight shadow-lg sm:text-[11px] ${
-                  matchMode === 'love'
-                    ? 'bg-gradient-to-r from-pink-500 via-rose-400 to-amber-300 text-cosmic-950'
-                    : `bg-gradient-to-r ${sevColor(result.verdict)} text-cosmic-950 uppercase`
-                }`}
-              >
-                {tVerdict(result.verdict)}
-              </div>
-            </div>
-
-            {/* 3 PDF Edition Selector Pills (Free 1P Ad • ₹29 2P Love • ₹79 4P Grantha) */}
-            <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-dj-line bg-dj-surface-2 p-1.5">
-              {editionTabs.map(ed => {
-                const active = pdfEdition === ed.id;
-                const unlocked = entitlementService.getMilanPdfAccess(ed.id, milanPairKey).allowed;
-                return (
-                  <button
-                    key={ed.id}
-                    type="button"
-                    data-testid={`milan-edition-${ed.id}`}
-                    onClick={() => {
-                      setPdfEdition(ed.id);
-                      if (ed.id === 'love_2p') setPdfTheme('rose_prem');
-                    }}
-                    className={`rounded-xl px-2 py-1.5 text-center transition cursor-pointer border ${
-                      active
-                        ? 'border-dj-accent bg-dj-accent/20 text-dj-accent shadow'
-                        : 'border-transparent bg-dj-surface-2 text-dj-text/85 hover:bg-dj-line/30'
-                    }`}
-                  >
-                    <div className="text-[0.6875rem] font-black truncate">{pick(ed.badge)}</div>
-                    <div className={`text-[0.6875rem] font-bold truncate ${unlocked ? 'text-dj-good' : 'text-dj-accent/90'}`}>
-                      {unlocked
-                        ? (language === 'or' ? '✓ ଅନଲକ୍' : language === 'hi' ? '✓ अनलॉक' : '✓ Ready')
-                        : pick(ed.priceTag)}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Primary Action CTAs */}
-            <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start xl:justify-end">
-              <button
-                type="button"
-                onClick={downloadPdf}
-                disabled={pdfBusy !== 'none'}
-                className="group relative flex min-h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 via-cosmic-gold to-yellow-400 px-4 py-2 text-[11px] font-black uppercase tracking-wide text-cosmic-950 shadow-lg shadow-amber-500/20 transition-all hover:shadow-amber-500/40 hover:scale-[1.02] active:scale-95 sm:text-xs cursor-pointer"
-              >
-                {pdfBusy === 'download' ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-cosmic-950" />
-                ) : (
-                  <Download className="w-4 h-4 relative text-cosmic-950" />
-                )}
-                <span>
-                  {pdfBusy === 'download'
-                    ? (language === 'or' ? 'ତିଆରି ହେଉଛି...' : language === 'hi' ? 'बन रहा है...' : 'Building...')
-                    : currentPdfAccess.allowed
-                    ? (language === 'or' ? 'PDF ଡାଉନଲୋଡ୍' : language === 'hi' ? 'PDF डाउनलोड' : 'Download PDF')
-                    : pdfEdition === 'summary_1p'
-                    ? (language === 'or' ? 'ମାଗଣା ୧P PDF' : language === 'hi' ? 'मुफ्त १P PDF' : 'Free 1P PDF')
-                    : pdfEdition === 'love_2p'
-                    ? (language === 'or' ? '₹୨୯ ପ୍ରେମ PDF' : language === 'hi' ? '₹२९ प्रेम PDF' : '₹29 Love PDF')
-                    : (language === 'or' ? '₹୭୯ ଗ୍ରନ୍ଥ PDF' : language === 'hi' ? '₹७९ ग्रंथ PDF' : '₹79 Grantha PDF')}
-                </span>
-                <span className="text-[0.6875rem] font-bold px-1.5 py-0.5 rounded bg-black/15 text-cosmic-950">
-                  A4 · {formatNumber(editionPageCount)}P
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsPrintOpen(true)}
-                className="group relative flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text shadow-lg transition-all hover:border-dj-accent/30 hover:bg-dj-line/40 active:scale-95 cursor-pointer"
-              >
-                <BookOpen className="w-4 h-4 text-dj-accent" />
-                <span>{language === 'or' ? 'ବହି ଭଳି ଦେଖନ୍ତୁ' : language === 'hi' ? 'किताब में देखें' : 'See as a book'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={executePrint}
-                className="group relative flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text shadow-lg transition-all hover:border-dj-accent/40 hover:bg-dj-line/40 active:scale-95 cursor-pointer"
-              >
-                <Printer className="w-4 h-4 text-dj-accent" />
-                <span>{language === 'or' ? 'ପ୍ରିଣ୍ଟ' : language === 'hi' ? 'प्रिंट' : 'Print'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => sharePdfVia('native')}
-                disabled={pdfBusy !== 'none'}
-                className="group relative flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-3 py-2 text-xs font-bold text-cosmic-950 shadow-lg shadow-emerald-500/20 transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-60 cursor-pointer"
-              >
-                {pdfBusy === 'share' ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-cosmic-950" />
-                ) : (
-                  <Send className="w-4 h-4 text-cosmic-950" />
-                )}
-                <span>{language === 'or' ? 'ସେୟାର PDF' : language === 'hi' ? 'शेयर PDF' : 'Share PDF'}</span>
-              </button>
-            </div>
-
-            {/* Direct Share Row + Pandit ₹99 Pack Button */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-dj-line/[0.08] pt-2.5 md:justify-start xl:justify-end">
-              <button type="button" disabled={pdfBusy !== 'none'} className={shareBtn} onClick={() => sharePdfVia('whatsapp')}>
-                <MessageCircle className="w-3.5 h-3.5 text-dj-good" />
-                <span>WhatsApp PDF</span>
-              </button>
-              <button type="button" disabled={pdfBusy !== 'none'} className={shareBtn} onClick={() => sharePdfVia('telegram')}>
-                <Send className="w-3.5 h-3.5 text-dj-info" />
-                <span>Telegram PDF</span>
-              </button>
-              <button type="button" disabled={pdfBusy !== 'none'} className={shareBtn} onClick={() => sharePdfVia('gmail')}>
-                <Mail className="w-3.5 h-3.5 text-dj-bad" />
-                <span>Gmail PDF</span>
-              </button>
-              <button
-                type="button"
-                data-testid="milan-pandit-pack-btn"
-                onClick={() => setPanditPanelOpen(v => !v)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 hover:bg-amber-500/25 text-dj-accent text-[11px] font-extrabold transition-all cursor-pointer"
-              >
-                <Building2 className="w-3.5 h-3.5 text-dj-accent" />
-                <span>
-                  {panditQuota.hasUnlimited
-                    ? (language === 'or' ? 'ଆଚାର୍ଯ୍ୟ ଷ୍ଟୁଡିଓ' : language === 'hi' ? 'आचार्य स्टूडियो' : 'Acharya Studio')
-                    : panditQuota.remaining > 0
-                    ? (language === 'or'
-                        ? `ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)}/${formatNumber(panditQuota.total)})`
-                        : language === 'hi'
-                        ? `पंडित पैक (${formatNumber(panditQuota.remaining)}/${formatNumber(panditQuota.total)})`
-                        : `Pandit Pack (${panditQuota.remaining}/${panditQuota.total})`)
-                    : (language === 'or' ? 'ପଣ୍ଡିତ ୫-ପ୍ରିଣ୍ଟ ₹୯୯' : language === 'hi' ? 'पंडित ५-प्रिंट ₹९९' : 'Pandit 5-Pack ₹99')}
-                </span>
-              </button>
-            </div>
-          </div>
-  );
-
-  const panditPanel = (
-    <>
-        {/* Collapsible Pandit / Marriage-Bureau Co-Branded Print Studio Panel */}
-        {panditPanelOpen && (
-          <div
-            data-testid="milan-pandit-studio-panel"
-            className="mt-4 rounded-2xl border border-amber-400/35 bg-dj-surface-2 p-4 space-y-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h4 className="text-xs sm:text-sm font-black text-dj-accent flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-dj-accent" />
-                  {isAppAllFree()
-                    ? (language === 'or' ? 'ପଣ୍ଡିତ / ଜ୍ୟୋତିଷ / ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ପ୍ରିଣ୍ଟ ଷ୍ଟୁଡିଓ' : language === 'hi' ? 'पंडित / ज्योतिष / मैरिज ब्यूरो प्रिंट स्टूडियो' : 'Pandit / Astrologer / Marriage-Bureau Print Studio')
-                    : language === 'or'
-                    ? 'ପଣ୍ଡିତ / ଜ୍ୟୋତିଷ / ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ୫-ପ୍ରିଣ୍ଟ ଷ୍ଟୁଡିଓ (₹୯୯)'
-                    : language === 'hi'
-                    ? 'पंडित / ज्योतिष / मैरिज ब्यूरो ५-प्रिंट स्टूडियो (₹९९)'
-                    : 'Pandit / Astrologer / Marriage-Bureau 5-Match Print Studio (₹99)'}
-                </h4>
-                <p className="text-[0.6875rem] text-dj-text/85">
-                  {language === 'or'
-                    ? 'PDF ଓ ପ୍ରିଣ୍ଟରେ ଆପଣଙ୍କ ସଂସ୍ଥା ନାମ, ଫୋନ୍ ଓ ସ୍କାନ୍-ଯୋଗ୍ୟ QR ସହ ଦିବ୍ୟଜ୍ୟୋତି ଆପ୍ ଚିହ୍ନ ରହିବ'
-                    : language === 'hi'
-                    ? 'PDF व प्रिंट पर आपके केंद्र का नाम, फ़ोन व स्कैन-योग्य QR के साथ दिव्यज्योति ऐप का चिह्न रहेगा'
-                    : 'Prints your Marriage Bureau / Jyotish Kendra name, phone & scannable QR alongside the DivyaJyoti app mark'}
-                </p>
-              </div>
-              {!panditQuota.hasUnlimited && (
-                <button
-                  type="button"
-                  onClick={triggerPanditPackPurchase}
-                  className="rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 px-3.5 py-2 text-xs font-black text-cosmic-950 shadow hover:scale-[1.02] transition cursor-pointer"
-                >
-                  {language === 'or'
-                    ? `+୫ ପ୍ରିଣ୍ଟ କିଣନ୍ତୁ ₹୯୯ (ବାକି: ${formatNumber(panditQuota.remaining)})`
-                    : language === 'hi'
-                    ? `+५ प्रिंट लें ₹९९ (शेष: ${formatNumber(panditQuota.remaining)})`
-                    : `Buy +5 Match Prints ₹99 (Left: ${panditQuota.remaining})`}
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              <input
-                type="text"
-                maxLength={50}
-                value={panditQuota.profile.studioName}
-                onChange={e => entitlementService.updateKundaliPanditProfile({ studioName: e.target.value, enabled: true })}
-                placeholder={language === 'or' ? 'ଜ୍ୟୋତିଷ କେନ୍ଦ୍ର / ବ୍ୟୁରୋ ନାମ' : language === 'hi' ? 'ज्योतिष केंद्र / ब्यूरो नाम' : 'Marriage Bureau / Studio Name'}
-                className="rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text outline-none focus:border-amber-400"
-              />
-              <input
-                type="text"
-                maxLength={45}
-                value={panditQuota.profile.astrologerName}
-                onChange={e => entitlementService.updateKundaliPanditProfile({ astrologerName: e.target.value, enabled: true })}
-                placeholder={language === 'or' ? 'ପଣ୍ଡିତ / ଆଚାର୍ଯ୍ୟଙ୍କ ନାମ' : language === 'hi' ? 'पंडित / आचार्य का नाम' : 'Pandit / Counselor Name'}
-                className="rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text outline-none focus:border-amber-400"
-              />
-              <input
-                type="text"
-                maxLength={25}
-                value={panditQuota.profile.phone}
-                onChange={e => entitlementService.updateKundaliPanditProfile({ phone: e.target.value, enabled: true })}
-                placeholder={language === 'or' ? 'WhatsApp / ଫୋନ୍ ନମ୍ବର' : language === 'hi' ? 'WhatsApp / फ़ोन नंबर' : 'WhatsApp / Phone Number'}
-                className="rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text outline-none focus:border-amber-400"
-              />
-              <input
-                type="text"
-                maxLength={60}
-                value={panditQuota.profile.address}
-                onChange={e => entitlementService.updateKundaliPanditProfile({ address: e.target.value, enabled: true })}
-                placeholder={language === 'or' ? 'ସହର ଓ ରାଜ୍ୟ' : language === 'hi' ? 'शहर व राज्य' : 'City & State'}
-                className="rounded-xl border border-dj-line bg-dj-surface-2 px-3 py-2 text-xs font-bold text-dj-text outline-none focus:border-amber-400"
-              />
-            </div>
-          </div>
-        )}
-    </>
+  const secPdf = (
+    <MilanPdfStudio
+      language={language as 'or' | 'hi' | 'en'}
+      formatNumber={formatNumber}
+      edition={pdfEdition}
+      onEdition={pickEdition}
+      editionTag={editionTag}
+      theme={pdfTheme}
+      themes={PDF_THEME_SWATCHES}
+      onTheme={(id) => { setPdfTheme(id); setSavedPdf(null); }}
+      busy={pdfBusy}
+      onBook={() => setIsPrintOpen(true)}
+      onSave={() => void downloadPdf()}
+      onShare={() => void sharePdf()}
+      onPrint={executePrint}
+      saved={savedPdf ? { canSend: canSendFile(asPdfFile(savedPdf)) } : null}
+      onSendSaved={() => void sendSavedPdf()}
+      onOpenApp={(app) => window.open(milanShareLink(app, shareTitle), '_blank', 'noopener,noreferrer')}
+      brand={brandProfile}
+      onBrand={updateBrand}
+      brandPack={panditQuota.hasUnlimited ? null : {
+        text: `${T3('ନିଜ ନାମ ସହ ୫ ପ୍ରିଣ୍ଟ', 'अपने नाम वाले ५ प्रिंट', '5 prints with your name')} ${planPrice('kundali_pandit_print_5')} (${T3('ବାକି', 'बाकी', 'left')}: ${formatNumber(panditQuota.remaining)})`,
+        onBuy: () => void triggerPanditPackPurchase(),
+      }}
+    />
   );
 
   const secHero = (
     <>
-      {/* ============ HERO SCORE & EXPORT STUDIO ============ */}
+      {/* ============ HERO SCORE ============ */}
       <div
         className={`relative isolate overflow-hidden rounded-[2rem] border p-4 shadow-[0_24px_70px_-30px_rgba(217,119,6,0.42)] sm:p-6 lg:p-8 ${
           matchMode === 'love' ? 'border-pink-400/35' : 'border-dj-accent/30'
@@ -1580,7 +1359,7 @@ export const MilanMatchView: React.FC = () => {
               : 'radial-gradient(circle at 86% 12%, rgb(var(--dj-accent) / 0.14), rgb(var(--dj-accent) / 0) 44%), radial-gradient(circle at 18% 92%, rgb(var(--dj-pink) / 0.1), rgb(var(--dj-pink) / 0) 48%), rgb(var(--dj-surface))',
         }}
       >
-        <div className="relative grid grid-cols-1 items-center gap-5 md:grid-cols-[minmax(0,1fr)_minmax(210px,0.78fr)] md:gap-x-6 md:gap-y-5 xl:grid-cols-[minmax(0,1fr)_200px_minmax(315px,0.95fr)] xl:gap-7">
+        <div className="relative grid grid-cols-1 items-center gap-5 md:grid-cols-[minmax(0,1fr)_minmax(210px,0.78fr)] md:gap-x-6 md:gap-y-5">
           <div className="min-w-0 text-center md:text-left">
             <div className="mb-3 flex items-center justify-center gap-2 text-[0.6875rem] font-bold uppercase tracking-[0.2em] text-dj-accent sm:text-xs md:justify-start">
               <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-dj-accent/30 bg-dj-accent/15 shadow-inner">
@@ -1597,9 +1376,9 @@ export const MilanMatchView: React.FC = () => {
               </span>
             </div>
             <h2 className="flex flex-col items-center gap-1.5 break-words text-3xl font-black leading-tight text-dj-text sm:text-4xl md:flex-row md:flex-wrap md:items-center md:gap-2.5">
-              <span className="max-w-full bg-gradient-to-r from-sky-300 to-sky-100 bg-clip-text text-transparent">{result.groomName}</span>
+              <span className="max-w-full text-dj-info">{result.groomName}</span>
               <Heart className="h-5 w-5 text-dj-pink fill-pink-400/30 sm:h-6 sm:w-6" />
-              <span className="max-w-full bg-gradient-to-r from-pink-300 to-rose-100 bg-clip-text text-transparent">{result.brideName}</span>
+              <span className="max-w-full text-dj-pink">{result.brideName}</span>
             </h2>
             <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-dj-text/85 md:mx-0">
               {t('milan_subtitle')}
@@ -1616,6 +1395,7 @@ export const MilanMatchView: React.FC = () => {
             </div>
             {/* Manglik and Nadi at a glance */}
             <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[0.6875rem] font-bold md:justify-start">
+              <span className={`rounded-lg bg-gradient-to-r ${sevColor(result.verdict)} px-2.5 py-1 text-cosmic-950`}>{tVerdict(result.verdict)}</span>
               {phoneChips.map(c => (
                 <span key={c.id} className={`rounded-lg border border-dj-line px-2.5 py-1 ${c.tone === 'good' ? 'bg-dj-good/15 text-dj-good' : c.tone === 'bad' ? 'bg-dj-bad/15 text-dj-bad' : 'bg-dj-surface-2 text-dj-muted'}`}>{c.label}</span>
               ))}
@@ -1670,10 +1450,7 @@ export const MilanMatchView: React.FC = () => {
             </div>
           </div>
 
-          {exportColumn}
         </div>
-
-        {panditPanel}
       </div>
     </>
   );
@@ -1708,29 +1485,6 @@ export const MilanMatchView: React.FC = () => {
             <RotateCcw className="h-3.5 w-3.5 text-dj-accent" />
             <span>{language === 'or' ? 'ନୂଆ / ଖାଲି କରନ୍ତୁ' : language === 'hi' ? 'नया / साफ़ करें' : 'Clear / New'}</span>
           </button>
-        </div>
-
-        {/* 4 PDF Color Theme Swatches */}
-        <div data-testid="milan-pdf-theme-picker" className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-dj-muted mr-1">
-            <Palette className="w-3.5 h-3.5 text-dj-accent" />
-            {language === 'or' ? 'PDF ରଙ୍ଗ:' : language === 'hi' ? 'PDF रंग:' : 'PDF Theme:'}
-          </span>
-          {PDF_THEME_SWATCHES.map(sw => (
-            <button
-              key={sw.id}
-              type="button"
-              onClick={() => setPdfTheme(sw.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.6875rem] font-bold border transition cursor-pointer ${
-                pdfTheme === sw.id
-                  ? 'border-dj-accent bg-dj-accent/15 text-dj-accent shadow'
-                  : 'border-dj-line bg-dj-surface-2 text-dj-text/85 hover:border-dj-line'
-              }`}
-            >
-              <span className={`h-2.5 w-2.5 rounded-full bg-gradient-to-br ${sw.dot}`} />
-              <span>{pick(sw.label)}</span>
-            </button>
-          ))}
         </div>
 
         {savedMatches.length > 0 && (
@@ -2628,35 +2382,10 @@ export const MilanMatchView: React.FC = () => {
       case 'planets': return <>{timeUnknownNote}{secPlanets}</>;
       case 'sky3d': return <>{timeUnknownNote}{secSky3d}</>;
       case 'muhurta': return secMuhurta;
-      case 'report': return <>{exportColumn}{panditPanel}{phonePdfThemes}</>;
+      case 'report': return secPdf;
       default: return null;
     }
   };
-
-  const phonePdfThemes = (
-    <div data-testid="milan-pdf-theme-picker" className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
-      <div className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-dj-muted">
-        <Palette className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-        {T3('PDF ରଙ୍ଗ', 'PDF के रंग', 'PDF colours')}
-      </div>
-      <div className="grid grid-cols-2 gap-1.5">
-        {PDF_THEME_SWATCHES.map(sw => (
-          <button
-            key={sw.id}
-            type="button"
-            aria-pressed={pdfTheme === sw.id}
-            onClick={() => setPdfTheme(sw.id)}
-            className={`flex min-h-[2.75rem] items-center gap-2 rounded-xl border px-2.5 text-left text-[0.8125rem] font-semibold ${
-              pdfTheme === sw.id ? 'border-dj-accent bg-dj-accent/15 text-dj-accent' : 'border-dj-line bg-dj-surface text-dj-text'
-            }`}
-          >
-            <span className={`h-4 w-4 shrink-0 rounded-full bg-gradient-to-br ${sw.dot}`} />
-            <span className="truncate">{pick(sw.label)}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 
   const coupleSubtitle = `${groomDisplayName} ♡ ${brideDisplayName}`;
   const toolScreen = (() => {
@@ -2811,6 +2540,7 @@ export const MilanMatchView: React.FC = () => {
           {secMode}
           {secLaunchpad}
           {secHero}
+          {secPdf}
           {secToolbar}
           {secForms}
           {secChakras}
@@ -2866,7 +2596,7 @@ export const MilanMatchView: React.FC = () => {
               {pdfBusy !== 'none' ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden="true" /> : <Download className="h-5 w-5 shrink-0" aria-hidden="true" />}
               {language === 'or' ? 'PDF ସେଭ୍' : language === 'hi' ? 'PDF सेव' : 'Save PDF'}
             </button>
-            <button type="button" onClick={() => void sharePdfVia('native')} disabled={pdfBusy !== 'none'} className={bookActionClass()}>
+            <button type="button" onClick={() => void sharePdf()} disabled={pdfBusy !== 'none'} className={bookActionClass()}>
               <Send className="h-5 w-5 shrink-0" aria-hidden="true" />
               {language === 'or' ? 'ପଠାନ୍ତୁ' : language === 'hi' ? 'भेजें' : 'Send'}
             </button>
@@ -2876,18 +2606,15 @@ export const MilanMatchView: React.FC = () => {
         panel={
           <div className="space-y-3">
             <div className="grid gap-2 sm:grid-cols-3">
-              {editionTabs.map(ed => (
+              {MILAN_PDF_EDITIONS.map(ed => (
                 <button
                   key={ed.id}
                   type="button"
                   aria-pressed={pdfEdition === ed.id}
-                  onClick={() => {
-                    setPdfEdition(ed.id);
-                    if (ed.id === 'love_2p') setPdfTheme('rose_prem');
-                  }}
+                  onClick={() => pickEdition(ed.id)}
                   className={`min-h-[3rem] rounded-2xl border-2 px-3 text-left text-sm font-semibold cursor-pointer ${pdfEdition === ed.id ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'}`}
                 >
-                  {pick(ed.badge)}
+                  {pick(ed.title)}
                 </button>
               ))}
             </div>

@@ -59,7 +59,7 @@ One page is finished before the next begins. Details of each piece are in the li
    the Panchang page is done apart from the open questions below.
    Mala, Meditation, Palm, Compass, Journey, Family Tithi: checked by the cloud session (`docs/cloud/*.md`),
    reviewed locally, joined on `feature/cloud-pages-check` and merged into `main` with the owner's yes (20 Dec 2026).
-   Kundali Milan: the cloud's work (`docs/cloud/milan.md`) is reviewed and corrected on `feature/milan-check`
+   Kundali Milan: the cloud's work (`docs/cloud/milan.md`) is reviewed and corrected, and its PDF and sharing part is new, on `feature/milan-check`
    (20 Dec 2026); it removed scores and remedies without a source, so merging needs the owner's yes. Wedding card and video: a plan only, not approved.
    Owner still to decide: (a) the day the state keeps or the calculated day for Pongal and Rama Navami,
    (b) holidays of other religions, (c) which of the suggested new features of the Panchang tools to build.
