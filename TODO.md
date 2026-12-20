@@ -60,7 +60,7 @@ One page is finished before the next begins. Details of each piece are in the li
    Mala, Meditation, Palm, Compass, Journey, Family Tithi: checked by the cloud session (`docs/cloud/*.md`),
    reviewed locally, joined on `feature/cloud-pages-check` and merged into `main` with the owner's yes (20 Dec 2026).
    Kundali Milan: the cloud's work (`docs/cloud/milan.md`) is reviewed and corrected, and its PDF and sharing part is new, on `feature/milan-check`
-   (20 Dec 2026); it removed scores and remedies without a source, so merging needs the owner's yes. Wedding card and video: a plan only, not approved.
+   (20 Dec 2026); it removed scores and remedies without a source, so merging needs the owner's yes. Wedding card and video: rebuilt, see item 3.
    Owner still to decide: (a) the day the state keeps or the calculated day for Pongal and Rama Navami,
    (b) holidays of other religions, (c) which of the suggested new features of the Panchang tools to build.
 3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:
@@ -77,6 +77,10 @@ One page is finished before the next begins. Details of each piece are in the li
    1 / 3 / 6 / 12 months. One match = one couple: every PDF of it again and one wrong name or date put right cost nothing.
    Acharya Studio is new on `feature/acharya-studio` (own page with photo, services, QR, signature; after the Milan merge).
    Left: the same page in the Kundali PDF (with the Kundali page work), the details in the Drive backup.
+   Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026, pulled forward by the owner). Prices suggested, waiting for
+   the owner's yes: photo card free with the small app name; card pack (no app name, all looks, PDF, moving card, every guest) ₹49;
+   card + video ₹149; one payment for one wedding, 6 months, date or place change free. Ads: none while a card is made or sent; one
+   rewarded ad of the user's own choice for one moving card; a small strip only under the list of guests.
    Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.

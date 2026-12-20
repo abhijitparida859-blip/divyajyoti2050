@@ -10,10 +10,17 @@ import { fitsInQr } from '../qr/offlineQrGenerator';
 import type { Language } from '../../localization/i18n';
 
 export type VivahOccasion = 'vivah' | 'sagai' | 'save_date' | 'reception';
-export type VivahLookId = 'jharokha' | 'rajwadi' | 'pastel' | 'alpana' | 'mandir' | 'pattachitra';
+export type VivahLookId = 'jharokha' | 'rajwadi' | 'pastel' | 'alpana' | 'mandir' | 'pattachitra' | 'mahal' | 'phool' | 'photo';
+/** Colours of a look: its own, and two more (vivahLooks.ts). */
+export type VivahTone = 0 | 1 | 2;
+/** Letters of the couple's names. */
+export type VivahNameStyle = 'serif' | 'royal' | 'soft';
+/** What moves over the moving card and the video. */
+export type VivahEffect = 'petals' | 'dust' | 'fireworks' | 'none';
 export type VivahPage = 'cover' | 'programme' | 'venue' | 'family';
 export type RitualId = 'tilak' | 'haldi' | 'mehendi' | 'sangeet' | 'baraat' | 'phere' | 'vidai' | 'reception';
-export type VideoLength = 15 | 30;
+export type VideoLength = 15 | 30 | 60;
+export const VIDEO_LENGTHS: readonly VideoLength[] = [15, 30, 60];
 
 export interface VivahRitual {
   id: RitualId;
@@ -31,6 +38,9 @@ export interface VivahInvite {
   /** Language the card is written in (the app language at first). */
   lang: Language;
   look: VivahLookId;
+  tone: VivahTone;
+  nameStyle: VivahNameStyle;
+  effect: VivahEffect;
   groom: string;
   bride: string;
   groomParents: string;
@@ -49,6 +59,8 @@ export interface VivahInvite {
   rituals: VivahRitual[];
   /** Guests, one card each ("शर्मा परिवार"). */
   guests: string[];
+  /** Guests whose card was handed to an app from here. */
+  sent: string[];
   music: string;
   videoSec: VideoLength;
 }
@@ -103,6 +115,9 @@ export function emptyInvite(lang: Language): VivahInvite {
     occasion: 'vivah',
     lang,
     look: 'jharokha',
+    tone: 0,
+    nameStyle: 'serif',
+    effect: 'petals',
     groom: '',
     bride: '',
     groomParents: '',
@@ -117,12 +132,15 @@ export function emptyInvite(lang: Language): VivahInvite {
     phone: '',
     rituals: emptyRituals(),
     guests: [],
+    sent: [],
     music: DEFAULT_VIVAH_MUSIC,
-    videoSec: 15,
+    videoSec: 30,
   };
 }
 
-const LOOK_IDS: VivahLookId[] = ['jharokha', 'rajwadi', 'pastel', 'alpana', 'mandir', 'pattachitra'];
+const LOOK_IDS: VivahLookId[] = ['jharokha', 'rajwadi', 'pastel', 'alpana', 'mandir', 'pattachitra', 'mahal', 'phool', 'photo'];
+const NAME_STYLES: VivahNameStyle[] = ['serif', 'royal', 'soft'];
+const EFFECTS: VivahEffect[] = ['petals', 'dust', 'fireworks', 'none'];
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
 
 /** Reads a stored draft; anything broken or missing falls back to blank. */
@@ -143,11 +161,16 @@ export function cleanInvite(raw: unknown, lang: Language): VivahInvite {
   });
   const date = str(o.date, 10);
   const lagna = str(o.lagna, 5);
+  const names = (v: unknown) => (Array.isArray(v) ? v.map((g) => str(g, 60).trim()).filter(Boolean).slice(0, MAX_GUESTS) : []);
+  const guests = names(o.guests);
   return {
     v: 1,
     occasion,
     lang: cardLang,
     look,
+    tone: o.tone === 1 || o.tone === 2 ? o.tone : 0,
+    nameStyle: NAME_STYLES.includes(o.nameStyle as VivahNameStyle) ? (o.nameStyle as VivahNameStyle) : base.nameStyle,
+    effect: EFFECTS.includes(o.effect as VivahEffect) ? (o.effect as VivahEffect) : base.effect,
     groom: str(o.groom, 60),
     bride: str(o.bride, 60),
     groomParents: str(o.groomParents, 120),
@@ -161,9 +184,10 @@ export function cleanInvite(raw: unknown, lang: Language): VivahInvite {
     mapQr: o.mapQr !== false,
     phone: str(o.phone, 20),
     rituals,
-    guests: Array.isArray(o.guests) ? (o.guests as unknown[]).map((g) => str(g, 60).trim()).filter(Boolean).slice(0, MAX_GUESTS) : [],
+    guests,
+    sent: names(o.sent).filter((g) => guests.includes(g)),
     music: str(o.music, 60) || DEFAULT_VIVAH_MUSIC,
-    videoSec: o.videoSec === 30 ? 30 : 15,
+    videoSec: VIDEO_LENGTHS.includes(o.videoSec as VideoLength) ? (o.videoSec as VideoLength) : base.videoSec,
   };
 }
 
@@ -336,6 +360,7 @@ export const CARD_WORDS = {
   family: { or: 'ଆଶୀର୍ବାଦ ଓ ସ୍ୱାଗତ', hi: 'आशीर्वाद व स्वागत', en: 'With Blessings' },
   groomSide: { or: 'ବର ପକ୍ଷ', hi: 'वर पक्ष', en: "Groom's family" },
   brideSide: { or: 'କନ୍ୟା ପକ୍ଷ', hi: 'वधू पक्ष', en: "Bride's family" },
+  map: { or: 'ରାସ୍ତା', hi: 'रास्ता', en: 'Directions' },
   scanMap: { or: 'କ୍ୟାମେରାରେ ସ୍କାନ କରନ୍ତୁ: ରାସ୍ତା ଖୋଲିବ', hi: 'कैमरे से स्कैन करें: रास्ता खुलेगा', en: 'Scan with your camera for directions' },
   contact: { or: 'ଯୋଗାଯୋଗ', hi: 'संपर्क', en: 'Contact' },
   blessing: {
@@ -393,3 +418,30 @@ export const fileSafe = (s: string): string =>
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 40) || 'card';
+
+/**
+ * The message that goes with the card: who, when, where and how to get there. Everything the family
+ * typed is in it, so a guest can read it even without opening the picture.
+ */
+export function inviteMessage(inv: VivahInvite, guest: string): string {
+  const { lang } = inv;
+  const g = guest.trim();
+  const dw = dateWords(inv.date, lang);
+  const map = venueMapUrl(inv);
+  return [
+    g ? dearLine(g, lang) : '',
+    `🌸 ${occasionTitle(inv)} 🌸`,
+    [inv.groom.trim(), inv.bride.trim()].filter(Boolean).join(` ${pick(CARD_WORDS.and, lang)} `),
+    '',
+    dw ? `📅 ${dw.long}` : '',
+    inv.lagna ? `🕉️ ${pick(CARD_WORDS.lagna, lang)}: ${clockWords(inv.lagna, lang)}` : '',
+    inv.venue.trim() ? `📍 ${[inv.venue.trim(), inv.address.trim()].filter(Boolean).join(', ')}` : '',
+    map && inv.venue.trim() ? `${pick(CARD_WORDS.map, lang)}: ${map}` : '',
+    inv.phone.trim() ? `📞 ${inv.phone.trim()}` : '',
+    '',
+    pick(CARD_WORDS.blessing, lang),
+  ]
+    .filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== ''))
+    .join('\n')
+    .trim();
+}

@@ -1,12 +1,11 @@
 // ============================================================================
-//  DRAWING THE WEDDING CARD AND ITS VIDEO (Canvas 2D, on the phone, no server)
-//  Card pages are 1080 × 1350 (4:5, the shape WhatsApp shows whole). The video is
-//  720 × 1280 (9:16) in six scenes: doors open → names → date and Lagna → ceremonies →
-//  venue → the guest's own name. Every word comes from the family's draft (vivahInvite.ts);
-//  the toran, arch, temple tower, kolam and flowers are drawn here by the app.
+//  DRAWING THE WEDDING CARD (Canvas 2D, on the phone, no server)
+//  Card pages are 1080 × 1350 (4:5, the shape WhatsApp shows whole). Every word comes from the
+//  family's draft (vivahInvite.ts); ornaments are in vivahDecor.ts, the painted scenes in
+//  core/social/sceneArt.ts, and the video in vivahVideo.ts.
 // ============================================================================
-import type { Language } from '../../localization/i18n';
-import { generateQrMatrix } from '../qr/offlineQrGenerator';
+import { paintScenePanorama, drawDiyaLamp } from '../social/sceneArt';
+import { PHOTO_SCENIC_FRAMES, type ScenicLandscapeKind } from '../social/scenicFramesCatalog';
 import {
   CARD_WORDS,
   activeRituals,
@@ -26,772 +25,691 @@ import {
   type VivahInvite,
   type VivahPage,
 } from './vivahInvite';
+import {
+  GOLD_FOIL,
+  SANS,
+  SERIF,
+  appMark,
+  archPath,
+  bouquet,
+  center,
+  clip,
+  cornerScroll,
+  dateBlock,
+  drawBand,
+  drawKalash,
+  drawPhoto,
+  drawQr,
+  drawToran,
+  drawTower,
+  fitFont,
+  foil,
+  glow,
+  goldFrame,
+  hexRgb,
+  lantern,
+  lotus,
+  mandala,
+  mandap,
+  mix,
+  nameFont,
+  ornamentLine,
+  pill,
+  ritualIcon,
+  roundRect,
+  vGrad,
+  wrap,
+  type Ctx,
+} from './vivahDecor';
 import { lookOf, type VivahLook } from './vivahLooks';
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;
-export const VIDEO_W = 720;
-export const VIDEO_H = 1280;
-export const VIDEO_SCENES = 6;
-
-const SERIF = '"Noto Serif Devanagari", "Noto Serif Oriya", "Noto Serif", Georgia, serif';
-const SANS = '"Noto Sans Devanagari", "Noto Sans Oriya", system-ui, sans-serif';
-const APP_MARK = 'DivyaJyoti';
-const DEAR = { or: 'ପ୍ରିୟ', hi: 'प्रिय', en: 'Dear' } as const;
-
-type Ctx = CanvasRenderingContext2D;
-
-// ── Small helpers ────────────────────────────────────────────────────────────
-
-function vGrad(ctx: Ctx, y0: number, y1: number, stops: readonly string[]): CanvasGradient {
-  const g = ctx.createLinearGradient(0, y0, 0, y1);
-  stops.forEach((c, i) => g.addColorStop(stops.length === 1 ? 0 : i / (stops.length - 1), c));
-  return g;
-}
-
-/** Sets the font at the largest size (max → min) that fits the width; returns that size. */
-function fitFont(ctx: Ctx, text: string, maxW: number, max: number, min: number, weight: string, family: string, style = ''): number {
-  let size = max;
-  for (; size > min; size -= 2) {
-    ctx.font = `${style} ${weight} ${size}px ${family}`.trim();
-    if (ctx.measureText(text).width <= maxW) return size;
-  }
-  ctx.font = `${style} ${weight} ${min}px ${family}`.trim();
-  return min;
-}
-
-/** Cuts a text that still does not fit at the smallest size, ending it with "…". */
-function clip(ctx: Ctx, text: string, maxW: number): string {
-  if (ctx.measureText(text).width <= maxW) return text;
-  const chars = Array.from(text);
-  while (chars.length > 1 && ctx.measureText(`${chars.join('')}…`).width > maxW) chars.pop();
-  return `${chars.join('')}…`;
-}
-
-function center(ctx: Ctx, text: string, x: number, y: number, maxW: number, max: number, min: number, weight: string, family: string, color: string, style = ''): number {
-  if (!text) return 0;
-  const size = fitFont(ctx, text, maxW, max, min, weight, family, style);
-  ctx.fillStyle = color;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(clip(ctx, text, maxW), x, y);
-  return size;
-}
-
-/** Splits words into lines no wider than maxW at the current font. */
-function wrap(ctx: Ctx, text: string, maxW: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = '';
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width <= maxW || !line) line = test;
-    else {
-      lines.push(line);
-      line = w;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
-function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-/** First letter of a label (keeps a vowel sign with its consonant). */
-function firstLetter(text: string): string {
-  const seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment: (s: string) => Iterable<{ segment: string }> } }).Segmenter;
-  if (seg) {
-    for (const s of new seg(undefined, { granularity: 'grapheme' }).segment(text)) return s.segment;
-  }
-  return Array.from(text)[0] || '';
-}
-
-function drawPhoto(ctx: Ctx, img: CanvasImageSource & { width: number; height: number }, cx: number, cy: number, r: number, ring: string) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.closePath();
-  ctx.clip();
-  const s = Math.max((2 * r) / img.width, (2 * r) / img.height);
-  ctx.drawImage(img, cx - (img.width * s) / 2, cy - (img.height * s) / 2, img.width * s, img.height * s);
-  ctx.restore();
-  ctx.lineWidth = Math.max(4, r * 0.06);
-  ctx.strokeStyle = ring;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.stroke();
-}
-
-function appMark(ctx: Ctx, w: number, h: number, color: string) {
-  ctx.font = `600 ${Math.round(w * 0.019)}px ${SANS}`;
-  ctx.fillStyle = color;
-  ctx.globalAlpha = 0.75;
-  ctx.textAlign = 'right';
-  ctx.fillText(APP_MARK, w - w * 0.035, h - h * 0.022);
-  ctx.globalAlpha = 1;
-}
-
-// ── Ornaments ────────────────────────────────────────────────────────────────
-
-const MARIGOLD = ['#f7c331', '#f39c12', '#e2591b'];
-
-/** Marigold swag across the top with hanging strands ending in mango leaves. */
-function drawToran(ctx: Ctx, x0: number, x1: number, y: number, unit: number, strands: number, len: number) {
-  const n = 46;
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const x = x0 + (x1 - x0) * t;
-    const yy = y + (1 - (2 * t - 1) ** 2) * unit * 3.6;
-    ctx.fillStyle = i % 2 ? MARIGOLD[1] : MARIGOLD[0];
-    ctx.beginPath();
-    ctx.arc(x, yy, unit, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const step = (x1 - x0) / (strands - 1);
-  for (let s = 0; s < strands; s++) {
-    const x = x0 + step * s;
-    const L = Math.max(2, Math.round(len - Math.abs(s - (strands - 1) / 2) * 0.9));
-    for (let k = 0; k < L; k++) {
-      ctx.fillStyle = k % 3 === 2 ? MARIGOLD[2] : k % 2 ? MARIGOLD[1] : MARIGOLD[0];
-      ctx.beginPath();
-      ctx.arc(x, y + unit * 1.6 + k * unit * 1.75, unit * 0.86, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const ly = y + unit * 1.6 + L * unit * 1.75;
-    ctx.fillStyle = '#3c8a3a';
-    ctx.beginPath();
-    ctx.moveTo(x, ly - unit * 0.4);
-    ctx.quadraticCurveTo(x - unit * 1.1, ly + unit * 1.1, x, ly + unit * 2.1);
-    ctx.quadraticCurveTo(x + unit * 1.1, ly + unit * 1.1, x, ly - unit * 0.4);
-    ctx.fill();
-  }
-}
-
-function drawKalash(ctx: Ctx, cx: number, cy: number, s: number, gold: readonly string[]) {
-  // mango leaves and coconut
-  ctx.fillStyle = '#3c8a3a';
-  for (const dir of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      ctx.save();
-      ctx.translate(cx + dir * s * (0.18 + i * 0.12), cy - s * 0.02);
-      ctx.rotate(dir * (0.5 + i * 0.35));
-      ctx.beginPath();
-      ctx.ellipse(0, -s * 0.16, s * 0.07, s * 0.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-  ctx.fillStyle = '#a8641c';
-  ctx.beginPath();
-  ctx.ellipse(cx, cy - s * 0.24, s * 0.16, s * 0.19, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // pot
-  ctx.fillStyle = vGrad(ctx, cy - s * 0.05, cy + s * 0.55, gold);
-  ctx.beginPath();
-  ctx.moveTo(cx - s * 0.26, cy);
-  ctx.lineTo(cx + s * 0.26, cy);
-  ctx.quadraticCurveTo(cx + s * 0.5, cy + s * 0.28, cx + s * 0.28, cy + s * 0.5);
-  ctx.quadraticCurveTo(cx, cy + s * 0.64, cx - s * 0.28, cy + s * 0.5);
-  ctx.quadraticCurveTo(cx - s * 0.5, cy + s * 0.28, cx - s * 0.26, cy);
-  ctx.fill();
-  ctx.strokeStyle = '#8a5a14';
-  ctx.lineWidth = Math.max(1.5, s * 0.02);
-  ctx.stroke();
-  ctx.strokeStyle = '#8a1426';
-  ctx.lineWidth = s * 0.04;
-  ctx.beginPath();
-  ctx.moveTo(cx - s * 0.2, cy + s * 0.22);
-  ctx.lineTo(cx + s * 0.2, cy + s * 0.22);
-  ctx.stroke();
-}
-
-function archPath(ctx: Ctx, x0: number, x1: number, top: number, bottom: number) {
-  const w = x1 - x0;
-  const p = (fx: number) => x0 + w * fx;
-  const sh = (bottom - top) * 0.32; // height of the cusped head
-  const y = (fy: number) => top + sh * fy;
-  ctx.beginPath();
-  ctx.moveTo(p(0), bottom);
-  ctx.lineTo(p(0), y(1));
-  ctx.quadraticCurveTo(p(0), y(0.78), p(0.096), y(0.7));
-  ctx.quadraticCurveTo(p(0.135), y(0.46), p(0.25), y(0.42));
-  ctx.quadraticCurveTo(p(0.31), y(0.2), p(0.4), y(0.19));
-  ctx.quadraticCurveTo(p(0.45), y(0.06), p(0.5), y(0));
-  ctx.quadraticCurveTo(p(0.55), y(0.06), p(0.6), y(0.19));
-  ctx.quadraticCurveTo(p(0.69), y(0.2), p(0.75), y(0.42));
-  ctx.quadraticCurveTo(p(0.865), y(0.46), p(0.904), y(0.7));
-  ctx.quadraticCurveTo(p(1), y(0.78), p(1), y(1));
-  ctx.lineTo(p(1), bottom);
-  ctx.closePath();
-}
-
-function drawFlower(ctx: Ctx, cx: number, cy: number, r: number, petal: string, heart: string) {
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
-    ctx.save();
-    ctx.translate(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-    ctx.rotate(a);
-    ctx.fillStyle = petal;
-    ctx.globalAlpha = 0.9;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r * 0.9, r * 0.55, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = heart;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function flowerCluster(ctx: Ctx, x: number, y: number, s: number, dir: 1 | -1, look: VivahLook) {
-  const petals = look.id === 'alpana' ? ['#e7a1a1', '#f3c9c9', '#d86a6a'] : ['#f1b8b0', '#f6d2c8', '#e9a39a'];
-  ctx.fillStyle = look.id === 'alpana' ? '#c9a2a2' : '#a9c49a';
-  for (let k = 0; k < 5; k++) {
-    ctx.save();
-    ctx.translate(x + dir * (s * 0.6 + k * s * 0.38), y + dir * (k * s * 0.18 - s * 0.1));
-    ctx.rotate(dir * -0.35);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, s * 0.24, s * 0.11, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  drawFlower(ctx, x, y, s * 0.38, petals[0], '#e7b25e');
-  drawFlower(ctx, x + dir * s * 0.95, y - dir * s * 0.55, s * 0.24, petals[1], '#e7b25e');
-  drawFlower(ctx, x - dir * s * 0.75, y + dir * s * 1.05, s * 0.2, petals[2], '#e7b25e');
-}
-
-/** Rice-flour kolam: dots and loops along a line (south looks) or a zigzag band (Pattachitra). */
-function drawBand(ctx: Ctx, look: VivahLook, x0: number, x1: number, y: number, unit: number) {
-  ctx.strokeStyle = look.gold[1];
-  ctx.fillStyle = look.gold[1];
-  ctx.lineWidth = Math.max(2, unit * 0.22);
-  if (look.tower === 'deula') {
-    // Pattachitra border: a row of triangles with dots
-    const step = unit * 2.4;
-    for (let x = x0; x + step <= x1 + 1; x += step) {
-      ctx.fillStyle = look.gold[1];
-      ctx.beginPath();
-      ctx.moveTo(x, y + unit);
-      ctx.lineTo(x + step / 2, y - unit);
-      ctx.lineTo(x + step, y + unit);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = look.outer[1];
-      ctx.beginPath();
-      ctx.arc(x + step / 2, y + unit * 0.2, unit * 0.32, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    return;
-  }
-  const step = unit * 2;
-  for (let x = x0; x <= x1; x += step) {
-    ctx.beginPath();
-    ctx.arc(x, y, unit * 0.22, 0, Math.PI * 2);
-    ctx.fill();
-    if (x + step <= x1) {
-      ctx.beginPath();
-      ctx.moveTo(x - step / 2, y);
-      ctx.quadraticCurveTo(x - step / 4, y - unit * 0.9, x, y);
-      ctx.quadraticCurveTo(x + step / 4, y + unit * 0.9, x + step / 2, y);
-      ctx.stroke();
-    }
-  }
-}
-
-function drawTower(ctx: Ctx, look: VivahLook, cx: number, base: number, s: number) {
-  ctx.fillStyle = vGrad(ctx, base - s * 1.1, base, look.gold);
-  if (look.tower === 'deula') {
-    // Odisha rekha deula: curved spire, amalaka disc, kalasha and flag
-    const w = s * 0.42;
-    ctx.beginPath();
-    ctx.moveTo(cx - w, base);
-    ctx.bezierCurveTo(cx - w * 1.02, base - s * 0.5, cx - w * 0.55, base - s * 0.85, cx - w * 0.3, base - s * 0.92);
-    ctx.lineTo(cx + w * 0.3, base - s * 0.92);
-    ctx.bezierCurveTo(cx + w * 0.55, base - s * 0.85, cx + w * 1.02, base - s * 0.5, cx + w, base);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = look.outer[1];
-    ctx.lineWidth = Math.max(2, s * 0.012);
-    for (let i = 1; i <= 6; i++) {
-      const yy = base - (s * 0.9 * i) / 7;
-      const half = w * (1 - (i / 7) ** 2 * 0.62);
-      ctx.beginPath();
-      ctx.moveTo(cx - half, yy);
-      ctx.lineTo(cx + half, yy);
-      ctx.stroke();
-    }
-    ctx.fillStyle = look.gold[0];
-    ctx.beginPath();
-    ctx.ellipse(cx, base - s * 0.95, w * 0.42, s * 0.05, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx, base - s * 1.04, s * 0.05, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillRect(cx - s * 0.008, base - s * 1.24, s * 0.016, s * 0.18);
-    ctx.fillStyle = '#e2591b';
-    ctx.beginPath();
-    ctx.moveTo(cx + s * 0.008, base - s * 1.24);
-    ctx.lineTo(cx + s * 0.14, base - s * 1.2);
-    ctx.lineTo(cx + s * 0.008, base - s * 1.15);
-    ctx.fill();
-    ctx.fillStyle = look.outer[1];
-    roundRect(ctx, cx - w * 0.18, base - s * 0.22, w * 0.36, s * 0.22, w * 0.18);
-    ctx.fill();
-    return;
-  }
-  // South gopuram: stepped tiers with a barrel roof
-  const tiers = 5;
-  for (let i = 0; i < tiers; i++) {
-    const wBottom = s * (0.62 - i * 0.09);
-    const wTop = s * (0.56 - i * 0.09);
-    const yb = base - i * s * 0.16;
-    ctx.beginPath();
-    ctx.moveTo(cx - wBottom / 2, yb);
-    ctx.lineTo(cx - wTop / 2, yb - s * 0.15);
-    ctx.lineTo(cx + wTop / 2, yb - s * 0.15);
-    ctx.lineTo(cx + wBottom / 2, yb);
-    ctx.closePath();
-    ctx.fill();
-  }
-  const top = base - tiers * s * 0.16;
-  ctx.beginPath();
-  ctx.moveTo(cx - s * 0.14, top);
-  ctx.quadraticCurveTo(cx, top - s * 0.2, cx + s * 0.14, top);
-  ctx.closePath();
-  ctx.fill();
-  for (const dx of [-0.07, 0, 0.07]) {
-    ctx.beginPath();
-    ctx.arc(cx + dx * s, top - s * 0.13 - (dx === 0 ? s * 0.03 : 0), s * 0.022, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = look.outer[1];
-  ctx.beginPath();
-  ctx.moveTo(cx - s * 0.07, base);
-  ctx.lineTo(cx - s * 0.07, base - s * 0.1);
-  ctx.quadraticCurveTo(cx, base - s * 0.18, cx + s * 0.07, base - s * 0.1);
-  ctx.lineTo(cx + s * 0.07, base);
-  ctx.fill();
-}
-
-function drawQr(ctx: Ctx, text: string, x: number, y: number, size: number, ink: string) {
-  let m: boolean[][];
-  try {
-    m = generateQrMatrix(text);
-  } catch {
-    return;
-  }
-  const n = m.length;
-  if (!n) return;
-  const quiet = 4;
-  const cell = size / (n + quiet * 2);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(x, y, size, size);
-  ctx.fillStyle = ink;
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m[r][c]) ctx.fillRect(x + (c + quiet) * cell, y + (r + quiet) * cell, cell + 0.3, cell + 0.3);
-}
-
-function ornamentLine(ctx: Ctx, cx: number, y: number, half: number, color: string, unit: number) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(2, unit * 0.18);
-  ctx.beginPath();
-  ctx.moveTo(cx - half, y);
-  ctx.lineTo(cx - unit * 1.6, y);
-  ctx.moveTo(cx + unit * 1.6, y);
-  ctx.lineTo(cx + half, y);
-  ctx.stroke();
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(cx, y - unit * 0.9);
-  ctx.lineTo(cx + unit * 0.9, y);
-  ctx.lineTo(cx, y + unit * 0.9);
-  ctx.lineTo(cx - unit * 0.9, y);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function pill(ctx: Ctx, text: string, cx: number, cy: number, maxW: number, h: number, fill: string, ink: string) {
-  const size = fitFont(ctx, text, maxW - h, h * 0.46, h * 0.3, '600', SANS);
-  const w = Math.min(maxW, ctx.measureText(clip(ctx, text, maxW - h)).width + h * 1.1);
-  ctx.fillStyle = fill;
-  roundRect(ctx, cx - w / 2, cy - h / 2, w, h, h / 2);
-  ctx.fill();
-  ctx.fillStyle = ink;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `600 ${size}px ${SANS}`;
-  ctx.fillText(clip(ctx, text, maxW - h), cx, cy + 1);
-  ctx.textBaseline = 'alphabetic';
-}
-
-// ── Card pages ───────────────────────────────────────────────────────────────
 
 export type PhotoImage = (CanvasImageSource & { width: number; height: number }) | null;
 
-function placeLine(inv: VivahInvite): string {
-  const lang = inv.lang;
-  const parts: string[] = [];
-  if (inv.lagna) parts.push(`${pick(CARD_WORDS.lagna, lang)} ${clockWords(inv.lagna, lang)}`);
-  if (inv.venue.trim()) parts.push(inv.venue.trim());
-  return parts.join(' · ');
+export const lookFor = (inv: VivahInvite): VivahLook => lookOf(inv.look, inv.tone);
+/** Light looks carry dark letters on paper; the others gold letters on a dark ground. */
+export const isLight = (look: VivahLook): boolean => look.frame === 'floral';
+
+/** Gold for dark grounds, deep ink for paper: the blend the couple's names are filled with. */
+export const nameStops = (look: VivahLook, onPaper: boolean): readonly string[] =>
+  onPaper ? [mix(look.ink, '#ffffff', 0.22), look.ink, mix(look.ink, '#000000', 0.22), look.ink] : GOLD_FOIL;
+
+/** Petal and leaf colours of a floral look's bouquets. */
+export function bouquetColours(look: VivahLook): { petals: [string, string, string]; green: [string, string] } {
+  if (look.id === 'alpana') return { petals: ['#fff1ea', mix(look.gold[1], '#ffffff', 0.45), look.gold[1]], green: ['#7fae72', '#3f7445'] };
+  return { petals: [mix(look.gold[0], '#ffffff', 0.72), mix(look.gold[1], '#ffffff', 0.42), mix(look.gold[2], '#ffffff', 0.08)], green: ['#a9c79c', '#5f8a62'] };
 }
 
-function drawCover(ctx: Ctx, inv: VivahInvite, guest: string, photo: PhotoImage, W: number, H: number) {
-  const look = lookOf(inv.look);
-  const lang = inv.lang;
-  const u = W / 100; // one unit = 1 % of the width
-  const dw = dateWords(inv.date, lang);
-  const groom = inv.groom.trim() || (lang === 'or' ? 'ବର' : lang === 'hi' ? 'वर' : 'Groom');
-  const bride = inv.bride.trim() || (lang === 'or' ? 'କନ୍ୟା' : lang === 'hi' ? 'वधू' : 'Bride');
+/** One of the app's painted scenes, filling a box. */
+export function paintScene(ctx: Ctx, kind: ScenicLandscapeKind, x: number, y: number, w: number, h: number) {
+  const frame = PHOTO_SCENIC_FRAMES.find((f) => f.sceneKind === kind) || PHOTO_SCENIC_FRAMES[0];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  paintScenePanorama(ctx, { x, y, w, h }, frame, 1.2, false);
+  ctx.restore();
+}
 
-  if (look.frame === 'jharokha') {
-    const bg = ctx.createRadialGradient(W / 2, H * 0.45, W * 0.1, W / 2, H * 0.45, W * 0.9);
-    bg.addColorStop(0, look.outer[0]);
-    bg.addColorStop(1, look.outer[1]);
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = look.gold[1];
-    ctx.globalAlpha = 0.28;
-    for (let y = u * 2; y < H; y += u * 4) for (let x = u * 2; x < W; x += u * 4) {
+/** A soft round shade where the words stand: it hides the bright ground and doors of a painted scene. */
+export function calmShade(ctx: Ctx, rgb: string, W: number, H: number) {
+  const calm = ctx.createRadialGradient(W / 2, H * 0.55, 0, W / 2, H * 0.55, H * 0.42);
+  calm.addColorStop(0, `rgba(${rgb},0.72)`);
+  calm.addColorStop(0.55, `rgba(${rgb},0.5)`);
+  calm.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = calm;
+  ctx.fillRect(0, 0, W, H);
+}
+
+/** Fills a box with a photo; what does not fit is cut mostly from below, so faces stay. */
+export function coverPhoto(ctx: Ctx, img: NonNullable<PhotoImage>, x: number, y: number, w: number, h: number, zoom = 1) {
+  const s = Math.max(w / img.width, h / img.height) * zoom;
+  const dw = img.width * s;
+  const dh = img.height * s;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.drawImage(img, x - (dw - w) / 2, y - (dh - h) * 0.3, dw, dh);
+  ctx.restore();
+}
+
+export const groomName = (inv: VivahInvite) => inv.groom.trim() || (inv.lang === 'or' ? 'ବର' : inv.lang === 'hi' ? 'वर' : 'Groom');
+export const brideName = (inv: VivahInvite) => inv.bride.trim() || (inv.lang === 'or' ? 'କନ୍ୟା' : inv.lang === 'hi' ? 'वधू' : 'Bride');
+
+/** Lagna and venue on one line, or on two when one line would get too small to read. */
+function placeLines(ctx: Ctx, inv: VivahInvite, cx: number, y: number, maxW: number, max: number, min: number, weight: string, family: string, color: string) {
+  const parts: string[] = [];
+  if (inv.lagna) parts.push(`${pick(CARD_WORDS.lagna, inv.lang)} ${clockWords(inv.lagna, inv.lang)}`);
+  if (inv.venue.trim()) parts.push(inv.venue.trim());
+  const one = parts.join(' · ');
+  const fits = max * 0.8;
+  ctx.font = `${weight} ${fits}px ${family}`;
+  if (parts.length < 2 || ctx.measureText(one).width <= maxW) center(ctx, one, cx, y, maxW, max, min, weight, family, color);
+  else parts.forEach((p, i) => center(ctx, p, cx, y + (i - 0.28) * max * 1.06, maxW, max * 0.84, min * 0.85, weight, family, color));
+}
+
+/** Both names with "and" between two small lines. Sizes are in the caller's pixels. */
+export function coupleNames(ctx: Ctx, inv: VivahInvite, cx: number, y1: number, yAnd: number, y2: number, maxW: number, max: number, min: number, stops: readonly string[], andInk: string, shadow: string) {
+  const a = groomName(inv);
+  const b = brideName(inv);
+  const fa = nameFont(inv.nameStyle, a);
+  const fb = nameFont(inv.nameStyle, b);
+  // the running hand has small letters, so it may grow
+  const k = /Great Vibes/.test(fa.family) ? 1.3 : 1;
+  // both names in one size: the longer one decides
+  const size = Math.min(fitFont(ctx, a, maxW, max * k, min, fa.weight, fa.family), fitFont(ctx, b, maxW, max * k, min, fb.weight, fb.family));
+  foil(ctx, a, cx, y1, maxW, size, min, fa.weight, fa.family, stops, shadow);
+  foil(ctx, b, cx, y2, maxW, size, min, fb.weight, fb.family, stops, shadow);
+  const word = pick(CARD_WORDS.and, inv.lang);
+  const s = center(ctx, word, cx, yAnd, maxW * 0.4, max * 0.42, min * 0.5, '600', SERIF, andInk);
+  const half = ctx.measureText(word).width / 2 + s * 0.5;
+  ctx.strokeStyle = andInk;
+  ctx.lineWidth = Math.max(1, s * 0.05);
+  ctx.beginPath();
+  for (const d of [-1, 1]) {
+    ctx.moveTo(cx + d * half, yAnd - s * 0.28);
+    ctx.lineTo(cx + d * (half + maxW * 0.13), yAnd - s * 0.28);
+  }
+  ctx.stroke();
+}
+
+/** A fine dotted weave, so a plain ground looks like printed paper or silk. */
+export function weave(ctx: Ctx, W: number, H: number, u: number, color: string, alpha: number) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.globalAlpha *= alpha;
+  const step = u * 4.4;
+  for (let row = 0, y = step / 2; y < H; y += step / 2, row++)
+    for (let x = (row % 2) * (step / 2); x < W + step; x += step) {
       ctx.beginPath();
-      ctx.arc(x, y, u * 0.3, 0, Math.PI * 2);
+      ctx.moveTo(x, y - u * 0.5);
+      ctx.lineTo(x + u * 0.28, y);
+      ctx.lineTo(x, y + u * 0.5);
+      ctx.lineTo(x - u * 0.28, y);
+      ctx.closePath();
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = look.gold[1];
-    ctx.lineWidth = u * 0.5;
-    ctx.strokeRect(u * 2.5, u * 2.5, W - u * 5, H - u * 5);
-    ctx.lineWidth = u * 0.2;
-    ctx.strokeRect(u * 4, u * 4, W - u * 8, H - u * 8);
-    // pillars
-    ctx.fillStyle = vGrad(ctx, H * 0.36, H * 0.94, look.gold);
-    ctx.fillRect(u * 10, H * 0.36, u * 5.5, H * 0.58);
-    ctx.fillRect(W - u * 15.5, H * 0.36, u * 5.5, H * 0.58);
-    ctx.fillStyle = look.gold[0];
-    roundRect(ctx, u * 8.5, H * 0.345, u * 8.5, u * 2.5, u * 0.8);
-    ctx.fill();
-    roundRect(ctx, W - u * 17, H * 0.345, u * 8.5, u * 2.5, u * 0.8);
-    ctx.fill();
-    // arch with paper inside
-    archPath(ctx, u * 17.5, W - u * 17.5, H * 0.1, H * 0.94);
-    ctx.fillStyle = vGrad(ctx, H * 0.1, H * 0.94, look.paper);
-    ctx.fill();
-    ctx.lineWidth = u;
-    ctx.strokeStyle = look.gold[1];
-    ctx.stroke();
-    archPath(ctx, u * 20.5, W - u * 20.5, H * 0.135, H * 0.925);
-    ctx.lineWidth = u * 0.25;
-    ctx.stroke();
-    drawToran(ctx, u * 6.5, W - u * 6.5, u * 5.5, u * 1.3, 9, 7);
-    // emblem: the couple's photo, or a kalash
-    const ey = H * 0.3;
-    if (photo) drawPhoto(ctx, photo, W / 2, ey, u * 9.5, look.gold[1]);
-    else drawKalash(ctx, W / 2, ey - u * 2, u * 14, look.gold);
-    const innerW = W - u * 46;
-    // Odia and Devanagari names carry tall vowel signs, so the title line sits a little higher
-    const title = lang === 'en' ? occasionTitle(inv) : `॥ ${occasionTitle(inv)} ॥`;
-    center(ctx, title, W / 2, H * 0.412, innerW, u * 4, u * 2.8, '600', SERIF, look.ink);
-    center(ctx, groom, W / 2, H * 0.522, innerW, u * 13, u * 6.5, '700', SERIF, look.ink);
-    center(ctx, pick(CARD_WORDS.and, lang), W / 2, H * 0.6, innerW, u * 5.5, u * 4, '500', SERIF, look.gold[2]);
-    center(ctx, bride, W / 2, H * 0.693, innerW, u * 13, u * 6.5, '700', SERIF, look.ink);
-    ornamentLine(ctx, W / 2, H * 0.73, u * 20, look.gold[1], u);
-    if (dw) center(ctx, dw.long, W / 2, H * 0.783, innerW, u * 4.4, u * 3, '700', SANS, look.text);
-    center(ctx, placeLine(inv), W / 2, H * 0.821, innerW, u * 3.5, u * 2.4, '500', SANS, look.text);
-    pill(ctx, guestLine(guest, lang), W / 2, H * 0.876, innerW + u * 2, u * 7.6, look.pill, look.pillInk);
-    appMark(ctx, W, H, look.gold[0]);
-    return;
-  }
+  ctx.restore();
+}
 
-  if (look.frame === 'floral') {
-    ctx.fillStyle = vGrad(ctx, 0, H, look.outer);
-    ctx.fillRect(0, 0, W, H);
-    if (look.id === 'alpana') {
-      ctx.strokeStyle = look.gold[1];
-      ctx.lineWidth = u * 0.6;
-      ctx.strokeRect(u * 3, u * 3, W - u * 6, H - u * 6);
-      ctx.lineWidth = u * 0.25;
-      ctx.strokeRect(u * 4.6, u * 4.6, W - u * 9.2, H - u * 9.2);
-      for (const [x, y] of [[u * 4.6, u * 4.6], [W - u * 4.6, u * 4.6], [u * 4.6, H - u * 4.6], [W - u * 4.6, H - u * 4.6]]) {
-        for (let i = 0; i < 8; i++) {
-          const a = (i * Math.PI) / 4;
-          ctx.beginPath();
-          ctx.ellipse(x + Math.cos(a) * u * 2.2, y + Math.sin(a) * u * 2.2, u * 1.4, u * 0.6, a, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.fillStyle = look.gold[1];
-        ctx.beginPath();
-        ctx.arc(x, y, u * 0.9, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.strokeStyle = look.gold[0];
-    ctx.lineWidth = u * 0.3;
-    roundRect(ctx, u * 4.5, u * 4.5, W - u * 9, H - u * 9, W * 0.45);
-    ctx.stroke();
-    flowerCluster(ctx, u * 17, u * 16, u * 9, 1, look);
-    flowerCluster(ctx, W - u * 15, H - u * 13, u * 9, -1, look);
-    const innerW = W - u * 26;
-    let y = H * 0.27;
-    if (photo) {
-      drawPhoto(ctx, photo, W / 2, H * 0.2, u * 8.5, look.gold[1]);
-      y = H * 0.33;
-    }
-    const top = lang === 'en' ? 'TOGETHER WITH THEIR FAMILIES' : pick(CARD_WORDS.invocation, lang);
-    ctx.save();
-    if (lang === 'en') (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${Math.round(u * 0.9)}px`;
-    center(ctx, top, W / 2, y, innerW, u * 3.2, u * 2.2, '600', SANS, look.text);
-    ctx.restore();
-    center(ctx, occasionTitle(inv), W / 2, y + u * 6.5, innerW, u * 4.2, u * 3, '600', SERIF, look.gold[2]);
-    const style = lang === 'en' ? 'italic' : '';
-    center(ctx, groom, W / 2, H * 0.46, innerW, u * 14, u * 6.5, lang === 'en' ? '400' : '700', SERIF, look.ink, style);
-    center(ctx, pick(CARD_WORDS.and, lang), W / 2, H * 0.538, innerW, u * 6, u * 4, '400', SERIF, look.gold[1]);
-    center(ctx, bride, W / 2, H * 0.632, innerW, u * 14, u * 6.5, lang === 'en' ? '400' : '700', SERIF, look.ink, style);
-    if (dw) center(ctx, dw.long, W / 2, H * 0.705, innerW, u * 4.2, u * 3, '700', SANS, look.text);
-    center(ctx, placeLine(inv), W / 2, H * 0.745, innerW, u * 3.4, u * 2.4, '500', SANS, look.text);
-    ornamentLine(ctx, W / 2, H * 0.785, u * 16, look.gold[1], u * 0.8);
-    center(ctx, guestLine(guest, lang), W / 2, H * 0.84, innerW - u * 6, u * 4, u * 2.8, '600', SERIF, look.ink);
-    appMark(ctx, W, H, look.gold[2]);
-    return;
-  }
-
-  // temple
-  ctx.fillStyle = vGrad(ctx, 0, H, look.outer);
+/** Dark veil over a picture: strongest where the words stand. */
+export function veil(ctx: Ctx, look: VivahLook, W: number, H: number, top: number, mid: number, bottom: number) {
+  const rgb = hexRgb(look.outer[1]);
+  calmShade(ctx, rgb, W, H);
+  ctx.fillStyle = vGrad(ctx, 0, H, [`rgba(${rgb},${top})`, `rgba(${rgb},${mid})`, `rgba(${rgb},${mid})`, `rgba(${rgb},${bottom})`]);
   ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = look.gold[1];
-  ctx.lineWidth = u * 0.8;
-  ctx.strokeRect(u * 3, u * 3, W - u * 6, H - u * 6);
+}
+
+// ── Covers ───────────────────────────────────────────────────────────────────
+
+function coverArch(ctx: Ctx, inv: VivahInvite, guest: string, photo: PhotoImage, W: number, H: number) {
+  const look = lookFor(inv);
+  const lang = inv.lang;
+  const u = W / 100;
+  const dw = dateWords(inv.date, lang);
+  const bg = ctx.createRadialGradient(W / 2, H * 0.4, W * 0.1, W / 2, H * 0.4, W * 0.95);
+  bg.addColorStop(0, mix(look.outer[0], '#ffffff', 0.08));
+  bg.addColorStop(0.45, look.outer[0]);
+  bg.addColorStop(1, look.outer[1]);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  weave(ctx, W, H, u, look.gold[1], 0.22);
+  mandala(ctx, W / 2, H * 0.3, u * 52, look.gold[1], 0.32);
+  goldFrame(ctx, W, H, u * 2.4, look.gold, 0);
+  // pillars with rings and a lotus foot
+  for (const px of [u * 12.4, W - u * 12.4]) {
+    ctx.fillStyle = vGrad(ctx, H * 0.36, H * 0.94, [look.gold[0], look.gold[1], look.gold[2], look.gold[1]]);
+    ctx.fillRect(px - u * 2.4, H * 0.37, u * 4.8, H * 0.555);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(px - u * 1.5, H * 0.37, u * 0.7, H * 0.555);
+    ctx.fillStyle = look.gold[0];
+    for (const [yy, ww, hh] of [[H * 0.356, 8.4, 2], [H * 0.378, 6.4, 1], [H * 0.6, 6, 0.9], [H * 0.612, 6, 0.9], [H * 0.9, 6.4, 1], [H * 0.918, 8.4, 2.2]] as const) {
+      roundRect(ctx, px - (u * ww) / 2, yy, u * ww, u * hh, u * 0.45);
+      ctx.fill();
+    }
+    lotus(ctx, px, H * 0.356, u * 4.6, look.gold[0], look.gold[2]);
+  }
+  // the arch: shadow, gold edge, paper
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = u * 3;
+  archPath(ctx, u * 17, W - u * 17, H * 0.1, H * 0.945);
+  ctx.fillStyle = vGrad(ctx, H * 0.1, H * 0.945, look.paper);
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.clip();
+  mandala(ctx, W / 2, H * 0.57, u * 34, look.gold[1], 0.17);
+  ctx.restore();
+  archPath(ctx, u * 17, W - u * 17, H * 0.1, H * 0.945);
+  ctx.lineWidth = u * 1.3;
+  ctx.strokeStyle = vGrad(ctx, H * 0.1, H * 0.945, [look.gold[0], look.gold[1], look.gold[2], look.gold[1], look.gold[0]]);
+  ctx.stroke();
+  archPath(ctx, u * 19.6, W - u * 19.6, H * 0.13, H * 0.932);
   ctx.lineWidth = u * 0.25;
-  ctx.strokeRect(u * 4.8, u * 4.8, W - u * 9.6, H - u * 9.6);
-  drawBand(ctx, look, u * 9, W - u * 9, u * 9, u * 1.2);
-  drawBand(ctx, look, u * 9, W - u * 9, H - u * 9, u * 1.2);
-  if (photo) drawPhoto(ctx, photo, W / 2, H * 0.205, u * 10, look.gold[1]);
-  else drawTower(ctx, look, W / 2, H * 0.31, u * 22);
-  ctx.fillStyle = look.gold[1];
-  ctx.fillRect(u * 32, H * 0.31, W - u * 64, u * 1.4);
-  const innerW = W - u * 22;
-  center(ctx, occasionTitle(inv), W / 2, H * 0.4, innerW, u * 5.4, u * 3.5, '600', SERIF, look.gold[0]);
-  center(ctx, groom, W / 2, H * 0.495, innerW, u * 12.5, u * 6.5, '700', SERIF, look.outerInk);
-  center(ctx, pick(CARD_WORDS.and, lang), W / 2, H * 0.57, innerW, u * 5.4, u * 4, '500', SERIF, look.gold[1]);
-  center(ctx, bride, W / 2, H * 0.663, innerW, u * 12.5, u * 6.5, '700', SERIF, look.outerInk);
-  if (dw) center(ctx, dw.long, W / 2, H * 0.742, innerW, u * 4.4, u * 3, '600', SERIF, look.gold[0]);
-  center(ctx, placeLine(inv), W / 2, H * 0.78, innerW, u * 3.5, u * 2.4, '500', SANS, look.gold[0]);
-  pill(ctx, guestLine(guest, lang), W / 2, H * 0.845, innerW - u * 8, u * 7.6, look.pill, look.pillInk);
+  ctx.stroke();
+  drawToran(ctx, u * 5, W - u * 5, u * 4.6, u * 1.3, 9, 6);
+  for (const lx of [u * 12.4, W - u * 12.4]) lantern(ctx, lx, u * 8, u * 13, u * 6.2, look.gold, 0);
+  const ey = H * 0.272;
+  glow(ctx, W / 2, ey, u * 17, look.gold[0], 0.7);
+  if (photo) drawPhoto(ctx, photo, W / 2, ey, u * 10, look.gold[1]);
+  else drawKalash(ctx, W / 2, ey - u * 2, u * 14, look.gold);
+  const innerW = W - u * 44;
+  center(ctx, lang === 'en' ? occasionTitle(inv) : `॥ ${occasionTitle(inv)} ॥`, W / 2, H * 0.397, innerW, u * 4.2, u * 2.8, '700', SERIF, look.ink);
+  coupleNames(ctx, inv, W / 2, H * 0.492, H * 0.556, H * 0.646, innerW, u * 12, u * 3.4, nameStops(look, true), look.gold[2], `rgba(${hexRgb(look.gold[0])},0.9)`);
+  if (dw) dateBlock(ctx, dw, W / 2, H * 0.732, innerW * 0.92, look.ink, look.text, look.gold[1]);
+  else ornamentLine(ctx, W / 2, H * 0.725, u * 20, look.gold[1], u);
+  placeLines(ctx, inv, W / 2, H * 0.818, innerW, u * 3.5, u * 2.3, '600', SANS, look.text);
+  pill(ctx, guestLine(guest, lang), W / 2, H * 0.874, innerW + u * 3, u * 7.2, look.pill, look.pillInk);
+  for (const d of [-1, 1]) drawDiyaLamp(ctx, W / 2 + d * u * 35, H - u * 4.2, u * 2.1, 0, false, 0);
   appMark(ctx, W, H, look.gold[0]);
 }
 
-/** Paper of the inner pages, with the look's own trim at the top. */
-function drawPaper(ctx: Ctx, look: VivahLook, W: number, H: number) {
+function coverFloral(ctx: Ctx, inv: VivahInvite, guest: string, photo: PhotoImage, W: number, H: number) {
+  const look = lookFor(inv);
+  const lang = inv.lang;
+  const u = W / 100;
+  const dw = dateWords(inv.date, lang);
+  ctx.fillStyle = vGrad(ctx, 0, H, look.outer);
+  ctx.fillRect(0, 0, W, H);
+  weave(ctx, W, H, u, look.gold[1], 0.1);
+  ctx.save();
+  ctx.shadowColor = `rgba(${hexRgb(look.gold[2])},0.35)`;
+  ctx.shadowBlur = u * 4;
+  ctx.fillStyle = vGrad(ctx, 0, H, ['#ffffff', look.paper[0]]);
+  roundRect(ctx, u * 6, u * 6, W - u * 12, H - u * 12, u * 42);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = vGrad(ctx, 0, H, [look.gold[0], look.gold[1], look.gold[2], look.gold[1]]);
+  ctx.lineWidth = u * 0.6;
+  roundRect(ctx, u * 6, u * 6, W - u * 12, H - u * 12, u * 42);
+  ctx.stroke();
+  ctx.lineWidth = u * 0.2;
+  roundRect(ctx, u * 7.6, u * 7.6, W - u * 15.2, H - u * 15.2, u * 40);
+  ctx.stroke();
+  mandala(ctx, W / 2, H * 0.5, u * 40, look.gold[1], look.id === 'alpana' ? 0.2 : 0.11);
+  if (look.id === 'alpana') {
+    // rice-paste rings where the corners are free of flowers
+    for (const [x, y] of [[W - u * 14, u * 14], [u * 14, H - u * 14]]) mandala(ctx, x, y, u * 12, look.gold[1], 0.75);
+  }
+  const { petals, green } = bouquetColours(look);
+  bouquet(ctx, u * 2, u * 2, u * 40, 0, petals, green, look.gold[1]);
+  bouquet(ctx, W - u * 2, H - u * 2, u * 30, 2, petals, green, look.gold[1]);
+  const innerW = W - u * 28;
+  let y = H * 0.265;
+  if (photo) {
+    glow(ctx, W / 2, H * 0.205, u * 17, look.gold[0], 0.6);
+    drawPhoto(ctx, photo, W / 2, H * 0.205, u * 11, look.gold[1]);
+    y = H * 0.335;
+  }
+  ctx.save();
+  if (lang === 'en') (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${Math.round(u * 0.7)}px`;
+  center(ctx, lang === 'en' ? 'TOGETHER WITH THEIR FAMILIES' : pick(CARD_WORDS.invocation, lang), W / 2, y, innerW * 0.8, u * 3, u * 2.1, '600', SANS, look.text);
+  ctx.restore();
+  center(ctx, occasionTitle(inv), W / 2, y + u * 6, innerW, u * 4.6, u * 3, '700', SERIF, look.gold[2]);
+  coupleNames(ctx, inv, W / 2, H * 0.487, H * 0.553, H * 0.645, innerW, u * 13, u * 3.4, nameStops(look, true), look.gold[2], '');
+  if (dw) dateBlock(ctx, dw, W / 2, H * 0.732, innerW * 0.72, look.ink, look.text, look.gold[1]);
+  else ornamentLine(ctx, W / 2, H * 0.725, u * 18, look.gold[1], u * 0.9);
+  placeLines(ctx, inv, W / 2 - u * 2, H * 0.811, u * 54, u * 3.5, u * 2.3, '600', SANS, look.text);
+  // the guest line keeps left of the lower bouquet
+  center(ctx, guestLine(guest, lang), W / 2 - u * 6, H * 0.863, u * 48, u * 4, u * 2.5, '700', SERIF, look.ink);
+  appMark(ctx, W, H, look.gold[2]);
+}
+
+function coverTemple(ctx: Ctx, inv: VivahInvite, guest: string, photo: PhotoImage, W: number, H: number) {
+  const look = lookFor(inv);
+  const lang = inv.lang;
+  const u = W / 100;
+  const dw = dateWords(inv.date, lang);
+  const bg = ctx.createRadialGradient(W / 2, H * 0.24, W * 0.05, W / 2, H * 0.4, W * 1.05);
+  bg.addColorStop(0, mix(look.outer[0], '#ffffff', 0.14));
+  bg.addColorStop(0.5, look.outer[0]);
+  bg.addColorStop(1, look.outer[1]);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  weave(ctx, W, H, u, look.gold[1], 0.14);
+  mandala(ctx, W / 2, H * 0.215, u * 31, look.gold[1], 0.6);
+  goldFrame(ctx, W, H, u * 2.6, look.gold, 0);
+  drawBand(ctx, look, u * 8, W - u * 8, u * 8.4, u * 1.25);
+  drawBand(ctx, look, u * 8, W - u * 8, H - u * 8.4, u * 1.25);
+  glow(ctx, W / 2, H * 0.22, u * 28, look.gold[0], 0.4);
+  if (photo) drawPhoto(ctx, photo, W / 2, H * 0.205, u * 12, look.gold[1]);
+  else drawTower(ctx, look, W / 2, H * 0.312, u * 23);
+  ctx.fillStyle = vGrad(ctx, H * 0.312, H * 0.326, [look.gold[0], look.gold[2]]);
+  roundRect(ctx, u * 30, H * 0.312, W - u * 60, u * 1.4, u * 0.6);
+  ctx.fill();
+  for (const d of [-1, 1]) {
+    lantern(ctx, W / 2 + d * u * 35, u * 11, u * 9, u * 7, look.gold, 0);
+    drawDiyaLamp(ctx, W / 2 + d * u * 25, H * 0.326, u * 2, 0, false, 0);
+  }
+  const innerW = W - u * 22;
+  center(ctx, occasionTitle(inv), W / 2, H * 0.398, innerW, u * 5.4, u * 3.5, '700', SERIF, look.gold[0]);
+  coupleNames(ctx, inv, W / 2, H * 0.497, H * 0.563, H * 0.657, innerW, u * 13, u * 3.4, GOLD_FOIL, look.gold[1], 'rgba(0,0,0,0.55)');
+  if (dw) dateBlock(ctx, dw, W / 2, H * 0.742, innerW * 0.66, GOLD_FOIL, look.outerInk, look.gold[1]);
+  else ornamentLine(ctx, W / 2, H * 0.735, u * 20, look.gold[1], u);
+  placeLines(ctx, inv, W / 2, H * 0.823, innerW, u * 3.7, u * 2.5, '600', SANS, look.outerInk);
+  pill(ctx, guestLine(guest, lang), W / 2, H * 0.879, innerW - u * 6, u * 7.4, look.pill, look.pillInk);
+  appMark(ctx, W, H, look.gold[0]);
+}
+
+function coverScene(ctx: Ctx, inv: VivahInvite, guest: string, photo: PhotoImage, W: number, H: number) {
+  const look = lookFor(inv);
+  const lang = inv.lang;
+  const u = W / 100;
+  const dw = dateWords(inv.date, lang);
+  paintScene(ctx, look.scenes[0], 0, 0, W, H);
+  if (look.id === 'phool') {
+    // flowers all round, the words on a paper arch
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = u * 4;
+    archPath(ctx, u * 11, W - u * 11, H * 0.06, H * 0.935);
+    ctx.fillStyle = vGrad(ctx, 0, H, look.paper);
+    ctx.globalAlpha = 0.95;
+    ctx.fill();
+    ctx.restore();
+    for (const [i, w] of [[11, 1], [13.6, 0.25]] as const) {
+      archPath(ctx, u * i, W - u * i, H * 0.06 + (i - 11) * u * 1.3, H * 0.935 - (i - 11) * u);
+      ctx.strokeStyle = vGrad(ctx, 0, H, [look.gold[1], look.gold[2], look.gold[1]]);
+      ctx.lineWidth = u * w;
+      ctx.stroke();
+    }
+    mandala(ctx, W / 2, H * 0.54, u * 36, look.gold[1], 0.2);
+    const { petals, green } = { petals: ['#fff4f6', mix(look.ink, '#ffffff', 0.62), mix(look.ink, '#ffffff', 0.2)] as const, green: ['#8fbf7f', '#3f7a48'] as const };
+    bouquet(ctx, -u * 3, H + u * 3, u * 34, 3, petals, green, look.gold[1]);
+    bouquet(ctx, W + u * 3, H + u * 3, u * 34, 2, petals, green, look.gold[1]);
+    const innerW = W - u * 36;
+    const ey = H * 0.235;
+    glow(ctx, W / 2, ey, u * 18, look.gold[0], 0.6);
+    if (photo) drawPhoto(ctx, photo, W / 2, ey, u * 11, look.gold[1]);
+    else drawKalash(ctx, W / 2, ey - u * 2, u * 15, look.gold);
+    center(ctx, occasionTitle(inv), W / 2, H * 0.37, innerW, u * 4.6, u * 3, '700', SERIF, look.gold[2]);
+    coupleNames(ctx, inv, W / 2, H * 0.468, H * 0.532, H * 0.622, innerW, u * 12.5, u * 3.4, nameStops(look, true), look.gold[2], '');
+    if (dw) dateBlock(ctx, dw, W / 2, H * 0.707, innerW * 0.8, look.ink, look.text, look.gold[1]);
+    placeLines(ctx, inv, W / 2, H * 0.788, innerW * 0.94, u * 3.5, u * 2.3, '600', SANS, look.text);
+    pill(ctx, guestLine(guest, lang), W / 2, H * 0.853, u * 50, u * 7, look.pill, look.pillInk);
+    appMark(ctx, W, H, '#fff8ee');
+    return;
+  }
+  veil(ctx, look, W, H, 0.5, 0.66, 0.74);
+  goldFrame(ctx, W, H, u * 3, look.gold, u * 13);
+  const ey = H * 0.215;
+  glow(ctx, W / 2, ey, u * 26, look.gold[0], 0.4);
+  mandala(ctx, W / 2, ey, u * 21, look.gold[0], 0.85);
+  ctx.fillStyle = look.outer[1];
+  ctx.beginPath();
+  ctx.arc(W / 2, ey, u * 11.6, 0, Math.PI * 2);
+  ctx.fill();
+  if (photo) drawPhoto(ctx, photo, W / 2, ey, u * 11.4, look.gold[1]);
+  else {
+    ctx.strokeStyle = look.gold[1];
+    ctx.lineWidth = u * 0.5;
+    ctx.stroke();
+    drawKalash(ctx, W / 2, ey - u * 1.8, u * 13, look.gold);
+  }
+  const innerW = W - u * 22;
+  center(ctx, occasionTitle(inv), W / 2, H * 0.395, innerW, u * 5, u * 3.4, '700', SERIF, look.gold[0]);
+  coupleNames(ctx, inv, W / 2, H * 0.5, H * 0.568, H * 0.667, innerW, u * 14, u * 3.4, GOLD_FOIL, look.gold[1], 'rgba(0,0,0,0.6)');
+  if (dw) dateBlock(ctx, dw, W / 2, H * 0.757, innerW * 0.66, GOLD_FOIL, look.outerInk, look.gold[1]);
+  else ornamentLine(ctx, W / 2, H * 0.75, u * 20, look.gold[1], u);
+  placeLines(ctx, inv, W / 2, H * 0.84, innerW * 0.92, u * 3.8, u * 2.5, '600', SANS, look.outerInk);
+  pill(ctx, guestLine(guest, lang), W / 2, H * 0.897, innerW - u * 14, u * 7.2, look.pill, look.pillInk);
+  appMark(ctx, W, H, look.gold[0]);
+}
+
+function coverPhotoPage(ctx: Ctx, inv: VivahInvite, guest: string, photo: NonNullable<PhotoImage>, W: number, H: number) {
+  const look = lookFor(inv);
+  const lang = inv.lang;
+  const u = W / 100;
+  const dw = dateWords(inv.date, lang);
+  ctx.fillStyle = look.outer[1];
+  ctx.fillRect(0, 0, W, H);
+  coverPhoto(ctx, photo, 0, 0, W, H * 0.68);
+  const rgb = hexRgb(look.outer[1]);
+  ctx.fillStyle = vGrad(ctx, 0, H * 0.2, [`rgba(${rgb},0.6)`, `rgba(${rgb},0)`]);
+  ctx.fillRect(0, 0, W, H * 0.2);
+  ctx.fillStyle = vGrad(ctx, H * 0.36, H * 0.69, [`rgba(${rgb},0)`, `rgba(${rgb},0.72)`, `rgba(${rgb},1)`]);
+  ctx.fillRect(0, H * 0.36, W, H * 0.33);
+  mandala(ctx, W / 2, H * 1.02, u * 50, look.gold[1], 0.22);
+  goldFrame(ctx, W, H, u * 3, look.gold, u * 13);
+  const innerW = W - u * 18;
+  center(ctx, occasionTitle(inv), W / 2, H * 0.562, innerW, u * 4.8, u * 3.2, '700', SERIF, look.gold[0]);
+  coupleNames(ctx, inv, W / 2, H * 0.634, H * 0.681, H * 0.754, innerW, u * 9.6, u * 3.4, GOLD_FOIL, look.gold[1], 'rgba(0,0,0,0.6)');
+  if (dw) center(ctx, dw.long, W / 2, H * 0.816, innerW * 0.9, u * 4.2, u * 2.8, '700', SANS, look.outerInk);
+  placeLines(ctx, inv, W / 2, H * 0.858, innerW * 0.86, u * 3.6, u * 2.4, '500', SANS, look.gold[0]);
+  pill(ctx, guestLine(guest, lang), W / 2, H * 0.916, innerW - u * 16, u * 6.6, look.pill, look.pillInk);
+  appMark(ctx, W, H, look.gold[0]);
+}
+
+function drawCover(ctx: Ctx, inv: VivahInvite, guest: string, photo: PhotoImage, W: number, H: number) {
+  const look = lookFor(inv);
+  if (look.frame === 'jharokha') coverArch(ctx, inv, guest, photo, W, H);
+  else if (look.frame === 'floral') coverFloral(ctx, inv, guest, photo, W, H);
+  else if (look.frame === 'temple') coverTemple(ctx, inv, guest, photo, W, H);
+  else if (look.frame === 'photo' && photo) coverPhotoPage(ctx, inv, guest, photo, W, H);
+  else coverScene(ctx, inv, guest, photo, W, H);
+}
+
+// ── Inner pages ──────────────────────────────────────────────────────────────
+
+const HEAD = 0.155; // share of the page taken by the coloured head
+
+/** Paper of the inner pages with the look's own head, title in it, and a faint mandala below. */
+function drawPaper(ctx: Ctx, look: VivahLook, title: string, W: number, H: number) {
   const u = W / 100;
   ctx.fillStyle = vGrad(ctx, 0, H, look.paper);
   ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = look.gold[1];
-  ctx.lineWidth = u * 0.5;
-  ctx.strokeRect(u * 2.5, u * 2.5, W - u * 5, H - u * 5);
-  ctx.lineWidth = u * 0.18;
-  ctx.strokeRect(u * 3.8, u * 3.8, W - u * 7.6, H - u * 7.6);
-  if (look.frame === 'jharokha') drawToran(ctx, u * 5, W - u * 5, u * 3.6, u * 1.1, 2, 2);
-  else if (look.frame === 'floral') {
-    flowerCluster(ctx, u * 11, u * 10, u * 5.5, 1, look);
-    flowerCluster(ctx, W - u * 11, H - u * 9, u * 5.5, -1, look);
-  } else {
-    const dark = { ...look, outer: [look.paper[0], look.paper[1]] as [string, string] };
-    drawBand(ctx, dark, u * 8, W - u * 8, u * 7.5, u);
-    drawBand(ctx, dark, u * 8, W - u * 8, H - u * 7.5, u);
+  weave(ctx, W, H, u, look.gold[1], 0.07);
+  mandala(ctx, W / 2, H * 0.6, u * 44, look.gold[1], 0.12);
+  if (isLight(look)) {
+    ctx.strokeStyle = look.gold[1];
+    ctx.lineWidth = u * 0.45;
+    ctx.strokeRect(u * 3, u * 3, W - u * 6, H - u * 6);
+    ctx.lineWidth = u * 0.18;
+    ctx.strokeRect(u * 4.2, u * 4.2, W - u * 8.4, H - u * 8.4);
+    const { petals, green } = bouquetColours(look);
+    bouquet(ctx, u, u, u * 24, 0, petals, green, look.gold[1]);
+    bouquet(ctx, W - u, u, u * 24, 1, petals, green, look.gold[1]);
+    center(ctx, title, W / 2, H * 0.115, W - u * 54, u * 7, u * 4, '700', SERIF, look.ink);
+    ornamentLine(ctx, W / 2, H * 0.14, u * 14, look.gold[1], u * 0.8);
+    return;
   }
+  const h = H * HEAD;
+  const scallops = 9;
+  const sw = W / scallops;
+  const head = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(W, 0);
+    ctx.lineTo(W, h - sw * 0.3);
+    for (let i = scallops - 1; i >= 0; i--) ctx.quadraticCurveTo((i + 0.5) * sw, h + sw * 0.42, i * sw, h - sw * 0.3);
+    ctx.closePath();
+  };
+  ctx.save();
+  head();
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = u * 2;
+  ctx.fillStyle = look.outer[0];
+  ctx.fill();
+  ctx.restore();
+  ctx.clip();
+  if (look.frame === 'scene' || look.frame === 'photo') {
+    paintScene(ctx, look.scenes[0], 0, -H * 0.2, W, H * 0.62);
+    ctx.fillStyle = `rgba(${hexRgb(look.outer[1])},0.6)`;
+    ctx.fillRect(0, 0, W, h + sw);
+  } else {
+    ctx.fillStyle = vGrad(ctx, 0, h, look.outer);
+    ctx.fillRect(0, 0, W, h + sw);
+    weave(ctx, W, h + sw, u, look.gold[1], 0.2);
+  }
+  mandala(ctx, W / 2, h * 0.5, u * 30, look.gold[1], 0.45);
+  ctx.restore();
+  head();
+  ctx.strokeStyle = look.gold[1];
+  ctx.lineWidth = u * 0.6;
+  ctx.stroke();
+  ctx.fillStyle = look.gold[1];
+  for (let i = 1; i < scallops; i++) {
+    ctx.beginPath();
+    ctx.arc(i * sw, h + u * 0.2, u * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  foil(ctx, title, W / 2, h * 0.62, W - u * 24, u * 8, u * 4.5, '700', SERIF, GOLD_FOIL, 'rgba(0,0,0,0.55)');
+  ctx.strokeStyle = look.gold[1];
+  ctx.lineWidth = u * 0.3;
+  ctx.beginPath();
+  ctx.moveTo(u * 3, h + u * 4);
+  ctx.lineTo(u * 3, H - u * 3);
+  ctx.lineTo(W - u * 3, H - u * 3);
+  ctx.lineTo(W - u * 3, h + u * 4);
+  ctx.stroke();
+  cornerScroll(ctx, W - u * 4, H - u * 4, u * 9, 2, look.gold[1]);
+  cornerScroll(ctx, u * 4, H - u * 4, u * 9, 3, look.gold[1]);
 }
 
-function heading(ctx: Ctx, look: VivahLook, text: string, W: number, y: number) {
-  const u = W / 100;
-  center(ctx, text, W / 2, y, W - u * 24, u * 7, u * 4.5, '700', SERIF, look.ink);
-  ornamentLine(ctx, W / 2, y + u * 3.6, u * 14, look.gold[1], u * 0.7);
+/** White card with a gold edge for a block of words. */
+function panel(ctx: Ctx, look: VivahLook, x: number, y: number, w: number, h: number, r: number) {
+  ctx.save();
+  ctx.shadowColor = `rgba(${hexRgb(look.gold[2])},0.35)`;
+  ctx.shadowBlur = r * 0.7;
+  ctx.shadowOffsetY = r * 0.12;
+  ctx.fillStyle = 'rgba(255,255,255,0.86)';
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = look.gold[0];
+  ctx.lineWidth = Math.max(1, r * 0.07);
+  roundRect(ctx, x, y, w, h, r);
+  ctx.stroke();
+}
+
+export interface ProgrammeRow {
+  id: (typeof RITUALS)[number]['id'];
+  label: string;
+  tone: string;
+  when: string;
+  place: string;
+}
+
+/** The ceremonies in the order they happen, with the words the card and the video print. */
+export function programmeRows(inv: VivahInvite): ProgrammeRow[] {
+  const order = (id: string) => RITUALS.findIndex((x) => x.id === id);
+  return activeRituals(inv)
+    .map((r) => ({ r, date: ritualDate(inv, r) }))
+    .sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || order(a.r.id) - order(b.r.id))
+    .map(({ r, date }) => {
+      const dw = dateWords(date, inv.lang);
+      return {
+        id: r.id,
+        label: ritualLabel(r.id, inv.lang),
+        tone: RITUALS[order(r.id)].tone,
+        when: [dw ? `${dw.short}, ${dw.weekday}` : '', clockWords(ritualTime(inv, r), inv.lang)].filter(Boolean).join(' · '),
+        place: r.place.trim() || (r.id === 'phere' || r.id === 'baraat' ? inv.venue.trim() : ''),
+      };
+    });
 }
 
 function drawProgramme(ctx: Ctx, inv: VivahInvite, W: number, H: number) {
-  const look = lookOf(inv.look);
+  const look = lookFor(inv);
   const lang = inv.lang;
   const u = W / 100;
-  drawPaper(ctx, look, W, H);
-  heading(ctx, look, pick(CARD_WORDS.programme, lang), W, H * 0.125);
-  const rows = activeRituals(inv)
-    .map((r) => ({ r, date: ritualDate(inv, r) }))
-    .sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || RITUALS.findIndex((x) => x.id === a.r.id) - RITUALS.findIndex((x) => x.id === b.r.id));
+  drawPaper(ctx, look, pick(CARD_WORDS.programme, lang), W, H);
+  const rows = programmeRows(inv);
   if (!rows.length) {
     const dw = dateWords(inv.date, lang);
-    center(ctx, dw?.long || '', W / 2, H * 0.45, W - u * 20, u * 6, u * 3.5, '700', SERIF, look.ink);
-    center(ctx, inv.lagna ? `${pick(CARD_WORDS.lagna, lang)} ${clockWords(inv.lagna, lang)}` : '', W / 2, H * 0.52, W - u * 20, u * 4.5, u * 3, '500', SANS, look.text);
+    if (dw) dateBlock(ctx, dw, W / 2, H * 0.48, W * 0.62, look.ink, look.text, look.gold[1]);
+    center(ctx, inv.lagna ? `${pick(CARD_WORDS.lagna, lang)} ${clockWords(inv.lagna, lang)}` : '', W / 2, H * 0.6, W - u * 20, u * 4.8, u * 3, '600', SANS, look.text);
     appMark(ctx, W, H, look.gold[2]);
     return;
   }
   const top = H * 0.2;
-  const bottom = H * 0.92;
-  const rowH = Math.min(u * 15, (bottom - top) / rows.length);
-  const x = u * 13;
-  ctx.strokeStyle = look.gold[0];
-  ctx.lineWidth = u * 0.5;
+  const bottom = H * 0.945;
+  const rowH = Math.min(u * 19, (bottom - top) / rows.length);
+  const start = top + (bottom - top - rowH * rows.length) / 2;
+  const x = u * 17;
+  const rad = Math.min(u * 6.6, rowH * 0.36);
+  ctx.strokeStyle = look.gold[1];
+  ctx.lineWidth = u * 0.45;
+  ctx.setLineDash([u * 1.2, u * 0.9]);
   ctx.beginPath();
-  ctx.moveTo(x, top + rowH * 0.3);
-  ctx.lineTo(x, top + rowH * (rows.length - 0.5));
+  ctx.moveTo(x, start + rowH * 0.5);
+  ctx.lineTo(x, start + rowH * (rows.length - 0.5));
   ctx.stroke();
-  rows.forEach(({ r, date }, i) => {
-    const meta = RITUALS.find((m) => m.id === r.id)!;
-    const cy = top + rowH * (i + 0.5);
-    const rad = Math.min(u * 4.8, rowH * 0.34);
-    ctx.fillStyle = look.paper[0];
-    ctx.beginPath();
-    ctx.arc(x, cy, rad + u * 0.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = meta.tone;
-    ctx.beginPath();
-    ctx.arc(x, cy, rad, 0, Math.PI * 2);
-    ctx.fill();
-    const label = ritualLabel(r.id, lang);
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 ${Math.round(rad * 0.95)}px ${SERIF}`;
-    ctx.fillText(firstLetter(label), x, cy + 1);
-    ctx.textBaseline = 'alphabetic';
-    const tx = x + rad + u * 4;
-    const tw = W - tx - u * 8;
-    const scale = Math.min(1, rowH / (u * 15));
-    ctx.textAlign = 'left';
-    fitFont(ctx, label, tw, u * 5.2 * scale + u * 0.6, u * 3, '700', SERIF);
+  ctx.setLineDash([]);
+  rows.forEach((r, i) => {
+    const cy = start + rowH * (i + 0.5);
+    const tx = x + rad + u * 4.4;
+    const right = W - u * 8;
+    const ph = rowH * 0.86;
+    panel(ctx, look, x, cy - ph / 2, right - x, ph, u * 2.6);
+    ctx.fillStyle = r.tone;
+    ctx.fillRect(right - u * 1.1, cy - ph * 0.32, u * 0.6, ph * 0.64);
+    ritualIcon(ctx, r.id, x, cy, rad, r.tone);
+    const tw = right - tx - u * 2.5;
+        ctx.textAlign = 'left';
+    fitFont(ctx, r.label, tw, Math.min(u * 5.8, rowH * (r.place ? 0.34 : 0.4)), u * 3, '700', SERIF);
     ctx.fillStyle = look.ink;
-    ctx.fillText(clip(ctx, label, tw), tx, cy - rowH * 0.16);
-    const dw = dateWords(date, lang);
-    const when = [dw ? `${dw.short}, ${dw.weekday}` : '', clockWords(ritualTime(inv, r), lang)].filter(Boolean).join(' · ');
-    fitFont(ctx, when, tw, u * 3 * scale + u * 0.3, u * 2.4, '500', SANS);
+    ctx.fillText(clip(ctx, r.label, tw), tx, cy + (r.place ? -rowH * 0.12 : -rowH * 0.02));
+    fitFont(ctx, r.when, tw, Math.min(u * 3.9, rowH * 0.26), u * 2.3, '600', SANS);
     ctx.fillStyle = look.text;
-    ctx.fillText(clip(ctx, when, tw), tx, cy + rowH * 0.1);
-    const place = r.place.trim() || (r.id === 'phere' || r.id === 'baraat' ? inv.venue.trim() : '');
-    if (place) {
-      fitFont(ctx, place, tw, u * 2.6 * scale + u * 0.3, u * 2.2, '400', SANS);
-      ctx.globalAlpha = 0.8;
-      ctx.fillText(clip(ctx, place, tw), tx, cy + rowH * 0.34);
+    ctx.fillText(clip(ctx, r.when, tw), tx, cy + (r.place ? rowH * 0.11 : rowH * 0.23));
+    if (r.place) {
+      fitFont(ctx, r.place, tw, Math.min(u * 3.2, rowH * 0.21), u * 2.1, '500', SANS);
+      ctx.globalAlpha = 0.85;
+      ctx.fillText(clip(ctx, r.place, tw), tx, cy + rowH * 0.31);
       ctx.globalAlpha = 1;
     }
   });
   appMark(ctx, W, H, look.gold[2]);
 }
 
-function drawVenue(ctx: Ctx, inv: VivahInvite, guest: string, W: number, H: number) {
-  const look = lookOf(inv.look);
+function drawVenue(ctx: Ctx, inv: VivahInvite, W: number, H: number) {
+  const look = lookFor(inv);
   const lang = inv.lang;
   const u = W / 100;
-  drawPaper(ctx, look, W, H);
-  heading(ctx, look, pick(CARD_WORDS.venue, lang), W, H * 0.125);
-  // a drawn pin in a soft circle
-  const cy = H * 0.27;
-  ctx.fillStyle = look.paper[1];
-  ctx.beginPath();
-  ctx.arc(W / 2, cy, u * 10, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = look.ink;
-  ctx.beginPath();
-  ctx.arc(W / 2, cy - u * 2, u * 4.6, Math.PI * 0.85, Math.PI * 2.15);
-  ctx.lineTo(W / 2, cy + u * 6.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = look.paper[0];
-  ctx.beginPath();
-  ctx.arc(W / 2, cy - u * 2, u * 1.8, 0, Math.PI * 2);
-  ctx.fill();
-  const innerW = W - u * 20;
-  center(ctx, inv.venue.trim(), W / 2, H * 0.43, innerW, u * 7, u * 4, '700', SERIF, look.ink);
+  drawPaper(ctx, look, pick(CARD_WORDS.venue, lang), W, H);
+  mandap(ctx, W / 2, H * 0.448, u * 34, look.ink, look.gold);
+  const innerW = W - u * 18;
+  center(ctx, inv.venue.trim(), W / 2, H * 0.505, innerW, u * 7.2, u * 3.8, '700', SERIF, look.ink);
   ctx.font = `500 ${Math.round(u * 3.6)}px ${SANS}`;
   ctx.fillStyle = look.text;
   ctx.textAlign = 'center';
-  wrap(ctx, inv.address.trim(), innerW)
-    .slice(0, 3)
-    .forEach((line, i) => ctx.fillText(line, W / 2, H * 0.48 + i * u * 4.8));
-  const dw = dateWords(inv.date, lang);
-  const when = [dw?.long || '', inv.lagna ? `${pick(CARD_WORDS.lagna, lang)} ${clockWords(inv.lagna, lang)}` : ''].filter(Boolean).join(' · ');
-  center(ctx, when, W / 2, H * 0.62, innerW, u * 3.8, u * 2.6, '700', SANS, look.ink);
+  const lines = wrap(ctx, inv.address.trim(), innerW).slice(0, 3);
+  lines.forEach((line, i) => ctx.fillText(clip(ctx, line, innerW), W / 2, H * 0.546 + i * u * 4.9));
   const url = venueMapUrl(inv);
-  let y = H * 0.66;
-  if (inv.mapQr && url) {
-    const size = u * 28;
+  const qr = inv.mapQr && Boolean(url) && Boolean(inv.venue.trim() || inv.address.trim());
+  const boxY = H * 0.655;
+  const boxH = H * 0.275;
+  panel(ctx, look, u * 8, boxY, W - u * 16, boxH, u * 3);
+  const dw = dateWords(inv.date, lang);
+  const size = u * 25;
+  const textCx = qr ? u * 12 + size + (W - u * 8 - (u * 12 + size)) / 2 : W / 2;
+  const textW = qr ? W - u * 8 - (u * 12 + size) - u * 5 : innerW - u * 6;
+  if (qr) {
     ctx.fillStyle = look.gold[1];
-    ctx.fillRect(W / 2 - size / 2 - u * 0.6, y - u * 0.6, size + u * 1.2, size + u * 1.2);
-    drawQr(ctx, url, W / 2 - size / 2, y, size, '#1a1206');
-    y += size + u * 5;
-    center(ctx, pick(CARD_WORDS.scanMap, lang), W / 2, y, innerW, u * 3.2, u * 2.4, '500', SANS, look.text);
-    y += u * 5;
-  } else y = H * 0.74;
-  if (inv.phone.trim()) center(ctx, `${pick(CARD_WORDS.contact, lang)}: ${digits(inv.phone.trim(), lang)}`, W / 2, y, innerW, u * 3.6, u * 2.6, '600', SANS, look.ink);
+    ctx.fillRect(u * 11.4, boxY + u * 2.9, size + u * 1.2, size + u * 1.2);
+    drawQr(ctx, url, u * 12, boxY + u * 3.5, size, '#1a1206');
+    center(ctx, pick(CARD_WORDS.map, lang), u * 12 + size / 2, boxY + boxH - u * 1.9, size, u * 3.2, u * 2.4, '700', SANS, look.ink);
+  }
+  const items: [string, number, number, string, string, string][] = [];
+  if (dw) items.push([dw.long, 4.2, 2.6, '700', SERIF, look.ink]);
+  if (inv.lagna) items.push([`${pick(CARD_WORDS.lagna, lang)} ${clockWords(inv.lagna, lang)}`, 3.9, 2.5, '600', SANS, look.text]);
+  if (inv.phone.trim()) items.push([`${pick(CARD_WORDS.contact, lang)}: ${digits(inv.phone.trim(), lang)}`, 3.7, 2.4, '600', SANS, look.text]);
+  if (qr) items.push([pick(CARD_WORDS.scanMap, lang), 2.9, 2, '500', SANS, look.gold[2]]);
+  const gap = Math.min(u * 7.4, boxH / (items.length + 0.6));
+  items.forEach(([t, max, min, weight, family, ink], i) => center(ctx, t, textCx, boxY + boxH / 2 + (i - (items.length - 1) / 2) * gap + u * 1.2, textW, u * max, u * min, weight, family, ink));
   appMark(ctx, W, H, look.gold[2]);
 }
 
+/** "Mr A, Mrs B" as one name a line. */
+export const parentNames = (text: string): string[] => text.split(/[,\n]/).map((p) => p.trim()).filter(Boolean);
 
 function drawFamily(ctx: Ctx, inv: VivahInvite, guest: string, photo: PhotoImage, W: number, H: number) {
-  const look = lookOf(inv.look);
+  const look = lookFor(inv);
   const lang = inv.lang;
   const u = W / 100;
-  drawPaper(ctx, look, W, H);
-  heading(ctx, look, pick(CARD_WORDS.family, lang), W, H * 0.125);
-  let top = H * 0.2;
+  drawPaper(ctx, look, pick(CARD_WORDS.family, lang), W, H);
+  let top = H * 0.205;
   if (photo) {
-    drawPhoto(ctx, photo, W / 2, H * 0.24, u * 7, look.gold[1]);
-    top = H * 0.32;
+    glow(ctx, W / 2, H * 0.265, u * 14, look.gold[0], 0.6);
+    drawPhoto(ctx, photo, W / 2, H * 0.265, u * 9, look.gold[1]);
+    top = H * 0.35;
   }
-  const colW = W / 2 - u * 12;
-  const sides: [string, string, string, number][] = [
-    [pick(CARD_WORDS.groomSide, lang), inv.groomParents, inv.groomFamily, W * 0.27],
-    [pick(CARD_WORDS.brideSide, lang), inv.brideParents, inv.brideFamily, W * 0.73],
+  const boxTop = H * 0.735;
+  const colW = (W - u * 18) / 2;
+  const textW = colW - u * 5;
+  const sides: [string, string, string, string, number][] = [
+    [pick(CARD_WORDS.groomSide, lang), inv.groom.trim(), inv.groomParents, inv.groomFamily, u * 7.5],
+    [pick(CARD_WORDS.brideSide, lang), inv.bride.trim(), inv.brideParents, inv.brideFamily, W - u * 7.5 - colW],
   ];
-  const boxTop = H * 0.7;
-  ctx.strokeStyle = look.gold[0];
-  ctx.lineWidth = u * 0.25;
-  ctx.beginPath();
-  ctx.moveTo(W / 2, top - u * 2);
-  ctx.lineTo(W / 2, boxTop - u * 4);
-  ctx.stroke();
-  // Lay out both columns first, so a short list sits in the middle of the space instead of at the top
-  const cols = sides.map(([title, parents, family, cx]) => {
+  // Lay out both columns first, so the two panels are as tall as the longer list needs
+  const cols = sides.map(([title, name, parents, family, x]) => {
     const lines: { t: string; bold: boolean }[] = [];
     ctx.font = `600 ${Math.round(u * 3.8)}px ${SANS}`;
-    for (const l of wrap(ctx, parents.trim(), colW)) lines.push({ t: l, bold: true });
-    ctx.font = `400 ${Math.round(u * 3.4)}px ${SANS}`;
-    for (const f of familyLines(family)) for (const l of wrap(ctx, f, colW)) lines.push({ t: l, bold: false });
-    return { title, cx, lines };
+    for (const p of parentNames(parents)) for (const l of wrap(ctx, p, textW)) lines.push({ t: l, bold: true });
+    ctx.font = `500 ${Math.round(u * 3.4)}px ${SANS}`;
+    for (const f of familyLines(family)) for (const l of wrap(ctx, f, textW)) lines.push({ t: l, bold: false });
+    return { title, name, x, lines };
   });
   const most = Math.max(1, ...cols.map((c) => c.lines.length));
-  const room = boxTop - u * 6 - (top + u * 9);
-  const lh = Math.min(u * 5.8, room / most);
+  const room = boxTop - u * 3 - top;
+  const lh = Math.min(u * 6, (room - u * 22) / most);
   const scale = Math.min(1, lh / (u * 5.8));
-  const used = u * 10 + most * lh;
-  const shift = Math.max(0, (boxTop - u * 4 - top - used) / 2);
-  for (const { title, cx, lines } of cols) {
-    center(ctx, title, cx, top + shift + u * 3, colW, u * 4.4, u * 3, '700', SERIF, look.ink);
+  const ph = Math.min(room, u * 22 + most * lh);
+  const y0 = top + (room - ph) / 2;
+  for (const { title, name, x, lines } of cols) {
+    const cx = x + colW / 2;
+    panel(ctx, look, x, y0, colW, ph, u * 2.6);
+    center(ctx, title, cx, y0 + u * 6.2, textW, u * 3.8, u * 2.6, '600', SANS, look.gold[2]);
+    center(ctx, name, cx, y0 + u * 12.6, textW, u * 5.4, u * 3, '700', SERIF, look.ink);
+    ornamentLine(ctx, cx, y0 + u * 15.4, u * 11, look.gold[1], u * 0.6);
     ctx.textAlign = 'center';
     ctx.fillStyle = look.text;
     lines.forEach((l, i) => {
-      ctx.font = `${l.bold ? 600 : 400} ${Math.round((l.bold ? u * 3.8 : u * 3.4) * Math.max(0.72, scale))}px ${SANS}`;
-      ctx.fillText(clip(ctx, l.t, colW), cx, top + shift + u * 10 + i * lh);
+      ctx.font = `${l.bold ? 700 : 500} ${Math.round((l.bold ? u * 3.7 : u * 3.3) * Math.max(0.62, scale))}px ${SANS}`;
+      ctx.fillText(clip(ctx, l.t, textW), cx, y0 + u * 21.4 + i * lh);
     });
   }
   // the message to the guest
-  ctx.fillStyle = look.pill;
-  roundRect(ctx, u * 9, boxTop, W - u * 18, H * 0.2, u * 3);
+  ctx.fillStyle = vGrad(ctx, boxTop, boxTop + H * 0.19, isLight(look) ? [mix(look.pill, '#ffffff', 0.12), look.pill] : [look.outer[0], look.outer[1]]);
+  const ink = isLight(look) ? look.pillInk : look.gold[0];
+  roundRect(ctx, u * 7.5, boxTop, W - u * 15, H * 0.19, u * 3);
   ctx.fill();
-  const dear = dearLine(guest, lang);
-  const innerW = W - u * 26;
-  center(ctx, dear || pick(CARD_WORDS.allInvited, lang), W / 2, boxTop + H * 0.065, innerW, u * 4.8, u * 3, '700', SERIF, look.pillInk);
-  ctx.font = `500 ${Math.round(u * 3.4)}px ${SANS}`;
-  ctx.fillStyle = look.pillInk;
+  ctx.strokeStyle = look.gold[1];
+  ctx.lineWidth = u * 0.4;
+  ctx.stroke();
+  const innerW = W - u * 24;
+  center(ctx, dearLine(guest, lang) || pick(CARD_WORDS.allInvited, lang), W / 2, boxTop + H * 0.065, innerW, u * 5.2, u * 3, '700', SERIF, ink);
+  ctx.font = `500 ${Math.round(u * 3.6)}px ${SANS}`;
+  ctx.fillStyle = ink;
   ctx.textAlign = 'center';
   wrap(ctx, pick(CARD_WORDS.blessing, lang), innerW)
     .slice(0, 2)
-    .forEach((line, i) => ctx.fillText(line, W / 2, boxTop + H * 0.115 + i * u * 4.6));
+    .forEach((line, i) => ctx.fillText(line, W / 2, boxTop + H * 0.115 + i * u * 4.8));
   appMark(ctx, W, H, look.gold[2]);
 }
 
@@ -802,228 +720,7 @@ export function drawVivahPage(ctx: Ctx, inv: VivahInvite, page: VivahPage, guest
   ctx.textBaseline = 'alphabetic';
   if (page === 'cover') drawCover(ctx, inv, guest, photo, CARD_W, CARD_H);
   else if (page === 'programme') drawProgramme(ctx, inv, CARD_W, CARD_H);
-  else if (page === 'venue') drawVenue(ctx, inv, guest, CARD_W, CARD_H);
+  else if (page === 'venue') drawVenue(ctx, inv, CARD_W, CARD_H);
   else drawFamily(ctx, inv, guest, photo, CARD_W, CARD_H);
-  ctx.restore();
-}
-
-// ── Video ────────────────────────────────────────────────────────────────────
-
-const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - (1 - x) ** 3);
-const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
-
-/** Falling marigold petals, the same on every play (no randomness). */
-function petals(ctx: Ctx, W: number, H: number, t: number) {
-  for (let i = 0; i < 26; i++) {
-    const speed = 0.06 + ((i * 37) % 11) / 200;
-    const x0 = ((i * 97) % 100) / 100;
-    const y = ((t * speed + (i * 0.173) % 1) % 1.1) * H - H * 0.05;
-    const x = x0 * W + Math.sin(t * 1.3 + i) * W * 0.03;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(t * 1.6 + i);
-    ctx.fillStyle = MARIGOLD[i % 3];
-    ctx.globalAlpha = 0.8;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, W * 0.012, W * 0.007, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.globalAlpha = 1;
-}
-
-function videoBackground(ctx: Ctx, look: VivahLook, W: number, H: number, scene: number) {
-  const dark = look.frame !== 'floral';
-  const g = ctx.createRadialGradient(W / 2, H * 0.42, W * 0.05, W / 2, H * 0.42, H * 0.75);
-  const tint = ['#00000000', '#3b0a4a', '#2a1a05', '#0a2a1e', '#3b0711'][scene % 5];
-  g.addColorStop(0, dark ? look.outer[0] : look.outer[0]);
-  g.addColorStop(1, dark ? look.outer[1] : look.outer[1]);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  if (dark && scene > 0 && tint !== '#00000000') {
-    ctx.globalAlpha = 0.18;
-    ctx.fillStyle = tint;
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = 1;
-  }
-}
-
-/**
- * One frame of the video at `t` seconds of `duration`. The scenes share the time equally and
- * fade into each other; story-style bars at the top show where the guest is.
- */
-export function drawVivahVideoFrame(ctx: Ctx, inv: VivahInvite, guest: string, photo: PhotoImage, t: number, duration: number, W = VIDEO_W, H = VIDEO_H) {
-  const look = lookOf(inv.look);
-  const lang = inv.lang;
-  const u = W / 100;
-  const part = duration / VIDEO_SCENES;
-  const scene = Math.min(VIDEO_SCENES - 1, Math.floor(t / part));
-  const local = (t - scene * part) / part; // 0 → 1 inside the scene
-  const dark = look.frame !== 'floral';
-  const ink = dark ? look.outerInk : look.ink;
-  const soft = dark ? look.gold[0] : look.text;
-  const gold = dark ? look.gold[0] : look.gold[1];
-  ctx.save();
-  ctx.textBaseline = 'alphabetic';
-  videoBackground(ctx, look, W, H, scene);
-  if (look.frame === 'jharokha') drawToran(ctx, u * 4, W - u * 4, u * 7, u * 1.6, 7, 6);
-  else if (look.frame === 'floral') {
-    flowerCluster(ctx, u * 14, u * 14, u * 10, 1, look);
-    flowerCluster(ctx, W - u * 14, H - u * 12, u * 10, -1, look);
-  } else {
-    drawBand(ctx, look, u * 8, W - u * 8, u * 10, u * 1.3);
-    drawBand(ctx, look, u * 8, W - u * 8, H - u * 8, u * 1.3);
-  }
-  const fadeIn = ease(local / 0.18);
-  const fadeOut = scene === VIDEO_SCENES - 1 ? 1 : 1 - ease((local - 0.86) / 0.14);
-  ctx.globalAlpha = Math.min(fadeIn, fadeOut);
-  const innerW = W - u * 16;
-  const groom = inv.groom.trim();
-  const bride = inv.bride.trim();
-  const dw = dateWords(inv.date, lang);
-
-  if (scene === 0) {
-    // the doors open on the invocation and the kalash
-    ctx.globalAlpha = 1;
-    center(ctx, pick(CARD_WORDS.invocation, lang), W / 2, H * 0.34, innerW, u * 7, u * 4, '700', SERIF, gold);
-    drawKalash(ctx, W / 2, H * 0.47, u * 30, look.gold);
-    center(ctx, occasionTitle(inv), W / 2, H * 0.68, innerW, u * 10, u * 5, '700', SERIF, ink);
-    const open = ease((local - 0.12) / 0.6);
-    const half = (W / 2) * (1 - open);
-    for (const side of [0, 1]) {
-      ctx.save();
-      const x = side === 0 ? 0 : W - half;
-      ctx.fillStyle = vGrad(ctx, 0, H, [look.outer[0], look.outer[1]]);
-      if (!dark) ctx.fillStyle = vGrad(ctx, 0, H, ['#8a1426', '#3b0711']);
-      ctx.fillRect(x, 0, half, H);
-      if (half > u) {
-        ctx.strokeStyle = look.gold[1];
-        ctx.lineWidth = u * 0.6;
-        ctx.strokeRect(x + u * 3, u * 4, Math.max(0, half - u * 6), H - u * 8);
-        ctx.fillStyle = look.gold[0];
-        for (let k = 0; k < 6; k++) {
-          ctx.beginPath();
-          ctx.arc(side === 0 ? x + half - u * 5 : x + u * 5, H * (0.2 + k * 0.12), u * 1.1, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.restore();
-    }
-  } else if (scene === 1) {
-    let y = H * 0.42;
-    if (photo) {
-      drawPhoto(ctx, photo, W / 2, H * 0.27, u * 17, gold);
-      y = H * 0.5;
-    }
-    const slide = (1 - ease(local / 0.35)) * u * 6;
-    center(ctx, groom, W / 2, y + slide, innerW, u * 18, u * 7, '700', SERIF, ink);
-    center(ctx, pick(CARD_WORDS.and, lang), W / 2, y + u * 17, innerW, u * 8, u * 4, '500', SERIF, gold);
-    ctx.globalAlpha *= ease((local - 0.25) / 0.3);
-    center(ctx, bride, W / 2, y + u * 38 - slide, innerW, u * 18, u * 7, '700', SERIF, ink);
-    ctx.globalAlpha = Math.min(fadeIn, fadeOut);
-    const sweep = clamp01((local - 0.45) / 0.4);
-    ctx.fillStyle = gold;
-    ctx.fillRect(W / 2 - u * 25 * sweep, y + u * 46, u * 50 * sweep, u * 0.6);
-  } else if (scene === 2) {
-    const archTop = H * 0.3;
-    archPath(ctx, u * 16, W - u * 16, archTop, H * 0.64);
-    ctx.strokeStyle = gold;
-    ctx.lineWidth = u * 0.8;
-    ctx.stroke();
-    if (dw) {
-      const pop = 0.85 + 0.15 * ease(local / 0.3);
-      ctx.save();
-      ctx.translate(W / 2, H * 0.49);
-      ctx.scale(pop, pop);
-      center(ctx, dw.day, 0, 0, innerW, u * 30, u * 12, '800', SANS, ink);
-      ctx.restore();
-      center(ctx, `${dw.month} ${dw.year}`, W / 2, H * 0.55, innerW - u * 30, u * 6, u * 4, '600', SANS, ink);
-      center(ctx, dw.weekday, W / 2, H * 0.595, innerW - u * 30, u * 5, u * 3.5, '500', SANS, soft);
-    }
-    if (inv.lagna) center(ctx, `${pick(CARD_WORDS.lagna, lang)} ${clockWords(inv.lagna, lang)}`, W / 2, H * 0.72, innerW, u * 7, u * 4, '600', SANS, gold);
-  } else if (scene === 3) {
-    center(ctx, pick(CARD_WORDS.programme, lang), W / 2, H * 0.22, innerW, u * 9, u * 5, '700', SERIF, gold);
-    const rows = activeRituals(inv).slice(0, 7);
-    if (!rows.length) {
-      if (dw) center(ctx, dw.long, W / 2, H * 0.45, innerW, u * 7, u * 4, '700', SANS, ink);
-    }
-    const rowH = Math.min(u * 19, (H * 0.6) / Math.max(1, rows.length));
-    rows.forEach((r, i) => {
-      const meta = RITUALS.find((m) => m.id === r.id)!;
-      const show = ease((local - 0.08 - i * (0.6 / Math.max(1, rows.length))) / 0.15);
-      if (show <= 0) return;
-      const cy = H * 0.3 + rowH * (i + 0.5);
-      const prev = ctx.globalAlpha;
-      ctx.globalAlpha = prev * show;
-      ctx.fillStyle = meta.tone;
-      ctx.beginPath();
-      ctx.arc(u * 16, cy, u * 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.textAlign = 'left';
-      const label = ritualLabel(r.id, lang);
-      fitFont(ctx, label, W - u * 34, u * 7, u * 4, '700', SERIF);
-      ctx.fillStyle = ink;
-      ctx.fillText(clip(ctx, label, W - u * 34), u * 25 + (1 - show) * u * 6, cy - u * 0.6);
-      const rd = dateWords(ritualDate(inv, r), lang);
-      const when = [rd?.short || '', clockWords(ritualTime(inv, r), lang)].filter(Boolean).join(' · ');
-      fitFont(ctx, when, W - u * 34, u * 4.6, u * 3, '500', SANS);
-      ctx.fillStyle = soft;
-      ctx.fillText(clip(ctx, when, W - u * 34), u * 25 + (1 - show) * u * 6, cy + u * 5.4);
-      ctx.globalAlpha = prev;
-    });
-  } else if (scene === 4) {
-    const drop = (1 - ease(local / 0.35)) * u * 20;
-    const cy = H * 0.36 - drop;
-    ctx.fillStyle = gold;
-    ctx.beginPath();
-    ctx.arc(W / 2, cy, u * 10, Math.PI * 0.85, Math.PI * 2.15);
-    ctx.lineTo(W / 2, cy + u * 16);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = dark ? look.outer[1] : look.paper[0];
-    ctx.beginPath();
-    ctx.arc(W / 2, cy, u * 4, 0, Math.PI * 2);
-    ctx.fill();
-    center(ctx, pick(CARD_WORDS.venue, lang), W / 2, H * 0.53, innerW, u * 6, u * 4, '600', SERIF, gold);
-    center(ctx, inv.venue.trim(), W / 2, H * 0.6, innerW, u * 10, u * 5, '700', SERIF, ink);
-    ctx.font = `500 ${Math.round(u * 4.8)}px ${SANS}`;
-    ctx.fillStyle = soft;
-    ctx.textAlign = 'center';
-    wrap(ctx, inv.address.trim(), innerW)
-      .slice(0, 3)
-      .forEach((line, i) => ctx.fillText(line, W / 2, H * 0.655 + i * u * 6.5));
-  } else {
-    if (guest.trim()) {
-      center(ctx, pick(DEAR, lang), W / 2, H * 0.33, innerW, u * 7, u * 4, '600', SERIF, soft);
-      const pop = 0.9 + 0.1 * ease(local / 0.4);
-      ctx.save();
-      ctx.translate(W / 2, H * 0.43);
-      ctx.scale(pop, pop);
-      center(ctx, guest.trim(), 0, 0, innerW, u * 13, u * 6, '700', SERIF, gold);
-      ctx.restore();
-    }
-    ctx.font = `500 ${Math.round(u * 5)}px ${SANS}`;
-    ctx.fillStyle = ink;
-    ctx.textAlign = 'center';
-    wrap(ctx, pick(CARD_WORDS.allInvited, lang), innerW)
-      .slice(0, 2)
-      .forEach((line, i) => ctx.fillText(line, W / 2, H * (guest.trim() ? 0.53 : 0.44) + i * u * 7));
-    ornamentLine(ctx, W / 2, H * 0.64, u * 20, gold, u);
-    center(ctx, [groom, bride].filter(Boolean).join(` ${pick(CARD_WORDS.and, lang)} `), W / 2, H * 0.72, innerW, u * 8, u * 4, '700', SERIF, ink);
-    if (dw) center(ctx, dw.long, W / 2, H * 0.77, innerW, u * 4.6, u * 3.2, '500', SANS, soft);
-  }
-  ctx.globalAlpha = 1;
-  petals(ctx, W, H, t);
-  // story bars
-  const barW = (W - u * 12 - u * (VIDEO_SCENES - 1)) / VIDEO_SCENES;
-  for (let i = 0; i < VIDEO_SCENES; i++) {
-    const x = u * 6 + i * (barW + u);
-    ctx.fillStyle = dark ? 'rgba(255,240,200,0.35)' : 'rgba(120,60,60,0.25)';
-    ctx.fillRect(x, u * 2.2, barW, u * 0.6);
-    const fill = i < scene ? 1 : i === scene ? local : 0;
-    ctx.fillStyle = dark ? '#fff0c8' : look.ink;
-    ctx.fillRect(x, u * 2.2, barW * fill, u * 0.6);
-  }
-  appMark(ctx, W, H, dark ? look.gold[0] : look.gold[2]);
   ctx.restore();
 }
