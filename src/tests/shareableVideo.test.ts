@@ -124,3 +124,21 @@ describe('videos shared from the app have their real length (WhatsApp 1-second b
     expect(inspectMp4(new Uint8Array(await out.arrayBuffer()))?.kind).toBe('ok');
   });
 });
+
+describe('videos are made as H.264 MP4 where the phone can (WhatsApp takes them whole)', () => {
+  it('without WebCodecs the encoder steps aside, so the old recorder path still makes a clip', async () => {
+    const { encodeCanvasToMp4, hasWebCodecs, mp4EncoderSupport } = await import('../core/share/mp4Encode');
+    expect(hasWebCodecs()).toBe(false);
+    expect(await mp4EncoderSupport(720, 1280)).toBeNull();
+    expect(await encodeCanvasToMp4({ width: 720, height: 1280, durationSec: 1, draw: () => {} })).toBeNull();
+  });
+
+  it('the old recorder path asks for H.264 before a bare "video/mp4" (which gives VP9 + Opus in Chrome)', async () => {
+    const { RECORDER_MIMES } = await import('../core/share/mp4Encode');
+    const bare = RECORDER_MIMES.indexOf('video/mp4');
+    const avc = RECORDER_MIMES.filter((m) => m.includes('avc1')).map((m) => RECORDER_MIMES.indexOf(m));
+    expect(avc.length).toBeGreaterThan(0);
+    expect(Math.max(...avc)).toBeLessThan(bare);
+    expect(RECORDER_MIMES.findIndex((m) => m.startsWith('video/webm'))).toBeGreaterThan(bare);
+  });
+});
