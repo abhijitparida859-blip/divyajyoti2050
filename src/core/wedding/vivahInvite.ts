@@ -20,6 +20,34 @@ export type VivahEffect = 'petals' | 'dust' | 'fireworks' | 'none';
 export type VivahPage = 'cover' | 'programme' | 'venue' | 'family';
 export type RitualId = 'tilak' | 'haldi' | 'mehendi' | 'sangeet' | 'baraat' | 'phere' | 'vidai' | 'reception';
 export type VideoLength = 15 | 30 | 60;
+/**
+ * How the video is built: 'classic' is the original scene order (doors, flower wipes); every other
+ * id is an advance format with its own structure and motion (vivahVideoFormats.ts).
+ */
+export const VIDEO_FORMAT_IDS = [
+  'classic',
+  'cinema',
+  'calendar',
+  'farman',
+  'kolam',
+  'alpana',
+  'phulkari',
+  'haveli',
+  'pattachitra',
+  'paithani',
+  'bandhani',
+  'saat_phere',
+  'storybook',
+  'minimal',
+  'bloom',
+  'peacock',
+  'diya_night',
+  'polaroid',
+  'reel',
+  'baraat_map',
+  'akhbar',
+] as const;
+export type VivahVideoFormat = (typeof VIDEO_FORMAT_IDS)[number];
 export const VIDEO_LENGTHS: readonly VideoLength[] = [15, 30, 60];
 
 export interface VivahRitual {
@@ -63,6 +91,10 @@ export interface VivahInvite {
   sent: string[];
   music: string;
   videoSec: VideoLength;
+  /** The video's format ('classic' or an advance one). */
+  videoFormat: VivahVideoFormat;
+  /** Which of the advance format's three colour sets. */
+  videoTone: VivahTone;
 }
 
 export const VIVAH_INVITE_KEY = 'divyajyoti_vivah_invite_v1';
@@ -135,6 +167,8 @@ export function emptyInvite(lang: Language): VivahInvite {
     sent: [],
     music: DEFAULT_VIVAH_MUSIC,
     videoSec: 30,
+    videoFormat: 'classic',
+    videoTone: 0,
   };
 }
 
@@ -188,6 +222,8 @@ export function cleanInvite(raw: unknown, lang: Language): VivahInvite {
     sent: names(o.sent).filter((g) => guests.includes(g)),
     music: str(o.music, 60) || DEFAULT_VIVAH_MUSIC,
     videoSec: VIDEO_LENGTHS.includes(o.videoSec as VideoLength) ? (o.videoSec as VideoLength) : base.videoSec,
+    videoFormat: (VIDEO_FORMAT_IDS as readonly string[]).includes(o.videoFormat as string) ? (o.videoFormat as VivahVideoFormat) : base.videoFormat,
+    videoTone: o.videoTone === 1 || o.videoTone === 2 ? o.videoTone : 0,
   };
 }
 
