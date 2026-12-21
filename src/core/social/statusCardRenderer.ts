@@ -33,7 +33,7 @@ import {
 } from './scenicFramesCatalog';
 import { drawScenicBackdropAndFrame, drawScenicCrestTab, getScenicSillY } from './scenicCanvasPainter';
 import { buildPosterContent } from './posterContent';
-import { PosterLayoutId, drawPosterLayout } from './posterLayouts';
+import { PosterLayoutId, drawPosterLayout, isPlusLayout, shrinkFontToFit } from './posterLayouts';
 import { APP_PLAY_STORE_URL } from '../appLinks';
 
 const PLAY_STORE_URL = APP_PLAY_STORE_URL;
@@ -112,6 +112,29 @@ function wrapCanvasLines(
   maxLines: number
 ): string[] {
   const paras = (text || '').split('\n').map((p) => p.trim()).filter(Boolean);
+  // Smaller letters before a cut word: shrink (to 70 %) until every word fits in maxLines
+  const count = () =>
+    paras.reduce((n, p) => {
+      let lines = 1;
+      let cur = '';
+      for (const w of p.split(/\s+/).filter(Boolean)) {
+        const cand = cur ? `${cur} ${w}` : w;
+        if (cur && ctx.measureText(cand).width > maxWidth) {
+          lines += 1;
+          cur = w;
+        } else cur = cand;
+      }
+      return n + lines;
+    }, 0);
+  const fm = /(\d+(?:\.\d+)?)px/.exec(ctx.font);
+  if (fm) {
+    const base = parseFloat(fm[1]);
+    let px = base;
+    while (px > base * 0.7 && count() > maxLines) {
+      px -= 1;
+      ctx.font = ctx.font.replace(/(\d+(?:\.\d+)?)px/, `${px}px`);
+    }
+  }
   const lines: string[] = [];
   for (const para of paras) {
     const words = para.split(/\s+/).filter(Boolean);
@@ -188,6 +211,8 @@ function compactDurationForCard(rawDur: string | undefined): string {
 function fitSingleCanvasLine(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   const clean = (text || '').trim();
   if (!clean || ctx.measureText(clean).width <= maxWidth) return clean;
+  // Smaller letters first (owner: words are never cut); "…" only past 60 %
+  if (shrinkFontToFit(ctx, clean, maxWidth)) return clean;
   const glyphs = Array.from(clean);
   let lo = 1;
   let hi = glyphs.length;
@@ -300,10 +325,27 @@ export {
   drawPreviewWatermark,
 };
 
-async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<HTMLCanvasElement | null> {
+/** Display letters of the second set of layouts; waits a little, never blocks the poster. */
+async function ensurePosterFonts(): Promise<void> {
+  try {
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    if (!fonts?.load) return;
+    await Promise.race([
+      Promise.all(['400 40px "Yatra One"', '700 40px "Noto Serif Devanagari"', '700 40px "Noto Serif Oriya"'].map((f) => fonts.load(f))),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]);
+  } catch {
+    /* fall back to the stacks' other fonts */
+  }
+}
+
+async function renderDailyPanchangStatusCanvas(
+  input: StatusCardInput,
+  size: { w: number; h: number } = { w: 1080, h: 1350 }
+): Promise<HTMLCanvasElement | null> {
   if (typeof document === 'undefined') return null;
-  const W = 1080;
-  const H = 1350;
+  const W = size.w;
+  const H = size.h;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -360,6 +402,7 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
 
   // Every layout but the classic arch: a different composition with the same words and colours.
   if (input.posterLayout && input.posterLayout !== 'classic') {
+    if (isPlusLayout(input.posterLayout)) await ensurePosterFonts();
     drawPosterLayout(ctx, W, H, input.posterLayout, buildPosterContent(input), pal, scenicFrame, {
       logo: appLogoImg,
       recipient: recipientPhotoImg,
@@ -604,8 +647,8 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
   // MODE B: ROYAL WEDDING INVITATION / MARRIAGE ANNIVERSARY (YOUTUBE SHORT STYLE!)
   // ───────────────────────────────────────────────────────────────────────────
   else if (occasion === 'wedding_invite' || occasion === 'anniversary') {
-    const p1 = (input.partnerOneName || '').trim() || (language === 'or' ? 'ଶୁଭମ୍' : language === 'hi' ? 'अथर्व' : 'Atharv');
-    const p2 = (input.partnerTwoName || '').trim() || (language === 'or' ? 'ଅନନ୍ୟା' : language === 'hi' ? 'अनन्या' : 'Anaya');
+    const p1 = (input.partnerOneName || '').trim() || (language === 'or' ? 'ବରଙ୍କ ନାମ' : language === 'hi' ? 'वर का नाम' : "Groom's name");
+    const p2 = (input.partnerTwoName || '').trim() || (language === 'or' ? 'କନ୍ୟାଙ୍କ ନାମ' : language === 'hi' ? 'वधू का नाम' : "Bride's name");
     const headline = (input.customGreetingTitle || '').trim() || meta.defaultHeadline[language];
     const blessing = (input.customGreetingBlessing || '').trim() || meta.defaultBlessing[language];
 
@@ -1036,6 +1079,8 @@ async function renderDailyPanchangStatusCanvas(input: StatusCardInput): Promise<
  * the day's blessing (or, for other posters, their date) above it and a thin gold rule below, so a phone shows it full screen.
  */
 async function renderShapedCanvas(input: StatusCardInput): Promise<HTMLCanvasElement | null> {
+  // The full-screen layout is drawn tall itself, not put on a blurred copy
+  if (input.posterShape === 'status' && input.posterLayout === 'fullstatus') return renderDailyPanchangStatusCanvas(input, STATUS_SHAPE_SIZE);
   const card = await renderDailyPanchangStatusCanvas(input);
   if (!card || input.posterShape !== 'status') return card;
   const { w: W, h: H } = STATUS_SHAPE_SIZE;

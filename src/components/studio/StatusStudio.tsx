@@ -9,6 +9,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Crown,
   Download,
   Film,
@@ -47,6 +49,7 @@ import {
   FESTIVAL_QUICK_PRESETS,
   ROYAL_WISH_OCCASIONS,
   type StatusPosterTheme,
+  type TrilingualString,
   type WishOccasionId,
   getWishOccasionMeta,
 } from '../../core/social/royalWishCatalog';
@@ -89,7 +92,7 @@ import {
   stopLiveMusicPreview,
   type MusicCategoryId,
 } from '../../core/social/royalMusicStudio';
-import { POSTER_LAYOUTS, type PosterLayoutId } from '../../core/social/posterLayouts';
+import { POSTER_LAYOUTS, isPremiumPosterLayout, type PosterLayoutId } from '../../core/social/posterLayouts';
 import { VIDEO_STYLES, defaultVideoStyleFor, type VideoStyleId } from '../../core/social/videoStyles';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { scanUpcomingFestivals, type UpcomingFestivalCard } from '../home/UpcomingFestivals';
@@ -180,6 +183,29 @@ const THEME_SWATCHES: readonly {
   { id: 'sindoor_royal', photoId: 'photo_20_kalash_aarti', videoId: 'video_20_kalash_aarti', dot: 'linear-gradient(135deg,#7f1d1d,#fde047)', label: { or: 'ସିନ୍ଦୂର', hi: 'सिंदूर', en: 'Sindoor' } },
   { id: 'temple_emerald', photoId: 'photo_05_peacock_garden', videoId: 'video_05_peacock_garden', dot: 'linear-gradient(135deg,#065f46,#fcd34d)', label: { or: 'ମନ୍ଦିର', hi: 'मंदिर', en: 'Emerald' } },
 ];
+
+/** The four steps of the screen (owner, 21 Dec 2026): occasion → design → name & photo → send. */
+export type StudioStep = 1 | 2 | 3 | 4;
+
+/** The picture each occasion tile shows; picking the tile gives the poster and video the same scene. */
+const OCCASION_SCENE: Partial<Record<WishOccasionId, string>> = {
+  gita_suvichar: '13_tulsi_chaura',
+  birthday: '03_marigold_arch',
+  anniversary: '17_moonlit_jasmine',
+  festival: '20_kalash_aarti',
+  griha_pravesh: '08_hibiscus_temple',
+  sanskar_invite: '11_parijat_blossom',
+  congrats: '07_sunflower_meadow',
+  shraddhanjali: '19_marble_reflection',
+};
+
+/** Short line under each special-occasion tile. */
+const OCCASION_NOTE: Partial<Record<WishOccasionId, TrilingualString>> = {
+  birthday: { or: 'ନାମ ଓ ଫଟୋ ସହ', hi: 'नाम और फ़ोटो के साथ', en: 'With name and photo' },
+  anniversary: { or: 'ଯୋଡ଼ିଙ୍କ ନାମ ସହ', hi: 'जोड़े के नाम के साथ', en: "With the couple's names" },
+  festival: { or: 'ଯେକୌଣସି ପର୍ବ', hi: 'कोई भी त्योहार', en: 'Any festival' },
+  griha_pravesh: { or: 'ନୂଆ ଘରର ନିମନ୍ତ୍ରଣ', hi: 'नए घर का न्योता', en: 'New home invitation' },
+};
 
 export interface StatusStudioProps {
   selectedDayInfo: DynamicOdiaDayInfo;
@@ -272,6 +298,20 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   /** Date of a festival picked from "Coming festivals" (the poster then shows that day's Panchang). */
   const [festivalDateStr, setFestivalDateStr] = useState('');
   const [upcomingFests, setUpcomingFests] = useState<UpcomingFestivalCard[]>([]);
+  // Start with "which occasion?" unless the page that opened the studio already chose something.
+  const [step, setStep] = useState<StudioStep>(() =>
+    initialLayout || initialFormat || (initialOccasion && initialOccasion !== 'panchang') ? 2 : 1
+  );
+  const studioTopRef = useRef<HTMLDivElement | null>(null);
+  const stepMountedRef = useRef(false);
+  useEffect(() => {
+    // Every step starts at its top (not on the first draw)
+    if (!stepMountedRef.current) {
+      stepMountedRef.current = true;
+      return;
+    }
+    studioTopRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [step]);
 
   const [musicCategory, setMusicCategory] = useState<MusicCategoryId>('all');
   const [selectedTrackId, setSelectedTrackId] = useState('wed_bollywood_groove');
@@ -353,7 +393,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       /* private mode: the choice lasts for this visit */
     }
   };
-  const isPremiumDesign = isPremiumScenicFrame(activeFrameId);
+  const isPremiumDesign = isPremiumScenicFrame(activeFrameId) || (!isVideoMode && isPremiumPosterLayout(posterLayout));
   const hasPersonalTouch = Boolean(
     posterProfile.senderName.trim() || posterProfile.senderSubtitle.trim() || posterProfile.photoDataUrl || recipientPhotoDataUrl
   );
@@ -685,8 +725,27 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       pickOccasionTrack(m.defaultTrackId);
       setCustomGreetingBlessing('');
     }
+    // A festival never keeps the words of a greeting of the day picked before (Good night…)
+    setGreetingPicked(false);
     setCustomGreetingTitle(language === 'or' ? f.titleOr : language === 'hi' ? f.titleHi : f.titleEn);
     setFestivalDateStr(f.iso);
+  };
+
+  const sceneOf = (suffix: string | undefined) => (suffix ? PHOTO_SCENIC_FRAMES.find((f) => f.id === `photo_${suffix}`) : undefined);
+  const pickOccasionTile = (id: WishOccasionId) => {
+    handleSelectOccasion(id);
+    const scene = OCCASION_SCENE[id];
+    if (scene) {
+      setScenicPhotoFrameId(`photo_${scene}`);
+      setScenicVideoFrameId(`video_${scene}`);
+    }
+    setStep(2);
+  };
+  const pickFestivalTile = (f: UpcomingFestivalCard) => {
+    handlePickFestival(f);
+    setScenicPhotoFrameId(`photo_${OCCASION_SCENE.festival}`);
+    setScenicVideoFrameId(`video_${OCCASION_SCENE.festival}`);
+    setStep(2);
   };
 
   const handleSelectDailyGreeting = (gId: DailyGreetingId) => {
@@ -1002,6 +1061,13 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const visibleFrames = scenicFilter === 'all' ? orderedFrames : orderedFrames.filter((f) => f.category === scenicFilter);
   const setActiveFrameId = isVideoMode ? setScenicVideoFrameId : setScenicPhotoFrameId;
 
+  const stepNames = [
+    L('ଅବସର', 'मौका', 'Occasion'),
+    L('ଡିଜାଇନ୍', 'डिज़ाइन', 'Design'),
+    L('ନାମ ଓ ଫଟୋ', 'नाम और फ़ोटो', 'Name & photo'),
+    L('ପଠାନ୍ତୁ', 'भेजें', 'Send'),
+  ];
+
   const chip = (active: boolean) =>
     `shrink-0 inline-flex items-center gap-1.5 min-h-[2.75rem] px-3.5 rounded-full border text-sm font-medium cursor-pointer transition-colors active:scale-95 ${
       active
@@ -1032,9 +1098,34 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
 
   return (
     <div data-testid="photo-poster-studio" className="text-dj-text">
+      <div ref={studioTopRef} className="scroll-mt-2" />
+      {/* ── Steps: occasion → design → name & photo → send ── */}
+      <nav
+        data-testid="studio-steps"
+        aria-label={L('ପାହାଚ', 'कदम', 'Steps')}
+        className="sticky top-0 z-10 -mx-3 sm:-mx-4 -mt-3 mb-3 px-3 sm:px-4 pt-3 pb-2 bg-dj-bg/95 backdrop-blur grid grid-cols-4 gap-1.5"
+      >
+        {stepNames.map((name, i) => {
+          const n = (i + 1) as StudioStep;
+          return (
+            <button
+              key={n}
+              type="button"
+              data-testid={`studio-step-${n}`}
+              aria-current={step === n ? 'step' : undefined}
+              onClick={() => setStep(n)}
+              className={`min-h-[2.75rem] pt-1.5 border-t-4 rounded-sm text-center text-[0.75rem] leading-tight cursor-pointer ${
+                step === n ? 'border-dj-accent text-dj-accent font-bold' : n < step ? 'border-dj-muted/60 text-dj-text' : 'border-dj-line text-dj-muted'
+              }`}
+            >
+              {formatNumber(n)}. {name}
+            </button>
+          );
+        })}
+      </nav>
       <div className="md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-5 md:items-start">
-        {/* ── Preview column ── */}
-        <div className="space-y-3 md:sticky md:top-0">
+        {/* ── Preview column (phones: hidden while the occasion is picked) ── */}
+        <div data-testid="studio-preview-col" className={`space-y-3 md:sticky md:top-14 ${step === 1 ? 'hidden md:block' : ''}`}>
           <div role="tablist" className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-dj-surface-2 border border-dj-line">
             <button
               type="button"
@@ -1043,7 +1134,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
               data-testid="poster-format-png"
               onClick={() => handleSelectFormat('poster_png')}
               className={`min-h-[2.75rem] rounded-xl inline-flex items-center justify-center gap-2 text-[0.9375rem] font-semibold cursor-pointer ${
-                !isVideoMode ? 'bg-dj-bg text-dj-text shadow-sm' : 'text-dj-muted'
+                !isVideoMode ? 'bg-dj-accent text-dj-on-accent shadow-sm' : 'text-dj-muted'
               }`}
             >
               <ImageIcon className="w-5 h-5" />
@@ -1056,7 +1147,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
               data-testid="poster-format-video"
               onClick={() => handleSelectFormat('royal_video_916')}
               className={`min-h-[2.75rem] rounded-xl inline-flex items-center justify-center gap-2 text-[0.9375rem] font-semibold cursor-pointer ${
-                isVideoMode ? 'bg-dj-bg text-dj-text shadow-sm' : 'text-dj-muted'
+                isVideoMode ? 'bg-dj-accent text-dj-on-accent shadow-sm' : 'text-dj-muted'
               }`}
             >
               <Film className="w-5 h-5" />
@@ -1067,7 +1158,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
           <div className="dj-stage dj-no-capture rounded-3xl bg-[#0b1026] p-3 flex flex-col items-center gap-2">
             {isVideoMode ? (
               <>
-                <div className="relative w-full max-w-[13.5rem] aspect-[9/16] rounded-2xl overflow-hidden border border-white/15 bg-[#2d140c] shadow-xl">
+                <div className={`relative w-full ${step === 3 ? 'max-w-[8rem]' : 'max-w-[13.5rem]'} aspect-[9/16] rounded-2xl overflow-hidden border border-white/15 bg-[#2d140c] shadow-xl`}>
                   <canvas
                     ref={videoCanvasRef}
                     width={720}
@@ -1130,7 +1221,9 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
               <div
                 data-testid="poster-preview-frame"
                 className={`w-full rounded-2xl overflow-hidden border border-white/15 bg-[#050738] shadow-xl flex items-center justify-center ${
-                  posterShape === 'status' ? 'max-w-[13.5rem] aspect-[9/16]' : 'max-w-[19rem] aspect-[4/5]'
+                  posterShape === 'status'
+                    ? `${step === 3 ? 'max-w-[8rem]' : 'max-w-[13.5rem]'} aspect-[9/16]`
+                    : `${step === 3 ? 'max-w-[11rem]' : 'max-w-[19rem]'} aspect-[4/5]`
                 }`}
               >
                 {previewDataUrl ? (
@@ -1150,6 +1243,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
           </div>
 
           {!isVideoMode && (
+            <div hidden={step === 3}>
             <div role="group" aria-label={L('ଫଟୋର ଆକାର', 'फ़ोटो का आकार', 'Photo size')} data-testid="poster-shape" className="grid grid-cols-2 gap-2">
               {([
                 ['post', L('ପୋଷ୍ଟ', 'पोस्ट', 'Post'), L('ଚାଟ୍ ଓ ଫିଡ୍ ପାଇଁ', 'चैट व फ़ीड के लिए', 'For chats and feeds')],
@@ -1169,6 +1263,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   <span className="block text-[0.75rem] text-dj-muted leading-tight">{note}</span>
                 </button>
               ))}
+            </div>
             </div>
           )}
 
@@ -1190,6 +1285,175 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
 
         {/* ── Controls column ── */}
         <div className="space-y-3 mt-3 md:mt-0">
+          <div data-testid="studio-step-occasion" hidden={step !== 1} className="space-y-3">
+            <h2 className="text-[1.25rem] font-bold text-dj-text leading-snug px-0.5">
+              {L('କେଉଁ ଅବସର ପାଇଁ ପଠାଇବେ?', 'किस मौके के लिए भेजना है?', 'What is the occasion?')}
+            </h2>
+
+            <section className={sectionCls}>
+              <h3 className={sectionTitle}>{L('ଆଜି ପାଇଁ', 'आज के लिए', 'For today')}</h3>
+              {(() => {
+                const active = occasion === 'panchang';
+                const frame = PHOTO_SCENIC_FRAMES.find((f) => f.id === scenicPhotoFrameId) || PHOTO_SCENIC_FRAMES[0];
+                return (
+                  <button
+                    type="button"
+                    data-testid="poster-mode-panchang"
+                    aria-pressed={active}
+                    onClick={() => pickOccasionTile('panchang')}
+                    className={`relative w-full flex items-stretch text-left rounded-2xl overflow-hidden border cursor-pointer active:scale-[0.99] bg-dj-bg ${
+                      active ? 'border-dj-accent ring-2 ring-dj-accent/50' : 'border-dj-line'
+                    }`}
+                  >
+                    <span className="block w-[42%] shrink-0 h-[5.5rem]">
+                      <ScenicThumb frame={frame} className="rounded-none" />
+                    </span>
+                    <span className="flex-1 min-w-0 px-3 py-2 flex flex-col justify-center">
+                      <span className="block text-[1rem] font-bold text-dj-text leading-snug">
+                        {L('ଆଜିର ପଞ୍ଚାଙ୍ଗ', 'आज का पंचांग', "Today's Panchang")}
+                      </span>
+                      <span className="block text-[0.8125rem] text-dj-muted leading-snug">
+                        {L('ତିଥି, ସମୟ ଓ ଗୀତା', 'तिथि, समय और गीता', 'Tithi, times and Gita')}
+                      </span>
+                      {!isAppAllFree() && (
+                        <span className="mt-1 self-start rounded-full bg-dj-good/20 px-2 py-0.5 text-[0.75rem] font-semibold text-dj-good">
+                          {L('ମାଗଣା', 'मुफ़्त', 'Free')}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })()}
+              <div data-testid="daily-greeting-preset-strip" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {DAILY_GREETING_PRESETS.map((gp) => {
+                  const active = occasion === 'gita_suvichar' && greetingPicked && dailyGreeting === gp.id;
+                  const frame = PHOTO_SCENIC_FRAMES.find((f) => f.id === gp.defaultPhotoFrameId) || PHOTO_SCENIC_FRAMES[0];
+                  return (
+                    <button
+                      key={gp.id}
+                      type="button"
+                      data-testid={`daily-greeting-${gp.id}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        handleSelectDailyGreeting(gp.id);
+                        setStep(2);
+                      }}
+                      className={`text-left rounded-2xl overflow-hidden border cursor-pointer active:scale-[0.98] bg-dj-bg ${
+                        active ? 'border-dj-accent ring-2 ring-dj-accent/50' : 'border-dj-line'
+                      }`}
+                    >
+                      <span className="block h-[4.5rem]">
+                        <ScenicThumb frame={frame} className="rounded-none" />
+                      </span>
+                      <span className="block px-2.5 py-2 text-[0.9375rem] font-semibold text-dj-text leading-snug">{gp.shortLabel[language]}</span>
+                    </button>
+                  );
+                })}
+                {(() => {
+                  const active = occasion === 'gita_suvichar' && !greetingPicked;
+                  const frame = sceneOf(OCCASION_SCENE.gita_suvichar) || PHOTO_SCENIC_FRAMES[0];
+                  return (
+                    <button
+                      type="button"
+                      data-testid="poster-occasion-gita_suvichar"
+                      aria-pressed={active}
+                      onClick={() => pickOccasionTile('gita_suvichar')}
+                      className={`text-left rounded-2xl overflow-hidden border cursor-pointer active:scale-[0.98] bg-dj-bg ${
+                        active ? 'border-dj-accent ring-2 ring-dj-accent/50' : 'border-dj-line'
+                      }`}
+                    >
+                      <span className="block h-[4.5rem]">
+                        <ScenicThumb frame={frame} className="rounded-none" />
+                      </span>
+                      <span className="block px-2.5 py-2 text-[0.9375rem] font-semibold text-dj-text leading-snug">
+                        {L('ଆଜିର ଗୀତା ଶ୍ଳୋକ', 'आज का गीता श्लोक', "Today's Gita verse")}
+                      </span>
+                    </button>
+                  );
+                })()}
+              </div>
+            </section>
+
+            {upcomingFests.length > 0 && (
+              <section data-testid="studio-festival-strip" className={sectionCls}>
+                <h3 className={sectionTitle}>{L('ଆଗାମୀ ପର୍ବ', 'आने वाले पर्व', 'Coming festivals')}</h3>
+                <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+                  {upcomingFests.map((f) => {
+                    const title = language === 'or' ? f.titleOr : language === 'hi' ? f.titleHi : f.titleEn;
+                    const active = occasion === 'festival' && festivalDateStr === f.iso && customGreetingTitle === title;
+                    const frame = sceneOf(OCCASION_SCENE.festival) || PHOTO_SCENIC_FRAMES[0];
+                    return (
+                      <button
+                        key={`${f.iso}-${f.titleEn}`}
+                        type="button"
+                        data-testid={`studio-fest-chip-${f.iso}`}
+                        aria-pressed={active}
+                        onClick={() => pickFestivalTile(f)}
+                        className={`shrink-0 w-[9.5rem] text-left rounded-2xl overflow-hidden border cursor-pointer active:scale-[0.98] bg-dj-bg ${
+                          active ? 'border-dj-accent ring-2 ring-dj-accent/50' : 'border-dj-line'
+                        }`}
+                      >
+                        <span className="block h-[4rem]">
+                          <ScenicThumb frame={frame} className="rounded-none" />
+                        </span>
+                        <span className="block px-2.5 pt-1.5 text-[0.75rem] font-semibold text-dj-accent">{relativeDay(f.daysAway, f)}</span>
+                        <span className="block px-2.5 pb-2 text-[0.875rem] font-semibold text-dj-text leading-snug line-clamp-2 min-h-[2.5rem]">
+                          {title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section className={sectionCls}>
+              <h3 className={sectionTitle}>{L('ବିଶେଷ ଅବସର', 'ख़ास मौके', 'Special occasions')}</h3>
+              <div data-testid="royal-occasion-strip" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {/* The old wedding invitation is gone from here (owner, 21 Dec 2026): weddings open the Vivah card maker */}
+                <button
+                  type="button"
+                  data-testid="poster-open-vivah-studio"
+                  onClick={() => openVivahStudio()}
+                  className="text-left rounded-2xl overflow-hidden border border-dj-accent/50 cursor-pointer active:scale-[0.98] bg-dj-bg"
+                >
+                  <span className="block h-[4.5rem]">
+                    <ScenicThumb frame={sceneOf('04_rose_jharokha') || PHOTO_SCENIC_FRAMES[0]} className="rounded-none" />
+                  </span>
+                  <span className="block px-2.5 pt-1.5 text-[0.875rem] font-semibold text-dj-text leading-snug">
+                    {L('ବିବାହ କାର୍ଡ ଓ ଭିଡିଓ', 'विवाह कार्ड और वीडियो', 'Wedding card and video')}
+                  </span>
+                  <span className="block px-2.5 pb-2 text-[0.75rem] text-dj-muted leading-snug min-h-[1.25rem]">
+                    {L('ନୂଆ ବିବାହ କାର୍ଡ ତିଆରି', 'नया विवाह कार्ड मेकर', 'The new wedding card maker')}
+                  </span>
+                </button>
+                {ROYAL_WISH_OCCASIONS.filter((item) => item.id !== 'panchang' && item.id !== 'gita_suvichar' && item.id !== 'wedding_invite').map((item) => {
+                  const active = occasion === item.id;
+                  const frame = sceneOf(OCCASION_SCENE[item.id]) || PHOTO_SCENIC_FRAMES[0];
+                  const note = OCCASION_NOTE[item.id];
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-testid={item.id === 'festival' ? 'poster-mode-festival' : `poster-occasion-${item.id}`}
+                      aria-pressed={active}
+                      onClick={() => pickOccasionTile(item.id)}
+                      className={`text-left rounded-2xl overflow-hidden border cursor-pointer active:scale-[0.98] bg-dj-bg ${
+                        active ? 'border-dj-accent ring-2 ring-dj-accent/50' : 'border-dj-line'
+                      }`}
+                    >
+                      <span className="block h-[4.5rem]">
+                        <ScenicThumb frame={frame} className="rounded-none" />
+                      </span>
+                      <span className="block px-2.5 pt-1.5 text-[0.875rem] font-semibold text-dj-text leading-snug">{item.label[language]}</span>
+                      <span className="block px-2.5 pb-2 text-[0.75rem] text-dj-muted leading-snug min-h-[1.25rem]">{note ? note[language] : ''}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+          <div data-testid="studio-step-design" hidden={step !== 2} className="space-y-3">
           {!isVideoMode && (
             <section className={sectionCls}>
               <h3 className={sectionTitle}>{L('ଡିଜାଇନ୍ ବାଛନ୍ତୁ', 'डिज़ाइन चुनें', 'Choose a design')}</h3>
@@ -1200,7 +1464,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                     type="button"
                     data-testid={`studio-layout-${pl.id}`}
                     aria-pressed={posterLayout === pl.id}
-                    onClick={() => setPosterLayout(pl.id)}
+                    onClick={() => {
+                      setPosterLayout(pl.id);
+                      // The full-screen design is made for the Status shape
+                      if (pl.id === 'fullstatus') setPosterShape('status');
+                    }}
                     className="w-[6.75rem] shrink-0 text-center cursor-pointer active:scale-95"
                   >
                     <span
@@ -1225,83 +1493,12 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             </section>
           )}
 
-          {upcomingFests.length > 0 && (
-            <section data-testid="studio-festival-strip" className={sectionCls}>
-              <h3 className={sectionTitle}>{L('ଆଗାମୀ ପର୍ବ ପୋଷ୍ଟର', 'आने वाले पर्व के पोस्टर', 'Coming festival posters')}</h3>
-              <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
-                {upcomingFests.map((f) => {
-                  const title = language === 'or' ? f.titleOr : language === 'hi' ? f.titleHi : f.titleEn;
-                  const active = occasion === 'festival' && festivalDateStr === f.iso && customGreetingTitle === title;
-                  return (
-                    <button
-                      key={`${f.iso}-${f.titleEn}`}
-                      type="button"
-                      data-testid={`studio-fest-chip-${f.iso}`}
-                      onClick={() => handlePickFestival(f)}
-                      className={`shrink-0 w-[8.5rem] min-h-[3.75rem] text-left rounded-2xl border px-3 py-2 cursor-pointer active:scale-95 ${
-                        active ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-bg hover:bg-dj-surface-2'
-                      }`}
-                    >
-                      <span className={`block text-[0.75rem] font-semibold ${f.daysAway <= 1 ? 'text-dj-accent' : 'text-dj-muted'}`}>
-                        {relativeDay(f.daysAway, f)}
-                      </span>
-                      <span className="block text-sm font-semibold text-dj-text leading-snug line-clamp-2">{title}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          <section className={sectionCls}>
-            <h3 className={sectionTitle}>{L('ଅବସର', 'अवसर', 'Occasion')}</h3>
-            <div data-testid="royal-occasion-strip" className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
-              {ROYAL_WISH_OCCASIONS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-testid={
-                    item.id === 'festival'
-                      ? 'poster-mode-festival'
-                      : item.id === 'panchang'
-                      ? 'poster-mode-panchang'
-                      : `poster-occasion-${item.id}`
-                  }
-                  onClick={() => handleSelectOccasion(item.id)}
-                  className={chip(occasion === item.id && !(item.id === 'gita_suvichar' && greetingPicked))}
-                >
-                  <span aria-hidden="true">{item.emoji}</span>
-                  <span>{item.label[language]}</span>
-                  {item.id === 'panchang' && !isAppAllFree() && (
-                    <span className={`text-[0.6875rem] font-semibold ${occasion === item.id ? '' : 'text-dj-good'}`}>
-                      {L('ମାଗଣା', 'मुफ़्त', 'Free')}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-            <div data-testid="daily-greeting-preset-strip" className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
-              {DAILY_GREETING_PRESETS.map((gp) => (
-                <button
-                  key={gp.id}
-                  type="button"
-                  data-testid={`daily-greeting-${gp.id}`}
-                  onClick={() => handleSelectDailyGreeting(gp.id)}
-                  className={chip(occasion === 'gita_suvichar' && greetingPicked && dailyGreeting === gp.id)}
-                >
-                  <span aria-hidden="true">{gp.emoji}</span>
-                  <span>{gp.shortLabel[language]}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
           <section className={sectionCls}>
             <h3 className={sectionTitle}>{isVideoMode ? L('ଡିଜାଇନ୍', 'डिज़ाइन', 'Design') : L('ଦୃଶ୍ୟ ଓ ରଙ୍ଗ', 'दृश्य और रंग', 'Scene & colour')}</h3>
             {/* Opening style of the video: changes the whole composition, not just colours. */}
             {isVideoMode && (
               <>
-                <p className="text-[0.8125rem] font-medium text-dj-muted">{L('ଆରମ୍ଭ ଶୈଳୀ', 'शुरुआत की शैली', 'Opening style')}</p>
+                <p className="text-[0.8125rem] font-medium text-dj-muted">{L('ଭିଡିଓ ଶୈଳୀ', 'वीडियो की शैली', 'Video style')}</p>
                 <div data-testid="studio-video-style-strip" className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
                   {VIDEO_STYLES.map((vs) => (
                     <button
@@ -1398,6 +1595,8 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             </div>
           </section>
 
+          </div>
+          <div data-testid="studio-step-details" hidden={step !== 3} className="space-y-3">
           {occasionNeedsDetails && (
             <section className={sectionCls}>
               <h3 className={sectionTitle}>{L('ବିବରଣୀ', 'विवरण', 'Details')}</h3>
@@ -1450,57 +1649,6 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                     placeholder={L('କନ୍ୟାଙ୍କ ନାମ', 'वधू का नाम', 'Bride / partner 2 name')}
                     className={inputCls}
                   />
-                  {occasion === 'wedding_invite' && (
-                    <>
-                      <button
-                        type="button"
-                        data-testid="poster-open-vivah-studio"
-                        onClick={() =>
-                          openVivahStudio({ groom: partnerOneName.trim() || undefined, bride: partnerTwoName.trim() || undefined })
-                        }
-                        className="sm:col-span-2 flex min-h-[2.75rem] items-center justify-between gap-2 rounded-xl border border-dj-accent/40 bg-dj-accent/10 px-3 py-2 text-left text-[0.8125rem] font-semibold text-dj-text"
-                      >
-                        <span>
-                          {L(
-                            'ପୂରା ବିବାହ ନିମନ୍ତ୍ରଣ: ୪ ପୃଷ୍ଠା, ଭିଡିଓ, ପ୍ରତି ଅତିଥିଙ୍କ ନାମ',
-                            'पूरा विवाह निमंत्रण: 4 पन्ने, वीडियो, हर मेहमान का नाम',
-                            'Full wedding invitation: 4 pages, video, each guest by name'
-                          )}
-                        </span>
-                        <span aria-hidden="true" className="text-dj-accent">›</span>
-                      </button>
-                      <input
-                        type="text"
-                        value={partnerOneParents}
-                        onChange={(e) => setPartnerOneParents(e.target.value)}
-                        placeholder={L('ବରଙ୍କ ବାପା-ମା (ଇଚ୍ଛାଧୀନ)', 'वर के माता-पिता (वैकल्पिक)', "Groom's parents (optional)")}
-                        className={inputCls}
-                      />
-                      <input
-                        type="text"
-                        value={partnerTwoParents}
-                        onChange={(e) => setPartnerTwoParents(e.target.value)}
-                        placeholder={L('କନ୍ୟାଙ୍କ ବାପା-ମା (ଇଚ୍ଛାଧୀନ)', 'वधू के माता-पिता (वैकल्पिक)', "Bride's parents (optional)")}
-                        className={inputCls}
-                      />
-                      <input
-                        type="text"
-                        data-testid="poster-wedding-functions-input"
-                        value={weddingFunctions}
-                        onChange={(e) => setWeddingFunctions(e.target.value)}
-                        placeholder={L('କାର୍ଯ୍ୟକ୍ରମ (ହଳଦୀ • ବରଯାତ୍ରୀ • ଭୋଜି)', 'कार्यक्रम (हल्दी • बारात • भोज)', 'Events (Haldi • Baraat • Reception)')}
-                        className={inputCls}
-                      />
-                      <input
-                        type="text"
-                        data-testid="poster-dresscode-input"
-                        value={dressCode}
-                        onChange={(e) => setDressCode(e.target.value)}
-                        placeholder={L('ପୋଷାକ (ଇଚ୍ଛାଧୀନ)', 'पहनावा (वैकल्पिक)', 'Dress code (optional)')}
-                        className={inputCls}
-                      />
-                    </>
-                  )}
                   <input
                     type="text"
                     value={eventHashtag}
@@ -1789,6 +1937,8 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             </section>
           )}
 
+          </div>
+          <div data-testid="studio-step-send" hidden={step !== 4} className="space-y-3">
           {needsStudioUnlock && (
             <section data-testid="poster-unlock-strip" className="rounded-2xl border-2 border-dj-accent/60 bg-dj-accent/10 p-3 space-y-2.5 dj-gloss">
               <p className="text-[0.9375rem] font-semibold text-dj-text inline-flex items-start gap-2">
@@ -1842,6 +1992,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             </section>
           )}
 
+          </div>
           {videoExportPct > 0 && (
             <div className="space-y-1" role="progressbar" aria-valuenow={videoExportPct} aria-valuemin={0} aria-valuemax={100}>
               <div className="w-full h-2 rounded-full bg-dj-surface-2 overflow-hidden">
@@ -1863,7 +2014,39 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
 
       {/* ── Sticky actions ── */}
       <div
-        className="sticky z-10 -mx-3 sm:-mx-4 mt-3 px-3 sm:px-4 py-3 bg-dj-bg/95 backdrop-blur border-t border-dj-line flex gap-2"
+        data-testid="studio-next-bar"
+        className={`sticky z-10 -mx-3 sm:-mx-4 mt-3 px-3 sm:px-4 py-3 bg-dj-bg/95 backdrop-blur border-t border-dj-line gap-2 ${step === 4 ? 'hidden' : 'flex'}`}
+        style={stickyStyle}
+      >
+        {step > 1 && (
+          <button
+            type="button"
+            data-testid="studio-back-btn"
+            onClick={() => setStep((step - 1) as StudioStep)}
+            className="min-h-[3rem] px-4 rounded-2xl border border-dj-line bg-dj-surface text-dj-text text-[0.9375rem] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer active:scale-[0.98]"
+          >
+            <ChevronLeft className="w-5 h-5" />
+            {L('ପଛକୁ', 'पीछे', 'Back')}
+          </button>
+        )}
+        <button
+          type="button"
+          data-testid="studio-next-btn"
+          onClick={() => setStep((step + 1) as StudioStep)}
+          className="flex-1 min-h-[3rem] rounded-2xl bg-dj-accent text-dj-on-accent text-[0.9375rem] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+        >
+          {step === 1
+            ? L('ଆଗକୁ: ଡିଜାଇନ୍', 'आगे: डिज़ाइन', 'Next: design')
+            : step === 2
+            ? L('ଆଗକୁ: ନାମ ଓ ଫଟୋ', 'आगे: नाम और फ़ोटो', 'Next: name and photo')
+            : L('ଆଗକୁ: ପଠାନ୍ତୁ', 'आगे: भेजें', 'Next: send')}
+          <ChevronRight className="w-5 h-5" />
+        </button>
+      </div>
+
+      <div
+        data-testid="studio-send-bar"
+        className={`sticky z-10 -mx-3 sm:-mx-4 mt-3 px-3 sm:px-4 py-3 bg-dj-bg/95 backdrop-blur border-t border-dj-line gap-2 ${step === 4 ? 'flex' : 'hidden'}`}
         style={stickyStyle}
       >
         {isVideoMode ? (

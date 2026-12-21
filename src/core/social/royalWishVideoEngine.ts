@@ -39,6 +39,8 @@ import {
 } from './videoStyles';
 import { APP_PLAY_STORE_URL } from '../appLinks';
 
+import { drawSceneVideoFrame, isSceneVideoStyle } from './videoScenes';
+
 const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
 export interface RoyalVideoSpec {
@@ -827,6 +829,12 @@ export function renderRoyalVideoFrame(
   images: LoadedRoyalImages
 ): void {
   const t = ((timeSec % ROYAL_VIDEO_DURATION_SEC) + ROYAL_VIDEO_DURATION_SEC) % ROYAL_VIDEO_DURATION_SEC;
+  if (isSceneVideoStyle(spec.videoStyle)) {
+    // The four whole-story videos (videoScenes.ts): their own scenes, same length and export
+    drawSceneVideoFrame(ctx, W, H, t, spec.videoStyle, spec, images);
+    if (spec.showPreviewWatermark) drawPreviewProtectionWatermark(ctx, W, H, spec.language);
+    return;
+  }
   const scenicFrame = getScenicFrameById(spec.scenicFrameId);
   const pal: LuxuryThemePalette = scenicFrame
     ? {
@@ -920,8 +928,8 @@ export function renderRoyalVideoFrame(
   const blessing =
     (spec.blessing || '').trim() ||
     (greetingPreset ? greetingPreset.blessing[lang] : meta.defaultBlessing[lang]);
-  const p1 = (spec.partnerOneName || '').trim() || (lang === 'or' ? 'ଶୁଭମ୍' : lang === 'hi' ? 'अथर्व' : 'Atharv');
-  const p2 = (spec.partnerTwoName || '').trim() || (lang === 'or' ? 'ଅନନ୍ୟା' : lang === 'hi' ? 'अनन्या' : 'Anaya');
+  const p1 = (spec.partnerOneName || '').trim() || (lang === 'or' ? 'ବରଙ୍କ ନାମ' : lang === 'hi' ? 'वर का नाम' : "Groom's name");
+  const p2 = (spec.partnerTwoName || '').trim() || (lang === 'or' ? 'କନ୍ୟାଙ୍କ ନାମ' : lang === 'hi' ? 'वधू का नाम' : "Bride's name");
 
   // ── ACT 2: GRAND SPOTLIGHT (Monogram & Couple OR Portrait Photo + Headline + Gita Shloka) ──
   if (act2Alpha > 0.01) {
