@@ -1297,7 +1297,13 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 if (lm == null) return "granted";
                 boolean on = lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)
                     || lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER);
-                return on ? "granted" : "off";
+                if (!on) return "off";
+                // Android 12+: the user may allow only "approximate" location (about 2-3 km).
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                        && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    return "coarse";
+                }
+                return "granted";
             } catch (Exception e) {
                 return "granted";
             }

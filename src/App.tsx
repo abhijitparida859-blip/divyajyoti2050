@@ -11,6 +11,7 @@ import { AppTour } from './components/onboarding/AppTour';
 import { ShareSheet } from './components/common/ShareSheet';
 import { ZoomLens } from './components/common/ZoomLens';
 import { TravelLocationBanner } from './components/layout/TravelLocationBanner';
+import { LocationGuessBanner } from './components/layout/LocationGuessBanner';
 import { isAppTourDone, markAppTourDone, START_APP_TOUR_EVENT } from './core/ui/appTour';
 import { applyAppearanceToDocument, loadAppearance } from './core/ui/appearance';
 import { PanjikaView } from './components/panjika/PanjikaView';
@@ -523,6 +524,9 @@ const MainAppContent: React.FC = () => {
 
       {/* Opened in another town? Offer that place (location already allowed; saved only on "Yes") */}
       <TravelLocationBanner enabled={!setupOpen && !tourOpen && isAppTourDone()} />
+
+      {/* "Your place is not set" while the saved place is only a stand-in (first launch "Choose later") */}
+      <LocationGuessBanner enabled={!setupOpen && !tourOpen && isAppTourDone()} />
 
       {/* Mandatory Account Data Gate Triggered Automatically Whenever Guest Buys Paid Plan */}
       <PaidAccountCaptureModal />

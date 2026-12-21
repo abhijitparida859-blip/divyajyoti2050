@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { LocateFixed, MapPin, RotateCcw, Check, X, Settings2 } from 'lucide-react';
 import { canOpenPhoneSettings, openPhoneSettings } from '../../core/geo/locationAccess';
 import {
   GPS_FAIL_TEXT,
+  buildGpsCityLocation,
   gpsFailHelp,
   gradeAccuracy,
   sunriseShiftSeconds,
@@ -24,6 +25,8 @@ interface LocationGpsCardProps {
   onStart: () => void;
   onCancel: () => void;
   onConfirm: (result: LocateSuccess) => void;
+  /** Android gave only "approximate" location (precise switched off for this app). */
+  coarseOnly?: boolean;
 }
 
 const ODIA_DIGITS = '୦୧୨୩୪୫୬୭୮୯';
@@ -58,8 +61,12 @@ function coordText(lat: number, lon: number, lang: Lang): string {
 }
 
 /** The "Use my location" card at the top of the place picker. */
-export const LocationGpsCard: React.FC<LocationGpsCardProps> = ({ language, state, onStart, onCancel, onConfirm }) => {
+export const LocationGpsCard: React.FC<LocationGpsCardProps> = ({ language, state, onStart, onCancel, onConfirm, coarseOnly = false }) => {
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  // Name picked from "nearby villages" (-1 = the nearest office). The GPS point never changes.
+  const [pickedNear, setPickedNear] = useState(-1);
+  const foundKey = state.phase === 'found' ? `${state.result.fix.lat},${state.result.fix.lon}` : '';
+  useEffect(() => setPickedNear(-1), [foundKey]);
 
   if (state.phase === 'idle') {
     return (
@@ -156,11 +163,19 @@ export const LocationGpsCard: React.FC<LocationGpsCardProps> = ({ language, stat
     );
   }
 
-  const { result } = state;
+  const found = state.result;
+  const nearby = found.nearby || [];
+  const chosen = pickedNear >= 0 && nearby[pickedNear] ? nearby[pickedNear] : null;
+  const result: LocateSuccess = chosen
+    ? { ...found, place: chosen.place, distanceKm: chosen.distanceKm, location: buildGpsCityLocation(found.fix, chosen.place) }
+    : found;
   const { place, fix, distanceKm } = result;
+  const town = found.town?.[language];
   const name = place.name[language].split(' (')[0];
   const district = place.district?.[language]?.split(' (')[0];
-  const areaLine = Array.from(new Set([district, place.state[language]].filter((v): v is string => Boolean(v)))).join(', ');
+  const areaLine = Array.from(
+    new Set([town && town !== name ? town : undefined, district, place.state[language]].filter((v): v is string => Boolean(v)))
+  ).join(', ');
   const grade = gradeAccuracy(fix.accuracyM);
   const shift = sunriseShiftSeconds(fix.accuracyM, fix.lat);
   const gradeTone = grade === 'exact' ? 'text-dj-good border-dj-good/40' : grade === 'good' ? 'text-dj-info border-dj-info/40' : 'text-dj-bad border-dj-bad/40';
@@ -222,6 +237,39 @@ export const LocationGpsCard: React.FC<LocationGpsCardProps> = ({ language, stat
         </p>
       )}
 
+      {found.outsideIndia && (
+        <p data-testid="location-gps-abroad" className="text-[0.8125rem] leading-relaxed rounded-xl border border-dj-info/50 bg-dj-info/10 p-2.5">
+          {L(
+            'ଆପଣ ଭାରତ ବାହାରେ ଅଛନ୍ତି। ସୂର୍ଯ୍ୟୋଦୟ ଓ ତିଥି ଏହି ସ୍ଥାନରୁ ଗଣନା ହେବ, କିନ୍ତୁ ଘଡ଼ି ସମୟ ଭାରତୀୟ ସମୟ (IST) ରେ ଦେଖାଯିବ।',
+            'आप भारत से बाहर हैं। सूर्योदय और तिथि इसी जगह से बनेंगे, पर घड़ी का समय भारतीय समय (IST) में दिखेगा।',
+            'You are outside India. Sunrise and tithi are worked out for this place, but clock times are shown in Indian time (IST).'
+          )}
+        </p>
+      )}
+
+      {coarseOnly && (
+        <div data-testid="location-gps-coarse" className="rounded-xl border border-dj-bad/40 bg-dj-bad/10 p-2.5 space-y-2">
+          <p className="text-[0.8125rem] leading-relaxed">
+            {L(
+              'ଫୋନ୍ କେବଳ "ଅନୁମାନିକ" ସ୍ଥାନ ଦେଉଛି। Permissions → Location ରେ "Use precise location" ଚାଲୁ କରନ୍ତୁ, ତାପରେ "ପୁଣି ଖୋଜନ୍ତୁ" ଦବାନ୍ତୁ।',
+              'फ़ोन सिर्फ़ "अनुमानित" जगह दे रहा है। Permissions → Location में "Use precise location" चालू करें, फिर "फिर से ढूँढें" दबाएँ।',
+              'The phone is giving only an "approximate" location. In Permissions → Location turn on "Use precise location", then tap "Find again".'
+            )}
+          </p>
+          {canOpenPhoneSettings('app') && (
+            <button
+              type="button"
+              data-testid="location-gps-precise-btn"
+              onClick={() => openPhoneSettings('app')}
+              className="min-h-[2.75rem] px-4 rounded-xl bg-dj-accent text-dj-on-accent text-sm font-semibold flex items-center gap-2 cursor-pointer active:scale-95"
+            >
+              <Settings2 className="w-4 h-4" />
+              {L('ଅନୁମତି ଖୋଲନ୍ତୁ', 'अनुमति खोलें', 'Open permissions')}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <button
           type="button"
@@ -241,6 +289,42 @@ export const LocationGpsCard: React.FC<LocationGpsCardProps> = ({ language, stat
           {L('ପୁଣି ଖୋଜନ୍ତୁ', 'फिर से ढूँढें', 'Find again')}
         </button>
       </div>
+
+      {nearby.length > 0 && (
+        <div data-testid="location-gps-nearby" className="space-y-1.5 pt-1">
+          <p className="text-[0.8125rem] font-semibold">
+            {L('ପାଖ ଗାଁ — ଅନ୍ୟ ନାମ ଥିଲେ ବାଛନ୍ତୁ', 'पास के गाँव — नाम अलग हो तो चुनें', 'Nearby villages — pick if the name is different')}
+          </p>
+          {[{ place: found.place, distanceKm: found.distanceKm }, ...nearby].map((n, i) => {
+            const active = i - 1 === pickedNear;
+            return (
+              <button
+                key={n.place.id}
+                type="button"
+                data-testid={`location-gps-nearby-${i}`}
+                aria-pressed={active}
+                onClick={() => setPickedNear(i - 1)}
+                className={`w-full text-left min-h-[2.75rem] px-3 py-1.5 rounded-xl border flex items-center justify-between gap-2 cursor-pointer ${
+                  active ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-bg'
+                }`}
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold truncate">{n.place.name[language].split(' (')[0]}</span>
+                  <span className="block text-[0.75rem] text-dj-muted truncate">
+                    {[
+                      n.distanceKm >= 0.05 ? formatDistanceKm(n.distanceKm, language) : '',
+                      n.place.pincode ? `${L('ପିନ୍', 'पिन', 'PIN')} ${localDigits(n.place.pincode, language)}` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </span>
+                </span>
+                {active && <Check className="w-4 h-4 shrink-0 text-dj-accent" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

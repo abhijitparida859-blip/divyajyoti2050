@@ -21,6 +21,20 @@ interface FirstLaunchSetupProps {
   onDone: () => void;
 }
 
+/** True when the phone's own clock zone is not India's (user abroad): Panchang times stay IST. */
+export function isPhoneOutsideIndianTime(zone?: string): boolean {
+  let tz = zone;
+  if (tz == null) {
+    try {
+      tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch {
+      tz = '';
+    }
+  }
+  if (!tz) return false;
+  return tz !== 'Asia/Kolkata' && tz !== 'Asia/Calcutta';
+}
+
 /** Two calm steps on first launch: 1) language, 2) state / city. No ads, no sign-in. */
 export const FirstLaunchSetup: React.FC<FirstLaunchSetupProps> = ({ open, onDone }) => {
   const { language, setLanguage } = useI18n();
@@ -33,6 +47,8 @@ export const FirstLaunchSetup: React.FC<FirstLaunchSetupProps> = ({ open, onDone
 
   if (!open || typeof document === 'undefined') return null;
 
+  const phoneOutsideIst = isPhoneOutsideIndianTime();
+
   const chooseLocation = (loc: OdishaCityLocation) => setLocation(loc);
 
   const openPicker = (withGps: boolean) => {
@@ -40,15 +56,16 @@ export const FirstLaunchSetup: React.FC<FirstLaunchSetupProps> = ({ open, onDone
     setPickerOpen(true);
   };
 
-  const finish = (loc: OdishaCityLocation) => {
-    saveUserLocation(loc);
+  const finish = (loc: OdishaCityLocation, guess = false) => {
+    saveUserLocation(loc, { guess });
     markFirstLaunchSetupDone();
     entitlementService.updateUserProfile({ welcomeSeen: true });
     onDone();
   };
 
-  // "Skip" still saves one city so every page shows the same place.
-  const skipLocation = () => finish(getRepresentativeLocationForState(language === 'or' ? 'Odisha' : 'Delhi'));
+  // "Skip" still saves one city so every page shows the same place, marked as a stand-in: the
+  // Panchang then keeps a small "your place is not set" card until the user picks one.
+  const skipLocation = () => finish(getRepresentativeLocationForState(language === 'or' ? 'Odisha' : 'Delhi'), true);
 
   const primaryBtn =
     'w-full min-h-[3.5rem] rounded-2xl bg-dj-accent text-dj-on-accent text-lg font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-50';
@@ -132,6 +149,16 @@ export const FirstLaunchSetup: React.FC<FirstLaunchSetupProps> = ({ open, onDone
                 })}
               </p>
             </div>
+
+            {phoneOutsideIst && (
+              <p data-testid="first-launch-tz-note" className="mb-4 rounded-2xl border border-dj-info/50 bg-dj-info/10 px-4 py-3 text-sm leading-relaxed">
+                {pick({
+                  or: 'ଆପଣଙ୍କ ଫୋନ୍‌ର ସମୟ ଭାରତୀୟ ସମୟ ନୁହେଁ। ସୂର୍ଯ୍ୟୋଦୟ ଓ ତିଥି ଆପଣ ବାଛିଥିବା ସ୍ଥାନରୁ ଗଣନା ହେବ, କିନ୍ତୁ ଘଡ଼ି ସମୟ ଭାରତୀୟ ସମୟ (IST) ରେ ଦେଖାଯିବ।',
+                  hi: 'आपके फ़ोन का समय भारत का नहीं है। सूर्योदय और तिथि आपकी चुनी जगह से बनेंगे, पर घड़ी का समय भारतीय समय (IST) में दिखेगा।',
+                  en: "Your phone is not on Indian time. Sunrise and tithi are worked out for the place you pick, but clock times are shown in Indian time (IST).",
+                })}
+              </p>
+            )}
 
             {location && (
               <div className="mb-4 rounded-2xl border-2 border-dj-accent bg-dj-accent/10 px-4 py-3 flex items-center gap-3">
