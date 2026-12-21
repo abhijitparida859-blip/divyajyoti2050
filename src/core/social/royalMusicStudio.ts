@@ -390,6 +390,51 @@ function startRenderedPreview(key: string, getUrl: () => Promise<string | null>,
  * Decodes the recorded MP3 (or user's uploaded phone audio!) via WebAudio decodeAudioData
  * with smooth fade-in/fade-out and optional start offset (e.g. chorus hook) into MediaStreamAudioDestinationNode.
  */
+/**
+ * The same music as createRichMusicExportTrack (same tune, loop, fade in / out), rendered at once
+ * into a buffer for the MP4 encoder (core/share/mp4Encode.ts). Null when it cannot be made.
+ */
+export async function renderRichMusicBuffer(
+  trackId: string | undefined,
+  durationSec: number,
+  customAudioUrl?: string,
+  startOffsetSec = 0
+): Promise<AudioBuffer | null> {
+  try {
+    const Offline =
+      typeof window !== 'undefined'
+        ? (window.OfflineAudioContext || (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext)
+        : undefined;
+    if (!Offline || typeof fetch === 'undefined' || !(durationSec > 0)) return null;
+    const srcUrl =
+      customAudioUrl ||
+      (isOriginalMusicTrackId(trackId) ? await getOriginalTrackUrl(trackId as string) : getRoyalMusicTrack(trackId).audioPath);
+    if (!srcUrl) return null;
+    const resp = await fetch(srcUrl);
+    if (!resp.ok) return null;
+    const arrBuf = await resp.arrayBuffer();
+    const sampleRate = 48_000;
+    const ctx = new Offline(2, Math.ceil(durationSec * sampleRate), sampleRate);
+    const decoded = await ctx.decodeAudioData(arrBuf);
+    const srcNode = ctx.createBufferSource();
+    srcNode.buffer = decoded;
+    srcNode.loop = true;
+    const safeOffset =
+      startOffsetSec > 0 && decoded.duration > 2 ? Math.min(startOffsetSec, Math.max(0, decoded.duration - 2)) : 0;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, 0);
+    gain.gain.linearRampToValueAtTime(0.88, 0.35);
+    gain.gain.setValueAtTime(0.88, Math.max(0.4, durationSec - 0.65));
+    gain.gain.linearRampToValueAtTime(0.001, durationSec);
+    srcNode.connect(gain);
+    gain.connect(ctx.destination);
+    srcNode.start(0, safeOffset);
+    return await ctx.startRendering();
+  } catch {
+    return null;
+  }
+}
+
 export async function createRichMusicExportTrack(
   trackId: string | undefined,
   durationSec: number,

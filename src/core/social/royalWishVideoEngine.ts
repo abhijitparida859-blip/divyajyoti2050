@@ -14,7 +14,8 @@ import { DynamicOdiaDayInfo, formatCityWithState, formatOdiaNum } from '../panji
 import { brandLogoUrl } from '../../components/common/DivyaJyotiBrandLogo';
 import { generateQrMatrix } from '../qr/offlineQrGenerator';
 import { saveVideoBlob, shareVideoBlob } from '../share/mobilePosterShare';
-import { createRichMusicExportTrack } from './royalMusicStudio';
+import { encodeCanvasToMp4, hasWebCodecs, RECORDER_MIMES } from '../share/mp4Encode';
+import { createRichMusicExportTrack, renderRichMusicBuffer } from './royalMusicStudio';
 import {
   LangCode,
   StatusPosterTheme,
@@ -1367,6 +1368,28 @@ export async function exportRoyalGreetingVideoBlob(
   const images = await preloadRoyalVideoImages({ ...spec, showPreviewWatermark: false });
   if (signal?.aborted) return null;
 
+  // First choice: a real H.264 + AAC MP4 made frame by frame (WhatsApp sends it whole).
+  if (hasWebCodecs()) {
+    const audio =
+      spec.includeMusic !== false
+        ? await renderRichMusicBuffer(spec.musicTrackId, ROYAL_VIDEO_DURATION_SEC, spec.customAudioUrl)
+        : null;
+    if (signal?.aborted) return null;
+    const cleanSpec = { ...spec, showPreviewWatermark: false };
+    const blob = await encodeCanvasToMp4({
+      width: W,
+      height: H,
+      durationSec: ROYAL_VIDEO_DURATION_SEC,
+      videoBitrate: 3_200_000,
+      draw: (c, t) => renderRoyalVideoFrame(c, W, H, t, cleanSpec, images),
+      audio,
+      onProgress,
+      isCancelled: () => Boolean(signal?.aborted),
+    });
+    if (signal?.aborted) return null;
+    if (blob) return { blob, ext: 'mp4' };
+  }
+
   const captureCanvas = canvas as HTMLCanvasElement & { captureStream: (fps?: number) => MediaStream };
   const stream = captureCanvas.captureStream(30);
 
@@ -1402,15 +1425,8 @@ export async function exportRoyalGreetingVideoBlob(
     }
   }
 
-  const mimeCandidates = [
-    'video/mp4;codecs=avc1,mp4a.40.2',
-    'video/mp4',
-    'video/webm;codecs=vp9,opus',
-    'video/webm;codecs=vp8,opus',
-    'video/webm',
-  ];
   let chosenMime =
-    mimeCandidates.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) ||
+    RECORDER_MIMES.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) ||
     'video/webm';
 
   let recorder: MediaRecorder;
