@@ -6,6 +6,7 @@
 //     "Send" never saves a file by itself.
 // ============================================================================
 import { askShareSheet, canSendFile, openAppList, type ShareOutcome } from './shareSheet';
+import { makeVideoShareable } from './shareableVideo';
 
 export interface PosterSharePayload {
   dataUrl: string;
@@ -199,9 +200,11 @@ export async function sharePdfBlob(payload: {
 }
 
 export async function saveVideoBlob(
-  blob: Blob,
+  rawBlob: Blob,
   fileName: string
 ): Promise<'native_android' | 'downloaded'> {
+  // MediaRecorder clips have no length in their header; WhatsApp then sends only ~1 s.
+  const blob = await makeVideoShareable(rawBlob);
   const mime = blob.type || (fileName.endsWith('.mp4') ? 'video/mp4' : 'video/webm');
   const bridge = getAndroidShareBridge();
   if (bridge && typeof bridge.saveVideoToGallery === 'function') {
@@ -223,7 +226,9 @@ export async function shareVideoBlob(payload: {
   title: string;
   caption: string;
 }): Promise<'native_android' | 'web_share' | 'downloaded' | 'cancelled'> {
-  const { blob, fileName, title, caption } = payload;
+  const { fileName, title, caption } = payload;
+  // MediaRecorder clips have no length in their header; WhatsApp then sends only ~1 s.
+  const blob = await makeVideoShareable(payload.blob);
   const mime = blob.type || (fileName.endsWith('.mp4') ? 'video/mp4' : 'video/webm');
 
   // 1. Native Android APK WebView Share Sheet (WhatsApp Status / Reels / Gallery)
