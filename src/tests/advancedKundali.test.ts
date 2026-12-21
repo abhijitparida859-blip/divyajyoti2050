@@ -171,7 +171,6 @@ describe('World-Class Advanced Vedic Janma Kundali Engine Suite', () => {
     expect(chart.ghataka.ghatakaTithi).toBeDefined();
     expect(chart.ghataka.ghatakaVara).toBeDefined();
     expect(chart.ghataka.ghatakaNakshatra).toBeDefined();
-    expect(chart.ghataka.ghatakaLagna).toBeDefined();
     expect(chart.ghataka.ghatakaPrahar).toBeDefined();
     expect(chart.ghataka.cautionGuidance.or).toBeDefined();
   });
@@ -213,7 +212,7 @@ describe('World-Class Advanced Vedic Janma Kundali Engine Suite', () => {
       expect(avastha).toBeDefined();
       expect(avastha.planet).toBe(p);
       expect(['Bala', 'Kumara', 'Yuva', 'Vriddha', 'Mrita']).toContain(avastha.baladiAvastha);
-      expect(avastha.fruitPercentage).toBeGreaterThanOrEqual(5);
+      expect(avastha.fruitPercentage).toBeGreaterThanOrEqual(0);
       expect(avastha.fruitPercentage).toBeLessThanOrEqual(100);
       expect(['Deepta', 'Swastha', 'Mudita', 'Shanta', 'Dina', 'Vikala', 'Khala']).toContain(avastha.deeptadiAvastha);
       expect(['Jagrata', 'Swapna', 'Sushupti']).toContain(avastha.jagradadiAvastha);

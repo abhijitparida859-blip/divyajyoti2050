@@ -958,7 +958,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       chakra: `${L('ଲଗ୍ନ', 'लग्न', 'Lagna')} ${bareRashi(chartData.ascendantSign)} • ${L('ଚନ୍ଦ୍ର', 'चन्द्र', 'Moon')} ${bareRashi(moon.sign)}`,
       bal: `${L('ସବୁଠୁ ବଳୀ', 'सबसे बली', 'Strongest')}: ${tGraha(chartData.shadbala.strongestPlanet)}`,
       dasha: `${tGraha(maha)} / ${tGraha(antar)}${sade ? ` • ${L('ସାଢ଼େସାତୀ', 'साढ़ेसाती', 'Sade Sati')}` : ''}`,
-      phal: `${formatNumber(chartData.yogas.length)} ${L('ଯୋଗ', 'योग', 'yogas')}${rajayogas ? ` • ${formatNumber(rajayogas)} ${L('ରାଜଯୋଗ', 'राजयोग', 'Rajayoga')}` : ''} • ${chartData.manglik.isManglik ? L('ମାଙ୍ଗଳିକ', 'मांगलिक', 'Manglik') : L('ମାଙ୍ଗଳିକ ନୁହେଁ', 'मांगलिक नहीं', 'Not Manglik')}`,
+      phal: `${formatNumber(chartData.yogas.length)} ${L('ଯୋଗ', 'योग', chartData.yogas.length === 1 ? 'yoga' : 'yogas')}${rajayogas ? ` • ${formatNumber(rajayogas)} ${L('ରାଜଯୋଗ', 'राजयोग', 'Rajayoga')}` : ''} • ${chartData.manglik.isManglik ? (chartData.manglik.fromLagna ? L('ମାଙ୍ଗଳିକ', 'मांगलिक', 'Manglik') : L('ମାଙ୍ଗଳିକ (ଚନ୍ଦ୍ରରୁ)', 'मांगलिक (चन्द्र से)', 'Manglik (from Moon)')) : L('ମାଙ୍ଗଳିକ ନୁହେଁ', 'मांगलिक नहीं', 'Not Manglik')}`,
       upay: gem ? `${L('ରତ୍ନ', 'रत्न', 'Gem')}: ${gem}` : undefined,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

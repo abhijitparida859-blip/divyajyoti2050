@@ -369,7 +369,7 @@ export function calculateAdvancedYogasAndDoshas(
     // Jupiter conjunction (0) or Parashari full aspects (5th = diff 4, 7th = diff 6, 9th = diff 8)
     const marsFromJup = (marsH - jupH + 12) % 12;
     if (marsFromJup === 0 || marsFromJup === 4 || marsFromJup === 6 || marsFromJup === 8) {
-      cancellationReasons.push({ en: 'Jupiter conjunction or full aspect (5th, 7th, or 9th) on Mars completely pacifies Manglik Dosha.', hi: 'गुरु की युति अथवा पूर्ण दृष्टि (पंचम, सप्तम या नवम) से मंगल दोष शांत होता है।', or: 'ଗୁରୁଙ୍କ ଯୁତି ବା ପୂର୍ଣ୍ଣ ଦୃଷ୍ଟି (୫ମ, ୭ମ ବା ୯ମ) ଯୋଗୁଁ ମଙ୍ଗଳ ଦୋଷ ସମ୍ପୂର୍ଣ୍ଣ ପ୍ରଶମିତ ହୁଏ।' });
+      cancellationReasons.push({ en: 'Jupiter is with Mars or aspects it (5th, 7th or 9th): by tradition this cancels Manglik Dosha.', hi: 'गुरु की युति अथवा पूर्ण दृष्टि (पंचम, सप्तम या नवम) मंगल पर है: परंपरा में इससे मंगल दोष भंग माना जाता है।', or: 'ଗୁରୁଙ୍କ ଯୁତି ବା ପୂର୍ଣ୍ଣ ଦୃଷ୍ଟି (୫ମ, ୭ମ ବା ୯ମ) ମଙ୍ଗଳ ଉପରେ: ପରମ୍ପରାରେ ଏଥିରେ ମଙ୍ଗଳ ଦୋଷ ଭଙ୍ଗ ମାନାଯାଏ।' });
     }
   }
 
@@ -384,8 +384,14 @@ export function calculateAdvancedYogasAndDoshas(
     severity,
     cancellationReasons,
     description: isManglik
-      ? { en: 'Kuja Dosha present. Harmonized by matching with a partner having similar placement or chanting Mangala Kavacham.', hi: 'मांगलिक प्रभाव है। समान कुंडली मिलान अथवा मंगल कवच जप से दांपत्य सुखमय रहता है।', or: 'ମାଙ୍ଗଳିକ ପ୍ରଭାବ ରହିଛି। ଅନୁରୂପ କୁଣ୍ଡଳୀ ମେଳକ ବା ମଙ୍ଗଳ କବଚ ପାଠ ଶୁଭଙ୍କର।' }
-      : { en: 'No operational Manglik Dosha detected. Matrimonial auspiciousness is clear.', hi: 'कोई प्रभावी मांगलिक दोष नहीं है। दांपत्य सुख अनुकूल है।', or: 'କୌଣସି ପ୍ରଭାବୀ ମାଙ୍ଗଳିକ ଦୋଷ ନାହିଁ। ଦାମ୍ପତ୍ୟ ଜୀବନ ଅନୁକୂଳ।' }
+      ? fromLagna && fromMoon
+        ? { en: 'Mars is in house 1, 2, 4, 7, 8 or 12 counted from both the Lagna and the Moon, with no cancellation. Tradition checks this when matching for marriage; it is one point of the match, not a verdict.', hi: 'मंगल लग्न और चन्द्र दोनों से १, २, ४, ७, ८ या १२वें भाव में है और कोई भंग नियम नहीं लगता। परंपरा में यह विवाह मिलान में देखा जाता है; यह मिलान की एक बात है, फैसला नहीं।', or: 'ମଙ୍ଗଳ ଲଗ୍ନ ଓ ଚନ୍ଦ୍ର ଉଭୟରୁ ୧, ୨, ୪, ୭, ୮ ବା ୧୨ ଭାବରେ ଅଛନ୍ତି ଓ କୌଣସି ଭଙ୍ଗ ନିୟମ ଲାଗୁ ନାହିଁ। ପରମ୍ପରାରେ ଏହା ବିବାହ ମେଳକରେ ଦେଖାଯାଏ; ଏହା ମେଳକର ଗୋଟିଏ କଥା, ନିଷ୍ପତ୍ତି ନୁହେଁ।' }
+        : fromLagna
+          ? { en: 'Mars is in house 1, 2, 4, 7, 8 or 12 counted from the Lagna (not from the Moon), with no cancellation. Tradition checks this when matching for marriage; it is one point of the match, not a verdict.', hi: 'मंगल लग्न से (चन्द्र से नहीं) १, २, ४, ७, ८ या १२वें भाव में है और कोई भंग नियम नहीं लगता। परंपरा में यह विवाह मिलान में देखा जाता है; यह मिलान की एक बात है, फैसला नहीं।', or: 'ମଙ୍ଗଳ ଲଗ୍ନରୁ (ଚନ୍ଦ୍ରରୁ ନୁହେଁ) ୧, ୨, ୪, ୭, ୮ ବା ୧୨ ଭାବରେ ଅଛନ୍ତି ଓ କୌଣସି ଭଙ୍ଗ ନିୟମ ଲାଗୁ ନାହିଁ। ପରମ୍ପରାରେ ଏହା ବିବାହ ମେଳକରେ ଦେଖାଯାଏ; ଏହା ମେଳକର ଗୋଟିଏ କଥା, ନିଷ୍ପତ୍ତି ନୁହେଁ।' }
+          : { en: 'Mars is in house 1, 2, 4, 7, 8 or 12 counted only from the Moon (not from the Lagna), with no cancellation. Many families count the Lagna first; tradition checks this when matching for marriage.', hi: 'मंगल केवल चन्द्र से (लग्न से नहीं) १, २, ४, ७, ८ या १२वें भाव में है और कोई भंग नियम नहीं लगता। बहुत से परिवार पहले लग्न से देखते हैं; परंपरा में यह विवाह मिलान में देखा जाता है।', or: 'ମଙ୍ଗଳ କେବଳ ଚନ୍ଦ୍ରରୁ (ଲଗ୍ନରୁ ନୁହେଁ) ୧, ୨, ୪, ୭, ୮ ବା ୧୨ ଭାବରେ ଅଛନ୍ତି ଓ କୌଣସି ଭଙ୍ଗ ନିୟମ ଲାଗୁ ନାହିଁ। ଅନେକ ପରିବାର ପ୍ରଥମେ ଲଗ୍ନରୁ ଦେଖନ୍ତି; ପରମ୍ପରାରେ ଏହା ବିବାହ ମେଳକରେ ଦେଖାଯାଏ।' }
+      : cancellationReasons.length > 0
+        ? { en: 'Mars is in a Manglik house, but a cancellation rule applies (below).', hi: 'मंगल मांगलिक भाव में है, पर एक भंग नियम लागू होता है (नीचे देखें)।', or: 'ମଙ୍ଗଳ ମାଙ୍ଗଳିକ ଭାବରେ ଅଛନ୍ତି, କିନ୍ତୁ ଗୋଟିଏ ଭଙ୍ଗ ନିୟମ ଲାଗୁ ହୁଏ (ତଳେ ଦେଖନ୍ତୁ)।' }
+        : { en: 'Mars is not in house 1, 2, 4, 7, 8 or 12 from the Lagna or the Moon.', hi: 'मंगल लग्न या चन्द्र से १, २, ४, ७, ८ या १२वें भाव में नहीं है।', or: 'ମଙ୍ଗଳ ଲଗ୍ନ ବା ଚନ୍ଦ୍ରରୁ ୧, ୨, ୪, ୭, ୮ ବା ୧୨ ଭାବରେ ନାହାଁନ୍ତି।' }
   };
 
   // ==========================================

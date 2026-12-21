@@ -75,7 +75,7 @@ export const ShadbalaView: React.FC<Props> = ({ shadbala }) => {
                     </span>
                   </span>
                   <span className="text-[0.6875rem] text-dj-muted">
-                    {pick({ en: 'Req', hi: 'आवश्यक', or: 'ଆବଶ୍ୟକ' })}: {formatNumber(p.requiredRupas)} ({formatNumber(p.totalVirupas)} {pick({ en: 'V', hi: 'वि', or: 'ବି' })})
+                    {pick({ en: 'Needed', hi: 'आवश्यक', or: 'ଆବଶ୍ୟକ' })}: {formatNumber(p.requiredRupas)} {pick({ en: 'rupa', hi: 'रूप', or: 'ରୂପ' })} • {pick({ en: 'got', hi: 'प्राप्त', or: 'ପ୍ରାପ୍ତ' })} {formatNumber(p.totalVirupas)} {pick({ en: 'virupa', hi: 'विरूप', or: 'ବିରୂପ' })}
                   </span>
                 </div>
 

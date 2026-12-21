@@ -1,3 +1,4 @@
+import { FRUIT_SHARE } from '../../core/jataka/planetary_avasthas_engine';
 import React from 'react';
 import { useI18n } from '../../localization/i18n';
 import { PlanetaryAvasthasData, PlanetName } from '../../types/jataka';
@@ -28,9 +29,9 @@ export const PlanetaryAvasthasView: React.FC<Props> = ({ planetaryAvasthas }) =>
         </h3>
         <p className="text-xs text-dj-muted mt-1">
           {pick({
-            en: 'Classical 3-tier maturity states: Baladi (age & fruit %), Deeptadi (radiance & dignity), and Jagradadi (awareness).',
-            hi: 'शास्त्रीय त्रिस्तरीय ग्रह अवस्था: बालादि (फल क्षमता %), दीप्तादि (तेज एवं गरिमा) तथा जाग्रतादि (चेतना स्तर)।',
-            or: 'ଶାସ୍ତ୍ରୀୟ ତ୍ରିସ୍ତରୀୟ ଗ୍ରହ ଅବସ୍ଥା: ବଳାଦି (ଫଳ କ୍ଷମତା %), ଦୀପ୍ତାଦି (ତେଜ ଓ ଗରିମା) ଏବଂ ଜାଗ୍ରତାଦି (ଚେତନା ସ୍ତର)।'
+            en: 'Three kinds of planet states from Brihat Parashara Hora Shastra (ch. 45): Baladi (share of results), Deeptadi (dignity) and Jagradadi (awareness).',
+            hi: 'बृहत् पाराशर होरा शास्त्र (अध्याय ४५) की तीन ग्रह अवस्थाएँ: बालादि (कितना फल), दीप्तादि (गरिमा) तथा जाग्रतादि (चेतना)।',
+            or: 'ବୃହତ୍ ପାରାଶର ହୋରା ଶାସ୍ତ୍ର (ଅଧ୍ୟାୟ ୪୫)ର ତିନି ଗ୍ରହ ଅବସ୍ଥା: ବାଲାଦି (କେତେ ଫଳ), ଦୀପ୍ତାଦି (ଗରିମା) ଓ ଜାଗ୍ରତାଦି (ଚେତନା)।'
           })}
         </p>
       </div>
@@ -66,7 +67,7 @@ export const PlanetaryAvasthasView: React.FC<Props> = ({ planetaryAvasthas }) =>
                     <span className="text-sm font-bold text-dj-text font-serif">{tGraha(pName)}</span>
                   </div>
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-lg border ${fruitColor}`}>
-                    {formatNumber(avastha.fruitPercentage)}% {pick({ en: 'Fruit', hi: 'फल', or: 'ଫଳ' })}
+                    {FRUIT_SHARE[avastha.baladiAvastha][language as 'en' | 'hi' | 'or']} {pick({ en: 'share', hi: 'फल', or: 'ଫଳ' })}
                   </span>
                 </div>
 

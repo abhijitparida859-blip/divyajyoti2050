@@ -192,14 +192,14 @@ export function calculateComprehensiveLifeDomains(
   const ascLord = getHouseLord(1);
   domains.push({
     domainId: 'health',
-    title: { en: 'Health, Vitality & Physical Longevity', hi: 'आरोग्य, जीवन शक्ति एवं दीर्घायु', or: 'ସ୍ୱାସ୍ଥ୍ୟ, ଶାରୀରିକ ତେଜ ଓ ଆୟୁଷ' },
+    title: { en: 'Body & vitality (tradition)', hi: 'शरीर व जीवन-शक्ति (परंपरा)', or: 'ଶରୀର ଓ ଜୀବନଶକ୍ତି (ପରମ୍ପରା)' },
     keyPlanets: [ascLord, 'Surya', 'Mangala'],
     auspiciousHouses: [1, 5, 9],
     rating: healthScore,
     analysis: {
-      en: `Ascendant lord ${pEn(ascLord)} ${healthScore >= 4 ? 'bestows robust recuperative endurance and strong Ojas' : healthScore <= 2 ? 'advises attentive preventative care, rest, and steady sleep hygiene' : 'supports steady physical stamina'}. Balancing metabolism and avoiding overwork preserves vitality.`,
-      hi: `लग्नेश ${pHi(ascLord)} ${healthScore <= 2 ? 'नियमित स्वास्थ्य जांच, विश्राम और संतुलित दिनचर्या की सलाह देते हैं।' : 'उत्तम रोग प्रतिरोधक क्षमता प्रदान करते हैं। नियमित दिनचर्या, प्राणायाम और सुपाच्य भोजन से स्वास्थ्य सदा उत्तम रहेगा।'}`,
-      or: `ଲଗ୍ନାଧିପତି ${pOr(ascLord)} ${healthScore <= 2 ? 'ନିୟମିତ ସ୍ୱାସ୍ଥ୍ୟ ଯତ୍ନ, ପର୍ଯ୍ୟାପ୍ତ ବିଶ୍ରାମ ଓ ସନ୍ତୁଳିତ ଜୀବନଶୈଳୀ ଅବଲମ୍ବନ କରିବାକୁ ସୂଚିତ କରନ୍ତି।' : 'ଶରୀରରେ ଉତ୍ତମ ରୋଗ ପ୍ରତିରୋଧକ ଶକ୍ତି ପ୍ରଦାନ କରନ୍ତି। ନିୟମିତ ଯୋଗ, ପ୍ରାଣାୟାମ ଓ ସ୍ନିଗ୍ଧ ଆହାର ଦ୍ୱାରା ସ୍ୱାସ୍ଥ୍ୟ ସଦା ଉତ୍ତମ ରହିବ।'}`
+      en: `By tradition the Ascendant lord ${pEn(ascLord)}, the Sun and Mars are read for the body and vitality. This is not a health finding: for any health question see a doctor.`,
+      hi: `परंपरा में लग्नेश ${pHi(ascLord)}, सूर्य और मंगल से शरीर व जीवन-शक्ति का विचार होता है। यह स्वास्थ्य की जाँच नहीं है: स्वास्थ्य के हर प्रश्न पर डॉक्टर से मिलें।`,
+      or: `ପରମ୍ପରାରେ ଲଗ୍ନାଧିପତି ${pOr(ascLord)}, ସୂର୍ଯ୍ୟ ଓ ମଙ୍ଗଳରୁ ଶରୀର ଓ ଜୀବନଶକ୍ତିର ବିଚାର ହୁଏ। ଏହା ସ୍ୱାସ୍ଥ୍ୟ ପରୀକ୍ଷା ନୁହେଁ: ସ୍ୱାସ୍ଥ୍ୟର ପ୍ରତ୍ୟେକ ପ୍ରଶ୍ନରେ ଡାକ୍ତରଙ୍କୁ ଦେଖାନ୍ତୁ।`
     },
     milestoneYears: computeDynamicMilestones([ascLord, 'Surya', 'Shani'], dashas, birthDate, [21, 36, 45, 58, 70]),
     strategicRemedy: {
