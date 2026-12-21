@@ -40,6 +40,7 @@ import {
 } from './vivahDecor';
 import { bouquetColours, calmShade, coupleNames, coverPhoto, drawVivahPage, isLight, lookFor, nameStops, paintScene, parentNames, programmeRows, weave, type PhotoImage } from './vivahArt';
 import type { VivahLook } from './vivahLooks';
+import { dropFormatPictures, drawFormatFrame, formatOf } from './vivahVideoFormats';
 
 export const VIDEO_W = 720;
 export const VIDEO_H = 1280;
@@ -117,7 +118,10 @@ function picture(ctx: Ctx, key: string, w: number, h: number, paint: (c: Ctx) =>
 }
 
 /** Frees the painted pictures (several MB) when the maker closes. */
-export const dropVideoPictures = () => pictures.clear();
+export const dropVideoPictures = () => {
+  pictures.clear();
+  dropFormatPictures();
+};
 
 const lookKey = (inv: VivahInvite, W: number, H: number) => `${inv.look}|${inv.tone}|${W}x${H}`;
 
@@ -224,6 +228,12 @@ function petalPath(ctx: Ctx, cx: number, cy: number, r: number, turn: number) {
  * preview can jump and the recording is the same on every phone.
  */
 export function drawVivahVideoFrame(ctx: Ctx, inv: VivahInvite, guest: string, photo: PhotoImage, t: number, duration: number, W = VIDEO_W, H = VIDEO_H) {
+  // an advance format draws the whole video its own way
+  const advance = inv.videoFormat && inv.videoFormat !== 'classic' ? formatOf(inv.videoFormat) : null;
+  if (advance) {
+    drawFormatFrame(advance, ctx, inv, guest, photo, t, duration, W, H);
+    return;
+  }
   const look = lookFor(inv);
   const light = isLight(look);
   const u = W / 100;
