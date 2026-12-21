@@ -3,6 +3,7 @@ import { LocateFixed, MapPin, RotateCcw, Check, X, Settings2 } from 'lucide-reac
 import { canOpenPhoneSettings, openPhoneSettings } from '../../core/geo/locationAccess';
 import {
   GPS_FAIL_TEXT,
+  gpsFailHelp,
   gradeAccuracy,
   sunriseShiftSeconds,
   type GpsFailReason,
@@ -127,7 +128,7 @@ export const LocationGpsCard: React.FC<LocationGpsCardProps> = ({ language, stat
           <X className="w-5 h-5 shrink-0" />
           <span>{text.title[language]}</span>
         </p>
-        <p className="text-sm leading-relaxed">{text.help[language]}</p>
+        <p className="text-sm leading-relaxed">{gpsFailHelp(state.reason)[language]}</p>
         <div className="flex flex-wrap gap-2">
         {showSettings && settingsKind && (
           <button

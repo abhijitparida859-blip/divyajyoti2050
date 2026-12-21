@@ -39,6 +39,8 @@ interface AllIndiaLocationPickerModalProps {
   startWithGps?: boolean;
   /** 'pin': focused 6-digit PIN Code lookup modal (when State & District dropdowns are already visible outside). 'full': includes 36-State & 778-District browser. */
   mode?: 'full' | 'pin';
+  /** Shows the "Now: …" line. Off on first launch while the user has not chosen a place yet. */
+  showCurrent?: boolean;
 }
 
 /**
@@ -56,6 +58,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
   allowGps = true,
   startWithGps = false,
   mode = 'full',
+  showCurrent = true,
 }) => {
   const isPinOnly = mode === 'pin';
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
@@ -323,12 +326,14 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
             />
           )}
 
+          {showCurrent && (
           <p className="flex items-start gap-1.5 text-[0.8125rem] text-dj-muted">
             <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-dj-good" />
             <span className="min-w-0">
               {L('ଏବେ:', 'अभी:', 'Now:')} <strong className="text-dj-text font-semibold">{currentActiveDisplay}</strong>
             </span>
           </p>
+          )}
 
           {/* Search */}
           <form

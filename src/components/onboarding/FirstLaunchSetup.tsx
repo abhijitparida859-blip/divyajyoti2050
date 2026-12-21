@@ -189,6 +189,7 @@ export const FirstLaunchSetup: React.FC<FirstLaunchSetupProps> = ({ open, onDone
           setPickerOpen(false);
         }}
         startWithGps={pickerGps}
+        showCurrent={location != null}
         mode="full"
       />
     </div>,

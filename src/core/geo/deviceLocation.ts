@@ -265,6 +265,28 @@ export function sunriseShiftSeconds(accuracyM: number | null, lat: number): numb
   return ((accuracyM / 1000) / kmPerDegLon) * 240;
 }
 
+/**
+ * "Permission refused" help for a web browser (Vercel / phone browser): the browser, not the
+ * phone's app list, keeps the site's location permission, so "Settings → Apps → DivyaJyoti"
+ * would send the user to the wrong place.
+ */
+export const GPS_BROWSER_DENIED_HELP: Tri = {
+  or: 'ବ୍ରାଉଜର୍‌ର ଠିକଣା ଧାଡ଼ିରେ ଥିବା ତାଲା ଚିହ୍ନ ଦବାନ୍ତୁ → Permissions / Site settings → Location → "Allow" ବାଛନ୍ତୁ, ପେଜ୍ ପୁଣି ଖୋଲି ଦବାନ୍ତୁ। କିମ୍ବା ତଳୁ ନିଜ ସହର / PIN ବାଛନ୍ତୁ।',
+  hi: 'ब्राउज़र की पता-पट्टी में ताले के निशान पर दबाएँ → Permissions / Site settings → Location → "Allow" चुनें, पेज दोबारा खोलकर फिर दबाएँ। या नीचे से अपना शहर / पिनकोड चुनें।',
+  en: 'Tap the lock icon in the browser address bar → Permissions / Site settings → Location → Allow, reload the page and try again. Or pick your city / PIN below.',
+};
+
+/** True inside the DivyaJyoti Android app (its WebView exposes the location bridge). */
+export function isInAndroidApp(): boolean {
+  return typeof window !== 'undefined' && Boolean((window as Window & { AndroidLocationBridge?: unknown }).AndroidLocationBridge);
+}
+
+/** What-to-do text for a failure, fitted to where the app runs (Android app or a web browser). */
+export function gpsFailHelp(reason: GpsFailReason, inAndroidApp: boolean = isInAndroidApp()): Tri {
+  if (reason === 'denied' && !inAndroidApp) return GPS_BROWSER_DENIED_HELP;
+  return GPS_FAIL_TEXT[reason].help;
+}
+
 /** Title + what-to-do text for each failure, in all three languages. */
 export const GPS_FAIL_TEXT: Record<GpsFailReason, { title: Tri; help: Tri }> = {
   denied: {
