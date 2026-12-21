@@ -71,8 +71,13 @@ describe('Status Studio — photo layouts and video styles', () => {
   });
 
   it('1. seven photo layouts and five video openings, each named in Odia, Hindi and English', () => {
-    expect(POSTER_LAYOUTS.map((l) => l.id)).toEqual(['bold', 'verse', 'classic', 'mandala', 'patra', 'modern', 'toran']);
-    expect(VIDEO_STYLES.map((s) => s.id)).toEqual(['envelope', 'diya', 'petals', 'mandala', 'doors']);
+    // Shubh Sandesh (Dec 2026): seven new photo designs after 'bold' and four whole-story videos
+    // in front; every older design and opening is still there, in its old order.
+    expect(POSTER_LAYOUTS.map((l) => l.id)).toEqual([
+      'bold', 'photoframe', 'family', 'shop', 'folkart', 'festive', 'scenefull', 'fullstatus',
+      'verse', 'classic', 'mandala', 'patra', 'modern', 'toran',
+    ]);
+    expect(VIDEO_STYLES.map((s) => s.id)).toEqual(['deepjyoti', 'pushpdwar', 'patang', 'status3', 'envelope', 'diya', 'petals', 'mandala', 'doors']);
     for (const item of [...POSTER_LAYOUTS, ...VIDEO_STYLES]) {
       expect(item.label.or.length).toBeGreaterThan(0);
       expect(ODIA.test(item.label.or)).toBe(true);
@@ -92,12 +97,12 @@ describe('Status Studio — photo layouts and video styles', () => {
   it('2. each occasion opens with a fitting video style', () => {
     expect(defaultVideoStyleFor('wedding_invite')).toBe('envelope');
     expect(defaultVideoStyleFor('anniversary')).toBe('envelope');
-    expect(defaultVideoStyleFor('festival')).toBe('diya');
+    expect(defaultVideoStyleFor('festival')).toBe('deepjyoti');
     expect(defaultVideoStyleFor('shraddhanjali')).toBe('diya');
-    expect(defaultVideoStyleFor('birthday')).toBe('petals');
-    expect(defaultVideoStyleFor('congrats')).toBe('petals');
-    expect(defaultVideoStyleFor('griha_pravesh')).toBe('doors');
-    expect(defaultVideoStyleFor('panchang')).toBe('mandala');
+    expect(defaultVideoStyleFor('birthday')).toBe('pushpdwar');
+    expect(defaultVideoStyleFor('congrats')).toBe('pushpdwar');
+    expect(defaultVideoStyleFor('griha_pravesh')).toBe('pushpdwar');
+    expect(defaultVideoStyleFor('panchang')).toBe('status3');
   });
 
   it('3. poster rows come only from the engine, in the poster language', () => {
@@ -192,7 +197,7 @@ describe('Status Studio — photo layouts and video styles', () => {
       );
       expect(video).toContain('data-testid="studio-video-style-strip"');
       for (const s of VIDEO_STYLES) expect(video).toContain(`data-testid="studio-video-style-${s.id}"`);
-      expect(video).toMatch(/data-testid="studio-video-style-petals"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-testid="studio-video-style-petals"/);
+      expect(video).toMatch(/data-testid="studio-video-style-pushpdwar"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-testid="studio-video-style-pushpdwar"/);
       expect(video).not.toContain('data-testid="studio-layout-strip"');
     }
   });

@@ -92,7 +92,7 @@ import {
   stopLiveMusicPreview,
   type MusicCategoryId,
 } from '../../core/social/royalMusicStudio';
-import { POSTER_LAYOUTS, type PosterLayoutId } from '../../core/social/posterLayouts';
+import { POSTER_LAYOUTS, isPremiumPosterLayout, type PosterLayoutId } from '../../core/social/posterLayouts';
 import { VIDEO_STYLES, defaultVideoStyleFor, type VideoStyleId } from '../../core/social/videoStyles';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { scanUpcomingFestivals, type UpcomingFestivalCard } from '../home/UpcomingFestivals';
@@ -393,7 +393,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       /* private mode: the choice lasts for this visit */
     }
   };
-  const isPremiumDesign = isPremiumScenicFrame(activeFrameId);
+  const isPremiumDesign = isPremiumScenicFrame(activeFrameId) || (!isVideoMode && isPremiumPosterLayout(posterLayout));
   const hasPersonalTouch = Boolean(
     posterProfile.senderName.trim() || posterProfile.senderSubtitle.trim() || posterProfile.photoDataUrl || recipientPhotoDataUrl
   );
@@ -1464,7 +1464,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                     type="button"
                     data-testid={`studio-layout-${pl.id}`}
                     aria-pressed={posterLayout === pl.id}
-                    onClick={() => setPosterLayout(pl.id)}
+                    onClick={() => {
+                      setPosterLayout(pl.id);
+                      // The full-screen design is made for the Status shape
+                      if (pl.id === 'fullstatus') setPosterShape('status');
+                    }}
                     className="w-[6.75rem] shrink-0 text-center cursor-pointer active:scale-95"
                   >
                     <span
@@ -1494,7 +1498,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             {/* Opening style of the video: changes the whole composition, not just colours. */}
             {isVideoMode && (
               <>
-                <p className="text-[0.8125rem] font-medium text-dj-muted">{L('ଆରମ୍ଭ ଶୈଳୀ', 'शुरुआत की शैली', 'Opening style')}</p>
+                <p className="text-[0.8125rem] font-medium text-dj-muted">{L('ଭିଡିଓ ଶୈଳୀ', 'वीडियो की शैली', 'Video style')}</p>
                 <div data-testid="studio-video-style-strip" className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
                   {VIDEO_STYLES.map((vs) => (
                     <button

@@ -454,7 +454,9 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     );
     expect(hiStudio).toContain('गीता');
     expect(hiStudio).toContain('data-testid="poster-occasion-birthday"');
-    expect(hiStudio).toContain('data-testid="poster-occasion-wedding_invite"');
+    // The old wedding tile left Shubh Sandesh (owner, Dec 2026); its tile now opens the Vivah card maker.
+    expect(hiStudio).not.toContain('data-testid="poster-occasion-wedding_invite"');
+    expect(hiStudio).toContain('data-testid="poster-open-vivah-studio"');
     expect(hiStudio).toContain('data-testid="poster-format-video"');
     expect(hiStudio).toContain('data-testid="poster-theme-palace_jharokha"');
     expect(hiStudio).toContain('data-testid="poster-theme-blush_rose_royal"');
