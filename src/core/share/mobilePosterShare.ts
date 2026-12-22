@@ -2,8 +2,11 @@
 //  UNIVERSAL MOBILE & ANDROID APK POSTER SHARE / DOWNLOAD BRIDGE (₹0 Offline)
 //  1. Native Android APK (`window.AndroidShareBridge`) -> MediaStore + Intent.ACTION_SEND
 //  2. Mobile Web / PWA (`navigator.share` with PNG File)
-//  3. Desktop / Fallback -> Blob PNG download + WhatsApp caption deeplink
+//  3. No fresh tap, or a browser without file sharing -> the share sheet (shareSheet.ts).
+//     "Send" never saves a file by itself.
 // ============================================================================
+import { askShareSheet, canSendFile, openAppList, type ShareOutcome } from './shareSheet';
+import { makeVideoShareable } from './shareableVideo';
 
 export interface PosterSharePayload {
   dataUrl: string;
@@ -28,17 +31,27 @@ interface AndroidPrintBridgeGlobal {
   triggerPrint?: () => void;
 }
 
-function isShareAbortError(err: unknown): boolean {
-  return Boolean(err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError');
-}
-
 function getAndroidShareBridge(): AndroidShareBridgeGlobal | null {
   if (typeof window === 'undefined') return null;
   const w = window as unknown as { AndroidShareBridge?: AndroidShareBridgeGlobal };
   return w.AndroidShareBridge || null;
 }
 
+const PRINT_PICTURE_ID = 'dj-print-picture';
+
+/** Takes the picture of the last `printImageDataUrl` away, so the next print shows the page again. */
+function dropPrintPicture() {
+  if (typeof document === 'undefined') return;
+  document.getElementById(PRINT_PICTURE_ID)?.remove();
+  document.body?.removeAttribute('data-dj-print-picture');
+}
+
 export function triggerNativeOrBrowserPrint(jobName: string, fallbackPrint: () => void): void {
+  dropPrintPicture();
+  startPrint(jobName, fallbackPrint);
+}
+
+function startPrint(jobName: string, fallbackPrint: () => void): void {
   if (typeof window !== 'undefined') {
     const w = window as unknown as {
       AndroidPrintBridge?: AndroidPrintBridgeGlobal;
@@ -103,6 +116,32 @@ function triggerBrowserBlobDownload(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 12000);
 }
 
+/** Opens the list of apps, else the share sheet; saves the file only where neither exists. */
+async function handOver(file: File, title: string, caption: string): Promise<ShareOutcome> {
+  const canSend = canSendFile(file);
+  if (canSend) {
+    const how = await openAppList(file, title, caption);
+    if (how !== 'refused') return how;
+  }
+  const asked = askShareSheet({ file, title, caption, canSend });
+  if (asked) return asked;
+  triggerBrowserBlobDownload(file, file.name);
+  return 'downloaded';
+}
+
+/** "Save" of the share sheet: the gallery or Downloads in the Android app, else a browser download. */
+export async function saveFileToDevice(file: File, fileName: string): Promise<'native_android' | 'downloaded'> {
+  if (file.type.startsWith('video')) return saveVideoBlob(file, fileName);
+  if (file.type.startsWith('audio')) return saveAudioRingtone(file, fileName);
+  if (file.type.startsWith('image')) {
+    const bridge = getAndroidShareBridge();
+    if (bridge && typeof bridge.savePngToGallery === 'function' && bridge.savePngToGallery(await blobToBase64(file), fileName)) return 'native_android';
+    triggerBrowserBlobDownload(file, fileName);
+    return 'downloaded';
+  }
+  return savePdfBlob(file, fileName);
+}
+
 export async function savePosterImage(
   dataUrl: string,
   fileName: string
@@ -129,42 +168,8 @@ export async function sharePosterImage(
     if (ok) return 'native_android';
   }
 
-  // 2. Mobile Browser Web Share API with PNG File
   const blob = await dataUrlToBlob(dataUrl);
-  const file = new File([blob], fileName, { type: 'image/png' });
-  const nav = (typeof navigator !== 'undefined' ? navigator : null) as
-    | (Navigator & { canShare?: (d: ShareData) => boolean })
-    | null;
-
-  if (nav && typeof nav.share === 'function') {
-    const canShareFiles = typeof nav.canShare === 'function' ? nav.canShare({ files: [file] }) : true;
-    if (canShareFiles) {
-      try {
-        await nav.share({ title, text: caption, files: [file] });
-        return 'web_share';
-      } catch (err) {
-        // User cancelled share sheet — do not force unwanted download or deduct credits
-        if (isShareAbortError(err)) {
-          return 'cancelled';
-        }
-      }
-    }
-  }
-
-  // 3. Desktop / Unsupported WebView fallback: download PNG + open WhatsApp caption
-  triggerBrowserBlobDownload(blob, fileName);
-  if (typeof window !== 'undefined' && typeof window.open === 'function') {
-    try {
-      window.open(
-        `https://api.whatsapp.com/send?text=${encodeURIComponent(caption)}`,
-        '_blank',
-        'noopener,noreferrer'
-      );
-    } catch {
-      /* ignore popup blocker */
-    }
-  }
-  return 'downloaded';
+  return handOver(new File([blob], fileName, { type: 'image/png' }), title, caption);
 }
 
 export async function savePdfBlob(
@@ -205,34 +210,15 @@ export async function sharePdfBlob(payload: {
     }
   }
 
-  // 2. Mobile Browser Web Share API with PDF File
-  const file = new File([blob], fileName, { type: 'application/pdf' });
-  const nav = (typeof navigator !== 'undefined' ? navigator : null) as
-    | (Navigator & { canShare?: (d: ShareData) => boolean })
-    | null;
-  if (nav && typeof nav.share === 'function') {
-    const canShareFiles = typeof nav.canShare === 'function' ? nav.canShare({ files: [file] }) : true;
-    if (canShareFiles) {
-      try {
-        await nav.share({ files: [file], title, text: caption });
-        return 'web_share';
-      } catch (err) {
-        if (isShareAbortError(err)) {
-          return 'cancelled';
-        }
-      }
-    }
-  }
-
-  // 3. Desktop / Unsupported browser fallback
-  triggerBrowserBlobDownload(blob, fileName);
-  return 'downloaded';
+  return handOver(new File([blob], fileName, { type: 'application/pdf' }), title, caption);
 }
 
 export async function saveVideoBlob(
-  blob: Blob,
+  rawBlob: Blob,
   fileName: string
 ): Promise<'native_android' | 'downloaded'> {
+  // MediaRecorder clips have no length in their header; WhatsApp then sends only ~1 s.
+  const blob = await makeVideoShareable(rawBlob);
   const mime = blob.type || (fileName.endsWith('.mp4') ? 'video/mp4' : 'video/webm');
   const bridge = getAndroidShareBridge();
   if (bridge && typeof bridge.saveVideoToGallery === 'function') {
@@ -254,7 +240,9 @@ export async function shareVideoBlob(payload: {
   title: string;
   caption: string;
 }): Promise<'native_android' | 'web_share' | 'downloaded' | 'cancelled'> {
-  const { blob, fileName, title, caption } = payload;
+  const { fileName, title, caption } = payload;
+  // MediaRecorder clips have no length in their header; WhatsApp then sends only ~1 s.
+  const blob = await makeVideoShareable(payload.blob);
   const mime = blob.type || (fileName.endsWith('.mp4') ? 'video/mp4' : 'video/webm');
 
   // 1. Native Android APK WebView Share Sheet (WhatsApp Status / Reels / Gallery)
@@ -269,28 +257,7 @@ export async function shareVideoBlob(payload: {
     }
   }
 
-  // 2. Mobile Browser Web Share API with Video File
-  const file = new File([blob], fileName, { type: mime });
-  const nav = (typeof navigator !== 'undefined' ? navigator : null) as
-    | (Navigator & { canShare?: (d: ShareData) => boolean })
-    | null;
-  if (nav && typeof nav.share === 'function') {
-    const canShareFiles = typeof nav.canShare === 'function' ? nav.canShare({ files: [file] }) : true;
-    if (canShareFiles) {
-      try {
-        await nav.share({ files: [file], title, text: caption });
-        return 'web_share';
-      } catch (err) {
-        if (isShareAbortError(err)) {
-          return 'cancelled';
-        }
-      }
-    }
-  }
-
-  // 3. Desktop / Unsupported browser fallback
-  triggerBrowserBlobDownload(blob, fileName);
-  return 'downloaded';
+  return handOver(new File([blob], fileName, { type: mime }), title, caption);
 }
 
 export async function saveAudioRingtone(
@@ -334,32 +301,13 @@ export async function shareAudioRingtone(payload: {
     }
   }
 
-  const file = new File([blob], fileName, { type: mime });
-  const nav = (typeof navigator !== 'undefined' ? navigator : null) as
-    | (Navigator & { canShare?: (d: ShareData) => boolean })
-    | null;
-  if (nav && typeof nav.share === 'function') {
-    const canShareFiles =
-      typeof nav.canShare === 'function' ? nav.canShare({ files: [file] }) : true;
-    if (canShareFiles) {
-      try {
-        await nav.share({ files: [file], title, text: caption });
-        return 'web_share';
-      } catch (err) {
-        if (isShareAbortError(err)) {
-          return 'cancelled';
-        }
-      }
-    }
-  }
-
-  triggerBrowserBlobDownload(blob, fileName);
-  return 'downloaded';
+  return handOver(new File([blob], fileName, { type: mime }), title, caption);
 }
 
 /**
- * Opens an isolated A4 print window for a rendered card/patrika Data URL so printing Puja Kits
- * or Family Patrikas prints the actual card image rather than a hidden Wall Calendar.
+ * Prints one drawn A4 card and nothing else of the page. The picture lies hidden on the page and only
+ * the printer sees it: a new window would be blocked in the Android app and stayed empty in browsers.
+ * It is taken away by the next print or, in a browser, when printing is over.
  */
 export function printImageDataUrl(
   dataUrl: string | null | undefined,
@@ -370,33 +318,26 @@ export function printImageDataUrl(
     triggerNativeOrBrowserPrint(title, fallbackPrint);
     return;
   }
-  const win = typeof window.open === 'function' ? window.open('', '_blank', 'noopener,noreferrer') : null;
-  if (!win || !win.document) {
-    triggerNativeOrBrowserPrint(title, fallbackPrint);
-    return;
-  }
-  const safeTitle = title.replace(/[<>&"]/g, '');
-  win.document.open();
-  win.document.write(
-    `<!doctype html><html><head><title>${safeTitle}</title><style>@page{size:A4 portrait;margin:6mm;}html,body{margin:0;padding:0;background:#fff;display:flex;justify-content:center;align-items:flex-start;}img{max-width:100%;max-height:98vh;object-fit:contain;display:block;}</style></head><body><img src="${dataUrl}" alt="${safeTitle}" /></body></html>`
-  );
-  win.document.close();
-  const img = win.document.querySelector('img');
-  let printed = false;
-  const doPrint = () => {
-    if (printed) return;
-    printed = true;
-    try {
-      win.focus();
-      win.print();
-    } catch {
-      triggerNativeOrBrowserPrint(title, fallbackPrint);
-    }
-  };
-  if (img && !img.complete) {
-    img.onload = doPrint;
-    window.setTimeout(doPrint, 600);
-  } else {
-    window.setTimeout(doPrint, 120);
-  }
+  dropPrintPicture();
+  const host = document.createElement('div');
+  host.id = PRINT_PICTURE_ID;
+  const style = document.createElement('style');
+  style.textContent = `
+    @media screen { #${PRINT_PICTURE_ID} { display: none !important; } }
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+      body[data-dj-print-picture] > *:not(#${PRINT_PICTURE_ID}) { display: none !important; }
+      #${PRINT_PICTURE_ID} { display: block !important; }
+      #${PRINT_PICTURE_ID} img { display: block !important; width: 210mm !important; height: 296.5mm !important; object-fit: contain; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }`;
+  const img = document.createElement('img');
+  img.alt = title;
+  img.src = dataUrl;
+  host.append(style, img);
+  document.body.append(host);
+  document.body.setAttribute('data-dj-print-picture', '1');
+  window.addEventListener('afterprint', dropPrintPicture, { once: true });
+  const go = () => startPrint(title, fallbackPrint);
+  void (typeof img.decode === 'function' ? img.decode() : Promise.resolve()).then(go, go);
 }

@@ -1,10 +1,12 @@
 // Auspicious days: the list of a month by kind of work, and the finder for the user's own Rashi
 // and Nakshatra (todo/MuhurtaFinderPanel, shared with the Planner).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { forgetWeddingDays, wantsWeddingDays } from '../../core/ui/calendarTarget';
 import { FlowBook } from '../book/FlowBook';
 import { CalendarPlus, Heart, Mail } from 'lucide-react';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { useI18n } from '../../localization/i18n';
+import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/panjika/samskaraMuhurta';
 import type { ShubhaMuhurta } from '../../core/panjika/odia_calendar_engine';
 import { MuhurtaFinderPanel } from '../todo/MuhurtaFinderPanel';
 import { Chips, rowButtonClass, Segments, Stepper } from './calendarUi';
@@ -46,7 +48,8 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
   const pick = (or?: string, hi?: string, en?: string) => (language === 'or' ? or : language === 'hi' ? hi || en || or : en || or) || '';
   const [part, setPart] = useState<'month' | 'mine'>('month');
   const [index, setIndex] = useState(start);
-  const [kind, setKind] = useState<Kind>('all');
+  const [kind, setKind] = useState<Kind>(() => (wantsWeddingDays() ? 'vivaha' : 'all'));
+  useEffect(() => forgetWeddingDays(), []);
   const [data, setData] = useState<MonthData | undefined>(() => monthAt(start));
 
   useEffect(() => {
@@ -65,9 +68,15 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
   const all = useMemo(() => (data?.muhurtas || []).filter((m) => kind === 'all' || m.type === kind), [data, kind]);
   // This month: days that are over are folded away.
   const [showPast, setShowPast] = useState(false);
-  const past = all.filter((m) => m.date < today);
+  /** The good time itself is over (a night window may end on the next date). */
+  const isOver = (m: ShubhaMuhurta) => m.date.getTime() + (m.endMinutes ?? 1440) * 60000 <= Date.now();
+  const past = all.filter(isOver);
   const fold = past.length > 0 && index === monthIndex(today.getFullYear(), today.getMonth()) && !showPast;
-  const list = fold ? all.filter((m) => m.date >= today) : all;
+  const list = fold ? all.filter((m) => !isOver(m)) : all;
+
+  /** Guru in Simha: Odisha's almanacs give no wedding or Upanayana day then. */
+  const simhastha =
+    (kind === 'vivaha' || kind === 'bratopanayana' || kind === 'all') && keepsSimhasthaGuru(place.stateEn) && [2, 15, 27].some((day) => isSimhasthaGuru(Date.UTC(year, month, day, 6)));
 
   // Some ceremonies have only a few days a year: look through the coming months, one at a time.
   const [search, setSearch] = useState<'idle' | 'busy' | 'none'>('idle');
@@ -80,16 +89,18 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
   }, [index, kind]);
   const findNext = () => {
     setSearch('busy');
+    // From a month that is over, the next good day starts with the present one
+    const first = Math.max(index + 1, monthIndex(today.getFullYear(), today.getMonth()));
     const step = (i: number) => {
-      if (i > index + SEARCH_MONTHS || i > MAX_MONTH_INDEX) {
+      if (i >= first + SEARCH_MONTHS || i > MAX_MONTH_INDEX) {
         setSearch('none');
         return;
       }
-      const found = (monthAt(i) ?? buildMonth(place, i)).muhurtas.some((m) => (kind === 'all' || m.type === kind) && m.date >= today);
+      const found = (monthAt(i) ?? buildMonth(place, i)).muhurtas.some((m) => (kind === 'all' || m.type === kind) && !isOver(m));
       if (found) setIndex(i);
       else searchTimer.current = window.setTimeout(() => step(i + 1), 20);
     };
-    searchTimer.current = window.setTimeout(() => step(index + 1), 30);
+    searchTimer.current = window.setTimeout(() => step(first), 30);
   };
 
   return (
@@ -165,14 +176,14 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
                 [L('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra'), pick(m.nakshatraNameOr, m.nakshatraNameHi, m.nakshatraNameEn)],
               ];
               return { key: m.id, group: 'month', node: (
-                <article data-testid="muhurta-card" className={`rounded-2xl border border-dj-line bg-dj-surface-2 p-2.5 ${m.date < today ? 'opacity-60' : ''}`}>
+                <article data-testid="muhurta-card" className={`rounded-2xl border border-dj-line bg-dj-surface-2 p-2.5 ${isOver(m) ? 'opacity-60' : ''}`}>
                   <div className="flex items-start gap-2.5">
                     <span className="flex w-[3.1rem] shrink-0 flex-col items-center rounded-xl bg-dj-accent/10 px-0.5 py-1.5 text-center text-dj-accent">
                       <span className="text-2xl font-bold leading-none tabular-nums">{formatNumber(m.date.getDate())}</span>
                       <span className="mt-1 text-[0.6875rem] font-semibold leading-tight">{WEEKDAY_SHORT[language][m.date.getDay()]}</span>
                     </span>
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-base font-bold leading-snug">{type}</h3>
+                      <h3 className="text-base font-bold leading-snug">{type}{isOver(m) && <span className="ml-1.5 text-xs font-semibold text-dj-muted">{L('(ସମୟ ବିତିଗଲା)', '(समय बीत गया)', '(over)')}</span>}</h3>
                       <p className="text-sm font-semibold leading-snug text-dj-good">{time}</p>
                       <p className="text-sm leading-snug">
                         {rows.slice(1).map(([k, v], i) => (
@@ -198,7 +209,7 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
                       {L('ମନେ ପକାଅ', 'याद दिलाएँ', 'Add reminder')}
                     </button>
                   </div>
-                  {m.type === 'vivaha' && m.date >= today && (
+                  {m.type === 'vivaha' && !isOver(m) && (
                     <button
                       type="button"
                       data-testid="muhurta-make-invite"
@@ -219,6 +230,11 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
               <Heart className="h-4 w-4 text-dj-bad" aria-hidden="true" />
               {L('ବର-କନ୍ୟା ଗୁଣ ମିଳନ', 'वर-कन्या गुण मिलान', 'Match the couple (Guna Milan)')}
             </button>
+          )}
+          {data && simhastha && (
+            <p data-testid="muhurta-simhastha-note" className="rounded-2xl bg-dj-surface-2 p-3 text-sm leading-snug">
+              {SIMHASTHA_NOTE[language]}
+            </p>
           )}
           {(kind === 'vahana' || kind === 'sampatti') && (
             <p data-testid="muhurta-rahu-note" className="text-sm leading-snug">

@@ -286,7 +286,8 @@ export interface GhatakaData {
   ghatakaTithi: string;
   ghatakaVara: string;
   ghatakaNakshatra: string;
-  ghatakaLagna: ZodiacSign;
+  /** Not set any more: no checked source gives a Ghataka Lagna. */
+  ghatakaLagna?: ZodiacSign;
   ghatakaPrahar: string;
   ghatakaMasaLocalized?: { en: string; hi: string; or: string };
   ghatakaTithiLocalized?: { en: string; hi: string; or: string };

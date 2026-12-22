@@ -30,7 +30,11 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
   });
 
   it('finds real auspicious Vivaha & Business Muhurtas excluding Rikta tithis & Amavasya', () => {
-    const start = new Date(2026, 10, 1); // Nov 1, 2026
+    // Odisha gives no wedding day while Guru is in Simha (31 Oct 2026 - 25 Jan 2027); New Delhi does
+    const inSimha = { eventType: 'vivaha' as const, startDate: new Date(2026, 10, 1), scanDays: 80, natalNakshatraIndex: 25, natalMoonSignIndex: 11 };
+    expect(findPersonalMuhurtas({ ...inSimha, lat: 19.8135, lon: 85.8312 }).candidates).toHaveLength(0);
+    expect(findPersonalMuhurtas({ ...inSimha, lat: 28.6139, lon: 77.209 }).candidates.length).toBeGreaterThan(0);
+    const start = new Date(2027, 0, 26);
     const vivaha = findPersonalMuhurtas({
       eventType: 'vivaha',
       startDate: start,

@@ -143,7 +143,20 @@ export const LOCATION_CHANGED_EVENT = 'divyajyoti:location-changed';
 /**
  * Saves user selected city to localStorage and notifies synchronized views
  */
-export function saveUserLocation(loc: OdishaCityLocation): void {
+/** Set while the saved place is only a stand-in (first launch "Choose later"), not the user's. */
+export const LOCATION_GUESS_KEY = 'divyajyoti_location_is_guess_v1';
+
+/** True when the saved place was not chosen by the user (Panchang shows a reminder). */
+export function isSavedLocationGuess(): boolean {
+  try {
+    const store = typeof window !== 'undefined' && window.localStorage ? window.localStorage : typeof localStorage !== 'undefined' ? localStorage : null;
+    return store?.getItem(LOCATION_GUESS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveUserLocation(loc: OdishaCityLocation, opts: { guess?: boolean } = {}): void {
   try {
     const store =
       typeof window !== 'undefined' && window.localStorage
@@ -153,6 +166,9 @@ export function saveUserLocation(loc: OdishaCityLocation): void {
         : null;
     if (store) {
       store.setItem(STORAGE_KEY, JSON.stringify(loc));
+      // Any place the user picks ends the "not chosen yet" reminder.
+      if (opts.guess) store.setItem(LOCATION_GUESS_KEY, '1');
+      else store.removeItem(LOCATION_GUESS_KEY);
     }
     if (
       typeof window !== 'undefined' &&

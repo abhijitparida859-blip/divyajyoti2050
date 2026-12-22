@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import { AdvancedMilanResult } from '../../types/milan';
 import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
-import { Download, Heart, MessageCircle, X } from 'lucide-react';
+import { Download, MessageCircle } from 'lucide-react';
+import { BottomSheet } from '../ui/BottomSheet';
+import { gunText, gunVaries, gunVariesLabel } from '../../core/milan/gunText';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 import { savePosterImage, sharePosterImage } from '../../core/share/mobilePosterShare';
 
@@ -125,6 +126,7 @@ export const ViralMilanCardModal: React.FC<Props> = ({
   // Kootas with their full points: shown beside the gun (no made-up score on the card)
   const fullKootas = result.kootas.filter(k => k.points === k.maxPoints).length;
   const doshaLeft = result.doshaChecks.filter(d => d.active && !d.cancelled).length;
+  const doshaUnsure = result.doshaChecks.filter(d => d.unsure && d.key !== 'gotra').length;
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
@@ -245,8 +247,8 @@ export const ViralMilanCardModal: React.FC<Props> = ({
       const pillars = [
         {
           k: L('ଅଷ୍ଟକୂଟ ଗୁଣ', 'अष्टकूट गुण', 'ASHTAKOOT GUNA'),
-          v: `${formatNumber(result.totalScore)}/${formatNumber(36)}`,
-          sub: tVerdict(result.verdict),
+          v: `${formatNumber(gunText(result))}/${formatNumber(36)}`,
+          sub: gunVaries(result) ? gunVariesLabel(language) : tVerdict(result.verdict),
         },
         {
           k: L('ପୂରା ଅଙ୍କର କୂଟ', 'पूरे अंक वाले कूट', 'FULL KOOTAS'),
@@ -256,7 +258,9 @@ export const ViralMilanCardModal: React.FC<Props> = ({
         {
           k: L('ବାକି ଦୋଷ', 'बाकी दोष', 'DOSHA LEFT'),
           v: formatNumber(doshaLeft),
-          sub: L('ପରିହାର ପରେ', 'परिहार के बाद', 'After parihar'),
+          sub: doshaUnsure
+            ? L(`${formatNumber(doshaUnsure)} ନିଶ୍ଚିତ ନୁହେଁ`, `${formatNumber(doshaUnsure)} पक्के नहीं`, `${doshaUnsure} not sure`)
+            : L('ପରିହାର ପରେ', 'परिहार के बाद', 'After parihar'),
         },
       ];
 
@@ -275,7 +279,9 @@ export const ViralMilanCardModal: React.FC<Props> = ({
         ctx.fillText(p.k, px + colW / 2, py + 44);
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = `900 42px ${fontStack}`;
+        let size = 42;
+        do ctx.font = `900 ${size}px ${fontStack}`;
+        while (ctx.measureText(p.v).width > colW - 24 && (size -= 2) > 20);
         ctx.fillText(p.v, px + colW / 2, py + 104);
 
         ctx.fillStyle = '#cbd5e1';
@@ -318,7 +324,9 @@ export const ViralMilanCardModal: React.FC<Props> = ({
       };
       const nextDay = result.muhurta.upcomingVivahaDates?.[0];
       const rows = [
-        `★ ${L('ଗୁଣ ଅନୁସାରେ:', 'गुण के अनुसार:', 'By the gun:')} ${tVerdict(result.verdict)}`,
+        gunVaries(result)
+          ? `★ ${L('ଜନ୍ମ ସମୟ ଜଣା ନାହିଁ, ଗୁଣ ସମୟ ଅନୁସାରେ ବଦଳେ', 'जन्म का समय पता नहीं, गुण समय से बदलते हैं', 'Birth time not known: the gun changes with the hour')}`
+          : `★ ${L('ଗୁଣ ଅନୁସାରେ:', 'गुण के अनुसार:', 'By the gun:')} ${tVerdict(result.verdict)}`,
         doshaRow('mangal'),
         doshaRow('nadi'),
         doshaRow('bhakoot'),
@@ -407,9 +415,7 @@ export const ViralMilanCardModal: React.FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, theme, result, language, fullKootas, doshaLeft, formatNumber, tNakshatra, tRashi, tVerdict]);
-
-  if (!open || typeof document === 'undefined') return null;
+  }, [open, theme, result, language, fullKootas, doshaLeft, doshaUnsure, formatNumber, tNakshatra, tRashi, tVerdict]);
 
   const cardDataUrl = () => canvasRef.current?.toDataURL('image/png') || '';
 
@@ -449,7 +455,7 @@ export const ViralMilanCardModal: React.FC<Props> = ({
     if (busy || !dataUrl) return;
     setBusy(true);
     try {
-      const gun = `${formatNumber(result.totalScore)}/${formatNumber(36)}`;
+      const gun = `${formatNumber(gunText(result))}/${formatNumber(36)}`;
       const how = await sharePosterImage({
         dataUrl,
         fileName: fileName(),
@@ -468,127 +474,79 @@ export const ViralMilanCardModal: React.FC<Props> = ({
     }
   };
 
-  return createPortal(
-    <div
-      data-testid="viral-milan-card-modal"
-      className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="relative w-full max-w-lg rounded-3xl border-2 border-pink-400/55 bg-gradient-to-b from-cosmic-900 via-cosmic-950 to-cosmic-900 p-4 sm:p-5 shadow-2xl max-h-[92vh] flex flex-col gap-3.5 overflow-hidden">
-        <div className="flex items-center justify-between border-b border-pink-400/25 pb-2.5">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-pink-500/20 border border-pink-400/45 flex items-center justify-center text-pink-300">
-              <Heart className="w-4 h-4 fill-pink-400/40" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-black text-slate-100">
-                {L(
-                  'WhatsApp / Insta ଯୋଡ଼ି ମେଳକ ଷ୍ଟାଟସ୍ କାର୍ଡ',
-                  'WhatsApp / Insta कपल मिलान स्टेटस कार्ड',
-                  'WhatsApp / Insta Couple Match Card'
-                )}
-              </h3>
-              <p className="text-[11px] text-slate-400">
-                {L(
-                  'ସାଥୀ ଓ ପରିବାର ସହ ସେୟାର ପାଇଁ HD କାର୍ଡ (QR ସହ)',
-                  'पार्टनर व परिवार संग शेयर हेतु HD कार्ड (QR सहित)',
-                  '1080×1350 HD Couple Card with Scannable App QR'
-                )}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 border border-slate-700/60 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="flex items-center justify-center gap-2 flex-wrap">
-          {(Object.keys(CARD_THEMES) as ViralMilanTheme[]).map((k) => {
-            const item = CARD_THEMES[k];
-            const active = theme === k;
-            return (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setTheme(k)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                  active
-                    ? 'bg-gradient-to-r from-pink-400 to-amber-300 text-slate-950 border-pink-200 font-black shadow-md'
-                    : 'bg-cosmic-950/80 text-slate-300 border-slate-700 hover:border-pink-400/50'
-                }`}
-              >
-                <span className={`w-3 h-3 rounded-full bg-gradient-to-br ${item.swatch} border border-white/40`} />
-                <span>{item.label[language]}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex-1 min-h-0 overflow-y-auto flex items-center justify-center bg-black/40 rounded-2xl p-2.5 border border-white/10">
-          {previewUrl ? (
-            <img
-              src={previewUrl}
-              alt="DivyaJyoti Couple Match Card Preview"
-              className="max-h-[52vh] w-auto rounded-xl shadow-2xl border border-pink-400/30 object-contain"
-            />
-          ) : (
-            <div className="py-16 text-xs text-slate-400">
-              {L('କାର୍ଡ ପ୍ରସ୍ତୁତ ହେଉଛି…', 'कार्ड तैयार हो रहा है…', 'Rendering HD Couple Card…')}
-            </div>
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      title={L('WhatsApp କାର୍ଡ', 'WhatsApp कार्ड', 'WhatsApp card')}
+      closeLabel={L('ବନ୍ଦ', 'बंद करें', 'Close')}
+      testId="viral-milan-card-modal"
+      backKey="djMilanCard"
+      footer={
+        <div className="space-y-2">
+          {statusMsg && (
+            <p role="status" data-testid="milan-card-status" className="text-center text-sm font-semibold text-dj-good">
+              {statusMsg}
+            </p>
           )}
-        </div>
-
-        {statusMsg && (
-          <div className="text-center text-xs font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 rounded-xl py-1.5 px-3">
-            {statusMsg}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="milan-card-save"
+              disabled={busy || !previewUrl}
+              onClick={() => void handleDownload()}
+              className="flex min-h-[3rem] items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface-2 px-3 text-sm font-semibold text-dj-text disabled:opacity-50"
+            >
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {L('ସେଭ୍ କରନ୍ତୁ', 'सेव करें', 'Save')}
+            </button>
+            <button
+              type="button"
+              data-testid="milan-card-share"
+              disabled={busy || !previewUrl}
+              onClick={() => void handleShare()}
+              className="flex min-h-[3rem] items-center justify-center gap-1.5 rounded-xl bg-dj-accent px-3 text-sm font-bold text-dj-on-accent disabled:opacity-50"
+            >
+              <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {L('ପଠାନ୍ତୁ', 'भेजें', 'Send')}
+            </button>
           </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void handleShare()}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 text-slate-950 font-black text-xs shadow-lg hover:brightness-105 cursor-pointer active:scale-95"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>
-              {L('WhatsApp / Status ସେୟାର', 'WhatsApp / स्टेटस शेयर करें', 'Share on WhatsApp / Status')}
-            </span>
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void handleDownload()}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-400 via-amber-300 to-yellow-400 text-slate-950 font-black text-xs shadow-lg hover:brightness-105 cursor-pointer active:scale-95"
-          >
-            <Download className="w-4 h-4" />
-            <span>{L('HD PNG ଡାଉନଲୋଡ୍', 'HD PNG डाउनलोड करें', 'Download HD PNG')}</span>
-          </button>
         </div>
-
+      }
+    >
+      <div className="space-y-3">
+        <div className="flex flex-wrap justify-center gap-1.5">
+          {(Object.keys(CARD_THEMES) as ViralMilanTheme[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={theme === k}
+              onClick={() => setTheme(k)}
+              className={`inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold ${
+                theme === k ? 'border-dj-accent bg-dj-accent/15 text-dj-text' : 'border-dj-line bg-dj-surface text-dj-muted'
+              }`}
+            >
+              <span className={`h-3 w-3 rounded-full bg-gradient-to-br ${CARD_THEMES[k].swatch}`} />
+              {CARD_THEMES[k].label[language]}
+            </button>
+          ))}
+        </div>
+        {previewUrl ? (
+          <img src={previewUrl} alt={`${result.groomName} ♡ ${result.brideName}`} className="mx-auto max-h-[55vh] w-full rounded-2xl object-contain" />
+        ) : (
+          <div className="grid h-64 place-items-center rounded-2xl bg-dj-surface-2 text-sm text-dj-muted">{L('କାର୍ଡ ତିଆରି ହେଉଛି…', 'कार्ड बन रहा है…', 'Making the card…')}</div>
+        )}
         {onOpenWeddingStudio && (
           <button
             type="button"
             data-testid="viral-card-upgrade-wedding-studio-btn"
             onClick={onOpenWeddingStudio}
-            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600/30 via-amber-500/25 to-rose-600/30 border border-amber-300/60 text-amber-100 font-black text-xs hover:brightness-110 transition cursor-pointer"
+            className="flex min-h-[2.75rem] w-full items-center justify-center rounded-xl border border-dj-line bg-dj-surface px-3 text-sm font-semibold text-dj-text"
           >
-            {L(
-              '💍 ଶୁଭ ବିବାହ ଓ ନିର୍ବନ୍ଧ (Sagai) କାର୍ଡ + 9:16 3D ଭିଡିଓ ଷ୍ଟୁଡିଓ ଖୋଲନ୍ତୁ →',
-              '💍 सगाई व विवाह निमंत्रण कार्ड + 9:16 3D वीडियो स्टूडियो खोलें →',
-              '💍 Open Full Wedding & Ring Ceremony Cards + 9:16 3D Video Studio →'
-            )}
+            {L('ବିବାହ କାର୍ଡ ଓ ଭିଡିଓ ତିଆରି କରନ୍ତୁ', 'शादी का कार्ड और वीडियो बनाएँ', 'Make the wedding card and video')}
           </button>
         )}
       </div>
-    </div>,
-    document.body
+    </BottomSheet>
   );
 };

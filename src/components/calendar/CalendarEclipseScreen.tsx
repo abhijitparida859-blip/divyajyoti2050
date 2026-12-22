@@ -41,7 +41,12 @@ const EclipseArt: React.FC<{ solar: boolean }> = ({ solar }) => (
 export const CalendarEclipseScreen: React.FC<Props> = ({ place, placeLabel, year: startYear, today, onSelectDate }) => {
   const { language, formatNumber } = useI18n();
   const L = (or: string, hi: string, en: string) => pickTri(language, or, hi, en);
-  const [year, setYear] = useState(startYear);
+  // Late in the year, when its eclipses are over, the next year's list is the useful one
+  const [year, setYear] = useState(() => {
+    if (startYear !== today.getFullYear() || startYear >= PANJIKA_MAX_YEAR) return startYear;
+    const ahead = calculateEclipsesForYear(startYear, place.lat, place.lon).some((e) => new Date(`${e.dateStr}T23:59:59`) >= today);
+    return ahead ? startYear : startYear + 1;
+  });
   const list = useMemo(
     () => calculateEclipsesForYear(year, place.lat, place.lon, place.editionId === 'amanta_west_south'),
     [year, place.lat, place.lon, place.editionId]

@@ -360,7 +360,7 @@ describe('Vedic Calendar Deep Audit Fixes (CAL-01 through CAL-36)', () => {
 
     // CAL-02 & CAL-03: MuhurtaFinderPanel guards print access + injects certificate print isolation portal
     const muhurtaSrc = readSrc('src/components/todo/MuhurtaFinderPanel.tsx');
-    expect(muhurtaSrc).toContain('data-muhurta-cert-portal');
+    expect(muhurtaSrc).toContain('printImageDataUrl(sheetUrl');
     expect(muhurtaSrc).toContain('handlePrintCertificate');
     expect(muhurtaSrc).toContain('formatPlanPrice');
 

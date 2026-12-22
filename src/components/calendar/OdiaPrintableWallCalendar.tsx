@@ -131,13 +131,15 @@ const NAKSHATRA_HI_MAP: Record<string, string> = {
   'Purva Bhadrapada': 'पूर्वभाद्रपद', 'Uttara Bhadrapada': 'उत्तरभाद्रपद', 'Revati': 'रेवती'
 };
 
-const formatEndTimeCompact = (hour24: number, min: number, lang: SupportedLang): string => {
+const formatEndTimeCompact = (hour24: number, min: number, lang: SupportedLang, endsNextDay = false): string => {
   const h = ((Math.floor(hour24) % 24) + 24) % 24;
   const m = ((Math.floor(min) % 60) + 60) % 60;
   const h12 = h % 12 || 12;
   const pad = (n: number) => String(n).padStart(2, '0');
   const clockRaw = `${pad(h12)}:${pad(m)}`;
-  const clockLoc = toLocalizedDigits(clockRaw, lang);
+  // After the next sunrise the clock time alone would read as this morning
+  const next = endsNextDay && h >= 5;
+  const clockLoc = `${next ? (lang === 'or' ? 'ପରଦିନ ' : lang === 'hi' ? 'अगले दिन ' : '') : ''}${toLocalizedDigits(clockRaw, lang)}`;
 
   if (lang === 'or') {
     const period = h < 5 || h >= 20 ? 'ରା.' : h < 12 ? 'ପୂର୍ବା.' : h < 17 ? 'ଅପ.' : 'ସନ୍ଧ୍ୟା';
@@ -147,7 +149,7 @@ const formatEndTimeCompact = (hour24: number, min: number, lang: SupportedLang):
     const period = h < 5 || h >= 20 ? 'रात्रि' : h < 12 ? 'प्रातः' : h < 17 ? 'दोप.' : 'सायं';
     return `${clockLoc} ${period} तक`;
   }
-  return `till ${clockRaw} ${h >= 12 ? 'PM' : 'AM'}`;
+  return `till ${clockRaw} ${h >= 12 ? 'PM' : 'AM'}${next ? ' next day' : ''}`;
 };
 
 export type CalendarPrintThemeId =
@@ -1181,7 +1183,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                     </span>
                     {mAmavasyaDay.tithiNumber === 30 && (
                       <span className="block text-[7.5px] text-slate-700">
-                        {formatEndTimeCompact(mAmavasyaDay.tithiTiming.endHour, mAmavasyaDay.tithiTiming.endMinute, language)}
+                        {formatEndTimeCompact(mAmavasyaDay.tithiTiming.endHour, mAmavasyaDay.tithiTiming.endMinute, language, mAmavasyaDay.tithiTiming.endsNextDay)}
                       </span>
                     )}
                   </div>
@@ -1198,7 +1200,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                     </span>
                     {mPurnimaDay.tithiNumber === 15 && (
                       <span className="block text-[7.5px] text-slate-700">
-                        {formatEndTimeCompact(mPurnimaDay.tithiTiming.endHour, mPurnimaDay.tithiTiming.endMinute, language)}
+                        {formatEndTimeCompact(mPurnimaDay.tithiTiming.endHour, mPurnimaDay.tithiTiming.endMinute, language, mPurnimaDay.tithiTiming.endsNextDay)}
                       </span>
                     )}
                   </div>
@@ -1358,7 +1360,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                       </div>
                       {day.tithiTiming && (
                         <div className="text-[7.8px] print:text-[7.2px] text-slate-800 font-medium leading-[1.18]">
-                          {formatEndTimeCompact(day.tithiTiming.endHour, day.tithiTiming.endMinute, language)}
+                          {formatEndTimeCompact(day.tithiTiming.endHour, day.tithiTiming.endMinute, language, day.tithiTiming.endsNextDay)}
                         </div>
                       )}
                     </div>

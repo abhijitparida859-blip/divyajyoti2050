@@ -31,9 +31,10 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 6. Play declaration forms: exact alarms and full-screen alarm (Planner alarm), camera (Palm),
    data safety form (match `public/privacy-policy.html`).
 
-## Two sessions at once (19 Dec 2026)
-The owner runs a cloud session beside the local one. The cloud session checks Mala, Meditation and
-Palm, following `CLOUD_KAAM.md`; the local session does everything else and leaves those three alone.
+## Cloud session (21 Dec 2026)
+The cloud session does the next pages (Calendar, Kundali, Services, then prices), following the task table
+in `CLOUD_KAAM.md`. Done so far: Milan with the wedding card and Planner are in `main` (21 Dec 2026).
+`feature/android-16` is built and waits for a test on the owner's phone and their yes.
 
 ## Order of work (owner's yes, 20 Dec 2026)
 1. Kundali Milan into `main` (needs the owner's separate yes). 2. Android 16 and Play Billing 8 (item 8
@@ -61,8 +62,8 @@ One page is finished before the next begins. Details of each piece are in the li
    the Panchang page is done apart from the open questions below.
    Mala, Meditation, Palm, Compass, Journey, Family Tithi: checked by the cloud session (`docs/cloud/*.md`),
    reviewed locally, joined on `feature/cloud-pages-check` and merged into `main` with the owner's yes (20 Dec 2026).
-   Kundali Milan: the cloud's work (`docs/cloud/milan.md`) is reviewed and corrected on `feature/milan-check`
-   (20 Dec 2026); it removed scores and remedies without a source, so merging needs the owner's yes. Wedding card and video: a plan only, not approved.
+   Kundali Milan: the cloud's work (`docs/cloud/milan.md`) is reviewed and corrected, and its PDF and sharing part is new, on `feature/milan-check`
+   (20 Dec 2026); it removed scores and remedies without a source, so merging needs the owner's yes. Wedding card and video: rebuilt, see item 3.
    Owner still to decide: (a) the day the state keeps or the calculated day for Pongal and Rama Navami,
    (b) holidays of other religions, (c) which of the suggested new features of the Panchang tools to build.
 3. **Pricing pass, page by page (audit points 11, 12)**: with the owner, decide for each feature:
@@ -73,6 +74,45 @@ One page is finished before the next begins. Details of each piece are in the li
    the Panchang page only, the whole app only with PRO. The price of PRO (old ₹99 / ₹499 in the code,
    not shown while the app is free; change it in `plans.ts` once decided, every screen reads it there) is open: the owner finds ₹499 a year too low for every page together, so it is set last, after
    each page has its own prices for 1, 3, 6 and 12 months.
+   **Kundali Milan page with the wedding card: prices decided by the owner, 20 Dec 2026 (not built; all prices are built at once).**
+   One pass for ordinary people, one for pandits; each opens this page only. They replace the older ₹169 / ₹399 / ₹649 / ₹999 ideas.
+   Free: the whole result on screen (36 gun, dosha, kundali, good days), the Milan WhatsApp card with the app name, every video seen
+   inside the app. One rewarded ad = one wedding photo card with the app name, the next after 10 minutes. Never a video by ad.
+   Ordinary pass (photo cards without limit, card PDF, no ads on this page):
+   | Price | Time | Milan PDFs | Videos + moving cards | Weddings (couples) |
+   |---|---|---|---|---|
+   | ₹51 | 1 month | 5 | none | 1 |
+   | ₹101 | 1 month | 10 | 100 | 1 |
+   | ₹149 | 3 months | 25 | 100 | 1 |
+   | ₹251 | 6 months | 50 | 200 | 2 |
+   | ₹451 | 1 year | 100 | 300 | 3 |
+   Pandit pass (everything without limit, own name / logo / QR of Acharya Studio on the PDF): ₹149 to try (5 Milan PDFs with the own
+   name), ₹299 for 1 month, ₹799 for 3, ₹1,399 for 6, ₹2,499 for a year.
+   One match or wedding = one couple: the same couple again, a put-right name, date or place costs nothing. These are launch prices.
+   Ads of the page (with the list above): a strip under the result's options; one full-screen ad a session, only when a second
+   couple is started; none on the birth form, dosha pages, PDF or while a card is made or sent; none for who has a pass.
+   Later: remove the old wedding invite inside Greetings (owner leans to removing it, ask once before).
+   Acharya Studio is new on `feature/acharya-studio` (own page with photo, services, QR, signature; after the Milan merge).
+   Left: the same page in the Kundali PDF (with the Kundali page work), the details in the Drive backup.
+   Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026). Names (typed or spoken) show spellings to tap, same date; the mic and the voice typing window still need a check on a real phone.
+   First page of Kundali Milan is new on the same branch (20 Dec 2026): the high-effort check is done (gun numbers, unknown birth time, saved couples, wedding card of a second couple); merged into `main` on 21 Dec 2026.
+   Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.
+   **Planner page: prices and ad places decided by the owner, 21 Dec 2026 (not built; all prices are built at once).**
+   Always free: tasks, alarms, reminders, ready routines, the good-time strip, focus timer, progress, the WhatsApp time card, 6 of the
+   20 watch dials. The other 14 dials: one rewarded ad opens one dial for 24 hours, or the pass.
+   Planner pass (all 20 dials, no ads on this page): ₹51 for 3 months, ₹75 for 6, ₹101 for a year.
+   Ads: one strip at the very bottom of the Planner page and one under "My progress". Never while an alarm rings, on the new-task form,
+   the focus timer or the task list; no full-screen ad on this page.
+   Note for building: `FREE_WATCH_LOGO_IDS` has 7 free dials today, so one moves behind the ad (ask the owner which).
+   **Calendar page: prices and ad places decided by the owner, 22 Dec 2026 (not built; all prices are built at once).**
+   - Free, no ad: month, day card, festivals, holidays, eclipses, the 3D Moon, Sankalpa.
+   - Free, one small ad strip at the very bottom: list of good days, Family Tithi.
+   - Good days for my Rashi: 30 days free, more days 1 ad.
+   - Muhurta sheet and Puja card: 1 ad = 1 PDF; inside the pandit pass without an ad.
+   - Print for a home: 1 month = 1 ad; 12 months ₹20 for 5 calendars.
+   - Print for a shop or agent: ₹99 for 5 calendars, never for an ad; the page with the sample stamp is free to see.
+   - Never an ad on the month page, the day card or in puja. The full-screen ad when the Calendar opens (`calendar_open`
+     in `OdiaCalendarView.tsx`, off now) is taken out when prices are built.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
 5. **Screenshot block**: suggested only on paid pages (Android `FLAG_SECURE`), not app-wide. The

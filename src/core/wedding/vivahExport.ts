@@ -1,12 +1,13 @@
 // ============================================================================
 //  WEDDING CARD: SAVING, SHARING AND THE WEDDING DAY CHECK
-//  Photo card (PNG), the 4-page card book (PDF), the 6-scene video (recorded on the phone
-//  with the chosen tune) and, for the date picker, whether that day has a Vivah muhurta at
+//  Photo card (PNG), the 4-page card book (PDF), the moving card and the video (recorded on
+//  the phone with the chosen tune) and, for the date picker, whether that day has a Vivah muhurta at
 //  the user's place (the same rule the Calendar's ceremony days use).
 // ============================================================================
 import { addCivilDays, getCivilWeekday, IST_OFFSET_MS, type CivilDateParts } from '../astronomy/istTime';
 import { ceremonyWindow } from '../muhurta/muhurta_finder_engine';
-import { createRichMusicExportTrack } from '../social/royalMusicStudio';
+import { encodeCanvasToMp4, hasWebCodecs, RECORDER_MIMES } from '../share/mp4Encode';
+import { createRichMusicExportTrack, renderRichMusicBuffer } from '../social/royalMusicStudio';
 import {
   savePdfBlob,
   savePosterImage,
@@ -15,8 +16,10 @@ import {
   sharePosterImage,
   shareVideoBlob,
 } from '../share/mobilePosterShare';
-import { CARD_H, CARD_W, VIDEO_H, VIDEO_W, drawVivahPage, drawVivahVideoFrame, type PhotoImage } from './vivahArt';
-import { fileSafe, isIsoDate, occasionTitle, VIVAH_PAGES, type VivahInvite, type VivahPage } from './vivahInvite';
+import { CARD_H, CARD_W, drawVivahPage, type PhotoImage } from './vivahArt';
+import { loadCardFonts } from './vivahDecor';
+import { MOVING_H, MOVING_SEC, MOVING_W, VIDEO_H, VIDEO_W, drawMovingCardFrame, drawVivahVideoFrame, movingCardBase } from './vivahVideo';
+import { fileSafe, inviteMessage, isIsoDate, occasionTitle, VIVAH_PAGES, type VivahInvite, type VivahPage } from './vivahInvite';
 
 // ── Wedding day check ────────────────────────────────────────────────────────
 
@@ -76,18 +79,18 @@ export function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/** Shrinks a picked photo to a square-ish JPEG of at most 720 px, so it fits in the phone's storage. */
+/** Shrinks a picked photo to a square-ish JPEG of at most 1080 px (the card's width), so it fits in the phone's storage. */
 export async function shrinkPhoto(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await loadImage(url);
     if (!img) return '';
-    const s = Math.min(1, 720 / Math.max(img.width, img.height));
+    const s = Math.min(1, 1080 / Math.max(img.width, img.height));
     const c = document.createElement('canvas');
     c.width = Math.round(img.width * s);
     c.height = Math.round(img.height * s);
     c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.84);
+    return c.toDataURL('image/jpeg', 0.82);
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -111,26 +114,28 @@ function baseName(inv: VivahInvite, guest: string): string {
   return guest.trim() ? `${couple}_${fileSafe(guest)}` : couple;
 }
 
-export function shareCaption(inv: VivahInvite, guest: string): string {
-  const names = [inv.groom.trim(), inv.bride.trim()].filter(Boolean).join(inv.lang === 'en' ? ' & ' : ' - ');
-  const lead = guest.trim() ? (inv.lang === 'or' ? `${guest.trim()}, ` : inv.lang === 'hi' ? `${guest.trim()} जी, ` : `${guest.trim()}, `) : '';
-  return `${lead}${occasionTitle(inv)}: ${names}`.trim();
-}
+/** The fonts of the card are ready before it is drawn, so no letter comes out in a fallback font. */
+export const cardFonts = (inv: VivahInvite, guest = ''): Promise<void> =>
+  loadCardFonts(inv.nameStyle, `${inv.groom} ${inv.bride}`, `${occasionTitle(inv)} ${guest} ${inv.venue}`);
 
+/** Hands over or keeps one page; false when the family closed the list of apps without sending. */
 export async function sharePageImage(inv: VivahInvite, page: VivahPage, guest: string, photo: PhotoImage, action: 'share' | 'save'): Promise<boolean> {
+  await cardFonts(inv, guest);
   const c = renderPageCanvas(inv, page, guest, photo);
   if (!c) return false;
   const dataUrl = c.toDataURL('image/png');
   const fileName = `${baseName(inv, guest)}_${page}.png`;
-  if (action === 'save') await savePosterImage(dataUrl, fileName);
-  else await sharePosterImage({ dataUrl, fileName, title: occasionTitle(inv), caption: shareCaption(inv, guest) });
-  return true;
+  if (action === 'save') {
+    await savePosterImage(dataUrl, fileName);
+    return true;
+  }
+  return (await sharePosterImage({ dataUrl, fileName, title: occasionTitle(inv), caption: inviteMessage(inv, guest) })) !== 'cancelled';
 }
 
 /** The 4 pages as one A5-shaped PDF (4:5 pages, 148 × 185 mm). */
 export async function buildVivahPdf(inv: VivahInvite, guest: string, photo: PhotoImage): Promise<Blob | null> {
   if (typeof document === 'undefined') return null;
-  const { jsPDF } = await import('jspdf');
+  const [{ jsPDF }] = await Promise.all([import('jspdf'), cardFonts(inv, guest)]);
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [148, 185], compress: true });
   let first = true;
   for (const page of VIVAH_PAGES) {
@@ -148,9 +153,11 @@ export async function shareVivahPdf(inv: VivahInvite, guest: string, photo: Phot
   const blob = await buildVivahPdf(inv, guest, photo);
   if (!blob) return false;
   const fileName = `${baseName(inv, guest)}.pdf`;
-  if (action === 'save') await savePdfBlob(blob, fileName);
-  else await sharePdfBlob({ blob, fileName, title: occasionTitle(inv), caption: shareCaption(inv, guest) });
-  return true;
+  if (action === 'save') {
+    await savePdfBlob(blob, fileName);
+    return true;
+  }
+  return (await sharePdfBlob({ blob, fileName, title: occasionTitle(inv), caption: inviteMessage(inv, guest) })) !== 'cancelled';
 }
 
 // ── Video ────────────────────────────────────────────────────────────────────
@@ -162,28 +169,52 @@ export function canRecordVideo(): boolean {
   return Boolean(rec) && typeof c.captureStream === 'function';
 }
 
-/** Records the 6-scene video in real time with the chosen tune; null when the phone cannot record. */
-export async function recordVivahVideo(
-  inv: VivahInvite,
-  guest: string,
-  photo: PhotoImage,
+export type VivahClip = { blob: Blob; ext: 'mp4' | 'webm' };
+
+/** Records the video in real time with the chosen tune; null when the phone cannot record. */
+export async function recordVivahVideo(inv: VivahInvite, guest: string, photo: PhotoImage, onProgress?: (pct: number) => void, cancel?: { cancelled: boolean }): Promise<VivahClip | null> {
+  await cardFonts(inv, guest);
+  const sec = inv.videoSec;
+  return recordFrames(VIDEO_W, VIDEO_H, sec, inv.music, (ctx, t) => drawVivahVideoFrame(ctx, inv, guest, photo, t, sec), onProgress, cancel);
+}
+
+/** The photo card as a short clip: petals or sparks move over it, with the chosen tune. */
+export async function recordMovingCard(inv: VivahInvite, guest: string, photo: PhotoImage, onProgress?: (pct: number) => void, cancel?: { cancelled: boolean }): Promise<VivahClip | null> {
+  await cardFonts(inv, guest);
+  const card = movingCardBase(inv, guest, photo);
+  if (!card) return null;
+  return recordFrames(MOVING_W, MOVING_H, MOVING_SEC, inv.music, (ctx, t) => drawMovingCardFrame(ctx, card, inv, t, MOVING_SEC), onProgress, cancel);
+}
+
+async function recordFrames(
+  width: number,
+  height: number,
+  duration: number,
+  tune: string,
+  draw: (ctx: CanvasRenderingContext2D, t: number) => void,
   onProgress?: (pct: number) => void,
   cancel?: { cancelled: boolean },
-): Promise<{ blob: Blob; ext: 'mp4' | 'webm' } | null> {
+): Promise<VivahClip | null> {
+  // First choice: a real H.264 + AAC MP4 made frame by frame (WhatsApp sends it whole).
+  if (hasWebCodecs()) {
+    const audio = await renderRichMusicBuffer(tune, duration);
+    if (cancel?.cancelled) return null;
+    const blob = await encodeCanvasToMp4({ width, height, durationSec: duration, draw, audio, onProgress, isCancelled: () => Boolean(cancel?.cancelled) });
+    if (cancel?.cancelled) return null;
+    if (blob) return { blob, ext: 'mp4' };
+  }
   if (!canRecordVideo()) return null;
-  const duration = inv.videoSec;
   const canvas = document.createElement('canvas') as HTMLCanvasElement & { captureStream: (fps?: number) => MediaStream };
-  canvas.width = VIDEO_W;
-  canvas.height = VIDEO_H;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
   const stream = canvas.captureStream(30);
-  const music = await createRichMusicExportTrack(inv.music, duration);
+  const music = await createRichMusicExportTrack(tune, duration);
   if (music.track) stream.addTrack(music.track);
-  const mimes = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-  const mime = mimes.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) || 'video/webm';
+  const mime = RECORDER_MIMES.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) || 'video/webm';
   const ext: 'mp4' | 'webm' = mime.includes('mp4') ? 'mp4' : 'webm';
-  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3_400_000 });
+  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_500_000 });
   const chunks: BlobPart[] = [];
   recorder.ondataavailable = (e) => {
     if (e.data && e.data.size > 0) chunks.push(e.data);
@@ -213,19 +244,22 @@ export async function recordVivahVideo(
         return;
       }
       const t = Math.min(duration, (performance.now() - start) / 1000);
-      drawVivahVideoFrame(ctx, inv, guest, photo, t, duration);
+      draw(ctx, t);
       onProgress?.(Math.min(99, Math.round((t / duration) * 100)));
       if (t < duration) raf = requestAnimationFrame(tick);
       else if (recorder.state !== 'inactive') recorder.stop();
     };
-    drawVivahVideoFrame(ctx, inv, guest, photo, 0, duration);
+    draw(ctx, 0);
     recorder.start(250);
     raf = requestAnimationFrame(tick);
   });
 }
 
-export async function shareVivahVideo(inv: VivahInvite, guest: string, video: { blob: Blob; ext: 'mp4' | 'webm' }, action: 'share' | 'save'): Promise<void> {
+export async function shareVivahVideo(inv: VivahInvite, guest: string, video: VivahClip, action: 'share' | 'save'): Promise<boolean> {
   const fileName = `${baseName(inv, guest)}.${video.ext}`;
-  if (action === 'save') await saveVideoBlob(video.blob, fileName);
-  else await shareVideoBlob({ blob: video.blob, fileName, title: occasionTitle(inv), caption: shareCaption(inv, guest) });
+  if (action === 'save') {
+    await saveVideoBlob(video.blob, fileName);
+    return true;
+  }
+  return (await shareVideoBlob({ blob: video.blob, fileName, title: occasionTitle(inv), caption: inviteMessage(inv, guest) })) !== 'cancelled';
 }

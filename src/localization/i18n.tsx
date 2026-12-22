@@ -192,7 +192,8 @@ export const VERDICT_MAP: Record<string, Record<Language, string>> = {
   'Excellent': { en: 'Excellent', hi: 'अति उत्तम', or: 'ଅତି ଉତ୍ତମ' },
   'Very Good': { en: 'Very Good', hi: 'उत्तम', or: 'ଉତ୍ତମ' },
   'Average': { en: 'Average', hi: 'मध्यम', or: 'ମଧ୍ୟମ' },
-  'Not Recommended': { en: 'Not Recommended', hi: 'अशुभ / वर्जित', or: 'ଅଶୁଭ / ଅନୁପଯୁକ୍ତ' },
+  // A plain fact, not "forbidden": many families still go by the dosha check and their priest
+  'Not Recommended': { en: 'Below 18 gun', hi: '१८ गुण से कम', or: '୧୮ ଗୁଣରୁ କମ୍' },
 };
 
 interface I18nContextType {

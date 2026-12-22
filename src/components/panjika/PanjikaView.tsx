@@ -405,7 +405,8 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     const targetState = getDefaultStateForPanchangEdition(mappedEditionId, activeStateEn);
     if (targetState && targetState !== activeStateEn) {
       const rep = getRepresentativeLocationForState(targetState);
-      saveUserLocation(rep);
+      // The state's main city stands in until the user picks their own place there.
+      saveUserLocation(rep, { guess: true });
       setCurrentLocation(savedCityToPlaceLocation(rep));
     }
   };

@@ -35,9 +35,9 @@ export const AvakhadaChakraView: React.FC<Props> = ({ avakhada, ghataka }) => {
         </h3>
         <p className="text-xs text-dj-muted mt-1">
           {pick({
-            en: 'Classical Parashari elemental attributes, Ayurvedic constitution, and auspicious timing warnings.',
-            hi: 'शास्त्रीय पाराशरी तत्व, आयुर्वेदिक प्रकृति एवं सावधानी समय संकेत।',
-            or: 'ଶାସ୍ତ୍ରୀୟ ପାରାଶରୀ ତତ୍ତ୍ୱ, ଆୟୁର୍ବେଦିକ ପ୍ରକୃତି ଓ ଶୁଭ-ଅଶୁଭ ସମୟ ସଙ୍କେତ।'
+            en: 'Avakhada of your birth star and the Ghata Chakra of your Moon sign.',
+            hi: 'आपके जन्म नक्षत्र का अवकहड़ा और चन्द्र राशि का घात चक्र।',
+            or: 'ଆପଣଙ୍କ ଜନ୍ମ ନକ୍ଷତ୍ରର ଅବକହଡ଼ା ଓ ଚନ୍ଦ୍ର ରାଶିର ଘାତ ଚକ୍ର।'
           })}
         </p>
       </div>
@@ -175,9 +175,9 @@ export const AvakhadaChakraView: React.FC<Props> = ({ avakhada, ghataka }) => {
         <h4 className="text-xs font-bold text-dj-info flex items-center gap-2 mb-1.5 uppercase tracking-wider">
           <Activity className="w-4 h-4 text-dj-info" />
           <span>{pick({
-            en: `Ayurvedic Constitution Guidance (${avakhada.nadi.doshaLocalized?.en ?? avakhada.nadi.dosha} Dosha)`,
-            hi: `आयुर्वेदिक स्वास्थ्य एवं प्रकृति निर्देश (${avakhada.nadi.doshaLocalized?.hi ?? avakhada.nadi.dosha})`,
-            or: `ଆୟୁର୍ବେଦିକ ସ୍ୱାସ୍ଥ୍ୟ ଓ ପ୍ରକୃତି ନିର୍ଦ୍ଦେଶ (${avakhada.nadi.doshaLocalized?.or ?? avakhada.nadi.dosha})`
+            en: `Nadi and nature (${avakhada.nadi.doshaLocalized?.en ?? avakhada.nadi.dosha})`,
+            hi: `नाड़ी और प्रकृति (${avakhada.nadi.doshaLocalized?.hi ?? avakhada.nadi.dosha})`,
+            or: `ନାଡ଼ୀ ଓ ପ୍ରକୃତି (${avakhada.nadi.doshaLocalized?.or ?? avakhada.nadi.dosha})`
           })}</span>
         </h4>
         <p className="text-xs text-dj-muted leading-relaxed">
@@ -191,17 +191,17 @@ export const AvakhadaChakraView: React.FC<Props> = ({ avakhada, ghataka }) => {
           <ShieldAlert className="w-5 h-5 text-dj-bad" />
           <h4 className="text-sm font-bold text-dj-bad uppercase tracking-wider font-serif">
             {pick({
-              en: 'Authentic Ghataka Chakra Warnings',
-              hi: 'शास्त्रीय घातक चक्र सावधानियां',
-              or: 'ପ୍ରାଚୀନ ଘାତକ ଚକ୍ର ସତର୍କତା'
+              en: 'Ghata Chakra',
+              hi: 'घात चक्र',
+              or: 'ଘାତ ଚକ୍ର'
             })}
           </h4>
         </div>
         <p className="text-xs text-dj-muted">
           {pick({
-            en: 'Inauspicious combinations according to Classical Parashari Jyotish. Refrain from major agreements during these combinations.',
-            hi: 'शास्त्रीय पाराशरी ज्योतिष के अनुसार सावधानी योग्य योग — इन समयों में बड़े नए अनुबंध या जोखिमपूर्ण यात्रा से बचें।',
-            or: 'ଶାସ୍ତ୍ରୀୟ ପାରାଶରୀ ଜ୍ୟୋତିଷ ଅନୁଯାୟୀ ସତର୍କତା — ଏହି ସମୟରେ ବଡ଼ ନୂତନ ଚୁକ୍ତି ବା ଯାତ୍ରାରୁ ଦୂରେଇ ରୁହନ୍ତୁ।'
+            en: 'Ghata Chakra of your Moon sign, as printed in the Date Panchang. The Ghata sign differs for men and women.',
+            hi: 'आपकी चन्द्र राशि का घात चक्र, दाते पंचांग के अनुसार। घात राशि पुरुष और स्त्री के लिए अलग होती है।',
+            or: 'ଆପଣଙ୍କ ଚନ୍ଦ୍ର ରାଶିର ଘାତ ଚକ୍ର, ଦାତେ ପଞ୍ଜିକା ଅନୁସାରେ। ଘାତ ରାଶି ପୁରୁଷ ଓ ସ୍ତ୍ରୀଙ୍କ ପାଇଁ ଅଲଗା।'
           })}
         </p>
 
@@ -225,10 +225,6 @@ export const AvakhadaChakraView: React.FC<Props> = ({ avakhada, ghataka }) => {
           <div className="bg-dj-surface-2/80 p-2.5 rounded-xl border border-dj-bad/20">
             <span className="text-[0.6875rem] text-dj-bad block font-semibold">{pick({ en: 'Ghataka Nakshatra', hi: 'घातक नक्षत्र', or: 'ଘାତକ ନକ୍ଷତ୍ର' })}</span>
             <span className="font-bold text-dj-text">{ghataka.ghatakaNakshatraLocalized?.[language] ?? stripParens(ghataka.ghatakaNakshatra, language)}</span>
-          </div>
-          <div className="bg-dj-surface-2/80 p-2.5 rounded-xl border border-dj-bad/20">
-            <span className="text-[0.6875rem] text-dj-bad block font-semibold">{pick({ en: 'Ghataka Lagna', hi: 'घातक लग्न', or: 'ଘାତକ ଲଗ୍ନ' })}</span>
-            <span className="font-bold text-dj-text">{getLocalizedSign(ghataka.ghatakaLagna, language)}</span>
           </div>
           <div className="bg-dj-surface-2/80 p-2.5 rounded-xl border border-dj-bad/20 sm:col-span-2">
             <span className="text-[0.6875rem] text-dj-bad block font-semibold">{pick({ en: 'Ghataka Prahar', hi: 'घातक प्रहर', or: 'ଘାତକ ପ୍ରହର' })}</span>

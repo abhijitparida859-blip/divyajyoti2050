@@ -1590,7 +1590,6 @@ html.dj-lens-hold, html.dj-lens-hold * { -webkit-user-select: none !important; u
   body:has(.dj-print-sheets) > *:not(.dj-print-sheets) { display: none !important; }
   .dj-print-sheets { display: block !important; }
   .dj-print-sheets img { display: block; width: 210mm; height: 296.5mm; break-after: page; break-inside: avoid; }
-  .dj-print-sheets.dj-print-wide img { width: 297mm; height: 209.5mm; }
   .dj-print-sheets img:last-child { break-after: auto; }
 }
 
@@ -2175,6 +2174,37 @@ html[data-dj-motion='calm'] .dj-palm-scanline { animation-duration: 1.8s; }
   .dj-palm-arrive { animation: none; }
 }
 
+/* Planner focus timer diya (FocusDiya.tsx, Dec 2026): slow mandalas, a flickering flame, a
+   breathing glow and a few sparks. Transform/opacity only. Still for reduced motion and 3D Lite. */
+@keyframes dj-diya-spin { to { transform: rotate(360deg); } }
+@keyframes dj-diya-spin-back { to { transform: rotate(-360deg); } }
+@keyframes dj-diya-flick {
+  0%, 100% { transform: scale(1, 1) skewX(0); }
+  25% { transform: scale(0.95, 1.07) skewX(-2deg); }
+  50% { transform: scale(1.03, 0.96) skewX(1.5deg); }
+  75% { transform: scale(0.97, 1.04) skewX(-1deg); }
+}
+@keyframes dj-diya-core { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(0.9, 1.1); } }
+@keyframes dj-diya-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.55; } }
+@keyframes dj-diya-rise { from { transform: translate(0, 0); opacity: 0.9; } to { transform: translate(6px, -46px); opacity: 0; } }
+.dj-diya-m1 { transform-origin: 150px 150px; animation: dj-diya-spin 90s linear infinite; }
+.dj-diya-m2 { transform-origin: 150px 150px; animation: dj-diya-spin-back 140s linear infinite; }
+.dj-diya-flame { transform-origin: 203px 158px; animation: dj-diya-flick 1.6s ease-in-out infinite; }
+.dj-diya-core { transform-origin: 203px 156px; animation: dj-diya-core 0.9s ease-in-out infinite; }
+.dj-diya-halo { opacity: 0.42; animation: dj-diya-pulse 2.4s ease-in-out infinite; }
+.dj-diya-spark { opacity: 0; animation: dj-diya-rise 2.6s ease-out infinite; }
+.dj-diya-spark-2 { animation-delay: 0.9s; }
+.dj-diya-spark-3 { animation-delay: 1.7s; }
+@media (prefers-reduced-motion: reduce) {
+  .dj-diya-m1, .dj-diya-m2, .dj-diya-flame, .dj-diya-core, .dj-diya-halo, .dj-diya-spark { animation: none; }
+}
+html[data-dj-motion='calm'] .dj-diya-m1,
+html[data-dj-motion='calm'] .dj-diya-m2,
+html[data-dj-motion='calm'] .dj-diya-flame,
+html[data-dj-motion='calm'] .dj-diya-core,
+html[data-dj-motion='calm'] .dj-diya-halo,
+html[data-dj-motion='calm'] .dj-diya-spark { animation: none; }
+
 /* Milan on phones and tablets: every button of a tool screen and of the birth form is easy to tap */
 .milan-phone-tool button,
 .milan-phone-form button,
@@ -2185,3 +2215,43 @@ html[data-dj-motion='calm'] .dj-palm-scanline { animation-duration: 1.8s; }
 .milan-phone-form button {
   min-width: 2.75rem;
 }
+
+/* Kundali page looks (22 Dec 2026, owner's choice: Mandal default, Patrika, Rangeen). */
+/* Patrika: a cream horoscope paper with red ink in every theme, like a printed patrika; the dj colours
+   are reset inside it, so the chart card and chips drawn inside take paper colours. */
+.dj-patrika {
+  --dj-bg: 250 240 214;
+  --dj-surface: 255 250 238;
+  --dj-surface-2: 251 238 210;
+  --dj-line: 196 146 84;
+  --dj-text: 66 14 14;
+  --dj-muted: 120 52 18;
+  --dj-accent: 159 18 57;
+  --dj-accent-2: 180 83 9;
+  --dj-on-accent: 255 247 237;
+  --dj-good: 4 98 70;
+  --dj-bad: 159 18 57;
+  --dj-info: 3 105 161;
+  --dj-pink: 162 20 80;
+  color: rgb(var(--dj-text));
+}
+.dj-patrika-paper {
+  background-color: rgb(var(--dj-surface));
+  background-image:
+    radial-gradient(130% 90% at 50% 40%, rgb(var(--dj-surface)), rgb(var(--dj-surface-2)) 85%),
+    radial-gradient(rgb(var(--dj-line) / 0.18) 1px, transparent 1px);
+  background-size: auto, 14px 14px;
+  border: 3px double rgb(180 83 9 / 0.85);
+}
+.dj-patrika-seal {
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.25), transparent 50%), var(--seal);
+  color: #fff7ed;
+}
+/* Bright option tiles of the Mandal and Rangeen looks: fixed colours with white text, readable in every theme. */
+.dj-look-tile { color: #fff; }
+.dj-look-tile-janma { background: linear-gradient(150deg, #9a3412, #f97316 140%); }
+.dj-look-tile-chakra { background: linear-gradient(150deg, #854d0e, #eab308 150%); }
+.dj-look-tile-bal { background: linear-gradient(150deg, #075985, #0ea5e9 150%); }
+.dj-look-tile-dasha { background: linear-gradient(150deg, #065f46, #10b981 150%); }
+.dj-look-tile-phal { background: linear-gradient(150deg, #581c87, #a855f7 150%); }
+.dj-look-tile-upay { background: linear-gradient(150deg, #9f1239, #f43f5e 150%); }

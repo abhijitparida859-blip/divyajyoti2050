@@ -119,6 +119,16 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- Lets another app read the one file the user sends from here (cache/shared only) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="\${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/dj_share_paths" />
+        </provider>
     </application>
 </manifest>`;
 fs.writeFileSync(path.join(base, 'app/src/main/AndroidManifest.xml'), manifest);
@@ -160,6 +170,7 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -181,6 +192,7 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.view.View;
 import android.view.WindowInsets;
@@ -199,6 +211,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
 import com.android.billingclient.api.AcknowledgePurchaseParams;
@@ -249,6 +262,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 1004;
     // Backup to the user's own Google Drive (src/core/backup/googleDrive.ts)
     private static final int DRIVE_AUTH_REQUEST_CODE = 1005;
+    private static final int VOICE_REQUEST_CODE = 1010;
+    private String pendingVoiceRequestId;
     private static final String DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
     private String pendingDriveRequestId = null;
     /** Intent extra: open this page (hash) of the app, e.g. "todo" from a Planner alarm. */
@@ -331,6 +346,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidDriveBridge(), "AndroidDriveBridge");
         webView.addJavascriptInterface(new AndroidReviewBridge(), "AndroidReviewBridge");
         webView.addJavascriptInterface(new AndroidWidgetBridge(), "AndroidWidgetBridge");
+        webView.addJavascriptInterface(new AndroidVoiceBridge(), "AndroidVoiceBridge");
         webView.addJavascriptInterface(new AndroidCrashBridge(), "AndroidCrashBridge");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -738,6 +754,42 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     }
 
     public class AndroidShareBridge {
+        /** Opens the phone's list of apps. The file stays in the app's cache: "Send" saves nothing on the phone. */
+        private boolean sendFile(String base64, String fileName, String ext, String mime, final String caption) {
+            try {
+                if (base64 == null || base64.isEmpty()) return false;
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                java.io.File dir = new java.io.File(getCacheDir(), "shared");
+                if (!dir.exists() && !dir.mkdirs()) return false;
+                java.io.File[] old = dir.listFiles();
+                if (old != null) {
+                    long dayAgo = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
+                    for (java.io.File f : old) if (f.lastModified() < dayAgo) f.delete();
+                }
+                String name = (fileName != null && !fileName.isEmpty()) ? fileName.replace('/', '_') : ("DivyaJyoti_" + System.currentTimeMillis());
+                if (!name.toLowerCase().endsWith(ext)) name = name + ext;
+                java.io.File file = new java.io.File(dir, name);
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+                    out.write(bytes);
+                }
+                final Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".share", file);
+                final Intent share = new Intent(Intent.ACTION_SEND);
+                share.setType(mime);
+                share.putExtra(Intent.EXTRA_STREAM, uri);
+                if (caption != null && !caption.isEmpty()) share.putExtra(Intent.EXTRA_TEXT, caption);
+                share.setClipData(ClipData.newRawUri(null, uri));
+                share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(Intent.createChooser(share, null));
+                    } catch (Exception ignored) {}
+                });
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
         private Uri insertPngIntoMediaStore(String base64Png, String fileName) {
             try {
                 if (base64Png == null || base64Png.isEmpty()) return null;
@@ -825,21 +877,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
         @JavascriptInterface
         public boolean sharePngImage(final String base64Png, final String fileName, final String caption) {
-            final Uri uri = insertPngIntoMediaStore(base64Png, fileName);
-            if (uri == null) return false;
-            runOnUiThread(() -> {
-                try {
-                    Intent share = new Intent(Intent.ACTION_SEND);
-                    share.setType("image/png");
-                    share.putExtra(Intent.EXTRA_STREAM, uri);
-                    if (caption != null && !caption.isEmpty()) {
-                        share.putExtra(Intent.EXTRA_TEXT, caption);
-                    }
-                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(share, "Share Sacred Card"));
-                } catch (Exception ignored) {}
-            });
-            return true;
+            return sendFile(base64Png, fileName, ".png", "image/png", caption);
         }
 
         @JavascriptInterface
@@ -854,21 +892,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
         @JavascriptInterface
         public boolean sharePdfFile(final String base64Pdf, final String fileName, final String caption) {
-            final Uri uri = insertPdfIntoDownloads(base64Pdf, fileName);
-            if (uri == null) return false;
-            runOnUiThread(() -> {
-                try {
-                    Intent share = new Intent(Intent.ACTION_SEND);
-                    share.setType("application/pdf");
-                    share.putExtra(Intent.EXTRA_STREAM, uri);
-                    if (caption != null && !caption.isEmpty()) {
-                        share.putExtra(Intent.EXTRA_TEXT, caption);
-                    }
-                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(share, "Share Kundali PDF"));
-                } catch (Exception ignored) {}
-            });
-            return true;
+            return sendFile(base64Pdf, fileName, ".pdf", "application/pdf", caption);
         }
 
         private Uri insertVideoIntoGallery(String base64Video, String fileName, String mimeType) {
@@ -919,22 +943,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
         @JavascriptInterface
         public boolean shareVideoFile(final String base64Video, final String fileName, final String mimeType, final String caption) {
-            final Uri uri = insertVideoIntoGallery(base64Video, fileName, mimeType);
-            if (uri == null) return false;
-            final String safeMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "video/webm";
-            runOnUiThread(() -> {
-                try {
-                    Intent share = new Intent(Intent.ACTION_SEND);
-                    share.setType(safeMime);
-                    share.putExtra(Intent.EXTRA_STREAM, uri);
-                    if (caption != null && !caption.isEmpty()) {
-                        share.putExtra(Intent.EXTRA_TEXT, caption);
-                    }
-                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(share, "Share Royal Greeting Video"));
-                } catch (Exception ignored) {}
-            });
-            return true;
+            String mime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "video/webm";
+            return sendFile(base64Video, fileName, mime.contains("mp4") ? ".mp4" : ".webm", mime, caption);
         }
     }
 
@@ -1331,7 +1341,13 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 if (lm == null) return "granted";
                 boolean on = lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)
                     || lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER);
-                return on ? "granted" : "off";
+                if (!on) return "off";
+                // Android 12+: the user may allow only "approximate" location (about 2-3 km).
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                        && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    return "coarse";
+                }
+                return "granted";
             } catch (Exception e) {
                 return "granted";
             }
@@ -1457,6 +1473,35 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         runOnUiThread(() -> webView.evaluateJavascript(script, null));
     }
 
+    // Says a name: the phone's own voice typing window, up to five guesses. That window holds the
+    // microphone, so the app needs no microphone permission for it and never gets the sound.
+    public class AndroidVoiceBridge {
+        @JavascriptInterface
+        public void listen(final String requestId, final String languageTag) {
+            runOnUiThread(() -> {
+                pendingVoiceRequestId = requestId;
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag);
+                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+                try {
+                    startActivityForResult(intent, VOICE_REQUEST_CODE);
+                } catch (Exception e) {
+                    notifyVoice(null, "unavailable");
+                }
+            });
+        }
+    }
+
+    private void notifyVoice(List<String> results, String error) {
+        final String id = pendingVoiceRequestId == null ? "" : pendingVoiceRequestId;
+        pendingVoiceRequestId = null;
+        final JSONArray list = new JSONArray(results == null ? new ArrayList<String>() : results);
+        final String script = "if (window.__djOnVoice) { window.__djOnVoice("
+            + JSONObject.quote(id) + ", " + list.toString() + ", " + JSONObject.quote(error) + "); }";
+        runOnUiThread(() -> webView.evaluateJavascript(script, null));
+    }
+
     public class AndroidAdBridge {
         @JavascriptInterface
         public boolean isLaunchAdReady() {
@@ -1560,6 +1605,12 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
             fileUploadCallback.onReceiveValue(results);
             fileUploadCallback = null;
+        } else if (requestCode == VOICE_REQUEST_CODE) {
+            if (resultCode == RESULT_OK && data != null) {
+                notifyVoice(data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS), "");
+            } else {
+                notifyVoice(null, resultCode == RESULT_CANCELED ? "cancelled" : "failed");
+            }
         } else if (requestCode == DRIVE_AUTH_REQUEST_CODE) {
             String id = pendingDriveRequestId;
             if (resultCode != RESULT_OK || data == null) {
@@ -1778,6 +1829,7 @@ android {
     }
 }
 dependencies {
+    implementation 'androidx.core:core:1.15.0'
     implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'com.android.billingclient:billing:9.1.0'
     implementation 'com.google.android.gms:play-services-ads:23.6.0'

@@ -7,6 +7,7 @@ import React, { Suspense, lazy } from 'react';
 import type { ScenicLandscapeKind } from '../../core/social/scenicFramesCatalog';
 import { sceneForFestival, sceneForState } from '../../core/ui/regionalScenes';
 import { useI18n } from '../../localization/i18n';
+import { MoonPhase } from '../common/MoonPhase';
 import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
 import {
   cellTithiName,
@@ -26,13 +27,6 @@ import {
   type DayFilter,
   type MonthData,
 } from './calendarShared';
-
-/** Small moon with its lit part (no gradients: there can be many on a page). */
-export const MoonGlyph: React.FC<{ full: boolean; className?: string }> = ({ full, className }) => (
-  <svg viewBox="0 0 20 20" className={className} aria-hidden="true">
-    <circle cx="10" cy="10" r="8" fill={full ? '#fcd34d' : '#1e293b'} stroke={full ? '#d4a017' : '#94a3b8'} strokeWidth="1.6" />
-  </svg>
-);
 
 const colorOf = (id: DayFilter) => FILTERS.find((f) => f.id === id)?.color;
 
@@ -84,6 +78,16 @@ function headScenes(
 /** Colour of each weekday's graha (Ravi, Soma, Mangala, Budha, Guru, Shukra, Shani): a thin line under its name. */
 const GRAHA_STRIPE = ['#e4572e', '#a3aab5', '#d62839', '#2f9e44', '#e0a800', '#e64980', '#4c5fd5'];
 
+/** Under a small picture a long name keeps its first part: "Gandhi Jayanti & Lal Bahadur…" -> "Gandhi Jayanti". */
+function headName(name: string): string {
+  const full = compactLabel(name);
+  if (full.length <= 18) return full;
+  const first = full.split(/\s*[,;•]\s*|\s+(?:ଓ|एवं|व|और|&|and)\s+/)[0].trim();
+  if (first.length < 5) return full;
+  const birthday = /(ଜୟନ୍ତୀ|जयंती|Jayanti)$/.exec(full)?.[1];
+  return birthday && !first.includes(birthday) ? `${first} ${birthday}` : first;
+}
+
 /** Up to two festivals of the month for the pictures: holidays and Sankranti first, then the rest. */
 function headlineDays(data: MonthData | undefined, language: 'or' | 'hi' | 'en'): Array<{ day: number; name: string; key: string }> {
   if (!data) return [];
@@ -91,7 +95,7 @@ function headlineDays(data: MonthData | undefined, language: 'or' | 'hi' | 'en')
     .filter((d) => d.festivals.length > 0)
     .map((d) => ({
       day: d.dayOfMonth,
-      name: compactLabel(festName(d.festivals[0], language)),
+      name: headName(festName(d.festivals[0], language)),
       key: d.festivals[0].nameEn,
       score: (isGovtHoliday(d) ? 2 : 0) + (d.isSankranti ? 1 : 0),
     }));
@@ -155,10 +159,10 @@ export const CalendarMonthPage: React.FC<Props> = React.memo(({ index, data, isO
               : 'border-dj-line/50 bg-dj-surface-2'
         } ${match ? '' : 'opacity-30'}`}
       >
-        <span className="flex w-full items-start justify-center gap-1 md:justify-between">
-          <span className={`text-lg font-bold leading-none tabular-nums ${isToday ? 'text-dj-on-accent' : holiday || weekday === 0 ? 'text-dj-bad' : 'text-dj-text'}`}>{formatNumber(d)}</span>
+        <span className={`flex w-full items-start justify-center gap-1 md:justify-between ${solar !== undefined && d >= 10 ? 'min-[375px]:max-md:pr-2.5' : ''}`}>
+          <span className={`text-[min(1.125rem,4.9vw)] font-bold leading-none tabular-nums md:text-lg ${isToday ? 'text-dj-on-accent' : holiday || weekday === 0 ? 'text-dj-bad' : 'text-dj-text'}`}>{formatNumber(d)}</span>
           {solar !== undefined && (
-            <span className={`absolute right-0.5 top-0.5 text-[0.625rem] leading-none tabular-nums max-[374px]:hidden md:static md:text-xs ${isToday ? 'text-dj-on-accent/80' : 'text-dj-muted'}`} aria-hidden="true">
+            <span className={`absolute right-0.5 top-0.5 text-[min(0.625rem,2.5vw)] leading-none tabular-nums max-[374px]:hidden md:static md:text-xs ${isToday ? 'text-dj-on-accent/80' : 'text-dj-muted'}`} aria-hidden="true">
               {formatNumber(solar)}
             </span>
           )}
@@ -167,10 +171,11 @@ export const CalendarMonthPage: React.FC<Props> = React.memo(({ index, data, isO
           {day ? cellName : ' '}
         </span>
         {names.length > 0 && (
-          <span className="mt-0.5 hidden w-full text-xs font-semibold leading-tight text-dj-accent md:line-clamp-2">{compactLabel(names[0])}</span>
+          <span className="mt-0.5 hidden w-full text-xs font-semibold leading-tight text-dj-accent md:line-clamp-3">{compactLabel(names[0])}</span>
         )}
-        <span className="mt-auto flex h-2.5 items-center justify-center gap-0.5 md:absolute md:bottom-1 md:right-1.5">
-          {day && (day.isPurnima || day.isAmavasya) && <MoonGlyph full={day.isPurnima} className="h-2.5 w-2.5" />}
+        <span className="mt-auto flex h-3.5 items-center justify-center gap-0.5 md:absolute md:bottom-1 md:right-1.5">
+          {/* The Moon of that Tithi, a little larger on Purnima and Amavasya */}
+          {day && <MoonPhase tithi={day.panjika.tithi.number} size={day.isPurnima || day.isAmavasya ? 14 : 12} lit="#fcd34d" dark="#334155" ring={isToday ? '#ffffff' : '#94a3b8'} />}
           {day &&
             (filter === 'all'
               ? dotsOf(day, isOdisha)
@@ -199,7 +204,7 @@ export const CalendarMonthPage: React.FC<Props> = React.memo(({ index, data, isO
       </span>
     );
     const caption = h ? (
-      <span className="mt-0.5 line-clamp-2 text-center text-[0.6875rem] font-semibold leading-tight text-dj-text">
+      <span className="mt-0.5 line-clamp-4 text-center text-[min(0.6875rem,3.2vw)] font-semibold md:line-clamp-3 leading-tight text-dj-text">
         <span className="text-dj-accent">{formatNumber(h.day)}</span> {h.name}
       </span>
     ) : null;
@@ -224,13 +229,13 @@ export const CalendarMonthPage: React.FC<Props> = React.memo(({ index, data, isO
       className="flex h-full flex-col rounded-2xl border-2 border-dj-accent/45 bg-dj-surface px-0.5 pb-2 pt-2 shadow-[inset_0_0_0_3px_rgb(var(--dj-surface)),inset_0_0_0_4px_rgb(var(--dj-accent)/0.3)] sm:px-3"
       data-testid={live ? 'calendar-month-page' : undefined}
     >
-      <div className="grid grid-cols-[minmax(0,4.75rem)_minmax(0,1fr)_minmax(0,4.75rem)] items-start gap-1.5 px-1.5 pt-1 md:grid-cols-[minmax(0,7rem)_minmax(0,1fr)_minmax(0,7rem)]">
+      <div className="grid grid-cols-[min(4.75rem,21vw)_minmax(0,1fr)_min(4.75rem,21vw)] items-start gap-1.5 px-1.5 pt-1 md:grid-cols-[minmax(0,7rem)_minmax(0,1fr)_minmax(0,7rem)]">
         {medallion(0)}
         <div className="flex min-h-[3.25rem] flex-col items-center justify-center pt-1 text-center">
-          <span className="text-[1.375rem] font-bold leading-tight text-dj-accent md:text-2xl" data-testid={live ? 'calendar-page-title' : undefined}>
+          <span className="text-[min(1.375rem,6.1vw)] font-bold leading-tight text-dj-accent md:text-2xl" data-testid={live ? 'calendar-page-title' : undefined}>
             {MONTH_NAMES[language][month]} {formatNumber(year)}
           </span>
-          <span className="line-clamp-2 text-xs font-semibold leading-snug text-dj-text">{sub || ' '}</span>
+          <span className="line-clamp-4 text-[min(0.75rem,3.4vw)] font-semibold leading-snug text-dj-text md:line-clamp-3 md:text-xs">{sub || ' '}</span>
           {span?.era ? <span className="line-clamp-2 text-[0.6875rem] leading-snug text-dj-muted">{span.era}</span> : null}
         </div>
         {medallion(1)}

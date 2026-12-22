@@ -70,10 +70,10 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
 
   const statusText = (s: string) => {
     if (language === 'or') {
-      return s === 'auspicious' ? 'ଶୁଭ' : s === 'good' ? 'ଉତ୍ତମ' : s === 'mixed' ? 'ମଧ୍ୟମ' : 'ଦୋଷ';
+      return s === 'auspicious' ? 'ଶୁଭ' : s === 'good' ? 'ଠିକ୍' : s === 'mixed' ? 'ମଧ୍ୟମ' : 'ଦୋଷ';
     }
     if (language === 'hi') {
-      return s === 'auspicious' ? 'शुभ' : s === 'good' ? 'उत्तम' : s === 'mixed' ? 'मध्यम' : 'दोष';
+      return s === 'auspicious' ? 'शुभ' : s === 'good' ? 'ठीक' : s === 'mixed' ? 'मध्यम' : 'दोष';
     }
     return s === 'auspicious' ? 'Auspicious' : s === 'good' ? 'Good' : s === 'mixed' ? 'Mixed' : 'Dosha';
   };

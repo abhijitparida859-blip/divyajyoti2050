@@ -1,17 +1,20 @@
 // The Puja shopping list with its printable card. 'status' passes through to the greeting studio.
 // The family's Tithi dates live in one place: Family Tithi dates (daily/TithiYaadScreen).
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Download, PlayCircle, Printer, Share2 } from 'lucide-react';
+import { Copy, Download, Expand, PlayCircle, Printer, Share2 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
-import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
+import { generateVedicSankalpa, type DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
 import { FESTIVAL_PUJA_SAMAGRI_KITS } from '../../core/panjika/tithiAnniversaryEngine';
-import type { StatusPosterTheme, WishOccasionId } from '../../core/social/royalWishCatalog';
-import { exportPujaPatrikaImage, exportPujaPatrikaPdf, PATRIKA_THEMES, renderPujaPatrikaDataUrl, type PujaPatrikaInput } from '../../core/social/royalPatrikaRenderer';
+import { exportPujaCard, PUJA_CARD_COLOURS, PUJA_CARD_H, PUJA_CARD_W, renderPujaCard, type PujaCardColour, type PujaCardInput } from '../../core/panjika/pujaCard';
+import { pujaKitFor } from '../../core/daily/festivalToday';
+import { APP_PLAY_STORE_URL } from '../../core/appLinks';
+import { getPreviewStampText, type WishOccasionId } from '../../core/social/royalWishCatalog';
 import { printImageDataUrl } from '../../core/share/mobilePosterShare';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { StatusStudio, type StudioFormat } from '../studio/StatusStudio';
+import { BookScreen, bookActionClass } from '../book/BookScreen';
 import { MONTH_NAMES } from './calendarShared';
 import { cardClass, Chips, rowButtonClass } from './calendarUi';
 
@@ -56,60 +59,66 @@ VedicTithiToolsSuite.displayName = 'VedicTithiToolsSuite';
 type PlaceProps = Pick<Props, 'selectedDayInfo' | 'cityLabel' | 'stateLabel' | 'stateEn' | 'editionId' | 'lat' | 'lon'>;
 
 // ── Puja shopping list and card ─────────────────────────────────────────────
-const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateLabel, stateEn }) => {
-  const { language, formatNumber, tTithiFromKey } = useI18n();
+const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateEn, lat, lon }) => {
+  const { language, formatNumber, formatTime, tTithiFromKey, tVaara } = useI18n();
   useCommerce();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
-  const [kitId, setKitId] = useState<string>(FESTIVAL_PUJA_SAMAGRI_KITS[0].id);
+  const [kitId, setKitId] = useState<string>(() => selectedDayInfo.festivals.map((f) => pujaKitFor(f.id)).find(Boolean)?.id ?? FESTIVAL_PUJA_SAMAGRI_KITS[0].id);
   const [devoteeName, setDevoteeName] = useState<string>('');
   const [devoteeGotra, setDevoteeGotra] = useState<string>('');
   const [checked, setChecked] = useState<Record<string, boolean>>({});
-  const [theme, setTheme] = useState<StatusPosterTheme>('palace_jharokha');
+  const [theme, setTheme] = useState<PujaCardColour>('kesar');
   const [preview, setPreview] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [rewardOpen, setRewardOpen] = useState(false);
+  const [bookOpen, setBookOpen] = useState(false);
   const unlocked = entitlementService.isAdFree() || entitlementService.hasRewardedPass('puja_samagri_kit');
   const kit = FESTIVAL_PUJA_SAMAGRI_KITS.find((k) => k.id === kitId) || FESTIVAL_PUJA_SAMAGRI_KITS[0];
 
   const mantra = useMemo(() => {
-    const tithi = tTithiFromKey(selectedDayInfo.panjika.tithi.nameKey);
-    if (language === 'or') {
-      return `ଓଁ ବିଷ୍ଣୁର୍ବିଷ୍ଣୁର୍ବିଷ୍ଣୁଃ ଅଦ୍ୟ ଶୁଭ ପୁଣ୍ୟତିଥୌ (${selectedDayInfo.lunarMonthName.or}, ${tithi}) ${cityLabel} କ୍ଷେତ୍ରେ ${devoteeGotra.trim() || 'କଶ୍ୟପ'} ଗୋତ୍ରୋତ୍ପନ୍ନଃ ଶ୍ରୀମାନ୍/ଶ୍ରୀମତୀ ${devoteeName.trim() || '(ଯଜମାନ)'} ସପରିବାରସ୍ୟ ଆୟୁରାରୋଗ୍ୟୈଶ୍ୱର୍ଯ୍ୟ ସିଦ୍ଧି ପୂର୍ବକ ${kit.sankalpaDeity.or} ପୂଜନଂ ଅହଂ କରିଷ୍ୟେ॥`;
-    }
-    if (language === 'hi') {
-      return `ॐ विष्णुर्विष्णुर्विष्णुः अद्य शुभ पुण्यतिथौ (${selectedDayInfo.lunarMonthName.hi}, ${tithi}) ${cityLabel} स्थाने ${devoteeGotra.trim() || 'कश्यप'} गोत्रोत्पन्नः श्रीमान्/श्रीमती ${devoteeName.trim() || '(यजमान)'} सपरिवारस्य आयुरारोग्यैश्वर्य सिद्धिपूर्वकं ${kit.sankalpaDeity.hi} पूजनं अहं करिष्ये॥`;
-    }
-    return `Om Vishnur Vishnur Vishnuh — On this auspicious tithi (${selectedDayInfo.lunarMonthName.en}, ${tithi}) at ${cityLabel}, I, ${devoteeName.trim() || '(Devotee Name)'} of ${devoteeGotra.trim() || 'Kashyapa'} Gotra, with family, resolve to perform ${kit.sankalpaDeity.en} Puja for peace, health & prosperity.`;
-  }, [language, selectedDayInfo, cityLabel, devoteeName, devoteeGotra, kit, tTithiFromKey]);
+    // A name not written yet is a line to fill in by hand on the printed card
+    const line = '…………………';
+    const city = { id: 'puja', nameOr: cityLabel, nameHi: cityLabel, nameEn: cityLabel, lat, lon, districtOr: '', stateEn };
+    const s = generateVedicSankalpa(selectedDayInfo, city, devoteeName.trim() || line, devoteeGotra.trim() || line, kit.id);
+    return L(s.sanskritMantra, s.sanskritMantraHi || s.sanskritMantra, s.sanskritMantraEn || s.sanskritMantra);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language, selectedDayInfo, cityLabel, lat, lon, stateEn, devoteeName, devoteeGotra, kit]);
 
-  const card: PujaPatrikaInput = useMemo(
-    () => ({
+  const card: PujaCardInput = useMemo(() => {
+    const day = selectedDayInfo;
+    const rahu = day.advanceMuhurtas?.rahuKaal;
+    const date = `${formatNumber(day.dayOfMonth)} ${MONTH_NAMES[language][day.gregorianMonth]} ${formatNumber(day.gregorianYear)}`;
+    return {
       language,
-      cityLabel,
-      stateLabel,
-      stateEn,
-      theme,
+      colour: theme,
       kitId: kit.id,
-      kitTitle: kit.title[language],
-      tithiHint: kit.tithiHint[language],
-      dateHeader: `${formatNumber(selectedDayInfo.dayOfMonth)} ${MONTH_NAMES[language][selectedDayInfo.gregorianMonth]} ${formatNumber(selectedDayInfo.gregorianYear)}`,
-      devoteeName: devoteeName.trim() || undefined,
-      devoteeGotra: devoteeGotra.trim() || undefined,
-      sankalpaMantra: mantra,
+      title: kit.title[language],
+      hint: `${kit.tithiHint[language]} · ${cityLabel}`,
+      facts: [
+        { label: tVaara(day.panjika.vaara), value: date },
+        { label: L('ସୂର୍ଯ୍ୟୋଦୟର ତିଥି', 'सूर्योदय की तिथि', 'Tithi at sunrise'), value: tTithiFromKey(day.panjika.tithi.nameKey) },
+        { label: L('ସୂର୍ଯ୍ୟୋଦୟ – ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्योदय – सूर्यास्त', 'Sunrise – sunset'), value: `${formatTime(day.panjika.sunrise)} – ${formatTime(day.panjika.sunset)}` },
+        ...(rahu ? [{ label: L('ରାହୁ କାଳ (ଛାଡ଼ନ୍ତୁ)', 'राहु काल (छोड़ें)', 'Rahu Kaal (avoid)'), value: rahu[language] }] : []),
+      ],
+      headings: { sankalpa: L('ସଙ୍କଳ୍ପ', 'संकल्प', 'Sankalpa'), items: L('ପୂଜା ସାମଗ୍ରୀ', 'पूजा सामग्री', 'What you need'), steps: L('ସଂକ୍ଷିପ୍ତ ବିଧି', 'संक्षिप्त विधि', 'In short') },
+      sankalpa: mantra,
       items: kit.items.map((it, i) => ({ label: it[language], checked: Boolean(checked[`${kit.id}_${i}`]) })),
-      vidhiSteps: kit.vidhiSteps.map((s) => s[language]),
-      showPreviewWatermark: !unlocked,
-    }),
-    [language, cityLabel, stateLabel, stateEn, theme, kit, selectedDayInfo, devoteeName, devoteeGotra, mantra, checked, unlocked, formatNumber]
-  );
+      steps: kit.vidhiSteps.map((s) => s[language]),
+      number: (n) => formatNumber(n),
+      brand: L('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति वैदिक पंचांग', 'DivyaJyoti Vedic Panchang'),
+      brandLine: L('ପଞ୍ଚାଙ୍ଗ, କୁଣ୍ଡଳୀ ଓ ପୂଜା ବିଧି', 'पंचांग, कुंडली और पूजा विधि', 'Panchang, Kundali and puja guide'),
+      stamp: unlocked ? undefined : getPreviewStampText(language),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language, cityLabel, theme, kit, selectedDayInfo, mantra, checked, unlocked]);
   useEffect(() => {
     let off = false;
     const t = window.setTimeout(() => {
-      void renderPujaPatrikaDataUrl(card).then((url) => {
-        if (!off && url) setPreview(url);
+      void renderPujaCard(card).then((c) => {
+        if (!off && c) setPreview(c.toDataURL('image/jpeg', 0.9));
       });
-    }, 120);
+    }, 200);
     return () => {
       off = true;
       window.clearTimeout(t);
@@ -131,8 +140,7 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateLabel,
     setBusy(true);
     setNotice('');
     try {
-      if (mode === 'pdf') await exportPujaPatrikaPdf(card);
-      else if ((await exportPujaPatrikaImage(card, mode === 'share' ? 'share' : 'download')) === 'cancelled') return;
+      if ((await exportPujaCard(card, mode, `${card.title}\n${card.facts[0].value} · ${cityLabel}\n${APP_PLAY_STORE_URL}`)) === 'cancelled') return;
       setNotice(mode === 'share' ? L('କାର୍ଡ ପଠାଗଲା', 'कार्ड भेज दिया गया', 'Card shared') : L('ସେଭ୍ ହେଲା', 'सेव हो गया', 'Saved'));
     } catch {
       setNotice(L('ହୋଇପାରିଲା ନାହିଁ, ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ', 'नहीं हो सका, फिर कोशिश करें', 'That did not work, please try again'));
@@ -141,13 +149,19 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateLabel,
     }
   };
 
+  const printCard = () =>
+    void (async () => {
+      const url = preview || (await renderPujaCard(card))?.toDataURL('image/jpeg', 0.94);
+      if (url) printImageDataUrl(url, `DivyaJyoti_Puja_${kit.id}`, () => window.print());
+    })();
+
   return (
     <div className="space-y-3">
       <Chips testId="puja-kit" label={L('ପୂଜା ବାଛନ୍ତୁ', 'पूजा चुनें', 'Choose the puja')} value={kit.id} onChange={setKitId} items={FESTIVAL_PUJA_SAMAGRI_KITS.map((k) => ({ id: k.id, label: k.title[language] }))} />
       <section className={cardClass}>
         <h3 className="text-base font-bold leading-snug">{kit.title[language]}</h3>
         <p data-testid="puja-kit-explainer" className="text-sm leading-snug text-dj-muted">
-          {kit.tithiHint[language]}. {L('ଯାହା କିଣିସାରିଲେ, ତାହା ଟିକ୍ କରନ୍ତୁ।', 'जो सामान आ जाए, उस पर टिक लगाएँ।', 'Tick what you already have.')}
+          {kit.tithiHint[language]} · {L('ଯାହା କିଣିସାରିଲେ, ତାହା ଟିକ୍ କରନ୍ତୁ।', 'जो सामान आ जाए, उस पर टिक लगाएँ।', 'Tick what you already have.')}
         </p>
         <ul className="mt-2 space-y-1.5">
           {kit.items.map((it, i) => {
@@ -179,11 +193,23 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateLabel,
           <input data-testid="puja-devotee-gotra-input" value={devoteeGotra} onChange={(e) => setDevoteeGotra(e.target.value)} placeholder={L('ଗୋତ୍ର', 'गोत्र', 'Gotra')} aria-label={L('ଗୋତ୍ର', 'गोत्र', 'Gotra')} className={inputClass} />
         </div>
         <div className="mt-2">
-          <Chips scroll testId="puja-card-theme" label={L('କାର୍ଡର ରଙ୍ଗ', 'कार्ड का रंग', 'Card colour')} value={theme} onChange={setTheme} items={PATRIKA_THEMES.map((t) => ({ id: t.id, label: t.label[language], color: t.dot }))} />
+          <Chips scroll testId="puja-card-theme" label={L('କାର୍ଡର ରଙ୍ଗ', 'कार्ड का रंग', 'Card colour')} value={theme} onChange={setTheme} items={PUJA_CARD_COLOURS.map((t) => ({ id: t.id, label: t.label[language], color: t.dot }))} />
         </div>
-        <div data-testid="puja-kit-preview-card" className="dj-no-capture mx-auto mt-3 flex aspect-[210/297] w-full max-w-[20rem] items-center justify-center overflow-hidden rounded-2xl border border-dj-line bg-dj-surface-2">
+        <button
+          type="button"
+          data-testid="puja-kit-preview-card"
+          onClick={() => preview && setBookOpen(true)}
+          aria-label={L('କାର୍ଡ ବଡ଼ କରି ଦେଖନ୍ତୁ', 'कार्ड बड़ा करके देखें', 'See the card in full')}
+          className="dj-no-capture relative mx-auto mt-3 flex aspect-[210/297] w-full max-w-[26rem] cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-dj-line bg-dj-surface-2"
+        >
           {preview ? <img src={preview} alt={L('ପୂଜା କାର୍ଡ', 'पूजा कार्ड', 'Puja card')} draggable={false} className="pointer-events-none h-full w-full select-none object-contain" /> : <span className="text-sm text-dj-muted">{L('କାର୍ଡ ତିଆରି ହେଉଛି…', 'कार्ड बन रहा है…', 'Drawing the card…')}</span>}
-        </div>
+          {preview && (
+            <span className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-full bg-dj-accent px-3 py-1.5 text-sm font-semibold text-dj-on-accent shadow-lg">
+              <Expand className="h-4 w-4" aria-hidden="true" />
+              {L('ବଡ଼ କରନ୍ତୁ', 'बड़ा देखें', 'Open')}
+            </span>
+          )}
+        </button>
         {notice && <p role="status" className="mt-2 text-center text-sm font-semibold text-dj-good">{notice}</p>}
         {!unlocked ? (
           <button type="button" data-testid="puja-kit-ad-unlock-btn" onClick={() => setRewardOpen(true)} className={`${primaryClass} mt-3 w-full`}>
@@ -193,7 +219,7 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateLabel,
         ) : (
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" data-testid="puja-kit-share-btn" disabled={busy} onClick={() => void exportCard('share')} className={`${primaryClass} col-span-2`}>
-              <Share2 className="h-5 w-5" aria-hidden="true" />WhatsApp
+              <Share2 className="h-5 w-5" aria-hidden="true" />{L('ପଠାନ୍ତୁ', 'भेजें', 'Send')}
             </button>
             <button type="button" data-testid="puja-kit-download-png-btn" disabled={busy} onClick={() => void exportCard('png')} className={rowButtonClass}>
               <Download className="h-4 w-4" aria-hidden="true" />{L('ଫଟୋ', 'फ़ोटो', 'Picture')}
@@ -203,7 +229,7 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateLabel,
             </button>
             <button
               type="button"
-              onClick={() => void (async () => printImageDataUrl(preview || (await renderPujaPatrikaDataUrl(card)), `DivyaJyoti_Puja_${kit.id}`, () => window.print()))()}
+              onClick={printCard}
               className={`${rowButtonClass} col-span-2`}
             >
               <Printer className="h-4 w-4" aria-hidden="true" />{L('ପ୍ରିଣ୍ଟ୍', 'प्रिंट', 'Print')}
@@ -211,6 +237,37 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateLabel,
           </div>
         )}
       </section>
+      <BookScreen
+        open={bookOpen}
+        onClose={() => setBookOpen(false)}
+        title={L('ପୂଜା କାର୍ଡ', 'पूजा कार्ड', 'Puja card')}
+        subtitle={kit.title[language]}
+        testId="puja-card-book"
+        backKey="djPujaCard"
+        pages={{
+          total: 1,
+          width: PUJA_CARD_W,
+          height: PUJA_CARD_H,
+          render: () => <img src={preview} alt={kit.title[language]} draggable={false} className="block h-full w-full" />,
+          title: () => kit.title[language],
+        }}
+        notice={notice ? { good: true, text: notice } : null}
+        actions={
+          unlocked ? (
+            <>
+              <button type="button" disabled={busy} onClick={() => void exportCard('share')} className={bookActionClass(true)}>
+                <Share2 className="h-5 w-5" aria-hidden="true" />{L('ପଠାନ୍ତୁ', 'भेजें', 'Send')}
+              </button>
+              <button type="button" disabled={busy} onClick={() => void exportCard('pdf')} className={bookActionClass()}>
+                <Download className="h-5 w-5" aria-hidden="true" />PDF
+              </button>
+              <button type="button" onClick={printCard} className={bookActionClass()}>
+                <Printer className="h-5 w-5" aria-hidden="true" />{L('ପ୍ରିଣ୍ଟ୍', 'प्रिंट', 'Print')}
+              </button>
+            </>
+          ) : undefined
+        }
+      />
       <RewardedAdModal open={rewardOpen} passKey="puja_samagri_kit" rewardTitle={kit.title[language]} onClose={() => setRewardOpen(false)} onUnlocked={() => setRewardOpen(false)} />
     </div>
   );

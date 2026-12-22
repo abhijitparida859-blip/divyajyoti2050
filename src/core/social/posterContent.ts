@@ -78,6 +78,8 @@ export interface PosterContent {
   verse: { title: string; sanskrit: string; meaning: string } | null;
   sender: { kicker: string; title: string; sub: string; custom: boolean };
   footer: { title: string; sub: string };
+  /** English state name, for the folk art of the state (may be empty). */
+  stateEn?: string;
 }
 
 const HI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
@@ -230,8 +232,8 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
   const couple =
     kind === 'couple'
       ? {
-          p1: (input.partnerOneName || '').trim() || tr(lang, 'ଶୁଭମ୍', 'अथर्व', 'Atharv'),
-          p2: (input.partnerTwoName || '').trim() || tr(lang, 'ଅନନ୍ୟା', 'अनन्या', 'Anaya'),
+          p1: (input.partnerOneName || '').trim() || tr(lang, 'ବରଙ୍କ ନାମ', 'वर का नाम', "Groom's name"),
+          p2: (input.partnerTwoName || '').trim() || tr(lang, 'କନ୍ୟାଙ୍କ ନାମ', 'वधू का नाम', "Bride's name"),
           parents: [input.partnerOneParents?.trim(), input.partnerTwoParents?.trim()].filter(Boolean).join('  •  '),
           intro:
             occasion === 'wedding_invite'
@@ -298,6 +300,7 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
     smartLine,
     verse,
     sender,
+    stateEn: input.stateEn || '',
     footer: {
       title: tr(lang, `${appName} (ମାଗଣା ଆପ୍)`, `${appName} (निःशुल्क ऐप)`, `${appName} (Free App)`),
       sub: tr(

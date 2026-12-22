@@ -11,6 +11,7 @@
 import type { OdishaCityLocation } from '../panjika/odia_calendar_engine';
 import type { PlaceLocation } from '../jataka/odisha_geography_db';
 import { findNearestPanIndiaLocationAsync } from './indiaOfflineSearch';
+import { getLocationAccess, type LocationAccess } from './locationAccess';
 
 type Tri = { or: string; hi: string; en: string };
 
@@ -44,11 +45,16 @@ export interface GeolocationLike {
   clearWatch?(id: number): void;
 }
 
+/** After this long without a GPS answer, the quick network position is asked for alongside. */
+export const QUICK_PARALLEL_AFTER_MS = 2500;
+
 export interface DeviceEnv {
   /** Geolocation to use; `null` means the device has none. Defaults to `navigator.geolocation`. */
   geo?: GeolocationLike | null;
   /** False on plain-http pages, where browsers refuse to share location. */
   secure?: boolean;
+  /** Permission state (tests); read from the phone / browser when left out. */
+  access?: LocationAccess;
 }
 
 /** First try: real GPS (best for the Panchang), a fix up to 30 s old is fine. */
@@ -192,11 +198,25 @@ export async function getDeviceFix(env?: DeviceEnv): Promise<DeviceFixResult> {
   const { geo, secure } = readEnv(env);
   if (!geo) return { ok: false, reason: secure ? 'unsupported' : 'insecure' };
 
-  const first = await attempt(geo, GPS_PRECISE_OPTIONS);
+  // Indoors the satellites may never answer; waiting 12 s for them before even asking for the
+  // network position made the user wait ~22 s. Once the permission is surely granted (so no
+  // second permission prompt can appear), the quick network fix is asked for alongside.
+  let quickTimer: ReturnType<typeof setTimeout> | null = null;
+  let quickEarly: Promise<DeviceFixResult> | null = null;
+  const precise = attempt(geo, GPS_PRECISE_OPTIONS);
+  quickTimer = setTimeout(() => {
+    quickTimer = null;
+    quickEarly = (env?.access ? Promise.resolve(env.access) : getLocationAccess().catch(() => 'unknown' as const)).then((a) =>
+      a === 'granted' || a === 'coarse' ? attempt(geo, GPS_QUICK_OPTIONS) : { ok: false, reason: 'unavailable' as const }
+    );
+  }, QUICK_PARALLEL_AFTER_MS);
+  const first = await precise;
+  if (quickTimer) clearTimeout(quickTimer);
   if (first.ok) return { ok: true, fix: await refineFix(geo, first.fix) };
   if (first.reason === 'denied') return { ok: false, reason: secure ? 'denied' : 'insecure' };
 
-  const second = await attempt(geo, GPS_QUICK_OPTIONS);
+  let second: DeviceFixResult = quickEarly ? await (quickEarly as Promise<DeviceFixResult>) : { ok: false, reason: 'unavailable' };
+  if (!second.ok) second = await attempt(geo, GPS_QUICK_OPTIONS);
   if (second.ok) return { ok: true, fix: await refineFix(geo, second.fix) };
   if (second.reason === 'denied') return { ok: false, reason: secure ? 'denied' : 'insecure' };
   return { ok: false, reason: first.reason === 'timeout' || second.reason === 'timeout' ? 'timeout' : second.reason };
@@ -233,6 +253,12 @@ export interface LocateSuccess {
   distanceKm: number;
   /** Ready to save: the place's name with the exact GPS coordinates. */
   location: OdishaCityLocation;
+  /** Big town or city the point lies in (e.g. Bhubaneswar for a point at Patia). */
+  town?: { en: string; hi: string; or: string };
+  /** Other villages / post offices close by, nearest first (to correct the name with one tap). */
+  nearby?: { place: PlaceLocation; distanceKm: number }[];
+  /** The point is outside India: the Panchang clock still shows IST. */
+  outsideIndia?: boolean;
 }
 
 export type LocateResult = LocateSuccess | { ok: false; reason: GpsFailReason };
@@ -241,8 +267,17 @@ export type LocateResult = LocateSuccess | { ok: false; reason: GpsFailReason };
 export async function locateMe(env?: DeviceEnv): Promise<LocateResult> {
   const res = await getDeviceFix(env);
   if (!res.ok) return res;
-  const { place, distanceKm } = await findNearestPanIndiaLocationAsync(res.fix.lat, res.fix.lon);
-  return { ok: true, fix: res.fix, place, distanceKm, location: buildGpsCityLocation(res.fix, place) };
+  const near = await findNearestPanIndiaLocationAsync(res.fix.lat, res.fix.lon);
+  return {
+    ok: true,
+    fix: res.fix,
+    place: near.place,
+    distanceKm: near.distanceKm,
+    location: buildGpsCityLocation(res.fix, near.place),
+    town: near.town,
+    nearby: near.nearby,
+    outsideIndia: near.outsideIndia,
+  };
 }
 
 /** How sure the phone is about the position. */
@@ -263,6 +298,28 @@ export function sunriseShiftSeconds(accuracyM: number | null, lat: number): numb
   if (accuracyM == null) return null;
   const kmPerDegLon = 111.32 * Math.max(0.05, Math.cos((lat * Math.PI) / 180));
   return ((accuracyM / 1000) / kmPerDegLon) * 240;
+}
+
+/**
+ * "Permission refused" help for a web browser (Vercel / phone browser): the browser, not the
+ * phone's app list, keeps the site's location permission, so "Settings → Apps → DivyaJyoti"
+ * would send the user to the wrong place.
+ */
+export const GPS_BROWSER_DENIED_HELP: Tri = {
+  or: 'ବ୍ରାଉଜର୍‌ର ଠିକଣା ଧାଡ଼ିରେ ଥିବା ତାଲା ଚିହ୍ନ ଦବାନ୍ତୁ → Permissions / Site settings → Location → "Allow" ବାଛନ୍ତୁ, ପେଜ୍ ପୁଣି ଖୋଲି ଦବାନ୍ତୁ। କିମ୍ବା ତଳୁ ନିଜ ସହର / PIN ବାଛନ୍ତୁ।',
+  hi: 'ब्राउज़र की पता-पट्टी में ताले के निशान पर दबाएँ → Permissions / Site settings → Location → "Allow" चुनें, पेज दोबारा खोलकर फिर दबाएँ। या नीचे से अपना शहर / पिनकोड चुनें।',
+  en: 'Tap the lock icon in the browser address bar → Permissions / Site settings → Location → Allow, reload the page and try again. Or pick your city / PIN below.',
+};
+
+/** True inside the DivyaJyoti Android app (its WebView exposes the location bridge). */
+export function isInAndroidApp(): boolean {
+  return typeof window !== 'undefined' && Boolean((window as Window & { AndroidLocationBridge?: unknown }).AndroidLocationBridge);
+}
+
+/** What-to-do text for a failure, fitted to where the app runs (Android app or a web browser). */
+export function gpsFailHelp(reason: GpsFailReason, inAndroidApp: boolean = isInAndroidApp()): Tri {
+  if (reason === 'denied' && !inAndroidApp) return GPS_BROWSER_DENIED_HELP;
+  return GPS_FAIL_TEXT[reason].help;
 }
 
 /** Title + what-to-do text for each failure, in all three languages. */

@@ -81,6 +81,7 @@ import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { localizeGeoText } from '../../core/geo/indiaOfflineSearch';
 import type { NavTab } from '../layout/navTab';
+import { loadKundaliLook, saveKundaliLook, type KundaliLook } from '../../core/jataka/kundaliLook';
 import {
   Compass, Sparkles, Award, Clock, ShieldCheck,
   BookOpen, Layers, Zap, Eye, Printer, HeartHandshake,
@@ -313,6 +314,9 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   });
 
   const userPickedChartStyleRef = useRef(false);
+  // Look of the phone page (owner's choice, 22 Dec 2026): Mandal default, kept on the phone.
+  const [kundaliLook, setKundaliLook] = useState<KundaliLook>(() => loadKundaliLook());
+  const L3 = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const [chartStyle, setChartStyle] = useState<'north' | 'south' | 'east' | 'west' | '3d'>(() =>
     inferRegionalChartStyle(selectedLocation.state?.en || '')
   );
@@ -958,7 +962,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       chakra: `${L('ଲଗ୍ନ', 'लग्न', 'Lagna')} ${bareRashi(chartData.ascendantSign)} • ${L('ଚନ୍ଦ୍ର', 'चन्द्र', 'Moon')} ${bareRashi(moon.sign)}`,
       bal: `${L('ସବୁଠୁ ବଳୀ', 'सबसे बली', 'Strongest')}: ${tGraha(chartData.shadbala.strongestPlanet)}`,
       dasha: `${tGraha(maha)} / ${tGraha(antar)}${sade ? ` • ${L('ସାଢ଼େସାତୀ', 'साढ़ेसाती', 'Sade Sati')}` : ''}`,
-      phal: `${formatNumber(chartData.yogas.length)} ${L('ଯୋଗ', 'योग', 'yogas')}${rajayogas ? ` • ${formatNumber(rajayogas)} ${L('ରାଜଯୋଗ', 'राजयोग', 'Rajayoga')}` : ''} • ${chartData.manglik.isManglik ? L('ମାଙ୍ଗଳିକ', 'मांगलिक', 'Manglik') : L('ମାଙ୍ଗଳିକ ନୁହେଁ', 'मांगलिक नहीं', 'Not Manglik')}`,
+      phal: `${formatNumber(chartData.yogas.length)} ${L('ଯୋଗ', 'योग', chartData.yogas.length === 1 ? 'yoga' : 'yogas')}${rajayogas ? ` • ${formatNumber(rajayogas)} ${L('ରାଜଯୋଗ', 'राजयोग', 'Rajayoga')}` : ''} • ${chartData.manglik.isManglik ? (chartData.manglik.fromLagna ? L('ମାଙ୍ଗଳିକ', 'मांगलिक', 'Manglik') : L('ମାଙ୍ଗଳିକ (ଚନ୍ଦ୍ରରୁ)', 'मांगलिक (चन्द्र से)', 'Manglik (from Moon)')) : L('ମାଙ୍ଗଳିକ ନୁହେଁ', 'मांगलिक नहीं', 'Not Manglik')}`,
       upay: gem ? `${L('ରତ୍ନ', 'रत्न', 'Gem')}: ${gem}` : undefined,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1575,6 +1579,22 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         onOpenMilan={onNavigate ? () => onNavigate('milan') : undefined}
         onSave={handleSaveToVault}
         toast={vaultToast}
+        look={kundaliLook}
+        onChangeLook={(lk) => {
+          setKundaliLook(lk);
+          saveKundaliLook(lk);
+        }}
+        chartData={detailsGiven ? chartData : undefined}
+        patrikaFacts={
+          detailsGiven
+            ? [
+                { label: L3('ଲଗ୍ନ', 'लग्न', 'Lagna'), value: tRashi(chartData.ascendantSign) },
+                { label: L3('ରାଶି', 'राशि', 'Moon sign'), value: tRashi(chartData.planets.Chandra.sign) },
+                { label: L3('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra'), value: `${tNakshatra(chartData.planets.Chandra.nakshatra)} ${formatNumber(chartData.planets.Chandra.pada)}` },
+                { label: L3('ଦଶା', 'दशा', 'Dasha'), value: `${tGraha(chartData.currentDasha.mahadasha)} / ${tGraha(chartData.currentDasha.antardasha)}` },
+              ]
+            : undefined
+        }
         chartSlot={
           detailsGiven ? (
             <KundaliOverviewDashboard

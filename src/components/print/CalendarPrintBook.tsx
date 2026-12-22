@@ -66,7 +66,7 @@ export const CoverPage: React.FC<CoverProps> = ({ ink, lang, owner, place, pictu
   // A home cover has no name band at the bottom, so its picture takes that room (no empty band)
   const box = coverBoxFor(owner.kind);
   return (
-    <div data-print-page="cover" style={{ ...page, padding: EDGE, background: ink.main }}>
+    <div data-no-translit="true" data-print-page="cover" style={{ ...page, padding: EDGE, background: ink.main }}>
       <div style={{ width: w, height: h, boxSizing: 'border-box', border: `4px solid ${ink.gold}`, borderRadius: 14, padding: 18, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, overflow: 'hidden', boxShadow: `inset 0 0 0 3px ${ink.main}, inset 0 0 0 5px ${ink.gold}` }}>
         <div style={{ height: 22, lineHeight: '22px', fontSize: 14, fontWeight: 700, color: ink.gold, whiteSpace: 'nowrap', letterSpacing: 0 }}>
           {owner.kind === 'shop' ? calendarWord : owner.kind === 'blank' ? '' : tri(lang, 'ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति वैदिक पंचांग', 'DivyaJyoti Vedic Panchang')}
@@ -353,7 +353,7 @@ export const BackPage: React.FC<{ ink: PrintInk; lang: PrintLang; owner: PrintOw
     }
 
     return (
-      <div data-print-page="back" data-print-back={design} style={{ ...page, padding: EDGE, background: ink.main }}>
+      <div data-no-translit="true" data-print-page="back" data-print-back={design} style={{ ...page, padding: EDGE, background: ink.main }}>
         <div style={{ width: w, height: PAGE_H - EDGE * 2, boxSizing: 'border-box', border: `4px solid ${ink.gold}`, borderRadius: 14, padding: pad, display: 'flex', flexDirection: 'column', alignItems: 'center', gap, color: '#ffffff', textAlign: 'center', overflow: 'hidden', boxShadow: `inset 0 0 0 3px ${ink.main}, inset 0 0 0 5px ${ink.gold}` }}>
           <div style={{ height: 24, fontSize: 18, lineHeight: '24px', fontWeight: 700, color: ink.gold }}>{tri(lang, 'ଶୁଭେଚ୍ଛା ସହିତ', 'शुभकामनाओं सहित', 'With best wishes from')}</div>
           {shop.logo && (
