@@ -42,8 +42,9 @@ Before launch: find the source and licence of the 22 state photos in `public/tex
 
 **Settings: new look built on `feature/settings-sky` (23 Dec 2026, owner's pick "1+3").** All faults of the check are put right (old dark windows, untrue words
 about sign-in and cloud sync, the second Acharya form, hidden sources, Odisha's tradition without a city). Not tried on a real phone yet: the six bells in a real
-notification, dragging the Sun with a finger, the photo from the phone's gallery. The purchase window (`PaidAccountCaptureModal`) and the PRO list keep their old
-look and old words ("100% ad-free", prices not decided); they are hidden while the app is free and are redone with the purchase path.
+notification, dragging the Sun with a finger, the photo from the phone's gallery. The purchase window (`PaidAccountCaptureModal`) keeps its old look (hidden while the app is free, redone with the purchase path).
+**True words, privacy page, deleting data: done on `feature/true-words` (23 Dec 2026).** The untrue words of the price list are gone, a built app opens nothing without a payment, and
+`/privacy-policy.html#delete` is the link for Play's data deletion question (no account in the app, so no separate page is asked for). `home/SevaMandala.tsx` is used by no page and still has old words.
 **Milan faults of the cloud report** (lost wedding days, sample couple's city, time box on wide screens): fixed on `feature/milan-fixes`, 23 Dec 2026. Still open from it: the welcome abroad mixes the phone's clock with the Indian sky.
 **Mala left over (cloud report, 23 Dec 2026):** three looks are in `main`. Not tried on a real phone: smoothness and heat in a long sitting (Tapovan is the heaviest), eyes-closed japa, vibration and sound. Open: an unfinished mala starts at 0 after the app is opened again; the Odia word under the count says rudraksha for every mala; the eyes-closed screen names the Space key on phones; ads are not built.
 

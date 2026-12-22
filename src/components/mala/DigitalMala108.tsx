@@ -1480,7 +1480,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                     <Flame className="w-3 h-3 text-dj-good" />
                     {tr('ସାଧନା ଫଳ', 'साधना फल', 'Spiritual Benefit')}
                   </div>
-                  <div className="text-xs text-dj-good font-semibold mt-0.5">{mBenefit}</div>
+                  <div className="text-xs text-dj-good font-semibold mt-0.5">{tr('ପରମ୍ପରାରେ କୁହାଯାଏ:', 'परंपरा में कहा गया है:', 'Tradition says:')} {mBenefit}</div>
                 </div>
               </div>
             )}

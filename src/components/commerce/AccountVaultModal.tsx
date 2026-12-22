@@ -6,13 +6,14 @@ import { Award, BookOpen, Check, Crown, Gift, ReceiptText, RotateCcw, Search, Sh
 import { useI18n } from '../../localization/i18n';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
-import { detectBillingChannel, hasProductionBillingConfigured } from '../../core/commerce/billingBridge';
+import { detectBillingChannel, hasProductionBillingConfigured, PURCHASE_NOT_READY, testPurchasesAllowed } from '../../core/commerce/billingBridge';
 import { entitlementService, type CommerceModalTab, type OpenCommerceModalDetail, type VaultKundaliProfile } from '../../core/commerce/entitlementService';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
 import {
   COMMERCIAL_PLANS,
   findPlanByPlayProductId,
   formatPlanPrice,
+  NOT_ON_SALE,
   getAllBillingPlans,
   getPlanBySku,
   type CommercialPlan,
@@ -103,6 +104,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
     try {
       const res = await entitlementService.purchasePlan(plan.sku, profileKey);
       if (res.success) setToast(L(`ଖୋଲିଗଲା: ${plan.title.or}`, `खुल गया: ${plan.title.hi}`, `Unlocked: ${plan.title.en}`));
+      else if (!res.cancelled && res.message === PURCHASE_NOT_READY.en) setToast(PURCHASE_NOT_READY[language]);
       else if (!res.cancelled && res.message) setToast(res.message);
     } finally {
       setBusySku(null);
@@ -148,8 +150,8 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
   const saved = state.vault.filter(
     (v) => !q || [v.nativeName, getLocalizedNativeName(v.nativeName, language), v.locName, v.relation || ''].some((x) => x.toLowerCase().includes(q)),
   );
-  const plans = (category === 'sachet' ? getAllBillingPlans() : COMMERCIAL_PLANS).filter((p) => p.category === category);
-  const sandbox = !hasProductionBillingConfigured();
+  const plans = (category === 'sachet' ? getAllBillingPlans() : COMMERCIAL_PLANS).filter((p) => p.category === category && !NOT_ON_SALE.has(p.sku));
+  const sandbox = testPurchasesAllowed() && !hasProductionBillingConfigured();
   const channel = detectBillingChannel(state.currency);
 
   const card = 'rounded-2xl border border-dj-line bg-dj-surface p-4';
@@ -368,7 +370,9 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
           ? L('ପେମେଣ୍ଟ Google Play ଦ୍ୱାରା ହୁଏ।', 'भुगतान Google Play से होता है।', 'Payment is made through Google Play.')
           : channel === 'web_razorpay'
             ? L('ପେମେଣ୍ଟ Razorpay ଦ୍ୱାରା ହୁଏ।', 'भुगतान Razorpay से होता है।', 'Payment is made through Razorpay.')
-            : L('ଏହା ପରୀକ୍ଷା ସଂସ୍କରଣ: ଏଠାରେ କୌଣସି ଟଙ୍କା କଟେ ନାହିଁ।', 'यह परीक्षण संस्करण है: यहाँ कोई पैसा नहीं कटता।', 'This is a test version: no money is charged here.')}
+            : !sandbox
+              ? PURCHASE_NOT_READY[language]
+              : L('ଏହା ପରୀକ୍ଷା ସଂସ୍କରଣ: ଏଠାରେ କୌଣସି ଟଙ୍କା କଟେ ନାହିଁ।', 'यह परीक्षण संस्करण है: यहाँ कोई पैसा नहीं कटता।', 'This is a test version: no money is charged here.')}
       </p>
     </>
   );

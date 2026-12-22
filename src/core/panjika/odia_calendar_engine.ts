@@ -164,7 +164,7 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
     traditionOr: 'ଶୁଦ୍ଧ ଖଗୋଳୀୟ ଦୃକ୍-ସିଦ୍ଧାନ୍ତ (୨୮ ରାଜ୍ୟ ଓ ୮ କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ)',
     authorityOr: 'ସର୍ବଭାରତୀୟ ଦୃକ୍ ଜ୍ୟୋତିଷ ମାନକ (Chitra-Paksha Lahiri)',
     methodologyOr: 'ସମଗ୍ର ଭାରତର ଯେକୌଣସି ସହରର ସଠିକ୍ ଅକ୍ଷାଂଶ-ଦ୍ରାଘିମା ଅନୁସାରେ ସୂର୍ଯ୍ୟୋଦୟ, ତିଥି, ନକ୍ଷତ୍ର ଓ ପର୍ବ ଗଣନା।',
-    descriptionOr: 'ଭାରତର ସମସ୍ତ ୨୮ ରାଜ୍ୟ ଓ ୮ କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ ପାଇଁ ଉପଯୁକ୍ତ ସର୍ବଭାରତୀୟ ବୈଜ୍ଞାନିକ ବୈଦିକ ପଞ୍ଚାଙ୍ଗ।',
+    descriptionOr: 'ଭାରତର ସମସ୍ତ ୨୮ ରାଜ୍ୟ ଓ ୮ କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ ପାଇଁ ସ୍ଥାନୀୟ ଅକ୍ଷାଂଶ-ଦ୍ରାଘିମା ଅନୁସାରେ ଖଗୋଳୀୟ ବୈଦିକ ପଞ୍ଚାଙ୍ଗ।',
     descriptionHi: 'भारत के सभी 28 राज्यों और 8 केंद्र शासित प्रदेशों के लिए खगोलीय वैदिक पंचांग।',
     descriptionEn: 'Astronomical Lahiri Chitra-Paksha Panchang valid across all 28 Indian States & 8 UTs based on local coordinates.',
     badgeColor: 'from-sky-500/20 to-indigo-500/20 text-sky-300 border-sky-500/40'
@@ -355,7 +355,7 @@ export function getPanjikaEditionMetaI18n(
       authorityHi: 'महाराष्ट्र, गुजरात एवं दक्षिण भारतीय अमांत पंचांग',
       traditionHi: 'अमावस्यांत (अमांत) चंद्र मास परंपरा',
       authorityEn: 'Amanta Panchang of Maharashtra, Gujarat & South India',
-      traditionEn: 'Authentic Amanta Lunar-Month Tradition (West & South India)'
+      traditionEn: 'Amanta Lunar-Month Tradition (West & South India)'
     },
     tamil_thirukanitha: {
       authorityHi: 'तमिल तिरुकणित पंचांगम् पद्धति (तमिलनाडु व पुदुचेरी)',

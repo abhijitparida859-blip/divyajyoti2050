@@ -199,6 +199,21 @@ export function hasProductionBillingConfigured(): boolean {
   return Boolean(env.VITE_RAZORPAY_KEY_ID || env.VITE_STRIPE_CHECKOUT_URL);
 }
 
+/** Said when this copy of the app has no way to take a payment. Nothing is opened then. */
+export const PURCHASE_NOT_READY = {
+  or: 'ଏଠାରେ ଏବେ କିଣିହେବ ନାହିଁ। କୌଣସି ଟଙ୍କା କଟିନାହିଁ।',
+  hi: 'यहाँ अभी ख़रीद नहीं हो सकती। कोई पैसा नहीं कटा।',
+  en: 'Buying is not possible here yet. No money was taken.',
+} as const;
+
+/**
+ * Opening a paid item without paying is only for the developer's own machine and the tests.
+ * A built app (website or APK) must never do it.
+ */
+export function testPurchasesAllowed(env: { DEV?: boolean; MODE?: string } = (import.meta as unknown as { env?: { DEV?: boolean; MODE?: string } }).env || {}): boolean {
+  return env.DEV === true || env.MODE === 'test';
+}
+
 // Consumable SKUs can be purchased multiple times (5-print packs + per-chart / per-certificate PDFs)
 export const CONSUMABLE_SKUS = new Set([
   'calendar_print_personal_5',
@@ -225,9 +240,9 @@ export const CONSUMABLE_SKUS = new Set([
  * Policy-Compliant Checkout Dispatcher:
  * - Inside Play Store Android APK -> strictly Google Play Billing v7 (15% Small Dev Program, supports UPI/GPay/PhonePe/Cards)
  * - On Web -> Razorpay UPI (INR) or Stripe (USD) with backend verification
- * - In Local Dev / Unconfigured Env -> Transparent Sandbox Mode for testing every tier end-to-end
+ * - No shop connected: only a developer's machine and the tests may go on; a built app refuses
  */
-export async function executeCheckout(req: BillingCheckoutRequest): Promise<BillingCheckoutResult> {
+export async function executeCheckout(req: BillingCheckoutRequest, mayTest = testPurchasesAllowed()): Promise<BillingCheckoutResult> {
   ensureNativeAndroidBridges();
   const channel = detectBillingChannel(req.currency);
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
@@ -320,7 +335,10 @@ export async function executeCheckout(req: BillingCheckoutRequest): Promise<Bill
     };
   }
 
-  // 4. Transparent Sandbox Preview (Local Dev / QA)
+  // 4. No shop is connected. In a built app nothing opens; only a developer's machine may go on.
+  if (!mayTest) {
+    return { success: false, channel, message: PURCHASE_NOT_READY.en };
+  }
   await new Promise((r) => setTimeout(r, 320));
   return {
     success: true,

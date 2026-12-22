@@ -75,9 +75,9 @@ export const COMMERCIAL_PLANS: CommercialPlan[] = [
     priceInr: 99,
     priceUsd: 4.99,
     title: {
-      or: 'ସମ୍ପୂର୍ଣ୍ଣ ୨୯-ପୃଷ୍ଠା ଜାତକ ଗ୍ରନ୍ଥ PDF',
-      hi: 'संपूर्ण २९-पृष्ठ जन्म कुण्डली ग्रंथ PDF',
-      en: '29-Page Full Life Kundali Grantha PDF',
+      or: 'ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଜାତକ ଗ୍ରନ୍ଥ PDF',
+      hi: 'संपूर्ण जीवन जन्म कुण्डली ग्रंथ PDF',
+      en: 'Full Life Kundali Grantha PDF',
     },
     subtitle: {
       or: '୧୮ ଅଧ୍ୟାୟ • ଜୀବନବ୍ୟାପୀ ଡାଉନଲୋଡ୍ • ବିନା ୱାଟରମାର୍କ',
@@ -85,7 +85,7 @@ export const COMMERCIAL_PLANS: CommercialPlan[] = [
       en: '18 Chapters • Lifetime Re-Download • Zero Watermark',
     },
     features: [
-      { or: 'ସମ୍ପୂର୍ଣ୍ଣ ୧୮ ଅଧ୍ୟାୟ + SVG ଗ୍ରାଫ୍ + ୩୬୫ ଦିନ ଫଳ', hi: 'सभी १८ अध्याय + SVG ग्राफ + ३६५ दिन फल', en: 'All 18 Chapters + SVG Graphs + 365-Day Outlook' },
+      { or: 'ସମ୍ପୂର୍ଣ୍ଣ ୧୮ ଅଧ୍ୟାୟ + ଗ୍ରାଫ୍ + ୩୬୫ ଦିନ', hi: 'सभी १८ अध्याय + ग्राफ + ३६५ दिन', en: 'All 18 Chapters + graphs + 365 days' },
       { or: 'ଭୂଲମ୍ବ ଓ ଭୂସମାନ୍ତର A4 ପ୍ରିଣ୍ଟ ଫିଟ୍', hi: 'पोर्ट्रेट व लैंडस्केप A4 प्रिंट फिट', en: 'Portrait & Landscape crisp A4 fit' },
     ],
   },
@@ -103,12 +103,12 @@ export const COMMERCIAL_PLANS: CommercialPlan[] = [
       en: '365-Day Yearly Varshaphala PDF',
     },
     subtitle: {
-      or: 'ଯେକୌଣସି ଚୟନିତ ବର୍ଷର ପ୍ରତିଦିନ ସ୍କୋର, ଦଶା ଓ ଉପାୟ',
-      hi: 'किसी भी चुने हुए वर्ष के हर दिन का स्कोर, दशा व उपाय',
-      en: 'Every single day score, Dasha & remedy for chosen year',
+      or: 'ଯେକୌଣସି ଚୟନିତ ବର୍ଷର ପ୍ରତିଦିନର ତାରା, ଚନ୍ଦ୍ର ସ୍ଥାନ, ତିଥି ଓ ଦଶା',
+      hi: 'किसी भी चुने हुए वर्ष के हर दिन की तारा, चंद्र स्थान, तिथि व दशा',
+      en: 'Tara, Moon place, Tithi and Dasha for every day of the chosen year',
     },
     features: [
-      { or: '୧୨ ମାସର ଦୈନିକ ଶୁଭ-ଅଶୁଭ ତାଲିକା', hi: '१२ माह की दैनिक शुभ-अशुभ तालिका', en: '12-month day-by-day auspiciousness ledger' },
+      { or: '୧୨ ମାସର ଦୈନିକ ଶୁଭ-ଅଶୁଭ ତାଲିକା', hi: '१२ माह की दैनिक शुभ-अशुभ तालिका', en: 'Good and other days of all 12 months' },
     ],
   },
   {
@@ -166,13 +166,13 @@ export const COMMERCIAL_PLANS: CommercialPlan[] = [
     priceInr: 499,
     priceUsd: 24.99,
     highlight: true,
-    badge: { or: 'ସର୍ବଶ୍ରେଷ୍ଠ • ୫୮% ରିହାତି', hi: 'सर्वश्रेष्ठ • ५८% बचत', en: 'BEST SELLER • SAVE 58%' },
+    badge: { or: '୫୮% ରିହାତି', hi: '५८% बचत', en: 'SAVE 58%' },
     title: { or: 'ଦିବ୍ୟଜ୍ୟୋତି PRO (ବାର୍ଷିକ)', hi: 'दिव्यज्योति PRO (वार्षिक)', en: 'DivyaJyoti PRO (Annual)' },
     subtitle: { or: 'ମାତ୍ର ₹୪୧/ମାସ • ବିନା ବିଜ୍ଞାପନ • ୧୫ ପରିବାର କୁଣ୍ଡଳୀ', hi: 'मात्र ₹४१/माह • विज्ञापन-मुक्त • १५ पारिवारिक कुण्डली', en: 'Only ₹41/mo • Ad-Free • 15 Family Profiles' },
     features: [
-      { or: '୧୦୦% ବିଜ୍ଞାପନ-ମୁକ୍ତ (Ad-Free) ସମ୍ପୂର୍ଣ୍ଣ ଆପ୍', hi: '१००% विज्ञापन-मुक्त (Ad-Free) संपूर्ण ऐप', en: '100% Ad-Free across every module' },
+      { or: 'ପୂରା ଆପରେ ବିଜ୍ଞାପନ ନାହିଁ', hi: 'पूरे ऐप में कोई विज्ञापन नहीं', en: 'No ads anywhere in the app' },
       { or: 'ସମସ୍ତ ୨୭ ଆଡଭାନ୍ସ ଜାତକ ବିଭାଗ (KP, ଜୈମିନୀ, ନାଡ଼ୀ, ଷଡ଼ବଳ, D1-D60)', hi: 'सभी २७ एडवांस जातक विभाग (KP, जैमिनी, नाड़ी, षड्बल, D1-D60)', en: 'All 27 Advance Astro Sections (KP, Jaimini, Nadi, Shadbala, D1-D60)' },
-      { or: 'ଅସୀମିତ A4 PDF ଗ୍ରନ୍ଥ (ସଂକ୍ଷିପ୍ତ, ୨୯-ପୃଷ୍ଠା ସମ୍ପୂର୍ଣ୍ଣ, ୩୬୫-ଦିନ, ମେଳକ)', hi: 'असीमित A4 PDF ग्रंथ (संक्षिप्त, २९-पृष्ठ पूर्ण, ३६५-दिन, मिलान)', en: 'Unlimited Watermark-Free A4 PDFs (Short, Full 29p, Year, Milan)' },
+      { or: 'ଅସୀମିତ A4 PDF ଗ୍ରନ୍ଥ (ସଂକ୍ଷିପ୍ତ, ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ, ୩୬୫-ଦିନ, ମେଳକ)', hi: 'असीमित A4 PDF ग्रंथ (संक्षिप्त, संपूर्ण जीवन, ३६५-दिन, मिलान)', en: 'Unlimited A4 PDFs without the stamp (Short, Full Life, Year, Milan)' },
       { or: '୧୫ଟି ପରିବାର କୁଣ୍ଡଳୀ ଭଲ୍ଟ + ୩୬୫-ଦିନ ବ୍ୟକ୍ତିଗତ ମୁହୂର୍ତ୍ତ ସନ୍ଧାନ', hi: '१५ पारिवारिक कुण्डली वॉल्ट + ३६५-दिन व्यक्तिगत मुहूर्त खोज', en: '15 Family Profiles Vault + 365-Day Personal Muhurta Finder' },
     ],
   },
@@ -238,7 +238,7 @@ export const COMMERCIAL_PLANS: CommercialPlan[] = [
     features: [
       { or: 'ପ୍ରତିଟି କୁଣ୍ଡଳୀ ଓ ମେଳକ PDF ରେ ନିଜ ଜ୍ୟୋତିଷ କେନ୍ଦ୍ରର ନାମ, ଲୋଗୋ, ଠିକଣା ଓ ଫୋନ୍', hi: 'प्रत्येक कुण्डली व मिलान PDF पर अपने केंद्र का नाम, लोगो, पता व फोन', en: 'Custom Studio Name, Logo, Address & Phone on every exported PDF' },
       { or: '୫୦୦+ ଗ୍ରାହକ କୁଣ୍ଡଳୀ ଭଲ୍ଟ + ଦ୍ରୁତ ସନ୍ଧାନ', hi: '५००+ क्लाइंट कुण्डली वॉल्ट + त्वरित खोज', en: '500+ Client Profiles Vault with instant search' },
-      { or: 'ସମସ୍ତ PRO ସୁବିଧା + ଅସୀମିତ ୨୯-ପୃଷ୍ଠା ଗ୍ରନ୍ଥ ଓ ୩୬୫-ଦିନ ମୁହୂର୍ତ୍ତ', hi: 'सभी PRO सुविधाएँ + असीमित २९-पृष्ठ ग्रंथ व ३६५-दिन मुहूर्त', en: 'Everything in PRO + unlimited commercial client PDFs' },
+      { or: 'ସମସ୍ତ PRO ସୁବିଧା + ଅସୀମିତ ଗ୍ରନ୍ଥ ଓ ୩୬୫-ଦିନ ମୁହୂର୍ତ୍ତ', hi: 'सभी PRO सुविधाएँ + असीमित ग्रंथ व ३६५-दिन मुहूर्त', en: 'Everything in PRO + unlimited commercial client PDFs' },
     ],
   },
   {
@@ -313,13 +313,13 @@ export const CALENDAR_PRINT_PACKS: CommercialPlan[] = [
       en: 'Personal Wall Calendar Print Pack (5 Prints)',
     },
     subtitle: {
-      or: '୧ ମାସ କିମ୍ବା ସମ୍ପୂର୍ଣ୍ଣ ୧୨ ମାସ • ପର୍ବପର୍ବାଣୀ ସୂଚୀ ଓ ଦିବ୍ୟଜ୍ୟୋତି ଅଫିସିଆଲ୍ ଲୋଗୋ',
-      hi: '१ माह या संपूर्ण १२ माह • पर्व-त्योहार सूची व दिव्यज्योति ऑफ़िशियल लोगो',
-      en: 'Single Month or Full 12-Month Year + Festivals Index + Official App Logo',
+      or: '୧ ମାସ କିମ୍ବା ସମ୍ପୂର୍ଣ୍ଣ ୧୨ ମାସ • ପର୍ବପର୍ବାଣୀ ସୂଚୀ',
+      hi: '१ माह या संपूर्ण १२ माह • पर्व-त्योहार सूची',
+      en: 'One month or the full 12 months, with the festival list',
     },
     features: [
       { or: '୫ ଥର ହାଇ-କ୍ୱାଲିଟି A4 କାନ୍ଥ କ୍ୟାଲେଣ୍ଡର ପ୍ରିଣ୍ଟ / PDF', hi: '५ बार हाई-क्वालिटी A4 वॉल कैलेंडर प्रिंट / PDF', en: '5 High-Resolution A4 Wall Calendar Prints / PDFs' },
-      { or: 'ଡ଼ାହାଣ ପାର୍ଶ୍ୱରେ ସମ୍ପୂର୍ଣ୍ଣ ପର୍ବପର୍ବାଣୀ ସୂଚୀ', hi: 'दाईं ओर संपूर्ण पर्व-त्योहार सूची', en: 'Right-hand Complete Monthly Festivals & Muhurta Index' },
+      { or: 'ପ୍ରତି ମାସର ପର୍ବପର୍ବାଣୀ ସୂଚୀ', hi: 'हर महीने की पर्व-त्योहार सूची', en: 'Festival list of every month' },
     ],
   },
   {
@@ -489,9 +489,9 @@ export const KUNDALI_PRINT_PACKS: CommercialPlan[] = [
     priceUsd: 1.49,
     badge: { or: 'ତୁରନ୍ତ ଡାଉନଲୋଡ୍', hi: 'तुरंत डाउनलोड', en: 'INSTANT PDF' },
     title: {
-      or: '୫-ପୃଷ୍ଠା ରଙ୍ଗୀନ ଜନ୍ମ କୁଣ୍ଡଳୀ PDF (ବିନା ବିଜ୍ଞାପନ)',
-      hi: '५-पृष्ठ रंगीन जन्म कुण्डली PDF (बिना विज्ञापन)',
-      en: '5-Page Royal Color Kundali PDF (Ad-Free)',
+      or: '୬-ପୃଷ୍ଠା ରଙ୍ଗୀନ ଜନ୍ମ କୁଣ୍ଡଳୀ PDF (ବିନା ବିଜ୍ଞାପନ)',
+      hi: '६-पृष्ठ रंगीन जन्म कुण्डली PDF (बिना विज्ञापन)',
+      en: '6-Page Colour Kundali PDF (Ad-Free)',
     },
     subtitle: {
       or: '୪ଟି ରାଜକୀୟ ରଙ୍ଗ ଥିମ୍ • ବିନା ବିଜ୍ଞାପନ • ଆଜୀବନ ପୁନଃ ଡାଉନଲୋଡ୍',
@@ -499,7 +499,7 @@ export const KUNDALI_PRINT_PACKS: CommercialPlan[] = [
       en: '4 Royal Color Themes • Zero Ads • Lifetime Re-Download',
     },
     features: [
-      { or: '୫-ପୃଷ୍ଠା ସମ୍ପୂର୍ଣ୍ଣ A4 ରଙ୍ଗୀନ କୁଣ୍ଡଳୀ (D1, D9, ଦଶା, ଯୋଗ ଓ ରତ୍ନ)', hi: '५-पृष्ठ संपूर्ण A4 रंगीन कुण्डली (D1, D9, दशा, योग व रत्न)', en: '5-Page Crisp A4 Color Kundali (D1, D9, Dasha, Yogas & Safe Gems)' },
+      { or: '୬-ପୃଷ୍ଠା A4 ରଙ୍ଗୀନ କୁଣ୍ଡଳୀ (କବର, D1, D9, ଦଶା, ଯୋଗ ଓ ବଳ)', hi: '६-पृष्ठ A4 रंगीन कुण्डली (कवर, D1, D9, दशा, योग व बल)', en: '6-page A4 colour Kundali (cover, D1, D9, Dasha, yogas and strength)' },
       { or: 'WhatsApp ଓ ପ୍ରିଣ୍ଟ ପାଇଁ ଉଚ୍ଚ-ଗୁଣବତ୍ତା PDF', hi: 'WhatsApp शेयर व प्रिंट हेतु हाई-क्वालिटी PDF', en: 'High-DPI Print & WhatsApp Ready PDF' },
     ],
   },
@@ -518,13 +518,13 @@ export const KUNDALI_PRINT_PACKS: CommercialPlan[] = [
       en: 'Pandit & Astro Shop Kundali Pack (5 Client Prints)',
     },
     subtitle: {
-      or: 'ଆପଣଙ୍କ ଜ୍ୟୋତିଷ କେନ୍ଦ୍ର ନାମ, ଫୋନ୍, ଠିକଣା ଓ QR ସହିତ ୫ଟି ଗ୍ରାହକ କୁଣ୍ଡଳୀ PDF (୫P ବା ୨୯P)',
-      hi: 'आपके ज्योतिष केंद्र के नाम, फ़ोन, पता व QR सहित ५ ग्राहक कुण्डली PDF (५P या २९P)',
-      en: '5 Client Kundali PDFs (5P or 29P Grantha) with Your Name, Phone, Address & QR',
+      or: 'ଆପଣଙ୍କ ଜ୍ୟୋତିଷ କେନ୍ଦ୍ର ନାମ, ଫୋନ୍, ଠିକଣା ଓ QR ସହିତ ୫ଟି ଗ୍ରାହକ କୁଣ୍ଡଳୀ PDF (ସଂକ୍ଷିପ୍ତ ବା ସମ୍ପୂର୍ଣ୍ଣ)',
+      hi: 'आपके ज्योतिष केंद्र के नाम, फ़ोन, पता व QR सहित ५ ग्राहक कुण्डली PDF (संक्षिप्त या संपूर्ण)',
+      en: '5 Client Kundali PDFs (short or full life) with Your Name, Phone, Address & QR',
     },
     features: [
-      { or: '୫ ଜଣ ଗ୍ରାହକଙ୍କ ସମ୍ପୂର୍ଣ୍ଣ ୨୯-ପୃଷ୍ଠା କିମ୍ବା ୫-ପୃଷ୍ଠା କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ (ମାତ୍ର ₹୨୦/କୁଣ୍ଡଳୀ)', hi: '५ ग्राहकों की संपूर्ण २९-पृष्ठ या ५-पृष्ठ कुण्डली प्रिंट (मात्र ₹२०/कुण्डली)', en: 'Print 5 Full 29-Page or 5-Page Client Kundalis (only ₹20/chart)' },
-      { or: 'ନିଜ କେନ୍ଦ୍ରର ନାମ, ଲୋଗୋ, ଫୋନ୍ ଓ ଦିବ୍ୟଜ୍ୟୋତି ପ୍ରମାଣିତ ମୋହର', hi: 'अपने केंद्र का नाम, लोगो, फ़ोन व दिव्यज्योति प्रमाणित मुहर', en: 'Custom Astrologer Header, Logo, WhatsApp QR + Certified DivyaJyoti Seal' },
+      { or: '୫ ଜଣ ଗ୍ରାହକଙ୍କ ସମ୍ପୂର୍ଣ୍ଣ କିମ୍ବା ସଂକ୍ଷିପ୍ତ କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ (ମାତ୍ର ₹୨୦/କୁଣ୍ଡଳୀ)', hi: '५ ग्राहकों की संपूर्ण या संक्षिप्त कुण्डली प्रिंट (मात्र ₹२०/कुण्डली)', en: 'Print 5 full or short client Kundalis (only ₹20/chart)' },
+      { or: 'ନିଜ କେନ୍ଦ୍ରର ନାମ, ଲୋଗୋ, ଫୋନ୍ ଓ QR', hi: 'अपने केंद्र का नाम, लोगो, फ़ोन व QR', en: 'Your own name, logo, phone and QR' },
     ],
   },
 ];
@@ -587,7 +587,7 @@ export const MILAN_PRINT_PACKS: CommercialPlan[] = [
     highlight: true,
     priceInr: 99,
     priceUsd: 4.99,
-    badge: { or: 'VIP 9:16 3D ଭିଡିଓ + କାର୍ଡ ପ୍ୟାକ୍', hi: 'VIP 9:16 3D वीडियो + ऑल कार्ड्स', en: 'BEST VALUE • 3D VIDEO + CARDS' },
+    badge: { or: 'VIP 9:16 3D ଭିଡିଓ + କାର୍ଡ ପ୍ୟାକ୍', hi: 'VIP 9:16 3D वीडियो + ऑल कार्ड्स', en: '3D VIDEO + CARDS' },
     title: {
       or: 'ରୟାଲ୍ ବିବାହ 9:16 3D ଭିଡିଓ + ସମ୍ପୂର୍ଣ୍ଣ କାର୍ଡ VIP ପ୍ୟାକ୍ (୧୮୦ ଦିନ)',
       hi: 'शाही विवाह 9:16 3D डोर वीडियो + ऑल कार्ड्स VIP सूट (१८० दिन)',
@@ -649,7 +649,7 @@ export const JAPA_PRINT_PACKS: CommercialPlan[] = [
     subtitle: {
       or: 'ଆପଣଙ୍କ ନାମ, ଗୋତ୍ର, ଜନ୍ମ ନକ୍ଷତ୍ର ଓ ଜପ ସଂଖ୍ୟା ସହିତ ବିନା ୱାଟରମାର୍କ A4 PDF',
       hi: 'आपके नाम, गोत्र, जन्म नक्षत्र व जप संख्या सहित बिना वॉटरमार्क A4 PDF',
-      en: 'Clean A4 Certificate with Name, Gotra, Nakshatra & Verified Mantra Count',
+      en: 'Clean A4 Certificate with Name, Gotra, Nakshatra & your own mantra count',
     },
     features: [
       { or: '୪ଟି ରାଜକୀୟ ରଙ୍ଗ ଥିମ୍ • WhatsApp ଓ ପ୍ରିଣ୍ଟ ଯୋଗ୍ୟ', hi: '४ शाही रंग थीम • WhatsApp शेयर व प्रिंट योग्य', en: '4 Royal Themes • High-DPI WhatsApp & Print Ready' },
@@ -670,8 +670,8 @@ export const JAPA_PRINT_PACKS: CommercialPlan[] = [
       en: '108 Japa Mala Sadhana Pro Pass (Lifetime)',
     },
     subtitle: {
-      or: 'ସମସ୍ତ ୬ ମାଳା ଥିମ୍ • 136.1Hz/432Hz ନାଦ • ନିଜ ସ୍ୱର 108× ଲୁପର୍ ଓ ଅସୀମିତ ଅନୁଷ୍ଠାନ',
-      hi: 'सभी ६ माला थीम • 136.1Hz/432Hz नाद • निज स्वर 108× लूपर व असीमित अनुष्ठान',
+      or: 'ସମସ୍ତ ୬ ମାଳା ଥିମ୍ • ମନ୍ଦିର ଧ୍ୱନି • ନିଜ ସ୍ୱର 108× ଲୁପର୍ ଓ ଅସୀମିତ ଅନୁଷ୍ଠାନ',
+      hi: 'सभी ६ माला थीम • मंदिर ध्वनि • निज स्वर 108× लूपर व असीमित अनुष्ठान',
       en: 'All 6 Sacred Mala Skins • Temple Soundscapes • Voice 108× Loop & Unlimited Vows',
     },
     features: [
@@ -690,16 +690,16 @@ export const MEDITATION_PRINT_PACKS: CommercialPlan[] = [
     durationDays: null,
     priceInr: 19,
     priceUsd: 0.99,
-    badge: { or: 'ଧ୍ୟାନ ସାଧନା ପ୍ରମାଣପତ୍ର', hi: 'ध्यान साधना प्रमाणपत्र', en: 'SADHANA DIPLOMA' },
+    badge: { or: 'ଧ୍ୟାନ ସାଧନା ପ୍ରମାଣପତ୍ର', hi: 'ध्यान साधना प्रमाणपत्र', en: 'MEDITATION CERTIFICATE' },
     title: {
-      or: '୨୧/୪୦-ଦିନ ଧ୍ୟାନ ସାଧନା ଡିପ୍ଲୋମା PDF (QR ମୋହର)',
-      hi: '२१/४०-दिन ध्यान साधना डिप्लोमा PDF (QR मुहर)',
-      en: '21/40-Day Verified Dhyana Sadhana Diploma PDF',
+      or: '୨୧/୪୦-ଦିନ ଧ୍ୟାନ ସାଧନା ପ୍ରମାଣପତ୍ର PDF',
+      hi: '२१/४०-दिन ध्यान साधना प्रमाणपत्र PDF',
+      en: '21/40-Day Meditation Certificate PDF',
     },
     subtitle: {
       or: 'ସାଧକଙ୍କ ନାମ, ସହର, ମୋଟ ଧ୍ୟାନ ମିନିଟ୍, ପ୍ରାଣାୟାମ ଓ ନକ୍ଷତ୍ର ଆଶୀର୍ବାଦ ସହିତ କ୍ଲିନ୍ A4 PDF',
       hi: 'साधक के नाम, शहर, कुल ध्यान मिनट, प्राणायाम व नक्षत्र आशीर्वाद सहित क्लीन A4 PDF',
-      en: 'Clean A4 Certificate with Name, City, Total Meditation Minutes, Breathwork & QR Seal',
+      en: 'Clean A4 Certificate with Name, City, Total Meditation Minutes, Breathwork & QR',
     },
     features: [
       { or: '୪ଟି ରାଜକୀୟ ରଙ୍ଗ ଥିମ୍ • WhatsApp ସେୟାର୍ ଓ A4 ପ୍ରିଣ୍ଟ ଯୋଗ୍ୟ', hi: '४ शाही रंग थीम • WhatsApp शेयर व A4 प्रिंट योग्य', en: '4 Royal Themes • WhatsApp & Crisp A4 Print Ready' },
@@ -720,8 +720,8 @@ export const MEDITATION_PRINT_PACKS: CommercialPlan[] = [
       en: 'Dhyana, Sleep Fade-Out & Dual-Layer Nature Mixer Pack',
     },
     subtitle: {
-      or: 'ବର୍ଷା, ଗଙ୍ଗା ପ୍ରବାହ, ତାନପୁରା, ତ୍ରାତକ ଅଗ୍ନି/ଶ୍ରୀଯନ୍ତ୍ର ୩ଡି ଓ ସମସ୍ତ ୧୨ ସୋଲଫେଜିଓ ସ୍ୱର',
-      hi: 'वर्षा, गंगा प्रवाह, तानपुरा, त्राटक अग्नि/श्रीयंत्र ३डी व सभी १२ सोलफेजियो स्वर',
+      or: 'ବର୍ଷା, ଗଙ୍ଗା ପ୍ରବାହ, ତାନପୁରା, ତ୍ରାତକ ଅଗ୍ନି/ଶ୍ରୀଯନ୍ତ୍ର ୩ଡି ଓ ସବୁ ସ୍ୱର',
+      hi: 'वर्षा, गंगा प्रवाह, तानपुरा, त्राटक अग्नि/श्रीयंत्र ३डी व सभी स्वर',
       en: 'Rain, Ganga Flow, Tanpura + Trataka Flame/Sri Yantra 3D + Sleep Auto-Fade',
     },
     features: [
@@ -737,20 +737,20 @@ export const MEDITATION_PRINT_PACKS: CommercialPlan[] = [
     durationDays: null,
     priceInr: 49,
     priceUsd: 2.99,
-    badge: { or: 'କୁଣ୍ଡଳୀ ଗ୍ରହ-ଶାନ୍ତି ନାଦ', hi: 'कुण्डली ग्रह-शांति नाद', en: 'GRAHA SOUND RX' },
+    badge: { or: 'କୁଣ୍ଡଳୀ ଗ୍ରହ-ଶାନ୍ତି ନାଦ', hi: 'कुण्डली ग्रह-शांति नाद', en: 'GRAHA MEDITATION' },
     title: {
-      or: 'ଜନ୍ମ କୁଣ୍ଡଳୀ ନବଗ୍ରହ ଧ୍ୱନି ଚିକିତ୍ସା ଓ ଚକ୍ର ରିପୋର୍ଟ PDF',
-      hi: 'जन्म कुण्डली नवग्रह ध्वनि चिकित्सा व चक्र रिपोर्ट PDF',
-      en: 'Kundali Graha-Shanti 9-Planet Sound Therapy & Chakra Rx PDF',
+      or: 'ଜନ୍ମ କୁଣ୍ଡଳୀ ନବଗ୍ରହ ଧ୍ୟାନ ଓ PDF',
+      hi: 'जन्म कुण्डली नवग्रह ध्यान व PDF',
+      en: 'Kundali Graha Meditation for 9 Planets + PDF',
     },
     subtitle: {
-      or: 'ଆପଣଙ୍କ ଜନ୍ମ ରାଶି, ନକ୍ଷତ୍ର ଓ ଷଡ଼ବଳ ଅନୁସାରେ ସୂର୍ଯ୍ୟ-ଚନ୍ଦ୍ର-ଶନି-ରାହୁ ନାଦ ଓ A4 ପ୍ରେସକ୍ରିପସନ୍ PDF',
-      hi: 'आपकी जन्म राशि, नक्षत्र व षड्बल अनुसार सूर्य-चंद्र-शनि-राहु नाद व A4 प्रिंट PDF',
-      en: 'Personalized Cosmic Octave frequencies matched to your chart + Printable Chakra Rx PDF',
+      or: 'ଆପଣଙ୍କ ଜନ୍ମ ରାଶି, ନକ୍ଷତ୍ର ଓ ଷଡ଼ବଳ ଅନୁସାରେ ସୂର୍ଯ୍ୟ-ଚନ୍ଦ୍ର-ଶନି-ରାହୁ ମନ୍ତ୍ର, ସ୍ୱର ଓ A4 PDF',
+      hi: 'आपकी जन्म राशि, नक्षत्र व षड्बल अनुसार सूर्य-चंद्र-शनि-राहु मंत्र, स्वर व A4 PDF',
+      en: 'Mantras and tones of the 9 grahas, picked from your chart, with an A4 PDF',
     },
     features: [
-      { or: 'ସମସ୍ତ ୯ ଗ୍ରହ ଶାନ୍ତି ସ୍ୱର (126.22Hz–221.23Hz) ଓ ବିଶେଷ ପ୍ରାଣାୟାମ ସୂଚୀ', hi: 'सभी ९ ग्रह शांति स्वर (126.22Hz–221.23Hz) व विशेष प्राणायाम सूची', en: 'All 9 Graha Cosmic Frequencies + Tailored Breath Routine' },
-      { or: 'ବ୍ୟକ୍ତିଗତ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ ରିପୋର୍ଟ PDF (ଆଜୀବନ ଅନଲକ୍)', hi: 'व्यक्तिगत ग्रह-शांति ध्यान रिपोर्ट PDF (आजीवन अनलॉक)', en: 'Personal Graha-Shanti Dhyana Prescription PDF (Lifetime)' },
+      { or: '୯ ଗ୍ରହର ମନ୍ତ୍ର ଓ ସ୍ୱର ଓ ବିଶେଷ ପ୍ରାଣାୟାମ ସୂଚୀ', hi: '९ ग्रहों के मंत्र, स्वर व विशेष प्राणायाम सूची', en: 'Mantras and tones of all 9 grahas + a breath routine' },
+      { or: 'ବ୍ୟକ୍ତିଗତ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ ରିପୋର୍ଟ PDF (ଆଜୀବନ ଅନଲକ୍)', hi: 'व्यक्तिगत ग्रह-शांति ध्यान रिपोर्ट PDF (आजीवन अनलॉक)', en: 'Your own Graha meditation PDF (Lifetime)' },
     ],
   },
 ];
@@ -826,6 +826,18 @@ export const PALM_PRINT_PACKS: CommercialPlan[] = [
     ],
   },
 ];
+
+/**
+ * Items that no page of the app gives any more, or that have no price yet (all palm prices are
+ * undecided; the 9:16 year pass was replaced by Greetings VIP). They stay known, so an old purchase
+ * is still read, but the price list must not offer them.
+ */
+export const NOT_ON_SALE: ReadonlySet<string> = new Set([
+  'royal_video_annual_501',
+  'palm_cert_19',
+  'palm_studio_29',
+  'palm_couple_kundali_49',
+]);
 
 export function getAllBillingPlans(): CommercialPlan[] {
   return [

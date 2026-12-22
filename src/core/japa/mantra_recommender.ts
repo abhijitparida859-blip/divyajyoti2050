@@ -204,9 +204,9 @@ export function recommendMantrasForToday(sig: TodayAstroSignals): MantraRecommen
   if (recs.length < 3 && sig.natalPlanet) {
     const pLbl = GRAHA_NAMES[sig.natalPlanet];
     push(findGrahaMantra(sig.natalPlanet), {
-      or: `ଆପଣଙ୍କ ଜନ୍ମ ରାଶି / ନକ୍ଷତ୍ର ସ୍ୱାମୀ ${pLbl.or} — ବ୍ୟକ୍ତିଗତ କୁଣ୍ଡଳୀ ଶାନ୍ତି ଓ ବଳ ବୃଦ୍ଧି ପାଇଁ ବିଶେଷ ଉପାୟ।`,
-      hi: `आपकी जन्म राशि / नक्षत्र स्वामी ${pLbl.hi} — व्यक्तिगत कुण्डली बल एवं शांति हेतु उत्तम जप।`,
-      en: `Synced to your Janma Graha ${pLbl.en} — personal Vedic remedy to strengthen your natal chart.`,
+      or: `ଆପଣଙ୍କ ଜନ୍ମ ରାଶି / ନକ୍ଷତ୍ର ସ୍ୱାମୀ ${pLbl.or} — ପରମ୍ପରାରେ ଏହି ଗ୍ରହ ପାଇଁ ଏହି ମନ୍ତ୍ର ଜପ କରାଯାଏ।`,
+      hi: `आपकी जन्म राशि / नक्षत्र स्वामी ${pLbl.hi} — परंपरा में इस ग्रह के लिए यही मंत्र जपा जाता है।`,
+      en: `${pLbl.en} is the lord of your birth sign or star. By tradition this is the mantra chanted for it.`,
     }, 'sadhana');
   }
 

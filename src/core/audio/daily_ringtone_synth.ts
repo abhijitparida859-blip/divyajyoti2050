@@ -87,11 +87,11 @@ export const RINGTONE_CATALOG: RingtoneMeta[] = [
     id: 'om_resonance',
     durationSec: 3.1,
     title: {
-      en: '7. Vedic 432Hz Om Chime',
-      hi: '७. वैदिक ४३२Hz ॐ नाद',
-      or: '୭. ବୈଦିକ ୪୩୨Hz ଓଁ ନାଦ',
+      en: '7. Om Chime',
+      hi: '७. ॐ नाद',
+      or: '୭. ଓଁ ନାଦ',
     },
-    mood: { en: 'Meditative 432Hz', hi: 'ध्यान नाद', or: 'ଧ୍ୟାତ୍ମିକ ୪୩୨Hz' },
+    mood: { en: 'Meditative', hi: 'ध्यान नाद', or: 'ଧ୍ୟାନ ନାଦ' },
   },
   {
     id: 'starlight_lofi',

@@ -1432,7 +1432,7 @@ export const VEDIC_WATCH_LOGOS: VedicWatchLogo[] = [
     categoryLabelEn: 'Celestial Astro',
     taglineOr: 'ଦ୍ୱାଦଶ ରାଶି କ୍ରାନ୍ତିବୃତ୍ତ, ପ୍ରାଚୀନ ସୁବର୍ଣ୍ଣ ଯନ୍ତ୍ର ଓ ବୈଦିକ କାଳଗଣନା',
     taglineHi: 'द्वादश राशि क्रांतिवृत्त व प्राचीन स्वर्ण वैदिक एस्ट्रोलेब',
-    taglineEn: 'Authentic 12-Rashi ecliptic astrolabe rete in burnished gold & ebony',
+    taglineEn: '12-Rashi ecliptic astrolabe rete in burnished gold & ebony',
     brandTop: 'KĀLACHAKRA',
     brandSub: 'VEDIC ASTROLABE',
     caseStyle: 'obsidian_gold',
