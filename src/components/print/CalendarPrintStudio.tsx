@@ -40,7 +40,7 @@ import { SevaBadge } from '../layout/SevaIcons';
 import { BookScreen } from '../book/BookScreen';
 import { BottomSheet } from '../ui/BottomSheet';
 import { DetailScreen } from '../ui/DetailScreen';
-import { BigPage, PAGE_H, PAGE_W, PICTURE_BOX, PicturePage, SLIPS_PER_PAGE, SlipsPage, type PrintOwner } from './CalendarPrintPages';
+import { BigPage, PAGE_H, PAGE_W, PICTURE_BOX, PicturePage, pictureSafe, SLIPS_PER_PAGE, SlipsPage, type PrintOwner } from './CalendarPrintPages';
 import { BackPage, CoverPage, NotesPage, YearGlancePage, coverBoxFor, type FamilyDate } from './CalendarPrintBook';
 import { KIND_LABEL, loadTithiYaad, tithiYaadForYear } from '../../core/family/tithiYaad';
 import { DesignSketch, OwnerCard, ShopBatchCard, Switch } from './PrintStudioParts';
@@ -72,7 +72,9 @@ import {
 import { RegionalPage } from './CalendarPrintRegional';
 import { AgentPage } from './CalendarPrintAgent';
 import { capturePage } from '../../core/ui/capturePage';
-import { birdScenePicture, cropPicture, readPicture, toPaper } from './printPictures';
+import { birdScenePicture, cropPicture, loadImage, readPicture, toPaper } from './printPictures';
+import { PhotoFocusCard } from './PhotoFocusCard';
+import { CENTRE_FOCUS, findPhotoFocus, type PhotoFocus } from '../../core/photo/photoFocus';
 
 type OwnerKind = PrintOwner['kind'];
 type Action = 'save' | 'share' | 'print' | 'photo';
@@ -306,9 +308,38 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
 
   // ── Picture ──
   const [photo, setPhoto] = useState<string | null>(null);
-  const [focus, setFocus] = useState(0.35);
+  const [photoSize, setPhotoSize] = useState({ w: 1, h: 1 });
+  const [focus, setFocus] = useState<PhotoFocus>(CENTRE_FOCUS);
+  const [photoZoom, setPhotoZoom] = useState(1);
+  const [looking, setLooking] = useState(false);
+  const found = useRef<PhotoFocus>(CENTRE_FOCUS);
   const [cropped, setCropped] = useState<Record<string, string>>({});
+  const coverBoxName = prefs.kind === 'home' ? 'coverHome' : prefs.kind === 'shop' ? 'coverShop' : 'cover';
   const coverBox = coverBoxFor(prefs.kind);
+  const photoAsk = useRef(0);
+  /** Reads the photo, then finds its faces (or its main part) once; the user can move it afterwards. */
+  const takePhoto = async (file: File) => {
+    const ask = ++photoAsk.current;
+    try {
+      const url = await readPicture(file, 2000);
+      const img = await loadImage(url);
+      if (ask !== photoAsk.current) return;
+      setPhotoSize({ w: img.naturalWidth, h: img.naturalHeight });
+      setPhotoZoom(1);
+      setLooking(true);
+      setFocus(CENTRE_FOCUS);
+      setPhoto(url);
+      const best = await findPhotoFocus(img);
+      if (ask !== photoAsk.current) return;
+      found.current = best;
+      setFocus((now) => (now.kind === 'mine' ? now : best));
+      setLooking(false);
+    } catch {
+      if (ask === photoAsk.current) setLooking(false);
+      badPicture();
+    }
+  };
+  const agentSides = `${owner.kind === 'shop' && owner.shop.logo ? 1 : 0}${owner.kind === 'shop' && owner.shop.photo ? 1 : 0}`;
   useEffect(() => {
     if (!photo) {
       setCropped({});
@@ -316,20 +347,17 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     }
     let live = true;
     const t = window.setTimeout(async () => {
-      const [picture, big, regional, agent, cover] = await Promise.all([
-        cropPicture(photo, PICTURE_BOX.picture.w, PICTURE_BOX.picture.h, focus),
-        cropPicture(photo, PICTURE_BOX.big.w, PICTURE_BOX.big.h, focus),
-        cropPicture(photo, PICTURE_BOX.regional.w, PICTURE_BOX.regional.h, focus),
-        cropPicture(photo, PICTURE_BOX.agent.w, PICTURE_BOX.agent.h, focus),
-        cropPicture(photo, coverBox.w, coverBox.h, focus),
-      ]);
+      const cut = (box: keyof typeof PICTURE_BOX) => cropPicture(photo, PICTURE_BOX[box].w, PICTURE_BOX[box].h, focus, pictureSafe(box, owner), photoZoom);
+      const [picture, big, regional, agent, cover] = await Promise.all([cut('picture'), cut('big'), cut('regional'), cut('agent'), cut(coverBoxName)]);
       if (live) setCropped({ picture, big, regional, agent, cover });
     }, 120);
     return () => {
       live = false;
       window.clearTimeout(t);
     };
-  }, [photo, focus, coverBox]);
+    // `owner` is new on every draw; of it only the shop's two side pictures matter here
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photo, focus, photoZoom, coverBoxName, agentSides]);
   const pictureFor = (m: number, d: PrintDesignId = design): string => {
     if (!isPageDesign(d)) return '';
     if (photo) return cropped[d] || '';
@@ -947,28 +975,30 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
                         const file = e.target.files?.[0];
                         e.target.value = '';
                         if (!file) return;
-                        try {
-                          setPhoto(await readPicture(file, 2000));
-                        } catch {
-                          badPicture();
-                        }
+                        await takePhoto(file);
                       }}
                     />
                   </label>
                   {photo && (
                     <>
-                      <label className="block text-sm font-semibold">
-                        {L('ଫଟୋର କେଉଁ ଅଂଶ ଦେଖାଯିବ', 'फ़ोटो का कौन सा हिस्सा दिखे', 'Which part of the photo shows')}
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={Math.round(focus * 100)}
-                          data-testid="print-photo-focus"
-                          onChange={(e) => setFocus(Number(e.target.value) / 100)}
-                          className="h-11 w-full accent-[rgb(var(--dj-accent))]"
-                        />
-                      </label>
+                      <PhotoFocusCard
+                        language={language}
+                        formatNumber={(n) => String(formatNumber(n))}
+                        photo={photo}
+                        size={photoSize}
+                        focus={focus}
+                        zoom={photoZoom}
+                        busy={looking}
+                        box={PICTURE_BOX[design]}
+                        safe={pictureSafe(design, owner)}
+                        onFocus={setFocus}
+                        onZoom={setPhotoZoom}
+                        onAuto={() => {
+                          setFocus(found.current);
+                          setPhotoZoom(1);
+                        }}
+                        buttonClass={rowButtonClass}
+                      />
                       <button type="button" onClick={() => setPhoto(null)} className={`${rowButtonClass} w-full`}>
                         {L('ଆପ୍‌ର ଚିତ୍ର ରଖନ୍ତୁ', 'ऐप का चित्र रखें', 'Use the app’s picture')}
                       </button>

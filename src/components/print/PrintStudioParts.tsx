@@ -6,7 +6,7 @@ import { MONTH_NAMES } from '../calendar/calendarShared';
 import { Segments, cardClass, rowButtonClass } from '../calendar/calendarUi';
 import type { PrintOwner } from './CalendarPrintPages';
 import type { PrintDesignId, PrintLang } from './calendarPrint';
-import { readPicture } from './printPictures';
+import { readPicture, readShopPhoto } from './printPictures';
 
 export const Switch: React.FC<{ label: string; note?: string; on: boolean; onChange: (v: boolean) => void; testId: string }> = ({ label, note, on, onChange, testId }) => (
   <button type="button" role="switch" aria-checked={on} data-testid={testId} onClick={() => onChange(!on)} className="flex min-h-[3.25rem] w-full items-center gap-3 py-1.5 text-left cursor-pointer">
@@ -138,7 +138,11 @@ export const OwnerCard: React.FC<OwnerCardProps> = (p) => {
   const picture = async (file: File | undefined, field: 'logo' | 'photo') => {
     if (!file) return;
     try {
-      p.onChange({ [field]: await readPicture(file, 320, 0.85) });
+      if (field === 'logo') p.onChange({ logo: await readPicture(file, 320, 0.85) });
+      else {
+        const { whole, near } = await readShopPhoto(file, 360, 0.85);
+        p.onChange(near ? { photo: near, photoOther: whole } : { photo: whole, photoOther: '' });
+      }
     } catch {
       p.onBadPicture();
     }
@@ -285,13 +289,19 @@ export const OwnerCard: React.FC<OwnerCardProps> = (p) => {
                       />
                     </label>
                     {shop[f] && (
-                      <button type="button" onClick={() => p.onChange({ [f]: '' })} className="min-h-[2.75rem] w-full text-sm font-semibold text-dj-bad cursor-pointer">
+                      <button type="button" onClick={() => p.onChange(f === 'logo' ? { logo: '' } : { photo: '', photoOther: '' })} className="min-h-[2.75rem] w-full text-sm font-semibold text-dj-bad cursor-pointer">
                         {L('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove')}
                       </button>
                     )}
                   </div>
                 ))}
               </div>
+              {shop.photo && shop.photoOther && (
+                <button type="button" data-testid="print-shop-photo-swap" onClick={() => p.onChange({ photo: shop.photoOther, photoOther: shop.photo })} className={`${rowButtonClass} w-full`}>
+                  <img src={shop.photoOther} alt="" className="h-8 w-8 rounded object-contain" />
+                  {L('ଫଟୋର ଏହି ରୂପ ଲଗାନ୍ତୁ', 'फ़ोटो का यह रूप लगाएँ', 'Use this cut of the photo')}
+                </button>
+              )}
               <div className="flex gap-2">
                 <button type="button" data-testid="print-shop-done" onClick={() => p.onEditing(false)} className="inline-flex min-h-[2.75rem] flex-1 items-center justify-center rounded-2xl bg-dj-accent px-3 text-sm font-semibold text-dj-on-accent cursor-pointer">
                   {L('ହୋଇଗଲା', 'हो गया', 'Done')}
