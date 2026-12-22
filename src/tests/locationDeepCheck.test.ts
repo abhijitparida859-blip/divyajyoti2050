@@ -29,6 +29,12 @@ const PINS: [pin: string, name: string, lat: number, lon: number, km: number][] 
   ['249301', 'Devprayag', 30.146, 78.598, 8],
   ['518345', 'Mantralayam', 15.941, 77.428, 8],
   ['737139', 'Ravangla', 27.307, 88.364, 5],
+  // Block towns whose own office has no point in the source.
+  ['754132', 'Raghunathpur', 20.367, 86.15, 3],
+  ['754139', 'Erasama', 20.203, 86.408, 3],
+  ['754225', 'Rajnagar', 20.572, 86.714, 3],
+  ['768106', 'Rairakhol', 21.07, 84.34, 4],
+  ['793121', 'Mawphlang', 25.45, 91.76, 4],
 ];
 
 describe('Location deep check: PIN points', () => {
