@@ -9,8 +9,8 @@ import { isUpiId } from '../commerce/acharyaBrand';
  * The owner's UPI ID and the name their bank shows for it. While either is empty the feature is
  * hidden everywhere: no tile, no settings row, no search hit.
  */
-export const SUPPORT_UPI_ID = '';
-export const SUPPORT_PAYEE_NAME = '';
+export const SUPPORT_UPI_ID = 'parida.149@superyes';
+export const SUPPORT_PAYEE_NAME = 'Mr. Abhijit Parida';
 
 export interface SupportPayee {
   upiId: string;
