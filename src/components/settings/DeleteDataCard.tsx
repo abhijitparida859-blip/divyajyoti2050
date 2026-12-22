@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
+import { saveAll } from '../../core/storage/bigStore';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { sendNativeAlarms } from '../../core/todo/nativeAlarms';
 import { syncDailyReminders } from '../../core/daily/dailyReminders';
@@ -67,7 +68,8 @@ export const DeleteDataCard: React.FC<{ language: Language; onBackup: () => void
           data-testid="delete-local-data-confirm"
           onClick={() => {
             deleteEverything(language);
-            window.location.reload();
+            // The big store is emptied a moment later: open the app afresh only then.
+            void Promise.race([saveAll(), new Promise((ok) => window.setTimeout(ok, 4000))]).then(() => window.location.reload());
           }}
           className="min-h-[3rem] cursor-pointer rounded-xl border border-dj-bad px-2 text-sm font-semibold text-dj-bad"
         >

@@ -4,10 +4,11 @@
 //  Nothing here is made up for the user: names, dates, times and places start blank,
 //  a ceremony only gets a date that follows from the wedding date the user picked, and
 //  a time only when the user types one (the Pheras take the Lagna time they set).
-//  The draft stays on the phone (localStorage), never on a server.
+//  The draft stays on the phone, never on a server.
 // ============================================================================
 import { fitsInQr } from '../qr/offlineQrGenerator';
 import type { Language } from '../../localization/i18n';
+import { bigStore } from '../storage/bigStore';
 
 export type VivahOccasion = 'vivah' | 'sagai' | 'save_date' | 'reception';
 export type VivahLookId = 'jharokha' | 'rajwadi' | 'pastel' | 'alpana' | 'mandir' | 'pattachitra' | 'mahal' | 'phool' | 'photo';
@@ -255,7 +256,7 @@ export function saveInvite(inv: VivahInvite): void {
 
 export function loadPhoto(): string {
   try {
-    const v = storage()?.getItem(VIVAH_PHOTO_KEY) || '';
+    const v = bigStore.getItem(VIVAH_PHOTO_KEY) || '';
     return v.startsWith('data:image/') ? v : '';
   } catch {
     return '';
@@ -264,10 +265,8 @@ export function loadPhoto(): string {
 
 export function savePhoto(dataUrl: string): void {
   try {
-    const s = storage();
-    if (!s) return;
-    if (dataUrl) s.setItem(VIVAH_PHOTO_KEY, dataUrl);
-    else s.removeItem(VIVAH_PHOTO_KEY);
+    if (dataUrl) bigStore.setItem(VIVAH_PHOTO_KEY, dataUrl);
+    else bigStore.removeItem(VIVAH_PHOTO_KEY);
   } catch {
     /* too big to keep: it still shows until the screen closes */
   }

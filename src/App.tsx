@@ -9,6 +9,7 @@ import { FirstLaunchSetup } from './components/onboarding/FirstLaunchSetup';
 import { isFirstLaunchSetupNeeded } from './core/ui/firstLaunch';
 import { AppTour } from './components/onboarding/AppTour';
 import { ShareSheet } from './components/common/ShareSheet';
+import { StorageNotice } from './components/common/StorageNotice';
 import { ZoomLens } from './components/common/ZoomLens';
 import { TravelLocationBanner } from './components/layout/TravelLocationBanner';
 import { LocationGuessBanner } from './components/layout/LocationGuessBanner';
@@ -537,6 +538,9 @@ const MainAppContent: React.FC = () => {
 
       {/* A finished PDF, picture or video waits here for the tap that opens the list of apps */}
       <ShareSheet />
+
+      {/* Something could not be saved (phone full): said once, with "Save again" */}
+      <StorageNotice />
 
       {/* Press and hold anywhere: a magnifying glass */}
       <ZoomLens />

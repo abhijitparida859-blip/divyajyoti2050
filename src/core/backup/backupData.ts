@@ -4,6 +4,9 @@
 // unlock anything and never brings back a stale cache. Own audio files (recorded mantras, own
 // alarm tones) stay on the phone: they are too large for a quick backup.
 
+import { BIG_KEYS, VAULT_KEY, bigStore, bigStoreReady, isBigList, joinLists, loadBigList, saveBigList } from '../storage/bigStore';
+import { COMMERCE_KEY } from '../commerce/commerceParts';
+
 export const BACKUP_APP = 'divyajyoti';
 export const BACKUP_FORMAT = 1;
 
@@ -98,8 +101,8 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
 
 export const BACKUP_KEYS: readonly string[] = BACKUP_GROUPS.flatMap((g) => g.keys);
 
-/** Kept in the purchase store; only this list (saved Kundalis) is the user's own data. */
-export const COMMERCE_KEY = 'divyajyoti_commerce_v1';
+/** The purchase record; an older version kept the saved Kundalis inside it. */
+export { COMMERCE_KEY };
 
 /** One saved Kundali of the vault, as the purchase store keeps it. */
 export interface VaultEntry {
@@ -128,7 +131,26 @@ function store(): Store | null {
   }
 }
 
+/** Big values live in the big store (photos as records of their own); a backup holds them whole. */
+function readValue(s: Store, k: string): string | null {
+  if (!bigStoreReady()) return s.getItem(k);
+  if (isBigList(k)) {
+    const list = loadBigList(k);
+    return list.length ? JSON.stringify(list) : null;
+  }
+  return bigStore.getItem(k) ?? s.getItem(k);
+}
+
+function writeValue(s: Store, k: string, v: string): void {
+  if (bigStoreReady() && isBigList(k)) {
+    const list = JSON.parse(v) as unknown;
+    if (Array.isArray(list)) saveBigList(k, list as { id: string }[]);
+  } else if (BIG_KEYS.includes(k)) bigStore.setItem(k, v);
+  else s.setItem(k, v);
+}
+
 function readVault(s: Store): VaultEntry[] {
+  if (bigStoreReady()) return loadBigList<VaultEntry>(VAULT_KEY);
   try {
     const raw = s.getItem(COMMERCE_KEY);
     const v = raw ? (JSON.parse(raw) as { vault?: unknown }).vault : null;
@@ -144,7 +166,7 @@ export function buildBackup(now: Date = new Date()): BackupFile {
   const data: Record<string, string> = {};
   if (s) {
     for (const k of BACKUP_KEYS) {
-      const v = s.getItem(k);
+      const v = readValue(s, k);
       if (typeof v === 'string') data[k] = v;
     }
   }
@@ -156,6 +178,9 @@ export function backupSummary(b: Pick<BackupFile, 'data' | 'vault'>): { groups: 
   const groups = BACKUP_GROUPS.filter((g) => g.keys.some((k) => k in b.data) || (g.id === 'kundali' && b.vault.length > 0)).map((g) => g.id);
   return { groups, vault: b.vault.length };
 }
+
+/** Longer than anything the app saves (20 shops with all their pictures are about 10 million). */
+const MAX_VALUE = 60_000_000;
 
 /** Checks a file read back from Drive. Returns null when it is not a DivyaJyoti backup. */
 export function parseBackup(text: string): BackupFile | null {
@@ -173,10 +198,10 @@ export function parseBackup(text: string): BackupFile | null {
   const data: Record<string, string> = {};
   for (const [k, v] of Object.entries(r.data)) {
     // Only keys this app knows as the user's own; anything else in the file is ignored.
-    if (allowed.has(k) && typeof v === 'string' && v.length < 4_000_000) data[k] = v;
+    if (allowed.has(k) && typeof v === 'string' && v.length < MAX_VALUE) data[k] = v;
   }
   const vault = Array.isArray(r.vault)
-    ? r.vault.filter((x): x is VaultEntry => !!x && typeof x === 'object' && typeof (x as VaultEntry).id === 'string').slice(0, 200)
+    ? r.vault.filter((x): x is VaultEntry => !!x && typeof x === 'object' && typeof (x as VaultEntry).id === 'string')
     : [];
   return { app: BACKUP_APP, format: r.format, createdAt: typeof r.createdAt === 'string' ? r.createdAt : '', data, vault };
 }
@@ -184,6 +209,7 @@ export function parseBackup(text: string): BackupFile | null {
 /**
  * Puts a backup back on this phone. Saved values are replaced by the backup's; saved Kundalis
  * are added to the ones already here (same id: the backup's copy wins). Purchases stay as they are.
+ * Wait for saveAll() (core/storage/bigStore.ts) before the app is loaded again.
  */
 export function applyBackup(b: BackupFile): { keys: number; vault: number } {
   const s = store();
@@ -191,14 +217,17 @@ export function applyBackup(b: BackupFile): { keys: number; vault: number } {
   let keys = 0;
   for (const [k, v] of Object.entries(b.data)) {
     try {
-      s.setItem(k, v);
+      writeValue(s, k, v);
       keys++;
     } catch {
       /* storage full: the rest still goes in */
     }
   }
   let vault = 0;
-  if (b.vault.length) {
+  if (b.vault.length && bigStoreReady()) {
+    saveBigList(VAULT_KEY, joinLists(b.vault, loadBigList<VaultEntry>(VAULT_KEY)));
+    vault = b.vault.length;
+  } else if (b.vault.length) {
     try {
       const raw = s.getItem(COMMERCE_KEY);
       const state = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
