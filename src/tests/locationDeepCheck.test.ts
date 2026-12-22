@@ -120,6 +120,8 @@ describe('Location deep check: GPS names', () => {
       [16.5062, 80.648, 'Vijayawada', 'NTR'],
       [19.2183, 72.9781, 'Thane', 'Thane'],
       [28.5706, 77.3272, 'Noida', 'Gautam Buddha Nagar'],
+      // The town has many offices, but India Post gives it no point; a village post office is nearer.
+      [20.364, 86.153, 'Raghunathpur', 'Jagatsinghpur'],
     ] as const) {
       const p = await at(lat, lon);
       expect(`${p.name.en} / ${p.district?.en}`, `${lat},${lon}`).toBe(`${name} / ${district}`);

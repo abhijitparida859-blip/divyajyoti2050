@@ -13,8 +13,8 @@ export const POST_OFFICE_META = {
   "rows": 165627,
   "pins": 19578,
   "offices": 165508,
-  "officesWithOwnPoint": 104674,
-  "officesAtPinCentre": 52740,
+  "officesWithOwnPoint": 104675,
+  "officesAtPinCentre": 52739,
   "officesAtDistrictCentre": 8094,
   "droppedSharedPoints": 31721,
   "droppedFarPoints": 7640,
@@ -16638,7 +16638,7 @@ export const POST_OFFICE_DATA: string = `110001|279|286268|772066||New Delhi~h0,
 754120|565|202791|862677|d|Atharbanki Rly Colony~sd
 754130|485|203754|860730||Sompur~s0,0;Alando@565~b-86,-77;Arilo~b171,-53;Bodhapur~b-28,210;Damodarpur~b433,-450;Jasapada~b328,-288;Kosida~b397,-326;Praharrajpur~b39,391
 754131|485|204244|860894||Kishorenagar~s0,0;Ayatpur~b0,0;Barda~b138,-531;Khentalo~b-270,445;Purunahat Sasan~b62,222;Samitanga~b38,438;Tarito~b192,-192;Totapada~b-141,569
-754132|565|203212|861824||Raghunathpur~sp;Adheikul~b0,0;Alla~b-269,-234;Gadama~bp;Gothina~b130,-388;Purana Odapada~b361,21;Sadeipur~b-1311,468;Samanga~b-129,-192
+754132|565|203514|861507||Raghunathpur~s0,0;Adheikul~b-302,317;Alla~b-571,83;Gadama~bp;Gothina~b-172,-71;Purana Odapada~b59,338;Sadeipur~b-1613,785;Samanga~b-431,125
 754133|565|203719|861446||Tarpur~s0,0;Jaipur~b-334,1183;Nuapada~b-469,1368;Patenigaon~b-158,555
 754134|564|203778|862601||Tyandakura~s0,0;Babujang@485~b124,-461;Benirampur@485~b199,-80;Bhagabanpur~b533,518;Dharibil@485~b20,-185;Gadijanga@485~b305,47;Korua~b228,726;Kudanagari~b368,380;Kusumandal Gopinathpur@485~b212,-456;Lankapada@565~b-197,466;Narada~b-102,238;Nischintasasan~b197,403;Putling~b153,237;Sana Adhanga~b198,533;Talakusuma~b93,687;Tentol~b93,599;Uttarkul@485~b118,-289
 754135|565|203587|862606||Krishnanandapur~s0,0;Bishanpur~bp;Kadamchhanda@564~bp
