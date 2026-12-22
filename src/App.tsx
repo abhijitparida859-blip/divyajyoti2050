@@ -10,6 +10,9 @@ import { isFirstLaunchSetupNeeded } from './core/ui/firstLaunch';
 import { AppTour } from './components/onboarding/AppTour';
 import { ShareSheet } from './components/common/ShareSheet';
 import { StorageNotice } from './components/common/StorageNotice';
+import { BackupHint } from './components/settings/BackupHint';
+import { BackupSheet } from './components/settings/BackupSheet';
+import { useAutoBackup } from './core/backup/autoBackup';
 import { ZoomLens } from './components/common/ZoomLens';
 import { TravelLocationBanner } from './components/layout/TravelLocationBanner';
 import { LocationGuessBanner } from './components/layout/LocationGuessBanner';
@@ -161,6 +164,8 @@ const MainAppContent: React.FC = () => {
   });
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
+  useAutoBackup();
   const [setupOpen, setSetupOpen] = useState(false);
 
   useEffect(() => {
@@ -550,6 +555,10 @@ const MainAppContent: React.FC = () => {
 
       {/* "Your place is not set" while the saved place is only a stand-in (first launch "Choose later") */}
       <LocationGuessBanner enabled={!setupOpen && !tourOpen && isAppTourDone()} />
+
+      {/* "Kept only on this phone": once, after the first saved Kundali, couple, reading or family date */}
+      <BackupHint enabled={!setupOpen && !tourOpen && !settingsOpen && !backupOpen && isAppTourDone()} page={activeTab} onOpen={() => setBackupOpen(true)} />
+      <BackupSheet open={backupOpen} onClose={() => setBackupOpen(false)} />
 
       {/* Mandatory Account Data Gate Triggered Automatically Whenever Guest Buys Paid Plan */}
       <PaidAccountCaptureModal />

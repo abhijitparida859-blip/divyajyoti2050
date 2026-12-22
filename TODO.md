@@ -40,6 +40,14 @@ The new Panchang first screen "Jeevant Aakash" is in `main` (22 Dec 2026).
 Settings, with every tool in them, get a design of the same level: open each tool, show design pictures, wait for the pick, build.
 Before launch: find the source and licence of the 22 state photos in `public/textures/shrines` that name none (3D temple), or replace them.
 
+**Settings check (23 Dec 2026, looked at only, nothing changed yet; design pictures first, then the owner's pick).** Weak: "My name and photo"
+(`WelcomeOnboardingModal`: old dark window, the first emblem is an empty box, "Puri, Odisha" when no city is picked, "Good morning" at 1 am, names a
+three-line menu that is gone) and "My account" (`AccountVaultModal`: old dark window, says cloud sync although there is none, "Sign in" with Google or
+"Phone OTP" checks nothing, a sandbox button users can see, a second older Acharya form beside Acharya Studio, invites counted even when the share
+window is closed and with a link that is dead in the Android app, sources and licences hidden there instead of in About; India Post is not named).
+Panchang tradition shows Odisha's while no city is picked. The rest (language, city, colours, text, lens, page turn, 3D, notes, sound, backup, delete, feedback, about) works.
+**Mala left over (cloud report, 23 Dec 2026):** three looks are in `main`. Not tried on a real phone: smoothness and heat in a long sitting (Tapovan is the heaviest), eyes-closed japa, vibration and sound. Open: an unfinished mala starts at 0 after the app is opened again; the Odia word under the count says rudraksha for every mala; the eyes-closed screen names the Space key on phones; ads are not built.
+
 ## Order of work (owner's yes, 20 Dec 2026)
 
 **LOCATION: checked deeply and merged (22 Dec 2026).** Second round on `feature/town-points` (built on `feature/support-on`, the owner's UPI ID): Raghunathpur and 1,165 other head offices stand in their own town; checked on the owner's phone (GPS, support card, back, alarm with the screen off) and merged on their yes, 22 Dec 2026, together with Android 16. PIN points, districts, search, GPS names, first launch,
@@ -59,7 +67,8 @@ One page is finished before the next begins. Details of each piece are in the li
 ## Work left before launch (details)
 1. **Test Drive backup on a real phone** (Settings → Backup). OAuth is set up; no code change was
    needed for Android. A Web client id (`VITE_GOOGLE_CLIENT_ID`) is needed only for backup in the
-   browser version.
+   browser version. Since 23 Dec 2026 (branch `feature/drive-backup`) it also runs by itself once a day,
+   keeps older copies and is offered on a new phone; tried with the real Drive on the owner's phone (saved, listed, read back, quiet permission works).
 2. ~~More muhurats (audit point 16)~~: done 19 Dec 2026, branch `feature/more-muhurats`. Added:
    land / house purchase, Mundan, Karnavedha; vehicle and naming days corrected. Still open, only
    with a published list to compare: Annaprashana and Vidyarambha (tried, several wrong days, so left
@@ -105,7 +114,7 @@ One page is finished before the next begins. Details of each piece are in the li
    couple is started; none on the birth form, dosha pages, PDF or while a card is made or sent; none for who has a pass.
    Later: remove the old wedding invite inside Greetings (owner leans to removing it, ask once before).
    Acharya Studio is new on `feature/acharya-studio` (own page with photo, services, QR, signature; after the Milan merge).
-   Left: the same page in the Kundali PDF (with the Kundali page work), the details in the Drive backup.
+   Left: the same page in the Kundali PDF (with the Kundali page work), (the details are in the Drive backup since 23 Dec 2026).
    Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026). Names (typed or spoken) show spellings to tap, same date; the mic and the voice typing window still need a check on a real phone.
    First page of Kundali Milan is new on the same branch (20 Dec 2026): the high-effort check is done (gun numbers, unknown birth time, saved couples, wedding card of a second couple); merged into `main` on 21 Dec 2026.
    Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.

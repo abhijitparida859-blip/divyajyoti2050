@@ -4,14 +4,14 @@
 // unlock anything and never brings back a stale cache. Own audio files (recorded mantras, own
 // alarm tones) stay on the phone: they are too large for a quick backup.
 
-import { BIG_KEYS, VAULT_KEY, bigStore, bigStoreReady, isBigList, joinLists, loadBigList, saveBigList } from '../storage/bigStore';
-import { COMMERCE_KEY } from '../commerce/commerceParts';
+import { BIG_KEYS, COMMERCE_PICTURES_KEY, VAULT_KEY, bigStore, bigStoreReady, isBigList, joinLists, loadBigList, saveBigList } from '../storage/bigStore';
+import { COMMERCE_KEY, ownProfileOf, parsePictures, splitCommerce, withOwnProfile, withPictures, type OwnProfile } from '../commerce/commerceParts';
 
 export const BACKUP_APP = 'divyajyoti';
 export const BACKUP_FORMAT = 1;
 
 export interface BackupGroup {
-  id: 'settings' | 'planner' | 'mala' | 'dhyan' | 'kundali' | 'milan' | 'studio' | 'family';
+  id: 'settings' | 'planner' | 'mala' | 'dhyan' | 'kundali' | 'milan' | 'palm' | 'studio' | 'family';
   name: { or: string; hi: string; en: string };
   keys: readonly string[];
 }
@@ -37,6 +37,8 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
       'divyajyoti_book_places_v1',
       'divyajyoti_bell_ringtone_v1',
       'divyajyoti_daily_notif_prefs_v1',
+      'divyajyoti_crash_reports_v1',
+      'divyajyoti_location_is_guess_v1',
     ],
   },
   {
@@ -65,6 +67,8 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
       'divyajyoti_anushthana_vows_v1',
       'divyajyoti_custom_guru_mantras_v1',
       'divyajyoti_japa_daily_history_v1',
+      'divyajyoti_japa_today_by_mantra_v1',
+      'divyajyoti_mala_sounds_v1',
     ],
   },
   {
@@ -81,6 +85,11 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
     id: 'milan',
     name: { or: 'ବିବାହ ମିଳନ ଓ ନିମନ୍ତ୍ରଣ', hi: 'विवाह मिलान व निमंत्रण', en: 'Marriage match and invitation' },
     keys: ['divyajyoti_milan_saved_v1', 'divyajyoti_milan_state_v3', 'divyajyoti_vivah_invite_v1', 'divyajyoti_vivah_photo_v1', 'divyajyoti_name_spellings_v1', 'divyajyoti_milan_look_v1'],
+  },
+  {
+    id: 'palm',
+    name: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm readings' },
+    keys: ['divyajyoti_palm_readings_v2', 'divyajyoti_palm_hand_v1', 'divyajyoti_palm_sound_v1', 'divyajyoti_palm_autoshot_v1'],
   },
   {
     id: 'studio',
@@ -120,9 +129,11 @@ export interface BackupFile {
   data: Record<string, string>;
   /** Saved Kundalis (the vault). */
   vault: VaultEntry[];
+  /** Name and photo, Acharya Studio, shop details: typed by the user, nothing about purchases. */
+  profile?: OwnProfile;
 }
 
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 function store(): Store | null {
   try {
@@ -143,9 +154,10 @@ function readValue(s: Store, k: string): string | null {
 }
 
 function writeValue(s: Store, k: string, v: string): void {
-  if (bigStoreReady() && isBigList(k)) {
+  if (isBigList(k)) {
     const list = JSON.parse(v) as unknown;
-    if (Array.isArray(list)) saveBigList(k, list as { id: string }[]);
+    // Saved couples, readings and shops of this phone stay; the backup's are added to them.
+    if (Array.isArray(list)) saveBigList(k, joinLists(list as { id: string }[], loadBigList(k)));
   } else if (BIG_KEYS.includes(k)) bigStore.setItem(k, v);
   else s.setItem(k, v);
 }
@@ -161,6 +173,15 @@ function readVault(s: Store): VaultEntry[] {
   }
 }
 
+function readProfile(s: Store): OwnProfile {
+  try {
+    const state = JSON.parse(s.getItem(COMMERCE_KEY) || '{}') as Record<string, unknown>;
+    return ownProfileOf(bigStoreReady() ? withPictures(state, parsePictures(bigStore.getItem(COMMERCE_PICTURES_KEY))) : state);
+  } catch {
+    return {};
+  }
+}
+
 /** Everything of the user's own on this phone, ready to save as one file. */
 export function buildBackup(now: Date = new Date()): BackupFile {
   const s = store();
@@ -171,12 +192,63 @@ export function buildBackup(now: Date = new Date()): BackupFile {
       if (typeof v === 'string') data[k] = v;
     }
   }
-  return { app: BACKUP_APP, format: BACKUP_FORMAT, createdAt: now.toISOString(), data, vault: s ? readVault(s) : [] };
+  return { app: BACKUP_APP, format: BACKUP_FORMAT, createdAt: now.toISOString(), data, vault: s ? readVault(s) : [], profile: s ? readProfile(s) : {} };
+}
+
+/** Values the user made, not settings the app saves by itself. */
+const MADE_KEYS = [
+  'divyajyoti_vedic_tasks', 'divyajyoti_malas', 'divyajyoti_anushthana_vows_v1', 'divyajyoti_custom_guru_mantras_v1',
+  'divyajyoti_japa_daily_history_v1', 'dj_sadhana_v1', 'divyajyoti_kundali_last_v1', 'divyajyoti_milan_saved_v1',
+  'divyajyoti_vivah_invite_v1', 'divyajyoti_poster_profile_v1', 'divyajyoti_print_shops_v1', 'divyajyoti_tithi_yaad_v1',
+  'divyajyoti_vrat_kept_v1', 'divyajyoti_palm_readings_v2',
+];
+/** Nothing in it that would be missed: a new or just emptied phone. */
+export function isEmptyBackup(b: BackupFile): boolean {
+  if (b.vault.length) return false;
+  return !MADE_KEYS.some((k) => b.data[k] && !['[]', '{}', '0', 'null'].includes(b.data[k]));
+}
+
+/** How many things a loss of the phone would take along. */
+export interface Counts {
+  kundali: number;
+  couples: number;
+  palm: number;
+  family: number;
+  tasks: number;
+}
+const listLength = (raw: string | null | undefined): number => {
+  try {
+    const v = JSON.parse(raw || '[]') as unknown;
+    return Array.isArray(v) ? v.length : 0;
+  } catch {
+    return 0;
+  }
+};
+export function countsOf(b: Pick<BackupFile, 'data' | 'vault'>): Counts {
+  return {
+    kundali: b.vault.length,
+    couples: listLength(b.data.divyajyoti_milan_saved_v1),
+    palm: listLength(b.data.divyajyoti_palm_readings_v2),
+    family: listLength(b.data.divyajyoti_tithi_yaad_v1),
+    tasks: listLength(b.data.divyajyoti_vedic_tasks),
+  };
+}
+/** The same for this phone, without building the whole file. */
+export function countsHere(): Counts {
+  const s = store();
+  if (!s) return { kundali: 0, couples: 0, palm: 0, family: 0, tasks: 0 };
+  return {
+    kundali: readVault(s).length,
+    couples: loadBigList('divyajyoti_milan_saved_v1').length,
+    palm: loadBigList('divyajyoti_palm_readings_v2').length,
+    family: listLength(s.getItem('divyajyoti_tithi_yaad_v1')),
+    tasks: listLength(s.getItem('divyajyoti_vedic_tasks')),
+  };
 }
 
 /** Which parts of the app have something in a backup (for the screen). */
-export function backupSummary(b: Pick<BackupFile, 'data' | 'vault'>): { groups: BackupGroup['id'][]; vault: number } {
-  const groups = BACKUP_GROUPS.filter((g) => g.keys.some((k) => k in b.data) || (g.id === 'kundali' && b.vault.length > 0)).map((g) => g.id);
+export function backupSummary(b: Pick<BackupFile, 'data' | 'vault' | 'profile'>): { groups: BackupGroup['id'][]; vault: number } {
+  const groups = BACKUP_GROUPS.filter((g) => g.keys.some((k) => k in b.data) || (g.id === 'kundali' && b.vault.length > 0) || (g.id === 'studio' && !!b.profile?.acharyaBranding?.studioName)).map((g) => g.id);
   return { groups, vault: b.vault.length };
 }
 
@@ -204,12 +276,12 @@ export function parseBackup(text: string): BackupFile | null {
   const vault = Array.isArray(r.vault)
     ? r.vault.filter((x): x is VaultEntry => !!x && typeof x === 'object' && typeof (x as VaultEntry).id === 'string')
     : [];
-  return { app: BACKUP_APP, format: r.format, createdAt: typeof r.createdAt === 'string' ? r.createdAt : '', data, vault };
+  return { app: BACKUP_APP, format: r.format, createdAt: typeof r.createdAt === 'string' ? r.createdAt : '', data, vault, profile: ownProfileOf(r.profile) };
 }
 
 /**
- * Puts a backup back on this phone. Saved values are replaced by the backup's; saved Kundalis
- * are added to the ones already here (same id: the backup's copy wins). Purchases stay as they are.
+ * Puts a backup back on this phone. Saved values are replaced by the backup's; saved Kundalis,
+ * couples, palm readings and shops are added to the ones already here (same id: the backup's copy wins). Purchases stay as they are.
  * Wait for saveAll() (core/storage/bigStore.ts) before the app is loaded again.
  */
 export function applyBackup(b: BackupFile): { keys: number; vault: number } {
@@ -222,6 +294,21 @@ export function applyBackup(b: BackupFile): { keys: number; vault: number } {
       keys++;
     } catch {
       /* storage full: the rest still goes in */
+    }
+  }
+  // A place the user picked comes back as picked, a stand-in as a stand-in.
+  if (b.data.divyajyoti_active_city_v1 && !b.data.divyajyoti_location_is_guess_v1) s.removeItem('divyajyoti_location_is_guess_v1');
+  if (b.profile && Object.keys(b.profile).length) {
+    try {
+      const state = withOwnProfile(JSON.parse(s.getItem(COMMERCE_KEY) || '{}') as Record<string, unknown>, b.profile);
+      if (bigStoreReady()) {
+        const { slim, pictures } = splitCommerce(state);
+        bigStore.setItem(COMMERCE_PICTURES_KEY, JSON.stringify({ ...parsePictures(bigStore.getItem(COMMERCE_PICTURES_KEY)), ...pictures }));
+        // splitCommerce leaves the Kundalis out; a record that still holds them stays whole.
+        s.setItem(COMMERCE_KEY, JSON.stringify(Array.isArray(state.vault) && state.vault.length ? state : slim));
+      } else s.setItem(COMMERCE_KEY, JSON.stringify(state));
+    } catch {
+      /* the other data still goes in */
     }
   }
   let vault = 0;

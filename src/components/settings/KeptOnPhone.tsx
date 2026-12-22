@@ -2,6 +2,7 @@ import React from 'react';
 import { HardDrive } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import { localDigits } from '../../core/daily/dailyCommon';
+import { lastBackupAt } from '../../core/backup/googleDrive';
 import { VAULT_KEY, bigStoreReady, bigStoreSize, loadBigList } from '../../core/storage/bigStore';
 
 /** What is kept on this phone, in plain counts. Nothing while the big store is not in use. */
@@ -28,6 +29,11 @@ export const KeptOnPhone: React.FC<{ language: Language }> = ({ language }) => {
             ? `${some.map(([c, name]) => `${n(c)} ${name}`).join(' · ')} · ${mb < 0.1 ? L('୦.୧ MB ରୁ କମ୍', '०.१ MB से कम', 'under 0.1 MB') : `${n(mb.toFixed(1))} MB`}`
             : L('ଏପର୍ଯ୍ୟନ୍ତ କିଛି ନାହିଁ', 'अभी कुछ नहीं', 'Nothing yet')}
         </span>
+        {some.length > 0 && !lastBackupAt() && (
+          <span className="mt-0.5 block text-sm leading-snug text-dj-accent" data-testid="settings-kept-only">
+            {L('କେବଳ ଏହି ଫୋନରେ। ଆପ୍ ହଟାଇଲେ ଚାଲିଯିବ।', 'सिर्फ़ इसी फ़ोन में। ऐप हटाने पर चला जाएगा।', 'Only on this phone. Lost if the app is removed.')}
+          </span>
+        )}
       </span>
     </div>
   );

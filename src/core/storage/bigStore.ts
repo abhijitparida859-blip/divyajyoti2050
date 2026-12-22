@@ -65,6 +65,8 @@ function local(): Storage | null {
 }
 
 export const bigStoreReady = (): boolean => map !== null;
+/** Saved things are in the big store, but it did not open this time: lists look empty and are not. */
+export const bigStoreUnreadable = (): boolean => map === null && local()?.getItem(IN_USE_KEY) === '1';
 /** True while this localStorage value must stay whole, because its big parts are not written yet. */
 export const stillInLocal = (key: string): boolean => waiting.has(key);
 
