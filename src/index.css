@@ -257,6 +257,34 @@ html[data-dj-motion='calm'] .dj-diya-flame { animation: none; }
 @media (prefers-reduced-motion: reduce) { .dj-diya-flame { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .dj-sky-cloud { animation: none; } }
 
+/* First launch (language, place): the morning colours of the welcome screen, whatever the theme.
+   The place picker opened from there carries the same class. */
+.dj-sunrise {
+  --dj-bg: 255 247 237;
+  --dj-surface: 255 255 255;
+  --dj-surface-2: 255 236 224;
+  --dj-line: 238 214 206;
+  --dj-text: 67 32 79;
+  --dj-muted: 112 80 120;
+  --dj-accent: 186 62 38;
+  --dj-accent-2: 214 110 20;
+  --dj-on-accent: 255 255 255;
+  --dj-danger: 170 30 30;
+  --dj-good: 4 110 80;
+  --dj-bad: 180 20 60;
+  --dj-info: 3 95 150;
+}
+.dj-sunrise-cta {
+  background: linear-gradient(90deg, #ffc365, #ffa06a 55%, #ff8b86);
+  color: #3b1235;
+  box-shadow: 0 8px 18px rgba(255, 143, 122, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.dj-sunrise-sheet { background: linear-gradient(#fffaf1, #fff4ea 60%, #ffe9e0); }
+@keyframes djSunriseUp { from { transform: translateY(48px); opacity: 0; } to { transform: none; opacity: 1; } }
+.dj-sunrise-in { animation: djSunriseUp 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+html[data-dj-motion='calm'] .dj-sunrise-in { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dj-sunrise-in { animation: none; } }
+
 /* No rubber-band / pull bounce past the ends of the page: it only showed an empty band. */
 html, body { overscroll-behavior-y: none; }
 

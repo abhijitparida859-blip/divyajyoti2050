@@ -38,55 +38,141 @@
     <!-- Welcome screen: shown before the app's code loads, so there is never a white flash.
          main.tsx (core/ui/welcomeSplash.ts) fills in today's tithi and hides it. -->
     <style>
-      #dj-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;
-        background:radial-gradient(120% 70% at 50% 40%,#3a1656 0%,#1d0b33 45%,#0d0519 100%);color:#f6e7c1;
-        font-family:'Noto Sans Devanagari','Noto Sans Oriya','Outfit',sans-serif;text-align:center;padding:24px;
+      /* The river at sunrise ("Pratham Kiran"). Shared by this screen and by components/onboarding/SunriseScene.tsx
+         (language and place steps). Only transform and opacity move, so it stays smooth while the app loads. */
+      .djw{--k0:#3a4693;--k1:#7566b0;--k2:#c986b4;--k3:#ff9f94;--k4:#ffd08f;--w0:#ffc396;--w1:#c18dac;--w2:#334087;--hz:61.5%;--lift:14px;
+        position:absolute;inset:0;overflow:hidden;background:linear-gradient(var(--k0),var(--k1) 21%,var(--k2) 38%,var(--k3) 52%,var(--k4) 61.5%)}
+      .djw[data-part=lang]{--k0:#5068b3;--k1:#9189c9;--k2:#e09fbf;--k3:#ffb39b;--k4:#ffdb9c;--w0:#ffd0a0;--w1:#cfa0bb;--w2:#5a63a8;--lift:46px}
+      .djw[data-part=place]{--k0:#5c84cb;--k1:#a0a6dd;--k2:#ebb8cc;--k3:#ffc6a7;--k4:#ffe4a8;--w0:#ffdcae;--w1:#d9b2c4;--w2:#7484c0;--lift:72px}
+      .djw[data-part=day]{--k0:#2f7fc9;--k1:#74b6e6;--k2:#c3e0f1;--k3:#fbeedd;--k4:#ffefc4;--w0:#f3ecd2;--w1:#8fc3e2;--w2:#2c6fb0;--lift:150px}
+      .djw[data-part=dusk]{--k0:#2e2a6b;--k1:#6d3a86;--k2:#c14f7c;--k3:#ff8558;--k4:#ffbf74;--w0:#ffae78;--w1:#a8527f;--w2:#2a2560;--lift:16px}
+      .djw[data-part=night]{--k0:#0b1030;--k1:#181b4e;--k2:#2b2968;--k3:#43377c;--k4:#5f488e;--w0:#5a4688;--w1:#2c2a63;--w2:#0b0f2c}
+      .djw>*{position:absolute}
+      .djw-night{inset:0 0 calc(100% - var(--hz));background:linear-gradient(#151a45,#2f2c69 34%,#6b4585 62%,#c0688a 84%,#f59a84);opacity:0}
+      .djw-star{width:2px;height:2px;border-radius:50%;background:#fff8e2}
+      .djw-stars{inset:0 0 50%;opacity:0}
+      .djw[data-part=night] .djw-stars{opacity:.9}
+      .djw-cloud{left:50%;bottom:calc(100% - var(--hz) - 6%);width:max(150%,760px);max-width:none;height:62%;margin-left:calc(max(150%,760px)/-2);object-fit:fill;opacity:.85;animation:djwDrift 70s ease-in-out infinite alternate}
+      .djw[data-part=night] .djw-cloud{opacity:.16}
+      .djw-sun{left:50%;top:var(--hz);width:0;height:0;transform:translateY(calc(var(--lift)*-1))}
+      .djw[data-part=night] .djw-sun{display:none}
+      .djw-sun i{position:absolute;border-radius:50%}
+      .djw-sun .g{width:760px;height:760px;margin:-380px;background:radial-gradient(closest-side,rgba(255,236,176,.85),rgba(255,206,130,.42) 26%,rgba(255,176,120,.16) 56%,rgba(255,160,120,0))}
+      .djw-sun .d{width:88px;height:88px;margin:-44px;background:radial-gradient(circle at 50% 44%,#fffdf0,#ffeeb0 52%,#ffb066)}
+      .djw[data-part=place] .djw-sun .d,.djw[data-part=day] .djw-sun .d{background:radial-gradient(circle at 50% 44%,#fffef6,#fff5c6 55%,#ffe08a)}
+      .djw-sun svg{position:absolute;width:760px;height:760px;margin:-380px;opacity:.5}
+      .djw-water{left:0;right:0;top:var(--hz);bottom:0;background:linear-gradient(var(--w0),var(--w1) 32%,var(--w2))}
+      .djw-land{left:50%;top:var(--hz);width:min(100%,780px);transform:translate(-50%,-56.667%);user-select:none}
+      @media (min-width:780px){.djw-land{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}}
+      .djw[data-part=night] .djw-land,.djw[data-part=night] .djw-shrine,.djw[data-part=night] .djw-shore{filter:brightness(.62) saturate(.85)}
+      .djw-glint{left:50%;top:var(--hz);width:220px;height:300px;margin-left:-110px}
+      .djw[data-part=night] .djw-glint{opacity:.25}
+      .djw-glint g{animation:djwTwinkle 2.6s ease-in-out infinite alternate}
+      .djw-glint g+g{animation-duration:3.4s;animation-delay:-1.3s}
+      .djw-birds{left:58%;top:calc(var(--hz) - 17%);width:96px;opacity:.75;animation:djwFly 26s linear infinite alternate}
+      .djw[data-part=night] .djw-birds{display:none}
+      .djw-boat{right:9%;top:calc(var(--hz) + 7.4%);width:112px;animation:djwBob 4s ease-in-out infinite alternate}
+      .djw-lamp{width:58px;margin-left:-29px;animation:djwBob 3.4s ease-in-out infinite alternate}
+      .djw-lamp .f{transform-box:fill-box;transform-origin:50% 100%;animation:djwFlame 1.9s ease-in-out infinite}
+      .djw-shrine,.djw-shore,.djw-twin{display:none}
+      .djw-own .djw-land{display:none}
+      .djw-own .djw-shrine,.djw-own .djw-shore,.djw-own .djw-twin{display:block}
+      .djw-shrine,.djw-twin{left:50%;bottom:calc(100% - var(--hz) - 4px);height:29%;max-width:62%;object-fit:contain;object-position:50% 100%;transform:translateX(-50%)}
+      .djw-twin{bottom:auto;top:calc(var(--hz) + 3px);transform:translateX(-50%) scaleY(-1);opacity:.26}
+      .djw-shore{left:0;right:0;bottom:calc(100% - var(--hz) - 3px);width:100%;height:9%}
+      @media (max-height:680px){.djw[data-part=lang]{--lift:30px}.djw[data-part=place]{--lift:46px}
+        .djw-lamp{scale:.72;margin-top:-4vh}.djw-shrine,.djw-twin{height:24%}
+        .djw-boat{scale:.8;transform-origin:100% 0}#dj-splash .dj-s-foot{bottom:calc(46px + env(safe-area-inset-bottom))}#dj-splash .dj-s-skip{bottom:calc(16px + env(safe-area-inset-bottom))}
+        #dj-splash .dj-s-col{padding-top:calc(6.5vh + env(safe-area-inset-top))}}
+      @keyframes djwDrift{from{transform:translateX(-5%)}to{transform:translateX(6%)}}
+      @keyframes djwTwinkle{from{opacity:.35}to{opacity:1}}
+      @keyframes djwBob{from{transform:translateY(-1.5px)}to{transform:translateY(2.5px)}}
+      @keyframes djwFlame{0%,100%{transform:scaleY(1)}35%{transform:scale(.94,1.1)}70%{transform:scale(1.05,.94)}}
+      @keyframes djwFly{to{transform:translate(70px,-24px)}}
+      html[data-dj-motion=calm] .djw:not(.djw-open) *{animation:none!important}
+      /* This screen */
+      #dj-splash{position:fixed;inset:0;z-index:2147483000;background:#140927;color:#fff6e4;overflow:hidden;
+        font-family:'Noto Sans Devanagari','Noto Sans Oriya','Outfit',sans-serif;text-align:center;
         transition:opacity .35s ease;-webkit-tap-highlight-color:transparent;user-select:none}
       #dj-splash.dj-out{opacity:0;pointer-events:none}
-      #dj-splash .dj-s-star{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff3cf}
-      #dj-splash .dj-s-logo{position:relative;width:min(190px,48vw);height:min(190px,48vw);margin-top:-8vh}
-      #dj-splash .dj-s-logo img{width:100%;height:100%;border-radius:50%;display:block;animation:djSplashIn .7s ease-out both}
+      #dj-splash .dj-s-col{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(9.5vh + env(safe-area-inset-top)) 20px 0;text-shadow:0 1px 3px rgba(32,16,70,.55),0 2px 14px rgba(32,16,70,.45)}
+      #dj-splash .dj-s-logo{position:relative;width:min(124px,16vh,34vw);aspect-ratio:1;flex:none}
+      #dj-splash .dj-s-logo span{position:absolute;inset:0;border-radius:50%;background:#140927 url(/splash-logo.jpg) center/132% no-repeat;box-shadow:0 0 44px rgba(255,223,154,.5)}
       #dj-splash .dj-s-ring{position:absolute;inset:-8%;width:116%;height:116%;overflow:visible}
-      #dj-splash .dj-s-ring circle.r{fill:none;stroke:#f3c969;stroke-width:2;stroke-linecap:round;stroke-dasharray:654;stroke-dashoffset:654;animation:djSplashRing 1.4s .25s ease-out forwards}
-      #dj-splash .dj-s-ring circle.d{fill:#fff3cf;opacity:0;animation:djSplashFade .4s 1.5s ease-out forwards}
-      #dj-splash h1{margin:6vh 0 0;font-size:2.6rem;line-height:1.15;font-weight:700;color:#f3c969;animation:djSplashFade .6s .35s ease-out both}
-      #dj-splash .dj-s-sub{margin-top:4px;font-size:1.05rem;color:#e9d7ad;animation:djSplashFade .6s .5s ease-out both}
-      #dj-splash .dj-s-foot{position:absolute;left:20px;right:20px;bottom:calc(80px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px}
-      #dj-splash .dj-s-greet{font-size:1.1rem;line-height:1.35;color:#f6e7c1;animation:djSplashFade .6s .7s ease-out both}
-      #dj-splash .dj-s-day{font-size:.95rem;line-height:1.4;color:#c9b6e6;min-height:1.4em;transition:opacity .4s ease}
-      #dj-splash .dj-s-skip{position:absolute;left:0;right:0;bottom:calc(34px + env(safe-area-inset-bottom));font-size:.8rem;color:#9d89bf}
+      #dj-splash .dj-s-ring circle{fill:none;stroke:#ffdf9a;stroke-width:3;stroke-linecap:round;stroke-dasharray:654;stroke-dashoffset:0}
+      #dj-splash h1{margin:3.4vh 0 0;font-size:1rem;line-height:1}
+      #dj-splash .djw-word{display:none;height:min(52px,7vh);width:auto;max-width:78vw;margin:0 auto;overflow:visible;filter:drop-shadow(0 2px 5px rgba(42,21,80,.6))}
+      #dj-splash .djw-word path{fill:url(#djw-gold)}
+      #dj-splash[data-lang=hi] [data-w=hi],#dj-splash[data-lang=or] [data-w=or],#dj-splash[data-lang=en] [data-w=en]{display:block}
+      #dj-splash .dj-s-sub{margin-top:12px;font-size:1.1rem;line-height:1.3;font-weight:500;color:#fff4dc}
+      #dj-splash .dj-s-foot{position:absolute;left:20px;right:20px;bottom:calc(58px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:4px}
+      #dj-splash .dj-s-greet{font-size:1.25rem;line-height:1.4;font-weight:600}
+      #dj-splash .dj-s-day{font-size:.95rem;line-height:1.45;min-height:1.45em;color:#ffeede;transition:opacity .4s ease}
+      #dj-splash .dj-s-skip{position:absolute;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));font-size:.8125rem;color:#e6dcff}
+      /* Every later open: greeting and tithi under the logo, own shrine by the river */
+      #dj-splash.dj-back .dj-s-foot{position:static;margin-top:2.6vh}
+      #dj-splash.dj-back .dj-s-greet{font-size:min(2.3rem,10.5vw);line-height:1.3;font-weight:700;color:#fff3d0}
+      #dj-splash.dj-back .dj-s-day{font-size:1.1rem;font-weight:600;color:#fff6e4}
+      #dj-splash.dj-back .dj-s-logo{width:min(84px,11vh,24vw)}
+      #dj-splash.dj-back h1{position:absolute;left:0;right:0;margin:0;bottom:calc(26px + env(safe-area-inset-bottom))}
+      #dj-splash.dj-back .djw-word{height:20px}
+      #dj-splash.dj-back .dj-s-sub{display:none}
+      /* The first open: night turns into morning */
+      .dj-first:not(.dj-calm) .djw-night{animation:djwOut 2.7s .15s ease-out both}
+      .dj-first:not(.dj-calm) .djw-stars{animation:djwOut 2.2s .1s ease-in both}
+      .dj-first:not(.dj-calm) .djw-sun{animation:djwRise 3s .15s cubic-bezier(.2,.6,.3,1) both}
+      .dj-first:not(.dj-calm) .dj-s-logo{animation:djSplashIn .7s ease-out both}
+      .dj-first:not(.dj-calm) .dj-s-ring circle{animation:djSplashRing 1.4s .25s ease-out both}
+      .dj-first:not(.dj-calm) h1{animation:djSplashFade .7s .55s ease-out both}
+      .dj-first:not(.dj-calm) .dj-s-sub{animation:djSplashFade .7s .8s ease-out both}
+      .dj-first:not(.dj-calm) .dj-s-greet{animation:djSplashFade .7s 1.2s ease-out both}
+      .dj-first:not(.dj-calm) .djw-lamp{animation:djSplashFade .7s .4s ease-out both}
+      .dj-first:not(.dj-calm) .djw-lamp+.djw-lamp{animation-delay:.9s}
+      @keyframes djwOut{from{opacity:1}to{opacity:0}}
+      @keyframes djwRise{from{transform:translateY(52px)}}
       @keyframes djSplashIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
-      @keyframes djSplashRing{to{stroke-dashoffset:0}}
+      @keyframes djSplashRing{from{stroke-dashoffset:654}to{stroke-dashoffset:0}}
       @keyframes djSplashFade{from{opacity:0}to{opacity:1}}
-      @media (prefers-reduced-motion: reduce){#dj-splash *{animation:none!important}#dj-splash .dj-s-ring circle.r{stroke-dashoffset:0}#dj-splash .dj-s-ring circle.d{opacity:1}}
+      .dj-calm *{animation:none!important}
+      @media (prefers-reduced-motion: reduce){.djw *,#dj-splash *{animation:none!important}}
     </style>
     <title>DivyaJyoti Vedic Panchang (1900–2150) | दिव्यज्योति वैदिक पंचांग | ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ</title>
     <!-- Future-Ready Fonts: Outfit (Global), Rozha One & Noto Sans Devanagari (Hindi), Noto Sans Oriya (Odia) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@300;400;500;600;700&family=Noto+Sans+Oriya:wght@400;500;600;700&family=Noto+Serif+Oriya:wght@400;600;700;800;900&family=Noto+Serif+Devanagari:wght@700;800&family=Outfit:wght@300;400;500;600;700;800&family=Rozha+One&family=Yatra+One&family=Great+Vibes&family=Baloo+Bhaina+2:wght@700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@300;400;500;600;700&family=Noto+Sans+Oriya:wght@400;500;600;700&family=Noto+Serif+Oriya:wght@400;600;700;800;900&family=Noto+Serif+Devanagari:wght@700;800&family=Outfit:wght@300;400;500;600;700;800&family=Rozha+One&family=Yatra+One&family=Great+Vibes&family=Baloo+Bhaina+2:wght@700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <!-- media="print" until loaded: a slow connection to the font server must not hold back the welcome screen -->
   </head>
   <body class="bg-dj-bg text-slate-100 antialiased overflow-x-clip selection:bg-cosmic-gold selection:text-cosmic-950 min-h-screen">
-    <div id="dj-splash" data-testid="welcome-splash" role="img" aria-label="DivyaJyoti">
-      <span class="dj-s-star" style="left:10%;top:11%"></span><span class="dj-s-star" style="left:82%;top:8%;opacity:.5"></span>
-      <span class="dj-s-star" style="left:72%;top:19%;width:2px;height:2px"></span><span class="dj-s-star" style="left:18%;top:27%;width:2px;height:2px;opacity:.6"></span>
-      <span class="dj-s-star" style="left:90%;top:40%;opacity:.6"></span><span class="dj-s-star" style="left:6%;top:53%;width:2px;height:2px"></span>
-      <span class="dj-s-star" style="left:85%;top:67%;width:2px;height:2px"></span><span class="dj-s-star" style="left:15%;top:76%;opacity:.5"></span>
-      <div class="dj-s-logo">
-        <img src="/splash-logo.jpg" alt="" width="190" height="190" />
-        <svg class="dj-s-ring" viewBox="0 0 220 220" aria-hidden="true"><circle class="r" cx="110" cy="110" r="104" transform="rotate(-90 110 110)"/><circle class="d" cx="110" cy="6" r="4"/></svg>
+    <div id="dj-splash" data-testid="welcome-splash" data-lang="hi" class="dj-first" role="img" aria-label="DivyaJyoti">
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="djw-gold" x2="0" y2="1"><stop stop-color="#fffdf2"/><stop offset=".55" stop-color="#ffeec2"/><stop offset="1" stop-color="#ffd08c"/></linearGradient><radialGradient id="djw-halo"><stop stop-color="#ffb347" stop-opacity=".6"/><stop offset=".45" stop-color="#ffb347" stop-opacity=".2"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient><linearGradient id="djw-clay" x2="0" y2="1"><stop stop-color="#ffb978"/><stop offset=".5" stop-color="#c4562c"/><stop offset="1" stop-color="#7a2a1c"/></linearGradient><symbol id="djw-diya" viewBox="-29 -36 58 54"><circle cy="-9" r="28" fill="url(#djw-halo)"/><ellipse rx="6" ry="3.2" fill="#ffd34f" transform="translate(15.0 5.0) rotate(0)"/><ellipse rx="6" ry="3.2" fill="#ff9b2f" transform="translate(12.6 7.7) rotate(33)"/><ellipse rx="6" ry="3.2" fill="#f47a9b" transform="translate(6.2 9.5) rotate(65)"/><ellipse rx="6" ry="3.2" fill="#ffd34f" transform="translate(-2.1 9.9) rotate(98)"/><ellipse rx="6" ry="3.2" fill="#ff9b2f" transform="translate(-9.8 8.8) rotate(131)"/><ellipse rx="6" ry="3.2" fill="#f47a9b" transform="translate(-14.4 6.4) rotate(164)"/><ellipse rx="6" ry="3.2" fill="#ffd34f" transform="translate(-14.4 3.6) rotate(196)"/><ellipse rx="6" ry="3.2" fill="#ff9b2f" transform="translate(-9.8 1.2) rotate(229)"/><ellipse rx="6" ry="3.2" fill="#f47a9b" transform="translate(-2.1 0.1) rotate(262)"/><ellipse rx="6" ry="3.2" fill="#ffd34f" transform="translate(6.2 0.5) rotate(295)"/><ellipse rx="6" ry="3.2" fill="#ff9b2f" transform="translate(12.6 2.3) rotate(327)"/><path fill="url(#djw-clay)" d="M-15-3C-13 9-6 11 0 11C6 11 13 9 15-3C8 1-8 1-15-3Z"/><ellipse cy="-3" rx="15" ry="3.6" fill="#6b2418"/><ellipse cy="-3" rx="12.5" ry="2.5" fill="#f4a93f"/></symbol></defs></svg>
+      <div class="djw djw-open" id="dj-splash-scene" data-part="dawn">
+        <div class="djw-night"></div><div class="djw-stars"><i class="djw-star" style="position:absolute;left:61%;top:69%;opacity:0.9"></i><i class="djw-star" style="position:absolute;left:92%;top:69%;opacity:0.9"></i><i class="djw-star" style="position:absolute;left:5%;top:44%;opacity:1.0"></i><i class="djw-star" style="position:absolute;left:64%;top:83%;opacity:0.4"></i><i class="djw-star" style="position:absolute;left:47%;top:25%;opacity:0.7"></i><i class="djw-star" style="position:absolute;left:57%;top:4%;opacity:0.5"></i><i class="djw-star" style="position:absolute;left:29%;top:85%;opacity:0.8"></i><i class="djw-star" style="position:absolute;left:17%;top:74%;opacity:0.4"></i><i class="djw-star" style="position:absolute;left:61%;top:14%;opacity:0.4"></i><i class="djw-star" style="position:absolute;left:85%;top:22%;opacity:0.5"></i><i class="djw-star" style="position:absolute;left:95%;top:81%;opacity:0.5"></i><i class="djw-star" style="position:absolute;left:93%;top:51%;opacity:0.8"></i><i class="djw-star" style="position:absolute;left:21%;top:87%;opacity:0.8"></i><i class="djw-star" style="position:absolute;left:94%;top:83%;opacity:0.5"></i><i class="djw-star" style="position:absolute;left:36%;top:18%;opacity:0.4"></i><i class="djw-star" style="position:absolute;left:8%;top:30%;opacity:0.7"></i><i class="djw-star" style="position:absolute;left:2%;top:63%;opacity:0.6"></i><i class="djw-star" style="position:absolute;left:31%;top:76%;opacity:0.7"></i><i class="djw-star" style="position:absolute;left:32%;top:46%;opacity:0.8"></i><i class="djw-star" style="position:absolute;left:7%;top:90%;opacity:0.4"></i><i class="djw-star" style="position:absolute;left:73%;top:78%;opacity:0.4"></i><i class="djw-star" style="position:absolute;left:77%;top:36%;opacity:0.7"></i><i class="djw-star" style="position:absolute;left:3%;top:7%;opacity:0.5"></i><i class="djw-star" style="position:absolute;left:93%;top:20%;opacity:0.8"></i><i class="djw-star" style="position:absolute;left:90%;top:87%;opacity:0.6"></i><i class="djw-star" style="position:absolute;left:36%;top:50%;opacity:0.9"></i></div>
+        <img class="djw-cloud" src="/textures/welcome/cloud.webp" alt="" />
+        <div class="djw-sun"><i class="g"></i><svg viewBox="-380 -380 760 760" aria-hidden="true"><defs><radialGradient id="djw-ray" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="380"><stop stop-color="#fff3c8" stop-opacity=".42"/><stop offset=".45" stop-color="#fff3c8" stop-opacity=".16"/><stop offset="1" stop-color="#fff3c8" stop-opacity="0"/></radialGradient></defs><path fill="url(#djw-ray)" d="M0 0L-380 -8 -375 -59zM0 0L-365 -105 -352 -144zM0 0L-323 -201 -309 -221zM0 0L-217 -312 -197 -325zM0 0L-153 -348 -122 -360zM0 0L-69 -374 -35 -378zM0 0L8 -380 55 -376zM0 0L111 -363 134 -356zM0 0L197 -325 218 -311zM0 0L282 -255 313 -216zM0 0L344 -161 352 -143zM0 0L369 -90 378 -38z"/></svg><i class="d"></i></div>
+        <div class="djw-water"></div>
+        <img class="djw-land" src="/textures/welcome/ghat.webp" alt="" width="780" height="600" />
+        <svg class="djw-shore" viewBox="0 0 390 76" preserveAspectRatio="none" aria-hidden="true"><path fill="#7a5a96" opacity=".45" d="M0 76V34C60 6 110 40 170 48S310 4 390 24V76Z"/><path fill="#3d6f5c" d="M0 76V54q12-10 22 0q10-12 24 1q12-9 24 3q12-8 26 5q14-4 26 9L125 76ZM390 76V52q-12-10-24 0q-10-11-22 2q-14-10-26 2q-12-7-24 6q-14-5-26 10L265 76Z"/></svg><img class="djw-twin" id="dj-splash-twin" alt="" /><img class="djw-shrine" id="dj-splash-shrine" alt="" />
+        <svg class="djw-glint" viewBox="0 0 220 300" fill="none" stroke="#fff4cf" stroke-linecap="round" aria-hidden="true"><g><path d="M114 18h7M89 52h12M108 67h6M97 84h13M116 77h17M102 27h16M106 91h15M104 94h13M105 26h7M105 47h12M106 27h10M114 33h5M86 85h9M92 99h21M98 16h13M124 94h13M97 84h15" stroke-width="1.2" opacity="0.9"/><path d="M78 184h27M99 148h13M98 176h17M75 116h19M93 136h16M107 148h16M82 147h8M88 104h17M52 137h11M136 148h18M99 182h14M127 149h17M94 126h17M140 191h27M99 184h25M71 177h18M97 105h22" stroke-width="1.9" opacity="0.6"/><path d="M110 249h23M133 229h18M69 246h22M78 198h14M50 212h28M61 271h33M127 219h11M74 197h9M96 267h28M118 228h11M86 210h16M95 263h23M94 226h19M104 235h15M128 205h14M72 253h32M111 197h25" stroke-width="2.6" opacity="0.35"/></g><g><path d="M111 96h8M100 84h18M96 69h15M121 60h8M88 46h19M117 95h15M107 47h6M108 49h10M113 41h12M101 27h5M109 36h18M117 69h8M106 90h21M80 77h18M131 39h7M97 77h17M89 49h18" stroke-width="1.2" opacity="0.9"/><path d="M93 148h24M132 134h16M66 154h26M87 169h15M105 166h12M96 186h16M152 191h25M71 148h19M101 130h11M132 149h9M85 178h24M119 186h10M137 162h14M108 122h17M95 181h14M114 120h20M92 103h13" stroke-width="1.9" opacity="0.6"/><path d="M89 211h32M88 197h26M102 197h13M146 212h26M187 232h14M122 198h17M100 253h19M88 198h19M90 268h31M23 277h31M108 240h18M138 205h20M130 278h22M132 244h14M96 286h23M134 197h22M110 208h13" stroke-width="2.6" opacity="0.35"/></g></svg>
+        <svg class="djw-birds" viewBox="0 0 96 34" fill="none" stroke="#4a2a5e" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M25 10q4-3 7 2q3-5 7-2M42 19q3-3 6 2q3-5 6-2M57 15q2-3 5 1q2-4 5-1M10 21q3-3 6 2q3-5 6-2M71 23q2-3 4 1q2-4 4-1"/></svg>
+        <svg class="djw-boat" viewBox="-52 -38 112 74" aria-hidden="true"><ellipse cx="2" cy="26" rx="46" ry="4" fill="#2a1a50" opacity=".22"/><circle cx="30" cy="-6" r="24" fill="url(#djw-halo)"/><path fill="#35205a" d="M-46 0C-40 14-22 17 0 17C22 17 42 13 54-6C40 2 20 5 0 5C-20 5-36 4-46 0ZM-29 4L-31-14C-32-21-28-25-24-25C-20-25-17-21-18-15L-15 3Z"/><circle cx="-24" cy="-30" r="4.4" fill="#35205a"/><path d="M-30-20L-47 26" stroke="#35205a" stroke-width="1.6"/><circle cx="30" cy="-6" r="2.8" fill="#fff3c4"/></svg>
+        <svg class="djw-lamp" viewBox="-29 -36 58 54" style="left:20%;top:76.5%;width:64px;margin-left:-32px" aria-hidden="true"><use href="#djw-diya" x="-29" y="-36" width="58" height="54"/><g class="f"><path fill="#ffb52e" d="M0-4C-6.5-8-5.5-15 0-26C6-15 6.5-8 0-4Z"/><path fill="#fffbe2" d="M0-5C-3.2-8-2.6-12 0-17.5C2.8-12 3.2-8 0-5Z"/></g></svg><svg class="djw-lamp" viewBox="-29 -36 58 54" style="left:38%;top:71.5%;width:42px;margin-left:-21px" aria-hidden="true"><use href="#djw-diya" x="-29" y="-36" width="58" height="54"/><g class="f"><path fill="#ffb52e" d="M0-4C-6.5-8-5.5-15 0-26C6-15 6.5-8 0-4Z"/><path fill="#fffbe2" d="M0-5C-3.2-8-2.6-12 0-17.5C2.8-12 3.2-8 0-5Z"/></g></svg><svg class="djw-lamp" viewBox="-29 -36 58 54" style="left:80%;top:79.5%;width:54px;margin-left:-27px" aria-hidden="true"><use href="#djw-diya" x="-29" y="-36" width="58" height="54"/><g class="f"><path fill="#ffb52e" d="M0-4C-6.5-8-5.5-15 0-26C6-15 6.5-8 0-4Z"/><path fill="#fffbe2" d="M0-5C-3.2-8-2.6-12 0-17.5C2.8-12 3.2-8 0-5Z"/></g></svg>
       </div>
-      <h1 id="dj-splash-name">दिव्यज्योति</h1>
-      <div class="dj-s-sub" id="dj-splash-sub">ଦିବ୍ୟଜ୍ୟୋତି · DivyaJyoti</div>
-      <div class="dj-s-foot">
-        <div class="dj-s-greet" id="dj-splash-greet">ସ୍ୱାଗତ · स्वागत · Welcome</div>
-        <div class="dj-s-day" id="dj-splash-day" style="opacity:0"></div>
+      <div class="dj-s-col">
+        <div class="dj-s-logo"><span></span><svg class="dj-s-ring" viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="104" transform="rotate(-90 110 110)"/></svg></div>
+        <h1 id="dj-splash-name"><svg class="djw-word" data-w="hi" viewBox="-2 -2 404 93" aria-hidden="true"><path d="M65.8 0Q68.7 1 70.8 3.5Q72.8 6 72.8 10.3Q72.8 14.6 69.9 17.5Q67 20.3 61.6 20.3Q53.6 20.3 38.4 17.2Q23.2 14 18.4 14Q11.6 14 11.6 19.3Q11.6 23.1 14.5 25.1Q17.5 27.1 21.2 27.1L34 27.1L34 29.1L24 29.1L24 83.1L10 83.1L10 29.1L0 29.1L0 27.1L13.2 27.1Q7.4 24 7.4 16.7Q7.4 11.3 11.1 7.8Q14.8 4.4 21 4.4Q27.2 4.4 41 7.4Q54.8 10.4 63.6 10.4Q69.1 10.4 69.1 6.7Q69.1 3.3 65.1 1.9L65.8 0ZM70.9 29.1L70.9 43.4Q68.5 42.2 64.3 42.2Q57.5 42.2 54.2 47.2Q50.9 52.2 50.9 60.3Q50.9 68.3 54.2 73.4Q57.4 78.5 62.9 78.5Q64 78.5 64.6 78.4Q61.6 74.1 61.6 69.8Q61.6 65.6 63.6 63.3Q65.7 61.1 69.1 61.1Q72.5 61.1 74.5 63.3Q76.6 65.4 76.6 68.6Q76.6 76.2 68.1 79.3Q71.9 83.6 79.4 87.2L78.4 89Q70 84.8 65.9 80Q62.8 80.7 59.8 80.7Q49.2 80.7 42.8 75.3Q36.4 70 36.4 60.7Q36.4 51.4 42.2 46.1Q47.9 40.9 56.9 40.9L56.9 29.1L30 29.1L30 27.1L82.9 27.1L82.9 29.1L70.9 29.1ZM175.7 27.1L175.7 29.1L165.7 29.1L165.7 83.1L151.7 83.1L151.7 66.4Q149.2 69.9 144.7 71.7Q140.3 73.5 135.7 73.5Q123.8 73.5 117.6 66.8Q113.1 75.9 102 75.9Q94.6 75.9 89.5 71.1Q84.4 66.3 84.4 56.8Q84.4 47.4 89.4 42.5Q94.5 37.5 101.9 37.5Q107.4 37.5 110.8 40.7L109.7 42Q108.2 41.1 106.7 41.1Q103.5 41.1 101.4 45Q99.4 49 99.4 55.8Q99.4 70.7 108.2 70.7Q113.3 70.4 116.1 65.1Q112.8 60.4 112.8 54.2Q112.8 52.4 113 51Q114 51.1 114.7 51.1Q127.6 51.1 127.6 40Q127.6 33.8 124.5 31.5Q121.5 29.1 115.6 29.1L78.9 29.1L78.9 27.1L175.7 27.1ZM127.5 53.9L127.4 55.4Q127.4 61.3 130.4 65.6Q133.3 69.9 139.4 69.9Q143.9 69.9 147.2 67.8Q150.6 65.7 151.7 62.1L151.7 29.1L132.2 29.1Q136.9 30.3 139.5 33.5Q142.1 36.6 142.1 41.6Q142.1 46.6 138.3 49.8Q134.5 52.9 127.5 53.6L127.5 53.9ZM284.4 27.1L284.4 29.1L274.4 29.1L274.4 83.1L260.4 83.1L260.4 66.4Q257.9 69.9 253.4 71.7Q249 73.5 244.4 73.5Q234.4 73.5 227.9 68.3Q221.5 63.2 221.5 54.2Q221.5 52.4 221.7 51Q222.7 51.1 223.4 51.1Q236.3 51.1 236.3 40.1L200.1 40.1L200.1 40.7Q207 41.6 211.1 46.5Q215.2 51.4 215.2 58.6Q215.2 67.7 209.4 73.4Q203.6 79.2 192.6 79.2Q184.7 79.2 179.9 75.6Q175.2 72 175.2 65.2Q175.2 61.5 177.5 58.8Q179.9 56 183.2 56Q186.5 56 188.4 58Q190.4 60.1 190.4 63.2Q190.4 68.1 185.2 69.7Q184.6 69.9 183.5 70.1Q182.5 70.4 182 70.5Q180.7 70.9 180.7 72.5Q180.7 74.1 183.3 75.5Q186 76.9 189.3 76.9Q200.7 76.9 200.7 58.6Q200.7 49.3 197.7 44.8Q194.6 40.2 187.1 40.1L187.1 38.1L236.2 38.1Q235.8 33 232.8 31Q229.8 29.1 224.3 29.1L171.7 29.1L171.7 27.1L284.4 27.1ZM260.4 29.1L240.9 29.1Q245.6 30.3 248.2 33.5Q250.8 36.6 250.8 41.6Q250.8 46.6 247 49.8Q243.2 52.9 236.2 53.6Q236.1 54.2 236.1 54.6Q236.1 55 236.1 55.4Q236.1 61.3 239 65.6Q242 69.9 248.1 69.9Q252.6 69.9 255.9 67.8Q259.3 65.7 260.4 62.1L260.4 29.1ZM314.4 27.1L314.4 29.1L304.4 29.1L304.4 83.1L290.4 83.1L290.4 29.1L280.4 29.1L280.4 27.1L314.4 27.1ZM275 14Q272.1 12 272.1 9.5Q272.1 6.9 273.6 5.5Q275.1 4.1 277.1 4.1Q279.2 4.1 280.9 5.3Q282.7 6.6 284.9 8.8Q287.1 11 290.9 15.1Q294.8 19.2 298.5 22.8L297.6 24.2Q292.9 22 287.7 19.9Q282.6 17.8 279.7 16.5Q276.8 15.3 275 14ZM381.2 0Q384.1 1 386.1 3.5Q388.2 6 388.2 10.3Q388.2 14.6 385.3 17.5Q382.5 20.3 377.1 20.3Q368.4 20.3 351.2 17.2Q334.1 14 328.9 14Q322 14 322 19.3Q322 23.1 324.9 25.1Q327.9 27.1 331.6 27.1L344.4 27.1L344.4 29.1L334.4 29.1L334.4 83.1L320.4 83.1L320.4 29.1L310.4 29.1L310.4 27.1L323.5 27.1Q317.8 24.1 317.8 16.7Q317.8 11.3 321.5 7.8Q325.2 4.4 331.5 4.4Q337.8 4.4 353.4 7.4Q369 10.4 379 10.4Q384.5 10.4 384.5 6.7Q384.5 3.3 380.5 1.9L381.2 0ZM400.5 27.1L400.5 29.1L390.7 29.1L390.7 83.1L376.7 83.1L376.7 43.6Q375.9 43.5 373.5 43.5Q371.1 43.5 368.5 44.7Q365.9 45.9 364.5 47.5Q363.2 49.2 362.4 52.1Q361.4 56.2 361.4 64.6Q361.4 73.1 363 76.8Q364.7 80.6 368.8 80.6Q370.2 80.6 371.2 80.4L371.6 82.2Q369.6 83 366.4 83Q357.5 83 352.2 78.3Q346.9 73.7 346.9 63.3Q346.9 50.6 355 45.8Q362.1 41.6 373.4 41.6Q374.9 41.6 376.7 41.8L376.7 29.1L340.4 29.1L340.4 27.1L400.5 27.1Z"/></svg><svg class="djw-word" data-w="or" viewBox="-2 -2 451 86" aria-hidden="true"><path d="M28 76.9Q21.8 76.9 17.8 75Q13.8 73 11.9 69.8Q9.9 66.5 9.9 62.9Q4.8 59.1 2.4 54.4Q0 49.7 0 44.5Q0 38.7 2.7 34.2Q5.4 29.7 10.1 26.6Q14.8 23.6 20.8 22Q26.8 20.3 33.4 20.3Q39.9 20.3 46.2 22Q52.4 23.6 57.5 26.8Q62.6 30.1 65.5 34.9Q68.5 39.8 68.5 46.2Q68.5 53.5 64.2 59.4L52.6 53.9Q55.2 50.2 55.2 46.1Q55.2 41.5 52 38.5Q48.9 35.4 43.8 34Q38.8 32.5 33.5 32.5Q27.8 32.5 23 34Q18.3 35.6 15.4 38.6Q12.5 41.6 12.5 46Q12.5 49.2 14 52.2Q15.7 50.1 18.1 48.5Q20.5 46.8 23.7 45.6L29 52.5Q26.1 54 24.7 56.4Q23.2 58.7 23.2 61Q23.2 63.5 25 65.3Q26.9 67.2 30.6 67.2Q33.8 67.2 36.2 65.8L36.2 52.2L49 52.2L49 81.6L36.2 81.6L36.9 75.5Q32.8 76.9 28 76.9ZM5.3 9.6Q11.9 4.8 19 2.4Q26.2 0 33.6 0Q40.8 0 47.9 2.4Q55 4.8 61.4 9.6L55.6 18.4Q50.8 14.8 45.1 13Q39.4 11.1 33.4 11.1Q27.5 11.1 21.8 13Q16 14.8 11 18.4L5.3 9.6ZM103.5 77.4Q96.2 77.4 91.6 74Q86.9 70.6 85.7 65L85.7 64.7Q79 60.7 76.1 55.4Q73.1 50.1 73.1 44.3Q73.1 38.5 75.7 34.1Q78.2 29.6 82.7 26.5Q87.1 23.5 92.9 21.9Q98.7 20.3 105.2 20.3Q111.4 20.3 117.3 22Q123.3 23.6 128.1 26.8Q132.9 30 135.8 34.9Q138.6 39.8 138.6 46.2Q138.6 49.6 137.8 52.5Q136.9 55.3 135.4 57.7L123.3 53Q125.4 49.7 125.4 46.1Q125.4 41.5 122.5 38.5Q119.6 35.4 115 34Q110.4 32.5 105.4 32.5Q99.9 32.5 95.5 34.1Q91 35.7 88.3 38.7Q85.7 41.8 85.7 46Q85.7 49.6 87.4 52.6Q89.6 48.9 93.8 46.8Q98 44.6 103.8 44.6Q112.2 44.6 117.1 49.1Q122 53.5 122 60.7L122 81.6L109.1 81.6L109.4 76.6Q106.6 77.4 103.5 77.4ZM103.7 67.6Q106.8 67.6 108.7 65.8Q110.6 64 110.6 60.9Q110.6 57.9 108.7 56.1Q106.8 54.4 103.7 54.4Q100.6 54.4 98.6 56.1Q96.7 57.9 96.7 60.9Q96.7 64 98.6 65.8Q100.6 67.6 103.7 67.6ZM180.4 21.1L180.4 81.6L167.5 81.6L167.5 53Q165.9 53.7 164 54.1Q162.2 54.4 160.3 54.4Q151.7 54.4 147.5 49.2Q143.2 44.1 143.2 35.3Q143.2 31.9 143.7 28.1Q144.3 24.2 145.2 20.4L157.9 21.6Q157.2 24.4 156.9 27.6Q156.5 30.7 156.5 33.2Q156.5 37.5 157.9 39.9Q159.3 42.2 162.5 42.2Q165.2 42.2 167.5 40.5L167.5 21.1L180.4 21.1ZM234.5 63.9Q234.5 69 232.2 73.2Q229.9 77.4 225.4 79.9Q220.8 82.3 214.1 82.3Q201.9 82.3 195 74.6Q188 66.9 188 53Q188 44.3 190.7 38Q193.3 31.8 197.8 27.9Q202.3 24 208.1 22.2Q213.8 20.3 220.1 20.3Q229.3 20.3 237 24.2L232 35.3Q226.2 32.5 220.2 32.5Q213.7 32.5 208.9 35.8Q204.1 39.2 202.2 45.8Q206.9 45.1 211 45.1Q218 45.1 223.3 47.3Q228.6 49.5 231.6 53.7Q234.5 57.9 234.5 63.9ZM209.6 56.5Q206.1 56.5 201.5 57.2Q202.2 63.4 205.2 66.8Q208.1 70.2 213.4 70.2Q216.8 70.2 219 68.5Q221.3 66.9 221.3 63.9Q221.3 60.5 218.1 58.5Q215 56.5 209.6 56.5ZM266.9 82.3Q261.6 82.3 257.3 80.6Q253.1 78.8 250.7 75.2Q248.3 71.5 248.3 65.8Q248.3 63.2 248.8 60.8Q244.9 57.1 243.1 53Q241.3 49 241.3 44.5Q241.3 38.7 244 34.2Q246.8 29.7 251.4 26.6Q256.1 23.6 262.1 22Q268.1 20.3 274.7 20.3Q281.3 20.3 287.5 22Q293.8 23.6 298.8 26.8Q303.9 30.1 306.8 34.9Q309.8 39.8 309.8 46.2Q309.8 52.1 306.9 56.9L294.8 52.4Q296.5 49.4 296.5 46.1Q296.5 41.5 293.3 38.5Q290.2 35.4 285.2 34Q280.1 32.5 274.8 32.5Q269.1 32.5 264.4 34Q259.6 35.6 256.7 38.6Q253.8 41.6 253.8 46Q253.8 48 254.5 50Q258.5 45.7 265.1 42.4L269.5 49.5Q264.3 53.4 262.1 57.4Q260 61.4 260 65.1Q260 68.6 261.8 70.7Q263.6 72.7 266.6 72.7Q265.6 68.6 265.6 65Q265.6 60.1 267.3 56.3Q268.9 52.5 272.5 50.3Q276 48 281.7 48Q288.3 48 291.8 51.1Q295.2 54.2 295.2 60.5L295.2 81.6L282.3 81.6L282.3 62.2Q282.3 57.8 279.8 57.8Q278.1 57.8 277.4 59.5Q276.6 61.3 276.6 65.4Q276.6 69 277.2 73Q277.8 77 278.5 80.6Q272.6 82.3 266.9 82.3ZM351.6 21.1L351.6 81.6L338.8 81.6L338.8 53Q337.1 53.7 335.3 54.1Q333.4 54.4 331.5 54.4Q322.9 54.4 318.7 49.2Q314.5 44.1 314.5 35.3Q314.5 31.9 315 28.1Q315.5 24.2 316.4 20.4L329.1 21.6Q328.4 24.4 328.1 27.6Q327.7 30.7 327.7 33.2Q327.7 37.5 329.1 39.9Q330.5 42.2 333.7 42.2Q336.4 42.2 338.8 40.5L338.8 21.1L351.6 21.1ZM373.9 21.1L373.9 81.6L361 81.6L361 21.1L373.9 21.1ZM391.6 64Q391.6 63.9 391.6 63.7L391.6 63.5Q380.9 55.9 380.9 44.5Q380.9 37.4 385.2 31.9Q389.5 26.4 397 23.4Q404.4 20.3 413.9 20.3Q423.8 20.3 431.3 23.6Q438.8 26.8 443 32.5Q447.2 38.3 447.2 45.6Q447.2 53.3 443 59.5L431.5 54Q434 50.3 434 45.8Q434 39.4 428.3 35.9Q422.7 32.5 413.8 32.5Q408.2 32.5 403.6 34.1Q398.9 35.7 396.1 38.7Q393.4 41.7 393.4 45.9Q393.4 47.6 393.8 49.3Q394.3 51.1 395.2 52.7Q399.2 46.7 406.7 42.2L412.1 49.7Q408.2 52.7 406.2 56.2Q404.2 59.6 404.2 62.9Q404.2 66.6 406.6 68.9Q409 71.1 413.3 71.1Q416.5 71.1 418.6 69.6Q420.7 68.1 420.7 65.7Q420.7 64.6 420.3 63.7L420.3 63.7Q418.7 65.1 416.1 65.1Q413.3 65.1 411.6 63.3Q410 61.4 410 58.7Q410 54.9 412.7 52.9Q415.4 50.9 419 50.9Q422.1 50.9 425.2 52.5Q428.3 54.1 430.3 57.3Q432.4 60.5 432.4 65.5Q432.4 69.3 430.3 73.2Q428.2 77.1 423.8 79.7Q419.3 82.3 412.4 82.3Q406.6 82.3 401.9 80.2Q397.2 78.1 394.4 74Q391.6 69.9 391.6 64ZM385.9 9.6Q392.4 4.8 399.6 2.4Q406.7 0 414.1 0Q421.4 0 428.4 2.4Q435.5 4.8 441.9 9.6L436.1 18.4Q431.3 14.8 425.6 13Q419.9 11.1 413.9 11.1Q408 11.1 402.3 13Q396.5 14.8 391.6 18.4L385.9 9.6Z"/></svg><svg class="djw-word" data-w="en" viewBox="-2 -2 466 90" aria-hidden="true"><path d="M24 65.4L0 65.4L0 63.5L4.8 63.5L4.8 13.5L0 13.5L0 11.6L24 11.6Q31.1 11.6 36.8 14Q42.5 16.3 46.1 20.2Q53.3 28.1 53.3 38.2Q53.3 51.8 46.1 58.6Q38.9 65.4 24 65.4ZM19.2 63.5Q29.6 63.5 34.2 57.8Q38.8 52.2 38.8 39.5Q38.8 26.8 33.8 20.2Q28.8 13.5 19.2 13.5L19.2 63.5ZM78.2 63.5L83 63.5L83 65.4L59 65.4L59 63.5L63.8 63.5L63.8 23.1L60 23.1L60 21.2L78.2 21.2L78.2 63.5ZM79.1 8.5Q79.1 12 76.6 14.5Q74.2 16.9 70.7 16.9Q67.2 16.9 64.7 14.5Q62.2 12 62.2 8.5Q62.2 5 64.7 2.5Q67.2 0 70.7 0Q74.2 0 76.6 2.5Q79.1 5 79.1 8.5ZM136.4 21.2L136.4 23.1L131.7 23.1L113.8 65.4L112 65.4L90.7 23.1L86.9 23.1L86.9 21.2L111.8 21.2L111.8 23.1L107 23.1L118.9 48.1L129.6 23.1L122 23.1L122 21.2L136.4 21.2ZM161.6 76Q159 81.6 156.1 84Q153.2 86.5 148.4 86.5Q143.6 86.5 140.9 84.4Q138.2 82.4 138.2 79Q138.2 75.5 140.2 73.5Q142.2 71.5 145 71.5Q147.7 71.5 149.7 72.6Q151.6 73.6 152.3 74.9Q154.5 78.2 156.3 78.2Q158.2 78.2 159.6 75L163.7 65.5L141.2 23.1L137.4 23.1L137.4 21.2L163.2 21.2L163.2 23.1L158.4 23.1L171.3 48.5L182.3 23.1L174.6 23.1L174.6 21.2L190.4 21.2L190.4 23.1L184.6 23.1L161.6 76ZM241.7 63.5Q240.8 64.4 238.1 65.1Q235.4 65.9 231.8 65.9Q224 65.9 221.9 61.2Q217.2 66.1 207.3 66.1Q202 66.1 198.6 63.7Q195.2 61.3 195.2 56.5Q195.2 50 200.2 46.5Q205.2 43 217.6 41.6L221.5 41.1L221.5 36.4Q221.5 28 220.2 25.2Q219 22.3 215.3 22.3Q211.6 22.3 210.5 23.3Q209.5 24.3 209.7 25.6Q210 26.9 210.7 29Q211.4 31.1 211.4 32.3Q211.4 35.3 209.3 37.4Q207.3 39.5 204.3 39.5Q201.4 39.5 199.3 37.4Q197.2 35.3 197.2 32.3Q197.2 27.5 202.2 24Q207.3 20.5 217.3 20.5Q227.3 20.5 231.6 24.4Q235.9 28.3 235.9 38.3L235.9 55.6Q235.9 60.7 237.1 62Q238.4 63.3 241.7 62.5L241.7 63.5ZM208.5 54.5Q209 58.2 211.2 60.1Q213.4 62.1 216.3 62.1Q219.3 62.1 221.5 59.2L221.5 42.9L218 43.4Q213.6 44 210.9 46.8Q208.1 49.5 208.5 54.5ZM261.3 65.4Q253.7 65.4 249.2 61.9Q244.6 58.5 244.6 51.9Q244.6 48.4 246.8 45.8Q249.1 43.1 252.3 43.1Q255.5 43.1 257.3 45.1Q259.2 47 259.2 50Q259.2 54.7 254.2 56.3Q253.6 56.5 252.6 56.7Q251.6 56.9 251.1 57.1Q249.9 57.4 249.9 59Q249.9 60.5 252.4 61.8Q255 63.2 258.1 63.2Q269.6 63.2 269.6 46.5L269.6 13.5L264.8 13.5L264.8 11.6L288.8 11.6L288.8 13.5L284 13.5L284 45.6Q284 54.9 278.3 60.1Q272.6 65.4 261.3 65.4ZM315.8 76Q313.2 81.6 310.4 84Q307.5 86.5 302.7 86.5Q297.9 86.5 295.2 84.4Q292.5 82.4 292.5 79Q292.5 75.5 294.5 73.5Q296.4 71.5 299.2 71.5Q302 71.5 303.9 72.6Q305.8 73.6 306.6 74.9Q308.7 78.2 310.6 78.2Q312.5 78.2 313.9 75L317.9 65.5L295.5 23.1L291.6 23.1L291.6 21.2L317.5 21.2L317.5 23.1L312.7 23.1L325.5 48.5L336.6 23.1L328.9 23.1L328.9 21.2L344.6 21.2L344.6 23.1L338.9 23.1L315.8 76ZM365.3 59.6Q367.4 64.4 372.6 64.4Q377.8 64.4 380 59.5Q382.2 54.6 382.2 43.3Q382.2 32.1 380 27.1Q377.8 22.2 372.6 22.2Q367.4 22.2 365.3 27.1Q363.2 32.1 363.2 43.4Q363.2 54.7 365.3 59.6ZM372.4 66.3Q363.3 66.3 355.9 60.4Q348.5 54.4 348.5 43.5Q348.5 37.6 350.6 33Q352.8 28.4 356.4 25.7Q360 23 364.1 21.6Q368.3 20.3 372.6 20.3Q376.9 20.3 381.1 21.6Q385.2 23 388.8 25.7Q392.4 28.4 394.6 33Q396.9 37.6 396.9 43.4Q396.9 49.2 394.6 53.7Q392.4 58.2 388.8 60.9Q381.5 66.3 372.4 66.3ZM421.2 23.1L421.2 46.6Q421.2 54.8 421.9 56.6Q422.6 58.4 423.3 59.6Q424.8 62.1 428.4 62.1Q432 62.1 433.4 61.2L433.4 63.1Q428.8 66.3 423.3 66.3Q415.3 66.3 411.1 62.5Q406.8 58.7 406.8 48.8L406.8 23.1L399.7 23.1L399.7 21.2L406.8 21.2Q411.5 20.5 415 16.8Q418.6 13.1 419.9 6.5L421.2 6.5L421.2 21.2L432.4 21.2L432.4 23.1L421.2 23.1ZM457.4 63.5L462.2 63.5L462.2 65.4L438.2 65.4L438.2 63.5L443 63.5L443 23.1L439.2 23.1L439.2 21.2L457.4 21.2L457.4 63.5ZM458.3 8.5Q458.3 12 455.8 14.5Q453.4 16.9 449.9 16.9Q446.4 16.9 443.9 14.5Q441.4 12 441.4 8.5Q441.4 5 443.9 2.5Q446.4 0 449.9 0Q453.4 0 455.8 2.5Q458.3 5 458.3 8.5Z"/></svg></h1>
+        <div class="dj-s-sub" id="dj-splash-sub">ଦିବ୍ୟଜ୍ୟୋତି · DivyaJyoti</div>
+        <div class="dj-s-foot">
+          <div class="dj-s-greet" id="dj-splash-greet">स्वागत · ସ୍ୱାଗତ · Welcome</div>
+          <div class="dj-s-day" id="dj-splash-day" style="opacity:0"></div>
+        </div>
       </div>
       <div class="dj-s-skip" id="dj-splash-skip"></div>
     </div>
     <script>
       // Welcome screen: 3.5 s on the very first open, 1.5 s after that; a tap moves on at once
-      // (as soon as the app has loaded). It never stays longer than 8 s, whatever happens.
+      // (as soon as the app has loaded). Past 8 s it goes as soon as the app has drawn anything, and
+      // never before that: on a slow connection the user would only see an empty dark screen.
       (function () {
         var el = document.getElementById('dj-splash');
         if (!el) return;
@@ -101,9 +187,29 @@
         var t = T[lang] || null;
         var h = new Date().getHours();
         var part = h >= 4 && h < 12 ? 0 : h >= 12 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3;
+        el.className = seen ? 'dj-back' : 'dj-first';
+        // Calm phones (3D "Lite" in Settings): the morning is there at once, nothing moves
+        try { if (JSON.parse(localStorage.getItem('divyajyoti_appearance_v1') || '{}').threeD === 'lite') el.className += ' dj-calm'; } catch (e) {}
+        if (seen) {
+          // Later opens: the sky of this hour and the shrine of the user's own state. Both were noted
+          // by the app the last time (components/onboarding/welcomeMemory.ts), so nothing is worked out here.
+          var mem = null;
+          try { mem = JSON.parse(localStorage.getItem('divyajyoti_welcome_v1') || 'null'); } catch (e) {}
+          var scene = document.getElementById('dj-splash-scene');
+          var ist = (Math.floor(Date.now() / 60000) + 330) % 1440;
+          var rise = mem && mem.rise > 0 ? mem.rise : 360, down = mem && mem.set > 0 ? mem.set : 1080;
+          scene.setAttribute('data-part', ist < rise - 45 || ist > down + 40 ? 'night' : ist < rise + 100 ? 'dawn' : ist < down - 70 ? 'day' : 'dusk');
+          if (mem && /^(\/textures\/skyline\/[a-z_]+\.webp|data:image\/(webp|png);base64,[A-Za-z0-9+/=]+)$/.test(mem.shrine || '')) {
+            var pic = document.getElementById('dj-splash-shrine');
+            pic.onload = function () { scene.className += ' djw-own'; };
+            document.getElementById('dj-splash-twin').src = mem.shrine;
+            pic.src = mem.shrine;
+          }
+        }
         var set = function (id, text) { var n = document.getElementById(id); if (n) n.textContent = text; };
         if (t) {
-          set('dj-splash-name', t.name);
+          el.setAttribute('data-lang', lang);
+          el.setAttribute('aria-label', t.name);
           set('dj-splash-sub', t.sub);
           set('dj-splash-greet', seen ? t.g[part] : t.welcome);
           if (!seen) { set('dj-splash-day', t.first); document.getElementById('dj-splash-day').style.opacity = '1'; }
@@ -118,7 +224,13 @@
           if (st.gone) return;
           st.gone = true;
           try { localStorage.setItem(SEEN, '1'); } catch (e) {}
-          el.className = 'dj-out';
+          el.className += ' dj-out';
+          try { window.dispatchEvent(new Event('dj-splash-gone')); } catch (e) {}
+          // A tap meant for this screen that a busy phone hands over late must not press the page below
+          var until = performance.now() + 300;
+          var guard = function (e) { if (e.timeStamp && e.timeStamp < until) { e.stopPropagation(); e.preventDefault(); } };
+          window.addEventListener('click', guard, true);
+          setTimeout(function () { window.removeEventListener('click', guard, true); }, 2000);
           setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
         };
         var check = function () {
@@ -128,7 +240,14 @@
         window.__djSplashCheck = check;
         el.addEventListener('click', function () { st.skipped = true; check(); });
         setTimeout(check, st.min + 20);
-        setTimeout(hide, 8000);
+        var late = function () {
+          if (st.gone) return;
+          var root = document.getElementById('root');
+          if (root && root.firstElementChild) return hide();
+          if (!seen) set('dj-splash-skip', { or: 'ଖୋଲୁଛି…', hi: 'खुल रहा है…', en: 'Opening…' }[lang] || 'ଖୋଲୁଛି · खुल रहा है · Opening');
+          setTimeout(late, 250);
+        };
+        setTimeout(late, 8000);
       })();
     </script>
     <div id="root"></div>

@@ -28,6 +28,8 @@ interface Props {
   sceneRef: React.RefObject<HTMLElement | null>;
   /** A window lies over the page: nothing needs to move. */
   paused?: boolean;
+  /** Dark shade behind words at the top (default). Off where no words lie on the sky. */
+  shade?: boolean;
 }
 
 const PLANET_NAME: Partial<Record<SkyBodyId, Record<'or' | 'hi' | 'en', string>>> = {
@@ -257,10 +259,12 @@ export const LiveSky: React.FC<Props> = (p) => {
       <canvas ref={landRef} className="absolute inset-0 h-full w-full" />
       <canvas ref={moveRef} className="absolute inset-0 h-full w-full" />
       {/* Shade behind the words, gone before the Sun's way begins */}
-      <div
-        className="absolute inset-x-0 top-0"
-        style={{ height: box ? box.arcTop + 10 : '45%', background: 'linear-gradient(rgba(8,10,50,.5),rgba(8,10,50,.34) 60%,rgba(8,10,50,0))' }}
-      />
+      {p.shade !== false && (
+        <div
+          className="absolute inset-x-0 top-0"
+          style={{ height: box ? box.arcTop + 10 : '45%', background: 'linear-gradient(rgba(8,10,50,.5),rgba(8,10,50,.34) 60%,rgba(8,10,50,0))' }}
+        />
+      )}
     </div>
   );
 };
