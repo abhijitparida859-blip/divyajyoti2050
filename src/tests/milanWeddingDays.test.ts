@@ -1,8 +1,12 @@
 // Milan's good wedding days are the Calendar's own days that also suit the couple (20 Dec 2026).
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PAN_INDIA_MAJOR_CITIES } from '../core/geo/mobileLocationService';
 import { calculatePlanetaryPositions } from '../core/astronomy/ephemeris';
 import { getCivilWeekday, istInstantFromTotalMinutes } from '../core/astronomy/istTime';
 import { calculateBirthChart } from '../core/jataka/kundali_engine';
+import { ODISHA_COMPREHENSIVE_LOCATIONS } from '../core/jataka/odisha_geography_db';
 import { coupleWeddingDays } from '../core/milan/coupleWeddingDays';
 import { calculateAdvancedMilan } from '../core/milan/milan_engine';
 import { ceremonyWindow } from '../core/muhurta/muhurta_finder_engine';
@@ -36,6 +40,42 @@ describe('Milan wedding days', () => {
     }
     expect(seen).toBeGreaterThan(50);
   }, 60000);
+
+  it('loses no day only because the last minute touches the next star', () => {
+    let edgeOnly = 0;
+    const suits = (ms: number, births: Array<[number, number]>) => {
+      const lon = calculatePlanetaryPositions(new Date(ms)).moon;
+      const nak = Math.floor(lon / (360 / 27));
+      const sign = Math.floor(lon / 30);
+      return births.every(([n, s]) => ![2, 4, 6].includes(((nak - n + 27) % 27) % 9) && ![8, 12].includes(((sign - s + 12) % 12) + 1));
+    };
+    const windows: Array<{ iso: string; from: number; to: number }> = [];
+    for (let i = 1; i <= 365; i++) {
+      const c = new Date(Date.UTC(2026, 11, 20 + i));
+      const d = { year: c.getUTCFullYear(), month: c.getUTCMonth(), day: c.getUTCDate() };
+      const w = ceremonyWindow('vivaha', d, getCivilWeekday(d), DELHI.lat, DELHI.lon);
+      if (w) windows.push({ iso: `${d.year}-${d.month}-${d.day}`, from: w.from, to: w.to });
+    }
+    for (let i = 0; i < 27; i++) {
+      const b = (i * 5 + 3) % 27;
+      const births: Array<[number, number]> = [[i, Math.floor((i * 4) / 9)], [b, Math.floor((b * 4) / 9)]];
+      const named = coupleWeddingDays({ groomNak: i, groomSign: births[0][1], brideNak: b, brideSign: births[1][1] }, DELHI, 99, NOW).map((d) => `${d.day.year}-${d.day.month}-${d.day.day}`);
+      const inside = windows.filter((w) => [w.from + 180000, (w.from + w.to) / 2, w.to - 180000].every((ms) => suits(ms, births)));
+      expect(named).toEqual(inside.map((w) => w.iso));
+      edgeOnly += inside.filter((w) => !suits(w.from, births) || !suits(w.to, births)).length;
+    }
+    expect(edgeOnly).toBeGreaterThan(0);
+  }, 60000);
+
+  it('the sample couple gets the cities it names', () => {
+    const src = readFileSync(resolve(__dirname, '../components/milan/MilanMatchView.tsx'), 'utf8');
+    for (const [id, name] of [['delhi', 'New Delhi'], ['mumbai', 'Mumbai']]) {
+      expect(src).toContain(`'${id}'`);
+      expect(ODISHA_COMPREHENSIVE_LOCATIONS.find((l) => l.id === id)?.name.en).toBe(name);
+    }
+    expect(/'in_(delhi|mumbai)'/.test(src)).toBe(false);
+    expect(PAN_INDIA_MAJOR_CITIES.some((c) => c.id === 'in_jaipur')).toBe(true);
+  });
 
   it('gives the first days in date order with hours in 3 languages, the place, and no score', () => {
     const g = calculateBirthChart('g', new Date(Date.UTC(1995, 2, 1, 4)), 28.61, 77.2, '', 'male', 5.5);

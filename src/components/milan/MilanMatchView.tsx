@@ -143,9 +143,8 @@ function resolveDefaultPartnerLocation(language: string, role: 'groom' | 'bride'
     return role === 'groom' ? ODISHA_COMPREHENSIVE_LOCATIONS[0] : ODISHA_COMPREHENSIVE_LOCATIONS[1];
   }
 
-  const cityId = role === 'groom' ? 'in_delhi' : 'in_mumbai';
-  const panCity = PAN_INDIA_MAJOR_CITIES.find(c => c.id === cityId);
-  if (panCity) return cityToPlaceLocation(panCity);
+  const metro = ODISHA_COMPREHENSIVE_LOCATIONS.find(l => l.id === (role === 'groom' ? 'delhi' : 'mumbai'));
+  if (metro) return metro;
   return role === 'groom' ? ODISHA_COMPREHENSIVE_LOCATIONS[0] : ODISHA_COMPREHENSIVE_LOCATIONS[1];
 }
 
@@ -620,9 +619,9 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
   };
 
   const applySampleCouple = () => {
-    const delhiCity = PAN_INDIA_MAJOR_CITIES.find(c => c.id === 'in_delhi');
+    const delhi = ODISHA_COMPREHENSIVE_LOCATIONS.find(l => l.id === 'delhi');
     const jaipurCity = PAN_INDIA_MAJOR_CITIES.find(c => c.id === 'in_jaipur');
-    const gLoc = language === 'or' ? ODISHA_COMPREHENSIVE_LOCATIONS[0] : delhiCity ? cityToPlaceLocation(delhiCity) : ODISHA_COMPREHENSIVE_LOCATIONS[0];
+    const gLoc = language === 'or' ? ODISHA_COMPREHENSIVE_LOCATIONS[0] : delhi || ODISHA_COMPREHENSIVE_LOCATIONS[0];
     const bLoc = language === 'or' ? ODISHA_COMPREHENSIVE_LOCATIONS[1] : jaipurCity ? cityToPlaceLocation(jaipurCity) : ODISHA_COMPREHENSIVE_LOCATIONS[1];
     setGroom({
       name: language === 'or' ? 'ଆରବ ଶର୍ମା' : language === 'hi' ? 'आरव शर्मा' : 'Aarav Sharma',

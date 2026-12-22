@@ -44,6 +44,7 @@ Before launch: find the source and licence of the 22 state photos in `public/tex
 about sign-in and cloud sync, the second Acharya form, hidden sources, Odisha's tradition without a city). Not tried on a real phone yet: the six bells in a real
 notification, dragging the Sun with a finger, the photo from the phone's gallery. The purchase window (`PaidAccountCaptureModal`) and the PRO list keep their old
 look and old words ("100% ad-free", prices not decided); they are hidden while the app is free and are redone with the purchase path.
+**Milan faults of the cloud report** (lost wedding days, sample couple's city, time box on wide screens): fixed on `feature/milan-fixes`, 23 Dec 2026. Still open from it: the welcome abroad mixes the phone's clock with the Indian sky.
 **Mala left over (cloud report, 23 Dec 2026):** three looks are in `main`. Not tried on a real phone: smoothness and heat in a long sitting (Tapovan is the heaviest), eyes-closed japa, vibration and sound. Open: an unfinished mala starts at 0 after the app is opened again; the Odia word under the count says rudraksha for every mala; the eyes-closed screen names the Space key on phones; ads are not built.
 
 ## Order of work (owner's yes, 20 Dec 2026)

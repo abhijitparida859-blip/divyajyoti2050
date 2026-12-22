@@ -216,7 +216,7 @@ export const MilanTimePicker: React.FC<{ value: string; onChange: (v: string) =>
     <div className="w-full min-w-0 rounded-xl border border-dj-line bg-dj-surface-2 px-2 py-2">
       <div className="flex min-w-0 items-center gap-1">
         <Clock className="h-3.5 w-3.5 shrink-0 text-dj-accent" />
-        <div className="flex min-w-0 flex-1 flex-wrap sm:flex-nowrap items-center gap-1">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
           <select
             data-testid="milan-time-hour"
             value={empty ? '' : dispH}
@@ -238,18 +238,21 @@ export const MilanTimePicker: React.FC<{ value: string; onChange: (v: string) =>
             {empty && <option value="" disabled>--</option>}
             {minsAndSecs.map(m => <option key={m} value={m}>{formatNumber(String(m).padStart(2, '0'))}</option>)}
           </select>
-          <span className="shrink-0 text-dj-accent font-black">:</span>
-          <select
-            data-testid="milan-time-second"
-            value={empty ? '' : dispS}
-            onChange={e => setTime(dispH, dispM, Number(e.target.value), isPM)}
-            aria-label={label.s}
-            title={language === 'or' ? 'ସେକେଣ୍ଡ (୦୦–୫୯)' : language === 'hi' ? 'सेकंड (००–५९)' : 'Seconds (00–59)'}
-            className="h-11 min-w-[3.25rem] shrink-0 rounded-lg border border-dj-accent/35 bg-dj-surface-2 px-1.5 text-[0.875rem] font-bold text-dj-accent focus:border-dj-accent/60 focus:outline-none cursor-pointer"
-          >
-            {empty && <option value="" disabled>--</option>}
-            {minsAndSecs.map(s => <option key={s} value={s}>{formatNumber(String(s).padStart(2, '0'))}</option>)}
-          </select>
+          {/* The colon goes to the next line together with the seconds */}
+          <span className="inline-flex shrink-0 items-center gap-1">
+            <span className="shrink-0 text-dj-accent font-black">:</span>
+            <select
+              data-testid="milan-time-second"
+              value={empty ? '' : dispS}
+              onChange={e => setTime(dispH, dispM, Number(e.target.value), isPM)}
+              aria-label={label.s}
+              title={language === 'or' ? 'ସେକେଣ୍ଡ (୦୦–୫୯)' : language === 'hi' ? 'सेकंड (००–५९)' : 'Seconds (00–59)'}
+              className="h-11 min-w-[3.25rem] shrink-0 rounded-lg border border-dj-accent/35 bg-dj-surface-2 px-1.5 text-[0.875rem] font-bold text-dj-accent focus:border-dj-accent/60 focus:outline-none cursor-pointer"
+            >
+              {empty && <option value="" disabled>--</option>}
+              {minsAndSecs.map(s => <option key={s} value={s}>{formatNumber(String(s).padStart(2, '0'))}</option>)}
+            </select>
+          </span>
           <div className="ml-auto flex shrink-0 overflow-hidden rounded-lg border border-dj-line">
             <button type="button" onClick={() => setTime(dispH, dispM, dispS, false)} title="AM (00:00–11:59)" className={`min-h-[2.75rem] px-2.5 text-[0.75rem] font-black cursor-pointer transition-colors ${!empty && !isPM ? 'bg-dj-accent text-dj-on-accent' : 'bg-dj-surface-2 text-dj-text/85 hover:text-dj-text'}`}>AM</button>
             <button type="button" onClick={() => setTime(dispH, dispM, dispS, true)} title="PM (12:00–23:59)" className={`min-h-[2.75rem] px-2.5 text-[0.75rem] font-black cursor-pointer transition-colors ${!empty && isPM ? 'bg-dj-accent text-dj-on-accent' : 'bg-dj-surface-2 text-dj-text/85 hover:text-dj-text'}`}>PM</button>
