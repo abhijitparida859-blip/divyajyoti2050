@@ -249,6 +249,22 @@ export const Heading: React.FC<{ m: PrintMonth; ink: PrintInk }> = ({ m, ink }) 
   </div>
 );
 
+type ShareBox = { x: number; y: number; w: number; h: number };
+const ARCH_SAFE: ShareBox = { x: 0.2, y: 0.16, w: 0.6, h: 0.72 };
+/** The part of each picture box that nothing covers: arches cut the corners, the plate hides the middle. */
+export function pictureSafe(box: keyof typeof PICTURE_BOX, owner: PrintOwner): ShareBox {
+  if (box === 'picture') return { x: 0.03, y: 0.05, w: 0.94, h: 0.9 };
+  if (box === 'big') return { x: 0.03, y: 0.03, w: 0.94, h: 0.94 };
+  if (box !== 'agent') return ARCH_SAFE;
+  const { w, h } = PICTURE_BOX.agent;
+  const side = (h - 4) / w;
+  const logo = owner.kind === 'shop' && owner.shop.logo;
+  const photo = owner.kind === 'shop' && owner.shop.photo;
+  // Both sides carry the shop's own pictures: the photo is only the ground behind them
+  if (logo && photo) return { x: 0, y: 0, w: 1, h: 1 };
+  return { x: logo ? 1 - side - 0.004 : 0.004, y: 0.03, w: side, h: 0.92 };
+}
+
 export const Picture: React.FC<{ src: string; h: number; gold: string; w?: number }> = ({ src, h, gold, w = PAGE_W - EDGE * 2 }) => (
   <div style={{ width: w, height: h, borderRadius: 10, overflow: 'hidden', border: `2px solid ${gold}`, boxSizing: 'border-box' }}>
     {src && <img src={src} alt="" style={{ width: w - 4, height: h - 4, display: 'block' }} />}

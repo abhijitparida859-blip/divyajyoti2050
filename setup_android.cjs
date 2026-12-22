@@ -336,6 +336,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidReviewBridge(), "AndroidReviewBridge");
         webView.addJavascriptInterface(new AndroidWidgetBridge(), "AndroidWidgetBridge");
         webView.addJavascriptInterface(new AndroidVoiceBridge(), "AndroidVoiceBridge");
+        webView.addJavascriptInterface(new AndroidFaceBridge(), "AndroidFaceBridge");
         webView.addJavascriptInterface(new AndroidCrashBridge(), "AndroidCrashBridge");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -1456,6 +1457,19 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         final String script = "if (window.__djOnVoice) { window.__djOnVoice("
             + JSONObject.quote(id) + ", " + list.toString() + ", " + JSONObject.quote(error) + "); }";
         runOnUiThread(() -> webView.evaluateJavascript(script, null));
+    }
+
+    // Where the faces are in a photo picked for a printed calendar (PhotoFaces.java, offline).
+    public class AndroidFaceBridge {
+        @JavascriptInterface
+        public void find(final String requestId, final String dataUrl) {
+            new Thread(() -> {
+                final String faces = PhotoFaces.find(dataUrl == null ? "" : dataUrl).toString();
+                final String script = "if (window.__djOnFaces) { window.__djOnFaces("
+                    + JSONObject.quote(requestId == null ? "" : requestId) + ", " + faces + "); }";
+                runOnUiThread(() -> webView.evaluateJavascript(script, null));
+            }).start();
+        }
     }
 
     public class AndroidAdBridge {
