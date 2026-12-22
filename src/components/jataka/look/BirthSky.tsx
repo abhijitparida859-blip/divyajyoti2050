@@ -5,9 +5,8 @@ import React from 'react';
 import type { BirthChartData } from '../../../types/jataka';
 import { skyBodiesAt } from '../../../core/astronomy/skyNow';
 import { moonElongation } from '../../../core/jataka/kundaliLook';
-import { drawLandmark, LANDMARK_BASE } from '../../home/sky/landmarks';
 import { skyMood, type SkyMood } from '../../home/sky/skyPaint';
-import { STATE_LOOKS } from '../../home/sky/stateLooks';
+import { shrineOf } from '../../home/sky/shrinePicture';
 import { seededRandom } from '../../../core/ui/starfield';
 import { KundaliWheel, bodiesOf } from './KundaliWheel';
 import { say, type Lang } from './lookWords';
@@ -24,26 +23,6 @@ export function birthMood(chart: Pick<BirthChartData, 'dateTime' | 'latitude' | 
   else if (sun.path > 0.5) now = SUNSET + Math.min(300, Math.max(0, -sun.altitude) * 4.3);
   else now = SUNRISE - Math.min(300, Math.max(0, -sun.altitude) * 4.3);
   return skyMood({ now, sunrise: SUNRISE, sunset: SUNSET });
-}
-
-/** The shrine of a state as a picture for an <image>; drawings of the app are painted once. */
-const drawn = new Map<string, string>();
-export function shrineOf(stateEn: string | undefined): { href: string; ratio: number } | null {
-  const look = stateEn ? STATE_LOOKS[stateEn] : undefined;
-  if (!look) return null;
-  if ('picture' in look.art) return { href: look.art.picture, ratio: 1.15 };
-  if (typeof document === 'undefined') return null;
-  const id = look.art.drawing;
-  if (!drawn.has(id)) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 408;
-    canvas.height = 300;
-    const c = canvas.getContext('2d');
-    if (!c || !LANDMARK_BASE[id]) return null;
-    drawLandmark(c, id, 204, 300, 286);
-    drawn.set(id, canvas.toDataURL('image/png'));
-  }
-  return { href: drawn.get(id)!, ratio: 1.36 };
 }
 
 const CX = 195;
