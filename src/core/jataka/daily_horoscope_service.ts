@@ -1,6 +1,7 @@
 import { BirthChartData, PlanetName, ZodiacSign } from '../../types/jataka';
 import { calculateBirthChart, parseDateTimeWithTimezone } from './kundali_engine';
 import { calculateYearlyForecast, YearlyDayForecast } from './yearly_forecast_engine';
+import { DAY_CLASS } from './traditionWords';
 import { playRingtone, RingtoneId } from '../audio/daily_ringtone_synth';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
 import { formatHouseOrdinal, getLocalizedPlanet, getLocalizedSign } from './jataka_localization';
@@ -43,7 +44,9 @@ export const DEFAULT_NOTIF_PREFS: DailyNotificationPrefs = {
 
 export interface DailyDestinyBriefing {
   dateStr: string;
-  score: number;
+  weekday: number;
+  /** How many of Tara, Moon and Tithi are good at sunrise (0 to 3). */
+  goodCount: number;
   rating: YearlyDayForecast['rating'];
   headline: { en: string; hi: string; or: string };
   transitMoonSign: ZodiacSign;
@@ -62,16 +65,16 @@ export interface DailyDestinyBriefing {
   avoidTimeWindow: string;
   whatToDo: { en: string; hi: string; or: string };
   whatToAvoid: { en: string; hi: string; or: string };
-  career: { en: string; hi: string; or: string };
-  wealth: { en: string; hi: string; or: string };
-  health: { en: string; hi: string; or: string };
-  relation: { en: string; hi: string; or: string };
+  dashaFact: { en: string; hi: string; or: string };
+  taraFact: { en: string; hi: string; or: string };
+  moonFact: { en: string; hi: string; or: string };
+  tithiFact: { en: string; hi: string; or: string };
   remedy: { en: string; hi: string; or: string };
   mantra: { en: string; hi: string; or: string };
   next7Days: {
     dateStr: string;
     weekday: number;
-    score: number;
+    goodCount: number;
     rating: YearlyDayForecast['rating'];
     isChandrashtama: boolean;
     wearColorHex: string;
@@ -196,12 +199,13 @@ export function buildDailyDestinyBriefing(chartData: BirthChartData, forDate?: D
 
   return {
     dateStr: today.dateStr,
-    score: today.score,
+    weekday: today.weekday,
+    goodCount: today.goodCount,
     rating: today.rating,
     headline: {
-      en: `${today.headline.en} · Moon in ${mEn} (${ordEn}), Dasha ${dEn}`,
-      hi: `${today.headline.hi} · चंद्र ${mHi} (${ordHi} भाव), दशा ${dHi}`,
-      or: `${today.headline.or} · ଚନ୍ଦ୍ର ${mOr} (${ordOr}), ଦଶା ${dOr}`,
+      en: `At sunrise: ${today.headline.en} · Moon in ${mEn} (${ordEn}), Dasha ${dEn}`,
+      hi: `सूर्योदय पर: ${today.headline.hi} · चंद्र ${mHi} (${ordHi} भाव), दशा ${dHi}`,
+      or: `ସୂର୍ଯ୍ୟୋଦୟ ବେଳେ: ${today.headline.or} · ଚନ୍ଦ୍ର ${mOr} (${ordOr}), ଦଶା ${dOr}`,
     },
     transitMoonSign: today.moonSign,
     transitMoonNakshatra: today.nakshatra,
@@ -219,10 +223,10 @@ export function buildDailyDestinyBriefing(chartData: BirthChartData, forDate?: D
     avoidTimeWindow: today.avoidTimeWindow,
     whatToDo: today.whatToDo,
     whatToAvoid: today.whatToAvoid,
-    career: today.career,
-    wealth: today.wealth,
-    health: today.health,
-    relation: today.relation,
+    dashaFact: today.dashaFact,
+    taraFact: today.taraFact,
+    moonFact: today.moonFact,
+    tithiFact: today.tithiFact,
     remedy: today.remedy,
     mantra: guide.luckyGuidelines.mantraLocalized || {
       en: guide.luckyGuidelines.mantra,
@@ -232,7 +236,7 @@ export function buildDailyDestinyBriefing(chartData: BirthChartData, forDate?: D
     next7Days: forecast.days.map(d => ({
       dateStr: d.dateStr,
       weekday: d.weekday,
-      score: d.score,
+      goodCount: d.goodCount,
       rating: d.rating,
       isChandrashtama: d.chandraHouse === 8,
       wearColorHex: d.luckyColor.hex,
@@ -297,22 +301,20 @@ export async function fireDailyHoroscopeAlert(
   const fallbackName = lang === 'or' ? 'ଜାତକ' : lang === 'hi' ? 'जातक' : 'Native';
   const safeName = (nativeName || '').trim() || fallbackName;
   const localizedName = getLocalizedNativeName(safeName, lang) || safeName;
-  const scoreTxt = localizeDigits(briefing.score, lang);
-  const hundredTxt = localizeDigits(100, lang);
-  const bestWinTxt = localizeDigits(briefing.bestTimeWindow, lang);
+  const dayClass = DAY_CLASS[briefing.rating][lang];
   const title =
     lang === 'or'
-      ? `✨ ${localizedName} • ଆଜିର ରାଶିଫଳ (${scoreTxt}/${hundredTxt})`
+      ? `✨ ${localizedName} • ଆଜି: ${dayClass}`
       : lang === 'hi'
-      ? `✨ ${localizedName} • आज का राशिफल (${scoreTxt}/${hundredTxt})`
-      : `✨ ${localizedName} • Daily Destiny (${briefing.score}/100)`;
+      ? `✨ ${localizedName} • आज: ${dayClass}`
+      : `✨ ${localizedName} • Today: ${dayClass}`;
 
   const body =
     lang === 'or'
-      ? `ଶୁଭ ରଙ୍ଗ: ${briefing.wearColor.or} | ଶୁଭ ସମୟ: ${bestWinTxt} | କରନ୍ତୁ: ${briefing.whatToDo.or}`
+      ? `${localizeDigits(briefing.taraFact.or, lang)} ${localizeDigits(briefing.whatToDo.or, lang)}`
       : lang === 'hi'
-      ? `शुभ रंग: ${briefing.wearColor.hi} | शुभ समय: ${bestWinTxt} | करें: ${briefing.whatToDo.hi}`
-      : `Wear: ${briefing.wearColor.en} | Best Hours: ${briefing.bestTimeWindow} | Do: ${briefing.whatToDo.en}`;
+      ? `${localizeDigits(briefing.taraFact.hi, lang)} ${localizeDigits(briefing.whatToDo.hi, lang)}`
+      : `${briefing.taraFact.en} ${briefing.whatToDo.en}`;
 
   await playRingtone(prefs.ringtoneId, prefs.customRingtoneDataUrl);
 
@@ -361,7 +363,7 @@ export function downloadDailyReminderIcs(prefs: DailyNotificationPrefs, nativeNa
       ? `ଆଜିର ତାରାବଳ, ଚନ୍ଦ୍ରବଳ, ଶୁଭ ରଙ୍ଗ ଓ ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ ଦେଖନ୍ତୁ: ${appLink}`
       : lang === 'hi'
       ? `आज का ताराबल, चंद्रबल, शुभ रंग व अभिजित् मुहूर्त देखें: ${appLink}`
-      : `Check today's real lunar Tarabala, Chandrabala, Wear Color & Abhijit Muhurta: ${appLink}`;
+      : `See today's Tarabala, Chandrabala and Abhijit Muhurta: ${appLink}`;
 
   // Android WebView & mobile phones cannot save raw blob: .ics files cleanly — open Google Calendar recurring reminder
   const isAndroidOrMobile =

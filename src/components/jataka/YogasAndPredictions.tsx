@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../localization/i18n';
 import { VedicYoga, LifePredictions, KalaSarpaInfo, ManglikInfo, SadeSatiInfo } from '../../types/jataka';
+import { TRADITION_NOTE } from '../../core/jataka/traditionWords';
 import type { NavTab } from '../layout/navTab';
 import { ShieldCheck, BookOpen, AlertTriangle, ShieldAlert } from 'lucide-react';
 
@@ -56,16 +57,16 @@ export const YogasAndPredictions: React.FC<Props> = ({
                     ? (kalaSarpa.isCancelled
                         ? pick({ en: 'Cancelled', hi: 'भंग / निरस्त', or: 'ଭଙ୍ଗ / ନିରସ୍ତ' })
                         : pick({ en: 'Present', hi: 'उपस्थित', or: 'ଉପସ୍ଥିତ' }))
-                    : pick({ en: 'Free', hi: 'दोष मुक्त', or: 'ଦୋଷ ମୁକ୍ତ' })}
+                    : pick({ en: 'Not formed', hi: 'नहीं है', or: 'ନାହିଁ' })}
                 </span>
               </div>
               <h4 className="text-sm font-bold mb-1">{kalaSarpa.name[language]}</h4>
               <p className="text-xs leading-relaxed opacity-90 mb-2">
-                {kalaSarpa.description[language]}
+                {formatNumber(kalaSarpa.description[language])}
               </p>
               {kalaSarpa.hasDosha && (
                 <div className="text-[0.6875rem] font-medium text-dj-accent border-t border-dj-text/10 pt-2">
-                  ✦ {pick({ en: 'Remedy', hi: 'उपाय', or: 'ଉପଚାର' })}: {kalaSarpa.remedy[language]}
+                  ✦ {pick({ en: 'Remedy', hi: 'उपाय', or: 'ଉପଚାର' })}: {formatNumber(kalaSarpa.remedy[language])}
                 </div>
               )}
             </div>
@@ -97,16 +98,16 @@ export const YogasAndPredictions: React.FC<Props> = ({
               </div>
               <h4 className="text-sm font-bold mb-1">
                 {manglik.isManglik
-                  ? pick({ en: 'Kuja Dosha Active', hi: 'मंगल दोष सक्रिय', or: 'ମଙ୍ଗଳ ଦୋଷ ସକ୍ରିୟ' })
-                  : pick({ en: 'Shuddha Kundali (Non-Manglik)', hi: 'शुद्ध कुंडली (दोष मुक्त)', or: 'ଶୁଦ୍ଧ କୁଣ୍ଡଳୀ (ମଙ୍ଗଳ ଦୋଷ ମୁକ୍ତ)' })}
+                  ? pick({ en: 'Kuja dosha is present', hi: 'मंगल दोष है', or: 'ମଙ୍ଗଳ ଦୋଷ ଅଛି' })
+                  : pick({ en: 'No Kuja dosha', hi: 'मंगल दोष नहीं है', or: 'ମଙ୍ଗଳ ଦୋଷ ନାହିଁ' })}
               </h4>
               <p className="text-xs leading-relaxed opacity-90 mb-2">
-                {manglik.description[language]}
+                {formatNumber(manglik.description[language])}
               </p>
               {manglik.cancellationReasons.length > 0 && (
                 <div className="text-[0.6875rem] font-medium text-dj-good border-t border-dj-text/10 pt-2 space-y-1">
                   {manglik.cancellationReasons.map((reason, idx) => (
-                    <div key={idx}>✦ {reason[language]}</div>
+                    <div key={idx}>✦ {formatNumber(reason[language])}</div>
                   ))}
                 </div>
               )}
@@ -117,7 +118,7 @@ export const YogasAndPredictions: React.FC<Props> = ({
                   onClick={() => onNavigate('milan')}
                   className="mt-3 w-full px-3 py-2 rounded-xl bg-dj-bad/20 border border-dj-bad/45 text-dj-bad hover:bg-dj-bad/30 font-bold text-xs transition-all cursor-pointer"
                 >
-                  ❤️ {pick({ en: 'Check 36-Guna Compatibility →', hi: '३६-गुण विवाह मिलान जाँचें →', or: '୩୬-ଗୁଣ ବିବାହ ମିଳନ ଯାଞ୍ଚ କରନ୍ତୁ →' })}
+                  {pick({ en: 'Check 36-Guna Compatibility →', hi: '३६-गुण विवाह मिलान जाँचें →', or: '୩୬-ଗୁଣ ବିବାହ ମିଳନ ଯାଞ୍ଚ କରନ୍ତୁ →' })}
                 </button>
               )}
             </div>
@@ -147,11 +148,11 @@ export const YogasAndPredictions: React.FC<Props> = ({
                 {sadeSati.phaseLocalized?.[language] ?? sadeSati.phaseOr}
               </h4>
               <p className="text-xs leading-relaxed opacity-90 mb-2">
-                {sadeSati.description[language]}
+                {formatNumber(sadeSati.description[language])}
               </p>
               {sadeSati.isActive && (
                 <div className="text-[0.6875rem] font-medium text-dj-accent border-t border-dj-text/10 pt-2">
-                  ✦ {pick({ en: 'Upachara', hi: 'उपाय', or: 'ଉପଚାର' })}: {sadeSati.remedy[language]}
+                  ✦ {pick({ en: 'Upachara', hi: 'उपाय', or: 'ଉପଚାର' })}: {formatNumber(sadeSati.remedy[language])}
                 </div>
               )}
             </div>
@@ -164,9 +165,9 @@ export const YogasAndPredictions: React.FC<Props> = ({
             <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
               <ShieldCheck className="w-4 h-4 text-dj-accent" />
               <span>{pick({
-                en: 'Classical Vedic Yogas in Natal Horoscope',
-                hi: 'जन्म कुंडली में प्रमुख राजयोग एवं वैदिक योग',
-                or: 'ଜନ୍ମ କୁଣ୍ଡଳୀରେ ପ୍ରମୁଖ ରାଜଯୋଗ ଓ ବୈଦିକ ଯୋଗ'
+                en: 'Yogas in this chart',
+                hi: 'इस कुंडली के योग',
+                or: 'ଏହି କୁଣ୍ଡଳୀର ଯୋଗ'
               })}</span>
             </h3>
             <span className="text-xs bg-dj-accent/15 border border-dj-accent/30 text-dj-accent px-3 py-1 rounded-full font-bold">
@@ -178,6 +179,7 @@ export const YogasAndPredictions: React.FC<Props> = ({
             </span>
           </div>
 
+          <p className="text-xs leading-relaxed text-dj-muted">{formatNumber(TRADITION_NOTE[language])}</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {yogas.map((yoga) => (
               <div key={yoga.id} className="p-4 rounded-2xl bg-dj-surface/80 border border-dj-accent/30 shadow-lg flex flex-col justify-between">
@@ -193,11 +195,11 @@ export const YogasAndPredictions: React.FC<Props> = ({
                     </span>
                   </div>
                   <p className="text-xs text-dj-muted leading-relaxed mb-2">
-                    {yoga.description[language]}
+                    {formatNumber(yoga.description[language])}
                   </p>
                 </div>
                 <div className="text-[0.6875rem] text-dj-accent font-medium border-t border-dj-line/80 pt-2">
-                  ✦ {yoga.effect[language]}
+                  ✦ {formatNumber(yoga.effect[language])}
                 </div>
               </div>
             ))}
@@ -212,53 +214,53 @@ export const YogasAndPredictions: React.FC<Props> = ({
       <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
         <BookOpen className="w-4 h-4 text-dj-accent" />
         <span>{pick({
-          en: 'Classical Vedic Life Predictions',
-          hi: 'शास्त्रीय वैदिक जीवन फलादेश',
-          or: 'ଶାସ୍ତ୍ରୀୟ ବୈଦିକ ଜୀବନ ଫଳାଦେଶ'
+          en: 'What the chart says, area by area',
+          hi: 'कुंडली क्या कहती है: क्षेत्र के अनुसार',
+          or: 'କୁଣ୍ଡଳୀ କ’ଣ କହେ: କ୍ଷେତ୍ର ଅନୁସାରେ'
         })}</span>
       </h3>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="p-4 rounded-2xl bg-dj-surface/75 border border-dj-line space-y-1.5">
           <span className="text-xs font-bold text-dj-accent flex items-center gap-1.5">
-            👑 {pick({ en: 'Personality & Life Force', hi: 'स्वभाव एवं व्यक्तित्व', or: 'ସ୍ୱଭାବ ଓ ବ୍ୟକ୍ତିତ୍ୱ' })}
+            {pick({ en: 'Personality & Life Force', hi: 'स्वभाव एवं व्यक्तित्व', or: 'ସ୍ୱଭାବ ଓ ବ୍ୟକ୍ତିତ୍ୱ' })}
           </span>
-          <p className="text-xs text-dj-muted leading-relaxed">{predictions.personality[language]}</p>
+          <p className="text-xs text-dj-muted leading-relaxed">{formatNumber(predictions.personality[language])}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-dj-surface/75 border border-dj-line space-y-1.5">
           <span className="text-xs font-bold text-dj-accent flex items-center gap-1.5">
-            💼 {pick({ en: 'Career & Status', hi: 'कर्मक्षेत्र एवं प्रतिष्ठा', or: 'କର୍ମକ୍ଷେତ୍ର ଓ ପ୍ରତିଷ୍ଠା' })}
+            {pick({ en: 'Career & Status', hi: 'कर्मक्षेत्र एवं प्रतिष्ठा', or: 'କର୍ମକ୍ଷେତ୍ର ଓ ପ୍ରତିଷ୍ଠା' })}
           </span>
-          <p className="text-xs text-dj-muted leading-relaxed">{predictions.career[language]}</p>
+          <p className="text-xs text-dj-muted leading-relaxed">{formatNumber(predictions.career[language])}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-dj-surface/75 border border-dj-line space-y-1.5">
           <span className="text-xs font-bold text-dj-good flex items-center gap-1.5">
-            💰 {pick({ en: 'Wealth & Assets', hi: 'धन एवं संपत्ति योग', or: 'ଧନ ଓ ସମ୍ପତ୍ତି ଯୋଗ' })}
+            {pick({ en: 'Wealth & Assets', hi: 'धन एवं संपत्ति योग', or: 'ଧନ ଓ ସମ୍ପତ୍ତି ଯୋଗ' })}
           </span>
-          <p className="text-xs text-dj-muted leading-relaxed">{predictions.wealth[language]}</p>
+          <p className="text-xs text-dj-muted leading-relaxed">{formatNumber(predictions.wealth[language])}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-dj-surface/75 border border-dj-line space-y-1.5">
           <span className="text-xs font-bold text-dj-bad flex items-center gap-1.5">
-            ❤️ {pick({ en: 'Relationships & Marriage', hi: 'दांपत्य एवं परिवार', or: 'ଦାମ୍ପତ୍ୟ ଓ ପରିବାର' })}
+            {pick({ en: 'Relationships & Marriage', hi: 'दांपत्य एवं परिवार', or: 'ଦାମ୍ପତ୍ୟ ଓ ପରିବାର' })}
           </span>
-          <p className="text-xs text-dj-muted leading-relaxed">{predictions.relationships[language]}</p>
+          <p className="text-xs text-dj-muted leading-relaxed">{formatNumber(predictions.relationships[language])}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-dj-surface/75 border border-dj-line space-y-1.5">
           <span className="text-xs font-bold text-dj-info flex items-center gap-1.5">
-            🌿 {pick({ en: 'Health & Vitality', hi: 'स्वास्थ्य एवं आयु', or: 'ସ୍ୱାସ୍ଥ୍ୟ ଓ ଆୟୁଷ' })}
+            {pick({ en: 'Body & vitality', hi: 'शरीर एवं ओज', or: 'ଶରୀର ଓ ଓଜ' })}
           </span>
-          <p className="text-xs text-dj-muted leading-relaxed">{predictions.health[language]}</p>
+          <p className="text-xs text-dj-muted leading-relaxed">{formatNumber(predictions.health[language])}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-dj-surface/75 border border-dj-line space-y-1.5">
           <span className="text-xs font-bold text-dj-info flex items-center gap-1.5">
-            🛕 {pick({ en: 'Spiritual Sadhana & Moksha', hi: 'आध्यात्मिक साधना एवं मोक्ष', or: 'ଆଧ୍ୟାତ୍ମିକ ସାଧନା ଓ ମୋକ୍ଷ' })}
+            {pick({ en: 'Spiritual Sadhana & Moksha', hi: 'आध्यात्मिक साधना एवं मोक्ष', or: 'ଆଧ୍ୟାତ୍ମିକ ସାଧନା ଓ ମୋକ୍ଷ' })}
           </span>
-          <p className="text-xs text-dj-muted leading-relaxed">{predictions.spirituality[language]}</p>
+          <p className="text-xs text-dj-muted leading-relaxed">{formatNumber(predictions.spirituality[language])}</p>
         </div>
       </div>
     </div>

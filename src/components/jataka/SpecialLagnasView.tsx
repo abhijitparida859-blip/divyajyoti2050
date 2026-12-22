@@ -23,13 +23,6 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
     { item: gulika, icon: ShieldAlert, color: 'text-dj-accent', border: 'border-dj-accent/30', bg: 'bg-dj-accent-2/10' },
   ];
 
-  const wealthTierLabel = (tier: typeof induLagna.wealthTier) => {
-    if (tier.includes('Koti')) return pick({ en: 'Koti Yoga (Billionaire)', hi: 'कोटि धन योग (अतुल्य समृद्धि)', or: 'କୋଟି ଧନ ଯୋଗ (ଅତୁଳନୀୟ ସମୃଦ୍ଧି)' });
-    if (tier.includes('Maha')) return pick({ en: 'Maha Dhana (High Wealth)', hi: 'महाधन योग (उच्च समृद्धि)', or: 'ମହାଧନ ଯୋଗ (ଉଚ୍ଚ ସମୃଦ୍ଧି)' });
-    if (tier.includes('Madhyama')) return pick({ en: 'Madhyama Dhana (Stable)', hi: 'मध्यम धन योग (सुस्थिर)', or: 'ମଧ୍ୟମ ଧନ ଯୋଗ (ସୁସ୍ଥିର)' });
-    return pick({ en: 'Self-Made Wealth', hi: 'परिश्रमजन्य धन योग', or: 'ପରିଶ୍ରମଜନ୍ୟ ଧନ ଯୋଗ' });
-  };
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -38,19 +31,16 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
           <div>
             <div className="flex items-center gap-2 text-dj-accent text-xs font-bold uppercase tracking-wider mb-1">
               <Sparkles className="w-4 h-4 text-dj-accent" />
-              <span>{pick({ en: 'Special Lagnas & Upagraha Astrometry', hi: 'विशेष लग्न एवं उपग्रह गणित', or: 'ବିଶେଷ ଲଗ୍ନ ଓ ଉପଗ୍ରହ ଗଣିତ' })}</span>
+              <span>{pick({ en: 'Special points', hi: 'विशेष बिंदु', or: 'ବିଶେଷ ବିନ୍ଦୁ' })}</span>
             </div>
             <h2 className="text-lg sm:text-2xl font-bold font-serif text-dj-text">
               {pick({
-                en: 'Parashari Special Lagnas, Indu Lagna & Aprakasha Upagrahas',
-                hi: 'पाराशरी विशेष लग्न, इन्दु लग्न एवं अप्रकाश उपग्रह स्फुट',
-                or: 'ବିଶେଷ ଲଗ୍ନ, ଇନ୍ଦୁ ଲଗ୍ନ ଓ ଅପ୍ରକାଶିତ ଉପଗ୍ରହ ସ୍ଫୁଟ'
+                en: 'Special Lagnas and Upagrahas',
+                hi: 'विशेष लग्न और उपग्रह',
+                or: 'ବିଶେଷ ଲଗ୍ନ ଓ ଉପଗ୍ରହ'
               })}
             </h2>
           </div>
-          <span className="text-xs px-3 py-1 rounded-full bg-dj-surface border border-dj-accent/40 text-dj-accent font-bold shrink-0">
-            {pick({ en: 'Classical BPHS Formulae', hi: 'बृहत्पाराशर होराशास्त्र', or: 'ବୃହତ୍ ପାରାଶର ହୋରାଶାସ୍ତ୍ର' })}
-          </span>
         </div>
 
         {/* 1. Indu Lagna Spotlight */}
@@ -63,10 +53,7 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-base sm:text-lg font-bold text-dj-accent font-serif">
-                    {pick({ en: 'Indu Lagna (Wealth Point)', hi: 'इन्दु लग्न (धन बिंदु)', or: 'ଇନ୍ଦୁ ଲଗ୍ନ (ଧନ ବିନ୍ଦୁ)' })}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[0.6875rem] font-black tracking-wide bg-dj-accent text-dj-on-accent uppercase shadow-md">
-                    {wealthTierLabel(induLagna.wealthTier)}
+                    {pick({ en: 'Indu Lagna', hi: 'इंदु लग्न', or: 'ଇନ୍ଦୁ ଲଗ୍ନ' })}
                   </span>
                 </div>
                 <p className="text-xs text-dj-muted mt-0.5">
@@ -93,7 +80,7 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
           </div>
 
           <p className="text-xs sm:text-sm text-dj-text leading-relaxed bg-dj-surface/70 p-3.5 rounded-xl border border-dj-line/80">
-            {induLagna.wealthPrediction[language]}
+            {formatNumber(induLagna.reading[language])}
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-dj-muted">
@@ -111,7 +98,7 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
                 ))
               ) : (
                 <span className="text-dj-muted italic">
-                  {pick({ en: 'Unoccupied (evaluated by aspects & lord)', hi: 'रिक्त (दृष्टि व स्वामी द्वारा धन निर्णय)', or: 'କୌଣସି ଗ୍ରହ ନାହାନ୍ତି (ଶୁଭ ଦୃଷ୍ଟି ଦ୍ୱାରା ଧନ ନିର୍ଣ୍ଣୟ)' })}
+                  {pick({ en: 'none', hi: 'कोई नहीं', or: 'କେହି ନାହାନ୍ତି' })}
                 </span>
               )}
             </span>
@@ -169,11 +156,11 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
                 </div>
               </div>
 
-              <p className="text-[0.6875rem] text-dj-muted leading-relaxed">{item.significance[language]}</p>
+              <p className="text-[0.6875rem] text-dj-muted leading-relaxed">{formatNumber(item.significance[language])}</p>
             </div>
 
-            <div className="mt-3 pt-2.5 border-t border-dj-line/80 text-[0.6875rem] text-dj-accent/90 italic">
-              {item.prediction[language]}
+            <div className="mt-3 pt-2.5 border-t border-dj-line/80 text-[0.75rem] font-semibold text-dj-text">
+              {formatNumber(item.prediction[language])}
             </div>
           </div>
         ))}
@@ -191,9 +178,9 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
         </h3>
         <p className="text-xs text-dj-muted mb-4 leading-relaxed">
           {pick({
-            en: 'Five subtle solar mathematical shadow points from Brihat Parashara Hora Shastra indicating hidden drives, karmic shifts, and intuitive depth.',
-            hi: 'बृहत्पाराशर होराशास्त्र के अनुसार सूर्य गति से उत्पन्न ५ सूक्ष्म छाया बिंदु — जो अंतर्प्रेरणा व आकस्मिक परिवर्तनों के सूचक हैं।',
-            or: 'ମହର୍ଷି ପରାଶରଙ୍କ ଅନୁଯାୟୀ ସୂର୍ଯ୍ୟଙ୍କ ଗତିରୁ ଉଦ୍ଭବ ୫ଟି ସୂକ୍ଷ୍ମ ଛାୟା ବିନ୍ଦୁ — ଯାହା ଅନ୍ତଃସ୍ଥ ପ୍ରେରଣା, ଗୂଢ଼ ରହସ୍ୟ ଓ ଆକସ୍ମିକ ପରିବର୍ତ୍ତନର ସୂଚକ।'
+            en: 'Five points worked out only from the place of the Sun. No such bodies are in the sky.',
+            hi: 'केवल सूर्य के अंश से निकाले गए पाँच बिंदु। आकाश में ऐसे कोई पिंड नहीं हैं।',
+            or: 'କେବଳ ସୂର୍ଯ୍ୟଙ୍କ ଅଂଶରୁ ବାହାର କରାଯାଇଥିବା ପାଞ୍ଚ ବିନ୍ଦୁ। ଆକାଶରେ ଏପରି କୌଣସି ପିଣ୍ଡ ନାହିଁ।'
           })}
         </p>
 
@@ -209,7 +196,7 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
                   {tRashi(u.sign)} ({formatSignDMS(u.degreeInSign, false, formatNumber)})
                 </div>
               </div>
-              <p className="text-[0.6875rem] text-dj-muted leading-snug">{u.effect[language]}</p>
+              <p className="text-[0.6875rem] text-dj-muted leading-snug">{formatNumber(u.effect[language])}</p>
             </div>
           ))}
         </div>

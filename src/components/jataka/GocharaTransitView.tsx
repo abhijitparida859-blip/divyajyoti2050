@@ -1,3 +1,4 @@
+import { dateText } from '../../core/jataka/jataka_localization';
 import React from 'react';
 import { useI18n } from '../../localization/i18n';
 import { GocharaData, GocharaTransitPlanet } from '../../types/jataka';
@@ -32,14 +33,14 @@ export const GocharaTransitView: React.FC<Props> = ({ gochara }) => {
           </h3>
           <p className="text-xs text-dj-muted mt-1">
             {pick({
-              en: 'Real-time planetary transits overlaid on your natal horoscope with Ashtakavarga & Moon-house evaluation.',
+              en: 'Planetary transits overlaid on your natal horoscope with Ashtakavarga & Moon-house evaluation.',
               hi: 'जन्म कुंडली एवं अष्टकवर्ग बिंदु के आधार पर वर्तमान ग्रह गोचर फल।',
               or: 'ଜନ୍ମ କୁଣ୍ଡଳୀ ଓ ଅଷ୍ଟକବର୍ଗ ବିନ୍ଦୁ ଆଧାରରେ ବର୍ତ୍ତମାନ ଗ୍ରହ ଗୋଚର ଫଳ।'
             })}
           </p>
         </div>
         <span className="text-xs text-dj-accent bg-dj-accent/15 border border-dj-accent/30 px-3 py-1 rounded-full font-mono self-start sm:self-auto">
-          {pick({ en: 'Transit Date', hi: 'गोचर तिथि', or: 'ଗୋଚର ତାରିଖ' })}: {formatNumber(gochara.transitDate)}
+          {pick({ en: 'Transit Date', hi: 'गोचर तिथि', or: 'ଗୋଚର ତାରିଖ' })}: {formatNumber(dateText(gochara.transitDate, language))}
         </span>
       </div>
 
@@ -50,7 +51,7 @@ export const GocharaTransitView: React.FC<Props> = ({ gochara }) => {
       }`}>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
           <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-            🪐 {pick({ en: 'Saturn Transit Status', hi: 'शनि गोचर / साढ़ेसाती स्थिति', or: 'ଶନି ଗୋଚର / ସାଢ଼େସାତୀ ସ୍ଥିତି' })}
+            {pick({ en: 'Saturn Transit Status', hi: 'शनि गोचर / साढ़ेसाती स्थिति', or: 'ଶନି ଗୋଚର / ସାଢ଼େସାତୀ ସ୍ଥିତି' })}
           </span>
           <span className="text-xs font-black px-2.5 py-0.5 rounded bg-dj-surface/45">
             {gochara.sadeSati.phaseLocalized?.[language] ?? gochara.sadeSati.phaseOr}

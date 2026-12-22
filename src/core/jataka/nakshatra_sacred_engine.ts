@@ -32,37 +32,6 @@ const SACRED_TREES = [
   { or: 'ମହୁଲ', bot: 'Madhuca longifolia', en: 'Butter Tree', hi: 'महुआ (मधूक)' }
 ];
 
-// Classical Muhurta Chintamani / Brihat Samhita 27 Nakshatra Pakshis (Birds)
-const NAKSHATRA_BIRDS: { en: string; hi: string; or: string }[] = [
-  { en: 'Raja Swan (Rajahamsa)', hi: 'राजहंस पक्षी', or: 'ରାଜହଂସ ପକ୍ଷୀ' },
-  { en: 'Crow (Kaka)', hi: 'कौआ (काक)', or: 'କାଉ' },
-  { en: 'Peacock (Mayura)', hi: 'मयूर', or: 'ମୟୂର' },
-  { en: 'Owl (Uluka)', hi: 'उलूक (उल्लू)', or: 'ପେଚା' },
-  { en: 'Cock / Hen (Kukkuta)', hi: 'कुक्कुट', or: 'କୁକୁଡ଼ା' },
-  { en: 'Pingala Owl (Chataka)', hi: 'पिंगला पक्षी', or: 'ପିଙ୍ଗଳା ପକ୍ଷୀ' },
-  { en: 'Swan (Hansa)', hi: 'हंस पक्षी', or: 'ହଂସ' },
-  { en: 'Water Crow (Jalakaka)', hi: 'जलकाक (पनडुब्बी)', or: 'ପାଣିକୁଆ' },
-  { en: 'Red-vented Bulbul / Dove', hi: 'चकोर / कपोत', or: 'ଚକୋର ପକ୍ଷୀ' },
-  { en: 'Eagle (Garuda / Shyena)', hi: 'श्येन / गरुड़', or: 'ଶ୍ୟେନ / ଚିଲ' },
-  { en: 'Cuckoo (Kokila)', hi: 'कोयल (कोकिला)', or: 'କୋଇଲି' },
-  { en: 'Bharadwaja (Skylark)', hi: 'भारद्वाज पक्षी', or: 'ଭରଦ୍ୱାଜ ପକ୍ଷୀ' },
-  { en: 'Hawk (Vajra / Baaj)', hi: 'बाज पक्षी', or: 'ବାଜ ପକ୍ଷୀ' },
-  { en: 'Woodpecker (Kashthakoota)', hi: 'कठफोड़वा', or: 'କାଠଖୋଳା ପକ୍ଷୀ' },
-  { en: 'Bee-eater / Sparrow (Chidiya)', hi: 'मधुमक्षिकाभुक / गौरेया', or: 'ଘରଚଟିଆ / ମଧୁଭକ୍ଷୀ' },
-  { en: 'Garuda / Kingfisher', hi: 'नीलकंठ / गरुड़', or: 'ନୀଳକଣ୍ଠ / ଗରୁଡ଼' },
-  { en: 'Crane (Sarasa)', hi: 'सारस पक्षी', or: 'ସାରସ ପକ୍ଷୀ' },
-  { en: 'Chakravaka (Ruddy Shelduck)', hi: 'चक्रवाक (चकवा)', or: 'ଚକ୍ରବାକ' },
-  { en: 'Owl (Pingala / Uluka)', hi: 'उलूक पक्षी', or: 'ଉଲୂକ ପକ୍ଷୀ' },
-  { en: 'Hansa / Goose', hi: 'कलहंस', or: 'କଳହଂସ' },
-  { en: 'Crane / Heron (Baka)', hi: 'बगुला (बक)', or: 'ବଗ ପକ୍ଷୀ' },
-  { en: 'Francolin (Tittiri)', hi: 'तीतर पक्षी', or: 'ତିନ୍ତରି ପକ୍ଷୀ' },
-  { en: 'Mayura / Vulture', hi: 'मोर / गृध्र', or: 'ମୟୂର / ଶାଗୁଣା' },
-  { en: 'Peacock / Swan', hi: 'मयूर', or: 'ନୀଳମୟୂର' },
-  { en: 'Sparrow (Chataka)', hi: 'चातक पक्षी', or: 'ଚାତକ ପକ୍ଷୀ' },
-  { en: 'Parrot (Shuka)', hi: 'शुक (तोता)', or: 'ଶୁଆ' },
-  { en: 'Swan (Bala-Hansa)', hi: 'बालहंस / मीनभोजी', or: 'ଶ୍ୱେତହଂସ' }
-];
-
 // Classical Jyotish Yoni (Animal Totem) per 27 Nakshatras
 const NAKSHATRA_ANIMALS: { en: string; hi: string; or: string }[] = [
   { en: 'Horse (Ashwa)', hi: 'अश्व (घोड़ा)', or: 'ଅଶ୍ୱ (ଘୋଡ଼ା)' },
@@ -196,32 +165,15 @@ export function calculateNakshatraSacredLore(
   const tree = SACRED_TREES[nakIndex];
   const deity = DEITIES[nakIndex];
   const symbol = SYMBOLS[nakIndex];
-  const bird = NAKSHATRA_BIRDS[nakIndex] || NAKSHATRA_BIRDS[0];
   const animal = NAKSHATRA_ANIMALS[nakIndex] || NAKSHATRA_ANIMALS[0];
 
-  // Pada Specific Spiritual Destiny
-  const padaDescriptions = [
-    {
-      en: `Pada 1 (Dharma Quarter): Endowed with active initiative, high ethical conscience, and pioneer dynamism. Ruled by the fiery spiritual impulse.`,
-      hi: `प्रथम पाद (धर्म पाद): अग्रणी स्वभाव, नैतिक निष्ठा और ऊर्जावान व्यक्तित्व।`,
-      or: `୧ମ ପାଦ (ଧର୍ମ ପାଦ): ସାହସୀ ସ୍ୱଭାବ, ଧାର୍ମିକ ବିଶ୍ୱାସ ଓ ନେତୃତ୍ୱ ପ୍ରଦାନ କରିବାର ଅଭୂତ ଶକ୍ତି।`
-    },
-    {
-      en: `Pada 2 (Artha Quarter): Deeply pragmatic, resource-conscious, persistent and skilled in materializing tangible prosperity.`,
-      hi: `द्वितीय पाद (अर्थ पाद): व्यावहारिक बुद्धि, धैर्य और स्थिर आर्थिक समृद्धि प्राप्त करने में निपुण।`,
-      or: `୨ୟ ପାଦ (ଅର୍ଥ ପାଦ): ବ୍ୟାବହାରିକ ବୁଦ୍ଧି, ଧୈର୍ଯ୍ୟ ଓ ସ୍ଥିର ଧନ ସଞ୍ଚୟ କରିବାର ସାମର୍ଥ୍ୟ।`
-    },
-    {
-      en: `Pada 3 (Kama Quarter): Intellectually curious, socially communicative, artistic and driven by relational harmony.`,
-      hi: `तृतीय पाद (काम पाद): कलात्मक अभिरुचि, तीव्र संवाद कौशल और सामाजिक सौहार्द।`,
-      or: `୩ୟ ପାଦ (କାମ ପାଦ): ସୃଜନଶୀଳତା, ମଧୁର ବାଣୀ, ସାମାଜିକ ପ୍ରତିଷ୍ଠା ଓ କଳାତ୍ମକ ପ୍ରତିଭା।`
-    },
-    {
-      en: `Pada 4 (Moksha Quarter): Highly intuitive, introspective, compassionate and oriented towards transcendent spiritual wisdom.`,
-      hi: `चतुर्थ पाद (मोक्ष पाद): गहन अंतर्ज्ञान, परोपकार और आध्यात्मिक अनुसंधान में अग्रसर।`,
-      or: `୪ର୍ଥ ପାଦ (ମୋକ୍ଷ ପାଦ): ଗଭୀର ଅନ୍ତର୍ଦୃଷ୍ଟି, ପରୋପକାରୀ ମନୋଭାବ ଓ ଆଧ୍ୟାତ୍ମିକ ସାଧନା।`
-    }
-  ];
+  // Each quarter belongs to one of the four aims of life, by tradition.
+  const PADA_AIM = [
+    { en: 'Dharma', hi: 'धर्म', or: 'ଧର୍ମ' },
+    { en: 'Artha (means of living)', hi: 'अर्थ', or: 'ଅର୍ଥ' },
+    { en: 'Kama (wish)', hi: 'काम', or: 'କାମ' },
+    { en: 'Moksha', hi: 'मोक्ष', or: 'ମୋକ୍ଷ' },
+  ][pada - 1];
 
   return {
     nakshatraName: { en: nakNames.en, hi: nakNames.hi, or: nakNames.or },
@@ -232,9 +184,9 @@ export function calculateNakshatraSacredLore(
       botanicalName: tree.bot,
       englishName: tree.en,
       spiritualSignificance: {
-        en: `Planting or honoring the sacred ${tree.en} (${tree.bot}) invokes harmony and balances the ${nakNames.en} biological field.`,
-        hi: `पवित्र ${tree.hi} वृक्ष का रोपण अथवा संरक्षण आपके ${nakNames.hi} नक्षत्र को शांत और ऊर्जावान बनाए रखता है।`,
-        or: `ପବିତ୍ର ${tree.or} ବୃକ୍ଷର ସେବା କିମ୍ବା ରୋପଣ ଆପଣଙ୍କ ${nakNames.or} ନକ୍ଷତ୍ରର ନକାରାତ୍ମକ ପ୍ରଭାବ ଦୂର କରି ଶୁଭତ୍ୱ ପ୍ରଦାନ କରେ।`
+        en: `Tradition names ${tree.en} (${tree.bot}) as the tree of ${nakNames.en}. People plant it or look after one.`,
+        hi: `परंपरा में ${tree.hi} को ${nakNames.hi} नक्षत्र का वृक्ष माना जाता है। लोग इसे लगाते या इसकी सेवा करते हैं।`,
+        or: `ପରମ୍ପରାରେ ${tree.or}କୁ ${nakNames.or} ନକ୍ଷତ୍ରର ବୃକ୍ଷ ମାନନ୍ତି। ଲୋକେ ଏହାକୁ ଲଗାନ୍ତି ବା ଏହାର ସେବା କରନ୍ତି।`
       }
     },
     deity: {
@@ -246,14 +198,17 @@ export function calculateNakshatraSacredLore(
         en: DEITY_MANTRAS_LOCALIZED[nakIndex]?.en || 'Om Namo Narayana',
       },
       blessing: {
-        en: `Worshipping ${deity.name.en} aligns your life with cosmic protection, unlocking latent talents and peaceful longevity.`,
-        hi: `${deity.name.hi} की आराधना से जीवन में शांति, दीर्घायु और प्रतिभा का पूर्ण विकास होता है।`,
-        or: `${deity.name.or}ଙ୍କ ନିୟମିତ ସ୍ମରଣ ଦ୍ୱାରା ଅପାର କୃପା, ଆୟୁଷ ଓ ସମସ୍ତ କାର୍ଯ୍ୟରେ ସିଦ୍ଧି ମିଳେ।`
+        en: `${deity.name.en}: the deity of ${nakNames.en}. By tradition remembered on the day of one's birth star.`,
+        hi: `${nakNames.hi} के देवता: ${deity.name.hi}। परंपरा में जन्म नक्षत्र के दिन इनका स्मरण किया जाता है।`,
+        or: `${nakNames.or}ର ଦେବତା: ${deity.name.or}। ପରମ୍ପରାରେ ଜନ୍ମ ନକ୍ଷତ୍ର ଦିନ ଏହାଙ୍କ ସ୍ମରଣ କରାଯାଏ।`
       }
     },
     symbol,
-    bird,
     animal,
-    padaDestiny: padaDescriptions[pada - 1]
+    padaDestiny: {
+      en: `Quarter ${pada} of ${nakNames.en}. By tradition the four quarters stand for the four aims of life; this one is the quarter of ${PADA_AIM.en}.`,
+      hi: `${nakNames.hi} का चरण ${pada}। परंपरा में चार चरण जीवन के चार पुरुषार्थ माने जाते हैं; यह ${PADA_AIM.hi} का चरण है।`,
+      or: `${nakNames.or}ର ପାଦ ${pada}। ପରମ୍ପରାରେ ଚାରି ପାଦକୁ ଜୀବନର ଚାରି ପୁରୁଷାର୍ଥ ମାନନ୍ତି; ଏହା ${PADA_AIM.or} ପାଦ।`,
+    }
   };
 }

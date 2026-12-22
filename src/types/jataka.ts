@@ -306,13 +306,13 @@ export interface BhavaAnalysisItem {
   lordDignity: string;
   occupants: PlanetName[];
   savBindus: number;
-  strengthScore: number; // 0 to 100
   keyThemes: { en: string; hi: string; or: string };
   detailedPrediction: { en: string; hi: string; or: string };
 }
 
 export interface BhavaDetailedAnalysis {
   bhavas: BhavaAnalysisItem[];
+  /** House with the most Sarvashtakavarga bindus, and the one with the fewest. */
   strongestHouse: number;
   challengingHouse: number;
 }
@@ -440,7 +440,6 @@ export interface NakshatraSacredData {
     blessing: { en: string; hi: string; or: string };
   };
   symbol: { en: string; hi: string; or: string };
-  bird: { en: string; hi: string; or: string };
   animal: { en: string; hi: string; or: string };
   padaDestiny: { en: string; hi: string; or: string };
 }
@@ -450,7 +449,6 @@ export interface DomainPredictionItem {
   title: { en: string; hi: string; or: string };
   keyPlanets: PlanetName[];
   auspiciousHouses: number[];
-  rating: number; // 1 to 5 stars
   analysis: { en: string; hi: string; or: string };
   milestoneYears: number[];
   strategicRemedy: { en: string; hi: string; or: string };
@@ -458,8 +456,6 @@ export interface DomainPredictionItem {
 
 export interface ComprehensiveLifeDomainsData {
   domains: DomainPredictionItem[];
-  primeFocusDomain: string;
-  primeFocusDomainLocalized?: { en: string; hi: string; or: string };
 }
 
 
@@ -488,8 +484,8 @@ export interface InduLagnaDetails {
   totalRays: number;
   occupants: PlanetName[];
   aspectingPlanets: PlanetName[];
-  wealthTier: 'Koti Yoga (Billionaire)' | 'Maha Dhana (High Wealth)' | 'Madhyama Dhana (Comfortable)' | 'Alpa Dhana (Ordinary)';
-  wealthPrediction: { en: string; hi: string; or: string };
+  /** Rays, planets in it and planets that aspect it; what the tradition reads from it. No wealth class. */
+  reading: { en: string; hi: string; or: string };
 }
 
 export interface UpagrahaItem {

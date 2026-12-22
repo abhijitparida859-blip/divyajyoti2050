@@ -18,9 +18,9 @@ export const KP_DASHA_YEARS: Record<PlanetName, number> = {
   Budha: 17
 };
 
-// Krishnamurti Newcomb Ayanamsha is ~0°06' (0.10°) smaller than Lahiri,
-// so KP Nirayana longitude = Lahiri longitude + 0.10°.
-const KP_AYANAMSHA_DELTA_DEG = 0.10;
+// The Krishnamurti ayanamsha is 0°05'48" smaller than Lahiri (22°21'50" and 22°27'38" in 1900),
+// so KP Nirayana longitude = Lahiri longitude + 0.0967°.
+const KP_AYANAMSHA_DELTA_DEG = 348 / 3600;
 
 /**
  * Calculates the exact KP Sign Lord, Star (Nakshatra) Lord, and Sub Lord (249 table)

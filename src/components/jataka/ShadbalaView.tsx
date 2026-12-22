@@ -33,10 +33,10 @@ export const ShadbalaView: React.FC<Props> = ({ shadbala }) => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[0.6875rem] bg-dj-good/15 border border-dj-good/30 text-dj-good px-3 py-1 rounded-full font-bold">
-            👑 {pick({ en: 'Strongest', hi: 'सर्वोच्च', or: 'ସର୍ବବଳବାନ' })}: {tGraha(shadbala.strongestPlanet)}
+            {pick({ en: 'Strongest', hi: 'सर्वोच्च', or: 'ସର୍ବବଳବାନ' })}: {tGraha(shadbala.strongestPlanet)}
           </span>
           <span className="text-[0.6875rem] bg-dj-bad/15 border border-dj-bad/30 text-dj-bad px-3 py-1 rounded-full font-bold">
-            ⚠️ {pick({ en: 'Lowest', hi: 'न्यूनतम', or: 'ସର୍ବନିମ୍ନ' })}: {tGraha(shadbala.weakestPlanet)}
+            {pick({ en: 'Lowest', hi: 'न्यूनतम', or: 'ସର୍ବନିମ୍ନ' })}: {tGraha(shadbala.weakestPlanet)}
           </span>
         </div>
       </div>

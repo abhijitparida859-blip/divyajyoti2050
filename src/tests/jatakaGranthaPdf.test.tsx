@@ -50,7 +50,7 @@ describe('Jataka Kundali Grantha PDF & Print Preview', () => {
 
     const shortPages = (htmlShort.match(/class="kundali-sheet-page/g) || []).length;
     expect(shortPages).toBe(6);
-    expect(htmlShort).toContain('2000-04-04');
+    expect(htmlShort).toMatch(/୪ ଅପ୍ରେ?\S* ୨୦୦୦/);
     expect(htmlShort).toContain('ରଘୁନାଥପୁର');
     expect(htmlShort).toContain('ଅଧ୍ୟାୟ ୬');
     expect(htmlShort).not.toContain('ଅଧ୍ୟାୟ ୧୭');
@@ -67,8 +67,7 @@ describe('Jataka Kundali Grantha PDF & Print Preview', () => {
       </I18nProvider>
     );
     expect(htmlLandscapeFull).toContain('kundali-orient-landscape');
-    expect(htmlLandscapeFull).toContain('data-page-id="ch5b_1"');
-    expect(htmlLandscapeFull).toContain('data-page-id="ch5b_2"');
+    expect(htmlLandscapeFull).toContain('data-page-id="ch5b"');
   });
 
   it('renders Hindi and English Grantha sheets cleanly with localized Tithi and Nakshatra names', () => {
@@ -90,7 +89,7 @@ describe('Jataka Kundali Grantha PDF & Print Preview', () => {
         <KundaliPrintView chartData={chart} onPrint={() => {}} mode="short" hideHeader />
       </I18nProvider>
     );
-    expect(htmlEn).toContain('Chapter 6 — Complete Life Predictions');
+    expect(htmlEn).toContain('Six areas of life');
 
     const htmlControls = renderToStaticMarkup(
       <I18nProvider>

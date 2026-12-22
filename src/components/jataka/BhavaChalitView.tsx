@@ -36,9 +36,9 @@ export const BhavaChalitView: React.FC<Props> = ({ bhavaChalit }) => {
         </h3>
         <p className="text-xs text-dj-muted mt-1">
           {pick({
-            en: 'True Sripati quadrant-trisected Bhava Arambha (Start), Bhava Madhya (Peak Cusp), and Bhava Anta (End).',
-            hi: 'सटीक श्रीपति चतुर्थांश गणना द्वारा भाव आरंभ, भाव मध्य एवं भाव अंत।',
-            or: 'ସଠିକ୍ ଶ୍ରୀପତି ଚତୁର୍ଥାଂଶ ଗଣନା ଅନୁଯାୟୀ ଭାବ ଆରମ୍ଭ, ଭାବ ମଧ୍ୟ ଓ ଭାବ ଅନ୍ତ।'
+            en: 'Where each house begins, its middle and its end, by the Sripati method.',
+            hi: 'श्रीपति पद्धति से हर भाव का आरंभ, मध्य और अंत।',
+            or: 'ଶ୍ରୀପତି ପଦ୍ଧତିରେ ପ୍ରତ୍ୟେକ ଭାବର ଆରମ୍ଭ, ମଧ୍ୟ ଓ ଅନ୍ତ।'
           })}
         </p>
       </div>

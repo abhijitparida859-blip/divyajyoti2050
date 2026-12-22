@@ -671,7 +671,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
           )}
         </div>
         <span className="text-[0.6875rem] text-dj-good/90 font-bold">
-          🏛️ {activeStateObj[language]} • {language === 'or' ? 'ପ୍ରକୃତ ଭୂ-କେନ୍ଦ୍ରିକ ଗଣନା' : language === 'hi' ? 'सटीक भू-केंद्रिक गणना' : 'Verified Sidereal Anchor'}
+          🏛️ {activeStateObj[language]} • {language === 'or' ? 'ଜନ୍ମ ସ୍ଥାନ' : language === 'hi' ? 'जन्म स्थान' : 'Birth place'}
         </span>
       </div>
 
@@ -946,9 +946,9 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 {customLookupBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Compass className="w-3.5 h-3.5 text-dj-info" />}
                 <span>
                   {language === 'or'
-                    ? 'ପିନ୍‌କୋଡ୍ / ସହରରୁ ସଠିକ୍ ସ୍ଥାନ ଅଫ୍‌ଲାଇନ୍ ପୂରଣ କରନ୍ତୁ'
+                    ? 'ପିନ୍‌କୋଡ୍ / ସହରରୁ ସ୍ଥାନ ଅଫ୍‌ଲାଇନ୍ ପୂରଣ କରନ୍ତୁ'
                     : language === 'hi'
-                    ? 'पिनकोड / शहर से सटीक स्थान ऑफ़लाइन भरें'
+                    ? 'पिनकोड / शहर से स्थान ऑफ़लाइन भरें'
                     : 'Auto-Fill Real Coords from PIN / Town (Offline)'}
                 </span>
               </button>

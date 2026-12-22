@@ -94,17 +94,17 @@ export function calculateVimsopakaBala(
 
     // Grade
     let vimsopakaGrade: 'Purna' | 'Uttama' | 'Madhyama' | 'Heena' = 'Madhyama';
-    let gradeName = { en: 'Madhyama (Moderate 8-12)', hi: 'मध्यम बल (8-12)', or: 'ମଧ୍ୟମ ବଳ (୮-୧୨)' };
+    let gradeName = { en: 'Medium', hi: 'मध्यम', or: 'ମଧ୍ୟମ' };
 
     if (vimsopakaScore >= 16) {
       vimsopakaGrade = 'Purna';
-      gradeName = { en: 'Purna Bala (Exceptional 16-20)', hi: 'पूर्ण बल (अति श्रेष्ठ 16-20)', or: 'ପୂର୍ଣ୍ଣ ବଳ (ଅତି ଉତ୍କୃଷ୍ଟ ୧୬-୨୦)' };
+      gradeName = { en: 'Full', hi: 'पूर्ण', or: 'ପୂର୍ଣ୍ଣ' };
     } else if (vimsopakaScore >= 12) {
       vimsopakaGrade = 'Uttama';
-      gradeName = { en: 'Uttama Bala (Strong 12-16)', hi: 'उत्तम बल (प्रबल 12-16)', or: 'ଉତ୍ତମ ବଳ (ପ୍ରବଳ ୧୨-୧୬)' };
+      gradeName = { en: 'Good', hi: 'उत्तम', or: 'ଉତ୍ତମ' };
     } else if (vimsopakaScore < 8) {
       vimsopakaGrade = 'Heena';
-      gradeName = { en: 'Heena Bala (Delicate < 8)', hi: 'हीन बल (संवेदनशील < 8)', or: 'ହୀନ ବଳ (ସମ୍ବେଦନଶୀଳ < ୮)' };
+      gradeName = { en: 'Low', hi: 'कम', or: 'କମ୍' };
     }
 
     // Ishta & Kashta Phala calculation (0 to 60)
@@ -128,18 +128,20 @@ export function calculateVimsopakaBala(
     const ishtaPhala = Math.round(Math.sqrt(Math.max(0, uchchaBala * chestaBala)) * 10) / 10;
     const kashtaPhala = Math.round(Math.sqrt(Math.max(0, (60 - uchchaBala) * (60 - chestaBala))) * 10) / 10;
 
-    let sigEn = `Vimsopaka score is ${vimsopakaScore}/20 (${gradeName.en}). `;
-    let sigHi = `विंशोपक बल ${vimsopakaScore}/20 (${gradeName.hi}) है। `;
-    let sigOr = `ବିଂଶୋପକ ବଳ ${vimsopakaScore}/20 (${gradeName.or}) ଅଟେ। `;
-
-    if (ishtaPhala >= kashtaPhala) {
-      sigEn += `Ishta Phala (${ishtaPhala}) surpasses Kashta Phala (${kashtaPhala}), ensuring benevolent and dignified rewards.`;
-      sigHi += `इष्ट फल (${ishtaPhala}) कष्ट फल (${kashtaPhala}) से अधिक होने के कारण यह ग्रह अपनी दशा में शुभ और सुखद परिणाम देगा।`;
-      sigOr += `ଇଷ୍ଟ ଫଳ (${ishtaPhala}) କଷ୍ଟ ଫଳ (${kashtaPhala}) ଠାରୁ ଅଧିକ ଥିବାରୁ ଏହି ଗ୍ରହ ନିଜ ଦଶାରେ ଶୁଭ ଓ ସୁଖମୟ ଫଳ ପ୍ରଦାନ କରିବେ।`;
+    // Ishta and Kashta come from Uchcha and Chesta Bala, which the books give for the seven planets only.
+    const node = pName === 'Rahu' || pName === 'Ketu';
+    let sigEn = `Vimsopaka Bala ${vimsopakaScore} of 20: ${gradeName.en}.`;
+    let sigHi = `विंशोपक बल 20 में से ${vimsopakaScore}: ${gradeName.hi}।`;
+    let sigOr = `ବିଂଶୋପକ ବଳ 20ରୁ ${vimsopakaScore}: ${gradeName.or}।`;
+    if (!node) {
+      const more = ishtaPhala >= kashtaPhala;
+      sigEn += more ? ' Ishta is more than Kashta: tradition calls the dasha of such a planet easier.' : ' Kashta is more than Ishta: tradition calls the dasha of such a planet one of effort and patience.';
+      sigHi += more ? ' इष्ट, कष्ट से अधिक है: परंपरा में ऐसे ग्रह की दशा सहज मानी जाती है।' : ' कष्ट, इष्ट से अधिक है: परंपरा में ऐसे ग्रह की दशा परिश्रम और धैर्य की मानी जाती है।';
+      sigOr += more ? ' ଇଷ୍ଟ, କଷ୍ଟଠାରୁ ଅଧିକ: ପରମ୍ପରାରେ ଏପରି ଗ୍ରହର ଦଶା ସହଜ ମାନନ୍ତି।' : ' କଷ୍ଟ, ଇଷ୍ଟଠାରୁ ଅଧିକ: ପରମ୍ପରାରେ ଏପରି ଗ୍ରହର ଦଶା ପରିଶ୍ରମ ଓ ଧୈର୍ଯ୍ୟର ମାନନ୍ତି।';
     } else {
-      sigEn += `Kashta Phala (${kashtaPhala}) exceeds Ishta Phala (${ishtaPhala}), indicating fruition arrives through disciplined efforts.`;
-      sigHi += `कष्ट फल (${kashtaPhala}) इष्ट फल (${ishtaPhala}) से अधिक है, अतः धैर्य और नियमित साधना से सफलता प्राप्त होगी।`;
-      sigOr += `କଷ୍ଟ ଫଳ (${kashtaPhala}) ଇଷ୍ଟ ଫଳ (${ishtaPhala}) ଠାରୁ ଅଧିକ ଥିବାରୁ ନିରନ୍ତର ଧୈର୍ଯ୍ୟ ଓ ଉପାୟ ଦ୍ୱାରା କାର୍ଯ୍ୟ ସିଦ୍ଧି ହେବ।`;
+      sigEn += ' Ishta and Kashta are worked out for the seven planets only.';
+      sigHi += ' इष्ट और कष्ट केवल सात ग्रहों के निकाले जाते हैं।';
+      sigOr += ' ଇଷ୍ଟ ଓ କଷ୍ଟ କେବଳ ସାତ ଗ୍ରହଙ୍କର ବାହାର କରାଯାଏ।';
     }
 
     planets[pName] = {
@@ -160,7 +162,7 @@ export function calculateVimsopakaBala(
       highestVimScore = vimsopakaScore;
       highestVimPlanet = pName;
     }
-    if (ishtaPhala > highestIshtaScore) {
+    if (!node && ishtaPhala > highestIshtaScore) {
       highestIshtaScore = ishtaPhala;
       highestIshtaPlanet = pName;
     }

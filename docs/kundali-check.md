@@ -40,3 +40,14 @@ The user picks one of three looks; same data and tools in all. They replace mand
 Done: `src/components/jataka/look/GrahaArt.tsx` (`GrahaGlobe`, `GrahaGem`, `GrahaIcon`), test `grahaArt.test.tsx`.
 No page uses it yet. Left: the three looks (first page + 22 tools), words without a source out or named, photos
 to the owner, full test, merge only on the owner's yes. Then Location.
+
+## Built (22 Dec 2026)
+
+"Janm ka Aakash" is complete: first page, 22 tools, PDF book. Waiting for the owner's look; then Ratna Mandal, then Chitrit Patrika.
+
+- Looked at: births at dawn, noon and night, London, eight grahas in one sign (5 Feb 1962), Punjab / Bengal / Tamil Nadu / Odisha, tablet, Extra large text, or / hi / en, light and dark.
+- Numbers the app had made up are gone from the screen and the book (day score, house strength, life areas in stars, birds of the nakshatras).
+- KP houses were not Placidus; corrected and tested by the definition for five places.
+- The East chart in the book was a house chart; now it is sign-fixed like the one on screen.
+- "Today" on the tool "Aaj mere liye": the short line is at sunrise, the cards are for this minute; both now say so.
+- Emptier pages stay for some births: ch4, and in landscape ch3 (second), ch6b, ch14b.

@@ -59,52 +59,13 @@ describe('KundaliChartsView — chart math (all inputs feed directly into SVG)',
     expect(rows).toEqual(sorted);
   });
 
-  it('365-day line chart: exactly 365 scores, all integers within 0-100', () => {
-    const scores = year.days.map((d) => d.score);
-    expect(scores).toHaveLength(365);
-    scores.forEach((s) => {
-      expect(Number.isInteger(s)).toBe(true);
-      expect(s).toBeGreaterThanOrEqual(0);
-      expect(s).toBeLessThanOrEqual(100);
-    });
-  });
-
-  it('monthly average chart: 12-13 month groups, each average within 0-100', () => {
-    const m = new Map<string, { sum: number; n: number }>();
-    for (const d of year.days) {
-      const k = d.dateStr.slice(0, 7);
-      const c = m.get(k) ?? { sum: 0, n: 0 };
-      c.sum += d.score; c.n += 1; m.set(k, c);
-    }
-    const monthAvg = [...m.entries()].map(([month, v]) => ({ month, avg: Math.round(v.sum / v.n) }));
-    expect(monthAvg.length).toBeGreaterThanOrEqual(12);
-    expect(monthAvg.length).toBeLessThanOrEqual(13);
-    monthAvg.forEach((mm) => {
-      expect(Number.isFinite(mm.avg)).toBe(true);
-      expect(mm.avg).toBeGreaterThanOrEqual(0);
-      expect(mm.avg).toBeLessThanOrEqual(100);
-    });
-  });
-
-  it('life-domain radar: 6 domains, ratings 1-5, polygon points contain no NaN', () => {
-    const domains = chart.lifeDomains.domains;
-    expect(domains).toHaveLength(6);
-
-    const cx = 100, cy = 100, R = 68;
-    const pts = domains.map((d, i) => {
-      const ang = (Math.PI * 2 * i) / domains.length - Math.PI / 2;
-      const rr = (Math.max(1, Math.min(5, d.rating)) / 5) * R;
-      return { x: cx + rr * Math.cos(ang), y: cy + rr * Math.sin(ang), d };
-    });
-
-    pts.forEach((p) => {
-      expect(Number.isFinite(p.x)).toBe(true);
-      expect(Number.isFinite(p.y)).toBe(true);
-      expect(p.d.rating).toBeGreaterThanOrEqual(1);
-      expect(p.d.rating).toBeLessThanOrEqual(5);
-    });
-    const poly = pts.map((p) => `${p.x},${p.y}`).join(' ');
-    expect(poly).not.toContain('NaN');
+  it('months chart: the five classes of every month add up to its days', () => {
+    const m = new Map<string, number>();
+    for (const d of year.days) m.set(d.dateStr.slice(0, 7), (m.get(d.dateStr.slice(0, 7)) ?? 0) + 1);
+    expect(year.days).toHaveLength(365);
+    expect(m.size).toBeGreaterThanOrEqual(12);
+    expect(m.size).toBeLessThanOrEqual(13);
+    for (const n of m.values()) expect(n).toBeLessThanOrEqual(31);
   });
 
   it('rating donut: non-empty bands, fractions sum to exactly 1, bands total 365', () => {

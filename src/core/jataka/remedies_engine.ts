@@ -40,7 +40,7 @@ const RUDRAKSHA_BY_PLANET: Record<PlanetName, RudrakshaRecommendation> = {
     name: { en: '1 Mukhi Rudraksha (Eka Mukhi Shiva)', hi: 'एकमुखी रुद्राक्ष', or: 'ଏକମୁଖୀ ରୁଦ୍ରାକ୍ଷ' },
     deity: { en: 'Lord Shiva (Paramashiva)', hi: 'परमशिव', or: 'ପରମଶିବ' },
     rulingPlanet: 'Surya',
-    benefits: { en: 'Enhances leadership clarity, Surya vitality, dignity, and sovereign confidence.', hi: 'सूर्य ओज, आत्मविश्वास, नेतृत्व क्षमता एवं यश में वृद्धि।', or: 'ସୂର୍ଯ୍ୟ ତେଜ, ଆତ୍ମବିଶ୍ୱାସ, ନେତୃତ୍ୱ ଓ ରାଜସମ୍ମାନ ବୃଦ୍ଧି।' },
+    benefits: { en: 'By tradition worn for the Sun, with a prayer for self-confidence. It is not a medicine.', hi: 'परंपरा में सूर्य के लिए पहना जाता है, भाव: आत्मबल। यह दवा नहीं है।', or: 'ପରମ୍ପରାରେ ସୂର୍ଯ୍ୟଙ୍କ ପାଇଁ ପିନ୍ଧାଯାଏ, ଭାବ: ଆତ୍ମବଳ। ଏହା ଔଷଧ ନୁହେଁ।' },
     mantra: 'ॐ ह्रीं नमः',
     mantraLocalized: { en: 'Om Hreem Namah', hi: 'ॐ ह्रीं नमः', or: 'ଓଁ ହ୍ରୀଂ ନମଃ' }
   },
@@ -49,7 +49,7 @@ const RUDRAKSHA_BY_PLANET: Record<PlanetName, RudrakshaRecommendation> = {
     name: { en: '2 Mukhi Rudraksha (Ardhanarishvara)', hi: 'द्विमुखी रुद्राक्ष', or: 'ଦ୍ୱିମୁଖୀ ରୁଦ୍ରାକ୍ଷ' },
     deity: { en: 'Ardhanarishvara (Shiva-Shakti)', hi: 'अर्धनारीश्वर', or: 'ଅର୍ଦ୍ଧନାରୀଶ୍ୱର' },
     rulingPlanet: 'Chandra',
-    benefits: { en: 'Calms emotional turbulence, strengthens Moon, and nurtures family harmony.', hi: 'मानसिक शांति, चंद्र बल एवं पारिवारिक सामंजस्य की प्राप्ति।', or: 'ମାନସିକ ଶାନ୍ତି, ଚନ୍ଦ୍ର ବଳ ଓ ପାରିବାରିକ ସୌହାର୍ଦ୍ଦ୍ୟ ବୃଦ୍ଧି।' },
+    benefits: { en: 'By tradition worn for the Moon, with a prayer for peace of mind. It is not a medicine.', hi: 'परंपरा में चंद्र के लिए पहना जाता है, भाव: मन की शांति। यह दवा नहीं है।', or: 'ପରମ୍ପରାରେ ଚନ୍ଦ୍ରଙ୍କ ପାଇଁ ପିନ୍ଧାଯାଏ, ଭାବ: ମନର ଶାନ୍ତି। ଏହା ଔଷଧ ନୁହେଁ।' },
     mantra: 'ॐ नमः',
     mantraLocalized: { en: 'Om Namah', hi: 'ॐ नमः', or: 'ଓଁ ନମଃ' }
   },
@@ -58,7 +58,7 @@ const RUDRAKSHA_BY_PLANET: Record<PlanetName, RudrakshaRecommendation> = {
     name: { en: '3 Mukhi Rudraksha (Agni Deva)', hi: 'त्रिमुखी रुद्राक्ष', or: 'ତ୍ରିମୁଖୀ ରୁଦ୍ରାକ୍ଷ' },
     deity: { en: 'Lord Agni (Fire Deity)', hi: 'अग्नि देव', or: 'ଅଗ୍ନିଦେବ' },
     rulingPlanet: 'Mangala',
-    benefits: { en: 'Harmonizes Mangala energy, dispels sluggishness, and pacifies Kuja Dosha.', hi: 'मंगल दोष शांति, उत्साह एवं कर्म-शक्ति का जागरण।', or: 'ମଙ୍ଗଳ ଦୋଷ ପ୍ରଶମନ, ସାହସ ଓ କର୍ମଶକ୍ତି ବୃଦ୍ଧି।' },
+    benefits: { en: 'By tradition worn for Mars, with a prayer for courage. It is not a medicine.', hi: 'परंपरा में मंगल के लिए पहना जाता है, भाव: साहस। यह दवा नहीं है।', or: 'ପରମ୍ପରାରେ ମଙ୍ଗଳଙ୍କ ପାଇଁ ପିନ୍ଧାଯାଏ, ଭାବ: ସାହସ। ଏହା ଔଷଧ ନୁହେଁ।' },
     mantra: 'ॐ क्लीं नमः',
     mantraLocalized: { en: 'Om Kleem Namah', hi: 'ॐ क्लीं नमः', or: 'ଓଁ କ୍ଲୀଂ ନମଃ' }
   },
@@ -67,7 +67,7 @@ const RUDRAKSHA_BY_PLANET: Record<PlanetName, RudrakshaRecommendation> = {
     name: { en: '4 Mukhi Rudraksha (Chaturmukha Brahma)', hi: 'चतुर्मुखी रुद्राक्ष', or: 'ଚତୁର୍ମୁଖୀ ରୁଦ୍ରାକ୍ଷ' },
     deity: { en: 'Lord Brahma', hi: 'भगवान ब्रह्मा', or: 'ପ୍ରଭୁ ବ୍ରହ୍ମା' },
     rulingPlanet: 'Budha',
-    benefits: { en: 'Sharpens memory, eloquence, analytical intelligence, and Mercury strength.', hi: 'बुध बल वृद्धि, वाक्पटुता एवं स्मरणशक्ति का विकास।', or: 'ବୁଧ ବଳ ବୃଦ୍ଧି, ମେଧାଶକ୍ତି ଓ ବାକ୍ଚାତୁର୍ଯ୍ୟ ପ୍ରାପ୍ତି।' },
+    benefits: { en: 'By tradition worn for Mercury, with a prayer for intellect and speech. It is not a medicine.', hi: 'परंपरा में बुध के लिए पहना जाता है, भाव: बुद्धि और वाणी। यह दवा नहीं है।', or: 'ପରମ୍ପରାରେ ବୁଧଙ୍କ ପାଇଁ ପିନ୍ଧାଯାଏ, ଭାବ: ବୁଦ୍ଧି ଓ ବାଣୀ। ଏହା ଔଷଧ ନୁହେଁ।' },
     mantra: 'ॐ ह्रीं नमः',
     mantraLocalized: { en: 'Om Hreem Namah', hi: 'ॐ ह्रीं नमः', or: 'ଓଁ ହ୍ରୀଂ ନମଃ' }
   },
@@ -76,7 +76,7 @@ const RUDRAKSHA_BY_PLANET: Record<PlanetName, RudrakshaRecommendation> = {
     name: { en: '5 Mukhi Rudraksha (Pancha Brahma)', hi: 'पंचमुखी रुद्राक्ष', or: 'ପଞ୍ଚମୁଖୀ ରୁଦ୍ରାକ୍ଷ' },
     deity: { en: 'Lord Shiva (Kalagni Rudra)', hi: 'कालाग्नि रुद्र', or: 'କାଳାଗ୍ନି ରୁଦ୍ର' },
     rulingPlanet: 'Guru',
-    benefits: { en: 'Purifies karmas, deepens spiritual wisdom, steadies blood pressure, and strengthens Guru.', hi: 'मानसिक शांति, गुरु बल एवं आध्यात्मिक ज्ञान की वृद्धि।', or: 'ପରମ ଶାନ୍ତି, ଗୁରୁ ବଳ ଓ ଆଧ୍ୟାତ୍ମିକ ଜ୍ଞାନ ବୃଦ୍ଧି।' },
+    benefits: { en: 'By tradition worn for Jupiter, with a prayer for knowledge and dharma. It is not a medicine.', hi: 'परंपरा में गुरु के लिए पहना जाता है, भाव: ज्ञान और धर्म। यह दवा नहीं है।', or: 'ପରମ୍ପରାରେ ଗୁରୁଙ୍କ ପାଇଁ ପିନ୍ଧାଯାଏ, ଭାବ: ଜ୍ଞାନ ଓ ଧର୍ମ। ଏହା ଔଷଧ ନୁହେଁ।' },
     mantra: 'ॐ ह्रीं नमः',
     mantraLocalized: { en: 'Om Hreem Namah', hi: 'ॐ ह्रीं नमः', or: 'ଓଁ ହ୍ରୀଂ ନମଃ' }
   },
@@ -85,7 +85,7 @@ const RUDRAKSHA_BY_PLANET: Record<PlanetName, RudrakshaRecommendation> = {
     name: { en: '6 Mukhi Rudraksha (Kartikeya)', hi: 'षटमुखी रुद्राक्ष', or: 'ଷଣ୍ମୁଖୀ ରୁଦ୍ରାକ୍ଷ' },
     deity: { en: 'Lord Kartikeya', hi: 'भगवान कार्तिकेय', or: 'ଶ୍ରୀ କାର୍ତ୍ତିକେୟ' },
     rulingPlanet: 'Shukra',
-    benefits: { en: 'Balances Venusian creativity, conjugal grace, charm, and emotional composure.', hi: 'शुक्र बल, कलात्मक निखार एवं दाम्पत्य सुख की वृद्धि।', or: 'ଶୁକ୍ର ବଳ, କଳା କୌଶଳ ଓ ଦାମ୍ପତ୍ୟ ସୁଖ ବୃଦ୍ଧି।' },
+    benefits: { en: 'By tradition worn for Venus, with a prayer for art and married life. It is not a medicine.', hi: 'परंपरा में शुक्र के लिए पहना जाता है, भाव: कला और दांपत्य। यह दवा नहीं है।', or: 'ପରମ୍ପରାରେ ଶୁକ୍ରଙ୍କ ପାଇଁ ପିନ୍ଧାଯାଏ, ଭାବ: କଳା ଓ ଦାମ୍ପତ୍ୟ। ଏହା ଔଷଧ ନୁହେଁ।' },
     mantra: 'ॐ ह्रीं हुं नमः',
     mantraLocalized: { en: 'Om Hreem Hum Namah', hi: 'ॐ ह्रीं हुं नमः', or: 'ଓଁ ହ୍ରୀଂ ହୁଂ ନମଃ' }
   },
@@ -94,7 +94,7 @@ const RUDRAKSHA_BY_PLANET: Record<PlanetName, RudrakshaRecommendation> = {
     name: { en: '7 Mukhi Rudraksha (Mahalakshmi)', hi: 'सप्तमुखी रुद्राक्ष', or: 'ସପ୍ତମୁଖୀ ରୁଦ୍ରାକ୍ଷ' },
     deity: { en: 'Goddess Mahalakshmi', hi: 'माँ महालक्ष्मी', or: 'ମା’ ମହାଲକ୍ଷ୍ମୀ' },
     rulingPlanet: 'Shani',
-    benefits: { en: 'Dissolves financial delays, grants sustained prosperity, and pacifies Shani / Sade Sati.', hi: 'धन-धान्य, व्यापारिक समृद्धि एवं शनि दोष निवारण।', or: 'ଅର୍ଥାଭାବ ଦୂରୀକରଣ, ବ୍ୟବସାୟରେ ଲାଭ ଓ ଶନି ଦୋଷ ଖଣ୍ଡନ।' },
+    benefits: { en: 'By tradition worn for Saturn, with a prayer for patience in labour. It is not a medicine.', hi: 'परंपरा में शनि के लिए पहना जाता है, भाव: परिश्रम में धैर्य। यह दवा नहीं है।', or: 'ପରମ୍ପରାରେ ଶନିଙ୍କ ପାଇଁ ପିନ୍ଧାଯାଏ, ଭାବ: ପରିଶ୍ରମରେ ଧୈର୍ଯ୍ୟ। ଏହା ଔଷଧ ନୁହେଁ।' },
     mantra: 'ॐ हुं नमः',
     mantraLocalized: { en: 'Om Hum Namah', hi: 'ॐ हुं नमः', or: 'ଓଁ ହୁଂ ନମଃ' }
   },
@@ -103,7 +103,7 @@ const RUDRAKSHA_BY_PLANET: Record<PlanetName, RudrakshaRecommendation> = {
     name: { en: '8 Mukhi Rudraksha (Ashtamurti Ganesha)', hi: 'अष्टमुखी रुद्राक्ष', or: 'ଅଷ୍ଟମୁଖୀ ରୁଦ୍ରାକ୍ଷ' },
     deity: { en: 'Lord Ganesha', hi: 'भगवान श्री गणेश', or: 'ଶ୍ରୀ ସିଦ୍ଧିଦାତା ଗଣେଶ' },
     rulingPlanet: 'Rahu',
-    benefits: { en: 'Overcomes sudden obstacles, eliminates anxieties, and pacifies Rahu / Kala Sarpa.', hi: 'विघ्न नाश, अज्ञात भय से मुक्ति एवं राहु शांति।', or: 'ସର୍ବ ବିଘ୍ନ ବିନାଶ, ଅଜ୍ଞାତ ଭୟ ଦୂର ଓ ରାହୁ ପ୍ରଶମନ।' },
+    benefits: { en: 'By tradition worn for Rahu, with a prayer for removal of obstacles. It is not a medicine.', hi: 'परंपरा में राहु के लिए पहना जाता है, भाव: विघ्न दूर होने। यह दवा नहीं है।', or: 'ପରମ୍ପରାରେ ରାହୁଙ୍କ ପାଇଁ ପିନ୍ଧାଯାଏ, ଭାବ: ବିଘ୍ନ ଦୂର ହେବା। ଏହା ଔଷଧ ନୁହେଁ।' },
     mantra: 'ॐ हुं नमः',
     mantraLocalized: { en: 'Om Hum Namah', hi: 'ॐ हुं नमः', or: 'ଓଁ ହୁଂ ନମଃ' }
   },
@@ -112,7 +112,7 @@ const RUDRAKSHA_BY_PLANET: Record<PlanetName, RudrakshaRecommendation> = {
     name: { en: '9 Mukhi Rudraksha (Navadurga)', hi: 'नवमुखी रुद्राक्ष', or: 'ନବମୁଖୀ ରୁଦ୍ରାକ୍ଷ' },
     deity: { en: 'Goddess Durga', hi: 'माँ नवदुर्गा', or: 'ମା’ ନବଦୁର୍ଗା' },
     rulingPlanet: 'Ketu',
-    benefits: { en: 'Grants fearlessness, intuitive protection, and Ketu grace for moksha sadhana.', hi: 'नवदुर्गा कृपा, केतु शांति एवं अभय शक्ति की प्राप्ति।', or: 'ନବଦୁର୍ଗା କୃପା, କେତୁ ଶାନ୍ତି ଓ ଆଧ୍ୟାତ୍ମିକ ରକ୍ଷା କବଚ।' },
+    benefits: { en: 'By tradition worn for Ketu, with a prayer for fearlessness. It is not a medicine.', hi: 'परंपरा में केतु के लिए पहना जाता है, भाव: निर्भयता। यह दवा नहीं है।', or: 'ପରମ୍ପରାରେ କେତୁଙ୍କ ପାଇଁ ପିନ୍ଧାଯାଏ, ଭାବ: ନିର୍ଭୟତା। ଏହା ଔଷଧ ନୁହେଁ।' },
     mantra: 'ॐ ह्रीं हुं नमः',
     mantraLocalized: { en: 'Om Hreem Hum Namah', hi: 'ॐ ह्रीं हुं नमः', or: 'ଓଁ ହ୍ରୀଂ ହୁଂ ନମଃ' }
   }
@@ -122,47 +122,47 @@ const DAANA_BY_PLANET: Record<PlanetName, { item: { en: string; hi: string; or: 
   Surya: {
     item: { en: 'Offer water to rising Sun and donate wheat or jaggery', hi: 'उदय सूर्य को अर्घ्य दें एवं गेहूँ-गुड़ दान करें', or: 'ଉଦିତ ସୂର୍ଯ୍ୟଙ୍କୁ ଅର୍ଘ୍ୟ ଅର୍ପଣ ଓ ଗହମ-ଗୁଡ଼ ଦାନ କରନ୍ତୁ' },
     day: { en: 'Sunday', hi: 'रविवार', or: 'ରବିବାର' },
-    target: { en: 'Strengthens Sun vitality & career authority', hi: 'सूर्य ओज एवं कार्य-प्रतिष्ठा वृद्धि', or: 'ସୂର୍ଯ୍ୟ ତେଜ ଓ କର୍ମ ପ୍ରତିଷ୍ଠା ବୃଦ୍ଧି' }
+    target: { en: 'For the Sun', hi: 'सूर्य के लिए', or: 'ସୂର୍ଯ୍ୟଙ୍କ ପାଇଁ' }
   },
   Chandra: {
     item: { en: 'Donate white rice, milk, or silver in serene devotion', hi: 'सोमवार को चावल, दूध या सफेद वस्त्र दान करें', or: 'ସୋମବାର ଦିନ ଅରୁଆ ଚାଉଳ, କ୍ଷୀର ବା ଧଳା ବସ୍ତ୍ର ଦାନ କରନ୍ତୁ' },
     day: { en: 'Monday', hi: 'सोमवार', or: 'ସୋମବାର' },
-    target: { en: 'Pacifies Moon & nurtures emotional calm', hi: 'चंद्र शांति एवं मानसिक स्थिरता', or: 'ଚନ୍ଦ୍ର ଶାନ୍ତି ଓ ମାନସିକ ପ୍ରଶାନ୍ତି' }
+    target: { en: 'For the Moon', hi: 'चंद्र के लिए', or: 'ଚନ୍ଦ୍ରଙ୍କ ପାଇଁ' }
   },
   Mangala: {
     item: { en: 'Donate red masoor dal or recite Hanuman Chalisa', hi: 'मसूर दाल दान करें एवं हनुमान चालीसा का पाठ करें', or: 'ମସୁର ଡାଲି ଦାନ ଓ ହନୁମାନ ଚାଳିଶା ପାଠ କରନ୍ତୁ' },
     day: { en: 'Tuesday', hi: 'मंगलवार', or: 'ମଙ୍ଗଳବାର' },
-    target: { en: 'Harmonizes Mars & protects vitality', hi: 'मंगल दोष शांति एवं साहस संतुलन', or: 'ମଙ୍ଗଳ ଦୋଷ ଶାନ୍ତି ଓ ରକ୍ଷା' }
+    target: { en: 'For Mars', hi: 'मंगल के लिए', or: 'ମଙ୍ଗଳଙ୍କ ପାଇଁ' }
   },
   Budha: {
     item: { en: 'Feed green grass or spinach to cows', hi: 'गौमाता को हरा चारा या पालक खिलाएं', or: 'ଗୋମାତାଙ୍କୁ ସବୁଜ ଘାସ ବା ପାଳଙ୍ଗ ଖୁଆନ୍ତୁ' },
     day: { en: 'Wednesday', hi: 'बुधवार', or: 'ବୁଧବାର' },
-    target: { en: 'Pacifies Mercury & enhances intellect', hi: 'बुध ग्रह की शांति एवं प्रज्ञा वृद्धि', or: 'ବୁଧ ଗ୍ରହ ଶାନ୍ତି ଓ ବୁଦ୍ଧି ବୃଦ୍ଧି' }
+    target: { en: 'For Mercury', hi: 'बुध के लिए', or: 'ବୁଧଙ୍କ ପାଇଁ' }
   },
   Guru: {
     item: { en: 'Offer yellow gram dal, turmeric, and honour teachers/elders', hi: 'चने की दाल, हल्दी दान करें एवं गुरुजनों का सम्मान करें', or: 'ବୁଟ ଡାଲି, ହଳଦୀ ଦାନ ଓ ଗୁରୁଜନଙ୍କ ସେବା କରନ୍ତୁ' },
     day: { en: 'Thursday', hi: 'गुरुवार', or: 'ଗୁରୁବାର' },
-    target: { en: 'Expands Jupiter grace, wisdom & fortune', hi: 'बृहस्पति कृपा, विद्या एवं भाग्योदय', or: 'ଗୁରୁ କୃପା, ବିଦ୍ୟା ଓ ଭାଗ୍ୟୋଦୟ' }
+    target: { en: 'For Jupiter', hi: 'गुरु के लिए', or: 'ଗୁରୁଙ୍କ ପାଇଁ' }
   },
   Shukra: {
     item: { en: 'Donate white sweets, curd, or fragrant flowers to the needy', hi: 'श्वेत मिष्ठान्न, दही या सुगंधित पुष्प अर्पित करें', or: 'ଧଳା ମିଷ୍ଟାନ୍ନ, ଦହି ବା ସୁଗନ୍ଧିତ ପୁଷ୍ପ ଅର୍ପଣ କରନ୍ତୁ' },
     day: { en: 'Friday', hi: 'शुक्रवार', or: 'ଶୁକ୍ରବାର' },
-    target: { en: 'Strengthens Venus harmony & prosperity', hi: 'शुक्र शांति एवं सुख-संपन्नता', or: 'ଶୁକ୍ର ଶାନ୍ତି ଓ ଗୃହ ସମୃଦ୍ଧି' }
+    target: { en: 'For Venus', hi: 'शुक्र के लिए', or: 'ଶୁକ୍ରଙ୍କ ପାଇଁ' }
   },
   Shani: {
     item: { en: 'Offer black sesame seeds and light a sesame/mustard lamp', hi: 'काले तिल दान करें व सरसों के तेल का दीप जलाएं', or: 'କଳା ରାଶି ଦାନ ଓ ସୋରିଷ ତେଲ ଦୀପ ପ୍ରଜ୍ଜ୍ୱଳନ କରନ୍ତୁ' },
     day: { en: 'Saturday', hi: 'शनिवार', or: 'ଶନିବାର' },
-    target: { en: 'Removes delays and pacifies Shani / Sade Sati', hi: 'शनि की कृपा एवं बाधा निवारण', or: 'ଶନି କୃପା ଓ ବାଧା ନିବାରଣ' }
+    target: { en: 'For Saturn', hi: 'शनि के लिए', or: 'ଶନିଙ୍କ ପାଇଁ' }
   },
   Rahu: {
     item: { en: 'Donate dark blankets or feed birds with multi-grain seeds', hi: 'पक्षियों को सतनाजा डालें या कंबल दान करें', or: 'ପକ୍ଷୀମାନଙ୍କୁ ସପ୍ତଧାନ୍ୟ ବା ଅସହାୟଙ୍କୁ କମ୍ବଳ ଦାନ କରନ୍ତୁ' },
     day: { en: 'Saturday Night', hi: 'शनिवार सायं', or: 'ଶନିବାର ସନ୍ଧ୍ୟା' },
-    target: { en: 'Stabilizes Rahu & clears sudden confusions', hi: 'राहु शांति एवं भ्रम निवारण', or: 'ରାହୁ ଶାନ୍ତି ଓ ଆକସ୍ମିକ ବିପଦ ନିବାରଣ' }
+    target: { en: 'For Rahu', hi: 'राहु के लिए', or: 'ରାହୁଙ୍କ ପାଇଁ' }
   },
   Ketu: {
     item: { en: 'Feed stray dogs lovingly and offer coconut at Lord Ganesha temple', hi: 'श्वान को भोजन कराएं व श्री गणेश को नारियल अर्पित करें', or: 'ଶ୍ରୀ ଗଣେଶଙ୍କ ନିକଟରେ ନଡ଼ିଆ ଅର୍ପଣ ଓ ପ୍ରାଣୀ ସେବା କରନ୍ତୁ' },
     day: { en: 'Tuesday Night', hi: 'मंगलवार सायं', or: 'ମଙ୍ଗଳବାର ସନ୍ଧ୍ୟା' },
-    target: { en: 'Pacifies Ketu & deepens spiritual clarity', hi: 'केतु शांति एवं अंतर्ज्ञान वृद्धि', or: 'କେତୁ ଶାନ୍ତି ଓ ଆଧ୍ୟାତ୍ମିକ ସ୍ପଷ୍ଟତା' }
+    target: { en: 'For Ketu', hi: 'केतु के लिए', or: 'କେତୁଙ୍କ ପାଇଁ' }
   }
 };
 
@@ -208,9 +208,9 @@ export function calculateVedicRemedies(
 
     const safetyNote = needsTrialOrMantra
       ? {
-          en: `Shastric Safety Note: ${pEn} is placed in ${hOrdEn} house${isDebil ? ' (debilitated)' : ''}. Test on arm for 3 days before wearing permanently, or prefer Mantra & Rudraksha seva.`,
-          hi: `शास्त्रीय रत्न सावधानी: ${pHi} कुंडली के ${hOrdHi} भाव${isDebil ? ' (नीच राशि)' : ''} में स्थित हैं। स्थायी धारण से पूर्व ३ दिन परीक्षण करें अथवा मंत्र व रुद्राक्ष उपचार अपनाएं।`,
-          or: `ଶାସ୍ତ୍ରୀୟ ରତ୍ନ ସତର୍କତା: ${pOr} କୁଣ୍ଡଳୀର ${hOrdOr} ଭାବରେ${isDebil ? ' (ନୀଚ ରାଶି)' : ''} ଅବସ୍ଥିତ। ସ୍ଥାୟୀ ଧାରଣ ପୂର୍ବରୁ ୩ ଦିନ ପରୀକ୍ଷା କରନ୍ତୁ କିମ୍ବା ମନ୍ତ୍ର ଓ ରୁଦ୍ରାକ୍ଷ ଉପଚାର କରନ୍ତୁ।`,
+          en: `${pEn} is in the ${hOrdEn} house${isDebil ? ' (debilitated)' : ''}: by tradition this gem is worn only on the advice of an astrologer you trust; mantra is the usual choice.`,
+          hi: `${pHi} ${hOrdHi} भाव${isDebil ? ' (नीच राशि)' : ''} में हैं: परंपरा में यह रत्न केवल अपने भरोसे के ज्योतिषी की सलाह से पहनते हैं; मंत्र जप सामान्य विकल्प है।`,
+          or: `${pOr} ${hOrdOr} ଭାବରେ${isDebil ? ' (ନୀଚ ରାଶି)' : ''} ଅଛନ୍ତି: ପରମ୍ପରାରେ ଏହି ରତ୍ନ କେବଳ ନିଜ ଭରସାର ଜ୍ୟୋତିଷଙ୍କ ପରାମର୍ଶରେ ପିନ୍ଧନ୍ତି; ମନ୍ତ୍ର ଜପ ସାଧାରଣ ବିକଳ୍ପ।`,
         }
       : {
           en: `${pEn} is in the ${hOrdEn} house, a good house for it: by tradition this gem suits you.`,
@@ -243,13 +243,13 @@ export function calculateVedicRemedies(
     ),
     buildSafeGem(
       'Lucky',
-      { en: 'Lucky Stone (Bhagya Ratna)', hi: 'भाग्य रत्न (भाग्य व प्रतिष्ठा)', or: 'ଭାଗ୍ୟ ରତ୍ନ (ଭାଗ୍ୟୋଦୟ ଓ ପ୍ରତିଷ୍ଠା)' },
+      { en: 'Bhagya Ratna (gem of the 9th lord)', hi: 'भाग्य रत्न (नवमेश का रत्न)', or: 'ଭାଗ୍ୟ ରତ୍ନ (ନବମେଶଙ୍କ ରତ୍ନ)' },
       h9Lord,
       { en: 'Gem of the 9th lord: by tradition worn for fortune and grace.', hi: 'नवमेश का रत्न: परंपरा में भाग्य और कृपा के लिए पहना जाता है।', or: 'ନବମେଶଙ୍କ ରତ୍ନ: ପରମ୍ପରାରେ ଭାଗ୍ୟ ଓ କୃପା ପାଇଁ ପିନ୍ଧାଯାଏ।' }
     ),
     buildSafeGem(
       'Benefic',
-      { en: 'Benefic Stone (Punya Ratna)', hi: 'पुण्य रत्न (बुद्धि व विद्या)', or: 'ପୁଣ୍ୟ ରତ୍ନ (ବୁଦ୍ଧି ଓ ବିଦ୍ୟା)' },
+      { en: 'Punya Ratna (gem of the 5th lord)', hi: 'पुण्य रत्न (पंचमेश का रत्न)', or: 'ପୁଣ୍ୟ ରତ୍ନ (ପଞ୍ଚମେଶଙ୍କ ରତ୍ନ)' },
       h5Lord,
       { en: 'Gem of the 5th lord: by tradition worn for learning and children.', hi: 'पंचमेश का रत्न: परंपरा में विद्या और संतान सुख के लिए पहना जाता है।', or: 'ପଞ୍ଚମେଶଙ୍କ ରତ୍ନ: ପରମ୍ପରାରେ ବିଦ୍ୟା ଓ ସନ୍ତାନ ସୁଖ ପାଇଁ ପିନ୍ଧାଯାଏ।' }
     ),
@@ -402,9 +402,9 @@ export function calculateVedicRemedies(
           prasad: panIndiaIshta.prasad.or,
           prasadLocalized: panIndiaIshta.prasad,
           guidance: {
-            en: `Your Panchama/Ishta lord ${getLocalizedPlanet(h5Lord, 'en')} and Lagna lord ${getLocalizedPlanet(lagnaLord, 'en')} bless you through ${panIndiaIshta.deity.en}. Light a morning ghee lamp facing Northeast and recite ${panIndiaIshta.stotra.en}.`,
-            hi: `आपके इष्ट/पंचमेश ${getLocalizedPlanet(h5Lord, 'hi')} एवं लग्नेश ${getLocalizedPlanet(lagnaLord, 'hi')} के अनुसार ${panIndiaIshta.deity.hi} परम फलदायी है। ईशान कोण में घी का दीपक जलाकर ${panIndiaIshta.stotra.hi} का पाठ करें।`,
-            or: `ଆପଣଙ୍କ ଇଷ୍ଟ/ପଞ୍ଚମେଶ ${getLocalizedPlanet(h5Lord, 'or')} ଓ ଲଗ୍ନେଶ ${getLocalizedPlanet(lagnaLord, 'or')}ଙ୍କ ଅନୁସାରେ ${panIndiaIshta.deity.or} ପରମ ଶୁଭଙ୍କର। ଈଶାନ୍ୟ କୋଣରେ ଘୃତ ଦୀପ ଜାଳି ${panIndiaIshta.stotra.or} ପାଠ କରନ୍ତୁ।`,
+            en: `The lord of your 5th house is ${getLocalizedPlanet(h5Lord, 'en')}; tradition joins this planet with ${panIndiaIshta.deity.en}. The custom: a ghee lamp in the morning and ${panIndiaIshta.stotra.en}.`,
+            hi: `आपके पंचम भाव के स्वामी ${getLocalizedPlanet(h5Lord, 'hi')} हैं; परंपरा इस ग्रह को ${panIndiaIshta.deity.hi} से जोड़ती है। रीति: सुबह घी का दीपक और ${panIndiaIshta.stotra.hi} का पाठ।`,
+            or: `ଆପଣଙ୍କ ପଞ୍ଚମ ଭାବର ସ୍ୱାମୀ ${getLocalizedPlanet(h5Lord, 'or')}; ପରମ୍ପରା ଏହି ଗ୍ରହକୁ ${panIndiaIshta.deity.or} ସହ ଯୋଡ଼େ। ରୀତି: ସକାଳେ ଘୃତ ଦୀପ ଓ ${panIndiaIshta.stotra.or} ପାଠ।`,
           },
         },
     daanaRemedies
@@ -462,22 +462,16 @@ export function calculateLiveGochara(
     const isAshtamaChandra = p.name === 'Chandra' && houseFromMoon === 8;
 
     let transitEffect: 'Auspicious' | 'Neutral' | 'Inauspicious' = 'Neutral';
-    if (isCriticalShaniTest || isAshtamaChandra) {
-      transitEffect = savPoints >= 33 ? 'Neutral' : 'Inauspicious';
-    } else if (isMoonHouseGood && savPoints >= 26) {
-      transitEffect = 'Auspicious';
-    } else if (!isMoonHouseGood && savPoints < 28) {
-      transitEffect = 'Inauspicious';
-    } else if (savPoints >= 32) {
-      transitEffect = 'Auspicious';
-    } else if (savPoints < 24) {
-      transitEffect = 'Inauspicious';
-    }
+    // GOCHARA_RULE (traditionWords.ts) says this on screen: good place and at least the average of
+    // 28 bindus = good; neither = caution; one of the two = middling. Sade Sati, Dhaiya and Ashtama Chandra: caution.
+    if (isCriticalShaniTest || isAshtamaChandra) transitEffect = 'Inauspicious';
+    else if (isMoonHouseGood && savPoints >= 28) transitEffect = 'Auspicious';
+    else if (!isMoonHouseGood && savPoints < 28) transitEffect = 'Inauspicious';
 
     const EFFECT_LOCAL: Record<'Auspicious' | 'Neutral' | 'Inauspicious', { en: string; hi: string; or: string }> = {
       Auspicious:   { en: 'Auspicious',   hi: 'शुभ',     or: 'ଶୁଭ' },
-      Neutral:      { en: 'Neutral',      hi: 'सम',      or: 'ସମ' },
-      Inauspicious: { en: 'Inauspicious', hi: 'सावधान',  or: 'ସତର୍କ' }
+      Neutral:      { en: 'Middling',     hi: 'मध्यम',   or: 'ମଧ୍ୟମ' },
+      Inauspicious: { en: 'Caution',      hi: 'सतर्क',   or: 'ସତର୍କ' }
     };
 
     planetsRecord[p.name] = {
@@ -524,12 +518,16 @@ export function calculateLiveGochara(
     isAshtamaShani: diffSat === 7,
     description: phase !== 'Not Active'
       ? {
-          en: `Active Sade Sati ${phase}: Saturn transits ${getLocalizedSign(saturnSign, 'en')}. Discipline and seva protect.`,
-          hi: `साढ़ेसाती (${PHASE_LOCAL[phase].hi}) सक्रिय: शनि ${getLocalizedSign(saturnSign, 'hi')} में गोचररत हैं। संयम व सेवा रक्षा करेंगे।`,
-          or: `ସାଢ଼େସାତୀ (${PHASE_LOCAL[phase].or}) ସକ୍ରିୟ: ଶନି ${getLocalizedSign(saturnSign, 'or')}ରେ ଗୋଚର କରୁଛନ୍ତି। ଧୈର୍ଯ୍ୟ ଓ ସେବା ରକ୍ଷା କରିବ।`
+          en: `Sade Sati ${phase}: Saturn is in ${getLocalizedSign(saturnSign, 'en')}. By tradition a time for patience, labour and service.`,
+          hi: `साढ़ेसाती (${PHASE_LOCAL[phase].hi}): शनि ${getLocalizedSign(saturnSign, 'hi')} में हैं। परंपरा में यह धैर्य, परिश्रम और सेवा का समय कहा गया है।`,
+          or: `ସାଢ଼େସାତୀ (${PHASE_LOCAL[phase].or}): ଶନି ${getLocalizedSign(saturnSign, 'or')}ରେ ଅଛନ୍ତି। ପରମ୍ପରାରେ ଏହାକୁ ଧୈର୍ଯ୍ୟ, ପରିଶ୍ରମ ଓ ସେବାର ସମୟ କୁହାଯାଏ।`
         }
-      : { en: 'No Sade Sati: Saturn transit is clear of your Moon. Steady growth period.', hi: 'साढ़ेसाती नहीं है। प्रगति का उत्तम काल।', or: 'ସାଢ଼େସାତୀ ନାହିଁ। ଉନ୍ନତିର ଅନୁକୂଳ ସମୟ।' },
-    remedy: { en: 'Light mustard-oil lamp on Saturdays; recite Dasharatha Shani Stotra.', hi: 'शनिवार दीप जलाएं; दशरथ शनि स्तोत्र पढ़ें।', or: 'ଶନିବାର ଦୀପ ଦିଅନ୍ତୁ; ଦଶରଥ ଶନି ସ୍ତୋତ୍ର ପଢ଼ନ୍ତୁ।' }
+      : {
+          en: `Saturn is in ${getLocalizedSign(saturnSign, 'en')}, the ${formatHouseOrdinal(diffSat + 1, 'en')} from your birth Moon: Sade Sati is not running${[3, 7].includes(diffSat) ? '; this is the place of Dhaiya' : ''}.`,
+          hi: `शनि ${getLocalizedSign(saturnSign, 'hi')} में हैं, आपके जन्म चंद्र से ${formatHouseOrdinal(diffSat + 1, 'hi')} स्थान: साढ़ेसाती नहीं चल रही${[3, 7].includes(diffSat) ? '; यह ढैया का स्थान है' : ''}।`,
+          or: `ଶନି ${getLocalizedSign(saturnSign, 'or')}ରେ ଅଛନ୍ତି, ଆପଣଙ୍କ ଜନ୍ମ ଚନ୍ଦ୍ରଠାରୁ ${formatHouseOrdinal(diffSat + 1, 'or')} ସ୍ଥାନ: ସାଢ଼େସାତୀ ଚାଲୁନାହିଁ${[3, 7].includes(diffSat) ? '; ଏହା ଢାୟାର ସ୍ଥାନ' : ''}।`,
+        },
+    remedy: { en: 'The worship named for it by tradition: an oil lamp on Saturday, and the Shani Stotra of Dasharatha.', hi: 'परंपरा में इसके लिए शनिवार को तेल का दीपक और दशरथकृत शनि स्तोत्र कहा गया है।', or: 'ପରମ୍ପରାରେ ଏଥିପାଇଁ ଶନିବାର ତେଲ ଦୀପ ଓ ଦଶରଥକୃତ ଶନି ସ୍ତୋତ୍ର କୁହାଯାଇଛି।' }
   };
 
   // Civil date in birth/local timezone (never UTC midnight shift)

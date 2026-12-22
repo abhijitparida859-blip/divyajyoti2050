@@ -1,6 +1,7 @@
 import { ZodiacSign, PlanetName, PlanetPosition, HouseInfo, BhavaDetailedAnalysis, BhavaAnalysisItem } from '../../types/jataka';
 import { RASHI_LORDS, ZODIAC_SIGNS } from './kundali_engine';
 import { DIGNITY_NAMES_TRILINGUAL, formatHouseOrdinal, getLocalizedPlanet } from './jataka_localization';
+import { SAV_AVERAGE } from './traditionWords';
 
 const BHAVA_METADATA = [
   {
@@ -142,41 +143,7 @@ export function calculateDetailedBhavaAnalysis(
 
     const savBindus = sarvashtakavarga[signIndex] ?? 28;
 
-    // Calculate Composite Strength Score (0 to 100)
-    let score = 50; // base
-
-    // Lord dignity boost
-    if (lordDignity === 'Exalted') score += 25;
-    else if (lordDignity === 'Own' || lordDignity === 'Moolatrikona') score += 20;
-    else if (lordDignity === 'Friendly') score += 10;
-    else if (lordDignity === 'Debilitated') score -= 22;
-    else if (lordDignity === 'Enemy') score -= 10;
-
-    // Lord placement: Kendra (1,4,7,10) or Trikona (1,5,9) is auspicious
-    if ([1, 4, 7, 10].includes(lordPlacementHouse)) score += 12;
-    else if ([5, 9].includes(lordPlacementHouse)) score += 15;
-    else if ([6, 8, 12].includes(lordPlacementHouse)) score -= 14;
-
-    // Occupants benefic / malefic effect (including Sun and Moon)
-    occupants.forEach((p) => {
-      if (['Guru', 'Shukra', 'Budha', 'Chandra'].includes(p)) score += 6;
-      else if (p === 'Surya') {
-        if ([3, 6, 10, 11].includes(h)) score += 7;
-        else if ([1, 5, 9].includes(h)) score += 3;
-        else score -= 3;
-      } else if (['Shani', 'Rahu', 'Ketu', 'Mangala'].includes(p)) {
-        // Upachaya houses (3, 6, 10, 11) welcome malefics!
-        if ([3, 6, 10, 11].includes(h)) score += 8;
-        else score -= 6;
-      }
-    });
-
-    // SAV bindus impact (Avg is 28)
-    const savDiff = savBindus - 28;
-    score += savDiff * 1.5;
-
-    score = Math.max(15, Math.min(98, Math.round(score)));
-
+    // The app's own measure (0 to 100). It is no classical number: wherever it is shown it is called the app's own.
     const meta = BHAVA_METADATA[houseIndex];
 
     // Build multilingual detailed predictions (no English leaks in hi/or)
@@ -194,24 +161,17 @@ export function calculateDetailedBhavaAnalysis(
     let predOr = `${meta.name.or}ର ଅଧିପତି ${lordOr} ${formatHouseOrdinal(lordPlacementHouse, 'or')} ଭାବରେ ${digEntry.or} ସ୍ଥିତିରେ ଅବସ୍ଥାନ କରୁଛନ୍ତି। `;
 
     if (occupants.length > 0) {
-      predEn += `Influenced by occupying planets: ${occEn}. `;
-      predHi += `इस भाव में ${occHi} का प्रभाव स्थित है। `;
-      predOr += `ଏହି ଭାବରେ ${occOr} ଉପସ୍ଥିତ ଅଛନ୍ତି। `;
+      predEn += `Planets in it: ${occEn}. `;
+      predHi += `इस भाव में ग्रह: ${occHi}। `;
+      predOr += `ଏହି ଭାବରେ ଗ୍ରହ: ${occOr}। `;
     }
 
-    if (score >= 70) {
-      predEn += `With ${savBindus} Ashtakavarga bindus (Score: ${score}/100), this house is profoundly fortified, bestowing remarkable accomplishments in its key domains.`;
-      predHi += `अष्टकवर्ग में ${savBindus} बिंदुओं और ${score}/100 शक्ति के साथ यह भाव अत्यंत प्रबल है, जो इस क्षेत्र में अप्रत्याशित सफलता और समृद्धि प्रदान करेगा।`;
-      predOr += `ଅଷ୍ଟକବର୍ଗରେ ${savBindus} ବିନ୍ଦୁ ଏବଂ ${score}/100 ଶକ୍ତି ସହ ଏହି ଭାବ ଅତ୍ୟନ୍ତ ବଳବାନ, ଯାହା ଏହି କ୍ଷେତ୍ରରେ ଉତ୍ତମ ସଫଳତା ପ୍ରଦାନ କରିବ।`;
-    } else if (score >= 48) {
-      predEn += `With ${savBindus} Ashtakavarga bindus (Score: ${score}/100), this house exhibits stable, dependable results through steady efforts.`;
-      predHi += `अष्टकवर्ग में ${savBindus} बिंदुओं और ${score}/100 शक्ति के साथ यह भाव संतुलित फल देगा। नियमित प्रयासों से निरंतर प्रगति होगी।`;
-      predOr += `ଅଷ୍ଟକବର୍ଗରେ ${savBindus} ବିନ୍ଦୁ ଓ ${score}/100 ସହ ଏହି ଭାବ ସନ୍ତୁଳିତ ଫଳ ପ୍ରଦାନ କରିବ। ନିରନ୍ତର ଚେଷ୍ଟାରେ ଉନ୍ନତି ହେବ।`;
-    } else {
-      predEn += `With ${savBindus} Ashtakavarga bindus (Score: ${score}/100), this domain encounters occasional tests; applying remedial discipline and mindfulness yields gradual mastery.`;
-      predHi += `अष्टकवर्ग में ${savBindus} बिंदुओं और ${score}/100 शक्ति के साथ यह भाव चुनौतियों का संकेत देता है; संयम और उपायों से शुभता प्राप्त होगी।`;
-      predOr += `ଅଷ୍ଟକବର୍ଗରେ ${savBindus} ବିନ୍ଦୁ ଓ ${score}/100 ଶକ୍ତି ଥିବାରୁ ଏହି କ୍ଷେତ୍ରରେ ଧୈର୍ଯ୍ୟ ଓ ଉପାୟ ଆବଶ୍ୟକ। ସତର୍କତା ଅବଲମ୍ବନ କଲେ ଶୁଭଫଳ ମିଳିବ।`;
-    }
+    const savEn = savBindus > SAV_AVERAGE ? 'more than' : savBindus < SAV_AVERAGE ? 'fewer than' : 'equal to';
+    const savHi = savBindus > SAV_AVERAGE ? 'से अधिक' : savBindus < SAV_AVERAGE ? 'से कम' : 'के बराबर';
+    const savOr = savBindus > SAV_AVERAGE ? 'ଠାରୁ ଅଧିକ' : savBindus < SAV_AVERAGE ? 'ଠାରୁ କମ୍' : 'ସହ ସମାନ';
+    predEn += `Sarvashtakavarga gives it ${savBindus} bindus, ${savEn} the average of ${SAV_AVERAGE}.`;
+    predHi += `सर्वाष्टकवर्ग में इसे ${savBindus} बिंदु मिले हैं, औसत ${SAV_AVERAGE} ${savHi}।`;
+    predOr += `ସର୍ବାଷ୍ଟକବର୍ଗରେ ଏହାକୁ ${savBindus} ବିନ୍ଦୁ ମିଳିଛି, ହାରାହାରି ${SAV_AVERAGE} ${savOr}।`;
 
     bhavas.push({
       houseNumber: h,
@@ -222,7 +182,6 @@ export function calculateDetailedBhavaAnalysis(
       lordDignity,
       occupants,
       savBindus,
-      strengthScore: score,
       keyThemes: meta.themes,
       detailedPrediction: {
         en: predEn,
@@ -232,19 +191,19 @@ export function calculateDetailedBhavaAnalysis(
     });
   }
 
-  // Find strongest and most challenging houses
+  // The houses with the most and the fewest bindus of the Sarvashtakavarga
   let highestScore = -1;
   let lowestScore = 999;
   let strongestHouse = 1;
   let challengingHouse = 6;
 
   bhavas.forEach((b) => {
-    if (b.strengthScore > highestScore) {
-      highestScore = b.strengthScore;
+    if (b.savBindus > highestScore) {
+      highestScore = b.savBindus;
       strongestHouse = b.houseNumber;
     }
-    if (b.strengthScore < lowestScore) {
-      lowestScore = b.strengthScore;
+    if (b.savBindus < lowestScore) {
+      lowestScore = b.savBindus;
       challengingHouse = b.houseNumber;
     }
   });

@@ -34,14 +34,17 @@ const NOW = Date.UTC(2026, 11, 22); // Ketu Mahadasha (2023–2030), Rahu Antard
 
 describe('Kundali page look', () => {
   beforeEach(() => installMemoryStorage());
-  it('starts on Mandal and keeps the user\'s pick on the phone', () => {
+  it('starts on Janm ka Aakash and keeps the user\'s pick on the phone', () => {
     expect(loadKundaliLook()).toBe(DEFAULT_KUNDALI_LOOK);
-    expect(DEFAULT_KUNDALI_LOOK).toBe('mandal');
+    expect(DEFAULT_KUNDALI_LOOK).toBe('aakash');
     saveKundaliLook('patrika');
     expect(localStorage.getItem(KUNDALI_LOOK_KEY)).toBe('patrika');
     expect(loadKundaliLook()).toBe('patrika');
     localStorage.setItem(KUNDALI_LOOK_KEY, 'something-old');
-    expect(loadKundaliLook()).toBe('mandal');
+    expect(loadKundaliLook()).toBe('aakash');
+    // the names of the first round are carried over
+    localStorage.setItem(KUNDALI_LOOK_KEY, 'rangeen');
+    expect(loadKundaliLook()).toBe('ratna');
   });
   it('the pick travels with the Drive backup', () => {
     expect(BACKUP_GROUPS.some(g => g.keys.includes(KUNDALI_LOOK_KEY))).toBe(true);
@@ -82,7 +85,7 @@ describe('Pictures come from the chart', () => {
 
 describe('Phone home in the three looks', () => {
   beforeEach(() => installMemoryStorage());
-  const render = (look: 'mandal' | 'patrika' | 'rangeen') =>
+  const render = (look: 'aakash' | 'patrika' | 'ratna') =>
     renderToStaticMarkup(
       <I18nProvider>
         <JatakaPhoneHome
@@ -108,15 +111,12 @@ describe('Phone home in the three looks', () => {
         />
       </I18nProvider>
     );
-  it('Mandal: switch, wheel, dasha ribbon and a picture in every tile', () => {
-    const html = render('mandal');
-    expect(html).toContain('data-testid="kundali-look-switch"');
-    expect(html).toContain('aria-checked="true" data-testid="kundali-look-mandal"');
-    expect(html).toContain('data-testid="kundali-mandala"');
-    expect(html).toContain('data-testid="kundali-dasha-ribbon"');
-    for (const id of ['janma', 'chakra', 'upay']) expect(html).toContain(`data-testid="kundali-hub-art-${id}"`);
-    expect(html).toContain('data-testid="kundali-bal-bars"');
-    for (const id of ['janma', 'chakra', 'bal', 'dasha', 'phal', 'upay']) expect(html).toContain(`data-testid="kundali-hub-${id}"`);
+  const HUBS = ['janma', 'chakra', 'bal', 'dasha', 'phal', 'upay'];
+  it('Janm ka Aakash: sky, wheel, dasha ribbon, a picture and a fact in the six options', () => {
+    const html = render('aakash');
+    for (const id of ['kundali-look-switch', 'kundali-look-aakash', 'kundali-look-hero', 'kundali-dasha-ribbon', 'jataka-pill-edit-btn', 'kundali-tool-save']) expect(html).toContain(`data-testid="${id}"`);
+    for (const id of HUBS) expect(html).toContain(`data-testid="kundali-hub-${id}"`);
+    expect(html).toContain('data-testid="kundali-hub-fact-dasha"');
   });
   it('Patrika: paper with the chart, facts and the six options as rows', () => {
     const html = render('patrika');
@@ -124,15 +124,10 @@ describe('Phone home in the three looks', () => {
     expect(html).toContain('dj-patrika');
     expect(html).toContain('data-testid="chart-slot"');
     expect(html).toContain('data-testid="kundali-patrika-facts"');
-    expect(html).toContain('अभिजीत की जन्म पत्रिका');
-    expect(html).not.toContain('data-testid="kundali-mandala"');
-    for (const id of ['janma', 'chakra', 'bal', 'dasha', 'phal', 'upay']) expect(html).toContain(`data-testid="kundali-hub-${id}"`);
+    for (const id of HUBS) expect(html).toContain(`data-testid="kundali-hub-${id}"`);
   });
-  it('Rangeen: wheel, strength bars, ribbon and bright tiles', () => {
-    const html = render('rangeen');
-    expect(html).toContain('data-testid="kundali-rangeen-bal"');
-    expect(html).toContain('data-testid="kundali-dasha-ribbon"');
-    expect(html).toContain('dj-look-tile-upay');
-    expect(html).toContain('data-testid="kundali-hub-fact-dasha"');
+  it('Ratna Mandal keeps every option', () => {
+    const html = render('ratna');
+    for (const id of HUBS) expect(html).toContain(`data-testid="kundali-hub-${id}"`);
   });
 });

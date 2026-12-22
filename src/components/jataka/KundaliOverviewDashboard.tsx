@@ -77,12 +77,12 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
     manglikNo: language === 'or' ? 'ସ୍ୱଚ୍ଛ' : language === 'hi' ? 'निर्दोष' : 'Clear',
     sadeYes: language === 'or' ? 'ସାଢ଼େସାତୀ ସକ୍ରିୟ' : language === 'hi' ? 'साढ़ेसाती सक्रिय' : 'Sade Sati Active',
     sadeNo: language === 'or' ? 'ଶନି ଅନୁକୂଳ' : language === 'hi' ? 'शनि अनुकूल' : 'Saturn Clear',
-    mahaPhalaSuffix: language === 'or' ? 'ମହାଦଶା ଫଳ' : language === 'hi' ? 'महादशा फल' : 'Mahadasha Insights',
+    mahaPhalaSuffix: language === 'or' ? 'ମହାଦଶା' : language === 'hi' ? 'महादशा' : 'Mahadasha',
     dashaBtn: language === 'or' ? '୫-ସ୍ତରୀୟ ଦଶା ଦେଖନ୍ତୁ' : language === 'hi' ? '५-स्तरीय दशा देखें' : '5-Tier Dasha',
     todayCard: language === 'or' ? 'ଆଜିର ବ୍ୟକ୍ତିଗତ ମାର୍ଗଦର୍ଶନ' : language === 'hi' ? 'आज का व्यक्तिगत मार्गदर्शन' : "Today's Guidance",
     forecastBtn: language === 'or' ? '୩୬୫-ଦିନ ଫଳାଫଳ' : language === 'hi' ? '३६५-दिन वार्षिक फल' : '365-Day Forecast',
     printBtn: language === 'or' ? 'କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ କରନ୍ତୁ' : language === 'hi' ? 'कुण्डली प्रिंट करें' : 'Print Kundali',
-    remedyCard: language === 'or' ? 'ଆଧ୍ୟାତ୍ମିକ ଉପଚାର ଓ ଶୁଭ ସୂତ୍ର' : language === 'hi' ? 'आध्यात्मिक उपाय एवं शुभ सूत्र' : 'Sacred Remedy & Mantra',
+    remedyCard: language === 'or' ? 'ବାରର ମନ୍ତ୍ର ଓ ଲଗ୍ନ ରତ୍ନ' : language === 'hi' ? 'वार का मंत्र और लग्न रत्न' : 'Mantra of the weekday and Lagna gem',
     rupasUnit: language === 'or' ? 'ରୂପ ବଳ' : language === 'hi' ? 'रूप बल' : 'Rupas',
     noYogas: language === 'or' ? 'ବିସ୍ତୃତ ଯୋଗ ତାଲିକା ଦେଖନ୍ତୁ' : language === 'hi' ? 'विस्तृत योग सूची देखें' : 'View full yoga table',
     openFull3d: language === 'or' ? 'ପୂର୍ଣ୍ଣ ୩D ଦର୍ଶନ' : language === 'hi' ? 'पूर्ण ३D दर्शन' : 'Full 3D Stage'
@@ -400,11 +400,10 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
 
       {showRest && (
       <>
-      {/* Plain-Language 1-Minute Life Summary + Golden Destiny Years (1900–2150) */}
+      {/* The chart in short: six areas and the coming periods */}
       <PlainLifeSummaryAndTimeline
         chartData={chartData}
         onGoTab={onGo}
-        onUnlockViaAd={(passKey, title) => onUnlockViaAd?.(passKey, title)}
       />
 
       {/* 3D Action Panels: Mahadasha Insights + Today's Tarabala */}
@@ -412,7 +411,6 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
         <div className="rounded-3xl border border-dj-accent/35 border-t-dj-text/10 bg-gradient-to-b from-dj-surface to-dj-surface p-4 sm:p-5 shadow-lg flex flex-col justify-between">
           <div>
             <div className="font-bold text-dj-text text-sm mb-2 flex items-center gap-2">
-              <span>🔮</span>
               <span>{tGraha(maha)} — {lbl.mahaPhalaSuffix}</span>
             </div>
             <div className="text-xs text-dj-muted leading-relaxed">{phala[language]}</div>
@@ -432,7 +430,7 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
               <CalendarDays className="w-4 h-4 text-dj-accent" />
               <span>{lbl.todayCard}</span>
             </div>
-            <div className="text-xs text-dj-muted leading-relaxed">{chartData.dailyGuide.tarabala.guidance[language]}</div>
+            <div className="text-xs text-dj-muted leading-relaxed">{chartData.dailyGuide.tarabala.taraName[language]}: {chartData.dailyGuide.tarabala.guidance[language]}</div>
           </div>
           <div className="flex flex-wrap gap-2 mt-3">
             <button
@@ -453,8 +451,8 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
           <span>{lbl.remedyCard}</span>
         </div>
         <div className="text-xs text-dj-muted leading-relaxed">
-          {chartData.dailyGuide.luckyGuidelines.mantraLocalized?.[language] || chartData.dailyGuide.luckyGuidelines.mantra} • {chartData.dailyGuide.luckyGuidelines.color[language]}
-          {chartData.remedies.gemstones[0]?.gemstone?.[language] ? ` • 💎 ${chartData.remedies.gemstones[0].gemstone[language]}` : ''}
+          {chartData.dailyGuide.luckyGuidelines.mantraLocalized?.[language] || chartData.dailyGuide.luckyGuidelines.mantra}
+          {chartData.remedies.gemstones[0]?.gemstone?.[language] ? ` • ${chartData.remedies.gemstones[0].gemstone[language]}` : ''}
         </div>
       </div>
 

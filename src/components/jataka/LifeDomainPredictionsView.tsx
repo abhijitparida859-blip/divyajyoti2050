@@ -31,7 +31,6 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
   const activeItem = lifeDomains.domains.find(d => d.domainId === selectedDomain) || lifeDomains.domains[0];
   if (!activeItem) return null;
   const ActiveIcon = getDomainIcon(activeItem.domainId);
-  const primeFocus = lifeDomains.primeFocusDomainLocalized?.[language] ?? lifeDomains.primeFocusDomain;
 
   return (
     <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
@@ -41,24 +40,19 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
           <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
             <Briefcase className="w-5 h-5 text-dj-accent" />
             <span>{pick({
-              en: 'Exhaustive Multi-Domain Life Chapters',
-              hi: 'विस्तृत जीवन क्षेत्र विश्लेषण',
-              or: 'ବିସ୍ତୃତ ଜୀବନ କ୍ଷେତ୍ର ବିଶ୍ଳେଷଣ'
+              en: 'Areas of life in the chart',
+              hi: 'कुंडली में जीवन के क्षेत्र',
+              or: 'କୁଣ୍ଡଳୀରେ ଜୀବନର କ୍ଷେତ୍ର'
             })}</span>
           </h3>
           <p className="text-xs text-dj-muted mt-1">
             {pick({
-              en: 'In-depth synthesis of natal houses, ruling lords, and Vimshottari Mahadasha milestones across major life areas.',
-              hi: 'जन्म भाव, भावेश और विंशोत्तरी दशा वर्षों के आधार पर जीवन के प्रमुख क्षेत्रों का विस्तृत फल।',
-              or: 'ଜନ୍ମ ଭାବ, ଭାବେଶ ଓ ବିଂଶୋତ୍ତରୀ ଦଶା ଆଧାରରେ ଜୀବନର ପ୍ରମୁଖ କ୍ଷେତ୍ରଗୁଡ଼ିକର ବିସ୍ତୃତ ଫଳ।'
+              en: 'The houses, lords and planets tradition reads each area from, as they stand in this chart.',
+              hi: 'परंपरा हर क्षेत्र को जिन भावों, स्वामियों और ग्रहों से देखती है, इस कुंडली में उनकी स्थिति।',
+              or: 'ପରମ୍ପରା ପ୍ରତ୍ୟେକ କ୍ଷେତ୍ରକୁ ଯେଉଁ ଭାବ, ସ୍ୱାମୀ ଓ ଗ୍ରହରୁ ଦେଖେ, ଏହି କୁଣ୍ଡଳୀରେ ସେମାନଙ୍କ ସ୍ଥିତି।'
             })}
           </p>
         </div>
-        {primeFocus && (
-          <div className="bg-dj-accent/15 border border-dj-accent/35 px-3 py-1 rounded-xl text-xs font-bold text-dj-accent self-start sm:self-auto">
-            ✦ {pick({ en: 'Prime Strength', hi: 'प्रमुख बल क्षेत्र', or: 'ପ୍ରମୁଖ ବଳ କ୍ଷେତ୍ର' })}: {primeFocus}
-          </div>
-        )}
       </div>
 
       {/* Domain Selection Tabs */}
@@ -79,11 +73,6 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
             >
               <div className="flex items-center justify-between gap-1 w-full mb-1">
                 <Icon className={`w-4 h-4 ${isSelected ? 'text-dj-accent' : 'text-dj-muted'}`} />
-                <div className="flex text-dj-accent text-[0.6875rem]">
-                  {Array.from({ length: dom.rating }).map((_, i) => (
-                    <span key={i}>★</span>
-                  ))}
-                </div>
               </div>
               <span className={`text-xs font-bold truncate ${isSelected ? 'text-dj-accent' : 'text-dj-muted'}`}>
                 {dom.title[language]}
@@ -120,33 +109,23 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 self-start sm:self-auto bg-dj-surface-2 px-3 py-1.5 rounded-xl border border-dj-line">
-            <span className="text-xs text-dj-muted font-medium">{pick({ en: 'Potency', hi: 'बल', or: 'ଶକ୍ତି' })}:</span>
-            <div className="flex text-dj-accent text-xs">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <span key={i} className={i < activeItem.rating ? 'text-dj-accent' : 'text-dj-muted'}>
-                  ★
-                </span>
-              ))}
-            </div>
-          </div>
         </div>
 
         {/* Detailed Analysis Paragraph */}
         <div className="bg-dj-surface-2/70 p-4 rounded-xl border border-dj-line/90">
           <span className="text-xs uppercase font-bold text-dj-accent block mb-2 tracking-wider">
-            {pick({ en: 'Shastric Synthesis & Life Prediction', hi: 'शास्त्रीय जीवन फलादेश', or: 'ଶାସ୍ତ୍ରୀୟ ଜୀବନ ଭବିଷ୍ୟବାଣୀ' })}
+            {pick({ en: 'In this chart', hi: 'इस कुंडली में', or: 'ଏହି କୁଣ୍ଡଳୀରେ' })}
           </span>
           <p className="text-xs text-dj-text leading-relaxed font-serif">
-            {activeItem.analysis[language]}
+            {formatNumber(activeItem.analysis[language])}
           </p>
         </div>
 
-        {/* Milestone Years Timeline */}
-        <div className="space-y-1.5">
+        {/* Ages from the dasha dates; nothing when there are none */}
+        <div className={activeItem.milestoneYears.length ? 'space-y-1.5' : 'hidden'}>
           <span className="text-xs uppercase font-bold text-dj-muted flex items-center gap-1.5 tracking-wider">
             <Clock className="w-3.5 h-3.5 text-dj-accent" />
-            <span>{pick({ en: 'Favorable Milestone & Activation Ages', hi: 'शुभ उत्कर्ष एवं सक्रियता आयु', or: 'ଶୁଭ ଉନ୍ନତି ଓ ସକ୍ରିୟତା ବୟସ' })}</span>
+            <span>{pick({ en: 'Ages at which a dasha of these planets begins', hi: 'इन ग्रहों की दशा शुरू होने की आयु', or: 'ଏହି ଗ୍ରହଙ୍କ ଦଶା ଆରମ୍ଭ ହେବାର ବୟସ' })}</span>
           </span>
           <div className="flex gap-2 flex-wrap pt-1">
             {activeItem.milestoneYears.map((yr) => (
@@ -165,7 +144,7 @@ export const LifeDomainPredictionsView: React.FC<Props> = ({ lifeDomains }) => {
           <Sparkles className="w-4 h-4 text-dj-accent shrink-0 mt-0.5" />
           <div className="text-xs">
             <span className="font-bold text-dj-accent block mb-0.5">
-              {pick({ en: 'Recommended Remedy:', hi: 'शास्त्रीय उपाय:', or: 'ଶାସ୍ତ୍ରୀୟ ଉପଚାର:' })}
+              {pick({ en: 'Worship by tradition:', hi: 'परंपरा की पूजा:', or: 'ପରମ୍ପରାର ପୂଜା:' })}
             </span>
             <span className="text-dj-muted leading-relaxed">{activeItem.strategicRemedy[language]}</span>
           </div>

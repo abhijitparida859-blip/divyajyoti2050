@@ -116,9 +116,10 @@ export function calculatePlanetaryAvasthas(
     // Share of results by Baladi state: Bala a quarter, Kumara half, Yuva full, Vriddha very little, Mrita none
     // (BPHS ch. 45, as summed up on astrobix.com "Baladi Avasthas").
     const share = FRUIT_SHARE[baladiAvastha];
+    const none = baladiAvastha === 'Mrita';
     const interpEn = `${pEn} is in ${baladiName.en.split(' (')[0]}: by tradition it gives ${share.en} of its results. ${deeptadiName.en.split(' (')[0]} and ${jagradadiName.en.split(' (')[0]} are its other two states.`;
-    const interpHi = `${pHi} ${baladiName.hi.split(' (')[0]} में है: परंपरा के अनुसार यह अपना ${share.hi} फल देता है। इसकी दूसरी दो अवस्थाएँ ${deeptadiName.hi.split(' (')[0]} और ${jagradadiName.hi.split(' (')[0]} हैं।`;
-    const interpOr = `${pOr} ${baladiName.or.split(' (')[0]}ରେ ଅଛନ୍ତି: ପରମ୍ପରା ଅନୁସାରେ ଏହା ନିଜର ${share.or} ଫଳ ଦିଏ। ଏହାର ଅନ୍ୟ ଦୁଇ ଅବସ୍ଥା ${deeptadiName.or.split(' (')[0]} ଓ ${jagradadiName.or.split(' (')[0]}।`;
+    const interpHi = `${pHi} ${baladiName.hi.split(' (')[0]} में है: परंपरा के अनुसार यह ${none ? 'कोई फल नहीं देता' : `अपना ${share.hi} फल देता है`}। इसकी दूसरी दो अवस्थाएँ ${deeptadiName.hi.split(' (')[0]} और ${jagradadiName.hi.split(' (')[0]} हैं।`;
+    const interpOr = `${pOr} ${baladiName.or.split(' (')[0]}ରେ ଅଛନ୍ତି: ପରମ୍ପରା ଅନୁସାରେ ଏହା ${none ? 'କୌଣସି ଫଳ ଦିଏ ନାହିଁ' : `ନିଜର ${share.or} ଫଳ ଦିଏ`}। ଏହାର ଅନ୍ୟ ଦୁଇ ଅବସ୍ଥା ${deeptadiName.or.split(' (')[0]} ଓ ${jagradadiName.or.split(' (')[0]}।`;
 
     avasthas[pName] = {
       planet: pName,

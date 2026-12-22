@@ -264,3 +264,16 @@ export const PLANET_SHORT_CODES: Record<PlanetName, { en: string; hi: string; or
 export function getPlanetShortCode(planet: PlanetName, lang: JatakaLang): string {
   return (PLANET_SHORT_CODES[planet] || { en: planet.slice(0, 2), hi: planet.slice(0, 2), or: planet.slice(0, 2) })[lang];
 }
+
+const MONTHS_SHORT: Record<'en' | 'hi' | 'or', string[]> = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  hi: ['जन', 'फ़र', 'मार्च', 'अप्रै', 'मई', 'जून', 'जुल', 'अग', 'सित', 'अक्टू', 'नव', 'दिस'],
+  or: ['ଜାନୁ', 'ଫେବୃ', 'ମାର୍ଚ୍ଚ', 'ଅପ୍ରେ', 'ମଇ', 'ଜୁନ', 'ଜୁଲାଇ', 'ଅଗ', 'ସେପ୍ଟେ', 'ଅକ୍ଟୋ', 'ନଭେ', 'ଡିସେ'],
+};
+/** "2026-12-22" as a person writes it: "22 Dec 2026". Digits stay Arabic: wrap in formatNumber on screen. */
+export function dateText(iso: string, lang: 'en' | 'hi' | 'or'): string {
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(iso);
+  if (!m) return iso;
+  const month = MONTHS_SHORT[lang][Number(m[2]) - 1] ?? m[2];
+  return m[3] ? `${Number(m[3])} ${month} ${m[1]}` : `${month} ${m[1]}`;
+}

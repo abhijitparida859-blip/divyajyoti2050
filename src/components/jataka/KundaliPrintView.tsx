@@ -1,3 +1,5 @@
+import { dateText } from '../../core/jataka/jataka_localization';
+import { EAST_INDIAN_CELLS } from './KundaliCharts';
 import { FRUIT_SHARE } from '../../core/jataka/planetary_avasthas_engine';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
@@ -11,6 +13,8 @@ import {
   calculateYearlyForecast,
   getDashaPhala,
 } from '../../core/jataka/yearly_forecast_engine';
+import { ZODIAC_SIGNS } from '../../core/jataka/kundali_engine';
+import { DAY_CLASS, DAY_COUNT_NOTE, GOCHARA_RULE } from '../../core/jataka/traditionWords';
 import { getCivilDateInTimezone } from '../../core/jataka/daily_horoscope_service';
 import {
   formatHouseOrdinal,
@@ -18,10 +22,11 @@ import {
   formatSignDMS,
   TITHI_NAMES_TRILINGUAL
 } from '../../core/jataka/jataka_localization';
-import { KundaliChartsView } from './KundaliChartsView';
+import { KundaliChartsView, MONTH_SHORT } from './KundaliChartsView';
 import { RashiEmblem } from './RashiEmblem';
 import { fitKundaliPages } from '../../core/ui/sheetFit';
-import { BhavaStrengthColumns, BinduColumns, DashaRibbon, ShadbalaBars, TattvaBars, ZodiacWheel } from './KundaliPdfGraphs';
+import { BookThemeContext, ChapterHead, GrahaPic, GrahaWord } from './KundaliPdfArt';
+import { BhavaLordColumns, BinduColumns, DashaRibbon, ShadbalaBars, TattvaBars, ZodiacWheel } from './KundaliPdfGraphs';
 import { KundaliPdfCover } from './KundaliPdfCover';
 import { YearScoreMap } from './KundaliYearScoreMap';
 import { useCommerce } from '../../core/commerce/useCommerce';
@@ -50,6 +55,8 @@ interface Props {
   chartStyle?: PrintChartStyle;
   /** Royal A4 color theme */
   pdfTheme?: KundaliPdfTheme;
+  /** State of birth in English, for the shrine on the cover. */
+  birthStateEn?: string;
   /** Disable responsive viewport zoom inside offscreen 1:1 capture portal or manual zoom */
   disableAutoViewportScale?: boolean;
 }
@@ -82,14 +89,6 @@ const TRANSIT_EFFECT_LABELS: Record<string, { or: string; hi: string; en: string
   Inauspicious: { or: 'ସତର୍କ', hi: 'सतर्क', en: 'Caution' },
 };
 
-const RATING_LABELS: Record<string, { or: string; hi: string; en: string }> = {
-  Excellent: { or: 'ଅତି ଉତ୍ତମ', hi: 'अति उत्तम', en: 'Excellent' },
-  Good: { or: 'ଉତ୍ତମ', hi: 'उत्तम', en: 'Good' },
-  Average: { or: 'ମଧ୍ୟମ', hi: 'मध्यम', en: 'Average' },
-  Caution: { or: 'ସତର୍କ', hi: 'सतर्क', en: 'Caution' },
-  Avoid: { or: 'ଅଶୁଭ', hi: 'अशुभ', en: 'Avoid' },
-};
-
 const TARA_TYPE_LABELS: Record<string, { or: string; hi: string; en: string }> = {
   Janma: { or: 'ଜନ୍ମ', hi: 'जन्म', en: 'Janma' },
   Sampat: { or: 'ସମ୍ପତ୍', hi: 'सम्पत्', en: 'Sampat' },
@@ -103,13 +102,6 @@ const TARA_TYPE_LABELS: Record<string, { or: string; hi: string; en: string }> =
   Mitra: { or: 'ମିତ୍ର', hi: 'मित्र', en: 'Mitra' },
   ParamaMitra: { or: 'ପରମ ମିତ୍ର', hi: 'परम मित्र', en: 'Parama Mitra' },
   'Parama Mitra': { or: 'ପରମ ମିତ୍ର', hi: 'परम मित्र', en: 'Parama Mitra' },
-};
-
-const WEALTH_TIER_LABELS: Record<string, { or: string; hi: string; en: string }> = {
-  'Koti Yoga (Billionaire)': { or: 'କୋଟି ଯୋଗ (ମହାଧନୀ)', hi: 'कोटि योग (महादानी/धनी)', en: 'Koti Yoga' },
-  'Maha Dhana (High Wealth)': { or: 'ମହାଧନ ଯୋଗ', hi: 'महाधन योग', en: 'Maha Dhana' },
-  'Madhyama Dhana (Comfortable)': { or: 'ମଧ୍ୟମ ଧନ (ସୁଖମୟ)', hi: 'मध्यम धन (सुखमय)', en: 'Madhyama Dhana' },
-  'Alpa Dhana (Ordinary)': { or: 'ସାଧାରଣ ଧନ', hi: 'साधारण धन', en: 'Ordinary Wealth' },
 };
 
 const COMPACT_GRAHA: Record<PlanetName, { or: string; hi: string; en: string }> = {
@@ -130,11 +122,6 @@ const COMPACT_RASHI_EN: Record<string, string> = {
   Dhanu: 'Dhanu', Makara: 'Makara', Kumbha: 'Kumbha', Meena: 'Meena',
 };
 
-const CHOUKA_CELLS = [
-  { h: 1, r: 1, c: 1 }, { h: 2, r: 1, c: 2 }, { h: 3, r: 1, c: 3 }, { h: 4, r: 1, c: 4 },
-  { h: 5, r: 2, c: 4 }, { h: 6, r: 3, c: 4 }, { h: 7, r: 4, c: 4 }, { h: 8, r: 4, c: 3 },
-  { h: 9, r: 4, c: 2 }, { h: 10, r: 4, c: 1 }, { h: 11, r: 3, c: 1 }, { h: 12, r: 2, c: 1 },
-];
 
 /** Contents with page numbers; reads the numbers when it draws, after every page is known. */
 const TocWithPages: React.FC<{ items: string[]; pages: (number | null)[]; formatNumber: (v: string | number) => string }> = ({ items, pages, formatNumber }) => (
@@ -157,6 +144,7 @@ export const KundaliPrintView: React.FC<Props> = ({
   orientation = 'portrait',
   chartStyle = 'east',
   pdfTheme = 'sindoor_gold',
+  birthStateEn,
   disableAutoViewportScale = false,
 }) => {
   const { language, tRashi, tGraha, tNakshatra, formatNumber } = useI18n();
@@ -313,6 +301,7 @@ export const KundaliPrintView: React.FC<Props> = ({
   const genDate = formatNumber(new Date().toLocaleDateString('en-GB'));
   const yesNo = (flag: boolean) => (flag ? L('ହଁ', 'हाँ', 'Yes') : L('ନାହିଁ', 'नहीं', 'No'));
   const birthDateRaw = chartData.dateTime.slice(0, 10);
+  const birthDateShown = formatNumber(dateText(birthDateRaw, language));
   const birthTimeRaw = chartData.dateTime.length >= 16 ? chartData.dateTime.slice(11, 16) : '';
   const birthSecNum = chartData.dateTime.length >= 19 ? Number(chartData.dateTime.slice(17, 19)) || 0 : 0;
   const birthTzRaw = chartData.dateTime.length >= 25 ? chartData.dateTime.slice(19) : '';
@@ -354,10 +343,30 @@ export const KundaliPrintView: React.FC<Props> = ({
   const brandFooterText = acharyaBrand
     ? [acharyaBrand.studioName, acharyaBrand.astrologerName, acharyaBrand.phone].filter(Boolean).join(' • ')
     : L(
-        'ଦିବ୍ୟଜ୍ୟୋତି • ଶୁଦ୍ଧ ପରାଶରୀ ସିଦ୍ଧାନ୍ତ ଗଣନା (Google Play)',
-        'दिव्यज्योति • शुद्ध पाराशरी सिद्धांत गणना (Google Play)',
-        'DivyaJyoti • Sidereal Parashari Ephemeris (Google Play)'
+        'ଦିବ୍ୟଜ୍ୟୋତି • ଲାହିରି ଅୟନାଂଶରେ ଗଣନା (Google Play)',
+        'दिव्यज्योति • लाहिरी अयनांश से गणना (Google Play)',
+        'DivyaJyoti • computed with the Lahiri ayanamsha (Google Play)'
       );
+
+  /** Houses with the most and the fewest bindus, ties named together. */
+  const savExtremes = (() => {
+    const rows = chartData.bhavaAnalysis.bhavas.map((b) => ({ n: b.houseNumber, v: b.savBindus }));
+    const named = (v: number) => `${rows.filter((r) => r.v === v).map((r) => formatNumber(r.n)).join(', ')} (${formatNumber(v)})`;
+    return { most: named(Math.max(...rows.map((r) => r.v))), fewest: named(Math.min(...rows.map((r) => r.v))) };
+  })();
+
+  /** The three things of a day, each with its own mark, so the count can be checked. */
+  const dayMarks = (d: { taraGood: boolean; moonGood: boolean; tithiGood: boolean }) => (
+    <div style={{ display: 'flex', justifyContent: 'center', gap: 4, fontSize: 6.8, fontWeight: 700, marginTop: 1.5, whiteSpace: 'nowrap' }}>
+      {([
+        [L('ତାରା', 'तारा', 'Tara'), d.taraGood],
+        [L('ଚନ୍ଦ୍ର', 'चंद्र', 'Moon'), d.moonGood],
+        [L('ତିଥି', 'तिथि', 'Tithi'), d.tithiGood],
+      ] as const).map(([name, ok]) => (
+        <span key={name} style={{ color: ok ? '#047857' : '#b91c1c' }}>{name} {ok ? '✓' : '✕'}</span>
+      ))}
+    </div>
+  );
 
   const editionLabel =
     mode === 'short'
@@ -365,10 +374,6 @@ export const KundaliPrintView: React.FC<Props> = ({
       : mode === 'year'
       ? L(`ସନ୍ ${formatNumber(selYear)} — ସମ୍ପୂର୍ଣ୍ଣ ବର୍ଷ ସଂସ୍କରଣ`, `सन् ${formatNumber(selYear)} — संपूर्ण वर्ष संस्करण`, `Year ${selYear} — Complete Year Edition`)
       : L('ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ସଂସ୍କରଣ (୧୮ ଅଧ୍ୟାୟ)', 'संपूर्ण जीवन संस्करण (१८ अध्याय)', 'Full Life Edition (18 Chapters)');
-
-  const orientationBadge = isLandscape
-    ? L('ଭୂସମାନ୍ତର (Landscape)', 'क्षैतिज (Landscape)', 'A4 Landscape')
-    : L('ଭୂଲମ୍ବ (Portrait)', 'ऊर्ध्वाधर (Portrait)', 'A4 Portrait');
 
   const tocItems = useMemo(() => {
     if (mode === 'year') {
@@ -384,7 +389,7 @@ export const KundaliPrintView: React.FC<Props> = ({
         L('ଅଧ୍ୟାୟ ୩ — ପଞ୍ଚସ୍ତରୀୟ ବିଂଶୋତ୍ତରୀ ଦଶା ଓ ଫଳ', 'अध्याय ३ — पंचस्तरीय विंशोत्तरी दशा एवं फल', 'Chapter 3 — 5-Tier Vimshottari Dasha & Phala'),
         L('ଅଧ୍ୟାୟ ୪ — ରାଜଯୋଗ, ମାଙ୍ଗଳିକ, କାଳସର୍ପ ଓ ସାଢ଼େସାତି', 'अध्याय ४ — राजयोग, मांगलिक, कालसर्प एवं साढ़ेसाती', 'Chapter 4 — Yogas, Manglik, Kala-Sarpa & Sade-Sati'),
         L('ଅଧ୍ୟାୟ ୫ — ଷଡ଼ବଳ, ବିଂଶୋପକ ଓ ସର୍ବାଷ୍ଟକବର୍ଗ (୩୩୭ ବିନ୍ଦୁ)', 'अध्याय ५ — षड्बल, विंशोपक एवं सर्वाष्टकवर्ग (३३७ बिंदु)', 'Chapter 5 — Shadbala, Vimsopaka & 337-Bindu Ashtakavarga'),
-        L('ଅଧ୍ୟାୟ ୬ — ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଭବିଷ୍ୟବାଣୀ (୬ ପ୍ରମୁଖ କ୍ଷେତ୍ର)', 'अध्याय ६ — संपूर्ण जीवन भविष्यवाणी (६ प्रमुख क्षेत्र)', 'Chapter 6 — Complete Life Predictions (6 Pillars)'),
+        L('ଅଧ୍ୟାୟ ୬ — ଜୀବନର ୬ କ୍ଷେତ୍ର', 'अध्याय ६ — जीवन के ६ क्षेत्र', 'Chapter 6 — Six areas of life'),
       ];
     }
     return [
@@ -393,7 +398,7 @@ export const KundaliPrintView: React.FC<Props> = ({
       L('ଅଧ୍ୟାୟ ୩ — ପଞ୍ଚସ୍ତରୀୟ ବିଂଶୋତ୍ତରୀ ଦଶା', 'अध्याय ३ — पंचस्तरीय विंशोत्तरी दशा', 'Ch. 3 — 5-Tier Dasha & Phala'),
       L('ଅଧ୍ୟାୟ ୪ — ରାଜଯୋଗ ଓ ଦୋଷ ପରୀକ୍ଷା', 'अध्याय ४ — राजयोग एवं दोष परीक्षा', 'Ch. 4 — Yogas & Doshas'),
       L('ଅଧ୍ୟାୟ ୫ — ଷଡ଼ବଳ, ବିଂଶୋପକ ଓ ଅଷ୍ଟକବର୍ଗ', 'अध्याय ५ — षड्बल, विंशोपक एवं अष्टकवर्ग', 'Ch. 5 — Shadbala & Ashtakavarga'),
-      L('ଅଧ୍ୟାୟ ୫.୫ — ଉନ୍ନତ ଆଲେଖ ଓ ଗ୍ରାଫ୍ (SVG)', 'अध्याय ५.५ — उन्नत आलेख एवं ग्राफ (SVG)', 'Ch. 5B — Visual Graphs (SVG)'),
+      L('ଅଧ୍ୟାୟ ୫.୫ — ଗ୍ରହ ବଳ ଓ ବର୍ଷର ଗ୍ରାଫ୍', 'अध्याय ५.५ — ग्रह बल व वर्ष के ग्राफ', 'Ch. 5B — Graphs of strength and the year'),
       L('ଅଧ୍ୟାୟ ୬ — ଜୀବନ କ୍ଷେତ୍ର, ରତ୍ନ ଓ ଉପାୟ', 'अध्याय ६ — जीवन क्षेत्र, रत्न एवं उपाय', 'Ch. 6 — Life Domains & Remedies'),
       L('ଅଧ୍ୟାୟ ୭ — ବିଶେଷ ଲଗ୍ନ, ଇନ୍ଦୁ ଲଗ୍ନ ଓ ଉପଗ୍ରହ', 'अध्याय ७ — विशेष लग्न, इंदु लग्न एवं उपग्रह', 'Ch. 7 — Special Lagnas & Upagrahas'),
       L('ଅଧ୍ୟାୟ ୮ — ଅଵକହଡ଼ା ଚକ୍ର', 'अध्याय ८ — अवकहड़ा चक्र', 'Ch. 8 — Avakhada Chakra'),
@@ -405,7 +410,7 @@ export const KundaliPrintView: React.FC<Props> = ({
       L('ଅଧ୍ୟାୟ ୧୪ — ୧୨ ଭାବ ବିଶ୍ଳେଷଣ', 'अध्याय १४ — १२ भाव विश्लेषण', 'Ch. 14 — 12-Bhava Analysis'),
       L('ଅଧ୍ୟାୟ ୧୫ — ଗୋଚର ଓ ଶନି ସାଢ଼େସାତି', 'अध्याय १५ — गोचर एवं शनि साढ़ेसाती', 'Ch. 15 — Gochara & Sade-Sati'),
       L('ଅଧ୍ୟାୟ ୧୬ — ପବିତ୍ର ନକ୍ଷତ୍ର', 'अध्याय १६ — पवित्र नक्षत्र', 'Ch. 16 — Sacred Nakshatra'),
-      L('ଅଧ୍ୟାୟ ୧୭ — ଜୀବନ ଭବିଷ୍ୟବାଣୀ', 'अध्याय १७ — जीवन भविष्यवाणी', 'Ch. 17 — Life Predictions'),
+      L('ଅଧ୍ୟାୟ ୧୭ — ଜୀବନର କ୍ଷେତ୍ର', 'अध्याय १७ — जीवन के क्षेत्र', 'Ch. 17 — Areas of life'),
       L('ଅଧ୍ୟାୟ ୧୮ — ୩୬୫-ଦିନ ବାର୍ଷିକ ଫଳ', 'अध्याय १८ — ३६५-दिन वार्षिक फल', 'Ch. 18 — 365-Day Varshaphala'),
     ];
   }, [mode, selYear, language, formatNumber]);
@@ -415,7 +420,7 @@ export const KundaliPrintView: React.FC<Props> = ({
   const tocPageNumbers: (number | null)[] = [];
 
   const shortRashi = (s: string) =>
-    language === 'en' ? (COMPACT_RASHI_EN[s] || s) : tRashi(s as any);
+    language === 'en' ? (COMPACT_RASHI_EN[s] || s) : tRashi(s as any).replace(/\s*(राशि|ରାଶି)$/, '');
 
   const SOUTH_CELLS = [
     { signIdx: 11, r: 1, c: 1 }, { signIdx: 0, r: 1, c: 2 }, { signIdx: 1, r: 1, c: 3 }, { signIdx: 2, r: 1, c: 4 },
@@ -607,7 +612,7 @@ export const KundaliPrintView: React.FC<Props> = ({
               return (
                 <g key={h.houseNumber}>
                   <text x={sx} y={sy + 2.5} fontSize="6.7" fontWeight="800" fill={ringCol} textAnchor="middle">
-                    {shortRashi(h.sign).slice(0, 4)}
+                    {language === 'en' ? shortRashi(h.sign).slice(0, 4) : shortRashi(h.sign)}
                   </text>
                   <text x={nx} y={ny + 2.5} fontSize="6.5" fontWeight="800" fill={i === 0 ? '#991b1b' : '#78350f'} textAnchor="middle">
                     {formatNumber(h.houseNumber)}
@@ -653,22 +658,43 @@ export const KundaliPrintView: React.FC<Props> = ({
           <span>{title}</span>
           <span>{tRashi(ascSign as any)}</span>
         </div>
-        <div className="kundali-chouka-mini" style={compact ? { aspectRatio: isLandscape ? '1 / 0.54' : '1 / 0.80' } : undefined}>
-          {CHOUKA_CELLS.map(cell => {
-            const house = housesData[cell.h - 1];
-            const occ = house.planets.map(g => COMPACT_GRAHA[g][language]).join(' • ');
-            const denseClass = house.planets.length >= 4 ? '!text-[7.8px] !leading-[1.18]' : house.planets.length === 3 ? '!text-[8.2px]' : '';
+        <div className="kundali-chouka-mini" data-east="1" style={compact ? { aspectRatio: isLandscape ? '1 / 0.54' : '1 / 0.80' } : undefined}>
+          <svg viewBox="0 0 300 300" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
+            {EAST_INDIAN_CELLS.map((cell, signIdx) => (
+              <polygon
+                key={signIdx}
+                points={cell.poly}
+                fill={housesData[0].signIndex === signIdx ? '#fde9b0' : '#fffdf7'}
+                stroke="#b45309"
+                strokeWidth="1"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+          </svg>
+          {EAST_INDIAN_CELLS.map((cell, signIdx) => {
+            const house = housesData.find((h) => h.signIndex === signIdx) ?? housesData[0];
+            const occ = house.planets.map((g) => COMPACT_GRAHA[g][language]);
+            const corner = cell.poly.split(' ').length === 3;
             return (
-              <div key={cell.h} className="chouka-cell" style={{ gridRow: cell.r, gridColumn: cell.c }}>
-                <div className="chouka-meta">{formatNumber(cell.h)} • {shortRashi(house.sign)}</div>
-                <div className={`chouka-planets ${denseClass}`}>{occ || '—'}</div>
+              <div
+                key={signIdx}
+                data-east-sign={signIdx}
+                data-house={house.houseNumber}
+                className="absolute flex flex-col items-center justify-center text-center"
+                style={{ left: `${cell.x / 3 - (corner ? 11 : 16)}%`, top: `${cell.y / 3 - 13}%`, width: corner ? '22%' : '32%', height: '26%' }}
+              >
+                <div style={{ fontSize: 7.6, fontWeight: 800, color: '#92400e', lineHeight: 1.25, whiteSpace: 'nowrap' }}>
+                  {shortRashi(house.sign)} {house.houseNumber === 1 ? L('ଲଗ୍ନ', 'लग्न', 'Asc') : formatNumber(house.houseNumber)}
+                </div>
+                {occ.length > 0 && (
+                  <div style={{ fontSize: occ.length > 3 ? 7 : corner ? 7.8 : 8.6, fontWeight: 700, color: '#1c1917', lineHeight: 1.22 }}>{occ.join(' ')}</div>
+                )}
               </div>
             );
           })}
-          <div className="chouka-center">
-            <div className="text-[10.5px] font-extrabold text-amber-950 leading-tight">{displayNativeName}</div>
-            <div className="text-[8.5px] text-stone-700 font-semibold mt-0.5">{title}</div>
-            <div className="text-[9px] font-extrabold text-amber-900 mt-0.5">{tRashi(ascSign as any)}</div>
+          <div className="absolute flex flex-col items-center justify-center text-center" style={{ left: '34.5%', top: '35%', width: '31%', height: '30%' }}>
+            <div className="text-[9.5px] font-extrabold text-amber-950 leading-tight">{displayNativeName}</div>
+            <div className="text-[8px] text-stone-700 font-semibold mt-0.5">{title}</div>
           </div>
         </div>
       </div>
@@ -678,9 +704,9 @@ export const KundaliPrintView: React.FC<Props> = ({
   // Shared Reusable Section Blocks
   const ch1ProfileBlock = (
     <>
-      <div className="book-chapter-head">
+      <ChapterHead graha="Chandra">
         {L('ଅଧ୍ୟାୟ ୧ — ଜନ୍ମ ବିବରଣୀ ଓ ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ', 'अध्याय १ — जन्म विवरण एवं जन्म पंचांग', 'Chapter 1 — Birth Profile & Janma Panchanga (5 Pillars)')}
-      </div>
+      </ChapterHead>
       <table className="book-table">
         <tbody>
           <tr>
@@ -700,7 +726,7 @@ export const KundaliPrintView: React.FC<Props> = ({
             <td className="k">{L('ଲିଙ୍ଗ', 'लिंग', 'Gender')}</td><td>{genderLabel}</td>
           </tr>
           <tr>
-            <td className="k">{L('ଜନ୍ମ ତାରିଖ ଓ ସମୟ', 'जन्म तिथि व समय', 'Birth Date & Time')}</td><td>{birthDateRaw}{birthTimeFormatted ? ` • ${birthTimeFormatted}` : ''}</td>
+            <td className="k">{L('ଜନ୍ମ ତାରିଖ ଓ ସମୟ', 'जन्म तिथि व समय', 'Birth Date & Time')}</td><td>{birthDateShown}{birthTimeFormatted ? ` • ${birthTimeFormatted}` : ''}</td>
             <td className="k">{L('ଜନ୍ମ ସ୍ଥାନ', 'जन्म स्थान', 'Birth Place')}</td><td>{chartData.birthPlace}</td>
           </tr>
           <tr>
@@ -740,11 +766,11 @@ export const KundaliPrintView: React.FC<Props> = ({
         </tbody>
       </table>
 
-      <div className="book-subhead">{L('ଆଜିର ଶୁଭ ମାର୍ଗଦର୍ଶନ, ତାରାବଳ ଓ ଚନ୍ଦ୍ରବଳ', 'आज का शुभ मार्गदर्शन, ताराबल एवं चन्द्रबल', "Today's Guidelines, Tarabala & Chandrabala")}</div>
+      <div className="book-subhead">{L('ଏହି ବହି ତିଆରି ଦିନର ତାରା ଓ ଚନ୍ଦ୍ର', 'यह किताब बनने के दिन का तारा और चंद्र', 'Tara and Moon on the day this book was made')}</div>
       <div className="book-note">
-        <b>{L('ଶୁଭ ରଙ୍ଗ:', 'शुभ रंग:', 'Color:')}</b> {chartData.dailyGuide.luckyGuidelines.color[language]} •{' '}
-        <b>{L('ଶୁଭ ଅଙ୍କ:', 'शुभ अंक:', 'Number:')}</b> {formatNumber(chartData.dailyGuide.luckyGuidelines.number)} •{' '}
-        <b>{L('ଶୁଭ ଦିଗ:', 'शुभ दिशा:', 'Direction:')}</b> {chartData.dailyGuide.luckyGuidelines.direction[language]}
+        <b>{L('ବାରର ରଙ୍ଗ:', 'वार का रंग:', 'Colour of the weekday:')}</b> {chartData.dailyGuide.luckyGuidelines.color[language]} •{' '}
+        <b>{L('ଅଙ୍କ:', 'अंक:', 'Number:')}</b> {formatNumber(chartData.dailyGuide.luckyGuidelines.number)} •{' '}
+        <b>{L('ଦିଗ:', 'दिशा:', 'Direction:')}</b> {chartData.dailyGuide.luckyGuidelines.direction[language]}
         <br />
         <b>{L('ମନ୍ତ୍ର:', 'मंत्र:', 'Mantra:')}</b> {chartData.dailyGuide.luckyGuidelines.mantraLocalized?.[language] || chartData.dailyGuide.luckyGuidelines.mantra}
       </div>
@@ -753,17 +779,15 @@ export const KundaliPrintView: React.FC<Props> = ({
           <tr>
             <td className="k" style={{ width: '20%' }}>{L('ତାରାବଳ', 'ताराबल', 'Tarabala')}</td>
             <td>
-              <b>{chartData.dailyGuide.tarabala.taraName[language]} ({mapTok(TARA_TYPE_LABELS, chartData.dailyGuide.tarabala.taraType)})</b> —{' '}
-              {chartData.dailyGuide.tarabala.isAuspicious ? L('ଶୁଭ', 'शुभ', 'Auspicious') : L('ସତର୍କ', 'सतर्क', 'Caution')}:{' '}
-              {chartData.dailyGuide.tarabala.guidance[language]}
+              <b>{chartData.dailyGuide.tarabala.taraName[language]}</b> —{' '}
+                            {chartData.dailyGuide.tarabala.guidance[language]}
             </td>
           </tr>
           <tr>
             <td className="k">{L('ଚନ୍ଦ୍ରବଳ', 'चन्द्रबल', 'Chandrabala')}</td>
             <td>
-              <b>{L('ଭାବ', 'भाव', 'House')} {formatNumber(chartData.dailyGuide.chandrabala.houseFromNatalMoon)}</b> —{' '}
-              {chartData.dailyGuide.chandrabala.isAuspicious ? L('ଶୁଭ', 'शुभ', 'Auspicious') : L('ସତର୍କ', 'सतर्क', 'Caution')}:{' '}
-              {chartData.dailyGuide.chandrabala.guidance[language]}
+              
+                            {formatNumber(chartData.dailyGuide.chandrabala.guidance[language])}
             </td>
           </tr>
         </tbody>
@@ -773,9 +797,9 @@ export const KundaliPrintView: React.FC<Props> = ({
 
   const ch2ChartsPlanetsBlock = (
     <>
-      <div className="book-chapter-head book-ch-indigo">
+      <ChapterHead graha="Surya">
         {L('ଅଧ୍ୟାୟ ୨ — ଲଗ୍ନ ଓ ନବାଂଶ ଚକ୍ର ଏବଂ ୯ ଗ୍ରହ ସ୍ଫୁଟ', 'अध्याय २ — लग्न एवं नवांश चक्र तथा ९ ग्रह स्फुट', 'Chapter 2 — D1 & D9 Chakra + 9-Graha Sphutas')}
-      </div>
+      </ChapterHead>
       <div className="kundali-dual-charts">
         {renderPrintChakra(L('ଲଗ୍ନ କୁଣ୍ଡଳୀ (D1)', 'लग्न कुण्डली (D1)', 'Lagna Kundali (D1)'), chartData.houses, chartData.ascendantSign)}
         {renderPrintChakra(
@@ -803,7 +827,7 @@ export const KundaliPrintView: React.FC<Props> = ({
             const p = chartData.planets[g];
             return (
               <tr key={g}>
-                <td className="font-bold">{tGraha(g)}</td>
+                <td className="font-bold"><GrahaWord planet={g}>{tGraha(g)}</GrahaWord></td>
                 <td>{tRashi(p.sign)}</td>
                 <td>{formatNumber(String(p.deg).padStart(2, '0'))}°{formatNumber(String(p.min).padStart(2, '0'))}'{formatNumber(String(p.sec).padStart(2, '0'))}"</td>
                 <td>{tNakshatra(p.nakshatra)}-{formatNumber(p.pada)}</td>
@@ -827,15 +851,15 @@ export const KundaliPrintView: React.FC<Props> = ({
     const antars = includeAntardashas ? (activeMahaObj?.subDashas || []) : [];
     return (
       <>
-        <div className="book-chapter-head book-ch-violet">
+        <ChapterHead graha={maha as PlanetName}>
           {L('ଅଧ୍ୟାୟ ୩ — ପଞ୍ଚସ୍ତରୀୟ ବିଂଶୋତ୍ତରୀ ଦଶା ଓ ଫଳ', 'अध्याय ३ — पंचस्तरीय विंशोत्तरी दशा एवं फल', 'Chapter 3 — 5-Tier Vimshottari Dasha & Phala')}
-        </div>
+        </ChapterHead>
         <div className="book-note">
           <b>{L('ବର୍ତ୍ତମାନ ଦଶା ଶୃଙ୍ଖଳା:', 'वर्तमान दशा श्रृंखला:', 'Current Chain:')}</b>{' '}
           {tGraha(maha)} → {tGraha(chartData.currentDasha.antardasha)} →{' '}
           {chartData.currentDasha.pratyantardasha ? tGraha(chartData.currentDasha.pratyantardasha) : '—'} →{' '}
           {chartData.currentDasha.sookshmasha ? tGraha(chartData.currentDasha.sookshmasha) : '—'} →{' '}
-          {chartData.currentDasha.pranadasha ? tGraha(chartData.currentDasha.pranadasha) : '—'} ({chartData.currentDasha.startDate} → {chartData.currentDasha.endDate} • {formatNumber(chartData.currentDasha.progressPercentage)}%)
+          {chartData.currentDasha.pranadasha ? tGraha(chartData.currentDasha.pranadasha) : '—'} ({formatNumber(dateText(chartData.currentDasha.startDate, language))} – {formatNumber(dateText(chartData.currentDasha.endDate, language))} • {formatNumber(chartData.currentDasha.progressPercentage)}%)
         </div>
         <table className="book-table">
           <thead>
@@ -850,11 +874,13 @@ export const KundaliPrintView: React.FC<Props> = ({
             {chartData.dashas.map(d => (
               <tr key={d.planet} className={d.planet === maha ? 'row-active' : ''}>
                 <td className="font-bold">
-                  {tGraha(d.planet)}
-                  {d.planet === maha ? ` (${L('ଚାଲୁ', 'सक्रिय', 'Active')})` : ''}
+                  <GrahaWord planet={d.planet}>
+                    {tGraha(d.planet)}
+                    {d.planet === maha ? ` (${L('ଚାଲୁ', 'चल रही', 'Running')})` : ''}
+                  </GrahaWord>
                 </td>
-                <td>{d.startDate}</td>
-                <td>{d.endDate}</td>
+                <td>{formatNumber(dateText(d.startDate, language))}</td>
+                <td>{formatNumber(dateText(d.endDate, language))}</td>
                 <td>{formatNumber(d.durationYears)}</td>
               </tr>
             ))}
@@ -877,8 +903,8 @@ export const KundaliPrintView: React.FC<Props> = ({
                   <tbody>
                     {antars.slice(startIdx, startIdx + 3).map((ad, k) => (
                       <tr key={k} className={ad.planet === chartData.currentDasha.antardasha ? 'row-active' : ''}>
-                        <td className="font-bold">{COMPACT_GRAHA[ad.planet]?.[language] || tGraha(ad.planet)}</td>
-                        <td className="text-[8.2px] font-mono">{ad.startDate.slice(0, 7)} → {ad.endDate.slice(0, 7)}</td>
+                        <td className="font-bold"><GrahaWord planet={ad.planet}>{COMPACT_GRAHA[ad.planet]?.[language] || tGraha(ad.planet)}</GrahaWord></td>
+                        <td className="text-[8.2px] font-mono">{formatNumber(dateText(ad.startDate.slice(0, 7), language))} – {formatNumber(dateText(ad.endDate.slice(0, 7), language))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -888,7 +914,8 @@ export const KundaliPrintView: React.FC<Props> = ({
           </>
         )}
         <div className="book-note"><b>{tGraha(maha)}:</b> {getDashaPhala(maha)[language]}</div>
-        <div className="book-note"><b>{tGraha(chartData.currentDasha.antardasha)}:</b> {getDashaPhala(chartData.currentDasha.antardasha)[language]}</div>
+        {/* The same graha for both: once is enough */}
+        {chartData.currentDasha.antardasha !== maha && <div className="book-note"><b>{tGraha(chartData.currentDasha.antardasha)}:</b> {getDashaPhala(chartData.currentDasha.antardasha)[language]}</div>}
       </>
     );
   };
@@ -900,7 +927,7 @@ export const KundaliPrintView: React.FC<Props> = ({
         <b>{L('ମାଙ୍ଗଳିକ ଦୋଷ:', 'मांगलिक दोष:', 'Manglik:')}</b> {yesNo(chartData.manglik.isManglik)} — {chartData.manglik.description[language]}
       </div>
       <div className="book-note">
-        <b>{L('କାଳସର୍ପ ଦୋଷ:', 'कालसर्प दोष:', 'Kala-Sarpa:')}</b> {chartData.kalaSarpa.hasDosha ? chartData.kalaSarpa.name[language] : L('ନାହିଁ', 'नहीं', 'No')} — {chartData.kalaSarpa.description[language]}
+        <b>{L('କାଳସର୍ପ ଯୋଗ:', 'कालसर्प योग:', 'Kala Sarpa:')}</b> {chartData.kalaSarpa.hasDosha ? chartData.kalaSarpa.name[language] : L('ନାହିଁ', 'नहीं', 'No')} — {chartData.kalaSarpa.description[language]}
       </div>
       <div className="book-note">
         <b>{L('ଶନି ସାଢ଼େସାତି:', 'शनि साढ़ेसाती:', 'Sade-Sati:')}</b>{' '}
@@ -919,7 +946,7 @@ export const KundaliPrintView: React.FC<Props> = ({
             <thead>
               <tr>
                 <th>{L('ଗ୍ରହ', 'ग्रह', 'Graha')}</th>
-                <th>{L('ଅଙ୍କ', 'अंक', 'Score')}</th>
+                <th>{L('ଅଙ୍କ (୨୦ରୁ)', 'अंक (२० में)', 'Out of 20')}</th>
                 <th>{L('ଶ୍ରେଣୀ', 'श्रेणी', 'Grade')}</th>
                 <th>{L('ଇଷ୍ଟ / କଷ୍ଟ', 'इष्ट / कष्ट', 'Ishta/Kashta')}</th>
               </tr>
@@ -929,10 +956,10 @@ export const KundaliPrintView: React.FC<Props> = ({
                 const vb = chartData.vimsopakaBala.planets[g];
                 return (
                   <tr key={g}>
-                    <td className="font-bold">{tGraha(g)}</td>
+                    <td className="font-bold"><GrahaWord planet={g}>{tGraha(g)}</GrahaWord></td>
                     <td className="font-bold">{formatNumber(vb.vimsopakaScore)}</td>
                     <td>{vb.gradeName[language]}</td>
-                    <td>{formatNumber(vb.ishtaPhala)} / {formatNumber(vb.kashtaPhala)}</td>
+                    <td>{g === 'Rahu' || g === 'Ketu' ? '—' : `${formatNumber(vb.ishtaPhala)} / ${formatNumber(vb.kashtaPhala)}`}</td>
                   </tr>
                 );
               })}
@@ -964,7 +991,7 @@ export const KundaliPrintView: React.FC<Props> = ({
             if (!bav) return null;
             return (
               <tr key={g}>
-                <td className="font-bold">{COMPACT_GRAHA[g][language]}</td>
+                <td className="font-bold"><GrahaWord planet={g}>{COMPACT_GRAHA[g][language]}</GrahaWord></td>
                 {chartData.houses.map(h => {
                   const val = bav.bindus[h.signIndex] ?? 0;
                   return (
@@ -1038,9 +1065,9 @@ export const KundaliPrintView: React.FC<Props> = ({
 
   const ch5StrengthBlock = (includeVimsopakaTable: boolean, includeSarvashtakavarga = true, includeBhinna = false) => (
     <>
-      <div className="book-chapter-head book-ch-emerald">
+      <ChapterHead graha="Mangala">
         {L('ଅଧ୍ୟାୟ ୫ — ଷଡ଼ବଳ, ବିଂଶୋପକ ଓ ସର୍ବାଷ୍ଟକବର୍ଗ', 'अध्याय ५ — षड्बल, विंशोपक एवं सर्वाष्टकवर्ग', 'Chapter 5 — Shadbala, Vimsopaka & 337-Bindu Ashtakavarga')}
-      </div>
+      </ChapterHead>
       <div className="book-subhead">{L('ଷଡ଼ବଳ (୬-ସ୍ତରୀୟ ଗ୍ରହ ବଳ)', 'षड्बल (६-स्तरीय ग्रह बल)', 'Shadbala (6-Fold Strength)')}</div>
       <table className="book-table">
         <thead>
@@ -1062,7 +1089,7 @@ export const KundaliPrintView: React.FC<Props> = ({
             const s = chartData.shadbala.planets[g];
             return (
               <tr key={g}>
-                <td className="font-bold">{tGraha(g)}</td>
+                <td className="font-bold"><GrahaWord planet={g}>{COMPACT_GRAHA[g][language]}</GrahaWord></td>
                 <td>{formatNumber(s.sthanaBala)}</td>
                 <td>{formatNumber(s.digBala)}</td>
                 <td>{formatNumber(s.kaalaBala)}</td>
@@ -1165,7 +1192,7 @@ export const KundaliPrintView: React.FC<Props> = ({
         <div className="book-cover-grid">
           <div className="px-2.5 py-1.5 rounded-md border border-amber-500/60 bg-amber-50/60">
             <div className="text-[8.5px] uppercase text-amber-900 font-extrabold leading-tight">{L('ଜନ୍ମ ତାରିଖ ଓ ସମୟ', 'जन्म तिथि व समय', 'Birth Date & Time')}</div>
-            <div className="font-bold text-stone-900 text-[10px] mt-0.5 leading-snug">{birthDateRaw}{birthTimeFormatted ? ` • ${birthTimeFormatted}` : ''}</div>
+            <div className="font-bold text-stone-900 text-[10px] mt-0.5 leading-snug">{birthDateShown}{birthTimeFormatted ? ` • ${birthTimeFormatted}` : ''}</div>
           </div>
           <div className="px-2.5 py-1.5 rounded-md border border-amber-500/60 bg-amber-50/60">
             <div className="text-[8.5px] uppercase text-amber-900 font-extrabold leading-tight">{L('ଜନ୍ମ ସ୍ଥାନ', 'जन्म स्थान', 'Birth Place')}</div>
@@ -1212,7 +1239,7 @@ export const KundaliPrintView: React.FC<Props> = ({
             <div className="text-[10.5px] font-extrabold text-amber-900 border-b border-amber-400 pb-0.5 flex items-center justify-between">
               <span>{L('ଅଵକହଡ଼ା ଚକ୍ର ଓ ଶୁଭ ତତ୍ତ୍ୱ ସାରାଂଶ', 'अवकहड़ा चक्र एवं शुभ तत्त्व सारांश', 'Avakahada Constitution & Lucky Key')}</span>
               <span className="text-[9px] font-bold text-stone-600">
-                {chartData.nakshatraSacred.deity.name[language]} • {chartData.janmaPanchanga.elementalBalance.dominantElement[language]}
+                {chartData.nakshatraSacred.deity.name[language]} • {formatNumber(chartData.janmaPanchanga.elementalBalance.dominantElement[language])}
               </span>
             </div>
             <table className="book-table !my-0">
@@ -1230,10 +1257,10 @@ export const KundaliPrintView: React.FC<Props> = ({
                   <td>{(chartData.avakhada.namaAksharasLocalized?.[language] ?? chartData.avakhada.namaAksharas).join(', ')} ({L('ପାଦ', 'पाद', 'Pada')} {formatNumber(chartData.avakhada.pada)})</td>
                 </tr>
                 <tr>
-                  <td className="k">{L('ଶୁଭ ରଙ୍ଗ / ଅଙ୍କ', 'शुभ रंग / अंक', 'Color / No.')}</td>
-                  <td>{chartData.dailyGuide.luckyGuidelines.color[language]} • {formatNumber(chartData.dailyGuide.luckyGuidelines.number)} ({chartData.dailyGuide.luckyGuidelines.direction[language]})</td>
-                  <td className="k">{L('ଇଷ୍ଟ ମନ୍ତ୍ର', 'इष्ट मंत्र', 'Key Mantra')}</td>
-                  <td className="font-semibold">{chartData.dailyGuide.luckyGuidelines.mantraLocalized?.[language] || chartData.dailyGuide.luckyGuidelines.mantra}</td>
+                  <td className="k">{L('ନକ୍ଷତ୍ର ଦେବତା', 'नक्षत्र देवता', 'Star deity')}</td>
+                  <td>{chartData.nakshatraSacred.deity.name[language]}</td>
+                  <td className="k">{L('ଦେବତାଙ୍କ ମନ୍ତ୍ର', 'देवता का मंत्र', 'Its mantra')}</td>
+                  <td className="font-semibold">{chartData.nakshatraSacred.deity.mantraLocalized?.[language] ?? chartData.nakshatraSacred.deity.mantra}</td>
                 </tr>
               </tbody>
             </table>
@@ -1254,12 +1281,11 @@ export const KundaliPrintView: React.FC<Props> = ({
               <tr>
                 <td className="k">{L('ଦେବତା / ତତ୍ତ୍ୱ', 'देवता / तत्त्व', 'Deity / Elem')}</td>
                 <td>
-                  {chartData.nakshatraSacred.deity.name[language]} • {chartData.janmaPanchanga.elementalBalance.dominantElement[language]}
+                  {chartData.nakshatraSacred.deity.name[language]} • {formatNumber(chartData.janmaPanchanga.elementalBalance.dominantElement[language])}
                 </td>
-                <td className="k">{L('ଶୁଭ ଓ ମନ୍ତ୍ର', 'शुभ व मंत्र', 'Lucky & Mantra')}</td>
+                <td className="k">{L('ମନ୍ତ୍ର', 'मंत्र', 'Mantra')}</td>
                 <td>
-                  {chartData.dailyGuide.luckyGuidelines.color[language]} (#{formatNumber(chartData.dailyGuide.luckyGuidelines.number)}, {chartData.dailyGuide.luckyGuidelines.direction[language]}) •{' '}
-                  {chartData.dailyGuide.luckyGuidelines.mantraLocalized?.[language] || chartData.dailyGuide.luckyGuidelines.mantra}
+                  {chartData.nakshatraSacred.deity.mantraLocalized?.[language] ?? chartData.nakshatraSacred.deity.mantra}
                 </td>
               </tr>
             </tbody>
@@ -1270,8 +1296,8 @@ export const KundaliPrintView: React.FC<Props> = ({
         <div>
           <div className="book-rule" />
           <div className="text-[10px] text-stone-700 leading-snug pt-0.5">
-            <b>{editionLabel}</b> • {orientationBadge} •{' '}
-            {L('ଚିତ୍ରପକ୍ଷ (ଲାହିରି) ଶୁଦ୍ଧ ସିଦ୍ଧାନ୍ତ ଗଣନା • ପ୍ରସ୍ତୁତ ତାରିଖ', 'चित्रपक्ष (लाहिरी) शुद्ध सिद्धांत गणना • प्रस्तुत तिथि', 'Lahiri Chitra-Paksha Ephemeris • Generated')}: {genDate}
+            <b>{editionLabel}</b> •{' '}
+            {L('ଚିତ୍ରପକ୍ଷ (ଲାହିରି) ଅୟନାଂଶ • ପ୍ରସ୍ତୁତ ତାରିଖ', 'चित्रपक्ष (लाहिरी) अयनांश • तैयार होने की तारीख', 'Chitra-paksha (Lahiri) ayanamsha • Made on')}: {genDate}
           </div>
         </div>
       </div>
@@ -1307,7 +1333,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                     <td className="k">{L('ପ୍ରତୀକ ଓ ପ୍ରାଣୀ', 'प्रतीक व प्राणी', 'Symbol & Fauna')}</td>
                     <td>{chartData.nakshatraSacred.symbol[language]} • {chartData.nakshatraSacred.animal[language]}</td>
                     <td className="k">{L('ତତ୍ତ୍ୱ ସନ୍ତୁଳନ', 'तत्त्व संतुलन', 'Element Balance')}</td>
-                    <td>{chartData.janmaPanchanga.elementalBalance.dominantElement[language]}</td>
+                    <td>{formatNumber(chartData.janmaPanchanga.elementalBalance.dominantElement[language])}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1357,7 +1383,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                     </tr>
                     <tr>
                       <td className="k">{L('ପ୍ରତୀକ / ତତ୍ତ୍ୱ', 'प्रतीक / तत्त्व', 'Symbol / Elem')}</td>
-                      <td>{chartData.nakshatraSacred.symbol[language]} • {chartData.nakshatraSacred.animal[language]} • {chartData.janmaPanchanga.elementalBalance.dominantElement[language]}</td>
+                      <td>{chartData.nakshatraSacred.symbol[language]} • {chartData.nakshatraSacred.animal[language]} • {formatNumber(chartData.janmaPanchanga.elementalBalance.dominantElement[language])}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -1475,9 +1501,9 @@ export const KundaliPrintView: React.FC<Props> = ({
           <div className="space-y-2.5">
             {ch3DashaBlock(false)}
             <div>
-              <div className="book-chapter-head">
+              <ChapterHead graha="Shukra">
                 {L('ଅଧ୍ୟାୟ ୪ — ରାଜଯୋଗ ଓ ଦୋଷ ପରୀକ୍ଷା', 'अध्याय ४ — राजयोग एवं दोष परीक्षा', 'Chapter 4 — Yogas, Manglik, Kala-Sarpa & Sade-Sati')}
-              </div>
+              </ChapterHead>
               <table className="book-table">
                 <thead>
                   <tr>
@@ -1495,7 +1521,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                       <td className="font-bold">{y.name[language]}</td>
                       <td>{mapTok(YOGA_TYPE_LABELS, y.type)}</td>
                       <td>{y.planetsInvolved.map(g => tGraha(g)).join(', ')}</td>
-                      <td>{y.effect[language]}</td>
+                      <td>{formatNumber(y.effect[language])}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1517,11 +1543,11 @@ export const KundaliPrintView: React.FC<Props> = ({
                     const tp = chartData.gochara.planets[g];
                     return (
                       <tr key={g}>
-                        <td className="font-bold">{tGraha(g)}</td>
+                        <td className="font-bold"><GrahaWord planet={g}>{tGraha(g)}</GrahaWord></td>
                         <td>{tRashi(tp.sign)}</td>
                         <td>{formatNumber(tp.houseFromMoon)}</td>
                         <td>{mapTok(TRANSIT_EFFECT_LABELS, tp.transitEffect)}</td>
-                        <td>{tp.description[language]}</td>
+                        <td>{formatNumber(tp.description[language])}</td>
                       </tr>
                     );
                   })}
@@ -1542,9 +1568,9 @@ export const KundaliPrintView: React.FC<Props> = ({
         title: L('ଅଧ୍ୟାୟ ୪ — ଯୋଗ ଓ ଦୋଷ', 'अध्याय ४ — योग व दोष', 'Ch. 4 — Yogas & Doshas'),
         body: (
           <div>
-            <div className="book-chapter-head">
+            <ChapterHead graha="Shukra">
               {L('ଅଧ୍ୟାୟ ୪ — ରାଜଯୋଗ ଓ ଦୋଷ ପରୀକ୍ଷା', 'अध्याय ४ — राजयोग एवं दोष परीक्षा', 'Chapter 4 — Yogas & Doshas')}
-            </div>
+            </ChapterHead>
             <div className={isLandscape ? 'grid grid-cols-2 gap-3' : ''}>
               <div>
                 <table className="book-table">
@@ -1564,7 +1590,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                         <td className="font-bold">{y.name[language]}</td>
                         <td>{mapTok(YOGA_TYPE_LABELS, y.type)}</td>
                         <td>{y.planetsInvolved.map(g => tGraha(g)).join(', ')}</td>
-                        <td>{y.effect[language]}</td>
+                        <td>{formatNumber(y.effect[language])}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1588,11 +1614,11 @@ export const KundaliPrintView: React.FC<Props> = ({
                       const tp = chartData.gochara.planets[g];
                       return (
                         <tr key={g}>
-                          <td className="font-bold">{tGraha(g)}</td>
+                          <td className="font-bold"><GrahaWord planet={g}>{tGraha(g)}</GrahaWord></td>
                           <td>{tRashi(tp.sign)}</td>
                           <td>{formatNumber(tp.houseFromMoon)}</td>
                           <td>{mapTok(TRANSIT_EFFECT_LABELS, tp.transitEffect)}</td>
-                          <td>{tp.description[language]}</td>
+                          <td>{formatNumber(tp.description[language])}</td>
                         </tr>
                       );
                     })}
@@ -1607,28 +1633,28 @@ export const KundaliPrintView: React.FC<Props> = ({
 
     sheetPages.push({
       id: 'ch5_6',
-      title: L('ଅଧ୍ୟାୟ ୫–୬ — ବଳ ଓ ଭବିଷ୍ୟବାଣୀ', 'अध्याय ५–६ — बल व भविष्यवाणी', 'Ch. 5–6 — Strength & Predictions'),
+      title: L('ଅଧ୍ୟାୟ ୫–୬ — ବଳ ଓ ଜୀବନର କ୍ଷେତ୍ର', 'अध्याय ५–६ — बल व जीवन के क्षेत्र', 'Ch. 5–6 — Strength & areas of life'),
       body: (
         <div className="space-y-2.5">
           {ch5StrengthBlock(false)}
           {!isLandscape && strengthGraphs}
           <div>
-            <div className="book-chapter-head">
-              {L('ଅଧ୍ୟାୟ ୬ — ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଭବିଷ୍ୟବାଣୀ (୬ ପ୍ରମୁଖ କ୍ଷେତ୍ର)', 'अध्याय ६ — संपूर्ण जीवन भविष्यवाणी (६ प्रमुख क्षेत्र)', 'Chapter 6 — Complete Life Predictions (6 Pillars)')}
-            </div>
+            <ChapterHead graha="Guru">
+              {L('ଅଧ୍ୟାୟ ୬ — ଜୀବନର ୬ କ୍ଷେତ୍ର', 'अध्याय ६ — जीवन के ६ क्षेत्र', 'Chapter 6 — Six areas of life')}
+            </ChapterHead>
             <div className={isLandscape ? 'grid grid-cols-2 gap-3' : ''}>
               <table className="book-table">
                 <tbody>
-                  <tr><td className="k" style={{ width: '24%' }}>{L('ବ୍ୟକ୍ତିତ୍ୱ ଓ ସ୍ୱଭାବ', 'व्यक्तित्व एवं स्वभाव', 'Personality')}</td><td>{chartData.predictions.personality[language]}</td></tr>
-                  <tr><td className="k">{L('କ୍ୟାରିଅର ଓ ବୃତ୍ତି', 'करियर एवं वृत्ति', 'Career')}</td><td>{chartData.predictions.career[language]}</td></tr>
-                  <tr><td className="k">{L('ଧନ ଓ ସମ୍ପଦ', 'धन एवं संपदा', 'Wealth')}</td><td>{chartData.predictions.wealth[language]}</td></tr>
-                  <tr><td className="k">{L('ସମ୍ପର୍କ ଓ ପରିବାର', 'संबंध एवं परिवार', 'Relationships')}</td><td>{chartData.predictions.relationships[language]}</td></tr>
-                  <tr><td className="k">{L('ସ୍ୱାସ୍ଥ୍ୟ ଓ ଆୟୁଷ', 'स्वास्थ्य एवं आयु', 'Health')}</td><td>{chartData.predictions.health[language]}</td></tr>
-                  <tr><td className="k">{L('ଆଧ୍ୟାତ୍ମିକ ପ୍ରଗତି', 'आध्यात्मिक प्रगति', 'Spirituality')}</td><td>{chartData.predictions.spirituality[language]}</td></tr>
+                  <tr><td className="k" style={{ width: '24%' }}>{L('ବ୍ୟକ୍ତିତ୍ୱ ଓ ସ୍ୱଭାବ', 'व्यक्तित्व एवं स्वभाव', 'Personality')}</td><td>{formatNumber(chartData.predictions.personality[language])}</td></tr>
+                  <tr><td className="k">{L('କ୍ୟାରିଅର ଓ ବୃତ୍ତି', 'करियर एवं वृत्ति', 'Career')}</td><td>{formatNumber(chartData.predictions.career[language])}</td></tr>
+                  <tr><td className="k">{L('ଧନ ଓ ସମ୍ପଦ', 'धन एवं संपदा', 'Wealth')}</td><td>{formatNumber(chartData.predictions.wealth[language])}</td></tr>
+                  <tr><td className="k">{L('ସମ୍ପର୍କ ଓ ପରିବାର', 'संबंध एवं परिवार', 'Relationships')}</td><td>{formatNumber(chartData.predictions.relationships[language])}</td></tr>
+                  <tr><td className="k">{L('ଶରୀର ଓ ଓଜ', 'शरीर एवं ओज', 'Body & vitality')}</td><td>{formatNumber(chartData.predictions.health[language])}</td></tr>
+                  <tr><td className="k">{L('ଧର୍ମ ଓ ମୋକ୍ଷ', 'धर्म एवं मोक्ष', 'Dharma & Moksha')}</td><td>{formatNumber(chartData.predictions.spirituality[language])}</td></tr>
                 </tbody>
               </table>
               <div>
-                <div className="book-subhead">{L('ଶାସ୍ତ୍ରୀୟ ଦାନ, ରୁଦ୍ରାକ୍ଷ ଓ ଆଧ୍ୟାତ୍ମିକ ଉପାୟ', 'शास्त्रीय दान, रुद्राक्ष एवं आध्यात्मिक उपाय', 'Sacred Daana, Rudraksha & Remedial Protocol')}</div>
+                <div className="book-subhead">{L('ପରମ୍ପରାର ଦାନ, ରୁଦ୍ରାକ୍ଷ ଓ ପୂଜା', 'परंपरा का दान, रुद्राक्ष और पूजा', 'Daana, Rudraksha and worship by tradition')}</div>
                 <table className="book-table">
                   <tbody>
                     {chartData.remedies.daanaRemedies.slice(0, 3).map((dn, i) => (
@@ -1673,11 +1699,11 @@ export const KundaliPrintView: React.FC<Props> = ({
                   {tocItems.map((it, idx) => <div key={idx}>{it}</div>)}
                 </div>
               </div>
-              <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧ — ଜନ୍ମ ବିବରଣୀ', 'अध्याय १ — जन्म विवरण', 'Chapter 1 — Birth Telemetry')}</div>
+              <ChapterHead graha="Chandra">{L('ଅଧ୍ୟାୟ ୧ — ଜନ୍ମ ବିବରଣୀ', 'अध्याय १ — जन्म विवरण', 'Chapter 1 — Birth Telemetry')}</ChapterHead>
               <table className="book-table !my-0">
                 <tbody>
                   <tr><td className="k" style={{ width: '28%' }}>{L('ନାମ / ଲିଙ୍ଗ', 'नाम / लिंग', 'Name / Gender')}</td><td>{displayNativeName} • {genderLabel}</td></tr>
-                  <tr><td className="k">{L('ଜନ୍ମ ତାରିଖ ଓ ସମୟ', 'जन्म तिथि व समय', 'Date & Time')}</td><td>{birthDateRaw}{birthTimeFormatted ? ` • ${birthTimeFormatted}` : ''}</td></tr>
+                  <tr><td className="k">{L('ଜନ୍ମ ତାରିଖ ଓ ସମୟ', 'जन्म तिथि व समय', 'Date & Time')}</td><td>{birthDateShown}{birthTimeFormatted ? ` • ${birthTimeFormatted}` : ''}</td></tr>
                   <tr><td className="k">{L('ଜନ୍ମ ସ୍ଥାନ', 'जन्म स्थान', 'Birth Place')}</td><td>{chartData.birthPlace}</td></tr>
                   <tr><td className="k">{L('ଅକ୍ଷାଂଶ / ଦ୍ରାଘିମା', 'अक्षांश / देशांतर', 'Lat / Lon')}</td><td>{formatLatLonHemisphere(chartData.latitude, chartData.longitude, 4, formatNumber)}</td></tr>
                   <tr><td className="k">{L('ଲଗ୍ନ / ଅୟନାଂଶ', 'लग्न / अयनांश', 'Lagna / Ayan')}</td><td>{tRashi(chartData.ascendantSign)} ({ascDMS}) • {formatNumber(chartData.ayanamsa)}°</td></tr>
@@ -1711,9 +1737,9 @@ export const KundaliPrintView: React.FC<Props> = ({
                   ))}
                 </tbody>
               </table>
-              <div className="book-subhead">{L('ଆଜିର ଶୁଭ ମାର୍ଗଦର୍ଶନ, ତାରାବଳ ଓ ଚନ୍ଦ୍ରବଳ', 'आज का शुभ मार्गदर्शन, ताराबल एवं चन्द्रबल', "Today's Guidelines, Tarabala & Chandrabala")}</div>
+              <div className="book-subhead">{L('ଏହି ବହି ତିଆରି ଦିନର ତାରା ଓ ଚନ୍ଦ୍ର', 'यह किताब बनने के दिन का तारा और चंद्र', 'Tara and Moon on the day this book was made')}</div>
               <div className="book-note">
-                <b>{L('ଶୁଭ ରଙ୍ଗ/ଅଙ୍କ/ଦିଗ:', 'शुभ रंग/अंक/दिशा:', 'Color/No/Dir:')}</b> {chartData.dailyGuide.luckyGuidelines.color[language]} • {formatNumber(chartData.dailyGuide.luckyGuidelines.number)} • {chartData.dailyGuide.luckyGuidelines.direction[language]}
+                <b>{L('ବାରର ରଙ୍ଗ/ଅଙ୍କ/ଦିଗ:', 'वार का रंग/अंक/दिशा:', 'Weekday colour/no/dir:')}</b> {chartData.dailyGuide.luckyGuidelines.color[language]} • {formatNumber(chartData.dailyGuide.luckyGuidelines.number)} • {chartData.dailyGuide.luckyGuidelines.direction[language]}
                 <br />
                 <b>{L('ମନ୍ତ୍ର:', 'मंत्र:', 'Mantra:')}</b> {chartData.dailyGuide.luckyGuidelines.mantraLocalized?.[language] || chartData.dailyGuide.luckyGuidelines.mantra}
               </div>
@@ -1721,11 +1747,11 @@ export const KundaliPrintView: React.FC<Props> = ({
                 <tbody>
                   <tr>
                     <td className="k" style={{ width: '22%' }}>{L('ତାରାବଳ', 'ताराबल', 'Tarabala')}</td>
-                    <td><b>{chartData.dailyGuide.tarabala.taraName[language]} ({mapTok(TARA_TYPE_LABELS, chartData.dailyGuide.tarabala.taraType)})</b> — {chartData.dailyGuide.tarabala.guidance[language]}</td>
+                    <td><b>{chartData.dailyGuide.tarabala.taraName[language]}</b> — {chartData.dailyGuide.tarabala.guidance[language]}</td>
                   </tr>
                   <tr>
                     <td className="k">{L('ଚନ୍ଦ୍ରବଳ', 'चन्द्रबल', 'Chandrabala')}</td>
-                    <td><b>{L('ଭାବ', 'भाव', 'House')} {formatNumber(chartData.dailyGuide.chandrabala.houseFromNatalMoon)}</b> — {chartData.dailyGuide.chandrabala.guidance[language]}</td>
+                    <td>{formatNumber(chartData.dailyGuide.chandrabala.guidance[language])}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1764,19 +1790,19 @@ export const KundaliPrintView: React.FC<Props> = ({
           title: L('ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଦଶା ରୋଡମ୍ୟାପ୍', 'संपूर्ण जीवन दशा रोडमैप', 'Ch. 3B — Lifetime Roadmap') + partTag,
           body: (
             <div>
-              <div className="book-chapter-head book-ch-violet">
+              <ChapterHead graha="Guru">
                 {L(
                   'ଅଧ୍ୟାୟ ୩ (ଖ) — ସମ୍ପୂର୍ଣ୍ଣ ୧୨୦-ବର୍ଷ ଜୀବନ ଦଶା ଓ ବୟସ ରୋଡମ୍ୟାପ୍',
                   'अध्याय ३ (ख) — संपूर्ण १२०-वर्ष जीवन दशा व आयु रोडमैप',
                   'Chapter 3B — Complete Lifetime Year-by-Year Dasha & Age Roadmap'
                 )}{partTag}
-              </div>
+              </ChapterHead>
               {rIdx === 0 && (
                 <div className="book-note">
                   {L(
-                    'ଜନ୍ମରୁ ସାରା ଜୀବନର ପ୍ରତ୍ୟେକ ମହାଦଶା ସମୟ, ବୟସ, ପ୍ରକୃତ ଗ୍ରହ ସ୍ଥିତି, କ’ଣ ଘଟିବ ଓ କ’ଣ କରଣୀୟ — ସମ୍ପୂର୍ଣ୍ଣ ଜ୍ୟୋତିଷ ସୂଚୀ.',
-                    'जन्म से पूरे जीवन की प्रत्येक महादशा अवधि, आयु, ग्रह स्थिति, जीवन फल व क्या करना है — संपूर्ण विश्लेषण।',
-                    'Full 120-year Parashari life roadmap showing every Mahadasha period, age span, real house/dignity placement, outcomes & recommended actions.'
+                    'ଜନ୍ମରୁ ୧୨୦ ବର୍ଷର ପ୍ରତ୍ୟେକ ମହାଦଶା: ସମୟ, ବୟସ, ଏହି କୁଣ୍ଡଳୀରେ ଗ୍ରହର ସ୍ଥାନ, ଏବଂ ପରମ୍ପରା ଏହାକୁ ଯେଉଁ ବିଷୟ ସହ ଯୋଡ଼େ।',
+                    'जन्म से १२० वर्ष की हर महादशा: अवधि, आयु, इस कुंडली में ग्रह का स्थान, और परंपरा उसे जिन विषयों से जोड़ती है।',
+                    'Every Mahadasha of the 120 years from birth: dates, age, where its planet stands in this chart, and the matters tradition links with it.'
                   )}
                 </div>
               )}
@@ -1785,23 +1811,23 @@ export const KundaliPrintView: React.FC<Props> = ({
                   <tr>
                     <th style={{ width: '16%' }}>{L('ମହାଦଶା ଓ ବର୍ଷ', 'महादशा व वर्ष', 'Dasha & Years')}</th>
                     <th style={{ width: '13%' }}>{L('ବୟସ / ଭାବ', 'आयु / भाव', 'Age / Pos')}</th>
-                    <th style={{ width: '43%' }}>{L('ଜୀବନ ଫଳାଫଳ ଓ ମୁଖ୍ୟ ଅନ୍ତର୍ଦ୍ଦଶା', 'जीवन फल व मुख्य अंतर्दशा', 'Life Events & Antardashas')}</th>
-                    <th style={{ width: '28%' }}>{L('କରଣୀୟ ଓ ସତର୍କତା', 'करणीय व सावधानी', 'What To Do & Caution')}</th>
+                    <th style={{ width: '43%' }}>{L('ଗ୍ରହର ବିଷୟ ଓ ଅନ୍ତର୍ଦ୍ଦଶା', 'ग्रह के विषय व अंतर्दशा', 'Matters & Antardashas')}</th>
+                    <th style={{ width: '28%' }}>{L('ଗ୍ରହ ଥିବା ଭାବର ବିଷୟ', 'जिस भाव में ग्रह है उसके विषय', 'Matters of the house it is in')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sliceRows.map((lp, idx) => (
                     <tr key={`${lp.planet}-${idx}`} className={lp.planet === maha ? 'row-active' : ''}>
                       <td className="font-bold">
-                        <div>{tGraha(lp.planet)} ({formatNumber(lp.durationYears)}y)</div>
+                        <div>{tGraha(lp.planet)} ({formatNumber(lp.durationYears)} {L('ବର୍ଷ', 'वर्ष', 'y')})</div>
                         <div className="text-[8px] font-mono text-amber-900">{formatNumber(lp.startDate)}–{formatNumber(lp.endDate)}</div>
                       </td>
                       <td>
                         <div className="font-bold">{formatNumber(lp.ageStart)}–{formatNumber(lp.ageEnd)} {L('ବର୍ଷ', 'वर्ष', 'y')}</div>
-                        <div className="text-[8px] text-stone-600">{formatHouseOrdinal(lp.natalHouse, language)} • {formatNumber(lp.shadbalaPct)}%</div>
+                        <div className="text-[8px] text-stone-600">{formatNumber(formatHouseOrdinal(lp.natalHouse, language))} • {formatNumber(lp.shadbalaPct)}%</div>
                       </td>
                       <td>
-                        <div>{lp.whatHappens[language]}</div>
+                        <div>{formatNumber(lp.whatHappens[language])}</div>
                         {lp.topAntars.length > 0 && (
                           <div className="text-[7.8px] text-amber-900 font-semibold mt-0.5">
                             {L('ଅନ୍ତର:', 'अंतर:', 'Sub:')} {lp.topAntars.map(a => `${tGraha(a.planet)} (${formatNumber(a.startDate)}–${formatNumber(a.endDate)})`).join(', ')}
@@ -1809,8 +1835,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                         )}
                       </td>
                       <td className="text-[8.2px]">
-                        <div className="text-emerald-900 font-semibold">✓ {lp.actionAdvice[language]}</div>
-                        <div className="text-rose-900 mt-0.5">⚠ {lp.cautionAdvice[language]}</div>
+                        <div>{lp.houseMatters[language]}</div>
                       </td>
                     </tr>
                   ))}
@@ -1829,7 +1854,7 @@ export const KundaliPrintView: React.FC<Props> = ({
       title: L('ଅଧ୍ୟାୟ ୪', 'अध्याय ४', 'Ch. 4'),
       body: (
         <div>
-          <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୪ — ରାଜଯୋଗ ଓ ଦୋଷ ପରୀକ୍ଷା', 'अध्याय ४ — राजयोग एवं दोष परीक्षा', 'Chapter 4 — Yogas, Manglik, Kala-Sarpa & Sade-Sati')}</div>
+          <ChapterHead graha="Shukra">{L('ଅଧ୍ୟାୟ ୪ — ରାଜଯୋଗ ଓ ଦୋଷ ପରୀକ୍ଷା', 'अध्याय ४ — राजयोग एवं दोष परीक्षा', 'Chapter 4 — Yogas, Manglik, Kala-Sarpa & Sade-Sati')}</ChapterHead>
           <table className="book-table">
             <thead>
               <tr>
@@ -1847,7 +1872,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                   <td className="font-bold">{y.name[language]}</td>
                   <td>{mapTok(YOGA_TYPE_LABELS, y.type)}</td>
                   <td>{y.planetsInvolved.map(g => tGraha(g)).join(', ')}</td>
-                  <td>{y.effect[language]}</td>
+                  <td>{formatNumber(y.effect[language])}</td>
                 </tr>
               ))}
             </tbody>
@@ -1871,11 +1896,11 @@ export const KundaliPrintView: React.FC<Props> = ({
                     const tp = chartData.gochara.planets[g];
                     return (
                       <tr key={g}>
-                        <td className="font-bold">{tGraha(g)}</td>
+                        <td className="font-bold"><GrahaWord planet={g}>{tGraha(g)}</GrahaWord></td>
                         <td>{tRashi(tp.sign)}</td>
                         <td>{formatNumber(tp.houseFromMoon)}</td>
                         <td>{mapTok(TRANSIT_EFFECT_LABELS, tp.transitEffect)}</td>
-                        <td>{tp.description[language]}</td>
+                        <td>{formatNumber(tp.description[language])}</td>
                       </tr>
                     );
                   })}
@@ -1893,7 +1918,7 @@ export const KundaliPrintView: React.FC<Props> = ({
         title: L('ଅଧ୍ୟାୟ ୪ (ଖ)', 'अध्याय ४ (ख)', 'Ch. 4B'),
         body: (
           <div>
-            <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୪ (ଖ) — ଅବଶିଷ୍ଟ ଯୋଗ ଓ ଦୋଷ', 'अध्याय ४ (ख) — शेष योग एवं दोष', 'Chapter 4B — Remaining Yogas & Doshas')}</div>
+            <ChapterHead graha="Shukra">{L('ଅଧ୍ୟାୟ ୪ (ଖ) — ଅବଶିଷ୍ଟ ଯୋଗ ଓ ଦୋଷ', 'अध्याय ४ (ख) — शेष योग एवं दोष', 'Chapter 4B — Remaining Yogas & Doshas')}</ChapterHead>
             <table className="book-table">
               <thead>
                 <tr>
@@ -1911,7 +1936,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                     <td className="font-bold">{y.name[language]}</td>
                     <td>{mapTok(YOGA_TYPE_LABELS, y.type)}</td>
                     <td>{y.planetsInvolved.map(g => tGraha(g)).join(', ')}</td>
-                    <td>{y.effect[language]}</td>
+                    <td>{formatNumber(y.effect[language])}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1933,9 +1958,9 @@ export const KundaliPrintView: React.FC<Props> = ({
         title: L('ଅଧ୍ୟାୟ ୫ (ଖ) — ସର୍ବାଷ୍ଟକବର୍ଗ ଓ ଭିନ୍ନ ଅଷ୍ଟକବର୍ଗ', 'अध्याय ५ (ख) — सर्वाष्टकवर्ग व भिन्नाष्टकवर्ग', 'Ch. 5B — SAV & BAV Matrix'),
         body: (
           <div>
-            <div className="book-chapter-head book-ch-emerald">
+            <ChapterHead graha="Mangala">
               {L('ଅଧ୍ୟାୟ ୫ (ଖ) — ସର୍ବାଷ୍ଟକବର୍ଗ (୩୩୭) ଓ ଭିନ୍ନ ଅଷ୍ଟକବର୍ଗ ମ୍ୟାଟ୍ରିକ୍ସ', 'अध्याय ५ (ख) — सर्वाष्टकवर्ग (३३७) व भिन्नाष्टकवर्ग तालिका', 'Chapter 5B — Sarvashtakavarga & 7×12 Bhinna Ashtakavarga Matrix')}
-            </div>
+            </ChapterHead>
             {ch5AshtakavargaBlock}
             {ch5BhinnaBlock}
           </div>
@@ -1949,87 +1974,44 @@ export const KundaliPrintView: React.FC<Props> = ({
       });
     }
 
-    const ch5bPart1 = {
-      id: 'ch5b_1',
-      title: L('ଅଧ୍ୟାୟ ୫.୫ (କ)', 'अध्याय ५.५ (क)', 'Ch. 5B (1/2)'),
-      body: (
-        <div>
-          <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୫.୫ — ଗ୍ରହ ବଳ ଓ ବିନ୍ଦୁ ଗ୍ରାଫ୍ (୧/୨)', 'अध्याय ५.५ — ग्रह बल एवं बिंदु ग्राफ (१/२)', 'Chapter 5B — Visual Strength Graphs (1/2)')}</div>
-          <KundaliChartsView chartData={chartData} printMode subset="part1" />
-          <div className="book-note mt-2">
-            <b>{L('ବଳ ସାରାଂଶ:', 'बल सारांश:', 'Strength Summary:')}</b>{' '}
-            {L('ସର୍ବାଧିକ ବଳବାନ:', 'सर्वाधिक बलवान:', 'Strongest:')} <b>{tGraha(chartData.shadbala.strongestPlanet)}</b> ({formatNumber(Math.round(chartData.shadbala.planets[chartData.shadbala.strongestPlanet]?.strengthPercentage ?? 100))}%) •{' '}
-            {L('ଦୁର୍ବଳ ଗ୍ରହ:', 'दुर्बल ग्रह:', 'Weakest:')} <b>{tGraha(chartData.shadbala.weakestPlanet)}</b> •{' '}
-            {L('ଶ୍ରେଷ୍ଠ ବିଂଶୋପକ:', 'श्रेष्ठ विंशोपक:', 'Top Vimsopaka:')} <b>{tGraha(chartData.vimsopakaBala.highestVimsopakaPlanet)}</b> •{' '}
-            {L('ସର୍ବାଧିକ ସବଳ ଭାବ:', 'सर्वोत्तम भाव:', 'Peak House:')} #{formatNumber(chartData.bhavaAnalysis.strongestHouse)} (SAV {formatNumber(chartData.ashtakavarga.totalBindus)})
-          </div>
-        </div>
-      ),
-    };
-
-    const topDomainsSorted = [...chartData.lifeDomains.domains].sort((a, b) => b.rating - a.rating).slice(0, 3);
-    const ch5bPart2 = {
-      id: 'ch5b_2',
-      title: L('ଅଧ୍ୟାୟ ୫.୫ (ଖ)', 'अध्याय ५.५ (ख)', 'Ch. 5B (2/2)'),
-      body: (
-        <div>
-          <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୫.୫ — ବାର୍ଷିକ ଧାରା ଓ ଜୀବନ ରଡାର୍ (୨/୨)', 'अध्याय ५.५ — वार्षिक प्रवृत्ति एवं जीवन रडार (२/२)', 'Chapter 5B — Yearly Trend & Life Radar (2/2)')}</div>
-          <KundaliChartsView chartData={chartData} printMode subset="part2" />
-          <div className="book-note mt-2">
-            <b>{L('ପ୍ରମୁଖ ସଫଳ କ୍ଷେତ୍ର:', 'प्रमुख सफल क्षेत्र:', 'Top Life Domains:')}</b>{' '}
-            {topDomainsSorted.map(dm => `${dm.title[language]} (${formatNumber(dm.rating)}★)`).join(' • ')}
-            {year && (
-              <>
-                {' '}• <b>{L('ବାର୍ଷିକ ଶୁଭ ଦିନ:', 'वार्षिक शुभ दिवस:', 'Year Balance:')}</b>{' '}
-                {mapTok(RATING_LABELS, 'Excellent')} {formatNumber(year.excellent)}, {mapTok(RATING_LABELS, 'Good')} {formatNumber(year.good)}, {mapTok(RATING_LABELS, 'Caution')} {formatNumber(year.caution)}
-              </>
-            )}
-          </div>
-        </div>
-      ),
-    };
-
-    if (isLandscape) {
-      sheetPages.push(ch5bPart1, ch5bPart2);
-    } else {
-      // Portrait: all graphs on one page (two pages left half of the second sheet empty).
-      sheetPages.push({
+    // All six graphs on one page: 2 × 3 upright, 3 × 2 on a wide sheet.
+    sheetPages.push({
         id: 'ch5b',
         title: L('ଅଧ୍ୟାୟ ୫.୫', 'अध्याय ५.५', 'Ch. 5B'),
         body: (
           <div className="book-graphs-page">
-            <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୫.୫ — ଗ୍ରହ ବଳ, ବିନ୍ଦୁ, ବାର୍ଷିକ ଧାରା ଓ ଜୀବନ ରଡାର୍', 'अध्याय ५.५ — ग्रह बल, बिंदु, वार्षिक प्रवृत्ति एवं जीवन रडार', 'Chapter 5B — Strength, Bindus, Yearly Trend & Life Radar')}</div>
+            <ChapterHead graha="Mangala">{L('ଅଧ୍ୟାୟ ୫.୫ — ଗ୍ରହ ବଳ, ବିନ୍ଦୁ ଓ ବର୍ଷର ଦିନ', 'अध्याय ५.५ — ग्रह बल, बिंदु व वर्ष के दिन', 'Chapter 5B — Strength, bindus and the days of the year')}</ChapterHead>
             <KundaliChartsView chartData={chartData} printMode subset="all" />
             <div className="book-note mt-2">
               <b>{L('ବଳ ସାରାଂଶ:', 'बल सारांश:', 'Strength Summary:')}</b>{' '}
               {L('ସର୍ବାଧିକ ବଳବାନ:', 'सर्वाधिक बलवान:', 'Strongest:')} <b>{tGraha(chartData.shadbala.strongestPlanet)}</b> •{' '}
               {L('ଦୁର୍ବଳ ଗ୍ରହ:', 'दुर्बल ग्रह:', 'Weakest:')} <b>{tGraha(chartData.shadbala.weakestPlanet)}</b> •{' '}
-              {L('ପ୍ରମୁଖ ସଫଳ କ୍ଷେତ୍ର:', 'प्रमुख सफल क्षेत्र:', 'Top Life Domains:')}{' '}
-              {topDomainsSorted.map(dm => `${dm.title[language]} (${formatNumber(dm.rating)}★)`).join(' • ')}
+              {L('ସର୍ବାଧିକ ବିନ୍ଦୁ ଥିବା ଭାବ:', 'सबसे अधिक बिंदु वाला भाव:', 'House with the most bindus:')} <b>{savExtremes.most}</b> •{' '}
+              {L('ସର୍ବନିମ୍ନ:', 'सबसे कम:', 'Fewest:')} <b>{savExtremes.fewest}</b>
+              <div className="mt-0.5">{formatNumber(DAY_COUNT_NOTE[language])}</div>
             </div>
           </div>
         ),
       });
-    }
 
     const domainsNode = (
       <>
-        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୬ — ଜୀବନ କ୍ଷେତ୍ର, ରତ୍ନ ଓ ଉପାୟ', 'अध्याय ६ — जीवन क्षेत्र, रत्न एवं उपाय', 'Chapter 6 — Life Domains & Remedies')}</div>
+        <ChapterHead graha="Guru">{L('ଅଧ୍ୟାୟ ୬ — ଜୀବନ କ୍ଷେତ୍ର, ରତ୍ନ ଓ ଉପାୟ', 'अध्याय ६ — जीवन क्षेत्र, रत्न एवं उपाय', 'Chapter 6 — Life Domains & Remedies')}</ChapterHead>
         <table className="book-table">
           <thead>
             <tr>
               <th style={{ width: '16%' }}>{L('କ୍ଷେତ୍ର', 'क्षेत्र', 'Domain')}</th>
-              <th style={{ width: '11%' }}>{L('ରେଟିଂ', 'रेटिंग', 'Rating')}</th>
+              <th style={{ width: '11%' }}>{L('ଭାବ', 'भाव', 'Houses')}</th>
               <th style={{ width: '40%' }}>{L('ବିଶ୍ଳେଷଣ', 'विश्लेषण', 'Analysis')}</th>
-              <th>{L('ରଣନୀତି / ଉପାୟ', 'रणनीति / उपाय', 'Strategy')}</th>
+              <th>{L('ପରମ୍ପରାର ପୂଜା', 'परंपरा की पूजा', 'Worship')}</th>
             </tr>
           </thead>
           <tbody>
             {chartData.lifeDomains.domains.map(dm => (
               <tr key={dm.domainId}>
                 <td className="font-bold">{dm.title[language]}</td>
-                <td>{'★'.repeat(dm.rating)}{'☆'.repeat(5 - dm.rating)}</td>
-                <td>{dm.analysis[language]}</td>
+                <td>{dm.auspiciousHouses.map(h => formatNumber(h)).join(', ')}</td>
+                <td>{formatNumber(dm.analysis[language])}</td>
                 <td>{dm.strategicRemedy[language]}</td>
               </tr>
             ))}
@@ -2094,14 +2076,14 @@ export const KundaliPrintView: React.FC<Props> = ({
 
     if (isLandscape) {
       sheetPages.push({ id: 'ch6a', title: L('ଅଧ୍ୟାୟ ୬ (କ)', 'अध्याय ६ (क)', 'Ch. 6A'), body: <div>{domainsNode}</div> });
-      sheetPages.push({ id: 'ch6b', title: L('ଅଧ୍ୟାୟ ୬ (ଖ)', 'अध्याय ६ (ख)', 'Ch. 6B'), body: <div><div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୬ (ଖ) — ରତ୍ନ, ରୁଦ୍ରାକ୍ଷ ଓ ଦାନ', 'अध्याय ६ (ख) — रत्न, रुद्राक्ष व दान', 'Chapter 6B — Remedies')}</div>{remediesNode}</div> });
+      sheetPages.push({ id: 'ch6b', title: L('ଅଧ୍ୟାୟ ୬ (ଖ)', 'अध्याय ६ (ख)', 'Ch. 6B'), body: <div><ChapterHead graha="Guru">{L('ଅଧ୍ୟାୟ ୬ (ଖ) — ରତ୍ନ, ରୁଦ୍ରାକ୍ଷ ଓ ଦାନ', 'अध्याय ६ (ख) — रत्न, रुद्राक्ष व दान', 'Chapter 6B — Remedies')}</ChapterHead>{remediesNode}</div> });
     } else {
       sheetPages.push({ id: 'ch6', title: L('ଅଧ୍ୟାୟ ୬', 'अध्याय ६', 'Ch. 6'), body: <div className="space-y-2">{domainsNode}{remediesNode}</div> });
     }
 
     const specialLagnasNode = (
       <>
-        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୭ — ବିଶେଷ ଲଗ୍ନ, ଇନ୍ଦୁ ଲଗ୍ନ ଓ ଉପଗ୍ରହ', 'अध्याय ७ — विशेष लग्न, इंदु लग्न एवं उपग्रह', 'Chapter 7 — Special Lagnas, Indu Lagna & Upagrahas')}</div>
+        <ChapterHead graha="Rahu">{L('ଅଧ୍ୟାୟ ୭ — ବିଶେଷ ଲଗ୍ନ, ଇନ୍ଦୁ ଲଗ୍ନ ଓ ଉପଗ୍ରହ', 'अध्याय ७ — विशेष लग्न, इंदु लग्न एवं उपग्रह', 'Chapter 7 — Special Lagnas, Indu Lagna & Upagrahas')}</ChapterHead>
         <table className="book-table">
           <thead>
             <tr>
@@ -2129,14 +2111,14 @@ export const KundaliPrintView: React.FC<Props> = ({
                 <td>{formatNumber(sl.degreeInSign.toFixed(2))}°</td>
                 <td>{formatNumber(sl.house)}</td>
                 <td>{tGraha(sl.signLord)}</td>
-                <td>{sl.significance[language]}</td>
+                <td>{formatNumber(sl.significance[language])}</td>
               </tr>
             ))}
           </tbody>
         </table>
         <div className="book-note">
           <b>{L('ଇନ୍ଦୁ ଲଗ୍ନ (ଧନ ବିନ୍ଦୁ):', 'इंदु लग्न (धन बिंदु):', 'Indu Lagna:')}</b> {tRashi(chartData.specialLagnas.induLagna.sign)} ({formatNumber(chartData.specialLagnas.induLagna.degreeInSign.toFixed(2))}°) •{' '}
-          {mapTok(WEALTH_TIER_LABELS, chartData.specialLagnas.induLagna.wealthTier)} — {chartData.specialLagnas.induLagna.wealthPrediction[language]}
+          {formatNumber(chartData.specialLagnas.induLagna.reading[language])}
         </div>
       </>
     );
@@ -2163,7 +2145,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                 <td>{tRashi(u.sign)}</td>
                 <td>{formatNumber(u.degreeInSign.toFixed(2))}°</td>
                 <td>{formatNumber(u.house)}</td>
-                <td>{u.effect[language]}</td>
+                <td>{formatNumber(u.effect[language])}</td>
               </tr>
             ))}
           </tbody>
@@ -2184,7 +2166,7 @@ export const KundaliPrintView: React.FC<Props> = ({
     // Chapters 8 & 9: Include ALL 7 Ghataka fields + combine cleanly in a crisp Landscape 2-col spread
     const ch8AvakhadaNode = (
       <div>
-        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୮ — ଅଵକହଡ଼ା ଓ ଘାତକ ଚକ୍ର', 'अध्याय ८ — अवकहड़ा व घातक चक्र', 'Chapter 8 — Avakhada & Ghataka Chakra')}</div>
+        <ChapterHead graha="Chandra">{L('ଅଧ୍ୟାୟ ୮ — ଅଵକହଡ଼ା ଓ ଘାତକ ଚକ୍ର', 'अध्याय ८ — अवकहड़ा व घातक चक्र', 'Chapter 8 — Avakhada & Ghataka Chakra')}</ChapterHead>
         <table className="book-table">
           <tbody>
             <tr>
@@ -2215,7 +2197,7 @@ export const KundaliPrintView: React.FC<Props> = ({
 
     const ch9AvasthaNode = (
       <div>
-        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୯ — ଗ୍ରହ ଅବସ୍ଥା (ବାଲାଦି, ଦୀପ୍ତାଦି, ଜାଗ୍ରତାଦି)', 'अध्याय ९ — ग्रह अवस्था (बालादि, दीप्तादि, जाग्रतादि)', 'Chapter 9 — Planetary Avasthas')}</div>
+        <ChapterHead graha="Budha">{L('ଅଧ୍ୟାୟ ୯ — ଗ୍ରହ ଅବସ୍ଥା (ବାଲାଦି, ଦୀପ୍ତାଦି, ଜାଗ୍ରତାଦି)', 'अध्याय ९ — ग्रह अवस्था (बालादि, दीप्तादि, जाग्रतादि)', 'Chapter 9 — Planetary Avasthas')}</ChapterHead>
         <table className="book-table">
           <thead>
             <tr>
@@ -2233,7 +2215,7 @@ export const KundaliPrintView: React.FC<Props> = ({
               if (!a) return null;
               return (
                 <tr key={g}>
-                  <td className="font-bold">{tGraha(g)}</td>
+                  <td className="font-bold"><GrahaWord planet={g}>{tGraha(g)}</GrahaWord></td>
                   <td>{a.baladiName[language]}</td>
                   <td>{FRUIT_SHARE[a.baladiAvastha][language as 'en' | 'hi' | 'or']}</td>
                   <td>{a.deeptadiName[language]}</td>
@@ -2264,15 +2246,15 @@ export const KundaliPrintView: React.FC<Props> = ({
     // Chapters 10 & 11 (Zero Nadi slice truncation; split cleanly in Landscape)
     const ch10NadiNode = (
       <div>
-        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୦ — ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ', 'अध्याय १० — भृगु नंदी नाड़ी', 'Chapter 10 — Bhrigu Nandi Nadi')}</div>
-        <div className="book-note"><b>{L('କର୍ମ ମିଶନ:', 'कर्म मिशन:', 'Karmic Mission:')}</b> {chartData.nadiAstrology.karmicMissionSummary[language]}</div>
+        <ChapterHead graha="Ketu">{L('ଅଧ୍ୟାୟ ୧୦ — ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ', 'अध्याय १० — भृगु नंदी नाड़ी', 'Chapter 10 — Bhrigu Nandi Nadi')}</ChapterHead>
+        <div className="book-note"><b>{L('ସାର:', 'सार:', 'In short:')}</b> {formatNumber(chartData.nadiAstrology.karmicMissionSummary[language])}</div>
         <table className="book-table">
           <thead>
             <tr>
               <th style={{ width: '6%' }}>#</th>
               <th style={{ width: '22%' }}>{L('ସଂଯୋଗ', 'संयोग', 'Combination')}</th>
               <th style={{ width: '16%' }}>{L('ଗ୍ରହ', 'ग्रह', 'Planets')}</th>
-              <th>{L('କର୍ମ ପ୍ରକଟୀକରଣ', 'कर्म प्रकटीकरण', 'Manifestation')}</th>
+              <th>{L('କୁଣ୍ଡଳୀରେ ଓ ପରମ୍ପରାରେ', 'कुंडली में और परंपरा में', 'In the chart and in tradition')}</th>
             </tr>
           </thead>
           <tbody>
@@ -2281,7 +2263,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                 <td>{formatNumber(idx + 1)}</td>
                 <td className="font-bold">{c.title[language]}</td>
                 <td>{c.planets.map(p => tGraha(p)).join(', ')}</td>
-                <td>{c.karmicManifestation[language]} — {c.destinyPattern[language]}</td>
+                <td>{formatNumber(c.karmicManifestation[language])} {formatNumber(c.destinyPattern[language])}</td>
               </tr>
             ))}
           </tbody>
@@ -2291,7 +2273,7 @@ export const KundaliPrintView: React.FC<Props> = ({
 
     const ch11KpNode = (
       <div>
-        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୧ — କୃଷ୍ଣମୂର୍ତ୍ତି ପଦ୍ଧତି (କେପି)', 'अध्याय ११ — कृष्णमूर्ति पद्धति (केपी)', 'Chapter 11 — KP System (Star Lord & Sub Lord)')}</div>
+        <ChapterHead graha="Budha">{L('ଅଧ୍ୟାୟ ୧୧ — କୃଷ୍ଣମୂର୍ତ୍ତି ପଦ୍ଧତି (କେପି)', 'अध्याय ११ — कृष्णमूर्ति पद्धति (केपी)', 'Chapter 11 — KP System (Star Lord & Sub Lord)')}</ChapterHead>
         <div className="grid grid-cols-2 gap-2.5">
           <table className="book-table">
             <thead>
@@ -2300,7 +2282,7 @@ export const KundaliPrintView: React.FC<Props> = ({
             <tbody>
               {PLANET_ORDER.map(g => {
                 const kp = chartData.kpSystem.planets[g];
-                return <tr key={g}><td className="font-bold">{tGraha(kp.name as PlanetName)}</td><td>{tGraha(kp.starLord)}</td><td className="font-bold">{tGraha(kp.subLord)}</td></tr>;
+                return <tr key={g}><td className="font-bold"><GrahaWord planet={g}>{tGraha(g)}</GrahaWord></td><td>{tGraha(kp.starLord)}</td><td className="font-bold">{tGraha(kp.subLord)}</td></tr>;
               })}
             </tbody>
           </table>
@@ -2315,24 +2297,20 @@ export const KundaliPrintView: React.FC<Props> = ({
             </tbody>
           </table>
         </div>
+        <div className="book-note">{L('କେପି ଅୟନାଂଶ ଓ ପ୍ଲାସିଡସ୍ ଭାବ ଆରମ୍ଭ (କୁସ୍ପ): କୃଷ୍ଣମୂର୍ତ୍ତି ପଦ୍ଧତିର ନିଜ ନିୟମ। ତେଣୁ ଭାବ ଚଳିତ (ଅଧ୍ୟାୟ ୧୩) ସହ ସାମାନ୍ୟ ଫରକ ରହେ।', 'केपी अयनांश और प्लेसिडस भाव आरंभ (कुस्प): कृष्णमूर्ति पद्धति का अपना नियम। इसलिए भाव चलित (अध्याय १३) से थोड़ा अंतर रहता है।', 'KP ayanamsha and Placidus cusps, the own rule of the Krishnamurti Paddhati: they differ a little from the Bhava Chalit of chapter 13.')}</div>
       </div>
     );
 
-    if (isLandscape) {
-      sheetPages.push({ id: 'ch10', title: L('ଅଧ୍ୟାୟ ୧୦ — ନାଡ଼ୀ', 'अध्याय १० — नाड़ी', 'Ch. 10 — Nadi'), body: ch10NadiNode });
-      sheetPages.push({ id: 'ch11', title: L('ଅଧ୍ୟାୟ ୧୧ — କେପି', 'अध्याय ११ — केपी', 'Ch. 11 — KP'), body: ch11KpNode });
-    } else {
-      sheetPages.push({
-        id: 'ch10_11',
-        title: L('ଅଧ୍ୟାୟ ୧୦–୧୧ — ନାଡ଼ୀ ଓ କେପି', 'अध्याय १०–११ — नाड़ी व केपी', 'Ch. 10–11 — Nadi & KP'),
-        body: <div className="space-y-2.5">{ch10NadiNode}{ch11KpNode}</div>,
-      });
-    }
+    sheetPages.push({
+      id: 'ch10_11',
+      title: L('ଅଧ୍ୟାୟ ୧୦–୧୧ — ନାଡ଼ୀ ଓ କେପି', 'अध्याय १०–११ — नाड़ी व केपी', 'Ch. 10–11 — Nadi & KP'),
+      body: <div className={isLandscape ? 'grid grid-cols-[0.78fr_1.22fr] gap-3 items-start' : 'space-y-2.5'}>{ch10NadiNode}{ch11KpNode}</div>,
+    });
 
     // Chapters 12 & 13
     const jaiminiNode = (
       <div>
-        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୨ — ଜୈମିନୀ ଦର୍ଶନ (ଚରକାରକ ଓ ଆରୂଢ଼)', 'अध्याय १२ — जैमिनी दर्शन (चरकारक व आरूढ़)', 'Chapter 12 — Jaimini System')}</div>
+        <ChapterHead graha="Surya">{L('ଅଧ୍ୟାୟ ୧୨ — ଜୈମିନୀ ଦର୍ଶନ (ଚରକାରକ ଓ ଆରୂଢ଼)', 'अध्याय १२ — जैमिनी दर्शन (चरकारक व आरूढ़)', 'Chapter 12 — Jaimini System')}</ChapterHead>
         <table className="book-table">
           <thead>
             <tr>
@@ -2360,14 +2338,14 @@ export const KundaliPrintView: React.FC<Props> = ({
         <div className="book-note">
           <b>{L('ଆରୂଢ଼ ଲଗ୍ନ (AL):', 'आरूढ़ लग्न (AL):', 'Arudha Lagna (AL):')}</b> {tRashi(chartData.jaimini.arudhaLagna.sign)} ({L('ଭାବ', 'भाव', 'H')} {formatNumber(chartData.jaimini.arudhaLagna.house)}) •{' '}
           <b>{L('ଉପପଦ ଲଗ୍ନ (UL):', 'उपपद लग्न (UL):', 'Upapada Lagna (UL):')}</b> {tRashi(chartData.jaimini.upapadaLagna.sign)} ({L('ଭାବ', 'भाव', 'H')} {formatNumber(chartData.jaimini.upapadaLagna.house)}) •{' '}
-          <b>{L('କାରକାଂଶ:', 'कारकांश:', 'Karakamsha:')}</b> {tRashi(chartData.jaimini.karakamsha.sign)} ({tRashi(chartData.jaimini.karakamsha.navamshaSign)})
+          <b>{L('କାରକାଂଶ:', 'कारकांश:', 'Karakamsha:')}</b> {tRashi(chartData.jaimini.karakamsha.navamshaSign)}
         </div>
       </div>
     );
 
     const chalitNode = (
       <div>
-        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୩ — ଭାବ ଚଳିତ (କୁସ୍ପ ଓ ପରିବର୍ତ୍ତିତ ଗ୍ରହ)', 'अध्याय १३ — भाव चलित (कुस्प एवं परिवर्तित ग्रह)', 'Chapter 13 — Bhava Chalit')}</div>
+        <ChapterHead graha="Shukra">{L('ଅଧ୍ୟାୟ ୧୩ — ଭାବ ଚଳିତ (କୁସ୍ପ ଓ ପରିବର୍ତ୍ତିତ ଗ୍ରହ)', 'अध्याय १३ — भाव चलित (कुस्प एवं परिवर्तित ग्रह)', 'Chapter 13 — Bhava Chalit')}</ChapterHead>
         <table className="book-table">
           <thead>
             <tr>
@@ -2411,10 +2389,11 @@ export const KundaliPrintView: React.FC<Props> = ({
       title: L('ଅଧ୍ୟାୟ ୧୪ (କ)', 'अध्याय १४ (क)', 'Ch. 14A'),
       body: (
         <div>
-          <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୪ (କ) — ୧୨ ଭାବ ସାରାଂଶ ବିଶ୍ଳେଷଣ', 'अध्याय १४ (क) — १२ भाव सारांश विश्लेषण', 'Chapter 14A — 12-Bhava Strength Matrix')}</div>
+          <ChapterHead graha="Guru">{L('ଅଧ୍ୟାୟ ୧୪ (କ) — ୧୨ ଭାବ ସାରାଂଶ ବିଶ୍ଳେଷଣ', 'अध्याय १४ (क) — १२ भाव सारांश विश्लेषण', 'Chapter 14A — 12-Bhava Strength Matrix')}</ChapterHead>
           <div className="book-note">
-            {L('ସବୁଠୁ ବଳବାନ ଭାବ:', 'सबसे बलवान भाव:', 'Strongest:')} <b>{formatNumber(chartData.bhavaAnalysis.strongestHouse)}</b> •{' '}
-            {L('ଆହ୍ୱାନପୂର୍ଣ୍ଣ ଭାବ:', 'चुनौतीपूर्ण भाव:', 'Challenging:')} <b>{formatNumber(chartData.bhavaAnalysis.challengingHouse)}</b>
+            {L('ସର୍ବାଷ୍ଟକବର୍ଗରେ ସର୍ବାଧିକ ବିନ୍ଦୁ: ଭାବ', 'सर्वाष्टकवर्ग में सबसे अधिक बिंदु: भाव', 'Most bindus in the Sarvashtakavarga: house')} <b>{savExtremes.most}</b> •{' '}
+            {L('ସର୍ବନିମ୍ନ: ଭାବ', 'सबसे कम: भाव', 'fewest: house')} <b>{savExtremes.fewest}</b> •{' '}
+            {L('ହାରାହାରି ୨୮', 'औसत २८', 'average 28')}
           </div>
           <table className="book-table">
             <thead>
@@ -2426,7 +2405,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                 <th style={{ width: '11%' }}>{L('ଅଧିକାର', 'स्थिति बल', 'Dignity')}</th>
                 <th>{L('ଗ୍ରହ', 'ग्रह', 'Occupants')}</th>
                 <th style={{ width: '7%' }}>SAV</th>
-                <th style={{ width: '7%' }}>{L('ବଳ', 'बल', '%')}</th>
+                <th style={{ width: '9%' }}>{L('ସ୍ୱାମୀଙ୍କ ଷଡ଼ବଳ', 'स्वामी का षड्बल', "Lord's Shadbala")}</th>
               </tr>
             </thead>
             <tbody>
@@ -2439,12 +2418,12 @@ export const KundaliPrintView: React.FC<Props> = ({
                   <td>{mapTok(DIGNITY_LABELS, b.lordDignity)}</td>
                   <td>{b.occupants.length ? b.occupants.map(o => tGraha(o)).join(', ') : '—'}</td>
                   <td>{formatNumber(b.savBindus)}</td>
-                  <td className="font-bold">{formatNumber(b.strengthScore)}</td>
+                  <td className="font-bold">{formatNumber(Math.round(chartData.shadbala.planets[b.lord].strengthPercentage))}%</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {!isLandscape && <BhavaStrengthColumns {...graphProps} />}
+          {!isLandscape && <BhavaLordColumns {...graphProps} />}
         </div>
       ),
     });
@@ -2459,9 +2438,9 @@ export const KundaliPrintView: React.FC<Props> = ({
         title: L('ଅଧ୍ୟାୟ ୧୪ (ଖ)', 'अध्याय १४ (ख)', 'Ch. 14B'),
         body: (
           <div>
-            <div className="book-chapter-head">
-              {L(`ଅଧ୍ୟାୟ ୧୪ (${idx === 0 ? 'ଖ' : 'ଗ'}) — ବିସ୍ତୃତ ଭାବ ଫଳାଦେଶ`, `अध्याय १४ (${idx === 0 ? 'ख' : 'ग'}) — विस्तृत भाव फलादेश`, 'Chapter 14B — Detailed 12-Bhava Predictions')}
-            </div>
+            <ChapterHead graha="Guru">
+              {L(`ଅଧ୍ୟାୟ ୧୪ (${idx === 0 ? 'ଖ' : 'ଗ'}) — ୧୨ ଭାବ ବିସ୍ତାରରେ`, `अध्याय १४ (${idx === 0 ? 'ख' : 'ग'}) — १२ भाव विस्तार से`, 'Chapter 14B — The 12 houses in detail')}
+            </ChapterHead>
             <table className="book-table">
               <tbody>
                 {grp.map(b => (
@@ -2470,7 +2449,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                       {formatNumber(b.houseNumber)} — {b.houseName[language]}
                       <div className="text-[8.5px] font-normal text-stone-600">{b.keyThemes[language]}</div>
                     </td>
-                    <td>{b.detailedPrediction[language]}</td>
+                    <td>{formatNumber(b.detailedPrediction[language])}</td>
                   </tr>
                 ))}
               </tbody>
@@ -2483,9 +2462,9 @@ export const KundaliPrintView: React.FC<Props> = ({
     // Chapters 15 & 16
     const gocharaNode = (
       <div>
-        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୫ — ଗୋଚର ଭ୍ରମଣ ଓ ଶନି ସାଢ଼େସାତି', 'अध्याय १५ — गोचर भ्रमण एवं शनि साढ़ेसाती', 'Chapter 15 — Gochara Transits & Sade-Sati')}</div>
+        <ChapterHead graha="Shani">{L('ଅଧ୍ୟାୟ ୧୫ — ଗୋଚର ଭ୍ରମଣ ଓ ଶନି ସାଢ଼େସାତି', 'अध्याय १५ — गोचर भ्रमण एवं शनि साढ़ेसाती', 'Chapter 15 — Gochara Transits & Sade-Sati')}</ChapterHead>
         <div className="book-note">
-          <b>{L('ଗୋଚର ତାରିଖ:', 'गोचर तिथि:', 'Date:')}</b> {formatNumber(chartData.gochara.transitDate)} •{' '}
+          <b>{L('ଗୋଚର ତାରିଖ:', 'गोचर तिथि:', 'Date:')}</b> {formatNumber(dateText(chartData.gochara.transitDate, language))} •{' '}
           <b>{L('ସାଢ଼େସାତି:', 'साढ़ेसाती:', 'Sade-Sati:')}</b>{' '}
           {sadeSatiPhaseText} — {tRashi(chartData.gochara.sadeSati.saturnCurrentSign)} ({formatNumber(chartData.gochara.sadeSati.saturnDegree)}°)
         </div>
@@ -2506,24 +2485,49 @@ export const KundaliPrintView: React.FC<Props> = ({
               const tp = chartData.gochara.planets[g];
               return (
                 <tr key={g}>
-                  <td className="font-bold">{tGraha(tp.planet)}</td>
+                  <td className="font-bold"><GrahaWord planet={tp.planet}>{tGraha(tp.planet)}</GrahaWord></td>
                   <td>{tRashi(tp.sign)}</td>
                   <td>{formatNumber(tp.degreeInSign.toFixed(1))}°</td>
                   <td>{formatNumber(tp.houseFromLagna)}</td>
                   <td>{formatNumber(tp.houseFromMoon)}</td>
                   <td>{mapTok(TRANSIT_EFFECT_LABELS, tp.transitEffect)}</td>
-                  <td>{tp.description[language]}</td>
+                  <td>{formatNumber(tp.description[language])}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        <div className="book-note !mt-1">{formatNumber(GOCHARA_RULE[language])}</div>
+        <div className="book-subhead mt-2">{L('ଜନ୍ମର ଗ୍ରହ ଓ ଆଜିର ଗ୍ରହ, ରାଶି ଅନୁସାରେ', 'जन्म के ग्रह और आज के ग्रह, राशि के अनुसार', 'Planets at birth and planets today, sign by sign')}</div>
+        <div data-testid="kundali-transit-strip" style={{ display: 'grid', gridTemplateColumns: `repeat(${isLandscape ? 12 : 6}, 1fr)`, gap: 5 }}>
+          {Array.from({ length: 12 }, (_, h) => {
+            const sign = ZODIAC_SIGNS[(ZODIAC_SIGNS.indexOf(chartData.planets.Chandra.sign) + h) % 12];
+            const born = PLANET_ORDER.filter((g) => chartData.planets[g].sign === sign);
+            const now = PLANET_ORDER.filter((g) => chartData.gochara.planets[g].sign === sign);
+            const row = (list: PlanetName[], label: string, tint: string) => (
+              <div style={{ background: tint, borderRadius: 4, padding: '3px 2px', minHeight: isLandscape ? 34 : 40, marginTop: 3 }}>
+                <div style={{ fontSize: 7, fontWeight: 700, color: '#6b4a2b' }}>{label}</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 3, marginTop: 2 }}>
+                  {list.map((g) => <GrahaPic key={g} planet={g} size={isLandscape ? 13 : 19} />)}
+                </div>
+              </div>
+            );
+            return (
+              <div key={sign} style={{ border: '1px solid #d9a441', borderRadius: 6, padding: 4, textAlign: 'center', background: '#fffdf6' }}>
+                <div style={{ fontSize: 9, fontWeight: 800, color: '#6b1010', lineHeight: 1.35 }}>{formatNumber(h + 1)} · {shortRashi(sign)}</div>
+                {row(born, L('ଜନ୍ମ', 'जन्म', 'Birth'), '#fdf0cf')}
+                {row(now, L('ଆଜି', 'आज', 'Today'), '#e3eefb')}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ fontSize: 8, color: '#6b4a2b', marginTop: 4 }}>{L('୧ = ଆପଣଙ୍କ ଜନ୍ମ ଚନ୍ଦ୍ରର ରାଶି। ଆଜି = ଗୋଚର ତାରିଖ।', '१ = आपके जन्म के चंद्र की राशि। आज = ऊपर लिखी गोचर तिथि।', '1 = the sign of your birth Moon. Today = the transit date above.')}</div>
       </div>
     );
 
     const sacredNakNode = (
       <div>
-        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୬ — ପବିତ୍ର ନକ୍ଷତ୍ର (ବୃକ୍ଷ, ଦେବତା, ପ୍ରତୀକ)', 'अध्याय १६ — पवित्र नक्षत्र (वृक्ष, देवता, प्रतीक)', 'Chapter 16 — Sacred Nakshatra')}</div>
+        <ChapterHead graha="Chandra">{L('ଅଧ୍ୟାୟ ୧୬ — ପବିତ୍ର ନକ୍ଷତ୍ର (ବୃକ୍ଷ, ଦେବତା, ପ୍ରତୀକ)', 'अध्याय १६ — पवित्र नक्षत्र (वृक्ष, देवता, प्रतीक)', 'Chapter 16 — Sacred Nakshatra')}</ChapterHead>
         <table className="book-table">
           <tbody>
             <tr>
@@ -2535,157 +2539,116 @@ export const KundaliPrintView: React.FC<Props> = ({
               <td className="k">{L('ମନ୍ତ୍ର', 'मंत्र', 'Mantra')}</td><td>{chartData.nakshatraSacred.deity.mantraLocalized?.[language] ?? chartData.nakshatraSacred.deity.mantra}</td>
             </tr>
             <tr>
-              <td className="k">{L('ପ୍ରତୀକ / ପକ୍ଷୀ / ପ୍ରାଣୀ', 'प्रतीक / पक्षी / प्राणी', 'Symbol / Bird')}</td><td>{chartData.nakshatraSacred.symbol[language]} • {chartData.nakshatraSacred.bird[language]} • {chartData.nakshatraSacred.animal[language]}</td>
-              <td className="k">{L('ପାଦ ଭାଗ୍ୟ', 'पाद भाग्य', 'Pada Destiny')}</td><td>{chartData.nakshatraSacred.padaDestiny[language]}</td>
+              <td className="k">{L('ପ୍ରତୀକ / ଯୋନି', 'प्रतीक / योनि', 'Symbol / Yoni')}</td><td>{chartData.nakshatraSacred.symbol[language]} • {chartData.nakshatraSacred.animal[language]}</td>
+              <td className="k">{L('ପାଦ', 'चरण', 'Pada')}</td><td>{formatNumber(chartData.nakshatraSacred.padaDestiny[language])}</td>
             </tr>
           </tbody>
         </table>
       </div>
     );
 
-    if (isLandscape) {
-      sheetPages.push({
-        id: 'ch15_16',
-        title: L('ଅଧ୍ୟାୟ ୧୫–୧୬ — ଗୋଚର ଓ ନକ୍ଷତ୍ର', 'अध्याय १५–१६ — गोचर व नक्षत्र', 'Ch. 15–16 — Gochara & Nakshatra'),
-        body: <div className="grid grid-cols-[1.35fr_1fr] gap-3 items-start">{gocharaNode}{sacredNakNode}</div>,
-      });
-    } else {
-      sheetPages.push({ id: 'ch15_16', title: L('ଅଧ୍ୟାୟ ୧୫–୧୬', 'अध्याय १५–१६', 'Ch. 15–16'), body: <div className="space-y-2">{gocharaNode}{sacredNakNode}</div> });
-    }
+    sheetPages.push({ id: 'ch15', title: L('ଅଧ୍ୟାୟ ୧୫ — ଗୋଚର', 'अध्याय १५ — गोचर', 'Ch. 15 — Transits'), body: gocharaNode });
 
     // Chapter 17 Predictions node
     const ch17PredictionsNode = (
       <div>
-        <div className="book-chapter-head">{L('ଅଧ୍ୟାୟ ୧୭ — ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଭବିଷ୍ୟବାଣୀ (୬ ପ୍ରମୁଖ କ୍ଷେତ୍ର)', 'अध्याय १७ — संपूर्ण जीवन भविष्यवाणी (६ प्रमुख क्षेत्र)', 'Chapter 17 — Complete Life Predictions')}</div>
+        <ChapterHead graha="Surya">{L('ଅଧ୍ୟାୟ ୧୭ — ଜୀବନର ୬ କ୍ଷେତ୍ର', 'अध्याय १७ — जीवन के ६ क्षेत्र', 'Chapter 17 — Six areas of life')}</ChapterHead>
         <table className="book-table">
           <tbody>
-            <tr><td className="k" style={{ width: '24%' }}>{L('ବ୍ୟକ୍ତିତ୍ୱ ଓ ସ୍ୱଭାବ', 'व्यक्तित्व एवं स्वभाव', 'Personality')}</td><td>{chartData.predictions.personality[language]}</td></tr>
-            <tr><td className="k">{L('କ୍ୟାରିଅର ଓ ବୃତ୍ତି', 'करियर एवं वृत्ति', 'Career')}</td><td>{chartData.predictions.career[language]}</td></tr>
-            <tr><td className="k">{L('ଧନ ଓ ସମ୍ପଦ', 'धन एवं संपदा', 'Wealth')}</td><td>{chartData.predictions.wealth[language]}</td></tr>
-            <tr><td className="k">{L('ସମ୍ପର୍କ ଓ ପରିବାର', 'संबंध एवं परिवार', 'Relationships')}</td><td>{chartData.predictions.relationships[language]}</td></tr>
-            <tr><td className="k">{L('ସ୍ୱାସ୍ଥ୍ୟ ଓ ଆୟୁଷ', 'स्वास्थ्य एवं आयु', 'Health')}</td><td>{chartData.predictions.health[language]}</td></tr>
-            <tr><td className="k">{L('ଆଧ୍ୟାତ୍ମିକ ପ୍ରଗତି', 'आध्यात्मिक प्रगति', 'Spirituality')}</td><td>{chartData.predictions.spirituality[language]}</td></tr>
+            <tr><td className="k" style={{ width: '24%' }}>{L('ବ୍ୟକ୍ତିତ୍ୱ ଓ ସ୍ୱଭାବ', 'व्यक्तित्व एवं स्वभाव', 'Personality')}</td><td>{formatNumber(chartData.predictions.personality[language])}</td></tr>
+            <tr><td className="k">{L('କ୍ୟାରିଅର ଓ ବୃତ୍ତି', 'करियर एवं वृत्ति', 'Career')}</td><td>{formatNumber(chartData.predictions.career[language])}</td></tr>
+            <tr><td className="k">{L('ଧନ ଓ ସମ୍ପଦ', 'धन एवं संपदा', 'Wealth')}</td><td>{formatNumber(chartData.predictions.wealth[language])}</td></tr>
+            <tr><td className="k">{L('ସମ୍ପର୍କ ଓ ପରିବାର', 'संबंध एवं परिवार', 'Relationships')}</td><td>{formatNumber(chartData.predictions.relationships[language])}</td></tr>
+            <tr><td className="k">{L('ଶରୀର ଓ ଓଜ', 'शरीर एवं ओज', 'Body & vitality')}</td><td>{formatNumber(chartData.predictions.health[language])}</td></tr>
+            <tr><td className="k">{L('ଧର୍ମ ଓ ମୋକ୍ଷ', 'धर्म एवं मोक्ष', 'Dharma & Moksha')}</td><td>{formatNumber(chartData.predictions.spirituality[language])}</td></tr>
           </tbody>
         </table>
         <div className="book-note mt-2">
-          <b>{L('ଶନି ସାଢ଼େସାତି ଉପାୟ:', 'शनि साढ़ेसाती उपाय:', 'Sade-Sati Guidance:')}</b> {chartData.gochara.sadeSati.description[language]} • {chartData.gochara.sadeSati.remedy[language]}
+          <b>{L('ସାଢ଼େସାତୀ:', 'साढ़ेसाती:', 'Sade Sati:')}</b> {formatNumber(chartData.gochara.sadeSati.description[language])}{chartData.gochara.sadeSati.isActive ? ` ${chartData.gochara.sadeSati.remedy[language]}` : ''}
         </div>
       </div>
     );
 
-    if (isLandscape) {
-      sheetPages.push({
-        id: 'predictions',
-        title: L('ଅଧ୍ୟାୟ ୧୭ — ଜୀବନ ଭବିଷ୍ୟବାଣୀ', 'अध्याय १७ — जीवन भविष्यवाणी', 'Ch. 17 — Life Predictions'),
-        body: ch17PredictionsNode,
-      });
-    } else {
-      (sheetPages as any).__pendingCh17 = ch17PredictionsNode;
-    }
+    sheetPages.push({
+      id: 'ch16_17',
+      title: L('ଅଧ୍ୟାୟ ୧୬–୧୭ — ନକ୍ଷତ୍ର ଓ ଜୀବନର କ୍ଷେତ୍ର', 'अध्याय १६–१७ — नक्षत्र व जीवन के क्षेत्र', 'Ch. 16–17 — Birth star & areas of life'),
+      body: <div className="space-y-3">{sacredNakNode}{ch17PredictionsNode}</div>,
+    });
   }
 
   // ============ VARSHAPHALA YEAR SUMMARY + MONTH PAGES (FULL & YEAR EDITIONS) ============
   if (mode !== 'short' && year) {
-    const pendingCh17 = (sheetPages as any).__pendingCh17 as React.ReactNode | undefined;
-    if (pendingCh17) delete (sheetPages as any).__pendingCh17;
-
     const varshaHead =
       mode === 'year'
-        ? L(`ସନ୍ ${formatNumber(selYear)} — ବାର୍ଷିକ ଭବିଷ୍ୟଫଳ ସାରାଂଶ`, `सन् ${formatNumber(selYear)} — वार्षिक भविष्यफल सारांश`, `Year ${selYear} — Varshaphala Executive Summary`)
-        : L('ଅଧ୍ୟାୟ ୧୮ — ୩୬୫-ଦିନ ବାର୍ଷିକ ଭବିଷ୍ୟଫଳ ସାରାଂଶ', 'अध्याय १८ — ३६५-दिन वार्षिक भविष्यफल सारांश', 'Chapter 18 — 365-Day Varshaphala Summary');
+        ? L(`ସନ୍ ${formatNumber(selYear)} — ବର୍ଷଫଳ ସାରାଂଶ`, `सन् ${formatNumber(selYear)} — वर्षफल सारांश`, `Year ${selYear} — Varshaphala Executive Summary`)
+        : L('ଅଧ୍ୟାୟ ୧୮ — ୩୬୫-ଦିନ ବର୍ଷଫଳ ସାରାଂଶ', 'अध्याय १८ — ३६५-दिन वर्षफल सारांश', 'Chapter 18 — 365-Day Varshaphala Summary');
 
     const varshaSummaryNode = (
       <div>
-        <div className="book-chapter-head book-ch-emerald">{varshaHead}</div>
+        <ChapterHead graha="Surya">{varshaHead}</ChapterHead>
         {tajikaYear && (
           <div className="book-note" style={{ background: '#eef2ff', borderColor: '#818cf8', borderLeftColor: '#4338ca' }}>
             <div>
               <b>{L('ତାଜିକ ମୁନ୍ଥା:', 'ताजिक मुंथा:', 'Tajika Muntha:')}</b>{' '}
-              {tRashi(tajikaYear.munthaSign)} ({formatHouseOrdinal(tajikaYear.munthaHouseFromLagna, language)},{' '}
+              {tRashi(tajikaYear.munthaSign)} ({formatNumber(formatHouseOrdinal(tajikaYear.munthaHouseFromLagna, language))},{' '}
               {L('ସ୍ୱାମୀ', 'स्वामी', 'Lord')} {tGraha(tajikaYear.munthaLord)}) •{' '}
               <b>{L('ବୟସ:', 'आयु:', 'Age:')}</b> {formatNumber(tajikaYear.ageCompleted)} •{' '}
               <b>{L('ବର୍ଷ ଦଶା:', 'वर्ष दशा:', 'Year Dasha:')}</b> {tGraha(tajikaYear.yearMaha)}/{tGraha(tajikaYear.yearAntar)}
             </div>
-            <div className="mt-0.5">{tajikaYear.munthaHouseInterpretation[language]}</div>
+            <div className="mt-0.5">{formatNumber(tajikaYear.munthaHouseInterpretation[language])}</div>
             <div className="mt-0.5 text-[8.8px] font-semibold">
-              {tajikaYear.majorTransits.map(tr => tr.verdict[language]).join(' • ')}
+              {tajikaYear.majorTransits.map(tr => `${tGraha(tr.planet)}: ${formatNumber(tr.verdict[language])}`).join(' ')}
             </div>
           </div>
         )}
         <div className="grid grid-cols-5 gap-2 my-2 text-center">
           <div className="p-2 rounded border border-emerald-400 bg-emerald-50">
-            <div className="text-[9px] font-bold text-emerald-800">{mapTok(RATING_LABELS, 'Excellent')}</div>
+            <div className="text-[9px] font-bold text-emerald-800">{DAY_CLASS.Excellent[language]}</div>
             <div className="text-lg font-black text-emerald-950">{formatNumber(year.excellent)}</div>
           </div>
           <div className="p-2 rounded border border-teal-400 bg-teal-50">
-            <div className="text-[9px] font-bold text-teal-800">{mapTok(RATING_LABELS, 'Good')}</div>
+            <div className="text-[9px] font-bold text-teal-800">{DAY_CLASS.Good[language]}</div>
             <div className="text-lg font-black text-teal-950">{formatNumber(year.good)}</div>
           </div>
           <div className="p-2 rounded border border-amber-400 bg-amber-50">
-            <div className="text-[9px] font-bold text-amber-800">{mapTok(RATING_LABELS, 'Average')}</div>
+            <div className="text-[9px] font-bold text-amber-800">{DAY_CLASS.Average[language]}</div>
             <div className="text-lg font-black text-amber-950">{formatNumber(year.average)}</div>
           </div>
           <div className="p-2 rounded border border-orange-400 bg-orange-50">
-            <div className="text-[9px] font-bold text-orange-800">{mapTok(RATING_LABELS, 'Caution')}</div>
+            <div className="text-[9px] font-bold text-orange-800">{DAY_CLASS.Caution[language]}</div>
             <div className="text-lg font-black text-orange-950">{formatNumber(year.caution)}</div>
           </div>
           <div className="p-2 rounded border border-rose-400 bg-rose-50">
-            <div className="text-[9px] font-bold text-rose-800">{mapTok(RATING_LABELS, 'Avoid')}</div>
+            <div className="text-[9px] font-bold text-rose-800">{DAY_CLASS.Avoid[language]}</div>
             <div className="text-lg font-black text-rose-950">{formatNumber(year.avoid)}</div>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 mt-2">
-          <div>
-            <div className="book-subhead">{L('ଶ୍ରେଷ୍ଠ ଶୁଭ ମାସ', 'श्रेष्ठ शुभ माह', 'Top Auspicious Months')}</div>
-            <table className="book-table">
-              <thead><tr><th>{L('ମାସ', 'माह', 'Month')}</th><th>{L('ସ୍କୋର', 'स्कोर', 'Score')}</th></tr></thead>
-              <tbody>
-                {year.bestMonths.map((bm, i) => (
-                  <tr key={i}><td className="font-bold">{monthLabel(bm.month)}</td><td>{formatNumber(bm.avgScore)}%</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div>
-            <div className="book-subhead">{L('ବର୍ଷର ଶ୍ରେଷ୍ଠ ଶୁଭ ଦିବସ', 'वर्ष के श्रेष्ठ शुभ दिवस', 'Best Auspicious Days')}</div>
-            <table className="book-table">
-              <thead><tr><th>{L('ତାରିଖ', 'दिनांक', 'Date')}</th><th>{L('ତିଥି / ନକ୍ଷତ୍ର', 'तिथि / नक्षत्र', 'Tithi')}</th><th>{L('ସ୍କୋର', 'स्कोर', 'Score')}</th></tr></thead>
-              <tbody>
-                {year.bestDays.slice(0, 6).map((bd, i) => (
-                  <tr key={i}>
-                    <td className="font-mono font-bold">{formatNumber(bd.dateStr)}</td>
-                    <td>{(TITHI_NAMES_TRILINGUAL[bd.tithiName]?.[language] ?? bd.tithiName)} • {tNakshatra(bd.nakshatra)}</td>
-                    <td className="font-bold">{formatNumber(bd.score)}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <div className="mt-2">
+          <div className="book-subhead">{L('ତିନୋଟି ଶୁଭ: ପ୍ରଥମ ୬ ଦିନ', 'तीनों शुभ: पहले ६ दिन', 'All three good: the first 6 days')}</div>
+          <div className="grid grid-cols-6 gap-1.5">
+            {year.bestDays.slice(0, 6).map((bd) => (
+              <div key={bd.dateStr} className="rounded border border-emerald-400 bg-emerald-50 px-1 py-1.5 text-center leading-tight">
+                <div className="text-[10px] font-black text-emerald-950">{formatNumber(dateText(bd.dateStr, language))}</div>
+                <div className="text-[8.2px] font-semibold text-emerald-900 mt-0.5">{TITHI_NAMES_TRILINGUAL[bd.tithiName]?.[language] ?? bd.tithiName}</div>
+                <div className="text-[8.2px] font-semibold text-emerald-900">{tNakshatra(bd.nakshatra)}</div>
+              </div>
+            ))}
           </div>
         </div>
         {monthGroups.length > 0 && (
           <div className="mt-2">
-            <div className="book-subhead">{L('୧୨ ମାସର ହାରାହାରି ସ୍କୋର ଓ ଶୁଭ ଦିବସ ସାରଣୀ', '१२ महीनों का औसत स्कोर व शुभ दिवस', '12-Month Average Score & Auspicious Days Breakdown')}</div>
+            <div className="book-subhead">{L('ପ୍ରତି ମାସରେ ତିନୋଟି ଶୁଭ ଥିବା ଦିନ', 'हर महीने के तीनों शुभ वाले दिन', 'Days of each month with all three good')}</div>
             <div className="grid grid-cols-6 gap-1.5">
               {monthGroups.map(([ym, mDays]) => {
-                const avg = Math.round(mDays.reduce((s, d) => s + d.score, 0) / Math.max(1, mDays.length));
-                const goodCnt = mDays.filter(d => d.rating === 'Excellent' || d.rating === 'Good').length;
-                const badgeCol = avg >= 68 ? '#047857' : avg >= 52 ? '#0369a1' : '#b45309';
-                const shortMo = (() => {
-                  try {
-                    return new Date(ym + '-01T00:00:00').toLocaleDateString(
-                      language === 'or' ? 'or-IN' : language === 'hi' ? 'hi-IN' : 'en-GB',
-                      { month: 'short' }
-                    );
-                  } catch {
-                    return ym.slice(5);
-                  }
-                })();
+                const three = mDays.filter(d => d.rating === 'Excellent').length;
+                const two = mDays.filter(d => d.rating === 'Good').length;
+                const shortMo = MONTH_SHORT[language][Number(ym.slice(5, 7)) - 1];
                 return (
                   <div key={ym} className="rounded border border-amber-300 bg-amber-50/50 px-1.5 py-1 text-center">
                     <div className="text-[8px] font-bold text-stone-600">{shortMo}</div>
-                    <div className="text-[10.5px] font-black" style={{ color: badgeCol }}>{formatNumber(avg)}%</div>
-                    <div className="text-[7.2px] text-emerald-800 font-semibold">{formatNumber(goodCnt)} {L('ଶୁଭ', 'शुभ', 'good')}</div>
+                    <div className="text-[10.5px] font-black" style={{ color: '#047857' }}>{formatNumber(three)}</div>
+                    <div className="text-[7.2px] text-emerald-800 font-semibold">{DAY_CLASS.Good[language]} {formatNumber(two)}</div>
                   </div>
                 );
               })}
@@ -2698,17 +2661,18 @@ export const KundaliPrintView: React.FC<Props> = ({
             const [yy, mm] = ym.split('-').map(Number);
             return `${MONTH_LONG_NAMES[language][(mm || 1) - 1] ?? ym}${mode === 'full' ? ` ${formatNumber(String(yy).slice(2))}` : ''}`;
           }}
-          ratingName={(r) => mapTok(RATING_LABELS, r)}
+          ratingName={(r) => DAY_CLASS[r][language]}
           formatNumber={formatNumber}
           title={L('୩୬୫ ଦିନର ରଙ୍ଗ-ମାନଚିତ୍ର — ପ୍ରତି ଦିନ ଗୋଟିଏ ଘର', '३६५ दिन का रंग-नक्शा — हर दिन एक खाना', '365-day colour map — one square per day')}
         />
+        <div className="book-note !mt-1.5">{formatNumber(DAY_COUNT_NOTE[language])}</div>
         {mode === 'year' && (
           <div className="mt-2.5">
             <div className="book-subhead">{L('ଜନ୍ମ କୁଣ୍ଡଳୀ ଓ ପଞ୍ଚାଙ୍ଗ ଆଧାର', 'जन्म कुण्डली व पंचांग आधार', 'Natal Panchanga Anchor')}</div>
             <table className="book-table">
               <tbody>
                 <tr>
-                  <td className="k">{L('ଜାତକ', 'जातक', 'Native')}</td><td>{displayNativeName} ({birthDateRaw})</td>
+                  <td className="k">{L('ଜାତକ', 'जातक', 'Native')}</td><td>{displayNativeName} ({birthDateShown})</td>
                   <td className="k">{L('ଲଗ୍ନ / ଚନ୍ଦ୍ର', 'लग्न / चन्द्र', 'Lagna / Moon')}</td><td>{tRashi(chartData.ascendantSign)} • {tRashi(chartData.planets.Chandra.sign)}</td>
                 </tr>
                 <tr>
@@ -2723,9 +2687,9 @@ export const KundaliPrintView: React.FC<Props> = ({
     );
 
     sheetPages.push({
-      id: pendingCh17 ? 'predictions_varsha' : 'varsha_summary',
-      title: pendingCh17 ? L('ଅଧ୍ୟାୟ ୧୭–୧୮ — ଭବିଷ୍ୟବାଣୀ ଓ ସାରାଂଶ', 'अध्याय १७–१८ — भविष्यवाणी व सारांश', 'Ch. 17–18 — Predictions & Summary') : L('ବାର୍ଷିକ ସାରାଂଶ', 'वार्षिक सारांश', 'Year Summary'),
-      body: pendingCh17 ? <div className="space-y-3">{pendingCh17}{varshaSummaryNode}</div> : varshaSummaryNode,
+      id: 'varsha_summary',
+      title: L('ବାର୍ଷିକ ସାରାଂଶ', 'वार्षिक सारांश', 'Year Summary'),
+      body: varshaSummaryNode,
     });
 
     monthGroups.forEach(([ym, days]) => {
@@ -2734,18 +2698,14 @@ export const KundaliPrintView: React.FC<Props> = ({
       const dayChunks = days.length > 16 ? [days.slice(0, mid), days.slice(mid)] : [days];
       dayChunks.forEach((sliceDays, partIdx) => {
         const partLabel = dayChunks.length > 1 ? ` (${formatNumber(partIdx + 1)}/${formatNumber(dayChunks.length)})` : '';
-        const excCount = sliceDays.filter(d => d.rating === 'Excellent').length;
-        const goodCount = sliceDays.filter(d => d.rating === 'Good').length;
-        const cautCount = sliceDays.filter(d => d.rating === 'Caution' || d.rating === 'Avoid').length;
-        const topDatesInSlice = [...sliceDays].sort((a, b) => b.score - a.score).slice(0, 3).map(d => formatNumber(`${d.dateStr.slice(8)}/${d.dateStr.slice(5, 7)}`)).join(', ');
+        const countOf = (r: keyof typeof DAY_CLASS) => sliceDays.filter(d => d.rating === r).length;
+        const threeGoodDates = sliceDays.filter(d => d.rating === 'Excellent').map(d => formatNumber(`${d.dateStr.slice(8)}/${d.dateStr.slice(5, 7)}`)).join(', ');
         sheetPages.push({
           id: `month_${ym}_${partIdx}`,
           title: `${monthLabel(ym)}${partLabel}`,
           body: (
             <div>
-              <div className="book-month-head">
-                {monthLabel(ym)}{partLabel} — {displayNativeName}
-              </div>
+              <ChapterHead graha="Chandra">{`${displayNativeName} — ${monthLabel(ym)}${partLabel}`}</ChapterHead>
               {isLandscape ? (
                 <table className="book-table book-days">
                   <thead>
@@ -2753,7 +2713,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                       <th style={{ width: '5.5%' }}>{L('ତାରିଖ', 'दिनांक', 'Date')}</th>
                       <th style={{ width: '12%' }}>{L('ତିଥି / ନକ୍ଷତ୍ର', 'तिथि / नक्षत्र', 'Tithi & Star')}</th>
                       <th style={{ width: '9.5%' }}>{L('ଦଶା', 'दशा', 'Dasha')}</th>
-                      <th style={{ width: '9%', textAlign: 'center' }}>{L('ଅଙ୍କ', 'अंक', 'Score')}</th>
+                      <th style={{ width: '9%', textAlign: 'center' }}>{L('କେତୋଟି ଶୁଭ', 'कितने शुभ', 'How many good')}</th>
                       <th style={{ width: '17%' }}>{L('ରଙ୍ଗ / ଶୁଭ-ଅଶୁଭ ସମୟ', 'रंग / शुभ-अशुभ समय', 'Wear & Hours')}</th>
                       <th style={{ width: '32%' }}>{L('କରଣୀୟ ଓ ବର୍ଜନୀୟ', 'क्या करें व क्या न करें', 'Do & Avoid')}</th>
                       <th style={{ width: '15%' }}>{L('ଦୈନିକ ଉପାୟ', 'दैनिक उपाय', 'Remedy')}</th>
@@ -2780,15 +2740,16 @@ export const KundaliPrintView: React.FC<Props> = ({
                           </td>
                           <td>{COMPACT_GRAHA[d.maha]?.[language] || tGraha(d.maha)}/{COMPACT_GRAHA[d.antar]?.[language] || tGraha(d.antar)}</td>
                           <td className="text-center">
-                            <span className={pillCls}>{formatNumber(d.score)} · {mapTok(RATING_LABELS, d.rating)}</span>
+                            <span className={pillCls}>{DAY_CLASS[d.rating][language]}</span>
+                            {dayMarks(d)}
                           </td>
                           <td>
-                            <div className="font-bold" style={{ color: '#78350f' }}>{d.luckyColor[language]} (#{formatNumber(d.luckyNumber)})</div>
+                            <div className="font-bold" style={{ color: '#78350f' }}>{d.luckyColor[language]}, {formatNumber(d.luckyNumber)}</div>
                             <div className="text-[6.8px] text-emerald-800 font-semibold">★ {formatNumber(d.bestTimeWindow)} · ⚠ {formatNumber(d.avoidTimeWindow)}</div>
                           </td>
                           <td>
-                            <div><b style={{ color: '#047857' }}>✓</b> {d.whatToDo[language]}</div>
-                            <div><b style={{ color: '#b91c1c' }}>✕</b> {d.whatToAvoid[language]}</div>
+                            <div><b style={{ color: '#047857' }}>✓</b> {formatNumber(d.whatToDo[language])}</div>
+                            <div><b style={{ color: '#b91c1c' }}>✕</b> {formatNumber(d.whatToAvoid[language])}</div>
                           </td>
                           <td className="text-[7px] text-amber-950 font-semibold">✦ {d.remedy[language]}</td>
                         </tr>
@@ -2803,7 +2764,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                       <th style={{ width: '7%' }}>{L('ତାରିଖ', 'दिनांक', 'Date')}</th>
                       <th style={{ width: '14%' }}>{L('ତିଥି / ନକ୍ଷତ୍ର', 'तिथि / नक्षत्र', 'Tithi & Star')}</th>
                       <th style={{ width: '11%' }}>{L('ଦଶା', 'दशा', 'Dasha')}</th>
-                      <th style={{ width: '11%', textAlign: 'center' }}>{L('ଅଙ୍କ', 'अंक', 'Score')}</th>
+                      <th style={{ width: '11%', textAlign: 'center' }}>{L('କେତୋଟି ଶୁଭ', 'कितने शुभ', 'How many good')}</th>
                       <th style={{ width: '18%' }}>{L('ରଙ୍ଗ / ଶୁଭ-ଅଶୁଭ ସମୟ', 'रंग / शुभ-अशुभ समय', 'Wear & Hours')}</th>
                       <th style={{ width: '39%' }}>{L('କରଣୀୟ, ବର୍ଜନୀୟ ଓ ଉପାୟ', 'क्या करें, न करें व उपाय', 'Do, Avoid & Remedy')}</th>
                     </tr>
@@ -2829,20 +2790,19 @@ export const KundaliPrintView: React.FC<Props> = ({
                           </td>
                           <td>{COMPACT_GRAHA[d.maha]?.[language] || tGraha(d.maha)}/{COMPACT_GRAHA[d.antar]?.[language] || tGraha(d.antar)}</td>
                           <td className="text-center">
-                            <span className={pillCls}>
-                              {formatNumber(d.score)} · {mapTok(RATING_LABELS, d.rating)}
-                            </span>
+                            <span className={pillCls}>{DAY_CLASS[d.rating][language]}</span>
+                            {dayMarks(d)}
                           </td>
                           <td>
                             <div className="font-bold" style={{ color: '#78350f' }}>
-                              {d.luckyColor[language]} (#{formatNumber(d.luckyNumber)})
+                              {d.luckyColor[language]}, {formatNumber(d.luckyNumber)}
                             </div>
                             <div className="text-[7px] text-emerald-800 font-semibold">★ {formatNumber(d.bestTimeWindow)}</div>
                             <div className="text-[7px] text-rose-800">⚠ {formatNumber(d.avoidTimeWindow)}</div>
                           </td>
                           <td>
-                            <div><b style={{ color: '#047857' }}>✓</b> {d.whatToDo[language]}</div>
-                            <div><b style={{ color: '#b91c1c' }}>✕</b> {d.whatToAvoid[language]}</div>
+                            <div><b style={{ color: '#047857' }}>✓</b> {formatNumber(d.whatToDo[language])}</div>
+                            <div><b style={{ color: '#b91c1c' }}>✕</b> {formatNumber(d.whatToAvoid[language])}</div>
                             <div className="text-[7.1px] text-amber-950 font-semibold">✦ {d.remedy[language]}</div>
                           </td>
                         </tr>
@@ -2854,10 +2814,10 @@ export const KundaliPrintView: React.FC<Props> = ({
               <div className="book-note !py-1 !px-2 !mt-1 text-[8px] flex flex-wrap items-center justify-between gap-2">
                 <span>
                   <b>{L('ଏହି ଅର୍ଦ୍ଧ-ମାସ ସାରାଂଶ:', 'इस पखवाड़े का सारांश:', 'Half-Month Snapshot:')}</b>{' '}
-                  {mapTok(RATING_LABELS, 'Excellent')} {formatNumber(excCount)} • {mapTok(RATING_LABELS, 'Good')} {formatNumber(goodCount)} • {mapTok(RATING_LABELS, 'Caution')} {formatNumber(cautCount)}
+                  {(Object.keys(DAY_CLASS) as (keyof typeof DAY_CLASS)[]).filter(r => countOf(r) > 0).map(r => `${DAY_CLASS[r][language]} ${formatNumber(countOf(r))}`).join(' • ')}
                 </span>
                 <span>
-                  <b>{L('ଶ୍ରେଷ୍ଠ ତାରିଖ:', 'सर्वश्रेष्ठ तिथियां:', 'Peak Dates:')}</b> {topDatesInSlice}
+                  <b>{L('ତିନୋଟି ଶୁଭ ଥିବା ତାରିଖ:', 'तीनों शुभ वाली तारीखें:', 'All three good on:')}</b> {threeGoodDates || '—'}
                 </span>
               </div>
             </div>
@@ -2873,17 +2833,10 @@ export const KundaliPrintView: React.FC<Props> = ({
     const monthBars =
       mode === 'year'
         ? monthGroups.map(([ym, mDays]) => ({
-            label: (() => {
-              try {
-                return new Date(ym + '-01T00:00:00').toLocaleDateString(language === 'or' ? 'or-IN' : language === 'hi' ? 'hi-IN' : 'en-GB', { month: 'short' });
-              } catch {
-                return ym.slice(5);
-              }
-            })(),
-            avg: Math.round(mDays.reduce((acc, d) => acc + d.score, 0) / Math.max(1, mDays.length)),
-          })).map((m) => ({ ...m, shown: formatNumber(m.avg) }))
+            label: MONTH_SHORT[language][Number(ym.slice(5, 7)) - 1],
+            days: mDays.filter((d) => d.rating === 'Excellent').length,
+          })).map((m) => ({ ...m, shown: formatNumber(m.days) }))
         : undefined;
-    const birthDateShown = formatNumber(birthDateRaw.split('-').reverse().join('-'));
     sheetPages.unshift({
       id: 'front',
       title: L('ମୁଖ ପୃଷ୍ଠା', 'मुख पृष्ठ', 'Front cover'),
@@ -2893,6 +2846,7 @@ export const KundaliPrintView: React.FC<Props> = ({
           language={language}
           theme={pdfTheme}
           landscape={isLandscape}
+          stateEn={birthStateEn}
           graha={(g) => COMPACT_GRAHA[g][language]}
           rashi={shortRashi}
           invocation={acharyaBrand?.tagline || L('ଓଁ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ', 'ॐ श्री गणेशाय नमः', 'Om Shri Ganeshaya Namah')}
@@ -2917,7 +2871,7 @@ export const KundaliPrintView: React.FC<Props> = ({
           contentsTitle={L('ଏହି ପୁସ୍ତକରେ', 'इस पुस्तक में', 'In this book')}
           contents={tocItems}
           monthBars={monthBars}
-          monthBarsTitle={L(`ସନ୍ ${formatNumber(selYear)} — ମାସ ଅନୁସାରେ ଦିନର ହାରାହାରି ଅଙ୍କ`, `सन् ${formatNumber(selYear)} — महीने भर के दिनों का औसत अंक`, `${selYear} — average day score of each month`)}
+          monthBarsTitle={L(`ସନ୍ ${formatNumber(selYear)} — ପ୍ରତି ମାସରେ ତାରା, ଚନ୍ଦ୍ର ଓ ତିଥି ତିନୋଟି ଶୁଭ ଥିବା ଦିନ`, `सन् ${formatNumber(selYear)} — हर महीने के वे दिन जब तारा, चंद्र और तिथि तीनों शुभ`, `${selYear} — days of each month when Tara, Moon and Tithi are all good`)}
           footerLeft={`${formatNumber(coverPages)} ${L('ପୃଷ୍ଠା', 'पृष्ठ', 'pages')}`}
           footerRight={`${L('ପ୍ରସ୍ତୁତ', 'तैयार', 'Made on')}: ${genDate}`}
         />
@@ -2934,24 +2888,25 @@ export const KundaliPrintView: React.FC<Props> = ({
     tocPageNumbers.splice(
       0,
       tocPageNumbers.length,
-      at('toc_ch1'), at('ch2'), at('ch3'), at('ch4'), at('ch5'), at('ch5b', 'ch5b_1'), at('ch6', 'ch6a', 'ch5_6'),
+      at('toc_ch1'), at('ch2'), at('ch3'), at('ch4'), at('ch5'), at('ch5b'), at('ch6', 'ch6a', 'ch5_6'),
       at('ch7'), at('ch8_9'), at('ch8_9'), at('ch10', 'ch10_11'), at('ch11', 'ch10_11'), at('ch12_13'), at('ch12_13'),
-      at('ch14a'), at('ch15_16'), at('ch15_16'), at('predictions', 'predictions_varsha'), at('predictions_varsha', 'varsha_summary'),
+      at('ch14a'), at('ch15'), at('ch16_17'), at('ch16_17'), at('varsha_summary'),
     );
   }
 
   const jyotishDisclaimerNode = (
     <div className="book-disclaimer" data-disclaimer="jyotish">
-      <b>{L('ଶାସ୍ତ୍ରୀୟ ବୈଦିକ ଜ୍ୟୋତିଷ ସୂଚନା (Disclaimer):', 'शास्त्रीय वैदिक ज्योतिष सूचना (Disclaimer):', 'Vedic Jyotish Disclaimer:')}</b>{' '}
+      <b>{L('ବୈଦିକ ଜ୍ୟୋତିଷ ସୂଚନା:', 'वैदिक ज्योतिष सूचना:', 'Vedic Jyotish Disclaimer:')}</b>{' '}
       {L(
-        'ଏହି କୁଣ୍ଡଳୀ ରିପୋର୍ଟ ଶୁଦ୍ଧ ଲାହିରି ଚିତ୍ରପକ୍ଷ ଅୟନାଂଶ, ପରାଶରୀ ହୋରା, ତାଜିକ ଓ ଖଗୋଳୀୟ ଗଣିତୀୟ ସୂତ୍ର ଆଧାରରେ ପ୍ରସ୍ତୁତ. ଏହା କେବଳ ଶିକ୍ଷାଗତ, ଆଧ୍ୟାତ୍ମିକ ଓ ସାଂସ୍କୃତିକ ମାର୍ଗଦର୍ଶନ ନିମନ୍ତେ ଉଦ୍ଦିଷ୍ଟ — ଚିକିତ୍ସା, ଆଇନଗତ କିମ୍ବା ଆର୍ଥିକ ବିନିଯୋଗ ପରାମର୍ଶର ବିକଳ୍ପ ନୁହେଁ. ସଠିକ୍ ଜନ୍ମ ସମୟ ଓ ସ୍ଥାନର ସୂକ୍ଷ୍ମ ପରିବର୍ତ୍ତନ ଲଗ୍ନ-ଦଶାରେ ପ୍ରଭାବ ପକାଇପାରେ.',
-        'यह कुण्डली रिपोर्ट शुद्ध लाहिड़ी चित्रपक्ष अयनांश, पाराशरी होरा, ताजिक व खगोलीय गणितीय सूत्रों पर आधारित है। यह केवल शैक्षणिक, आध्यात्मिक व सांस्कृतिक मार्गदर्शन हेतु है — चिकित्सा, कानूनी या वित्तीय निवेश सलाह का विकल्प नहीं है। जन्म समय या स्थान के सूक्ष्म अंतर से लग्न व दशा में परिवर्तन संभव है।',
+        'ଏହି କୁଣ୍ଡଳୀ ରିପୋର୍ଟ ଲାହିରି ଚିତ୍ରପକ୍ଷ ଅୟନାଂଶ, ପରାଶରୀ ହୋରା, ତାଜିକ ଓ ଖଗୋଳୀୟ ଗଣିତୀୟ ସୂତ୍ର ଆଧାରରେ ପ୍ରସ୍ତୁତ. ଏହା କେବଳ ଶିକ୍ଷାଗତ, ଆଧ୍ୟାତ୍ମିକ ଓ ସାଂସ୍କୃତିକ ମାର୍ଗଦର୍ଶନ ନିମନ୍ତେ ଉଦ୍ଦିଷ୍ଟ — ଚିକିତ୍ସା, ଆଇନଗତ କିମ୍ବା ଆର୍ଥିକ ବିନିଯୋଗ ପରାମର୍ଶର ବିକଳ୍ପ ନୁହେଁ. ସଠିକ୍ ଜନ୍ମ ସମୟ ଓ ସ୍ଥାନର ସୂକ୍ଷ୍ମ ପରିବର୍ତ୍ତନ ଲଗ୍ନ-ଦଶାରେ ପ୍ରଭାବ ପକାଇପାରେ.',
+        'यह कुण्डली रिपोर्ट लाहिरी चित्रपक्ष अयनांश, पाराशरी होरा, ताजिक व खगोलीय गणितीय सूत्रों पर आधारित है। यह केवल शैक्षणिक, आध्यात्मिक व सांस्कृतिक मार्गदर्शन हेतु है — चिकित्सा, कानूनी या वित्तीय निवेश सलाह का विकल्प नहीं है। जन्म समय या स्थान के सूक्ष्म अंतर से लग्न व दशा में परिवर्तन संभव है।',
         'This horoscope report is mathematically computed using Lahiri Chitra-Paksha sidereal ephemeris, classical Parashari Hora, and Tajika calculations for educational, spiritual, and cultural guidance only. It does not substitute licensed medical, legal, or financial advice, and exact birth time or location accuracy directly affects Lagna and Dasha timings.'
       )}
     </div>
   );
 
   return (
+    <BookThemeContext.Provider value={pdfTheme}>
     <div className="space-y-4 w-full max-w-full overflow-x-hidden">
       {!hideHeader && (
         <div className="rounded-3xl border border-cosmic-gold/40 bg-cosmic-900/60 p-4 sm:p-6 print:hidden">
@@ -3005,5 +2960,6 @@ export const KundaliPrintView: React.FC<Props> = ({
         </div>
       </div>
     </div>
+    </BookThemeContext.Provider>
   );
 };

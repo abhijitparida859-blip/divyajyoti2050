@@ -67,22 +67,22 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
 
   const T = {
     title: language === 'or' ? 'ବର୍ଗୋତ୍ତମ ଓ ଗ୍ରହ ଶକ୍ତି ମାଟ୍ରିକ୍ସ' : language === 'hi' ? 'वर्गोत्तम एवं ग्रह शक्ति मैट्रिक्स' : 'Vargottama & Planetary Power Matrix',
-    subtitle: language === 'or' ? 'ନବଂଶ (D9) ସହିତ ସମାନ ରାଶିରେ ଥିବା ଗ୍ରହ — ଶାସ୍ତ୍ରୀୟ ବର୍ଗୋତ୍ତମ ବଳ।' : language === 'hi' ? 'नवंश (D9) में वही राशि — शास्त्रीय वर्गोत्तम एवं समग्र ग्रह बल।' : 'Planets occupying the SAME sign in D9 (Navamsha) as D1 — a prime classical Parashari strength marker.',
+    subtitle: language === 'or' ? 'ନବଂଶ (D9) ସହିତ ସମାନ ରାଶିରେ ଥିବା ଗ୍ରହ — ଏହାକୁ ବର୍ଗୋତ୍ତମ କହନ୍ତି।' : language === 'hi' ? 'नवंश (D9) में वही राशि — इसे वर्गोत्तम कहते हैं।' : 'Planets occupying the SAME sign in D9 (Navamsha) as D1 — called Vargottama.',
     vargottama: language === 'or' ? 'ବର୍ଗୋତ୍ତମ' : language === 'hi' ? 'वर्गोत्तम' : 'Vargottama',
     motionCol: language === 'or' ? 'ବକ୍ରୀ / ଅସ୍ତ' : language === 'hi' ? 'वक्री / अस्त' : 'Rx / Asta',
     strongest: language === 'or' ? 'ସର୍ବାଧିକ ପ୍ରବଳ' : language === 'hi' ? 'सर्वाधिक प्रबल' : 'Strongest',
     weakest: language === 'or' ? 'ଅପେକ୍ଷାକୃତ ଦୁର୍ବଳ' : language === 'hi' ? 'अपेक्षाकृत दुर्बल' : 'Weakest',
     powerIdx: language === 'or' ? 'ଶକ୍ତି ସୂଚକ' : language === 'hi' ? 'शक्ति सूचक' : 'Power Index',
     dignity: language === 'or' ? 'ଅବସ୍ଥା' : language === 'hi' ? 'स्थिति / गरिमा' : 'Dignity',
-    d1: language === 'or' ? 'ଲଗ୍ନ (D1)' : language === 'hi' ? 'लग्न (D1)' : 'D1 Rashi',
+    d1: language === 'or' ? 'ରାଶି (D1)' : language === 'hi' ? 'राशि (D1)' : 'D1 Rashi',
     d9: language === 'or' ? 'ନବଂଶ (D9)' : language === 'hi' ? 'नवंश (D9)' : 'D9 Navamsha',
     planet: language === 'or' ? 'ଗ୍ରହ' : language === 'hi' ? 'ग्रह' : 'Graha',
     none: language === 'or' ? 'କୌଣସି ବର୍ଗୋତ୍ତମ ଗ୍ରହ ନାହିଁ' : language === 'hi' ? 'कोई वर्गोत्तम ग्रह नहीं' : 'None in this chart',
     note: language === 'or'
-      ? 'ବର୍ଗୋତ୍ତମ ଗ୍ରହ ଅତ୍ୟନ୍ତ ପ୍ରବଳ ଓ ଶୁଭଫଳଦାୟୀ ହୁଏ; ବକ୍ରୀ ଗ୍ରହର ଚେଷ୍ଟା ବଳ ଅଧିକ ରହେ କିନ୍ତୁ ଅସ୍ତ ଗ୍ରହ ଦୁର୍ବଳ ହୁଏ।'
+      ? 'ପରମ୍ପରାରେ ବର୍ଗୋତ୍ତମ ଗ୍ରହକୁ ସବଳ, ବକ୍ରୀ ଗ୍ରହକୁ ଅଧିକ ଚେଷ୍ଟା ବଳର ଓ ଅସ୍ତ ଗ୍ରହକୁ ଦୁର୍ବଳ ମାନନ୍ତି। ଶକ୍ତି ସୂଚକ ଆପ୍‌ର ନିଜ ମାପ।'
       : language === 'hi'
-      ? 'वर्गोत्तम ग्रह अत्यंत प्रबल एवं शुभफलदायी होता है; वक्री ग्रह में चेष्टा बल अधिक रहता है जबकि अस्त ग्रह की शक्ति क्षीण होती है।'
-      : 'A Vargottama planet acts with exalted stability; retrograde true planets gain Chesta Bala while combust planets lose external radiance.',
+      ? 'परंपरा में वर्गोत्तम ग्रह को सबल, वक्री ग्रह को अधिक चेष्टा बल वाला और अस्त ग्रह को दुर्बल मानते हैं। शक्ति सूचक ऐप का अपना माप है।'
+      : "Tradition takes a Vargottama planet as strong, a retrograde one as having more Chesta Bala and a combust one as weak. The power index is the app's own measure.",
   };
 
   return (

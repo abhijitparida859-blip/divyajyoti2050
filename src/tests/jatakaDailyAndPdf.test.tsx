@@ -67,7 +67,8 @@ describe('Jataka Daily Rashifala, 10 Ringtones, Tajika Year & 3-Edition PDF Audi
         expect(d.luckyColor.en).toBeTruthy();
         expect(d.luckyColor.or).toBeTruthy();
         expect(d.luckyColor.hi).toBeTruthy();
-        expect(d.bestTimeWindow).toMatch(/^\d{2}:\d{2}–\d{2}:\d{2}$/);
+        if (d.weekday === 3) expect(d.bestTimeWindow).toBe('—'); // Abhijit is not taken on a Wednesday
+        else expect(d.bestTimeWindow).toMatch(/^\d{2}:\d{2}–\d{2}:\d{2}$/);
         expect(d.avoidTimeWindow).toMatch(/^\d{2}:\d{2}–\d{2}:\d{2}$/);
         expect(d.whatToDo.or.length).toBeGreaterThan(5);
         expect(d.whatToAvoid.or.length).toBeGreaterThan(5);
@@ -216,11 +217,10 @@ describe('Jataka Daily Rashifala, 10 Ringtones, Tajika Year & 3-Edition PDF Audi
     expect(fullLandscape).toContain('data-page-id="ch3_lifetime"');
     expect(fullLandscape).toContain('data-page-id="ch5_bav"');
     expect(fullLandscape).toContain('data-page-id="ch8_9"');
-    expect(fullLandscape).toContain('data-page-id="ch10"');
-    expect(fullLandscape).toContain('data-page-id="ch11"');
+    expect(fullLandscape).toContain('data-page-id="ch10_11"');
     expect(fullLandscape).toContain('data-page-id="ch12_13"');
     expect(fullLandscape).toContain('data-page-id="ch14b_1"');
-    expect(fullLandscape).toContain('data-page-id="ch15_16"');
+    expect(fullLandscape).toContain('data-page-id="ch16_17"');
     expect(fullLandscape).toContain('data-disclaimer="jyotish"');
     expect(/[\u0900-\u0963\u0966-\u097F]/.test(stripTags(fullLandscape))).toBe(false);
 
@@ -255,6 +255,10 @@ describe('Jataka Daily Rashifala, 10 Ringtones, Tajika Year & 3-Edition PDF Audi
         </I18nProvider>
       );
       expect(stHtml).toContain(`data-chart-style="${st}"`);
+      if (st === 'east') {
+        // The East chart of the book is sign-fixed like the one on screen: every sign once, with its own house.
+        for (const h of chart.houses) expect(stHtml).toContain(`data-east-sign="${h.signIndex}" data-house="${h.houseNumber}"`);
+      }
       expect((stHtml.match(/class="kundali-sheet-page/g) || []).length).toBe(6);
       expect(/[\u0900-\u0963\u0966-\u097F]/.test(stripTags(stHtml))).toBe(false);
     }
@@ -277,7 +281,7 @@ describe('Jataka Daily Rashifala, 10 Ringtones, Tajika Year & 3-Edition PDF Audi
         />
       </I18nProvider>
     );
-    expect(widgetHtml).toContain('ଆଜି ନିଶ୍ଚୟ କରନ୍ତୁ');
+    expect(widgetHtml).toContain('ଆଜି କ’ଣ ଶୁଭ ମାନନ୍ତି');
     expect(widgetHtml).not.toContain('(Do This)');
     expect(widgetHtml).not.toContain('(Avoid)');
     expect(/[\u0900-\u0963\u0966-\u097F]/.test(stripTags(widgetHtml))).toBe(false);

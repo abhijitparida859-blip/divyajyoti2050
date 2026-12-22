@@ -30,9 +30,9 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
           </h3>
           <p className="text-xs text-dj-muted mt-1">
             {pick({
-              en: '20-point Shodashavarga dignity score and the exact ratio of benefic rewards (Ishta) vs karmic trials (Kashta).',
-              hi: 'षोडशवर्ग के आधार पर २० अंकों का विंशोपक बल तथा शुभ (इष्ट) बनाम संघर्ष (कष्ट) फल।',
-              or: 'ଷୋଡ଼ଶବର୍ଗ ଆଧାରରେ ୨୦ ଅଙ୍କର ବିଂଶୋପକ ବଳ ଓ ଶୁଭ (ଇଷ୍ଟ) ବନାମ ସଂଘର୍ଷ (କଷ୍ଟ) ଫଳ।'
+              en: 'How well each planet stands across the 16 divisional charts, out of 20, with its Ishta and Kashta Phala out of 60.',
+              hi: 'सोलह वर्ग चक्रों में हर ग्रह की स्थिति, २० में से; साथ में इष्ट और कष्ट फल, ६० में से।',
+              or: 'ଷୋହଳ ବର୍ଗ ଚକ୍ରରେ ପ୍ରତ୍ୟେକ ଗ୍ରହର ସ୍ଥିତି, ୨୦ରୁ; ସାଙ୍ଗରେ ଇଷ୍ଟ ଓ କଷ୍ଟ ଫଳ, ୬୦ରୁ।'
             })}
           </p>
         </div>
@@ -98,6 +98,7 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
                 </div>
 
                 {/* Ishta vs Kashta Phala */}
+                {pName !== 'Rahu' && pName !== 'Ketu' && (
                 <div className="grid grid-cols-2 gap-2 text-xs mb-3">
                   <div className="bg-dj-good/10 border border-dj-good/30 p-2 rounded-xl">
                     <span className="text-[0.6875rem] uppercase font-bold text-dj-good block mb-0.5">
@@ -105,7 +106,7 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
                     </span>
                     <span className="font-bold text-dj-good text-sm">{formatNumber(p.ishtaPhala)}</span>
                     <span className="text-[0.6875rem] text-dj-muted block mt-0.5">
-                      {pick({ en: 'Benefic Grace', hi: 'शुभ प्राप्ति', or: 'ଶୁଭ ପ୍ରାପ୍ତି' })}
+                      {pick({ en: 'of 60', hi: '६० में से', or: '୬୦ରୁ' })}
                     </span>
                   </div>
 
@@ -115,14 +116,15 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
                     </span>
                     <span className="font-bold text-dj-bad text-sm">{formatNumber(p.kashtaPhala)}</span>
                     <span className="text-[0.6875rem] text-dj-muted block mt-0.5">
-                      {pick({ en: 'Karmic Effort', hi: 'कर्म परिश्रम', or: 'କର୍ମ ପରିଶ୍ରମ' })}
+                      {pick({ en: 'of 60', hi: '६० में से', or: '୬୦ରୁ' })}
                     </span>
                   </div>
                 </div>
+                )}
 
                 {/* Significance Text */}
                 <p className="text-[0.6875rem] text-dj-muted leading-relaxed border-t border-dj-line/80 pt-2">
-                  {p.significance[language]}
+                  {formatNumber(p.significance[language])}
                 </p>
               </div>
             </div>
@@ -135,12 +137,12 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
         <Info className="w-4 h-4 text-dj-accent shrink-0 mt-0.5" />
         <div>
           <span className="font-semibold text-dj-text">
-            {pick({ en: 'Parashari Shastra Principle: ', hi: 'पाराशरी शास्त्र सिद्धांत: ', or: 'ପାରାଶରୀ ଶାସ୍ତ୍ର ସିଦ୍ଧାନ୍ତ: ' })}
+            {pick({ en: 'How to read it: ', hi: 'कैसे पढ़ें: ', or: 'କିପରି ପଢ଼ିବେ: ' })}
           </span>
           {pick({
-            en: 'When a planet holds a Vimsopaka score above 16 and Ishta Phala exceeds Kashta Phala, its Dasha and Gochara transits manifest smooth prosperity, status, and divine protection.',
-            hi: 'जब किसी ग्रह का विंशोपक बल १६ से अधिक और इष्ट फल कष्ट फल से श्रेष्ठ होता है, तब उसकी दशा व गोचर में सहज समृद्धि और संरक्षण मिलता है।',
-            or: 'ଯେତେବେଳେ କୌଣସି ଗ୍ରହର ବିଂଶୋପକ ବଳ ୧୬ ରୁ ଅଧିକ ଓ ଇଷ୍ଟ ଫଳ କଷ୍ଟ ଫଳଠାରୁ ବଳବାନ ହୁଏ, ସେତେବେଳେ ତା’ର ଦଶା ଓ ଗୋଚରରେ ସହଜ ସମୃଦ୍ଧି ଓ ସୁରକ୍ଷା ମିଳେ।'
+            en: '16 and more is called full, 12 to 16 good, 8 to 12 medium, under 8 low. The numbers compare the planets with each other; they do not foretell an event.',
+            hi: '१६ या अधिक पूर्ण, १२ से १६ उत्तम, ८ से १२ मध्यम, ८ से नीचे कम कहलाता है। ये अंक ग्रहों की आपसी तुलना हैं; कोई घटना नहीं बताते।',
+            or: '୧୬ ବା ଅଧିକ ପୂର୍ଣ୍ଣ, ୧୨ରୁ ୧୬ ଉତ୍ତମ, ୮ରୁ ୧୨ ମଧ୍ୟମ, ୮ରୁ ତଳେ କମ୍ କୁହାଯାଏ। ଏହି ଅଙ୍କ ଗ୍ରହମାନଙ୍କ ପରସ୍ପର ତୁଳନା; କୌଣସି ଘଟଣା କହେ ନାହିଁ।'
           })}
         </div>
       </div>

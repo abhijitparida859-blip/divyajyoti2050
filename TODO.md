@@ -40,7 +40,9 @@ Before launch: find the source and licence of the 22 state photos in `public/tex
 
 **Owner, 22 Dec 2026: LOCATION comes right after the Kundali design.** They tried it and it is still not right: check it deeply
 (GPS, search, PIN, villages, names, first launch, travel, birth place), compare with outside sources, not one mistake allowed.
-Kundali design: 3 pictures shown, see `docs/kundali-check.md`; waiting for the pick.
+Kundali design: "Janm ka Aakash" (page, 22 tools, PDF) is built on `feature/kundali-design`; the owner looks at it, then Ratna Mandal, then Chitrit Patrika.
+Support the app (donation by UPI): built on `feature/sahyog`, hidden until the owner gives a UPI ID and the name their bank shows (`src/core/support/support.ts`).
+Print calendar photo focus: on `feature/print-photo-focus`, waiting for the owner's merge yes.
 1. Kundali Milan into `main` (needs the owner's separate yes). 2. Android 16 and Play Billing 8 (item 8
 below). 3. Closed test with 12 people, started by the owner. 4. Calendar page. 5. Kundali page.
 6. Planner, then Services. 7. Wedding card and video. 8. All prices and ad places built at once, PRO

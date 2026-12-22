@@ -161,10 +161,9 @@ describe('Kundali phone tools (Dec 2026 redesign)', () => {
     for (const language of ['or', 'hi', 'en'] as const) {
       const items = buildGranthItems(chart, language, { tRashi: s => s, tGraha: s => s, tNakshatra: s => s, formatNumber: n => String(n), padaLabel: 'pada' }, 'line');
       const groups = new Set(items.map(i => i.group));
-      for (const g of ['parichay', 'jeevan', 'kshetra', 'bhava', 'dosha']) expect(groups.has(g)).toBe(true);
+      for (const g of ['parichay', 'kshetra', 'bhava', 'dosha']) expect(groups.has(g)).toBe(true);
       for (const g of groups) expect(GRANTH_CHAPTERS).toContain(g);
       expect(items.filter(i => i.group === 'bhava')).toHaveLength(12);
-      expect(items.filter(i => i.group === 'jeevan')).toHaveLength(6);
       expect(new Set(items.map(i => i.key)).size).toBe(items.length);
     }
     localStorage.setItem('divyajyoti_lang', 'hi');
@@ -175,8 +174,10 @@ describe('Kundali phone tools (Dec 2026 redesign)', () => {
       </I18nProvider>
     );
     expect(html).toContain('data-testid="kundali-granth"');
-    expect(html).toContain(chart.predictions.career.hi);
-    expect(html).toContain(chart.bhavaAnalysis.bhavas[0].detailedPrediction.hi);
+    // the page writes the numbers in the digits of the language
+    const hiDigits = (t: string) => t.replace(/\d/g, d => '०१२३४५६७८९'[Number(d)]);
+    expect(html).toContain(hiDigits(chart.lifeDomains.domains[0].analysis.hi));
+    expect(html).toContain(hiDigits(chart.bhavaAnalysis.bhavas[0].detailedPrediction.hi));
     expect(html).toContain('data-testid="graha-maitri"');
     for (const p of MAITRI_PLANETS) expect(html).toContain(`data-testid="graha-maitri-row-${p}"`);
   });

@@ -1,18 +1,18 @@
 import React from 'react';
 import { useI18n } from '../../localization/i18n';
 import { BhriguNandiNadiData, NadiCombination } from '../../types/jataka';
-import { Orbit, Clock, Target } from 'lucide-react';
+import { Orbit, BookOpen, Target } from 'lucide-react';
 
 interface Props {
   nadiAstrology: BhriguNandiNadiData;
 }
 
 export const BhriguNandiNadiView: React.FC<Props> = ({ nadiAstrology }) => {
-  const { language, tGraha } = useI18n();
+  const { language, tGraha, formatNumber } = useI18n();
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[language] || obj.or;
 
   const typeLabel = (t: NadiCombination['type']) => {
-    if (t === 'Conjunction') return pick({ en: 'Conjunction', hi: 'युति संगम', or: 'ଯୁତି ସଙ୍ଗମ' });
+    if (t === 'Conjunction') return pick({ en: 'Conjunction', hi: 'युति', or: 'ଯୁତି' });
     if (t === 'Trinal') return pick({ en: 'Trinal (1-5-9)', hi: 'त्रिकोण (१-५-९)', or: 'ତ୍ରିକୋଣ (୧-୫-୯)' });
     return pick({ en: 'Opposition (1-7)', hi: 'सप्तम दृष्टि', or: 'ସପ୍ତମ ଦୃଷ୍ଟି' });
   };
@@ -23,16 +23,16 @@ export const BhriguNandiNadiView: React.FC<Props> = ({ nadiAstrology }) => {
         <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
           <Orbit className="w-5 h-5 text-dj-accent" />
           <span>{pick({
-            en: 'Bhrigu Nandi Nadi (BNN) Karmic Confluences',
-            hi: 'भृगु नंदी नाड़ी (BNN) कर्म योग संगम',
-            or: 'ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ (BNN) କର୍ମ ଯୋଗ ସଙ୍ଗମ'
+            en: 'Bhrigu Nandi Nadi: linked planets',
+            hi: 'भृगु नंदी नाड़ी: जुड़े हुए ग्रह',
+            or: 'ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ: ଯୋଡ଼ା ଗ୍ରହ'
           })}</span>
         </h3>
         <p className="text-xs text-dj-muted mt-1">
           {pick({
-            en: 'Classical Nadi principles analyzing planetary confluences in the same sign and 1-5-9 trines to reveal karmic direction.',
-            hi: 'एक ही राशि और १-५-९ त्रिकोण में ग्रह संगम के आधार पर प्राचीन नाड़ी कर्म विश्लेषण।',
-            or: 'ସମାନ ରାଶି ଓ ୧-୫-୯ ତ୍ରିକୋଣରେ ଗ୍ରହ ସଙ୍ଗମ ଆଧାରରେ ପ୍ରାଚୀନ ନାଡ଼ୀ କର୍ମ ବିଶ୍ଳେଷଣ।'
+            en: 'In the Nadi tradition, planets in one sign or in trine (1-5-9) are read together.',
+            hi: 'नाड़ी परंपरा में एक राशि या त्रिकोण (१-५-९) में बैठे ग्रह साथ पढ़े जाते हैं।',
+            or: 'ନାଡ଼ୀ ପରମ୍ପରାରେ ଏକ ରାଶି ବା ତ୍ରିକୋଣରେ (୧-୫-୯) ଥିବା ଗ୍ରହ ଏକାଠି ପଢ଼ାଯାଆନ୍ତି।'
           })}
         </p>
       </div>
@@ -42,10 +42,10 @@ export const BhriguNandiNadiView: React.FC<Props> = ({ nadiAstrology }) => {
         <Target className="w-5 h-5 text-dj-accent shrink-0 mt-0.5" />
         <div>
           <span className="text-xs uppercase font-bold text-dj-accent tracking-wider block mb-1">
-            {pick({ en: 'Karmic Soul Blueprint', hi: 'कार्मिक जीवन उद्देश्य', or: 'କାର୍ମିକ ଜୀବନ ଉଦ୍ଦେଶ୍ୟ' })}
+            {pick({ en: 'In short', hi: 'सार', or: 'ସାର' })}
           </span>
           <p className="text-xs text-dj-text leading-relaxed font-serif">
-            {nadiAstrology.karmicMissionSummary[language]}
+            {formatNumber(nadiAstrology.karmicMissionSummary[language])}
           </p>
         </div>
       </div>
@@ -81,18 +81,18 @@ export const BhriguNandiNadiView: React.FC<Props> = ({ nadiAstrology }) => {
 
             <div>
               <span className="text-[0.6875rem] uppercase font-bold text-dj-muted block mb-1">
-                {pick({ en: 'Karmic Manifestation & Talents', hi: 'कर्म फलाफल एवं प्रतिभा', or: 'କର୍ମ ଫଳାଫଳ ଓ ପ୍ରତିଭା' })}
+                {pick({ en: 'In the chart', hi: 'कुंडली में', or: 'କୁଣ୍ଡଳୀରେ' })}
               </span>
-              <p className="text-xs text-dj-text leading-relaxed">{comb.karmicManifestation[language]}</p>
+              <p className="text-xs text-dj-text leading-relaxed">{formatNumber(comb.karmicManifestation[language])}</p>
             </div>
 
             <div className="bg-dj-surface-2/70 border border-dj-line p-3 rounded-xl flex items-start gap-2">
-              <Clock className="w-4 h-4 text-dj-accent shrink-0 mt-0.5" />
+              <BookOpen className="w-4 h-4 text-dj-accent shrink-0 mt-0.5" />
               <div>
                 <span className="text-[0.6875rem] uppercase font-bold text-dj-accent block mb-0.5">
-                  {pick({ en: 'Destiny Pattern & Activation', hi: 'भाग्योदय क्रम एवं समय', or: 'ଭାଗ୍ୟୋଦୟ କ୍ରମ ଓ ସମୟ' })}
+                  {pick({ en: 'In the tradition', hi: 'परंपरा में', or: 'ପରମ୍ପରାରେ' })}
                 </span>
-                <p className="text-xs text-dj-muted leading-relaxed">{comb.destinyPattern[language]}</p>
+                <p className="text-xs text-dj-muted leading-relaxed">{formatNumber(comb.destinyPattern[language])}</p>
               </div>
             </div>
           </div>

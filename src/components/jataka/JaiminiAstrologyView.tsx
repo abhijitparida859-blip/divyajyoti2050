@@ -35,7 +35,7 @@ export const JaiminiAstrologyView: React.FC<Props> = ({ jaimini }) => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div className="bg-dj-surface/85 border border-dj-accent/30 rounded-2xl p-4">
           <span className="text-xs font-bold text-dj-accent block mb-1">
-            🏛️ {pick({ en: 'Arudha Lagna (AL)', hi: 'आरूढ़ लग्न (AL)', or: 'ଆରୁଢ଼ ଲଗ୍ନ (AL)' })}
+            {pick({ en: 'Arudha Lagna (AL)', hi: 'आरूढ़ लग्न (AL)', or: 'ଆରୁଢ଼ ଲଗ୍ନ (AL)' })}
           </span>
           <div className="text-base font-black text-dj-accent">
             {tRashi(jaimini.arudhaLagna.sign)} ({pick({ en: `H${jaimini.arudhaLagna.house}`, hi: `भाव ${formatNumber(jaimini.arudhaLagna.house)}`, or: `ଭାବ ${formatNumber(jaimini.arudhaLagna.house)}` })})
@@ -43,7 +43,7 @@ export const JaiminiAstrologyView: React.FC<Props> = ({ jaimini }) => {
           <p className="text-[0.6875rem] text-dj-muted mt-1">
             {pick({
               en: 'Governs societal perception, career reputation, public image, and material rise.',
-              hi: 'सामाजिक प्रतिष्ठा, सार्वजनिक छवि, कार्य सम्मान एवं भौतिक समृद्धि का सूचक।',
+              hi: 'सामाजिक प्रतिष्ठा, सार्वजनिक छवि, और काम के सम्मान का सूचक।',
               or: 'ସାମାଜିକ ପ୍ରତିଷ୍ଠା, କର୍ମ ସମ୍ମାନ, ଜନପ୍ରିୟତା ଓ ଭୌତିକ ସମୃଦ୍ଧିର ସୂଚକ।'
             })}
           </p>
@@ -51,32 +51,32 @@ export const JaiminiAstrologyView: React.FC<Props> = ({ jaimini }) => {
 
         <div className="bg-dj-surface/85 border border-dj-accent/30 rounded-2xl p-4">
           <span className="text-xs font-bold text-dj-bad block mb-1">
-            💍 {pick({ en: 'Upapada Lagna (UL)', hi: 'उपपद लग्न (UL)', or: 'ଉପପଦ ଲଗ୍ନ (UL)' })}
+            {pick({ en: 'Upapada Lagna (UL)', hi: 'उपपद लग्न (UL)', or: 'ଉପପଦ ଲଗ୍ନ (UL)' })}
           </span>
           <div className="text-base font-black text-dj-bad">
             {tRashi(jaimini.upapadaLagna.sign)} ({pick({ en: `H${jaimini.upapadaLagna.house}`, hi: `भाव ${formatNumber(jaimini.upapadaLagna.house)}`, or: `ଭାବ ${formatNumber(jaimini.upapadaLagna.house)}` })})
           </div>
           <p className="text-[0.6875rem] text-dj-muted mt-1">
             {pick({
-              en: 'Reveals matrimonial harmony, marital longevity, and nature of life partner.',
-              hi: 'दांपत्य सुख, वैवाहिक स्थायित्व एवं जीवनसाथी के स्वभाव का परिचायक।',
-              or: 'ଦାମ୍ପତ୍ୟ ସୁଖ, ବିବାହ ସ୍ଥାୟିତ୍ୱ ଓ ଜୀବନସାଥୀଙ୍କ ସ୍ୱଭାବର ପରିଚାୟକ।'
+              en: 'Read in the Jaimini tradition for marriage and the life partner.',
+              hi: 'जैमिनी परंपरा में यहाँ से विवाह और जीवनसाथी का विचार होता है।',
+              or: 'ଜୈମିନୀ ପରମ୍ପରାରେ ଏଠାରୁ ବିବାହ ଓ ଜୀବନସାଥୀଙ୍କ ବିଚାର ହୁଏ।'
             })}
           </p>
         </div>
 
         <div className="bg-dj-surface/85 border border-dj-accent/30 rounded-2xl p-4">
           <span className="text-xs font-bold text-dj-info block mb-1">
-            ✨ {pick({ en: 'Karakamsha Lagna', hi: 'कारकांश लग्न', or: 'କାରକାଂଶ ଲଗ୍ନ' })}
+            {pick({ en: 'Karakamsha Lagna', hi: 'कारकांश लग्न', or: 'କାରକାଂଶ ଲଗ୍ନ' })}
           </span>
           <div className="text-base font-black text-dj-info">
             {tRashi(jaimini.karakamsha.sign)} {pick({ en: '(D9)', hi: '(नवांश)', or: '(ନବାଂଶ)' })}
           </div>
           <p className="text-[0.6875rem] text-dj-muted mt-1">
             {pick({
-              en: 'Highest spiritual mission of the soul and alignment with Ishta Devata.',
-              hi: 'आत्मा का उच्च आध्यात्मिक लक्ष्य एवं इष्ट देवता से जुड़ाव।',
-              or: 'ଆତ୍ମାର ଉଚ୍ଚ ଆଧ୍ୟାତ୍ମିକ ଲକ୍ଷ୍ୟ ଓ ଇଷ୍ଟ ଦେବତାଙ୍କ ପ୍ରତି ଭକ୍ତି।'
+              en: 'Read in the Jaimini tradition for a person\'s bent and the Ishta Devata.',
+              hi: 'जैमिनी परंपरा में यहाँ से झुकाव और इष्ट देवता का विचार होता है।',
+              or: 'ଜୈମିନୀ ପରମ୍ପରାରେ ଏଠାରୁ ପ୍ରବୃତ୍ତି ଓ ଇଷ୍ଟ ଦେବତାଙ୍କ ବିଚାର ହୁଏ।'
             })}
           </p>
         </div>

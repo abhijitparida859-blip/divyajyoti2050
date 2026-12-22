@@ -407,9 +407,9 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
       ctx.font = `800 24px ${fontStack}`;
       ctx.fillText(
         L(
-          '✦ ପ୍ରମୁଖ ଶାସ୍ତ୍ରୀୟ ରାଜଯୋଗ ଓ ବର୍ତ୍ତମାନ ଦଶା',
-          '✦ प्रमुख शास्त्रीय राजयोग व वर्तमान दशा',
-          '✦ KEY SHASTRIC YOGAS & ACTIVE DASHA'
+          '✦ ପ୍ରମୁଖ ଯୋଗ ଓ ବର୍ତ୍ତମାନ ଦଶା',
+          '✦ प्रमुख योग व वर्तमान दशा',
+          '✦ KEY YOGAS & ACTIVE DASHA'
         ),
         104,
         698
@@ -462,18 +462,12 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
 
       ctx.fillStyle = '#ffffff';
       ctx.font = `700 26px ${fontStack}`;
-      const gemRow = `${L('ଶୁଭ ରତ୍ନ:', 'शुभ रत्न:', 'Lucky Gem:')} ${gemLabel}`;
+      const gemRow = `${L('ଲଗ୍ନ ରତ୍ନ:', 'लग्न रत्न:', 'Lagna gem:')} ${gemLabel}`;
       ctx.fillText(wrapCanvasText(ctx, gemRow, W - 210, 1)[0], 104, 998);
 
       ctx.fillStyle = '#e2e8f0';
       ctx.font = `600 24px ${fontStack}`;
-      const luckyRow = `${L('ଶୁଭ ରଙ୍ଗ:', 'शुभ रंग:', 'Color:')} ${
-        chartData.dailyGuide.luckyGuidelines.color[language]
-      }  •  ${L('ଶୁଭ ଅଙ୍କ:', 'शुभ अंक:', 'No:')} ${formatNumber(
-        chartData.dailyGuide.luckyGuidelines.number
-      )}  •  ${L('ଦିଗ:', 'दिशा:', 'Dir:')} ${
-        chartData.dailyGuide.luckyGuidelines.direction[language]
-      }`;
+      const luckyRow = `${L('ଜନ୍ମ ନକ୍ଷତ୍ର ଦେବତା:', 'जन्म नक्षत्र के देवता:', 'Deity of the birth star:')} ${chartData.nakshatraSacred.deity.name[language]}`;
       ctx.fillText(wrapCanvasText(ctx, luckyRow, W - 210, 1)[0], 104, 1048);
 
       // 8. Viral Acquisition Footer + Real Scannable Play Store QR Matrix
@@ -524,8 +518,8 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
       ctx.font = `700 22px ${fontStack}`;
       ctx.fillText(
         L(
-          'ନିଜର ମାଗଣା ସଠିକ୍ ଜନ୍ମ କୁଣ୍ଡଳୀ (୧୯୦୦–୨୧୫୦) ତିଆରି କରନ୍ତୁ!',
-          'अपनी मुफ़्त सटीक जन्म कुण्डली (१९००–२१५०) अभी बनाएँ!',
+          'ନିଜର ମାଗଣା ଜନ୍ମ କୁଣ୍ଡଳୀ (୧୯୦୦–୨୧୫୦) ତିଆରି କରନ୍ତୁ!',
+          'अपनी मुफ़्त जन्म कुण्डली (१९००–२१५०) अभी बनाएँ!',
           'Create Your Free Kundali (1900–2150)!'
         ),
         102,
@@ -629,10 +623,10 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
       const shareCaption = L(
         `✨ ${displayNative} — ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ଜନ୍ମ କୁଣ୍ଡଳୀ କାର୍ଡ (${tRashi(
           chartData.planets.Chandra.sign
-        )} ରାଶି • ${tRashi(chartData.ascendantSign)} ଲଗ୍ନ)\nନିଜର ମାଗଣା ସଠିକ୍ ଜନ୍ମ କୁଣ୍ଡଳୀ ତିଆରି କରନ୍ତୁ: ${PLAY_STORE_URL}`,
+        )} ରାଶି • ${tRashi(chartData.ascendantSign)} ଲଗ୍ନ)\nନିଜର ମାଗଣା ଜନ୍ମ କୁଣ୍ଡଳୀ ତିଆରି କରନ୍ତୁ: ${PLAY_STORE_URL}`,
         `✨ ${displayNative} — दिव्यज्योति वैदिक जन्म कुण्डली कार्ड (${tRashi(
           chartData.planets.Chandra.sign
-        )} राशि • ${tRashi(chartData.ascendantSign)} लग्न)\nअपनी मुफ़्त सटीक जन्म कुण्डली यहाँ बनाएँ: ${PLAY_STORE_URL}`,
+        )} राशि • ${tRashi(chartData.ascendantSign)} लग्न)\nअपनी मुफ़्त जन्म कुण्डली यहाँ बनाएँ: ${PLAY_STORE_URL}`,
         `✨ ${displayNative} — DivyaJyoti Vedic Kundali Card (${tRashi(
           chartData.planets.Chandra.sign
         )} Rashi • ${tRashi(chartData.ascendantSign)} Lagna)\nCreate your free Kundali on Google Play: ${PLAY_STORE_URL}`

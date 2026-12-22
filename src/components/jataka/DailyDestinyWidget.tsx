@@ -16,6 +16,8 @@ import {
   requestDailyNotificationPermission,
   saveDailyNotifPrefs,
 } from '../../core/jataka/daily_horoscope_service';
+import { DAY_CLASS, DAY_COUNT_NOTE } from '../../core/jataka/traditionWords';
+import { dateText } from '../../core/jataka/jataka_localization';
 import { playRingtone, RINGTONE_CATALOG, RingtoneId, stopRingtone } from '../../core/audio/daily_ringtone_synth';
 import {
   Bell,
@@ -28,7 +30,6 @@ import {
   ChevronUp,
   Clock,
   Compass,
-  Heart,
   Music2,
   Play,
   Shirt,
@@ -37,11 +38,8 @@ import {
   Square,
   Sun,
   Trash2,
-  TrendingUp,
   Upload,
   Volume2,
-  Wallet,
-  Briefcase,
   XCircle,
 } from 'lucide-react';
 
@@ -64,12 +62,12 @@ const WEEKDAY_SHORT: Record<'or' | 'hi' | 'en', string[]> = {
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
 };
 
-const RATING_BADGE: Record<string, { or: string; hi: string; en: string; cls: string }> = {
-  Excellent: { or: 'ଅତ୍ୟନ୍ତ ଶୁଭ', hi: 'अति उत्तम', en: 'Excellent', cls: 'bg-dj-good/20 border-dj-good/50 text-dj-good' },
-  Good:      { or: 'ଶୁଭ ଦିବସ', hi: 'शुभ दिवस', en: 'Good Day', cls: 'bg-dj-info/20 border-dj-info/50 text-dj-info' },
-  Average:   { or: 'ମଧ୍ୟମ ଫଳ', hi: 'मध्यम फल', en: 'Balanced', cls: 'bg-dj-accent/20 border-dj-accent/50 text-dj-accent' },
-  Caution:   { or: 'ସତର୍କ ରୁହନ୍ତୁ', hi: 'सावधान रहें', en: 'Caution', cls: 'bg-dj-accent-2/20 border-dj-accent/50 text-dj-accent' },
-  Avoid:     { or: 'ଶାନ୍ତ ରୁହନ୍ତୁ', hi: 'शांत रहें', en: 'Take Care', cls: 'bg-dj-bad/20 border-dj-bad/50 text-dj-bad' },
+const RATING_BADGE: Record<DailyDestinyBriefing['rating'], string> = {
+  Excellent: 'bg-dj-good/20 border-dj-good/50 text-dj-good',
+  Good: 'bg-dj-info/20 border-dj-info/50 text-dj-info',
+  Average: 'bg-dj-accent/20 border-dj-accent/50 text-dj-accent',
+  Caution: 'bg-dj-accent-2/20 border-dj-accent/50 text-dj-accent',
+  Avoid: 'bg-dj-bad/20 border-dj-bad/50 text-dj-bad',
 };
 
 export const DailyDestinyWidget: React.FC<Props> = ({
@@ -215,8 +213,8 @@ export const DailyDestinyWidget: React.FC<Props> = ({
     setTimeout(() => setStatusToast(''), 6500);
   };
 
-  const ratingMeta = RATING_BADGE[briefing.rating] || RATING_BADGE.Average;
-  const ringOffset = 2 * Math.PI * 26 * (1 - briefing.score / 100);
+  const ratingCls = RATING_BADGE[briefing.rating];
+  const ringOffset = 2 * Math.PI * 26 * (1 - briefing.goodCount / 3);
 
   return (
     <div className="print:hidden rounded-3xl border border-dj-accent/40 bg-gradient-to-br from-dj-surface via-dj-surface to-dj-surface p-4 sm:p-5 shadow-lg space-y-4">
@@ -232,7 +230,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                 cy="32"
                 r="26"
                 fill="none"
-                stroke={briefing.score >= 70 ? '#10b981' : briefing.score >= 48 ? '#fbbf24' : '#f43f5e'}
+                stroke={briefing.rating === 'Avoid' ? '#f43f5e' : briefing.goodCount >= 2 ? '#10b981' : '#fbbf24'}
                 strokeWidth="5"
                 strokeLinecap="round"
                 strokeDasharray={2 * Math.PI * 26}
@@ -240,8 +238,8 @@ export const DailyDestinyWidget: React.FC<Props> = ({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-sm font-black text-dj-accent leading-none">{formatNumber(briefing.score)}</span>
-              <span className="text-[0.6875rem] font-bold text-dj-muted">/{formatNumber(100)}</span>
+              <span className="text-sm font-black text-dj-accent leading-none">{formatNumber(briefing.goodCount)}</span>
+              <span className="text-[0.6875rem] font-bold text-dj-muted">/{formatNumber(3)}</span>
             </div>
           </div>
 
@@ -249,21 +247,21 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-full bg-dj-accent/15 border border-dj-accent/35 px-2.5 py-0.5 text-[0.6875rem] font-black text-dj-accent">
                 <Sun className="w-3 h-3 text-dj-accent" />
-                {L('ଆଜିର ବ୍ୟକ୍ତିଗତ ରାଶିଫଳ', 'आज का व्यक्तिगत राशिफल', "Today's Personal Rashifala")}
+                {L('ଆଜିର ଦିନ, ଆପଣଙ୍କ କୁଣ୍ଡଳୀରୁ', 'आज का दिन, आपकी कुंडली से', 'Today, from your chart')}
               </span>
-              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[0.6875rem] font-black ${ratingMeta.cls}`}>
-                {ratingMeta[langKey]}
+              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[0.6875rem] font-black ${ratingCls}`}>
+                {DAY_CLASS[briefing.rating][langKey]}
               </span>
               {briefing.isChandrashtama && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-dj-bad/20 border border-dj-bad/50 px-2 py-0.5 text-[0.6875rem] font-black text-dj-bad">
                   <ShieldAlert className="w-3 h-3" />
-                  {L('ଅଷ୍ଟମ ଚନ୍ଦ୍ର ସତର୍କତା', 'अष्टम चंद्र सतर्कता', 'Chandrashtama Alert')}
+                  {L('ଅଷ୍ଟମ ଚନ୍ଦ୍ର', 'अष्टम चंद्र', 'Ashtama Chandra')}
                 </span>
               )}
             </div>
 
             <h3 className="text-xs sm:text-base font-black text-dj-text mt-1 leading-snug break-words">
-              {chartData.nativeName} • {formatNumber(briefing.dateStr)} • {tRashi(briefing.transitMoonSign)} ({tNakshatra(briefing.transitMoonNakshatra)})
+              {chartData.nativeName} • {formatNumber(dateText(briefing.dateStr, langKey))} • {tRashi(briefing.transitMoonSign)} ({tNakshatra(briefing.transitMoonNakshatra)})
             </h3>
             <p className="text-[0.6875rem] text-dj-muted leading-snug break-words">{formatNumber(briefing.headline[langKey])}</p>
           </div>
@@ -305,7 +303,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             }`}
           >
             {prefs.enabled ? <BellRing className="w-3.5 h-3.5 text-dj-accent animate-pulse" /> : <Bell className="w-3.5 h-3.5 text-dj-accent" />}
-            <span>{L(`ନୋଟିଫିକେସନ୍ ଓ ୧୦ ରିଙ୍ଗଟୋନ୍`, `सूचना व १० रिंगटोन`, `Alerts & 10 Ringtones`)}</span>
+            <span>{L(`ସୂଚନାର ଧ୍ୱନି`, `सूचना की ध्वनि`, `Notification sound`)}</span>
           </button>
 
           {!compact && (
@@ -502,7 +500,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-black text-dj-accent">
-                        {L('ସଠିକ୍ ଆଲାର୍ମ ସମୟ ବାଛନ୍ତୁ', 'सटीक अलार्म समय चुनें', 'Set Exact Daily Alarm Watch')}
+                        {L('ଆଲାର୍ମ ସମୟ ବାଛନ୍ତୁ', 'अलार्म का समय चुनें', 'Set Exact Daily Alarm Watch')}
                       </div>
                       <div className="text-[0.6875rem] text-dj-muted">
                         {L('ଘଣ୍ଟା-ମିନିଟ୍ ଡାଏଲ୍ ଉପରେ କ୍ଲିକ୍ କରନ୍ତୁ କିମ୍ବା ତଳୁ ସଠିକ୍ ମିନିଟ୍ ବାଛନ୍ତୁ', 'घड़ी डायल पर क्लिक करें या नीचे से सटीक समय चुनें', 'Tap watch dial numbers or dial exact Hour : Minute & AM/PM')}
@@ -725,7 +723,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             <div className="rounded-2xl border border-dj-accent/25 bg-dj-surface/80 p-3">
               <div className="text-[0.6875rem] font-bold text-dj-muted flex items-center gap-1 mb-1">
                 <Shirt className="w-3 h-3 text-dj-accent" />
-                {L('ଆଜି କ’ଣ ପିନ୍ଧିବେ', 'आज क्या पहनें', 'Wear Today')}
+                {L('ବାରର ରଙ୍ଗ', 'वार का रंग', 'Colour of the weekday')}
               </div>
               <div className="flex items-center gap-1.5 font-extrabold text-dj-accent">
                 <span className="w-3 h-3 rounded-full border border-dj-text/40 shrink-0" style={{ backgroundColor: briefing.wearColor.hex }} />
@@ -736,9 +734,12 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             <div className="rounded-2xl border border-dj-good/25 bg-dj-surface/80 p-3">
               <div className="text-[0.6875rem] font-bold text-dj-muted flex items-center gap-1 mb-1">
                 <Clock className="w-3 h-3 text-dj-good" />
-                {L('ଶୁଭ ସମୟ (ଅଭିଜିତ୍)', 'शुभ समय (अभिजित्)', 'Best Time (Abhijit)')}
+                {L('ଅଭିଜିତ୍', 'अभिजित्', 'Abhijit')}
               </div>
               <div className="font-mono font-black text-dj-good">{formatNumber(briefing.bestTimeWindow)}</div>
+              {briefing.weekday === 3 && (
+                <div className="mt-0.5 text-[0.6875rem] text-dj-muted">{L('ବୁଧବାର ନିଅନ୍ତି ନାହିଁ', 'बुधवार को नहीं लेते', 'Not taken on a Wednesday')}</div>
+              )}
             </div>
 
             <div className="rounded-2xl border border-dj-bad/25 bg-dj-surface/80 p-3">
@@ -752,7 +753,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             <div className="rounded-2xl border border-dj-info/25 bg-dj-surface/80 p-3">
               <div className="text-[0.6875rem] font-bold text-dj-muted flex items-center gap-1 mb-1">
                 <Compass className="w-3 h-3 text-dj-info" />
-                {L('ଶୁଭ ଦିଗ', 'शुभ दिशा', 'Lucky Direction')}
+                {L('ବାରର ଦିଗ', 'वार की दिशा', 'Direction of the weekday')}
               </div>
               <div className="font-extrabold text-dj-info truncate">{briefing.luckyDirection[langKey]}</div>
             </div>
@@ -760,10 +761,10 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             <div className="rounded-2xl border border-dj-info/25 bg-dj-surface/80 p-3">
               <div className="text-[0.6875rem] font-bold text-dj-muted flex items-center gap-1 mb-1">
                 <Sparkles className="w-3 h-3 text-dj-info" />
-                {L('ଶୁଭ ଅଙ୍କ ଓ ଦଶା', 'शुभ अंक व दशा', 'Lucky No & Dasha')}
+                {L('ବାରର ଅଙ୍କ ଓ ଦଶା', 'वार का अंक व दशा', 'Weekday number & dasha')}
               </div>
               <div className="font-black text-dj-info">
-                #{formatNumber(briefing.luckyNumber)} · {tGraha(briefing.activeAntar)}
+                {formatNumber(briefing.luckyNumber)} · {tGraha(briefing.activeAntar)}
               </div>
             </div>
           </div>
@@ -773,7 +774,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             <div className="rounded-2xl border border-dj-good/35 bg-dj-good/10 p-3.5 space-y-1">
               <div className="font-black text-dj-good flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{L('ଆଜି ନିଶ୍ଚୟ କରନ୍ତୁ', 'आज अवश्य करें', 'What To Do Today')}</span>
+                <span>{L('ଆଜି କ’ଣ ଶୁଭ ମାନନ୍ତି', 'आज क्या शुभ माना जाता है', 'Taken as good today')}</span>
               </div>
               <p className="text-dj-text leading-relaxed">{formatNumber(briefing.whatToDo[langKey])}</p>
             </div>
@@ -781,45 +782,33 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             <div className="rounded-2xl border border-dj-bad/35 bg-dj-bad/10 p-3.5 space-y-1">
               <div className="font-black text-dj-bad flex items-center gap-1.5">
                 <XCircle className="w-4 h-4 shrink-0" />
-                <span>{L('ଆଜି କ’ଣ କରିବେ ନାହିଁ', 'आज क्या न करें', 'What To Avoid Today')}</span>
+                <span>{L('ଆଜି କ’ଣ ଟାଳନ୍ତି', 'आज क्या टालते हैं', 'Put off today')}</span>
               </div>
               <p className="text-dj-text leading-relaxed">{formatNumber(briefing.whatToAvoid[langKey])}</p>
             </div>
           </div>
 
-          {/* 4 Pillar Cards: Career, Wealth, Health, Relations */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[0.6875rem]">
-            <div className="rounded-xl border border-dj-text/10 bg-dj-surface/70 p-3">
-              <div className="font-bold text-dj-info flex items-center gap-1.5 mb-1">
-                <Briefcase className="w-3.5 h-3.5" /> {L('କର୍ମ ଓ କ୍ୟାରିଅର୍', 'करियर व कार्य', 'Career')}
+          {/* The four facts behind the day */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            {([
+              ['dasha', L('ଦଶା', 'दशा', 'Dasha'), briefing.dashaFact],
+              ['tara', L('ତାରା', 'तारा', 'Tara'), briefing.taraFact],
+              ['moon', L('ଚନ୍ଦ୍ର ବଳ', 'चंद्र बल', 'Moon'), briefing.moonFact],
+              ['tithi', L('ତିଥି', 'तिथि', 'Tithi'), briefing.tithiFact],
+            ] as const).map(([id, label, fact]) => (
+              <div key={id} data-testid={`day-fact-${id}`} className="rounded-xl border border-dj-line bg-dj-surface/75 p-3">
+                <div className="font-bold text-dj-accent mb-1">{label}</div>
+                <div className="text-dj-muted leading-relaxed">{formatNumber(fact[langKey])}</div>
               </div>
-              <p className="text-dj-muted leading-snug">{briefing.career[langKey]}</p>
-            </div>
-            <div className="rounded-xl border border-dj-text/10 bg-dj-surface/70 p-3">
-              <div className="font-bold text-dj-accent flex items-center gap-1.5 mb-1">
-                <Wallet className="w-3.5 h-3.5" /> {L('ଧନ ଓ ଆର୍ଥିକ', 'धन व निवेश', 'Wealth')}
-              </div>
-              <p className="text-dj-muted leading-snug">{briefing.wealth[langKey]}</p>
-            </div>
-            <div className="rounded-xl border border-dj-text/10 bg-dj-surface/70 p-3">
-              <div className="font-bold text-dj-good flex items-center gap-1.5 mb-1">
-                <TrendingUp className="w-3.5 h-3.5" /> {L('ସ୍ୱାସ୍ଥ୍ୟ ଓ ଶକ୍ତି', 'स्वास्थ्य व ऊर्जा', 'Health')}
-              </div>
-              <p className="text-dj-muted leading-snug">{briefing.health[langKey]}</p>
-            </div>
-            <div className="rounded-xl border border-dj-text/10 bg-dj-surface/70 p-3">
-              <div className="font-bold text-dj-bad flex items-center gap-1.5 mb-1">
-                <Heart className="w-3.5 h-3.5" /> {L('ପରିବାର ଓ ସମ୍ପର୍କ', 'परिवार व संबंध', 'Relations')}
-              </div>
-              <p className="text-dj-muted leading-snug">{briefing.relation[langKey]}</p>
-            </div>
+            ))}
           </div>
+          <p className="text-[0.75rem] leading-snug text-dj-muted">{formatNumber(DAY_COUNT_NOTE[langKey])}</p>
 
           {/* Mantra + Upaya + 7-Day Real Planner Strip */}
           <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-3 items-stretch">
             <div className="rounded-2xl border border-dj-accent/30 bg-dj-accent/[0.08] px-3.5 py-2.5 flex flex-col justify-center gap-1 text-xs">
               <div className="text-dj-accent font-bold">
-                🪔 {L('ଆଜିର ମନ୍ତ୍ର ଓ ଉପଚାର:', 'आज का मंत्र व उपाय:', 'Today Mantra & Remedy:')}
+                {L('ପରମ୍ପରାର ମନ୍ତ୍ର ଓ ପୂଜା:', 'परंपरा का मंत्र व पूजा:', 'Mantra and worship by tradition:')}
               </div>
               <div className="text-dj-text font-semibold">
                 {briefing.mantra[langKey]} • {briefing.remedy[langKey]}
@@ -842,10 +831,10 @@ export const DailyDestinyWidget: React.FC<Props> = ({
                   <span className="text-[0.6875rem] font-black text-dj-text">{formatNumber(d.dateStr.slice(8))}</span>
                   <span
                     className={`text-[0.6875rem] font-black ${
-                      d.score >= 70 ? 'text-dj-good' : d.score >= 48 ? 'text-dj-accent' : 'text-dj-bad'
+                      d.isChandrashtama ? 'text-dj-bad' : d.goodCount >= 2 ? 'text-dj-good' : 'text-dj-accent'
                     }`}
                   >
-                    {formatNumber(d.score)}
+                    {formatNumber(`${d.goodCount}/3`)}
                   </span>
                 </div>
               ))}

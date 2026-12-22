@@ -73,10 +73,9 @@ describe('Kundali PDF books (Dec 2026)', () => {
     // Portrait: all graphs on one page; landscape keeps two.
     expect(ids).toContain('ch5b');
     expect(ids).not.toContain('ch5b_2');
-    expect(html).toContain('data-testid="kundali-bhava-strength-graph"');
+    expect(html).toContain('data-testid="kundali-bhava-lord-graph"');
     const land = pageIds(render('en', 'full', 'landscape'));
-    expect(land).toContain('ch5b_1');
-    expect(land).toContain('ch5b_2');
+    expect(land).toContain('ch5b');
   });
 
   it('covers stay in their own script and use every theme', () => {

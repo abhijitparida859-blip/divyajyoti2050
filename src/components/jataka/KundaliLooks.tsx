@@ -1,4 +1,4 @@
-// Pictures for the three looks of the phone Kundali page (Mandal, Patrika, Rangeen).
+// Look switch of the phone Kundali page and the pictures of the Ratna and Patrika looks (the birth sky is in look/).
 // Every number comes from the chart; nothing here is a reading.
 import React from 'react';
 import { useI18n } from '../../localization/i18n';
@@ -34,9 +34,9 @@ const MONTH_SHORT: Record<Lang, string[]> = {
 };
 
 export const LOOK_LABEL: Record<KundaliLook, Record<Lang, string>> = {
-  mandal: { or: 'ମଣ୍ଡଳ', hi: 'मंडल', en: 'Mandal' },
+  aakash: { or: 'ଜନ୍ମ ଆକାଶ', hi: 'जन्म आकाश', en: 'Birth sky' },
+  ratna: { or: 'ରତ୍ନ ମଣ୍ଡଳ', hi: 'रत्न मंडल', en: 'Gem mandala' },
   patrika: { or: 'ପତ୍ରିକା', hi: 'पत्रिका', en: 'Patrika' },
-  rangeen: { or: 'ରଙ୍ଗୀନ', hi: 'रंगीन', en: 'Colourful' },
 };
 
 /** Three small buttons that change the look of the page; the pick is kept on the phone. */

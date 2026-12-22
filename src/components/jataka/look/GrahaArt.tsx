@@ -71,8 +71,19 @@ const Ball: React.FC<ArtProps & { id: string }> = ({ planet, x, y, r, id }) => (
   </>
 );
 
+/** Outline of the unlit part of the Moon; `phase` = Moon minus Sun, 0-360 (lit on the right while it grows). */
+export function moonShadow(x: number, y: number, r: number, phase: number): string {
+  const e = ((phase % 360) + 360) % 360;
+  const grows = e < 180;
+  const rx = Math.abs(Math.cos((e * Math.PI) / 180)) * r;
+  // Less than half lit: the edge bulges into the lit side
+  const small = e < 90 || e > 270;
+  const dark = grows ? 0 : 1;
+  return `M${x} ${y - r}A${r} ${r} 0 0 ${dark} ${x} ${y + r}A${rx} ${r} 0 0 ${small ? dark : 1 - dark} ${x} ${y - r}z`;
+}
+
 /** The graha as a ball. The glow of the Sun reaches 3 r, the ring of Shani and the tail of Ketu about 3 r. */
-export const GrahaGlobe: React.FC<ArtProps & { glow?: boolean }> = ({ planet, x, y, r, glow = true }) => {
+export const GrahaGlobe: React.FC<ArtProps & { glow?: boolean; /** Moon only: Moon minus Sun in degrees, to show its phase. */ phase?: number }> = ({ planet, x, y, r, glow = true, phase }) => {
   const id = useArtId();
   if (planet === 'Rahu') {
     return (
@@ -122,6 +133,7 @@ export const GrahaGlobe: React.FC<ArtProps & { glow?: boolean }> = ({ planet, x,
         </>
       )}
       <Ball planet={planet} x={x} y={y} r={planet === 'Surya' ? r * 1.15 : r} id={id} />
+      {planet === 'Chandra' && phase !== undefined && <path d={moonShadow(x, y, r + 0.3, phase)} fill="#0b1030" opacity={0.78} />}
     </g>
   );
 };
