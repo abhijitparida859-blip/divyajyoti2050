@@ -35,7 +35,9 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 The cloud session does the next pages (Calendar, Kundali, Services, then prices), following the task table
 in `CLOUD_KAAM.md`. Done so far: Milan with the wedding card and Planner are in `main` (21 Dec 2026).
 `feature/android-16` is built and waits for a test on the owner's phone and their yes.
-The new Panchang first screen "Jeevant Aakash" is built on `feature/panjika-sky` (22 Dec 2026) and waits for the owner's yes.
+The new Panchang first screen "Jeevant Aakash" is in `main` (22 Dec 2026).
+**Owner, 22 Dec 2026: only Panchang and Calendar are final.** Kundali, Milan, Planner, Mala, Dhyan, Palm, Services and
+Settings, with every tool in them, get a design of the same level: open each tool, show design pictures, wait for the pick, build.
 Before launch: find the source and licence of the 22 state photos in `public/textures/shrines` that name none (3D temple), or replace them.
 
 ## Order of work (owner's yes, 20 Dec 2026)
