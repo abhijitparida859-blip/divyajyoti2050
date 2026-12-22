@@ -1,3 +1,4 @@
+import { FRUIT_SHARE } from '../../core/jataka/planetary_avasthas_engine';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -2203,7 +2204,7 @@ export const KundaliPrintView: React.FC<Props> = ({
               <td className="k">{L('ଘାତକ ମାସ / ତିଥି', 'घातक मास / तिथि', 'Ghataka Month/Tithi')}</td><td>{chartData.ghataka.ghatakaMasaLocalized?.[language] ?? chartData.ghataka.ghatakaMasa} • {chartData.ghataka.ghatakaTithiLocalized?.[language] ?? chartData.ghataka.ghatakaTithi}</td>
             </tr>
             <tr>
-              <td className="k">{L('ଘାତକ ନକ୍ଷତ୍ର / ଲଗ୍ନ', 'घातक नक्षत्र / लग्न', 'Ghataka Star/Asc')}</td><td>{chartData.ghataka.ghatakaNakshatraLocalized?.[language] ?? tNakshatra(chartData.ghataka.ghatakaNakshatra as any)} • {tRashi(chartData.ghataka.ghatakaLagna)}</td>
+              <td className="k">{L('ଘାତକ ନକ୍ଷତ୍ର', 'घातक नक्षत्र', 'Ghataka Star')}</td><td>{chartData.ghataka.ghatakaNakshatraLocalized?.[language] ?? tNakshatra(chartData.ghataka.ghatakaNakshatra as any)}</td>
               <td className="k">{L('ଘାତକ ପ୍ରହର', 'घातक प्रहर', 'Ghataka Prahar')}</td><td>{chartData.ghataka.ghatakaPraharLocalized?.[language] ?? chartData.ghataka.ghatakaPrahar}</td>
             </tr>
           </tbody>
@@ -2234,7 +2235,7 @@ export const KundaliPrintView: React.FC<Props> = ({
                 <tr key={g}>
                   <td className="font-bold">{tGraha(g)}</td>
                   <td>{a.baladiName[language]}</td>
-                  <td>{formatNumber(a.fruitPercentage)}%</td>
+                  <td>{FRUIT_SHARE[a.baladiAvastha][language as 'en' | 'hi' | 'or']}</td>
                   <td>{a.deeptadiName[language]}</td>
                   <td>{a.jagradadiName[language]}</td>
                   <td>{a.interpretation[language]}</td>

@@ -71,7 +71,7 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
   {
     id: 'kundali',
     name: { or: 'କୁଣ୍ଡଳୀ', hi: 'कुंडली', en: 'Kundali' },
-    keys: ['divyajyoti_kundali_last_v1', 'divyajyoti_primary_jataka_profile_v1', 'divyajyoti_kundali_pdf_theme'],
+    keys: ['divyajyoti_kundali_last_v1', 'divyajyoti_primary_jataka_profile_v1', 'divyajyoti_kundali_pdf_theme', 'divyajyoti_kundali_look_v1'],
   },
   {
     id: 'milan',

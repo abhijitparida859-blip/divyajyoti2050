@@ -213,9 +213,9 @@ export function calculateVedicRemedies(
           or: `ଶାସ୍ତ୍ରୀୟ ରତ୍ନ ସତର୍କତା: ${pOr} କୁଣ୍ଡଳୀର ${hOrdOr} ଭାବରେ${isDebil ? ' (ନୀଚ ରାଶି)' : ''} ଅବସ୍ଥିତ। ସ୍ଥାୟୀ ଧାରଣ ପୂର୍ବରୁ ୩ ଦିନ ପରୀକ୍ଷା କରନ୍ତୁ କିମ୍ବା ମନ୍ତ୍ର ଓ ରୁଦ୍ରାକ୍ଷ ଉପଚାର କରନ୍ତୁ।`,
         }
       : {
-          en: `Verified Functional Benefic: ${pEn} sits favourably in ${hOrdEn} house — auspicious for lifelong wearing.`,
-          hi: `प्रमाणित शुभ योगकारक: ${pHi} ${hOrdHi} भाव में अनुकूल स्थित हैं — धारण हेतु पूर्णतः शुभ।`,
-          or: `ପ୍ରମାଣିତ ଶୁଭ ଯୋଗକାରକ: ${pOr} ${hOrdOr} ଭାବରେ ଅନୁକୂଳ ସ୍ଥିତ — ଧାରଣ ପାଇଁ ସମ୍ପୂର୍ଣ୍ଣ ଶୁଭ।`,
+          en: `${pEn} is in the ${hOrdEn} house, a good house for it: by tradition this gem suits you.`,
+          hi: `${pHi} ${hOrdHi} भाव में अनुकूल स्थित हैं: परंपरा के अनुसार यह रत्न आपके लिए शुभ माना जाता है।`,
+          or: `${pOr} ${hOrdOr} ଭାବରେ ଅନୁକୂଳ ସ୍ଥିତ: ପରମ୍ପରା ଅନୁସାରେ ଏହି ରତ୍ନ ଆପଣଙ୍କ ପାଇଁ ଶୁଭ ମାନାଯାଏ।`,
         };
 
     return {
@@ -237,21 +237,21 @@ export function calculateVedicRemedies(
   const gemstones: GemstoneRecommendation[] = [
     buildSafeGem(
       'Life',
-      { en: 'Life Stone (Jivana Ratna)', hi: 'जीवन रत्न (आरोग्य व ओज)', or: 'ଜୀବନ ରତ୍ନ (ଆରୋଗ୍ୟ ଓ ତେଜ)' },
+      { en: 'Life Stone (Jivana Ratna, gem of the Lagna lord)', hi: 'जीवन रत्न (लग्नेश का रत्न)', or: 'ଜୀବନ ରତ୍ନ (ଲଗ୍ନେଶଙ୍କ ରତ୍ନ)' },
       lagnaLord,
-      { en: 'Protects vitality, immunizes physical body, and strengthens personal aura.', hi: 'शारीरिक ओज, स्वास्थ्य एवं संपूर्ण जीवन में आत्मबल की वृद्धि।', or: 'ଶରୀରର ଆରୋଗ୍ୟ, ରୋଗ ପ୍ରତିରୋଧକ ଶକ୍ତି ଓ ବ୍ୟକ୍ତିତ୍ୱର ବିକାଶ।' }
+      { en: 'By tradition worn for self-confidence and vigour. It is not a medicine.', hi: 'परंपरा में आत्मबल और ओज के लिए पहना जाता है। यह दवा नहीं है।', or: 'ପରମ୍ପରାରେ ଆତ୍ମବଳ ଓ ତେଜ ପାଇଁ ପିନ୍ଧାଯାଏ। ଏହା ଔଷଧ ନୁହେଁ।' }
     ),
     buildSafeGem(
       'Lucky',
       { en: 'Lucky Stone (Bhagya Ratna)', hi: 'भाग्य रत्न (भाग्य व प्रतिष्ठा)', or: 'ଭାଗ୍ୟ ରତ୍ନ (ଭାଗ୍ୟୋଦୟ ଓ ପ୍ରତିଷ୍ଠା)' },
       h9Lord,
-      { en: 'Activates 9th house bhagya, clears hurdles, and attracts divine grace.', hi: 'भाग्य का पूर्ण सहयोग, उच्च सम्मान एवं ईश्वरीय कृपा का आकर्षण।', or: 'ନବମ ଭାବ ଜାଗ୍ରତ କରି ଭାଗ୍ୟୋଦୟ, ବାଧାମୁକ୍ତି ଓ ସୌଭାଗ୍ୟ ପ୍ରଦାନ।' }
+      { en: 'Gem of the 9th lord: by tradition worn for fortune and grace.', hi: 'नवमेश का रत्न: परंपरा में भाग्य और कृपा के लिए पहना जाता है।', or: 'ନବମେଶଙ୍କ ରତ୍ନ: ପରମ୍ପରାରେ ଭାଗ୍ୟ ଓ କୃପା ପାଇଁ ପିନ୍ଧାଯାଏ।' }
     ),
     buildSafeGem(
       'Benefic',
       { en: 'Benefic Stone (Punya Ratna)', hi: 'पुण्य रत्न (बुद्धि व विद्या)', or: 'ପୁଣ୍ୟ ରତ୍ନ (ବୁଦ୍ଧି ଓ ବିଦ୍ୟା)' },
       h5Lord,
-      { en: 'Enhances cognitive sharpness, creative wisdom, and progeny blessings.', hi: 'तीक्ष्ण प्रज्ञा, पूर्वजन्म पुण्य जागृति एवं संतान सुख।', or: 'ପ୍ରଖର ମେଧାଶକ୍ତି, ଉଚ୍ଚ ବିଦ୍ୟା ଓ ସନ୍ତାନ ସୁଖ ସମୃଦ୍ଧି।' }
+      { en: 'Gem of the 5th lord: by tradition worn for learning and children.', hi: 'पंचमेश का रत्न: परंपरा में विद्या और संतान सुख के लिए पहना जाता है।', or: 'ପଞ୍ଚମେଶଙ୍କ ରତ୍ନ: ପରମ୍ପରାରେ ବିଦ୍ୟା ଓ ସନ୍ତାନ ସୁଖ ପାଇଁ ପିନ୍ଧାଯାଏ।' }
     ),
   ];
 

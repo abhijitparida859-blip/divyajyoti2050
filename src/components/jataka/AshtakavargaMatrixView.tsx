@@ -51,9 +51,9 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
           </h3>
           <p className="text-xs text-dj-muted mt-1">
             {L(
-              '୧୨ ଭାବରେ ୩୩୭ ପ୍ରାମାଣିକ ସର୍ବାଷ୍ଟକବର୍ଗ ବିନ୍ଦୁ • ତ୍ରିକୋଣ ଓ ଏକାଧିପତ୍ୟ ଶୋଧନ ସହିତ',
-              '१२ भावों में ३३७ प्रामाणिक सर्वाष्टकवर्ग बिंदु • त्रिकोण एवं एकाधिपत्य शोधन सहित',
-              'Canonical 337 Sarvashtakavarga Bindus aligned to your 12 Houses with Trikona & Ekadhipatya Shodhana.'
+              '୧୨ ଭାବରେ ୩୩୭ ସର୍ବାଷ୍ଟକବର୍ଗ ବିନ୍ଦୁ • ତ୍ରିକୋଣ ଓ ଏକାଧିପତ୍ୟ ଶୋଧନ ସହିତ',
+              '१२ भावों में ३३७ सर्वाष्टकवर्ग बिंदु • त्रिकोण एवं एकाधिपत्य शोधन सहित',
+              '337 Sarvashtakavarga Bindus aligned to your 12 Houses with Trikona & Ekadhipatya Shodhana.'
             )}
           </p>
         </div>

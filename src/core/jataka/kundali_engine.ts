@@ -694,7 +694,7 @@ export function calculateBirthChart(
 
   // 9. Authentic Avakhada Chakra & Ghataka Warnings
   const avakhada = calculateAvakhadaChakra(typedPlanets.Chandra.longitude, moonSign);
-  const ghataka = calculateGhatakaChakra(moonSign);
+  const ghataka = calculateGhatakaChakra(moonSign, gender);
 
   // 10. 12 Bhavas Comprehensive Predictive Encyclopedia
   const bhavaAnalysis = calculateDetailedBhavaAnalysis(

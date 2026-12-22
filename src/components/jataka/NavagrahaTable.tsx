@@ -108,9 +108,9 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
           <h3 className="text-base sm:text-lg font-bold text-dj-text flex items-center gap-2 font-serif">
             <Award className="w-5 h-5 text-dj-accent" />
             <span>{pick({
-              en: 'Navagraha Real Planetary Sphutas & Astrometric Ledger',
-              hi: 'नवग्रह वास्तविक ग्रह स्फुट एवं खगोलीय सारणी',
-              or: 'ନବଗ୍ରହ ବାସ୍ତବ ଗ୍ରହ ସ୍ଫୁଟ ଓ ଜ୍ୟୋତିଷ ସାରଣୀ'
+              en: 'Navagraha positions (sphuta)',
+              hi: 'नवग्रह स्फुट सारणी',
+              or: 'ନବଗ୍ରହ ସ୍ଫୁଟ ସାରଣୀ'
             })}</span>
           </h3>
           <p className="text-xs text-dj-muted mt-0.5">

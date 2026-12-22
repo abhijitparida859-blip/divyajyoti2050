@@ -249,9 +249,9 @@ export function calculateBhriguNandiNadi(
     combinations,
     karmicMissionSummary: combinations.length > 0
       ? {
-          en: `Bhrigu Nandi Nadi highlights ${combinations.length} genuine planetary confluence(s). Your primary soul mission pivots on synthesizing spiritual integrity with practical leadership.`,
-          hi: `भृगु नंदी नाड़ी के अनुसार आपकी कुंडली में ${combinations.length} वास्तविक ग्रह संबंध सक्रिय हैं। आपका मुख्य उद्देश्य सत्यनिष्ठा और व्यावहारिक कर्म का संतुलन साधना है।`,
-          or: `ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ ଅନୁଯାୟୀ ଆପଣଙ୍କ କୁଣ୍ଡଳୀରେ ${combinations.length} ଟି ପ୍ରକୃତ କାର୍ମିକ ଯୋଗ ସକ୍ରିୟ ଅଛି। ନୈତିକ ଆଦର୍ଶ ଓ ବ୍ୟାବହାରିକ କର୍ମର ସମନ୍ୱୟ ଆପଣଙ୍କ ଜୀବନର ମୁଖ୍ୟ ଉଦ୍ଦେଶ୍ୟ।`
+          en: `Bhrigu Nandi Nadi highlights ${combinations.length} planetary link(s). Your primary soul mission pivots on synthesizing spiritual integrity with practical leadership.`,
+          hi: `भृगु नंदी नाड़ी के अनुसार आपकी कुंडली में ${combinations.length} ग्रह संबंध सक्रिय हैं। आपका मुख्य उद्देश्य सत्यनिष्ठा और व्यावहारिक कर्म का संतुलन साधना है।`,
+          or: `ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ ଅନୁଯାୟୀ ଆପଣଙ୍କ କୁଣ୍ଡଳୀରେ ${combinations.length} ଟି ଗ୍ରହ ସମ୍ବନ୍ଧ ସକ୍ରିୟ ଅଛି। ନୈତିକ ଆଦର୍ଶ ଓ ବ୍ୟାବହାରିକ କର୍ମର ସମନ୍ୱୟ ଆପଣଙ୍କ ଜୀବନର ମୁଖ୍ୟ ଉଦ୍ଦେଶ୍ୟ।`
         }
       : {
           en: 'No major Bhrigu Nandi Nadi conjunctions or trinal confluences appear among the primary karmic pairs; planetary energies operate independently across distinct zodiacal elements.',
