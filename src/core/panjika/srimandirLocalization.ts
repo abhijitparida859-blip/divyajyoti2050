@@ -143,7 +143,7 @@ const BHOGA_I18N: Record<
   36: { ingHi: 'अन्न, मट्ठा/दही, अदरक, करी पत्ता, जीरा', ingEn: 'Cooked rice, churned curd, ginger, curry leaves, cumin', sigHi: 'ग्रीष्म व चंदन यात्रा का शीतल महाप्रसाद।', sigEn: 'Cooling curd-infused rice offered during summer Chandan Yatra.' },
   37: { ingHi: 'कद्दूकस अदरक, दही, सेंधा नमक', ingEn: 'Minced ginger, curd, rock salt', sigHi: 'पाचक व औषधीय गुणयुक्त विशेष रायता।', sigEn: 'Digestive spiced ginger-curd accompaniment.' },
   38: { ingHi: 'कच्चा केला, शुद्ध घी, जीरा', ingEn: 'Raw banana slices, cow ghee, cumin', sigHi: 'शुद्ध घी में सिके हुए कच्चे केले के टुकड़े।', sigEn: 'Crisp raw-banana medallions pan-roasted in pure ghee.' },
-  39: { ingHi: 'देसी रतालू (खम्बा आलू), घी, हल्दी', ingEn: 'Purple yam (Khamba Alu), ghee, turmeric', sigHi: 'कंदमूल का सात्विक व पावन भाजा भोग।', sigEn: 'Sacred temple-approved yam fry in cow ghee.' },
+  39: { ingHi: 'देसी रतालू (खम्बा आलू), घी, हल्दी', ingEn: 'Purple yam (Khamba Alu), ghee, turmeric', sigHi: 'कंदमूल का सात्विक व पावन भाजा भोग।', sigEn: 'Yam fried in cow ghee, offered as bhaja bhoga.' },
   40: { ingHi: 'कच्चा कटहल, शुद्ध घी, मंदिर मसाला', ingEn: 'Tender jackfruit, ghee, temple spices', sigHi: 'वैशाख व ज्येष्ठ मास का विशेष राजभोग।', sigEn: 'Seasonal spring-summer tender jackfruit temple curry.' },
   41: { ingHi: 'सहजन फली, अरबी, राई मसाला', ingEn: 'Drumsticks, taro, mustard-spice paste', sigHi: 'सहजन व अरबी की पारंपरिक सुगंधित सब्जी।', sigEn: 'Aromatic drumstick and taro mustard curry.' },
   42: { ingHi: 'भीगी मूँग दाल पेस्ट, शुद्ध घी', ingEn: 'Soaked moong lentil batter, pure ghee', sigHi: 'शुद्ध घी में तले कुरकुरे मूँग वड़े।', sigEn: 'Crispy golden lentil fritters fried in pure ghee.' },

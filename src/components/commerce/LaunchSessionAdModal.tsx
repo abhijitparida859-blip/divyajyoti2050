@@ -138,9 +138,9 @@ export const LaunchSessionAdModal: React.FC<Props> = ({
             <Crown className="w-3.5 h-3.5 text-amber-400" />
             <span>
               {L(
-                'PRO ନିଅନ୍ତୁ — ୧୦୦% ବିଜ୍ଞାପନ-ମୁକ୍ତ (₹୪୯୯/ବର୍ଷ)',
-                'PRO लें — १००% विज्ञापन-मुक्त (₹४९९/वर्ष)',
-                'Go PRO — 100% Ad-Free Forever'
+                'PRO ନିଅନ୍ତୁ, ବିଜ୍ଞାପନ ନାହିଁ',
+                'PRO लें, कोई विज्ञापन नहीं',
+                'Go PRO, no ads'
               )}
             </span>
           </button>

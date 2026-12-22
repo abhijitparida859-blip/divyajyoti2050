@@ -173,7 +173,7 @@ const RAW_MANTRA_LIBRARY: Mantra[] = [
     sankalpaMudra: { or: 'ଧ୍ୟାନ ମୁଦ୍ରା (ଉତ୍ତର-ପୂର୍ବ ମୁଖ)', hi: 'ध्यान मुद्रा (ईशान या उत्तर मुख)', en: 'Dhyana Mudra (Face North-East)' },
     bestTime: { or: 'ପ୍ରଭାତ, ପ୍ରଦୋଷ କାଳ ଓ ସୋମବାର', hi: 'प्रातः, प्रदोष काल एवं सोमवार', en: 'Brahma Muhurta, Pradosha & Monday' },
     recommendedCount: 108,
-    benefit: { or: 'ଆୟୁର୍ବର୍ଦ୍ଧନ, ଆରୋଗ୍ୟ, ରକ୍ଷା ଓ ନିର୍ଭୟତା', hi: 'आयुर्वृद्धि, आरोग्य, रक्षा एवं निर्भयता', en: 'Healing, longevity, vitality & fearlessness' },
+    benefit: { or: 'ଆୟୁର୍ବର୍ଦ୍ଧନ, ଆରୋଗ୍ୟ, ରକ୍ଷା ଓ ନିର୍ଭୟତା', hi: 'आयुर्वृद्धि, आरोग्य, रक्षा एवं निर्भयता', en: 'Long life, health, protection & fearlessness' },
     text: {
       original: 'ॐ त्र्यम्बकं यजामहे सुगन्धिं पुष्टिवर्धनम्।\nउर्वारुकमिव बन्धनान् मृत्योर्मुक्षीय मामृतात्॥',
       translit: 'Om Tryambakam Yajamahe Sugandhim Pushtivardhanam\nUrvarukamiva Bandhanan Mrityor Mukshiya Maamritat',

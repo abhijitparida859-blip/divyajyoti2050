@@ -423,7 +423,7 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
         L(
           'ଦୈନିକ ପଞ୍ଚାଙ୍ଗ • ଜନ୍ମ କୁଣ୍ଡଳୀ • 3D ହସ୍ତରେଖା • ୧୦୮ ଜପ ମାଳା',
           'दैनिक पंचांग • जन्म कुंडली • 3D हस्तरेखा • १०८ जप माला',
-          'Daily Panchang • 29-Page Kundali • 3D Palm Scan • 108 Mala'
+          'Daily Panchang • Kundali • 3D Palm Scan • 108 Mala'
         ),
         106,
         1194,

@@ -182,7 +182,7 @@ export const KOOTA_MAP: Record<string, Record<Language, string>> = {
   'Vashya': { en: 'Vashya (Mutual Attraction)', hi: 'वश्य (परस्पर आकर्षण)', or: 'ବଶ୍ୟ (ପାରସ୍ପରିକ ଆକର୍ଷଣ)' },
   'Tara': { en: 'Tara (Health & Destiny)', hi: 'तारा (भाग्य एवं स्वास्थ्य)', or: 'ତାରା (ସ୍ୱାସ୍ଥ୍ୟ ଓ ଭାଗ୍ୟ)' },
   'Yoni': { en: 'Yoni (Intimacy & Biology)', hi: 'योनि (जैविक सामंजस्य)', or: 'ଯୋନି (ଦାମ୍ପତ୍ୟ ସୁଖ)' },
-  'Graha Maitri': { en: 'Graha Maitri (Psychological Sync)', hi: 'ग्रह मैत्री (मानसिक मित्रता)', or: 'ଗ୍ରହ ମୈତ୍ରୀ (ମାନସିକ ମେଳ)' },
+  'Graha Maitri': { en: 'Graha Maitri (Friendship of Minds)', hi: 'ग्रह मैत्री (मानसिक मित्रता)', or: 'ଗ୍ରହ ମୈତ୍ରୀ (ମାନସିକ ମେଳ)' },
   'Gana': { en: 'Gana (Temperament)', hi: 'गण (स्वभाव)', or: 'ଗଣ (ସ୍ୱଭାବ ମେଳ)' },
   'Bhakoot': { en: 'Bhakoot (Emotional Wealth)', hi: 'भकूट (पारिवारिक सुख)', or: 'ଭକୂଟ (ପାରିବାରିକ ସମୃଦ୍ଧି)' },
   'Nadi': { en: 'Nadi (Genetic Harmony)', hi: 'नाड़ी (अनुवांशिक संतुलन)', or: 'ନାଡ଼ି (ବଂଶ ବୃଦ୍ଧି ଓ ସ୍ୱାସ୍ଥ୍ୟ)' },
