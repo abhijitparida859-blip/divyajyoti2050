@@ -1339,14 +1339,22 @@ class StudioVedicAlarmEngine {
     const builtin = BUILTIN_RINGTONES.find(r => r.id === ringtoneId);
 
     const first = await this.playRingtoneOnce(ringtoneId, opts);
+    if (isCustom && !first.ok) {
+      // The user's song is gone or cannot be played: an alarm must never stay silent.
+      return this.startAlarmLoop('bell', { volume: opts.volume });
+    }
     if (isCustom || builtin?.isRealAudio) {
       return first;
     }
 
     const intervalMs = Math.round(((builtin?.durationSec || 5.8) + 0.6) * 1000);
-    this.loopInterval = window.setInterval(() => {
+    const loopId = window.setInterval(() => {
+      // playRingtoneOnce() begins with stop(), which would end this loop after its second round.
+      this.loopInterval = null;
       void this.playRingtoneOnce(ringtoneId, { ...opts, loop: false });
+      this.loopInterval = loopId;
     }, intervalMs);
+    this.loopInterval = loopId;
 
     return first;
   }

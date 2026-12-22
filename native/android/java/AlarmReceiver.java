@@ -30,9 +30,9 @@ public class AlarmReceiver extends BroadcastReceiver {
                 AlarmNotifier.showReminder(ctx, alarm);
             } else if (alarm != null) {
                 AlarmStore.remove(ctx, alarm.optString("id"));
-                if (!MainActivity.offerAlarmToPage(ctx, alarm)) {
-                    AlarmNotifier.show(ctx, alarm);
-                }
+                boolean onPage = MainActivity.offerAlarmToPage(ctx, alarm);
+                AlarmStore.noteRing(ctx, alarm, now, onPage || AlarmNotifier.notificationsAllowed(ctx));
+                if (!onPage) AlarmNotifier.show(ctx, alarm);
             }
             AlarmScheduler.scheduleNext(ctx);
             return;

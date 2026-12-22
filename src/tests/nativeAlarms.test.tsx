@@ -158,7 +158,7 @@ describe('bridge', () => {
     const payload = JSON.parse(sent);
     expect(payload.labels.done).toBe('D');
     expect(payload.alarms[0].id).toBe('t1@2026-12-15T06:30');
-    expect(readNativeAlarmStatus()).toEqual({ notifications: false, exact: true, fullScreen: true, scheduled: 3 });
+    expect(readNativeAlarmStatus()).toMatchObject({ notifications: false, exact: true, fullScreen: true, scheduled: 3 });
     expect(takeNativeAlarmActions()).toEqual([{ type: 'done', taskId: 't1', date: '2026-12-14' }]);
   });
 });
@@ -185,7 +185,7 @@ describe('Planner permission card', () => {
     localStorage.setItem('divyajyoti_vedic_tasks', JSON.stringify([task({})]));
     const html = render();
     expect(html).toContain('data-testid="todo-alarm-permission"');
-    expect(html).toContain('ऐप बंद हो तब भी अलार्म बजे');
+    expect(html).toContain('ऐप बंद होने पर अलार्म नहीं बजेगा');
     for (const id of ['notifications', 'exact', 'fullScreen']) expect(html).toContain(`todo-alarm-fix-${id}`);
   });
 
@@ -213,7 +213,7 @@ describe('Android app files', () => {
   });
 
   it('the native sources are the ones kept in native/android and MainActivity has the bridge', () => {
-    for (const f of ['AlarmStore', 'AlarmScheduler', 'AlarmReceiver', 'AlarmNotifier', 'AlarmActivity', 'AlarmBootReceiver']) {
+    for (const f of ['AlarmStore', 'AlarmScheduler', 'AlarmReceiver', 'AlarmNotifier', 'AlarmTone', 'AlarmActivity', 'AlarmBootReceiver']) {
       expect(java(`${f}.java`)).toBe(readFileSync(`native/android/java/${f}.java`, 'utf8'));
     }
     const main = java('MainActivity.java');
@@ -221,6 +221,8 @@ describe('Android app files', () => {
     for (const m of ['setAlarms', 'getStatus', 'takePendingActions', 'requestNotifications', 'openExactAlarmSettings', 'openFullScreenSettings']) {
       expect(main).toContain(`public ${m === 'setAlarms' ? 'boolean' : m === 'getStatus' || m === 'takePendingActions' ? 'String' : 'void'} ${m}(`);
     }
+    expect(main).toContain('setMediaPlaybackRequiresUserGesture(false)');
+    expect(main).toContain('public boolean startTone()');
     expect(java('AlarmScheduler.java')).toContain('setAlarmClock');
     expect(java('AlarmNotifier.java')).toContain('FLAG_INSISTENT');
     expect(existsSync(`${root}/res/drawable/ic_stat_alarm.xml`)).toBe(true);

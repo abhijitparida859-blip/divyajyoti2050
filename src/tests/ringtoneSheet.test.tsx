@@ -83,6 +83,6 @@ describe('Planner alarm sound sheet', () => {
     }
     const planner = read('src/components/todo/SmartVedicTodo.tsx');
     expect(planner).toMatch(/activeAlarmTask && portalToBody\(/);
-    expect(planner).toContain('z-[10060]');
+    expect(planner).toContain('z-[125000]');
   });
 });

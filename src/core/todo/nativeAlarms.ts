@@ -49,6 +49,16 @@ export interface NativeAlarmStatus {
   exact: boolean;
   fullScreen: boolean;
   scheduled: number;
+  /** Phone maker in small letters, to name the right setting. */
+  maker?: string;
+  /** Android itself says the user or the phone restricted this app in the background. */
+  restricted?: boolean;
+  /** The user's own test (AlarmReadySheet): when it was due and when it rang. */
+  testAt?: number;
+  testRangAt?: number;
+  /** The last alarm that did not ring on time: no notification permission, or the phone was off / held the app. */
+  missedAt?: number;
+  missedWhy?: 'blocked' | 'late';
 }
 
 export type NativeAlarmAction =
@@ -63,6 +73,12 @@ interface AndroidAlarmBridge {
   requestNotifications: () => void;
   openExactAlarmSettings: () => void;
   openFullScreenSettings: () => void;
+  /** startTone rings the phone's alarm sound when the media volume may not be heard; true when it rings. */
+  openBackgroundSettings?: () => void;
+  testAlarm?: (title: string, seconds: number) => boolean;
+  clearMissed?: () => void;
+  startTone?: () => boolean;
+  stopTone?: () => void;
 }
 
 export function getAndroidAlarmBridge(): AndroidAlarmBridge | null {
@@ -73,6 +89,23 @@ export function getAndroidAlarmBridge(): AndroidAlarmBridge | null {
 
 export function hasNativeAlarms(): boolean {
   return getAndroidAlarmBridge() !== null;
+}
+
+/** True when the phone rings its own alarm sound, so the page's tune is not needed. */
+export function startNativeAlarmTone(): boolean {
+  try {
+    return getAndroidAlarmBridge()?.startTone?.() === true;
+  } catch {
+    return false;
+  }
+}
+
+export function stopNativeAlarmTone(): void {
+  try {
+    getAndroidAlarmBridge()?.stopTone?.();
+  } catch {
+    /* an older app without this call */
+  }
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -162,6 +195,12 @@ export function readNativeAlarmStatus(): NativeAlarmStatus | null {
       exact: s.exact !== false,
       fullScreen: s.fullScreen !== false,
       scheduled: typeof s.scheduled === 'number' ? s.scheduled : 0,
+      maker: typeof s.maker === 'string' ? s.maker : '',
+      restricted: s.restricted === true,
+      testAt: Number(s.testAt) || 0,
+      testRangAt: Number(s.testRangAt) || 0,
+      missedAt: Number(s.missedAt) || 0,
+      missedWhy: s.missedWhy === 'blocked' ? 'blocked' : 'late',
     };
   } catch {
     return null;

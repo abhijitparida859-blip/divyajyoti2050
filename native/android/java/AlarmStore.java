@@ -149,7 +149,11 @@ final class AlarmStore {
             JSONObject a = all.optJSONObject(i);
             if (a == null) continue;
             long at = a.optLong("at", 0);
-            if (at <= 0 || at < now - graceMs) continue;
+            if (at <= 0 || at < now - graceMs) {
+                // It never went off: the phone was off or had stopped the app.
+                if (at > 0 && !isTest(a)) addMissed(ctx, at, "late");
+                continue;
+            }
             keep.put(a);
             if (best == null || at < best.optLong("at")) best = a;
         }
@@ -167,6 +171,51 @@ final class AlarmStore {
         if (keepRem.length() != rem.length()) prefs(ctx).edit().putString(KEY_REMINDERS, keepRem.toString()).apply();
         return best;
     }
+
+    // What the Planner tells the user about alarms that did not ring, and about the user's own test.
+    static final String TEST_ID = "test@";
+
+    static void setTest(Context ctx, long at) {
+        prefs(ctx).edit().putLong("test_at", at).putLong("test_rang_at", 0L).apply();
+    }
+
+    static void testRang(Context ctx, long now) {
+        prefs(ctx).edit().putLong("test_rang_at", now).apply();
+    }
+
+    static void addMissed(Context ctx, long at, String why) {
+        prefs(ctx).edit().putLong("missed_at", at).putString("missed_why", why).apply();
+    }
+
+    static void clearMissed(Context ctx) {
+        prefs(ctx).edit().remove("missed_at").remove("missed_why").apply();
+    }
+
+    static void putChecks(Context ctx, JSONObject s) throws org.json.JSONException {
+        SharedPreferences p = prefs(ctx);
+        s.put("testAt", p.getLong("test_at", 0L));
+        s.put("testRangAt", p.getLong("test_rang_at", 0L));
+        s.put("missedAt", p.getLong("missed_at", 0L));
+        s.put("missedWhy", p.getString("missed_why", "late"));
+    }
+
+    private static boolean isTest(JSONObject a) {
+        return a.optString("id").startsWith(TEST_ID);
+    }
+
+    /** An alarm goes off now: note a late or a forbidden one, or the time of the user's test. */
+    static void noteRing(Context ctx, JSONObject a, long now, boolean allowed) {
+        long at = a.optLong("at", now);
+        if (isTest(a)) {
+            if (allowed) testRang(ctx, now);
+        } else if (!allowed) {
+            addMissed(ctx, at, "blocked");
+        } else if (now - at > LATE_MS) {
+            addMissed(ctx, at, "late");
+        }
+    }
+
+    private static final long LATE_MS = 3 * 60 * 1000L;
 
     static synchronized void addPendingAction(Context ctx, JSONObject action) {
         try {

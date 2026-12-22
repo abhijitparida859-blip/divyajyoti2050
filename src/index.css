@@ -255,6 +255,13 @@ html[data-dj-motion='calm'] .dj-sky-cloud { animation: none; }
 }
 html[data-dj-motion='calm'] .dj-diya-flame { animation: none; }
 @media (prefers-reduced-motion: reduce) { .dj-diya-flame { animation: none; } }
+
+/* Notes that float over the page step aside while the user types (the keyboard leaves little room). */
+@media (pointer: coarse) {
+  body:has(input:is([type='text'], [type='search'], [type='number'], [type='tel'], [type='email'], :not([type])):focus, textarea:focus) .dj-float-note {
+    visibility: hidden;
+  }
+}
 @media (prefers-reduced-motion: reduce) { .dj-sky-cloud { animation: none; } }
 
 /* First launch (language, place): the morning colours of the welcome screen, whatever the theme.

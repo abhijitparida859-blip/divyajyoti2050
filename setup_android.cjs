@@ -270,6 +270,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     static final String EXTRA_OPEN_TAB = "dj_open_tab";
     private static WeakReference<MainActivity> current = new WeakReference<>(null);
     private boolean pageVisible = false;
+    private long notificationsAskedAt = 0L;
 
     private WebView webView;
     private WebViewAssetLoader assetLoader;
@@ -327,6 +328,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
+        // A Planner alarm must be heard even when the screen was not touched since the app opened.
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setGeolocationEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
@@ -1247,10 +1250,61 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 s.put("fullScreen", AlarmNotifier.fullScreenAllowed(MainActivity.this));
                 s.put("scheduled", AlarmStore.getAlarms(MainActivity.this).length());
                 s.put("reminders", AlarmStore.getReminders(MainActivity.this).length());
+                s.put("maker", String.valueOf(Build.MANUFACTURER).toLowerCase(java.util.Locale.ROOT));
+                android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+                s.put("restricted", Build.VERSION.SDK_INT >= 28 && am != null && am.isBackgroundRestricted());
+                AlarmStore.putChecks(MainActivity.this, s);
                 return s.toString();
             } catch (Exception e) {
                 return "{}";
             }
+        }
+
+        /** The user's own test: a real alarm in a few seconds, so it can be tried with the app closed. */
+        @JavascriptInterface
+        public boolean testAlarm(String title, int seconds) {
+            try {
+                long at = System.currentTimeMillis() + Math.max(5, Math.min(120, seconds)) * 1000L;
+                JSONObject a = new JSONObject();
+                a.put("id", AlarmStore.TEST_ID + at);
+                a.put("taskId", "test");
+                a.put("date", "");
+                a.put("at", at);
+                a.put("title", title == null ? "" : title);
+                a.put("body", "");
+                AlarmStore.setTest(MainActivity.this, at);
+                AlarmStore.add(MainActivity.this, a);
+                AlarmScheduler.scheduleNext(MainActivity.this);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void clearMissed() {
+            AlarmStore.clearMissed(MainActivity.this);
+        }
+
+        /** The phone's "App info" page: there each maker keeps its battery and auto-start switches. */
+        @JavascriptInterface
+        public void openBackgroundSettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public boolean startTone() {
+            return AlarmTone.startIfNeeded(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void stopTone() {
+            AlarmTone.stop();
         }
 
         @JavascriptInterface
@@ -1263,6 +1317,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             runOnUiThread(() -> {
                 if (Build.VERSION.SDK_INT >= 33
                         && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    notificationsAskedAt = System.currentTimeMillis();
                     requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},
                             NOTIFICATION_PERMISSION_REQUEST_CODE);
                 } else {
@@ -1670,12 +1725,16 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             pendingWebAudioRequest = null;
             pendingWebResources = new String[0];
         } else if (requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
+            boolean allowed = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            // After two refusals Android shows no window and answers "no" at once: open the setting.
+            if (!allowed && System.currentTimeMillis() - notificationsAskedAt < 700L) openAppNotificationSettings();
             notifyAlarmStatusChanged();
         }
     }
 
     @Override
     protected void onDestroy() {
+        AlarmTone.stop();
         if (billingClient != null) {
             billingClient.endConnection();
         }
