@@ -617,7 +617,7 @@ export const entitlementService = {
     return this.hasRewardedPass(`jataka_tab:${tabId}`);
   },
 
-  canExportKundaliPdf(mode: 'short' | 'full' | 'year', profileKey: string, year?: number): {
+  canExportKundaliPdf(mode: 'short' | 'full' | 'year' | 'maha', profileKey: string, year?: number): {
     allowed: boolean;
     watermark: boolean;
     via: 'pro' | 'sachet' | 'rewarded' | 'credit' | 'pandit_pack' | 'locked';
@@ -647,6 +647,8 @@ export const entitlementService = {
       }
       return { allowed: false, watermark: false, via: 'locked' };
     }
+    // The great book has no price yet: only PRO and the print pack open it
+    if (mode === 'maha') return { allowed: false, watermark: false, via: 'locked' };
     // mode === 'year'
     const yKey = `${profileKey}|${year || new Date().getFullYear()}`;
     if (s.unlockedYearPdfKeys.includes(yKey) || s.unlockedYearPdfKeys.includes(profileKey)) {

@@ -78,6 +78,8 @@ export interface PosterContent {
   verse: { title: string; sanskrit: string; meaning: string } | null;
   sender: { kicker: string; title: string; sub: string; custom: boolean };
   footer: { title: string; sub: string };
+  /** A quiet occasion (remembrance, Shraddha, eclipse…): no fireworks, kites or colours on the page. */
+  quiet?: boolean;
   /** English state name, for the folk art of the state (may be empty). */
   stateEn?: string;
 }
@@ -99,6 +101,21 @@ export function posterDigits(val: number | string, lang: LangCode): string {
   if (lang === 'or') return formatOdiaNum(s);
   if (lang === 'hi') return s.replace(/\d/g, (d) => HI_DIGITS[Number(d)] ?? d);
   return s;
+}
+
+/** Days that are kept quietly (fasts for the dead, eclipses, days of mourning): nobody is wished a happy one. */
+const SOLEMN = /shrad+h|mahalaya|pitru|pitri|tarpan|amavas|eclipse|grahan|good friday|martyr|shaheed|balidan|punya ?tithi|muharram|ashura|jallianwala/i;
+const JOYFUL = /diwali|deepavali|dipabali|deepabali|kali puja|hariyali|kojagara/i;
+export const isSolemnDay = (nameEn: string): boolean => SOLEMN.test(nameEn) && !JOYFUL.test(nameEn);
+
+/** The words over a festival card: a greeting with the festival's name, or the plain name on a quiet day. */
+export function festivalGreetingTitle(name: string, nameEn: string, lang: LangCode): string {
+  let n = name.replace(/\s*[([][^)\]]*[)\]]\s*/g, ' ').replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').replace(/\s+/g, ' ').replace(/[!।]+$/, '').trim();
+  if (n.length > 30 && /\s[/•|]\s/.test(n)) n = n.split(/\s[/•|]\s/)[0].trim();
+  if (!n || isSolemnDay(nameEn)) return n || name;
+  if (lang === 'or') return /^ଶୁଭ|ଶୁଭେଚ୍ଛା/.test(n) ? n : `${n}ର ହାର୍ଦ୍ଦିକ ଶୁଭେଚ୍ଛା`;
+  if (lang === 'hi') return /शुभकामना|^शुभ /.test(n) ? n : `${n} की हार्दिक शुभकामनाएँ`;
+  return /^happy /i.test(n) ? n : `Happy ${n}!`;
 }
 
 const tr = (lang: LangCode, or: string, hi: string, en: string) => (lang === 'or' ? or : lang === 'hi' ? hi : en);
@@ -125,6 +142,12 @@ function localizedDuration(
   if (lang === 'or') return timing.durationStrOr || timing.durationStrEn || '';
   if (lang === 'hi') return timing.durationStrHi || timing.durationStrEn || '';
   return timing.durationStrEn || '';
+}
+
+/** What stands in a couple's name field until it is typed (never sent: the send step asks for the names first). */
+export function coupleNameHint(occasion: WishOccasionId, who: 1 | 2, lang: LangCode): string {
+  if (occasion === 'anniversary') return who === 1 ? tr(lang, 'ପତିଙ୍କ ନାମ', 'पति का नाम', "Husband's name") : tr(lang, 'ପତ୍ନୀଙ୍କ ନାମ', 'पत्नी का नाम', "Wife's name");
+  return who === 1 ? tr(lang, 'ବରଙ୍କ ନାମ', 'वर का नाम', "Groom's name") : tr(lang, 'କନ୍ୟାଙ୍କ ନାମ', 'वधू का नाम', "Bride's name");
 }
 
 export function buildPosterContent(input: PosterContentInput): PosterContent {
@@ -220,7 +243,7 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
   } else if (customTitle) {
     title = customTitle;
   } else if (autoFest) {
-    title = tr(lang, `ଶୁଭ ${autoFest}`, `${autoFest} की हार्दिक शुभकामनाएँ`, `Happy ${autoFest}!`);
+    title = festivalGreetingTitle(autoFest, dayInfo.festivals[0].nameEn, lang);
   } else if (preset && kind === 'greeting') {
     title = preset.headline[lang];
   } else {
@@ -232,13 +255,13 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
   const couple =
     kind === 'couple'
       ? {
-          p1: (input.partnerOneName || '').trim() || tr(lang, 'ବରଙ୍କ ନାମ', 'वर का नाम', "Groom's name"),
-          p2: (input.partnerTwoName || '').trim() || tr(lang, 'କନ୍ୟାଙ୍କ ନାମ', 'वधू का नाम', "Bride's name"),
+          p1: (input.partnerOneName || '').trim() || coupleNameHint(occasion, 1, lang),
+          p2: (input.partnerTwoName || '').trim() || coupleNameHint(occasion, 2, lang),
           parents: [input.partnerOneParents?.trim(), input.partnerTwoParents?.trim()].filter(Boolean).join('  •  '),
           intro:
             occasion === 'wedding_invite'
               ? tr(lang, 'ଆପଣଙ୍କ ସପରିବାର ଉପସ୍ଥିତି ସବିନୟ କାମନା କରୁଛୁ', 'सपरिवार पधारकर शुभाशीर्वाद प्रदान करें', 'Together with their families')
-              : tr(lang, 'ଅନନ୍ତ ପ୍ରେମ ଓ ସୌଭାଗ୍ୟର ଶୁଭ ବାର୍ଷିକୀ', 'प्रेम एवं सौभाग्य की पावन वर्षगाँठ', 'Celebrating love & togetherness'),
+              : title,
         }
       : null;
 
@@ -252,7 +275,7 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
       : '';
 
   const verseWanted =
-    kind === 'panchang' || occasion === 'gita_suvichar' || Boolean(meta.includeDailyGitaDefault);
+    kind === 'panchang' || occasion === 'gita_suvichar';
   const verse =
     verseWanted && input.shlokaSanskrit
       ? {
@@ -267,11 +290,14 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
   const customName = (input.customSenderName || '').trim();
   const customSub = (input.customSenderSubtitle || '').trim();
   const appName = getOfficialAppBrandName(lang, input.stateEn);
+  const mourning = occasion === 'shraddhanjali';
   const sender = {
-    kicker: kind === 'couple' ? tr(lang, 'ବିନୀତ', 'निवेदक', 'With love') : tr(lang, 'ଶୁଭେଚ୍ଛା ସହିତ', 'शुभेच्छु', 'Warm wishes from'),
+    kicker: mourning ? tr(lang, 'ଶ୍ରଦ୍ଧାଞ୍ଜଳି', 'श्रद्धावनत', 'In loving memory') : kind === 'couple' ? tr(lang, 'ବିନୀତ', 'निवेदक', 'With love') : tr(lang, 'ଶୁଭେଚ୍ଛା ସହିତ', 'शुभेच्छु', 'Warm wishes from'),
     title:
       customName ||
-      (kind === 'couple'
+      (mourning
+        ? tr(lang, 'ପରିବାରବର୍ଗ', 'समस्त परिवार', 'The family')
+        : kind === 'couple'
         ? tr(lang, 'ଆପଣଙ୍କ ଶୁଭେଚ୍ଛୁ ପରିବାର', 'निवेदक परिवार', 'All family members')
         : tr(lang, 'ଆପଣଙ୍କ ଶୁଭେଚ୍ଛୁ ପରିବାର', 'आपका शुभेच्छु परिवार', 'Your well-wishers')),
     sub: customSub || locText,
@@ -300,6 +326,7 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
     smartLine,
     verse,
     sender,
+    quiet: mourning || (occasion === 'festival' && isSolemnDay(`${customTitle} ${dayInfo.festivals[0]?.nameEn ?? ''}`)),
     stateEn: input.stateEn || '',
     footer: {
       title: tr(lang, `${appName} (ମାଗଣା ଆପ୍)`, `${appName} (निःशुल्क ऐप)`, `${appName} (Free App)`),

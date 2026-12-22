@@ -32,9 +32,9 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
           </h3>
           <p className="text-xs text-dj-muted mt-1">
             {pick({
-              en: 'The 249 KP sub-divisions with KP Ayanamsha: Sign Lord, Star Lord, and event-deciding Sub-Lord.',
-              hi: 'KP अयनांश सहित २४९ उप-विभाग: राशि स्वामी, नक्षत्र स्वामी और फल-निर्णायक उप-स्वामी।',
-              or: 'KP ଅୟନାଂଶ ସହିତ ୨୪୯ ଉପ-ବିଭାଗ: ରାଶିପତି, ନକ୍ଷତ୍ରପତି ଓ ଫଳ ନିର୍ଣ୍ଣାୟକ ଉପ-ପତି।'
+              en: 'KP ayanamsha, Placidus cusps and the 249 divisions: Sign Lord, Star Lord and Sub-Lord.',
+              hi: 'KP अयनांश, प्लेसिडस भाव आरंभ और २४९ विभाग: राशि स्वामी, नक्षत्र स्वामी और उप-स्वामी।',
+              or: 'KP ଅୟନାଂଶ, ପ୍ଲାସିଡସ୍ ଭାବ ଆରମ୍ଭ ଓ ୨୪୯ ବିଭାଗ: ରାଶିପତି, ନକ୍ଷତ୍ରପତି ଓ ଉପ-ପତି।'
             })}
           </p>
         </div>
@@ -61,7 +61,7 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
                 : 'text-dj-muted hover:text-dj-text'
             }`}
           >
-            {pick({ en: '12 Cusps', hi: '१२ भाव संधि', or: '୧୨ ଭାବ ସନ୍ଧି' })}
+            {pick({ en: '12 cusps', hi: '१२ भाव आरंभ', or: '୧୨ ଭାବ ଆରମ୍ଭ' })}
           </button>
         </div>
       </div>

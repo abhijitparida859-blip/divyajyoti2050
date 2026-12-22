@@ -7,32 +7,22 @@ import React, { useMemo } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
 import { getDashaPhala } from '../../core/jataka/yearly_forecast_engine';
+import { TRADITION_NOTE } from '../../core/jataka/traditionWords';
 import type { BirthChartData } from '../../types/jataka';
 import { FlowBook, type FlowItem } from '../book/FlowBook';
 
 type Tri = { en: string; hi: string; or: string };
 
-export const GRANTH_CHAPTERS = ['parichay', 'jeevan', 'kshetra', 'bhava', 'dosha', 'nadi', 'ratna'] as const;
+export const GRANTH_CHAPTERS = ['parichay', 'kshetra', 'bhava', 'dosha', 'nadi', 'ratna'] as const;
 export type GranthChapter = (typeof GRANTH_CHAPTERS)[number];
 
 const CHAPTER_TITLE: Record<GranthChapter, Tri> = {
   parichay: { or: 'ଜନ୍ମ ପରିଚୟ', hi: 'जन्म परिचय', en: 'Birth at a glance' },
-  jeevan: { or: 'ଜୀବନ ଫଳ', hi: 'जीवन फल', en: 'Life readings' },
   kshetra: { or: 'ଜୀବନ କ୍ଷେତ୍ର', hi: 'जीवन क्षेत्र', en: 'Areas of life' },
   bhava: { or: '୧୨ ଭାବ', hi: '१२ भाव', en: 'The 12 houses' },
   dosha: { or: 'ଯୋଗ ଓ ଦୋଷ', hi: 'योग व दोष', en: 'Yogas & doshas' },
   nadi: { or: 'ଭୃଗୁ ନାଡ଼ୀ', hi: 'भृगु नाड़ी', en: 'Bhrigu Nadi' },
   ratna: { or: 'ରତ୍ନ', hi: 'रत्न', en: 'Gems' },
-};
-
-const PREDICTION_KEYS = ['personality', 'career', 'wealth', 'relationships', 'health', 'spirituality'] as const;
-const PREDICTION_TITLE: Record<(typeof PREDICTION_KEYS)[number], Tri> = {
-  personality: { or: 'ସ୍ୱଭାବ ଓ ବ୍ୟକ୍ତିତ୍ୱ', hi: 'स्वभाव व व्यक्तित्व', en: 'Nature' },
-  career: { or: 'କର୍ମ ଓ ଆଜୀବିକା', hi: 'कर्म व आजीविका', en: 'Career' },
-  wealth: { or: 'ଧନ', hi: 'धन', en: 'Wealth' },
-  relationships: { or: 'ବିବାହ ଓ ସମ୍ପର୍କ', hi: 'विवाह व संबंध', en: 'Marriage & relations' },
-  health: { or: 'ସ୍ୱାସ୍ଥ୍ୟ', hi: 'स्वास्थ्य', en: 'Health' },
-  spirituality: { or: 'ଆଧ୍ୟାତ୍ମ', hi: 'अध्यात्म', en: 'Spiritual life' },
 };
 
 const Head: React.FC<{ children: React.ReactNode; tag?: React.ReactNode }> = ({ children, tag }) => (
@@ -67,7 +57,7 @@ export function buildGranthItems(
   tx: { tRashi: (s: string) => string; tGraha: (s: string) => string; tNakshatra: (s: string) => string; formatNumber: (n: number | string) => string; padaLabel: string },
   birthLine: string
 ): FlowItem[] {
-  const L = (tri: Tri | undefined) => (tri ? tri[language] || tri.en : '');
+  const L = (tri: Tri | undefined) => (tri ? String(tx.formatNumber(tri[language] || tri.en)) : '');
   const t3 = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const { tRashi, tGraha, tNakshatra, formatNumber } = tx;
   const items: FlowItem[] = [];
@@ -105,35 +95,33 @@ export function buildGranthItems(
     group: 'parichay',
     node: (
       <div>
-        <Head>{t3(`${tGraha(maha)} ମହାଦଶା ଫଳ`, `${tGraha(maha)} महादशा फल`, `${tGraha(maha)} Mahadasha`)}</Head>
+        <Head>{t3(`${tGraha(maha)} ମହାଦଶା`, `${tGraha(maha)} महादशा`, `${tGraha(maha)} Mahadasha`)}</Head>
         <Para>{L(getDashaPhala(maha))}</Para>
       </div>
     ),
   });
 
-  // ── Life readings ──
-  for (const k of PREDICTION_KEYS) {
-    const text = L(chart.predictions?.[k]);
-    if (!text) continue;
-    items.push({ key: `jeevan-${k}`, group: 'jeevan', node: <div><Head>{L(PREDICTION_TITLE[k])}</Head><Para>{text}</Para></div> });
+  if (chart.predictions?.personality) {
+    items.push({
+      key: 'parichay-nature',
+      group: 'parichay',
+      node: <div><Head>{t3('ସ୍ୱଭାବ', 'स्वभाव', 'Nature')}</Head><Para>{L(chart.predictions.personality)}</Para></div>,
+    });
   }
 
   // ── Areas of life ──
   for (const d of chart.lifeDomains?.domains ?? []) {
-    const stars = Math.max(0, Math.min(5, Math.round(d.rating)));
     items.push({
       key: `kshetra-${d.domainId}`,
       group: 'kshetra',
       node: (
         <div>
-          <Head tag={<span aria-label={`${stars}/5`} className="shrink-0 text-sm tracking-tight text-dj-accent-2">{'★'.repeat(stars)}<span className="text-dj-line">{'★'.repeat(5 - stars)}</span></span>}>
-            {L(d.title)}
-          </Head>
+          <Head>{L(d.title)}</Head>
           <Para>{L(d.analysis)}</Para>
           {d.milestoneYears.length > 0 && (
-            <Note label={t3('ଶୁଭ ବୟସ', 'शुभ आयु', 'Good ages')}>{d.milestoneYears.map(y => formatNumber(y)).join(', ')}</Note>
+            <Note label={t3('ଏହି ଗ୍ରହଙ୍କ ଦଶା ଆରମ୍ଭ ବୟସ', 'इन ग्रहों की दशा शुरू होने की आयु', 'Ages at which a dasha of these planets begins')}>{d.milestoneYears.map(y => formatNumber(y)).join(', ')}</Note>
           )}
-          {L(d.strategicRemedy) && <Note label={t3('ଉପଚାର', 'उपाय', 'Remedy')}>{L(d.strategicRemedy)}</Note>}
+          {L(d.strategicRemedy) && <Note label={t3('ପରମ୍ପରାର ପୂଜା', 'परंपरा की पूजा', 'Worship by tradition')}>{L(d.strategicRemedy)}</Note>}
         </div>
       ),
     });
@@ -141,13 +129,12 @@ export function buildGranthItems(
 
   // ── The 12 houses ──
   for (const b of chart.bhavaAnalysis?.bhavas ?? []) {
-    const score = Math.round(b.strengthScore);
     items.push({
       key: `bhava-${b.houseNumber}`,
       group: 'bhava',
       node: (
         <div>
-          <Head tag={<Tag tone={score >= 60 ? 'good' : score < 40 ? 'bad' : 'muted'}>{formatNumber(score)}/{formatNumber(100)}</Tag>}>{L(b.houseName)}</Head>
+          <Head tag={<Tag tone={b.savBindus >= 28 ? 'good' : 'muted'}>{formatNumber(b.savBindus)} {t3('ବିନ୍ଦୁ', 'बिंदु', 'bindus')}</Tag>}>{L(b.houseName)}</Head>
           <p className="text-[0.75rem] leading-snug text-dj-muted">
             {tRashi(b.sign)} • {t3('ସ୍ୱାମୀ', 'स्वामी', 'lord')} {tGraha(b.lord)} • {L(b.keyThemes)}
           </p>
@@ -193,10 +180,10 @@ export function buildGranthItems(
     node: (
       <div>
         <Head tag={<Tag tone={ks.hasDosha && !ks.isCancelled ? 'bad' : 'good'}>{ks.hasDosha ? (ks.isCancelled ? t3('ଭଙ୍ଗ', 'भंग', 'Cancelled') : t3('ଅଛି', 'है', 'Yes')) : t3('ନାହିଁ', 'नहीं', 'No')}</Tag>}>
-          {ks.hasDosha && L(ks.name) ? L(ks.name) : t3('କାଳସର୍ପ ଦୋଷ', 'कालसर्प दोष', 'Kala Sarpa dosha')}
+          {ks.hasDosha && L(ks.name) ? L(ks.name) : t3('କାଳସର୍ପ ଯୋଗ', 'कालसर्प योग', 'Kala Sarpa yoga')}
         </Head>
         <Para>{L(ks.description)}</Para>
-        {ks.hasDosha && L(ks.remedy) && <Note label={t3('ଉପଚାର', 'उपाय', 'Remedy')}>{L(ks.remedy)}</Note>}
+        {ks.hasDosha && L(ks.remedy) && <Note label={t3('ପୂଜା', 'पूजा', 'Worship')}>{L(ks.remedy)}</Note>}
       </div>
     ),
   });
@@ -211,11 +198,12 @@ export function buildGranthItems(
             {t3('ସାଢ଼େସାତୀ', 'साढ़ेसाती', 'Sade Sati')}
           </Head>
           <Para>{L(ss.description)}</Para>
-          {ss.isActive && L(ss.remedy) && <Note label={t3('ଉପଚାର', 'उपाय', 'Remedy')}>{L(ss.remedy)}</Note>}
+          {ss.isActive && L(ss.remedy) && <Note label={t3('ପୂଜା', 'पूजा', 'Worship')}>{L(ss.remedy)}</Note>}
         </div>
       ),
     });
   }
+  items.push({ key: 'dosha-note', group: 'dosha', node: <p className="text-[0.8125rem] leading-snug text-dj-muted">{L(TRADITION_NOTE)}</p> });
   for (const y of chart.yogas ?? []) {
     const typeTag =
       y.type === 'Rajayoga'
@@ -230,7 +218,7 @@ export function buildGranthItems(
         <div>
           <Head tag={typeTag}>{L(y.name)}</Head>
           <Para>{L(y.description)}</Para>
-          {L(y.effect) && <Note label={t3('ଫଳ', 'फल', 'Effect')}>{L(y.effect)}</Note>}
+          {L(y.effect) && <Note label={t3('ପରମ୍ପରାରେ', 'परंपरा में', 'Tradition')}>{L(y.effect)}</Note>}
         </div>
       ),
     });
@@ -243,7 +231,7 @@ export function buildGranthItems(
       items.push({
         key: 'nadi-summary',
         group: 'nadi',
-        node: <div><Head>{t3('ଜୀବନର ଲକ୍ଷ୍ୟ', 'जीवन का लक्ष्य', 'Life mission')}</Head><Para>{L(nadi.karmicMissionSummary)}</Para></div>,
+        node: <div><Head>{t3('ନାଡ଼ୀ ପରମ୍ପରା', 'नाड़ी परंपरा', 'The Nadi tradition')}</Head><Para>{L(nadi.karmicMissionSummary)}</Para></div>,
       });
     }
     nadi.combinations.forEach((c, i) => {
@@ -254,7 +242,7 @@ export function buildGranthItems(
           <div>
             <Head>{L(c.title)}</Head>
             <Para>{L(c.karmicManifestation)}</Para>
-            {L(c.destinyPattern) && <Note label={t3('ଜୀବନ ଧାରା', 'जीवन धारा', 'Pattern')}>{L(c.destinyPattern)}</Note>}
+            {L(c.destinyPattern) && <Note label={t3('ପରମ୍ପରାରେ', 'परंपरा में', 'Tradition')}>{L(c.destinyPattern)}</Note>}
           </div>
         ),
       });

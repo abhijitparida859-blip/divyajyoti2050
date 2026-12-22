@@ -23,16 +23,16 @@ export const NakshatraSacredView: React.FC<Props> = ({ nakshatraSacred }) => {
           <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
             <TreePine className="w-5 h-5 text-dj-good" />
             <span>{pick({
-              en: 'Sacred Nakshatra Lore, Tree & Pada Destiny',
+              en: 'Birth star: tree, deity and quarter',
               hi: 'नक्षत्र वृक्ष, आराध्य देवता एवं पाद विचार',
               or: 'ନକ୍ଷତ୍ର ବୃକ୍ଷ, ଆରାଧ୍ୟ ଦେବତା ଓ ପାଦ ବିଚାର'
             })}</span>
           </h3>
           <p className="text-xs text-dj-muted mt-1">
             {pick({
-              en: 'Astrological bio-resonance through your birth star’s sacred tree, presiding Vedic deity, and quarter destiny.',
-              hi: 'जन्म नक्षत्र के पवित्र वृक्ष, आराध्य वैदिक देवता और पाद फल का शास्त्रीय विश्लेषण।',
-              or: 'ଜନ୍ମ ନକ୍ଷତ୍ରର ପବିତ୍ର ବୃକ୍ଷ, ଆରାଧ୍ୟ ବୈଦିକ ଦେବତା ଓ ପାଦ ଭାଗ୍ୟର ଶାସ୍ତ୍ରୀୟ ବିଶ୍ଳେଷଣ।'
+              en: 'The tree, the deity, the signs and the quarter that tradition names for your birth star.',
+              hi: 'आपके जन्म नक्षत्र के लिए परंपरा में बताए गए वृक्ष, देवता, प्रतीक और चरण।',
+              or: 'ଆପଣଙ୍କ ଜନ୍ମ ନକ୍ଷତ୍ର ପାଇଁ ପରମ୍ପରାରେ କୁହାଯାଇଥିବା ବୃକ୍ଷ, ଦେବତା, ପ୍ରତୀକ ଓ ପାଦ।'
             })}
           </p>
         </div>
@@ -49,7 +49,7 @@ export const NakshatraSacredView: React.FC<Props> = ({ nakshatraSacred }) => {
           <div>
             <div className="flex items-center gap-2 text-dj-good text-xs uppercase font-bold tracking-wider mb-2">
               <TreePine className="w-4 h-4" />
-              <span>{pick({ en: 'Sacred Astrological Tree', hi: 'नक्षत्र वृक्ष', or: 'ନକ୍ଷତ୍ର ବୃକ୍ଷ' })}</span>
+              <span>{pick({ en: 'Tree of the star', hi: 'नक्षत्र वृक्ष', or: 'ନକ୍ଷତ୍ର ବୃକ୍ଷ' })}</span>
             </div>
             <div className="text-lg font-bold text-dj-good mb-0.5 font-serif">
               {treeTitle}
@@ -62,14 +62,6 @@ export const NakshatraSacredView: React.FC<Props> = ({ nakshatraSacred }) => {
             <p className="text-xs text-dj-muted leading-relaxed border-t border-dj-line/80 pt-2.5">
               {nakshatraSacred.sacredTree.spiritualSignificance[language]}
             </p>
-          </div>
-          <div className="bg-dj-good/10 border border-dj-good/20 rounded-xl p-2.5 text-[0.6875rem] text-dj-good">
-            🌱 <b>{pick({ en: 'Shastric Recommendation:', hi: 'शास्त्रीय सुझाव:', or: 'ଶାସ୍ତ୍ରୀୟ ପରାମର୍ଶ:' })}</b>{' '}
-            {pick({
-              en: 'Planting, caring for, or touching this sacred tree on your birth nakshatra dispels planetary afflictions.',
-              hi: 'अपने जन्म नक्षत्र के दिन इस पवित्र वृक्ष का रोपण या सेवा करने से ग्रह दोष शांत होते हैं।',
-              or: 'ଜନ୍ମ ନକ୍ଷତ୍ର ଦିନ ଏହି ପବିତ୍ର ବୃକ୍ଷ ରୋପଣ, ସେବା ବା ସ୍ପର୍ଶ କଲେ ଗ୍ରହ ଦୋଷ ଶାନ୍ତ ହୁଏ।'
-            })}
           </div>
         </div>
 
@@ -93,45 +85,27 @@ export const NakshatraSacredView: React.FC<Props> = ({ nakshatraSacred }) => {
         </div>
       </div>
 
-      {/* Totems & Pada Destiny */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* Symbol & Pada */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Symbol */}
         <div className="bg-dj-surface/80 border border-dj-line rounded-2xl p-4 space-y-1">
           <span className="text-[0.6875rem] uppercase font-bold text-dj-muted block">
-            {pick({ en: 'Cosmic Symbol', hi: 'नक्षत्र प्रतीक', or: 'ନକ୍ଷତ୍ର ପ୍ରତୀକ' })}
+            {pick({ en: 'Symbol', hi: 'नक्षत्र प्रतीक', or: 'ନକ୍ଷତ୍ର ପ୍ରତୀକ' })}
           </span>
           <span className="text-sm font-bold text-dj-text block font-serif">{nakshatraSacred.symbol[language]}</span>
-          <p className="text-[0.6875rem] text-dj-muted">{pick({
-            en: 'Esoteric gateway of the asterism',
-            hi: 'नक्षत्र का गूढ़ आध्यात्मिक चिह्न',
-            or: 'ନକ୍ଷତ୍ରର ଗୂଢ଼ ଆଧ୍ୟାତ୍ମିକ ପ୍ରତୀକ'
-          })}</p>
-        </div>
-
-        {/* Sacred Bird */}
-        <div className="bg-dj-surface/80 border border-dj-line rounded-2xl p-4 space-y-1">
-          <span className="text-[0.6875rem] uppercase font-bold text-dj-muted block">
-            {pick({ en: 'Sacred Bird', hi: 'नक्षत्र पक्षी', or: 'ନକ୍ଷତ୍ର ପକ୍ଷୀ' })}
-          </span>
-          <span className="text-sm font-bold text-dj-text block font-serif">{nakshatraSacred.bird[language]}</span>
-          <p className="text-[0.6875rem] text-dj-muted">{pick({
-            en: 'Air totem & instinctive grace',
-            hi: 'प्राकृतिक संतुलन एवं संवेदनशीलता',
-            or: 'ପ୍ରାକୃତିକ ସନ୍ତୁଳନ ଓ ଶୁଭ ଚିହ୍ନ'
-          })}</p>
         </div>
 
         {/* Pada Destiny Quarter */}
         <div className="bg-dj-surface/80 border border-dj-accent/30 rounded-2xl p-4 space-y-1">
           <span className="text-[0.6875rem] uppercase font-bold text-dj-accent block">
             {pick({
-              en: `Pada ${nakshatraSacred.pada} Soul Path`,
-              hi: `चरण ${formatNumber(nakshatraSacred.pada)} फल विचार`,
-              or: `ପାଦ ${formatNumber(nakshatraSacred.pada)} ଭାଗ୍ୟ ବିଚାର`
+              en: `Quarter ${nakshatraSacred.pada}`,
+              hi: `चरण ${formatNumber(nakshatraSacred.pada)}`,
+              or: `ପାଦ ${formatNumber(nakshatraSacred.pada)}`
             })}
           </span>
           <p className="text-xs text-dj-text leading-relaxed">
-            {nakshatraSacred.padaDestiny[language]}
+            {formatNumber(nakshatraSacred.padaDestiny[language])}
           </p>
         </div>
       </div>

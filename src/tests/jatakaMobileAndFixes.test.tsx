@@ -127,7 +127,7 @@ describe('Jataka Mobile Hub & Audit Bug Fixes', () => {
 
     const chart = calculateBirthChart('Test Native', parseDateTimeWithTimezone('1998-08-15', '06:30:00', 5.5), 19.8135, 85.8312, 'Puri', 'male', 5.5);
     const briefing = buildDailyDestinyBriefing(chart);
-    expect(briefing.score).toBeGreaterThan(0);
+    expect([0, 1, 2, 3]).toContain(briefing.goodCount);
     expect(briefing.wearColor.or).toBeTruthy();
     expect(briefing.wearColor.hi).toBeTruthy();
   });

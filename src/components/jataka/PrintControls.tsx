@@ -6,6 +6,7 @@ import { KundaliPdfTheme, PrintOrientation } from './KundaliPrintView';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { buildProfileKey, entitlementService } from '../../core/commerce/entitlementService';
 import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
@@ -13,6 +14,7 @@ import { fitKundaliPages } from '../../core/ui/sheetFit';
 import {
   FileText,
   BookOpen,
+  Library,
   CalendarDays,
   MessageCircle,
   Send,
@@ -28,7 +30,7 @@ import {
   Store,
 } from 'lucide-react';
 
-export type PrintMode = 'short' | 'full' | 'year';
+export type PrintMode = 'short' | 'full' | 'year' | 'maha';
 type ShareChannel = 'download' | 'share' | 'whatsapp' | 'telegram' | 'gmail';
 
 export interface ShareProfileMeta {
@@ -528,14 +530,16 @@ export const PrintControls: React.FC<Props> = ({
   const sharePdf = () => guardExportAction('share');
 
   const T = {
-    short: L('ସଂକ୍ଷିପ୍ତ (୫P)', 'संक्षिप्त (५P)', 'Short (5P)'),
+    maha: L('ମହା ଗ୍ରନ୍ଥ', 'महा ग्रंथ', 'Great Book'),
+    short: L('ସଂକ୍ଷିପ୍ତ', 'संक्षिप्त', 'Short'),
     full: L('ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ', 'संपूर्ण जीवन', 'Full Life'),
     year: L('ବର୍ଷ', 'वर्ष', 'Year'),
     portrait: L('ଭୂଲମ୍ବ (Portrait)', 'ऊर्ध्वाधर (Portrait)', 'Portrait'),
     landscape: L('ଭୂସମାନ୍ତର (Landscape)', 'क्षैतिज (Landscape)', 'Landscape'),
-    shortHint: L('୫ଟି ରଙ୍ଗୀନ A4 ପୃଷ୍ଠା: କବର, ପଞ୍ଚାଙ୍ଗ, D1/D9, ଦଶା, ଯୋଗ, ବଳ ଓ ଜୀବନ ସାରାଂଶ', '५ रंगीन A4 पृष्ठ: कवर, पंचांग, D1/D9, दशा, योग, बल व भविष्यवाणी', '5 colorful A4 pages: Cover, Panchanga, D1/D9, Dasha, Yogas, Strength & Predictions'),
+    shortHint: L('୬ଟି A4 ପୃଷ୍ଠା: କବର, ପଞ୍ଚାଙ୍ଗ, D1/D9, ଦଶା, ଯୋଗ, ବଳ ଓ ଜୀବନର କ୍ଷେତ୍ର', '६ A4 पृष्ठ: कवर, पंचांग, D1/D9, दशा, योग, बल व जीवन के क्षेत्र', '6 A4 pages: cover, Panchang, D1/D9, dasha, yogas, strength and areas of life'),
     fullHint: L('ସମ୍ପୂର୍ଣ୍ଣ ୧୨୦-ବର୍ଷ ଜୀବନ ଦଶା ରୋଡମ୍ୟାପ୍ + ୧୮ ଅଧ୍ୟାୟ + SVG ଗ୍ରାଫ୍ + ୩୬୫-ଦିନ ଫଳ', 'संपूर्ण १२०-वर्ष जीवन दशा रोडमैप + १८ अध्याय + SVG ग्राफ + ३६५-दिन फल', 'Complete 120-Year Lifetime Roadmap + 18 chapters + SVG graphs + 365-day Varshaphala'),
     yearHint: (y: number) => L(`ସନ୍ ${formatNumber(y)}ର ତାଜିକ ମୁନ୍ଥା, ପ୍ରତିଦିନର ରଙ୍ଗ, ଶୁଭ ସମୟ, କରଣୀୟ/ବର୍ଜନୀୟ ଓ ଉପାୟ`, `सन् ${formatNumber(y)} की ताजिक मुंथा व हर दिन का रंग, शुभ समय, क्या करें/न करें`, `${y} Tajika Muntha & daily dress color, Abhijit, Rahu Kaal, Do/Avoid & remedies`),
+    mahaHint: L('୧୨ ଅଧ୍ୟାୟ: ପ୍ରତି ଫଳ ସହ ପୁରୁଣା ପୁସ୍ତକର ଅଧ୍ୟାୟ, ଶ୍ଳୋକ ଓ ପୃଷ୍ଠା; ୧୬ ବର୍ଗ ଚକ୍ର, ସବୁ ଦଶା, ୧୦୦ ବର୍ଷର ଶନି ଓ ଗୁରୁ', '१२ अध्याय: हर फल के साथ पुरानी पुस्तक का अध्याय, श्लोक और पृष्ठ; १६ वर्ग चक्र, सभी दशाएँ, १०० वर्ष के शनि और गुरु', '12 chapters: each reading with chapter, verse and page of the old book; 16 divisional charts, every dasha, Shani and Guru for 100 years'),
     more: L('ଅଧିକ', 'अधिक', 'More'),
     pdfDl: L('A4 PDF ଡାଉନଲୋଡ୍', 'A4 PDF डाउनलोड', 'Download A4 PDF'),
     pdfShare: L('PDF ସେୟାର', 'PDF शेयर', 'Share PDF'),
@@ -550,6 +554,8 @@ export const PrintControls: React.FC<Props> = ({
     { id: 'short', icon: FileText, label: T.short, hint: T.shortHint },
     { id: 'full', icon: BookOpen, label: T.full, hint: T.fullHint },
     { id: 'year', icon: CalendarDays, label: T.year, hint: T.yearHint(year) },
+    // Its price is not decided yet: while things are sold it is not offered at all
+    ...(isAppAllFree() ? [{ id: 'maha' as const, icon: Library, label: T.maha, hint: T.mahaHint }] : []),
   ];
 
   const pill = (active: boolean) =>

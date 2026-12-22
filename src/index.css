@@ -246,6 +246,15 @@ html[data-dj-sky='top'] [data-testid='app-sticky-header'] > header {
 .dj-sky-cloud { animation: dj-cloud-drift 100s ease-in-out infinite alternate; }
 @keyframes dj-cloud-drift { from { transform: translateX(-16%); } to { transform: translateX(24%); } }
 html[data-dj-motion='calm'] .dj-sky-cloud { animation: none; }
+/* Flame of the small lamps on the support page */
+.dj-diya-flame { transform-box: view-box; transform-origin: 0 0; animation: dj-diya-flame 2.6s ease-in-out infinite; }
+@keyframes dj-diya-flame {
+  0%, 100% { transform: scale(1, 1); }
+  35% { transform: scale(0.94, 1.1) skewX(-3deg); }
+  70% { transform: scale(1.05, 0.94) skewX(3deg); }
+}
+html[data-dj-motion='calm'] .dj-diya-flame { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dj-diya-flame { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .dj-sky-cloud { animation: none; } }
 
 /* No rubber-band / pull bounce past the ends of the page: it only showed an empty band. */
@@ -780,8 +789,8 @@ select optgroup {
 
 .kundali-page-border-frame {
   border: 2px solid #991b1b;
-  outline: 1.2px solid #d97706;
-  outline-offset: -5px;
+  position: relative;
+  --book-line: #d97706;
   border-radius: 8px;
   padding: 10px 14px 8px;
   flex: 1;
@@ -792,6 +801,8 @@ select optgroup {
   background: linear-gradient(180deg, #fffdf9 0%, #ffffff 42%, #fffdf7 100%);
   overflow: hidden;
 }
+/* The gold line inside the frame: an outline is not drawn in the PDF */
+.kundali-page-border-frame::after { content: ''; position: absolute; inset: 2px; border: 1px solid var(--book-line); border-radius: 5px; pointer-events: none; }
 
 .kundali-page-content-fit {
   transform-origin: top left;
@@ -811,7 +822,8 @@ select optgroup {
   flex-direction: column;
 }
 /* Front cover of the Kundali book: the cover draws its own frame, no page number. */
-.kundali-report-sheet .kundali-sheet-page[data-page-id="front"] .kundali-page-border-frame { padding: 0; border: none; outline: none; background: transparent; }
+.kundali-report-sheet .kundali-sheet-page[data-page-id="front"] .kundali-page-border-frame { padding: 0; border: none; background: transparent; }
+.kundali-sheet-page[data-page-id="front"] .kundali-page-border-frame::after { display: none; }
 .kundali-sheet-page[data-page-id="front"] .kundali-page-footer { display: none; }
 .kundali-sheet-page[data-page-id="front"] .kundali-page-inner { flex: 1; height: 100%; min-height: 0; display: flex; flex-direction: column; }
 /* Contents page of the whole-life book: chapter ...... page */
@@ -873,12 +885,14 @@ select optgroup {
   max-height: 225px;
 }
 
-.book-cover-inner { border: 3px double #991b1b; padding: 12px 16px; text-align: center; width: 100%; height: 100%; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.5px #d97706; background: linear-gradient(180deg, #fffbeb 0%, #ffffff 34%, #fff8eb 72%, #fef3c766 100%); border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; overflow: hidden; }
+.book-cover-inner { border: 3px double #991b1b; padding: 12px 16px; text-align: center; width: 100%; height: 100%; background: linear-gradient(180deg, #fffbeb 0%, #ffffff 34%, #fff8eb 72%, #fef3c766 100%); border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; overflow: hidden; }
 .book-title { font-size: 17.5px; font-weight: 900; color: #7c1d18; margin-top: 2px; line-height: 1.3; letter-spacing: 0.01em; overflow-wrap: anywhere; }
 .book-rule { height: 0; border-top: 1.5px solid #b45309; border-bottom: 1px solid #d97706; padding-top: 2px; margin: 3px 4%; }
 .book-cover-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px 9px; margin-top: 2px; font-size: 10.5px; text-align: left; }
 .book-cover-grid > div { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
 .book-chapter-head { text-align: center; font-size: 12.2px; font-weight: 900; color: #fffbeb; background: linear-gradient(90deg, #7c1d18 0%, #9a2a16 55%, #b45309 100%); border: 1.5px solid #d97706; border-bottom: 2.5px solid #f59e0b; border-radius: 5px; padding: 5px 12px 6px; margin-bottom: 6px; line-height: 1.36; overflow-wrap: anywhere; word-break: break-word; }
+/* Painted head of a chapter (ChapterHead); a second chapter on a page keeps its distance */
+* + .book-head-art { margin-top: 11px; }
 .book-ch-indigo { background: linear-gradient(90deg, #1e1b4b 0%, #3730a3 55%, #4f46e5 100%) !important; border-color: #818cf8 !important; border-bottom-color: #6366f1 !important; }
 .book-ch-emerald { background: linear-gradient(90deg, #064e3b 0%, #047857 55%, #0d9488 100%) !important; border-color: #34d399 !important; border-bottom-color: #10b981 !important; }
 .book-ch-violet { background: linear-gradient(90deg, #581c87 0%, #7e22ce 55%, #9333ea 100%) !important; border-color: #c084fc !important; border-bottom-color: #a855f7 !important; }
@@ -892,6 +906,9 @@ select optgroup {
 .book-table tr { page-break-inside: avoid; break-inside: avoid; }
 .book-table tr:nth-child(even) td { background: #fdfaf3; }
 .book-table th, .book-table td { overflow-wrap: anywhere; word-break: break-word; line-height: 1.36; vertical-align: middle; max-width: 100%; }
+/* Narrow columns of short names: a word is never broken in the middle */
+.book-tight td { padding-left: 1.5px !important; padding-right: 1.5px !important; }
+.book-whole th, .book-whole td { word-break: normal; overflow-wrap: normal; }
 .book-table th { background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%); color: #78350f; border: 1px solid #b45309; padding: 4.5px 6px 6px; text-align: left; font-size: 9.2px; font-weight: 800; }
 .book-table td { border: 1px solid #cbd5e1; padding: 4px 6px 5.5px; color: #1c1917; }
 .book-table td.k { background: #fef9ec; font-weight: 700; color: #78350f; }
@@ -900,7 +917,6 @@ select optgroup {
 .book-days td { font-size: 7.7px; line-height: 1.24; padding: 2.5px 4px 3.5px; }
 .book-note { font-size: 9.8px; line-height: 1.42; background: linear-gradient(90deg, #fffdf5 0%, #fef9e7 100%); border: 1px solid #fcd34d; border-left: 3.5px solid #d97706; padding: 5px 9px 6px; margin: 4px 0; border-radius: 5px; color: #292524; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
 .book-disclaimer { font-size: 8px; line-height: 1.36; padding: 5px 8px; margin-top: 6px; border-radius: 5px; background: #faf7f0; border: 1px solid #d6c7a1; color: #44403c; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; text-align: left; }
-.book-month-head { font-size: 11px; font-weight: 900; color: #fffbeb; background: linear-gradient(90deg, #0f766e 0%, #0d9488 60%, #b45309 100%); border: 1px solid #0f766e; border-radius: 5px; padding: 4px 9px 5px; margin-bottom: 4px; overflow-wrap: anywhere; }
 .k-pill-exc { display: inline-block; padding: 0.5px 4px 2.5px; border-radius: 4px; background: #ecfdf5; color: #047857; border: 1px solid #6ee7b7; font-weight: 800; }
 .k-pill-good { display: inline-block; padding: 0.5px 4px 2.5px; border-radius: 4px; background: #eff6ff; color: #0369a1; border: 1px solid #93c5fd; font-weight: 800; }
 .k-pill-avg { display: inline-block; padding: 0.5px 4px 2.5px; border-radius: 4px; background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; font-weight: 800; }
@@ -908,12 +924,18 @@ select optgroup {
 .k-pill-avoid { display: inline-block; padding: 0.5px 4px 2.5px; border-radius: 4px; background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; font-weight: 800; }
 /* Chart gallery (pure SVG) — screen grid + print book layout */
 .book-charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 4px 0; }
-.kundali-orient-landscape .book-charts-grid { grid-template-columns: repeat(2, 1fr); gap: 8px 10px; }
+.kundali-orient-landscape .book-charts-grid { grid-template-columns: repeat(3, 1fr); gap: 8px 10px; }
 .book-chart-box { border: 1px solid #d97706; border-radius: 6px; padding: 7px 9px; background: #fffdf7; }
+/* One page of graphs: a height of their own, or they would grow with the width when the page is fitted */
+.book-graphs-page .book-chart-box svg { max-height: 236px; }
+.kundali-orient-landscape .book-graphs-page .book-chart-box svg { max-height: 172px; }
 .book-chart-title { font-size: 10.8px; font-weight: 800; color: #92400e; border-bottom: 1px dotted #d6d3d1; padding-bottom: 3px; margin-bottom: 3px; }
 .book-chart-sub { font-size: 8.5px; color: #57534e; margin-bottom: 3px; }
+.kundali-chouka-mini[data-east] { display: block; position: relative; }
 .chouka-cell { border: 1px solid #d6d3d1; padding: 3.5px 5px; display: flex; flex-direction: column; justify-content: flex-start; gap: 1.5px; background: #fffdf7; overflow: hidden; min-height: 0; }
 .chouka-meta { font-size: 8px; font-weight: 800; color: #92400e; border-bottom: 1px dotted #d6d3d1; padding-bottom: 1.5px; margin-bottom: 1px; line-height: 1.24; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chouka-small .chouka-cell { padding: 2px 3px; gap: 0.5px; }
+.chouka-small .chouka-meta { font-size: 7.2px; }
 .chouka-planets { font-size: 8.8px; font-weight: 700; color: #1c1917; line-height: 1.24; overflow-wrap: anywhere; }
 .chouka-center { grid-row: 2 / span 2; grid-column: 2 / span 2; border: 1.5px solid #b45309; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px 6px; }
 .kundali-scroll-viewport { overflow-x: hidden; width: 100%; max-width: 100%; -webkit-overflow-scrolling: touch; }
@@ -923,12 +945,11 @@ select optgroup {
 /* Theme 2: Kashi Saffron & Haldi (काशी केसर व हल्दी) */
 .kundali-report-sheet[data-kundali-theme="kashi_saffron"] .kundali-page-border-frame {
   border-color: #c2410c;
-  outline-color: #f59e0b;
+  --book-line: #f59e0b;
   background: linear-gradient(180deg, #fff7ed 0%, #ffffff 44%, #fffbeb 100%);
 }
 .kundali-report-sheet[data-kundali-theme="kashi_saffron"] .book-cover-inner {
   border-color: #c2410c;
-  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.5px #f59e0b;
   background: linear-gradient(180deg, #ffedd5 0%, #ffffff 36%, #fff7ed 75%, #fef3c780 100%);
 }
 .kundali-report-sheet[data-kundali-theme="kashi_saffron"] .book-title { color: #9a3412; }
@@ -955,12 +976,11 @@ select optgroup {
 /* Theme 3: Royal Indigo & Gold (राजदरबार नीलम व स्वर्ण) */
 .kundali-report-sheet[data-kundali-theme="royal_indigo"] .kundali-page-border-frame {
   border-color: #1e3a8a;
-  outline-color: #d97706;
+  --book-line: #d97706;
   background: linear-gradient(180deg, #f8fafc 0%, #ffffff 44%, #eff6ff 100%);
 }
 .kundali-report-sheet[data-kundali-theme="royal_indigo"] .book-cover-inner {
   border-color: #1e3a8a;
-  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.5px #d97706;
   background: linear-gradient(180deg, #eef2ff 0%, #ffffff 38%, #f8fafc 74%, #fef3c766 100%);
 }
 .kundali-report-sheet[data-kundali-theme="royal_indigo"] .book-title { color: #1e1b4b; }
@@ -987,12 +1007,11 @@ select optgroup {
 /* Theme 4: Ivory Maroon Luxury / Ink-Saver (शाही आइवरी व मैरून) */
 .kundali-report-sheet[data-kundali-theme="ivory_maroon"] .kundali-page-border-frame {
   border-color: #7f1d1d;
-  outline-color: #a16207;
+  --book-line: #a16207;
   background: #ffffff;
 }
 .kundali-report-sheet[data-kundali-theme="ivory_maroon"] .book-cover-inner {
   border-color: #7f1d1d;
-  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px #a16207;
   background: #fffdf9;
 }
 .kundali-report-sheet[data-kundali-theme="ivory_maroon"] .book-title { color: #450a0a; }
@@ -2259,42 +2278,146 @@ html[data-dj-motion='calm'] .dj-diya-spark { animation: none; }
   min-width: 2.75rem;
 }
 
-/* Kundali page looks (22 Dec 2026, owner's choice: Mandal default, Patrika, Rangeen). */
-/* Patrika: a cream horoscope paper with red ink in every theme, like a printed patrika; the dj colours
-   are reset inside it, so the chart card and chips drawn inside take paper colours. */
-.dj-patrika {
-  --dj-bg: 250 240 214;
-  --dj-surface: 255 250 238;
-  --dj-surface-2: 251 238 210;
-  --dj-line: 196 146 84;
-  --dj-text: 66 14 14;
-  --dj-muted: 120 52 18;
-  --dj-accent: 159 18 57;
-  --dj-accent-2: 180 83 9;
-  --dj-on-accent: 255 247 237;
-  --dj-good: 4 98 70;
-  --dj-bad: 159 18 57;
-  --dj-info: 3 105 161;
-  --dj-pink: 162 20 80;
+/* Kundali page looks (22 Dec 2026, owner's choice): birth sky (default), gem mandala, patrika. */
+/* Birth sky: a tool lies on the night sky; its picture is on the sky, its text on a sheet in the theme's colours. */
+.dj-night-screen {
+  background-color: #0b1236;
+  background-image:
+    radial-gradient(1.2px 1.2px at 22px 34px, #fff, transparent 100%),
+    radial-gradient(1px 1px at 96px 118px, rgb(255 255 255 / 0.8), transparent 100%),
+    radial-gradient(1.4px 1.4px at 158px 66px, rgb(255 236 190 / 0.9), transparent 100%),
+    radial-gradient(1px 1px at 202px 172px, rgb(255 255 255 / 0.7), transparent 100%),
+    radial-gradient(1.1px 1.1px at 58px 206px, rgb(255 255 255 / 0.75), transparent 100%),
+    linear-gradient(180deg, #0b1236 0, #2a2463 24rem, #6b3f6e 40rem);
+  background-size: 233px 233px, 233px 233px, 233px 233px, 233px 233px, 233px 233px, auto;
+}
+.dj-night-screen > [data-detail-bar] {
+  --dj-text: 255 255 255;
+  --dj-muted: 214 216 246;
+  color: #fff;
+  background: transparent;
+  border-color: transparent;
+}
+.dj-night-screen .dj-hub-row { background: #0f1740; border-color: rgb(255 255 255 / 0.12); }
+.dj-night-screen .dj-hub-row .dj-hub-chip { background: rgb(255 255 255 / 0.1); border-color: rgb(255 255 255 / 0.28); color: #fff; }
+.dj-night-screen .dj-hub-row .dj-hub-chip[aria-current='true'] { background: #ffdf97; border-color: #ffdf97; color: #2a1a05; box-shadow: none; }
+.dj-night-sheet {
+  margin: 0.75rem -0.75rem calc(-1 * max(1.5rem, env(safe-area-inset-bottom)));
+  padding: 1rem 0.75rem max(1.5rem, env(safe-area-inset-bottom));
+  min-height: 60vh;
+  border-radius: 1.75rem 1.75rem 0 0;
+  background: rgb(var(--dj-bg));
+  box-shadow: 0 -8px 26px rgb(5 5 30 / 0.4);
+}
+/* The heavy display letters are hard to read at card size */
+.dj-night-sheet .font-serif { font-family: inherit; font-weight: 700; }
+@media (min-width: 720px) { .dj-night-sheet { margin-left: 0; margin-right: 0; } }
+/* Ratna Mandal: velvet and gold in every theme; the dj colours are set again inside it, so every card, chart and
+   button drawn there takes the same colours. */
+.dj-ratna {
+  --dj-bg: 34 5 18;
+  --dj-surface: 60 12 34;
+  --dj-surface-2: 80 20 48;
+  --dj-line: 146 98 48;
+  --dj-text: 255 241 208;
+  --dj-muted: 230 200 164;
+  --dj-accent: 255 214 124;
+  --dj-accent-2: 232 172 70;
+  --dj-on-accent: 47 7 25;
+  --dj-danger: 255 150 130;
+  --dj-good: 120 222 168;
+  --dj-bad: 255 148 148;
+  --dj-info: 158 198 255;
+  --dj-pink: 255 160 205;
+  --dj-star: 255 226 150;
   color: rgb(var(--dj-text));
 }
-.dj-patrika-paper {
-  background-color: rgb(var(--dj-surface));
-  background-image:
-    radial-gradient(130% 90% at 50% 40%, rgb(var(--dj-surface)), rgb(var(--dj-surface-2)) 85%),
-    radial-gradient(rgb(var(--dj-line) / 0.18) 1px, transparent 1px);
-  background-size: auto, 14px 14px;
-  border: 3px double rgb(180 83 9 / 0.85);
+.dj-ratna-velvet {
+  background-color: #22050f;
+  background-image: radial-gradient(120% 34rem at 50% 12rem, #5a1030 0, #2f0719 60%, #22050f 100%);
+  background-repeat: no-repeat;
 }
-.dj-patrika-seal {
-  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.25), transparent 50%), var(--seal);
-  color: #fff7ed;
+.dj-gold-card {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(160deg, #4a0d27, #240513) padding-box,
+    linear-gradient(135deg, #fff0b0, #a8691a 40%, #5a340c 60%, #f3d37d) border-box;
+  box-shadow: 0 6px 16px rgb(10 0 5 / 0.35);
 }
-/* Bright option tiles of the Mandal and Rangeen looks: fixed colours with white text, readable in every theme. */
-.dj-look-tile { color: #fff; }
-.dj-look-tile-janma { background: linear-gradient(150deg, #9a3412, #f97316 140%); }
-.dj-look-tile-chakra { background: linear-gradient(150deg, #854d0e, #eab308 150%); }
-.dj-look-tile-bal { background: linear-gradient(150deg, #075985, #0ea5e9 150%); }
-.dj-look-tile-dasha { background: linear-gradient(150deg, #065f46, #10b981 150%); }
-.dj-look-tile-phal { background: linear-gradient(150deg, #581c87, #a855f7 150%); }
-.dj-look-tile-upay { background: linear-gradient(150deg, #9f1239, #f43f5e 150%); }
+.dj-gold-line { border: 1.5px solid #c98f3a; background: #3d0a20; }
+.dj-ratna-screen > [data-detail-bar] { background: transparent; border-color: rgb(201 143 58 / 0.45); }
+.dj-ratna-screen .dj-hub-row { background: #3a0a1f; border-color: rgb(201 143 58 / 0.45); }
+.dj-ratna-screen .dj-hub-row .dj-hub-chip { background: #2a0615; border-color: #a8752a; color: #ffeec2; }
+.dj-ratna-screen .dj-hub-row .dj-hub-chip[aria-current='true'] { background: linear-gradient(135deg, #fff0b0, #dca23f); border-color: #ffe9a8; color: #2f0719; box-shadow: none; }
+/* The pictures of the tools (ToolArt.tsx) take their dark parts from here */
+.dj-ratna-screen { --ta-panel: #3d0a20; --ta-edge: #1c0410; --ta-soft: #f0d3a4; --ta-gold: #ffdf97; --ta-star: #f3cf86; }
+.dj-ratna .font-serif { font-family: inherit; font-weight: 700; }
+/* The petals round the wheel turn once in four minutes */
+.dj-ratna-petals { animation: dj-ratna-turn 240s linear infinite; transform-origin: 50% 50%; }
+@keyframes dj-ratna-turn { to { transform: rotate(360deg); } }
+html[data-dj-motion='calm'] .dj-ratna-petals, html[data-dj-3d='lite'] .dj-ratna-petals { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dj-ratna-petals { animation: none; } }
+/* Chitrit Patrika: painted paper with red ink in every theme; the dj colours are set again inside it, so the
+   charts, cards and buttons drawn there take paper colours. The border, garland and band are drawn by the app. */
+.dj-patrika {
+  --dj-bg: 253 243 215;
+  --dj-surface: 255 250 240;
+  --dj-surface-2: 251 236 200;
+  --dj-line: 190 138 78;
+  --dj-text: 74 26 12;
+  --dj-muted: 116 54 22;
+  --dj-accent: 156 28 20;
+  --dj-accent-2: 176 66 12;
+  --dj-on-accent: 255 246 220;
+  --dj-danger: 156 28 20;
+  --dj-good: 26 94 71;
+  --dj-bad: 168 24 40;
+  --dj-info: 24 84 140;
+  --dj-pink: 162 20 80;
+  --dj-star: 176 112 12;
+  color: rgb(var(--dj-text));
+}
+.dj-patrika-cloth { background-color: #6f120d; }
+.dj-patrika-frame {
+  border: 1.25rem solid #9c1c14;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='66' height='66'%3E%3Cpath fill='%239c1c14' d='M0 0H66V66H0z'/%3E%3Cpath d='M1 1H65V65H1z' fill='none' stroke='%23e0a02c' stroke-width='2'/%3E%3Cpath d='M21 21H45V45H21z' fill='%23fff4d6' stroke='%23e0a02c' stroke-width='2'/%3E%3Cg transform='translate(11 11) scale(0.92)'%3E%3Cpath transform='rotate(0)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(60)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(120)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(180)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(240)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(300)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Ccircle r='1.9' fill='%23f0b429'/%3E%3C/g%3E%3Cg transform='translate(11 33) scale(0.92)'%3E%3Cpath transform='rotate(0)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(60)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(120)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(180)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(240)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(300)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Ccircle r='1.9' fill='%23f0b429'/%3E%3C/g%3E%3Cg transform='translate(11 55) scale(0.92)'%3E%3Cpath transform='rotate(0)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(60)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(120)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(180)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(240)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(300)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Ccircle r='1.9' fill='%23f0b429'/%3E%3C/g%3E%3Cg transform='translate(33 11) scale(0.92)'%3E%3Cpath transform='rotate(0)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(60)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(120)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(180)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(240)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(300)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Ccircle r='1.9' fill='%23f0b429'/%3E%3C/g%3E%3Cg transform='translate(33 55) scale(0.92)'%3E%3Cpath transform='rotate(0)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(60)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(120)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(180)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(240)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(300)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Ccircle r='1.9' fill='%23f0b429'/%3E%3C/g%3E%3Cg transform='translate(55 11) scale(0.92)'%3E%3Cpath transform='rotate(0)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(60)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(120)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(180)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(240)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(300)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Ccircle r='1.9' fill='%23f0b429'/%3E%3C/g%3E%3Cg transform='translate(55 33) scale(0.92)'%3E%3Cpath transform='rotate(0)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(60)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(120)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(180)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(240)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(300)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Ccircle r='1.9' fill='%23f0b429'/%3E%3C/g%3E%3Cg transform='translate(55 55) scale(0.92)'%3E%3Cpath transform='rotate(0)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(60)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(120)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(180)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(240)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(300)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Ccircle r='1.9' fill='%23f0b429'/%3E%3C/g%3E%3C/svg%3E") 22 / 1.25rem / 0 round;
+  background: radial-gradient(90% 60rem at 50% 30rem, #fff8e4, #f8e6bb 80%, #efd29a) padding-box;
+  box-shadow: inset 0 0 0 3px #f6e1b0, inset 0 0 0 4.5px #1f6b52;
+}
+@media (min-width: 720px) { .dj-patrika-frame { border-width: 1.75rem; border-image-width: 1.75rem; } }
+.dj-patrika-toran { height: 2.75rem; margin: 5px 5px 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='44'%3E%3Cpath d='M36 19C28 26.7 31 36.6 36 41C41 36.6 44 26.7 36 19' fill='%232f8a4c' stroke='%2317512f' stroke-width='.8'/%3E%3Cpath d='M36 22V37' stroke='%23c9e6b0' stroke-width='.7'/%3E%3Cpath d='M18 13C10 19.65 13 28.200000000000003 18 32C23 28.200000000000003 26 19.65 18 13' fill='%232f8a4c' stroke='%2317512f' stroke-width='.8'/%3E%3Cpath d='M18 16V28' stroke='%23c9e6b0' stroke-width='.7'/%3E%3Cpath d='M54 13C46 19.65 49 28.200000000000003 54 32C59 28.200000000000003 62 19.65 54 13' fill='%232f8a4c' stroke='%2317512f' stroke-width='.8'/%3E%3Cpath d='M54 16V28' stroke='%23c9e6b0' stroke-width='.7'/%3E%3Cpath d='M0 6C-8 14.75 -5 26 0 31C5 26 8 14.75 0 6' fill='%232f8a4c' stroke='%2317512f' stroke-width='.8'/%3E%3Cpath d='M0 9V27' stroke='%23c9e6b0' stroke-width='.7'/%3E%3Cpath d='M72 6C64 14.75 67 26 72 31C77 26 80 14.75 72 6' fill='%232f8a4c' stroke='%2317512f' stroke-width='.8'/%3E%3Cpath d='M72 9V27' stroke='%23c9e6b0' stroke-width='.7'/%3E%3Ccircle cx='0.0' cy='5.0' r='3.4' fill='%23f7c02f' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='6.0' cy='8.9' r='3.4' fill='%23f08a1c' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='12.0' cy='12.5' r='3.4' fill='%23f7c02f' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='18.0' cy='15.6' r='3.4' fill='%23f08a1c' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='24.0' cy='18.0' r='3.4' fill='%23f7c02f' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='30.0' cy='19.5' r='3.4' fill='%23f08a1c' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='36.0' cy='20.0' r='3.4' fill='%23f7c02f' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='42.0' cy='19.5' r='3.4' fill='%23f08a1c' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='48.0' cy='18.0' r='3.4' fill='%23f7c02f' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='54.0' cy='15.6' r='3.4' fill='%23f08a1c' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='60.0' cy='12.5' r='3.4' fill='%23f7c02f' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='66.0' cy='8.9' r='3.4' fill='%23f08a1c' stroke='%23a3440a' stroke-width='.6'/%3E%3Ccircle cx='72.0' cy='5.0' r='3.4' fill='%23f7c02f' stroke='%23a3440a' stroke-width='.6'/%3E%3C/svg%3E") 0 0 / 4.5rem 2.75rem round no-repeat; background-repeat: round no-repeat; }
+.dj-patrika-title { font-family: 'Rozha One', 'Noto Serif Devanagari', serif; font-weight: 400; }
+html[lang='or'] .dj-patrika-title { font-family: 'Baloo Bhaina 2', 'Noto Serif Oriya', serif; font-weight: 700; }
+.dj-patrika-card {
+  border: 2px solid #9c1c14;
+  border-radius: 0.3rem;
+  background: #fffaf0;
+  box-shadow: inset 0 0 0 2.5px #fffaf0, inset 0 0 0 3.5px #d9982b, 0 3px 8px rgb(96 48 8 / 0.18);
+}
+.dj-patrika-line { border: 1.5px solid #9c1c14; border-radius: 0.3rem; background: #fffaf0; }
+.dj-patrika-on { border: 1.5px solid #6f120d; border-radius: 0.3rem; background: #9c1c14; color: #fff6dc; box-shadow: inset 0 0 0 2px #9c1c14, inset 0 0 0 3px #e0a02c; }
+.dj-patrika-bar { background: repeating-linear-gradient(90deg, #1f6b52 0 8px, #2f8a6c 8px 10px); }
+.dj-patrika .font-serif { font-family: inherit; font-weight: 700; }
+/* A tool on the painted paper: cloth-red bar with a flower band, the picture in a painted frame */
+.dj-patrika-screen {
+  background: radial-gradient(90% 50rem at 50% 22rem, #fff8e4, #f8e6bb 85%, #f1d8a6);
+  --ta-ink: #4a1a0c; --ta-edge: #fff8e4; --ta-panel: #fffaf0; --ta-dark: #43345a; --ta-soft: #1f6b52; --ta-gold: #9c1c14; --ta-star: #cf9a3a; --ta-friend: #1f6b52; --ta-enemy: #c8321f;
+}
+.dj-patrika-screen > [data-detail-bar] {
+  --dj-text: 255 246 220;
+  --dj-muted: 255 226 170;
+  color: #fff6dc;
+  background: #9c1c14;
+  border-bottom: 1rem solid #9c1c14;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='16'%3E%3Cpath fill='%239c1c14' d='M0 0H24V16H0z'/%3E%3Cpath d='M0 1H24M0 15H24' stroke='%23e0a02c' stroke-width='2'/%3E%3Cg transform='translate(12 8) scale(0.66)'%3E%3Cpath transform='rotate(0)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(60)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(120)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(180)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(240)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Cpath transform='rotate(300)' d='M0 0q3.6-4.6 0-8.4q-3.6 3.8 0 8.4' fill='%23ffd98a'/%3E%3Ccircle r='1.9' fill='%23f0b429'/%3E%3C/g%3E%3C/svg%3E") 0 0 16 0 / 0 0 1rem 0 / 0 round;
+}
+.dj-patrika-screen > [data-detail-bar] button:hover { background: #7d150f; }
+.dj-patrika-screen .dj-hub-row { background: #fbecc8; border-color: rgb(156 28 20 / 0.35); }
+.dj-patrika-screen .dj-hub-row .dj-hub-chip { background: #fffaf0; border: 1.5px solid #9c1c14; border-radius: 0.3rem; color: #4a1a0c; }
+.dj-patrika-screen .dj-hub-row .dj-hub-chip[aria-current='true'] { background: #9c1c14; color: #fff6dc; box-shadow: inset 0 0 0 2px #9c1c14, inset 0 0 0 3px #e0a02c; }
+.dj-patrika-screen .dj-tool-art {
+  padding: 0.75rem 0.375rem 0.625rem;
+  border: 2.5px solid #9c1c14;
+  background: #fffaf0;
+  box-shadow: inset 0 0 0 3px #fffaf0, inset 0 0 0 4.5px #d9982b, 0 4px 12px rgb(96 48 8 / 0.18);
+}

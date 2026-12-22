@@ -26,11 +26,11 @@ const chart = () => {
   const dt = parseDateTimeWithTimezone('1931-10-15', '01:15', 5.5);
   return calculateBirthChart('Dr. A.P.J. Abdul Kalam', dt, 9.2876, 79.3129, 'Rameswaram, Tamil Nadu', 'male', 5.5);
 };
-const render = (lang: 'or' | 'hi' | 'en', mode: 'short' | 'year' | 'full', orientation: 'portrait' | 'landscape' = 'portrait', pdfTheme: any = 'sindoor_gold') => {
+const render = (lang: 'or' | 'hi' | 'en', mode: 'short' | 'year' | 'full', orientation: 'portrait' | 'landscape' = 'portrait', pdfTheme: any = 'sindoor_gold', look?: 'aakash' | 'ratna' | 'patrika') => {
   localStorage.setItem('divyajyoti_lang', lang);
   return renderToStaticMarkup(
     <I18nProvider>
-      <KundaliPrintView chartData={chart()} mode={mode} year={2027} orientation={orientation} pdfTheme={pdfTheme} hideHeader onPrint={() => {}} />
+      <KundaliPrintView chartData={chart()} mode={mode} year={2027} orientation={orientation} pdfTheme={pdfTheme} look={look} hideHeader onPrint={() => {}} />
     </I18nProvider>
   );
 };
@@ -54,6 +54,28 @@ describe('Kundali PDF books (Dec 2026)', () => {
     expect(render('en', 'full')).toContain('Whole-Life Book');
   });
 
+  it('made from the Patrika look, the cover carries the painted chart and the chapters painted heads', () => {
+    for (const theme of ['sindoor_gold', 'kashi_saffron', 'royal_indigo', 'ivory_maroon']) {
+      const html = render('hi', 'short', 'portrait', theme, 'patrika');
+      expect(html).toContain('data-testid="kundali-cover-patrika"');
+      expect(html).toContain('data-chart-style="east"');
+      expect(html).not.toContain('data-testid="kundali-cover-mandala"');
+      expect([...html.matchAll(/.{60}(?:NaN|undefined).{30}/g)].map((m) => m[0])).toEqual([]);
+      expect(html).toContain('background:#fdf3d9');
+    }
+  });
+  it('made from the Ratna Mandal look, the cover and the chapter heads carry gems, in every colour of the book', () => {
+    for (const theme of Object.keys(COVER_PALETTES)) {
+      const html = render('hi', 'short', 'portrait', theme, 'ratna');
+      const cover = html.slice(html.indexOf('data-testid="kundali-cover-gems"'), html.indexOf('data-testid="kundali-cover-name"'));
+      expect(cover.match(/data-graha-gem=/g)).toHaveLength(9);
+      expect(html).not.toContain('kundali-cover-mandala');
+      expect(html.match(/data-graha-gem=/g)!.length).toBeGreaterThan(9);
+      expect(html).not.toMatch(/NaN/);
+    }
+    expect(render('hi', 'short')).not.toContain('data-graha-gem');
+  });
+
   it('the year cover carries the 12-month graph; the year summary the 365-day colour map', () => {
     const html = render('en', 'year');
     expect(html).toContain('data-testid="kundali-cover-month-bars"');
@@ -73,10 +95,9 @@ describe('Kundali PDF books (Dec 2026)', () => {
     // Portrait: all graphs on one page; landscape keeps two.
     expect(ids).toContain('ch5b');
     expect(ids).not.toContain('ch5b_2');
-    expect(html).toContain('data-testid="kundali-bhava-strength-graph"');
+    expect(html).toContain('data-testid="kundali-bhava-lord-graph"');
     const land = pageIds(render('en', 'full', 'landscape'));
-    expect(land).toContain('ch5b_1');
-    expect(land).toContain('ch5b_2');
+    expect(land).toContain('ch5b');
   });
 
   it('covers stay in their own script and use every theme', () => {

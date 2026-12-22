@@ -29,7 +29,7 @@ export const ShodashavargaSelector: React.FC<Props> = ({ selectedVarga, onSelect
           })}</span>
         </span>
         <span className="text-[0.6875rem] text-dj-muted font-mono">
-          {pick({ en: 'BPHS Canonical Math', hi: 'बृहत्पाराशर गणित', or: 'ବୃହତ୍ ପାରାଶର ଗଣିତ' })}
+          {pick({ en: 'Parashari vargas', hi: 'पाराशरी वर्ग', or: 'ପାରାଶରୀ ବର୍ଗ' })}
         </span>
       </div>
 

@@ -1056,7 +1056,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka }) => {
                       {L(
                         'ଭାରତର ୧୯,୨୦୦+ ପିନ୍‌କୋଡ୍ ଓ ସହର ତାଲିକା GeoNames (geonames.org) ସୌଜନ୍ୟରୁ ପ୍ରାପ୍ତ।',
                         'भारत के १९,२००+ पिनकोड व शहर डेटा GeoNames (geonames.org) सौजन्य से।',
-                        'Offline Indian PIN codes (19,200+ PINs) & city coordinates provided by GeoNames (geonames.org) under CC BY 4.0.'
+                        'Offline Indian PIN codes (19,500+ PINs) & city coordinates provided by GeoNames (geonames.org) under CC BY 4.0.'
                       )}
                     </div>
                     <div>

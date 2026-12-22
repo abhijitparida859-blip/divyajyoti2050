@@ -194,8 +194,8 @@ describe('World-Class Advanced Vedic Janma Kundali Engine Suite', () => {
       expect(bhava.lordPlacementHouse).toBeLessThanOrEqual(12);
       expect(bhava.lordDignity).toBeDefined();
       expect(bhava.savBindus).toBeGreaterThan(0);
-      expect(bhava.strengthScore).toBeGreaterThanOrEqual(15);
-      expect(bhava.strengthScore).toBeLessThanOrEqual(98);
+      expect(bhava.savBindus).toBeGreaterThanOrEqual(chart.bhavaAnalysis.bhavas[chart.bhavaAnalysis.challengingHouse - 1].savBindus);
+      expect(bhava.savBindus).toBeLessThanOrEqual(chart.bhavaAnalysis.bhavas[chart.bhavaAnalysis.strongestHouse - 1].savBindus);
       expect(bhava.keyThemes.or).toBeDefined();
       expect(bhava.detailedPrediction.or).toBeDefined();
       expect(bhava.detailedPrediction.hi).toBeDefined();
@@ -317,7 +317,7 @@ describe('World-Class Advanced Vedic Janma Kundali Engine Suite', () => {
       expect(vb.planet).toBe(p);
       expect(vb.vimsopakaScore).toBeGreaterThanOrEqual(0);
       expect(vb.vimsopakaScore).toBeLessThanOrEqual(20);
-      expect(['Purna', 'Uttama', 'Madhyama', 'Heena']).toContain(vb.vimsopakaGrade);
+      expect(['Purna', 'Madhyama', 'Alpa', 'Heena']).toContain(vb.vimsopakaGrade);
       expect(vb.gradeName.or).toBeDefined();
       expect(vb.ishtaPhala).toBeGreaterThanOrEqual(0);
       expect(vb.ishtaPhala).toBeLessThanOrEqual(60);
@@ -365,7 +365,6 @@ describe('World-Class Advanced Vedic Janma Kundali Engine Suite', () => {
 
     // Totems
     expect(chart.nakshatraSacred.symbol.or).toBeDefined();
-    expect(chart.nakshatraSacred.bird.or).toBeDefined();
     expect(chart.nakshatraSacred.animal.or).toBeDefined();
     expect(chart.nakshatraSacred.padaDestiny.or).toBeDefined();
     expect(chart.nakshatraSacred.padaDestiny.hi).toBeDefined();
@@ -375,7 +374,6 @@ describe('World-Class Advanced Vedic Janma Kundali Engine Suite', () => {
   it('verifies Comprehensive Life Domains (Career, Wealth, Marriage, Health, Education, Moksha)', () => {
     expect(chart.lifeDomains).toBeDefined();
     expect(chart.lifeDomains.domains).toHaveLength(6);
-    expect(chart.lifeDomains.primeFocusDomain).toBeDefined();
 
     const domainIds = ['career', 'wealth', 'marriage', 'health', 'education', 'spirituality'];
     for (const d of chart.lifeDomains.domains) {
@@ -383,12 +381,11 @@ describe('World-Class Advanced Vedic Janma Kundali Engine Suite', () => {
       expect(d.title.or).toBeDefined();
       expect(d.keyPlanets.length).toBeGreaterThan(0);
       expect(d.auspiciousHouses.length).toBeGreaterThan(0);
-      expect(d.rating).toBeGreaterThanOrEqual(1);
-      expect(d.rating).toBeLessThanOrEqual(5);
       expect(d.analysis.or).toBeDefined();
       expect(d.analysis.hi).toBeDefined();
       expect(d.analysis.en).toBeDefined();
-      expect(d.milestoneYears.length).toBeGreaterThan(0);
+      // ages at which a dasha of these planets begins; there may be none in the span
+      expect(Array.isArray(d.milestoneYears)).toBe(true);
       expect(d.strategicRemedy.or).toBeDefined();
     }
   });
@@ -409,9 +406,7 @@ describe('World-Class Advanced Vedic Janma Kundali Engine Suite', () => {
     expect(chart.specialLagnas.induLagna.totalRays).toBeGreaterThan(0);
     expect(chart.specialLagnas.induLagna.houseFromLagna).toBeGreaterThanOrEqual(1);
     expect(chart.specialLagnas.induLagna.houseFromLagna).toBeLessThanOrEqual(12);
-    expect(['Koti Yoga (Billionaire)', 'Maha Dhana (High Wealth)', 'Madhyama Dhana (Comfortable)', 'Alpa Dhana (Ordinary)'])
-      .toContain(chart.specialLagnas.induLagna.wealthTier);
-    expect(chart.specialLagnas.induLagna.wealthPrediction.or).toBeDefined();
+    for (const l of ['en', 'hi', 'or'] as const) expect(chart.specialLagnas.induLagna.reading[l].length).toBeGreaterThan(20);
 
     // Hora Lagna & Ghāti Lagna
     expect(chart.specialLagnas.horaLagna.shortName).toBe('HL');

@@ -8,6 +8,7 @@
 // ============================================================================
 import React from 'react';
 import type { BirthChartData, PlanetName } from '../../types/jataka';
+import { GrahaPic } from './KundaliPdfArt';
 
 type Lang = 'or' | 'hi' | 'en';
 interface Props {
@@ -132,7 +133,6 @@ export const ZodiacWheel: React.FC<Props & { size?: number }> = ({ chartData, la
               <g key={p}>
                 <line x1={tick.x} y1={tick.y} x2={at.x} y2={at.y} stroke={GRAHA_COLOR[p]} strokeWidth={1} />
                 <circle cx={tick.x} cy={tick.y} r={2.6} fill={GRAHA_COLOR[p]} />
-                <circle cx={at.x} cy={at.y} r={11.5} fill={GRAHA_COLOR[p]} stroke="#fff" strokeWidth={1.4} />
               </g>
             );
           })}
@@ -146,11 +146,15 @@ export const ZodiacWheel: React.FC<Props & { size?: number }> = ({ chartData, la
           );
         })}
         {ORDER.map((p, i) => {
-          const at = onWheel(spots[i], inner - 25, c);
+          const at = onWheel(spots[i], inner - 21, c);
+          const name = onWheel(spots[i], inner - 41, c);
           return (
-            <Label key={p} x={at.x} y={at.y} w={30} className="text-[8px] font-extrabold" style={{ color: '#fff' }}>
-              {graha(p)}
-            </Label>
+            <React.Fragment key={p}>
+              <GrahaPic planet={p} size={26} style={{ position: 'absolute', left: at.x - 13, top: at.y - 13 }} />
+              <Label x={name.x} y={name.y} w={26} className="text-[8px] font-extrabold" style={{ color: GRAHA_COLOR[p], background: '#fffdf6', height: 11, lineHeight: '11px', marginTop: 2.5 }}>
+                {graha(p)}
+              </Label>
+            </React.Fragment>
           );
         })}
         <Label x={c} y={c - 7} className="text-[8.5px] font-bold" style={{ color: '#fde68a' }}>
@@ -167,7 +171,7 @@ export const ZodiacWheel: React.FC<Props & { size?: number }> = ({ chartData, la
           const deg = pos.longitude % 30;
           return (
             <div key={p} className="flex items-center gap-2 text-[9.5px] leading-[19px]">
-              <span style={{ width: 8, height: 8, borderRadius: 4, background: GRAHA_COLOR[p], flexShrink: 0 }} />
+              <GrahaPic planet={p} size={17} />
               <span className="font-bold" style={{ width: 46 }}>{graha(p)}</span>
               <span style={{ width: 62 }}>{rashi(pos.sign)}</span>
               <span style={{ position: 'relative', flex: 1, height: 7, borderRadius: 4, background: '#f3e7cd' }}>
@@ -291,7 +295,7 @@ export const BinduColumns: React.FC<Props> = ({ chartData, language, formatNumbe
   return (
     <div>
       <div className="book-subhead">{tri(language, '୧୨ ଭାବର ବିନ୍ଦୁ (ସର୍ବାଷ୍ଟକବର୍ଗ)', '१२ भाव के बिंदु (सर्वाष्टकवर्ग)', 'Bindus of the 12 houses')}</div>
-      <div style={{ position: 'relative', height: H + 28 }}>
+      <div style={{ position: 'relative', height: H + 28, overflow: 'hidden' }}>
         <div style={{ position: 'absolute', left: 0, right: 0, top: H - (28 / max) * (H - 14), height: 1, background: '#78716c' }} />
         <div className="flex gap-[3px]" style={{ height: H + 28 }}>
           {rows.map((r) => {
@@ -312,39 +316,36 @@ export const BinduColumns: React.FC<Props> = ({ chartData, language, formatNumbe
   );
 };
 
-/**
- * Strength of the 12 bhavas (0–100) from the Bhava engine, with its own bands:
- * 70 and above strong, 48–69 steady, below 48 needs care.
- */
-export const BhavaStrengthColumns: React.FC<Props> = ({ chartData, language, formatNumber, rashi }) => {
-  const rows = chartData.bhavaAnalysis.bhavas.map((b) => ({ n: b.houseNumber, sign: b.sign, v: Math.max(0, Math.min(100, b.strengthScore)) }));
+/** Shadbala of the lord of each house, as a share of what Parashara asks of that planet (100% = enough). */
+export const BhavaLordColumns: React.FC<Props> = ({ chartData, language, formatNumber, rashi }) => {
+  const rows = chartData.bhavaAnalysis.bhavas.map((b) => ({ n: b.houseNumber, sign: b.sign, v: Math.round(chartData.shadbala.planets[b.lord].strengthPercentage) }));
   const H = 120;
-  const colour = (v: number) => (v >= 70 ? '#047857' : v >= 48 ? '#0369a1' : '#c2410c');
+  const top = Math.max(100, ...rows.map((r) => r.v));
+  const colour = (v: number) => (v >= 100 ? '#047857' : '#c2410c');
   return (
-    <div data-testid="kundali-bhava-strength-graph">
-      <div className="book-subhead">{tri(language, '୧୨ ଭାବର ବଳ (୦–୧୦୦)', '१२ भावों का बल (०–१००)', 'Strength of the 12 houses (0–100)')}</div>
+    <div data-testid="kundali-bhava-lord-graph">
+      <div className="book-subhead">{tri(language, 'ପ୍ରତି ଭାବର ସ୍ୱାମୀଙ୍କ ଷଡ଼ବଳ (ଆବଶ୍ୟକ ବଳର %)', 'हर भाव के स्वामी का षड्बल (आवश्यक बल का %)', 'Shadbala of the lord of each house (% of the strength asked for)')}</div>
       <div style={{ position: 'relative', height: H + 30 }}>
-        {[48, 70].map((g) => (
-          <div key={g} style={{ position: 'absolute', left: 0, right: 0, top: H - (g / 100) * (H - 14), height: 0, borderTop: '1px dashed #a8a29e' }} />
+        {[100].map((g) => (
+          <div key={g} style={{ position: 'absolute', left: 0, right: 0, top: H - (g / top) * (H - 14), height: 0, borderTop: '1px dashed #a8a29e' }} />
         ))}
         <div className="flex gap-[4px]" style={{ height: H + 30 }}>
           {rows.map((r) => {
-            const h = Math.max(4, (r.v / 100) * (H - 14));
+            const h = Math.max(4, (r.v / top) * (H - 14));
             return (
               <div key={r.n} style={{ position: 'relative', flex: 1 }}>
                 <div style={{ position: 'absolute', left: 2, right: 2, top: H - h, height: h, borderRadius: '3px 3px 0 0', background: colour(r.v) }} />
                 <div className="text-center text-[9px] font-extrabold" style={{ position: 'absolute', left: 0, right: 0, top: H - h - 13, lineHeight: '12px', color: colour(r.v) }}>{formatNumber(r.v)}</div>
                 <div className="text-center text-[9px] font-extrabold text-stone-800" style={{ position: 'absolute', left: 0, right: 0, top: H + 1, lineHeight: '13px' }}>{formatNumber(r.n)}</div>
-                <div className="text-center text-[7px] font-semibold text-stone-600" style={{ position: 'absolute', left: -2, right: -2, top: H + 15, lineHeight: '12px', whiteSpace: 'nowrap', overflow: 'hidden' }}>{rashi(r.sign)}</div>
+                <div className="text-center text-[7px] font-semibold text-stone-600" style={{ position: 'absolute', left: 0, right: 0, top: H + 15, lineHeight: '12px', whiteSpace: 'nowrap', overflow: 'hidden' }}>{rashi(r.sign)}</div>
               </div>
             );
           })}
         </div>
       </div>
       <div className="flex flex-wrap gap-x-4 text-[8.5px] font-semibold text-stone-600">
-        <span><span style={{ color: '#047857' }}>■</span> {tri(language, '୭୦+ ବଳବାନ', '७०+ बलवान', '70+ strong')}</span>
-        <span><span style={{ color: '#0369a1' }}>■</span> {tri(language, '୪୮–୬୯ ସ୍ଥିର', '४८–६९ स्थिर', '48–69 steady')}</span>
-        <span><span style={{ color: '#c2410c' }}>■</span> {tri(language, '୪୮ ତଳେ ଯତ୍ନ ଆବଶ୍ୟକ', '४८ से कम ध्यान दें', 'below 48 needs care')}</span>
+        <span><span style={{ color: '#047857' }}>■</span> {tri(language, '୧୦୦% ବା ଅଧିକ: ଆବଶ୍ୟକ ବଳ ଅଛି', '१००% या अधिक: आवश्यक बल है', '100% or more: has the strength it needs')}</span>
+        <span><span style={{ color: '#c2410c' }}>■</span> {tri(language, '୧୦୦% ତଳେ', '१००% से कम', 'below 100%')}</span>
       </div>
     </div>
   );

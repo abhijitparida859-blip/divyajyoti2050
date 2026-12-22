@@ -177,7 +177,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
         {planetList.map((p) => {
           const kpInfo = kpSystem?.planets[p.planet as PlanetName];
           const karaka = karakaMap[p.planet];
-          const vb = vimsopakaBala?.planets[p.planet as PlanetName];
+          const vb = p.planet === 'Rahu' || p.planet === 'Ketu' ? undefined : vimsopakaBala?.planets[p.planet as PlanetName];
           const deityInfo = PLANET_DEITIES[p.planet];
           let sunDist = Math.abs(p.longitude - sunLong);
           if (sunDist > 180) sunDist = 360 - sunDist;
@@ -315,7 +315,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
             {planetList.map((p) => {
               const kpInfo = kpSystem?.planets[p.planet as PlanetName];
               const karaka = karakaMap[p.planet];
-              const vb = vimsopakaBala?.planets[p.planet as PlanetName];
+              const vb = p.planet === 'Rahu' || p.planet === 'Ketu' ? undefined : vimsopakaBala?.planets[p.planet as PlanetName];
               const deityInfo = PLANET_DEITIES[p.planet];
 
               let sunDist = Math.abs(p.longitude - sunLong);

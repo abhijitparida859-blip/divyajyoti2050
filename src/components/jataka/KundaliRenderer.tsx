@@ -75,6 +75,7 @@ import {
 import { PhalGranthBook } from './PhalGranthBook';
 import { GrahaMaitriView } from './GrahaMaitriView';
 import { DetailScreen } from '../ui/DetailScreen';
+import { ToolArt } from './look/ToolArt';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { loadLastKundali, saveLastKundali } from '../../core/jataka/lastKundali';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
@@ -314,7 +315,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   });
 
   const userPickedChartStyleRef = useRef(false);
-  // Look of the phone page (owner's choice, 22 Dec 2026): Mandal default, kept on the phone.
+  // Look of the phone page (owner's choice, 22 Dec 2026): birth sky default, kept on the phone.
   const [kundaliLook, setKundaliLook] = useState<KundaliLook>(() => loadKundaliLook());
   const L3 = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const [chartStyle, setChartStyle] = useState<'north' | 'south' | 'east' | 'west' | '3d'>(() =>
@@ -350,7 +351,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
   const [isViralCardOpen, setIsViralCardOpen] = useState(false);
   const [isSampleActive, setIsSampleActive] = useState(false);
-  // 3 print editions: short (essentials) • full (whole life book) • year (chosen year, day-by-day)
+  // 4 print editions: short (essentials) • full (whole life book) • year (chosen year, day-by-day) • maha (great book, every reading with its source)
   const [printMode, setPrintMode] = useState<PrintMode>('short');
   const [printYear, setPrintYear] = useState<number>(new Date().getFullYear());
   const [printOrientation, setPrintOrientation] = useState<PrintOrientation>('portrait');
@@ -734,7 +735,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       tabs: [
         { id: 'vimsopaka', label: { en: 'Vimsopaka Bala (20-Pt)', hi: 'विंशोपक बल एवं इष्ट/कष्ट', or: 'ବିଂଶୋପକ ବଳ ଓ ଇଷ୍ଟ/କଷ୍ଟ' }, icon: Shield },
         { id: 'shadbala', label: { en: 'Shadbala 6-Fold Strength', hi: 'षड्बल शक्ति', or: 'ଷଡ଼ବଳ ଶକ୍ତି' }, icon: Zap },
-        { id: 'vargottama', label: { en: 'Vargottama & Power Matrix', hi: 'वर्गोत्तम एवं शक्ति मैट्रिक्स', or: 'ବର୍ଗୋତ୍ତମ ଓ ଶକ୍ତି ମାଟ୍ରିକ୍ସ' }, icon: Gem },
+        { id: 'vargottama', label: { en: 'Vargottama', hi: 'वर्गोत्तम', or: 'ବର୍ଗୋତ୍ତମ' }, icon: Gem },
         { id: 'ashtakavarga', label: { en: 'Ashtakavarga (337 Bindus)', hi: 'अष्टकवर्ग (३३७ बिंदु)', or: 'ଅଷ୍ଟକବର୍ଗ (୩୩୭ ବିନ୍ଦୁ)' }, icon: Layers },
         { id: 'maitri', label: { en: 'Planet Friendship (Panchadha)', hi: 'ग्रह मैत्री (पंचधा)', or: 'ଗ୍ରହ ମୈତ୍ରୀ (ପଞ୍ଚଧା)' }, icon: Users },
         { id: 'avasthas', label: { en: 'Planetary Avasthas (3-Fold)', hi: 'ग्रह अवस्थाएं', or: 'ଗ୍ରହ ଅବସ୍ଥା (୩ ସ୍ତର)' }, icon: Zap },
@@ -771,7 +772,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         { id: 'charts', label: { en: 'Advance Charts & Graphs', hi: 'एडवान्स चार्ट एवं ग्राफ', or: 'ଆଧୁନିକ ଚାର୍ଟ ଓ ଗ୍ରାଫ' }, icon: BarChart3 },
         { id: 'print', label: { en: 'Print Full Kundali (1-Click)', hi: 'संपूर्ण कुंडली प्रिंट', or: 'ସମ୍ପୂର୍ଣ୍ଣ କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ' }, icon: Printer },
         { id: 'remedies', label: { en: 'Vedic Remedies & Seva', hi: 'वैदिक उपाय एवं रत्न', or: 'ବୈଦିକ ଉପଚାର ଓ ରତ୍ନ' }, icon: HeartHandshake },
-        { id: 'predictions', label: { en: 'Classical Life Predictions', hi: 'शास्त्रीय जीवन भविष्यवाणी', or: 'ଶାସ୍ତ୍ରୀୟ ଭବିଷ୍ୟବାଣୀ' }, icon: BookOpen },
+        { id: 'predictions', label: { en: 'Areas of life', hi: 'जीवन के क्षेत्र', or: 'ଜୀବନର କ୍ଷେତ୍ର' }, icon: BookOpen },
         { id: 'granth', label: { en: 'Book of Readings', hi: 'फलादेश ग्रंथ', or: 'ଫଳାଦେଶ ଗ୍ରନ୍ଥ' }, icon: BookOpen },
       ]
     }
@@ -1439,14 +1440,14 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         <div className="space-y-4 w-full max-w-full overflow-x-hidden">
           <div className="rounded-3xl border border-dj-accent/40 bg-dj-surface-2/60 p-4 sm:p-6 print:hidden">
             <h3 className="text-base font-black text-dj-text flex items-center gap-2">
-              🖨 {language === 'or' ? 'କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ — ୩ଟି ସଂସ୍କରଣ' : language === 'hi' ? 'कुण्डली प्रिंट — ३ संस्करण' : 'Kundali Print — 3 Editions'}
+              🖨 {language === 'or' ? 'କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ — ୪ଟି ବହି' : language === 'hi' ? 'कुण्डली प्रिंट — ४ किताबें' : 'Kundali Print — 4 books'}
             </h3>
             <p className="text-xs text-dj-muted mt-1 mb-3">
               {language === 'or'
-                ? 'ସଂକ୍ଷିପ୍ତ (୫ ପୃଷ୍ଠା) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୨୦-ବର୍ଷ ଓ ୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ଚୟନିତ ବର୍ଷର ପ୍ରତିଟି ଦିନ) — ସିଧାସଳଖ PDF ସେୟାର: WhatsApp, Telegram, Gmail'
+                ? 'ସଂକ୍ଷିପ୍ତ (୬ ପୃଷ୍ଠା) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ବଛା ବର୍ଷର ପ୍ରତିଟି ଦିନ) • ମହା ଗ୍ରନ୍ଥ (ପ୍ରତି ଫଳର ସ୍ରୋତ ସହ, ୪୦ରୁ ଅଧିକ ପୃଷ୍ଠା)'
                 : language === 'hi'
-                ? 'संक्षिप्त (५ पृष्ठ) • संपूर्ण जीवन (१२०-वर्ष व १८ अध्याय) • वर्ष (चयनित वर्ष का हर दिन) — सीधा PDF शेयर: WhatsApp, Telegram, Gmail'
-                : 'Short (5P essentials) • Full Life (120-Yr & 18 chapters) • Year (every day of chosen year) — direct A4 PDF sharing via WhatsApp, Telegram & Gmail'}
+                ? 'संक्षिप्त (६ पृष्ठ) • संपूर्ण जीवन (१८ अध्याय) • वर्ष (चुने वर्ष का हर दिन) • महा ग्रंथ (हर फल के स्रोत के साथ, ४० से अधिक पृष्ठ)'
+                : 'Short (6 pages) • Full Life (18 chapters) • Year (every day of a year) • Great Book (each reading with its source, over 40 pages)'}
             </p>
             <PrintControls
               chartData={chartData}
@@ -1564,8 +1565,6 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         nativeName={localizedNativeName && nativeName.trim() ? localizedNativeName : nativeName}
         nativePhotoUrl={nativePhotoUrl}
         birthLine={`${pillBirthDateLabel} • ${pillBirthTimeLabel} • ${activeBirthPlaceLabel}`}
-        rashiSign={chartData.planets.Chandra.sign || chartData.ascendantSign}
-        rashiLabel={tRashi(chartData.planets.Chandra.sign || chartData.ascendantSign)}
         isSampleActive={isSampleActive}
         onEdit={openBirthSheet}
         onLoadSample={handleLoadFamousSample}
@@ -1585,16 +1584,12 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           saveKundaliLook(lk);
         }}
         chartData={detailsGiven ? chartData : undefined}
-        patrikaFacts={
-          detailsGiven
-            ? [
-                { label: L3('ଲଗ୍ନ', 'लग्न', 'Lagna'), value: tRashi(chartData.ascendantSign) },
-                { label: L3('ରାଶି', 'राशि', 'Moon sign'), value: tRashi(chartData.planets.Chandra.sign) },
-                { label: L3('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra'), value: `${tNakshatra(chartData.planets.Chandra.nakshatra)} ${formatNumber(chartData.planets.Chandra.pada)}` },
-                { label: L3('ଦଶା', 'दशा', 'Dasha'), value: `${tGraha(chartData.currentDasha.mahadasha)} / ${tGraha(chartData.currentDasha.antardasha)}` },
-              ]
-            : undefined
-        }
+        birthStateEn={selectedLocation.tzName ? undefined : selectedLocation.state?.en}
+        chartStyle={chartStyle}
+        onChangeChartStyle={(st) => {
+          userPickedChartStyleRef.current = true;
+          setChartStyle(st);
+        }}
         chartSlot={
           detailsGiven ? (
             <KundaliOverviewDashboard
@@ -1633,11 +1628,13 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           ? meta.label[language]
           : TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === phoneTool)?.label[language] || '';
         const navBtn = 'inline-flex min-h-[2.75rem] min-w-0 flex-1 items-center gap-1 rounded-xl border border-dj-line bg-dj-surface-2 px-2.5 text-sm font-semibold text-dj-text cursor-pointer active:scale-[0.98]';
+        const art = kundaliLook;
         const who = nativeName.trim() ? `${localizedNativeName || nativeName} • ` : '';
         return (
           <DetailScreen
             language={language}
             testId="kundali-tool-screen"
+            skin={{ aakash: 'dj-night-screen', ratna: 'dj-ratna dj-ratna-velvet dj-ratna-screen', patrika: 'dj-patrika dj-patrika-screen' }[art]}
             title={hub ? hub.title[language] : toolName}
             subtitle={`${who}${pillBirthDateLabel} • ${activeBirthPlaceLabel}`}
             onClose={() => setPhoneTool(null)}
@@ -1661,7 +1658,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
             {hub && hub.tools.length > 1 && (
               <div
                 data-testid="kundali-hub-chips"
-                className={`dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg/95 px-3 py-2 backdrop-blur`}
+                className={`dj-tone-${hub.tone} dj-hub-row sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg px-3 py-2`}
               >
                 <div
                   className="no-scrollbar flex gap-1.5 overflow-x-auto"
@@ -1692,7 +1689,8 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                 </div>
               </div>
             )}
-            <div key={phoneTool} data-kundali-tone={kundaliToolTone(phoneTool)} className="space-y-3">
+            <ToolArt key={`art-${phoneTool}`} tool={phoneTool as KundaliToolId} chart={chartData} look={art} />
+            <div key={phoneTool} data-kundali-tone={kundaliToolTone(phoneTool)} className={art === 'aakash' ? 'dj-night-sheet space-y-3' : 'space-y-3'}>
               {renderTab(phoneTool)}
             </div>
           </DetailScreen>
@@ -2055,6 +2053,8 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
               orientation={printOrientation}
               chartStyle={chartStyle}
               pdfTheme={pdfTheme}
+              birthStateEn={selectedLocation.tzName ? undefined : selectedLocation.state?.en}
+            look={kundaliLook}
               disableAutoViewportScale
             />
           ) : null
@@ -2131,6 +2131,8 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
             orientation={printOrientation}
             chartStyle={chartStyle}
             pdfTheme={pdfTheme}
+            birthStateEn={selectedLocation.tzName ? undefined : selectedLocation.state?.en}
+            look={kundaliLook}
             disableAutoViewportScale
           />
         </div>,

@@ -8,16 +8,6 @@ interface Props {
   chartData: BirthChartData;
 }
 
-const DIGNITY_WEIGHT: Record<PlanetPosition['dignity'], number> = {
-  Exalted: 20,
-  Moolatrikona: 16,
-  Own: 14,
-  Friendly: 10,
-  Neutral: 8,
-  Enemy: 5,
-  Debilitated: 2,
-};
-
 export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
   const { language, tGraha, tRashi, formatNumber } = useI18n();
 
@@ -29,34 +19,18 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
     const p: PlanetPosition = chartData.planets[pName];
     const isVargottama = p.sign === p.navamshaSign;
     const shadbala = chartData.shadbala?.planets?.[pName];
-    const strengthPct = shadbala ? shadbala.strengthPercentage : 80;
-
-    // Classical Parashari composite: Dignity + Vargottama (+15) + Shadbala + Chesta Vakri (+4 for true planets) - Asta (-8)
-    const dignityScore = DIGNITY_WEIGHT[p.dignity] ?? 8;
-    const vargottamaBonus = isVargottama ? 15 : 0;
-    const retroBonus = p.isRetrograde && pName !== 'Rahu' && pName !== 'Ketu' ? 4 : 0;
-    const combustPenalty = p.isCombust ? -8 : 0;
-    const powerIndex = Math.max(
-      0,
-      Math.min(
-        100,
-        Math.round(dignityScore * 2 + vargottamaBonus + Math.min(125, strengthPct) * 0.36 + retroBonus + combustPenalty)
-      )
-    );
-
-    return { pName, p, isVargottama, strengthPct, powerIndex };
+    // Shadbala is worked out for the seven grahas; the nodes have none
+    return { pName, p, isVargottama, strengthPct: shadbala ? Math.round(shadbala.strengthPercentage) : null };
   });
 
-  const ranked = [...rows].sort((a, b) => b.powerIndex - a.powerIndex);
+  const ranked = rows.filter((r) => r.strengthPct !== null).sort((a, b) => (b.strengthPct as number) - (a.strengthPct as number));
   const vargottamaPlanets = rows.filter((r) => r.isVargottama).map((r) => r.pName);
   const strongest = ranked[0];
   const weakest = ranked[ranked.length - 1];
+  const longest = Math.max(100, strongest?.strengthPct ?? 100);
 
   const powerBarColor = (idx: number) =>
-    idx >= 75 ? 'from-dj-good to-dj-good'
-      : idx >= 55 ? 'from-dj-accent to-dj-accent'
-      : idx >= 35 ? 'from-dj-info to-dj-info'
-      : 'from-dj-bad to-dj-bad';
+    idx >= 100 ? 'from-dj-good to-dj-good' : 'from-dj-bad to-dj-bad';
 
   const dignityBadge = (d: PlanetPosition['dignity']) =>
     d === 'Exalted' ? 'bg-dj-good/20 text-dj-good border-dj-good/40'
@@ -66,23 +40,23 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
     : 'bg-dj-muted/20 text-dj-muted border-dj-line/40';
 
   const T = {
-    title: language === 'or' ? 'ବର୍ଗୋତ୍ତମ ଓ ଗ୍ରହ ଶକ୍ତି ମାଟ୍ରିକ୍ସ' : language === 'hi' ? 'वर्गोत्तम एवं ग्रह शक्ति मैट्रिक्स' : 'Vargottama & Planetary Power Matrix',
-    subtitle: language === 'or' ? 'ନବଂଶ (D9) ସହିତ ସମାନ ରାଶିରେ ଥିବା ଗ୍ରହ — ଶାସ୍ତ୍ରୀୟ ବର୍ଗୋତ୍ତମ ବଳ।' : language === 'hi' ? 'नवंश (D9) में वही राशि — शास्त्रीय वर्गोत्तम एवं समग्र ग्रह बल।' : 'Planets occupying the SAME sign in D9 (Navamsha) as D1 — a prime classical Parashari strength marker.',
+    title: language === 'or' ? 'ବର୍ଗୋତ୍ତମ ଗ୍ରହ' : language === 'hi' ? 'वर्गोत्तम ग्रह' : 'Vargottama grahas',
+    subtitle: language === 'or' ? 'ନବଂଶ (D9) ସହିତ ସମାନ ରାଶିରେ ଥିବା ଗ୍ରହ — ଏହାକୁ ବର୍ଗୋତ୍ତମ କହନ୍ତି।' : language === 'hi' ? 'नवंश (D9) में वही राशि — इसे वर्गोत्तम कहते हैं।' : 'Planets occupying the SAME sign in D9 (Navamsha) as D1 — called Vargottama.',
     vargottama: language === 'or' ? 'ବର୍ଗୋତ୍ତମ' : language === 'hi' ? 'वर्गोत्तम' : 'Vargottama',
     motionCol: language === 'or' ? 'ବକ୍ରୀ / ଅସ୍ତ' : language === 'hi' ? 'वक्री / अस्त' : 'Rx / Asta',
     strongest: language === 'or' ? 'ସର୍ବାଧିକ ପ୍ରବଳ' : language === 'hi' ? 'सर्वाधिक प्रबल' : 'Strongest',
     weakest: language === 'or' ? 'ଅପେକ୍ଷାକୃତ ଦୁର୍ବଳ' : language === 'hi' ? 'अपेक्षाकृत दुर्बल' : 'Weakest',
-    powerIdx: language === 'or' ? 'ଶକ୍ତି ସୂଚକ' : language === 'hi' ? 'शक्ति सूचक' : 'Power Index',
+    powerIdx: language === 'or' ? 'ଷଡ଼ବଳ (ଆବଶ୍ୟକର %)' : language === 'hi' ? 'षड्बल (ज़रूरत का %)' : 'Shadbala (% of need)',
     dignity: language === 'or' ? 'ଅବସ୍ଥା' : language === 'hi' ? 'स्थिति / गरिमा' : 'Dignity',
-    d1: language === 'or' ? 'ଲଗ୍ନ (D1)' : language === 'hi' ? 'लग्न (D1)' : 'D1 Rashi',
+    d1: language === 'or' ? 'ରାଶି (D1)' : language === 'hi' ? 'राशि (D1)' : 'D1 Rashi',
     d9: language === 'or' ? 'ନବଂଶ (D9)' : language === 'hi' ? 'नवंश (D9)' : 'D9 Navamsha',
     planet: language === 'or' ? 'ଗ୍ରହ' : language === 'hi' ? 'ग्रह' : 'Graha',
     none: language === 'or' ? 'କୌଣସି ବର୍ଗୋତ୍ତମ ଗ୍ରହ ନାହିଁ' : language === 'hi' ? 'कोई वर्गोत्तम ग्रह नहीं' : 'None in this chart',
     note: language === 'or'
-      ? 'ବର୍ଗୋତ୍ତମ ଗ୍ରହ ଅତ୍ୟନ୍ତ ପ୍ରବଳ ଓ ଶୁଭଫଳଦାୟୀ ହୁଏ; ବକ୍ରୀ ଗ୍ରହର ଚେଷ୍ଟା ବଳ ଅଧିକ ରହେ କିନ୍ତୁ ଅସ୍ତ ଗ୍ରହ ଦୁର୍ବଳ ହୁଏ।'
+      ? 'ପରମ୍ପରାରେ ବର୍ଗୋତ୍ତମ ଗ୍ରହକୁ ସବଳ, ବକ୍ରୀ ଗ୍ରହକୁ ଅଧିକ ଚେଷ୍ଟା ବଳର ଓ ଅସ୍ତ ଗ୍ରହକୁ ଦୁର୍ବଳ ମାନନ୍ତି। ଗାର = ଷଡ଼ବଳ: ୧୦୦% ଅର୍ଥ ଯେତିକି ବଳ ଦରକାର ସେତିକି ଅଛି। ରାହୁ-କେତୁଙ୍କ ଷଡ଼ବଳ ହୁଏ ନାହିଁ।'
       : language === 'hi'
-      ? 'वर्गोत्तम ग्रह अत्यंत प्रबल एवं शुभफलदायी होता है; वक्री ग्रह में चेष्टा बल अधिक रहता है जबकि अस्त ग्रह की शक्ति क्षीण होती है।'
-      : 'A Vargottama planet acts with exalted stability; retrograde true planets gain Chesta Bala while combust planets lose external radiance.',
+      ? 'परंपरा में वर्गोत्तम ग्रह को सबल, वक्री ग्रह को अधिक चेष्टा बल वाला और अस्त ग्रह को दुर्बल मानते हैं। पट्टी = षड्बल: १००% यानी जितना बल चाहिए उतना है। राहु-केतु का षड्बल नहीं होता।'
+      : "Tradition takes a Vargottama planet as strong, a retrograde one as having more Chesta Bala and a combust one as weak. The bar is the Shadbala: 100% means as much strength as is needed. Rahu and Ketu have no Shadbala.",
   };
 
   return (
@@ -135,9 +109,9 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
 
             <div className="flex items-center gap-2">
               <div className="flex-1 h-2 rounded-full bg-dj-surface-2 overflow-hidden">
-                <div className={`h-full rounded-full bg-gradient-to-r ${powerBarColor(r.powerIndex)}`} style={{ width: `${r.powerIndex}%` }} />
+                <div className={`h-full rounded-full bg-gradient-to-r ${powerBarColor(r.strengthPct ?? 0)}`} style={{ width: `${((r.strengthPct ?? 0) / longest) * 100}%` }} />
               </div>
-              <span className="text-[0.6875rem] font-black text-dj-text shrink-0">{formatNumber(r.powerIndex)}</span>
+              <span className="text-[0.6875rem] font-black text-dj-text shrink-0" data-testid={`vargottama-shadbala-${r.pName}`}>{r.strengthPct === null ? '—' : `${formatNumber(r.strengthPct)}%`}</span>
               {r.p.isRetrograde && <RotateCcw className="w-3.5 h-3.5 text-dj-accent shrink-0" />}
               {r.p.isCombust && <Flame className="w-3.5 h-3.5 text-dj-accent shrink-0" />}
             </div>
@@ -192,9 +166,9 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
                 <td className="py-2.5 px-2">
                   <div className="flex items-center gap-2">
                     <div className="flex-1 h-2 rounded-full bg-dj-surface-2 overflow-hidden">
-                      <div className={`h-full rounded-full bg-gradient-to-r ${powerBarColor(r.powerIndex)}`} style={{ width: `${r.powerIndex}%` }} />
+                      <div className={`h-full rounded-full bg-gradient-to-r ${powerBarColor(r.strengthPct ?? 0)}`} style={{ width: `${((r.strengthPct ?? 0) / longest) * 100}%` }} />
                     </div>
-                    <span className="text-[0.6875rem] font-black text-dj-text w-8 text-right">{formatNumber(r.powerIndex)}</span>
+                    <span className="text-[0.6875rem] font-black text-dj-text w-8 text-right">{r.strengthPct === null ? '—' : `${formatNumber(r.strengthPct)}%`}</span>
                   </div>
                 </td>
               </tr>
@@ -209,14 +183,14 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
           <Crown className="w-6 h-6 text-dj-good shrink-0" />
           <div>
             <div className="text-[0.6875rem] uppercase tracking-wider text-dj-good/80 font-bold">{T.strongest}</div>
-            <div className="text-sm font-black text-dj-text">{strongest ? `${tGraha(strongest.pName)} (${formatNumber(strongest.powerIndex)})` : '—'}</div>
+            <div className="text-sm font-black text-dj-text">{strongest ? `${tGraha(strongest.pName)} (${formatNumber(strongest.strengthPct ?? 0)}%)` : '—'}</div>
           </div>
         </div>
         <div className="bg-dj-bad/10 border border-dj-bad/30 rounded-2xl p-3 flex items-center gap-3">
           <ShieldAlert className="w-6 h-6 text-dj-bad shrink-0" />
           <div>
             <div className="text-[0.6875rem] uppercase tracking-wider text-dj-bad/80 font-bold">{T.weakest}</div>
-            <div className="text-sm font-black text-dj-text">{weakest ? `${tGraha(weakest.pName)} (${formatNumber(weakest.powerIndex)})` : '—'}</div>
+            <div className="text-sm font-black text-dj-text">{weakest ? `${tGraha(weakest.pName)} (${formatNumber(weakest.strengthPct ?? 0)}%)` : '—'}</div>
           </div>
         </div>
         <div className="bg-dj-info/10 border border-dj-info/30 rounded-2xl p-3 flex items-center gap-3">

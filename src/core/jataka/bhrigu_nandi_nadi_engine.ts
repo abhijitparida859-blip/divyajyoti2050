@@ -1,262 +1,168 @@
 import { PlanetName, PlanetPosition, BhriguNandiNadiData, NadiCombination } from '../../types/jataka';
+import { getLocalizedPlanet, getLocalizedSign } from './jataka_localization';
+import type { Tri } from './traditionWords';
 
-export function calculateBhriguNandiNadi(
-  typedPlanets: Record<PlanetName, PlanetPosition>
-): BhriguNandiNadiData {
+/**
+ * Bhrigu Nandi Nadi reads planets that stand in one sign or in signs of one
+ * element (trines, 1-5-9). Here: which of the nine pairs are linked in this
+ * chart, how, and what the tradition reads from the two planets. No ages and no
+ * promises (see traditionWords.ts).
+ */
+const PAIRS: { id: string; planets: [PlanetName, PlanetName]; name: Tri; matters: Tri }[] = [
+  {
+    id: 'guru_shani',
+    planets: ['Guru', 'Shani'],
+    name: { en: 'Dharma and Karma', hi: 'धर्म-कर्म', or: 'ଧର୍ମ-କର୍ମ' },
+    matters: {
+      en: 'In the Nadi tradition Jupiter stands for the person (Jiva) and Saturn for work (Karma). Their link is read for work and responsibility.',
+      hi: 'नाड़ी परंपरा में गुरु जीव (स्वयं) के और शनि कर्म के कारक हैं। इनके संबंध से काम और ज़िम्मेदारी का विचार होता है।',
+      or: 'ନାଡ଼ୀ ପରମ୍ପରାରେ ଗୁରୁ ଜୀବ (ନିଜ)ର ଓ ଶନି କର୍ମର କାରକ। ଏମାନଙ୍କ ସମ୍ବନ୍ଧରୁ କାମ ଓ ଦାୟିତ୍ୱର ବିଚାର ହୁଏ।',
+    },
+  },
+  {
+    id: 'guru_mangala',
+    planets: ['Guru', 'Mangala'],
+    name: { en: 'Wisdom and Courage', hi: 'ज्ञान-साहस', or: 'ଜ୍ଞାନ-ସାହସ' },
+    matters: {
+      en: 'Jupiter stands for wisdom, Mars for courage, land and brothers. Their link is read for these matters.',
+      hi: 'गुरु ज्ञान के, मंगल साहस, भूमि और भाई के कारक हैं। इनके संबंध से इन्हीं विषयों का विचार होता है।',
+      or: 'ଗୁରୁ ଜ୍ଞାନର, ମଙ୍ଗଳ ସାହସ, ଭୂମି ଓ ଭାଇର କାରକ। ଏମାନଙ୍କ ସମ୍ବନ୍ଧରୁ ଏହି ବିଷୟର ବିଚାର ହୁଏ।',
+    },
+  },
+  {
+    id: 'guru_budha',
+    planets: ['Guru', 'Budha'],
+    name: { en: 'Learning and Speech', hi: 'विद्या-वाणी', or: 'ବିଦ୍ୟା-ବାଣୀ' },
+    matters: {
+      en: 'Jupiter stands for knowledge, Mercury for speech, writing and trade. Their link is read for learning.',
+      hi: 'गुरु ज्ञान के, बुध वाणी, लेखन और व्यापार के कारक हैं। इनके संबंध से विद्या का विचार होता है।',
+      or: 'ଗୁରୁ ଜ୍ଞାନର, ବୁଧ ବାଣୀ, ଲେଖା ଓ ବ୍ୟବସାୟର କାରକ। ଏମାନଙ୍କ ସମ୍ବନ୍ଧରୁ ବିଦ୍ୟାର ବିଚାର ହୁଏ।',
+    },
+  },
+  {
+    id: 'guru_shukra',
+    planets: ['Guru', 'Shukra'],
+    name: { en: 'The two Gurus', hi: 'दोनों गुरु', or: 'ଦୁଇ ଗୁରୁ' },
+    matters: {
+      en: 'Jupiter is the guru of the Devas, Venus of the Asuras. Jupiter stands for wisdom, Venus for marriage, comfort and art.',
+      hi: 'गुरु देवताओं के और शुक्र असुरों के गुरु हैं। गुरु ज्ञान के, शुक्र विवाह, सुख और कला के कारक हैं।',
+      or: 'ଗୁରୁ ଦେବତାଙ୍କର ଓ ଶୁକ୍ର ଅସୁରଙ୍କର ଗୁରୁ। ଗୁରୁ ଜ୍ଞାନର, ଶୁକ୍ର ବିବାହ, ସୁଖ ଓ କଳାର କାରକ।',
+    },
+  },
+  {
+    id: 'surya_budha',
+    planets: ['Surya', 'Budha'],
+    name: { en: 'Budhaditya', hi: 'बुधादित्य', or: 'ବୁଧାଦିତ୍ୟ' },
+    matters: {
+      en: 'The Sun stands for the self, the father and office, Mercury for intellect. Their link is read for understanding and office.',
+      hi: 'सूर्य आत्मबल, पिता और पद के, बुध बुद्धि के कारक हैं। इनके संबंध से समझ और पद का विचार होता है।',
+      or: 'ସୂର୍ଯ୍ୟ ଆତ୍ମବଳ, ପିତା ଓ ପଦର, ବୁଧ ବୁଦ୍ଧିର କାରକ। ଏମାନଙ୍କ ସମ୍ବନ୍ଧରୁ ବୁଝିବା ଶକ୍ତି ଓ ପଦର ବିଚାର ହୁଏ।',
+    },
+  },
+  {
+    id: 'shani_rahu',
+    planets: ['Shani', 'Rahu'],
+    name: { en: 'Work and new paths', hi: 'कर्म-नई राह', or: 'କର୍ମ-ନୂଆ ବାଟ' },
+    matters: {
+      en: 'Saturn stands for work, Rahu for foreign lands and unusual things. Their link is read for the kind of work.',
+      hi: 'शनि कर्म के, राहु विदेश और अलग बातों के कारक माने जाते हैं। इनके संबंध से काम के प्रकार का विचार होता है।',
+      or: 'ଶନି କର୍ମର, ରାହୁ ବିଦେଶ ଓ ଅଲଗା କଥାର କାରକ ବୋଲି ମାନନ୍ତି। ଏମାନଙ୍କ ସମ୍ବନ୍ଧରୁ କାମର ପ୍ରକାରର ବିଚାର ହୁଏ।',
+    },
+  },
+  {
+    id: 'shani_ketu',
+    planets: ['Shani', 'Ketu'],
+    name: { en: 'Work and detachment', hi: 'कर्म-वैराग्य', or: 'କର୍ମ-ବୈରାଗ୍ୟ' },
+    matters: {
+      en: 'Saturn stands for work, Ketu for detachment and inner search. Their link is read for deep study and Moksha.',
+      hi: 'शनि कर्म के, केतु वैराग्य और आत्म-चिंतन के कारक माने जाते हैं। इनके संबंध से गहरे अध्ययन और मोक्ष का विचार होता है।',
+      or: 'ଶନି କର୍ମର, କେତୁ ବୈରାଗ୍ୟ ଓ ଆତ୍ମଚିନ୍ତନର କାରକ ବୋଲି ମାନନ୍ତି। ଏମାନଙ୍କ ସମ୍ବନ୍ଧରୁ ଗଭୀର ଅଧ୍ୟୟନ ଓ ମୋକ୍ଷର ବିଚାର ହୁଏ।',
+    },
+  },
+  {
+    id: 'shukra_mangala',
+    planets: ['Shukra', 'Mangala'],
+    name: { en: 'Bhrigu-Mangala', hi: 'भृगु-मंगल', or: 'ଭୃଗୁ-ମଙ୍ଗଳ' },
+    matters: {
+      en: 'Venus stands for marriage, comfort and art, Mars for energy and land. Their link is read for married life and land.',
+      hi: 'शुक्र विवाह, सुख और कला के, मंगल ऊर्जा और भूमि के कारक हैं। इनके संबंध से दांपत्य और भूमि का विचार होता है।',
+      or: 'ଶୁକ୍ର ବିବାହ, ସୁଖ ଓ କଳାର, ମଙ୍ଗଳ ଶକ୍ତି ଓ ଭୂମିର କାରକ। ଏମାନଙ୍କ ସମ୍ବନ୍ଧରୁ ଦାମ୍ପତ୍ୟ ଓ ଭୂମିର ବିଚାର ହୁଏ।',
+    },
+  },
+  {
+    id: 'chandra_guru',
+    planets: ['Chandra', 'Guru'],
+    name: { en: 'Mind and Jiva', hi: 'मन-जीव', or: 'ମନ-ଜୀବ' },
+    matters: {
+      en: 'The Moon stands for the mind and the mother, Jupiter for the person (Jiva). Their link is read for the state of mind and journeys.',
+      hi: 'चंद्र मन और माता के, गुरु जीव (स्वयं) के कारक हैं। इनके संबंध से मन की स्थिति और यात्रा का विचार होता है।',
+      or: 'ଚନ୍ଦ୍ର ମନ ଓ ମାତାଙ୍କର, ଗୁରୁ ଜୀବ (ନିଜ)ର କାରକ। ଏମାନଙ୍କ ସମ୍ବନ୍ଧରୁ ମନର ସ୍ଥିତି ଓ ଯାତ୍ରାର ବିଚାର ହୁଏ।',
+    },
+  },
+];
+
+const LANGS = ['en', 'hi', 'or'] as const;
+
+export function calculateBhriguNandiNadi(typedPlanets: Record<PlanetName, PlanetPosition>): BhriguNandiNadiData {
   const combinations: NadiCombination[] = [];
 
-  const planets: PlanetName[] = [
-    'Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'
-  ];
+  for (const pair of PAIRS) {
+    const [a, b] = pair.planets;
+    // Signs of one element are 4 or 8 signs apart.
+    const diff = (typedPlanets[b].signIndex - typedPlanets[a].signIndex + 12) % 12;
+    if (diff !== 0 && diff !== 4 && diff !== 8) continue;
 
-  // Helper to check if two planets share same sign or trine (1-5-9)
-  const getRelation = (p1: PlanetName, p2: PlanetName): 'Conjunction' | 'Trinal' | 'None' => {
-    const s1 = typedPlanets[p1].signIndex;
-    const s2 = typedPlanets[p2].signIndex;
-    if (s1 === s2) return 'Conjunction';
-    // Trines share element (diff is 4 or 8)
-    const diff = (s2 - s1 + 12) % 12;
-    if (diff === 4 || diff === 8) return 'Trinal';
-    return 'None';
-  };
+    const n = Object.fromEntries(
+      LANGS.map((l) => [
+        l,
+        {
+          a: getLocalizedPlanet(a, l),
+          b: getLocalizedPlanet(b, l),
+          sa: getLocalizedSign(typedPlanets[a].sign, l),
+          sb: getLocalizedSign(typedPlanets[b].sign, l),
+        },
+      ])
+    ) as Record<(typeof LANGS)[number], { a: string; b: string; sa: string; sb: string }>;
 
-  // 1. Guru + Shani (Dharma Karma Nadi)
-  const relGuruShani = getRelation('Guru', 'Shani');
-  if (relGuruShani !== 'None') {
     combinations.push({
-      id: 'guru_shani',
+      id: pair.id,
       title: {
-        en: 'Guru - Shani Confluence (Dharma Karma Nadi)',
-        hi: 'गुरु - शनि संबंध (धर्म कर्माधिपति नाड़ी योग)',
-        or: 'ଗୁରୁ - ଶନି ସମ୍ପର୍କ (ଧର୍ମ କର୍ମାଧିପତି ନାଡ଼ୀ ଯୋଗ)'
+        en: `${n.en.a} - ${n.en.b} (${pair.name.en})`,
+        hi: `${n.hi.a} - ${n.hi.b} (${pair.name.hi})`,
+        or: `${n.or.a} - ${n.or.b} (${pair.name.or})`,
       },
-      planets: ['Guru', 'Shani'],
-      type: relGuruShani,
-      karmicManifestation: {
-        en: 'The Jiva (Guru) and Karma (Shani) fuse together. You are destined to hold positions of trust, ethical administration, and lasting societal legacy.',
-        hi: 'जीव (गुरु) और कर्म (शनि) का दिव्य मिलन। आप समाज में प्रतिष्ठित पद, नीतिगत नेतृत्व और स्थायी प्रतिष्ठा प्राप्त करेंगे।',
-        or: 'ଜୀବ (ଗୁରୁ) ଓ କର୍ମ (ଶନି) ର ମହାନ ସଂଯୋଗ। ଆପଣ ସମାଜରେ ଉଚ୍ଚ ପଦବୀ, ନୈତିକ ନେତୃତ୍ୱ ଓ ଚିରସ୍ଥାୟୀ ସମ୍ମାନ ଲାଭ କରିବେ।'
-      },
-      destinyPattern: {
-        en: 'Gradual rise after age 28-30; profound respect in teaching, advisory, judicial, or executive organizations.',
-        hi: '28-30 वर्ष के उपरांत भाग्योदय; शिक्षण, न्याय, परामर्श या प्रशासनिक क्षेत्रों में विशेष सफलता।',
-        or: '୨୮-୩୦ ବର୍ଷ ପରେ ବିଶେଷ ଭାଗ୍ୟୋଦୟ; ଶିକ୍ଷା, ପ୍ରଶାସନ, ପରାମର୍ଶ କିମ୍ବା ନ୍ୟାୟିକ କ୍ଷେତ୍ରରେ କାର୍ଯ୍ୟସିଦ୍ଧି।'
-      }
+      planets: [a, b],
+      type: diff === 0 ? 'Conjunction' : 'Trinal',
+      karmicManifestation:
+        diff === 0
+          ? {
+              en: `${n.en.a} and ${n.en.b} stand together in ${n.en.sa}.`,
+              hi: `${n.hi.a} और ${n.hi.b} एक ही राशि ${n.hi.sa} में हैं।`,
+              or: `${n.or.a} ଓ ${n.or.b} ଗୋଟିଏ ରାଶି ${n.or.sa}ରେ ଅଛନ୍ତି।`,
+            }
+          : {
+              en: `${n.en.a} in ${n.en.sa} and ${n.en.b} in ${n.en.sb} stand in trine (1-5-9).`,
+              hi: `${n.hi.a} ${n.hi.sa} में और ${n.hi.b} ${n.hi.sb} में हैं: दोनों त्रिकोण (1-5-9) में।`,
+              or: `${n.or.a} ${n.or.sa}ରେ ଓ ${n.or.b} ${n.or.sb}ରେ ଅଛନ୍ତି: ଉଭୟ ତ୍ରିକୋଣ (1-5-9)ରେ।`,
+            },
+      destinyPattern: pair.matters,
     });
   }
 
-  // 2. Guru + Mangala (Guru Mangala Nadi)
-  const relGuruMangala = getRelation('Guru', 'Mangala');
-  if (relGuruMangala !== 'None') {
-    combinations.push({
-      id: 'guru_mangala',
-      title: {
-        en: 'Guru - Mangala Confluence (Pioneering Leadership)',
-        hi: 'गुरु - मंगल संबंध (साहसी नेतृत्व योग)',
-        or: 'ଗୁରୁ - ମଙ୍ଗଳ ସମ୍ପର୍କ (ସାହସୀ ନେତୃତ୍ୱ ନାଡ଼ୀ ଯୋଗ)'
-      },
-      planets: ['Guru', 'Mangala'],
-      type: relGuruMangala,
-      karmicManifestation: {
-        en: 'Wisdom merges with dynamic kinetic energy. Grants fearlessness, engineering aptitude, land acquisition, and dynamic protective power.',
-        hi: 'ज्ञान और अदम्य साहस का समन्वय। भूमि लाभ, तकनीकी कौशल और निर्भीक निर्णय लेने की क्षमता।',
-        or: 'ଜ୍ଞାନ ଓ ସାହସର ଅଦ୍ଭୁତ ମିଳନ। ଭୂମି ସମ୍ପତ୍ତି, ବୈଷୟିକ ଦକ୍ଷତା ଓ ନିର୍ଭୀକ ନେତୃତ୍ୱର ସୁଯୋଗ।'
-      },
-      destinyPattern: {
-        en: 'Strong real estate fortunes, capacity to lead teams through crises, and victory over adversaries.',
-        hi: 'अचल संपत्ति का सुख और संकटों में उत्कृष्ट नेतृत्व करने का सामर्थ्य।',
-        or: 'ଜମି-ଗୃହ ନିର୍ମାଣ ସୁଖ ଏବଂ ଜଟିଳ ସମସ୍ୟାର ସମାଧାନ କରିବାର ଅସାଧାରଣ ପ୍ରତିଭା।'
-      }
-    });
-  }
-
-  // 3. Guru + Budha (Saraswati Intellectual Confluence)
-  const relGuruBudha = getRelation('Guru', 'Budha');
-  if (relGuruBudha !== 'None') {
-    combinations.push({
-      id: 'guru_budha',
-      title: {
-        en: 'Guru - Budha Confluence (Saraswati Intellect Nadi)',
-        hi: 'गुरु - बुध संबंध (सरस्वती बुद्धि योग)',
-        or: 'ଗୁରୁ - ବୁଧ ସମ୍ପର୍କ (ସରସ୍ୱତୀ ବିଦ୍ୟା ନାଡ଼ୀ ଯୋଗ)'
-      },
-      planets: ['Guru', 'Budha'],
-      type: relGuruBudha,
-      karmicManifestation: {
-        en: 'Supreme cerebral acuity, eloquence, mathematical and linguistic versatility, and high commercial perception.',
-        hi: 'अद्भुत वाक्चातुर्य, लेखन प्रतिभा, वाणिज्यिक समझ और बहुआयामी ज्ञान।',
-        or: 'ପ୍ରଖର ବୁଦ୍ଧିମତ୍ତା, ସୁନ୍ଦର ବାଣୀ, ବାଣିଜ୍ୟିକ ଚତୁରତା ଓ ବହୁଶାସ୍ତ୍ରଦର୍ଶୀ ଜ୍ଞାନ।'
-      },
-      destinyPattern: {
-        en: 'Prolific in consultancy, literature, finance, tech architecture, and public speaking.',
-        hi: 'सलाहकार, वित्त, साहित्य, आईटी और जनसंवाद में विशेष उपलब्धि।',
-        or: 'ପରାମର୍ଶ, ଆର୍ଥିକ ଯୋଜନା, ସାହିତ୍ୟ, ଆଇଟି ଓ ଶିକ୍ଷାଦାନରେ ପ୍ରସିଦ୍ଧି।'
-      }
-    });
-  }
-
-  // 4. Guru + Shukra (Bhrigu Brihaspati Prosperity Nadi)
-  const relGuruShukra = getRelation('Guru', 'Shukra');
-  if (relGuruShukra !== 'None') {
-    combinations.push({
-      id: 'guru_shukra',
-      title: {
-        en: 'Guru - Shukra Confluence (Bhrigu-Brihaspati Prosperity)',
-        hi: 'गुरु - शुक्र संबंध (भृगु-बृहस्पति समृद्धि योग)',
-        or: 'ଗୁରୁ - ଶୁକ୍ର ସମ୍ପର୍କ (ଭୃଗୁ-ବୃହସ୍ପତି ସମୃଦ୍ଧି ନାଡ଼ୀ ଯୋଗ)'
-      },
-      planets: ['Guru', 'Shukra'],
-      type: relGuruShukra,
-      karmicManifestation: {
-        en: 'The two spiritual preceptors of gods and asuras align. Grants gracious refinement, aesthetic appreciation, luxury vehicles, and financial flow.',
-        hi: 'दोनों दैवीय गुरुओं का सामंजस्य। ऐश्वर्य, कलात्मक सुरुचि, वाहन सुख और प्रचुर धन लाभ।',
-        or: 'ଉଭୟ ଦେବଗୁରୁ ଓ ଦୈତ୍ୟଗୁରୁଙ୍କ କୃପା। ଧନଧାନ୍ୟ, ଯାନବାହନ ସୁଖ, ସୁନ୍ଦର ପାରିବାରିକ ଜୀବନ ଓ ପ୍ରସନ୍ନତା।'
-      },
-      destinyPattern: {
-        en: 'Enduring social grace, luxurious residential comforts, and peaceful resolution of family affairs.',
-        hi: 'स्थायी पारिवारिक सुख, उच्च जीवन स्तर और समाज में आदर।',
-        or: 'ଚିରସ୍ଥାୟୀ ପାରିବାରିକ ଆନନ୍ଦ, ସୁଖକର ଜୀବନଶୈଳୀ ଓ ସାମାଜିକ ସମ୍ମାନ।'
-      }
-    });
-  }
-
-  // 5. Surya + Budha (Budhaditya Nadi)
-  const relSuryaBudha = getRelation('Surya', 'Budha');
-  if (relSuryaBudha !== 'None') {
-    combinations.push({
-      id: 'surya_budha',
-      title: {
-        en: 'Surya - Budha Confluence (Budhaditya Nadi)',
-        hi: 'सूर्य - बुध संबंध (बुधादित्य नाड़ी योग)',
-        or: 'ସୂର୍ଯ୍ୟ - ବୁଧ ସମ୍ପର୍କ (ବୁଧାଦିତ୍ୟ ନାଡ଼ୀ ଯୋଗ)'
-      },
-      planets: ['Surya', 'Budha'],
-      type: relSuryaBudha,
-      karmicManifestation: {
-        en: 'Solar radiance illumines analytical intelligence. Bestows administrative flair, honor in government or corporate circles, and rapid learning.',
-        hi: 'प्रखर प्रशासनिक बुद्धि, राजकृपा, त्वरित सीखने की क्षमता और उत्कृष्ट निर्णय शक्ति।',
-        or: 'ତୀକ୍ଷ୍ଣ ପ୍ରଶାସନିକ ବୁଦ୍ଧି, ସରକାରୀ ସମ୍ମାନ, ଶୀଘ୍ର ବିଦ୍ୟା ଅର୍ଜନ ଓ ଦୃଢ଼ ନିଷ୍ପତ୍ତି।'
-      },
-      destinyPattern: {
-        en: 'High status in competitive examinations, civil governance, corporate hierarchy, and research leadership.',
-        hi: 'प्रतियोगी परीक्षाओं, प्रशासनिक सेवाओं और प्रबंधन में शीर्ष पद।',
-        or: 'ପ୍ରତିଯୋଗିତାମୂଳକ ପରୀକ୍ଷା, ଶାସନ-ପ୍ରଶାସନ ଓ ନିଗମ ପରିଚାଳନାରେ ସଫଳତା।'
-      }
-    });
-  }
-
-  // 6. Shani + Rahu (Maya Karma & Strategic Mastery)
-  const relShaniRahu = getRelation('Shani', 'Rahu');
-  if (relShaniRahu !== 'None') {
-    combinations.push({
-      id: 'shani_rahu',
-      title: {
-        en: 'Shani - Rahu Confluence (Strategic Transformation Nadi)',
-        hi: 'शनि - राहु संबंध (कूटनीतिक एवं तकनीकी कर्म योग)',
-        or: 'ଶନି - ରାହୁ ସମ୍ପର୍କ (କୂଟନୈତିକ ଓ ବୈଷୟିକ କର୍ମ ନାଡ଼ୀ ଯୋଗ)'
-      },
-      planets: ['Shani', 'Rahu'],
-      type: relShaniRahu,
-      karmicManifestation: {
-        en: 'Unconventional career trajectory. Deep fascination with cutting-edge technologies, foreign commerce, scale, and strategic breakthroughs.',
-        hi: 'अपरंपरागत आजीविका, आधुनिक तकनीक, विदेशी व्यापार और विशाल उपक्रमों में सफलता।',
-        or: 'ଆଧୁନିକ ଟେକ୍ନୋଲୋଜି, ବିଦେଶୀ ବାଣିଜ୍ୟ, ବିରାଟ ପ୍ରକଳ୍ପ ଓ ନୂତନ ଉଦ୍ଭାବନରେ କୃତିତ୍ୱ।'
-      },
-      destinyPattern: {
-        en: 'Massive turnaround after overcoming initial delays; potential in AI, engineering, global trade, and media.',
-        hi: 'आरंभिक संघर्ष के बाद अप्रत्याशित सफलता; वैश्विक व्यापार और तकनीक में विशिष्ट पहचान।',
-        or: 'ପ୍ରାରମ୍ଭିକ ପରୀକ୍ଷା ପରେ ବିରାଟ ସଫଳତା; ବିଶ୍ୱସ୍ତରୀୟ ବାଣିଜ୍ୟ ଓ ଆଇଟି କ୍ଷେତ୍ରରେ ପରିଚୟ।'
-      }
-    });
-  }
-
-  // 7. Shani + Ketu (Mukti Karma & Deep Analysis)
-  const relShaniKetu = getRelation('Shani', 'Ketu');
-  if (relShaniKetu !== 'None') {
-    combinations.push({
-      id: 'shani_ketu',
-      title: {
-        en: 'Shani - Ketu Confluence (Karmic Asceticism & Mastery)',
-        hi: 'शनि - केतु संबंध (कर्म संन्यास एवं गूढ़ अनुसंधान योग)',
-        or: 'ଶନି - କେତୁ ସମ୍ପର୍କ (କର୍ମ ସନ୍ନ୍ୟାସ ଓ ଗୂଢ଼ ଅନୁସନ୍ଧାନ ନାଡ଼ୀ ଯୋଗ)'
-      },
-      planets: ['Shani', 'Ketu'],
-      type: relShaniKetu,
-      karmicManifestation: {
-        en: 'Detached, laser-focused work ethic. Innate affinity for surgical precision, spiritual research, law, code, or esoteric sciences.',
-        hi: 'गहन एकाग्रता, निष्काम कर्म, अनुसंधान, कानून और आध्यात्मिक विज्ञान में असाधारण क्षमता।',
-        or: 'ନିଷ୍କାମ କର୍ମ, ଗଭୀର ଏକାଗ୍ରତା, ଆଇନ, ଡାକ୍ତରୀ କିମ୍ବା ଆଧ୍ୟାତ୍ମିକ ଗବେଷଣାରେ ଅସାଧାରଣ ଦକ୍ଷତା।'
-      },
-      destinyPattern: {
-        en: 'Liberation from superficial ego through mastery of challenging, specialized disciplines.',
-        hi: 'कठिन और विशिष्ट विषयों में अद्वितीय दक्षता से समाज में विशिष्ट सम्मान।',
-        or: 'ଜଟିଳ ଓ ଗୂଢ଼ ବିଦ୍ୟାରେ ପାରଦର୍ଶିତା ହାସଲ କରି ସମ୍ମାନିତ ହେବାର ସୁଯୋଗ।'
-      }
-    });
-  }
-
-  // 8. Shukra + Mangala (Bhrigu-Mangala Passionate Enterprise Nadi)
-  const relShukraMangala = getRelation('Shukra', 'Mangala');
-  if (relShukraMangala !== 'None') {
-    combinations.push({
-      id: 'shukra_mangala',
-      title: {
-        en: 'Shukra - Mangala Confluence (Creative Enterprise Nadi)',
-        hi: 'शुक्र - मंगल संबंध (भृगु-मंगल सृजन एवं वैभव योग)',
-        or: 'ଶୁକ୍ର - ମଙ୍ଗଳ ସମ୍ପର୍କ (ଭୃଗୁ-ମଙ୍ଗଳ ସୃଜନ ଓ ଐଶ୍ୱର୍ଯ୍ୟ ଯୋଗ)'
-      },
-      planets: ['Shukra', 'Mangala'],
-      type: relShukraMangala,
-      karmicManifestation: {
-        en: 'Dynamic drive unites with aesthetic wealth (Lakshmi-Bhumi energy), sparking entrepreneurship, design flair, and property accumulation.',
-        hi: 'ऊर्जा और ऐश्वर्य का संयोग उद्यमिता, भूमि-भवन निर्माण तथा रचनात्मक समृद्धि प्रदान करता है।',
-        or: 'ଉତ୍ସାହ ଓ ଐଶ୍ୱର୍ଯ୍ୟର ମିଳନ ଉଦ୍ୟୋଗଶୀଳତା, ଗୃହ-ଭୂମି ଲାଭ ଓ କଳାତ୍ମକ ସମୃଦ୍ଧି ଦିଏ।'
-      },
-      destinyPattern: {
-        en: 'Strong partnership initiative and rapid material progress when passion is balanced with patience.',
-        hi: 'संयम व साझेदारी से तीव्र भौतिक उन्नति एवं पारिवारिक वैभव।',
-        or: 'ସଂଯମ ଓ ସହଭାଗିତା ଦ୍ୱାରା ଦ୍ରୁତ ଭୌତିକ ଉନ୍ନତି ଓ ପାରିବାରିକ ବୈଭବ।'
-      }
-    });
-  }
-
-  // 9. Chandra + Guru (Manas-Jiva Wisdom Nadi)
-  const relChandraGuru = getRelation('Chandra', 'Guru');
-  if (relChandraGuru !== 'None') {
-    combinations.push({
-      id: 'chandra_guru',
-      title: {
-        en: 'Chandra - Guru Confluence (Jiva-Manas Grace Nadi)',
-        hi: 'चन्द्र - गुरु संबंध (जीव-मनस सौम्य नाड़ी योग)',
-        or: 'ଚନ୍ଦ୍ର - ଗୁରୁ ସମ୍ପର୍କ (ଜୀବ-ମନସ ସୌମ୍ୟ ନାଡ଼ୀ ଯୋଗ)'
-      },
-      planets: ['Chandra', 'Guru'],
-      type: relChandraGuru,
-      karmicManifestation: {
-        en: 'Mind (Chandra) aligns with Jiva (Guru), fostering emotional resilience, empathy, hospitality, and benevolent guidance.',
-        hi: 'मन (चन्द्र) और जीव (गुरु) का त्रिकोण/युति संयोग करुणा, भावनात्मक स्थिरता और सद्मार्ग देता है।',
-        or: 'ମନ (ଚନ୍ଦ୍ର) ଓ ଜୀବ (ଗୁରୁ)ଙ୍କ ମିଳନ ଦୟା, ମାନସିକ ସ୍ଥିରତା ଓ ସଦବୁଦ୍ଧି ପ୍ରଦାନ କରେ।'
-      },
-      destinyPattern: {
-        en: 'Public trust, peaceful travels, and enduring goodwill in family and advisory spheres.',
-        hi: 'जन-विश्वास, सुखद यात्राएं एवं पारिवारिक सौहार्द।',
-        or: 'ଜନବିଶ୍ୱାସ, ସୁଖଦ ଯାତ୍ରା ଓ ପାରିବାରିକ ସୌହାର୍ଦ୍ଦ୍ୟ।'
-      }
-    });
-  }
-
+  const count = combinations.length;
   return {
     combinations,
-    karmicMissionSummary: combinations.length > 0
-      ? {
-          en: `Bhrigu Nandi Nadi highlights ${combinations.length} planetary link(s). Your primary soul mission pivots on synthesizing spiritual integrity with practical leadership.`,
-          hi: `भृगु नंदी नाड़ी के अनुसार आपकी कुंडली में ${combinations.length} ग्रह संबंध सक्रिय हैं। आपका मुख्य उद्देश्य सत्यनिष्ठा और व्यावहारिक कर्म का संतुलन साधना है।`,
-          or: `ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ ଅନୁଯାୟୀ ଆପଣଙ୍କ କୁଣ୍ଡଳୀରେ ${combinations.length} ଟି ଗ୍ରହ ସମ୍ବନ୍ଧ ସକ୍ରିୟ ଅଛି। ନୈତିକ ଆଦର୍ଶ ଓ ବ୍ୟାବହାରିକ କର୍ମର ସମନ୍ୱୟ ଆପଣଙ୍କ ଜୀବନର ମୁଖ୍ୟ ଉଦ୍ଦେଶ୍ୟ।`
-        }
-      : {
-          en: 'No major Bhrigu Nandi Nadi conjunctions or trinal confluences appear among the primary karmic pairs; planetary energies operate independently across distinct zodiacal elements.',
-          hi: 'प्रमुख कर्म कारक ग्रहों में कोई प्रत्यक्ष युति अथवा त्रिकोण संबंध नहीं है; ग्रह अपनी स्वतंत्र राशियों के अनुसार संतुलित फल प्रदान करते हैं।',
-          or: 'ମୁଖ୍ୟ କର୍ମକାରକ ଗ୍ରହମାନଙ୍କ ମଧ୍ୟରେ ପ୍ରତ୍ୟକ୍ଷ ଯୁତି ବା ତ୍ରିକୋଣ ସମ୍ପର୍କ ନାହିଁ; ଗ୍ରହମାନେ ନିଜ ନିଜ ରାଶି ଅନୁଯାୟୀ ସ୍ୱତନ୍ତ୍ର ଓ ସନ୍ତୁଳିତ ଫଳ ଦିଅନ୍ତି।'
-        }
+    karmicMissionSummary:
+      count > 0
+        ? {
+            en: `Of the ${PAIRS.length} pairs read here, ${count} ${count === 1 ? 'is' : 'are'} linked in your chart: in one sign or in trine.`,
+            hi: `यहाँ देखी जाने वाली ${PAIRS.length} जोड़ियों में से ${count} आपकी कुंडली में जुड़ी हैं: एक ही राशि में या त्रिकोण में।`,
+            or: `ଏଠାରେ ଦେଖାଯାଉଥିବା ${PAIRS.length}ଟି ଯୋଡ଼ିରୁ ${count}ଟି ଆପଣଙ୍କ କୁଣ୍ଡଳୀରେ ଯୋଡ଼ି ହୋଇଛି: ଗୋଟିଏ ରାଶିରେ ବା ତ୍ରିକୋଣରେ।`,
+          }
+        : {
+            en: `None of the ${PAIRS.length} pairs read here stands in one sign or in trine in your chart.`,
+            hi: `यहाँ देखी जाने वाली ${PAIRS.length} जोड़ियों में से कोई भी आपकी कुंडली में एक राशि या त्रिकोण में नहीं है।`,
+            or: `ଏଠାରେ ଦେଖାଯାଉଥିବା ${PAIRS.length}ଟି ଯୋଡ଼ିରୁ କୌଣସିଟି ଆପଣଙ୍କ କୁଣ୍ଡଳୀରେ ଗୋଟିଏ ରାଶିରେ ବା ତ୍ରିକୋଣରେ ନାହିଁ।`,
+          },
   };
 }

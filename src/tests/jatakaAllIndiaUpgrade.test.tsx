@@ -209,7 +209,7 @@ describe('All-India Janma Kundali (#jataka) 1900–2150 Comprehensive Audit', ()
     expect(/[\u0B00-\u0B7F\u0900-\u097F]/.test(stripTags(remHtml))).toBe(false);
   });
 
-  it('renders Plain-Language Life Summary & Golden Destiny Years cleanly across or/hi/en and unlocks all 5 windows via Rewarded Pass', () => {
+  it('Jeevan saar: six areas and the coming periods, only from the chart, one script per language', () => {
     const chart = calculateBirthChart(
       'Aarav Sharma',
       parseDateTimeWithTimezone('1996-05-12', '08:20', 5.5),
@@ -227,13 +227,12 @@ describe('All-India Janma Kundali (#jataka) 1900–2150 Comprehensive Audit', ()
           <PlainLifeSummaryAndTimeline
             chartData={chart}
             onGoTab={() => {}}
-            onUnlockViaAd={() => {}}
           />
         </I18nProvider>
       );
       expect(html).toContain('data-testid="jataka-plain-life-summary"');
-      expect(html).toContain('data-testid="jataka-golden-years-card"');
-      expect(html).toContain('data-testid="unlock-golden-years-ad-btn"');
+      expect(html.match(/data-testid="jeevan-area-/g)).toHaveLength(6);
+      expect(html).toContain('data-testid="jeevan-periods"');
       const plain = stripTags(html);
       if (lng === 'en') {
         expect(/[\u0B00-\u0B7F\u0900-\u097F]/.test(plain)).toBe(false);
@@ -244,18 +243,6 @@ describe('All-India Janma Kundali (#jataka) 1900–2150 Comprehensive Audit', ()
       }
     }
 
-    entitlementService.grantRewardedPass('jataka_golden_years', 24);
-    localStorage.setItem('divyajyoti_lang', 'en');
-    const unlockedHtml = renderToStaticMarkup(
-      <I18nProvider>
-        <PlainLifeSummaryAndTimeline
-          chartData={chart}
-          onGoTab={() => {}}
-          onUnlockViaAd={() => {}}
-        />
-      </I18nProvider>
-    );
-    expect(unlockedHtml).not.toContain('data-testid="unlock-golden-years-ad-btn"');
   });
 
   it('supports 4 Royal A4 PDF Color Themes, App QR Co-Branding, ₹29 Short PDF Sachet & ₹99 Pandit 5-Client Print Pack', () => {

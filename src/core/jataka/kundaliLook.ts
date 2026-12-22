@@ -1,17 +1,20 @@
-// The three looks of the phone Kundali page (owner's choice, 22 Dec 2026): Mandal (default), Patrika and
-// Rangeen. The pick is kept on the phone. Helpers here turn the chart into the small pictures the looks
-// draw; every number comes from the chart itself.
+// The three looks of the phone Kundali page (owner's choice, 22 Dec 2026): "Janm ka Aakash" (default: the
+// sky of the birth moment), "Ratna Mandal" (gold and gems) and "Chitrit Patrika" (painted paper). Same data
+// and tools in all three; the pick is kept on the phone. Helpers here turn the chart into the pictures the
+// looks draw; every number comes from the chart itself.
 import type { BirthChartData, PlanetName } from '../../types/jataka';
 
-export type KundaliLook = 'mandal' | 'patrika' | 'rangeen';
-export const KUNDALI_LOOKS: readonly KundaliLook[] = ['mandal', 'patrika', 'rangeen'];
+export type KundaliLook = 'aakash' | 'ratna' | 'patrika';
+export const KUNDALI_LOOKS: readonly KundaliLook[] = ['aakash', 'ratna', 'patrika'];
 export const KUNDALI_LOOK_KEY = 'divyajyoti_kundali_look_v1';
-export const DEFAULT_KUNDALI_LOOK: KundaliLook = 'mandal';
+export const DEFAULT_KUNDALI_LOOK: KundaliLook = 'aakash';
+/** Looks saved by an older version of the app. */
+const OLD_LOOKS: Record<string, KundaliLook> = { mandal: 'aakash', rangeen: 'ratna' };
 
 export function loadKundaliLook(): KundaliLook {
   try {
-    const v = typeof localStorage !== 'undefined' ? localStorage.getItem(KUNDALI_LOOK_KEY) : null;
-    return (KUNDALI_LOOKS as readonly string[]).includes(v ?? '') ? (v as KundaliLook) : DEFAULT_KUNDALI_LOOK;
+    const v = (typeof localStorage !== 'undefined' ? localStorage.getItem(KUNDALI_LOOK_KEY) : null) ?? '';
+    return (KUNDALI_LOOKS as readonly string[]).includes(v) ? (v as KundaliLook) : (OLD_LOOKS[v] ?? DEFAULT_KUNDALI_LOOK);
   } catch {
     return DEFAULT_KUNDALI_LOOK;
   }
@@ -37,9 +40,6 @@ export const GRAHA_COLOUR: Record<PlanetName, string> = {
   Rahu: '#7c8aa0',
   Ketu: '#8b5cf6',
 };
-
-/** One colour per sign (Mesha … Meena), used for the ring of the Mandal wheel. */
-export const SIGN_COLOUR = ['#ef4444', '#22c55e', '#eab308', '#38bdf8', '#f97316', '#84cc16', '#e879f9', '#dc2626', '#f59e0b', '#64748b', '#06b6d4', '#a78bfa'];
 
 export const MANDAL_GRAHAS: readonly PlanetName[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'];
 export const BAL_GRAHAS: readonly PlanetName[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'];

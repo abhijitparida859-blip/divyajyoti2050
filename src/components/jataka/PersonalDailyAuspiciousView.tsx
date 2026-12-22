@@ -3,7 +3,8 @@ import { useI18n } from '../../localization/i18n';
 import { BirthChartData, DailyPersonalGuideData } from '../../types/jataka';
 import { formatHouseOrdinal } from '../../core/jataka/jataka_localization';
 import { buildDailyDestinyBriefing, getCivilDateInTimezone, getLocalDateStr } from '../../core/jataka/daily_horoscope_service';
-import { Sparkles, Moon, Star, Award, Shirt, Clock, ShieldAlert, CheckCircle2, XCircle, Briefcase, Wallet, TrendingUp, Heart } from 'lucide-react';
+import { DAY_COUNT_NOTE } from '../../core/jataka/traditionWords';
+import { Sparkles, Moon, Star, Award, Clock, ShieldAlert, CheckCircle2, XCircle } from 'lucide-react';
 
 interface Props {
   dailyGuide: DailyPersonalGuideData;
@@ -31,16 +32,16 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
           <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
             <Sparkles className="w-5 h-5 text-dj-accent" />
             <span>{pick({
-              en: 'Personalized Daily Astro-Guide & Transit Timing',
-              hi: 'दैनिक व्यक्तिगत गोचर एवं शुभाशुभ मार्गदर्शिका',
-              or: 'ଆଜିର ବ୍ୟକ୍ତିଗତ ଶୁଭାଶୁଭ ଗାଇଡ୍ ଓ ଗୋଚର'
+              en: 'Your Tara and Moon today',
+              hi: 'आज आपका तारा और चंद्र',
+              or: 'ଆଜି ଆପଣଙ୍କ ତାରା ଓ ଚନ୍ଦ୍ର'
             })}</span>
           </h3>
           <p className="text-xs text-dj-muted mt-1">
             {pick({
-              en: 'Real-time personalized Gochara assessment calculated from your natal Moon degree.',
-              hi: 'आपकी जन्म चंद्र राशि और अंश के आधार पर सटीक दैनिक गोचर मूल्यांकन।',
-              or: 'ଆପଣଙ୍କ ଜନ୍ମ ଚନ୍ଦ୍ର ଅଂଶ ଆଧାରରେ ଗଣିତ ଆଜିର ସଠିକ୍ ଗୋଚର ଫଳାଫଳ।'
+              en: 'Counted from your birth star and birth Moon to where the Moon stands now.',
+              hi: 'आपके जन्म नक्षत्र और जन्म राशि से, चंद्र अभी जहाँ हैं वहाँ तक गिनकर।',
+              or: 'ଆପଣଙ୍କ ଜନ୍ମ ନକ୍ଷତ୍ର ଓ ଜନ୍ମ ରାଶିରୁ, ଚନ୍ଦ୍ର ବର୍ତ୍ତମାନ ଯେଉଁଠି ଅଛନ୍ତି ସେଠା ପର୍ଯ୍ୟନ୍ତ ଗଣି।'
             })}
           </p>
         </div>
@@ -49,7 +50,7 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
         <div className="bg-dj-surface/90 border border-dj-accent/40 px-3.5 py-1.5 rounded-2xl flex items-center gap-2.5 text-xs self-start sm:self-auto">
           <Moon className="w-4 h-4 text-dj-accent" />
           <div>
-            <span className="text-dj-muted">{pick({ en: 'Transit Moon', hi: 'गोचर चंद्र', or: 'ଗୋଚର ଚନ୍ଦ୍ର' })}: </span>
+            <span className="text-dj-muted">{pick({ en: 'Moon now', hi: 'अभी चंद्र', or: 'ଏବେ ଚନ୍ଦ୍ର' })}: </span>
             <span className="font-bold text-dj-text">{tRashi(dailyGuide.transitMoonSign)}</span>
             <span className="text-dj-accent ml-1.5 font-medium">({transitNak})</span>
           </div>
@@ -64,7 +65,7 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
             <div className="flex items-center justify-between gap-2 mb-2">
               <span className="text-xs uppercase font-bold text-dj-info flex items-center gap-1.5 tracking-wider">
                 <Star className="w-4 h-4" />
-                <span>{pick({ en: "Today's Tarabala", hi: 'आज का ताराबल', or: 'ଆଜିର ତାରାବଳ' })}</span>
+                <span>{pick({ en: 'Tarabala now', hi: 'अभी का ताराबल', or: 'ଏବେର ତାରାବଳ' })}</span>
               </span>
               <span
                 className={`text-[0.6875rem] font-bold px-2.5 py-0.5 rounded-full border ${
@@ -75,7 +76,7 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
               >
                 {dailyGuide.tarabala.isAuspicious
                   ? pick({ en: '✓ Auspicious', hi: '✓ शुभ तारा', or: '✓ ଶୁଭ ତାରା' })
-                  : pick({ en: '⚠ Caution', hi: '⚠ सावधानी', or: '⚠ ସତର୍କ' })}
+                  : pick({ en: 'Not good', hi: 'शुभ नहीं', or: 'ଶୁଭ ନୁହେଁ' })}
               </span>
             </div>
 
@@ -83,7 +84,7 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
               {dailyGuide.tarabala.taraName[language]}
             </div>
             <p className="text-xs text-dj-muted leading-relaxed">
-              {dailyGuide.tarabala.guidance[language]}
+              {formatNumber(dailyGuide.tarabala.guidance[language])}
             </p>
           </div>
         </div>
@@ -94,7 +95,7 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
             <div className="flex items-center justify-between gap-2 mb-2">
               <span className="text-xs uppercase font-bold text-dj-accent flex items-center gap-1.5 tracking-wider">
                 <Moon className="w-4 h-4" />
-                <span>{pick({ en: "Today's Chandrabala", hi: 'आज का चंद्रबल', or: 'ଆଜିର ଚନ୍ଦ୍ରବଳ' })}</span>
+                <span>{pick({ en: 'Chandrabala now', hi: 'अभी का चंद्रबल', or: 'ଏବେର ଚନ୍ଦ୍ରବଳ' })}</span>
               </span>
               <span
                 className={`text-[0.6875rem] font-bold px-2.5 py-0.5 rounded-full border ${
@@ -106,22 +107,22 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
                 }`}
               >
                 {dailyGuide.chandrabala.houseFromNatalMoon === 8
-                  ? pick({ en: '⚡ Ashtama Chandra', hi: '⚡ अष्टम चंद्र', or: '⚡ ଅଷ୍ଟମ ଚନ୍ଦ୍ର' })
+                  ? pick({ en: 'Ashtama Chandra', hi: 'अष्टम चंद्र', or: 'ଅଷ୍ଟମ ଚନ୍ଦ୍ର' })
                   : dailyGuide.chandrabala.isAuspicious
                   ? pick({ en: '✓ Auspicious', hi: '✓ शुभ चंद्र', or: '✓ ଶୁଭ ଚନ୍ଦ୍ର' })
-                  : pick({ en: '⚠ Moderate', hi: '⚠ मध्यम', or: '⚠ ମଧ୍ୟମ' })}
+                  : pick({ en: 'Moderate', hi: 'मध्यम', or: 'ମଧ୍ୟମ' })}
               </span>
             </div>
 
             <div className="text-base font-bold text-dj-text mb-1">
               {pick({
-                en: `${formatHouseOrdinal(dailyGuide.chandrabala.houseFromNatalMoon, 'en')} House from Natal Moon`,
-                hi: `जन्म चंद्र से ${formatHouseOrdinal(dailyGuide.chandrabala.houseFromNatalMoon, 'hi')} भाव`,
-                or: `ଜନ୍ମ ରାଶିରୁ ${formatHouseOrdinal(dailyGuide.chandrabala.houseFromNatalMoon, 'or')} ଭାବ`
+                en: `${formatHouseOrdinal(dailyGuide.chandrabala.houseFromNatalMoon, 'en')} from the birth Moon`,
+                hi: formatNumber(`जन्म राशि से ${formatHouseOrdinal(dailyGuide.chandrabala.houseFromNatalMoon, 'hi')}`),
+                or: `ଜନ୍ମ ରାଶିରୁ ${formatHouseOrdinal(dailyGuide.chandrabala.houseFromNatalMoon, 'or')}`
               })}
             </div>
             <p className="text-xs text-dj-muted leading-relaxed">
-              {dailyGuide.chandrabala.guidance[language]}
+              {formatNumber(dailyGuide.chandrabala.guidance[language])}
             </p>
           </div>
         </div>
@@ -132,37 +133,37 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
         <h4 className="text-xs font-bold text-dj-accent uppercase tracking-wider flex items-center gap-2">
           <Award className="w-4 h-4 text-dj-accent" />
           <span>{pick({
-            en: "Today's Personal Lucky Guidelines",
-            hi: 'आज के व्यक्तिगत शुभ निर्देश',
-            or: 'ଆଜିର ଶୁଭ ନିର୍ଦ୍ଦେଶିକା'
+            en: "What custom gives to the lord of today's weekday",
+            hi: 'आज के वार के स्वामी से जुड़ी रीति',
+            or: 'ଆଜିର ବାରର ସ୍ୱାମୀଙ୍କ ସହ ଜଡ଼ିତ ରୀତି'
           })}</span>
         </h4>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div className="bg-dj-surface-2/80 p-3 rounded-xl border border-dj-line">
             <span className="text-[0.6875rem] uppercase font-bold text-dj-muted block mb-1">
-              {pick({ en: 'Lucky Color', hi: 'शुभ रंग', or: 'ଶୁଭ ରଙ୍ଗ' })}
+              {pick({ en: 'Colour', hi: 'रंग', or: 'ରଙ୍ଗ' })}
             </span>
             <span className="font-bold text-dj-accent">{briefing ? briefing.wearColor[langKey] : dailyGuide.luckyGuidelines.color[language]}</span>
           </div>
 
           <div className="bg-dj-surface-2/80 p-3 rounded-xl border border-dj-line">
             <span className="text-[0.6875rem] uppercase font-bold text-dj-muted block mb-1">
-              {pick({ en: 'Lucky Number', hi: 'शुभ अंक', or: 'ଶୁଭ ଅଙ୍କ' })}
+              {pick({ en: 'Number', hi: 'अंक', or: 'ଅଙ୍କ' })}
             </span>
             <span className="font-bold text-dj-good text-sm">{formatNumber(briefing ? briefing.luckyNumber : dailyGuide.luckyGuidelines.number)}</span>
           </div>
 
           <div className="bg-dj-surface-2/80 p-3 rounded-xl border border-dj-line">
             <span className="text-[0.6875rem] uppercase font-bold text-dj-muted block mb-1">
-              {pick({ en: 'Auspicious Direction', hi: 'शुभ दिशा', or: 'ଶୁଭ ଦିଗ' })}
+              {pick({ en: 'Direction', hi: 'दिशा', or: 'ଦିଗ' })}
             </span>
             <span className="font-bold text-dj-info">{briefing ? briefing.luckyDirection[langKey] : dailyGuide.luckyGuidelines.direction[language]}</span>
           </div>
 
           <div className="bg-dj-surface-2/80 p-3 rounded-xl border border-dj-line">
             <span className="text-[0.6875rem] uppercase font-bold text-dj-muted block mb-1">
-              {pick({ en: 'Daily Protection', hi: 'दैनिक इष्ट स्मरण', or: 'ଦୈନିକ ଇଷ୍ଟ ସ୍ମରଣ' })}
+              {pick({ en: 'Worship', hi: 'स्मरण', or: 'ସ୍ମରଣ' })}
             </span>
             <span className="font-bold text-dj-info">
               {pick({ en: 'Ishta Devata / Shiva-Vishnu Smarana', hi: 'इष्ट देव / शिव-विष्णु स्मरण', or: 'ଇଷ୍ଟ ଦେବତା / ହରି-ହର ସ୍ମରଣ' })}
@@ -184,24 +185,16 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
       {/* Rich Daily Actionable Rashifala (Wear, Best Time, Avoid Time, Do's/Don'ts, 4 Domains) */}
       {showDailyBriefing && briefing && (
         <div className="space-y-4 border-t border-dj-line pt-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="rounded-2xl border border-dj-accent/30 bg-dj-surface/80 p-3.5">
-              <div className="text-[0.6875rem] font-bold uppercase text-dj-muted flex items-center gap-1.5 mb-1">
-                <Shirt className="w-3.5 h-3.5 text-dj-accent" />
-                {pick({ en: 'Wear Today', hi: 'आज क्या पहनें', or: 'ଆଜିର ଶୁଭ ବସ୍ତ୍ର ରଙ୍ଗ' })}
-              </div>
-              <div className="flex items-center gap-2 font-black text-dj-accent text-sm">
-                <span className="w-3.5 h-3.5 rounded-full border border-dj-text/40 shrink-0" style={{ backgroundColor: briefing.wearColor.hex }} />
-                <span>{briefing.wearColor[langKey]}</span>
-              </div>
-            </div>
-
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div className="rounded-2xl border border-dj-good/30 bg-dj-surface/80 p-3.5">
               <div className="text-[0.6875rem] font-bold uppercase text-dj-muted flex items-center gap-1.5 mb-1">
                 <Clock className="w-3.5 h-3.5 text-dj-good" />
-                {pick({ en: 'Best Muhurta (Abhijit)', hi: 'श्रेष्ठ समय (अभिजित्)', or: 'ଶ୍ରେଷ୍ଠ ସମୟ (ଅଭିଜିତ୍)' })}
+                {pick({ en: 'Abhijit (middle of the day)', hi: 'अभिजित् (दिन का मध्य)', or: 'ଅଭିଜିତ୍ (ଦିନର ମଧ୍ୟ)' })}
               </div>
               <div className="font-mono font-black text-dj-good text-sm">{formatNumber(briefing.bestTimeWindow)}</div>
+              {briefing.weekday === 3 && (
+                <div className="mt-0.5 text-[0.6875rem] text-dj-muted">{pick({ en: 'Not taken on a Wednesday', hi: 'बुधवार को नहीं लेते', or: 'ବୁଧବାର ନିଅନ୍ତି ନାହିଁ' })}</div>
+              )}
             </div>
 
             <div className="rounded-2xl border border-dj-bad/30 bg-dj-surface/80 p-3.5">
@@ -217,37 +210,33 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
             <div className="rounded-2xl border border-dj-good/35 bg-dj-good/10 p-4 space-y-1">
               <div className="font-black text-dj-good flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{pick({ en: 'What To Do Today', hi: 'आज क्या करें', or: 'ଆଜି କ’ଣ କରିବେ' })}</span>
+                <span>{pick({ en: 'Taken as good today', hi: 'आज क्या शुभ माना जाता है', or: 'ଆଜି କ’ଣ ଶୁଭ ମାନନ୍ତି' })}</span>
               </div>
               <p className="text-dj-text leading-relaxed">{formatNumber(briefing.whatToDo[langKey])}</p>
             </div>
             <div className="rounded-2xl border border-dj-bad/35 bg-dj-bad/10 p-4 space-y-1">
               <div className="font-black text-dj-bad flex items-center gap-1.5">
                 <XCircle className="w-4 h-4 shrink-0" />
-                <span>{pick({ en: 'What To Avoid Today', hi: 'आज क्या न करें', or: 'ଆଜି କ’ଣ କରିବେ ନାହିଁ' })}</span>
+                <span>{pick({ en: 'Put off today', hi: 'आज क्या टालते हैं', or: 'ଆଜି କ’ଣ ଟାଳନ୍ତି' })}</span>
               </div>
               <p className="text-dj-text leading-relaxed">{formatNumber(briefing.whatToAvoid[langKey])}</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-[0.6875rem]">
-            <div className="rounded-xl border border-dj-line bg-dj-surface/75 p-3">
-              <div className="font-bold text-dj-info flex items-center gap-1 mb-1"><Briefcase className="w-3.5 h-3.5" /> {pick({ en: 'Career', hi: 'करियर', or: 'କର୍ମ' })}</div>
-              <div className="text-dj-muted">{briefing.career[langKey]}</div>
-            </div>
-            <div className="rounded-xl border border-dj-line bg-dj-surface/75 p-3">
-              <div className="font-bold text-dj-accent flex items-center gap-1 mb-1"><Wallet className="w-3.5 h-3.5" /> {pick({ en: 'Wealth', hi: 'धन', or: 'ଧନ' })}</div>
-              <div className="text-dj-muted">{briefing.wealth[langKey]}</div>
-            </div>
-            <div className="rounded-xl border border-dj-line bg-dj-surface/75 p-3">
-              <div className="font-bold text-dj-good flex items-center gap-1 mb-1"><TrendingUp className="w-3.5 h-3.5" /> {pick({ en: 'Health', hi: 'स्वास्थ्य', or: 'ସ୍ୱାସ୍ଥ୍ୟ' })}</div>
-              <div className="text-dj-muted">{briefing.health[langKey]}</div>
-            </div>
-            <div className="rounded-xl border border-dj-line bg-dj-surface/75 p-3">
-              <div className="font-bold text-dj-bad flex items-center gap-1 mb-1"><Heart className="w-3.5 h-3.5" /> {pick({ en: 'Relations', hi: 'संबंध', or: 'ସମ୍ପର୍କ' })}</div>
-              <div className="text-dj-muted">{briefing.relation[langKey]}</div>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            {([
+              ['dasha', pick({ en: 'Dasha', hi: 'दशा', or: 'ଦଶା' }), briefing.dashaFact],
+              ['tara', pick({ en: 'Tara', hi: 'तारा', or: 'ତାରା' }), briefing.taraFact],
+              ['moon', pick({ en: 'Moon', hi: 'चंद्र बल', or: 'ଚନ୍ଦ୍ର ବଳ' }), briefing.moonFact],
+              ['tithi', pick({ en: 'Tithi', hi: 'तिथि', or: 'ତିଥି' }), briefing.tithiFact],
+            ] as const).map(([id, label, fact]) => (
+              <div key={id} data-testid={`day-fact-${id}`} className="rounded-xl border border-dj-line bg-dj-surface/75 p-3">
+                <div className="font-bold text-dj-accent mb-1">{label}</div>
+                <div className="text-dj-muted leading-relaxed">{formatNumber(fact[langKey])}</div>
+              </div>
+            ))}
           </div>
+          <p className="text-[0.75rem] leading-snug text-dj-muted">{formatNumber(DAY_COUNT_NOTE[langKey])}</p>
         </div>
       )}
     </div>

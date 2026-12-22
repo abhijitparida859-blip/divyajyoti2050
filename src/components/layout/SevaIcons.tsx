@@ -15,6 +15,14 @@ const ring = (n: number, r: number, size: number, fill: string) =>
   });
 
 const ICONS = {
+  support: (
+    <>
+      <path d="M24 4c5 6 5 11 0 16-5-5-5-10 0-16z" fill={O} />
+      <path d="M24 10c2.500 3.500 2.500 6 0 9-2.500-3-2.500-5.500 0-9z" fill={Y} />
+      <path d="M12 21h24c-1 7-6 10-12 10s-11-3-12-10z" fill={M} />
+      <path d="M5 30c6 0 9 2 12 5h9c4 0 4 4 0 4h-7 9l9-6c4-2 6 2 3 4l-11 8H15L5 42z" fill={Y} />
+    </>
+  ),
   muhurat: (
     <>
       <path d="M12 24h24l-3 14a4 4 0 0 1-4 3H19a4 4 0 0 1-4-3z" fill={O} />

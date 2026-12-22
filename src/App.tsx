@@ -31,6 +31,7 @@ import {
 import { OPEN_COMPASS_EVENT } from './core/ui/compass';
 import { OPEN_PRINT_STUDIO_EVENT } from './core/ui/printStudio';
 import { OPEN_VIVAH_STUDIO_EVENT } from './core/ui/vivahStudio';
+import { OPEN_SUPPORT_EVENT, supportReady } from './core/support/support';
 import { OPEN_JOURNEY_EVENT, OPEN_TITHI_YAAD_EVENT } from './core/ui/dailyScreens';
 import { useDailyReminderSync } from './core/daily/useDailyReminderSync';
 import { useHomeWidgetSync } from './core/widget/useHomeWidgetSync';
@@ -49,6 +50,7 @@ const SmartVedicTodo = lazy(() => import('./components/todo/SmartVedicTodo').the
 const FullCompass = lazy(() => import('./components/compass/FullCompass').then(m => ({ default: m.FullCompass })));
 const CalendarPrintStudio = lazy(() => import('./components/print/CalendarPrintStudio').then(m => ({ default: m.CalendarPrintStudio })));
 const VivahInviteStudio = lazy(() => import('./components/wedding/VivahInviteStudio').then(m => ({ default: m.VivahInviteStudio })));
+const SupportScreen = lazy(() => import('./components/support/SupportScreen').then(m => ({ default: m.SupportScreen })));
 const TithiYaadScreen = lazy(() => import('./components/daily/TithiYaadScreen').then(m => ({ default: m.TithiYaadScreen })));
 const JourneyScreen = lazy(() => import('./components/daily/JourneyScreen').then(m => ({ default: m.JourneyScreen })));
 const AdvancePalmReader = lazy(() => import('./components/palm/AdvancePalmReader').then(m => ({ default: m.AdvancePalmReader })));
@@ -382,6 +384,15 @@ const MainAppContent: React.FC = () => {
     return () => window.removeEventListener(OPEN_VIVAH_STUDIO_EVENT, open);
   }, []);
 
+  // Support for the maker of the app (hidden until the owner's UPI ID is set)
+  const [supportOpen, setSupportOpen] = useState(false);
+  useBackToClose(supportOpen, 'djSupport', () => setSupportOpen(false));
+  useEffect(() => {
+    const open = () => setSupportOpen(supportReady());
+    window.addEventListener(OPEN_SUPPORT_EVENT, open);
+    return () => window.removeEventListener(OPEN_SUPPORT_EVENT, open);
+  }, []);
+
   // Family Tithi dates and the vrat / japa journey: opened from any page
   const [tithiYaadOpen, setTithiYaadOpen] = useState(false);
   const [journeyOpen, setJourneyOpen] = useState(false);
@@ -487,6 +498,14 @@ const MainAppContent: React.FC = () => {
         <ErrorBoundary language={language}>
           <Suspense fallback={null}>
             <VivahInviteStudio key={vivahKey} onClose={() => setVivahOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
+      {supportOpen && (
+        <ErrorBoundary language={language}>
+          <Suspense fallback={null}>
+            <SupportScreen onClose={() => setSupportOpen(false)} />
           </Suspense>
         </ErrorBoundary>
       )}

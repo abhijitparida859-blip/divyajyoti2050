@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CloudUpload,
   Crown,
+  HandHeart,
   Info,
   Languages,
   LifeBuoy,
@@ -34,6 +35,7 @@ import { lastBackupAt } from '../../core/backup/googleDrive';
 import { crashReportsAvailable } from '../../core/crash/crashReports';
 import { dateKey, localDigits, shortDate } from '../../core/daily/dailyCommon';
 import { hasNativeReminders, morningTimeLabel } from '../../core/daily/dailyReminders';
+import { openSupport, supportReady } from '../../core/support/support';
 import { openTithiYaad } from '../../core/ui/dailyScreens';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { CrashReportsSwitch } from './CrashReportsSwitch';
@@ -562,6 +564,16 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           testId="settings-feedback-btn"
           onClick={() => setSheet('feedback')}
         />
+        {supportReady() && (
+          <RowButton
+            id="support"
+            focus={focus}
+            icon={<HandHeart className="h-6 w-6" />}
+            label={pick({ or: 'ଆପ୍‌କୁ ସହଯୋଗ', hi: 'ऐप को सहयोग', en: 'Support the app' })}
+            testId="settings-support-btn"
+            onClick={openSupport}
+          />
+        )}
         {crashReports && (
           <div data-setting="crash" className={focus === 'crash' ? 'rounded-2xl ring-2 ring-dj-accent/60' : ''}>
             <CrashReportsSwitch language={language} />

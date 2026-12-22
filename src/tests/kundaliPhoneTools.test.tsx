@@ -93,8 +93,7 @@ describe('Kundali phone tools (Dec 2026 redesign)', () => {
         language,
         nativeName: 'Test',
         birthLine: '1 Jan 2000',
-        rashiSign: 'Mesha',
-        rashiLabel: 'Mesha',
+        chartData: calculateBirthChart('Test', new Date('2000-01-01T06:30:00Z'), 20.27, 85.84, 'Bhubaneswar', 'male', 5.5),
         isSampleActive: false,
         onEdit: () => {},
         onLoadSample: () => {},
@@ -115,11 +114,12 @@ describe('Kundali phone tools (Dec 2026 redesign)', () => {
       expect(fresh).not.toContain('data-testid="kundali-hub-grid"');
       expect(fresh).not.toContain('data-testid="chart-slot"');
 
-      const filled = renderToStaticMarkup(<JatakaPhoneHome {...base} hasDetails />);
+      // the chart with all its styles is one tap away ("All charts") in the looks that draw their own first
+      const filled = renderToStaticMarkup(<I18nProvider><JatakaPhoneHome {...base} hasDetails /></I18nProvider>);
       expect(filled).toContain('data-testid="jataka-mobile-profile-pill"');
       expect(filled).toContain('data-testid="kundali-hub-grid"');
       expect(filled).toContain('data-testid="kundali-tool-save"');
-      expect(filled).toContain('data-testid="chart-slot"');
+      expect(filled).toContain('data-testid="kundali-look-hero"');
       expect(filled).toContain('data-testid="kundali-milan-btn"');
       expect(filled).toContain('data-testid="kundali-hub-fact-dasha"');
       for (const g of KUNDALI_HUBS) expect(filled).toContain(`data-testid="kundali-hub-${g.id}"`);
@@ -161,10 +161,9 @@ describe('Kundali phone tools (Dec 2026 redesign)', () => {
     for (const language of ['or', 'hi', 'en'] as const) {
       const items = buildGranthItems(chart, language, { tRashi: s => s, tGraha: s => s, tNakshatra: s => s, formatNumber: n => String(n), padaLabel: 'pada' }, 'line');
       const groups = new Set(items.map(i => i.group));
-      for (const g of ['parichay', 'jeevan', 'kshetra', 'bhava', 'dosha']) expect(groups.has(g)).toBe(true);
+      for (const g of ['parichay', 'kshetra', 'bhava', 'dosha']) expect(groups.has(g)).toBe(true);
       for (const g of groups) expect(GRANTH_CHAPTERS).toContain(g);
       expect(items.filter(i => i.group === 'bhava')).toHaveLength(12);
-      expect(items.filter(i => i.group === 'jeevan')).toHaveLength(6);
       expect(new Set(items.map(i => i.key)).size).toBe(items.length);
     }
     localStorage.setItem('divyajyoti_lang', 'hi');
@@ -175,8 +174,10 @@ describe('Kundali phone tools (Dec 2026 redesign)', () => {
       </I18nProvider>
     );
     expect(html).toContain('data-testid="kundali-granth"');
-    expect(html).toContain(chart.predictions.career.hi);
-    expect(html).toContain(chart.bhavaAnalysis.bhavas[0].detailedPrediction.hi);
+    // the page writes the numbers in the digits of the language
+    const hiDigits = (t: string) => t.replace(/\d/g, d => '०१२३४५६७८९'[Number(d)]);
+    expect(html).toContain(hiDigits(chart.lifeDomains.domains[0].analysis.hi));
+    expect(html).toContain(hiDigits(chart.bhavaAnalysis.bhavas[0].detailedPrediction.hi));
     expect(html).toContain('data-testid="graha-maitri"');
     for (const p of MAITRI_PLANETS) expect(html).toContain(`data-testid="graha-maitri-row-${p}"`);
   });

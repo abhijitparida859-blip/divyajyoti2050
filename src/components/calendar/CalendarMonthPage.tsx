@@ -226,7 +226,7 @@ export const CalendarMonthPage: React.FC<Props> = React.memo(({ index, data, isO
 
   return (
     <div
-      className="flex h-full flex-col rounded-2xl border-2 border-dj-accent/45 bg-dj-surface px-0.5 pb-2 pt-2 shadow-[inset_0_0_0_3px_rgb(var(--dj-surface)),inset_0_0_0_4px_rgb(var(--dj-accent)/0.3)] sm:px-3"
+      className="flex h-full flex-col rounded-2xl border-2 border-dj-accent/45 bg-dj-surface px-1 min-[400px]:px-1.5 pb-2 pt-2 shadow-[inset_0_0_0_3px_rgb(var(--dj-surface)),inset_0_0_0_4px_rgb(var(--dj-accent)/0.3)] sm:px-3"
       data-testid={live ? 'calendar-month-page' : undefined}
     >
       <div className="grid grid-cols-[min(4.75rem,21vw)_minmax(0,1fr)_min(4.75rem,21vw)] items-start gap-1.5 px-1.5 pt-1 md:grid-cols-[minmax(0,7rem)_minmax(0,1fr)_minmax(0,7rem)]">

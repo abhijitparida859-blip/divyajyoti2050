@@ -303,20 +303,6 @@ export const ROYAL_WISH_OCCASIONS: readonly WishOccasionMeta[] = [
   },
 ];
 
-export const FESTIVAL_QUICK_PRESETS: readonly { id: string; label: TrilingualString }[] = [
-  { id: 'ekadashi', label: { or: 'ପବିତ୍ର ଏକାଦଶୀ ବ୍ରତ ଶୁଭେଚ୍ଛା', hi: 'पावन एकादशी की हार्दिक शुभकामनाएँ', en: 'Happy Sacred Ekadashi' } },
-  { id: 'sankranti', label: { or: 'ପବିତ୍ର ସଂକ୍ରାନ୍ତି ଶୁଭେଚ୍ଛା', hi: 'पावन संक्रांति की हार्दिक शुभकामनाएँ', en: 'Happy Sacred Sankranti' } },
-  { id: 'shivaratri', label: { or: 'ମହାଶିବରାତ୍ରିର ହାର୍ଦ୍ଦିକ ଶୁଭେଚ୍ଛା', hi: 'महाशिवरात्रि की हार्दिक शुभकामनाएँ', en: 'Happy Maha Shivaratri' } },
-  { id: 'holi', label: { or: 'ଦୋଳ ପୂର୍ଣ୍ଣିମା ଓ ହୋଲି ଶୁଭେଚ୍ଛା', hi: 'रंगोत्सव होली की हार्दिक शुभकामनाएँ', en: 'Happy Colorful Holi' } },
-  { id: 'ram_navami', label: { or: 'ଶ୍ରୀରାମ ନବମୀର ଶୁଭେଚ୍ଛା', hi: 'श्रीराम नवमी की हार्दिक शुभकामनाएँ', en: 'Happy Sri Ram Navami' } },
-  { id: 'ratha_yatra', label: { or: 'ପବିତ୍ର ରଥଯାତ୍ରାର ଶୁଭେଚ୍ଛା', hi: 'पावन श्री जगन्नाथ रथयात्रा की शुभकामनाएँ', en: 'Happy Sacred Rath Yatra' } },
-  { id: 'rakhi', label: { or: 'ରକ୍ଷାବନ୍ଧନର ହାର୍ଦ୍ଦିକ ଶୁଭେଚ୍ଛା', hi: 'रक्षाबंधन की हार्दिक शुभकामनाएँ', en: 'Happy Raksha Bandhan' } },
-  { id: 'janmashtami', label: { or: 'ଶ୍ରୀକୃଷ୍ଣ ଜନ୍ମାଷ୍ଟମୀ ଶୁଭେଚ୍ଛା', hi: 'श्रीकृष्ण जन्माष्टमी की शुभकामनाएँ', en: 'Happy Krishna Janmashtami' } },
-  { id: 'ganesh', label: { or: 'ଗଣେଶ ଚତୁର୍ଥୀର ଶୁଭେଚ୍ଛା', hi: 'श्री गणेश चतुर्थी की हार्दिक शुभकामनाएँ', en: 'Happy Ganesh Chaturthi' } },
-  { id: 'dussehra', label: { or: 'ଦୁର୍ଗାପୂଜା ଓ ବିଜୟାଦଶମୀ ଶୁଭେଚ୍ଛା', hi: 'नवरात्रि एवं विजयादशमी की शुभकामनाएँ', en: 'Happy Navratri & Dussehra' } },
-  { id: 'diwali', label: { or: 'ଶୁଭ ଦୀପାବଳିର ହାର୍ଦ୍ଦିକ ଶୁଭେଚ୍ଛା', hi: 'शुभ दीपावली की हार्दिक शुभकामनाएँ', en: 'Happy Deepavali' } },
-  { id: 'new_year', label: { or: 'ନବବର୍ଷର ହାର୍ଦ୍ଦିକ ଅଭିନନ୍ଦନ', hi: 'नववर्ष की हार्दिक शुभकामनाएँ', en: 'Happy Prosperous New Year' } },
-];
 
 export function getWishOccasionMeta(id: WishOccasionId): WishOccasionMeta {
   return ROYAL_WISH_OCCASIONS.find((o) => o.id === id) || ROYAL_WISH_OCCASIONS[0];

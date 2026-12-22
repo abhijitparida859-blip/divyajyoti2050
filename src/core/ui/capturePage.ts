@@ -4,6 +4,8 @@
 //    every line of text sits too low. `dj-page-capture` (index.css) undoes that while it draws.
 //  • It paints the background of an inline-flex / inline-block box over block children such as a
 //    logo. A `position: relative` in the copy it draws from gives the box its own layer.
+//  • It draws an <svg> as a picture of its own, together with its inline style: `right`, `margin` or
+//    `left` then move the drawing out of that picture. A box round it takes the place over.
 //  • With any letter-spacing it draws text one piece at a time, and Odia / Hindi joined letters
 //    (ନ୍ଦ୍ର, ब्दु) fall apart. Indian-script text is drawn with no letter-spacing.
 import type { Options } from 'html2canvas';
@@ -19,6 +21,42 @@ export function layerInlineBoxes(doc: Document, el: HTMLElement): void {
     // A child placed from an outer box would move
     if (Array.from(box.querySelectorAll('*')).some((c) => view.getComputedStyle(c).position === 'absolute')) return;
     box.style.position = 'relative';
+  });
+}
+
+const SIDES = ['left', 'right', 'top', 'bottom'] as const;
+
+/**
+ * Gives the place of an <svg> to a box round it, in the copy only. html2canvas has by then written every
+ * computed value into the style of the copied <svg>, so classes such as `mx-auto` count too.
+ */
+export function boxPlacedSvgs(doc: Document, el: HTMLElement): void {
+  const view = doc.defaultView;
+  if (!view) return;
+  el.querySelectorAll<SVGSVGElement>('svg').forEach((svg) => {
+    if (svg.parentElement?.closest('svg')) return;
+    const s = view.getComputedStyle(svg);
+    const margins = SIDES.map((side) => [side, s.getPropertyValue(`margin-${side}`)] as const).filter(([, v]) => v && v !== '0px');
+    if (s.position === 'static' && !margins.length) return;
+    const box = doc.createElement('div');
+    box.style.display = s.display === 'inline' ? 'inline-block' : 'block';
+    box.style.verticalAlign = s.verticalAlign;
+    box.style.width = s.width;
+    box.style.height = s.height;
+    box.style.flexShrink = s.flexShrink;
+    margins.forEach(([side, v]) => box.style.setProperty(`margin-${side}`, v));
+    if (s.position !== 'static') {
+      box.style.position = s.position;
+      box.style.zIndex = s.zIndex;
+      box.style.left = s.left;
+      box.style.top = s.top;
+    }
+    svg.style.position = 'static';
+    svg.style.display = 'block';
+    for (const p of ['inset', 'inset-inline', 'inset-block']) svg.style.setProperty(p, 'auto');
+    for (const p of ['margin', 'margin-inline', 'margin-block']) svg.style.setProperty(p, '0px');
+    svg.replaceWith(box);
+    box.appendChild(svg);
   });
 }
 
@@ -68,6 +106,7 @@ export async function capturePage(el: HTMLElement, options: Partial<Options> = {
       ignoreElements: (node) => outside(node) || !!options.ignoreElements?.(node),
       onclone: async (doc, copy) => {
         await options.onclone?.(doc, copy);
+        boxPlacedSvgs(doc, copy);
         layerInlineBoxes(doc, copy);
         clearIndicLetterSpacing(doc, copy);
       },

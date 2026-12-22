@@ -2,6 +2,8 @@
 // search by. When a setting is added to a page, add it here too (settingsPages.test.tsx checks).
 import { normalizeQuery } from '../../core/search/appSearch';
 
+import { supportReady } from '../../core/support/support';
+
 export type Tri = { or: string; hi: string; en: string };
 export type SettingsPageId = 'place' | 'look' | 'notify' | 'data' | 'help';
 export type SettingId =
@@ -24,6 +26,7 @@ export type SettingId =
   | 'tour'
   | 'feedback'
   | 'crash'
+  | 'support'
   | 'about';
 
 export const SETTINGS_PAGES: ReadonlyArray<{ id: SettingsPageId; tone: 'accent' | 'warm' | 'info' | 'good' | 'plum'; title: Tri }> = [
@@ -60,6 +63,7 @@ export const SETTING_ENTRIES: ReadonlyArray<SettingEntry> = [
   { id: 'delete', page: 'data', label: { or: 'ଏହି ଫୋନରୁ ସବୁ ଡାଟା ହଟାନ୍ତୁ', hi: 'इस फ़ोन से सारा डेटा हटाएँ', en: 'Delete all data from this phone' }, keys: 'delete data hatao mitao reset erase clear' },
   { id: 'tour', page: 'help', label: { or: 'ଆପ୍ ଗାଇଡ୍ ପୁଣି ଦେଖନ୍ତୁ', hi: 'ऐप गाइड दोबारा देखें', en: 'Show the app guide again' }, keys: 'guide tour help madad sikhna kaise' },
   { id: 'feedback', page: 'help', label: { or: 'ମୂଲ୍ୟାଙ୍କନ ଓ ମତାମତ', hi: 'रेटिंग व सुझाव', en: 'Rate and feedback' }, keys: 'rating review feedback sujhav shikayat complaint contact email' },
+  { id: 'support', page: 'help', label: { or: 'ଆପ୍‌କୁ ସହଯୋଗ', hi: 'ऐप को सहयोग', en: 'Support the app' }, keys: 'donate donation daan sahyog support tip gift upi' },
   { id: 'crash', page: 'help', label: { or: 'ତ୍ରୁଟି ରିପୋର୍ଟ', hi: 'गड़बड़ी की रिपोर्ट', en: 'Crash reports' }, keys: 'crash report error gadbadi band' },
   { id: 'about', page: 'help', label: { or: 'ଆପ୍ ବିଷୟରେ ଓ ସୂଚନା', hi: 'ऐप के बारे में व सूचना', en: 'About the app and notes' }, keys: 'about version privacy policy gopniyata niyam source disclaimer' },
 ];
@@ -68,7 +72,7 @@ export const SETTING_ENTRIES: ReadonlyArray<SettingEntry> = [
 export function searchSettings(query: string): SettingEntry[] {
   const q = normalizeQuery(query);
   if (!q) return [];
-  const scored = SETTING_ENTRIES.map((e) => {
+  const scored = SETTING_ENTRIES.filter((e) => e.id !== 'support' || supportReady()).map((e) => {
     const names = [e.label.or, e.label.hi, e.label.en].map(normalizeQuery);
     const keys = e.keys.split(' ').map(normalizeQuery);
     const score = names.some((n) => n.startsWith(q)) ? 3 : names.some((n) => n.includes(q)) ? 2 : keys.some((k) => k.startsWith(q)) ? 1 : 0;

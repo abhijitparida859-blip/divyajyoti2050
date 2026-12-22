@@ -1,6 +1,6 @@
 // ============================================================================
 //  365-DAY COLOUR MAP OF THE YEAR (Kundali year and whole-life books)
-//  One row per month, one small square per day, coloured by the day's rating from the
+//  One row per month, one small square per day, coloured by the count of the day (Tara, Moon, Tithi) from the
 //  yearly forecast engine. Nothing is added here: a missing day stays an empty square.
 //  HTML squares (not SVG), so the month names use the page's own Odia / Hindi font.
 // ============================================================================
@@ -18,7 +18,7 @@ export const RATING_FILL: Record<DayRating, string> = {
 
 interface Props {
   /** Month key (yyyy-mm) and its days, in order. */
-  months: [string, { dateStr: string; rating: string; score: number }[]][];
+  months: [string, { dateStr: string; rating: string }[]][];
   monthName: (ym: string) => string;
   ratingName: (r: DayRating) => string;
   formatNumber: (v: string | number) => string;
@@ -53,7 +53,7 @@ export const YearScoreMap: React.FC<Props> = ({ months, monthName, ratingName, f
                 return (
                   <span
                     key={i}
-                    title={d ? `${d.dateStr} • ${formatNumber(d.score)}` : undefined}
+                    title={d?.dateStr}
                     style={{
                       display: 'block',
                       height: 11,

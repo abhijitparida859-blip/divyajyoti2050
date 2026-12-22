@@ -12,6 +12,7 @@ import { calculateBhavaChalit } from './bhava_chalit_engine';
 import { calculateAdvancedYogasAndDoshas } from './advanced_yogas_engine';
 import { calculateVedicRemedies, calculateLiveGochara } from './remedies_engine';
 import { calculateAvakhadaChakra, calculateGhatakaChakra } from './avakhada_engine';
+import { AREA_RULE, placeOf, type Tri } from './traditionWords';
 import { calculateDetailedBhavaAnalysis } from './bhava_analysis_engine';
 import { calculatePlanetaryAvasthas } from './planetary_avasthas_engine';
 import { calculateKpSystem } from './kp_sublord_engine';
@@ -115,6 +116,47 @@ export function calculateAscendant(dateUTC: Date, latitude: number, longitude: n
     sign: ZODIAC_SIGNS[signIndex],
     signIndex
   };
+}
+
+/**
+ * The 12 house cusps after Placidus, sidereal (Lahiri): the houses the Krishnamurti Paddhati uses.
+ * Cusps 11, 12, 2 and 3 are the points that have gone 1/3 and 2/3 of their own semi-arc; the
+ * opposite ones are 180° away. Null inside the polar circles, where Placidus has no answer.
+ */
+export function calculatePlacidusCusps(dateUTC: Date, latitude: number, longitude: number): number[] | null {
+  const jd = getJulianDay(dateUTC);
+  const T = getJulianCenturies(jd);
+  const ayanamsa = getLahiriAyanamsha(jd);
+  const ramc = normalizeDegrees(280.46061837 + 360.98564736629 * (jd - 2451545.0) + 0.000387933 * T * T + longitude);
+  const eps = toRadians(23.4392911 - 0.0130042 * T);
+  const tanLat = Math.tan(toRadians(latitude));
+  const eclipticOf = (ra: number) => {
+    const r = toRadians(ra);
+    return normalizeDegrees(toDegrees(Math.atan2(Math.sin(r), Math.cos(r) * Math.cos(eps))));
+  };
+  const cusp = (share: number, below: boolean): number | null => {
+    let ra = below ? ramc + 180 - 90 * share : ramc + 90 * share;
+    for (let i = 0; i < 60; i++) {
+      const dec = Math.asin(Math.sin(eps) * Math.sin(toRadians(eclipticOf(ra))));
+      const s = tanLat * Math.tan(dec);
+      if (Math.abs(s) >= 1) return null;
+      const ad = toDegrees(Math.asin(s));
+      const next = below ? ramc + 180 - share * (90 - ad) : ramc + share * (90 + ad);
+      if (Math.abs(next - ra) < 1e-9) return eclipticOf(next);
+      ra = next;
+    }
+    return eclipticOf(ra);
+  };
+  const c10 = eclipticOf(ramc);
+  const c11 = cusp(1 / 3, false);
+  const c12 = cusp(2 / 3, false);
+  const c2 = cusp(2 / 3, true);
+  const c3 = cusp(1 / 3, true);
+  if (c11 === null || c12 === null || c2 === null || c3 === null) return null;
+  const c1 = normalizeDegrees(calculateAscendant(dateUTC, latitude, longitude).degree + ayanamsa);
+  const upper = [c10, c11, c12];
+  const all = [c1, c2, c3, ...upper.map((c) => c + 180), c1 + 180, c2 + 180, c3 + 180, ...upper];
+  return all.map((c) => normalizeDegrees(c - ayanamsa));
 }
 
 /**
@@ -229,20 +271,20 @@ export function detectVedicYogas(
       type: isFullRajayoga ? 'Rajayoga' : 'Auspicious',
       description: {
         en: isFullRajayoga
-          ? 'Uncombust Sun and Mercury conjunction in house ' + sunHouse + ' creates supreme intellect, administrative acumen, and public honor.'
-          : 'Sun and Mercury unite in house ' + sunHouse + (isMercCombust ? ' (Mercury combust)' : '') + ', granting analytical skill perfected through steady practice.',
+          ? 'The Sun and Mercury stand together in house ' + sunHouse + ', and Mercury is not combust.'
+          : 'The Sun and Mercury stand together in house ' + sunHouse + (isMercCombust ? '; Mercury is combust, so the yoga is counted as mild.' : '; house 6, 8 or 12, so the yoga is counted as mild.'),
         hi: isFullRajayoga
-          ? 'सूर्य एवं अस्त-मुक्त बुध की युति तीक्ष्ण बुद्धि, प्रशासनिक कुशलता और मान-प्रतिष्ठा प्रदान करती है।'
-          : 'सूर्य एवं बुध की युति विश्लेषणात्मक क्षमता देती है जो धैर्य व अभ्यास से फलित होती है।',
+          ? 'सूर्य और बुध एक ही भाव में हैं और बुध अस्त नहीं है।'
+          : 'सूर्य और बुध एक ही भाव में हैं; ' + (isMercCombust ? 'बुध अस्त है' : 'भाव ६, ८ या १२ है') + ', इसलिए योग सौम्य माना जाता है।',
         or: isFullRajayoga
-          ? 'ସୂର୍ଯ୍ୟ ଏବଂ ଅସ୍ତ-ମୁକ୍ତ ବୁଧଙ୍କ ଏକତ୍ର ଅବସ୍ଥାନ ଉଚ୍ଚ ବୁଦ୍ଧିମତ୍ତା, ପ୍ରଶାସନିକ ସଫଳତା ଓ ସମ୍ମାନ ପ୍ରଦାନ କରେ।'
-          : 'ସୂର୍ଯ୍ୟ ଓ ବୁଧଙ୍କ ଯୁତି ବିଶ୍ଳେଷଣ କ୍ଷମତା ଦିଏ ଯାହା ନିରନ୍ତର ଅଭ୍ୟାସ ଦ୍ୱାରା ସଫଳତା ଆଣେ।'
+          ? 'ସୂର୍ଯ୍ୟ ଓ ବୁଧ ଗୋଟିଏ ଭାବରେ ଅଛନ୍ତି ଏବଂ ବୁଧ ଅସ୍ତ ନୁହନ୍ତି।'
+          : 'ସୂର୍ଯ୍ୟ ଓ ବୁଧ ଗୋଟିଏ ଭାବରେ ଅଛନ୍ତି; ' + (isMercCombust ? 'ବୁଧ ଅସ୍ତ ଅଛନ୍ତି' : 'ଭାବ ୬, ୮ ବା ୧୨ ଅଟେ') + ', ତେଣୁ ଯୋଗ ସୌମ୍ୟ ବୋଲି ଧରାଯାଏ।'
       },
       planetsInvolved: ['Surya', 'Budha'],
       effect: {
-        en: 'High intellectual acumen, analytical clarity, and career progress.',
-        hi: 'उच्च बौद्धिक क्षमता एवं शासकीय/बौद्धिक कार्यों में सफलता।',
-        or: 'ଉଚ୍ଚ ବିଦ୍ୟା, ବିଶ୍ଳେଷଣ କ୍ଷମତା ଓ କର୍ମ ସଫଳତା।'
+        en: 'By tradition linked with intelligence and skill in work.',
+        hi: 'परंपरा में इसे बुद्धि और कार्य-कुशलता से जोड़ा जाता है।',
+        or: 'ପରମ୍ପରାରେ ଏହାକୁ ବୁଦ୍ଧି ଓ କାର୍ଯ୍ୟ-କୁଶଳତା ସହ ଯୋଡ଼ାଯାଏ।'
       }
     });
   }
@@ -255,15 +297,15 @@ export function detectVedicYogas(
       name: { en: 'Gaja Kesari Yoga', hi: 'गजकेसरी महायोग', or: 'ଗଜକେଶରୀ ମହାଯୋଗ' },
       type: 'Rajayoga',
       description: {
-        en: `Jupiter in Kendra (${formatHouseOrdinal(jupFromMoon, 'en')}) from Moon grants high wisdom, noble status, enduring wealth, and spiritual grace.`,
-        hi: 'चन्द्रमा से केंद्र में गुरु की स्थिति उत्तम यश, सद्बुद्धि और अखण्ड ऐश्वर्य देती है।',
-        or: 'ଚନ୍ଦ୍ରଙ୍କ ଠାରୁ କେନ୍ଦ୍ରରେ ଗୁରୁ ବିଦ୍ୟମାନ। ଏହା ସମାଜରେ ଉଚ୍ଚ ପ୍ରତିଷ୍ଠା ଓ ଐଶ୍ୱର୍ଯ୍ୟ ଦିଏ।'
+        en: `Jupiter in Kendra (${formatHouseOrdinal(jupFromMoon, 'en')}) from the Moon.`,
+        hi: `गुरु चंद्र से केंद्र में हैं: ${formatHouseOrdinal(jupFromMoon, 'hi')} स्थान।`,
+        or: `ଗୁରୁ ଚନ୍ଦ୍ରଙ୍କଠାରୁ କେନ୍ଦ୍ରରେ ଅଛନ୍ତି: ${formatHouseOrdinal(jupFromMoon, 'or')} ସ୍ଥାନ।`
       },
       planetsInvolved: ['Guru', 'Chandra'],
       effect: {
-        en: 'Overcomes adversities like a lion, blessed with virtues and righteous legacy.',
-        hi: 'शत्रुओं पर विजय, आध्यात्मिक उत्थान एवं यशस्वी जीवन।',
-        or: 'ସମସ୍ତ ବାଧାବିଘ୍ନ ଜୟ, ଆଧ୍ୟାତ୍ମିକ ଉନ୍ନତି ଓ ନିଷ୍କଳଙ୍କ ଯଶ।'
+        en: 'By tradition linked with good name, good sense and respect.',
+        hi: 'परंपरा में इसे यश, सद्बुद्धि और मान से जोड़ा जाता है।',
+        or: 'ପରମ୍ପରାରେ ଏହାକୁ ଯଶ, ସଦବୁଦ୍ଧି ଓ ସମ୍ମାନ ସହ ଯୋଡ଼ାଯାଏ।'
       }
     });
   }
@@ -278,9 +320,9 @@ export function detectVedicYogas(
       id: 'ruchaka',
       name: { en: 'Ruchaka Mahapurusha Yoga', hi: 'रुचक महापुरुष योग', or: 'ରୁଚକ ମହାପୁରୁଷ ଯୋଗ' },
       type: 'Rajayoga',
-      description: { en: 'Mars in Kendra in own/moolatrikona/exalted sign grants supreme courage, leadership, and landed property.', hi: 'मंगल का केंद्र में स्वराशि/मूलत्रिकोण/उच्च होना शौर्य और भूमि लाभ देता है।', or: 'ମଙ୍ଗଳଙ୍କ କେନ୍ଦ୍ରରେ ଶକ୍ତିଶାଳୀ ସ୍ଥିତି ଯୋଗୁଁ ଅପାର ସାହସ ଓ ଭୂସମ୍ପତ୍ତି ଲାଭ।' },
+      description: {"en":"Mars stands in a Kendra house in its own, Moolatrikona or exalted sign.","hi":"मंगल केंद्र भाव में स्वराशि, मूलत्रिकोण या उच्च राशि में हैं।","or":"ମଙ୍ଗଳ କେନ୍ଦ୍ର ଭାବରେ ସ୍ୱରାଶି, ମୂଳତ୍ରିକୋଣ ବା ଉଚ୍ଚ ରାଶିରେ ଅଛନ୍ତି।"},
       planetsInvolved: ['Mangala'],
-      effect: { en: 'Fearless executive leader, victory over rivals.', hi: 'साहसी नेतृत्व एवं पराक्रम।', or: 'ସାହସିକ ନେତୃତ୍ୱ ଓ ବିଜୟ।' }
+      effect: {"en":"By tradition linked with courage, leadership and land.","hi":"परंपरा में इसे साहस, नेतृत्व और भूमि से जोड़ा जाता है।","or":"ପରମ୍ପରାରେ ଏହାକୁ ସାହସ, ନେତୃତ୍ୱ ଓ ଭୂମି ସହ ଯୋଡ଼ାଯାଏ।"}
     });
   }
 
@@ -289,9 +331,9 @@ export function detectVedicYogas(
       id: 'hamsa',
       name: { en: 'Hamsa Mahapurusha Yoga', hi: 'हंस महापुरुष योग', or: 'ହଂସ ମହାପୁରୁଷ ଯୋଗ' },
       type: 'Rajayoga',
-      description: { en: 'Jupiter in Kendra in own/moolatrikona/exalted sign bestows spiritual majesty, ethical purity, and supreme counsel.', hi: 'बृहस्पति की केंद्र में उच्च/मूलत्रिकोण/स्वक्षेत्री स्थिति अध्यात्म और सात्विक तेज देती है।', or: 'ଗୁରୁଙ୍କ କେନ୍ଦ୍ରରେ ଉଚ୍ଚ/ସ୍ୱକ୍ଷେତ୍ରୀ ଅବସ୍ଥାନ ହେତୁ ସାତ୍ତ୍ୱିକ ଜ୍ଞାନ ଓ ଧର୍ମନିଷ୍ଠା।' },
+      description: {"en":"Jupiter stands in a Kendra house in its own, Moolatrikona or exalted sign.","hi":"गुरु केंद्र भाव में स्वराशि, मूलत्रिकोण या उच्च राशि में हैं।","or":"ଗୁରୁ କେନ୍ଦ୍ର ଭାବରେ ସ୍ୱରାଶି, ମୂଳତ୍ରିକୋଣ ବା ଉଚ୍ଚ ରାଶିରେ ଅଛନ୍ତି।"},
       planetsInvolved: ['Guru'],
-      effect: { en: 'Revered scholar, righteous conduct, spiritual awakening.', hi: 'विद्वान एवं धर्मात्मा व्यक्तित्व।', or: 'ଜ୍ଞାନୀ, ବିଦ୍ୱାନ ଓ ଧାର୍ମିକ ଜୀବନ।' }
+      effect: {"en":"By tradition linked with learning and dharma.","hi":"परंपरा में इसे विद्या और धर्म से जोड़ा जाता है।","or":"ପରମ୍ପରାରେ ଏହାକୁ ବିଦ୍ୟା ଓ ଧର୍ମ ସହ ଯୋଡ଼ାଯାଏ।"}
     });
   }
 
@@ -300,9 +342,9 @@ export function detectVedicYogas(
       id: 'malavya',
       name: { en: 'Malavya Mahapurusha Yoga', hi: 'मालव्य महापुरुष योग', or: 'ମାଲବ୍ୟ ମହାପୁରୁଷ ଯୋଗ' },
       type: 'Rajayoga',
-      description: { en: 'Venus in Kendra in own/moolatrikona/exalted sign brings artistic genius, luxuries, and matrimonial bliss.', hi: 'शुक्र का केंद्र में बलवान होना कला, ऐश्वर्य और दांपत्य सुख प्रदान करता है।', or: 'ଶୁକ୍ରଙ୍କ କେନ୍ଦ୍ରରେ ସ୍ୱକ୍ଷେତ୍ରୀ ହେବା ଦ୍ୱାରା କଳାତ୍ମକ ପ୍ରତିଭା ଓ ଭୋଗବିଳାସ ପ୍ରାପ୍ତି।' },
+      description: {"en":"Venus stands in a Kendra house in its own, Moolatrikona or exalted sign.","hi":"शुक्र केंद्र भाव में स्वराशि, मूलत्रिकोण या उच्च राशि में हैं।","or":"ଶୁକ୍ର କେନ୍ଦ୍ର ଭାବରେ ସ୍ୱରାଶି, ମୂଳତ୍ରିକୋଣ ବା ଉଚ୍ଚ ରାଶିରେ ଅଛନ୍ତି।"},
       planetsInvolved: ['Shukra'],
-      effect: { en: 'Artistic mastery, comfortable lifestyle, charismatic presence.', hi: 'समृद्ध एवं कलात्मक जीवन।', or: 'ସୁନ୍ଦର ବ୍ୟକ୍ତିତ୍ୱ ଓ ପ୍ରଚୁର ଐଶ୍ୱର୍ଯ୍ୟ।' }
+      effect: {"en":"By tradition linked with art, beauty and comfort.","hi":"परंपरा में इसे कला, सौंदर्य और सुख-साधन से जोड़ा जाता है।","or":"ପରମ୍ପରାରେ ଏହାକୁ କଳା, ସୌନ୍ଦର୍ଯ୍ୟ ଓ ସୁଖ-ସାଧନ ସହ ଯୋଡ଼ାଯାଏ।"}
     });
   }
 
@@ -311,9 +353,9 @@ export function detectVedicYogas(
       id: 'chandra_mangala',
       name: { en: 'Chandra-Mangala Dhana Yoga', hi: 'चन्द्र-मंगल धन योग', or: 'ଚନ୍ଦ୍ର-ମଙ୍ଗଳ ଧନ ଯୋଗ' },
       type: 'Auspicious',
-      description: { en: 'Moon and Mars conjunction generates great commercial enterprise and self-made assets.', hi: 'चन्द्र और मंगल की युति स्वप्रयासों से अपार धनार्जन कराती है।', or: 'ଚନ୍ଦ୍ର ଓ ମଙ୍ଗଳଙ୍କ ମିଳନ ଉଦ୍ୟମଶୀଳତା ଓ ଧନସମ୍ପଦ ସୃଷ୍ଟି କରେ।' },
+      description: {"en":"The Moon and Mars stand together in one house.","hi":"चंद्र और मंगल एक ही भाव में हैं।","or":"ଚନ୍ଦ୍ର ଓ ମଙ୍ଗଳ ଗୋଟିଏ ଭାବରେ ଅଛନ୍ତି।"},
       planetsInvolved: ['Chandra', 'Mangala'],
-      effect: { en: 'Financial enterprise, bold investment acumen, steady prosperity.', hi: 'व्यापारिक सफलता एवं आर्थिक समृद्धि।', or: 'ବ୍ୟବସାୟରେ ପ୍ରଚୁର ଲାଭ ଓ ସ୍ୱାବଲମ୍ବନ।' }
+      effect: {"en":"By tradition linked with enterprise and earning by one's own effort.","hi":"परंपरा में इसे उद्यम और अपने परिश्रम की कमाई से जोड़ा जाता है।","or":"ପରମ୍ପରାରେ ଏହାକୁ ଉଦ୍ୟମ ଓ ନିଜ ପରିଶ୍ରମର ରୋଜଗାର ସହ ଯୋଡ଼ାଯାଏ।"}
     });
   }
 
@@ -322,85 +364,61 @@ export function detectVedicYogas(
       id: 'guru_chandal',
       name: { en: 'Guru-Chandal Yoga', hi: 'गुरु-चांडाल योग', or: 'ଗୁରୁ-ଚାଣ୍ଡାଳ ଦୋଷ' },
       type: 'Inauspicious',
-      description: { en: 'Jupiter and Rahu conjunction creates unconventional thought; regular Gayatri sadhana recommended.', hi: 'गुरु और राहु की युति वैचारिक द्वंद्व उत्पन्न करती है; गुरु साधना आवश्यक।', or: 'ଗୁରୁ ଓ ରାହୁଙ୍କ ଏକତ୍ର ଅବସ୍ଥାନ ହେତୁ ବୈଚାରିକ ଅସ୍ଥିରତା; ଗୁରୁ ଉପାସନା ଶୁଭଙ୍କର।' },
+      description: {"en":"Jupiter and Rahu stand together in one house.","hi":"गुरु और राहु एक ही भाव में हैं।","or":"ଗୁରୁ ଓ ରାହୁ ଗୋଟିଏ ଭାବରେ ଅଛନ୍ତି।"},
       planetsInvolved: ['Guru', 'Rahu'],
-      effect: { en: 'Need regular Gayatri Japa and honoring preceptors.', hi: 'नियमित गुरु पूजन एवं गायत्री जप से शांति।', or: 'ନିୟମିତ ଗାୟତ୍ରୀ ଜପ ଓ ଗୁରୁ ଆଶୀର୍ବାଦ ନିଅନ୍ତୁ।' }
+      effect: {"en":"By tradition linked with wavering opinions; honouring teachers and Gayatri Japa are named for it.","hi":"परंपरा में इसे विचारों की दुविधा से जोड़ा जाता है; इसके लिए गुरुजनों का आदर और गायत्री जप बताया जाता है।","or":"ପରମ୍ପରାରେ ଏହାକୁ ବିଚାରର ଦ୍ୱନ୍ଦ୍ୱ ସହ ଯୋଡ଼ାଯାଏ; ଏଥିପାଇଁ ଗୁରୁଜନଙ୍କ ସମ୍ମାନ ଓ ଗାୟତ୍ରୀ ଜପ କୁହାଯାଏ।"}
     });
   }
 
   return yogas;
 }
 
+/**
+ * The six life readings: what stands in this chart, then what the tradition reads
+ * from that place. No promises, no ages.
+ */
 export function generateLifePredictions(
   ascSign: ZodiacSign,
   moonSign: ZodiacSign,
   currentMahadasha: PlanetName,
   planets?: Record<PlanetName, PlanetPosition>,
-  ascSignIndex?: number,
-  isOdishaRegion: boolean = false
+  ascSignIndex?: number
 ): LifePredictions {
-  const ascEn = getLocalizedSign(ascSign, 'en');
-  const ascHi = getLocalizedSign(ascSign, 'hi');
-  const ascOr = getLocalizedSign(ascSign, 'or');
-  const moonEn = getLocalizedSign(moonSign, 'en');
-  const moonHi = getLocalizedSign(moonSign, 'hi');
-  const moonOr = getLocalizedSign(moonSign, 'or');
-  const mdEn = getLocalizedPlanet(currentMahadasha, 'en');
-  const mdHi = getLocalizedPlanet(currentMahadasha, 'hi');
-  const mdOr = getLocalizedPlanet(currentMahadasha, 'or');
-
   const ascIdx = ascSignIndex ?? ZODIAC_SIGNS.indexOf(ascSign);
   const lordOfHouse = (h: number): PlanetName => RASHI_LORDS[ZODIAC_SIGNS[(ascIdx + h - 1) % 12]];
-  const l1 = lordOfHouse(1);
-  const l2 = lordOfHouse(2);
-  const l7 = lordOfHouse(7);
-  const l9 = lordOfHouse(9);
-  const l10 = lordOfHouse(10);
-  const l11 = lordOfHouse(11);
-
-  const pHouse = (p: PlanetName) => planets?.[p]?.house ?? 1;
-  const pSign = (p: PlanetName) => planets?.[p]?.sign ?? ascSign;
-
-  const l10H = pHouse(l10);
-  const l2H = pHouse(l2);
-  const l11H = pHouse(l11);
-  const l7H = pHouse(l7);
-  const l1H = pHouse(l1);
-  const l9H = pHouse(l9);
-
+  const lordAt = (h: number): Tri => {
+    const at = placeOf(lordOfHouse(h), planets);
+    return {
+      en: `Lord of the ${formatHouseOrdinal(h, 'en')} house: ${at.en}.`,
+      hi: `${formatHouseOrdinal(h, 'hi')} भाव के स्वामी: ${at.hi}।`,
+      or: `${formatHouseOrdinal(h, 'or')} ଭାବର ସ୍ୱାମୀ: ${at.or}।`,
+    };
+  };
+  const join = (...parts: Tri[]): Tri => ({
+    en: parts.map((p) => p.en).join(' '),
+    hi: parts.map((p) => p.hi).join(' '),
+    or: parts.map((p) => p.or).join(' '),
+  });
+  const lagnaMoon: Tri = {
+    en: `Lagna ${getLocalizedSign(ascSign, 'en')}, Moon sign ${getLocalizedSign(moonSign, 'en')}.`,
+    hi: `लग्न ${getLocalizedSign(ascSign, 'hi')}, चंद्र राशि ${getLocalizedSign(moonSign, 'hi')}।`,
+    or: `ଲଗ୍ନ ${getLocalizedSign(ascSign, 'or')}, ଚନ୍ଦ୍ର ରାଶି ${getLocalizedSign(moonSign, 'or')}।`,
+  };
+  const maha: Tri = {
+    en: `Running Mahadasha: ${getLocalizedPlanet(currentMahadasha, 'en')}.`,
+    hi: `चालू महादशा: ${getLocalizedPlanet(currentMahadasha, 'hi')}।`,
+    or: `ଚାଲୁ ମହାଦଶା: ${getLocalizedPlanet(currentMahadasha, 'or')}।`,
+  };
+  const ketu = placeOf('Ketu', planets);
+  const venus = placeOf('Shukra', planets);
+  const dot = (t: Tri): Tri => ({ en: `${t.en}.`, hi: `${t.hi}।`, or: `${t.or}।` });
   return {
-    personality: {
-      en: `Born in ${ascEn} Lagna (Lagna Lord ${getLocalizedPlanet(l1, 'en')} in ${formatHouseOrdinal(l1H, 'en')} house) and ${moonEn} Rashi, you possess innate magnetism, analytical precision, and deep Vedic moral intuition. Your soul seeks balance between worldly achievements and internal peace.`,
-      hi: `${ascHi} लग्न (लग्नेश ${getLocalizedPlanet(l1, 'hi')} ${formatHouseOrdinal(l1H, 'hi')} भाव में) एवं ${moonHi} में जन्म होने से आपमें स्वाभाविक नेतृत्व, तीक्ष्ण विवेक और आध्यात्मिक जिज्ञासा का अनुपम संगम है। आपका दृष्टिकोण सदा दूरगामी होता है।`,
-      or: `${ascOr} ଲଗ୍ନ (ଲଗ୍ନେଶ ${getLocalizedPlanet(l1, 'or')} ${formatHouseOrdinal(l1H, 'or')} ଭାବରେ) ଏବଂ ${moonOr}ରେ ଜନ୍ମ ହୋଇଥିବାରୁ ଆପଣଙ୍କ ଠାରେ ଉଚ୍ଚ ବ୍ୟକ୍ତିତ୍ୱ, ନ୍ୟାୟନିଷ୍ଠା ଓ ବୈଦିକ ସଂସ୍କାର ରହିଛି।`
-    },
-    career: {
-      en: `10th Lord ${getLocalizedPlanet(l10, 'en')} placed in ${formatHouseOrdinal(l10H, 'en')} house (${getLocalizedSign(pSign(l10), 'en')}) guides your karmic stature toward leadership, advisory, engineering, or independent enterprise. Under ${mdEn} Mahadasha, structured discipline brings enduring breakthroughs.`,
-      hi: `दशमेश ${getLocalizedPlanet(l10, 'hi')} के ${formatHouseOrdinal(l10H, 'hi')} भाव (${getLocalizedSign(pSign(l10), 'hi')}) में स्थित होने से प्रशासन, तकनीक, परामर्श अथवा व्यापार में विशेष उत्कर्ष के योग हैं। वर्तमान ${mdHi} महादशा में कार्यक्षेत्र में विशिष्ट उन्नति होगी।`,
-      or: `ଦଶମେଶ ${getLocalizedPlanet(l10, 'or')} ${formatHouseOrdinal(l10H, 'or')} ଭାବରେ (${getLocalizedSign(pSign(l10), 'or')}) ରହିଥିବାରୁ ପ୍ରଶାସନ, ଗବେଷଣା କିମ୍ବା ବ୍ୟବସାୟରେ ଉଚ୍ଚ ସଫଳତା ମିଳିବ। ବର୍ତ୍ତମାନର ${mdOr} ମହାଦଶା କର୍ମକ୍ଷେତ୍ରରେ ନୂତନ ସମ୍ଭାବନା ଆଣିଦେବ।`
-    },
-    wealth: {
-      en: `2nd Lord ${getLocalizedPlanet(l2, 'en')} in ${formatHouseOrdinal(l2H, 'en')} house and 11th Lord ${getLocalizedPlanet(l11, 'en')} in ${formatHouseOrdinal(l11H, 'en')} house govern your financial compounding, diversified reserves, and long-term asset security.`,
-      hi: `धनेश ${getLocalizedPlanet(l2, 'hi')} (${formatHouseOrdinal(l2H, 'hi')} भाव) एवं लाभेश ${getLocalizedPlanet(l11, 'hi')} (${formatHouseOrdinal(l11H, 'hi')} भाव) के प्रभाव से स्थायी संपत्ति, दीर्घकालीन निवेश एवं स्वप्रयासों से निरंतर आर्थिक सुदृढ़ता प्राप्त होगी।`,
-      or: `ଧନେଶ ${getLocalizedPlanet(l2, 'or')} (${formatHouseOrdinal(l2H, 'or')} ଭାବ) ଓ ଲାଭେଶ ${getLocalizedPlanet(l11, 'or')} (${formatHouseOrdinal(l11H, 'or')} ଭାବ)ଙ୍କ ପ୍ରଭାବରେ ସ୍ଥାୟୀ ସମ୍ପତ୍ତି, ଦୀର୍ଘମିଆଦୀ ନିବେଶ ଓ ସ୍ୱାର୍ଜିତ ଉଦ୍ୟମରୁ ଆର୍ଥିକ ସମୃଦ୍ଧି ଘଟିବ।`
-    },
-    relationships: {
-      en: `7th Lord ${getLocalizedPlanet(l7, 'en')} positioned in ${formatHouseOrdinal(l7H, 'en')} house (${getLocalizedSign(pSign(l7), 'en')}) shapes partnership dynamics. Mutual transparency, shared dharmic values, and Venus/Jupiter harmony nurture lasting domestic joy.`,
-      hi: `सप्तमेश ${getLocalizedPlanet(l7, 'hi')} के ${formatHouseOrdinal(l7H, 'hi')} भाव (${getLocalizedSign(pSign(l7), 'hi')}) में स्थित होने से विचारशील एवं सहयोगी जीवनसाथी का योग बनता है। परस्पर सम्मान व स्पष्ट संवाद से दांपत्य जीवन सुखमय रहेगा।`,
-      or: `ସପ୍ତମେଶ ${getLocalizedPlanet(l7, 'or')} ${formatHouseOrdinal(l7H, 'or')} ଭାବରେ (${getLocalizedSign(pSign(l7), 'or')}) ଅବସ୍ଥିତ। ପାରସ୍ପରିକ ବିଶ୍ୱାସ, ଧାର୍ମିକ ମୂଲ୍ୟବୋଧ ଓ ଉତ୍ତମ ବୁଝାମଣା ଦାମ୍ପତ୍ୟ ଜୀବନକୁ ମଧୁର କରିବ।`
-    },
-    health: {
-      en: `Vital constitution (Ojas) is anchored by Lagna Lord ${getLocalizedPlanet(l1, 'en')} in ${getLocalizedSign(pSign(l1), 'en')} and Sun in ${getLocalizedSign(pSign('Surya'), 'en')}. Consistent Pranayama, Surya Namaskar, and timely Sattvic nourishment safeguard immunity and digestion.`,
-      hi: `लग्नेश ${getLocalizedPlanet(l1, 'hi')} (${getLocalizedSign(pSign(l1), 'hi')}) एवं सूर्य (${getLocalizedSign(pSign('Surya'), 'hi')}) आपके शारीरिक ओज के संरक्षक हैं। नियमित प्राणायाम, सूर्य नमस्कार एवं सात्विक दिनचर्या से स्वास्थ्य उत्तम बना रहेगा।`,
-      or: `ଲଗ୍ନେଶ ${getLocalizedPlanet(l1, 'or')} (${getLocalizedSign(pSign(l1), 'or')}) ଓ ସୂର୍ଯ୍ୟ (${getLocalizedSign(pSign('Surya'), 'or')}) ଆପଣଙ୍କ ଶାରୀରିକ ଓଜ ରକ୍ଷା କରନ୍ତି। ନିୟମିତ ପ୍ରାଣାୟାମ, ସୂର୍ଯ୍ୟ ନମସ୍କାର ଓ ସାତ୍ତ୍ୱିକ ଆହାର ସ୍ୱାସ୍ଥ୍ୟକୁ ସୁଦୃଢ଼ ରଖିବ।`
-    },
-    spirituality: {
-      en: `9th Lord ${getLocalizedPlanet(l9, 'en')} in ${formatHouseOrdinal(l9H, 'en')} house alongside Ketu in ${formatHouseOrdinal(pHouse('Ketu'), 'en')} house guides your spiritual sadhana. Regular Gayatri Japa, Ishta Devata worship, and evening lamp lighting elevate inner stillness.`,
-      hi: `भाग्येश ${getLocalizedPlanet(l9, 'hi')} (${formatHouseOrdinal(l9H, 'hi')} भाव) एवं केतु (${formatHouseOrdinal(pHouse('Ketu'), 'hi')} भाव) आध्यात्मिक उन्नति के प्रेरक हैं। इष्ट देव आराधना, गायत्री जप तथा नियमित संध्या दीप से परम शांति मिलेगी।`,
-      or: isOdishaRegion
-        ? `ଭାଗ୍ୟେଶ ${getLocalizedPlanet(l9, 'or')} (${formatHouseOrdinal(l9H, 'or')} ଭାବ) ଓ କେତୁ (${formatHouseOrdinal(pHouse('Ketu'), 'or')} ଭାବ) ଆଧ୍ୟାତ୍ମିକ ଉନ୍ନତିର ପଥପ୍ରଦର୍ଶକ। ଇଷ୍ଟଦେବ ଓ ଶ୍ରୀଜଗନ୍ନାଥ ଉପାସନା ତଥା ନିୟମିତ ଜପ-ଧ୍ୟାନ ପରମ ଶାନ୍ତି ପ୍ରଦାନ କରିବ।`
-        : `ଭାଗ୍ୟେଶ ${getLocalizedPlanet(l9, 'or')} (${formatHouseOrdinal(l9H, 'or')} ଭାବ) ଓ କେତୁ (${formatHouseOrdinal(pHouse('Ketu'), 'or')} ଭାବ) ଆଧ୍ୟାତ୍ମିକ ଉନ୍ନତିର ପଥପ୍ରଦର୍ଶକ। ଇଷ୍ଟଦେବ ଉପାସନା, ଗାୟତ୍ରୀ ଜପ ଓ ନିୟମିତ ସନ୍ଧ୍ୟା ଦୀପ ଦାନ ପରମ ଶାନ୍ତି ପ୍ରଦାନ କରିବ।`
-    }
+    personality: join(lagnaMoon, lordAt(1), AREA_RULE.nature),
+    career: join(lordAt(10), maha, AREA_RULE.career),
+    wealth: join(lordAt(2), lordAt(11), AREA_RULE.wealth),
+    relationships: join(lordAt(7), dot(venus), AREA_RULE.marriage),
+    health: join(lordAt(1), AREA_RULE.health),
+    spirituality: join(lordAt(9), dot(ketu), AREA_RULE.dharma),
   };
 }
 
@@ -609,6 +627,7 @@ export function calculateBirthChart(
   const vargas = calculateAllShodashavargas(asc.degree, planetList);
 
   // 2. Classical Shadbala (6-Fold Planetary Strength)
+  const mcSidereal = calculateMidheaven(birthDateLocal, longitude);
   const shadbala = calculateShadbala(
     typedPlanets,
     birthDateLocal,
@@ -616,7 +635,7 @@ export function calculateBirthChart(
     latitude,
     longitude,
     timezoneOffsetHours,
-    vargas
+    mcSidereal
   );
 
   // 3. Full Bhinna & Sarva Ashtakavarga Matrix (337 Bindus) — authentic BPHS Ch.66
@@ -626,7 +645,6 @@ export function calculateBirthChart(
   const jaimini = calculateJaiminiAstrology(typedPlanets, asc.signIndex);
 
   // 5. Bhava Chalit Sripati Cuspal Bounds & Shifted Planets (using true Sidereal Midheaven MC)
-  const mcSidereal = calculateMidheaven(birthDateLocal, longitude);
   const bhavaChalit = calculateBhavaChalit(asc.degree, typedPlanets, mcSidereal);
 
   // 6. 50+ Classical Yogas, Kala Sarpa, Manglik Dosha, Sade Sati Chronometer
@@ -690,7 +708,7 @@ export function calculateBirthChart(
   gochara.sadeSati = sadeSati; // Keep sync with exact Sade Sati status
 
   const moonSign = typedPlanets.Chandra.sign;
-  const predictions = generateLifePredictions(asc.sign, moonSign, currentMahadasha, typedPlanets, asc.signIndex, isOdishaRegion);
+  const predictions = generateLifePredictions(asc.sign, moonSign, currentMahadasha, typedPlanets, asc.signIndex);
 
   // 9. Authentic Avakhada Chakra & Ghataka Warnings
   const avakhada = calculateAvakhadaChakra(typedPlanets.Chandra.longitude, moonSign);
@@ -708,7 +726,11 @@ export function calculateBirthChart(
   const planetaryAvasthas = calculatePlanetaryAvasthas(typedPlanets);
 
   // 12. Krishnamurti Paddhati (KP 249 Sub-Lord System)
-  const kpSystem = calculateKpSystem(asc.degree, typedPlanets, bhavaChalit.cusps.map(c => c.bhavaMadhya));
+  const kpSystem = calculateKpSystem(
+    asc.degree,
+    typedPlanets,
+    calculatePlacidusCusps(birthDateLocal, latitude, longitude) ?? bhavaChalit.cusps.map(c => c.bhavaMadhya)
+  );
 
   // 13. Daily Personal Astro Guide (Live Tarabala, Chandrabala & Guidelines)
   const chandraTransit = gochara.planets.Chandra;
@@ -737,7 +759,7 @@ export function calculateBirthChart(
   );
 
   // 15. Parashari Vimsopaka Bala (20-Point Divisional Strength) & Ishta/Kashta Phala
-  const vimsopakaBala = calculateVimsopakaBala(typedPlanets, vargas, shadbala);
+  const vimsopakaBala = calculateVimsopakaBala(typedPlanets, vargas, shadbala, getLahiriAyanamsha(getJulianDay(birthDateLocal)));
 
   // 16. Bhrigu Nandi Nadi (BNN) Conjunctions & Trinal Karmic Combinations
   const nadiAstrology = calculateBhriguNandiNadi(typedPlanets);
@@ -752,8 +774,7 @@ export function calculateBirthChart(
     asc.signIndex,
     ashtakavarga.sarvashtakavarga,
     dashas,
-    birthDateLocal,
-    gender
+    birthDateLocal
   );
 
   // 19. Special Lagnas & Upagrahas (Śrī, Indu, Hora, Ghāti, Prānapada, Karakamsha, Mandi, Gulika)

@@ -1,6 +1,6 @@
 import type { StarFestivalId } from './starFestivals';
 import { INDIA_STATE_I18N } from '../geo/indiaOfflineSearch';
-import { ALL_OFFICIAL_DISTRICTS_FLAT } from '../geo/indiaOfficialDistricts';
+import { ALL_OFFICIAL_DISTRICTS_FLAT, districtNearness } from '../geo/indiaOfficialDistricts';
 import { addEastNortheastStateFestivals } from './eastNortheastFestivals';
 import { addNorthCentralStateFestivals } from './northCentralFestivals';
 import { addWestSouthStateFestivals } from './westSouthFestivals';
@@ -209,7 +209,7 @@ function normalizeStateCandidate(raw?: string | null): string | null {
   return clean;
 }
 
-/** State of the nearest district headquarters; null outside India. */
+/** State of the nearest district (its headquarters or the middle of its area); null outside India. */
 export function resolveStateFromCoordinatesSync(lat?: number, lon?: number): string | null {
   if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)) {
     return null;
@@ -220,12 +220,9 @@ export function resolveStateFromCoordinatesSync(lat?: number, lon?: number): str
   }
   let bestState: string | null = null;
   let bestDistSq = Infinity;
-  const cosLat = Math.cos((lat * Math.PI) / 180);
   for (let i = 0; i < ALL_OFFICIAL_DISTRICTS_FLAT.length; i++) {
     const d = ALL_OFFICIAL_DISTRICTS_FLAT[i];
-    const dLat = d.lat - lat;
-    const dLon = (d.lon - lon) * cosLat;
-    const distSq = dLat * dLat + dLon * dLon;
+    const distSq = districtNearness(d, lat, lon);
     if (distSq < bestDistSq) {
       bestDistSq = distSq;
       bestState = d.stateEn;

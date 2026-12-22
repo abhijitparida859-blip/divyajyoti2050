@@ -1,3 +1,4 @@
+import { dateText } from '../../core/jataka/jataka_localization';
 import React, { useEffect, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { DashaPeriod, PlanetName } from '../../types/jataka';
@@ -122,7 +123,7 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-dj-muted font-mono">
-          <span>{formatNumber(currentDasha.startDate)} — {formatNumber(currentDasha.endDate)}</span>
+          <span>{formatNumber(dateText(currentDasha.startDate, language))} — {formatNumber(dateText(currentDasha.endDate, language))}</span>
           <span className="text-dj-accent font-bold">{formatNumber(currentDasha.progressPercentage)}%</span>
         </div>
       </div>
@@ -182,7 +183,7 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
 
                 <div className="flex items-center gap-3 text-xs font-mono text-dj-muted">
                   <span>{formatNumber(maha.durationYears)} {tierLabels.yrs}</span>
-                  <span className="text-dj-muted">{formatNumber(maha.startDate)} ~ {formatNumber(maha.endDate)}</span>
+                  <span className="text-dj-muted">{formatNumber(dateText(maha.startDate, language))} ~ {formatNumber(dateText(maha.endDate, language))}</span>
                 </div>
               </button>
 
@@ -226,7 +227,7 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
 
                           <div className="flex items-center gap-2 text-[0.6875rem] font-mono text-dj-muted">
                             <span>{formatNumber(antar.durationYears)} {tierLabels.yrs}</span>
-                            <span className="text-dj-muted">{formatNumber(antar.startDate)} — {formatNumber(antar.endDate)}</span>
+                            <span className="text-dj-muted">{formatNumber(dateText(antar.startDate, language))} — {formatNumber(dateText(antar.endDate, language))}</span>
                           </div>
                         </button>
 
@@ -260,13 +261,13 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
                                         {isPratOpen ? <ChevronDown className="w-3 h-3 text-dj-info" /> : <ChevronRight className="w-3 h-3 text-dj-muted" />}
                                         {tGraha(prat.planet)}
                                       </span>
-                                      <span className="text-[0.6875rem] text-dj-muted block mt-0.5">{formatNumber(prat.startDate)}</span>
+                                      <span className="text-[0.6875rem] text-dj-muted block mt-0.5">{formatNumber(dateText(prat.startDate, language))}</span>
                                       <span className="text-[0.6875rem] text-dj-info/90 block font-sans mt-0.5">
                                         {pick({ en: 'Tap for 9 Sookshma / 81 Prana', hi: '९ सूक्ष्म / ८१ प्राण देखें', or: '୯ ସୂକ୍ଷ୍ମ / ୮୧ ପ୍ରାଣ ଦେଖନ୍ତୁ' })}
                                       </span>
                                     </div>
                                     <div className="text-right">
-                                      <span className="text-[0.6875rem] text-dj-muted block">{formatNumber(prat.endDate)}</span>
+                                      <span className="text-[0.6875rem] text-dj-muted block">{formatNumber(dateText(prat.endDate, language))}</span>
                                       {isPratActive && (
                                         <span className="inline-block mt-1 text-[0.6875rem] bg-dj-good text-dj-on-accent px-1.5 py-0.5 rounded font-black">
                                           {tierLabels.today}
@@ -289,7 +290,7 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
                                       {tGraha(maha.planet)} ➔ {tGraha(antar.planet)} ➔ {tGraha(prat.planet)} • {tierLabels.sookshma} ({formatNumber(prat.subDashas.length)})
                                     </span>
                                     <span className="text-[0.6875rem] text-dj-muted font-mono">
-                                      {formatNumber(prat.startDate)} — {formatNumber(prat.endDate)}
+                                      {formatNumber(dateText(prat.startDate, language))} — {formatNumber(dateText(prat.endDate, language))}
                                     </span>
                                   </div>
                                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -312,7 +313,7 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
                                               {isSOpen ? <ChevronDown className="w-3 h-3 text-dj-bad" /> : <ChevronRight className="w-3 h-3 text-dj-muted" />}
                                               {tGraha(sookshma.planet)}
                                             </span>
-                                            <span className="font-mono text-[0.6875rem] text-dj-muted">{formatNumber(sookshma.startDate)}</span>
+                                            <span className="font-mono text-[0.6875rem] text-dj-muted">{formatNumber(dateText(sookshma.startDate, language))}</span>
                                           </button>
                                           {isSOpen && sookshma.subDashas && (
                                             <div className="rounded-lg border border-dj-bad/30 bg-dj-bad/10 p-2 space-y-1">
@@ -328,7 +329,7 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
                                                   >
                                                     <span>{tGraha(prana.planet)}</span>
                                                     <span className="font-mono text-dj-muted">
-                                                      {formatNumber(prana.startDate)} – {formatNumber(prana.endDate)}
+                                                      {formatNumber(dateText(prana.startDate, language))} – {formatNumber(dateText(prana.endDate, language))}
                                                     </span>
                                                   </div>
                                                 );

@@ -15,6 +15,8 @@ export interface PrintShop {
   link: string;
   logo: string;
   photo: string;
+  /** The other cut of the photo (whole or close to the face), to change over; empty when there is one cut only. */
+  photoOther?: string;
   /** What they offer, one item a line, for the "services" back page. */
   services: string;
   /** An offer for each month (January = 0). Empty = the month page shows `offer`. Always 12 long. */
@@ -31,7 +33,7 @@ const KEY = 'divyajyoti_print_shops_v1';
 export const MAX_SERVICE_LINES = 16;
 const noOffers = () => Array.from({ length: 12 }, () => '');
 
-export const emptyShop = (id: string): PrintShop => ({ id, name: '', line: '', phone: '', address: '', offer: '', link: '', logo: '', photo: '', services: '', monthOffers: noOffers() });
+export const emptyShop = (id: string): PrintShop => ({ id, name: '', line: '', phone: '', address: '', offer: '', link: '', logo: '', photo: '', photoOther: '', services: '', monthOffers: noOffers() });
 export const isShopEmpty = (s: PrintShop) =>
   !(s.name || s.line || s.phone || s.address || s.offer || s.link || s.logo || s.photo || s.services.trim() || s.monthOffers.some((o) => o.trim()));
 
@@ -54,7 +56,7 @@ function clean(raw: unknown, i: number): PrintShop {
   const s = (k: string) => (typeof r[k] === 'string' ? (r[k] as string) : '');
   const offers = Array.isArray(r.monthOffers) ? r.monthOffers : [];
   return {
-    id: s('id') || `shop-${i}`, name: s('name'), line: s('line'), phone: s('phone'), address: s('address'), offer: s('offer'), link: s('link'), logo: s('logo'), photo: s('photo'),
+    id: s('id') || `shop-${i}`, name: s('name'), line: s('line'), phone: s('phone'), address: s('address'), offer: s('offer'), link: s('link'), logo: s('logo'), photo: s('photo'), photoOther: s('photoOther'),
     services: s('services'),
     monthOffers: noOffers().map((_, m) => (typeof offers[m] === 'string' ? (offers[m] as string).slice(0, 80) : '')),
   };

@@ -270,9 +270,11 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
         expect(html).toContain('data-testid="poster-sender-name-input"');
       }
     }
-    expect(renderStudio('hi')).toContain('WhatsApp पर भेजें');
-    expect(renderStudio('or')).toContain('WhatsApp ରେ ପଠାନ୍ତୁ');
-    expect(renderStudio('en')).toContain('Send on WhatsApp');
+    // One Send button that opens the list of all apps
+    for (const [lang, word] of [['hi', 'फ़ोटो भेजें'], ['or', 'ଫଟୋ ପଠାନ୍ତୁ'], ['en', 'Send the photo']] as const) {
+      expect(renderStudio(lang)).toContain(word);
+      expect(renderStudio(lang)).toContain('WhatsApp, Telegram, Gmail…');
+    }
   });
 
   it('6. Unlock sheet reads every price and count from plans.ts in all three languages', () => {

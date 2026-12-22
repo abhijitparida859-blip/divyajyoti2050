@@ -12,7 +12,7 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[language] || obj.or;
 
   const planetList: PlanetName[] = [
-    'Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'
+    'Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'
   ];
 
   return (
@@ -30,9 +30,9 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
           </h3>
           <p className="text-xs text-dj-muted mt-1">
             {pick({
-              en: '20-point Shodashavarga dignity score and the exact ratio of benefic rewards (Ishta) vs karmic trials (Kashta).',
-              hi: 'षोडशवर्ग के आधार पर २० अंकों का विंशोपक बल तथा शुभ (इष्ट) बनाम संघर्ष (कष्ट) फल।',
-              or: 'ଷୋଡ଼ଶବର୍ଗ ଆଧାରରେ ୨୦ ଅଙ୍କର ବିଂଶୋପକ ବଳ ଓ ଶୁଭ (ଇଷ୍ଟ) ବନାମ ସଂଘର୍ଷ (କଷ୍ଟ) ଫଳ।'
+              en: 'How well each planet stands across the 16 divisional charts, out of 20, with its Ishta and Kashta Phala out of 60.',
+              hi: 'सोलह वर्ग चक्रों में हर ग्रह की स्थिति, २० में से; साथ में इष्ट और कष्ट फल, ६० में से।',
+              or: 'ଷୋହଳ ବର୍ଗ ଚକ୍ରରେ ପ୍ରତ୍ୟେକ ଗ୍ରହର ସ୍ଥିତି, ୨୦ରୁ; ସାଙ୍ଗରେ ଇଷ୍ଟ ଓ କଷ୍ଟ ଫଳ, ୬୦ରୁ।'
             })}
           </p>
         </div>
@@ -50,7 +50,7 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
         </div>
       </div>
 
-      {/* Grid of All 9 Navagraha */}
+      {/* The seven planets: the old rule gives no points to Rahu and Ketu */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {planetList.map((pName) => {
           const p = vimsopakaBala.planets[pName];
@@ -59,9 +59,9 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
           const gradeBadgeColor =
             p.vimsopakaGrade === 'Purna'
               ? 'bg-dj-good/20 text-dj-good border-dj-good/40'
-              : p.vimsopakaGrade === 'Uttama'
-              ? 'bg-dj-accent/20 text-dj-accent border-dj-accent/40'
               : p.vimsopakaGrade === 'Madhyama'
+              ? 'bg-dj-accent/20 text-dj-accent border-dj-accent/40'
+              : p.vimsopakaGrade === 'Alpa'
               ? 'bg-dj-info/20 text-dj-info border-dj-info/40'
               : 'bg-dj-bad/20 text-dj-bad border-dj-bad/40';
 
@@ -105,7 +105,7 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
                     </span>
                     <span className="font-bold text-dj-good text-sm">{formatNumber(p.ishtaPhala)}</span>
                     <span className="text-[0.6875rem] text-dj-muted block mt-0.5">
-                      {pick({ en: 'Benefic Grace', hi: 'शुभ प्राप्ति', or: 'ଶୁଭ ପ୍ରାପ୍ତି' })}
+                      {pick({ en: 'of 60', hi: '६० में से', or: '୬୦ରୁ' })}
                     </span>
                   </div>
 
@@ -115,14 +115,14 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
                     </span>
                     <span className="font-bold text-dj-bad text-sm">{formatNumber(p.kashtaPhala)}</span>
                     <span className="text-[0.6875rem] text-dj-muted block mt-0.5">
-                      {pick({ en: 'Karmic Effort', hi: 'कर्म परिश्रम', or: 'କର୍ମ ପରିଶ୍ରମ' })}
+                      {pick({ en: 'of 60', hi: '६० में से', or: '୬୦ରୁ' })}
                     </span>
                   </div>
                 </div>
 
                 {/* Significance Text */}
                 <p className="text-[0.6875rem] text-dj-muted leading-relaxed border-t border-dj-line/80 pt-2">
-                  {p.significance[language]}
+                  {formatNumber(p.significance[language])}
                 </p>
               </div>
             </div>
@@ -135,12 +135,12 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
         <Info className="w-4 h-4 text-dj-accent shrink-0 mt-0.5" />
         <div>
           <span className="font-semibold text-dj-text">
-            {pick({ en: 'Parashari Shastra Principle: ', hi: 'पाराशरी शास्त्र सिद्धांत: ', or: 'ପାରାଶରୀ ଶାସ୍ତ୍ର ସିଦ୍ଧାନ୍ତ: ' })}
+            {pick({ en: 'How to read it: ', hi: 'कैसे पढ़ें: ', or: 'କିପରି ପଢ଼ିବେ: ' })}
           </span>
           {pick({
-            en: 'When a planet holds a Vimsopaka score above 16 and Ishta Phala exceeds Kashta Phala, its Dasha and Gochara transits manifest smooth prosperity, status, and divine protection.',
-            hi: 'जब किसी ग्रह का विंशोपक बल १६ से अधिक और इष्ट फल कष्ट फल से श्रेष्ठ होता है, तब उसकी दशा व गोचर में सहज समृद्धि और संरक्षण मिलता है।',
-            or: 'ଯେତେବେଳେ କୌଣସି ଗ୍ରହର ବିଂଶୋପକ ବଳ ୧୬ ରୁ ଅଧିକ ଓ ଇଷ୍ଟ ଫଳ କଷ୍ଟ ଫଳଠାରୁ ବଳବାନ ହୁଏ, ସେତେବେଳେ ତା’ର ଦଶା ଓ ଗୋଚରରେ ସହଜ ସମୃଦ୍ଧି ଓ ସୁରକ୍ଷା ମିଳେ।'
+            en: 'Over 15 is called full, 10 to 15 medium, 5 to 10 low, under 5 very low (Brihat Parashara Hora Shastra 7.21–27; Ishta and Kashta 28.2–6). The old rule gives no points to Rahu and Ketu. The numbers compare the planets with each other; they do not foretell an event.',
+            hi: '१५ से ऊपर पूर्ण, १० से १५ मध्यम, ५ से १० कम, ५ से नीचे बहुत कम कहलाता है (बृहत् पाराशर होरा शास्त्र ७.२१–२७; इष्ट-कष्ट २८.२–६)। पुराना नियम राहु और केतु को अंक नहीं देता। ये अंक ग्रहों की आपसी तुलना हैं; कोई घटना नहीं बताते।',
+            or: '୧୫ରୁ ଉପରେ ପୂର୍ଣ୍ଣ, ୧୦ରୁ ୧୫ ମଧ୍ୟମ, ୫ରୁ ୧୦ କମ୍, ୫ରୁ ତଳେ ବହୁତ କମ୍ କୁହାଯାଏ (ବୃହତ୍ ପାରାଶର ହୋରା ଶାସ୍ତ୍ର ୭.୨୧–୨୭; ଇଷ୍ଟ-କଷ୍ଟ ୨୮.୨–୬)। ପୁରୁଣା ନିୟମ ରାହୁ ଓ କେତୁଙ୍କୁ ଅଙ୍କ ଦିଏ ନାହିଁ। ଏହି ଅଙ୍କ ଗ୍ରହମାନଙ୍କ ପରସ୍ପର ତୁଳନା; କୌଣସି ଘଟଣା କହେ ନାହିଁ।'
           })}
         </div>
       </div>

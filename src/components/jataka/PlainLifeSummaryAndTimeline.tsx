@@ -1,501 +1,186 @@
+// ============================================================================
+//  JEEVAN SAAR — the chart in short: the six areas of life with the house, its
+//  lord, where the lord sits and the bindus, and the next five Antardashas with
+//  their real dates. Facts of this chart only: no scores, no "golden years".
+// ============================================================================
 import React, { useMemo } from 'react';
+import { Briefcase, Coins, Compass, GraduationCap, Heart, Sun, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
-import { BirthChartData, PlanetName } from '../../types/jataka';
+import type { BirthChartData, PlanetName } from '../../types/jataka';
 import { RASHI_LORDS } from '../../core/jataka/kundali_engine';
-import { formatHouseOrdinal, getLocalizedPlanet, getLocalizedSign } from '../../core/jataka/jataka_localization';
-import { entitlementService } from '../../core/commerce/entitlementService';
-import { useCommerce } from '../../core/commerce/useCommerce';
-import {
-  Briefcase,
-  Coins,
-  Crown,
-  Gem,
-  Heart,
-  Lock,
-  Play,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  TrendingUp,
-} from 'lucide-react';
+import { dateText, formatHouseOrdinal } from '../../core/jataka/jataka_localization';
+import { HOUSE_MATTERS, SAV_AVERAGE } from '../../core/jataka/traditionWords';
 
 interface Props {
   chartData: BirthChartData;
-  onUnlockViaAd: (passKey: string, title: string) => void;
   onGoTab: (tabId: string) => void;
 }
 
-interface GoldenWindowItem {
-  id: string;
-  category: { en: string; hi: string; or: string };
-  ageRange: string;
-  yearRange: string;
-  planetPair: string;
-  summary: { en: string; hi: string; or: string };
-  badgeCls: string;
+type Tri = { en: string; hi: string; or: string };
+
+const AREAS: { id: string; house: number; icon: LucideIcon; tone: string; title: Tri }[] = [
+  { id: 'nature', house: 1, icon: Sun, tone: 'text-dj-accent', title: { or: 'ଶରୀର ଓ ସ୍ୱଭାବ', hi: 'शरीर व स्वभाव', en: 'Body & nature' } },
+  { id: 'career', house: 10, icon: Briefcase, tone: 'text-dj-info', title: { or: 'କର୍ମ ଓ ଆଜୀବିକା', hi: 'कर्म व आजीविका', en: 'Work' } },
+  { id: 'wealth', house: 2, icon: Coins, tone: 'text-dj-good', title: { or: 'ଧନ', hi: 'धन', en: 'Money' } },
+  { id: 'marriage', house: 7, icon: Heart, tone: 'text-dj-bad', title: { or: 'ବିବାହ', hi: 'विवाह', en: 'Marriage' } },
+  { id: 'education', house: 5, icon: GraduationCap, tone: 'text-dj-info', title: { or: 'ବିଦ୍ୟା ଓ ସନ୍ତାନ', hi: 'विद्या व संतान', en: 'Learning & children' } },
+  { id: 'dharma', house: 9, icon: Compass, tone: 'text-dj-accent', title: { or: 'ଧର୍ମ ଓ ଭାଗ୍ୟ', hi: 'धर्म व भाग्य', en: 'Dharma & fortune' } },
+];
+
+const DIGNITY: Record<string, Tri> = {
+  Exalted: { or: 'ଉଚ୍ଚ', hi: 'उच्च', en: 'exalted' },
+  Moolatrikona: { or: 'ମୂଳତ୍ରିକୋଣ', hi: 'मूलत्रिकोण', en: 'Moolatrikona' },
+  Own: { or: 'ସ୍ୱରାଶି', hi: 'स्वराशि', en: 'own sign' },
+  Friendly: { or: 'ମିତ୍ର ରାଶି', hi: 'मित्र राशि', en: "friend's sign" },
+  Neutral: { or: 'ସମ ରାଶି', hi: 'सम राशि', en: 'neutral sign' },
+  Enemy: { or: 'ଶତ୍ରୁ ରାଶି', hi: 'शत्रु राशि', en: "enemy's sign" },
+  Debilitated: { or: 'ନୀଚ', hi: 'नीच', en: 'debilitated' },
+};
+
+/** The next Antardashas from today, with the houses their planet rules. */
+export function comingAntardashas(chart: BirthChartData, now: number, count = 5) {
+  const rows: { maha: PlanetName; antar: PlanetName; startDate: string; endDate: string; running: boolean; rules: number[]; sits: number }[] = [];
+  for (const m of chart.dashas) {
+    for (const a of m.subDashas ?? []) {
+      const start = a.startMs ?? Date.parse(`${a.startDate}T00:00:00Z`);
+      const end = a.endMs ?? Date.parse(`${a.endDate}T23:59:59Z`);
+      if (end <= now || rows.length >= count) continue;
+      rows.push({
+        maha: m.planet,
+        antar: a.planet,
+        startDate: a.startDate,
+        endDate: a.endDate,
+        running: start <= now,
+        rules: chart.houses.map((h, i) => (RASHI_LORDS[h.sign] === a.planet ? i + 1 : 0)).filter(Boolean),
+        sits: chart.planets[a.planet].house,
+      });
+    }
+  }
+  return rows;
 }
 
-const MS_PER_SOLAR_YEAR = 365.2425 * 86400000;
-
-export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
-  chartData,
-  onUnlockViaAd,
-  onGoTab,
-}) => {
-  const { language, formatNumber } = useI18n();
-  useCommerce();
-  const L = (orText: string, hiText: string, enText: string) =>
-    language === 'or' ? orText : language === 'hi' ? hiText : enText;
-
-  const isTimelineUnlocked =
-    entitlementService.isProOrHigher() || entitlementService.hasRewardedPass('jataka_golden_years');
-
-  const summaryCards = useMemo(() => {
-    const ascSign = chartData.ascendantSign;
-    const moonSign = chartData.planets.Chandra.sign;
-    const ascLord = RASHI_LORDS[ascSign];
-    const h7Lord = RASHI_LORDS[chartData.houses[6]?.sign || 'Tula'];
-    const h10Lord = RASHI_LORDS[chartData.houses[9]?.sign || 'Makara'];
-    const sav = chartData.ashtakavarga.sarvashtakavarga;
-
-    // 1. Job vs Business mathematical comparison (6H + 10H + Sun/Saturn vs 7H + 11H + 3H + Mercury/Mars/Rahu)
-    const h6Sav = sav[(chartData.ascendantSignIndex + 5) % 12] ?? 28;
-    const h10Sav = sav[(chartData.ascendantSignIndex + 9) % 12] ?? 28;
-    const h7Sav = sav[(chartData.ascendantSignIndex + 6) % 12] ?? 28;
-    const h11Sav = sav[(chartData.ascendantSignIndex + 10) % 12] ?? 28;
-    const h3Sav = sav[(chartData.ascendantSignIndex + 2) % 12] ?? 28;
-    const sunStrong = (chartData.shadbala.planets.Surya?.strengthPercentage ?? 100) >= 105;
-    const mercStrong = (chartData.shadbala.planets.Budha?.strengthPercentage ?? 100) >= 105;
-
-    const jobScore = h6Sav + h10Sav + (sunStrong ? 6 : 0);
-    const bizScore = Math.round((h7Sav + h11Sav + h3Sav) * 0.68) + (mercStrong ? 6 : 0);
-
-    const careerVerdict =
-      jobScore >= bizScore + 4
-        ? {
-            badge: {
-              or: 'ଚାକିରି ଓ ଉଚ୍ଚ ପଦବୀ ଶ୍ରେଷ୍ଠ',
-              hi: 'नौकरी व उच्च पद श्रेष्ठ',
-              en: 'Job & Executive Post Stronger',
-            },
-            body: {
-              or: `ଆପଣଙ୍କ ୧୦ମ ଭାବ (${formatNumber(h10Sav)} ବିନ୍ଦୁ) ଓ ୬ଷ୍ଠ ଭାବ (${formatNumber(h6Sav)} ବିନ୍ଦୁ) ସୁଦୃଢ଼ ଥିବାରୁ ସରକାରୀ/କର୍ପୋରେଟ୍ ଚାକିରି, ପ୍ରଶାସନ ବା ପରାମର୍ଶ କ୍ଷେତ୍ରରେ ସ୍ଥିର ଉନ୍ନତି ମିଳିବ।`,
-              hi: `आपके दशम भाव (${formatNumber(h10Sav)} बिंदु) व षष्ठ भाव (${formatNumber(h6Sav)} बिंदु) की मजबूती से सरकारी/प्राइवेट उच्च नौकरी, प्रबंधन या विशेषज्ञ सेवा में बड़ी सफलता मिलेगी।`,
-              en: `Strong 10th house (${h10Sav} bindus) & 6th house (${h6Sav} bindus) favour stable leadership in salaried, government, corporate, or specialist roles governed by ${getLocalizedPlanet(h10Lord, 'en')}.`,
-            },
-          }
-        : bizScore >= jobScore + 4
-        ? {
-            badge: {
-              or: 'ବ୍ୟବସାୟ ଓ ସ୍ୱାଧୀନ ଉଦ୍ୟୋଗ ଶ୍ରେଷ୍ଠ',
-              hi: 'व्यापार व स्वतंत्र कार्य श्रेष्ठ',
-              en: 'Business & Independent Work Stronger',
-            },
-            body: {
-              or: `୭ମ ଭାବ (${formatNumber(h7Sav)} ବିନ୍ଦୁ) ଓ ୧୧ଶ ଲାଭ ଭାବ (${formatNumber(h11Sav)} ବିନ୍ଦୁ) ପ୍ରବଳ ଥିବାରୁ ନିଜ ବ୍ୟବସାୟ, ଏଜେନ୍ସି ବା ସ୍ୱାଧୀନ ବୃତ୍ତିରେ ଅଧିକ ଧନ ଓ ସ୍ୱାଧୀନତା ମିଳିବ।`,
-              hi: `सप्तम (${formatNumber(h7Sav)} बिंदु) व एकादश लाभ भाव (${formatNumber(h11Sav)} बिंदु) प्रबल होने से स्वयं का व्यापार, एजेंसी या स्वतंत्र उद्यम आपको अधिक धन व नाम देगा।`,
-              en: `Fortified 7th (${h7Sav} bindus) and 11th gains house (${h11Sav} bindus) strongly reward entrepreneurship, trade, agency, or independent consulting.`,
-            },
-          }
-        : {
-            badge: {
-              or: 'ଚାକିରି + ସାଇଡ୍ ବ୍ୟବସାୟ ଉଭୟ ଶୁଭ',
-              hi: 'नौकरी के साथ स्वतंत्र आय शुभ',
-              en: 'Job First, Then Own Venture',
-            },
-            body: {
-              or: `କର୍ମ (${formatNumber(h10Sav)}) ଓ ଲାଭ (${formatNumber(h11Sav)}) ଉଭୟ ସନ୍ତୁଳିତ — ପ୍ରଥମେ ଅଭିଜ୍ଞତା ଓ ଚାକିରିରୁ ଆରମ୍ଭ କରି ପରେ ନିଜ ବ୍ୟବସାୟ ବା ଦ୍ୱିତୀୟ ଆୟ ଗଢ଼ିବା ସର୍ବୋତ୍ତମ।`,
-              hi: `कर्म (${formatNumber(h10Sav)}) और लाभ (${formatNumber(h11Sav)}) दोनों संतुलित हैं — पहले नौकरी/कौशल से अनुभव लेकर बाद में अपना कार्य या अतिरिक्त आय शुरू करना सर्वोत्तम रहेगा।`,
-              en: `Balanced 10th (${h10Sav}) and 11th (${h11Sav}) houses favour building career capital in a strong role first, then scaling an independent venture or second income stream.`,
-            },
-          };
-
-    // 2. Wealth & Home/Property summary
-    const h2Sav = sav[(chartData.ascendantSignIndex + 1) % 12] ?? 28;
-    const h4Sav = sav[(chartData.ascendantSignIndex + 3) % 12] ?? 28;
-    const induTier = chartData.specialLagnas.induLagna.wealthTier;
-    const wealthEasy = {
-      badge:
-        induTier === 'Koti Yoga (Billionaire)' || induTier === 'Maha Dhana (High Wealth)'
-          ? { or: 'ପ୍ରବଳ ଧନ ଓ ଭୂମି ଯୋଗ', hi: 'प्रबल धन व संपत्ति योग', en: 'High Wealth & Asset Yoga' }
-          : { or: 'ସ୍ଥିର ସଞ୍ଚୟ ଓ ଗୃହ ସୁଖ', hi: 'स्थिर बचत व गृह सुख', en: 'Steady Savings & Property' },
-      body: {
-        or: `ଇନ୍ଦୁ ଲଗ୍ନ (${getLocalizedSign(chartData.specialLagnas.induLagna.sign, 'or')}) ଓ ୪ର୍ଥ ଭାବ (${formatNumber(h4Sav)} ବିନ୍ଦୁ) ନିଜ ପରିଶ୍ରମରେ ସ୍ଥାୟୀ ଘର, ଯାନବାହନ ଓ ଦୀର୍ଘମିଆଦୀ ସଞ୍ଚୟର ସ୍ପଷ୍ଟ ଯୋଗ ଦେଉଛି (ଧନ ଭାବ: ${formatNumber(h2Sav)} ବିନ୍ଦୁ)।`,
-        hi: `इन्दु लग्न (${getLocalizedSign(chartData.specialLagnas.induLagna.sign, 'hi')}) एवं चतुर्थ भाव (${formatNumber(h4Sav)} बिंदु) स्व-परिश्रम से अपना घर, वाहन और सुरक्षित जमा-पूंजी का मजबूत योग बनाते हैं (धन भाव: ${formatNumber(h2Sav)} बिंदु)।`,
-        en: `Indu Lagna in ${getLocalizedSign(chartData.specialLagnas.induLagna.sign, 'en')} alongside ${h4Sav} bindus in 4th house and ${h2Sav} in 2nd house supports self-earned property, vehicle comfort, and compounding savings.`,
-      },
-    };
-
-    // 3. Marriage & Family Harmony
-    const manglik = chartData.manglik;
-    const marriageEasy = {
-      badge: manglik.isManglik
-        ? { or: 'କୁଣ୍ଡଳୀ ମେଳକ ସହ ସୁଖମୟ ବିବାହ', hi: 'मिलान के साथ सुखमय विवाह', en: 'Match Charts for Blissful Union' }
-        : { or: 'ନିର୍ଦୋଷ ଓ ସୁଖମୟ ଦାମ୍ପତ୍ୟ', hi: 'निर्दोष व सुखद दांपत्य योग', en: 'Harmonious Marriage Yoga' },
-      body: {
-        or: `୭ମ ପତି ${getLocalizedPlanet(h7Lord, 'or')} ଓ ଉପପଦ ଲଗ୍ନ (${getLocalizedSign(chartData.jaimini.upapadaLagna.sign, 'or')}) ଅନୁଯାୟୀ ବୁଝାମଣାପୂର୍ଣ୍ଣ ଜୀବନସାଥୀ ମିଳିବେ। ${
-          manglik.isManglik
-            ? 'ଆଂଶିକ ମାଙ୍ଗଳିକ ପ୍ରଭାବ ଥିବାରୁ ବିବାହ ପୂର୍ବରୁ ଗୁଣ ମେଳକ କରିବା ଶୁଭ।'
-            : 'କୁଣ୍ଡଳୀରେ କୌଣସି କଠିନ ମାଙ୍ଗଳିକ ବାଧା ନାହିଁ।'
-        }`,
-        hi: `सप्तमेश ${getLocalizedPlanet(h7Lord, 'hi')} और उपपद लग्न (${getLocalizedSign(chartData.jaimini.upapadaLagna.sign, 'hi')}) समझदार व सहयोगी जीवनसाथी दर्शाते हैं। ${
-          manglik.isManglik
-            ? 'मांगलिक प्रभाव होने से विवाह पूर्व कुंडली मिलान अवश्य करें।'
-            : 'कुंडली में कोई बाधक मांगलिक दोष नहीं है।'
-        }`,
-        en: `7th Lord ${getLocalizedPlanet(h7Lord, 'en')} and Upapada Lagna in ${getLocalizedSign(chartData.jaimini.upapadaLagna.sign, 'en')} indicate a loyal, supportive partner. ${
-          manglik.isManglik
-            ? 'Perform Ashtakoota matching before marriage to harmonize Mars energy.'
-            : 'No obstructive Manglik Dosha blocks matrimonial peace.'
-        }`,
-      },
-    };
-
-    // 4. Safe Gem & Daily Power Key
-    const primaryGem =
-      chartData.remedies.gemstones.find(g => g.wearingMode !== 'trial_or_mantra') ||
-      chartData.remedies.gemstones[0];
-    const gemSafeEasy = {
-      badge:
-        primaryGem?.wearingMode === 'trial_or_mantra'
-          ? { or: 'ମନ୍ତ୍ର ଓ ୩-ଦିନ ପରୀକ୍ଷଣ', hi: 'मंत्र व ३-दिन रत्न परीक्षण', en: '3-Day Trial / Mantra First' }
-          : { or: 'ସୁରକ୍ଷିତ ଭାଗ୍ୟ ରତ୍ନ', hi: 'सुरक्षित शुभ रत्न', en: 'Verified Safe Gemstone' },
-      body: {
-        or: `ଶୁଭ ରତ୍ନ: ${primaryGem?.gemstone?.or || '—'} (${primaryGem?.dayToWear?.or || '—'}) • ଶୁଭ ରଙ୍ଗ: ${chartData.dailyGuide.luckyGuidelines.color.or} • ଶୁଭ ଅଙ୍କ: ${formatNumber(chartData.dailyGuide.luckyGuidelines.number)} • ଲଗ୍ନେଶ: ${getLocalizedPlanet(ascLord, 'or')} (${getLocalizedSign(moonSign, 'or')})।`,
-        hi: `शुभ रत्न: ${primaryGem?.gemstone?.hi || '—'} (${primaryGem?.dayToWear?.hi || '—'}) • शुभ रंग: ${chartData.dailyGuide.luckyGuidelines.color.hi} • शुभ अंक: ${formatNumber(chartData.dailyGuide.luckyGuidelines.number)} • लग्नेश: ${getLocalizedPlanet(ascLord, 'hi')} (${getLocalizedSign(moonSign, 'hi')})।`,
-        en: `Top Gem: ${primaryGem?.gemstone?.en || '—'} (${primaryGem?.dayToWear?.en || '—'}) • Lucky Color: ${chartData.dailyGuide.luckyGuidelines.color.en} • Lucky No: ${chartData.dailyGuide.luckyGuidelines.number} • Lagna Lord: ${getLocalizedPlanet(ascLord, 'en')}.`,
-      },
-    };
-
-    return { careerVerdict, wealthEasy, marriageEasy, gemSafeEasy };
-  }, [chartData, formatNumber]);
-
-  // Real mathematical Golden Years from native's 5-tier Vimshottari Mahadasha + Antardasha periods up to 2150
-  const goldenWindows: GoldenWindowItem[] = useMemo(() => {
-    const birthYear = Number(chartData.dateTime.slice(0, 4)) || 2000;
-    const birthMs = Date.UTC(
-      birthYear,
-      Math.max(0, (Number(chartData.dateTime.slice(5, 7)) || 1) - 1),
-      Math.max(1, Number(chartData.dateTime.slice(8, 10)) || 1)
-    );
-    const lordOf = (h: number): PlanetName =>
-      RASHI_LORDS[chartData.houses[(h - 1) % 12]?.sign || 'Mesha'];
-
-    const l1 = lordOf(1);
-    const l2 = lordOf(2);
-    const l4 = lordOf(4);
-    const l5 = lordOf(5);
-    const l7 = lordOf(7);
-    const l9 = lordOf(9);
-    const l10 = lordOf(10);
-    const l11 = lordOf(11);
-
-    const findBestAntarWindow = (
-      favoredPlanets: PlanetName[],
-      minAge: number,
-      maxAge: number,
-      fallbackAgeStart: number
-    ) => {
-      let best: { startYr: number; endYr: number; ageA: number; ageB: number; maha: PlanetName; antar: PlanetName; score: number } | null = null;
-      for (const md of chartData.dashas) {
-        for (const ad of md.subDashas ?? []) {
-          const sMs = typeof ad.startMs === 'number' ? ad.startMs : Date.parse(ad.startDate + 'T00:00:00Z');
-          const eMs = typeof ad.endMs === 'number' ? ad.endMs : Date.parse(ad.endDate + 'T23:59:59Z');
-          const ageA = Math.round((sMs - birthMs) / MS_PER_SOLAR_YEAR);
-          const ageB = Math.max(ageA + 1, Math.round((eMs - birthMs) / MS_PER_SOLAR_YEAR));
-          if (ageB < minAge || ageA > maxAge) continue;
-          let sc = 0;
-          if (favoredPlanets.includes(md.planet)) sc += 5;
-          if (favoredPlanets.includes(ad.planet)) sc += 6;
-          const dignity = chartData.planets[ad.planet]?.dignity;
-          if (dignity === 'Exalted' || dignity === 'Own' || dignity === 'Moolatrikona') sc += 3;
-          if (!best || sc > best.score) {
-            best = {
-              startYr: Math.max(1900, Math.min(2150, birthYear + Math.max(minAge, ageA))),
-              endYr: Math.max(1900, Math.min(2150, birthYear + Math.min(maxAge + 2, ageB))),
-              ageA: Math.max(minAge, ageA),
-              ageB: Math.min(maxAge + 2, ageB),
-              maha: md.planet,
-              antar: ad.planet,
-              score: sc,
-            };
-          }
-        }
-      }
-      if (best) return best;
-      return {
-        startYr: Math.min(2150, birthYear + fallbackAgeStart),
-        endYr: Math.min(2150, birthYear + fallbackAgeStart + 3),
-        ageA: fallbackAgeStart,
-        ageB: fallbackAgeStart + 3,
-        maha: chartData.currentDasha.mahadasha,
-        antar: chartData.currentDasha.antardasha,
-        score: 5,
-      };
-    };
-
-    const eduWin = findBestAntarWindow([l5, 'Budha', 'Guru'], 16, 25, 19);
-    const careerWin = findBestAntarWindow([l10, l9, 'Surya', 'Guru'], 23, 36, 26);
-    const marriageWin = findBestAntarWindow([l7, 'Shukra', 'Guru'], 22, 33, 25);
-    const propWin = findBestAntarWindow([l4, l11, 'Shukra', 'Mangala'], 28, 46, 32);
-    const wealthWin = findBestAntarWindow([l2, l11, l9, l1], 34, 58, 38);
-
-    const fmtPair = (m: PlanetName, a: PlanetName) =>
-      `${getLocalizedPlanet(m, language)} – ${getLocalizedPlanet(a, language)}`;
-
-    return [
-      {
-        id: 'career_rise',
-        category: { or: '🚀 କର୍ମ ଓ ଭାଗ୍ୟୋଦୟ କାଳ', hi: '🚀 करियर व भाग्योदय काल', en: '🚀 Career Breakthrough' },
-        ageRange: `${formatNumber(careerWin.ageA)}–${formatNumber(careerWin.ageB)} ${L('ବର୍ଷ', 'वर्ष', 'yrs')}`,
-        yearRange: `${formatNumber(careerWin.startYr)}–${formatNumber(careerWin.endYr)}`,
-        planetPair: fmtPair(careerWin.maha, careerWin.antar),
-        summary: {
-          or: 'ଉଚ୍ଚ ପଦୋନ୍ନତି, ନୂତନ ଦାୟିତ୍ୱ ଓ କର୍ମକ୍ଷେତ୍ରରେ ବିଶେଷ ପ୍ରତିଷ୍ଠା ପ୍ରାପ୍ତିର ସୁବର୍ଣ୍ଣ ସମୟ।',
-          hi: 'पदोन्नति, नई ज़िम्मेदारी और कार्यक्षेत्र में अपनी अलग पहचान बनाने का सबसे सुनहरा समय।',
-          en: 'Prime Dasha window for career promotion, leadership recognition, and decisive professional rise.',
-        },
-        badgeCls: 'border-dj-accent/45 bg-dj-accent/12 text-dj-accent',
-      },
-      {
-        id: 'marriage_harmony',
-        category: { or: '💍 ବିବାହ ଓ ଶୁଭ ସମ୍ପର୍କ ଯୋଗ', hi: '💍 विवाह व शुभ संबंध योग', en: '💍 Marriage & Family Harmony' },
-        ageRange: `${formatNumber(marriageWin.ageA)}–${formatNumber(marriageWin.ageB)} ${L('ବର୍ଷ', 'वर्ष', 'yrs')}`,
-        yearRange: `${formatNumber(marriageWin.startYr)}–${formatNumber(marriageWin.endYr)}`,
-        planetPair: fmtPair(marriageWin.maha, marriageWin.antar),
-        summary: {
-          or: 'ସପ୍ତମେଶ ଓ ଶୁକ୍ର/ଗୁରୁଙ୍କ ଦଶା ପ୍ରଭାବରୁ ବିବାହ, ମାଙ୍ଗଳିକ କାର୍ଯ୍ୟ ବା ପାରିବାରିକ ଉନ୍ନତିର ପ୍ରବଳ ଯୋଗ।',
-          hi: 'सप्तमेश व शुक्र/गुरु की अंतर्दशा से विवाह, शुभ मांगलिक कार्य एवं पारिवारिक आनंद का प्रबल योग।',
-          en: '7th-house & Venus/Jupiter Dasha activation supporting marriage, auspicious alliance, or family joy.',
-        },
-        badgeCls: 'border-dj-bad/45 bg-dj-bad/12 text-dj-bad',
-      },
-      {
-        id: 'education_skill',
-        category: { or: '🎓 ବିଦ୍ୟା ଓ ପରୀକ୍ଷା ସଫଳତା', hi: '🎓 विद्या व प्रतियोगी सफलता', en: '🎓 Education & Exam Peak' },
-        ageRange: `${formatNumber(eduWin.ageA)}–${formatNumber(eduWin.ageB)} ${L('ବର୍ଷ', 'वर्ष', 'yrs')}`,
-        yearRange: `${formatNumber(eduWin.startYr)}–${formatNumber(eduWin.endYr)}`,
-        planetPair: fmtPair(eduWin.maha, eduWin.antar),
-        summary: {
-          or: 'ଉଚ୍ଚ ଶିକ୍ଷା, ପ୍ରତିଯୋଗିତାମୂଳକ ପରୀକ୍ଷା ଓ ନୂତନ କୌଶଳ ଶିଖିବା ପାଇଁ ଶ୍ରେଷ୍ଠ ବୁଦ୍ଧି-ଯୋଗ ସମୟ।',
-          hi: 'उच्च शिक्षा, प्रतियोगी परीक्षा एवं नए तकनीकी कौशल में सफलता का श्रेष्ठ समय।',
-          en: '5th-house intellect activation ideal for degrees, competitive exams, and specialized mastery.',
-        },
-        badgeCls: 'border-dj-info/45 bg-dj-info/12 text-dj-info',
-      },
-      {
-        id: 'property_vehicle',
-        category: { or: '🏡 ଗୃହ, ଭୂମି ଓ ବାହନ ସୁଖ', hi: '🏡 अपना घर, भूमि व वाहन योग', en: '🏡 Home, Land & Vehicle Yoga' },
-        ageRange: `${formatNumber(propWin.ageA)}–${formatNumber(propWin.ageB)} ${L('ବର୍ଷ', 'वर्ष', 'yrs')}`,
-        yearRange: `${formatNumber(propWin.startYr)}–${formatNumber(propWin.endYr)}`,
-        planetPair: fmtPair(propWin.maha, propWin.antar),
-        summary: {
-          or: 'ଚତୁର୍ଥ ଓ ଲାଭ ଭାବ ସକ୍ରିୟ ହେବାରୁ ନିଜ ଘର ନିର୍ମାଣ, ଜମି କ୍ରୟ ବା ନୂତନ ବାହନ ପ୍ରାପ୍ତିର ଶୁଭ ସମୟ।',
-          hi: 'चतुर्थ (सुख) व लाभ भाव सक्रिय होने से स्वयं का मकान, भूमि या वाहन लेने का प्रबल योग।',
-          en: '4th & 11th house Dasha synergy favouring home construction, land purchase, and vehicle acquisition.',
-        },
-        badgeCls: 'border-dj-good/45 bg-dj-good/12 text-dj-good',
-      },
-      {
-        id: 'wealth_zenith',
-        category: { or: '👑 ମହାଧନ ଓ ଆର୍ଥିକ ଶିଖର କାଳ', hi: '👑 महाधन व आर्थिक शिखर काल', en: '👑 Peak Wealth & Legacy Era' },
-        ageRange: `${formatNumber(wealthWin.ageA)}–${formatNumber(wealthWin.ageB)} ${L('ବର୍ଷ', 'वर्ष', 'yrs')}`,
-        yearRange: `${formatNumber(wealthWin.startYr)}–${formatNumber(wealthWin.endYr)}`,
-        planetPair: fmtPair(wealthWin.maha, wealthWin.antar),
-        summary: {
-          or: 'ଧନେଶ-ଲାଭେଶ ଦଶା ସଂଯୋଗରୁ ସର୍ବାଧିକ ଆର୍ଥିକ ସମୃଦ୍ଧି, ସଞ୍ଚୟ ଓ ସାମାଜିକ ସମ୍ମାନ ପ୍ରାପ୍ତି।',
-          hi: 'धनेश-लाभेश दशा संयोग से सर्वाधिक आर्थिक समृद्धि, स्थायी संपत्ति और सामाजिक प्रतिष्ठा का काल।',
-          en: '2nd & 11th lord Dasha confluence bringing peak financial compounding, investments, and social honour.',
-        },
-        badgeCls: 'border-dj-info/45 bg-dj-info/12 text-dj-info',
-      },
-    ];
-  }, [chartData, language, formatNumber]);
-
-  const visibleWindows = isTimelineUnlocked ? goldenWindows : goldenWindows.slice(0, 2);
+export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({ chartData, onGoTab }) => {
+  const { language, tGraha, tRashi, formatNumber } = useI18n();
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const areas = useMemo(
+    () =>
+      AREAS.map((a) => {
+        const sign = chartData.houses[a.house - 1]?.sign ?? chartData.ascendantSign;
+        const lord = RASHI_LORDS[sign];
+        const pos = chartData.planets[lord];
+        return {
+          ...a,
+          sign,
+          lord,
+          pos,
+          inside: Object.values(chartData.planets).filter((p) => p.house === a.house).map((p) => p.planet),
+          bindus: chartData.ashtakavarga.sarvashtakavarga[(chartData.ascendantSignIndex + a.house - 1) % 12],
+        };
+      }),
+    [chartData]
+  );
+  const periods = useMemo(() => comingAntardashas(chartData, Date.now()), [chartData]);
 
   return (
-    <div className="space-y-5">
-      {/* 1. Plain-Language Life Summary (Zero Complex Jargon — Instant Joy & Clarity for Every Indian User) */}
-      <div
-        data-testid="jataka-plain-life-summary"
-        className="rounded-3xl border border-dj-accent/40 bg-gradient-to-br from-dj-surface via-dj-surface to-dj-surface p-4 sm:p-6 shadow-lg space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dj-accent/20 pb-3">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-dj-accent/15 border border-dj-accent/35 px-3 py-0.5 text-[0.6875rem] font-black text-dj-accent">
-              <Sparkles className="w-3 h-3 text-dj-accent" />
-              {L('ସରଳ ଭାଷାରେ ଜୀବନ ସାରାଂଶ', 'सरल भाषा में जीवन सार', 'Plain-Language Horoscope Summary')}
-            </span>
-            <h3 className="text-base sm:text-lg font-extrabold text-dj-text mt-1.5">
-              {L(
-                '୧ ମିନିଟ୍‌ରେ ଜାଣନ୍ତୁ ଆପଣଙ୍କ କୁଣ୍ଡଳୀର ୪ଟି ସବୁଠୁ ବଡ଼ ସତ୍ୟ',
-                '१ मिनट में जानें आपकी कुंडली के ४ सबसे महत्वपूर्ण उत्तर',
-                'Your 4 most important life answers'
+    <section data-testid="jataka-plain-life-summary" className="space-y-4">
+      <div className="rounded-3xl border border-dj-accent/35 bg-dj-surface p-4 sm:p-5 shadow-lg">
+        <h3 className="font-bold text-dj-text text-base">{L('ଜୀବନର ଛଅ କ୍ଷେତ୍ର', 'जीवन के छह क्षेत्र', 'Six areas of life')}</h3>
+        <p className="mt-0.5 text-xs leading-relaxed text-dj-muted">
+          {L(
+            'ପରମ୍ପରାରେ ପ୍ରତ୍ୟେକ କ୍ଷେତ୍ର ଯେଉଁ ଭାବରୁ ଦେଖାଯାଏ, ଆପଣଙ୍କ କୁଣ୍ଡଳୀରେ ତାହାର ଅବସ୍ଥା।',
+            'परंपरा में हर क्षेत्र जिस भाव से देखा जाता है, आपकी कुंडली में उसकी स्थिति।',
+            'The house tradition reads each area from, and how it stands in your chart.'
+          )}
+        </p>
+        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {areas.map(({ id, icon: Icon, tone, title, house, sign, lord, pos, inside, bindus }) => (
+            <div key={id} data-testid={`jeevan-area-${id}`} className="rounded-2xl border border-dj-line bg-dj-surface-2/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`flex min-w-0 items-center gap-2 text-sm font-bold ${tone}`}>
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{title[language]}</span>
+                </span>
+                <span className="shrink-0 text-[0.6875rem] font-bold text-dj-muted">
+                  {formatNumber(formatHouseOrdinal(house, language))} {L('ଭାବ', 'भाव', 'house')}
+                </span>
+              </div>
+              <p className="mt-1.5 text-[0.8125rem] leading-snug text-dj-text">
+                {tRashi(sign)} • {L('ସ୍ୱାମୀ', 'स्वामी', 'lord')} <b>{tGraha(lord)}</b>:{' '}
+                {L(`${formatHouseOrdinal(pos.house, 'or')} ଭାବରେ`, `${formatHouseOrdinal(pos.house, 'hi')} भाव में`, `in the ${formatHouseOrdinal(pos.house, 'en')} house`)
+                  .replace(/\d+/g, (n) => String(formatNumber(n)))}
+                {DIGNITY[pos.dignity] ? `, ${DIGNITY[pos.dignity][language]}` : ''}
+              </p>
+              {inside.length > 0 && (
+                <p className="mt-0.5 text-xs leading-snug text-dj-muted">
+                  {L('ଏଠାରେ ଗ୍ରହ', 'यहाँ ग्रह', 'Planets here')}: {inside.map((p) => tGraha(p)).join(', ')}
+                </p>
               )}
-            </h3>
-          </div>
-          <span className="text-[0.6875rem] font-bold text-dj-good bg-dj-good/12 border border-dj-good/35 px-3 py-1 rounded-xl flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            {chartData.janmaPanchanga.elementalBalance.dominantElement[language]}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {/* Card 1: Job vs Business */}
-          <div className="rounded-2xl border border-dj-accent/30 bg-dj-surface/90 p-4 space-y-2 hover:border-dj-accent/60 transition-colors">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-dj-accent flex items-center gap-1.5">
-                <Briefcase className="w-4 h-4" />
-                {L('ଚାକିରି ନା ବ୍ୟବସାୟ?', 'नौकरी या व्यापार?', 'Job vs Business?')}
-              </span>
-              <span className="text-[0.6875rem] font-extrabold px-2.5 py-0.5 rounded-full bg-dj-accent/20 border border-dj-accent/40 text-dj-accent">
-                {summaryCards.careerVerdict.badge[language]}
-              </span>
-            </div>
-            <p className="text-xs text-dj-text leading-relaxed">
-              {summaryCards.careerVerdict.body[language]}
-            </p>
-          </div>
-
-          {/* Card 2: Wealth & Property */}
-          <div className="rounded-2xl border border-dj-good/30 bg-dj-surface/90 p-4 space-y-2 hover:border-dj-good/60 transition-colors">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-dj-good flex items-center gap-1.5">
-                <Coins className="w-4 h-4" />
-                {L('ଧନ, ଘର ଓ ବାହନ ଯୋଗ', 'धन, घर व वाहन योग', 'Wealth, Home & Vehicle')}
-              </span>
-              <span className="text-[0.6875rem] font-extrabold px-2.5 py-0.5 rounded-full bg-dj-good/20 border border-dj-good/40 text-dj-good">
-                {summaryCards.wealthEasy.badge[language]}
-              </span>
-            </div>
-            <p className="text-xs text-dj-text leading-relaxed">
-              {summaryCards.wealthEasy.body[language]}
-            </p>
-          </div>
-
-          {/* Card 3: Marriage & Relationships */}
-          <div className="rounded-2xl border border-dj-bad/30 bg-dj-surface/90 p-4 space-y-2 hover:border-dj-bad/60 transition-colors">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-dj-bad flex items-center gap-1.5">
-                <Heart className="w-4 h-4" />
-                {L('ବିବାହ ଓ ଦାମ୍ପତ୍ୟ ସୁଖ', 'विवाह व पारिवारिक सुख', 'Marriage & Spouse')}
-              </span>
-              <span className="text-[0.6875rem] font-extrabold px-2.5 py-0.5 rounded-full bg-dj-bad/20 border border-dj-bad/40 text-dj-bad">
-                {summaryCards.marriageEasy.badge[language]}
-              </span>
-            </div>
-            <p className="text-xs text-dj-text leading-relaxed">
-              {summaryCards.marriageEasy.body[language]}
-            </p>
-          </div>
-
-          {/* Card 4: Safe Gemstone & Lucky Key */}
-          <button
-            type="button"
-            onClick={() => onGoTab('remedies')}
-            className="w-full text-left rounded-2xl border border-dj-info/30 bg-dj-surface/90 p-4 space-y-2 hover:border-dj-info/60 transition-colors cursor-pointer"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-dj-info flex items-center gap-1.5">
-                <Gem className="w-4 h-4" />
-                {L('ଶୁଭ ରତ୍ନ ଓ ଭାଗ୍ୟ ଚାବିକାଠି', 'शुभ रत्न व भाग्य कुंजी', 'Safe Gem & Lucky Key')}
-              </span>
-              <span className="text-[0.6875rem] font-extrabold px-2.5 py-0.5 rounded-full bg-dj-info/20 border border-dj-info/40 text-dj-info">
-                {summaryCards.gemSafeEasy.badge[language]}
-              </span>
-            </div>
-            <p className="text-xs text-dj-text leading-relaxed">
-              {summaryCards.gemSafeEasy.body[language]}
-            </p>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. Golden Years Destiny Timeline (1900–2150 Real Dasha-Antardasha Windows) */}
-      <div
-        data-testid="jataka-golden-years-card"
-        className="rounded-3xl border border-dj-accent/35 bg-gradient-to-br from-dj-surface via-dj-surface to-dj-surface p-4 sm:p-6 shadow-xl space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-[0.6875rem] font-black text-dj-accent uppercase tracking-wider">
-              <TrendingUp className="w-3.5 h-3.5" />
-              {L('ଜୀବନର ସୁବର୍ଣ୍ଣ ଭାଗ୍ୟୋଦୟ ବର୍ଷ (୧୯୦୦–୨୧୫୦)', 'जीवन के सुनहरे भाग्योदय वर्ष (१९००–२१५०)', 'Golden Destiny Years Timeline (1900–2150)')}
-            </span>
-            <p className="text-xs text-dj-muted mt-0.5">
-              {L(
-                'ଆପଣଙ୍କ ବିଂଶୋତ୍ତରୀ ମହାଦଶା-ଅନ୍ତର୍ଦ୍ଦଶା ଗଣନାରୁ ବାହାରିଥିବା ବର୍ଷ',
-                'आपकी विंशोत्तरी महादशा-अंतर्दशा गणना से निकले वर्ष',
-                'Computed directly from your natal Vimshottari Mahadasha & Antardasha planetary periods'
-              )}
-            </p>
-          </div>
-          <Sun className="w-5 h-5 text-dj-accent shrink-0 hidden sm:block" />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {visibleWindows.map((w) => (
-            <div
-              key={w.id}
-              className="rounded-2xl border border-dj-line/80 bg-dj-surface p-3.5 flex flex-col justify-between gap-2"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="text-xs font-extrabold text-dj-text">{w.category[language]}</span>
-                  <span className={`text-[0.6875rem] font-black px-2 py-0.5 rounded-full border ${w.badgeCls}`}>
-                    {w.yearRange}
-                  </span>
-                </div>
-                <div className="text-[0.6875rem] font-bold text-dj-accent mb-1">
-                  {L('ବୟସ:', 'आयु:', 'Age:')} {w.ageRange} • {w.planetPair}
-                </div>
-                <p className="text-[0.7188rem] text-dj-muted leading-relaxed">{w.summary[language]}</p>
+              <div className="mt-2 flex items-center gap-2">
+                <span className="relative h-1.5 flex-1 rounded-full bg-dj-line/60">
+                  <span className={`absolute inset-y-0 left-0 rounded-full ${bindus >= SAV_AVERAGE ? 'bg-dj-good' : 'bg-dj-accent'}`} style={{ width: `${Math.min(100, (bindus / 56) * 100)}%` }} />
+                  <span className="absolute -inset-y-0.5 w-0.5 bg-dj-text/60" style={{ left: '50%' }} />
+                </span>
+                <span className="shrink-0 text-xs font-bold text-dj-text">
+                  {formatNumber(bindus)} {L('ବିନ୍ଦୁ', 'बिंदु', 'bindus')}
+                </span>
               </div>
             </div>
           ))}
-
-          {!isTimelineUnlocked && (
-            <div className="rounded-2xl border border-dashed border-dj-accent/55 bg-gradient-to-br from-dj-accent/12 via-dj-surface to-dj-accent/5 p-4 flex flex-col items-center justify-center text-center gap-2.5">
-              <div className="inline-flex items-center gap-1.5 text-xs font-black text-dj-accent">
-                <Lock className="w-3.5 h-3.5 text-dj-accent" />
-                <span>
-                  {L(
-                    '+୩ଟି ସୁବର୍ଣ୍ଣ କାଳ ଅନଲକ୍ କରନ୍ତୁ (ଗୃହ, ବିଦ୍ୟା ଓ ମହାଧନ)',
-                    '+३ सुनहरे काल अनलॉक करें (घर-वाहन, शिक्षा व महाधन)',
-                    'Unlock +3 Golden Eras (Education, Property & Peak Wealth)'
-                  )}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  data-testid="unlock-golden-years-ad-btn"
-                  onClick={() =>
-                    onUnlockViaAd(
-                      'jataka_golden_years',
-                      L('ସମ୍ପୂର୍ଣ୍ଣ ସୁବର୍ଣ୍ଣ ଭାଗ୍ୟୋଦୟ ବର୍ଷ', 'संपूर्ण सुनहरे भाग्योदय वर्ष', 'All 5 Golden Destiny Windows')
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-dj-good to-dj-good text-dj-on-accent font-black text-[0.6875rem] cursor-pointer shadow-md"
-                >
-                  <Play className="w-3 h-3 fill-dj-on-accent" />
-                  <span>{L('୧ ଛୋଟ Ad ଦେଖନ୍ତୁ (Free)', '१ छोटा Ad देखें (Free)', 'Watch 1 Ad (Free 24h)')}</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="unlock-golden-years-pro-btn"
-                  onClick={() => entitlementService.openModal({ tab: 'plans', focusSku: 'pro_annual' })}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-black text-[0.6875rem] cursor-pointer shadow-md"
-                >
-                  <Crown className="w-3 h-3" />
-                  <span>PRO</span>
-                </button>
-              </div>
-            </div>
-          )}
         </div>
+        <p className="mt-2.5 text-[0.75rem] leading-snug text-dj-muted">
+          {formatNumber(
+            L(
+              `ବିନ୍ଦୁ = ସର୍ବାଷ୍ଟକବର୍ଗ। ମଝି ରେଖା = ହାରାହାରି ${SAV_AVERAGE}।`,
+              `बिंदु = सर्वाष्टकवर्ग। बीच की रेखा = औसत ${SAV_AVERAGE}।`,
+              `Bindus = Sarvashtakavarga. The middle line = the average, ${SAV_AVERAGE}.`
+            )
+          )}
+        </p>
       </div>
-    </div>
+
+      {periods.length > 0 && (
+        <div data-testid="jeevan-periods" className="rounded-3xl border border-dj-accent/35 bg-dj-surface p-4 sm:p-5 shadow-lg">
+          <h3 className="font-bold text-dj-text text-base">{L('ଚାଲୁ ଓ ଆଗାମୀ ଅନ୍ତର୍ଦ୍ଦଶା', 'चालू और आने वाली अंतर्दशा', 'Running and coming Antardashas')}</h3>
+          <p className="mt-0.5 text-xs leading-relaxed text-dj-muted">
+            {L(
+              'ପରମ୍ପରାରେ ଦଶାର ଗ୍ରହ ଯେଉଁ ଭାବର ସ୍ୱାମୀ, ସେହି ବିଷୟ ଦେଖାଯାଏ।',
+              'परंपरा में दशा का ग्रह जिन भावों का स्वामी है, उन्हीं विषयों को देखा जाता है।',
+              'Tradition looks at the matters of the houses the planet of the period rules.'
+            )}
+          </p>
+          <ol className="mt-3 space-y-2">
+            {periods.map((p) => {
+              const houses = p.rules.length ? p.rules : [p.sits];
+              return (
+                <li key={`${p.maha}-${p.antar}-${p.startDate}`} className={`rounded-2xl border p-3 ${p.running ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2/70'}`}>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <span className="text-sm font-bold text-dj-text">
+                      {tGraha(p.maha)} / {tGraha(p.antar)}
+                      {p.running && <span className="ml-2 text-[0.6875rem] font-bold text-dj-accent">{L('ଚାଲୁଛି', 'चल रही है', 'running')}</span>}
+                    </span>
+                    <span className="text-xs font-semibold text-dj-muted">
+                      {formatNumber(dateText(p.startDate, language))} – {formatNumber(dateText(p.endDate, language))}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-dj-muted">
+                    {p.rules.length
+                      ? L(`${p.rules.join(', ')} ଭାବର ସ୍ୱାମୀ`, `भाव ${p.rules.join(', ')} के स्वामी`, `Lord of house ${p.rules.join(', ')}`).replace(/\d+/g, (n) => String(formatNumber(n)))
+                      : L(`${p.sits} ଭାବରେ ଅଛନ୍ତି`, `भाव ${p.sits} में हैं`, `Stands in house ${p.sits}`).replace(/\d+/g, (n) => String(formatNumber(n)))}
+                    : {houses.map((h) => HOUSE_MATTERS[h - 1][language]).join('; ')}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+          <button
+            type="button"
+            onClick={() => onGoTab('dashas')}
+            className="mt-3 min-h-[2.75rem] rounded-xl bg-dj-accent px-4 text-sm font-bold text-dj-on-accent cursor-pointer"
+          >
+            {L('ପୂରା ଦଶା ଦେଖନ୍ତୁ', 'पूरी दशा देखें', 'See all periods')}
+          </button>
+        </div>
+      )}
+    </section>
   );
 };

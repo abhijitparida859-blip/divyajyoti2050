@@ -42,6 +42,13 @@ function normalizeDegrees(deg: number): number {
   return ((deg % 360) + 360) % 360;
 }
 
+/** Where the point stands: house from the Lagna, sign and the lord of the sign. */
+const placeWords = (sign: ZodiacSign, house: number): { en: string; hi: string; or: string } => ({
+  en: `In the ${formatHouseOrdinal(house, 'en')} house, ${getLocalizedSign(sign, 'en')}; lord ${getLocalizedPlanet(SIGN_LORDS[sign], 'en')}.`,
+  hi: `${formatHouseOrdinal(house, 'hi')} भाव, ${getLocalizedSign(sign, 'hi')}; स्वामी ${getLocalizedPlanet(SIGN_LORDS[sign], 'hi')}।`,
+  or: `${formatHouseOrdinal(house, 'or')} ଭାବ, ${getLocalizedSign(sign, 'or')}; ସ୍ୱାମୀ ${getLocalizedPlanet(SIGN_LORDS[sign], 'or')}।`,
+});
+
 export function calculateSpecialLagnas(
   birthDate: Date,
   ascendantLongitude: number,
@@ -83,29 +90,17 @@ export function calculateSpecialLagnas(
 
   const sriLagna: SpecialLagnaItem = {
     id: 'sriLagna',
-    name: {
-      en: 'Śrī Lagna (Prosperity Lagna)',
-      hi: 'श्री लग्न (महालक्ष्मी कृपा लग्न)',
-      or: 'ଶ୍ରୀ ଲଗ୍ନ (ଧନ ଓ ମା’ ଲକ୍ଷ୍ମୀ କୃପା)'
-    },
+    name: { en: "Shri Lagna", hi: "श्री लग्न", or: "ଶ୍ରୀ ଲଗ୍ନ" },
     shortName: 'SL',
     sign: sriSign,
     degreeInSign: sriDegreeInSign,
     house: sriHouse,
     signLord: SIGN_LORDS[sriSign],
-    significance: {
-      en: 'Points to innate prosperity, economic stability, and blessings of Goddess Mahalakshmi.',
-      hi: 'जन्मजात समृद्धि, आर्थिक स्थिरता एवं माता महालक्ष्मी की विशेष कृपा का प्रतीक।',
-      or: 'ଜନ୍ମଜାତ ସମୃଦ୍ଧି, ଆର୍ଥିକ ସ୍ଥିରତା ଓ ମା’ ମହାଲକ୍ଷ୍ମୀଙ୍କ ଅପାର କୃପାର ପ୍ରତୀକ।'
-    },
-    prediction: {
-      en: `Śrī Lagna placed in ${signEn(sriSign)} (House ${sriHouse}) governed by ${planetEn(SIGN_LORDS[sriSign])}. Indicates strong financial fortune through perseverance.`,
-      hi: `श्री लग्न ${signHi(sriSign)} (भाव ${sriHouse}) में स्थित है जिसके स्वामी ${planetHi(SIGN_LORDS[sriSign])} हैं। निरंतर प्रयास से धन लाभ होगा।`,
-      or: `ଶ୍ରୀ ଲଗ୍ନ ${signOr(sriSign)} (${formatHouseOrdinal(sriHouse, 'or')} ଭାବ) ରେ ଅବସ୍ଥିତ ଏବଂ ଏହାର ଅଧିପତି ${planetOr(SIGN_LORDS[sriSign])} ଅଟନ୍ତି। ଧୈର୍ଯ୍ୟପୂର୍ବକ କର୍ମ ଦ୍ୱାରା ଉତ୍ତମ ଧନ ପ୍ରାପ୍ତି ହେବ।`
-    }
+    significance: { en: "By tradition wealth is read from this point.", hi: "परंपरा में इस बिंदु से धन-धान्य का विचार होता है।", or: "ପରମ୍ପରାରେ ଏହି ବିନ୍ଦୁରୁ ଧନ-ଧାନ୍ୟର ବିଚାର ହୁଏ।" },
+    prediction: placeWords(sriSign, sriHouse)
   };
 
-  // 2. Indu Lagna (Wealth Spot / Billionaire Potential)
+  // 2. Indu Lagna
   const lagna9thSign = ZODIAC_SIGNS[(ascSignIndex + 8) % 12];
   const moon9thSign = ZODIAC_SIGNS[(moonSignIndex + 8) % 12];
   const lagna9thLord = SIGN_LORDS[lagna9thSign];
@@ -141,27 +136,7 @@ export function calculateSpecialLagnas(
     }
   });
 
-  const hasBenefic = occupants.some(p => ['Guru', 'Shukra', 'Budha', 'Chandra'].includes(p)) ||
-    aspectingPlanets.some(p => ['Guru', 'Shukra'].includes(p));
-  const hasExalted = occupants.some(p => planets[p]?.dignity === 'Exalted');
-
-  let wealthTier: InduLagnaDetails['wealthTier'] = 'Madhyama Dhana (Comfortable)';
-  if (hasExalted || (occupants.includes('Guru') && occupants.includes('Shukra'))) {
-    wealthTier = 'Koti Yoga (Billionaire)';
-  } else if (hasBenefic) {
-    wealthTier = 'Maha Dhana (High Wealth)';
-  } else if (occupants.length === 0) {
-    wealthTier = 'Madhyama Dhana (Comfortable)';
-  } else {
-    wealthTier = 'Alpa Dhana (Ordinary)';
-  }
-
-  const WEALTH_TIER_LOCAL: Record<InduLagnaDetails['wealthTier'], { hi: string; or: string }> = {
-    'Koti Yoga (Billionaire)': { hi: 'कोटि धन योग (अत्युत्तम समृद्धि)', or: 'କୋଟି ଧନ ଯୋଗ (ଅତ୍ୟୁତ୍ତମ ସମୃଦ୍ଧି)' },
-    'Maha Dhana (High Wealth)': { hi: 'महाधन योग (उच्च संपन्नता)', or: 'ମହାଧନ ଯୋଗ (ଉଚ୍ଚ ସମ୍ପନ୍ନତା)' },
-    'Madhyama Dhana (Comfortable)': { hi: 'मध्यम धन योग (सुखद समृद्धि)', or: 'ମଧ୍ୟମ ଧନ ଯୋଗ (ସୁଖଦ ସମୃଦ୍ଧି)' },
-    'Alpa Dhana (Ordinary)': { hi: 'सामान्य धन योग (परिश्रम से वृद्धि)', or: 'ସାଧାରଣ ଧନ ଯୋଗ (ପରିଶ୍ରମରେ ବୃଦ୍ଧି)' }
-  };
+  const listOf = (ps: PlanetName[], name: (p: PlanetName) => string, none: string) => (ps.length ? ps.map(name).join(', ') : none);
 
   const induLagna: InduLagnaDetails = {
     sign: induSign,
@@ -176,15 +151,14 @@ export function calculateSpecialLagnas(
     totalRays,
     occupants,
     aspectingPlanets,
-    wealthTier,
-    wealthPrediction: {
-      en: `Indu Lagna falls in ${signEn(induSign)} (House ${induHouseFromLagna} from Lagna) with total ${totalRays} rays. Status: ${wealthTier}.`,
-      hi: `इन्दु लग्न ${signHi(induSign)} (लग्न से ${induHouseFromLagna} भाव) में कुल ${totalRays} किरणों के साथ स्थित है। योग: ${WEALTH_TIER_LOCAL[wealthTier].hi}।`,
-      or: `ଇନ୍ଦୁ ଲଗ୍ନ ${signOr(induSign)}ରେ (ଲଗ୍ନରୁ ${induHouseFromLagna}ମ ଭାବ) ସମୁଦାୟ ${totalRays} ରଶ୍ମି ସହିତ ସ୍ଥିତ। ସ୍ଥିତି: ${WEALTH_TIER_LOCAL[wealthTier].or}।`
+    reading: {
+      en: `Indu Lagna is ${signEn(induSign)}, house ${induHouseFromLagna} from the Lagna. The two 9th lords give ${totalRays} rays together. Planets in it: ${listOf(occupants, planetEn, 'none')}. Planets that aspect it: ${listOf(aspectingPlanets, planetEn, 'none')}. By tradition wealth is read from this sign and the planets joined to it.`,
+      hi: `इंदु लग्न ${signHi(induSign)} है, लग्न से भाव ${induHouseFromLagna}। दोनों नवमेशों की कुल ${totalRays} किरणें हैं। इसमें ग्रह: ${listOf(occupants, planetHi, 'कोई नहीं')}। दृष्टि: ${listOf(aspectingPlanets, planetHi, 'किसी की नहीं')}। परंपरा में इस राशि और इससे जुड़े ग्रहों से धन का विचार होता है।`,
+      or: `ଇନ୍ଦୁ ଲଗ୍ନ ${signOr(induSign)}, ଲଗ୍ନରୁ ଭାବ ${induHouseFromLagna}। ଦୁଇ ନବମେଶଙ୍କ ମୋଟ ${totalRays} କିରଣ। ଏଥିରେ ଗ୍ରହ: ${listOf(occupants, planetOr, 'କେହି ନାହାନ୍ତି')}। ଦୃଷ୍ଟି: ${listOf(aspectingPlanets, planetOr, 'କାହାରି ନାହିଁ')}। ପରମ୍ପରାରେ ଏହି ରାଶି ଓ ଏଥିସହ ଜଡ଼ିତ ଗ୍ରହଙ୍କଠାରୁ ଧନର ବିଚାର ହୁଏ।`
     }
   };
 
-  // 3. Hora Lagna (HL - Financial Velocity & Liquid Assets)
+  // 3. Hora Lagna (HL)
   // Advances 30 deg per hour from actual NOAA sunrise
   const hoursFromSunrise = minutesFromSunrise / 60;
   const horaLagnaLong = normalizeDegrees(sunLong + hoursFromSunrise * 30);
@@ -194,26 +168,14 @@ export function calculateSpecialLagnas(
 
   const horaLagna: SpecialLagnaItem = {
     id: 'horaLagna',
-    name: {
-      en: 'Hora Lagna (HL - Wealth Flow)',
-      hi: 'होरा लग्न (धन एवं चल संपत्ति)',
-      or: 'ହୋରା ଲଗ୍ନ (ଧନ ପ୍ରବାହ ଓ ନଗଦ ସମ୍ପଦ)'
-    },
+    name: { en: "Hora Lagna", hi: "होरा लग्न", or: "ହୋରା ଲଗ୍ନ" },
     shortName: 'HL',
     sign: horaSign,
     degreeInSign: Number((horaLagnaLong % 30).toFixed(2)),
     house: horaHouse,
     signLord: SIGN_LORDS[horaSign],
-    significance: {
-      en: 'Governs financial liquidity, cash flow velocity, and wealth accumulation timing.',
-      hi: 'धन की तरलता, रोकड़ प्रवाह एवं संपत्ति संचय के समय का निर्धारण करता है।',
-      or: 'ନଗଦ ଧନର ପ୍ରବାହ, ଆର୍ଥିକ ତରଳତା ଏବଂ ସମ୍ପତ୍ତି ସଞ୍ଚୟ କ୍ଷମତାର ସୂଚକ।'
-    },
-    prediction: {
-      en: `Hora Lagna in ${signEn(horaSign)} indicates financial growth activated through partnerships and skilled investments.`,
-      hi: `होरा लग्न ${signHi(horaSign)} में स्थित होने से साझेदारी एवं विवेकपूर्ण निवेश से धन लाभ होगा।`,
-      or: `ହୋରା ଲଗ୍ନ ${signOr(horaSign)}ରେ ଥିବାରୁ ବ୍ୟବସାୟିକ ସହଯୋଗିତା ଓ ସଠିକ୍ ନିବେଶ ଦ୍ୱାରା ଧନ ବୃଦ୍ଧି ଘଟିବ।`
-    }
+    significance: { en: "By tradition wealth is read from this point.", hi: "परंपरा में इस बिंदु से धन का विचार होता है।", or: "ପରମ୍ପରାରେ ଏହି ବିନ୍ଦୁରୁ ଧନର ବିଚାର ହୁଏ।" },
+    prediction: placeWords(horaSign, horaHouse)
   };
 
   // 4. Ghāti Lagna (GL - Power, Authority & Bureaucracy)
@@ -226,26 +188,14 @@ export function calculateSpecialLagnas(
 
   const ghatiLagna: SpecialLagnaItem = {
     id: 'ghatiLagna',
-    name: {
-      en: 'Ghāti Lagna (GL - Authority & Fame)',
-      hi: 'घटी लग्न (सत्ता, पद एवं प्रतिष्ठा)',
-      or: 'ଘାଟୀ ଲଗ୍ନ (ରାଜସମ୍ମାନ, ପ୍ରତିଷ୍ଠା ଓ ପଦ)'
-    },
+    name: { en: "Ghati Lagna", hi: "घटी लग्न", or: "ଘଟୀ ଲଗ୍ନ" },
     shortName: 'GL',
     sign: ghatiSign,
     degreeInSign: Number((ghatiLagnaLong % 30).toFixed(2)),
     house: ghatiHouse,
     signLord: SIGN_LORDS[ghatiSign],
-    significance: {
-      en: 'Determines leadership power, government honors, high status, and societal fame.',
-      hi: 'प्रशासनिक सत्ता, राजपद, सामाजिक सम्मान एवं उच्च प्रतिष्ठा का निर्धारक।',
-      or: 'ପ୍ରଶାସନିକ କ୍ଷମତା, ରାଜକୀୟ ସମ୍ମାନ, ସାମାଜିକ ପ୍ରଭାବ ଓ ଉଚ୍ଚ ପଦବୀର ନିର୍ଦ୍ଧାରକ।'
-    },
-    prediction: {
-      en: `Ghāti Lagna in ${signEn(ghatiSign)} grants commanding presence and career recognition from seniors.`,
-      hi: `घटी लग्न ${signHi(ghatiSign)} में स्थित होने से नेतृत्व क्षमता एवं उच्चाधिकारियों से सम्मान प्राप्त होगा।`,
-      or: `ଘାଟୀ ଲଗ୍ନ ${signOr(ghatiSign)}ରେ ଥିବାରୁ ପ୍ରଭାବଶାଳୀ ନେତୃତ୍ୱ ଓ କର୍ମକ୍ଷେତ୍ରରେ ଉଚ୍ଚପଦସ୍ଥ ବ୍ୟକ୍ତିଙ୍କ ଠାରୁ ପ୍ରଶଂସା ମିଳିବ।`
-    }
+    significance: { en: "By tradition office and honour is read from this point.", hi: "परंपरा में इस बिंदु से पद और मान का विचार होता है।", or: "ପରମ୍ପରାରେ ଏହି ବିନ୍ଦୁରୁ ପଦ ଓ ମାନର ବିଚାର ହୁଏ।" },
+    prediction: placeWords(ghatiSign, ghatiHouse)
   };
 
   // 5. Prānapada Lagna (PP - BPHS Ch. 3: Vighatis/15 signs = minutesFromSunrise * 5° + Sun modality offset)
@@ -259,26 +209,14 @@ export function calculateSpecialLagnas(
 
   const pranapadaLagna: SpecialLagnaItem = {
     id: 'pranapadaLagna',
-    name: {
-      en: 'Prānapada Lagna (PP - Vitality Breath)',
-      hi: 'प्राणपद लग्न (प्राण शक्ति एवं जीवन ऊर्जा)',
-      or: 'ପ୍ରାଣପଦ ଲଗ୍ନ (ଜୀବନଶକ୍ତି ଓ ପ୍ରାଣ ବାୟୁ)'
-    },
+    name: { en: "Pranapada Lagna", hi: "प्राणपद लग्न", or: "ପ୍ରାଣପଦ ଲଗ୍ନ" },
     shortName: 'PP',
     sign: pranapadaSign,
     degreeInSign: Number((pranapadaLong % 30).toFixed(2)),
     house: pranapadaHouse,
     signLord: SIGN_LORDS[pranapadaSign],
-    significance: {
-      en: 'Measures biological breath, longevity resonance, and confirms the exact birth timestamp.',
-      hi: 'शारीरिक प्राण ऊर्जा, जीवन शक्ति एवं जन्म समय के सूक्ष्म सत्यापन का आधार।',
-      or: 'ଶାରୀରିକ ପ୍ରାଣ ଶକ୍ତି, ଆୟୁଷର ସାମଞ୍ଜସ୍ୟ ଓ ଜନ୍ମ ସମୟର ସଠିକ୍ ପରୀକ୍ଷଣ ପଦ୍ଧତି।'
-    },
-    prediction: {
-      en: `Prānapada in ${signEn(pranapadaSign)} harmonizes with vital energy, assuring resilient health.`,
-      hi: `प्राणपद ${signHi(pranapadaSign)} में होने से जीवन शक्ति सशक्त बनी रहती है।`,
-      or: `ପ୍ରାଣପଦ ${signOr(pranapadaSign)}ରେ ଥିବାରୁ ପ୍ରାଣବାୟୁ ଓ ଶାରୀରିକ ରୋଗ ପ୍ରତିରୋଧକ ଶକ୍ତି ବଳବାନ ରହିବ।`
-    }
+    significance: { en: "Tradition uses this point to test the birth time.", hi: "परंपरा में इस बिंदु से जन्म समय की जाँच की जाती है।", or: "ପରମ୍ପରାରେ ଏହି ବିନ୍ଦୁରୁ ଜନ୍ମ ସମୟର ଯାଞ୍ଚ କରାଯାଏ।" },
+    prediction: placeWords(pranapadaSign, pranapadaHouse)
   };
 
   // 6. Karakamsha Lagna (Soul Dharma Sign)
@@ -298,26 +236,14 @@ export function calculateSpecialLagnas(
 
   const karakamshaLagna: SpecialLagnaItem = {
     id: 'karakamshaLagna',
-    name: {
-      en: 'Karakamsha Lagna (Soul Purpose)',
-      hi: 'कारकांश लग्न (आत्मिक उद्देश्य एवं धर्म)',
-      or: 'କାରକାଂଶ ଲଗ୍ନ (ଆତ୍ମାର ଉଦ୍ଦେଶ୍ୟ ଓ ସାଧନା)'
-    },
+    name: { en: "Karakamsha Lagna", hi: "कारकांश लग्न", or: "କାରକାଂଶ ଲଗ୍ନ" },
     shortName: 'KL',
     sign: akNavamshaSign,
     degreeInSign: Number(Math.max(0, maxDegInSign).toFixed(2)),
     house: karakamshaHouse,
     signLord: SIGN_LORDS[akNavamshaSign],
-    significance: {
-      en: 'The sign occupied by the Atmakaraka in Navamsha, revealing supreme inner potential and spiritual destiny.',
-      hi: 'नवांश में आत्मकारक ग्रह द्वारा अधिकृत राशि, जो आत्मा के सर्वोच्च लक्ष्य एवं आध्यात्मिक धर्म को दर्शाती है।',
-      or: 'ନବାଂଶ କୁଣ୍ଡଳୀରେ ଆତ୍ମକାରକ ଗ୍ରହଙ୍କ ଅବସ୍ଥିତି, ଯାହା ଆତ୍ମାର ଚରମ ଲକ୍ଷ୍ୟ ଓ ଆଧ୍ୟାତ୍ମିକ ସାଧନା ଦର୍ଶାଏ।'
-    },
-    prediction: {
-      en: `Karakamsha in ${signEn(akNavamshaSign)} reveals highest talent in research, advisory, and spiritual wisdom.`,
-      hi: `कारकांश ${signHi(akNavamshaSign)} में होने से मार्गदर्शन, शोध एवं दार्शनिक ज्ञान में अद्वितीय सफलता मिलेगी।`,
-      or: `କାରକାଂଶ ${signOr(akNavamshaSign)}ରେ ଥିବାରୁ ଗବେଷଣା, ପରାମର୍ଶ ଏବଂ ତାତ୍ତ୍ୱିକ ଜ୍ଞାନରେ ବିଶେଷ ସଫଳତା ପ୍ରାପ୍ତ ହେବ।`
-    }
+    significance: { en: "The Navamsha sign of the Atmakaraka, the planet furthest on in its sign. Jaimini astrology reads the leaning of the person from here.", hi: "आत्मकारक (अपनी राशि में सबसे अधिक अंश वाले ग्रह) की नवांश राशि। जैमिनी पद्धति में यहाँ से व्यक्ति के झुकाव का विचार होता है।", or: "ଆତ୍ମକାରକ (ନିଜ ରାଶିରେ ସର୍ବାଧିକ ଅଂଶ ଥିବା ଗ୍ରହ)ର ନବାଂଶ ରାଶି। ଜୈମିନୀ ପଦ୍ଧତିରେ ଏଠାରୁ ବ୍ୟକ୍ତିର ଝୁଙ୍କର ବିଚାର ହୁଏ।" },
+    prediction: placeWords(akNavamshaSign, karakamshaHouse)
   };
 
   // 7. Mandi & Gulika (Saturn's Sons - Classical BPHS Ch. 3 Day/Night Yamardha & 30-Ghati Formulas)
@@ -353,50 +279,26 @@ export function calculateSpecialLagnas(
 
   const gulika: SpecialLagnaItem = {
     id: 'gulika',
-    name: {
-      en: 'Gulika (Son of Saturn)',
-      hi: 'गुलिक (शनि पुत्र उपग्रह)',
-      or: 'ଗୁଳିକା (ଶନିଦେବଙ୍କ ସୂକ୍ଷ୍ମ କର୍ମ ବିନ୍ଦୁ)'
-    },
+    name: { en: "Gulika", hi: "गुलिक", or: "ଗୁଳିକ" },
     shortName: 'Gk',
     sign: gulikaSign,
     degreeInSign: Number((gulikaLong % 30).toFixed(2)),
     house: gulikaHouse,
     signLord: SIGN_LORDS[gulikaSign],
-    significance: {
-      en: 'Shadow entity of Saturn representing lingering karmic tests and unaddressed obstacles.',
-      hi: 'शनि का छाया उपग्रह जो पूर्वजन्म के संचित कर्मों एवं अप्रत्याशित बाधाओं का प्रतीक है।',
-      or: 'ଶନିଙ୍କ ଛାୟା ଉପଗ୍ରହ ଯାହା ପୂର୍ବଜନ୍ମର କର୍ମ ପରୀକ୍ଷା ଓ ଅପ୍ରତ୍ୟାଶିତ ପ୍ରତିବନ୍ଧକ ସୂଚିତ କରେ।'
-    },
-    prediction: {
-      en: `Gulika in House ${gulikaHouse} requires disciplined karma and regular Shiva/Hanuman worship.`,
-      hi: `गुलिक ${gulikaHouse} भाव में होने से नियमित शिव/हनुमान आराधना एवं संयमित आचरण श्रेयस्कर है।`,
-      or: `ଗୁଳିକା ${formatHouseOrdinal(gulikaHouse, 'or')} ଭାବରେ ଥିବାରୁ ନିୟମିତ ଶିବ ଓ ହନୁମାନ ଆରାଧନା ଏବଂ ନ୍ୟାୟନିଷ୍ଠ କର୍ମ ଆବଶ୍ୟକ।`
-    }
+    significance: { en: "The rising degree when the part of Saturn begins in the day or night of birth. By tradition its house is read with care.", hi: "जन्म के दिन या रात में शनि का भाग शुरू होते समय उदय हुआ अंश। परंपरा में इसका भाव सावधानी से देखा जाता है।", or: "ଜନ୍ମର ଦିନ ବା ରାତିରେ ଶନିଙ୍କ ଭାଗ ଆରମ୍ଭ ବେଳେ ଉଦୟ ହୋଇଥିବା ଅଂଶ। ପରମ୍ପରାରେ ଏହାର ଭାବ ସତର୍କତାର ସହ ଦେଖାଯାଏ।" },
+    prediction: placeWords(gulikaSign, gulikaHouse)
   };
 
   const mandi: SpecialLagnaItem = {
     id: 'mandi',
-    name: {
-      en: 'Mandi (Karmic Cleanser)',
-      hi: 'मान्दि (कठोर कर्म शोधक)',
-      or: 'ମାନ୍ଦି (କର୍ମ ଶୋଧନ ବିନ୍ଦୁ)'
-    },
+    name: { en: "Mandi", hi: "मांदि", or: "ମାନ୍ଦି" },
     shortName: 'Mn',
     sign: mandiSign,
     degreeInSign: Number((mandiLong % 30).toFixed(2)),
     house: mandiHouse,
     signLord: SIGN_LORDS[mandiSign],
-    significance: {
-      en: 'Sub-planet carrying deep purifying tests; auspicious when placed in upachaya houses (3, 6, 11).',
-      hi: 'गहन कर्म शोधन कारक उपग्रह; उपचय भावों (३, ६, ११) में स्थित होने पर शत्रुहंता बनाता है।',
-      or: 'ଗଭୀର କର୍ମ ଶୋଧକ ଉପଗ୍ରହ; ଉପଚୟ ଭାବ (୩, ୬, ୧୧) ରେ ରହିଲେ ଶତ୍ରୁ ବିଜୟୀ କରାଏ।'
-    },
-    prediction: {
-      en: `Mandi placed in House ${mandiHouse}. Auspicious in 3, 6, 11 for annihilating competition.`,
-      hi: `मान्दि ${mandiHouse} भाव में स्थित है। ३, ६, ११ भावों में यह विरोधियों पर विजय दिलाता है।`,
-      or: `ମାନ୍ଦି ${formatHouseOrdinal(mandiHouse, 'or')} ଭାବରେ ଅବସ୍ଥିତ। ୩, ୬, ୧୧ ଭାବରେ ଏହା ପ୍ରତିଦ୍ୱନ୍ଦ୍ୱୀମାନଙ୍କୁ ପରାସ୍ତ କରିବାରେ ସହାୟକ ହୁଏ।`
-    }
+    significance: { en: "The rising degree at a fixed Ghati of the birth weekday. By tradition houses 3, 6 and 11 suit it better than the others.", hi: "जन्म के वार की नियत घटी पर उदय हुआ अंश। परंपरा में भाव 3, 6 और 11 इसके लिए बेहतर माने जाते हैं।", or: "ଜନ୍ମ ବାରର ନିର୍ଦ୍ଦିଷ୍ଟ ଘଟୀରେ ଉଦୟ ହୋଇଥିବା ଅଂଶ। ପରମ୍ପରାରେ ଭାବ 3, 6 ଓ 11 ଏହା ପାଇଁ ଭଲ ମାନନ୍ତି।" },
+    prediction: placeWords(mandiSign, mandiHouse)
   };
 
   // 8. The 5 Parashari Invisible Upagrahas
@@ -411,47 +313,27 @@ export function calculateSpecialLagnas(
     {
       name: { en: 'Dhuma', hi: 'धूम', or: 'ଧୂମ' },
       long: dhumaLong,
-      effect: {
-        en: 'Induces fiery determination; caution against impatience.',
-        hi: 'अग्नि तत्व प्रधान; धैर्य बनाए रखने की आवश्यकता।',
-        or: 'ଅଗ୍ନି ତତ୍ତ୍ୱ ପ୍ରଧାନ ତେଜ; ଧୈର୍ଯ୍ୟ ରଖିବା ଉଚିତ।'
-      }
+      effect: { en: "The Sun + 133°20′. By tradition this point is read with the house it stands in.", hi: "सूर्य + 133°20′। परंपरा में इसे इसके भाव के साथ देखा जाता है।", or: "ସୂର୍ଯ୍ୟ + 133°20′। ପରମ୍ପରାରେ ଏହାକୁ ଏହାର ଭାବ ସହ ଦେଖାଯାଏ।" }
     },
     {
       name: { en: 'Vyatipata', hi: 'व्यतीपात', or: 'ବ୍ୟତୀପାତ' },
       long: vyatipataLong,
-      effect: {
-        en: 'Creates sudden reversals; mitigated by charity on New Moon.',
-        hi: 'आकस्मिक परिवर्तन कारक; अमावस्या पर दान से शांति।',
-        or: 'ଅପ୍ରତ୍ୟାଶିତ ପରିବର୍ତ୍ତନ କାରକ; ଅମାବାସ୍ୟାରେ ଦାନ ଦ୍ୱାରା ଶାନ୍ତି।'
-      }
+      effect: { en: "360° less Dhuma. By tradition this point is read with the house it stands in.", hi: "360° में से धूम घटाकर। परंपरा में इसे इसके भाव के साथ देखा जाता है।", or: "360°ରୁ ଧୂମ ଫେଡ଼ି। ପରମ୍ପରାରେ ଏହାକୁ ଏହାର ଭାବ ସହ ଦେଖାଯାଏ।" }
     },
     {
       name: { en: 'Parivesha', hi: 'परिवेष', or: 'ପରିବେଷ' },
       long: pariveshaLong,
-      effect: {
-        en: 'Aura of protection against unseen psychological attacks.',
-        hi: 'मानसिक सुरक्षा कवच का निर्माण करता है।',
-        or: 'ଅଜ୍ଞାତ ମାନସିକ ଆଘାତରୁ ସୁରକ୍ଷା କବଚ ସୃଷ୍ଟି କରେ।'
-      }
+      effect: { en: "Vyatipata + 180°. By tradition this point is read with the house it stands in.", hi: "व्यतीपात + 180°। परंपरा में इसे इसके भाव के साथ देखा जाता है।", or: "ବ୍ୟତୀପାତ + 180°। ପରମ୍ପରାରେ ଏହାକୁ ଏହାର ଭାବ ସହ ଦେଖାଯାଏ।" }
     },
     {
       name: { en: 'Indrachapa', hi: 'इन्द्रचाप', or: 'ଇନ୍ଦ୍ରଚାପ (କୋଦଣ୍ଡ)' },
       long: indrachapaLong,
-      effect: {
-        en: 'Celestial rainbow of artistic and spiritual synthesis.',
-        hi: 'कलात्मक एवं आध्यात्मिक ऊर्जा का समन्वय।',
-        or: 'କଳାତ୍ମକ ଓ ଆଧ୍ୟାତ୍ମିକ ଶକ୍ତିର ସୁନ୍ଦର ସମନ୍ୱୟ।'
-      }
+      effect: { en: "360° less Parivesha. By tradition this point is read with the house it stands in.", hi: "360° में से परिवेष घटाकर। परंपरा में इसे इसके भाव के साथ देखा जाता है।", or: "360°ରୁ ପରିବେଷ ଫେଡ଼ି। ପରମ୍ପରାରେ ଏହାକୁ ଏହାର ଭାବ ସହ ଦେଖାଯାଏ।" }
     },
     {
       name: { en: 'Upaketu', hi: 'उपकेतु', or: 'ଉପକେତୁ' },
       long: upaketuLong,
-      effect: {
-        en: 'Mystic detachment node inspiring transcendental wisdom.',
-        hi: 'वैराग्य एवं गूढ़ आध्यात्मिक अंतर्दृष्टि का संवाहक।',
-        or: 'ବୈରାଗ୍ୟ ଓ ଗୂଢ଼ ଆଧ୍ୟାତ୍ମିକ ଦୃଷ୍ଟିକୋଣ ପ୍ରଦାନ କରେ।'
-      }
+      effect: { en: "Indrachapa + 16°40′. By tradition this point is read with the house it stands in.", hi: "इन्द्रचाप + 16°40′। परंपरा में इसे इसके भाव के साथ देखा जाता है।", or: "ଇନ୍ଦ୍ରଚାପ + 16°40′। ପରମ୍ପରାରେ ଏହାକୁ ଏହାର ଭାବ ସହ ଦେଖାଯାଏ।" }
     }
   ];
 

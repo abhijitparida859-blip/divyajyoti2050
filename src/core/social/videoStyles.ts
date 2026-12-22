@@ -30,6 +30,7 @@ export function isVideoStyleId(v: unknown): v is VideoStyleId {
   return VIDEO_STYLES.some((s) => s.id === v);
 }
 
+
 /** A fitting opening for each occasion (the user can pick any other). */
 export function defaultVideoStyleFor(occasion: WishOccasionId): VideoStyleId {
   switch (occasion) {

@@ -5,7 +5,6 @@ import {
   PlaceLocation,
   searchLocalLocations,
   searchAllIndiaLocationsAsync,
-  findNearestAllIndiaLocationAsync,
   saveCustomLocation,
 } from '../../core/jataka/odisha_geography_db';
 import { getPopularQuickPlacesForState } from '../../core/geo/statePopularQuickPlaces';
@@ -17,11 +16,20 @@ import {
 } from '../../core/geo/indiaOfflineSearch';
 import { findMatchingOfficialDistrictForLocation } from '../../core/geo/indiaOfficialDistricts';
 import {
-  requestMobileGPSLocation,
   getRepresentativeLocationForState,
   getSavedUserLocation,
 } from '../../core/geo/mobileLocationService';
-import { GPS_FAIL_TEXT, gpsFailHelp } from '../../core/geo/deviceLocation';
+import {
+  BAD_POINT_TEXT,
+  countryOfZone,
+  MANY_PLACES_TEXT,
+  NO_TYPED_PLACE_TEXT,
+  locateBirthPlace,
+  pickTypedPlace,
+  readTypedPoint,
+  zoneOfPoint,
+} from '../../core/geo/birthPlace';
+import { PLACE_SEARCH_ROWS } from '../../core/geo/placeSearch';
 import {
   BIRTH_ZONES,
   INDIA_TZ,
@@ -88,7 +96,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
       setCustomStateEn(initialCustomStateEn);
       setCustomLat(selectedLocation.latitude.toFixed(4));
       setCustomLon(selectedLocation.longitude.toFixed(4));
-      setCustomZone(selectedLocation.tzName || '');
+      setCustomZone('');
     }
   }, [showCustomModal, initialCustomStateEn, selectedLocation.latitude, selectedLocation.longitude, selectedLocation.tzName]);
 
@@ -96,7 +104,24 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
   const customLatNum = Number.parseFloat(customLat);
   const customLonNum = Number.parseFloat(customLon);
   const customCoordsOk = Number.isFinite(customLatNum) && Number.isFinite(customLonNum);
-  const customZoneEffective = customZone || (customCoordsOk ? guessBirthZone(customLatNum, customLonNum) : INDIA_TZ);
+  // Kathmandu, Dhaka and Lahore lie inside the box round India: the nearest big city tells them apart.
+  const [customPointZone, setCustomPointZone] = useState<{ id: string; country?: PlaceLocation['state'] } | null>(null);
+  useEffect(() => {
+    // Another point: the zone picked for the old one no longer holds (London's clock for Kujang).
+    setCustomZone('');
+    setCustomPointZone(null);
+    if (!showCustomModal || !customCoordsOk) return;
+    let cancelled = false;
+    zoneOfPoint(customLatNum, customLonNum)
+      .then((z) => {
+        if (!cancelled) setCustomPointZone({ id: z.zone.tzName || INDIA_TZ, country: z.country });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [showCustomModal, customCoordsOk, customLatNum, customLonNum]);
+  const customZoneEffective = customZone || customPointZone?.id || (customCoordsOk ? guessBirthZone(customLatNum, customLonNum) : INDIA_TZ);
 
   const statesList = useMemo(() => getAllIndiaStatesSync(), []);
   const districtsList = useMemo(() => getDistrictsForStateSync(customStateEn), [customStateEn]);
@@ -121,6 +146,8 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
   }, [selectedLocation]);
   const activeStateObj = useMemo(() => getStateTrilingualName(activeStateEn), [activeStateEn]);
   const activeStateDistricts = useMemo(() => getDistrictsForStateSync(activeStateEn), [activeStateEn]);
+  /** A birth place abroad has no Indian state or district: the two lists then show "choose". */
+  const isAbroad = !statesList.some((st) => st.en === activeStateEn);
   const matchedActiveDistrict = useMemo(
     () =>
       findMatchingOfficialDistrictForLocation(activeStateEn, {
@@ -157,12 +184,15 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
     }));
   }, [searchQuery, results, activeStateEn, activeStateDistricts, activeStateObj]);
 
+  // A place was picked: the old GPS message has done its work.
+  useEffect(() => setGpsNote(null), [selectedLocation.id]);
+
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Quick select: dynamically scoped strictly to popular cities, districts & tirthas of the active State/UT
   const QUICK_PLACES = useMemo(
-    () => getPopularQuickPlacesForState(activeStateEn),
-    [activeStateEn]
+    () => (isAbroad ? [] : getPopularQuickPlacesForState(activeStateEn)),
+    [activeStateEn, isAbroad]
   );
 
   // Close custom modal on Escape key
@@ -203,7 +233,8 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
     setIsSearchingPanIndia(true);
     const timer = setTimeout(async () => {
       try {
-        const panResults = await searchAllIndiaLocationsAsync(trimmed, 25);
+        const home = getSavedUserLocation();
+        const panResults = await searchAllIndiaLocationsAsync(trimmed, PLACE_SEARCH_ROWS, home ? { lat: home.lat, lon: home.lon } : undefined);
         if (!cancelled) {
           setResults(panResults);
         }
@@ -227,55 +258,13 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
     setIsLocatingGps(true);
     setGpsNote(null);
     try {
-      const res = await requestMobileGPSLocation();
-      if (!res.success) {
+      const res = await locateBirthPlace();
+      if (!res.ok) {
         setIsDropdownOpen(false);
-        setGpsNote(res.reason ? GPS_FAIL_TEXT[res.reason].title[language] + ' — ' + gpsFailHelp(res.reason)[language] : res.message[language]);
+        setGpsNote(res.note[language]);
         return;
       }
-      const nearestOffline = await findNearestAllIndiaLocationAsync(res.location.lat, res.location.lon);
-      const isNearKnownPlace = nearestOffline.distanceKm < 250;
-      const inIndiaBounds = res.location.lat >= 6 && res.location.lat <= 37.5 && res.location.lon >= 68 && res.location.lon <= 97.5;
-      const gpsZone = inIndiaBounds ? undefined : guessBirthZone(res.location.lat, res.location.lon);
-      const tz = gpsZone ? zoneStandardOffsetHours(gpsZone) : 5.5;
-
-      const matchedPlace = nearestOffline.place;
-      const gpsPlace: PlaceLocation = {
-        id: res.location.id,
-        name: isNearKnownPlace
-          ? {
-              en: `${matchedPlace.name.en.split(' (')[0]} (${res.isExactGps ? 'Live GPS' : 'Saved'})`,
-              hi: `${matchedPlace.name.hi.split(' (')[0]} (${res.isExactGps ? 'लाइव GPS' : 'सहेजा गया'})`,
-              or: `${matchedPlace.name.or.split(' (')[0]} (${res.isExactGps ? 'GPS' : 'ସଂରକ୍ଷିତ'})`
-            }
-          : {
-              en: 'Current GPS Location',
-              hi: 'वर्तमान GPS स्थान',
-              or: 'ବର୍ତ୍ତମାନ GPS ସ୍ଥାନ'
-            },
-        district: isNearKnownPlace && matchedPlace.district
-          ? matchedPlace.district
-          : isNearKnownPlace
-          ? {
-              en: matchedPlace.name.en.split(' (')[0],
-              hi: matchedPlace.name.hi.split(' (')[0],
-              or: matchedPlace.name.or.split(' (')[0]
-            }
-          : undefined,
-        state: isNearKnownPlace
-          ? matchedPlace.state
-          : inIndiaBounds
-          ? getStateTrilingualName(
-              inferStateFromLocation({ lat: res.location.lat, lon: res.location.lon })
-            )
-          : { en: 'GPS Anchor', hi: 'GPS निर्देशांक', or: 'GPS ସ୍ଥିତି' },
-        latitude: res.location.lat,
-        longitude: res.location.lon,
-        timezone: tz,
-        ...(gpsZone ? { tzName: gpsZone } : {}),
-        pincode: matchedPlace.pincode
-      };
-      onSelectLocation(gpsPlace);
+      onSelectLocation(res.place);
       setIsDropdownOpen(false);
       setSearchQuery('');
     } catch (err) {
@@ -295,10 +284,8 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
     setCustomLookupBusy(true);
     setCustomLookupStatus(null);
     try {
-      const hits = await searchAllIndiaLocationsAsync(q, 8);
-      const best =
-        hits.find(h => (qPin && h.pincode === qPin) || (qName && h.name.en.toLowerCase() === qName.toLowerCase())) ||
-        hits[0];
+      const hits = await searchAllIndiaLocationsAsync(q, PLACE_SEARCH_ROWS);
+      const best = pickTypedPlace(hits, { name: qName, pin: qPin, stateEn: customStateEn, district: customDistrict });
       if (best) {
         setCustomLat(best.latitude.toFixed(4));
         setCustomLon(best.longitude.toFixed(4));
@@ -314,29 +301,27 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
             : `✓ Matched offline: ${best.name.en}, ${best.state.en} (${best.latitude.toFixed(4)}°N, ${best.longitude.toFixed(4)}°E)`
         );
       } else {
-        setCustomLookupStatus(
-          language === 'or'
-            ? 'ମିଳିଲା ନାହିଁ — ରାଜ୍ୟ ଓ ଜିଲ୍ଲା ପ୍ରିସେଟ୍ ବାଛନ୍ତୁ।'
-            : language === 'hi'
-            ? 'नहीं मिला — कृपया राज्य व ज़िला प्रीसेट चुनें।'
-            : 'No exact match — select State & District preset below.'
-        );
+        setCustomLookupStatus(NO_TYPED_PLACE_TEXT[language]);
       }
     } finally {
       setCustomLookupBusy(false);
     }
   };
 
-  const handleSaveCustom = (e: React.FormEvent) => {
+  const handleSaveCustom = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customName.trim()) return;
 
-    const parsedLat = Number.parseFloat(customLat);
-    const parsedLon = Number.parseFloat(customLon);
-    const lat = Number.isFinite(parsedLat) ? Math.max(-89.9, Math.min(89.9, parsedLat)) : selectedLocation.latitude;
-    const lon = Number.isFinite(parsedLon) ? Math.max(-180, Math.min(180, parsedLon)) : selectedLocation.longitude;
+    const point = readTypedPoint(customLat, customLon);
+    if (!point) {
+      setCustomLookupStatus(BAD_POINT_TEXT[language]);
+      return;
+    }
+    const { lat, lon } = point;
     const inIndiaBounds = lat >= 6 && lat <= 37.5 && lon >= 68 && lon <= 97.5;
-    const picked = customZone || guessBirthZone(lat, lon);
+    // Ask again for this very point: the save button may be quicker than the look-up above.
+    const found = await zoneOfPoint(lat, lon);
+    const picked = customZone || found.zone.tzName || INDIA_TZ;
     const zone = picked === INDIA_TZ ? undefined : picked;
     const tz = zone ? zoneStandardOffsetHours(zone) : 5.5;
     const trimmedCustomName = customName.trim();
@@ -357,6 +342,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
       : null;
     const matchedState = statesList.find(s => s.en === customStateEn);
     const stateObj =
+      (zone && (zone === found.zone.tzName && found.country ? found.country : countryOfZone(zone))) ||
       matchedState ||
       (inIndiaBounds
         ? getStateTrilingualLabelSync(customStateEn || 'India')
@@ -365,13 +351,14 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
     const place: PlaceLocation = {
       id: `custom_${Date.now()}`,
       name: tName,
-      district: tDist || undefined,
+      // An Indian district or PIN left in the form does not belong to a place abroad.
+      district: (!zone && tDist) || undefined,
       state: stateObj,
       latitude: lat,
       longitude: lon,
       timezone: tz,
       ...(zone ? { tzName: zone } : {}),
-      pincode: customPincode.trim() || undefined,
+      pincode: (!zone && customPincode.trim()) || undefined,
     };
     saveCustomLocation(place);
     onSelectLocation(place);
@@ -491,9 +478,10 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
           <select
             data-testid="locbox-state-select"
             aria-label={language === 'or' ? 'ରାଜ୍ୟ ବାଛନ୍ତୁ (୩୬)' : language === 'hi' ? 'राज्य चुनें (36)' : 'Select State or UT (All 36)'}
-            value={activeStateEn}
+            value={isAbroad ? '' : activeStateEn}
             onChange={(e) => {
               const nextStEn = e.target.value;
+              if (!nextStEn) return;
               const rep = getRepresentativeLocationForState(nextStEn);
               const stLabel = getStateTrilingualName(nextStEn);
               const cleanEn = stripStateSuffix(rep.nameEn, stLabel.en) || rep.nameEn;
@@ -512,6 +500,11 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
             }}
             className="flex-1 min-w-0 bg-transparent text-xs font-bold text-dj-info focus:outline-none cursor-pointer truncate"
           >
+            {isAbroad && (
+              <option value="" className="bg-dj-surface text-dj-text">
+                {language === 'or' ? 'ଭାରତର ରାଜ୍ୟ ବାଛନ୍ତୁ' : language === 'hi' ? 'भारत का राज्य चुनें' : 'Choose an Indian state'}
+              </option>
+            )}
             {statesList.map((st) => (
               <option key={st.en} value={st.en} className="bg-dj-surface text-dj-text">
                 {st[language]}
@@ -521,14 +514,14 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
           </select>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-dj-surface border border-dj-accent/35 rounded-xl px-2.5 py-1.5">
+        <div className={`${isAbroad ? 'hidden' : 'flex'} items-center gap-1.5 bg-dj-surface border border-dj-accent/35 rounded-xl px-2.5 py-1.5`}>
           <span className="text-[0.6875rem] font-bold text-dj-accent shrink-0">
             📍 {language === 'or' ? 'ଜିଲ୍ଲା:' : language === 'hi' ? 'ज़िला:' : 'District:'}
           </span>
           <select
             data-testid="locbox-district-select"
             aria-label={language === 'or' ? 'ଜିଲ୍ଲା ବାଛନ୍ତୁ' : language === 'hi' ? 'ज़िला चुनें' : 'Select District'}
-            value={matchedActiveDistrict?.en || activeStateDistricts[0]?.en || ''}
+            value={matchedActiveDistrict?.en || ''}
             onChange={(e) => {
               const d = activeStateDistricts.find((x) => x.en === e.target.value);
               if (!d) return;
@@ -545,6 +538,11 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
             }}
             className="flex-1 min-w-0 bg-transparent text-xs font-bold text-dj-accent focus:outline-none cursor-pointer truncate"
           >
+            {!matchedActiveDistrict && (
+              <option value="" className="bg-dj-surface text-dj-text">
+                {language === 'or' ? 'ଜିଲ୍ଲା ବାଛନ୍ତୁ' : language === 'hi' ? 'ज़िला चुनें' : 'Choose a district'}
+              </option>
+            )}
             {activeStateDistricts.map((d) => (
               <option key={d.en} value={d.en} className="bg-dj-surface text-dj-text">
                 {d[language]}
@@ -582,7 +580,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
       {/* Quick Select Popular Places (strictly scoped to the active State/UT; single horizontal swipe row on mobile) */}
       <div
         data-testid="locbox-quick-places-strip"
-        className="mt-2.5 flex flex-nowrap sm:flex-wrap items-center gap-1.5 py-0.5 overflow-x-auto mobile-touch-scroll no-scrollbar"
+        className={`${isAbroad ? 'hidden' : 'flex'} mt-2.5 flex-nowrap sm:flex-wrap items-center gap-1.5 py-0.5 overflow-x-auto mobile-touch-scroll no-scrollbar`}
       >
         <span className="text-[0.6875rem] text-dj-muted font-semibold uppercase tracking-wider shrink-0 mr-1">
           {language === 'or'
@@ -663,7 +661,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                   ? ` (${selectedLocation.district[language]})`
                   : ''
               }`,
-              activeStateObj[language]
+              isAbroad ? selectedLocation.state[language] : activeStateObj[language]
             )}
           </span>
           {selectedLocation.pincode && (
@@ -671,7 +669,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
           )}
         </div>
         <span className="text-[0.6875rem] text-dj-good/90 font-bold">
-          🏛️ {activeStateObj[language]} • {language === 'or' ? 'ପ୍ରକୃତ ଭୂ-କେନ୍ଦ୍ରିକ ଗଣନା' : language === 'hi' ? 'सटीक भू-केंद्रिक गणना' : 'Verified Sidereal Anchor'}
+          🏛️ {isAbroad ? selectedLocation.state[language] : activeStateObj[language]} • {language === 'or' ? 'ଜନ୍ମ ସ୍ଥାନ' : language === 'hi' ? 'जन्म स्थान' : 'Birth place'}
         </span>
       </div>
 
@@ -687,10 +685,10 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                   ? `${activeStateObj.hi} • ज़िले व स्थान`
                   : `${activeStateObj.en} • Districts & Hubs`
                 : language === 'or'
-                ? 'ସମଗ୍ର ଭାରତ • ୧୯,୨୦୦+ ପିନ୍ ଓ ୬,୫୦୦+ ସହର'
+                ? 'ସମଗ୍ର ଭାରତ • ୧୯,୫୦୦+ ପିନ୍ ଓ ୬,୫୦୦+ ସହର'
                 : language === 'hi'
-                ? 'संपूर्ण भारत • 19,200+ पिन व 6,500+ शहर'
-                : 'All India • 19,200+ PINs & 6,500+ Cities • Offline'}
+                ? 'संपूर्ण भारत • 19,500+ पिन व 6,500+ शहर'
+                : 'All India • 19,500+ PINs & 6,500+ Cities • Offline'}
             </span>
             <span className="text-dj-accent font-mono shrink-0">{formatNumber(displayedDropdownResults.length)}</span>
           </div>
@@ -733,6 +731,9 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 </button>
               );
             })}
+            {searchQuery.trim() && displayedDropdownResults.length >= PLACE_SEARCH_ROWS && (
+              <p className="px-3 py-2 text-[0.75rem] leading-snug text-dj-muted">{MANY_PLACES_TEXT[language]}</p>
+            )}
           </div>
         </div>
       )}
@@ -920,6 +921,11 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                   onChange={(e) => setCustomZone(e.target.value)}
                   className="w-full min-h-[44px] bg-dj-surface-2 border border-dj-line focus:border-dj-accent rounded-xl px-3 py-2 text-xs text-dj-text focus:outline-none"
                 >
+                  {!BIRTH_ZONES.some(z => z.id === customZoneEffective) && (
+                    <option value={customZoneEffective} className="bg-dj-surface text-dj-text">
+                      {customPointZone?.country?.[language] || customZoneEffective}
+                    </option>
+                  )}
                   {BIRTH_ZONES.map(z => (
                     <option key={z.id} value={z.id} className="bg-dj-surface text-dj-text">
                       {z[language]}
@@ -946,9 +952,9 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
                 {customLookupBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Compass className="w-3.5 h-3.5 text-dj-info" />}
                 <span>
                   {language === 'or'
-                    ? 'ପିନ୍‌କୋଡ୍ / ସହରରୁ ସଠିକ୍ ସ୍ଥାନ ଅଫ୍‌ଲାଇନ୍ ପୂରଣ କରନ୍ତୁ'
+                    ? 'ପିନ୍‌କୋଡ୍ / ସହରରୁ ସ୍ଥାନ ଅଫ୍‌ଲାଇନ୍ ପୂରଣ କରନ୍ତୁ'
                     : language === 'hi'
-                    ? 'पिनकोड / शहर से सटीक स्थान ऑफ़लाइन भरें'
+                    ? 'पिनकोड / शहर से स्थान ऑफ़लाइन भरें'
                     : 'Auto-Fill Real Coords from PIN / Town (Offline)'}
                 </span>
               </button>

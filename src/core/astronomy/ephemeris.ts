@@ -691,3 +691,24 @@ export function calculatePlanetarySpeeds(date: Date): PlanetaryDailySpeeds {
     rahu: signedDelta(before.rahu, after.rahu)
   };
 }
+
+/**
+ * Mean sidereal longitudes (Lahiri) for the Chesta Bala: the mean Sun as seen from the Earth, and the
+ * mean place of each planet on its own path round the Sun. Same mean elements as above, brought from
+ * the J2000 equinox to that of the date (general precession in longitude).
+ */
+export function calculateMeanLongitudes(date: Date): Record<'sun' | 'mars' | 'mercury' | 'jupiter' | 'venus' | 'saturn', number> {
+  const jd = getCalibratedEphemerisJulianDay(date);
+  const T = getJulianCenturies(jd);
+  const ayanamsa = getLahiriAyanamsha(jd);
+  const shift = 1.3969713 * T + 0.0003086 * T * T - ayanamsa;
+  const mean = (l0: number, rate: number) => normalizeDegrees(l0 + rate * T + shift);
+  return {
+    sun: normalizeDegrees(280.46646 + 36000.76983 * T + 0.0003032 * T * T - ayanamsa),
+    mercury: mean(252.25032350, 149472.67411175),
+    venus: mean(181.97909950, 58517.81538729),
+    mars: mean(-4.55343205, 19140.30268499),
+    jupiter: mean(34.33479152, 3034.90371757),
+    saturn: mean(50.07571329, 1222.11494724),
+  };
+}

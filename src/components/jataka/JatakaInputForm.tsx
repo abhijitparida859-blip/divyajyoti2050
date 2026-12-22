@@ -776,7 +776,7 @@ export const JatakaInputForm: React.FC<Props> = ({
             </div>
             {needTime ? (
               <div className="mt-1 text-[0.6875rem] font-semibold text-dj-muted px-0.5">
-                (language === 'or' ? 'ଘଣ୍ଟା, ମିନିଟ୍ ଓ AM/PM ବାଛନ୍ତୁ' : language === 'hi' ? 'घंटा, मिनट और AM/PM चुनें' : 'Pick the hour, minute and AM/PM')
+                {language === 'or' ? 'ଘଣ୍ଟା, ମିନିଟ୍ ଓ AM/PM ବାଛନ୍ତୁ' : language === 'hi' ? 'घंटा, मिनट और AM/PM चुनें' : 'Pick the hour, minute and AM/PM'}
               </div>
             ) : (
             <div className="mt-1 flex items-center justify-between gap-1 text-[0.6875rem] font-semibold text-dj-accent/90 px-0.5">

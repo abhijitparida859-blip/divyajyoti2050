@@ -157,56 +157,36 @@ export function calculateJanmaPanchanga(
       name: { en: 'Janma Tithi', hi: 'जन्म तिथि', or: 'ଜନ୍ମ ତିଥି' },
       value: tithiName,
       rulingLord: tithiLord,
-      element: { en: 'Jala (Emotional Taste & Desire)', hi: 'जल तत्त्व', or: 'ଜଳ ତତ୍ତ୍ୱ' },
-      significance: {
-        en: 'Governs emotional relationships, prosperity, and relational magnetism.',
-        hi: 'पारिवारिक सुख, भावनात्मक संतुलन और धन-समृद्धि का सूचक।',
-        or: 'ଭାବନା, ପାରିବାରିକ ସମ୍ପର୍କ ଓ ଧନ ସମୃଦ୍ଧିର ପରିଚାୟକ।'
-      }
+      element: { en: 'Water', hi: 'जल तत्त्व', or: 'ଜଳ ତତ୍ତ୍ୱ' },
+      significance: { en: "The distance of the Moon from the Sun, 12 degrees to a Tithi. Tradition ties this limb to Water and to feelings and relations.", hi: "सूर्य से चंद्र की दूरी; हर 12 अंश पर एक तिथि। परंपरा इस अंग को जल तत्त्व, भाव और संबंधों से जोड़ती है।", or: "ସୂର୍ଯ୍ୟଙ୍କଠାରୁ ଚନ୍ଦ୍ରଙ୍କ ଦୂରତା; ପ୍ରତି 12 ଅଂଶରେ ଗୋଟିଏ ତିଥି। ପରମ୍ପରା ଏହି ଅଙ୍ଗକୁ ଜଳ ତତ୍ତ୍ୱ, ଭାବ ଓ ସମ୍ପର୍କ ସହ ଯୋଡ଼େ।" }
     },
     vara: {
       name: { en: 'Janma Vara (Weekday)', hi: 'जन्म वार', or: 'ଜନ୍ମ ବାର' },
       value: vara.name,
       rulingLord: vara.lord,
-      element: { en: 'Agni (Vital Energy & Longevity)', hi: 'अग्नि तत्त्व', or: 'ଅଗ୍ନି ତତ୍ତ୍ୱ' },
-      significance: {
-        en: 'Governs physical stamina, vitality, immune vigor, and executive drive.',
-        hi: 'शारीरिक ऊर्जा, जीवन शक्ति, रोग प्रतिरोधक क्षमता और सामर्थ्य।',
-        or: 'ଶାରୀରିକ ଶକ୍ତି, ତେଜସ୍ୱିତା, ରୋଗ ପ୍ରତିରୋଧକ ଶକ୍ତି ଓ ଦୀର୍ଘାୟୁ।'
-      }
+      element: { en: 'Fire', hi: 'अग्नि तत्त्व', or: 'ଅଗ୍ନି ତତ୍ତ୍ୱ' },
+      significance: { en: "The weekday, counted from sunrise to sunrise at the birth place. Tradition ties this limb to Fire and to vigour.", hi: "जन्म स्थान के सूर्योदय से अगले सूर्योदय तक का दिन। परंपरा इस अंग को अग्नि तत्त्व और तेज से जोड़ती है।", or: "ଜନ୍ମ ସ୍ଥାନର ସୂର୍ଯ୍ୟୋଦୟରୁ ପରବର୍ତ୍ତୀ ସୂର୍ଯ୍ୟୋଦୟ ପର୍ଯ୍ୟନ୍ତ ଦିନ। ପରମ୍ପରା ଏହି ଅଙ୍ଗକୁ ଅଗ୍ନି ତତ୍ତ୍ୱ ଓ ତେଜ ସହ ଯୋଡ଼େ।" }
     },
     nakshatra: {
       name: { en: 'Janma Nakshatra', hi: 'जन्म नक्षत्र', or: 'ଜନ୍ମ ନକ୍ଷତ୍ର' },
       value: { en: nakNames.en, hi: nakNames.hi, or: nakNames.or },
       rulingLord: nakLord,
-      element: { en: 'Vayu (Mind & Thought Currents)', hi: 'वायु तत्त्व', or: 'ବାୟୁ ତତ୍ତ୍ୱ' },
-      significance: {
-        en: 'Governs mental wavelength, core instincts, subconscious drives, and karmic path.',
-        hi: 'मानसिक प्रकृति, स्वाभाविक प्रवृत्तियां और जीवन का मुख्य ध्येय।',
-        or: 'ମାନସିକ ଚେତନା, ପ୍ରବୃତ୍ତି, ଅନ୍ତର୍ନିହିତ ବିଚାର ଓ ଭାଗ୍ୟୋଦୟ।'
-      }
+      element: { en: 'Air', hi: 'वायु तत्त्व', or: 'ବାୟୁ ତତ୍ତ୍ୱ' },
+      significance: { en: "The star group in which the Moon stood. The Vimshottari Dasha begins from it. Tradition ties this limb to Air and to the mind.", hi: "वह नक्षत्र जिसमें चंद्र थे। विंशोत्तरी दशा इसी से शुरू होती है। परंपरा इस अंग को वायु तत्त्व और मन से जोड़ती है।", or: "ଯେଉଁ ନକ୍ଷତ୍ରରେ ଚନ୍ଦ୍ର ଥିଲେ। ବିଂଶୋତ୍ତରୀ ଦଶା ଏଇଠାରୁ ଆରମ୍ଭ ହୁଏ। ପରମ୍ପରା ଏହି ଅଙ୍ଗକୁ ବାୟୁ ତତ୍ତ୍ୱ ଓ ମନ ସହ ଯୋଡ଼େ।" }
     },
     yoga: {
       name: { en: 'Janma Yoga', hi: 'जन्म योग', or: 'ଜନ୍ମ ଯୋଗ' },
       value: { en: yoga.en, hi: yoga.hi, or: yoga.or },
       rulingLord: yoga.lord,
-      element: { en: 'Akasha (Ether & Spiritual Bond)', hi: 'आकाश तत्त्व', or: 'ଆକାଶ ତତ୍ତ୍ୱ' },
-      significance: {
-        en: 'Governs spiritual connection, social goodwill, integrity, and divine grace.',
-        hi: 'सामाजिक प्रतिष्ठा, आत्मिक संतुलन और आध्यात्मिक उन्नति।',
-        or: 'ସାମାଜିକ ପ୍ରତିଷ୍ଠା, ଚାରିତ୍ରିକ ଶୁଦ୍ଧତା ଓ ଆଧ୍ୟାତ୍ମିକ ଉନ୍ନତି।'
-      }
+      element: { en: 'Ether', hi: 'आकाश तत्त्व', or: 'ଆକାଶ ତତ୍ତ୍ୱ' },
+      significance: { en: "The places of the Sun and the Moon added together, in 27 parts. Tradition ties this limb to Ether.", hi: "सूर्य और चंद्र के अंशों का जोड़, 27 भागों में। परंपरा इस अंग को आकाश तत्त्व से जोड़ती है।", or: "ସୂର୍ଯ୍ୟ ଓ ଚନ୍ଦ୍ରଙ୍କ ଅଂଶର ଯୋଗଫଳ, 27 ଭାଗରେ। ପରମ୍ପରା ଏହି ଅଙ୍ଗକୁ ଆକାଶ ତତ୍ତ୍ୱ ସହ ଯୋଡ଼େ।" }
     },
     karana: {
       name: { en: 'Janma Karana', hi: 'जन्म करण', or: 'ଜନ୍ମ କରଣ' },
       value: { en: karanaObj.en, hi: karanaObj.hi, or: karanaObj.or },
       rulingLord: karanaLord,
-      element: { en: 'Prithvi (Physical Action & Material Mastery)', hi: 'पृथ्वी तत्त्व', or: 'ପୃଥିବୀ ତତ୍ତ୍ୱ' },
-      significance: {
-        en: 'Governs practical efficiency, professional tenacity, resource execution, and enterprise.',
-        hi: 'व्यावहारिक क्षमता, कार्यकुशलता और धनोपार्जन की योग्यता।',
-        or: 'କର୍ମନିଷ୍ଠା, ବ୍ୟବସାୟିକ ଦକ୍ଷତା ଓ କାର୍ଯ୍ୟ ସିଦ୍ଧିର ସାମର୍ଥ୍ୟ।'
-      }
+      element: { en: 'Earth', hi: 'पृथ्वी तत्त्व', or: 'ପୃଥିବୀ ତତ୍ତ୍ୱ' },
+      significance: { en: "Half of a Tithi. Tradition ties this limb to Earth and to work.", hi: "तिथि का आधा भाग। परंपरा इस अंग को पृथ्वी तत्त्व और कर्म से जोड़ती है।", or: "ତିଥିର ଅଧା ଭାଗ। ପରମ୍ପରା ଏହି ଅଙ୍ଗକୁ ପୃଥିବୀ ତତ୍ତ୍ୱ ଓ କର୍ମ ସହ ଯୋଡ଼େ।" }
     },
     elementalBalance: (() => {
       // Real mathematical Pancha-Tattva distribution across 9 Grahas + Lagna (weight 2) + Moon (weight 1 bonus)
@@ -280,9 +260,9 @@ export function calculateJanmaPanchanga(
       return {
         dominantElement: top.length > 1 ? equal : LABELS[topKey],
         summary: {
-          en: `Natal Tattva balance (count of the five limbs) — Fire ${pct.Agni}% • Earth ${pct.Prithvi}% • Air ${pct.Vayu}% • Water ${pct.Jala}%. Birth anchored in ${tithiName.en}, ${vara.name.en}, ${nakNames.en}, ${yoga.en}, and ${karanaObj.en}.`,
-          hi: `पंचतत्त्व संतुलन (पाँच अंगों की गिनती) — अग्नि ${pct.Agni}% • पृथ्वी ${pct.Prithvi}% • वायु ${pct.Vayu}% • जल ${pct.Jala}%। जन्म ${tithiName.hi}, ${vara.name.hi}, ${nakNames.hi}, ${yoga.hi} एवं ${karanaObj.hi} से पुष्ट है।`,
-          or: `ପଞ୍ଚତତ୍ତ୍ୱ ସନ୍ତୁଳନ (ପାଞ୍ଚ ଅଙ୍ଗର ଗଣନା) — ଅଗ୍ନି ${pct.Agni}% • ପୃଥିବୀ ${pct.Prithvi}% • ବାୟୁ ${pct.Vayu}% • ଜଳ ${pct.Jala}%। ଜନ୍ମ ${tithiName.or}, ${vara.name.or}, ${nakNames.or}, ${yoga.or} ଓ ${karanaObj.or} ଦ୍ୱାରା ସମର୍ଥିତ।`,
+          en: `Fire ${pct.Agni}% • Earth ${pct.Prithvi}% • Air ${pct.Vayu}% • Water ${pct.Jala}%. Counted from the signs of the nine Grahas, with the Lagna counted twice and the Moon once more.`,
+          hi: `अग्नि ${pct.Agni}% • पृथ्वी ${pct.Prithvi}% • वायु ${pct.Vayu}% • जल ${pct.Jala}%। गिनती नौ ग्रहों की राशियों से है; लग्न दो बार और चंद्र एक बार और गिना गया है।`,
+          or: `ଅଗ୍ନି ${pct.Agni}% • ପୃଥିବୀ ${pct.Prithvi}% • ବାୟୁ ${pct.Vayu}% • ଜଳ ${pct.Jala}%। ଗଣନା ନଅ ଗ୍ରହଙ୍କ ରାଶିରୁ; ଲଗ୍ନ ଦୁଇଥର ଓ ଚନ୍ଦ୍ର ଆଉ ଥରେ ଗଣାଯାଇଛି।`,
         },
       };
     })()

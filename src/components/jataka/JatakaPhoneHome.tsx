@@ -29,7 +29,10 @@ import type { Language } from '../../localization/i18n';
 import { RashiEmblem } from './RashiEmblem';
 import type { BirthChartData } from '../../types/jataka';
 import type { KundaliLook } from '../../core/jataka/kundaliLook';
-import { DashaRibbonCard, HubGraphic, KundaliLookSwitch, KundaliMandala, ShadbalaBars } from './KundaliLooks';
+import { KundaliLookSwitch } from './KundaliLooks';
+import { AakashHome } from './look/AakashHome';
+import { PatrikaHome, type AppChartStyle } from './look/PatrikaHome';
+import { RatnaHome } from './look/RatnaHome';
 
 /** What a Kundali tool opens: a section of the Kundali, or one of the actions below. */
 export type KundaliToolId =
@@ -185,7 +188,7 @@ const MOVED_TOOLS: Partial<Record<KundaliToolId, KundaliToolId>> = {
 
 /** The chapter of the book of readings a moved section opens on. */
 const GRANTH_CHAPTER_OF: Partial<Record<KundaliToolId, string>> = {
-  predictions: 'jeevan',
+  predictions: 'kshetra',
   lifeDomains: 'kshetra',
   bhavas: 'bhava',
   yogas: 'dosha',
@@ -214,16 +217,6 @@ export function kundaliToolTone(id: string): KundaliToolTone {
   return findKundaliHub(id)?.tone || 'accent';
 }
 
-/** Seal colour of each option on the Patrika look. */
-const PATRIKA_SEAL: Record<KundaliHubId, string> = {
-  janma: '#c2410c',
-  chakra: '#a16207',
-  bal: '#0369a1',
-  dasha: '#047857',
-  phal: '#7e22ce',
-  upay: '#be123c',
-};
-
 const L = (language: Language, tri: Tri) => (language === 'or' ? tri.or : language === 'hi' ? tri.hi : tri.en);
 
 interface HomeProps {
@@ -233,8 +226,6 @@ interface HomeProps {
   nativeName: string;
   nativePhotoUrl?: string;
   birthLine: string;
-  rashiSign: string;
-  rashiLabel: string;
   isSampleActive: boolean;
   onEdit: () => void;
   onLoadSample: () => void;
@@ -254,13 +245,16 @@ interface HomeProps {
   /** Marriage match door on the welcome card (before any details are given). */
   milanSlot?: React.ReactNode;
   toast?: string;
-  /** Look of the page (owner's choice, 22 Dec 2026): Mandal (default), Patrika or Rangeen. */
+  /** Look of the page (owner's choice, 22 Dec 2026): birth sky (default), gem mandala or painted patrika. */
   look?: KundaliLook;
   onChangeLook?: (look: KundaliLook) => void;
-  /** The chart, for the pictures of the Mandal and Rangeen looks. */
+  /** The chart, for the pictures of the looks. */
   chartData?: BirthChartData;
-  /** Lagna, Moon sign, nakshatra and dasha in words, for the Patrika facts. */
-  patrikaFacts?: { label: string; value: string }[];
+  /** State of the birth place: its shrine stands on the horizon of the birth sky. */
+  birthStateEn?: string;
+  /** Chart style in use; the Patrika look paints the chart in it. */
+  chartStyle?: AppChartStyle;
+  onChangeChartStyle?: (style: 'north' | 'south' | 'east') => void;
 }
 
 /**
@@ -273,8 +267,6 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
   nativeName,
   nativePhotoUrl,
   birthLine,
-  rashiSign,
-  rashiLabel,
   isSampleActive,
   onEdit,
   onLoadSample,
@@ -287,16 +279,17 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
   chartSlot,
   milanSlot,
   toast,
-  look = 'mandal',
+  look = 'aakash',
   onChangeLook,
   chartData,
-  patrikaFacts,
+  birthStateEn,
+  chartStyle,
+  onChangeChartStyle,
 }) => {
-  const [heroView, setHeroView] = React.useState<'mandala' | 'chart'>('mandala');
   const t3 = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const name = nativeName.trim() || t3('ମୋ ଜନ୍ମ କୁଣ୍ଡଳୀ', 'मेरी जन्म कुण्डली', 'My birth chart');
 
-  if (!hasDetails) {
+  if (!hasDetails || !chartData) {
     return (
       <section data-testid="jataka-phone-home" className="lg:hidden print:hidden space-y-3">
         <div data-testid="jataka-phone-welcome" className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-accent/40 bg-dj-surface p-5 text-center shadow-lg">
@@ -368,261 +361,126 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
     );
   }
 
+  // Pieces every look shows
+  const sampleBanner = isSampleActive && (
+      <div data-testid="jataka-phone-sample-banner" className="flex items-center justify-between gap-2 rounded-xl border border-dj-accent/30 bg-dj-accent/10 px-3 py-1.5 text-xs">
+        <span className="min-w-0 truncate text-dj-text">
+          {t3('ଉଦାହରଣ: ଡ. ଏ.ପି.ଜେ. ଅବଦୁଲ କଲାମ', 'उदाहरण: डॉ. ए.पी.जे. अब्दुल कलाम', 'Sample: Dr. A.P.J. Abdul Kalam')}
+        </span>
+        <button
+          type="button"
+          data-testid="jataka-phone-mine-btn"
+          onClick={onResetToMine}
+          className="inline-flex min-h-[2.25rem] shrink-0 items-center gap-1 rounded-lg border border-dj-accent/40 px-2.5 font-semibold text-dj-accent"
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          {t3('ମୋ କୁଣ୍ଡଳୀ', 'मेरी कुण्डली', 'Mine')}
+        </button>
+      </div>
+    );
+  const saved = toast && (
+    <div role="status" className="rounded-xl border border-dj-good/40 bg-dj-good/10 px-3 py-1.5 text-center text-sm font-semibold text-dj-good">
+      {toast}
+    </div>
+  );
+  const quickRow = (
+    <div data-testid="kundali-quick-row" className="grid grid-cols-3 gap-2">
+      {KUNDALI_ACTIONS.map(act => {
+        const Icon = act.icon;
+        return (
+          <button
+            key={act.id}
+            type="button"
+            data-testid={`kundali-tool-${act.id}`}
+            onClick={() => onOpenTool(act.id)}
+            className="dj-3d-press flex min-h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-dj-line bg-dj-surface px-1 py-2 text-center shadow-sm"
+          >
+            <Icon className="h-5 w-5 text-dj-accent" aria-hidden="true" />
+            <span className="line-clamp-2 text-[0.75rem] font-semibold leading-tight text-dj-text">{L(language, act.label)}</span>
+          </button>
+        );
+      })}
+      {onOpenMilan && (
+        <button
+          type="button"
+          data-testid="kundali-milan-btn"
+          onClick={onOpenMilan}
+          className="dj-3d-press flex min-h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-dj-bad/40 bg-dj-surface px-1 py-2 text-center shadow-sm"
+        >
+          <HeartHandshake className="h-5 w-5 text-dj-bad" aria-hidden="true" />
+          <span className="line-clamp-2 text-[0.75rem] font-semibold leading-tight text-dj-bad">
+            {t3('ବିବାହ ମିଳନ', 'विवाह मिलान', 'Marriage match')}
+          </span>
+        </button>
+      )}
+    </div>
+  );
+  const lookSwitch = onChangeLook && <KundaliLookSwitch look={look} onChange={onChangeLook} />;
+
+  if (look === 'aakash') {
+    return (
+      <section data-testid="jataka-phone-home" className="lg:hidden print:hidden">
+        <AakashHome
+          name={name}
+          birthLine={birthLine}
+          photoUrl={nativePhotoUrl}
+          stateEn={birthStateEn}
+          chart={chartData}
+          chartSlot={chartSlot}
+          hubFacts={hubFacts}
+          onEdit={onEdit}
+          onSave={onSave}
+          onOpenHub={onOpenHub}
+          notes={sampleBanner || saved ? <>{sampleBanner}{saved}</> : undefined}
+        >
+          {quickRow}
+          {lookSwitch}
+        </AakashHome>
+      </section>
+    );
+  }
+
+  if (look === 'ratna') {
+    return (
+      <section data-testid="jataka-phone-home" className="lg:hidden print:hidden">
+        <RatnaHome
+          name={name}
+          birthLine={birthLine}
+          photoUrl={nativePhotoUrl}
+          chart={chartData}
+          chartSlot={chartSlot}
+          hubFacts={hubFacts}
+          onEdit={onEdit}
+          onSave={onSave}
+          onOpenHub={onOpenHub}
+          notes={sampleBanner || saved ? <>{sampleBanner}{saved}</> : undefined}
+        >
+          {quickRow}
+          {lookSwitch}
+        </RatnaHome>
+      </section>
+    );
+  }
+
   return (
-    <section data-testid="jataka-phone-home" className="lg:hidden print:hidden space-y-3">
-      {/* Who the Kundali is for */}
-      <div data-testid="jataka-mobile-profile-pill" className="dj-gloss flex items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface p-2.5 shadow-md">
-        <button
-          type="button"
-          onClick={onEdit}
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-          aria-label={t3('ଜନ୍ମ ବିବରଣୀ ବଦଳାନ୍ତୁ', 'जन्म विवरण बदलें', 'Change birth details')}
-        >
-          <span className="relative h-12 w-12 shrink-0">
-            <span className="block h-full w-full rounded-full p-[2px] bg-gradient-to-br from-dj-accent to-dj-accent-2">
-              <img
-                src={nativePhotoUrl || '/textures/jataka_royal_seal.jpg'}
-                alt=""
-                width={48}
-                height={48}
-                className="h-full w-full rounded-full object-cover"
-              />
-            </span>
-            <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-dj-accent bg-dj-surface">
-              <RashiEmblem sign={rashiSign} size={13} variant="cosmic" />
-            </span>
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-base font-bold leading-tight text-dj-text">{name}</span>
-            <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-md bg-dj-accent/15 px-1.5 py-px text-xs font-semibold text-dj-accent">{rashiLabel}</span>
-              <span className="truncate text-xs text-dj-muted">{birthLine}</span>
-            </span>
-          </span>
-        </button>
-        <button
-          type="button"
-          data-testid="kundali-tool-save"
-          onClick={onSave}
-          aria-label={t3('ପରିବାର ତାଲିକାରେ ସେଭ୍ କରନ୍ତୁ', 'परिवार की सूची में सहेजें', 'Save to family list')}
-          title={t3('ପରିବାର ତାଲିକାରେ ସେଭ୍ କରନ୍ତୁ', 'परिवार की सूची में सहेजें', 'Save to family list')}
-          className="dj-3d-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-dj-line bg-dj-surface-2 text-dj-accent"
-        >
-          <BookmarkPlus className="h-5 w-5" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          data-testid="jataka-pill-edit-btn"
-          onClick={onEdit}
-          className="dj-3d-press inline-flex min-h-[2.75rem] shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent-2 px-3 text-sm font-bold text-dj-on-accent shadow-md"
-        >
-          <PenLine className="h-4 w-4" aria-hidden="true" />
-          {t3('ବଦଳାନ୍ତୁ', 'बदलें', 'Edit')}
-        </button>
-      </div>
-
-      {isSampleActive && (
-        <div data-testid="jataka-phone-sample-banner" className="flex items-center justify-between gap-2 rounded-xl border border-dj-accent/30 bg-dj-accent/10 px-3 py-1.5 text-xs">
-          <span className="min-w-0 truncate text-dj-text">
-            {t3('ଉଦାହରଣ: ଡ. ଏ.ପି.ଜେ. ଅବଦୁଲ କଲାମ', 'उदाहरण: डॉ. ए.पी.जे. अब्दुल कलाम', 'Sample: Dr. A.P.J. Abdul Kalam')}
-          </span>
-          <button
-            type="button"
-            data-testid="jataka-phone-mine-btn"
-            onClick={onResetToMine}
-            className="inline-flex min-h-[2.25rem] shrink-0 items-center gap-1 rounded-lg border border-dj-accent/40 px-2.5 font-semibold text-dj-accent"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            {t3('ମୋ କୁଣ୍ଡଳୀ', 'मेरी कुण्डली', 'Mine')}
-          </button>
-        </div>
-      )}
-
-      {onChangeLook && <KundaliLookSwitch look={look} onChange={onChangeLook} />}
-
-      {look === 'patrika' ? (
-        <div data-testid="kundali-look-patrika" className="dj-patrika space-y-2.5">
-          <div className="dj-patrika-paper relative rounded-3xl p-3 shadow-lg">
-            <p className="text-center font-serif text-base font-bold text-dj-accent">
-              {t3('॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ ॥', '॥ श्री गणेशाय नमः ॥', '॥ Shri Ganeshaya Namah ॥')}
-            </p>
-            <h2 className="mt-0.5 text-center font-serif text-xl font-bold leading-snug text-dj-text">
-              {t3(`${name}ଙ୍କ ଜନ୍ମ ପତ୍ରିକା`, `${name} की जन्म पत्रिका`, `Birth patrika of ${name}`)}
-            </h2>
-            <p className="text-center text-xs text-dj-muted">{birthLine}</p>
-            <div className="mt-2">{chartSlot}</div>
-            {patrikaFacts && patrikaFacts.length > 0 && (
-              <div data-testid="kundali-patrika-facts" className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
-                {patrikaFacts.map(f => (
-                  <div key={f.label} className="border-b border-dotted border-dj-line pb-1">
-                    <span className="text-dj-muted">{f.label}: </span>
-                    <span className="font-bold text-dj-text">{f.value}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          {toast && (
-            <div role="status" className="rounded-xl border border-dj-good/40 bg-dj-good/10 px-3 py-1.5 text-center text-sm font-semibold text-dj-good">
-              {toast}
-            </div>
-          )}
-
-
-          <div data-testid="kundali-hub-grid" className="space-y-2">
-            {KUNDALI_HUBS.map(hub => {
-              const fact = hubFacts?.[hub.id];
-              const seal = PATRIKA_SEAL[hub.id];
-              return (
-                <button
-                  key={hub.id}
-                  type="button"
-                  data-testid={`kundali-hub-${hub.id}`}
-                  onClick={() => onOpenHub(hub.id)}
-                  className="dj-3d-press flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-3 py-2.5 text-left shadow-sm"
-                  style={{ borderLeft: `6px solid ${seal}` }}
-                >
-                  <span className="dj-patrika-seal grid h-11 w-11 shrink-0 place-items-center rounded-full font-serif text-lg font-bold" style={{ ['--seal' as string]: seal }}>
-                    {L(language, hub.title).charAt(0)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-serif text-[0.9375rem] font-bold leading-tight text-dj-text">{L(language, hub.title)}</span>
-                    {fact && (
-                      <span data-testid={`kundali-hub-fact-${hub.id}`} className="mt-0.5 block truncate text-xs font-semibold text-dj-muted">
-                        {fact}
-                      </span>
-                    )}
-                  </span>
-                  <span className="shrink-0 text-xs text-dj-muted">›</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <>
-          <div data-testid="kundali-look-hero" className={`rounded-3xl border p-3 shadow-lg ${look === 'mandal' ? 'border-dj-accent/40 bg-gradient-to-b from-dj-accent/10 via-dj-surface to-dj-surface' : 'border-dj-line bg-dj-surface'}`}>
-            <div role="tablist" className="mb-2 flex gap-1.5">
-              {(['mandala', 'chart'] as const).map(v => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={heroView === v}
-                  data-testid={`kundali-hero-view-${v}`}
-                  onClick={() => setHeroView(v)}
-                  className={`min-h-[2.5rem] flex-1 rounded-xl text-sm font-bold ${heroView === v ? 'bg-dj-accent/20 text-dj-accent' : 'text-dj-muted'}`}
-                >
-                  {v === 'mandala' ? t3('ମଣ୍ଡଳ ଚକ୍ର', 'मंडल चक्र', 'Mandal wheel') : t3('କୁଣ୍ଡଳୀ ଚକ୍ର', 'कुण्डली चक्र', 'Kundali chart')}
-                </button>
-              ))}
-            </div>
-            {heroView === 'mandala' && chartData ? (
-              <div className="flex justify-center"><KundaliMandala chart={chartData} /></div>
-            ) : (
-              chartSlot
-            )}
-          </div>
-      {toast && (
-        <div role="status" className="rounded-xl border border-dj-good/40 bg-dj-good/10 px-3 py-1.5 text-center text-sm font-semibold text-dj-good">
-          {toast}
-        </div>
-      )}
-
-
-          {look === 'rangeen' && chartData && (
-            <div data-testid="kundali-rangeen-bal" className="rounded-3xl border border-dj-line bg-dj-surface p-3.5 shadow-md">
-              <h3 className="mb-2 text-[0.9375rem] font-bold text-dj-text">{t3('ଗ୍ରହଙ୍କ ବଳ', 'ग्रहों का बल', 'Strength of the grahas')}</h3>
-              <ShadbalaBars chart={chartData} />
-            </div>
-          )}
-
-          {chartData && <DashaRibbonCard chart={chartData} onOpen={() => onOpenHub('dasha')} tone={look === 'rangeen' ? 'bright' : 'plain'} />}
-
-          <div data-testid="kundali-hub-grid" className={look === 'rangeen' ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2.5'}>
-            {KUNDALI_HUBS.map(hub => {
-              const Icon = hub.icon;
-              const fact = hubFacts?.[hub.id];
-              if (look === 'rangeen') {
-                return (
-                  <button
-                    key={hub.id}
-                    type="button"
-                    data-testid={`kundali-hub-${hub.id}`}
-                    onClick={() => onOpenHub(hub.id)}
-                    className={`dj-look-tile dj-look-tile-${hub.id} dj-3d-press flex min-h-[6.5rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-2 text-center shadow-md`}
-                  >
-                    <Icon className="h-6 w-6" aria-hidden="true" />
-                    <span className="block text-[0.8125rem] font-bold leading-tight">{L(language, hub.title)}</span>
-                    {fact && (
-                      <span data-testid={`kundali-hub-fact-${hub.id}`} className="line-clamp-2 block text-[0.6875rem] font-semibold leading-snug opacity-95">
-                        {fact}
-                      </span>
-                    )}
-                  </button>
-                );
-              }
-              return (
-                <button
-                  key={hub.id}
-                  type="button"
-                  data-testid={`kundali-hub-${hub.id}`}
-                  onClick={() => onOpenHub(hub.id)}
-                  className={`dj-look-tile dj-look-tile-${hub.id} dj-3d-press relative flex min-h-[9.25rem] min-w-0 flex-col overflow-hidden rounded-3xl p-3 text-left shadow-md`}
-                >
-                  <span className="flex items-start justify-between gap-1">
-                    <span className="block text-[0.9375rem] font-bold leading-tight">{L(language, hub.title)}</span>
-                    {hub.tools.length > 1 && (
-                      <span className="shrink-0 rounded-full bg-black/25 px-2 py-0.5 text-[0.6875rem] font-bold leading-tight">
-                        {t3(`${hub.tools.length} ଟି`, `${hub.tools.length} टूल`, `${hub.tools.length} tools`)
-                          .replace(/[0-9]/g, d => (language === 'or' ? '୦୧୨୩୪୫୬୭୮୯' : language === 'hi' ? '०१२३४५६७८९' : '0123456789')[Number(d)])}
-                      </span>
-                    )}
-                  </span>
-                  {fact && (
-                    <span data-testid={`kundali-hub-fact-${hub.id}`} className="mt-1 line-clamp-2 block text-xs font-semibold leading-snug opacity-95">
-                      {fact}
-                    </span>
-                  )}
-                  {chartData ? <HubGraphic hub={hub.id} chart={chartData} /> : <Icon className="mt-2 h-7 w-7" aria-hidden="true" />}
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      {/* Quick actions */}
-      <div data-testid="kundali-quick-row" className="grid grid-cols-3 gap-2">
-        {KUNDALI_ACTIONS.map(act => {
-          const Icon = act.icon;
-          return (
-            <button
-              key={act.id}
-              type="button"
-              data-testid={`kundali-tool-${act.id}`}
-              onClick={() => onOpenTool(act.id)}
-              className="dj-3d-press flex min-h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-dj-line bg-dj-surface px-1 py-2 text-center shadow-sm"
-            >
-              <Icon className="h-5 w-5 text-dj-accent" aria-hidden="true" />
-              <span className="line-clamp-2 text-[0.75rem] font-semibold leading-tight text-dj-text">{L(language, act.label)}</span>
-            </button>
-          );
-        })}
-        {onOpenMilan && (
-          <button
-            type="button"
-            data-testid="kundali-milan-btn"
-            onClick={onOpenMilan}
-            className="dj-3d-press flex min-h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-dj-bad/40 bg-dj-surface px-1 py-2 text-center shadow-sm"
-          >
-            <HeartHandshake className="h-5 w-5 text-dj-bad" aria-hidden="true" />
-            <span className="line-clamp-2 text-[0.75rem] font-semibold leading-tight text-dj-bad">
-              {t3('ବିବାହ ମିଳନ', 'विवाह मिलान', 'Marriage match')}
-            </span>
-          </button>
-        )}
-      </div>
+    <section data-testid="jataka-phone-home" className="lg:hidden print:hidden">
+      <PatrikaHome
+        name={name}
+        birthLine={birthLine}
+        photoUrl={nativePhotoUrl}
+        chart={chartData}
+        chartSlot={chartSlot}
+        chartStyle={chartStyle}
+        onChangeChartStyle={onChangeChartStyle}
+        hubFacts={hubFacts}
+        onEdit={onEdit}
+        onSave={onSave}
+        onOpenHub={onOpenHub}
+        notes={sampleBanner || saved ? <>{sampleBanner}{saved}</> : undefined}
+      >
+        {quickRow}
+        {lookSwitch}
+      </PatrikaHome>
     </section>
   );
 };

@@ -10,7 +10,7 @@ interface Props {
 }
 
 export const VedicRemediesView: React.FC<Props> = ({ remedies, onNavigate }) => {
-  const { tGraha, language } = useI18n();
+  const { tGraha, language, formatNumber } = useI18n();
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[language] || obj.or;
 
   const beshaText = remedies.jagannathRemedy.beshaLocalized?.[language] ?? remedies.jagannathRemedy.besha;
@@ -26,23 +26,23 @@ export const VedicRemediesView: React.FC<Props> = ({ remedies, onNavigate }) => 
         <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
           <Sparkles className="w-5 h-5 text-dj-accent" />
           <span>{pick({
-            en: 'Shastric Gemstone, Rudraksha & Temple Upachara',
-            hi: 'शास्त्रीय रत्न, रुद्राक्ष एवं देवालय उपचार',
-            or: 'ଶାସ୍ତ୍ରୀୟ ରତ୍ନ, ରୁଦ୍ରାକ୍ଷ ଓ ଦେବାଳୟ ଉପଚାର'
+            en: 'Gems, Rudraksha and worship',
+            hi: 'रत्न, रुद्राक्ष और पूजा',
+            or: 'ରତ୍ନ, ରୁଦ୍ରାକ୍ଷ ଓ ପୂଜା'
           })}</span>
         </h3>
         <p className="text-xs text-dj-muted mt-1">
           {pick({
             en: 'Gems, Rudrakshas, temple worship and charity by your Lagna, as tradition gives them.',
-            hi: 'लग्न के अनुसार शुभ रत्न, रुद्राक्ष, इष्ट देव सेवा एवं शास्त्रीय दान उपचार।',
-            or: 'ଲଗ୍ନ ଅନୁଯାୟୀ ଶୁଭ ରତ୍ନ, ରୁଦ୍ରାକ୍ଷ, ଇଷ୍ଟ ଦେବ ସେବା ଓ ଶାସ୍ତ୍ରୀୟ ଦାନ ଉପଚାର।'
+            hi: 'लग्न के अनुसार रत्न, रुद्राक्ष, इष्ट देव की पूजा और दान, जैसा परंपरा बताती है।',
+            or: 'ଲଗ୍ନ ଅନୁଯାୟୀ ରତ୍ନ, ରୁଦ୍ରାକ୍ଷ, ଇଷ୍ଟ ଦେବଙ୍କ ପୂଜା ଓ ଦାନ, ଯେପରି ପରମ୍ପରା କହେ।'
           })}
         </p>
       </div>
 
       <div>
         <h4 className="text-xs font-bold text-dj-accent uppercase tracking-wider mb-3">
-          💎 {pick({ en: 'Prescribed Auspicious Gemstones', hi: 'अनुशंसित शुभ रत्न', or: 'ଶୁଭ ରତ୍ନ ସୁପାରିଶ' })}
+          {pick({ en: 'Gems by the Lagna', hi: 'लग्न के अनुसार रत्न', or: 'ଲଗ୍ନ ଅନୁସାରେ ରତ୍ନ' })}
         </h4>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {remedies.gemstones.map(g => (
@@ -61,7 +61,7 @@ export const VedicRemediesView: React.FC<Props> = ({ remedies, onNavigate }) => 
                   {pick({ en: 'Planet', hi: 'ग्रह', or: 'ଗ୍ରହ' })}: {tGraha(g.rulingPlanet)} • {pick({ en: 'Metal', hi: 'धातु', or: 'ଧାତୁ' })}: {g.metal[language]}
                 </div>
                 <p className="text-xs text-dj-muted leading-relaxed mb-3">
-                  {g.benefits[language]}
+                  {formatNumber(g.benefits[language])}
                 </p>
               </div>
 
@@ -78,8 +78,7 @@ export const VedicRemediesView: React.FC<Props> = ({ remedies, onNavigate }) => 
                         : 'bg-dj-good/12 border-dj-good/40 text-dj-good'
                     }`}
                   >
-                    {g.wearingMode === 'trial_or_mantra' ? '⚠️ ' : '✓ '}
-                    {g.safetyNote[language]}
+                    {formatNumber(g.safetyNote[language])}
                   </div>
                 )}
               </div>
@@ -90,7 +89,7 @@ export const VedicRemediesView: React.FC<Props> = ({ remedies, onNavigate }) => 
 
       <div>
         <h4 className="text-xs font-bold text-dj-accent uppercase tracking-wider mb-3">
-          📿 {pick({ en: 'Divine Rudraksha Recommendations', hi: 'दिव्य रुद्राक्ष धारण', or: 'ଦିବ୍ୟ ରୁଦ୍ରାକ୍ଷ ଧାରଣ' })}
+          {pick({ en: 'Rudraksha', hi: 'रुद्राक्ष', or: 'ରୁଦ୍ରାକ୍ଷ' })}
         </h4>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {remedies.rudrakshas.map(r => (
@@ -120,9 +119,9 @@ export const VedicRemediesView: React.FC<Props> = ({ remedies, onNavigate }) => 
       {/* Sacred Temple & Ishta Devata Seva */}
       <div className="bg-gradient-to-r from-dj-accent/15 via-dj-surface to-dj-accent/15 border border-dj-accent/40 rounded-2xl p-4 space-y-2">
         <span className="text-xs font-bold text-dj-accent block">
-          🛕 {isOdishaSrimandirSeva
-            ? pick({ en: 'Sacred Temple & Sri Jagannath Remedial Seva', hi: 'पावन देवालय एवं श्रीजगन्नाथ सेवा उपचार', or: 'ପବିତ୍ର ଦେବାଳୟ ଓ ଶ୍ରୀଜଗନ୍ନାଥ ଦିବ୍ୟ ସେବା ଉପଚାର' })
-            : pick({ en: 'Sacred Temple & Ishta Devata Remedial Seva', hi: 'पावन देवालय एवं इष्ट देव सेवा उपचार', or: 'ପବିତ୍ର ଦେବାଳୟ ଓ ଇଷ୍ଟଦେବ ସେବା ଉପଚାର' })}
+          {isOdishaSrimandirSeva
+            ? pick({ en: 'Worship of Shri Jagannath', hi: 'श्रीजगन्नाथ की पूजा', or: 'ଶ୍ରୀଜଗନ୍ନାଥଙ୍କ ପୂଜା' })
+            : pick({ en: 'Worship of the Ishta Devata', hi: 'इष्ट देव की पूजा', or: 'ଇଷ୍ଟଦେବଙ୍କ ପୂଜା' })}
         </span>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
           <div className="bg-dj-surface/75 border border-dj-accent/25 rounded-xl p-2.5">
@@ -157,14 +156,14 @@ export const VedicRemediesView: React.FC<Props> = ({ remedies, onNavigate }) => 
               onClick={() => onNavigate('mala')}
               className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-extrabold text-xs shadow hover:brightness-105 transition-all cursor-pointer"
             >
-              📿 {pick({ en: 'Chant 108× in Japa Mala →', hi: '१०८ जप माला में मंत्र जप करें →', or: '୧୦୮ ଜପ ମାଳାରେ ମନ୍ତ୍ର ଜପ କରନ୍ତୁ →' })}
+              {pick({ en: 'Chant 108× in Japa Mala →', hi: '१०८ जप माला में मंत्र जप करें →', or: '୧୦୮ ଜପ ମାଳାରେ ମନ୍ତ୍ର ଜପ କରନ୍ତୁ →' })}
             </button>
             <button
               type="button"
               onClick={() => onNavigate('todo')}
               className="px-3.5 py-2 rounded-xl bg-dj-good/15 border border-dj-good/40 text-dj-good font-bold text-xs hover:bg-dj-good/25 transition-all cursor-pointer"
             >
-              ✅ {pick({ en: 'Plan Remedy in Muhurta Todo →', hi: 'शुभ मुहूर्त कार्य सूची में जोड़ें →', or: 'ଶୁଭ କାର୍ଯ୍ୟ ଯୋଜନାରେ ଯୋଡ଼ନ୍ତୁ →' })}
+              {pick({ en: 'Plan Remedy in Muhurta Todo →', hi: 'शुभ मुहूर्त कार्य सूची में जोड़ें →', or: 'ଶୁଭ କାର୍ଯ୍ୟ ଯୋଜନାରେ ଯୋଡ଼ନ୍ତୁ →' })}
             </button>
           </div>
         )}
@@ -175,7 +174,7 @@ export const VedicRemediesView: React.FC<Props> = ({ remedies, onNavigate }) => 
         <div>
           <h4 className="text-xs font-bold text-dj-good uppercase tracking-wider mb-3 flex items-center gap-1.5">
             <HeartHandshake className="w-4 h-4" />
-            <span>{pick({ en: 'Shastric Daana (Charitable Remedies)', hi: 'शास्त्रीय दान उपचार', or: 'ଶାସ୍ତ୍ରୀୟ ଦାନ ଉପଚାର' })}</span>
+            <span>{pick({ en: 'Charity (Daana)', hi: 'दान', or: 'ଦାନ' })}</span>
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {remedies.daanaRemedies.map((d, i) => (
@@ -185,7 +184,7 @@ export const VedicRemediesView: React.FC<Props> = ({ remedies, onNavigate }) => 
                   {pick({ en: 'Day', hi: 'दिन', or: 'ବାର' })}: {d.day[language]}
                 </div>
                 <div className="text-[0.6875rem] text-dj-muted">
-                  {pick({ en: 'Offer to', hi: 'दान पात्र', or: 'ଦାନ ପାତ୍ର' })}: {d.target[language]}
+                  {d.target[language]}
                 </div>
               </div>
             ))}

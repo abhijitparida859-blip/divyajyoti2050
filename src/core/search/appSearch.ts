@@ -6,7 +6,8 @@
 //  • Festivals: names of the coming 12 months at the saved place, from the calendar engine,
 //    worked out a few days at a time only once the user starts to type.
 // ============================================================================
-import { SEVA_GROUPS, type SevaItem } from '../../components/layout/SevaMenu';
+import { SEVA_GROUPS, SUPPORT_ITEM, type SevaItem } from '../../components/layout/SevaMenu';
+import { supportReady } from '../support/support';
 import { calculateOdiaCalendarDay } from '../panjika/odia_calendar_engine';
 import { addCivilDays, civilDate, type CivilDateParts } from '../astronomy/istTime';
 import type { DailyPlace, Lang } from '../daily/dailyCommon';
@@ -85,6 +86,13 @@ const EXTRA_TOOLS: SearchTool[] = [
   },
 ];
 
+/** Found only once the owner's UPI ID is set. */
+export const SUPPORT_TOOL: SearchTool = {
+  ...SUPPORT_ITEM,
+  id: 'support',
+  keys: 'donate donation daan dan sahyog sahayog support tip gift contribute help developer upi दान सहयोग मदद ଦାନ ସହଯୋଗ ସାହାଯ୍ୟ',
+};
+
 let allTools: SearchTool[] | null = null;
 /** Every tool that search can find (built on first use). */
 export function searchableTools(): SearchTool[] {
@@ -92,6 +100,7 @@ export function searchableTools(): SearchTool[] {
     allTools = [
       ...SEVA_GROUPS.flatMap((g) => g.items.map((it) => ({ ...it, id: it.icon, keys: TILE_KEYS[it.icon] ?? '' }) as SearchTool)),
       ...EXTRA_TOOLS,
+      ...(supportReady() ? [SUPPORT_TOOL] : []),
     ];
   }
   return allTools;

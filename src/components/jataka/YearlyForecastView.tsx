@@ -1,3 +1,4 @@
+import { DAY_CLASS, DAY_COUNT_NOTE } from '../../core/jataka/traditionWords';
 import React, { useMemo, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { BirthChartData } from '../../types/jataka';
@@ -78,17 +79,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
 
   const todayIso = getLocalDateStr(getCivilDateInTimezone(chartData.timezone));
   const todayDayEntry = selectedYear === currentYear ? data.days.find(d => d.dateStr === todayIso) : undefined;
-  const yearAvgScore = Math.round(
-    data.days.reduce((sum, d) => sum + d.score, 0) / Math.max(1, data.days.length)
-  );
-
-  const ratingLabel = (r: string) => {
-    if (r === 'Excellent') return pick({ en: 'Excellent', hi: 'उत्तम', or: 'ଉତ୍ତମ' });
-    if (r === 'Good') return pick({ en: 'Good', hi: 'शुभ', or: 'ଶୁଭ' });
-    if (r === 'Average') return pick({ en: 'Average', hi: 'सामान्य', or: 'ସାମାନ୍ୟ' });
-    if (r === 'Caution') return pick({ en: 'Caution', hi: 'सावधानी', or: 'ସତର୍କ' });
-    return pick({ en: 'Avoid', hi: 'त्याज्य', or: 'ବର୍ଜନୀୟ' });
-  };
+  const ratingLabel = (r: keyof typeof DAY_CLASS) => DAY_CLASS[r][langKey];
 
   const q = query.trim().toLowerCase();
   const list = data.days.filter(d => {
@@ -130,17 +121,17 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
               <CalendarDays className="w-5 h-5 text-dj-accent" />
               <span>
                 {pick({
-                  en: `${selectedYear} Complete Day-by-Day Varshaphala (365 Days)`,
-                  hi: `सन् ${formatNumber(selectedYear)} — संपूर्ण ३६५-दिन वार्षिक भविष्यफल`,
-                  or: `ସନ୍ ${formatNumber(selectedYear)} — ସମ୍ପୂର୍ଣ୍ଣ ୩୬୫-ଦିନ ବାର୍ଷିକ ଫଳାଫଳ`,
+                  en: `${selectedYear}: the 365 days, one by one`,
+                  hi: `सन् ${formatNumber(selectedYear)}: ३६५ दिन, एक-एक करके`,
+                  or: `ସନ୍ ${formatNumber(selectedYear)}: ୩୬୫ ଦିନ, ଗୋଟିଏ ପରେ ଗୋଟିଏ`,
                 })}
               </span>
             </h3>
             <p className="text-[0.6875rem] text-dj-muted mt-0.5">
               {pick({
-                en: 'Select any year (1900–2150) for Tajika Muntha, Guru/Shani transits, daily dress color, Abhijit Muhurta, Do/Avoid & remedies.',
-                hi: '१९००–२१५० तक कोई भी वर्ष चुनें: मुंथा फल, गुरु-शनि गोचर, शुभ रंग, अभिजित् मुहूर्त, क्या करें/न करें व उपाय।',
-                or: '୧୯୦୦–୨୧୫୦ ମଧ୍ୟରେ ଯେକୌଣସି ବର୍ଷ ବାଛନ୍ତୁ: ତାଜିକ ମୁନ୍ଥା, ଗୁରୁ-ଶନି ଗୋଚର, ଶୁଭ ରଙ୍ଗ, ଅଭିଜିତ୍ ଓ ଦୈନିକ କର୍ମ।',
+                en: 'Pick a year (1900–2150): Muntha, Guru and Shani, and for each day the Tara, Moon, Tithi and Abhijit time.',
+                hi: '१९००–२१५० तक कोई भी वर्ष चुनें: मुंथा, गुरु-शनि, और हर दिन का तारा, चंद्र, तिथि व अभिजित् समय।',
+                or: '୧୯୦୦–୨୧୫୦ ମଧ୍ୟରେ ଯେକୌଣସି ବର୍ଷ ବାଛନ୍ତୁ: ମୁନ୍ଥା, ଗୁରୁ-ଶନି, ଏବଂ ପ୍ରତିଦିନର ତାରା, ଚନ୍ଦ୍ର, ତିଥି ଓ ଅଭିଜିତ୍ ସମୟ।',
               })}
             </p>
           </div>
@@ -176,7 +167,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
               <span>
                 {pick({
                   en: `Tajika Muntha: ${tRashi(tajika.munthaSign)} (${formatHouseOrdinal(tajika.munthaHouseFromLagna, 'en')} House · Lord ${tGraha(tajika.munthaLord)})`,
-                  hi: `ताजिक मुंथा: ${tRashi(tajika.munthaSign)} (${formatHouseOrdinal(tajika.munthaHouseFromLagna, 'hi')} भाव · स्वामी ${tGraha(tajika.munthaLord)})`,
+                  hi: `ताजिक मुंथा: ${tRashi(tajika.munthaSign)} (${formatNumber(formatHouseOrdinal(tajika.munthaHouseFromLagna, 'hi'))} भाव · स्वामी ${tGraha(tajika.munthaLord)})`,
                   or: `ତାଜିକ ମୁନ୍ଥା: ${tRashi(tajika.munthaSign)} (${formatHouseOrdinal(tajika.munthaHouseFromLagna, 'or')} ଭାବ · ସ୍ୱାମୀ ${tGraha(tajika.munthaLord)})`,
                 })}
               </span>
@@ -195,7 +186,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
                 }`}
               >
                 <div className="font-black text-dj-accent">{tGraha(tr.planet)} · {tRashi(tr.transitSign)}</div>
-                <div className="mt-0.5">{tr.verdict[langKey]}</div>
+                <div className="mt-0.5">{formatNumber(tr.verdict[langKey])}</div>
               </div>
             ))}
           </div>
@@ -217,22 +208,23 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
               className={`min-h-[2.75rem] rounded-xl border border-dj-line/70 bg-dj-surface/75 px-1 py-1.5 text-center cursor-pointer hover:border-dj-accent/50 transition-colors ${filter === k ? 'ring-2 ring-dj-accent/70' : ''}`}
             >
               <div className={`text-base font-black leading-tight ${c}`}>{formatNumber(v)}</div>
-              <div className="truncate text-[0.6875rem] text-dj-muted font-bold">{ratingLabel(k)}</div>
+              <div className="text-[0.6875rem] leading-tight text-dj-muted font-bold">{ratingLabel(k)}</div>
             </button>
           ))}
         </div>
         <div className="flex flex-wrap gap-2 mt-3 text-[0.6875rem]">
           <span className="px-2.5 py-1 rounded-full bg-dj-surface-2 border border-dj-line text-dj-muted flex items-center gap-1">
             <TrendingUp className="w-3 h-3 text-dj-good shrink-0" />
-            {pick({ en: 'Best Months', hi: 'श्रेष्ठ मास', or: 'ଶ୍ରେଷ୍ଠ ମାସ' })}: {data.bestMonths.map(m => formatYmMonth(m.month)).join(' • ')}
+            {pick({ en: 'Most days with all three good', hi: 'तीनों शुभ वाले सबसे अधिक दिन', or: 'ତିନୋଟି ଶୁଭ ଥିବା ସର୍ବାଧିକ ଦିନ' })}: {data.bestMonths.map(m => `${formatYmMonth(m.month)} (${formatNumber(m.goodDays)})`).join(' • ')}
           </span>
-          <span className="px-2.5 py-1 rounded-full bg-dj-surface-2 border border-dj-line text-dj-muted flex items-center gap-1">
-            <Star className="w-3 h-3 text-dj-accent shrink-0" />
-            {todayDayEntry
-              ? `${pick({ en: 'Today', hi: 'आज', or: 'ଆଜି' })}: ${formatNumber(todayDayEntry.score)}/${formatNumber(100)}`
-              : `${pick({ en: `${selectedYear} Avg`, hi: `${formatNumber(selectedYear)} औसत`, or: `${formatNumber(selectedYear)} ହାରାହାରି` })}: ${formatNumber(yearAvgScore)}/${formatNumber(100)}`}
-          </span>
+          {todayDayEntry && (
+            <span className="px-2.5 py-1 rounded-full bg-dj-surface-2 border border-dj-line text-dj-muted flex items-center gap-1">
+              <Star className="w-3 h-3 text-dj-accent shrink-0" />
+              {pick({ en: 'Today', hi: 'आज', or: 'ଆଜି' })}: {ratingLabel(todayDayEntry.rating)}
+            </span>
+          )}
         </div>
+        <p className="text-[0.75rem] leading-snug text-dj-muted">{formatNumber(DAY_COUNT_NOTE[langKey])}</p>
       </div>
 
       <div className="relative">
@@ -271,7 +263,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
                   <span className={`inline-block text-[0.6875rem] font-black px-2 py-px rounded-full border ${colorOf(d.rating)}`}>{ratingLabel(d.rating)}</span>
                   <span className="block truncate text-xs text-dj-muted mt-0.5">{dayLine(d.detail[language])}</span>
                 </span>
-                <span className="shrink-0 text-sm font-black text-dj-accent">{formatNumber(d.score)}</span>
+                <span className="shrink-0 text-sm font-black text-dj-accent">{formatNumber(`${d.goodCount}/3`)}</span>
               </button>
             ),
           }))}
@@ -286,42 +278,38 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
         onClose={() => setOpenDate(null)}
         backKey="kundali-year-day"
         testId="kundali-year-day-sheet"
-        title={openDay ? `${dayLabel(openDay.dateStr)} ${formatNumber(selectedYear)} • ${ratingLabel(openDay.rating)} ${formatNumber(openDay.score)}/${formatNumber(100)}` : ''}
+        title={openDay ? `${dayLabel(openDay.dateStr)} ${formatNumber(selectedYear)} • ${ratingLabel(openDay.rating)}` : ''}
         closeLabel={pick({ en: 'Close', hi: 'बंद करें', or: 'ବନ୍ଦ କରନ୍ତୁ' })}
       >
         {openDay && (
           <div data-testid="kundali-year-day-detail" className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                 <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
-                  <div className="font-bold text-dj-text mb-1">📜 {pick({ en: 'Summary', hi: 'विवरण', or: 'ବିବରଣୀ' })}</div>
-                  <div className="text-dj-muted">{openDay.detail[language]}</div>
+                  <div className="font-bold text-dj-text mb-1">{pick({ en: 'Dasha', hi: 'दशा', or: 'ଦଶା' })}</div>
+                  <div className="text-dj-muted">{formatNumber(openDay.dashaFact[language])}</div>
                 </div>
                 <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
-                  <div className="font-bold text-dj-text mb-1">💼 {pick({ en: 'Career', hi: 'कर्मक्षेत्र', or: 'କର୍ମକ୍ଷେତ୍ର' })}</div>
-                  <div className="text-dj-muted">{openDay.career[language]}</div>
+                  <div className="font-bold text-dj-text mb-1">{pick({ en: 'Tara', hi: 'तारा', or: 'ତାରା' })}</div>
+                  <div className="text-dj-muted">{formatNumber(openDay.taraFact[language])}</div>
                 </div>
                 <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
-                  <div className="font-bold text-dj-text mb-1">💰 {pick({ en: 'Wealth', hi: 'धन-लाभ', or: 'ଧନ-ଲାଭ' })}</div>
-                  <div className="text-dj-muted">{openDay.wealth[language]}</div>
+                  <div className="font-bold text-dj-text mb-1">{pick({ en: 'Moon', hi: 'चंद्र बल', or: 'ଚନ୍ଦ୍ର ବଳ' })}</div>
+                  <div className="text-dj-muted">{formatNumber(openDay.moonFact[language])}</div>
                 </div>
                 <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
-                  <div className="font-bold text-dj-text mb-1">🧘 {pick({ en: 'Health', hi: 'स्वास्थ्य', or: 'ସ୍ୱାସ୍ଥ୍ୟ' })}</div>
-                  <div className="text-dj-muted">{openDay.health[language]}</div>
-                </div>
-                <div className="rounded-xl bg-dj-surface-2/65 border border-dj-line p-2.5">
-                  <div className="font-bold text-dj-text mb-1">❤️ {pick({ en: 'Relations', hi: 'संबंध', or: 'ସମ୍ପର୍କ' })}</div>
-                  <div className="text-dj-muted">{openDay.relation[language]}</div>
+                  <div className="font-bold text-dj-text mb-1">{pick({ en: 'Tithi', hi: 'तिथि', or: 'ତିଥି' })}</div>
+                  <div className="text-dj-muted">{formatNumber(openDay.tithiFact[language])}</div>
                 </div>
                 <div className="rounded-xl bg-dj-good/10 border border-dj-good/35 p-2.5">
                   <div className="font-bold text-dj-good mb-1 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> {pick({ en: 'Do Today', hi: 'आज क्या करें', or: 'ଆଜି କ’ଣ କରିବେ' })}
+                    <CheckCircle2 className="w-3.5 h-3.5" /> {pick({ en: 'Taken as good', hi: 'क्या शुभ माना जाता है', or: 'କ’ଣ ଶୁଭ ମାନନ୍ତି' })}
                   </div>
-                  <div className="text-dj-text">{openDay.whatToDo[langKey]}</div>
+                  <div className="text-dj-text">{formatNumber(openDay.whatToDo[langKey])}</div>
                 </div>
                 <div className="rounded-xl bg-dj-bad/10 border border-dj-bad/35 p-2.5">
                   <div className="font-bold text-dj-bad mb-1 flex items-center gap-1">
-                    <XCircle className="w-3.5 h-3.5" /> {pick({ en: 'Avoid Today', hi: 'क्या टालें', or: 'କ’ଣ ଟାଳିବେ' })}
+                    <XCircle className="w-3.5 h-3.5" /> {pick({ en: 'Put off', hi: 'क्या टालते हैं', or: 'କ’ଣ ଟାଳନ୍ତି' })}
                   </div>
-                  <div className="text-dj-text">{openDay.whatToAvoid[langKey]}</div>
+                  <div className="text-dj-text">{formatNumber(openDay.whatToAvoid[langKey])}</div>
                 </div>
                 <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[0.6875rem]">
                   <div className="rounded-xl bg-dj-surface-2/90 border border-dj-line px-2.5 py-2 flex items-center gap-1.5">
@@ -340,16 +328,17 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
                 </div>
                 <div className="sm:col-span-2 rounded-xl bg-dj-accent/10 border border-dj-accent/30 p-2.5">
                   <div className="font-bold text-dj-accent mb-1 flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5" /> {pick({ en: 'Remedy & Guidance', hi: 'उपाय व मंत्र', or: 'ଉପଚାର ଓ ମନ୍ତ୍ର' })}
+                    <Sparkles className="w-3.5 h-3.5" /> {pick({ en: 'Worship by tradition', hi: 'परंपरा की पूजा', or: 'ପରମ୍ପରାର ପୂଜା' })}
                   </div>
                   <div className="text-dj-text">{openDay.remedy[langKey]}</div>
                 </div>
+                <p className="sm:col-span-2 text-[0.75rem] leading-snug text-dj-muted">{formatNumber(DAY_COUNT_NOTE[langKey])}</p>
                 <div className="sm:col-span-2 text-[0.6875rem] text-dj-muted">
                   {pick({ en: 'Dasha', hi: 'दशा', or: 'ଦଶା' })}: {tGraha(openDay.maha)} / {tGraha(openDay.antar)} / {tGraha(openDay.prat)} •{' '}
                   {pick({ en: 'Nakshatra', hi: 'नक्षत्र', or: 'ନକ୍ଷତ୍ର' })}: {tNakshatra(openDay.nakshatra)} •{' '}
                   {pick({
                     en: `Moon in ${formatHouseOrdinal(openDay.chandraHouse, 'en')} from natal`,
-                    hi: `जन्म राशि से ${formatHouseOrdinal(openDay.chandraHouse, 'hi')} चंद्र`,
+                    hi: `जन्म राशि से ${formatNumber(formatHouseOrdinal(openDay.chandraHouse, 'hi'))} चंद्र`,
                     or: `ଜନ୍ମ ରାଶିରୁ ${formatHouseOrdinal(openDay.chandraHouse, 'or')} ଚନ୍ଦ୍ର`
                   })}
                 </div>

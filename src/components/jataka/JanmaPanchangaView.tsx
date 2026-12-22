@@ -12,7 +12,7 @@ const VALID_PLANETS: Set<string> = new Set([
 ]);
 
 export const JanmaPanchangaView: React.FC<Props> = ({ janmaPanchanga }) => {
-  const { language, tGraha } = useI18n();
+  const { language, tGraha, formatNumber } = useI18n();
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[language] || obj.or;
 
   const pillars = [
@@ -54,16 +54,16 @@ export const JanmaPanchangaView: React.FC<Props> = ({ janmaPanchanga }) => {
         <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
           <BookOpen className="w-5 h-5 text-dj-accent" />
           <span>{pick({
-            en: 'Janma Panchanga: 5 Primordial Birth Pillars',
-            hi: 'जन्म पंचांग: पंचतत्त्व जन्म स्तंभ',
-            or: 'ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ: ପଞ୍ଚତତ୍ତ୍ୱ ଜନ୍ମ ସ୍ତମ୍ଭ'
+            en: 'Birth Panchang: the five limbs',
+            hi: 'जन्म पंचांग: पाँच अंग',
+            or: 'ଜନ୍ମ ପଞ୍ଚାଙ୍ଗ: ପାଞ୍ଚ ଅଙ୍ଗ'
           })}</span>
         </h3>
         <p className="text-xs text-dj-muted mt-1">
           {pick({
-            en: 'The 5 classical Vedic limbs of time at birth shaping vitality, temperament, and fortune.',
-            hi: 'जन्म के समय के ५ वैदिक पंचांग अंग जो प्राणशक्ति, मानसिकता और भाग्य को आकार देते हैं।',
-            or: 'ଜନ୍ମ ସମୟର ୫ଟି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ ଅଙ୍ଗ ଯାହା ପ୍ରାଣଶକ୍ତି, ମାନସିକତା ଓ ଭାଗ୍ୟକୁ ଗଢ଼ିଥାଏ।'
+            en: 'What each limb was at the moment of birth, its lord, and the element tradition ties to it.',
+            hi: 'जन्म के क्षण हर अंग क्या था, उसका स्वामी, और वह तत्त्व जिससे परंपरा उसे जोड़ती है।',
+            or: 'ଜନ୍ମ ମୁହୂର୍ତ୍ତରେ ପ୍ରତ୍ୟେକ ଅଙ୍ଗ କ’ଣ ଥିଲା, ତାହାର ସ୍ୱାମୀ, ଏବଂ ପରମ୍ପରା ଯେଉଁ ତତ୍ତ୍ୱ ସହ ଯୋଡ଼େ।'
           })}
         </p>
       </div>
@@ -101,7 +101,7 @@ export const JanmaPanchangaView: React.FC<Props> = ({ janmaPanchanga }) => {
                 </div>
 
                 <p className="text-xs text-dj-muted leading-relaxed border-t border-dj-line/80 pt-2">
-                  {item.pillar.significance[language]}
+                  {formatNumber(item.pillar.significance[language])}
                 </p>
               </div>
             </div>
@@ -112,10 +112,10 @@ export const JanmaPanchangaView: React.FC<Props> = ({ janmaPanchanga }) => {
       <div className="bg-gradient-to-r from-dj-surface/90 via-dj-surface-2 to-dj-surface/90 border border-dj-accent/30 rounded-2xl p-4 sm:p-5 space-y-2">
         <h4 className="text-xs font-bold text-dj-accent uppercase tracking-wider flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-dj-accent" />
-          <span>{pick({ en: 'Pancha-Mahabhuta Elemental Balance', hi: 'पंचमहाभूत तत्त्व संतुलन', or: 'ପଞ୍ଚମହାଭୂତ ତତ୍ତ୍ୱ ସନ୍ତୁଳନ' })}</span>
+          <span>{pick({ en: 'The four elements in the chart', hi: 'कुंडली में चार तत्त्व', or: 'କୁଣ୍ଡଳୀରେ ଚାରି ତତ୍ତ୍ୱ' })}</span>
         </h4>
         <p className="text-xs text-dj-muted leading-relaxed">
-          {janmaPanchanga.elementalBalance.summary[language]}
+          {formatNumber(janmaPanchanga.elementalBalance.summary[language])}
         </p>
       </div>
     </div>

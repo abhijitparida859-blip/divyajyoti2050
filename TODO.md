@@ -37,6 +37,14 @@ The new Panchang first screen "Jeevant Aakash" is built on `feature/panjika-sky`
 Before launch: find the source and licence of the 22 state photos in `public/textures/shrines` that name none (3D temple), or replace them.
 
 ## Order of work (owner's yes, 20 Dec 2026)
+
+**LOCATION: checked deeply on `feature/location-check` (22 Dec 2026), waiting for the owner's merge yes.** PIN points, districts, search, GPS names, first launch,
+travel notice, birth place in Kundali and Milan, births abroad. Still to do: GPS on a real phone, outdoors and in a village (owner). About 8,000 post offices have no point of their own in any
+free source: they stand at the middle of the neighbouring PINs or of the district and the list says so.
+Kundali design: "Janm ka Aakash" is built on `feature/kundali-design`, "Ratna Mandal" (page, 22 tools, PDF cover) on `feature/kundali-ratna`, "Chitrit Patrika" on `feature/kundali-patrika` (holds all three looks). Not merged yet.
+The big honest Kundali book is built on `feature/kundali-maha-granth` (22 Dec 2026, 38 pages, every reading with chapter, verse and page; Shadbala corrected after a printed example). **Price: Rs 199 (owner, 22 Dec 2026); not built, payment comes after all prices are decided.** Shubh Sandesh was put in order after it (branch `feature/shubh-sandesh-order`, 22 Dec 2026). Then Location (done). Next: page designs, Kundali Milan first.
+Support the app (donation by UPI): built on `feature/sahyog`, hidden until the owner gives a UPI ID and the name their bank shows (`src/core/support/support.ts`).
+Print calendar photo focus: on `feature/print-photo-focus`, waiting for the owner's merge yes.
 1. Kundali Milan into `main` (needs the owner's separate yes). 2. Android 16 and Play Billing 8 (item 8
 below). 3. Closed test with 12 people, started by the owner. 4. Calendar page. 5. Kundali page.
 6. Planner, then Services. 7. Wedding card and video. 8. All prices and ad places built at once, PRO
@@ -113,6 +121,16 @@ One page is finished before the next begins. Details of each piece are in the li
    - Print for a shop or agent: ₹99 for 5 calendars, never for an ad; the page with the sample stamp is free to see.
    - Never an ad on the month page, the day card or in puja. The full-screen ad when the Calendar opens (`calendar_open`
      in `OdiaCalendarView.tsx`, off now) is taken out when prices are built.
+   **Kundali page: prices and ad places decided by the owner, 22 Dec 2026 (not built; all prices are built at once).**
+   - Free: the whole Kundali on screen, all 22 tools, the three looks, 3D, the WhatsApp card with the app name. One rewarded ad = one short PDF (6 pages).
+   - One person: year book ₹99, whole-life book ₹149, both ₹199. The same person's book again, or with a corrected name, date or time, costs nothing.
+   - Family pack ₹499: both books for 5 people, 1 year, no ads on this page.
+   - Pandit pass for Kundali (no limit, own name / logo / QR): ₹199 to try (5 books), ₹399 for 1 month, ₹999 for 3, ₹1,799 for 6, ₹2,999 for a year.
+     It is separate from the Milan pandit pass: neither opens the other page.
+   - Both pages together for a pandit: ₹599 for 1 month, ₹1,499 for 3, ₹2,699 for 6, ₹4,499 for a year.
+   - Ads: one strip at the very bottom of the first page and one under "Year ahead". Never on the birth form, remedies, 3D or the PDF; no full-screen ad.
+   - Market, read 22 Dec 2026: OnlineJyotish ₹599, AstroSight ₹499, Astro Arun Pandit ₹299, Ishvaram ₹299 for one person; AstroSage Dhruv ₹999 + GST a month for pandits.
+     Owner's rule: below the market, but not by much.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
 5. **Screenshot block**: suggested only on paid pages (Android `FLAG_SECURE`), not app-wide. The

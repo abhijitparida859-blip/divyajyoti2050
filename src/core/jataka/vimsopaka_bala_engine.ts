@@ -1,5 +1,6 @@
 import { PlanetName, PlanetPosition, VargaType, VargaInfo, VimsopakaBalaData, PlanetVimsopaka, ShadbalaSummary } from '../../types/jataka';
 import { evaluatePlanetSignDignity } from './jataka_localization';
+import { relationToSignLord } from './shadbala_engine';
 
 const VARGA_WEIGHTS: Record<VargaType, number> = {
   D1: 3.5,
@@ -20,15 +21,11 @@ const VARGA_WEIGHTS: Record<VargaType, number> = {
   D60: 4.0
 };
 
-// Parashari Vimsopaka ratio per Varga dignity (20/20 = 1.0, 18 = 0.9, 15 = 0.75, 10 = 0.5, 5 = 0.25, 2 = 0.1)
-const DIGNITY_TO_VIM_RATIO: Record<PlanetPosition['dignity'], number> = {
-  Exalted: 1.0,
-  Moolatrikona: 1.0,
-  Own: 1.0,
-  Friendly: 0.75,
-  Neutral: 0.5,
-  Enemy: 0.25,
-  Debilitated: 0.1
+// Points of 20 in one varga (Brihat Parashara Hora Shastra 7.21-25): own 20, great friend 18, friend 15,
+// neutral 10, enemy 7, great enemy 5. Exaltation counts in full (7.9-12). The friendship is the
+// five-fold one of this chart.
+const VARGA_POINTS: Record<ReturnType<typeof relationToSignLord>, number> = {
+  own: 20, adhiMitra: 18, mitra: 15, sama: 10, shatru: 7, adhiShatru: 5
 };
 
 // Planetary Exaltation Degrees
@@ -47,7 +44,8 @@ const EXALTATION_DEGREES: Record<PlanetName, number> = {
 export function calculateVimsopakaBala(
   typedPlanets: Record<PlanetName, PlanetPosition>,
   vargas: Record<VargaType, VargaInfo>,
-  shadbala?: ShadbalaSummary
+  shadbala: ShadbalaSummary,
+  ayanamsha: number
 ): VimsopakaBalaData {
   const planets: Record<PlanetName, PlanetVimsopaka> = {} as Record<PlanetName, PlanetVimsopaka>;
 
@@ -81,30 +79,27 @@ export function calculateVimsopakaBala(
         }
       }
 
-      const vargaDignity = evaluatePlanetSignDignity(
-        pName,
-        vargaSignIdx,
-        vType === 'D1' ? p.degreeInSign : undefined
-      );
-      const dignityRatio = DIGNITY_TO_VIM_RATIO[vargaDignity] ?? 0.5;
-      weightedPoints += weight * dignityRatio;
+      const exalted = evaluatePlanetSignDignity(pName, vargaSignIdx) === 'Exalted';
+      const relation = relationToSignLord(pName, vargaSignIdx, (q) => typedPlanets[q].signIndex);
+      weightedPoints += (weight * (exalted ? 20 : VARGA_POINTS[relation])) / 20;
     });
 
     const vimsopakaScore = Math.round(weightedPoints * 10) / 10;
 
     // Grade
-    let vimsopakaGrade: 'Purna' | 'Uttama' | 'Madhyama' | 'Heena' = 'Madhyama';
-    let gradeName = { en: 'Madhyama (Moderate 8-12)', hi: 'मध्यम बल (8-12)', or: 'ମଧ୍ୟମ ବଳ (୮-୧୨)' };
+    let vimsopakaGrade: PlanetVimsopaka['vimsopakaGrade'] = 'Madhyama';
+    let gradeName = { en: 'Medium', hi: 'मध्यम', or: 'ମଧ୍ୟମ' };
 
-    if (vimsopakaScore >= 16) {
+    // Above 15 wholly good, up to 15 middling, up to 10 a little, below 5 none (7.26-27)
+    if (vimsopakaScore > 15) {
       vimsopakaGrade = 'Purna';
-      gradeName = { en: 'Purna Bala (Exceptional 16-20)', hi: 'पूर्ण बल (अति श्रेष्ठ 16-20)', or: 'ପୂର୍ଣ୍ଣ ବଳ (ଅତି ଉତ୍କୃଷ୍ଟ ୧୬-୨୦)' };
-    } else if (vimsopakaScore >= 12) {
-      vimsopakaGrade = 'Uttama';
-      gradeName = { en: 'Uttama Bala (Strong 12-16)', hi: 'उत्तम बल (प्रबल 12-16)', or: 'ଉତ୍ତମ ବଳ (ପ୍ରବଳ ୧୨-୧୬)' };
-    } else if (vimsopakaScore < 8) {
+      gradeName = { en: 'Full', hi: 'पूर्ण', or: 'ପୂର୍ଣ୍ଣ' };
+    } else if (vimsopakaScore < 5) {
       vimsopakaGrade = 'Heena';
-      gradeName = { en: 'Heena Bala (Delicate < 8)', hi: 'हीन बल (संवेदनशील < 8)', or: 'ହୀନ ବଳ (ସମ୍ବେଦନଶୀଳ < ୮)' };
+      gradeName = { en: 'Very low', hi: 'बहुत कम', or: 'ବହୁତ କମ୍' };
+    } else if (vimsopakaScore <= 10) {
+      vimsopakaGrade = 'Alpa';
+      gradeName = { en: 'Low', hi: 'कम', or: 'କମ୍' };
     }
 
     // Ishta & Kashta Phala calculation (0 to 60)
@@ -115,31 +110,31 @@ export function calculateVimsopakaBala(
     const effectiveDist = distFromDebil > 180 ? 360 - distFromDebil : distFromDebil;
     const uchchaBala = (effectiveDist / 180) * 60; // 0 to 60
 
-    // 2. Real Chesta Bala from Shadbala (or solar elongation fallback for Rahu/Ketu)
-    let chestaBala = shadbala?.planets?.[pName]?.chestaBala;
-    if (chestaBala === undefined) {
-      const sunDist = Math.abs((p.longitude - sunLon + 360) % 360);
-      const effSunDist = sunDist > 180 ? 360 - sunDist : sunDist;
-      chestaBala = p.isRetrograde ? 54 : Math.round((effSunDist / 180) * 45 + 15);
-    }
-    chestaBala = Math.max(0, Math.min(60, chestaBala));
+    // 2. Chesta: from the Shadbala for Mars to Saturn; for the Sun the arc of (tropical Sun + 3 signs)
+    // and for the Moon her distance from the Sun (Brihat Parashara Hora Shastra 28.3-4).
+    const third = (deg: number) => { const d = ((deg % 360) + 360) % 360; return (d > 180 ? 360 - d : d) / 3; };
+    const chestaBala = pName === 'Surya' ? third(p.longitude + ayanamsha + 90)
+      : pName === 'Chandra' ? third(p.longitude - sunLon)
+      : shadbala.planets[pName]?.parts.chesta ?? 0;
 
-    // Parashari formula: Ishta = sqrt(Uchcha * Chesta), Kashta = sqrt((60 - Uchcha) * (60 - Chesta))
-    const ishtaPhala = Math.round(Math.sqrt(Math.max(0, uchchaBala * chestaBala)) * 10) / 10;
-    const kashtaPhala = Math.round(Math.sqrt(Math.max(0, (60 - uchchaBala) * (60 - chestaBala))) * 10) / 10;
+    // Ishta = half the sum of the two, Kashta = what is left of 60 (28.5-6)
+    const ishtaPhala = Math.round(((uchchaBala + chestaBala) / 2) * 10) / 10;
+    const kashtaPhala = Math.round((60 - ishtaPhala) * 10) / 10;
 
-    let sigEn = `Vimsopaka score is ${vimsopakaScore}/20 (${gradeName.en}). `;
-    let sigHi = `विंशोपक बल ${vimsopakaScore}/20 (${gradeName.hi}) है। `;
-    let sigOr = `ବିଂଶୋପକ ବଳ ${vimsopakaScore}/20 (${gradeName.or}) ଅଟେ। `;
-
-    if (ishtaPhala >= kashtaPhala) {
-      sigEn += `Ishta Phala (${ishtaPhala}) surpasses Kashta Phala (${kashtaPhala}), ensuring benevolent and dignified rewards.`;
-      sigHi += `इष्ट फल (${ishtaPhala}) कष्ट फल (${kashtaPhala}) से अधिक होने के कारण यह ग्रह अपनी दशा में शुभ और सुखद परिणाम देगा।`;
-      sigOr += `ଇଷ୍ଟ ଫଳ (${ishtaPhala}) କଷ୍ଟ ଫଳ (${kashtaPhala}) ଠାରୁ ଅଧିକ ଥିବାରୁ ଏହି ଗ୍ରହ ନିଜ ଦଶାରେ ଶୁଭ ଓ ସୁଖମୟ ଫଳ ପ୍ରଦାନ କରିବେ।`;
+    // Ishta and Kashta come from Uchcha and Chesta Bala, which the books give for the seven planets only.
+    const node = pName === 'Rahu' || pName === 'Ketu';
+    let sigEn = `Vimsopaka Bala ${vimsopakaScore} of 20: ${gradeName.en}.`;
+    let sigHi = `विंशोपक बल 20 में से ${vimsopakaScore}: ${gradeName.hi}।`;
+    let sigOr = `ବିଂଶୋପକ ବଳ 20ରୁ ${vimsopakaScore}: ${gradeName.or}।`;
+    if (!node) {
+      const more = ishtaPhala >= kashtaPhala;
+      sigEn += more ? ' Ishta is more than Kashta: tradition calls the dasha of such a planet easier.' : ' Kashta is more than Ishta: tradition calls the dasha of such a planet one of effort and patience.';
+      sigHi += more ? ' इष्ट, कष्ट से अधिक है: परंपरा में ऐसे ग्रह की दशा सहज मानी जाती है।' : ' कष्ट, इष्ट से अधिक है: परंपरा में ऐसे ग्रह की दशा परिश्रम और धैर्य की मानी जाती है।';
+      sigOr += more ? ' ଇଷ୍ଟ, କଷ୍ଟଠାରୁ ଅଧିକ: ପରମ୍ପରାରେ ଏପରି ଗ୍ରହର ଦଶା ସହଜ ମାନନ୍ତି।' : ' କଷ୍ଟ, ଇଷ୍ଟଠାରୁ ଅଧିକ: ପରମ୍ପରାରେ ଏପରି ଗ୍ରହର ଦଶା ପରିଶ୍ରମ ଓ ଧୈର୍ଯ୍ୟର ମାନନ୍ତି।';
     } else {
-      sigEn += `Kashta Phala (${kashtaPhala}) exceeds Ishta Phala (${ishtaPhala}), indicating fruition arrives through disciplined efforts.`;
-      sigHi += `कष्ट फल (${kashtaPhala}) इष्ट फल (${ishtaPhala}) से अधिक है, अतः धैर्य और नियमित साधना से सफलता प्राप्त होगी।`;
-      sigOr += `କଷ୍ଟ ଫଳ (${kashtaPhala}) ଇଷ୍ଟ ଫଳ (${ishtaPhala}) ଠାରୁ ଅଧିକ ଥିବାରୁ ନିରନ୍ତର ଧୈର୍ଯ୍ୟ ଓ ଉପାୟ ଦ୍ୱାରା କାର୍ଯ୍ୟ ସିଦ୍ଧି ହେବ।`;
+      sigEn += ' Ishta and Kashta are worked out for the seven planets only.';
+      sigHi += ' इष्ट और कष्ट केवल सात ग्रहों के निकाले जाते हैं।';
+      sigOr += ' ଇଷ୍ଟ ଓ କଷ୍ଟ କେବଳ ସାତ ଗ୍ରହଙ୍କର ବାହାର କରାଯାଏ।';
     }
 
     planets[pName] = {
@@ -156,11 +151,12 @@ export function calculateVimsopakaBala(
       }
     };
 
-    if (vimsopakaScore > highestVimScore) {
+    // The verses give points to the seven planets; Rahu and Ketu are never named the best.
+    if (!node && vimsopakaScore > highestVimScore) {
       highestVimScore = vimsopakaScore;
       highestVimPlanet = pName;
     }
-    if (ishtaPhala > highestIshtaScore) {
+    if (!node && ishtaPhala > highestIshtaScore) {
       highestIshtaScore = ishtaPhala;
       highestIshtaPlanet = pName;
     }
