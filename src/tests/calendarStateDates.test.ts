@@ -122,3 +122,33 @@ describe('good time that passes midnight', () => {
     });
   });
 });
+
+describe('modern days start in the year they began', () => {
+  const has = (state: string, id: string, iso: string) => festivalsOn(state, iso).some((f) => f.id === id);
+
+  it('no Independence Day, Republic Day or state day before its time', () => {
+    expect(has('Delhi', 'independence_day', '1946-08-15')).toBe(false);
+    expect(has('Delhi', 'independence_day', '1947-08-15')).toBe(true);
+    expect(has('Odisha', 'republic_day', '1949-01-26')).toBe(false);
+    expect(has('Odisha', 'republic_day', '1950-01-26')).toBe(true);
+    expect(has('Telangana', 'telangana_day', '2013-06-02')).toBe(false);
+    expect(has('Telangana', 'telangana_day', '2014-06-02')).toBe(true);
+    expect(has('Maharashtra', 'maharashtra_day', '1959-05-01')).toBe(false);
+    expect(has('Maharashtra', 'maharashtra_day', '1960-05-01')).toBe(true);
+  });
+
+  it('a year before 1950 has festivals but no government holiday mark', () => {
+    ['Odisha', 'Punjab'].forEach((st) => {
+      const list = festivalsOn(st, '1910-11-01');
+      expect(list.length, st).toBeGreaterThan(0);
+      expect(list.some((f) => f.isGovernmentHoliday), st).toBe(false);
+    });
+  });
+
+  it('banks close on the 2nd and 4th Saturday only since September 2015', () => {
+    const sat = (y: number, m: number, d: number) => calculateOdiaCalendarDay(new Date(y, m - 1, d), 19.81, 85.83).isSecondOrFourthSaturday;
+    expect(sat(2015, 8, 8)).toBe(false);
+    expect(sat(2015, 9, 12)).toBe(true);
+    expect(sat(2026, 12, 26)).toBe(true);
+  });
+});

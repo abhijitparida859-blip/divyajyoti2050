@@ -38,16 +38,20 @@ export interface MuhurtaRecommendation {
   tithiName: { en: string; hi: string; or: string };
   nakshatraIndex: number; // 0..26
   nakshatraName: { en: string; hi: string; or: string };
-  tarabalaGroup: number; // 1..9
-  tarabalaGood: boolean;
-  chandrabalaHouse: number; // 1..12
-  chandrabalaGood: boolean;
+  /** 1..9; left out when the birth Nakshatra is not known. */
+  tarabalaGroup?: number;
+  /** 1..12; left out when the birth Rashi is not known. */
+  chandrabalaHouse?: number;
   auspiciousWindow: string; // from the local sunrise: Choghadiya / Abhijit outside Rahu Kaal and Yamaganda, or the ceremony window
   /** Day of the month on which the window ends, when it runs past midnight. */
   windowEndDate?: number;
   /** The whole window is after midnight, not only its end. */
   windowAfterMidnight?: boolean;
   rahuKaal: string;
+  /** Rahu Kaal lies inside the good time and has to be left out of it. */
+  rahuInside: boolean;
+  sunrise: string;
+  sunset: string;
   shuddhiTag: { en: string; hi: string; or: string };
   reasons: { en: string; hi: string; or: string };
 }
@@ -106,8 +110,11 @@ const DAY_LIST_KIND: Partial<Record<MuhurtaEventType, SamskaraKind>> = {
 // Rikta tithis (4, 9, 14, 19, 24, 29) and Amavasya (30) avoided for auspicious starts
 const RIKTA_AND_AVOID_TITHIS = new Set([4, 9, 14, 19, 24, 29, 30]);
 
-// Auspicious Tarabala groups (1-based): 2=Sampat, 4=Kshema, 6=Sadhaka, 8=Mitra, 9=Parama-Mitra
+// Tarabala groups (1-based): 2=Sampat, 4=Kshema, 6=Sadhaka, 8=Mitra, 9=Parama-Mitra are good, 1=Janma is middling.
 const GOOD_TARAS = new Set([2, 4, 6, 8, 9]);
+/** Vipat, Pratyari, Vadha and the 8th / 12th Moon: such a time is never offered (same rule as coupleWeddingDays.ts). */
+const BAD_TARAS = new Set([3, 5, 7]);
+const BAD_CHANDRA_HOUSES = new Set([8, 12]);
 
 // Auspicious Chandrabala houses from Natal Moon
 const GOOD_CHANDRA_HOUSES = new Set([1, 2, 3, 5, 6, 7, 9, 10, 11]);
@@ -157,76 +164,38 @@ function angularDistDeg(a: number, b: number): number {
   return diff > 180 ? 360 - diff : diff;
 }
 
+interface DayTimes {
+  /** Good stretches of the day in the order they are preferred, minutes from midnight. */
+  slots: Array<[number, number]>;
+  rahu: [number, number];
+  rahuLabel: string;
+  sunrise: string;
+  sunset: string;
+}
+
 /**
- * Computes a 100% REAL location-accurate auspicious window from the day's actual
- * Sunrise, Sunset, Daytime Choghadiya (Amrita/Shubha/Labha), and Abhijit Muhurta,
- * strictly excluding local Rahu Kaal and Yamaganda! Zero hardcoded clock strings!
+ * The day at this place: the Amrita, Shubha and Labha Choghadiyas and Abhijit that touch neither
+ * Rahu Kaal nor Yamaganda. A day without one has no good time to offer.
  */
-function computeRealAuspiciousWindow(
-  civilParts: { year: number; month: number; day: number },
-  weekday: number,
-  lat: number,
-  lon: number
-): { windowLabel: string; rahuLabel: string } {
+function dayTimes(civilParts: { year: number; month: number; day: number }, weekday: number, lat: number, lon: number): DayTimes {
   const carrier = civilDate(civilParts.year, civilParts.month, civilParts.day);
   const sun = calculateSunTimes(carrier, lat, lon, IST_OFFSET_MINUTES);
   const muh = calculateMuhurtas(carrier, sun.sunrise, sun.sunset);
-
+  const span = (r: { start: string; end: string }): [number, number] => [parseClockMinutes(r.start), parseClockMinutes(r.end)];
   const sr = parseClockMinutes(sun.sunrise);
   const ss = parseClockMinutes(sun.sunset);
-  const rahuS = parseClockMinutes(muh.rahuKaal.start);
-  const rahuE = parseClockMinutes(muh.rahuKaal.end);
-  const yamaS = parseClockMinutes(muh.yamaganda.start);
-  const yamaE = parseClockMinutes(muh.yamaganda.end);
-
-  const overlapsBad = (a: number, b: number) => {
-    const rahuHit = rahuS >= 0 && rahuE >= 0 && Math.max(a, rahuS) < Math.min(b, rahuE);
-    const yamaHit = yamaS >= 0 && yamaE >= 0 && Math.max(a, yamaS) < Math.min(b, yamaE);
-    return rahuHit || yamaHit;
-  };
-
-  const rahuLabel = `${muh.rahuKaal.start} – ${muh.rahuKaal.end}`;
-
+  const rahu = span(muh.rahuKaal);
+  const bad = [rahu, span(muh.yamaganda)];
+  const clear = (a: number, b: number) => bad.every(([s, e]) => s < 0 || e < 0 || Math.max(a, s) >= Math.min(b, e));
+  const slots: Array<[number, number]> = [];
   if (sr > 0 && ss > sr) {
-    const chog = calculateChoghadiya(sr, ss, weekday, sr + 60);
-    // Prefer morning/midday Amrita, Shubha, or Labha Choghadiya free of Rahu & Yamaganda
-    const bestChog = chog.dayChoghadiya.find(
-      slot =>
-        (slot.nameKey === 'amrita' || slot.nameKey === 'shubha' || slot.nameKey === 'labha') &&
-        !overlapsBad(slot.startMinutes + 2, slot.endMinutes - 2)
-    );
-    if (bestChog) {
-      return {
-        windowLabel: `${fmtMins12h(bestChog.startMinutes)} – ${fmtMins12h(bestChog.endMinutes)}`,
-        rahuLabel,
-      };
+    for (const slot of calculateChoghadiya(sr, ss, weekday, sr + 60).dayChoghadiya) {
+      if (['amrita', 'shubha', 'labha'].includes(slot.nameKey) && clear(slot.startMinutes + 2, slot.endMinutes - 2)) slots.push([slot.startMinutes, slot.endMinutes]);
     }
-
-    // Next check Abhijit Muhurta if auspicious and Rahu-free
-    const abhS = parseClockMinutes(muh.abhijit.start);
-    const abhE = parseClockMinutes(muh.abhijit.end);
-    if (muh.abhijit.isAuspicious && abhS > 0 && abhE > abhS && !overlapsBad(abhS, abhE)) {
-      return {
-        windowLabel: `${muh.abhijit.start} – ${muh.abhijit.end}`,
-        rahuLabel,
-      };
-    }
-
-    // Fallback: slice first 90-minute clean daylight segment after sunrise outside Rahu & Yamaganda
-    for (let cursor = sr + 15; cursor + 60 <= ss; cursor += 30) {
-      if (!overlapsBad(cursor, cursor + 75)) {
-        return {
-          windowLabel: `${fmtMins12h(cursor)} – ${fmtMins12h(cursor + 75)}`,
-          rahuLabel,
-        };
-      }
-    }
+    const abhijit = span(muh.abhijit);
+    if (muh.abhijit.isAuspicious && abhijit[0] > 0 && clear(...abhijit)) slots.push(abhijit);
   }
-
-  return {
-    windowLabel: `${muh.abhijit.start} – ${muh.abhijit.end}`,
-    rahuLabel,
-  };
+  return { slots, rahu, rahuLabel: `${muh.rahuKaal.start} – ${muh.rahuKaal.end}`, sunrise: sun.sunrise, sunset: sun.sunset };
 }
 
 /**
@@ -257,9 +226,8 @@ export function ceremonyWindow(kind: SamskaraKind, dayCivil: { year: number; mon
 }
 
 /**
- * Scans future days using the authentic Panjika ephemeris engine against the user's
- * natal Nakshatra & Moon Sign (Tarabala + Chandrabala + Tithi + Vara + Nakshatra +
- * Kharmas + Guru/Shukra Udaya Shuddhi + Real Local Sunrise/Choghadiya Window).
+ * Scans the coming days with the Panjika engine for one kind of work and, when they are known,
+ * the user's birth Nakshatra and Moon sign (Tarabala, Chandrabala).
  */
 export function findPersonalMuhurtas(options: {
   eventType: MuhurtaEventType;
@@ -303,8 +271,38 @@ export function findPersonalMuhurtas(options: {
     const weekday = getCivilWeekday(dayCivil);
     const ceremony = dayListKind ? ceremonyWindow(dayListKind, dayCivil, weekday, lat, lon) : null;
     if (dayListKind && !ceremony) continue;
-    // A ceremony is judged in the middle of its own good window.
-    const dtIst = ceremony ? new Date((ceremony.from + ceremony.to) / 2) : istInstantFromMinutes(dayCivil, 9 * 60 + 30);
+    const midnight = istInstantFromMinutes(dayCivil, 0).getTime();
+    const minutesOf = (ms: number) => (ms - midnight) / 60000;
+    const times = dayTimes(dayCivil, weekday, lat, lon);
+    const suitsUser = (moonLon: number) => {
+      const moon = ((moonLon % 360) + 360) % 360;
+      const tara = typeof natalNakshatraIndex === 'number' ? ((Math.floor((moon * 27) / 360) - natalNakshatraIndex + 27) % 9) + 1 : 0;
+      const house = typeof natalMoonSignIndex === 'number' ? ((Math.floor(moon / 30) - natalMoonSignIndex + 12) % 12) + 1 : 0;
+      return !BAD_TARAS.has(tara) && !BAD_CHANDRA_HOUSES.has(house);
+    };
+    let win: [number, number] | undefined;
+    if (ceremony) {
+      win = [Math.ceil(minutesOf(ceremony.from)), Math.floor(minutesOf(ceremony.to))];
+      // The Moon can pass into the next nakshatra or sign inside the window: both ends must suit
+      if (![ceremony.from, ceremony.to].every((ms) => suitsUser(calculatePlanetaryPositions(new Date(ms)).moon))) continue;
+    } else {
+      // The first good stretch that keeps a favourable nakshatra and a clean Tithi, without Bhadra, from start to end
+      win = times.slots.find((slot) =>
+        [slot[0] + 1, slot[1] - 1].every((minute) => {
+          const at = istInstantFromMinutes(dayCivil, minute);
+          const q = calculatePanjika(at, lat, lon);
+          return (
+            favNaks.has((q.nakshatra.number || 1) - 1) &&
+            !RIKTA_AND_AVOID_TITHIS.has(q.tithi.number) &&
+            q.karana.nameKey !== 'Vishti' &&
+            suitsUser(calculatePlanetaryPositions(at).moon)
+          );
+        })
+      );
+      if (!win) continue;
+    }
+    // The day is judged in the middle of its own good time.
+    const dtIst = istInstantFromMinutes(dayCivil, (win[0] + win[1]) / 2);
     const p = calculatePanjika(dtIst, lat, lon);
     const planets = calculatePlanetaryPositions(dtIst);
     const tithiNum = p.tithi.number; // 1..30
@@ -324,24 +322,11 @@ export function findPersonalMuhurtas(options: {
     // 3. Panchaka caution on Griha Pravesh (last 5 Nakshatras 22..26 penalized heavily for housewarming)
     const isPanchaka = nakIdx >= 22;
 
-    // Tarabala (1..9) relative to native's Janma Nakshatra
-    let tarabalaGroup = 2;
-    let tarabalaGood = true;
-    if (typeof natalNakshatraIndex === 'number' && natalNakshatraIndex >= 0 && natalNakshatraIndex <= 26) {
-      const dist = (nakIdx - natalNakshatraIndex + 27) % 27;
-      tarabalaGroup = (dist % 9) + 1;
-      tarabalaGood = GOOD_TARAS.has(tarabalaGroup);
-    }
+    // Tarabala (1..9) and Chandrabala (1..12), only when the birth star or sign is known
+    const tarabalaGroup = typeof natalNakshatraIndex === 'number' ? ((nakIdx - natalNakshatraIndex + 27) % 9) + 1 : undefined;
+    const chandrabalaHouse = typeof natalMoonSignIndex === 'number' ? ((transitMoonSignIdx - natalMoonSignIndex + 12) % 12) + 1 : undefined;
 
-    // Chandrabala (1..12) relative to native's Janma Rashi
-    let chandrabalaHouse = 1;
-    let chandrabalaGood = true;
-    if (typeof natalMoonSignIndex === 'number' && natalMoonSignIndex >= 0 && natalMoonSignIndex <= 11) {
-      chandrabalaHouse = ((transitMoonSignIdx - natalMoonSignIndex + 12) % 12) + 1;
-      chandrabalaGood = GOOD_CHANDRA_HOUSES.has(chandrabalaHouse);
-    }
-
-    // Compute authentic composite Vedic Muhurta score (0..100)
+    // Points only put the days in order; what must not be was left out above
     let score = 46;
     if (favNaks.has(nakIdx)) score += 22;
     if (favDays.has(weekday)) score += 12;
@@ -358,12 +343,8 @@ export function findPersonalMuhurtas(options: {
       score -= 10;
     }
 
-    if (typeof natalNakshatraIndex === 'number') {
-      score += tarabalaGood ? 10 : -18;
-    }
-    if (typeof natalMoonSignIndex === 'number') {
-      score += chandrabalaGood ? 7 : -14;
-    }
+    if (tarabalaGroup) score += GOOD_TARAS.has(tarabalaGroup) ? 10 : -4;
+    if (chandrabalaHouse) score += GOOD_CHANDRA_HOUSES.has(chandrabalaHouse) ? 7 : -6;
 
     // Penalize Ashubha Yogas (Vyatipata=17, Vaidhriti=27, Vishkambha=1, Atiganda=6, Shula=9, Ganda=10, Vyaghata=13, Vajra=15, Parigha=19)
     const badYogaIndices = new Set([1, 6, 9, 10, 13, 15, 17, 19, 27]);
@@ -378,18 +359,10 @@ export function findPersonalMuhurtas(options: {
     const nakTri = NAKSHATRA_NAMES_TRILINGUAL[nakIdx] || { en: p.nakshatra.nameKey, hi: p.nakshatra.nameKey, or: p.nakshatra.nameKey };
     const tithiBaseKey = p.tithi.nameKey.replace(/^(Shukla|Krishna)\s+/i, '').trim();
     const tithiTri = TITHI_NAMES_TRILINGUAL[tithiBaseKey] || { en: p.tithi.nameKey, hi: p.tithi.nameKey, or: p.tithi.nameKey };
-    const taraTri = TARA_LABELS[tarabalaGroup] || TARA_LABELS[2];
+    const taraTri = tarabalaGroup ? TARA_LABELS[tarabalaGroup] : undefined;
 
-    const realWin = computeRealAuspiciousWindow(dayCivil, weekday, lat, lon);
-    let windowEndDate: number | undefined;
-    let windowAfterMidnight = false;
-    if (ceremony) {
-      const midnight = istInstantFromMinutes(dayCivil, 0).getTime();
-      const minutesOf = (ms: number) => (ms - midnight) / 60000;
-      realWin.windowLabel = `${fmtMins12h(Math.ceil(minutesOf(ceremony.from)))} – ${fmtMins12h(Math.floor(minutesOf(ceremony.to)))}`;
-      if (minutesOf(ceremony.to) > 1440) windowEndDate = addCivilDays(dayCivil, 1).day;
-      windowAfterMidnight = minutesOf(ceremony.from) >= 1440;
-    }
+    const windowEndDate = win[1] > 1440 ? addCivilDays(dayCivil, 1).day : undefined;
+    const windowAfterMidnight = win[0] >= 1440;
 
     // The window of a day list may hold Rahu Kaal (shown beside it): never call it Rahu-free.
     const shuddhiTag = dayListKind && !needsMajorSamskaraShuddhi
@@ -414,11 +387,13 @@ export function findPersonalMuhurtas(options: {
           or: 'ତିଥି-ନକ୍ଷତ୍ର ଶୁଦ୍ଧ • ରାହୁ-ମୁକ୍ତ',
         };
 
+    const good = favNaks.has(nakIdx);
     const reasons = {
-      en: `${favNaks.has(nakIdx) ? 'Favorable Nakshatra' : 'Balanced Nakshatra'} (${nakTri.en}) • ${taraTri.en} • Moon in House ${chandrabalaHouse}`,
-      hi: `${favNaks.has(nakIdx) ? 'शुभ नक्षत्र' : 'संतुलित नक्षत्र'} (${nakTri.hi}) • ${taraTri.hi} • चन्द्रबल भाव ${chandrabalaHouse}`,
-      or: `${favNaks.has(nakIdx) ? 'ଶୁଭ ନକ୍ଷତ୍ର' : 'ସନ୍ତୁଳିତ ନକ୍ଷତ୍ର'} (${nakTri.or}) • ${taraTri.or} • ଚନ୍ଦ୍ରବଳ ଭାବ ${chandrabalaHouse}`,
+      en: [`${good ? 'Good Nakshatra for this work' : 'Nakshatra'} (${nakTri.en})`, taraTri?.en, chandrabalaHouse && `Moon in house ${chandrabalaHouse} from your Rashi`],
+      hi: [`${good ? 'इस काम के लिए शुभ नक्षत्र' : 'नक्षत्र'} (${nakTri.hi})`, taraTri?.hi, chandrabalaHouse && `आपकी राशि से चंद्र भाव ${chandrabalaHouse}`],
+      or: [`${good ? 'ଏହି କାମ ପାଇଁ ଶୁଭ ନକ୍ଷତ୍ର' : 'ନକ୍ଷତ୍ର'} (${nakTri.or})`, taraTri?.or, chandrabalaHouse && `ଆପଣଙ୍କ ରାଶିରୁ ଚନ୍ଦ୍ର ଭାବ ${chandrabalaHouse}`],
     };
+    const line = (parts: Array<string | number | undefined>) => parts.filter(Boolean).join(' • ');
 
     candidates.push({
       dateStr: formatCivilYMD(dayCivil),
@@ -431,15 +406,16 @@ export function findPersonalMuhurtas(options: {
       nakshatraIndex: nakIdx,
       nakshatraName: nakTri,
       tarabalaGroup,
-      tarabalaGood,
       chandrabalaHouse,
-      chandrabalaGood,
-      auspiciousWindow: realWin.windowLabel,
+      auspiciousWindow: `${fmtMins12h(win[0])} – ${fmtMins12h(win[1])}`,
       windowEndDate,
       windowAfterMidnight,
-      rahuKaal: realWin.rahuLabel,
+      rahuKaal: times.rahuLabel,
+      rahuInside: Math.max(win[0], times.rahu[0]) < Math.min(win[1], times.rahu[1]),
+      sunrise: times.sunrise,
+      sunset: times.sunset,
       shuddhiTag,
-      reasons,
+      reasons: { en: line(reasons.en), hi: line(reasons.hi), or: line(reasons.or) },
     });
   }
 

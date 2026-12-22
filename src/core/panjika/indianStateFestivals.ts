@@ -2485,6 +2485,6 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
     festivals
   );
 
-  applyStateHolidayMarks(stateEn, festivals);
+  applyStateHolidayMarks(stateEn, festivals, ctx.localYear ?? 2000);
   return { sankrantiName, festivals, isApr1BankClosing };
 }

@@ -173,8 +173,8 @@ describe('Vedic Panjika Almanac Engine', () => {
     const { calculateOdiaCalendarDay, generateVedicSankalpa, ODISHA_CITIES } = await import('../core/panjika/odia_calendar_engine');
     const day = calculateOdiaCalendarDay(new Date('2026-09-15T06:00:00Z'), 19.8135, 85.8312);
     expect(day.sankalpa).toBeDefined();
-    expect(day.sankalpa!.sanskritMantra).toContain('ଶ୍ରୀଶ୍ୱେତବରାହକଳ୍ପେ');
-    expect(day.sankalpa!.sanskritMantra).toContain('ଶ୍ରୀଦିବ୍ୟସିଂହଦେବ ମହାରାଜାଙ୍କ');
+    expect(day.sankalpa!.sanskritMantra).toContain('ଶ୍ରୀଶ୍ୱେତବାରାହକଳ୍ପେ');
+    expect(day.sankalpa!.sanskritMantra).toContain('ଶ୍ରୀଦିବ୍ୟସିଂହଦେବ-ମହାରାଜସ୍ୟ ବିଜୟରାଜ୍ୟେ');
     expect(day.sankalpa!.odiaExplanation).toContain('ସଙ୍କଳ୍ପ');
 
     // Test custom devotee name & gotra

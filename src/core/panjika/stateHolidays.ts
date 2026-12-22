@@ -104,10 +104,35 @@ type Festival = DynamicOdiaDayInfo['festivals'][number];
 /** "(… सरकारी छुट्टी)" must not stay in the words of a day that is no holiday. */
 const HOLIDAY_NOTE = /\s*\([^()]*(?:राजकीय अवकाश|सरकारी छुट्टी|ସରକାରୀ ଛୁଟି|State Holiday|Public Holiday)[^()]*\)/g;
 
-export function applyStateHolidayMarks(stateEn: string, festivals: Festival[]): void {
+/** First year a modern day is kept: a calendar of 1910 has no Independence Day. */
+const FIRST_YEAR: Record<string, number> = {
+  independence_day: 1947, republic_day: 1950, gandhi_jayanti: 1948, ambedkar_jayanti: 1928, netaji_jayanti: 1946,
+  patel_jayanti: 2014, nehru_jayanti: 1964, teachers_day: 1962, constitution_day: 2015, yoga_day: 2015, womens_day: 1975,
+  labour_day: 1923, shaheed_diwas: 1932, world_tribal_day: 1995, vivekananda_jayanti: 1985,
+  utkala_dibasa: 1936, panchayati_raj_dibasa: 1993, pakhala_dibasa: 2015, bihar_diwas: 1912, rabindra_jayanti: 1911,
+  maharashtra_day: 1960, gujarat_day: 1960, karnataka_rajyotsava: 1956, kerala_piravi: 1956, ap_formation_day: 1956,
+  mp_foundation_day: 1956, tamil_nadu_day: 1967, telangana_day: 2014, haryana_day: 1966, haryana_heroes_day: 1966,
+  himachal_day: 1948, hp_statehood_day: 1971, goa_liberation_day: 1961, goa_statehood_day: 1987, ne_statehood_day: 1972,
+  nagaland_day: 1963, statehood_feb20: 1987, sikkim_day: 1975, chhattisgarh_rajyotsava: 2000, jharkhand_foundation_day: 2000,
+  uttarakhand_day: 2000, up_diwas: 1950, rajasthan_diwas: 1949, jk_accession_day: 1947, puducherry_de_jure: 1962,
+  puducherry_liberation_day: 1954, kokborok_day: 1979, nupi_lan_day: 1939, remna_ni: 1986, yma_day: 1935, mhip_day: 1974,
+  asom_divas: 1996, indigenous_faith_day: 1986, sangai_festival: 2010, wangala_festival: 1976, u_soso_tham_day: 1941,
+  babu_jagjivan_ram_jayanti: 1987, bhagat_singh_jayanti: 1932, udham_singh_martyrdom: 1941, bir_bikram_jayanti: 1948,
+  maharaja_hari_singh_jayanti: 1962, mannam_jayanti: 1971, ayyankali_jayanti: 1942, sree_narayana_guru_samadhi: 1928,
+};
+/** The holiday lists the marks come from are lists of the Republic; earlier years carry no mark. */
+export const FIRST_HOLIDAY_LIST_YEAR = 1950;
+/** Banks have closed on the 2nd and 4th Saturday since 1 September 2015. */
+export const bankSaturdaysKept = (year: number, month0: number) => year > 2015 || (year === 2015 && month0 >= 8);
+
+export function applyStateHolidayMarks(stateEn: string, festivals: Festival[], year: number): void {
+  for (let i = festivals.length - 1; i >= 0; i -= 1) {
+    if (year < (FIRST_YEAR[festivals[i].id] ?? 0)) festivals.splice(i, 1);
+  }
   for (const f of festivals) {
     const states = HOLIDAY_STATES[f.id];
     if (states) f.isGovernmentHoliday = states.includes(stateEn);
+    if (year < FIRST_HOLIDAY_LIST_YEAR) f.isGovernmentHoliday = false;
     if (f.isGovernmentHoliday) continue;
     f.descriptionOr = f.descriptionOr?.replace(HOLIDAY_NOTE, '');
     f.descriptionHi = f.descriptionHi?.replace(HOLIDAY_NOTE, '');

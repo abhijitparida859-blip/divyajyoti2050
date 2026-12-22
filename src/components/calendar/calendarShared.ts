@@ -219,7 +219,10 @@ const spanOf = (names: string[]) => {
 
 /** "Margashira – Pausha": lunar (or solar) months that fall in a Gregorian month. */
 export function monthSpan(data: MonthData, isOdisha: boolean, language: Language): { lunar: string; solar: string; era: string } {
-  const lunar = spanOf(data.days.map((d) => d.lunarMonthName[language].replace(/\s*(ଚାନ୍ଦ୍ରମାସ|ମାସ|चंद्र मास|मास|Lunar Month)\s*$/i, '').trim()));
+  // "(Amanta)" is said once, after the last month
+  const amanta = /\s*\((ଅମାନ୍ତ|अमांत|Amanta)\)\s*$/;
+  const bare = spanOf(data.days.map((d) => d.lunarMonthName[language].replace(amanta, '').replace(/\s*(ଚାନ୍ଦ୍ରମାସ|ମାସ|चंद्र मास|मास|Lunar Month)\s*$/i, '').trim()));
+  const lunar = data.days.some((d) => amanta.test(d.lunarMonthName[language])) ? `${bare} ${pickTri(language, '(ଅମାନ୍ତ)', '(अमांत)', '(Amanta)')}` : bare;
   const solar = isOdisha
     ? spanOf(data.days.map((d) => pickTri(language, d.odiaSolarMonth.nameOr, d.odiaSolarMonth.nameHi, d.odiaSolarMonth.nameEn)))
     : data.days[0]?.regionalCalendar?.isSolarPrimary
