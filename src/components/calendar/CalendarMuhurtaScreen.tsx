@@ -6,7 +6,7 @@ import { FlowBook } from '../book/FlowBook';
 import { CalendarPlus, Heart, Mail } from 'lucide-react';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { useI18n } from '../../localization/i18n';
-import { isSimhasthaGuru, keepsSimhasthaGuru } from '../../core/panjika/samskaraMuhurta';
+import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/panjika/samskaraMuhurta';
 import type { ShubhaMuhurta } from '../../core/panjika/odia_calendar_engine';
 import { MuhurtaFinderPanel } from '../todo/MuhurtaFinderPanel';
 import { Chips, rowButtonClass, Segments, Stepper } from './calendarUi';
@@ -233,11 +233,7 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
           )}
           {data && simhastha && (
             <p data-testid="muhurta-simhastha-note" className="rounded-2xl bg-dj-surface-2 p-3 text-sm leading-snug">
-              {L(
-                'ଏହି ସମୟରେ ବୃହସ୍ପତି (ଗୁରୁ) ସିଂହ ରାଶିରେ ଅଛନ୍ତି। ମୁହୂର୍ତ୍ତ ଚିନ୍ତାମଣି ଅନୁସାରେ ଓଡ଼ିଶାରେ ସେତେଦିନ ବିବାହ ଓ ବ୍ରତଘର ହୁଏ ନାହିଁ, ତେଣୁ ସେହି ଦିନ ଏଠାରେ ଦିଆଯାଇ ନାହିଁ।',
-                'इस समय गुरु (बृहस्पति) सिंह राशि में हैं। मुहूर्त चिंतामणि के अनुसार ओड़िशा में तब तक विवाह और उपनयन नहीं होते, इसलिए वे दिन यहाँ नहीं दिए गए।',
-                'Guru (Jupiter) is in Simha (Leo) now. By the Muhurta Chintamani, weddings and Upanayana are not held in Odisha while it stays there, so those days are not listed.'
-              )}
+              {SIMHASTHA_NOTE[language]}
             </p>
           )}
           {(kind === 'vahana' || kind === 'sampatti') && (

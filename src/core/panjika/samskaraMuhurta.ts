@@ -278,6 +278,13 @@ export function isSimhasthaGuru(ms: number): boolean {
   return Math.floor(normalizeDegrees(p.jupiter) / 30) === 4 && Math.floor(normalizeDegrees(p.sun) / 30) !== 0;
 }
 
+/** Said wherever a list of wedding days is empty or short because of it. */
+export const SIMHASTHA_NOTE = {
+  or: 'ଏହି ସମୟରେ ବୃହସ୍ପତି (ଗୁରୁ) ସିଂହ ରାଶିରେ ଅଛନ୍ତି। ମୁହୂର୍ତ୍ତ ଚିନ୍ତାମଣି ଅନୁସାରେ ଓଡ଼ିଶାରେ ସେତେଦିନ ବିବାହ ଓ ବ୍ରତଘର ହୁଏ ନାହିଁ, ତେଣୁ ସେହି ଦିନ ଏଠାରେ ଦିଆଯାଇ ନାହିଁ।',
+  hi: 'इस समय गुरु (बृहस्पति) सिंह राशि में हैं। मुहूर्त चिंतामणि के अनुसार ओड़िशा में तब तक विवाह और उपनयन नहीं होते, इसलिए वे दिन यहाँ नहीं दिए गए।',
+  en: 'Guru (Jupiter) is in Simha (Leo) now. By the Muhurta Chintamani, weddings and Upanayana are not held in Odisha while it stays there, so those days are not listed.',
+};
+
 /** The good windows of one day; null for a kind of work that has none. */
 export function samskaraWindows(day: SamskaraDay): Record<SamskaraKind, SamskaraWindow | null> {
   const a = calculatePlanetaryPositions(new Date(day.sunrise));

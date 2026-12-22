@@ -19,6 +19,8 @@ import { renderMuhurtaSheet, type MuhurtaSheetInput } from '../../core/muhurta/m
 import { getPreviewStampText } from '../../core/social/royalWishCatalog';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { hasSavedUserRashi, loadSavedUserRashiIndex } from '../../core/panjika/dailyRashiEngine';
+import { resolveStateFromCoordinatesSync } from '../../core/panjika/indianStateFestivals';
+import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/panjika/samskaraMuhurta';
 import { timeRange } from '../../core/ui/timeRange';
 import { BookScreen } from '../book/BookScreen';
 import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
@@ -159,6 +161,15 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         maxResults: effectiveDays >= 90 ? 12 : effectiveDays >= 30 ? 8 : 4,
       }),
     [eventType, startDateObj, effectiveDays, lat, lon, natalNakIdx, natalRashiIdx]
+  );
+
+  /** Odisha: no wedding day while Guru is in Simha, so a short or empty list says why. */
+  const simhastha = useMemo(
+    () =>
+      eventType === 'vivaha' &&
+      keepsSimhasthaGuru(resolveStateFromCoordinatesSync(lat, lon)) &&
+      [0, effectiveDays].some((d) => isSimhasthaGuru(startDateObj.getTime() + d * 86400000)),
+    [eventType, startDateObj, effectiveDays, lat, lon]
   );
 
   const handleRangeClick = (days: number) => {
@@ -441,6 +452,9 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         </div>
       </div>
 
+      {simhastha && (
+        <p data-testid="muhurta-finder-simhastha" className="rounded-2xl bg-dj-surface-2 p-3 text-sm leading-snug">{SIMHASTHA_NOTE[language]}</p>
+      )}
       {result.candidates.length === 0 ? (
         <p data-testid="muhurta-finder-none" className="rounded-2xl bg-dj-surface-2 p-4 text-center text-sm leading-snug text-dj-muted">
           {L(
