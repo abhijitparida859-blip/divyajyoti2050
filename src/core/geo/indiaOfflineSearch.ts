@@ -1,5 +1,5 @@
 import type { PlaceLocation } from '../jataka/odisha_geography_db';
-import { estimateTimezoneOffset } from '../jataka/odisha_geography_db';
+import { ODISHA_COMPREHENSIVE_LOCATIONS, estimateTimezoneOffset } from '../jataka/odisha_geography_db';
 import { zoneOfWorldCity } from './worldZones';
 
 export interface GeoTrilingualLabel {
@@ -1544,8 +1544,10 @@ export async function findNearestPanIndiaLocationAsync(lat: number, lon: number)
     return { place, distanceKm: 0, nearby: offices.filter((o) => o.place.name.en.toLowerCase() !== name.en.toLowerCase()).slice(0, 6) };
   }
   // A head / sub office carries the name people know: it goes first when it is hardly farther.
-  const known = named.findIndex((n) => n.office.type !== 'b' && n.distanceKm <= named[0].distanceKm + 1);
-  const at = known > 0 ? known : 0;
+  // Of two such offices the block town on our own list goes first (Raghunathpur before Tarpur).
+  const heads = named.map((n, i) => ({ n, i })).filter(({ n }) => n.office.type !== 'b' && n.distanceKm <= named[0].distanceKm + 1);
+  const listed = heads.find(({ n }) => ODISHA_COMPREHENSIVE_LOCATIONS.some((p) => p.pincode === n.office.pin && placeKey(p.name.en) === placeKey(n.office.name)));
+  const at = (listed || heads[0])?.i ?? 0;
   return { place: offices[at].place, distanceKm: named[at].distanceKm, nearby: offices.filter((_, i) => i !== at).slice(0, 6) };
 }
 

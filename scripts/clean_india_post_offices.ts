@@ -169,6 +169,7 @@ const HEAD_AT: Record<string, { lat: number; lon: number }> = {
   '759022': { lat: 20.6167, lon: 85.2 }, // Hindol
   '764036': { lat: 18.7083, lon: 82.8583 }, // Semiliguda
   '737139': { lat: 27.3067, lon: 88.364 }, // Ravangla
+  '754132': { lat: 20.3514, lon: 86.1507 }, // Raghunathpur (Jagatsinghpur): its railway station, Wikipedia; no own point in the source
 };
 for (const [pin, at] of Object.entries(HEAD_AT)) for (const r of byPin.get(pin) || []) if (r.type !== 'b') Object.assign(r, at, { has: true });
 /** Head offices named after a town (GeoNames) far from it, with branches that share the mistake. */
