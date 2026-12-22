@@ -1,29 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { heroTempleSize } from '../components/home/DivineHeroSection';
+import { skyBox } from '../components/home/LiveSky';
 import { splashDayLine } from '../core/ui/welcomeSplash';
 
 const read = (p: string) => readFileSync(resolve(__dirname, '..', p), 'utf8').replace(/\r\n/g, '\n');
 const readRoot = (p: string) => readFileSync(resolve(__dirname, '..', '..', p), 'utf8').replace(/\r\n/g, '\n');
 
-describe('Home top card: the 3D temple fills the card when the text is short', () => {
-  it('stays at 160px when the card has no spare height', () => {
-    expect(heroTempleSize(0, 360)).toBe(160);
-    expect(heroTempleSize(120, 360)).toBe(160);
-    expect(heroTempleSize(164, 360)).toBe(160);
-  });
-  it('grows with the spare height of the card, up to about half its width', () => {
-    expect(heroTempleSize(200, 390)).toBe(196);
-    // a 390px card leaves (390 - 36) * 0.56 = 198px for the temple at most
-    expect(heroTempleSize(400, 390)).toBe(198);
-    // tablets: never past 280px
-    expect(heroTempleSize(600, 900)).toBe(280);
-  });
-  it('the temple slot only asks for 160px, so the card height never follows the temple', () => {
-    const src = read('components/home/DivineHeroSection.tsx');
-    expect(src).toContain('data-testid="hero-temple-slot"');
-    expect(src).toContain('min-h-[160px]');
+describe('Home live sky: the shrine and the way of the Sun stay in the free room under the words', () => {
+  it('stands on the horizon, never higher than the room, on small phones and tablets', () => {
+    for (const [w, h, top, bottom] of [[360, 440, 240, 412], [390, 500, 250, 470], [412, 600, 250, 570], [800, 700, 260, 670]]) {
+      const b = skyBox(w, h, top, bottom);
+      expect(b.horizon).toBeLessThan(bottom);
+      expect(b.shrine).toBeGreaterThanOrEqual(90);
+      expect(b.horizon - b.shrine).toBeGreaterThanOrEqual(top);
+      expect(b.arcTop).toBeGreaterThanOrEqual(top);
+      expect(b.arcTop).toBeLessThan(b.horizon);
+      expect(b.shrine).toBeLessThanOrEqual(w * 0.52);
+    }
   });
 });
 

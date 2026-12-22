@@ -26,12 +26,13 @@ import {
 import { DayPanjika } from '../../types/panjika';
 import { useI18n } from '../../localization/i18n';
 import { NAKSHATRA_NAMES, TITHI_NAMES, calculatePanjika } from '../../core/panjika/panjika_engine';
-import { formatIstClock, getIstCivilDateParts, getIstClockMinutes } from '../../core/astronomy/istTime';
+import { formatIstClock, getIstCivilDateParts, getIstClockMinutes, istInstantFromMinutes } from '../../core/astronomy/istTime';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 import { LimbProgressTile, istDaysBetween, limbUntilLabel } from './LimbProgressTile';
 import { moonRashiSpanAt, sunriseInstant, vaaraSpanAt } from '../../core/panjika/dayLimbs';
 import { MoonPhaseDisc, SunDayArc } from './SunMoonPicture';
 import { SacredHeroEmblem3D } from './SacredHeroEmblem3D';
+import { LiveSky } from './LiveSky';
 import { TwinkleStars } from '../common/TwinkleStars';
 import { SevaBadge } from '../layout/SevaIcons';
 import { DetailScreen } from '../ui/DetailScreen';
@@ -113,8 +114,16 @@ interface Props {
     meaning: string;
     reference: string;
   };
-  /** Phones & tablets: only the first screen (temple + Tithi, now, limbs); the rest opens as `detail`. */
+  /** Phones & tablets: only the first screen (live sky + Tithi, now, limbs); the rest opens as `detail`. */
   compact?: boolean;
+  /** Compact: date bar on the sky, tiles under the limbs, English festival names (they dress the sky). */
+  dateSlot?: React.ReactNode;
+  tilesSlot?: React.ReactNode;
+  festivalsEn?: readonly string[];
+  /** Compact: the running night, sunset to sunrise (the ribbon of the Now card shows it), when it is night. */
+  night?: { sunset: string; sunrise: string; preDawn: boolean };
+  /** Compact: a window lies over the page, the sky holds still. */
+  skyPaused?: boolean;
   /** Which topic is open on its own screen (compact only). */
   detail?: PanjikaDetailId | null;
   onOpenDetail?: (id: PanjikaDetailId) => void;
@@ -329,33 +338,11 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
   const limbLabel = 'flex flex-wrap items-center gap-1.5 text-xs font-semibold text-dj-muted';
   const limbSub = 'mt-0.5 text-xs text-dj-muted leading-snug break-words';
 
-  // First screen (compact): the temple takes the room the card has. With small text, or on a tall
-  // phone, the card stretches to fill the screen; the temple then grows (up to about 56 % of the
-  // card's width) so the card looks full rather than empty. The slot holding it only asks for
-  // 160px of height itself, so the card's own height never depends on the temple's size.
-  const templeSlotRef = useRef<HTMLDivElement | null>(null);
-  const [templePx, setTemplePx] = useState(160);
-  useEffect(() => {
-    const slot = templeSlotRef.current;
-    if (!p.compact || !slot || typeof ResizeObserver === 'undefined') return;
-    const card = slot.closest('[data-testid="panjika-hero-card"]') as HTMLElement | null;
-    const fit = () => {
-      const width = card?.clientWidth || 0;
-      const next = heroTempleSize(slot.clientHeight, width);
-      setTemplePx(prev => (Math.abs(prev - next) >= 4 ? next : prev));
-    };
-    fit();
-    const obs = new ResizeObserver(fit);
-    obs.observe(slot);
-    if (card) obs.observe(card);
-    return () => obs.disconnect();
-  }, [p.compact, p.detail]);
+  const sceneRef = useRef<HTMLButtonElement | null>(null);
 
-  const makeEmblem = (size?: 'compact' | 'large') => (
+  const makeEmblem = (size?: 'large') => (
     <SacredHeroEmblem3D
-      compact={size === 'compact'}
       large={size === 'large'}
-      sizePx={size === 'compact' ? templePx : undefined}
       isShukla={pakshaInfo?.isShukla ?? true}
       tithiNumber={pakshaInfo?.num ?? 1}
       language={language}
@@ -366,7 +353,6 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
     />
   );
   const emblem = makeEmblem();
-  const compactEmblem = makeEmblem('compact');
 
   const pakshaStrip = pakshaInfo && (
               <div
@@ -877,108 +863,154 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
     };
     const screen = p.detail ? screens[p.detail] : undefined;
 
+    // The sky of the shown day at this minute of the clock
+    const [sy, sm, sd] = (day?.panjika?.date || '').split('-').map(Number);
+    const skyAt = liveAstro.isViewingToday || !sd ? effectiveNow : istInstantFromMinutes({ year: sy, month: sm - 1, day: sd }, istMinNow);
+    const monthLabel = isOdisha ? p.lunarMonthLabel : p.regionalDateLabel || p.lunarMonthLabel;
+    const era = isOdisha ? p.odiaEraSubtitle : p.regionalEraSubtitle;
+    // Some states write the year with the date already: not twice
+    const eraYear = /[\d०-९୦-୯]{4}/.exec(era || '')?.[0];
+    const eraLabel = eraYear && monthLabel?.includes(eraYear) ? undefined : era;
+    const monthPaksha = [monthLabel, pakshaInfo?.label].filter(Boolean).join(' · ');
+    const fest = (p.festivals || []).slice(0, 2);
+    const tithiName = displayedTithiLabel.trim().split(/\s+/).pop() || '';
+    // In the order of the ribbon above it: sunrise first by day, sunset first at night
+    const night = liveAstro.isViewingToday ? p.night : undefined;
+    const sunriseCell = {
+      id: 'sunrise',
+      icon: <Sunrise className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />,
+      title: night && !night.preDawn ? L('କାଲି ସୂର୍ଯ୍ୟୋଦୟ', 'कल सूर्योदय', 'Sunrise (+1d)') : L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise'),
+      value: night ? night.sunrise : sunTimes?.rise,
+    };
+    const sunsetCell = {
+      id: 'sunset',
+      icon: <Sunset className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />,
+      title: night?.preDawn ? L('ଗତ ସୂର୍ଯ୍ୟାସ୍ତ', 'बीता सूर्यास्त', 'Last sunset') : L('ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset'),
+      value: night ? night.sunset : sunTimes?.set,
+    };
+    const moonCell = {
+      id: 'moonrise',
+      icon: <MoonStar className="h-4 w-4 shrink-0 text-sky-500" aria-hidden="true" />,
+      title: L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Moonrise'),
+      value: sunTimes?.noMoonrise
+        ? L('ଆଜି ନାହିଁ', 'इस दिन नहीं', 'None')
+        : !sunTimes?.moonriseNextDay
+          ? sunTimes?.moonrise
+          : liveAstro.isViewingToday
+            ? L(`କାଲି ${sunTimes.moonrise}`, `कल ${sunTimes.moonrise}`, `${sunTimes.moonrise} (+1d)`)
+            : L(`${sunTimes.moonrise} (ପରଦିନ)`, `${sunTimes.moonrise} (अगले दिन)`, `${sunTimes.moonrise} (+1d)`),
+    };
+    const sunRow = night ? [sunsetCell, moonCell, sunriseCell] : [sunriseCell, moonCell, sunsetCell];
+    const shrineShort = shrine.shrineName[language].replace(/\s*\(.*\)/, '');
+
     return (
       <>
-        <section
-          data-testid="panjika-hero-card"
-          className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-line bg-dj-surface text-dj-text px-3 py-1.5 md:p-5 flex flex-col justify-center"
-        >
-          <div className="relative z-10 grid flex-1 grid-cols-[auto,minmax(0,1fr)] items-stretch gap-3 md:gap-8">
-            <div
-              ref={templeSlotRef}
-              data-testid="hero-temple-slot"
-              data-size={templePx}
-              className="relative flex min-h-[160px] items-center justify-center"
-              style={{ width: templePx }}
-            >
-              <button
-                type="button"
-                data-testid="hero-temple-btn"
-                onClick={open('temple')}
-                aria-label={L(`${shrine.shrineName.or} ବଡ଼ କରି ଦେଖନ୍ତୁ`, `${shrine.shrineName.hi} बड़ा करके देखें`, `See ${shrine.shrineName.en} in full size`)}
-                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full active:scale-[0.98]"
-              >
-                {p.detail === 'temple' ? <span className="block" style={{ width: templePx, height: templePx }} /> : compactEmblem}
-              </button>
-            </div>
-            <button type="button" data-testid="hero-tithi-btn" onClick={open('limbs')} className="min-w-0 self-center text-left cursor-pointer space-y-1">
-              <span data-testid="hero-tithi-title" className="block font-serif text-[min(1.625rem,7vw)] md:text-[2.5rem] font-bold leading-tight break-words">
-                {displayedTithiLabel}
-              </span>
-              <span className="flex items-start gap-1.5 text-sm font-medium leading-snug">
-                <Clock className="w-4 h-4 mt-0.5 shrink-0 text-dj-accent" aria-hidden="true" />
-                <span>
-                  {until(activePanjika?.tithi) || p.tithiDurationStr}
+        <section data-testid="panjika-hero-card" className="dj-sky-hero relative flex flex-col text-white">
+          <LiveSky
+            language={language}
+            at={skyAt}
+            now={istMinNow}
+            sunrise={sunriseMinVal}
+            sunset={sunsetMinVal}
+            latitude={lat}
+            longitude={lon}
+            stateEn={p.stateEn || (isOdisha ? 'Odisha' : 'Delhi')}
+            festivalsEn={p.festivalsEn || []}
+            sceneRef={sceneRef}
+            paused={p.skyPaused || Boolean(p.detail)}
+          />
+          <div className="relative z-10 flex flex-1 flex-col">
+            {p.dateSlot && <div className="mx-auto w-full max-w-3xl px-3 pt-1">{p.dateSlot}</div>}
+            <button type="button" data-testid="hero-tithi-btn" onClick={open('limbs')} className="dj-sky-words mx-auto block w-full max-w-2xl px-4 pt-1.5 text-center cursor-pointer">
+              {fest.length > 0 ? (
+                <span data-testid="hero-festivals-ribbon" className="flex flex-wrap justify-center gap-1.5">
+                  {fest.map((f) => (
+                    <span key={f} className="inline-flex items-center gap-1.5 rounded-full bg-[#ffd36a] px-3 py-1 text-sm font-bold leading-snug text-[#4a1c06] [text-shadow:none]">
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      {f}
+                    </span>
+                  ))}
                 </span>
+              ) : (
+                <span className="block text-base font-semibold leading-snug text-[#ffe7a8]">{monthPaksha}</span>
+              )}
+              <span data-testid="hero-tithi-title" className={`dj-tithi-display block break-words ${tithiName.includes('ର୍') ? 'dj-tithi-reph' : ''}`}>
+                {tithiName}
               </span>
+              <span className="block text-[0.9375rem] font-medium leading-snug">{until(activePanjika?.tithi) || p.tithiDurationStr}</span>
               {liveAstro.hasTithiTransitioned && (
-                <span className="block text-xs font-semibold text-dj-muted leading-snug">
+                <span className="block text-[0.8125rem] font-medium leading-snug text-white/90">
                   {liveAstro.isPreDawn
                     ? L(`ଆସନ୍ତା ଉଦୟ: ${p.tithiLabel}`, `आगामी सूर्योदय: ${p.tithiLabel}`, `Upcoming Sunrise: ${p.tithiLabel}`)
                     : L(`ଉଦୟ ତିଥି: ${p.tithiLabel}`, `उदय तिथि: ${p.tithiLabel}`, `Sunrise Tithi: ${p.tithiLabel}`)}
                 </span>
               )}
-              {monthEraLine && (
-                <span data-testid="hero-month-era" className="block text-xs text-dj-muted leading-snug">
-                  {monthEraLine}
+              {(fest.length > 0 || eraLabel) && (
+                <span data-testid="hero-month-era" className="block text-[0.8125rem] leading-snug text-white/90">
+                  {[fest.length > 0 ? monthPaksha : '', eraLabel].filter(Boolean).join(' · ')}
                 </span>
               )}
             </button>
+            {/* The shrine stands here in the painting: a tap opens it in 3D */}
+            <button
+              ref={sceneRef}
+              type="button"
+              data-testid="hero-temple-btn"
+              data-state-slug={shrine.slug}
+              onClick={open('temple')}
+              aria-label={L(`${shrine.shrineName.or} 3D ରେ ଦେଖନ୍ତୁ`, `${shrine.shrineName.hi} 3D में देखें`, `See ${shrine.shrineName.en} in 3D`)}
+              className="relative dj-sky-scene mb-7 flex w-full flex-1 items-end justify-center px-4 pb-1.5 cursor-pointer"
+            >
+              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[rgba(12,10,48,0.5)] py-0.5 pl-2 pr-1.5 text-xs font-semibold text-white">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#ffd98a]" aria-hidden="true" />
+                <span className="truncate">{shrineShort}</span>
+                <span className="shrink-0 rounded-full bg-[#ffd36a] px-1.5 text-[0.6875rem] font-bold text-[#4a1c06]">3D</span>
+              </span>
+            </button>
           </div>
-          {p.festivals && p.festivals.length > 0 && (
-            <div data-testid="hero-festivals-ribbon" className="relative z-10 mt-2 flex flex-wrap justify-center gap-1.5">
-              {p.festivals.slice(0, 2).map((f) => (
-                <span key={f} className="inline-flex items-center gap-1.5 rounded-full bg-dj-accent text-dj-on-accent px-3 py-1 text-sm font-semibold">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  {f}
-                </span>
-              ))}
-            </div>
-          )}
         </section>
 
-        {p.nowSlot}
+        <div data-testid="hero-sheet" className="dj-sky-sheet relative z-10 -mt-7 rounded-t-[1.75rem] border-t border-dj-line bg-dj-surface text-dj-text">
+          <div className="mx-auto max-w-3xl px-3.5 pb-3.5 pt-3.5 sm:px-5">
+            {p.nowSlot}
 
-        <section data-testid="hero-limbs-compact" className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-2">
-          <button type="button" data-testid="hero-limbs-open" onClick={open('limbs')} className="grid w-full grid-cols-3 gap-1 text-left cursor-pointer">
-            {cells.map((c) => (
-              <span key={c.id} data-testid={`hero-cell-${c.id}`} className="block min-w-0 rounded-xl bg-dj-surface-2 px-2 py-1">
-                <span className="block text-xs text-dj-muted">{c.title}</span>
-                <span className={`block text-sm font-semibold leading-tight break-words ${c.bad ? 'text-dj-bad' : 'text-dj-accent'}`}>{c.value}</span>
-                {c.note && <span className="mt-0.5 block text-[0.6875rem] leading-tight text-dj-muted">{c.note}</span>}
-                {liveAstro.isViewingToday && typeof c.pct === 'number' && (
-                  <span data-testid={`hero-cell-bar-${c.id}`} aria-hidden="true" className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-dj-line">
-                    <span className={`block h-full rounded-full ${c.bad ? 'bg-dj-bad' : 'bg-dj-accent'}`} style={{ width: `${Math.min(100, Math.max(3, c.pct))}%` }} />
+            {sunTimes && (
+              <button type="button" data-testid="hero-sun-open" onClick={open('sun')} className="grid min-h-[2.75rem] w-full grid-cols-3 gap-1 cursor-pointer">
+                {sunRow.map((c, i) => (
+                  <span key={c.id} data-testid={`hero-cell-${c.id}`} className={`flex min-w-0 flex-col justify-center ${['items-start text-left', 'items-center text-center', 'items-end text-right'][i]}`}>
+                    <span className="flex max-w-full items-center gap-1 text-xs text-dj-muted">
+                      {c.icon}
+                      <span className="min-w-0 break-words leading-tight">{c.title}</span>
+                    </span>
+                    <span className="block text-sm font-semibold leading-tight tabular-nums">{c.value}</span>
                   </span>
-                )}
-              </span>
-            ))}
-          </button>
-          {sunTimes && (
-            <button type="button" data-testid="hero-sun-open" onClick={open('sun')} className="mt-1 grid min-h-[2.75rem] w-full grid-cols-3 gap-1 text-left cursor-pointer">
-              {[
-                { id: 'sunrise', icon: <Sunrise className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />, title: L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise'), value: sunTimes.rise },
-                { id: 'sunset', icon: <Sunset className="w-4 h-4 shrink-0 text-orange-500" aria-hidden="true" />, title: L('ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset'), value: sunTimes.set },
-                {
-                  id: 'moonrise',
-                  icon: <MoonStar className="w-4 h-4 shrink-0 text-sky-500" aria-hidden="true" />,
-                  title: L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Moonrise'),
-                  value: sunTimes.noMoonrise
-                    ? L('ଆଜି ନାହିଁ', 'इस दिन नहीं', 'None')
-                    : `${sunTimes.moonrise}${sunTimes.moonriseNextDay ? L(' (ପରଦିନ)', ' (अगले दिन)', ' (+1d)') : ''}`,
-                },
-              ].map((c) => (
-                <span key={c.id} data-testid={`hero-cell-${c.id}`} className="block min-w-0 rounded-xl bg-dj-surface-2 px-2 py-1">
-                  <span className="flex items-center gap-1 text-xs text-dj-muted">
-                    {c.icon}
-                    <span className="min-w-0 break-words leading-tight">{c.title}</span>
-                  </span>
-                  <span className="block text-sm font-semibold leading-tight tabular-nums">{c.value}</span>
+                ))}
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="hero-limbs-compact"
+              onClick={open('limbs')}
+              className="mt-1 grid w-full grid-cols-3 divide-x divide-dj-line border-y border-dj-line py-1.5 text-center cursor-pointer"
+            >
+              {cells.map((c) => (
+                <span key={c.id} data-testid={`hero-cell-${c.id}`} className="block min-w-0 px-1.5">
+                  <span className="block text-xs text-dj-muted">{c.title}</span>
+                  <span className={`block text-base font-bold leading-tight break-words ${c.bad ? 'text-dj-bad' : ''}`}>{c.value}</span>
+                  {c.note && <span className="mt-0.5 block text-[0.6875rem] leading-tight text-dj-muted">{c.note}</span>}
+                  {liveAstro.isViewingToday && typeof c.pct === 'number' && (
+                    <span data-testid={`hero-cell-bar-${c.id}`} aria-hidden="true" className="mx-auto mt-1 block h-1 w-4/5 overflow-hidden rounded-full bg-dj-line">
+                      <span className={`block h-full rounded-full ${c.bad ? 'bg-dj-bad' : 'bg-dj-accent'}`} style={{ width: `${Math.min(100, Math.max(3, c.pct))}%` }} />
+                    </span>
+                  )}
                 </span>
               ))}
             </button>
-          )}
-        </section>
+
+            {p.tilesSlot && <div className="mt-2">{p.tilesSlot}</div>}
+          </div>
+        </div>
 
         {p.detail && screen && (
           <DetailScreen language={language} title={screen.title} subtitle={p.formattedDateLabel} onClose={() => p.onCloseDetail?.()} testId={`panjika-detail-${p.detail}`}>
@@ -1184,16 +1216,3 @@ export const DivineHeroSection: React.FC<Props> = (p) => {
     </div>
   );
 };
-
-/**
- * Size of the 3D temple on the first screen: as tall as its slot (the room the card has), at least
- * 160px, at most about 56 % of the card's inner width so the Tithi keeps its column, and 280px.
- */
-export function heroTempleSize(slotHeight: number, cardWidth: number): number {
-  const minPx = 160;
-  const inner = Math.max(0, cardWidth - 36); // px-3 on both sides + the gap
-  const byWidth = cardWidth > 0 ? Math.floor(inner * 0.56) : minPx;
-  const cap = Math.min(280, Math.max(minPx, byWidth));
-  const want = Math.floor((slotHeight || minPx) - 4);
-  return Math.max(minPx, Math.min(cap, want));
-}

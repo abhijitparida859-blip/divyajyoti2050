@@ -42,6 +42,7 @@ import {
 } from '../../core/panjika/dailyRashiEngine';
 import { BottomSheet } from '../ui/BottomSheet';
 import { TwinkleStars } from '../common/TwinkleStars';
+import { DayRibbon, type RibbonPart } from './dayRibbon';
 import { SevaBadge, SevaIcon } from '../layout/SevaIcons';
 
 type Tr = { or: string; hi: string; en: string };
@@ -156,7 +157,22 @@ interface NowCardProps {
   onOpenTimings?: () => void;
   /** First screen of the phone: the whole card is one short button. */
   compact?: boolean;
+  /** Compact: when the good (or bad) time that runs now ends; the slot's own end when left out. */
+  until?: Date;
+  /** Compact: the day on one line, under the words. */
+  ribbon?: { parts: readonly RibbonPart[]; night: boolean };
 }
+
+const QUALITY_BADGE: Record<ChoghadiyaQuality, string> = {
+  good: 'bg-dj-good ring-dj-good/20',
+  travel: 'bg-dj-info ring-dj-info/20',
+  bad: 'bg-dj-bad ring-dj-bad/20',
+};
+const QUALITY_INK: Record<ChoghadiyaQuality, string> = { good: 'text-dj-good', travel: 'text-dj-info', bad: 'text-dj-bad' };
+
+/** Where a time of the day lies on the ribbon, 0–100. */
+const ribbonPlace = (parts: readonly RibbonPart[], t: number) =>
+  Math.max(0, Math.min(100, ((t - parts[0].from) / (parts[parts.length - 1].to - parts[0].from)) * 100));
 
 export const PanjikaNowCard: React.FC<NowCardProps> = ({
   language,
@@ -170,6 +186,8 @@ export const PanjikaNowCard: React.FC<NowCardProps> = ({
   nextShubh,
   onOpenTimings,
   compact = false,
+  until,
+  ribbon,
 }) => {
   const rahuStatus = rahu ? getWindowStatus(rahu.startMin, rahu.endMin, nowIstMinutes) : null;
   const yamaLive = !!yama && getWindowStatus(yama.startMin, yama.endMin, nowIstMinutes) === 'live';
@@ -186,48 +204,60 @@ export const PanjikaNowCard: React.FC<NowCardProps> = ({
 
   if (compact) {
     const slotName = pick(language, CHOGHADIYA_NAME_TR[slot.name] || { or: slot.name, hi: slot.name, en: slot.name });
+    const end = until ?? slot.end;
+    const nowMs = slot.end.getTime() - slot.remainingSec * 1000;
+    const endText = formatTime(toClockLabel(end));
+    const avoid = ribbon?.parts.find((x) => x.tone === 'avoid' && rahu && Math.abs(((Math.round(x.from / 60000) + 330) % 1440) - rahu.startMin) < 3);
+    const rahuAt = avoid && ribbon ? ribbonPlace(ribbon.parts, (avoid.from + avoid.to) / 2) : 50;
     return (
       <button
         type="button"
         data-testid="panjika-now-card"
         data-quality={q}
         onClick={onOpenTimings}
-        className="dj-gloss w-full text-left rounded-3xl border border-dj-line bg-dj-surface text-dj-text px-3 py-2 cursor-pointer active:scale-[0.99]"
+        className="block w-full rounded-2xl text-left text-dj-text cursor-pointer active:scale-[0.99]"
       >
         <span className="flex items-center gap-3">
-          <span className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center ${st.ring}`}>{st.icon}</span>
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-dj-surface ring-4 ${QUALITY_BADGE[q]}`}>{st.icon}</span>
           <span className="min-w-0 flex-1">
-            <span className="block text-base font-semibold leading-snug">
-              {pick(language, { or: 'ବର୍ତ୍ତମାନ', hi: 'अभी', en: 'Now' })}: {pick(language, QUALITY_TEXT[q]).split(' — ')[0]}
+            <span className={`block text-[1.1875rem] font-bold leading-tight ${QUALITY_INK[q]}`}>
+              {pick(language, { or: 'ଏବେ', hi: 'अभी', en: 'Now' })}: {pick(language, QUALITY_TEXT[q]).split(' — ')[0]}
             </span>
-            <span className="block text-sm text-dj-muted leading-snug tabular-nums">
-              {slotName} · {formatRemaining(language, formatNumber, slot.remainingSec)}
+            <span className="mt-0.5 block text-sm leading-snug text-dj-muted tabular-nums">
+              {rahuStatus === 'live' ? (
+                <span data-testid="panjika-now-rahu" className="font-semibold text-dj-bad">
+                  {pick(language, { or: 'ରାହୁ କାଳ ଚାଲିଛି', hi: 'राहु काल चल रहा है', en: 'Rahu Kaal is on' })} ·{' '}
+                </span>
+              ) : yamaLive ? (
+                <span data-testid="panjika-now-yama" className="font-semibold text-dj-bad">
+                  {pick(language, { or: 'ଯମଗଣ୍ଡ ଚାଲିଛି', hi: 'यमगण्ड चल रहा है', en: 'Yamagandam is on' })} ·{' '}
+                </span>
+              ) : null}
+              <span className="inline-block">
+                {ribbon
+                  ? pick(language, { or: `${endText} ପର୍ଯ୍ୟନ୍ତ`, hi: `${endText} तक`, en: `until ${endText}` })
+                  : slotName}
+              </span>{' '}
+              <span className="inline-block">({formatRemaining(language, formatNumber, (end.getTime() - nowMs) / 1000)})</span>
             </span>
           </span>
-          <ChevronRight className="w-5 h-5 shrink-0 text-dj-muted" aria-hidden="true" />
+          {nextShubh && (
+            <span data-testid="panjika-now-next-shubh" className="block max-w-[38%] shrink-0 text-right leading-tight">
+              <span className="block text-xs text-dj-muted">{pick(language, { or: 'ପରବର୍ତ୍ତୀ ଶୁଭ', hi: 'अगला शुभ', en: 'Next good' })}</span>
+              <span className="mt-0.5 block text-[0.9375rem] font-bold tabular-nums">{formatTime(toClockLabel(nextShubh.start))}</span>
+            </span>
+          )}
         </span>
-        {nextShubh && (
-          <span data-testid="panjika-now-next-shubh" className="mt-2 block text-sm leading-snug">
-            <span className="font-semibold text-dj-good">{pick(language, { or: 'ପରବର୍ତ୍ତୀ ଶୁଭ', hi: 'अगला शुभ', en: 'Next good' })}:</span>{' '}
-            <span className="tabular-nums">
-              {timeRange(formatTime(toClockLabel(nextShubh.start)), formatTime(toClockLabel(nextShubh.end)))}
-            </span>
+        {rahu && rahuStatus === 'upcoming' && (
+          <span
+            data-testid="panjika-now-rahu"
+            className="relative mt-1 block w-max max-w-full text-[0.8125rem] font-semibold leading-tight text-dj-bad tabular-nums"
+            style={ribbon ? { left: `${rahuAt}%`, transform: `translateX(-${rahuAt}%)` } : undefined}
+          >
+            {pick(language, { or: 'ରାହୁ କାଳ', hi: 'राहु काल', en: 'Rahu Kaal' })} {rahu.window}
           </span>
         )}
-        {rahu && rahuStatus && rahuStatus !== 'done' && (
-          <span data-testid="panjika-now-rahu" className={`mt-0.5 block text-sm leading-snug ${rahuStatus === 'live' ? 'font-semibold text-dj-bad' : ''}`}>
-            <span className="font-semibold text-dj-bad">
-              {rahuStatus === 'live'
-                ? pick(language, { or: 'ରାହୁ କାଳ ଚାଲିଛି', hi: 'राहु काल चल रहा है', en: 'Rahu Kaal is on' })
-                : pick(language, { or: 'ରାହୁ କାଳ', hi: 'राहु काल', en: 'Rahu Kaal' })}
-              :
-            </span>{' '}
-            <span className="tabular-nums">{rahu.window}</span>
-          </span>
-        )}
-        {yamaText && (
-          <span data-testid="panjika-now-yama" className="mt-0.5 block text-sm font-semibold leading-snug text-dj-bad">{yamaText}</span>
-        )}
+        {ribbon && <DayRibbon parts={ribbon.parts} night={ribbon.night} now={nowMs} />}
       </button>
     );
   }
@@ -498,7 +528,7 @@ export function buildAllTimings(args: {
 }
 
 /** First screen of the phone on any other date (there is no "now"): one good window and Rahu Kaal. */
-export const PanjikaDayTimesCard: React.FC<{ language: Language; items: TimingItem[]; onOpen: () => void }> = ({ language, items, onOpen }) => {
+export const PanjikaDayTimesCard: React.FC<{ language: Language; items: TimingItem[]; onOpen: () => void; parts?: readonly RibbonPart[] }> = ({ language, items, onOpen, parts }) => {
   const rahu = items.find((i) => i.key === 'rahu');
   const avoid = avoidWindowsOf(language, avoidOf(items));
   const goods = items.filter((i) => i.tone === 'good');
@@ -510,9 +540,10 @@ export const PanjikaDayTimesCard: React.FC<{ language: Language; items: TimingIt
       type="button"
       data-testid="panjika-day-times"
       onClick={onOpen}
-      className="dj-gloss w-full flex items-center gap-3 text-left rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-3 min-h-[3.5rem] cursor-pointer active:scale-[0.99]"
+      className="block w-full min-h-[3.5rem] rounded-2xl text-left text-dj-text cursor-pointer active:scale-[0.99]"
     >
-      <span className="min-w-0 flex-1 space-y-0.5 text-sm leading-snug tabular-nums">
+      <span className="flex items-center gap-3">
+      <span className="min-w-0 flex-1 space-y-1 text-[0.9375rem] leading-snug tabular-nums">
         {good && (
           <span className="block">
             <span className="font-semibold text-dj-good">{good.label}:</span> {good.window}
@@ -525,6 +556,8 @@ export const PanjikaDayTimesCard: React.FC<{ language: Language; items: TimingIt
         )}
       </span>
       <ChevronRight className="w-5 h-5 shrink-0 text-dj-muted" aria-hidden="true" />
+      </span>
+      {parts && <DayRibbon parts={parts} night={false} />}
     </button>
   );
 };

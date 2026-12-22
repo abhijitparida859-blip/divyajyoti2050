@@ -1,7 +1,8 @@
 // ============================================================================
 //  PULL-UP SHEET OF THE PANCHANG PAGE (phones and tablets)
-//  Closed: a small page edge above the bottom bar that says "swipe up". The other topics
-//  are not on the page itself. Open: the sheet with the picture tiles.
+//  Closed: nothing is seen; the page's own "See all" tile opens it. (Without
+//  `edgeHidden`: a small page edge above the bottom bar that says "swipe up".)
+//  Open: the sheet with the picture tiles.
 //  Opens with: a drag or tap on the edge, or a further swipe / wheel up when the page is at
 //  its end. Closes with: a drag down, ✕, a tap outside, Esc, or back (the owner of `open`
 //  adds useBackToClose).
@@ -18,6 +19,8 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Height of the fixed app header: the open sheet stops below it. */
   topPx: number;
+  /** No page edge while closed: the page has its own button for the sheet. */
+  edgeHidden?: boolean;
   children: React.ReactNode;
 }
 
@@ -37,7 +40,7 @@ const inOverlay = (t: EventTarget | null) => t instanceof Element && Boolean(t.c
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-export const PanjikaPullSheet: React.FC<Props> = ({ language, open, onOpenChange, topPx, children }) => {
+export const PanjikaPullSheet: React.FC<Props> = ({ language, open, onOpenChange, topPx, edgeHidden = false, children }) => {
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const peekRef = useRef<HTMLDivElement | null>(null);
@@ -54,7 +57,7 @@ export const PanjikaPullSheet: React.FC<Props> = ({ language, open, onOpenChange
     const el = peekRef.current;
     if (!el || typeof document === 'undefined') return;
     const root = document.documentElement;
-    const sync = () => root.style.setProperty('--dj-peek-h', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    const sync = () => root.style.setProperty('--dj-peek-h', edgeHidden ? '0px' : `${Math.ceil(el.getBoundingClientRect().height)}px`);
     sync();
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sync);
     ro?.observe(el);
@@ -62,7 +65,7 @@ export const PanjikaPullSheet: React.FC<Props> = ({ language, open, onOpenChange
       ro?.disconnect();
       root.style.removeProperty('--dj-peek-h');
     };
-  }, []);
+  }, [edgeHidden]);
 
   // Page locked behind the open sheet; Esc closes
   useEffect(() => {
@@ -125,7 +128,7 @@ export const PanjikaPullSheet: React.FC<Props> = ({ language, open, onOpenChange
   }, [open]);
 
   /** Way the panel travels between closed and open. */
-  const travel = () => (panelRef.current?.offsetHeight ?? 0) - (peekRef.current?.offsetHeight ?? 0);
+  const travel = () => (panelRef.current?.offsetHeight ?? 0) - (edgeHidden ? 0 : (peekRef.current?.offsetHeight ?? 0));
   const place = (closedBy: number) => {
     const el = panelRef.current;
     if (!el) return;
@@ -188,8 +191,8 @@ export const PanjikaPullSheet: React.FC<Props> = ({ language, open, onOpenChange
         aria-modal={open ? true : undefined}
         aria-label={open ? L('ଆହୁରି ସୁବିଧା', 'और सुविधाएँ', 'More features') : undefined}
         style={{ bottom: 'var(--dj-bottom-nav-h, 4.5rem)', ['--dj-sheet-top' as string]: `${topPx}px` }}
-        className={`dj-page fixed inset-x-0 z-[45] mx-auto flex w-full max-w-3xl flex-col rounded-t-3xl border border-b-0 border-dj-accent/50 bg-dj-bg text-dj-text shadow-[0_-10px_30px_rgba(0,0,0,0.35)] will-change-transform transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden max-h-[calc(100vh-var(--dj-sheet-top)-var(--dj-bottom-nav-h,4.5rem)-0.5rem)] supports-[height:100dvh]:max-h-[calc(100dvh-var(--dj-sheet-top)-var(--dj-bottom-nav-h,4.5rem)-0.5rem)] ${
-          open ? 'translate-y-0' : 'translate-y-[calc(100%-var(--dj-peek-h,4rem))]'
+        className={`dj-page fixed inset-x-0 z-[45] mx-auto flex w-full max-w-3xl flex-col rounded-t-3xl border border-b-0 border-dj-accent/50 bg-dj-bg text-dj-text shadow-[0_-10px_30px_rgba(0,0,0,0.35)] will-change-transform transition-[transform,visibility] duration-300 ease-out motion-reduce:transition-none print:hidden max-h-[calc(100vh-var(--dj-sheet-top)-var(--dj-bottom-nav-h,4.5rem)-0.5rem)] supports-[height:100dvh]:max-h-[calc(100dvh-var(--dj-sheet-top)-var(--dj-bottom-nav-h,4.5rem)-0.5rem)] ${
+          open ? 'translate-y-0' : `translate-y-[calc(100%-var(--dj-peek-h,4rem))] ${edgeHidden && !dragging ? 'invisible' : ''}`
         }`}
       >
         <div
