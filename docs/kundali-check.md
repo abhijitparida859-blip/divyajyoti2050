@@ -26,3 +26,17 @@ English, dark themes, 3D chart, PDFs, wide screens.
 
 ## Design
 Three designs shown to the owner: 1 Sky of the birth moment, 2 Jewelled mandala, 3 Painted Patrika. Waiting for the pick.
+
+## New looks: plan and progress (owner's yes, 22 Dec 2026)
+
+The user picks one of three looks; same data and tools in all. They replace mandal / patrika / rangeen
+(saved old values: mandal -> aakash, rangeen -> ratna, patrika stays). Built one after another:
+
+1. `aakash` "Janm ka Aakash" (default): sky of the birth moment on the first page, planets as globes, Shadbala
+   as columns, Dasha as a winding way. Follows the app theme.
+2. `ratna` "Ratna Mandal": velvet and gold, gems.
+3. `patrika` "Chitrit Patrika": painted paper border, North chart, Dasha as a family tree.
+
+Done: `src/components/jataka/look/GrahaArt.tsx` (`GrahaGlobe`, `GrahaGem`, `GrahaIcon`), test `grahaArt.test.tsx`.
+No page uses it yet. Left: the three looks (first page + 22 tools), words without a source out or named, photos
+to the owner, full test, merge only on the owner's yes. Then Location.
