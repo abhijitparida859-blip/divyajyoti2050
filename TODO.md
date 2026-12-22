@@ -66,7 +66,7 @@ One page is finished before the next begins. Details of each piece are in the li
 1. **Test Drive backup on a real phone** (Settings → Backup). OAuth is set up; no code change was
    needed for Android. A Web client id (`VITE_GOOGLE_CLIENT_ID`) is needed only for backup in the
    browser version. Since 23 Dec 2026 (branch `feature/drive-backup`) it also runs by itself once a day,
-   keeps older copies and is offered on a new phone; tried only with a pretend Drive so far.
+   keeps older copies and is offered on a new phone; tried with the real Drive on the owner's phone (saved, listed, read back, quiet permission works).
 2. ~~More muhurats (audit point 16)~~: done 19 Dec 2026, branch `feature/more-muhurats`. Added:
    land / house purchase, Mundan, Karnavedha; vehicle and naming days corrected. Still open, only
    with a published list to compare: Annaprashana and Vidyarambha (tried, several wrong days, so left
