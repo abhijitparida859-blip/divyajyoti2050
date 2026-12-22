@@ -53,7 +53,7 @@ export const LocationGuessBanner: React.FC<Props> = ({ enabled }) => {
           role="status"
           data-testid="location-guess-banner"
           style={{ bottom: 'calc(var(--dj-bottom-nav-h, 4.5rem) + var(--dj-peek-h, 0px) + 0.75rem)' }}
-          className="dj-page fixed inset-x-3 z-[9989] mx-auto max-w-md rounded-2xl border border-dj-accent/60 bg-dj-surface text-dj-text p-3.5 shadow-[0_10px_30px_rgba(0,0,0,0.35)] print:hidden"
+          className="dj-page dj-float-note fixed inset-x-3 z-[9989] mx-auto max-w-md rounded-2xl border border-dj-accent/60 bg-dj-surface text-dj-text p-3.5 shadow-[0_10px_30px_rgba(0,0,0,0.35)] print:hidden"
         >
           <div className="flex items-start gap-3">
             <span className="shrink-0 w-11 h-11 rounded-full bg-dj-accent/15 text-dj-accent flex items-center justify-center">

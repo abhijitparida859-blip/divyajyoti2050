@@ -39,6 +39,8 @@ import {
   sendNativeAlarms,
   takeNativeAlarmActions,
   getAndroidAlarmBridge,
+  startNativeAlarmTone,
+  stopNativeAlarmTone,
   type NativeAlarmStatus,
 } from '../../core/todo/nativeAlarms';
 import {
@@ -627,18 +629,31 @@ export const SmartVedicTodo: React.FC = () => {
   const [activeAlarmTask, setActiveAlarmTask] = useState<VedicTask | null>(null);
   const triggeredAlarmsRef = useRef<Set<string>>(new Set());
 
+  // The user's tune plays on the media volume; when that may not be heard the phone rings instead.
+  const ringAlarm = (task: VedicTask) => {
+    setActiveAlarmTask(task);
+    if (startNativeAlarmTone()) {
+      vedicAlarmAudio.stop();
+      return;
+    }
+    void vedicAlarmAudio.startAlarmLoop(task.ringtoneId || DEFAULT_RINGTONE_ID, {
+      customRingtoneId: task.customRingtoneId,
+      customAudioUrl: task.customAudioData,
+      loop: true,
+    });
+  };
+  useEffect(() => {
+    if (!activeAlarmTask) return;
+    return () => stopNativeAlarmTone();
+  }, [activeAlarmTask === null]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     const currentMinKey = alarmMinuteKey(now);
     for (const task of tasks) {
       const taskAlarmKey = `${task.id}_${currentMinKey}`;
       if (isTaskAlarmDue(task, now) && !triggeredAlarmsRef.current.has(taskAlarmKey)) {
         triggeredAlarmsRef.current.add(taskAlarmKey);
-        setActiveAlarmTask(task);
-        void vedicAlarmAudio.startAlarmLoop(task.ringtoneId || DEFAULT_RINGTONE_ID, {
-          customRingtoneId: task.customRingtoneId,
-          customAudioUrl: task.customAudioData,
-          loop: true,
-        });
+        ringAlarm(task);
         break;
       }
     }
@@ -851,12 +866,7 @@ export const SmartVedicTodo: React.FC = () => {
         const key = `${task.id}_${alarmMinuteKey(new Date())}`;
         if (triggeredAlarmsRef.current.has(key)) return true;
         triggeredAlarmsRef.current.add(key);
-        setActiveAlarmTask(task);
-        void vedicAlarmAudio.startAlarmLoop(task.ringtoneId || DEFAULT_RINGTONE_ID, {
-          customRingtoneId: task.customRingtoneId,
-          customAudioUrl: task.customAudioData,
-          loop: true,
-        });
+        ringAlarm(task);
         return true;
       } catch {
         return false;

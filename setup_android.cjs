@@ -327,6 +327,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
+        // A Planner alarm must be heard even when the screen was not touched since the app opened.
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setGeolocationEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
@@ -1254,6 +1256,16 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         }
 
         @JavascriptInterface
+        public boolean startTone() {
+            return AlarmTone.startIfNeeded(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void stopTone() {
+            AlarmTone.stop();
+        }
+
+        @JavascriptInterface
         public String takePendingActions() {
             return AlarmStore.takePendingActions(MainActivity.this);
         }
@@ -1676,6 +1688,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
     @Override
     protected void onDestroy() {
+        AlarmTone.stop();
         if (billingClient != null) {
             billingClient.endConnection();
         }

@@ -213,7 +213,7 @@ describe('Android app files', () => {
   });
 
   it('the native sources are the ones kept in native/android and MainActivity has the bridge', () => {
-    for (const f of ['AlarmStore', 'AlarmScheduler', 'AlarmReceiver', 'AlarmNotifier', 'AlarmActivity', 'AlarmBootReceiver']) {
+    for (const f of ['AlarmStore', 'AlarmScheduler', 'AlarmReceiver', 'AlarmNotifier', 'AlarmTone', 'AlarmActivity', 'AlarmBootReceiver']) {
       expect(java(`${f}.java`)).toBe(readFileSync(`native/android/java/${f}.java`, 'utf8'));
     }
     const main = java('MainActivity.java');
@@ -221,6 +221,8 @@ describe('Android app files', () => {
     for (const m of ['setAlarms', 'getStatus', 'takePendingActions', 'requestNotifications', 'openExactAlarmSettings', 'openFullScreenSettings']) {
       expect(main).toContain(`public ${m === 'setAlarms' ? 'boolean' : m === 'getStatus' || m === 'takePendingActions' ? 'String' : 'void'} ${m}(`);
     }
+    expect(main).toContain('setMediaPlaybackRequiresUserGesture(false)');
+    expect(main).toContain('public boolean startTone()');
     expect(java('AlarmScheduler.java')).toContain('setAlarmClock');
     expect(java('AlarmNotifier.java')).toContain('FLAG_INSISTENT');
     expect(existsSync(`${root}/res/drawable/ic_stat_alarm.xml`)).toBe(true);

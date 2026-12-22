@@ -63,6 +63,9 @@ interface AndroidAlarmBridge {
   requestNotifications: () => void;
   openExactAlarmSettings: () => void;
   openFullScreenSettings: () => void;
+  /** Rings the phone's alarm sound when the media volume may not be heard; true when it rings. */
+  startTone?: () => boolean;
+  stopTone?: () => void;
 }
 
 export function getAndroidAlarmBridge(): AndroidAlarmBridge | null {
@@ -73,6 +76,23 @@ export function getAndroidAlarmBridge(): AndroidAlarmBridge | null {
 
 export function hasNativeAlarms(): boolean {
   return getAndroidAlarmBridge() !== null;
+}
+
+/** True when the phone rings its own alarm sound, so the page's tune is not needed. */
+export function startNativeAlarmTone(): boolean {
+  try {
+    return getAndroidAlarmBridge()?.startTone?.() === true;
+  } catch {
+    return false;
+  }
+}
+
+export function stopNativeAlarmTone(): void {
+  try {
+    getAndroidAlarmBridge()?.stopTone?.();
+  } catch {
+    /* an older app without this call */
+  }
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
