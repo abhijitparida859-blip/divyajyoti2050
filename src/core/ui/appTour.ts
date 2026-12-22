@@ -55,9 +55,9 @@ export const APP_TOUR_STEPS: readonly TourStep[] = [
     target: '[data-testid="panjika-mobile-hub-tabs"]',
     title: { or: 'ପାଞ୍ଜିର ଭାଗ', hi: 'पंचांग के हिस्से', en: 'Panchang sections' },
     body: {
-      or: 'ଆଜି, ମୁହୂର୍ତ୍ତ, ରାଶିଫଳ, 3D ଆକାଶ ଓ ପର୍ବ-ବ୍ରତ — ଏଠାରୁ ବାଛନ୍ତୁ। ପଟିକୁ ଘୁଞ୍ଚାଇ ଅଧିକ ଦେଖନ୍ତୁ।',
-      hi: 'आज, मुहूर्त, राशिफल, 3D आकाश और पर्व-व्रत — यहाँ से चुनें। पट्टी को खिसकाकर और देखें।',
-      en: 'Today, Muhurat, Rashifal, 3D Sky and Festivals — pick one here. Slide the row to see more.',
+      or: 'ମୁହୂର୍ତ୍ତ, ରାଶିଫଳ, 3D ଗ୍ରହ-ଚନ୍ଦ୍ର ଓ ପର୍ବ-ବ୍ରତ — ଏଠାରୁ ବାଛନ୍ତୁ। "ସବୁ ଦେଖନ୍ତୁ"ରେ ବାକି ସବୁ ଅଛି।',
+      hi: 'मुहूर्त, राशिफल, 3D ग्रह-चंद्र और पर्व-व्रत — यहाँ से चुनें। "सब देखें" में बाकी सब कुछ है।',
+      en: 'Muhurat, Rashifal, 3D Planets and Festivals — pick one here. "See all" has everything else.',
     },
   },
   {

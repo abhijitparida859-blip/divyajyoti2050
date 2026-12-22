@@ -35,7 +35,8 @@ import type { NavTab } from '../layout/navTab';
 import { PANJIKA_DATE_CHANGED_EVENT } from '../layout/Header';
 import { DailyRashiPulseStrip } from './DailyRashiPulseStrip';
 import { SmartBannerAd } from '../commerce/SmartBannerAd';
-import { PanjikaMobileSectionId, PanjikaMobileTabStrip, type PanjikaTabLive } from './PanjikaMobileHub';
+import { PanjikaFirstTiles, PanjikaMobileSectionId, PanjikaMobileTabStrip, type PanjikaTabLive } from './PanjikaMobileHub';
+import { buildRibbonParts, ribbonNow } from './dayRibbon';
 import { PanjikaDateBar, PanjikaPaddhatiChip, PanjikaPaddhatiSheet, type PaddhatiOption } from './PanjikaDateBar';
 import {
   PanjikaBookCard,
@@ -296,6 +297,20 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
   }, []);
 
   const isSectionVisible = (id: PanjikaMobileSectionId) => !isMobileViewport || mobileSection === id;
+
+  // First screen of the phone: the top bar is see-through over the live sky until the page is scrolled (index.css)
+  const skyFirst = isMobileViewport && mobileSection === 'today';
+  useEffect(() => {
+    if (!skyFirst || typeof document === 'undefined') return;
+    const root = document.documentElement;
+    const sync = () => root.setAttribute('data-dj-sky', window.scrollY < 24 ? 'top' : 'under');
+    sync();
+    window.addEventListener('scroll', sync, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', sync);
+      root.removeAttribute('data-dj-sky');
+    };
+  }, [skyFirst]);
 
   const handleSelectMobileSection = (id: PanjikaMobileSectionId) => {
     setDetail(null);
@@ -739,6 +754,8 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     [odiaDayInfo.festivals, dayVrats, language]
   );
 
+  const festNamesEn = useMemo(() => odiaDayInfo.festivals.map((f) => f.nameEn), [odiaDayInfo.festivals]);
+
   const vaaraLord = VAARA_LORDS[udayaPanjika.vaara] || VAARA_LORDS.Ravivara;
   const abhijitWindowStr = `${formatTime(mu.abhijit.start)} – ${formatTime(mu.abhijit.end)}`;
   const rahuKaalWindowStr = `${formatTime(mu.rahuKaal.start)} – ${formatTime(mu.rahuKaal.end)}`;
@@ -867,8 +884,8 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
       }),
     [udayaPanjika, astroBounds, selectedDate, liveNow]
   );
-  // Next Amrit / Shubh / Labh Choghadiya after now (today only) for the "Now" card
-  const nextShubhSlot = useMemo(() => {
+  // Next Amrit / Shubh / Labh Choghadiya after a moment of today
+  const goodSlotAfter = (afterMs: number) => {
     const c = choghadiyaClock;
     if (!c.isViewingToday) return null;
     const seq = c.inDay
@@ -876,14 +893,14 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
       : c.morningNight
         ? [...c.nightSlots, ...c.daySlots]
         : c.nightSlots;
-    const nowMs = liveNow.getTime();
     // A good Choghadiya that falls in Rahu Kaal or Yamagandam is not offered as the next good time.
     const bad = [odiaDayInfo.advanceMuhurtas?.rahuKaal, odiaDayInfo.advanceMuhurtas?.yamaganda];
     const istMin = (d: Date) => (Math.round(d.getTime() / 60000) + 330) % 1440;
     const inBad = (s: { start: Date; end: Date }) =>
       bad.some((w) => w && istMin(s.start) < w.endMin - 2 && istMin(s.end) > w.startMin + 2 && istMin(s.end) > istMin(s.start));
-    return seq.find((s) => s.start.getTime() > nowMs && CHOGHADIYA_QUALITY[s.name] === 'good' && !inBad(s)) || null;
-  }, [choghadiyaClock, liveNow, odiaDayInfo]);
+    return seq.find((s) => s.start.getTime() >= afterMs && CHOGHADIYA_QUALITY[s.name] === 'good' && !inBad(s)) || null;
+  };
+  const nextShubhSlot = useMemo(() => goodSlotAfter(liveNow.getTime() + 1), [choghadiyaClock, liveNow, odiaDayInfo]);
   const adv = odiaDayInfo.advanceMuhurtas;
   const clockMinutes = (s: string): number | undefined => {
     const m = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(s || '');
@@ -905,6 +922,16 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
           ? { window: w.window, startMin: w.startMin, endMin: w.endMin }
           : undefined;
       })();
+
+  // Phones: the day (or the running night) as one line; the first card reads its "until" and "next good" here
+  const ribbon = useMemo(() => {
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    const day0 = istInstantFromMinutes({ year: y, month: m - 1, day: d }, 0).getTime();
+    const spans = [rahuNow, adv?.yamaganda].filter((w) => !!w).map((w) => ({ from: day0 + w!.startMin * 60000, to: day0 + w!.endMin * 60000 }));
+    const parts = buildRibbonParts(choghadiyaClock.activeSlots, spans);
+    return { parts, slots: choghadiyaClock.activeSlots, night: isViewingToday && choghadiyaClock.inNight, ...ribbonNow(parts, liveNow.getTime()) };
+    // rahuNow is built anew on every render from the same day
+  }, [selectedDate, choghadiyaClock, adv, isViewingToday, liveNow, rahuNow?.startMin, rahuNow?.endMin]);
 
   // ── Shubh / Ashubh list for the Aaj card ──
   const todayTimingItems: TimingItem[] = useMemo(
@@ -1102,7 +1129,15 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         nowIstMinutes={nowIstMinutes}
         rahu={rahuNow}
         yama={adv?.yamaganda && { window: adv.yamaganda[language], startMin: adv.yamaganda.startMin, endMin: adv.yamaganda.endMin }}
-        nextShubh={nextShubhSlot}
+        nextShubh={
+          variant === 'first' && ribbon.nextGood
+            ? { name: '', start: new Date(ribbon.nextGood.from), end: new Date(ribbon.nextGood.to) }
+            : variant === 'first' && ribbon.part
+              ? goodSlotAfter(ribbon.part.to)
+              : nextShubhSlot
+        }
+        until={variant === 'first' && ribbon.part ? new Date(ribbon.part.to) : undefined}
+        ribbon={variant === 'first' ? ribbon : undefined}
         onOpenTimings={variant === 'screen' ? undefined : () => handleSelectMobileSection('timings')}
         compact={variant === 'first'}
       />
@@ -1457,36 +1492,44 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
 
   // Phones: the first screen (Today) grows down to the page edge, so no empty band is left below it.
   const fillFirstScreen = isMobileViewport && isSectionVisible('today');
+  const dateBar = (
+    <PanjikaDateBar
+      ref={topControlRef}
+      language={language}
+      selectedDate={selectedDate}
+      onChangeDate={setSelectedDate}
+      isViewingToday={isViewingToday}
+      onGoToday={goToToday}
+      weekdayLabel={tVaara(udayaPanjika.vaara)}
+      dateLabel={formattedSelectedDateLabel}
+      onSky={fillFirstScreen}
+    />
+  );
 
   return (
     <div className="relative" data-dj-fill-chain={fillFirstScreen ? '' : undefined}>
       {/* Immersive cosmic sky only behind the default "Divya Raat" theme — other themes show their own colours */}
-      {appearance.theme === 'divya-raat' && <CosmicBackground3D />}
+      {appearance.theme === 'divya-raat' && !fillFirstScreen && <CosmicBackground3D />}
       <div
-        className={`${isMobileViewport ? 'space-y-1.5' : 'space-y-4'} max-w-5xl mx-auto pb-1 relative z-10`}
+        className={`${fillFirstScreen ? '' : isMobileViewport ? 'space-y-1.5 pb-1' : 'space-y-4 pb-1'} max-w-5xl mx-auto relative z-10`}
+        style={{ ['--dj-head-h' as string]: `${stickyHeaderHeight}px` }}
         data-dj-fill-chain={fillFirstScreen ? '' : undefined}
       >
-        {/* Date bar: ‹ previous day · date (tap = calendar, 1900–2150) · next day › + Panchang tradition */}
-        <PanjikaDateBar
-          ref={topControlRef}
-          language={language}
-          selectedDate={selectedDate}
-          onChangeDate={setSelectedDate}
-          isViewingToday={isViewingToday}
-          onGoToday={goToToday}
-          weekdayLabel={tVaara(udayaPanjika.vaara)}
-          dateLabel={formattedSelectedDateLabel}
-        />
+        {/* Date bar: ‹ previous day · date (tap = calendar, 1900–2150) · next day › + Panchang tradition.
+            On the first screen of the phone it stands on the live sky, inside the hero. */}
+        {!fillFirstScreen && dateBar}
 
         <div ref={hubAnchorRef} style={{ scrollMarginTop: `${stickyHeaderHeight}px` }} />
-        <PanjikaMobileTabStrip
-          activeSection={mobileSection}
-          onSelectSection={handleSelectMobileSection}
-          language={language}
-          stickyTopPx={stickyHeaderHeight}
-          isViewingToday={isViewingToday}
-          live={tabLive}
-        />
+        {!fillFirstScreen && (
+          <PanjikaMobileTabStrip
+            activeSection={mobileSection}
+            onSelectSection={handleSelectMobileSection}
+            language={language}
+            stickyTopPx={stickyHeaderHeight}
+            isViewingToday={isViewingToday}
+            live={tabLive}
+          />
+        )}
 
         {/* ═══ 1. AAJ — 3D Kalachakra hero, Now, 4 limbs, Sun/Moon, Shubh-Ashubh, Rashifal, Festivals, Gita ═══ */}
         {isSectionVisible('today') && (
@@ -1494,7 +1537,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             id="panjika-section-today"
             style={sectionScrollMargin}
             data-dj-fill={fillFirstScreen ? '' : undefined}
-            className={`animate-cosmic-rise ${isMobileViewport ? 'flex flex-col gap-1.5' : 'space-y-3'}`}
+            className={isMobileViewport ? 'flex flex-col' : 'animate-cosmic-rise space-y-3'}
           >
             {!isMobileViewport && solarSky}
             <DivineHeroSection
@@ -1523,6 +1566,21 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               nightLabel={odiaDayInfo.ratrimana?.[language === 'or' ? 'strOr' : language === 'hi' ? 'strHi' : 'strEn']}
               rituLabel={odiaDayInfo.rituInfo?.[language]}
               compact={isMobileViewport}
+              dateSlot={dateBar}
+              tilesSlot={
+                <PanjikaFirstTiles language={language} live={tabLive} onSelectSection={handleSelectMobileSection} onSeeAll={() => setMoreOpen(true)} />
+              }
+              festivalsEn={festNamesEn}
+              night={
+                ribbon.night && ribbon.slots.length
+                  ? {
+                      sunset: formatTime(toClockLabel(ribbon.slots[0].start)),
+                      sunrise: formatTime(toClockLabel(ribbon.slots[ribbon.slots.length - 1].end)),
+                      preDawn: choghadiyaClock.morningNight,
+                    }
+                  : undefined
+              }
+              skyPaused={moreOpen || posterOpen || book.open || detail !== null}
               detail={detail}
               onOpenDetail={setDetail}
               onCloseDetail={() => setDetail(null)}
@@ -1571,7 +1629,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                 <>
                   {makeNowCard(isMobileViewport ? 'first' : 'page')}
                   {isMobileViewport && !isViewingToday && (
-                    <PanjikaDayTimesCard language={language} items={todayTimingItems} onOpen={() => setDetail('shubh')} />
+                    <PanjikaDayTimesCard language={language} items={todayTimingItems} parts={ribbon.parts} onOpen={() => setDetail('shubh')} />
                   )}
                   {!isMobileViewport && <PanjikaQuickRow language={language} />}
                 </>
@@ -1594,7 +1652,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
 
         {/* Phones & tablets: page edge above the bottom bar; pulled up it shows every other topic as a tile */}
         {isMobileViewport && mobileSection === 'today' && (
-          <PanjikaPullSheet language={language} open={moreOpen} onOpenChange={setMoreOpen} topPx={stickyHeaderHeight}>
+          <PanjikaPullSheet language={language} open={moreOpen} onOpenChange={setMoreOpen} topPx={stickyHeaderHeight} edgeHidden>
             {moreSeen && (
               <ForYouTodayCard
                 language={language}

@@ -65,11 +65,11 @@ describe('Panchang page on phones: first screen', () => {
       />
     );
 
-  it('has the temple of the state, the Tithi, now, three limbs and the sun, and nothing long', () => {
+  it('has the live sky, the Tithi, the temple of the state, now, the sun and three limbs, and nothing long', () => {
     for (const lang of LANGS) {
       for (const state of ['Odisha', 'Tamil Nadu', 'Punjab']) {
         const html = hero(lang, state);
-        const order = ['hero-temple-btn', 'hero-tithi-title', 'now', 'hero-cell-nakshatra', 'hero-cell-yoga', 'hero-cell-karana', 'hero-cell-sunrise', 'hero-cell-sunset', 'hero-cell-moonrise'].map((id) => html.indexOf(`data-testid="${id}"`));
+        const order = ['live-sky', 'hero-tithi-title', 'hero-temple-btn', 'now', 'hero-cell-sunrise', 'hero-cell-moonrise', 'hero-cell-sunset', 'hero-cell-nakshatra', 'hero-cell-yoga', 'hero-cell-karana'].map((id) => html.indexOf(`data-testid="${id}"`));
         expect(order.every((x) => x > 0)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
         for (const id of ['hero-limbs-card', 'hero-sun-moon-card', 'hero-gita-shloka']) expect(html).not.toContain(`data-testid="${id}"`);
