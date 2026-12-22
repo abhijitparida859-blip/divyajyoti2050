@@ -2216,3 +2216,43 @@ html[data-dj-motion='calm'] .dj-diya-spark { animation: none; }
 .milan-phone-form button {
   min-width: 2.75rem;
 }
+
+/* Kundali page looks (22 Dec 2026, owner's choice: Mandal default, Patrika, Rangeen). */
+/* Patrika: a cream horoscope paper with red ink in every theme, like a printed patrika; the dj colours
+   are reset inside it, so the chart card and chips drawn inside take paper colours. */
+.dj-patrika {
+  --dj-bg: 250 240 214;
+  --dj-surface: 255 250 238;
+  --dj-surface-2: 251 238 210;
+  --dj-line: 196 146 84;
+  --dj-text: 66 14 14;
+  --dj-muted: 120 52 18;
+  --dj-accent: 159 18 57;
+  --dj-accent-2: 180 83 9;
+  --dj-on-accent: 255 247 237;
+  --dj-good: 4 98 70;
+  --dj-bad: 159 18 57;
+  --dj-info: 3 105 161;
+  --dj-pink: 162 20 80;
+  color: rgb(var(--dj-text));
+}
+.dj-patrika-paper {
+  background-color: rgb(var(--dj-surface));
+  background-image:
+    radial-gradient(130% 90% at 50% 40%, rgb(var(--dj-surface)), rgb(var(--dj-surface-2)) 85%),
+    radial-gradient(rgb(var(--dj-line) / 0.18) 1px, transparent 1px);
+  background-size: auto, 14px 14px;
+  border: 3px double rgb(180 83 9 / 0.85);
+}
+.dj-patrika-seal {
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.25), transparent 50%), var(--seal);
+  color: #fff7ed;
+}
+/* Bright option tiles of the Mandal and Rangeen looks: fixed colours with white text, readable in every theme. */
+.dj-look-tile { color: #fff; }
+.dj-look-tile-janma { background: linear-gradient(150deg, #9a3412, #f97316 140%); }
+.dj-look-tile-chakra { background: linear-gradient(150deg, #854d0e, #eab308 150%); }
+.dj-look-tile-bal { background: linear-gradient(150deg, #075985, #0ea5e9 150%); }
+.dj-look-tile-dasha { background: linear-gradient(150deg, #065f46, #10b981 150%); }
+.dj-look-tile-phal { background: linear-gradient(150deg, #581c87, #a855f7 150%); }
+.dj-look-tile-upay { background: linear-gradient(150deg, #9f1239, #f43f5e 150%); }

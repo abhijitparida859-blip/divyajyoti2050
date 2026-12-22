@@ -69,3 +69,14 @@ mein jaanch shabd khoje).
 | PDF (chhota / varsh / poora) | chhota free, baaki paid pack | kabhi nahi PDF par |
 | WhatsApp card | free (app naam ke saath) | nahi |
 | Upay va ratna | free | nahi (dar dikha kar bechna nahi) |
+
+## Teen roop (22 Dec 2026, aapka chunav: "Teeno bana do")
+Kundali page par "रूप" ke teen button: **Mandal** (pehle se), **Patrika**, **Rangeen**. Pasand phone mein yaad rehti hai
+(`divyajyoti_kundali_look_v1`, Drive backup mein bhi).
+- **Mandal**: gol rangeen rashi chakra (lagna baayein, rashi ulti ghadi disha, har graha apne asli ansh par), "मंडल चक्र /
+  कुण्डली चक्र" se purana chakra bhi; "अभी चल रही दशा" patti (aaj ki safed rekha); rangeen tiles par chhote graph:
+  janm ke samay ka chandra, bhav anusaar ashtakavarga, graha bal ki dandiyan, dasha patti, yog, ratna.
+- **Patrika**: krem kaagaz, laal syahi, "॥ श्री गणेशाय नमः ॥", naam ki janm patrika, chakra (aapki regional shaili), lagna /
+  rashi / nakshatra / dasha, aur 6 option mohar wali panktiyon mein. Kaagaz har theme mein krem rehta hai (chhapi patrika jaisa).
+- **Rangeen**: mandal chakra, graha bal (100% = jitna chahiye), dasha patti, 3×2 rangeen tiles.
+Jaancha: Hindi dark + light, Odia 360 px "Extra large", English 414 px, tablet 800 px. Asli phone par nahi dekha.
