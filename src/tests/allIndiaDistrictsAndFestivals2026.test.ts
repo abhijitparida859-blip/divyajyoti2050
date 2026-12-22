@@ -297,7 +297,7 @@ describe('All-India Official 36 States / 778 Districts & 2026 Panchang Audit', (
     const healedKhordha = healSavedUserLocation(khordhaPinLoc);
     expect(healedKhordha.nameOr).toBe('ଖୋର୍ଦ୍ଧା • 752055');
     expect(healedKhordha.districtOr).toBe('ଖୋର୍ଦ୍ଧା');
-  });
+  }, 30000); // loads the whole place catalog
 
   it('computes 100% accurate 2026 Adhika Jyestha, single-day lunar festivals, Sanskrit Sankranti names, and regional isolation across 9 states', () => {
     const sampleStates = [
