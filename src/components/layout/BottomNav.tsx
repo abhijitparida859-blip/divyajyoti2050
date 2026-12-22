@@ -20,6 +20,7 @@ import { openCompass } from '../../core/ui/compass';
 import { openPrintStudio } from '../../core/ui/printStudio';
 import { openJourney, openTithiYaad } from '../../core/ui/dailyScreens';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
+import { openSupport } from '../../core/support/support';
 import { SevaMenu, type SevaItem } from './SevaMenu';
 import { SevaSearch } from './SevaSearch';
 import type { SearchTool } from '../../core/search/appSearch';
@@ -102,6 +103,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
       else if (item.action === 'tithiYaad') openTithiYaad();
       else if (item.action === 'journey') openJourney();
       else if (item.action === 'vivah') openVivahStudio();
+      else if (item.action === 'support') openSupport();
       else if (item.action === 'settings') onOpenSettings();
       else openCompass();
       return;
