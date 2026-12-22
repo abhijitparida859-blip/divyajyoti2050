@@ -2846,6 +2846,8 @@ export const KundaliPrintView: React.FC<Props> = ({
       title: L('ମୁଖ ପୃଷ୍ଠା', 'मुख पृष्ठ', 'Front cover'),
       body: (
         <KundaliPdfCover
+        chartStyle={chartStyle}
+        num={formatNumber}
           chartData={chartData}
           language={language}
           theme={pdfTheme}

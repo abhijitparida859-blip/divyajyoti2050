@@ -15,6 +15,7 @@ import { birthMood, shrineOf } from './look/BirthSky';
 import { GrahaGem, moonShadow } from './look/GrahaArt';
 import { nameWidth } from './look/lookWords';
 import { layoutFitted } from './look/wheelLayout';
+import { PatrikaHead } from './look/PatrikaHead';
 
 type Lang = 'or' | 'hi' | 'en';
 type BookTheme = 'sindoor_gold' | 'kashi_saffron' | 'royal_indigo' | 'ivory_maroon';
@@ -45,7 +46,7 @@ export const COVER_PALETTES: Record<BookTheme, CoverPalette> = {
 /** Colour theme of the book, for the drawn parts inside its pages. */
 export const BookThemeContext = React.createContext<BookTheme>('sindoor_gold');
 
-/** Look of the Kundali page the book is made from: gems instead of globes in "Ratna Mandal". */
+/** Look of the Kundali page the book is made from: gems instead of globes in "Ratna Mandal", painted paper in "Chitrit Patrika". */
 export const BookLookContext = React.createContext<KundaliLook>('aakash');
 
 export const GRAHA_ORDER: readonly PlanetName[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'];
@@ -87,11 +88,13 @@ const STARS: [number, number, number][] = [[8, 24, 1.6], [26, 11, 2.2], [47, 20,
 
 export const ChapterHead: React.FC<{ graha?: PlanetName; children: React.ReactNode }> = ({ graha = 'Guru', children }) => {
   const theme = React.useContext(BookThemeContext);
-  const gems = React.useContext(BookLookContext) === 'ratna';
+  const look = React.useContext(BookLookContext);
+  const gems = look === 'ratna';
   const pal = COVER_PALETTES[theme];
   const light = theme === 'ivory_maroon';
   const text = React.Children.toArray(children).join('');
   const { no, name } = splitHead(text);
+  if (look === 'patrika') return <PatrikaHead theme={theme} pic={<GrahaPic planet={graha} size={32} />} no={no} name={name} />;
   return (
     <div
       className="book-head-art"

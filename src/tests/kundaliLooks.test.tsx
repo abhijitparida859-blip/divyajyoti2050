@@ -97,8 +97,6 @@ describe('Phone home in the three looks', () => {
           hasDetails
           nativeName="अभिजीत"
           birthLine="१४ अग १९९५"
-          rashiSign="Meena"
-          rashiLabel="मीन"
           isSampleActive={false}
           onEdit={() => {}}
           onLoadSample={() => {}}
@@ -111,7 +109,6 @@ describe('Phone home in the three looks', () => {
           look={look}
           onChangeLook={() => {}}
           chartData={chart}
-          patrikaFacts={[{ label: 'लग्न', value: 'कर्क' }]}
         />
       </I18nProvider>
     );
@@ -122,12 +119,14 @@ describe('Phone home in the three looks', () => {
     for (const id of HUBS) expect(html).toContain(`data-testid="kundali-hub-${id}"`);
     expect(html).toContain('data-testid="kundali-hub-fact-dasha"');
   });
-  it('Patrika: paper with the chart, facts and the six options as rows', () => {
+  it('Chitrit Patrika: the painted chart with twelve houses to tap, its facts and every option', () => {
     const html = render('patrika');
-    expect(html).toContain('data-testid="kundali-look-patrika"');
-    expect(html).toContain('dj-patrika');
-    expect(html).toContain('data-testid="chart-slot"');
-    expect(html).toContain('data-testid="kundali-patrika-facts"');
+    for (const id of ['kundali-look-patrika-page', 'kundali-painted-chart', 'kundali-patrika-facts', 'kundali-hero-view-chart', 'kundali-dasha-ribbon', 'kundali-look-switch', 'jataka-pill-edit-btn', 'kundali-tool-save']) expect(html.split(`data-testid="${id}"`), id).toHaveLength(2);
+    for (let h = 1; h <= 12; h++) expect(html).toContain(`data-testid="kundali-house-${h}"`);
+    for (const p of MANDAL_GRAHAS) expect(html).toContain(`data-painted-graha="${p}"`);
+    // Karka Lagna: house 1 is read first, its lord is the Moon
+    const facts = html.slice(html.indexOf('data-testid="kundali-house-facts"')).slice(0, 900);
+    expect(facts).toMatch(/House 1 \(Tanu\)[\s\S]*Cancer[\s\S]*Lord[\s\S]*Moon/);
     for (const id of HUBS) expect(html).toContain(`data-testid="kundali-hub-${id}"`);
   });
   it('Ratna Mandal: jewel wheel, nine gems to tap, dasha card and every option', () => {
@@ -150,11 +149,11 @@ describe('Phone home in the three looks', () => {
 
 describe('Pictures of the tools', () => {
   beforeEach(() => installMemoryStorage());
-  const art = (tool: (typeof KUNDALI_SCREEN_TOOLS)[number]['id'], look: 'aakash' | 'ratna') =>
+  const art = (tool: (typeof KUNDALI_SCREEN_TOOLS)[number]['id'], look: 'aakash' | 'ratna' | 'patrika') =>
     renderToStaticMarkup(<I18nProvider><ToolArt tool={tool} chart={chart} look={look} nowMs={NOW} /></I18nProvider>);
-  it('every tool but the chart itself has its picture in both looks, with gems in Ratna Mandal', () => {
+  it('every tool but the chart itself has its picture in all three looks, with gems in Ratna Mandal', () => {
     for (const t of KUNDALI_SCREEN_TOOLS) {
-      for (const look of ['aakash', 'ratna'] as const) {
+      for (const look of ['aakash', 'ratna', 'patrika'] as const) {
         const html = art(t.id, look);
         if (t.id === 'chart') expect(html).toBe('');
         else expect(html, `${t.id} ${look}`).toContain(`data-testid="kundali-art-${t.id}"`);
@@ -169,6 +168,12 @@ describe('Pictures of the tools', () => {
     expect(html.match(/data-graha-gem=/g)?.length).toBeGreaterThanOrEqual(8);
     expect(html).toContain('data-testid="dasha-wheel-now"');
     expect(html).toContain('>31<'); // years since 14 Aug 1995
+  });
+  it('Patrika dasha tree: nine branches from the birth, the running one marked', () => {
+    const html = art('dashas', 'patrika');
+    expect(html.match(/Mahadasha</g)?.length ?? 0).toBeGreaterThanOrEqual(1);
+    expect(html).toContain('data-testid="dasha-tree-now"');
+    expect(html).toContain('>1995–');
   });
   it('Vargottama shows the Shadbala of the engine and no score of the app', () => {
     const html = renderToStaticMarkup(<I18nProvider><VargottamaPowerMatrixView chartData={chart} /></I18nProvider>);

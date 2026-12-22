@@ -40,7 +40,7 @@ Before launch: find the source and licence of the 22 state photos in `public/tex
 
 **Owner, 22 Dec 2026: LOCATION comes right after the Kundali design.** They tried it and it is still not right: check it deeply
 (GPS, search, PIN, villages, names, first launch, travel, birth place), compare with outside sources, not one mistake allowed.
-Kundali design: "Janm ka Aakash" is built on `feature/kundali-design`, "Ratna Mandal" (page, 22 tools, PDF cover) on `feature/kundali-ratna` (holds both); next Chitrit Patrika.
+Kundali design: "Janm ka Aakash" is built on `feature/kundali-design`, "Ratna Mandal" (page, 22 tools, PDF cover) on `feature/kundali-ratna`, "Chitrit Patrika" on `feature/kundali-patrika` (holds all three looks). Not merged yet.
 Idea waiting for the owner's yes: a bigger honest Kundali book (more worked-out tables and dates, words of old books only with book and chapter).
 Support the app (donation by UPI): built on `feature/sahyog`, hidden until the owner gives a UPI ID and the name their bank shows (`src/core/support/support.ts`).
 Print calendar photo focus: on `feature/print-photo-focus`, waiting for the owner's merge yes.

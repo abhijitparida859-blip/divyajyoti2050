@@ -1,4 +1,4 @@
-// The zodiac wheel of the "Janm ka Aakash" and "Ratna Mandal" looks: the Lagna on the left (the eastern
+// The zodiac wheel of the three Kundali looks: the Lagna on the left (the eastern
 // horizon), the signs anticlockwise, every graha in its true direction. What is above the middle line had
 // risen (houses 7-12), what is below had not (houses 1-6).
 import React from 'react';
@@ -8,7 +8,7 @@ import { GrahaGem, GrahaGlobe } from './GrahaArt';
 import { GRAHA_NAME, SIGN_NAME, nameWidth, type Lang } from './lookWords';
 import { layoutFitted, type WheelBox } from './wheelLayout';
 
-export type WheelStyle = 'aakash' | 'ratna';
+export type WheelStyle = 'aakash' | 'ratna' | 'patrika';
 
 export interface WheelBody {
   id: string;
@@ -49,14 +49,15 @@ export function bodiesOf(planets: Record<PlanetName, { longitude: number }>, l: 
 }
 
 const GOLD = ['#6d1430', '#0f4a45', '#1e2f6b'];
+const PAINTED = ['#9c1c14', '#1f6b52', '#8a5a12'];
 
-const Star: React.FC<{ x: number; y: number; r: number; colour: string }> = ({ x, y, r, colour }) => (
+const Star: React.FC<{ x: number; y: number; r: number; colour: string; edge: string }> = ({ x, y, r, colour, edge }) => (
   <g>
     <circle cx={x} cy={y} r={r} fill={colour} fillOpacity={0.3} />
     <path
       d={`M${x} ${y - r}L${x + r * 0.26} ${y - r * 0.26}L${x + r} ${y}L${x + r * 0.26} ${y + r * 0.26}L${x} ${y + r}L${x - r * 0.26} ${y + r * 0.26}L${x - r} ${y}L${x - r * 0.26} ${y - r * 0.26}z`}
       fill={colour}
-      stroke="#fff"
+      stroke={edge}
       strokeWidth={0.8}
     />
   </g>
@@ -65,6 +66,8 @@ const Star: React.FC<{ x: number; y: number; r: number; colour: string }> = ({ x
 export const KundaliWheel: React.FC<WheelProps> = ({ language, ascendant, litSign, look, cx, cy, r, bodies, size: largest = 11.5, keepFree, moonPhase, hub, hubRadius = 0, picked }) => {
   const gid = `dj-wheel-${React.useId().replace(/[^a-zA-Z0-9]/g, '_')}`;
   const ratna = look === 'ratna';
+  const paint = look === 'patrika';
+  const solid = ratna || paint;
   const fontSize = language === 'en' ? 11 : 12;
   const rim = ratna ? 3.5 : 0;
   const { spots, size: ball } = React.useMemo(
@@ -106,27 +109,27 @@ export const KundaliWheel: React.FC<WheelProps> = ({ language, ascendant, litSig
         const inner = at(i * 30, hubRadius ? hubRadius + 14 : 44);
         return (
           <g key={name} data-testid={`wheel-sign-${i}`}>
-            {ratna && <path d={`M${f(inner.x)} ${f(inner.y)}L${f(a.x)} ${f(a.y)}`} stroke="#e5b04a" strokeOpacity={0.3} />}
+            {solid && <path d={`M${f(inner.x)} ${f(inner.y)}L${f(a.x)} ${f(a.y)}`} stroke={paint ? '#9c1c14' : '#e5b04a'} strokeOpacity={0.3} />}
             <path
               d={`M${f(a.x)} ${f(a.y)}A${r1} ${r1} 0 0 0 ${f(b.x)} ${f(b.y)}L${f(c.x)} ${f(c.y)}A${r2} ${r2} 0 0 1 ${f(d.x)} ${f(d.y)}z`}
-              fill={ratna ? (lit ? '#d49a35' : GOLD[i % 3]) : lit ? '#ffd87a' : up ? '#ffffff' : '#8f86ff'}
-              fillOpacity={ratna ? 1 : lit ? 0.62 : i % 2 ? 0.13 : 0.22}
-              stroke={ratna ? `url(#${gid})` : '#fff'}
-              strokeOpacity={ratna ? 1 : 0.55}
-              strokeWidth={ratna ? 1.6 : 0.8}
+              fill={solid ? (lit ? (paint ? '#f4bd4f' : '#d49a35') : (paint ? PAINTED : GOLD)[i % 3]) : lit ? '#ffd87a' : up ? '#ffffff' : '#8f86ff'}
+              fillOpacity={solid ? 1 : lit ? 0.62 : i % 2 ? 0.13 : 0.22}
+              stroke={ratna ? `url(#${gid})` : paint ? '#ffe2a0' : '#fff'}
+              strokeOpacity={solid ? 1 : 0.55}
+              strokeWidth={solid ? 1.6 : 0.8}
             />
             <text
               x={f(m.x)}
               y={f(m.y)}
               fontSize={signSize}
               fontWeight={700}
-              fill={ratna ? (lit ? '#2f0719' : '#ffeec2') : '#fff'}
+              fill={solid ? (lit ? '#2f0719' : paint ? '#fff6dc' : '#ffeec2') : '#fff'}
               textAnchor="middle"
               dominantBaseline="central"
               transform={`rotate(${f(turn)} ${f(m.x)} ${f(m.y)})`}
-              stroke={ratna ? undefined : '#0a1e48'}
-              strokeOpacity={ratna ? undefined : 0.6}
-              strokeWidth={ratna ? undefined : 2.4}
+              stroke={solid ? undefined : '#0a1e48'}
+              strokeOpacity={solid ? undefined : 0.6}
+              strokeWidth={solid ? undefined : 2.4}
               style={{ paintOrder: 'stroke' }}
             >
               {name}
@@ -135,6 +138,7 @@ export const KundaliWheel: React.FC<WheelProps> = ({ language, ascendant, litSig
         );
       })}
       {ratna && <circle cx={cx} cy={cy} r={r1} fill="none" stroke={`url(#${gid})`} strokeWidth={2.4} />}
+      {paint && <circle cx={cx} cy={cy} r={r1} fill="none" stroke="#9c1c14" strokeWidth={2} />}
       {hub}
       {/* balls first, then all the names, so that no ball lies on a name */}
       {bodies.map((b, i) => {
@@ -143,7 +147,7 @@ export const KundaliWheel: React.FC<WheelProps> = ({ language, ascendant, litSig
           <g key={b.id} data-testid={`wheel-body-${b.id}`} opacity={b.faint ? 0.42 : 1}>
             {picked === b.id && <circle cx={s.x} cy={s.y} r={size + 6.6} fill="#fff3c4" fillOpacity={0.3} stroke="#fff3c4" strokeWidth={1.6} />}
             {!b.planet ? (
-              <Star x={s.x} y={s.y} r={size} colour={b.colour ?? '#ffe08a'} />
+              <Star x={s.x} y={s.y} r={size} colour={b.colour ?? '#ffe08a'} edge={paint ? '#4a1a0c' : '#fff'} />
             ) : ratna ? (
               <GrahaGem planet={b.planet} x={s.x} y={s.y} r={size} />
             ) : (
@@ -159,11 +163,11 @@ export const KundaliWheel: React.FC<WheelProps> = ({ language, ascendant, litSig
           y={f(spots[i].labelY)}
           fontSize={fontSize}
           fontWeight={700}
-          fill={picked === b.id ? '#ffd975' : ratna ? '#fff3cf' : '#fff'}
+          fill={paint ? '#4a1a0c' : picked === b.id ? '#ffd975' : ratna ? '#fff3cf' : '#fff'}
           textAnchor="middle"
           dominantBaseline="central"
-          stroke={ratna ? '#2a0615' : '#07183d'}
-          strokeOpacity={ratna ? 1 : 0.8}
+          stroke={paint ? '#fffaf0' : ratna ? '#2a0615' : '#07183d'}
+          strokeOpacity={solid ? 1 : 0.8}
           strokeWidth={3}
           style={{ paintOrder: 'stroke' }}
           opacity={b.faint ? 0.6 : 1}

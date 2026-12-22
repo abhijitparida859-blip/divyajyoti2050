@@ -31,6 +31,7 @@ import type { BirthChartData } from '../../types/jataka';
 import type { KundaliLook } from '../../core/jataka/kundaliLook';
 import { KundaliLookSwitch } from './KundaliLooks';
 import { AakashHome } from './look/AakashHome';
+import { PatrikaHome, type AppChartStyle } from './look/PatrikaHome';
 import { RatnaHome } from './look/RatnaHome';
 
 /** What a Kundali tool opens: a section of the Kundali, or one of the actions below. */
@@ -216,16 +217,6 @@ export function kundaliToolTone(id: string): KundaliToolTone {
   return findKundaliHub(id)?.tone || 'accent';
 }
 
-/** Seal colour of each option on the Patrika look. */
-const PATRIKA_SEAL: Record<KundaliHubId, string> = {
-  janma: '#c2410c',
-  chakra: '#a16207',
-  bal: '#0369a1',
-  dasha: '#047857',
-  phal: '#7e22ce',
-  upay: '#be123c',
-};
-
 const L = (language: Language, tri: Tri) => (language === 'or' ? tri.or : language === 'hi' ? tri.hi : tri.en);
 
 interface HomeProps {
@@ -235,8 +226,6 @@ interface HomeProps {
   nativeName: string;
   nativePhotoUrl?: string;
   birthLine: string;
-  rashiSign: string;
-  rashiLabel: string;
   isSampleActive: boolean;
   onEdit: () => void;
   onLoadSample: () => void;
@@ -256,15 +245,16 @@ interface HomeProps {
   /** Marriage match door on the welcome card (before any details are given). */
   milanSlot?: React.ReactNode;
   toast?: string;
-  /** Look of the page (owner's choice, 22 Dec 2026): birth sky (default), gem mandala or patrika. */
+  /** Look of the page (owner's choice, 22 Dec 2026): birth sky (default), gem mandala or painted patrika. */
   look?: KundaliLook;
   onChangeLook?: (look: KundaliLook) => void;
   /** The chart, for the pictures of the looks. */
   chartData?: BirthChartData;
   /** State of the birth place: its shrine stands on the horizon of the birth sky. */
   birthStateEn?: string;
-  /** Lagna, Moon sign, nakshatra and dasha in words, for the Patrika facts. */
-  patrikaFacts?: { label: string; value: string }[];
+  /** Chart style in use; the Patrika look paints the chart in it. */
+  chartStyle?: AppChartStyle;
+  onChangeChartStyle?: (style: 'north' | 'south' | 'east') => void;
 }
 
 /**
@@ -277,8 +267,6 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
   nativeName,
   nativePhotoUrl,
   birthLine,
-  rashiSign,
-  rashiLabel,
   isSampleActive,
   onEdit,
   onLoadSample,
@@ -295,12 +283,13 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
   onChangeLook,
   chartData,
   birthStateEn,
-  patrikaFacts,
+  chartStyle,
+  onChangeChartStyle,
 }) => {
   const t3 = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const name = nativeName.trim() || t3('ମୋ ଜନ୍ମ କୁଣ୍ଡଳୀ', 'मेरी जन्म कुण्डली', 'My birth chart');
 
-  if (!hasDetails) {
+  if (!hasDetails || !chartData) {
     return (
       <section data-testid="jataka-phone-home" className="lg:hidden print:hidden space-y-3">
         <div data-testid="jataka-phone-welcome" className="dj-gloss relative overflow-hidden rounded-3xl border border-dj-accent/40 bg-dj-surface p-5 text-center shadow-lg">
@@ -428,7 +417,7 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
   );
   const lookSwitch = onChangeLook && <KundaliLookSwitch look={look} onChange={onChangeLook} />;
 
-  if (look === 'aakash' && chartData) {
+  if (look === 'aakash') {
     return (
       <section data-testid="jataka-phone-home" className="lg:hidden print:hidden">
         <AakashHome
@@ -451,7 +440,7 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
     );
   }
 
-  if (look === 'ratna' && chartData) {
+  if (look === 'ratna') {
     return (
       <section data-testid="jataka-phone-home" className="lg:hidden print:hidden">
         <RatnaHome
@@ -474,118 +463,24 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
   }
 
   return (
-    <section data-testid="jataka-phone-home" className="lg:hidden print:hidden space-y-3">
-      {/* Who the Kundali is for */}
-      <div data-testid="jataka-mobile-profile-pill" className="dj-gloss flex items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface p-2.5 shadow-md">
-        <button
-          type="button"
-          onClick={onEdit}
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-          aria-label={t3('ଜନ୍ମ ବିବରଣୀ ବଦଳାନ୍ତୁ', 'जन्म विवरण बदलें', 'Change birth details')}
-        >
-          <span className="relative h-12 w-12 shrink-0">
-            <span className="block h-full w-full rounded-full p-[2px] bg-gradient-to-br from-dj-accent to-dj-accent-2">
-              <img
-                src={nativePhotoUrl || '/textures/jataka_royal_seal.jpg'}
-                alt=""
-                width={48}
-                height={48}
-                className="h-full w-full rounded-full object-cover"
-              />
-            </span>
-            <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-dj-accent bg-dj-surface">
-              <RashiEmblem sign={rashiSign} size={13} variant="cosmic" />
-            </span>
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-base font-bold leading-tight text-dj-text">{name}</span>
-            <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-md bg-dj-accent/15 px-1.5 py-px text-xs font-semibold text-dj-accent">{rashiLabel}</span>
-              <span className="truncate text-xs text-dj-muted">{birthLine}</span>
-            </span>
-          </span>
-        </button>
-        <button
-          type="button"
-          data-testid="kundali-tool-save"
-          onClick={onSave}
-          aria-label={t3('ପରିବାର ତାଲିକାରେ ସେଭ୍ କରନ୍ତୁ', 'परिवार की सूची में सहेजें', 'Save to family list')}
-          title={t3('ପରିବାର ତାଲିକାରେ ସେଭ୍ କରନ୍ତୁ', 'परिवार की सूची में सहेजें', 'Save to family list')}
-          className="dj-3d-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-dj-line bg-dj-surface-2 text-dj-accent"
-        >
-          <BookmarkPlus className="h-5 w-5" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          data-testid="jataka-pill-edit-btn"
-          onClick={onEdit}
-          className="dj-3d-press inline-flex min-h-[2.75rem] shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent-2 px-3 text-sm font-bold text-dj-on-accent shadow-md"
-        >
-          <PenLine className="h-4 w-4" aria-hidden="true" />
-          {t3('ବଦଳାନ୍ତୁ', 'बदलें', 'Edit')}
-        </button>
-      </div>
-
-      {sampleBanner}
-
-      {lookSwitch}
-
-      <div data-testid="kundali-look-patrika" className="dj-patrika space-y-2.5">
-        <div className="dj-patrika-paper relative rounded-3xl p-3 shadow-lg">
-          <p className="text-center font-serif text-base font-bold text-dj-accent">
-            {t3('॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ ॥', '॥ श्री गणेशाय नमः ॥', '॥ Shri Ganeshaya Namah ॥')}
-          </p>
-          <h2 className="mt-0.5 text-center font-serif text-xl font-bold leading-snug text-dj-text">
-            {t3(`${name}ଙ୍କ ଜନ୍ମ ପତ୍ରିକା`, `${name} की जन्म पत्रिका`, `Birth patrika of ${name}`)}
-          </h2>
-          <p className="text-center text-xs text-dj-muted">{birthLine}</p>
-          <div className="mt-2">{chartSlot}</div>
-          {patrikaFacts && patrikaFacts.length > 0 && (
-            <div data-testid="kundali-patrika-facts" className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
-              {patrikaFacts.map(f => (
-                <div key={f.label} className="border-b border-dotted border-dj-line pb-1">
-                  <span className="text-dj-muted">{f.label}: </span>
-                  <span className="font-bold text-dj-text">{f.value}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-        {saved}
-
-
-        <div data-testid="kundali-hub-grid" className="space-y-2">
-          {KUNDALI_HUBS.map(hub => {
-            const fact = hubFacts?.[hub.id];
-            const seal = PATRIKA_SEAL[hub.id];
-            return (
-              <button
-                key={hub.id}
-                type="button"
-                data-testid={`kundali-hub-${hub.id}`}
-                onClick={() => onOpenHub(hub.id)}
-                className="dj-3d-press flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-3 py-2.5 text-left shadow-sm"
-                style={{ borderLeft: `6px solid ${seal}` }}
-              >
-                <span className="dj-patrika-seal grid h-11 w-11 shrink-0 place-items-center rounded-full font-serif text-lg font-bold" style={{ ['--seal' as string]: seal }}>
-                  {L(language, hub.title).charAt(0)}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-serif text-[0.9375rem] font-bold leading-tight text-dj-text">{L(language, hub.title)}</span>
-                  {fact && (
-                    <span data-testid={`kundali-hub-fact-${hub.id}`} className="mt-0.5 block truncate text-xs font-semibold text-dj-muted">
-                      {fact}
-                    </span>
-                  )}
-                </span>
-                <span className="shrink-0 text-xs text-dj-muted">›</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {quickRow}
+    <section data-testid="jataka-phone-home" className="lg:hidden print:hidden">
+      <PatrikaHome
+        name={name}
+        birthLine={birthLine}
+        photoUrl={nativePhotoUrl}
+        chart={chartData}
+        chartSlot={chartSlot}
+        chartStyle={chartStyle}
+        onChangeChartStyle={onChangeChartStyle}
+        hubFacts={hubFacts}
+        onEdit={onEdit}
+        onSave={onSave}
+        onOpenHub={onOpenHub}
+        notes={sampleBanner || saved ? <>{sampleBanner}{saved}</> : undefined}
+      >
+        {quickRow}
+        {lookSwitch}
+      </PatrikaHome>
     </section>
   );
 };

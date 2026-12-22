@@ -17,6 +17,23 @@ export const GRAHA_NAME: Record<Lang, Record<PlanetName, string>> = {
   en: { Surya: 'Sun', Chandra: 'Moon', Mangala: 'Mars', Budha: 'Mercury', Guru: 'Jupiter', Shukra: 'Venus', Shani: 'Saturn', Rahu: 'Rahu', Ketu: 'Ketu' },
 };
 
+/** Shortest usual names, for a cell of a chart that holds many grahas. */
+export const GRAHA_SHORT: Record<Lang, Record<PlanetName, string>> = {
+  or: { Surya: 'ସୂ', Chandra: 'ଚ', Mangala: 'ମ', Budha: 'ବୁ', Guru: 'ଗୁ', Shukra: 'ଶୁ', Shani: 'ଶ', Rahu: 'ରା', Ketu: 'କେ' },
+  hi: { Surya: 'सू', Chandra: 'चं', Mangala: 'मं', Budha: 'बु', Guru: 'गु', Shukra: 'शु', Shani: 'श', Rahu: 'रा', Ketu: 'के' },
+  en: { Surya: 'Su', Chandra: 'Mo', Mangala: 'Ma', Budha: 'Me', Guru: 'Ju', Shukra: 'Ve', Shani: 'Sa', Rahu: 'Ra', Ketu: 'Ke' },
+};
+
+/** Lord of each sign from Mesha. */
+export const SIGN_LORD: readonly PlanetName[] = ['Mangala', 'Shukra', 'Budha', 'Chandra', 'Surya', 'Budha', 'Shukra', 'Mangala', 'Guru', 'Shani', 'Shani', 'Guru'];
+
+/** The old names of the twelve houses. */
+export const BHAVA_NAME: Record<Lang, readonly string[]> = {
+  or: ['ତନୁ', 'ଧନ', 'ସହଜ', 'ସୁଖ', 'ପୁତ୍ର', 'ଅରି', 'ଜାୟା', 'ରନ୍ଧ୍ର', 'ଧର୍ମ', 'କର୍ମ', 'ଲାଭ', 'ବ୍ୟୟ'],
+  hi: ['तनु', 'धन', 'सहज', 'सुख', 'पुत्र', 'अरि', 'जाया', 'रंध्र', 'धर्म', 'कर्म', 'लाभ', 'व्यय'],
+  en: ['Tanu', 'Dhana', 'Sahaja', 'Sukha', 'Putra', 'Ari', 'Jaya', 'Randhra', 'Dharma', 'Karma', 'Labha', 'Vyaya'],
+};
+
 /** Letters that stand on the line (vowel signs do not make a word wider). */
 export const letters = (text: string): number => Array.from(text.replace(/[\u0300-\u036f\u0900-\u0903\u093a-\u094f\u0b01-\u0b03\u0b3c-\u0b57]/g, '')).length;
 /** Rough width of a name at a font size, for the layout of the wheel. */

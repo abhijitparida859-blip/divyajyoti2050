@@ -4,7 +4,8 @@
 //  through a palace arch the sky at the minute and place of birth (BirthWindow, KundaliPdfArt.tsx):
 //  its light, the shrine of the birth state, the 12 Rashis with the Lagna on the eastern horizon
 //  and the nine grahas in their true direction. In the "Ratna Mandal" look a gold wheel with gems
-//  stands there instead (GemWindow, KundaliPdfGem.tsx). Every value comes from the chart.
+//  stands there instead (GemWindow, KundaliPdfGem.tsx), in "Chitrit Patrika" the painted chart
+//  (PatrikaWindow, KundaliPdfPatrika.tsx). Every value comes from the chart.
 //  Colours are plain hex chosen from the theme (an SVG copied into the PDF picture cannot
 //  read CSS variables). Letters are HTML, so Odia / Hindi use the page's own font.
 // ============================================================================
@@ -12,6 +13,8 @@ import React from 'react';
 import type { BirthChartData, PlanetName } from '../../types/jataka';
 import { BirthWindow, BookLookContext, COVER_PALETTES, stateOfPlace, type CoverPalette } from './KundaliPdfArt';
 import { GemWindow } from './KundaliPdfGem';
+import { PatrikaWindow } from './KundaliPdfPatrika';
+import { paintedStyleOf } from './look/patrikaChart';
 import { STATE_LOOKS } from '../home/sky/stateLooks';
 import type { KundaliPdfTheme } from './KundaliPrintView';
 
@@ -47,6 +50,9 @@ export interface CoverProps {
   monthBarsTitle?: string;
   footerLeft: string;
   footerRight: string;
+  /** Chart style and numerals, for the painted chart. */
+  chartStyle: string;
+  num: (n: number) => string;
 }
 
 /** One drawn corner flourish; `flipX` / `flipY` mirror it inside the SVG (no CSS rotation). */
@@ -157,8 +163,10 @@ export const KundaliPdfCover: React.FC<CoverProps> = (p) => {
     </div>
   );
 
-  const gems = React.useContext(BookLookContext) === 'ratna';
-  const mandala = gems ? (
+  const look = React.useContext(BookLookContext);
+  const mandala = look === 'patrika' ? (
+    <PatrikaWindow chartData={p.chartData} width={windowWidth} theme={p.theme} chartStyle={paintedStyleOf(p.chartStyle)} language={p.language} num={p.num} graha={p.graha} rashi={p.rashi} />
+  ) : look === 'ratna' ? (
     <GemWindow chartData={p.chartData} width={windowWidth} pal={pal} light={p.theme === 'ivory_maroon'} lagnaWord={p.facts[0]?.label ?? ''} graha={p.graha} rashi={p.rashi} />
   ) : (
     <BirthWindow chartData={p.chartData} width={windowWidth} pal={pal} light={p.theme === 'ivory_maroon'} language={p.language} stateEn={p.stateEn ?? stateOfPlace(p.placeLine, Object.keys(STATE_LOOKS))} graha={p.graha} rashi={p.rashi} />

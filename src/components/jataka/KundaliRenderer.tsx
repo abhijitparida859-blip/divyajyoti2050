@@ -1565,8 +1565,6 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         nativeName={localizedNativeName && nativeName.trim() ? localizedNativeName : nativeName}
         nativePhotoUrl={nativePhotoUrl}
         birthLine={`${pillBirthDateLabel} • ${pillBirthTimeLabel} • ${activeBirthPlaceLabel}`}
-        rashiSign={chartData.planets.Chandra.sign || chartData.ascendantSign}
-        rashiLabel={tRashi(chartData.planets.Chandra.sign || chartData.ascendantSign)}
         isSampleActive={isSampleActive}
         onEdit={openBirthSheet}
         onLoadSample={handleLoadFamousSample}
@@ -1587,16 +1585,11 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         }}
         chartData={detailsGiven ? chartData : undefined}
         birthStateEn={selectedLocation.tzName ? undefined : selectedLocation.state?.en}
-        patrikaFacts={
-          detailsGiven
-            ? [
-                { label: L3('ଲଗ୍ନ', 'लग्न', 'Lagna'), value: tRashi(chartData.ascendantSign) },
-                { label: L3('ରାଶି', 'राशि', 'Moon sign'), value: tRashi(chartData.planets.Chandra.sign) },
-                { label: L3('ନକ୍ଷତ୍ର', 'नक्षत्र', 'Nakshatra'), value: `${tNakshatra(chartData.planets.Chandra.nakshatra)} ${formatNumber(chartData.planets.Chandra.pada)}` },
-                { label: L3('ଦଶା', 'दशा', 'Dasha'), value: `${tGraha(chartData.currentDasha.mahadasha)} / ${tGraha(chartData.currentDasha.antardasha)}` },
-              ]
-            : undefined
-        }
+        chartStyle={chartStyle}
+        onChangeChartStyle={(st) => {
+          userPickedChartStyleRef.current = true;
+          setChartStyle(st);
+        }}
         chartSlot={
           detailsGiven ? (
             <KundaliOverviewDashboard
@@ -1635,13 +1628,13 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           ? meta.label[language]
           : TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === phoneTool)?.label[language] || '';
         const navBtn = 'inline-flex min-h-[2.75rem] min-w-0 flex-1 items-center gap-1 rounded-xl border border-dj-line bg-dj-surface-2 px-2.5 text-sm font-semibold text-dj-text cursor-pointer active:scale-[0.98]';
-        const art = kundaliLook === 'patrika' ? undefined : kundaliLook;
+        const art = kundaliLook;
         const who = nativeName.trim() ? `${localizedNativeName || nativeName} • ` : '';
         return (
           <DetailScreen
             language={language}
             testId="kundali-tool-screen"
-            skin={art === 'aakash' ? 'dj-night-screen' : art === 'ratna' ? 'dj-ratna dj-ratna-velvet dj-ratna-screen' : undefined}
+            skin={{ aakash: 'dj-night-screen', ratna: 'dj-ratna dj-ratna-velvet dj-ratna-screen', patrika: 'dj-patrika dj-patrika-screen' }[art]}
             title={hub ? hub.title[language] : toolName}
             subtitle={`${who}${pillBirthDateLabel} • ${activeBirthPlaceLabel}`}
             onClose={() => setPhoneTool(null)}
@@ -1696,7 +1689,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                 </div>
               </div>
             )}
-            {art && <ToolArt key={`art-${phoneTool}`} tool={phoneTool as KundaliToolId} chart={chartData} look={art} />}
+            <ToolArt key={`art-${phoneTool}`} tool={phoneTool as KundaliToolId} chart={chartData} look={art} />
             <div key={phoneTool} data-kundali-tone={kundaliToolTone(phoneTool)} className={art === 'aakash' ? 'dj-night-sheet space-y-3' : 'space-y-3'}>
               {renderTab(phoneTool)}
             </div>
