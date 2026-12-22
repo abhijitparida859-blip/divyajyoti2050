@@ -1,0 +1,28 @@
+# Kundali page: look and words check (22 Dec 2026, branch `feature/kundali-design`)
+
+All 22 tools opened on a 390 px phone in Hindi, light theme, one chart (14 Aug 1995, 10:25, Cuttack). The numbers were checked
+by the cloud session against Swiss Ephemeris (`docs/cloud/kundali.md`) and were not checked again here. Not opened: Odia and
+English, dark themes, 3D chart, PDFs, wide screens.
+
+## Look
+- Home: good, but Moon and Saturn lie on each other in the wheel, the Moon's retrograde / name mark is too small to read.
+- 18 of 22 tools are the same list of cream cards; nothing to look at. Weakest: planets, planet states, Bhava Chalit, KP,
+  Shadbala, Vimsopaka, Vargottama, transits, dasha (dates like 2026-06-09 instead of "9 June 2026").
+- The heading letters (Rozha One) are hard to read at small sizes; the whole Phal Granth page is set in them.
+- Mantras are printed in very small letters and cut at the top.
+- Emoji in headings; "2026" and "२०२६" mixed on one page; tool chips cut at the edge.
+
+## Words without a source (must go or be named)
+- Life summary: "job or business" is an own formula (`* 0.68`), "golden years" for career, marriage, exams, house, wealth are
+  picked by own points (`findBestAntarWindow`) and shown as fact, e.g. "peak wealth 2029".
+- Phal Granth: "health will stay excellent", "married life will be happy", "good ages", stars, x / 100 of the houses.
+- Dasha, transits, today: "great success comes", "tasks will succeed"; lucky number and colour, 70 / 100 of a day.
+- Remedies: "removes Shani dosha", "increase of married happiness".
+
+## Data to look at when building
+- Year forecast shows Guru in Karka and Rahu in Kumbha for 2026 while Transits says Simha and Makara for today: the page must
+  name the date the places belong to.
+- "Today" names Krittika in one card and Rohini in the next (sunrise and now): one of them, or both with the hour.
+
+## Design
+Three designs shown to the owner: 1 Sky of the birth moment, 2 Jewelled mandala, 3 Painted Patrika. Waiting for the pick.

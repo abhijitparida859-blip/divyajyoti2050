@@ -37,6 +37,10 @@ The new Panchang first screen "Jeevant Aakash" is built on `feature/panjika-sky`
 Before launch: find the source and licence of the 22 state photos in `public/textures/shrines` that name none (3D temple), or replace them.
 
 ## Order of work (owner's yes, 20 Dec 2026)
+
+**Owner, 22 Dec 2026: LOCATION comes right after the Kundali design.** They tried it and it is still not right: check it deeply
+(GPS, search, PIN, villages, names, first launch, travel, birth place), compare with outside sources, not one mistake allowed.
+Kundali design: 3 pictures shown, see `docs/kundali-check.md`; waiting for the pick.
 1. Kundali Milan into `main` (needs the owner's separate yes). 2. Android 16 and Play Billing 8 (item 8
 below). 3. Closed test with 12 people, started by the owner. 4. Calendar page. 5. Kundali page.
 6. Planner, then Services. 7. Wedding card and video. 8. All prices and ad places built at once, PRO
