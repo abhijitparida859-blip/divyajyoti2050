@@ -1,10 +1,11 @@
-// Marriage Match (Vivah Milan) on phones and tablets (< 1024px): one short home and six options.
+// Marriage Match (Vivah Milan) on phones and tablets (< 1024px): one short home and four options.
 // A new user sees the welcome page (fill both birth details, or look at the sample couple; wedding
-// card, good days, one Kundali, Acharya Studio);
-// nothing is worked out from made-up dates. With details: the couple card, the score card, six
-// option cards (each with a live fact from the match), quick actions and saved couples. Every
-// section of the page belongs to exactly one option; new Milan features go into an option's
-// tools, never as another card on this home.
+// card, good days, one Kundali, Acharya Studio); nothing is worked out from made-up dates. With details:
+// the names, the gun and its picture, the four options (each with a live fact from the match), quick
+// actions, edit / swap / save / new and saved couples. The page has three looks (core/milan/milanLook.ts):
+// the look changes the top picture, the tiles and the colours (MilanPhoneParts.tsx, look/); every button
+// is written once here, so no look can miss one. New Milan features go into an option's tools
+// (milanHubs.ts), never as another card on this home.
 import React, { Suspense, lazy, useState } from 'react';
 import {
   ArrowLeftRight,
@@ -12,108 +13,33 @@ import {
   BookOpen,
   BookmarkPlus,
   CalendarCheck,
-  CalendarDays,
+  Check,
   ChevronRight,
   Crown,
   Grid,
   Heart,
-  HeartHandshake,
   MessageCircle,
-  Orbit,
   PenLine,
   RotateCcw,
-  ScrollText,
-  Shield,
-  ShieldCheck,
-  Sparkles,
-  Star,
   Trash2,
+  TriangleAlert,
   Users,
 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import { OCCASIONS, type VivahOccasion } from '../../core/wedding/vivahInvite';
 import { VIVAH_LOOKS } from '../../core/wedding/vivahLooks';
+import { DEFAULT_MILAN_LOOK, type MilanLook } from '../../core/milan/milanLook';
+import type { DoshaCheck } from '../../types/milan';
+import { MilanLookSwitch } from './MilanLooks';
+import { MilanHero, MilanHubTiles, MilanLookPage, type MilanHeroData } from './MilanPhoneParts';
+import { MILAN_HUBS, type MilanHubId, type MilanToolId } from './milanHubs';
 
 const MilanCardFan = lazy(() => import('./MilanCardFan'));
 
 type Tri = { or: string; hi: string; en: string };
 const L = (language: Language, t: Tri) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
 
-export type MilanToolId =
-  | 'kootas'
-  | 'extras'
-  | 'dosha'
-  | 'upaya'
-  | 'remedies'
-  | 'charts'
-  | 'planets'
-  | 'sky3d'
-  | 'muhurta'
-  | 'report';
-
-export type MilanHubId = 'guna' | 'dosh' | 'kundali' | 'muhurta';
-export type MilanTone = 'accent' | 'info' | 'good' | 'warm' | 'bad' | 'plum';
-
-export interface MilanTool {
-  id: MilanToolId;
-  label: Tri;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
-export interface MilanHub {
-  id: MilanHubId;
-  title: Tri;
-  tone: MilanTone;
-  icon: React.ComponentType<{ className?: string }>;
-  tools: MilanTool[];
-}
-
-export const MILAN_HUBS: MilanHub[] = [
-  {
-    id: 'guna',
-    title: { or: 'ଗୁଣ ମେଳକ', hi: 'गुण मिलान', en: 'Guna match' },
-    tone: 'accent',
-    icon: Star,
-    tools: [
-      { id: 'kootas', label: { or: '୮ କୁଟ', hi: '८ कूट', en: '8 Kootas' }, icon: Star },
-      { id: 'extras', label: { or: 'ରଜ୍ଜୁ, ବେଧ ଓ ଗୋତ୍ର', hi: 'रज्जु, वेध व गोत्र', en: 'Rajju, Vedha & Gotra' }, icon: ScrollText },
-    ],
-  },
-  {
-    id: 'dosh',
-    title: { or: 'ଦୋଷ ଓ ଉପାୟ', hi: 'दोष व उपाय', en: 'Doshas & remedies' },
-    tone: 'bad',
-    icon: Shield,
-    tools: [
-      { id: 'dosha', label: { or: 'ଦୋଷ ଯାଞ୍ଚ', hi: 'दोष जाँच', en: 'Dosha check' }, icon: Shield },
-      { id: 'upaya', label: { or: 'ପରମ୍ପରାରୁ ଉପାୟ', hi: 'परंपरा के उपाय', en: 'Traditional remedies' }, icon: ShieldCheck },
-      { id: 'remedies', label: { or: 'ସହଜ ଉପାୟ', hi: 'आसान उपाय', en: 'Simple remedies' }, icon: Sparkles },
-    ],
-  },
-  {
-    id: 'kundali',
-    title: { or: 'ଦୁହିଁଙ୍କ କୁଣ୍ଡଳୀ', hi: 'दोनों की कुण्डली', en: 'Both charts' },
-    tone: 'info',
-    icon: Grid,
-    tools: [
-      { id: 'charts', label: { or: 'ଚକ୍ର', hi: 'चक्र', en: 'Charts' }, icon: Grid },
-      { id: 'planets', label: { or: '୯ ଗ୍ରହ', hi: '९ ग्रह', en: '9 planets' }, icon: Orbit },
-      { id: 'sky3d', label: { or: '3D ଆକାଶ', hi: '3D आकाश', en: '3D sky' }, icon: Sparkles },
-    ],
-  },
-  {
-    id: 'muhurta',
-    title: { or: 'ବିବାହ ମୁହୂର୍ତ୍ତ', hi: 'विवाह मुहूर्त', en: 'Wedding dates' },
-    tone: 'warm',
-    icon: CalendarDays,
-    tools: [{ id: 'muhurta', label: { or: 'ଶୁଭ ଦିନ', hi: 'शुभ दिन', en: 'Good days' }, icon: CalendarDays }],
-  },
-];
-
-/** The order of the tool screens (prev / next walk through it). */
-export const MILAN_SCREEN_TOOLS: MilanTool[] = MILAN_HUBS.flatMap(h => h.tools);
-
-export const hubOfMilanTool = (id: MilanToolId): MilanHub | undefined => MILAN_HUBS.find(h => h.tools.some(t => t.id === id));
+export * from './milanHubs';
 
 const digits = (language: Language, s: string) =>
   s.replace(/[0-9]/g, d => (language === 'or' ? '୦୧୨୩୪୫୬୭୮୯' : language === 'hi' ? '०१२३४५६७८९' : '0123456789')[Number(d)]);
@@ -128,6 +54,13 @@ export interface SavedCouple {
 }
 
 const SAVED_SHOWN = 4;
+
+/** Below the picture: a sheet over the river in Deep Setu, the page itself in the other two. */
+const SHEET: Record<MilanLook, string> = {
+  setu: 'dj-ml-sheet relative z-10 -mt-5 rounded-t-[1.75rem] px-3 pb-4 pt-3.5',
+  mandap: 'relative z-10 px-4 pb-4 pt-3',
+  yantra: 'relative z-10 px-3 pb-4 pt-3',
+};
 
 /** The couples kept on the phone: on the result and on the first page, so "New" never hides them. */
 const SavedCouples: React.FC<{
@@ -189,48 +122,45 @@ export interface MilanWelcomeProps {
   onKundali: () => void;
   /** Opens Acharya Studio: the pandit's own page in the match PDF. */
   onAcharya: () => void;
+  look?: MilanLook;
+  onLook?: (l: MilanLook) => void;
+  /** State of the city in use, for the shrines of Deep Setu. */
+  stateEn?: string;
 }
 
 /** Only things about a wedding belong here, and only ones the app has (owner, 20 Dec 2026). */
-export const MilanWelcome: React.FC<MilanWelcomeProps> = ({ language, formatNumber, saved, onOpenSaved, onRemoveSaved, onFill, onSample, onWedding, onGoodDays, onKundali, onAcharya }) => (
-  <div className="space-y-3">
-    <section data-testid="milan-phone-welcome" className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-4 text-dj-text">
-      <div className="flex items-center gap-3">
-        <span className="dj-3d-tile dj-tone-tile-bad grid h-12 w-12 shrink-0 place-items-center rounded-2xl">
-          <HeartHandshake className="h-6 w-6" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold leading-tight">{L(language, { or: 'ବିବାହ ମେଳକ', hi: 'विवाह मिलान', en: 'Marriage match' })}</h2>
-          <p className="text-sm leading-snug text-dj-muted">
-            {L(language, {
-              or: 'ଦୁହିଁଙ୍କ ଜନ୍ମ ତାରିଖ, ସମୟ ଓ ସ୍ଥାନ ଦିଅନ୍ତୁ। ୩୬ ଗୁଣ, ଦୋଷ ଓ ଶୁଭ ଦିନ ଏଠାରେ ଦେଖିବେ।',
-              hi: 'दोनों की जन्म तारीख, समय और स्थान भरें। ३६ गुण, दोष और शुभ दिन यहीं दिखेंगे।',
-              en: "Enter both people's birth date, time and place. You'll see the 36 Gunas, doshas and good wedding days here.",
-            })}
-          </p>
+export const MilanWelcome: React.FC<MilanWelcomeProps> = ({ language, formatNumber, saved, onOpenSaved, onRemoveSaved, onFill, onSample, onWedding, onGoodDays, onKundali, onAcharya, look = DEFAULT_MILAN_LOOK, onLook, stateEn }) => (
+  <MilanLookPage look={look} testId="milan-phone-welcome">
+    <MilanHero look={look} data={null} states={{ groom: stateEn, bride: stateEn }} onEdit={onFill} onOpenTool={onFill} />
+    <div className={SHEET[look]}>
+      <div className="mx-auto max-w-[36rem] space-y-3">
+        <p className="px-1 text-center text-sm leading-snug text-dj-muted">
+          {L(language, {
+            or: 'ଦୁହିଁଙ୍କ ଜନ୍ମ ତାରିଖ, ସମୟ ଓ ସ୍ଥାନ ଦିଅନ୍ତୁ। ୩୬ ଗୁଣ, ଦୋଷ ଓ ଶୁଭ ଦିନ ଏଠାରେ ଦେଖିବେ।',
+            hi: 'दोनों की जन्म तारीख, समय और स्थान भरें। ३६ गुण, दोष और शुभ दिन यहीं दिखेंगे।',
+            en: "Enter both people's birth date, time and place. You'll see the 36 Gunas, doshas and good wedding days here.",
+          })}
+        </p>
+        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+          <button
+            type="button"
+            data-testid="milan-phone-fill"
+            onClick={onFill}
+            className="dj-ml-cta dj-3d-press flex min-h-[3rem] items-center justify-center gap-2 rounded-2xl px-3 text-[0.9375rem] font-bold leading-tight text-dj-on-accent shadow"
+          >
+            <PenLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {L(language, { or: 'ଜନ୍ମ ବିବରଣୀ ଦିଅନ୍ତୁ', hi: 'जन्म विवरण भरें', en: 'Enter birth details' })}
+          </button>
+          <button
+            type="button"
+            data-testid="milan-try-sample-btn"
+            onClick={onSample}
+            className="dj-3d-press flex min-h-[3rem] items-center justify-center gap-2 rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-[0.9375rem] font-semibold leading-tight text-dj-text"
+          >
+            <Users className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
+            {L(language, { or: 'ନମୁନା ଯୋଡ଼ି ଦେଖନ୍ତୁ', hi: 'उदाहरण जोड़ी देखें', en: 'See a sample couple' })}
+          </button>
         </div>
-      </div>
-      <div className="mt-4 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-        <button
-          type="button"
-          data-testid="milan-phone-fill"
-          onClick={onFill}
-          className="dj-3d-press flex min-h-[3rem] items-center justify-center gap-2 rounded-2xl bg-dj-accent px-3 text-[0.9375rem] font-bold text-dj-on-accent shadow"
-        >
-          <PenLine className="h-4 w-4" aria-hidden="true" />
-          {L(language, { or: 'ଜନ୍ମ ବିବରଣୀ ଦିଅନ୍ତୁ', hi: 'जन्म विवरण भरें', en: 'Enter birth details' })}
-        </button>
-        <button
-          type="button"
-          data-testid="milan-try-sample-btn"
-          onClick={onSample}
-          className="dj-3d-press flex min-h-[3rem] items-center justify-center gap-2 rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-[0.9375rem] font-semibold text-dj-text"
-        >
-          <Users className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-          {L(language, { or: 'ନମୁନା ଯୋଡ଼ି ଦେଖନ୍ତୁ', hi: 'उदाहरण जोड़ी देखें', en: 'See a sample couple' })}
-        </button>
-      </div>
-    </section>
 
     <SavedCouples language={language} formatNumber={formatNumber} saved={saved} onOpen={onOpenSaved} onRemove={onRemoveSaved} />
 
@@ -289,7 +219,7 @@ export const MilanWelcome: React.FC<MilanWelcomeProps> = ({ language, formatNumb
         type="button"
         data-testid="milan-welcome-card-start"
         onClick={() => onWedding()}
-        className="dj-3d-press mt-3 flex min-h-[3rem] w-full items-center justify-center rounded-2xl bg-dj-accent px-3 text-[0.9375rem] font-bold text-dj-on-accent shadow cursor-pointer"
+        className="dj-3d-press mt-3 flex min-h-[3rem] w-full items-center justify-center dj-ml-cta rounded-2xl px-3 text-[0.9375rem] font-bold text-dj-on-accent shadow cursor-pointer"
       >
         {L(language, { or: 'କାର୍ଡ ତିଆରି ଆରମ୍ଭ କରନ୍ତୁ', hi: 'कार्ड बनाना शुरू करें', en: 'Start making the card' })}
       </button>
@@ -302,7 +232,7 @@ export const MilanWelcome: React.FC<MilanWelcomeProps> = ({ language, formatNumb
           { id: 'kundali', tone: 'info', icon: Grid, on: onKundali, title: { or: 'ଜଣଙ୍କ କୁଣ୍ଡଳୀ', hi: 'एक की कुण्डली', en: "One person's Kundali" }, sub: { or: 'ବର କିମ୍ବା କନ୍ୟାଙ୍କ ପୂରା କୁଣ୍ଡଳୀ', hi: 'वर या वधू की पूरी कुण्डली', en: 'The full chart of either one' } },
         ] as const
       ).map(x => (
-        <button key={x.id} type="button" data-testid={`milan-welcome-${x.id}`} onClick={x.on} className={`dj-hub-card dj-tone-${x.tone} flex min-w-0 flex-col items-start rounded-3xl border p-3 text-left cursor-pointer active:scale-[0.98]`}>
+        <button key={x.id} type="button" data-testid={`milan-welcome-${x.id}`} onClick={x.on} className={`dj-hub-card dj-tone-${x.tone} relative flex min-w-0 flex-col items-start overflow-hidden rounded-3xl border p-3 text-left cursor-pointer active:scale-[0.98]`}>
           <span className={`dj-3d-tile dj-tone-tile-${x.tone} grid h-10 w-10 place-items-center rounded-2xl`}>
             <x.icon className="h-5 w-5" aria-hidden="true" />
           </span>
@@ -328,7 +258,10 @@ export const MilanWelcome: React.FC<MilanWelcomeProps> = ({ language, formatNumb
       </span>
       <ChevronRight className="h-5 w-5 shrink-0 text-dj-muted" aria-hidden="true" />
     </button>
-  </div>
+        {onLook && <MilanLookSwitch look={look} onChange={onLook} />}
+      </div>
+    </div>
+  </MilanLookPage>
 );
 
 /* ───────────────────────────── With details ───────────────────────────── */
@@ -336,27 +269,25 @@ export const MilanWelcome: React.FC<MilanWelcomeProps> = ({ language, formatNumb
 export interface MilanPhoneHomeProps {
   language: Language;
   formatNumber: (n: number | string) => string;
-  groomName: string;
-  brideName: string;
-  groomLine: string;
-  brideLine: string;
+  /** Names, birth lines, gun and charts for the top of the page. */
+  hero: MilanHeroData;
+  states: { groom?: string; bride?: string };
+  look: MilanLook;
+  onLook: (l: MilanLook) => void;
+  doshas: DoshaCheck[];
+  /** Date number of the next good wedding day; empty when there is none in a year. */
+  nextDay: string;
   isSample: boolean;
   matchMode: 'arranged' | 'love';
   onMode: (m: 'arranged' | 'love') => void;
-  /** The gun as it is written: one number, or a range when a birth time is not known. */
-  gun: string;
-  /** Empty for a range. */
-  percentLabel: string;
-  percentage: number;
   /** Said under the score when a cancelled dosha gave its points back. */
   scoreNote: string;
   /** The couple is in the saved list already: "New" loses nothing. */
   isSaved: boolean;
-  verdictLabel: string;
-  verdictTone: 'good' | 'accent' | 'bad';
   chips: { id: string; label: string; tone: 'good' | 'bad' | 'muted' }[];
   hubFacts: Partial<Record<MilanHubId, string>>;
   onOpenHub: (id: MilanHubId) => void;
+  onOpenTool: (id: MilanToolId) => void;
   onEdit: () => void;
   onSwap: () => void;
   onSave: () => void;
@@ -370,62 +301,113 @@ export interface MilanPhoneHomeProps {
 }
 
 export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
-  const { language, formatNumber } = p;
+  const { language, formatNumber, look } = p;
   const t = (or: string, hi: string, en: string) => L(language, { or, hi, en });
   const [askNew, setAskNew] = useState(false);
   const onNew = () => (p.isSample || p.isSaved ? p.onClear() : setAskNew(true));
-  const ringR = 34;
-  const ringC = 2 * Math.PI * ringR;
-  const shownPct = p.percentage;
-  const toneText = p.verdictTone === 'good' ? 'text-dj-good' : p.verdictTone === 'bad' ? 'text-dj-bad' : 'text-dj-accent';
-  const toneBg = p.verdictTone === 'good' ? 'bg-dj-good/15' : p.verdictTone === 'bad' ? 'bg-dj-bad/15' : 'bg-dj-accent/15';
-  const iconBtn =
-    'dj-3d-press flex min-h-[2.75rem] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-dj-line bg-dj-surface-2 px-0.5 py-1.5 text-center text-[min(0.75rem,3.4vw)] font-semibold leading-tight text-dj-text';
+  const action =
+    'dj-3d-press flex min-h-[2.75rem] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-dj-line bg-dj-surface px-0.5 py-1.5 text-center text-[min(0.75rem,3.4vw)] font-semibold leading-tight text-dj-text';
 
   return (
-    <div data-testid="milan-phone-home" className="space-y-3">
-      {p.isSample && (
-        <div data-testid="milan-phone-sample-banner" className="flex items-center gap-2 rounded-2xl border border-dj-accent/40 bg-dj-accent/10 px-3 py-2 text-sm">
-          <Users className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
-          <span className="min-w-0 flex-1 leading-snug">
-            {t('ଏହା ନମୁନା ଯୋଡ଼ି। ନିଜର ବିବରଣୀ ଦେବାକୁ "ବଦଳାନ୍ତୁ" ଦବାନ୍ତୁ।', 'यह उदाहरण जोड़ी है। अपना विवरण भरने के लिए "बदलें" दबाएँ।', 'This is a sample couple. Tap "Edit" to enter your own details.')}
-          </span>
-        </div>
-      )}
-
-      {/* The couple */}
-      <section data-testid="milan-phone-couple" className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-3 text-dj-text">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <div className="min-w-0 text-center">
-            <div className="line-clamp-2 break-words text-[0.9375rem] font-bold leading-snug">{p.groomName}</div>
-            <div className="line-clamp-2 text-[0.6875rem] leading-tight text-dj-muted">{p.groomLine}</div>
-          </div>
-          <Heart className="h-5 w-5 shrink-0 fill-current text-dj-pink" aria-hidden="true" />
-          <div className="min-w-0 text-center">
-            <div className="line-clamp-2 break-words text-[0.9375rem] font-bold leading-snug">{p.brideName}</div>
-            <div className="line-clamp-2 text-[0.6875rem] leading-tight text-dj-muted">{p.brideLine}</div>
-          </div>
-        </div>
-        <div className="mt-2.5 flex gap-1.5">
-          <button type="button" data-testid="milan-phone-edit" onClick={p.onEdit} className={iconBtn}>
-            <PenLine className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-            <span>{t('ବଦଳାନ୍ତୁ', 'बदलें', 'Edit')}</span>
-          </button>
-          <button type="button" data-testid="milan-phone-swap" onClick={p.onSwap} className={iconBtn} aria-label={t('ବର ⇄ କନ୍ୟା', 'वर ⇄ वधू', 'Swap')}>
-            <ArrowLeftRight className="h-4 w-4 text-dj-info" aria-hidden="true" />
-            <span>{t('ଅଦଳବଦଳ', 'अदला-बदली', 'Swap')}</span>
-          </button>
-          {!p.isSample && (
-            <button type="button" data-testid="milan-phone-save" onClick={p.onSave} className={iconBtn}>
-              <BookmarkPlus className="h-4 w-4 text-dj-good" aria-hidden="true" />
-              <span>{t('ସଂରକ୍ଷଣ', 'सहेजें', 'Save')}</span>
-            </button>
+    <MilanLookPage look={look} testId="milan-phone-home">
+      <MilanHero look={look} data={p.hero} states={p.states} onEdit={p.onEdit} onOpenTool={p.onOpenTool} />
+      <div className={SHEET[look]}>
+        <div className="mx-auto max-w-[36rem] space-y-3">
+          {p.isSample && (
+            <div data-testid="milan-phone-sample-banner" className="flex items-center gap-2 rounded-2xl border border-dj-accent/40 bg-dj-accent/10 px-3 py-2 text-[0.8125rem] text-dj-text">
+              <Users className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
+              <span className="min-w-0 flex-1 leading-snug">
+                {t('ଏହା ନମୁନା ଯୋଡ଼ି। ନିଜର ବିବରଣୀ ଦେବାକୁ "ବଦଳାନ୍ତୁ" ଦବାନ୍ତୁ।', 'यह उदाहरण जोड़ी है। अपना विवरण भरने के लिए "बदलें" दबाएँ।', 'This is a sample couple. Tap "Edit" to enter your own details.')}
+              </span>
+            </div>
           )}
-          <button type="button" data-testid="milan-reset-btn" onClick={onNew} aria-expanded={askNew} className={iconBtn}>
-            <RotateCcw className="h-4 w-4 text-dj-muted" aria-hidden="true" />
-            <span>{t('ନୂଆ', 'नया', 'New')}</span>
-          </button>
+
+          {p.chips.length > 0 && (
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {p.chips.map(c => (
+                <span
+                  key={c.id}
+                  data-testid={`milan-phone-chip-${c.id}`}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold leading-tight ${
+                    c.tone === 'good' ? 'bg-dj-good/15 text-dj-good' : c.tone === 'bad' ? 'bg-dj-bad/15 text-dj-bad' : 'bg-dj-surface-2 text-dj-muted'
+                  }`}
+                >
+                  {c.tone === 'good' ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : c.tone === 'bad' ? <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                  {c.label}
+                </span>
+              ))}
+            </div>
+          )}
+          {p.scoreNote && (
+            <p data-testid="milan-phone-score-note" className="rounded-xl bg-dj-surface-2 px-3 py-2 text-[0.75rem] leading-snug text-dj-muted">{formatNumber(p.scoreNote)}</p>
+          )}
+
+          <MilanHubTiles look={look} language={language} kootas={p.hero.kootas} doshas={p.doshas} nextDay={p.nextDay} facts={p.hubFacts} onOpen={p.onOpenHub} />
+
+        <div role="radiogroup" aria-label={t('ମେଳକ ପ୍ରକାର', 'मिलान का प्रकार', 'Kind of match')} className="grid grid-cols-2 gap-1 rounded-2xl bg-dj-surface-2 p-1">
+          {(['arranged', 'love'] as const).map(m => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={p.matchMode === m}
+              data-testid={`milan-mode-${m}`}
+              onClick={() => p.onMode(m)}
+              className={`flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl px-2 text-[0.8125rem] font-semibold ${
+                p.matchMode === m ? 'dj-ml-cta text-dj-on-accent shadow' : 'text-dj-muted'
+              }`}
+            >
+              {m === 'arranged' ? <Crown className="h-4 w-4" aria-hidden="true" /> : <Heart className="h-4 w-4" aria-hidden="true" />}
+              {m === 'arranged' ? t('ପାରମ୍ପରିକ', 'पारंपरिक', 'Arranged') : t('ପ୍ରେମ ବିବାହ', 'प्रेम विवाह', 'Love')}
+            </button>
+          ))}
         </div>
+
+      {/* Quick actions */}
+      <div data-testid="milan-quick-row" className="grid grid-cols-3 gap-2">
+        {[
+          { id: 'book', icon: BookOpen, label: t('PDF ବହି', 'PDF किताब', 'PDF book'), on: p.onBook, cls: 'text-dj-accent' },
+          { id: 'card', icon: MessageCircle, label: t('WhatsApp କାର୍ଡ', 'WhatsApp कार्ड', 'WhatsApp card'), on: p.onCard, cls: 'text-dj-good' },
+          { id: 'wedding', icon: Crown, label: t('ବିବାହ କାର୍ଡ ଓ ଭିଡିଓ', 'विवाह कार्ड व वीडियो', 'Wedding cards & video'), on: p.onWedding, cls: 'text-dj-pink' },
+        ].map(a => {
+          const Icon = a.icon;
+          return (
+            <button
+              key={a.id}
+              type="button"
+              data-testid={`milan-quick-${a.id}`}
+              onClick={a.on}
+              className="dj-3d-press flex min-h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-dj-line bg-dj-surface px-1 py-2 text-center shadow-sm"
+            >
+              <Icon className={`h-5 w-5 ${a.cls}`} aria-hidden="true" />
+              <span className="line-clamp-3 text-[0.75rem] font-semibold leading-tight text-dj-text">{a.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+          {/* The couple: the same four buttons in every look */}
+          <div data-testid="milan-phone-couple">
+            <div className="flex gap-1.5">
+              <button type="button" data-testid="milan-phone-edit" onClick={p.onEdit} className={action}>
+                <PenLine className="h-4 w-4 text-dj-accent" aria-hidden="true" />
+                <span>{t('ବଦଳାନ୍ତୁ', 'बदलें', 'Edit')}</span>
+              </button>
+              <button type="button" data-testid="milan-phone-swap" onClick={p.onSwap} className={action} aria-label={t('ବର ⇄ କନ୍ୟା', 'वर ⇄ वधू', 'Swap')}>
+                <ArrowLeftRight className="h-4 w-4 text-dj-info" aria-hidden="true" />
+                <span>{t('ଅଦଳବଦଳ', 'अदला-बदली', 'Swap')}</span>
+              </button>
+              {!p.isSample && (
+                <button type="button" data-testid="milan-phone-save" onClick={p.onSave} className={action}>
+                  <BookmarkPlus className="h-4 w-4 text-dj-good" aria-hidden="true" />
+                  <span>{t('ସଂରକ୍ଷଣ', 'सहेजें', 'Save')}</span>
+                </button>
+              )}
+              <button type="button" data-testid="milan-reset-btn" onClick={onNew} aria-expanded={askNew} className={action}>
+                <RotateCcw className="h-4 w-4 text-dj-muted" aria-hidden="true" />
+                <span>{t('ନୂଆ', 'नया', 'New')}</span>
+              </button>
+            </div>
         {askNew && (
           <div data-testid="milan-new-ask" role="alertdialog" aria-label={t('ନୂଆ ଯୋଡ଼ି', 'नई जोड़ी', 'New couple')} className="mt-2.5 rounded-2xl border border-dj-accent/40 bg-dj-accent/10 p-3">
             <p className="text-sm leading-snug">
@@ -452,139 +434,12 @@ export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
             </button>
           </div>
         )}
-      </section>
-
-      {/* Score */}
-      <section data-testid="milan-phone-score" className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-3 text-dj-text">
-        <div className="flex items-center gap-3">
-          <div data-testid="milan-hero-score-ring" className="relative h-[5.5rem] w-[5.5rem] shrink-0">
-            <svg viewBox="0 0 80 80" className="h-full w-full -rotate-90" aria-hidden="true">
-              <circle cx="40" cy="40" r={ringR} fill="none" stroke="rgb(var(--dj-line))" strokeWidth="7" />
-              <circle
-                cx="40"
-                cy="40"
-                r={ringR}
-                fill="none"
-                stroke={p.matchMode === 'love' ? 'rgb(var(--dj-pink))' : 'rgb(var(--dj-accent))'}
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeDasharray={ringC}
-                strokeDashoffset={ringC * (1 - Math.min(100, Math.max(0, shownPct)) / 100)}
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-              <span className={`${p.gun.length > 5 ? 'text-sm' : 'text-xl'} whitespace-nowrap font-extrabold text-dj-accent`}>{formatNumber(p.gun)}</span>
-              <span className="text-[0.6875rem] text-dj-muted">/ {formatNumber(36)}</span>
-            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-semibold text-dj-muted">
-              {t('ଗୁଣ ମେଳ', 'गुण मिलान', 'Guna score')}{p.percentLabel && ` · ${p.percentLabel}`}
-            </div>
-            <div data-testid="milan-phone-verdict" className={`mt-1 inline-flex max-w-full rounded-full px-2.5 py-1 text-sm font-bold leading-tight ${toneBg} ${toneText}`}>
-              {p.verdictLabel}
-            </div>
-            {p.chips.length > 0 && (
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {p.chips.map(c => (
-                  <span
-                    key={c.id}
-                    data-testid={`milan-phone-chip-${c.id}`}
-                    className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold ${
-                      c.tone === 'good' ? 'bg-dj-good/15 text-dj-good' : c.tone === 'bad' ? 'bg-dj-bad/15 text-dj-bad' : 'bg-dj-surface-2 text-dj-muted'
-                    }`}
-                  >
-                    {c.label}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
+
+          <SavedCouples language={language} formatNumber={formatNumber} saved={p.saved} onOpen={p.onOpenSaved} onRemove={p.onRemoveSaved} />
+          <MilanLookSwitch look={look} onChange={p.onLook} />
         </div>
-        {p.scoreNote && (
-          <p data-testid="milan-phone-score-note" className="mt-2.5 rounded-xl bg-dj-surface-2 px-3 py-2 text-[0.75rem] leading-snug text-dj-muted">{formatNumber(p.scoreNote)}</p>
-        )}
-        <div role="radiogroup" aria-label={t('ମେଳକ ପ୍ରକାର', 'मिलान का प्रकार', 'Kind of match')} className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-dj-surface-2 p-1">
-          {(['arranged', 'love'] as const).map(m => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={p.matchMode === m}
-              data-testid={`milan-mode-${m}`}
-              onClick={() => p.onMode(m)}
-              className={`flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl px-2 text-[0.8125rem] font-semibold ${
-                p.matchMode === m ? 'bg-dj-surface text-dj-text shadow' : 'text-dj-muted'
-              }`}
-            >
-              {m === 'arranged' ? <Crown className="h-4 w-4 text-dj-accent" aria-hidden="true" /> : <Heart className="h-4 w-4 text-dj-pink" aria-hidden="true" />}
-              {m === 'arranged' ? t('ପାରମ୍ପରିକ', 'पारंपरिक', 'Arranged') : t('ପ୍ରେମ ବିବାହ', 'प्रेम विवाह', 'Love')}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Four options */}
-      <div data-testid="milan-hub-grid" className="grid grid-cols-2 gap-2.5">
-        {MILAN_HUBS.map(hub => {
-          const Icon = hub.icon;
-          const fact = p.hubFacts[hub.id];
-          return (
-            <button
-              key={hub.id}
-              type="button"
-              data-testid={`milan-hub-${hub.id}`}
-              onClick={() => p.onOpenHub(hub.id)}
-              className={`dj-hub-card dj-tone-${hub.tone} dj-3d-press relative flex min-h-[8.25rem] min-w-0 flex-col overflow-hidden rounded-3xl border p-3 text-left shadow-md`}
-            >
-              <span className="flex items-start justify-between gap-1">
-                <span className={`dj-3d-tile dj-tone-tile-${hub.tone} grid h-11 w-11 shrink-0 place-items-center rounded-2xl`}>
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                {hub.tools.length > 1 && (
-                  <span className="dj-tone-chip rounded-full px-2 py-0.5 text-[0.6875rem] font-bold leading-tight">
-                    {digits(language, L(language, { or: `${hub.tools.length} ଟି`, hi: `${hub.tools.length} टूल`, en: `${hub.tools.length} tools` }))}
-                  </span>
-                )}
-              </span>
-              <span className="mt-2 block text-[0.9375rem] font-bold leading-tight text-dj-text">{L(language, hub.title)}</span>
-              {fact && (
-                <span data-testid={`milan-hub-fact-${hub.id}`} className="dj-tone-text mt-1 line-clamp-2 block text-xs font-semibold leading-snug">
-                  {fact}
-                </span>
-              )}
-              <span className="mt-auto line-clamp-2 pt-1.5 text-[0.6875rem] leading-tight text-dj-muted">
-                {hub.tools.map(tl => L(language, tl.label)).join(' · ')}
-              </span>
-            </button>
-          );
-        })}
       </div>
-
-      {/* Quick actions */}
-      <div data-testid="milan-quick-row" className="grid grid-cols-3 gap-2">
-        {[
-          { id: 'book', icon: BookOpen, label: t('PDF ବହି', 'PDF किताब', 'PDF book'), on: p.onBook, cls: 'text-dj-accent' },
-          { id: 'card', icon: MessageCircle, label: t('WhatsApp କାର୍ଡ', 'WhatsApp कार्ड', 'WhatsApp card'), on: p.onCard, cls: 'text-dj-good' },
-          { id: 'wedding', icon: Crown, label: t('ବିବାହ କାର୍ଡ ଓ ଭିଡିଓ', 'विवाह कार्ड व वीडियो', 'Wedding cards & video'), on: p.onWedding, cls: 'text-dj-pink' },
-        ].map(a => {
-          const Icon = a.icon;
-          return (
-            <button
-              key={a.id}
-              type="button"
-              data-testid={`milan-quick-${a.id}`}
-              onClick={a.on}
-              className="dj-3d-press flex min-h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-dj-line bg-dj-surface px-1 py-2 text-center shadow-sm"
-            >
-              <Icon className={`h-5 w-5 ${a.cls}`} aria-hidden="true" />
-              <span className="line-clamp-2 text-[0.75rem] font-semibold leading-tight text-dj-text">{a.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <SavedCouples language={language} formatNumber={formatNumber} saved={p.saved} onOpen={p.onOpenSaved} onRemove={p.onRemoveSaved} />
-    </div>
+    </MilanLookPage>
   );
 };

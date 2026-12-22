@@ -28,15 +28,16 @@ describe('Welcome screen', () => {
     expect(html.indexOf('id="dj-splash"')).toBeLessThan(html.indexOf('id="root"'));
     expect(html).toContain('/splash-logo.jpg');
   });
-  it('stays 3.5 s on the first open, 1.5 s later, never past 8 s, and a tap moves on', () => {
+  it('stays 3.5 s on the first open, 1.5 s later, past 8 s only while nothing of the app is drawn, and a tap moves on', () => {
     expect(html).toContain('min: seen ? 1500 : 3500');
-    expect(html).toContain('setTimeout(hide, 8000)');
+    expect(html).toContain('setTimeout(late, 8000)');
     expect(html).toContain("el.addEventListener('click'");
     expect(html).toContain("'divyajyoti_splash_seen_v1'");
   });
   it('has its words in Odia, Hindi and English, and no blur that could blank a phone screen', () => {
     for (const w of ['ଆପଣଙ୍କୁ ହାର୍ଦ୍ଦିକ ସ୍ୱାଗତ', 'आपका हार्दिक स्वागत है', 'A warm welcome to you']) expect(html).toContain(w);
-    const css = html.slice(html.indexOf('#dj-splash{'), html.indexOf('</style>', html.indexOf('#dj-splash{')));
+    const css = html.slice(html.indexOf('.djw{'), html.indexOf('</style>', html.indexOf('#dj-splash{')));
+    expect(css).toContain('#dj-splash{');
     expect(css).not.toMatch(/blur\(/);
     expect(css).toContain('prefers-reduced-motion');
   });

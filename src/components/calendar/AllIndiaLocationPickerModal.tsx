@@ -43,6 +43,10 @@ interface AllIndiaLocationPickerModalProps {
   mode?: 'full' | 'pin';
   /** Shows the "Now: …" line. Off on first launch while the user has not chosen a place yet. */
   showCurrent?: boolean;
+  /** Opens with the search box ready to type, or at the state and district list. */
+  startAt?: 'search' | 'states';
+  /** Class that sets its own dj-* colours (first launch: the morning colours of the welcome). */
+  skin?: string;
 }
 
 /**
@@ -61,6 +65,8 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
   startWithGps = false,
   mode = 'full',
   showCurrent = true,
+  startAt,
+  skin = '',
 }) => {
   const isPinOnly = mode === 'pin';
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
@@ -150,6 +156,14 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     else setGps({ phase: 'idle' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const statesRef = useRef<HTMLLabelElement | null>(null);
+  useEffect(() => {
+    if (!open || !startAt) return;
+    if (startAt === 'search') searchRef.current?.focus({ preventScroll: true });
+    else statesRef.current?.scrollIntoView({ block: 'start' });
+  }, [open, startAt]);
 
   const districts: IndiaDistrictCentroid[] = useMemo(
     () => getDistrictsForStateSync(selectedStateEn),
@@ -292,7 +306,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
 
   const dialogNode = (
     <div
-      className="fixed inset-0 z-[99998] bg-black/60 flex items-end sm:items-center justify-center sm:p-4 print:hidden"
+      className={`${skin} fixed inset-0 z-[99998] bg-black/60 flex items-end sm:items-center justify-center sm:p-4 print:hidden`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -380,6 +394,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
               <span className="sr-only">{L('ସ୍ଥାନ ଖୋଜନ୍ତୁ', 'जगह खोजें', 'Search a place')}</span>
               <Search className="w-5 h-5 text-dj-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
+                ref={searchRef}
                 type="text"
                 data-testid={isPinOnly ? 'pin-modal-input' : 'location-modal-search-input'}
                 inputMode={isPinOnly ? 'numeric' : 'text'}
@@ -525,7 +540,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
             />
           ) : (
             <div className="space-y-3">
-              <label className="block">
+              <label ref={statesRef} className="block">
                 <span className="block text-sm font-semibold mb-1">
                   {L('ରାଜ୍ୟ / କେନ୍ଦ୍ରଶାସିତ ଅଞ୍ଚଳ', 'राज्य / केंद्र शासित प्रदेश', 'State / Union Territory')}
                 </span>
