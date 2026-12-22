@@ -20,6 +20,7 @@ import { getOriginalTrackDef } from '../audio/originalMusicScore';
 import { getOfficialAppBrandName, getWishOccasionMeta, type LangCode, type TrilingualString, type WishOccasionId } from './royalWishCatalog';
 import { getDailyGreetingPreset, getScenicFrameById, localizeClockForScenic, type DailyGreetingId } from './scenicFramesCatalog';
 import { drawScenicLandscape } from './scenicCanvasPainter';
+import { coupleNameHint, festivalGreetingTitle } from './posterContent';
 import {
   drawDiya,
   drawFlower,
@@ -139,10 +140,12 @@ export function sceneWords(s: SceneVideoInput): SceneWords {
   const monthYear = `${MONTHS[lang][d.gregorianMonth] || ''} ${num(d.gregorianYear, lang)}`;
   const dateLine = `${day} ${monthYear} (${wd})`;
   const kind = s.occasion === 'panchang' ? 'panchang' : s.occasion === 'anniversary' || s.occasion === 'wedding_invite' ? 'couple' : 'greeting';
-  const headline = (s.headline || '').trim() || (preset ? preset.headline[lang] : meta.defaultHeadline[lang]);
+  const fest = s.occasion === 'festival' ? d.festivals?.[0] : undefined;
+  const festTitle = fest ? festivalGreetingTitle(lang === 'or' ? fest.nameOr : lang === 'hi' ? fest.nameHi : fest.nameEn, fest.nameEn, lang) : '';
+  const headline = (s.headline || '').trim() || festTitle || (preset ? preset.headline[lang] : meta.defaultHeadline[lang]);
   const blessing = (s.blessing || '').trim() || (preset ? preset.blessing[lang] : meta.defaultBlessing[lang]);
-  const p1 = (s.partnerOneName || '').trim() || tr(lang, 'ବରଙ୍କ ନାମ', 'वर का नाम', "Groom's name");
-  const p2 = (s.partnerTwoName || '').trim() || tr(lang, 'କନ୍ୟାଙ୍କ ନାମ', 'वधू का नाम', "Bride's name");
+  const p1 = (s.partnerOneName || '').trim() || coupleNameHint(s.occasion, 1, lang);
+  const p2 = (s.partnerTwoName || '').trim() || coupleNameHint(s.occasion, 2, lang);
   const rise = d.panjika?.sunrise ? (lang === 'en' ? d.panjika.sunrise : localizeClockForScenic(d.panjika.sunrise, lang)) : '';
   const rahu = d.advanceMuhurtas?.rahuKaal?.[lang] || '';
   const rows: SceneWords['rows'] = [];
@@ -151,7 +154,7 @@ export function sceneWords(s: SceneVideoInput): SceneWords {
   if (rahu) rows.push({ label: tr(lang, 'ରାହୁ କାଳ', 'राहु काल', 'Rahu Kaal'), value: rahu, bad: true });
   const gita = s.gitaMeaning || s.gitaSanskrit || '';
   const sender = (s.senderName || '').trim()
-    ? `${tr(lang, 'ଶୁଭେଚ୍ଛା ସହିତ', 'शुभेच्छु', 'Warm wishes from')}: ${(s.senderName || '').trim()}`
+    ? `${s.occasion === 'shraddhanjali' ? tr(lang, 'ଶ୍ରଦ୍ଧାଞ୍ଜଳି', 'श्रद्धावनत', 'In loving memory') : tr(lang, 'ଶୁଭେଚ୍ଛା ସହିତ', 'शुभेच्छु', 'Warm wishes from')}: ${(s.senderName || '').trim()}`
     : '';
   const appName = getOfficialAppBrandName(lang, s.stateEn);
   return {

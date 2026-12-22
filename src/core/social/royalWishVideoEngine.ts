@@ -10,7 +10,7 @@
 //  • 100% Client-Side HTML5 Canvas + MediaRecorder + Optional WebAudio Tanpura Chime
 //  • ZERO External API Costs • ZERO Hardcoded 3rd-Party Branding!
 // ============================================================================
-import { DynamicOdiaDayInfo, formatCityWithState, formatOdiaNum } from '../panjika/odia_calendar_engine';
+import { DynamicOdiaDayInfo } from '../panjika/odia_calendar_engine';
 import { brandLogoUrl } from '../../components/common/DivyaJyotiBrandLogo';
 import { generateQrMatrix } from '../qr/offlineQrGenerator';
 import { saveVideoBlob, shareVideoBlob } from '../share/mobilePosterShare';
@@ -26,7 +26,6 @@ import {
 } from './royalWishCatalog';
 import {
   DailyGreetingId,
-  buildSmartDailyCalendarLine,
   getDailyGreetingPreset,
   getScenicFrameById,
 } from './scenicFramesCatalog';
@@ -41,6 +40,8 @@ import {
 import { APP_PLAY_STORE_URL } from '../appLinks';
 
 import { drawSceneVideoFrame, isSceneVideoStyle } from './videoScenes';
+import { buildPosterContent, type PosterContent } from './posterContent';
+import { drawPosterBody, drawPosterDatePage } from './posterLayouts';
 
 const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
@@ -84,25 +85,6 @@ export interface RoyalVideoSpec {
   includeMusic?: boolean;
   musicTrackId?: string;
   customAudioUrl?: string;
-}
-
-const HI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
-const MONTHS_BY_LANG: Record<LangCode, string[]> = {
-  or: ['ଜାନୁଆରୀ', 'ଫେବୃଆରୀ', 'ମାର୍ଚ୍ଚ', 'ଏପ୍ରିଲ', 'ମେ', 'ଜୁନ୍', 'ଜୁଲାଇ', 'ଅଗଷ୍ଟ', 'ସେପ୍ଟେମ୍ବର', 'ଅକ୍ଟୋବର', 'ନଭେମ୍ବର', 'ଡିସେମ୍ବର'],
-  hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितम्बर', 'अक्टूबर', 'नवम्बर', 'दिसम्बर'],
-  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-};
-const WEEKDAYS_BY_LANG: Record<LangCode, string[]> = {
-  or: ['ରବିବାର', 'ସୋମବାର', 'ମଙ୍ଗଳବାର', 'ବୁଧବାର', 'ଗୁରୁବାର', 'ଶୁକ୍ରବାର', 'ଶନିବାର'],
-  hi: ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'],
-  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-};
-
-function locNum(v: number | string, lang: LangCode): string {
-  const s = String(v);
-  if (lang === 'or') return formatOdiaNum(s);
-  if (lang === 'hi') return s.replace(/\d/g, (d) => HI_DIGITS[Number(d)] ?? d);
-  return s;
 }
 
 export interface LoadedRoyalImages {
@@ -163,39 +145,6 @@ function fitLine(ctx: CanvasRenderingContext2D, text: string, maxW: number): str
     }
   }
   return best;
-}
-
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLines: number): string[] {
-  const rawParas = (text || '').split('\n').map((p) => p.trim()).filter(Boolean);
-  const lines: string[] = [];
-  for (const para of rawParas) {
-    const words = para.split(/\s+/).filter(Boolean);
-    if (!words.length) continue;
-    let curr = words[0];
-    for (let i = 1; i < words.length; i++) {
-      const cand = `${curr} ${words[i]}`;
-      if (ctx.measureText(cand).width <= maxW) {
-        curr = cand;
-      } else {
-        lines.push(curr);
-        curr = words[i];
-        if (lines.length >= maxLines - 1) {
-          for (let k = i + 1; k < words.length; k++) {
-            const nxt = `${curr} ${words[k]}`;
-            if (ctx.measureText(nxt).width <= maxW - 18) curr = nxt;
-            else {
-              curr = `${curr}…`;
-              break;
-            }
-          }
-          break;
-        }
-      }
-    }
-    if (lines.length < maxLines && curr) lines.push(curr);
-    if (lines.length >= maxLines) break;
-  }
-  return lines.slice(0, maxLines);
 }
 
 function drawCircleImage(
@@ -788,7 +737,7 @@ function drawOfficialQrFooter(
   ctx.textAlign = 'left';
   ctx.fillStyle = pal.footerInk;
   ctx.font = `900 19px ${fontSans}`;
-  ctx.fillText(fitLine(ctx, `📲 ${appName}`, textW), boxX + 16, boxY + 39);
+  ctx.fillText(fitLine(ctx, appName, textW), boxX + 16, boxY + 39);
 
   ctx.font = `bold 14.5px ${fontSans}`;
   const sub =
@@ -796,7 +745,7 @@ function drawOfficialQrFooter(
       ? 'QR ସ୍କାନ୍ କରି Google Play ରୁ ମାଗଣା ଡାଉନଲୋଡ଼ କରନ୍ତୁ'
       : lang === 'hi'
       ? 'QR स्कैन कर Google Play से निःशुल्क डाउनलोड करें'
-      : 'Scan QR for Free App on Google Play • 1900–2150';
+      : 'Scan QR for Free App on Google Play';
   ctx.fillText(fitLine(ctx, sub, textW), boxX + 16, boxY + 67);
   ctx.restore();
 }
@@ -816,6 +765,86 @@ function drawPreviewProtectionWatermark(ctx: CanvasRenderingContext2D, W: number
 }
 
 export const ROYAL_VIDEO_DURATION_SEC = 10.5;
+
+/** The same words as on the photo posters (posterContent), for a video. */
+export function videoPosterContent(spec: RoyalVideoSpec): PosterContent {
+  return buildPosterContent({
+    dayInfo: spec.dayInfo,
+    cityLabel: spec.cityLabel,
+    stateLabel: spec.stateLabel,
+    stateEn: spec.stateEn,
+    language: spec.language,
+    tithiLabel: spec.tithiLabel,
+    nakshatraLabel: spec.nakshatraLabel,
+    shlokaSanskrit: spec.gitaSanskrit,
+    shlokaMeaning: spec.gitaMeaning,
+    shlokaReference: spec.gitaReference,
+    occasion: spec.occasion,
+    dailyGreeting: spec.dailyGreeting,
+    customGreetingTitle: spec.headline,
+    customGreetingBlessing: spec.blessing,
+    recipientName: spec.recipientName,
+    partnerOneName: spec.partnerOneName,
+    partnerOneParents: spec.partnerOneParents,
+    partnerTwoName: spec.partnerTwoName,
+    partnerTwoParents: spec.partnerTwoParents,
+    eventDateStr: spec.eventDateStr,
+    eventTimeStr: spec.eventTimeStr,
+    eventVenue: spec.eventVenue,
+    customSenderName: spec.senderName,
+    customSenderSubtitle: spec.senderSubtitle,
+  });
+}
+
+function paintActPage(ctx: CanvasRenderingContext2D, W: number, H: number, page: 2 | 3, spec: RoyalVideoSpec, images: LoadedRoyalImages, pal: LuxuryThemePalette, top: number) {
+  // Drawn in the posters' own measure (1080 wide), so the letters are at least as large as on the photos
+  const c = videoPosterContent(spec);
+  const z = c.kind === 'panchang' ? 1.12 : 1.24; // the tall page has room for larger letters still
+  const k = (W / 1080) * z;
+  const box = { cx: W / 2 / k, w: 800 / z, from: top / k + 10, to: (H - 134) / k - 26 };
+  ctx.save();
+  ctx.textBaseline = 'alphabetic';
+  ctx.scale(k, k);
+  if (page === 2) {
+    drawPosterBody(ctx, c, pal, box, { recipient: images.recipientPhoto }, { date: false, verse: false });
+  } else if (c.kind === 'panchang' && c.verse) {
+    drawPosterBody(ctx, c, pal, box, { recipient: null }, { whole: true });
+  } else {
+    const extra = getWishOccasionMeta(spec.occasion).needsVenueTime ? [spec.weddingFunctions, spec.dressCode] : [];
+    drawPosterDatePage(ctx, c, pal, box, { sender: images.senderPhoto }, [...extra, spec.hashtag].map((x) => (x || '').trim()).filter(Boolean));
+  }
+  ctx.restore();
+}
+
+/** Each page is painted once and only moved and faded afterwards, so weak phones keep the pace. */
+const actPages = new WeakMap<RoyalVideoSpec, { images: LoadedRoyalImages; w: number; pages: Partial<Record<2 | 3, HTMLCanvasElement>> }>();
+
+function drawActPage(ctx: CanvasRenderingContext2D, W: number, H: number, page: 2 | 3, spec: RoyalVideoSpec, images: LoadedRoyalImages, pal: LuxuryThemePalette, top: number, rise: number) {
+  let kept = actPages.get(spec);
+  if (!kept || kept.images !== images || kept.w !== W) {
+    kept = { images, w: W, pages: {} };
+    actPages.set(spec, kept);
+  }
+  let pic = kept.pages[page];
+  if (!pic && typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const c2 = canvas.getContext('2d');
+    if (c2) {
+      paintActPage(c2, W, H, page, spec, images, pal, top);
+      kept.pages[page] = canvas;
+      pic = canvas;
+    }
+  }
+  if (pic) ctx.drawImage(pic, 0, rise);
+  else {
+    ctx.save();
+    ctx.translate(0, rise);
+    paintActPage(ctx, W, H, page, spec, images, pal, top);
+    ctx.restore();
+  }
+}
 
 /**
  * Renders any exact timestamp (0 .. 10.5s) of the 3-Act Luxury 9:16 Royal Greeting/Invitation Video!
@@ -917,382 +946,16 @@ export function renderRoyalVideoFrame(
     fontSans
   );
 
-  // Determine Active Scene (Act 2: 2.2s–6.7s, Act 3: 6.4s–10.5s with smooth crossfade!)
+  // Second and third part of the video: the wish on one page, then the date on the next (smooth crossfade)
   const act2Alpha =
     t < 2.0 ? 0 : t < 2.8 ? easeOutCubic((t - 2.0) / 0.8) : t < 6.2 ? 1 : t < 6.8 ? 1 - easeOutCubic((t - 6.2) / 0.6) : 0;
   const act3Alpha =
     t < 6.3 ? 0 : t < 7.0 ? easeOutCubic((t - 6.3) / 0.7) : t < 10.1 ? 1 : 1 - clamp01((t - 10.1) / 0.4);
-
-  const headline =
-    (spec.headline || '').trim() ||
-    (greetingPreset ? greetingPreset.headline[lang] : meta.defaultHeadline[lang]);
-  const blessing =
-    (spec.blessing || '').trim() ||
-    (greetingPreset ? greetingPreset.blessing[lang] : meta.defaultBlessing[lang]);
-  const p1 = (spec.partnerOneName || '').trim() || (lang === 'or' ? 'ବରଙ୍କ ନାମ' : lang === 'hi' ? 'वर का नाम' : "Groom's name");
-  const p2 = (spec.partnerTwoName || '').trim() || (lang === 'or' ? 'କନ୍ୟାଙ୍କ ନାମ' : lang === 'hi' ? 'वधू का नाम' : "Bride's name");
-
-  // ── ACT 2: GRAND SPOTLIGHT (Monogram & Couple OR Portrait Photo + Headline + Gita Shloka) ──
-  if (act2Alpha > 0.01) {
+  for (const [page, alpha] of [[2, act2Alpha], [3, act3Alpha]] as const) {
+    if (alpha <= 0.01) continue;
     ctx.save();
-    ctx.globalAlpha = act2Alpha;
-    const rise = (1 - act2Alpha) * 26;
-    ctx.translate(0, rise);
-    ctx.textAlign = 'center';
-
-    if (spec.occasion === 'wedding_invite' || spec.occasion === 'anniversary') {
-      // Intertwined Calligraphic Monogram Badge (direct tribute to reference video!)
-      const m1 = Array.from(p1)[0] || 'S';
-      const m2 = Array.from(p2)[0] || 'A';
-      const monoY = contentTop + 54;
-
-      if (images.recipientPhoto) {
-        drawCircleImage(ctx, images.recipientPhoto, cx, monoY + 32, 74, pal.goldMain, 4);
-      } else {
-        ctx.strokeStyle = pal.goldMain;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(cx, monoY + 26, 66, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.fillStyle = pal.inkAccent;
-        ctx.font = `italic 900 54px ${fontSerif}`;
-        ctx.fillText(`${m1} & ${m2}`, cx, monoY + 45);
-      }
-
-      const introY = monoY + 140;
-      ctx.fillStyle = pal.inkSecondary;
-      ctx.font = `bold 17px ${fontSans}`;
-      ctx.fillText(
-        spec.occasion === 'wedding_invite'
-          ? lang === 'or'
-            ? 'ଆପଣଙ୍କ ସପରିବାର ଉପସ୍ଥିତି ସବିନୟ କାମନା କରୁଛୁ'
-            : lang === 'hi'
-            ? 'सपरिवार पधारकर शुभाशीर्वाद प्रदान करें'
-            : 'WE REQUEST THE HONOUR OF YOUR PRESENCE AT THE'
-          : lang === 'or'
-          ? 'ଅନନ୍ତ ପ୍ରେମ ଓ ସୌଭାଗ୍ୟର ଶୁଭ ବାର୍ଷିକୀ'
-          : lang === 'hi'
-          ? 'प्रेम एवं सौभाग्य की पावन वर्षगाँठ'
-          : 'CELEBRATING ETERNAL LOVE & TOGETHERNESS',
-        cx,
-        introY
-      );
-
-      ctx.fillStyle = pal.inkAccent;
-      ctx.font = `italic 900 40px ${fontSerif}`;
-      ctx.fillText(fitLine(ctx, headline, W - 180), cx, introY + 54);
-
-      // Partner 1 + Parents
-      ctx.fillStyle = pal.inkPrimary;
-      ctx.font = `italic 900 46px ${fontSerif}`;
-      ctx.fillText(fitLine(ctx, p1, W - 180), cx, introY + 132);
-      if (spec.partnerOneParents?.trim()) {
-        ctx.fillStyle = pal.inkSecondary;
-        ctx.font = `600 17px ${fontSans}`;
-        ctx.fillText(fitLine(ctx, `(${spec.partnerOneParents.trim()})`, W - 190), cx, introY + 162);
-      }
-
-      // Decorative &
-      ctx.fillStyle = pal.goldMain;
-      ctx.font = `italic 900 34px ${fontSerif}`;
-      ctx.fillText('&', cx, introY + 210);
-
-      // Partner 2 + Parents
-      ctx.fillStyle = pal.inkPrimary;
-      ctx.font = `italic 900 46px ${fontSerif}`;
-      ctx.fillText(fitLine(ctx, p2, W - 180), cx, introY + 266);
-      if (spec.partnerTwoParents?.trim()) {
-        ctx.fillStyle = pal.inkSecondary;
-        ctx.font = `600 17px ${fontSans}`;
-        ctx.fillText(fitLine(ctx, `(${spec.partnerTwoParents.trim()})`, W - 190), cx, introY + 296);
-      }
-
-      // Wedding Hashtag or Blessing
-      const tag = (spec.hashtag || '').trim();
-      if (tag) {
-        ctx.fillStyle = pal.inkAccent;
-        ctx.font = `900 22px ${fontSerif}`;
-        ctx.fillText(fitLine(ctx, tag.startsWith('#') ? tag : `#${tag}`, W - 200), cx, introY + 350);
-      } else {
-        ctx.fillStyle = pal.inkSecondary;
-        ctx.font = `italic 20px ${fontSerif}`;
-        wrapLines(ctx, `“${blessing}”`, W - 210, 3).forEach((ln, idx) => {
-          ctx.fillText(ln, cx, introY + 344 + idx * 30);
-        });
-      }
-    } else {
-      // Portrait / Occasion Headline + Daily Bhagavad Gita Shloka / Blessing
-      let cursorY = contentTop + 26;
-      const spotPhoto = images.recipientPhoto || images.senderPhoto;
-      if (spotPhoto) {
-        drawCircleImage(ctx, spotPhoto, cx, cursorY + 78, 78, pal.goldMain, 5);
-        cursorY += 184;
-      } else {
-        cursorY += 20;
-      }
-
-      // Big Calligraphic Headline
-      ctx.fillStyle = pal.inkAccent;
-      ctx.font = `900 36px ${fontSerif}`;
-      const hLines = wrapLines(ctx, headline, W - 170, 2);
-      hLines.forEach((ln, idx) => {
-        ctx.fillText(ln, cx, cursorY + idx * 46);
-      });
-      cursorY += hLines.length * 46 + 10;
-
-      // Recipient Name Highlight (for Birthday / Congrats / Sanskar / Shraddhanjali)
-      if (spec.recipientName?.trim()) {
-        ctx.fillStyle = pal.inkPrimary;
-        ctx.font = `italic 900 42px ${fontSerif}`;
-        ctx.fillText(fitLine(ctx, spec.recipientName.trim(), W - 180), cx, cursorY + 26);
-        cursorY += 62;
-      }
-
-      // Auto-Synced Daily Bhagavad Gita Shloka Box (if Gita mode OR Gita present)
-      const showGita = Boolean(spec.gitaSanskrit && (spec.occasion === 'gita_suvichar' || spec.occasion === 'panchang' || meta.includeDailyGitaDefault));
-      if (showGita && spec.gitaSanskrit) {
-        const boxX = Math.round(W * 0.13);
-        const boxW = W - boxX * 2;
-        const boxH = spec.gitaMeaning ? 236 : 148;
-        ctx.fillStyle = pal.cardFill;
-        ctx.strokeStyle = pal.goldMain;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(boxX, cursorY + 8, boxW, boxH, 20);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = pal.inkAccent;
-        ctx.font = `900 17px ${fontSans}`;
-        ctx.fillText(
-          fitLine(ctx, `📖 ${spec.gitaReference || (lang === 'or' ? 'ଶ୍ରୀମଦ୍ଭଗବଦ୍ଗୀତା' : lang === 'hi' ? 'श्रीमद्भगवद्गीता' : 'Bhagavad Gita')}`, boxW - 36),
-          cx,
-          cursorY + 38
-        );
-
-        ctx.fillStyle = pal.inkPrimary;
-        ctx.font = `bold 21px ${fontSerif}`;
-        const saLines = wrapLines(ctx, spec.gitaSanskrit, boxW - 44, 3);
-        saLines.forEach((ln, idx) => {
-          ctx.fillText(ln, cx, cursorY + 72 + idx * 30);
-        });
-
-        if (spec.gitaMeaning) {
-          ctx.fillStyle = pal.inkSecondary;
-          ctx.font = `italic 17.5px ${fontSerif}`;
-          const mLines = wrapLines(ctx, `“${spec.gitaMeaning}”`, boxW - 44, 3);
-          mLines.forEach((ln, idx) => {
-            ctx.fillText(ln, cx, cursorY + 164 + idx * 25);
-          });
-        }
-      } else {
-        // Blessing Card
-        const boxX = Math.round(W * 0.13);
-        const boxW = W - boxX * 2;
-        ctx.fillStyle = pal.cardFill;
-        ctx.strokeStyle = pal.goldMain;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(boxX, cursorY + 14, boxW, 180, 20);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = pal.inkPrimary;
-        ctx.font = `italic 600 23px ${fontSerif}`;
-        wrapLines(ctx, `“${blessing}”`, boxW - 50, 4).forEach((ln, idx) => {
-          ctx.fillText(ln, cx, cursorY + 62 + idx * 34);
-        });
-      }
-    }
-    ctx.restore();
-  }
-
-  // ── ACT 3: ICONIC SPLIT CALENDAR BADGE (Month | BIG DAY | Weekday) + VENUE + REGARDS ──
-  if (act3Alpha > 0.01) {
-    ctx.save();
-    ctx.globalAlpha = act3Alpha;
-    const rise = (1 - act3Alpha) * 24;
-    ctx.translate(0, rise);
-    ctx.textAlign = 'center';
-
-    // Resolve target event date (custom eventDateStr or selectedDayInfo)
-    let yr = spec.dayInfo.gregorianYear;
-    let m0 = spec.dayInfo.gregorianMonth;
-    let dayNum = spec.dayInfo.dayOfMonth;
-    let wdIdx = spec.dayInfo.weekdayIdx;
-    if (meta.needsVenueTime && spec.eventDateStr && /^\d{4}-\d{2}-\d{2}$/.test(spec.eventDateStr)) {
-      const [y, m, d] = spec.eventDateStr.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      if (!Number.isNaN(dt.getTime())) {
-        yr = y;
-        m0 = m - 1;
-        dayNum = d;
-        wdIdx = dt.getDay();
-      }
-    }
-
-    const badgeTop = contentTop + 56;
-    // Year
-    ctx.fillStyle = pal.inkSecondary;
-    ctx.font = `bold 30px ${fontSerif}`;
-    ctx.fillText(locNum(yr, lang), cx, badgeTop);
-
-    // Split Row: Month | BIG DAY NUMBER | Weekday (exact signature layout from the YouTube Short!)
-    const rowY = badgeTop + 86;
-    ctx.strokeStyle = pal.goldMain;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(cx - 215, rowY - 48);
-    ctx.lineTo(cx - 76, rowY - 48);
-    ctx.moveTo(cx - 215, rowY + 14);
-    ctx.lineTo(cx - 76, rowY + 14);
-    ctx.moveTo(cx + 76, rowY - 48);
-    ctx.lineTo(cx + 215, rowY - 48);
-    ctx.moveTo(cx + 76, rowY + 14);
-    ctx.lineTo(cx + 215, rowY + 14);
-    ctx.stroke();
-
-    ctx.fillStyle = pal.inkPrimary;
-    ctx.font = `bold 26px ${fontSerif}`;
-    ctx.fillText(fitLine(ctx, MONTHS_BY_LANG[lang][m0] || '', 136), cx - 145, rowY - 8);
-    ctx.fillText(fitLine(ctx, WEEKDAYS_BY_LANG[lang][wdIdx] || '', 136), cx + 145, rowY - 8);
-
-    ctx.fillStyle = pal.inkAccent;
-    ctx.font = `900 72px ${fontSerif}`;
-    ctx.fillText(locNum(dayNum, lang), cx, rowY + 6);
-
-    // Vedic Tithi + Nakshatra (or User-Entered Ceremony Time for Invitations ONLY)
-    const cleanTimeStr = meta.needsVenueTime ? (spec.eventTimeStr || '').trim() : '';
-    const cleanNakLabel = (spec.nakshatraLabel || '').trim();
-    const timeLine = cleanTimeStr
-      ? `⏰ ${cleanTimeStr}  •  🌙 ${spec.tithiLabel}`
-      : cleanNakLabel
-      ? `🌙 ${spec.tithiLabel}  •  ⭐ ${cleanNakLabel}`
-      : `🌙 ${spec.tithiLabel}`;
-    ctx.fillStyle = pal.inkSecondary;
-    ctx.font = `bold 21px ${fontSans}`;
-    ctx.fillText(fitLine(ctx, timeLine, W - 180), cx, rowY + 66);
-
-    let yCursor = rowY + 126;
-    if (!meta.needsVenueTime && (greetingPreset || spec.occasion === 'gita_suvichar' || spec.occasion === 'panchang')) {
-      const smartLine = buildSmartDailyCalendarLine(
-        spec.dayInfo,
-        lang,
-        greetingPreset ? greetingPreset.id : 'morning',
-        spec.tithiLabel,
-        cleanNakLabel
-      );
-      ctx.fillStyle = pal.inkAccent;
-      ctx.font = `bold 17.5px ${fontSans}`;
-      ctx.fillText(fitLine(ctx, smartLine, W - 170), cx, rowY + 98);
-      yCursor += 18;
-    }
-
-    // Venue & Optional Festivities / Dress Code Block (when Invitation / Venue provided)
-    const venueTxt = meta.needsVenueTime ? (spec.eventVenue || '').trim() : '';
-    const funcTxt = meta.needsVenueTime ? (spec.weddingFunctions || '').trim() : '';
-    const dressTxt = meta.needsVenueTime ? (spec.dressCode || '').trim() : '';
-    if (venueTxt || meta.needsVenueTime || funcTxt || dressTxt) {
-      if (funcTxt) {
-        ctx.fillStyle = pal.cardFill;
-        ctx.strokeStyle = pal.goldMain;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(cx - 210, yCursor - 28, 420, 40, 20);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = pal.inkPrimary;
-        ctx.font = `bold 17px ${fontSans}`;
-        ctx.fillText(fitLine(ctx, `✨ ${funcTxt}`, 392), cx, yCursor - 3);
-        yCursor += 34;
-      }
-      ctx.fillStyle = pal.inkAccent;
-      ctx.font = `italic 900 32px ${fontSerif}`;
-      ctx.fillText(
-        lang === 'or' ? 'ସ୍ଥାନ' : lang === 'hi' ? 'स्थल' : 'Venue',
-        cx,
-        yCursor
-      );
-      ctx.fillStyle = pal.inkPrimary;
-      ctx.font = `bold 23px ${fontSans}`;
-      const locFallback = formatCityWithState(spec.cityLabel, spec.stateLabel);
-      const venueLines = wrapLines(ctx, venueTxt || locFallback, W - 190, 2);
-      venueLines.forEach((ln, idx) => {
-        ctx.fillText(ln, cx, yCursor + 36 + idx * 30);
-      });
-      const afterVenueY = yCursor + 36 + Math.max(1, venueLines.length) * 30;
-      if (dressTxt) {
-        ctx.fillStyle = pal.inkAccent;
-        ctx.font = `bold 17.5px ${fontSans}`;
-        ctx.fillText(fitLine(ctx, `👗 ${dressTxt}`, W - 210), cx, afterVenueY + 8);
-        yCursor = afterVenueY + 40;
-      } else {
-        yCursor = afterVenueY + 26;
-      }
-    } else if (spec.gitaMeaning) {
-      // Show Daily Gita wisdom snippet on Act 3 for non-venue cards
-      ctx.fillStyle = pal.inkSecondary;
-      ctx.font = `italic 22px ${fontSerif}`;
-      wrapLines(ctx, `“${spec.gitaMeaning}”`, W - 190, 3).forEach((ln, idx) => {
-        ctx.fillText(ln, cx, yCursor + idx * 32);
-      });
-      yCursor += 140;
-    }
-
-    // Sender / Family Regards Card with Sender Photo (cleanly above Footer QR at y=1146!)
-    const cardX = Math.round(W * 0.125);
-    const cardW = W - cardX * 2;
-    const cardH = 180;
-    yCursor = Math.min(yCursor, H - 344);
-    ctx.fillStyle = pal.cardFill;
-    ctx.strokeStyle = pal.goldMain;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(cardX, yCursor, cardW, cardH, 22);
-    ctx.fill();
-    ctx.stroke();
-
-    const senderTitle =
-      (spec.senderName || '').trim() ||
-      (lang === 'or' ? 'ଆପଣଙ୍କ ଶୁଭେଚ୍ଛୁ ପରିବାର' : lang === 'hi' ? 'आपका शुभेच्छु परिवार' : 'Warm Regards & Family');
-    const locTxt = formatCityWithState(spec.cityLabel, spec.stateLabel);
-    const senderSub = (spec.senderSubtitle || '').trim() || `📍 ${locTxt}`;
-
-    if (images.senderPhoto) {
-      drawCircleImage(ctx, images.senderPhoto, cardX + 76, yCursor + cardH / 2, 56, pal.goldMain, 3.5);
-      ctx.textAlign = 'left';
-      const tx = cardX + 152;
-      const tmw = cardW - 170;
-      ctx.fillStyle = pal.inkAccent;
-      ctx.font = `italic bold 20px ${fontSerif}`;
-      ctx.fillText(
-        lang === 'or' ? '✨ ଶୁଭେଚ୍ଛା ସହିତ:' : lang === 'hi' ? '✨ शुभेच्छु / निवेदक:' : '✨ Warm Regards:',
-        tx,
-        yCursor + 48
-      );
-      ctx.fillStyle = pal.inkPrimary;
-      ctx.font = `900 28px ${fontSerif}`;
-      ctx.fillText(fitLine(ctx, senderTitle, tmw), tx, yCursor + 92);
-      ctx.fillStyle = pal.inkSecondary;
-      ctx.font = `bold 19px ${fontSans}`;
-      ctx.fillText(fitLine(ctx, senderSub, tmw), tx, yCursor + 128);
-    } else {
-      ctx.textAlign = 'center';
-      ctx.fillStyle = pal.inkAccent;
-      ctx.font = `italic bold 22px ${fontSerif}`;
-      ctx.fillText(
-        lang === 'or' ? '✨ ଶୁଭେଚ୍ଛା ସହିତ:' : lang === 'hi' ? '✨ शुभेच्छु / निवेदक:' : '✨ Warm Regards:',
-        cx,
-        yCursor + 46
-      );
-      ctx.fillStyle = pal.inkPrimary;
-      ctx.font = `900 30px ${fontSerif}`;
-      ctx.fillText(fitLine(ctx, senderTitle, cardW - 44), cx, yCursor + 92);
-      ctx.fillStyle = pal.inkSecondary;
-      ctx.font = `bold 20px ${fontSans}`;
-      ctx.fillText(fitLine(ctx, senderSub, cardW - 44), cx, yCursor + 130);
-    }
+    ctx.globalAlpha = alpha;
+    drawActPage(ctx, W, H, page, spec, images, pal, contentTop, (1 - alpha) * 26);
     ctx.restore();
   }
 
@@ -1366,6 +1029,8 @@ export async function exportRoyalGreetingVideoBlob(
   if (!ctx) return null;
 
   const images = await preloadRoyalVideoImages({ ...spec, showPreviewWatermark: false });
+  // One object for the whole recording: the painted pages are kept with it (not painted again every frame)
+  const recordSpec: RoyalVideoSpec = { ...spec, showPreviewWatermark: false };
   if (signal?.aborted) return null;
 
   // First choice: a real H.264 + AAC MP4 made frame by frame (WhatsApp sends it whole).
@@ -1375,13 +1040,12 @@ export async function exportRoyalGreetingVideoBlob(
         ? await renderRichMusicBuffer(spec.musicTrackId, ROYAL_VIDEO_DURATION_SEC, spec.customAudioUrl)
         : null;
     if (signal?.aborted) return null;
-    const cleanSpec = { ...spec, showPreviewWatermark: false };
     const blob = await encodeCanvasToMp4({
       width: W,
       height: H,
       durationSec: ROYAL_VIDEO_DURATION_SEC,
       videoBitrate: 3_200_000,
-      draw: (c, t) => renderRoyalVideoFrame(c, W, H, t, cleanSpec, images),
+      draw: (c, t) => renderRoyalVideoFrame(c, W, H, t, recordSpec, images),
       audio,
       onProgress,
       isCancelled: () => Boolean(signal?.aborted),
@@ -1524,7 +1188,7 @@ export async function exportRoyalGreetingVideoBlob(
       if (settled) return;
       const elapsedMs = performance.now() - startMs;
       const elapsedSec = Math.min(ROYAL_VIDEO_DURATION_SEC, elapsedMs / 1000);
-      renderRoyalVideoFrame(ctx, W, H, elapsedSec, { ...spec, showPreviewWatermark: false }, images);
+      renderRoyalVideoFrame(ctx, W, H, elapsedSec, recordSpec, images);
       onProgress?.(Math.min(99, Math.round((elapsedMs / totalMs) * 100)));
       if (elapsedMs >= totalMs) {
         stopRecording();
@@ -1553,7 +1217,7 @@ export async function exportRoyalGreetingVideoBlob(
       stopRecording();
     }, totalMs + 800);
 
-    renderRoyalVideoFrame(ctx, W, H, 0, { ...spec, showPreviewWatermark: false }, images);
+    renderRoyalVideoFrame(ctx, W, H, 0, recordSpec, images);
     try {
       recorder.start(250);
     } catch {

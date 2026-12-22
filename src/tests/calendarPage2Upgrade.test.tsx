@@ -766,7 +766,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     );
     expect(textsDrawn.some((t) => t.includes('07:30 PM'))).toBe(false);
     expect(textsDrawn.some((t) => t.includes('⏰'))).toBe(false);
-    expect(textsDrawn.some((t) => t.includes('🌙 କୃଷ୍ଣ ପକ୍ଷ ପଞ୍ଚମୀ') && t.includes('⭐ ପୁନର୍ବସୁ'))).toBe(true);
+    expect(textsDrawn.some((t) => t.includes('କୃଷ୍ଣ ପକ୍ଷ ପଞ୍ଚମୀ'))).toBe(true);
 
     // 2. Wedding Invitation renders ceremony time ONLY when explicitly entered by the user
     textsDrawn.length = 0;
@@ -790,7 +790,9 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
       },
       { appLogo: null, recipientPhoto: null, senderPhoto: null }
     );
-    expect(textsDrawn.some((t) => t.includes('⏰ 08:15 PM') && t.includes('🌙 Krishna Paksha Panchami'))).toBe(true);
+    // Large letters since 22 Dec 2026: the time and the Tithi stand on lines of their own
+    expect(textsDrawn.some((t) => t.includes('08:15 PM'))).toBe(true);
+    expect(textsDrawn.some((t) => t.includes('Krishna Paksha Panchami'))).toBe(true);
   });
 
   it('17. Enforces pure authentic Odia across UI/Studio/Patrika/Plans with ZERO unnatural "ଶାହୀ" word (except Nanakshahi calendar)', () => {

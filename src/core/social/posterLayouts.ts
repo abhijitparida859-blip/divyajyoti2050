@@ -68,6 +68,9 @@ const SERIF = 'Georgia, "Noto Serif Oriya", "Noto Serif Devanagari", serif';
 
 type Ctx = CanvasRenderingContext2D;
 
+/** Slanted letters only in English: in Odia and Hindi they are hard to read (the danda looks like a slash). */
+const slant = (c: PosterContent): string => (c.lang === 'en' ? 'italic ' : '');
+
 // ── Small text helpers ─────────────────────────────────────────────────────
 
 /** Makes the current font smaller (down to `minRatio` of it) until `text` fits; true when it fits. */
@@ -154,37 +157,6 @@ function text(ctx: Ctx, s: string, x: number, y: number, font: string, color: st
   ctx.fillText(fit(ctx, s, maxW), x, y);
 }
 
-/** Wrapped lines; returns the y after the last line. */
-function para(
-  ctx: Ctx,
-  s: string,
-  x: number,
-  y: number,
-  font: string,
-  color: string,
-  maxW: number,
-  lh: number,
-  maxLines: number,
-  align: CanvasTextAlign = 'center'
-): number {
-  ctx.font = font;
-  ctx.fillStyle = color;
-  ctx.textAlign = align;
-  // Smaller letters before a cut word: shrink until every word fits in maxLines (to 70 %)
-  const m = /(\d+(?:\.\d+)?)px/.exec(ctx.font);
-  if (m) {
-    const base = parseFloat(m[1]);
-    let px = base;
-    while (px > base * 0.7 && wrap(ctx, s, maxW, 99).length > maxLines) {
-      px -= 1;
-      ctx.font = ctx.font.replace(/(\d+(?:\.\d+)?)px/, `${px}px`);
-    }
-  }
-  const lines = wrap(ctx, s, maxW, maxLines);
-  lines.forEach((ln, i) => ctx.fillText(ln, x, y + i * lh));
-  return y + lines.length * lh;
-}
-
 function toneColor(tone: PosterRowTone, light: boolean, plain: string): string {
   if (tone === 'good') return light ? '#15803D' : '#86EFAC';
   if (tone === 'bad') return light ? '#B91C1C' : '#FCA5A5';
@@ -257,8 +229,8 @@ function footerBand(
   qr(ctx, qx, qy, qrSize);
   const tx = box.x + 26;
   const tw = qx - tx - 24;
-  text(ctx, c.footer.title, tx, box.y + box.h / 2 - 6, `900 25px ${SANS}`, pal.footerInk, tw, 'left');
-  text(ctx, c.footer.sub, tx, box.y + box.h / 2 + 30, `bold 19px ${SANS}`, pal.footerInk, tw, 'left');
+  bigLine(ctx, c.footer.title, tx, box.y + box.h / 2 - 8, '900', 31, 25, SANS, pal.footerInk, tw, 'left');
+  bigLine(ctx, c.footer.sub, tx, box.y + box.h / 2 + 30, 'bold', 26, 23, SANS, pal.footerInk, tw, 'left');
   ctx.restore();
 }
 
@@ -273,11 +245,6 @@ function backdrop(ctx: Ctx, W: number, H: number, pal: LuxuryThemePalette, frame
   g.addColorStop(1, pal.outerBg[2]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-}
-
-/** Rows worth a small tile: everything except the tithi (shown big already). */
-function detailRows(c: PosterContent, max: number): PosterRow[] {
-  return c.rows.filter((r, i) => i !== 0).slice(0, max);
 }
 
 // ── LARGE LETTERS: "bold" and "verse" ──────────────────────────────────────
@@ -310,11 +277,11 @@ function fitBlock(ctx: Ctx, s: string, weight: string, family: string, size: num
   }
 }
 
-function drawBlock(ctx: Ctx, s: string, x: number, y: number, weight: string, family: string, size: number, min: number, color: string, maxW: number, maxH: number, lead = 1.45): number {
+function drawBlock(ctx: Ctx, s: string, x: number, y: number, weight: string, family: string, size: number, min: number, color: string, maxW: number, maxH: number, lead = 1.45, align: CanvasTextAlign = 'center'): number {
   const b = fitBlock(ctx, s, weight, family, size, min, maxW, maxH, lead);
   ctx.font = `${weight} ${b.px}px ${family}`;
   ctx.fillStyle = color;
-  ctx.textAlign = 'center';
+  ctx.textAlign = align;
   b.lines.forEach((ln, i) => ctx.fillText(ln, x, y + b.px + i * b.lh));
   return y + b.lines.length * b.lh;
 }
@@ -369,32 +336,161 @@ function bigSender(ctx: Ctx, c: PosterContent, pal: LuxuryThemePalette, img: Pos
   bigLine(ctx, `${c.sender.kicker}: ${c.sender.title}`, cx + (img.sender ? 40 : 0), y, 'bold', 34, 26, SANS, pal.inkAccent, maxW - (img.sender ? 130 : 0));
 }
 
+type Ink = Pick<LuxuryThemePalette, 'isLightPaper' | 'goldMain' | 'inkPrimary' | 'inkSecondary' | 'inkAccent'>;
+
 /** Names or title, a gold line and the wish: as large as they fit, in the middle of `from`…`to`. */
-function greetingBody(ctx: Ctx, c: PosterContent, pal: LuxuryThemePalette, cx: number, from: number, to: number, inner: number, body: string) {
+function greetingBody(ctx: Ctx, c: PosterContent, pal: Ink, cx: number, from: number, to: number, inner: number, body: string) {
   const room = to - from;
   const couple = c.couple;
+  const it = slant(c);
   const parents = couple?.parents ? fitBlock(ctx, couple.parents, '600', SANS, 32, 26, inner, 88, 1.3) : null;
-  const title = couple ? null : fitBlock(ctx, c.title, '900', SERIF, 92, 46, inner, 260, 1.28);
+  const title = couple ? null : fitBlock(ctx, c.title, '900', SERIF, 92, 46, inner, Math.min(260, room * 0.42), 1.28);
   const headH = title ? title.lines.length * title.lh + (c.recipientName ? 88 : 0) : 306 + (parents ? parents.lines.length * parents.lh : 0);
   const gap = 64;
   const bodyMax = Math.max(60, room - headH - gap);
-  const wish = fitBlock(ctx, body, 'italic 600', SERIF, 60, 28, inner, bodyMax, 1.4);
+  const wish = fitBlock(ctx, body, `${it}600`, SERIF, 60, 28, inner, bodyMax, 1.4);
   let y = from + Math.max(0, room - headH - gap - wish.lines.length * wish.lh) / 2;
   if (couple) {
-    bigLine(ctx, couple.intro, cx, y + 34, 'bold', 32, 26, SANS, pal.inkSecondary, inner);
-    bigLine(ctx, couple.p1, cx, y + 130, 'italic 900', 84, 48, SERIF, pal.inkAccent, inner);
+    bigLine(ctx, couple.intro, cx, y + 36, '900', 46, 28, SANS, pal.inkSecondary, inner);
+    bigLine(ctx, couple.p1, cx, y + 130, `${it}900`, 84, 48, SERIF, pal.inkAccent, inner);
     bigLine(ctx, '&', cx, y + 194, 'italic 900', 52, 52, SERIF, pal.goldMain, inner);
-    bigLine(ctx, couple.p2, cx, y + 280, 'italic 900', 84, 48, SERIF, pal.inkAccent, inner);
+    bigLine(ctx, couple.p2, cx, y + 280, `${it}900`, 84, 48, SERIF, pal.inkAccent, inner);
     if (couple.parents) drawBlock(ctx, couple.parents, cx, y + 306, '600', SANS, 32, 26, pal.inkSecondary, inner, 88, 1.3);
   } else {
-    const end = drawBlock(ctx, c.title, cx, y, '900', SERIF, 92, 46, pal.inkAccent, inner, 260, 1.28);
-    if (c.recipientName) bigLine(ctx, c.recipientName, cx, end + 60, 'italic 900', 60, 40, SERIF, pal.inkPrimary, inner);
+    const end = drawBlock(ctx, c.title, cx, y, '900', SERIF, 92, 46, pal.inkAccent, inner, Math.min(260, room * 0.42), 1.28);
+    if (c.recipientName) bigLine(ctx, c.recipientName, cx, end + 60, `${it}900`, 60, 40, SERIF, pal.inkPrimary, inner);
   }
   y += headH;
   ctx.fillStyle = pal.goldMain;
   ctx.fillRect(cx - 80, y + 24, 160, 4);
-  drawBlock(ctx, body, cx, y + gap, 'italic 600', SERIF, 60, 28, pal.inkPrimary, inner, bodyMax, 1.4);
+  drawBlock(ctx, body, cx, y + gap, `${it}600`, SERIF, 60, 28, pal.inkPrimary, inner, bodyMax, 1.4);
 }
+
+/** Where a page puts its words: the middle line, the width and the first and last y. */
+export interface BodyBox {
+  cx: number;
+  w: number;
+  from: number;
+  to: number;
+}
+
+/** The first four facts of the day in tiles, two in a row; returns the y after them. */
+function dayTiles(ctx: Ctx, c: PosterContent, pal: Ink, box: BodyBox, y: number, h: number): number {
+  const rows: PosterRow[] = [{ label: c.rows[1]?.label ?? '', value: c.nakshatra, tone: 'plain' as PosterRowTone }, ...c.rows.slice(2)].slice(0, 4);
+  const tw = (box.w - 16) / 2;
+  rows.forEach((row, i) => {
+    const x = box.cx - box.w / 2 + (i % 2) * (tw + 16);
+    const ty = y + Math.floor(i / 2) * (h + 14);
+    ctx.fillStyle = pal.isLightPaper ? 'rgba(120,53,15,0.08)' : 'rgba(255,255,255,0.09)';
+    ctx.beginPath();
+    ctx.roundRect(x, ty, tw, h, 20);
+    ctx.fill();
+    bigLine(ctx, row.label, x + tw / 2, ty + 38, 'bold', 28, 24, SANS, pal.inkSecondary, tw - 24);
+    drawBlock(ctx, row.value, x + tw / 2, ty + 42, '900', SANS, 36, 25, toneColor(row.tone, pal.isLightPaper, pal.inkPrimary), tw - 20, h - 50, 1.16);
+  });
+  return y + Math.ceil(rows.length / 2) * (h + 14) - 14;
+}
+
+/** Date, Tithi, the facts of the day and (where there is room) the verse, filling the box. */
+function panchangBody(ctx: Ctx, c: PosterContent, pal: Ink, box: BodyBox, withVerse: boolean) {
+  const { cx, w } = box;
+  const room = box.to - box.from;
+  const verse = withVerse && c.verse && room > 660 ? c.verse : null;
+  const need = 520 + (verse ? 150 : 0);
+  const air = Math.max(0, Math.min(46, (room - need) / 5));
+  const tileH = Math.min(132, 112 + Math.max(0, room - need - air * 5) / 4);
+  let y = box.from + Math.max(0, room - need - air * 5 - (tileH - 112) * 2) / 2;
+  // Day number with the weekday and month beside it
+  ctx.font = `900 150px ${SERIF}`;
+  const dw = ctx.measureText(c.date.day).width;
+  ctx.font = `900 52px ${SANS}`;
+  const sideW = Math.min(w - dw - 30, Math.max(ctx.measureText(c.date.weekday).width, 300));
+  const x0 = cx - (dw + 30 + sideW) / 2;
+  text(ctx, c.date.day, x0, y + 122, `900 150px ${SERIF}`, pal.inkAccent, dw + 4, 'left');
+  bigLine(ctx, c.date.weekday, x0 + dw + 30, y + 62, '900', 52, 32, SANS, pal.inkPrimary, sideW, 'left');
+  bigLine(ctx, `${c.date.month} ${c.date.year}`, x0 + dw + 30, y + 116, 'bold', 40, 28, SANS, pal.inkSecondary, sideW, 'left');
+  y += 150 + air;
+  bigLine(ctx, c.tithi, cx, y + 60, '900', 70, 42, SERIF, pal.inkAccent, w);
+  bigLine(ctx, `${c.pakshaLine} · ${c.locText}`, cx, y + 106, 'bold', 29, 24, SANS, pal.inkSecondary, w);
+  y = dayTiles(ctx, c, pal, box, y + 130 + air, tileH) + air;
+  if (verse) {
+    ctx.fillStyle = pal.goldMain;
+    ctx.fillRect(cx - 60, y + 10, 120, 3);
+    const left = box.to - y - 20 - 40;
+    const end = drawBlock(ctx, verse.meaning || verse.sanskrit, cx, y + 20, `${slant(c)}600`, SERIF, 38, 26, pal.inkPrimary, w, Math.max(80, left), 1.34);
+    bigLine(ctx, verse.title, cx, end + 32, 'bold', 27, 24, SANS, pal.inkAccent, w);
+  }
+}
+
+/** All the words of a poster, in large letters, filling the free part of any page (five designs and the videos share it). */
+export function drawPosterBody(ctx: Ctx, c: PosterContent, pal: Ink, box: BodyBox, img: { recipient: HTMLImageElement | null }, o: { verse?: boolean; date?: boolean; whole?: boolean } = {}) {
+  if (c.kind === 'panchang' && !o.whole) {
+    panchangBody(ctx, c, pal, box, o.verse !== false);
+    return;
+  }
+  let from = box.from;
+  let to = box.to;
+  if (o.date !== false) {
+    bigLine(ctx, `${c.dateText} · ${c.tithi}`, box.cx, to - 8, 'bold', 31, 24, SANS, pal.inkSecondary, box.w);
+    to -= 56;
+  }
+  if (c.eventLine) {
+    bigLine(ctx, c.eventLine, box.cx, to - 4, '900', 35, 26, SANS, pal.inkAccent, box.w);
+    to -= 54;
+  }
+  const wholeVerse = c.verse && !c.recipientName && (c.kind === 'panchang' || (c.occasion === 'gita_suvichar' && !c.kicker));
+  if (c.verse && wholeVerse) {
+    bigLine(ctx, c.verse.title, box.cx, from + 44, '900', 42, 30, SANS, pal.inkAccent, box.w);
+    from += 66;
+    const room = to - from;
+    const sa = fitBlock(ctx, c.verse.sanskrit, '900', SERIF, 62, 32, box.w, room * 0.48, 1.48);
+    const saH = sa.lines.length * sa.lh;
+    const me = fitBlock(ctx, c.verse.meaning, '600', SERIF, 48, 28, box.w, room - saH - 60, 1.4);
+    const spare = Math.max(0, room - saH - 60 - me.lines.length * me.lh);
+    const y = drawBlock(ctx, c.verse.sanskrit, box.cx, from + spare / 2, '900', SERIF, 62, 32, pal.inkPrimary, box.w, room * 0.48, 1.48);
+    ctx.fillStyle = pal.goldMain;
+    ctx.fillRect(box.cx - 80, y + 20, 160, 4);
+    drawBlock(ctx, c.verse.meaning, box.cx, y + 46, '600', SERIF, 48, 28, pal.inkSecondary, box.w, room - saH - 60, 1.4);
+    return;
+  }
+  if (img.recipient) {
+    const r = Math.min(120, (to - from) * 0.17);
+    circleImage(ctx, img.recipient, box.cx, from + r + 4, r, pal.goldMain, 6);
+    from += r * 2 + 26;
+  }
+  greetingBody(ctx, c, pal, box.cx, from, to, box.w, c.blessing);
+}
+
+/** A page of the date alone (second half of the videos): big day, month, weekday, Tithi, place and time, and who sends it. */
+export function drawPosterDatePage(ctx: Ctx, c: PosterContent, pal: Ink, box: BodyBox, img: { sender: HTMLImageElement | null }, extra: string[] = []) {
+  const lines = [c.eventLine, ...extra].filter(Boolean);
+  const named = c.sender.custom || Boolean(img.sender);
+  const need = 470 + lines.length * 84 + (named ? 190 + (img.sender ? 150 : 0) : 0);
+  let y = box.from + Math.max(0, box.to - box.from - need) / 2;
+  bigLine(ctx, c.date.weekday, box.cx, y + 56, '900', 62, 38, SANS, pal.inkPrimary, box.w);
+  text(ctx, c.date.day, box.cx, y + 270, `900 230px ${SERIF}`, pal.inkAccent, box.w);
+  bigLine(ctx, `${c.date.month} ${c.date.year}`, box.cx, y + 344, 'bold', 56, 36, SERIF, pal.inkPrimary, box.w);
+  bigLine(ctx, c.tithi, box.cx, y + 418, '900', 48, 32, SERIF, pal.inkAccent, box.w);
+  bigLine(ctx, c.pakshaLine, box.cx, y + 462, 'bold', 30, 25, SANS, pal.inkSecondary, box.w);
+  y += 490;
+  for (const ln of lines) {
+    y = drawBlock(ctx, ln, box.cx, y, '900', SANS, 38, 28, pal.inkPrimary, box.w, 104, 1.3) + 10;
+  }
+  if (!named) return;
+  ctx.fillStyle = pal.goldMain;
+  ctx.fillRect(box.cx - 80, y + 14, 160, 4);
+  y += 34;
+  if (img.sender) {
+    circleImage(ctx, img.sender, box.cx, y + 70, 68, pal.goldMain, 5);
+    y += 150;
+  }
+  bigLine(ctx, c.sender.kicker, box.cx, y + 34, 'bold', 32, 26, SANS, pal.inkSecondary, box.w);
+  bigLine(ctx, c.sender.title, box.cx, y + 92, '900', 52, 34, SERIF, pal.inkAccent, box.w);
+  bigLine(ctx, c.sender.sub, box.cx, y + 134, 'bold', 30, 25, SANS, pal.inkSecondary, box.w);
+}
+
+/** The first verse of the page in one short block, or the place, for a page's lower ribbon. */
+const verseLine = (c: PosterContent): string => (c.verse ? `${c.verse.meaning || c.verse.sanskrit} — ${c.verse.title}` : '');
 
 function drawBold(ctx: Ctx, W: number, H: number, c: PosterContent, pal: LuxuryThemePalette, frame: ScenicFrameMeta | undefined, img: PosterLayoutImages) {
   backdrop(ctx, W, H, pal, frame);
@@ -442,7 +538,7 @@ function drawBold(ctx: Ctx, W: number, H: number, c: PosterContent, pal: LuxuryT
     if (c.verse) {
       ctx.fillStyle = pal.goldMain;
       ctx.fillRect(cx - 60, y, 120, 3);
-      y = drawBlock(ctx, c.verse.meaning || c.verse.sanskrit, cx, y + 16, 'italic 600', SERIF, 36, 27, pal.inkPrimary, inner, c.sender.custom ? 128 : 164, 1.35);
+      y = drawBlock(ctx, c.verse.meaning || c.verse.sanskrit, cx, y + 16, `${slant(c)}600`, SERIF, 36, 27, pal.inkPrimary, inner, c.sender.custom ? 128 : 164, 1.35);
       bigLine(ctx, c.verse.title, cx, y + 36, 'bold', 28, 26, SANS, pal.inkAccent, inner);
     }
     bigSender(ctx, c, pal, img, cx, 1150, inner);
@@ -563,100 +659,16 @@ function drawMandala(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxu
   drawRangoliMandala(ctx, cx, cy, 300, [pal.goldMain, pal.goldMain, pal.goldMain, pal.goldMain], 0.2);
   ctx.restore();
 
-  const Rin = R - 48;
-  const span = (y: number) => {
-    const dy = Math.abs(y - cy);
-    return dy >= Rin ? 120 : 2 * Math.sqrt(Rin * Rin - dy * dy) - 30;
-  };
-
-  // Crest
-  if (img.logo) circleImage(ctx, img.logo, cx, 178, 32, pal.goldMain, 3);
-  text(ctx, c.appName, cx, 250, `900 28px ${SERIF}`, pal.inkAccent, span(250));
-  text(ctx, c.mantra, cx, 282, `bold 17px ${SANS}`, pal.inkSecondary, span(282));
-  ctx.strokeStyle = pal.goldMain;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(cx - 150, 304);
-  ctx.lineTo(cx - 14, 304);
-  ctx.moveTo(cx + 14, 304);
-  ctx.lineTo(cx + 150, 304);
-  ctx.stroke();
-  drawFlowerBlossom(ctx, cx, 304, 10, 8, pal.floralPrimary, pal.goldMain);
-
-  if (c.kind === 'panchang') {
-    text(ctx, c.kicker ? `${c.date.weekday} · ${c.kicker}` : c.date.weekday, cx, 360, `bold 28px ${SANS}`, pal.inkSecondary, span(360));
-    text(ctx, c.date.day, cx, 478, `900 130px ${SERIF}`, pal.inkAccent, 400);
-    text(ctx, `${c.date.month} ${c.date.year}`, cx, 528, `bold 34px ${SERIF}`, pal.inkPrimary, span(528));
-    text(ctx, c.tithi, cx, 584, `900 34px ${SERIF}`, pal.inkAccent, span(584));
-    text(ctx, c.pakshaLine, cx, 620, `bold 22px ${SANS}`, pal.inkSecondary, span(620));
-    const tiles = detailRows(c, 4);
-    const tw = 320;
-    const th = 78;
-    tiles.forEach((row, i) => {
-      const x = i % 2 === 0 ? cx - tw - 7 : cx + 7;
-      const y = 650 + Math.floor(i / 2) * (th + 14);
-      ctx.fillStyle = light ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.08)';
-      ctx.strokeStyle = pal.goldSoft;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(x, y, tw, th, 18);
-      ctx.fill();
-      ctx.stroke();
-      text(ctx, row.label, x + tw / 2, y + 28, `bold 16px ${SANS}`, pal.inkSecondary, tw - 24);
-      text(ctx, row.value, x + tw / 2, y + 60, `bold 21px ${SANS}`, toneColor(row.tone, light, pal.inkPrimary), tw - 24);
-    });
-    text(ctx, c.locText, cx, 868, `bold 20px ${SANS}`, pal.inkSecondary, span(868));
-  } else if (c.kind === 'couple' && c.couple) {
-    const cp = c.couple;
-    if (img.recipient) {
-      circleImage(ctx, img.recipient, cx, 402, 78, pal.goldMain, 5);
-    } else {
-      ctx.strokeStyle = pal.goldMain;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(cx, 400, 62, 0, Math.PI * 2);
-      ctx.stroke();
-      text(ctx, `${firstLetter(cp.p1)} & ${firstLetter(cp.p2)}`, cx, 413, `900 32px ${SERIF}`, pal.inkAccent, 118);
-    }
-    text(ctx, cp.intro, cx, 512, `bold 19px ${SANS}`, pal.inkSecondary, span(512));
-    text(ctx, cp.p1, cx, 572, `italic 900 50px ${SERIF}`, pal.inkPrimary, span(572));
-    text(ctx, '&', cx, 616, `italic 900 36px ${SERIF}`, pal.goldMain, 80);
-    text(ctx, cp.p2, cx, 668, `italic 900 50px ${SERIF}`, pal.inkPrimary, span(668));
-    let y = 702;
-    if (cp.parents) y = para(ctx, cp.parents, cx, y, `600 17px ${SANS}`, pal.inkSecondary, span(y + 20), 24, 2) + 6;
-    text(ctx, c.date.day, cx, y + 70, `900 70px ${SERIF}`, pal.inkAccent, 200);
-    text(ctx, c.date.month, cx - 150, y + 52, `bold 26px ${SERIF}`, pal.inkPrimary, 150);
-    text(ctx, c.date.weekday, cx + 150, y + 52, `bold 26px ${SERIF}`, pal.inkPrimary, 150);
-    const line2 = c.eventLine || `${c.tithi} · ${c.date.year}`;
-    text(ctx, line2, cx, y + 118, `bold 21px ${SANS}`, pal.inkSecondary, span(y + 118));
-  } else {
-    let y = 350;
-    if (img.recipient) {
-      circleImage(ctx, img.recipient, cx, 420, 90, pal.goldMain, 5);
-      y = 560;
-    } else if (c.kicker) {
-      text(ctx, c.kicker, cx, 372, `bold 24px ${SANS}`, pal.inkAccent, span(372));
-      y = 440;
-    } else {
-      y = 420;
-    }
-    y = para(ctx, c.title, cx, y, `900 46px ${SERIF}`, pal.inkAccent, span(y) - 20, 56, img.recipient ? 2 : 3);
-    if (c.recipientName) {
-      text(ctx, c.recipientName, cx, y + 12, `italic 900 46px ${SERIF}`, pal.inkPrimary, span(y));
-      y += 64;
-    }
-    text(ctx, `${c.dateText} · ${c.tithi}`, cx, y + 10, `bold 21px ${SANS}`, pal.inkSecondary, span(y + 10));
-    y += 50;
-    const lines = y > 760 ? 2 : 3;
-    y = para(ctx, `“${c.blessing}”`, cx, y + 6, `italic 600 25px ${SERIF}`, pal.inkPrimary, span(y + 40) - 20, 36, lines);
-    if (c.eventLine && y < 900) text(ctx, c.eventLine, cx, y + 16, `bold 21px ${SANS}`, pal.inkAccent, span(y + 16));
-  }
+  // Crest: the logo rests on the rim, so the whole disc is free for the words
+  if (img.logo) circleImage(ctx, img.logo, cx, cy - R + 62, 42, pal.goldMain, 3);
+  bigLine(ctx, c.appName, cx, cy - R + 142, '900', 30, 24, SANS, pal.inkAccent, 420);
+  drawPosterBody(ctx, c, pal, { cx, w: c.kind === 'panchang' ? 660 : 640, from: 272, to: 884 }, img, { verse: false });
 
   // Ribbon under the medallion: the sender, else the verse, else the place.
   const rx = 150;
   const rw = W - 300;
-  const ry = 1036;
-  const rh = 108;
+  const ry = 1030;
+  const rh = 118;
   ctx.save();
   ctx.fillStyle = pal.goldMain;
   for (const side of [-1, 1]) {
@@ -689,16 +701,14 @@ function drawMandala(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxu
       tw = rw - 140;
       align = 'left';
     }
-    text(ctx, c.sender.kicker, tx, ry + 32, `bold 17px ${SANS}`, pal.inkAccent, tw, align);
-    text(ctx, c.sender.title, tx, ry + 66, `900 28px ${SERIF}`, pal.inkPrimary, tw, align);
-    text(ctx, c.sender.sub, tx, ry + 94, `bold 17px ${SANS}`, pal.inkSecondary, tw, align);
-  } else if (c.verse) {
-    text(ctx, c.verse.title, W / 2, ry + 30, `900 17px ${SANS}`, pal.inkAccent, rw - 40);
-    text(ctx, c.verse.sanskrit, W / 2, ry + 64, `bold 22px ${SERIF}`, pal.inkPrimary, rw - 40);
-    text(ctx, c.verse.meaning, W / 2, ry + 94, `italic 17px ${SERIF}`, pal.inkSecondary, rw - 40);
+    bigLine(ctx, `${c.sender.kicker}: ${c.sender.title}`, tx, ry + 54, '900', 36, 26, SERIF, pal.inkPrimary, tw, align);
+    bigLine(ctx, c.sender.sub, tx, ry + 94, 'bold', 27, 24, SANS, pal.inkSecondary, tw, align);
+  } else if (c.kind === 'panchang' && c.verse) {
+    const b = fitBlock(ctx, verseLine(c), '600', SERIF, 30, 22, rw - 36, rh - 16, 1.26);
+    drawBlock(ctx, verseLine(c), W / 2, ry + (rh - b.lines.length * b.lh) / 2 - 2, '600', SERIF, 30, 22, pal.inkPrimary, rw - 36, rh - 16, 1.26);
   } else {
-    text(ctx, c.sender.title, W / 2, ry + 50, `900 26px ${SERIF}`, pal.inkPrimary, rw - 40);
-    text(ctx, c.locText, W / 2, ry + 84, `bold 18px ${SANS}`, pal.inkSecondary, rw - 40);
+    bigLine(ctx, c.mantra, W / 2, ry + 52, '900', 32, 25, SERIF, pal.inkPrimary, rw - 40);
+    bigLine(ctx, c.locText, W / 2, ry + 94, 'bold', 28, 24, SANS, pal.inkSecondary, rw - 40);
   }
 
   footerBand(ctx, c, pal, { x: 78, y: 1166, w: W - 156, h: 124, r: 22 });
@@ -788,126 +798,15 @@ function drawPatra(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxury
   scrollRod(ctx, px - 30, px + pw + 30, py);
   scrollRod(ctx, px - 30, px + pw + 30, py + ph);
 
-  const tw = pw - 100;
-  if (img.logo) circleImage(ctx, img.logo, cx, 210, 30, P_GOLD, 3);
-  text(ctx, c.appName, cx, 278, `900 28px ${SERIF}`, P_MAROON, tw);
-  text(ctx, c.mantra, cx, 306, `bold 17px ${SANS}`, P_MUTED, tw);
-  inkDivider(ctx, cx, 330, 220);
-
-  const bottomLimit = 990;
-  let y = 372;
-  if (c.kind === 'panchang') {
-    if (c.kicker) {
-      text(ctx, c.kicker, cx, y, `bold 20px ${SANS}`, P_GOLD, tw);
-      y += 42;
-    } else {
-      y += 18;
-    }
-    text(ctx, c.title, cx, y, `900 42px ${SERIF}`, P_MAROON, tw);
-    text(ctx, c.dateText, cx, y + 44, `bold 24px ${SERIF}`, P_INK, tw);
-    text(ctx, c.locText, cx, y + 74, `bold 18px ${SANS}`, P_MUTED, tw);
-    y += 124;
-    const lx = px + 66;
-    const rxv = px + pw - 66;
-    c.rows.forEach((row) => {
-      ctx.font = `bold 20px ${SANS}`;
-      ctx.fillStyle = P_INK;
-      ctx.textAlign = 'left';
-      const label = fit(ctx, row.label, 260);
-      ctx.fillText(label, lx, y);
-      const lw = ctx.measureText(label).width;
-      ctx.font = `bold 21px ${SANS}`;
-      const val = fit(ctx, row.value, rxv - lx - lw - 60);
-      const vw = ctx.measureText(val).width;
-      ctx.fillStyle = toneColor(row.tone, true, P_INK);
-      ctx.textAlign = 'right';
-      ctx.fillText(val, rxv, y);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(111, 81, 52, 0.55)';
-      ctx.setLineDash([2, 6]);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(lx + lw + 12, y - 6);
-      ctx.lineTo(rxv - vw - 12, y - 6);
-      ctx.stroke();
-      ctx.restore();
-      y += 52;
-    });
-    if (c.verse && y < 860) {
-      inkDivider(ctx, cx, y + 4, 150);
-      text(ctx, c.verse.title, cx, y + 40, `bold 18px ${SANS}`, P_GOLD, tw);
-      y = para(ctx, c.verse.sanskrit, cx, y + 76, `italic bold 23px ${SERIF}`, P_INK, tw - 40, 32, 2);
-      if (c.verse.meaning && y < 950) para(ctx, `“${c.verse.meaning}”`, cx, y + 6, `italic 18px ${SERIF}`, P_MUTED, tw - 40, 26, y < 900 ? 2 : 1);
-    }
-  } else if (c.kind === 'couple' && c.couple) {
-    const cp = c.couple;
-    if (img.recipient) {
-      circleImage(ctx, img.recipient, cx, y + 60, 72, P_GOLD, 4);
-      y += 160;
-    }
-    text(ctx, cp.intro, cx, y, `bold 20px ${SANS}`, P_MUTED, tw);
-    text(ctx, c.title, cx, y + 50, `italic 900 38px ${SERIF}`, P_MAROON, tw);
-    text(ctx, cp.p1, cx, y + 120, `italic 900 52px ${SERIF}`, P_INK, tw);
-    text(ctx, '&', cx, y + 168, `italic 900 38px ${SERIF}`, P_GOLD, 80);
-    text(ctx, cp.p2, cx, y + 226, `italic 900 52px ${SERIF}`, P_INK, tw);
-    y += 262;
-    if (cp.parents) y = para(ctx, cp.parents, cx, y, `600 18px ${SANS}`, P_MUTED, tw, 26, 2) + 8;
-    inkDivider(ctx, cx, y + 6, 160);
-    text(ctx, `${c.date.day} ${c.date.month} ${c.date.year} · ${c.date.weekday}`, cx, y + 50, `900 28px ${SERIF}`, P_MAROON, tw);
-    y += 84;
-    if (c.eventLine) {
-      text(ctx, c.eventLine, cx, y, `bold 21px ${SANS}`, P_INK, tw);
-      y += 36;
-    }
-    if (y < 900) para(ctx, `“${c.blessing}”`, cx, y + 8, `italic 22px ${SERIF}`, P_MUTED, tw - 40, 32, 2);
-  } else {
-    if (img.recipient) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(cx, y + 76, 82, 96, 0, 0, Math.PI * 2);
-      ctx.clip();
-      const im = img.recipient;
-      const s = Math.min(im.width || 1, im.height || 1);
-      ctx.drawImage(im, ((im.width || s) - s) / 2, ((im.height || s) - s) / 2, s, s, cx - 96, y - 20, 192, 192);
-      ctx.restore();
-      ctx.strokeStyle = P_GOLD;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.ellipse(cx, y + 76, 86, 100, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      y += 214;
-    } else if (c.kicker) {
-      text(ctx, c.kicker, cx, y, `bold 21px ${SANS}`, P_GOLD, tw);
-      y += 56;
-    } else {
-      y += 26;
-    }
-    y = para(ctx, c.title, cx, y, `900 44px ${SERIF}`, P_MAROON, tw, 54, 2);
-    if (c.recipientName) {
-      text(ctx, c.recipientName, cx, y + 10, `italic 900 42px ${SERIF}`, P_INK, tw);
-      y += 60;
-    }
-    text(ctx, `${c.dateText} · ${c.tithi}`, cx, y + 8, `bold 20px ${SANS}`, P_MUTED, tw);
-    y += 36;
-    if (c.smartLine) {
-      text(ctx, c.smartLine, cx, y + 6, `bold 17px ${SANS}`, P_GOLD, tw);
-      y += 30;
-    }
-    inkDivider(ctx, cx, y + 10, 150);
-    y = para(ctx, `“${c.blessing}”`, cx, y + 56, `italic 600 26px ${SERIF}`, P_INK, tw - 40, 38, y < 700 ? 4 : 3);
-    if (c.eventLine) {
-      text(ctx, c.eventLine, cx, y + 14, `bold 21px ${SANS}`, P_MAROON, tw);
-      y += 44;
-    }
-    if (c.verse && y < 880) {
-      text(ctx, c.verse.title, cx, y + 26, `bold 17px ${SANS}`, P_GOLD, tw);
-      para(ctx, c.verse.sanskrit, cx, y + 58, `italic bold 21px ${SERIF}`, P_INK, tw - 40, 30, Math.min(2, Math.floor((bottomLimit - y - 58) / 30)));
-    }
-  }
+  if (img.logo) circleImage(ctx, img.logo, cx, 212, 36, P_GOLD, 3);
+  bigLine(ctx, c.appName, cx, 292, '900', 34, 26, SERIF, P_MAROON, pw - 100);
+  inkDivider(ctx, cx, 322, 220);
+  const ink: Ink = { isLightPaper: true, goldMain: P_GOLD, inkPrimary: P_INK, inkSecondary: P_MUTED, inkAccent: P_MAROON };
+  drawPosterBody(ctx, c, ink, { cx, w: pw - 120, from: 348, to: 976 }, img);
 
   // Letter-style signature and a wax seal.
-  text(ctx, `— ${c.sender.title}`, px + pw - 66, 1036, `italic 900 26px ${SERIF}`, P_MAROON, pw - 260, 'right');
-  text(ctx, c.sender.sub, px + pw - 66, 1064, `bold 17px ${SANS}`, P_MUTED, pw - 260, 'right');
+  bigLine(ctx, `— ${c.sender.title}`, px + pw - 60, 1030, `${slant(c)}900`, 34, 26, SERIF, P_MAROON, pw - 240, 'right');
+  bigLine(ctx, c.sender.sub, px + pw - 60, 1064, 'bold', 26, 24, SANS, P_MUTED, pw - 240, 'right');
   const sx = px + 92;
   const sy = 1036;
   ctx.save();
@@ -941,12 +840,12 @@ function drawModern(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxur
   ctx.fillStyle = top;
   ctx.fillRect(0, 0, W, 280);
   if (img.logo) circleImage(ctx, img.logo, 96, 100, 34, '#ffffff', 3);
-  text(ctx, c.appName, 148, 96, `900 30px ${SANS}`, '#ffffff', W - 220, 'left');
-  text(ctx, c.mantra, 148, 130, `bold 18px ${SANS}`, 'rgba(255,255,255,0.88)', W - 220, 'left');
+  bigLine(ctx, c.appName, 148, 94, '900', 38, 28, SANS, '#ffffff', W - 220, 'left');
+  bigLine(ctx, c.mantra, 148, 132, 'bold', 26, 24, SANS, 'rgba(255,255,255,0.9)', W - 220, 'left');
 
   // Diagonal panel.
-  const yL = 620;
-  const yR = 500;
+  const yL = 560;
+  const yR = 440;
   const panel = () => {
     ctx.beginPath();
     ctx.moveTo(0, yL);
@@ -972,43 +871,41 @@ function drawModern(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxur
   const maxW = W - 144;
   const photo = img.recipient || (c.kind !== 'panchang' ? img.sender : null);
   if (photo && c.kind !== 'panchang') {
-    circleImage(ctx, photo, W - 210, 520, 128, '#ffffff', 8);
+    circleImage(ctx, photo, W - 210, 450, 128, '#ffffff', 8);
     ctx.strokeStyle = pal.goldMain;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(W - 210, 520, 142, 0, Math.PI * 2);
+    ctx.arc(W - 210, 450, 142, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   if (c.kind === 'panchang') {
-    text(ctx, [c.date.weekday, c.kicker].filter(Boolean).join(' · '), x, 680, `900 26px ${SANS}`, pal.inkAccent, maxW, 'left');
-    ctx.font = `900 190px ${SANS}`;
+    ctx.font = `900 200px ${SANS}`;
     ctx.fillStyle = pal.inkAccent;
     ctx.textAlign = 'left';
-    ctx.fillText(c.date.day, x - 6, 850);
+    ctx.fillText(c.date.day, x - 6, 766);
     const dw = ctx.measureText(c.date.day).width;
-    const sx = x + dw + 26;
-    text(ctx, c.date.month, sx, 760, `900 46px ${SANS}`, pal.inkPrimary, W - sx - 60, 'left');
-    text(ctx, c.date.year, sx, 806, `bold 32px ${SANS}`, pal.inkSecondary, W - sx - 60, 'left');
-    text(ctx, c.title, sx, 846, `bold 20px ${SANS}`, pal.inkSecondary, W - sx - 60, 'left');
-    text(ctx, c.tithi, x, 920, `900 40px ${SERIF}`, pal.inkPrimary, maxW, 'left');
-    text(ctx, `${c.pakshaLine} · ${c.locText}`, x, 960, `bold 21px ${SANS}`, pal.inkSecondary, maxW, 'left');
-    const cells = detailRows(c, 4);
+    const sx = x + dw + 30;
+    bigLine(ctx, c.date.weekday, sx, 678, '900', 58, 38, SANS, pal.inkPrimary, W - sx - 60, 'left');
+    bigLine(ctx, `${c.date.month} ${c.date.year}`, sx, 746, 'bold', 46, 32, SANS, pal.inkSecondary, W - sx - 60, 'left');
+    bigLine(ctx, c.tithi, x, 852, '900', 66, 42, SERIF, pal.inkAccent, maxW, 'left');
+    bigLine(ctx, `${c.pakshaLine} · ${c.locText}`, x, 898, 'bold', 30, 24, SANS, pal.inkSecondary, maxW, 'left');
+    const cells: PosterRow[] = [{ label: c.rows[1]?.label ?? '', value: c.nakshatra, tone: 'plain' as PosterRowTone }, ...c.rows.slice(2)].slice(0, 4);
     const colW = (maxW - 30) / 2;
     cells.forEach((row, i) => {
       const cxl = x + (i % 2) * (colW + 30);
-      const cy = 1012 + Math.floor(i / 2) * 76;
+      const cy = 960 + Math.floor(i / 2) * 116;
       ctx.fillStyle = pal.goldMain;
-      ctx.fillRect(cxl, cy - 18, 4, 56);
-      text(ctx, row.label, cxl + 16, cy, `bold 17px ${SANS}`, pal.inkSecondary, colW - 20, 'left');
-      text(ctx, row.value, cxl + 16, cy + 30, `bold 23px ${SANS}`, toneColor(row.tone, light, pal.inkPrimary), colW - 20, 'left');
+      ctx.fillRect(cxl, cy - 24, 5, 92);
+      bigLine(ctx, row.label, cxl + 20, cy, 'bold', 28, 24, SANS, pal.inkSecondary, colW - 26, 'left');
+      drawBlock(ctx, row.value, cxl + 20, cy + 6, '900', SANS, 36, 25, toneColor(row.tone, light, pal.inkPrimary), colW - 26, 72, 1.14, 'left');
     });
   } else if (c.kind === 'couple' && c.couple) {
     const cp = c.couple;
     if (!photo) {
       // No photo: a gold monogram seal sits on the diagonal instead.
       const mx = W - 220;
-      const my = 520;
+      const my = 450;
       const R = 116;
       ctx.save();
       ctx.fillStyle = light ? '#FFF7E6' : '#1A1F38';
@@ -1030,55 +927,52 @@ function drawModern(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxur
         ctx.fill();
       }
       ctx.restore();
-      text(ctx, `${firstLetter(cp.p1)} & ${firstLetter(cp.p2)}`, mx, my + 14, `900 52px ${SERIF}`, pal.inkAccent, 2 * R - 44);
-      text(ctx, c.title, mx, my + 58, `bold 16px ${SANS}`, pal.inkSecondary, 2 * R - 56);
+      text(ctx, `${firstLetter(cp.p1)} & ${firstLetter(cp.p2)}`, mx, my + 20, `900 60px ${SERIF}`, pal.inkAccent, 2 * R - 44);
     }
-    const nameW = W - 420;
-    text(ctx, cp.intro, x, 690, `bold 20px ${SANS}`, pal.inkSecondary, nameW, 'left');
-    text(ctx, cp.p1, x, 768, `italic 900 62px ${SERIF}`, pal.inkPrimary, maxW, 'left');
-    text(ctx, '&', x, 822, `italic 900 44px ${SERIF}`, pal.goldMain, 60, 'left');
-    text(ctx, cp.p2, x, 890, `italic 900 62px ${SERIF}`, pal.inkPrimary, maxW, 'left');
-    let y = 930;
-    if (cp.parents) y = para(ctx, cp.parents, x, y, `600 18px ${SANS}`, pal.inkSecondary, maxW, 26, 2, 'left') + 4;
-    ctx.font = `900 110px ${SANS}`;
-    ctx.fillStyle = pal.inkAccent;
-    ctx.textAlign = 'left';
-    ctx.fillText(c.date.day, x - 4, y + 100);
-    const dw = ctx.measureText(c.date.day).width;
-    text(ctx, `${c.date.month} ${c.date.year}`, x + dw + 22, y + 52, `900 32px ${SANS}`, pal.inkPrimary, maxW - dw - 30, 'left');
-    text(ctx, c.date.weekday, x + dw + 22, y + 92, `bold 24px ${SANS}`, pal.inkSecondary, maxW - dw - 30, 'left');
-    if (c.eventLine) {
-      text(ctx, c.eventLine, x, y + 148, `bold 22px ${SANS}`, pal.inkAccent, maxW, 'left');
-    } else if (c.blessing && y + 150 < 1110) {
-      ctx.fillStyle = pal.goldMain;
-      ctx.fillRect(x, y + 124, 5, 56);
-      para(ctx, c.blessing, x + 20, y + 146, `italic 600 22px ${SERIF}`, pal.inkPrimary, maxW - 20, 30, y + 180 < 1110 ? 2 : 1, 'left');
-    }
-  } else {
-    const titleW = photo ? W - 430 : maxW;
-    let y = 690;
-    if (c.kicker) {
-      text(ctx, c.kicker, x, y, `900 24px ${SANS}`, pal.inkAccent, titleW, 'left');
-      y += 54;
-    } else {
-      y += 30;
-    }
-    // Below the photo the title may use the full width again.
-    y = para(ctx, c.title, x, y, `900 54px ${SANS}`, pal.inkPrimary, y > 690 && !photo ? maxW : titleW, 62, 3, 'left');
-    if (c.recipientName) {
-      text(ctx, c.recipientName, x, y + 8, `italic 900 46px ${SERIF}`, pal.inkAccent, maxW, 'left');
-      y += 62;
-    }
-    text(ctx, `${c.dateText} · ${c.tithi}`, x, y + 6, `bold 22px ${SANS}`, pal.inkSecondary, maxW, 'left');
-    y += 50;
+    const it = slant(c);
+    bigLine(ctx, cp.intro, x, 636, '900', 42, 26, SANS, pal.inkSecondary, W - 440, 'left');
+    bigLine(ctx, cp.p1, x, 734, `${it}900`, 82, 46, SERIF, pal.inkAccent, maxW, 'left');
+    bigLine(ctx, '&', x, 796, 'italic 900', 52, 52, SERIF, pal.goldMain, 80, 'left');
+    bigLine(ctx, cp.p2, x, 880, `${it}900`, 82, 46, SERIF, pal.inkAccent, maxW, 'left');
+    let y = 900;
+    if (cp.parents) y = drawBlock(ctx, cp.parents, x, y, '600', SANS, 29, 24, pal.inkSecondary, maxW, 72, 1.25, 'left') + 6;
+    bigLine(ctx, `${c.date.day} ${c.date.month} ${c.date.year} · ${c.date.weekday}`, x, y + 44, '900', 42, 30, SANS, pal.inkPrimary, maxW, 'left');
+    y += 62;
     ctx.fillStyle = pal.goldMain;
-    ctx.fillRect(x, y - 8, 6, 104);
-    y = para(ctx, c.blessing, x + 24, y + 22, `italic 600 26px ${SERIF}`, pal.inkPrimary, maxW - 24, 36, 3, 'left');
-    if (c.eventLine && y < 1100) text(ctx, c.eventLine, x, y + 20, `bold 22px ${SANS}`, pal.inkAccent, maxW, 'left');
+    ctx.fillRect(x, y + 8, 6, 1104 - y - 8);
+    drawBlock(ctx, c.eventLine || c.blessing, x + 24, y, `${c.eventLine ? '' : it}600`, SERIF, 42, 27, pal.inkPrimary, maxW - 24, 1104 - y, 1.34, 'left');
+  } else {
+    // Title beside the photo, the wish under it at the full width: as large as they fit
+    const it = slant(c);
+    const titleW = photo ? W - 440 : maxW;
+    let y = 610;
+    if (c.kicker && !photo) {
+      bigLine(ctx, c.kicker, x, y + 26, '900', 32, 26, SANS, pal.inkSecondary, titleW, 'left');
+      y += 40;
+    }
+    y = drawBlock(ctx, c.title, x, y, '900', SERIF, 84, 44, pal.inkAccent, titleW, photo ? 200 : 210, 1.22, 'left');
+    if (c.recipientName) {
+      bigLine(ctx, c.recipientName, x, y + 52, `${it}900`, 60, 40, SERIF, pal.inkPrimary, maxW, 'left');
+      y += 74;
+    }
+    const last = 1100;
+    bigLine(ctx, `${c.dateText} · ${c.tithi}`, x, last, 'bold', 31, 24, SANS, pal.inkSecondary, maxW, 'left');
+    let end = last - 50;
+    if (c.eventLine) {
+      bigLine(ctx, c.eventLine, x, end, '900', 34, 26, SANS, pal.inkAccent, maxW, 'left');
+      end -= 50;
+    }
+    y += 26;
+    const wish = fitBlock(ctx, c.blessing, `${it}600`, SERIF, 54, 28, maxW - 26, end - y, 1.38);
+    const h = wish.lines.length * wish.lh;
+    y += Math.max(0, end - y - h) / 3;
+    ctx.fillStyle = pal.goldMain;
+    ctx.fillRect(x, y + 8, 6, h);
+    drawBlock(ctx, c.blessing, x + 26, y, `${it}600`, SERIF, 54, 28, pal.inkPrimary, maxW - 26, end - y, 1.38, 'left');
   }
 
   if (c.kind !== 'panchang') {
-    text(ctx, `— ${c.sender.title} · ${c.sender.sub}`, W - 72, 1150, `bold 21px ${SANS}`, pal.inkSecondary, maxW, 'right');
+    bigLine(ctx, `— ${c.sender.title} · ${c.sender.sub}`, W - 72, 1152, 'bold', 30, 24, SANS, pal.inkAccent, maxW, 'right');
   }
   footerBand(ctx, c, pal, { x: 0, y: 1180, w: W, h: H - 1180, r: 0 }, 108);
 }
@@ -1091,7 +985,6 @@ function marigold(ctx: Ctx, x: number, y: number, r: number, i: number) {
 
 function drawToran(ctx: Ctx, W: number, H: number, c: PosterContent, pal: LuxuryThemePalette, frame: ScenicFrameMeta | undefined, img: PosterLayoutImages) {
   backdrop(ctx, W, H, pal, frame);
-  const light = pal.isLightPaper;
   const card = { x: 64, y: 212, w: W - 128, h: 930 };
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.45)';
@@ -1147,131 +1040,50 @@ function drawToran(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxury
   }
 
   const cx = W / 2;
-  const tw = card.w - 140;
-  if (img.logo) circleImage(ctx, img.logo, cx, 290, 36, pal.goldMain, 3);
-  text(ctx, c.appName, cx, 362, `900 30px ${SERIF}`, pal.inkAccent, tw);
-  text(ctx, c.mantra, cx, 392, `bold 18px ${SANS}`, pal.inkSecondary, tw);
+  if (img.logo) circleImage(ctx, img.logo, cx, 284, 38, pal.goldMain, 3);
+  bigLine(ctx, c.appName, cx, 366, '900', 34, 26, SERIF, pal.inkAccent, card.w - 200);
   for (let i = -4; i <= 4; i++) {
     ctx.fillStyle = i % 2 ? pal.goldMain : pal.floralPrimary;
     ctx.beginPath();
-    ctx.arc(cx + i * 22, 414, i === 0 ? 6 : 4, 0, Math.PI * 2);
+    ctx.arc(cx + i * 22, 392, i === 0 ? 6 : 4, 0, Math.PI * 2);
     ctx.fill();
   }
-
-  const pill = (s: string, y: number) => {
-    ctx.font = `bold 24px ${SANS}`;
-    const label = fit(ctx, s, tw - 60);
-    const w = Math.min(tw, ctx.measureText(label).width + 60);
-    ctx.fillStyle = pal.inkAccent;
-    ctx.beginPath();
-    ctx.roundRect(cx - w / 2, y - 36, w, 52, 26);
-    ctx.fill();
-    ctx.fillStyle = light ? '#ffffff' : '#1a1206';
-    ctx.textAlign = 'center';
-    ctx.fillText(label, cx, y);
-  };
-
-  let y = 460;
-  if (c.kind === 'panchang') {
-    if (c.kicker) {
-      text(ctx, c.kicker, cx, y, `bold 22px ${SANS}`, pal.inkAccent, tw);
-      y += 52;
-    } else {
-      y += 24;
-    }
-    text(ctx, `${c.date.day} ${c.date.month}`, cx, y + 18, `900 54px ${SERIF}`, pal.inkPrimary, tw);
-    text(ctx, `${c.date.weekday} · ${c.date.year}`, cx, y + 56, `bold 24px ${SANS}`, pal.inkSecondary, tw);
-    pill(`${c.tithi} · ${c.pakshaLine}`, y + 120);
-    y += 176;
-    const lx = card.x + 96;
-    const rxv = card.x + card.w - 76;
-    detailRows(c, 5).forEach((row) => {
-      drawFlowerBlossom(ctx, lx - 22, y - 8, 9, 8, pal.floralPrimary, pal.goldMain);
-      text(ctx, row.label, lx, y, `bold 20px ${SANS}`, pal.inkSecondary, 300, 'left');
-      text(ctx, row.value, rxv, y, `bold 21px ${SANS}`, toneColor(row.tone, light, pal.inkPrimary), rxv - lx - 320, 'right');
-      y += 50;
-    });
-    if (c.verse && y < 960) {
-      const bx = card.x + 70;
-      const bw = card.w - 140;
-      ctx.save();
-      ctx.strokeStyle = pal.goldSoft;
-      ctx.setLineDash([8, 6]);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(bx, y - 8, bw, 140, 20);
-      ctx.stroke();
-      ctx.restore();
-      text(ctx, c.verse.title, cx, y + 24, `900 17px ${SANS}`, pal.inkAccent, bw - 40);
-      const ny = para(ctx, c.verse.sanskrit, cx, y + 58, `bold 21px ${SERIF}`, pal.inkPrimary, bw - 40, 30, 2);
-      if (c.verse.meaning) text(ctx, c.verse.meaning, cx, ny + 4, `italic 17px ${SERIF}`, pal.inkSecondary, bw - 40);
-    }
-  } else if (c.kind === 'couple' && c.couple) {
-    const cp = c.couple;
-    if (img.recipient) {
-      circleImage(ctx, img.recipient, cx, y + 54, 72, pal.goldMain, 5);
-      y += 150;
-    }
-    text(ctx, cp.intro, cx, y, `bold 20px ${SANS}`, pal.inkSecondary, tw);
-    text(ctx, cp.p1, cx, y + 70, `italic 900 54px ${SERIF}`, pal.inkPrimary, tw);
-    text(ctx, '&', cx, y + 118, `italic 900 38px ${SERIF}`, pal.goldMain, 80);
-    text(ctx, cp.p2, cx, y + 178, `italic 900 54px ${SERIF}`, pal.inkPrimary, tw);
-    y += 214;
-    if (cp.parents) y = para(ctx, cp.parents, cx, y, `600 18px ${SANS}`, pal.inkSecondary, tw, 26, 2) + 10;
-    pill(`${c.date.day} ${c.date.month} ${c.date.year} · ${c.date.weekday}`, y + 40);
-    y += 90;
-    if (c.eventLine) {
-      text(ctx, c.eventLine, cx, y, `bold 22px ${SANS}`, pal.inkAccent, tw);
-      y += 40;
-    }
-    if (y < 1000) para(ctx, `“${c.blessing}”`, cx, y + 6, `italic 22px ${SERIF}`, pal.inkPrimary, tw - 40, 32, 2);
-  } else {
-    if (img.recipient) {
-      ctx.fillStyle = pal.goldMain;
-      for (let i = 0; i < 16; i++) {
-        const a = (i * Math.PI * 2) / 16;
-        ctx.beginPath();
-        ctx.arc(cx + Math.cos(a) * 100, y + 74 + Math.sin(a) * 100, 16, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      circleImage(ctx, img.recipient, cx, y + 74, 96, pal.floralSecondary, 4);
-      y += 210;
-    } else if (c.kicker) {
-      text(ctx, c.kicker, cx, y, `bold 22px ${SANS}`, pal.inkAccent, tw);
-      y += 64;
-    } else {
-      y += 40;
-    }
-    y = para(ctx, c.title, cx, y, `900 48px ${SERIF}`, pal.inkAccent, tw, 58, 2);
-    if (c.recipientName) {
-      text(ctx, c.recipientName, cx, y + 8, `italic 900 44px ${SERIF}`, pal.inkPrimary, tw);
-      y += 62;
-    }
-    pill(`${c.dateText} · ${c.tithi}`, y + 30);
-    y += 78;
-    if (c.smartLine) {
-      text(ctx, c.smartLine, cx, y, `bold 17px ${SANS}`, pal.inkAccent, tw);
-      y += 34;
-    }
-    y = para(ctx, `“${c.blessing}”`, cx, y + 14, `italic 600 26px ${SERIF}`, pal.inkPrimary, tw - 30, 38, y < 820 ? 4 : 3);
-    if (c.eventLine && y < 1040) {
-      text(ctx, c.eventLine, cx, y + 16, `bold 22px ${SANS}`, pal.inkAccent, tw);
-      y += 46;
-    }
-    if (c.verse && y < 960) {
-      text(ctx, c.verse.title, cx, y + 24, `900 17px ${SANS}`, pal.inkAccent, tw);
-      text(ctx, c.verse.sanskrit, cx, y + 56, `bold 21px ${SERIF}`, pal.inkPrimary, tw);
-    }
-  }
+  drawPosterBody(ctx, c, pal, { cx, w: card.w - 130, from: 408, to: 1030 }, img);
 
   // Diyas at the card's foot, the sender between them.
   drawDiyaLamp(ctx, card.x + 72, card.y + card.h - 34, 22, 0, false, 0);
   drawDiyaLamp(ctx, card.x + card.w - 72, card.y + card.h - 34, 22, 0, false, 1.3);
   const sLine = c.sender.custom ? `${c.sender.kicker}: ${c.sender.title}` : c.sender.title;
-  text(ctx, sLine, cx, card.y + card.h - 56, `900 22px ${SERIF}`, pal.inkPrimary, card.w - 260);
-  text(ctx, c.sender.sub, cx, card.y + card.h - 28, `bold 17px ${SANS}`, pal.inkSecondary, card.w - 260);
+  bigLine(ctx, sLine, cx, card.y + card.h - 58, '900', 32, 25, SERIF, pal.inkPrimary, card.w - 240);
+  bigLine(ctx, c.sender.sub, cx, card.y + card.h - 26, 'bold', 25, 24, SANS, pal.inkSecondary, card.w - 240);
 
   footerBand(ctx, c, pal, { x: 78, y: 1166, w: W - 156, h: 124, r: 22 });
+}
+
+/** The words of the classic palace arch: the same large letters, between the arch's crest and the footer. */
+export function drawClassicBody(ctx: Ctx, W: number, c: PosterContent, pal: LuxuryThemePalette, img: PosterLayoutImages, box: { margin: number; from: number }) {
+  ctx.save();
+  ctx.textBaseline = 'alphabetic';
+  const w = W - box.margin * 2;
+  const named = c.sender.custom || Boolean(img.sender);
+  const to = named ? 1016 : 1140;
+  drawPosterBody(ctx, c, pal, { cx: W / 2, w, from: box.from, to }, img);
+  if (named) {
+    ctx.fillStyle = pal.cardFill;
+    ctx.strokeStyle = pal.goldMain;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(box.margin, 1034, w, 112, 22);
+    ctx.fill();
+    ctx.stroke();
+    if (img.sender) circleImage(ctx, img.sender, box.margin + 66, 1090, 44, pal.goldMain, 3);
+    const x = img.sender ? box.margin + 130 : W / 2;
+    const tw = img.sender ? w - 150 : w - 40;
+    const align: CanvasTextAlign = img.sender ? 'left' : 'center';
+    bigLine(ctx, `${c.sender.kicker}: ${c.sender.title}`, x, 1084, '900', 36, 26, SERIF, pal.inkPrimary, tw, align);
+    bigLine(ctx, c.sender.sub, x, 1124, 'bold', 27, 24, SANS, pal.inkSecondary, tw, align);
+  }
+  ctx.restore();
 }
 
 /** Draws a whole poster in one of the extra layouts (not 'classic'). */

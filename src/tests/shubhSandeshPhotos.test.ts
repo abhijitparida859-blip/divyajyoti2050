@@ -77,9 +77,9 @@ describe('Shubh Sandesh photo designs', () => {
     expect(layoutText(ctx, odia, { size: 60, min: 30, family: 'serif', color: '#fff', maxW: 700, maxLines: 2 }).lines.join(' ')).toBe(odia);
   });
 
-  it('6. A couple with no names typed gets "groom\'s / bride\'s name", never a made-up couple', () => {
+  it('6. An anniversary with no names typed asks for husband and wife, never a made-up couple', () => {
     const day = calculateOdiaCalendarDay(new Date(2026, 11, 21), 19.8135, 85.8312, 'srimandir', 'Odisha');
-    for (const [lang, a, b] of [['hi', 'वर का नाम', 'वधू का नाम'], ['or', 'ବରଙ୍କ ନାମ', 'କନ୍ୟାଙ୍କ ନାମ'], ['en', "Groom's name", "Bride's name"]] as const) {
+    for (const [lang, a, b] of [['hi', 'पति का नाम', 'पत्नी का नाम'], ['or', 'ପତିଙ୍କ ନାମ', 'ପତ୍ନୀଙ୍କ ନାମ'], ['en', "Husband's name", "Wife's name"]] as const) {
       const c = buildPosterContent({ dayInfo: day, cityLabel: 'Puri', stateLabel: 'Odisha', stateEn: 'Odisha', language: lang, occasion: 'anniversary' });
       expect(c.couple?.p1).toBe(a);
       expect(c.couple?.p2).toBe(b);

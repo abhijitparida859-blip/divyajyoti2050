@@ -541,6 +541,16 @@ function toneInk(tone: PosterRow['tone'], light: boolean, plain: string) {
   return plain;
 }
 
+/** Lines of words one under the other, in the middle of the space from `from` to `to` (never a half-empty page). */
+function stack(ctx: Ctx, cx: number, from: number, to: number, parts: { text: string; gap?: number; o: TextOpts }[]) {
+  const list = parts.filter((p) => p.text);
+  const used = list.reduce((n, p) => n + textHeight(ctx, p.text, p.o) + (p.gap ?? 0), 0);
+  const spare = Math.max(0, to - from - used);
+  const air = Math.min(34, spare / (list.length + 2));
+  let y = from + (spare - air * (list.length - 1)) / 2;
+  for (const p of list) y = drawText(ctx, p.text, cx, y + (p.gap ?? 0), p.o) + air;
+}
+
 /** A 2×2 grid of Panchang tiles; returns the y under it. */
 function rowGrid(ctx: Ctx, c: PosterContent, x: number, y: number, w: number, light: boolean, ink: { label: string; value: string; bg: string; border?: string }) {
   const list = tiles(c);
@@ -620,9 +630,11 @@ function drawFamily(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxur
     ctx.restore();
   }
   drawStars(ctx, W, 700, 150, 5);
-  firework(ctx, 130, 130, 90, '#ffd43b');
-  firework(ctx, W - 140, 120, 100, '#ff8787');
-  firework(ctx, W / 2, 70, 60, '#74c0fc');
+  if (!c.quiet) {
+    firework(ctx, 130, 130, 90, '#ffd43b');
+    firework(ctx, W - 140, 120, 100, '#ff8787');
+    firework(ctx, W / 2, 70, 60, '#74c0fc');
+  }
   const cx = W / 2;
   const inner = W - 180;
   let y = 210;
@@ -634,7 +646,7 @@ function drawFamily(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxur
     y = drawText(ctx, headline(c), cx, y, { size: 96, min: 46, family: DISPLAY, weight: '400', color: '#ffe08a', maxW: inner, maxLines: 2, lead: 1.15, shadow: 'rgba(255,200,80,0.55)' });
     y = drawText(ctx, subline(c), cx, y + 6, { size: 54, min: 34, family: SERIF, weight: '700', color: '#ffffff', maxW: inner, maxLines: 2 });
   }
-  y = drawText(ctx, bodyText(c), cx, y + 18, { size: 38, min: 28, family: SANS, weight: '500', color: '#e7e9ff', maxW: inner, maxLines: 4, lead: 1.4 });
+  y = drawText(ctx, bodyText(c), cx, y + 18, { size: 46, min: 28, family: SANS, weight: '500', color: '#e7e9ff', maxW: inner, maxLines: 4, lead: 1.4 });
   // The family's own box: as tall as its words
   const hasPhoto = Boolean(img.sender);
   const bw = W - 260 - (hasPhoto ? 150 : 0);
@@ -708,10 +720,12 @@ function drawShop(ctx: Ctx, W: number, H: number, c: PosterContent, pal: LuxuryT
     y = rowGrid(ctx, c, 80, y + 24, W - 160, true, { label: '#7a3b12', value: '#3b1d07', bg: 'rgba(255,255,255,0.7)', border: 'rgba(156,42,8,0.35)' });
     if (c.verse) drawText(ctx, c.verse.meaning || c.verse.sanskrit, cx, y + 24, { size: 32, min: 26, family: SERIF, weight: '600', color: '#4a2a10', maxW: inner, maxLines: 3, lead: 1.35 });
   } else {
-    y = drawText(ctx, headline(c), cx, y, { size: 96, min: 50, family: DISPLAY, weight: '400', color: '#b8320b', maxW: inner, maxLines: 3, lead: 1.15 });
-    y = drawText(ctx, subline(c), cx, y + 4, { size: 52, min: 32, family: SERIF, weight: '700', color: '#5e1405', maxW: inner, maxLines: 2 });
-    y = drawText(ctx, metaLine(c), cx, y + 10, { size: 38, min: 26, family: SANS, weight: '700', color: '#7a3b12', maxW: inner, maxLines: 2 });
-    drawText(ctx, bodyText(c), cx, y + 22, { size: 38, min: 28, family: SANS, weight: '500', color: '#4a2a10', maxW: inner, maxLines: 4, lead: 1.4 });
+    stack(ctx, cx, y - 10, H - 136, [
+      { text: headline(c), o: { size: 100, min: 50, family: DISPLAY, weight: '400', color: '#b8320b', maxW: inner, maxLines: 3, lead: 1.15 } },
+      { text: subline(c), gap: 4, o: { size: 58, min: 32, family: SERIF, weight: '700', color: '#5e1405', maxW: inner, maxLines: 2 } },
+      { text: bodyText(c), gap: 14, o: { size: 52, min: 28, family: SERIF, weight: '600', color: '#4a2a10', maxW: inner, maxLines: 5, lead: 1.4 } },
+      { text: metaLine(c), gap: 14, o: { size: 36, min: 26, family: SANS, weight: '700', color: '#7a3b12', maxW: inner, maxLines: 2 } },
+    ]);
   }
   appBand(ctx, W, H, c, img, false);
 }
@@ -995,16 +1009,19 @@ function drawFolkArt(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxu
       border: light ? ink.ink : 'rgba(255,255,255,0.5)',
     });
     if (c.verse) {
-      y = drawText(ctx, c.verse.sanskrit, cx, y + 26, { size: 34, min: 26, family: SERIF, weight: '700', color: ink.accent, maxW: inner, maxLines: 3, lead: 1.3 });
-      y = drawText(ctx, c.verse.meaning, cx, y + 8, { size: 30, min: 24, family: SANS, weight: '500', color: ink.ink, maxW: inner, maxLines: 3, lead: 1.35 });
-      drawText(ctx, c.verse.title, cx, y + 4, { size: 28, min: 24, family: SANS, weight: '700', color: ink.accent, maxW: inner, maxLines: 1 });
+      stack(ctx, cx, y + 6, H - 282, [
+        { text: c.verse.meaning || c.verse.sanskrit, o: { size: 38, min: 25, family: SERIF, weight: '600', color: ink.ink, maxW: inner, maxLines: 4, lead: 1.34 } },
+        { text: c.verse.title, gap: 4, o: { size: 29, min: 24, family: SANS, weight: '700', color: ink.accent, maxW: inner, maxLines: 1 } },
+      ]);
     }
   } else {
-    y = drawText(ctx, headline(c), cx, y + 10, { size: 88, min: 48, family: DISPLAY, weight: '400', color: ink.accent, maxW: inner, maxLines: 3, lead: 1.18 });
-    y = drawText(ctx, subline(c), cx, y + 6, { size: 52, min: 32, family: SERIF, weight: '700', color: ink.ink, maxW: inner, maxLines: 2 });
-    y = drawText(ctx, bodyText(c), cx, y + 24, { size: 40, min: 28, family: SERIF, weight: '600', color: ink.ink, maxW: inner, maxLines: 4, lead: 1.4 });
-    y = drawText(ctx, metaLine(c), cx, y + 20, { size: 32, min: 24, family: SANS, weight: '700', color: ink.muted, maxW: inner, maxLines: 2 });
-    if (c.sender.custom) drawText(ctx, senderLine(c), cx, y + 18, { size: 36, min: 26, family: SANS, weight: '700', color: ink.accent, maxW: inner, maxLines: 2 });
+    stack(ctx, cx, y - 20, H - 290, [
+      { text: headline(c), o: { size: 92, min: 48, family: DISPLAY, weight: '400', color: ink.accent, maxW: inner, maxLines: 3, lead: 1.18 } },
+      { text: subline(c), gap: 4, o: { size: 58, min: 32, family: SERIF, weight: '700', color: ink.ink, maxW: inner, maxLines: 2 } },
+      { text: bodyText(c), gap: 16, o: { size: 52, min: 28, family: SERIF, weight: '600', color: ink.ink, maxW: inner, maxLines: 6, lead: 1.4 } },
+      { text: metaLine(c), gap: 14, o: { size: 34, min: 24, family: SANS, weight: '700', color: ink.muted, maxW: inner, maxLines: 2 } },
+      { text: c.sender.custom ? senderLine(c) : '', gap: 6, o: { size: 38, min: 26, family: SANS, weight: '700', color: ink.accent, maxW: inner, maxLines: 2 } },
+    ]);
   }
   // Name of the style, then the app band inside the border
   drawText(ctx, folkArtName(kind, c.lang), cx, H - 270, { size: 24, min: 22, family: SANS, weight: '600', color: ink.muted, maxW: inner, maxLines: 1 });
@@ -1039,7 +1056,7 @@ function drawFestive(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxu
     ctx.fillStyle = lin(ctx, 0, 0, 0, H, [[0, pal.outerBg[0]], [0.5, pal.outerBg[1]], [1, pal.outerBg[2]]]);
     ctx.fillRect(0, 0, W, H);
   }
-  const touch = festivalTouch(`${c.title} ${c.kicker}`);
+  const touch = c.quiet ? 'garland' : festivalTouch(`${c.title} ${c.kicker}`);
   if (touch === 'kites') {
     const ks: [number, number, number, number, string, string][] = [
       [150, 420, 74, -0.3, '#e03131', '#ffd43b'],
