@@ -40,6 +40,12 @@ The new Panchang first screen "Jeevant Aakash" is in `main` (22 Dec 2026).
 Settings, with every tool in them, get a design of the same level: open each tool, show design pictures, wait for the pick, build.
 Before launch: find the source and licence of the 22 state photos in `public/textures/shrines` that name none (3D temple), or replace them.
 
+**Settings check (23 Dec 2026, looked at only, nothing changed yet; design pictures first, then the owner's pick).** Weak: "My name and photo"
+(`WelcomeOnboardingModal`: old dark window, the first emblem is an empty box, "Puri, Odisha" when no city is picked, "Good morning" at 1 am, names a
+three-line menu that is gone) and "My account" (`AccountVaultModal`: old dark window, says cloud sync although there is none, "Sign in" with Google or
+"Phone OTP" checks nothing, a sandbox button users can see, a second older Acharya form beside Acharya Studio, invites counted even when the share
+window is closed and with a link that is dead in the Android app, sources and licences hidden there instead of in About; India Post is not named).
+Panchang tradition shows Odisha's while no city is picked. The rest (language, city, colours, text, lens, page turn, 3D, notes, sound, backup, delete, feedback, about) works.
 ## Order of work (owner's yes, 20 Dec 2026)
 
 **LOCATION: checked deeply and merged (22 Dec 2026).** Second round on `feature/town-points` (built on `feature/support-on`, the owner's UPI ID): Raghunathpur and 1,165 other head offices stand in their own town; checked on the owner's phone (GPS, support card, back, alarm with the screen off) and merged on their yes, 22 Dec 2026, together with Android 16. PIN points, districts, search, GPS names, first launch,
