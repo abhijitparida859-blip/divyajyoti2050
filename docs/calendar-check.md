@@ -41,17 +41,18 @@ Branch `feature/calendar-audit`. Har feature ko user ki tarah khola gaya, data k
 1. Ganit ka din ya rajya jo din manata hai: Pongal, Rama Navami (Odisha), Janmashtami 2027, Makar Sankranti 2027 (UP, Gujarat), Cheti Chand 2027.
 2. Guru Simha wala vivah niyam shastra mein Bengal aur Gujarat ke liye bhi hai. Wahan ki koi local list nahi mili, isliye abhi sirf Odisha.
 
-## Daam aur ad: sirf sujhav, kuch bana nahi hai
+## Daam aur ad: malik ne tay kiya, 22 Dec 2026 (abhi bana nahi, sab daam ek saath banenge)
 
-| Feature | Sujhav |
+| Feature | Daam |
 |---|---|
-| Mahina, din, parv, chhutti, grahan, chaand 3D | free |
-| Shubh din ki list | free; list ke neeche ek chhoti ad patti |
-| Meri rashi ke liye khoj | 30 din free, aage ek ad |
-| Muhurat patra PDF, Puja card PDF | ek ad = ek PDF |
-| Family Tithi | free, neeche chhoti patti (pehle se tay) |
-| Calendar print | ₹20 (5 ghar), ₹99 (5 dukaan) (pehle se tay) |
-| Ad kahan nahi | mahine ke panne par, din ke card par, puja aur Sankalpa mein |
+| Mahina, din, parv, chhutti, grahan, chaand 3D, Sankalpa | free, bina ad |
+| Shubh din ki list, Family Tithi | free, sabse neeche chhoti ad patti |
+| Meri rashi ke liye shubh din | 30 din free, usse aage 1 ad |
+| Muhurat patra, Puja card | 1 ad = 1 PDF; pandit pass mein shaamil |
+| Ghar ka print, 1 mahina | 1 ad |
+| Ghar ka print, 12 mahine | ₹20 mein 5 calendar |
+| Dukaan ya agent ka print | ₹99 mein 5 calendar, ad se nahi |
+| Ad kahan nahi | mahine ke panne par, din ke card par, puja mein; Calendar khulte hi poori screen ka ad hatega |
 
 ## Source
 
