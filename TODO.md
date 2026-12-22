@@ -17,7 +17,9 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 - Before finishing: `npx tsc --noEmit`, `npx vitest run`, `npm run build`, `node setup_android.cjs`.
 
 ## Owner's own steps (outside the code)
-1. Play Console: create the app with package `in.divyajyoti.panchang`.
+1. Play Console: the owner has no account yet and has never published an app (20 Dec 2026), so a new
+   personal account falls under the 12 testers / 14 days rule. Open the account (one-time fee and
+   identity check by Google), then create the app with package `in.divyajyoti.panchang`.
 2. After the first upload, copy the Play app-signing SHA-1 and add it as a third Android OAuth
    client in Google Cloud (release and debug clients already exist).
 3. Google Cloud OAuth consent screen: move it from Testing to In production before launch
@@ -33,7 +35,9 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 The cloud session does the next pages (Calendar, Kundali, Services, then prices), following the task table
 in `CLOUD_KAAM.md`. Done so far: Milan with the wedding card and Planner are in `main` (21 Dec 2026).
 `feature/android-16` is built and waits for a test on the owner's phone and their yes.
-The new Panchang first screen "Jeevant Aakash" is built on `feature/panjika-sky` (22 Dec 2026) and waits for the owner's yes.
+The new Panchang first screen "Jeevant Aakash" is in `main` (22 Dec 2026).
+**Owner, 22 Dec 2026: only Panchang and Calendar are final.** Kundali, Milan, Planner, Mala, Dhyan, Palm, Services and
+Settings, with every tool in them, get a design of the same level: open each tool, show design pictures, wait for the pick, build.
 Before launch: find the source and licence of the 22 state photos in `public/textures/shrines` that name none (3D temple), or replace them.
 
 ## Order of work (owner's yes, 20 Dec 2026)
@@ -140,13 +144,12 @@ One page is finished before the next begins. Details of each piece are in the li
 7. **Low-end phone performance**: deep check only after all design and features are done
    (lazy loading, light mode).
 
-8. **Google Play blockers (found 20 Dec 2026)**: since 31 Aug 2026 a new app must target Android 16
-   (API 36) and use Play Billing Library 8 or later; `setup_android.cjs` still has `targetSdk 35` and
-   `billing:7.1.1`. Upgrade both, then test on a real phone (back button, edge-to-edge screen, alarms).
-   With API 36 Android no longer calls `onBackPressed()`, which `MainActivity` uses for every in-app
-   Back: move it to the new back callback. Android platform 36 is not installed on the owner's PC yet.
-   A personal Play account made after 13 Nov 2023 also needs a closed test with at least 12 testers for
-   14 days without a break before production; updates may be uploaded meanwhile, so start it early.
+8. **Google Play rules (20 Dec 2026)**: since 31 Aug 2026 a new app must target Android 16 (API 36) and
+   use Play Billing Library 8 or later. The code is on `feature/android-16` (API 36, Billing 9.1.0, which
+   Google accepts until 31 Aug 2028). Still to do on a phone with Android 15 or 16: the Back button, the
+   page between the status bar and the navigation bar, the keyboard, the alarm screen.
+   A new personal Play account also needs a closed test with at least 12 testers for 14 days without a
+   break before production; updates may be uploaded meanwhile, so start it early.
 
 ## After launch (owner's words)
 - Per-state regional calendar design for all 36 states / UTs and more Indian languages.
