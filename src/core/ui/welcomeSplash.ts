@@ -33,16 +33,28 @@ const PAKSHA: Record<'Shukla' | 'Krishna', Record<Lang, string>> = {
 const WEEKDAY_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const VAARA_KEYS = ['Ravivara', 'Somavara', 'Mangalavara', 'Budhavara', 'Guruvara', 'Shukravara', 'Shanivara'];
 
+/** Minutes of the day in a clock time of the engine ("06:18 AM"). */
+export function clockMinutes(clock?: string): number | null {
+  const m = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(clock || '');
+  if (!m) return null;
+  return (parseInt(m[1], 10) % 12) * 60 + parseInt(m[2], 10) + (m[3].toUpperCase() === 'PM' ? 720 : 0);
+}
+
+/** "Shukla Ashtami" / "शुक्ल अष्टमी"; Purnima and Amavasya need no paksha word in front of them. */
+export function tithiName(lang: Lang, tithiKey: string): string {
+  const [paksha, name] = tithiKey.split(' ');
+  const p = PAKSHA[paksha as 'Shukla' | 'Krishna']?.[lang];
+  const n = name ? TITHI_NAME_MAP[name]?.[lang] || name : '';
+  if (!p || !n) return '';
+  return name === 'Purnima' || name === 'Amavasya' ? n : `${p} ${n}`;
+}
+
 /** "Thursday · Shukla Ashtami" / "गुरुवार · शुक्ल अष्टमी" for a Tithi key like "Shukla Ashtami". */
 export function splashDayLine(lang: Lang, vaaraKey: string, tithiKey: string): string {
   const idx = VAARA_KEYS.indexOf(vaaraKey);
   const day = lang === 'en' ? (idx >= 0 ? WEEKDAY_EN[idx] : vaaraKey) : VAARA_MAP[vaaraKey]?.[lang] || vaaraKey;
-  const [paksha, name] = tithiKey.split(' ');
-  const p = PAKSHA[paksha as 'Shukla' | 'Krishna']?.[lang];
-  const n = name ? TITHI_NAME_MAP[name]?.[lang] || name : '';
-  if (!p || !n) return day;
-  // Purnima and Amavasya need no paksha word in front of them.
-  const tithi = name === 'Purnima' || name === 'Amavasya' ? n : `${p} ${n}`;
+  const tithi = tithiName(lang, tithiKey);
+  if (!tithi) return day;
   return `${day} · ${tithi}`;
 }
 

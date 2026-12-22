@@ -36,7 +36,8 @@ describe('Welcome screen', () => {
   });
   it('has its words in Odia, Hindi and English, and no blur that could blank a phone screen', () => {
     for (const w of ['ଆପଣଙ୍କୁ ହାର୍ଦ୍ଦିକ ସ୍ୱାଗତ', 'आपका हार्दिक स्वागत है', 'A warm welcome to you']) expect(html).toContain(w);
-    const css = html.slice(html.indexOf('#dj-splash{'), html.indexOf('</style>', html.indexOf('#dj-splash{')));
+    const css = html.slice(html.indexOf('.djw{'), html.indexOf('</style>', html.indexOf('#dj-splash{')));
+    expect(css).toContain('#dj-splash{');
     expect(css).not.toMatch(/blur\(/);
     expect(css).toContain('prefers-reduced-motion');
   });
