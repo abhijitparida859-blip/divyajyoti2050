@@ -34,7 +34,7 @@ Android build on his phone (RMX2001): it builds, installs and runs.
 ## Cloud session (21 Dec 2026)
 The cloud session does the next pages (Calendar, Kundali, Services, then prices), following the task table
 in `CLOUD_KAAM.md`. Done so far: Milan with the wedding card and Planner are in `main` (21 Dec 2026).
-`feature/android-16` is built and waits for a test on the owner's phone and their yes.
+Android 16 (API 36, Billing 9) is in `main` since 22 Dec 2026.
 The new Panchang first screen "Jeevant Aakash" is in `main` (22 Dec 2026).
 **Owner, 22 Dec 2026: only Panchang and Calendar are final.** Kundali, Milan, Planner, Mala, Dhyan, Palm, Services and
 Settings, with every tool in them, get a design of the same level: open each tool, show design pictures, wait for the pick, build.
@@ -42,7 +42,7 @@ Before launch: find the source and licence of the 22 state photos in `public/tex
 
 ## Order of work (owner's yes, 20 Dec 2026)
 
-**LOCATION: checked deeply and merged (22 Dec 2026).** Second round on `feature/town-points` (built on `feature/support-on`, the owner's UPI ID): Raghunathpur and 1,165 other head offices stand in their own town; waiting for the phone check and the owner's merge yes. Android 16 waits for the same. PIN points, districts, search, GPS names, first launch,
+**LOCATION: checked deeply and merged (22 Dec 2026).** Second round on `feature/town-points` (built on `feature/support-on`, the owner's UPI ID): Raghunathpur and 1,165 other head offices stand in their own town; checked on the owner's phone (GPS, support card, back, alarm with the screen off) and merged on their yes, 22 Dec 2026, together with Android 16. PIN points, districts, search, GPS names, first launch,
 travel notice, birth place in Kundali and Milan, births abroad. Still to do: GPS on a real phone, outdoors and in a village (owner). About 8,000 post offices have no point of their own in any
 free source: they stand at the middle of the neighbouring PINs or of the district and the list says so.
 Kundali design: "Janm ka Aakash" is built on `feature/kundali-design`, "Ratna Mandal" (page, 22 tools, PDF cover) on `feature/kundali-ratna`, "Chitrit Patrika" on `feature/kundali-patrika` (holds all three looks). Not merged yet.
