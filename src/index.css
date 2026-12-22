@@ -205,6 +205,49 @@
   [data-dj-fill] > [data-testid='panjika-hero-card'] { flex: 1 0 auto; }
 }
 
+/* Live sky first screen (home/LiveSky.tsx): the picture runs behind the top bar and to both edges
+   of the phone; the page below it lies on top with round corners. */
+:root { --dj-main-pad: 0.75rem; }
+@media (min-width: 640px) { :root { --dj-main-pad: 1.25rem; } }
+@media (min-width: 768px) { :root { --dj-main-pad: 1.75rem; } }
+main.dj-page:has(.dj-sky-hero) { padding-bottom: 0; }
+.dj-sky-hero {
+  margin: calc(-1 * (var(--dj-head-h, 3.75rem) + var(--dj-main-pad))) calc(-1 * var(--dj-main-pad)) 0;
+  padding-top: var(--dj-head-h, 3.75rem);
+}
+.dj-sky-sheet {
+  margin-left: calc(-1 * var(--dj-main-pad));
+  margin-right: calc(-1 * var(--dj-main-pad));
+  box-shadow: 0 -8px 26px rgba(20, 10, 60, 0.28);
+}
+.dj-sky-words { text-shadow: 0 1px 3px rgba(5, 8, 50, 0.7), 0 2px 14px rgba(5, 8, 50, 0.6); }
+.dj-tithi-display {
+  font-family: 'Rozha One', 'Noto Serif Devanagari', serif;
+  font-size: min(3.125rem, 13.5vw);
+  line-height: 1.22;
+}
+html[lang='or'] .dj-tithi-display { font-family: 'Baloo Bhaina 2', 'Noto Serif Oriya', serif; font-weight: 700; line-height: 1.28; }
+.dj-sky-scene { min-height: 11.25rem; }
+/* Small phones: a little less picture, so more of the page is on the first screen */
+@media (max-height: 760px) and (max-width: 767px) { .dj-sky-scene { min-height: 9.25rem; } }
+/* The reph above the letters needs its own room */
+.dj-tithi-display.dj-tithi-reph { font-size: min(2.75rem, 12vw); padding-top: 0.3em; margin-bottom: -0.12em; }
+[data-testid='app-sticky-header'] > header { transition: background-color 0.25s, border-color 0.25s; }
+html[data-dj-sky='top'] [data-testid='app-sticky-header'] {
+  --dj-text: 255 255 255;
+  --dj-muted: 255 246 226;
+  --dj-accent: 255 226 150;
+}
+html[data-dj-sky='top'] [data-testid='app-sticky-header'] > header {
+  background-color: transparent;
+  border-color: transparent;
+  text-shadow: 0 1px 5px rgba(5, 8, 50, 0.65);
+}
+.dj-sky-cloud { animation: dj-cloud-drift 100s ease-in-out infinite alternate; }
+@keyframes dj-cloud-drift { from { transform: translateX(-16%); } to { transform: translateX(24%); } }
+html[data-dj-motion='calm'] .dj-sky-cloud { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dj-sky-cloud { animation: none; } }
+
 /* No rubber-band / pull bounce past the ends of the page: it only showed an empty band. */
 html, body { overscroll-behavior-y: none; }
 

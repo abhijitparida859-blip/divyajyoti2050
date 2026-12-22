@@ -27,6 +27,8 @@ interface DateBarProps {
   onGoToday: () => void;
   weekdayLabel: string;
   dateLabel: string;
+  /** On the live sky: white words, no card. */
+  onSky?: boolean;
 }
 
 /**
@@ -35,19 +37,20 @@ interface DateBarProps {
  * hero card, next to the month name it decides.
  */
 export const PanjikaDateBar = React.forwardRef<HTMLDivElement, DateBarProps>(
-  ({ language, selectedDate, onChangeDate, isViewingToday, onGoToday, weekdayLabel, dateLabel }, ref) => {
+  ({ language, selectedDate, onChangeDate, isViewingToday, onGoToday, weekdayLabel, dateLabel, onSky = false }, ref) => {
     const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
     const atMin = selectedDate <= PANJIKA_MIN_DATE;
     const atMax = selectedDate >= PANJIKA_MAX_DATE;
 
-    const arrowCls =
-      'shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-dj-text bg-dj-surface-2 hover:bg-dj-line disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer active:scale-95';
+    const arrowCls = `shrink-0 w-11 h-11 rounded-full flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer active:scale-95 ${
+      onSky ? 'text-white bg-white/15 hover:bg-white/25' : 'text-dj-text bg-dj-surface-2 hover:bg-dj-line'
+    }`;
 
     return (
       <div
         ref={ref}
         data-testid="panjika-top-controls"
-        className="dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-1.5 sm:p-2"
+        className={onSky ? 'text-white' : 'dj-gloss rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-1.5 sm:p-2'}
       >
         <div className="flex items-center gap-1.5 sm:gap-2">
           <button
@@ -62,14 +65,14 @@ export const PanjikaDateBar = React.forwardRef<HTMLDivElement, DateBarProps>(
           </button>
 
           {/* Tapping the date opens the device's calendar picker */}
-          <div className="relative flex-1 min-w-0 rounded-2xl hover:bg-dj-surface-2 transition-colors">
+          <div className={`relative flex-1 min-w-0 rounded-2xl transition-colors ${onSky ? '' : 'hover:bg-dj-surface-2'}`}>
             <div className="flex items-center justify-center gap-2 min-h-[2.75rem] px-1 text-center pointer-events-none">
-              <CalendarDays className="hidden min-[400px]:block w-5 h-5 shrink-0 text-dj-accent" aria-hidden="true" />
+              {!onSky && <CalendarDays className="hidden min-[400px]:block w-5 h-5 shrink-0 text-dj-accent" aria-hidden="true" />}
               <div className="min-w-0 leading-tight">
                 <div className="text-base font-semibold break-words">{weekdayLabel.split(' (')[0]}</div>
-                <div className="text-sm text-dj-muted break-words">{dateLabel}</div>
+                <div className={`text-sm break-words ${onSky ? 'text-white/90' : 'text-dj-muted'}`}>{dateLabel}</div>
               </div>
-              <ChevronDown className="w-4 h-4 shrink-0 text-dj-muted" aria-hidden="true" />
+              <ChevronDown className={`w-4 h-4 shrink-0 ${onSky ? 'text-white/80' : 'text-dj-muted'}`} aria-hidden="true" />
             </div>
             <input
               type="date"

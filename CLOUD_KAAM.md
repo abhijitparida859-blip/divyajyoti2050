@@ -6,7 +6,7 @@ Family Tithi, Milan) are done; their reports are in `docs/cloud/`.
 
 | No. | Task | Effort | Branch | State |
 |---|---|---|---|---|
-| 1 | Calendar page: check, repair, report | high | `feature/calendar-audit` | done on the computer, waits for the merge |
+| 1 | Calendar page: check, repair, report | high | `feature/calendar-audit` | merged into `main` on 22 Dec 2026 |
 | 2 | Kundali page: check, repair, report | high | `cloud/kundali-check` | open |
 | 3 | Services sheet and Greetings: check, repair, report | medium | `cloud/services-check` | open |
 | 4 | Price proposal for Mala, Meditation, Palm | low | `cloud/price-proposal` | open |

@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronsUp } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import { SevaIcon, type SevaIconId } from '../layout/SevaIcons';
 
@@ -132,3 +133,46 @@ export const PanjikaMobileTabStrip: React.FC<TabStripProps> = React.memo(
     );
   }
 );
+
+interface TilesProps {
+  language: Language;
+  onSelectSection: (id: PanjikaMobileSectionId) => void;
+  /** Opens the sheet with every other topic. */
+  onSeeAll: () => void;
+  live?: Partial<Record<PanjikaMobileSectionId, PanjikaTabLive>>;
+}
+
+/** First screen: the four other sections as pictures with one live fact each, and "See all". */
+export const PanjikaFirstTiles: React.FC<TilesProps> = ({ language, onSelectSection, onSeeAll, live }) => {
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const tile = 'flex min-w-0 min-h-[2.75rem] flex-col items-center text-center cursor-pointer transition-transform active:scale-95';
+  const plate = 'flex h-12 w-12 items-center justify-center rounded-[1.0625rem] border border-dj-line bg-[#fff6e3] shadow-[0_4px_10px_rgba(60,20,0,0.16),inset_0_1px_0_rgba(255,255,255,0.8)] md:h-16 md:w-16';
+  const name = 'mt-1 block max-w-full truncate text-[min(0.8125rem,3.5vw)] font-semibold leading-tight md:text-sm';
+  return (
+    <nav data-testid="panjika-mobile-hub-tabs" aria-label={L('ପାଞ୍ଜି ବିଭାଗ', 'पंचांग विभाग', 'Panchang sections')} className="grid grid-cols-5 gap-1">
+      {PANJIKA_MOBILE_SECTIONS.filter((s) => s.id !== 'today').map((s) => {
+        const fact = live?.[s.id];
+        return (
+          <button key={s.id} type="button" data-testid={`panjika-mobile-tab-${s.id}`} onClick={() => onSelectSection(s.id)} className={tile}>
+            <span className={plate}>
+              <SevaIcon id={s.icon} className="h-8 w-8 md:h-10 md:w-10" />
+            </span>
+            <span className={name}>{s.shortLabel[language]}</span>
+            {fact && (
+              <span className={`block max-w-full truncate text-[min(0.6875rem,3.1vw)] leading-tight md:text-xs ${fact.tone === 'good' ? 'font-semibold text-dj-good' : fact.tone === 'bad' ? 'font-semibold text-dj-bad' : 'text-dj-muted'}`}>
+                {fact.text}
+              </span>
+            )}
+          </button>
+        );
+      })}
+      <button type="button" data-testid="panjika-see-all" onClick={onSeeAll} className={tile}>
+        <span className="flex h-12 w-12 items-center justify-center rounded-[1.0625rem] bg-dj-accent text-dj-on-accent shadow-[0_4px_10px_rgba(60,20,0,0.22)] md:h-16 md:w-16">
+          <ChevronsUp className="h-7 w-7" aria-hidden="true" />
+        </span>
+        <span className={name}>{L('ସବୁ ଦେଖନ୍ତୁ', 'सब देखें', 'See all')}</span>
+        <span className="block max-w-full truncate text-[min(0.6875rem,3.1vw)] leading-tight text-dj-muted md:text-xs">{L('୧୪ ବିଷୟ', '१४ विषय', '14 topics')}</span>
+      </button>
+    </nav>
+  );
+};
