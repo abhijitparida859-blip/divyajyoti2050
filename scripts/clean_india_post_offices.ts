@@ -18,6 +18,8 @@
  *     Raipur, Agartala under Telangana): each was looked at by hand against GeoNames and the PINs
  *     round it. WRONG_POINTS, PIN_TOWN and PIN_AT are the few PINs whose points were seen to be
  *     wrong when every PIN far from its district's towns was looked at by hand.
+ *  8. A head / sub office still without a point takes the town of its name from GeoNames' full list,
+ *     when only one place fits (scripts/build_head_office_towns.ts, data/headOfficeTowns.ts).
  * An office that loses its point goes to its PIN's centre (flag p), as before. A PIN left without
  * any point takes the GeoNames town of the same name; else the middle of the PINs next to it in
  * number (same first four digits, same district); else GeoNames' point of that PIN when the offices
@@ -33,6 +35,7 @@ import { POST_OFFICE_DATA, POST_OFFICE_DISTRICTS } from '../src/core/geo/indiaPo
 import { buildPostOfficeIndex, editDistance, haversineKm, placeKey } from '../src/core/geo/postOffices';
 import { GEO_INDIA_CITIES, GEO_INDIA_PINS, GEO_STATES } from '../src/core/geo/indiaOfflineCatalog';
 import { ALL_OFFICIAL_DISTRICTS_FLAT } from '../src/core/geo/indiaOfficialDistricts';
+import { HEAD_OFFICE_TOWNS } from './data/headOfficeTowns';
 
 const write = process.argv.includes('--write');
 const FILE = resolve(__dirname, '../src/core/geo/indiaPostOffices.ts');
@@ -169,6 +172,7 @@ const HEAD_AT: Record<string, { lat: number; lon: number }> = {
   '759022': { lat: 20.6167, lon: 85.2 }, // Hindol
   '764036': { lat: 18.7083, lon: 82.8583 }, // Semiliguda
   '737139': { lat: 27.3067, lon: 88.364 }, // Ravangla
+  '754132': { lat: 20.3514, lon: 86.1507 }, // Raghunathpur (Jagatsinghpur): its railway station, Wikipedia; no own point in the source
 };
 for (const [pin, at] of Object.entries(HEAD_AT)) for (const r of byPin.get(pin) || []) if (r.type !== 'b') Object.assign(r, at, { has: true });
 /** Head offices named after a town (GeoNames) far from it, with branches that share the mistake. */
@@ -380,6 +384,18 @@ for (const [, list] of byPin) {
   }
 }
 console.log('head offices off their branches', headOff);
+
+// 8. Head / sub offices still without a point: their town from GeoNames' full list (build_head_office_towns.ts).
+let fromTowns = 0;
+for (const l of HEAD_OFFICE_TOWNS.split('\n')) {
+  const [pin, name, lat, lon] = l.split('|');
+  if (PIN_AT[pin]) continue;
+  for (const r of byPin.get(pin) || []) if (r.type !== 'b' && !r.has && !r.drop && r.name === name) {
+    Object.assign(r, { lat: +lat, lon: +lon, has: true });
+    fromTowns++;
+  }
+}
+console.log('head offices placed in their GeoNames town', fromTowns);
 
 // --- write back -----------------------------------------------------------------------
 const distIdx = new Map(POST_OFFICE_DISTRICTS.map((d, i) => [d, i]));

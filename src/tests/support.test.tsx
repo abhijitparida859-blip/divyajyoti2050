@@ -90,6 +90,14 @@ describe('Support the app', () => {
     expect(body('en', null, 'abc')).toContain('role="alert"');
   });
 
+  it('says what the support is used for and stands where people look, never as a popup', () => {
+    for (const l of ['or', 'hi', 'en'] as const) expect(body(l)).toContain('support-uses');
+    const view = read('src/components/panjika/PanjikaView.tsx');
+    expect(view.indexOf('panjika-support')).toBeGreaterThan(view.indexOf('<PanjikaMoreGrid'));
+    expect(view).toContain('{supportReady() && <SupportCard');
+    expect(read('src/components/support/SupportCard.tsx')).not.toMatch(/useEffect|setTimeout/);
+  });
+
   it('gives nothing in return: no other part of the app knows about it', () => {
     const src = read('src/core/support/support.ts') + read('src/components/support/SupportScreen.tsx');
     expect(src).not.toMatch(/entitlementService|localStorage/);

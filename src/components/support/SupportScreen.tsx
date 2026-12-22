@@ -2,7 +2,7 @@
 // Rules in core/support/support.ts: nothing is given back for it, and the app never says a payment
 // has arrived, because it cannot know.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, Info, MessageCircle, QrCode, Star } from 'lucide-react';
+import { CalendarCheck, Check, Copy, Download, Info, MessageCircle, QrCode, Smartphone, Sparkles, Star } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 import { generateQrSvgData } from '../../core/qr/offlineQrGenerator';
@@ -39,6 +39,34 @@ const payeeNotes = (name: string): Tri[] => [
     or: 'ଦେୟ ଆପଣଙ୍କ UPI ଆପରେ ହୁଏ। ଏହି ଆପ୍ ଆପଣଙ୍କ ବ୍ୟାଙ୍କ ବିବରଣୀ ବା ଦେୟର ଖବର ଜାଣେ ନାହିଁ।',
     hi: 'भुगतान आपके UPI ऐप में होता है। यह ऐप न आपके बैंक की जानकारी देखता है, न भुगतान की ख़बर पाता है।',
     en: 'You pay inside your own UPI app. This app sees neither your bank details nor whether a payment was made.',
+  },
+];
+
+/** What the maker uses the support for (the owner's words, 22 Dec 2026). No promise of a date or a feature. */
+const USES: { Icon: typeof Star; text: Tri }[] = [
+  {
+    Icon: Sparkles,
+    text: {
+      or: 'ଆପ୍‌କୁ ଆହୁରି ଉନ୍ନତ କରିବା: ନୂଆ ସୁବିଧା ଓ ଆହୁରି ସୁନ୍ଦର ଡିଜାଇନ୍',
+      hi: 'ऐप को और उन्नत बनाना: नई सुविधाएँ और ज़्यादा सुंदर डिज़ाइन',
+      en: 'Making the app more advanced: new features and better design',
+    },
+  },
+  {
+    Icon: CalendarCheck,
+    text: {
+      or: 'ସବୁ ରାଜ୍ୟର ତିଥି, ପର୍ବ ଓ ସ୍ଥାନର ତଥ୍ୟ ଯାଞ୍ଚ ଓ ସୁଧାର',
+      hi: 'हर राज्य की तिथि, पर्व और जगहों के डेटा की जाँच और सुधार',
+      en: 'Checking and correcting the dates, festivals and places of every state',
+    },
+  },
+  {
+    Icon: Smartphone,
+    text: {
+      or: 'ନୂଆ ଓ ପୁରୁଣା ସବୁ ଫୋନରେ ଆପ୍ ଠିକ୍ ଚାଲୁ, ସେଥିପାଇଁ ପରୀକ୍ଷା',
+      hi: 'नए-पुराने हर फ़ोन पर ऐप ठीक चले, इसके लिए जाँच',
+      en: 'Testing, so that the app runs well on new and old phones',
+    },
   },
 ];
 
@@ -123,6 +151,27 @@ export const SupportBody: React.FC<{ payee: SupportPayee; amount: number | null;
           </p>
         </section>
       )}
+
+      <section className={card} data-testid="support-uses">
+        <h3 className="text-base font-bold">{pick({ or: 'ଆପଣଙ୍କ ସହଯୋଗ କେଉଁଥିରେ ଲାଗେ', hi: 'आपका सहयोग किस काम आता है', en: 'What your support is used for' })}</h3>
+        <ul className="mt-3 space-y-2.5">
+          {USES.map(({ Icon, text }) => (
+            <li key={text.en} className="flex items-start gap-3">
+              <span className="shrink-0 rounded-xl bg-dj-accent/10 p-2 text-dj-accent">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="pt-1 text-base leading-snug">{pick(text)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-sm leading-relaxed text-dj-muted">
+          {pick({
+            or: '₹୧୧ ହେଉ କି ₹୫୦୧, ପ୍ରତ୍ୟେକ ସହଯୋଗ ଆମ ପାଇଁ ମୂଲ୍ୟବାନ।',
+            hi: '₹११ हो या ₹५०१, हर सहयोग हमारे लिए क़ीमती है।',
+            en: 'Be it ₹11 or ₹501, every bit of support matters to us.',
+          })}
+        </p>
+      </section>
 
       <section className={card}>
         <h3 className="text-base font-bold">{pick({ or: 'କେତେ ଦେବେ?', hi: 'कितना देना चाहेंगे?', en: 'How much would you like to give?' })}</h3>

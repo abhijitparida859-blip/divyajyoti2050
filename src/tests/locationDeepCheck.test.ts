@@ -29,6 +29,12 @@ const PINS: [pin: string, name: string, lat: number, lon: number, km: number][] 
   ['249301', 'Devprayag', 30.146, 78.598, 8],
   ['518345', 'Mantralayam', 15.941, 77.428, 8],
   ['737139', 'Ravangla', 27.307, 88.364, 5],
+  // Block towns whose own office has no point in the source.
+  ['754132', 'Raghunathpur', 20.367, 86.15, 3],
+  ['754139', 'Erasama', 20.203, 86.408, 3],
+  ['754225', 'Rajnagar', 20.572, 86.714, 3],
+  ['768106', 'Rairakhol', 21.07, 84.34, 4],
+  ['793121', 'Mawphlang', 25.45, 91.76, 4],
 ];
 
 describe('Location deep check: PIN points', () => {
@@ -120,6 +126,8 @@ describe('Location deep check: GPS names', () => {
       [16.5062, 80.648, 'Vijayawada', 'NTR'],
       [19.2183, 72.9781, 'Thane', 'Thane'],
       [28.5706, 77.3272, 'Noida', 'Gautam Buddha Nagar'],
+      // The town has many offices, but India Post gives it no point; a village post office is nearer.
+      [20.364, 86.153, 'Raghunathpur', 'Jagatsinghpur'],
     ] as const) {
       const p = await at(lat, lon);
       expect(`${p.name.en} / ${p.district?.en}`, `${lat},${lon}`).toBe(`${name} / ${district}`);

@@ -1,8 +1,8 @@
 // Services menu (the "More" sheet): every service of the app as a picture tile, by topic.
 // Panchang tiles open the exact part of the Panchang page (core/ui/panjikaTarget.ts).
 import React, { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
 import { supportReady } from '../../core/support/support';
+import { SupportCard } from '../support/SupportCard';
 import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
 import type { Language } from '../../localization/i18n';
 import type { PanjikaTarget } from '../../core/ui/panjikaTarget';
@@ -116,7 +116,7 @@ export const SevaMenu: React.FC<Props> = ({ language, activeTab, onOpen, support
           </button>
         ))}
       </div>
-      {SEVA_GROUPS.filter((g) => filter === 'all' || g.id === filter).map((g) => (
+      {SEVA_GROUPS.filter((g) => filter === 'all' || g.id === filter).map((g, gi) => (
         <section key={g.id} className="mt-3">
           <h3 className="mb-2 text-sm font-semibold text-dj-muted">{g.title[language]}</h3>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2">
@@ -139,27 +139,11 @@ export const SevaMenu: React.FC<Props> = ({ language, activeTab, onOpen, support
               </button>
             ))}
           </div>
+          {support && filter === 'all' && gi === 0 && (
+            <SupportCard language={language} testId="seva-support" onOpen={() => onOpen(SUPPORT_ITEM)} className="mt-3" />
+          )}
         </section>
       ))}
-      {support && filter === 'all' && (
-        <button
-          type="button"
-          data-testid="seva-support"
-          onClick={() => onOpen(SUPPORT_ITEM)}
-          className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface p-3 text-left shadow-sm cursor-pointer active:scale-[0.99]"
-        >
-          <span className="shrink-0 rounded-xl bg-[#fff1d6] p-1.5">
-            <SevaIcon id="support" className="w-9 h-9" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-base font-bold leading-snug">{SUPPORT_ITEM.label[language]}</span>
-            <span className="block text-sm leading-snug text-dj-muted">
-              {language === 'or' ? 'ନିଜ ଇଚ୍ଛାରେ, ଯେତିକି ମନ' : language === 'hi' ? 'अपनी इच्छा से, जितना मन हो' : 'If you wish, any amount'}
-            </span>
-          </span>
-          <ChevronRight className="h-5 w-5 shrink-0 text-dj-muted" aria-hidden="true" />
-        </button>
-      )}
     </div>
   );
 };

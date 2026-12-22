@@ -28,7 +28,7 @@ const dirs = [
 
 dirs.forEach(d => fs.mkdirSync(path.join(base, d), { recursive: true }));
 
-// AndroidManifest.xml — Google Play API 35 Compliant (Zero cleartext traffic, WebViewAssetLoader HTTPS)
+// AndroidManifest.xml — Google Play API 36 Compliant (Zero cleartext traffic, WebViewAssetLoader HTTPS)
 const manifest = `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     android:versionCode="301"
@@ -74,7 +74,8 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|keyboardHidden">
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -152,7 +153,7 @@ fs.writeFileSync(path.join(base, 'app/src/main/java/in/divyajyoti/panchang/AdMob
 
 // MainActivity.java — Complete 4-Pillar Google Play Store Native Host:
 // 1. WebViewAssetLoader (https://appassets.androidplatform.net — passes Play Console Security scan!)
-// 2. Google Play Billing v7.1.1 (Subscriptions, One-Time Unlocks, Consumable Print Packs & Restore Purchases)
+// 2. Google Play Billing v9.1.0 (Subscriptions, One-Time Unlocks, Consumable Print Packs & Restore Purchases)
 // 3. Android PrintManager (Save as A4 PDF / Print Wall Calendar, 29p Kundali & 4p Milan)
 // 4. WebChromeClient.onShowFileChooser (Upload Studio/Business Logos, Palm Photos & Custom Mantra Audio)
 // Ads switch shared with the web app (src/core/commerce/freeForNow.ts, ADS_OFF): while it is
@@ -167,6 +168,7 @@ const mainActivity = `package in.divyajyoti.panchang;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ContentResolver;
@@ -193,8 +195,11 @@ import android.provider.Settings;
 import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.Toast;
+import android.window.OnBackInvokedDispatcher;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -285,7 +290,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private RewardedAd rewardedAd;
     private boolean isLoadingRewarded = false;
 
-    // Google Play Billing v7 state
+    // Google Play Billing state
     private BillingClient billingClient;
     private String pendingBillingReqId = null;
     private boolean pendingBillingConsumable = false;
@@ -306,7 +311,13 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.setBackgroundColor(0xFF140927);
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        setContentView(webView);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF140927);
+        root.addView(webView, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        if (Build.VERSION.SDK_INT >= 35) keepClearOfSystemBars(root);
+        if (Build.VERSION.SDK_INT >= 36) listenForBack();
 
         assetLoader = new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -485,12 +496,44 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         }
     }
 
+    /**
+     * From Android 15 the window reaches under the status bar, the navigation bar and the camera
+     * cut-out, and an app can no longer switch that off. The page keeps its old place between
+     * them, and above the keyboard; the insets are used up here, so the page adds none itself.
+     */
+    @TargetApi(30)
+    private void keepClearOfSystemBars(View root) {
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+                | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
+    }
+
+    /** Android 16 no longer calls onBackPressed() for an app that targets it. */
+    @TargetApi(33)
+    private void listenForBack() {
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+            OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            () -> {
+                if (webView != null && webView.canGoBack()) {
+                    webView.goBack();
+                } else if (isTaskRoot()) {
+                    moveTaskToBack(true);
+                } else {
+                    finish();
+                }
+            });
+    }
+
     private void initPlayBilling() {
         billingClient = BillingClient.newBuilder(this)
             .setListener(this)
             .enablePendingPurchases(
                 PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()
             )
+            .enableAutoServiceReconnection()
             .build();
         billingClient.startConnection(new BillingClientStateListener() {
             @Override
@@ -587,7 +630,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                     .setProductList(Collections.singletonList(prod))
                     .build();
 
-                billingClient.queryProductDetailsAsync(params, (billingResult, productDetailsList) -> {
+                billingClient.queryProductDetailsAsync(params, (billingResult, found) -> {
+                    List<ProductDetails> productDetailsList = found.getProductDetailsList();
                     if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK
                             || productDetailsList == null || productDetailsList.isEmpty()) {
                         try {
@@ -1709,7 +1753,7 @@ const proguardRules = `-keepattributes JavascriptInterface
 `;
 fs.writeFileSync(path.join(base, 'app/proguard-rules.pro'), proguardRules);
 
-// build.gradle (project level — AGP 8.5+ for API 35)
+// build.gradle (project level — AGP 8.9.1 or later for API 36; AGP 8.13 needs Gradle 8.13)
 const rootGradle = `// Top-level build file
 buildscript {
     repositories {
@@ -1717,7 +1761,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.5.2'${firebase.on ? `
+        classpath 'com.android.tools.build:gradle:8.13.0'${firebase.on ? `
         classpath 'com.google.gms:google-services:4.4.2'
         classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.2'` : ''}
     }
@@ -1730,20 +1774,26 @@ allprojects {
 }`;
 fs.writeFileSync(path.join(base, 'build.gradle'), rootGradle);
 
+// The Gradle version that this Android plugin needs (android/ itself is never edited by hand).
+const wrapperFile = path.join(base, 'gradle/wrapper/gradle-wrapper.properties');
+if (fs.existsSync(wrapperFile)) {
+  fs.writeFileSync(wrapperFile, fs.readFileSync(wrapperFile, 'utf8').replace(/gradle-[\d.]+-bin\.zip/, 'gradle-8.13-bin.zip'));
+}
+
 // settings.gradle — lets Android Studio / Gradle find the app module (was missing before Dec 2026)
 const settingsGradle = `rootProject.name = 'DivyaJyoti'
 include ':app'
 `;
 fs.writeFileSync(path.join(base, 'settings.gradle'), settingsGradle);
 
-// gradle.properties (AndroidX required by androidx.webkit & Play Billing v7)
+// gradle.properties (AndroidX required by androidx.webkit & Play Billing)
 const gradleProps = `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
 android.useAndroidX=true
 android.nonTransitiveRClass=true
 `;
 fs.writeFileSync(path.join(base, 'gradle.properties'), gradleProps);
 
-// build.gradle (app level — Target SDK 35, Play Billing v7.1.1, WebViewAssetLoader, AdMob)
+// build.gradle (app level — Target SDK 36, Play Billing v9.1.0, WebViewAssetLoader, AdMob)
 const appGradle = `plugins {
     id 'com.android.application'${firebase.on ? `
     id 'com.google.gms.google-services'
@@ -1759,11 +1809,11 @@ if (keystorePropsFile.exists()) {
 }
 android {
     namespace 'in.divyajyoti.panchang'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId "in.divyajyoti.panchang"
         minSdk 24
-        targetSdk 35
+        targetSdk 36
         versionCode 301
         versionName "3.1.0"
     }
@@ -1795,7 +1845,7 @@ android {
 dependencies {
     implementation 'androidx.core:core:1.15.0'
     implementation 'androidx.webkit:webkit:1.12.1'
-    implementation 'com.android.billingclient:billing:7.1.1'
+    implementation 'com.android.billingclient:billing:9.1.0'
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
     implementation 'com.google.android.gms:play-services-auth:21.3.0'
     implementation 'com.google.android.play:review:2.0.2'${firebase.on ? `
@@ -1826,4 +1876,4 @@ function copyRecursive(src, dest) {
 copyRecursive(distDir, assetsPublicDir);
 
 console.log(firebase.on ? 'Crash reports: ON (Firebase file found).' : 'Crash reports: off (add native/android/google-services.json to switch them on).');
-console.log('Android project setup complete (API 35 + Play Billing v7 + PrintManager + WebViewAssetLoader) and bundled with latest production dist!');
+console.log('Android project setup complete (API 36 + Play Billing v9 + PrintManager + WebViewAssetLoader) and bundled with latest production dist!');

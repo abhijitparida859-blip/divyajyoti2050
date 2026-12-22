@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -160,6 +161,15 @@ public class AlarmActivity extends Activity {
         root.addView(snooze);
         root.addView(stop);
 
+        if (Build.VERSION.SDK_INT >= 35) {
+            // The window reaches under the system bars: keep the buttons above them.
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                v.setPadding(dp(28) + bars.left, dp(72) + bars.top, dp(28) + bars.right, dp(40) + bars.bottom);
+                return insets;
+            });
+        }
         setContentView(root);
     }
 
