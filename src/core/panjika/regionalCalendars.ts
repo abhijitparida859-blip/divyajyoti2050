@@ -25,6 +25,8 @@ export type RegionalCalendarSystemId =
 export type RegionalSankrantiRule =
   | 'odisha_transit_day'
   | 'odisha_sunrise'
+  | 'odisha_evening'
+  | 'assam_noon'
   | 'tamil_sunset'
   | 'kerala_aparahna'
   | 'bengal_midnight'
@@ -365,6 +367,10 @@ export function computeMonthStartForSankranti(
     return dSank;
   }
 
+  if (rule === 'assam_noon') {
+    return getIstClockMinutes(sankrantiDate) < 720 ? dSank : addCivilDays(dSank, 1);
+  }
+
   if (rule === 'bengal_midnight') {
     // Bengal Panchang midnight rule (~23:36 IST cutoff)
     const clockMin = getIstClockMinutes(sankrantiDate);
@@ -387,8 +393,8 @@ export function computeMonthStartForSankranti(
     return sunRashiAtSunrise === rashiIdx ? dSank : addCivilDays(dSank, 1);
   }
 
-  if (rule === 'tamil_sunset') {
-    const ssInstant = istInstantFromMinutes(dSank, ssMin);
+  if (rule === 'tamil_sunset' || rule === 'odisha_evening') {
+    const ssInstant = istInstantFromMinutes(dSank, ssMin + (rule === 'odisha_evening' ? 72 : 0));
     return sankMs <= ssInstant.getTime() ? dSank : addCivilDays(dSank, 1);
   }
 
@@ -402,6 +408,9 @@ export function computeMonthStartForSankranti(
  * The civil day a Sankranti festival is kept on. Each tradition reuses one of the month-start rules above:
  * - 'tamil_sunset' — Drik / Dharmashastra rule: transit before sunset → that day, after sunset → next day
  *   (Makar Sankranti 14 Jan 2026 for a 3:13 PM transit; Odisha Pana Sankranti 14 Apr 2024 for a 9:15 PM transit).
+ * - 'odisha_evening' — the same, but a transit in the evening twilight (3 ghati = 72 minutes after sunset) still
+ *   counts for that day (Raja Sankranti 15 Jun 2027 for a 6:53 PM transit, as in the state's holiday list).
+ * - 'assam_noon' — Kati Bihu: transit before noon → that day, later → next day (18 Oct in 2026 and in 2027).
  * - 'punjab_sangrand' — civil date of the transit (Sangrand, Harela, Kaveri Teerthodbhava, Makaravilakku).
  * - 'odisha_transit_day' — day 1 of the Odia solar month: the civil day of the transit, at any hour
  *   (Drik Panchang Odia Panji: transit 14 Apr 2025 3:30 AM -> Baisakha 1 = 14 Apr; 14 Jan 2023 8:57 PM -> Magha 1 = 14 Jan).

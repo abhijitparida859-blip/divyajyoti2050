@@ -218,7 +218,7 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     expectDates('Maharashtra', 'deepa_amavasya', ['2026-08-12']);
     expectDates('Maharashtra', 'pola', ['2026-09-11']);
     expectDates('Maharashtra', 'ganesh_puja', ['2026-09-14'], { govt: true, enContains: 'Ganeshotsav' });
-    expectDates('Maharashtra', 'kojagiri_purnima', ['2026-10-26']);
+    expectDates('Maharashtra', 'kojagiri_purnima', ['2026-10-25']);
     expectDates('Maharashtra', 'bali_pratipada', ['2026-11-10'], { govt: true });
     expectDates('Maharashtra', 'champa_shashthi', ['2026-12-15']);
     expectDates('Maharashtra', 'datta_jayanti', ['2026-12-23']);
@@ -242,7 +242,7 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     expectDates('Goa', 'sao_joao', ['2026-06-24']);
     expectDates('Goa', 'deepa_amavasya', ['2026-08-12']);
     expectDates('Goa', 'ganesh_puja', ['2026-09-14'], { govt: true, enContains: 'Chavath' });
-    expectDates('Goa', 'naraka_chaturdashi', ['2026-11-08'], { govt: true, enContains: 'Narkasur Vadh' });
+    expectDates('Goa', 'naraka_chaturdashi', ['2026-11-08'], { govt: false, enContains: 'Narkasur Vadh' });
     expectDates('Goa', 'st_francis_xavier_feast', ['2026-12-03'], { govt: true });
     expectDates('Goa', 'goa_liberation_day', ['2026-12-19'], { govt: true });
     expectDates('Goa', 'datta_jayanti', ['2026-12-24']);
@@ -265,7 +265,7 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     expectDates('Karnataka', 'swarna_gowri_habba', ['2026-09-14']);
     expectDates('Karnataka', 'kaveri_sankramana', ['2026-10-17']);
     expectDates('Karnataka', 'vijaya_dashami', ['2026-10-21'], { govt: true, enContains: 'Mysuru Dasara' });
-    expectDates('Karnataka', 'sharad_purnima', ['2026-10-26'], { govt: true });
+    expectDates('Karnataka', 'valmiki_jayanti', ['2026-10-26'], { govt: true });
     expectDates('Karnataka', 'karnataka_rajyotsava', ['2026-11-01'], { govt: true });
     expectDates('Karnataka', 'bali_pratipada', ['2026-11-10'], { govt: true });
     expectDates('Karnataka', 'kanakadasa_jayanti', ['2026-11-27'], { govt: true });
@@ -294,8 +294,8 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     expectDates('Telangana', 'ugadi', ['2026-03-19'], { govt: true });
     expectDates('Telangana', 'babu_jagjivan_ram_jayanti', ['2026-04-05'], { govt: true });
     expectDates('Telangana', 'telangana_day', ['2026-06-02'], { govt: true });
-    expectDates('Telangana', 'bonalu', ['2026-07-26'], { govt: true });
-    expectDates('Telangana', 'mahalaya', ['2026-10-10'], { govt: true, enContains: 'Bathukamma' });
+    expectDates('Telangana', 'bonalu', ['2026-08-10'], { govt: true });
+    expectDates('Telangana', 'mahalaya', ['2026-10-10'], { govt: false, enContains: 'Bathukamma' });
     expectDates('Telangana', 'durga_ashtami', ['2026-10-19'], { govt: true, enContains: 'Saddula Bathukamma' });
     expectDates('Telangana', 'nagula_chavithi', ['2026-11-13']);
     expectDates('Telangana', 'subrahmanya_shashthi', ['2026-12-15']);
@@ -434,7 +434,7 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
       { stateEn: 'Tamil Nadu', month0: 7, expectedEn: 'Aadi Perukku', expectedHi: 'आडि पेरुक्कु' },
       { stateEn: 'Kerala', month0: 7, expectedEn: 'Thiruvonam (Onam)', expectedHi: 'तिरुवोणम (ओणम महापर्व)' },
       { stateEn: 'Karnataka', month0: 10, expectedEn: 'Kanakadasa Jayanti', expectedHi: 'कनकदास जयंती' },
-      { stateEn: 'Telangana', month0: 6, expectedEn: 'Bonalu Mahotsav', expectedHi: 'बोनालु महोत्सव' },
+      { stateEn: 'Telangana', month0: 7, expectedEn: 'Bonalu', expectedHi: 'बोनालु' },
       { stateEn: 'Gujarat', month0: 8, expectedEn: 'Shitala Satam', expectedHi: 'शीतला सातम' },
       { stateEn: 'Goa', month0: 11, expectedEn: 'Feast of St. Francis Xavier', expectedHi: 'सेंट फ्रांसिस ज़ेवियर पर्व' },
     ];
@@ -497,7 +497,7 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     const upcomingCases = [
       { stateEn: 'Tamil Nadu', date: '2026-07-28', expectedEn: 'Aadi Perukku', expectedHi: 'आडि पेरुक्कु' },
       { stateEn: 'Kerala', date: '2026-08-20', expectedEn: 'Thiruvonam (Onam)', expectedHi: 'तिरुवोणम' },
-      { stateEn: 'Telangana', date: '2026-07-20', expectedEn: 'Bonalu Mahotsav', expectedHi: 'बोनालु महोत्सव' },
+      { stateEn: 'Telangana', date: '2026-08-05', expectedEn: 'Bonalu', expectedHi: 'बोनालु' },
       { stateEn: 'Karnataka', date: '2026-11-22', expectedEn: 'Kanakadasa Jayanti', expectedHi: 'कनकदास जयंती' },
     ];
 

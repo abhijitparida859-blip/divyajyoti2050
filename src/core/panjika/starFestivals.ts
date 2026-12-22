@@ -13,6 +13,7 @@
  * first is a full Purnima day; Thrissur Pooram takes the first one that holds at night.
  */
 export type StarFestivalId =
+  | 'thai_poosam'
   | 'masi_magam'
   | 'panguni_uthiram'
   | 'vaikasi_visakam'
@@ -35,6 +36,7 @@ interface StarRule {
 }
 
 const RULES: Record<StarFestivalId, StarRule> = {
+  thai_poosam: { nak: 7, rashi: 9, at: 'morning', pick: 'last', purnimaFirst: true },
   masi_magam: { nak: 9, rashi: 10, at: 'morning', pick: 'last', purnimaFirst: true },
   panguni_uthiram: { nak: 11, rashi: 11, at: 'morning', pick: 'last', purnimaFirst: true },
   vaikasi_visakam: { nak: 15, rashi: 1, at: 'morning', pick: 'last', purnimaFirst: true },

@@ -42,9 +42,11 @@ export interface MuhurtaRecommendation {
   tarabalaGood: boolean;
   chandrabalaHouse: number; // 1..12
   chandrabalaGood: boolean;
-  auspiciousWindow: string; // 100% real local Sunrise/Choghadiya/Abhijit window outside Rahu/Yamaganda
+  auspiciousWindow: string; // from the local sunrise: Choghadiya / Abhijit outside Rahu Kaal and Yamaganda, or the ceremony window
   /** Day of the month on which the window ends, when it runs past midnight. */
   windowEndDate?: number;
+  /** The whole window is after midnight, not only its end. */
+  windowAfterMidnight?: boolean;
   rahuKaal: string;
   shuddhiTag: { en: string; hi: string; or: string };
   reasons: { en: string; hi: string; or: string };
@@ -380,11 +382,13 @@ export function findPersonalMuhurtas(options: {
 
     const realWin = computeRealAuspiciousWindow(dayCivil, weekday, lat, lon);
     let windowEndDate: number | undefined;
+    let windowAfterMidnight = false;
     if (ceremony) {
       const midnight = istInstantFromMinutes(dayCivil, 0).getTime();
       const minutesOf = (ms: number) => (ms - midnight) / 60000;
       realWin.windowLabel = `${fmtMins12h(Math.ceil(minutesOf(ceremony.from)))} – ${fmtMins12h(Math.floor(minutesOf(ceremony.to)))}`;
       if (minutesOf(ceremony.to) > 1440) windowEndDate = addCivilDays(dayCivil, 1).day;
+      windowAfterMidnight = minutesOf(ceremony.from) >= 1440;
     }
 
     // The window of a day list may hold Rahu Kaal (shown beside it): never call it Rahu-free.
@@ -432,6 +436,7 @@ export function findPersonalMuhurtas(options: {
       chandrabalaGood,
       auspiciousWindow: realWin.windowLabel,
       windowEndDate,
+      windowAfterMidnight,
       rahuKaal: realWin.rahuLabel,
       shuddhiTag,
       reasons,

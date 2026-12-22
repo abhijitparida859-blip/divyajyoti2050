@@ -284,6 +284,21 @@ export function addWestSouthStateFestivals(
       });
     }
 
+    // Kanni 5 of the Malayalam calendar: 21 September 2026, 22 September 2027
+    if (ctx.malayalamDay?.rashiIdx === 5 && ctx.malayalamDay.solarDay === 5) {
+      pushUnique({
+        id: 'sree_narayana_guru_samadhi',
+        nameOr: 'ଶ୍ରୀ ନାରାୟଣ ଗୁରୁ ସମାଧି ଦିବସ',
+        nameHi: 'श्री नारायण गुरु समाधि दिवस',
+        nameEn: 'Sree Narayana Guru Samadhi Day',
+        type: 'major',
+        descriptionOr: 'ମଲୟାଳମ୍ କନ୍ନି ମାସର ୫ ତାରିଖ: ଶ୍ରୀ ନାରାୟଣ ଗୁରୁଙ୍କ ମହାସମାଧି ଦିବସ (କେରଳ ସରକାରୀ ଛୁଟି)।',
+        descriptionHi: 'मलयालम कन्नि मास की 5 तारीख: श्री नारायण गुरु का महासमाधि दिवस (केरल राजकीय अवकाश)।',
+        descriptionEn: 'Kanni 5 of the Malayalam calendar, the day Sree Narayana Guru attained Samadhi. State holiday in Kerala.',
+        isGovernmentHoliday: true,
+      });
+    }
+
     if (ctx.isStarDayToday?.('arudra_darshan')) {
       pushUnique({
         id: 'thiruvathira_kerala',
@@ -319,27 +334,24 @@ export function addWestSouthStateFestivals(
     });
   }
 
+  // Dhuleti: the day after the Holika bonfire
+  if (ctx.holiDayOf?.('general') === 'colours' && inStates(stateEn, ['Gujarat', 'Dadra and Nagar Haveli and Daman and Diu'])) {
+    pushUnique({
+      id: 'dhuleti',
+      nameOr: 'ଧୁଲେଟୀ (ଗୁଜରାଟ ରଙ୍ଗ ଉତ୍ସବ)',
+      nameHi: 'धुलेटी (गुजरात रंगोत्सव)',
+      nameEn: 'Dhuleti (Festival of Colors)',
+      type: 'major',
+      descriptionOr: 'ହୋଳିକା ଦହନ ପରଦିନ ଗୁଜରାଟ ଓ ଦାଦରା-ନଗର ହାବେଳୀ ତଥା ଦମନ-ଦିଉର ମୁଖ୍ୟ ରଙ୍ଗ ଉତ୍ସବ ଧୁଲେଟୀ (ସରକାରୀ ଛୁଟି)।',
+      descriptionHi: 'होलिका दहन के अगले दिन गुजरात व दमण-दीव में हर्षोल्लास का रंगोत्सव धुलेटी (राजकीय अवकाश)।',
+      descriptionEn: 'Primary day of color festivities (Dhuleti) observed in Gujarat & DNH-DD on the day after Holika Dahan.',
+      isGovernmentHoliday: true,
+    });
+  }
+
   // 2. Nija Lunar Month Festivals (Amanta/South & West India; lunarMonthId follows engine Purnimanta key)
   if (!isAdhikaMasa) {
     if (lunarMonthId === 'chaitra') {
-      if (
-        !isShukla &&
-        isTithiToday(16) &&
-        inStates(stateEn, ['Gujarat', 'Dadra and Nagar Haveli and Daman and Diu'])
-      ) {
-        pushUnique({
-          id: 'dhuleti',
-          nameOr: 'ଧୁଲେଟୀ (ଗୁଜରାଟ ରଙ୍ଗ ଉତ୍ସବ)',
-          nameHi: 'धुलेटी (गुजरात रंगोत्सव)',
-          nameEn: 'Dhuleti (Festival of Colors)',
-          type: 'major',
-          descriptionOr: 'ହୋଳିକା ଦହନ ପରଦିନ ଗୁଜରାଟ ଓ ଦାଦରା-ନଗର ହାବେଳୀ ତଥା ଦମନ-ଦିଉର ମୁଖ୍ୟ ରଙ୍ଗ ଉତ୍ସବ ଧୁଲେଟୀ (ସରକାରୀ ଛୁଟି)।',
-          descriptionHi: 'होलिका दहन के अगले दिन गुजरात व दमण-दीव में हर्षोल्लास का रंगोत्सव धुलेटी (राजकीय अवकाश)।',
-          descriptionEn: 'Primary day of color festivities (Dhuleti) observed in Gujarat & DNH-DD on the day after Holika Dahan.',
-          isGovernmentHoliday: true,
-        });
-      }
-
       if (!isShukla && isTithiToday(20) && stateEn === 'Maharashtra') {
         pushUnique({
           id: 'rang_panchami',
@@ -355,23 +367,28 @@ export function addWestSouthStateFestivals(
       }
     }
 
-    if (lunarMonthId === 'asadha') {
-      if (stateEn === 'Telangana' && isShukla && weekday === 0 && tithiNumber >= 8 && tithiNumber <= 14) {
+    if (lunarMonthId === 'sravana') {
+      // Hyderabad Bonalu ends on the last Sunday of the Telugu month Ashadha; the state holiday is the Monday
+      // after it (17 Jul 2023, 29 Jul 2024, 21 Jul 2025, 2 Aug 2027).
+      const monday = weekday === 1 ? 0 : 1;
+      const isLastMonday =
+        stateEn === 'Telangana' &&
+        weekday <= 1 &&
+        (ctx.sunriseTithiInDays?.(monday) ?? 0) > 15 &&
+        (ctx.sunriseTithiInDays?.(monday + 7) ?? 30) <= 15;
+      if (isLastMonday) {
         pushUnique({
-          id: 'bonalu',
-          nameOr: 'ବୋନାଲୁ ମହୋତ୍ସବ (ତେଲେଙ୍ଗାନା ରାଜ୍ୟ ପର୍ବ)',
-          nameHi: 'बोनालु महोत्सव (तेलंगाना राजकीय पर्व)',
-          nameEn: 'Bonalu Mahotsav (Telangana State Festival)',
+          id: weekday === 1 ? 'bonalu' : 'bonalu_sunday',
+          nameOr: weekday === 1 ? 'ବୋନାଲୁ' : 'ବୋନାଲୁ (ଆଷାଢ଼ର ଶେଷ ରବିବାର)',
+          nameHi: weekday === 1 ? 'बोनालु' : 'बोनालु (आषाढ़ का अंतिम रविवार)',
+          nameEn: weekday === 1 ? 'Bonalu' : 'Bonalu (last Sunday of Ashadha)',
           type: 'major',
-          descriptionOr: 'ଆଷାଢ଼ ମାସରେ ହାଇଦ୍ରାବାଦ ଓ ସିକନ୍ଦରାବାଦ ମହାକାଳୀ ମନ୍ଦିରରେ ତେଲେଙ୍ଗାନାର ପବିତ୍ର ରାଜ୍ୟ ପର୍ବ ବୋନାଲୁ (ସରକାରୀ ଛୁଟି)।',
-          descriptionHi: 'आषाढ़ मास में हैदराबाद व सिकंदराबाद के महाकाली मंदिरों में तेलंगाना का राजकीय लोक पर्व बोनालु (राजकीय अवकाश)।',
-          descriptionEn: 'Official Telangana State Festival honoring Goddess Mahakali with decorated Bonam pots on late Ashadha Sunday.',
-          isGovernmentHoliday: true,
+          descriptionOr: 'ହାଇଦ୍ରାବାଦ ଓ ସିକନ୍ଦରାବାଦରେ ମହାକାଳୀ ମନ୍ଦିରକୁ ସଜା ମାଟି ପାତ୍ରରେ ଅନ୍ନ (ବୋନମ୍) ନେବାର ତେଲେଙ୍ଗାନାର ପର୍ବ।',
+          descriptionHi: 'हैदराबाद व सिकंदराबाद में महाकाली मंदिर में सजे मिट्टी के पात्र में अन्न (बोनम) चढ़ाने का तेलंगाना का पर्व।',
+          descriptionEn: 'Telangana festival: rice cooked in decorated pots (Bonam) is carried to the Mahakali temples of Hyderabad and Secunderabad.',
+          isGovernmentHoliday: weekday === 1,
         });
       }
-    }
-
-    if (lunarMonthId === 'sravana') {
       if (isAmavasyaToday() && inStates(stateEn, ['Maharashtra', 'Goa'])) {
         pushUnique({
           id: 'deepa_amavasya',
@@ -566,18 +583,7 @@ export function addWestSouthStateFestivals(
       true
     );
 
-    addFixed(
-      8,
-      21,
-      'sree_narayana_guru_samadhi',
-      'ଶ୍ରୀ ନାରାୟଣ ଗୁରୁ ସମାଧି ଦିବସ (କେରଳ ସରକାରୀ ଛୁଟି)',
-      'श्री नारायण गुरु समाधि दिवस (केरल राजकीय अवकाश)',
-      'Sree Narayana Guru Samadhi Day',
-      '୨୧ ସେପ୍ଟେମ୍ବର ଶ୍ରୀ ନାରାୟଣ ଗୁରୁ ମହାସମାଧି ଦିବସ — କେରଳ ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି।',
-      '21 सितंबर श्री नारायण गुरु देव महासमाधि दिवस — केरल राजकीय अवकाश।',
-      'Official Kerala State Holiday commemorating the Samadhi of Sree Narayana Guru (Sep 21).',
-      true
-    );
+
   }
 
   if (inStates(stateEn, ['Andhra Pradesh', 'Telangana'])) {

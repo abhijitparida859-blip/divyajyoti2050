@@ -36,6 +36,7 @@ import {
   getStateTrilingualName,
   inferStateFromLocation,
 } from './indianStateFestivals';
+import { applyStateHolidayMarks } from './stateHolidays';
 import {
   calculateRegionalCalendarInfo,
   calculateTamilNallaNeram,
@@ -774,23 +775,25 @@ const ODISHA_EKADASHI_OVERRIDES: Record<string, { or: string; hi: string; en: st
 };
 
 // Traditional Vedic Tithi Food Injunctions (pure English for all states, authentic Odia for Odia script)
+// The food of each Tithi that the Smriti texts leave out (Brahma Vaivarta Purana, Brahma Khanda ch. 27):
+// the same plant in all three languages.
 const TITHI_FOOD_RESTRICTIONS: Record<number, { or: string; en: string }> = {
-  1: { or: 'କଖାରୁ ଭକ୍ଷଣ ନିଷେଧ (ଶତ୍ରୁ ବୃଦ୍ଧି ହୁଏ)', en: 'Ash Gourd / Pumpkin (Kushmanda) forbidden' },
-  2: { or: 'ବୃହତୀ / ବାଇଗଣ ଭକ୍ଷଣ ନିଷେଧ (ପୁତ୍ର ଶୋକ)', en: 'Brinjal / Eggplant forbidden' },
-  3: { or: 'ପୋଟଳ ଭକ୍ଷଣ ନିଷେଧ (ଶତ୍ରୁ ବୃଦ୍ଧି)', en: 'Pointed Gourd (Parwal) forbidden' },
-  4: { or: 'ମୂଳା ଭକ୍ଷଣ ନିଷେଧ (ଧନ ନାଶ ହୁଏ)', en: 'Radish forbidden' },
-  5: { or: 'ବେଲ ଫଳ ଭକ୍ଷଣ ନିଷେଧ (କଳଙ୍କ ଲାଗେ)', en: 'Wood Apple (Bilva) forbidden' },
-  6: { or: 'ନିମ୍ବ / କଦଳୀ ଭକ୍ଷଣ ନିଷେଧ (ଗୋ-ହତ୍ୟା ସମ)', en: 'Neem leaves / Banana forbidden' },
-  7: { or: 'ତାଳ ଫଳ ଭକ୍ଷଣ ନିଷେଧ (ସ୍ୱାସ୍ଥ୍ୟ ହାନି)', en: 'Palmyra Fruit forbidden' },
-  8: { or: 'ନଡ଼ିଆ ଭକ୍ଷଣ ନିଷେଧ (ବୁଦ୍ଧି ନାଶ ହୁଏ)', en: 'Coconut forbidden' },
-  9: { or: 'ଲାଉ ଭକ୍ଷଣ ନିଷେଧ (ଗୋ-ମାଂସ ସମ)', en: 'Bottle Gourd forbidden' },
-  10: { or: 'କଳମୀ ଶାଗ ଭକ୍ଷଣ ନିଷେଧ (ଗୋ-ବଧ ସମ)', en: 'Water Spinach (Kalmi) forbidden' },
-  11: { or: 'ଅନ୍ନ ଭୋଜନ ଓ ଶିମ୍ବ ନିଷେଧ (ଏକାଦଶୀ ମହାବ୍ରତ)', en: 'Grains/Rice & Beans forbidden (Ekadashi Fast)' },
-  12: { or: 'ପୋଇ ଶାଗ ଓ ମସୁର ଡାଲି ନିଷେଧ (ବ୍ରହ୍ମହତ୍ୟା ସମ)', en: 'Malabar Spinach & Red Lentils forbidden' },
-  13: { or: 'ବାଇଗଣ ଭକ୍ଷଣ ନିଷେଧ (ଅପଜୟ ହୁଏ)', en: 'Brinjal / Eggplant forbidden' },
-  14: { or: 'ବିରି ଓ ତେଲ ଭକ୍ଷଣ ନିଷେଧ (ରୋଗ ବୃଦ୍ଧି)', en: 'Black Gram (Urad Dal) forbidden' },
-  15: { or: 'ଆମିଷ ଓ ତୈଳ ମର୍ଦ୍ଦନ ସର୍ବଥା ନିଷେଧ (ଶୁଦ୍ଧ ପୂର୍ଣ୍ଣିମା)', en: 'Non-veg & Oil massage strictly forbidden' },
-  30: { or: 'ଆମିଷ ଭକ୍ଷଣ ଓ ଶୁଭ କାର୍ଯ୍ୟ ନିଷେଧ (ପିତୃ ଅମାବାସ୍ୟା)', en: 'Non-veg strictly prohibited (Amavasya)' }
+  1: { or: 'କଖାରୁ ଭକ୍ଷଣ ନିଷେଧ', en: 'Ash Gourd / Pumpkin (Kushmanda) forbidden' },
+  2: { or: 'ବୃହତୀ (ଛୋଟ ବାଇଗଣ) ଭକ୍ଷଣ ନିଷେଧ', en: 'Brihati (small wild brinjal) forbidden' },
+  3: { or: 'ପୋଟଳ ଭକ୍ଷଣ ନିଷେଧ', en: 'Pointed Gourd (Parwal) forbidden' },
+  4: { or: 'ମୂଳା ଭକ୍ଷଣ ନିଷେଧ', en: 'Radish forbidden' },
+  5: { or: 'ବେଲ ଫଳ ଭକ୍ଷଣ ନିଷେଧ', en: 'Wood Apple (Bilva) forbidden' },
+  6: { or: 'ନିମ୍ବ ଭକ୍ଷଣ ନିଷେଧ', en: 'Neem forbidden' },
+  7: { or: 'ତାଳ ଫଳ ଭକ୍ଷଣ ନିଷେଧ', en: 'Palmyra Fruit forbidden' },
+  8: { or: 'ନଡ଼ିଆ ଭକ୍ଷଣ ନିଷେଧ', en: 'Coconut forbidden' },
+  9: { or: 'ଲାଉ ଭକ୍ଷଣ ନିଷେଧ', en: 'Bottle Gourd forbidden' },
+  10: { or: 'କଳମୀ ଶାଗ ଭକ୍ଷଣ ନିଷେଧ', en: 'Water Spinach (Kalmi) forbidden' },
+  11: { or: 'ଅନ୍ନ ଓ ଶିମ୍ବ ଭକ୍ଷଣ ନିଷେଧ (ଏକାଦଶୀ)', en: 'Grains and Beans forbidden (Ekadashi)' },
+  12: { or: 'ପୋଇ ଶାଗ ଓ ମସୁର ଡାଲି ଭକ୍ଷଣ ନିଷେଧ', en: 'Malabar Spinach and Red Lentils forbidden' },
+  13: { or: 'ବାଇଗଣ ଭକ୍ଷଣ ନିଷେଧ', en: 'Brinjal / Eggplant forbidden' },
+  14: { or: 'ବିରି ଭକ୍ଷଣ ନିଷେଧ', en: 'Black Gram (Urad Dal) forbidden' },
+  15: { or: 'ଆମିଷ ଭକ୍ଷଣ ନିଷେଧ (ପୂର୍ଣ୍ଣିମା)', en: 'Non-veg forbidden (Purnima)' },
+  30: { or: 'ଆମିଷ ଭକ୍ଷଣ ନିଷେଧ (ଅମାବାସ୍ୟା)', en: 'Non-veg forbidden (Amavasya)' }
 };
 
 /**
@@ -1499,16 +1502,14 @@ export function calculateOdiaCalendarDay(
   // Deepavali & Dhanteras: Pradosha-Vyapini Amavasya (30) & Trayodashi (28) per Dharma Shastra
   const isDeepavaliToday = (() => {
     if (lunarMonthId !== 'kartika' || isAdhikaMasa) return false;
-    const prevPr = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, -1), pradoshaMinute));
-    const wasPrevPr30 = !prevPr.isShukla && prevPr.tithiNumber === 30;
-    const isTodayPr30 = !tithiPradosha.isShukla && tithiPradosha.tithiNumber === 30;
-    if (isTodayPr30 && !wasPrevPr30) return true;
-    if (isAmavasya && !wasPrevPr30) {
-      const nextPr = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, 1), pradoshaMinute));
-      const isNextPr30 = !nextPr.isShukla && nextPr.tithiNumber === 30;
-      return !isNextPr30 && getNextSunriseTithiNumber() !== 30;
-    }
-    return false;
+    const has30 = (o: number, minute: number) =>
+      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), minute)).tithiNumber === 30;
+    if (has30(0, pradoshaMinute)) return !has30(-1, pradoshaMinute);
+    if (has30(-1, pradoshaMinute) || has30(1, pradoshaMinute)) return false;
+    // Amavasya that starts later in the evening (Guwahati, 24 Oct 2022) still counts for that evening
+    const lateEvening = sunsetMinutes + 120;
+    if (has30(0, lateEvening)) return true;
+    return isAmavasya && !has30(-1, lateEvening) && getNextSunriseTithiNumber() !== 30;
   })();
 
   const isDhanterasToday = (() => {
@@ -1523,6 +1524,69 @@ export function calculateOdiaCalendarDay(
       return !isNextPr28 && getNextSunriseTithiNumber() !== 28;
     }
     return false;
+  })();
+
+  // Naraka Chaturdashi: Krishna Chaturdashi at dawn, when the oil bath is taken. It is also Deepavali in Tamil
+  // Nadu and Kerala. Published: 2021-11-04, 2022-10-24, 2023-11-12, 2024-10-31, 2025-10-20, 2026-11-08, 2027-10-28.
+  const isNarakaDawnToday = (() => {
+    if (lunarMonthId !== 'kartika' || isAdhikaMasa || isShukla || tithiNumber < 28) return false;
+    const dawn = (o: number) =>
+      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), sunriseMinutes - 60)).tithiNumber === 29;
+    if (dawn(0)) return !dawn(-1);
+    return tithiNumber === 29 && !dawn(-1) && !dawn(1);
+  })();
+
+  // Kali Puja: Amavasya at midnight (West Bengal 28 Oct 2027, while Deepavali of the evening is on the 29th).
+  const isKaliPujaToday = (() => {
+    if (lunarMonthId !== 'kartika' || isAdhikaMasa || isShukla || tithiNumber < 29) return false;
+    const night = (o: number) =>
+      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), nishithaMinute)).tithiNumber === 30;
+    if (night(0)) return !night(-1);
+    return isDeepavaliToday && !night(-1) && !night(1);
+  })();
+
+  // Mahalaya / Sarva Pitru Amavasya: Amavasya in the afternoon (Aparahna), the hour of Shraddha.
+  // Published: 2020-09-17, 2021-10-06, 2022-09-25, 2023-10-14, 2024-10-02, 2025-09-21, 2026-10-10, 2027-09-29.
+  const isMahalayaToday = (() => {
+    if (lunarMonthId !== 'aswina' || isAdhikaMasa || isShukla || tithiNumber < 29) return false;
+    const has30 = (o: number) => {
+      const c = addCivilDays(civilParts, o);
+      return [aparahnaStartMinute, aparahnaEndMinute].some(
+        (m) => getTithiInfoAt(istInstantFromTotalMinutes(c, m)).tithiNumber === 30
+      );
+    };
+    if (has30(0)) return !has30(-1);
+    return tithiNumber === 30 && !has30(-1) && !has30(1);
+  })();
+
+  // Aswina Purnima is a festival of the night. Sharad Purnima / Kojagara: Purnima at midnight
+  // (2024-10-16, 2025-10-06, 2026-10-25, 2027-10-14). Lakshmi Puja of Bengal and Kumar Purnima of Odisha:
+  // Purnima at dusk, the later day of two, else the midnight day (West Bengal list: 2026-10-25, 2027-10-15).
+  const aswinaPurnimaNight = (() => {
+    const no = { kojagara: false, dusk: false };
+    if (lunarMonthId !== 'aswina' || isAdhikaMasa || !isShukla || tithiNumber < 14) return no;
+    const at15 = (o: number, minute: number) =>
+      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), minute)).tithiNumber === 15;
+    const midnight = (o: number) => at15(o, nishithaMinute);
+    const dusk = (o: number) => at15(o, pradoshaMinute);
+    const kojagara = midnight(0) ? !midnight(-1) : tithiNumber === 15 && !midnight(-1) && !midnight(1);
+    if (dusk(0)) return { kojagara, dusk: !dusk(1) };
+    return { kojagara, dusk: kojagara && !dusk(-1) && !dusk(1) };
+  })();
+
+  // Mahavir Jayanti: Chaitra Shukla Trayodashi at sunrise; when it is there at two sunrises, the second
+  // (4 April 2023, 19 April 2027 in all the lists). The lists name one day for all of India, so the sunrise is
+  // New Delhi's: on 19 April 2027 the tithi ends between the sunrise of Delhi and that of Mumbai.
+  const isMahavirJayantiToday = (() => {
+    if (lunarMonthId !== 'chaitra' || isAdhikaMasa || tithiNumber < 12 || tithiNumber > 14) return false;
+    const atDelhi = (o: number) => {
+      const c = addCivilDays(civilParts, o);
+      const sun = calculateSunTimes(civilDate(c.year, c.month, c.day), 28.6139, 77.209, IST_OFFSET_MINUTES);
+      return getTithiInfoAt(istInstantFromTotalMinutes(c, sun.sunriseMinutes)).tithiNumber;
+    };
+    const next = atDelhi(1);
+    if (atDelhi(0) === 13) return next !== 13;
+    return atDelhi(0) === 12 && next === 14;
   })();
 
   // Jitiya / Jivitputrika Vrata: Pradosha-Vyapini Ashwin Krishna Ashtami (23) per Dharma Shastra
@@ -1584,7 +1648,8 @@ export function calculateOdiaCalendarDay(
     const at15 = (offset: number, minute: number) =>
       getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, offset), minute)).tithiNumber === 15;
     const evening = (o: number) => at15(o, pradoshaMinute);
-    const lastFifth = (o: number) => at15(o, sunriseMinutes + (4 * dayLength) / 5);
+    // (0.76 of the day, not 0.8: in 2027 Purnima ends at 16:14 and Gujarat keeps the same day as Delhi)
+    const lastFifth = (o: number) => at15(o, sunriseMinutes + 0.76 * dayLength);
     const first = (o: number) =>
       evening(o) ? !evening(o - 1) : at15(o, sunriseMinutes) && !evening(o - 1);
     const dahan = (o: number) =>
@@ -1652,6 +1717,14 @@ export function calculateOdiaCalendarDay(
       isDhanterasToday,
       isJitiyaToday,
       isKarwaChauthToday,
+      isNarakaDawnToday,
+      isKaliPujaToday,
+      isMahalayaToday,
+      isKojagaraNightToday: aswinaPurnimaNight.kojagara,
+      isAswinaPurnimaDuskToday: aswinaPurnimaNight.dusk,
+      isMahavirJayantiToday,
+      malayalamDay:
+        effectiveState === 'Kerala' ? computeRegionalSolarDate(civilParts, latitude, longitude, 'kerala_aparahna') : undefined,
       isAkshayaTritiyaMiddayToday,
       isChetiChandToday,
       holiDayOf,
@@ -2143,7 +2216,7 @@ export function calculateOdiaCalendarDay(
         descriptionEn: 'First day of Sharadiya Navratri with sacred Kalasha Ghatasthapana.'
       });
     }
-    if (isAmavasyaObservance) {
+    if (isMahalayaToday) {
       festivals.push({
         id: 'mahalaya',
         nameOr: 'ମହାଳୟା ଅମାବାସ୍ୟା (ପିତୃ ତର୍ପଣ)',
@@ -2222,7 +2295,7 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    if (isPurnimaObservance) {
+    if (aswinaPurnimaNight.dusk) {
       festivals.push({
         id: 'kumar_purnima',
         nameOr: 'କୁମାର ପୂର୍ଣ୍ଣିମା (କୁଆଁର ପୁନେଇଁ ଓ ଚାନ୍ଦ ଚକଟା)',
@@ -2263,7 +2336,7 @@ export function calculateOdiaCalendarDay(
         descriptionEn: 'Festival of health & prosperity worshipping Lord Dhanvantari, Kubera, and Maa Lakshmi.'
       });
     }
-    if (!isShukla && isTithiObservanceToday(29)) {
+    if (isNarakaDawnToday) {
       festivals.push({
         id: 'naraka_chaturdashi',
         nameOr: 'ନରକ ଚତୁର୍ଦ୍ଦଶୀ (ଛୋଟ ଦୀପାବଳି)',
@@ -2275,12 +2348,25 @@ export function calculateOdiaCalendarDay(
         descriptionEn: 'Sacred Abhyanga Snan, Yama Deepadan, and Chhoti Diwali observance.'
       });
     }
+    if (isKaliPujaToday && !isDeepavaliToday) {
+      festivals.push({
+        id: 'kali_puja',
+        nameOr: 'କାଳୀ ପୂଜା',
+        nameHi: 'काली पूजा',
+        nameEn: 'Kali Puja',
+        type: 'major',
+        descriptionOr: 'ଅମାବାସ୍ୟାର ମଧ୍ୟରାତ୍ରିରେ ମା’ କାଳୀଙ୍କ ପୂଜା।',
+        descriptionHi: 'अमावस्या की मध्यरात्रि में माँ काली की पूजा।',
+        descriptionEn: 'Worship of Maa Kali at the midnight of Amavasya.',
+        isGovernmentHoliday: false
+      });
+    }
     if (isDeepavaliToday) {
       festivals.push({
         id: 'deepavali',
-        nameOr: 'ଦୀପାବଳି ଓ କାଳୀ ପୂଜା (କଉଁରିଆ କାଠି ଜଳାଇ ବଡ଼ବଡୁଆ ଡାକ)',
-        nameHi: 'दीपावली एवं काली पूजा (बड़बडुआ डाक)',
-        nameEn: 'Deepavali & Kali Puja (Badabadua Daka)',
+        nameOr: isKaliPujaToday ? 'ଦୀପାବଳି ଓ କାଳୀ ପୂଜା (କଉଁରିଆ କାଠି ଜଳାଇ ବଡ଼ବଡୁଆ ଡାକ)' : 'ଦୀପାବଳି (କଉଁରିଆ କାଠି ଜଳାଇ ବଡ଼ବଡୁଆ ଡାକ)',
+        nameHi: isKaliPujaToday ? 'दीपावली एवं काली पूजा (बड़बडुआ डाक)' : 'दीपावली (बड़बडुआ डाक)',
+        nameEn: isKaliPujaToday ? 'Deepavali & Kali Puja (Badabadua Daka)' : 'Deepavali (Badabadua Daka)',
         type: 'major',
         descriptionOr: 'ପିତୃଲୋକଙ୍କୁ ଆଲୋକ ଦେଖାଇବା ପାଇଁ "ବଡ଼ବଡୁଆ ହୋ, ଅନ୍ଧାରରେ ଆସ ଆଲୁଅରେ ଯାଅ" ଡାକ ଓ ଆଲୋକର ମହୋତ୍ସବ।',
         descriptionHi: 'प्रकाश महापर्व दीपावली, माँ काली पूजन एवं ओडिशा की पावन पितृ-वंदना बड़बडुआ डाक परंपरा।',
@@ -2602,7 +2688,7 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    if (isShukla && isTithiObservanceToday(13)) {
+    if (isMahavirJayantiToday) {
       festivals.push({
         id: 'mahavir_jayanti',
         nameOr: 'ଶ୍ରୀ ମହାବୀର ଜୟନ୍ତୀ (ଜୈନ ତୀର୍ଥଙ୍କର ଜନ୍ମୋତ୍ସବ)',
@@ -2662,14 +2748,14 @@ export function calculateOdiaCalendarDay(
     { m: 0, d: 12, id: 'vivekananda_jayanti', nameOr: 'ସ୍ୱାମୀ ବିବେକାନନ୍ଦ ଜୟନ୍ତୀ (ଜାତୀୟ ଯୁବ ଦିବସ)', nameHi: 'स्वामी विवेकानंद जयंती (राष्ट्रीय युवा दिवस)', nameEn: 'Swami Vivekananda Jayanti (National Youth Day)', descOr: 'ସ୍ୱାମୀ ବିବେକାନନ୍ଦଙ୍କ ଜନ୍ମ ଜୟନ୍ତୀ ଓ ଜାତୀୟ ଯୁବ ଦିବସ।', descHi: 'स्वामी विवेकानंद जयंती एवं राष्ट्रीय युवा दिवस।', descEn: 'Birth anniversary of Swami Vivekananda, National Youth Day.', govt: false },
     { m: 0, d: 23, id: 'netaji_jayanti', nameOr: 'ନେତାଜୀ ସୁଭାଷ ଚନ୍ଦ୍ର ବୋଷ ଜୟନ୍ତୀ (ପରାକ୍ରମ ଦିବସ)', nameHi: 'नेताजी सुभाष चंद्र बोस जयंती (पराक्रम दिवस)', nameEn: 'Netaji Subhas Chandra Bose Jayanti (Parakram Diwas)', descOr: 'କଟକରେ ଜନ୍ମିତ ମହାନ ସ୍ୱାଧୀନତା ସଂଗ୍ରାମୀ ନେତାଜୀ ସୁଭାଷ ଚନ୍ଦ୍ର ବୋଷଙ୍କ ଜୟନ୍ତୀ।', descHi: 'कटक में जन्मे महान स्वतंत्रता सेनानी नेताजी सुभाष चंद्र बोस की जयंती एवं पराक्रम दिवस।', descEn: 'Birth anniversary of Netaji Subhas Chandra Bose, Parakram Diwas.', govt: true },
     { m: 0, d: 26, id: 'republic_day', nameOr: 'ସାଧାରଣତନ୍ତ୍ର ଦିବସ (ଜାତୀୟ ଛୁଟି)', nameHi: 'गणतंत्र दिवस (राष्ट्रीय अवकाश)', nameEn: 'Republic Day of India', descOr: 'ଭାରତର ପବିତ୍ର ସାଧାରଣତନ୍ତ୍ର ଦିବସ — ଜାତୀୟ ଓ ବ୍ୟାଙ୍କ ଛୁଟି।', descHi: 'भारत का गणतंत्र दिवस — राष्ट्रीय एवं बैंक अवकाश।', descEn: 'Republic Day of India — Gazetted National & Bank Holiday.', govt: true },
-    { m: 2, d: 5, id: 'panchayati_raj_dibasa', nameOr: 'ପଞ୍ଚାୟତିରାଜ ଦିବସ ଓ ବିଜୁ ପଟ୍ଟନାୟକ ଜୟନ୍ତୀ', nameHi: 'पंचायती राज दिवस एवं बीजू पटनायक जयंती', nameEn: 'Panchayati Raj Dibasa & Biju Patnaik Jayanti', descOr: '୫ ମାର୍ଚ୍ଚ ଓଡ଼ିଶାର ପଞ୍ଚାୟତିରାଜ ଦିବସ ଓ ପ୍ରବାଦ ପୁରୁଷ ବିଜୁ ପଟ୍ଟନାୟକଙ୍କ ଜୟନ୍ତୀ (ଓଡ଼ିଶା ସରକାରୀ ଛୁଟି)।', descHi: '5 मार्च ओडिशा का पंचायती राज दिवस एवं पूर्व मुख्यमंत्री बीजू पटनायक की जयंती (ओडिशा राजकीय अवकाश)।', descEn: 'Official Odisha State Holiday celebrating Panchayati Raj Dibasa & Biju Patnaik birth anniversary (March 5).', govt: true },
+    { m: 2, d: 5, id: 'panchayati_raj_dibasa', nameOr: 'ପଞ୍ଚାୟତିରାଜ ଦିବସ ଓ ବିଜୁ ପଟ୍ଟନାୟକ ଜୟନ୍ତୀ', nameHi: 'पंचायती राज दिवस एवं बीजू पटनायक जयंती', nameEn: 'Panchayati Raj Dibasa & Biju Patnaik Jayanti', descOr: '୫ ମାର୍ଚ୍ଚ ଓଡ଼ିଶାର ପଞ୍ଚାୟତିରାଜ ଦିବସ ଓ ପ୍ରବାଦ ପୁରୁଷ ବିଜୁ ପଟ୍ଟନାୟକଙ୍କ ଜୟନ୍ତୀ ।', descHi: '5 मार्च ओडिशा का पंचायती राज दिवस एवं पूर्व मुख्यमंत्री बीजू पटनायक की जयंती।', descEn: 'Panchayati Raj Dibasa and the birth anniversary of Biju Patnaik (March 5).', govt: false },
     { m: 2, d: 8, id: 'womens_day', nameOr: 'ଆନ୍ତର୍ଜାତୀୟ ମହିଳା ଦିବସ', nameHi: 'अंतर्राष्ट्रीय महिला दिवस', nameEn: "International Women's Day", descOr: 'ନାରୀ ଶକ୍ତି ସମ୍ମାନ ଓ ଆନ୍ତର୍ଜାତୀୟ ମହିଳା ଦିବସ।', descHi: 'नारी शक्ति सम्मान एवं अंतर्राष्ट्रीय महिला दिवस।', descEn: "Global celebration of women's achievements and empowerment.", govt: false },
     { m: 2, d: 20, id: 'pakhala_dibasa', nameOr: 'ବିଶ୍ୱ ପଖାଳ ଦିବସ', nameHi: 'विश्व पखाल दिवस', nameEn: 'Universal Pakhala Dibasa', descOr: '୨୦ ମାର୍ଚ୍ଚ ଓଡ଼ିଶାର ପାରମ୍ପରିକ ଖାଦ୍ୟ ସଂସ୍କୃତି ଓ ସ୍ୱାଭିମାନର ପ୍ରତୀକ ବିଶ୍ୱ ପଖାଳ ଦିବସ।', descHi: '20 मार्च ओडिशा की पारंपरिक व्यंजन संस्कृति और गौरव को समर्पित विश्व पखाल दिवस।', descEn: 'Global celebration of Odisha iconic fermented rice cuisine and heritage observed on March 20.', govt: false },
     { m: 2, d: 23, id: 'shaheed_diwas', nameOr: 'ଶହୀଦ ଦିବସ (ଭଗତ ସିଂହ, ରାଜଗୁରୁ, ସୁଖଦେବ)', nameHi: 'शहीद दिवस (भगत सिंह, राजगुरु, सुखदेव)', nameEn: "Shaheed Diwas (Martyrs' Day)", descOr: 'ଅମର ବୀର ଭଗତ ସିଂହ, ରାଜଗୁରୁ ଓ ସୁଖଦେବଙ୍କ ବଳିଦାନ ସ୍ମରଣ।', descHi: 'अमर शहीद भगत सिंह, राजगुरु एवं सुखदेव के सर्वोच्च बलिदान का स्मरण दिवस।', descEn: 'Tribute to Shaheed Bhagat Singh, Rajguru & Sukhdev.', govt: false },
     { m: 3, d: 1, id: 'utkala_dibasa', nameOr: 'ଉତ୍କଳ ଦିବସ (ଓଡ଼ିଶା ପ୍ରତିଷ୍ଠା ଦିବସ ଓ ବ୍ୟାଙ୍କ ବାର୍ଷିକ ବନ୍ଦ)', nameHi: 'उत्कल दिवस (ओडिशा स्थापना दिवस / बैंक बंदी)', nameEn: 'Utkala Dibasa (Odisha Day & Annual Bank Closing)', descOr: '୧ ଏପ୍ରିଲ ୧୯୩୬ ଓଡ଼ିଶା ରାଜ୍ୟ ପ୍ରତିଷ୍ଠା ଦିବସ ଓ ସର୍ବଭାରତୀୟ ବ୍ୟାଙ୍କ ବାର୍ଷିକ ହିସାବ ବନ୍ଦ।', descHi: '1 अप्रैल 1936 ओडिशा राज्य स्थापना दिवस (उत्कल दिवस) एवं वार्षिक बैंक लेखा बंदी।', descEn: 'Odisha Formation Day (1936) & Annual RBI Bank Accounts Closing Holiday.', govt: true },
     { m: 3, d: 14, id: 'ambedkar_jayanti', nameOr: 'ଡଃ ବି.ଆର୍. ଆମ୍ବେଦକର ଜୟନ୍ତୀ', nameHi: 'डॉ. भीमराव आंबेडकर जयंती', nameEn: 'Dr. B.R. Ambedkar Jayanti', descOr: 'ଭାରତୀୟ ସମ୍ବିଧାନ ପ୍ରଣେତା ବାବାସାହେବ ଡଃ ଆମ୍ବେଦକରଙ୍କ ଜୟନ୍ତୀ — ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି।', descHi: 'भारतीय संविधान निर्माता बाबासाहेब डॉ. आंबेडकर की जयंती — राष्ट्रीय एवं बैंक अवकाश।', descEn: 'Birth anniversary of Dr. B.R. Ambedkar — National & Bank Holiday.', govt: true },
     { m: 3, d: 28, id: 'madhusudan_jayanti', nameOr: 'ଉତ୍କଳ ଗୌରବ ମଧୁସୂଦନ ଦାସ ଜୟନ୍ତୀ (ସ୍ୱାଭିମାନ ଦିବସ)', nameHi: 'उत्कल गौरव मधुसूदन दास जयंती (स्वाभिमान दिवस)', nameEn: 'Utkal Gaurab Madhusudan Das Jayanti', descOr: '୨୮ ଏପ୍ରିଲ ସ୍ୱତନ୍ତ୍ର ଉତ୍କଳ ପ୍ରଦେଶର ନିର୍ମାତା ଉତ୍କଳ ଗୌରବ ମଧୁସୂଦନ ଦାସଙ୍କ ଜନ୍ମ ଜୟନ୍ତୀ।', descHi: '28 अप्रैल आधुनिक ओडिशा के निर्माता उत्कल गौरव मधुसूदन दास की जयंती एवं स्वाभिमान दिवस।', descEn: 'Birth anniversary of Utkal Gaurab Madhusudan Das, architect of modern Odisha (April 28).', govt: false },
-    { m: 4, d: 1, id: 'labour_day', nameOr: 'ଆନ୍ତର୍ଜାତୀୟ ଶ୍ରମିକ ଦିବସ', nameHi: 'अंतर्राष्ट्रीय मजदूर दिवस', nameEn: 'International Labour Day (May Day)', descOr: 'ବିଶ୍ୱ ଶ୍ରମିକ ଦିବସ ଓ ଆଞ୍ଚଳିକ ବ୍ୟାଙ୍କ ଛୁଟି।', descHi: 'विश्व श्रमिक दिवस एवं क्षेत्रीय अवकाश।', descEn: 'International Workers & Labour Day observance.', govt: true },
+    { m: 4, d: 1, id: 'labour_day', nameOr: 'ଆନ୍ତର୍ଜାତୀୟ ଶ୍ରମିକ ଦିବସ', nameHi: 'अंतर्राष्ट्रीय मजदूर दिवस', nameEn: 'International Labour Day (May Day)', descOr: 'ବିଶ୍ୱ ଶ୍ରମିକ ଦିବସ।', descHi: 'विश्व श्रमिक दिवस।', descEn: 'International Workers & Labour Day observance.', govt: true },
     { m: 5, d: 21, id: 'yoga_day', nameOr: 'ଆନ୍ତର୍ଜାତୀୟ ଯୋଗ ଦିବସ', nameHi: 'अंतर्राष्ट्रीय योग दिवस', nameEn: 'International Day of Yoga', descOr: 'ଭାରତର ପ୍ରାଚୀନ ଯୋଗ ପରମ୍ପରାର ବିଶ୍ୱବ୍ୟାପୀ ଉତ୍ସବ।', descHi: 'भारत की प्राचीन योग परंपरा का विश्वव्यापी उत्सव।', descEn: 'Annual celebration of ancient Indian Yoga heritage.', govt: false },
     { m: 7, d: 15, id: 'independence_day', nameOr: 'ସ୍ୱାଧୀନତା ଦିବସ (ଜାତୀୟ ଛୁଟି)', nameHi: 'स्वतंत्रता दिवस (राष्ट्रीय अवकाश)', nameEn: 'Independence Day of India', descOr: 'ଭାରତର ସ୍ୱାଧୀନତା ଦିବସ — ଜାତୀୟ ଓ ବ୍ୟାଙ୍କ ଛୁଟି।', descHi: 'भारत का स्वतंत्रता दिवस — राष्ट्रीय एवं बैंक अवकाश।', descEn: 'Independence Day of India — Gazetted National & Bank Holiday.', govt: true },
     { m: 8, d: 5, id: 'teachers_day', nameOr: 'ଗୁରୁ ଦିବସ (ଡଃ ସର୍ବପଲ୍ଲୀ ରାଧାକୃଷ୍ଣନ ଜୟନ୍ତୀ)', nameHi: 'शिक्षक दिवस (डॉ. राधाकृष्णन जयंती)', nameEn: "Teachers' Day (Dr. S. Radhakrishnan Jayanti)", descOr: 'ଭାରତର ପୂର୍ବତନ ରାଷ୍ଟ୍ରପତି ଡଃ ସର୍ବପଲ୍ଲୀ ରାଧାକୃଷ୍ଣନଙ୍କ ଜୟନ୍ତୀ ଓ ଗୁରୁ ଦିବସ।', descHi: 'भारत के पूर्व राष्ट्रपति डॉ. सर्वपल्ली राधाकृष्णन की जयंती एवं शिक्षक दिवस।', descEn: "Teachers' Day commemorating Dr. Sarvepalli Radhakrishnan.", govt: false },
@@ -2699,12 +2785,13 @@ export function calculateOdiaCalendarDay(
   // Official RBI All-India Bank Holiday Rule (Sundays, 2nd & 4th Saturdays, & Gazetted Holidays)
   const satOrdinal = weekday === 6 ? Math.ceil(localDay / 7) : 0;
   const isSecondOrFourthSaturday = satOrdinal === 2 || satOrdinal === 4;
+  if (isOdishaState) applyStateHolidayMarks('Odisha', festivals);
   const hasGovtHoliday = festivals.some(f => f.isGovernmentHoliday);
   const isBankHoliday = weekday === 0 || isSecondOrFourthSaturday || hasGovtHoliday || isApr1BankClosing;
   const bankHolidayReason: DynamicOdiaDayInfo['bankHolidayReason'] = isApr1BankClosing
     ? {
-        or: '୧ ଏପ୍ରିଲ ବ୍ୟାଙ୍କ ବାର୍ଷିକ ହିସାବ ବନ୍ଦ (RBI ନିୟମ)',
-        hi: '1 अप्रैल वार्षिक बैंक लेखा बंदी (RBI नियम)',
+        or: '୧ ଏପ୍ରିଲ ବ୍ୟାଙ୍କ ବାର୍ଷିକ ହିସାବ ବନ୍ଦ',
+        hi: '1 अप्रैल वार्षिक बैंक लेखा बंदी',
         en: 'RBI Annual Bank Accounts Closing (Apr 1)'
       }
     : hasGovtHoliday
@@ -2715,14 +2802,14 @@ export function calculateOdiaCalendarDay(
       }
     : satOrdinal === 2
     ? {
-        or: '୨ୟ ଶନିବାର ବ୍ୟାଙ୍କ ଛୁଟି (RBI ସର୍ବଭାରତୀୟ ନିୟମ)',
-        hi: 'दूसरा शनिवार बैंक अवकाश (RBI नियम)',
+        or: '୨ୟ ଶନିବାର ବ୍ୟାଙ୍କ ଛୁଟି',
+        hi: 'दूसरा शनिवार बैंक अवकाश',
         en: '2nd Saturday Bank Holiday (RBI Rule)'
       }
     : satOrdinal === 4
     ? {
-        or: '୪ର୍ଥ ଶନିବାର ବ୍ୟାଙ୍କ ଛୁଟି (RBI ସର୍ବଭାରତୀୟ ନିୟମ)',
-        hi: 'चौथा शनिवार बैंक अवकाश (RBI नियम)',
+        or: '୪ର୍ଥ ଶନିବାର ବ୍ୟାଙ୍କ ଛୁଟି',
+        hi: 'चौथा शनिवार बैंक अवकाश',
         en: '4th Saturday Bank Holiday (RBI Rule)'
       }
     : weekday === 0
@@ -3035,7 +3122,7 @@ export function calculateOdiaCalendarDay(
       : `Until ${minutesToTimeStr(tithiEndClock)}${tithiNextDayTagEn}, then ${nextTithiNameEn}`,
     endHour: tithiEndHour,
     endMinute: tithiEndMin,
-    endsNextDay: tithiEndsNextDay,
+    endsNextDay: tithiEndsNextDay || isTithiAhoratra,
     nextTithiKey: `${nextTithiIsShukla ? 'Shukla' : 'Krishna'} ${nextTithiNameEn}`
   };
 
@@ -3082,7 +3169,7 @@ export function calculateOdiaCalendarDay(
       : `Until ${minutesToTimeStr(nakEndClock)}${nakNextDayTagEn} (Pada ${pada}), then ${nextNakNameEn}`,
     endHour: nakEndHour,
     endMinute: nakEndMin,
-    endsNextDay: nakEndsNextDay,
+    endsNextDay: nakEndsNextDay || isNakAhoratra,
     pada,
     nextNakshatraKey: nextNakNameEn
   };
@@ -3477,6 +3564,8 @@ export interface ShubhaMuhurta {
   timeWindow: string;
   timeWindowHi?: string;
   timeWindowEn?: string;
+  /** Minutes from 00:00 IST of `date` at which the shown time ends (over 1440: after midnight). */
+  endMinutes?: number;
   significanceOr: string;
   significanceHi: string;
   significanceEn: string;
@@ -3500,6 +3589,8 @@ function findAuspiciousLagnaWindow(
   to: number,
   nextDayOfMonth: number
 ): {
+  /** Minutes of the IST day at which the shown time ends. */
+  endMinutes: number;
   shubhaLagna: string;
   shubhaLagnaHi: string;
   shubhaLagnaEn: string;
@@ -3515,12 +3606,15 @@ function findAuspiciousLagnaWindow(
   const practical = fits.find((x) => x.start % 1440 >= 360 && x.start % 1440 < 1320) || fits[0];
   const chosen = practical || [...inWindow].sort((a, b) => b.end - b.start - (a.end - a.start))[0];
   const time = practical ? formatOdiaTimeWindow(practical.start, practical.end) : formatOdiaTimeWindow(from, to);
-  // After midnight it is the next date: say which one.
-  const late = (practical ? practical.end : to) > 1440;
+  // After midnight it is the next date: say which one, and whether the whole time or only its end is there.
+  const endMinutes = practical ? practical.end : to;
+  const late = endMinutes > 1440;
+  const whole = (practical ? practical.start : from) >= 1440;
   const times = {
-    timeWindow: late ? `${time.or} (${formatOdiaNum(nextDayOfMonth)} ତାରିଖ)` : time.or,
-    timeWindowHi: late ? `${time.hi} (${formatDevanagariNum(nextDayOfMonth)} तारीख)` : time.hi,
-    timeWindowEn: late ? `${time.en} (date ${nextDayOfMonth})` : time.en
+    endMinutes,
+    timeWindow: late ? `${time.or} (${formatOdiaNum(nextDayOfMonth)} ତାରିଖ${whole ? '' : 'ରେ ଶେଷ'})` : time.or,
+    timeWindowHi: late ? `${time.hi} (${formatDevanagariNum(nextDayOfMonth)} तारीख${whole ? '' : ' को समाप्त'})` : time.hi,
+    timeWindowEn: late ? `${time.en} (${whole ? 'on' : 'ends on'} date ${nextDayOfMonth})` : time.en
   };
   if (!chosen) return { shubhaLagna: 'ଅନୁପଲବ୍ଧ', shubhaLagnaHi: 'अनुपलब्ध', shubhaLagnaEn: 'Unavailable', ...times };
   const natureInfo = LAGNA_NATURE_I18N[chosen.l.nature] || { hi: 'शुभ', en: 'Auspicious' };
@@ -3648,7 +3742,7 @@ export function calculateMonthMuhurtas(
         ...windowFields(windows.vivaha, ['sthira', 'dwiswabhava']),
         significanceOr: `ଶୁଦ୍ଧ ଗୋଧୂଳି ଓ ଶୁଭ ଲଗ୍ନରେ ପାଣିଗ୍ରହଣ ଅନୁକୂଳ। ଗୁରୁ-ଶୁକ୍ର ଶୁଦ୍ଧି ପ୍ରାପ୍ତ।`,
         significanceHi: 'विवाह संस्कार हेतु श्रेष्ठ लग्न व नक्षत्र संयोग। गुरु-शुक्र उदित एवं शुद्ध।',
-        significanceEn: 'Highly auspicious planetary alignment for marriage ceremonies with Guru-Shukra purity.'
+        significanceEn: 'Good time for a marriage: Guru and Shukra are visible, and the Tithi, nakshatra and Lagna suit.'
       });
     }
 
@@ -4650,21 +4744,21 @@ const KARANA_NAMES_OR_LIST: Record<string, string> = {
 
 const TITHI_FOOD_RESTRICTIONS_HI: Record<number, string> = {
   1: 'कुम्हड़ा (पेठा) सेवन निषेध',
-  2: 'कंटोला (खेकसा / परवल जाति) सेवन निषेध',
+  2: 'बृहती (छोटा बैंगन) सेवन निषेध',
   3: 'परवल (पटल) सेवन निषेध',
   4: 'मूली सेवन निषेध',
   5: 'बेल (बिल्व फल) सेवन निषेध',
-  6: 'नीम का दातुन व सेवन निषेध',
+  6: 'नीम सेवन निषेध',
   7: 'ताड़ फल सेवन निषेध',
   8: 'नारियल सेवन निषेध',
-  9: 'लौकी (कद्दू) सेवन निषेध',
+  9: 'लौकी सेवन निषेध',
   10: 'कलमी साग सेवन निषेध',
-  11: 'सेम (सिंबा) व अन्न सेवन निषेध (एकादशी व्रत)',
-  12: 'पोई साग व मसूर दाल निषेध',
-  13: 'बैंगन सेवन निषेध (प्रदोष व्रत)',
-  14: 'मांस व तेल मालिश पूर्ण निषेध',
-  15: 'मांस व तेल मालिश पूर्ण निषेध (पूर्णिमा)',
-  30: 'मांस भक्षण व शुभ कार्य निषेध (पितृ अमावस्या)'
+  11: 'अन्न व सेम सेवन निषेध (एकादशी)',
+  12: 'पोई साग व मसूर दाल सेवन निषेध',
+  13: 'बैंगन सेवन निषेध',
+  14: 'उड़द सेवन निषेध',
+  15: 'मांसाहार सेवन निषेध (पूर्णिमा)',
+  30: 'मांसाहार सेवन निषेध (अमावस्या)'
 };
 
 export function getTithiFoodRestrictionI18n(tithiNumber: number): { or: string; hi: string; en: string } {

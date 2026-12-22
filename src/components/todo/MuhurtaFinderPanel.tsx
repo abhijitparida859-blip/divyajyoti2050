@@ -26,6 +26,7 @@ import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../co
 import { capturePage } from '../../core/ui/capturePage';
 import { Baby, Briefcase, Car, Coins, Gem, Hammer, Heart, Home, Landmark, Lock, Plane, Play, Printer } from 'lucide-react';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
+import { printedBrand } from '../../core/commerce/acharyaBrand';
 
 interface Props {
   lat: number;
@@ -234,7 +235,8 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
     setScanDays(days);
   };
 
-  const acharyaBrand = entitlementService.getActiveAcharyaBranding();
+  const activeBrand = entitlementService.getActiveAcharyaBranding();
+  const acharyaBrand = activeBrand && printedBrand(activeBrand); // a pandit without a centre: the own name on top
   const qrValue = acharyaBrand
     ? resolveSmartQrTarget(acharyaBrand.qrLink, acharyaBrand.phone) || PLAY_STORE_QR_URL
     : PLAY_STORE_QR_URL;
@@ -247,7 +249,11 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   const panditQuota = entitlementService.getKundaliPanditQuota();
   /** The good time; past midnight with the date it ends on. */
   const goodTime = (item: MuhurtaRecommendation) =>
-    fmtWin(item.auspiciousWindow) + (item.windowEndDate ? ` (${L(`${formatNumber(item.windowEndDate)} ତାରିଖ`, `${formatNumber(item.windowEndDate)} तारीख`, `date ${item.windowEndDate}`)})` : '');
+    fmtWin(item.auspiciousWindow) + (item.windowEndDate ? ` (${
+          item.windowAfterMidnight
+            ? L(`${formatNumber(item.windowEndDate)} ତାରିଖ`, `${formatNumber(item.windowEndDate)} तारीख`, `on date ${item.windowEndDate}`)
+            : L(`${formatNumber(item.windowEndDate)} ତାରିଖରେ ଶେଷ`, `${formatNumber(item.windowEndDate)} तारीख को समाप्त`, `ends on date ${item.windowEndDate}`)
+        })` : '');
 
   const fmtWin = (winStr: string) => {
     const parts = winStr.split('–').map(s => s.trim());
@@ -628,7 +634,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                 <div className="flex justify-between gap-3 [&>:last-child]:text-right">
                   <span className="font-bold text-stone-600">{L('ଶୁଦ୍ଧି:', 'शुद्धि:', 'Shuddhi:')}</span>
                   <span className={`font-black ${activeTheme.titleInk}`}>
-                    {formatNumber(certificateItem.score)} / {formatNumber(100)} • {certificateItem.shuddhiTag[language]}
+                    {certificateItem.rating === 'Excellent' ? L('ବହୁତ ଶୁଭ', 'बहुत शुभ', 'Very good') : L('ଶୁଭ', 'शुभ', 'Good')} • {certificateItem.shuddhiTag[language]}
                   </span>
                 </div>
               </div>
@@ -642,7 +648,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                 className="border-t border-stone-300 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[9px] text-stone-600"
               >
                 <DivyaJyotiCoBrandStamp language={language} />
-                <span>{L('ଲାହିଡ଼ୀ ଅୟନାଂଶ ସିଦ୍ଧାନ୍ତ ଗଣନା', 'लाहिड़ी अयनांश सिद्धांत गणना', 'Lahiri Sidereal Ephemeris')}</span>
+                <span>{L('ଲାହିଡ଼ୀ ଅୟନାଂଶ ସିଦ୍ଧାନ୍ତ ଗଣନା', 'लाहिड़ी अयनांश सिद्धांत गणना', 'Calculated with the Lahiri Ayanamsha')}</span>
               </div>
             </div>
           )

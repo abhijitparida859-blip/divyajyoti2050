@@ -210,9 +210,9 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     expectFestivalOn(od, 'sudasha_brata', '2026-02-26', { govt: false, nameEnIncludes: 'Sudasha Brata' });
     expectFestivalOn(od, 'dola_purnima', '2026-03-03', { govt: true });
     expectFestivalOn(od, 'holi_odisha', '2026-03-04', { govt: true, nameEnIncludes: 'Holi' });
-    expectFestivalOn(od, 'panchayati_raj_dibasa', '2026-03-05', { govt: true, nameEnIncludes: 'Panchayati Raj' });
+    expectFestivalOn(od, 'panchayati_raj_dibasa', '2026-03-05', { govt: false, nameEnIncludes: 'Panchayati Raj' });
     expectFestivalOn(od, 'pakhala_dibasa', '2026-03-20', { govt: false, nameEnIncludes: 'Pakhala' });
-    expectFestivalOn(od, 'mahavir_jayanti', '2026-03-31', { govt: true, nameEnIncludes: 'Mahavir Jayanti' });
+    expectFestivalOn(od, 'mahavir_jayanti', '2026-03-31', { govt: false, nameEnIncludes: 'Mahavir Jayanti' });
     expectFestivalOn(od, 'utkala_dibasa', '2026-04-01', { govt: true });
     // Sankranti days follow the transit (Drik sunset rule): Pana 14 Apr, Raja 15 Jun, Vishwakarma 17 Sep
     // (Odisha 2026 holiday list); Tula transit ~8 PM on 17 Oct is after sunset → Garbhana Sankranti 18 Oct.
@@ -243,10 +243,10 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     expectFestivalOn(wb, 'rabindra_jayanti', '2026-05-09', { govt: true, nameEnIncludes: 'Rabindra Jayanti' });
     expectFestivalOn(wb, 'jamai_sasthi', '2026-06-20', { govt: false });
     expectFestivalOn(wb, 'snan_yatra_bengal', '2026-06-29', { govt: false, nameEnIncludes: 'Mahesh' });
-    expectFestivalOn(wb, 'ratha_yatra', '2026-07-16', { govt: false });
+    expectFestivalOn(wb, 'ratha_yatra', '2026-07-16', { govt: true });
     expectFestivalOn(wb, 'ulta_rath', '2026-07-24', { govt: false, nameEnIncludes: 'Ulta Rath' });
-    expectFestivalOn(wb, 'vishwakarma_puja', '2026-09-17', { govt: false, nameEnIncludes: 'Vishwakarma Puja' });
-    expectFestivalOn(wb, 'kojagiri_lakshmi_puja', '2026-10-26', { govt: true });
+    expectFestivalOn(wb, 'vishwakarma_puja', '2026-09-17', { govt: true, nameEnIncludes: 'Vishwakarma Puja' });
+    expectFestivalOn(wb, 'kojagiri_lakshmi_puja', '2026-10-25', { govt: true });
     expectFestivalOn(wb, 'bhai_dooj', '2026-11-11', { govt: true, nameEnIncludes: 'Bhai Phonta' });
     expectFestivalOn(wb, 'jagaddhatri_puja', '2026-11-19', { govt: false, nameEnIncludes: 'Jagaddhatri Puja' });
     expectFestivalOn(wb, 'kartika_purnima', '2026-11-24', { govt: true, nameEnIncludes: 'Rash Yatra', nameHiIncludes: 'रास पूर्णिमा' });
@@ -290,7 +290,7 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     expectFestivalOn(mn, 'mera_chaorel_houba', '2026-10-11', { govt: false, nameEnIncludes: 'Mera Chaorel Houba' });
     expectFestivalOn(mn, 'bhai_dooj', '2026-11-11', { govt: true, nameEnIncludes: 'Ningol Chakouba' });
     expectFestivalOn(mn, 'sangai_festival', '2026-11-21', { govt: false, nameEnIncludes: 'Sangai Festival' });
-    expectFestivalOn(mn, 'kartika_purnima', '2026-11-24', { govt: true, nameEnIncludes: 'Mera Houchongba' });
+    expectFestivalOn(mn, 'kartika_purnima', '2026-11-24', { govt: false, nameEnIncludes: 'Mera Houchongba' });
     expectFestivalOn(mn, 'nupi_lan_day', '2026-12-12', { govt: true, nameEnIncludes: 'Nupi Lan Day' });
 
     // 6. Meghalaya
