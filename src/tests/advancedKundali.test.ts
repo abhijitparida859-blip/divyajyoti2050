@@ -317,7 +317,7 @@ describe('World-Class Advanced Vedic Janma Kundali Engine Suite', () => {
       expect(vb.planet).toBe(p);
       expect(vb.vimsopakaScore).toBeGreaterThanOrEqual(0);
       expect(vb.vimsopakaScore).toBeLessThanOrEqual(20);
-      expect(['Purna', 'Uttama', 'Madhyama', 'Heena']).toContain(vb.vimsopakaGrade);
+      expect(['Purna', 'Madhyama', 'Alpa', 'Heena']).toContain(vb.vimsopakaGrade);
       expect(vb.gradeName.or).toBeDefined();
       expect(vb.ishtaPhala).toBeGreaterThanOrEqual(0);
       expect(vb.ishtaPhala).toBeLessThanOrEqual(60);

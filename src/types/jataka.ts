@@ -90,6 +90,14 @@ export interface VargaInfo {
   ascendantSignIndex: number;
 }
 
+/** The single parts of the Shadbala, in virupas, unrounded. */
+export interface ShadbalaParts {
+  uchcha: number; saptavargaja: number; ojayugma: number; kendra: number; drekkana: number;
+  dig: number;
+  nathonnatha: number; paksha: number; tribhaga: number; abda: number; masa: number; vara: number; hora: number; ayana: number;
+  chesta: number; naisargika: number; drik: number;
+}
+
 export interface PlanetShadbala {
   planet: PlanetName;
   sthanaBala: number; // Positional
@@ -104,6 +112,7 @@ export interface PlanetShadbala {
   strengthPercentage: number;
   isStrong: boolean;
   rank: number;
+  parts: ShadbalaParts;
 }
 
 export interface ShadbalaSummary {
@@ -396,7 +405,7 @@ export interface JanmaPanchangaData {
 export interface PlanetVimsopaka {
   planet: PlanetName;
   vimsopakaScore: number; // 0 to 20
-  vimsopakaGrade: 'Purna' | 'Uttama' | 'Madhyama' | 'Heena';
+  vimsopakaGrade: 'Purna' | 'Madhyama' | 'Alpa' | 'Heena';
   gradeName: { en: string; hi: string; or: string };
   ishtaPhala: number; // 0 to 60
   kashtaPhala: number; // 0 to 60

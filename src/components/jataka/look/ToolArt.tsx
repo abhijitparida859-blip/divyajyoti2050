@@ -527,7 +527,7 @@ const Friends: React.FC<Scene> = ({ chart, l, look }) => {
 };
 
 const Vimsopaka: React.FC<Scene> = (s) => {
-  const items = MANDAL_GRAHAS.filter((p) => s.chart.vimsopakaBala.planets[p]).map<Column>((p) => {
+  const items = BAL_GRAHAS.map<Column>((p) => {
     const v = s.chart.vimsopakaBala.planets[p].vimsopakaScore;
     return { key: p, planet: p, name: GRAHA_NAME[s.l][p], value: v, text: s.num(v.toFixed(1)), colour: GRAHA_COLOUR[p] };
   });

@@ -12,7 +12,7 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[language] || obj.or;
 
   const planetList: PlanetName[] = [
-    'Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'
+    'Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'
   ];
 
   return (
@@ -50,7 +50,7 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
         </div>
       </div>
 
-      {/* Grid of All 9 Navagraha */}
+      {/* The seven planets: the old rule gives no points to Rahu and Ketu */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {planetList.map((pName) => {
           const p = vimsopakaBala.planets[pName];
@@ -59,9 +59,9 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
           const gradeBadgeColor =
             p.vimsopakaGrade === 'Purna'
               ? 'bg-dj-good/20 text-dj-good border-dj-good/40'
-              : p.vimsopakaGrade === 'Uttama'
-              ? 'bg-dj-accent/20 text-dj-accent border-dj-accent/40'
               : p.vimsopakaGrade === 'Madhyama'
+              ? 'bg-dj-accent/20 text-dj-accent border-dj-accent/40'
+              : p.vimsopakaGrade === 'Alpa'
               ? 'bg-dj-info/20 text-dj-info border-dj-info/40'
               : 'bg-dj-bad/20 text-dj-bad border-dj-bad/40';
 
@@ -98,7 +98,6 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
                 </div>
 
                 {/* Ishta vs Kashta Phala */}
-                {pName !== 'Rahu' && pName !== 'Ketu' && (
                 <div className="grid grid-cols-2 gap-2 text-xs mb-3">
                   <div className="bg-dj-good/10 border border-dj-good/30 p-2 rounded-xl">
                     <span className="text-[0.6875rem] uppercase font-bold text-dj-good block mb-0.5">
@@ -120,7 +119,6 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
                     </span>
                   </div>
                 </div>
-                )}
 
                 {/* Significance Text */}
                 <p className="text-[0.6875rem] text-dj-muted leading-relaxed border-t border-dj-line/80 pt-2">
@@ -140,9 +138,9 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
             {pick({ en: 'How to read it: ', hi: 'कैसे पढ़ें: ', or: 'କିପରି ପଢ଼ିବେ: ' })}
           </span>
           {pick({
-            en: '16 and more is called full, 12 to 16 good, 8 to 12 medium, under 8 low. The numbers compare the planets with each other; they do not foretell an event.',
-            hi: '१६ या अधिक पूर्ण, १२ से १६ उत्तम, ८ से १२ मध्यम, ८ से नीचे कम कहलाता है। ये अंक ग्रहों की आपसी तुलना हैं; कोई घटना नहीं बताते।',
-            or: '୧୬ ବା ଅଧିକ ପୂର୍ଣ୍ଣ, ୧୨ରୁ ୧୬ ଉତ୍ତମ, ୮ରୁ ୧୨ ମଧ୍ୟମ, ୮ରୁ ତଳେ କମ୍ କୁହାଯାଏ। ଏହି ଅଙ୍କ ଗ୍ରହମାନଙ୍କ ପରସ୍ପର ତୁଳନା; କୌଣସି ଘଟଣା କହେ ନାହିଁ।'
+            en: 'Over 15 is called full, 10 to 15 medium, 5 to 10 low, under 5 very low (Brihat Parashara Hora Shastra 7.21–27; Ishta and Kashta 28.2–6). The old rule gives no points to Rahu and Ketu. The numbers compare the planets with each other; they do not foretell an event.',
+            hi: '१५ से ऊपर पूर्ण, १० से १५ मध्यम, ५ से १० कम, ५ से नीचे बहुत कम कहलाता है (बृहत् पाराशर होरा शास्त्र ७.२१–२७; इष्ट-कष्ट २८.२–६)। पुराना नियम राहु और केतु को अंक नहीं देता। ये अंक ग्रहों की आपसी तुलना हैं; कोई घटना नहीं बताते।',
+            or: '୧୫ରୁ ଉପରେ ପୂର୍ଣ୍ଣ, ୧୦ରୁ ୧୫ ମଧ୍ୟମ, ୫ରୁ ୧୦ କମ୍, ୫ରୁ ତଳେ ବହୁତ କମ୍ କୁହାଯାଏ (ବୃହତ୍ ପାରାଶର ହୋରା ଶାସ୍ତ୍ର ୭.୨୧–୨୭; ଇଷ୍ଟ-କଷ୍ଟ ୨୮.୨–୬)। ପୁରୁଣା ନିୟମ ରାହୁ ଓ କେତୁଙ୍କୁ ଅଙ୍କ ଦିଏ ନାହିଁ। ଏହି ଅଙ୍କ ଗ୍ରହମାନଙ୍କ ପରସ୍ପର ତୁଳନା; କୌଣସି ଘଟଣା କହେ ନାହିଁ।'
           })}
         </div>
       </div>

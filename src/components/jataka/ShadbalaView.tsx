@@ -18,16 +18,16 @@ export const ShadbalaView: React.FC<Props> = ({ shadbala }) => {
           <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
             <Award className="w-5 h-5 text-dj-accent" />
             <span>{pick({
-              en: 'Maharishi Parashara Shadbala (Six-Fold Strength)',
-              hi: 'महर्षि पाराशर षड्बल (षड्विध ग्रह बल)',
-              or: 'ମହର୍ଷି ପରାଶର ଷଡ଼ବଳ (୬ ଗୁଣ ଗ୍ରହବଳ)'
+              en: 'Shadbala (Six-Fold Strength)',
+              hi: 'षड्बल (छह तरह का ग्रह बल)',
+              or: 'ଷଡ଼ବଳ (୬ ପ୍ରକାର ଗ୍ରହବଳ)'
             })}</span>
           </h3>
           <p className="text-xs text-dj-muted mt-1">
             {pick({
-              en: 'Six-fold planetary strength computed in Virupas and Rupas (60 Virupas = 1 Rupa).',
-              hi: 'विरुप एवं रूप में षड्विध ग्रह बल गणना (६० विरुप = १ रूप)।',
-              or: 'ବିରୂପ ଓ ରୂପରେ ୬ ଗୁଣ ଗ୍ରହବଳ ଗଣନା (୬୦ ବିରୂପ = ୧ ରୂପ)।'
+              en: 'Counted in virupas and rupas (60 virupas = 1 rupa). Method: B. V. Raman, Graha and Bhava Balas, resting on Brihat Parashara Hora Shastra, chapters 26–27.',
+              hi: 'विरूप और रूप में गिना जाता है (६० विरूप = १ रूप)। पद्धति: बी. वी. रमन, Graha and Bhava Balas, बृहत् पाराशर होरा शास्त्र अध्याय २६–२७ पर आधारित।',
+              or: 'ବିରୂପ ଓ ରୂପରେ ଗଣାଯାଏ (୬୦ ବିରୂପ = ୧ ରୂପ)। ପଦ୍ଧତି: ବି. ଭି. ରମଣ, Graha and Bhava Balas, ବୃହତ୍ ପାରାଶର ହୋରା ଶାସ୍ତ୍ର ଅଧ୍ୟାୟ ୨୬–୨୭ ଆଧାରରେ।'
             })}
           </p>
         </div>

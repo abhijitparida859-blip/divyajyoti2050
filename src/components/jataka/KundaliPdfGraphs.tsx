@@ -295,7 +295,7 @@ export const BinduColumns: React.FC<Props> = ({ chartData, language, formatNumbe
   return (
     <div>
       <div className="book-subhead">{tri(language, '୧୨ ଭାବର ବିନ୍ଦୁ (ସର୍ବାଷ୍ଟକବର୍ଗ)', '१२ भाव के बिंदु (सर्वाष्टकवर्ग)', 'Bindus of the 12 houses')}</div>
-      <div style={{ position: 'relative', height: H + 28 }}>
+      <div style={{ position: 'relative', height: H + 28, overflow: 'hidden' }}>
         <div style={{ position: 'absolute', left: 0, right: 0, top: H - (28 / max) * (H - 14), height: 1, background: '#78716c' }} />
         <div className="flex gap-[3px]" style={{ height: H + 28 }}>
           {rows.map((r) => {
@@ -344,7 +344,7 @@ export const BhavaLordColumns: React.FC<Props> = ({ chartData, language, formatN
         </div>
       </div>
       <div className="flex flex-wrap gap-x-4 text-[8.5px] font-semibold text-stone-600">
-        <span><span style={{ color: '#047857' }}>■</span> {tri(language, '୧୦୦% ବା ଅଧିକ: ପରାଶରଙ୍କ ଆବଶ୍ୟକ ବଳ ଅଛି', '१००% या अधिक: पराशर का आवश्यक बल है', '100% or more: has the strength Parashara asks for')}</span>
+        <span><span style={{ color: '#047857' }}>■</span> {tri(language, '୧୦୦% ବା ଅଧିକ: ଆବଶ୍ୟକ ବଳ ଅଛି', '१००% या अधिक: आवश्यक बल है', '100% or more: has the strength it needs')}</span>
         <span><span style={{ color: '#c2410c' }}>■</span> {tri(language, '୧୦୦% ତଳେ', '१००% से कम', 'below 100%')}</span>
       </div>
     </div>

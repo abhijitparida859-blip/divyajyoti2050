@@ -627,6 +627,7 @@ export function calculateBirthChart(
   const vargas = calculateAllShodashavargas(asc.degree, planetList);
 
   // 2. Classical Shadbala (6-Fold Planetary Strength)
+  const mcSidereal = calculateMidheaven(birthDateLocal, longitude);
   const shadbala = calculateShadbala(
     typedPlanets,
     birthDateLocal,
@@ -634,7 +635,7 @@ export function calculateBirthChart(
     latitude,
     longitude,
     timezoneOffsetHours,
-    vargas
+    mcSidereal
   );
 
   // 3. Full Bhinna & Sarva Ashtakavarga Matrix (337 Bindus) — authentic BPHS Ch.66
@@ -644,7 +645,6 @@ export function calculateBirthChart(
   const jaimini = calculateJaiminiAstrology(typedPlanets, asc.signIndex);
 
   // 5. Bhava Chalit Sripati Cuspal Bounds & Shifted Planets (using true Sidereal Midheaven MC)
-  const mcSidereal = calculateMidheaven(birthDateLocal, longitude);
   const bhavaChalit = calculateBhavaChalit(asc.degree, typedPlanets, mcSidereal);
 
   // 6. 50+ Classical Yogas, Kala Sarpa, Manglik Dosha, Sade Sati Chronometer
@@ -759,7 +759,7 @@ export function calculateBirthChart(
   );
 
   // 15. Parashari Vimsopaka Bala (20-Point Divisional Strength) & Ishta/Kashta Phala
-  const vimsopakaBala = calculateVimsopakaBala(typedPlanets, vargas, shadbala);
+  const vimsopakaBala = calculateVimsopakaBala(typedPlanets, vargas, shadbala, getLahiriAyanamsha(getJulianDay(birthDateLocal)));
 
   // 16. Bhrigu Nandi Nadi (BNN) Conjunctions & Trinal Karmic Combinations
   const nadiAstrology = calculateBhriguNandiNadi(typedPlanets);

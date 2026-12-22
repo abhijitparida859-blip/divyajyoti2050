@@ -351,7 +351,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
   const [isViralCardOpen, setIsViralCardOpen] = useState(false);
   const [isSampleActive, setIsSampleActive] = useState(false);
-  // 3 print editions: short (essentials) • full (whole life book) • year (chosen year, day-by-day)
+  // 4 print editions: short (essentials) • full (whole life book) • year (chosen year, day-by-day) • maha (great book, every reading with its source)
   const [printMode, setPrintMode] = useState<PrintMode>('short');
   const [printYear, setPrintYear] = useState<number>(new Date().getFullYear());
   const [printOrientation, setPrintOrientation] = useState<PrintOrientation>('portrait');
@@ -1440,14 +1440,14 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         <div className="space-y-4 w-full max-w-full overflow-x-hidden">
           <div className="rounded-3xl border border-dj-accent/40 bg-dj-surface-2/60 p-4 sm:p-6 print:hidden">
             <h3 className="text-base font-black text-dj-text flex items-center gap-2">
-              🖨 {language === 'or' ? 'କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ — ୩ଟି ସଂସ୍କରଣ' : language === 'hi' ? 'कुण्डली प्रिंट — ३ संस्करण' : 'Kundali Print — 3 Editions'}
+              🖨 {language === 'or' ? 'କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ — ୪ଟି ବହି' : language === 'hi' ? 'कुण्डली प्रिंट — ४ किताबें' : 'Kundali Print — 4 books'}
             </h3>
             <p className="text-xs text-dj-muted mt-1 mb-3">
               {language === 'or'
-                ? 'ସଂକ୍ଷିପ୍ତ (୫ ପୃଷ୍ଠା) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୨୦-ବର୍ଷ ଓ ୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ଚୟନିତ ବର୍ଷର ପ୍ରତିଟି ଦିନ) — ସିଧାସଳଖ PDF ସେୟାର: WhatsApp, Telegram, Gmail'
+                ? 'ସଂକ୍ଷିପ୍ତ (୬ ପୃଷ୍ଠା) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ବଛା ବର୍ଷର ପ୍ରତିଟି ଦିନ) • ମହା ଗ୍ରନ୍ଥ (ପ୍ରତି ଫଳର ସ୍ରୋତ ସହ, ୪୦ରୁ ଅଧିକ ପୃଷ୍ଠା)'
                 : language === 'hi'
-                ? 'संक्षिप्त (५ पृष्ठ) • संपूर्ण जीवन (१२०-वर्ष व १८ अध्याय) • वर्ष (चयनित वर्ष का हर दिन) — सीधा PDF शेयर: WhatsApp, Telegram, Gmail'
-                : 'Short (5P essentials) • Full Life (120-Yr & 18 chapters) • Year (every day of chosen year) — direct A4 PDF sharing via WhatsApp, Telegram & Gmail'}
+                ? 'संक्षिप्त (६ पृष्ठ) • संपूर्ण जीवन (१८ अध्याय) • वर्ष (चुने वर्ष का हर दिन) • महा ग्रंथ (हर फल के स्रोत के साथ, ४० से अधिक पृष्ठ)'
+                : 'Short (6 pages) • Full Life (18 chapters) • Year (every day of a year) • Great Book (each reading with its source, over 40 pages)'}
             </p>
             <PrintControls
               chartData={chartData}

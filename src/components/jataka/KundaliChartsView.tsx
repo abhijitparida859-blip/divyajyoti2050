@@ -20,9 +20,9 @@ export const MONTH_SHORT: Record<'en' | 'hi' | 'or', string[]> = {
 };
 
 const GRADE_LOCAL: Record<'en' | 'hi' | 'or', Record<string, string>> = {
-  en: { Purna: 'Purna', Uttama: 'Uttama', Madhyama: 'Madhyama', Heena: 'Heena' },
-  hi: { Purna: 'पूर्ण', Uttama: 'उत्तम', Madhyama: 'मध्यम', Heena: 'हीन' },
-  or: { Purna: 'ପୂର୍ଣ୍ଣ', Uttama: 'ଉତ୍ତମ', Madhyama: 'ମଧ୍ୟମ', Heena: 'ହୀନ' },
+  en: { Purna: 'Purna', Madhyama: 'Madhyama', Alpa: 'Low', Heena: 'Very low' },
+  hi: { Purna: 'पूर्ण', Madhyama: 'मध्यम', Alpa: 'कम', Heena: 'बहुत कम' },
+  or: { Purna: 'ପୂର୍ଣ୍ଣ', Madhyama: 'ମଧ୍ୟମ', Alpa: 'କମ୍', Heena: 'ବହୁତ କମ୍' },
 };
 
 /** Pure-SVG chart gallery — renders identically on screen and in print. */
@@ -106,7 +106,7 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
   const donutTotal = ratingCounts.reduce((s, x) => s + x.v, 0) || 1;
 
   const barCol = (pct: number) => (pct >= 100 ? '#15803d' : pct >= 70 ? '#65a30d' : pct >= 40 ? '#ca8a04' : '#b91c1c');
-  const gradeCol = (g: string) => (g === 'Purna' ? '#15803d' : g === 'Uttama' ? '#65a30d' : g === 'Madhyama' ? '#ca8a04' : '#b91c1c');
+  const gradeCol = (g: string) => (g === 'Purna' ? '#15803d' : g === 'Madhyama' ? '#65a30d' : g === 'Alpa' ? '#ca8a04' : '#b91c1c');
 
   return (
     <div className={printMode ? 'book-charts-grid' : 'grid grid-cols-1 xl:grid-cols-2 gap-4'}>

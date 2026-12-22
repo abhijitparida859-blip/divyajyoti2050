@@ -906,6 +906,9 @@ select optgroup {
 .book-table tr { page-break-inside: avoid; break-inside: avoid; }
 .book-table tr:nth-child(even) td { background: #fdfaf3; }
 .book-table th, .book-table td { overflow-wrap: anywhere; word-break: break-word; line-height: 1.36; vertical-align: middle; max-width: 100%; }
+/* Narrow columns of short names: a word is never broken in the middle */
+.book-tight td { padding-left: 1.5px !important; padding-right: 1.5px !important; }
+.book-whole th, .book-whole td { word-break: normal; overflow-wrap: normal; }
 .book-table th { background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%); color: #78350f; border: 1px solid #b45309; padding: 4.5px 6px 6px; text-align: left; font-size: 9.2px; font-weight: 800; }
 .book-table td { border: 1px solid #cbd5e1; padding: 4px 6px 5.5px; color: #1c1917; }
 .book-table td.k { background: #fef9ec; font-weight: 700; color: #78350f; }
@@ -931,6 +934,8 @@ select optgroup {
 .kundali-chouka-mini[data-east] { display: block; position: relative; }
 .chouka-cell { border: 1px solid #d6d3d1; padding: 3.5px 5px; display: flex; flex-direction: column; justify-content: flex-start; gap: 1.5px; background: #fffdf7; overflow: hidden; min-height: 0; }
 .chouka-meta { font-size: 8px; font-weight: 800; color: #92400e; border-bottom: 1px dotted #d6d3d1; padding-bottom: 1.5px; margin-bottom: 1px; line-height: 1.24; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chouka-small .chouka-cell { padding: 2px 3px; gap: 0.5px; }
+.chouka-small .chouka-meta { font-size: 7.2px; }
 .chouka-planets { font-size: 8.8px; font-weight: 700; color: #1c1917; line-height: 1.24; overflow-wrap: anywhere; }
 .chouka-center { grid-row: 2 / span 2; grid-column: 2 / span 2; border: 1.5px solid #b45309; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px 6px; }
 .kundali-scroll-viewport { overflow-x: hidden; width: 100%; max-width: 100%; -webkit-overflow-scrolling: touch; }
