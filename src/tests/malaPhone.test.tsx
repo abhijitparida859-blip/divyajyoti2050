@@ -136,7 +136,8 @@ describe('Mala phone redesign (Dec 2026)', () => {
     expect(ring).not.toMatch(/blur-(sm|md|lg|xl|2xl|3xl)|drop-shadow-\[/);
     expect(ring).toContain('mala-ring-glow');
     expect(ring).toContain('mala-ring-shadow');
-    expect(src).toMatch(/data-testid="mala-phone-hero" className="dj-gloss dj-gloss-still/);
+    // The phone page draws its looks from ready pictures: no moving gloss, blur or filter over them
+    expect(src).toMatch(/data-testid="mala-phone-hero" className="dj-mala-hero relative/);
     expect(src).not.toMatch(/mala-hub-chips[^\n]*backdrop-blur/);
     expect(read('index.css')).toMatch(/\.dj-gloss\.dj-gloss-still \{\s*animation: none;/);
   });

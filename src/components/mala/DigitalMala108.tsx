@@ -71,6 +71,8 @@ import {
   saveCustomGuruMantras,
   replaceCustomGuruMantra,
 } from '../../core/japa/anushthanaEngine';
+import { flowersFor, isNewTap, isRestingTap, loadMalaLook, saveMalaLook, type MalaLook } from '../../core/japa/malaLook';
+import { getThemeMeta, useAppearance } from '../../core/ui/appearance';
 import { addJapaToVows, loadMantraJapaToday, malasEarned, recordMantraJapaToday } from '../../core/japa/japaCount';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { useCommerce } from '../../core/commerce/useCommerce';
@@ -85,11 +87,13 @@ import { JapaHistoryCard } from './JapaHistoryCard';
 import {
   MALA_HUBS,
   MALA_SCREEN_TOOLS,
+  BeadPicture,
   MalaPhoneHome,
   hubOfMalaTool,
   type MalaHubId,
   type MalaToolId,
 } from './MalaPhoneHome';
+import { MalaLookPage, MalaLookSwitch, MalaStage, malaLookClass } from './MalaLooks';
 import { parseDateTimeWithTimezone } from '../../core/jataka/kundali_engine';
 import type { PlanetName } from '../../types/jataka';
 
@@ -264,6 +268,14 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     return () => mq.removeEventListener?.('change', on);
   }, []);
   const [phoneTool, setPhoneTool] = useState<MalaToolId | null>(null);
+  /** Look of the phone page, picked by the user. It draws the count, it does not own it. */
+  const [look, setLook] = useState<MalaLook>(loadMalaLook);
+  const changeLook = (next: MalaLook) => {
+    setLook(next);
+    saveMalaLook(next);
+  };
+  const [appearance] = useAppearance();
+  const themeDark = getThemeMeta(appearance.theme).mode !== 'light';
   useBackToClose(isPhone && phoneTool !== null, 'mala-tool', () => setPhoneTool(null));
   useBackToClose(eyesClosedMode, 'mala-eyes-closed', () => setEyesClosedMode(false));
 
@@ -315,6 +327,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const malasRef = useRef<number>(completedMalas);
   const celebratedRef = useRef<boolean>(celebrated);
   const targetRef = useRef<number>(japaTarget);
+  const isPhoneRef = useRef<boolean>(isPhone);
+  const lastTapRef = useRef<number>(-1e9);
   const beadClickRef = useRef<boolean>(beadClickOn);
   const bellRef = useRef<boolean>(bellOn);
 
@@ -325,6 +339,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   useEffect(() => { malasRef.current = completedMalas; }, [completedMalas]);
   useEffect(() => { celebratedRef.current = celebrated; }, [celebrated]);
   useEffect(() => { targetRef.current = japaTarget; }, [japaTarget]);
+  useEffect(() => { isPhoneRef.current = isPhone; }, [isPhone]);
   useEffect(() => { beadClickRef.current = beadClickOn; }, [beadClickOn]);
   useEffect(() => { bellRef.current = bellOn; }, [bellOn]);
 
@@ -553,6 +568,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     } catch {
       /* ignore */
     }
+    if (isPhoneRef.current) return; // each look of the phone page has a finish of its own
     try {
       confetti({
         particleCount: 108,
@@ -639,20 +655,52 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     }
   }, [celebrateComplete, persistStats, selectedMantraId]);
 
+  // A touch of the hand. A trembling thumb can touch twice in one breath: that is one japa.
+  // The time is that of the touch itself, not of the moment a busy phone gets to it.
+  const tapOneBead = useCallback((now: number = performance.now()) => {
+    if (!isNewTap(lastTapRef.current, now)) return;
+    lastTapRef.current = now;
+    advanceOneBead();
+  }, [advanceOneBead]);
+
+  // What every counting surface takes. A thumb that rests half a second or longer gives no click on Android,
+  // so its lifting counts (scrolling cancels the touch and never comes here); the magnifier stays away.
+  const holdRef = useRef<{ x: number; y: number; at: number } | null>(null);
+  const tapSurface = {
+    'data-no-lens': '',
+    onClick: (e: React.MouseEvent) => tapOneBead(e.timeStamp),
+    onPointerDown: (e: React.PointerEvent) => {
+      const button = (e.target as Element).closest('button');
+      const own = !button || button === e.currentTarget; // not the "leave" button of the eyes-closed screen
+      holdRef.current = e.isPrimary && own ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
+    },
+    onPointerCancel: () => {
+      holdRef.current = null;
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const h = holdRef.current;
+      holdRef.current = null;
+      if (h && e.isPrimary && e.pointerType === 'touch' && isRestingTap(h, { x: e.clientX, y: e.clientY, at: e.timeStamp })) tapOneBead(e.timeStamp);
+    },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  };
+
   // Keyboard Spacebar / Enter support for tactile eyes-closed counting
   useEffect(() => {
     if (!eyesClosedMode || typeof window === 'undefined') return;
+    // The button that opened this screen must not take the Space key as well
+    (document.activeElement as HTMLElement | null)?.blur?.();
     const onKey = (ev: KeyboardEvent) => {
       if (ev.code === 'Space' || ev.code === 'Enter') {
         ev.preventDefault();
-        advanceOneBead();
+        if (!ev.repeat) tapOneBead(ev.timeStamp);
       } else if (ev.code === 'Escape') {
         setEyesClosedMode(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [eyesClosedMode, advanceOneBead]);
+  }, [eyesClosedMode, tapOneBead]);
 
   const resetTeleprompterScroll = useCallback(() => {
     if (teleprompterRef.current) {
@@ -1455,7 +1503,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                       selected ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2 hover:border-dj-accent/40'
                     }`}
                   >
-                    <span className={`h-9 w-9 shrink-0 rounded-full bg-gradient-to-br ${skin.swatchClass} border border-dj-line shadow-inner`} aria-hidden="true" />
+                    <BeadPicture skin={skin.id} className="h-10 w-10 shrink-0" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1 text-[0.8125rem] font-bold leading-tight text-dj-text">
                         <span className="line-clamp-2 min-w-0 break-words">{skin.name[lang3]}</span>
@@ -1588,7 +1636,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
             <button
               type="button"
               data-testid="mala-main-tap-btn"
-              onClick={advanceOneBead}
+              {...tapSurface}
               aria-label={t('tap_to_count')}
               className={`absolute w-44 h-44 sm:w-48 sm:h-48 rounded-full bg-gradient-to-br ${activeSkin.orbBgClass} border-2 ${activeSkin.orbBorderClass} shadow-[inset_0_4px_20px_rgba(251,191,36,0.22),0_15px_35px_rgba(0,0,0,0.8)] flex flex-col items-center justify-center p-4 cursor-pointer select-none touch-manipulation transition-transform duration-150 ${
                 beadPulse ? 'scale-95 border-dj-accent' : 'hover:scale-[1.02] hover:border-dj-accent active:scale-95'
@@ -1596,7 +1644,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
             >
               <div className="pointer-events-none absolute inset-3 rounded-full border border-amber-400/20" />
               <div className="text-2xl mb-0.5 drop-shadow">📿</div>
-              <div className="text-4xl sm:text-5xl font-black font-serif bg-gradient-to-b from-amber-100 via-cosmic-gold to-amber-500 bg-clip-text text-transparent">
+              <div className="dj-mala-num text-4xl sm:text-5xl bg-gradient-to-b from-amber-100 via-cosmic-gold to-amber-500 bg-clip-text text-transparent">
                 {formatNumber(beadCount)}
               </div>
               <div className="text-[0.6875rem] text-amber-100/80 font-bold uppercase tracking-wider mt-0.5">
@@ -1660,7 +1708,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                   beadClickOn ? 'border-dj-good/40 bg-dj-good/20 text-dj-good' : 'border-dj-line bg-dj-surface-2 text-dj-text/85'
                 }`}
               >
-                📿 {tr('ମାଳା ସ୍ପର୍ଶ ନାଦ', 'मणका स्पर्श नाद', 'Bead Click')}
+                📿 {tr('ମାଳା ସ୍ପର୍ଶ ନାଦ', 'मनका स्पर्श नाद', 'Bead Click')}
               </button>
               <button
                 type="button"
@@ -1898,78 +1946,85 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     </label>
   );
 
+  const stageProps = {
+    language,
+    formatNumber: (n: number | string) => formatNumber(n),
+    look,
+    dark: themeDark,
+    skin: selectedSkinId,
+    flowers: flowersFor(selectedMantraId),
+    count: beadCount,
+    target: japaTarget,
+    // The Odia word of this label is "rudraksha", so it stands only beside a rudraksha mala
+    beadsLabel: language === 'or' && selectedSkinId !== 'rudraksha' ? '' : t('beads_count_label'),
+    tapLabel: t('tap_to_count'),
+  };
+
   const phoneHero = (
-    <section data-testid="mala-phone-hero" className="dj-gloss dj-gloss-still rounded-3xl border border-dj-line bg-dj-surface p-3 text-dj-text">
-      <div className="flex items-start gap-2">
+    <section data-testid="mala-phone-hero" className="dj-mala-hero relative text-dj-text">
+      <div className={`relative z-[2] mx-auto flex w-full max-w-2xl items-start gap-2 px-3 sm:px-5 ${look === 'pushp' ? 'pt-6 text-center' : 'pt-1'}`}>
         <button
           type="button"
           data-testid="mala-hero-mantra"
           onClick={() => setPhoneTool('library')}
-          className="min-h-[2.75rem] min-w-0 flex-1 text-left"
+          className={`dj-mala-words min-h-[2.75rem] min-w-0 flex-1 ${look === 'pushp' ? 'text-center' : 'text-left'}`}
         >
-          <span className="line-clamp-2 text-base font-bold leading-tight text-dj-accent">{toOdiaScript(mName, language)}</span>
-          <span className="line-clamp-2 text-xs text-dj-muted">
-            {mDevata} · <span className="font-semibold text-dj-text">{tr('ମନ୍ତ୍ର ବଦଳାନ୍ତୁ', 'मंत्र बदलें', 'Change mantra')}</span>
+          <span className="line-clamp-2 break-words text-[1.0625rem] font-bold leading-tight text-dj-accent">{toOdiaScript(mName, language)}</span>
+          <span className="line-clamp-2 text-xs text-dj-text">
+            {mDevata} · <span className="font-bold">{tr('ମନ୍ତ୍ର ବଦଳାନ୍ତୁ', 'मंत्र बदलें', 'Change mantra')}</span>
           </span>
         </button>
         {targetSelect}
       </div>
 
-      <div className="dj-stage mt-2 grid place-items-center rounded-3xl p-2">{secRing}</div>
-      {secCelebrate && <div className="mt-2">{secCelebrate}</div>}
+      <MalaStage {...stageProps} tapSurface={tapSurface} />
 
-      {pacerRunning && (
-        <div data-testid="mala-hero-pacer" className="mt-2 space-y-1">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-dj-line/60">
-            <div className={`h-full ${inBufferPhase ? 'bg-dj-accent' : 'bg-dj-good'}`} style={{ width: `${pacerPhase}%` }} />
-          </div>
-          <div className="text-center text-xs text-dj-muted">
-            {tr(`ପରବର୍ତ୍ତୀ ଗଣନା ${formatSec(remainingSeconds)} ପରେ`, `अगली गिनती ${formatSec(remainingSeconds)} में`, `Next count in ${remainingSeconds}s`)}
-          </div>
+      <div className="relative z-[2] mx-auto w-full max-w-2xl space-y-2.5 px-3 pb-2.5 sm:px-5">
+        {secCelebrate}
+
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            data-testid="mala-hero-pacer-btn"
+            onClick={togglePacer}
+            className={`${heroBtn} ${pacerRunning ? 'dj-mala-glass text-dj-bad' : 'dj-mala-cta border-transparent text-dj-on-accent'}`}
+          >
+            {pacerRunning ? <Pause className="h-5 w-5" aria-hidden="true" /> : <Play className="h-5 w-5" aria-hidden="true" />}
+            <span className="line-clamp-2">{pacerRunning ? tr('ବିରାମ', 'रोकें', 'Pause') : tr('ନିଜେ ଗଣନ୍ତୁ', 'अपने-आप गिनें', 'Auto count')}</span>
+          </button>
+          <button type="button" data-testid="mala-eyes-closed-btn" onClick={() => setEyesClosedMode(true)} className={`${heroBtn} dj-mala-glass text-dj-text`}>
+            <Eye className="h-5 w-5" aria-hidden="true" />
+            <span className="line-clamp-2">{tr('ଆଖି ବନ୍ଦ ଜପ', 'आँखें बंद जप', 'Eyes closed')}</span>
+          </button>
+          <button type="button" data-testid="mala-hero-reset" onClick={handleReset} className={`${heroBtn} dj-mala-glass text-dj-text`}>
+            <RotateCcw className="h-5 w-5" aria-hidden="true" />
+            <span className="line-clamp-2">{tr('ପୁଣି ଆରମ୍ଭ', 'फिर से शुरू', 'Start over')}</span>
+          </button>
         </div>
-      )}
 
-      <div className="mt-2 grid grid-cols-3 gap-1.5">
-        <button
-          type="button"
-          data-testid="mala-hero-pacer-btn"
-          onClick={togglePacer}
-          className={`${heroBtn} ${pacerRunning ? 'border-dj-bad/40 bg-dj-bad/10 text-dj-bad' : 'border-dj-good/40 bg-dj-good/10 text-dj-good'}`}
-        >
-          {pacerRunning ? <Pause className="h-5 w-5" aria-hidden="true" /> : <Play className="h-5 w-5" aria-hidden="true" />}
-          <span className="line-clamp-2">{pacerRunning ? tr('ବିରାମ', 'रोकें', 'Pause') : tr('ନିଜେ ଗଣନ୍ତୁ', 'अपने-आप गिनें', 'Auto count')}</span>
-        </button>
-        <button
-          type="button"
-          data-testid="mala-eyes-closed-btn"
-          onClick={() => setEyesClosedMode(true)}
-          className={`${heroBtn} border-dj-line bg-dj-surface-2 text-dj-text`}
-        >
-          <Eye className="h-5 w-5 text-dj-pink" aria-hidden="true" />
-          <span className="line-clamp-2">{tr('ଆଖି ବନ୍ଦ ଜପ', 'आँखें बंद जप', 'Eyes closed')}</span>
-        </button>
-        <button
-          type="button"
-          data-testid="mala-hero-reset"
-          onClick={handleReset}
-          className={`${heroBtn} border-dj-line bg-dj-surface-2 text-dj-text`}
-        >
-          <RotateCcw className="h-5 w-5 text-dj-muted" aria-hidden="true" />
-          <span className="line-clamp-2">{tr('ପୁଣି ଆରମ୍ଭ', 'फिर से शुरू', 'Start over')}</span>
-        </button>
-      </div>
-
-      <div data-testid="mala-hero-stats" className="mt-2 grid grid-cols-3 gap-1.5 text-center">
-        {[
-          { id: 'today', label: tr('ଆଜିର ଜପ', 'आज का जप', 'Today'), value: formatNumber(todayChants), cls: 'text-dj-good' },
-          { id: 'malas', label: tr('ପୂର୍ଣ୍ଣ ମାଳା', 'पूर्ण मालाएं', 'Malas done'), value: formatNumber(completedMalas), cls: 'text-dj-accent' },
-          { id: 'streak', label: tr('ଲଗାତାର', 'लगातार', 'In a row'), value: `${formatNumber(streakDays)} ${tr('ଦିନ', 'दिन', streakDays === 1 ? 'day' : 'days')}`, cls: 'text-dj-accent-2' },
-        ].map(c => (
-          <div key={c.id} data-testid={`mala-hero-stat-${c.id}`} className="min-w-0 rounded-2xl bg-dj-surface-2 px-1 py-1.5">
-            <div className="truncate text-[0.6875rem] font-semibold text-dj-muted">{c.label}</div>
-            <div className={`truncate text-base font-extrabold tabular-nums ${c.cls}`}>{c.value}</div>
+        {pacerRunning && (
+          <div data-testid="mala-hero-pacer" className="dj-mala-card space-y-1 rounded-2xl px-3 py-2">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-dj-line/60">
+              <div className={`h-full ${inBufferPhase ? 'bg-dj-accent' : 'bg-dj-good'}`} style={{ width: `${pacerPhase}%` }} />
+            </div>
+            <div className="text-center text-xs text-dj-text">
+              {tr(`ପରବର୍ତ୍ତୀ ଗଣନା ${formatSec(remainingSeconds)} ପରେ`, `अगली गिनती ${formatSec(remainingSeconds)} में`, `Next count in ${remainingSeconds}s`)}
+            </div>
           </div>
-        ))}
+        )}
+
+        <div data-testid="mala-hero-stats" className="dj-mala-stats grid grid-cols-3 text-center">
+          {[
+            { id: 'today', label: tr('ଆଜିର ଜପ', 'आज का जप', 'Today'), value: formatNumber(todayChants) },
+            { id: 'malas', label: tr('ପୂର୍ଣ୍ଣ ମାଳା', 'पूर्ण मालाएं', 'Malas done'), value: formatNumber(completedMalas) },
+            { id: 'streak', label: tr('ଲଗାତାର', 'लगातार', 'In a row'), value: `${formatNumber(streakDays)} ${tr('ଦିନ', 'दिन', streakDays === 1 ? 'day' : 'days')}` },
+          ].map(c => (
+            <div key={c.id} data-testid={`mala-hero-stat-${c.id}`} className="min-w-0 px-1 py-2">
+              <div className="line-clamp-2 text-xs font-semibold leading-tight text-dj-muted">{c.label}</div>
+              <div className="truncate text-[1.1875rem] font-extrabold leading-tight tabular-nums text-dj-text">{c.value}</div>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -2019,7 +2074,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
       <button
         type="button"
         data-testid="mala-reader-count-btn"
-        onClick={advanceOneBead}
+        {...tapSurface}
         className="dj-3d-press min-h-[3rem] shrink-0 rounded-2xl bg-dj-accent px-5 text-base font-bold text-dj-on-accent shadow"
       >
         +{formatNumber(1)} {tr('ଜପ', 'जप', 'japa')}
@@ -2066,7 +2121,14 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
           />
         );
       case 'skin':
-        return <div className="rounded-3xl border border-dj-line bg-dj-surface p-3">{secSkins}</div>;
+        return (
+          <>
+            <div className="rounded-3xl border border-dj-line bg-dj-surface p-3">{secSkins}</div>
+            <div className="rounded-3xl border border-dj-line bg-dj-surface p-3">
+              <MalaLookSwitch language={language} look={look} onChange={changeLook} testId="mala-look-pick" />
+            </div>
+          </>
+        );
       case 'sound':
         return secSound;
       default:
@@ -2088,6 +2150,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
       <DetailScreen
         language={language}
         testId="mala-tool-screen"
+        skin={`${malaLookClass(look)} dj-mala-screen`}
         title={hub ? pick(hub.title) : ''}
         subtitle={`${toOdiaScript(mName, language)} · ${formatNumber(beadCount)}/${formatNumber(japaTarget)}`}
         onClose={() => setPhoneTool(null)}
@@ -2149,6 +2212,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
       onOpenHub={openHub}
       onCard={() => setShowViralCard(true)}
       onCertificate={openCertificate}
+      look={look}
+      onLook={changeLook}
     />
   );
 
@@ -2160,9 +2225,11 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
         createPortal(
           <div
             data-testid="mala-eyes-closed-overlay"
-            onClick={advanceOneBead}
+            {...tapSurface}
             style={{ zIndex: 10040 }}
-            className="fixed inset-0 z-[10040] bg-gradient-to-b from-[#04060d] via-[#090d19] to-[#020307] flex flex-col items-center justify-between p-6 select-none touch-manipulation cursor-pointer"
+            className={`fixed inset-0 z-[10040] flex flex-col items-center justify-between select-none touch-manipulation cursor-pointer ${
+              isPhone ? 'dj-mala-dark overflow-hidden p-4' : 'bg-gradient-to-b from-[#04060d] via-[#090d19] to-[#020307] p-6'
+            }`}
           >
             <div className="w-full max-w-md flex items-center justify-between">
               <span className="text-xs font-bold text-dj-accent/80 truncate">{toOdiaScript(mName, language)}</span>
@@ -2179,22 +2246,30 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
               </button>
             </div>
 
-            <div className="text-center space-y-4 pointer-events-none">
-              <div className="text-5xl">📿</div>
-              <div
-                className={`text-7xl sm:text-8xl font-black font-serif transition-transform duration-150 ${
-                  beadPulse ? 'scale-110 text-dj-accent' : 'text-dj-text'
-                }`}
-              >
-                {formatNumber(beadCount)}
+            {isPhone ? (
+              <div className="dj-mala-eyes pointer-events-none w-full text-center">
+                <MalaStage {...stageProps} eyes />
+                {celebrated && (
+                  <p data-testid="mala-eyes-done" className="mt-2 text-base font-bold text-[#ffe2a0]">
+                    {tr('ସାଧୁବାଦ! ଆଜିର ଜପ ସଂକଳ୍ପ ସମ୍ପୂର୍ଣ୍ଣ ହେଲା!', 'साधुवाद! आज का जप संकल्प पूर्ण हुआ!', 'Blessed! Today’s Sankalpa Complete!')}
+                  </p>
+                )}
+                <p className="mx-auto mt-3 line-clamp-4 max-w-md whitespace-pre-line text-sm leading-relaxed text-[#e6cf9c]">{mantraSanskritDisplay}</p>
               </div>
-              <div className="text-lg font-bold text-dj-muted">
-                / {formatNumber(japaTarget)}
+            ) : (
+              <div className="text-center space-y-4 pointer-events-none">
+                <div className="text-5xl">📿</div>
+                <div className={`dj-mala-num text-7xl sm:text-8xl transition-transform duration-150 ${beadPulse ? 'scale-110 text-dj-accent' : 'text-dj-text'}`}>
+                  {formatNumber(beadCount)}
+                </div>
+                <div className="text-lg font-bold text-dj-muted">
+                  / {formatNumber(japaTarget)}
+                </div>
+                <p className="text-xs sm:text-sm font-serif text-dj-accent/80 max-w-md mx-auto leading-relaxed">
+                  {mantraSanskritDisplay}
+                </p>
               </div>
-              <p className="text-xs sm:text-sm font-serif text-dj-accent/80 max-w-md mx-auto leading-relaxed">
-                {mantraSanskritDisplay}
-              </p>
-            </div>
+            )}
 
             <div className="text-center text-[0.6875rem] text-dj-muted pointer-events-none">
               {tr(
@@ -2273,11 +2348,11 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
   if (isPhone) {
     return (
-      <div className="mx-auto max-w-2xl pb-4">
+      <MalaLookPage look={look}>
         {phoneBody}
         {toolScreen}
         {secOverlays}
-      </div>
+      </MalaLookPage>
     );
   }
 

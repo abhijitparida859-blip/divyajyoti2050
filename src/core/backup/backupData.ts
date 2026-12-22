@@ -59,6 +59,7 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
       'divyajyoti_chants',
       'divyajyoti_malas',
       'divyajyoti_mala_skin_v1',
+      'divyajyoti_mala_look_v1',
       'divyajyoti_sankalpa_name_v1',
       'divyajyoti_sankalpa_gotra_v1',
       'divyajyoti_anushthana_vows_v1',
