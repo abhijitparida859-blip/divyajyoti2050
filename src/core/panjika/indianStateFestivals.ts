@@ -209,7 +209,8 @@ function normalizeStateCandidate(raw?: string | null): string | null {
   return clean;
 }
 
-function resolveStateFromCoordinatesSync(lat?: number, lon?: number): string | null {
+/** State of the nearest district headquarters; null outside India. */
+export function resolveStateFromCoordinatesSync(lat?: number, lon?: number): string | null {
   if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)) {
     return null;
   }

@@ -4,6 +4,8 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      // Steps the pages use that Tailwind does not have: without them the colour is silently missing
+      opacity: { 12: '0.12', 18: '0.18', 82: '0.82', 88: '0.88', 92: '0.92', 94: '0.94', 96: '0.96' },
       colors: {
         cosmic: {
           950: '#060714', 900: '#0B0D21', 800: '#141738', 700: '#1F2454',

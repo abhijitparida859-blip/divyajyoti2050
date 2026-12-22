@@ -50,7 +50,8 @@ import {
   type TamilNallaNeramInfo,
 } from './regionalCalendars';
 
-import { isChaturmasDay, isPitruPakshaDay, samskaraWindows, type SamskaraKind, type SamskaraWindow } from './samskaraMuhurta';
+import { resolveStateFromCoordinatesSync } from './indianStateFestivals';
+import { isChaturmasDay, isPitruPakshaDay, keepsSimhasthaGuru, samskaraWindows, type SamskaraKind, type SamskaraWindow } from './samskaraMuhurta';
 
 export type { OdishaEclipseEvent, RegionalCalendarInfo, RegionalCalendarSystemId, TamilNallaNeramInfo };
 export {
@@ -2503,6 +2504,46 @@ export function calculateOdiaCalendarDay(
     }
   }
 
+  // Margasira observances of Odisha's own calendars (checked against a printed one of December 2026)
+  if (lunarMonthId === 'margasira' && !isAdhikaMasa) {
+    if (!isShukla && isTithiObservanceToday(24)) {
+      festivals.push({
+        id: 'kanji_anla_navami',
+        nameOr: 'କାଞ୍ଜିଅଁଳା ନବମୀ',
+        nameHi: 'कांजी आँवला नवमी',
+        nameEn: 'Kanji Anla Navami',
+        type: 'vrata',
+        descriptionOr: 'ପ୍ରଥମାଷ୍ଟମୀ ପରଦିନ, ମାର୍ଗଶୀର କୃଷ୍ଣ ନବମୀରେ କାଞ୍ଜି ଓ ଅଁଳା ଭୋଗ।',
+        descriptionHi: 'प्रथमाष्टमी के अगले दिन, मार्गशीर्ष कृष्ण नवमी को कांजी और आँवले का भोग।',
+        descriptionEn: 'The day after Prathamastami, Margasira Krishna Navami, with an offering of kanji and anla.'
+      });
+    }
+    if (!isShukla && isTithiObservanceToday(29)) {
+      festivals.push({
+        id: 'deva_dipabali',
+        nameOr: 'ଦେବ ଦୀପାବଳି ଆରମ୍ଭ (ଶ୍ରୀମନ୍ଦିର, ୩ ଦିନ)',
+        nameHi: 'देव दीपावली शुरू (श्रीमंदिर, ३ दिन)',
+        nameEn: 'Deva Dipabali begins (Srimandir, 3 days)',
+        type: 'puja',
+        descriptionOr: 'ମାର୍ଗଶୀର କୃଷ୍ଣ ଚତୁର୍ଦ୍ଦଶୀଠାରୁ ଶୁକ୍ଳ ପ୍ରତିପଦା ଯାଏ ଶ୍ରୀଜଗନ୍ନାଥ ପିତୃପୁରୁଷଙ୍କ ଶ୍ରାଦ୍ଧ ଦିଅନ୍ତି ଓ ମହାଦୀପ ଉଠେ।',
+        descriptionHi: 'मार्गशीर्ष कृष्ण चतुर्दशी से शुक्ल प्रतिपदा तक श्रीजगन्नाथ पूर्वजों का श्राद्ध करते हैं और महादीप उठता है।',
+        descriptionEn: 'From Margasira Krishna Chaturdashi to Shukla Pratipada Lord Jagannath offers shraddha to His forefathers and the Mahadipa is raised.'
+      });
+    }
+    if (isShukla && isTithiObservanceToday(6)) {
+      festivals.push({
+        id: 'odhana_shashthi',
+        nameOr: 'ଓଢ଼ଣ ଷଷ୍ଠୀ',
+        nameHi: 'ओढ़ण षष्ठी',
+        nameEn: 'Odhana Shashthi',
+        type: 'puja',
+        descriptionOr: 'ମାର୍ଗଶୀର ଶୁକ୍ଳ ଷଷ୍ଠୀଠାରୁ ବସନ୍ତ ପଞ୍ଚମୀ ଯାଏ ଶ୍ରୀମନ୍ଦିରରେ ଠାକୁରମାନଙ୍କୁ ଶୀତ ବସ୍ତ୍ର ଲାଗି ହୁଏ।',
+        descriptionHi: 'मार्गशीर्ष शुक्ल षष्ठी से बसंत पंचमी तक श्रीमंदिर में विग्रहों को शीत वस्त्र पहनाए जाते हैं।',
+        descriptionEn: 'From Margasira Shukla Shashthi until Basanta Panchami the deities of the Srimandir wear winter clothes.'
+      });
+    }
+  }
+
   // Pausha Festivals
   if (lunarMonthId === 'pausha') {
     if (isAmavasyaObservance) {
@@ -3713,6 +3754,7 @@ export function calculateMonthMuhurtas(
       isAdhikaMasa: !!dayInfo.isAdhikaMasa,
       isChaturmas: isChaturmasDay(amantaMonth, panjika.tithi.number),
       isPitruPaksha: isPitruPakshaDay(amantaMonth, panjika.tithi.number),
+      keepsSimhastha: keepsSimhasthaGuru(stateEn || resolveStateFromCoordinatesSync(lat, lon)),
       amantaMonth,
       lagnas: dayInfo.dailyLagnas?.map((l) => ({ sign: l.rashiIdx, from: midnight + l.startMinutes * 60000, to: midnight + l.endMinutes * 60000 }))
     });

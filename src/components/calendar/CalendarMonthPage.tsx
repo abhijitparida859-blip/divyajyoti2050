@@ -7,6 +7,7 @@ import React, { Suspense, lazy } from 'react';
 import type { ScenicLandscapeKind } from '../../core/social/scenicFramesCatalog';
 import { sceneForFestival, sceneForState } from '../../core/ui/regionalScenes';
 import { useI18n } from '../../localization/i18n';
+import { MoonPhase } from '../common/MoonPhase';
 import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
 import {
   cellTithiName,
@@ -26,13 +27,6 @@ import {
   type DayFilter,
   type MonthData,
 } from './calendarShared';
-
-/** Small moon with its lit part (no gradients: there can be many on a page). */
-export const MoonGlyph: React.FC<{ full: boolean; className?: string }> = ({ full, className }) => (
-  <svg viewBox="0 0 20 20" className={className} aria-hidden="true">
-    <circle cx="10" cy="10" r="8" fill={full ? '#fcd34d' : '#1e293b'} stroke={full ? '#d4a017' : '#94a3b8'} strokeWidth="1.6" />
-  </svg>
-);
 
 const colorOf = (id: DayFilter) => FILTERS.find((f) => f.id === id)?.color;
 
@@ -179,8 +173,9 @@ export const CalendarMonthPage: React.FC<Props> = React.memo(({ index, data, isO
         {names.length > 0 && (
           <span className="mt-0.5 hidden w-full text-xs font-semibold leading-tight text-dj-accent md:line-clamp-3">{compactLabel(names[0])}</span>
         )}
-        <span className="mt-auto flex h-2.5 items-center justify-center gap-0.5 md:absolute md:bottom-1 md:right-1.5">
-          {day && (day.isPurnima || day.isAmavasya) && <MoonGlyph full={day.isPurnima} className="h-2.5 w-2.5" />}
+        <span className="mt-auto flex h-3.5 items-center justify-center gap-0.5 md:absolute md:bottom-1 md:right-1.5">
+          {/* The Moon of that Tithi, a little larger on Purnima and Amavasya */}
+          {day && <MoonPhase tithi={day.panjika.tithi.number} size={day.isPurnima || day.isAmavasya ? 14 : 12} lit="#fcd34d" dark="#334155" ring={isToday ? '#ffffff' : '#94a3b8'} />}
           {day &&
             (filter === 'all'
               ? dotsOf(day, isOdisha)

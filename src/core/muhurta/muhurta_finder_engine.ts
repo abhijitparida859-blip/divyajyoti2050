@@ -11,7 +11,8 @@ import {
   isDateCarrier,
   istInstantFromMinutes,
 } from '../astronomy/istTime';
-import { isChaturmasDay, isPitruPakshaDay, lunarMonthAt, samskaraWindows, type SamskaraKind, type SamskaraWindow } from '../panjika/samskaraMuhurta';
+import { resolveStateFromCoordinatesSync } from '../panjika/indianStateFestivals';
+import { isChaturmasDay, isPitruPakshaDay, keepsSimhasthaGuru, lunarMonthAt, samskaraWindows, type SamskaraKind, type SamskaraWindow } from '../panjika/samskaraMuhurta';
 import { calculateMuhurtas } from '../panjika/muhurta';
 import { calculateChoghadiya, calculateDailyLagnas } from '../panjika/odia_calendar_engine';
 import { TITHI_NAMES_TRILINGUAL, NAKSHATRA_NAMES_TRILINGUAL } from '../jataka/jataka_localization';
@@ -218,6 +219,7 @@ export function ceremonyWindow(kind: SamskaraKind, dayCivil: { year: number; mon
     isAdhikaMasa: month.isAdhikaMasa,
     isChaturmas: isChaturmasDay(month.amantaMonth, month.tithi),
     isPitruPaksha: isPitruPakshaDay(month.amantaMonth, month.tithi),
+    keepsSimhastha: keepsSimhasthaGuru(resolveStateFromCoordinatesSync(lat, lon)),
     amantaMonth: month.amantaMonth,
     lagnas: needsLagna
       ? calculateDailyLagnas(carrier, lat, lon, parseClockMinutes(sun.sunrise)).map((l) => ({ sign: l.rashiIdx, from: midnight + l.startMinutes * 60000, to: midnight + l.endMinutes * 60000 }))

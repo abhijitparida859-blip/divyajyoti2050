@@ -49,6 +49,7 @@ import { CalendarDayCard } from './CalendarDayCard';
 import { CalendarDayRows, daysFrom, type DayRow } from './CalendarDayRows';
 import { CalendarMonthPage } from './CalendarMonthPage';
 import { CalendarPageTurner, type CalendarPageTurnerHandle } from './CalendarPageTurner';
+import { useTileFacts } from './calendarTileFacts';
 import { CelestialTithiOrbStage3D } from './CelestialPanchangaStage3D';
 import { cardClass, Chips, rowButtonClass, SearchBox, Segments, Stepper } from './calendarUi';
 import { paranaOfDay } from '../../core/panjika/ekadashiParana';
@@ -90,16 +91,16 @@ type TileId = Exclude<CalendarScreenId, 'moon'> | 'print';
 type ViewMode = 'month' | 'week' | 'list';
 type PujaPart = 'sankalpa' | 'samagri' | 'stotra';
 
-export const CALENDAR_TILES: ReadonlyArray<{ id: TileId; icon: SevaIconId; label: Tri; odishaOnly?: boolean }> = [
-  { id: 'year', icon: 'festivals', label: { or: 'ବର୍ଷର ପର୍ବ', hi: 'साल के पर्व', en: 'Festivals of the year' } },
-  { id: 'muhurta', icon: 'muhurat', label: { or: 'ବିବାହ, ଗାଡ଼ି ଓ ଶୁଭ ଦିନ', hi: 'विवाह, वाहन व शुभ दिन', en: 'Wedding & good days' } },
-  { id: 'eclipse', icon: 'eclipse', label: { or: 'ଗ୍ରହଣ', hi: 'ग्रहण', en: 'Eclipses' } },
-  { id: 'family', icon: 'family', label: { or: 'ପରିବାରର ତିଥି', hi: 'परिवार की तिथि', en: 'Family Tithi dates' } },
-  { id: 'puja', icon: 'puja', label: { or: 'ପୂଜା ସହାୟକ', hi: 'पूजा गाइड', en: 'Puja guide' } },
-  { id: 'srimandir', icon: 'temple', label: { or: 'ଶ୍ରୀମନ୍ଦିର', hi: 'श्रीमंदिर', en: 'Srimandir' }, odishaOnly: true },
-  { id: 'ghata', icon: 'shield', label: { or: 'ଘାତ ଚକ୍ର', hi: 'घात चक्र', en: 'Ghata Chakra' } },
-  { id: 'greeting', icon: 'status', label: SHUBH_SANDESH_NAME },
-  { id: 'print', icon: 'print', label: { or: 'କ୍ୟାଲେଣ୍ଡର ଛାପନ୍ତୁ', hi: 'कैलेंडर छापें', en: 'Print calendar' } },
+export const CALENDAR_TILES: ReadonlyArray<{ id: TileId; tone: string; icon: SevaIconId; label: Tri; odishaOnly?: boolean }> = [
+  { id: 'year', tone: 'warm', icon: 'festivals', label: { or: 'ବର୍ଷର ପର୍ବ', hi: 'साल के पर्व', en: 'Festivals of the year' } },
+  { id: 'muhurta', tone: 'good', icon: 'muhurat', label: { or: 'ବିବାହ, ଗାଡ଼ି ଓ ଶୁଭ ଦିନ', hi: 'विवाह, वाहन व शुभ दिन', en: 'Wedding & good days' } },
+  { id: 'eclipse', tone: 'plum', icon: 'eclipse', label: { or: 'ଗ୍ରହଣ', hi: 'ग्रहण', en: 'Eclipses' } },
+  { id: 'family', tone: 'info', icon: 'family', label: { or: 'ପରିବାରର ତିଥି', hi: 'परिवार की तिथि', en: 'Family Tithi dates' } },
+  { id: 'puja', tone: 'accent', icon: 'puja', label: { or: 'ପୂଜା ସହାୟକ', hi: 'पूजा गाइड', en: 'Puja guide' } },
+  { id: 'srimandir', tone: 'warm', icon: 'temple', label: { or: 'ଶ୍ରୀମନ୍ଦିର', hi: 'श्रीमंदिर', en: 'Srimandir' }, odishaOnly: true },
+  { id: 'ghata', tone: 'bad', icon: 'shield', label: { or: 'ଘାତ ଚକ୍ର', hi: 'घात चक्र', en: 'Ghata Chakra' } },
+  { id: 'greeting', tone: 'info', icon: 'status', label: SHUBH_SANDESH_NAME },
+  { id: 'print', tone: 'accent', icon: 'print', label: { or: 'କ୍ୟାଲେଣ୍ଡର ଛାପନ୍ତୁ', hi: 'कैलेंडर छापें', en: 'Print calendar' } },
 ];
 
 const param = (name: string): string | null =>
@@ -357,6 +358,7 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
       : [];
 
   const monthTitle = `${MONTH_NAMES[language][month]} ${formatNumber(year)}`;
+  const tileFacts = useTileFacts({ place, isOdisha, today, now: monthAt(todayIndex), next: monthAt(todayIndex + 1), picked: info });
   const filterItems = useMemo(
     () => [
       { id: 'all' as DayFilter, label: L('ସବୁ', 'सभी', 'All') },
@@ -579,19 +581,22 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
               {L('କ୍ୟାଲେଣ୍ଡରର ଆଉ ସବୁ', 'कैलेंडर में और भी', 'More in the calendar')}
               <TwinkleStars seed={47} />
             </h3>
-            <nav data-testid="calendar-tiles" aria-label={L('କ୍ୟାଲେଣ୍ଡରର ସବୁ ବିଷୟ', 'कैलेंडर की सभी चीज़ें', 'Everything in the Calendar')} className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2">
+            <nav data-testid="calendar-tiles" aria-label={L('କ୍ୟାଲେଣ୍ଡରର ସବୁ ବିଷୟ', 'कैलेंडर की सभी चीज़ें', 'Everything in the Calendar')} className="grid grid-cols-[repeat(auto-fill,minmax(min(5.25rem,29%),1fr))] gap-2">
               {CALENDAR_TILES.filter((t) => isOdisha || !t.odishaOnly).map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   data-testid={`calendar-tile-${t.id}`}
                   onClick={() => openTile(t.id)}
-                  className="flex min-h-[5.5rem] flex-col items-center gap-1.5 rounded-2xl border border-dj-line bg-dj-surface px-1 py-2 text-center text-dj-text shadow-sm cursor-pointer active:scale-[0.97]"
+                  className={`dj-hub-card dj-tone-${t.tone} dj-3d-press flex min-h-[6.75rem] min-w-0 flex-col items-center gap-1 rounded-2xl border px-1.5 py-2 text-center text-dj-text cursor-pointer`}
                 >
-                  <span className="rounded-xl bg-[#fff1d6] p-1.5">
+                  <span className="rounded-xl bg-[#fff1d6] p-1 shadow-sm">
                     <SevaIcon id={t.icon} className="h-8 w-8" />
                   </span>
-                  <span className="max-w-full break-words text-xs font-semibold leading-tight">{t.label[language]}</span>
+                  <span className="max-w-full break-words text-xs font-bold leading-tight">{t.label[language]}</span>
+                  {tileFacts[t.id] && (
+                    <span data-testid={`calendar-tile-fact-${t.id}`} className="mt-auto line-clamp-3 max-w-full break-words text-[0.6875rem] leading-tight text-dj-muted">{tileFacts[t.id]}</span>
+                  )}
                 </button>
               ))}
             </nav>

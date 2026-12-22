@@ -122,7 +122,7 @@ describe('Print calendar', () => {
     store.set('divyajyoti_lang', 'hi');
     const render = () => renderToStaticMarkup(<I18nProvider><CalendarPrintStudio onClose={() => {}} /></I18nProvider>);
     const html = render();
-    for (const id of ['print-studio', 'print-preview', 'print-owner-card', 'print-design-picture', 'print-design-big', 'print-design-daily', 'print-design-table', 'print-place', 'print-save', 'print-share', 'print-now', 'print-sample-stamp']) {
+    for (const id of ['print-studio', 'print-preview', 'print-owner-card', 'print-design-picture', 'print-design-big', 'print-design-daily', 'print-design-agent', 'print-design-regional', 'print-place', 'print-save', 'print-share', 'print-now', 'print-sample-stamp']) {
       expect(html, id).toContain(`data-testid="${id}"`);
     }
     expect(html).not.toContain('print-sell-note');

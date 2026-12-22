@@ -51,17 +51,6 @@ const cells = (color: string, x: number, y: number, w: number, h: number, c: num
 
 /** Small drawing of a design, in the chosen colour. */
 export const DesignSketch: React.FC<{ id: PrintDesignId; color: string }> = ({ id, color }) => {
-  if (id === 'table') {
-    return (
-      <svg viewBox="0 0 59 42" className="my-2 h-[3rem] w-[4.25rem]" aria-hidden="true">
-        <rect x="0.5" y="0.5" width="58" height="41" rx="2.5" fill="#fff" stroke={color} />
-        <path d="M4 4.5h51M4 7.5h51M4 10.5h30" stroke={color} strokeWidth="1" opacity=".6" />
-        {cells(color, 3, 13, 39, 22, 7, 5)}
-        <path d="M44.5 15h11M44.5 18.5h11M44.5 22h8M44.5 25.500h11M44.5 29h9M44.5 32.500h11" stroke={color} strokeWidth=".9" opacity=".6" />
-        <rect x="3" y="36" width="53" height="3.500" rx="1" fill={color} />
-      </svg>
-    );
-  }
   return (
     <svg viewBox="0 0 42 59" className="h-[4.25rem] w-[3rem]" aria-hidden="true">
       <rect x="0.5" y="0.5" width="41" height="58" rx="2.5" fill="#fff" stroke={color} />
@@ -77,6 +66,18 @@ export const DesignSketch: React.FC<{ id: PrintDesignId; color: string }> = ({ i
           <rect x="4" y="46" width="20" height="8" rx="1" fill="none" stroke={color} strokeWidth=".7" />
           <path d="M5.5 48.5h17M5.5 51h17" stroke={color} strokeWidth=".6" opacity=".6" />
           <rect x="26" y="46" width="12" height="8" rx="1" fill={color} opacity=".25" />
+        </>
+      )}
+      {id === 'agent' && (
+        <>
+          <rect x="2.500" y="2.500" width="37" height="9" rx="1.500" fill={color} />
+          <path d="M11 6h20M14 9h14" stroke="#ffdc73" strokeWidth="1.400" />
+          <rect x="2.500" y="13" width="37" height="6" rx="1" fill="#f6c667" />
+          {[0, 1, 2, 3, 4, 5, 6].map((r) => (
+            <rect key={r} x="2.500" y={21 + r * 4} width="4.500" height="3.200" rx=".6" fill={color} />
+          ))}
+          {cells(color, 8, 20.5, 22, 28, 5, 7)}
+          <rect x="31" y="21" width="8.500" height="27" rx="1" fill="#fff3c9" stroke={color} strokeWidth=".6" />
         </>
       )}
       {id === 'picture' && (

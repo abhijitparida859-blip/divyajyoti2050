@@ -437,13 +437,13 @@ export const CelestialTithiOrbStage3D: React.FC<{
               <span className={`w-1.5 h-1.5 rounded-full ${isToday ? 'bg-cyan-300 animate-ping' : 'bg-amber-400'}`} />
               <span>
                 {isToday
-                  ? (language === 'or' ? 'ଆଜିର ଜୀବନ୍ତ ପଞ୍ଚାଙ୍ଗ' : language === 'hi' ? 'आज का जीवंत पंचांग' : 'Live Today')
-                  : (language === 'or' ? 'ସୂର୍ଯ୍ୟୋଦୟ ସ୍ତରୀୟ ଗଣନା' : language === 'hi' ? 'सूर्योदय आधारित गणना' : 'Sunrise Anchored')}
+                  ? (language === 'or' ? 'ଏବେ' : language === 'hi' ? 'अभी' : 'Now')
+                  : (language === 'or' ? 'ସୂର୍ଯ୍ୟୋଦୟ ସମୟର' : language === 'hi' ? 'सूर्योदय के समय' : 'At sunrise')}
               </span>
             </span>
 
             <span className={`text-[0.6875rem] font-bold px-2 py-0.5 rounded-full border ${yogaBadgeClass}`}>
-              {yogaLabel} • {yogaQuality}
+              {language === 'or' ? 'ଯୋଗ' : language === 'hi' ? 'योग' : 'Yoga'}: {yogaLabel} ({yogaQuality})
             </span>
           </div>
 
@@ -470,7 +470,7 @@ export const CelestialTithiOrbStage3D: React.FC<{
 
           <div className="grid grid-cols-3 gap-1.5 text-[0.6875rem]">
             <div className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 shadow-inner">
-              <span className="text-slate-400 block text-[9px]">
+              <span className="text-slate-400 block text-[0.6875rem]">
                 {language === 'or' ? 'ଚନ୍ଦ୍ର କଳା' : language === 'hi' ? 'चंद्र कला' : 'Lunar Kala'}
               </span>
               <span className="text-amber-300 font-black">
@@ -478,13 +478,13 @@ export const CelestialTithiOrbStage3D: React.FC<{
               </span>
             </div>
             <div className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 shadow-inner">
-              <span className="text-slate-400 block text-[9px]">
+              <span className="text-slate-400 block text-[0.6875rem]">
                 {language === 'or' ? 'ଜ୍ୟୋତ୍ସ୍ନା' : language === 'hi' ? 'चंद्र प्रकाश' : 'Illumination'}
               </span>
               <span className="text-cyan-300 font-black">{formatNumber(illumPct)}%</span>
             </div>
             <div className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 shadow-inner">
-              <span className="text-slate-400 block text-[9px]">
+              <span className="text-slate-400 block text-[0.6875rem]">
                 {language === 'or' ? 'ତିଥି ଭୋଗ' : language === 'hi' ? 'तिथि प्रगति' : 'Elapsed'}
               </span>
               <span className="text-emerald-300 font-black">{formatNumber(tithiPct)}%</span>

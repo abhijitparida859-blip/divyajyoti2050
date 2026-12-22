@@ -46,7 +46,10 @@ describe('State style print page', () => {
         const text = html.replace(/<[^>]+>/g, ' ');
         expect(text, stateEn).not.toMatch(/undefined|NaN|null/);
         if (lang === 'en') expect(text, `${stateEn} en`).not.toMatch(/[ऀ-ॿ଀-୿]/);
+        // The page is left alone by the screen's script guard (a shop's Hindi name stays as typed), so no Hindi may slip in
+        if (lang === 'or') expect(text, `${stateEn} or`).not.toMatch(/[ऄ-ह]/);
         if (lang === 'hi') expect(text, `${stateEn} hi`).not.toMatch(/[଀-୿]/);
+        expect(html).toContain('data-no-translit="true"');
         expect(html).toContain(`data-print-style="${style.id}"`);
         if (style.bottom === 'kaal') expect(m.kaal).toHaveLength(7);
         if (style.bottom === 'choghadiya') expect(m.chogha.every((r) => r.slots.length === 8)).toBe(true);

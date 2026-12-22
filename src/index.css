@@ -1590,7 +1590,6 @@ html.dj-lens-hold, html.dj-lens-hold * { -webkit-user-select: none !important; u
   body:has(.dj-print-sheets) > *:not(.dj-print-sheets) { display: none !important; }
   .dj-print-sheets { display: block !important; }
   .dj-print-sheets img { display: block; width: 210mm; height: 296.5mm; break-after: page; break-inside: avoid; }
-  .dj-print-sheets.dj-print-wide img { width: 297mm; height: 209.5mm; }
   .dj-print-sheets img:last-child { break-after: auto; }
 }
 

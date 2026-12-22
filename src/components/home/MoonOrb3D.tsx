@@ -380,7 +380,7 @@ export const MoonOrb3D: React.FC<Props> = ({
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full border border-dj-info/35 bg-dj-info/10 px-2 py-0.5 text-xs font-semibold text-dj-info">
-              <span>{L('ଉଦୟ', 'सूर्योदय', 'Sunrise')} {formatTime(liveLunarState.istTimeStr)}</span>
+              <span>{L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')} {formatTime(liveLunarState.istTimeStr)}</span>
             </span>
           )}
           <span className="rounded-full border border-dj-line bg-dj-surface-2 px-2 py-0.5 text-xs font-semibold text-dj-text">

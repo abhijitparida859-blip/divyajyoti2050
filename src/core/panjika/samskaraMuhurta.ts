@@ -10,6 +10,11 @@
 //  First rice and Vidyarambha were tried the same way (Dec 2026) and left out: on days not used to
 //  find the rules, several of ours were not in its list. Upanayana, business and Bhoomi Puja keep the
 //  common almanac rules: no published list of their days could be compared.
+//  Guru in Simha (Simhastha): Muhurta Chintamani, Shubhashubha 51, leaves out the whole stay for
+//  weddings and Upanayana in Kalinga, except with the Sun in Mesha (Dharmasindhu). Applied to Odisha,
+//  where the local calendars keep it: a printed one has "Vivah, Brata: none" in December 2026, and the
+//  2027 Odia list has no wedding before 28 January (Guru leaves Simha on the 25th) nor after 26 June.
+//  The verse names Gauda and Gurjara too; no local list was found for them, so they are not changed.
 // ============================================================================
 import { getLahiriAyanamsha } from '../astronomy/ayanamsha';
 import { calculatePlanetaryPositions, normalizeDegrees } from '../astronomy/ephemeris';
@@ -232,6 +237,8 @@ export interface SamskaraDay {
   amantaMonth: number;
   /** Pitru Paksha: the dark half of Bhadrapada (Amavasya to Amavasya month). */
   isPitruPaksha?: boolean;
+  /** The place keeps the Simhastha rule (`keepsSimhasthaGuru`). */
+  keepsSimhastha?: boolean;
   /** Rising signs of the day, epoch ms. Without them the ceremonies that need a Lagna have no window. */
   lagnas?: ReadonlyArray<{ sign: number; from: number; to: number }>;
 }
@@ -263,6 +270,14 @@ export function lunarMonthAt(ms: number): { amantaMonth: number; isAdhikaMasa: b
   return { amantaMonth: before, isAdhikaMasa: before === after, tithi: Math.floor(now.e / 12) + 1 };
 }
 
+/** States whose own almanacs give no wedding or Upanayana day while Guru stands in Simha. */
+export const keepsSimhasthaGuru = (stateEn: string | null | undefined): boolean => stateEn === 'Odisha';
+/** Guru in Simha, and the Sun not in Mesha (which lifts the rule). */
+export function isSimhasthaGuru(ms: number): boolean {
+  const p = calculatePlanetaryPositions(new Date(ms));
+  return Math.floor(normalizeDegrees(p.jupiter) / 30) === 4 && Math.floor(normalizeDegrees(p.sun) / 30) !== 0;
+}
+
 /** The good windows of one day; null for a kind of work that has none. */
 export function samskaraWindows(day: SamskaraDay): Record<SamskaraKind, SamskaraWindow | null> {
   const a = calculatePlanetaryPositions(new Date(day.sunrise));
@@ -271,6 +286,7 @@ export function samskaraWindows(day: SamskaraDay): Record<SamskaraKind, Samskara
   const signBefore = Math.floor(normalizeDegrees(a.sun - 0.25) / 30);
   const signAfter = Math.floor(normalizeDegrees(a.sun + 0.85) / 30);
   const visible = areGuruShukraVisible(day.sunrise);
+  const simhastha = Boolean(day.keepsSimhastha) && (isSimhasthaGuru(day.sunrise) || isSimhasthaGuru(day.nextSunrise));
   const ayanamsha = getLahiriAyanamsha(day.sunrise / DAY_MS + 2440587.5);
 
   // Sun and Moon at sunrise, midway and next sunrise; a parabola through them is good to a few arc seconds.
@@ -342,6 +358,7 @@ export function samskaraWindows(day: SamskaraDay): Record<SamskaraKind, Samskara
   const find = (rule: Rule): SamskaraWindow | null => {
     if (!rule.weekdays.has(day.weekday) || (rule.guruShukra && !visible)) return null;
     if (!rule.season(day, signBefore, signAfter)) return null;
+    if (simhastha && (rule === RULES.vivaha || rule === RULES.bratopanayana)) return null;
     // The month changes during the day: the new one has not been checked.
     if (rule === RULES.gruhapravesha && stateAt(0).tithi === 30) return null;
     const end = rule.beforeAparahna ? Math.round(daySteps * 0.6) : rule.dayOnly ? daySteps : steps;

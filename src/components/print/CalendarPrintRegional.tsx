@@ -3,7 +3,7 @@
 // the border motifs are drawn here by the app and copy no printer's design.
 import React from 'react';
 import {
-  EDGE, GAP, NameBand, Names, PAGE_H, PAGE_W, PICTURE_BOX, Source, bandSpace, fitLine, page, paperTextWidth, tri, type MonthPageProps,
+  EDGE, FestColumns, GAP, NameBand, Names, PAGE_H, PAGE_W, PICTURE_BOX, Source, bandSpace, fitLine, fitNames, page, paperTextWidth, tri, wrapLines, type MonthPageProps,
 } from './CalendarPrintPages';
 import { ArchPicture, DATE_FONT, FAMILY_COLOR, HouseMark, Heart, Kalash, Leaf, MiniMonthBox, MoonPhase, Star, SunMark, weekdayLetters } from './CalendarPrintArt';
 import { defaultShow, printWeeks, type PrintDay, type PrintInk, type PrintLang, type PrintMonth, type PrintShow, type PrintStyle, type PrintStyleId } from './calendarPrint';
@@ -99,45 +99,54 @@ export const Motif: React.FC<{ id: PrintStyleId; w: number; h: number; ink: Prin
 const SANKRANTI = /sankranti|sangrand|संक्रांति|संगरांद|ସଂକ୍ରାନ୍ତି|ସଂଗ୍ରାନ୍ଦ/i;
 /** Styles that read the Nakshatra first (South India). */
 const STAR_FIRST: ReadonlySet<PrintStyleId> = new Set(['tamil', 'kerala', 'deccan']);
-const LINE = 13;
+/** Height of a Tithi / Nakshatra line: as large as the row of this month allows, the same in every box. */
+const lineFor = (room: number, lines: number) => (lines <= 1 ? (room >= 92 ? 17 : room >= 82 ? 15 : 13) : lines === 2 ? (room >= 100 ? 15 : 13) : 13);
 
 const RegionalCell: React.FC<{ d: PrintDay; style: PrintStyle; show: PrintShow; ink: PrintInk; lang: PrintLang; room: number; width: number }> = ({ d, style, show, ink, lang, room, width }) => {
   // The North Indian wall calendar is read from across the room: its dates are the largest
   const big = style.id === 'north' && room >= 80;
-  const top = big ? 42 : 36;
+  // A month of six weeks above a shop's band has low boxes: a smaller date there
+  const low = room < 86;
+  const top = big ? 42 : low ? 30 : 36;
   const red = d.wd === 0 || Boolean(d.holidayName);
   const round = style.id === 'tamil' || style.id === 'kerala';
   const box = style.solarBox && d.regional;
-  const ribbon = show.fest && d.holidayName ? 15 : 0;
   const marks = [
     show.wedding && d.wedding && <Kalash key="k" size={14} color={ink.gold} />,
     show.wedding && d.housewarming && <HouseMark key="h" size={12} color={ink.main} />,
     show.fest && d.ekadashi && <Leaf key="l" size={12} />,
   ].filter(Boolean);
-  const newMonth = style.solarBox && d.newMonth && !d.names.some((n) => SANKRANTI.test(n)) ? tri(lang, `${d.newMonth} ଆରମ୍ଭ`, `${d.newMonth} शुरू`, `${d.newMonth} begins`) : '';
+  const newMonth = !low && style.solarBox && d.newMonth && !d.names.some((n) => SANKRANTI.test(n)) ? tri(lang, `${d.newMonth} ଆରମ୍ଭ`, `${d.newMonth} शुरू`, `${d.newMonth} begins`) : '';
   const info: { key: string; node: React.ReactNode; color: string; weight: number; text: string }[] = [];
   const tithi = show.tithi && { key: 't', node: null, color: '#4a3426', weight: 600, text: d.tithi };
   const star = show.nakshatra && { key: 'n', node: <Star size={9} color={STAR_BLUE} />, color: STAR_BLUE, weight: 700, text: d.nakshatra };
   for (const x of STAR_FIRST.has(style.id) ? [star, tithi] : [tithi, star]) if (x) info.push(x);
   if (show.sun && d.sunrise) info.push({ key: 's', node: <SunMark size={9} />, color: '#7a4a10', weight: 500, text: `${d.sunrise}–${d.sunset}` });
   if (show.rahu && d.rahu) info.push({ key: 'r', node: null, color: '#8a3b12', weight: 500, text: `${tri(lang, 'ରାହୁ', 'राहु', 'Rahu')} ${d.rahu}` });
+  const LINE = lineFor(room, info.length);
   const family = show.family ? d.family : [];
+  // The public holiday's ribbon: as many lines as its name needs and the box has room for
+  const free = room - top - (newMonth ? 12 : 0) - info.length * LINE - (family.length ? LINE : 0);
+  const ribbonFits = show.fest && d.holidayName ? [15, 26, 37].filter((h, i) => i === 0 || h <= free + 1).map((h) => fitNames([d.holidayName], width + 4, h - 2, 10.5, 8.5)) : [];
+  const ribbonText = ribbonFits.find((f) => f.text === d.holidayName && wrapLines(f.text, (width + 4) * 0.92, f.size, 700) <= f.lines) ?? ribbonFits[ribbonFits.length - 1];
+  const ribbonLh = ribbonText ? Math.round(ribbonText.size * 1.28) : 0;
+  const ribbon = ribbonText ? Math.min(ribbonText.lines, wrapLines(ribbonText.text, (width + 4) * 0.92, ribbonText.size, 700)) * ribbonLh + 2 : 0;
   const names = show.fest ? d.names.filter((n) => !ribbon || n !== d.holidayName) : [];
-  const nameSize = room >= 84 ? 10.5 : 10;
+  const nameSize = room >= 92 ? 12.5 : room >= 84 ? 11 : 10;
   const nameLh = Math.round(nameSize * 1.28);
   const used = top + (newMonth ? 12 : 0) + info.length * LINE + (family.length ? LINE : 0) + ribbon + (marks.length ? 13 : 0);
   const nameLines = Math.floor((room - used) / nameLh);
   const line = (x: (typeof info)[number]) => (
-    <div key={x.key} style={{ display: 'flex', alignItems: 'center', gap: 2, height: LINE, lineHeight: `${LINE}px`, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+    <div key={x.key} style={{ display: 'flex', alignItems: 'center', gap: 2, height: LINE, lineHeight: `${LINE}px`, whiteSpace: 'nowrap' }}>
       {x.node}
-      <span style={{ fontSize: fitLine(x.text, width - (x.node ? 11 : 0), 11, 8, x.weight), fontWeight: x.weight, color: x.color }}>{x.text}</span>
+      <span style={{ fontSize: fitLine(x.text, width - (x.node ? 11 : 0), LINE - 2, 8, x.weight), fontWeight: x.weight, color: x.color }}>{x.text}</span>
     </div>
   );
   return (
     <>
       <div style={{ display: 'flex', height: top, gap: 3 }}>
-        <div style={{ fontFamily: DATE_FONT, fontSize: big ? 40 : 33, lineHeight: `${top}px`, fontWeight: 800, color: red ? ink.red : ink.text }}>{d.num}</div>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, paddingTop: 2 }}>
+        <div style={{ fontFamily: DATE_FONT, fontSize: big ? 40 : low ? 28 : 33, lineHeight: `${top}px`, fontWeight: 800, color: red ? ink.red : ink.text }}>{d.num}</div>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: low ? 'row-reverse' : 'column', alignItems: low ? 'flex-start' : 'flex-end', gap: low ? 4 : 2, paddingTop: 2 }}>
           {box &&
             (round ? (
               <div style={{ width: 24, height: 24, borderRadius: 12, lineHeight: '24px', textAlign: 'center', fontSize: d.regional.length > 1 ? 11.5 : 13, fontWeight: 800, color: '#ffe9b0', background: d.newMonth ? ink.gold : ink.main }}>{d.regional}</div>
@@ -153,7 +162,7 @@ const RegionalCell: React.FC<{ d: PrintDay; style: PrintStyle; show: PrintShow; 
       {nameLines > 0 && names.length > 0 && <Names names={names} lines={nameLines} size={nameSize} width={width} color={ink.red} />}
       {marks.length > 0 && <div style={{ position: 'absolute', right: 3, bottom: ribbon + 2, display: 'flex', gap: 2 }}>{marks}</div>}
       {ribbon > 0 && (
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: ribbon, lineHeight: `${ribbon}px`, background: ink.red, color: '#ffffff', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', fontWeight: 700, fontSize: fitLine(d.holidayName, width + 6, 10, 7, 700) }}>{d.holidayName}</div>
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: ribbon, lineHeight: `${ribbonLh}px`, padding: '1px 2px', boxSizing: 'border-box', background: ink.red, color: '#ffffff', textAlign: 'center', overflow: 'hidden', fontWeight: 700, fontSize: ribbonText?.size }}>{ribbonText?.text}</div>
       )}
     </>
   );
@@ -170,35 +179,12 @@ const box = (ink: PrintInk, width: number, height: number): React.CSSProperties 
 
 /** Festivals of the month; a name that comes back every week is written once with its dates. */
 export const FestBox: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; width: number; height: number; legend?: string[] }> = ({ m, ink, lang, width, height, legend = [] }) => {
-  const rowH = 15;
-  const rows = Math.max(1, Math.floor((height - 8 - 21 - legend.length * 13) / rowH));
-  const all = m.festGroups;
-  const two = all.length > rows;
-  const cap = rows * (two ? 2 : 1);
-  const shown = all.length > cap ? all.slice(0, cap - 1) : all;
-  const more = all.length - shown.length;
-  const cols = two ? [shown.slice(0, rows), shown.slice(rows)] : [shown];
-  const colW = (width - 18 - (two ? 8 : 0)) / cols.length;
+  const listH = height - 8 - 21 - 3 - legend.length * 13;
   return (
     <div data-print-part="festivals" style={box(ink, width, height)}>
       <BoxTitle icon={<SunMark size={13} color={ink.main} />} ink={ink}>{tri(lang, 'ଏହି ମାସର ପର୍ବ', 'इस महीने के पर्व', 'Festivals this month')}</BoxTitle>
-      <div style={{ display: 'flex', gap: 8 }}>
-        {cols.map((c, i) => (
-          <div key={i} style={{ width: colW }}>
-            {c.map((f, j) => {
-              const numW = Math.min(colW * 0.42, Math.max(20, paperTextWidth(f.nums, 10.5, 800) + 4));
-              return (
-                <div key={j} style={{ display: 'flex', height: rowH, lineHeight: `${rowH}px`, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                  <span style={{ width: numW, flexShrink: 0, fontWeight: 800, color: ink.main, fontSize: fitLine(f.nums, numW - 3, 10.5, 7.5, 800) }}>{f.nums}</span>
-                  <span style={{ flex: 1, minWidth: 0, color: f.holiday ? ink.red : ink.text, fontWeight: f.holiday ? 700 : 500, fontSize: fitLine(f.text, colW - numW - 2, 10.5, 7.5, f.holiday ? 700 : 500) }}>{f.text}</span>
-                </div>
-              );
-            })}
-            {more > 0 && i === cols.length - 1 && (
-              <div style={{ height: rowH, lineHeight: `${rowH}px`, fontSize: 10, fontWeight: 700, color: ink.main }}>{tri(lang, `ଆଉ ${m.partNums[0] && more}ଟି ଦିନରେ ଅଛି`, `और ${more}: दिन के खाने में`, `${more} more: see the day boxes`)}</div>
-            )}
-          </div>
-        ))}
+      <div style={{ height: listH, overflow: 'hidden' }}>
+        <FestColumns groups={m.festGroups} ink={ink} lang={lang} num={m.numOf} width={width - 19} height={listH} />
       </div>
       {legend.map((l) => (
         <div key={l} style={{ height: 13, lineHeight: '13px', fontSize: 9.5, color: '#6b4a2a', whiteSpace: 'nowrap', overflow: 'hidden' }}>{l}</div>
@@ -272,7 +258,7 @@ const ThreeBoxes: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; fact
   );
 };
 
-const KaalTable: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; width: number; height: number }> = ({ m, ink, lang, width, height }) => {
+export const KaalTable: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; width: number; height: number }> = ({ m, ink, lang, width, height }) => {
   const headH = 18;
   const rowH = Math.floor((height - headH - 4) / 7);
   const dayW = 84;
@@ -298,21 +284,21 @@ const KaalTable: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; width
 };
 
 const NATURE_COLOR = { shubh: '#15703f', ashubh: '#b91c1c', char: '#1e3a8a' } as const;
-const ChoghaTable: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; width: number; height: number }> = ({ m, ink, lang, width, height }) => {
+export const ChoghaTable: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; width: number; height: number }> = ({ m, ink, lang, width, height }) => {
   const headH = 30;
   const noteH = 13;
   const rowH = Math.floor((height - headH - noteH - 4) / 7);
-  const dayW = 70;
+  const dayW = width < 500 ? 54 : 70;
   const colW = (width - dayW - 4) / 8;
   const times = m.choghaTimes;
   return (
     <div data-print-part="choghadiya" style={{ width, height, flexShrink: 0, boxSizing: 'border-box', border: `1.5px solid ${ink.main}`, borderRadius: 10, overflow: 'hidden', color: ink.text, background: '#ffffff' }}>
       <div style={{ display: 'flex', height: headH, background: ink.main, color: '#ffffff', textAlign: 'center' }}>
-        <div style={{ width: dayW, fontSize: 11, lineHeight: `${headH}px`, fontWeight: 800 }}>{tri(lang, 'ଚୌଘଡ଼ିଆ', 'चौघड़िया', 'Choghadiya')}</div>
+        <div style={{ width: dayW, fontSize: fitLine(tri(lang, 'ଚୌଘଡ଼ିଆ', 'चौघड़िया', 'Choghadiya'), dayW - 4, 11, 8, 800), lineHeight: `${headH}px`, fontWeight: 800, whiteSpace: 'nowrap' }}>{tri(lang, 'ଚୌଘଡ଼ିଆ', 'चौघड़िया', 'Choghadiya')}</div>
         {m.partNums.map((n, i) => (
           <div key={i} style={{ width: colW, overflow: 'hidden' }}>
             <div style={{ fontSize: 10, lineHeight: '14px', fontWeight: 800 }}>{n}</div>
-            <div style={{ fontSize: 9, lineHeight: '14px', color: '#ffe9b0', whiteSpace: 'nowrap' }}>{times?.starts[i] ?? ''}</div>
+            <div style={{ fontSize: fitLine(times?.starts[i] ?? '', colW - 3, 9, 8, 600), lineHeight: '14px', color: '#ffe9b0', whiteSpace: 'nowrap' }}>{times?.starts[i] ?? ''}</div>
           </div>
         ))}
       </div>
@@ -356,7 +342,7 @@ const FactsStrip: React.FC<{ facts: [string, string][]; ink: PrintInk; lang: Pri
   );
 };
 
-const NotesBox: React.FC<{ ink: PrintInk; lang: PrintLang; width: number; height: number }> = ({ ink, lang, width, height }) => {
+export const NotesBox: React.FC<{ ink: PrintInk; lang: PrintLang; width: number; height: number }> = ({ ink, lang, width, height }) => {
   const lines = Math.max(1, Math.floor((height - 18) / 18));
   return (
     <div data-print-part="notes" style={{ ...box(ink, width, height), padding: '3px 10px' }}>
@@ -397,28 +383,23 @@ function factsFor(style: PrintStyle, m: PrintMonth, lang: PrintLang): [string, s
 
 // ── The top of the page ─────────────────────────────────────────────────────
 const ARCH_W = 440;
-const Header: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; place: string; picture: string; height: number; brand: boolean }> = ({ m, ink, lang, place, picture, height, brand }) => {
+const Header: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; picture: string; height: number }> = ({ m, ink, lang, picture, height }) => {
   const w = INNER_W - ARCH_W - 12;
   const roomy = height >= 226;
   const big = m.local ? m.local.months[m.month] : m.monthName;
   const second = m.local ? `${m.monthName} ${m.yearNum}` : m.yearNum;
   const firstSolar = m.days.find((d) => d.newMonth);
   const solarNote = firstSolar ? tri(lang, `${firstSolar.newMonth} ${firstSolar.num}ରୁ`, `${firstSolar.newMonth} ${firstSolar.num} से`, `${firstSolar.newMonth} from ${firstSolar.num}`) : '';
-  const kick = height >= 240 && brand;
+  const airTop = height >= 240 ? 9 : 3;
   const spanLine = solarNote ? `${m.regionalSpan} · ${solarNote}` : m.regionalSpan;
-  const textH = (kick ? 15 : 0) + (roomy ? 52 : 44) + (roomy ? 36 : 30) + 17 + 15;
+  const textH = airTop + (roomy ? 52 : 44) + (roomy ? 36 : 30) + 17 + 15;
   const miniH = height - textH - 4;
   const letters = weekdayLetters(m.weekdays);
   const bigSize = fitLine(big, w, roomy ? 42 : 36, 22, 800);
   return (
     <div style={{ display: 'flex', gap: 12, height }}>
       <ArchPicture src={picture} width={ARCH_W} height={height} picW={PICTURE_BOX.regional.w} picH={PICTURE_BOX.regional.h} ink={ink} />
-      <div style={{ width: w, display: 'flex', flexDirection: 'column', gap: 0, overflow: 'hidden' }}>
-        {kick && (
-          <div style={{ height: 15, lineHeight: '15px', fontSize: 10.5, fontWeight: 700, color: ink.gold, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-            {tri(lang, `ଦିବ୍ୟଜ୍ୟୋତି ପାଞ୍ଜି · ${place}`, `दिव्यज्योति पंचांग · ${place}`, `DivyaJyoti Panchang · ${place}`)}
-          </div>
-        )}
+      <div style={{ width: w, paddingTop: airTop, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 0, overflow: 'hidden' }}>
         <div style={{ height: roomy ? 52 : 44, lineHeight: `${roomy ? 52 : 44}px`, fontFamily: DATE_FONT, fontSize: bigSize, fontWeight: 800, color: ink.main, whiteSpace: 'nowrap' }}>{big}</div>
         <div style={{ height: roomy ? 36 : 30, lineHeight: `${roomy ? 36 : 30}px`, fontFamily: DATE_FONT, fontSize: fitLine(second, w, roomy ? 32 : 26, 16, 800), fontWeight: 800, color: m.local ? ink.text : ink.gold, whiteSpace: 'nowrap' }}>{second}</div>
         <div style={{ height: 17, lineHeight: '17px', fontSize: fitLine(spanLine, w, 12.5, 8, 700), fontWeight: 700, color: ink.red, whiteSpace: 'nowrap', overflow: 'hidden' }}>{spanLine}</div>
@@ -484,10 +465,10 @@ export const RegionalPage: React.FC<MonthPageProps & { style: PrintStyle }> = ({
     </div>
   );
   return (
-    <div data-print-page="regional" data-print-style={style.id} style={{ ...page, padding: EDGE, color: ink.text }}>
+    <div data-no-translit="true" data-print-page="regional" data-print-style={style.id} style={{ ...page, padding: EDGE, color: ink.text }}>
       <div style={{ width: PAGE_W - EDGE * 2, height: PAGE_H - EDGE * 2, boxSizing: 'border-box', border: `${FRAME}px solid ${ink.main}`, borderRadius: 10, padding: PAD, display: 'flex', flexDirection: 'column', gap: GAP, overflow: 'hidden', background: PAPER, boxShadow: `inset 0 0 0 1.5px ${ink.gold}` }}>
         <Motif id={style.id} w={INNER_W} h={MOTIF_TOP} ink={ink} />
-        <Header m={m} ink={ink} lang={lang} place={place} picture={picture} height={headH} brand={owner.kind !== 'shop'} />
+        <Header m={m} ink={ink} lang={lang} picture={picture} height={headH} />
         <div style={{ display: 'flex', gap: 3, height: weekH }}>
           {m.weekdays.map((w, i) => (
             <div key={w} style={{ width: colW - 3, borderRadius: 7, background: i === 0 ? ink.red : ink.main, color: '#ffffff', textAlign: 'center', overflow: 'hidden', whiteSpace: 'nowrap', paddingTop: m.local ? 3 : 0, boxSizing: 'border-box' }}>
