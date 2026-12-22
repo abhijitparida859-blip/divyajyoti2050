@@ -31,7 +31,7 @@ const STATE_POPULAR_QUICK_SEEDS: Record<string, readonly QuickHubSeed[]> = {
     { slug: 'tirupati', en: 'Tirupati (Tirumala)', hi: 'तिरुपति (तिरुमला)', or: 'ତିରୁପତି (ତିରୁମାଳା)', districtEn: 'Tirupati', lat: 13.6288, lon: 79.4192, pincode: '517501' },
     { slug: 'visakhapatnam', en: 'Visakhapatnam', hi: 'विशाखापत्तनम', or: 'ବିଶାଖାପାଟଣା', districtEn: 'Visakhapatnam', lat: 17.6868, lon: 83.2185, pincode: '530001' },
     { slug: 'vijayawada', en: 'Vijayawada', hi: 'विजयवाड़ा', or: 'ବିଜୟୱାଡ଼ା', districtEn: 'NTR', lat: 16.5062, lon: 80.6480, pincode: '520001' },
-    { slug: 'amaravati', en: 'Amaravati', hi: 'अमरावती', or: 'ଅମରାବତୀ', districtEn: 'Palnadu', lat: 16.5131, lon: 80.5165, pincode: '522020' },
+    { slug: 'amaravati', en: 'Amaravati', hi: 'अमरावती', or: 'ଅମରାବତୀ', districtEn: 'Guntur', lat: 16.5131, lon: 80.5165, pincode: '522237' },
     { slug: 'srisailam', en: 'Srisailam', hi: 'श्रीशैलम', or: 'ଶ୍ରୀଶୈଳମ', districtEn: 'Nandyal', lat: 16.0733, lon: 78.8687, pincode: '518101' },
     { slug: 'simhachalam', en: 'Simhachalam', hi: 'सिंहाचलम', or: 'ସିଂହାଚଳମ', districtEn: 'Visakhapatnam', lat: 17.7663, lon: 83.2505, pincode: '530028' },
     { slug: 'guntur', en: 'Guntur', hi: 'गुंटूर', or: 'ଗୁଣ୍ଟୁର', districtEn: 'Guntur', lat: 16.3067, lon: 80.4365, pincode: '522001' },

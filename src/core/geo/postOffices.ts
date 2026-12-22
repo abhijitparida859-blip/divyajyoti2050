@@ -216,13 +216,40 @@ export async function nearestPostOffices(lat: number, lon: number, k = 6, maxKm 
   return out;
 }
 
+/**
+ * Offices of the post itself or of a big institution ("Kalkaji Ndc", "Collectorate Unnao", "Delhi High Court"):
+ * right as a post office, wrong as the name of the place a person stands in.
+ */
+const SERVICE_OFFICE_RE =
+  /\b(ndc|iocl|seasional|seasonal|nodal|delivery|extn|extension counter|counter|e-?com|parcel|collectorate|kutcher?y|kutchey|cutchery|court|secretariat|university|college|hospital|campus|factory|depot|office|bha[vw]an|cent(?:er|re)|police lines?|air force|a\.f\.|stn|r\.?s|railway station|rly station|mdg)(?![a-z])/i;
+export const isServiceOffice = (name: string): boolean => SERVICE_OFFICE_RE.test(name);
+
+/** The district the offices around a point belong to; a near office counts more than a far one. */
+export function voteDistrict(near: readonly NearOffice[]): { stateEn: string; districtEn: string } | null {
+  const votes = new Map<string, number>();
+  let used = 0;
+  for (const n of near) {
+    if (!n.office.districtEn) continue;
+    const key = `${n.office.stateEn}|${n.office.districtEn}`;
+    votes.set(key, (votes.get(key) || 0) + 1 / (n.distanceKm + 1.5) ** 2);
+    if (++used >= 12) break;
+  }
+  let best = '';
+  let most = 0;
+  for (const [key, v] of votes) if (v > most) { most = v; best = key; }
+  if (!best) return null;
+  const [stateEn, districtEn] = best.split('|');
+  return { stateEn, districtEn };
+}
+
 export async function getPinCentre(pin: string): Promise<PinCentre | null> {
   return (await loadPostOfficeIndex()).pinCentres.get(pin) || null;
 }
 
-/** Every office of a PIN: the head / sub office first, then branch offices A–Z. */
+/** Every office of a PIN: the head / sub office first, then branch offices A–Z, "Iocl" and "Ndc" last. */
 export async function getPinOffices(pin: string): Promise<PostOffice[]> {
-  return (await loadPostOfficeIndex()).byPin.get(pin) || [];
+  const list = (await loadPostOfficeIndex()).byPin.get(pin) || [];
+  return [...list].sort((a, b) => Number(isServiceOffice(a.name)) - Number(isServiceOffice(b.name)));
 }
 
 /** Synchronous access once loaded (used by the offline catalog to fix its PIN points). */
@@ -234,27 +261,40 @@ export interface OfficeSearchHit {
   office: PostOffice;
   /** 0 = same spelling, 1 = same sound (different spelling), 2 = near spelling. */
   closeness: 0 | 1 | 2;
+  /** Among closeness 0: 0 = the whole name as typed, 1 = begins with that word, 2 = begins with those letters. */
+  part: 0 | 1 | 2;
+}
+
+export interface OfficeSearchOptions {
+  /** Only offices of these districts (or whole states when no district is given). */
+  regions?: readonly { stateEn: string; districtEn?: string }[];
+  /** Villages of the same name are listed nearest to this point first. */
+  near?: { lat: number; lon: number };
 }
 
 /**
  * Finds villages / post offices by name, tolerant of spelling: exact name first, then the
- * same-sounding names, then names one or two letters off. Prefers offices with their own point.
+ * same-sounding names, then names one or two letters off. Hundreds of villages share a name
+ * (Rampur, Gopalpur): the ones near `opts.near` come first, else those with their own point.
  */
-export async function searchPostOffices(query: string, limit = 20): Promise<OfficeSearchHit[]> {
+export async function searchPostOffices(query: string, limit = 20, opts: OfficeSearchOptions = {}): Promise<OfficeSearchHit[]> {
   const q = (query || '').trim().toLowerCase();
   if (q.length < 3 || !/[a-z]/.test(q)) return [];
   const idx = await loadPostOfficeIndex();
   const key = placeKey(q);
   const hits: OfficeSearchHit[] = [];
   const pushed = new Set<number>();
-  const add = (i: number, closeness: 0 | 1 | 2) => {
+  const { regions, near } = opts;
+  const add = (i: number, closeness: 0 | 1 | 2, part: 0 | 1 | 2 = 0) => {
     if (pushed.has(i)) return;
+    const o = idx.offices[i];
+    if (regions && !regions.some((r) => r.stateEn === o.stateEn && (!r.districtEn || r.districtEn === o.districtEn))) return;
     pushed.add(i);
-    hits.push({ office: idx.offices[i], closeness });
+    hits.push({ office: o, closeness, part });
   };
   for (let i = 0; i < idx.offices.length; i++) {
     const n = idx.offices[i].name.toLowerCase();
-    if (n === q || n.startsWith(q + ' ')) add(i, 0);
+    if (n.startsWith(q)) add(i, 0, n === q ? 0 : /[a-z]/.test(n[q.length]) ? 2 : 1);
   }
   if (key.length >= 3) {
     for (let i = 0; i < idx.keys.length; i++) {
@@ -271,9 +311,17 @@ export async function searchPostOffices(query: string, limit = 20): Promise<Offi
   }
   const precRank = { exact: 0, pin: 1, district: 2 } as const;
   const typeRank = { h: 0, s: 1, b: 2 } as const;
+  const far = new Map<PostOffice, number>();
+  const km = (o: PostOffice): number => {
+    let d = far.get(o);
+    if (d == null) far.set(o, (d = near ? haversineKm(near.lat, near.lon, o.lat, o.lon) : 0));
+    return d;
+  };
   hits.sort(
     (a, b) =>
       a.closeness - b.closeness ||
+      a.part - b.part ||
+      (near ? km(a.office) - km(b.office) : 0) ||
       precRank[a.office.precision] - precRank[b.office.precision] ||
       typeRank[a.office.type] - typeRank[b.office.type] ||
       a.office.name.localeCompare(b.office.name)
@@ -281,7 +329,7 @@ export async function searchPostOffices(query: string, limit = 20): Promise<Offi
   return hits.slice(0, limit);
 }
 
-/** Official headquarters point of a district (fallback when a PIN has no own point). */
+/** Headquarters town of a district (fallback when a PIN has no own point). */
 export function officialDistrictHq(stateEn: string, districtEn: string): { lat: number; lon: number } | null {
   const d = (OFFICIAL_INDIA_DISTRICTS_BY_STATE[stateEn] || []).find((x) => x.en === districtEn);
   return d ? { lat: d.lat, lon: d.lon } : null;

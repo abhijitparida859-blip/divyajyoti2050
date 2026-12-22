@@ -2,6 +2,7 @@ import { EAST_NE_DISTRICTS } from './districts/eastNortheastDistricts';
 import { NORTH_DISTRICTS } from './districts/northDistricts';
 import { WEST_CENTRAL_DISTRICTS } from './districts/westCentralDistricts';
 import { SOUTH_UTS_DISTRICTS } from './districts/southUtsDistricts';
+import { DISTRICT_HEADQUARTERS } from './districtHeadquarters';
 import type { OfficialDistrictEntry, OfficialStateDistrictMap } from './districts/types';
 
 export type { OfficialDistrictEntry } from './districts/types';
@@ -15,10 +16,16 @@ const COMBINED_RAW: OfficialStateDistrictMap = {
 
 const sortedStates = Object.keys(COMBINED_RAW).sort((a, b) => a.localeCompare(b));
 
+/** lat / lon of a district = its headquarters town; the middle of its area stays in midLat / midLon. */
+const atHeadquarters = (stateEn: string, d: OfficialDistrictEntry): OfficialDistrictEntry => {
+  const hq = DISTRICT_HEADQUARTERS[`${stateEn}|${d.en}`];
+  return hq ? { ...d, hq: hq[0], lat: hq[1], lon: hq[2], midLat: d.lat, midLon: d.lon } : d;
+};
+
 export const OFFICIAL_INDIA_DISTRICTS_BY_STATE: OfficialStateDistrictMap = Object.fromEntries(
   sortedStates.map((st) => [
     st,
-    [...COMBINED_RAW[st]].sort((a, b) => a.en.localeCompare(b.en)),
+    COMBINED_RAW[st].map((d) => atHeadquarters(st, d)).sort((a, b) => a.en.localeCompare(b.en)),
   ])
 );
 
@@ -48,6 +55,14 @@ export const ALL_OFFICIAL_DISTRICTS_FLAT: readonly FlatOfficialDistrictRecord[] 
       aliasesLow: (d.aliases || []).map((a) => a.toLowerCase()),
     }))
 );
+
+/** How near a point is to a district (squared degrees): to its headquarters or the middle of its area. */
+export function districtNearness(d: OfficialDistrictEntry, lat: number, lon: number): number {
+  const c = Math.cos((lat * Math.PI) / 180);
+  const at = (a: number, b: number) => (a - lat) ** 2 + ((b - lon) * c) ** 2;
+  const hq = at(d.lat, d.lon);
+  return d.midLat == null || d.midLon == null ? hq : Math.min(hq, at(d.midLat, d.midLon));
+}
 
 const STATE_LOOKUP_LOWER = new Map<string, string>();
 for (const st of sortedStates) {
@@ -262,7 +277,7 @@ export function findMatchingOfficialDistrictForLocation(
     let best = districts[0];
     let minD = Infinity;
     for (const d of districts) {
-      const dist = Math.hypot(d.lat - loc.lat, d.lon - loc.lon);
+      const dist = districtNearness(d, loc.lat, loc.lon);
       if (dist < minD) {
         minD = dist;
         best = d;

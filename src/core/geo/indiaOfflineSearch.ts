@@ -1,5 +1,6 @@
 import type { PlaceLocation } from '../jataka/odisha_geography_db';
 import { estimateTimezoneOffset } from '../jataka/odisha_geography_db';
+import { zoneOfWorldCity } from './worldZones';
 
 export interface GeoTrilingualLabel {
   en: string;
@@ -700,11 +701,15 @@ interface CityRecord {
   lat: number;
   lon: number;
   pop: number;
+  /** Checked district of the town (townDistricts.ts); its state wins over GeoNames' own. */
+  dist?: { stateEn: string; district: OfficialDistrictEntry };
 }
 
-import { getAllPinCentres, getPinOffices, nearestPostOffices, type NearOffice, type PinCentre, type PostOffice } from './postOffices';
+import { getAllPinCentres, getPinOffices, isServiceOffice, nearestPostOffices, placeKey, voteDistrict, type NearOffice, type PinCentre, type PostOffice } from './postOffices';
+import { TOWN_LABELS } from './townLabels';
 import {
   ALL_OFFICIAL_DISTRICTS_FLAT,
+  districtNearness,
   OFFICIAL_INDIA_DISTRICTS_BY_STATE,
   OFFICIAL_TOTAL_DISTRICTS,
   OFFICIAL_TOTAL_STATES,
@@ -752,7 +757,7 @@ async function loadIndiaOfflineIndex(): Promise<IndiaOfflineIndex> {
   if (cachedIndexPromise) return cachedIndexPromise;
 
   cachedIndexPromise = (async () => {
-    const mod = await import('./indiaOfflineCatalog');
+    const [mod, townTable] = await Promise.all([import('./indiaOfflineCatalog'), import('./townDistricts')]);
     const official = {
       UNAMBIGUOUS_DISTRICT_LABELS,
       ALL_OFFICIAL_DISTRICTS_FLAT,
@@ -800,16 +805,20 @@ async function loadIndiaOfflineIndex(): Promise<IndiaOfflineIndex> {
 
     const cities: CityRecord[] = [];
     if (mod.GEO_INDIA_CITIES) {
-      const lines = mod.GEO_INDIA_CITIES.split('\n');
+      const lines = mod.GEO_INDIA_CITIES.split('\n').filter(Boolean);
+      const townDists = townTable.TOWN_DISTRICTS.split(',');
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        if (!line) continue;
         const parts = line.split('|');
         if (parts.length < 5) continue;
+        const [dState, dName] = (townTable.TOWN_DISTRICT_KEYS[parseInt(townDists[i], 36)] || '').split('|');
+        const checked = dName ? official.resolveCanonicalDistrictAndState(dName, dState) : undefined;
+        const checkedState = checked?.district ? states.indexOf(checked.stateEn) : -1;
         cities.push({
           name: parts[0],
           nameLow: parts[0].toLowerCase(),
-          stateIdx: parseInt(parts[1], 10),
+          stateIdx: checkedState >= 0 ? checkedState : parseInt(parts[1], 10),
+          ...(checked?.district ? { dist: { stateEn: checked.stateEn, district: checked.district } } : {}),
           lat: parseFloat(parts[2]),
           lon: parseFloat(parts[3]),
           pop: parseInt(parts[4], 10) || 0,
@@ -837,6 +846,12 @@ async function loadIndiaOfflineIndex(): Promise<IndiaOfflineIndex> {
       }
     }
 
+    // A headquarters town keeps its own name (Bhuj, not its district Kutch).
+    for (const t of TOWN_LABELS) {
+      for (const k of t.keys) if (!CANONICAL_I18N_LOWER.has(k)) CANONICAL_I18N_LOWER.set(k, { en: t.en, hi: t.hi, or: t.or });
+      if (!REVERSE_INDIC_MAP.has(t.hi)) REVERSE_INDIC_MAP.set(t.hi, t.keys[0]);
+      if (!REVERSE_INDIC_MAP.has(t.or)) REVERSE_INDIC_MAP.set(t.or, t.keys[0]);
+    }
     // Register official district labels & unambiguous aliases so localizeGeoText & Indic search return 100% clean names
     for (const [aliasKey, dist] of official.UNAMBIGUOUS_DISTRICT_LABELS.entries()) {
       if (!CANONICAL_I18N_LOWER.has(aliasKey)) {
@@ -996,6 +1011,8 @@ export function repairPinCoordinates(
     const x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
     return 12742 * Math.asin(Math.sqrt(x));
   };
+  // Measured from the middle of the district: its headquarters can stand at one edge of it.
+  const mid = (d: OfficialDistrictEntry) => [d.midLat ?? d.lat, d.midLon ?? d.lon] as const;
   const resolved = pins.map((p) => resolve(p.distIdx >= 0 ? districts[p.distIdx] || '' : '', states[p.stateIdx] || ''));
   const spread = new Map<string, number[]>();
   pins.forEach((p, i) => {
@@ -1003,7 +1020,7 @@ export function repairPinCoordinates(
     if (!d) return;
     const key = `${resolved[i].stateEn}|${d.en}`;
     const list = spread.get(key) || [];
-    list.push(km(p.lat, p.lon, d.lat, d.lon));
+    list.push(km(p.lat, p.lon, ...mid(d)));
     spread.set(key, list);
   });
   const limit = new Map<string, number>();
@@ -1034,7 +1051,7 @@ export function repairPinCoordinates(
     const d = resolved[i].district;
     if (!d) return;
     const stateEn = resolved[i].stateEn;
-    const far = km(p.lat, p.lon, d.lat, d.lon);
+    const far = km(p.lat, p.lon, ...mid(d));
     const placeholder = (pointDistricts.get(`${p.lat},${p.lon}`)?.size || 0) > 1;
     if (far <= (placeholder ? 80 : limit.get(`${stateEn}|${d.en}`) || 90)) return;
     const base = p.main.replace(/\s*\(.*$/, '').trim().toLowerCase();
@@ -1046,7 +1063,7 @@ export function repairPinCoordinates(
       let bestKm = Infinity;
       for (const od of officialFlat) {
         if (od.stateEn !== stateEn) continue;
-        const k = km(town.lat, town.lon, od.lat, od.lon);
+        const k = Math.min(km(town.lat, town.lon, od.lat, od.lon), km(town.lat, town.lon, ...mid(od)));
         if (k < bestKm) { bestKm = k; best = od; }
       }
       const idxOfBest = best ? districtIdxByLow.get(best.en.toLowerCase()) : undefined;
@@ -1129,10 +1146,13 @@ function pinRecordToPlace(
 }
 
 function cityRecordToPlace(rec: CityRecord, idx: IndiaOfflineIndex, idIdx: number): PlaceLocation {
-  const stateEn = idx.states[rec.stateIdx] || 'India';
+  const stateEn = rec.dist?.stateEn || idx.states[rec.stateIdx] || 'India';
+  const d = rec.dist?.district;
+  const district = d ? { en: d.en, hi: d.hi, or: d.or } : undefined;
   return {
     id: `incity_${rec.nameLow.replace(/[^a-z0-9]/g, '_')}_${rec.stateIdx}_${idIdx}`,
-    name: localizeGeoText(rec.name),
+    name: district && d!.en.toLowerCase() === rec.nameLow ? { ...district } : localizeGeoText(rec.name),
+    ...(district ? { district } : {}),
     state: getStateTrilingualLabelSync(stateEn),
     latitude: rec.lat,
     longitude: rec.lon,
@@ -1141,6 +1161,7 @@ function cityRecordToPlace(rec: CityRecord, idx: IndiaOfflineIndex, idIdx: numbe
 }
 
 function worldRecordToPlace(rec: WorldRecord, idIdx: number): PlaceLocation {
+  const tzName = zoneOfWorldCity(rec.country, rec.lat, rec.lon, Number.isFinite(rec.tz) ? rec.tz : undefined);
   return {
     id: `world_${rec.nameLow.replace(/[^a-z0-9]/g, '_')}_${idIdx}`,
     name: localizeGeoText(rec.name),
@@ -1148,6 +1169,8 @@ function worldRecordToPlace(rec: WorldRecord, idIdx: number): PlaceLocation {
     latitude: rec.lat,
     longitude: rec.lon,
     timezone: Number.isFinite(rec.tz) ? rec.tz : estimateTimezoneOffset(rec.lon),
+    // Its own zone, so that a summer birth is read with that country's summer time.
+    ...(tzName ? { tzName } : {}),
   };
 }
 
@@ -1452,7 +1475,7 @@ export interface NearestPlaceResult {
 
 /** Radius (km) of a town of this population, to say "you are in <town>". */
 export function townRadiusKm(pop: number): number {
-  return pop >= 100000 ? 4 * Math.sqrt(pop / 100000) : 0;
+  return pop >= 10000 ? Math.min(25, 4 * Math.sqrt(pop / 100000)) : 0;
 }
 
 export async function findNearestPanIndiaLocationAsync(lat: number, lon: number): Promise<NearestPlaceResult> {
@@ -1460,36 +1483,70 @@ export async function findNearestPanIndiaLocationAsync(lat: number, lon: number)
   if (base.outsideIndia) return base;
   let near: NearOffice[] = [];
   try {
-    near = await nearestPostOffices(lat, lon, 6, 25);
+    near = await nearestPostOffices(lat, lon, 16, 25);
   } catch {
     near = [];
   }
   if (!near.length) return base;
   const idx = await loadIndiaOfflineIndex();
-  let town: GeoTrilingualLabel | undefined;
-  let bestTown = Infinity;
+  // The place is named after a village or a town, never after "Collectorate" or a sorting office.
+  const plain = near.filter((n) => !isServiceOffice(n.office.name));
+  const named = plain.length ? plain : near;
+  const around = voteDistrict(near);
+  let town: CityRecord | null = null;
+  let townKm = Infinity;
+  // A small town inside a very big city (Hashtsal in Delhi) is one of its localities: it names the
+  // place only when one really stands there.
+  const inBigCity = idx.cities.some(
+    (c) => c.pop >= 3000000 && haversineKmFast(lat, lon, c.lat, c.lon) <= townRadiusKm(c.pop) && (!c.dist || !around || c.dist.stateEn === around.stateEn)
+  );
   for (const c of idx.cities) {
-    const r = townRadiusKm(c.pop);
+    const locality = inBigCity && c.pop < (around?.stateEn === 'Delhi' ? 3000000 : 300000);
+    const r = locality ? Math.min(2, townRadiusKm(c.pop)) : townRadiusKm(c.pop);
     if (!r || Math.abs(c.lat - lat) > 0.6 || Math.abs(c.lon - lon) > 0.6) continue;
     const d = haversineKmFast(lat, lon, c.lat, c.lon);
-    if (d <= r && d < bestTown) {
-      bestTown = d;
-      town = localizeGeoText(c.name);
+    if (d > r || d >= townKm) continue;
+    // Across a state border one is no longer in the town (Noida is not Delhi).
+    if (d > 5 && c.dist && around && c.dist.stateEn !== around.stateEn) continue;
+    // A small town counts only when a post office of its name stands there too.
+    if (c.pop < 100000) {
+      const key = placeKey(c.name);
+      if (!near.some((n) => placeKey(n.office.name.replace(/\s*\(.*$/, '')) === key)) continue;
     }
+    townKm = d;
+    town = c;
   }
-  const first = postOfficeToPlace(near[0].office);
-  const offices = near.map((n) => ({ place: postOfficeToPlace(n.office), distanceKm: n.distanceKm }));
-  if (town && town.en.toLowerCase() !== first.name.en.toLowerCase()) {
-    // Inside a big town: the town is the name people know ("Patna", "Bhubaneswar"); the
-    // localities (Postal Park, KIIT …) are offered below it to pick instead.
-    return {
-      place: { ...first, id: `${first.id}_town`, name: town },
-      // The point is inside the town: no "x km from <town>".
-      distanceKm: 0,
-      nearby: offices,
+  const offices = named.map((n) => ({ place: postOfficeToPlace(n.office), distanceKm: n.distanceKm }));
+  if (town) {
+    // Inside a town: the town is the name people know ("Patna", "Bhubaneswar"); the localities
+    // (Postal Park, KIIT …) are offered below it to pick instead. The district is the town's own,
+    // but a very big city lies in several: there the offices around the point decide.
+    const wide = (town.pop >= 1000000 && townKm > 3) || townKm > 8;
+    const own = town.dist;
+    const pick = wide && around && (!own || around.stateEn === own.stateEn) ? around : own ? { stateEn: own.stateEn, districtEn: own.district.en } : around;
+    const first =
+      named.find((n) => pick && n.office.stateEn === pick.stateEn && n.office.districtEn === pick.districtEn) ||
+      named.find((n) => pick && n.office.stateEn === pick.stateEn) ||
+      named[0];
+    const base = postOfficeToPlace(first.office);
+    const official = pick && (OFFICIAL_INDIA_DISTRICTS_BY_STATE[pick.stateEn] || []).find((d) => d.en === pick.districtEn);
+    const district = official ? { en: official.en, hi: official.hi, or: official.or } : base.district;
+    // The headquarters town is written like its district ("Jagatsinghapur" in the catalog).
+    const name = district && placeKey(district.en) === placeKey(town.name) ? { ...district } : localizeGeoText(town.name);
+    const place: PlaceLocation = {
+      ...base,
+      id: `${base.id}_town`,
+      name,
+      district,
+      state: pick ? getStateTrilingualLabelSync(pick.stateEn) : base.state,
     };
+    // The point is inside the town: no "x km from <town>".
+    return { place, distanceKm: 0, nearby: offices.filter((o) => o.place.name.en.toLowerCase() !== name.en.toLowerCase()).slice(0, 6) };
   }
-  return { place: first, distanceKm: near[0].distanceKm, nearby: offices.slice(1) };
+  // A head / sub office carries the name people know: it goes first when it is hardly farther.
+  const known = named.findIndex((n) => n.office.type !== 'b' && n.distanceKm <= named[0].distanceKm + 1);
+  const at = known > 0 ? known : 0;
+  return { place: offices[at].place, distanceKm: named[at].distanceKm, nearby: offices.filter((_, i) => i !== at).slice(0, 6) };
 }
 
 /** Nearest town / PIN / world city from the GeoNames catalog (fallback, and outside India). */
@@ -1615,13 +1672,13 @@ export async function getDistrictsForStateAsync(stateEn: string): Promise<IndiaD
 
 export async function getIndiaCatalogMetaAsync(): Promise<GeoCatalogMeta> {
   return {
-    totalPins: 19238,
-    totalPostOffices: 155570,
+    totalPins: 19578,
+    totalPostOffices: 165507,
     totalIndiaCities: 6476,
     totalDistricts: OFFICIAL_TOTAL_DISTRICTS,
     totalStates: OFFICIAL_TOTAL_STATES,
     totalWorldCities: 500,
-    source: 'GeoNames (CC BY 4.0)',
+    source: 'India Post (GODL-India), GeoNames (CC BY 4.0)',
   };
 }
 
@@ -1639,9 +1696,9 @@ const districtPlacesCache = new Map<string, DistrictPlaceEntry[]>();
 
 /**
  * Every PIN area and town of one official district, with its own coordinates, for users who
- * keep GPS off. A PIN belongs to the district when GeoNames names that district, or when the
- * official district centre is the nearest one of its state (new districts carved out after the
- * GeoNames data, and spelling differences, are caught that way). Sorted by name. Offline.
+ * keep GPS off. A PIN belongs to the district India Post files it under. India Post does not know
+ * the newest districts yet (Beawar, Balotra, Maihar …): those list the PIN areas nearest to them,
+ * and the user, who knows the district, picks. Sorted by name. Offline.
  */
 export async function getPlacesInDistrictAsync(stateEn: string, districtEn: string): Promise<DistrictPlaceEntry[]> {
   const key = `${stateEn}|${districtEn}`;
@@ -1651,29 +1708,36 @@ export async function getPlacesInDistrictAsync(stateEn: string, districtEn: stri
   const official = getDistrictsForStateSync(stateEn);
   const target = official.find((d) => d.en === districtEn);
   if (!target) return [];
+  const entriesOfState = OFFICIAL_INDIA_DISTRICTS_BY_STATE[target.stateEn];
   const nearestOfficial = (lat: number, lon: number): string => {
     let best = '';
     let bestD = Infinity;
-    for (const d of official) {
-      const km = haversineKmFast(lat, lon, d.lat, d.lon);
-      if (km < bestD) {
-        bestD = km;
+    for (const d of entriesOfState) {
+      const far = districtNearness(d, lat, lon);
+      if (far < bestD) {
+        bestD = far;
         best = d.en;
       }
     }
     return best;
   };
+  const districtOf = (rec: PinRecord) => idx.resolveDistrict(rec.distIdx >= 0 ? idx.districts[rec.distIdx] || '' : '', idx.states[rec.stateIdx] || '');
+  const filed = idx.pins.some((rec) => {
+    const r = districtOf(rec);
+    return r.stateEn === target.stateEn && r.district?.en === target.en;
+  });
+  const listed = (lat: number, lon: number) =>
+    haversineKmFast(lat, lon, target.lat, target.lon) <= 20 || nearestOfficial(lat, lon) === target.en;
   const stateLow = target.stateEn.toLowerCase();
   const out: DistrictPlaceEntry[] = [];
   const seen = new Set<string>();
   for (const rec of idx.pins) {
-    const rawDistEn = rec.distIdx >= 0 ? idx.districts[rec.distIdx] || '' : '';
-    const resolved = idx.resolveDistrict(rawDistEn, idx.states[rec.stateIdx] || '');
+    const resolved = districtOf(rec);
     if ((resolved.stateEn || '').toLowerCase() !== stateLow) continue;
     const byName = resolved.district?.en === target.en;
     // The nearest district centre decides only when the PIN's own district is unknown: a PIN
     // near a border (Astarang, Puri) is closer to the next district's centre.
-    if (!byName && (resolved.district || nearestOfficial(rec.lat, rec.lon) !== target.en)) continue;
+    if (!byName && (filed ? resolved.district || nearestOfficial(rec.lat, rec.lon) !== target.en : !listed(rec.lat, rec.lon))) continue;
     const place = pinRecordToPlace(rec, idx);
     // Show the district this list belongs to, even when GeoNames used an older one.
     place.district = { en: target.en, hi: target.hi, or: target.or };
@@ -1693,7 +1757,8 @@ export async function getPlacesInDistrictAsync(stateEn: string, districtEn: stri
   idx.cities.forEach((c, i) => {
     if ((idx.states[c.stateIdx] || '').toLowerCase() !== stateLow) return;
     if (seen.has(c.nameLow)) return;
-    if (nearestOfficial(c.lat, c.lon) !== target.en) return;
+    const own = c.dist?.district.en;
+    if (own !== target.en && (own && filed ? true : !listed(c.lat, c.lon))) return;
     const place = cityRecordToPlace(c, idx, i);
     place.district = { en: target.en, hi: target.hi, or: target.or };
     seen.add(c.nameLow);

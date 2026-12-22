@@ -38,10 +38,11 @@ Before launch: find the source and licence of the 22 state photos in `public/tex
 
 ## Order of work (owner's yes, 20 Dec 2026)
 
-**Owner, 22 Dec 2026: LOCATION comes right after the Kundali design.** They tried it and it is still not right: check it deeply
-(GPS, search, PIN, villages, names, first launch, travel, birth place), compare with outside sources, not one mistake allowed.
+**LOCATION: checked deeply on `feature/location-check` (22 Dec 2026), waiting for the owner's merge yes.** PIN points, districts, search, GPS names, first launch,
+travel notice, birth place in Kundali and Milan, births abroad. Still to do: GPS on a real phone, outdoors and in a village (owner). About 8,000 post offices have no point of their own in any
+free source: they stand at the middle of the neighbouring PINs or of the district and the list says so.
 Kundali design: "Janm ka Aakash" is built on `feature/kundali-design`, "Ratna Mandal" (page, 22 tools, PDF cover) on `feature/kundali-ratna`, "Chitrit Patrika" on `feature/kundali-patrika` (holds all three looks). Not merged yet.
-The big honest Kundali book is built on `feature/kundali-maha-granth` (22 Dec 2026, 38 pages, every reading with chapter, verse and page; Shadbala corrected after a printed example). **Price: Rs 199 (owner, 22 Dec 2026); not built, payment comes after all prices are decided.** Shubh Sandesh was put in order after it (branch `feature/shubh-sandesh-order`, 22 Dec 2026). Next: Location.
+The big honest Kundali book is built on `feature/kundali-maha-granth` (22 Dec 2026, 38 pages, every reading with chapter, verse and page; Shadbala corrected after a printed example). **Price: Rs 199 (owner, 22 Dec 2026); not built, payment comes after all prices are decided.** Shubh Sandesh was put in order after it (branch `feature/shubh-sandesh-order`, 22 Dec 2026). Then Location (done). Next: page designs, Kundali Milan first.
 Support the app (donation by UPI): built on `feature/sahyog`, hidden until the owner gives a UPI ID and the name their bank shows (`src/core/support/support.ts`).
 Print calendar photo focus: on `feature/print-photo-focus`, waiting for the owner's merge yes.
 1. Kundali Milan into `main` (needs the owner's separate yes). 2. Android 16 and Play Billing 8 (item 8

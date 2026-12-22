@@ -83,7 +83,7 @@ export const ODISHA_COMPREHENSIVE_LOCATIONS: PlaceLocation[] = [
   { id: 'banapur', name: { en: 'Banapur (Maa Bhagabati)', hi: 'बाणपुर', or: 'ବାଣପୁର' }, district: { en: 'Khordha', hi: 'खोर्धा', or: 'ଖୋର୍ଦ୍ଧା' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 19.7800, longitude: 85.1800, timezone: 5.5, pincode: '752031' },
   { id: 'chandikhol', name: { en: 'Chandikhol (Mahavinayak)', hi: 'चंडीखोल', or: 'ଚଣ୍ଡୀଖୋଲ' }, district: { en: 'Jajpur', hi: 'जाजपुर', or: 'ଯାଜପୁର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.7300, longitude: 86.1300, timezone: 5.5, pincode: '755044' },
   { id: 'pattamundai', name: { en: 'Pattamundai', hi: 'पट्टामुंडाई', or: 'ପଟ୍ଟାମୁଣ୍ଡାଇ' }, district: { en: 'Kendrapara', hi: 'केंद्रपड़ा', or: 'କେନ୍ଦ୍ରାପଡ଼ା' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.5700, longitude: 86.5700, timezone: 5.5, pincode: '754215' },
-  { id: 'salipur', name: { en: 'Salipur', hi: 'सालीपुर', or: 'ସାଳେପୁର' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.4800, longitude: 85.9800, timezone: 5.5, pincode: '754202' },
+  { id: 'salipur', name: { en: 'Salipur', hi: 'सालीपुर', or: 'ସାଳେପୁର' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.4784, longitude: 86.107, timezone: 5.5, pincode: '754202' },
   { id: 'athagarh', name: { en: 'Athagarh', hi: 'आठगढ़', or: 'ଆଠଗଡ଼' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.5200, longitude: 85.6300, timezone: 5.5, pincode: '754029' },
   { id: 'banki', name: { en: 'Banki (Charchika)', hi: 'बांकी', or: 'ବାଙ୍କୀ (ମା’ ଚର୍ଚ୍ଚିକା)' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.3700, longitude: 85.5300, timezone: 5.5, pincode: '754008' },
   { id: 'choudwar', name: { en: 'Choudwar', hi: 'चौद्वार', or: 'ଚୌଦ୍ୱାର' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.5300, longitude: 85.9000, timezone: 5.5, pincode: '754025' },
@@ -93,7 +93,7 @@ export const ODISHA_COMPREHENSIVE_LOCATIONS: PlaceLocation[] = [
   { id: 'dhamnagar', name: { en: 'Dhamnagar', hi: 'धामनगर', or: 'ଧାମନଗର' }, district: { en: 'Bhadrak', hi: 'भद्रक', or: 'ଭଦ୍ରକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.9200, longitude: 86.4400, timezone: 5.5, pincode: '756117' },
   { id: 'basudevpur', name: { en: 'Basudevpur', hi: 'वासुदेवपुर', or: 'ବାସୁଦେବପୁର' }, district: { en: 'Bhadrak', hi: 'भद्रक', or: 'ଭଦ୍ରକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 21.1400, longitude: 86.7500, timezone: 5.5, pincode: '756125' },
   { id: 'chandbali', name: { en: 'Chandbali', hi: 'चांदबाली', or: 'ଚାନ୍ଦବାଲି' }, district: { en: 'Bhadrak', hi: 'भद्रक', or: 'ଭଦ୍ରକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.7800, longitude: 86.7400, timezone: 5.5, pincode: '756133' },
-  { id: 'ghatagaon', name: { en: 'Ghatagaon (Maa Tarini)', hi: 'घटगांव', or: 'ଘଟଗାଁ (ମା’ ତାରିଣୀ)' }, district: { en: 'Kendujhar', hi: 'केंदुझर', or: 'କେନ୍ଦୁଝର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 21.5000, longitude: 85.9200, timezone: 5.5, pincode: '758027' },
+  { id: 'ghatagaon', name: { en: 'Ghatagaon (Maa Tarini)', hi: 'घटगांव', or: 'ଘଟଗାଁ (ମା’ ତାରିଣୀ)' }, district: { en: 'Kendujhar', hi: 'केंदुझर', or: 'କେନ୍ଦୁଝର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 21.3965, longitude: 85.8932, timezone: 5.5, pincode: '758027' },
   { id: 'anandapur', name: { en: 'Anandapur', hi: 'आनंदपुर', or: 'ଆନନ୍ଦପୁର' }, district: { en: 'Kendujhar', hi: 'केंदुझर', or: 'କେନ୍ଦୁଝର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 21.2200, longitude: 86.1200, timezone: 5.5, pincode: '758021' },
   { id: 'rairangpur', name: { en: 'Rairangpur', hi: 'रायरंगपुर', or: 'ରାଇରଙ୍ଗପୁର' }, district: { en: 'Mayurbhanj', hi: 'मयूरभंज', or: 'ମୟୂରଭଞ୍ଜ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 22.2700, longitude: 86.1800, timezone: 5.5, pincode: '757043' },
   { id: 'bhanjanagar', name: { en: 'Bhanjanagar (Kabi Samrat)', hi: 'भंजनगर', or: 'ଭଞ୍ଜନଗର' }, district: { en: 'Ganjam', hi: 'गंजाम', or: 'ଗଞ୍ଜାମ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 19.9300, longitude: 84.5800, timezone: 5.5, pincode: '761126' },
@@ -119,9 +119,9 @@ export const ODISHA_COMPREHENSIVE_LOCATIONS: PlaceLocation[] = [
   { id: 'balikuda', name: { en: 'Balikuda', hi: 'बालिकुदा', or: 'ବାଲିକୁଦା' }, district: { en: 'Jagatsinghpur', hi: 'जगतसिंहपुर', or: 'ଜଗତସିଂହପୁର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.1456, longitude: 86.2981, timezone: 5.5, pincode: '754108' },
   { id: 'naugaon', name: { en: 'Naugaon', hi: 'नौगांव', or: 'ନାଉଗାଁ' }, district: { en: 'Jagatsinghpur', hi: 'जगतसिंहपुर', or: 'ଜଗତସିଂହପୁର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.1304, longitude: 86.2106, timezone: 5.5, pincode: '754113' },
   { id: 'biridi', name: { en: 'Biridi', hi: 'बिरिड़ी', or: 'ବିରିଡ଼ି' }, district: { en: 'Jagatsinghpur', hi: 'जगतसिंहपुर', or: 'ଜଗତସିଂହପୁର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.3208, longitude: 86.0597, timezone: 5.5, pincode: '754111' },
-  { id: 'rahama', name: { en: 'Rahama', hi: 'राहामा', or: 'ରାହାମା' }, district: { en: 'Jagatsinghpur', hi: 'जगतसिंहपुर', or: 'ଜଗତସିଂହପୁର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.3236, longitude: 86.4408, timezone: 5.5, pincode: '754140' },
-  { id: 'tarikund', name: { en: 'Tarikund', hi: 'तारिकुंद', or: 'ତାରିକୁନ୍ଦ' }, district: { en: 'Jagatsinghpur', hi: 'जगतसिंहपुर', or: 'ଜଗତସିଂହପୁର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.2892, longitude: 86.2089, timezone: 5.5, pincode: '754102' },
-  { id: 'sarala_jhankad', name: { en: 'Jhankad (Maa Sarala)', hi: 'झंकड़ (माँ शारला)', or: 'ଝଙ୍କଡ଼ (ମା’ ଶାରଳା)' }, district: { en: 'Jagatsinghpur', hi: 'जगतसिंहपुर', or: 'ଜଗତସିଂହପୁର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.2921, longitude: 86.2896, timezone: 5.5, pincode: '754136' },
+  { id: 'rahama', name: { en: 'Rahama', hi: 'राहामा', or: 'ରାହାମା' }, district: { en: 'Jagatsinghpur', hi: 'जगतसिंहपुर', or: 'ଜଗତସିଂହପୁର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.3036, longitude: 86.396, timezone: 5.5, pincode: '754140' },
+  { id: 'tarikund', name: { en: 'Tarikund', hi: 'तारिकुंद', or: 'ତାରିକୁନ୍ଦ' }, district: { en: 'Jagatsinghpur', hi: 'जगतसिंहपुर', or: 'ଜଗତସିଂହପୁର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.3055, longitude: 86.1279, timezone: 5.5, pincode: '754102' },
+  { id: 'sarala_jhankad', name: { en: 'Jhankad (Maa Sarala)', hi: 'झंकड़ (माँ शारला)', or: 'ଝଙ୍କଡ଼ (ମା’ ଶାରଳା)' }, district: { en: 'Jagatsinghpur', hi: 'जगतसिंहपुर', or: 'ଜଗତସିଂହପୁର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.2526, longitude: 86.3252, timezone: 5.5, pincode: '754136' },
   { id: 'jaipur_jsp', name: { en: 'Jaipur (Raghunathpur)', hi: 'जयपुर (रघुनाथपुर)', or: 'ଜୟପୁର (ରଘୁନାଥପୁର)' }, district: { en: 'Jagatsinghpur', hi: 'जगतसिंहपुर', or: 'ଜଗତସିଂହପୁର' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.3055, longitude: 86.2652, timezone: 5.5, pincode: '754132' },
   // Kendrapara
   { id: 'aul', name: { en: 'Aul (Ali)', hi: 'आल', or: 'ଆଳି' }, district: { en: 'Kendrapara', hi: 'केंद्रपड़ा', or: 'କେନ୍ଦ୍ରାପଡ଼ା' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.6697, longitude: 86.6472, timezone: 5.5, pincode: '754219' },
@@ -133,8 +133,8 @@ export const ODISHA_COMPREHENSIVE_LOCATIONS: PlaceLocation[] = [
   { id: 'garadpur', name: { en: 'Garadpur', hi: 'गरदपुर', or: 'ଗରଦପୁର' }, district: { en: 'Kendrapara', hi: 'केंद्रपड़ा', or: 'କେନ୍ଦ୍ରାପଡ଼ା' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.3886, longitude: 86.3411, timezone: 5.5, pincode: '754153' },
   // Cuttack
   { id: 'niali', name: { en: 'Niali (Madhava)', hi: 'नियाली', or: 'ନିଆଳି' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.1408, longitude: 86.0669, timezone: 5.5, pincode: '754004' },
-  { id: 'nischintakoili', name: { en: 'Nischintakoili', hi: 'निश्चिंतकोइली', or: 'ନିଶ୍ଚିନ୍ତକୋଇଲି' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.4936, longitude: 86.1108, timezone: 5.5, pincode: '754207' },
-  { id: 'mahanga', name: { en: 'Mahanga', hi: 'माहांगा', or: 'ମାହାଙ୍ଗା' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.5636, longitude: 86.1433, timezone: 5.5, pincode: '754206' },
+  { id: 'nischintakoili', name: { en: 'Nischintakoili', hi: 'निश्चिंतकोइली', or: 'ନିଶ୍ଚିନ୍ତକୋଇଲି' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.478, longitude: 86.1841, timezone: 5.5, pincode: '754207' },
+  { id: 'mahanga', name: { en: 'Mahanga', hi: 'माहांगा', or: 'ମାହାଙ୍ଗା' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.5613, longitude: 86.1955, timezone: 5.5, pincode: '754206' },
   { id: 'kantapada', name: { en: 'Kantapada', hi: 'कंटापड़ा', or: 'କଣ୍ଟାପଡ଼ା' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.2336, longitude: 86.0067, timezone: 5.5, pincode: '754003' },
   { id: 'tangi_ctc', name: { en: 'Tangi (Cuttack)', hi: 'टांगी (कटक)', or: 'ଟାଙ୍ଗୀ (କଟକ)' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.5833, longitude: 85.9833, timezone: 5.5, pincode: '754022' },
   { id: 'baramba', name: { en: 'Baramba (Maa Bhattarika)', hi: 'बड़म्बा', or: 'ବଡ଼ମ୍ବା' }, district: { en: 'Cuttack', hi: 'कटक', or: 'କଟକ' }, state: { en: 'Odisha', hi: 'ओडिशा', or: 'ଓଡ଼ିଶା' }, latitude: 20.4150, longitude: 85.3517, timezone: 5.5, pincode: '754031' },
@@ -221,12 +221,12 @@ export const ODISHA_COMPREHENSIVE_LOCATIONS: PlaceLocation[] = [
   { id: 'guwahati', name: { en: 'Guwahati', hi: 'गुवाहाटी', or: 'ଗୁଆହାଟୀ' }, state: { en: 'Assam', hi: 'असम', or: 'ଆସାମ' }, latitude: 26.1445, longitude: 91.7362, timezone: 5.5, pincode: '781001' },
   { id: 'tirupati', name: { en: 'Tirupati', hi: 'तिरुपति', or: 'ତିରୁପତି' }, state: { en: 'Andhra Pradesh', hi: 'आंध्र प्रदेश', or: 'ଆନ୍ଧ୍ରପ୍ରଦେଶ' }, latitude: 13.6288, longitude: 79.4192, timezone: 5.5, pincode: '517501' },
   { id: 'ujjain', name: { en: 'Ujjain (Mahakal)', hi: 'उज्जैन (महाकाल)', or: 'ଉଜ୍ଜୟିନୀ' }, state: { en: 'Madhya Pradesh', hi: 'मध्य प्रदेश', or: 'ମଧ୍ୟପ୍ରଦେଶ' }, latitude: 23.1765, longitude: 75.7885, timezone: 5.5, pincode: '456001' },
-  { id: 'london', name: { en: 'London', hi: 'लंदन', or: 'ଲଣ୍ଡନ' }, state: { en: 'United Kingdom', hi: 'यूनाइटेड किंगडम', or: 'ଯୁକ୍ତରାଜ୍ୟ' }, latitude: 51.5074, longitude: -0.1278, timezone: 0.0 },
-  { id: 'new_york', name: { en: 'New York', hi: 'न्यूयॉर्क', or: 'ନ୍ୟୁୟର୍କ' }, state: { en: 'USA', hi: 'अमेरिका', or: 'ଆମେରିକା' }, latitude: 40.7128, longitude: -74.0060, timezone: -5.0 },
-  { id: 'dubai', name: { en: 'Dubai', hi: 'दुबई', or: 'ଦୁବାଇ' }, state: { en: 'UAE', hi: 'यूएई', or: 'ୟୁଏଇ' }, latitude: 25.2048, longitude: 55.2708, timezone: 4.0 },
-  { id: 'singapore', name: { en: 'Singapore', hi: 'सिंगापुर', or: 'ସିଙ୍ଗାପୁର' }, state: { en: 'Singapore', hi: 'सिंगापुर', or: 'ସିଙ୍ଗାପୁର' }, latitude: 1.3521, longitude: 103.8198, timezone: 8.0 },
-  { id: 'sydney', name: { en: 'Sydney', hi: 'सिडनी', or: 'ସିଡନୀ' }, state: { en: 'Australia', hi: 'ऑस्ट्रेलिया', or: 'ଅଷ୍ଟ୍ରେଲିଆ' }, latitude: -33.8688, longitude: 151.2093, timezone: 10.0 },
-  { id: 'toronto', name: { en: 'Toronto', hi: 'टोरंटो', or: 'ଟୋରଣ୍ଟୋ' }, state: { en: 'Canada', hi: 'कनाडा', or: 'କାନାଡ଼ା' }, latitude: 43.6532, longitude: -79.3832, timezone: -5.0 }
+  { id: 'london', name: { en: 'London', hi: 'लंदन', or: 'ଲଣ୍ଡନ' }, state: { en: 'United Kingdom', hi: 'यूनाइटेड किंगडम', or: 'ଯୁକ୍ତରାଜ୍ୟ' }, latitude: 51.5074, longitude: -0.1278, timezone: 0.0, tzName: 'Europe/London' },
+  { id: 'new_york', name: { en: 'New York', hi: 'न्यूयॉर्क', or: 'ନ୍ୟୁୟର୍କ' }, state: { en: 'USA', hi: 'अमेरिका', or: 'ଆମେରିକା' }, latitude: 40.7128, longitude: -74.0060, timezone: -5.0, tzName: 'America/New_York' },
+  { id: 'dubai', name: { en: 'Dubai', hi: 'दुबई', or: 'ଦୁବାଇ' }, state: { en: 'UAE', hi: 'यूएई', or: 'ୟୁଏଇ' }, latitude: 25.2048, longitude: 55.2708, timezone: 4.0, tzName: 'Asia/Dubai' },
+  { id: 'singapore', name: { en: 'Singapore', hi: 'सिंगापुर', or: 'ସିଙ୍ଗାପୁର' }, state: { en: 'Singapore', hi: 'सिंगापुर', or: 'ସିଙ୍ଗାପୁର' }, latitude: 1.3521, longitude: 103.8198, timezone: 8.0, tzName: 'Asia/Singapore' },
+  { id: 'sydney', name: { en: 'Sydney', hi: 'सिडनी', or: 'ସିଡନୀ' }, state: { en: 'Australia', hi: 'ऑस्ट्रेलिया', or: 'ଅଷ୍ଟ୍ରେଲିଆ' }, latitude: -33.8688, longitude: 151.2093, timezone: 10.0, tzName: 'Australia/Sydney' },
+  { id: 'toronto', name: { en: 'Toronto', hi: 'टोरंटो', or: 'ଟୋରଣ୍ଟୋ' }, state: { en: 'Canada', hi: 'कनाडा', or: 'କାନାଡ଼ା' }, latitude: 43.6532, longitude: -79.3832, timezone: -5.0, tzName: 'America/Toronto' }
 ];
 
 const CUSTOM_LOCATIONS_STORAGE_KEY = 'divyajyoti_custom_locations_v1';
@@ -261,7 +261,7 @@ const EXTRA_OFFLINE_HUBS: PlaceLocation[] = [
   { id: 'dwarka', name: { en: 'Dwarka Dham', hi: 'द्वारका धाम', or: 'ଦ୍ୱାରକା ଧାମ' }, state: { en: 'Gujarat', hi: 'गुजरात', or: 'ଗୁଜରାଟ' }, latitude: 22.2376, longitude: 68.9674, timezone: 5.5, pincode: '361335' },
   { id: 'somnath', name: { en: 'Somnath Jyotirlinga', hi: 'सोमनाथ ज्योतिर्लिंग', or: 'ସୋମନାଥ ଜ୍ୟୋତିର୍ଲିଙ୍ଗ' }, state: { en: 'Gujarat', hi: 'गुजरात', or: 'ଗୁଜରାଟ' }, latitude: 20.8880, longitude: 70.4012, timezone: 5.5, pincode: '362268' },
   { id: 'vrindavan', name: { en: 'Vrindavan Dham', hi: 'वृन्दावन धाम', or: 'ବୃନ୍ଦାବନ ଧାମ' }, state: { en: 'Uttar Pradesh', hi: 'उत्तर प्रदेश', or: 'ଉତ୍ତରପ୍ରଦେଶ' }, latitude: 27.5806, longitude: 77.7006, timezone: 5.5, pincode: '281121' },
-  { id: 'kathmandu', name: { en: 'Kathmandu (Pashupatinath)', hi: 'काठमांडू (पशुपतिनाथ)', or: 'କାଠମାଣ୍ଡୁ (ପଶୁପତିନାଥ)' }, state: { en: 'Nepal', hi: 'नेपाल', or: 'ନେପାଳ' }, latitude: 27.7172, longitude: 85.3240, timezone: 5.75 }
+  { id: 'kathmandu', name: { en: 'Kathmandu (Pashupatinath)', hi: 'काठमांडू (पशुपतिनाथ)', or: 'କାଠମାଣ୍ଡୁ (ପଶୁପତିନାଥ)' }, state: { en: 'Nepal', hi: 'नेपाल', or: 'ନେପାଳ' }, latitude: 27.7172, longitude: 85.3240, timezone: 5.75, tzName: 'Asia/Kathmandu' }
 ];
 
 function buildOfflineLocationPool(): PlaceLocation[] {
@@ -389,60 +389,48 @@ function normalizeBaseLocationName(enName: string): string {
 }
 
 /**
- * 100% Offline Pan-India & Global location search merging instant curated locations
- * with the lazy-loaded GeoNames index (~19,238 India PINs, 155,570 localities, 6,476 towns, 500 world hubs).
+ * Offline search for a birth place: the user's own saved places first, then the same search as the
+ * place picker (every town, PIN and post-office village with its own point), then the short curated
+ * list for what is left. `near` puts the nearer of equal names first.
  */
 export async function searchAllIndiaLocationsAsync(
   query: string,
-  limit = 25
+  limit = 60,
+  near?: { lat: number; lon: number }
 ): Promise<PlaceLocation[]> {
   const syncHits = searchLocalLocations(query);
   const trimmed = (query || '').trim();
   if (trimmed.length < 2) return syncHits.slice(0, limit);
 
-  const panHits = await searchPanIndiaOfflineAsync(trimmed, limit);
-  const qDigits = trimmed
-    .replace(/[୦-୯]/g, ch => String(ch.charCodeAt(0) - 0x0b66))
-    .replace(/[०-९]/g, ch => String(ch.charCodeAt(0) - 0x0966))
-    .replace(/\s+/g, '');
-  const isExactPin = /^\d{6}$/.test(qDigits);
-
-  // Merge and re-rank by exact canonical match so pan-India capitals (e.g. Jaipur) outrank local hamlets (e.g. Jaipur (Raghunathpur))
-  const merged: PlaceLocation[] = [...syncHits];
-  for (const cand of panHits) {
-    const candBase = normalizeBaseLocationName(cand.name.en);
-    const dup = merged.some(ex => {
-      const exBase = normalizeBaseLocationName(ex.name.en);
-      if (isExactPin && ex.pincode === cand.pincode && exBase === candBase) return true;
-      return (
-        exBase === candBase &&
-        Math.abs(ex.latitude - cand.latitude) < 0.08 &&
-        Math.abs(ex.longitude - cand.longitude) < 0.08
-      );
-    });
-    if (!dup) merged.push(cand);
-  }
-  const qLower = trimmed.toLowerCase();
-  merged.sort((a, b) => scoreLocationMatch(b, qLower, qDigits) - scoreLocationMatch(a, qLower, qDigits));
-
-  return merged.slice(0, limit);
+  // Loaded only here: placeSearch itself reads the offline index of this module's types.
+  const { searchPlacesSmartAsync } = await import('../geo/placeSearch');
+  const smart = (await searchPlacesSmartAsync(trimmed, limit, near)).hits.map((h) => h.place);
+  const same = (a: PlaceLocation, b: PlaceLocation) =>
+    normalizeBaseLocationName(a.name.en) === normalizeBaseLocationName(b.name.en) &&
+    haversineKm(a.latitude, a.longitude, b.latitude, b.longitude) < 15;
+  const savedIds = new Set(getSavedCustomLocations().map((l) => l.id));
+  const merged: PlaceLocation[] = syncHits.filter((l) => savedIds.has(l.id));
+  for (const p of smart) if (!merged.some((m) => same(m, p))) merged.push(p);
+  const q = trimmed.toLowerCase();
+  const rest = syncHits.filter((l) => !savedIds.has(l.id) && !merged.some((m) => same(m, l)));
+  // A curated name that is exactly what was typed (Kedarnath Dham) must not sink below look-alikes.
+  const exact = rest.filter((l) => scoreLocationMatch(l, q, q) >= 780);
+  const hasExact = merged.some((m) => scoreLocationMatch(m, q, q) >= 780);
+  const list = hasExact ? [...merged, ...rest] : [...exact, ...merged, ...rest.filter((l) => !exact.includes(l))];
+  return list.slice(0, limit);
 }
 
 /**
- * 100% Offline All-India + Global nearest-place Haversine reverse lookup.
+ * Nearest place of a point, offline: the same answer as the top bar's GPS card. The short curated
+ * list is only a fallback (it used to win within 2 km and named the wrong village).
  */
 export async function findNearestAllIndiaLocationAsync(
   lat: number,
   lon: number
-): Promise<{ place: PlaceLocation; distanceKm: number }> {
-  const curated = findNearestOfflineLocation(lat, lon);
+): Promise<{ place: PlaceLocation; distanceKm: number; outsideIndia?: boolean }> {
   try {
-    const pan = await findNearestPanIndiaLocationAsync(lat, lon);
-    if (curated.distanceKm <= pan.distanceKm + 2) {
-      return curated;
-    }
-    return pan;
+    return await findNearestPanIndiaLocationAsync(lat, lon);
   } catch {
-    return curated;
+    return findNearestOfflineLocation(lat, lon);
   }
 }

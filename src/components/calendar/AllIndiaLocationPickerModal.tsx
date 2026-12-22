@@ -21,7 +21,8 @@ import {
 } from '../../core/geo/indiaOfflineSearch';
 import { getRepresentativeLocationForState } from '../../core/geo/mobileLocationService';
 import { locateMe, type LocateSuccess } from '../../core/geo/deviceLocation';
-import { searchPlacesSmartAsync, type PlaceHit } from '../../core/geo/placeSearch';
+import { PLACE_SEARCH_ROWS, searchPlacesSmartAsync, type PlaceHit } from '../../core/geo/placeSearch';
+import { MANY_PLACES_TEXT } from '../../core/geo/birthPlace';
 import { getLocationAccess } from '../../core/geo/locationAccess';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { LocationGpsCard, localDigits, type GpsCardState } from './LocationGpsCard';
@@ -72,6 +73,8 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
   });
   const [searchResults, setSearchResults] = useState<PlaceHit[]>([]);
   const [didYouMean, setDidYouMean] = useState<string | undefined>(undefined);
+  /** More places have the typed name than the list shows. */
+  const [manyPlaces, setManyPlaces] = useState(false);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [gps, setGps] = useState<GpsCardState>({ phase: 'idle' });
   const [coarseOnly, setCoarseOnly] = useState(false);
@@ -172,6 +175,11 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  // Villages of one name are listed nearest to the place in use first (none in use yet: no order).
+  const nearLat = showCurrent ? currentLocation.lat : null;
+  const nearLon = showCurrent ? currentLocation.lon : null;
+  const nearPoint = useMemo(() => (nearLat != null && nearLon != null ? { lat: nearLat, lon: nearLon } : undefined), [nearLat, nearLon]);
+
   // Offline search (instant on a full 6-digit PIN, 90 ms debounce otherwise)
   useEffect(() => {
     if (!open) return;
@@ -185,10 +193,11 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     setIsSearching(true);
     const delayMs = /^[0-9୦-୯०-९]{6}$/.test(q) ? 0 : 90;
     const timer = setTimeout(() => {
-      searchPlacesSmartAsync(q, 24)
+      searchPlacesSmartAsync(q, PLACE_SEARCH_ROWS, nearPoint)
         .then((res) => {
           if (cancelled) return;
           setSearchResults(res.hits);
+          setManyPlaces(Boolean(res.more));
           setDidYouMean(res.didYouMean);
         })
         .finally(() => {
@@ -199,7 +208,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, query, isPinOnly]);
+  }, [open, query, isPinOnly, nearPoint]);
 
   if (!open) return null;
 
@@ -353,8 +362,9 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
               const isExactSixDigitPin = /^[0-9୦-୯०-९]{6}$/.test(q);
               setIsSearching(true);
               try {
-                const res = await searchPlacesSmartAsync(q, 24);
+                const res = await searchPlacesSmartAsync(q, PLACE_SEARCH_ROWS, nearPoint);
                 setSearchResults(res.hits);
+                setManyPlaces(Boolean(res.more));
                 setDidYouMean(res.didYouMean);
                 // One clear answer is chosen at once. A PIN lists its villages: the user picks one,
                 // because one PIN can cover 20+ villages several km apart.
@@ -471,6 +481,11 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                     <ChevronRight className="w-4 h-4 shrink-0 text-dj-muted" />
                   </button>
                 ))}
+                {manyPlaces && (
+                  <p data-testid="location-many-places" className="px-1 pt-1 text-[0.8125rem] leading-snug text-dj-muted">
+                    {MANY_PLACES_TEXT[language]}
+                  </p>
+                )}
                 </>
               ) : (
                 <p className="text-center py-6 text-sm text-dj-muted">

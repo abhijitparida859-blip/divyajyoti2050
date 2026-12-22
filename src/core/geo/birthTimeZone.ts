@@ -240,6 +240,16 @@ export function effectiveBirthClock(clock: OldCityClock, picked?: BirthClock): B
   return picked === 'local' || picked === 'ist' ? picked : clock.defaultClock;
 }
 
+/** Nearest listed zone within 1200 km whose standard offset is `offset`. */
+function listedZoneNear(lat: number | undefined, lon: number | undefined, offset: number): string | null {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const near = BIRTH_ZONES.filter(z => z.id !== INDIA_TZ)
+    .map(z => ({ z, km: distKm(lat as number, lon as number, z.lat, z.lon) }))
+    .filter(x => x.km <= 1200)
+    .sort((a, b) => a.km - b.km);
+  return near.find(x => zoneStandardOffsetHours(x.z.id) === offset)?.z.id ?? null;
+}
+
 type TzPlace = Pick<PlaceLocation, 'timezone'> & {
   tzName?: string;
   latitude?: number;
@@ -254,7 +264,7 @@ type TzPlace = Pick<PlaceLocation, 'timezone'> & {
  *  - An Indian place (+5:30): +6:30 inside the 1941–45 War Time windows, else +5:30.
  *    Mumbai / Kolkata in the old city-clock years: the city clock (4:51 / 5:53:20)
  *    unless the user picked IST (`birthClock`).
- *  - Anything else: the place's fixed offset.
+ *  - Anything else: the listed zone near it with that offset, or the fixed offset.
  */
 export function resolveBirthTzOffset(place: TzPlace, dateStr: string, timeStr: string): number {
   const fixed = Number.isFinite(place.timezone) ? place.timezone : 5.5;
@@ -266,7 +276,10 @@ export function resolveBirthTzOffset(place: TzPlace, dateStr: string, timeStr: s
     if (city && effectiveBirthClock(city, place.birthClock) === 'local') return city.offsetHours;
     return isIndianWarTime(dateStr, timeStr) ? 6.5 : 5.5;
   }
-  return fixed;
+  // A place abroad saved before the catalog knew its zone: the listed zone near it with the same
+  // winter offset gives the summer time.
+  const zone = listedZoneNear(place.latitude, place.longitude, fixed);
+  return (zone ? zoneOffsetHoursForLocal(zone, dateStr, timeStr) : null) ?? fixed;
 }
 
 /** Standard (winter) offset of a zone, used as the place's plain `timezone` number. */
