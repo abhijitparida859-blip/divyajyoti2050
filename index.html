@@ -171,7 +171,8 @@
     </div>
     <script>
       // Welcome screen: 3.5 s on the very first open, 1.5 s after that; a tap moves on at once
-      // (as soon as the app has loaded). It never stays longer than 8 s, whatever happens.
+      // (as soon as the app has loaded). Past 8 s it goes as soon as the app has drawn anything, and
+      // never before that: on a slow connection the user would only see an empty dark screen.
       (function () {
         var el = document.getElementById('dj-splash');
         if (!el) return;
@@ -225,6 +226,11 @@
           try { localStorage.setItem(SEEN, '1'); } catch (e) {}
           el.className += ' dj-out';
           try { window.dispatchEvent(new Event('dj-splash-gone')); } catch (e) {}
+          // A tap meant for this screen that a busy phone hands over late must not press the page below
+          var until = performance.now() + 300;
+          var guard = function (e) { if (e.timeStamp && e.timeStamp < until) { e.stopPropagation(); e.preventDefault(); } };
+          window.addEventListener('click', guard, true);
+          setTimeout(function () { window.removeEventListener('click', guard, true); }, 2000);
           setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
         };
         var check = function () {
@@ -234,7 +240,14 @@
         window.__djSplashCheck = check;
         el.addEventListener('click', function () { st.skipped = true; check(); });
         setTimeout(check, st.min + 20);
-        setTimeout(hide, 8000);
+        var late = function () {
+          if (st.gone) return;
+          var root = document.getElementById('root');
+          if (root && root.firstElementChild) return hide();
+          if (!seen) set('dj-splash-skip', { or: 'ଖୋଲୁଛି…', hi: 'खुल रहा है…', en: 'Opening…' }[lang] || 'ଖୋଲୁଛି · खुल रहा है · Opening');
+          setTimeout(late, 250);
+        };
+        setTimeout(late, 8000);
       })();
     </script>
     <div id="root"></div>

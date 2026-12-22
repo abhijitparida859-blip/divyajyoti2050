@@ -28,9 +28,9 @@ describe('Welcome screen', () => {
     expect(html.indexOf('id="dj-splash"')).toBeLessThan(html.indexOf('id="root"'));
     expect(html).toContain('/splash-logo.jpg');
   });
-  it('stays 3.5 s on the first open, 1.5 s later, never past 8 s, and a tap moves on', () => {
+  it('stays 3.5 s on the first open, 1.5 s later, past 8 s only while nothing of the app is drawn, and a tap moves on', () => {
     expect(html).toContain('min: seen ? 1500 : 3500');
-    expect(html).toContain('setTimeout(hide, 8000)');
+    expect(html).toContain('setTimeout(late, 8000)');
     expect(html).toContain("el.addEventListener('click'");
     expect(html).toContain("'divyajyoti_splash_seen_v1'");
   });

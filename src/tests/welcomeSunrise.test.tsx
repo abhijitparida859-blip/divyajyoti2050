@@ -166,3 +166,81 @@ describe('First launch: language and place in the same morning', () => {
     expect(tithiName('or', 'Shukla Purnima')).not.toContain('ଶୁକ୍ଳ');
   });
 });
+
+describe('Welcome "Pratham Kiran": how it goes', () => {
+  /** The welcome screen's script with a clock and timers that the test moves. */
+  function clockedApp(store: Record<string, string> = {}) {
+    const from = html.indexOf('// Welcome screen: 3.5 s');
+    const code = html.slice(html.indexOf('(function () {', from), html.indexOf('</script>', from));
+    let now = 0;
+    const jobs: { at: number; fn: () => void }[] = [];
+    const node = () => ({ className: '', textContent: '', style: {}, setAttribute: () => {}, addEventListener: () => {}, firstElementChild: null as unknown });
+    const els: Record<string, ReturnType<typeof node>> = {};
+    const get = (id: string) => (els[id] ??= node());
+    const guards: ((e: unknown) => void)[] = [];
+    const win: Record<string, unknown> = {
+      dispatchEvent: () => {},
+      addEventListener: (_: string, fn: (e: unknown) => void) => void guards.push(fn),
+      removeEventListener: (_: string, fn: (e: unknown) => void) => void guards.splice(guards.indexOf(fn), 1),
+    };
+    class Clock extends Date {
+      static now() {
+        return now;
+      }
+    }
+    new Function('document', 'localStorage', 'window', 'Date', 'performance', 'setTimeout', 'Event', code)(
+      { getElementById: get, documentElement: node() },
+      { getItem: (k: string) => store[k] ?? null, setItem: () => {} },
+      win, Clock, { now: () => now }, (fn: () => void, ms: number) => void jobs.push({ at: now + ms, fn }), class {}
+    );
+    const until = (ms: number) => {
+      for (;;) {
+        const next = jobs.filter((j) => j.at <= ms).sort((a, b) => a.at - b.at)[0];
+        if (!next) break;
+        jobs.splice(jobs.indexOf(next), 1);
+        now = next.at;
+        next.fn();
+      }
+      now = ms;
+    };
+    const st = win.__djSplash as { ready: boolean; gone: boolean };
+    return { st, until, root: get('root'), skip: get('dj-splash-skip'), guards, finish: () => { st.ready = true; (win.__djSplashCheck as () => void)(); } };
+  }
+
+  it('stays on a slow connection until the app has drawn something, so the user never sees an empty screen', () => {
+    for (const store of [{}, SEEN] as Record<string, string>[]) {
+      const a = clockedApp(store);
+      a.until(20000);
+      expect(a.st.gone).toBe(false);
+      a.root.firstElementChild = {};
+      a.until(20300);
+      expect(a.st.gone).toBe(true);
+    }
+    const first = clockedApp();
+    first.until(9000);
+    expect(first.skip.textContent).toContain('खुल रहा है');
+  });
+  it('goes at 8 s when the page is drawn but never said it is ready', () => {
+    const a = clockedApp();
+    a.root.firstElementChild = {};
+    a.until(7900);
+    expect(a.st.gone).toBe(false);
+    a.until(8000);
+    expect(a.st.gone).toBe(true);
+  });
+  it('a tap on it that arrives late does not press the page below; a later tap does', () => {
+    const a = clockedApp(SEEN);
+    a.until(2000);
+    a.finish();
+    expect(a.st.gone).toBe(true);
+    const tap = (timeStamp: number) => {
+      let stopped = false;
+      a.guards.forEach((g) => g({ timeStamp, stopPropagation: () => (stopped = true), preventDefault: () => {} }));
+      return stopped;
+    };
+    expect(tap(900)).toBe(true);
+    expect(tap(2600)).toBe(false);
+    a.until(4100);
+    expect(a.guards).toHaveLength(0);
+  });
+});
