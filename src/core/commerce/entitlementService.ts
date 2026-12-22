@@ -17,6 +17,8 @@ import {
 import { BillingCheckoutResult, executeCheckout } from './billingBridge';
 import { areAdsOff, isAppAllFree } from './freeForNow';
 import { brandName, printedBrand } from './acharyaBrand';
+import { parsePictures, splitCommerce, withPictures } from './commerceParts';
+import { COMMERCE_PICTURES_KEY, VAULT_KEY, bigStore, bigStoreReady, clearBigStore, loadBigList, saveBigList, stillInLocal } from '../storage/bigStore';
 
 export type AccountCaptureHandler = (plan: CommercialPlan) => Promise<boolean>;
 
@@ -270,6 +272,15 @@ function defaultState(): CommerceState {
 }
 
 let cachedState: CommerceState | null = null;
+/** The vault as it was last read or written: it is written again only when it changed. */
+let keptVault: VaultKundaliProfile[] | null = null;
+
+/** After the big store has opened (main.tsx): read everything afresh. */
+export function reloadCommerceState(): void {
+  cachedState = null;
+  keptVault = null;
+  notifyAll();
+}
 const listeners = new Set<() => void>();
 
 function notifyAll() {
@@ -297,11 +308,22 @@ function loadState(): CommerceState {
   }
   try {
     const raw = store.getItem(STORAGE_KEY);
-    if (!raw) {
+    if (!raw && !bigStoreReady()) {
       cachedState = fallback;
       return cachedState;
     }
-    const parsed = JSON.parse(raw) as Partial<CommerceState>;
+    let parsed: Partial<CommerceState> = {};
+    try {
+      parsed = (raw ? JSON.parse(raw) : {}) as Partial<CommerceState>;
+    } catch (e) {
+      // A damaged record must not take the saved Kundalis with it.
+      if (!bigStoreReady()) throw e;
+    }
+    if (bigStoreReady()) {
+      parsed = withPictures(parsed as Record<string, unknown>, parsePictures(bigStore.getItem(COMMERCE_PICTURES_KEY))) as Partial<CommerceState>;
+      parsed.vault = loadBigList<VaultKundaliProfile>(VAULT_KEY);
+      keptVault = parsed.vault;
+    }
     const merged: CommerceState = {
       ...fallback,
       ...parsed,
@@ -370,10 +392,19 @@ function persistState(next: CommerceState) {
   cachedState = next;
   const store = getBrowserStorage();
   if (store) {
+    // Kundalis and pictures go to the big store, so they can never keep a purchase from being saved.
+    let record: object = next;
+    if (bigStoreReady()) {
+      const { slim, pictures } = splitCommerce(next);
+      if (next.vault !== keptVault) saveBigList(VAULT_KEY, next.vault);
+      keptVault = next.vault;
+      bigStore.setItem(COMMERCE_PICTURES_KEY, JSON.stringify(pictures));
+      if (!stillInLocal(STORAGE_KEY)) record = slim;
+    }
     try {
-      store.setItem(STORAGE_KEY, JSON.stringify(next));
+      store.setItem(STORAGE_KEY, JSON.stringify(record));
     } catch {
-      /* storage quota full */
+      /* the storage notice tells the user (core/storage/storageProblem.ts) */
     }
   }
   notifyAll();
@@ -1440,6 +1471,7 @@ export const entitlementService = {
         /* ignore */
       }
     }
+    clearBigStore();
     // Own mantra recordings and own alarm tones live in IndexedDB.
     try {
       const idb = typeof indexedDB !== 'undefined' ? indexedDB : undefined;

@@ -105,6 +105,7 @@ import { FestivalPickerSheet, type FestivalPick } from './FestivalPickerSheet';
 import { OccasionEmblem, type EmblemKind } from './OccasionEmblem';
 import { BigView, Labelled, NamedPerson, ReadyRow, VideoStyleStrip, type ReadyCard } from './StudioParts';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
+import { bigStore } from '../../core/storage/bigStore';
 
 export type StudioFormat = 'poster_png' | 'royal_video_916';
 
@@ -122,7 +123,7 @@ function loadPosterProfile(): SavedPosterProfile {
     if (typeof window === 'undefined' || !window.localStorage) {
       return { senderName: '', senderSubtitle: '', photoDataUrl: '' };
     }
-    const raw = window.localStorage.getItem(POSTER_PROFILE_KEY);
+    const raw = bigStore.getItem(POSTER_PROFILE_KEY);
     if (!raw) return { senderName: '', senderSubtitle: '', photoDataUrl: '' };
     const p = JSON.parse(raw) as Partial<SavedPosterProfile>;
     return {
@@ -138,7 +139,7 @@ function loadPosterProfile(): SavedPosterProfile {
 function savePosterProfile(profile: SavedPosterProfile) {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(POSTER_PROFILE_KEY, JSON.stringify(profile));
+      bigStore.setItem(POSTER_PROFILE_KEY, JSON.stringify(profile));
     }
   } catch {
     /* ignore storage quota */

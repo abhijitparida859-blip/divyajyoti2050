@@ -49,6 +49,7 @@ import { capturePage } from '../../core/ui/capturePage';
 import { fitMilanPages } from '../../core/ui/sheetFit';
 import { BirthClockChoice } from '../jataka/BirthClockChoice';
 import { BookScreen, bookActionClass } from '../book/BookScreen';
+import { bigStoreReady, loadBigList, saveBigList } from '../../core/storage/bigStore';
 import {
   Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
   Users, Heart, Star, Crown, Send,
@@ -95,6 +96,10 @@ interface SavedMatchEntry {
 // Bumped to v3 so legacy cached demo names (Abhijit / Sumitraa / Arjun / Priyanka) are wiped automatically
 const STORAGE_STATE_KEY = 'divyajyoti_milan_state_v3';
 const STORAGE_SAVED_KEY = 'divyajyoti_milan_saved_v1';
+/** 40 couples only where the big store (IndexedDB) does not work; else all are kept. */
+const keptCouples = <T,>(list: T[]): T[] => (bigStoreReady() ? list : list.slice(0, 40));
+/** Wide screens show this many saved couples until "Show all". */
+const SAVED_ON_WIDE = 40;
 
 function cityToPlaceLocation(loc: OdishaCityLocation): PlaceLocation {
   const stateEn = inferStateFromLocation(loc);
@@ -423,14 +428,12 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
 
   const [savedMatches, setSavedMatches] = useState<SavedMatchEntry[]>(() => {
     try {
-      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_SAVED_KEY) : null;
-      if (raw) {
-        const arr = JSON.parse(raw);
-        if (Array.isArray(arr)) return arr.slice(0, 40);
-      }
+      return keptCouples(loadBigList<SavedMatchEntry>(STORAGE_SAVED_KEY));
     } catch { /* ignore storage errors */ }
     return [];
   });
+
+  const [allSavedShown, setAllSavedShown] = useState(false);
 
   // Debounce localStorage persistence slightly so rapid typing is instant (0ms main-thread stall)
   useEffect(() => {
@@ -452,7 +455,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
   useEffect(() => {
     try {
       if (typeof window !== 'undefined') {
-        window.localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(savedMatches));
+        saveBigList(STORAGE_SAVED_KEY, savedMatches);
       }
     } catch { /* ignore storage errors */ }
   }, [savedMatches]);
@@ -832,7 +835,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       gun: gunText(result),
       savedAt: new Date().toISOString().slice(0, 10),
     };
-    setSavedMatches(prev => [entry, ...prev.filter(x => x.id !== entry.id)].slice(0, 40));
+    setSavedMatches(prev => keptCouples([entry, ...prev.filter(x => x.id !== entry.id)]));
     setToastMsg(
       language === 'or'
         ? `✓ ${groomDisplayName} ♡ ${brideDisplayName} ସଂରକ୍ଷିତ ହେଲା!`
@@ -1494,7 +1497,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
             <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-dj-muted mr-1">
               {language === 'or' ? 'ସଂରକ୍ଷିତ:' : language === 'hi' ? 'सहेजे गए:' : 'Saved:'}
             </span>
-            {savedMatches.map(item => (
+            {(allSavedShown ? savedMatches : savedMatches.slice(0, SAVED_ON_WIDE)).map(item => (
               <div
                 key={item.id}
                 className="inline-flex items-center gap-1 rounded-full border border-dj-accent/30 bg-dj-surface-2 pl-2.5 pr-1 py-1 text-[0.6875rem] font-bold text-dj-text"
@@ -1517,6 +1520,11 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
                 </button>
               </div>
             ))}
+            {!allSavedShown && savedMatches.length > SAVED_ON_WIDE && (
+              <button type="button" onClick={() => setAllSavedShown(true)} className="px-2 py-1 text-[0.6875rem] font-bold text-dj-accent cursor-pointer">
+                {T3('ସବୁ ଦେଖନ୍ତୁ', 'सभी देखें', 'Show all')} ({formatNumber(savedMatches.length)})
+              </button>
+            )}
           </div>
         )}
       </div>

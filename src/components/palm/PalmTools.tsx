@@ -423,13 +423,16 @@ export const PatrikaTool: React.FC<{ lang: Lang; reading: PalmReading; onPdf: ()
   </div>
 );
 
+const HISTORY_STEP = 20;
+
 export const HistoryTool: React.FC<{ lang: Lang; list: PalmReading[]; currentId?: string; onOpen: (r: PalmReading) => void; onClear: () => void; fmtDate: (d: string) => string }> = ({ lang, list, currentId, onOpen, onClear, fmtDate }) => {
   // "Delete all" asks once more before anything is removed (owner Abhi's yes, 19 Dec 2026).
   const [confirming, setConfirming] = useState(false);
+  const [shown, setShown] = useState(HISTORY_STEP);
   return (
     <div className="space-y-2" data-testid="palm-history">
       {list.length === 0 && <div className={`${card} text-sm text-dj-muted`}>{L(lang, { or: 'ଏପର୍ଯ୍ୟନ୍ତ କିଛି ନାହିଁ।', hi: 'अभी कुछ नहीं।', en: 'Nothing yet.' })}</div>}
-      {list.map(r => (
+      {list.slice(0, shown).map(r => (
         <button
           key={r.id}
           type="button"
@@ -446,6 +449,11 @@ export const HistoryTool: React.FC<{ lang: Lang; list: PalmReading[]; currentId?
           </span>
         </button>
       ))}
+      {list.length > shown && (
+        <button type="button" data-testid="palm-history-more" onClick={() => setShown(n => n + HISTORY_STEP)} className="min-h-[2.75rem] w-full rounded-xl text-sm font-semibold text-dj-accent cursor-pointer">
+          {L(lang, { or: 'ଆହୁରି ଦେଖନ୍ତୁ', hi: 'और देखें', en: 'Show more' })}
+        </button>
+      )}
       {list.length > 0 && !confirming && (
         <button type="button" data-testid="palm-history-clear" onClick={() => setConfirming(true)} className="flex min-h-[2.75rem] items-center gap-2 rounded-xl px-2 text-sm font-semibold text-dj-bad cursor-pointer">
           <Trash2 className="h-4 w-4" aria-hidden="true" />

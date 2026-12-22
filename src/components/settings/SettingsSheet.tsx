@@ -59,6 +59,7 @@ import { DetailScreen } from '../ui/DetailScreen';
 import { AboutAppSheet } from './AboutAppSheet';
 import { BackupSheet } from './BackupSheet';
 import { DeleteDataCard } from './DeleteDataCard';
+import { KeptOnPhone } from './KeptOnPhone';
 import { FeedbackSheet } from './FeedbackSheet';
 import { TraditionPicker } from './TraditionPicker';
 import { SETTINGS_PAGES, searchSettings, type SettingId, type SettingsPageId, type Tri } from './settingsIndex';
@@ -537,6 +538,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           testId="settings-backup-btn"
           onClick={() => setSheet('backup')}
         />
+        <KeptOnPhone language={language} />
         <div data-setting="delete" className={`rounded-2xl border bg-dj-surface px-4 py-3 ${focus === 'delete' ? 'border-dj-accent ring-2 ring-dj-accent/60' : 'border-dj-line'}`}>
           <DeleteDataCard language={language} onBackup={() => setSheet('backup')} />
         </div>

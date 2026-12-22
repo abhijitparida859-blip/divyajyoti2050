@@ -1,6 +1,7 @@
 // Shops / people whose name goes on printed calendars. One phone can keep several, so a printer or
 // an agent makes calendars for many customers. Stored on the phone only.
 import { entitlementService } from '../commerce/entitlementService';
+import { bigStore, loadBigList, saveBigList } from '../storage/bigStore';
 
 export interface PrintShop {
   id: string;
@@ -62,14 +63,20 @@ function clean(raw: unknown, i: number): PrintShop {
   };
 }
 
+/** An empty list the user left empty is not filled again from the older version's business name. */
+function shopsWereSaved(): boolean {
+  try {
+    return Array.isArray(JSON.parse(bigStore.getItem(KEY) || 'null'));
+  } catch {
+    return false;
+  }
+}
+
 /** Saved shops; a business name saved by an older version of the app becomes the first one. */
 export function loadPrintShops(): PrintShop[] {
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
-    if (raw) {
-      const list = JSON.parse(raw);
-      if (Array.isArray(list)) return list.slice(0, MAX_PRINT_SHOPS).map(clean);
-    }
+    const list = loadBigList(KEY);
+    if (list.length || shopsWereSaved()) return list.slice(0, MAX_PRINT_SHOPS).map(clean);
   } catch {
     /* damaged entry: start fresh */
   }
@@ -81,10 +88,10 @@ export function loadPrintShops(): PrintShop[] {
   }];
 }
 
-/** False when the phone has no room left (pictures are the big part). */
+/** False when localStorage is used and full; a full big store is told by the storage notice. */
 export function savePrintShops(list: PrintShop[]): boolean {
   try {
-    localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX_PRINT_SHOPS)));
+    saveBigList(KEY, list.slice(0, MAX_PRINT_SHOPS));
     return true;
   } catch {
     return false;

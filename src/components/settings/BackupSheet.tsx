@@ -6,6 +6,7 @@ import { Check, CloudDownload, CloudUpload, Loader2 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { BottomSheet } from '../ui/BottomSheet';
 import { BACKUP_GROUPS, applyBackup, backupSummary, buildBackup, parseBackup, type BackupFile } from '../../core/backup/backupData';
+import { saveAll } from '../../core/storage/bigStore';
 import { DriveError, driveBackupReady, lastBackupAt, readFromDrive, saveToDrive, type DriveFail } from '../../core/backup/googleDrive';
 import { localDigits } from '../../core/daily/dailyCommon';
 
@@ -84,10 +85,16 @@ export const BackupSheet: React.FC<{ open: boolean; onClose: () => void }> = ({ 
     }
   };
 
-  const restore = () => {
+  const restore = async () => {
     if (!found) return;
     setBusy('apply');
     applyBackup(found);
+    if (!(await saveAll())) {
+      // The storage notice says why and offers to save again; opening afresh now would lose it.
+      setBusy(null);
+      setError('failed');
+      return;
+    }
     // Every page reads its saved data when it opens, so a fresh start shows the restored data.
     window.setTimeout(() => window.location.reload(), 300);
   };

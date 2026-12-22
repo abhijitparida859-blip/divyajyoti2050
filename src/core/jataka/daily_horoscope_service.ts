@@ -6,6 +6,8 @@ import { playRingtone, RingtoneId } from '../audio/daily_ringtone_synth';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
 import { formatHouseOrdinal, getLocalizedPlanet, getLocalizedSign } from './jataka_localization';
 
+import { bigStore } from '../storage/bigStore';
+
 export const PRIMARY_PROFILE_KEY = 'divyajyoti_primary_jataka_profile_v1';
 export const DAILY_NOTIF_PREFS_KEY = 'divyajyoti_daily_notif_prefs_v1';
 
@@ -91,7 +93,7 @@ export function loadPrimaryDailyProfile(): PrimaryDailyProfile | null {
   try {
     const store = getStorage();
     if (!store) return null;
-    const raw = store.getItem(PRIMARY_PROFILE_KEY);
+    const raw = bigStore.getItem(PRIMARY_PROFILE_KEY);
     if (!raw) return null;
     const p = JSON.parse(raw);
     if (p && typeof p.dob === 'string' && typeof p.tob === 'string' && typeof p.lat === 'number' && typeof p.lon === 'number') {
@@ -107,7 +109,7 @@ export function savePrimaryDailyProfile(profile: PrimaryDailyProfile): void {
   try {
     const store = getStorage();
     if (!store) return;
-    store.setItem(PRIMARY_PROFILE_KEY, JSON.stringify(profile));
+    bigStore.setItem(PRIMARY_PROFILE_KEY, JSON.stringify(profile));
   } catch { /* ignore quota errors */ }
 }
 
@@ -115,7 +117,7 @@ export function clearPrimaryDailyProfile(): void {
   try {
     const store = getStorage();
     if (!store) return;
-    store.removeItem(PRIMARY_PROFILE_KEY);
+    bigStore.removeItem(PRIMARY_PROFILE_KEY);
   } catch { /* ignore */ }
 }
 
