@@ -50,6 +50,8 @@ export interface CoupleWeddingDay {
 const BAD_TARAS = new Set([2, 4, 6]); // Vipat, Pratyari, Vadha
 const BAD_MOON_HOUSES = new Set([8, 12]);
 const NAK = 360 / 27;
+/** The Calendar's hours are read in steps of 2 minutes, so the true change of star lies up to this far inside an edge. */
+const EDGE_MINUTES = 3;
 
 /** The place-wide list is worked out once per day and place; only days really looked at are kept. */
 const windowCache = new Map<string, SamskaraWindow | null>();
@@ -79,17 +81,26 @@ export function coupleWeddingDays(moon: CoupleMoon, place: WeddingPlace, count =
     const weekday = getCivilWeekday(day);
     const win = vivahaWindow(day, weekday, place);
     if (!win) continue;
-    // The Moon can pass into the next nakshatra or sign inside the window: both ends must suit both partners.
-    const fits = [win.from, win.to].every((ms) => {
+    // The Moon can pass into the next nakshatra or sign inside the window: all of it must suit both partners.
+    const fits = (ms: number) => {
       const lon = normalizeDegrees(calculatePlanetaryPositions(new Date(ms)).moon);
       const nak = Math.floor(lon / NAK) % 27;
       const sign = Math.floor(lon / 30) % 12;
       return births.every(
         (m) => !BAD_TARAS.has(taraOf(nak, m.nak)) && !BAD_MOON_HOUSES.has(((sign - m.sign + 12) % 12) + 1)
       );
-    });
-    if (!fits) continue;
+    };
+    // Judged a few minutes inside both edges and in the middle: an edge that only touches another star
+    // neither loses a good day nor saves a bad one. The hours named are those that really suit.
     const midnight = istInstantFromMinutes(day, 0).getTime();
+    const at = (minute: number) => fits(midnight + minute * 60000);
+    const start = Math.ceil((win.from - midnight) / 60000);
+    const end = Math.floor((win.to - midnight) / 60000);
+    if (![start + EDGE_MINUTES, Math.round((start + end) / 2), end - EDGE_MINUTES].every(at)) continue;
+    let fromMinutes = start + EDGE_MINUTES;
+    while (fromMinutes > start && at(fromMinutes - 1)) fromMinutes--;
+    let toMinutes = end - EDGE_MINUTES;
+    while (toMinutes < end && at(toMinutes + 1)) toMinutes++;
     out.push({
       day: { year: day.year, month: day.month, day: day.day },
       weekday,
@@ -97,8 +108,8 @@ export function coupleWeddingDays(moon: CoupleMoon, place: WeddingPlace, count =
       tithi: win.tithi,
       groomTara: taraOf(win.nakshatra, moon.groomNak),
       brideTara: taraOf(win.nakshatra, moon.brideNak),
-      fromMinutes: Math.ceil((win.from - midnight) / 60000),
-      toMinutes: Math.floor((win.to - midnight) / 60000),
+      fromMinutes,
+      toMinutes,
     });
   }
   return out;
