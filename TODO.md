@@ -59,7 +59,8 @@ One page is finished before the next begins. Details of each piece are in the li
 ## Work left before launch (details)
 1. **Test Drive backup on a real phone** (Settings → Backup). OAuth is set up; no code change was
    needed for Android. A Web client id (`VITE_GOOGLE_CLIENT_ID`) is needed only for backup in the
-   browser version.
+   browser version. Since 23 Dec 2026 (branch `feature/drive-backup`) it also runs by itself once a day,
+   keeps older copies and is offered on a new phone; tried only with a pretend Drive so far.
 2. ~~More muhurats (audit point 16)~~: done 19 Dec 2026, branch `feature/more-muhurats`. Added:
    land / house purchase, Mundan, Karnavedha; vehicle and naming days corrected. Still open, only
    with a published list to compare: Annaprashana and Vidyarambha (tried, several wrong days, so left
@@ -105,7 +106,7 @@ One page is finished before the next begins. Details of each piece are in the li
    couple is started; none on the birth form, dosha pages, PDF or while a card is made or sent; none for who has a pass.
    Later: remove the old wedding invite inside Greetings (owner leans to removing it, ask once before).
    Acharya Studio is new on `feature/acharya-studio` (own page with photo, services, QR, signature; after the Milan merge).
-   Left: the same page in the Kundali PDF (with the Kundali page work), the details in the Drive backup.
+   Left: the same page in the Kundali PDF (with the Kundali page work), (the details are in the Drive backup since 23 Dec 2026).
    Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026). Names (typed or spoken) show spellings to tap, same date; the mic and the voice typing window still need a check on a real phone.
    First page of Kundali Milan is new on the same branch (20 Dec 2026): the high-effort check is done (gun numbers, unknown birth time, saved couples, wedding card of a second couple); merged into `main` on 21 Dec 2026.
    Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.

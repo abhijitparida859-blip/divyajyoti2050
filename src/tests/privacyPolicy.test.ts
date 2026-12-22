@@ -28,7 +28,7 @@ describe('Privacy policy matches the app (audit point 5)', () => {
   });
   it('describes the Drive backup with its narrow permission and the real delete path', () => {
     expect(policy).toContain('drive.file');
-    expect(policy).toContain('DivyaJyoti backup.json');
+    expect(policy).toContain('begin with <em>DivyaJyoti backup</em>');
     expect(policy).toContain('<strong>Account and backup</strong>');
     expect(policy).toContain('Delete all data from this phone');
   });

@@ -1448,6 +1448,27 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         public void authorize(final String requestId) {
             runOnUiThread(() -> startDriveAuthorization(requestId));
         }
+
+        // Backup by itself: never shows a window. "needs_tap" when Google wants to ask the user.
+        @JavascriptInterface
+        public void authorizeQuietly(final String requestId) {
+            runOnUiThread(() -> {
+                try {
+                    List<Scope> scopes = new ArrayList<>();
+                    scopes.add(new Scope(DRIVE_SCOPE));
+                    AuthorizationRequest request = AuthorizationRequest.builder().setRequestedScopes(scopes).build();
+                    Identity.getAuthorizationClient(MainActivity.this)
+                        .authorize(request)
+                        .addOnSuccessListener(result -> {
+                            if (result.hasResolution() || result.getAccessToken() == null) notifyDriveToken(requestId, null, "needs_tap");
+                            else notifyDriveToken(requestId, result.getAccessToken(), null);
+                        })
+                        .addOnFailureListener(e -> notifyDriveToken(requestId, null, "failed"));
+                } catch (Exception e) {
+                    notifyDriveToken(requestId, null, "unavailable");
+                }
+            });
+        }
     }
 
     private void startDriveAuthorization(final String requestId) {

@@ -14,13 +14,17 @@ interface BottomSheetProps {
   testId?: string;
   /** Own key: the Android back button then closes this sheet first. */
   backKey?: string;
+  /** Above a full screen that lies higher than the usual sheet (first launch). */
+  zClass?: string;
+  /** Colours of the page it belongs to (first launch: 'dj-sunrise'). */
+  skin?: string;
 }
 
 /**
  * Phone-first bottom sheet: slides up from the bottom on phones,
  * becomes a centred card on tablets. Uses the user's theme tokens.
  */
-export const BottomSheet: React.FC<BottomSheetProps> = ({ open, onClose, title, closeLabel, children, footer, testId, backKey }) => {
+export const BottomSheet: React.FC<BottomSheetProps> = ({ open, onClose, title, closeLabel, children, footer, testId, backKey, zClass = 'z-[10040]', skin = '' }) => {
   useBackToClose(Boolean(backKey) && open, backKey || 'djSheet', onClose);
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
@@ -41,7 +45,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ open, onClose, title, 
   return createPortal(
     <div
       data-testid={testId}
-      className="fixed inset-0 z-[10040] flex items-end sm:items-center justify-center bg-black/60 print:hidden"
+      className={`${skin} fixed inset-0 ${zClass} flex items-end sm:items-center justify-center bg-black/60 print:hidden`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

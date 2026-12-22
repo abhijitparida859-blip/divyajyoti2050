@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight, Check, ChevronRight, List, LocateFixed, RotateCcw, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronRight, CloudDownload, List, LocateFixed, RotateCcw, Search } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import {
   getRepresentativeLocationForState,
@@ -17,6 +17,8 @@ import { LiveSky } from '../home/LiveSky';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
 import { LANGUAGE_OPTIONS, cityLabel } from '../settings/SettingsSheet';
 import { SunriseScene } from './SunriseScene';
+import { BackupSheet } from '../settings/BackupSheet';
+import { driveBackupReady } from '../../core/backup/googleDrive';
 
 type Tri = { or: string; hi: string; en: string };
 
@@ -104,6 +106,8 @@ export const FirstLaunchSetup: React.FC<FirstLaunchSetupProps> = ({ open, onDone
   /** The GPS button opens the picker already finding the position (user confirms the place). */
   const [pickerGps, setPickerGps] = useState(false);
   const [pickerAt, setPickerAt] = useState<'search' | 'states' | undefined>(undefined);
+  /** A new phone: the backup of the old one brings place, language and everything saved. */
+  const [restoreOpen, setRestoreOpen] = useState(false);
   const skyRoomRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const welcomeGone = useWelcomeGone(open);
@@ -377,6 +381,17 @@ export const FirstLaunchSetup: React.FC<FirstLaunchSetupProps> = ({ open, onDone
                       >
                         {pick({ or: 'ପରେ ବାଛିବି', hi: 'बाद में चुनूँगा', en: 'Choose later' })}
                       </button>
+                      {driveBackupReady() && (
+                        <button
+                          type="button"
+                          data-testid="first-launch-restore"
+                          onClick={() => setRestoreOpen(true)}
+                          className="mt-1 w-full min-h-[3rem] rounded-2xl text-base font-semibold text-[#8a4a6c] flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <CloudDownload className="w-5 h-5 shrink-0" />
+                          {pick({ or: 'ପୁରୁଣା ଫୋନର ବ୍ୟାକଅପ୍ ଫେରାନ୍ତୁ', hi: 'पुराने फ़ोन का बैकअप वापस लाएँ', en: 'Bring back my old backup' })}
+                        </button>
+                      )}
                     </div>
                   )}
                 </>
@@ -440,6 +455,7 @@ export const FirstLaunchSetup: React.FC<FirstLaunchSetupProps> = ({ open, onDone
         mode="full"
         skin="dj-sunrise"
       />
+      <BackupSheet open={restoreOpen} onClose={() => setRestoreOpen(false)} restoreOnly zClass="z-[10060]" skin="dj-sunrise" />
     </div>,
     document.body
   );

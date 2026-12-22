@@ -53,6 +53,49 @@ export function parsePictures(raw: string | null | undefined): Record<string, st
   }
 }
 
+/**
+ * What the user typed or chose themselves in the purchase record: name and photo, Acharya Studio,
+ * shop details. Nothing here says what was bought, so a backup that holds it can unlock nothing.
+ */
+export type OwnProfile = Record<string, Record<string, unknown>>;
+const ACHARYA = [
+  'enabled', 'studioName', 'astrologerName', 'phone', 'address', 'tagline', 'qrLink', 'logoDataUrl', 'title', 'phone2', 'email',
+  'website', 'upiId', 'services', 'message', 'photoDataUrl', 'signatureDataUrl', 'cardPage', 'cardDesign',
+] as const;
+const OWN: Record<string, readonly string[]> = {
+  account: ['displayName', 'photoDataUrl', 'avatarPresetId', 'homeCity', 'homeState', 'birthDob'],
+  acharyaBranding: ACHARYA,
+  kundaliPanditProfile: ACHARYA,
+  calendarBusinessProfile: [
+    'greeting', 'businessName', 'subtitle', 'addressLine', 'pinAndPhone', 'footerHeadline', 'footerSubtext', 'qrLink',
+    'logoDataUrl', 'photoDataUrl', 'themeColor',
+  ],
+};
+const plainValue = (field: string, v: unknown): boolean =>
+  field.endsWith('DataUrl')
+    ? typeof v === 'string' && v.startsWith('data:image/') && v.length < 2_000_000
+    : typeof v === 'boolean' || (typeof v === 'string' && v !== '' && v.length < 5000) || (Array.isArray(v) && v.length < 100 && v.every((x) => typeof x === 'string' && x.length < 500));
+
+/** Only the known fields, and only plain values. */
+export function ownProfileOf(state: unknown): OwnProfile {
+  const s = rec(state) ?? {};
+  const out: OwnProfile = {};
+  for (const [part, fields] of Object.entries(OWN)) {
+    const p = rec(s[part]);
+    if (!p) continue;
+    const mine = Object.fromEntries(fields.filter((f) => plainValue(f, p[f])).map((f) => [f, p[f]]));
+    if (Object.keys(mine).length) out[part] = mine;
+  }
+  return out;
+}
+
+/** The record with these fields filled in; everything about purchases stays as it is. */
+export function withOwnProfile(state: Rec, own: unknown): Rec {
+  const next: Rec = { ...state };
+  for (const [part, fields] of Object.entries(ownProfileOf(own))) next[part] = { ...(rec(next[part]) ?? {}), ...fields };
+  return next;
+}
+
 /** Puts the pictures back where the app looks for them. */
 export function withPictures(state: Rec, pictures: Record<string, string>): Rec {
   const next: Rec = { ...state };
