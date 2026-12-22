@@ -1610,7 +1610,7 @@ export const SmartVedicTodo: React.FC = () => {
 
       {/* ═══ 3D RINGING ALARM MODAL ═══ */}
       {activeAlarmTask && portalToBody(
-        <div className="fixed inset-0 z-[10060] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl animate-fade-in">
+        <div data-testid="todo-ringing-alarm" className="fixed inset-0 z-[125000] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl animate-fade-in">
           <div className="relative w-full max-w-md rounded-3xl bg-gradient-to-b from-cosmic-900 via-cosmic-950 to-black border-2 border-cosmic-gold p-6 sm:p-8 shadow-[0_0_80px_rgba(245,158,11,0.45)] text-center">
             <div className="relative mx-auto w-20 h-20 mb-3 grid place-items-center text-5xl animate-bounce">
               🔔

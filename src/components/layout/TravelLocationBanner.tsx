@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
-import { getSavedUserLocation, saveUserLocation } from '../../core/geo/mobileLocationService';
+import { LOCATION_CHANGED_EVENT, getSavedUserLocation, saveUserLocation } from '../../core/geo/mobileLocationService';
 import { checkForTravel, dismissTravel, type TravelSuggestion } from '../../core/geo/travelCheck';
 import { formatDistanceKm } from '../calendar/LocationGpsCard';
 
@@ -31,8 +31,12 @@ export const TravelLocationBanner: React.FC<Props> = ({ enabled }) => {
       if (running.current || document.visibilityState === 'hidden') return;
       running.current = true;
       try {
-        const found = await checkForTravel({ saved: getSavedUserLocation() });
-        if (!cancelled && found) setOffer(found);
+        const saved = getSavedUserLocation();
+        const found = await checkForTravel({ saved });
+        // The place may have been changed while the phone was looking: then this offer is old.
+        const now = getSavedUserLocation();
+        const same = saved?.lat === now?.lat && saved?.lon === now?.lon;
+        if (!cancelled && found && same) setOffer(found);
       } finally {
         running.current = false;
       }
@@ -41,11 +45,14 @@ export const TravelLocationBanner: React.FC<Props> = ({ enabled }) => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void run();
     };
+    const onPlaceChanged = () => setOffer(null);
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener(LOCATION_CHANGED_EVENT, onPlaceChanged);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener(LOCATION_CHANGED_EVENT, onPlaceChanged);
     };
   }, [enabled]);
 
