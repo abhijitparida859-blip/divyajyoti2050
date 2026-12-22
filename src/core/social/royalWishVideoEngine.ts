@@ -14,7 +14,8 @@ import { DynamicOdiaDayInfo, formatCityWithState, formatOdiaNum } from '../panji
 import { brandLogoUrl } from '../../components/common/DivyaJyotiBrandLogo';
 import { generateQrMatrix } from '../qr/offlineQrGenerator';
 import { saveVideoBlob, shareVideoBlob } from '../share/mobilePosterShare';
-import { createRichMusicExportTrack } from './royalMusicStudio';
+import { encodeCanvasToMp4, hasWebCodecs, RECORDER_MIMES } from '../share/mp4Encode';
+import { createRichMusicExportTrack, renderRichMusicBuffer } from './royalMusicStudio';
 import {
   LangCode,
   StatusPosterTheme,
@@ -38,6 +39,8 @@ import {
   drawVideoStyleIntro,
 } from './videoStyles';
 import { APP_PLAY_STORE_URL } from '../appLinks';
+
+import { drawSceneVideoFrame, isSceneVideoStyle } from './videoScenes';
 
 const PLAY_STORE_URL = APP_PLAY_STORE_URL;
 
@@ -827,6 +830,12 @@ export function renderRoyalVideoFrame(
   images: LoadedRoyalImages
 ): void {
   const t = ((timeSec % ROYAL_VIDEO_DURATION_SEC) + ROYAL_VIDEO_DURATION_SEC) % ROYAL_VIDEO_DURATION_SEC;
+  if (isSceneVideoStyle(spec.videoStyle)) {
+    // The four whole-story videos (videoScenes.ts): their own scenes, same length and export
+    drawSceneVideoFrame(ctx, W, H, t, spec.videoStyle, spec, images);
+    if (spec.showPreviewWatermark) drawPreviewProtectionWatermark(ctx, W, H, spec.language);
+    return;
+  }
   const scenicFrame = getScenicFrameById(spec.scenicFrameId);
   const pal: LuxuryThemePalette = scenicFrame
     ? {
@@ -920,8 +929,8 @@ export function renderRoyalVideoFrame(
   const blessing =
     (spec.blessing || '').trim() ||
     (greetingPreset ? greetingPreset.blessing[lang] : meta.defaultBlessing[lang]);
-  const p1 = (spec.partnerOneName || '').trim() || (lang === 'or' ? 'ଶୁଭମ୍' : lang === 'hi' ? 'अथर्व' : 'Atharv');
-  const p2 = (spec.partnerTwoName || '').trim() || (lang === 'or' ? 'ଅନନ୍ୟା' : lang === 'hi' ? 'अनन्या' : 'Anaya');
+  const p1 = (spec.partnerOneName || '').trim() || (lang === 'or' ? 'ବରଙ୍କ ନାମ' : lang === 'hi' ? 'वर का नाम' : "Groom's name");
+  const p2 = (spec.partnerTwoName || '').trim() || (lang === 'or' ? 'କନ୍ୟାଙ୍କ ନାମ' : lang === 'hi' ? 'वधू का नाम' : "Bride's name");
 
   // ── ACT 2: GRAND SPOTLIGHT (Monogram & Couple OR Portrait Photo + Headline + Gita Shloka) ──
   if (act2Alpha > 0.01) {
@@ -1359,6 +1368,28 @@ export async function exportRoyalGreetingVideoBlob(
   const images = await preloadRoyalVideoImages({ ...spec, showPreviewWatermark: false });
   if (signal?.aborted) return null;
 
+  // First choice: a real H.264 + AAC MP4 made frame by frame (WhatsApp sends it whole).
+  if (hasWebCodecs()) {
+    const audio =
+      spec.includeMusic !== false
+        ? await renderRichMusicBuffer(spec.musicTrackId, ROYAL_VIDEO_DURATION_SEC, spec.customAudioUrl)
+        : null;
+    if (signal?.aborted) return null;
+    const cleanSpec = { ...spec, showPreviewWatermark: false };
+    const blob = await encodeCanvasToMp4({
+      width: W,
+      height: H,
+      durationSec: ROYAL_VIDEO_DURATION_SEC,
+      videoBitrate: 3_200_000,
+      draw: (c, t) => renderRoyalVideoFrame(c, W, H, t, cleanSpec, images),
+      audio,
+      onProgress,
+      isCancelled: () => Boolean(signal?.aborted),
+    });
+    if (signal?.aborted) return null;
+    if (blob) return { blob, ext: 'mp4' };
+  }
+
   const captureCanvas = canvas as HTMLCanvasElement & { captureStream: (fps?: number) => MediaStream };
   const stream = captureCanvas.captureStream(30);
 
@@ -1394,15 +1425,8 @@ export async function exportRoyalGreetingVideoBlob(
     }
   }
 
-  const mimeCandidates = [
-    'video/mp4;codecs=avc1,mp4a.40.2',
-    'video/mp4',
-    'video/webm;codecs=vp9,opus',
-    'video/webm;codecs=vp8,opus',
-    'video/webm',
-  ];
   let chosenMime =
-    mimeCandidates.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) ||
+    RECORDER_MIMES.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) ||
     'video/webm';
 
   let recorder: MediaRecorder;

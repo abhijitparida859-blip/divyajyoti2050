@@ -6,7 +6,8 @@
 // ============================================================================
 import { addCivilDays, getCivilWeekday, IST_OFFSET_MS, type CivilDateParts } from '../astronomy/istTime';
 import { ceremonyWindow } from '../muhurta/muhurta_finder_engine';
-import { createRichMusicExportTrack } from '../social/royalMusicStudio';
+import { encodeCanvasToMp4, hasWebCodecs, RECORDER_MIMES } from '../share/mp4Encode';
+import { createRichMusicExportTrack, renderRichMusicBuffer } from '../social/royalMusicStudio';
 import {
   savePdfBlob,
   savePosterImage,
@@ -194,6 +195,14 @@ async function recordFrames(
   onProgress?: (pct: number) => void,
   cancel?: { cancelled: boolean },
 ): Promise<VivahClip | null> {
+  // First choice: a real H.264 + AAC MP4 made frame by frame (WhatsApp sends it whole).
+  if (hasWebCodecs()) {
+    const audio = await renderRichMusicBuffer(tune, duration);
+    if (cancel?.cancelled) return null;
+    const blob = await encodeCanvasToMp4({ width, height, durationSec: duration, draw, audio, onProgress, isCancelled: () => Boolean(cancel?.cancelled) });
+    if (cancel?.cancelled) return null;
+    if (blob) return { blob, ext: 'mp4' };
+  }
   if (!canRecordVideo()) return null;
   const canvas = document.createElement('canvas') as HTMLCanvasElement & { captureStream: (fps?: number) => MediaStream };
   canvas.width = width;
@@ -203,8 +212,7 @@ async function recordFrames(
   const stream = canvas.captureStream(30);
   const music = await createRichMusicExportTrack(tune, duration);
   if (music.track) stream.addTrack(music.track);
-  const mimes = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-  const mime = mimes.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) || 'video/webm';
+  const mime = RECORDER_MIMES.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) || 'video/webm';
   const ext: 'mp4' | 'webm' = mime.includes('mp4') ? 'mp4' : 'webm';
   const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_500_000 });
   const chunks: BlobPart[] = [];

@@ -13,7 +13,7 @@ import {
   getAllIndiaStatesSync,
   getDistrictsForStateSync,
   getStateTrilingualLabelSync,
-  searchPanIndiaOfflineAsync,
+  normalizeGeoDigits,
   getPlacesInDistrictAsync,
   type DistrictPlaceEntry,
   type GeoTrilingualLabel,
@@ -21,6 +21,7 @@ import {
 } from '../../core/geo/indiaOfflineSearch';
 import { getRepresentativeLocationForState } from '../../core/geo/mobileLocationService';
 import { locateMe, type LocateSuccess } from '../../core/geo/deviceLocation';
+import { searchPlacesSmartAsync, type PlaceHit } from '../../core/geo/placeSearch';
 import { getLocationAccess } from '../../core/geo/locationAccess';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { LocationGpsCard, localDigits, type GpsCardState } from './LocationGpsCard';
@@ -39,6 +40,8 @@ interface AllIndiaLocationPickerModalProps {
   startWithGps?: boolean;
   /** 'pin': focused 6-digit PIN Code lookup modal (when State & District dropdowns are already visible outside). 'full': includes 36-State & 778-District browser. */
   mode?: 'full' | 'pin';
+  /** Shows the "Now: …" line. Off on first launch while the user has not chosen a place yet. */
+  showCurrent?: boolean;
 }
 
 /**
@@ -56,6 +59,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
   allowGps = true,
   startWithGps = false,
   mode = 'full',
+  showCurrent = true,
 }) => {
   const isPinOnly = mode === 'pin';
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
@@ -66,9 +70,11 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     const inferred = inferStateFromLocation(currentLocation);
     return statesList.some((s) => s.en === inferred) ? inferred : 'Odisha';
   });
-  const [searchResults, setSearchResults] = useState<PlaceLocation[]>([]);
+  const [searchResults, setSearchResults] = useState<PlaceHit[]>([]);
+  const [didYouMean, setDidYouMean] = useState<string | undefined>(undefined);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [gps, setGps] = useState<GpsCardState>({ phase: 'idle' });
+  const [coarseOnly, setCoarseOnly] = useState(false);
   const gpsRun = useRef(0);
   // District screen: the places inside one district (null = the district list).
   const [pickedDistrict, setPickedDistrict] = useState<IndiaDistrictCentroid | null>(null);
@@ -106,6 +112,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
       .catch(() => 'unknown' as const)
       .then((access) => {
         if (gpsRun.current !== run) return null;
+        setCoarseOnly(access === 'coarse');
         if (access === 'off') {
           setGps({ phase: 'failed', reason: 'unavailable' });
           return null;
@@ -132,6 +139,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     if (!open) return;
     setQuery('');
     setSearchResults([]);
+    setDidYouMean(undefined);
     setPickedDistrict(null);
     const inferred = inferStateFromLocation(currentLocation);
     setSelectedStateEn(statesList.some((s) => s.en === inferred) ? inferred : 'Odisha');
@@ -177,9 +185,11 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
     setIsSearching(true);
     const delayMs = /^[0-9୦-୯०-९]{6}$/.test(q) ? 0 : 90;
     const timer = setTimeout(() => {
-      searchPanIndiaOfflineAsync(q, 24)
+      searchPlacesSmartAsync(q, 24)
         .then((res) => {
-          if (!cancelled) setSearchResults(res);
+          if (cancelled) return;
+          setSearchResults(res.hits);
+          setDidYouMean(res.didYouMean);
         })
         .finally(() => {
           if (!cancelled) setIsSearching(false);
@@ -320,15 +330,18 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
               onStart={startGps}
               onCancel={cancelGps}
               onConfirm={handleConfirmGps}
+              coarseOnly={coarseOnly}
             />
           )}
 
+          {showCurrent && (
           <p className="flex items-start gap-1.5 text-[0.8125rem] text-dj-muted">
             <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-dj-good" />
             <span className="min-w-0">
               {L('ଏବେ:', 'अभी:', 'Now:')} <strong className="text-dj-text font-semibold">{currentActiveDisplay}</strong>
             </span>
           </p>
+          )}
 
           {/* Search */}
           <form
@@ -340,10 +353,13 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
               const isExactSixDigitPin = /^[0-9୦-୯०-९]{6}$/.test(q);
               setIsSearching(true);
               try {
-                const hits = await searchPanIndiaOfflineAsync(q, 24);
-                setSearchResults(hits);
-                if (hits.length === 1 || (isExactSixDigitPin && hits.length > 0)) {
-                  handleChooseSearchPlace(hits[0]);
+                const res = await searchPlacesSmartAsync(q, 24);
+                setSearchResults(res.hits);
+                setDidYouMean(res.didYouMean);
+                // One clear answer is chosen at once. A PIN lists its villages: the user picks one,
+                // because one PIN can cover 20+ villages several km apart.
+                if (res.hits.length === 1 && !isExactSixDigitPin) {
+                  handleChooseSearchPlace(res.hits[0].place);
                 }
               } finally {
                 setIsSearching(false);
@@ -399,7 +415,25 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
               {isSearching ? (
                 <p className="text-center py-6 text-sm text-dj-muted">{L('ଖୋଜୁଛି…', 'खोज रहे हैं…', 'Searching…')}</p>
               ) : searchResults.length > 0 ? (
-                searchResults.map((place) => (
+                <>
+                {didYouMean && (
+                  <p data-testid="location-did-you-mean" className="text-sm px-1">
+                    {L('ଆପଣ କ’ଣ ଏହା ଖୋଜୁଛନ୍ତି:', 'क्या आपका मतलब:', 'Did you mean:')}{' '}
+                    <button type="button" className="font-semibold text-dj-accent underline cursor-pointer" onClick={() => setQuery(didYouMean)}>
+                      {searchResults.find((h) => h.place.name.en.toLowerCase() === didYouMean.toLowerCase())?.place.name[language] || didYouMean}
+                    </button>
+                  </p>
+                )}
+                {/^[1-9][0-9]{5}$/.test(normalizeGeoDigits(query.trim())) && (
+                  <p className="text-[0.8125rem] text-dj-muted px-1">
+                    {L(
+                      `PIN ${localDigits(query.trim(), 'or')} ରେ ଏହି ଡାକଘର / ଗାଁ ଅଛି — ନିଜ ଗାଁ ବାଛନ୍ତୁ:`,
+                      `पिन ${localDigits(query.trim(), 'hi')} में ये डाकघर / गाँव हैं — अपना गाँव चुनें:`,
+                      `PIN ${query.trim()} covers these post offices / villages — pick yours:`
+                    )}
+                  </p>
+                )}
+                {searchResults.map(({ place, precision }) => (
                   <button
                     key={place.id}
                     type="button"
@@ -421,9 +455,23 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                         ).join(' • ')}
                       </span>
                     </span>
+                    {precision && (
+                      <span
+                        className={`shrink-0 text-[0.6875rem] font-semibold px-2 py-0.5 rounded-full border ${
+                          precision === 'exact' ? 'text-dj-good border-dj-good/40' : 'text-dj-muted border-dj-line'
+                        }`}
+                      >
+                        {precision === 'exact'
+                          ? L('ସଠିକ୍', 'सटीक', 'Exact')
+                          : precision === 'pin'
+                          ? L('PIN କେନ୍ଦ୍ର', 'पिन केंद्र', 'PIN centre')
+                          : L('ଜିଲ୍ଲା କେନ୍ଦ୍ର', 'ज़िला केंद्र', 'District centre')}
+                      </span>
+                    )}
                     <ChevronRight className="w-4 h-4 shrink-0 text-dj-muted" />
                   </button>
-                ))
+                ))}
+                </>
               ) : (
                 <p className="text-center py-6 text-sm text-dj-muted">
                   {isPinOnly
@@ -523,9 +571,9 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
 
           <p className="pt-1 text-[0.6875rem] text-dj-muted leading-relaxed">
             {L(
-              `୩୬ ରାଜ୍ୟ/UT • ${localDigits(OFFICIAL_TOTAL_DISTRICTS_COUNT, 'or')} ଜିଲ୍ଲା • ୧୯,୨୩୮ PIN — ସବୁ ଫୋନ୍ ଭିତରେ, ବିନା ଇଣ୍ଟରନେଟ୍‌ରେ। ତଥ୍ୟ: GeoNames (CC BY 4.0)`,
-              `३६ राज्य/UT • ${localDigits(OFFICIAL_TOTAL_DISTRICTS_COUNT, 'hi')} ज़िले • १९,२३८ पिनकोड — सब फ़ोन के अंदर, बिना इंटरनेट। डेटा: GeoNames (CC BY 4.0)`,
-              `36 States/UTs • ${OFFICIAL_TOTAL_DISTRICTS_COUNT} districts • 19,238 PIN codes — all on the phone, no internet needed. Data: GeoNames (CC BY 4.0)`
+              `୩୬ ରାଜ୍ୟ/UT • ${localDigits(OFFICIAL_TOTAL_DISTRICTS_COUNT, 'or')} ଜିଲ୍ଲା • ୧୯,୫୭୮ PIN • ୧.୬୫ ଲକ୍ଷ ଡାକଘର — ସବୁ ଫୋନ୍ ଭିତରେ, ବିନା ଇଣ୍ଟରନେଟ୍‌ରେ। ତଥ୍ୟ: India Post (data.gov.in, GODL), GeoNames (CC BY 4.0)`,
+              `३६ राज्य/UT • ${localDigits(OFFICIAL_TOTAL_DISTRICTS_COUNT, 'hi')} ज़िले • १९,५७८ पिनकोड • १.६५ लाख डाकघर — सब फ़ोन के अंदर, बिना इंटरनेट। डेटा: India Post (data.gov.in, GODL), GeoNames (CC BY 4.0)`,
+              `36 States/UTs • ${OFFICIAL_TOTAL_DISTRICTS_COUNT} districts • 19,578 PIN codes • 1.65 lakh post offices — all on the phone, no internet needed. Data: India Post (data.gov.in, GODL), GeoNames (CC BY 4.0)`
             )}
           </p>
         </div>

@@ -138,7 +138,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
             </h3>
             <p className="text-[0.6875rem] text-dj-muted mt-0.5">
               {pick({
-                en: 'Select any year (1900–2150) for authentic Tajika Muntha, Guru/Shani transits, daily dress color, Abhijit Muhurta, Do/Avoid & remedies.',
+                en: 'Select any year (1900–2150) for Tajika Muntha, Guru/Shani transits, daily dress color, Abhijit Muhurta, Do/Avoid & remedies.',
                 hi: '१९००–२१५० तक कोई भी वर्ष चुनें: मुंथा फल, गुरु-शनि गोचर, शुभ रंग, अभिजित् मुहूर्त, क्या करें/न करें व उपाय।',
                 or: '୧୯୦୦–୨୧୫୦ ମଧ୍ୟରେ ଯେକୌଣସି ବର୍ଷ ବାଛନ୍ତୁ: ତାଜିକ ମୁନ୍ଥା, ଗୁରୁ-ଶନି ଗୋଚର, ଶୁଭ ରଙ୍ଗ, ଅଭିଜିତ୍ ଓ ଦୈନିକ କର୍ମ।',
               })}

@@ -280,9 +280,9 @@ export function calculateJanmaPanchanga(
       return {
         dominantElement: top.length > 1 ? equal : LABELS[topKey],
         summary: {
-          en: `Real Natal Tattva Balance — Fire ${pct.Agni}% • Earth ${pct.Prithvi}% • Air ${pct.Vayu}% • Water ${pct.Jala}%. Birth anchored in ${tithiName.en}, ${vara.name.en}, ${nakNames.en}, ${yoga.en}, and ${karanaObj.en}.`,
-          hi: `वास्तविक पंचतत्त्व संतुलन — अग्नि ${pct.Agni}% • पृथ्वी ${pct.Prithvi}% • वायु ${pct.Vayu}% • जल ${pct.Jala}%। जन्म ${tithiName.hi}, ${vara.name.hi}, ${nakNames.hi}, ${yoga.hi} एवं ${karanaObj.hi} से पुष्ट है।`,
-          or: `ପ୍ରକୃତ ପଞ୍ଚତତ୍ତ୍ୱ ସନ୍ତୁଳନ — ଅଗ୍ନି ${pct.Agni}% • ପୃଥିବୀ ${pct.Prithvi}% • ବାୟୁ ${pct.Vayu}% • ଜଳ ${pct.Jala}%। ଜନ୍ମ ${tithiName.or}, ${vara.name.or}, ${nakNames.or}, ${yoga.or} ଓ ${karanaObj.or} ଦ୍ୱାରା ସମର୍ଥିତ।`,
+          en: `Natal Tattva balance (count of the five limbs) — Fire ${pct.Agni}% • Earth ${pct.Prithvi}% • Air ${pct.Vayu}% • Water ${pct.Jala}%. Birth anchored in ${tithiName.en}, ${vara.name.en}, ${nakNames.en}, ${yoga.en}, and ${karanaObj.en}.`,
+          hi: `पंचतत्त्व संतुलन (पाँच अंगों की गिनती) — अग्नि ${pct.Agni}% • पृथ्वी ${pct.Prithvi}% • वायु ${pct.Vayu}% • जल ${pct.Jala}%। जन्म ${tithiName.hi}, ${vara.name.hi}, ${nakNames.hi}, ${yoga.hi} एवं ${karanaObj.hi} से पुष्ट है।`,
+          or: `ପଞ୍ଚତତ୍ତ୍ୱ ସନ୍ତୁଳନ (ପାଞ୍ଚ ଅଙ୍ଗର ଗଣନା) — ଅଗ୍ନି ${pct.Agni}% • ପୃଥିବୀ ${pct.Prithvi}% • ବାୟୁ ${pct.Vayu}% • ଜଳ ${pct.Jala}%। ଜନ୍ମ ${tithiName.or}, ${vara.name.or}, ${nakNames.or}, ${yoga.or} ଓ ${karanaObj.or} ଦ୍ୱାରା ସମର୍ଥିତ।`,
         },
       };
     })()

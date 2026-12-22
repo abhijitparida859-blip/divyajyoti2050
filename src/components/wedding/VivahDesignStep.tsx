@@ -17,6 +17,7 @@ import {
 } from '../../core/social/royalMusicStudio';
 import type { Language } from '../../localization/i18n';
 import { PageCanvas, type VivahView } from './VivahPreview';
+import { VivahFormatPicker } from './VivahFormatPicker';
 
 /** Tunes that suit a wedding, by mood (recorded ones with their proved free source in royalMusicStudio.ts). */
 export const VIVAH_MOODS: readonly { id: 'shubh' | 'prem' | 'utsav' | 'shahi'; label: { or: string; hi: string; en: string }; tracks: readonly string[] }[] = [
@@ -184,6 +185,7 @@ export const VivahDesignStep: React.FC<Props> = ({ language, inv, set, photo, ha
 
       {tab === 'video' && (
         <>
+          <VivahFormatPicker language={language} inv={inv} set={set} photo={photo} fonts={fonts} />
           <h3 className="text-sm font-semibold">{L('ଭିଡିଓ କେତେ ଲମ୍ବ', 'वीडियो कितना लंबा', 'How long')}</h3>
           <Segments<string>
             items={VIDEO_LENGTHS.map((s) => ({ id: String(s), label: s === 60 ? L('୧ ମିନିଟ୍', '१ मिनट', '1 minute') : L(`${s === 15 ? '୧୫' : '୩୦'} ସେକେଣ୍ଡ`, `${s === 15 ? '१५' : '३०'} सेकंड`, `${s} seconds`) }))}
@@ -201,6 +203,11 @@ export const VivahDesignStep: React.FC<Props> = ({ language, inv, set, photo, ha
           </p>
           <h3 className="text-sm font-semibold">{L('ଉପରେ କଣ ଉଡ଼ିବ', 'ऊपर क्या उड़े', 'What moves over it')}</h3>
           <Chips items={EFFECTS} value={inv.effect} onChange={(id) => set('effect', id)} label={L('ପ୍ରଭାବ', 'प्रभाव', 'Effect')} testId="vivah-effect" />
+          {inv.videoFormat !== 'classic' && (
+            <p data-testid="vivah-effect-note" className="text-[0.8125rem] leading-snug text-dj-muted">
+              {L('ଆଡଭାନ୍ସ ଢାଞ୍ଚାର ଭିଡିଓରେ ନିଜ ଚଳନ ଅଛି; ଏହା ଚଳନ୍ତା କାର୍ଡରେ ଲାଗେ।', 'एडवांस ढाँचे के वीडियो में अपनी चाल है; यह चलते कार्ड पर लगता है।', 'An advance format has its own motion; this applies to the moving card.')}
+            </p>
+          )}
         </>
       )}
 

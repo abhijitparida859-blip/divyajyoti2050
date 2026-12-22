@@ -526,7 +526,7 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
         L(
           'ନିଜର ମାଗଣା ସଠିକ୍ ଜନ୍ମ କୁଣ୍ଡଳୀ (୧୯୦୦–୨୧୫୦) ତିଆରି କରନ୍ତୁ!',
           'अपनी मुफ़्त सटीक जन्म कुण्डली (१९००–२१५०) अभी बनाएँ!',
-          'Create Your Free Authentic Kundali (1900–2150)!'
+          'Create Your Free Kundali (1900–2150)!'
         ),
         102,
         1206
@@ -635,7 +635,7 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
         )} राशि • ${tRashi(chartData.ascendantSign)} लग्न)\nअपनी मुफ़्त सटीक जन्म कुण्डली यहाँ बनाएँ: ${PLAY_STORE_URL}`,
         `✨ ${displayNative} — DivyaJyoti Vedic Kundali Card (${tRashi(
           chartData.planets.Chandra.sign
-        )} Rashi • ${tRashi(chartData.ascendantSign)} Lagna)\nCreate your free authentic Kundali on Google Play: ${PLAY_STORE_URL}`
+        )} Rashi • ${tRashi(chartData.ascendantSign)} Lagna)\nCreate your free Kundali on Google Play: ${PLAY_STORE_URL}`
       );
 
       const res = await sharePosterImage({

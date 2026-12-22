@@ -19,11 +19,23 @@ import type { ScenicFrameMeta } from './scenicFramesCatalog';
 import type { PosterContent, PosterRow, PosterRowTone } from './posterContent';
 import { drawDiyaLamp, drawFlowerBlossom, drawLeafToran, drawRangoliMandala, drawScenicLandscape } from './scenicCanvasPainter';
 import { APP_PLAY_STORE_URL } from '../appLinks';
+import { drawPosterLayoutPlus, type PosterLayoutPlusId } from './posterLayoutsPlus';
 
-export type PosterLayoutId = 'bold' | 'verse' | 'classic' | 'mandala' | 'patra' | 'modern' | 'toran';
+export type PosterLayoutId = 'bold' | 'verse' | 'classic' | 'mandala' | 'patra' | 'modern' | 'toran' | PosterLayoutPlusId;
+
+const PLUS_IDS: readonly PosterLayoutPlusId[] = ['photoframe', 'family', 'shop', 'folkart', 'festive', 'scenefull', 'fullstatus'];
+export const isPlusLayout = (id: PosterLayoutId): id is PosterLayoutPlusId => (PLUS_IDS as readonly string[]).includes(id);
 
 export const POSTER_LAYOUTS: readonly { id: PosterLayoutId; emoji: string; label: TrilingualString }[] = [
   { id: 'bold', emoji: '🌅', label: { or: 'ବଡ଼ ଅକ୍ଷର', hi: 'बड़े अक्षर', en: 'Large letters' } },
+  // Second set (owner's pick, 21 Dec 2026): posterLayoutsPlus.ts
+  { id: 'photoframe', emoji: '🖼️', label: { or: 'ଫଟୋ ଫ୍ରେମ୍', hi: 'फ़ोटो फ़्रेम', en: 'Photo frame' } },
+  { id: 'family', emoji: '🪔', label: { or: 'ପରିବାର ତରଫରୁ', hi: 'परिवार की ओर से', en: 'From the family' } },
+  { id: 'shop', emoji: '🏪', label: { or: 'ଦୋକାନ ତରଫରୁ', hi: 'दुकान की ओर से', en: 'From the shop' } },
+  { id: 'folkart', emoji: '🎨', label: { or: 'ଲୋକକଳା', hi: 'लोक कला', en: 'Folk art' } },
+  { id: 'festive', emoji: '🎉', label: { or: 'ପର୍ବ ବିଶେଷ', hi: 'त्योहार ख़ास', en: 'Festival special' } },
+  { id: 'scenefull', emoji: '🌄', label: { or: 'ପୂରା ଦୃଶ୍ୟ', hi: 'पूरा दृश्य', en: 'Full scene' } },
+  { id: 'fullstatus', emoji: '📱', label: { or: 'ପୂରା ସ୍କ୍ରିନ୍', hi: 'पूरी स्क्रीन', en: 'Full screen' } },
   { id: 'verse', emoji: '📖', label: { or: 'ଗୀତା ଶ୍ଳୋକ', hi: 'गीता श्लोक', en: 'Gita verse' } },
   { id: 'classic', emoji: '🏛️', label: { or: 'ମହଲ ଝରୋଖା', hi: 'महल झरोखा', en: 'Palace arch' } },
   { id: 'mandala', emoji: '🌼', label: { or: 'ମଣ୍ଡଳ', hi: 'मंडल', en: 'Mandala' } },
@@ -31,6 +43,14 @@ export const POSTER_LAYOUTS: readonly { id: PosterLayoutId; emoji: string; label
   { id: 'modern', emoji: '✨', label: { or: 'ଆଧୁନିକ', hi: 'आधुनिक', en: 'Modern' } },
   { id: 'toran', emoji: '🎊', label: { or: 'ତୋରଣ', hi: 'तोरण', en: 'Toran' } },
 ];
+
+/**
+ * Designs of the second set that are made for special occasions (owner's pick, 21 Dec 2026):
+ * 1 ad = 1 photo, or the Shubh Pack / VIP. Folk art and full screen stay free with today's Panchang.
+ * While the app is all free nothing is locked.
+ */
+export const PREMIUM_POSTER_LAYOUTS: readonly PosterLayoutId[] = ['photoframe', 'family', 'shop', 'festive', 'scenefull'];
+export const isPremiumPosterLayout = (id: PosterLayoutId): boolean => PREMIUM_POSTER_LAYOUTS.includes(id);
 
 export function isPosterLayoutId(v: unknown): v is PosterLayoutId {
   return POSTER_LAYOUTS.some((l) => l.id === v);
@@ -50,9 +70,24 @@ type Ctx = CanvasRenderingContext2D;
 
 // ── Small text helpers ─────────────────────────────────────────────────────
 
+/** Makes the current font smaller (down to `minRatio` of it) until `text` fits; true when it fits. */
+export function shrinkFontToFit(ctx: Ctx, text: string, maxW: number, minRatio = 0.6): boolean {
+  const m = /(\d+(?:\.\d+)?)px/.exec(ctx.font);
+  if (!m) return ctx.measureText(text).width <= maxW;
+  const base = parseFloat(m[1]);
+  let px = base;
+  while (ctx.measureText(text).width > maxW && px > base * minRatio) {
+    px -= 1;
+    ctx.font = ctx.font.replace(/(\d+(?:\.\d+)?)px/, `${px}px`);
+  }
+  return ctx.measureText(text).width <= maxW;
+}
+
+/** The text as it fits: the letters get smaller first (owner: words are never cut); "…" only past that. */
 function fit(ctx: Ctx, text: string, maxW: number): string {
   const clean = (text || '').trim();
   if (!clean || ctx.measureText(clean).width <= maxW) return clean;
+  if (shrinkFontToFit(ctx, clean, maxW)) return clean;
   const glyphs = Array.from(clean);
   let lo = 1;
   let hi = glyphs.length;
@@ -135,6 +170,16 @@ function para(
   ctx.font = font;
   ctx.fillStyle = color;
   ctx.textAlign = align;
+  // Smaller letters before a cut word: shrink until every word fits in maxLines (to 70 %)
+  const m = /(\d+(?:\.\d+)?)px/.exec(ctx.font);
+  if (m) {
+    const base = parseFloat(m[1]);
+    let px = base;
+    while (px > base * 0.7 && wrap(ctx, s, maxW, 99).length > maxLines) {
+      px -= 1;
+      ctx.font = ctx.font.replace(/(\d+(?:\.\d+)?)px/, `${px}px`);
+    }
+  }
   const lines = wrap(ctx, s, maxW, maxLines);
   lines.forEach((ln, i) => ctx.fillText(ln, x, y + i * lh));
   return y + lines.length * lh;
@@ -256,7 +301,8 @@ function fitBlock(ctx: Ctx, s: string, weight: string, family: string, size: num
   for (;;) {
     ctx.font = `${weight} ${px}px ${family}`;
     const lines = breakAll();
-    if (px <= min || lines.length * px * lead <= maxH) {
+    // Past `min` only to keep every word (to 70 % of it), never past that
+    if (lines.length * px * lead <= maxH || px <= Math.floor(min * 0.7)) {
       const max = Math.max(1, Math.floor(maxH / (px * lead)));
       return { px, lh: px * lead, lines: lines.length > max ? [...lines.slice(0, max - 1), fit(ctx, lines.slice(max - 1).join(' '), maxW)] : lines };
     }
@@ -1241,7 +1287,8 @@ export function drawPosterLayout(
 ): void {
   ctx.save();
   ctx.textBaseline = 'alphabetic';
-  if (layout === 'bold') drawBold(ctx, W, H, content, pal, frame, images);
+  if (isPlusLayout(layout)) drawPosterLayoutPlus(ctx, W, H, layout, content, pal, frame, images);
+  else if (layout === 'bold') drawBold(ctx, W, H, content, pal, frame, images);
   else if (layout === 'verse') drawVerse(ctx, W, H, content, pal, frame, images);
   else if (layout === 'mandala') drawMandala(ctx, W, H, content, pal, frame, images);
   else if (layout === 'patra') drawPatra(ctx, W, H, content, pal, frame, images);

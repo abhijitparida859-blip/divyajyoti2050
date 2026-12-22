@@ -7,7 +7,8 @@
 //  Free: no map service, nothing leaves the phone.
 // ============================================================================
 
-export type LocationAccess = 'granted' | 'prompt' | 'denied' | 'off' | 'unknown';
+/** coarse = Android allowed only "approximate" location (precise switched off). */
+export type LocationAccess = 'granted' | 'coarse' | 'prompt' | 'denied' | 'off' | 'unknown';
 
 interface AndroidLocationBridgeLike {
   status?: () => string;
@@ -27,7 +28,7 @@ function bridge(): AndroidLocationBridgeLike | null {
 }
 
 function normalise(value: string | null | undefined): LocationAccess {
-  return value === 'granted' || value === 'prompt' || value === 'denied' || value === 'off' ? value : 'unknown';
+  return value === 'granted' || value === 'coarse' || value === 'prompt' || value === 'denied' || value === 'off' ? value : 'unknown';
 }
 
 /** Current permission / Location-switch state. Never asks the user anything. */

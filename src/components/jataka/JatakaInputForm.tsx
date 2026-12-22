@@ -405,10 +405,10 @@ export const JatakaInputForm: React.FC<Props> = ({
                 <Sparkles className="w-3 h-3 shrink-0 text-dj-accent" />
                 <span>
                   {language === 'or'
-                    ? 'ପ୍ରାମାଣିକ ପରାଶରୀ ସିଦ୍ଧାନ୍ତ କୁଣ୍ଡଳୀ ଷ୍ଟୁଡିଓ'
+                    ? 'ପରାଶରୀ ନିରୟଣ କୁଣ୍ଡଳୀ'
                     : language === 'hi'
-                    ? 'प्रामाणिक पाराशरी सिद्धान्त कुण्डली स्टूडियो'
-                    : 'Authentic Parashari Sidereal Studio'}
+                    ? 'पाराशरी निरयण कुण्डली'
+                    : 'Parashari sidereal Kundali'}
                 </span>
               </div>
 

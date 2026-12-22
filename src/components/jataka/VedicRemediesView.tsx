@@ -33,7 +33,7 @@ export const VedicRemediesView: React.FC<Props> = ({ remedies, onNavigate }) => 
         </h3>
         <p className="text-xs text-dj-muted mt-1">
           {pick({
-            en: 'Authentic gemstones, consecrated Rudrakshas, sacred temple seva, and charitable Daana remedies.',
+            en: 'Gems, Rudrakshas, temple worship and charity by your Lagna, as tradition gives them.',
             hi: 'लग्न के अनुसार शुभ रत्न, रुद्राक्ष, इष्ट देव सेवा एवं शास्त्रीय दान उपचार।',
             or: 'ଲଗ୍ନ ଅନୁଯାୟୀ ଶୁଭ ରତ୍ନ, ରୁଦ୍ରାକ୍ଷ, ଇଷ୍ଟ ଦେବ ସେବା ଓ ଶାସ୍ତ୍ରୀୟ ଦାନ ଉପଚାର।'
           })}

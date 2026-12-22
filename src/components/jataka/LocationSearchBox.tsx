@@ -21,7 +21,7 @@ import {
   getRepresentativeLocationForState,
   getSavedUserLocation,
 } from '../../core/geo/mobileLocationService';
-import { GPS_FAIL_TEXT } from '../../core/geo/deviceLocation';
+import { GPS_FAIL_TEXT, gpsFailHelp } from '../../core/geo/deviceLocation';
 import {
   BIRTH_ZONES,
   INDIA_TZ,
@@ -230,7 +230,7 @@ export const LocationSearchBox: React.FC<Props> = ({ selectedLocation, onSelectL
       const res = await requestMobileGPSLocation();
       if (!res.success) {
         setIsDropdownOpen(false);
-        setGpsNote(res.reason ? GPS_FAIL_TEXT[res.reason].title[language] + ' — ' + GPS_FAIL_TEXT[res.reason].help[language] : res.message[language]);
+        setGpsNote(res.reason ? GPS_FAIL_TEXT[res.reason].title[language] + ' — ' + gpsFailHelp(res.reason)[language] : res.message[language]);
         return;
       }
       const nearestOffline = await findNearestAllIndiaLocationAsync(res.location.lat, res.location.lon);

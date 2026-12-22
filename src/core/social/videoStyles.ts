@@ -11,11 +11,14 @@
 // ============================================================================
 import type { TrilingualString, WishOccasionId } from './royalWishCatalog';
 import type { LuxuryThemePalette } from './royalWishVideoEngine';
+import { SCENE_VIDEO_STYLES, type SceneVideoId } from './videoScenes';
 import { drawDiyaLamp, drawFlowerBlossom, drawRangoliMandala } from './scenicCanvasPainter';
 
-export type VideoStyleId = 'envelope' | 'diya' | 'petals' | 'mandala' | 'doors';
+/** The four whole-story videos (videoScenes.ts) come first; the five openings stay as they were. */
+export type VideoStyleId = SceneVideoId | 'envelope' | 'diya' | 'petals' | 'mandala' | 'doors';
 
 export const VIDEO_STYLES: readonly { id: VideoStyleId; emoji: string; label: TrilingualString }[] = [
+  ...SCENE_VIDEO_STYLES,
   { id: 'envelope', emoji: '✉️', label: { or: 'ଲଫାପା', hi: 'लिफ़ाफ़ा', en: 'Envelope' } },
   { id: 'diya', emoji: '🪔', label: { or: 'ଦୀପ', hi: 'दीप', en: 'Diya lights' } },
   { id: 'petals', emoji: '🌸', label: { or: 'ପୁଷ୍ପ ବର୍ଷା', hi: 'पुष्प वर्षा', en: 'Flower shower' } },
@@ -33,17 +36,17 @@ export function defaultVideoStyleFor(occasion: WishOccasionId): VideoStyleId {
     case 'wedding_invite':
     case 'anniversary':
       return 'envelope';
-    case 'festival':
     case 'shraddhanjali':
       return 'diya';
+    case 'festival':
+      return 'deepjyoti';
     case 'birthday':
     case 'congrats':
-      return 'petals';
     case 'griha_pravesh':
     case 'sanskar_invite':
-      return 'doors';
+      return 'pushpdwar';
     default:
-      return 'mandala';
+      return 'status3';
   }
 }
 

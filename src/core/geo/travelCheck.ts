@@ -90,7 +90,7 @@ export async function checkForTravel(opts: TravelCheckOptions): Promise<TravelSu
   if (!opts.force && state.lastCheckAt && now - state.lastCheckAt < TRAVEL_CHECK_EVERY_MS) return null;
 
   const access = opts.access ?? (await getLocationAccess());
-  if (access !== 'granted') return null;
+  if (access !== 'granted' && access !== 'coarse') return null;
 
   writeState(store, { ...state, lastCheckAt: now });
   const res = await getQuickFix(opts.env);

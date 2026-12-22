@@ -425,8 +425,8 @@ export const PlainLifeSummaryAndTimeline: React.FC<Props> = ({
             </span>
             <p className="text-xs text-dj-muted mt-0.5">
               {L(
-                'ଆପଣଙ୍କ ପ୍ରକୃତ ବିଂଶୋତ୍ତରୀ ମହାଦଶା-ଅନ୍ତର୍ଦ୍ଦଶା ଗଣନାରୁ ବାହାରିଥିବା ସବୁଠୁ ଶୁଭ ସମୟ',
-                'आपकी वास्तविक विंशोत्तरी महादशा-अंतर्दशा गणना से निकले सबसे शुभ वर्ष',
+                'ଆପଣଙ୍କ ବିଂଶୋତ୍ତରୀ ମହାଦଶା-ଅନ୍ତର୍ଦ୍ଦଶା ଗଣନାରୁ ବାହାରିଥିବା ବର୍ଷ',
+                'आपकी विंशोत्तरी महादशा-अंतर्दशा गणना से निकले वर्ष',
                 'Computed directly from your natal Vimshottari Mahadasha & Antardasha planetary periods'
               )}
             </p>

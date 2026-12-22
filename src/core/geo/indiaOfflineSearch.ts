@@ -702,6 +702,7 @@ interface CityRecord {
   pop: number;
 }
 
+import { getAllPinCentres, getPinOffices, nearestPostOffices, type NearOffice, type PinCentre, type PostOffice } from './postOffices';
 import {
   ALL_OFFICIAL_DISTRICTS_FLAT,
   OFFICIAL_INDIA_DISTRICTS_BY_STATE,
@@ -762,7 +763,7 @@ async function loadIndiaOfflineIndex(): Promise<IndiaOfflineIndex> {
     };
     const states = mod.GEO_STATES;
     const statesLow = states.map(s => s.toLowerCase());
-    const districts = mod.GEO_DISTRICTS;
+    const districts: string[] = [...mod.GEO_DISTRICTS];
     const districtsLow = districts.map(d => d.toLowerCase());
 
     const pins: PinRecord[] = [];
@@ -865,6 +866,16 @@ async function loadIndiaOfflineIndex(): Promise<IndiaOfflineIndex> {
     }
 
     repairPinCoordinates(pins, cities, districts, states, official.resolveCanonicalDistrictAndState, official.ALL_OFFICIAL_DISTRICTS_FLAT);
+    // India Post's own office points (data.gov.in) replace GeoNames' PIN points, many of which are
+    // shared placeholders 20–85 km from the real place (Cuttack 753001, all of Paradip …).
+    try {
+      const centres = await getAllPinCentres();
+      applyPostOfficePinCentres(pins, pinMap, districts, states, centres, official.resolveCanonicalDistrictAndState);
+      districtsLow.length = 0;
+      districts.forEach((d) => districtsLow.push(d.toLowerCase()));
+    } catch {
+      /* the post-office chunk could not load: keep the GeoNames points */
+    }
 
     return {
       meta: {
@@ -903,6 +914,73 @@ export interface PinRepairRow {
   stateIdx: number;
   lat: number;
   lon: number;
+}
+
+/**
+ * Moves every PIN to India Post's centre of that PIN (its head / sub office, or the middle of
+ * its branch offices) and to the district India Post files it under; adds PINs GeoNames lacks.
+ * A PIN whose offices have no point of their own keeps the GeoNames point when that is inside
+ * the right district. Returns how many PINs moved.
+ */
+export function applyPostOfficePinCentres(
+  pins: PinRecord[],
+  pinMap: Map<string, PinRecord>,
+  districts: string[],
+  states: readonly string[],
+  centres: ReadonlyMap<string, PinCentre>,
+  resolve: (rawDistEn: string, rawStateEn: string) => { stateEn: string; district?: OfficialDistrictEntry }
+): number {
+  const distIdxOf = new Map<string, number>();
+  districts.forEach((d, i) => {
+    for (const st of states) {
+      const r = resolve(d, st);
+      if (r.district && !distIdxOf.has(`${r.stateEn}|${r.district.en}`)) distIdxOf.set(`${r.stateEn}|${r.district.en}`, i);
+    }
+  });
+  const stateIdxOf = new Map<string, number>();
+  states.forEach((s, i) => stateIdxOf.set(s.toLowerCase(), i));
+  const districtIndex = (stateEn: string, districtEn: string): number => {
+    const key = `${stateEn}|${districtEn}`;
+    let i = distIdxOf.get(key);
+    if (i == null) {
+      i = districts.length;
+      districts.push(districtEn);
+      distIdxOf.set(key, i);
+    }
+    return i;
+  };
+  let moved = 0;
+  for (const c of centres.values()) {
+    const stateIdx = stateIdxOf.get(c.stateEn.toLowerCase());
+    if (stateIdx == null || !c.districtEn) continue;
+    let rec = pinMap.get(c.pin);
+    if (!rec) {
+      rec = {
+        pin: c.pin,
+        main: c.mainOffice,
+        mainLow: c.mainOffice.toLowerCase(),
+        distIdx: districtIndex(c.stateEn, c.districtEn),
+        stateIdx,
+        lat: c.lat,
+        lon: c.lon,
+        aliasesRaw: '',
+        aliasesLow: '',
+      };
+      pins.push(rec);
+      pinMap.set(c.pin, rec);
+      moved++;
+      continue;
+    }
+    rec.distIdx = districtIndex(c.stateEn, c.districtEn);
+    rec.stateIdx = stateIdx;
+    if (c.districtOnly) continue;
+    if (rec.lat !== c.lat || rec.lon !== c.lon) {
+      rec.lat = c.lat;
+      rec.lon = c.lon;
+      moved++;
+    }
+  }
+  return moved;
 }
 
 export function repairPinCoordinates(
@@ -1338,10 +1416,84 @@ function haversineKmFast(lat1: number, lon1: number, lat2: number, lon2: number)
 /**
  * Ultra-fast bounding-box + Haversine reverse geocoder across all 19,238 India PINs, 6,476 India cities, and 500 World cities.
  */
-export async function findNearestPanIndiaLocationAsync(
-  lat: number,
-  lon: number
-): Promise<{ place: PlaceLocation; distanceKm: number }> {
+/** A post office as a place, with its district in all three languages. */
+export function postOfficeToPlace(o: PostOffice): PlaceLocation {
+  const official = (OFFICIAL_INDIA_DISTRICTS_BY_STATE[o.stateEn] || []).find((d) => d.en === o.districtEn);
+  const district = official
+    ? { en: official.en, hi: official.hi, or: official.or }
+    : o.districtEn
+    ? localizeGeoText(o.districtEn)
+    : undefined;
+  const dLow = (official?.en || o.districtEn || '').toLowerCase();
+  const name = dLow && o.name.toLowerCase() === dLow && district ? { ...district } : localizeGeoText(o.name);
+  return {
+    id: `inpo_${o.pin}_${o.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+    name,
+    district,
+    state: getStateTrilingualLabelSync(o.stateEn),
+    latitude: o.lat,
+    longitude: o.lon,
+    timezone: 5.5,
+    pincode: o.pin,
+  };
+}
+
+/** Where a GPS point is, in words: nearest post office / village, its town, and the next ones. */
+export interface NearestPlaceResult {
+  place: PlaceLocation;
+  distanceKm: number;
+  /** Big town or city the point is inside, when the nearest office is a part of it. */
+  town?: GeoTrilingualLabel;
+  /** Other villages / offices close by (nearest first), to correct the name with one tap. */
+  nearby?: { place: PlaceLocation; distanceKm: number }[];
+  /** True when the point is outside India (Panchang clock is still IST). */
+  outsideIndia?: boolean;
+}
+
+/** Radius (km) of a town of this population, to say "you are in <town>". */
+export function townRadiusKm(pop: number): number {
+  return pop >= 100000 ? 4 * Math.sqrt(pop / 100000) : 0;
+}
+
+export async function findNearestPanIndiaLocationAsync(lat: number, lon: number): Promise<NearestPlaceResult> {
+  const base = await findNearestCatalogPlaceAsync(lat, lon);
+  if (base.outsideIndia) return base;
+  let near: NearOffice[] = [];
+  try {
+    near = await nearestPostOffices(lat, lon, 6, 25);
+  } catch {
+    near = [];
+  }
+  if (!near.length) return base;
+  const idx = await loadIndiaOfflineIndex();
+  let town: GeoTrilingualLabel | undefined;
+  let bestTown = Infinity;
+  for (const c of idx.cities) {
+    const r = townRadiusKm(c.pop);
+    if (!r || Math.abs(c.lat - lat) > 0.6 || Math.abs(c.lon - lon) > 0.6) continue;
+    const d = haversineKmFast(lat, lon, c.lat, c.lon);
+    if (d <= r && d < bestTown) {
+      bestTown = d;
+      town = localizeGeoText(c.name);
+    }
+  }
+  const first = postOfficeToPlace(near[0].office);
+  const offices = near.map((n) => ({ place: postOfficeToPlace(n.office), distanceKm: n.distanceKm }));
+  if (town && town.en.toLowerCase() !== first.name.en.toLowerCase()) {
+    // Inside a big town: the town is the name people know ("Patna", "Bhubaneswar"); the
+    // localities (Postal Park, KIIT …) are offered below it to pick instead.
+    return {
+      place: { ...first, id: `${first.id}_town`, name: town },
+      // The point is inside the town: no "x km from <town>".
+      distanceKm: 0,
+      nearby: offices,
+    };
+  }
+  return { place: first, distanceKm: near[0].distanceKm, nearby: offices.slice(1) };
+}
+
+/** Nearest town / PIN / world city from the GeoNames catalog (fallback, and outside India). */
+async function findNearestCatalogPlaceAsync(lat: number, lon: number): Promise<NearestPlaceResult> {
   const idx = await loadIndiaOfflineIndex();
 
   const searchWindow = (degBox: number) => {
@@ -1390,6 +1542,7 @@ export async function findNearestPanIndiaLocationAsync(
     return {
       place: worldRecordToPlace(hit.bestWorld.rec, hit.bestWorld.idx),
       distanceKm: hit.bestWorld.dist,
+      outsideIndia: true,
     };
   }
 
@@ -1476,8 +1629,10 @@ export async function getIndiaCatalogMetaAsync(): Promise<GeoCatalogMeta> {
 export interface DistrictPlaceEntry {
   /** Ready to save: own coordinates of this PIN area / town. */
   place: PlaceLocation;
-  /** Post offices / villages served by this PIN (GeoNames spelling). */
+  /** Post offices / villages served by this PIN (India Post spelling). */
   villages: string[];
+  /** India Post's own point of a village / office of this PIN, when it has one. */
+  villagePoints?: Record<string, { lat: number; lon: number }>;
 }
 
 const districtPlacesCache = new Map<string, DistrictPlaceEntry[]>();
@@ -1516,15 +1671,24 @@ export async function getPlacesInDistrictAsync(stateEn: string, districtEn: stri
     const resolved = idx.resolveDistrict(rawDistEn, idx.states[rec.stateIdx] || '');
     if ((resolved.stateEn || '').toLowerCase() !== stateLow) continue;
     const byName = resolved.district?.en === target.en;
-    if (!byName && nearestOfficial(rec.lat, rec.lon) !== target.en) continue;
+    // The nearest district centre decides only when the PIN's own district is unknown: a PIN
+    // near a border (Astarang, Puri) is closer to the next district's centre.
+    if (!byName && (resolved.district || nearestOfficial(rec.lat, rec.lon) !== target.en)) continue;
     const place = pinRecordToPlace(rec, idx);
     // Show the district this list belongs to, even when GeoNames used an older one.
     place.district = { en: target.en, hi: target.hi, or: target.or };
-    const villages = rec.aliasesRaw
+    let villages = rec.aliasesRaw
       ? Array.from(new Set(rec.aliasesRaw.split(',').map((v) => v.trim()).filter((v) => v && v.toLowerCase() !== rec.mainLow)))
       : [];
+    let villagePoints: Record<string, { lat: number; lon: number }> | undefined;
+    const offices = await getPinOffices(rec.pin).catch(() => [] as PostOffice[]);
+    if (offices.length) {
+      villagePoints = {};
+      for (const o of offices) if (o.precision === 'exact') villagePoints[o.name] = { lat: o.lat, lon: o.lon };
+      villages = Array.from(new Set(offices.map((o) => o.name).filter((v) => v.toLowerCase() !== rec.mainLow)));
+    }
     seen.add(place.name.en.toLowerCase());
-    out.push({ place, villages });
+    out.push({ place, villages, villagePoints });
   }
   idx.cities.forEach((c, i) => {
     if ((idx.states[c.stateIdx] || '').toLowerCase() !== stateLow) return;
@@ -1582,7 +1746,14 @@ export function filterDistrictPlaces(entries: DistrictPlaceEntry[], query: strin
       const label = localizeGeoText(village);
       hits.push({
         e: {
-          place: { ...e.place, id: `${e.place.id}_${village.toLowerCase().replace(/[^a-z0-9]/g, '_')}`, name: label },
+          place: {
+            ...e.place,
+            id: `${e.place.id}_${village.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+            name: label,
+            // The village's own India Post point when it has one, else its PIN area's centre.
+            latitude: e.villagePoints?.[village]?.lat ?? e.place.latitude,
+            longitude: e.villagePoints?.[village]?.lon ?? e.place.longitude,
+          },
           villages: [e.place.name.en],
         },
         score: best + 0.5,
