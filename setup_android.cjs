@@ -23,7 +23,8 @@ const dirs = [
   'app/src/main/res/mipmap-anydpi-v26',
   'app/src/main/res/xml',
   'app/src/main/res/drawable',
-  'app/src/main/res/layout'
+  'app/src/main/res/layout',
+  'app/src/main/res/raw'
 ];
 
 dirs.forEach(d => fs.mkdirSync(path.join(base, d), { recursive: true }));
@@ -1232,7 +1233,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                     }
                     AlarmStore.setLabels(MainActivity.this, all);
                 }
-                AlarmNotifier.ensureReminderChannel(MainActivity.this);
+                if (list.length() > 0) AlarmNotifier.ensureReminderChannel(MainActivity.this, list.getJSONObject(0).optString("sound", ""));
                 AlarmStore.setReminders(MainActivity.this, list);
                 AlarmScheduler.scheduleNext(MainActivity.this);
                 return true;
@@ -1792,7 +1793,7 @@ else fs.rmSync(appFirebaseFile, { force: true });
 if (!firebase.on && firebase.reason !== 'missing') {
   console.warn(`Crash reports stay off: native/android/google-services.json is ${firebase.reason === 'not-json' ? 'not a valid JSON file' : 'made for another app package'}.`);
 }
-for (const sub of ['res/drawable', 'res/layout', 'res/xml']) {
+for (const sub of ['res/drawable', 'res/layout', 'res/raw', 'res/xml']) {
   for (const f of fs.readdirSync(path.join(nativeDir, sub))) {
     fs.copyFileSync(path.join(nativeDir, sub, f), path.join(base, 'app/src/main', sub, f));
   }

@@ -1,9 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
-import { renderToStaticMarkup, renderToString } from 'react-dom/server';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import { I18nProvider } from '../localization/i18n';
 import { ORIGINAL_TRACK_DEFS, buildOriginalScore, parseMelody } from '../core/audio/originalMusicScore';
 import { renderOriginalTrack } from '../core/audio/originalMusicSynth';
 import { RINGTONE_TUNE_DEFS } from '../core/audio/ringtoneTunes';
@@ -14,12 +11,11 @@ import {
   encodeAudioBufferToWavBlob,
   getBellRingtoneSettings,
   notificationSoundLengthMs,
-  playQuickHeaderBellChime,
   saveBellRingtoneSettings,
   startRingtonePreview,
   stopRingtonePreview,
 } from '../core/audio/sacredRingtoneEngine';
-import { BellRingtoneStudioBody, SacredBellRingtoneModal } from '../components/common/SacredBellRingtoneModal';
+import { BellPicker } from '../components/settings/BellPicker';
 
 const ODIA = /[଀-୿]/;
 const DEVANAGARI = /[ऀ-ॣ०-ॿ]/;
@@ -49,15 +45,7 @@ function storage(): Storage {
   return gs.localStorage;
 }
 
-function renderBody(lang: 'or' | 'hi' | 'en'): string {
-  storage().setItem('divyajyoti_lang', lang);
-  return renderToStaticMarkup(
-    <I18nProvider>
-      <BellRingtoneStudioBody />
-    </I18nProvider>
-  );
-}
-const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+storage();
 
 describe('Notification sound (Settings) — short sounds the app makes itself', () => {
   afterEach(() => {
@@ -153,7 +141,6 @@ describe('Notification sound (Settings) — short sounds the app makes itself', 
       expect(saveBellRingtoneSettings({ activeToneId: old }).activeToneId).toBe('temple_bell_432');
     }
     // No Web Audio in this test run: nothing throws
-    expect(() => playQuickHeaderBellChime()).not.toThrow();
     expect(() => startRingtonePreview('notify_ding')).not.toThrow();
     stopRingtonePreview();
   });
@@ -176,42 +163,17 @@ describe('Notification sound (Settings) — short sounds the app makes itself', 
   });
 
   it.each([
-    ['or', 'ଆପଣ ବାଛିଥିବା ଧ୍ୱନି', 'ମନ୍ଦିରର ପିତ୍ତଳ ଘଣ୍ଟି', 'ଦିବ୍ୟଜ୍ୟୋତି ମୌଳିକ', 'ଛୋଟ ସୂଚନା ଧ୍ୱନି'],
-    ['hi', 'आपकी चुनी ध्वनि', 'मंदिर की पीतल घंटी', 'दिव्यज्योति ओरिजिनल', 'छोटी सूचना ध्वनियाँ'],
-    ['en', 'Your chosen sound', 'Brass temple bell', 'DivyaJyoti Original', 'short notification sounds'],
-  ] as const)('%s: themed sheet with the notification sounds only', (lang, chosen, bell, madeBy, note) => {
-    const html = renderBody(lang);
-    const t = text(html);
-    for (const id of ['ringtone-active-card', 'ring-active-bell-btn', 'ringtone-chime-toggle', 'ringtone-list', 'ringtone-made-note']) {
-      expect(html, id).toContain(`data-testid="${id}"`);
-    }
-    for (const gone of ['ringtone-clip-', 'ringtone-cat-', 'ringtone-custom-section', 'upload-custom-ringtone-btn']) {
-      expect(html, gone).not.toContain(`data-testid="${gone}`);
-    }
-    expect((html.match(/data-testid="ringtone-card-/g) || []).length).toBe(SACRED_RINGTONE_CATALOG.length);
-    expect((html.match(/data-testid="ringtone-play-/g) || []).length).toBe(SACRED_RINGTONE_CATALOG.length);
-    for (const s of [chosen, bell, madeBy, note]) expect(t).toContain(s);
+    ['or', 'ମନ୍ଦିରର ପିତ୍ତଳ ଘଣ୍ଟି'],
+    ['hi', 'मंदिर की पीतल घंटी'],
+    ['en', 'Brass temple bell'],
+  ] as const)('%s: only the notification sounds stand in Settings', (lang, bell) => {
+    const html = renderToStaticMarkup(<BellPicker language={lang} />);
+    const t = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect((html.match(/<button/g) || []).length).toBe(SACRED_RINGTONE_CATALOG.length);
+    expect(t).toContain(bell);
     expect(t).not.toMatch(CLAIMS);
     expect(t).not.toMatch(/NaN|undefined/);
-    expect(html).toMatch(/data-testid="ringtone-set-temple_bell_432" aria-pressed="true"/);
+    expect(html).toMatch(/data-testid="settings-bell-temple_bell_432" aria-pressed="true"/);
     expect((html.match(/aria-pressed="true"/g) || []).length).toBe(1);
-  });
-
-  it('uses the app theme tokens, rem text sizes and 44px taps; closed sheet renders nothing', () => {
-    const src = fs.readFileSync(path.resolve(process.cwd(), 'src/components/common/SacredBellRingtoneModal.tsx'), 'utf8');
-    expect(src).not.toMatch(/text-\[\d+px\]/);
-    expect(src).not.toMatch(/\b(slate|amber|indigo|emerald|rose|cosmic)-\d{2,3}\b/);
-    expect(src).toContain('BottomSheet');
-    // every button is at least 44px tall (min-h-[2.75rem] / min-h-[3rem]) or a 44px round button (w-11 h-11)
-    const buttons = src.match(/<button\b[\s\S]*?className=\{?[`"][^`"]*/g) || [];
-    expect(buttons.length).toBe((src.match(/<button\b/g) || []).length);
-    expect(buttons.length).toBe(4);
-    for (const b of buttons) expect(b, b).toMatch(/min-h-\[(2\.75|3)rem\]|w-11 h-11/);
-    const closed = renderToString(
-      <I18nProvider>
-        <SacredBellRingtoneModal open={false} onClose={() => {}} />
-      </I18nProvider>
-    );
-    expect(closed).toBe('');
   });
 });

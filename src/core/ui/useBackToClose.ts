@@ -81,4 +81,14 @@ export function useBackToClose(active: boolean, key: string, onClose: () => void
     pushedRef.current = false;
     removeMarker(key);
   }, [active, key]);
+
+  // Taken off the page while still open (its owner stopped drawing it): the step goes too
+  useEffect(
+    () => () => {
+      if (!pushedRef.current) return;
+      pushedRef.current = false;
+      removeMarker(key);
+    },
+    [key],
+  );
 }

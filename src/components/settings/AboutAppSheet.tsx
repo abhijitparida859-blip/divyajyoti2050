@@ -1,11 +1,11 @@
 // The one place for the notes about the app: how it works things out, what to confirm yourself,
 // privacy. Opened from Settings. No page carries its own disclaimer at the bottom any more.
-import React from 'react';
+import React, { useState } from 'react';
 import { CalendarDays, ChevronRight, FileText, HandHeart, Headphones, Landmark, ShieldCheck, Sparkles, SunMedium } from 'lucide-react';
 import { useI18n, type Language } from '../../localization/i18n';
-import { entitlementService } from '../../core/commerce/entitlementService';
 import { DivyaJyotiBrandLogo } from '../common/DivyaJyotiBrandLogo';
 import { BottomSheet } from '../ui/BottomSheet';
+import { SOURCES_TITLE, SourcesSheet } from './SourcesSheet';
 
 type Tri = Record<Language, string>;
 
@@ -75,8 +75,9 @@ const NOTES: { id: string; icon: React.ReactNode; title: Tri; text: Tri }[] = [
 const rowClass =
   'flex w-full min-h-[3.25rem] items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-4 py-2.5 text-left text-base font-medium cursor-pointer hover:bg-dj-surface-2';
 
-export const AboutAppBody: React.FC<{ onOpenCredits?: () => void }> = ({ onOpenCredits }) => {
+export const AboutAppBody: React.FC = () => {
   const { language, t } = useI18n();
+  const [sources, setSources] = useState(false);
   const pick = (x: Tri) => x[language];
   return (
     <div className="space-y-3">
@@ -100,11 +101,12 @@ export const AboutAppBody: React.FC<{ onOpenCredits?: () => void }> = ({ onOpenC
         <span className="flex-1">{pick({ or: 'ଗୋପନୀୟତା ନୀତି ଓ ନିୟମ', hi: 'गोपनीयता नीति व नियम', en: 'Privacy policy and terms' })}</span>
         <ChevronRight className="h-5 w-5 shrink-0 text-dj-muted" />
       </a>
-      <button type="button" data-testid="about-credits-btn" onClick={onOpenCredits} className={rowClass}>
+      <button type="button" data-testid="about-credits-btn" onClick={() => setSources(true)} className={rowClass}>
         <FileText className="h-5 w-5 shrink-0 text-dj-accent" />
-        <span className="flex-1">{pick({ or: 'ଆଇନଗତ ସୂଚନା ଓ ଶ୍ରେୟ', hi: 'कानूनी सूचना व श्रेय', en: 'Legal notes and credits' })}</span>
+        <span className="flex-1">{pick(SOURCES_TITLE)}</span>
         <ChevronRight className="h-5 w-5 shrink-0 text-dj-muted" />
       </button>
+      <SourcesSheet open={sources} onClose={() => setSources(false)} />
     </div>
   );
 };
@@ -121,12 +123,7 @@ export const AboutAppSheet: React.FC<{ open: boolean; onClose: () => void }> = (
       testId="about-app-sheet"
       backKey="djAboutApp"
     >
-      <AboutAppBody
-        onOpenCredits={() => {
-          onClose();
-          entitlementService.openModal({ tab: 'about' });
-        }}
-      />
+      <AboutAppBody />
     </BottomSheet>
   );
 };

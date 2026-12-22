@@ -149,24 +149,47 @@ final class AlarmNotifier {
         }
     }
 
-    static final String REMINDER_CHANNEL_ID = "dj_reminders_v1";
+    /** Reminders: one channel for each sound ("dj_reminders_v1" of older versions had the phone's own). */
+    static final String REMINDER_CHANNEL = "dj_reminders_v1";
 
-    /** Family Tithi dates and the morning note: an ordinary notification with the phone's notification sound. */
-    static void ensureReminderChannel(Context ctx) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+    /** The sound picked in Settings: res/raw/dj_bell_*.wav, else the phone's notification sound. */
+    static Uri reminderSound(Context ctx, String sound) {
+        if (sound != null && sound.matches("[a-z0-9_]{1,40}")) {
+            int id = ctx.getResources().getIdentifier("dj_bell_" + sound, "raw", ctx.getPackageName());
+            if (id != 0) return Uri.parse("android.resource://" + ctx.getPackageName() + "/" + id);
+        }
+        return null;
+    }
+
+    /** Family Tithi dates and the morning note: an ordinary notification. Returns its channel. */
+    static String ensureReminderChannel(Context ctx, String sound) {
+        Uri uri = reminderSound(ctx, sound);
+        String channel = uri == null ? REMINDER_CHANNEL : REMINDER_CHANNEL + "_" + sound;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return channel;
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
-        if (nm == null) return;
-        NotificationChannel ch = new NotificationChannel(REMINDER_CHANNEL_ID,
+        if (nm == null) return channel;
+        for (NotificationChannel old : nm.getNotificationChannels()) {
+            if (old.getId().startsWith(REMINDER_CHANNEL) && !old.getId().equals(channel)) nm.deleteNotificationChannel(old.getId());
+        }
+        NotificationChannel ch = new NotificationChannel(channel,
                 AlarmStore.label(ctx, "reminderChannel", "Reminders"),
                 NotificationManager.IMPORTANCE_DEFAULT);
         ch.setDescription(AlarmStore.label(ctx, "reminderChannelDesc", "Family Tithi dates and the morning note"));
+        if (uri != null) {
+            ch.setSound(uri, new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build());
+        }
         nm.createNotificationChannel(ch);
+        return channel;
     }
 
     @SuppressWarnings("deprecation")
     static void showReminder(Context ctx, JSONObject r) {
         Context app = ctx.getApplicationContext();
-        ensureReminderChannel(app);
+        String sound = r.optString("sound", "");
+        String channel = ensureReminderChannel(app, sound);
         NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         int id = notificationId(r);
@@ -177,7 +200,7 @@ final class AlarmNotifier {
         PendingIntent openPi = PendingIntent.getActivity(app, id, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                ? new Notification.Builder(app, REMINDER_CHANNEL_ID)
+                ? new Notification.Builder(app, channel)
                 : new Notification.Builder(app);
         b.setSmallIcon(R.drawable.ic_stat_alarm)
                 .setContentTitle(r.optString("title", ""))
@@ -186,7 +209,11 @@ final class AlarmNotifier {
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setContentIntent(openPi)
                 .setAutoCancel(true);
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) b.setDefaults(Notification.DEFAULT_SOUND);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            Uri uri = reminderSound(app, sound);
+            if (uri != null) b.setSound(uri);
+            else b.setDefaults(Notification.DEFAULT_SOUND);
+        }
         try {
             nm.notify(id, b.build());
         } catch (SecurityException ignored) {

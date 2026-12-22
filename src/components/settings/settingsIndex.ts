@@ -21,12 +21,15 @@ export type SettingId =
   | 'sound'
   | 'profile'
   | 'vault'
+  | 'purchases'
+  | 'acharya'
   | 'backup'
   | 'delete'
   | 'tour'
   | 'feedback'
   | 'crash'
   | 'support'
+  | 'sources'
   | 'about';
 
 export const SETTINGS_PAGES: ReadonlyArray<{ id: SettingsPageId; tone: 'accent' | 'warm' | 'info' | 'good' | 'plum'; title: Tri }> = [
@@ -34,7 +37,7 @@ export const SETTINGS_PAGES: ReadonlyArray<{ id: SettingsPageId; tone: 'accent' 
   { id: 'look', tone: 'plum', title: { or: 'ରଙ୍ଗ ଓ ଅକ୍ଷର', hi: 'रंग और अक्षर', en: 'Colours and text' } },
   { id: 'notify', tone: 'warm', title: { or: 'ସୂଚନା', hi: 'सूचनाएँ', en: 'Notifications' } },
   { id: 'data', tone: 'good', title: { or: 'ଖାତା ଓ ବ୍ୟାକଅପ୍', hi: 'खाता और बैकअप', en: 'Account and backup' } },
-  { id: 'help', tone: 'accent', title: { or: 'ସାହାଯ୍ୟ ଓ ଆପ୍ ବିଷୟରେ', hi: 'मदद और ऐप के बारे में', en: 'Help and about' } },
+  { id: 'help', tone: 'accent', title: { or: 'ସାହାଯ୍ୟ ଓ ପରିଚୟ', hi: 'मदद और परिचय', en: 'Help and about' } },
 ];
 
 export interface SettingEntry {
@@ -58,14 +61,17 @@ export const SETTING_ENTRIES: ReadonlyArray<SettingEntry> = [
   { id: 'planner', page: 'notify', label: { or: 'କାମର ଆଲାର୍ମ', hi: 'काम का अलार्म', en: 'Alarms for tasks' }, keys: 'alarm planner kaam todo task' },
   { id: 'sound', page: 'notify', label: { or: 'ସୂଚନା ଧ୍ୱନି', hi: 'सूचना की ध्वनि', en: 'Notification sound' }, keys: 'sound awaaz dhwani ghanti bell ringtone' },
   { id: 'profile', page: 'data', label: { or: 'ମୋ ନାମ ଓ ଫଟୋ', hi: 'मेरा नाम और फ़ोटो', en: 'My name and photo' }, keys: 'naam name photo profile' },
-  { id: 'vault', page: 'data', label: { or: 'ମୋ ଖାତା ଓ ସେଭ୍ କୁଣ୍ଡଳୀ', hi: 'मेरा खाता व सहेजी कुण्डलियाँ', en: 'My account and saved Kundalis' }, keys: 'khata account vault kundali saved pro plan purchase restore' },
+  { id: 'vault', page: 'data', label: { or: 'ମୋ କୁଣ୍ଡଳୀ', hi: 'मेरी कुण्डलियाँ', en: 'My Kundalis' }, keys: 'khata account vault kundali saved family parivar' },
+  { id: 'purchases', page: 'data', label: { or: 'ମୋ କ୍ରୟ ଓ ବନ୍ଧୁ', hi: 'मेरी ख़रीद और दोस्त', en: 'Purchases and friends' }, keys: 'purchase kharid restore wapas pro plan price dost friend invite share refer' },
+  { id: 'acharya', page: 'data', label: { or: 'ଆଚାର୍ଯ୍ୟ ଷ୍ଟୁଡିଓ', hi: 'आचार्य स्टूडियो', en: 'Acharya Studio' }, keys: 'acharya pandit studio card brand' },
   { id: 'backup', page: 'data', label: { or: 'ବ୍ୟାକଅପ୍ (Google Drive)', hi: 'बैकअप (Google Drive)', en: 'Backup (Google Drive)' }, keys: 'backup google drive restore naya phone new phone' },
   { id: 'delete', page: 'data', label: { or: 'ଏହି ଫୋନରୁ ସବୁ ଡାଟା ହଟାନ୍ତୁ', hi: 'इस फ़ोन से सारा डेटा हटाएँ', en: 'Delete all data from this phone' }, keys: 'delete data hatao mitao reset erase clear' },
   { id: 'tour', page: 'help', label: { or: 'ଆପ୍ ଗାଇଡ୍ ପୁଣି ଦେଖନ୍ତୁ', hi: 'ऐप गाइड दोबारा देखें', en: 'Show the app guide again' }, keys: 'guide tour help madad sikhna kaise' },
   { id: 'feedback', page: 'help', label: { or: 'ମୂଲ୍ୟାଙ୍କନ ଓ ମତାମତ', hi: 'रेटिंग व सुझाव', en: 'Rate and feedback' }, keys: 'rating review feedback sujhav shikayat complaint contact email' },
   { id: 'support', page: 'help', label: { or: 'ଆପ୍‌କୁ ସହଯୋଗ', hi: 'ऐप को सहयोग', en: 'Support the app' }, keys: 'donate donation daan sahyog support tip gift upi' },
   { id: 'crash', page: 'help', label: { or: 'ତ୍ରୁଟି ରିପୋର୍ଟ', hi: 'गड़बड़ी की रिपोर्ट', en: 'Crash reports' }, keys: 'crash report error gadbadi band' },
-  { id: 'about', page: 'help', label: { or: 'ଆପ୍ ବିଷୟରେ ଓ ସୂଚନା', hi: 'ऐप के बारे में व सूचना', en: 'About the app and notes' }, keys: 'about version privacy policy gopniyata niyam source disclaimer' },
+  { id: 'about', page: 'help', label: { or: 'ଆପ୍ ବିଷୟରେ ଓ ସୂଚନା', hi: 'ऐप के बारे में व सूचना', en: 'About the app and notes' }, keys: 'about version privacy policy gopniyata niyam disclaimer' },
+  { id: 'sources', page: 'help', label: { or: 'ତଥ୍ୟର ଉତ୍ସ ଓ ଶ୍ରେୟ', hi: 'जानकारी के स्रोत और श्रेय', en: 'Sources and credits' }, keys: 'source srot credit licence license nasa data book kitab' },
 ];
 
 /** Settings matching the words typed, names before everyday words. */

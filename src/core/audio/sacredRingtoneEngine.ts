@@ -192,21 +192,6 @@ function strike(item: NotificationSoundItem): void {
   });
 }
 
-/**
- * The sound once, the way a notification sounds, when they tap "Bell and
- * notification sound" in Settings (if they keep that switched on).
- */
-export function playQuickHeaderBellChime(): void {
-  const settings = getBellRingtoneSettings();
-  if (!settings.playQuickChimeOnOpen) return;
-  try {
-    stopRingtonePreview();
-    strike(getRingtoneById(settings.activeToneId));
-  } catch {
-    /* no Web Audio here */
-  }
-}
-
 /** Plays the sound once, like a notification; onEnded when it has faded. Must start inside a tap. */
 export function startRingtonePreview(toneId: string, options?: { onEnded?: () => void }): boolean {
   stopRingtonePreview();

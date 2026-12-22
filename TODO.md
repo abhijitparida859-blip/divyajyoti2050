@@ -40,12 +40,10 @@ The new Panchang first screen "Jeevant Aakash" is in `main` (22 Dec 2026).
 Settings, with every tool in them, get a design of the same level: open each tool, show design pictures, wait for the pick, build.
 Before launch: find the source and licence of the 22 state photos in `public/textures/shrines` that name none (3D temple), or replace them.
 
-**Settings check (23 Dec 2026, looked at only, nothing changed yet; design pictures first, then the owner's pick).** Weak: "My name and photo"
-(`WelcomeOnboardingModal`: old dark window, the first emblem is an empty box, "Puri, Odisha" when no city is picked, "Good morning" at 1 am, names a
-three-line menu that is gone) and "My account" (`AccountVaultModal`: old dark window, says cloud sync although there is none, "Sign in" with Google or
-"Phone OTP" checks nothing, a sandbox button users can see, a second older Acharya form beside Acharya Studio, invites counted even when the share
-window is closed and with a link that is dead in the Android app, sources and licences hidden there instead of in About; India Post is not named).
-Panchang tradition shows Odisha's while no city is picked. The rest (language, city, colours, text, lens, page turn, 3D, notes, sound, backup, delete, feedback, about) works.
+**Settings: new look built on `feature/settings-sky` (23 Dec 2026, owner's pick "1+3").** All faults of the check are put right (old dark windows, untrue words
+about sign-in and cloud sync, the second Acharya form, hidden sources, Odisha's tradition without a city). Not tried on a real phone yet: the six bells in a real
+notification, dragging the Sun with a finger, the photo from the phone's gallery. The purchase window (`PaidAccountCaptureModal`) and the PRO list keep their old
+look and old words ("100% ad-free", prices not decided); they are hidden while the app is free and are redone with the purchase path.
 **Mala left over (cloud report, 23 Dec 2026):** three looks are in `main`. Not tried on a real phone: smoothness and heat in a long sitting (Tapovan is the heaviest), eyes-closed japa, vibration and sound. Open: an unfinished mala starts at 0 after the app is opened again; the Odia word under the count says rudraksha for every mala; the eyes-closed screen names the Space key on phones; ads are not built.
 
 ## Order of work (owner's yes, 20 Dec 2026)

@@ -32,7 +32,8 @@ const Knob: React.FC<{ on: boolean }> = ({ on }) => (
   </span>
 );
 
-export const MorningNoteSwitch: React.FC<{ testId: string }> = ({ testId }) => {
+/** `noTimes`: the time is picked elsewhere on the same page (Settings has the Sun for it). */
+export const MorningNoteSwitch: React.FC<{ testId: string; noTimes?: boolean }> = ({ testId, noTimes }) => {
   const { language } = useI18n();
   const [s, save] = useReminderSettings();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
@@ -46,7 +47,7 @@ export const MorningNoteSwitch: React.FC<{ testId: string }> = ({ testId }) => {
         </span>
         <Knob on={s.morning} />
       </button>
-      {s.morning && (
+      {s.morning && !noTimes && (
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar" data-testid={`${testId}-times`}>
           {MORNING_TIMES.map((t) => (
             <button

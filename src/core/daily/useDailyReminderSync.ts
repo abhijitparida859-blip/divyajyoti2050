@@ -8,6 +8,7 @@ import { LOCATION_CHANGED_EVENT } from '../geo/mobileLocationService';
 import { isTithiYaadKnown, loadTithiYaad, nextTithiYaad } from '../family/tithiYaad';
 import { DAILY_DATA_CHANGED_EVENT, type Lang, dailyPlace, dateKey } from './dailyCommon';
 import { hasNativeReminders, syncDailyReminders } from './dailyReminders';
+import { RINGTONE_CHANGED_EVENT } from '../audio/sacredRingtoneEngine';
 
 export function useDailyReminderSync(language: Lang): void {
   const langRef = useRef(language);
@@ -45,12 +46,14 @@ export function useDailyReminderSync(language: Lang): void {
     };
     window.addEventListener(DAILY_DATA_CHANGED_EVENT, onChange);
     window.addEventListener(LOCATION_CHANGED_EVENT, onChange);
+    window.addEventListener(RINGTONE_CHANGED_EVENT, onChange);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       stop = true;
       window.clearTimeout(timer);
       window.removeEventListener(DAILY_DATA_CHANGED_EVENT, onChange);
       window.removeEventListener(LOCATION_CHANGED_EVENT, onChange);
+      window.removeEventListener(RINGTONE_CHANGED_EVENT, onChange);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);

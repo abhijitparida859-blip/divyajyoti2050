@@ -5,6 +5,7 @@
 // ordinary notification even with the app closed. In a browser there is no bridge and nothing is sent.
 import { calculateOdiaCalendarDay } from '../panjika/odia_calendar_engine';
 import { calculatePanjika } from '../panjika/panjika_engine';
+import { getBellRingtoneSettings } from '../audio/sacredRingtoneEngine';
 import { loadTithiYaad, tithiYaadReminders, type PlannedReminder } from '../family/tithiYaad';
 import { vratsOfDay } from './sadhanaJourney';
 import { splashDayLine } from '../ui/welcomeSplash';
@@ -38,10 +39,10 @@ export function saveDailyReminderSettings(s: DailyReminderSettings): void {
 const GREETING: Record<Lang, string> = { or: 'ଶୁଭ ପ୍ରଭାତ', hi: 'शुभ प्रभात', en: 'Good morning' };
 
 /** One note per morning for `MORNING_DAYS` days, each from that day's Panchang at the saved place. */
-export function morningReminders(lang: Lang, now: Date, place: DailyPlace, time: string): PlannedReminder[] {
+export function morningReminders(lang: Lang, now: Date, place: DailyPlace, time: string, most = MORNING_DAYS + 1): PlannedReminder[] {
   const [h, m] = time.split(':').map(Number);
   const out: PlannedReminder[] = [];
-  for (let i = 0; i < MORNING_DAYS + 1; i++) {
+  for (let i = 0; i < MORNING_DAYS + 1 && out.length < most; i++) {
     const d = addDays(now, i);
     const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m, 0, 0).getTime();
     if (at <= now.getTime()) continue;
@@ -118,7 +119,8 @@ export function syncDailyReminders(lang: Lang, now: Date = new Date()): number {
   if (!b?.setReminders) return 0;
   try {
     const list = buildDailyReminders(lang, now);
-    b.setReminders(JSON.stringify({ labels: LABELS[lang], reminders: list.map((r) => ({ ...r, tab: 'panjika' })) }));
+    const { activeToneId: sound } = getBellRingtoneSettings();
+    b.setReminders(JSON.stringify({ labels: LABELS[lang], reminders: list.map((r) => ({ ...r, tab: 'panjika', sound })) }));
     return list.length;
   } catch {
     return 0;

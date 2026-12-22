@@ -162,16 +162,16 @@ export const PaidAccountCaptureModal: React.FC = () => {
             </span>
             <h3 className="text-base sm:text-lg font-black text-white leading-snug">
               {L(
-                'ପ୍ଲାନ୍ ସୁରକ୍ଷିତ ରଖିବା ପାଇଁ ଆକାଉଣ୍ଟ ତଥ୍ୟ ଦିଅନ୍ତୁ',
-                'पेड प्लान सुरक्षित रखने हेतु खाता विवरण दें',
-                'Complete Account Details Before Checkout'
+                'ଆପଣଙ୍କ ନାମ ଓ ଯୋଗାଯୋଗ',
+                'आपका नाम और संपर्क',
+                'Your name and contact'
               )}
             </h3>
             <p className="text-[11px] text-slate-300 leading-relaxed">
               {L(
-                'ଆପଣଙ୍କ କ୍ରୟ, ରସିଦ ଓ VIP ସୁବିଧାକୁ ସବୁଦିନ ପାଇଁ ଆପଣଙ୍କ ନାମ ସହ ଯୋଡ଼ି ରଖିବାକୁ ଏହି ତଥ୍ୟ ଆବଶ୍ୟକ।',
-                'आपकी खरीदारी, रसीद और प्लान को हमेशा के लिए आपके खाते से सुरक्षित जोड़ने हेतु विवरण आवश्यक है।',
-                'Linking your details ensures your paid unlock, receipts & credits stay safely attached to your account.'
+                'ଏହା ଏହି ଫୋନରେ ଆପଣଙ୍କ କ୍ରୟ ସହ ଲେଖା ରହେ।',
+                'यह इसी फ़ोन में आपकी ख़रीद के साथ लिखा रहता है।',
+                'It is written beside your purchase on this phone.'
               )}
             </p>
           </div>
@@ -263,8 +263,8 @@ export const PaidAccountCaptureModal: React.FC = () => {
           <div>
             <label className="block text-[10.5px] font-bold text-slate-300 mb-1">
               {provider === 'google'
-                ? L('Google ଇମେଲ୍ * (ରସିଦ ଓ ରିଷ୍ଟୋର୍ ପାଇଁ)', 'Google ईमेल * (रसीद व बैकअप हेतु)', 'Google Email * (For Receipt & Restore)')
-                : L('ମୋବାଇଲ୍ ନମ୍ବର * (WhatsApp/OTP ସୁରକ୍ଷା)', 'मोबाइल नंबर * (खाता व रसीद सुरक्षा)', 'Mobile Number * (For Account & Receipt)')}
+                ? L('Google ଇମେଲ୍ *', 'Google ईमेल *', 'Google email *')
+                : L('ମୋବାଇଲ୍ ନମ୍ବର *', 'मोबाइल नंबर *', 'Mobile number *')}
             </label>
             <input
               type={provider === 'google' ? 'email' : 'tel'}
@@ -332,9 +332,9 @@ export const PaidAccountCaptureModal: React.FC = () => {
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
             <span>
               {L(
-                '୩-ଲାଇନ୍ ମେନୁରେ ଆପଣଙ୍କ ଫଟୋ, ପ୍ଲାନ୍ ଓ ରସିଦ ସବୁବେଳେ ଦେଖାଯିବ',
-                '३-लाइन मेनू में आपकी फ़ोटो, प्लान व रसीद हमेशा सुरक्षित दिखेंगी',
-                'Your Photo, Plan Status & Receipts appear cleanly in the 3-Line Menu'
+                'ଆପଣଙ୍କ କ୍ରୟ ସେଟିଂସ୍ ର "ଖାତା ଓ ବ୍ୟାକଅପ୍" ରେ ଦେଖାଯିବ',
+                'आपकी ख़रीद सेटिंग्स के "खाता और बैकअप" में दिखेगी',
+                'You will find your purchase in Settings, under Account and backup'
               )}
             </span>
           </div>

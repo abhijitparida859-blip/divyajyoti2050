@@ -232,6 +232,35 @@ html[lang='or'] .dj-tithi-display { font-family: 'Baloo Bhaina 2', 'Noto Serif O
 @media (max-height: 760px) and (max-width: 767px) { .dj-sky-scene { min-height: 9.25rem; } }
 /* The reph above the letters needs its own room */
 .dj-tithi-display.dj-tithi-reph { font-size: min(2.75rem, 12vw); padding-top: 0.3em; margin-bottom: -0.12em; }
+/* Settings: greeting on the sky, the gold ring round the user's own picture, picture tiles */
+.dj-sky-hello {
+  font-family: 'Rozha One', 'Noto Serif Devanagari', serif;
+  font-size: min(1.95rem, 9.4vw);
+  line-height: 1.18;
+}
+html[lang='or'] .dj-sky-hello { font-family: 'Baloo Bhaina 2', 'Noto Serif Oriya', serif; font-weight: 700; }
+.dj-gold-ring {
+  padding: 3px;
+  border-radius: 9999px;
+  background: conic-gradient(from 210deg, #fff3c4, #e2a93b 18%, #9c6413 34%, #ffe9a6 50%, #d79a2b 66%, #8f5a10 82%, #fff3c4);
+  box-shadow: 0 0 0 4px rgb(var(--dj-bg)), 0 8px 20px rgb(5 5 30 / 0.4);
+}
+.dj-bell-swing { transform-origin: 0 -20px; animation: dj-bell-swing 0.9s ease-out; }
+@keyframes dj-bell-swing {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(13deg); }
+  38% { transform: rotate(-9deg); }
+  60% { transform: rotate(6deg); }
+  80% { transform: rotate(-3deg); }
+}
+@media (prefers-reduced-motion: reduce) { .dj-bell-swing { animation: none; } }
+html[data-dj-motion='calm'] .dj-bell-swing { animation: none; }
+.dj-face-ground { background: radial-gradient(circle at 50% 38%, #5a2f6b, #2a1442 62%, #180a2c); }
+.dj-set-tile { color: #fff; box-shadow: 0 8px 18px rgb(5 5 30 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.22); }
+.dj-set-tile-place { background: linear-gradient(172deg, #142c66, #2f5ea9 58%, #e6a469 118%); }
+.dj-set-tile-look { background: linear-gradient(150deg, #33174c, #74305f); }
+.dj-set-tile-notify { background: linear-gradient(165deg, #7a2a12, #b54a15 62%, #e9a13b 125%); }
+.dj-set-tile-help { background: linear-gradient(160deg, #41280f, #140b05); }
 [data-testid='app-sticky-header'] > header { transition: background-color 0.25s, border-color 0.25s; }
 html[data-dj-sky='top'] [data-testid='app-sticky-header'] {
   --dj-text: 255 255 255;

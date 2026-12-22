@@ -173,7 +173,7 @@ export const COMMERCIAL_PLANS: CommercialPlan[] = [
       { or: '୧୦୦% ବିଜ୍ଞାପନ-ମୁକ୍ତ (Ad-Free) ସମ୍ପୂର୍ଣ୍ଣ ଆପ୍', hi: '१००% विज्ञापन-मुक्त (Ad-Free) संपूर्ण ऐप', en: '100% Ad-Free across every module' },
       { or: 'ସମସ୍ତ ୨୭ ଆଡଭାନ୍ସ ଜାତକ ବିଭାଗ (KP, ଜୈମିନୀ, ନାଡ଼ୀ, ଷଡ଼ବଳ, D1-D60)', hi: 'सभी २७ एडवांस जातक विभाग (KP, जैमिनी, नाड़ी, षड्बल, D1-D60)', en: 'All 27 Advance Astro Sections (KP, Jaimini, Nadi, Shadbala, D1-D60)' },
       { or: 'ଅସୀମିତ A4 PDF ଗ୍ରନ୍ଥ (ସଂକ୍ଷିପ୍ତ, ୨୯-ପୃଷ୍ଠା ସମ୍ପୂର୍ଣ୍ଣ, ୩୬୫-ଦିନ, ମେଳକ)', hi: 'असीमित A4 PDF ग्रंथ (संक्षिप्त, २९-पृष्ठ पूर्ण, ३६५-दिन, मिलान)', en: 'Unlimited Watermark-Free A4 PDFs (Short, Full 29p, Year, Milan)' },
-      { or: '୧୫ଟି ପରିବାର କୁଣ୍ଡଳୀ କ୍ଲାଉଡ୍ ଭଲ୍ଟ + ୩୬୫-ଦିନ ବ୍ୟକ୍ତିଗତ ମୁହୂର୍ତ୍ତ ସନ୍ଧାନ', hi: '१५ पारिवारिक कुण्डली क्लाउड वॉल्ट + ३६५-दिन व्यक्तिगत मुहूर्त खोज', en: '15 Family Profiles Cloud Vault + 365-Day Personal Muhurta Finder' },
+      { or: '୧୫ଟି ପରିବାର କୁଣ୍ଡଳୀ ଭଲ୍ଟ + ୩୬୫-ଦିନ ବ୍ୟକ୍ତିଗତ ମୁହୂର୍ତ୍ତ ସନ୍ଧାନ', hi: '१५ पारिवारिक कुण्डली वॉल्ट + ३६५-दिन व्यक्तिगत मुहूर्त खोज', en: '15 Family Profiles Vault + 365-Day Personal Muhurta Finder' },
     ],
   },
   {
