@@ -243,7 +243,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Bihar', 'vivah_panchami', '2026-12-14');
 
     // 5. Jharkhand
-    expectSingleDate('Jharkhand', 'tusu_parab', '2026-01-14', { govt: true });
+    expectSingleDate('Jharkhand', 'tusu_parab', '2026-01-14', { govt: false });
     expectSingleDate('Jharkhand', 'sarhul', '2026-03-21', { govt: true });
     expectSingleDate('Jharkhand', 'hul_diwas', '2026-06-30');
     expectSingleDate('Jharkhand', 'karma_puja', '2026-09-22', { govt: true });
@@ -266,7 +266,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Delhi', 'holi', '2026-03-04', { govt: true });
     expectSingleDate('Delhi', 'sheetala_ashtami', '2026-03-11');
     expectSingleDate('Delhi', 'mahavir_jayanti', '2026-03-31', { govt: true });
-    expectSingleDate('Delhi', 'sharad_purnima', '2026-10-26', { govt: true });
+    expectSingleDate('Delhi', 'valmiki_jayanti', '2026-10-26', { govt: true });
     expectSingleDate('Delhi', 'ahoi_ashtami', '2026-11-02');
     expectSingleDate('Delhi', 'guru_tegh_bahadur_martyrdom', '2026-11-24', { govt: false });
     expectSingleDate('Delhi', 'gita_jayanti', '2026-12-20');
@@ -275,7 +275,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Haryana', 'shaheed_diwas', '2026-03-23', { govt: true });
     expectSingleDate('Haryana', 'udham_singh_martyrdom', '2026-07-31', { govt: true });
     expectSingleDate('Haryana', 'haryana_heroes_day', '2026-09-23', { govt: true });
-    expectSingleDate('Haryana', 'sharad_purnima', '2026-10-26', { govt: true });
+    expectSingleDate('Haryana', 'valmiki_jayanti', '2026-10-26', { govt: true });
     expectSingleDate('Haryana', 'haryana_day', '2026-11-01', { govt: true });
     expectSingleDate('Haryana', 'gita_jayanti', '2026-12-20', { enContains: 'Kurukshetra' });
 
@@ -294,7 +294,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Punjab', 'bhagat_singh_jayanti', '2026-09-28');
 
     // 11. Uttarakhand (hill Sangrand: each Sankranti on the civil date of the transit — Harela 16 Jul 2026)
-    expectSingleDate('Uttarakhand', 'uttarayani_ghughutiya', '2026-01-14', { govt: true });
+    expectSingleDate('Uttarakhand', 'uttarayani_ghughutiya', '2026-01-14', { govt: false });
     expectSingleDate('Uttarakhand', 'phool_dei', '2026-03-15');
     expectSingleDate('Uttarakhand', 'bikhauti', '2026-04-14');
     expectSingleDate('Uttarakhand', 'harela', '2026-07-16', { govt: true });

@@ -102,6 +102,15 @@ One page is finished before the next begins. Details of each piece are in the li
    Ads: one strip at the very bottom of the Planner page and one under "My progress". Never while an alarm rings, on the new-task form,
    the focus timer or the task list; no full-screen ad on this page.
    Note for building: `FREE_WATCH_LOGO_IDS` has 7 free dials today, so one moves behind the ad (ask the owner which).
+   **Calendar page: prices and ad places decided by the owner, 22 Dec 2026 (not built; all prices are built at once).**
+   - Free, no ad: month, day card, festivals, holidays, eclipses, the 3D Moon, Sankalpa.
+   - Free, one small ad strip at the very bottom: list of good days, Family Tithi.
+   - Good days for my Rashi: 30 days free, more days 1 ad.
+   - Muhurta sheet and Puja card: 1 ad = 1 PDF; inside the pandit pass without an ad.
+   - Print for a home: 1 month = 1 ad; 12 months ₹20 for 5 calendars.
+   - Print for a shop or agent: ₹99 for 5 calendars, never for an ad; the page with the sample stamp is free to see.
+   - Never an ad on the month page, the day card or in puja. The full-screen ad when the Calendar opens (`calendar_open`
+     in `OdiaCalendarView.tsx`, off now) is taken out when prices are built.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
 5. **Screenshot block**: suggested only on paid pages (Android `FLAG_SECURE`), not app-wide. The

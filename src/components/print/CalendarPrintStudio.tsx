@@ -33,7 +33,6 @@ import { useBackToClose } from '../../core/ui/useBackToClose';
 import { SHOP_BACK_DESIGNS, emptyShop, isShopEmpty, loadPrintShops, savePrintShops, shopForMonth, type PrintShop, type ShopBackDesign } from '../../core/print/printShops';
 import { localScriptFor } from '../../core/print/localScript';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
-import { OdiaPrintableWallCalendar, type CalendarPrintThemeId } from '../calendar/OdiaPrintableWallCalendar';
 import { MAX_MONTH_INDEX, MIN_MONTH_INDEX, MONTH_NAMES, buildMonth, clampMonthIndex, monthIndex, monthOf, useCalendarMonths, type CalendarPlace, type MonthData } from '../calendar/calendarShared';
 import { Segments, Stepper, cardClass, rowButtonClass } from '../calendar/calendarUi';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
@@ -41,7 +40,7 @@ import { SevaBadge } from '../layout/SevaIcons';
 import { BookScreen } from '../book/BookScreen';
 import { BottomSheet } from '../ui/BottomSheet';
 import { DetailScreen } from '../ui/DetailScreen';
-import { BigPage, NameBand, PAGE_H, PAGE_W, PICTURE_BOX, PicturePage, SLIPS_PER_PAGE, SlipsPage, type PrintOwner } from './CalendarPrintPages';
+import { BigPage, PAGE_H, PAGE_W, PICTURE_BOX, PicturePage, SLIPS_PER_PAGE, SlipsPage, type PrintOwner } from './CalendarPrintPages';
 import { BackPage, CoverPage, NotesPage, YearGlancePage, coverBoxFor, type FamilyDate } from './CalendarPrintBook';
 import { KIND_LABEL, loadTithiYaad, tithiYaadForYear } from '../../core/family/tithiYaad';
 import { DesignSketch, OwnerCard, ShopBatchCard, Switch } from './PrintStudioParts';
@@ -71,6 +70,7 @@ import {
   type PrintYearStart,
 } from './calendarPrint';
 import { RegionalPage } from './CalendarPrintRegional';
+import { AgentPage } from './CalendarPrintAgent';
 import { capturePage } from '../../core/ui/capturePage';
 import { birdScenePicture, cropPicture, readPicture, toPaper } from './printPictures';
 
@@ -79,13 +79,14 @@ type Action = 'save' | 'share' | 'print' | 'photo';
 type Scope = 'month' | 'year';
 /** One printed page: a month (or one sheet of daily slips) or one of the book's own pages. */
 type Job = { kind: 'month'; i: number; sheet: number } | { kind: 'cover' | 'glance' | 'notes' | 'back' };
+/** Designs with a picture of their own and a real small page on the design card. */
+type PageDesign = 'regional' | 'agent' | 'picture' | 'big';
+const isPageDesign = (d: PrintDesignId): d is PageDesign => d === 'regional' || d === 'agent' || d === 'picture' || d === 'big';
 type Step = 'design' | 'owner' | 'content' | 'paper';
 const STEPS: Step[] = ['design', 'owner', 'content', 'paper'];
 
 const PREFS_KEY = 'divyajyoti_print_studio_v1';
 const PAID_KEY = 'divyajyoti_print_paid_v1';
-const TABLE_W = 1150;
-const TABLE_THEME: Record<string, CalendarPrintThemeId> = { sindoor: 'crimson_gold', neel: 'royal_indigo', tulsi: 'emerald_sandal', kesar: 'saffron_maroon', jamun: 'royal_plum' };
 
 interface Prefs {
   ink: string;
@@ -234,7 +235,8 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     });
   const ink = PRINT_INKS.find((i) => i.id === prefs.ink) || PRINT_INKS.find((i) => i.id === REGION_INK[printStyle.id]) || PRINT_INKS[0];
   const [gray, setGray] = useState(false);
-  const show: PrintShow = { ...defaultShow(printStyle), ...prefs.show };
+  const showFor = (d: PrintDesignId): PrintShow => ({ ...defaultShow(printStyle, d), ...prefs.show });
+  const show = showFor(design);
   const paper = paperOf(prefs.paper);
   const num = useCallback((n: number | string) => (prefs.localNums ? formatNumber(n) : String(n)), [prefs.localNums, formatNumber]);
   const [step, setStep] = useState<Step>('design');
@@ -271,7 +273,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
   const crossesYear = scope === 'year' && monthOf(startIndex).month > 0;
   const yearLabel = crossesYear ? `${num(bookYear)}–${num(String((bookYear + 1) % 100).padStart(2, '0'))}` : num(scope === 'year' ? bookYear : year);
   const yearMonths = Array.from({ length: 12 }, (_, k) => startIndex + k);
-  const extras = scope === 'year' && prefs.extras && (design === 'regional' || design === 'picture' || design === 'big');
+  const extras = scope === 'year' && prefs.extras && isPageDesign(design);
   useEffect(() => {
     if (scope !== 'year') return;
     setIndex(startIndex);
@@ -314,13 +316,14 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     }
     let live = true;
     const t = window.setTimeout(async () => {
-      const [picture, big, regional, cover] = await Promise.all([
+      const [picture, big, regional, agent, cover] = await Promise.all([
         cropPicture(photo, PICTURE_BOX.picture.w, PICTURE_BOX.picture.h, focus),
         cropPicture(photo, PICTURE_BOX.big.w, PICTURE_BOX.big.h, focus),
         cropPicture(photo, PICTURE_BOX.regional.w, PICTURE_BOX.regional.h, focus),
+        cropPicture(photo, PICTURE_BOX.agent.w, PICTURE_BOX.agent.h, focus),
         cropPicture(photo, coverBox.w, coverBox.h, focus),
       ]);
-      if (live) setCropped({ picture, big, regional, cover });
+      if (live) setCropped({ picture, big, regional, agent, cover });
     }, 120);
     return () => {
       live = false;
@@ -328,7 +331,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     };
   }, [photo, focus, coverBox]);
   const pictureFor = (m: number, d: PrintDesignId = design): string => {
-    if (d !== 'picture' && d !== 'big' && d !== 'regional') return '';
+    if (!isPageDesign(d)) return '';
     if (photo) return cropped[d] || '';
     // The app's own drawing: the landscape of the reader's region, birds, and the month's season
     return birdScenePicture(printStyle.id, m, PICTURE_BOX[d].w, PICTURE_BOX[d].h);
@@ -386,28 +389,6 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
   const renderPage = (data: MonthData, sheet: number, d: PrintDesignId = design): React.ReactElement => {
     const at = monthOf(data.index);
     const owner = ownerForMonth(at.month);
-    if (d === 'table') {
-      return (
-        <div style={{ width: TABLE_W, background: '#ffffff', padding: 8, boxSizing: 'border-box' }}>
-          <OdiaPrintableWallCalendar
-            embedded
-            orientation="landscape"
-            themeId={TABLE_THEME[ink.id]}
-            currentYear={at.year}
-            currentMonth={at.month}
-            selectedCity={city}
-            selectedPanjika={edition}
-            monthDays={data.days}
-            monthMuhurtas={data.muhurtas}
-            primaryOdiaSolarMonth={data.days[14]?.odiaSolarMonth || ODIA_SOLAR_MONTHS[0]}
-            language={language}
-          />
-          <div style={{ marginTop: 8 }}>
-            <NameBand owner={owner} ink={ink} lang={language} height={104} width={TABLE_W - 16} />
-          </div>
-        </div>
-      );
-    }
     const m = toPrintMonth(data);
     if (d === 'daily') {
       const from = sheet * SLIPS_PER_PAGE;
@@ -418,10 +399,13 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
       return <SlipsPage m={m} slips={slips} ink={ink} lang={language} owner={owner} place={cityLabel} />;
     }
     if (d === 'regional') {
-      return <RegionalPage m={m} ink={ink} lang={language} owner={owner} place={cityLabel} picture={pictureFor(at.month, d)} style={printStyle} show={show} />;
+      return <RegionalPage m={m} ink={ink} lang={language} owner={owner} place={cityLabel} picture={pictureFor(at.month, d)} style={printStyle} show={showFor(d)} />;
+    }
+    if (d === 'agent') {
+      return <AgentPage m={m} ink={ink} lang={language} owner={owner} place={cityLabel} picture={pictureFor(at.month, d)} style={printStyle} show={showFor(d)} />;
     }
     const Page = d === 'big' ? BigPage : PicturePage;
-    return <Page m={m} ink={ink} lang={language} owner={owner} place={cityLabel} picture={pictureFor(at.month, d)} show={show} />;
+    return <Page m={m} ink={ink} lang={language} owner={owner} place={cityLabel} picture={pictureFor(at.month, d)} show={showFor(d)} />;
   };
 
   // ── The year on one page (built a month at a time, so the screen never stops) ──
@@ -542,9 +526,8 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const natural = design === 'table' ? TABLE_W : PAGE_W;
   const monthTitle = `${MONTH_NAMES[language][month]} ${formatNumber(year)}`;
-  const fitZoom = Math.min(1, stageW / natural);
+  const fitZoom = Math.min(1, stageW / PAGE_W);
   const zoom = large ? 1 : fitZoom;
 
   // ── The whole calendar as a book ──
@@ -552,8 +535,8 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
   const closeBook = useCallback(() => setBookOpen(false), []);
   const bookPages = {
     total: jobs.length,
-    width: natural,
-    height: design === 'table' ? Math.round((TABLE_W * 210) / 297) : PAGE_H,
+    width: PAGE_W,
+    height: PAGE_H,
     title: (i: number) => jobTitle(jobs[i]),
     render: (i: number) => (
       <div className="relative" style={{ filter: gray ? 'grayscale(1)' : undefined }}>
@@ -603,15 +586,14 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
   const [capture, setCapture] = useState<Job | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [printImages, setPrintImages] = useState<string[]>([]);
-  const landscape = design === 'table';
-  const sheetW = landscape ? paper.h : paper.w;
-  const sheetH = landscape ? paper.w : paper.h;
+  const sheetW = paper.w;
+  const sheetH = paper.h;
   /** Pages that are coloured to their edge: their colour runs on into the bleed. */
   const edgeColour = (j: Job) => (j.kind === 'cover' || (j.kind === 'back' && prefs.kind === 'shop') ? ink.main : '');
 
   const makePages = async (shownOnly: boolean, each: (page: HTMLCanvasElement, j: Job) => void) => {
     const phone = /Android|iPhone|iPad/i.test(navigator.userAgent);
-    const scale = (paper.w >= 297 && !phone ? 3.6 : paper.id === 'a5' ? 2.4 : 3) * (landscape ? 0.72 : 1);
+    const scale = paper.w >= 297 && !phone ? 3.6 : paper.id === 'a5' ? 2.4 : 3;
     const list = shownOnly ? [job] : jobs;
     const total = list.length;
     let done = 0;
@@ -643,7 +625,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
     // For a print shop: the page sits in a white border with cut marks at its corners
     const room = prefs.marks ? MARK_ROOM_MM : 0;
     const size: [number, number] = [sheetW + room * 2, sheetH + room * 2];
-    const shape = landscape ? 'landscape' : 'portrait';
+    const shape = 'portrait';
     const doc = new jsPDF({ orientation: shape, unit: 'mm', format: size, compress: true });
     let n = 0;
     await makePages(false, (p, j) => {
@@ -850,8 +832,8 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
           />
           <div ref={stageRef} className="relative mt-2.5">
             <div className={`rounded-lg border border-dj-line bg-white ${large ? 'max-h-[75vh] overflow-auto' : 'overflow-hidden'}`} data-testid="print-preview">
-              <div style={{ width: natural, zoom, filter: gray ? 'grayscale(1)' : undefined }} aria-hidden="true">
-                {job ? renderJob(job) : <div style={{ width: natural, height: PAGE_H }} />}
+              <div className="mx-auto" style={{ width: PAGE_W, zoom, filter: gray ? 'grayscale(1)' : undefined }} aria-hidden="true">
+                {job ? renderJob(job) : <div style={{ width: PAGE_W, height: PAGE_H }} />}
               </div>
             </div>
             {!canExport && sampleStamp}
@@ -898,7 +880,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
               <Title icon="print">{L('ଡିଜାଇନ୍', 'डिज़ाइन', 'Design')}</Title>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
                 {PRINT_DESIGNS.map((d) => {
-                  const real = d.id === 'regional' || d.id === 'picture' || d.id === 'big';
+                  const real = isPageDesign(d.id);
                   return (
                     <button
                       key={d.id}
@@ -951,7 +933,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
                 ))}
               </div>
               <p className="mt-1.5 text-sm text-dj-muted">{ink.name[language]}</p>
-              {(design === 'picture' || design === 'big' || design === 'regional') && (
+              {isPageDesign(design) && (
                 <div className="mt-3 space-y-2">
                   <label className={`${rowButtonClass} w-full py-2`}>
                     <ImagePlus className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -1087,7 +1069,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
                       ]}
                     />
                   </div>
-                  {(design === 'regional' || design === 'picture' || design === 'big') && (
+                  {isPageDesign(design) && (
                     <Switch
                       testId="print-extras"
                       on={prefs.extras}
@@ -1122,7 +1104,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
               </button>
             </section>
 
-            {design === 'regional' && (
+            {(design === 'regional' || design === 'agent') && (
               <section data-testid="print-show-card" className={cardClass}>
                 <Title icon="calendar">{L('ଦିନ ଘରେ କ’ଣ ଛପିବ', 'दिन के खाने में क्या छपे', 'What goes in each day')}</Title>
                 <div className="flex flex-wrap gap-2">
@@ -1150,7 +1132,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
               </section>
             )}
 
-            {design !== 'table' && (script || language !== 'en') && (
+            {(script || language !== 'en') && (
               <section className={cardClass}>
                 <div className="divide-y divide-dj-line">
                   {script && (
@@ -1226,7 +1208,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
       {capture &&
         createPortal(
           <div aria-hidden="true" style={{ position: 'fixed', left: -10000, top: 0, zIndex: -1, pointerEvents: 'none' }}>
-            <div ref={captureRef} style={{ width: natural }}>
+            <div ref={captureRef} style={{ width: PAGE_W }}>
               {renderJob(capture, true)}
             </div>
           </div>,
@@ -1235,7 +1217,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
       {/* What the printer gets (index.css shows only this while printing) */}
       {printImages.length > 0 &&
         createPortal(
-          <div className={`dj-print-sheets ${design === 'table' ? 'dj-print-wide' : ''}`} aria-hidden="true">
+          <div className="dj-print-sheets" aria-hidden="true">
             <style>{`@media print { @page { size: ${sheetW}mm ${sheetH}mm; margin: 0; } .dj-print-sheets img { width: ${sheetW}mm !important; height: ${sheetH - 0.5}mm !important; } }`}</style>
             {printImages.map((src, i) => (
               <img key={i} src={src} alt="" />

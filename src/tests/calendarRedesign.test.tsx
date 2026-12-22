@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -77,7 +77,7 @@ describe('Calendar page: month first, one home per feature', () => {
   it('a ceremony time after midnight names the next date', () => {
     const dec = calculateMonthMuhurtas(2026, 11, 19.8135, 85.8312, 'kohinoor', undefined, 'Odisha');
     const g = dec.find((m) => m.id === 'gruha_2026-12-18' || (m.type === 'gruhapravesha' && m.dateStr === '2026-12-18'))!;
-    expect(g.timeWindowEn).toContain('(date 19)');
+    expect(g.timeWindowEn).toContain('(on date 19)');
     expect(g.timeWindowHi).toContain('(१९ तारीख)');
     expect(g.timeWindow).toContain('(୧୯ ତାରିଖ)');
   });

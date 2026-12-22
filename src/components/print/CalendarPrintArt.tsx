@@ -9,30 +9,7 @@ export const DATE_FONT = `'Noto Serif Devanagari', 'Noto Serif Oriya', ${PAPER_F
 export const FAMILY_COLOR = '#7b2fa0';
 export const LEAF_COLOR = '#2f8a47';
 
-/** Share of the Moon that is lit on Tithi t (1–15 Shukla, 16–30 Krishna). */
-export const litShare = (t: number) => (t <= 15 ? t / 15 : (30 - t) / 15);
-
-/** The Moon as it looks on that Tithi: the lit part grows from the right in Shukla Paksha. */
-export const MoonPhase: React.FC<{ tithi: number; size: number; lit?: string; dark?: string; ring?: string }> = ({ tithi, size, lit = '#fbf3dc', dark = '#3a2e2a', ring = '#9b7b3a' }) => {
-  const c = size / 2;
-  const r = size / 2 - 0.8;
-  const k = litShare(tithi);
-  const waxing = tithi <= 15;
-  const rx = Math.abs(1 - 2 * k) * r;
-  const outer = waxing ? 1 : 0;
-  const sweep = waxing ? (k < 0.5 ? 0 : 1) : k < 0.5 ? 1 : 0;
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: 'inline-block', verticalAlign: 'middle', flexShrink: 0 }} data-moon-tithi={tithi}>
-      <circle cx={c} cy={c} r={r} fill={dark} />
-      {k >= 0.999 ? (
-        <circle cx={c} cy={c} r={r} fill={lit} />
-      ) : k > 0.001 ? (
-        <path d={`M${c},${c - r} A${r},${r} 0 0 ${outer} ${c},${c + r} A${rx},${r} 0 0 ${sweep} ${c},${c - r}Z`} fill={lit} />
-      ) : null}
-      <circle cx={c} cy={c} r={r} fill="none" stroke={ring} strokeWidth={0.8} />
-    </svg>
-  );
-};
+export { MoonPhase, litShare } from '../common/MoonPhase';
 
 const icon = (size: number, children: React.ReactNode, mark: string) => (
   <svg width={size} height={size} viewBox="0 0 20 20" style={{ display: 'inline-block', verticalAlign: 'middle', flexShrink: 0 }} data-print-mark={mark}>
@@ -91,11 +68,11 @@ export const MiniMonthBox: React.FC<{ mini: PrintMiniMonth; letters: readonly st
   const rows = cells.length / 7 + 1;
   const titleH = 15;
   const lh = Math.floor((height - titleH - 8) / rows);
-  const colW = (width - 10) / 7;
+  const colW = (width - 12) / 7;
   return (
     <div data-print-part="mini-month" style={{ width, height, boxSizing: 'border-box', border: `1px solid ${ink.gold}`, borderRadius: 8, background: '#ffffff', padding: '3px 5px', overflow: 'hidden' }}>
       <div style={{ height: titleH, lineHeight: `${titleH}px`, fontSize: 10.5, fontWeight: 800, color: ink.main, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{mini.title}</div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', width: width - 10 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', width: width - 12 }}>
         {letters.map((w, i) => (
           <div key={`w${i}`} style={{ width: colW, height: lh, lineHeight: `${lh}px`, textAlign: 'center', fontSize: size - 0.5, fontWeight: 800, color: i ? '#6b5a4a' : ink.red, overflow: 'hidden' }}>{w}</div>
         ))}

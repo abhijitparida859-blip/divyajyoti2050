@@ -1,3 +1,4 @@
+import { joinWords, sankalpaSanskrit, sanskritToLatin, sanskritToOdia, type SankalpaPurpose } from './sankalpaText';
 import { isStarFestivalDay, type StarFestivalId } from './starFestivals';
 import { calculatePlanetaryPositions, normalizeDegrees, toRadians, toDegrees } from '../astronomy/ephemeris';
 import { getJulianDay, getJulianCenturies } from '../astronomy/julian';
@@ -36,6 +37,7 @@ import {
   getStateTrilingualName,
   inferStateFromLocation,
 } from './indianStateFestivals';
+import { applyStateHolidayMarks, bankSaturdaysKept } from './stateHolidays';
 import {
   calculateRegionalCalendarInfo,
   calculateTamilNallaNeram,
@@ -48,7 +50,8 @@ import {
   type TamilNallaNeramInfo,
 } from './regionalCalendars';
 
-import { isChaturmasDay, isPitruPakshaDay, samskaraWindows, type SamskaraKind, type SamskaraWindow } from './samskaraMuhurta';
+import { resolveStateFromCoordinatesSync } from './indianStateFestivals';
+import { isChaturmasDay, isPitruPakshaDay, keepsSimhasthaGuru, samskaraWindows, type SamskaraKind, type SamskaraWindow } from './samskaraMuhurta';
 
 export type { OdishaEclipseEvent, RegionalCalendarInfo, RegionalCalendarSystemId, TamilNallaNeramInfo };
 export {
@@ -774,23 +777,25 @@ const ODISHA_EKADASHI_OVERRIDES: Record<string, { or: string; hi: string; en: st
 };
 
 // Traditional Vedic Tithi Food Injunctions (pure English for all states, authentic Odia for Odia script)
+// The food of each Tithi that the Smriti texts leave out (Brahma Vaivarta Purana, Brahma Khanda ch. 27):
+// the same plant in all three languages.
 const TITHI_FOOD_RESTRICTIONS: Record<number, { or: string; en: string }> = {
-  1: { or: 'କଖାରୁ ଭକ୍ଷଣ ନିଷେଧ (ଶତ୍ରୁ ବୃଦ୍ଧି ହୁଏ)', en: 'Ash Gourd / Pumpkin (Kushmanda) forbidden' },
-  2: { or: 'ବୃହତୀ / ବାଇଗଣ ଭକ୍ଷଣ ନିଷେଧ (ପୁତ୍ର ଶୋକ)', en: 'Brinjal / Eggplant forbidden' },
-  3: { or: 'ପୋଟଳ ଭକ୍ଷଣ ନିଷେଧ (ଶତ୍ରୁ ବୃଦ୍ଧି)', en: 'Pointed Gourd (Parwal) forbidden' },
-  4: { or: 'ମୂଳା ଭକ୍ଷଣ ନିଷେଧ (ଧନ ନାଶ ହୁଏ)', en: 'Radish forbidden' },
-  5: { or: 'ବେଲ ଫଳ ଭକ୍ଷଣ ନିଷେଧ (କଳଙ୍କ ଲାଗେ)', en: 'Wood Apple (Bilva) forbidden' },
-  6: { or: 'ନିମ୍ବ / କଦଳୀ ଭକ୍ଷଣ ନିଷେଧ (ଗୋ-ହତ୍ୟା ସମ)', en: 'Neem leaves / Banana forbidden' },
-  7: { or: 'ତାଳ ଫଳ ଭକ୍ଷଣ ନିଷେଧ (ସ୍ୱାସ୍ଥ୍ୟ ହାନି)', en: 'Palmyra Fruit forbidden' },
-  8: { or: 'ନଡ଼ିଆ ଭକ୍ଷଣ ନିଷେଧ (ବୁଦ୍ଧି ନାଶ ହୁଏ)', en: 'Coconut forbidden' },
-  9: { or: 'ଲାଉ ଭକ୍ଷଣ ନିଷେଧ (ଗୋ-ମାଂସ ସମ)', en: 'Bottle Gourd forbidden' },
-  10: { or: 'କଳମୀ ଶାଗ ଭକ୍ଷଣ ନିଷେଧ (ଗୋ-ବଧ ସମ)', en: 'Water Spinach (Kalmi) forbidden' },
-  11: { or: 'ଅନ୍ନ ଭୋଜନ ଓ ଶିମ୍ବ ନିଷେଧ (ଏକାଦଶୀ ମହାବ୍ରତ)', en: 'Grains/Rice & Beans forbidden (Ekadashi Fast)' },
-  12: { or: 'ପୋଇ ଶାଗ ଓ ମସୁର ଡାଲି ନିଷେଧ (ବ୍ରହ୍ମହତ୍ୟା ସମ)', en: 'Malabar Spinach & Red Lentils forbidden' },
-  13: { or: 'ବାଇଗଣ ଭକ୍ଷଣ ନିଷେଧ (ଅପଜୟ ହୁଏ)', en: 'Brinjal / Eggplant forbidden' },
-  14: { or: 'ବିରି ଓ ତେଲ ଭକ୍ଷଣ ନିଷେଧ (ରୋଗ ବୃଦ୍ଧି)', en: 'Black Gram (Urad Dal) forbidden' },
-  15: { or: 'ଆମିଷ ଓ ତୈଳ ମର୍ଦ୍ଦନ ସର୍ବଥା ନିଷେଧ (ଶୁଦ୍ଧ ପୂର୍ଣ୍ଣିମା)', en: 'Non-veg & Oil massage strictly forbidden' },
-  30: { or: 'ଆମିଷ ଭକ୍ଷଣ ଓ ଶୁଭ କାର୍ଯ୍ୟ ନିଷେଧ (ପିତୃ ଅମାବାସ୍ୟା)', en: 'Non-veg strictly prohibited (Amavasya)' }
+  1: { or: 'କଖାରୁ ଭକ୍ଷଣ ନିଷେଧ', en: 'Ash Gourd / Pumpkin (Kushmanda) forbidden' },
+  2: { or: 'ବୃହତୀ (ଛୋଟ ବାଇଗଣ) ଭକ୍ଷଣ ନିଷେଧ', en: 'Brihati (small wild brinjal) forbidden' },
+  3: { or: 'ପୋଟଳ ଭକ୍ଷଣ ନିଷେଧ', en: 'Pointed Gourd (Parwal) forbidden' },
+  4: { or: 'ମୂଳା ଭକ୍ଷଣ ନିଷେଧ', en: 'Radish forbidden' },
+  5: { or: 'ବେଲ ଫଳ ଭକ୍ଷଣ ନିଷେଧ', en: 'Wood Apple (Bilva) forbidden' },
+  6: { or: 'ନିମ୍ବ ଭକ୍ଷଣ ନିଷେଧ', en: 'Neem forbidden' },
+  7: { or: 'ତାଳ ଫଳ ଭକ୍ଷଣ ନିଷେଧ', en: 'Palmyra Fruit forbidden' },
+  8: { or: 'ନଡ଼ିଆ ଭକ୍ଷଣ ନିଷେଧ', en: 'Coconut forbidden' },
+  9: { or: 'ଲାଉ ଭକ୍ଷଣ ନିଷେଧ', en: 'Bottle Gourd forbidden' },
+  10: { or: 'କଳମୀ ଶାଗ ଭକ୍ଷଣ ନିଷେଧ', en: 'Water Spinach (Kalmi) forbidden' },
+  11: { or: 'ଅନ୍ନ ଓ ଶିମ୍ବ ଭକ୍ଷଣ ନିଷେଧ (ଏକାଦଶୀ)', en: 'Grains and Beans forbidden (Ekadashi)' },
+  12: { or: 'ପୋଇ ଶାଗ ଓ ମସୁର ଡାଲି ଭକ୍ଷଣ ନିଷେଧ', en: 'Malabar Spinach and Red Lentils forbidden' },
+  13: { or: 'ବାଇଗଣ ଭକ୍ଷଣ ନିଷେଧ', en: 'Brinjal / Eggplant forbidden' },
+  14: { or: 'ବିରି ଭକ୍ଷଣ ନିଷେଧ', en: 'Black Gram (Urad Dal) forbidden' },
+  15: { or: 'ଆମିଷ ଭକ୍ଷଣ ନିଷେଧ (ପୂର୍ଣ୍ଣିମା)', en: 'Non-veg forbidden (Purnima)' },
+  30: { or: 'ଆମିଷ ଭକ୍ଷଣ ନିଷେଧ (ଅମାବାସ୍ୟା)', en: 'Non-veg forbidden (Amavasya)' }
 };
 
 /**
@@ -1499,16 +1504,14 @@ export function calculateOdiaCalendarDay(
   // Deepavali & Dhanteras: Pradosha-Vyapini Amavasya (30) & Trayodashi (28) per Dharma Shastra
   const isDeepavaliToday = (() => {
     if (lunarMonthId !== 'kartika' || isAdhikaMasa) return false;
-    const prevPr = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, -1), pradoshaMinute));
-    const wasPrevPr30 = !prevPr.isShukla && prevPr.tithiNumber === 30;
-    const isTodayPr30 = !tithiPradosha.isShukla && tithiPradosha.tithiNumber === 30;
-    if (isTodayPr30 && !wasPrevPr30) return true;
-    if (isAmavasya && !wasPrevPr30) {
-      const nextPr = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, 1), pradoshaMinute));
-      const isNextPr30 = !nextPr.isShukla && nextPr.tithiNumber === 30;
-      return !isNextPr30 && getNextSunriseTithiNumber() !== 30;
-    }
-    return false;
+    const has30 = (o: number, minute: number) =>
+      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), minute)).tithiNumber === 30;
+    if (has30(0, pradoshaMinute)) return !has30(-1, pradoshaMinute);
+    if (has30(-1, pradoshaMinute) || has30(1, pradoshaMinute)) return false;
+    // Amavasya that starts later in the evening (Guwahati, 24 Oct 2022) still counts for that evening
+    const lateEvening = sunsetMinutes + 120;
+    if (has30(0, lateEvening)) return true;
+    return isAmavasya && !has30(-1, lateEvening) && getNextSunriseTithiNumber() !== 30;
   })();
 
   const isDhanterasToday = (() => {
@@ -1523,6 +1526,69 @@ export function calculateOdiaCalendarDay(
       return !isNextPr28 && getNextSunriseTithiNumber() !== 28;
     }
     return false;
+  })();
+
+  // Naraka Chaturdashi: Krishna Chaturdashi at dawn, when the oil bath is taken. It is also Deepavali in Tamil
+  // Nadu and Kerala. Published: 2021-11-04, 2022-10-24, 2023-11-12, 2024-10-31, 2025-10-20, 2026-11-08, 2027-10-28.
+  const isNarakaDawnToday = (() => {
+    if (lunarMonthId !== 'kartika' || isAdhikaMasa || isShukla || tithiNumber < 28) return false;
+    const dawn = (o: number) =>
+      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), sunriseMinutes - 60)).tithiNumber === 29;
+    if (dawn(0)) return !dawn(-1);
+    return tithiNumber === 29 && !dawn(-1) && !dawn(1);
+  })();
+
+  // Kali Puja: Amavasya at midnight (West Bengal 28 Oct 2027, while Deepavali of the evening is on the 29th).
+  const isKaliPujaToday = (() => {
+    if (lunarMonthId !== 'kartika' || isAdhikaMasa || isShukla || tithiNumber < 29) return false;
+    const night = (o: number) =>
+      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), nishithaMinute)).tithiNumber === 30;
+    if (night(0)) return !night(-1);
+    return isDeepavaliToday && !night(-1) && !night(1);
+  })();
+
+  // Mahalaya / Sarva Pitru Amavasya: Amavasya in the afternoon (Aparahna), the hour of Shraddha.
+  // Published: 2020-09-17, 2021-10-06, 2022-09-25, 2023-10-14, 2024-10-02, 2025-09-21, 2026-10-10, 2027-09-29.
+  const isMahalayaToday = (() => {
+    if (lunarMonthId !== 'aswina' || isAdhikaMasa || isShukla || tithiNumber < 29) return false;
+    const has30 = (o: number) => {
+      const c = addCivilDays(civilParts, o);
+      return [aparahnaStartMinute, aparahnaEndMinute].some(
+        (m) => getTithiInfoAt(istInstantFromTotalMinutes(c, m)).tithiNumber === 30
+      );
+    };
+    if (has30(0)) return !has30(-1);
+    return tithiNumber === 30 && !has30(-1) && !has30(1);
+  })();
+
+  // Aswina Purnima is a festival of the night. Sharad Purnima / Kojagara: Purnima at midnight
+  // (2024-10-16, 2025-10-06, 2026-10-25, 2027-10-14). Lakshmi Puja of Bengal and Kumar Purnima of Odisha:
+  // Purnima at dusk, the later day of two, else the midnight day (West Bengal list: 2026-10-25, 2027-10-15).
+  const aswinaPurnimaNight = (() => {
+    const no = { kojagara: false, dusk: false };
+    if (lunarMonthId !== 'aswina' || isAdhikaMasa || !isShukla || tithiNumber < 14) return no;
+    const at15 = (o: number, minute: number) =>
+      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), minute)).tithiNumber === 15;
+    const midnight = (o: number) => at15(o, nishithaMinute);
+    const dusk = (o: number) => at15(o, pradoshaMinute);
+    const kojagara = midnight(0) ? !midnight(-1) : tithiNumber === 15 && !midnight(-1) && !midnight(1);
+    if (dusk(0)) return { kojagara, dusk: !dusk(1) };
+    return { kojagara, dusk: kojagara && !dusk(-1) && !dusk(1) };
+  })();
+
+  // Mahavir Jayanti: Chaitra Shukla Trayodashi at sunrise; when it is there at two sunrises, the second
+  // (4 April 2023, 19 April 2027 in all the lists). The lists name one day for all of India, so the sunrise is
+  // New Delhi's: on 19 April 2027 the tithi ends between the sunrise of Delhi and that of Mumbai.
+  const isMahavirJayantiToday = (() => {
+    if (lunarMonthId !== 'chaitra' || isAdhikaMasa || tithiNumber < 12 || tithiNumber > 14) return false;
+    const atDelhi = (o: number) => {
+      const c = addCivilDays(civilParts, o);
+      const sun = calculateSunTimes(civilDate(c.year, c.month, c.day), 28.6139, 77.209, IST_OFFSET_MINUTES);
+      return getTithiInfoAt(istInstantFromTotalMinutes(c, sun.sunriseMinutes)).tithiNumber;
+    };
+    const next = atDelhi(1);
+    if (atDelhi(0) === 13) return next !== 13;
+    return atDelhi(0) === 12 && next === 14;
   })();
 
   // Jitiya / Jivitputrika Vrata: Pradosha-Vyapini Ashwin Krishna Ashtami (23) per Dharma Shastra
@@ -1584,7 +1650,8 @@ export function calculateOdiaCalendarDay(
     const at15 = (offset: number, minute: number) =>
       getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, offset), minute)).tithiNumber === 15;
     const evening = (o: number) => at15(o, pradoshaMinute);
-    const lastFifth = (o: number) => at15(o, sunriseMinutes + (4 * dayLength) / 5);
+    // (0.76 of the day, not 0.8: in 2027 Purnima ends at 16:14 and Gujarat keeps the same day as Delhi)
+    const lastFifth = (o: number) => at15(o, sunriseMinutes + 0.76 * dayLength);
     const first = (o: number) =>
       evening(o) ? !evening(o - 1) : at15(o, sunriseMinutes) && !evening(o - 1);
     const dahan = (o: number) =>
@@ -1652,6 +1719,14 @@ export function calculateOdiaCalendarDay(
       isDhanterasToday,
       isJitiyaToday,
       isKarwaChauthToday,
+      isNarakaDawnToday,
+      isKaliPujaToday,
+      isMahalayaToday,
+      isKojagaraNightToday: aswinaPurnimaNight.kojagara,
+      isAswinaPurnimaDuskToday: aswinaPurnimaNight.dusk,
+      isMahavirJayantiToday,
+      malayalamDay:
+        effectiveState === 'Kerala' ? computeRegionalSolarDate(civilParts, latitude, longitude, 'kerala_aparahna') : undefined,
       isAkshayaTritiyaMiddayToday,
       isChetiChandToday,
       holiDayOf,
@@ -1923,9 +1998,9 @@ export function calculateOdiaCalendarDay(
         nameHi: 'सुना वेश (स्वर्ण वेश)',
         nameEn: 'Suna Besha (Golden Attire on Chariots)',
         type: 'major',
-        descriptionOr: 'ସିଂହଦ୍ୱାର ସମ୍ମୁଖରେ ରଥ ଉପରେ ୧୩୮ କିଲୋ ସ୍ୱର୍ଣ୍ଣ ଅଳଙ୍କାରରେ ମହାପ୍ରଭୁଙ୍କ ରାଜରାଜେଶ୍ୱର ବେଶ।',
+        descriptionOr: 'ସିଂହଦ୍ୱାର ସମ୍ମୁଖରେ ରଥ ଉପରେ ସୁନା ଅଳଙ୍କାରରେ ମହାପ୍ରଭୁଙ୍କ ରାଜରାଜେଶ୍ୱର ବେଶ।',
         descriptionHi: 'सिंहद्वार के समक्ष रथों के ऊपर दिव्य स्वर्ण आभूषणों से महाप्रभु का भव्य राजराजेश्वर वेश।',
-        descriptionEn: 'Grand Golden Attire of the Holy Trinity on chariots outside Lions Gate with 138 kg of sacred gold ornaments.',
+        descriptionEn: 'Grand Golden Attire of the Holy Trinity on chariots outside Lions Gate with their gold ornaments.',
         isGovernmentHoliday: true
       });
     }
@@ -2143,7 +2218,7 @@ export function calculateOdiaCalendarDay(
         descriptionEn: 'First day of Sharadiya Navratri with sacred Kalasha Ghatasthapana.'
       });
     }
-    if (isAmavasyaObservance) {
+    if (isMahalayaToday) {
       festivals.push({
         id: 'mahalaya',
         nameOr: 'ମହାଳୟା ଅମାବାସ୍ୟା (ପିତୃ ତର୍ପଣ)',
@@ -2222,7 +2297,7 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    if (isPurnimaObservance) {
+    if (aswinaPurnimaNight.dusk) {
       festivals.push({
         id: 'kumar_purnima',
         nameOr: 'କୁମାର ପୂର୍ଣ୍ଣିମା (କୁଆଁର ପୁନେଇଁ ଓ ଚାନ୍ଦ ଚକଟା)',
@@ -2263,7 +2338,7 @@ export function calculateOdiaCalendarDay(
         descriptionEn: 'Festival of health & prosperity worshipping Lord Dhanvantari, Kubera, and Maa Lakshmi.'
       });
     }
-    if (!isShukla && isTithiObservanceToday(29)) {
+    if (isNarakaDawnToday) {
       festivals.push({
         id: 'naraka_chaturdashi',
         nameOr: 'ନରକ ଚତୁର୍ଦ୍ଦଶୀ (ଛୋଟ ଦୀପାବଳି)',
@@ -2275,12 +2350,25 @@ export function calculateOdiaCalendarDay(
         descriptionEn: 'Sacred Abhyanga Snan, Yama Deepadan, and Chhoti Diwali observance.'
       });
     }
+    if (isKaliPujaToday && !isDeepavaliToday) {
+      festivals.push({
+        id: 'kali_puja',
+        nameOr: 'କାଳୀ ପୂଜା',
+        nameHi: 'काली पूजा',
+        nameEn: 'Kali Puja',
+        type: 'major',
+        descriptionOr: 'ଅମାବାସ୍ୟାର ମଧ୍ୟରାତ୍ରିରେ ମା’ କାଳୀଙ୍କ ପୂଜା।',
+        descriptionHi: 'अमावस्या की मध्यरात्रि में माँ काली की पूजा।',
+        descriptionEn: 'Worship of Maa Kali at the midnight of Amavasya.',
+        isGovernmentHoliday: false
+      });
+    }
     if (isDeepavaliToday) {
       festivals.push({
         id: 'deepavali',
-        nameOr: 'ଦୀପାବଳି ଓ କାଳୀ ପୂଜା (କଉଁରିଆ କାଠି ଜଳାଇ ବଡ଼ବଡୁଆ ଡାକ)',
-        nameHi: 'दीपावली एवं काली पूजा (बड़बडुआ डाक)',
-        nameEn: 'Deepavali & Kali Puja (Badabadua Daka)',
+        nameOr: isKaliPujaToday ? 'ଦୀପାବଳି ଓ କାଳୀ ପୂଜା (କଉଁରିଆ କାଠି ଜଳାଇ ବଡ଼ବଡୁଆ ଡାକ)' : 'ଦୀପାବଳି (କଉଁରିଆ କାଠି ଜଳାଇ ବଡ଼ବଡୁଆ ଡାକ)',
+        nameHi: isKaliPujaToday ? 'दीपावली एवं काली पूजा (बड़बडुआ डाक)' : 'दीपावली (बड़बडुआ डाक)',
+        nameEn: isKaliPujaToday ? 'Deepavali & Kali Puja (Badabadua Daka)' : 'Deepavali (Badabadua Daka)',
         type: 'major',
         descriptionOr: 'ପିତୃଲୋକଙ୍କୁ ଆଲୋକ ଦେଖାଇବା ପାଇଁ "ବଡ଼ବଡୁଆ ହୋ, ଅନ୍ଧାରରେ ଆସ ଆଲୁଅରେ ଯାଅ" ଡାକ ଓ ଆଲୋକର ମହୋତ୍ସବ।',
         descriptionHi: 'प्रकाश महापर्व दीपावली, माँ काली पूजन एवं ओडिशा की पावन पितृ-वंदना बड़बडुआ डाक परंपरा।',
@@ -2412,6 +2500,46 @@ export function calculateOdiaCalendarDay(
         descriptionOr: 'ପରିବାରର ଜ୍ୟେଷ୍ଠ ସନ୍ତାନଙ୍କ ଦୀର୍ଘାୟୁ କାମନା କରି ମାମୁଁ ଘରୁ ନୂତନ ବସ୍ତ୍ର ଓ ହଳଦୀ ପତ୍ର ଏଣ୍ଡୁରି ପିଠା ଭୋଗ।',
         descriptionHi: 'परिवार के ज्येष्ठ संतान की दीर्घायु हेतु ननिहाल से नवीन वस्त्र एवं हल्दी पत्ते के एंडुरी पिठा का पावन पर्व।',
         descriptionEn: 'Affectionate blessing ceremony for the eldest child with aromatic turmeric-leaf Enduri Pithas.'
+      });
+    }
+  }
+
+  // Margasira observances of Odisha's own calendars (checked against a printed one of December 2026)
+  if (lunarMonthId === 'margasira' && !isAdhikaMasa) {
+    if (!isShukla && isTithiObservanceToday(24)) {
+      festivals.push({
+        id: 'kanji_anla_navami',
+        nameOr: 'କାଞ୍ଜିଅଁଳା ନବମୀ',
+        nameHi: 'कांजी आँवला नवमी',
+        nameEn: 'Kanji Anla Navami',
+        type: 'vrata',
+        descriptionOr: 'ପ୍ରଥମାଷ୍ଟମୀ ପରଦିନ, ମାର୍ଗଶୀର କୃଷ୍ଣ ନବମୀରେ କାଞ୍ଜି ଓ ଅଁଳା ଭୋଗ।',
+        descriptionHi: 'प्रथमाष्टमी के अगले दिन, मार्गशीर्ष कृष्ण नवमी को कांजी और आँवले का भोग।',
+        descriptionEn: 'The day after Prathamastami, Margasira Krishna Navami, with an offering of kanji and anla.'
+      });
+    }
+    if (!isShukla && isTithiObservanceToday(29)) {
+      festivals.push({
+        id: 'deva_dipabali',
+        nameOr: 'ଦେବ ଦୀପାବଳି ଆରମ୍ଭ (ଶ୍ରୀମନ୍ଦିର, ୩ ଦିନ)',
+        nameHi: 'देव दीपावली शुरू (श्रीमंदिर, ३ दिन)',
+        nameEn: 'Deva Dipabali begins (Srimandir, 3 days)',
+        type: 'puja',
+        descriptionOr: 'ମାର୍ଗଶୀର କୃଷ୍ଣ ଚତୁର୍ଦ୍ଦଶୀଠାରୁ ଶୁକ୍ଳ ପ୍ରତିପଦା ଯାଏ ଶ୍ରୀଜଗନ୍ନାଥ ପିତୃପୁରୁଷଙ୍କ ଶ୍ରାଦ୍ଧ ଦିଅନ୍ତି ଓ ମହାଦୀପ ଉଠେ।',
+        descriptionHi: 'मार्गशीर्ष कृष्ण चतुर्दशी से शुक्ल प्रतिपदा तक श्रीजगन्नाथ पूर्वजों का श्राद्ध करते हैं और महादीप उठता है।',
+        descriptionEn: 'From Margasira Krishna Chaturdashi to Shukla Pratipada Lord Jagannath offers shraddha to His forefathers and the Mahadipa is raised.'
+      });
+    }
+    if (isShukla && isTithiObservanceToday(6)) {
+      festivals.push({
+        id: 'odhana_shashthi',
+        nameOr: 'ଓଢ଼ଣ ଷଷ୍ଠୀ',
+        nameHi: 'ओढ़ण षष्ठी',
+        nameEn: 'Odhana Shashthi',
+        type: 'puja',
+        descriptionOr: 'ମାର୍ଗଶୀର ଶୁକ୍ଳ ଷଷ୍ଠୀଠାରୁ ବସନ୍ତ ପଞ୍ଚମୀ ଯାଏ ଶ୍ରୀମନ୍ଦିରରେ ଠାକୁରମାନଙ୍କୁ ଶୀତ ବସ୍ତ୍ର ଲାଗି ହୁଏ।',
+        descriptionHi: 'मार्गशीर्ष शुक्ल षष्ठी से बसंत पंचमी तक श्रीमंदिर में विग्रहों को शीत वस्त्र पहनाए जाते हैं।',
+        descriptionEn: 'From Margasira Shukla Shashthi until Basanta Panchami the deities of the Srimandir wear winter clothes.'
       });
     }
   }
@@ -2602,7 +2730,7 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    if (isShukla && isTithiObservanceToday(13)) {
+    if (isMahavirJayantiToday) {
       festivals.push({
         id: 'mahavir_jayanti',
         nameOr: 'ଶ୍ରୀ ମହାବୀର ଜୟନ୍ତୀ (ଜୈନ ତୀର୍ଥଙ୍କର ଜନ୍ମୋତ୍ସବ)',
@@ -2662,14 +2790,14 @@ export function calculateOdiaCalendarDay(
     { m: 0, d: 12, id: 'vivekananda_jayanti', nameOr: 'ସ୍ୱାମୀ ବିବେକାନନ୍ଦ ଜୟନ୍ତୀ (ଜାତୀୟ ଯୁବ ଦିବସ)', nameHi: 'स्वामी विवेकानंद जयंती (राष्ट्रीय युवा दिवस)', nameEn: 'Swami Vivekananda Jayanti (National Youth Day)', descOr: 'ସ୍ୱାମୀ ବିବେକାନନ୍ଦଙ୍କ ଜନ୍ମ ଜୟନ୍ତୀ ଓ ଜାତୀୟ ଯୁବ ଦିବସ।', descHi: 'स्वामी विवेकानंद जयंती एवं राष्ट्रीय युवा दिवस।', descEn: 'Birth anniversary of Swami Vivekananda, National Youth Day.', govt: false },
     { m: 0, d: 23, id: 'netaji_jayanti', nameOr: 'ନେତାଜୀ ସୁଭାଷ ଚନ୍ଦ୍ର ବୋଷ ଜୟନ୍ତୀ (ପରାକ୍ରମ ଦିବସ)', nameHi: 'नेताजी सुभाष चंद्र बोस जयंती (पराक्रम दिवस)', nameEn: 'Netaji Subhas Chandra Bose Jayanti (Parakram Diwas)', descOr: 'କଟକରେ ଜନ୍ମିତ ମହାନ ସ୍ୱାଧୀନତା ସଂଗ୍ରାମୀ ନେତାଜୀ ସୁଭାଷ ଚନ୍ଦ୍ର ବୋଷଙ୍କ ଜୟନ୍ତୀ।', descHi: 'कटक में जन्मे महान स्वतंत्रता सेनानी नेताजी सुभाष चंद्र बोस की जयंती एवं पराक्रम दिवस।', descEn: 'Birth anniversary of Netaji Subhas Chandra Bose, Parakram Diwas.', govt: true },
     { m: 0, d: 26, id: 'republic_day', nameOr: 'ସାଧାରଣତନ୍ତ୍ର ଦିବସ (ଜାତୀୟ ଛୁଟି)', nameHi: 'गणतंत्र दिवस (राष्ट्रीय अवकाश)', nameEn: 'Republic Day of India', descOr: 'ଭାରତର ପବିତ୍ର ସାଧାରଣତନ୍ତ୍ର ଦିବସ — ଜାତୀୟ ଓ ବ୍ୟାଙ୍କ ଛୁଟି।', descHi: 'भारत का गणतंत्र दिवस — राष्ट्रीय एवं बैंक अवकाश।', descEn: 'Republic Day of India — Gazetted National & Bank Holiday.', govt: true },
-    { m: 2, d: 5, id: 'panchayati_raj_dibasa', nameOr: 'ପଞ୍ଚାୟତିରାଜ ଦିବସ ଓ ବିଜୁ ପଟ୍ଟନାୟକ ଜୟନ୍ତୀ', nameHi: 'पंचायती राज दिवस एवं बीजू पटनायक जयंती', nameEn: 'Panchayati Raj Dibasa & Biju Patnaik Jayanti', descOr: '୫ ମାର୍ଚ୍ଚ ଓଡ଼ିଶାର ପଞ୍ଚାୟତିରାଜ ଦିବସ ଓ ପ୍ରବାଦ ପୁରୁଷ ବିଜୁ ପଟ୍ଟନାୟକଙ୍କ ଜୟନ୍ତୀ (ଓଡ଼ିଶା ସରକାରୀ ଛୁଟି)।', descHi: '5 मार्च ओडिशा का पंचायती राज दिवस एवं पूर्व मुख्यमंत्री बीजू पटनायक की जयंती (ओडिशा राजकीय अवकाश)।', descEn: 'Official Odisha State Holiday celebrating Panchayati Raj Dibasa & Biju Patnaik birth anniversary (March 5).', govt: true },
+    { m: 2, d: 5, id: 'panchayati_raj_dibasa', nameOr: 'ପଞ୍ଚାୟତିରାଜ ଦିବସ ଓ ବିଜୁ ପଟ୍ଟନାୟକ ଜୟନ୍ତୀ', nameHi: 'पंचायती राज दिवस एवं बीजू पटनायक जयंती', nameEn: 'Panchayati Raj Dibasa & Biju Patnaik Jayanti', descOr: '୫ ମାର୍ଚ୍ଚ ଓଡ଼ିଶାର ପଞ୍ଚାୟତିରାଜ ଦିବସ ଓ ପ୍ରବାଦ ପୁରୁଷ ବିଜୁ ପଟ୍ଟନାୟକଙ୍କ ଜୟନ୍ତୀ ।', descHi: '5 मार्च ओडिशा का पंचायती राज दिवस एवं पूर्व मुख्यमंत्री बीजू पटनायक की जयंती।', descEn: 'Panchayati Raj Dibasa and the birth anniversary of Biju Patnaik (March 5).', govt: false },
     { m: 2, d: 8, id: 'womens_day', nameOr: 'ଆନ୍ତର୍ଜାତୀୟ ମହିଳା ଦିବସ', nameHi: 'अंतर्राष्ट्रीय महिला दिवस', nameEn: "International Women's Day", descOr: 'ନାରୀ ଶକ୍ତି ସମ୍ମାନ ଓ ଆନ୍ତର୍ଜାତୀୟ ମହିଳା ଦିବସ।', descHi: 'नारी शक्ति सम्मान एवं अंतर्राष्ट्रीय महिला दिवस।', descEn: "Global celebration of women's achievements and empowerment.", govt: false },
     { m: 2, d: 20, id: 'pakhala_dibasa', nameOr: 'ବିଶ୍ୱ ପଖାଳ ଦିବସ', nameHi: 'विश्व पखाल दिवस', nameEn: 'Universal Pakhala Dibasa', descOr: '୨୦ ମାର୍ଚ୍ଚ ଓଡ଼ିଶାର ପାରମ୍ପରିକ ଖାଦ୍ୟ ସଂସ୍କୃତି ଓ ସ୍ୱାଭିମାନର ପ୍ରତୀକ ବିଶ୍ୱ ପଖାଳ ଦିବସ।', descHi: '20 मार्च ओडिशा की पारंपरिक व्यंजन संस्कृति और गौरव को समर्पित विश्व पखाल दिवस।', descEn: 'Global celebration of Odisha iconic fermented rice cuisine and heritage observed on March 20.', govt: false },
     { m: 2, d: 23, id: 'shaheed_diwas', nameOr: 'ଶହୀଦ ଦିବସ (ଭଗତ ସିଂହ, ରାଜଗୁରୁ, ସୁଖଦେବ)', nameHi: 'शहीद दिवस (भगत सिंह, राजगुरु, सुखदेव)', nameEn: "Shaheed Diwas (Martyrs' Day)", descOr: 'ଅମର ବୀର ଭଗତ ସିଂହ, ରାଜଗୁରୁ ଓ ସୁଖଦେବଙ୍କ ବଳିଦାନ ସ୍ମରଣ।', descHi: 'अमर शहीद भगत सिंह, राजगुरु एवं सुखदेव के सर्वोच्च बलिदान का स्मरण दिवस।', descEn: 'Tribute to Shaheed Bhagat Singh, Rajguru & Sukhdev.', govt: false },
     { m: 3, d: 1, id: 'utkala_dibasa', nameOr: 'ଉତ୍କଳ ଦିବସ (ଓଡ଼ିଶା ପ୍ରତିଷ୍ଠା ଦିବସ ଓ ବ୍ୟାଙ୍କ ବାର୍ଷିକ ବନ୍ଦ)', nameHi: 'उत्कल दिवस (ओडिशा स्थापना दिवस / बैंक बंदी)', nameEn: 'Utkala Dibasa (Odisha Day & Annual Bank Closing)', descOr: '୧ ଏପ୍ରିଲ ୧୯୩୬ ଓଡ଼ିଶା ରାଜ୍ୟ ପ୍ରତିଷ୍ଠା ଦିବସ ଓ ସର୍ବଭାରତୀୟ ବ୍ୟାଙ୍କ ବାର୍ଷିକ ହିସାବ ବନ୍ଦ।', descHi: '1 अप्रैल 1936 ओडिशा राज्य स्थापना दिवस (उत्कल दिवस) एवं वार्षिक बैंक लेखा बंदी।', descEn: 'Odisha Formation Day (1936) & Annual RBI Bank Accounts Closing Holiday.', govt: true },
     { m: 3, d: 14, id: 'ambedkar_jayanti', nameOr: 'ଡଃ ବି.ଆର୍. ଆମ୍ବେଦକର ଜୟନ୍ତୀ', nameHi: 'डॉ. भीमराव आंबेडकर जयंती', nameEn: 'Dr. B.R. Ambedkar Jayanti', descOr: 'ଭାରତୀୟ ସମ୍ବିଧାନ ପ୍ରଣେତା ବାବାସାହେବ ଡଃ ଆମ୍ବେଦକରଙ୍କ ଜୟନ୍ତୀ — ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି।', descHi: 'भारतीय संविधान निर्माता बाबासाहेब डॉ. आंबेडकर की जयंती — राष्ट्रीय एवं बैंक अवकाश।', descEn: 'Birth anniversary of Dr. B.R. Ambedkar — National & Bank Holiday.', govt: true },
     { m: 3, d: 28, id: 'madhusudan_jayanti', nameOr: 'ଉତ୍କଳ ଗୌରବ ମଧୁସୂଦନ ଦାସ ଜୟନ୍ତୀ (ସ୍ୱାଭିମାନ ଦିବସ)', nameHi: 'उत्कल गौरव मधुसूदन दास जयंती (स्वाभिमान दिवस)', nameEn: 'Utkal Gaurab Madhusudan Das Jayanti', descOr: '୨୮ ଏପ୍ରିଲ ସ୍ୱତନ୍ତ୍ର ଉତ୍କଳ ପ୍ରଦେଶର ନିର୍ମାତା ଉତ୍କଳ ଗୌରବ ମଧୁସୂଦନ ଦାସଙ୍କ ଜନ୍ମ ଜୟନ୍ତୀ।', descHi: '28 अप्रैल आधुनिक ओडिशा के निर्माता उत्कल गौरव मधुसूदन दास की जयंती एवं स्वाभिमान दिवस।', descEn: 'Birth anniversary of Utkal Gaurab Madhusudan Das, architect of modern Odisha (April 28).', govt: false },
-    { m: 4, d: 1, id: 'labour_day', nameOr: 'ଆନ୍ତର୍ଜାତୀୟ ଶ୍ରମିକ ଦିବସ', nameHi: 'अंतर्राष्ट्रीय मजदूर दिवस', nameEn: 'International Labour Day (May Day)', descOr: 'ବିଶ୍ୱ ଶ୍ରମିକ ଦିବସ ଓ ଆଞ୍ଚଳିକ ବ୍ୟାଙ୍କ ଛୁଟି।', descHi: 'विश्व श्रमिक दिवस एवं क्षेत्रीय अवकाश।', descEn: 'International Workers & Labour Day observance.', govt: true },
+    { m: 4, d: 1, id: 'labour_day', nameOr: 'ଆନ୍ତର୍ଜାତୀୟ ଶ୍ରମିକ ଦିବସ', nameHi: 'अंतर्राष्ट्रीय मजदूर दिवस', nameEn: 'International Labour Day (May Day)', descOr: 'ବିଶ୍ୱ ଶ୍ରମିକ ଦିବସ।', descHi: 'विश्व श्रमिक दिवस।', descEn: 'International Workers & Labour Day observance.', govt: true },
     { m: 5, d: 21, id: 'yoga_day', nameOr: 'ଆନ୍ତର୍ଜାତୀୟ ଯୋଗ ଦିବସ', nameHi: 'अंतर्राष्ट्रीय योग दिवस', nameEn: 'International Day of Yoga', descOr: 'ଭାରତର ପ୍ରାଚୀନ ଯୋଗ ପରମ୍ପରାର ବିଶ୍ୱବ୍ୟାପୀ ଉତ୍ସବ।', descHi: 'भारत की प्राचीन योग परंपरा का विश्वव्यापी उत्सव।', descEn: 'Annual celebration of ancient Indian Yoga heritage.', govt: false },
     { m: 7, d: 15, id: 'independence_day', nameOr: 'ସ୍ୱାଧୀନତା ଦିବସ (ଜାତୀୟ ଛୁଟି)', nameHi: 'स्वतंत्रता दिवस (राष्ट्रीय अवकाश)', nameEn: 'Independence Day of India', descOr: 'ଭାରତର ସ୍ୱାଧୀନତା ଦିବସ — ଜାତୀୟ ଓ ବ୍ୟାଙ୍କ ଛୁଟି।', descHi: 'भारत का स्वतंत्रता दिवस — राष्ट्रीय एवं बैंक अवकाश।', descEn: 'Independence Day of India — Gazetted National & Bank Holiday.', govt: true },
     { m: 8, d: 5, id: 'teachers_day', nameOr: 'ଗୁରୁ ଦିବସ (ଡଃ ସର୍ବପଲ୍ଲୀ ରାଧାକୃଷ୍ଣନ ଜୟନ୍ତୀ)', nameHi: 'शिक्षक दिवस (डॉ. राधाकृष्णन जयंती)', nameEn: "Teachers' Day (Dr. S. Radhakrishnan Jayanti)", descOr: 'ଭାରତର ପୂର୍ବତନ ରାଷ୍ଟ୍ରପତି ଡଃ ସର୍ବପଲ୍ଲୀ ରାଧାକୃଷ୍ଣନଙ୍କ ଜୟନ୍ତୀ ଓ ଗୁରୁ ଦିବସ।', descHi: 'भारत के पूर्व राष्ट्रपति डॉ. सर्वपल्ली राधाकृष्णन की जयंती एवं शिक्षक दिवस।', descEn: "Teachers' Day commemorating Dr. Sarvepalli Radhakrishnan.", govt: false },
@@ -2698,13 +2826,14 @@ export function calculateOdiaCalendarDay(
 
   // Official RBI All-India Bank Holiday Rule (Sundays, 2nd & 4th Saturdays, & Gazetted Holidays)
   const satOrdinal = weekday === 6 ? Math.ceil(localDay / 7) : 0;
-  const isSecondOrFourthSaturday = satOrdinal === 2 || satOrdinal === 4;
+  const isSecondOrFourthSaturday = bankSaturdaysKept(civilParts.year, civilParts.month) && (satOrdinal === 2 || satOrdinal === 4);
+  if (isOdishaState) applyStateHolidayMarks('Odisha', festivals, civilParts.year);
   const hasGovtHoliday = festivals.some(f => f.isGovernmentHoliday);
   const isBankHoliday = weekday === 0 || isSecondOrFourthSaturday || hasGovtHoliday || isApr1BankClosing;
   const bankHolidayReason: DynamicOdiaDayInfo['bankHolidayReason'] = isApr1BankClosing
     ? {
-        or: '୧ ଏପ୍ରିଲ ବ୍ୟାଙ୍କ ବାର୍ଷିକ ହିସାବ ବନ୍ଦ (RBI ନିୟମ)',
-        hi: '1 अप्रैल वार्षिक बैंक लेखा बंदी (RBI नियम)',
+        or: '୧ ଏପ୍ରିଲ ବ୍ୟାଙ୍କ ବାର୍ଷିକ ହିସାବ ବନ୍ଦ',
+        hi: '1 अप्रैल वार्षिक बैंक लेखा बंदी',
         en: 'RBI Annual Bank Accounts Closing (Apr 1)'
       }
     : hasGovtHoliday
@@ -2713,16 +2842,16 @@ export function calculateOdiaCalendarDay(
         hi: 'सरकारी एवं बैंक अवकाश (राष्ट्रीय / पर्व)',
         en: 'Bank & Government Holiday'
       }
-    : satOrdinal === 2
+    : isSecondOrFourthSaturday && satOrdinal === 2
     ? {
-        or: '୨ୟ ଶନିବାର ବ୍ୟାଙ୍କ ଛୁଟି (RBI ସର୍ବଭାରତୀୟ ନିୟମ)',
-        hi: 'दूसरा शनिवार बैंक अवकाश (RBI नियम)',
+        or: '୨ୟ ଶନିବାର ବ୍ୟାଙ୍କ ଛୁଟି',
+        hi: 'दूसरा शनिवार बैंक अवकाश',
         en: '2nd Saturday Bank Holiday (RBI Rule)'
       }
-    : satOrdinal === 4
+    : isSecondOrFourthSaturday && satOrdinal === 4
     ? {
-        or: '୪ର୍ଥ ଶନିବାର ବ୍ୟାଙ୍କ ଛୁଟି (RBI ସର୍ବଭାରତୀୟ ନିୟମ)',
-        hi: 'चौथा शनिवार बैंक अवकाश (RBI नियम)',
+        or: '୪ର୍ଥ ଶନିବାର ବ୍ୟାଙ୍କ ଛୁଟି',
+        hi: 'चौथा शनिवार बैंक अवकाश',
         en: '4th Saturday Bank Holiday (RBI Rule)'
       }
     : weekday === 0
@@ -2749,7 +2878,7 @@ export function calculateOdiaCalendarDay(
       or: 'ମହାର୍ଘ ସୁନା ବେଶ (ରଥ ଉପରେ ବଡ଼ତଢ଼ାଉ ବେଶ)',
       hi: 'सुना वेश (स्वर्ण वेश - रथ पर)',
       en: 'Suna Besha (Golden Attire on Chariots)',
-      descriptionOr: 'ବାହୁଡ଼ା ଯାତ୍ରା ପରେ ରଥ ଉପରେ ସିଂହଦ୍ୱାରରେ ୧୩୮ କିଲୋ ସ୍ୱର୍ଣ୍ଣ ଅଳଙ୍କାରରେ ରାଜାଧିରାଜ ଦର୍ଶନ।',
+      descriptionOr: 'ବାହୁଡ଼ା ଯାତ୍ରା ପରେ ସିଂହଦ୍ୱାରରେ ରଥ ଉପରେ ସୁନା ଅଳଙ୍କାରରେ ମହାପ୍ରଭୁଙ୍କ ରାଜବେଶ ଦର୍ଶନ।',
       descriptionHi: 'बाहुड़ा यात्रा के बाद सिंहद्वार पर रथों के ऊपर दिव्य स्वर्ण आभूषणों में महाप्रभु का राजवेष दर्शन।',
       descriptionEn: 'Sacred Golden Attire adorned upon the Holy Trinity aboard their chariots outside Lions Gate.'
     };
@@ -3035,7 +3164,7 @@ export function calculateOdiaCalendarDay(
       : `Until ${minutesToTimeStr(tithiEndClock)}${tithiNextDayTagEn}, then ${nextTithiNameEn}`,
     endHour: tithiEndHour,
     endMinute: tithiEndMin,
-    endsNextDay: tithiEndsNextDay,
+    endsNextDay: tithiEndsNextDay || isTithiAhoratra,
     nextTithiKey: `${nextTithiIsShukla ? 'Shukla' : 'Krishna'} ${nextTithiNameEn}`
   };
 
@@ -3082,7 +3211,7 @@ export function calculateOdiaCalendarDay(
       : `Until ${minutesToTimeStr(nakEndClock)}${nakNextDayTagEn} (Pada ${pada}), then ${nextNakNameEn}`,
     endHour: nakEndHour,
     endMinute: nakEndMin,
-    endsNextDay: nakEndsNextDay,
+    endsNextDay: nakEndsNextDay || isNakAhoratra,
     pada,
     nextNakshatraKey: nextNakNameEn
   };
@@ -3477,6 +3606,8 @@ export interface ShubhaMuhurta {
   timeWindow: string;
   timeWindowHi?: string;
   timeWindowEn?: string;
+  /** Minutes from 00:00 IST of `date` at which the shown time ends (over 1440: after midnight). */
+  endMinutes?: number;
   significanceOr: string;
   significanceHi: string;
   significanceEn: string;
@@ -3500,6 +3631,8 @@ function findAuspiciousLagnaWindow(
   to: number,
   nextDayOfMonth: number
 ): {
+  /** Minutes of the IST day at which the shown time ends. */
+  endMinutes: number;
   shubhaLagna: string;
   shubhaLagnaHi: string;
   shubhaLagnaEn: string;
@@ -3515,12 +3648,15 @@ function findAuspiciousLagnaWindow(
   const practical = fits.find((x) => x.start % 1440 >= 360 && x.start % 1440 < 1320) || fits[0];
   const chosen = practical || [...inWindow].sort((a, b) => b.end - b.start - (a.end - a.start))[0];
   const time = practical ? formatOdiaTimeWindow(practical.start, practical.end) : formatOdiaTimeWindow(from, to);
-  // After midnight it is the next date: say which one.
-  const late = (practical ? practical.end : to) > 1440;
+  // After midnight it is the next date: say which one, and whether the whole time or only its end is there.
+  const endMinutes = practical ? practical.end : to;
+  const late = endMinutes > 1440;
+  const whole = (practical ? practical.start : from) >= 1440;
   const times = {
-    timeWindow: late ? `${time.or} (${formatOdiaNum(nextDayOfMonth)} ତାରିଖ)` : time.or,
-    timeWindowHi: late ? `${time.hi} (${formatDevanagariNum(nextDayOfMonth)} तारीख)` : time.hi,
-    timeWindowEn: late ? `${time.en} (date ${nextDayOfMonth})` : time.en
+    endMinutes,
+    timeWindow: late ? `${time.or} (${formatOdiaNum(nextDayOfMonth)} ତାରିଖ${whole ? '' : 'ରେ ଶେଷ'})` : time.or,
+    timeWindowHi: late ? `${time.hi} (${formatDevanagariNum(nextDayOfMonth)} तारीख${whole ? '' : ' को समाप्त'})` : time.hi,
+    timeWindowEn: late ? `${time.en} (${whole ? 'on' : 'ends on'} date ${nextDayOfMonth})` : time.en
   };
   if (!chosen) return { shubhaLagna: 'ଅନୁପଲବ୍ଧ', shubhaLagnaHi: 'अनुपलब्ध', shubhaLagnaEn: 'Unavailable', ...times };
   const natureInfo = LAGNA_NATURE_I18N[chosen.l.nature] || { hi: 'शुभ', en: 'Auspicious' };
@@ -3618,6 +3754,7 @@ export function calculateMonthMuhurtas(
       isAdhikaMasa: !!dayInfo.isAdhikaMasa,
       isChaturmas: isChaturmasDay(amantaMonth, panjika.tithi.number),
       isPitruPaksha: isPitruPakshaDay(amantaMonth, panjika.tithi.number),
+      keepsSimhastha: keepsSimhasthaGuru(stateEn || resolveStateFromCoordinatesSync(lat, lon)),
       amantaMonth,
       lagnas: dayInfo.dailyLagnas?.map((l) => ({ sign: l.rashiIdx, from: midnight + l.startMinutes * 60000, to: midnight + l.endMinutes * 60000 }))
     });
@@ -3648,7 +3785,7 @@ export function calculateMonthMuhurtas(
         ...windowFields(windows.vivaha, ['sthira', 'dwiswabhava']),
         significanceOr: `ଶୁଦ୍ଧ ଗୋଧୂଳି ଓ ଶୁଭ ଲଗ୍ନରେ ପାଣିଗ୍ରହଣ ଅନୁକୂଳ। ଗୁରୁ-ଶୁକ୍ର ଶୁଦ୍ଧି ପ୍ରାପ୍ତ।`,
         significanceHi: 'विवाह संस्कार हेतु श्रेष्ठ लग्न व नक्षत्र संयोग। गुरु-शुक्र उदित एवं शुद्ध।',
-        significanceEn: 'Highly auspicious planetary alignment for marriage ceremonies with Guru-Shukra purity.'
+        significanceEn: 'Good time for a marriage: Guru and Shukra are visible, and the Tithi, nakshatra and Lagna suit.'
       });
     }
 
@@ -3996,7 +4133,7 @@ export const CHHAPANA_BHOGA_LIST: ChhapanaBhogaItem[] = [
   { id: 31, nameOr: 'ମହୁର', nameHi: 'महुर', nameEn: 'Mahura', category: 'sankhudi', categoryOr: 'ସଙ୍ଖୁଡ଼ି ଭୋଗ', categoryHi: 'पका अन्न भोग', categoryEn: 'Cooked Feast', mainIngredients: 'ପାଣିକଖାରୁ, କଞ୍ଚା କଦଳୀ, ସାରୁ, ମିଠା କନ୍ଦମୂଳ', significanceOr: 'ବିନା ତେଲରେ ଘିଅରେ ପ୍ରସ୍ତୁତ ମିଠା ପନିପରିବା ଭୋଗ।' },
   { id: 32, nameOr: 'ଶାଗ ଭଜା', nameHi: 'साग भाजा', nameEn: 'Saga Bhaja', category: 'sankhudi', categoryOr: 'ସଙ୍ଖୁଡ଼ି ଭୋଗ', categoryHi: 'पका अन्न भोग', categoryEn: 'Cooked Feast', mainIngredients: 'କୋଶଳା/ମଦରଙ୍ଗା ଶାଗ, ଘିଅ, ଜିରା', significanceOr: 'ଜଗନ୍ନାଥଙ୍କ ଅତ୍ୟନ୍ତ ପ୍ରିୟ ଶାଗ ଭୋଗ।' },
   { id: 33, nameOr: 'ପୋଟଳ ରସା', nameHi: 'पटल रसा', nameEn: 'Potola Rasa', category: 'sankhudi', categoryOr: 'ସଙ୍ଖୁଡ଼ି ଭୋଗ', categoryHi: 'पका अन्न भोग', categoryEn: 'Cooked Feast', mainIngredients: 'ପୋଟଳ, ନଡ଼ିଆ କ୍ଷୀର, ଘିଅ', significanceOr: 'ନଡ଼ିଆ କ୍ଷୀରରେ ରାନ୍ଧିଥିବା ପୋଟଳ ତରକାରୀ।' },
-  { id: 34, nameOr: 'ଓଉ ଖଟା', nameHi: 'औऊ खट्टा', nameEn: 'Ouu Khatta', category: 'sankhudi', categoryOr: 'ସଙ୍ଖୁଡ଼ି ଭୋଗ', categoryHi: 'पका अन्न भोग', categoryEn: 'Cooked Feast', mainIngredients: 'ଓଉ (Elephant apple), ଗୁଡ଼, ଫୁଟଣ', significanceOr: 'ଓଡ଼ିଶାର ପ୍ରାକୃତିକ ଟକ-ମିଠା ସ୍ୱାଦ।' },
+  { id: 34, nameOr: 'ଓଉ ଖଟା', nameHi: 'औऊ खट्टा', nameEn: 'Ouu Khatta', category: 'sankhudi', categoryOr: 'ସଙ୍ଖୁଡ଼ି ଭୋଗ', categoryHi: 'पका अन्न भोग', categoryEn: 'Cooked Feast', mainIngredients: 'ଓଉ, ଗୁଡ଼, ଫୁଟଣ', significanceOr: 'ଓଡ଼ିଶାର ପ୍ରାକୃତିକ ଟକ-ମିଠା ସ୍ୱାଦ।' },
   { id: 35, nameOr: 'ଆମ୍ବ ଖଟା', nameHi: 'आम खट्टा', nameEn: 'Amba Khatta', category: 'sankhudi', categoryOr: 'ସଙ୍ଖୁଡ଼ି ଭୋଗ', categoryHi: 'पका अन्न भोग', categoryEn: 'Cooked Feast', mainIngredients: 'କଞ୍ଚା ଆମ୍ବ, ଗୁଡ଼, ଜିରା ଲଙ୍କା ଗୁଣ୍ଡ', significanceOr: 'ଗ୍ରୀଷ୍ମ ଋତୁରେ ମହାପ୍ରଭୁଙ୍କ ଥଣ୍ଡା ଖଟା ଭୋଗ।' },
   { id: 36, nameOr: 'ଦହି ପଖାଳ', nameHi: 'दही पखाल', nameEn: 'Dahi Pakhala', category: 'sankhudi', categoryOr: 'ସଙ୍ଖୁଡ଼ି ଭୋଗ', categoryHi: 'पका अन्न भोग', categoryEn: 'Cooked Feast', mainIngredients: 'ଅନ୍ନ, ଘୋଳ ଦହି, ଅଦା, ଭୃସଙ୍ଗ ପତ୍ର, ଜିରା', significanceOr: 'ଗ୍ରୀଷ୍ମ ଦିନେ ଚନ୍ଦନ ଯାତ୍ରାରେ ଅର୍ପିତ ଶୀତଳ ଭୋଗ।' },
   { id: 37, nameOr: 'ଅଦା ପାଚିଡ଼ି', nameHi: 'अदरक पचिड़ी', nameEn: 'Ada Pachidi', category: 'sankhudi', categoryOr: 'ସଙ୍ଖୁଡ଼ି ଭୋଗ', categoryHi: 'पका अन्न भोग', categoryEn: 'Cooked Feast', mainIngredients: 'ଅଦା କୁଚି, ଦହି, ସୈନ୍ଧବ ଲୁଣ', significanceOr: 'ପାଚକ ଔଷଧୀୟ ଗୁଣଯୁକ୍ତ ରାଇତା।' },
@@ -4650,21 +4787,21 @@ const KARANA_NAMES_OR_LIST: Record<string, string> = {
 
 const TITHI_FOOD_RESTRICTIONS_HI: Record<number, string> = {
   1: 'कुम्हड़ा (पेठा) सेवन निषेध',
-  2: 'कंटोला (खेकसा / परवल जाति) सेवन निषेध',
+  2: 'बृहती (छोटा बैंगन) सेवन निषेध',
   3: 'परवल (पटल) सेवन निषेध',
   4: 'मूली सेवन निषेध',
   5: 'बेल (बिल्व फल) सेवन निषेध',
-  6: 'नीम का दातुन व सेवन निषेध',
+  6: 'नीम सेवन निषेध',
   7: 'ताड़ फल सेवन निषेध',
   8: 'नारियल सेवन निषेध',
-  9: 'लौकी (कद्दू) सेवन निषेध',
+  9: 'लौकी सेवन निषेध',
   10: 'कलमी साग सेवन निषेध',
-  11: 'सेम (सिंबा) व अन्न सेवन निषेध (एकादशी व्रत)',
-  12: 'पोई साग व मसूर दाल निषेध',
-  13: 'बैंगन सेवन निषेध (प्रदोष व्रत)',
-  14: 'मांस व तेल मालिश पूर्ण निषेध',
-  15: 'मांस व तेल मालिश पूर्ण निषेध (पूर्णिमा)',
-  30: 'मांस भक्षण व शुभ कार्य निषेध (पितृ अमावस्या)'
+  11: 'अन्न व सेम सेवन निषेध (एकादशी)',
+  12: 'पोई साग व मसूर दाल सेवन निषेध',
+  13: 'बैंगन सेवन निषेध',
+  14: 'उड़द सेवन निषेध',
+  15: 'मांसाहार सेवन निषेध (पूर्णिमा)',
+  30: 'मांसाहार सेवन निषेध (अमावस्या)'
 };
 
 export function getTithiFoodRestrictionI18n(tithiNumber: number): { or: string; hi: string; en: string } {
@@ -4892,6 +5029,30 @@ const KARANA_NAMES_HI_LIST: Record<string, string> = {
   Kintughna: 'किंस्तुघ्न'
 };
 
+const SANKALPA_PURPOSE_IDS: Record<string, SankalpaPurpose> = {
+  daily_puja: 'daily_puja',
+  vrata: 'vrata',
+  gruha_shanti: 'gruha_shanti',
+  dana_dharma: 'dana_dharma',
+  karya_siddhi: 'karya_siddhi',
+  ganesh_chaturthi: 'ganesh_chaturthi',
+  lakshmi_diwali: 'lakshmi_diwali',
+  durga_navaratri: 'durga_navaratri',
+  shivaratri_rudra: 'shivaratri_rudra',
+  satyanarayana_puja: 'satyanarayana_puja',
+  'ବ୍ରତ-ଉପବାସ ଉଦ୍ୟାପନ କର୍ମଣି': 'vrata',
+  'ଗୃହ ଶାନ୍ତି, ସ୍ୱାସ୍ଥ୍ୟ ଓ ଐଶ୍ୱର୍ଯ୍ୟ ପ୍ରାପ୍ତି': 'gruha_shanti',
+  'ଦାନ-ଧର୍ମ ଓ ପୂଣ୍ୟ ଲାଭାର୍ଥେ': 'dana_dharma',
+  'ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧି ଓ ସଙ୍କଟ ମୋଚନ': 'karya_siddhi'
+};
+/** Aryavarta is the land between the Himalaya and the Vindhya; the southern states do not say it. */
+const ARYAVARTA_STATES = new Set([
+  'Jammu and Kashmir', 'Himachal Pradesh', 'Punjab', 'Chandigarh', 'Haryana', 'Delhi', 'Uttarakhand', 'Uttar Pradesh',
+  'Rajasthan', 'Madhya Pradesh', 'Bihar', 'Jharkhand', 'West Bengal'
+]);
+const rashiIndexOf = (en: string) => Math.max(0, Object.values(RASHI_OR_MAP).findIndex((r) => r.en === en));
+const toDevanagariDigits = (text: string) => text.replace(/[0-9]/g, (d) => String.fromCharCode(0x0966 + Number(d)));
+
 export function generateVedicSankalpa(
   dayInfo: DynamicOdiaDayInfo,
   city: OdishaCityLocation,
@@ -5048,6 +5209,46 @@ export function generateVedicSankalpa(
   const todayWordOr = isViewingToday ? 'ଆଜି' : 'ଏହି ପବିତ୍ର ଦିନେ';
   const todayWordHi = isViewingToday ? 'आज' : 'इस पवित्र दिन';
 
+  const royal = isOdisha
+    ? getGajapatiAnkaAndAmli(y, dayInfo.gregorianMonth, dayInfo.lunarMonthId, dayInfo.isShukla, dayInfo.tithiNumber, dayInfo.isAdhikaMasa)
+    : null;
+  const purposeId =
+    purpose in SANKALPA_PURPOSE_IDS
+      ? SANKALPA_PURPOSE_IDS[purpose]
+      : !purpose || /ନିତ୍ୟପୂଜା/.test(purpose)
+        ? 'daily_puja'
+        : null;
+  const sentence = sankalpaSanskrit({
+    place: royal
+      ? `उत्कल|प्रदेशे श्री|पुरुषोत्तम|क्षेत्रे श्री|जगन्नाथस्य राज्ये {CITY}-मण्डले, ${
+          royal.ankaNumber !== null ? `श्री|दिव्यसिंह|देव-महाराजस्य विजय|राज्ये ${royal.ankaNumber} अङ्के, ` : ''
+        }आमली-संवत्सरे ${royal.amliYear}`
+      : `${ARYAVARTA_STATES.has(activeStateEn) ? 'आर्यावर्तान्तर्गते ' : ''}{STATE}-राज्ये {CITY}-क्षेत्रे`,
+    vikram: vikramNum,
+    shaka: shakaNum,
+    kali: kaliNum,
+    samvatsara: isOdisha ? undefined : samvatsara?.hi,
+    uttarayana: isUttarayana,
+    rituHi,
+    solar: isOdisha ? { month: solarIdx, day: dayInfo.odiaSolarDay } : undefined,
+    lunarMonthId: isOdisha ? dayInfo.lunarMonthId : dayInfo.displayLunarMonthId || dayInfo.lunarMonthId,
+    adhika: dayInfo.isAdhikaMasa,
+    isShukla: dayInfo.isShukla,
+    tithiNumber: dayInfo.tithiNumber,
+    vaara: dayInfo.panjika.vaara,
+    nakshatraHi: nakNamePureHi,
+    yogaHi: yogaNamePureHi,
+    karanaHi: karanaNamePureHi,
+    sunRashi: rashiIndexOf(dayInfo.suryaRashiInfo.rashiEn),
+    moonRashi: rashiIndexOf(dayInfo.chandraRashiInfo.rashiEn),
+    purpose: purposeId
+  });
+  const fill = (text: string, state: string, cityName: string, gotraName: string, person: string, work: string) =>
+    text.replace('{STATE}', state).replace('{CITY}', cityName.replace(/\s*\(.*?\)/g, '').trim()).replace('{GOTRA}', gotraName).replace('{NAME}', person).replace('{PURPOSE}', work);
+  const sanskritMantra = fill(sanskritToOdia(toDevanagariDigits(sentence)), stateLabel.or, cleanCityOr, gotra, devoteeName, purpose);
+  const sanskritMantraHi = fill(joinWords(toDevanagariDigits(sentence)), stateLabel.hi, cleanCityHi, gotraHi, devoteeHi, purpose);
+  const sanskritMantraEn = fill(sanskritToLatin(sentence), stateLabel.en, cleanCityEn, gotraEn, devoteeEn, purpose);
+
   if (!isOdisha) {
     const isDefaultJagannathPurpose =
       !purpose ||
@@ -5066,13 +5267,6 @@ export function generateVedicSankalpa(
       : (mappedPurpose?.en || purpose);
 
     const kshetraOr = `ଭାରତବର୍ଷେ ଭରତଖଣ୍ଡେ ଜମ୍ବୁଦ୍ୱୀପେ ଆର୍ଯ୍ୟାବର୍ତ୍ତାନ୍ତର୍ଗତେ ${stateLabel.or} ପ୍ରଦେଶେ, ${cleanCityOr} କ୍ଷେତ୍ରେ`;
-    const kshetraHi = `भारतवर्षे भरतखण्डे जम्बूद्वीपे आर्यावर्तान्तर्गते ${stateLabel.hi} प्रदेशे, ${cleanCityHi} क्षेत्रे`;
-
-    const sanskritMantra = `ଓଁ ବିଷ୍ଣୁର୍ବିଷ୍ଣୁର୍ବିଷ୍ଣୁଃ ଶ୍ରୀମଦ୍ ଭଗବତୋ ମହାପୁରୁଷସ୍ୟ ବିଷ୍ଣୋରାଜ୍ଞୟା ପ୍ରବର୍ତ୍ତମାନସ୍ୟ ଅଦ୍ୟ ଶ୍ରୀବ୍ରହ୍ମଣୋ ଦ୍ୱିତୀୟପରାର୍ଦ୍ଧେ ଶ୍ରୀଶ୍ୱେତବରାହକଳ୍ପେ ବୈବସ୍ୱତମନ୍ୱନ୍ତରେ ଅଷ୍ଟାବିଂଶତିତମେ କଳିଯୁଗେ କଳିପ୍ରଥମଚରଣେ ${kshetraOr}, ${vikramSamvat}େ, ${shakaSamvat}େ, ${kaliyugaYear}େ${samvClauseOr}, ${ayanaOr}େ, ${rituOr}, ମହାମାଙ୍ଗଲ୍ୟପ୍ରଦେ ${lunarMonthOr} ମାସେ, ${pakshaOr}େ, ଶୁଭାୟାଂ ${tithiNamePureOr} ତିଥୌ, ${vaaraOr}େ, ${nakshatraOr}େ, ${yogaOr}େ, ${karanaOr}େ, ସର୍ବଗ୍ରହେଷୁ ଯଥାଯଥା ରାଶିସ୍ଥିତେଷୁ ସତ୍ସୁ... ମମ ଉପାତ୍ତ ସମସ୍ତ ଦୁରିତକ୍ଷୟପୂର୍ବକ ଆୟୁରାରୋଗ୍ୟ ଐଶ୍ୱର୍ଯ୍ୟାଭିବୃଦ୍ଧ୍ୟର୍ଥଂ, ଶ୍ରୀପରମେଶ୍ୱର ପ୍ରୀତ୍ୟର୍ଥେ ${gotra} ଗୋତ୍ରୋତ୍ପନ୍ନସ୍ୟ ${devoteeName} ନାମ୍ନଃ ${safePurposeOr} କର୍ମଣି ସର୍ବତୋଭାବେନ ଶୁଭଫଳ ସିଦ୍ଧ୍ୟର୍ଥେ ଅଦ୍ୟ ଏତତ୍ ପବିତ୍ର ସଙ୍କଳ୍ପଂ ଅହଂ କରିଷ୍ୟେ। ଓଁ ତତ୍ ସତ୍ ନମୋ ବ୍ରହ୍ମଣେ।`;
-
-    const sanskritMantraHi = `ॐ विष्णुर्विष्णुर्विष्णुः श्रीमद्भगवतो महापुरुषस्य विष्णोराज्ञया प्रवर्तमानस्य अद्य श्रीब्रह्मणो द्वितीयपरार्धे श्रीश्वेतवराहकल्पे वैवस्वतमन्वन्तरे अष्टाविंशतितमे कलियुगे कलिप्रथमचरणे ${kshetraHi}, ${vikramSamvatHi}, ${shakaSamvatHi}, ${kaliyugaYearHi}${samvClauseHi}, ${ayanaHi}, ${rituHi}, महामांगल्यप्रदे ${lunarMonthHi} मासे, ${pakshaHi}, शुभायां ${tithiNamePureHi} तिथौ, ${vaaraHi}, ${nakshatraHi}, ${yogaHi}, ${karanaHi}, सर्वग्रहेषु यथायथा राशिस्थितेषु सत्सु... मम उपात्त समस्त दुरितक्षयपूर्वक आयुः आरोग्य ऐश्वर्याभिवृद्ध्यर्थं, श्रीपरमेश्वर प्रीत्यर्थे ${gotraHi} गोत्रोत्पन्नस्य ${devoteeHi} नाम्नः ${safePurposeHi} कर्मणि सर्वतोभावेन शुभफल सिद्ध्यर्थे अद्य एतत् पवित्र संकल्पं अहं करिष्ये। ॐ तत् सत् नमो ब्रह्मणे।`;
-
-    const sanskritMantraEn = `Om Vishnur-Vishnur-Vishnuh Shrimad-Bhagavato Mahapurushasya Vishnor-Ajnaya Pravartamanasya Adya Shri-Brahmano Dvitiya-Parardhe Shri-Shvetavaraha-Kalpe Vaivasvata-Manvantare Ashtavimshatitame Kaliyuge Kali-Prathama-Charane Bharatavarshe Bharatakhande Jambudvipe Aryavartantargate ${stateLabel.en} Pradeshe, ${cleanCityEn} Kshetre, ${regionalEraNoteEn}, ${shakaSamvatEn}, ${kaliyugaYearEn}, ${ayanaEn}, ${rituEn} Ritu, ${dayInfo.lunarMonthName.en}, ${dayInfo.isShukla ? 'Shukla' : 'Krishna'} Pakshe, ${tithiEnClean} Tithau, ${dayInfo.panjika.vaara}, ${dayInfo.panjika.nakshatra.nameKey} Nakshatre, ${dayInfo.panjika.yoga.nameKey} Yoge, ${dayInfo.panjika.karana.nameKey} Karane... Mama Upaatta Samasta Durita-Kshaya-Purvaka Ayur-Arogya Aishvaryabhivriddhyartham, Shri-Parameshvara Prityarthe ${gotraEn} Gotrotpannasya ${devoteeEn} Namnah "${safePurposeEn}" Karmani Shubhaphala Siddhyarthe Adya Etat Pavitra Sankalpam Aham Karishye. Om Tat Sat Namo Brahmane.`;
 
     const cityDisplayOr = formatCityWithState(cleanCityOr, stateLabel.or);
     const cityDisplayHi = formatCityWithState(cleanCityHi, stateLabel.hi);
@@ -5153,15 +5347,8 @@ export function generateVedicSankalpa(
   const royalWithAnkaOr = ankaNumber !== null ? `${royalTitleOr} ${gajapatiAnka}` : royalTitleOr;
   const royalPossessiveWithAnkaOr = ankaNumber !== null ? `${royalPossessiveOr} ${gajapatiAnka}` : royalPossessiveOr;
   const kshetraOr = `ଭାରତବର୍ଷେ ଭରତଖଣ୍ଡେ ଜମ୍ବୁଦ୍ୱୀପେ ଉତ୍କଳପ୍ରଦେଶେ ଶ୍ରୀପୁରୁଷୋତ୍ତମକ୍ଷେତ୍ରେ ଶ୍ରୀଜଗନ୍ନାଥସ୍ୟ ରାଜ୍ୟେ, ${city.nameOr} ମଣ୍ଡଳେ`;
-  const kshetraHi = `भारतवर्षे भरतखण्डे जम्बूद्वीपे उत्कलप्रदेशे श्रीपुरुषोत्तमक्षेत्रे श्रीजगन्नाथस्य राज्ये, ${cleanCityHi} मण्डले`;
-
-  const sanskritMantra = `ଓଁ ବିଷ୍ଣୁର୍ବିଷ୍ଣୁର୍ବିଷ୍ଣୁଃ ଶ୍ରୀମଦ୍ ଭଗବତୋ ମହାପୁରୁଷସ୍ୟ ବିଷ୍ଣୋରାଜ୍ଞୟା ପ୍ରବର୍ତ୍ତମାନସ୍ୟ ଅଦ୍ୟ ଶ୍ରୀବ୍ରହ୍ମଣୋ ଦ୍ୱିତୀୟପରାର୍ଦ୍ଧେ ଶ୍ରୀଶ୍ୱେତବରାହକଳ୍ପେ ବୈବସ୍ୱତମନ୍ୱନ୍ତରେ ଅଷ୍ଟାବିଂଶତିତମେ କଳିଯୁଗେ କଳିପ୍ରଥମଚରଣେ ${kshetraOr} ${royalWithAnkaOr}, ${amliSala}, ${vikramSamvat}େ, ${shakaSamvat}େ, ${kaliyugaYear}େ, ${ayanaOr}େ, ${rituOr}, ଶ୍ରୀସୂର୍ଯ୍ୟେ ${solarMonthOr} ରାଶିସ୍ଥିତେ ${solarDayOr}େ, ମହାମାହେନ୍ଦ୍ରେ ${lunarMonthOr} ମାସେ, ${pakshaOr}େ, ଶୁଭାୟାଂ ${tithiNamePureOr} ତିଥୌ, ${vaaraOr}େ, ${nakshatraOr}େ, ${yogaOr}େ, ${karanaOr}େ, ସର୍ବଗ୍ରହେଷୁ ଯଥାଯଥା ରାଶିସ୍ଥିତେଷୁ ସତ୍ସୁ... ମମ ଉପାତ୍ତ ସମସ୍ତ ଦୁରିତକ୍ଷୟପୂର୍ବକ ଆୟୁରାରୋଗ୍ୟ ଐଶ୍ୱର୍ଯ୍ୟାଭିବୃଦ୍ଧ୍ୟର୍ଥଂ, ଶ୍ରୀପରମେଶ୍ୱର ପ୍ରୀତ୍ୟର୍ଥେ ${gotra} ଗୋତ୍ରୋତ୍ପନ୍ନସ୍ୟ ${devoteeName} ନାମ୍ନଃ ${odiaPurposeOr} କର୍ମଣି ସର୍ବତୋଭାବେନ ଶୁଭଫଳ ସିଦ୍ଧ୍ୟର୍ଥେ ଅଦ୍ୟ ଏତତ୍ ପବିତ୍ର ସଙ୍କଳ୍ପଂ ଅହଂ କରିଷ୍ୟେ। ଓଁ ତତ୍ ସତ୍ ନମୋ ବ୍ରହ୍ମଣେ।`;
-
-  const sanskritMantraHi = `ॐ विष्णुर्विष्णुर्विष्णुः श्रीमद्भगवतो महापुरुषस्य विष्णोराज्ञया प्रवर्तमानस्य अद्य श्रीब्रह्मणो द्वितीयपरार्धे श्रीश्वेतवराहकल्पे वैवस्वतमन्वन्तरे अष्टाविंशतितमे कलियुगे कलिप्रथमचरणे ${kshetraHi} ${royalClauseHi}, अमली सन् ${formatDevanagariNum(amliYear)}, ${vikramSamvatHi}, ${shakaSamvatHi}, ${kaliyugaYearHi}, ${ayanaHi}, ${rituHi}, महामांगल्यप्रदे ${lunarMonthHi} मासे, ${pakshaHi}, शुभायां ${tithiNamePureHi} तिथौ, ${vaaraHi}, ${nakshatraHi}, ${yogaHi}, ${karanaHi}, सर्वग्रहेषु यथायथा राशिस्थितेषु सत्सु... ${gotraHi} गोत्रोत्पन्नस्य ${devoteeHi} नाम्नः ${odiaPurposeHi} कर्मणि शुभफल सिद्ध्यर्थे अद्य एतत् पवित्र संकल्पं अहं करिष्ये। ॐ तत् सत् नमो ब्रह्मणे।`;
 
   const royalEn = isDibyasinghaEra ? `Gajapati Shri Divyasingha Deva ${ankaNumber} Anka` : 'Shri Gajapati Maharaja';
-  const sanskritMantraEn = `Om Vishnur-Vishnur-Vishnuh Shrimad-Bhagavato Mahapurushasya Vishnor-Ajnaya Pravartamanasya Adya Shri-Brahmano Dvitiya-Parardhe Shri-Shvetavaraha-Kalpe Vaivasvata-Manvantare Ashtavimshatitame Kaliyuge Kali-Prathama-Charane Bharatavarshe Bharatakhande Jambudvipe Utkala-Pradeshe Shri-Purushottama-Kshetre Shri-Jagannathasya Rajye, ${cleanCityEn} Mandale, ${royalEn}, Amli ${amliYear}, ${vikramSamvatEn}, ${shakaSamvatEn}, ${kaliyugaYearEn}, ${ayanaEn}, ${rituEn} Ritu, Shri-Surye ${dayInfo.odiaSolarMonth.nameEn} Divasa ${dayInfo.odiaSolarDay}, ${dayInfo.lunarMonthName.en}, ${dayInfo.isShukla ? 'Shukla' : 'Krishna'} Pakshe, ${tithiEnClean} Tithau, ${dayInfo.panjika.vaara}, ${dayInfo.panjika.nakshatra.nameKey} Nakshatre, ${dayInfo.panjika.yoga.nameKey} Yoge, ${dayInfo.panjika.karana.nameKey} Karane... Shri-Parameshvara Prityarthe ${gotraEn} Gotrotpannasya ${devoteeEn} Namnah "${odiaPurposeEn}" Karmani Shubhaphala Siddhyarthe Adya Etat Pavitra Sankalpam Aham Karishye. Om Tat Sat Namo Brahmane.`;
-
   const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ${todayWordOr} ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ଶ୍ରୀକ୍ଷେତ୍ର ଓଡ଼ିଶା ରାଜ୍ୟରେ (${city.nameOr}), ${royalPossessiveWithAnkaOr}, ${amliSala}, ${vikramSamvat}, ${ayanaOr}, ${rituOr}, ${solarMonthOr} ମାସ ${solarDayOr}, ${lunarMonthOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଇଷ୍ଟଦେବ ଶ୍ରୀଜଗନ୍ନାଥଙ୍କ ପ୍ରୀତି ତଥା ${odiaPurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
 
   const explanationHi = `हे परमेश्वर! ${todayWordHi} श्वेतवराह कल्प, वैवस्वत मन्वंतर, कलियुग में श्रीक्षेत्र ओडिशा (${cleanCityHi}) में, ${royalClauseHi}, अमली ${formatDevanagariNum(amliYear)}, ${vikramSamvatHi}, ${shakaSamvatHi}, ${lunarMonthHi} मास ${pakshaHi} की ${tithiHi} व ${vaaraHi} (${nakshatraHi}) पर; ${gotraHi} गोत्र के ${devoteeHi}, ${odiaPurposeHi} हेतु यह पवित्र वैदिक संकल्प ग्रहण करते हैं।`;
@@ -5458,7 +5645,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     monthNameOr: 'ଆଷାଢ଼',
     tithiOr: 'ଶୁକ୍ଳ ଏକାଦଶୀ',
     seasonOr: 'ବର୍ଷା ଋତୁ',
-    attireOr: '୧୩୮ କିଲୋ ସ୍ୱର୍ଣ୍ଣ ଅଳଙ୍କାର - ଶ୍ରୀପୟର, ଶ୍ରୀଭୁଜ, କିରୀଟ, ଘାଗୁଡ଼ା, କାନଫୁଲ, ଚନ୍ଦ୍ର-ସୂର୍ଯ୍ୟ, ମୟୂର ଚନ୍ଦ୍ରିକା।',
+    attireOr: 'ସୁନା ଅଳଙ୍କାର - ଶ୍ରୀପୟର, ଶ୍ରୀଭୁଜ, କିରୀଟ, ଘାଗୁଡ଼ା, କାନଫୁଲ, ଚନ୍ଦ୍ର-ସୂର୍ଯ୍ୟ, ମୟୂର ଚନ୍ଦ୍ରିକା।',
     significanceOr: 'ବାହୁଡ଼ା ଯାତ୍ରା ପରେ ସିଂହଦ୍ୱାରରେ ତିନି ରଥ ଉପରେ ଶ୍ରୀଜୀଉମାନଙ୍କ ସ୍ୱର୍ଣ୍ଣାଳଙ୍କାର ସଜ୍ଜିତ ରାଜରାଜେଶ୍ୱର ଦର୍ଶନ। ଲକ୍ଷାଧିକ ଭକ୍ତଙ୍କ ପାପ ମୋଚନକାରୀ।',
     darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୪:୩୦ ରୁ ରାତ୍ର ୧୧:୩୦'
   },

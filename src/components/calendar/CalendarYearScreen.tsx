@@ -169,7 +169,7 @@ export const CalendarYearScreen: React.FC<Props> = ({ place, year: startYear, to
           <p className="rounded-2xl bg-dj-surface-2 p-4 text-center text-sm text-dj-muted">
             {query.trim()
               ? L('ଏହି ନାଁରେ କିଛି ମିଳିଲା ନାହିଁ।', 'इस नाम से कुछ नहीं मिला।', 'Nothing found with this name.')
-              : L('ଏହି ବର୍ଷ ଆଉ କିଛି ବାକି ନାହିଁ।', 'इस साल अब कुछ बाकी नहीं।', 'Nothing left this year.')}
+              : L('ଏହି ବାଛଣାରେ କିଛି ନାହିଁ।', 'इस चुनाव में कुछ नहीं है।', 'Nothing here with this choice.')}
           </p>
         )
       )}

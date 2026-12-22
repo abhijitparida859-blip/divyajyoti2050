@@ -37,7 +37,21 @@ function getAndroidShareBridge(): AndroidShareBridgeGlobal | null {
   return w.AndroidShareBridge || null;
 }
 
+const PRINT_PICTURE_ID = 'dj-print-picture';
+
+/** Takes the picture of the last `printImageDataUrl` away, so the next print shows the page again. */
+function dropPrintPicture() {
+  if (typeof document === 'undefined') return;
+  document.getElementById(PRINT_PICTURE_ID)?.remove();
+  document.body?.removeAttribute('data-dj-print-picture');
+}
+
 export function triggerNativeOrBrowserPrint(jobName: string, fallbackPrint: () => void): void {
+  dropPrintPicture();
+  startPrint(jobName, fallbackPrint);
+}
+
+function startPrint(jobName: string, fallbackPrint: () => void): void {
   if (typeof window !== 'undefined') {
     const w = window as unknown as {
       AndroidPrintBridge?: AndroidPrintBridgeGlobal;
@@ -291,8 +305,9 @@ export async function shareAudioRingtone(payload: {
 }
 
 /**
- * Opens an isolated A4 print window for a rendered card/patrika Data URL so printing Puja Kits
- * or Family Patrikas prints the actual card image rather than a hidden Wall Calendar.
+ * Prints one drawn A4 card and nothing else of the page. The picture lies hidden on the page and only
+ * the printer sees it: a new window would be blocked in the Android app and stayed empty in browsers.
+ * It is taken away by the next print or, in a browser, when printing is over.
  */
 export function printImageDataUrl(
   dataUrl: string | null | undefined,
@@ -303,33 +318,26 @@ export function printImageDataUrl(
     triggerNativeOrBrowserPrint(title, fallbackPrint);
     return;
   }
-  const win = typeof window.open === 'function' ? window.open('', '_blank', 'noopener,noreferrer') : null;
-  if (!win || !win.document) {
-    triggerNativeOrBrowserPrint(title, fallbackPrint);
-    return;
-  }
-  const safeTitle = title.replace(/[<>&"]/g, '');
-  win.document.open();
-  win.document.write(
-    `<!doctype html><html><head><title>${safeTitle}</title><style>@page{size:A4 portrait;margin:6mm;}html,body{margin:0;padding:0;background:#fff;display:flex;justify-content:center;align-items:flex-start;}img{max-width:100%;max-height:98vh;object-fit:contain;display:block;}</style></head><body><img src="${dataUrl}" alt="${safeTitle}" /></body></html>`
-  );
-  win.document.close();
-  const img = win.document.querySelector('img');
-  let printed = false;
-  const doPrint = () => {
-    if (printed) return;
-    printed = true;
-    try {
-      win.focus();
-      win.print();
-    } catch {
-      triggerNativeOrBrowserPrint(title, fallbackPrint);
-    }
-  };
-  if (img && !img.complete) {
-    img.onload = doPrint;
-    window.setTimeout(doPrint, 600);
-  } else {
-    window.setTimeout(doPrint, 120);
-  }
+  dropPrintPicture();
+  const host = document.createElement('div');
+  host.id = PRINT_PICTURE_ID;
+  const style = document.createElement('style');
+  style.textContent = `
+    @media screen { #${PRINT_PICTURE_ID} { display: none !important; } }
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+      body[data-dj-print-picture] > *:not(#${PRINT_PICTURE_ID}) { display: none !important; }
+      #${PRINT_PICTURE_ID} { display: block !important; }
+      #${PRINT_PICTURE_ID} img { display: block !important; width: 210mm !important; height: 296.5mm !important; object-fit: contain; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }`;
+  const img = document.createElement('img');
+  img.alt = title;
+  img.src = dataUrl;
+  host.append(style, img);
+  document.body.append(host);
+  document.body.setAttribute('data-dj-print-picture', '1');
+  window.addEventListener('afterprint', dropPrintPicture, { once: true });
+  const go = () => startPrint(title, fallbackPrint);
+  void (typeof img.decode === 'function' ? img.decode() : Promise.resolve()).then(go, go);
 }
