@@ -2536,3 +2536,197 @@ html[lang='or'] .dj-patrika-title { font-family: 'Baloo Bhaina 2', 'Noto Serif O
   background: #fffaf0;
   box-shadow: inset 0 0 0 3px #fffaf0, inset 0 0 0 4.5px #d9982b, 0 4px 12px rgb(96 48 8 / 0.18);
 }
+/* The three looks of the phone page of Jap Mala (components/mala/MalaLooks.tsx): the dj colours are set again
+   inside each, light or dark with the theme, so every card, tool and button drawn there takes the same colours.
+   The bottom bar joins in while the page is open. Pictures only: no CSS blur and no filter on them. */
+.dj-mala { color: rgb(var(--dj-text)); --mala-glow: none; }
+.dj-mala .font-serif { font-family: inherit; font-weight: 700; }
+.dj-mala-tapovan, html:has(.dj-mala-page.dj-mala-tapovan) [data-testid='dj-bottom-nav'] {
+  --dj-bg: 7 31 27;
+  --dj-surface: 16 56 47;
+  --dj-surface-2: 22 72 60;
+  --dj-line: 60 108 94;
+  --dj-text: 238 247 238;
+  --dj-muted: 169 201 187;
+  --dj-accent: 255 210 122;
+  --dj-accent-2: 255 170 100;
+  --dj-on-accent: 42 23 4;
+  --dj-danger: 255 156 132;
+  --dj-good: 142 236 184;
+  --dj-bad: 255 176 180;
+  --dj-info: 158 214 255;
+  --mala-cta-a: 255 216 132;
+  --mala-cta-b: 233 162 58;
+  --mala-num: #fff2cf;
+  --mala-num-shadow: 0 3px 14px rgb(0 16 12 / 0.8);
+  --mala-hint: #cfe8c4;
+  --mala-glass: rgb(11 47 41 / 0.78);
+}
+.dj-mala-stambh, html:has(.dj-mala-page.dj-mala-stambh) [data-testid='dj-bottom-nav'] {
+  --dj-bg: 6 13 38;
+  --dj-surface: 18 38 80;
+  --dj-surface-2: 27 52 102;
+  --dj-line: 62 86 138;
+  --dj-text: 238 243 255;
+  --dj-muted: 170 188 220;
+  --dj-accent: 255 199 102;
+  --dj-accent-2: 255 160 84;
+  --dj-on-accent: 43 18 0;
+  --dj-danger: 255 156 136;
+  --dj-good: 132 236 196;
+  --dj-bad: 255 176 188;
+  --dj-info: 150 206 255;
+  --mala-cta-a: 255 207 112;
+  --mala-cta-b: 240 145 44;
+  --mala-num: #fff0c9;
+  --mala-num-shadow: 0 0 22px rgb(255 154 46 / 0.5);
+  --mala-hint: #ffdca0;
+  --mala-glass: rgb(15 36 80 / 0.8);
+  --mala-niche-a: #2a3f72;
+  --mala-niche-b: #0e1f45;
+  --mala-niche-line: #d9a652;
+}
+.dj-mala-pushp, html:has(.dj-mala-page.dj-mala-pushp) [data-testid='dj-bottom-nav'] {
+  --dj-bg: 42 10 25;
+  --dj-surface: 69 19 39;
+  --dj-surface-2: 90 28 53;
+  --dj-line: 124 60 74;
+  --dj-text: 255 240 230;
+  --dj-muted: 224 184 188;
+  --dj-accent: 255 207 125;
+  --dj-accent-2: 255 160 110;
+  --dj-on-accent: 58 18 4;
+  --dj-danger: 255 156 140;
+  --dj-good: 150 232 176;
+  --dj-bad: 255 182 190;
+  --dj-info: 170 210 255;
+  --mala-cta-a: 255 212 122;
+  --mala-cta-b: 238 154 52;
+  --mala-num: #ffe7b5;
+  --mala-num-shadow: none;
+  --mala-hint: #ffdcb0;
+  --mala-glass: rgb(74 18 41 / 0.86);
+}
+:root[data-dj-mode='light'] .dj-mala-tapovan, html[data-dj-mode='light']:has(.dj-mala-page.dj-mala-tapovan) [data-testid='dj-bottom-nav'] {
+  --dj-bg: 228 240 216;
+  --dj-surface: 255 254 244;
+  --dj-surface-2: 238 245 224;
+  --dj-line: 178 204 176;
+  --dj-text: 31 58 42;
+  --dj-muted: 68 96 78;
+  --dj-accent: 128 52 8;
+  --dj-accent-2: 168 78 20;
+  --dj-on-accent: 255 248 230;
+  --dj-danger: 176 36 28;
+  --dj-good: 4 98 70;
+  --dj-bad: 160 18 48;
+  --dj-info: 20 84 150;
+  --mala-cta-a: 180 85 26;
+  --mala-cta-b: 140 58 11;
+  --mala-num: #6b2a08;
+  --mala-num-shadow: 0 1px 8px rgb(255 255 255 / 0.85);
+  --mala-hint: #2c5c3f;
+  --mala-glass: rgb(255 255 240 / 0.88);
+}
+:root[data-dj-mode='light'] .dj-mala-stambh, html[data-dj-mode='light']:has(.dj-mala-page.dj-mala-stambh) [data-testid='dj-bottom-nav'] {
+  --dj-bg: 230 237 246;
+  --dj-surface: 255 250 244;
+  --dj-surface-2: 240 238 240;
+  --dj-line: 196 204 220;
+  --dj-text: 35 50 78;
+  --dj-muted: 78 92 118;
+  --dj-accent: 154 60 10;
+  --dj-accent-2: 184 84 24;
+  --dj-on-accent: 255 255 255;
+  --dj-danger: 176 36 28;
+  --dj-good: 4 98 70;
+  --dj-bad: 160 18 48;
+  --dj-info: 20 84 150;
+  --mala-cta-a: 190 84 22;
+  --mala-cta-b: 160 62 12;
+  --mala-num: #8a2f06;
+  --mala-num-shadow: 0 1px 8px rgb(255 255 255 / 0.7);
+  --mala-hint: #7a3a12;
+  --mala-glass: rgb(255 255 255 / 0.88);
+  --mala-niche-a: #ffe9cd;
+  --mala-niche-b: #fffaf2;
+  --mala-niche-line: #cf8a48;
+}
+:root[data-dj-mode='light'] .dj-mala-pushp, html[data-dj-mode='light']:has(.dj-mala-page.dj-mala-pushp) [data-testid='dj-bottom-nav'] {
+  --dj-bg: 253 238 221;
+  --dj-surface: 255 253 248;
+  --dj-surface-2: 252 240 228;
+  --dj-line: 238 206 184;
+  --dj-text: 74 26 34;
+  --dj-muted: 118 76 82;
+  --dj-accent: 176 23 75;
+  --dj-accent-2: 190 70 30;
+  --dj-on-accent: 255 255 255;
+  --dj-danger: 176 36 28;
+  --dj-good: 4 98 70;
+  --dj-bad: 160 18 48;
+  --dj-info: 20 84 150;
+  --mala-cta-a: 212 44 98;
+  --mala-cta-b: 176 23 75;
+  --mala-num: #a3123f;
+  --mala-num-shadow: none;
+  --mala-hint: #8a2f1a;
+  --mala-glass: rgb(255 255 255 / 0.9);
+}
+.dj-mala-page { min-height: calc(100dvh - var(--dj-bottom-nav-h, 4rem)); background-color: rgb(var(--dj-bg)); }
+.dj-mala-screen { background: rgb(var(--dj-bg)); }
+.dj-mala-screen > [data-detail-bar] { background: rgb(var(--dj-bg)); }
+.dj-mala-screen .dj-hub-row { background: rgb(var(--dj-bg)); }
+.dj-mala-screen .dj-hub-row .dj-hub-chip { background: rgb(var(--dj-surface)); border-color: rgb(var(--dj-line)); color: rgb(var(--dj-text)); }
+.dj-mala.dj-mala-screen .dj-hub-row .dj-hub-chip[aria-current='true'] { background: linear-gradient(rgb(var(--mala-cta-a)), rgb(var(--mala-cta-b))); border-color: transparent; color: rgb(var(--dj-on-accent)); box-shadow: none; }
+/* In a light theme the picture behind the top bar is light, so its words stay dark */
+html[data-dj-mode='light'][data-dj-sky='top']:has(.dj-mala-page) [data-testid='app-sticky-header'] { --dj-text: 52 34 24; --dj-muted: 78 54 42; --dj-accent: 134 46 14; }
+html[data-dj-mode='light'][data-dj-sky='top']:has(.dj-mala-page) [data-testid='app-sticky-header'] > header { text-shadow: 0 0 6px rgb(255 255 255 / 0.8); }
+:root[data-dj-mode='dark'] .dj-mala-words { text-shadow: 0 1px 4px rgb(0 0 0 / 0.65); }
+.dj-mala-cta { text-shadow: none; background: linear-gradient(rgb(var(--mala-cta-a)), rgb(var(--mala-cta-b))); }
+.dj-mala-glass { background: var(--mala-glass); border-color: rgb(var(--dj-line)); }
+.dj-mala-card { background: rgb(var(--dj-surface)); border: 1px solid rgb(var(--dj-line)); }
+/* The big count. Its letters are the ones that draw Hindi and Odia digits as digits (Rozha One draws 47 for ४७). */
+.dj-mala-num { font-family: 'Noto Serif Devanagari', 'Noto Serif Oriya', serif; font-weight: 800; line-height: 1.08; }
+.dj-mala-count .dj-mala-num { color: var(--mala-num); text-shadow: var(--mala-num-shadow); letter-spacing: -0.01em; }
+.dj-mala-of { margin-top: -0.1em; font-size: min(1.0625rem, 5vw); line-height: 1.3; color: rgb(var(--dj-text)); }
+.dj-mala-hint { font-size: min(0.8125rem, 4.2vw); line-height: 1.3; color: var(--mala-hint); }
+.dj-mala-count-tapovan { left: 19.2%; width: 61.6%; top: 22%; }
+.dj-mala-count-stambh { left: 55.4%; width: 44.6%; top: 12%; }
+.dj-mala-count-pushp { left: 33.3%; width: 33.4%; top: 51.4%; transform: translateY(-50%); }
+.dj-mala-count-tapovan .dj-mala-num-2 { font-size: min(6.5rem, 26.5vw); }
+.dj-mala-count-tapovan .dj-mala-num-3 { font-size: min(5.75rem, 23.5vw); }
+.dj-mala-count-tapovan .dj-mala-num-4 { font-size: min(4.75rem, 19vw); }
+.dj-mala-count-stambh .dj-mala-num-2 { font-size: min(5.375rem, 22vw); }
+.dj-mala-count-stambh .dj-mala-num-3 { font-size: min(4.5rem, 18.4vw); }
+.dj-mala-count-stambh .dj-mala-num-4 { font-size: min(3.5rem, 14.2vw); }
+.dj-mala-count-pushp .dj-mala-num-2 { font-size: min(3.5rem, 14.3vw); }
+.dj-mala-count-pushp .dj-mala-num-3 { font-size: min(2.875rem, 11.8vw); }
+.dj-mala-count-pushp .dj-mala-num-4 { font-size: min(2.125rem, 8.7vw); }
+.dj-mala-count-pushp .dj-mala-of { font-size: min(1rem, 4.2vw); }
+.dj-mala-count-pushp .dj-mala-hint { font-size: min(0.8125rem, 3.4vw); }
+.dj-mala-tap:focus { outline: none; }
+.dj-mala-tap:focus-visible { outline: 3px solid rgb(var(--dj-accent)); outline-offset: -6px; }
+/* The three numbers under the picture */
+.dj-mala-stats { background: rgb(var(--dj-surface)); border: 1px solid rgb(var(--dj-line)); border-radius: 1.25rem; }
+.dj-mala-tapovan .dj-mala-stats > div + div { border-left: 1px solid rgb(var(--dj-line)); }
+.dj-mala-stambh .dj-mala-stats { border-top: 3px solid rgb(var(--dj-accent)); border-radius: 0.875rem; }
+.dj-mala-pushp .dj-mala-stats { gap: 0.5rem; background: none; border: 0; }
+.dj-mala-pushp .dj-mala-stats > div { background: rgb(var(--dj-surface)); border: 1px solid rgb(var(--dj-line)); border-radius: 1.125rem; }
+/* The arched lamp niches of the tower look */
+.dj-mala-niche { border: 1.5px solid var(--mala-niche-line); border-radius: 3.75rem 3.75rem 0.875rem 0.875rem; background: linear-gradient(var(--mala-niche-a), var(--mala-niche-b)); }
+.dj-mala-lamp { color: #4a1d02; background: radial-gradient(circle, #ffe7a8, #f0a03a 70%); box-shadow: 0 0 1.125rem rgb(255 165 58 / 0.5); }
+/* Eyes closed: the same picture in the dark, whatever the theme */
+.dj-mala-dark {
+  --dj-text: 239 230 210;
+  --dj-muted: 200 186 158;
+  --dj-surface: 24 24 28;
+  --dj-surface-2: 34 34 40;
+  --dj-line: 60 58 60;
+  --dj-accent: 255 210 122;
+  --mala-num: #ffe9bd;
+  --mala-num-shadow: none;
+  --mala-hint: #e6cf9c;
+  color: #efe6d2;
+  background: #040506;
+}

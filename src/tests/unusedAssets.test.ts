@@ -31,6 +31,8 @@ describe('public assets', () => {
         const stem = name.replace(/\.[^.]+$/, '');
         if (allText.includes(name) || allText.includes(rel)) return false;
         if (rel.startsWith('audio/studio/')) return !allText.includes(`'${stem}'`);
+        // Jap Mala looks: `bg-${look}-${dark or light}`, `beads-${mala}`, `tower-${dark or light}`
+        if (rel.startsWith('textures/mala/') && /^(bg|beads|tower)-/.test(stem)) return !stem.split('-').slice(1).every((part) => allText.includes(`'${part}'`));
         const folder = rel.split('/').slice(0, -1).join('/');
         return !(folder && allText.includes(`${folder}/`) && allText.includes(stem));
       });

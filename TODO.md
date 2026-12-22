@@ -46,6 +46,8 @@ three-line menu that is gone) and "My account" (`AccountVaultModal`: old dark wi
 "Phone OTP" checks nothing, a sandbox button users can see, a second older Acharya form beside Acharya Studio, invites counted even when the share
 window is closed and with a link that is dead in the Android app, sources and licences hidden there instead of in About; India Post is not named).
 Panchang tradition shows Odisha's while no city is picked. The rest (language, city, colours, text, lens, page turn, 3D, notes, sound, backup, delete, feedback, about) works.
+**Mala left over (cloud report, 23 Dec 2026):** three looks are in `main`. Not tried on a real phone: smoothness and heat in a long sitting (Tapovan is the heaviest), eyes-closed japa, vibration and sound. Open: an unfinished mala starts at 0 after the app is opened again; the Odia word under the count says rudraksha for every mala; the eyes-closed screen names the Space key on phones; ads are not built.
+
 ## Order of work (owner's yes, 20 Dec 2026)
 
 **LOCATION: checked deeply and merged (22 Dec 2026).** Second round on `feature/town-points` (built on `feature/support-on`, the owner's UPI ID): Raghunathpur and 1,165 other head offices stand in their own town; checked on the owner's phone (GPS, support card, back, alarm with the screen off) and merged on their yes, 22 Dec 2026, together with Android 16. PIN points, districts, search, GPS names, first launch,
