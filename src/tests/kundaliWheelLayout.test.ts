@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutWheel, spotBoxes, type WheelBox, type WheelRoom } from '../components/jataka/look/wheelLayout';
+import { isCrowded, layoutFitted, layoutWheel, spotBoxes, worstCover, type WheelBox, type WheelRoom } from '../components/jataka/look/wheelLayout';
 import { mandalPoint } from '../core/jataka/kundaliLook';
 import { calculateSiderealLongitudes } from '../core/astronomy/ephemeris';
 
@@ -36,5 +36,23 @@ describe('Places of the grahas on the Kundali wheel', () => {
       if (over > 25) crowded++;
     }
     expect(crowded).toBeLessThanOrEqual(12);
+  });
+  it('gem wheel: the middle plate gives way when many grahas stand together', () => {
+    // 5 Feb 1962: eight grahas in and near Makara
+    expect(isCrowded(sky(new Date(Date.UTC(1962, 1, 5, 0, 20))).map((p) => p.longitude))).toBe(true);
+    expect(isCrowded(sky(new Date(Date.UTC(1995, 7, 14, 4, 55))).map((p) => p.longitude))).toBe(false);
+  });
+  it('no graha hides another, also when eight stand together: the balls get smaller', () => {
+    const covers: number[] = [];
+    const dates = [Date.UTC(1962, 1, 5, 0, 20), Date.UTC(1962, 1, 4, 20), Date.UTC(2000, 4, 4, 7, 20), ...Array.from({ length: 150 }, (_, i) => Date.UTC(1900, 0, 1) + i * 608.3 * 864e5 + (i % 24) * 36e5)];
+    dates.forEach((ms, i) => {
+      const items = sky(new Date(ms));
+      const full = isCrowded(items.map((p) => p.longitude));
+      const room = { ascendant: (i * 47.3) % 360, cx: 195, cy: 203, from: full ? 20 : 47, to: 126, labelHeight: 13.5 };
+      const { spots, size } = layoutFitted(items, room, [15, 13.4, 12, 10.9]);
+      for (let a = 0; a < 9; a++) for (let b = a + 1; b < 9; b++) expect(Math.hypot(spots[a].x - spots[b].x, spots[a].y - spots[b].y), new Date(ms).toISOString()).toBeGreaterThan(size * 1.25);
+      covers.push(worstCover(spots, items, { ...room, size }));
+    });
+    expect(covers.filter((c) => c > 60).length).toBeLessThanOrEqual(8);
   });
 });

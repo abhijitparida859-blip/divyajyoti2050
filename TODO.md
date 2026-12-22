@@ -40,7 +40,8 @@ Before launch: find the source and licence of the 22 state photos in `public/tex
 
 **Owner, 22 Dec 2026: LOCATION comes right after the Kundali design.** They tried it and it is still not right: check it deeply
 (GPS, search, PIN, villages, names, first launch, travel, birth place), compare with outside sources, not one mistake allowed.
-Kundali design: "Janm ka Aakash" (page, 22 tools, PDF) is built on `feature/kundali-design`; the owner looks at it, then Ratna Mandal, then Chitrit Patrika.
+Kundali design: "Janm ka Aakash" is built on `feature/kundali-design`, "Ratna Mandal" (page, 22 tools, PDF cover) on `feature/kundali-ratna` (holds both); next Chitrit Patrika.
+Idea waiting for the owner's yes: a bigger honest Kundali book (more worked-out tables and dates, words of old books only with book and chapter).
 Support the app (donation by UPI): built on `feature/sahyog`, hidden until the owner gives a UPI ID and the name their bank shows (`src/core/support/support.ts`).
 Print calendar photo focus: on `feature/print-photo-focus`, waiting for the owner's merge yes.
 1. Kundali Milan into `main` (needs the owner's separate yes). 2. Android 16 and Play Billing 8 (item 8
@@ -119,6 +120,16 @@ One page is finished before the next begins. Details of each piece are in the li
    - Print for a shop or agent: ₹99 for 5 calendars, never for an ad; the page with the sample stamp is free to see.
    - Never an ad on the month page, the day card or in puja. The full-screen ad when the Calendar opens (`calendar_open`
      in `OdiaCalendarView.tsx`, off now) is taken out when prices are built.
+   **Kundali page: prices and ad places decided by the owner, 22 Dec 2026 (not built; all prices are built at once).**
+   - Free: the whole Kundali on screen, all 22 tools, the three looks, 3D, the WhatsApp card with the app name. One rewarded ad = one short PDF (6 pages).
+   - One person: year book ₹99, whole-life book ₹149, both ₹199. The same person's book again, or with a corrected name, date or time, costs nothing.
+   - Family pack ₹499: both books for 5 people, 1 year, no ads on this page.
+   - Pandit pass for Kundali (no limit, own name / logo / QR): ₹199 to try (5 books), ₹399 for 1 month, ₹999 for 3, ₹1,799 for 6, ₹2,999 for a year.
+     It is separate from the Milan pandit pass: neither opens the other page.
+   - Both pages together for a pandit: ₹599 for 1 month, ₹1,499 for 3, ₹2,699 for 6, ₹4,499 for a year.
+   - Ads: one strip at the very bottom of the first page and one under "Year ahead". Never on the birth form, remedies, 3D or the PDF; no full-screen ad.
+   - Market, read 22 Dec 2026: OnlineJyotish ₹599, AstroSight ₹499, Astro Arun Pandit ₹299, Ishvaram ₹299 for one person; AstroSage Dhruv ₹999 + GST a month for pandits.
+     Owner's rule: below the market, but not by much.
 4. **Purchase system** (after prices): Google Play Billing, restore purchase, one central list of
    paid features. Then switch off `APP_ALL_FREE` / `ADS_OFF` where the owner says.
 5. **Screenshot block**: suggested only on paid pages (Android `FLAG_SECURE`), not app-wide. The

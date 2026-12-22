@@ -29,8 +29,9 @@ import type { Language } from '../../localization/i18n';
 import { RashiEmblem } from './RashiEmblem';
 import type { BirthChartData } from '../../types/jataka';
 import type { KundaliLook } from '../../core/jataka/kundaliLook';
-import { DashaRibbonCard, KundaliLookSwitch, KundaliMandala, ShadbalaBars } from './KundaliLooks';
+import { KundaliLookSwitch } from './KundaliLooks';
 import { AakashHome } from './look/AakashHome';
+import { RatnaHome } from './look/RatnaHome';
 
 /** What a Kundali tool opens: a section of the Kundali, or one of the actions below. */
 export type KundaliToolId =
@@ -296,7 +297,6 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
   birthStateEn,
   patrikaFacts,
 }) => {
-  const [heroView, setHeroView] = React.useState<'mandala' | 'chart'>('mandala');
   const t3 = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const name = nativeName.trim() || t3('ମୋ ଜନ୍ମ କୁଣ୍ଡଳୀ', 'मेरी जन्म कुण्डली', 'My birth chart');
 
@@ -451,6 +451,28 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
     );
   }
 
+  if (look === 'ratna' && chartData) {
+    return (
+      <section data-testid="jataka-phone-home" className="lg:hidden print:hidden">
+        <RatnaHome
+          name={name}
+          birthLine={birthLine}
+          photoUrl={nativePhotoUrl}
+          chart={chartData}
+          chartSlot={chartSlot}
+          hubFacts={hubFacts}
+          onEdit={onEdit}
+          onSave={onSave}
+          onOpenHub={onOpenHub}
+          notes={sampleBanner || saved ? <>{sampleBanner}{saved}</> : undefined}
+        >
+          {quickRow}
+          {lookSwitch}
+        </RatnaHome>
+      </section>
+    );
+  }
+
   return (
     <section data-testid="jataka-phone-home" className="lg:hidden print:hidden space-y-3">
       {/* Who the Kundali is for */}
@@ -508,122 +530,60 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
 
       {lookSwitch}
 
-      {look === 'patrika' ? (
-        <div data-testid="kundali-look-patrika" className="dj-patrika space-y-2.5">
-          <div className="dj-patrika-paper relative rounded-3xl p-3 shadow-lg">
-            <p className="text-center font-serif text-base font-bold text-dj-accent">
-              {t3('॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ ॥', '॥ श्री गणेशाय नमः ॥', '॥ Shri Ganeshaya Namah ॥')}
-            </p>
-            <h2 className="mt-0.5 text-center font-serif text-xl font-bold leading-snug text-dj-text">
-              {t3(`${name}ଙ୍କ ଜନ୍ମ ପତ୍ରିକା`, `${name} की जन्म पत्रिका`, `Birth patrika of ${name}`)}
-            </h2>
-            <p className="text-center text-xs text-dj-muted">{birthLine}</p>
-            <div className="mt-2">{chartSlot}</div>
-            {patrikaFacts && patrikaFacts.length > 0 && (
-              <div data-testid="kundali-patrika-facts" className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
-                {patrikaFacts.map(f => (
-                  <div key={f.label} className="border-b border-dotted border-dj-line pb-1">
-                    <span className="text-dj-muted">{f.label}: </span>
-                    <span className="font-bold text-dj-text">{f.value}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          {saved}
-
-
-          <div data-testid="kundali-hub-grid" className="space-y-2">
-            {KUNDALI_HUBS.map(hub => {
-              const fact = hubFacts?.[hub.id];
-              const seal = PATRIKA_SEAL[hub.id];
-              return (
-                <button
-                  key={hub.id}
-                  type="button"
-                  data-testid={`kundali-hub-${hub.id}`}
-                  onClick={() => onOpenHub(hub.id)}
-                  className="dj-3d-press flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-3 py-2.5 text-left shadow-sm"
-                  style={{ borderLeft: `6px solid ${seal}` }}
-                >
-                  <span className="dj-patrika-seal grid h-11 w-11 shrink-0 place-items-center rounded-full font-serif text-lg font-bold" style={{ ['--seal' as string]: seal }}>
-                    {L(language, hub.title).charAt(0)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-serif text-[0.9375rem] font-bold leading-tight text-dj-text">{L(language, hub.title)}</span>
-                    {fact && (
-                      <span data-testid={`kundali-hub-fact-${hub.id}`} className="mt-0.5 block truncate text-xs font-semibold text-dj-muted">
-                        {fact}
-                      </span>
-                    )}
-                  </span>
-                  <span className="shrink-0 text-xs text-dj-muted">›</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <>
-          <div data-testid="kundali-look-hero" className="rounded-3xl border border-dj-line bg-dj-surface p-3 shadow-lg">
-            <div role="tablist" className="mb-2 flex gap-1.5">
-              {(['mandala', 'chart'] as const).map(v => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={heroView === v}
-                  data-testid={`kundali-hero-view-${v}`}
-                  onClick={() => setHeroView(v)}
-                  className={`min-h-[2.5rem] flex-1 rounded-xl text-sm font-bold ${heroView === v ? 'bg-dj-accent/20 text-dj-accent' : 'text-dj-muted'}`}
-                >
-                  {v === 'mandala' ? t3('ମଣ୍ଡଳ ଚକ୍ର', 'मंडल चक्र', 'Mandal wheel') : t3('କୁଣ୍ଡଳୀ ଚକ୍ର', 'कुण्डली चक्र', 'Kundali chart')}
-                </button>
+      <div data-testid="kundali-look-patrika" className="dj-patrika space-y-2.5">
+        <div className="dj-patrika-paper relative rounded-3xl p-3 shadow-lg">
+          <p className="text-center font-serif text-base font-bold text-dj-accent">
+            {t3('॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ ॥', '॥ श्री गणेशाय नमः ॥', '॥ Shri Ganeshaya Namah ॥')}
+          </p>
+          <h2 className="mt-0.5 text-center font-serif text-xl font-bold leading-snug text-dj-text">
+            {t3(`${name}ଙ୍କ ଜନ୍ମ ପତ୍ରିକା`, `${name} की जन्म पत्रिका`, `Birth patrika of ${name}`)}
+          </h2>
+          <p className="text-center text-xs text-dj-muted">{birthLine}</p>
+          <div className="mt-2">{chartSlot}</div>
+          {patrikaFacts && patrikaFacts.length > 0 && (
+            <div data-testid="kundali-patrika-facts" className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
+              {patrikaFacts.map(f => (
+                <div key={f.label} className="border-b border-dotted border-dj-line pb-1">
+                  <span className="text-dj-muted">{f.label}: </span>
+                  <span className="font-bold text-dj-text">{f.value}</span>
+                </div>
               ))}
             </div>
-            {heroView === 'mandala' && chartData ? (
-              <div className="flex justify-center"><KundaliMandala chart={chartData} /></div>
-            ) : (
-              chartSlot
-            )}
-          </div>
-          {saved}
-
-
-          {chartData && (
-            <div data-testid="kundali-rangeen-bal" className="rounded-3xl border border-dj-line bg-dj-surface p-3.5 shadow-md">
-              <h3 className="mb-2 text-[0.9375rem] font-bold text-dj-text">{t3('ଗ୍ରହଙ୍କ ବଳ', 'ग्रहों का बल', 'Strength of the grahas')}</h3>
-              <ShadbalaBars chart={chartData} />
-            </div>
           )}
+        </div>
+        {saved}
 
-          {chartData && <DashaRibbonCard chart={chartData} onOpen={() => onOpenHub('dasha')} tone="bright" />}
 
-          <div data-testid="kundali-hub-grid" className="grid grid-cols-3 gap-2">
-            {KUNDALI_HUBS.map(hub => {
-              const Icon = hub.icon;
-              const fact = hubFacts?.[hub.id];
-              return (
-                <button
-                  key={hub.id}
-                  type="button"
-                  data-testid={`kundali-hub-${hub.id}`}
-                  onClick={() => onOpenHub(hub.id)}
-                  className={`dj-look-tile dj-look-tile-${hub.id} dj-3d-press flex min-h-[6.5rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-2 text-center shadow-md`}
-                >
-                  <Icon className="h-6 w-6" aria-hidden="true" />
-                  <span className="block text-[0.8125rem] font-bold leading-tight">{L(language, hub.title)}</span>
+        <div data-testid="kundali-hub-grid" className="space-y-2">
+          {KUNDALI_HUBS.map(hub => {
+            const fact = hubFacts?.[hub.id];
+            const seal = PATRIKA_SEAL[hub.id];
+            return (
+              <button
+                key={hub.id}
+                type="button"
+                data-testid={`kundali-hub-${hub.id}`}
+                onClick={() => onOpenHub(hub.id)}
+                className="dj-3d-press flex min-h-[4.25rem] w-full items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-3 py-2.5 text-left shadow-sm"
+                style={{ borderLeft: `6px solid ${seal}` }}
+              >
+                <span className="dj-patrika-seal grid h-11 w-11 shrink-0 place-items-center rounded-full font-serif text-lg font-bold" style={{ ['--seal' as string]: seal }}>
+                  {L(language, hub.title).charAt(0)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-serif text-[0.9375rem] font-bold leading-tight text-dj-text">{L(language, hub.title)}</span>
                   {fact && (
-                    <span data-testid={`kundali-hub-fact-${hub.id}`} className="line-clamp-2 block text-[0.6875rem] font-semibold leading-snug opacity-95">
+                    <span data-testid={`kundali-hub-fact-${hub.id}`} className="mt-0.5 block truncate text-xs font-semibold text-dj-muted">
                       {fact}
                     </span>
                   )}
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
+                </span>
+                <span className="shrink-0 text-xs text-dj-muted">›</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {quickRow}
     </section>

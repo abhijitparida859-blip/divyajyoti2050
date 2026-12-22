@@ -26,11 +26,11 @@ const chart = () => {
   const dt = parseDateTimeWithTimezone('1931-10-15', '01:15', 5.5);
   return calculateBirthChart('Dr. A.P.J. Abdul Kalam', dt, 9.2876, 79.3129, 'Rameswaram, Tamil Nadu', 'male', 5.5);
 };
-const render = (lang: 'or' | 'hi' | 'en', mode: 'short' | 'year' | 'full', orientation: 'portrait' | 'landscape' = 'portrait', pdfTheme: any = 'sindoor_gold') => {
+const render = (lang: 'or' | 'hi' | 'en', mode: 'short' | 'year' | 'full', orientation: 'portrait' | 'landscape' = 'portrait', pdfTheme: any = 'sindoor_gold', look?: 'aakash' | 'ratna') => {
   localStorage.setItem('divyajyoti_lang', lang);
   return renderToStaticMarkup(
     <I18nProvider>
-      <KundaliPrintView chartData={chart()} mode={mode} year={2027} orientation={orientation} pdfTheme={pdfTheme} hideHeader onPrint={() => {}} />
+      <KundaliPrintView chartData={chart()} mode={mode} year={2027} orientation={orientation} pdfTheme={pdfTheme} look={look} hideHeader onPrint={() => {}} />
     </I18nProvider>
   );
 };
@@ -52,6 +52,18 @@ describe('Kundali PDF books (Dec 2026)', () => {
     expect(render('en', 'short')).toContain('Short Edition');
     expect(render('en', 'year')).toContain('Varshaphala 2027');
     expect(render('en', 'full')).toContain('Whole-Life Book');
+  });
+
+  it('made from the Ratna Mandal look, the cover and the chapter heads carry gems, in every colour of the book', () => {
+    for (const theme of Object.keys(COVER_PALETTES)) {
+      const html = render('hi', 'short', 'portrait', theme, 'ratna');
+      const cover = html.slice(html.indexOf('data-testid="kundali-cover-gems"'), html.indexOf('data-testid="kundali-cover-name"'));
+      expect(cover.match(/data-graha-gem=/g)).toHaveLength(9);
+      expect(html).not.toContain('kundali-cover-mandala');
+      expect(html.match(/data-graha-gem=/g)!.length).toBeGreaterThan(9);
+      expect(html).not.toMatch(/NaN/);
+    }
+    expect(render('hi', 'short')).not.toContain('data-graha-gem');
   });
 
   it('the year cover carries the 12-month graph; the year summary the 365-day colour map', () => {

@@ -6,6 +6,7 @@ import { calculateBirthChart, parseDateTimeWithTimezone } from '../core/jataka/k
 import {
   DEFAULT_KUNDALI_LOOK,
   KUNDALI_LOOK_KEY,
+  MANDAL_GRAHAS,
   dashaRibbon,
   loadKundaliLook,
   mandalPoint,
@@ -14,6 +15,9 @@ import {
   savByHouse,
 } from '../core/jataka/kundaliLook';
 import { JatakaPhoneHome } from '../components/jataka/JatakaPhoneHome';
+import { KUNDALI_SCREEN_TOOLS } from '../components/jataka/JatakaPhoneHome';
+import { ToolArt } from '../components/jataka/look/ToolArt';
+import { VargottamaPowerMatrixView } from '../components/jataka/VargottamaPowerMatrixView';
 import { BACKUP_GROUPS } from '../core/backup/backupData';
 
 function installMemoryStorage() {
@@ -126,8 +130,51 @@ describe('Phone home in the three looks', () => {
     expect(html).toContain('data-testid="kundali-patrika-facts"');
     for (const id of HUBS) expect(html).toContain(`data-testid="kundali-hub-${id}"`);
   });
-  it('Ratna Mandal keeps every option', () => {
+  it('Ratna Mandal: jewel wheel, nine gems to tap, dasha card and every option', () => {
     const html = render('ratna');
+    for (const id of ['kundali-look-ratna-page', 'kundali-jewel-wheel', 'kundali-gem-facts', 'kundali-dasha-ribbon', 'kundali-look-switch', 'jataka-pill-edit-btn', 'kundali-tool-save']) expect(html).toContain(`data-testid="${id}"`);
+    for (const p of MANDAL_GRAHAS) {
+      expect(html).toContain(`data-testid="kundali-gem-${p}"`);
+      expect(html).toContain(`data-graha-gem="${p}"`);
+    }
+    // the Moon is read first: Meena, house 9 from Karka Lagna
+    const facts = html.slice(html.indexOf('data-testid="kundali-gem-facts"'));
+    expect(facts.slice(0, 1100)).toMatch(/Moon<[\s\S]*Pisces[\s\S]*Uttara[\s\S]*>9</);
+    // no id twice, and every gradient that is used is there
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const m of html.matchAll(/url\(#([^)]+)\)/g)) expect(ids).toContain(m[1]);
     for (const id of HUBS) expect(html).toContain(`data-testid="kundali-hub-${id}"`);
+  });
+});
+
+describe('Pictures of the tools', () => {
+  beforeEach(() => installMemoryStorage());
+  const art = (tool: (typeof KUNDALI_SCREEN_TOOLS)[number]['id'], look: 'aakash' | 'ratna') =>
+    renderToStaticMarkup(<I18nProvider><ToolArt tool={tool} chart={chart} look={look} nowMs={NOW} /></I18nProvider>);
+  it('every tool but the chart itself has its picture in both looks, with gems in Ratna Mandal', () => {
+    for (const t of KUNDALI_SCREEN_TOOLS) {
+      for (const look of ['aakash', 'ratna'] as const) {
+        const html = art(t.id, look);
+        if (t.id === 'chart') expect(html).toBe('');
+        else expect(html, `${t.id} ${look}`).toContain(`data-testid="kundali-art-${t.id}"`);
+        expect(html).not.toMatch(/NaN|undefined/);
+      }
+    }
+    expect(art('shadbala', 'ratna')).toContain('data-graha-gem="Surya"');
+    expect(art('shadbala', 'aakash')).not.toContain('data-graha-gem');
+  });
+  it('Ratna dasha wheel: nine Mahadashas from the birth, the running one marked', () => {
+    const html = art('dashas', 'ratna');
+    expect(html.match(/data-graha-gem=/g)?.length).toBeGreaterThanOrEqual(8);
+    expect(html).toContain('data-testid="dasha-wheel-now"');
+    expect(html).toContain('>31<'); // years since 14 Aug 1995
+  });
+  it('Vargottama shows the Shadbala of the engine and no score of the app', () => {
+    const html = renderToStaticMarkup(<I18nProvider><VargottamaPowerMatrixView chartData={chart} /></I18nProvider>);
+    const cell = (p: string) => html.match(new RegExp(`vargottama-shadbala-${p}">([^<]*)<`))?.[1];
+    expect(cell('Surya')).toBe(`${Math.round(chart.shadbala.planets.Surya.strengthPercentage)}%`);
+    expect(cell('Rahu')).toBe('—');
+    expect(html).not.toMatch(/Power Index|own measure/);
   });
 });

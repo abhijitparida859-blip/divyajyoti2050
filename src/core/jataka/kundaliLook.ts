@@ -41,9 +41,6 @@ export const GRAHA_COLOUR: Record<PlanetName, string> = {
   Ketu: '#8b5cf6',
 };
 
-/** One colour per sign (Mesha … Meena), used for the ring of the Mandal wheel. */
-export const SIGN_COLOUR = ['#ef4444', '#22c55e', '#eab308', '#38bdf8', '#f97316', '#84cc16', '#e879f9', '#dc2626', '#f59e0b', '#64748b', '#06b6d4', '#a78bfa'];
-
 export const MANDAL_GRAHAS: readonly PlanetName[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'];
 export const BAL_GRAHAS: readonly PlanetName[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'];
 

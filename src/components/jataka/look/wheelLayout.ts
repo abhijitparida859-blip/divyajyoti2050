@@ -63,7 +63,7 @@ function choicesOf(item: WheelItem, room: WheelRoom): Choice[] {
   const out: Choice[] = [];
   const { cx, cy, size } = room;
   const h = room.labelHeight ?? 13;
-  const steps = 14;
+  const steps = size < 12 ? 24 : 14;
   for (let k = 0; k <= steps; k++) {
     const r = room.to - ((room.to - room.from) * k) / steps;
     const p = mandalPoint(item.longitude, room.ascendant, r, cx, cy);
@@ -80,7 +80,7 @@ function choicesOf(item: WheelItem, room: WheelRoom): Choice[] {
       const far = Math.max(
         ...[boxes.label.x0, boxes.label.x1].flatMap((x) => [boxes.label.y0, boxes.label.y1].map((y) => Math.hypot(x - cx, y - cy)))
       );
-      let own = cost + k * 0.6 + Math.max(0, far - room.to - size - 1) * 60;
+      let own = cost + (k * 8.4) / steps + Math.max(0, far - room.to - size - 1) * 60;
       for (const f of room.keepFree ?? []) own += (shared(boxes.ball, f) + shared(boxes.label, f)) * 0.12;
       out.push({ ...spot, ...boxes, own });
     }
@@ -90,6 +90,11 @@ function choicesOf(item: WheelItem, room: WheelRoom): Choice[] {
 
 const clash = (a: Choice, b: Choice) =>
   shared(a.ball, b.ball) * 4 + shared(a.ball, b.label) * 3 + shared(a.label, b.ball) * 3 + shared(a.label, b.label) * 3;
+
+/** True when five or more bodies stand within 32 degrees: the wheel then needs its middle for them. */
+export function isCrowded(longitudes: readonly number[]): boolean {
+  return longitudes.some((a) => longitudes.filter((b) => (((b - a) % 360) + 360) % 360 <= 32).length >= 5);
+}
 
 /** Places for all the grahas of a wheel. The same chart always gives the same picture. */
 export function layoutWheel(items: readonly WheelItem[], room: WheelRoom): WheelSpot[] {
@@ -128,4 +133,34 @@ export function layoutWheel(items: readonly WheelItem[], room: WheelRoom): Wheel
     const { id, x, y, labelX, labelY } = all[i][n];
     return { id, x, y, labelX, labelY };
   });
+}
+
+/** How badly the worst pair of a layout covers each other: 0 = every ball and name is free. */
+export function worstCover(spots: readonly WheelSpot[], items: readonly WheelItem[], room: WheelRoom): number {
+  const boxes = spots.map((s, i) => spotBoxes(s, items[i], room));
+  let worst = 0;
+  for (let i = 0; i < spots.length; i++) {
+    for (let j = i + 1; j < spots.length; j++) {
+      const near = 2 * room.size - Math.hypot(spots[i].x - spots[j].x, spots[i].y - spots[j].y);
+      worst = Math.max(worst, near > 0 ? near * 8 : 0, shared(boxes[i].ball, boxes[j].label), shared(boxes[i].label, boxes[j].ball), shared(boxes[i].label, boxes[j].label));
+    }
+  }
+  return worst;
+}
+
+/** Layout with balls as large as they can be: many grahas side by side get smaller ones, so that none hides another. */
+export function layoutFitted(items: readonly WheelItem[], room: Omit<WheelRoom, 'size'>, sizes: readonly number[]): { spots: WheelSpot[]; size: number } {
+  let best: { spots: WheelSpot[]; size: number } | undefined;
+  let low = Infinity;
+  for (const size of sizes) {
+    const r = { ...room, size };
+    const spots = layoutWheel(items, r);
+    const cover = worstCover(spots, items, r);
+    if (cover < low * 0.8) {
+      best = { spots, size };
+      low = cover;
+    }
+    if (cover <= 24) break;
+  }
+  return best!;
 }

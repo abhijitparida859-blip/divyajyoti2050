@@ -25,7 +25,8 @@ import {
 import { KundaliChartsView, MONTH_SHORT } from './KundaliChartsView';
 import { RashiEmblem } from './RashiEmblem';
 import { fitKundaliPages } from '../../core/ui/sheetFit';
-import { BookThemeContext, ChapterHead, GrahaPic, GrahaWord } from './KundaliPdfArt';
+import type { KundaliLook } from '../../core/jataka/kundaliLook';
+import { BookLookContext, BookThemeContext, ChapterHead, GrahaPic, GrahaWord } from './KundaliPdfArt';
 import { BhavaLordColumns, BinduColumns, DashaRibbon, ShadbalaBars, TattvaBars, ZodiacWheel } from './KundaliPdfGraphs';
 import { KundaliPdfCover } from './KundaliPdfCover';
 import { YearScoreMap } from './KundaliYearScoreMap';
@@ -57,6 +58,8 @@ interface Props {
   pdfTheme?: KundaliPdfTheme;
   /** State of birth in English, for the shrine on the cover. */
   birthStateEn?: string;
+  /** Look of the Kundali page: decides the cover picture and the chapter heads. */
+  look?: KundaliLook;
   /** Disable responsive viewport zoom inside offscreen 1:1 capture portal or manual zoom */
   disableAutoViewportScale?: boolean;
 }
@@ -145,6 +148,7 @@ export const KundaliPrintView: React.FC<Props> = ({
   chartStyle = 'east',
   pdfTheme = 'sindoor_gold',
   birthStateEn,
+  look = 'aakash',
   disableAutoViewportScale = false,
 }) => {
   const { language, tRashi, tGraha, tNakshatra, formatNumber } = useI18n();
@@ -2906,6 +2910,7 @@ export const KundaliPrintView: React.FC<Props> = ({
   );
 
   return (
+    <BookLookContext.Provider value={look}>
     <BookThemeContext.Provider value={pdfTheme}>
     <div className="space-y-4 w-full max-w-full overflow-x-hidden">
       {!hideHeader && (
@@ -2961,5 +2966,6 @@ export const KundaliPrintView: React.FC<Props> = ({
       </div>
     </div>
     </BookThemeContext.Provider>
+    </BookLookContext.Provider>
   );
 };

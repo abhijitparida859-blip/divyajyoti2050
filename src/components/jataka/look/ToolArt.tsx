@@ -7,6 +7,7 @@ import { moonElongationAt } from '../../../core/astronomy/skyNow';
 import { buildMaitriTable } from '../../../core/jataka/grahaMaitri';
 import { BAL_GRAHAS, GRAHA_COLOUR, MANDAL_GRAHAS, moonElongation } from '../../../core/jataka/kundaliLook';
 import type { KundaliToolId } from '../JatakaPhoneHome';
+import { GoldGradient, Petals, Pillar, useGoldId } from './GoldArt';
 import { GrahaGem, GrahaGlobe, moonShadow } from './GrahaArt';
 import { KundaliWheel, bodiesOf, type WheelBody, type WheelStyle } from './KundaliWheel';
 import { GRAHA_NAME, SIGN_NAME, lang3, monthName, say, yearOf, type Lang } from './lookWords';
@@ -24,6 +25,12 @@ interface Scene {
   now: number;
 }
 
+/** Colours that change with the look (set in index.css for the gem look). */
+const GOLD = 'var(--ta-gold, #ffdf97)';
+const SOFT = 'var(--ta-soft, #c9cdf2)';
+const PANEL = 'var(--ta-panel, #141a4d)';
+const EDGE = 'var(--ta-edge, #0b0f30)';
+
 const bare = (text: string): string => text.split(' (')[0].split(' / ')[0].trim();
 
 /** White words with a dark edge, so they read on every part of the sky. */
@@ -37,7 +44,7 @@ const T: React.FC<{ x: number; y: number; size?: number; fill?: string; anchor?:
     fontWeight={weight}
     fill={fill}
     textAnchor={anchor}
-    stroke="#0b0f30"
+    stroke={EDGE}
     strokeOpacity={0.75}
     strokeWidth={2.4}
     style={{ paintOrder: 'stroke' }}
@@ -48,7 +55,15 @@ const T: React.FC<{ x: number; y: number; size?: number; fill?: string; anchor?:
 );
 
 const Mark: React.FC<{ look: WheelStyle; planet: PlanetName; x: number; y: number; r: number; phase?: number; glow?: boolean }> = ({ look, planet, x, y, r, phase, glow }) =>
-  look === 'ratna' ? <GrahaGem planet={planet} x={x} y={y} r={r} /> : <GrahaGlobe planet={planet} x={x} y={y} r={r} phase={phase} glow={glow} />;
+  look === 'ratna' ? (
+    <g>
+      <GrahaGem planet={planet} x={x} y={y} r={r} />
+      {/* a large pearl also shows the phase of the Moon */}
+      {planet === 'Chandra' && phase !== undefined && r > 24 && <path d={moonShadow(x, y, r + 0.3, phase)} fill="#2a0615" opacity={0.72} />}
+    </g>
+  ) : (
+    <GrahaGlobe planet={planet} x={x} y={y} r={r} phase={phase} glow={glow} />
+  );
 
 const Frame: React.FC<{ h: number; label: string; children: React.ReactNode }> = ({ h, label, children }) => (
   <svg viewBox={`0 0 390 ${h}`} className="mx-auto block h-auto w-full max-w-[34rem]" style={{ overflow: 'visible' }} role="img" aria-label={label}>
@@ -56,8 +71,6 @@ const Frame: React.FC<{ h: number; label: string; children: React.ReactNode }> =
   </svg>
 );
 
-const GOLD = '#ffdf97';
-const SOFT = '#c9cdf2';
 
 interface Column {
   key: string;
@@ -69,8 +82,10 @@ interface Column {
   turned?: boolean;
 }
 
-/** Glowing columns; a dashed line shows the amount that is needed (or the average). */
+/** Glowing columns (gold pillars in the gem look); a dashed line shows the amount that is needed (or the average). */
 const Columns: React.FC<{ s: Scene; items: readonly Column[]; max: number; line?: number; lineText?: string; h?: number; id: string }> = ({ s, items, max, line, lineText, h = 330, id }) => {
+  const gold = useGoldId();
+  const shaft = useGoldId();
   const turned = items.some((i) => i.turned);
   const foot = h - (turned ? 58 : 34);
   const top = lineText ? 78 : 62;
@@ -79,9 +94,20 @@ const Columns: React.FC<{ s: Scene; items: readonly Column[]; max: number; line?
   const y = (v: number) => foot - (Math.max(0, v) / max) * (foot - top);
   return (
     <>
+      {s.look === 'ratna' && <GoldGradient id={gold} />}
+      {s.look === 'ratna' && <GoldGradient id={shaft} across />}
       {items.map((it, i) => {
         const x = 12 + step * (i + 0.5);
         const yy = Math.min(foot - 4, y(it.value));
+        if (s.look === 'ratna') {
+          return (
+            <g key={it.key}>
+              <Pillar x={x} top={yy} foot={foot} w={w} shaft={`url(#${shaft})`} gold={`url(#${gold})`} />
+              {/* without a gem on top the colour of the column is a stone in the pillar */}
+              {!it.planet && foot - yy > 34 && <circle cx={x} cy={yy + 21} r={w * 0.3} fill={it.colour} stroke="#5a340c" strokeWidth={1.2} />}
+            </g>
+          );
+        }
         return (
           <g key={it.key}>
             <linearGradient id={`${id}-${i}`} x1="0" y1="0" x2="0" y2="1">
@@ -137,7 +163,7 @@ const BirthMoon: React.FC<Scene> = ({ chart, l, look, num }) => {
             {on && <circle cx={x} cy={y} r={14} fill={GOLD} opacity={0.35} />}
             {on && <circle cx={x} cy={y} r={11.5} fill="none" stroke={GOLD} strokeWidth={2} />}
             <circle cx={x} cy={y} r={on ? 8.5 : 6.5} fill="#fff3c9" />
-            <path d={moonShadow(x, y, on ? 8.8 : 6.8, i * 12 + 6)} fill="#1b2050" />
+            <path d={moonShadow(x, y, on ? 8.8 : 6.8, i * 12 + 6)} fill={PANEL} />
           </g>
         );
       })}
@@ -169,7 +195,7 @@ const Avakhada: React.FC<Scene> = ({ chart, l, look }) => {
       <Mark look={look} planet="Chandra" x={195} y={132} r={36} phase={moonElongation(chart)} />
       {items.map(([k, v], i) => (
         <g key={k}>
-          <rect x={spots[i][0] - 57} y={spots[i][1] - 24} width={114} height={48} rx={16} fill="#141a4d" stroke={GOLD} strokeOpacity={0.55} />
+          <rect x={spots[i][0] - 57} y={spots[i][1] - 24} width={114} height={48} rx={16} fill={PANEL} stroke={GOLD} strokeOpacity={0.55} />
           <T x={spots[i][0]} y={spots[i][1] - 6} size={12} fill={SOFT} weight={600}>{k}</T>
           <T x={spots[i][0]} y={spots[i][1] + 13} size={bare(v).length > 14 ? 11.5 : 14}>{bare(v)}</T>
         </g>
@@ -179,22 +205,36 @@ const Avakhada: React.FC<Scene> = ({ chart, l, look }) => {
 };
 
 const WHEEL = { cx: 195, cy: 172, r: 128 };
+/** The gem wheel leaves room for its petals. */
+const JEWEL = { cx: 195, cy: 181, r: 122 };
+const wheelOf = (look: WheelStyle) => (look === 'ratna' ? JEWEL : WHEEL);
+const JewelRim: React.FC = () => {
+  const gold = useGoldId();
+  return (
+    <g>
+      <GoldGradient id={gold} />
+      <Petals cx={JEWEL.cx} cy={JEWEL.cy} r={JEWEL.r + 41} count={32} length={15} fill={`url(#${gold})`} />
+      <circle cx={JEWEL.cx} cy={JEWEL.cy} r={JEWEL.r + 39} fill="#33081b" stroke={`url(#${gold})`} strokeWidth={3.4} />
+    </g>
+  );
+};
 const Wheel: React.FC<{ s: Scene; bodies: readonly WheelBody[]; label: string; phase?: number; hub?: React.ReactNode; hubRadius?: number; note?: string; size?: number }> = ({ s, bodies, label, phase, hub, hubRadius, note, size }) => (
-  <Frame h={note ? 366 : 346} label={label}>
+  <Frame h={(note ? 366 : 346) + (s.look === 'ratna' ? 16 : 0)} label={label}>
+    {s.look === 'ratna' && <JewelRim />}
     <KundaliWheel
       language={s.l}
       look={s.look}
       ascendant={s.chart.ascendantDegree}
       litSign={s.chart.ascendantSignIndex}
-      {...WHEEL}
+      {...wheelOf(s.look)}
       bodies={bodies}
       moonPhase={phase}
       hub={hub}
       hubRadius={hubRadius}
       size={size}
     />
-    <path d="M20 172l9 -5.5v11z" fill={GOLD} />
-    {note && <T x={195} y={358} size={12.5} fill={SOFT} weight={600}>{note}</T>}
+    <path d={`M${s.look === 'ratna' ? 37 : 20} ${wheelOf(s.look).cy}l9 -5.5v11z`} fill={s.look === 'ratna' ? '#fff6d6' : GOLD} />
+    {note && <T x={195} y={s.look === 'ratna' ? 375 : 358} size={12.5} fill={SOFT} weight={600}>{note}</T>}
   </Frame>
 );
 
@@ -232,7 +272,7 @@ const Tree: React.FC<Scene> = ({ chart, l }) => {
         return (
           <g key={i}>
             {on && <circle cx={x} cy={y} r={18} fill={GOLD} opacity={0.3} />}
-            <path d={`M${x} ${y - r}l${r * 0.28} ${r * 0.72} ${r * 0.72} ${r * 0.28} ${-r * 0.72} ${r * 0.28} ${-r * 0.28} ${r * 0.72} ${-r * 0.28} ${-r * 0.72} ${-r * 0.72} ${-r * 0.28} ${r * 0.72} ${-r * 0.28}z`} fill={on ? '#ffe9a8' : '#d5d9ff'} />
+            <path d={`M${x} ${y - r}l${r * 0.28} ${r * 0.72} ${r * 0.72} ${r * 0.28} ${-r * 0.72} ${r * 0.28} ${-r * 0.28} ${r * 0.72} ${-r * 0.28} ${-r * 0.72} ${-r * 0.72} ${-r * 0.28} ${r * 0.72} ${-r * 0.28}z`} fill={on ? '#ffe9a8' : 'var(--ta-star, #d5d9ff)'} />
           </g>
         );
       })}
@@ -307,15 +347,16 @@ const Chalit: React.FC<Scene> = (s) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [chart, l]
   );
+  const C = wheelOf(s.look);
   const at = (lon: number, r: number): [number, number] => {
     const a = ((180 + lon - chart.ascendantDegree) * Math.PI) / 180;
-    return [WHEEL.cx + r * Math.cos(a), WHEEL.cy - r * Math.sin(a)];
+    return [C.cx + r * Math.cos(a), C.cy - r * Math.sin(a)];
   };
   const hub = (
     <g>
       {chart.bhavaChalit.cusps.map((c) => {
         const [x1, y1] = at(c.bhavaArambha, 45);
-        const [x2, y2] = at(c.bhavaArambha, WHEEL.r + 12);
+        const [x2, y2] = at(c.bhavaArambha, C.r + 12);
         const [tx, ty] = at(c.bhavaMadhya, 34);
         return (
           <g key={c.houseNumber}>
@@ -324,7 +365,7 @@ const Chalit: React.FC<Scene> = (s) => {
           </g>
         );
       })}
-      <circle cx={WHEEL.cx} cy={WHEEL.cy} r={45} fill="none" stroke={GOLD} strokeOpacity={0.6} />
+      <circle cx={C.cx} cy={C.cy} r={45} fill="none" stroke={GOLD} strokeOpacity={0.6} />
     </g>
   );
   return (
@@ -347,6 +388,7 @@ const Chalit: React.FC<Scene> = (s) => {
 
 const Kp: React.FC<Scene> = (s) => {
   const { chart, l } = s;
+  const C = wheelOf(s.look);
   const bodies = React.useMemo(() => bodiesOf(chart.planets, l), [chart, l]);
   const hub = (
     <g>
@@ -354,11 +396,11 @@ const Kp: React.FC<Scene> = (s) => {
         const w = 360 / 27;
         const p = (lon: number, r: number) => {
           const a = ((180 + lon - chart.ascendantDegree) * Math.PI) / 180;
-          return `${(WHEEL.cx + r * Math.cos(a)).toFixed(2)} ${(WHEEL.cy - r * Math.sin(a)).toFixed(2)}`;
+          return `${(C.cx + r * Math.cos(a)).toFixed(2)} ${(C.cy - r * Math.sin(a)).toFixed(2)}`;
         };
-        return <path key={i} d={`M${p(i * w, 40)}A40 40 0 0 0 ${p(i * w + w, 40)}L${p(i * w + w, 24)}A24 24 0 0 1 ${p(i * w, 24)}z`} fill={GRAHA_COLOUR[STAR_LORDS[i % 9]]} stroke="#0b0f30" strokeWidth={0.8} />;
+        return <path key={i} d={`M${p(i * w, 40)}A40 40 0 0 0 ${p(i * w + w, 40)}L${p(i * w + w, 24)}A24 24 0 0 1 ${p(i * w, 24)}z`} fill={GRAHA_COLOUR[STAR_LORDS[i % 9]]} stroke={EDGE} strokeWidth={0.8} />;
       })}
-      <text x={WHEEL.cx} y={WHEEL.cy + 5} fontSize={14} fontWeight={800} fill="#fff" textAnchor="middle">KP</text>
+      <text x={C.cx} y={C.cy + 5} fontSize={14} fontWeight={800} fill="#fff" textAnchor="middle">KP</text>
     </g>
   );
   return (
@@ -450,7 +492,7 @@ const Friends: React.FC<Scene> = ({ chart, l, look }) => {
         const [x, y] = at(i);
         return (
           <g key={p}>
-            <circle cx={x} cy={y} r={24} fill="#141a4d" />
+            <circle cx={x} cy={y} r={24} fill={PANEL} />
             <Mark look={look} planet={p} x={x} y={y - 3} r={p === 'Shani' ? 12 : 15} glow={false} />
             <T x={x} y={y + 30} size={13}>{GRAHA_NAME[l][p]}</T>
           </g>
@@ -546,15 +588,77 @@ const DashaPath: React.FC<Scene> = ({ chart, l, look, num, now }) => {
   );
 };
 
-const TwoMoons: React.FC<Scene> = ({ chart, l, num, now }) => {
+/** The Mahadashas as a wheel (gem look): the birth on top, clockwise; the white hand points at today. */
+const DashaWheel: React.FC<Scene> = ({ chart, l, num, now }) => {
+  const gold = useGoldId();
+  const list = chart.dashas.filter((d) => d.startMs !== undefined && d.endMs !== undefined).slice(0, 9);
+  if (list.length === 0) return null;
+  const birth = Math.max(list[0].startMs as number, Math.min(new Date(chart.dateTime).getTime(), list[0].endMs as number));
+  const end = list[list.length - 1].endMs as number;
+  const X = 195;
+  const Y = 193;
+  const angle = (ms: number) => ((ms - birth) / (end - birth)) * 360 - 90;
+  const at = (r: number, a: number) => `${(X + r * Math.cos((a * Math.PI) / 180)).toFixed(2)} ${(Y + r * Math.sin((a * Math.PI) / 180)).toFixed(2)}`;
+  const inside = now >= birth && now < end;
+  const years = Math.floor((now - birth) / (365.2425 * 864e5));
+  let last = -999;
+  return (
+    <Frame h={396} label={say(l, 'ଜୀବନର ଦଶା ଚକ୍ର', 'जीवन का दशा चक्र', 'The dasha wheel of a life')}>
+      <GoldGradient id={gold} />
+      <Petals cx={X} cy={Y} r={171} count={36} length={17} fill={`url(#${gold})`} opacity={0.9} />
+      <circle cx={X} cy={Y} r={169} fill="#2a0615" stroke={`url(#${gold})`} strokeWidth={3.6} />
+      {list.map((d) => {
+        const a0 = angle(Math.max(d.startMs as number, birth));
+        const a1 = angle(d.endMs as number);
+        const run = inside && (d.startMs as number) <= now && now < (d.endMs as number);
+        const r = run ? 148 : 142;
+        const big = a1 - a0 > 180 ? 1 : 0;
+        const mid = (a0 + a1) / 2;
+        const [mx, my] = at(108, mid).split(' ').map(Number);
+        const showYear = a0 - last > 13 && 270 - a0 > 10;
+        if (showYear) last = a0;
+        const flip = a0 > 0 && a0 < 180;
+        const [tx, ty] = at(157, a0).split(' ').map(Number);
+        return (
+          <g key={d.planet} data-testid={run ? 'dasha-wheel-now' : undefined}>
+            <path d={`M${at(68, a0)}L${at(r, a0)}A${r} ${r} 0 ${big} 1 ${at(r, a1)}L${at(68, a1)}A68 68 0 ${big} 0 ${at(68, a0)}z`} fill={GRAHA_COLOUR[d.planet]} fillOpacity={run ? 0.85 : 0.36} stroke={`url(#${gold})`} strokeWidth={1.6} />
+            {showYear && (
+              <text x={tx} y={ty} fontSize={12} fontWeight={700} fill="#ffe9b8" textAnchor="middle" dominantBaseline="central" transform={`rotate(${(a0 + (flip ? -90 : 90)).toFixed(1)} ${tx} ${ty})`}>
+                {num(yearOf(Math.max(d.startMs as number, birth)))}
+              </text>
+            )}
+            {a1 - a0 > 11 && (
+              <>
+                <GrahaGem planet={d.planet} x={mx} y={my - 8} r={run ? 14 : 10} />
+                <T x={mx} y={my + (run ? 24 : 19)} size={run ? 14 : 12.5}>{GRAHA_NAME[l][d.planet]}</T>
+              </>
+            )}
+          </g>
+        );
+      })}
+      <circle cx={X} cy={Y} r={68} fill="#2f0719" stroke={`url(#${gold})`} strokeWidth={2.6} />
+      {inside && (
+        <g transform={`rotate(${angle(now).toFixed(2)} ${X} ${Y})`}>
+          <path d={`M${X + 68} ${Y}H${X + 147}`} stroke="#fff" strokeWidth={2} />
+          <path d={`M${X + 70} ${Y}l-12 -6v12z`} fill="#fff" />
+        </g>
+      )}
+      <T x={X} y={Y - 14} size={13} fill={SOFT} weight={600}>{say(l, 'ଜନ୍ମରୁ ଆଜି', 'जन्म से आज', 'Since birth')}</T>
+      <T x={X} y={Y + 14} size={24} fill={GOLD}>{num(years)}</T>
+      <T x={X} y={Y + 34} size={13} fill={SOFT} weight={600}>{say(l, 'ବର୍ଷ', 'वर्ष', years === 1 ? 'year' : 'years')}</T>
+    </Frame>
+  );
+};
+
+const TwoMoons: React.FC<Scene> = ({ chart, l, look, num, now }) => {
   const g = chart.dailyGuide;
   const count = g.chandrabala.houseFromNatalMoon;
   return (
     <Frame h={206} label={say(l, 'ଜନ୍ମ ଚନ୍ଦ୍ର ଓ ଆଜିର ଚନ୍ଦ୍ର', 'जन्म चंद्र और आज का चंद्र', 'Birth Moon and today’s Moon')}>
       <path d="M96 74Q195 6 294 74" fill="none" stroke={GOLD} strokeWidth={2.2} strokeDasharray="1 8" strokeLinecap="round" />
-      <GrahaGlobe planet="Chandra" x={96} y={98} r={40} phase={moonElongation(chart)} />
-      <GrahaGlobe planet="Chandra" x={294} y={98} r={40} phase={moonElongationAt(new Date(now))} />
-      <circle cx={195} cy={44} r={19} fill="#141a4d" stroke={GOLD} strokeWidth={1.6} />
+      <Mark look={look} planet="Chandra" x={96} y={98} r={40} phase={moonElongation(chart)} />
+      <Mark look={look} planet="Chandra" x={294} y={98} r={40} phase={moonElongationAt(new Date(now))} />
+      <circle cx={195} cy={44} r={19} fill={PANEL} stroke={GOLD} strokeWidth={1.6} />
       <T x={195} y={50} size={17} fill={GOLD}>{num(count)}</T>
       <T x={96} y={162} size={13} fill={SOFT} weight={600}>{say(l, 'ଜନ୍ମ ଚନ୍ଦ୍ର', 'जन्म चंद्र', 'Birth Moon')}</T>
       <T x={96} y={182} size={16}>{SIGN_NAME[l][chart.planets.Chandra.signIndex]}</T>
@@ -600,7 +704,7 @@ const YearRing: React.FC<Scene> = ({ l, look, num, now }) => {
         const on = i === month;
         return (
           <g key={i}>
-            <rect x={x - 27} y={y - 14} width={54} height={28} rx={14} fill={on ? '#ffd257' : '#141a4d'} stroke={GOLD} strokeOpacity={on ? 1 : 0.45} />
+            <rect x={x - 27} y={y - 14} width={54} height={28} rx={14} fill={on ? '#ffd257' : PANEL} stroke={GOLD} strokeOpacity={on ? 1 : 0.45} />
             <text x={x} y={y + 4.5} fontSize={12.5} fontWeight={700} fill={on ? '#2a1a05' : '#fff'} textAnchor="middle">{monthName(i, l)}</text>
           </g>
         );
@@ -661,7 +765,7 @@ const ART: Partial<Record<KundaliToolId, React.FC<Scene>>> = {
   maitri: Friends,
   vimsopaka: Vimsopaka,
   vargottama: Vargottama,
-  dashas: DashaPath,
+  dashas: (s) => (s.look === 'ratna' ? <DashaWheel {...s} /> : <DashaPath {...s} />),
   dailyGuide: TwoMoons,
   gochara: Transits,
   yearly: YearRing,

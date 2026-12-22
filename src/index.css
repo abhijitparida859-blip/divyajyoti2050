@@ -2307,6 +2307,51 @@ html[data-dj-motion='calm'] .dj-diya-spark { animation: none; }
 /* The heavy display letters are hard to read at card size */
 .dj-night-sheet .font-serif { font-family: inherit; font-weight: 700; }
 @media (min-width: 720px) { .dj-night-sheet { margin-left: 0; margin-right: 0; } }
+/* Ratna Mandal: velvet and gold in every theme; the dj colours are set again inside it, so every card, chart and
+   button drawn there takes the same colours. */
+.dj-ratna {
+  --dj-bg: 34 5 18;
+  --dj-surface: 60 12 34;
+  --dj-surface-2: 80 20 48;
+  --dj-line: 146 98 48;
+  --dj-text: 255 241 208;
+  --dj-muted: 230 200 164;
+  --dj-accent: 255 214 124;
+  --dj-accent-2: 232 172 70;
+  --dj-on-accent: 47 7 25;
+  --dj-danger: 255 150 130;
+  --dj-good: 120 222 168;
+  --dj-bad: 255 148 148;
+  --dj-info: 158 198 255;
+  --dj-pink: 255 160 205;
+  --dj-star: 255 226 150;
+  color: rgb(var(--dj-text));
+}
+.dj-ratna-velvet {
+  background-color: #22050f;
+  background-image: radial-gradient(120% 34rem at 50% 12rem, #5a1030 0, #2f0719 60%, #22050f 100%);
+  background-repeat: no-repeat;
+}
+.dj-gold-card {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(160deg, #4a0d27, #240513) padding-box,
+    linear-gradient(135deg, #fff0b0, #a8691a 40%, #5a340c 60%, #f3d37d) border-box;
+  box-shadow: 0 6px 16px rgb(10 0 5 / 0.35);
+}
+.dj-gold-line { border: 1.5px solid #c98f3a; background: #3d0a20; }
+.dj-ratna-screen > [data-detail-bar] { background: transparent; border-color: rgb(201 143 58 / 0.45); }
+.dj-ratna-screen .dj-hub-row { background: #3a0a1f; border-color: rgb(201 143 58 / 0.45); }
+.dj-ratna-screen .dj-hub-row .dj-hub-chip { background: #2a0615; border-color: #a8752a; color: #ffeec2; }
+.dj-ratna-screen .dj-hub-row .dj-hub-chip[aria-current='true'] { background: linear-gradient(135deg, #fff0b0, #dca23f); border-color: #ffe9a8; color: #2f0719; box-shadow: none; }
+/* The pictures of the tools (ToolArt.tsx) take their dark parts from here */
+.dj-ratna-screen { --ta-panel: #3d0a20; --ta-edge: #1c0410; --ta-soft: #f0d3a4; --ta-gold: #ffdf97; --ta-star: #f3cf86; }
+.dj-ratna .font-serif { font-family: inherit; font-weight: 700; }
+/* The petals round the wheel turn once in four minutes */
+.dj-ratna-petals { animation: dj-ratna-turn 240s linear infinite; transform-origin: 50% 50%; }
+@keyframes dj-ratna-turn { to { transform: rotate(360deg); } }
+html[data-dj-motion='calm'] .dj-ratna-petals, html[data-dj-3d='lite'] .dj-ratna-petals { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dj-ratna-petals { animation: none; } }
 /* Patrika: a cream horoscope paper with red ink in every theme, like a printed patrika; the dj colours
    are reset inside it, so the chart card and chips drawn inside take paper colours. */
 .dj-patrika {
@@ -2337,11 +2382,3 @@ html[data-dj-motion='calm'] .dj-diya-spark { animation: none; }
   background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.25), transparent 50%), var(--seal);
   color: #fff7ed;
 }
-/* Bright option tiles of the Mandal and Rangeen looks: fixed colours with white text, readable in every theme. */
-.dj-look-tile { color: #fff; }
-.dj-look-tile-janma { background: linear-gradient(150deg, #9a3412, #f97316 140%); }
-.dj-look-tile-chakra { background: linear-gradient(150deg, #854d0e, #eab308 150%); }
-.dj-look-tile-bal { background: linear-gradient(150deg, #075985, #0ea5e9 150%); }
-.dj-look-tile-dasha { background: linear-gradient(150deg, #065f46, #10b981 150%); }
-.dj-look-tile-phal { background: linear-gradient(150deg, #581c87, #a855f7 150%); }
-.dj-look-tile-upay { background: linear-gradient(150deg, #9f1239, #f43f5e 150%); }

@@ -1,6 +1,5 @@
 // Short names used inside the pictures of the Kundali looks (the full ones do not fit on a wheel).
 import type { PlanetName } from '../../../types/jataka';
-import type { KundaliLook } from '../../../core/jataka/kundaliLook';
 
 export type Lang = 'or' | 'hi' | 'en';
 export const lang3 = (l: string): Lang => (l === 'or' || l === 'hi' ? l : 'en');
@@ -22,12 +21,6 @@ export const GRAHA_NAME: Record<Lang, Record<PlanetName, string>> = {
 export const letters = (text: string): number => Array.from(text.replace(/[\u0300-\u036f\u0900-\u0903\u093a-\u094f\u0b01-\u0b03\u0b3c-\u0b57]/g, '')).length;
 /** Rough width of a name at a font size, for the layout of the wheel. */
 export const nameWidth = (text: string, size: number): number => letters(text) * size * 0.68 + 4;
-
-export const LOOK_NAME: Record<KundaliLook, Record<Lang, string>> = {
-  aakash: { or: 'ଜନ୍ମର ଆକାଶ', hi: 'जन्म का आकाश', en: 'Birth sky' },
-  ratna: { or: 'ରତ୍ନ ମଣ୍ଡଳ', hi: 'रत्न मंडल', en: 'Gem mandala' },
-  patrika: { or: 'ଚିତ୍ରିତ ପତ୍ରିକା', hi: 'चित्रित पत्रिका', en: 'Painted patrika' },
-};
 
 const MONTHS: Record<Lang, readonly string[]> = {
   or: ['ଜାନୁ', 'ଫେବୃ', 'ମାର୍ଚ୍ଚ', 'ଅପ୍ରେଲ', 'ମେ', 'ଜୁନ୍', 'ଜୁଲାଇ', 'ଅଗଷ୍ଟ', 'ସେପ୍ଟେ', 'ଅକ୍ଟୋ', 'ନଭେ', 'ଡିସେ'],

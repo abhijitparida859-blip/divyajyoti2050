@@ -3,13 +3,15 @@
 //  A real book cover: the report's colour theme, a double gold frame with drawn corners, and
 //  through a palace arch the sky at the minute and place of birth (BirthWindow, KundaliPdfArt.tsx):
 //  its light, the shrine of the birth state, the 12 Rashis with the Lagna on the eastern horizon
-//  and the nine grahas in their true direction. Every value comes from the chart.
+//  and the nine grahas in their true direction. In the "Ratna Mandal" look a gold wheel with gems
+//  stands there instead (GemWindow, KundaliPdfGem.tsx). Every value comes from the chart.
 //  Colours are plain hex chosen from the theme (an SVG copied into the PDF picture cannot
 //  read CSS variables). Letters are HTML, so Odia / Hindi use the page's own font.
 // ============================================================================
 import React from 'react';
 import type { BirthChartData, PlanetName } from '../../types/jataka';
-import { BirthWindow, COVER_PALETTES, stateOfPlace, type CoverPalette } from './KundaliPdfArt';
+import { BirthWindow, BookLookContext, COVER_PALETTES, stateOfPlace, type CoverPalette } from './KundaliPdfArt';
+import { GemWindow } from './KundaliPdfGem';
 import { STATE_LOOKS } from '../home/sky/stateLooks';
 import type { KundaliPdfTheme } from './KundaliPrintView';
 
@@ -40,7 +42,6 @@ export interface CoverProps {
   facts: { label: string; value: string }[];
   contentsTitle: string;
   contents: string[];
-  /** Year report: the twelve months by average day score. */
   /** Year book: days of each month on which Tara, Moon and Tithi are all good. */
   monthBars?: { label: string; days: number; shown: string }[];
   monthBarsTitle?: string;
@@ -156,7 +157,10 @@ export const KundaliPdfCover: React.FC<CoverProps> = (p) => {
     </div>
   );
 
-  const mandala = (
+  const gems = React.useContext(BookLookContext) === 'ratna';
+  const mandala = gems ? (
+    <GemWindow chartData={p.chartData} width={windowWidth} pal={pal} light={p.theme === 'ivory_maroon'} lagnaWord={p.facts[0]?.label ?? ''} graha={p.graha} rashi={p.rashi} />
+  ) : (
     <BirthWindow chartData={p.chartData} width={windowWidth} pal={pal} light={p.theme === 'ivory_maroon'} language={p.language} stateEn={p.stateEn ?? stateOfPlace(p.placeLine, Object.keys(STATE_LOOKS))} graha={p.graha} rashi={p.rashi} />
   );
 

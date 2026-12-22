@@ -735,7 +735,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       tabs: [
         { id: 'vimsopaka', label: { en: 'Vimsopaka Bala (20-Pt)', hi: 'विंशोपक बल एवं इष्ट/कष्ट', or: 'ବିଂଶୋପକ ବଳ ଓ ଇଷ୍ଟ/କଷ୍ଟ' }, icon: Shield },
         { id: 'shadbala', label: { en: 'Shadbala 6-Fold Strength', hi: 'षड्बल शक्ति', or: 'ଷଡ଼ବଳ ଶକ୍ତି' }, icon: Zap },
-        { id: 'vargottama', label: { en: 'Vargottama & Power Matrix', hi: 'वर्गोत्तम एवं शक्ति मैट्रिक्स', or: 'ବର୍ଗୋତ୍ତମ ଓ ଶକ୍ତି ମାଟ୍ରିକ୍ସ' }, icon: Gem },
+        { id: 'vargottama', label: { en: 'Vargottama', hi: 'वर्गोत्तम', or: 'ବର୍ଗୋତ୍ତମ' }, icon: Gem },
         { id: 'ashtakavarga', label: { en: 'Ashtakavarga (337 Bindus)', hi: 'अष्टकवर्ग (३३७ बिंदु)', or: 'ଅଷ୍ଟକବର୍ଗ (୩୩୭ ବିନ୍ଦୁ)' }, icon: Layers },
         { id: 'maitri', label: { en: 'Planet Friendship (Panchadha)', hi: 'ग्रह मैत्री (पंचधा)', or: 'ଗ୍ରହ ମୈତ୍ରୀ (ପଞ୍ଚଧା)' }, icon: Users },
         { id: 'avasthas', label: { en: 'Planetary Avasthas (3-Fold)', hi: 'ग्रह अवस्थाएं', or: 'ଗ୍ରହ ଅବସ୍ଥା (୩ ସ୍ତର)' }, icon: Zap },
@@ -1635,13 +1635,13 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           ? meta.label[language]
           : TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === phoneTool)?.label[language] || '';
         const navBtn = 'inline-flex min-h-[2.75rem] min-w-0 flex-1 items-center gap-1 rounded-xl border border-dj-line bg-dj-surface-2 px-2.5 text-sm font-semibold text-dj-text cursor-pointer active:scale-[0.98]';
-        const night = kundaliLook === 'aakash';
+        const art = kundaliLook === 'patrika' ? undefined : kundaliLook;
         const who = nativeName.trim() ? `${localizedNativeName || nativeName} • ` : '';
         return (
           <DetailScreen
             language={language}
             testId="kundali-tool-screen"
-            skin={night ? 'dj-night-screen' : undefined}
+            skin={art === 'aakash' ? 'dj-night-screen' : art === 'ratna' ? 'dj-ratna dj-ratna-velvet dj-ratna-screen' : undefined}
             title={hub ? hub.title[language] : toolName}
             subtitle={`${who}${pillBirthDateLabel} • ${activeBirthPlaceLabel}`}
             onClose={() => setPhoneTool(null)}
@@ -1696,8 +1696,8 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                 </div>
               </div>
             )}
-            {night && <ToolArt key={`art-${phoneTool}`} tool={phoneTool as KundaliToolId} chart={chartData} look="aakash" />}
-            <div key={phoneTool} data-kundali-tone={kundaliToolTone(phoneTool)} className={night ? 'dj-night-sheet space-y-3' : 'space-y-3'}>
+            {art && <ToolArt key={`art-${phoneTool}`} tool={phoneTool as KundaliToolId} chart={chartData} look={art} />}
+            <div key={phoneTool} data-kundali-tone={kundaliToolTone(phoneTool)} className={art === 'aakash' ? 'dj-night-sheet space-y-3' : 'space-y-3'}>
               {renderTab(phoneTool)}
             </div>
           </DetailScreen>
@@ -2061,6 +2061,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
               chartStyle={chartStyle}
               pdfTheme={pdfTheme}
               birthStateEn={selectedLocation.tzName ? undefined : selectedLocation.state?.en}
+            look={kundaliLook}
               disableAutoViewportScale
             />
           ) : null
@@ -2138,6 +2139,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
             chartStyle={chartStyle}
             pdfTheme={pdfTheme}
             birthStateEn={selectedLocation.tzName ? undefined : selectedLocation.state?.en}
+            look={kundaliLook}
             disableAutoViewportScale
           />
         </div>,

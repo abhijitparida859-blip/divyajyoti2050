@@ -9,12 +9,12 @@
 // ============================================================================
 import React from 'react';
 import type { BirthChartData, PlanetName } from '../../types/jataka';
-import { mandalPoint, moonElongation } from '../../core/jataka/kundaliLook';
+import { mandalPoint, moonElongation, type KundaliLook } from '../../core/jataka/kundaliLook';
 import { seededRandom } from '../../core/ui/starfield';
 import { birthMood, shrineOf } from './look/BirthSky';
-import { moonShadow } from './look/GrahaArt';
+import { GrahaGem, moonShadow } from './look/GrahaArt';
 import { nameWidth } from './look/lookWords';
-import { layoutWheel } from './look/wheelLayout';
+import { layoutFitted } from './look/wheelLayout';
 
 type Lang = 'or' | 'hi' | 'en';
 type BookTheme = 'sindoor_gold' | 'kashi_saffron' | 'royal_indigo' | 'ivory_maroon';
@@ -44,6 +44,9 @@ export const COVER_PALETTES: Record<BookTheme, CoverPalette> = {
 
 /** Colour theme of the book, for the drawn parts inside its pages. */
 export const BookThemeContext = React.createContext<BookTheme>('sindoor_gold');
+
+/** Look of the Kundali page the book is made from: gems instead of globes in "Ratna Mandal". */
+export const BookLookContext = React.createContext<KundaliLook>('aakash');
 
 export const GRAHA_ORDER: readonly PlanetName[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani', 'Rahu', 'Ketu'];
 
@@ -84,6 +87,7 @@ const STARS: [number, number, number][] = [[8, 24, 1.6], [26, 11, 2.2], [47, 20,
 
 export const ChapterHead: React.FC<{ graha?: PlanetName; children: React.ReactNode }> = ({ graha = 'Guru', children }) => {
   const theme = React.useContext(BookThemeContext);
+  const gems = React.useContext(BookLookContext) === 'ratna';
   const pal = COVER_PALETTES[theme];
   const light = theme === 'ivory_maroon';
   const text = React.Children.toArray(children).join('');
@@ -112,7 +116,13 @@ export const ChapterHead: React.FC<{ graha?: PlanetName; children: React.ReactNo
       </svg>
       <div style={{ position: 'absolute', left: 3, right: 3, top: 3, bottom: 3, border: `0.7px solid ${pal.goldSoft}`, borderRadius: 5, opacity: 0.6 }} />
       <div style={{ position: 'absolute', left: 12, top: '50%', marginTop: -18, width: 36, height: 36, borderRadius: 18, border: `1.6px solid ${pal.gold}`, background: light ? '#1d1235' : '#0c0a20', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        <GrahaPic planet={graha} size={34} />
+        {gems ? (
+          <svg width={34} height={34} viewBox="0 0 34 34" style={{ display: 'block' }}>
+            <GrahaGem planet={graha} x={17} y={17} r={10.5} />
+          </svg>
+        ) : (
+          <GrahaPic planet={graha} size={34} />
+        )}
       </div>
       <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
         {no && <div style={{ fontSize: 9, lineHeight: 1.3, fontWeight: 800, color: light ? pal.inkSoft : pal.gold }}>{no}</div>}
@@ -125,8 +135,10 @@ export const ChapterHead: React.FC<{ graha?: PlanetName; children: React.ReactNo
 // ---------------------------------------------------------------------------
 //  The sky at birth through a palace arch
 // ---------------------------------------------------------------------------
-const W = 600;
-const H = 474;
+export const WINDOW_W = 600;
+export const WINDOW_H = 474;
+const W = WINDOW_W;
+const H = WINDOW_H;
 const CX = 300;
 const CY = 258;
 const RING_IN = 141;
@@ -161,7 +173,7 @@ function archPath(inset = 0): string {
   return `${d}V${H}`;
 }
 
-const Lotus: React.FC<{ x: number; y: number; r: number; pal: CoverPalette; petals?: number }> = ({ x, y, r, pal, petals = 8 }) => (
+export const Lotus: React.FC<{ x: number; y: number; r: number; pal: CoverPalette; petals?: number }> = ({ x, y, r, pal, petals = 8 }) => (
   <g>
     {Array.from({ length: petals }, (_, i) => {
       const a = (i * 2 * Math.PI) / petals;
@@ -173,7 +185,7 @@ const Lotus: React.FC<{ x: number; y: number; r: number; pal: CoverPalette; peta
 );
 
 /** A curl of a vine with leaves, for the corners above the arch. */
-const Vine: React.FC<{ pal: CoverPalette; flip?: boolean }> = ({ pal, flip }) => (
+export const Vine: React.FC<{ pal: CoverPalette; flip?: boolean }> = ({ pal, flip }) => (
   <g transform={flip ? `translate(${W} 0) scale(-1 1)` : undefined} fill="none" stroke={pal.gold} strokeWidth={1.6} strokeLinecap="round">
     <path d="M44 44C78 60 110 52 122 30C128 18 114 10 106 20C100 28 110 36 118 30" />
     <path d="M44 44C58 78 48 112 32 126C22 134 14 122 22 114C30 108 38 116 32 126" />
@@ -184,7 +196,7 @@ const Vine: React.FC<{ pal: CoverPalette; flip?: boolean }> = ({ pal, flip }) =>
   </g>
 );
 
-const Lbl: React.FC<{ x: number; y: number; w: number; style?: React.CSSProperties; children: React.ReactNode }> = ({ x, y, w, style, children }) => (
+export const Lbl: React.FC<{ x: number; y: number; w: number; style?: React.CSSProperties; children: React.ReactNode }> = ({ x, y, w, style, children }) => (
   <div style={{ position: 'absolute', left: x - w / 2, top: y - 8, width: w, height: 16, lineHeight: '16px', textAlign: 'center', whiteSpace: 'nowrap', ...style }}>{children}</div>
 );
 
@@ -214,9 +226,10 @@ export const BirthWindow: React.FC<{
   const sw = shrine ? sh * shrine.ratio : 0;
   const font = Math.max(9.4, 11.4 * k);
   const names = GRAHA_ORDER.map(graha);
-  const spots = layoutWheel(
+  const { spots, size: ball } = layoutFitted(
     GRAHA_ORDER.map((p, i) => ({ id: p, longitude: chartData.planets[p].longitude, labelWidth: (nameWidth(names[i], font) + 5) / k })),
-    { ascendant: asc, cx: CX, cy: CY, from: 24, to: ROOM - 6, size: BALL, labelHeight: 15 / k, keepFree: shrine ? [{ x0: CX - 32, x1: CX + 32, y0: CY - 92, y1: CY }] : undefined }
+    { ascendant: asc, cx: CX, cy: CY, from: 24, to: ROOM - 6, labelHeight: 15 / k, keepFree: shrine ? [{ x0: CX - 32, x1: CX + 32, y0: CY - 92, y1: CY }] : undefined },
+    [BALL, 13, 11.2, 9.8]
   );
   const at = (lon: number, r: number) => mandalPoint(lon, asc, r, CX, CY);
   const f = (n: number) => n.toFixed(1);
@@ -318,14 +331,14 @@ export const BirthWindow: React.FC<{
       </svg>
       {/* 4. The grahas and all the letters */}
       {GRAHA_ORDER.map((p, i) => {
-        const s = (BALL * 2.67 * (LARGER[p] ?? 1)) * k;
+        const s = (ball * 2.67 * (LARGER[p] ?? 1)) * k;
         // The balls of Shani and Ketu do not stand in the middle of their pictures
         const dx = p === 'Ketu' ? 0.15 * s : 0;
         const dy = p === 'Ketu' ? -0.15 * s : 0;
         return <GrahaPic key={p} planet={p} size={s} style={{ position: 'absolute', left: spots[i].x * k - s / 2 + dx, top: spots[i].y * k - s / 2 + dy }} />;
       })}
       <svg width={width} height={height} viewBox={`0 0 ${W} ${H}`} style={box}>
-        <path d={moonShadow(spots[1].x, spots[1].y, BALL + 0.3, moonElongation(chartData))} fill="#0b1030" opacity={0.74} />
+        <path d={moonShadow(spots[1].x, spots[1].y, ball + 0.3, moonElongation(chartData))} fill="#0b1030" opacity={0.74} />
       </svg>
       {Array.from({ length: 12 }, (_, i) => {
         const p = at(i * 30 + 15, (RING_IN + RING_OUT) / 2);

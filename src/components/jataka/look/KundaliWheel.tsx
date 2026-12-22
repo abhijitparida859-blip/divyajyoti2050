@@ -6,7 +6,7 @@ import type { PlanetName } from '../../../types/jataka';
 import { MANDAL_GRAHAS, mandalPoint } from '../../../core/jataka/kundaliLook';
 import { GrahaGem, GrahaGlobe } from './GrahaArt';
 import { GRAHA_NAME, SIGN_NAME, nameWidth, type Lang } from './lookWords';
-import { layoutWheel, type WheelBox } from './wheelLayout';
+import { layoutFitted, type WheelBox } from './wheelLayout';
 
 export type WheelStyle = 'aakash' | 'ratna';
 
@@ -33,13 +33,15 @@ interface WheelProps {
   /** Outer edge of the room for the grahas; the ring of signs lies from r + 13 to r + 36. */
   r: number;
   bodies: readonly WheelBody[];
-  /** Radius of a ball. */
+  /** Largest radius of a ball; a full sky gets smaller ones. */
   size?: number;
   keepFree?: readonly WheelBox[];
   moonPhase?: number;
   /** Middle of the wheel. */
   hub?: React.ReactNode;
   hubRadius?: number;
+  /** Body that is lit. */
+  picked?: string;
 }
 
 export function bodiesOf(planets: Record<PlanetName, { longitude: number }>, l: Lang, faint = false): WheelBody[] {
@@ -60,20 +62,22 @@ const Star: React.FC<{ x: number; y: number; r: number; colour: string }> = ({ x
   </g>
 );
 
-export const KundaliWheel: React.FC<WheelProps> = ({ language, ascendant, litSign, look, cx, cy, r, bodies, size = 11.5, keepFree, moonPhase, hub, hubRadius = 0 }) => {
+export const KundaliWheel: React.FC<WheelProps> = ({ language, ascendant, litSign, look, cx, cy, r, bodies, size: largest = 11.5, keepFree, moonPhase, hub, hubRadius = 0, picked }) => {
   const gid = `dj-wheel-${React.useId().replace(/[^a-zA-Z0-9]/g, '_')}`;
   const ratna = look === 'ratna';
   const fontSize = language === 'en' ? 11 : 12;
-  const ball = ratna ? size + 3.5 : size;
-  const spots = React.useMemo(
+  const rim = ratna ? 3.5 : 0;
+  const { spots, size: ball } = React.useMemo(
     () =>
-      layoutWheel(
+      layoutFitted(
         bodies.map((b) => ({ id: b.id, longitude: b.longitude, labelWidth: nameWidth(b.label, fontSize) })),
-        { ascendant, cx, cy, from: hubRadius ? hubRadius + ball + 3 : 20, to: r - 5, size: ball, labelHeight: fontSize + 1.5, keepFree }
+        { ascendant, cx, cy, from: hubRadius ? hubRadius + largest + rim + 3 : 20, to: r - 5, labelHeight: fontSize + 1.5, keepFree },
+        [1, 0.86, 0.74, 0.64].map((k) => largest * k + rim)
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bodies, ascendant, cx, cy, r, ball, hubRadius, fontSize]
+    [bodies, ascendant, cx, cy, r, largest, rim, hubRadius, fontSize]
   );
+  const size = ball - rim;
   const at = (lon: number, rad: number) => mandalPoint(lon, ascendant, rad, cx, cy);
   const f = (n: number) => n.toFixed(2);
   const r1 = r + 12;
@@ -137,6 +141,7 @@ export const KundaliWheel: React.FC<WheelProps> = ({ language, ascendant, litSig
         const s = spots[i];
         return (
           <g key={b.id} data-testid={`wheel-body-${b.id}`} opacity={b.faint ? 0.42 : 1}>
+            {picked === b.id && <circle cx={s.x} cy={s.y} r={size + 6.6} fill="#fff3c4" fillOpacity={0.3} stroke="#fff3c4" strokeWidth={1.6} />}
             {!b.planet ? (
               <Star x={s.x} y={s.y} r={size} colour={b.colour ?? '#ffe08a'} />
             ) : ratna ? (
@@ -154,7 +159,7 @@ export const KundaliWheel: React.FC<WheelProps> = ({ language, ascendant, litSig
           y={f(spots[i].labelY)}
           fontSize={fontSize}
           fontWeight={700}
-          fill={ratna ? '#fff3cf' : '#fff'}
+          fill={picked === b.id ? '#ffd975' : ratna ? '#fff3cf' : '#fff'}
           textAnchor="middle"
           dominantBaseline="central"
           stroke={ratna ? '#2a0615' : '#07183d'}
