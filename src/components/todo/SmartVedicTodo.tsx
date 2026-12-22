@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 /** Over the Planner's full-screen tools (z 10030): windows go to <body>, on top. */
 const portalToBody = (node: React.ReactNode) =>
   typeof document !== 'undefined' ? createPortal(node, document.body) : node;
 import { useI18n } from '../../localization/i18n';
+import { AlarmReadySheet } from './AlarmReadySheet';
+import { alarmIsAllowed } from '../../core/todo/alarmReady';
 import type {
   MuhurtaKey,
   PriorityLevel,
@@ -921,6 +923,28 @@ export const SmartVedicTodo: React.FC = () => {
         ].filter((x): x is 'notifications' | 'exact' | 'fullScreen' => !!x)
       : [];
 
+  // Adding an alarm the phone would keep silent opens the steps at once: nobody has to look for them.
+  const [alarmSheetOpen, setAlarmSheetOpen] = useState(false);
+  const refreshAlarmStatus = useCallback(() => setNativeAlarmStatus(readNativeAlarmStatus()), []);
+  const alarmIdsRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = new Set(tasks.filter(t => t.alarmEnabled && !!t.dueTime).map(t => t.id));
+    const before = alarmIdsRef.current;
+    alarmIdsRef.current = ids;
+    if (!nativeAlarms || !before || ![...ids].some(id => !before.has(id))) return;
+    const s = readNativeAlarmStatus();
+    setNativeAlarmStatus(s);
+    if (s && !alarmIsAllowed(s)) setAlarmSheetOpen(true);
+  }, [tasks, nativeAlarms]);
+  const alarmMissed = !!nativeAlarms && !!nativeAlarmStatus?.missedAt;
+  const closeAlarmSheet = () => {
+    setAlarmSheetOpen(false);
+    if (nativeAlarmStatus?.missedAt && alarmIsAllowed(nativeAlarmStatus)) {
+      getAndroidAlarmBridge()?.clearMissed?.();
+      refreshAlarmStatus();
+    }
+  };
+
   const toggleWeekday = (dayIndex: number) => {
     setSelectedWeekdays(prev =>
       prev.includes(dayIndex)
@@ -1708,6 +1732,30 @@ export const SmartVedicTodo: React.FC = () => {
         onOpenAll={() => openFoldAndScroll('all')}
       />
 
+      {nativeAlarmStatus && (
+        <AlarmReadySheet
+          open={alarmSheetOpen}
+          onClose={closeAlarmSheet}
+          status={nativeAlarmStatus}
+          onRefresh={refreshAlarmStatus}
+        />
+      )}
+      {alarmFixes.length === 0 && nativeAlarmStatus && (hasAlarmTasks || alarmMissed) && (
+        <button
+          type="button"
+          data-testid="todo-alarm-check"
+          onClick={() => setAlarmSheetOpen(true)}
+          className={`w-full min-h-[2.75rem] px-3.5 py-2 rounded-2xl border bg-dj-surface flex items-center gap-2.5 text-left text-[0.8125rem] font-semibold cursor-pointer ${alarmMissed ? 'border-dj-bad/50' : 'border-dj-line'}`}
+        >
+          <Bell className={`w-4 h-4 shrink-0 ${alarmMissed ? 'text-dj-bad' : 'text-dj-good'}`} aria-hidden="true" />
+          <span className="min-w-0 flex-1 leading-snug">
+            {alarmMissed
+              ? L('ଗୋଟିଏ ଆଲାର୍ମ ସମୟରେ ବାଜିଲା ନାହିଁ', 'एक अलार्म समय पर नहीं बजा', 'An alarm did not ring on time')
+              : L('ଆଲାର୍ମର ଅନୁମତି ଅଛି', 'अलार्म की अनुमति है', 'Alarms are allowed')}
+          </span>
+          <span className="shrink-0 text-dj-accent">{alarmMissed ? L('ଠିକ୍ କରନ୍ତୁ', 'ठीक करें', 'Fix it') : L('ଯାଞ୍ଚ କରନ୍ତୁ', 'जाँचें', 'Test')}</span>
+        </button>
+      )}
       {alarmFixes.length > 0 && (
         <section
           data-testid="todo-alarm-permission"
@@ -1719,11 +1767,13 @@ export const SmartVedicTodo: React.FC = () => {
             </span>
             <div className="min-w-0">
               <h3 className="text-[0.9375rem] font-bold text-dj-text leading-snug">
-                {L(
-                  'ଆପ୍ ବନ୍ଦ ଥିଲେ ମଧ୍ୟ ଆଲାର୍ମ ବାଜିବ',
-                  'ऐप बंद हो तब भी अलार्म बजे',
-                  'Let alarms ring with the app closed'
-                )}
+                {nativeAlarmStatus && !nativeAlarmStatus.notifications
+                  ? L(
+                      'ଆପ୍ ବନ୍ଦ ଥିଲେ ଆଲାର୍ମ ବାଜିବ ନାହିଁ',
+                      'ऐप बंद होने पर अलार्म नहीं बजेगा',
+                      'Alarms will not ring with the app closed'
+                    )
+                  : L('ଆଲାର୍ମ ଡେରିରେ ବାଜିପାରେ', 'अलार्म देर से बज सकता है', 'Alarms can ring late')}
               </h3>
               <p className="text-[0.8125rem] text-dj-muted leading-snug mt-0.5">
                 {L(
@@ -1741,6 +1791,7 @@ export const SmartVedicTodo: React.FC = () => {
                 type="button"
                 data-testid={`todo-alarm-fix-${fix}`}
                 onClick={() => {
+                  setAlarmSheetOpen(true);
                   const bridge = getAndroidAlarmBridge();
                   if (!bridge) return;
                   if (fix === 'notifications') bridge.requestNotifications();

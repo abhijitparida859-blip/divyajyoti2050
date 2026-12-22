@@ -158,7 +158,7 @@ describe('bridge', () => {
     const payload = JSON.parse(sent);
     expect(payload.labels.done).toBe('D');
     expect(payload.alarms[0].id).toBe('t1@2026-12-15T06:30');
-    expect(readNativeAlarmStatus()).toEqual({ notifications: false, exact: true, fullScreen: true, scheduled: 3 });
+    expect(readNativeAlarmStatus()).toMatchObject({ notifications: false, exact: true, fullScreen: true, scheduled: 3 });
     expect(takeNativeAlarmActions()).toEqual([{ type: 'done', taskId: 't1', date: '2026-12-14' }]);
   });
 });
@@ -185,7 +185,7 @@ describe('Planner permission card', () => {
     localStorage.setItem('divyajyoti_vedic_tasks', JSON.stringify([task({})]));
     const html = render();
     expect(html).toContain('data-testid="todo-alarm-permission"');
-    expect(html).toContain('ऐप बंद हो तब भी अलार्म बजे');
+    expect(html).toContain('ऐप बंद होने पर अलार्म नहीं बजेगा');
     for (const id of ['notifications', 'exact', 'fullScreen']) expect(html).toContain(`todo-alarm-fix-${id}`);
   });
 
