@@ -30,6 +30,8 @@ import { MilanDatePicker, MilanTimePicker, MilanLocationSearch } from './MilanPi
 import { MILAN_HUBS, MILAN_SCREEN_TOOLS, MilanPhoneHome, MilanWelcome, hubOfMilanTool, type MilanHubId, type MilanToolId } from './MilanPhoneHome';
 import { useAppearance, getThemeMeta } from '../../core/ui/appearance';
 import { DetailScreen } from '../ui/DetailScreen';
+import { loadMilanLook, milanLookIsDark, saveMilanLook, type MilanLook } from '../../core/milan/milanLook';
+import { MilanKootList, milanLookClass } from './MilanLooks';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import type { NavTab } from '../layout/navTab';
@@ -321,8 +323,14 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     mq.addEventListener?.('change', onChange);
     return () => mq.removeEventListener?.('change', onChange);
   }, []);
+  /** Look of the phone page, picked by the user; wide screens follow the theme. */
+  const [look, setLook] = useState<MilanLook>(loadMilanLook);
+  const changeLook = (next: MilanLook) => {
+    setLook(next);
+    saveMilanLook(next);
+  };
   const [appearance] = useAppearance();
-  const themeDark = getThemeMeta(appearance.theme).mode !== 'light';
+  const themeDark = isPhone ? milanLookIsDark(look) : getThemeMeta(appearance.theme).mode !== 'light';
   const [phoneTool, setPhoneTool] = useState<MilanToolId | null>(null);
   useBackToClose(isPhone && phoneTool !== null, 'milan-tool', () => setPhoneTool(null));
   useBackToClose(isPhone && formOpen, 'milan-form', () => setFormOpen(false));
@@ -1074,8 +1082,6 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     });
   const verdictLabel = gunVaries(result) ? gunVariesLabel(language as 'or' | 'hi' | 'en') : tVerdict(result.verdict);
   const scoreNote = plainScoreNote(result, language as 'or' | 'hi' | 'en');
-  const verdictTone: 'good' | 'accent' | 'bad' = gunVaries(result) ? 'accent' :
-    result.verdict === 'Excellent' || result.verdict === 'Very Good' ? 'good' : result.verdict === 'Average' ? 'accent' : 'bad';
   const phoneChips: { id: string; label: string; tone: 'good' | 'bad' | 'muted' }[] = [];
   if (manglikActive?.unsure) {
     phoneChips.push({ id: 'mangal', label: T3('ମଙ୍ଗଳ: ନିଶ୍ଚିତ ନୁହେଁ', 'मंगल: पक्का नहीं', 'Manglik: not sure'), tone: 'muted' });
@@ -1883,6 +1889,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
           <Star className="w-4 h-4 text-dj-accent" />
           {language === 'or' ? 'ଅଷ୍ଟକୂଟ — ୮ ମେଳକ' : language === 'hi' ? 'अष्टकूट — ८ कूट' : 'Ashtakoot — 8 Kootas'}
         </h3>
+        {isPhone ? <MilanKootList look={look} kootas={result.kootas} /> : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {result.kootas.map((k, i) => (
             <div
@@ -1917,6 +1924,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
             </div>
           ))}
         </div>
+        )}
       </div>
     </>
   );
@@ -2305,6 +2313,8 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
   );
 
   const nextDate = result.muhurta.upcomingVivahaDates?.[0];
+  /** Star and quarter of the Moon; without a birth time they are not known. */
+  const moonStar = (m: { nakshatra: string; pada: number }, unknown?: boolean) => unknown ? '' : `${tNakshatra(m.nakshatra)} ${formatNumber(m.pada)}`;
   const hubFacts: Partial<Record<MilanHubId, string>> = {
     guna: `${formatNumber(gunText(result))}/${formatNumber(36)} · ${verdictLabel}`,
     dosh: activeDoshas.length
@@ -2346,6 +2356,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       <DetailScreen
         language={language}
         testId="milan-tool-screen"
+        skin={`${milanLookClass(look)} dj-ml-screen`}
         title={title}
         subtitle={coupleSubtitle}
         onClose={() => setPhoneTool(null)}
@@ -2369,7 +2380,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
         }
       >
         {hub && hub.tools.length > 1 && (
-          <div data-testid="milan-hub-chips" className={`dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg/95 px-3 py-2 backdrop-blur`}>
+          <div data-testid="milan-hub-chips" className={`dj-hub-row dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg/95 px-3 py-2 backdrop-blur`}>
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
               {hub.tools.map(tl => {
                 const Icon = tl.icon;
@@ -2401,6 +2412,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     <DetailScreen
       language={language}
       testId="milan-form-screen"
+      skin={`${milanLookClass(look)} dj-ml-screen`}
       title={T3('ଜନ୍ମ ବିବରଣୀ', 'जन्म विवरण', 'Birth details')}
       subtitle={T3('ଦୁହିଁଙ୍କ ତାରିଖ, ସମୟ ଓ ସ୍ଥାନ', 'दोनों की तारीख, समय और स्थान', "Both people's date, time and place")}
       onClose={() => setFormOpen(false)}
@@ -2437,7 +2449,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
   };
 
   const phoneBody = (
-    <div className="space-y-3">
+    <div>
       {!detailsReady ? (
         <MilanWelcome
           language={language}
@@ -2452,28 +2464,39 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
           }}
           onKundali={() => onNavigate?.('jataka')}
           onAcharya={() => setAcharyaOpen(true)}
+          look={look}
+          onLook={changeLook}
+          stateEn={groom.loc.state?.en}
         />
       ) : (
         <MilanPhoneHome
           language={language}
           formatNumber={formatNumber}
-          groomName={groomDisplayName}
-          brideName={brideDisplayName}
-          groomLine={`${groomBirthLabel.split(' (')[0]} · ${groomCityDisplay}`}
-          brideLine={`${brideBirthLabel.split(' (')[0]} · ${brideCityDisplay}`}
+          look={look}
+          onLook={changeLook}
+          states={{ groom: groom.loc.state?.en, bride: bride.loc.state?.en }}
+          hero={{
+            groom: { name: groomDisplayName, line: `${groomBirthLabel.split(' (')[0]} · ${groomCityDisplay}`, sign: tRashi(result.groomMoon.sign), star: moonStar(result.groomMoon, groom.timeUnknown) },
+            bride: { name: brideDisplayName, line: `${brideBirthLabel.split(' (')[0]} · ${brideCityDisplay}`, sign: tRashi(result.brideMoon.sign), star: moonStar(result.brideMoon, bride.timeUnknown) },
+            gun: gunText(result),
+            percentLabel: gunVaries(result) ? '' : `${formatNumber(result.percentage)}%`,
+            verdictLabel,
+            kootas: result.kootas,
+            // Without a birth time the places in the chart are those of noon: no wheel of both charts then
+            planets: !result.birthTimeUnknown && result.groomSummary && result.brideSummary ? { groom: result.groomSummary, bride: result.brideSummary } : null,
+            noonMoon: Boolean(result.birthTimeUnknown),
+          }}
+          doshas={result.doshaChecks}
+          nextDay={nextDate ? formatNumber(Number(nextDate.dateIso.slice(8, 10))) : ''}
           isSample={isSampleCouple}
           matchMode={matchMode}
           onMode={switchMode}
-          gun={gunText(result)}
-          percentLabel={gunVaries(result) ? '' : `${formatNumber(result.percentage)}%`}
-          percentage={activeHeroPct}
           scoreNote={scoreNote}
           isSaved={savedMatches.some(m => samePerson(m.groom, groom) && samePerson(m.bride, bride))}
-          verdictLabel={verdictLabel}
-          verdictTone={verdictTone}
           chips={phoneChips}
           hubFacts={hubFacts}
           onOpenHub={openHub}
+          onOpenTool={setPhoneTool}
           onEdit={() => setFormOpen(true)}
           onSwap={swapPartners}
           onSave={saveCurrentMatch}
@@ -2505,7 +2528,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
 
   return (
     <>
-      <div className="space-y-6 max-w-6xl mx-auto pb-12 print:hidden no-print">
+      <div className={`print:hidden no-print ${isPhone ? '' : 'space-y-6 max-w-6xl mx-auto pb-12'}`}>
       {isPhone ? phoneBody : !detailsReady ? (
         <>
           {secOnboarding}

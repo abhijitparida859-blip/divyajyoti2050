@@ -2357,6 +2357,86 @@ html[data-dj-motion='calm'] .dj-diya-spark { animation: none; }
 @keyframes dj-ratna-turn { to { transform: rotate(360deg); } }
 html[data-dj-motion='calm'] .dj-ratna-petals, html[data-dj-3d='lite'] .dj-ratna-petals { animation: none; }
 @media (prefers-reduced-motion: reduce) { .dj-ratna-petals { animation: none; } }
+/* The three looks of the phone page of Marriage Match (components/milan/look): the dj colours are set again
+   inside each, so every card, tool, chart and button drawn there takes the same colours in every theme. */
+.dj-ml { color: rgb(var(--dj-text)); --ml-ok: #7ff0c0; --ml-ok-ink: #0b4a37; --ml-no: #ffd4da; --ml-ink: #fff3cf; --ml-groom: #cfe6ff; --ml-bride: #ffd0e4; --ml-leaf: #ff8a5c; --ml-leaf-edge: #fffaf0; }
+.dj-ml .font-serif { font-family: inherit; font-weight: 700; }
+.dj-ml-page { min-height: calc(100dvh - var(--dj-bottom-nav-h, 4rem)); background-color: rgb(var(--dj-bg)); }
+.dj-ml-setu {
+  --dj-bg: 21 20 63;
+  --dj-surface: 38 36 96;
+  --dj-surface-2: 50 47 116;
+  --dj-line: 98 92 168;
+  --dj-text: 250 246 255;
+  --dj-muted: 212 206 244;
+  --dj-accent: 255 203 112;
+  --dj-accent-2: 255 170 104;
+  --dj-on-accent: 42 22 80;
+  --dj-danger: 255 164 150;
+  --dj-good: 142 238 198;
+  --dj-bad: 255 176 188;
+  --dj-info: 158 206 255;
+  --dj-pink: 255 176 214;
+  --dj-star: 255 226 150;
+}
+.dj-ml-setu.dj-ml-page { background-color: #0c0d38; }
+.dj-ml-sheet { background: linear-gradient(rgb(33 31 88), rgb(21 20 63) 24rem); border-top: 1px solid rgb(143 134 224 / 0.4); box-shadow: 0 -10px 26px rgb(10 5 40 / 0.4); }
+.dj-ml-moon { overflow: hidden; background: #cfd0d6; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3), 0 0 1.6rem 0.5rem rgb(255 243 208 / 0.36); }
+.dj-ml-tile { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 5px 12px rgb(5 3 30 / 0.35); }
+.dj-ml-cta { text-shadow: none; background: linear-gradient(rgb(var(--ml-cta-a)), rgb(var(--ml-cta-b))); }
+.dj-ml-setu { --ml-cta-a: 255 216 140; --ml-cta-b: 247 169 74; }
+.dj-ml-mandap {
+  --dj-bg: 255 246 230;
+  --dj-surface: 255 253 246;
+  --dj-surface-2: 255 240 207;
+  --dj-line: 226 188 124;
+  --dj-text: 74 15 44;
+  --dj-muted: 112 62 78;
+  --dj-accent: 163 21 79;
+  --dj-accent-2: 150 72 0;
+  --dj-on-accent: 255 247 220;
+  --dj-danger: 168 28 20;
+  --dj-good: 20 98 55;
+  --dj-bad: 168 18 69;
+  --dj-info: 24 84 140;
+  --dj-pink: 176 22 88;
+  --dj-star: 190 120 10;
+  --ml-cta-a: 200 34 100;
+  --ml-cta-b: 155 18 74;
+  --ml-ok: #2f9a5d; --ml-ok-ink: #fff; --ml-no: #b3164f; --ml-ink: #c2620a; --ml-groom: #a85300; --ml-bride: #b3164f; --ml-leaf: #d02468; --ml-leaf-edge: #d79a2b;
+}
+.dj-ml-mandap.dj-ml-page { background: radial-gradient(70% 16rem at 50% 17rem, #fffdf8, transparent), linear-gradient(#ffd98a, #ffedc4 14rem, #fff6e6 30rem); }
+.dj-ml-pillar { border-radius: 0.2rem; background: linear-gradient(90deg, #a86a13, #ffe9a6 35%, #d99a2c 70%, #8f5510); -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+.dj-ml-yantra {
+  --dj-bg: 5 38 32;
+  --dj-surface: 12 62 52;
+  --dj-surface-2: 18 82 69;
+  --dj-line: 126 116 70;
+  --dj-text: 246 242 224;
+  --dj-muted: 200 219 206;
+  --dj-accent: 245 214 140;
+  --dj-accent-2: 255 186 120;
+  --dj-on-accent: 10 42 34;
+  --dj-danger: 255 160 140;
+  --dj-good: 134 242 196;
+  --dj-bad: 255 170 184;
+  --dj-info: 158 210 255;
+  --dj-pink: 255 176 206;
+  --dj-star: 245 214 140;
+  --ml-cta-a: 248 226 164;
+  --ml-cta-b: 206 150 64;
+}
+.dj-ml-yantra.dj-ml-page { background: radial-gradient(130% 34rem at 50% 17rem, #11624f, #07382f 60%, #052620); }
+.dj-ml-coin { background: radial-gradient(circle at 35% 28%, #1b7a63, #07382f 75%); border: 2px solid #d9b25f; box-shadow: 0 3px 8px rgb(0 0 0 / 0.4), inset 0 0 0 3px #04211d; }
+/* A tool on its own screen, in the colours of the look */
+.dj-ml-screen.dj-ml-setu { background: linear-gradient(#15153f, #2b2560 55%, #4a3168); }
+.dj-ml-screen.dj-ml-yantra { background: linear-gradient(#0a4a3d, #05261f); }
+.dj-ml-screen.dj-ml-mandap { background: linear-gradient(#ffedc4, #fff6e6 16rem); }
+.dj-ml-screen > [data-detail-bar] { background: rgb(var(--dj-bg)); }
+.dj-ml-screen.dj-ml-mandap > [data-detail-bar] { --dj-text: 255 247 220; --dj-muted: 255 226 196; --dj-surface-2: 128 14 62; color: #fff7dc; background: linear-gradient(#8d1145, #b81e60); border-bottom: 3px solid #e8b04a; }
+.dj-ml-screen .dj-hub-row { background: rgb(var(--dj-bg) / 0.96); }
+.dj-ml-screen .dj-hub-row .dj-hub-chip { background: rgb(var(--dj-surface)); border-color: rgb(var(--dj-line)); color: rgb(var(--dj-text)); }
+.dj-ml-screen .dj-hub-row .dj-hub-chip[aria-current='true'] { background: linear-gradient(rgb(var(--ml-cta-a)), rgb(var(--ml-cta-b))); border-color: transparent; color: rgb(var(--dj-on-accent)); box-shadow: none; }
 /* Chitrit Patrika: painted paper with red ink in every theme; the dj colours are set again inside it, so the
    charts, cards and buttons drawn there take paper colours. The border, garland and band are drawn by the app. */
 .dj-patrika {

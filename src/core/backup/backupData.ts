@@ -76,7 +76,7 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
   {
     id: 'milan',
     name: { or: 'ବିବାହ ମିଳନ ଓ ନିମନ୍ତ୍ରଣ', hi: 'विवाह मिलान व निमंत्रण', en: 'Marriage match and invitation' },
-    keys: ['divyajyoti_milan_saved_v1', 'divyajyoti_milan_state_v3', 'divyajyoti_vivah_invite_v1', 'divyajyoti_vivah_photo_v1', 'divyajyoti_name_spellings_v1'],
+    keys: ['divyajyoti_milan_saved_v1', 'divyajyoti_milan_state_v3', 'divyajyoti_vivah_invite_v1', 'divyajyoti_vivah_photo_v1', 'divyajyoti_name_spellings_v1', 'divyajyoti_milan_look_v1'],
   },
   {
     id: 'studio',
