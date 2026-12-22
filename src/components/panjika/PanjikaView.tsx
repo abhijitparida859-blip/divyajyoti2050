@@ -64,6 +64,8 @@ import { ODIA_TRADITION, ODIA_TRADITION_NOTE } from '../../core/panjika/odiaTrad
 import { toClockLabel } from '../home/divineTime';
 import { PanjikaPullSheet } from './PanjikaPullSheet';
 import { ForYouTodayCard } from '../daily/ForYouTodayCard';
+import { SupportCard } from '../support/SupportCard';
+import { openSupport, supportReady } from '../../core/support/support';
 import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import { GitaVersePage, type GitaVerseText } from './GitaVersePage';
 import { PanjikaMoreGrid, type PanjikaDetailId, type PanjikaMoreId } from './PanjikaMoreGrid';
@@ -1667,6 +1669,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             <PanjikaMoreGrid language={language} onOpen={openMore} />
             {myRashiCard}
             {nextFestivalsCard}
+            {supportReady() && <SupportCard language={language} testId="panjika-support" onOpen={openSupport} />}
           </PanjikaPullSheet>
         )}
         {ownScreen && (
