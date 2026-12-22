@@ -1,6 +1,8 @@
 // Services menu (the "More" sheet): every service of the app as a picture tile, by topic.
 // Panchang tiles open the exact part of the Panchang page (core/ui/panjikaTarget.ts).
 import React, { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { supportReady } from '../../core/support/support';
 import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
 import type { Language } from '../../localization/i18n';
 import type { PanjikaTarget } from '../../core/ui/panjikaTarget';
@@ -18,7 +20,7 @@ export interface SevaItem {
   /** Opens this screen of the Calendar page. */
   calendarScreen?: CalendarTargetScreen;
   /** Opens over the current page instead of changing it. */
-  action?: 'compass' | 'print' | 'tithiYaad' | 'journey' | 'vivah';
+  action?: 'compass' | 'print' | 'tithiYaad' | 'journey' | 'vivah' | 'support';
 }
 export interface SevaGroup {
   id: string;
@@ -77,13 +79,23 @@ export const SEVA_GROUPS: readonly SevaGroup[] = [
   },
 ];
 
+/** Not one of the services: a quiet card under them, shown only once the owner's UPI ID is set. */
+export const SUPPORT_ITEM: SevaItem = {
+  icon: 'support',
+  tab: 'panjika',
+  action: 'support',
+  label: { or: 'ଆପ୍‌କୁ ସହଯୋଗ', hi: 'ऐप को सहयोग', en: 'Support the app' },
+};
+
 interface Props {
   language: Language;
   activeTab: NavTab;
   onOpen: (item: SevaItem) => void;
+  /** Shows the support card (default: when the owner's UPI ID is set). */
+  support?: boolean;
 }
 
-export const SevaMenu: React.FC<Props> = ({ language, activeTab, onOpen }) => {
+export const SevaMenu: React.FC<Props> = ({ language, activeTab, onOpen, support = supportReady() }) => {
   const [filter, setFilter] = useState<string>('all');
   const chips = [{ id: 'all', title: { or: 'ସବୁ', hi: 'सभी', en: 'All' } }, ...SEVA_GROUPS];
   return (
@@ -129,6 +141,25 @@ export const SevaMenu: React.FC<Props> = ({ language, activeTab, onOpen }) => {
           </div>
         </section>
       ))}
+      {support && filter === 'all' && (
+        <button
+          type="button"
+          data-testid="seva-support"
+          onClick={() => onOpen(SUPPORT_ITEM)}
+          className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface p-3 text-left shadow-sm cursor-pointer active:scale-[0.99]"
+        >
+          <span className="shrink-0 rounded-xl bg-[#fff1d6] p-1.5">
+            <SevaIcon id="support" className="w-9 h-9" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-bold leading-snug">{SUPPORT_ITEM.label[language]}</span>
+            <span className="block text-sm leading-snug text-dj-muted">
+              {language === 'or' ? 'ନିଜ ଇଚ୍ଛାରେ, ଯେତିକି ମନ' : language === 'hi' ? 'अपनी इच्छा से, जितना मन हो' : 'If you wish, any amount'}
+            </span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-dj-muted" aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 };
