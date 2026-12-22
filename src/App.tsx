@@ -475,10 +475,16 @@ const MainAppContent: React.FC = () => {
         <SmartBannerAd activeTab={activeTab} />
       </main>
 
-      {/* Unified Account, Family Vault, Pricing Store & Acharya Studio Modal */}
-      <AccountVaultModal onNavigateJataka={handleNavigateJataka} />
+      {/* Saved Kundalis, purchases, plans (when prices are on) and the way to Acharya Studio */}
+      <AccountVaultModal
+        onNavigateJataka={() => {
+          setSettingsOpen(false);
+          handleNavigateJataka();
+        }}
+        onLeave={() => setSettingsOpen(false)}
+      />
 
-      {/* Profile card (name, photo, sign-in) — opened from Settings → Edit */}
+      {/* My name and photo — opened from Settings */}
       <WelcomeOnboardingModal open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
 
       {/* Thumb navigation: Panchang · Calendar · Planner · Kundali · Services */}

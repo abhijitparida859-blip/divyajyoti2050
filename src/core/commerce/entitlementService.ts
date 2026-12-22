@@ -175,7 +175,7 @@ const OPEN_WELCOME_EVENT = 'dj:open-welcome-modal';
 
 let activeAccountCaptureHandler: AccountCaptureHandler | null = null;
 
-export type CommerceModalTab = 'plans' | 'vault' | 'acharya' | 'account' | 'about';
+export type CommerceModalTab = 'plans' | 'vault' | 'acharya' | 'account';
 
 export interface OpenCommerceModalDetail {
   tab?: CommerceModalTab;

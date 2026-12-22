@@ -1,39 +1,36 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlarmClock,
-  Bell,
+  Award,
   BookOpen,
   Box,
-  Check,
   ChevronRight,
   CloudUpload,
-  Crown,
+  FileText,
   HandHeart,
   Info,
   Languages,
-  LifeBuoy,
   LocateFixed,
   MapPin,
   Music,
   Palette,
-  Search,
+  ReceiptText,
   Sparkles,
   Star,
   Sunrise,
   Type,
   UserRound,
   Users,
-  X,
   ZoomIn,
 } from 'lucide-react';
 import { useI18n, type Language } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
-import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { APP_VERSION_NAME } from '../../core/appLinks';
-import { lastBackupAt } from '../../core/backup/googleDrive';
+import { BACKUP_EVENT, autoState } from '../../core/backup/autoBackup';
+import { driveBackupReady, lastBackupAt, quietBackupPossible } from '../../core/backup/googleDrive';
 import { crashReportsAvailable } from '../../core/crash/crashReports';
-import { dateKey, localDigits, shortDate } from '../../core/daily/dailyCommon';
+import { dailyPlace, dateKey, localDigits, shortDate } from '../../core/daily/dailyCommon';
 import { hasNativeReminders, morningTimeLabel } from '../../core/daily/dailyReminders';
 import { openSupport, supportReady } from '../../core/support/support';
 import { openTithiYaad } from '../../core/ui/dailyScreens';
@@ -42,27 +39,32 @@ import { CrashReportsSwitch } from './CrashReportsSwitch';
 import {
   LOCATION_CHANGED_EVENT,
   getSavedUserLocation,
+  isSavedLocationGuess,
   saveUserLocation,
 } from '../../core/geo/mobileLocationService';
-import { ODISHA_CITIES, type OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
-import { THEMES, TEXT_SIZES, THREE_D_QUALITIES, useAppearance } from '../../core/ui/appearance';
+import { ODISHA_CITIES, PAN_INDIA_PANCHANG_EDITIONS, type OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
+import { ODIA_TRADITION } from '../../core/panjika/odiaTradition';
+import { THEMES, THREE_D_QUALITIES, useAppearance } from '../../core/ui/appearance';
 import { requestAppTour } from '../../core/ui/appTour';
 import { saveLensSetting, useLensOn } from '../../core/ui/zoomLens';
 import { PAGE_TURN_SPEED_MAX, PAGE_TURN_SPEED_MIN, savePageTurn, usePageTurn } from '../../core/ui/pageTurn';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
-import { NOTIFICATION_SOUND_TITLE, SacredBellRingtoneModal } from '../common/SacredBellRingtoneModal';
-import { TwinkleStars } from '../common/TwinkleStars';
-import { playQuickHeaderBellChime } from '../../core/audio/sacredRingtoneEngine';
 import { FamilyDatesSwitch, MorningNoteSwitch, useReminderSettings } from '../daily/ReminderSwitches';
 import { ReminderPermissionCard } from '../daily/ReminderPermissionCard';
 import { DetailScreen } from '../ui/DetailScreen';
 import { AboutAppSheet } from './AboutAppSheet';
 import { BackupSheet } from './BackupSheet';
+import { BellPicker, NOTIFICATION_SOUND_TITLE } from './BellPicker';
 import { DeleteDataCard } from './DeleteDataCard';
 import { KeptOnPhone } from './KeptOnPhone';
 import { FeedbackSheet } from './FeedbackSheet';
+import { MorningNoteExample, MorningSun } from './MorningSun';
+import { isUnnamed } from './ProfileFace';
+import { SettingsHome } from './SettingsHome';
+import { SOURCES_TITLE, SourcesSheet } from './SourcesSheet';
+import { TextSizer, ThemeMirrors } from './ThemeMirror';
 import { TraditionPicker } from './TraditionPicker';
-import { SETTINGS_PAGES, searchSettings, type SettingId, type SettingsPageId, type Tri } from './settingsIndex';
+import { SETTINGS_PAGES, type SettingId, type SettingsPageId, type Tri } from './settingsIndex';
 
 export const LANGUAGE_OPTIONS: { id: Language; native: string }[] = [
   { id: 'hi', native: 'हिन्दी' },
@@ -121,25 +123,32 @@ const RowButton: React.FC<{ id: SettingId; icon: React.ReactNode; label: string;
   </button>
 );
 
-const PAGE_ICONS: Record<SettingsPageId, React.FC<{ className?: string }>> = {
-  place: MapPin,
-  look: Palette,
-  notify: Bell,
-  data: CloudUpload,
-  help: LifeBuoy,
-};
-
 interface SettingsSheetProps {
   open: boolean;
   onClose: () => void;
 }
 
-type Sheet = 'city' | 'gps' | 'bell' | 'about' | 'backup' | 'feedback' | null;
+type Sheet = 'city' | 'gps' | 'about' | 'backup' | 'feedback' | 'sources' | null;
+
+/** The state of the Drive backup in plain words; green only when a fresh copy really lies there. */
+function backupLine(language: Language, pick: (t: Tri) => string): { ok: boolean; title: string; note: string } {
+  const at = Date.parse(lastBackupAt() || '');
+  const date = Number.isNaN(at) ? '' : shortDate(language, dateKey(new Date(at)));
+  const auto = autoState();
+  const last = date ? pick({ or: `ଶେଷ ବ୍ୟାକଅପ୍ ${date}`, hi: `आख़िरी बैकअप ${date}`, en: `Last backup ${date}` }) : pick({ or: 'ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ବ୍ୟାକଅପ୍ ନାହିଁ', hi: 'अभी तक कोई बैकअप नहीं', en: 'No backup so far' });
+  if (!driveBackupReady()) return { ok: false, title: pick({ or: 'ସବୁ କିଛି ଏହି ଫୋନରେ', hi: 'सब कुछ इसी फ़ोन में', en: 'Everything is on this phone' }), note: pick({ or: 'ବ୍ୟାକଅପ୍ ଏହି ସଂସ୍କରଣରେ ନାହିଁ', hi: 'बैकअप इस संस्करण में नहीं है', en: 'This version has no backup' }) };
+  if (auto.on && quietBackupPossible()) {
+    if (auto.problem) return { ok: false, title: pick({ or: 'ବ୍ୟାକଅପ୍ ଅଟକିଛି', hi: 'बैकअप रुका हुआ है', en: 'The backup has stopped' }), note: last };
+    return { ok: Boolean(date), title: pick({ or: 'ବ୍ୟାକଅପ୍ ନିଜେ ନିଜେ ଚାଲୁ', hi: 'बैकअप अपने-आप चालू', en: 'Backup runs by itself' }), note: last };
+  }
+  if (date) return { ok: Date.now() - at < 30 * 86_400_000, title: pick({ or: 'ବ୍ୟାକଅପ୍ ନିଆଯାଇଛି', hi: 'बैकअप लिया हुआ है', en: 'A backup is kept' }), note: last };
+  return { ok: false, title: pick({ or: 'ବ୍ୟାକଅପ୍ ନିଆଯାଇନାହିଁ', hi: 'बैकअप नहीं लिया गया', en: 'No backup yet' }), note: pick({ or: 'ଫୋନ୍ ବଦଳାଇଲେ ଜିନିଷ ଫେରାଇବା ପାଇଁ', hi: 'फ़ोन बदलने पर चीज़ें वापस लाने के लिए', en: 'It brings your things back on a new phone' }) };
+}
 
 /**
- * Settings: one short screen with the profile, a search box and five cards; each card opens its own
- * page (settingsIndex.ts lists what is where). Windows such as Backup lie over the page, so closing
- * them returns to it.
+ * Settings: the first page (SettingsHome.tsx) under the sky of the user's place, and five pages of
+ * settings (settingsIndex.ts lists what is where). Windows such as Backup lie over the page, so
+ * closing them returns to it.
  */
 export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) => {
   const { language, setLanguage } = useI18n();
@@ -153,7 +162,6 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
   const [location, setLocation] = useState<OdishaCityLocation | null>(() => getSavedUserLocation());
   const [page, setPage] = useState<SettingsPageId | null>(null);
   const [focus, setFocus] = useState<SettingId | null>(null);
-  const [query, setQuery] = useState('');
   const [sheet, setSheet] = useState<Sheet>(null);
   const [, redraw] = useState(0);
 
@@ -165,13 +173,19 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
   }, []);
 
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const again = () => redraw((n) => n + 1);
+    window.addEventListener(BACKUP_EVENT, again);
+    return () => window.removeEventListener(BACKUP_EVENT, again);
+  }, []);
+
+  useEffect(() => {
     if (open) {
       setLocation(getSavedUserLocation());
       return;
     }
     setPage(null);
     setFocus(null);
-    setQuery('');
     setSheet(null);
   }, [open]);
 
@@ -198,41 +212,36 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
   const pickerGps = sheet === 'gps';
 
   const { account } = commerce;
-  const tier = entitlementService.getActiveTier();
-  const displayName =
-    account.isGuest && account.displayName === 'Guest'
-      ? pick({ or: 'ଅତିଥି', hi: 'अतिथि', en: 'Guest' })
-      : account.displayName;
+  const displayName = isUnnamed(account) ? pick({ or: 'ଏପର୍ଯ୍ୟନ୍ତ ଲେଖାଯାଇନାହିଁ', hi: 'अभी नहीं लिखा', en: 'Not written yet' }) : account.displayName;
 
   const chip = (active: boolean) =>
     `min-h-[3rem] rounded-xl border px-2 py-2 text-base cursor-pointer active:scale-[0.98] transition-colors ${
       active ? 'border-dj-accent bg-dj-accent/15 text-dj-text font-semibold' : 'border-dj-line bg-dj-bg text-dj-text hover:bg-dj-surface-2'
     }`;
 
-  const city = location ? cityLabel(location, language) : '';
+  const chosen = open && location && !isSavedLocationGuess() ? location : null;
+  const city = cityLabel(chosen, language);
   const theme = THEMES.find((t) => t.id === appearance.theme) || THEMES[0];
-  const size = TEXT_SIZES.find((t) => t.id === appearance.textSize) || TEXT_SIZES[1];
   const native = hasNativeReminders();
-  const backupAt = open ? lastBackupAt() : null;
-  const backupDate = backupAt && !Number.isNaN(Date.parse(backupAt)) ? shortDate(language, dateKey(new Date(backupAt))) : '';
+  const backup = open ? backupLine(language, pick) : { ok: false, title: '', note: '' };
+  const where = chosen ? dailyPlace() : null;
+  const edition = PAN_INDIA_PANCHANG_EDITIONS.find((e) => e.id === where?.editionId);
+  const tradition = !where ? '' : where.stateEn === 'Odisha' ? ODIA_TRADITION[language] : edition ? pick({ or: edition.nameOr, hi: edition.nameHi, en: edition.nameEn }) : city;
   const crashReports = crashReportsAvailable();
 
   /** The live line of a card: what is set now. */
   const facts: Record<SettingsPageId, string> = {
-    place: `${LANGUAGE_OPTIONS.find((l) => l.id === language)?.native ?? ''} · ${city || pick({ or: 'ସହର ବାଛନ୍ତୁ', hi: 'शहर चुनें', en: 'Choose a city' })}`,
-    look: `${pick(theme.label)} · ${pick(size.label)}`,
+    place: tradition || pick({ or: 'ସହର ବାଛନ୍ତୁ', hi: 'शहर चुनें', en: 'Choose a city' }),
+    look: pick({ or: `${localDigits('or', String(THEMES.length))}ଟି ରଙ୍ଗ`, hi: `${localDigits('hi', String(THEMES.length))} रंग`, en: `${THEMES.length} colours` }),
     notify: !native
       ? pick({ or: 'Android ଆପରେ ଚାଲେ', hi: 'Android ऐप में चलती हैं', en: 'Work in the Android app' })
       : reminders.morning
         ? morningTimeLabel(language, reminders.morningTime)
         : pick({ or: 'ସକାଳର ସୂଚନା ବନ୍ଦ', hi: 'सुबह की सूचना बंद', en: 'Morning note off' }),
-    data: backupDate
-      ? pick({ or: `ବ୍ୟାକଅପ୍ ${backupDate}`, hi: `बैकअप ${backupDate}`, en: `Backup ${backupDate}` })
-      : pick({ or: 'ବ୍ୟାକଅପ୍ ହୋଇନାହିଁ', hi: 'बैकअप नहीं हुआ', en: 'No backup yet' }),
-    help: pick({ or: `ସଂସ୍କରଣ ${localDigits('or', APP_VERSION_NAME)}`, hi: `संस्करण ${localDigits('hi', APP_VERSION_NAME)}`, en: `Version ${APP_VERSION_NAME}` }),
+    data: backup.note,
+    help: pick({ or: 'ଗାଇଡ୍, ମତାମତ', hi: 'गाइड, सुझाव', en: 'Guide, feedback' }),
   };
-
-  const hits = searchSettings(query).filter((h) => h.id !== 'crash' || crashReports);
+  const version = pick({ or: `ସଂସ୍କରଣ ${localDigits('or', APP_VERSION_NAME)}`, hi: `संस्करण ${localDigits('hi', APP_VERSION_NAME)}`, en: `Version ${APP_VERSION_NAME}` });
 
   const pages: Record<SettingsPageId, () => React.ReactNode> = {
     place: () => (
@@ -288,7 +297,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
         </Section>
 
         <Section id="tradition" focus={focus} icon={<BookOpen className="h-5 w-5" />} title={pick({ or: 'ପଞ୍ଚାଙ୍ଗ ପଦ୍ଧତି', hi: 'पंचांग पद्धति', en: 'Panchang tradition' })}>
-          <TraditionPicker language={language} onPicked={() => redraw((n) => n + 1)} />
+          <TraditionPicker language={language} onPicked={() => redraw((n) => n + 1)} onChooseCity={() => setSheet('city')} />
         </Section>
       </>
     ),
@@ -296,60 +305,11 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
     look: () => (
       <>
         <Section id="theme" focus={focus} icon={<Palette className="h-5 w-5" />} title={pick({ or: 'ରଙ୍ଗ', hi: 'रंग', en: 'Colour theme' })} now={pick(theme.label)}>
-          {(['light', 'dark'] as const).map((mode) => (
-            <div key={mode}>
-              <p className="mb-1.5 text-xs text-dj-muted">{mode === 'light' ? pick({ or: 'ହାଲୁକା ରଙ୍ଗ', hi: 'हल्के रंग', en: 'Light' }) : pick({ or: 'ଗାଢ଼ ରଙ୍ଗ', hi: 'गहरे रंग', en: 'Dark' })}</p>
-              <div className="grid max-w-sm grid-cols-5 gap-2">
-                {THEMES.filter((t) => t.mode === mode).map((th) => {
-                  const active = appearance.theme === th.id;
-                  return (
-                    <button
-                      key={th.id}
-                      type="button"
-                      data-testid={`settings-theme-${th.id}`}
-                      aria-pressed={active}
-                      aria-label={pick(th.label)}
-                      title={pick(th.label)}
-                      onClick={() => setAppearance({ theme: th.id })}
-                      className={`grid aspect-square min-h-[44px] w-full cursor-pointer place-items-center rounded-full border-2 p-0.5 active:scale-95 ${active ? 'border-dj-accent' : 'border-dj-line'}`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="grid h-full w-full place-items-center rounded-full shadow-inner"
-                        style={{ background: `linear-gradient(135deg, ${th.swatch.bg} 0 52%, ${th.swatch.accent} 52% 100%)` }}
-                      >
-                        {active && (
-                          <span className="grid h-6 w-6 place-items-center rounded-full bg-dj-accent text-dj-on-accent">
-                            <Check className="h-4 w-4" />
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+          <ThemeMirrors />
         </Section>
 
-        <Section id="text" focus={focus} icon={<Type className="h-5 w-5" />} title={pick({ or: 'ଅକ୍ଷର ଆକାର', hi: 'अक्षर का आकार', en: 'Text size' })} now={pick(size.label)}>
-          <div className="grid grid-cols-4 gap-2">
-            {TEXT_SIZES.map((ts) => (
-              <button
-                key={ts.id}
-                type="button"
-                data-testid={`settings-text-${ts.id}`}
-                aria-pressed={appearance.textSize === ts.id}
-                aria-label={pick(ts.label)}
-                onClick={() => setAppearance({ textSize: ts.id })}
-                className={`grid place-items-center ${chip(appearance.textSize === ts.id)}`}
-              >
-                <span aria-hidden="true" style={{ fontSize: `${Math.round(20 * ts.scale * ts.scale)}px` }} className="font-semibold leading-none">
-                  {language === 'or' ? 'ଅ' : language === 'hi' ? 'अ' : 'A'}
-                </span>
-              </button>
-            ))}
-          </div>
+        <Section id="text" focus={focus} icon={<Type className="h-5 w-5" />} title={pick({ or: 'ଅକ୍ଷର ଆକାର', hi: 'अक्षर का आकार', en: 'Text size' })}>
+          <TextSizer />
           <p className="text-sm leading-snug text-dj-muted">
             {pick({ or: 'ପୂରା ଆପର ଅକ୍ଷର ଏହି ଆକାରରେ ବଦଳେ।', hi: 'पूरे ऐप के अक्षर इसी आकार में बदलते हैं।', en: 'The letters of the whole app change to this size.' })}
           </p>
@@ -469,7 +429,13 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
               en: 'The Tithi of the day, its vrat or festival and a ready greeting.',
             })}
           </p>
-          <MorningNoteSwitch testId="settings-morning" />
+          <MorningNoteSwitch testId="settings-morning" noTimes />
+          {reminders.morning && (
+            <>
+              <MorningSun />
+              <MorningNoteExample />
+            </>
+          )}
         </Section>
         <Section id="family" focus={focus} icon={<Users className="h-5 w-5" />} title={pick({ or: 'ପରିବାରର ତିଥି', hi: 'परिवार की तिथियाँ', en: 'Family Tithi dates' })}>
           <FamilyDatesSwitch testId="settings-family-dates" />
@@ -491,17 +457,14 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
             }, 50);
           }}
         />
-        <RowButton
-          id="sound"
-          focus={focus}
-          icon={<Music className="h-6 w-6" />}
-          label={pick(NOTIFICATION_SOUND_TITLE)}
-          testId="settings-bell-btn"
-          onClick={() => {
-            playQuickHeaderBellChime();
-            setSheet('bell');
-          }}
-        />
+        <Section id="sound" focus={focus} icon={<Music className="h-5 w-5" />} title={pick(NOTIFICATION_SOUND_TITLE)}>
+          <p className="text-sm leading-snug text-dj-muted">
+            {native
+              ? pick({ or: 'ଛୁଇଁଲେ ଶୁଣାଯିବ। ସକାଳ ଓ ପରିବାର ସୂଚନା ଏହି ଧ୍ୱନିରେ ବାଜିବ।', hi: 'छूते ही सुनें। सुबह और परिवार की सूचना इसी ध्वनि से बजेगी।', en: 'Tap to hear it. The morning and family notes ring with this sound.' })
+              : pick({ or: 'ଛୁଇଁଲେ ଶୁଣାଯିବ। Android ଆପରେ ସୂଚନା ଏହି ଧ୍ୱନିରେ ବାଜେ।', hi: 'छूते ही सुनें। Android ऐप में सूचना इसी ध्वनि से बजती है।', en: 'Tap to hear it. In the Android app the notes ring with this sound.' })}
+          </p>
+          <BellPicker language={language} />
+        </Section>
       </>
     ),
 
@@ -518,27 +481,44 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
         <RowButton
           id="vault"
           focus={focus}
-          icon={<Crown className="h-6 w-6" />}
-          label={
-            isAppAllFree()
-              ? pick({ or: 'ମୋ ଖାତା ଓ ସେଭ୍ କୁଣ୍ଡଳୀ', hi: 'मेरा खाता व सहेजी कुण्डलियाँ', en: 'My account and saved Kundalis' })
-              : pick({ or: 'PRO ଓ ମୋ ଆକାଉଣ୍ଟ', hi: 'PRO व मेरा खाता', en: 'PRO and my account' })
+          testId="settings-vault-btn"
+          icon={<Users className="h-6 w-6" />}
+          label={pick({ or: 'ମୋ କୁଣ୍ଡଳୀ', hi: 'मेरी कुण्डलियाँ', en: 'My Kundalis' })}
+          note={
+            commerce.vault.length
+              ? pick({ or: `${localDigits('or', String(commerce.vault.length))}ଟି ସେଭ୍ ଅଛି`, hi: `${localDigits('hi', String(commerce.vault.length))} सहेजी हुई`, en: `${commerce.vault.length} saved` })
+              : pick({ or: 'ଏପର୍ଯ୍ୟନ୍ତ କିଛି ସେଭ୍ ନାହିଁ', hi: 'अभी कोई सहेजी नहीं है', en: 'None saved yet' })
           }
-          onClick={() => {
-            onClose();
-            entitlementService.openModal({ tab: tier === 'free' && !isAppAllFree() ? 'plans' : 'vault' });
-          }}
+          onClick={() => entitlementService.openModal({ tab: 'vault' })}
         />
         <RowButton
           id="backup"
           focus={focus}
           icon={<CloudUpload className="h-6 w-6" />}
           label={pick({ or: 'ବ୍ୟାକଅପ୍ (Google Drive)', hi: 'बैकअप (Google Drive)', en: 'Backup (Google Drive)' })}
-          note={facts.data}
+          note={`${backup.title} · ${backup.note}`}
           testId="settings-backup-btn"
           onClick={() => setSheet('backup')}
         />
         <KeptOnPhone language={language} />
+        <RowButton
+          id="purchases"
+          focus={focus}
+          testId="settings-purchases-btn"
+          icon={<ReceiptText className="h-6 w-6" />}
+          label={pick({ or: 'ମୋ କ୍ରୟ ଓ ବନ୍ଧୁ', hi: 'मेरी ख़रीद और दोस्त', en: 'Purchases and friends' })}
+          note={pick({ or: 'Google Play କ୍ରୟ ଫେରାନ୍ତୁ, ଆପର ଲିଙ୍କ୍ ପଠାନ୍ତୁ', hi: 'Google Play की ख़रीद वापस लाएँ, ऐप का लिंक भेजें', en: 'Restore Google Play purchases, send the app link' })}
+          onClick={() => entitlementService.openModal({ tab: 'account' })}
+        />
+        <RowButton
+          id="acharya"
+          focus={focus}
+          testId="settings-acharya-btn"
+          icon={<Award className="h-6 w-6" />}
+          label={pick({ or: 'ଆଚାର୍ଯ୍ୟ ଷ୍ଟୁଡିଓ', hi: 'आचार्य स्टूडियो', en: 'Acharya Studio' })}
+          note={pick({ or: 'ପଣ୍ଡିତଙ୍କ ପାଇଁ: ମିଳନ PDF ରେ ନିଜ ନାମ', hi: 'पंडित जी के लिए: मिलान PDF में अपना नाम', en: 'For priests: your own name in the matching PDF' })}
+          onClick={() => entitlementService.openModal({ tab: 'acharya' })}
+        />
         <div data-setting="delete" className={`rounded-2xl border bg-dj-surface px-4 py-3 ${focus === 'delete' ? 'border-dj-accent ring-2 ring-dj-accent/60' : 'border-dj-line'}`}>
           <DeleteDataCard language={language} onBackup={() => setSheet('backup')} />
         </div>
@@ -587,9 +567,10 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           icon={<Info className="h-6 w-6" />}
           testId="settings-about-btn"
           label={pick({ or: 'ଆପ୍ ବିଷୟରେ ଓ ସୂଚନା', hi: 'ऐप के बारे में व सूचना', en: 'About the app and notes' })}
-          note={facts.help}
+          note={version}
           onClick={() => setSheet('about')}
         />
+        <RowButton id="sources" focus={focus} icon={<FileText className="h-6 w-6" />} testId="settings-sources-btn" label={pick(SOURCES_TITLE)} onClick={() => setSheet('sources')} />
       </>
     ),
   };
@@ -599,116 +580,20 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
 
   return (
     <>
-      <DetailScreen
-        language={language}
-        title={pick({ or: 'ସେଟିଂସ୍', hi: 'सेटिंग्स', en: 'Settings' })}
+      <SettingsHome
+        account={account}
+        city={city}
+        languages={LANGUAGE_OPTIONS}
+        facts={facts}
+        backup={backup}
+        hidden={new Set<SettingId>(crashReports ? [] : ['crash'])}
+        covered={sheet !== null || page !== null}
+        onProfile={() => entitlementService.openWelcomeModal()}
+        onOpen={(id, setting) => openPage(id, setting ?? null)}
         onClose={() => {
           if (!sheet && !page) onClose();
         }}
-        testId="dj-settings-sheet"
-      >
-        {/* Profile */}
-        <button
-          type="button"
-          data-testid="settings-profile"
-          onClick={() => entitlementService.openWelcomeModal()}
-          className="dj-gloss dj-gloss-still flex w-full cursor-pointer items-center gap-3 rounded-3xl border border-dj-line bg-dj-surface p-4 text-left shadow-sm"
-        >
-          <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-dj-accent/60 bg-dj-accent/15 text-dj-accent">
-            {account.photoDataUrl ? <img src={account.photoDataUrl} alt="" className="h-full w-full object-cover" /> : <UserRound className="h-7 w-7" aria-hidden="true" />}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1 text-lg font-bold">
-              <span className="truncate">{displayName}</span>
-              <TwinkleStars seed={11} />
-            </span>
-            <span className="block text-sm text-dj-muted">
-              {isAppAllFree()
-                ? pick({ or: 'ଏବେ ସବୁ ମାଗଣା', hi: 'अभी सब कुछ मुफ़्त', en: 'Everything is free for now' })
-                : tier === 'free' ? pick({ or: 'ମାଗଣା ପ୍ଲାନ୍', hi: 'फ्री प्लान', en: 'Free plan' }) : tier === 'pro' ? 'PRO' : 'Acharya PRO'}
-            </span>
-          </span>
-          <span className="shrink-0 text-sm font-semibold text-dj-accent">{pick({ or: 'ବଦଳାନ୍ତୁ', hi: 'बदलें', en: 'Edit' })}</span>
-        </button>
-
-        {/* Search */}
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-dj-muted" aria-hidden="true" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            data-testid="settings-search"
-            enterKeyHint="search"
-            autoComplete="off"
-            placeholder={pick({ or: 'ସେଟିଂ ଖୋଜନ୍ତୁ', hi: 'सेटिंग खोजें', en: 'Find a setting' })}
-            aria-label={pick({ or: 'ସେଟିଂ ଖୋଜନ୍ତୁ', hi: 'सेटिंग खोजें', en: 'Find a setting' })}
-            className="min-h-[3rem] w-full rounded-2xl border border-dj-line bg-dj-surface pl-11 pr-12 text-base text-dj-text outline-none placeholder:text-dj-muted focus:border-dj-accent"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              aria-label={pick({ or: 'ଲିଭାନ୍ତୁ', hi: 'साफ़ करें', en: 'Clear' })}
-              className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-dj-muted"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-
-        {query.trim() ? (
-          <div data-testid="settings-hits" className="space-y-2">
-            {hits.map((h) => (
-              <button
-                key={h.id}
-                type="button"
-                data-testid={`settings-hit-${h.id}`}
-                onClick={() => openPage(h.page, h.id)}
-                className="dj-3d-press flex min-h-[3.5rem] w-full cursor-pointer items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-4 py-2.5 text-left"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-base font-medium leading-snug">{pick(h.label)}</span>
-                  <span className="block text-sm text-dj-muted">{pick(SETTINGS_PAGES.find((p) => p.id === h.page)!.title)}</span>
-                </span>
-                <ChevronRight className="h-5 w-5 shrink-0 text-dj-muted" aria-hidden="true" />
-              </button>
-            ))}
-            {!hits.length && (
-              <p className="rounded-2xl bg-dj-surface-2 p-4 text-center text-sm text-dj-muted">
-                {pick({ or: 'ଏପରି ସେଟିଂ ମିଳିଲା ନାହିଁ।', hi: 'ऐसी कोई सेटिंग नहीं मिली।', en: 'No such setting found.' })}
-              </p>
-            )}
-          </div>
-        ) : (
-          <div data-testid="settings-cards" className="grid grid-cols-2 gap-2.5">
-            {SETTINGS_PAGES.map((p) => {
-              const Icon = PAGE_ICONS[p.id];
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  data-testid={`settings-card-${p.id}`}
-                  onClick={() => openPage(p.id)}
-                  className={`dj-hub-card dj-tone-${p.tone} dj-3d-press relative flex min-w-0 cursor-pointer gap-x-3 overflow-hidden rounded-3xl border p-3.5 text-left shadow-md ${
-                    p.id === 'place' ? 'col-span-2 items-center' : 'min-h-[8.5rem] flex-col'
-                  }`}
-                >
-                  <span className={`dj-3d-tile dj-tone-tile-${p.tone} grid h-12 w-12 shrink-0 place-items-center rounded-2xl`}>
-                    <Icon className="h-6 w-6" />
-                  </span>
-                  <span className={`block min-w-0 ${p.id === 'place' ? 'flex-1' : 'mt-2.5'}`}>
-                    <span className="block text-base font-bold leading-tight text-dj-text">{pick(p.title)}</span>
-                    <span data-testid={`settings-fact-${p.id}`} className="dj-tone-text mt-1 block text-sm font-semibold leading-snug">
-                      {facts[p.id]}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </DetailScreen>
+      />
 
       {shown && (
         <DetailScreen
@@ -741,7 +626,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
       <AboutAppSheet open={sheet === 'about'} onClose={closeSheet} />
       <BackupSheet open={sheet === 'backup'} onClose={closeSheet} />
       <FeedbackSheet open={sheet === 'feedback'} onClose={closeSheet} />
-      <SacredBellRingtoneModal open={sheet === 'bell'} onClose={closeSheet} />
+      <SourcesSheet open={sheet === 'sources'} onClose={closeSheet} />
     </>
   );
 };

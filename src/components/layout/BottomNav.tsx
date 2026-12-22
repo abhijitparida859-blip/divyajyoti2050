@@ -200,9 +200,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
             <Crown className="w-6 h-6 text-dj-accent shrink-0" />
             <span className="flex-1 text-base font-medium">
               {isAppAllFree()
-                ? pick({ or: 'ମୋ ଆକାଉଣ୍ଟ ଓ ପରିବାର ଭଲ୍ଟ', hi: 'मेरा खाता व परिवार वॉल्ट', en: 'My account and family vault' })
+                ? pick({ or: 'ମୋ କୁଣ୍ଡଳୀ ଓ ଖାତା', hi: 'मेरी कुण्डलियाँ और खाता', en: 'My Kundalis and account' })
                 : isPaid
-                ? pick({ or: 'ମୋ ପ୍ଲାନ୍ ଓ ପରିବାର ଭଲ୍ଟ', hi: 'मेरा प्लान व परिवार वॉल्ट', en: 'My plan and family vault' })
+                ? pick({ or: 'ମୋ ପ୍ଲାନ୍ ଓ କୁଣ୍ଡଳୀ', hi: 'मेरा प्लान और कुण्डलियाँ', en: 'My plan and Kundalis' })
                 : pick({ or: 'PRO — ବିଜ୍ଞାପନ ମୁକ୍ତ', hi: 'PRO — विज्ञापन मुक्त', en: 'PRO — ad-free' })}
             </span>
             <ChevronRight className="w-5 h-5 text-dj-muted shrink-0" />
