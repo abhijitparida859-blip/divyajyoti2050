@@ -17,7 +17,7 @@ import {
   savePrimaryDailyProfile,
   shouldFireTodayNotification,
 } from '../core/jataka/daily_horoscope_service';
-import { playRingtone, RINGTONE_CATALOG } from '../core/audio/daily_ringtone_synth';
+import { rashifalReminders } from '../core/daily/dailyReminders';
 import { I18nProvider } from '../localization/i18n';
 import { KundaliPrintView, PrintChartStyle } from '../components/jataka/KundaliPrintView';
 import { PrintControls } from '../components/jataka/PrintControls';
@@ -42,7 +42,7 @@ function stripTags(html: string): string {
   return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-describe('Jataka Daily Rashifala, 10 Ringtones, Tajika Year & 3-Edition PDF Audit', () => {
+describe('Jataka Daily Rashifala, Tajika Year & 3-Edition PDF Audit', () => {
   beforeEach(() => {
     installMemoryStorage();
   });
@@ -94,15 +94,19 @@ describe('Jataka Daily Rashifala, 10 Ringtones, Tajika Year & 3-Edition PDF Audi
     });
   });
 
-  it('provides 10 distinct modern trilingual ringtones & executes playRingtone safely in SSR/Node', async () => {
-    expect(RINGTONE_CATALOG.length).toBe(10);
-    const ids = new Set(RINGTONE_CATALOG.map(r => r.id));
-    expect(ids.size).toBe(10);
-    RINGTONE_CATALOG.forEach(r => {
-      expect(/[\u0B00-\u0B7F]/.test(r.title.or)).toBe(true);
-      expect(/[\u0900-\u097F]/.test(r.title.hi)).toBe(true);
-    });
-    await expect(playRingtone(RINGTONE_CATALOG[0].id)).resolves.toBeUndefined();
+  it('plans the daily Rashifal for the phone, only when it is on and a Kundali is saved', () => {
+    const now = new Date(2026, 11, 23, 8, 0, 0);
+    saveDailyNotifPrefs({ ...DEFAULT_NOTIF_PREFS, enabled: true, timeHHMM: '07:00' });
+    expect(rashifalReminders('hi', now)).toEqual([]);
+    savePrimaryDailyProfile({ nativeName: 'Asha', dob: '1998-08-15', tob: '06:30', gender: 'female', locId: 'puri', locName: 'Puri', lat: 19.8135, lon: 85.8312, tz: 5.5, savedAt: '2026-12-23' });
+    const list = rashifalReminders('hi', now);
+    expect(list).toHaveLength(14);
+    expect(new Date(list[0].at)).toEqual(new Date(2026, 11, 24, 7, 0, 0));
+    expect(new Set(list.map((r) => r.body)).size).toBeGreaterThan(3); // each day has its own words
+    for (const r of list) expect(/[\u0900-\u097F]/.test(r.title) && !/undefined|NaN/.test(r.title + r.body)).toBe(true);
+    saveDailyNotifPrefs({ ...DEFAULT_NOTIF_PREFS, enabled: false });
+    expect(rashifalReminders('hi', now)).toEqual([]);
+    clearPrimaryDailyProfile();
   });
 
   it('persists Primary Daily Profile, notification alarm schedule & builds 7-day DailyDestinyBriefing', () => {

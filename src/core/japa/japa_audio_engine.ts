@@ -29,6 +29,9 @@ export class JapaAudioEngine {
   private target = 108;
   private count = 0;
   private playing = false;
+  /** 'timeupdate' comes only about four times a second: up to a quarter second of the next words was
+   *  heard before each repeat. The end is therefore looked at every 40 ms as well. */
+  private watch: ReturnType<typeof setInterval> | null = null;
 
   constructor(cb: JapaEngineCallbacks) {
     this.cb = cb;
@@ -81,6 +84,7 @@ export class JapaAudioEngine {
     try {
       await audio.play();
       this.playing = true;
+      if (this.watch === null) this.watch = setInterval(this.handleTimeUpdate, 40);
       return true;
     } catch (err) {
       console.warn('Japa audio play() failed:', err);
@@ -151,6 +155,8 @@ export class JapaAudioEngine {
   /** Stop + cleanup (silent=true keeps from firing onStop). */
   stop(silent = false) {
     this.playing = false;
+    if (this.watch !== null) clearInterval(this.watch);
+    this.watch = null;
     if (this.audio) {
       this.audio.removeEventListener('timeupdate', this.handleTimeUpdate);
       this.audio.removeEventListener('ended', this.handleEnded);

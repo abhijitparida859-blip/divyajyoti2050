@@ -15,12 +15,12 @@ const DEVANAGARI = /[ऀ-ॣ०-ॿ]/;
 const mod12 = (n: number) => ((n % 12) + 12) % 12;
 
 describe('DivyaJyoti Originals — the app’s own music', () => {
-  it('1. six original tunes join the 25 recorded tracks, named in Odia, Hindi and English', () => {
-    expect(ORIGINAL_TRACK_DEFS.length).toBe(6);
+  it('1. eight original tunes join the 25 recorded tracks, named in Odia, Hindi and English', () => {
+    expect(ORIGINAL_TRACK_DEFS.length).toBe(8);
     expect(ROYAL_MUSIC_TRACKS.length).toBe(25);
-    expect(STUDIO_MUSIC_TRACKS.length).toBe(31);
-    expect(STUDIO_MUSIC_TRACKS.slice(0, 6).every((t) => t.category === 'original')).toBe(true);
-    expect(new Set(STUDIO_MUSIC_TRACKS.map((t) => t.id)).size).toBe(31);
+    expect(STUDIO_MUSIC_TRACKS.length).toBe(33);
+    expect(STUDIO_MUSIC_TRACKS.slice(0, 8).every((t) => t.category === 'original')).toBe(true);
+    expect(new Set(STUDIO_MUSIC_TRACKS.map((t) => t.id)).size).toBe(33);
     expect(MUSIC_CATEGORIES.map((c) => c.id)).toContain('original');
     for (const t of [...ORIGINAL_MUSIC_TRACKS, ...MUSIC_CATEGORIES.map((c) => ({ name: c.label, moodTag: c.label }))]) {
       for (const txt of [t.name, t.moodTag]) {
@@ -67,7 +67,7 @@ describe('DivyaJyoti Originals — the app’s own music', () => {
     expect(() => parseMelody('S X:1')).toThrow();
   });
 
-  it('3. renders clean, even, seamless audio for all six tunes', { timeout: 120_000 }, async () => {
+  it('3. renders clean, even, seamless audio for all eight tunes', { timeout: 120_000 }, async () => {
     for (const def of ORIGINAL_TRACK_DEFS) {
       const r = await renderOriginalTrack(def);
       expect(r.sampleRate).toBe(ORIGINAL_SAMPLE_RATE);

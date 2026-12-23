@@ -5,16 +5,20 @@
 //  bell or a quick chime of two or three bells, about a second or two long.
 //  Music (the ringtone tunes, the DivyaJyoti Originals) and the user's own audio
 //  files are no longer offered here; alarm tones stay in the Planner's alarm.
-//  Every sound is struck live by the Web Audio synthesiser (meditation_synthesizer.ts):
-//  no recording made by anyone else is bundled, so nothing here needs a licence note.
+//  Every bell is made by the app itself (soundKit.ts); the same bells ring in the Android
+//  notification (scripts/build_notification_sounds.ts writes them from this very list).
+//  No recording made by anyone else is bundled, so nothing here needs a licence note.
 // ============================================================================
 
-import { audioSynth } from './meditation_synthesizer';
+import { renderBells, type BellKind, type KitSound } from './soundKit';
+import { playKit, type Playing } from './soundPlayer';
 import type { TriText } from './originalMusicScore';
 import { deleteCustomAudio } from '../japa/custom_audio_storage';
 
 export interface NotificationSoundItem {
   id: string;
+  /** What is struck: a temple bell, a puja hand bell or a glass chime. */
+  bell: BellKind;
   /** Pitches of the bells, struck one after the other `gapMs` apart. */
   strikes: readonly number[];
   gapMs: number;
@@ -46,6 +50,7 @@ export const RINGTONE_MADE_BY: TriText = {
 export const SACRED_RINGTONE_CATALOG: readonly NotificationSoundItem[] = [
   {
     id: 'temple_bell_432',
+    bell: 'ghanta',
     strikes: [432],
     gapMs: 0,
     name: { or: 'ମନ୍ଦିରର ପିତ୍ତଳ ଘଣ୍ଟି', hi: 'मंदिर की पीतल घंटी', en: 'Brass temple bell' },
@@ -53,35 +58,40 @@ export const SACRED_RINGTONE_CATALOG: readonly NotificationSoundItem[] = [
   },
   {
     id: 'temple_bell_528',
-    strikes: [528],
+    bell: 'ghanti',
+    strikes: [1175],
     gapMs: 0,
     name: { or: 'ପୂଜାର ଛୋଟ ଘଣ୍ଟି', hi: 'पूजा की छोटी घंटी', en: 'Small puja bell' },
     moodTag: { or: 'ଟିକିଏ ଉଚ୍ଚ, ମିଠା ଟଣ୍', hi: 'ऊँची, मीठी टन', en: 'Higher, sweet ring' },
   },
   {
     id: 'aarti_twin_bell',
-    strikes: [432, 639],
+    bell: 'ghanti',
+    strikes: [880, 1320],
     gapMs: 240,
     name: { or: 'ଆଳତିର ଯୁଗଳ ଘଣ୍ଟି', hi: 'आरती की दो घंटियाँ', en: 'Aarti twin bells' },
     moodTag: { or: 'ଦୁଇଟି ଘଣ୍ଟି, ଗୋଟିଏ ପରେ ଗୋଟିଏ', hi: 'दो घंटियाँ, एक के बाद एक', en: 'Two bells, one after the other' },
   },
   {
     id: 'notify_ding',
-    strikes: [792],
+    bell: 'ting',
+    strikes: [1568],
     gapMs: 0,
     name: { or: 'ଛୋଟ ଟିଙ୍ଗ୍', hi: 'हल्की टिंग', en: 'Light ding' },
     moodTag: { or: 'ଗୋଟିଏ ଉଚ୍ଚ, ହାଲୁକା ଟଣ୍', hi: 'एक ऊँची, हल्की टन', en: 'One high, light ring' },
   },
   {
     id: 'notify_two_tone',
-    strikes: [528, 792],
+    bell: 'ting',
+    strikes: [1047, 1568],
     gapMs: 150,
     name: { or: 'ଦୁଇ ସ୍ୱରର ଟିଙ୍ଗ୍', hi: 'दो सुर की टिंग', en: 'Two-note chime' },
     moodTag: { or: 'ତଳୁ ଉପରକୁ ଦୁଇ ସ୍ୱର', hi: 'नीचे से ऊपर दो सुर', en: 'Two notes going up' },
   },
   {
     id: 'notify_three_tone',
-    strikes: [432, 528, 648],
+    bell: 'ghanti',
+    strikes: [1047, 1319, 1568],
     gapMs: 140,
     name: { or: 'ତିନି ଘଣ୍ଟିର ଝଣ୍ଟ', hi: 'तीन घंटियों की झंकार', en: 'Three-bell chime' },
     moodTag: { or: 'ତିନି ଛୋଟ ଘଣ୍ଟି, ଶୀଘ୍ର', hi: 'तीन छोटी घंटियाँ, झट से', en: 'Three quick little bells' },
@@ -173,40 +183,34 @@ export function forgetOldCustomRingtone(): void {
   deleteCustomAudio(OLD_CUSTOM_AUDIO_KEY).catch(() => undefined);
 }
 
+/** The sound itself, for the app and for the Android notification alike. */
+export const renderNotificationSound = (item: NotificationSoundItem): KitSound =>
+  renderBells(item.bell, item.strikes, item.gapMs, 3.5, -14);
+
 // ── Playback ────────────────────────────────────────────────────────────────
 
-let strikeTimers: ReturnType<typeof setTimeout>[] = [];
+let ringing: Playing | null = null;
 let endTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function stopRingtonePreview(): void {
-  strikeTimers.forEach(clearTimeout);
-  strikeTimers = [];
+  ringing?.stop(0.12);
+  ringing = null;
   if (endTimer) clearTimeout(endTimer);
   endTimer = null;
-}
-
-function strike(item: NotificationSoundItem): void {
-  item.strikes.forEach((hz, i) => {
-    if (i === 0) audioSynth.playTempleChime(hz);
-    else strikeTimers.push(setTimeout(() => audioSynth.playTempleChime(hz), i * item.gapMs));
-  });
 }
 
 /** Plays the sound once, like a notification; onEnded when it has faded. Must start inside a tap. */
 export function startRingtonePreview(toneId: string, options?: { onEnded?: () => void }): boolean {
   stopRingtonePreview();
-  try {
-    const item = getRingtoneById(toneId);
-    strike(item);
-    endTimer = setTimeout(() => {
-      stopRingtonePreview();
-      options?.onEnded?.();
-    }, notificationSoundLengthMs(item));
-    return true;
-  } catch {
-    stopRingtonePreview();
-    return false;
-  }
+  const item = getRingtoneById(toneId);
+  ringing = playKit(`bell-${item.id}`, () => renderNotificationSound(item));
+  if (!ringing) return false;
+  endTimer = setTimeout(() => {
+    ringing = null;
+    endTimer = null;
+    options?.onEnded?.();
+  }, notificationSoundLengthMs(item));
+  return true;
 }
 
 /**

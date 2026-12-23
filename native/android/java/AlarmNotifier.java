@@ -149,14 +149,16 @@ final class AlarmNotifier {
         }
     }
 
-    /** Reminders: one channel for each sound ("dj_reminders_v1" of older versions had the phone's own). */
-    static final String REMINDER_CHANNEL = "dj_reminders_v1";
+    /** Reminders: one channel for each sound. Android fixes a channel's sound for good, so new bells need a new number here. */
+    static final String REMINDER_CHANNEL = "dj_reminders_v2";
+    private static final String ANY_REMINDER_CHANNEL = "dj_reminders_";
 
     /** The sound picked in Settings: res/raw/dj_bell_*.wav, else the phone's notification sound. */
     static Uri reminderSound(Context ctx, String sound) {
         if (sound != null && sound.matches("[a-z0-9_]{1,40}")) {
             int id = ctx.getResources().getIdentifier("dj_bell_" + sound, "raw", ctx.getPackageName());
-            if (id != 0) return Uri.parse("android.resource://" + ctx.getPackageName() + "/" + id);
+            // By name: the number of a sound may be another one after an app update, and the channel keeps this address.
+            if (id != 0) return Uri.parse("android.resource://" + ctx.getPackageName() + "/raw/dj_bell_" + sound);
         }
         return null;
     }
@@ -169,7 +171,7 @@ final class AlarmNotifier {
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm == null) return channel;
         for (NotificationChannel old : nm.getNotificationChannels()) {
-            if (old.getId().startsWith(REMINDER_CHANNEL) && !old.getId().equals(channel)) nm.deleteNotificationChannel(old.getId());
+            if (old.getId().startsWith(ANY_REMINDER_CHANNEL) && !old.getId().equals(channel)) nm.deleteNotificationChannel(old.getId());
         }
         NotificationChannel ch = new NotificationChannel(channel,
                 AlarmStore.label(ctx, "reminderChannel", "Reminders"),

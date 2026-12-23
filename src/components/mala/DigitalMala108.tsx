@@ -556,7 +556,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const celebrateComplete = useCallback(() => {
     try {
       if (bellRef.current) {
-        audioSynth.playTempleChime(432);
+        audioSynth.playTempleChime();
       }
     } catch {
       /* ignore WebAudio errors in headless tests */
@@ -627,13 +627,15 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     setBeadPulse(true);
     window.setTimeout(() => setBeadPulse(false), 180);
 
-    // Subtle sacred tactile click / quarter-mala chime
+    const quarter = nextBead % 27 === 0 && nextBead < target;
     try {
       if (beadClickRef.current && nextBead < target) {
         audioSynth.playBeadClick();
       }
-      if (bellRef.current && (nextBead === 27 || nextBead === 54) && nextBead < target) {
-        audioSynth.playTempleChime(528);
+      if (bellRef.current && quarter) {
+        // Eyes closed, the ear tells: a small bell at each quarter, the big one at each full mala.
+        if (nextBead % 108 === 0) audioSynth.playTempleChime();
+        else audioSynth.playQuarterBell();
       }
     } catch {
       /* ignore */
@@ -641,7 +643,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
     try {
       if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate(nextBead === 27 || nextBead === 54 ? 45 : 20);
+        navigator.vibrate(quarter ? 45 : 20);
       }
     } catch {
       /* ignore */
@@ -852,7 +854,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const handleToggleBowl432 = () => {
     requireAudioStudio(() => {
       try {
-        const active = audioSynth.toggleBinauralBeats(0.2);
+        const active = audioSynth.toggleBowlHum(0.25);
         setBowl432On(active);
       } catch {
         setBowl432On(false);
@@ -1738,7 +1740,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 }`}
               >
                 {!canAudioStudio && <Lock className="w-2.5 h-2.5 text-dj-accent" />}
-                <span>{tr('ଧ୍ୟାନ ଗୁଞ୍ଜନ (ଇୟରଫୋନ୍)', 'ध्यान गूँज (ईयरफ़ोन)', 'Soft hum (earphones)')}</span>
+                <span>{tr('କଂସା ପାତ୍ର ଗୁଞ୍ଜନ', 'काँसे के पात्र की गूँज', 'Singing bowl hum')}</span>
               </button>
               <button
                 type="button"
