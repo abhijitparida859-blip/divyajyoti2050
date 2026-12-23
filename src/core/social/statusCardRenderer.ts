@@ -3,7 +3,7 @@
 //  • ALWAYS displays Official DivyaJyoti App Logo + Official App Name + QR Code
 //    (ZERO stale/hardcoded LIC or third-party sample leaks!)
 //  • Supports ALL 10 Occasions (Daily Panchang, Daily Gita Shloka, Birthday,
-//    Royal Wedding Invite, Anniversary, Festival, Griha Pravesh, Sanskar,
+//    Anniversary, Festival, Griha Pravesh, Sanskar,
 //    Congratulations, Shraddhanjali) + 4 Royal Themes (including Palace Jharokha)
 //  • Auto-synced with Daily Bhagavad Gita Shloka for every calendar date!
 // ============================================================================
@@ -74,8 +74,6 @@ export interface StatusCardInput {
   partnerTwoName?: string;
   partnerTwoParents?: string;
   hashtag?: string;
-  weddingFunctions?: string;
-  dressCode?: string;
   eventDateStr?: string;
   eventTimeStr?: string;
   eventVenue?: string;

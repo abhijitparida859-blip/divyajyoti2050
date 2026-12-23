@@ -121,7 +121,7 @@ describe('Shubh Sandesh inner screen', () => {
   });
 
   it('8. Every occasion has its own small drawing', () => {
-    const kinds: EmblemKind[] = ['wedding', 'birthday', 'anniversary', 'griha_pravesh', 'sanskar_invite', 'congrats', 'shraddhanjali', 'festival'];
+    const kinds: EmblemKind[] = ['birthday', 'anniversary', 'griha_pravesh', 'sanskar_invite', 'congrats', 'shraddhanjali', 'festival'];
     const drawn = kinds.map((kind) => renderToStaticMarkup(<OccasionEmblem kind={kind} />));
     expect(new Set(drawn).size).toBe(kinds.length);
     for (const d of drawn) expect(d).not.toContain('NaN');

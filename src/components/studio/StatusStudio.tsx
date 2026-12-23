@@ -104,7 +104,6 @@ import { ScenicThumb } from './ScenicThumb';
 import { FestivalPickerSheet, type FestivalPick } from './FestivalPickerSheet';
 import { OccasionEmblem, type EmblemKind } from './OccasionEmblem';
 import { BigView, Labelled, NamedPerson, ReadyRow, VideoStyleStrip, type ReadyCard } from './StudioParts';
-import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { bigStore } from '../../core/storage/bigStore';
 
 export type StudioFormat = 'poster_png' | 'royal_video_916';
@@ -303,8 +302,6 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const [partnerTwoName, setPartnerTwoName] = useState('');
   const [partnerTwoParents, setPartnerTwoParents] = useState('');
   const [eventHashtag, setEventHashtag] = useState('');
-  const [weddingFunctions, setWeddingFunctions] = useState('');
-  const [dressCode, setDressCode] = useState('');
   const [eventDateStr, setEventDateStr] = useState(selectedDayInfo.dateStr);
   const [eventTimeStr, setEventTimeStr] = useState('');
   const [eventVenue, setEventVenue] = useState('');
@@ -521,8 +518,6 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       partnerTwoName: partnerTwoName.trim() || undefined,
       partnerTwoParents: partnerTwoParents.trim() || undefined,
       hashtag: eventHashtag.trim() || undefined,
-      weddingFunctions: weddingFunctions.trim() || undefined,
-      dressCode: dressCode.trim() || undefined,
       eventDateStr: activeMeta.needsVenueTime ? eventDateStr || undefined : effectiveDateStr,
       eventTimeStr: activeMeta.needsVenueTime ? eventTimeStr.trim() || undefined : undefined,
       eventVenue: activeMeta.needsVenueTime ? eventVenue.trim() || undefined : undefined,
@@ -555,8 +550,6 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       partnerTwoName,
       partnerTwoParents,
       eventHashtag,
-      weddingFunctions,
-      dressCode,
       activeMeta.needsVenueTime,
       eventDateStr,
       effectiveDateStr,
@@ -593,8 +586,6 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       partnerTwoName: partnerTwoName.trim() || undefined,
       partnerTwoParents: partnerTwoParents.trim() || undefined,
       hashtag: eventHashtag.trim() || undefined,
-      weddingFunctions: weddingFunctions.trim() || undefined,
-      dressCode: dressCode.trim() || undefined,
       eventDateStr: activeMeta.needsVenueTime ? eventDateStr || undefined : effectiveDateStr,
       eventTimeStr: activeMeta.needsVenueTime ? eventTimeStr.trim() || undefined : undefined,
       eventVenue: activeMeta.needsVenueTime ? eventVenue.trim() || undefined : undefined,
@@ -628,8 +619,6 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       partnerTwoName,
       partnerTwoParents,
       eventHashtag,
-      weddingFunctions,
-      dressCode,
       activeMeta.needsVenueTime,
       eventDateStr,
       effectiveDateStr,
@@ -756,11 +745,6 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     // The Gita verse has a design of its own
     if (nextOcc === 'gita_suvichar' && posterLayout === 'bold') setPosterLayout('verse');
     else if ((nextOcc !== 'gita_suvichar' && posterLayout === 'verse') || !layoutFits(posterLayout, isQuietCard(nextOcc, ''))) setPosterLayout('bold');
-    if (nextOcc === 'wedding_invite') {
-      setStudioFormat('royal_video_916');
-      videoTimeRef.current = 0;
-      setVideoPlaying(true);
-    }
   };
 
   const handlePickFestival = (f: FestivalPick) => {
@@ -1599,23 +1583,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             <section className={sectionCls}>
               <h3 className={sectionTitle}>{L('ବିଶେଷ ଅବସର', 'ख़ास मौके', 'Special occasions')}</h3>
               <div data-testid="royal-occasion-strip" className="grid grid-cols-3 gap-2">
-                {/* The old wedding invitation is gone from here (owner, 21 Dec 2026): weddings open the Vivah card maker */}
-                <button
-                  type="button"
-                  data-testid="poster-open-vivah-studio"
-                  onClick={() => openVivahStudio()}
-                  className="relative col-span-3 h-[5.5rem] cursor-pointer overflow-hidden rounded-2xl border border-dj-accent/60 text-left active:scale-[0.99]"
-                >
-                  <ScenicThumb frame={sceneOf('04_rose_jharokha') || PHOTO_SCENIC_FRAMES[0]} className="absolute inset-0 rounded-none object-cover" />
-                  <span className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/60 to-black/10" aria-hidden="true" />
-                  <span className="relative flex h-full items-center gap-3 px-3">
-                    <OccasionEmblem kind="wedding" className="h-14 w-14 shrink-0" />
-                    <span className="min-w-0">
-                      <span className="block text-[1rem] font-bold leading-snug text-white">{L('ବିବାହ କାର୍ଡ ଓ ଭିଡିଓ', 'विवाह कार्ड और वीडियो', 'Wedding card and video')}</span>
-                      <span className="block text-[0.8125rem] leading-snug text-white/85">{L('ନିମନ୍ତ୍ରଣ, କାର୍ଯ୍ୟକ୍ରମ ଓ ଠିକଣା', 'न्योता, कार्यक्रम और पता', 'Invitation, programme and venue')}</span>
-                    </span>
-                  </span>
-                </button>
+                {/* No weddings here (owner, 23 Dec 2026): their card and video live on the Marriage Match page */}
                 {ROYAL_WISH_OCCASIONS.filter((item) => TILE_NAME[item.id]).map((item) => {
                   const active = occasion === item.id;
                   return (

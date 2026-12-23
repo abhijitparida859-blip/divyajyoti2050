@@ -1,27 +1,12 @@
 import type { ReactNode } from 'react';
 
 /** What an occasion is about, drawn by the app: the picture of a tile then says it without reading. */
-export type EmblemKind = 'wedding' | 'birthday' | 'anniversary' | 'griha_pravesh' | 'sanskar_invite' | 'congrats' | 'shraddhanjali' | 'festival';
+export type EmblemKind = 'birthday' | 'anniversary' | 'griha_pravesh' | 'sanskar_invite' | 'congrats' | 'shraddhanjali' | 'festival';
 
 const GOLD = '#f5b83d';
 const DEEP = '#8a3b12';
 
 const ART: Record<EmblemKind, ReactNode> = {
-  // Kalash with mango leaves and a coconut
-  wedding: (
-    <>
-      <path d="M20 30c-5 4-7 9-5 15 2 6 8 9 17 9s15-3 17-9c2-6 0-11-5-15z" fill="#d97706" />
-      <path d="M18 40c4 3 9 4 14 4s10-1 14-4l1 4c-4 3-9 4-15 4s-11-1-15-4z" fill="#b91c1c" />
-      <rect x="21" y="26" width="22" height="5" rx="2" fill={GOLD} />
-      <path d="M32 26c-4-6-10-8-15-7 2 5 8 8 15 7zM32 26c4-6 10-8 15-7-2 5-8 8-15 7z" fill="#2f9e44" />
-      <path d="M32 26c-4-4-6-9-5-14 5 3 7 8 5 14zM32 26c4-4 6-9 5-14-5 3-7 8-5 14z" fill="#37b24d" />
-      <ellipse cx="32" cy="18" rx="6" ry="7" fill="#7c4a21" />
-      <path d="M32 9c-1 2-1 3 0 5 1-2 1-3 0-5z" fill="#a9713d" />
-      <circle cx="26" cy="37" r="1.4" fill="#fff3bf" />
-      <circle cx="32" cy="38" r="1.4" fill="#fff3bf" />
-      <circle cx="38" cy="37" r="1.4" fill="#fff3bf" />
-    </>
-  ),
   birthday: (
     <>
       <rect x="13" y="36" width="38" height="17" rx="4" fill="#c2255c" />

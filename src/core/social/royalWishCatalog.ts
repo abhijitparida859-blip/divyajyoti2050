@@ -1,6 +1,6 @@
 // ============================================================================
 //  DIVYAJYOTI ALL-OCCASION ROYAL WISHES, INVITATIONS & GITA SHLOKA CATALOG
-//  • 10 Complete Indian Occasions (Birthday, Luxury Wedding Invite, Anniversary,
+//  • 9 occasions (Birthday, Anniversary; weddings have their own maker, core/wedding,
 //    Festival, Daily Gita Suvichar, Griha Pravesh, Sanskar, Congrats, Shraddhanjali, Daily Panchang)
 //  • 5 Luxury Backdrop Themes (Blush Rose Velvet Arch inspired by modern viral cards
 //    + Udaipur Palace Jharokha + Cosmic Gold + Sindoor + Temple Emerald)
@@ -13,7 +13,6 @@ export type WishOccasionId =
   | 'panchang'
   | 'gita_suvichar'
   | 'birthday'
-  | 'wedding_invite'
   | 'anniversary'
   | 'festival'
   | 'griha_pravesh'
@@ -128,32 +127,6 @@ export const ROYAL_WISH_OCCASIONS: readonly WishOccasionMeta[] = [
     defaultTrackId: 'dj_orig_janmotsav',
     needsRecipient: true,
     includeDailyGitaDefault: true,
-  },
-  {
-    id: 'wedding_invite',
-    emoji: '💍',
-    label: { or: 'ଶୁଭ ବିବାହ ନିମନ୍ତ୍ରଣ', hi: 'शाही विवाह निमंत्रण', en: 'Luxury Wedding Invite' },
-    topMantra: {
-      or: '॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ • ଶୁଭ ବିବାହ ନିମନ୍ତ୍ରଣ ॥',
-      hi: '॥ श्री गणेशाय नमः • शुभ विवाह निमंत्रण ॥',
-      en: '|| SHREE GANESHAYA NAMAH • ROYAL WEDDING INVITATION ||',
-    },
-    defaultHeadline: {
-      or: 'ଶୁଭ ବିବାହ ଉତ୍ସବ',
-      hi: 'शुभ विवाह समारोह',
-      en: 'Royal Wedding Ceremony',
-    },
-    defaultBlessing: {
-      or: 'ଆପଣ ସପରିବାର ପଧାରି ନବଦମ୍ପତିଙ୍କୁ ଶୁଭାଶୀର୍ବାଦ ପ୍ରଦାନ କରିବାକୁ ସବିନୟ ଅନୁରୋଧ।',
-      hi: 'आप सपरिवार पधारकर वर-वधू को अपना स्नेह एवं शुभाशीर्वाद प्रदान करने की कृपा करें।',
-      en: 'We joyfully request the honour of your gracious presence to bless the union of our beloved children.',
-    },
-    defaultTheme: 'blush_rose_royal',
-    defaultTrackId: 'dj_orig_mangal_shehnai',
-    isInvitation: true,
-    needsCouple: true,
-    needsVenueTime: true,
-    includeDailyGitaDefault: false,
   },
   {
     id: 'anniversary',

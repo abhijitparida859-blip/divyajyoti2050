@@ -139,7 +139,7 @@ export function sceneWords(s: SceneVideoInput): SceneWords {
   const day = num(d.dayOfMonth, lang);
   const monthYear = `${MONTHS[lang][d.gregorianMonth] || ''} ${num(d.gregorianYear, lang)}`;
   const dateLine = `${day} ${monthYear} (${wd})`;
-  const kind = s.occasion === 'panchang' ? 'panchang' : s.occasion === 'anniversary' || s.occasion === 'wedding_invite' ? 'couple' : 'greeting';
+  const kind = s.occasion === 'panchang' ? 'panchang' : s.occasion === 'anniversary' ? 'couple' : 'greeting';
   const fest = s.occasion === 'festival' ? d.festivals?.[0] : undefined;
   const festTitle = fest ? festivalGreetingTitle(lang === 'or' ? fest.nameOr : lang === 'hi' ? fest.nameHi : fest.nameEn, fest.nameEn, lang) : '';
   const headline = (s.headline || '').trim() || festTitle || (preset ? preset.headline[lang] : meta.defaultHeadline[lang]);

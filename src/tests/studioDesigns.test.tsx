@@ -95,7 +95,6 @@ describe('Status Studio — photo layouts and video styles', () => {
   });
 
   it('2. each occasion opens with a fitting video style', () => {
-    expect(defaultVideoStyleFor('wedding_invite')).toBe('envelope');
     expect(defaultVideoStyleFor('anniversary')).toBe('envelope');
     expect(defaultVideoStyleFor('festival')).toBe('deepjyoti');
     expect(defaultVideoStyleFor('shraddhanjali')).toBe('diya');
@@ -133,21 +132,20 @@ describe('Status Studio — photo layouts and video styles', () => {
   });
 
   it('4. invitation and greeting content: names, event date, sender', () => {
-    const wed = content('hi', 'wedding_invite', {
-      partnerOneName: 'श्रीकांत',
-      partnerTwoName: 'क्षमा',
+    const pair = content('hi', 'anniversary', { partnerOneName: 'श्रीकांत', partnerTwoName: 'क्षमा' });
+    expect(pair.kind).toBe('couple');
+    expect(pair.couple?.p1).toBe('श्रीकांत');
+    const home = content('hi', 'griha_pravesh', {
       eventDateStr: '2027-02-14',
       eventTimeStr: '07:30 PM',
       eventVenue: 'राजमहल, जयपुर',
       customSenderName: 'शर्मा परिवार',
     });
-    expect(wed.kind).toBe('couple');
-    expect(wed.couple?.p1).toBe('श्रीकांत');
-    expect(wed.date.day).toBe('१४');
-    expect(wed.date.month).toBe('फ़रवरी');
-    expect(wed.eventLine).toContain('राजमहल');
-    expect(wed.sender.title).toBe('शर्मा परिवार');
-    expect(wed.rows).toEqual([]);
+    expect(home.date.day).toBe('१४');
+    expect(home.date.month).toBe('फ़रवरी');
+    expect(home.eventLine).toContain('राजमहल');
+    expect(home.sender.title).toBe('शर्मा परिवार');
+    expect(home.rows).toEqual([]);
 
     const bday = content('or', 'birthday', { recipientName: 'ଆରବ' });
     expect(bday.kind).toBe('greeting');
