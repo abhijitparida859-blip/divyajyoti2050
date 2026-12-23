@@ -44,6 +44,7 @@ export interface FlipLayout {
   hingeRight: boolean;
 }
 
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const sheet = (i: number, total: number): SheetPage => (i >= 0 && i < total ? i : null);
 
 export function flipLayout(flip: Pick<BookFlip, 'dir' | 'from' | 'to'>, total: number, spread: boolean): FlipLayout {
@@ -74,6 +75,16 @@ export function flipLayout(flip: Pick<BookFlip, 'dir' | 'from' | 'to'>, total: n
       };
 }
 
+/** The sliding turn (Settings → Page turn → Slides): the views lying still and on the moving sheet. */
+export function slideLayout(flip: Pick<BookFlip, 'dir' | 'from' | 'to'>, total: number, spread: boolean): { base: SheetPage[]; moving: SheetPage[] } {
+  const view = (i: number): SheetPage[] => (spread ? [sheet(i, total), sheet(i + 1, total)] : [sheet(i, total)]);
+  // Next: the open view slides off to the left. Previous: the earlier one slides back in over it.
+  return flip.dir === 'next' ? { base: view(flip.to), moving: view(flip.from) } : { base: view(flip.from), moving: view(flip.to) };
+}
+
+/** Where the sliding sheet is at progress p: 0 = over the page, -1 = gone to the left. */
+export const slideAt = (p: number, dir: FlipDir): number => -clamp01(dir === 'next' ? p : 1 - p);
+
 export interface FlipPose {
   /** CSS rotateY in degrees for the leaf. */
   rotateDeg: number;
@@ -88,8 +99,6 @@ export interface FlipPose {
   landX: number;
   landOpacity: number;
 }
-
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export function flipPose(p: number, dir: FlipDir, spread: boolean): FlipPose {
   const t = clamp01(p);
@@ -125,7 +134,7 @@ export function flipDurationMs(spread: boolean, quick?: boolean): number {
   return spread ? 760 : 600;
 }
 
-/** After the finger lets go: finish the turn or let the page fall back. */
+/** After the finger lets go: finish the turn or let the page fall back (p = share of the way the finger has gone). */
 export function shouldCompleteDrag(p: number, velocityPxPerMs: number): boolean {
   if (p >= 0.33) return true;
   return p > 0.04 && velocityPxPerMs > 0.45;
