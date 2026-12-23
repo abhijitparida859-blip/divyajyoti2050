@@ -6,6 +6,7 @@ import { VEDIC_WATCH_LOGOS, getDefaultWatchLogoForState, getWatchLogoById, rende
 import { VedicWatchLogoModal } from './VedicWatchLogoModal';
 import { StarfieldCanvas } from '../common/StarfieldCanvas';
 import { DayRing, type DayRingProps } from './DayRing';
+import { usePlannerLook } from './plannerSkin';
 
 const WATCH_LOGO_STORAGE_KEY = 'vedic_watch_active_logo_v2';
 const SWEEP_KEY = 'vedic_watch_sweep_mode';
@@ -45,6 +46,7 @@ interface VedicWatch3DProps {
   smoothSweep: boolean;
   /** A tool screen lies over the page: the watch rests. */
   paused?: boolean;
+  /** Only in the look with the gold ring; the others place the bare watch in their picture (.dj-scene-*). */
   ring: Pick<DayRingProps, 'segments' | 'sunrise' | 'sunset' | 'badges' | 'onBadge'>;
   onOpenViralCard: () => void;
 }
@@ -130,36 +132,45 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
   }, [activeLogo.id, language, resting]);
 
   const logoName = language === 'or' ? activeLogo.nameOr : language === 'hi' ? activeLogo.nameHi : activeLogo.nameEn;
-  const corner = 'absolute top-0 z-[4] grid h-11 w-11 cursor-pointer place-items-center rounded-full border border-dj-accent/45 bg-dj-surface text-dj-accent active:scale-95';
+  const withRing = usePlannerLook() === 'ghadi';
+  const corner = 'absolute z-[4] grid h-11 w-11 cursor-pointer place-items-center rounded-full border border-dj-accent/45 bg-dj-surface text-dj-accent active:scale-95';
+
+  const dial = (
+    <button
+      type="button"
+      data-testid="vedic-watch-dial"
+      onClick={() => setFacesOpen(true)}
+      aria-label={`${L('ଘଡ଼ି', 'घड़ी', 'Watch')}: ${logoName}. ${L('ବଦଳାଇବାକୁ ଛୁଅନ୍ତୁ', 'बदलने के लिए छुएँ', 'Tap to change')}`}
+      className={`pointer-events-auto block cursor-pointer rounded-full ${withRing ? 'h-[104%] w-[104%]' : 'h-full w-full'}`}
+    >
+      <canvas ref={canvasRef} data-testid="vedic-watch-canvas" className="block h-full w-full" />
+    </button>
+  );
 
   return (
-    <div className="relative">
+    <div className={withRing ? 'relative' : 'contents'}>
       {/* Live sky around the watch: drifting stars + an occasional shooting star (holds still on Lite / reduced motion). */}
-      <StarfieldCanvas seed={27} testId="vedic-watch-starfield" focusRef={dialRef} />
-      <div ref={dialRef} className="dj-ghadi-ring relative mx-auto">
+      {withRing && <StarfieldCanvas seed={27} testId="vedic-watch-starfield" focusRef={dialRef} />}
+      <div ref={dialRef} className={withRing ? 'dj-ghadi-ring relative mx-auto' : 'dj-scene-dial'}>
+        {withRing ? (
         <DayRing
           {...ring}
           now={now.getHours() * 60 + now.getMinutes()}
           fmtN={formatNumber}
           ariaLabel={L('ଦିନର ୨୪ ଘଣ୍ଟା: ଉପରେ ଦିନ ୧୨ଟା, ତଳେ ମଝି ରାତି', 'दिन के २४ घंटे: ऊपर दोपहर १२, नीचे आधी रात', 'The 24 hours of the day: noon on top, midnight at the bottom')}
         >
-          <button
-            type="button"
-            data-testid="vedic-watch-dial"
-            onClick={() => setFacesOpen(true)}
-            aria-label={`${L('ଘଡ଼ି', 'घड़ी', 'Watch')}: ${logoName}. ${L('ବଦଳାଇବାକୁ ଛୁଅନ୍ତୁ', 'बदलने के लिए छुएँ', 'Tap to change')}`}
-            className="pointer-events-auto block h-[104%] w-[104%] cursor-pointer rounded-full"
-          >
-            <canvas ref={canvasRef} data-testid="vedic-watch-canvas" className="block h-full w-full" />
-          </button>
+          {dial}
         </DayRing>
+        ) : (
+          dial
+        )}
       </div>
       <button
         type="button"
         data-testid="open-viral-muhurta-card-btn"
         onClick={onOpenViralCard}
         aria-label={L('ଆଜିର ଶୁଭ ସମୟ ପଠାନ୍ତୁ', 'आज का शुभ समय भेजें', 'Send today’s good times')}
-        className={`${corner} left-0`}
+        className={`${corner} ${withRing ? 'left-0 top-0' : 'dj-scene-share'}`}
       >
         <Share2 className="h-5 w-5" aria-hidden="true" />
       </button>
@@ -168,7 +179,7 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
         data-testid="open-watch-faces-modal-btn"
         onClick={() => setFacesOpen(true)}
         aria-label={L(`ଘଡ଼ି ବଦଳାନ୍ତୁ, ${formatNumber(VEDIC_WATCH_LOGOS.length)}ଟି ଡାଏଲ୍`, `घड़ी बदलें, ${formatNumber(VEDIC_WATCH_LOGOS.length)} डायल`, `Change the watch, ${VEDIC_WATCH_LOGOS.length} dials`)}
-        className={`${corner} right-0`}
+        className={`${corner} ${withRing ? 'right-0 top-0' : 'dj-scene-faces'}`}
       >
         <Palette className="h-5 w-5" aria-hidden="true" />
       </button>

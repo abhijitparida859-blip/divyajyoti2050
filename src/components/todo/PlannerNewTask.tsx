@@ -1,5 +1,5 @@
-// "New task": the badge is pulled along the gold ring to the time of the task, and the ring says at once
-// whether that time is good. Everything is judged for the day the task belongs to.
+// "New task": the time is set in the picture of the look (gold ring, way of the Sun, petals of the day), and
+// the picture says at once whether that time is good. Everything is judged for the day the task belongs to.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, BellOff, CalendarDays, ChevronDown, Clock, Music, Repeat, Sparkles, TriangleAlert } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
@@ -20,6 +20,8 @@ import { TASK_KIND_IDS, kindOf } from './plannerKinds';
 import { TaskMic } from './TaskMic';
 import { VedicTimePickerModal } from './VedicTimePickerModal';
 import { VedicDatePickerModal } from './VedicDatePickerModal';
+import { LookTime } from './look/lookParts';
+import { isPaperLook, usePlannerLook } from './plannerSkin';
 
 type When = 'today' | 'tomorrow' | 'date' | 'daily' | 'weekly' | 'muhurta';
 type NamedMuhurta = Exclude<MuhurtaKey, 'any'>;
@@ -57,6 +59,7 @@ export interface PlannerNewTaskProps {
 
 export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, open, prefill, dayFacts, toneName, onOpenTones, onAdd }) => {
   const { language, formatNumber: N, formatTime } = useI18n();
+  const look = usePlannerLook();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
 
   const [title, setTitle] = useState('');
@@ -179,6 +182,10 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
     setGuna(null);
   };
 
+  const avoidText =
+    avoid && verdict?.level !== 'caution'
+      ? L(`${AVOID_NAME[avoid.key].or} ${formatTime(avoid.start)}ରୁ`, `${AVOID_NAME[avoid.key].hi} ${formatTime(avoid.start)} से`, `${AVOID_NAME[avoid.key].en} from ${formatTime(avoid.start)}`)
+      : '';
   const tile = 'dj-pl-card flex min-h-[3.5rem] w-full min-w-0 cursor-pointer items-center gap-2.5 px-3 py-2 text-left';
   const small = 'block text-[0.75rem] leading-tight text-dj-muted';
   const strong = 'block text-[0.9375rem] font-bold leading-snug text-dj-text line-clamp-2';
@@ -199,6 +206,26 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
         />
       )}
 
+      {look !== 'ghadi' ? (
+        <LookTime
+          look={look}
+          minutes={minutes}
+          onChange={pickMinutes}
+          onExact={() => setTimePicker(true)}
+          segments={segments}
+          sunrise={timeStrToMinutes(windows.sunrise)}
+          sunset={timeStrToMinutes(windows.sunset)}
+          digits={N(clockDigits(minutes))}
+          period={dayPeriodWord(Math.floor(minutes / 60), language)}
+          verdict={verdict?.label[language] ?? ''}
+          level={verdict?.level ?? 'neutral'}
+          avoidText={avoidText}
+          label={L('କାମର ସମୟ', 'काम का समय', 'Time of the task')}
+          L={L}
+          N={N}
+          timeOf={(m) => formatTime(formatMinutesTo12hTime(m))}
+        />
+      ) : (
       <DayRing
         className="dj-ghadi-ring-pick mx-auto"
         testId="planner-pick-ring"
@@ -225,14 +252,18 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
           <span data-testid="todo-strip-verdict" className={`text-[0.875rem] font-bold ${verdict?.level === 'auspicious' ? 'text-dj-good' : verdict?.level === 'caution' ? 'text-dj-bad' : 'text-dj-text'}`}>
             {verdict?.label[language]}
           </span>
-          {avoid && verdict?.level !== 'caution' && (
-            <span className="mt-0.5 text-[0.75rem] text-dj-muted">
-              {L(`${AVOID_NAME[avoid.key].or} ${formatTime(avoid.start)}ରୁ`, `${AVOID_NAME[avoid.key].hi} ${formatTime(avoid.start)} से`, `${AVOID_NAME[avoid.key].en} from ${formatTime(avoid.start)}`)}
-            </span>
-          )}
+          {avoidText && <span className="mt-0.5 text-[0.75rem] text-dj-muted">{avoidText}</span>}
         </button>
       </DayRing>
-      <p className="text-center text-[0.75rem] text-dj-muted">{L('ଘେରା ଉପରେ ଚିହ୍ନକୁ ଟାଣି ସମୟ ରଖନ୍ତୁ', 'घेरे पर निशान को खींचकर समय चुनें', 'Pull the badge along the ring to set the time')}</p>
+      )}
+      <div className="dj-pl-form space-y-3">
+      <p className="text-center text-[0.75rem] text-dj-muted">
+        {look === 'nadi'
+          ? L('ସୂର୍ଯ୍ୟ ବା ଚନ୍ଦ୍ରକୁ ଟାଣି ସମୟ ରଖନ୍ତୁ', 'सूरज या चाँद को खिसकाकर समय चुनें', 'Pull the Sun or the Moon to set the time')
+          : look === 'kamal'
+            ? L('ପାଖୁଡ଼ା ଛୁଇଁ ଘଣ୍ଟା ବାଛନ୍ତୁ; ସବୁଜ = ଅଧିକାଂଶ ଶୁଭ', 'पंखुड़ी छूकर घंटा चुनें; हरी = ज़्यादातर शुभ', 'Tap a petal for the hour; green = mostly good')
+            : L('ଘେରା ଉପରେ ଚିହ୍ନକୁ ଟାଣି ସମୟ ରଖନ୍ତୁ', 'घेरे पर निशान को खींचकर समय चुनें', 'Pull the badge along the ring to set the time')}
+      </p>
 
       <div data-testid="planner-quick-times" className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
         {quick.map((c) => (
@@ -316,7 +347,7 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
           const on = id === category;
           return (
             <button key={id} type="button" aria-pressed={on} data-testid={`planner-kind-${id}`} onClick={() => setCategory(id)} className="flex min-w-0 cursor-pointer flex-col items-center gap-1">
-              <span className={`grid h-12 w-full place-items-center rounded-2xl ${on ? 'border-2 border-white/70 text-white' : 'dj-pl-card'}`} style={on ? { background: k.color } : { color: k.tint }}>
+              <span className={`grid h-12 w-full place-items-center rounded-2xl ${on ? 'border-2 border-white/70 text-white' : 'dj-pl-card'}`} style={on ? { background: k.color } : { color: isPaperLook(look) ? k.color : k.tint }}>
                 <k.Icon className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className={`text-[min(0.75rem,3.1vw)] leading-tight ${on ? 'font-bold text-dj-text' : 'text-dj-muted'}`}>{k.label[language]}</span>
@@ -460,8 +491,13 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
 
       <div className="dj-ghadi-foot sticky z-10 -mx-3 px-3 pt-5">
       <button type="submit" data-testid="todo-new-submit" className="dj-pl-gold dj-3d-press flex min-h-[3.25rem] w-full cursor-pointer items-center justify-center rounded-2xl text-[1.0625rem] font-bold">
-        {L('ଘଡ଼ିରେ ରଖନ୍ତୁ', 'घड़ी में रखें', 'Put it in the watch')}
+        {look === 'nadi'
+          ? L('ନଦୀରେ ଦୀପ ରଖନ୍ତୁ', 'नदी में दीप रखें', 'Float the lamp')
+          : look === 'kamal'
+            ? L('ପାଖୁଡ଼ା ଯୋଡ଼ନ୍ତୁ', 'पंखुड़ी जोड़ें', 'Add the petal')
+            : L('ଘଡ଼ିରେ ରଖନ୍ତୁ', 'घड़ी में रखें', 'Put it in the watch')}
       </button>
+      </div>
       </div>
     </form>
   );

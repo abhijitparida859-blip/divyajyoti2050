@@ -1,6 +1,6 @@
 // ============================================================================
 //  TODO FOLD — one tool of the Planner
-//  • On the page: a small tile (drawn icon in a gold ring, name, one live fact), four in a row.
+//  • On the page: a small tile (icon, name, one live fact), four in a row.
 //    `hideTile` leaves the tile out: the New task tool is opened by the + button.
 //  • A tap opens the tool on its own full screen with a back arrow; Esc and the Android back
 //    button close it.
@@ -9,11 +9,14 @@
 // ============================================================================
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Hourglass, ListChecks, Sunrise, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { PlannerIcon, type PlannerIconId } from './PlannerIcons';
-import { PLANNER_SCREEN_SKIN } from './plannerSkin';
+import { plannerScreenSkin, usePlannerLook } from './plannerSkin';
+
+/** The river and the lotus have plain line icons on their tiles, the watch the drawn ones. */
+const LINE_ICON: Partial<Record<PlannerIconId, LucideIcon>> = { tasks: ListChecks, routine: Sunrise, timer: Hourglass, progress: TrendingUp };
 
 export interface TodoFoldProps {
   id: string;
@@ -32,6 +35,8 @@ export interface TodoFoldProps {
 
 export const TodoFold: React.FC<TodoFoldProps> = ({ id, art, title, tileLabel, value, hideTile = false, open, onOpenChange, children }) => {
   const { language } = useI18n();
+  const look = usePlannerLook();
+  const Line = look === 'ghadi' ? undefined : LINE_ICON[art];
   const close = () => onOpenChange(false);
   const bodyId = `todo-fold-body-${id}`;
   // The tool screen lives on <body> (like DetailScreen) so the fixed app header and bottom bar
@@ -63,9 +68,10 @@ export const TodoFold: React.FC<TodoFoldProps> = ({ id, art, title, tileLabel, v
         const windows = document.querySelectorAll('[role="dialog"][aria-modal="true"]:not([hidden])');
         if (windows[windows.length - 1] === e.currentTarget) close();
       }}
-      className={`${open ? 'flex' : ''} ${PLANNER_SCREEN_SKIN} dj-page fixed inset-0 z-[10030] flex-col text-dj-text outline-none print:hidden`}
+      data-tool={id}
+      className={`${open ? 'flex' : ''} ${plannerScreenSkin(look)} dj-page fixed inset-0 z-[10030] flex-col text-dj-text outline-none print:hidden`}
     >
-      <div data-testid={`todo-fold-head-${id}`} className="flex items-center gap-2.5 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <div data-testid={`todo-fold-head-${id}`} className="dj-pl-head flex items-center gap-2.5 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <button
           type="button"
           data-testid={`todo-fold-back-${id}`}
@@ -77,7 +83,7 @@ export const TodoFold: React.FC<TodoFoldProps> = ({ id, art, title, tileLabel, v
         </button>
         <h2 className="min-w-0 flex-1 text-[1.25rem] font-bold leading-tight">{title}</h2>
       </div>
-      <div className="flex-1 overflow-y-auto overscroll-contain px-3 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto w-full max-w-2xl space-y-3">{children}</div>
       </div>
     </div>
@@ -93,14 +99,18 @@ export const TodoFold: React.FC<TodoFoldProps> = ({ id, art, title, tileLabel, v
           aria-label={[title, value].filter(Boolean).join(': ')}
           data-testid={`todo-fold-toggle-${id}`}
           onClick={() => onOpenChange(!open)}
-          className="dj-3d-press dj-pl-card flex h-full w-full cursor-pointer flex-col items-center gap-1 px-0.5 pb-1.5 pt-2 text-center"
+          className="dj-3d-press dj-pl-tile flex h-full w-full cursor-pointer flex-col items-center gap-1 px-0.5 pb-1.5 pt-2 text-center"
         >
-          <span className="dj-pl-coin grid h-10 w-10 place-items-center rounded-full" aria-hidden="true">
-            <PlannerIcon id={art} className="h-6 w-6" />
-          </span>
-          <span className="block w-full text-[min(0.8125rem,3.7vw)] font-bold leading-tight text-dj-text">{tileLabel || title}</span>
+          {Line ? (
+            <Line className="dj-pl-tile-icon h-[1.375rem] w-[1.375rem]" aria-hidden="true" />
+          ) : (
+            <span className="dj-pl-coin grid h-10 w-10 place-items-center rounded-full" aria-hidden="true">
+              <PlannerIcon id={art} className="h-6 w-6" />
+            </span>
+          )}
+          <span className="block w-full text-[min(0.8125rem,3.7vw)] font-bold leading-tight">{tileLabel || title}</span>
           {value && (
-            <span data-testid={`todo-fold-value-${id}`} className="block w-full text-[min(0.75rem,3.4vw)] leading-tight text-dj-muted">
+            <span data-testid={`todo-fold-value-${id}`} className="dj-pl-tile-fact block w-full text-[min(0.75rem,3.4vw)] leading-tight">
               {value}
             </span>
           )}

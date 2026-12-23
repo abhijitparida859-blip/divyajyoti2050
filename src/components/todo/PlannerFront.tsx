@@ -15,6 +15,7 @@ import {
 import { VedicTimePickerModal } from './VedicTimePickerModal';
 import { TaskMic } from './TaskMic';
 import { kindOf } from './plannerKinds';
+import { usePlannerLook } from './plannerSkin';
 
 export interface PlannerNextCardProps {
   now: Date;
@@ -32,6 +33,7 @@ export interface PlannerNextCardProps {
 
 export const PlannerNextCard: React.FC<PlannerNextCardProps> = ({ now, task, picked, total, windows, chronometry, getTitle, onToggle, onNew }) => {
   const { language, formatNumber, formatTime } = useI18n();
+  const lotus = usePlannerLook() === 'kamal';
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
 
   if (!task) {
@@ -43,11 +45,17 @@ export const PlannerNextCard: React.FC<PlannerNextCardProps> = ({ now, task, pic
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[1rem] font-bold leading-snug text-dj-text">
-            {empty ? L('ଆଜିର ଘଡ଼ି ଖାଲି ଅଛି', 'आज की घड़ी खाली है', 'Your watch is empty today') : L('ଆଜିର ସବୁ କାମ ସରିଲା', 'आज के सारे काम पूरे', 'All done for today')}
+            {!empty
+              ? L('ଆଜିର ସବୁ କାମ ସରିଲା', 'आज के सारे काम पूरे', 'All done for today')
+              : lotus
+                ? L('ଆଜି ପାଇଁ କୌଣସି କାମ ନାହିଁ', 'आज के लिए कोई काम नहीं', 'Nothing for today yet')
+                : L('ଆଜିର ଘଡ଼ି ଖାଲି ଅଛି', 'आज की घड़ी खाली है', 'Your watch is empty today')}
           </p>
           <p className="text-[0.8125rem] leading-snug text-dj-muted">
             {empty
-              ? L('ପ୍ରଥମ କାମ ରଖନ୍ତୁ, ଏହା ଘେରା ଉପରେ ଦେଖାଯିବ', 'पहला काम रखें, वह घेरे पर दिखेगा', 'Add one and it appears on the ring')
+              ? lotus
+                ? L('ପ୍ରତି କାମ ପଦ୍ମର ଗୋଟିଏ ପାଖୁଡ଼ା ହେବ', 'हर काम कमल की एक पंखुड़ी बनेगा', 'Every task becomes a petal of the lotus')
+                : L('ପ୍ରଥମ କାମ ରଖନ୍ତୁ, ଏହା ଘେରା ଉପରେ ଦେଖାଯିବ', 'पहला काम रखें, वह घेरे पर दिखेगा', 'Add one and it appears on the ring')
               : L('କାଲି ପାଇଁ କିଛି ରଖିପାରନ୍ତି', 'चाहें तो कल के लिए कुछ रखें', 'You can plan something for tomorrow')}
           </p>
         </div>

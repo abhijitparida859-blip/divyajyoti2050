@@ -6,7 +6,7 @@ import { Check, X } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { evaluateTaskTimeSafety, formatMinutesTo12hTime, timeStrToMinutes, type DayWindows } from '../../core/todo/todoPlanner';
 import { useBackToClose } from '../../core/ui/useBackToClose';
-import { PLANNER_SKIN } from './plannerSkin';
+import { plannerSkin, usePlannerLook } from './plannerSkin';
 import { useEscape } from './useEscape';
 
 interface VedicTimePickerModalProps {
@@ -24,6 +24,7 @@ export const VedicTimePickerModal: React.FC<VedicTimePickerModalProps> = ({ init
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const [minutes, setMinutes] = useState(() => Math.max(0, timeStrToMinutes(initialTime)));
   const [mode, setMode] = useState<'hour' | 'minute'>('hour');
+  const skin = plannerSkin(usePlannerLook());
   useBackToClose(true, 'djPlannerTime', onClose);
   useEscape(onClose);
 
@@ -53,7 +54,7 @@ export const VedicTimePickerModal: React.FC<VedicTimePickerModalProps> = ({ init
   const angle = mode === 'hour' ? (hour % 12) * 30 : min * 6;
 
   const sheet = (
-    <div className={`${PLANNER_SKIN} dj-page fixed inset-0 z-[10050] flex items-center justify-center bg-black/75 p-3 animate-fade-in`} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={`${skin} dj-page fixed inset-0 z-[10050] flex items-center justify-center bg-black/75 p-3 animate-fade-in`} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={L('ସମୟ ବାଛନ୍ତୁ', 'समय चुनें', 'Choose a time')} data-testid="planner-time-picker" className="dj-pl-window max-h-[94dvh] w-full max-w-sm space-y-3.5 overflow-y-auto rounded-3xl p-4 text-center shadow-2xl">
         <div className="flex items-center justify-between">
           <h3 className="text-[1.125rem] font-bold text-dj-text">{L('ସମୟ ବାଛନ୍ତୁ', 'समय चुनें', 'Choose a time')}</h3>
@@ -81,7 +82,7 @@ export const VedicTimePickerModal: React.FC<VedicTimePickerModalProps> = ({ init
           </div>
         </div>
 
-        <div className="relative mx-auto h-[15rem] w-[15rem] select-none rounded-full border-4 border-[#d9a53c] bg-[#0a1233]">
+        <div className="relative mx-auto h-[15rem] w-[15rem] select-none rounded-full dj-pl-dial">
           <div
             aria-hidden="true"
             className="absolute left-1/2 top-1/2 h-[37%] w-0.5 origin-bottom bg-dj-accent transition-transform duration-200"

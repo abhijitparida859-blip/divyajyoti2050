@@ -37,7 +37,8 @@ import {
   retimeMuhurtaTasks,
   type DayPart,
 } from '../../core/todo/plannerView';
-import { groupBadges, ringSegments } from '../../core/todo/dayRing';
+import { clockDigits, groupBadges, ringSegments } from '../../core/todo/dayRing';
+import { loadPlannerLook, nowLine, savePlannerLook, type PlannerLook } from '../../core/todo/plannerLook';
 import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
 import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import {
@@ -60,6 +61,7 @@ import {
   computeStreak,
   dayKey,
   evaluateTaskTimeSafety,
+  formatMinutesTo12hTime,
   getDayPanchangaSummary,
   getLiveAstroChronometry,
   getTodayWindows,
@@ -98,7 +100,9 @@ import { VedicWatch3D, useWatchSweep } from './VedicWatch3D';
 import { VedicWatchDetails } from './VedicWatchDetails';
 import { ViralMuhurtaCardModal } from './ViralMuhurtaCardModal';
 import { TASK_KIND_IDS, kindOf } from './plannerKinds';
-import { PLANNER_PAGE_SKIN, PLANNER_SKIN } from './plannerSkin';
+import { LookRows, LookScene, PlannerLookSwitch } from './look/lookParts';
+import type { SceneTask } from './look/lookTypes';
+import { PlannerLookContext, isPaperLook, plannerPageSkin, plannerScreenSkin, plannerSkin } from './plannerSkin';
 
 /** Over the Planner's full-screen tools (z 10030): windows go to <body>, on top. */
 const portalToBody = (node: React.ReactNode) =>
@@ -261,6 +265,13 @@ export const SmartVedicTodo: React.FC = () => {
   const [showShareCard, setShowShareCard] = useState(false);
   const closeShareCard = useCallback(() => setShowShareCard(false), []);
   const [smoothSweep, toggleSweep] = useWatchSweep();
+  // A look only draws the page; tasks, alarms and tools are the same in all three
+  const [look, setLook] = useState<PlannerLook>(loadPlannerLook);
+  const changeLook = (next: PlannerLook) => {
+    savePlannerLook(next);
+    setLook(next);
+    window.scrollTo({ top: 0 });
+  };
 
   // A short word after something was done; it floats above every tool screen
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
@@ -980,8 +991,705 @@ export const SmartVedicTodo: React.FC = () => {
   const focusTouched = focusRunning || focusRemainingSec !== focusTotalSec;
   const leftToday = todayProgress.total - todayProgress.done;
 
+  const sceneTasks: SceneTask[] =
+    look === 'ghadi'
+      ? []
+      : todayAgenda.map(x => {
+          const minutes = x.dueTime ? timeStrToMinutes(x.dueTime) : -1;
+          const verdict = minutes < 0 ? null : evaluateTaskTimeSafety(x.dueTime, liveWindows, dayChronometry);
+          return {
+            id: x.id,
+            minutes,
+            done: isTaskCompletedOnDate(x, minute),
+            title: getTaskTitle(x),
+            time: minutes < 0 ? '' : fmtT(x.dueTime),
+            short: minutes < 0 ? '' : fmtN(clockDigits(minutes)),
+            note: verdict && verdict.level !== 'neutral' ? verdict.label[language] : '',
+            tone: verdict?.level === 'auspicious' ? 'good' : verdict?.level === 'caution' ? 'bad' : null,
+            kind: kindOf(x.category),
+            selected: frontTask?.id === x.id,
+            fresh: freshTaskId === x.id,
+          };
+        });
+  const nowMinutes = minute.getHours() * 60 + minute.getMinutes();
+  const openAll = () => setFold('all', true);
+  const watch = (
+    <VedicWatch3D
+      now={now}
+      windows={liveWindows}
+      panchanga={livePanchanga}
+      chronometry={liveChronometry}
+      activeStateEn={activeStateEn}
+      smoothSweep={smoothSweep}
+      paused={toolOpen || showShareCard || !!activeAlarmTask}
+      ring={{ segments, sunrise: timeStrToMinutes(liveWindows.sunrise), sunset: timeStrToMinutes(liveWindows.sunset), badges, onBadge }}
+      onOpenViralCard={() => setShowShareCard(true)}
+    />
+  );
+  const quickAdd = <PlannerQuickAdd upcoming={upcoming} windows={liveWindows} chronometry={dayChronometry} onQuickAdd={quickAddTask} onOpenFullForm={openFullTaskForm} />;
+  const nextCard = (
+    <PlannerNextCard
+      now={now}
+      task={frontTask}
+      picked={!!pickedTask}
+      total={todayProgress.total}
+      windows={liveWindows}
+      chronometry={dayChronometry}
+      getTitle={getTaskTitle}
+      onToggle={toggleTaskToday}
+      onNew={() => openFullTaskForm('')}
+    />
+  );
+  const tools = (
+    <nav data-testid="todo-tool-grid" aria-label={L('ପ୍ଲାନର୍ ସାଧନ', 'प्लानर के साधन', 'Planner tools')} className="grid grid-cols-4 gap-2">
+      <TodoFold
+        id="all"
+        art="tasks"
+        title={L('ମୋ କାମ', 'मेरे काम', 'My tasks')}
+        value={L(`${fmtN(leftToday)} ବାକି`, `${fmtN(leftToday)} बाकी`, `${leftToday} left`)}
+        open={!!openFolds['all']}
+        onOpenChange={o => setFold('all', o)}
+      >
+        <div className="flex items-center gap-2">
+          <button type="button" aria-pressed={calendarFilter === 'all'} onClick={() => setCalendarFilter('all')} className="dj-pl-chip">
+            {L('ସବୁ', 'सब', 'All')} {fmtN(tasks.length)}
+          </button>
+          <button type="button" aria-pressed={calendarFilter === 'this_week'} onClick={() => setCalendarFilter('this_week')} className="dj-pl-chip">
+            {L('୭ ଦିନ', '७ दिन', '7 days')}
+          </button>
+          <span className="flex-1" />
+          <button
+            type="button"
+            data-testid="todo-filter-btn"
+            aria-expanded={filtersOpen}
+            aria-label={L('ଖୋଜ ଓ ଫିଲ୍ଟର୍', 'खोज और छाँट', 'Search and filter')}
+            onClick={() => setFiltersOpen(v => !v)}
+            aria-pressed={filterCount > 0}
+            className="dj-pl-chip flex items-center gap-1.5"
+          >
+            {filtersOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
+            {filterCount > 0 ? fmtN(filterCount) : L('ଖୋଜନ୍ତୁ', 'खोजें', 'Search')}
+          </button>
+        </div>
+
+        {filtersOpen && (
+          <section data-testid="todo-filter-panel" className="dj-pl-card space-y-3 p-3">
+            <div className="dj-pl-field relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dj-muted" aria-hidden="true" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder={L('କାମ ଖୋଜନ୍ତୁ', 'काम खोजें', 'Search tasks')}
+                aria-label={L('କାମ ଖୋଜନ୍ତୁ', 'काम खोजें', 'Search tasks')}
+                className="h-12 w-full bg-transparent pl-9 pr-3 text-[0.9375rem] text-dj-text outline-none placeholder:text-dj-muted"
+              />
+            </div>
+            <div data-testid="todo-filter-status" className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'all' as StatusFilter, label: L('ସବୁ', 'सभी', 'All') },
+                  { id: 'open' as StatusFilter, label: L('ବାକି', 'बाकी', 'Open') },
+                  { id: 'done' as StatusFilter, label: L('ହୋଇଗଲା', 'हो गए', 'Done') },
+                ]
+              ).map(st => (
+                <button key={st.id} type="button" aria-pressed={statusFilter === st.id} onClick={() => setStatusFilter(st.id)} className="dj-pl-chip">
+                  {st.label}
+                </button>
+              ))}
+              {(['Sattva', 'Rajas', 'Tamas'] as const).map(g => (
+                <button key={g} type="button" aria-pressed={energyFilter === g} onClick={() => setEnergyFilter(energyFilter === g ? 'All' : g)} className="dj-pl-chip flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border border-black/20" style={{ background: GUNA_COLOR[g] }} />
+                  {GUNA_LABEL[g][language]}
+                </button>
+              ))}
+            </div>
+            <div data-testid="todo-filter-category" className="flex flex-wrap gap-1.5">
+              {TASK_KIND_IDS.map(id => {
+                const k = kindOf(id);
+                const on = categoryFilter === id;
+                return (
+                  <button key={id} type="button" aria-pressed={on} onClick={() => setCategoryFilter(on ? 'all' : id)} className="dj-pl-chip flex items-center gap-1.5">
+                    <k.Icon className="h-4 w-4" style={on ? undefined : { color: isPaperLook(look) ? k.color : k.tint }} aria-hidden="true" />
+                    {k.label[language]}
+                  </button>
+                );
+              })}
+            </div>
+            {filterCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('all');
+                  setEnergyFilter('All');
+                  setCategoryFilter('all');
+                  setSearchQuery('');
+                }}
+                className="min-h-[2.75rem] cursor-pointer px-1 text-[0.8125rem] font-semibold text-dj-accent"
+              >
+                {L('ସବୁ ଫିଲ୍ଟର୍ ହଟାନ୍ତୁ', 'सब छाँट हटाएँ', 'Clear all filters')}
+              </button>
+            )}
+          </section>
+        )}
+
+        <section className="dj-pl-card px-1.5 pb-2 pt-1.5">
+          <div data-testid="todo-week-strip" className="grid grid-cols-7">
+            {weekDays.map(d => {
+              const key = dayKey(d);
+              const planned = tasks.filter(item => isTaskScheduledForDate(item, d));
+              const done = planned.filter(item => isTaskCompletedOnDate(item, d)).length;
+              const on = calendarFilter === 'day' && pickedDayKey === key;
+              const label = key === todayKey ? L('ଆଜି', 'आज', 'Today') : WEEKDAY_METADATA[d.getDay()].short[language];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${fullDateLabel(d)}: ${L(`${fmtN(planned.length)}ଟି କାମ`, `${fmtN(planned.length)} काम`, `${planned.length} tasks`)}`}
+                  onClick={() => {
+                    setPickedDayKey(key);
+                    setCalendarFilter(on ? 'all' : 'day');
+                  }}
+                  className={`flex min-h-[3.5rem] min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl leading-tight ${on ? 'dj-pl-gold' : 'text-dj-text'}`}
+                >
+                  <span className={`text-[min(0.75rem,3.2vw)] ${on ? '' : key === todayKey ? 'font-bold text-dj-accent' : 'text-dj-muted'}`}>{label}</span>
+                  <span className="text-[1.125rem] font-bold">{fmtN(d.getDate())}</span>
+                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${planned.length === 0 ? 'opacity-0' : on ? 'bg-dj-on-accent' : done === planned.length ? 'bg-dj-good' : 'bg-dj-accent'}`} />
+                </button>
+              );
+            })}
+          </div>
+          <p data-testid="todo-day-line" className="px-2 pt-1 text-center text-[0.8125rem] leading-snug text-dj-muted">
+            {fullDateLabel(activeTargetDate)} · {activePanchanga.shortTithi[language]} · {activePanchanga.nakshatraLabel[language]} · {L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')} {fmtT(activeWindows.sunrise)}
+          </p>
+        </section>
+
+        {visibleTasks.length === 0 ? (
+          <div data-testid="todo-all-empty" className="dj-pl-card space-y-3 px-4 py-8 text-center">
+            <span className="dj-pl-coin mx-auto grid h-16 w-16 place-items-center rounded-full" aria-hidden="true">
+              <PlannerIcon id="tasks" className="h-9 w-9" />
+            </span>
+            {tasks.length === 0 ? (
+              <>
+                <p className="text-[1.0625rem] font-bold text-dj-text">{L('ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି କାମ ନାହିଁ', 'अभी कोई काम नहीं है', 'No tasks yet')}</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button type="button" onClick={() => openFullTaskForm('')} className="dj-pl-gold min-h-[2.75rem] cursor-pointer rounded-full px-5 text-[0.9375rem] font-bold">
+                    {L('ନୂଆ କାମ ରଖନ୍ତୁ', 'नया काम रखें', 'Add a task')}
+                  </button>
+                  <button type="button" onClick={() => setFold('presets', true)} className="dj-pl-chip">
+                    {L('ତିଆରି ଦିନଚର୍ଯ୍ୟା', 'तैयार दिनचर्या', 'Ready routines')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="text-[0.9375rem] text-dj-text">
+                {filterCount > 0
+                  ? L('ଏହି ଫିଲ୍ଟରରେ କୌଣସି କାମ ନାହିଁ', 'इस छाँट में कोई काम नहीं है', 'No tasks match this filter')
+                  : L('ଏହି ଦିନ ପାଇଁ କୌଣସି କାମ ନାହିଁ', 'इस दिन कोई काम नहीं है', 'No tasks on this day')}
+              </p>
+            )}
+          </div>
+        ) : (
+    <div className="space-y-4">
+      {taskGroups.map(group => (
+      <div key={group.part} data-testid={`todo-group-${group.part}`} className="space-y-2">
+        <div className="flex items-baseline justify-between px-1">
+          <span className="text-[0.875rem] font-bold text-dj-accent">{group.title}</span>
+          {group.hint && <span className="text-[0.75rem] text-dj-muted">{group.hint}</span>}
+        </div>
+      {group.items.map(task => {
+        const ringtone = getBuiltinRingtone(task.ringtoneId);
+        const isCustom =
+          !!task.customRingtoneId ||
+          task.ringtoneId === 'custom' ||
+          (task.ringtoneId || '').startsWith('custom:');
+        const isDone = isTaskCompletedOnDate(task, activeTargetDate);
+        const cat = kindOf(task.category);
+        const isEditing = editingTaskId === task.id;
+        // Judged by the day the task belongs to
+        const ownDay = task.frequency === 'specific_date' && task.dueDate ? new Date(`${task.dueDate}T00:00:00`) : activeTargetDate;
+        const facts = dayFacts(ownDay);
+        const timeSafety = evaluateTaskTimeSafety(task.dueTime, facts.windows, facts.chronometry);
+        const gunaLabel = GUNA_LABEL[task.energyAlignment][language];
+        const menuOpen = menuTaskId === task.id;
+        const repeatLabel =
+          task.frequency === 'daily'
+            ? L('ଦୈନିକ', 'दैनिक', 'Daily')
+            : task.frequency === 'weekly'
+              ? task.weekdays
+                  ?.map(w => WEEKDAY_METADATA[w]?.short[language] || WEEKDAY_METADATA[w]?.short.en)
+                  .join(', ') || L('ସାପ୍ତାହିକ', 'साप्ताहिक', 'Weekly')
+              : task.frequency === 'specific_date'
+                ? task.dueDate
+                  ? shortDateLabel(new Date(`${task.dueDate}T00:00:00`))
+                  : L('ଥରେ', 'एक बार', 'Once')
+                : L('ମୁହୂର୍ତ୍ତ ସହ', 'मुहूर्त के साथ', 'With muhurta');
+        const gunaDot = GUNA_COLOR[task.energyAlignment];
+        const actionBtn =
+          'min-h-[3rem] min-w-0 rounded-xl border border-dj-line bg-dj-surface-2 px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-semibold text-dj-text cursor-pointer active:scale-95';
+
+        return (
+          <SwipeToDone
+            key={task.id}
+            done={isDone}
+            doneLabel={L('ହୋଇଗଲା', 'पूरा', 'Done')}
+            undoLabel={L('ପୁଣି ଖୋଲନ୍ତୁ', 'फिर से खोलें', 'Open again')}
+            onSwipe={() => toggleTask(task.id)}
+          >
+          <div
+            data-testid={`todo-task-${task.id}`}
+            className={`relative overflow-hidden pl-3.5 pr-2 py-2.5 rounded-2xl border transition-all flex flex-col gap-2 ${
+              isDone
+                ? 'bg-dj-surface-2 border-dj-line opacity-70'
+                : timeSafety?.level === 'caution'
+                  ? 'bg-dj-bad/5 border-dj-bad/35'
+                  : 'bg-dj-surface border-dj-line'
+            }`}
+          >
+            {/* Category colour on the card's edge (like list colours in Microsoft To Do) */}
+            <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-1" style={{ background: cat.color }} />
+            <div className="flex items-start gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleTask(task.id)}
+                  aria-pressed={isDone}
+                  aria-label={isDone ? L('ବାକି କରନ୍ତୁ', 'बाकी करें', 'Mark open') : L('ହୋଇଗଲା', 'हो गया', 'Mark done')}
+                  className="w-11 h-11 -ml-1.5 -mt-1.5 shrink-0 grid place-items-center cursor-pointer"
+                >
+                  <span
+                    className={`w-6 h-6 rounded-full border-2 grid place-items-center transition-all ${
+                      isDone ? 'text-white' : 'text-transparent'
+                    }`}
+                    style={{ borderColor: cat.color, background: isDone ? cat.color : 'transparent' }}
+                  >
+                    <Check className="w-4 h-4" strokeWidth={3} />
+                  </span>
+                </button>
+
+                <div className="min-w-0 flex-1">
+                  {isEditing ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={editTitleVal}
+                        onChange={e => setEditTitleVal(e.target.value)}
+                        className="flex-1 min-w-[10rem] min-h-[2.75rem] bg-dj-surface-2 border border-dj-accent/50 rounded-xl px-3 text-[0.875rem] text-dj-text focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        data-testid="todo-edit-time"
+                        onClick={() => setEditPicker(true)}
+                        className="flex min-h-[2.75rem] items-center gap-1.5 rounded-xl border border-dj-accent/50 bg-dj-surface-2 px-3 text-[0.875rem] font-semibold text-dj-accent cursor-pointer"
+                      >
+                        <Clock className="w-4 h-4" aria-hidden="true" />
+                        {editTimeVal ? fmtT(editTimeVal) : L('ସମୟ', 'समय', 'Time')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => saveEditTask(task.id)}
+                        aria-label={L('ସେଭ୍', 'सेव', 'Save')}
+                        className="w-11 h-11 grid place-items-center rounded-xl bg-dj-accent text-dj-on-accent cursor-pointer"
+                      >
+                        <Check className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingTaskId(null)}
+                        aria-label={L('ବାତିଲ୍', 'रद्द', 'Cancel')}
+                        className="w-11 h-11 grid place-items-center rounded-xl bg-dj-surface-2 border border-dj-line text-dj-text cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className={`text-[0.9375rem] font-semibold leading-snug ${isDone ? 'line-through text-dj-muted' : 'text-dj-text'}`}>
+                      {getTaskTitle(task)}
+                    </div>
+                  )}
+
+                  {/* One quiet line of facts: time · repeat · category · guna · minutes */}
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-dj-muted">
+                    {task.dueTime && (
+                      <span className="inline-flex items-center gap-1 font-semibold text-dj-accent whitespace-nowrap">
+                        {task.alarmEnabled ? <Bell className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+                        {fmtT(task.dueTime)}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <RotateCcw className="w-3 h-3" />
+                      {repeatLabel}
+                    </span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap font-semibold" style={{ color: isPaperLook(look) ? cat.color : cat.tint }}>
+                      <cat.Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                      {cat.label[language]}
+                    </span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <span aria-hidden="true" className="w-2 h-2 rounded-full" style={{ background: gunaDot }} />
+                      {gunaLabel}
+                    </span>
+                    {task.estimatedMinutes && task.estimatedMinutes !== 24 ? (
+                      <span className="whitespace-nowrap">
+                        {fmtN(task.estimatedMinutes)} {t('ms_td_min_short')}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {/* Only a warning is loud: the time falls in Rahu Kaal / Yamaganda */}
+                  {!isDone && timeSafety?.level === 'caution' && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[0.75rem] text-dj-bad">
+                      <span className="inline-flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        {timeSafety.label[language]}
+                      </span>
+                      {timeSafety.suggestedTime12 && timeSafety.suggestedLabel && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            shiftTaskToAuspiciousSlot(task.id, timeSafety.suggestedTime12!, timeSafety.suggestedLabel![language])
+                          }
+                          className="min-h-[2.75rem] rounded-full bg-dj-good/15 border border-dj-good/40 px-2.5 text-[0.75rem] font-semibold text-dj-good cursor-pointer"
+                        >
+                          {L('ଶୁଭ ସମୟକୁ ନିଅନ୍ତୁ', 'शुभ समय पर ले जाएँ', 'Move to a good time')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  data-testid={`todo-task-more-${task.id}`}
+                  aria-expanded={menuOpen}
+                  aria-label={L('ଆଉ ବିକଳ୍ପ', 'और विकल्प', 'More options')}
+                  onClick={() => setMenuTaskId(menuOpen ? null : task.id)}
+                  className={`w-11 h-11 -mr-1 -mt-1.5 shrink-0 grid place-items-center rounded-full cursor-pointer ${menuOpen ? 'bg-dj-surface-2 text-dj-accent' : 'text-dj-muted'}`}
+                >
+                  <MoreHorizontal className="w-5 h-5" />
+                </button>
+            </div>
+
+            {/* Actions, one tap away (not five buttons on every card) */}
+            {menuOpen && (
+              <div data-testid={`todo-task-actions-${task.id}`} className="grid grid-flow-col auto-cols-fr gap-1.5 pr-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    startFocusDuration(task.estimatedMinutes || 24, task.id);
+                    setMenuTaskId(null);
+                    setFold('focus', true);
+                  }}
+                  className={actionBtn}
+                >
+                  <Play className="w-4 h-4 text-dj-good" />
+                  {L('ଫୋକସ୍', 'फोकस', 'Focus')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingSubtaskForId(prev => (prev === task.id ? null : task.id));
+                    setInlineSubtaskVal('');
+                  }}
+                  className={actionBtn}
+                >
+                  <ListPlus className="w-4 h-4 text-dj-accent" />
+                  {L('ପଦକ୍ଷେପ', 'चरण', 'Step')}
+                </button>
+                <button type="button" onClick={() => startEditTask(task)} className={actionBtn}>
+                  <Edit3 className="w-4 h-4 text-dj-info" />
+                  {L('ବଦଳାନ୍ତୁ', 'बदलें', 'Edit')}
+                </button>
+                {task.alarmEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRingtoneStudioTargetTaskId(task.id);
+                      setShowRingtoneStudio(true);
+                    }}
+                    title={isCustom ? task.customAudioName || '' : ringtone.name[language] || ringtone.name.en}
+                    className={actionBtn}
+                  >
+                    <Volume2 className="w-4 h-4 text-dj-good" />
+                    {L('ଧ୍ୱନି', 'ध्वनि', 'Sound')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteTask(task.id);
+                    setMenuTaskId(null);
+                  }}
+                  className={`${actionBtn} !border-dj-bad/40 !text-dj-bad`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                  {L('ହଟାନ୍ତୁ', 'हटाएँ', 'Delete')}
+                </button>
+              </div>
+            )}
+
+            {/* Interactive Subtasks Checklist + Inline Add Input */}
+            {((task.subtasks && task.subtasks.length > 0) || addingSubtaskForId === task.id) && (
+              <div className="pl-8 flex flex-wrap items-center gap-1.5">
+                {task.subtasks?.map(st => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => toggleSubtask(task.id, st.id)}
+                    className={`px-2.5 py-1 rounded-lg border min-h-[2.75rem] text-[0.8125rem] flex items-center gap-1.5 transition-all cursor-pointer ${
+                      st.done
+                        ? 'bg-dj-good/15 border-dj-good/35 text-dj-good line-through'
+                        : 'bg-dj-surface-2 border-dj-line text-dj-text/85 hover:border-dj-accent/40'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3 h-3 shrink-0" />
+                    <span>{getSubtaskText(st)}</span>
+                  </button>
+                ))}
+
+                {addingSubtaskForId === task.id && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={inlineSubtaskVal}
+                      onChange={e => setInlineSubtaskVal(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addInlineSubtask(task.id);
+                        } else if (e.key === 'Escape') {
+                          setAddingSubtaskForId(null);
+                        }
+                      }}
+                      placeholder={L('ନୂଆ ପଦକ୍ଷେପ...', 'नया चरण...', 'New step...')}
+                      autoFocus
+                      className="bg-dj-surface-2 border border-dj-accent/50 rounded-lg min-h-[2.75rem] px-2.5 py-1 text-[0.875rem] text-dj-text focus:outline-none w-40"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => addInlineSubtask(task.id)}
+                      className="min-h-[2.75rem] px-3 rounded-lg dj-pl-gold text-[0.8125rem] font-bold cursor-pointer"
+                    >
+                      {L('ଯୋଡ଼ନ୍ତୁ', 'जोड़ें', 'Add')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          </SwipeToDone>
+        );
+      })}
+      </div>
+      ))}
+    </div>
+        )}
+
+        <label className="dj-pl-field flex items-center gap-2 px-3">
+          <BookmarkCheck className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />
+          <span className="sr-only">{L('ଏହି ଦିନର ସଂକଳ୍ପ', 'इस दिन का संकल्प', 'Intention for the day')}</span>
+          <input
+            type="text"
+            data-testid="todo-sankalpa"
+            value={dailySankalpaByDay[dayKey(activeTargetDate)] || ''}
+            onChange={e => updateDailySankalpa(e.target.value)}
+            placeholder={L('ଆଜିର ସଂକଳ୍ପ ଲେଖନ୍ତୁ', 'आज का संकल्प लिखें', 'Write today’s intention')}
+            className="h-12 min-w-0 flex-1 bg-transparent text-[0.9375rem] text-dj-text outline-none placeholder:text-dj-muted"
+          />
+        </label>
+        {tasks.length > 0 &&
+          (askClear ? (
+            <div data-testid="todo-clear-ask" role="alert" className="space-y-2.5 rounded-2xl border border-dj-bad/50 bg-dj-bad/10 p-3 text-center">
+              <p className="text-[0.9375rem] font-semibold text-dj-text">
+                {L(`ସବୁ ${fmtN(tasks.length)}ଟି କାମ ହଟାଇବେ?`, `सारे ${fmtN(tasks.length)} काम हटा दें?`, `Delete all ${tasks.length} tasks?`)}
+              </p>
+              <div className="flex justify-center gap-2">
+                <button type="button" onClick={() => setAskClear(false)} className="dj-pl-chip">
+                  {L('ନା, ରଖନ୍ତୁ', 'नहीं, रहने दें', 'No, keep them')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="todo-clear-yes"
+                  onClick={() => {
+                    const gone = tasks;
+                    setTasks([]);
+                    setAskClear(false);
+                    showToast(L('ସବୁ କାମ ହଟାଗଲା', 'सारे काम हटा दिए', 'All tasks deleted'), () => setTasks(prev => [...prev, ...gone]));
+                  }}
+                  className="min-h-[2.75rem] cursor-pointer rounded-full border border-dj-bad px-4 text-[0.8125rem] font-bold text-dj-bad"
+                >
+                  {L('ହଁ, ହଟାନ୍ତୁ', 'हाँ, हटाएँ', 'Yes, delete')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" data-testid="todo-clear-starter-btn" onClick={() => setAskClear(true)} className="mx-auto block min-h-[2.75rem] cursor-pointer px-4 text-[0.8125rem] font-semibold text-dj-bad">
+              {L('ପୂରା ସୂଚୀ ଖାଲି କରନ୍ତୁ', 'पूरी सूची खाली करें', 'Clear the whole list')}
+            </button>
+          ))}
+      </TodoFold>
+
+      <TodoFold
+        id="presets"
+        art="routine"
+        tileLabel={L('ଦିନଚର୍ଯ୍ୟା', 'दिनचर्या', 'Routines')}
+        title={L('ତିଆରି ଦିନଚର୍ଯ୍ୟା', 'तैयार दिनचर्या', 'Ready routines')}
+        value={L(`${fmtN(SADHANA_PRESETS.length)} ତିଆରି`, `${fmtN(SADHANA_PRESETS.length)} तैयार`, `${SADHANA_PRESETS.length} ready`)}
+        open={!!openFolds['presets']}
+        onOpenChange={o => setFold('presets', o)}
+      >
+        <section className="dj-pl-card space-y-3 p-3.5">
+          <DayArc
+            windows={liveWindows}
+            nowMinutes={now.getHours() * 60 + now.getMinutes()}
+            fmtT={fmtT}
+            title={L('ଆଜିର ଦିନ, ଶୁଭ ସମୟ ସହ', 'आज का दिन, शुभ समय के साथ', 'Today, with the good times')}
+            label={k =>
+              k === 'brahma'
+                ? L('ବ୍ରହ୍ମ', 'ब्रह्म', 'Brahma')
+                : k === 'sunrise'
+                  ? L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')
+                  : k === 'abhijit'
+                    ? L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit')
+                    : k === 'vijaya'
+                      ? L('ବିଜୟ', 'विजय', 'Vijaya')
+                      : L('ଗୋଧୂଳି', 'गोधूलि', 'Godhuli')
+            }
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" data-testid="todo-presets-add-morning" onClick={addMorningPresets} disabled={morningPresets.every(isPresetAdded)} className="dj-pl-gold min-h-[2.75rem] cursor-pointer rounded-full px-4 text-[0.875rem] font-bold">
+              {L('ସକାଳର ସବୁ ଯୋଡ଼ନ୍ତୁ', 'सुबह के सब जोड़ें', 'Add all morning ones')}
+            </button>
+            {presetsLeft < SADHANA_PRESETS.length && (
+              <button type="button" data-testid="todo-presets-sync" onClick={syncRoutineTimes} className="dj-pl-chip flex items-center gap-1.5">
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                {L('ସମୟ ଆଜି ସହ ମିଳାନ୍ତୁ', 'समय आज से मिलाएँ', 'Match today’s times')}
+              </button>
+            )}
+            <span className="text-[0.8125rem] text-dj-muted" data-testid="todo-presets-count">
+              {L(
+                `${fmtN(SADHANA_PRESETS.length - presetsLeft)} ଯୋଡ଼ା, ${fmtN(presetsLeft)} ବାକି`,
+                `${fmtN(SADHANA_PRESETS.length - presetsLeft)} जुड़े, ${fmtN(presetsLeft)} बाकी`,
+                `${SADHANA_PRESETS.length - presetsLeft} added, ${presetsLeft} left`
+              )}
+            </span>
+          </div>
+        </section>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {SADHANA_PRESETS.map(p => {
+            const kind = kindOf(p.category);
+            const added = isPresetAdded(p);
+            return (
+              <button key={p.id} type="button" onClick={() => addPreset(p)} data-testid={`todo-preset-${p.id}`} aria-pressed={added} className={`dj-3d-press dj-pl-card flex min-h-[4rem] cursor-pointer items-center gap-3 px-3 py-2 text-left ${added ? 'dj-pl-card-on' : ''}`}>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white" style={{ background: kind.color }} aria-hidden="true">
+                  <kind.Icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 block text-[0.9375rem] font-semibold leading-snug text-dj-text">{p.title[language]}</span>
+                  <span className="text-[0.8125rem] text-dj-muted">
+                    <b className="font-semibold text-dj-accent">{fmtT(resolvePresetDueTime(p, liveWindows))}</b> · {kind.label[language]}
+                    {p.muhurtaKey === 'abhijit' && !liveWindows.abhijit.isAuspicious && ` · ${L('ବୁଧବାର ଅଭିଜିତ୍ ଶୁଭ ନୁହେଁ', 'बुधवार को अभिजित शुभ नहीं', 'Abhijit is not good on Wednesdays')}`}
+                  </span>
+                </span>
+                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${added ? 'dj-pl-gold' : 'border-2 border-dj-accent/70 text-dj-accent'}`} aria-hidden="true">
+                  {added ? <Check className="h-5 w-5" strokeWidth={3} /> : <Plus className="h-5 w-5" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </TodoFold>
+
+      <TodoFold
+        id="focus"
+        art="timer"
+        tileLabel={L('ଫୋକସ୍', 'फोकस', 'Focus')}
+        title={L('ଫୋକସ୍ ଟାଇମର୍', 'फोकस टाइमर', 'Focus timer')}
+        value={focusTouched ? fmtTimer(focusRemainingSec) : focusTotalSec === 24 * 60 ? L('୧ ଘଡ଼ି', '१ घटी', '1 Ghati') : L(`${fmtN(focusTotalSec / 60)} ମି`, `${fmtN(focusTotalSec / 60)} मि`, `${focusTotalSec / 60} min`)}
+        open={!!openFolds['focus']}
+        onOpenChange={o => setFold('focus', o)}
+      >
+        <section data-testid="todo-focus-panel" className="flex flex-col items-center gap-4 pb-4 pt-1">
+          {focusTask && (
+            <span className="max-w-full rounded-full border px-4 py-1.5 text-center text-[0.9375rem] font-semibold leading-snug text-dj-text" style={{ borderColor: FOCUS_COLOR }}>
+              {getTaskTitle(focusTask)}
+            </span>
+          )}
+          <FocusDiya
+            leftPct={focusTotalSec > 0 ? (focusRemainingSec / focusTotalSec) * 100 : 0}
+            running={focusRunning}
+            label={`${L('ବାକି ସମୟ', 'बचा समय', 'Time left')} ${fmtTimer(focusRemainingSec)}`}
+          />
+          <div className="text-center">
+            <div data-testid="todo-focus-time" className="dj-pl-num text-[3rem] tabular-nums">
+              {fmtTimer(focusRemainingSec)}
+            </div>
+            <div className="text-[0.875rem] text-dj-muted">
+              {focusRemainingSec === 0
+                ? L('ପୂରା ହେଲା', 'पूरा हुआ', 'Complete')
+                : focusRunning
+                  ? L('ଚାଲୁଛି', 'चल रहा है', 'Running')
+                  : focusTouched
+                    ? L('ଅଟକିଛି', 'रुका है', 'Paused')
+                    : L('ସମୟ ବାଛନ୍ତୁ', 'समय चुनें', 'Choose a length')}
+              {focusTouched && ` · ${formatNumber(focusProgressPct)}%`}
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              data-testid="todo-focus-start"
+              onClick={() => {
+                if (focusRemainingSec === 0) startFocusDuration(focusTotalSec / 60);
+                else setFocusRunning(r => !r);
+              }}
+              className="dj-pl-gold dj-3d-press flex min-h-[3.25rem] min-w-[10rem] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[1.0625rem] font-bold"
+            >
+              {focusRunning ? <Pause className="h-5 w-5" aria-hidden="true" /> : <Play className="h-5 w-5" aria-hidden="true" />}
+              {focusRunning ? L('ଅଟକାନ୍ତୁ', 'रोकें', 'Pause') : L('ଆରମ୍ଭ କରନ୍ତୁ', 'शुरू करें', 'Start')}
+            </button>
+            <button type="button" onClick={resetFocusTimer} aria-label={L('ଆରମ୍ଭରୁ', 'शुरू से', 'Reset')} className="dj-pl-coin grid h-[3.25rem] w-[3.25rem] cursor-pointer place-items-center rounded-full text-dj-accent active:scale-95">
+              <RotateCcw className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2">
+            {(
+              [
+                { mins: 24, label: L('୧ ଘଡ଼ି · ୨୪ ମି', '१ घटी · २४ मि', '1 Ghati · 24 min') },
+                { mins: 48, label: L('୧ ମୁହୂର୍ତ୍ତ · ୪୮ ମି', '१ मुहूर्त · ४८ मि', '1 Muhurta · 48 min') },
+                { mins: 11, label: L('ଧ୍ୟାନ · ୧୧ ମି', 'ध्यान · ११ मि', 'Dhyana · 11 min') },
+                { mins: 25, label: L('ଫୋକସ୍ · ୨୫ ମି', 'फोकस · २५ मि', 'Focus · 25 min') },
+                { mins: 5, label: L('ବିଶ୍ରାମ · ୫ ମି', 'विश्राम · ५ मि', 'Break · 5 min') },
+              ]
+            ).map(x => (
+              <button key={x.mins} type="button" aria-pressed={focusTotalSec === x.mins * 60} onClick={() => startFocusDuration(x.mins, focusTaskId || undefined)} className="dj-pl-chip">
+                {x.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      </TodoFold>
+
+      <TodoFold
+        id="stats"
+        art="progress"
+        tileLabel={L('ପ୍ରଗତି', 'प्रगति', 'Progress')}
+        title={L('ମୋ ପ୍ରଗତି', 'मेरी प्रगति', 'My progress')}
+        value={`${fmtN(todayProgress.pct)}%`}
+        open={!!openFolds['stats']}
+        onOpenChange={o => setFold('stats', o)}
+      >
+        <PlannerProgress tasks={tasks} now={minute} streak={streak} focusSecondsByDay={focusSecondsByDay} onStartFocus={startGhati} />
+      </TodoFold>
+
+      <TodoFold id="new" art="add" hideTile title={L('ନୂଆ କାମ', 'नया काम', 'New task')} open={!!openFolds['new']} onOpenChange={o => setFold('new', o)}>
+        <PlannerNewTask now={minute} open={!!openFolds['new']} prefill={prefill} dayFacts={dayFacts} toneName={toneName} onOpenTones={openTones} onAdd={onAddTask} />
+      </TodoFold>
+    </nav>
+  );
+
   return (
-    <div data-testid="planner-page" className={`${PLANNER_PAGE_SKIN} dj-sky-hero relative overflow-x-clip animate-fade-in`}>
+    <PlannerLookContext.Provider value={look}>
+    <div data-testid="planner-page" className={`${plannerPageSkin(look)} dj-sky-hero relative overflow-x-clip animate-fade-in`}>
       {editPicker && (
         <VedicTimePickerModal
           initialTime={editTimeVal || undefined}
@@ -1033,7 +1741,7 @@ export const SmartVedicTodo: React.FC = () => {
       />
 
       {activeAlarmTask && portalToBody(
-        <div data-testid="todo-ringing-alarm" className="fixed inset-0 z-[125000] flex items-center justify-center p-4 dj-ghadi dj-ghadi-screen dj-page animate-fade-in">
+        <div data-testid="todo-ringing-alarm" className={`fixed inset-0 z-[125000] flex items-center justify-center p-4 ${plannerScreenSkin(look)} dj-page animate-fade-in`}>
           <div className="w-full max-w-md space-y-4 text-center">
             <span className="dj-pl-coin dj-bell-swing mx-auto grid h-28 w-28 place-items-center rounded-full text-dj-accent">
               <Bell className="h-14 w-14" aria-hidden="true" />
@@ -1060,7 +1768,7 @@ export const SmartVedicTodo: React.FC = () => {
       )}
 
       {toast && portalToBody(
-        <div role="status" data-testid="planner-toast" className={`${PLANNER_SKIN} dj-page pointer-events-none fixed inset-x-0 z-[10060] flex justify-center px-3 animate-fade-in`} style={{ bottom: 'calc(var(--dj-bottom-nav-h, 4.5rem) + 1.25rem)' }}>
+        <div role="status" data-testid="planner-toast" className={`${plannerSkin(look)} dj-page pointer-events-none fixed inset-x-0 z-[10060] flex justify-center px-3 animate-fade-in`} style={{ bottom: 'calc(var(--dj-bottom-nav-h, 4.5rem) + 1.25rem)' }}>
           <div className="dj-pl-window pointer-events-auto flex max-w-md items-center gap-2.5 rounded-2xl py-1.5 pl-3.5 pr-2 shadow-2xl">
             <CheckCircle2 className="h-5 w-5 shrink-0 text-dj-good" aria-hidden="true" />
             <span className="line-clamp-2 min-w-0 flex-1 text-[0.875rem] font-semibold leading-snug text-dj-text">{toast.text}</span>
@@ -1095,22 +1803,13 @@ export const SmartVedicTodo: React.FC = () => {
 
       <div className="mx-auto w-full max-w-6xl px-3 pb-6 pt-1 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pt-5">
         {/* The 3D watch is always the first thing on the Planner (owner, 14 Dec 2026) */}
+        {look === 'ghadi' ? (
         <div className="space-y-2 lg:sticky lg:top-24">
           <p data-testid="planner-date-line" className="text-center text-[0.875rem] font-semibold leading-snug text-dj-text">
             {fullDateLabel(minute)}
             <span className="font-normal text-dj-muted"> · {livePanchanga.tithiLabel[language]}</span>
           </p>
-          <VedicWatch3D
-            now={now}
-            windows={liveWindows}
-            panchanga={livePanchanga}
-            chronometry={liveChronometry}
-            activeStateEn={activeStateEn}
-            smoothSweep={smoothSweep}
-            paused={toolOpen || showShareCard || !!activeAlarmTask}
-            ring={{ segments, sunrise: timeStrToMinutes(liveWindows.sunrise), sunset: timeStrToMinutes(liveWindows.sunset), badges, onBadge }}
-            onOpenViralCard={() => setShowShareCard(true)}
-          />
+          {watch}
           <ul data-testid="planner-legend" className="flex flex-wrap justify-center gap-x-4 gap-y-0.5 text-[0.75rem] font-semibold text-dj-text">
             {(
               [
@@ -1127,667 +1826,44 @@ export const SmartVedicTodo: React.FC = () => {
             ))}
           </ul>
         </div>
-
-        <div className="mt-2 space-y-2.5">
-          <PlannerNextCard
-            now={now}
-            task={frontTask}
-            picked={!!pickedTask}
-            total={todayProgress.total}
-            windows={liveWindows}
-            chronometry={dayChronometry}
-            getTitle={getTaskTitle}
-            onToggle={toggleTaskToday}
-            onNew={() => openFullTaskForm('')}
-          />
-
-          <nav data-testid="todo-tool-grid" aria-label={L('ପ୍ଲାନର୍ ସାଧନ', 'प्लानर के साधन', 'Planner tools')} className="grid grid-cols-4 gap-2">
-            <TodoFold
-              id="all"
-              art="tasks"
-              title={L('ମୋ କାମ', 'मेरे काम', 'My tasks')}
-              value={L(`${fmtN(leftToday)} ବାକି`, `${fmtN(leftToday)} बाकी`, `${leftToday} left`)}
-              open={!!openFolds['all']}
-              onOpenChange={o => setFold('all', o)}
-            >
-              <div className="flex items-center gap-2">
-                <button type="button" aria-pressed={calendarFilter === 'all'} onClick={() => setCalendarFilter('all')} className="dj-pl-chip">
-                  {L('ସବୁ', 'सब', 'All')} {fmtN(tasks.length)}
-                </button>
-                <button type="button" aria-pressed={calendarFilter === 'this_week'} onClick={() => setCalendarFilter('this_week')} className="dj-pl-chip">
-                  {L('୭ ଦିନ', '७ दिन', '7 days')}
-                </button>
-                <span className="flex-1" />
-                <button
-                  type="button"
-                  data-testid="todo-filter-btn"
-                  aria-expanded={filtersOpen}
-                  aria-label={L('ଖୋଜ ଓ ଫିଲ୍ଟର୍', 'खोज और छाँट', 'Search and filter')}
-                  onClick={() => setFiltersOpen(v => !v)}
-                  aria-pressed={filterCount > 0}
-                  className="dj-pl-chip flex items-center gap-1.5"
-                >
-                  {filtersOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
-                  {filterCount > 0 ? fmtN(filterCount) : L('ଖୋଜନ୍ତୁ', 'खोजें', 'Search')}
-                </button>
-              </div>
-
-              {filtersOpen && (
-                <section data-testid="todo-filter-panel" className="dj-pl-card space-y-3 p-3">
-                  <div className="dj-pl-field relative">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dj-muted" aria-hidden="true" />
-                    <input
-                      type="search"
-                      value={searchQuery}
-                      onChange={e => setSearchQuery(e.target.value)}
-                      placeholder={L('କାମ ଖୋଜନ୍ତୁ', 'काम खोजें', 'Search tasks')}
-                      aria-label={L('କାମ ଖୋଜନ୍ତୁ', 'काम खोजें', 'Search tasks')}
-                      className="h-12 w-full bg-transparent pl-9 pr-3 text-[0.9375rem] text-dj-text outline-none placeholder:text-dj-muted"
-                    />
-                  </div>
-                  <div data-testid="todo-filter-status" className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { id: 'all' as StatusFilter, label: L('ସବୁ', 'सभी', 'All') },
-                        { id: 'open' as StatusFilter, label: L('ବାକି', 'बाकी', 'Open') },
-                        { id: 'done' as StatusFilter, label: L('ହୋଇଗଲା', 'हो गए', 'Done') },
-                      ]
-                    ).map(st => (
-                      <button key={st.id} type="button" aria-pressed={statusFilter === st.id} onClick={() => setStatusFilter(st.id)} className="dj-pl-chip">
-                        {st.label}
-                      </button>
-                    ))}
-                    {(['Sattva', 'Rajas', 'Tamas'] as const).map(g => (
-                      <button key={g} type="button" aria-pressed={energyFilter === g} onClick={() => setEnergyFilter(energyFilter === g ? 'All' : g)} className="dj-pl-chip flex items-center gap-1.5">
-                        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border border-black/20" style={{ background: GUNA_COLOR[g] }} />
-                        {GUNA_LABEL[g][language]}
-                      </button>
-                    ))}
-                  </div>
-                  <div data-testid="todo-filter-category" className="flex flex-wrap gap-1.5">
-                    {TASK_KIND_IDS.map(id => {
-                      const k = kindOf(id);
-                      const on = categoryFilter === id;
-                      return (
-                        <button key={id} type="button" aria-pressed={on} onClick={() => setCategoryFilter(on ? 'all' : id)} className="dj-pl-chip flex items-center gap-1.5">
-                          <k.Icon className="h-4 w-4" style={on ? undefined : { color: k.tint }} aria-hidden="true" />
-                          {k.label[language]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {filterCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStatusFilter('all');
-                        setEnergyFilter('All');
-                        setCategoryFilter('all');
-                        setSearchQuery('');
-                      }}
-                      className="min-h-[2.75rem] cursor-pointer px-1 text-[0.8125rem] font-semibold text-dj-accent"
-                    >
-                      {L('ସବୁ ଫିଲ୍ଟର୍ ହଟାନ୍ତୁ', 'सब छाँट हटाएँ', 'Clear all filters')}
-                    </button>
-                  )}
-                </section>
-              )}
-
-              <section className="dj-pl-card px-1.5 pb-2 pt-1.5">
-                <div data-testid="todo-week-strip" className="grid grid-cols-7">
-                  {weekDays.map(d => {
-                    const key = dayKey(d);
-                    const planned = tasks.filter(item => isTaskScheduledForDate(item, d));
-                    const done = planned.filter(item => isTaskCompletedOnDate(item, d)).length;
-                    const on = calendarFilter === 'day' && pickedDayKey === key;
-                    const label = key === todayKey ? L('ଆଜି', 'आज', 'Today') : WEEKDAY_METADATA[d.getDay()].short[language];
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-pressed={on}
-                        aria-label={`${fullDateLabel(d)}: ${L(`${fmtN(planned.length)}ଟି କାମ`, `${fmtN(planned.length)} काम`, `${planned.length} tasks`)}`}
-                        onClick={() => {
-                          setPickedDayKey(key);
-                          setCalendarFilter(on ? 'all' : 'day');
-                        }}
-                        className={`flex min-h-[3.5rem] min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl leading-tight ${on ? 'dj-pl-gold' : 'text-dj-text'}`}
-                      >
-                        <span className={`text-[min(0.75rem,3.2vw)] ${on ? '' : key === todayKey ? 'font-bold text-dj-accent' : 'text-dj-muted'}`}>{label}</span>
-                        <span className="text-[1.125rem] font-bold">{fmtN(d.getDate())}</span>
-                        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${planned.length === 0 ? 'opacity-0' : on ? 'bg-dj-on-accent' : done === planned.length ? 'bg-dj-good' : 'bg-dj-accent'}`} />
-                      </button>
-                    );
-                  })}
-                </div>
-                <p data-testid="todo-day-line" className="px-2 pt-1 text-center text-[0.8125rem] leading-snug text-dj-muted">
-                  {fullDateLabel(activeTargetDate)} · {activePanchanga.shortTithi[language]} · {activePanchanga.nakshatraLabel[language]} · {L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')} {fmtT(activeWindows.sunrise)}
-                </p>
-              </section>
-
-              {visibleTasks.length === 0 ? (
-                <div data-testid="todo-all-empty" className="dj-pl-card space-y-3 px-4 py-8 text-center">
-                  <span className="dj-pl-coin mx-auto grid h-16 w-16 place-items-center rounded-full" aria-hidden="true">
-                    <PlannerIcon id="tasks" className="h-9 w-9" />
-                  </span>
-                  {tasks.length === 0 ? (
-                    <>
-                      <p className="text-[1.0625rem] font-bold text-dj-text">{L('ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି କାମ ନାହିଁ', 'अभी कोई काम नहीं है', 'No tasks yet')}</p>
-                      <div className="flex flex-wrap justify-center gap-2">
-                        <button type="button" onClick={() => openFullTaskForm('')} className="dj-pl-gold min-h-[2.75rem] cursor-pointer rounded-full px-5 text-[0.9375rem] font-bold">
-                          {L('ନୂଆ କାମ ରଖନ୍ତୁ', 'नया काम रखें', 'Add a task')}
-                        </button>
-                        <button type="button" onClick={() => setFold('presets', true)} className="dj-pl-chip">
-                          {L('ତିଆରି ଦିନଚର୍ଯ୍ୟା', 'तैयार दिनचर्या', 'Ready routines')}
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-[0.9375rem] text-dj-text">
-                      {filterCount > 0
-                        ? L('ଏହି ଫିଲ୍ଟରରେ କୌଣସି କାମ ନାହିଁ', 'इस छाँट में कोई काम नहीं है', 'No tasks match this filter')
-                        : L('ଏହି ଦିନ ପାଇଁ କୌଣସି କାମ ନାହିଁ', 'इस दिन कोई काम नहीं है', 'No tasks on this day')}
-                    </p>
-                  )}
-                </div>
-              ) : (
-          <div className="space-y-4">
-            {taskGroups.map(group => (
-            <div key={group.part} data-testid={`todo-group-${group.part}`} className="space-y-2">
-              <div className="flex items-baseline justify-between px-1">
-                <span className="text-[0.875rem] font-bold text-dj-accent">{group.title}</span>
-                {group.hint && <span className="text-[0.75rem] text-dj-muted">{group.hint}</span>}
-              </div>
-            {group.items.map(task => {
-              const ringtone = getBuiltinRingtone(task.ringtoneId);
-              const isCustom =
-                !!task.customRingtoneId ||
-                task.ringtoneId === 'custom' ||
-                (task.ringtoneId || '').startsWith('custom:');
-              const isDone = isTaskCompletedOnDate(task, activeTargetDate);
-              const cat = kindOf(task.category);
-              const isEditing = editingTaskId === task.id;
-              // Judged by the day the task belongs to
-              const ownDay = task.frequency === 'specific_date' && task.dueDate ? new Date(`${task.dueDate}T00:00:00`) : activeTargetDate;
-              const facts = dayFacts(ownDay);
-              const timeSafety = evaluateTaskTimeSafety(task.dueTime, facts.windows, facts.chronometry);
-              const gunaLabel = GUNA_LABEL[task.energyAlignment][language];
-              const menuOpen = menuTaskId === task.id;
-              const repeatLabel =
-                task.frequency === 'daily'
-                  ? L('ଦୈନିକ', 'दैनिक', 'Daily')
-                  : task.frequency === 'weekly'
-                    ? task.weekdays
-                        ?.map(w => WEEKDAY_METADATA[w]?.short[language] || WEEKDAY_METADATA[w]?.short.en)
-                        .join(', ') || L('ସାପ୍ତାହିକ', 'साप्ताहिक', 'Weekly')
-                    : task.frequency === 'specific_date'
-                      ? task.dueDate
-                        ? shortDateLabel(new Date(`${task.dueDate}T00:00:00`))
-                        : L('ଥରେ', 'एक बार', 'Once')
-                      : L('ମୁହୂର୍ତ୍ତ ସହ', 'मुहूर्त के साथ', 'With muhurta');
-              const gunaDot = GUNA_COLOR[task.energyAlignment];
-              const actionBtn =
-                'min-h-[3rem] min-w-0 rounded-xl border border-dj-line bg-dj-surface-2 px-1.5 py-1 flex flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-semibold text-dj-text cursor-pointer active:scale-95';
-
-              return (
-                <SwipeToDone
-                  key={task.id}
-                  done={isDone}
-                  doneLabel={L('ହୋଇଗଲା', 'पूरा', 'Done')}
-                  undoLabel={L('ପୁଣି ଖୋଲନ୍ତୁ', 'फिर से खोलें', 'Open again')}
-                  onSwipe={() => toggleTask(task.id)}
-                >
-                <div
-                  data-testid={`todo-task-${task.id}`}
-                  className={`relative overflow-hidden pl-3.5 pr-2 py-2.5 rounded-2xl border transition-all flex flex-col gap-2 ${
-                    isDone
-                      ? 'bg-dj-surface-2 border-dj-line opacity-70'
-                      : timeSafety?.level === 'caution'
-                        ? 'bg-dj-bad/5 border-dj-bad/35'
-                        : 'bg-dj-surface border-dj-line'
-                  }`}
-                >
-                  {/* Category colour on the card's edge (like list colours in Microsoft To Do) */}
-                  <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-1" style={{ background: cat.color }} />
-                  <div className="flex items-start gap-2">
-                      <button
-                        type="button"
-                        onClick={() => toggleTask(task.id)}
-                        aria-pressed={isDone}
-                        aria-label={isDone ? L('ବାକି କରନ୍ତୁ', 'बाकी करें', 'Mark open') : L('ହୋଇଗଲା', 'हो गया', 'Mark done')}
-                        className="w-11 h-11 -ml-1.5 -mt-1.5 shrink-0 grid place-items-center cursor-pointer"
-                      >
-                        <span
-                          className={`w-6 h-6 rounded-full border-2 grid place-items-center transition-all ${
-                            isDone ? 'text-white' : 'text-transparent'
-                          }`}
-                          style={{ borderColor: cat.color, background: isDone ? cat.color : 'transparent' }}
-                        >
-                          <Check className="w-4 h-4" strokeWidth={3} />
-                        </span>
-                      </button>
-
-                      <div className="min-w-0 flex-1">
-                        {isEditing ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <input
-                              type="text"
-                              value={editTitleVal}
-                              onChange={e => setEditTitleVal(e.target.value)}
-                              className="flex-1 min-w-[10rem] min-h-[2.75rem] bg-dj-surface-2 border border-dj-accent/50 rounded-xl px-3 text-[0.875rem] text-dj-text focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              data-testid="todo-edit-time"
-                              onClick={() => setEditPicker(true)}
-                              className="flex min-h-[2.75rem] items-center gap-1.5 rounded-xl border border-dj-accent/50 bg-dj-surface-2 px-3 text-[0.875rem] font-semibold text-dj-accent cursor-pointer"
-                            >
-                              <Clock className="w-4 h-4" aria-hidden="true" />
-                              {editTimeVal ? fmtT(editTimeVal) : L('ସମୟ', 'समय', 'Time')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => saveEditTask(task.id)}
-                              aria-label={L('ସେଭ୍', 'सेव', 'Save')}
-                              className="w-11 h-11 grid place-items-center rounded-xl bg-dj-accent text-dj-on-accent cursor-pointer"
-                            >
-                              <Check className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingTaskId(null)}
-                              aria-label={L('ବାତିଲ୍', 'रद्द', 'Cancel')}
-                              className="w-11 h-11 grid place-items-center rounded-xl bg-dj-surface-2 border border-dj-line text-dj-text cursor-pointer"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                        ) : (
-                          <div className={`text-[0.9375rem] font-semibold leading-snug ${isDone ? 'line-through text-dj-muted' : 'text-dj-text'}`}>
-                            {getTaskTitle(task)}
-                          </div>
-                        )}
-
-                        {/* One quiet line of facts: time · repeat · category · guna · minutes */}
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-dj-muted">
-                          {task.dueTime && (
-                            <span className="inline-flex items-center gap-1 font-semibold text-dj-accent whitespace-nowrap">
-                              {task.alarmEnabled ? <Bell className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-                              {fmtT(task.dueTime)}
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                            <RotateCcw className="w-3 h-3" />
-                            {repeatLabel}
-                          </span>
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap font-semibold" style={{ color: cat.tint }}>
-                            <cat.Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                            {cat.label[language]}
-                          </span>
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                            <span aria-hidden="true" className="w-2 h-2 rounded-full" style={{ background: gunaDot }} />
-                            {gunaLabel}
-                          </span>
-                          {task.estimatedMinutes && task.estimatedMinutes !== 24 ? (
-                            <span className="whitespace-nowrap">
-                              {fmtN(task.estimatedMinutes)} {t('ms_td_min_short')}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        {/* Only a warning is loud: the time falls in Rahu Kaal / Yamaganda */}
-                        {!isDone && timeSafety?.level === 'caution' && (
-                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[0.75rem] text-dj-bad">
-                            <span className="inline-flex items-center gap-1">
-                              <AlertTriangle className="w-3.5 h-3.5" />
-                              {timeSafety.label[language]}
-                            </span>
-                            {timeSafety.suggestedTime12 && timeSafety.suggestedLabel && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  shiftTaskToAuspiciousSlot(task.id, timeSafety.suggestedTime12!, timeSafety.suggestedLabel![language])
-                                }
-                                className="min-h-[2.75rem] rounded-full bg-dj-good/15 border border-dj-good/40 px-2.5 text-[0.75rem] font-semibold text-dj-good cursor-pointer"
-                              >
-                                {L('ଶୁଭ ସମୟକୁ ନିଅନ୍ତୁ', 'शुभ समय पर ले जाएँ', 'Move to a good time')}
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        data-testid={`todo-task-more-${task.id}`}
-                        aria-expanded={menuOpen}
-                        aria-label={L('ଆଉ ବିକଳ୍ପ', 'और विकल्प', 'More options')}
-                        onClick={() => setMenuTaskId(menuOpen ? null : task.id)}
-                        className={`w-11 h-11 -mr-1 -mt-1.5 shrink-0 grid place-items-center rounded-full cursor-pointer ${menuOpen ? 'bg-dj-surface-2 text-dj-accent' : 'text-dj-muted'}`}
-                      >
-                        <MoreHorizontal className="w-5 h-5" />
-                      </button>
-                  </div>
-
-                  {/* Actions, one tap away (not five buttons on every card) */}
-                  {menuOpen && (
-                    <div data-testid={`todo-task-actions-${task.id}`} className="grid grid-flow-col auto-cols-fr gap-1.5 pr-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          startFocusDuration(task.estimatedMinutes || 24, task.id);
-                          setMenuTaskId(null);
-                          setFold('focus', true);
-                        }}
-                        className={actionBtn}
-                      >
-                        <Play className="w-4 h-4 text-dj-good" />
-                        {L('ଫୋକସ୍', 'फोकस', 'Focus')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAddingSubtaskForId(prev => (prev === task.id ? null : task.id));
-                          setInlineSubtaskVal('');
-                        }}
-                        className={actionBtn}
-                      >
-                        <ListPlus className="w-4 h-4 text-dj-accent" />
-                        {L('ପଦକ୍ଷେପ', 'चरण', 'Step')}
-                      </button>
-                      <button type="button" onClick={() => startEditTask(task)} className={actionBtn}>
-                        <Edit3 className="w-4 h-4 text-dj-info" />
-                        {L('ବଦଳାନ୍ତୁ', 'बदलें', 'Edit')}
-                      </button>
-                      {task.alarmEnabled && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRingtoneStudioTargetTaskId(task.id);
-                            setShowRingtoneStudio(true);
-                          }}
-                          title={isCustom ? task.customAudioName || '' : ringtone.name[language] || ringtone.name.en}
-                          className={actionBtn}
-                        >
-                          <Volume2 className="w-4 h-4 text-dj-good" />
-                          {L('ଧ୍ୱନି', 'ध्वनि', 'Sound')}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          deleteTask(task.id);
-                          setMenuTaskId(null);
-                        }}
-                        className={`${actionBtn} !border-dj-bad/40 !text-dj-bad`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        {L('ହଟାନ୍ତୁ', 'हटाएँ', 'Delete')}
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Interactive Subtasks Checklist + Inline Add Input */}
-                  {((task.subtasks && task.subtasks.length > 0) || addingSubtaskForId === task.id) && (
-                    <div className="pl-8 flex flex-wrap items-center gap-1.5">
-                      {task.subtasks?.map(st => (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => toggleSubtask(task.id, st.id)}
-                          className={`px-2.5 py-1 rounded-lg border min-h-[2.75rem] text-[0.8125rem] flex items-center gap-1.5 transition-all cursor-pointer ${
-                            st.done
-                              ? 'bg-dj-good/15 border-dj-good/35 text-dj-good line-through'
-                              : 'bg-dj-surface-2 border-dj-line text-dj-text/85 hover:border-dj-accent/40'
-                          }`}
-                        >
-                          <CheckCircle2 className="w-3 h-3 shrink-0" />
-                          <span>{getSubtaskText(st)}</span>
-                        </button>
-                      ))}
-
-                      {addingSubtaskForId === task.id && (
-                        <div className="inline-flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            value={inlineSubtaskVal}
-                            onChange={e => setInlineSubtaskVal(e.target.value)}
-                            onKeyDown={e => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                addInlineSubtask(task.id);
-                              } else if (e.key === 'Escape') {
-                                setAddingSubtaskForId(null);
-                              }
-                            }}
-                            placeholder={L('ନୂଆ ପଦକ୍ଷେପ...', 'नया चरण...', 'New step...')}
-                            autoFocus
-                            className="bg-dj-surface-2 border border-dj-accent/50 rounded-lg min-h-[2.75rem] px-2.5 py-1 text-[0.875rem] text-dj-text focus:outline-none w-40"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => addInlineSubtask(task.id)}
-                            className="min-h-[2.75rem] px-3 rounded-lg dj-pl-gold text-[0.8125rem] font-bold cursor-pointer"
-                          >
-                            {L('ଯୋଡ଼ନ୍ତୁ', 'जोड़ें', 'Add')}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-                </SwipeToDone>
-              );
-            })}
-            </div>
-            ))}
+        ) : (
+          <div className="lg:sticky lg:top-24">
+            <LookScene
+              look={look}
+              tasks={sceneTasks}
+              done={todayProgress.done}
+              dateText={fullDateLabel(minute)}
+              tithiText={livePanchanga.tithiLabel[language]}
+              stateEn={activeStateEn}
+              nowMinutes={nowMinutes}
+              sunrise={timeStrToMinutes(liveWindows.sunrise)}
+              sunset={timeStrToMinutes(liveWindows.sunset)}
+              line={nowLine(segments, nowMinutes)}
+              L={L}
+              N={fmtN}
+              timeOf={m => fmtT(formatMinutesTo12hTime(m))}
+              watch={watch}
+              onToggle={toggleTaskToday}
+              onPick={id => {
+                setFreshTaskId(null);
+                setPickedTaskId(id);
+              }}
+              onNew={() => openFullTaskForm('')}
+              onOpenAll={openAll}
+            />
           </div>
-              )}
+        )}
 
-              <label className="dj-pl-field flex items-center gap-2 px-3">
-                <BookmarkCheck className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />
-                <span className="sr-only">{L('ଏହି ଦିନର ସଂକଳ୍ପ', 'इस दिन का संकल्प', 'Intention for the day')}</span>
-                <input
-                  type="text"
-                  data-testid="todo-sankalpa"
-                  value={dailySankalpaByDay[dayKey(activeTargetDate)] || ''}
-                  onChange={e => updateDailySankalpa(e.target.value)}
-                  placeholder={L('ଆଜିର ସଂକଳ୍ପ ଲେଖନ୍ତୁ', 'आज का संकल्प लिखें', 'Write today’s intention')}
-                  className="h-12 min-w-0 flex-1 bg-transparent text-[0.9375rem] text-dj-text outline-none placeholder:text-dj-muted"
-                />
-              </label>
-              {tasks.length > 0 &&
-                (askClear ? (
-                  <div data-testid="todo-clear-ask" role="alert" className="space-y-2.5 rounded-2xl border border-dj-bad/50 bg-dj-bad/10 p-3 text-center">
-                    <p className="text-[0.9375rem] font-semibold text-dj-text">
-                      {L(`ସବୁ ${fmtN(tasks.length)}ଟି କାମ ହଟାଇବେ?`, `सारे ${fmtN(tasks.length)} काम हटा दें?`, `Delete all ${tasks.length} tasks?`)}
-                    </p>
-                    <div className="flex justify-center gap-2">
-                      <button type="button" onClick={() => setAskClear(false)} className="dj-pl-chip">
-                        {L('ନା, ରଖନ୍ତୁ', 'नहीं, रहने दें', 'No, keep them')}
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="todo-clear-yes"
-                        onClick={() => {
-                          const gone = tasks;
-                          setTasks([]);
-                          setAskClear(false);
-                          showToast(L('ସବୁ କାମ ହଟାଗଲା', 'सारे काम हटा दिए', 'All tasks deleted'), () => setTasks(prev => [...prev, ...gone]));
-                        }}
-                        className="min-h-[2.75rem] cursor-pointer rounded-full border border-dj-bad px-4 text-[0.8125rem] font-bold text-dj-bad"
-                      >
-                        {L('ହଁ, ହଟାନ୍ତୁ', 'हाँ, हटाएँ', 'Yes, delete')}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button type="button" data-testid="todo-clear-starter-btn" onClick={() => setAskClear(true)} className="mx-auto block min-h-[2.75rem] cursor-pointer px-4 text-[0.8125rem] font-semibold text-dj-bad">
-                    {L('ପୂରା ସୂଚୀ ଖାଲି କରନ୍ତୁ', 'पूरी सूची खाली करें', 'Clear the whole list')}
-                  </button>
-                ))}
-            </TodoFold>
+        <div className="dj-pl-side mt-2 space-y-2.5">
+          {look === 'ghadi' && nextCard}
+          {look === 'kamal' && quickAdd}
+          {look === 'kamal' && (frontTask ? <LookRows tasks={sceneTasks} nowMinutes={nowMinutes} L={L} onToggle={toggleTaskToday} onOpenAll={openAll} /> : nextCard)}
 
-            <TodoFold
-              id="presets"
-              art="routine"
-              tileLabel={L('ଦିନଚର୍ଯ୍ୟା', 'दिनचर्या', 'Routines')}
-              title={L('ତିଆରି ଦିନଚର୍ଯ୍ୟା', 'तैयार दिनचर्या', 'Ready routines')}
-              value={L(`${fmtN(SADHANA_PRESETS.length)} ତିଆରି`, `${fmtN(SADHANA_PRESETS.length)} तैयार`, `${SADHANA_PRESETS.length} ready`)}
-              open={!!openFolds['presets']}
-              onOpenChange={o => setFold('presets', o)}
-            >
-              <section className="dj-pl-card space-y-3 p-3.5">
-                <DayArc
-                  windows={liveWindows}
-                  nowMinutes={now.getHours() * 60 + now.getMinutes()}
-                  fmtT={fmtT}
-                  title={L('ଆଜିର ଦିନ, ଶୁଭ ସମୟ ସହ', 'आज का दिन, शुभ समय के साथ', 'Today, with the good times')}
-                  label={k =>
-                    k === 'brahma'
-                      ? L('ବ୍ରହ୍ମ', 'ब्रह्म', 'Brahma')
-                      : k === 'sunrise'
-                        ? L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')
-                        : k === 'abhijit'
-                          ? L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit')
-                          : k === 'vijaya'
-                            ? L('ବିଜୟ', 'विजय', 'Vijaya')
-                            : L('ଗୋଧୂଳି', 'गोधूलि', 'Godhuli')
-                  }
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" data-testid="todo-presets-add-morning" onClick={addMorningPresets} disabled={morningPresets.every(isPresetAdded)} className="dj-pl-gold min-h-[2.75rem] cursor-pointer rounded-full px-4 text-[0.875rem] font-bold">
-                    {L('ସକାଳର ସବୁ ଯୋଡ଼ନ୍ତୁ', 'सुबह के सब जोड़ें', 'Add all morning ones')}
-                  </button>
-                  {presetsLeft < SADHANA_PRESETS.length && (
-                    <button type="button" data-testid="todo-presets-sync" onClick={syncRoutineTimes} className="dj-pl-chip flex items-center gap-1.5">
-                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                      {L('ସମୟ ଆଜି ସହ ମିଳାନ୍ତୁ', 'समय आज से मिलाएँ', 'Match today’s times')}
-                    </button>
-                  )}
-                  <span className="text-[0.8125rem] text-dj-muted" data-testid="todo-presets-count">
-                    {L(
-                      `${fmtN(SADHANA_PRESETS.length - presetsLeft)} ଯୋଡ଼ା, ${fmtN(presetsLeft)} ବାକି`,
-                      `${fmtN(SADHANA_PRESETS.length - presetsLeft)} जुड़े, ${fmtN(presetsLeft)} बाकी`,
-                      `${SADHANA_PRESETS.length - presetsLeft} added, ${presetsLeft} left`
-                    )}
-                  </span>
-                </div>
-              </section>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {SADHANA_PRESETS.map(p => {
-                  const kind = kindOf(p.category);
-                  const added = isPresetAdded(p);
-                  return (
-                    <button key={p.id} type="button" onClick={() => addPreset(p)} data-testid={`todo-preset-${p.id}`} aria-pressed={added} className={`dj-3d-press dj-pl-card flex min-h-[4rem] cursor-pointer items-center gap-3 px-3 py-2 text-left ${added ? 'dj-pl-card-on' : ''}`}>
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white" style={{ background: kind.color }} aria-hidden="true">
-                        <kind.Icon className="h-5 w-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 block text-[0.9375rem] font-semibold leading-snug text-dj-text">{p.title[language]}</span>
-                        <span className="text-[0.8125rem] text-dj-muted">
-                          <b className="font-semibold text-dj-accent">{fmtT(resolvePresetDueTime(p, liveWindows))}</b> · {kind.label[language]}
-                          {p.muhurtaKey === 'abhijit' && !liveWindows.abhijit.isAuspicious && ` · ${L('ବୁଧବାର ଅଭିଜିତ୍ ଶୁଭ ନୁହେଁ', 'बुधवार को अभिजित शुभ नहीं', 'Abhijit is not good on Wednesdays')}`}
-                        </span>
-                      </span>
-                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${added ? 'dj-pl-gold' : 'border-2 border-dj-accent/70 text-dj-accent'}`} aria-hidden="true">
-                        {added ? <Check className="h-5 w-5" strokeWidth={3} /> : <Plus className="h-5 w-5" />}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </TodoFold>
+          {tools}
 
-            <TodoFold
-              id="focus"
-              art="timer"
-              tileLabel={L('ଫୋକସ୍', 'फोकस', 'Focus')}
-              title={L('ଫୋକସ୍ ଟାଇମର୍', 'फोकस टाइमर', 'Focus timer')}
-              value={focusTouched ? fmtTimer(focusRemainingSec) : focusTotalSec === 24 * 60 ? L('୧ ଘଡ଼ି', '१ घटी', '1 Ghati') : L(`${fmtN(focusTotalSec / 60)} ମି`, `${fmtN(focusTotalSec / 60)} मि`, `${focusTotalSec / 60} min`)}
-              open={!!openFolds['focus']}
-              onOpenChange={o => setFold('focus', o)}
-            >
-              <section data-testid="todo-focus-panel" className="flex flex-col items-center gap-4 pb-4 pt-1">
-                {focusTask && (
-                  <span className="max-w-full rounded-full border px-4 py-1.5 text-center text-[0.9375rem] font-semibold leading-snug text-dj-text" style={{ borderColor: FOCUS_COLOR }}>
-                    {getTaskTitle(focusTask)}
-                  </span>
-                )}
-                <FocusDiya
-                  leftPct={focusTotalSec > 0 ? (focusRemainingSec / focusTotalSec) * 100 : 0}
-                  running={focusRunning}
-                  label={`${L('ବାକି ସମୟ', 'बचा समय', 'Time left')} ${fmtTimer(focusRemainingSec)}`}
-                />
-                <div className="text-center">
-                  <div data-testid="todo-focus-time" className="dj-pl-num text-[3rem] tabular-nums">
-                    {fmtTimer(focusRemainingSec)}
-                  </div>
-                  <div className="text-[0.875rem] text-dj-muted">
-                    {focusRemainingSec === 0
-                      ? L('ପୂରା ହେଲା', 'पूरा हुआ', 'Complete')
-                      : focusRunning
-                        ? L('ଚାଲୁଛି', 'चल रहा है', 'Running')
-                        : focusTouched
-                          ? L('ଅଟକିଛି', 'रुका है', 'Paused')
-                          : L('ସମୟ ବାଛନ୍ତୁ', 'समय चुनें', 'Choose a length')}
-                    {focusTouched && ` · ${formatNumber(focusProgressPct)}%`}
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    data-testid="todo-focus-start"
-                    onClick={() => {
-                      if (focusRemainingSec === 0) startFocusDuration(focusTotalSec / 60);
-                      else setFocusRunning(r => !r);
-                    }}
-                    className="dj-pl-gold dj-3d-press flex min-h-[3.25rem] min-w-[10rem] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[1.0625rem] font-bold"
-                  >
-                    {focusRunning ? <Pause className="h-5 w-5" aria-hidden="true" /> : <Play className="h-5 w-5" aria-hidden="true" />}
-                    {focusRunning ? L('ଅଟକାନ୍ତୁ', 'रोकें', 'Pause') : L('ଆରମ୍ଭ କରନ୍ତୁ', 'शुरू करें', 'Start')}
-                  </button>
-                  <button type="button" onClick={resetFocusTimer} aria-label={L('ଆରମ୍ଭରୁ', 'शुरू से', 'Reset')} className="dj-pl-coin grid h-[3.25rem] w-[3.25rem] cursor-pointer place-items-center rounded-full text-dj-accent active:scale-95">
-                    <RotateCcw className="h-5 w-5" aria-hidden="true" />
-                  </button>
-                </div>
-                <div className="flex flex-wrap justify-center gap-2">
-                  {(
-                    [
-                      { mins: 24, label: L('୧ ଘଡ଼ି · ୨୪ ମି', '१ घटी · २४ मि', '1 Ghati · 24 min') },
-                      { mins: 48, label: L('୧ ମୁହୂର୍ତ୍ତ · ୪୮ ମି', '१ मुहूर्त · ४८ मि', '1 Muhurta · 48 min') },
-                      { mins: 11, label: L('ଧ୍ୟାନ · ୧୧ ମି', 'ध्यान · ११ मि', 'Dhyana · 11 min') },
-                      { mins: 25, label: L('ଫୋକସ୍ · ୨୫ ମି', 'फोकस · २५ मि', 'Focus · 25 min') },
-                      { mins: 5, label: L('ବିଶ୍ରାମ · ୫ ମି', 'विश्राम · ५ मि', 'Break · 5 min') },
-                    ]
-                  ).map(x => (
-                    <button key={x.mins} type="button" aria-pressed={focusTotalSec === x.mins * 60} onClick={() => startFocusDuration(x.mins, focusTaskId || undefined)} className="dj-pl-chip">
-                      {x.label}
-                    </button>
-                  ))}
-                </div>
-              </section>
-            </TodoFold>
+          {look !== 'kamal' && quickAdd}
 
-            <TodoFold
-              id="stats"
-              art="progress"
-              tileLabel={L('ପ୍ରଗତି', 'प्रगति', 'Progress')}
-              title={L('ମୋ ପ୍ରଗତି', 'मेरी प्रगति', 'My progress')}
-              value={`${fmtN(todayProgress.pct)}%`}
-              open={!!openFolds['stats']}
-              onOpenChange={o => setFold('stats', o)}
-            >
-              <PlannerProgress tasks={tasks} now={minute} streak={streak} focusSecondsByDay={focusSecondsByDay} onStartFocus={startGhati} />
-            </TodoFold>
-
-            <TodoFold id="new" art="add" hideTile title={L('ନୂଆ କାମ', 'नया काम', 'New task')} open={!!openFolds['new']} onOpenChange={o => setFold('new', o)}>
-              <PlannerNewTask now={minute} open={!!openFolds['new']} prefill={prefill} dayFacts={dayFacts} toneName={toneName} onOpenTones={openTones} onAdd={onAddTask} />
-            </TodoFold>
-          </nav>
-
-          <PlannerQuickAdd upcoming={upcoming} windows={liveWindows} chronometry={dayChronometry} onQuickAdd={quickAddTask} onOpenFullForm={openFullTaskForm} />
-
+          <div className="dj-pl-rest space-y-2.5">
       {alarmFixes.length === 0 && nativeAlarmStatus && (hasAlarmTasks || alarmMissed) && (
         <button
           type="button"
@@ -1859,7 +1935,8 @@ export const SmartVedicTodo: React.FC = () => {
         </section>
       )}
 
-          <TodoTodayCard
+          {/* The river and the lotus show today's tasks themselves */}
+          {look === 'ghadi' && <TodoTodayCard
             now={minute}
             agenda={todayAgenda}
             progress={todayProgress}
@@ -1868,9 +1945,9 @@ export const SmartVedicTodo: React.FC = () => {
             windows={liveWindows}
             getTitle={getTaskTitle}
             onToggle={toggleTaskToday}
-            onOpenAll={() => setFold('all', true)}
+            onOpenAll={openAll}
             onOpenRoutines={() => setFold('presets', true)}
-          />
+          />}
           <VedicWatchDetails now={now} windows={liveWindows} status={status} chronometry={liveChronometry} smoothSweep={smoothSweep} onToggleSweep={toggleSweep} />
 
       {/* Good times and good days have one home each: the Panchang page and the Calendar page */}
@@ -1913,8 +1990,11 @@ export const SmartVedicTodo: React.FC = () => {
           </button>
         ))}
       </div>
+          <PlannerLookSwitch look={look} onChange={changeLook} />
+          </div>
         </div>
       </div>
     </div>
+    </PlannerLookContext.Provider>
   );
 };

@@ -46,6 +46,7 @@ notification, dragging the Sun with a finger, the photo from the phone's gallery
 **True words, privacy page, deleting data: done on `feature/true-words` (23 Dec 2026).** The untrue words of the price list are gone, a built app opens nothing without a payment, and
 `/privacy-policy.html#delete` is the link for Play's data deletion question (no account in the app, so no separate page is asked for). `home/SevaMandala.tsx` is used by no page and still has old words.
 **Milan faults of the cloud report** (lost wedding days, sample couple's city, time box on wide screens): fixed on `feature/milan-fixes`, 23 Dec 2026. Still open from it: the welcome abroad mixes the phone's clock with the Indian sky.
+**Planner: all three looks built on `feature/planner-ghadi` (23 Dec 2026, owner: "tino rakho"): Rajsi Ghadi, Samay ki Nadi, Kamal Sarovar.** Waiting for the owner's merge yes. Not tried on a real phone yet. Next pages, pictures first: Dhyan, Palm, Services.
 **Mala left over (cloud report, 23 Dec 2026):** three looks are in `main`. Not tried on a real phone: smoothness and heat in a long sitting (Tapovan is the heaviest), eyes-closed japa, vibration and sound. Open: an unfinished mala starts at 0 after the app is opened again; the Odia word under the count says rudraksha for every mala; the eyes-closed screen names the Space key on phones; ads are not built.
 
 ## Order of work (owner's yes, 20 Dec 2026)

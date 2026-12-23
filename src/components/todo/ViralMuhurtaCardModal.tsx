@@ -10,7 +10,7 @@ import { savePosterImage, sharePosterImage } from '../../core/share/mobilePoster
 import { goodPart } from '../../core/todo/dayRing';
 import { formatMinutesTo12hTime, timeStrToMinutes } from '../../core/todo/todoPlanner';
 import { BottomSheet } from '../ui/BottomSheet';
-import { PLANNER_SKIN } from './plannerSkin';
+import { plannerSkin, usePlannerLook } from './plannerSkin';
 
 export type ViralMuhurtaTheme = 'surya_saffron' | 'sindoor_royal' | 'neelam_gold';
 
@@ -87,6 +87,7 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
   dateLabel,
 }) => {
   const { language, formatTime, formatNumber } = useI18n();
+  const skin = plannerSkin(usePlannerLook());
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
@@ -402,7 +403,7 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
       closeLabel={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
       testId="planner-share-card"
       backKey="djPlannerShare"
-      skin={PLANNER_SKIN}
+      skin={skin}
       footer={
         <div className="grid grid-cols-2 gap-2.5">
           <button type="button" data-testid="planner-share-send" onClick={() => void share()} disabled={!dataUrl || busy} className="dj-pl-gold flex min-h-[3rem] cursor-pointer items-center justify-center gap-2 rounded-2xl text-[0.9375rem] font-bold">

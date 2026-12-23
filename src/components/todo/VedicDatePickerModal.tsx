@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Check, X } from 'lucide-react';
 import { WEEKDAY_METADATA, dayKey } from '../../core/todo/todoPlanner';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { MONTH_NAMES } from './TodoTodayCard';
-import { PLANNER_SKIN } from './plannerSkin';
+import { plannerSkin, usePlannerLook } from './plannerSkin';
 import { useEscape } from './useEscape';
 
 interface VedicDatePickerModalProps {
@@ -20,6 +20,7 @@ export const VedicDatePickerModal: React.FC<VedicDatePickerModalProps> = ({
   onClose,
 }) => {
   const { language, formatNumber } = useI18n();
+  const skin = plannerSkin(usePlannerLook());
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   useBackToClose(true, 'djPlannerDate', onClose);
   useEscape(onClose);
@@ -68,10 +69,10 @@ export const VedicDatePickerModal: React.FC<VedicDatePickerModalProps> = ({
   };
   const isPast = (d: Date) => dayKey(d) < dayKey(today);
   const arrow = 'grid h-11 w-11 cursor-pointer place-items-center rounded-full text-dj-accent disabled:opacity-40';
-  const select = 'dj-pl-field min-h-[2.75rem] cursor-pointer px-2 text-[0.9375rem] font-bold [&>option]:bg-[#0a1233]';
+  const select = 'dj-pl-field min-h-[2.75rem] cursor-pointer px-2 text-[0.9375rem] font-bold [&>option]:bg-dj-surface';
 
   const sheet = (
-    <div className={`${PLANNER_SKIN} dj-page fixed inset-0 z-[10050] flex items-center justify-center bg-black/75 p-3 animate-fade-in`} onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className={`${skin} dj-page fixed inset-0 z-[10050] flex items-center justify-center bg-black/75 p-3 animate-fade-in`} onClick={e => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={L('ତାରିଖ ବାଛନ୍ତୁ', 'तारीख चुनें', 'Choose a date')} data-testid="planner-date-picker" className="dj-pl-window max-h-[94dvh] w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl p-4 text-center shadow-2xl">
         <div className="flex items-center justify-between">
           <h3 className="text-[1.125rem] font-bold text-dj-text">{L('ତାରିଖ ବାଛନ୍ତୁ', 'तारीख चुनें', 'Choose a date')}</h3>

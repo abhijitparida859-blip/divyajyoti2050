@@ -1,5 +1,5 @@
-// "My progress": a gold dial with one ring for each guna and one for the focus minutes, the last seven days
-// as small dials, and the way to the focus timer. Every number is counted from the user's own list.
+// "My progress": a gold dial with one ring for each guna and one for the focus minutes and the last seven days
+// as small dials (the river and the lotus draw the same numbers their own way), then the focus timer. Every number is counted from the user's own list.
 import React, { useMemo, useState } from 'react';
 import { Flame, Play } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
@@ -7,6 +7,11 @@ import type { VedicTask } from '../../types/todo';
 import { WEEKDAY_METADATA, dayKey } from '../../core/todo/todoPlanner';
 import { FOCUS_COLOR, GUNA_COLOR, GUNA_LABEL, dayRecord } from '../../core/todo/plannerView';
 import { PlannerIcon } from './PlannerIcons';
+import { LookProgress } from './look/lookParts';
+import { usePlannerLook } from './plannerSkin';
+
+/** Letters in the colour of a guna on light paper. */
+const ON_PAPER: Record<string, string> = { Sattva: '#1f6aa8', Rajas: '#a3560a', Tamas: '#ad3458', focus: '#6b3fb8' };
 
 /** Minutes of focus that fill the whole ring: one muhurta. */
 const FOCUS_FULL_MIN = 48;
@@ -44,6 +49,7 @@ export interface PlannerProgressProps {
 
 export const PlannerProgress: React.FC<PlannerProgressProps> = React.memo(({ tasks, now, streak, focusSecondsByDay, onStartFocus }) => {
   const { language, formatNumber: N } = useI18n();
+  const look = usePlannerLook();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const todayKey = dayKey(now);
   const [picked, setPicked] = useState<string | null>(null);
@@ -67,6 +73,39 @@ export const PlannerProgress: React.FC<PlannerProgressProps> = React.memo(({ tas
   ];
   const w = rings.length > 3 ? 11 : 14;
   const dayName = isToday ? L('ଆଜି', 'आज', 'Today') : WEEKDAY_METADATA[day.date.getDay()].name[language];
+
+  const focusCard = (
+    <section className="dj-pl-card flex items-center gap-3 p-3">
+      <span className="dj-pl-coin grid h-12 w-12 shrink-0 place-items-center rounded-full" aria-hidden="true">
+        <PlannerIcon id="timer" className="h-7 w-7" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[1rem] font-bold leading-snug text-dj-text">{L('ଫୋକସ୍: ୧ ଘଡ଼ି', 'फोकस: १ घटी', 'Focus: 1 Ghati')}</p>
+        <p className="text-[0.8125rem] text-dj-muted">{L('୨୪ ମିନିଟ୍, ଦୀପ ସହ', '२४ मिनट, दीप के साथ', '24 minutes, with the lamp')}</p>
+      </div>
+      <button type="button" data-testid="planner-progress-focus" onClick={onStartFocus} aria-label={L('ଆରମ୍ଭ କରନ୍ତୁ', 'शुरू करें', 'Start')} className="dj-pl-gold grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-full active:scale-95">
+        <Play className="h-5 w-5 translate-x-px" aria-hidden="true" />
+      </button>
+    </section>
+  );
+
+  if (look !== 'ghadi')
+    return (
+      <>
+        <LookProgress
+          look={look}
+          week={week.map((d) => ({ key: d.key, done: d.done, scheduled: d.scheduled, label: d.key === todayKey ? L('ଆଜି', 'आज', 'Today') : WEEKDAY_METADATA[d.date.getDay()].short[language] }))}
+          todayKey={todayKey}
+          pickedKey={day.key}
+          onPick={setPicked}
+          streak={streak}
+          boxes={rings.map((r) => ({ id: r.id, label: r.label, text: r.text, onDark: r.color, onPaper: ON_PAPER[r.id] }))}
+          L={L}
+          N={N}
+        />
+        {focusCard}
+      </>
+    );
 
   return (
     <>
@@ -149,18 +188,7 @@ export const PlannerProgress: React.FC<PlannerProgressProps> = React.memo(({ tas
         </div>
       </section>
 
-      <section className="dj-pl-card flex items-center gap-3 p-3">
-        <span className="dj-pl-coin grid h-12 w-12 shrink-0 place-items-center rounded-full" aria-hidden="true">
-          <PlannerIcon id="timer" className="h-7 w-7" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[1rem] font-bold leading-snug text-dj-text">{L('ଫୋକସ୍: ୧ ଘଡ଼ି', 'फोकस: १ घटी', 'Focus: 1 Ghati')}</p>
-          <p className="text-[0.8125rem] text-dj-muted">{L('୨୪ ମିନିଟ୍, ଦୀପ ସହ', '२४ मिनट, दीप के साथ', '24 minutes, with the lamp')}</p>
-        </div>
-        <button type="button" data-testid="planner-progress-focus" onClick={onStartFocus} aria-label={L('ଆରମ୍ଭ କରନ୍ତୁ', 'शुरू करें', 'Start')} className="dj-pl-gold grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-full active:scale-95">
-          <Play className="h-5 w-5 translate-x-px" aria-hidden="true" />
-        </button>
-      </section>
+      {focusCard}
     </>
   );
 });

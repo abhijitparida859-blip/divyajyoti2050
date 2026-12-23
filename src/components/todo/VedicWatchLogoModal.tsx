@@ -17,7 +17,7 @@ import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { PLANNER_ALL_FREE } from '../../core/commerce/plannerFreePreview';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { DetailScreen } from '../ui/DetailScreen';
-import { PLANNER_SCREEN_SKIN } from './plannerSkin';
+import { plannerScreenSkin, usePlannerLook } from './plannerSkin';
 
 interface VedicWatchLogoModalProps {
   isOpen: boolean;
@@ -95,6 +95,7 @@ export const VedicWatchLogoModal: React.FC<VedicWatchLogoModalProps> = ({
   panchanga,
 }) => {
   const { language, formatNumber } = useI18n();
+  const skin = plannerScreenSkin(usePlannerLook());
   useCommerce();
   const [selectedCategory, setSelectedCategory] = useState<'all' | WatchLogoCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -164,7 +165,7 @@ export const VedicWatchLogoModal: React.FC<VedicWatchLogoModalProps> = ({
         onClose={onClose}
         testId="watch-faces"
         zClass="z-[10040]"
-        skin={PLANNER_SCREEN_SKIN}
+        skin={skin}
         wide
         footer={
           <button
