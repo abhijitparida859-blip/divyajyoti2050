@@ -1,6 +1,6 @@
 // Gentle reminders in the Android app: Family Tithi dates (7 days before, the evening before and
 // that morning) and, only when the user turns it on, one morning note a day with that day's vrat or
-// festival and the ready Shubh Sandesh. The whole list is sent to the native side
+// festival and the ready Shubh Sandesh, and the daily Rashifal of the saved Kundali. The whole list is sent to the native side
 // (AndroidAlarmBridge.setReminders), which keeps it apart from Planner alarms and shows each as an
 // ordinary notification even with the app closed. In a browser there is no bridge and nothing is sent.
 import { calculateOdiaCalendarDay } from '../panjika/odia_calendar_engine';
@@ -9,6 +9,7 @@ import { getBellRingtoneSettings } from '../audio/sacredRingtoneEngine';
 import { loadTithiYaad, tithiYaadReminders, type PlannedReminder } from '../family/tithiYaad';
 import { vratsOfDay } from './sadhanaJourney';
 import { splashDayLine } from '../ui/welcomeSplash';
+import { buildBriefingFromSavedProfile, buildDailyDestinyBriefing, dailyNoteText, loadDailyNotifPrefs, loadPrimaryDailyProfile } from '../jataka/daily_horoscope_service';
 import { type DailyPlace, type Lang, addDays, dateKey, dailyPlace, fromKey, localDigits, readJson, writeJson, announceDailyChange } from './dailyCommon';
 
 export const DAILY_REMINDER_KEY = 'divyajyoti_daily_reminder_v1';
@@ -69,11 +70,29 @@ export function morningReminders(lang: Lang, now: Date, place: DailyPlace, time:
   return out;
 }
 
+/** The daily Rashifal of the saved Kundali at the time the user set, for the coming `MORNING_DAYS` days. */
+export function rashifalReminders(lang: Lang, now: Date): PlannedReminder[] {
+  const prefs = loadDailyNotifPrefs();
+  const profile = prefs.enabled ? loadPrimaryDailyProfile() : null;
+  if (!profile) return [];
+  const [h, m] = prefs.timeHHMM.split(':').map(Number);
+  const { chartData } = buildBriefingFromSavedProfile(profile, now);
+  const out: PlannedReminder[] = [];
+  for (let i = 0; i <= MORNING_DAYS; i++) {
+    const d = addDays(now, i);
+    const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m, 0, 0);
+    if (at.getTime() <= now.getTime()) continue;
+    out.push({ id: `rashifal:${dateKey(d)}`, at: at.getTime(), ...dailyNoteText(buildDailyDestinyBriefing(chartData, at), profile.nativeName, lang) });
+  }
+  return out;
+}
+
 /** Everything to send: Family Tithi dates plus the morning notes when turned on. */
 export function buildDailyReminders(lang: Lang, now: Date, place: DailyPlace = dailyPlace()): PlannedReminder[] {
   const s = loadDailyReminderSettings();
   const list = s.family ? [...tithiYaadReminders(lang, loadTithiYaad(), now, place)] : [];
   if (s.morning) list.push(...morningReminders(lang, now, place, s.morningTime));
+  list.push(...rashifalReminders(lang, now));
   return list.sort((a, b) => a.at - b.at).slice(0, 120);
 }
 
@@ -108,9 +127,9 @@ export function askNotificationPermission(): void {
 }
 
 const LABELS: Record<Lang, { reminderChannel: string; reminderChannelDesc: string }> = {
-  or: { reminderChannel: 'ମନେ ପକାଇବା', reminderChannelDesc: 'ପରିବାରର ତିଥି ଓ ସକାଳର ବାର୍ତ୍ତା' },
-  hi: { reminderChannel: 'याद दिलाना', reminderChannelDesc: 'परिवार की तिथियाँ और सुबह का संदेश' },
-  en: { reminderChannel: 'Reminders', reminderChannelDesc: 'Family Tithi dates and the morning note' },
+  or: { reminderChannel: 'ମନେ ପକାଇବା', reminderChannelDesc: 'ପରିବାରର ତିଥି, ସକାଳର ବାର୍ତ୍ତା ଓ ରାଶିଫଳ' },
+  hi: { reminderChannel: 'याद दिलाना', reminderChannelDesc: 'परिवार की तिथियाँ, सुबह का संदेश और राशिफल' },
+  en: { reminderChannel: 'Reminders', reminderChannelDesc: 'Family Tithi dates, the morning note and the Rashifal' },
 };
 
 /** Sends the list to the phone. Returns how many were planned (0 in a browser). */
@@ -120,7 +139,7 @@ export function syncDailyReminders(lang: Lang, now: Date = new Date()): number {
   try {
     const list = buildDailyReminders(lang, now);
     const { activeToneId: sound } = getBellRingtoneSettings();
-    b.setReminders(JSON.stringify({ labels: LABELS[lang], reminders: list.map((r) => ({ ...r, tab: 'panjika', sound })) }));
+    b.setReminders(JSON.stringify({ labels: LABELS[lang], reminders: list.map((r) => ({ ...r, tab: r.id.startsWith('rashifal:') ? 'jataka' : 'panjika', sound })) }));
     return list.length;
   } catch {
     return 0;

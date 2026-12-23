@@ -17,8 +17,7 @@ import { MIRROR_COLOURS } from '../components/settings/themeMirrorColours';
 import { SACRED_RINGTONE_CATALOG } from '../core/audio/sacredRingtoneEngine';
 import { MORNING_TIMES } from '../core/daily/dailyReminders';
 import { TEXT_SIZES, THEMES } from '../core/ui/appearance';
-// @ts-expect-error a plain script without types
-import { BELLS } from '../../scripts/build_notification_sounds.mjs';
+import { androidBell } from '../../scripts/build_notification_sounds';
 
 const root = resolve(__dirname, '../..');
 const read = (p: string) => readFileSync(resolve(root, p), 'utf8').replace(/\r\n/g, '\n');
@@ -151,8 +150,15 @@ describe('the six sounds', () => {
       expect(statSync(wav).size).toBeLessThan(150_000);
     }
     expect((html.match(/aria-pressed="true"/g) || []).length).toBe(1);
-    const list = (Array.isArray(BELLS) ? BELLS : Object.entries(BELLS as object).map(([id, b]) => ({ id, ...(b as object) }))) as { id: string; strikes: number[]; gapMs: number }[];
-    expect(list.map((b) => [b.id, b.strikes, b.gapMs])).toEqual(SACRED_RINGTONE_CATALOG.map((t) => [t.id, [...t.strikes], t.gapMs]));
+    // The file of the notification is the very bell of the picker (else: npx vite-node scripts/build_notification_sounds.ts)
+    for (const t of SACRED_RINGTONE_CATALOG) {
+      const file = readFileSync(resolve(root, `native/android/res/raw/dj_bell_${t.id}.wav`));
+      const now = Buffer.from(androidBell(t));
+      expect(file.length, t.id).toBe(now.length);
+      let far = 0;
+      for (let i = 44; i < file.length; i += 2) far = Math.max(far, Math.abs(file.readInt16LE(i) - now.readInt16LE(i)));
+      expect(far, t.id).toBeLessThan(4);
+    }
     expect(read('native/android/java/AlarmNotifier.java')).toContain('dj_bell_');
     expect(read('setup_android.cjs')).toContain('raw');
     // Both callers give the picked sound, else the app does not compile

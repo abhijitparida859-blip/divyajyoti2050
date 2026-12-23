@@ -2,7 +2,8 @@ import { BirthChartData, PlanetName, ZodiacSign } from '../../types/jataka';
 import { calculateBirthChart, parseDateTimeWithTimezone } from './kundali_engine';
 import { calculateYearlyForecast, YearlyDayForecast } from './yearly_forecast_engine';
 import { DAY_CLASS } from './traditionWords';
-import { playRingtone, RingtoneId } from '../audio/daily_ringtone_synth';
+import { getBellRingtoneSettings, startRingtonePreview } from '../audio/sacredRingtoneEngine';
+import { announceDailyChange } from '../daily/dailyCommon';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
 import { formatHouseOrdinal, getLocalizedPlanet, getLocalizedSign } from './jataka_localization';
 
@@ -32,16 +33,12 @@ export interface PrimaryDailyProfile {
 export interface DailyNotificationPrefs {
   enabled: boolean;
   timeHHMM: string; // e.g. '07:00'
-  ringtoneId: RingtoneId | 'custom';
-  customRingtoneName?: string;
-  customRingtoneDataUrl?: string;
   lastNotifiedDate?: string; // YYYY-MM-DD in local time
 }
 
 export const DEFAULT_NOTIF_PREFS: DailyNotificationPrefs = {
   enabled: false,
   timeHHMM: '07:00',
-  ringtoneId: 'suryodaya_chimes',
 };
 
 export interface DailyDestinyBriefing {
@@ -111,6 +108,7 @@ export function savePrimaryDailyProfile(profile: PrimaryDailyProfile): void {
     if (!store) return;
     bigStore.setItem(PRIMARY_PROFILE_KEY, JSON.stringify(profile));
   } catch { /* ignore quota errors */ }
+  announceDailyChange();
 }
 
 export function clearPrimaryDailyProfile(): void {
@@ -119,6 +117,7 @@ export function clearPrimaryDailyProfile(): void {
     if (!store) return;
     bigStore.removeItem(PRIMARY_PROFILE_KEY);
   } catch { /* ignore */ }
+  announceDailyChange();
 }
 
 export function loadDailyNotifPrefs(): DailyNotificationPrefs {
@@ -128,9 +127,11 @@ export function loadDailyNotifPrefs(): DailyNotificationPrefs {
     const raw = store.getItem(DAILY_NOTIF_PREFS_KEY);
     if (!raw) return DEFAULT_NOTIF_PREFS;
     const parsed = JSON.parse(raw);
+    // Only what is still used: an own ringtone (up to 2 MB) of older versions is let go.
     return {
-      ...DEFAULT_NOTIF_PREFS,
-      ...parsed,
+      enabled: parsed?.enabled === true,
+      timeHHMM: /^\d{2}:\d{2}$/.test(parsed?.timeHHMM) ? parsed.timeHHMM : DEFAULT_NOTIF_PREFS.timeHHMM,
+      ...(typeof parsed?.lastNotifiedDate === 'string' ? { lastNotifiedDate: parsed.lastNotifiedDate } : {}),
     };
   } catch {
     return DEFAULT_NOTIF_PREFS;
@@ -143,6 +144,7 @@ export function saveDailyNotifPrefs(prefs: DailyNotificationPrefs): void {
     if (!store) return;
     store.setItem(DAILY_NOTIF_PREFS_KEY, JSON.stringify(prefs));
   } catch { /* ignore */ }
+  announceDailyChange();
 }
 
 export function getLocalDateStr(d: Date = new Date()): string {
@@ -293,13 +295,12 @@ function localizeDigits(val: string | number, lang: 'or' | 'hi' | 'en'): string 
   return s;
 }
 
-export async function fireDailyHoroscopeAlert(
+/** Title and words of the daily note. */
+export function dailyNoteText(
   briefing: DailyDestinyBriefing,
   nativeName: string,
-  prefs: DailyNotificationPrefs,
-  lang: 'or' | 'hi' | 'en',
-  markNotified = true
-): Promise<{ title: string; body: string }> {
+  lang: 'or' | 'hi' | 'en'
+): { title: string; body: string } {
   const fallbackName = lang === 'or' ? 'ଜାତକ' : lang === 'hi' ? 'जातक' : 'Native';
   const safeName = (nativeName || '').trim() || fallbackName;
   const localizedName = getLocalizedNativeName(safeName, lang) || safeName;
@@ -318,7 +319,18 @@ export async function fireDailyHoroscopeAlert(
       ? `${localizeDigits(briefing.taraFact.hi, lang)} ${localizeDigits(briefing.whatToDo.hi, lang)}`
       : `${briefing.taraFact.en} ${briefing.whatToDo.en}`;
 
-  await playRingtone(prefs.ringtoneId, prefs.customRingtoneDataUrl);
+  return { title, body };
+}
+
+/** Shows the note now, with the notification bell of Settings unless `silent`. */
+export function fireDailyHoroscopeAlert(
+  briefing: DailyDestinyBriefing,
+  nativeName: string,
+  lang: 'or' | 'hi' | 'en',
+  { markNotified = true, silent = false } = {}
+): { title: string; body: string } {
+  const { title, body } = dailyNoteText(briefing, nativeName, lang);
+  if (!silent) startRingtonePreview(getBellRingtoneSettings().activeToneId);
 
   if (typeof window !== 'undefined' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     try {

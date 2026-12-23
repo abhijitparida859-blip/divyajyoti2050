@@ -206,10 +206,10 @@ describe('todoPlanner — 100% Real Astronomical, Panchanga & Per-Date Planning'
     }
   });
 
-  it('provides 10 curated melodic ringtones with zero removed harsh/broken tones and zero tofu emojis', () => {
-    expect(BUILTIN_RINGTONES.length).toBe(10);
+  it('provides 14 alarm tunes with zero removed harsh/broken tones and zero tofu emojis', () => {
+    expect(BUILTIN_RINGTONES.length).toBe(14);
     const ids = new Set(BUILTIN_RINGTONES.map(r => r.id));
-    expect(ids.size).toBe(10);
+    expect(ids.size).toBe(14);
     // Removed tones must NOT appear in BUILTIN_RINGTONES
     for (const removedId of ['gayatri_real', 'om', 'shankha', 'damaru']) {
       expect(ids.has(removedId)).toBe(false);

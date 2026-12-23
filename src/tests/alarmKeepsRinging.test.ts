@@ -3,10 +3,41 @@ import { readFileSync } from 'node:fs';
 import { vedicAlarmAudio } from '../core/todo/vedicAlarmAudio';
 import { startNativeAlarmTone, stopNativeAlarmTone } from '../core/todo/nativeAlarms';
 
+/** A phone that plays: notes down every sound that is started and stopped. */
+const sounds: { seconds: number; loop: boolean; ended: boolean }[] = [];
+class FakeAudio {
+  currentTime = 0;
+  state = 'running';
+  destination = {};
+  private param = () => ({ value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} });
+  private node = () => ({ connect: (n: unknown) => n, disconnect() {} });
+  createGain = () => ({ ...this.node(), gain: this.param() });
+  createDynamicsCompressor = () => ({ ...this.node(), threshold: this.param(), knee: this.param(), ratio: this.param(), attack: this.param(), release: this.param() });
+  createBuffer = (_c: number, length: number, rate: number) => ({ duration: length / rate, getChannelData: () => new Float32Array(length) });
+  createBufferSource = () => {
+    const s = { seconds: 0, loop: false, ended: false };
+    return {
+      ...this.node(),
+      buffer: null as { duration: number } | null,
+      loop: false,
+      onended: null,
+      start() {
+        s.seconds = this.buffer!.duration;
+        s.loop = this.loop;
+        sounds.push(s);
+      },
+      stop: () => void (s.ended = true),
+    };
+  };
+}
+const ringing = () => sounds.filter((s) => s.loop && !s.ended);
+
 describe('an alarm in the open app', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('AudioContext', FakeAudio);
+    sounds.length = 0;
   });
   afterEach(() => {
     vedicAlarmAudio.stop();
@@ -16,20 +47,31 @@ describe('an alarm in the open app', () => {
   });
 
   it('keeps ringing until it is stopped (it used to end after two rounds)', async () => {
-    const bell = vi.spyOn(vedicAlarmAudio as unknown as { playTempleBell: () => void }, 'playTempleBell').mockImplementation(() => {});
-    await vedicAlarmAudio.startAlarmLoop('bell');
-    await vi.advanceTimersByTimeAsync(120_000);
-    const rounds = bell.mock.calls.length;
-    expect(rounds).toBeGreaterThan(8);
+    const started = vedicAlarmAudio.startAlarmLoop('raga_bhupali');
+    // The bell rings at once, while the tune is still being made.
+    expect(ringing()).toHaveLength(1);
+    await vi.runAllTimersAsync();
+    expect((await started).ok).toBe(true);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(ringing()).toHaveLength(1);
+    expect(ringing()[0].seconds).toBeGreaterThan(5);
     vedicAlarmAudio.stop();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(bell.mock.calls.length).toBe(rounds);
+    expect(ringing()).toHaveLength(0);
   });
 
-  it('rings the bell when the own song cannot be played', async () => {
-    const bell = vi.spyOn(vedicAlarmAudio as unknown as { playTempleBell: () => void }, 'playTempleBell').mockImplementation(() => {});
-    await vedicAlarmAudio.startAlarmLoop('custom', { customAudioUrl: 'blob:gone' });
-    expect(bell).toHaveBeenCalled();
+  it('is silent when it is stopped before its tune is ready', async () => {
+    const started = vedicAlarmAudio.startAlarmLoop('flute');
+    vedicAlarmAudio.stop();
+    await vi.runAllTimersAsync();
+    await started;
+    expect(ringing()).toHaveLength(0);
+  });
+
+  it('rings a bell when the own song cannot be played', async () => {
+    const started = vedicAlarmAudio.startAlarmLoop('custom', { customAudioUrl: 'blob:gone' });
+    await vi.runAllTimersAsync();
+    expect((await started).ok).toBe(true);
+    expect(ringing()).toHaveLength(1);
   });
 
   it('lies over every other window, the place picker included', () => {

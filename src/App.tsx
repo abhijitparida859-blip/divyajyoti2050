@@ -32,6 +32,7 @@ import {
   loadPrimaryDailyProfile,
   shouldFireTodayNotification,
 } from './core/jataka/daily_horoscope_service';
+import { hasNativeReminders } from './core/daily/dailyReminders';
 import { OPEN_COMPASS_EVENT } from './core/ui/compass';
 import { OPEN_PRINT_STUDIO_EVENT } from './core/ui/printStudio';
 import { OPEN_VIVAH_STUDIO_EVENT } from './core/ui/vivahStudio';
@@ -319,7 +320,7 @@ const MainAppContent: React.FC = () => {
   }, []);
 
   // Daily Horoscope Notification Scheduler (runs cleanly when app opens or minute passes configured alarm time)
-  const checkDailyHoroscopeAlarm = useCallback(async () => {
+  const checkDailyHoroscopeAlarm = useCallback(() => {
     const profile = loadPrimaryDailyProfile();
     if (!profile) return;
     const prefs = loadDailyNotifPrefs();
@@ -327,18 +328,19 @@ const MainAppContent: React.FC = () => {
     try {
       const { briefing } = buildBriefingFromSavedProfile(profile, new Date());
       const langKey = (language === 'or' || language === 'hi' ? language : 'en') as 'or' | 'hi' | 'en';
-      const payload = await fireDailyHoroscopeAlert(briefing, profile.nativeName, prefs, langKey, true);
+      // In the Android app the phone's own note has rung already (dailyReminders.ts).
+      const payload = fireDailyHoroscopeAlert(briefing, profile.nativeName, langKey, { silent: hasNativeReminders() });
       setMorningBanner(payload);
     } catch { /* ignore */ }
   }, [language]);
 
   useEffect(() => {
-    const timer = setTimeout(() => { void checkDailyHoroscopeAlarm(); }, 2200);
+    const timer = setTimeout(() => { checkDailyHoroscopeAlarm(); }, 2200);
     return () => clearTimeout(timer);
   }, [checkDailyHoroscopeAlarm]);
 
   useVisibilitySafeInterval(() => {
-    void checkDailyHoroscopeAlarm();
+    checkDailyHoroscopeAlarm();
   }, 60000);
 
   // Measure the fixed top bar height dynamically so content never slips underneath it

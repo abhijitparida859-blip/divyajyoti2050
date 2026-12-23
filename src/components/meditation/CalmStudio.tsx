@@ -484,10 +484,8 @@ export const CalmStudio: React.FC = () => {
   };
   const [activeGuideTab, setActiveGuideTab] = useState<'steps' | 'benefits' | 'posture' | 'orbGuide'>('steps');
 
-  const chimeTimerRef = useRef<number | null>(null);
   useEffect(() => {
     return () => {
-      if (chimeTimerRef.current !== null) window.clearTimeout(chimeTimerRef.current);
       audioSynth.stopAll();
     };
   }, []);
@@ -659,7 +657,7 @@ export const CalmStudio: React.FC = () => {
     if (!tRun || !intervalBellOn || tLeft <= 0) return;
     const elapsedSec = timerMin * 60 - tLeft;
     if (elapsedSec > 0 && elapsedSec % 300 === 0 && timerBell) {
-      audioSynth.playTempleChime(432);
+      audioSynth.playTempleChime();
     }
   }, [tRun, tLeft, timerMin, intervalBellOn, timerBell]);
 
@@ -677,8 +675,7 @@ export const CalmStudio: React.FC = () => {
           audioSynth.fadeAllAndStop(8);
           forgetSounds();
         } else if (timerBell) {
-          audioSynth.playTempleChime(528);
-          chimeTimerRef.current = window.setTimeout(() => audioSynth.playTempleChime(396), 950);
+          audioSynth.playPhaseCue('done');
         }
         logSession(total - timerPart.current);
         timerPart.current = 0;
@@ -918,7 +915,7 @@ export const CalmStudio: React.FC = () => {
       setRunning(false);
     }
     setTDone(false);
-    if (timerBell) audioSynth.playBeadClick();
+    if (timerBell) audioSynth.playStart();
     setTRun(true);
   };
   const closeLive = () => {
@@ -1698,7 +1695,7 @@ export const CalmStudio: React.FC = () => {
           {omOn ? <Square className="h-4 w-4" aria-hidden="true" /> : <Music className="h-4 w-4 text-dj-accent" aria-hidden="true" />}
           <span>{omOn ? L('ଓଁ ବନ୍ଦ', 'ॐ बंद', 'Stop Om') : L('ଓଁ ନାଦ', 'ॐ नाद', 'Om drone')}</span>
         </button>
-        <button type="button" data-testid="dhyana-bell-btn" onClick={() => audioSynth.playTempleChime(432)} className={btnSoft}>
+        <button type="button" data-testid="dhyana-bell-btn" onClick={() => audioSynth.playTempleChime()} className={btnSoft}>
           <Bell className="h-4 w-4 text-dj-accent-2" aria-hidden="true" />
           <span>{L('ମନ୍ଦିର ଘଣ୍ଟି', 'मंदिर घंटी', 'Temple bell')}</span>
         </button>

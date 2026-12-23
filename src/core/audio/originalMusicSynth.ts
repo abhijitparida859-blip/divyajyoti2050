@@ -29,7 +29,7 @@ const SINE = new Float32Array(SINE_N + 1);
 for (let i = 0; i <= SINE_N; i++) SINE[i] = Math.sin((i / SINE_N) * TWO_PI);
 
 /** Sine of a phase given in cycles (table lookup). */
-function sinP(ph: number): number {
+export function sinP(ph: number): number {
   const x = (ph - Math.floor(ph)) * SINE_N;
   const i = x | 0;
   return SINE[i] + (SINE[i + 1] - SINE[i]) * (x - i);
@@ -48,7 +48,7 @@ function blep(t: number, dt: number): number {
   return 0;
 }
 
-class Biquad {
+export class Biquad {
   private b0 = 1;
   private b1 = 0;
   private b2 = 0;
@@ -117,7 +117,7 @@ const k = (tau: number) => 1 - Math.exp(-1 / (Math.max(tau, 1e-4) * SR));
 
 // ── Output buses ────────────────────────────────────────────────────────────
 
-interface Out {
+export interface Out {
   L: Float32Array;
   R: Float32Array;
   /** Reverb send (mono). */
@@ -127,19 +127,19 @@ interface Out {
   send: number;
 }
 
-function outFor(base: { L: Float32Array; R: Float32Array; S: Float32Array }, gain: number, pan: number, send: number): Out {
+export function outFor(base: { L: Float32Array; R: Float32Array; S: Float32Array }, gain: number, pan: number, send: number): Out {
   const th = ((pan + 1) * Math.PI) / 4;
   return { ...base, pl: gain * Math.cos(th), pr: gain * Math.sin(th), send: gain * send };
 }
 
-function put(o: Out, i: number, v: number) {
+export function put(o: Out, i: number, v: number) {
   o.L[i] += v * o.pl;
   o.R[i] += v * o.pr;
   o.S[i] += v * o.send;
 }
 
 /** One decaying sine partial (damped resonator), the core of every struck sound. */
-function modal(o: Out, s0: number, freq: number, amp: number, tau: number, attack: number, taus = 7) {
+export function modal(o: Out, s0: number, freq: number, amp: number, tau: number, attack: number, taus = 7) {
   if (freq >= SR * 0.45 || amp <= 0) return;
   const w = (TWO_PI * freq) / SR;
   const r = Math.exp(-1 / (tau * SR));
@@ -157,7 +157,7 @@ function modal(o: Out, s0: number, freq: number, amp: number, tau: number, attac
   }
 }
 
-type Rnd = () => number;
+export type Rnd = () => number;
 
 // ── Instruments ─────────────────────────────────────────────────────────────
 
@@ -443,7 +443,7 @@ function na(n: ScoreNote, o: Out, rnd: Rnd) {
   noiseHit(o, s0, new Biquad('bandpass', 3200, 1.2), 0.18 * v * 3, 0.012, 0.1, rnd);
 }
 
-function noiseHit(o: Out, s0: number, filter: Biquad, amp: number, tau: number, lenSec: number, rnd: Rnd, attack = 0) {
+export function noiseHit(o: Out, s0: number, filter: Biquad, amp: number, tau: number, lenSec: number, rnd: Rnd, attack = 0) {
   const n = Math.min(Math.round(lenSec * SR), o.L.length - s0);
   const kD = k(tau);
   const atkN = attack * SR;
@@ -495,6 +495,54 @@ function manjira(n: ScoreNote, o: Out, rnd: Rnd) {
   noiseHit(o, s0, new Biquad('highpass', 7000, 0.7), 0.05 * v, 0.02, 0.15, rnd);
 }
 
+/** Concert harp: a soft finger pluck, upper partials gone before the note is. */
+function harp(n: ScoreNote, o: Out) {
+  const f = mtof(n.midi);
+  const s0 = Math.round(n.time * SR);
+  const ring = 1.5 * Math.pow(262 / f, 0.35);
+  for (let h = 1; h <= 8; h++) modal(o, s0, f * h * (1 + 0.00006 * h * h), (0.42 * n.vel) / Math.pow(h, 1.35), ring / Math.pow(h, 0.75), 0.003, 6);
+  modal(o, s0, f * 1.0012, 0.2 * n.vel, ring * 0.9, 0.004, 6);
+}
+
+/** Felt piano: three slightly stretched strings a note, a quiet hammer, bass notes ring longer. */
+function piano(n: ScoreNote, o: Out, rnd: Rnd) {
+  const f = mtof(n.midi);
+  const s0 = Math.round(n.time * SR);
+  const ring = 1.7 * Math.pow(262 / f, 0.5);
+  const amps = [1, 0.52, 0.3, 0.17, 0.11, 0.06, 0.035];
+  amps.forEach((a, i) => {
+    const h = i + 1;
+    const fh = f * h * Math.sqrt(1 + 0.0004 * h * h);
+    const v = 0.3 * a * Math.pow(n.vel, 1 + h * 0.12);
+    modal(o, s0, fh, v * 0.6, ring / Math.pow(h, 0.6), 0.006, 6);
+    modal(o, s0, fh * 1.0007, v * 0.45, (ring * 0.45) / Math.pow(h, 0.6), 0.006, 6);
+  });
+  noiseHit(o, s0, new Biquad('lowpass', 520, 0.7), 0.12 * n.vel, 0.018, 0.09, rnd, 0.002);
+}
+
+/** Rosewood marimba bar: fundamental, the tuned fourth harmonic and the mallet. */
+function marimba(n: ScoreNote, o: Out, rnd: Rnd) {
+  const f = mtof(n.midi);
+  const s0 = Math.round(n.time * SR);
+  const ring = 0.34 * Math.pow(523 / f, 0.7);
+  modal(o, s0, f, 0.62 * n.vel, ring, 0.002);
+  modal(o, s0, f * 3.93, 0.16 * n.vel, ring * 0.28, 0.001);
+  modal(o, s0, f * 9.6, 0.05 * n.vel, ring * 0.1, 0.001);
+  noiseHit(o, s0, new Biquad('bandpass', 1400, 0.8), 0.22 * n.vel, 0.006, 0.05, rnd);
+}
+
+/** Small glass or metal bar (wind chime, celesta). */
+function crystal(n: ScoreNote, o: Out) {
+  const f = mtof(n.midi);
+  const s0 = Math.round(n.time * SR);
+  const ring = 1.1 * Math.pow(1047 / f, 0.35);
+  modal(o, s0, f, 0.34 * n.vel, ring, 0.002);
+  modal(o, s0, f * 1.0022, 0.24 * n.vel, ring * 0.95, 0.002);
+  modal(o, s0, f * 2.76, 0.08 * n.vel, ring * 0.45, 0.001);
+  modal(o, s0, f * 4.02, 0.06 * n.vel, ring * 0.28, 0.001);
+  modal(o, s0, f * 5.4, 0.03 * n.vel, ring * 0.14, 0.001);
+}
+
 // ── Mix layout per voice: [bus gain key, pan, reverb send] ──────────────────
 
 type BusKey = 'lead' | 'tanpura' | 'pad' | 'bass' | 'perc' | 'bell';
@@ -511,6 +559,10 @@ const VOICE_MIX: Record<Exclude<ScoreNote['voice'], 'bansuri' | 'shehnai'>, [Bus
   clap: ['perc', 0, 0.15],
   shaker: ['perc', 0.35, 0.1],
   manjira: ['perc', -0.35, 0.15],
+  harp: ['lead', -0.08, 0.35],
+  piano: ['lead', 0, 0.3],
+  marimba: ['lead', 0.06, 0.22],
+  crystal: ['lead', 0.12, 0.45],
 };
 
 function busGain(def: OriginalTrackDef, bus: BusKey): number {
@@ -532,7 +584,7 @@ function busGain(def: OriginalTrackDef, bus: BusKey): number {
 
 // ── Freeverb-style hall ─────────────────────────────────────────────────────
 
-function hallReverb(S: Float32Array, L: Float32Array, R: Float32Array, wet: number) {
+export function hallReverb(S: Float32Array, L: Float32Array, R: Float32Array, wet: number) {
   const scale = SR / 44100;
   const combT = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617].map((x) => Math.round(x * scale));
   const apT = [556, 441, 341, 225].map((x) => Math.round(x * scale));
@@ -610,7 +662,7 @@ export interface RenderedTrack {
 }
 
 /** Lets the page breathe between chunks of work (MessageChannel is not throttled like timers). */
-const yieldToUi = () =>
+export const yieldToUi = () =>
   new Promise<void>((resolve) => {
     if (typeof MessageChannel === 'function') {
       const ch = new MessageChannel();
@@ -642,7 +694,8 @@ export async function renderOriginalTrack(def: OriginalTrackDef): Promise<Render
     let o = outs.get(voice);
     if (!o) {
       const [bus, pan, send] = voice === 'bansuri' || voice === 'shehnai' ? (['lead', 0, 0.3] as [BusKey, number, number]) : VOICE_MIX[voice];
-      o = outFor(base, busGain(def, bus), pan, send);
+      const level = def.second && voice === def.second.voice && voice !== def.lead ? def.second.gain : busGain(def, bus);
+      o = outFor(base, level, pan, send);
       outs.set(voice, o);
     }
     return o;
@@ -690,6 +743,18 @@ export async function renderOriginalTrack(def: OriginalTrackDef): Promise<Render
         break;
       case 'manjira':
         manjira(n, o, rnd);
+        break;
+      case 'harp':
+        harp(n, o);
+        break;
+      case 'piano':
+        piano(n, o, rnd);
+        break;
+      case 'marimba':
+        marimba(n, o, rnd);
+        break;
+      case 'crystal':
+        crystal(n, o);
         break;
     }
     if (++done % 40 === 0) await yieldToUi();

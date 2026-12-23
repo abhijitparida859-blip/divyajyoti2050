@@ -1381,7 +1381,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         <KpSystemView kpSystem={chartData.kpSystem} />
       )}
 
-      {/* Tab: Daily Personal Astro-Guide & 10-Ringtone Daily Destiny Alarm */}
+      {/* Tab: Daily Personal guide with the daily note */}
       {tab === 'dailyGuide' && (
         <div className="space-y-5">
           <DailyDestinyWidget

@@ -26,9 +26,13 @@ export type OriginalVoice =
   | 'na'
   | 'clap'
   | 'shaker'
-  | 'manjira';
+  | 'manjira'
+  | 'harp'
+  | 'piano'
+  | 'marimba'
+  | 'crystal';
 
-export type LeadVoice = 'bansuri' | 'shehnai' | 'santoor';
+export type LeadVoice = 'bansuri' | 'shehnai' | 'santoor' | 'harp' | 'piano' | 'marimba' | 'crystal';
 
 /** Per-bar hit pattern: 'x' = hit, 'o' = soft hit, '.' = rest. */
 export interface OriginalDrums {
@@ -55,6 +59,8 @@ export interface OriginalTrackDef {
   leadGain: number;
   /** Bars separated by "|"; tokens like ".n", "G:1.5", "S'", "-:2" (rest). */
   melody: string;
+  /** A second instrument with its own line (same Sa, same bars). */
+  second?: { voice: LeadVoice; gain: number; melody: string };
   /** Tanpura strings, semitones from the lead's Sa two octaves down. */
   tanpura?: readonly number[];
   /** Pad chord per bar (semitones from the lead's Sa one octave down); repeats if shorter. */
@@ -149,15 +155,15 @@ export function buildOriginalScore(def: OriginalTrackDef): OriginalScore {
   const notes: ScoreNote[] = [];
   const at = (t: number) => Math.min(Math.max(0, t), loopSec - 0.001);
 
-  // Lead melody.
-  bars.forEach((bar, b) => {
+  // Lead melody, then the second instrument.
+  const playLine = (voice: LeadVoice, line: MelodyNote[][]) => line.forEach((bar, b) => {
     let beat = 0;
     bar.forEach((n) => {
       if (n.semi !== null) {
         const onBeat = Math.abs(beat - Math.round(beat)) < 1e-6;
         const accent = beat === 0 ? 0.95 : onBeat ? 0.82 : 0.72;
         notes.push({
-          voice: def.lead,
+          voice,
           time: at(b * barSec + beat * spb + jitter()),
           dur: n.beats * spb,
           midi: def.tonic + n.semi,
@@ -167,6 +173,8 @@ export function buildOriginalScore(def: OriginalTrackDef): OriginalScore {
       beat += n.beats;
     });
   });
+  playLine(def.lead, bars);
+  if (def.second) playLine(def.second.voice, parseMelody(def.second.melody));
 
   // Tanpura: four strings per cycle, cycle fitted to the loop so it repeats cleanly.
   if (def.tanpura && def.tanpura.length) {
@@ -255,13 +263,15 @@ export function buildOriginalScore(def: OriginalTrackDef): OriginalScore {
   return { loopSec, notes };
 }
 
-// ── The six original tunes ──────────────────────────────────────────────────
+// ── The original tunes ──────────────────────────────────────────────────
 
 const BHUPALI = [0, 2, 4, 7, 9];
 const KHAMAJ = [0, 2, 4, 5, 7, 9, 10, 11];
 const BILAWAL = [0, 2, 4, 5, 7, 9, 11];
 const YAMAN = [0, 2, 4, 6, 7, 9, 11];
 const MALKAUNS = [0, 3, 5, 8, 10];
+const DURGA = [0, 2, 5, 7, 9];
+const SHIVARANJANI = [0, 2, 3, 7, 9];
 
 export const ORIGINAL_TRACK_DEFS: readonly OriginalTrackDef[] = [
   {
@@ -364,6 +374,46 @@ export const ORIGINAL_TRACK_DEFS: readonly OriginalTrackDef[] = [
     tanpura: [-5, 0, 0, -12],
     drums: { slotsPerBar: 8, dha: 'x...x..o', na: '..x...x.', manjira: 'x.x.x.x.' },
     bells: { voice: 'bell', hits: [[0, 0, 12], [2, 0, 12], [4, 0, 12], [6, 0, 12], [7, 2, 19]] },
+  },
+  {
+    id: 'dj_orig_utsav',
+    name: { or: 'ଉତ୍ସବ (ରାଗ ଦୁର୍ଗା)', hi: 'उत्सव (राग दुर्गा)', en: 'Utsav (Raga Durga)' },
+    moodTag: { or: 'ପର୍ବ ଓ ମେଳା', hi: 'पर्व व मेला', en: 'Festival & fair' },
+    raga: 'Durga',
+    bpm: 108,
+    beatsPerBar: 4,
+    tonic: 74,
+    scale: DURGA,
+    lead: 'bansuri',
+    leadGain: 0.8,
+    melody:
+      "S:0.5 R:0.5 m:0.5 P:0.5 D:1 P:1 | m:0.5 P:0.5 D:0.5 S':0.5 D:1 P:1 | m:0.5 P:0.5 m:0.5 R:0.5 S:1 .D:1 | S:1 R:0.5 m:0.5 R:2 | P:0.5 P:0.5 D:0.5 S':0.5 R':1 S':1 | D:0.5 S':0.5 D:0.5 P:0.5 m:1 P:1 | D:0.5 P:0.5 m:0.5 R:0.5 m:0.5 P:0.5 m:1 | R:0.5 m:0.5 R:0.5 .D:0.5 S:2",
+    second: {
+      voice: 'shehnai',
+      gain: 0.3,
+      melody:
+        "-:4 | -:3 S:1 | -:4 | .P:2 .D:2 | -:2 m:1 P:1 | -:4 | -:2 R:1 m:1 | -:2 S:2",
+    },
+    pad: [[0, 7, 12]],
+    drums: { slotsPerBar: 8, dha: 'x..x..x.', na: '.x..x.xx', manjira: 'x.x.x.x.', clap: '....x...' },
+    bells: { voice: 'bell', hits: [[0, 0, 12], [4, 0, 12]] },
+  },
+  {
+    id: 'dj_orig_smaran',
+    name: { or: 'ସ୍ମରଣ (ରାଗ ଶିବରଞ୍ଜନୀ)', hi: 'स्मरण (राग शिवरंजनी)', en: 'Smaran (Raga Shivaranjani)' },
+    moodTag: { or: 'ଶ୍ରଦ୍ଧାଞ୍ଜଳି ଓ ସ୍ମୃତି', hi: 'श्रद्धांजलि व स्मृति', en: 'Tribute & remembrance' },
+    raga: 'Shivaranjani',
+    bpm: 58,
+    beatsPerBar: 4,
+    tonic: 72,
+    scale: SHIVARANJANI,
+    lead: 'bansuri',
+    leadGain: 0.78,
+    melody:
+      "S:1.5 R:0.5 g:2 | R:1 g:0.5 R:0.5 S:2 | .D:1 S:1 R:1 g:1 | P:2.5 g:0.5 R:1 | g:1 P:1 D:1.5 P:0.5 | S':2 D:0.5 P:0.5 g:1 | R:1 g:0.5 R:0.5 S:1 .D:1 | S:3 -:1",
+    tanpura: [-5, 0, 0, -12],
+    pad: [[-12, -5, 0]],
+    bells: { voice: 'bowl', hits: [[0, 0, -12], [4, 0, -5]] },
   },
 ];
 

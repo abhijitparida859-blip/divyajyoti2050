@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { BirthChartData } from '../../types/jataka';
 import { PlaceLocation } from '../../core/jataka/odisha_geography_db';
@@ -18,7 +18,8 @@ import {
 } from '../../core/jataka/daily_horoscope_service';
 import { DAY_CLASS, DAY_COUNT_NOTE } from '../../core/jataka/traditionWords';
 import { dateText } from '../../core/jataka/jataka_localization';
-import { playRingtone, RINGTONE_CATALOG, RingtoneId, stopRingtone } from '../../core/audio/daily_ringtone_synth';
+import { askNotificationPermission, hasNativeReminders, remindersAllowed } from '../../core/daily/dailyReminders';
+import { BellPicker, NOTIFICATION_SOUND_TITLE } from '../settings/BellPicker';
 import {
   Bell,
   BellRing,
@@ -30,15 +31,11 @@ import {
   ChevronUp,
   Clock,
   Compass,
-  Music2,
-  Play,
   Shirt,
   ShieldAlert,
   Sparkles,
-  Square,
   Sun,
   Trash2,
-  Upload,
   Volume2,
   XCircle,
 } from 'lucide-react';
@@ -93,9 +90,9 @@ export const DailyDestinyWidget: React.FC<Props> = ({
   const [watchDialMode, setWatchDialMode] = useState<'hour' | 'minute'>('hour');
   const [prefs, setPrefs] = useState<DailyNotificationPrefs>(() => loadDailyNotifPrefs());
   const [permState, setPermState] = useState(() => getNotificationPermissionState());
-  const [playingId, setPlayingId] = useState<string | null>(null);
   const [statusToast, setStatusToast] = useState('');
-  const audioUploadRef = useRef<HTMLInputElement>(null);
+  // The Android app rings with the app closed; a browser can only while the page is open.
+  const native = hasNativeReminders();
   const watchDialGradId = `watchDialBg_${useId().replace(/:/g, '_')}`;
   const todayCivilKey = getLocalDateStr(getCivilDateInTimezone(chartData.timezone));
 
@@ -146,7 +143,9 @@ export const DailyDestinyWidget: React.FC<Props> = ({
 
   const handleToggleNotif = async () => {
     const nextEnabled = !prefs.enabled;
-    if (nextEnabled && permState === 'default') {
+    if (nextEnabled && native && !remindersAllowed()) {
+      askNotificationPermission();
+    } else if (nextEnabled && permState === 'default') {
       const res = await requestDailyNotificationPermission();
       setPermState(res);
     }
@@ -166,49 +165,12 @@ export const DailyDestinyWidget: React.FC<Props> = ({
     setTimeout(() => setStatusToast(''), 3200);
   };
 
-  const handlePreviewTone = async (id: RingtoneId | 'custom') => {
-    if (playingId === id) {
-      stopRingtone();
-      setPlayingId(null);
-      return;
-    }
-    setPlayingId(id);
-    await playRingtone(id, prefs.customRingtoneDataUrl);
-    setTimeout(() => {
-      setPlayingId(curr => (curr === id ? null : curr));
-    }, 3000);
-  };
-
-  const handleCustomAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setStatusToast(L('ଅଡିଓ ଫାଇଲ୍ 2MB ରୁ କମ୍ ହେବା ଦରକାର।', 'ऑडियो फ़ाइल 2MB से कम होनी चाहिए।', 'Audio file must be under 2 MB.'));
-      setTimeout(() => setStatusToast(''), 3000);
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl) return;
-      const next: DailyNotificationPrefs = {
-        ...prefs,
-        ringtoneId: 'custom',
-        customRingtoneName: file.name,
-        customRingtoneDataUrl: dataUrl,
-      };
-      updatePrefs(next);
-      void handlePreviewTone('custom');
-    };
-    reader.readAsDataURL(file);
-  };
-
   const handleTestAlertNow = async () => {
     if (permState === 'default') {
       const p = await requestDailyNotificationPermission();
       setPermState(p);
     }
-    const payload = await fireDailyHoroscopeAlert(briefing, chartData.nativeName, prefs, langKey, false);
+    const payload = fireDailyHoroscopeAlert(briefing, chartData.nativeName, langKey, { markNotified: false });
     setStatusToast(`🔔 ${payload.title} — ${payload.body}`);
     setTimeout(() => setStatusToast(''), 6500);
   };
@@ -325,7 +287,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
         </div>
       )}
 
-      {/* ============ 10 MODERN RINGTONES & DAILY NOTIFICATION STUDIO DRAWER ============ */}
+      {/* ============ DAILY NOTE: TIME AND BELL ============ */}
       {notifOpen && (
         <div className="rounded-2xl border border-dj-accent/40 bg-dj-surface p-4 space-y-4 shadow-inner">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dj-text/10 pb-3">
@@ -333,14 +295,20 @@ export const DailyDestinyWidget: React.FC<Props> = ({
               <Volume2 className="w-4 h-4 text-dj-accent" />
               <div>
                 <h4 className="text-xs sm:text-sm font-black text-dj-text">
-                  {L('ଦୈନିକ ରାଶିଫଳ ଆଲାର୍ମ ଓ ୧୦ଟି ମଡର୍ଣ୍ଣ ରିଙ୍ଗଟୋନ୍ ଷ୍ଟୁଡିଓ', 'दैनिक राशिफल नोटिफिकेशन व १० आधुनिक रिंगटोन', 'Daily Horoscope Notification & 10 Modern Ringtones')}
+                  {L('ଦୈନିକ ରାଶିଫଳର ସୂଚନା', 'दैनिक राशिफल की सूचना', 'Daily Rashifal note')}
                 </h4>
                 <p className="text-[0.6875rem] text-dj-muted">
-                  {L(
-                    'ପ୍ରତିଦିନ ନିର୍ଦ୍ଧାରିତ ସମୟରେ ଆପଣଙ୍କ ଚୟନିତ ରିଙ୍ଗଟୋନ୍ ସହ ଆଜିର ରାଶିଫଳ ସୂଚନା ପାଇବେ।',
-                    'रोज़ तय समय पर आपकी चुनी हुई रिंगटोन के साथ आज का राशिफल नोटिफिकेशन मिलेगा।',
-                    'Get daily horoscope alerts at your chosen time with your preferred ringtone.'
-                  )}
+                  {native
+                    ? L(
+                        'ଆପଣ ବାଛିଥିବା ସମୟରେ ଆଜିର ରାଶିଫଳ ଆସିବ, ଆପ୍ ବନ୍ଦ ଥିଲେ ମଧ୍ୟ।',
+                        'आपके चुने समय पर आज का राशिफल आएगा, ऐप बंद हो तब भी।',
+                        'Today’s Rashifal comes at the time you choose, even with the app closed.'
+                      )
+                    : L(
+                        'ବ୍ରାଉଜରରେ ଏହି ସୂଚନା କେବଳ ଆପ୍ ଖୋଲା ଥିଲେ ଆସେ। ବନ୍ଦ ଥିଲେ ମଧ୍ୟ ପାଇବାକୁ Android ଆପ୍ ଦରକାର।',
+                        'ब्राउज़र में यह सूचना तभी आती है जब ऐप खुला हो। बंद होने पर भी पाने के लिए Android ऐप चाहिए।',
+                        'In a browser this note comes only while the app is open. To get it with the app closed you need the Android app.'
+                      )}
                 </p>
               </div>
             </div>
@@ -594,29 +562,11 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             </div>
           )}
 
-          {/* 10 Studio Modern Ringtones Selector */}
+          {/* The same six bells as in Settings */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <span className="text-[0.6875rem] font-extrabold text-dj-accent flex items-center gap-1.5">
-                <Music2 className="w-3.5 h-3.5" />
-                {L('୧୦ଟି ସୁମଧୁର ମଡର୍ଣ୍ଣ ରିଙ୍ଗଟୋନ୍ (କ୍ଲିକ୍ କରି ଶୁଣନ୍ତୁ ଓ ବାଛନ୍ତୁ):', '१० आधुनिक मधुर रिंगटोन (सुनें और चुनें):', '10 Modern Melodic Ringtones (Click Play to Preview & Select):')}
-              </span>
+              <span className="text-[0.6875rem] font-extrabold text-dj-accent">{NOTIFICATION_SOUND_TITLE[langKey]}</span>
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  ref={audioUploadRef}
-                  type="file"
-                  accept="audio/*"
-                  onChange={handleCustomAudioUpload}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => audioUploadRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-dj-info/40 bg-dj-info/15 px-2.5 py-1 text-[0.6875rem] font-bold text-dj-info hover:bg-dj-info/25 cursor-pointer"
-                >
-                  <Upload className="w-3 h-3" />
-                  <span>{L('ନିଜ ରିଙ୍ଗଟୋନ୍ ଅପଲୋଡ୍', 'अपनी रिंगटोन अपलोड', 'Upload Own Audio')}</span>
-                </button>
                 <button
                   type="button"
                   onClick={handleTestAlertNow}
@@ -636,77 +586,9 @@ export const DailyDestinyWidget: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-              {RINGTONE_CATALOG.map(tone => {
-                const selected = prefs.ringtoneId === tone.id;
-                const playing = playingId === tone.id;
-                return (
-                  <div
-                    key={tone.id}
-                    className={`rounded-xl border p-2 flex items-center justify-between gap-2 transition ${
-                      selected
-                        ? 'border-dj-accent bg-dj-accent/15 shadow-md'
-                        : 'border-dj-text/10 bg-dj-surface-2/80 hover:border-dj-accent/40'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => updatePrefs({ ...prefs, ringtoneId: tone.id })}
-                      className="min-w-0 flex-1 text-left cursor-pointer py-0.5"
-                    >
-                      <div className="text-[0.6875rem] font-extrabold text-dj-text truncate">{tone.title[langKey]}</div>
-                      <div className="text-[0.6875rem] text-dj-accent/90 font-semibold">{tone.mood[langKey]}</div>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`${playing ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଚଲାନ୍ତୁ', 'चलाएँ', 'Play')}: ${tone.title[langKey]}`}
-                      onClick={() => {
-                        updatePrefs({ ...prefs, ringtoneId: tone.id });
-                        void handlePreviewTone(tone.id);
-                      }}
-                      title={playing ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଚଲାନ୍ତୁ', 'चलाएँ', 'Play')}
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 cursor-pointer transition ${
-                        playing
-                          ? 'bg-dj-bad text-dj-on-accent'
-                          : selected
-                          ? 'bg-dj-accent text-dj-on-accent'
-                          : 'bg-dj-text/10 text-dj-text hover:bg-dj-accent hover:text-dj-on-accent'
-                      }`}
-                    >
-                      {playing ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+            <BellPicker language={langKey} idPrefix="daily-bell" />
 
-            {prefs.customRingtoneDataUrl && (
-              <div className="mt-2 flex items-center justify-between rounded-xl border border-dj-info/40 bg-dj-info/10 px-3 py-2 text-xs">
-                <span className="text-dj-info font-bold truncate">
-                  🎵 {L('ଆପଣଙ୍କ କଷ୍ଟମ୍ ରିଙ୍ଗଟୋନ୍:', 'आपकी कस्टम रिंगटोन:', 'Your Custom Ringtone:')} {prefs.customRingtoneName || 'Custom Audio'}
-                </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => updatePrefs({ ...prefs, ringtoneId: 'custom' })}
-                    className={`px-2 py-1 rounded-lg text-[0.6875rem] font-black cursor-pointer ${
-                      prefs.ringtoneId === 'custom' ? 'bg-dj-info text-dj-on-accent' : 'bg-dj-text/10 text-dj-info'
-                    }`}
-                  >
-                    {prefs.ringtoneId === 'custom' ? L('ବ୍ୟବହୃତ', 'चयनित', 'Selected') : L('ବାଛନ୍ତୁ', 'चुनें', 'Select')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handlePreviewTone('custom')}
-                    className="p-1.5 rounded-lg bg-dj-info/20 text-dj-info cursor-pointer"
-                  >
-                    <Play className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {permState === 'denied' && (
+            {!native && permState === 'denied' && (
               <p className="mt-2 text-[0.6875rem] text-dj-bad">
                 ⚠ {L('ବ୍ରାଉଜର୍ ନୋଟିଫିକେସନ୍ ଅନୁମତି ବ୍ଲକ୍ ଅଛି — ବ୍ରାଉଜର୍ ଲକ୍ ଆଇକନ୍ ରୁ Allow କରନ୍ତୁ କିମ୍ବା .ics କ୍ୟାଲେଣ୍ଡର ଆଲାର୍ମ ଡାଉନଲୋଡ୍ କରନ୍ତୁ।', 'ब्राउज़र नोटिफिकेशन अनुमति ब्लॉक है — ब्राउज़र से Allow करें या .ics कैलेंडर अलार्म डाउनलोड करें।', 'Browser notifications blocked — enable in browser settings or download the .ics Calendar Alarm.')}
               </p>

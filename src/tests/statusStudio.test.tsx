@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
@@ -391,11 +392,13 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
     for (const lang of ['or', 'hi', 'en'] as const) {
       const html = renderStudio(lang, { initialFormat: 'royal_video_916' });
       const note = (html.match(NOTE) || [])[1] || '';
-      expect(note).toContain('“Bollywood Groove” — Kevin MacLeod • FreePD');
-      expect(note).toContain(freeText[lang]);
-      // The picker lists the 6 own tunes + 25 recorded tracks, recorded ones with "artist • source".
+      // The studio opens with a tune of the app itself, and does not name an outside artist for it.
+      expect(note).toMatch(/Raga Bhupali|राग भूपाली|ରାଗ ଭୂପାଳୀ/);
+      expect(note).not.toContain('FreePD');
+      expect(readFileSync('src/components/studio/StatusStudio.tsx', 'utf8')).toContain(freeText[lang]);
+      // The picker lists the 8 own tunes + 25 recorded tracks, recorded ones with "artist • source".
       const picker = (html.match(/data-testid="royal-music-select"[^>]*>([\s\S]*?)<\/select>/) || [])[1] || '';
-      expect(picker.match(/<option\b/g)?.length).toBe(31);
+      expect(picker.match(/<option\b/g)?.length).toBe(33);
       expect(picker).toContain(' — HoliznaCC0 • Free Music Archive');
       expect(picker).toContain(' — Kevin MacLeod • FreePD');
       for (const gone of ['Canon in D', 'Happy Birthday To You', 'Pan Flute', 'Ukulele', 'Guitar Mellow']) {

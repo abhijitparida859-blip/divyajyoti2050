@@ -241,7 +241,7 @@ describe('Android: gentle reminders beside the Planner alarms', () => {
     const store = readRoot('native/android/java/AlarmStore.java');
     expect(store).toContain('KEY_REMINDERS');
     const notifier = readRoot('native/android/java/AlarmNotifier.java');
-    expect(notifier).toContain('dj_reminders_v1');
+    expect(notifier).toContain('dj_reminders_v2');
     expect(notifier).toContain('showReminder');
   });
 });

@@ -345,7 +345,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   }, [step]);
 
   const [musicCategory, setMusicCategory] = useState<MusicCategoryId>('all');
-  const [selectedTrackId, setSelectedTrackId] = useState('wed_bollywood_groove');
+  const [selectedTrackId, setSelectedTrackId] = useState('dj_orig_prabhat_bansuri');
   const [customAudioUrl, setCustomAudioUrl] = useState('');
   const [customAudioName, setCustomAudioName] = useState('');
   const [musicPreviewPlaying, setMusicPreviewPlaying] = useState(false);

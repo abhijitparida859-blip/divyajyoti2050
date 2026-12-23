@@ -1,6 +1,6 @@
 // ============================================================================
 //  DIVYAJYOTI STUDIO MUSIC — background music for Status Studio and Milan
-//  • "DivyaJyoti Originals": six raga tunes composed for this app and played
+//  • "DivyaJyoti Originals": eight raga tunes composed for this app and played
 //    by the in-app synthesiser (core/audio/originalMusic*.ts) — the app's own
 //    music, so no outside rights holder exists.
 //  • 25 recorded tracks, bundled as public/audio/studio/<id>.mp3 (~16 s cuts,
@@ -22,10 +22,13 @@
 //    ukulele cut whose title matched no source).
 //  • Promise users no more than CC0 gives: anyone may use these tracks, but
 //    nobody can guarantee a video platform will never flag one by mistake.
-//  • Users can also attach their own song from the phone.
+//  • Before it is heard or put into a video, a recorded song is brought to the
+//    loudness of the others and its cut end is smoothed (core/audio/levelTrack.ts).
+//  • Users can also attach their own song from the phone (played as it is).
 // ============================================================================
 import { ORIGINAL_TRACK_DEFS, type OriginalTrackDef } from '../audio/originalMusicScore';
-import { getOriginalTrackUrl, getRenderedTuneUrl, getSilentWavDataUrl } from '../audio/originalMusicSynth';
+import { encodeWav, getOriginalTrackUrl, getRenderedTuneUrl, getSilentWavDataUrl } from '../audio/originalMusicSynth';
+import { levelTrack } from '../audio/levelTrack';
 
 export type MusicCategoryId = 'all' | 'original' | 'romantic' | 'wedding' | 'birthday' | 'bhakti' | 'peace';
 
@@ -226,7 +229,39 @@ export function getRoyalMusicTrack(trackId?: string): RoyalMusicTrack {
   return STUDIO_MUSIC_TRACKS.find((t) => t.id === trackId) || ROYAL_MUSIC_TRACKS[0];
 }
 
-// ── Live Browser Preview Player Singleton (Plays Real Recorded MP3 or Phone Song!) ──
+// ── Recorded songs, brought to one loudness ──
+const levelled = new Map<string, Promise<string>>();
+
+/** Blob URL of a recorded song at the common loudness; its plain file where that cannot be made. */
+function recordedTrackUrl(track: RoyalMusicTrack): Promise<string> {
+  const old = levelled.get(track.id);
+  if (old) return old;
+  const made = (async () => {
+    const resp = await fetch(track.audioPath);
+    if (!resp.ok) throw new Error('no file');
+    const Offline = window.OfflineAudioContext || (window as unknown as { webkitOfflineAudioContext: typeof OfflineAudioContext }).webkitOfflineAudioContext;
+    const b = await new Offline(2, 1, 44_100).decodeAudioData(await resp.arrayBuffer());
+    const channels = Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, i) => b.getChannelData(i));
+    return URL.createObjectURL(new Blob([encodeWav(levelTrack(channels, b.sampleRate), b.sampleRate)], { type: 'audio/wav' }));
+  })().catch(() => {
+    levelled.delete(track.id);
+    return track.audioPath;
+  });
+  // About 3 MB each: the last few only.
+  if (levelled.size >= 6) {
+    const [first, url] = [...levelled][0];
+    levelled.delete(first);
+    void url.then((u) => u.startsWith('blob:') && setTimeout(() => URL.revokeObjectURL(u), 120_000));
+  }
+  levelled.set(track.id, made);
+  return made;
+}
+
+/** What a video or a preview plays for a track of the list. */
+const trackUrl = (trackId?: string): Promise<string | null> =>
+  isOriginalMusicTrackId(trackId) ? getOriginalTrackUrl(trackId as string) : recordedTrackUrl(getRoyalMusicTrack(trackId));
+
+// ── Preview: one song at a time ──
 let activeAudioEl: HTMLAudioElement | null = null;
 let activeLiveSrc: string | null = null;
 /** Bumped on every stop, so an original tune that finishes rendering late does not start. */
@@ -276,10 +311,10 @@ export function startLiveMusicPreview(
   startOffsetSec = 0
 ): boolean {
   try {
-    if (!customAudioUrl && isOriginalMusicTrackId(trackId)) {
-      return startOriginalPreview(trackId, startOffsetSec);
+    if (!customAudioUrl) {
+      return startRenderedPreview(`track:${getRoyalMusicTrack(trackId).id}`, () => trackUrl(trackId), startOffsetSec);
     }
-    const src = customAudioUrl || getRoyalMusicTrack(trackId).audioPath;
+    const src = customAudioUrl;
     if (activeLiveSrc === src && activeAudioEl && !activeAudioEl.paused) {
       return true;
     }
@@ -320,15 +355,6 @@ export function startLiveMusicPreview(
   }
 }
 
-/**
- * An original tune is rendered on the phone first (about a second). The audio
- * element is created and unlocked with a silent clip inside the user's tap, so
- * Android WebView (which needs a gesture for sound) still plays it when ready.
- */
-function startOriginalPreview(trackId: string, startOffsetSec: number): boolean {
-  return startRenderedPreview(`original:${trackId}`, () => getOriginalTrackUrl(trackId), startOffsetSec);
-}
-
 /** Plays any app-made sargam tune (e.g. a ringtone tune) the same way as the originals. */
 export function startSynthTunePreview(def: OriginalTrackDef, startOffsetSec = 0): boolean {
   try {
@@ -338,6 +364,11 @@ export function startSynthTunePreview(def: OriginalTrackDef, startOffsetSec = 0)
   }
 }
 
+/**
+ * A tune is made (or a song levelled) on the phone first, about a second. The audio element is
+ * created and unlocked with a silent clip inside the user's tap, so Android WebView (which needs a
+ * gesture for sound) still plays it when ready.
+ */
 function startRenderedPreview(key: string, getUrl: () => Promise<string | null>, startOffsetSec: number): boolean {
   if (activeLiveSrc === key && activeAudioEl && (!activeAudioEl.paused || activeAudioEl.dataset.djPending === '1')) {
     return true;
@@ -407,8 +438,7 @@ export async function renderRichMusicBuffer(
         : undefined;
     if (!Offline || typeof fetch === 'undefined' || !(durationSec > 0)) return null;
     const srcUrl =
-      customAudioUrl ||
-      (isOriginalMusicTrackId(trackId) ? await getOriginalTrackUrl(trackId as string) : getRoyalMusicTrack(trackId).audioPath);
+      customAudioUrl || (await trackUrl(trackId));
     if (!srcUrl) return null;
     const resp = await fetch(srcUrl);
     if (!resp.ok) return null;
@@ -449,8 +479,7 @@ export async function createRichMusicExportTrack(
     if (!AudioCtx || typeof fetch === 'undefined') return { track: null, stop: () => {} };
 
     const srcUrl =
-      customAudioUrl ||
-      (isOriginalMusicTrackId(trackId) ? await getOriginalTrackUrl(trackId as string) : getRoyalMusicTrack(trackId).audioPath);
+      customAudioUrl || (await trackUrl(trackId));
     if (!srcUrl) return { track: null, stop: () => {} };
     const resp = await fetch(srcUrl);
     if (!resp.ok) return { track: null, stop: () => {} };
