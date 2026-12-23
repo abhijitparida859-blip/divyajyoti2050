@@ -39,6 +39,8 @@ import { YogasAndPredictions } from './YogasAndPredictions';
 import { AvakhadaChakraView } from './AvakhadaChakraView';
 import { BhavaDetailedAnalysisView } from './BhavaDetailedAnalysisView';
 import { PlanetaryAvasthasView } from './PlanetaryAvasthasView';
+import { PolarNote } from './PolarNote';
+import { stateOfKeptPlace } from '../../core/geo/birthPlace';
 import { KpSystemView } from './KpSystemView';
 import { PersonalDailyAuspiciousView } from './PersonalDailyAuspiciousView';
 import { JanmaPanchangaView } from './JanmaPanchangaView';
@@ -255,16 +257,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       }
       if (Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)) {
         const label = locParam || 'Birth Place';
-        const inferredSt = inferStateFromLocation({
-          id: locParam || 'shared-custom',
-          nameEn: label,
-          nameHi: label,
-          nameOr: label,
-          lat,
-          lon,
-          districtOr: label,
-        });
-        const stTri = getStateTrilingualName(inferredSt);
+        const stTri = stateOfKeptPlace({ id: locParam || 'shared-custom', name: label, lat, lon });
         return {
           id: locParam || 'shared-custom',
           name: { en: label, hi: label, or: label },
@@ -279,16 +272,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
     if (profSource) {
       const hit = findSavedOrDbLoc(profSource.locId, profSource.locName);
       if (hit) return profSource.birthClock ? { ...hit, birthClock: profSource.birthClock } : hit;
-      const inferredSt = inferStateFromLocation({
-        id: profSource.locId || 'saved-loc',
-        nameEn: profSource.locName,
-        nameHi: profSource.locName,
-        nameOr: profSource.locName,
-        lat: profSource.lat,
-        lon: profSource.lon,
-        districtOr: profSource.locName,
-      });
-      const stTri = getStateTrilingualName(inferredSt);
+      const stTri = stateOfKeptPlace({ id: profSource.locId, name: profSource.locName, lat: profSource.lat, lon: profSource.lon, tzName: profSource.tzName });
       return {
         id: profSource.locId || 'saved-daily-loc',
         name: { en: profSource.locName, hi: profSource.locName, or: profSource.locName },
@@ -622,13 +606,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         }
       } else {
         const cleanCity = (prof.locName || 'India').split(',')[0].trim() || 'India';
-        const inferredStEn = inferStateFromLocation({
-          id: prof.locId,
-          nameEn: prof.locName,
-          lat: prof.lat,
-          lon: prof.lon,
-        });
-        const stObj = getStateTrilingualName(inferredStEn);
+        const stObj = stateOfKeptPlace({ id: prof.locId, name: prof.locName, lat: prof.lat, lon: prof.lon, tzName: prof.tzName });
         const locNameTri = localizeGeoText(cleanCity);
         setSelectedLocation({
           id: prof.locId || 'vault-loc',
@@ -1154,7 +1132,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                       {tGraha(chartData.jaimini.charaKarakas[0].planet)}
                     </span>
                     <span className="text-[0.6875rem] text-dj-muted font-mono mt-0.5">
-                      {formatNumber(chartData.jaimini.charaKarakas[0].degreeInSign)}°
+                      {formatNumber(chartData.jaimini.charaKarakas[0].degreeInSign.toFixed(2))}°
                     </span>
                   </div>
 
@@ -1243,7 +1221,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                     <div className="p-3 bg-dj-surface/70 border border-dj-line rounded-2xl flex items-center justify-between">
                       <span className="text-dj-muted">{language === 'or' ? 'ଆତ୍ମକାରକ ଗ୍ରହ (ଜୈମିନି)' : language === 'hi' ? 'आत्मकारक ग्रह (जैमिनी)' : 'Atmakaraka (Soul Planet)'}</span>
                       <span className="font-bold text-dj-accent">
-                        {tGraha(chartData.jaimini.charaKarakas[0].planet)} ({formatNumber(chartData.jaimini.charaKarakas[0].degreeInSign)}°)
+                        {tGraha(chartData.jaimini.charaKarakas[0].planet)} ({formatNumber(chartData.jaimini.charaKarakas[0].degreeInSign.toFixed(2))}°)
                       </span>
                     </div>
 
@@ -1653,6 +1631,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
             )}
             <ToolArt key={`art-${phoneTool}`} tool={phoneTool as KundaliToolId} chart={chartData} look={art} />
             <div key={phoneTool} data-kundali-tone={kundaliToolTone(phoneTool)} className={art === 'aakash' ? 'dj-night-sheet space-y-3' : 'space-y-3'}>
+              <PolarNote latitude={chartData.latitude} />
               {renderTab(phoneTool)}
             </div>
           </DetailScreen>
@@ -2075,6 +2054,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         }
       />
 
+      {!isPhone && <PolarNote latitude={chartData.latitude} />}
       {!isPhone && renderTab(activeTab)}
 
       <ViralKundaliCardModal

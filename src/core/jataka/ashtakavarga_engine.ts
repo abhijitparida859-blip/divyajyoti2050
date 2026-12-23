@@ -112,6 +112,39 @@ export function calculateBhinnaForTarget(
   return bindus;
 }
 
+const TRINES = [[0, 4, 8], [1, 5, 9], [2, 6, 10], [3, 7, 11]];
+const ONE_LORD: [number, number][] = [[0, 7], [1, 6], [2, 5], [8, 11], [9, 10]];
+
+/**
+ * Trikona and Ekadhipatya Shodhana of ONE graha's table (Phaladeepika 24.16-22, tr. V. Subrahmanya
+ * Sastri): they are done "in any Ashtakavarga", the Sarvashtakavarga itself is only added up.
+ * `occupied` = signs that hold one of the seven grahas; the book does not say whether Rahu and Ketu
+ * count, so they are left out.
+ */
+export function reduceBindus(bindus: number[], occupied: ReadonlySet<number>): { trikona: number[]; ekadhipatya: number[] } {
+  const trikona = [...bindus];
+  for (const group of TRINES) {
+    const empty = group.filter((i) => bindus[i] === 0).length;
+    // One empty sign: nothing is taken away. Two empty: the third is removed too.
+    if (empty === 1) continue;
+    const less = empty === 2 ? 99 : Math.min(...group.map((i) => bindus[i]));
+    for (const i of group) trikona[i] = Math.max(0, bindus[i] - less);
+  }
+  const ekadhipatya = [...trikona];
+  for (const [a, b] of ONE_LORD) {
+    const va = trikona[a];
+    const vb = trikona[b];
+    if (va === 0 || vb === 0 || (occupied.has(a) && occupied.has(b))) continue;
+    if (!occupied.has(a) && !occupied.has(b)) {
+      ekadhipatya[a] = ekadhipatya[b] = va === vb ? 0 : Math.min(va, vb);
+      continue;
+    }
+    const [full, bare] = occupied.has(a) ? [a, b] : [b, a];
+    ekadhipatya[bare] = trikona[bare] <= trikona[full] ? 0 : trikona[full];
+  }
+  return { trikona, ekadhipatya };
+}
+
 export function calculateFullAshtakavarga(
   planets: Record<PlanetName, PlanetPosition>,
   lagnaSignIndex?: number
@@ -124,68 +157,20 @@ export function calculateFullAshtakavarga(
   const lagna = lagnaSignIndex !== undefined ? ((lagnaSignIndex % 12) + 12) % 12 : derivedLagna;
   const bavRecord: Partial<Record<PlanetName, BhinnaAshtakavarga>> = {};
   const sarvashtakavarga: number[] = new Array(12).fill(0);
+  const occupied = new Set<number>(mainPlanets.map((p) => planets[p].signIndex));
 
   for (const p of mainPlanets) {
     const bindus = calculateBhinnaForTarget(p, planets, lagna);
     const total = bindus.reduce((s, b) => s + b, 0);
-    bavRecord[p] = { planet: p, bindus, totalBindus: total };
+    bavRecord[p] = { planet: p, bindus, totalBindus: total, ...reduceBindus(bindus, occupied) };
     for (let h = 0; h < 12; h++) sarvashtakavarga[h] += bindus[h];
   }
 
-  // Trikona Shodhana (BPHS Ch. 67: Reduction of Triplicities 1-5-9, 2-6-10, 3-7-11, 4-8-12)
-  const trikonaShodhana = [...sarvashtakavarga];
-  const trines = [[0, 4, 8], [1, 5, 9], [2, 6, 10], [3, 7, 11]];
-  for (const group of trines) {
-    const vals = group.map(idx => trikonaShodhana[idx]);
-    const zeroCount = vals.filter(v => v === 0).length;
-    if (zeroCount === 2) {
-      // BPHS rule: if two signs in a trine already have 0, reduce the third to 0
-      for (const idx of group) trikonaShodhana[idx] = 0;
-    } else if (zeroCount === 0) {
-      const minVal = Math.min(...vals);
-      for (const idx of group) trikonaShodhana[idx] = Math.max(0, trikonaShodhana[idx] - minVal);
-    }
-    // If exactly one sign is 0, no Trikona reduction is performed
-  }
-
-  // Ekadhipatya Shodhana (BPHS Ch. 67: Dual lordship reduction respecting planetary occupancy)
-  const occupiedSigns = new Set<number>(mainPlanets.map(p => planets[p].signIndex));
-  const ekadhipatyaShodhana = [...trikonaShodhana];
-  const dualPairs: [number, number][] = [[0, 7], [1, 6], [2, 5], [8, 11], [9, 10]];
-  for (const [s1, s2] of dualPairs) {
-    const v1 = ekadhipatyaShodhana[s1];
-    const v2 = ekadhipatyaShodhana[s2];
-    if (v1 === 0 || v2 === 0) continue;
-    const occ1 = occupiedSigns.has(s1);
-    const occ2 = occupiedSigns.has(s2);
-    if (occ1 && occ2) {
-      // Both occupied: no reduction
-      continue;
-    } else if (!occ1 && !occ2) {
-      // Both unoccupied: if equal -> both 0; else reduce both to the smaller value
-      if (v1 === v2) {
-        ekadhipatyaShodhana[s1] = 0;
-        ekadhipatyaShodhana[s2] = 0;
-      } else {
-        const minVal = Math.min(v1, v2);
-        ekadhipatyaShodhana[s1] = minVal;
-        ekadhipatyaShodhana[s2] = minVal;
-      }
-    } else {
-      // One occupied, one unoccupied
-      const occIdx = occ1 ? s1 : s2;
-      const empIdx = occ1 ? s2 : s1;
-      const vOcc = ekadhipatyaShodhana[occIdx];
-      const vEmp = ekadhipatyaShodhana[empIdx];
-      if (vEmp <= vOcc) {
-        // Unoccupied has fewer or equal bindus -> unoccupied becomes 0
-        ekadhipatyaShodhana[empIdx] = 0;
-      } else {
-        // Unoccupied has more bindus -> unoccupied reduced to equal occupied
-        ekadhipatyaShodhana[empIdx] = vOcc;
-      }
-    }
-  }
+  // The totals after the reductions: plain sums of the seven reduced tables
+  const sumOf = (key: 'trikona' | 'ekadhipatya') =>
+    sarvashtakavarga.map((_, i) => mainPlanets.reduce((sum, p) => sum + bavRecord[p]![key][i], 0));
+  const trikonaShodhana = sumOf('trikona');
+  const ekadhipatyaShodhana = sumOf('ekadhipatya');
 
   const totalBindus = sarvashtakavarga.reduce((sum, val) => sum + val, 0);
 

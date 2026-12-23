@@ -42,6 +42,17 @@ export function countryOfZone(tzName: string): Tri {
   return z ? { en: z.en, hi: z.hi, or: z.or } : { en: 'Abroad', hi: 'विदेश', or: 'ବିଦେଶ' };
 }
 
+/**
+ * State (or country) of a birth place that was kept without it: the last Kundali, a saved profile, a
+ * shared link. `inferStateFromLocation` answers "Odisha" when it knows nothing, which wrote
+ * "London, Odisha" for a birth abroad.
+ */
+export function stateOfKeptPlace(p: { id?: string; name?: string; lat: number; lon: number; tzName?: string }): Tri {
+  const abroad = p.tzName ? p.tzName !== INDIA_TZ : !isInIndiaBounds(p.lat, p.lon);
+  if (abroad) return countryOfZone(p.tzName ?? guessBirthZone(p.lat, p.lon));
+  return getStateTrilingualName(inferStateFromLocation({ id: p.id, nameEn: p.name, lat: p.lat, lon: p.lon }));
+}
+
 export type GpsBirthPlace = { ok: true; place: PlaceLocation } | { ok: false; note: Tri };
 
 /** The place where the phone is now, ready to use as a birth place. A failure changes nothing. */

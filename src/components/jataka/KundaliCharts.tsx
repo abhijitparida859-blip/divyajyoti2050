@@ -45,6 +45,10 @@ export const KundaliCharts: React.FC<Props> = ({
     return glyph;
   };
 
+  /** The grahas of one house. Five or more in a small cell: names without degrees, so none runs into the next cell. */
+  const cellText = (list: PlanetName[] | undefined): string =>
+    (list ?? []).map((p) => ((list ?? []).length >= 5 ? getPlanetShortCode(p, language as JatakaLang) : getPlanetLabel(p))).join(' ');
+
   return (
     <div className="w-full flex flex-col items-center justify-center p-2">
       {/* 1. East Indian (Bengali / Odia) chart: sign-fixed, Mesha in the top-centre cell, signs anticlockwise
@@ -67,76 +71,76 @@ export const KundaliCharts: React.FC<Props> = ({
 
           {/* H1 — Top center diamond */}
           <div className="absolute top-[16%] inset-x-0 mx-auto text-center w-[32%] leading-tight">
-            <span className="text-[10px] text-dj-accent font-bold">
+            <span className="text-[0.6875rem] text-dj-accent font-bold">
               {signNo(0)} • {language === 'or' ? 'ଲଗ୍ନ' : language === 'hi' ? 'लग्न' : 'Lagna'}
             </span>
-            <div className="text-[11px] sm:text-xs font-bold text-dj-accent">{houses[0]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <div className="text-[0.6875rem] sm:text-xs font-bold text-dj-accent">{cellText(houses[0]?.planets) || '—'}</div>
           </div>
 
           {/* H2 — Top-left upper triangle centroid */}
           <div className="absolute top-[4.5%] left-[14%] text-center w-[24%] leading-tight">
-            <span className="text-[9px] text-dj-muted font-bold">{signNo(1)}</span>
-            <div className="text-[9.5px] sm:text-[10px] text-dj-accent font-bold">{houses[1]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <span className="text-[0.6875rem] text-dj-muted font-bold">{signNo(1)}</span>
+            <div className="text-[0.6875rem] text-dj-accent font-bold">{cellText(houses[1]?.planets) || '—'}</div>
           </div>
 
           {/* H12 — Top-right upper triangle centroid */}
           <div className="absolute top-[4.5%] right-[14%] text-center w-[24%] leading-tight">
-            <span className="text-[9px] text-dj-muted font-bold">{signNo(11)}</span>
-            <div className="text-[9.5px] sm:text-[10px] text-dj-accent font-bold">{houses[11]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <span className="text-[0.6875rem] text-dj-muted font-bold">{signNo(11)}</span>
+            <div className="text-[0.6875rem] text-dj-accent font-bold">{cellText(houses[11]?.planets) || '—'}</div>
           </div>
 
           {/* H3 — Upper-left side triangle */}
           <div className="absolute top-[22%] left-[1.5%] text-center w-[18%] leading-tight bg-dj-surface/60 rounded px-0.5">
-            <span className="text-[9px] text-dj-muted font-bold">{signNo(2)}</span>
-            <div className="text-[9.5px] sm:text-[10px] text-dj-accent font-bold">{houses[2]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <span className="text-[0.6875rem] text-dj-muted font-bold">{signNo(2)}</span>
+            <div className="text-[0.6875rem] text-dj-accent font-bold">{cellText(houses[2]?.planets) || '—'}</div>
           </div>
 
           {/* H4 — Left center diamond */}
           <div className="absolute top-1/2 -translate-y-1/2 left-[14%] text-center w-[24%] leading-tight">
-            <span className="text-[10px] text-dj-accent font-bold">{signNo(3)}</span>
-            <div className="text-[11px] sm:text-xs font-bold text-dj-accent">{houses[3]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <span className="text-[0.6875rem] text-dj-accent font-bold">{signNo(3)}</span>
+            <div className="text-[0.6875rem] sm:text-xs font-bold text-dj-accent">{cellText(houses[3]?.planets) || '—'}</div>
           </div>
 
           {/* H5 — Lower-left side triangle */}
           <div className="absolute bottom-[22%] left-[1.5%] text-center w-[18%] leading-tight bg-dj-surface/60 rounded px-0.5">
-            <span className="text-[9px] text-dj-muted font-bold">{signNo(4)}</span>
-            <div className="text-[9.5px] sm:text-[10px] text-dj-accent font-bold">{houses[4]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <span className="text-[0.6875rem] text-dj-muted font-bold">{signNo(4)}</span>
+            <div className="text-[0.6875rem] text-dj-accent font-bold">{cellText(houses[4]?.planets) || '—'}</div>
           </div>
 
           {/* H6 — Bottom-left lower triangle centroid */}
           <div className="absolute bottom-[4.5%] left-[14%] text-center w-[24%] leading-tight">
-            <span className="text-[9px] text-dj-muted font-bold">{signNo(5)}</span>
-            <div className="text-[9.5px] sm:text-[10px] text-dj-accent font-bold">{houses[5]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <span className="text-[0.6875rem] text-dj-muted font-bold">{signNo(5)}</span>
+            <div className="text-[0.6875rem] text-dj-accent font-bold">{cellText(houses[5]?.planets) || '—'}</div>
           </div>
 
           {/* H7 — Bottom center diamond */}
           <div className="absolute bottom-[16%] inset-x-0 mx-auto text-center w-[32%] leading-tight">
-            <span className="text-[10px] text-dj-accent font-bold">{signNo(6)}</span>
-            <div className="text-[11px] sm:text-xs font-bold text-dj-accent">{houses[6]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <span className="text-[0.6875rem] text-dj-accent font-bold">{signNo(6)}</span>
+            <div className="text-[0.6875rem] sm:text-xs font-bold text-dj-accent">{cellText(houses[6]?.planets) || '—'}</div>
           </div>
 
           {/* H8 — Bottom-right lower triangle centroid */}
           <div className="absolute bottom-[4.5%] right-[14%] text-center w-[24%] leading-tight">
-            <span className="text-[9px] text-dj-muted font-bold">{signNo(7)}</span>
-            <div className="text-[9.5px] sm:text-[10px] text-dj-accent font-bold">{houses[7]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <span className="text-[0.6875rem] text-dj-muted font-bold">{signNo(7)}</span>
+            <div className="text-[0.6875rem] text-dj-accent font-bold">{cellText(houses[7]?.planets) || '—'}</div>
           </div>
 
           {/* H9 — Lower-right side triangle */}
           <div className="absolute bottom-[22%] right-[1.5%] text-center w-[18%] leading-tight bg-dj-surface/60 rounded px-0.5">
-            <span className="text-[9px] text-dj-muted font-bold">{signNo(8)}</span>
-            <div className="text-[9.5px] sm:text-[10px] text-dj-accent font-bold">{houses[8]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <span className="text-[0.6875rem] text-dj-muted font-bold">{signNo(8)}</span>
+            <div className="text-[0.6875rem] text-dj-accent font-bold">{cellText(houses[8]?.planets) || '—'}</div>
           </div>
 
           {/* H10 — Right center diamond */}
           <div className="absolute top-1/2 -translate-y-1/2 right-[14%] text-center w-[24%] leading-tight">
-            <span className="text-[10px] text-dj-accent font-bold">{signNo(9)}</span>
-            <div className="text-[11px] sm:text-xs font-bold text-dj-accent">{houses[9]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <span className="text-[0.6875rem] text-dj-accent font-bold">{signNo(9)}</span>
+            <div className="text-[0.6875rem] sm:text-xs font-bold text-dj-accent">{cellText(houses[9]?.planets) || '—'}</div>
           </div>
 
           {/* H11 — Upper-right side triangle */}
           <div className="absolute top-[22%] right-[1.5%] text-center w-[18%] leading-tight bg-dj-surface/60 rounded px-0.5">
-            <span className="text-[9px] text-dj-muted font-bold">{signNo(10)}</span>
-            <div className="text-[9.5px] sm:text-[10px] text-dj-accent font-bold">{houses[10]?.planets.map(p => getPlanetLabel(p)).join(' ') || '—'}</div>
+            <span className="text-[0.6875rem] text-dj-muted font-bold">{signNo(10)}</span>
+            <div className="text-[0.6875rem] text-dj-accent font-bold">{cellText(houses[10]?.planets) || '—'}</div>
           </div>
         </div>
       )}
@@ -169,20 +173,20 @@ export const KundaliCharts: React.FC<Props> = ({
             return (
               <div
                 key={i}
-                className={`border rounded-xl p-1.5 text-[10px] flex flex-col justify-between transition-colors ${
+                className={`border rounded-xl p-1.5 text-[0.6875rem] flex flex-col justify-between transition-colors ${
                   isLagna ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line hover:border-dj-accent/40'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-dj-muted font-bold">{formatNumber(signIdx + 1)}</span>
                   {isLagna && (
-                    <span className="text-[9px] bg-dj-accent text-dj-on-accent px-1 rounded font-bold">
+                    <span className="text-[0.6875rem] bg-dj-accent text-dj-on-accent px-1 rounded font-bold">
                       {language === 'or' ? 'ଲଗ୍ନ' : language === 'hi' ? 'लग्न' : 'ASC'}
                     </span>
                   )}
                 </div>
                 <div className="text-dj-accent font-bold text-center leading-tight">
-                  {houseObj?.planets.map(p => getPlanetLabel(p)).join(' ') || ''}
+                  {cellText(houseObj?.planets)}
                 </div>
               </div>
             );

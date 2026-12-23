@@ -1,3 +1,4 @@
+import { POLAR_NOTE, isPolarBirth } from './PolarNote';
 import { dateText } from '../../core/jataka/jataka_localization';
 import { EAST_INDIAN_CELLS } from './KundaliCharts';
 import { FRUIT_SHARE } from '../../core/jataka/planetary_avasthas_engine';
@@ -1181,6 +1182,7 @@ export const KundaliPrintView: React.FC<Props> = ({
         </tbody>
       </table>
       <div className="book-note">
+        {L('ଶୋଧନ ପରେ ୭ ଗ୍ରହର ଯୋଗ (ଭାବ ୧ରୁ ୧୨)।', 'शोधन के बाद ७ ग्रहों का योग (भाव १ से १२)।', 'Sum of the 7 grahas after the reductions (houses 1 to 12).')}{' '}
         {L('ତ୍ରିକୋଣ ଶୋଧନ:', 'त्रिकोण शोधन:', 'Trikona Shodhana:')} {chartData.houses.map(h => formatNumber(chartData.ashtakavarga.trikonaShodhana[h.signIndex] ?? 0)).join(', ')} •{' '}
         {L('ଏକାଧିପତ୍ୟ ଶୋଧନ:', 'एकाधिपत्य शोधन:', 'Ekadhipatya Shodhana:')} {chartData.houses.map(h => formatNumber(chartData.ashtakavarga.ekadhipatyaShodhana[h.signIndex] ?? 0)).join(', ')}
       </div>
@@ -2410,6 +2412,7 @@ export const KundaliPrintView: React.FC<Props> = ({
             </tbody>
           </table>
         </div>
+        {isPolarBirth(chartData.latitude) && <div className="book-note">{L(POLAR_NOTE.or, POLAR_NOTE.hi, POLAR_NOTE.en)}</div>}
         <div className="book-note">{L('କେପି ଅୟନାଂଶ ଓ ପ୍ଲାସିଡସ୍ ଭାବ ଆରମ୍ଭ (କୁସ୍ପ): କୃଷ୍ଣମୂର୍ତ୍ତି ପଦ୍ଧତିର ନିଜ ନିୟମ। ତେଣୁ ଭାବ ଚଳିତ (ଅଧ୍ୟାୟ ୧୩) ସହ ସାମାନ୍ୟ ଫରକ ରହେ।', 'केपी अयनांश और प्लेसिडस भाव आरंभ (कुस्प): कृष्णमूर्ति पद्धति का अपना नियम। इसलिए भाव चलित (अध्याय १३) से थोड़ा अंतर रहता है।', 'KP ayanamsha and Placidus cusps, the own rule of the Krishnamurti Paddhati: they differ a little from the Bhava Chalit of chapter 13.')}</div>
       </div>
     );

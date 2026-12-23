@@ -123,13 +123,17 @@ export interface ShadbalaSummary {
 
 export interface BhinnaAshtakavarga {
   planet: PlanetName;
-  bindus: number[]; // 12 houses (0 to 11)
+  bindus: number[]; // 12 signs (0 = Mesha)
+  /** The same table after Trikona Shodhana, and after Ekadhipatya Shodhana on top of it. */
+  trikona: number[];
+  ekadhipatya: number[];
   totalBindus: number;
 }
 
 export interface FullAshtakavargaData {
   bav: Record<PlanetName, BhinnaAshtakavarga>;
   sarvashtakavarga: number[]; // 12 houses
+  /** Sum of the seven reduced tables, sign by sign. */
   trikonaShodhana: number[];
   ekadhipatyaShodhana: number[];
   totalBindus: number; // 337

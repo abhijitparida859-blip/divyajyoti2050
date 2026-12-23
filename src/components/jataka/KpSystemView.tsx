@@ -44,7 +44,7 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
           <button
             type="button"
             onClick={() => setActiveTab('planets')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+            className={`min-h-[2.75rem] min-w-[2.75rem] px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
               activeTab === 'planets'
                 ? 'bg-dj-accent text-dj-on-accent shadow-md'
                 : 'text-dj-muted hover:text-dj-text'
@@ -55,7 +55,7 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
           <button
             type="button"
             onClick={() => setActiveTab('cusps')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+            className={`min-h-[2.75rem] min-w-[2.75rem] px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
               activeTab === 'cusps'
                 ? 'bg-dj-accent text-dj-on-accent shadow-md'
                 : 'text-dj-muted hover:text-dj-text'
@@ -189,8 +189,8 @@ export const KpSystemView: React.FC<Props> = ({ kpSystem }) => {
           </span>
           {pick({
             en: 'A planet signifies matters governed by its Star Lord, while ultimate success, delay, or fruition quality is decisively governed by its Sub-Lord.',
-            hi: 'कोई ग्रह अपने नक्षत्र स्वामी के भावों का संकेत देता है, जबकि घटना की अंतिम सिद्धि या विलंब का निर्णय उप-स्वामी (Sub-Lord) करता है।',
-            or: 'ଗ୍ରହ ନିଜ ନକ୍ଷତ୍ରପତିର ଭାବଫଳ ସୂଚାଏ, କିନ୍ତୁ ଘଟଣାର ଚୂଡ଼ାନ୍ତ ସଫଳତା ବା ବିଳମ୍ବ ଉପ-ପତି (Sub-Lord) ଦ୍ୱାରା ନିର୍ଦ୍ଧାରିତ ହୁଏ।'
+            hi: 'कोई ग्रह अपने नक्षत्र स्वामी के भावों का संकेत देता है, जबकि घटना की अंतिम सिद्धि या विलंब का निर्णय उप-स्वामी करता है।',
+            or: 'ଗ୍ରହ ନିଜ ନକ୍ଷତ୍ରପତିର ଭାବଫଳ ସୂଚାଏ, କିନ୍ତୁ ଘଟଣାର ଚୂଡ଼ାନ୍ତ ସଫଳତା ବା ବିଳମ୍ବ ଉପ-ପତି ଦ୍ୱାରା ନିର୍ଦ୍ଧାରିତ ହୁଏ।'
           })}
         </div>
       </div>

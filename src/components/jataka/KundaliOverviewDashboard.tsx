@@ -416,7 +416,7 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => onGo('dashas')}
-            className="self-start mt-3 text-[0.6875rem] font-bold px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent shadow-md hover:scale-[1.02] transition-all cursor-pointer"
+            className="self-start mt-3 min-h-[2.75rem] text-[0.6875rem] font-bold px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent shadow-md hover:scale-[1.02] transition-all cursor-pointer"
           >
             {lbl.dashaBtn} →
           </button>
@@ -434,7 +434,7 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onGo('yearly')}
-              className="text-[0.6875rem] font-bold px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent shadow-md hover:scale-[1.02] transition-all cursor-pointer"
+              className="min-h-[2.75rem] text-[0.6875rem] font-bold px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent shadow-md hover:scale-[1.02] transition-all cursor-pointer"
             >
               {lbl.forecastBtn} →
             </button>
