@@ -74,6 +74,7 @@ import {
 import { flowersFor, isNewTap, isRestingTap, loadMalaLook, saveMalaLook, type MalaLook } from '../../core/japa/malaLook';
 import { getThemeMeta, useAppearance } from '../../core/ui/appearance';
 import { addJapaToVows, loadMantraJapaToday, malasEarned, recordMantraJapaToday } from '../../core/japa/japaCount';
+import { loadUnfinishedMala, saveUnfinishedMala } from '../../core/japa/malaResume';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
@@ -232,18 +233,25 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const [sankalpaExpanded, setSankalpaExpanded] = useState<boolean>(false);
 
   // --- Selection & Teleprompter State ---------------------------------------
-  const [activeCategory, setActiveCategory] = useState<MantraCategory>('suktam');
-  const [selectedMantraId, setSelectedMantraId] = useState<string>(initialMantraId || 'suktam-mrityunjaya');
+  // A mala left unfinished goes on at its bead, if its mantra is still there.
+  const [resumed] = useState(() => {
+    const kept = loadUnfinishedMala();
+    if (!kept || (initialMantraId && initialMantraId !== kept.mantraId)) return null;
+    const mantra = customMantras.map(customRecordToMantra).find(m => m.id === kept.mantraId) || getMantraById(kept.mantraId);
+    return mantra ? { ...kept, mantra } : null;
+  });
+  const [activeCategory, setActiveCategory] = useState<MantraCategory>(resumed?.mantra.category ?? 'suktam');
+  const [selectedMantraId, setSelectedMantraId] = useState<string>(resumed?.mantraId ?? (initialMantraId || 'suktam-mrityunjaya'));
   const [viniyogaExpanded, setViniyogaExpanded] = useState<boolean>(true);
-  const [recitationMode, setRecitationMode] = useState<'mula' | 'full'>('mula');
+  const [recitationMode, setRecitationMode] = useState<'mula' | 'full'>(resumed && isMultiVerseByDefault(resumed.mantra) ? 'full' : 'mula');
   const [scrollSpeed, setScrollSpeed] = useState<number>(1.0);
   const [bufferSeconds, setBufferSeconds] = useState<number>(3);
   const [readerFontSize, setReaderFontSize] = useState<'sm' | 'md' | 'lg'>('md');
 
   // --- Counting & Daily Persistence -----------------------------------------
   const [todayDateKey, setTodayDateKey] = useState<string>(() => formatLocalDateKey());
-  const [japaTarget, setJapaTarget] = useState<number>(108);
-  const [beadCount, setBeadCount] = useState<number>(0);
+  const [japaTarget, setJapaTarget] = useState<number>(resumed?.target ?? 108);
+  const [beadCount, setBeadCount] = useState<number>(resumed?.count ?? 0);
   const [todayChants, setTodayChants] = useState<number>(() => readInt(`divyajyoti_today_chants_${formatLocalDateKey()}`, 0));
   const [completedMalas, setCompletedMalas] = useState<number>(() => readInt('divyajyoti_malas', 0));
   // Today's count of the mantra on the mala (for the certificate and the card).
@@ -333,6 +341,9 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const bellRef = useRef<boolean>(bellOn);
 
   useEffect(() => { beadRef.current = beadCount; }, [beadCount]);
+  useEffect(() => {
+    saveUnfinishedMala({ mantraId: selectedMantraId, count: beadCount, target: japaTarget });
+  }, [selectedMantraId, beadCount, japaTarget]);
   useEffect(() => { todayRef.current = todayChants; }, [todayChants]);
   useEffect(() => { todayKeyRef.current = todayDateKey; }, [todayDateKey]);
   useEffect(() => { totalRef.current = totalLifetimeChants; }, [totalLifetimeChants]);
@@ -1957,8 +1968,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     flowers: flowersFor(selectedMantraId),
     count: beadCount,
     target: japaTarget,
-    // The Odia word of this label is "rudraksha", so it stands only beside a rudraksha mala
-    beadsLabel: language === 'or' && selectedSkinId !== 'rudraksha' ? '' : t('beads_count_label'),
+    beadsLabel: t('beads_count_label'),
     tapLabel: t('tap_to_count'),
   };
 
@@ -2275,10 +2285,11 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
             <div className="text-center text-[0.6875rem] text-dj-muted pointer-events-none">
               {tr(
-                'ଆଖି ବନ୍ଦ କରି ସ୍କ୍ରିନ୍‌ର ଯେକୌଣସି ସ୍ଥାନରେ ଟ୍ୟାପ୍ କରନ୍ତୁ (କିମ୍ବା Space ଦବାନ୍ତୁ)',
-                'आँखें बंद कर स्क्रीन पर कहीं भी टैप करें (या Space दबाएँ)',
-                'Tap anywhere on the dark screen with eyes closed (or press Space)'
+                'ଆଖି ବନ୍ଦ କରି ସ୍କ୍ରିନ୍‌ର ଯେକୌଣସି ସ୍ଥାନରେ ଟ୍ୟାପ୍ କରନ୍ତୁ',
+                'आँखें बंद कर स्क्रीन पर कहीं भी टैप करें',
+                'Tap anywhere on the dark screen with eyes closed'
               )}
+              {!isPhone && tr(' (କିମ୍ବା Space ଦବାନ୍ତୁ)', ' (या Space दबाएँ)', ' (or press Space)')}
             </div>
           </div>,
           document.body

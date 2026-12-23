@@ -71,6 +71,7 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
       'divyajyoti_japa_daily_history_v1',
       'divyajyoti_japa_today_by_mantra_v1',
       'divyajyoti_mala_sounds_v1',
+      'divyajyoti_mala_unfinished_v1',
     ],
   },
   {

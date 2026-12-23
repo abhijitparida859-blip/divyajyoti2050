@@ -11,7 +11,7 @@ The older tasks (Mala, Meditation, Palm, Compass, Journey, Family Tithi, Milan, 
 | 3 | Panchang page and its data, all 36 states | high | `cloud/audit-panchang` | open |
 | 4 | Calendar page and print studio | high | `cloud/audit-calendar` | open |
 | 5 | Planner, alarms, reminders, widget (web side) | high | `cloud/audit-planner` | open |
-| 6 | Jap Mala and Dhyan, with the small Mala improvements | medium | `cloud/audit-mala-dhyan` | open |
+| 6 | Jap Mala and Dhyan | medium | `cloud/audit-mala-dhyan` | open |
 | 7 | Palm, Services, search, Compass, Journey, Family Tithi | medium | `cloud/audit-palm-services` | open |
 | 8 | Greetings, sounds, first launch, Settings, location, backup | high | `cloud/audit-settings` | open |
 | 9 | Whole app: speed, memory, old phones, offline, safety, left-over code | high | `cloud/audit-whole-app` | open, last |
@@ -58,8 +58,7 @@ with that branch. Stop after one part and tell the owner; do not begin the next 
 - **4 Calendar:** all ceremony days, eclipses, finder, Sankalpa, Puja card, five print designs for a month and a year, home and shop.
 - **5 Planner:** three looks, 20 dials, a day of 25 tasks, repeating tasks over a month end, snooze, the 30-day alarm plan. Alarms with the app closed are
   checked by the local session on a phone.
-- **6 Mala and Dhyan:** build the three small things written in `TODO.md` ("Mala left over"): an unfinished mala goes on after the app is opened again; the Odia word
-  under the count names the chosen mala; no Space key on phones. A running meditation or timer must not be lost when another page is opened.
+- **6 Mala and Dhyan:** the three small Mala things of `TODO.md` are done (`feature/mala-small`). A running meditation or timer must not be lost when another page is opened.
 - **8 Settings:** every setting really does what it says; first launch without location, with location off and "Choose later"; backup and restore with the fake Drive;
   "Delete all data" leaves nothing; every sound plays, stops and never doubles.
 - **9 Whole app:** (a) does a page go on drawing under a window opened over it, is every WebGL scene freed, memory after opening all pages one after another,
