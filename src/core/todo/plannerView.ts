@@ -3,13 +3,6 @@
 import type { VedicTask } from '../../types/todo';
 import { dayKey, isTaskCompletedOnDate, isTaskScheduledForDate, timeStrToMinutes, type DayWindows } from './todoPlanner';
 
-/** How full a guna bar is: the share of that guna's tasks that are done (0 when it has none). */
-export function gunaFillPct(done: number, total: number): number {
-  if (!total || total <= 0) return 0;
-  const pct = Math.round((Math.max(0, done) / total) * 100);
-  return Math.min(100, Math.max(0, pct));
-}
-
 export type DayPart = 'morning' | 'day' | 'evening' | 'anytime';
 
 /** Morning until 11:00, day until 16:30, then evening; tasks without a time go to "anytime". */
@@ -48,55 +41,46 @@ export function swipeTicks(dx: number): boolean {
   return clampSwipe(dx) >= SWIPE_DONE_PX;
 }
 
-/** Planned and done on one past day. A task counts only from the day it was added (or when it was ticked that day). */
-export function dayRecord(tasks: VedicTask[], day: Date): WeekChartRow {
+/** Tasks that were planned on a day. A task counts only from the day it was added (or when it was ticked that day). */
+export function plannedOn(tasks: VedicTask[], day: Date): VedicTask[] {
   const key = dayKey(day);
-  const planned = tasks.filter(
+  return tasks.filter(
     t => isTaskScheduledForDate(t, day) && (!t.createdAt || t.createdAt.slice(0, 10) <= key || isTaskCompletedOnDate(t, day))
   );
-  return { scheduled: planned.length, done: planned.filter(t => isTaskCompletedOnDate(t, day)).length };
 }
 
-export interface WeekChartRow {
+export interface DayCount {
   done: number;
   scheduled: number;
 }
 
-export interface WeekChartPoint {
-  /** Bar height in chart units (0..plotH). */
-  barH: number;
-  /** Share done, 0..100. */
-  pct: number;
-  x: number;
-  cx: number;
-  /** y of the line point. */
-  py: number;
+export interface DayRecord extends DayCount {
+  byGuna: Record<VedicTask['energyAlignment'], DayCount>;
 }
 
-/** Bars and the percent line for the 7-day chart. A day with nothing planned stays empty. */
-export function buildWeekChart(
-  rows: WeekChartRow[],
-  opts: { width: number; plotTop: number; plotBottom: number; barW: number }
-): { points: WeekChartPoint[]; line: string; area: string; avgPct: number } {
-  const { width, plotTop, plotBottom, barW } = opts;
-  const plotH = plotBottom - plotTop;
-  const n = Math.max(1, rows.length);
-  const step = width / n;
-  const points = rows.map((r, i) => {
-    const pct = r.scheduled > 0 ? Math.round((Math.min(r.done, r.scheduled) / r.scheduled) * 100) : 0;
-    const barH = pct === 0 ? 0 : Math.max(6, Math.round((plotH * pct) / 100));
-    const x = Math.round(i * step + (step - barW) / 2);
-    const cx = x + barW / 2;
-    return { barH, pct, x, cx, py: plotBottom - Math.round((plotH * pct) / 100) };
-  });
-  const line = points.length ? 'M' + points.map(p => `${p.cx} ${p.py}`).join(' L') : '';
-  const area = points.length
-    ? `M${points[0].cx} ${plotBottom} L` + points.map(p => `${p.cx} ${p.py}`).join(' L') + ` L${points[points.length - 1].cx} ${plotBottom} Z`
-    : '';
-  const sumDone = rows.reduce((a, r) => a + Math.min(r.done, r.scheduled), 0);
-  const sumAll = rows.reduce((a, r) => a + r.scheduled, 0);
-  return { points, line, area, avgPct: sumAll ? Math.round((sumDone / sumAll) * 100) : 0 };
+/** Planned and done on one day, in all and for each guna. */
+export function dayRecord(tasks: VedicTask[], day: Date): DayRecord {
+  const planned = plannedOn(tasks, day);
+  const count = (list: VedicTask[]): DayCount => ({ scheduled: list.length, done: list.filter(t => isTaskCompletedOnDate(t, day)).length });
+  return {
+    ...count(planned),
+    byGuna: {
+      Sattva: count(planned.filter(t => t.energyAlignment === 'Sattva')),
+      Rajas: count(planned.filter(t => t.energyAlignment === 'Rajas')),
+      Tamas: count(planned.filter(t => t.energyAlignment === 'Tamas')),
+    },
+  };
 }
+
+/** Colour of each guna, readable on the dark velvet, and of the focus minutes. */
+export const GUNA_COLOR: Record<VedicTask['energyAlignment'], string> = { Sattva: '#6fc3ff', Rajas: '#ffb84d', Tamas: '#ff9db8' };
+export const FOCUS_COLOR = '#c79bff';
+
+export const GUNA_LABEL: Record<VedicTask['energyAlignment'], { or: string; hi: string; en: string }> = {
+  Sattva: { or: 'ସତ୍ତ୍ୱ', hi: 'सत्त्व', en: 'Sattva' },
+  Rajas: { or: 'ରଜଃ', hi: 'रजः', en: 'Rajas' },
+  Tamas: { or: 'ତମଃ', hi: 'तमः', en: 'Tamas' },
+};
 
 export type ArcMark = { key: 'brahma' | 'sunrise' | 'abhijit' | 'vijaya' | 'godhuli'; time: string; minutes: number };
 
@@ -128,23 +112,33 @@ export function pointOnArc(t: number, x0: number, y0: number, xc: number, yc: nu
   return { x: u * u * x0 + 2 * u * t * xc + t * t * x1, y: u * u * y0 + 2 * u * t * yc + t * t * y1 };
 }
 
-/** Category colours, the same as the task cards on Mere kaam. */
+/** Colour of a kind of task: fill of its badge (white icon on it). */
 export const CATEGORY_COLOR: Record<NonNullable<VedicTask['category']>, string> = {
-  sadhana: '#6366f1',
-  work: '#d97706',
-  study: '#0284c7',
-  health: '#059669',
-  family: '#e11d48',
-  finance: '#0d9488',
+  sadhana: '#7c6cf0',
+  work: '#d9741a',
+  study: '#2f8fe6',
+  health: '#1a9a66',
+  family: '#e0527a',
+  finance: '#0f9488',
+};
+
+/** The same colours, light enough to read as text on the dark velvet. */
+export const CATEGORY_TINT: Record<NonNullable<VedicTask['category']>, string> = {
+  sadhana: '#bdb4ff',
+  work: '#ffb972',
+  study: '#8accff',
+  health: '#77e3b0',
+  family: '#ffa6bd',
+  finance: '#66dfd0',
 };
 
 export const CATEGORY_LABEL: Record<NonNullable<VedicTask['category']>, { or: string; hi: string; en: string }> = {
   sadhana: { or: 'ସାଧନା', hi: 'साधना', en: 'Sadhana' },
-  work: { or: 'କାର୍ଯ୍ୟ', hi: 'कार्य', en: 'Work' },
-  study: { or: 'ଅଧ୍ୟୟନ', hi: 'अध्ययन', en: 'Study' },
-  health: { or: 'ସ୍ୱାସ୍ଥ୍ୟ', hi: 'स्वास्थ्य', en: 'Health' },
+  work: { or: 'କାମ', hi: 'काम', en: 'Work' },
+  study: { or: 'ପଢ଼ା', hi: 'पढ़ाई', en: 'Study' },
+  health: { or: 'ସ୍ୱାସ୍ଥ୍ୟ', hi: 'सेहत', en: 'Health' },
   family: { or: 'ପରିବାର', hi: 'परिवार', en: 'Family' },
-  finance: { or: 'ଅର୍ଥ', hi: 'वित्त', en: 'Finance' },
+  finance: { or: 'ଟଙ୍କା', hi: 'पैसा', en: 'Money' },
 };
 
 export type NextTaskLine =
@@ -165,4 +159,16 @@ export function nextTaskLine(
   const open = agenda.find(t => !isDone(t));
   if (open) return { kind: 'task', task: open };
   return agenda.length === 0 ? { kind: 'empty' } : { kind: 'allDone' };
+}
+
+/** Tasks bound to Brahma, Abhijit or Vijaya Muhurta get that day's time. The same list comes back when nothing moved. */
+export function retimeMuhurtaTasks(tasks: VedicTask[], w: DayWindows): VedicTask[] {
+  let moved = false;
+  const next = tasks.map(t => {
+    const key = t.muhurtaKey;
+    if (t.frequency !== 'muhurta_sync' || !key || key === 'any' || !w[key].start || w[key].start === t.dueTime) return t;
+    moved = true;
+    return { ...t, dueTime: w[key].start };
+  });
+  return moved ? next : tasks;
 }

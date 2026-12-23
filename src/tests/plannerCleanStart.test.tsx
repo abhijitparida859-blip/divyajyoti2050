@@ -80,12 +80,10 @@ describe('Planner clean start', () => {
 
   it('the watch card uses the app theme tokens and the page adds no bottom padding of its own', () => {
     const watch = readFileSync('src/components/todo/VedicWatch3D.tsx', 'utf8').replace(/\r\n/g, '\n');
-    const card = watch.slice(watch.indexOf('  return (\n    <div'), watch.indexOf('<VedicWatchLogoModal'));
-    expect(card).toContain('bg-dj-surface border border-dj-line');
-    expect(card).not.toMatch(/#0B1228|text-slate-[1-4]|border-white\/|bg-white\/|text-\[\d+(\.\d+)?px\]/);
+    expect(watch).not.toMatch(/#0B1228|text-slate-[1-4]|border-white\/|bg-white\/|text-\[\d+(\.\d+)?px\]/);
+    // the page has its own look; its colours are dj tokens set again in index.css
     const page = readFileSync('src/components/todo/SmartVedicTodo.tsx', 'utf8').replace(/\r\n/g, '\n');
     expect(page).not.toContain('<div className="dj-stage">\n      <VedicWatch3D');
-    expect(page).toContain('<div className="space-y-3 sm:space-y-4 animate-fade-in">');
     expect(page).not.toContain('return buildRealInitialTasks(');
   });
 });

@@ -1978,9 +1978,9 @@ export function renderLuxuryVedicWatch(
   if (!compact) {
     const dialTopLabel =
       language === 'or'
-        ? logo.nameOr.slice(0, 18)
+        ? logo.nameOr
         : language === 'hi'
-          ? logo.nameHi.slice(0, 18)
+          ? logo.nameHi
           : logo.brandTop;
     const dialSubLabel =
       language === 'or'
@@ -1993,7 +1993,12 @@ export function renderLuxuryVedicWatch(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = logo.accentColor;
-    ctx.font = `700 ${Math.round(dialR * (language === 'en' ? 0.072 : 0.068))}px Georgia, "Noto Sans Oriya", "Noto Sans Devanagari", serif`;
+    // The whole name, made smaller when it is long: a word is never cut in the middle
+    const nameFont = (k: number) => `700 ${(dialR * k).toFixed(1)}px Georgia, "Noto Sans Oriya", "Noto Sans Devanagari", serif`;
+    const nameSize = language === 'en' ? 0.072 : 0.068;
+    ctx.font = nameFont(nameSize);
+    const nameWide = ctx.measureText(dialTopLabel).width;
+    if (nameWide > dialR * 0.92) ctx.font = nameFont((nameSize * dialR * 0.92) / nameWide);
     ctx.fillText(dialTopLabel, cx, cy - dialR * 0.56);
 
     ctx.fillStyle = 'rgba(226, 232, 240, 0.75)';

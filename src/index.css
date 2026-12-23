@@ -2759,3 +2759,71 @@ html[data-dj-mode='light'][data-dj-sky='top']:has(.dj-mala-page) [data-testid='a
   color: #efe6d2;
   background: #040506;
 }
+
+/* Planner, look "Rajsi Ghadi": royal blue velvet and gold, the same in every theme. The dj colours are set again,
+   so each card, tool, window and button drawn inside takes them; the two bars of the app follow while it is open. */
+.dj-ghadi, html:has(.dj-ghadi-page) [data-testid='dj-bottom-nav'], html:has(.dj-ghadi-page) [data-testid='app-sticky-header'] {
+  --dj-bg: 9 16 44;
+  --dj-surface: 23 36 84;
+  --dj-surface-2: 34 49 106;
+  --dj-line: 116 102 86;
+  --dj-text: 246 247 255;
+  --dj-muted: 188 199 232;
+  --dj-accent: 255 214 124;
+  --dj-accent-2: 232 172 70;
+  --dj-on-accent: 42 25 4;
+  --dj-danger: 255 162 142;
+  --dj-good: 122 234 178;
+  --dj-bad: 255 160 152;
+  --dj-info: 146 203 255;
+  --dj-pink: 255 176 206;
+  --dj-star: 255 236 178;
+}
+.dj-ghadi { color: rgb(var(--dj-text)); }
+.dj-ghadi .font-serif { font-family: inherit; font-weight: 700; }
+.dj-ghadi-page {
+  min-height: calc(100dvh - var(--dj-bottom-nav-h, 4rem));
+  background: #070c26 radial-gradient(130% 38rem at 50% 15rem, #1f3a86 0, #0f1c4c 48%, #070c26 100%) no-repeat;
+}
+.dj-ghadi-screen { background: #070c26 radial-gradient(130% 34rem at 50% 12rem, #1a3172 0, #0e1a47 50%, #070c26 100%) no-repeat; }
+/* The watch, its ring and the cards under it stand together on the first screen of a phone */
+.dj-ghadi-ring { width: min(86vw, 40vh, 25rem); width: min(86vw, 40dvh, 25rem, 100dvh - 29.5rem); min-width: 13rem; }
+.dj-ghadi-ring-pick { width: min(84vw, 21rem); }
+@media (min-width: 1024px) { .dj-ghadi-ring { width: min(30rem, 58vh); } }
+.dj-pl-card { border: 1px solid rgb(217 165 60 / 0.4); border-radius: 1.25rem; background: linear-gradient(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.045)); }
+.dj-pl-card-on { border-color: #e9c069; }
+.dj-pl-window { border: 1px solid rgb(217 165 60 / 0.6); background: linear-gradient(#16265f, #0a1233); }
+.dj-pl-gold { color: #2c1a04; background: linear-gradient(135deg, #fff0b8, #d39a34 45%, #ffe29a 60%, #b57a22); box-shadow: 0 5px 14px rgb(3 5 24 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.55); }
+.dj-pl-gold:disabled { opacity: 0.5; }
+.dj-pl-coin { border: 2px solid #d9a53c; background: radial-gradient(circle at 38% 30%, #17265c, #070d2a 72%); box-shadow: 0 3px 8px rgb(3 5 24 / 0.5); }
+.dj-pl-chip { min-height: 2.75rem; padding: 0 0.875rem; border: 1px solid rgb(217 165 60 / 0.4); border-radius: 9999px; background: rgb(255 255 255 / 0.07); color: rgb(var(--dj-text)); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.dj-pl-chip[aria-pressed='true'] { border-color: transparent; color: #2c1a04; background: linear-gradient(135deg, #fff0b8, #dfa843 60%, #ffe29a); }
+.dj-pl-field { min-height: 3rem; border: 1px solid rgb(217 165 60 / 0.5); border-radius: 1.125rem; background: rgb(5 9 32 / 0.55); color: rgb(var(--dj-text)); }
+.dj-pl-field:focus-within { border-color: #ffd67c; }
+/* Digits in gold. These letters draw Hindi and Odia digits as digits (Rozha One draws them as 1, 2, 3). */
+.dj-pl-num {
+  font-family: 'Noto Sans Devanagari', 'Noto Sans Oriya', 'Noto Serif Devanagari', 'Noto Serif Oriya', sans-serif;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffdf97;
+  background: linear-gradient(135deg, #fff0b8, #e0a947 50%, #ffe29a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.dj-ring-badge { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9999px; border: 2px solid #f4f6ff; color: #fff; box-shadow: 0 2px 7px rgb(0 0 0 / 0.55); transition: transform 0.2s ease; }
+.dj-ring-badge-done { border-color: #fff0b8; color: #2c1a04; background: linear-gradient(135deg, #fff0b8, #d39a34 55%, #a86f1c); }
+.dj-ring-badge-on { transform: scale(1.22); border-color: #ffe29a; box-shadow: 0 0 0 3px rgb(255 226 154 / 0.35), 0 3px 9px rgb(0 0 0 / 0.6); }
+/* A task has just been put into the watch */
+.dj-ring-badge-new { animation: dj-ring-drop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes dj-ring-drop { from { transform: scale(2.6); opacity: 0; } }
+html[data-dj-motion='calm'] .dj-ring-badge-new { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dj-ring-badge-new { animation: none; } .dj-ring-badge { transition: none; } }
+/* The button that stays at the foot of "New task": what scrolls under it fades out */
+.dj-ghadi-foot {
+  --foot: max(1.5rem, env(safe-area-inset-bottom));
+  bottom: calc(-1 * var(--foot));
+  margin-bottom: calc(-1 * var(--foot));
+  padding-bottom: calc(var(--foot) - 0.5rem);
+  background: linear-gradient(to top, #070c26 78%, rgb(7 12 38 / 0));
+}

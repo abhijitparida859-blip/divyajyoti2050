@@ -451,10 +451,10 @@ const MainAppContent: React.FC = () => {
         <ErrorBoundary key={activeTab} language={language}>
           <Suspense
             fallback={
-              <div className="min-h-[420px] flex flex-col items-center justify-center gap-3 text-amber-200/90 py-16">
-                <div className="w-9 h-9 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin" />
-                <span className="text-xs font-bold tracking-wider uppercase text-amber-300/80">
-                  Loading Sacred Studio...
+              <div className="min-h-[420px] flex flex-col items-center justify-center gap-3 text-dj-muted py-16">
+                <div className="w-9 h-9 rounded-full border-2 border-dj-line border-t-dj-accent animate-spin" />
+                <span className="text-[0.875rem] font-semibold">
+                  {language === 'or' ? 'ଖୋଲୁଛି…' : language === 'hi' ? 'खुल रहा है…' : 'Opening…'}
                 </span>
               </div>
             }
