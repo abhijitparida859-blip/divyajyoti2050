@@ -4,6 +4,7 @@ import { useI18n } from '../../localization/i18n';
 import { DashaPeriod, PlanetName } from '../../types/jataka';
 import { getDashaPhala } from '../../core/jataka/yearly_forecast_engine';
 import { Clock, ChevronDown, ChevronRight, Sparkles, BookOpen } from 'lucide-react';
+import { LockCard, useToolOpen } from '../commerce/ToolLock';
 
 interface Props {
   dashas: DashaPeriod[];
@@ -21,6 +22,8 @@ interface Props {
 
 export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha }) => {
   const { formatNumber, tGraha, language } = useI18n();
+  // Free: Mahadasha and Antardasha; Pratyantar and below are behind the lock
+  const deepOpen = useToolOpen('kundali:dasha');
   const [expandedMaha, setExpandedMaha] = useState<string | null>(currentDasha.mahadasha);
   const [expandedAntar, setExpandedAntar] = useState<string | null>(
     `${currentDasha.mahadasha}_${currentDasha.antardasha}`
@@ -102,19 +105,19 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
           <span className="text-dj-accent">{tGraha(currentDasha.mahadasha)} ({tierLabels.maha})</span>
           <span className="text-dj-muted">➔</span>
           <span className="text-dj-info">{tGraha(currentDasha.antardasha)} ({tierLabels.antar})</span>
-          {currentDasha.pratyantardasha && (
+          {deepOpen && currentDasha.pratyantardasha && (
             <>
               <span className="text-dj-muted">➔</span>
               <span className="text-dj-good">{tGraha(currentDasha.pratyantardasha)} ({tierLabels.pratyantar})</span>
             </>
           )}
-          {currentDasha.sookshmasha && (
+          {deepOpen && currentDasha.sookshmasha && (
             <>
               <span className="text-dj-muted">➔</span>
               <span className="text-dj-info">{tGraha(currentDasha.sookshmasha)} ({tierLabels.sookshma})</span>
             </>
           )}
-          {currentDasha.pranadasha && (
+          {deepOpen && currentDasha.pranadasha && (
             <>
               <span className="text-dj-muted">➔</span>
               <span className="text-dj-bad">{tGraha(currentDasha.pranadasha)} ({tierLabels.prana})</span>
@@ -232,7 +235,8 @@ export const PratyantardashaTimeline: React.FC<Props> = ({ dashas, currentDasha 
                         </button>
 
                         {/* Pratyantardashas (Level 3) + Interactive Sookshma/Prana (Tiers 4-5) */}
-                        {isAntarOpen && antar.subDashas && (
+                        {isAntarOpen && !deepOpen && <LockCard id="kundali:dasha" className="m-2" />}
+                        {isAntarOpen && deepOpen && antar.subDashas && (
                           <div className="border-t border-dj-line/60 bg-dj-surface/80 p-2 space-y-2">
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 font-mono text-xs">
                               {antar.subDashas.map(prat => {

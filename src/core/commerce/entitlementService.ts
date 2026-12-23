@@ -1,7 +1,6 @@
 import {
   CommercialPlan,
   CurrencyCode,
-  FREE_JATAKA_TABS,
   PlanSku,
   CalendarPrintPackSku,
   KundaliPrintPackSku,
@@ -17,6 +16,7 @@ import {
 import { BillingCheckoutResult, executeCheckout } from './billingBridge';
 import { areAdsOff, isAppAllFree } from './freeForNow';
 import { brandName, printedBrand } from './acharyaBrand';
+import { KUNDALI_BOOK_SKUS, WHOLE_TAB_LOCK, parsePersonKey, personOnly, planFitsKey, samePerson, toolPassKey, type ToolLockId } from './toolLocks';
 import { parsePictures, splitCommerce, withPictures } from './commerceParts';
 import { COMMERCE_PICTURES_KEY, VAULT_KEY, bigStore, bigStoreReady, clearBigStore, loadBigList, saveBigList, stillInLocal } from '../storage/bigStore';
 
@@ -123,6 +123,7 @@ export interface CommerceState {
   unlockedShortPdfKeys: string[];
   unlockedFullPdfKeys: string[];
   unlockedYearPdfKeys: string[];
+  unlockedMahaPdfKeys: string[];
   unlockedMilanPdfKeys: string[];
   unlockedMilanLoveKeys: string[];
   unlockedWeddingCardKeys: string[];
@@ -210,6 +211,7 @@ function defaultState(): CommerceState {
     unlockedShortPdfKeys: [],
     unlockedFullPdfKeys: [],
     unlockedYearPdfKeys: [],
+    unlockedMahaPdfKeys: [],
     unlockedMilanPdfKeys: [],
     unlockedMilanLoveKeys: [],
     unlockedWeddingCardKeys: [],
@@ -344,6 +346,7 @@ function loadState(): CommerceState {
       unlockedShortPdfKeys: Array.isArray(parsed.unlockedShortPdfKeys) ? parsed.unlockedShortPdfKeys : [],
       unlockedFullPdfKeys: Array.isArray(parsed.unlockedFullPdfKeys) ? parsed.unlockedFullPdfKeys : [],
       unlockedYearPdfKeys: Array.isArray(parsed.unlockedYearPdfKeys) ? parsed.unlockedYearPdfKeys : [],
+      unlockedMahaPdfKeys: Array.isArray(parsed.unlockedMahaPdfKeys) ? parsed.unlockedMahaPdfKeys : [],
       unlockedMilanPdfKeys: Array.isArray(parsed.unlockedMilanPdfKeys) ? parsed.unlockedMilanPdfKeys : [],
       unlockedMilanLoveKeys: Array.isArray(parsed.unlockedMilanLoveKeys) ? parsed.unlockedMilanLoveKeys : [],
       unlockedWeddingCardKeys: Array.isArray(parsed.unlockedWeddingCardKeys) ? parsed.unlockedWeddingCardKeys : [],
@@ -642,10 +645,33 @@ export const entitlementService = {
     });
   },
 
-  canAccessJatakaTab(tabId: string): boolean {
-    if (FREE_JATAKA_TABS.has(tabId)) return true;
+  /** A paid book of this person (whole life, year or great book), also after one birth detail was corrected. */
+  hasKundaliBook(profileKey: string): boolean {
+    const s = loadState();
+    return [...s.unlockedFullPdfKeys, ...s.unlockedYearPdfKeys, ...s.unlockedMahaPdfKeys].some((k) => samePerson(k, profileKey));
+  },
+
+  /**
+   * Is this locked part open (toolLocks.ts)? `ownerKey` is the person's key on the Kundali page and the
+   * couple's key on the Marriage Match page.
+   */
+  isToolOpen(id: ToolLockId, ownerKey?: string): boolean {
     if (this.isProOrHigher()) return true;
-    return this.hasRewardedPass(`jataka_tab:${tabId}`);
+    const s = loadState();
+    if (s.kundaliPanditPrintsRemaining > 0) return true;
+    // A pass never lasts longer than a day from now, also when the phone's clock was turned back
+    const left = (s.rewardedPasses[toolPassKey(id)] ?? 0) - Date.now();
+    if (left > 0 && left <= 24 * 3600 * 1000 + 5 * 60 * 1000) return true;
+    if (!ownerKey) return false;
+    return id.startsWith('milan:')
+      ? s.unlockedMilanPdfKeys.includes(ownerKey) || s.unlockedMilanLoveKeys.includes(ownerKey)
+      : this.hasKundaliBook(ownerKey);
+  },
+
+  /** False only for a Kundali section that is locked as a whole. */
+  canAccessJatakaTab(tabId: string, profileKey?: string): boolean {
+    const lock = WHOLE_TAB_LOCK[tabId];
+    return !lock || this.isToolOpen(lock, profileKey);
   },
 
   canExportKundaliPdf(mode: 'short' | 'full' | 'year' | 'maha', profileKey: string, year?: number): {
@@ -661,7 +687,7 @@ export const entitlementService = {
       return { allowed: true, watermark: false, via: 'pandit_pack' };
     }
     if (mode === 'short') {
-      if (s.unlockedShortPdfKeys.includes(profileKey)) {
+      if (s.unlockedShortPdfKeys.some((k) => samePerson(k, profileKey)) || this.hasKundaliBook(profileKey)) {
         return { allowed: true, watermark: false, via: 'sachet' };
       }
       if (this.hasRewardedPass('short_pdf')) {
@@ -670,7 +696,7 @@ export const entitlementService = {
       return { allowed: false, watermark: true, via: 'locked' };
     }
     if (mode === 'full') {
-      if (s.unlockedFullPdfKeys.includes(profileKey)) {
+      if (s.unlockedFullPdfKeys.some((k) => samePerson(k, profileKey))) {
         return { allowed: true, watermark: false, via: 'sachet' };
       }
       if (s.freeFullPdfCredits > 0) {
@@ -678,14 +704,14 @@ export const entitlementService = {
       }
       return { allowed: false, watermark: false, via: 'locked' };
     }
-    // The great book has no price yet: only PRO and the print pack open it
-    if (mode === 'maha') return { allowed: false, watermark: false, via: 'locked' };
-    // mode === 'year'
-    const yKey = `${profileKey}|${year || new Date().getFullYear()}`;
-    if (s.unlockedYearPdfKeys.includes(yKey) || s.unlockedYearPdfKeys.includes(profileKey)) {
-      return { allowed: true, watermark: false, via: 'sachet' };
+    if (mode === 'maha') {
+      const bought = s.unlockedMahaPdfKeys.some((k) => samePerson(k, profileKey));
+      return { allowed: bought, watermark: false, via: bought ? 'sachet' : 'locked' };
     }
-    return { allowed: false, watermark: false, via: 'locked' };
+    // mode === 'year': the book of that one year (an old key without a year opens every year)
+    const wanted = year || new Date().getFullYear();
+    const bought = s.unlockedYearPdfKeys.some((k) => samePerson(k, profileKey) && (parsePersonKey(k)?.year ?? wanted) === wanted);
+    return { allowed: bought, watermark: false, via: bought ? 'sachet' : 'locked' };
   },
 
   consumeReferralPdfCredit(profileKey: string): boolean {
@@ -1108,6 +1134,10 @@ export const entitlementService = {
   async purchasePlan(sku: PlanSku, profileKey?: string): Promise<BillingCheckoutResult> {
     const plan = getPlanBySku(sku);
     if (!plan) return { success: false, channel: 'sandbox_preview', message: 'Unknown plan SKU' };
+    // Never take money for a book, match PDF or certificate without knowing whose it is
+    if (!planFitsKey(sku, profileKey)) {
+      return { success: false, channel: 'sandbox_preview', message: 'Open the Kundali, match or certificate first, then buy it there. No money was taken.' };
+    }
     if (
       !this.hasVerifiedPaidProfile() &&
       typeof window !== 'undefined' &&
@@ -1173,15 +1203,16 @@ export const entitlementService = {
       const base = next.tier === 'acharya' && next.tierExpiresAt && next.tierExpiresAt > now ? next.tierExpiresAt : now;
       next.tier = 'acharya';
       next.tierExpiresAt = base + days * 86400 * 1000;
-    } else if (sku === 'pdf_full_life') {
+    } else if (KUNDALI_BOOK_SKUS.includes(sku)) {
       if (profileKey) {
-        next.unlockedFullPdfKeys = Array.from(new Set([...next.unlockedFullPdfKeys, profileKey]));
-      } else {
+        const who = personOnly(profileKey);
+        const year = parsePersonKey(profileKey)?.year ?? new Date().getFullYear();
+        const add = (list: string[], key: string) => Array.from(new Set([...list, key]));
+        if (sku !== 'pdf_year_365' && sku !== 'pdf_maha_199') next.unlockedFullPdfKeys = add(next.unlockedFullPdfKeys, who);
+        if (sku !== 'pdf_full_life' && sku !== 'pdf_maha_199') next.unlockedYearPdfKeys = add(next.unlockedYearPdfKeys, `${who}|${year}`);
+        if (sku === 'pdf_maha_199' || sku === 'pdf_three_299') next.unlockedMahaPdfKeys = add(next.unlockedMahaPdfKeys, who);
+      } else if (sku === 'pdf_full_life') {
         next.freeFullPdfCredits += 1;
-      }
-    } else if (sku === 'pdf_year_365') {
-      if (profileKey) {
-        next.unlockedYearPdfKeys = Array.from(new Set([...next.unlockedYearPdfKeys, profileKey]));
       }
     } else if (sku === 'pdf_milan_3p') {
       if (profileKey) {

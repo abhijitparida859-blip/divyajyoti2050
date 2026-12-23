@@ -10,6 +10,7 @@ import { getDashaPhala } from '../../core/jataka/yearly_forecast_engine';
 import { TRADITION_NOTE } from '../../core/jataka/traditionWords';
 import type { BirthChartData } from '../../types/jataka';
 import { FlowBook, type FlowItem } from '../book/FlowBook';
+import { LockCard, useToolOpen } from '../commerce/ToolLock';
 
 type Tri = { en: string; hi: string; or: string };
 
@@ -270,6 +271,13 @@ export function buildGranthItems(
   return items;
 }
 
+/**
+ * What everybody reads: the introduction, the doshas with their cancellation and remedy, and the gems.
+ * A dosha is never shown without its remedy, and neither is ever sold.
+ */
+export const isFreeGranthItem = (item: { key: string; group: string }): boolean =>
+  item.group === 'parichay' || item.group === 'ratna' || (item.group === 'dosha' && !item.key.startsWith('dosha-yoga-'));
+
 /** The book of readings of one Kundali. */
 export const PhalGranthBook: React.FC<{ chartData: BirthChartData; birthLine: string; startChapter?: string }> = ({
   chartData,
@@ -277,20 +285,26 @@ export const PhalGranthBook: React.FC<{ chartData: BirthChartData; birthLine: st
   startChapter,
 }) => {
   const { language, tRashi, tGraha, tNakshatra, formatNumber, t } = useI18n();
-  const items = useMemo(
+  const open = useToolOpen('kundali:granth');
+  const all = useMemo(
     () =>
       buildGranthItems(chartData, language, { tRashi, tGraha, tNakshatra, formatNumber: n => formatNumber(n), padaLabel: t('pada_label') }, birthLine),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [chartData, language, birthLine]
   );
+  const items = open ? all : all.filter(isFreeGranthItem);
   return (
+    <div className="space-y-3">
     <FlowBook
+      key={open ? 'all' : 'free'}
       items={items}
       paper="granth"
       testId="kundali-granth"
       startKey={startChapter ? items.find(i => i.group === startChapter)?.key : undefined}
       groupTitle={g => CHAPTER_TITLE[g as GranthChapter]?.[language] ?? g}
     />
+    {!open && <LockCard id="kundali:granth" />}
+    </div>
   );
 };
 

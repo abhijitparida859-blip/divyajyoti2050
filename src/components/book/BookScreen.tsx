@@ -11,7 +11,7 @@
 // ============================================================================
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, ListOrdered, SlidersHorizontal, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, ListOrdered, Lock, SlidersHorizontal, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { isPageTurnSoundOn, playPageTurnSound, setPageTurnSoundOn } from '../../core/audio/pageTurnSound';
 import { useBackToClose } from '../../core/ui/useBackToClose';
@@ -41,7 +41,7 @@ interface Props {
   source?: React.ReactNode;
   /** Finds the pages inside `source`. */
   pageSelector?: string;
-  /** Heading of a page for the contents list. */
+  /** Heading of a page for the contents list: its `data-book-head`, else its text; a page without one may carry `data-book-title`. */
   headingSelector?: string;
   pages?: DrawnPages;
   rememberKey?: string;
@@ -54,6 +54,11 @@ interface Props {
   panelLabel?: string;
   notice?: { good: boolean; text: string } | null;
   onPage?: (page: number) => void;
+  /**
+   * A book that is not bought yet: only its first `free` pages can be read, then one page says how to
+   * get the rest. Nothing is printed then.
+   */
+  wall?: { free: number; render: (hidden: number) => React.ReactNode } | null;
   /** Extra attributes for the outer element (print rules). */
   rootProps?: Record<string, string>;
 }
@@ -136,7 +141,7 @@ const whenIdle = (fn: () => void): (() => void) => {
 };
 
 export const BookScreen: React.FC<Props> = (p) => {
-  const { open, onClose, title, subtitle, testId, backKey, source, pageSelector, headingSelector, pages, rememberKey = '', startOnLast, actions, panel, panelLabel, notice, onPage, rootProps } = p;
+  const { open, onClose, title, subtitle, testId, backKey, source, pageSelector, headingSelector, pages, rememberKey = '', startOnLast, actions, panel, panelLabel, notice, onPage, wall, rootProps } = p;
   const { language, formatNumber } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
 
@@ -199,7 +204,10 @@ export const BookScreen: React.FC<Props> = (p) => {
       const els = Array.from(host.querySelectorAll<HTMLElement>(pageSelector));
       setSheets((was) => ({
         els,
-        headings: els.map((el) => (headingSelector ? el.querySelector(headingSelector)?.textContent?.trim() ?? '' : '')),
+        headings: els.map((el) => {
+          const head = headingSelector ? el.querySelector<HTMLElement>(headingSelector) : null;
+          return (head?.dataset?.bookHead ?? head?.textContent ?? el.dataset?.bookTitle ?? '').trim();
+        }),
         width: Math.max(1, ...els.map((el) => el.offsetWidth)),
         height: Math.max(1, ...els.map((el) => el.offsetHeight)),
         version: was.version + 1,
@@ -223,7 +231,13 @@ export const BookScreen: React.FC<Props> = (p) => {
     };
   }, [open, host, pageSelector, headingSelector]);
 
-  const total = pages ? pages.total : sheets.els.length;
+  const allPages = pages ? pages.total : sheets.els.length;
+  const walled = !!wall && allPages > wall.free;
+  const total = walled && wall ? wall.free + 1 : allPages;
+  /** Place of the page that says how to get the rest; -1 when the whole book is open. */
+  const wallAt = walled && wall ? wall.free : -1;
+  /** Where a page of the whole book is found in the part that can be read. */
+  const placeOf = (sheet: number) => (wallAt < 0 ? sheet : Math.min(sheet, wallAt));
   const pageW = pages ? pages.width : sheets.width;
   const pageH = pages ? pages.height : sheets.height;
   const many = total > 1;
@@ -432,7 +446,8 @@ export const BookScreen: React.FC<Props> = (p) => {
       className="overflow-hidden rounded-[0.5rem] bg-white shadow-lg"
       style={{ ...size, visibility: page === null ? 'hidden' : undefined, boxShadow: live && page !== null ? pageEdges(page) : undefined }}
     >
-      {page !== null && (
+      {page !== null && page === wallAt && wall?.render(allPages - wallAt)}
+      {page !== null && page !== wallAt && (
         <div style={{ width: pageW, height: pageH, transform: `scale(${scale})`, transformOrigin: '0 0', contain: 'strict' }}>
           {pages ? pages.render(page) : sheets.els[page] && <SheetCopy page={sheets.els[page]} host={host} version={sheets.version} />}
         </div>
@@ -440,8 +455,9 @@ export const BookScreen: React.FC<Props> = (p) => {
     </div>
   );
   const last = Math.min(total, viewStart + (isSpread ? 2 : 1));
-  const span = last > viewStart + 1 ? `${formatNumber(viewStart + 1)}–${formatNumber(last)}` : formatNumber(viewStart + 1);
-  const pageLabel = `${L('ପୃଷ୍ଠା', 'पृष्ठ', 'Page')} ${span} / ${formatNumber(total)}`;
+  const pageNo = (i: number) => (i === wallAt ? `${formatNumber(i + 1)}+` : formatNumber(i + 1));
+  const span = last > viewStart + 1 ? `${pageNo(viewStart)}–${pageNo(last - 1)}` : pageNo(viewStart);
+  const pageLabel = `${L('ପୃଷ୍ଠା', 'पृष्ठ', 'Page')} ${span} / ${formatNumber(allPages)}`;
   const bigger = nextZoom(zoom, fit) > zoom;
   /** The edges of the pages still to read (right) and already read (left), like a real book. */
   const pageEdges = (page: number) => {
@@ -465,7 +481,7 @@ export const BookScreen: React.FC<Props> = (p) => {
       tabIndex={-1}
       data-testid={testId}
       {...rootProps}
-      className={`dj-page fixed inset-0 z-[10035] flex flex-col overflow-hidden bg-dj-bg text-dj-text outline-none ${source ? 'odia-print-modal-overlay' : 'print:hidden'}`}
+      className={`dj-page fixed inset-0 z-[10035] flex flex-col overflow-hidden bg-dj-bg text-dj-text outline-none ${source && !walled ? 'odia-print-modal-overlay' : 'print:hidden'}`}
     >
       {/* The real sheets: off-screen here, on paper when printing (index.css) */}
       {source && sourceOn && (
@@ -564,7 +580,7 @@ export const BookScreen: React.FC<Props> = (p) => {
                     {pageLabel}
                   </div>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-dj-line" aria-hidden="true">
-                    <div className="h-full rounded-full bg-dj-accent transition-[width] duration-300" style={{ width: `${total ? (last / total) * 100 : 0}%` }} />
+                    <div className="h-full rounded-full bg-dj-accent transition-[width] duration-300" style={{ width: `${allPages ? (last / allPages) * 100 : 0}%` }} />
                   </div>
                 </>
               )}
@@ -635,8 +651,10 @@ export const BookScreen: React.FC<Props> = (p) => {
         testId={`${testId}-contents-sheet`}
       >
         <ol className="divide-y divide-dj-line">
-          {Array.from({ length: contentsOpen ? total : 0 }, (_, i) => {
-            const here = i >= viewStart && i < last;
+          {Array.from({ length: contentsOpen ? allPages : 0 }, (_, i) => {
+            const place = placeOf(i);
+            const shut = place === wallAt;
+            const here = !shut && place >= viewStart && place < last;
             return (
               <li key={i}>
                 <button
@@ -645,11 +663,12 @@ export const BookScreen: React.FC<Props> = (p) => {
                   aria-current={here ? 'page' : undefined}
                   onClick={() => {
                     closeContents();
-                    jumpTo(i);
+                    jumpTo(place);
                   }}
                   className={`flex min-h-[3rem] w-full items-center gap-3 px-2 py-2 text-left text-sm cursor-pointer ${here ? 'rounded-xl bg-dj-accent/15 font-semibold' : ''}`}
                 >
                   <span className="min-w-0 flex-1 leading-snug">{headingOf(i)}</span>
+                  {shut && <Lock className="h-4 w-4 shrink-0 text-dj-muted" aria-label={L('ବନ୍ଦ', 'बंद', 'closed')} />}
                   <span className="shrink-0 tabular-nums text-dj-muted">{formatNumber(i + 1)}</span>
                 </button>
               </li>

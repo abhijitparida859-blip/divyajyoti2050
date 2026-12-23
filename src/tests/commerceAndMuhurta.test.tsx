@@ -5,6 +5,7 @@ import { I18nProvider } from '../localization/i18n';
 import { findPersonalMuhurtas } from '../core/muhurta/muhurta_finder_engine';
 import { COMMERCIAL_PLANS, formatPlanPrice, getPlanBySku } from '../core/commerce/plans';
 import { buildProfileKey, entitlementService } from '../core/commerce/entitlementService';
+import { toolPassKey } from '../core/commerce/toolLocks';
 import { SmartBannerAd } from '../components/commerce/SmartBannerAd';
 import { WelcomeOnboardingModal } from '../components/commerce/WelcomeOnboardingModal';
 import { PaidAccountCaptureModal } from '../components/commerce/PaidAccountCaptureModal';
@@ -68,8 +69,8 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
     expect(formatPlanPrice(proAnnual, 'INR')).toBe('₹499');
     expect(formatPlanPrice(proAnnual, 'USD')).toBe('$24.99');
     expect(formatPlanPrice(acharyaAnnual, 'INR')).toBe('₹2,999');
-    expect(formatPlanPrice(fullPdf, 'INR')).toBe('₹99');
-    expect(formatPlanPrice(yearPdf, 'INR')).toBe('₹49');
+    expect(formatPlanPrice(fullPdf, 'INR')).toBe('₹149');
+    expect(formatPlanPrice(yearPdf, 'INR')).toBe('₹99');
     expect(formatPlanPrice(milanPdf, 'INR')).toBe('₹79');
   });
 
@@ -114,10 +115,10 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
     expect(r2.reason).toBe('quota_exceeded');
 
     // Opt-in Rewarded Ad pass unlocks 1 advance tab & short PDF for 24h
-    entitlementService.grantRewardedPass('jataka_tab:kp', 24);
+    entitlementService.grantRewardedPass(toolPassKey('kundali:kp'), 24);
     entitlementService.grantRewardedPass('short_pdf', 24);
     expect(entitlementService.canAccessJatakaTab('kp')).toBe(true);
-    expect(entitlementService.canAccessJatakaTab('jaimini')).toBe(false);
+    expect(entitlementService.isToolOpen('kundali:jaimini', key)).toBe(false);
     const shortAccess = entitlementService.canExportKundaliPdf('short', key);
     expect(shortAccess.allowed).toBe(true);
     expect(shortAccess.via).toBe('rewarded');
@@ -139,7 +140,7 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
     // PRO Annual unlocks all tabs, ad-free, 90/365 Muhurta, 15 vault profiles, but NOT Acharya branding
     entitlementService.applyVerifiedPlan('pro_annual', 'TEST-PRO-1', 'sandbox_preview');
     expect(entitlementService.isAdFree()).toBe(true);
-    expect(entitlementService.canAccessJatakaTab('jaimini')).toBe(true);
+    expect(entitlementService.isToolOpen('kundali:jaimini', key)).toBe(true);
     expect(entitlementService.canScanMuhurtaDays(365)).toBe(true);
     expect(entitlementService.getVaultLimit()).toBe(15);
     expect(entitlementService.getActiveAcharyaBranding()).toBeNull();

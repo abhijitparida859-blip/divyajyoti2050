@@ -96,6 +96,6 @@ describe('Acharya Studio', () => {
     expect(screen.match(/enabled: true/g)).toHaveLength(2);
     // the way on is always in sight and opens the book on the pandit's own page
     for (const id of ['acharya-mini', 'acharya-next', 'acharya-see-book']) expect(screen).toContain(`data-testid="${id}"`);
-    expect(read('components/milan/MilanMatchView.tsx')).toContain('startOnLast={bookOnOwnPage}');
+    expect(read('components/milan/MilanMatchView.tsx')).toContain('startOnLast={bookOnOwnPage && !bookClosed}');
   });
 });

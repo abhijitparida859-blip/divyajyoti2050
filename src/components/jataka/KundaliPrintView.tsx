@@ -3036,6 +3036,7 @@ export const KundaliPrintView: React.FC<Props> = ({
             <div
               key={pg.id}
               data-page-id={pg.id}
+              data-book-title={pg.title}
               className={`kundali-sheet-page ${isLandscape ? 'kundali-orient-landscape' : ''}`}
             >
               <div className="kundali-page-border-frame">

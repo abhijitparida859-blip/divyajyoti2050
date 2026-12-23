@@ -2,16 +2,21 @@ import React from 'react';
 import { useI18n } from '../../localization/i18n';
 import { VargaType } from '../../types/jataka';
 import { VARGA_METADATA } from '../../core/jataka/shodashavarga_engine';
-import { Layers } from 'lucide-react';
+import { Layers, Lock } from 'lucide-react';
+import { useToolOpen } from '../commerce/ToolLock';
 
 interface Props {
   selectedVarga: VargaType;
   onSelectVarga: (v: VargaType) => void;
 }
 
+/** Charts everybody sees. */
+export const FREE_VARGAS: readonly VargaType[] = ['D1', 'D9'];
+
 export const ShodashavargaSelector: React.FC<Props> = ({ selectedVarga, onSelectVarga }) => {
   const { language } = useI18n();
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[language] || obj.or;
+  const allOpen = useToolOpen('kundali:varga');
   const vargas: VargaType[] = [
     'D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10',
     'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60'
@@ -50,7 +55,10 @@ export const ShodashavargaSelector: React.FC<Props> = ({ selectedVarga, onSelect
               }`}
               title={`${meta.name[language]} — ${meta.purpose[language]}`}
             >
-              <div className="text-xs font-black tracking-tight">{v}</div>
+              <div className="flex items-center justify-center gap-1 text-xs font-black tracking-tight">
+                {v}
+                {!allOpen && !FREE_VARGAS.includes(v) && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
+              </div>
               <div className="text-[0.6875rem] whitespace-nowrap opacity-90">{shortName}</div>
             </button>
           );

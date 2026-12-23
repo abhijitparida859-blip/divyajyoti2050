@@ -40,6 +40,8 @@ import { MILAN_COVER_PALETTES } from './MilanPdfCover';
 import { ViralMilanCardModal } from './ViralMilanCardModal';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { BookWall, LockCard, LockedPart, ToolLockProvider } from '../commerce/ToolLock';
+import { FREE_BOOK_PAGES, WHOLE_MILAN_LOCK, type ToolLockId } from '../../core/commerce/toolLocks';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
@@ -50,7 +52,7 @@ import { fitMilanPages } from '../../core/ui/sheetFit';
 import { BirthClockChoice } from '../jataka/BirthClockChoice';
 import { BookScreen, bookActionClass } from '../book/BookScreen';
 import { bigStoreReady, loadBigList, saveBigList } from '../../core/storage/bigStore';
-import {
+import { Lock,
   Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
   Users, Heart, Star, Crown, Send,
   Printer, Download, CalendarDays,
@@ -659,6 +661,8 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
   const openWeddingMaker = () =>
     openVivahStudio(isSampleCouple ? undefined : { groom: groom.name.trim() || undefined, bride: bride.name.trim() || undefined });
   const currentPdfAccess = entitlementService.getMilanPdfAccess(pdfEdition, milanPairKey);
+  /** Locked parts (core/commerce/toolLocks.ts); the sample couple shows everything. */
+  const toolOpen = (id: ToolLockId) => isSampleCouple || entitlementService.isToolOpen(id, milanPairKey);
   const panditQuota = entitlementService.getKundaliPanditQuota();
   // The same two places as on the Kundali page: the PDF reads the acharya profile while prints are unlimited
   const brandProfile = panditQuota.hasUnlimited ? commerce.acharyaBranding : panditQuota.profile;
@@ -864,7 +868,8 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
           : '✓ 2-page love marriage report unlocked!'
       );
       setTimeout(() => setToastMsg(null), 3200);
-      afterSuccess?.();
+      // After the page was drawn again: a book that was closed has no sheets for the printer yet
+      if (afterSuccess) setTimeout(afterSuccess, 80);
     }
   };
 
@@ -912,10 +917,10 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       profileKey: milanPairKey,
       reason:
         language === 'or'
-          ? '୪-ପୃଷ୍ଠା ରାଜକୀୟ ଯୋଟକ ମେଳକ ଗ୍ରନ୍ଥ PDF ପାଇଁ ₹୭୯ ସିଙ୍ଗଲ୍ ଅନଲକ୍ କିମ୍ବା PRO ନିଅନ୍ତୁ।'
+          ? '୪-ପୃଷ୍ଠା ରାଜକୀୟ ଯୋଟକ ମେଳକ ଗ୍ରନ୍ଥ PDF ପାଇଁ ଗୋଟିଏ ଥର କିଣନ୍ତୁ କିମ୍ବା PRO ନିଅନ୍ତୁ।'
           : language === 'hi'
-          ? '४-पृष्ठ शाही कुण्डली मिलान ग्रंथ PDF हेतु ₹७९ सिंगल अनलॉक या PRO लें।'
-          : 'Unlock this 4-Page Royal Milan Grantha PDF for ₹79 one-time or get unlimited exports with PRO.',
+          ? '४-पृष्ठ शाही कुण्डली मिलान ग्रंथ PDF के लिए एक बार खरीदें या PRO लें।'
+          : 'Unlock this 4-Page Royal Milan Grantha PDF once or get unlimited exports with PRO.',
     });
     return false;
   };
@@ -1121,6 +1126,9 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     if (id === 'summary_1p') return { text: T3('୧ ବିଜ୍ଞାପନ ଦେଖି ମାଗଣା', '१ विज्ञापन देखकर मुफ़्त', 'Free with 1 ad'), ready: false };
     return { text: planPrice(id === 'love_2p' ? 'milan_love_cert_29' : 'pdf_milan_3p'), ready: false };
   };
+
+  /** A report that is not bought: its first pages can be read, then one page says how to get it. */
+  const bookClosed = pdfEdition !== 'summary_1p' && !isSampleCouple && !currentPdfAccess.allowed;
 
   const secOnboarding = (
     <>
@@ -1990,7 +1998,41 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     </>
   );
 
-  const secExtras = (
+  /** Without the full details: only whether each of the three is there. A dosha, its reason and its remedy stay in "Dosha". */
+  const extrasShort = (
+    <div data-testid="milan-extras-short" className="divide-y divide-dj-line rounded-2xl border border-dj-accent/25 bg-dj-surface-2 px-4">
+      {([
+        ['rajju', T3('ରଜ୍ଜୁ', 'रज्जु', 'Rajju')],
+        ['vedha', T3('ବେଧ', 'वेध', 'Vedha')],
+        ['gotra', T3('ଗୋତ୍ର', 'गोत्र', 'Gotra')],
+      ] as const).map(([key, name]) => {
+        const d = result.doshaChecks.find(x => x.key === key);
+        if (!d) return null;
+        const bad = d.active && !d.cancelled && !d.unsure;
+        return (
+          <div key={key} className="flex min-h-[3rem] items-center justify-between gap-3 py-2">
+            <span className="text-base font-bold text-dj-text">{name}</span>
+            <span className={`text-right text-sm font-bold ${d.unsure ? 'text-dj-muted' : bad ? 'text-dj-bad' : 'text-dj-good'}`}>
+              {d.unsure
+                ? key === 'gotra'
+                  ? T3('ଯାଞ୍ଚ ହୋଇନାହିଁ', 'जाँचा नहीं', 'Not checked')
+                  : T3('ନିଶ୍ଚିତ ନୁହେଁ', 'पक्का नहीं', 'Not sure')
+                : bad
+                ? T3('ଦୋଷ ଅଛି: "ଦୋଷ"ରେ ଉପାୟ ଦେଖନ୍ତୁ', 'दोष है: "दोष" में उपाय देखें', 'There is a dosha: see "Dosha" for the remedy')
+                : T3('ଦୋଷ ନାହିଁ', 'दोष नहीं', 'No dosha')}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const secExtras = !toolOpen('milan:extras') ? (
+    <div className="space-y-3">
+      {extrasShort}
+      <LockCard id="milan:extras" />
+    </div>
+  ) : (
     <>
       {/* ============ RAJJU / VEDHA / GOTRA / DASHA / MAHENDRA / STREE DEERGHA ============ */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -2054,6 +2096,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     <>
       {/* ============ PARTNER 9-PLANET SIDEREAL SNAPSHOTS ============ */}
       {result.groomSummary && result.brideSummary && (
+        <LockedPart id="milan:planets">
         <div className="bg-dj-surface-2 border border-dj-accent/25 rounded-2xl p-4 sm:p-5 shadow-xl">
           <h3 className="text-sm font-bold text-dj-text flex items-center gap-2 mb-3">
             <ScrollText className="w-4 h-4 text-dj-accent" />
@@ -2125,6 +2168,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
             ))}
           </div>
         </div>
+        </LockedPart>
       )}
     </>
   );
@@ -2243,7 +2287,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
                     : `Coming good wedding days for both${dayPlace}`}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {result.muhurta.upcomingVivahaDates.slice(0, 6).map((m) => (
+                  {result.muhurta.upcomingVivahaDates.slice(0, toolOpen('milan:muhurta') ? 6 : 2).map((m) => (
                     <div
                       key={m.dateIso}
                       className="rounded-xl bg-dj-surface-2 border border-emerald-500/25 px-3 py-2 flex flex-col gap-1 hover:border-dj-accent/45 transition-colors"
@@ -2263,6 +2307,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
                     </div>
                   ))}
                 </div>
+                {result.muhurta.upcomingVivahaDates.length > 2 && !toolOpen('milan:muhurta') && <LockCard id="milan:muhurta" className="mt-3" />}
               </div>
             )}
           </div>
@@ -2402,6 +2447,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {pick(tl.label)}
+                    {WHOLE_MILAN_LOCK[tl.id] && !toolOpen(WHOLE_MILAN_LOCK[tl.id]) && <Lock className="h-3.5 w-3.5 shrink-0" aria-label={T3('ବନ୍ଦ', 'बंद', 'locked')} />}
                   </button>
                 );
               })}
@@ -2534,7 +2580,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
   );
 
   return (
-    <>
+    <ToolLockProvider page="milan" ownerKey={milanPairKey} sample={isSampleCouple}>
       <div className={`print:hidden no-print ${isPhone ? '' : 'space-y-6 max-w-6xl mx-auto pb-12'}`}>
       {isPhone ? phoneBody : !detailsReady ? (
         <>
@@ -2573,7 +2619,22 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
         testId="milan-book"
         backKey="djMilanBook"
         rememberKey={`milan|${milanPairKey}|${pdfEdition}`}
-        startOnLast={bookOnOwnPage}
+        startOnLast={bookOnOwnPage && !bookClosed}
+        wall={
+          bookClosed
+            ? {
+                free: FREE_BOOK_PAGES[pdfEdition],
+                render: (hidden) => (
+                  <BookWall
+                    hidden={hidden}
+                    buyLabel={pdfEdition === 'love_2p' ? T3('ପ୍ରେମ ବିବାହ ରିପୋର୍ଟ', 'प्रेम विवाह रिपोर्ट', 'Love marriage report') : T3('ମେଳକ ପୁସ୍ତକ', 'मिलान की किताब', 'The match book')}
+                    price={planPrice(pdfEdition === 'love_2p' ? 'milan_love_cert_29' : 'pdf_milan_3p')}
+                    onBuy={() => requireEditionEntitlement()}
+                  />
+                ),
+              }
+            : null
+        }
         pageSelector=".milan-sheet-page"
         headingSelector=".milan-sec-head > span"
         notice={toastMsg ? { good: !toastMsg.startsWith('⚠'), text: toastMsg } : null}
@@ -2725,6 +2786,8 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       )}
 
       {/* ============ NATIVE BROWSER PRINT SHEET (Uses deferredResult so typing is always 60FPS instant!) ============ */}
+      {/* Not there while the report is not paid for: the browser's own print would give it away */}
+      {(currentPdfAccess.allowed || isSampleCouple) && (
       <div className="hidden print:block odia-print-sheet milan-print-sheet w-full">
         <MilanPrintSheet
           result={deferredResult}
@@ -2744,6 +2807,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
           watermark={currentPdfAccess.watermark}
         />
       </div>
+      )}
 
       {/* Toast Notification */}
       {toastMsg && (
@@ -2752,6 +2816,6 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
           <span>{toastMsg}</span>
         </div>
       )}
-    </>
+    </ToolLockProvider>
   );
 };

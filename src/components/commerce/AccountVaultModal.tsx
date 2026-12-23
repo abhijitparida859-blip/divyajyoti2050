@@ -9,6 +9,7 @@ import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 import { detectBillingChannel, hasProductionBillingConfigured, PURCHASE_NOT_READY, testPurchasesAllowed } from '../../core/commerce/billingBridge';
 import { entitlementService, type CommerceModalTab, type OpenCommerceModalDetail, type VaultKundaliProfile } from '../../core/commerce/entitlementService';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
+import { CERT_SKUS, COUPLE_SKUS, KUNDALI_BOOK_SKUS, parsePersonKey, personOnly, planFitsKey } from '../../core/commerce/toolLocks';
 import {
   COMMERCIAL_PLANS,
   findPlanByPlayProductId,
@@ -60,6 +61,8 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
   const [category, setCategory] = useState<PlanCategory>('pro');
   const [focusSku, setFocusSku] = useState<PlanSku | undefined>();
   const [profileKey, setProfileKey] = useState<string | undefined>();
+  /** Which year the year book is for. */
+  const [bookYear, setBookYear] = useState(() => new Date().getFullYear());
   const [reason, setReason] = useState<string | undefined>();
   const [busySku, setBusySku] = useState<PlanSku | null>(null);
   const [toast, setToast] = useState('');
@@ -77,6 +80,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
         if (hit) setCategory(hit.category);
         setFocusSku(detail.focusSku);
         setProfileKey(detail.profileKey);
+        setBookYear(parsePersonKey(detail.profileKey)?.year ?? new Date().getFullYear());
         setReason(detail.reason);
         setToast('');
         setQuery('');
@@ -99,10 +103,15 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
   const tier = entitlementService.getActiveTier();
   const limit = entitlementService.getVaultLimit();
 
+  // Whose book is being bought (the Kundali page sends the key); a couple's key never buys a Kundali book
+  const person = parsePersonKey(profileKey);
+  const personKey = person && profileKey ? personOnly(profileKey) : '';
+  const buyKey = person ? `${personKey}|${bookYear}` : profileKey;
+
   const buy = async (plan: CommercialPlan) => {
     setBusySku(plan.sku);
     try {
-      const res = await entitlementService.purchasePlan(plan.sku, profileKey);
+      const res = await entitlementService.purchasePlan(plan.sku, planFitsKey(plan.sku, buyKey) ? buyKey : undefined);
       if (res.success) setToast(L(`ଖୋଲିଗଲା: ${plan.title.or}`, `खुल गया: ${plan.title.hi}`, `Unlocked: ${plan.title.en}`));
       else if (!res.cancelled && res.message === PURCHASE_NOT_READY.en) setToast(PURCHASE_NOT_READY[language]);
       else if (!res.cancelled && res.message) setToast(res.message);
@@ -150,7 +159,30 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
   const saved = state.vault.filter(
     (v) => !q || [v.nativeName, getLocalizedNativeName(v.nativeName, language), v.locName, v.relation || ''].some((x) => x.toLowerCase().includes(q)),
   );
-  const plans = (category === 'sachet' ? getAllBillingPlans() : COMMERCIAL_PLANS).filter((p) => p.category === category && !NOT_ON_SALE.has(p.sku));
+  const bySku = (skus: readonly PlanSku[]) => skus.map((sku) => getPlanBySku(sku)).filter((p): p is CommercialPlan => !!p);
+  // An item that belongs to one person or couple is offered only where that person or couple is known:
+  // bought from the bare list it could be given to nobody.
+  const plans =
+    category !== 'sachet'
+      ? COMMERCIAL_PLANS.filter((p) => p.category === category && !NOT_ON_SALE.has(p.sku))
+      : person
+        ? bySku(KUNDALI_BOOK_SKUS)
+        : focusSku && profileKey && COUPLE_SKUS.includes(focusSku)
+          ? bySku(COUPLE_SKUS)
+          : focusSku && profileKey && CERT_SKUS.includes(focusSku)
+            ? bySku([focusSku])
+            : getAllBillingPlans().filter((p) => p.category === 'sachet' && !NOT_ON_SALE.has(p.sku) && planFitsKey(p.sku, undefined));
+  const has = (mode: 'full' | 'year' | 'maha') => !!person && entitlementService.canExportKundaliPdf(mode, personKey, bookYear).via === 'sachet';
+  /** The books of this person that an item holds and that are already bought. */
+  const owned = (sku: PlanSku) =>
+    sku === 'pdf_full_life' ? has('full')
+    : sku === 'pdf_year_365' ? has('year')
+    : sku === 'pdf_maha_199' ? has('maha')
+    : sku === 'pdf_year_life_199' ? has('full') && has('year')
+    : sku === 'pdf_three_299' ? has('full') && has('year') && has('maha')
+    : false;
+  const nowYear = new Date().getFullYear();
+  const bookYears = Array.from(new Set([nowYear, nowYear + 1, bookYear])).sort((a, b) => a - b);
   const sandbox = testPurchasesAllowed() && !hasProductionBillingConfigured();
   const channel = detectBillingChannel(state.currency);
 
@@ -314,16 +346,37 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
       <div className="flex gap-2 overflow-x-auto no-scrollbar">
         {(['pro', 'sachet', 'acharya'] as const).map((c) => (
           <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={pill(category === c)}>
-            {c === 'pro' ? 'PRO' : c === 'sachet' ? L('ଗୋଟିଏ ଗୋଟିଏ', 'एक-एक चीज़', 'Single items') : L('ଆଚାର୍ଯ୍ୟ', 'आचार्य', 'Acharya')}
+            {c === 'pro' ? 'PRO' : c === 'sachet' ? (person ? L('ପୁସ୍ତକ', 'किताबें', 'Books') : L('ଗୋଟିଏ ଗୋଟିଏ', 'एक-एक चीज़', 'Single items')) : L('ଆଚାର୍ଯ୍ୟ', 'आचार्य', 'Acharya')}
           </button>
         ))}
         <button type="button" onClick={() => entitlementService.setCurrency(state.currency === 'INR' ? 'USD' : 'INR')} className={pill(false)} aria-label={L('ମୁଦ୍ରା ବଦଳାନ୍ତୁ', 'मुद्रा बदलें', 'Change the currency')}>
           {state.currency === 'INR' ? '₹ INR' : '$ USD'}
         </button>
       </div>
+      {category === 'sachet' && person && (
+        <div data-testid="books-for" className="rounded-2xl border border-dj-line bg-dj-surface p-3.5">
+          <p className="text-sm font-semibold leading-snug">
+            {L('ଏହି ବ୍ୟକ୍ତିଙ୍କ ପାଇଁ', 'इनके लिए', 'For')}: {[person.name && getLocalizedNativeName(person.name, language), formatNumber(person.date.split('-').reverse().join('/')), formatNumber(person.time)].filter(Boolean).join(' • ')}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="text-sm text-dj-muted">{L('ବର୍ଷ ପୁସ୍ତକ କେଉଁ ବର୍ଷର?', 'वर्ष की किताब किस साल की?', 'Year book for which year?')}</span>
+            {bookYears.map((y) => (
+              <button key={y} type="button" data-testid={`book-year-${y}`} aria-pressed={bookYear === y} onClick={() => setBookYear(y)} className={pill(bookYear === y)}>
+                {formatNumber(y)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {category === 'sachet' && !profileKey && (
+        <p data-testid="books-where" className="rounded-2xl bg-dj-surface-2 p-3.5 text-sm leading-snug">
+          {L('କୁଣ୍ଡଳୀ ପୁସ୍ତକ କୁଣ୍ଡଳୀ ପୃଷ୍ଠାରୁ ଓ ମେଳକ PDF ମେଳକ ପୃଷ୍ଠାରୁ ମିଳେ, ଯାହାଦ୍ୱାରା ଠିକ୍ ବ୍ୟକ୍ତିଙ୍କ ପାଇଁ ତିଆରି ହୁଏ।', 'कुण्डली की किताब कुण्डली पेज से और मिलान PDF मिलान पेज से मिलती है, ताकि सही व्यक्ति के लिए बने।', 'A Kundali book is bought on the Kundali page and a match PDF on the Marriage Match page, so that it is made for the right person.')}
+        </p>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         {plans.map((plan) => {
           const lit = plan.highlight || focusSku === plan.sku;
+          const mine = owned(plan.sku);
           return (
             <div key={plan.sku} className={`flex flex-col gap-3 rounded-2xl border bg-dj-surface p-4 ${lit ? 'border-dj-accent ring-1 ring-dj-accent/50' : 'border-dj-line'}`}>
               <div className="flex items-start justify-between gap-3">
@@ -353,8 +406,10 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
                   </li>
                 ))}
               </ul>
-              <button type="button" disabled={busySku !== null} onClick={() => buy(plan)} className={`${main} w-full`}>
-                {busySku === plan.sku
+              <button type="button" data-testid={`buy-${plan.sku}`} disabled={busySku !== null || mine} onClick={() => buy(plan)} className={`${main} w-full`}>
+                {mine
+                  ? L('✓ ଆପଣଙ୍କ ପାଖରେ ଅଛି', '✓ आपके पास है', '✓ You have it')
+                  : busySku === plan.sku
                   ? L('ଅପେକ୍ଷା କରନ୍ତୁ…', 'रुकिए…', 'Please wait…')
                   : sandbox
                     ? `${L('ପରୀକ୍ଷା: ବିନା ପେମେଣ୍ଟରେ ଖୋଲନ୍ତୁ', 'परीक्षण: बिना भुगतान खोलें', 'Test: open without paying')}`

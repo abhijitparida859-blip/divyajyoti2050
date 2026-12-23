@@ -96,10 +96,11 @@ export const ChapterHead: React.FC<{ graha?: PlanetName; half?: boolean; childre
   const light = theme === 'ivory_maroon';
   const text = React.Children.toArray(children).join('');
   const { no, name } = splitHead(text);
-  if (look === 'patrika') return <PatrikaHead theme={theme} pic={<GrahaPic planet={graha} size={32} />} no={no} name={name} />;
+  if (look === 'patrika') return <PatrikaHead theme={theme} pic={<GrahaPic planet={graha} size={32} />} no={no} name={name} heading={text} />;
   return (
     <div
       className="book-head-art"
+      data-book-head={text}
       style={{
         position: 'relative',
         display: 'flex',

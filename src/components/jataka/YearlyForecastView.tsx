@@ -7,6 +7,7 @@ import { getCivilDateInTimezone, getLocalDateStr } from '../../core/jataka/daily
 import { formatHouseOrdinal } from '../../core/jataka/jataka_localization';
 import { FlowBook } from '../book/FlowBook';
 import { BottomSheet } from '../ui/BottomSheet';
+import { LockCard, useToolOpen } from '../commerce/ToolLock';
 
 const MONTH_SHORT_TRILINGUAL: Record<'en' | 'hi' | 'or', string[]> = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -28,7 +29,10 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
   const langKey = (language === 'or' || language === 'hi' ? language : 'en') as 'or' | 'hi' | 'en';
   const birthYear = Number(chartData.dateTime.slice(0, 4)) || 1990;
   const currentYear = new Date().getFullYear();
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [pickedYear, setSelectedYear] = useState<number>(currentYear);
+  // Free: the days of the running month (and Muntha of this year); the rest is behind the lock
+  const yearOpen = useToolOpen('kundali:varsh');
+  const selectedYear = yearOpen ? pickedYear : currentYear;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'Excellent' | 'Good' | 'Average' | 'Caution' | 'Avoid'>('all');
   const [openDate, setOpenDate] = useState<string | null>(null);
@@ -83,6 +87,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
 
   const q = query.trim().toLowerCase();
   const list = data.days.filter(d => {
+    if (!yearOpen) return d.dateStr.slice(0, 7) === todayIso.slice(0, 7);
     if (filter !== 'all' && d.rating !== filter) return false;
     if (!q) return true;
     return (
@@ -137,6 +142,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {yearOpen && (
             <select
               value={selectedYear}
               onChange={e => setSelectedYear(Number(e.target.value))}
@@ -146,6 +152,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
                 <option key={y} value={y}>{formatNumber(y)}</option>
               ))}
             </select>
+            )}
             {onExportYearPdf && (
               <button
                 type="button"
@@ -192,6 +199,8 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
           </div>
         </div>
 
+        {yearOpen && (
+        <>
         <div data-testid="kundali-year-counts" className="grid grid-cols-5 gap-1.5">
           {([
             ['Excellent', data.excellent, 'text-dj-good'],
@@ -224,9 +233,12 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
             </span>
           )}
         </div>
+        </>
+        )}
         <p className="text-[0.75rem] leading-snug text-dj-muted">{formatNumber(DAY_COUNT_NOTE[langKey])}</p>
       </div>
 
+      {yearOpen && (
       <div className="relative">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-dj-muted" />
         <input
@@ -240,11 +252,12 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
           className="w-full pl-9 pr-3 py-2.5 rounded-2xl bg-dj-surface border border-dj-line text-sm text-dj-text outline-none focus:border-dj-accent/60"
         />
       </div>
+      )}
 
       {/* The days of the year as a small book: one month after another, today's page first */}
       {list.length > 0 && (
         <FlowBook
-          key={`${selectedYear}|${filter}|${q}`}
+          key={`${selectedYear}|${filter}|${q}|${yearOpen}`}
           testId="kundali-year-book"
           items={list.map(d => ({
             key: d.dateStr,
@@ -272,6 +285,8 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
           groupTab={g => MONTH_SHORT_TRILINGUAL[langKey]?.[Number(g) - 1] ?? g}
         />
       )}
+
+      {!yearOpen && <LockCard id="kundali:varsh" />}
 
       <BottomSheet
         open={Boolean(openDay)}

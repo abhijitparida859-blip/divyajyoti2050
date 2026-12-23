@@ -3,6 +3,7 @@ import { useI18n } from '../../localization/i18n';
 import { SpecialLagnasData } from '../../types/jataka';
 import { formatSignDMS } from '../../core/jataka/jataka_localization';
 import { Sparkles, Coins, Crown, Zap, Flame, ShieldAlert, Award, Compass } from 'lucide-react';
+import { LockedPart } from '../commerce/ToolLock';
 
 interface Props {
   specialLagnas: SpecialLagnasData;
@@ -119,6 +120,7 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
         </div>
       </div>
 
+      <LockedPart id="kundali:lagnas">
       {/* 2. Core Parashari Special Lagnas */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {coreLagnas.map(({ item, icon: Icon, color, border, bg }) => (
@@ -201,6 +203,7 @@ export const SpecialLagnasView: React.FC<Props> = ({ specialLagnas }) => {
           ))}
         </div>
       </div>
+      </LockedPart>
     </div>
   );
 };

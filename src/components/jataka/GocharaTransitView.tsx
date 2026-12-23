@@ -1,15 +1,53 @@
 import { dateText } from '../../core/jataka/jataka_localization';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { GocharaData, GocharaTransitPlanet } from '../../types/jataka';
 import { formatSignDMS } from '../../core/jataka/jataka_localization';
 import { Compass } from 'lucide-react';
+import { lifeSteps, sadeSatiRounds } from '../../core/jataka/lifeTransits';
+import { LockedPart } from '../commerce/ToolLock';
 
 interface Props {
   gochara: GocharaData;
+  /** With both given, the Sade Sati rounds of the whole life are listed below the table. */
+  birthMs?: number;
+  moonSign?: number;
+  /** Clock offset of the birth place in hours, so the dates are the same as in the PDF books. */
+  tz?: number;
 }
 
-export const GocharaTransitView: React.FC<Props> = ({ gochara }) => {
+/** Every Sade Sati from the birth to the 100th year (never past 2150), from the ephemeris. */
+const LifeSadeSati: React.FC<{ birthMs: number; moonSign: number; tz: number }> = ({ birthMs, moonSign, tz }) => {
+  const { language, formatNumber } = useI18n();
+  const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
+  const rounds = useMemo(() => sadeSatiRounds(lifeSteps('saturn', birthMs, moonSign)), [birthMs, moonSign]);
+  const day = (ms: number) => formatNumber(dateText(new Date(ms + Math.round(tz * 3600000)).toISOString().slice(0, 10), language));
+  const now = Date.now();
+  return (
+    <section data-testid="gochara-life-sadesati" className="rounded-2xl border border-dj-line bg-dj-surface p-4">
+      <h4 className="text-base font-bold text-dj-text">{L('ଜୀବନର ସବୁ ସାଢ଼େସାତୀ', 'जीवन की हर साढ़ेसाती', 'Every Sade Sati of the life')}</h4>
+      <p className="mt-0.5 text-sm leading-snug text-dj-muted">
+        {L('ଚନ୍ଦ୍ର ରାଶିରୁ ୧୨ଶ, ୧ମ ଓ ୨ୟ ରାଶିରେ ଶନିଙ୍କ ସମୟ।', 'चंद्र राशि से १२वीं, पहली और दूसरी राशि में शनि का समय।', 'The time of Shani in the 12th, 1st and 2nd sign from the Moon.')}
+      </p>
+      <ol className="mt-2 divide-y divide-dj-line">
+        {rounds.map((r, i) => {
+          const on = r.from <= now && (r.to === null || now < r.to);
+          return (
+            <li key={r.from} className={`flex min-h-[2.75rem] items-center gap-3 px-2 py-1.5 text-sm ${on ? 'rounded-xl bg-dj-accent/15 font-bold' : ''}`}>
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-dj-accent/15 text-[0.8125rem] font-bold text-dj-accent">{formatNumber(i + 1)}</span>
+              <span className="min-w-0 flex-1 text-dj-text">
+                {r.from === birthMs ? L('ଜନ୍ମରୁ', 'जन्म से', 'from birth') : day(r.from)} – {r.to ? day(r.to) : L('ଏହି ତାଲିକା ପରେ', 'इस तालिका के बाद', 'past this table')}
+              </span>
+              {on && <span className="shrink-0 text-dj-accent">{L('ଏବେ', 'अभी', 'now')}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+};
+
+export const GocharaTransitView: React.FC<Props> = ({ gochara, birthMs, moonSign, tz = 5.5 }) => {
   const { t, formatNumber, tRashi, tGraha, language } = useI18n();
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[language] || obj.or;
 
@@ -167,6 +205,12 @@ export const GocharaTransitView: React.FC<Props> = ({ gochara }) => {
           </tbody>
         </table>
       </div>
+
+      {birthMs !== undefined && moonSign !== undefined && (
+        <LockedPart id="kundali:gochar">
+          <LifeSadeSati birthMs={birthMs} moonSign={moonSign} tz={tz} />
+        </LockedPart>
+      )}
     </div>
   );
 };

@@ -5,8 +5,8 @@ import { BirthChartData } from '../../types/jataka';
 import { KundaliPdfTheme, PrintOrientation } from './KundaliPrintView';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { buildProfileKey, entitlementService } from '../../core/commerce/entitlementService';
-import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
-import { isAppAllFree } from '../../core/commerce/freeForNow';
+import type { PlanSku } from '../../core/commerce/plans';
+import { BOOK_SKU, openKundaliBooks, priceOf } from '../../core/commerce/bookShop';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
@@ -31,7 +31,11 @@ import {
 } from 'lucide-react';
 
 export type PrintMode = 'short' | 'full' | 'year' | 'maha';
-type ShareChannel = 'download' | 'share' | 'whatsapp' | 'telegram' | 'gmail';
+type ShareChannel = 'download' | 'share' | 'whatsapp' | 'telegram' | 'gmail' | 'print';
+type AccessVia = 'pro' | 'pandit_pack' | 'credit' | 'sachet' | 'rewarded' | 'locked';
+
+/** Books already counted off a print pack since the app was opened: printing one after saving it is not a second book. */
+const countedBooks = new Set<string>();
 
 export interface ShareProfileMeta {
   dob: string;
@@ -57,6 +61,8 @@ interface Props {
   onOpenViralCard?: () => void;
   onPrint: () => void;
   isPreviewModal?: boolean;
+  /** The sample chart: its books can be read but are never sold. */
+  isSample?: boolean;
   shareProfile?: ShareProfileMeta;
   ensureOffscreenSheet?: () => Promise<HTMLElement | null>;
   releaseOffscreenSheet?: () => void;
@@ -91,7 +97,7 @@ const PDF_THEME_OPTIONS: {
 
 /**
  * PrintControls — Edition pills (Short / Full Life / Year), Portrait vs Landscape orientation selector,
- * 4 Royal A4 PDF Color Themes, ₹29 Ad-Free Short PDF + ₹99 Pandit/Shop 5-Client Print Pack,
+ * 4 Royal A4 PDF Color Themes, the books of one person (core/commerce/bookShop.ts), Pandit/Shop print pack,
  * 100% direct PDF Share Suite (WhatsApp / Telegram / Gmail / System Share — zero Copy/Link URLs),
  * and offscreen 1:1 multi-page A4 html2canvas + jsPDF engine.
  */
@@ -108,6 +114,7 @@ export const PrintControls: React.FC<Props> = ({
   onOpenViralCard,
   onPrint,
   isPreviewModal = false,
+  isSample = false,
   shareProfile,
   ensureOffscreenSheet,
   releaseOffscreenSheet,
@@ -140,10 +147,7 @@ export const PrintControls: React.FC<Props> = ({
       entitlementService.updateKundaliPanditProfile({ enabled: true, ...patch });
     }
   };
-  const priceLabel = (sku: 'kundali_short_pdf_29' | 'pdf_full_life' | 'pdf_year_365' | 'kundali_pandit_print_5') => {
-    const plan = getPlanBySku(sku);
-    return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
-  };
+  const priceLabel = (sku: PlanSku) => priceOf(sku, (v) => formatNumber(v));
 
   const localizedNative = getLocalizedNativeName(chartData.nativeName, language) || chartData.nativeName;
 
@@ -329,15 +333,18 @@ export const PrintControls: React.FC<Props> = ({
     }
   };
 
-  const commitCreditAfterSuccess = (via: 'pro' | 'pandit_pack' | 'credit' | 'sachet' | 'rewarded' | 'locked') => {
+  const commitCreditAfterSuccess = (via: AccessVia) => {
     if (via === 'pandit_pack') {
+      const book = `${profileKey}|${mode}|${mode === 'year' ? year : ''}`;
+      if (countedBooks.has(book)) return;
+      countedBooks.add(book);
       entitlementService.consumeKundaliPanditPrint();
     } else if (via === 'credit') {
       entitlementService.consumeReferralPdfCredit(profileKey);
     }
   };
 
-  const runPdfDownloadNow = async (viaOverride?: 'pro' | 'pandit_pack' | 'credit' | 'sachet' | 'rewarded' | 'locked') => {
+  const runPdfDownloadNow = async (viaOverride?: AccessVia) => {
     if (pdfBusy !== 'none') return;
     setPdfBusy('download');
     setShareNotice('');
@@ -367,7 +374,7 @@ export const PrintControls: React.FC<Props> = ({
 
   const runPdfShareVia = async (
     channel: 'share' | 'whatsapp' | 'telegram' | 'gmail',
-    viaOverride?: 'pro' | 'pandit_pack' | 'credit' | 'sachet' | 'rewarded' | 'locked'
+    viaOverride?: AccessVia
   ) => {
     if (pdfBusy !== 'none') return;
     setPdfBusy('share');
@@ -449,60 +456,35 @@ export const PrintControls: React.FC<Props> = ({
   const guardExportAction = (action: ShareChannel) => {
     const access = entitlementService.canExportKundaliPdf(mode, profileKey, year);
     if (access.allowed) {
-      if (action === 'download') void runPdfDownloadNow(access.via);
-      else void runPdfShareVia(action, access.via);
+      runAction(action, access.via);
       return;
     }
     if (mode === 'short') {
       setPendingShortAction(action);
       return;
     }
-    const fullPrice = priceLabel('pdf_full_life');
-    const yearPrice = priceLabel('pdf_year_365');
-    const proPlan = getPlanBySku('pro_annual');
-    const proPrice = proPlan ? formatNumber(formatPlanPrice(proPlan, commerce.currency)) : '';
-    entitlementService.openModal({
-      tab: 'plans',
-      focusSku: mode === 'full' ? 'pdf_full_life' : 'pdf_year_365',
-      profileKey: mode === 'year' ? `${profileKey}|${year}` : profileKey,
-      reason:
-        mode === 'full'
-          ? L(
-              `ସମ୍ପୂର୍ଣ୍ଣ ୧୮-ଅଧ୍ୟାୟ ଜୀବନ ଗ୍ରନ୍ଥ PDF ପାଇଁ ${fullPrice} ସିଙ୍ଗଲ୍ ଅନଲକ୍ କିମ୍ବା ${proPrice}/ବର୍ଷ PRO ନିଅନ୍ତୁ।`,
-              `संपूर्ण १८-अध्याय जीवन ग्रंथ PDF हेतु ${fullPrice} सिंगल अनलॉक या ${proPrice}/वर्ष PRO लें।`,
-              `Unlock this Complete 18-Chapter Full Life Grantha PDF for ${fullPrice} one-time or unlimited with PRO (${proPrice}/yr).`
-            )
-          : L(
-              `ସନ୍ ${formatNumber(year)} ର ୩୬୫-ଦିନ PDF ପାଇଁ ${yearPrice} ସିଙ୍ଗଲ୍ ଅନଲକ୍ କିମ୍ବା PRO ନିଅନ୍ତୁ।`,
-              `सन् ${formatNumber(year)} की ३६५-दिन PDF हेतु ${yearPrice} सिंगल अनलॉक या PRO लें।`,
-              `Unlock the ${year} 365-Day Varshaphala PDF for ${yearPrice} one-time or unlimited with PRO.`
-            ),
-    });
+    if (isSample) {
+      setShareNotice('');
+      setPdfErr(L('ଏହା ନମୁନା କୁଣ୍ଡଳୀ। ନିଜ ପୁସ୍ତକ ପାଇଁ ନିଜ ଜନ୍ମ ବିବରଣୀ ଭରନ୍ତୁ।', 'यह नमूना कुण्डली है। अपनी किताब के लिए अपना जन्म विवरण भरें।', 'This is the sample Kundali. Fill in your own birth details for your own book.'));
+      return;
+    }
+    openKundaliBooks({ profileKey, book: mode, year: mode === 'year' ? year : undefined, language });
   };
 
+  const runAction = (action: ShareChannel, via?: AccessVia) => {
+    if (action === 'download') void runPdfDownloadNow(via);
+    else if (action === 'print') {
+      triggerNativeOrBrowserPrint(pdfFileName().replace(/\.pdf$/i, ''), onPrint);
+      commitCreditAfterSuccess(via ?? 'sachet');
+    } else void runPdfShareVia(action, via);
+  };
   const handleNativeOrBrowserPrint = () => {
     if (!isPreviewModal) {
       // Inside inline Print tab, open the clean Print Preview modal first (prevents printing dark app chrome via AndroidPrintBridge)
       onPrint();
       return;
     }
-    triggerNativeOrBrowserPrint(pdfFileName().replace(/\.pdf$/i, ''), onPrint);
-  };
-
-  const handleBuyShort29 = async () => {
-    if (packCheckoutBusy) return;
-    setPackCheckoutBusy(true);
-    try {
-      const res = await entitlementService.purchasePlan('kundali_short_pdf_29', profileKey);
-      if (res.success) {
-        const act = pendingShortAction || 'download';
-        setPendingShortAction(null);
-        if (act === 'download') void runPdfDownloadNow();
-        else void runPdfShareVia(act);
-      }
-    } finally {
-      setPackCheckoutBusy(false);
-    }
+    guardExportAction('print');
   };
 
   const handleBuyPanditPack99 = async () => {
@@ -554,8 +536,7 @@ export const PrintControls: React.FC<Props> = ({
     { id: 'short', icon: FileText, label: T.short, hint: T.shortHint },
     { id: 'full', icon: BookOpen, label: T.full, hint: T.fullHint },
     { id: 'year', icon: CalendarDays, label: T.year, hint: T.yearHint(year) },
-    // Its price is not decided yet: while things are sold it is not offered at all
-    ...(isAppAllFree() ? [{ id: 'maha' as const, icon: Library, label: T.maha, hint: T.mahaHint }] : []),
+    { id: 'maha', icon: Library, label: T.maha, hint: T.mahaHint },
   ];
 
   const pill = (active: boolean) =>
@@ -640,11 +621,7 @@ export const PrintControls: React.FC<Props> = ({
             <span>{pdfBusy === 'download' ? T.pdfBusy : T.pdfDl}</span>
             {!exportAccess.allowed && (
               <span className="text-[0.6875rem] px-1.5 py-0.5 rounded bg-dj-accent/20 text-dj-accent font-extrabold">
-                {mode === 'short'
-                  ? L(`ମାଗଣା Ad / ${priceLabel('kundali_short_pdf_29')}`, `मुफ्त Ad / ${priceLabel('kundali_short_pdf_29')}`, `Free Ad / ${priceLabel('kundali_short_pdf_29')}`)
-                  : mode === 'full'
-                  ? priceLabel('pdf_full_life')
-                  : priceLabel('pdf_year_365')}
+                {mode === 'short' ? L('୧ ବିଜ୍ଞାପନ', '१ विज्ञापन', '1 ad') : priceLabel(BOOK_SKU[mode])}
               </span>
             )}
           </button>
@@ -699,15 +676,15 @@ export const PrintControls: React.FC<Props> = ({
         )}
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {mode === 'short' && !exportAccess.allowed && (
+          {!exportAccess.allowed && !isSample && (
             <button
               type="button"
-              disabled={packCheckoutBusy}
-              onClick={() => void handleBuyShort29()}
-              data-testid="buy-short-pdf-29-btn"
-              className="flex items-center gap-1 px-3 py-1.5 min-h-[38px] rounded-lg bg-dj-accent/15 hover:bg-dj-accent/25 border border-dj-accent/40 text-dj-accent text-[0.6875rem] font-extrabold cursor-pointer"
+              onClick={() => openKundaliBooks({ profileKey, year: mode === 'year' ? year : undefined, language })}
+              data-testid="buy-three-books-btn"
+              className="flex items-center gap-1.5 px-3 py-1.5 min-h-[2.75rem] rounded-lg bg-dj-accent text-dj-on-accent text-[0.8125rem] font-extrabold cursor-pointer"
             >
-              <span>{L(`${priceLabel('kundali_short_pdf_29')} ବିନା Ad ୫P PDF`, `${priceLabel('kundali_short_pdf_29')} बिना Ad ५P PDF`, `${priceLabel('kundali_short_pdf_29')} Ad-Free 5P PDF`)}</span>
+              <Library className="w-4 h-4" aria-hidden="true" />
+              <span>{L(`ତିନୋଟି ଯାକ ପୁସ୍ତକ ${priceLabel('pdf_three_299')}`, `तीनों किताबें ${priceLabel('pdf_three_299')}`, `All three books ${priceLabel('pdf_three_299')}`)}</span>
             </button>
           )}
 
@@ -880,13 +857,12 @@ export const PrintControls: React.FC<Props> = ({
       <RewardedAdModal
         open={pendingShortAction !== null}
         passKey="short_pdf"
-        rewardTitle={L('୫-ପୃଷ୍ଠା ସଂକ୍ଷିପ୍ତ କୁଣ୍ଡଳୀ PDF (ମାଗଣା ଡାଉନଲୋଡ୍)', '५-पृष्ठ संक्षिप्त कुण्डली PDF (मुफ्त डाउनलोड)', '5-Page Short Kundali A4 PDF (Free Download)')}
+        rewardTitle={L('୬-ପୃଷ୍ଠା ସଂକ୍ଷିପ୍ତ କୁଣ୍ଡଳୀ PDF', '६-पृष्ठ संक्षिप्त कुण्डली PDF', '6-page short Kundali PDF')}
         onClose={() => setPendingShortAction(null)}
         onUnlocked={() => {
           const act = pendingShortAction;
           setPendingShortAction(null);
-          if (act === 'download') void runPdfDownloadNow();
-          else if (act) void runPdfShareVia(act);
+          if (act) runAction(act);
         }}
       />
     </div>

@@ -2380,6 +2380,8 @@ html[data-dj-motion='calm'] .dj-diya-spark { animation: none; }
   background: rgb(var(--dj-bg));
   box-shadow: 0 -8px 26px rgb(5 5 30 / 0.4);
 }
+/* No picture above it (a locked tool, the chart): the sheet reaches down to the buttons */
+.dj-hub-row + .dj-night-sheet { min-height: calc(100dvh - 11.9rem); }
 /* The heavy display letters are hard to read at card size */
 .dj-night-sheet .font-serif { font-family: inherit; font-weight: 700; }
 @media (min-width: 720px) { .dj-night-sheet { margin-left: 0; margin-right: 0; } }

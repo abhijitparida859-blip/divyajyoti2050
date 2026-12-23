@@ -4,6 +4,7 @@ import { VedicYoga, LifePredictions, KalaSarpaInfo, ManglikInfo, SadeSatiInfo } 
 import { TRADITION_NOTE } from '../../core/jataka/traditionWords';
 import type { NavTab } from '../layout/navTab';
 import { ShieldCheck, BookOpen, AlertTriangle, ShieldAlert } from 'lucide-react';
+import { LockedPart } from '../commerce/ToolLock';
 
 interface Props {
   viewType: 'yogas' | 'predictions';
@@ -160,6 +161,7 @@ export const YogasAndPredictions: React.FC<Props> = ({
         </div>
 
         {/* Classical Yogas Cards */}
+        <LockedPart id="kundali:granth">
         <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-bold text-dj-text flex items-center gap-2 font-serif">
@@ -205,6 +207,7 @@ export const YogasAndPredictions: React.FC<Props> = ({
             ))}
           </div>
         </div>
+        </LockedPart>
       </div>
     );
   }
