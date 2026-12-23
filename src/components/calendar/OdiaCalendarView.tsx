@@ -29,17 +29,13 @@ import {
 import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import { extraVratsOf } from '../../core/panjika/monthlyVrats';
 import { getIstCivilDateParts, getIstClockMinutes } from '../../core/astronomy/istTime';
-import { isFirstLaunchSetupNeeded } from '../../core/ui/firstLaunch';
-import { isAppTourDone } from '../../core/ui/appTour';
 import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 import { getSavedPanjikaEdition, getSavedUserLocation, LOCATION_CHANGED_EVENT, PANJIKA_EDITION_CHANGED_EVENT } from '../../core/geo/mobileLocationService';
-import { CALENDAR_AD_DELAY_MS, hasNativeAndroidAds, markCalendarSessionAdShown, shouldScheduleCalendarAd, showNativeInterstitialAdAsync } from '../../core/commerce/adManager';
 import { isPageTurnSoundOn, playPageTurnSound, setPageTurnSoundOn } from '../../core/audio/pageTurnSound';
 import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
 import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
 import { openPrintStudio } from '../../core/ui/printStudio';
 import { useBackToClose } from '../../core/ui/useBackToClose';
-import { LaunchSessionAdModal } from '../commerce/LaunchSessionAdModal';
 import { TwinkleStars } from '../common/TwinkleStars';
 import type { NavTab } from '../layout/navTab';
 import { SevaBadge, SevaIcon, type SevaIconId } from '../layout/SevaIcons';
@@ -252,21 +248,6 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   // Calendar's own ad: once a session for free users (not in PRO), never in the session of the first setup.
-  const [adOpen, setAdOpen] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined' || !shouldScheduleCalendarAd()) return;
-    if (isFirstLaunchSetupNeeded() || !isAppTourDone()) {
-      markCalendarSessionAdShown();
-      return;
-    }
-    const timer = window.setTimeout(async () => {
-      if (!shouldScheduleCalendarAd()) return;
-      markCalendarSessionAdShown();
-      if (hasNativeAndroidAds() || window.AndroidAdBridge?.showInterstitialAd) await showNativeInterstitialAdAsync('calendar_open');
-      else setAdOpen(true);
-    }, CALENDAR_AD_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   // ── The picked day ──
   const dayOf = useCallback(
@@ -745,7 +726,6 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
           <span className="rounded-full bg-dj-text px-4 py-2.5 text-center text-sm font-semibold text-dj-bg shadow-xl">{toast}</span>
         </div>
       )}
-      {adOpen && <LaunchSessionAdModal open={adOpen} onClose={() => setAdOpen(false)} />}
     </div>
   );
 };

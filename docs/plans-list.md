@@ -1,8 +1,8 @@
 # Every feature and its plan (23 Dec 2026)
 
-**All decided by the owner on 23 Dec 2026 (not built; all prices are built at once).** First made for that decision; written in Hinglish because the owner reads it. Checked in the code and by opening
+**All decided by the owner on 23 Dec 2026 (built on `feature/prices`, 23 Dec 2026; asleep while `APP_ALL_FREE` is on).** First made for that decision; written in Hinglish because the owner reads it. Checked in the code and by opening
 every page in a browser with prices and ads switched on (they are off in the app: `freeForNow.ts`). No price code was changed.
-"Aaj code mein" = the old price or lock still in the code.
+"Aaj code mein" = what stood in the code before the prices were built; the column "Plan" is what is in the code now.
 
 Features: 78. Decisions of 23 Dec 2026: 16, at the end.
 

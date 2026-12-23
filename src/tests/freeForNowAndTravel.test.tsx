@@ -31,13 +31,13 @@ describe('Free for now: one switch for paid features, one for ads', () => {
     expect(areAdsOff()).toBe(false);
   });
 
-  it('all free opens every PRO / Acharya gate and the biggest family vault', () => {
+  it('all free opens every PRO and pandit gate', () => {
     setFreeForNowForTests({ allFree: true });
     expect(entitlementService.isProOrHigher()).toBe(true);
-    expect(entitlementService.isAcharya()).toBe(true);
-    expect(entitlementService.getVaultLimit()).toBe(500);
+    expect(entitlementService.hasPanditPass()).toBe(true);
     setFreeForNowForTests({});
-    expect(entitlementService.getVaultLimit()).toBe(1);
+    expect(entitlementService.isProOrHigher()).toBe(false);
+    expect(entitlementService.hasPanditPass()).toBe(false);
   });
 
   it('ads off: no ad shows and a "watch an ad" unlock is given at once', async () => {

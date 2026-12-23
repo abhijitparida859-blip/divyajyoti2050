@@ -1,26 +1,22 @@
 import {
-  CommercialPlan,
-  CurrencyCode,
   PlanSku,
   CalendarPrintPackSku,
-  KundaliPrintPackSku,
   STATUS_PACK_POSTER_CREDITS,
   STATUS_PACK_VIDEO_CREDITS,
   STATUS_VALID_DAYS,
   STATUS_VIP_PLANS,
   SubscriptionTier,
-  VAULT_LIMITS,
-  detectDefaultCurrency,
+  findPlanByPlayProductId,
+  formatPlanPrice,
   getPlanBySku,
 } from './plans';
-import { BillingCheckoutResult, executeCheckout } from './billingBridge';
+import { BillingCheckoutResult, executeCheckout, finishPurchase, queryPlayPurchases, setTokenCheck } from './billingBridge';
+import { addPass, cleanPasses, findPass, hasLive, isLive, isPassSku, isProSku, panditPassOf, takeFromPass, type OwnedPass, type PassNeed, type PassPage } from './passes';
 import { areAdsOff, isAppAllFree } from './freeForNow';
 import { brandName, printedBrand } from './acharyaBrand';
 import { KUNDALI_BOOK_SKUS, WHOLE_TAB_LOCK, parsePersonKey, personOnly, planFitsKey, samePerson, toolPassKey, type ToolLockId } from './toolLocks';
 import { parsePictures, splitCommerce, withPictures } from './commerceParts';
 import { COMMERCE_PICTURES_KEY, VAULT_KEY, bigStore, bigStoreReady, clearBigStore, loadBigList, saveBigList, stillInLocal } from '../storage/bigStore';
-
-export type AccountCaptureHandler = (plan: CommercialPlan) => Promise<boolean>;
 
 export interface UserAccount {
   uid: string;
@@ -94,6 +90,8 @@ export interface OrderRecord {
   amountLabel: string;
   purchasedAt: string;
   profileKey?: string;
+  /** Google Play's own mark of this purchase, so the same one is never given twice. */
+  token?: string;
 }
 
 export type CalendarBusinessThemeColor = 'royal_blue' | 'crimson_gold' | 'emerald_gold' | 'saffron_maroon';
@@ -116,33 +114,12 @@ export interface CommerceState {
   account: UserAccount;
   tier: SubscriptionTier;
   tierExpiresAt: number | null; // epoch ms; null for free or lifetime
-  isLifetime: boolean;
-  currency: CurrencyCode;
   vault: VaultKundaliProfile[];
   // Sachet & referral unlocks
-  unlockedShortPdfKeys: string[];
   unlockedFullPdfKeys: string[];
   unlockedYearPdfKeys: string[];
   unlockedMahaPdfKeys: string[];
-  unlockedMilanPdfKeys: string[];
-  unlockedMilanLoveKeys: string[];
-  unlockedWeddingCardKeys: string[];
-  weddingVipPassUntil: number | null;
-  unlockedMuhurtaCertKeys: string[];
-  unlockedJapaCertKeys: string[];
-  unlockedJapaSadhana: boolean;
-  unlockedDhyanaCertKeys: string[];
-  unlockedDhyanaPack: boolean;
-  unlockedGrahaDhyana: boolean;
-  unlockedPalmCertKeys: string[];
-  unlockedPalmStudio: boolean;
-  unlockedPalmCoupleKundali: boolean;
-  muhurtaUnlockUntil: number | null;
-  freeFullPdfCredits: number;
   // Kundali Pandit / Cyber-Cafe 5-Customer Commercial Print Pack (₹99)
-  kundaliPanditPrintsRemaining: number;
-  kundaliPanditPrintsTotal: number;
-  kundaliPanditProfile: AcharyaBranding;
   // Wall Calendar 2-Tier 5-Print Consumable Packs (₹20 Personal & ₹99 Business Custom Ad)
   calendarPersonalPrintsRemaining: number;
   calendarPersonalPrintsTotal: number;
@@ -154,16 +131,15 @@ export interface CommerceState {
   // months); Status VIP (STATUS_VIP_PLANS) = unlimited for 3 or 6 months or a year. festivalPosterPassUntil is the
   // retired 1-year poster pass, still honoured if a saved state has it.
   posterStudioCredits: number;
-  festivalPosterPassUntil: number | null;
   videoStudioCredits: number;
-  royalVideoPassUntil: number | null;
   statusVipPassUntil: number | null;
   statusPackPosterCredits: number;
   statusPackVideoCredits: number;
   statusPackUntil: number | null;
-  unlockedFamilyTithiSheet: boolean;
   // 24-hour opt-in rewarded ad unlocks (key -> expiry epoch ms)
   rewardedPasses: Record<string, number>;
+  /** Bought passes (passes.ts): Milan, pandit, family, Planner, palm, and what PRO holds. */
+  passes: OwnedPass[];
   acharyaBranding: AcharyaBranding;
   orders: OrderRecord[];
 }
@@ -174,7 +150,6 @@ const LOAD_PROFILE_EVENT = 'dj:load-vault-profile';
 const OPEN_MODAL_EVENT = 'dj:open-commerce-modal';
 const OPEN_WELCOME_EVENT = 'dj:open-welcome-modal';
 
-let activeAccountCaptureHandler: AccountCaptureHandler | null = null;
 
 export type CommerceModalTab = 'plans' | 'vault' | 'acharya' | 'account';
 
@@ -205,38 +180,10 @@ function defaultState(): CommerceState {
     },
     tier: 'free',
     tierExpiresAt: null,
-    isLifetime: false,
-    currency: detectDefaultCurrency(),
     vault: [],
-    unlockedShortPdfKeys: [],
     unlockedFullPdfKeys: [],
     unlockedYearPdfKeys: [],
     unlockedMahaPdfKeys: [],
-    unlockedMilanPdfKeys: [],
-    unlockedMilanLoveKeys: [],
-    unlockedWeddingCardKeys: [],
-    weddingVipPassUntil: null,
-    unlockedMuhurtaCertKeys: [],
-    unlockedJapaCertKeys: [],
-    unlockedJapaSadhana: false,
-    unlockedDhyanaCertKeys: [],
-    unlockedDhyanaPack: false,
-    unlockedGrahaDhyana: false,
-    unlockedPalmCertKeys: [],
-    unlockedPalmStudio: false,
-    unlockedPalmCoupleKundali: false,
-    muhurtaUnlockUntil: null,
-    freeFullPdfCredits: 0,
-    kundaliPanditPrintsRemaining: 0,
-    kundaliPanditPrintsTotal: 0,
-    kundaliPanditProfile: {
-      enabled: false,
-      studioName: '',
-      astrologerName: '',
-      phone: '',
-      address: '',
-      tagline: '',
-    },
     calendarPersonalPrintsRemaining: 0,
     calendarPersonalPrintsTotal: 0,
     calendarBusinessPrintsRemaining: 0,
@@ -252,15 +199,13 @@ function defaultState(): CommerceState {
       themeColor: 'royal_blue',
     },
     posterStudioCredits: 0,
-    festivalPosterPassUntil: null,
     videoStudioCredits: 0,
-    royalVideoPassUntil: null,
     statusVipPassUntil: null,
     statusPackPosterCredits: 0,
     statusPackVideoCredits: 0,
     statusPackUntil: null,
-    unlockedFamilyTithiSheet: false,
     rewardedPasses: {},
+    passes: [],
     acharyaBranding: {
       enabled: false,
       studioName: '',
@@ -300,6 +245,14 @@ function getBrowserStorage(): Storage | null {
   return null;
 }
 
+/** The pandit's details. Older versions kept a second copy of them; the one with a name counts. */
+function ownBrand(parsed: Record<string, unknown>): Partial<AcharyaBranding> {
+  const a = (parsed.acharyaBranding || {}) as AcharyaBranding;
+  const b = (parsed.kundaliPanditProfile || {}) as AcharyaBranding;
+  const named = (x: AcharyaBranding) => !!(x.studioName || x.astrologerName);
+  return !named(a) && named(b) ? b : a;
+}
+
 function loadState(): CommerceState {
   if (cachedState) return cachedState;
   const fallback = defaultState();
@@ -330,50 +283,32 @@ function loadState(): CommerceState {
       ...fallback,
       ...parsed,
       account: { ...fallback.account, ...(parsed.account || {}) },
-      acharyaBranding: { ...fallback.acharyaBranding, ...(parsed.acharyaBranding || {}) },
-      kundaliPanditProfile: { ...fallback.kundaliPanditProfile, ...(parsed.kundaliPanditProfile || {}) },
+      acharyaBranding: { ...fallback.acharyaBranding, ...ownBrand(parsed as Record<string, unknown>) },
       calendarBusinessProfile: {
         ...fallback.calendarBusinessProfile,
         ...(parsed.calendarBusinessProfile || {}),
       },
-      kundaliPanditPrintsRemaining: Math.max(0, Number(parsed.kundaliPanditPrintsRemaining) || 0),
-      kundaliPanditPrintsTotal: Math.max(0, Number(parsed.kundaliPanditPrintsTotal) || 0),
       calendarPersonalPrintsRemaining: Math.max(0, Number(parsed.calendarPersonalPrintsRemaining) || 0),
       calendarPersonalPrintsTotal: Math.max(0, Number(parsed.calendarPersonalPrintsTotal) || 0),
       calendarBusinessPrintsRemaining: Math.max(0, Number(parsed.calendarBusinessPrintsRemaining) || 0),
       calendarBusinessPrintsTotal: Math.max(0, Number(parsed.calendarBusinessPrintsTotal) || 0),
       vault: Array.isArray(parsed.vault) ? parsed.vault : [],
-      unlockedShortPdfKeys: Array.isArray(parsed.unlockedShortPdfKeys) ? parsed.unlockedShortPdfKeys : [],
       unlockedFullPdfKeys: Array.isArray(parsed.unlockedFullPdfKeys) ? parsed.unlockedFullPdfKeys : [],
       unlockedYearPdfKeys: Array.isArray(parsed.unlockedYearPdfKeys) ? parsed.unlockedYearPdfKeys : [],
       unlockedMahaPdfKeys: Array.isArray(parsed.unlockedMahaPdfKeys) ? parsed.unlockedMahaPdfKeys : [],
-      unlockedMilanPdfKeys: Array.isArray(parsed.unlockedMilanPdfKeys) ? parsed.unlockedMilanPdfKeys : [],
-      unlockedMilanLoveKeys: Array.isArray(parsed.unlockedMilanLoveKeys) ? parsed.unlockedMilanLoveKeys : [],
-      unlockedWeddingCardKeys: Array.isArray(parsed.unlockedWeddingCardKeys) ? parsed.unlockedWeddingCardKeys : [],
-      weddingVipPassUntil: typeof parsed.weddingVipPassUntil === 'number' ? parsed.weddingVipPassUntil : null,
-      unlockedMuhurtaCertKeys: Array.isArray(parsed.unlockedMuhurtaCertKeys) ? parsed.unlockedMuhurtaCertKeys : [],
-      unlockedJapaCertKeys: Array.isArray(parsed.unlockedJapaCertKeys) ? parsed.unlockedJapaCertKeys : [],
-      unlockedJapaSadhana: Boolean(parsed.unlockedJapaSadhana),
-      unlockedDhyanaCertKeys: Array.isArray(parsed.unlockedDhyanaCertKeys) ? parsed.unlockedDhyanaCertKeys : [],
-      unlockedDhyanaPack: Boolean(parsed.unlockedDhyanaPack),
-      unlockedGrahaDhyana: Boolean(parsed.unlockedGrahaDhyana),
-      unlockedPalmCertKeys: Array.isArray(parsed.unlockedPalmCertKeys) ? parsed.unlockedPalmCertKeys : [],
-      unlockedPalmStudio: Boolean(parsed.unlockedPalmStudio),
-      unlockedPalmCoupleKundali: Boolean(parsed.unlockedPalmCoupleKundali),
       posterStudioCredits: Math.max(0, Number(parsed.posterStudioCredits) || 0),
-      festivalPosterPassUntil: typeof parsed.festivalPosterPassUntil === 'number' ? parsed.festivalPosterPassUntil : null,
       videoStudioCredits: Math.max(0, Number(parsed.videoStudioCredits) || 0),
-      royalVideoPassUntil: typeof parsed.royalVideoPassUntil === 'number' ? parsed.royalVideoPassUntil : null,
       statusVipPassUntil: typeof parsed.statusVipPassUntil === 'number' ? parsed.statusVipPassUntil : null,
       statusPackPosterCredits: Math.max(0, Number(parsed.statusPackPosterCredits) || 0),
       statusPackVideoCredits: Math.max(0, Number(parsed.statusPackVideoCredits) || 0),
       statusPackUntil: typeof parsed.statusPackUntil === 'number' ? parsed.statusPackUntil : null,
-      unlockedFamilyTithiSheet: Boolean(parsed.unlockedFamilyTithiSheet),
       rewardedPasses: parsed.rewardedPasses && typeof parsed.rewardedPasses === 'object' ? parsed.rewardedPasses : {},
+      passes: cleanPasses(parsed.passes),
+      tier: parsed.tier === 'pro' ? 'pro' : 'free',
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
     };
     // Auto-expire timed subscriptions cleanly
-    if (merged.tier !== 'free' && !merged.isLifetime && merged.tierExpiresAt && Date.now() > merged.tierExpiresAt) {
+    if (merged.tier !== 'free' && !((merged.tierExpiresAt ?? 0) > Date.now())) {
       merged.tier = 'free';
       merged.tierExpiresAt = null;
     }
@@ -420,8 +355,52 @@ export function buildProfileKey(nativeName: string, dob: string, tob: string): s
   return `${nativeName.trim().toLowerCase()}|${dob.trim()}|${normTob}`;
 }
 
-/** Rewarded-ad pass key for the Panchang book PDF (24 hours). */
-export const PANCHANG_BOOK_PDF_PASS = 'panchang_book_pdf';
+/** May it be made, does the app's stamp stay on it, and through what. */
+export interface PdfAccess {
+  allowed: boolean;
+  watermark: boolean;
+  via: 'pro' | 'sachet' | 'pass' | 'pandit_pack' | 'rewarded' | 'locked';
+  /** The pandit's own name goes on it. */
+  brand?: boolean;
+}
+const OPEN: PdfAccess = { allowed: true, watermark: false, via: 'pro' };
+const BY_AD: PdfAccess = { allowed: true, watermark: true, via: 'rewarded' };
+const LOCKED: PdfAccess = { allowed: false, watermark: true, via: 'locked' };
+const fromPass = (fit: ReturnType<typeof findPass>): PdfAccess | null =>
+  fit ? { ...OPEN, via: fit.brand ? 'pandit_pack' : 'pass', brand: fit.brand } : null;
+
+/** PDFs that open with one ad each. */
+export type AdPdfKind = 'panchang_book' | 'muhurta' | 'puja' | 'family' | 'japa' | 'dhyana' | 'graha' | 'palm';
+/** One ad opens this one sheet, not every sheet of its kind. */
+export const adDocKey = (kind: string, doc: string): string => `${kind}@${doc}`;
+export const MUHURTA_LONG_SCAN_AD = 'muhurta_long_scan';
+const WEDDING_AD_WAIT = 'wedding_card_wait';
+const WEDDING_AD_GAP_MIN = 10;
+
+// ── A purchase that is under way ──
+const PENDING_KEY = 'divyajyoti_purchase_pending_v1';
+type Pending = { sku: PlanSku; profileKey?: string };
+function readPending(): Pending[] {
+  try {
+    const list = JSON.parse(getBrowserStorage()?.getItem(PENDING_KEY) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+/** Notes one (a new one of the same item takes the place of the old), or with null forgets it. */
+function notePending(p: Pending | null, done?: PlanSku) {
+  const rest = readPending().filter((x) => x.sku !== (p?.sku ?? done));
+  try {
+    getBrowserStorage()?.setItem(PENDING_KEY, JSON.stringify(p ? [...rest, p] : rest));
+  } catch {
+    /* the purchase itself goes on */
+  }
+}
+const pendingFor = (sku: PlanSku) => readPending().find((p) => p.sku === sku)?.profileKey;
+
+/** Timed passes stay with Google Play until they end, so they come back after a new installation. */
+const keepsAtPlay = (sku: PlanSku): boolean => (getPlanBySku(sku)?.durationDays ?? null) !== null;
 
 /** IndexedDB stores that hold the user's own audio (Japa recordings, own alarm tones). */
 export const LOCAL_AUDIO_DATABASES = ['divyajyoti_japa_db', 'divyajyoti_ringtone_vault_db'] as const;
@@ -464,10 +443,6 @@ export const entitlementService = {
     return () => window.removeEventListener(OPEN_WELCOME_EVENT, wrapped);
   },
 
-  registerAccountCaptureHandler(handler: AccountCaptureHandler | null) {
-    activeAccountCaptureHandler = handler;
-  },
-
   loadVaultProfileInJataka(profile: VaultKundaliProfile) {
     pendingVaultProfileForJataka = profile;
     if (typeof window !== 'undefined') {
@@ -496,12 +471,6 @@ export const entitlementService = {
     return () => window.removeEventListener(LOAD_PROFILE_EVENT, wrapped);
   },
 
-  setCurrency(currency: CurrencyCode) {
-    const s = loadState();
-    persistState({ ...s, currency });
-  },
-
-  // ---- PROFILE PHOTO / WELCOME + SOFT / PAID ACCOUNT ----
   updateUserProfile(
     patch: Partial<
       Pick<
@@ -533,89 +502,30 @@ export const entitlementService = {
     return next.account;
   },
 
-  hasVerifiedPaidProfile(): boolean {
-    const { account } = loadState();
-    if (account.isGuest) return false;
-    if (!account.displayName || account.displayName.trim().length < 2) return false;
-    const hasEmail = Boolean(account.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account.email.trim()));
-    const hasPhone = Boolean(account.phone && account.phone.replace(/\D/g, '').length >= 10);
-    return hasEmail || hasPhone;
-  },
-
-  signInAccount(params: {
-    provider: 'google' | 'phone';
-    displayName: string;
-    email?: string;
-    phone?: string;
-    photoDataUrl?: string;
-    avatarPresetId?: string;
-    homeCity?: string;
-    homeState?: string;
-    birthDob?: string;
-  }) {
-    const s = loadState();
-    const cleanName = params.displayName.trim().slice(0, 80) || 'Devotee';
-    const uidBase = (params.email || params.phone || cleanName).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
-    const safePhoto =
-      params.photoDataUrl && params.photoDataUrl.length <= 220_000
-        ? params.photoDataUrl
-        : params.photoDataUrl === ''
-        ? undefined
-        : s.account.photoDataUrl;
-    const next: CommerceState = {
-      ...s,
-      account: {
-        ...s.account,
-        uid: `${params.provider}_${uidBase || Date.now().toString(36)}`,
-        isGuest: false,
-        provider: params.provider,
-        displayName: cleanName,
-        email: params.email?.trim() || undefined,
-        phone: params.phone?.trim() || undefined,
-        photoDataUrl: safePhoto,
-        avatarPresetId: params.avatarPresetId ?? s.account.avatarPresetId,
-        homeCity: params.homeCity?.trim() || s.account.homeCity,
-        homeState: params.homeState?.trim() || s.account.homeState,
-        birthDob: params.birthDob?.trim() || s.account.birthDob,
-        welcomeSeen: true,
-      },
-    };
-    persistState(next);
-    return next.account;
-  },
-
-  signOutToGuest() {
-    const s = loadState();
-    const freshGuest = { ...defaultState().account, welcomeSeen: s.account.welcomeSeen };
-    persistState({
-      ...s,
-      account: freshGuest,
-    });
-  },
-
   // ---- ENTITLEMENT PREDICATES ----
   getActiveTier(): SubscriptionTier {
     const s = loadState();
-    if (s.tier !== 'free' && !s.isLifetime && s.tierExpiresAt && Date.now() > s.tierExpiresAt) {
-      return 'free';
-    }
-    return s.tier;
+    return s.tier === 'pro' && (s.tierExpiresAt ?? 0) > Date.now() ? 'pro' : 'free';
   },
 
+  /** PRO: no ads, and all that an ad opens is open. Big books and own names are asked for apart. */
   isProOrHigher(): boolean {
-    if (isAppAllFree()) return true;
-    const t = this.getActiveTier();
-    return t === 'pro' || t === 'acharya';
-  },
-
-  isAcharya(): boolean {
-    if (isAppAllFree()) return true;
-    return this.getActiveTier() === 'acharya';
+    return isAppAllFree() || this.getActiveTier() === 'pro';
   },
 
   isAdFree(): boolean {
-    if (areAdsOff()) return true;
-    return this.isProOrHigher();
+    return areAdsOff() || this.isProOrHigher();
+  },
+
+  /** No ads on this page: the whole app is free of them, or a pass of this page is running. */
+  isPageAdFree(page: string): boolean {
+    if (this.isAdFree()) return true;
+    if (page === 'panjika') return this.isPanjikaAdFree();
+    const passes = loadState().passes;
+    if (page === 'todo') return hasLive(passes, (g) => g.kind === 'planner');
+    if (page === 'jataka') return hasLive(passes, (g) => (g.kind === 'people' && g.noAds) || (g.kind === 'pandit' && g.pages.includes('kundali')));
+    if (page === 'milan') return hasLive(passes, (g) => g.kind === 'milan' || (g.kind === 'pandit' && g.pages.includes('milan')));
+    return false;
   },
 
   /**
@@ -632,8 +542,9 @@ export const entitlementService = {
 
   hasRewardedPass(passKey: string): boolean {
     const s = loadState();
-    const exp = s.rewardedPasses[passKey];
-    return typeof exp === 'number' && exp > Date.now();
+    // Never longer than a day from now, also when the phone's clock was turned back
+    const left = (s.rewardedPasses[passKey] ?? 0) - Date.now();
+    return left > 0 && left <= 24 * 3600 * 1000 + 5 * 60 * 1000;
   },
 
   grantRewardedPass(passKey: string, durationHours = 24) {
@@ -641,7 +552,8 @@ export const entitlementService = {
     const expiry = Date.now() + durationHours * 3600 * 1000;
     persistState({
       ...s,
-      rewardedPasses: { ...s.rewardedPasses, [passKey]: expiry },
+      // Passes that are over are dropped, so the list never grows
+      rewardedPasses: { ...Object.fromEntries(Object.entries(s.rewardedPasses).filter(([, until]) => until > Date.now())), [passKey]: expiry },
     });
   },
 
@@ -656,16 +568,14 @@ export const entitlementService = {
    * couple's key on the Marriage Match page.
    */
   isToolOpen(id: ToolLockId, ownerKey?: string): boolean {
-    if (this.isProOrHigher()) return true;
-    const s = loadState();
-    if (s.kundaliPanditPrintsRemaining > 0) return true;
-    // A pass never lasts longer than a day from now, also when the phone's clock was turned back
-    const left = (s.rewardedPasses[toolPassKey(id)] ?? 0) - Date.now();
-    if (left > 0 && left <= 24 * 3600 * 1000 + 5 * 60 * 1000) return true;
-    if (!ownerKey) return false;
-    return id.startsWith('milan:')
-      ? s.unlockedMilanPdfKeys.includes(ownerKey) || s.unlockedMilanLoveKeys.includes(ownerKey)
-      : this.hasKundaliBook(ownerKey);
+    if (this.isProOrHigher() || this.hasRewardedPass(toolPassKey(id))) return true;
+    const passes = loadState().passes;
+    if (id.startsWith('milan:')) {
+      if (hasLive(passes, (g) => g.kind === 'milan') || panditPassOf(passes, 'milan')) return true;
+      return !!ownerKey && !!findPass(passes, { of: 'match', couple: ownerKey });
+    }
+    if (hasLive(passes, (g) => g.kind === 'people') || panditPassOf(passes, 'kundali')) return true;
+    return !!ownerKey && this.hasKundaliBook(ownerKey);
   },
 
   /** False only for a Kundali section that is locked as a whole. */
@@ -674,377 +584,108 @@ export const entitlementService = {
     return !lock || this.isToolOpen(lock, profileKey);
   },
 
-  canExportKundaliPdf(mode: 'short' | 'full' | 'year' | 'maha', profileKey: string, year?: number): {
-    allowed: boolean;
-    watermark: boolean;
-    via: 'pro' | 'sachet' | 'rewarded' | 'credit' | 'pandit_pack' | 'locked';
-  } {
-    if (this.isProOrHigher()) {
-      return { allowed: true, watermark: false, via: 'pro' };
-    }
+  canExportKundaliPdf(mode: 'short' | 'full' | 'year' | 'maha', profileKey: string, year?: number): PdfAccess {
+    if (isAppAllFree()) return OPEN;
     const s = loadState();
-    if (s.kundaliPanditPrintsRemaining > 0) {
-      return { allowed: true, watermark: false, via: 'pandit_pack' };
-    }
-    if (mode === 'short') {
-      if (s.unlockedShortPdfKeys.some((k) => samePerson(k, profileKey)) || this.hasKundaliBook(profileKey)) {
-        return { allowed: true, watermark: false, via: 'sachet' };
-      }
-      if (this.hasRewardedPass('short_pdf')) {
-        return { allowed: true, watermark: true, via: 'rewarded' };
-      }
-      return { allowed: false, watermark: true, via: 'locked' };
-    }
-    if (mode === 'full') {
-      if (s.unlockedFullPdfKeys.some((k) => samePerson(k, profileKey))) {
-        return { allowed: true, watermark: false, via: 'sachet' };
-      }
-      if (s.freeFullPdfCredits > 0) {
-        return { allowed: true, watermark: false, via: 'credit' };
-      }
-      return { allowed: false, watermark: false, via: 'locked' };
-    }
-    if (mode === 'maha') {
-      const bought = s.unlockedMahaPdfKeys.some((k) => samePerson(k, profileKey));
-      return { allowed: bought, watermark: false, via: bought ? 'sachet' : 'locked' };
-    }
-    // mode === 'year': the book of that one year (an old key without a year opens every year)
+    const list = mode === 'full' ? s.unlockedFullPdfKeys : mode === 'maha' ? s.unlockedMahaPdfKeys : mode === 'year' ? s.unlockedYearPdfKeys : [];
+    // The year book belongs to its one year
     const wanted = year || new Date().getFullYear();
-    const bought = s.unlockedYearPdfKeys.some((k) => samePerson(k, profileKey) && (parsePersonKey(k)?.year ?? wanted) === wanted);
-    return { allowed: bought, watermark: false, via: bought ? 'sachet' : 'locked' };
+    if (list.some((k) => samePerson(k, profileKey) && (mode !== 'year' || (parsePersonKey(k)?.year ?? wanted) === wanted))) return { ...OPEN, via: 'sachet' };
+    if (mode === 'short') {
+      const own = panditPassOf(s.passes, 'kundali');
+      if (own) return { ...OPEN, via: 'pandit_pack', brand: true };
+      if (this.isProOrHigher() || this.hasKundaliBook(profileKey)) return OPEN;
+      if (hasLive(s.passes, (g) => g.kind === 'people')) return { ...OPEN, via: 'pass' };
+      return this.hasRewardedPass(adDocKey('short_pdf', profileKey)) ? BY_AD : LOCKED;
+    }
+    return fromPass(findPass(s.passes, { of: 'book', person: profileKey, mode })) ?? LOCKED;
   },
 
-  consumeReferralPdfCredit(profileKey: string): boolean {
-    const s = loadState();
-    if (s.freeFullPdfCredits <= 0) return false;
-    persistState({
-      ...s,
-      freeFullPdfCredits: s.freeFullPdfCredits - 1,
-      unlockedFullPdfKeys: Array.from(new Set([...s.unlockedFullPdfKeys, profileKey])),
-    });
-    return true;
-  },
-
-  canExportMilanPdf(pairKey: string): boolean {
-    if (this.isProOrHigher()) return true;
-    const s = loadState();
-    if (s.kundaliPanditPrintsRemaining > 0) return true;
-    return s.unlockedMilanPdfKeys.includes(pairKey);
-  },
-
-  getMilanPdfAccess(
-    edition: 'grantha_4p' | 'love_2p' | 'summary_1p',
-    pairKey: string
-  ): {
-    allowed: boolean;
-    watermark: boolean;
-    via: 'pro' | 'sachet' | 'rewarded' | 'pandit_pack' | 'locked';
-  } {
-    if (this.isProOrHigher()) {
-      return { allowed: true, watermark: false, via: 'pro' };
-    }
-    const s = loadState();
-    if (s.kundaliPanditPrintsRemaining > 0) {
-      return { allowed: true, watermark: false, via: 'pandit_pack' };
-    }
-    if (s.unlockedMilanPdfKeys.includes(pairKey)) {
-      return { allowed: true, watermark: false, via: 'sachet' };
-    }
-    if (edition === 'love_2p') {
-      if (s.unlockedMilanLoveKeys.includes(pairKey)) {
-        return { allowed: true, watermark: false, via: 'sachet' };
-      }
-      return { allowed: false, watermark: false, via: 'locked' };
-    }
+  getMilanPdfAccess(edition: 'grantha_4p' | 'love_2p' | 'summary_1p', pairKey: string): PdfAccess {
+    if (isAppAllFree()) return OPEN;
+    const pass = fromPass(findPass(loadState().passes, { of: 'match', couple: pairKey }));
+    // The 1-page sheet never takes a place of a pass
     if (edition === 'summary_1p') {
-      if (this.hasRewardedPass('milan_summary_pdf')) {
-        return { allowed: true, watermark: true, via: 'rewarded' };
-      }
-      return { allowed: false, watermark: true, via: 'locked' };
+      if (pass?.brand) return pass;
+      if (this.isProOrHigher() || pass) return { ...OPEN, via: pass ? 'pass' : 'pro' };
+      return this.hasRewardedPass(adDocKey('milan_summary_pdf', pairKey)) ? BY_AD : LOCKED;
     }
-    return { allowed: false, watermark: false, via: 'locked' };
+    return pass ?? LOCKED;
   },
 
-  getWeddingInviteAccess(
-    mode: 'card' | 'video',
-    pairKey?: string
-  ): {
-    allowed: boolean;
-    watermark: boolean;
-    via: 'pro' | 'vip_suite' | 'sachet' | 'credit' | 'locked';
-    creditsRemaining: number;
-  } {
+  /**
+   * The wedding card maker. A photo card opens with one ad (one card, the next after 10 minutes), the card
+   * PDF with any Milan pass, videos and the moving card with the bigger ones, never with an ad.
+   */
+  getWeddingInviteAccess(what: 'card' | 'pdf' | 'video', wedding: string): PdfAccess {
+    if (isAppAllFree()) return OPEN;
+    const passes = loadState().passes;
+    return fromPass(findPass(passes, what === 'video' ? { of: 'video', wedding } : { of: 'card', wedding })) ?? LOCKED;
+  },
+
+  /** Minutes until the next wedding photo card may be opened with an ad; 0: now. */
+  weddingAdWaitMinutes(): number {
+    const until = loadState().rewardedPasses[WEDDING_AD_WAIT] ?? 0;
+    const left = until - Date.now();
+    return left > 0 && left <= WEDDING_AD_GAP_MIN * 60000 ? Math.ceil(left / 60000) : 0;
+  },
+
+  noteWeddingAd() {
+    this.grantRewardedPass(WEDDING_AD_WAIT, WEDDING_AD_GAP_MIN / 60);
+  },
+
+  /** Call after a PDF, card or video was really saved or sent: it takes its place in the pass, once. */
+  takeFromPasses(need: PassNeed) {
+    if (isAppAllFree()) return;
     const s = loadState();
-    const hasVipSuite = Boolean(s.weddingVipPassUntil && s.weddingVipPassUntil > Date.now());
-    const hasVideoAnnual = Boolean(s.royalVideoPassUntil && s.royalVideoPassUntil > Date.now());
-    const hasPosterAnnual = Boolean(s.festivalPosterPassUntil && s.festivalPosterPassUntil > Date.now());
-
-    if (this.isAcharya() || hasVipSuite || hasVideoAnnual) {
-      return { allowed: true, watermark: false, via: hasVipSuite ? 'vip_suite' : 'pro', creditsRemaining: 999 };
-    }
-    if (mode === 'card') {
-      if (this.isProOrHigher() || hasPosterAnnual) {
-        return { allowed: true, watermark: false, via: 'pro', creditsRemaining: 999 };
-      }
-      if (pairKey && s.unlockedWeddingCardKeys?.includes(pairKey)) {
-        return { allowed: true, watermark: false, via: 'sachet', creditsRemaining: 999 };
-      }
-      const photos = this.getPosterStudioQuota().creditsRemaining;
-      if (photos > 0) {
-        return { allowed: true, watermark: false, via: 'credit', creditsRemaining: photos };
-      }
-      return { allowed: false, watermark: true, via: 'locked', creditsRemaining: 0 };
-    }
-
-    const videos = this.getVideoStudioQuota().creditsRemaining;
-    if (videos > 0) {
-      return { allowed: true, watermark: false, via: 'credit', creditsRemaining: videos };
-    }
-    return { allowed: false, watermark: true, via: 'locked', creditsRemaining: 0 };
+    const passes = takeFromPass(s.passes, need);
+    if (passes) persistState({ ...s, passes });
   },
 
+  /** What is left of the running passes of a page, for the user to read. */
+  livePasses(): OwnedPass[] {
+    return loadState().passes.filter((p) => isLive(p));
+  },
+
+  /** Good days for my Rashi: 30 days free, more with one ad. */
   canScanMuhurtaDays(days: number): boolean {
-    if (days <= 7) return true;
-    if (this.isProOrHigher()) return true;
-    const until = loadState().muhurtaUnlockUntil;
-    if (typeof until === 'number' && until > Date.now()) return true;
-    if (days <= 30 && this.hasRewardedPass('muhurta_30d_pass')) return true;
-    return false;
+    return days <= 30 || this.isProOrHigher() || !!panditPassOf(loadState().passes) || this.hasRewardedPass(MUHURTA_LONG_SCAN_AD);
   },
 
+  /** 6 dials are free; one ad opens one more for 24 hours, the Planner pass all. */
   canUseWatchLogo(logoId: string, freeIds: Set<string>): boolean {
-    if (freeIds.has(logoId)) return true;
-    if (this.isProOrHigher()) return true;
-    return this.hasRewardedPass('watch_vip_faces');
+    if (freeIds.has(logoId) || this.isProOrHigher()) return true;
+    return hasLive(loadState().passes, (g) => g.kind === 'planner') || this.hasRewardedPass(adDocKey('watch_dial', logoId));
   },
 
-  getMuhurtaCertificateAccess(certKey: string): {
-    allowed: boolean;
-    watermark: boolean;
-    via: 'pro' | 'sachet' | 'rewarded' | 'pandit_pack' | 'locked';
-  } {
-    if (this.isProOrHigher()) {
-      return { allowed: true, watermark: false, via: 'pro' };
+  /**
+   * PDFs that cost one ad each: the ad opens this one sheet (saving, sending, printing) for a day.
+   * The Muhurta sheet and the Puja card are inside every pandit pass.
+   */
+  getAdPdfAccess(kind: AdPdfKind, doc: string): PdfAccess {
+    if (this.isProOrHigher()) return OPEN;
+    const passes = loadState().passes;
+    if (kind === 'palm') {
+      const pack = findPass(passes, { of: 'palm', doc });
+      if (pack) return { ...OPEN, via: 'pass' };
     }
-    const s = loadState();
-    const until = s.muhurtaUnlockUntil;
-    if (typeof until === 'number' && until > Date.now()) {
-      return { allowed: true, watermark: false, via: 'sachet' };
-    }
-    if (s.kundaliPanditPrintsRemaining > 0) {
-      return { allowed: true, watermark: false, via: 'pandit_pack' };
-    }
-    if (s.unlockedMuhurtaCertKeys?.includes(certKey)) {
-      return { allowed: true, watermark: false, via: 'sachet' };
-    }
-    if (this.hasRewardedPass('muhurta_cert_ad')) {
-      return { allowed: true, watermark: true, via: 'rewarded' };
-    }
-    return { allowed: false, watermark: true, via: 'locked' };
+    if ((kind === 'muhurta' || kind === 'puja') && panditPassOf(passes)) return { ...OPEN, via: 'pandit_pack', brand: true };
+    return this.hasRewardedPass(adDocKey(kind, doc)) ? BY_AD : LOCKED;
   },
 
-  canUseMalaSkin(skinId: string, freeIds: Set<string>): boolean {
-    if (freeIds.has(skinId)) return true;
-    if (this.isProOrHigher()) return true;
-    if (loadState().unlockedJapaSadhana) return true;
-    return this.hasRewardedPass('mala_vip_skins');
+  /** Has this user a pandit pass now (the one of this page, or any)? Then the own name is printed. */
+  hasPanditPass(page?: PassPage): boolean {
+    return isAppAllFree() || !!panditPassOf(loadState().passes, page);
   },
 
-  canUseJapaAudioStudio(): boolean {
-    if (this.isProOrHigher()) return true;
-    if (loadState().unlockedJapaSadhana) return true;
-    return this.hasRewardedPass('mala_audio_studio');
-  },
-
-  canUseUnlimitedAnushthana(): boolean {
-    if (this.isProOrHigher()) return true;
-    if (loadState().unlockedJapaSadhana) return true;
-    return this.hasRewardedPass('mala_anushthana_ad');
-  },
-
-  getJapaCertificateAccess(certKey: string): {
-    allowed: boolean;
-    watermark: boolean;
-    via: 'pro' | 'sachet' | 'rewarded' | 'pandit_pack' | 'locked';
-  } {
-    if (this.isProOrHigher()) {
-      return { allowed: true, watermark: false, via: 'pro' };
-    }
-    const s = loadState();
-    if (s.kundaliPanditPrintsRemaining > 0) {
-      return { allowed: true, watermark: false, via: 'pandit_pack' };
-    }
-    if (s.unlockedJapaCertKeys?.includes(certKey)) {
-      return { allowed: true, watermark: false, via: 'sachet' };
-    }
-    if (this.hasRewardedPass('mala_cert_ad')) {
-      return { allowed: true, watermark: true, via: 'rewarded' };
-    }
-    return { allowed: false, watermark: true, via: 'locked' };
-  },
-
-  canUseDhyanaBreath(programId: string, freeIds: Set<string>): boolean {
-    if (freeIds.has(programId)) return true;
-    if (this.isProOrHigher()) return true;
-    const s = loadState();
-    if (s.unlockedDhyanaPack || s.unlockedGrahaDhyana) return true;
-    return this.hasRewardedPass('dhyana_sleep_24h');
-  },
-
-  canUseDhyanaSound(soundId: string, freeIds: Set<string>): boolean {
-    if (freeIds.has(soundId)) return true;
-    if (this.isProOrHigher()) return true;
-    const s = loadState();
-    if (s.unlockedDhyanaPack) return true;
-    if (soundId.startsWith('graha-') && (s.unlockedGrahaDhyana || this.hasRewardedPass('dhyana_graha_24h'))) return true;
-    return this.hasRewardedPass('dhyana_mixer_24h');
-  },
-
-  canUseDhyanaMixer(): boolean {
-    if (this.isProOrHigher()) return true;
-    if (loadState().unlockedDhyanaPack) return true;
-    return this.hasRewardedPass('dhyana_mixer_24h');
-  },
-
-  canUseDhyanaSleepModes(): boolean {
-    if (this.isProOrHigher()) return true;
-    if (loadState().unlockedDhyanaPack) return true;
-    return this.hasRewardedPass('dhyana_sleep_24h');
-  },
-
-  canUseGrahaDhyana(): boolean {
-    if (this.isProOrHigher()) return true;
-    if (loadState().unlockedGrahaDhyana) return true;
-    return this.hasRewardedPass('dhyana_graha_24h');
-  },
-
-  getDhyanaCertificateAccess(certKey: string): {
-    allowed: boolean;
-    watermark: boolean;
-    via: 'pro' | 'sachet' | 'rewarded' | 'pandit_pack' | 'locked';
-  } {
-    if (this.isProOrHigher()) {
-      return { allowed: true, watermark: false, via: 'pro' };
-    }
-    const s = loadState();
-    if (s.kundaliPanditPrintsRemaining > 0) {
-      return { allowed: true, watermark: false, via: 'pandit_pack' };
-    }
-    if (s.unlockedDhyanaCertKeys?.includes(certKey) || s.unlockedGrahaDhyana) {
-      return { allowed: true, watermark: false, via: 'sachet' };
-    }
-    if (this.hasRewardedPass('dhyana_cert_ad')) {
-      return { allowed: true, watermark: true, via: 'rewarded' };
-    }
-    return { allowed: false, watermark: true, via: 'locked' };
-  },
-
-  canUseDeepPalmInsights(): boolean {
-    if (this.isProOrHigher()) return true;
-    const s = loadState();
-    if (s.unlockedPalmStudio || s.unlockedPalmCoupleKundali) return true;
-    return this.hasRewardedPass('palm_deep_scan_24h');
-  },
-
-  canUsePalmDualAnd3DModes(): boolean {
-    if (this.isProOrHigher()) return true;
-    const s = loadState();
-    if (s.unlockedPalmStudio || s.unlockedPalmCoupleKundali) return true;
-    return this.hasRewardedPass('palm_dual_3d_24h');
-  },
-
-  canUsePalmCoupleOrKundaliSync(): boolean {
-    if (this.isProOrHigher()) return true;
-    if (loadState().unlockedPalmCoupleKundali) return true;
-    return this.hasRewardedPass('palm_couple_ad');
-  },
-
-  getPalmPatrikaAccess(certKey: string): {
-    allowed: boolean;
-    watermark: boolean;
-    via: 'pro' | 'sachet' | 'rewarded' | 'pandit_pack' | 'locked';
-  } {
-    if (this.isProOrHigher()) {
-      return { allowed: true, watermark: false, via: 'pro' };
-    }
-    const s = loadState();
-    if (s.kundaliPanditPrintsRemaining > 0) {
-      return { allowed: true, watermark: false, via: 'pandit_pack' };
-    }
-    if (s.unlockedPalmCertKeys?.includes(certKey) || s.unlockedPalmCoupleKundali) {
-      return { allowed: true, watermark: false, via: 'sachet' };
-    }
-    if (this.hasRewardedPass('palm_patrika_pdf_ad')) {
-      return { allowed: true, watermark: true, via: 'rewarded' };
-    }
-    return { allowed: false, watermark: true, via: 'locked' };
-  },
-
-  getActiveAcharyaBranding(): AcharyaBranding | null {
-    const s = loadState();
-    if (this.isAcharya() && s.acharyaBranding.enabled && brandName(s.acharyaBranding)) {
-      return printedBrand(s.acharyaBranding);
-    }
-    if (
-      s.kundaliPanditPrintsRemaining > 0 &&
-      s.kundaliPanditProfile.enabled &&
-      brandName(s.kundaliPanditProfile)
-    ) {
-      return printedBrand(s.kundaliPanditProfile);
-    }
-    return null;
-  },
-
-  getKundaliPanditQuota(): {
-    remaining: number;
-    total: number;
-    hasUnlimited: boolean;
-    profile: AcharyaBranding;
-  } {
-    const s = loadState();
-    return {
-      remaining: s.kundaliPanditPrintsRemaining,
-      total: s.kundaliPanditPrintsTotal,
-      hasUnlimited: this.isAcharya(),
-      profile: s.kundaliPanditProfile,
-    };
-  },
-
-  updateKundaliPanditProfile(patch: Partial<AcharyaBranding>) {
-    const s = loadState();
-    const safeLogo = patch.logoDataUrl && patch.logoDataUrl.length <= 180000
-      ? patch.logoDataUrl
-      : patch.logoDataUrl === '' ? '' : s.kundaliPanditProfile.logoDataUrl;
-    persistState({
-      ...s,
-      kundaliPanditProfile: {
-        ...s.kundaliPanditProfile,
-        ...patch,
-        logoDataUrl: safeLogo,
-      },
-    });
-  },
-
-  consumeKundaliPanditPrint(): {
-    ok: boolean;
-    remaining: number;
-    total: number;
-    unlimited?: boolean;
-  } {
-    if (this.isAcharya()) {
-      return { ok: true, remaining: 999, total: 999, unlimited: true };
-    }
-    const s = loadState();
-    if (s.kundaliPanditPrintsRemaining <= 0) {
-      return { ok: false, remaining: 0, total: s.kundaliPanditPrintsTotal };
-    }
-    const nextRem = s.kundaliPanditPrintsRemaining - 1;
-    persistState({ ...s, kundaliPanditPrintsRemaining: nextRem });
-    return { ok: true, remaining: nextRem, total: s.kundaliPanditPrintsTotal };
-  },
-
-  grantKundaliPrintPack(sku: KundaliPrintPackSku, orderId: string, channel: string, profileKey?: string) {
-    this.applyVerifiedPlan(sku, orderId, channel, profileKey);
+  /**
+   * The pandit's details for a PDF. For a book or match its own access decides: the last book of a try
+   * pack keeps the name also after the pack is used up.
+   */
+  getActiveAcharyaBranding(page?: PassPage, access?: PdfAccess): AcharyaBranding | null {
+    const brand = loadState().acharyaBranding;
+    if (!brand.enabled || !brandName(brand)) return null;
+    return (access ? isAppAllFree() || !!access.brand : this.hasPanditPass(page)) ? printedBrand(brand) : null;
   },
 
   updateAcharyaBranding(patch: Partial<AcharyaBranding>) {
@@ -1063,17 +704,11 @@ export const entitlementService = {
   },
 
   // ---- FAMILY / CLIENT KUNDALI VAULT ----
-  getVaultLimit(): number {
-    return VAULT_LIMITS[isAppAllFree() ? 'acharya' : this.getActiveTier()];
-  },
-
   saveVaultProfile(profile: Omit<VaultKundaliProfile, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): {
     ok: boolean;
-    reason?: 'quota_exceeded';
     profile?: VaultKundaliProfile;
   } {
     const s = loadState();
-    const limit = this.getVaultLimit();
     const now = new Date().toISOString();
     const safePhoto =
       profile.photoDataUrl && profile.photoDataUrl.length <= 180000
@@ -1097,10 +732,6 @@ export const entitlementService = {
       return { ok: true, profile: updated };
     }
 
-    if (s.vault.length >= limit) {
-      return { ok: false, reason: 'quota_exceeded' };
-    }
-
     const created: VaultKundaliProfile = {
       ...profile,
       photoDataUrl: safePhoto,
@@ -1117,64 +748,67 @@ export const entitlementService = {
     persistState({ ...s, vault: s.vault.filter(v => v.id !== id) });
   },
 
-  // ---- REFERRAL TRACKER (3 Friends -> 1 Free 29p Full Life PDF Credit) ----
-  recordReferralInvite(): { count: number; earnedCredit: boolean } {
-    const s = loadState();
-    const nextCount = s.account.referralCount + 1;
-    const earnedCredit = nextCount > 0 && nextCount % 3 === 0;
-    persistState({
-      ...s,
-      account: { ...s.account, referralCount: nextCount },
-      freeFullPdfCredits: earnedCredit ? s.freeFullPdfCredits + 1 : s.freeFullPdfCredits,
-    });
-    return { count: nextCount, earnedCredit };
-  },
-
-  // ---- PURCHASE FLOW (Guest browses free -> Verified Account Capture Gate -> Checkout) ----
+  // ---- PURCHASE FLOW (Google Play asks who pays; the app itself wants no name, mail or phone) ----
   async purchasePlan(sku: PlanSku, profileKey?: string): Promise<BillingCheckoutResult> {
     const plan = getPlanBySku(sku);
-    if (!plan) return { success: false, channel: 'sandbox_preview', message: 'Unknown plan SKU' };
-    // Never take money for a book, match PDF or certificate without knowing whose it is
-    if (!planFitsKey(sku, profileKey)) {
-      return { success: false, channel: 'sandbox_preview', message: 'Open the Kundali, match or certificate first, then buy it there. No money was taken.' };
-    }
-    if (
-      !this.hasVerifiedPaidProfile() &&
-      typeof window !== 'undefined' &&
-      typeof document !== 'undefined' &&
-      activeAccountCaptureHandler
-    ) {
-      const captured = await activeAccountCaptureHandler(plan);
-      if (!captured || !this.hasVerifiedPaidProfile()) {
-        return {
-          success: false,
-          cancelled: true,
-          channel: 'sandbox_preview',
-          message: 'Account details required for paid plans',
-        };
-      }
-    }
+    if (!plan) return { success: false, channel: 'sandbox_preview', reason: 'failed' };
+    // Never take money for a book without knowing whose it is
+    if (!planFitsKey(sku, profileKey)) return { success: false, channel: 'sandbox_preview', reason: 'no_person' };
+    // Kept until the purchase is done: a payment that is confirmed later still finds its person
+    notePending({ sku, profileKey });
     const s = loadState();
-    const res = await executeCheckout({
-      plan,
-      currency: s.currency,
-      userId: s.account.uid,
-      userEmail: s.account.email,
-      userName: s.account.displayName,
-      profileKey,
-    });
-    if (!res.success) return res;
-
-    this.applyVerifiedPlan(sku, res.orderId || `ORD-${Date.now()}`, res.channel, profileKey);
+    const res = await executeCheckout({ plan, userId: s.account.uid, profileKey });
+    if (!res.success) {
+      if (res.reason !== 'pending') notePending(null, sku);
+      return res;
+    }
+    const token = res.receiptToken;
+    if (!token || !s.orders.some((o) => o.token === token)) {
+      this.applyVerifiedPlan(sku, res.orderId || `ORD-${Date.now()}`, res.channel, profileKey, { token });
+    }
+    if (token) void finishPurchase(token, !keepsAtPlay(sku));
+    notePending(null, sku);
     return res;
   },
 
-  applyVerifiedPlan(sku: PlanSku, orderId: string, channel: string, profileKey?: string) {
+  /**
+   * Purchases Google Play knows and this phone does not: paid while the app was closed, confirmed late, or
+   * made before the app was installed anew. A pass comes back with its first day; what is over is handed
+   * back to Play, so it can be bought again. Returns how many came back.
+   */
+  async restoreFromPlay(): Promise<{ reached: boolean; restored: PlanSku[] }> {
+    const list = await queryPlayPurchases();
+    if (!list) return { reached: false, restored: [] };
+    const restored: PlanSku[] = [];
+    for (const p of list) {
+      const plan = findPlanByPlayProductId(p.productId);
+      if (!plan) continue;
+      const keeps = keepsAtPlay(plan.sku);
+      const over = keeps && plan.durationDays !== null && p.time > 0 && p.time + plan.durationDays * 86400 * 1000 <= Date.now();
+      if (over) {
+        // Bought again in time, the days that were left still run on this phone
+        void finishPurchase(p.token, true);
+        continue;
+      }
+      if (!loadState().orders.some((o) => o.token === p.token)) {
+        const who = pendingFor(plan.sku);
+        if (!planFitsKey(plan.sku, who)) continue; // asked again on the page of the person
+        this.applyVerifiedPlan(plan.sku, p.orderId || `RESTORE-${Date.now()}`, 'android_play_billing', who, { token: p.token, from: keeps ? p.time : undefined });
+        restored.push(plan.sku);
+        notePending(null, plan.sku);
+      }
+      void finishPurchase(p.token, !keeps);
+    }
+    return { reached: true, restored };
+  },
+
+  applyVerifiedPlan(sku: PlanSku, orderId: string, channel: string, profileKey?: string, play: { token?: string; from?: number } = {}) {
     const plan = getPlanBySku(sku);
     if (!plan) return;
     const s = loadState();
-    const now = Date.now();
-    const amountLabel = s.currency === 'USD' ? `$${plan.priceUsd.toFixed(2)}` : `₹${plan.priceInr}`;
+    // A pass that comes back from Google Play began on the day it was bought
+    const now = play.from && play.from < Date.now() ? play.from : Date.now();
+    const amountLabel = formatPlanPrice(plan);
     const order: OrderRecord = {
       orderId,
       sku,
@@ -1182,27 +816,21 @@ export const entitlementService = {
       amountLabel,
       purchasedAt: new Date().toISOString(),
       profileKey,
+      token: play.token,
     };
 
     const next: CommerceState = {
       ...s,
-      orders: [order, ...s.orders].slice(0, 50),
+      orders: [order, ...s.orders].slice(0, 200),
     };
 
-    if (sku === 'pro_monthly' || sku === 'pro_quarterly' || sku === 'pro_annual') {
-      const days = plan.durationDays || 30;
-      const base = next.tier === 'pro' && next.tierExpiresAt && next.tierExpiresAt > now ? next.tierExpiresAt : now;
-      next.tier = next.tier === 'acharya' ? 'acharya' : 'pro';
-      next.tierExpiresAt = base + days * 86400 * 1000;
-    } else if (sku === 'founder_lifetime') {
-      next.tier = next.tier === 'acharya' ? 'acharya' : 'pro';
-      next.isLifetime = true;
-      next.tierExpiresAt = null;
-    } else if (sku === 'acharya_monthly' || sku === 'acharya_annual') {
-      const days = plan.durationDays || 30;
-      const base = next.tier === 'acharya' && next.tierExpiresAt && next.tierExpiresAt > now ? next.tierExpiresAt : now;
-      next.tier = 'acharya';
-      next.tierExpiresAt = base + days * 86400 * 1000;
+    if (isPassSku(sku)) {
+      next.passes = addPass(next.passes.filter((p) => isLive(p)), sku, now);
+      if (isProSku(sku)) {
+        const base = Math.max(now, next.tier === 'pro' ? next.tierExpiresAt ?? 0 : 0);
+        next.tier = 'pro';
+        next.tierExpiresAt = base + (plan.durationDays ?? 0) * 86400 * 1000;
+      }
     } else if (KUNDALI_BOOK_SKUS.includes(sku)) {
       if (profileKey) {
         const who = personOnly(profileKey);
@@ -1211,58 +839,7 @@ export const entitlementService = {
         if (sku !== 'pdf_year_365' && sku !== 'pdf_maha_199') next.unlockedFullPdfKeys = add(next.unlockedFullPdfKeys, who);
         if (sku !== 'pdf_full_life' && sku !== 'pdf_maha_199') next.unlockedYearPdfKeys = add(next.unlockedYearPdfKeys, `${who}|${year}`);
         if (sku === 'pdf_maha_199' || sku === 'pdf_three_299') next.unlockedMahaPdfKeys = add(next.unlockedMahaPdfKeys, who);
-      } else if (sku === 'pdf_full_life') {
-        next.freeFullPdfCredits += 1;
       }
-    } else if (sku === 'pdf_milan_3p') {
-      if (profileKey) {
-        next.unlockedMilanPdfKeys = Array.from(new Set([...next.unlockedMilanPdfKeys, profileKey]));
-      }
-    } else if (sku === 'milan_love_cert_29') {
-      if (profileKey) {
-        next.unlockedMilanLoveKeys = Array.from(new Set([...next.unlockedMilanLoveKeys, profileKey]));
-      }
-    } else if (sku === 'wedding_cards_pack_29') {
-      if (profileKey) {
-        next.unlockedWeddingCardKeys = Array.from(new Set([...next.unlockedWeddingCardKeys, profileKey]));
-      }
-      next.posterStudioCredits = Math.max(0, next.posterStudioCredits) + 10;
-    } else if (sku === 'wedding_vip_suite_99') {
-      const days = plan.durationDays || 180;
-      const base = next.weddingVipPassUntil && next.weddingVipPassUntil > now ? next.weddingVipPassUntil : now;
-      next.weddingVipPassUntil = base + days * 86400 * 1000;
-      if (profileKey) {
-        next.unlockedWeddingCardKeys = Array.from(new Set([...next.unlockedWeddingCardKeys, profileKey]));
-      }
-    } else if (sku === 'muhurta_cert_19') {
-      if (profileKey) {
-        next.unlockedMuhurtaCertKeys = Array.from(new Set([...next.unlockedMuhurtaCertKeys, profileKey]));
-      }
-    } else if (sku === 'japa_cert_19') {
-      if (profileKey) {
-        next.unlockedJapaCertKeys = Array.from(new Set([...next.unlockedJapaCertKeys, profileKey]));
-      }
-    } else if (sku === 'japa_sadhana_29') {
-      next.unlockedJapaSadhana = true;
-    } else if (sku === 'dhyana_cert_19') {
-      if (profileKey) {
-        next.unlockedDhyanaCertKeys = Array.from(new Set([...next.unlockedDhyanaCertKeys, profileKey]));
-      }
-    } else if (sku === 'dhyana_pack_29') {
-      next.unlockedDhyanaPack = true;
-    } else if (sku === 'graha_dhyana_49') {
-      next.unlockedGrahaDhyana = true;
-    } else if (sku === 'palm_cert_19') {
-      if (profileKey) {
-        next.unlockedPalmCertKeys = Array.from(new Set([...next.unlockedPalmCertKeys, profileKey]));
-      }
-    } else if (sku === 'palm_studio_29') {
-      next.unlockedPalmStudio = true;
-    } else if (sku === 'palm_couple_kundali_49') {
-      next.unlockedPalmCoupleKundali = true;
-    } else if (sku === 'muhurta_pack') {
-      const base = next.muhurtaUnlockUntil && next.muhurtaUnlockUntil > now ? next.muhurtaUnlockUntil : now;
-      next.muhurtaUnlockUntil = base + 180 * 86400 * 1000;
     } else if (sku === 'calendar_print_personal_5') {
       next.calendarPersonalPrintsRemaining += 5;
       next.calendarPersonalPrintsTotal += 5;
@@ -1278,22 +855,6 @@ export const entitlementService = {
       const days = plan.durationDays || STATUS_VALID_DAYS;
       const base = next.statusVipPassUntil && next.statusVipPassUntil > now ? next.statusVipPassUntil : now;
       next.statusVipPassUntil = base + days * 86400 * 1000;
-    } else if (sku === 'royal_video_annual_501') {
-      const base = next.royalVideoPassUntil && next.royalVideoPassUntil > now ? next.royalVideoPassUntil : now;
-      next.royalVideoPassUntil = base + 365 * 86400 * 1000;
-    } else if (sku === 'family_tithi_sheet_29') {
-      next.unlockedFamilyTithiSheet = true;
-    } else if (sku === 'kundali_short_pdf_29') {
-      if (profileKey) {
-        next.unlockedShortPdfKeys = Array.from(new Set([...next.unlockedShortPdfKeys, profileKey]));
-      }
-    } else if (sku === 'kundali_pandit_print_5') {
-      next.kundaliPanditPrintsRemaining += 5;
-      next.kundaliPanditPrintsTotal += 5;
-      next.kundaliPanditProfile = {
-        ...next.kundaliPanditProfile,
-        enabled: true,
-      };
     }
 
     persistState(next);
@@ -1313,24 +874,12 @@ export const entitlementService = {
       personalTotal: s.calendarPersonalPrintsTotal,
       businessRemaining: s.calendarBusinessPrintsRemaining,
       businessTotal: s.calendarBusinessPrintsTotal,
-      hasUnlimitedBusiness: this.isAcharya(),
+      hasUnlimitedBusiness: isAppAllFree(),
     };
   },
 
   grantCalendarPrintPack(sku: CalendarPrintPackSku, orderId: string, channel: string) {
     this.applyVerifiedPlan(sku, orderId, channel);
-  },
-
-  /**
-   * Grants +1 free single-month personal trial print credit after watching an opt-in Rewarded Video Ad.
-   */
-  grantRewardedTrialCalendarPrint() {
-    const s = loadState();
-    persistState({
-      ...s,
-      calendarPersonalPrintsRemaining: s.calendarPersonalPrintsRemaining + 1,
-      calendarPersonalPrintsTotal: s.calendarPersonalPrintsTotal + 1,
-    });
   },
 
   getPosterStudioQuota(): {
@@ -1343,9 +892,7 @@ export const entitlementService = {
     const now = Date.now();
     const hasUnlimited =
       this.isProOrHigher() ||
-      this.hasStatusVipPass() ||
-      Boolean(s.royalVideoPassUntil && s.royalVideoPassUntil > now) ||
-      Boolean(s.festivalPosterPassUntil && s.festivalPosterPassUntil > now);
+      this.hasStatusVipPass();
     const creditsRemaining = Math.max(0, s.posterStudioCredits || 0) + shubhPackLeft(s, now).poster;
     return {
       hasUnlimited,
@@ -1385,10 +932,6 @@ export const entitlementService = {
     return { ok: false, unlimited: false, remaining: 0 };
   },
 
-  hasFestivalPosterPass(): boolean {
-    return this.getPosterStudioQuota().canExport;
-  },
-
   getVideoStudioQuota(): {
     hasUnlimited: boolean;
     creditsRemaining: number;
@@ -1397,8 +940,7 @@ export const entitlementService = {
     const s = loadState();
     const hasUnlimited =
       this.isProOrHigher() ||
-      this.hasStatusVipPass() ||
-      Boolean(s.royalVideoPassUntil && s.royalVideoPassUntil > Date.now());
+      this.hasStatusVipPass();
     const creditsRemaining = Math.max(0, s.videoStudioCredits || 0) + shubhPackLeft(s).video;
     return {
       hasUnlimited,
@@ -1436,10 +978,6 @@ export const entitlementService = {
     return { ok: false, unlimited: false, remaining: 0 };
   },
 
-  hasRoyalVideoPass(): boolean {
-    return this.getVideoStudioQuota().canExport;
-  },
-
   /** Epoch ms when the Shubh Pack ends, or null when nothing of it is left. */
   getShubhPackUntil(): number | null {
     const left = shubhPackLeft(loadState());
@@ -1452,27 +990,15 @@ export const entitlementService = {
     return typeof until === 'number' && until > Date.now();
   },
 
+  /** Shop name and number on a greeting: only with VIP or PRO (owner, 23 Dec 2026). */
+  canPrintShopOnGreeting(): boolean {
+    return this.isProOrHigher() || this.hasStatusVipPass();
+  },
+
   /** Epoch ms when Status VIP ends, or null when it is not active. */
   getStatusVipUntil(): number | null {
     const until = loadState().statusVipPassUntil;
     return typeof until === 'number' && until > Date.now() ? until : null;
-  },
-
-  hasFamilyTithiSheetPass(): boolean {
-    if (this.isProOrHigher()) return true;
-    const s = loadState();
-    if (s.unlockedFamilyTithiSheet) return true;
-    return this.hasRewardedPass('family_tithi_sheet_pdf');
-  },
-
-  /**
-   * Panchang book PDF (Panji page). Reading the book on screen is always free;
-   * saving / sharing it as PDF needs PRO or one rewarded ad (24-hour pass), like the other PDFs.
-   */
-  getPanchangBookPdfAccess(): { allowed: boolean; via: 'pro' | 'rewarded' | 'locked' } {
-    if (this.isProOrHigher()) return { allowed: true, via: 'pro' };
-    if (this.hasRewardedPass(PANCHANG_BOOK_PDF_PASS)) return { allowed: true, via: 'rewarded' };
-    return { allowed: false, via: 'locked' };
   },
 
   /**
@@ -1520,7 +1046,7 @@ export const entitlementService = {
     unlimited?: boolean;
     reason?: 'limit_reached';
   } {
-    if (this.isAcharya()) {
+    if (isAppAllFree()) {
       return { ok: true, remaining: 999, total: 999, unlimited: true };
     }
     const s = loadState();
@@ -1593,3 +1119,5 @@ export const entitlementService = {
     persistState(defaultState());
   },
 };
+
+setTokenCheck((token) => loadState().orders.some((o) => o.token === token));

@@ -30,6 +30,7 @@ import { OCCASIONS, type VivahOccasion } from '../../core/wedding/vivahInvite';
 import { VIVAH_LOOKS } from '../../core/wedding/vivahLooks';
 import { DEFAULT_MILAN_LOOK, type MilanLook } from '../../core/milan/milanLook';
 import type { DoshaCheck } from '../../types/milan';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { MilanLookSwitch } from './MilanLooks';
 import { MilanHero, MilanHubTiles, MilanLookPage, type MilanHeroData } from './MilanPhoneParts';
 import { MILAN_HUBS, type MilanHubId, type MilanToolId } from './milanHubs';
@@ -438,6 +439,7 @@ export const MilanPhoneHome: React.FC<MilanPhoneHomeProps> = (p) => {
 
           <SavedCouples language={language} formatNumber={formatNumber} saved={p.saved} onOpen={p.onOpenSaved} onRemove={p.onRemoveSaved} />
           <MilanLookSwitch look={look} onChange={p.onLook} />
+          {!p.isSample && <SmartBannerAd page="milan" place="result" />}
         </div>
       </div>
     </MilanLookPage>

@@ -81,6 +81,7 @@ import { DetailScreen } from '../ui/DetailScreen';
 import { ToolArt } from './look/ToolArt';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { loadLastKundali, saveLastKundali } from '../../core/jataka/lastKundali';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { BookWall, LockCard, ToolLockProvider } from '../commerce/ToolLock';
 import { triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { localizeGeoText } from '../../core/geo/indiaOfflineSearch';
@@ -520,7 +521,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   };
 
   const handleSaveToVault = () => {
-    const res = entitlementService.saveVaultProfile({
+    entitlementService.saveVaultProfile({
       nativeName: nativeName.trim() || (language === 'or' ? 'ଜାତକ' : language === 'hi' ? 'जातक' : 'Native'),
       dob: effectiveBirthDateStr,
       tob: birthTimeStr,
@@ -534,27 +535,14 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       birthClock: selectedLocation.birthClock,
       photoDataUrl: nativePhotoUrl || undefined,
     });
-    if (res.ok) {
-      setVaultToast(
-        language === 'or'
-          ? 'କୁଣ୍ଡଳୀ ଭଲ୍ଟରେ ସେଭ୍ ହେଲା!'
-          : language === 'hi'
-          ? 'कुण्डली वॉल्ट में सहेजी गई!'
-          : 'Saved to Family Vault!'
-      );
-      setTimeout(() => setVaultToast(''), 3000);
-    } else {
-      entitlementService.openModal({
-        tab: 'plans',
-        focusSku: 'pro_annual',
-        reason:
-          language === 'or'
-            ? 'ମାଗଣା ପ୍ଲାନ୍ ରେ ୧ଟି କୁଣ୍ଡଳୀ ସୀମା ପୂର୍ଣ୍ଣ ହେଲା — PRO ରେ ୧୫ଟି ପରିବାର କୁଣ୍ଡଳୀ ସେଭ୍ କରନ୍ତୁ।'
-            : language === 'hi'
-            ? 'फ्री प्लान की १ कुण्डली सीमा पूर्ण हो गई — PRO में १५ पारिवारिक कुण्डलियाँ सहेजें।'
-            : 'Free plan 1-profile limit reached — upgrade to PRO to store 15 family charts in your vault.',
-      });
-    }
+    setVaultToast(
+      language === 'or'
+        ? 'କୁଣ୍ଡଳୀ ଭଲ୍ଟରେ ସେଭ୍ ହେଲା!'
+        : language === 'hi'
+        ? 'कुण्डली वॉल्ट में सहेजी गई!'
+        : 'Saved to Family Vault!'
+    );
+    setTimeout(() => setVaultToast(''), 3000);
   };
 
   const pillBirthDateLabel = useMemo(() => {
@@ -1336,14 +1324,17 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
 
       {/* Tab: 365-Day Yearly Forecast (every single day) */}
       {tab === 'yearly' && (
-        <YearlyForecastView
-          chartData={chartData}
-          onExportYearPdf={(yr) => {
-            setPrintMode('year');
-            setPrintYear(yr);
-            setIsPrintPreviewOpen(true);
-          }}
-        />
+        <>
+          <YearlyForecastView
+            chartData={chartData}
+            onExportYearPdf={(yr) => {
+              setPrintMode('year');
+              setPrintYear(yr);
+              setIsPrintPreviewOpen(true);
+            }}
+          />
+          <SmartBannerAd page="jataka" place="varsh" />
+        </>
       )}
 
       {/* Tab: Advance Charts & Graphs */}

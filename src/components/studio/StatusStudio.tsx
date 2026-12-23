@@ -117,6 +117,11 @@ interface SavedPosterProfile {
 const POSTER_PROFILE_KEY = 'divyajyoti_poster_profile_v1';
 const POSTER_SHAPE_KEY = 'divyajyoti_poster_shape_v1';
 
+/** Odia and Hindi digits as plain ones. */
+const digitsOf = (s: string) => s.replace(/[\u0966-\u096f]/g, (d) => String(d.charCodeAt(0) - 0x0966)).replace(/[\u0b66-\u0b6f]/g, (d) => String(d.charCodeAt(0) - 0x0b66));
+/** A line without its phone number. */
+const withoutNumber = (s: string) => digitsOf(s).replace(/\+?(?:\d[\s-]*){8,}/g, '').trim();
+
 function loadPosterProfile(): SavedPosterProfile {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
@@ -256,7 +261,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const priceForSku = (sku: PlanSku) => {
     const plan = getPlanBySku(sku);
-    return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
+    return plan ? formatNumber(formatPlanPrice(plan)) : '';
   };
 
   // ── Daily Gita verse for the selected date (or the verse shown on the hero) ──
@@ -429,9 +434,15 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   /** A card for a couple, or for someone who is gone, says nothing without the names. */
   const namesMissing =
     (activeMeta.needsCouple && (!partnerOneName.trim() || !partnerTwoName.trim())) || (occasion === 'shraddhanjali' && !recipientName.trim());
+  /** The shop design or a phone number on the picture: that is an advert, only for VIP and PRO. */
+  const shopCard =
+    (!isVideoMode && posterLayout === 'shop') || /(?:\d[\s-]*){8,}/.test(digitsOf(`${posterProfile.senderName} ${posterProfile.senderSubtitle}`));
+  const shopLocked = shopCard && !entitlementService.canPrintShopOnGreeting();
   const isCustomOrPremiumCreation = isVideoMode || occasion !== 'panchang' || isPremiumDesign || hasPersonalTouch;
-  const needsStudioUnlock = isCustomOrPremiumCreation && !activeQuota.canExport;
-  const unlockReason: StatusUnlockReason = isPremiumDesign
+  const needsStudioUnlock = isCustomOrPremiumCreation && (shopLocked || !activeQuota.canExport);
+  const unlockReason: StatusUnlockReason = shopLocked
+    ? 'shop'
+    : isPremiumDesign
     ? 'premium_design'
     : isVideoMode
     ? 'video'
@@ -928,7 +939,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const canExportPoster = (): boolean => {
     if (!namesReady()) return false;
     if (!isCustomOrPremiumCreation) return true;
-    if (!entitlementService.getPosterStudioQuota().canExport) {
+    if (shopLocked || !entitlementService.getPosterStudioQuota().canExport) {
       openUnlockSheet();
       return false;
     }
@@ -937,7 +948,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
 
   const canExportVideo = (): boolean => {
     if (!namesReady()) return false;
-    if (!entitlementService.getVideoStudioQuota().canExport) {
+    if (shopLocked || !entitlementService.getVideoStudioQuota().canExport) {
       openUnlockSheet();
       return false;
     }
@@ -1203,7 +1214,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
           : L('ଅସୀମିତ', 'असीमित', 'Unlimited'),
       };
     }
-    if (activeQuota.creditsRemaining > 0) {
+    if (activeQuota.creditsRemaining > 0 && !shopLocked) {
       const n = formatNumber(activeQuota.creditsRemaining);
       return {
         tone: 'info' as const,
@@ -2143,7 +2154,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                 <button
                   type="button"
                   data-testid="poster-ad-unlock-btn"
-                  onClick={() => setAdModalOpen(true)}
+                  onClick={() => (shopLocked ? openUnlockSheet() : setAdModalOpen(true))}
                   className="min-h-[3rem] rounded-xl bg-dj-surface border border-dj-line px-2 text-[0.8125rem] font-semibold text-dj-text inline-flex flex-col items-center justify-center cursor-pointer active:scale-95"
                 >
                   <PlayCircle className="w-4 h-4 text-dj-good" />
@@ -2153,7 +2164,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   type="button"
                   data-testid="poster-buy-pack-btn"
                   disabled={buyBusy !== 'none'}
-                  onClick={() => void handleBuy('status_pack_21')}
+                  onClick={() => (shopLocked ? openUnlockSheet() : void handleBuy('status_pack_21'))}
                   className="min-h-[3rem] rounded-xl bg-dj-surface border border-dj-line px-2 text-[0.8125rem] font-semibold text-dj-text inline-flex flex-col items-center justify-center cursor-pointer active:scale-95 disabled:opacity-60"
                 >
                   <span>{buyBusy === 'status_pack_21' ? '…' : priceForSku('status_pack_21')}</span>
@@ -2336,6 +2347,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         videoCredits={videoQuota.creditsRemaining}
         packUntil={entitlementService.getShubhPackUntil()}
         onClose={() => setUnlockSheetOpen(false)}
+        onWithoutShop={() => {
+          updatePosterProfile({ senderName: withoutNumber(posterProfile.senderName), senderSubtitle: withoutNumber(posterProfile.senderSubtitle) });
+          if (posterLayout === 'shop') setPosterLayout('bold');
+          setUnlockSheetOpen(false);
+        }}
         onWatchAd={() => {
           setUnlockSheetOpen(false);
           setAdModalOpen(true);
@@ -2343,7 +2359,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         onBuy={(sku) => void handleBuy(sku)}
         onOpenProPlans={() => {
           setUnlockSheetOpen(false);
-          entitlementService.openModal({ tab: 'plans' });
+          entitlementService.openModal({ tab: 'plans', focusSku: 'pro_12m_999' });
         }}
       />
 

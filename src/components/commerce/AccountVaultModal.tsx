@@ -6,21 +6,20 @@ import { Award, BookOpen, Check, Crown, Gift, ReceiptText, RotateCcw, Search, Sh
 import { useI18n } from '../../localization/i18n';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
-import { detectBillingChannel, hasProductionBillingConfigured, PURCHASE_NOT_READY, testPurchasesAllowed } from '../../core/commerce/billingBridge';
+import { detectBillingChannel, hasProductionBillingConfigured, PURCHASE_FAILED, testPurchasesAllowed } from '../../core/commerce/billingBridge';
 import { entitlementService, type CommerceModalTab, type OpenCommerceModalDetail, type VaultKundaliProfile } from '../../core/commerce/entitlementService';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
-import { CERT_SKUS, COUPLE_SKUS, KUNDALI_BOOK_SKUS, parsePersonKey, personOnly, planFitsKey } from '../../core/commerce/toolLocks';
+import { isPairKey, KUNDALI_BOOK_SKUS, parsePersonKey, personOnly, planFitsKey } from '../../core/commerce/toolLocks';
 import {
-  COMMERCIAL_PLANS,
-  findPlanByPlayProductId,
   formatPlanPrice,
-  NOT_ON_SALE,
   getAllBillingPlans,
   getPlanBySku,
   type CommercialPlan,
   type PlanCategory,
   type PlanSku,
 } from '../../core/commerce/plans';
+import { FAMILY_PACK_PLANS, MILAN_PASS_PLANS, PALM_PACK_PLANS, PANDIT_PLANS, PLANNER_PASS_PLANS, PRO_PLANS } from '../../core/commerce/passPlans';
+import { PASS_RULES, type OwnedPass } from '../../core/commerce/passes';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { dateKey, longDate } from '../../core/daily/dailyCommon';
 import { useBackToClose } from '../../core/ui/useBackToClose';
@@ -100,8 +99,6 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
   if (typeof document === 'undefined') return null;
 
   const allFree = isAppAllFree();
-  const tier = entitlementService.getActiveTier();
-  const limit = entitlementService.getVaultLimit();
 
   // Whose book is being bought (the Kundali page sends the key); a couple's key never buys a Kundali book
   const person = parsePersonKey(profileKey);
@@ -113,65 +110,76 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
     try {
       const res = await entitlementService.purchasePlan(plan.sku, planFitsKey(plan.sku, buyKey) ? buyKey : undefined);
       if (res.success) setToast(L(`ଖୋଲିଗଲା: ${plan.title.or}`, `खुल गया: ${plan.title.hi}`, `Unlocked: ${plan.title.en}`));
-      else if (!res.cancelled && res.message === PURCHASE_NOT_READY.en) setToast(PURCHASE_NOT_READY[language]);
-      else if (!res.cancelled && res.message) setToast(res.message);
+      else if (!res.cancelled) setToast(PURCHASE_FAILED[res.reason ?? 'failed'][language]);
     } finally {
       setBusySku(null);
     }
   };
 
   const restore = async () => {
-    const play = window.DivyaJyotiPlayBilling;
-    if (!play?.restorePurchases) {
+    if (detectBillingChannel() !== 'android_play_billing') {
       setToast(L('ଏହା କେବଳ Google Play ର Android ଆପରେ ଚାଲେ।', 'यह केवल Google Play के Android ऐप में चलता है।', 'This works only in the Android app from Google Play.'));
       return;
     }
-    try {
-      const res = await play.restorePurchases();
-      for (const pid of res.productIds) {
-        const plan = findPlanByPlayProductId(pid);
-        if (plan) entitlementService.applyVerifiedPlan(plan.sku, `RESTORE-${Date.now()}`, 'android_play_billing');
-      }
-      setToast(
-        res.productIds.length
-          ? L('ଆପଣଙ୍କ Google Play କ୍ରୟ ଫେରିଆସିଲା।', 'आपकी Google Play की ख़रीद वापस आ गई।', 'Your Google Play purchases are back.')
-          : L('ଏହି Google ଖାତାରେ କୌଣସି ଚାଲୁ କ୍ରୟ ମିଳିଲା ନାହିଁ।', 'इस Google खाते में कोई चालू ख़रीद नहीं मिली।', 'No active purchase was found in this Google account.'),
-      );
-    } catch {
-      setToast(L('Google Play ସହ ଯୋଗାଯୋଗ ହେଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'Google Play से बात नहीं हो पाई। फिर कोशिश करें।', 'Google Play could not be reached. Please try again.'));
-    }
+    const res = await entitlementService.restoreFromPlay();
+    setToast(
+      !res.reached
+        ? L('Google Play ସହ ଯୋଗାଯୋଗ ହେଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'Google Play से बात नहीं हो पाई। फिर कोशिश करें।', 'Google Play could not be reached. Please try again.')
+        : res.restored.length
+          ? `${L('ଫେରିଆସିଲା', 'वापस आ गया', 'Back again')}: ${res.restored.map((sku) => getPlanBySku(sku)?.title[language] ?? sku).join(', ')}`
+          : L('ଏହି Google ଖାତାରେ ଆଉ କୌଣସି ଚାଲୁ ପାସ୍ ନାହିଁ।', 'इस Google खाते में और कोई चालू पास नहीं है।', 'There is no other running pass in this Google account.'),
+    );
   };
 
-  const invite = async () => {
-    const sent = await tellFriend(
+  const invite = () =>
+    tellFriend(
       L(
         `ଦିବ୍ୟଜ୍ୟୋତି ଆପ୍: ପାଞ୍ଜି, କ୍ୟାଲେଣ୍ଡର, କୁଣ୍ଡଳୀ ଓ ଯୋଟକ ମେଳକ, ନିଜ ଭାଷାରେ।\n${APP_PLAY_STORE_URL}`,
         `दिव्यज्योति ऐप: पंचांग, कैलेंडर, कुण्डली और मिलान, अपनी भाषा में।\n${APP_PLAY_STORE_URL}`,
         `The DivyaJyoti app: Panchang, calendar, Kundali and matching in your own language.\n${APP_PLAY_STORE_URL}`,
       ),
     );
-    if (!sent) return;
-    const res = entitlementService.recordReferralInvite();
-    if (res.earnedCredit && !allFree) setToast(L('ଧନ୍ୟବାଦ! ଗୋଟିଏ ପୂରା କୁଣ୍ଡଳୀ PDF ମାଗଣା ମିଳିଲା।', 'धन्यवाद! एक पूरी कुण्डली PDF मुफ़्त मिली।', 'Thank you! One full Kundali PDF is yours for free.'));
-  };
 
   const q = query.trim().toLowerCase();
   const saved = state.vault.filter(
     (v) => !q || [v.nativeName, getLocalizedNativeName(v.nativeName, language), v.locName, v.relation || ''].some((x) => x.toLowerCase().includes(q)),
   );
   const bySku = (skus: readonly PlanSku[]) => skus.map((sku) => getPlanBySku(sku)).filter((p): p is CommercialPlan => !!p);
-  // An item that belongs to one person or couple is offered only where that person or couple is known:
-  // bought from the bare list it could be given to nobody.
-  const plans =
-    category !== 'sachet'
-      ? COMMERCIAL_PLANS.filter((p) => p.category === category && !NOT_ON_SALE.has(p.sku))
-      : person
-        ? bySku(KUNDALI_BOOK_SKUS)
-        : focusSku && profileKey && COUPLE_SKUS.includes(focusSku)
-          ? bySku(COUPLE_SKUS)
-          : focusSku && profileKey && CERT_SKUS.includes(focusSku)
-            ? bySku([focusSku])
-            : getAllBillingPlans().filter((p) => p.category === 'sachet' && !NOT_ON_SALE.has(p.sku) && planFitsKey(p.sku, undefined));
+  // A book belongs to one person and is offered only where that person is known: bought from the bare list
+  // it could be given to nobody.
+  const passGroups: { id: string; name: string; plans: readonly CommercialPlan[] }[] = [
+    { id: 'milan', name: L('ଯୋଟକ ମେଳକ', 'कुण्डली मिलान', 'Marriage Match'), plans: MILAN_PASS_PLANS },
+    { id: 'family', name: L('ପରିବାରର କୁଣ୍ଡଳୀ ପୁସ୍ତକ', 'परिवार की कुण्डली किताबें', 'Kundali books for the family'), plans: FAMILY_PACK_PLANS },
+    { id: 'planner', name: L('ପ୍ଲାନର୍ ଘଡ଼ି', 'प्लानर की घड़ियाँ', 'Planner dials'), plans: PLANNER_PASS_PLANS },
+  ];
+  const groups =
+    category === 'pro'
+      ? [{ id: 'pro', name: '', plans: PRO_PLANS }]
+      : category === 'pass'
+        ? [...passGroups].sort((a, b) => Number(b.plans.some((p) => p.sku === focusSku)) - Number(a.plans.some((p) => p.sku === focusSku)))
+        : category === 'acharya'
+          ? [
+              { id: 'pandit-kundali', name: L('କୁଣ୍ଡଳୀ ପେଜ୍', 'कुण्डली पेज', 'Kundali page'), plans: PANDIT_PLANS.filter((p) => p.sku.startsWith('pandit_kundali')) },
+              { id: 'pandit-milan', name: L('ଯୋଟକ ମେଳକ ପେଜ୍', 'कुण्डली मिलान पेज', 'Marriage Match page'), plans: PANDIT_PLANS.filter((p) => p.sku.startsWith('pandit_milan')) },
+              { id: 'pandit-both', name: L('ଦୁଇଟି ଯାକ ପେଜ୍', 'दोनों पेज', 'Both pages'), plans: PANDIT_PLANS.filter((p) => p.sku.startsWith('pandit_both')) },
+            ].sort((a, b) => Number(b.plans.some((p) => p.sku === focusSku)) - Number(a.plans.some((p) => p.sku === focusSku)))
+          : [{ id: 'single', name: '', plans: person ? bySku(KUNDALI_BOOK_SKUS) : getAllBillingPlans().filter((p) => (p.category === 'sachet' || PALM_PACK_PLANS.some((x) => x.sku === p.sku)) && planFitsKey(p.sku, undefined)) }];
+  /** What is left of a running pass, in one line. */
+  const leftOf = (p: OwnedPass) => {
+    const parts: string[] = [];
+    for (const g of PASS_RULES[p.sku]?.grants ?? []) {
+      const books = p.used.filter((k) => !isPairKey(k)).length;
+      const couples = p.used.filter(isPairKey).length;
+      if (g.kind === 'milan') {
+        parts.push(L(`${formatNumber(g.matches - couples)} ମେଳକ PDF`, `${formatNumber(g.matches - couples)} मिलान PDF`, `${g.matches - couples} match PDFs`));
+        if (g.videos) parts.push(L(`${formatNumber(g.videos - p.videosUsed)} ଭିଡିଓ`, `${formatNumber(g.videos - p.videosUsed)} वीडियो`, `${g.videos - p.videosUsed} videos`));
+      } else if (g.kind === 'people') parts.push(L(`${formatNumber(g.people - books)} ଲୋକଙ୍କ ପୁସ୍ତକ`, `${formatNumber(g.people - books)} लोगों की किताबें`, `books of ${g.people - books} people`));
+      else if ((g.kind === 'palm' || g.kind === 'pandit') && g.items !== undefined) parts.push(L(`${formatNumber(g.items - p.used.length)} PDF`, `${formatNumber(g.items - p.used.length)} PDF`, `${g.items - p.used.length} PDFs`));
+    }
+    const left = parts.length ? `${L('ବାକି', 'बाकी', 'Left')}: ${parts.join(', ')}` : '';
+    const until = p.until ? `${longDate(language, dateKey(new Date(p.until)), true)} ${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', '(last day)')}` : '';
+    return [until, left].filter(Boolean).join(' · ');
+  };
   const has = (mode: 'full' | 'year' | 'maha') => !!person && entitlementService.canExportKundaliPdf(mode, personKey, bookYear).via === 'sachet';
   /** The books of this person that an item holds and that are already bought. */
   const owned = (sku: PlanSku) =>
@@ -181,10 +189,11 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
     : sku === 'pdf_year_life_199' ? has('full') && has('year')
     : sku === 'pdf_three_299' ? has('full') && has('year') && has('maha')
     : false;
+  const running = entitlementService.livePasses();
   const nowYear = new Date().getFullYear();
   const bookYears = Array.from(new Set([nowYear, nowYear + 1, bookYear])).sort((a, b) => a - b);
   const sandbox = testPurchasesAllowed() && !hasProductionBillingConfigured();
-  const channel = detectBillingChannel(state.currency);
+  const channel = detectBillingChannel();
 
   const card = 'rounded-2xl border border-dj-line bg-dj-surface p-4';
   const main = 'inline-flex min-h-[2.75rem] cursor-pointer items-center justify-center gap-2 rounded-xl bg-dj-accent px-4 text-sm font-bold text-dj-on-accent active:scale-95 disabled:opacity-60';
@@ -284,18 +293,6 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
           );
         })}
       </div>
-      {!allFree && (
-        <div className={`${card} flex flex-wrap items-center justify-between gap-2`}>
-          <p className="text-sm">
-            {L('ସେଭ୍ କୁଣ୍ଡଳୀ', 'सहेजी कुण्डलियाँ', 'Saved Kundalis')}: <b>{formatNumber(state.vault.length)} / {formatNumber(limit)}</b>
-          </p>
-          {tier !== 'acharya' && (
-            <button type="button" onClick={() => { setCategory(tier === 'free' ? 'pro' : 'acharya'); setTab('plans'); }} className={plain}>
-              {L('ଅଧିକ ପାଇଁ ପ୍ଲାନ୍', 'ज़्यादा के लिए प्लान', 'Plans for more')}
-            </button>
-          )}
-        </div>
-      )}
     </>
   );
 
@@ -304,6 +301,16 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
       <div className={card}>
         <p className="flex items-center gap-2 text-base font-semibold"><ReceiptText className="h-5 w-5 text-dj-accent" aria-hidden="true" />{L('ମୋ କ୍ରୟ', 'मेरी ख़रीद', 'My purchases')}</p>
         {allFree && <p className="mt-1.5 text-sm text-dj-muted">{L('ଏବେ ଆପର ସବୁ କିଛି ମାଗଣା, କିଛି କିଣିବାକୁ ପଡ଼ିବ ନାହିଁ।', 'अभी ऐप में सब कुछ मुफ़्त है, कुछ ख़रीदना नहीं है।', 'Everything in the app is free for now; there is nothing to buy.')}</p>}
+        {running.length > 0 && (
+          <ul className="mt-2 space-y-2" data-testid="account-passes">
+            {running.map((p, i) => (
+              <li key={i} className="rounded-xl bg-dj-surface-2 p-3 text-sm leading-snug">
+                <b className="block">{getPlanBySku(p.sku)?.title[language] ?? p.sku}</b>
+                <span className="text-dj-muted">{leftOf(p)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {state.orders.length > 0 && (
           <ul className="mt-2 divide-y divide-dj-line" data-testid="account-orders">
             {state.orders.map((o) => (
@@ -325,13 +332,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
       <div className={card}>
         <p className="flex items-center gap-2 text-base font-semibold"><Gift className="h-5 w-5 text-dj-accent" aria-hidden="true" />{L('ବନ୍ଧୁମାନଙ୍କୁ ଜଣାନ୍ତୁ', 'दोस्तों को बताएँ', 'Tell your friends')}</p>
         <p className="mt-1.5 text-sm leading-snug text-dj-muted">
-          {allFree
-            ? L('ଆପର ଲିଙ୍କ୍ ନିଜ ପରିବାର ଓ ବନ୍ଧୁଙ୍କୁ ପଠାନ୍ତୁ।', 'ऐप का लिंक अपने परिवार और दोस्तों को भेजें।', 'Send the link of the app to family and friends.')
-            : L(
-                `୩ ଜଣଙ୍କୁ ପଠାଇଲେ ଗୋଟିଏ ପୂରା କୁଣ୍ଡଳୀ PDF ମାଗଣା। ପଠାଯାଇଛି: ${formatNumber(state.account.referralCount % 3)}/୩, ମିଳିଥିବା PDF: ${formatNumber(state.freeFullPdfCredits)}`,
-                `३ लोगों को भेजने पर एक पूरी कुण्डली PDF मुफ़्त। भेजा: ${formatNumber(state.account.referralCount % 3)}/३, मिली हुई PDF: ${formatNumber(state.freeFullPdfCredits)}`,
-                `Send it to 3 people and one full Kundali PDF is free. Sent: ${state.account.referralCount % 3}/3, PDFs you have: ${state.freeFullPdfCredits}`,
-              )}
+          {L('ଆପର ଲିଙ୍କ୍ ନିଜ ପରିବାର ଓ ବନ୍ଧୁଙ୍କୁ ପଠାନ୍ତୁ।', 'ऐप का लिंक अपने परिवार और दोस्तों को भेजें।', 'Send the link of the app to family and friends.')}
         </p>
         <button type="button" data-testid="account-invite" onClick={invite} className={`${main} mt-3 w-full`}>
           <Share2 className="h-4 w-4" aria-hidden="true" />
@@ -344,14 +345,11 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
   const plansPage = (
     <>
       <div className="flex gap-2 overflow-x-auto no-scrollbar">
-        {(['pro', 'sachet', 'acharya'] as const).map((c) => (
-          <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={pill(category === c)}>
-            {c === 'pro' ? 'PRO' : c === 'sachet' ? (person ? L('ପୁସ୍ତକ', 'किताबें', 'Books') : L('ଗୋଟିଏ ଗୋଟିଏ', 'एक-एक चीज़', 'Single items')) : L('ଆଚାର୍ଯ୍ୟ', 'आचार्य', 'Acharya')}
+        {(['pro', 'pass', 'sachet', 'acharya'] as const).map((c) => (
+          <button key={c} type="button" data-testid={`plans-${c}`} aria-pressed={category === c} onClick={() => setCategory(c)} className={pill(category === c)}>
+            {c === 'pro' ? 'PRO' : c === 'pass' ? L('ପାସ୍', 'पास', 'Passes') : c === 'sachet' ? (person ? L('ପୁସ୍ତକ', 'किताबें', 'Books') : L('ଗୋଟିଏ ଗୋଟିଏ', 'एक-एक चीज़', 'Single items')) : L('ପଣ୍ଡିତ', 'पंडित', 'Pandits')}
           </button>
         ))}
-        <button type="button" onClick={() => entitlementService.setCurrency(state.currency === 'INR' ? 'USD' : 'INR')} className={pill(false)} aria-label={L('ମୁଦ୍ରା ବଦଳାନ୍ତୁ', 'मुद्रा बदलें', 'Change the currency')}>
-          {state.currency === 'INR' ? '₹ INR' : '$ USD'}
-        </button>
       </div>
       {category === 'sachet' && person && (
         <div data-testid="books-for" className="rounded-2xl border border-dj-line bg-dj-surface p-3.5">
@@ -368,13 +366,16 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
           </div>
         </div>
       )}
-      {category === 'sachet' && !profileKey && (
+      {category === 'sachet' && !person && (
         <p data-testid="books-where" className="rounded-2xl bg-dj-surface-2 p-3.5 text-sm leading-snug">
-          {L('କୁଣ୍ଡଳୀ ପୁସ୍ତକ କୁଣ୍ଡଳୀ ପୃଷ୍ଠାରୁ ଓ ମେଳକ PDF ମେଳକ ପୃଷ୍ଠାରୁ ମିଳେ, ଯାହାଦ୍ୱାରା ଠିକ୍ ବ୍ୟକ୍ତିଙ୍କ ପାଇଁ ତିଆରି ହୁଏ।', 'कुण्डली की किताब कुण्डली पेज से और मिलान PDF मिलान पेज से मिलती है, ताकि सही व्यक्ति के लिए बने।', 'A Kundali book is bought on the Kundali page and a match PDF on the Marriage Match page, so that it is made for the right person.')}
+          {L('କୁଣ୍ଡଳୀ ପୁସ୍ତକ କୁଣ୍ଡଳୀ ପୃଷ୍ଠାରୁ ମିଳେ, ଯାହାଦ୍ୱାରା ଠିକ୍ ବ୍ୟକ୍ତିଙ୍କ ପାଇଁ ତିଆରି ହୁଏ।', 'कुण्डली की किताब कुण्डली पेज से मिलती है, ताकि सही व्यक्ति के लिए बने।', 'A Kundali book is bought on the Kundali page, so that it is made for the right person.')}
         </p>
       )}
+      {groups.map((g) => (
+      <section key={g.id} data-testid={`plan-group-${g.id}`} className="space-y-2.5">
+      {g.name && <h3 className="pt-1 text-base font-bold">{g.name}</h3>}
       <div className="grid gap-3 md:grid-cols-2">
-        {plans.map((plan) => {
+        {g.plans.map((plan) => {
           const lit = plan.highlight || focusSku === plan.sku;
           const mine = owned(plan.sku);
           return (
@@ -386,15 +387,9 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
                   <p className="text-sm leading-snug text-dj-muted">{plan.subtitle[language]}</p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="text-xl font-extrabold text-dj-accent">{formatPlanPrice(plan, state.currency)}</p>
+                  <p className="text-xl font-extrabold text-dj-accent">{formatNumber(formatPlanPrice(plan))}</p>
                   <p className="text-xs text-dj-muted">
-                    {!plan.isSubscription
-                      ? L('ଥରେ ମାତ୍ର', 'एक बार', 'one time')
-                      : plan.durationDays === 365
-                        ? L('ପ୍ରତି ବର୍ଷ', 'हर साल', 'per year')
-                        : plan.durationDays === 90
-                          ? L('୩ ମାସ ପାଇଁ', '३ महीने के लिए', 'for 3 months')
-                          : L('ପ୍ରତି ମାସ', 'हर महीने', 'per month')}
+                    {L('ଥରେ ମାତ୍ର', 'एक बार', 'one time')}
                   </p>
                 </div>
               </div>
@@ -413,20 +408,22 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
                   ? L('ଅପେକ୍ଷା କରନ୍ତୁ…', 'रुकिए…', 'Please wait…')
                   : sandbox
                     ? `${L('ପରୀକ୍ଷା: ବିନା ପେମେଣ୍ଟରେ ଖୋଲନ୍ତୁ', 'परीक्षण: बिना भुगतान खोलें', 'Test: open without paying')}`
-                    : `${L('କିଣନ୍ତୁ', 'ख़रीदें', 'Buy')} · ${formatPlanPrice(plan, state.currency)}`}
+                    : `${L('କିଣନ୍ତୁ', 'ख़रीदें', 'Buy')} · ${formatNumber(formatPlanPrice(plan))}`}
               </button>
             </div>
           );
         })}
       </div>
+      </section>
+      ))}
       <p className="flex items-start gap-2 rounded-2xl bg-dj-surface-2 p-3.5 text-sm leading-snug">
         <ShieldCheck className="h-5 w-5 shrink-0 text-dj-good" aria-hidden="true" />
         {channel === 'android_play_billing'
-          ? L('ପେମେଣ୍ଟ Google Play ଦ୍ୱାରା ହୁଏ।', 'भुगतान Google Play से होता है।', 'Payment is made through Google Play.')
+          ? L('ପେମେଣ୍ଟ Google Play ଦ୍ୱାରା ହୁଏ। ଆପ୍ ଆପଣଙ୍କ ନାମ, ଫୋନ୍ ବା ଇମେଲ୍ ମାଗେ ନାହିଁ। ପାସ୍ ଶେଷ ହେଲେ ଆପେ ଆପେ ପୁଣି ଟଙ୍କା କଟେ ନାହିଁ।', 'भुगतान Google Play से होता है। ऐप आपका नाम, फ़ोन या ईमेल नहीं माँगता। पास ख़त्म होने पर अपने आप दोबारा पैसा नहीं कटता।', 'Payment is made through Google Play. The app does not ask for your name, phone or email. When a pass ends nothing is charged again by itself.')
           : channel === 'web_razorpay'
             ? L('ପେମେଣ୍ଟ Razorpay ଦ୍ୱାରା ହୁଏ।', 'भुगतान Razorpay से होता है।', 'Payment is made through Razorpay.')
             : !sandbox
-              ? PURCHASE_NOT_READY[language]
+              ? PURCHASE_FAILED.not_ready[language]
               : L('ଏହା ପରୀକ୍ଷା ସଂସ୍କରଣ: ଏଠାରେ କୌଣସି ଟଙ୍କା କଟେ ନାହିଁ।', 'यह परीक्षण संस्करण है: यहाँ कोई पैसा नहीं कटता।', 'This is a test version: no money is charged here.')}
       </p>
     </>

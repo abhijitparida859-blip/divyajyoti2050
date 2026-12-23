@@ -11,8 +11,7 @@ import { PlainLifeSummaryAndTimeline } from '../components/jataka/PlainLifeSumma
 import { VedicRemediesView } from '../components/jataka/VedicRemediesView';
 import { KundaliPrintView, KundaliPdfTheme } from '../components/jataka/KundaliPrintView';
 import { PrintControls } from '../components/jataka/PrintControls';
-import { COMMERCIAL_PLANS, KUNDALI_PRINT_PACKS, getPlanBySku } from '../core/commerce/plans';
-import { buildProfileKey, entitlementService } from '../core/commerce/entitlementService';
+import { adDocKey, buildProfileKey, entitlementService } from '../core/commerce/entitlementService';
 import { ODISHA_COMPREHENSIVE_LOCATIONS } from '../core/jataka/odisha_geography_db';
 
 function installMemoryStorage() {
@@ -245,12 +244,7 @@ describe('All-India Janma Kundali (#jataka) 1900–2150 Comprehensive Audit', ()
 
   });
 
-  it('supports 4 Royal A4 PDF Color Themes, App QR Co-Branding, ₹29 Short PDF Sachet & ₹99 Pandit 5-Client Print Pack', () => {
-    expect(COMMERCIAL_PLANS.length).toBe(10);
-    expect(KUNDALI_PRINT_PACKS.length).toBe(2);
-    expect(getPlanBySku('kundali_short_pdf_29')?.priceInr).toBe(29);
-    expect(getPlanBySku('kundali_pandit_print_5')?.priceInr).toBe(99);
-
+  it('supports 4 PDF colours, the app QR, the short PDF with one ad and the pandit try pack of 5 books', () => {
     const chart = calculateBirthChart(
       'Meera Iyer',
       parseDateTimeWithTimezone('1999-02-18', '10:40', 5.5),
@@ -265,16 +259,14 @@ describe('All-India Janma Kundali (#jataka) 1900–2150 Comprehensive Audit', ()
     // Initially locked in Free tier
     expect(entitlementService.canExportKundaliPdf('short', pKey).allowed).toBe(false);
 
-    // ₹29 Short PDF Sachet unlocks watermark-free Short PDF for that profile
-    entitlementService.applyVerifiedPlan('kundali_short_pdf_29', 'ORD-29', 'sandbox_preview', pKey);
-    const shortAccess = entitlementService.canExportKundaliPdf('short', pKey);
-    expect(shortAccess.allowed).toBe(true);
-    expect(shortAccess.watermark).toBe(false);
-    expect(shortAccess.via).toBe('sachet');
+    // One ad opens the short PDF of this one person
+    entitlementService.grantRewardedPass(adDocKey('short_pdf', pKey));
+    expect(entitlementService.canExportKundaliPdf('short', pKey).via).toBe('rewarded');
+    expect(entitlementService.canExportKundaliPdf('short', 'other|2001-01-01|08:00').allowed).toBe(false);
 
-    // ₹99 Pandit 5-Print Pack grants 5 commercial client prints (even for Full 29-page Grantha!) + Custom Pandit Branding
-    entitlementService.applyVerifiedPlan('kundali_pandit_print_5', 'ORD-99', 'sandbox_preview');
-    entitlementService.updateKundaliPanditProfile({
+    // Pandit try pack: 5 books with the own name
+    entitlementService.applyVerifiedPlan('pandit_kundali_try_199', 'ORD-199', 'sandbox_preview');
+    entitlementService.updateAcharyaBranding({
       enabled: true,
       studioName: 'Shri Kashi Jyotish Kendra',
       astrologerName: 'Pt. Vishwanath Shastri',
@@ -282,7 +274,6 @@ describe('All-India Janma Kundali (#jataka) 1900–2150 Comprehensive Audit', ()
       address: 'Dashashwamedh, Varanasi',
     });
 
-    expect(entitlementService.getKundaliPanditQuota().remaining).toBe(5);
     expect(entitlementService.canExportKundaliPdf('full', 'other_client|2001-01-01|08:00').via).toBe('pandit_pack');
 
     const themes: KundaliPdfTheme[] = ['sindoor_gold', 'kashi_saffron', 'royal_indigo', 'ivory_maroon'];
@@ -308,11 +299,11 @@ describe('All-India Janma Kundali (#jataka) 1900–2150 Comprehensive Audit', ()
       expect(/[\u0B00-\u0B7F\u0900-\u097F]/.test(stripTags(pdfHtml))).toBe(false);
     }
 
-    const consumed = entitlementService.consumeKundaliPanditPrint();
-    expect(consumed.ok).toBe(true);
-    expect(consumed.remaining).toBe(4);
+    for (const n of [1, 1, 2, 3, 4, 5]) entitlementService.takeFromPasses({ of: 'book', person: `client ${n}|2001-01-0${n}|08:0${n}`, mode: 'full' });
+    expect(entitlementService.canExportKundaliPdf('full', 'client 1|2001-01-01|08:01').brand).toBe(true); // made before
+    expect(entitlementService.canExportKundaliPdf('full', 'sixth|1990-09-09|09:09').allowed).toBe(false);
 
-    // PrintControls exposes 4 PDF theme buttons and Pandit 5-Print button
+    // PrintControls: 4 colours and the pandit button
     const ctrlHtml = renderToStaticMarkup(
       <I18nProvider>
         <PrintControls

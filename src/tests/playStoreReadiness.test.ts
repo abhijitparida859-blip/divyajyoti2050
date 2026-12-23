@@ -88,11 +88,9 @@ describe('Step 7: Google Play Store Production Readiness & API 36 Compliance', (
     delete win.DivyaJyotiPlayBilling;
 
     let capturedProduct = '';
-    let capturedConsumable = false;
     win.AndroidPlayBilling = {
-      purchaseProduct: (reqId: string, productId: string, _isSub: boolean, _uid: string, isConsumable: boolean) => {
+      purchaseProduct: (reqId: string, productId: string) => {
         capturedProduct = productId;
-        capturedConsumable = isConsumable;
         setTimeout(() => {
           win.__djOnPlayBillingResult?.(
             reqId,
@@ -102,30 +100,28 @@ describe('Step 7: Google Play Store Production Readiness & API 36 Compliance', (
       },
       restorePurchases: (reqId: string) => {
         setTimeout(() => {
-          win.__djOnPlayBillingResult?.(reqId, JSON.stringify({ productIds: ['dj_pro_annual'] }));
+          win.__djOnPlayBillingResult?.(reqId, JSON.stringify({ purchases: [] }));
         }, 5);
       },
     };
 
-    expect(detectBillingChannel('INR')).toBe('android_play_billing');
+    expect(detectBillingChannel()).toBe('android_play_billing');
     const packPlan = getPlanBySku('calendar_print_personal_5')!;
     const res = await executeCheckout({
       plan: packPlan,
-      currency: 'INR',
       userId: 'user_test_1',
     });
     expect(res.success).toBe(true);
     expect(res.channel).toBe('android_play_billing');
     expect(res.orderId).toBe('GPA.3399-TEST-01');
     expect(capturedProduct).toBe(packPlan.playProductId);
-    expect(capturedConsumable).toBe(true);
 
     delete win.AndroidPlayBilling;
     delete win.DivyaJyotiPlayBilling;
 
     // Verify Play Store Data Deletion wipes divyajyoti_* keys cleanly
     win.localStorage.setItem('divyajyoti_custom_test_key', 'secret');
-    entitlementService.applyVerifiedPlan('pro_annual', 'ORD-WIPE', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('pro_12m_999', 'ORD-WIPE', 'sandbox_preview');
     expect(entitlementService.isAdFree()).toBe(true);
     entitlementService.deleteAllLocalUserData();
     expect(entitlementService.isAdFree()).toBe(false);

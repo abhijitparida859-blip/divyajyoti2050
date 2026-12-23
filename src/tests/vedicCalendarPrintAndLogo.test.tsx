@@ -30,16 +30,8 @@ import {
   getAllIndiaStatesAsync,
   getDistrictsForStateAsync,
 } from '../core/geo/indiaOfflineSearch';
-import { COMMERCIAL_PLANS, CALENDAR_PRINT_PACKS, getPlanBySku } from '../core/commerce/plans';
+import { CALENDAR_PRINT_PACKS, getPlanBySku } from '../core/commerce/plans';
 import { entitlementService } from '../core/commerce/entitlementService';
-import {
-  CALENDAR_AD_DELAY_MS,
-  hasShownCalendarSessionAd,
-  markCalendarSessionAdShown,
-  resetCalendarSessionAdForTests,
-  shouldScheduleCalendarAd,
-  showNativeInterstitialAdAsync,
-} from '../core/commerce/adManager';
 
 function installMemoryStorages() {
   const mkStore = () => {
@@ -69,13 +61,12 @@ function installMemoryStorages() {
   (globalThis as unknown as { sessionStorage: Storage }).sessionStorage = mkStore();
 }
 
-describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit System', () => {
+describe('Vedic Calendar, Official Logo & 5-Print Credit System', () => {
   const origWindow = (globalThis as unknown as { window?: Window }).window;
 
   beforeEach(() => {
     installMemoryStorages();
     entitlementService.resetSandboxState();
-    resetCalendarSessionAdForTests();
   });
 
   afterEach(() => {
@@ -92,55 +83,7 @@ describe('Vedic Calendar, Official Logo, 5s Calendar Session Ad & 5-Print Credit
     expect(orTranslations.nav_calendar).toBe('ବୈଦିକ କ୍ୟାଲେଣ୍ଡର');
   });
 
-  it('configures 5-second Calendar session ad once per session for Free users and skips PRO', async () => {
-    expect(CALENDAR_AD_DELAY_MS).toBe(5000);
-    expect(entitlementService.isAdFree()).toBe(false);
-    expect(hasShownCalendarSessionAd()).toBe(false);
-    expect(shouldScheduleCalendarAd()).toBe(true);
-
-    markCalendarSessionAdShown();
-    expect(hasShownCalendarSessionAd()).toBe(true);
-    expect(shouldScheduleCalendarAd()).toBe(false);
-
-    resetCalendarSessionAdForTests();
-    expect(hasShownCalendarSessionAd()).toBe(false);
-    expect(shouldScheduleCalendarAd()).toBe(true);
-
-    const mockWin: Record<string, unknown> = {
-      setTimeout: globalThis.setTimeout.bind(globalThis),
-      clearTimeout: globalThis.clearTimeout.bind(globalThis),
-      dispatchEvent: () => true,
-    };
-    (globalThis as unknown as { window: Record<string, unknown> }).window = mockWin;
-
-    let capturedPlacement = '';
-    mockWin.AndroidAdBridge = {
-      isLaunchAdReady: () => true,
-      showLaunchAd: () => {},
-      showRewardedAd: () => {},
-      showInterstitialAd: (reqId: string, placement: string) => {
-        capturedPlacement = placement;
-        setTimeout(() => {
-          const cb = mockWin.__djOnNativeAdResult as ((id: string, ok: boolean, err?: string) => void) | undefined;
-          if (cb) cb(reqId, true, '');
-        }, 10);
-      },
-    };
-
-    const nativeRes = await showNativeInterstitialAdAsync('calendar_open', 1000);
-    expect(nativeRes.channel).toBe('native_admob');
-    expect(nativeRes.shown).toBe(true);
-    expect(capturedPlacement).toBe('calendar_open');
-
-    entitlementService.applyVerifiedPlan('pro_annual', 'TEST-PRO-CAL', 'sandbox_preview');
-    expect(shouldScheduleCalendarAd()).toBe(false);
-    const proSkip = await showNativeInterstitialAdAsync('calendar_open', 1000);
-    expect(proSkip.shown).toBe(false);
-    expect(proSkip.channel).toBe('skipped');
-  });
-
-  it('keeps COMMERCIAL_PLANS at length 10 and resolves Rs 20 Personal & Rs 99 Business Print Packs', () => {
-    expect(COMMERCIAL_PLANS.length).toBe(10);
+  it('resolves Rs 20 Personal & Rs 99 Business Print Packs', () => {
     expect(CALENDAR_PRINT_PACKS.length).toBe(2);
 
     const personalPack = getPlanBySku('calendar_print_personal_5');

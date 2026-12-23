@@ -10,12 +10,12 @@ import {
 import { findPersonalMuhurtas } from '../core/muhurta/muhurta_finder_engine';
 import {
   FREE_WATCH_LOGO_IDS,
+  VEDIC_WATCH_LOGOS,
   getDefaultWatchLogoForState,
 } from '../core/todo/vedicWatchLogos';
 import { saveUserLocation, PAN_INDIA_MAJOR_CITIES } from '../core/geo/mobileLocationService';
 import { SmartVedicTodo } from '../components/todo/SmartVedicTodo';
-import { COMMERCIAL_PLANS, MUHURTA_PRINT_PACKS, getPlanBySku } from '../core/commerce/plans';
-import { entitlementService } from '../core/commerce/entitlementService';
+import { adDocKey, entitlementService, MUHURTA_LONG_SCAN_AD } from '../core/commerce/entitlementService';
 
 function installMemoryStorage() {
   const store = new Map<string, string>();
@@ -181,37 +181,23 @@ describe('All-India Shubha Karya & Vedic Muhurta Planner (#todo) 1900–2150 Aud
     }
   });
 
-  it('enforces Hybrid ₹0-cost Revenue Model: 6 Free + 14 Ad-VIP Watch Faces, 30d Ad Muhurta Scan, ₹19 Clean Certificate & ₹99 Pandit Pack', () => {
-    expect(COMMERCIAL_PLANS.length).toBe(10);
-    expect(MUHURTA_PRINT_PACKS.length).toBe(1);
-    expect(getPlanBySku('muhurta_cert_19')?.priceInr).toBe(19);
-
-    // Watch faces: free base set + remaining VIP faces gated by watch_vip_faces ad pass or PRO
-    expect(FREE_WATCH_LOGO_IDS.size).toBeGreaterThanOrEqual(6);
+  it('6 dials are free and one ad opens one more; 30 days of good days are free and one ad opens the year', () => {
+    expect(FREE_WATCH_LOGO_IDS.size).toBe(6);
     expect(entitlementService.canUseWatchLogo('om_royal', FREE_WATCH_LOGO_IDS)).toBe(true);
-    expect(entitlementService.canUseWatchLogo('surya_kavach', FREE_WATCH_LOGO_IDS)).toBe(false);
-    entitlementService.grantRewardedPass('watch_vip_faces', 24);
-    expect(entitlementService.canUseWatchLogo('surya_kavach', FREE_WATCH_LOGO_IDS)).toBe(true);
+    entitlementService.grantRewardedPass(adDocKey('watch_dial', 'surya_kavach'));
+    const open = VEDIC_WATCH_LOGOS.filter((w) => entitlementService.canUseWatchLogo(w.id, FREE_WATCH_LOGO_IDS)).map((w) => w.id);
+    expect(open).toHaveLength(7);
+    expect(open).toContain('surya_kavach');
+    entitlementService.applyVerifiedPlan('planner_pass_3m_51', 'ORD-PL', 'sandbox');
+    expect(VEDIC_WATCH_LOGOS.every((w) => entitlementService.canUseWatchLogo(w.id, FREE_WATCH_LOGO_IDS))).toBe(true);
 
-    // Muhurta scan: 7d free, 30d unlocked via muhurta_30d_pass ad, 90d/365d still gated for ₹49 pack
-    expect(entitlementService.canScanMuhurtaDays(7)).toBe(true);
-    expect(entitlementService.canScanMuhurtaDays(30)).toBe(false);
-    expect(entitlementService.canScanMuhurtaDays(90)).toBe(false);
-    entitlementService.grantRewardedPass('muhurta_30d_pass', 24);
     expect(entitlementService.canScanMuhurtaDays(30)).toBe(true);
     expect(entitlementService.canScanMuhurtaDays(90)).toBe(false);
+    entitlementService.grantRewardedPass(MUHURTA_LONG_SCAN_AD);
+    expect(entitlementService.canScanMuhurtaDays(365)).toBe(true);
 
-    // Muhurta certificate: Free watermarked via 1 Ad -> Clean via ₹19 SKU
-    const certKey = 'vehicle|2026-11-28|rahul';
-    expect(entitlementService.getMuhurtaCertificateAccess(certKey).allowed).toBe(false);
-    entitlementService.grantRewardedPass('muhurta_cert_ad', 24);
-    const adCert = entitlementService.getMuhurtaCertificateAccess(certKey);
-    expect(adCert.allowed).toBe(true);
-    expect(adCert.watermark).toBe(true);
-
-    entitlementService.applyVerifiedPlan('muhurta_cert_19', 'ORD-MUH-19', 'sandbox', certKey);
-    const paidCert = entitlementService.getMuhurtaCertificateAccess(certKey);
-    expect(paidCert.allowed).toBe(true);
-    expect(paidCert.watermark).toBe(false);
+    expect(entitlementService.getAdPdfAccess('muhurta', 'x').allowed).toBe(false);
+    entitlementService.applyVerifiedPlan('pandit_milan_1m_299', 'ORD-PM', 'sandbox');
+    expect(entitlementService.getAdPdfAccess('muhurta', 'x').allowed).toBe(true);
   });
 });
