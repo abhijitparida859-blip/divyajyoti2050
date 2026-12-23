@@ -59,9 +59,14 @@ notification, dragging the Sun with a finger, the photo from the phone's gallery
 2. **Then decide with the owner what is free and what is locked on Kundali and Milan.** His question: when the screen shows everything free, why would anybody buy the PDF? He leans to a lock on some tools (ad or pass). The prices themselves stand (`docs/plans-list.md`); only the "Free" of the Kundali and Milan tools is open again. Give one suggestion a tool, change nothing before his yes. (low)
 3. **Small improvements of the Jap Mala page** (list below). (medium)
 4. **All prices, ads and the Google Play purchase path at once**, from `docs/plans-list.md`. (high)
-5. **Weak and old phones: only the open page runs, everything else rests.** Measure memory, heat and speed of every 3D page, first on the owner's phone (Android 11), then on the Android 16 phone; find out which oldest Android the app really runs on. (high)
+5. **Weak and old phones: only the open page runs, everything else rests.** (high)
+   - Phones: first everything on the owner's Realme 6 (Android 11), then what is left on the Android 16 phone. The app installs from Android 7 on (`minSdk 24`), but the pages need a fairly new Android System WebView (`:has()` in index.css needs 105): find out what an old one shows, and tell its user plainly to update it.
+   - Today only the open page is mounted (`App.tsx`), and most 3D scenes stop off screen. To check: does a page go on drawing under a full-screen window opened over it, is every WebGL scene freed on leaving, how long the start takes (the main file is 3.8 MB), memory and heat after opening all pages one after the other.
+   - What closing a page may lose: an unfinished mala, a running meditation or focus timer, music, an entered form. List each and keep it, before anything more is switched off.
 6. **Full check of the whole app before publishing**, as an app developer would: every page, tool, datum, language, PDF, sound, alarm, backup; mend all faults. When to publish is decided only after it. (highest effort)
 7. **Closed test with 12 testers for 14 days, then the launch.** Needs the owner's Play Console account and the testers.
+
+Where: steps 1 to 6 run in the local session (phones are connected to this PC). If the local session is stuck, a step that needs no phone (1, 3, 4) can go to the cloud session, one step at a time, never the same files in both.
 
 **Sources (owner, 23 Dec 2026):** the owner wants the app to say that its data comes from old books and not from AI. `DataNote` (Settings → About, and Sources) says what is true today: no AI makes answers, the numbers are worked out, a book is named where one was used. The stronger sentence "every reading is from an old book" is allowed only after Phal Granth and Jeevan saar have a source for each sentence or are taken out. The same words go into the Play listing.
 
