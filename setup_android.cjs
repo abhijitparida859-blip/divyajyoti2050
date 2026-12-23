@@ -352,6 +352,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         webView.addJavascriptInterface(new AndroidWidgetBridge(), "AndroidWidgetBridge");
         webView.addJavascriptInterface(new AndroidVoiceBridge(), "AndroidVoiceBridge");
         webView.addJavascriptInterface(new AndroidFaceBridge(), "AndroidFaceBridge");
+        webView.addJavascriptInterface(new AndroidScreenBridge(), "AndroidScreenBridge");
         webView.addJavascriptInterface(new AndroidCrashBridge(), "AndroidCrashBridge");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -1593,6 +1594,17 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         }
     }
 
+    // A breath practice or a meditation timer is followed without touching the phone: the screen stays on
+    // for that time only.
+    public class AndroidScreenBridge {
+        @JavascriptInterface
+        public void keepOn(final boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+    }
     public class AndroidAdBridge {
         @JavascriptInterface
         public boolean isLaunchAdReady() {

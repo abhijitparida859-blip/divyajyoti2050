@@ -198,7 +198,11 @@ class MeditationSynthesizer {
     }
   }
 
+  private fadeTimer: ReturnType<typeof setTimeout> | null = null;
+
   public stopAll() {
+    if (this.fadeTimer !== null) clearTimeout(this.fadeTimer);
+    this.fadeTimer = null;
     if (this.isPlayingOm) this.toggleOmDrone();
     if (this.isPlayingBinaural) this.toggleBinauralBeats();
     this.stopTone();
@@ -225,6 +229,8 @@ class MeditationSynthesizer {
   public playAmbient(id: 'rain' | 'ganga' | 'forest' | 'tanpura' | 'bowl', volume: number = 0.25): boolean {
     this.initContext();
     if (!this.ctx) return false;
+    // A sound begun while the old ones fade out must not be stopped with them
+    if (this.fadeTimer !== null) this.stopAll();
     if (this.activeAmbientId === id) {
       this.stopAmbient();
       return false;
@@ -388,7 +394,7 @@ class MeditationSynthesizer {
     try { this.toneGain?.gain.linearRampToValueAtTime(0.0001, rampEnd); } catch { /* ignore */ }
     try { this.omGain?.gain.linearRampToValueAtTime(0.0001, rampEnd); } catch { /* ignore */ }
     try { this.ambientGain?.gain.linearRampToValueAtTime(0.0001, rampEnd); } catch { /* ignore */ }
-    setTimeout(() => {
+    this.fadeTimer = setTimeout(() => {
       this.stopAll();
     }, Math.max(2000, fadeSeconds * 1000 + 250));
   }
@@ -403,6 +409,7 @@ class MeditationSynthesizer {
   public playTone(id: string, carrierHz: number, beatHz?: number, volume: number = 0.3): boolean {
     this.initContext();
     if (!this.ctx) return false;
+    if (this.fadeTimer !== null) this.stopAll();
     if (this.activeToneId === id) { this.stopTone(); return false; }
     this.stopTone();
     const t = this.ctx.currentTime;

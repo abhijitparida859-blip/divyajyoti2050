@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { CalendarDays, Flame, Trophy, TrendingUp } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
+import { PracticePicture } from './look/YogiFigure';
 import { buildDhyanaHistory, buildDhyanaMonths, dhyanaMinutes, longestDhyanaStreak } from '../../core/meditation/dhyanaHistory';
 
 interface Props {
@@ -59,13 +60,14 @@ export const DhyanaHistoryCard: React.FC<Props> = ({ language, formatNumber, his
 
   if (!hasAny) {
     return (
-      <section data-testid="dhyana-history-empty" className="rounded-3xl border border-dj-line bg-dj-surface p-4 text-dj-text">
+      <section data-testid="dhyana-history-empty" className="rounded-3xl border border-dj-line bg-dj-surface p-4 text-center text-dj-text">
+        <PracticePicture id="own" className="mx-auto mb-3 h-36 w-36 rounded-full" />
         <h3 className="text-base font-bold">{t('ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଧ୍ୟାନ ନାହିଁ', 'अभी तक कोई ध्यान नहीं', 'No meditation yet')}</h3>
         <p className="mt-1 text-sm leading-snug text-dj-muted">
           {t(
-            'ଗୋଟିଏ ଶ୍ୱାସ ଅଭ୍ୟାସ ବା ଟାଇମର୍ ଶେଷ କଲେ ପ୍ରତିଦିନର ମିନିଟ୍ ଏଠାରେ ଦେଖାଯିବ।',
-            'एक श्वास अभ्यास या टाइमर पूरा करते ही हर दिन के मिनट यहाँ दिखेंगे।',
-            'Finish one breath practice or timer and each day’s minutes show here.'
+            'ପ୍ରଥମ ଅଭ୍ୟାସ କଲା ମାତ୍ରେ ଆପଣଙ୍କ ୩୦ ଦିନ ଓ ୧୨ ମାସର ଗ୍ରାଫ୍ ଏଠାରେ ଆରମ୍ଭ ହେବ।',
+            'पहला अभ्यास करते ही आपका ३० दिन और १२ महीने का ग्राफ़ यहाँ शुरू हो जाएगा।',
+            'Your graph of 30 days and 12 months begins here with the first practice.'
           )}
         </p>
       </section>
@@ -131,13 +133,13 @@ export const DhyanaHistoryCard: React.FC<Props> = ({ language, formatNumber, his
           })}
           {view === 'days'
             ? [0, 7, 14, 21, 29].map(i => (
-                <text key={i} x={Math.min(W - 2, Math.max(2, i * (bw + gap) + bw / 2))} y={H + 14} fontSize="10" textAnchor={i === 0 ? 'start' : i === 29 ? 'end' : 'middle'} fill="rgb(var(--dj-muted))">
+                <text key={i} x={Math.min(W - 2, Math.max(2, i * (bw + gap) + bw / 2))} y={H + 14} fontSize="11.5" textAnchor={i === 0 ? 'start' : i === 29 ? 'end' : 'middle'} fill="rgb(var(--dj-muted))">
                   {i === 29 ? t('ଆଜି', 'आज', 'Today') : fmtDay(sum.days[i].date)}
                 </text>
               ))
             : months.map((m, i) =>
                 i % 2 === 1 || i === months.length - 1 ? (
-                  <text key={m.key} x={i * (bw + gap) + bw / 2} y={H + 14} fontSize="10" textAnchor="middle" fill="rgb(var(--dj-muted))">
+                  <text key={m.key} x={i * (bw + gap) + bw / 2} y={H + 14} fontSize="11.5" textAnchor="middle" fill="rgb(var(--dj-muted))">
                     {fmtMonth(m.year, m.month)}
                   </text>
                 ) : null

@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { audioSynth } from '../../core/audio/meditation_synthesizer';
 import { BREATH_PROGRAMS } from '../../core/meditation/sadhanaCatalog';
 import type { BreathProgram, BreathPhaseKind } from '../../core/meditation/sadhanaCatalog';
-import { MORE_BREATH, SOUND_PROGRAMS, PHASE_LABEL, PHASE_ACTION_HINT, totalProgramSeconds } from '../../core/meditation/sadhanaCatalog2';
+import { MORE_BREATH, SOUND_PROGRAMS, PHASE_LABEL, totalProgramSeconds } from '../../core/meditation/sadhanaCatalog2';
 import {
   AMBIENT_LAYERS,
   FREE_BREATH_IDS,
@@ -16,7 +16,31 @@ import {
   type QuickGoalId,
   type VisualizerThemeId,
 } from '../../core/meditation/dhyanaCatalogPro';
+import {
+  RUN_START,
+  advanceRun,
+  getRoundSequence,
+  lineDone,
+  phaseSays,
+  programSeconds,
+  runSeconds,
+  type RunState,
+} from '../../core/meditation/breathRun';
+import {
+  loadDhyanLook,
+  loadDhyanPrefs,
+  sankalpaDaysDone,
+  saveDhyanLook,
+  saveDhyanPrefs,
+  type DhyanLook,
+  type DhyanView,
+} from '../../core/meditation/dhyanLook';
+import { moonElongationAt } from '../../core/astronomy/skyNow';
+import { buzz, canBuzz, useKeepAwake } from '../../core/ui/keepAwake';
 import { BreathOrb3D } from './BreathOrb3D';
+import { DHYAN_LOOK_LABEL, DhyanHero, DhyanJourneyPicture, DhyanLiveScreen, DhyanLookPage, countsLine, dhyanLookClass, shortName } from './DhyanLooks';
+import { PracticePicture } from './look/YogiFigure';
+import type { BreathNow } from './look/breathLoop';
 import { ViralDhyanaCardModal } from './ViralDhyanaCardModal';
 import { DhyanaCertificateModal } from './DhyanaCertificateModal';
 import { DhyanaHistoryCard } from './DhyanaHistoryCard';
@@ -51,6 +75,12 @@ import {
 } from '../../core/geo/mobileLocationService';
 import {
   Music,
+  CloudRain,
+  Orbit,
+  TreePine,
+  Triangle,
+  Waves,
+  Flower2,
   Wind,
   Play,
   Pause,
@@ -160,34 +190,10 @@ export function buildOwnBreathProgram(o: OwnBreath): BreathProgram {
   };
 }
 
-interface RoundStep {
-  kind: BreathPhaseKind;
-  seconds: number;
-  rapidStroke?: boolean;
-  strokeIndex?: number;
-}
-
-function getRoundSequence(program: BreathProgram, includeRest: boolean): RoundStep[] {
-  const cycles = program.cyclesPerRound ?? 1;
-  const out: RoundStep[] = [];
-  for (let c = 0; c < cycles; c++) {
-    for (const ph of program.phases) {
-      out.push({
-        kind: ph.kind,
-        seconds: ph.seconds,
-        rapidStroke: cycles > 1,
-        strokeIndex: cycles > 1 ? c + 1 : undefined,
-      });
-    }
-  }
-  if (program.holdAfterCyclesSec && program.holdAfterCyclesSec > 0) {
-    out.push({ kind: 'hold', seconds: program.holdAfterCyclesSec });
-  }
-  if (includeRest && program.restSec > 0) {
-    out.push({ kind: 'rest', seconds: program.restSec });
-  }
-  return out;
-}
+/** Drawn signs instead of emoji, which look different on every phone. */
+const AMBIENT_ICON: Record<AmbientSoundId, typeof Music> = { rain: CloudRain, ganga: Waves, forest: TreePine, tanpura: Music, bowl: Bell };
+const VIEW_ICON: Record<VisualizerThemeId, typeof Music> = { orb: Orbit, trataka: Flame, sriyantra: Triangle, chakra: Flower2 };
+const PRACTICES_WITH_OWN = (own: BreathProgram): BreathProgram[] => [...ALL_PROGRAMS, own];
 
 const ENGINE_FESTIVAL_MAP: Record<string, Record<'or' | 'hi' | 'en', string>> = {
   'Ekadashi Vrata': { or: 'ଏକାଦଶୀ ବ୍ରତ', hi: 'एकादशी व्रत', en: 'Ekadashi Vrata' },
@@ -312,6 +318,22 @@ export const CalmStudio: React.FC = () => {
     return computeKundaliDhyanaMatch(profile, activeLocation, today.nakshatra.ruler);
   }, [commerce.vault, activeLocation, today.nakshatra.ruler]);
 
+  const elongation = useMemo(() => moonElongationAt(new Date(nowTick)), [nowTick]);
+
+  const [isPhone, setIsPhone] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? !window.matchMedia('(min-width: 1024px)').matches
+      : false
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const on = () => setIsPhone(!mq.matches);
+    on();
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+
   // ── Entitlements & Rewarded Unlock Modal ──
   const isPro = entitlementService.isProOrHigher();
   const hasMixerUnlock = entitlementService.canUseDhyanaMixer();
@@ -332,27 +354,24 @@ export const CalmStudio: React.FC = () => {
   // ── Sadhana stats & 21/40-day Sankalpa goal ──
   const [stats, setStats] = useState<SadhanaStats>(loadStats);
   const sankalpaTarget = stats.sankalpaDays || 21;
-  const setSankalpaGoal = (daysTarget: 21 | 40) => {
-    setStats(prev => {
-      const next: SadhanaStats = { ...prev, sankalpaDays: daysTarget };
-      saveStats(next);
-      return next;
-    });
+  const statsRef = useRef(stats);
+  const commitStats = (next: SadhanaStats) => {
+    statsRef.current = next;
+    saveStats(next);
+    setStats(next);
   };
+  const setSankalpaGoal = (daysTarget: 21 | 40) => commitStats({ ...statsRef.current, sankalpaDays: daysTarget });
 
-  const logSession = (sec: number) => {
-    setStats(prev => {
-      const next: SadhanaStats = {
-        sessions: prev.sessions + 1,
-        days: { ...prev.days },
-        sankalpaDays: prev.sankalpaDays || 21,
-      };
-      const k = dayKey(new Date());
-      next.days[k] = (next.days[k] || 0) + sec;
-      saveStats(next);
-      return next;
-    });
+  const addSeconds = (sec: number, sessions: 0 | 1) => {
+    const prev = statsRef.current;
+    const k = dayKey(new Date());
+    const add = Math.max(0, Math.round(sec));
+    commitStats({ sessions: prev.sessions + sessions, days: { ...prev.days, [k]: (prev.days[k] || 0) + add }, sankalpaDays: prev.sankalpaDays || 21 });
   };
+  /** A practice or timer that came to its end. */
+  const logSession = (sec: number) => addSeconds(sec, 1);
+  /** Minutes of one that was left early: they count, the session does not. */
+  const logPart = (sec: number) => addSeconds(sec, 0);
 
   const streak = useMemo(() => {
     let count = 0;
@@ -382,7 +401,15 @@ export const CalmStudio: React.FC = () => {
 
   // ── Guided Quick-Launch Goal & Modals State ──
   const [activeGoalId, setActiveGoalId] = useState<QuickGoalId | null>(null);
-  const [vizTheme, setVizTheme] = useState<VisualizerThemeId>('orb');
+  const [look, setLook] = useState<DhyanLook>(loadDhyanLook);
+  const changeLook = (id: DhyanLook) => {
+    setLook(id);
+    saveDhyanLook(id);
+  };
+  // 'look' = the picture of the chosen look (phones); a wide screen always shows one of the four 3D pictures
+  const [firstPrefs] = useState(loadDhyanPrefs);
+  const [vizTheme, setVizTheme] = useState<DhyanView>(firstPrefs.view);
+  const theme3d: VisualizerThemeId = vizTheme === 'look' ? 'orb' : vizTheme;
   const [showViralCard, setShowViralCard] = useState(false);
   const [certModal, setCertModal] = useState<{ open: boolean; mode: 'diploma' | 'graha_rx' }>({
     open: false,
@@ -394,23 +421,67 @@ export const CalmStudio: React.FC = () => {
   const [ownBreath, setOwnBreath] = useState<OwnBreath>(loadOwnBreath);
   const ownProgram = useMemo(() => buildOwnBreathProgram(ownBreath), [ownBreath]);
   const program = selId === 'own' ? ownProgram : ALL_PROGRAMS.find(p => p.id === selId) || ALL_PROGRAMS[0];
-  const changeOwnBreath = (key: keyof OwnBreath, delta: number) => {
-    setOwnBreath(prev => {
-      const next = clampOwnBreath({ ...prev, [key]: prev[key] + delta });
-      try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem(OWN_BREATH_KEY, JSON.stringify(next));
-      } catch { /* ignore */ }
-      return next;
-    });
-    if (selId === 'own') {
-      setRunning(false);
-      setRunSt(prev => ({ round: 1, idx: 0, elapsed: 0, completed: prev.completed }));
-    }
-  };
   const [running, setRunning] = useState(false);
-  const [cues, setCues] = useState(true);
+  const [cues, setCues] = useState(firstPrefs.cues);
+  const [buzzOn, setBuzzOn] = useState(firstPrefs.buzz);
+  const keepPrefs = (p: Partial<{ cues: boolean; buzz: boolean; view: DhyanView }>) => saveDhyanPrefs({ ...loadDhyanPrefs(), ...p });
+  const toggleCues = () => {
+    setCues(!cues);
+    keepPrefs({ cues: !cues });
+  };
+  const toggleBuzz = () => {
+    setBuzzOn(!buzzOn);
+    keepPrefs({ buzz: !buzzOn });
+    if (!buzzOn) buzz(60);
+  };
   const [doneMsg, setDoneMsg] = useState(false);
-  const [runSt, setRunSt] = useState({ round: 1, idx: 0, elapsed: 0, completed: 0 });
+  /** The practice on the whole screen (phones). */
+  const [live, setLive] = useState(false);
+  // The breath runs on a ref, moved on by the real time that passed; the page is drawn again only when a
+  // step or a shown second changes, the pictures read the breath themselves (readBreath).
+  const [runSt, setRunSt] = useState<RunState>(RUN_START);
+  const runRef = useRef<RunState>(RUN_START);
+  const lastAt = useRef(0);
+  /** Seconds of the open practice / timer already added to today. */
+  const breathPart = useRef(0);
+  const timerPart = useRef(0);
+  const programRef = useRef(program);
+  programRef.current = program;
+  const runningRef = useRef(running);
+  runningRef.current = running;
+  const doneRef = useRef(doneMsg);
+  doneRef.current = doneMsg;
+  const plan = activeGoalId !== null;
+  const planRef = useRef(plan);
+  planRef.current = plan;
+
+  const putRun = (st: RunState) => {
+    runRef.current = st;
+    setRunSt(st);
+  };
+  /** A practice left early counts from one minute on (in a plan the timer counts). */
+  const flushBreath = () => {
+    if (planRef.current) return;
+    const sec = Math.floor(runSeconds(programRef.current, runRef.current));
+    if (sec < 60 || sec <= breathPart.current) return;
+    logPart(sec - breathPart.current);
+    breathPart.current = sec;
+  };
+  const freshRun = () => {
+    flushBreath();
+    breathPart.current = 0;
+    setRunning(false);
+    setDoneMsg(false);
+    putRun({ ...RUN_START, completed: runRef.current.completed });
+  };
+  const changeOwnBreath = (key: keyof OwnBreath, delta: number) => {
+    const next = clampOwnBreath({ ...ownBreath, [key]: ownBreath[key] + delta });
+    if (selId === 'own') freshRun();
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(OWN_BREATH_KEY, JSON.stringify(next));
+    } catch { /* ignore */ }
+    setOwnBreath(next);
+  };
   const [activeGuideTab, setActiveGuideTab] = useState<'steps' | 'benefits' | 'posture' | 'orbGuide'>('steps');
 
   const chimeTimerRef = useRef<number | null>(null);
@@ -421,47 +492,40 @@ export const CalmStudio: React.FC = () => {
     };
   }, []);
 
-  useEffect(() => {
-    if (!running) return;
-    const iv = window.setInterval(() => {
-      setRunSt(prev => {
-        const seq = getRoundSequence(program, prev.round < program.rounds);
-        if (seq.length === 0) return prev;
-        let round = prev.round;
-        let idx = Math.min(prev.idx, seq.length - 1);
-        let elapsed = Math.round((prev.elapsed + 0.1) * 100) / 100;
-        const curSecStep = seq[idx].seconds;
-        if (elapsed >= curSecStep) {
-          elapsed = 0;
-          idx += 1;
-          if (idx >= seq.length) {
-            if (round >= program.rounds) return { round: 1, idx: 0, elapsed: 0, completed: prev.completed + 1 };
-            round += 1;
-            idx = 0;
-          }
-        }
-        return { round, idx, elapsed, completed: prev.completed };
-      });
-    }, 100);
-    return () => window.clearInterval(iv);
-  }, [running, program]);
-
-  const lastCompleted = useRef(0);
-  useEffect(() => {
-    if (runSt.completed === lastCompleted.current) return;
-    lastCompleted.current = runSt.completed;
-    if (runSt.completed === 0) return;
+  const finishRun = () => {
     setRunning(false);
     setDoneMsg(true);
     if (cues) audioSynth.playPhaseCue('done');
-    logSession(Math.round(totalProgramSeconds(program)));
-  }, [runSt.completed, program, cues]);
+    if (buzzOn) buzz([80, 80, 80, 80, 160]);
+    logSession(Math.round(programSeconds(program)) - breathPart.current);
+    breathPart.current = 0;
+  };
+  const finishRef = useRef(finishRun);
+  finishRef.current = finishRun;
+  useEffect(() => {
+    if (!running) return;
+    lastAt.current = performance.now();
+    const iv = window.setInterval(() => {
+      const at = performance.now();
+      const p = programRef.current;
+      const was = runRef.current;
+      const st = advanceRun(p, was, (at - lastAt.current) / 1000);
+      lastAt.current = at;
+      const ended = st.completed !== was.completed;
+      runRef.current = st;
+      const left = (x: RunState) => Math.ceil((getRoundSequence(p, true)[x.idx]?.seconds ?? 0) - x.elapsed);
+      setRunSt(prev => (prev.round === st.round && prev.idx === st.idx && prev.completed === st.completed && left(prev) === left(st) ? prev : st));
+      // In a plan the breath goes round until the time of the plan is over
+      if (ended && !planRef.current) finishRef.current();
+    }, 100);
+    return () => window.clearInterval(iv);
+  }, [running]);
 
   const currentSeq = useMemo(() => getRoundSequence(program, runSt.round < program.rounds), [program, runSt.round]);
   const activeStep = currentSeq[Math.min(runSt.idx, Math.max(0, currentSeq.length - 1))] ?? { kind: 'inhale' as BreathPhaseKind, seconds: 4 };
   const curKind: BreathPhaseKind = activeStep.kind;
   const curSec = Math.max(1, activeStep.seconds);
-  const phasePct = Math.max(0, Math.min(1, runSt.elapsed / curSec));
+  const phasePct = Math.max(0, Math.min(1, (runSt.elapsed + (running ? 1 : 0)) / curSec));
 
   const lastCue = useRef('');
   useEffect(() => {
@@ -469,20 +533,20 @@ export const CalmStudio: React.FC = () => {
     const sig = `${program.id}:${runSt.round}:${runSt.idx}`;
     if (sig === lastCue.current) return;
     lastCue.current = sig;
-    if (!cues) return;
     if (activeStep.rapidStroke && runSt.idx > 0) return;
     const cue = curKind === 'inhale' ? 'inhale' : curKind === 'exhale' ? 'exhale' : 'hold';
-    audioSynth.playPhaseCue(cue);
-  }, [running, runSt.round, runSt.idx, program.id, cues, curKind, activeStep.rapidStroke]);
+    if (cues) audioSynth.playPhaseCue(cue);
+    // Told apart with closed eyes: short = in, two taps = hold, long = out
+    if (buzzOn) buzz(cue === 'inhale' ? 45 : cue === 'exhale' ? 130 : [30, 70, 30]);
+  }, [running, runSt.round, runSt.idx, program.id, cues, buzzOn, curKind, activeStep.rapidStroke]);
 
   const applyProgram = (id: string) => {
+    freshRun();
     setSelId(id);
-    setRunning(false);
-    setDoneMsg(false);
-    setRunSt(prev => ({ round: 1, idx: 0, elapsed: 0, completed: prev.completed }));
   };
 
   const pickProgram = (id: string) => {
+    leavePlan();
     if (id !== 'own' && !entitlementService.canUseDhyanaBreath(id, FREE_BREATH_IDS)) {
       const pName = ALL_PROGRAMS.find(x => x.id === id)?.name[language] || id;
       promptRewardUnlock(
@@ -496,22 +560,25 @@ export const CalmStudio: React.FC = () => {
   };
 
   const resetRun = () => {
-    setRunning(false);
-    setDoneMsg(false);
-    setRunSt(prev => ({ round: 1, idx: 0, elapsed: 0, completed: prev.completed }));
+    leavePlan();
+    freshRun();
   };
 
+  const chooseView = (v: DhyanView) => {
+    setVizTheme(v);
+    keepPrefs({ view: v });
+  };
   const pickVisualizerTheme = (themeId: VisualizerThemeId, isFree: boolean) => {
     if (!isFree && !hasSleepUnlock) {
       const vName = VISUALIZER_THEMES.find(v => v.id === themeId)?.name[language] || themeId;
       promptRewardUnlock(
         'dhyana_sleep_24h',
         L(`${vName} ୩ଡି ମଣ୍ଡଳ ୨୪ ଘଣ୍ଟା ଅନଲକ୍ କରନ୍ତୁ`, `${vName} ३डी मंडल २४ घंटे अनलॉक करें`, `Unlock ${vName} 3D Mode Free (24h)`),
-        () => setVizTheme(themeId)
+        () => chooseView(themeId)
       );
       return;
     }
-    setVizTheme(themeId);
+    chooseView(themeId);
   };
 
   // ── Dhyana & Sleep Yoga Nidra Timer ──
@@ -522,6 +589,11 @@ export const CalmStudio: React.FC = () => {
   const [timerBell, setTimerBell] = useState(true);
   const [sleepFadeMode, setSleepFadeMode] = useState(false);
   const [intervalBellOn, setIntervalBellOn] = useState(false);
+  /** One higher whenever a timer is begun anew while it may still run (a plan started again). */
+  const [timerStart, setTimerStart] = useState(0);
+  const endAtRef = useRef(0);
+  const timerMinRef = useRef(timerMin);
+  timerMinRef.current = timerMin;
 
   // Counted from the clock (timerEndsAt), so a timer still ends on time after the screen was off.
   const tLeftRef = useRef(tLeft);
@@ -529,6 +601,7 @@ export const CalmStudio: React.FC = () => {
   useEffect(() => {
     if (!tRun) return;
     const endAt = timerEndsAt(tLeftRef.current, Date.now());
+    endAtRef.current = endAt;
     const tick = () => setTLeft(timerSecondsLeft(endAt, Date.now()));
     const iv = window.setInterval(tick, 250);
     document.addEventListener('visibilitychange', tick);
@@ -536,7 +609,51 @@ export const CalmStudio: React.FC = () => {
       window.clearInterval(iv);
       document.removeEventListener('visibilitychange', tick);
     };
-  }, [tRun]);
+  }, [tRun, timerStart]);
+  const tRunRef = useRef(tRun);
+  tRunRef.current = tRun;
+  /** A timer left early counts from one minute on, like a practice. */
+  const flushTimer = () => {
+    const left = tRunRef.current ? timerSecondsLeft(endAtRef.current, Date.now()) : tLeftRef.current;
+    const sec = timerMinRef.current * 60 - left;
+    if (left <= 0 || sec < 60 || sec <= timerPart.current) return;
+    logPart(sec - timerPart.current);
+    timerPart.current = sec;
+  };
+  const pauseTimer = () => {
+    flushTimer();
+    if (tRunRef.current) tLeftRef.current = timerSecondsLeft(endAtRef.current, Date.now());
+    tRunRef.current = false;
+    setTRun(false);
+  };
+  /** The timer stands at its full length again; nothing of it is waiting to be counted. */
+  const fullTimer = (m: number) => {
+    timerPart.current = 0;
+    loggedTimer.current = 0;
+    timerMinRef.current = m;
+    tLeftRef.current = m * 60;
+    setTimerMin(m);
+    setTLeft(m * 60);
+    setTDone(false);
+  };
+  // Leaving the app: a breath practice waits for the user, a plan or timer goes on by the clock
+  const leaveRef = useRef<(gone: boolean) => void>(() => {});
+  leaveRef.current = (gone: boolean) => {
+    if (tRunRef.current) flushTimer();
+    flushBreath();
+    if (!gone && runningRef.current && !planRef.current) setRunning(false);
+  };
+  useEffect(() => {
+    const hide = () => {
+      if (document.hidden) leaveRef.current(false);
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      leaveRef.current(true);
+    };
+  }, []);
+  useKeepAwake(running || tRun);
 
   useEffect(() => {
     if (!tRun || !intervalBellOn || tLeft <= 0) return;
@@ -554,44 +671,44 @@ export const CalmStudio: React.FC = () => {
       const total = timerMin * 60;
       if (loggedTimer.current !== total) {
         loggedTimer.current = total;
+        if (planRef.current) setRunning(false);
+        if (buzzOn) buzz([80, 80, 80, 80, 160]);
         if (sleepFadeMode) {
           audioSynth.fadeAllAndStop(8);
+          forgetSounds();
         } else if (timerBell) {
           audioSynth.playTempleChime(528);
           chimeTimerRef.current = window.setTimeout(() => audioSynth.playTempleChime(396), 950);
         }
-        logSession(total);
+        logSession(total - timerPart.current);
+        timerPart.current = 0;
       }
     }
   }, [tLeft, tRun, timerMin, timerBell, sleepFadeMode]);
 
+  /** Stops the timer that runs and sets a new length. */
+  const setTimer = (m: number) => {
+    pauseTimer();
+    fullTimer(m);
+  };
   const pickTimer = (m: number) => {
+    leavePlan();
     if (m >= 45 && !hasSleepUnlock) {
       promptRewardUnlock(
         'dhyana_sleep_24h',
         L(`${formatNumber(m)} ମିନିଟ୍ ଯୋଗନିଦ୍ରା ଟାଇମର୍ ଅନଲକ୍ କରନ୍ତୁ`, `${formatNumber(m)} मिनट योगनिद्रा टाइमर अनलॉक करें`, `Unlock ${m}-Min Yoga Nidra Timer (24h)`),
         () => {
-          setTimerMin(m);
-          setTLeft(m * 60);
-          setTRun(false);
-          setTDone(false);
+          setTimer(m);
           setSleepFadeMode(true);
-          loggedTimer.current = 0;
         }
       );
       return;
     }
-    setTimerMin(m);
-    setTLeft(m * 60);
-    setTRun(false);
-    setTDone(false);
-    loggedTimer.current = 0;
+    setTimer(m);
   };
   const resetTimer = () => {
-    setTLeft(timerMin * 60);
-    setTRun(false);
-    setTDone(false);
-    loggedTimer.current = 0;
+    leavePlan();
+    setTimer(timerMin);
   };
 
   // ── Sacred Sound Laboratory + Layer-2 Ambient Mixer + Graha Octave ──
@@ -602,6 +719,11 @@ export const CalmStudio: React.FC = () => {
   const [omOn, setOmOn] = useState(false);
   const [soundFilter, setSoundFilter] = useState<'all' | 'cosmic' | 'chakra' | 'healing' | 'graha'>('all');
 
+  const forgetSounds = () => {
+    setOmOn(false);
+    setActiveTone(null);
+    setActiveAmbient(null);
+  };
   const playSoundItem = (id: string, carrierHz: number, beatHz?: number) => {
     if (activeTone === id) {
       audioSynth.stopTone();
@@ -676,9 +798,7 @@ export const CalmStudio: React.FC = () => {
 
   const stopEverything = () => {
     audioSynth.stopAll();
-    setOmOn(false);
-    setActiveTone(null);
-    setActiveAmbient(null);
+    forgetSounds();
   };
 
   const launchQuickGoal = (goalId: QuickGoalId) => {
@@ -703,43 +823,130 @@ export const CalmStudio: React.FC = () => {
     applyQuickGoal(script);
   };
 
+  /** Tone and nature sound of a plan; always started, never switched off by a second tap. */
+  const planSounds = (script: (typeof GUIDED_DHYANA_SCRIPTS)[number]) => {
+    audioSynth.stopAll();
+    forgetSounds();
+    const gp = script.id === 'graha_shanti' ? kundaliMatch.preset : null;
+    const tone = gp ?? SOUND_PROGRAMS.find(s => s.id === script.soundId);
+    if (tone && (gp || entitlementService.canUseDhyanaSound(tone.id, FREE_SOUND_IDS))) {
+      audioSynth.playTone(tone.id, tone.carrierHz, tone.beatHz, Math.max(0.02, volume / 100));
+      setActiveTone(tone.id);
+    }
+    const amb = gp ? gp.ambientId : script.ambientId;
+    if (amb && hasMixerUnlock) {
+      audioSynth.playAmbient(amb, Math.max(0.02, ambientVol / 100));
+      setActiveAmbient(amb);
+    }
+  };
+  /** Breath, time and sound begin together. */
   const applyQuickGoal = (script: (typeof GUIDED_DHYANA_SCRIPTS)[number]) => {
     // A new length: a running timer stops (as in pickTimer), or it would end at the old time and
     // log the new goal's minutes.
+    pauseTimer();
     setTRun(false);
     loggedTimer.current = 0;
-    setActiveGoalId(script.id);
+    freshRun();
     if (script.id === 'graha_shanti') {
-      const gp = kundaliMatch.preset;
-      applyProgram(gp.breathId);
-      setTimerMin(script.defaultMinutes);
-      setTLeft(script.defaultMinutes * 60);
-      setTDone(false);
-      setSleepFadeMode(false);
+      setSelId(kundaliMatch.preset.breathId);
       setSoundFilter('graha');
-      setVizTheme(hasSleepUnlock ? script.visualizer : 'orb');
-      playSoundItem(gp.id, gp.carrierHz, gp.beatHz);
-      if (hasMixerUnlock) {
-        audioSynth.playAmbient(gp.ambientId, Math.max(0.02, ambientVol / 100));
-        setActiveAmbient(gp.ambientId);
+    } else setSelId(script.breathId);
+    setActiveGoalId(script.id);
+    planRef.current = true;
+    fullTimer(script.defaultMinutes);
+    setSleepFadeMode(script.id === 'deep_sleep');
+    // Wide screens show the plan's own 3D picture; on a phone the user's picture stays
+    if (!isPhone) setVizTheme(hasSleepUnlock || script.visualizer === 'orb' ? script.visualizer : 'orb');
+    planSounds(script);
+    setTRun(true);
+    setTimerStart(n => n + 1);
+    setRunning(true);
+    if (isPhone) setLive(true);
+  };
+  /** Ends a plan: its time so far is counted, its sounds stop. */
+  function leavePlan() {
+    if (!planRef.current) return;
+    pauseTimer();
+    planRef.current = false;
+    setActiveGoalId(null);
+    setRunning(false);
+    putRun({ ...RUN_START, completed: runRef.current.completed });
+    fullTimer(timerMin);
+    stopEverything();
+  }
+  /** Start, pause and go on: the breath alone, or everything of a plan together. */
+  const toggleRun = () => {
+    lastAt.current = performance.now();
+    if (plan && activeGoalScript) {
+      if (tDone) {
+        applyQuickGoal(activeGoalScript);
+      } else if (running) {
+        setRunning(false);
+        pauseTimer();
+        stopEverything();
+      } else {
+        planSounds(activeGoalScript);
+        setRunning(true);
+        setTRun(true);
       }
       return;
     }
-    applyProgram(script.breathId);
-    setTimerMin(script.defaultMinutes);
-    setTLeft(script.defaultMinutes * 60);
-    setTDone(false);
-    setSleepFadeMode(script.id === 'deep_sleep');
-    setVizTheme(hasSleepUnlock || script.visualizer === 'orb' ? script.visualizer : 'orb');
-    const sp = SOUND_PROGRAMS.find(s => s.id === script.soundId);
-    if (sp && entitlementService.canUseDhyanaSound(sp.id, FREE_SOUND_IDS)) {
-      playSoundItem(sp.id, sp.carrierHz, sp.beatHz);
+    if (running) {
+      flushBreath();
+      setRunning(false);
+      return;
     }
-    if (script.ambientId && hasMixerUnlock) {
-      audioSynth.playAmbient(script.ambientId, Math.max(0.02, ambientVol / 100));
-      setActiveAmbient(script.ambientId);
-    }
+    if (tRun) pauseTimer();
+    setDoneMsg(false);
+    setRunning(true);
   };
+  const toggleTimer = () => {
+    if (plan && tLeft > 0 && !tDone) {
+      toggleRun();
+      return;
+    }
+    if (tRun) {
+      pauseTimer();
+      return;
+    }
+    if (tLeft === 0) {
+      leavePlan();
+      setTimer(timerMin);
+    }
+    if (running) {
+      flushBreath();
+      setRunning(false);
+    }
+    setTDone(false);
+    if (timerBell) audioSynth.playBeadClick();
+    setTRun(true);
+  };
+  const closeLive = () => {
+    if (plan) leavePlan();
+    else freshRun();
+    setLive(false);
+  };
+  useBackToClose(live, 'dhyana-live', closeLive);
+
+  /** Where the breath is this very moment, for the pictures. */
+  const readBreath = useCallback((): BreathNow => {
+    const p = programRef.current;
+    if (doneRef.current) return { programId: p.id, round: p.rounds, kind: 'hold', progress: 1, done: 1 };
+    const was = runRef.current;
+    let st = runningRef.current ? advanceRun(p, was, Math.min(0.4, Math.max(0, performance.now() - lastAt.current) / 1000)) : was;
+    if (st.completed !== was.completed && !planRef.current) st = was;
+    const seq = getRoundSequence(p, st.round < p.rounds);
+    const step = seq[Math.min(st.idx, seq.length - 1)];
+    const all = timerMinRef.current * 60;
+    const left = tRunRef.current ? Math.max(0, (endAtRef.current - Date.now()) / 1000) : tLeftRef.current;
+    return {
+      programId: p.id,
+      round: st.round,
+      kind: step.kind,
+      progress: Math.min(1, st.elapsed / step.seconds),
+      done: planRef.current ? Math.min(1, 1 - left / all) : lineDone(p, st),
+    };
+  }, []);
 
   const activeGoalScript = GUIDED_DHYANA_SCRIPTS.find(g => g.id === activeGoalId) || null;
   const activeSoundMeta =
@@ -755,38 +962,24 @@ export const CalmStudio: React.FC = () => {
   const RING_C = 2 * Math.PI * RING_R;
 
   const activeStepHintIdx = activeGoalScript
-    ? Math.min(2, Math.floor((1 - tPct) * activeGoalScript.cues[language].length))
+    ? Math.min(activeGoalScript.cues[language].length - 1, Math.floor((1 - tPct) * activeGoalScript.cues[language].length))
     : 0;
 
   // ── Phone layout (< 1024px): one short home and one tool screen at a time ──
-  const [isPhone, setIsPhone] = useState<boolean>(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? !window.matchMedia('(min-width: 1024px)').matches
-      : false
-  );
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const on = () => setIsPhone(!mq.matches);
-    on();
-    mq.addEventListener?.('change', on);
-    return () => mq.removeEventListener?.('change', on);
-  }, []);
   const [phoneTool, setPhoneTool] = useState<MeditationToolId | null>(null);
   useBackToClose(isPhone && phoneTool !== null, 'dhyana-tool', () => setPhoneTool(null));
   const openHub = (id: MeditationHubId) => {
     const hub = MEDITATION_HUBS.find(h => h.id === id);
     if (hub) setPhoneTool(hub.tools[0].id);
   };
-  /** On a phone, closes the tool screen so the breath card with the orb is in view. */
-  const backToOrb = () => {
-    if (isPhone) setPhoneTool(null);
-  };
+  /** The chosen practice from its first breath; on a phone on the whole screen. */
   const startPractice = () => {
-    setDoneMsg(false);
-    setRunSt(prev => ({ round: 1, idx: 0, elapsed: 0, completed: prev.completed }));
+    leavePlan();
+    if (tRun) pauseTimer();
+    freshRun();
+    lastAt.current = performance.now();
     setRunning(true);
-    backToOrb();
+    if (isPhone) setLive(true);
   };
 
   const free = isAppAllFree();
@@ -876,14 +1069,24 @@ export const CalmStudio: React.FC = () => {
     </div>
   );
 
-  // ═══ Breath card: 3D orb with the live count (phone hero; wide screens beside the programs) ═══
+  // ═══ Three numbers of the user (phones, below the options) ═══
+  const heroStats = (
+    <div data-testid="dhyana-hero-stats" className="grid grid-cols-3 gap-2">
+      <Stat id="today" icon={<Timer className="h-3.5 w-3.5 text-dj-accent" aria-hidden="true" />} label={L('ଆଜି', 'आज', 'Today')} value={`${formatNumber(todayMin)} ${t('ms_min_label')}`} />
+      <Stat id="streak" icon={<Flame className="h-3.5 w-3.5 text-dj-accent-2" aria-hidden="true" />} label={L('ଲଗାତାର', 'लगातार', 'In a row')} value={`${formatNumber(streak)} ${L('ଦିନ', 'दिन', 'days')}`} />
+      <Stat id="sessions" icon={<Sparkles className="h-3.5 w-3.5 text-dj-info" aria-hidden="true" />} label={t('ms_sessions')} value={formatNumber(stats.sessions)} />
+    </div>
+  );
+  const minutesOf = (p: BreathProgram) => `${formatNumber(Math.max(1, Math.round(totalProgramSeconds(p) / 60)))} ${t('ms_min_label')}`;
+
+  // ═══ Breath card of wide screens: the 3D picture, below it what to do and the count ═══
   const secOrb = (
     <section data-testid="dhyana-orb-card" className={`${stillCard} space-y-3`}>
       <div className="flex items-center gap-2">
         <button
           type="button"
           data-testid="dhyana-hero-practice"
-          onClick={() => (isPhone ? setPhoneTool('practice') : undefined)}
+          onClick={() => document.querySelector('[data-testid="dhyana-practice"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' })}
           className="flex min-h-[2.75rem] min-w-0 flex-1 items-center gap-2 rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-left cursor-pointer"
         >
           <Wind className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
@@ -893,12 +1096,12 @@ export const CalmStudio: React.FC = () => {
               {t('ms_round_label')} {formatNumber(runSt.round)}/{formatNumber(program.rounds)} · {formatNumber(Math.max(1, Math.round(totalProgramSeconds(program) / 60)))} {t('ms_min_label')}
             </span>
           </span>
-          {isPhone && <ChevronRight className="h-4 w-4 shrink-0 text-dj-muted" aria-hidden="true" />}
+          <ChevronRight className="h-4 w-4 shrink-0 text-dj-muted" aria-hidden="true" />
         </button>
         <button
           type="button"
           data-testid="dhyana-cues-btn"
-          onClick={() => setCues(c => !c)}
+          onClick={toggleCues}
           aria-pressed={cues}
           aria-label={t('ms_cues_label')}
           className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border cursor-pointer ${cues ? 'border-dj-accent bg-dj-accent/15 text-dj-text' : 'border-dj-line bg-dj-surface-2 text-dj-muted'}`}
@@ -915,40 +1118,37 @@ export const CalmStudio: React.FC = () => {
             </div>
             <p className="mt-0.5 text-[0.8125rem] leading-snug text-dj-text">{activeGoalScript.cues[language][activeStepHintIdx]}</p>
           </div>
-          <button type="button" onClick={() => setActiveGoalId(null)} className="min-h-[2.75rem] shrink-0 rounded-xl px-2 text-[0.75rem] font-semibold text-dj-muted cursor-pointer">
+          <button type="button" onClick={leavePlan} className="min-h-[2.75rem] shrink-0 rounded-xl px-2 text-[0.75rem] font-semibold text-dj-muted cursor-pointer">
             {L('ବନ୍ଦ', 'बंद', 'Close')}
           </button>
         </div>
       )}
 
       <div className="dj-stage relative overflow-hidden rounded-3xl">
-        <BreathOrb3D phase={curKind} progress={phasePct} running={running} theme={vizTheme} paused={isPhone && phoneTool !== null} />
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full border border-white/25 bg-black/65 px-3 text-center sm:h-40 sm:w-40">
-            <span data-testid="dhyana-phase-label" className="text-[0.75rem] font-bold leading-tight text-amber-200">{PHASE_LABEL[curKind][language]}</span>
-            <span className="my-1 text-4xl font-black leading-none tabular-nums text-white">{formatNumber(Math.max(1, Math.ceil(curSec - runSt.elapsed)))}</span>
-            <span className="line-clamp-2 text-[0.6875rem] font-semibold leading-snug text-white/85">{PHASE_ACTION_HINT[curKind][language]}</span>
-            {activeStep.strokeIndex && program.cyclesPerRound ? (
-              <span className="mt-0.5 text-[0.6875rem] text-white/70">{formatNumber(activeStep.strokeIndex)}/{formatNumber(program.cyclesPerRound)}</span>
-            ) : null}
+        <BreathOrb3D phase={curKind} progress={phasePct} read={readBreath} running={running} theme={theme3d} paused={isPhone && phoneTool !== null} />
+      </div>
+      <div className={`grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border px-4 py-3 ${phaseTone}`}>
+        <div className="min-w-0">
+          <div className="text-[0.75rem] font-semibold text-dj-muted">
+            {activeStep.strokeIndex && program.cyclesPerRound
+              ? `${L('ଶ୍ୱାସ', 'साँस', 'Breath')} ${formatNumber(activeStep.strokeIndex)}/${formatNumber(program.cyclesPerRound)}`
+              : PHASE_LABEL[curKind][language]}
+          </div>
+          <div data-testid="dhyana-phase-label" aria-live="polite" className="text-lg font-bold leading-tight text-dj-text">
+            {phaseSays(program.id, runSt.round, curKind, language)}
           </div>
         </div>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-dj-surface-2">
-        <div className="h-full rounded-full bg-dj-accent transition-[width] duration-100 ease-linear" style={{ width: `${phasePct * 100}%` }} />
-      </div>
-      <div className={`rounded-2xl border px-3 py-2 text-center text-[0.8125rem] font-semibold text-dj-text ${phaseTone}`}>
-        {PHASE_ACTION_HINT[curKind][language]}
+        <span className="text-5xl font-bold leading-none tabular-nums text-dj-text">{formatNumber(Math.max(1, Math.ceil(curSec - runSt.elapsed - 1e-6)))}</span>
+        <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-dj-surface-2">
+          <div key={`${runSt.round}:${runSt.idx}`} className="h-full rounded-full bg-dj-accent" style={{ width: `${phasePct * 100}%`, transition: running ? 'width 1s linear' : 'none' }} />
+        </div>
       </div>
 
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <button
           type="button"
           data-testid="dhyana-start-btn"
-          onClick={() => {
-            if (doneMsg) setDoneMsg(false);
-            setRunning(r => !r);
-          }}
+          onClick={toggleRun}
           className={btnPrimary}
         >
           {running ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
@@ -970,33 +1170,36 @@ export const CalmStudio: React.FC = () => {
         </div>
       )}
 
-      {isPhone && (
-        <div data-testid="dhyana-hero-stats" className="grid grid-cols-3 gap-2">
-          <Stat id="today" icon={<Timer className="h-3.5 w-3.5 text-dj-accent" aria-hidden="true" />} label={L('ଆଜି', 'आज', 'Today')} value={`${formatNumber(todayMin)} ${t('ms_min_label')}`} />
-          <Stat id="streak" icon={<Flame className="h-3.5 w-3.5 text-dj-accent-2" aria-hidden="true" />} label={L('ଲଗାତାର', 'लगातार', 'In a row')} value={`${formatNumber(streak)} ${L('ଦିନ', 'दिन', 'days')}`} />
-          <Stat id="sessions" icon={<Sparkles className="h-3.5 w-3.5 text-dj-info" aria-hidden="true" />} label={t('ms_sessions')} value={formatNumber(stats.sessions)} />
-        </div>
-      )}
     </section>
   );
 
   // ═══ Breath practices: the list and the chosen one in short ═══
   const secPractice = (
     <section data-testid="dhyana-practice" className={`${card} space-y-3`}>
-      <Head icon={<Wind className="h-5 w-5" aria-hidden="true" />} title={L('ପ୍ରାଣାୟାମ ଅଭ୍ୟାସ', 'प्राणायाम अभ्यास', 'Breath practices')} sub={`${formatNumber(ALL_PROGRAMS.length)} ${L('ଅଭ୍ୟାସ; ମଣ୍ଡଳ ସହ ଗଣନା କରନ୍ତୁ', 'अभ्यास; मंडल के साथ गिनें', 'practices; count along with the orb')}`} />
-      <div className="flex flex-wrap gap-2">
-        {ALL_PROGRAMS.map(p => {
-          const locked = !entitlementService.canUseDhyanaBreath(p.id, FREE_BREATH_IDS);
+      <Head icon={<Wind className="h-5 w-5" aria-hidden="true" />} title={L('ପ୍ରାଣାୟାମ ଅଭ୍ୟାସ', 'प्राणायाम अभ्यास', 'Breath practices')} sub={`${formatNumber(ALL_PROGRAMS.length)} ${L('ଅଭ୍ୟାସ; ଚିତ୍ର ଓ ଗଣନା ସହ କରନ୍ତୁ', 'अभ्यास; चित्र और गिनती के साथ करें', 'practices, each with its picture and count')}`} />
+      <div className="grid grid-cols-2 gap-2">
+        {PRACTICES_WITH_OWN(ownProgram).map(p => {
+          const locked = p.id !== 'own' && !entitlementService.canUseDhyanaBreath(p.id, FREE_BREATH_IDS);
+          const on = selId === p.id;
           return (
-            <button key={p.id} type="button" data-testid={`dhyana-program-${p.id}`} aria-pressed={selId === p.id} onClick={() => pickProgram(p.id)} className={chipCls(selId === p.id)}>
-              <span>{p.name[language]}</span>
-              {lockIcon(locked)}
+            <button
+              key={p.id}
+              type="button"
+              data-testid={`dhyana-program-${p.id}`}
+              aria-pressed={on}
+              onClick={() => (p.id === 'own' && isPhone ? setPhoneTool('own') : pickProgram(p.id))}
+              className={`flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center cursor-pointer active:scale-[0.99] ${on ? 'border-dj-accent bg-dj-accent/15 ring-1 ring-dj-accent' : 'border-dj-line bg-dj-surface-2'}`}
+            >
+              <PracticePicture id={p.id} className="h-20 w-20 rounded-full" />
+              <span className="flex items-center gap-1 text-[0.875rem] font-bold leading-tight text-dj-text">
+                {shortName(p, language)}
+                {lockIcon(locked)}
+              </span>
+              <span className="text-[0.75rem] leading-snug text-dj-muted">{countsLine(p, language, formatNumber)}</span>
+              <span className="mt-auto text-[0.75rem] font-semibold text-dj-text">{minutesOf(p)}</span>
             </button>
           );
         })}
-        <button type="button" data-testid="dhyana-program-own" aria-pressed={selId === 'own'} onClick={() => (isPhone ? setPhoneTool('own') : pickProgram('own'))} className={chipCls(selId === 'own')}>
-          <span>{ownProgram.name[language]}</span>
-        </button>
       </div>
       <div className="space-y-1.5 rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
         <div className="flex items-center justify-between gap-2">
@@ -1070,6 +1273,7 @@ export const CalmStudio: React.FC = () => {
         type="button"
         data-testid="dhyana-own-use"
         onClick={() => {
+          leavePlan();
           applyProgram('own');
           if (isPhone) startPractice();
         }}
@@ -1106,6 +1310,30 @@ export const CalmStudio: React.FC = () => {
           </button>
         ))}
       </div>
+      {guideTab === 'steps' && program.id === 'nadi-shodhana' && (
+        <div data-testid="dhyana-guide-pictures" className="grid grid-cols-4 gap-1.5">
+          {[
+            { id: 'left', w: L('ବାମରୁ ନିଅନ୍ତୁ', 'बायीं से भरें', 'In by the left') },
+            { id: 'hold', w: L('ଧରି ରଖନ୍ତୁ', 'रोकें', 'Hold') },
+            { id: 'right', w: L('ଡାହାଣରୁ ଛାଡ଼ନ୍ତୁ', 'दायीं से छोड़ें', 'Out by the right') },
+            { id: 'nadi-shodhana', w: L('ପରେ ଓଲଟା', 'फिर उल्टा', 'Then the other way') },
+          ].map((x, i) => (
+            <div key={x.id} className="min-w-0 text-center text-[0.75rem] font-semibold leading-tight text-dj-text">
+              <PracticePicture id={x.id} className="mb-1 aspect-square w-full rounded-xl" />
+              {formatNumber(i + 1)}. {x.w}
+            </div>
+          ))}
+        </div>
+      )}
+      {guideTab === 'steps' && program.id !== 'nadi-shodhana' && (
+        <div data-testid="dhyana-guide-pictures" className="flex items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
+          <PracticePicture id={program.id} className="h-24 w-24 rounded-2xl" />
+          <div className="min-w-0 text-[0.8125rem] leading-relaxed text-dj-muted">
+            <b className="block text-[0.9375rem] text-dj-text">{countsLine(program, language, formatNumber)}</b>
+            {program.phases.map(ph => phaseSays(program.id, 1, ph.kind, language)).join(' → ')}
+          </div>
+        </div>
+      )}
       {guideTab === 'steps' && (
         <ol className="space-y-2">
           {(program.steps?.[language] ?? [program.goal[language]]).map((st, i) => (
@@ -1151,7 +1379,7 @@ export const CalmStudio: React.FC = () => {
   // ═══ Ready plans (breath + timer + sound in one tap) ═══
   const secGoals = (
     <section data-testid="dhyana-goals" className={`${card} space-y-3`}>
-      <Head icon={<Sparkles className="h-5 w-5" aria-hidden="true" />} title={L('ତିଆରି ଯୋଜନା', 'तैयार योजना', 'Ready plans')} sub={L('ଗୋଟିଏ ଟ୍ୟାପରେ ଶ୍ୱାସ, ସମୟ ଓ ଧ୍ୱନି ସେଟ୍ ହୁଏ।', 'एक टैप में श्वास, समय और ध्वनि सेट हो जाते हैं।', 'One tap sets the breath, the time and the sound.')} tone="info" />
+      <Head icon={<Sparkles className="h-5 w-5" aria-hidden="true" />} title={L('ତିଆରି ଯୋଜନା', 'तैयार योजना', 'Ready plans')} sub={L('ଗୋଟିଏ ଟ୍ୟାପରେ ଶ୍ୱାସ, ସମୟ ଓ ଧ୍ୱନି ଏକାଠି ଆରମ୍ଭ ହୁଏ।', 'एक टैप में श्वास, समय और ध्वनि साथ शुरू होते हैं।', 'One tap starts the breath, the time and the sound together.')} tone="info" />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {GUIDED_DHYANA_SCRIPTS.map(goal => {
           const locked = (goal.id === 'deep_sleep' && !hasSleepUnlock) || (goal.id === 'graha_shanti' && !hasGrahaUnlock);
@@ -1162,19 +1390,20 @@ export const CalmStudio: React.FC = () => {
               type="button"
               data-testid={`dhyana-goal-${goal.id}`}
               aria-pressed={active}
-              onClick={() => {
-                launchQuickGoal(goal.id);
-                if (!locked) backToOrb();
-              }}
-              className={`min-h-[4rem] rounded-2xl border p-3 text-left cursor-pointer active:scale-[0.99] ${active ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2'}`}
+              onClick={() => launchQuickGoal(goal.id)}
+              className={`flex min-h-[4rem] items-center gap-3 rounded-2xl border p-3 text-left cursor-pointer active:scale-[0.99] ${active ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2'}`}
             >
-              <div className="flex items-center justify-between gap-1 text-sm font-bold text-dj-text">
-                <span className="truncate">{goal.title[language]}</span>
-                {lockIcon(locked)}
-              </div>
-              <div className="mt-0.5 text-[0.75rem] text-dj-muted">
-                {goal.subtitle[language]} · {formatNumber(goal.defaultMinutes)} {t('ms_min_label')}
-              </div>
+              <PracticePicture id={goal.id === 'graha_shanti' ? kundaliMatch.preset.breathId : goal.breathId} className="h-14 w-14 rounded-full" />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1 text-[0.9375rem] font-bold leading-tight text-dj-text">
+                  {goal.title[language]}
+                  {lockIcon(locked)}
+                </span>
+                <span className="mt-0.5 block text-[0.75rem] leading-snug text-dj-muted">
+                  {goal.subtitle[language]} · {formatNumber(goal.defaultMinutes)} {t('ms_min_label')}
+                </span>
+              </span>
+              <Play className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />
             </button>
           );
         })}
@@ -1210,19 +1439,7 @@ export const CalmStudio: React.FC = () => {
         <button
           type="button"
           data-testid="dhyana-timer-start"
-          onClick={() => {
-            if (tLeft === 0) {
-              setTLeft(timerMin * 60);
-              setTDone(false);
-              loggedTimer.current = 0;
-              if (timerBell) audioSynth.playBeadClick();
-              setTRun(true);
-              return;
-            }
-            if (tDone) setTDone(false);
-            if (!tRun && timerBell) audioSynth.playBeadClick();
-            setTRun(r => !r);
-          }}
+          onClick={toggleTimer}
           className={btnPrimary}
         >
           {tRun ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
@@ -1273,21 +1490,35 @@ export const CalmStudio: React.FC = () => {
 
   // ═══ Visual focus: the 3D modes of the breath card and how to follow them ═══
   const orbGuide = [
-    { tone: 'border-dj-accent/40 bg-dj-accent/10', title: L('ମଣ୍ଡଳ ବଡ଼ ହୁଏ: ଶ୍ୱାସ ନିଅନ୍ତୁ', 'मंडल बड़ा हो: साँस लें', 'Orb grows: breathe in'), text: L('ମଣ୍ଡଳ ବଡ଼ ହେବା ସହ ନାକ ଦେଇ ଧୀରେ ଶ୍ୱାସ ନିଅନ୍ତୁ।', 'मंडल बड़ा होते समय नाक से धीरे साँस लें।', 'As it grows, breathe in slowly through the nose.') },
-    { tone: 'border-dj-info/40 bg-dj-info/10', title: L('ମଣ୍ଡଳ ସ୍ଥିର: ଧରି ରଖନ୍ତୁ', 'मंडल ठहरे: रोकें', 'Orb stays: hold'), text: L('ମଣ୍ଡଳ ସ୍ଥିର ଥିବା ବେଳେ ଶ୍ୱାସ ଶାନ୍ତ ଭାବେ ଧରନ୍ତୁ।', 'मंडल ठहरे तब साँस बिना ज़ोर रोकें।', 'While it stays, hold without strain.') },
-    { tone: 'border-dj-good/40 bg-dj-good/10', title: L('ମଣ୍ଡଳ ଛୋଟ ହୁଏ: ଛାଡ଼ନ୍ତୁ', 'मंडल छोटा हो: छोड़ें', 'Orb shrinks: breathe out'), text: L('ମଣ୍ଡଳ ଛୋଟ ହେବା ସହ ଧୀରେ ପୂରା ଶ୍ୱାସ ଛାଡ଼ନ୍ତୁ।', 'मंडल छोटा होते समय धीरे पूरी साँस छोड़ें।', 'As it shrinks, breathe out fully and slowly.') },
+    { tone: 'border-dj-accent/40 bg-dj-accent/10', title: L('ଚିତ୍ର ବଡ଼ ହୁଏ: ଶ୍ୱାସ ନିଅନ୍ତୁ', 'चित्र बड़ा हो: साँस लें', 'Picture grows: breathe in'), text: L('ଚିତ୍ର ବଡ଼ ହେବା ସହ ନାକ ଦେଇ ଧୀରେ ଶ୍ୱାସ ନିଅନ୍ତୁ।', 'चित्र बड़ा होते समय नाक से धीरे साँस लें।', 'As it grows, breathe in slowly through the nose.') },
+    { tone: 'border-dj-info/40 bg-dj-info/10', title: L('ଚିତ୍ର ସ୍ଥିର: ଧରି ରଖନ୍ତୁ', 'चित्र ठहरे: रोकें', 'Picture stays: hold'), text: L('ଚିତ୍ର ସ୍ଥିର ଥିବା ବେଳେ ଶ୍ୱାସ ଶାନ୍ତ ଭାବେ ଧରନ୍ତୁ।', 'चित्र ठहरे तब साँस बिना ज़ोर रोकें।', 'While it stays, hold without strain.') },
+    { tone: 'border-dj-good/40 bg-dj-good/10', title: L('ଚିତ୍ର ଛୋଟ ହୁଏ: ଛାଡ଼ନ୍ତୁ', 'चित्र छोटा हो: छोड़ें', 'Picture shrinks: breathe out'), text: L('ଚିତ୍ର ଛୋଟ ହେବା ସହ ଧୀରେ ପୂରା ଶ୍ୱାସ ଛାଡ଼ନ୍ତୁ।', 'चित्र छोटा होते समय धीरे पूरी साँस छोड़ें।', 'As it shrinks, breathe out fully and slowly.') },
     { tone: 'border-dj-line bg-dj-surface-2', title: L('ଘଣ୍ଟି', 'घंटी', 'Bell'), text: L('ପ୍ରତି ଧାପ ବଦଳିଲେ ଛୋଟ ଘଣ୍ଟି ବାଜେ, ଆଖି ବନ୍ଦ କରି ମଧ୍ୟ କରିହେବ।', 'हर चरण बदलने पर छोटी घंटी बजती है, आँखें बंद करके भी कर सकते हैं।', 'A soft bell marks each step, so you can keep your eyes closed.') },
   ];
   const secVisual = (
     <section data-testid="dhyana-visual" className={`${stillCard} space-y-3`}>
-      <Head icon={<Eye className="h-5 w-5" aria-hidden="true" />} title={L('ଦୃଷ୍ଟି ଧ୍ୟାନ', 'दृष्टि ध्यान', 'Visual focus')} sub={L('ଶ୍ୱାସ କାର୍ଡରେ କ’ଣ ଦେଖାଯିବ ବାଛନ୍ତୁ।', 'श्वास कार्ड पर क्या दिखे, चुनें।', 'Choose what the breath card shows.')} tone="plum" />
+      <Head icon={<Eye className="h-5 w-5" aria-hidden="true" />} title={L('ଦୃଷ୍ଟି ଧ୍ୟାନ', 'दृष्टि ध्यान', 'Visual focus')} sub={L('ଅଭ୍ୟାସ ବେଳେ କ’ଣ ଦେଖିବେ ବାଛନ୍ତୁ।', 'अभ्यास के समय क्या देखें, चुनें।', 'Choose what you look at while you practise.')} tone="plum" />
+      {isPhone && vizTheme !== 'look' && !live && (
+        <div className="dj-stage overflow-hidden rounded-3xl">
+          <BreathOrb3D phase="inhale" progress={0} running={false} theme={vizTheme} className="h-56" />
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2">
+        {isPhone && (
+          <button type="button" data-testid="dhyana-viz-look" aria-pressed={vizTheme === 'look'} onClick={() => chooseView('look')} className={`col-span-2 flex min-h-[3.5rem] items-center gap-2 rounded-2xl border px-3 text-left cursor-pointer ${vizTheme === 'look' ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2'}`}>
+            <Sparkles className="h-6 w-6 shrink-0 text-dj-accent" aria-hidden="true" />
+            <span className="min-w-0 flex-1 text-[0.875rem] font-semibold leading-tight text-dj-text">
+              {pick3(DHYAN_LOOK_LABEL[look])} · {L('ଏହି ରୂପର ଚିତ୍ର', 'इस रूप का चित्र', 'picture of this look')}
+            </span>
+          </button>
+        )}
         {VISUALIZER_THEMES.map(vt => {
           const locked = !vt.isFree && !hasSleepUnlock;
-          const active = vizTheme === vt.id;
+          const active = (isPhone ? vizTheme : theme3d) === vt.id;
+          const ViewIcon = VIEW_ICON[vt.id];
           return (
             <button key={vt.id} type="button" data-testid={`dhyana-viz-${vt.id}`} aria-pressed={active} onClick={() => pickVisualizerTheme(vt.id, vt.isFree)} className={`flex min-h-[3.5rem] items-center gap-2 rounded-2xl border px-3 text-left cursor-pointer ${active ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2'}`}>
-              <span className="text-xl" aria-hidden="true">{vt.icon}</span>
+              <ViewIcon className="h-6 w-6 shrink-0 text-dj-accent" aria-hidden="true" />
               <span className="min-w-0 flex-1 text-[0.8125rem] font-semibold leading-tight text-dj-text">{vt.name[language]}</span>
               {lockIcon(locked)}
             </button>
@@ -1295,13 +1526,13 @@ export const CalmStudio: React.FC = () => {
         })}
       </div>
       {isPhone && (
-        <button type="button" data-testid="dhyana-visual-show" onClick={backToOrb} className={`${btnSoft} w-full`}>
-          <Eye className="h-4 w-4" aria-hidden="true" />
-          {L('ଶ୍ୱାସ କାର୍ଡରେ ଦେଖନ୍ତୁ', 'श्वास कार्ड पर देखें', 'See it on the breath card')}
+        <button type="button" data-testid="dhyana-visual-show" onClick={startPractice} className={`${btnPrimary} w-full`}>
+          <Play className="h-4 w-4" aria-hidden="true" />
+          {L('ଏହି ଚିତ୍ର ସହ ଅଭ୍ୟାସ କରନ୍ତୁ', 'इस चित्र के साथ अभ्यास करें', 'Practise with this picture')}
         </button>
       )}
       <div className="grid gap-2 sm:grid-cols-2">
-        {orbGuide.map((g, i) => (
+        {(isPhone && vizTheme === 'look' ? orbGuide.slice(3) : orbGuide).map((g, i) => (
           <div key={i} className={`rounded-2xl border p-3 ${g.tone}`}>
             <div className="text-[0.8125rem] font-bold text-dj-text">{g.title}</div>
             <p className="mt-0.5 text-[0.75rem] leading-relaxed text-dj-muted">{g.text}</p>
@@ -1351,7 +1582,7 @@ export const CalmStudio: React.FC = () => {
             : L('ଆଜିର ନକ୍ଷତ୍ରର ସ୍ୱାମୀ ଗ୍ରହ', 'आज के नक्षत्र के स्वामी ग्रह', 'Lord of today’s nakshatra')}
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-2xl" aria-hidden="true">{kundaliMatch.preset.icon}</span>
+          <img src={`/textures/graha/${kundaliMatch.preset.graha.toLowerCase()}.webp`} alt="" className="h-14 w-14 shrink-0 object-contain" draggable={false} />
           <div className="min-w-0">
             <div className="text-base font-bold text-dj-text">{kundaliMatch.preset.name[language]}</div>
             <div className="text-[0.75rem] text-dj-muted">{kundaliMatch.preset.chakra[language]} · {grahaBreathName}</div>
@@ -1386,7 +1617,7 @@ export const CalmStudio: React.FC = () => {
           return (
             <div key={gp.id} data-testid={`dhyana-graha-${gp.graha}`} className={`flex flex-col gap-1.5 rounded-2xl border p-3 ${active ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'}`}>
               <div className="flex items-center gap-2">
-                <span className="text-lg" aria-hidden="true">{gp.icon}</span>
+                <img src={`/textures/graha/${gp.graha.toLowerCase()}.webp`} alt="" loading="lazy" className="h-11 w-11 shrink-0 object-contain" draggable={false} />
                 <span className="min-w-0 flex-1 truncate text-sm font-bold text-dj-text">{gp.name[language]}</span>
                 {lockIcon(locked && !active)}
               </div>
@@ -1427,9 +1658,12 @@ export const CalmStudio: React.FC = () => {
       <div className="grid gap-2 sm:grid-cols-2">
         {AMBIENT_LAYERS.map(amb => {
           const active = activeAmbient === amb.id;
+          const AmbIcon = AMBIENT_ICON[amb.id];
           return (
             <button key={amb.id} type="button" data-testid={`dhyana-amb-${amb.id}`} aria-pressed={active} onClick={() => toggleAmbient(amb.id)} className={`flex min-h-[3.5rem] items-start gap-2 rounded-2xl border p-3 text-left cursor-pointer ${active ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2'}`}>
-              <span className="text-xl" aria-hidden="true">{amb.icon}</span>
+              <span className="dj-3d-tile dj-tone-tile-good grid h-10 w-10 shrink-0 place-items-center rounded-xl">
+                <AmbIcon className="h-5 w-5" aria-hidden="true" />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-bold text-dj-text">{amb.name[language]}</span>
                 <span className="block text-[0.75rem] leading-snug text-dj-muted">{amb.desc[language]}</span>
@@ -1489,7 +1723,9 @@ export const CalmStudio: React.FC = () => {
           return (
             <div key={sp.id} data-testid={`dhyana-tone-${sp.id}`} className={`flex flex-col gap-1.5 rounded-2xl border p-3 ${active ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'}`}>
               <div className="flex items-center gap-2">
-                <span className="text-lg" aria-hidden="true">{sp.icon ?? '✦'}</span>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white" style={{ background: `radial-gradient(circle at 35% 30%, #ffffff99, ${sp.color ?? '#8a7bff'} 55%)` }} aria-hidden="true">
+                  {active ? <Volume2 className="h-4 w-4" /> : null}
+                </span>
                 <span className="min-w-0 flex-1 text-sm font-bold leading-tight text-dj-text">{sp.name[language]}</span>
                 {lockIcon(locked && !active)}
               </div>
@@ -1546,7 +1782,13 @@ export const CalmStudio: React.FC = () => {
   );
 
   // ═══ Sankalpa & streak ═══
-  const sankalpaPct = Math.min(100, Math.round((streak / sankalpaTarget) * 100));
+  const sankalpaDone = sankalpaDaysDone(stats.days, sankalpaTarget, new Date(nowTick));
+  const sankalpaPct = Math.min(100, Math.round((sankalpaDone / sankalpaTarget) * 100));
+  const sankalpaWords = L(
+    `${formatNumber(sankalpaTarget)} ଦିନରୁ ${formatNumber(sankalpaDone)} ଦିନ ହୋଇଛି`,
+    `${formatNumber(sankalpaTarget)} में से ${formatNumber(sankalpaDone)} दिन हो गए`,
+    `${sankalpaDone} of ${sankalpaTarget} days done`
+  );
   const secJourney = (
     <section data-testid="dhyana-journey" className={`${card} space-y-3`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1559,10 +1801,23 @@ export const CalmStudio: React.FC = () => {
           ))}
         </div>
       </div>
+      {isPhone && (
+        <DhyanJourneyPicture
+          look={look}
+          days={stats.days}
+          target={sankalpaTarget}
+          done={sankalpaDone}
+          today={new Date(nowTick)}
+          language={language}
+          formatNumber={formatNumber}
+          label={sankalpaWords}
+          elongation={elongation}
+        />
+      )}
       <div className="grid grid-cols-2 gap-2">
         <Stat id="sessions-all" icon={<Sparkles className="h-3.5 w-3.5 text-dj-info" aria-hidden="true" />} label={t('ms_sessions')} value={formatNumber(stats.sessions)} />
         <Stat id="total-min" icon={<TrendingUp className="h-3.5 w-3.5 text-dj-accent" aria-hidden="true" />} label={t('ms_total_min')} value={formatNumber(totalMin)} />
-        <Stat id="streak-all" icon={<Flame className="h-3.5 w-3.5 text-dj-accent-2" aria-hidden="true" />} label={t('ms_streak')} value={`${formatNumber(streak)}/${formatNumber(sankalpaTarget)}`} />
+        <Stat id="streak-all" icon={<Flame className="h-3.5 w-3.5 text-dj-accent-2" aria-hidden="true" />} label={t('ms_streak')} value={`${formatNumber(streak)} ${L('ଦିନ', 'दिन', 'days')}`} />
         <Stat id="today-min" icon={<Timer className="h-3.5 w-3.5 text-dj-good" aria-hidden="true" />} label={t('ms_today_min')} value={formatNumber(todayMin)} />
       </div>
       <div className="space-y-1.5 rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
@@ -1573,7 +1828,14 @@ export const CalmStudio: React.FC = () => {
         <div className="h-2 overflow-hidden rounded-full bg-dj-surface">
           <div className="h-full rounded-full bg-dj-good transition-all" style={{ width: `${sankalpaPct}%` }} />
         </div>
-        <p className="text-[0.75rem] text-dj-muted">{L('ପ୍ରତିଦିନ ଅତି କମରେ ଗୋଟିଏ ଅଭ୍ୟାସ ବା ଟାଇମର୍ ଶେଷ କଲେ ଦିନ ଗଣାଯାଏ।', 'हर दिन कम से कम एक अभ्यास या टाइमर पूरा करने पर दिन गिना जाता है।', 'A day counts when you finish at least one practice or timer.')}</p>
+        <p data-testid="dhyana-sankalpa-words" className="text-[0.875rem] font-semibold text-dj-text">{sankalpaWords}</p>
+        <p className="text-[0.75rem] leading-snug text-dj-muted">
+          {L(
+            'ଗୋଟିଏ ଅଭ୍ୟାସ ବା ଟାଇମର୍ ଶେଷ କଲେ, କିମ୍ବା ଏକ ମିନିଟରୁ ଅଧିକ କଲେ ଦିନ ଗଣାଯାଏ। ଗୋଟିଏ ଦିନ ଛାଡ଼ିଗଲେ ଯାତ୍ରା ଶୂନରୁ ଆରମ୍ଭ ହୁଏ ନାହିଁ।',
+            'एक अभ्यास या टाइमर पूरा करने पर, या एक मिनट से ज़्यादा करने पर दिन गिना जाता है। एक दिन छूटने पर यात्रा शून्य से शुरू नहीं होती।',
+            'A day counts when a practice or timer is finished, or runs for over a minute. Missing one day does not take you back to zero.'
+          )}
+        </p>
       </div>
       <div>
         <div className="mb-2 text-[0.75rem] font-semibold text-dj-muted">{L('ଗତ ୭ ଦିନ (ମିନିଟ୍)', 'पिछले ७ दिन (मिनट)', 'Last 7 days (min)')}</div>
@@ -1586,9 +1848,9 @@ export const CalmStudio: React.FC = () => {
             </div>
           ))}
         </div>
-        {stats.sessions === 0 && <p className="mt-2 text-center text-[0.8125rem] text-dj-muted">{L('ଗୋଟିଏ ଅଭ୍ୟାସ ଶେଷ କରି ଯାତ୍ରା ଆରମ୍ଭ କରନ୍ତୁ।', 'एक अभ्यास पूरा करके यात्रा शुरू करें।', 'Finish one session to begin.')}</p>}
+        {totalMin === 0 && <p className="mt-2 text-center text-[0.8125rem] text-dj-muted">{L('ଗୋଟିଏ ଅଭ୍ୟାସ ଶେଷ କରି ଯାତ୍ରା ଆରମ୍ଭ କରନ୍ତୁ।', 'एक अभ्यास पूरा करके यात्रा शुरू करें।', 'Finish one session to begin.')}</p>}
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
         <button type="button" data-testid="dhyana-diploma-open-btn" onClick={() => setCertModal({ open: true, mode: 'diploma' })} className={btnSoft}>
           <Award className="h-4 w-4 text-dj-accent" aria-hidden="true" />
           <span className="line-clamp-2 min-w-0">{L('ପ୍ରମାଣପତ୍ର PDF', 'प्रमाणपत्र PDF', 'Certificate PDF')}</span>
@@ -1604,7 +1866,7 @@ export const CalmStudio: React.FC = () => {
   // ═══ My meditation (new): 30 days / 12 months from the real minutes ═══
   const secHistory = (
     <section className={`${card} space-y-3`}>
-      <Head icon={<HistoryIcon className="h-5 w-5" aria-hidden="true" />} title={L('ମୋ ଧ୍ୟାନ', 'मेरा ध्यान', 'My meditation')} sub={L('ଏହି ଫୋନରେ ଶେଷ କରିଥିବା ଅଭ୍ୟାସର ମିନିଟ୍।', 'इस फ़ोन पर पूरे किए अभ्यास के मिनट।', 'Minutes of the sessions finished on this phone.')} tone="bad" />
+      <Head icon={<HistoryIcon className="h-5 w-5" aria-hidden="true" />} title={L('ମୋ ଧ୍ୟାନ', 'मेरा ध्यान', 'My meditation')} sub={L('ଏହି ଫୋନରେ କରିଥିବା ଅଭ୍ୟାସର ମିନିଟ୍।', 'इस फ़ोन पर किए अभ्यास के मिनट।', 'Minutes practised on this phone.')} tone="bad" />
       <DhyanaHistoryCard language={language} formatNumber={formatNumber} history={stats.days} streakDays={streak} sessions={stats.sessions} />
     </section>
   );
@@ -1645,18 +1907,18 @@ export const CalmStudio: React.FC = () => {
     (activeAmbient ? AMBIENT_LAYERS.find(a => a.id === activeAmbient)?.name[language] : '') ||
     (omOn ? L('ଓଁ ନାଦ', 'ॐ नाद', 'Om drone') : '');
   const hubFacts: Partial<Record<MeditationHubId, string>> = {
-    shvas: `${program.name[language]} · ${formatNumber(Math.max(1, Math.round(totalProgramSeconds(program) / 60)))} ${t('ms_min_label')}`,
+    shvas: `${shortName(program, language)} · ${minutesOf(program)}`,
     dhyan: tRun
       ? `${L('ଚାଲିଛି', 'चल रहा', 'Running')} ${formatNumber(mm)}:${formatNumber(String(ss).padStart(2, '0'))}`
       : activeGoalScript
       ? activeGoalScript.title[language]
       : `${L('ଟାଇମର୍', 'टाइमर', 'Timer')} ${formatNumber(timerMin)} ${t('ms_min_label')}`,
-    drishti: VISUALIZER_THEMES.find(v => v.id === vizTheme)?.name[language] ?? '',
+    drishti: vizTheme === 'look' && isPhone ? pick3(DHYAN_LOOK_LABEL[look]) : (VISUALIZER_THEMES.find(v => v.id === theme3d)?.name[language] ?? ''),
     aaj: `${tTithiFromKey(today.tithi.nameKey)} · ${kundaliMatch.preset.name[language]}`,
     naad: playingName
       ? `${L('ବାଜୁଛି', 'बज रहा', 'Playing')}: ${playingName}`
       : `${formatNumber(AMBIENT_LAYERS.length)} ${L('ପ୍ରକୃତି', 'प्रकृति', 'nature')} · ${formatNumber(SOUND_PROGRAMS.length)} ${L('ସ୍ୱର', 'स्वर', 'tones')}`,
-    yatra: `${formatNumber(streak)}/${formatNumber(sankalpaTarget)} ${L('ଦିନ', 'दिन', 'days')} · ${formatNumber(totalMin)} ${t('ms_min_label')}`,
+    yatra: `${formatNumber(sankalpaDone)}/${formatNumber(sankalpaTarget)} ${L('ଦିନ', 'दिन', 'days')} · ${formatNumber(totalMin)} ${t('ms_min_label')}`,
   };
 
   const toolScreen = (() => {
@@ -1672,6 +1934,7 @@ export const CalmStudio: React.FC = () => {
       <DetailScreen
         language={language}
         testId="dhyana-tool-screen"
+        skin={`${dhyanLookClass(look)} dj-dhyan-screen`}
         title={hub ? pick3(hub.title) : ''}
         subtitle={`${program.name[language]} · ${formatNumber(todayMin)} ${t('ms_min_label')} ${L('ଆଜି', 'आज', 'today')}`}
         onClose={() => setPhoneTool(null)}
@@ -1697,7 +1960,7 @@ export const CalmStudio: React.FC = () => {
         }
       >
         {hub && hub.tools.length > 1 && (
-          <div data-testid="dhyana-hub-chips" className={`dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg px-3 py-2`}>
+          <div data-testid="dhyana-hub-chips" className={`dj-hub-row dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg px-3 py-2`}>
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
               {hub.tools.map(tl => {
                 const Icon = tl.icon;
@@ -1734,7 +1997,7 @@ export const CalmStudio: React.FC = () => {
         soundLabel={playingName || L('ମୌନ (କୌଣସି ଧ୍ୱନି ନାହିଁ)', 'मौन (कोई ध्वनि नहीं)', 'Silence (no sound)')}
         sessionMinutes={todayMin}
         totalMinutes={totalMin}
-        streakDays={streak}
+        streakDays={sankalpaDone}
         sankalpaDays={sankalpaTarget}
         cityLabel={activeCityLabel}
         tithiLabel={tTithiFromKey(today.tithi.nameKey)}
@@ -1753,7 +2016,7 @@ export const CalmStudio: React.FC = () => {
         nakshatraLabel={tNakshatra(today.nakshatra.nameKey)}
         totalMinutes={totalMin}
         sessionsCount={stats.sessions}
-        streakDays={streak}
+        streakDays={sankalpaDone}
         sankalpaDays={sankalpaTarget}
         programName={program.name[language]}
         grahaTitle={`${kundaliMatch.preset.name[language]} (${kundaliMatch.preset.chakra[language]})`}
@@ -1777,19 +2040,88 @@ export const CalmStudio: React.FC = () => {
   );
 
   if (isPhone) {
+    const over = doneMsg || (plan && tDone);
+    const dayNo = Math.floor((nowTick - new Date(new Date(nowTick).getFullYear(), 0, 0).getTime()) / 86400000);
     return (
-      <div data-testid="dhyana-page" className="mx-auto max-w-2xl pb-4">
-        <MeditationPhoneHome
-          language={language}
-          hero={<div data-testid="dhyana-phone-hero">{secOrb}</div>}
-          hubFacts={hubFacts}
-          onOpenHub={openHub}
-          onCard={() => setShowViralCard(true)}
-          onCertificate={() => setCertModal({ open: true, mode: 'diploma' })}
-        />
-        {toolScreen}
-        {secOverlays}
-      </div>
+      <DhyanLookPage look={look}>
+        <div data-testid="dhyana-page" className="mx-auto max-w-2xl pb-4">
+          <MeditationPhoneHome
+            language={language}
+            look={look}
+            onLook={changeLook}
+            stats={heroStats}
+            hero={
+              <div data-testid="dhyana-phone-hero">
+                <DhyanHero
+                  language={language}
+                  formatNumber={formatNumber}
+                  look={look}
+                  program={program}
+                  programs={PRACTICES_WITH_OWN(ownProgram)}
+                  minutes={minutesOf(program)}
+                  dayLine={`${tVaara(today.vaara)} · ${tTithiFromKey(today.tithi.nameKey)}`}
+                  elongation={elongation}
+                  which={dayNo}
+                  paused={live || phoneTool !== null || showViralCard || certModal.open}
+                  onPick={pickProgram}
+                  onPractice={() => setPhoneTool('practice')}
+                  onStart={startPractice}
+                />
+              </div>
+            }
+            hubFacts={hubFacts}
+            onOpenHub={openHub}
+            onCard={() => setShowViralCard(true)}
+            onCertificate={() => setCertModal({ open: true, mode: 'diploma' })}
+          />
+          {toolScreen}
+          {live && (
+            <DhyanLiveScreen
+              language={language}
+              formatNumber={formatNumber}
+              look={look}
+              title={plan && activeGoalScript ? activeGoalScript.title[language] : shortName(program, language)}
+              program={program}
+              run={runSt}
+              seq={currentSeq}
+              read={readBreath}
+              running={running}
+              which={dayNo}
+              elongation={elongation}
+              onToggle={toggleRun}
+              onClose={closeLive}
+              cues={cues}
+              onCues={toggleCues}
+              buzz={buzzOn}
+              onBuzz={canBuzz() ? toggleBuzz : undefined}
+              guide={plan && activeGoalScript ? activeGoalScript.cues[language][activeStepHintIdx] : undefined}
+              timeLeft={plan ? `${L('ବାକି', 'बाकी', 'Left')} ${formatNumber(mm)}:${formatNumber(String(ss).padStart(2, '0'))}` : undefined}
+              view3d={
+                vizTheme === 'look' ? undefined : (
+                  <div className="dj-stage h-full overflow-hidden rounded-3xl">
+                    <BreathOrb3D phase={curKind} progress={phasePct} read={readBreath} running={running} theme={vizTheme} className="h-full" />
+                  </div>
+                )
+              }
+              over={
+                over
+                  ? {
+                      words: L(
+                        `ଆଜି ମୋଟ ${formatNumber(todayMin)} ମିନିଟ୍ · ଲଗାତାର ${formatNumber(streak)} ଦିନ`,
+                        `आज कुल ${formatNumber(todayMin)} मिनट · लगातार ${formatNumber(streak)} दिन`,
+                        `${todayMin} min today · ${streak} ${streak === 1 ? 'day' : 'days'} in a row`
+                      ),
+                      onAgain: () => (plan && activeGoalScript ? applyQuickGoal(activeGoalScript) : startPractice()),
+                      onCard: () => setShowViralCard(true),
+                      onCertificate: () => setCertModal({ open: true, mode: 'diploma' }),
+                    }
+                  : undefined
+              }
+            />
+          )}
+          {secOverlays}
+        </div>
+      </DhyanLookPage>
     );
   }
 

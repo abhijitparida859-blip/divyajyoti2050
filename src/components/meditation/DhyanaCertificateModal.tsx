@@ -317,7 +317,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
                   </span>
                 </div>
                 <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
-                  <span className="font-bold text-stone-600">{L('ନିୟମିତ ସାଧନା ଧାରା:', 'नियमित साधना स्ट्रीक:', 'Sankalpa Streak Progress:')}</span>
+                  <span className="font-bold text-stone-600">{L('ଧ୍ୟାନ ସଂକଳ୍ପ:', 'ध्यान संकल्प:', 'Meditation sankalpa:')}</span>
                   <span className={`font-black ${activeTheme.titleInk}`}>
                     🔥 {formatNumber(streakDays)} / {formatNumber(sankalpaDays)} {L('ଦିନ', 'दिन', 'Days')}
                   </span>

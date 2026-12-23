@@ -1,5 +1,5 @@
-// Meditation on phones and tablets (< 1024px): the breath practice first (3D orb, start, round
-// count, today's minutes), then six option cards, each with a live fact, and two quick actions.
+// Meditation on phones and tablets (< 1024px): the picture of the chosen look with the practice and its start,
+// then six option cards, each with a live fact, the user's numbers, two quick actions and the look switch.
 // Every section of the page belongs to exactly one option; a new Meditation feature goes into an
 // option's tools, never as another card on this home.
 import React from 'react';
@@ -23,6 +23,8 @@ import {
   Wind,
 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
+import type { DhyanLook } from '../../core/meditation/dhyanLook';
+import { DhyanLookSwitch } from './DhyanLooks';
 
 type Tri = { or: string; hi: string; en: string };
 const L = (language: Language, t: Tri) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
@@ -129,24 +131,47 @@ const digits = (language: Language, s: string) =>
 
 export interface MeditationPhoneHomeProps {
   language: Language;
-  /** The breath card (orb, start, rounds …) drawn by CalmStudio. */
+  /** The picture, the practice and the start button, given by CalmStudio. */
   hero: React.ReactNode;
   hubFacts: Partial<Record<MeditationHubId, string>>;
   onOpenHub: (id: MeditationHubId) => void;
   onCard: () => void;
   onCertificate: () => void;
+  look?: DhyanLook;
+  onLook?: (l: DhyanLook) => void;
+  /** Today, days in a row, sessions. */
+  stats?: React.ReactNode;
 }
 
-export const MeditationPhoneHome: React.FC<MeditationPhoneHomeProps> = ({ language, hero, hubFacts, onOpenHub, onCard, onCertificate }) => {
+export const MeditationPhoneHome: React.FC<MeditationPhoneHomeProps> = ({ language, hero, hubFacts, onOpenHub, onCard, onCertificate, look, onLook, stats }) => {
   const t = (or: string, hi: string, en: string) => L(language, { or, hi, en });
   return (
     <div data-testid="dhyana-phone-home" className="space-y-3">
       {hero}
 
-      <div data-testid="dhyana-hub-grid" className="grid grid-cols-2 gap-2.5">
+      <div className="relative space-y-3 px-3 sm:px-5">
+      <div data-testid="dhyana-hub-grid" className={look ? 'dj-dhyan-hubs grid gap-2' : 'grid grid-cols-2 gap-2.5'}>
         {MEDITATION_HUBS.map(hub => {
           const Icon = hub.icon;
           const fact = hubFacts[hub.id];
+          if (look)
+            return (
+              <button
+                key={hub.id}
+                type="button"
+                data-testid={`dhyana-hub-${hub.id}`}
+                onClick={() => onOpenHub(hub.id)}
+                className="dj-dhyan-tile flex min-h-[5.75rem] min-w-0 flex-col items-center rounded-2xl border px-1 pb-1.5 pt-2.5 text-center cursor-pointer active:scale-[0.98]"
+              >
+                <Icon className="h-6 w-6 shrink-0 text-dj-accent" aria-hidden="true" />
+                <span className="mt-1 block text-[0.8125rem] font-bold leading-tight">{L(language, hub.title)}</span>
+                {fact && (
+                  <span data-testid={`dhyana-hub-fact-${hub.id}`} className="mt-0.5 line-clamp-2 block text-[0.6875rem] leading-snug text-dj-muted">
+                    {fact}
+                  </span>
+                )}
+              </button>
+            );
           return (
             <button
               key={hub.id}
@@ -179,6 +204,8 @@ export const MeditationPhoneHome: React.FC<MeditationPhoneHomeProps> = ({ langua
         })}
       </div>
 
+      {stats}
+
       <div data-testid="dhyana-quick-row" className="grid grid-cols-2 gap-2">
         {[
           { id: 'card', icon: MessageCircle, label: t('WhatsApp କାର୍ଡ', 'WhatsApp कार्ड', 'WhatsApp card'), on: onCard, cls: 'text-dj-good' },
@@ -198,6 +225,8 @@ export const MeditationPhoneHome: React.FC<MeditationPhoneHomeProps> = ({ langua
             </button>
           );
         })}
+      </div>
+      {look && onLook && <DhyanLookSwitch language={language} look={look} onChange={onLook} />}
       </div>
     </div>
   );

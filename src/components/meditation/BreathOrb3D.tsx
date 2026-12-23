@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { BreathPhaseKind } from '../../core/meditation/sadhanaCatalog';
 import type { VisualizerThemeId } from '../../core/meditation/dhyanaCatalogPro';
+import { SRI_YANTRA, cornersOf } from '../../core/meditation/sriYantra';
 
 interface Props {
   phase: BreathPhaseKind;
@@ -11,6 +12,10 @@ interface Props {
   theme?: VisualizerThemeId;
   /** True while something covers the card (a phone tool screen): no frames are drawn then. */
   paused?: boolean;
+  /** Asks the page where the breath is, for every picture; smoother than `progress` alone. */
+  read?: () => { kind: BreathPhaseKind; progress: number };
+  /** Size of the box (default: the height of the breath card). */
+  className?: string;
 }
 
 function createStarTexture(sparkle: boolean): THREE.CanvasTexture | null {
@@ -48,45 +53,61 @@ function createStarTexture(sparkle: boolean): THREE.CanvasTexture | null {
   return tex;
 }
 
-function createLunarSurfaceTexture(): THREE.CanvasTexture | null {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  if (!ctx) return null;
+/** The picture at its largest stays inside the box, also in a tall narrow one. */
+const cameraDistance = (aspect: number) => (5 * 2.12) / (1.82 * Math.min(1, aspect));
 
-  const bg = ctx.createLinearGradient(0, 0, 256, 128);
-  bg.addColorStop(0, '#f8fafc');
-  bg.addColorStop(0.55, '#e2e8f0');
-  bg.addColorStop(1, '#cbd5e1');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 256, 128);
-
-  // Subtle natural lunar maria patches & tiny craters
-  const patches = [
-    [42, 36, 22, 0.16],
-    [110, 52, 28, 0.14],
-    [176, 42, 20, 0.17],
-    [76, 86, 18, 0.13],
-    [208, 84, 24, 0.15],
-  ];
-  for (const [cx, cy, r, a] of patches) {
-    const cg = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
-    cg.addColorStop(0, `rgba(100, 116, 139, ${a})`);
-    cg.addColorStop(1, 'rgba(100, 116, 139, 0)');
-    ctx.fillStyle = cg;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
+/** A flame as a turned drop: round below, a point on top, its colour going from `low` to `high`. */
+function flameGeometry(radius: number, height: number, low: number, high: number): THREE.BufferGeometry {
+  const points: THREE.Vector2[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const u = i / 40;
+    points.push(new THREE.Vector2(Math.max(0.0001, radius * Math.sin(Math.PI * Math.pow(u, 0.58))), u * height));
   }
+  const geo = new THREE.LatheGeometry(points, 40);
+  const pos = geo.getAttribute('position');
+  const colours = new Float32Array(pos.count * 3);
+  const a = new THREE.Color(low);
+  const b = new THREE.Color(high);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    c.copy(a).lerp(b, pos.getY(i) / height);
+    c.toArray(colours, i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  return geo;
+}
 
+/** The 43 small triangles, filled: where an odd number of the nine lie over each other. */
+function yantraFill(): THREE.CanvasTexture | null {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  g.translate(256, 256);
+  g.scale(256, -256);
+  g.beginPath();
+  for (const tri of SRI_YANTRA) {
+    const [p, q, r] = cornersOf(tri);
+    g.moveTo(p[0], p[1]);
+    g.lineTo(q[0], q[1]);
+    g.lineTo(r[0], r[1]);
+    g.closePath();
+  }
+  const f = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  f.addColorStop(0, '#ffd98a');
+  f.addColorStop(0.3, '#f0692f');
+  f.addColorStop(1, '#a3162f');
+  g.fillStyle = f;
+  g.fill('evenodd');
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-/** Breath-reactive 3D mandala orb + Trataka Flame + Sri Yantra + 7-Chakra Spine + Live 3D Moon & Twinkling Stars (SSR-safe). */
-export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme = 'orb', paused = false }) => {
+/** The four pictures of "Visual focus" in 3D: breathing orb, lamp flame, Sri Yantra, seven chakras, among stars (SSR-safe). */
+export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme = 'orb', paused = false, read, className = 'h-[300px] sm:h-[340px]' }) => {
+  const readRef = useRef(read);
+  readRef.current = read;
   const hostRef = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const phaseRef = useRef(phase);
@@ -121,18 +142,16 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
       host.appendChild(renderer.domElement);
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(40, w0 / h0, 0.1, 50);
-      camera.position.set(0, 0, 5);
+      camera.position.set(0, 0, cameraDistance(w0 / h0));
 
-      // ─── Surrounding 3D Celestial Space: Live Twinkling Stars, Shooting Starlet & Crescent Moon ───
+      // Stars round the picture. No Moon and no planets: nothing in this sky is a real place in the sky.
       cosmosGroup = new THREE.Group();
       scene.add(cosmosGroup);
 
       const softStarTex = createStarTexture(false);
       const flareStarTex = createStarTexture(true);
-      const lunarTex = createLunarSurfaceTexture();
       if (softStarTex) backdropTextures.push(softStarTex);
       if (flareStarTex) backdropTextures.push(flareStarTex);
-      if (lunarTex) backdropTextures.push(lunarTex);
 
       const starPalette = [
         new THREE.Color(0xffffff),
@@ -200,83 +219,6 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
       const starLayerB = buildStarLayer(115, 0.19, false, 0.75, -5.8, -1.4);
       const starLayerFlares = buildStarLayer(42, 0.34, true, 0.9, -4.8, -1.3);
 
-      // 3D Sculpted Crescent Moon ("Chand") with Soft Additive Glow in upper-right celestial sky
-      const moonPivot = new THREE.Group();
-      const moonShape = new THREE.Shape();
-      moonShape.absarc(0, 0, 0.34, -Math.PI * 0.48, Math.PI * 0.48, true);
-      moonShape.absarc(0.14, 0, 0.27, Math.PI * 0.44, -Math.PI * 0.44, false);
-      const crescentGeo = new THREE.ExtrudeGeometry(moonShape, {
-        depth: 0.08,
-        bevelEnabled: true,
-        bevelThickness: 0.032,
-        bevelSize: 0.022,
-        bevelSegments: 6,
-        curveSegments: 36,
-      });
-      crescentGeo.center();
-      const moonSphere = new THREE.Mesh(
-        crescentGeo,
-        new THREE.MeshStandardMaterial({
-          map: lunarTex || undefined,
-          color: 0xfefce8,
-          emissive: 0xfde68a,
-          emissiveIntensity: 0.55,
-          roughness: 0.38,
-          metalness: 0.16,
-        })
-      );
-      moonSphere.rotation.z = -0.22;
-
-      const moonHalo = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: softStarTex || undefined,
-          color: 0xe0f2fe,
-          transparent: true,
-          opacity: 0.36,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        })
-      );
-      moonHalo.scale.set(1.55, 1.55, 1);
-      moonHalo.position.set(-0.04, 0, -0.1);
-      const moonSideLight = new THREE.PointLight(0xfef9c3, 4.5, 4);
-      moonSideLight.position.set(-0.9, 0.5, 0.8);
-      moonPivot.add(moonHalo, moonSphere, moonSideLight);
-      cosmosGroup.add(moonPivot);
-
-      // Opposite Distant Ringed Planetoid & Companion Pearl Moonlet in left cosmic space
-      const miniSaturnPivot = new THREE.Group();
-      const miniSaturnCore = new THREE.Mesh(
-        new THREE.SphereGeometry(0.14, 24, 24),
-        new THREE.MeshStandardMaterial({
-          color: 0xfde68a,
-          emissive: 0xb45309,
-          emissiveIntensity: 0.4,
-          roughness: 0.4,
-        })
-      );
-      const miniSaturnRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.24, 0.011, 12, 48),
-        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.72 })
-      );
-      miniSaturnRing.rotation.x = Math.PI / 2.6;
-      miniSaturnRing.rotation.y = 0.35;
-      miniSaturnPivot.add(miniSaturnCore, miniSaturnRing);
-      cosmosGroup.add(miniSaturnPivot);
-
-      const tinyMoonletPivot = new THREE.Group();
-      const tinyMoonlet = new THREE.Mesh(
-        new THREE.SphereGeometry(0.095, 20, 20),
-        new THREE.MeshStandardMaterial({
-          color: 0x7dd3fc,
-          emissive: 0x0284c7,
-          emissiveIntensity: 0.45,
-          roughness: 0.35,
-        })
-      );
-      tinyMoonletPivot.add(tinyMoonlet);
-      cosmosGroup.add(tinyMoonletPivot);
-
       // Subtle Live Shooting Star ("Ulka" streak) gliding slowly across background sky
       const shootingStarMat = new THREE.MeshBasicMaterial({
         color: 0xfef3c7,
@@ -291,14 +233,6 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
       );
       shootingStar.rotation.z = -Math.PI / 3;
       cosmosGroup.add(shootingStar);
-
-      const layoutBackdropByAspect = (aspect: number) => {
-        const safeAspect = Math.max(0.95, Math.min(2.15, aspect || 1.3));
-        moonPivot.position.set(1.68 * safeAspect, 1.12, -2.1);
-        miniSaturnPivot.position.set(-1.66 * safeAspect, 0.96, -2.25);
-        tinyMoonletPivot.position.set(-1.42 * safeAspect, -1.04, -1.9);
-      };
-      layoutBackdropByAspect(w0 / h0);
 
       group = new THREE.Group();
       scene.add(group);
@@ -335,28 +269,33 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
 
       // Mode 2: Trataka Sacred Diya Flame
       const tratakaGroup = new THREE.Group();
+      const bowlShape = [[0.0001, -0.98], [0.34, -0.97], [0.62, -0.88], [0.86, -0.7], [0.98, -0.5], [0.96, -0.46], [0.9, -0.47], [0.78, -0.58]].map(([x, y]) => new THREE.Vector2(x, y));
       const diyaBowl = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.85, 0.42, 0.32, 36),
-        new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.65, roughness: 0.3, emissive: 0x451a03 })
+        new THREE.LatheGeometry(bowlShape, 56),
+        new THREE.MeshStandardMaterial({ color: 0xd08a3c, metalness: 0.35, roughness: 0.42, emissive: 0x4a1c04, side: THREE.DoubleSide })
       );
-      diyaBowl.position.y = -0.68;
       tratakaGroup.add(diyaBowl);
-      const flameMat = new THREE.MeshStandardMaterial({
-        color: 0xffd166,
-        emissive: 0xff6b00,
-        emissiveIntensity: 1.4,
-        transparent: true,
-        opacity: 0.92,
-      });
-      const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.32, 24), flameMat);
-      flameOuter.position.y = 0.25;
-      tratakaGroup.add(flameOuter);
-      const flameInner = new THREE.Mesh(
-        new THREE.ConeGeometry(0.18, 0.78, 20),
-        new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.95 })
+      const oil = new THREE.Mesh(new THREE.CircleGeometry(0.79, 48), new THREE.MeshStandardMaterial({ color: 0x8a4a08, emissive: 0x6b2f02, roughness: 0.15 }));
+      oil.rotation.x = -Math.PI / 2;
+      oil.position.y = -0.575;
+      tratakaGroup.add(oil);
+      const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.2, 12), new THREE.MeshBasicMaterial({ color: 0x3a1a08 }));
+      wick.position.y = -0.5;
+      tratakaGroup.add(wick);
+      const flame = new THREE.Group();
+      flame.position.y = -0.46;
+      const flameSkin = (geo: THREE.BufferGeometry, opacity: number) =>
+        new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false }));
+      flame.add(
+        flameSkin(flameGeometry(0.33, 1.62, 0xff7a1a, 0xff9d2e), 0.5),
+        flameSkin(flameGeometry(0.25, 1.28, 0xffa62b, 0xffc94d), 0.75),
+        flameSkin(flameGeometry(0.15, 0.86, 0xffe9a8, 0xfff8e0), 0.95)
       );
-      flameInner.position.y = 0.08;
-      tratakaGroup.add(flameInner);
+      const glowMat = new THREE.SpriteMaterial({ map: softStarTex ?? undefined, color: 0xff9a3c, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+      const flameGlow = new THREE.Sprite(glowMat);
+      flameGlow.scale.set(3.4, 3.8, 1);
+      flameGlow.position.y = 0.2;
+      tratakaGroup.add(flameGlow, flame);
       const tratakaHalo = new THREE.Mesh(
         new THREE.TorusGeometry(1.45, 0.016, 12, 72),
         new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.45 })
@@ -364,31 +303,70 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
       tratakaGroup.add(tratakaHalo);
       group.add(tratakaGroup);
 
-      // Mode 3: Cosmic Sri Yantra Sacred Octagram Geometry
+      // Mode 3: Sri Yantra: nine triangles, lotuses of 8 and 16 petals, the square with four gates
       const yantraGroup = new THREE.Group();
-      const tri1 = new THREE.Mesh(
-        new THREE.TetrahedronGeometry(1.18, 0),
-        new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true, transparent: true, opacity: 0.78 })
-      );
-      const tri2 = new THREE.Mesh(
-        new THREE.TetrahedronGeometry(1.18, 0),
-        new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true, transparent: true, opacity: 0.78 })
-      );
-      tri2.rotation.y = Math.PI;
-      tri2.rotation.x = Math.PI;
-      const lotusRing1 = new THREE.Mesh(
-        new THREE.TorusGeometry(1.58, 0.025, 8, 16),
-        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.65 })
-      );
-      const lotusRing2 = new THREE.Mesh(
-        new THREE.TorusGeometry(1.88, 0.018, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
-      );
+      const gold = new THREE.MeshStandardMaterial({ color: 0xffcf5c, emissive: 0x9a5a08, emissiveIntensity: 0.9, metalness: 0.45, roughness: 0.35 });
+      const bar = (x1: number, y1: number, x2: number, y2: number, z: number, r = 0.011) => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, Math.hypot(x2 - x1, y2 - y1) + r, 8), gold);
+        m.position.set((x1 + x2) / 2, (y1 + y2) / 2, z);
+        m.rotation.z = Math.atan2(y2 - y1, x2 - x1) - Math.PI / 2;
+        yantraGroup.add(m);
+      };
+      const YR = 0.92;
+      SRI_YANTRA.forEach((tri, i) => {
+        const p = cornersOf(tri);
+        // The smaller a triangle, the nearer it stands
+        const z = [0.03, 0.02, 0.01, 0.06, 0.08, 0.07, 0.015, 0.025, 0.035][i];
+        p.forEach(([x, y], k) => bar(x * YR, y * YR, p[(k + 1) % 3][0] * YR, p[(k + 1) % 3][1] * YR, z));
+      });
+      const fillTex = yantraFill();
+      if (fillTex) {
+        backdropTextures.push(fillTex);
+        yantraGroup.add(new THREE.Mesh(new THREE.PlaneGeometry(YR * 2, YR * 2), new THREE.MeshBasicMaterial({ map: fillTex, transparent: true, opacity: 0.8, depthWrite: false })));
+      }
+      for (const [r, tube] of [[YR, 0.012], [1.13, 0.009], [1.34, 0.009]]) yantraGroup.add(new THREE.Mesh(new THREE.TorusGeometry(r, tube, 10, 96), gold));
+      const petals = (count: number, from: number, to: number, colour: number) => {
+        const half = Math.PI / count;
+        const s = new THREE.Shape();
+        const at = (a: number, r: number) => [Math.sin(a) * r, Math.cos(a) * r] as const;
+        const [ax, ay] = at(-half, from);
+        const [bx, by] = at(half, from);
+        const mid = from + (to - from) * 0.62;
+        s.moveTo(ax, ay);
+        s.quadraticCurveTo(...at(-half * 0.92, mid), 0, to);
+        s.quadraticCurveTo(...at(half * 0.92, mid), bx, by);
+        const face = new THREE.ShapeGeometry(s, 10);
+        const faceMat = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+        const edge = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(s.getPoints(12).map((v) => new THREE.Vector3(v.x, v.y, 0.01))), 28, 0.008, 6);
+        for (let i = 0; i < count; i++) {
+          const g = new THREE.Group();
+          g.add(new THREE.Mesh(face, faceMat), new THREE.Mesh(edge, gold));
+          g.rotation.z = (i * 2 * Math.PI) / count;
+          yantraGroup.add(g);
+        }
+      };
+      petals(8, YR, 1.13, 0xe0527a);
+      petals(16, 1.13, 1.34, 0x5b7bf0);
+      for (const a of [1.4, 1.47]) {
+        const e = a - 1.4;
+        const side: [number, number][] = [[-a, a], [-0.3 - e, a], [-0.3 - e, a + 0.08], [0.3 + e, a + 0.08], [0.3 + e, a], [a, a]];
+        for (let q = 0; q < 4; q++) {
+          const c = Math.round(Math.cos((q * Math.PI) / 2));
+          const s = Math.round(Math.sin((q * Math.PI) / 2));
+          for (let k = 1; k < side.length; k++) {
+            const [x1, y1] = side[k - 1];
+            const [x2, y2] = side[k];
+            bar(x1 * c - y1 * s, x1 * s + y1 * c, x2 * c - y2 * s, x2 * s + y2 * c, 0, 0.009);
+          }
+        }
+      }
       const bindu = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 24, 24),
-        new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xf59e0b, emissiveIntensity: 1.5 })
+        new THREE.SphereGeometry(0.03, 20, 20),
+        new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xffe0a0, emissiveIntensity: 1.2 })
       );
-      yantraGroup.add(tri1, tri2, lotusRing1, lotusRing2, bindu);
+      bindu.position.set(0, 0, 0.09);
+      yantraGroup.add(bindu);
+      yantraGroup.scale.setScalar(0.9);
       group.add(yantraGroup);
 
       // Mode 4: 7-Chakra Sushumna Spine Resonance
@@ -435,8 +413,9 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
         raf = requestAnimationFrame(render);
         if (!group || pausedRef.current) return;
         const t = clock.getElapsedTime();
-        const ph = phaseRef.current;
-        const pr = progressRef.current;
+        const now = readRef.current?.();
+        const ph = now?.kind ?? phaseRef.current;
+        const pr = now?.progress ?? progressRef.current;
         const run = runningRef.current;
         const mode = themeRef.current;
 
@@ -454,6 +433,7 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
           : ph === 'hold'
           ? 1.34
           : 1;
+        if (mode !== 'sriyantra') group.rotation.x = 0;
         const s = group.scale.x + (target - group.scale.x) * 0.08;
         group.scale.setScalar(s);
 
@@ -465,15 +445,15 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
           shell.rotation.y = t * 0.18;
         } else if (mode === 'trataka') {
           group.rotation.y = Math.sin(t * 0.5) * 0.14;
-          flameOuter.scale.set(1 + Math.sin(t * 6) * 0.04, 1 + Math.cos(t * 5.2) * 0.09, 1);
-          flameOuter.rotation.z = Math.sin(t * 3.1) * 0.06;
+          // Almost still, as a flame for trataka should be
+          flame.scale.set(1 + Math.sin(t * 5) * 0.015, 1 + Math.sin(t * 3.7) * 0.03, 1);
+          flame.rotation.z = Math.sin(t * 1.3) * 0.02;
+          glowMat.opacity = 0.5 + Math.sin(t * 2.3) * 0.06;
           tratakaHalo.rotation.z = t * 0.25;
         } else if (mode === 'sriyantra') {
-          group.rotation.y += 0.0025;
-          tri1.rotation.z = t * 0.22;
-          tri2.rotation.z = -t * 0.22;
-          lotusRing1.rotation.z = t * 0.18;
-          lotusRing2.rotation.z = -t * 0.12;
+          // Turns a little to both sides, never round to its back
+          group.rotation.y = Math.sin(t * 0.35) * 0.28;
+          group.rotation.x = Math.sin(t * 0.27) * 0.12;
         } else {
           group.rotation.y = t * 0.35;
           chakraSpheres.forEach((sp, i) => {
@@ -493,7 +473,7 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
 
         coreMat.emissiveIntensity = 0.45 + Math.sin(t * (ph === 'hold' || ph === 'holdEmpty' ? 4.5 : 2.2)) * 0.18;
 
-        // Live twinkling stars, gentle 3D moon float & shooting starlet across surrounding space
+        // Live twinkling stars, and now and then a shooting star
         starLayerA.mat.opacity = 0.56 + 0.34 * Math.sin(t * 1.9);
         starLayerB.mat.opacity = 0.5 + 0.36 * Math.cos(t * 1.45 + 1.1);
         starLayerFlares.mat.opacity = 0.62 + 0.36 * Math.sin(t * 2.7 + 0.4);
@@ -501,14 +481,6 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
         starLayerA.pts.rotation.y = Math.sin(t * 0.05) * 0.04;
         starLayerB.pts.rotation.z = t * 0.008;
         starLayerFlares.pts.rotation.z = -t * 0.006;
-
-        moonSphere.rotation.y = Math.sin(t * 0.42) * 0.28;
-        moonPivot.position.y = 1.12 + Math.sin(t * 0.7) * 0.06;
-        const haloPulse = 1.55 + Math.sin(t * 1.5) * 0.14;
-        moonHalo.scale.set(haloPulse, haloPulse, 1);
-        miniSaturnPivot.rotation.y = t * 0.4;
-        miniSaturnPivot.position.y = 0.96 + Math.cos(t * 0.65) * 0.05;
-        tinyMoonletPivot.position.y = -1.04 + Math.sin(t * 0.85 + 1.2) * 0.06;
 
         const cycle = (t * 0.22) % 1;
         if (cycle < 0.28) {
@@ -528,8 +500,8 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
         if (nw > 0 && nh > 0) {
           renderer!.setSize(nw, nh, false);
           camera.aspect = nw / nh;
+          camera.position.z = cameraDistance(nw / nh);
           camera.updateProjectionMatrix();
-          layoutBackdropByAspect(camera.aspect);
         }
       });
       ro.observe(host);
@@ -560,9 +532,9 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
   }, []);
 
   return (
-    <div ref={hostRef} className="relative h-[300px] w-full sm:h-[340px]">
+    <div ref={hostRef} className={`relative w-full ${className}`}>
       {failed && (
-        <div className="absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_50%_40%,rgba(255,215,0,0.5),rgba(56,189,248,0.18)_55%,transparent_75%)] blur-[1px]" />
+        <div className="absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_50%_40%,rgba(255,215,0,0.5),rgba(56,189,248,0.18)_55%,transparent_75%)]" />
       )}
     </div>
   );
