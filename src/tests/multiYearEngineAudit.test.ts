@@ -84,7 +84,7 @@ describe('Multi-Year Panjika & Shastric Engine Dynamic Audit (1950 - 2050)', () 
         expect(dayInfo.odiaSolarDay).toBeGreaterThanOrEqual(1);
         expect(dayInfo.odiaSolarDay).toBeLessThanOrEqual(32);
 
-        // Dinamana and Ratrimana check (~60 danda/ghatikas total for 24 hours, exactly 1440 minutes)
+        // Dinamana and Ratrimana check: sunrise to the next sunrise, 24 hours give or take a minute
         expect(dayInfo.dinamana).toBeDefined();
         expect(dayInfo.ratrimana).toBeDefined();
         if (dayInfo.dinamana && dayInfo.ratrimana) {
@@ -92,7 +92,7 @@ describe('Multi-Year Panjika & Shastric Engine Dynamic Audit (1950 - 2050)', () 
           expect(dayInfo.dinamana.danda).toBeLessThan(40);
           expect(dayInfo.ratrimana.danda).toBeGreaterThan(20);
           expect(dayInfo.ratrimana.danda).toBeLessThan(40);
-          expect(dayInfo.dinamana.totalMinutes + dayInfo.ratrimana.totalMinutes).toBe(1440);
+          expect(Math.abs(dayInfo.dinamana.totalMinutes + dayInfo.ratrimana.totalMinutes - 1440)).toBeLessThanOrEqual(1);
         }
 
         // Advance Muhurtas & Auspicious intervals

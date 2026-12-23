@@ -47,6 +47,8 @@ export interface StateFestivalContext {
   isMahaShivaratriToday: boolean;
   isShuklaPratipadaToday: boolean;
   isRamaNavamiToday: boolean;
+  /** Festivals that go by a Tithi at sunset, midday or in the afternoon, not at sunrise. */
+  windowFestivals: Record<'narasimha' | 'sita' | 'vatSavitri' | 'vatPurnima' | 'ahoi' | 'kalabhairav', boolean>;
   isJanmashtamiToday: boolean;
   isGaneshChaturthiToday: boolean;
   /** Aparahna-vyapini Aswina Shukla Dashami (Dussehra). Bengal-style Bijoya states keep the Udaya rule. */
@@ -72,6 +74,10 @@ export interface StateFestivalContext {
   isKojagaraNightToday?: boolean;
   isAswinaPurnimaDuskToday?: boolean;
   isMahavirJayantiToday?: boolean;
+  /** The first evening with Purnima, else the sunrise day (Datta Jayanti). */
+  isPurnimaDuskToday?: boolean;
+  /** The lunar month before this one was the Adhika month of the same name. */
+  previousMonthWasAdhika?: boolean;
   /** Date of the Malayalam calendar (Kerala only). */
   malayalamDay?: { rashiIdx: number; solarDay: number };
   /** Chaitra Shukla Dwitiya in the evening (the new Moon is seen). */
@@ -970,7 +976,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         isGovernmentHoliday: inStates(stateEn, ['Madhya Pradesh', 'Rajasthan', 'Himachal Pradesh', 'Haryana', 'Karnataka']),
       });
     }
-    if (isShukla && isTithiToday(14)) {
+    if (ctx.windowFestivals.narasimha) {
       festivals.push({
         id: 'nrusimha_chaturdashi',
         nameOr: 'ନୃସିଂହ ଚତୁର୍ଦ୍ଦଶୀ (ନୃସିଂହ ଜୟନ୍ତୀ)',
@@ -983,12 +989,11 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
       });
     }
     if (isPurnimaToday()) {
-      const isBuddhistHub = inStates(stateEn, ['Sikkim', 'Ladakh', 'Arunachal Pradesh', 'Himachal Pradesh', 'Bihar', 'Maharashtra']);
       festivals.push({
         id: 'baisakha_purnima',
-        nameOr: isBuddhistHub ? 'ବୁଦ୍ଧ ପୂର୍ଣ୍ଣିମା (ସାଗା ଦାୱା)' : 'ବୁଦ୍ଧ ପୂର୍ଣ୍ଣିମା / ବୈଶାଖ ପୂର୍ଣ୍ଣିମା',
-        nameHi: isBuddhistHub ? 'बुद्ध पूर्णिमा (सागा दावा)' : 'बुद्ध पूर्णिमा / वैशाख पूर्णिमा',
-        nameEn: isBuddhistHub ? 'Buddha Purnima (Saga Dawa / Vesak)' : 'Buddha Purnima (Vesak)',
+        nameOr: 'ବୁଦ୍ଧ ପୂର୍ଣ୍ଣିମା / ବୈଶାଖ ପୂର୍ଣ୍ଣିମା',
+        nameHi: 'बुद्ध पूर्णिमा / वैशाख पूर्णिमा',
+        nameEn: 'Buddha Purnima (Vesak)',
         type: 'major',
         descriptionOr: 'ଭଗବାନ ଗୌତମ ବୁଦ୍ଧଙ୍କ ଜନ୍ମ, ଜ୍ଞାନଲାଭ ଓ ମହାପରିନିର୍ବାଣ ପବିତ୍ର ତ୍ରିସଂଯୋଗ ଦିବସ।',
         descriptionHi: 'भगवान गौतम बुद्ध का जन्म, संबोधि व महापरिनिर्वाण का पावन दिवस।',
@@ -1011,7 +1016,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         descriptionEn: 'Traditional Bengali family festival honoring sons-in-law on Jyestha Shukla Sasthi.',
       });
     }
-    if (inStates(stateEn, ['Maharashtra', 'Gujarat', 'Goa', 'Karnataka', 'Dadra and Nagar Haveli and Daman and Diu']) && isPurnimaToday()) {
+    if (inStates(stateEn, ['Maharashtra', 'Gujarat', 'Goa', 'Karnataka', 'Dadra and Nagar Haveli and Daman and Diu']) && ctx.windowFestivals.vatPurnima) {
       festivals.push({
         id: 'vat_purnima',
         nameOr: 'ବଟ ପୂର୍ଣ୍ଣିମା (ବଟ ସାବିତ୍ରୀ ବ୍ରତ)',
@@ -1023,7 +1028,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         descriptionEn: 'Sacred banyan tree puja and fast observed on Jyestha Purnima across Maharashtra, Gujarat & Goa.',
       });
     }
-    if (inStates(stateEn, ['Uttar Pradesh', 'Bihar', 'Jharkhand', 'Delhi', 'Haryana', 'Rajasthan', 'Madhya Pradesh', 'Uttarakhand', 'Chhattisgarh', 'Himachal Pradesh']) && isAmavasyaToday()) {
+    if (inStates(stateEn, ['Uttar Pradesh', 'Bihar', 'Jharkhand', 'Delhi', 'Haryana', 'Rajasthan', 'Madhya Pradesh', 'Uttarakhand', 'Chhattisgarh', 'Himachal Pradesh']) && ctx.windowFestivals.vatSavitri) {
       festivals.push({
         id: 'vat_savitri_amavasya',
         nameOr: 'ବଟ ସାବିତ୍ରୀ ଅମାବାସ୍ୟା',
@@ -1872,7 +1877,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
             : isWbRash
             ? 'ରାସ ପୂର୍ଣ୍ଣିମା (ରାସ ଯାତ୍ରା) ଓ ଗୁରୁ ନାନକ ଜୟନ୍ତୀ'
             : isManipurRaas
-            ? 'ମେରା ହୌଚୋଙ୍ଗବା / ମହା ରାସ ପୂର୍ଣ୍ଣିମା ଓ ଗୁରୁ ନାନକ ଜୟନ୍ତୀ'
+            ? 'ମହା ରାସ ପୂର୍ଣ୍ଣିମା ଓ ଗୁରୁ ନାନକ ଜୟନ୍ତୀ'
             : 'କାର୍ତ୍ତିକ ପୂର୍ଣ୍ଣିମା ଓ ଗୁରୁ ନାନକ ଦେବ ଜୀ ଜୟନ୍ତୀ',
           nameHi: isRajPushkar
             ? 'कार्तिक पूर्णिमा, पुष्कर मेला एवं गुरु नानक जयंती'
@@ -1883,7 +1888,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
             : isWbRash
             ? 'रास पूर्णिमा (रास यात्रा) एवं गुरु नानक जयंती'
             : isManipurRaas
-            ? 'मेरा हौचोंगबा / महा रास पूर्णिमा एवं गुरु नानक जयंती'
+            ? 'महा रास पूर्णिमा एवं गुरु नानक जयंती'
             : 'कार्तिक पूर्णिमा एवं गुरु नानक देव जी जयंती',
           nameEn: isRajPushkar
             ? 'Kartika Purnima, Pushkar Mela & Guru Nanak Jayanti'
@@ -1894,7 +1899,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
             : isWbRash
             ? 'Rash Yatra (Raas Purnima) & Guru Nanak Jayanti'
             : isManipurRaas
-            ? 'Mera Houchongba / Maha Raas Purnima & Guru Nanak Jayanti'
+            ? 'Maha Raas Purnima & Guru Nanak Jayanti'
             : 'Kartika Purnima & Guru Nanak Dev Ji Jayanti',
           type: 'major',
           descriptionOr: isRajPushkar
@@ -1906,7 +1911,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
             : isWbRash
             ? 'ନବଦ୍ୱୀପ, ଶାନ୍ତିପୁର ଓ କୁଚବିହାରର ଭବ୍ୟ ରାସ ଯାତ୍ରା, କାର୍ତ୍ତିକ ପୂର୍ଣ୍ଣିମା ସ୍ନାନ ଓ ଗୁରୁ ନାନକ ଦେବ ଜୀ ଜୟନ୍ତୀ।'
             : isManipurRaas
-            ? 'ମଣିପୁରର ପାହାଡ଼-ଉପତ୍ୟକା ଏକତା ପର୍ବ ମେରା ହୌଚୋଙ୍ଗବା, ମଣିପୁରୀ ମହାରାସ ନୃତ୍ୟ ଓ କାର୍ତ୍ତିକ ପୂର୍ଣ୍ଣିମା।'
+            ? 'ମଣିପୁରୀ ମହାରାସ ନୃତ୍ୟ ଓ କାର୍ତ୍ତିକ ପୂର୍ଣ୍ଣିମା।'
             : 'କାର୍ତ୍ତିକ ମାସର ପବିତ୍ର ପୂର୍ଣ୍ଣିମା, ତୀର୍ଥ ସ୍ନାନ ଓ ଗୁରୁ ନାନକ ଦେବ ଜୀଙ୍କ ପ୍ରକାଶ ପର୍ବ।',
           descriptionHi: isRajPushkar
             ? 'विश्वप्रसिद्ध पुष्कर मेला व सरोवर महास्नान, कार्तिक पूर्णिमा एवं गुरु नानक देव जी प्रकाश पर्व।'
@@ -1917,7 +1922,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
             : isWbRash
             ? 'नवद्वीप, शांतिपुर व कूचबिहार की भव्य रास यात्रा, कार्तिक पूर्णिमा स्नान एवं गुरु नानक देव जी जयंती।'
             : isManipurRaas
-            ? 'मणिपुर का पर्वत-घाटी एकता पर्व मेरा हौचोंगबा, श्रीगोविंदजी महारास एवं कार्तिक पूर्णिमा।'
+            ? 'श्रीगोविंदजी मंदिर का महारास एवं कार्तिक पूर्णिमा।'
             : 'कार्तिक पूर्णिमा पावन स्नान-दान एवं श्री गुरु नानक देव जी की जन्म जयंती।',
           descriptionEn: isRajPushkar
             ? 'Sacred Pushkar Mela Sarovar holy bath, Kartika Purnima, and Guru Nanak Dev Ji Jayanti.'
@@ -1928,7 +1933,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
             : isWbRash
             ? 'Grand Rash Yatra of Nabadwip, Santipur & Cooch Behar alongside Kartika Purnima and Guru Nanak Jayanti.'
             : isManipurRaas
-            ? 'Manipur harmony festival Mera Houchongba, sacred Manipuri Maha Raas dance, and Kartika Purnima.'
+            ? 'Sacred Manipuri Maha Raas dance, and Kartika Purnima.'
             : 'Auspicious Kartika full moon sacred bath and Guru Nanak Dev Ji Jayanti.',
           isGovernmentHoliday: true,
         });

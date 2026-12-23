@@ -245,7 +245,7 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     expectDates('Goa', 'naraka_chaturdashi', ['2026-11-08'], { govt: false, enContains: 'Narkasur Vadh' });
     expectDates('Goa', 'st_francis_xavier_feast', ['2026-12-03'], { govt: true });
     expectDates('Goa', 'goa_liberation_day', ['2026-12-19'], { govt: true });
-    expectDates('Goa', 'datta_jayanti', ['2026-12-24']);
+    expectDates('Goa', 'datta_jayanti', ['2026-12-23']);
 
     // 4. Dadra and Nagar Haveli and Daman and Diu (Silvassa)
     expectDates('Dadra and Nagar Haveli and Daman and Diu', 'uttarayan', ['2026-01-14'], { govt: true });
@@ -271,7 +271,7 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     expectDates('Karnataka', 'kanakadasa_jayanti', ['2026-11-27'], { govt: true });
     expectDates('Karnataka', 'subrahmanya_shashthi', ['2026-12-15']);
     expectDates('Karnataka', 'vaikunta_ekadashi', ['2026-12-20']);
-    expectDates('Karnataka', 'datta_jayanti', ['2026-12-24']);
+    expectDates('Karnataka', 'datta_jayanti', ['2026-12-23']);
 
     // 6. Andhra Pradesh (Vijayawada)
     expectDates('Andhra Pradesh', 'bhogi', ['2026-01-13']);

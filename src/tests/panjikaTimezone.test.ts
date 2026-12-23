@@ -23,7 +23,7 @@ describe('Odisha civil time (IST) anchoring', () => {
   it('renders sunrise/sunset clock values in IST, independent of the host timezone', () => {
     const sunTimes = calculateSunTimes(new Date(2026, 5, 15), PURI_LAT, PURI_LON, IST_OFFSET_MINUTES);
     expect(sunTimes.sunrise).toBe('05:07 AM');
-    expect(sunTimes.sunset).toBe('06:26 PM');
+    expect(sunTimes.sunset).toBe('06:27 PM'); // Swiss Ephemeris 18:26.8
     expect(sunTimes.dayLengthMinutes).toBeGreaterThan(700);
   });
 
@@ -43,7 +43,7 @@ describe('Odisha civil time (IST) anchoring', () => {
     // Probe the civil date at a deterministic instant: IST midnight of 15 June 2026
     const panjika = calculatePanjika(istInstantFromMinutes(getCivilDateParts(new Date(2026, 5, 15)), 0), PURI_LAT, PURI_LON);
     expect(panjika.sunrise).toBe('05:07 AM');
-    expect(panjika.sunset).toBe('06:26 PM');
+    expect(panjika.sunset).toBe('06:27 PM');
     // True astronomically bisected Amavasya end on 2026-06-15 (NASA/Meeus New Moon is 02:56 UTC = 08:26 AM IST)
     expect(panjika.tithi.endTime).toBe('08:24 AM');
     expect(panjika.vaara).toBe('Somavara'); // 15 June 2026 is a Monday

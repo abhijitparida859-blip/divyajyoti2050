@@ -70,7 +70,7 @@ describe('Panji Page Comprehensive Bug & Hardcoding Audit Regression Suite', () 
 
     const dec1 = calculatePanjika(d2026, PURI_LAT, PURI_LON);
     expect(dec1.sunrise).toBe('06:05 AM');
-    expect(dec1.sunset).toBe('05:07 PM');
+    expect(dec1.sunset).toBe('05:06 PM'); // Swiss Ephemeris 17:06.3
     expect(dec1.tithi.nameKey).toBe('Krishna Ashtami');
     expect(dec1.tithi.endTime).toMatch(/^11:1[3456]\sPM$/);
     expect(dec1.moonrise).toMatch(/^\d{2}:\d{2}\s(AM|PM)$/);

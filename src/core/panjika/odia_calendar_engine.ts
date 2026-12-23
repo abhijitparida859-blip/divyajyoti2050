@@ -1,6 +1,6 @@
 import { joinWords, sankalpaSanskrit, sanskritToLatin, sanskritToOdia, type SankalpaPurpose } from './sankalpaText';
 import { isStarFestivalDay, type StarFestivalId } from './starFestivals';
-import { calculatePlanetaryPositions, normalizeDegrees, toRadians, toDegrees } from '../astronomy/ephemeris';
+import { calculatePlanetaryPositions, calculateSunMoonSidereal, normalizeDegrees, toRadians, toDegrees } from '../astronomy/ephemeris';
 import { getJulianDay, getJulianCenturies } from '../astronomy/julian';
 import { getLahiriAyanamsha } from '../astronomy/ayanamsha';
 import { calculateSunTimes, SunTimes } from '../astronomy/solar_lunar';
@@ -990,11 +990,11 @@ function getExactAmavasya(k: number): { ms: number; sunDeg: number; rashiIdx: nu
 
   let t = REF_NEW_MOON_MS + k * SYNODIC_MONTH_MS;
   for (let i = 0; i < 6; i++) {
-    const p = calculatePlanetaryPositions(new Date(t));
+    const p = calculateSunMoonSidereal(new Date(t));
     const diff = wrapSigned180(p.moon - p.sun);
     t -= (diff / 12.190749) * 86400000;
   }
-  const finalP = calculatePlanetaryPositions(new Date(t));
+  const finalP = calculateSunMoonSidereal(new Date(t));
   const sunDeg = normalizeDegrees(finalP.sun);
   const rashiIdx = Math.floor(sunDeg / 30) % 12;
   const entry = { ms: t, sunDeg, rashiIdx };
@@ -1099,10 +1099,11 @@ export function calculateOdiaCalendarDay(
 
   // In authentic Vedic Jyotisha / Odia Panjika Shastra, the canonical day Panchanga
   // (Udaya Tithi, Udaya Nakshatra, Dina Rashi) is anchored precisely to Suryodaya (Sunrise).
-  const sunriseDate = istInstantFromMinutes(civilParts, sunriseMinutes);
+  // At the very second of sunrise, not the rounded clock minute: a Tithi or Nakshatra that changes in that minute was named wrongly.
+  const sunriseDate = istInstantFromMinutes(civilParts, sunTimes.sunriseMinutes);
 
   const panjika = calculatePanjika(sunriseDate, latitude, longitude);
-  const planets = calculatePlanetaryPositions(sunriseDate);
+  const planets = calculateSunMoonSidereal(sunriseDate);
   const sunDeg = normalizeDegrees(planets.sun);
 
   // 1. Determine Nirayana Solar Month & Strictly Consecutive Civil Solar Day (1..29/30/31/32)
@@ -1196,8 +1197,7 @@ export function calculateOdiaCalendarDay(
   // Previous sunrise's tithi — used to detect kshaya (skipped) tithis.
   const prevCivilParts = addCivilDays(civilParts, -1);
   const prevSunTimes = calculateSunTimes(civilDate(prevCivilParts.year, prevCivilParts.month, prevCivilParts.day), latitude, longitude, IST_OFFSET_MINUTES);
-  const prevSm = _globalTimeParse(prevSunTimes.sunrise);
-  const prevSunriseDate = istInstantFromMinutes(prevCivilParts, prevSm);
+  const prevSunriseDate = istInstantFromMinutes(prevCivilParts, prevSunTimes.sunriseMinutes);
   const prevPanajika = calculatePanjika(prevSunriseDate, latitude, longitude);
   const prevTithiNumber = prevPanajika.tithi.number;
   const prevIsShukla = prevPanajika.tithi.paksha === 'Shukla';
@@ -1215,7 +1215,7 @@ export function calculateOdiaCalendarDay(
         longitude,
         IST_OFFSET_MINUTES
       );
-      const nextSunriseDate = istInstantFromMinutes(nextCivilParts, _globalTimeParse(nextSunTimes.sunrise));
+      const nextSunriseDate = istInstantFromMinutes(nextCivilParts, nextSunTimes.sunriseMinutes);
       nextSunriseTithiCache = calculatePanjika(nextSunriseDate, latitude, longitude).tithi.number;
     }
     return nextSunriseTithiCache;
@@ -1256,6 +1256,7 @@ export function calculateOdiaCalendarDay(
   const nextAma = getExactAmavasya(lunationK + 1);
 
   const isAdhikaMasa = prevAma.rashiIdx === nextAma.rashiIdx;
+  const previousMonthWasAdhika = getExactAmavasya(lunationK - 1).rashiIdx === prevAma.rashiIdx;
   const lunarMonthIdx = isShukla ? prevAma.rashiIdx : nextAma.rashiIdx;
   const lunarMonthObj = ODIA_SOLAR_MONTHS[lunarMonthIdx];
   const isAmantaEdition = editionId === 'amanta_west_south';
@@ -1316,8 +1317,28 @@ export function calculateOdiaCalendarDay(
   const pradoshaMinute = sunsetMinutes + 36;                      // Dusk / Evening (~18:00 - 18:45)
   const nishithaMinute = sunsetMinutes + (1440 - dayLength) / 2;  // Midnight (~23:30 - 00:30)
 
+  // The same moment of the day (noon, dusk, midnight…) on another day, from that day's own sunrise and sunset. With
+  // today's times a border case came on two days (Ganesh Chaturthi 2023, Kolkata) or on none (Holi 2013, Patna).
+  const otherDays = new Map<string, { rise: number; set: number }>();
+  const onDay = (day: number | typeof civilParts, minute: number): Date => {
+    if (day === 0) return istInstantFromTotalMinutes(civilParts, minute);
+    const c = typeof day === 'number' ? addCivilDays(civilParts, day) : day;
+    const key = `${c.year}-${c.month}-${c.day}`;
+    let sun = otherDays.get(key);
+    if (!sun) {
+      const s = calculateSunTimes(civilDate(c.year, c.month, c.day), latitude, longitude, IST_OFFSET_MINUTES);
+      sun = { rise: _globalTimeParse(s.sunrise), set: _globalTimeParse(s.sunset) };
+      otherDays.set(key, sun);
+    }
+    const length = sun.set - sun.rise;
+    if (minute === nishithaMinute) return istInstantFromTotalMinutes(c, sun.set + (1440 - length) / 2);
+    if (minute > sunsetMinutes) return istInstantFromTotalMinutes(c, sun.set + minute - sunsetMinutes);
+    if (minute < sunriseMinutes) return istInstantFromTotalMinutes(c, sun.rise + minute - sunriseMinutes);
+    return istInstantFromTotalMinutes(c, sun.rise + ((minute - sunriseMinutes) * length) / dayLength);
+  };
+
   const getTithiInfoAt = (targetDate: Date) => {
-    const p = calculatePlanetaryPositions(targetDate);
+    const p = calculateSunMoonSidereal(targetDate);
     const diff = normalizeDegrees(p.moon - p.sun);
     const tNum = Math.floor(diff / 12) + 1;
     const isSh = tNum <= 15;
@@ -1336,12 +1357,40 @@ export function calculateOdiaCalendarDay(
   const tithiNishitha = getTithiInfoAt(getDateAtMinute(nishithaMinute));
 
   const hasMadhyahnaSpanAt = (civil: typeof civilParts, targetTithi: number, requireShukla: boolean): boolean => {
-    const tMid = getTithiInfoAt(istInstantFromTotalMinutes(civil, madhyahnaMinute));
-    const tEnd = getTithiInfoAt(istInstantFromTotalMinutes(civil, madhyahnaEndMinute));
+    const tMid = getTithiInfoAt(onDay(civil, madhyahnaMinute));
+    const tEnd = getTithiInfoAt(onDay(civil, madhyahnaEndMinute));
     return (
       (tMid.isShukla === requireShukla && tMid.tithiNumber === targetTithi) ||
       (tEnd.isShukla === requireShukla && tEnd.tithiNumber === targetTithi)
     );
+  };
+
+  // The rites after the Ratha Yatra are counted from its day, not from a Tithi: Hera Panchami is the 5th day, Bahuda
+  // the 9th, Suna Besha the day after it (never before Ekadashi), Niladri Bije two days later. By Tithi, Hera Panchami
+  // 2026 came two days early (temple schedule: 20 July) and Bahuda 2024 a day late. Published: Ratha 2019-07-04
+  // (Bahuda 12, Suna 13, Niladri 15), 2022-07-01 (9, 10, 12), 2023-06-20 (28, 29, 1 Jul), 2024-07-07 (15, 17, 19),
+  // 2025-06-27 (5, 6, 8 Jul), 2026-07-16 (24, 25, 27).
+  const rathaYatraRites = (): 'hera' | 'bahuda' | 'suna' | 'niladri' | null => {
+    if (!isShukla && tithiNumber > 17) return null;
+    const cache = new Map<number, number>();
+    const tithiOn = (o: number): number => {
+      if (o === 0) return tithiNumber;
+      if (!cache.has(o)) {
+        const c = addCivilDays(civilParts, o);
+        const sun = calculateSunTimes(civilDate(c.year, c.month, c.day), latitude, longitude, IST_OFFSET_MINUTES);
+        cache.set(o, getTithiInfoAt(istInstantFromMinutes(c, sun.sunriseMinutes)).tithiNumber);
+      }
+      return cache.get(o)!;
+    };
+    const isRatha = (o: number) => (tithiOn(o) === 2 && tithiOn(o - 1) !== 2) || (tithiOn(o) === 3 && tithiOn(o - 1) === 1);
+    if (isRatha(-4)) return 'hera';
+    if (isRatha(-8)) return 'bahuda';
+    for (const [back, rite] of [[0, 'suna'], [2, 'niladri']] as const) {
+      const onNinth = isRatha(-9 - back) && tithiOn(-back) >= 11;
+      const onTenth = isRatha(-10 - back) && tithiOn(-1 - back) < 11;
+      if (onNinth || onTenth) return rite;
+    }
+    return null;
   };
 
   // 4. Dynamic State-Aware Festival Engine (Astronomy-Based — Odisha vs All-India 35 States/UTs)
@@ -1358,18 +1407,18 @@ export function calculateOdiaCalendarDay(
 
   const isYesterdayPurvahnaPanchami = (() => {
     if (lunarMonthId !== 'magha' || isAdhikaMasa) return false;
-    const prevDayPurvahna = getTithiInfoAt(istInstantFromMinutes(addCivilDays(civilParts, -1), purvahnaMinute));
+    const prevDayPurvahna = getTithiInfoAt(onDay(-1, purvahnaMinute));
     return prevDayPurvahna.isShukla && prevDayPurvahna.tithiNumber === 5;
   })();
 
   const isMahaShivaratriToday = (() => {
     if (lunarMonthId !== 'phalguna' || isAdhikaMasa) return false;
-    const prevDayNishitha = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, -1), nishithaMinute));
+    const prevDayNishitha = getTithiInfoAt(onDay(-1, nishithaMinute));
     const wasYesterdayNishithaChaturdashi = !prevDayNishitha.isShukla && prevDayNishitha.tithiNumber === 29;
     const isTodayNishithaChaturdashi = !tithiNishitha.isShukla && tithiNishitha.tithiNumber === 29;
     if (isTodayNishithaChaturdashi && !wasYesterdayNishithaChaturdashi) return true;
     if (!isShukla && tithiNumber === 29 && !wasYesterdayNishithaChaturdashi) {
-      const nextDayNishitha = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, 1), nishithaMinute));
+      const nextDayNishitha = getTithiInfoAt(onDay(1, nishithaMinute));
       const isTomorrowNishithaChaturdashi = !nextDayNishitha.isShukla && nextDayNishitha.tithiNumber === 29;
       return !isTomorrowNishithaChaturdashi;
     }
@@ -1381,7 +1430,7 @@ export function calculateOdiaCalendarDay(
   const isVaikunthaChaturdashiToday = (() => {
     if (lunarMonthId !== 'kartika' || isAdhikaMasa) return false;
     const nishithaHas14 = (offsetDays: number): boolean => {
-      const t = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, offsetDays), nishithaMinute));
+      const t = getTithiInfoAt(onDay(offsetDays, nishithaMinute));
       return t.isShukla && t.tithiNumber === 14;
     };
     if (nishithaHas14(-1)) return false;
@@ -1398,49 +1447,70 @@ export function calculateOdiaCalendarDay(
         (tithiPradosha.isShukla && tithiPradosha.tithiNumber === 1)) &&
       getNextSunriseTithiNumber() === 2);
 
-  // Sri Rama Navami: Madhyahna-Vyapini Chaitra Shukla Navami (deduplicated strictly to 1 day)
-  const isRamaNavamiToday = (() => {
-    if (lunarMonthId !== 'chaitra' || isAdhikaMasa) return false;
-    const todaySpan =
-      (tithiMadhyahna.isShukla && tithiMadhyahna.tithiNumber === 9) ||
-      (tithiMadhyahnaEnd.isShukla && tithiMadhyahnaEnd.tithiNumber === 9);
-    const prevSpan = hasMadhyahnaSpanAt(addCivilDays(civilParts, -1), 9, true);
-    if (todaySpan && !prevSpan) return true;
-    if (isShukla && tithiNumber === 9 && !prevSpan) {
-      const nextSpan = hasMadhyahnaSpanAt(addCivilDays(civilParts, 1), 9, true);
-      return !nextSpan && getNextSunriseTithiNumber() !== 9;
+  // Many festivals belong to a time of the day, not to the sunrise. The day kept is the one whose window [from, to]
+  // has the Tithi; when two days have it, the first, the second or the one with more of it; when none, the sunrise day.
+  const tithiShare = (o: number, target: number, from: number, to: number): number => {
+    let hits = 0;
+    for (let i = 0; i <= 12; i += 1) {
+      if (getTithiInfoAt(onDay(o, from + ((to - from) * i) / 12)).tithiNumber === target) hits += 1;
     }
-    return false;
-  })();
+    return hits;
+  };
+  const isWindowTithiToday = (target: number, from: number, to: number, both: 'first' | 'second' | 'more'): boolean => {
+    const away = (((tithiNumber - target + 15) % 30) + 30) % 30 - 15;
+    if (Math.abs(away) > 2) return false;
+    const [before, today, after] = [-1, 0, 1].map((o) => tithiShare(o, target, from, to));
+    if (today > 0) {
+      if (both === 'first') return before === 0;
+      if (both === 'second') return after === 0;
+      return today > before && today >= after;
+    }
+    return before === 0 && after === 0 && isUdayaTithiObservanceToday(target);
+  };
+  const madhyahnaStartMinute = sunriseMinutes + (2 * dayLength) / 5;
+
+  // Sri Rama Navami: Chaitra Shukla Navami in the Madhyahna, the day with more of it (17 April 2024: on the 16th
+  // Navami began a quarter of an hour before the Madhyahna ended).
+  const isRamaNavamiToday =
+    lunarMonthId === 'chaitra' && !isAdhikaMasa && isWindowTithiToday(9, madhyahnaStartMinute, madhyahnaEndMinute, 'more');
 
   // Shri Krishna Janmashtami: Nishitha-Vyapini Krishna Ashtami (23) with Udaya fallback (MH/GJ/KL 2026-09-04)
   const isJanmashtamiToday = (() => {
     if (lunarMonthId !== 'bhadraba' || isAdhikaMasa) return false;
-    const prevNi = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, -1), nishithaMinute));
+    const prevNi = getTithiInfoAt(onDay(-1, nishithaMinute));
     const wasPrevNi23 = !prevNi.isShukla && prevNi.tithiNumber === 23;
     const isTodayNi23 = !tithiNishitha.isShukla && tithiNishitha.tithiNumber === 23;
     if (isTodayNi23 && !wasPrevNi23) return true;
     if (!isShukla && tithiNumber === 23 && !wasPrevNi23) {
-      const nextNi = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, 1), nishithaMinute));
+      const nextNi = getTithiInfoAt(onDay(1, nishithaMinute));
       const isNextNi23 = !nextNi.isShukla && nextNi.tithiNumber === 23;
       return !isNextNi23 && getNextSunriseTithiNumber() !== 23;
     }
     return false;
   })();
 
-  // Ganesh Chaturthi: Madhyahna-Vyapini Bhadraba Shukla Chaturthi (4) deduplicated
-  const isGaneshChaturthiToday = (() => {
-    if (lunarMonthId !== 'bhadraba' || isAdhikaMasa) return false;
-    const todaySpan =
-      (tithiMadhyahna.isShukla && tithiMadhyahna.tithiNumber === 4) ||
-      (tithiMadhyahnaEnd.isShukla && tithiMadhyahnaEnd.tithiNumber === 4);
-    const prevSpan = hasMadhyahnaSpanAt(addCivilDays(civilParts, -1), 4, true);
-    if (todaySpan && !prevSpan) return true;
-    if (isShukla && tithiNumber === 4 && !prevSpan) {
-      return !hasMadhyahnaSpanAt(addCivilDays(civilParts, 1), 4, true) && getNextSunriseTithiNumber() !== 4;
-    }
-    return false;
-  })();
+  // Ganesh Chaturthi: Bhadraba Shukla Chaturthi in the Madhyahna, the day with more of it (19 Sep 2023, Odisha list;
+  // 27 Aug 2025 in Mumbai, where the first day had one minute of it). The southern lists keep the first of the two
+  // (18 Sep 2023 in Tamil Nadu and Karnataka).
+  const keepsFirstFourth = ['Tamil Nadu', 'Puducherry', 'Karnataka', 'Kerala', 'Andhra Pradesh', 'Telangana'].includes(effectiveState);
+  const isGaneshChaturthiToday =
+    lunarMonthId === 'bhadraba' &&
+    !isAdhikaMasa &&
+    isWindowTithiToday(4, madhyahnaStartMinute, madhyahnaEndMinute, keepsFirstFourth ? 'first' : 'more');
+
+  // Days checked with the Drik Panchang lists of New Delhi 2023–2027:
+  // Narasimha Jayanti, Chaturdashi at sunset (21 May 2024, 11 May 2025, 18 May 2027);
+  // Sita Navami, Navami in the Madhyahna (16 May 2024, 5 May 2025); Vat Savitri Amavasya and Vat Purnima, in the
+  // afternoon (26 May and 10 June 2025); Ahoi Ashtami, at nightfall (13 Oct 2025, 1 Nov 2026, 22 Oct 2027);
+  // Kalabhairav Jayanti, two hours after sunset (22 Nov 2024, 12 Nov 2025, 20 Nov 2027).
+  const windowFestivals = {
+    narasimha: lunarMonthId === 'baisakha' && isWindowTithiToday(14, sunsetMinutes - 1, sunsetMinutes, 'second'),
+    sita: lunarMonthId === 'baisakha' && isWindowTithiToday(9, madhyahnaStartMinute, madhyahnaEndMinute, 'more'),
+    vatSavitri: lunarMonthId === 'jyestha' && isWindowTithiToday(30, madhyahnaEndMinute, sunriseMinutes + (4 * dayLength) / 5, 'first'),
+    vatPurnima: lunarMonthId === 'jyestha' && isWindowTithiToday(15, madhyahnaEndMinute, sunriseMinutes + (4 * dayLength) / 5, 'first'),
+    ahoi: lunarMonthId === 'kartika' && isWindowTithiToday(23, pradoshaMinute, pradoshaMinute + 1, 'first'),
+    kalabhairav: lunarMonthId === 'margasira' && isWindowTithiToday(23, sunsetMinutes + 119, sunsetMinutes + 120, 'first'),
+  };
 
   // Vijaya Dashami (Dussehra, non-Bengal India): Aparahna-Vyapini Aswina Shukla Dashami (10).
   // Aparahna = 4th of the 5 equal parts of the day (sunrise + 3/5 .. 4/5 of Dinamana).
@@ -1454,8 +1524,8 @@ export function calculateOdiaCalendarDay(
   const aparahnaStartMinute = sunriseMinutes + (3 * dayLength) / 5;
   const aparahnaEndMinute = sunriseMinutes + (4 * dayLength) / 5;
   const hasAparahnaShuklaTithiAt = (civil: typeof civilParts, target: number): boolean => {
-    const a = getTithiInfoAt(istInstantFromTotalMinutes(civil, aparahnaStartMinute));
-    const b = getTithiInfoAt(istInstantFromTotalMinutes(civil, aparahnaEndMinute));
+    const a = getTithiInfoAt(onDay(civil, aparahnaStartMinute));
+    const b = getTithiInfoAt(onDay(civil, aparahnaEndMinute));
     return (a.isShukla && a.tithiNumber === target) || (b.isShukla && b.tithiNumber === target);
   };
   const isAswinaAparahnaTithiDay = (target: number, preferLaterWhenBoth: boolean): boolean => {
@@ -1505,7 +1575,7 @@ export function calculateOdiaCalendarDay(
   const isDeepavaliToday = (() => {
     if (lunarMonthId !== 'kartika' || isAdhikaMasa) return false;
     const has30 = (o: number, minute: number) =>
-      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), minute)).tithiNumber === 30;
+      getTithiInfoAt(onDay(o, minute)).tithiNumber === 30;
     if (has30(0, pradoshaMinute)) return !has30(-1, pradoshaMinute);
     if (has30(-1, pradoshaMinute) || has30(1, pradoshaMinute)) return false;
     // Amavasya that starts later in the evening (Guwahati, 24 Oct 2022) still counts for that evening
@@ -1516,12 +1586,12 @@ export function calculateOdiaCalendarDay(
 
   const isDhanterasToday = (() => {
     if (lunarMonthId !== 'kartika' || isAdhikaMasa) return false;
-    const prevPr = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, -1), pradoshaMinute));
+    const prevPr = getTithiInfoAt(onDay(-1, pradoshaMinute));
     const wasPrevPr28 = !prevPr.isShukla && prevPr.tithiNumber === 28;
     const isTodayPr28 = !tithiPradosha.isShukla && tithiPradosha.tithiNumber === 28;
     if (isTodayPr28 && !wasPrevPr28) return true;
     if (!isShukla && tithiNumber === 28 && !wasPrevPr28) {
-      const nextPr = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, 1), pradoshaMinute));
+      const nextPr = getTithiInfoAt(onDay(1, pradoshaMinute));
       const isNextPr28 = !nextPr.isShukla && nextPr.tithiNumber === 28;
       return !isNextPr28 && getNextSunriseTithiNumber() !== 28;
     }
@@ -1533,16 +1603,18 @@ export function calculateOdiaCalendarDay(
   const isNarakaDawnToday = (() => {
     if (lunarMonthId !== 'kartika' || isAdhikaMasa || isShukla || tithiNumber < 28) return false;
     const dawn = (o: number) =>
-      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), sunriseMinutes - 60)).tithiNumber === 29;
+      getTithiInfoAt(onDay(o, sunriseMinutes - 60)).tithiNumber === 29;
     if (dawn(0)) return !dawn(-1);
-    return tithiNumber === 29 && !dawn(-1) && !dawn(1);
+    // A Chaturdashi that is over before dawn is kept on the morning it ends (Drik: 26 Oct 2030, with Lakshmi Puja)
+    const endsToday = tithiNumber === 29 || (tithiNumber === 30 && prevTithiNumber === 28);
+    return endsToday && !dawn(-1) && !dawn(1);
   })();
 
   // Kali Puja: Amavasya at midnight (West Bengal 28 Oct 2027, while Deepavali of the evening is on the 29th).
   const isKaliPujaToday = (() => {
     if (lunarMonthId !== 'kartika' || isAdhikaMasa || isShukla || tithiNumber < 29) return false;
     const night = (o: number) =>
-      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), nishithaMinute)).tithiNumber === 30;
+      getTithiInfoAt(onDay(o, nishithaMinute)).tithiNumber === 30;
     if (night(0)) return !night(-1);
     return isDeepavaliToday && !night(-1) && !night(1);
   })();
@@ -1554,7 +1626,7 @@ export function calculateOdiaCalendarDay(
     const has30 = (o: number) => {
       const c = addCivilDays(civilParts, o);
       return [aparahnaStartMinute, aparahnaEndMinute].some(
-        (m) => getTithiInfoAt(istInstantFromTotalMinutes(c, m)).tithiNumber === 30
+        (m) => getTithiInfoAt(onDay(c, m)).tithiNumber === 30
       );
     };
     if (has30(0)) return !has30(-1);
@@ -1568,7 +1640,7 @@ export function calculateOdiaCalendarDay(
     const no = { kojagara: false, dusk: false };
     if (lunarMonthId !== 'aswina' || isAdhikaMasa || !isShukla || tithiNumber < 14) return no;
     const at15 = (o: number, minute: number) =>
-      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), minute)).tithiNumber === 15;
+      getTithiInfoAt(onDay(o, minute)).tithiNumber === 15;
     const midnight = (o: number) => at15(o, nishithaMinute);
     const dusk = (o: number) => at15(o, pradoshaMinute);
     const kojagara = midnight(0) ? !midnight(-1) : tithiNumber === 15 && !midnight(-1) && !midnight(1);
@@ -1591,15 +1663,24 @@ export function calculateOdiaCalendarDay(
     return atDelhi(0) === 12 && next === 14;
   })();
 
+  // The first evening with Purnima, else the sunrise day.
+  const isPurnimaDuskToday = (() => {
+    if (tithiNumber < 14 || tithiNumber > 16) return false;
+    const dusk = (o: number) =>
+      getTithiInfoAt(onDay(o, pradoshaMinute)).tithiNumber === 15;
+    if (dusk(0)) return !dusk(-1);
+    return tithiNumber === 15 && !dusk(-1) && !dusk(1);
+  })();
+
   // Jitiya / Jivitputrika Vrata: Pradosha-Vyapini Ashwin Krishna Ashtami (23) per Dharma Shastra
   const isJitiyaToday = (() => {
     if (lunarMonthId !== 'aswina' || isAdhikaMasa) return false;
-    const prevPr = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, -1), pradoshaMinute));
+    const prevPr = getTithiInfoAt(onDay(-1, pradoshaMinute));
     const wasPrevPr23 = !prevPr.isShukla && prevPr.tithiNumber === 23;
     const isTodayPr23 = !tithiPradosha.isShukla && tithiPradosha.tithiNumber === 23;
     if (isTodayPr23 && !wasPrevPr23) return true;
     if (!isShukla && tithiNumber === 23 && !wasPrevPr23) {
-      const nextPr = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, 1), pradoshaMinute));
+      const nextPr = getTithiInfoAt(onDay(1, pradoshaMinute));
       const isNextPr23 = !nextPr.isShukla && nextPr.tithiNumber === 23;
       return !isNextPr23 && getNextSunriseTithiNumber() !== 23;
     }
@@ -1621,21 +1702,25 @@ export function calculateOdiaCalendarDay(
     return tithiNumber === 19 && !has19AtMoonrise(-1) && !has19AtMoonrise(1);
   })();
 
-  // Akshaya Tritiya outside the sunrise states: the first day with Tritiya at midday, else at sunrise.
-  // Published: 2022-05-03, 2023-04-22, 2024-05-10, 2025-04-30, 2026-04-19.
+  // Akshaya Tritiya outside the sunrise states: the first half of the day (Purvahna). When Tritiya is there on two
+  // days, the second if it lasts three Muhurtas (144 minutes) after that sunrise, else the first.
+  // Published: 2022-05-03, 2023-04-22, 2024-05-10, 2025-04-30, 2026-04-19, 2027-05-09.
   const isAkshayaTritiyaMiddayToday = (() => {
-    if (lunarMonthId !== 'baisakha' || isAdhikaMasa || !isShukla || tithiNumber < 2 || tithiNumber > 4) return false;
-    const at = (offset: number) =>
-      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, offset), madhyahnaMinute)).tithiNumber === 3;
-    if (at(0)) return !at(-1);
-    return tithiNumber === 3 && !at(-1) && !at(1);
+    if (lunarMonthId !== 'baisakha' || isAdhikaMasa || !isShukla || tithiNumber < 2 || tithiNumber > 3) return false;
+    const at = (o: number, minute: number) => getTithiInfoAt(onDay(o, minute)).tithiNumber === 3;
+    const lasts = (o: number) =>
+      at(o, sunriseMinutes) && getTithiInfoAt(new Date(onDay(o, sunriseMinutes).getTime() + 144 * 60000)).tithiNumber === 3;
+    if (lasts(0)) return !lasts(-1);
+    const begins = (o: number) => at(o, madhyahnaMinute) && !lasts(o + 1);
+    if (begins(0)) return true;
+    return tithiNumber === 3 && !lasts(-1) && !begins(-1) && !lasts(1);
   })();
 
   // Cheti Chand: the evening of Chaitra Shukla Dwitiya, else the sunrise day (2023-03-23, 2025-03-30, 2026-03-20).
   const isChetiChandToday = (() => {
     if (lunarMonthId !== 'chaitra' || isAdhikaMasa || tithiNumber > 3) return false;
     const evening = (o: number) =>
-      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, o), pradoshaMinute)).tithiNumber === 2;
+      getTithiInfoAt(onDay(o, pradoshaMinute)).tithiNumber === 2;
     if (evening(0)) return !evening(-1);
     return tithiNumber === 2 && !evening(-1) && !evening(1);
   })();
@@ -1648,7 +1733,7 @@ export function calculateOdiaCalendarDay(
     const month = (lunarMonthId === 'phalguna' && isShukla) || (lunarMonthId === 'chaitra' && !isShukla);
     if (!month || isAdhikaMasa || tithiNumber < 14 || tithiNumber > 17) return null;
     const at15 = (offset: number, minute: number) =>
-      getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, offset), minute)).tithiNumber === 15;
+      getTithiInfoAt(onDay(offset, minute)).tithiNumber === 15;
     const evening = (o: number) => at15(o, pradoshaMinute);
     // (0.76 of the day, not 0.8: in 2027 Purnima ends at 16:14 and Gujarat keeps the same day as Delhi)
     const lastFifth = (o: number) => at15(o, sunriseMinutes + 0.76 * dayLength);
@@ -1670,7 +1755,7 @@ export function calculateOdiaCalendarDay(
           return { sunrise: _globalTimeParse(t.sunrise), sunset: _globalTimeParse(t.sunset) };
         },
         at: (o, minute) => {
-          const p = calculatePlanetaryPositions(istInstantFromTotalMinutes(addCivilDays(civilParts, o), minute));
+          const p = calculateSunMoonSidereal(onDay(o, minute));
           return { sun: normalizeDegrees(p.sun), moon: normalizeDegrees(p.moon) };
         },
       },
@@ -1709,6 +1794,7 @@ export function calculateOdiaCalendarDay(
       isMahaShivaratriToday,
       isShuklaPratipadaToday,
       isRamaNavamiToday,
+      windowFestivals,
       isJanmashtamiToday,
       isGaneshChaturthiToday,
       isVijayaDashamiAparahnaToday,
@@ -1725,19 +1811,26 @@ export function calculateOdiaCalendarDay(
       isKojagaraNightToday: aswinaPurnimaNight.kojagara,
       isAswinaPurnimaDuskToday: aswinaPurnimaNight.dusk,
       isMahavirJayantiToday,
+      isPurnimaDuskToday,
+      previousMonthWasAdhika,
       malayalamDay:
         effectiveState === 'Kerala' ? computeRegionalSolarDate(civilParts, latitude, longitude, 'kerala_aparahna') : undefined,
       isAkshayaTritiyaMiddayToday,
       isChetiChandToday,
       holiDayOf,
       isStarDayToday,
-      sunriseTithiInDays: (n) => getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, n), sunriseMinutes)).tithiNumber,
+      sunriseTithiInDays: (n) => {
+        if (n === 0) return tithiNumber;
+        const c = addCivilDays(civilParts, n);
+        const sun = calculateSunTimes(civilDate(c.year, c.month, c.day), latitude, longitude, IST_OFFSET_MINUTES);
+        return getTithiInfoAt(istInstantFromMinutes(c, sun.sunriseMinutes)).tithiNumber;
+      },
       isAnotherAmavasyaInSolarMonth: (dir) =>
         [28, 29, 30, 31].some((o) => {
           const day = addCivilDays(civilParts, o * dir);
-          const p = calculatePlanetaryPositions(istInstantFromTotalMinutes(day, sunriseMinutes));
+          const p = calculateSunMoonSidereal(onDay(day, sunriseMinutes));
           if (Math.floor(normalizeDegrees(p.sun) / 30) !== solarRashiIdx) return false;
-          return [sunriseMinutes, madhyahnaMinute].some((m) => getTithiInfoAt(istInstantFromTotalMinutes(day, m)).tithiNumber === 30);
+          return getTithiInfoAt(onDay(day, sunriseMinutes)).tithiNumber === 30;
         }),
       rashiNameHi: RASHI_OR_MAP[sankrantiRashiIdx ?? solarRashiIdx]?.hi || odiaSolarMonth.nameHi,
       rashiNameSanskritEn: RASHI_SANSKRIT_EN[sankrantiRashiIdx ?? solarRashiIdx] || odiaSolarMonth.rashiEn,
@@ -1936,6 +2029,7 @@ export function calculateOdiaCalendarDay(
 
   // Asadha Festivals (RATHA YATRA & ASSOCIATED RITUALS)
   if (lunarMonthId === 'asadha') {
+    const rathaRites = rathaYatraRites();
     if (isShuklaPratipadaToday) {
       festivals.push({
         id: 'netrotsava',
@@ -1943,9 +2037,9 @@ export function calculateOdiaCalendarDay(
         nameHi: 'नेत्रोत्सव एवं नवयौवन दर्शन (श्रीमंदिर)',
         nameEn: 'Netrotsava & Nabajoubana Darshan',
         type: 'major',
-        descriptionOr: '୧୫ ଦିନର ଅଣସର ପରେ ରଥଯାତ୍ରା ପୂର୍ବଦିନ ଶ୍ରୀଜୀଉଙ୍କ ନବଯୌବନ ଦର୍ଶନ ଓ ପବିତ୍ର ନେତ୍ରୋତ୍ସବ।',
-        descriptionHi: '15 दिवसीय अणसर के उपरांत रथ यात्रा से एक दिन पूर्व महाप्रभु श्रीजगन्नाथ का नवयौवन दर्शन एवं नेत्रोत्सव।',
-        descriptionEn: 'Auspicious Nabajoubana Darshan and Netrotsava ritual of Lord Jagannath after Anasara on the eve of Ratha Yatra.'
+        descriptionOr: 'ଅଣସର ପରେ ମହାପ୍ରଭୁଙ୍କ ନବଯୌବନ ଦର୍ଶନ ଓ ନେତ୍ରୋତ୍ସବ। ଶ୍ରୀମନ୍ଦିର ପ୍ରତିବର୍ଷ ଦିନ ଓ ସମୟ ଠିକ୍ କରେ; ଏହା ଦିନେ ଆଗରୁ ମଧ୍ୟ ହୋଇପାରେ।',
+        descriptionHi: 'अणसर के बाद महाप्रभु श्रीजगन्नाथ का नवयौवन दर्शन और नेत्रोत्सव। श्रीमंदिर हर साल दिन और समय तय करता है; यह एक दिन पहले भी हो सकता है।',
+        descriptionEn: 'Nabajoubana Darshan and Netrotsava of Lord Jagannath after Anasara. The temple sets the day and hour each year; it can be a day earlier.'
       });
     }
     // Ratha Yatra = Asadha Shukla Dwitiya (tithi 2). When Dwitiya is kshaya
@@ -1966,7 +2060,7 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    if (isShukla && isTithiObservanceToday(5)) {
+    if (rathaRites === 'hera') {
       festivals.push({
         id: 'hera_panchami',
         nameOr: 'ହେରା ପଞ୍ଚମୀ (ମା’ ଲକ୍ଷ୍ମୀଙ୍କ ଗୁଣ୍ଡିଚା ମନ୍ଦିର ବିଜେ)',
@@ -1978,7 +2072,7 @@ export function calculateOdiaCalendarDay(
         descriptionEn: 'Goddess Lakshmi visits Gundicha temple to express loving anger and breaks a piece of Nandighosha chariot.'
       });
     }
-    if (isShukla && isTithiObservanceToday(10)) {
+    if (rathaRites === 'bahuda') {
       festivals.push({
         id: 'bahuda_yatra',
         nameOr: 'ବାହୁଡ଼ା ଯାତ୍ରା (ଫେରନ୍ତା ରଥ ଓ ମାଉସୀ ମା’ ପୋଡ଼ପିଠା)',
@@ -1991,7 +2085,7 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    if (isShukla && isTithiObservanceToday(11)) {
+    if (rathaRites === 'suna') {
       festivals.push({
         id: 'suna_besha',
         nameOr: 'ମହାର୍ଘ ସୁନା ବେଶ (ରଥ ଉପରେ ରାଜାଧିରାଜ ବେଶ)',
@@ -2004,7 +2098,7 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    if (isShukla && isTithiObservanceToday(13)) {
+    if (rathaRites === 'niladri') {
       festivals.push({
         id: 'niladri_bije',
         nameOr: 'ନୀଳାଦ୍ରି ବିଜେ (ରସଗୋଲା ଦିବସ)',
@@ -2139,9 +2233,10 @@ export function calculateOdiaCalendarDay(
     }
     // Nuakhai: Strictly Madhyahna Vyapini Bhadraba Shukla Panchami
     // A Panchami that fills the Madhyahna of two days is kept on the first (2032-09-09)
-    const prevMadhyahna = getTithiInfoAt(istInstantFromTotalMinutes(addCivilDays(civilParts, -1), madhyahnaMinute));
-    const wasNuakhaiYesterday = prevMadhyahna.isShukla && prevMadhyahna.tithiNumber === 5;
-    if (isShukla && tithiMadhyahna.isShukla && tithiMadhyahna.tithiNumber === 5 && !wasNuakhaiYesterday) {
+    // A Panchami that is there at no Madhyahna is kept on its sunrise (2027-09-05, as in the Odisha holiday list)
+    const middayPanchami = (o: number) => getTithiInfoAt(onDay(o, madhyahnaMinute)).tithiNumber === 5;
+    const isNuakhaiToday = !middayPanchami(-1) && (middayPanchami(0) || (tithiNumber === 5 && !middayPanchami(1)));
+    if (isShukla && isNuakhaiToday) {
       festivals.push({
         id: 'nuakhai',
         nameOr: 'ନୂଆଖାଇ (ପଶ୍ଚିମ ଓଡ଼ିଶାର ମହାନ କୃଷି ଗଣପର୍ବ)',
@@ -2873,7 +2968,7 @@ export function calculateOdiaCalendarDay(
       descriptionHi: 'स्नान पूर्णिमा पर १०८ स्वर्ण कलशों से महास्नान के उपरांत श्रीजगन्नाथ जी गजानन रूप में दर्शन देते हैं।',
       descriptionEn: 'After 108-pot Snana Purnima ceremonial bath, the Holy Trinity grants darshan in Elephant (Gajanana) Attire.'
     };
-  } else if (lunarMonthId === 'asadha' && isShukla && isTithiObservanceToday(11)) {
+  } else if (lunarMonthId === 'asadha' && rathaYatraRites() === 'suna') {
     jagannathBesha = {
       or: 'ମହାର୍ଘ ସୁନା ବେଶ (ରଥ ଉପରେ ବଡ଼ତଢ଼ାଉ ବେଶ)',
       hi: 'सुना वेश (स्वर्ण वेश - रथ पर)',
