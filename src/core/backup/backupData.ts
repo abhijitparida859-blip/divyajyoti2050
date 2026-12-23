@@ -75,7 +75,7 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
   {
     id: 'dhyan',
     name: { or: 'ଧ୍ୟାନ', hi: 'ध्यान', en: 'Meditation' },
-    keys: ['dj_sadhana_v1', 'dj_dhyana_own_breath_v1'],
+    keys: ['dj_sadhana_v1', 'dj_dhyana_own_breath_v1', 'divyajyoti_dhyan_look_v1', 'dj_dhyana_prefs_v1'],
   },
   {
     id: 'kundali',
