@@ -8,7 +8,7 @@
 //     place (topocentric contacts and magnitude).
 //  Checked against NASA's catalogs: src/tests/eclipseNasa.test.ts.
 // ============================================================================
-import { calculatePlanetaryPositions, normalizeDegrees } from './ephemeris';
+import { calculateSunMoonSidereal, normalizeDegrees } from './ephemeris';
 import { getCalibratedEphemerisJulianDay, getJulianCenturies, getJulianDay } from './julian';
 
 const RAD = Math.PI / 180;
@@ -53,10 +53,8 @@ interface SunMoon {
   sunKm: number;
 }
 
-function sunMoonAt(ms: number): SunMoon {
-  const date = new Date(ms);
-  const p = calculatePlanetaryPositions(date);
-  const T = getJulianCenturies(getCalibratedEphemerisJulianDay(date));
+/** The Moon's latitude (degrees) and distance (km) at T, Julian centuries TT. */
+export function moonLatitudeAndDistance(T: number): { latitude: number; km: number } {
   const Lp = 218.3164477 + 481267.88123421 * T - 0.0015786 * T * T;
   const D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T;
   const M = 357.5291092 + 35999.0502909 * T - 0.0001536 * T * T;
@@ -69,11 +67,20 @@ function sunMoonAt(ms: number): SunMoon {
   const A3 = 313.45 + 481266.484 * T;
   const sin = (deg: number) => Math.sin(normalizeDegrees(deg) * RAD);
   const extra = -2235 * sin(Lp) + 382 * sin(A3) + 175 * sin(A1 - F) + 175 * sin(A1 + F) + 127 * sin(Lp - Mp) - 115 * sin(Lp + Mp);
+  return { latitude: (sum(LATITUDE_TERMS, Math.sin) + extra) / 1e6, km: 385000.56 + sum(DISTANCE_TERMS, Math.cos) / 1000 };
+}
+
+function sunMoonAt(ms: number): SunMoon {
+  const date = new Date(ms);
+  const p = calculateSunMoonSidereal(date);
+  const T = getJulianCenturies(getCalibratedEphemerisJulianDay(date));
+  const M = 357.5291092 + 35999.0502909 * T - 0.0001536 * T * T;
+  const moon = moonLatitudeAndDistance(T);
   return {
     sunLon: normalizeDegrees(p.sun + p.ayanamsa),
     moonLon: normalizeDegrees(p.moon + p.ayanamsa),
-    moonLat: (sum(LATITUDE_TERMS, Math.sin) + extra) / 1e6,
-    moonKm: 385000.56 + sum(DISTANCE_TERMS, Math.cos) / 1000,
+    moonLat: moon.latitude,
+    moonKm: moon.km,
     sunKm: AU_KM * 1.000001018 * (1 - 0.016708634 * Math.cos(M * RAD) - 0.00014 * Math.cos(2 * M * RAD)),
   };
 }
