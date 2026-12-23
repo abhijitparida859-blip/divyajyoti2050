@@ -248,7 +248,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             <button
               type="button"
               onClick={onSaveAsPrimary}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-dj-good to-dj-good px-3 py-1.5 text-[0.6875rem] font-black text-dj-on-accent shadow-md hover:brightness-105 transition cursor-pointer active:scale-95"
+              className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl bg-gradient-to-r from-dj-good to-dj-good px-3 py-1.5 text-[0.6875rem] font-black text-dj-on-accent shadow-md hover:brightness-105 transition cursor-pointer active:scale-95"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
               <span>{L('ମୋର ଦୈନିକ ରାଶିଫଳ ପାଇଁ ସେଭ୍', 'दैनिक राशिफल हेतु सहेजें', 'Save for Daily Horoscope')}</span>
@@ -258,7 +258,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setNotifOpen(v => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[0.6875rem] font-black transition cursor-pointer ${
+            className={`inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[0.6875rem] font-black transition cursor-pointer ${
               prefs.enabled
                 ? 'border-dj-accent/60 bg-dj-accent/20 text-dj-accent'
                 : 'border-dj-text/15 bg-dj-text/5 text-dj-text hover:border-dj-accent/45'
@@ -272,7 +272,7 @@ export const DailyDestinyWidget: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => setExpanded(e => !e)}
-              className="inline-flex items-center gap-1 rounded-xl border border-dj-line bg-dj-surface-2/80 px-2.5 py-1.5 text-[0.6875rem] font-bold text-dj-text hover:border-dj-accent/50 cursor-pointer"
+              className="inline-flex min-h-[2.75rem] items-center gap-1 rounded-xl border border-dj-line bg-dj-surface-2/80 px-3 py-1.5 text-[0.6875rem] font-bold text-dj-text hover:border-dj-accent/50 cursor-pointer"
             >
               <span>{expanded ? L('ସଂକ୍ଷିପ୍ତ', 'छोटा करें', 'Hide') : L('ଆଜିର ବିସ୍ତୃତ ଫଳ', 'विस्तार देखें', 'Today Guide')}</span>
               {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}

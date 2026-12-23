@@ -536,8 +536,9 @@ export function calculateBirthChart(
       planet: p.name,
       sign: ZODIAC_SIGNS[signIndex],
       signIndex,
-      longitude: Math.min(359.99, Math.round(normLong * 100) / 100),
-      degreeInSign: Math.min(29.99, Math.round(degreeInSign * 100) / 100),
+      // Never rounded here: the KP sub-lord, the Avastha and the Chara Karakas are read from these
+      longitude: normLong,
+      degreeInSign,
       deg,
       min,
       sec,

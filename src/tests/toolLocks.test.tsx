@@ -140,7 +140,7 @@ describe('Locks of the Kundali and Marriage Match tools', () => {
     const views: [ToolLockId, React.ReactNode, string, string][] = [
       ['kundali:shadbala', <ShadbalaView shadbala={chart.shadbala} />, 'Rupas', '>Naisarg<'],
       ['kundali:jaimini', <JaiminiAstrologyView jaimini={chart.jaimini} />, chart.jaimini.charaKarakas[0].karakaName.en, chart.jaimini.charaKarakas[1].karakaName.en],
-      ['kundali:ashtakavarga', <AshtakavargaMatrixView ashtakavarga={chart.ashtakavarga} />, 'SARVASHTAKAVARGA', 'Bhinnashtakavarga'],
+      ['kundali:ashtakavarga', <AshtakavargaMatrixView ashtakavarga={chart.ashtakavarga} />, 'SARVASHTAKAVARGA', 'ashtaka-pick-Guru'],
       ['kundali:vimsopaka', <VimsopakaBalaView vimsopakaBala={chart.vimsopakaBala} />, 'Lowest Vimsopaka', chart.vimsopakaBala.planets.Surya.significance.en.slice(0, 24)],
       ['kundali:lagnas', <SpecialLagnasView specialLagnas={chart.specialLagnas} />, 'Indu', chart.specialLagnas.upagrahas[0].name.en],
       ['kundali:gochar', <GocharaTransitView gochara={chart.gochara} birthMs={new Date(chart.dateTime).getTime()} moonSign={chart.planets.Chandra.signIndex} />, 'Sade Sati', 'gochara-life-sadesati'],

@@ -9,6 +9,7 @@ import {
 } from '../../types/jataka';
 import { ZODIAC_SIGNS, calculateAscendant } from './kundali_engine';
 import { getLocalSolarDayInfo } from '../astronomy/solar_lunar';
+import { calculateSiderealLongitudes } from '../astronomy/ephemeris';
 import { formatHouseOrdinal, getLocalizedPlanet, getLocalizedSign } from './jataka_localization';
 
 const SIGN_LORDS: Record<ZodiacSign, PlanetName> = {
@@ -159,9 +160,10 @@ export function calculateSpecialLagnas(
   };
 
   // 3. Hora Lagna (HL)
-  // Advances 30 deg per hour from actual NOAA sunrise
+  // Advances 30 deg per hour from sunrise, beginning at the Sun's place at that sunrise
+  const sunAtSunrise = calculateSiderealLongitudes(new Date(birthDate.getTime() - minutesFromSunrise * 60000)).sun;
   const hoursFromSunrise = minutesFromSunrise / 60;
-  const horaLagnaLong = normalizeDegrees(sunLong + hoursFromSunrise * 30);
+  const horaLagnaLong = normalizeDegrees(sunAtSunrise + hoursFromSunrise * 30);
   const horaSignIndex = Math.floor(horaLagnaLong / 30);
   const horaSign = ZODIAC_SIGNS[horaSignIndex];
   const horaHouse = ((horaSignIndex - ascSignIndex + 12) % 12) + 1;
@@ -181,7 +183,7 @@ export function calculateSpecialLagnas(
   // 4. Ghāti Lagna (GL - Power, Authority & Bureaucracy)
   // Advances 30 deg per ghati (24 minutes) from sunrise
   const ghatisFromSunrise = minutesFromSunrise / 24;
-  const ghatiLagnaLong = normalizeDegrees(sunLong + ghatisFromSunrise * 30);
+  const ghatiLagnaLong = normalizeDegrees(sunAtSunrise + ghatisFromSunrise * 30);
   const ghatiSignIndex = Math.floor(ghatiLagnaLong / 30);
   const ghatiSign = ZODIAC_SIGNS[ghatiSignIndex];
   const ghatiHouse = ((ghatiSignIndex - ascSignIndex + 12) % 12) + 1;
@@ -248,8 +250,8 @@ export function calculateSpecialLagnas(
 
   // 7. Mandi & Gulika (Saturn's Sons - Classical BPHS Ch. 3 Day/Night Yamardha & 30-Ghati Formulas)
   // Using sunrise-anchored Vedic weekday and true NOAA day/night arc duration.
-  const dayDur = Math.max(360, solarDay.dayLengthMinutes);
-  const nightDur = Math.max(360, solarDay.nightLengthMinutes);
+  const dayDur = solarDay.dayLengthMinutes;
+  const nightDur = solarDay.nightLengthMinutes;
   // Mandi: 26, 22, 18, 14, 10, 6, 2 ghatis (out of 30) for Sun..Sat daytime; shifted for night
   const mandiDayGhatis30 = [26, 22, 18, 14, 10, 6, 2][solarDay.vedicWeekday];
   const mandiNightGhatis30 = [10, 6, 2, 26, 22, 18, 14][solarDay.vedicWeekday];

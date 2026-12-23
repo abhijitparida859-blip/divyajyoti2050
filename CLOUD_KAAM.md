@@ -6,7 +6,7 @@ The older tasks (Mala, Meditation, Palm, Compass, Journey, Family Tithi, Milan, 
 
 | No. | Part | Effort | Branch | State |
 |---|---|---|---|---|
-| 1 | Kundali page, its locks and book prices | high | `cloud/audit-kundali` | open |
+| 1 | Kundali page, its locks and book prices | high | `feature/audit-kundali` | done by the local session, see "Baaki" in `docs/cloud/audit-kundali.md`; that rest goes with part 9 |
 | 2 | Kundali Milan, wedding card and video | high | `cloud/audit-milan` | open |
 | 3 | Panchang page and its data, all 36 states | high | `cloud/audit-panchang` | open |
 | 4 | Calendar page and print studio | high | `cloud/audit-calendar` | open |

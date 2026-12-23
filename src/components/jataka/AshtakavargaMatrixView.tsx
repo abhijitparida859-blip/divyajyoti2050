@@ -13,6 +13,8 @@ interface Props {
 export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendantSignIndex = 0 }) => {
   const { formatNumber, tGraha, tRashi, language } = useI18n();
   const [reduction, setActiveReduction] = useState<'none' | 'trikona' | 'ekadhipatya'>('none');
+  /** Phones show one table at a time: the total, or one graha's own. */
+  const [picked, setPicked] = useState<PlanetName | 'all'>('all');
   // Free: the total of the 12 houses. Each graha's own table and the reductions are behind the lock.
   const open = useToolOpen('kundali:ashtakavarga');
   const activeReduction = open ? reduction : 'none';
@@ -26,6 +28,14 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
     ? ashtakavarga.trikonaShodhana
     : ashtakavarga.ekadhipatyaShodhana;
 
+  const tableOf = (p: PlanetName): number[] => {
+    const bav = ashtakavarga.bav[p];
+    return activeReduction === 'none' ? bav.bindus : activeReduction === 'trikona' ? bav.trikona : bav.ekadhipatya;
+  };
+  const sum = (row: number[]) => row.reduce((a, b) => a + b, 0);
+  const shown = open ? picked : 'all';
+  const phoneRow = shown === 'all' ? activeRow : tableOf(shown);
+
   // Map House 1..12 to its true zodiac sign index (0..11) from the native's Ascendant
   const houseColumns = Array.from({ length: 12 }, (_, hIdx) => {
     const signIdx = ((ascendantSignIndex + hIdx) % 12 + 12) % 12;
@@ -36,8 +46,11 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
     if (activeReduction === 'none') {
       return pts >= 30 ? 'text-dj-good font-black' : pts <= 25 ? 'text-dj-bad' : 'text-dj-accent';
     }
-    return pts >= 10 ? 'text-dj-good font-black' : pts === 0 ? 'text-dj-bad' : 'text-dj-accent';
+    // What is left after a reduction has no good / bad mark of its own in the books
+    return pts === 0 ? 'text-dj-muted' : 'text-dj-accent';
   };
+  const grahaCellColor = (b: number) =>
+    activeReduction !== 'none' ? (b === 0 ? 'text-dj-muted' : 'text-dj-accent') : b >= 5 ? 'text-dj-good' : b <= 2 ? 'text-dj-bad' : 'text-dj-muted';
 
   return (
     <div className="bg-dj-surface border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
@@ -68,7 +81,7 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
           <button
             type="button"
             onClick={() => setActiveReduction('none')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+            className={`min-h-[2.75rem] px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
               activeReduction === 'none' ? 'bg-dj-accent text-dj-on-accent shadow' : 'text-dj-muted hover:text-dj-text'
             }`}
           >
@@ -77,7 +90,7 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
           <button
             type="button"
             onClick={() => setActiveReduction('trikona')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+            className={`min-h-[2.75rem] px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
               activeReduction === 'trikona' ? 'bg-dj-accent text-dj-on-accent shadow' : 'text-dj-muted hover:text-dj-text'
             }`}
           >
@@ -86,7 +99,7 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
           <button
             type="button"
             onClick={() => setActiveReduction('ekadhipatya')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+            className={`min-h-[2.75rem] px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
               activeReduction === 'ekadhipatya' ? 'bg-dj-accent text-dj-on-accent shadow' : 'text-dj-muted hover:text-dj-text'
             }`}
           >
@@ -102,32 +115,39 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
           <div>
             <div className="text-[0.6875rem] font-bold text-dj-accent">
               {activeReduction === 'none'
-                ? L('ସର୍ବାଷ୍ଟକବର୍ଗ (SAV)', 'सर्वाष्टकवर्ग (SAV)', 'SARVASHTAKAVARGA (SAV)')
+                ? shown !== 'all'
+                  ? L('ଭିନ୍ନାଷ୍ଟକବର୍ଗ', 'भिन्नाष्टकवर्ग', 'BHINNASHTAKAVARGA')
+                  : L('ସର୍ବାଷ୍ଟକବର୍ଗ (SAV)', 'सर्वाष्टकवर्ग (SAV)', 'SARVASHTAKAVARGA (SAV)')
                 : activeReduction === 'trikona'
                 ? L('ତ୍ରିକୋଣ ଶୋଧିତ ବଳ', 'त्रिकोण शोधित बल', 'TRIKONA SHODHITA')
                 : L('ଏକାଧିପତ୍ୟ ଶୋଧିତ ବଳ', 'एकाधिपत्य शोधित बल', 'EKADHIPATYA SHODHITA')}
             </div>
             <div className="text-[0.6875rem] text-dj-muted">
-              {L('୧୨ ଭାବର ସମନ୍ୱିତ ବିନ୍ଦୁ', '१२ भावों के समेकित बिंदु', 'Combined 12-house Bindu strength')}
+              {shown !== 'all'
+                ? L(`${tGraha(shown)}ଙ୍କ ୧୨ ଭାବର ବିନ୍ଦୁ`, `${tGraha(shown)} के १२ भावों के बिंदु`, `${tGraha(shown)}: bindus in the 12 houses`)
+                : activeReduction === 'none'
+                ? L('୭ ଗ୍ରହର ବିନ୍ଦୁର ଯୋଗ', '७ ग्रहों के बिंदुओं का योग', 'Sum of the bindus of the 7 grahas')
+                : L('ଶୋଧନ ପରେ ୭ ଗ୍ରହର ଯୋଗ', 'शोधन के बाद ७ ग्रहों का योग', 'Sum of the 7 grahas after the reduction')}
             </div>
           </div>
-          <div className="px-3 py-1.5 rounded-xl bg-dj-accent/20 border border-dj-accent/50 font-mono text-lg font-black text-dj-accent">
-            {formatNumber(activeRow.reduce((a, b) => a + b, 0))}
+          <div className="px-3 py-1.5 rounded-xl bg-dj-accent/20 border border-dj-accent/50 font-mono text-lg font-black text-dj-accent" data-testid="ashtaka-phone-total">
+            {formatNumber(sum(phoneRow))}
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
           {houseColumns.map((col) => {
-            const pts = activeRow[col.signIdx] ?? 0;
+            const pts = phoneRow[col.signIdx] ?? 0;
             return (
               <div
                 key={col.houseNumber}
+                data-testid={`ashtaka-house-${col.houseNumber}`}
                 className="rounded-xl border border-dj-line bg-dj-surface/80 p-2 text-center"
               >
                 <div className="text-[0.6875rem] font-mono font-bold text-dj-accent">
                   {L('ଭ', 'भा', 'H')}{formatNumber(col.houseNumber)} · {tRashi(col.sign).split(' ')[0]}
                 </div>
-                <div className={`text-lg font-mono font-black mt-0.5 ${getActiveCellColor(pts)}`}>
+                <div className={`text-lg font-mono font-black mt-0.5 ${shown === 'all' ? getActiveCellColor(pts) : grahaCellColor(pts)}`}>
                   {formatNumber(pts)}
                 </div>
               </div>
@@ -138,20 +158,26 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
         {open && (
         <div className="rounded-2xl border border-dj-line bg-dj-surface/75 p-3 space-y-2">
           <div className="text-[0.6875rem] font-bold text-dj-muted uppercase tracking-wider">
-            {L('ଭିନ୍ନାଷ୍ଟକବର୍ଗ (ଗ୍ରହ ଅନୁସାରେ)', 'भिन्नाष्टकवर्ग (ग्रहवार)', 'Bhinnashtakavarga (By Graha)')}
+            {L('ଗ୍ରହ ଛୁଇଁ ତାର ୧୨ ଭାବ ଦେଖନ୍ତୁ', 'ग्रह छूकर उसके १२ भाव देखें', 'Tap a graha to see its 12 houses')}
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {planets.map((p) => {
-              const bav = ashtakavarga.bav[p];
-              return (
-                <div key={p} className="rounded-xl border border-dj-line/80 bg-dj-surface-2/60 px-2.5 py-2 flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-dj-text truncate">{tGraha(p)}</span>
-                  <span className="font-mono text-xs font-black text-dj-accent bg-dj-accent/15 px-2 py-0.5 rounded-md border border-dj-accent/30 shrink-0">
-                    {formatNumber(bav.totalBindus)}
-                  </span>
-                </div>
-              );
-            })}
+            {(['all', ...planets] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                data-testid={`ashtaka-pick-${p}`}
+                aria-pressed={shown === p}
+                onClick={() => setPicked(p)}
+                className={`flex min-h-[2.75rem] cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left ${
+                  shown === p ? 'border-dj-accent bg-dj-accent/20' : 'border-dj-line/80 bg-dj-surface-2/60'
+                }`}
+              >
+                <span className="min-w-0 text-xs font-bold leading-tight text-dj-text">{p === 'all' ? L('ସବୁର ଯୋଗ', 'सबका योग', 'All together') : tGraha(p)}</span>
+                <span className="shrink-0 rounded-md border border-dj-accent/30 bg-dj-accent/15 px-2 py-0.5 font-mono text-xs font-black text-dj-accent">
+                  {formatNumber(sum(p === 'all' ? activeRow : tableOf(p)))}
+                </span>
+              </button>
+            ))}
           </div>
         </div>
         )}
@@ -176,24 +202,22 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
           </thead>
           <tbody className="divide-y divide-dj-line/60 font-mono">
             {open && planets.map(p => {
-              const bav = ashtakavarga.bav[p];
+              const row = tableOf(p);
               return (
                 <tr key={p} className="hover:bg-dj-text/5 transition-colors">
                   <td className="py-2.5 px-3 text-left font-bold text-dj-text font-sans">
                     {tGraha(p)}
                   </td>
                   {houseColumns.map((col) => {
-                    const b = bav.bindus[col.signIdx] ?? 0;
+                    const b = row[col.signIdx] ?? 0;
                     return (
-                      <td key={col.houseNumber} className={`py-2.5 px-1.5 font-bold ${
-                        b >= 5 ? 'text-dj-good' : b <= 2 ? 'text-dj-bad' : 'text-dj-muted'
-                      }`}>
+                      <td key={col.houseNumber} className={`py-2.5 px-1.5 font-bold ${grahaCellColor(b)}`}>
                         {formatNumber(b)}
                       </td>
                     );
                   })}
                   <td className="py-2.5 px-3 font-black text-dj-accent bg-dj-accent/10">
-                    {formatNumber(bav.totalBindus)}
+                    {formatNumber(sum(row))}
                   </td>
                 </tr>
               );

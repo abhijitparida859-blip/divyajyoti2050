@@ -154,14 +154,14 @@ export const VedicRemediesView: React.FC<Props> = ({ remedies, onNavigate }) => 
               type="button"
               data-testid="remedy-open-mala-btn"
               onClick={() => onNavigate('mala')}
-              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-extrabold text-xs shadow hover:brightness-105 transition-all cursor-pointer"
+              className="min-h-[2.75rem] px-3.5 py-2 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-extrabold text-xs shadow hover:brightness-105 transition-all cursor-pointer"
             >
               {pick({ en: 'Chant 108× in Japa Mala →', hi: '१०८ जप माला में मंत्र जप करें →', or: '୧୦୮ ଜପ ମାଳାରେ ମନ୍ତ୍ର ଜପ କରନ୍ତୁ →' })}
             </button>
             <button
               type="button"
               onClick={() => onNavigate('todo')}
-              className="px-3.5 py-2 rounded-xl bg-dj-good/15 border border-dj-good/40 text-dj-good font-bold text-xs hover:bg-dj-good/25 transition-all cursor-pointer"
+              className="min-h-[2.75rem] px-3.5 py-2 rounded-xl bg-dj-good/15 border border-dj-good/40 text-dj-good font-bold text-xs hover:bg-dj-good/25 transition-all cursor-pointer"
             >
               {pick({ en: 'Plan Remedy in Muhurta Todo →', hi: 'शुभ मुहूर्त कार्य सूची में जोड़ें →', or: 'ଶୁଭ କାର୍ଯ୍ୟ ଯୋଜନାରେ ଯୋଡ଼ନ୍ତୁ →' })}
             </button>

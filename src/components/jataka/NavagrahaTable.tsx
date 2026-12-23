@@ -127,7 +127,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
           <button
             type="button"
             onClick={() => setFilterType('all')}
-            className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
+            className={`min-h-[2.75rem] min-w-[2.75rem] px-3 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
               filterType === 'all' ? 'bg-dj-accent text-dj-on-accent shadow-md' : 'bg-dj-surface text-dj-muted hover:text-dj-text border border-dj-line'
             }`}
           >
@@ -136,7 +136,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
           <button
             type="button"
             onClick={() => setFilterType('benefics')}
-            className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
+            className={`min-h-[2.75rem] min-w-[2.75rem] px-3 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
               filterType === 'benefics' ? 'bg-dj-good text-dj-on-accent shadow-md' : 'bg-dj-surface text-dj-muted hover:text-dj-text border border-dj-line'
             }`}
           >
@@ -145,7 +145,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
           <button
             type="button"
             onClick={() => setFilterType('malefics')}
-            className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
+            className={`min-h-[2.75rem] min-w-[2.75rem] px-3 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
               filterType === 'malefics' ? 'bg-dj-bad text-dj-on-accent shadow-md' : 'bg-dj-surface text-dj-muted hover:text-dj-text border border-dj-line'
             }`}
           >
@@ -154,7 +154,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
           <button
             type="button"
             onClick={() => setFilterType('retrograde')}
-            className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
+            className={`min-h-[2.75rem] min-w-[2.75rem] px-3 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
               filterType === 'retrograde' ? 'bg-dj-accent text-dj-on-accent shadow-md' : 'bg-dj-surface text-dj-muted hover:text-dj-text border border-dj-line'
             }`}
           >
@@ -163,7 +163,7 @@ export const NavagrahaTable: React.FC<Props> = ({ planets, kpSystem, jaimini, vi
           <button
             type="button"
             onClick={() => setFilterType('combust')}
-            className={`px-2.5 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
+            className={`min-h-[2.75rem] min-w-[2.75rem] px-3 py-1 text-xs rounded-xl font-bold transition-colors shrink-0 cursor-pointer ${
               filterType === 'combust' ? 'bg-dj-accent-2 text-dj-on-accent shadow-md' : 'bg-dj-surface text-dj-muted hover:text-dj-text border border-dj-line'
             }`}
           >

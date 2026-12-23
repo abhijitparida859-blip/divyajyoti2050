@@ -146,7 +146,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
             <select
               value={selectedYear}
               onChange={e => setSelectedYear(Number(e.target.value))}
-              className="bg-dj-surface border border-dj-accent/50 rounded-xl px-3 py-2 text-xs font-black text-dj-accent cursor-pointer focus:outline-none"
+              className="min-h-[2.75rem] bg-dj-surface border border-dj-accent/50 rounded-xl px-3 py-2 text-xs font-black text-dj-accent cursor-pointer focus:outline-none"
             >
               {yearOptions.map(y => (
                 <option key={y} value={y}>{formatNumber(y)}</option>
@@ -157,7 +157,7 @@ export const YearlyForecastView: React.FC<Props> = ({ chartData, onExportYearPdf
               <button
                 type="button"
                 onClick={() => onExportYearPdf(selectedYear)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent px-3.5 py-2 text-xs font-black text-dj-on-accent shadow cursor-pointer hover:brightness-105"
+                className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent px-3.5 py-2 text-xs font-black text-dj-on-accent shadow cursor-pointer hover:brightness-105"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{pick({ en: `Export ${selectedYear} PDF`, hi: `${formatNumber(selectedYear)} PDF प्रिंट`, or: `${formatNumber(selectedYear)} PDF` })}</span>
