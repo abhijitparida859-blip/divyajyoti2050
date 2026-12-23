@@ -3,6 +3,7 @@ import { useI18n } from '../../localization/i18n';
 import { JaiminiData } from '../../types/jataka';
 import { formatSignDMS } from '../../core/jataka/jataka_localization';
 import { Compass } from 'lucide-react';
+import { LockCard, useToolOpen } from '../commerce/ToolLock';
 
 interface Props {
   jaimini: JaiminiData;
@@ -11,6 +12,9 @@ interface Props {
 export const JaiminiAstrologyView: React.FC<Props> = ({ jaimini }) => {
   const { t, formatNumber, tRashi, tGraha, language } = useI18n();
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[language] || obj.or;
+  // Free: the Atmakaraka (the first of the seven); the rest is behind the lock
+  const open = useToolOpen('kundali:jaimini');
+  const karakas = open ? jaimini.charaKarakas : jaimini.charaKarakas.slice(0, 1);
 
   return (
     <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
@@ -32,6 +36,7 @@ export const JaiminiAstrologyView: React.FC<Props> = ({ jaimini }) => {
         </p>
       </div>
 
+      {open && (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div className="bg-dj-surface/85 border border-dj-accent/30 rounded-2xl p-4">
           <span className="text-xs font-bold text-dj-accent block mb-1">
@@ -81,10 +86,11 @@ export const JaiminiAstrologyView: React.FC<Props> = ({ jaimini }) => {
           </p>
         </div>
       </div>
+      )}
 
       {/* Mobile Jaimini Chara Karaka Cards */}
       <div className="md:hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        {jaimini.charaKarakas.map(k => (
+        {karakas.map(k => (
           <div key={k.karaka} className="rounded-2xl border border-dj-line bg-dj-surface/80 p-3 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold text-xs text-dj-accent">
@@ -117,7 +123,7 @@ export const JaiminiAstrologyView: React.FC<Props> = ({ jaimini }) => {
             </tr>
           </thead>
           <tbody className="divide-y divide-dj-line/60">
-            {jaimini.charaKarakas.map(k => (
+            {karakas.map(k => (
               <tr key={k.karaka} className="hover:bg-dj-text/5 transition-colors">
                 <td className="py-2.5 font-bold text-dj-accent flex items-center gap-2">
                   <span className="w-7 h-6 rounded-md bg-dj-accent/15 border border-dj-accent/30 text-dj-accent text-[0.6875rem] font-bold flex items-center justify-center font-mono shrink-0">
@@ -134,6 +140,7 @@ export const JaiminiAstrologyView: React.FC<Props> = ({ jaimini }) => {
           </tbody>
         </table>
       </div>
+      {!open && <LockCard id="kundali:jaimini" />}
     </div>
   );
 };

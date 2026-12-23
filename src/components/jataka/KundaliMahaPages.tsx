@@ -16,6 +16,7 @@ import {
 } from '../../core/jataka/brihatJataka';
 import { DASHA_LORDS } from '../../core/jataka/vimshottari_dasha';
 import { YOGINIS, yoginiDashas } from '../../core/jataka/yogini_dasha';
+import { ageSpanText, spanText } from '../../core/jataka/spanText';
 import { lifeSteps, phaseOf, sadeSatiRounds, type LifeStep } from '../../core/jataka/lifeTransits';
 import { ChapterHead, GRAHA_ORDER, GrahaPic, GrahaWord } from './KundaliPdfArt';
 import { GRAHA_COLOR } from './KundaliPdfGraphs';
@@ -204,7 +205,7 @@ export function buildMahaPages(c: MahaContext) {
       <>
         <div className="book-subhead">{L(`${c.graha(planet)}ଙ୍କ ଦଶା କେବେ`, `${c.graha(planet)} की दशा कब`, `When the periods of ${c.graha(planet)} run`)}</div>
         <div style={{ fontSize: 10, lineHeight: 1.5, fontWeight: 700, color: '#292524', margin: '3px 0 5px' }}>
-          {main && `${L('ମହାଦଶା', 'महादशा', 'Mahadasha')}: ${day(main.startMs ?? 0)} – ${day(main.endMs ?? 0)} (${L('ବୟସ', 'उम्र', 'age')} ${age(main.startMs ?? 0)}–${age(main.endMs ?? 0)})${stop} `}
+          {main && `${L('ମହାଦଶା', 'महादशा', 'Mahadasha')}: ${day(Math.max(main.startMs ?? 0, birthMs))} – ${day(main.endMs ?? 0)} (${num(ageSpanText(birthMs, main.startMs ?? 0, main.endMs ?? 0, language))})${stop} `}
           <span style={{ fontWeight: 600 }}>{L('ତଳେ: କେଉଁ ମହାଦଶା ଭିତରେ ଏହାର ଅନ୍ତର୍ଦ୍ଦଶା କେବେ।', 'नीचे: किस महादशा के भीतर इसकी अंतर्दशा कब।', 'Below: its Antardasha inside each Mahadasha.')}</span>
         </div>
         <div style={grid(landscape ? 2 : 3, 8)}>
@@ -635,6 +636,7 @@ export function buildMahaPages(c: MahaContext) {
   );
   const boxes = grid(landscape ? 5 : 3, 7);
   const first = cd.dashas[0];
+  const firstLeft = spanText((first.endMs ?? birthMs) - birthMs, language);
   const dashaRule = (
     <>
       <div className="book-subhead">{L('କେଉଁ ନକ୍ଷତ୍ରରେ ଜନ୍ମ ହେଲେ କାହା ଦଶାରୁ ଆରମ୍ଭ', 'किस नक्षत्र में जन्म से किसकी दशा शुरू', 'Which period a birth nakshatra begins with')}</div>
@@ -654,9 +656,9 @@ export function buildMahaPages(c: MahaContext) {
       </table>
       <div className="book-note">
         {num(L(
-          `ଚନ୍ଦ୍ର ଜନ୍ମ ନକ୍ଷତ୍ରର ଯେତିକି ଭାଗ ପାର କରିସାରିଥିଲେ, ପ୍ରଥମ ଦଶାର ସେତିକି ଭାଗ ବିତିଯାଇଥାଏ। ଏଠାରେ ${c.graha(first.planet)} ଦଶାର ${first.durationYears} ବର୍ଷ ବାକି ଥିଲା।`,
-          `चंद्र जन्म नक्षत्र का जितना भाग पार कर चुका था, पहली दशा का उतना भाग बीता माना जाता है। यहाँ ${c.graha(first.planet)} की दशा के ${first.durationYears} वर्ष बाकी थे।`,
-          `The part of its nakshatra the Moon had already crossed is the part of the first period already spent. Here ${first.durationYears} years of ${c.graha(first.planet)} were left.`
+          `ଚନ୍ଦ୍ର ଜନ୍ମ ନକ୍ଷତ୍ରର ଯେତିକି ଭାଗ ପାର କରିସାରିଥିଲେ, ପ୍ରଥମ ଦଶାର ସେତିକି ଭାଗ ବିତିଯାଇଥାଏ। ଏଠାରେ ${c.graha(first.planet)} ଦଶାର ${firstLeft} ବାକି ଥିଲା।`,
+          `चंद्र जन्म नक्षत्र का जितना भाग पार कर चुका था, पहली दशा का उतना भाग बीता माना जाता है। यहाँ ${c.graha(first.planet)} की दशा के ${firstLeft} बाकी थे।`,
+          `The part of its nakshatra the Moon had already crossed is the part of the first period already spent. Here ${firstLeft} of ${c.graha(first.planet)} were left.`
         ))}
       </div>
     </>
@@ -668,7 +670,7 @@ export function buildMahaPages(c: MahaContext) {
       <div>
         <ChapterHead graha={m.planet}>{L(`ଅଧ୍ୟାୟ ୯ — ${c.graha(m.planet)} ମହାଦଶା`, `अध्याय ९ — ${c.graha(m.planet)} महादशा`, `Chapter 9 — Mahadasha of ${c.graha(m.planet)}`)}</ChapterHead>
         <div style={{ fontSize: 10, lineHeight: 1.5, fontWeight: 700, color: '#292524', marginBottom: 6 }}>
-          {day(m.startMs ?? 0)} – {day(m.endMs ?? 0)} • {L('ବୟସ', 'उम्र', 'age')} {age(m.startMs ?? 0)}–{age(m.endMs ?? 0)} • {placeWords(m.planet)}
+          {day(Math.max(m.startMs ?? 0, birthMs))} – {day(m.endMs ?? 0)} • {num(ageSpanText(birthMs, m.startMs ?? 0, m.endMs ?? 0, language))} • {placeWords(m.planet)}
         </div>
         <div style={boxes}>
           {(m.subDashas ?? []).filter((a) => !a.isPreBirth).map((a) =>

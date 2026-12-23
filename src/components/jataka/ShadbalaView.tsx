@@ -2,6 +2,7 @@ import React from 'react';
 import { useI18n } from '../../localization/i18n';
 import { ShadbalaSummary } from '../../types/jataka';
 import { Award, CheckCircle, AlertTriangle } from 'lucide-react';
+import { LockCard, useToolOpen } from '../commerce/ToolLock';
 
 interface Props {
   shadbala: ShadbalaSummary;
@@ -10,6 +11,7 @@ interface Props {
 export const ShadbalaView: React.FC<Props> = ({ shadbala }) => {
   const { formatNumber, tGraha, language } = useI18n();
   const pick = <T,>(obj: { en: T; hi: T; or: T }): T => obj[language] || obj.or;
+  const partsOpen = useToolOpen('kundali:shadbala');
 
   return (
     <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
@@ -91,6 +93,7 @@ export const ShadbalaView: React.FC<Props> = ({ shadbala }) => {
                 </div>
 
                 {/* 6 Bala Breakdown Badges */}
+                {partsOpen && (
                 <div className="grid grid-cols-3 gap-1.5 text-[0.6875rem] font-mono text-dj-muted">
                   <div className="bg-dj-surface-2/65 p-1.5 rounded border border-dj-line/60">
                     <span className="text-dj-muted block font-sans">{pick({ en: 'Sthana', hi: 'स्थान', or: 'ସ୍ଥାନ' })}</span>
@@ -117,11 +120,13 @@ export const ShadbalaView: React.FC<Props> = ({ shadbala }) => {
                     {p.drikBala >= 0 ? `+${formatNumber(p.drikBala)}` : formatNumber(p.drikBala)}
                   </div>
                 </div>
+                )}
               </div>
             </div>
           );
         })}
       </div>
+      {!partsOpen && <LockCard id="kundali:shadbala" />}
     </div>
   );
 };

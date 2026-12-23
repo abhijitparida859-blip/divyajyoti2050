@@ -7,6 +7,8 @@ import { moonElongationAt } from '../../../core/astronomy/skyNow';
 import { buildMaitriTable } from '../../../core/jataka/grahaMaitri';
 import { BAL_GRAHAS, GRAHA_COLOUR, MANDAL_GRAHAS, moonElongation } from '../../../core/jataka/kundaliLook';
 import type { KundaliToolId } from '../JatakaPhoneHome';
+import type { ToolLockId } from '../../../core/commerce/toolLocks';
+import { useToolOpen } from '../../commerce/ToolLock';
 import { GoldGradient, Petals, Pillar, useGoldId } from './GoldArt';
 import { GrahaGem, GrahaGlobe, moonShadow } from './GrahaArt';
 import { DASHA_TREE_H, DashaTree, Flower, PAINT, PaintedColumn, PaintedGlobe } from './PaintArt';
@@ -801,12 +803,23 @@ const ART: Partial<Record<KundaliToolId, React.FC<Scene>>> = {
   remedies: Gems,
 };
 
+/** Pictures that show what a locked tool holds: they stay away until the tool is open. */
+const ART_LOCK: Partial<Record<KundaliToolId, ToolLockId>> = {
+  specialLagnas: 'kundali:lagnas',
+  avasthas: 'kundali:avastha',
+  chalit: 'kundali:chalit',
+  kp: 'kundali:kp',
+  jaimini: 'kundali:jaimini',
+  vimsopaka: 'kundali:vimsopaka',
+};
+
 /** The picture of a tool, or nothing (the chart screen shows the chart itself). */
 export const ToolArt: React.FC<{ tool: KundaliToolId; chart: BirthChartData; look: WheelStyle; nowMs?: number }> = ({ tool, chart, look, nowMs }) => {
   const { language, formatNumber } = useI18n();
   const [now] = React.useState(() => nowMs ?? Date.now());
+  const open = useToolOpen(ART_LOCK[tool]);
   const Art = ART[tool];
-  if (!Art) return null;
+  if (!Art || !open) return null;
   return (
     <div data-testid={`kundali-art-${tool}`} className="dj-tool-art pt-3">
       <Art chart={chart} l={lang3(language)} look={look} num={formatNumber} now={now} />

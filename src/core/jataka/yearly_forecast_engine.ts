@@ -9,7 +9,8 @@ import {
   getLocalizedPlanet,
   getLocalizedSign
 } from './jataka_localization';
-import { DASHA_MATTERS, DAY_CLASS, HOUSE_MATTERS, TARA_WORDS, WEEKDAY_LORD_SIGNS, moonHouseWords } from './traditionWords';
+import { DASHA_MATTERS, DASHA_SUBJECTS, DAY_CLASS, HOUSE_MATTERS, TARA_WORDS, WEEKDAY_LORD_SIGNS, moonHouseWords, placeOf } from './traditionWords';
+import { ageOn } from './spanText';
 
 export interface YearlyDayForecast {
   dateStr: string;
@@ -71,6 +72,8 @@ export interface TajikaVarshaphalaSummary {
   munthaHouseFromLagna: number;
   munthaLord: PlanetName;
   munthaHouseInterpretation: { en: string; hi: string; or: string };
+  /** The birthday the year of the Tajika tradition begins on, YYYY-MM-DD. */
+  beginsOn: string;
   yearMaha: PlanetName;
   yearAntar: PlanetName;
   majorTransits: TajikaTransitNote[];
@@ -78,17 +81,19 @@ export interface TajikaVarshaphalaSummary {
 
 export interface LifetimeDashaPhase {
   planet: PlanetName;
-  startDate: string;
-  endDate: string;
-  durationYears: number;
+  /** The Mahadasha running at birth is counted from the birth. */
+  startMs: number;
+  endMs: number;
   ageStart: number;
   ageEnd: number;
-  natalHouse: number;
-  natalSign: ZodiacSign;
-  dignity: string;
-  shadbalaPct: number;
-  topAntars: { planet: PlanetName; startDate: string; endDate: string }[];
-  whatHappens: { en: string; hi: string; or: string };
+  /** Of the strength it needs; null for Rahu and Ketu, which have no Shadbala. */
+  shadbalaPct: number | null;
+  /** Every Antardasha from the birth on. */
+  antars: { planet: PlanetName; startMs: number; endMs: number }[];
+  /** Where the planet stands in this chart. */
+  place: { en: string; hi: string; or: string };
+  /** What the tradition links with the period of this planet. */
+  matters: { en: string; hi: string; or: string };
   /** What the house of the dasha planet stands for in the tradition. */
   houseMatters: { en: string; hi: string; or: string };
 }
@@ -430,66 +435,36 @@ export function calculateTajikaVarshaphala(
     munthaHouseFromLagna,
     munthaLord,
     munthaHouseInterpretation: munthaWords(munthaHouseFromLagna),
+    beginsOn: `${targetYear}-${String(birthMonth).padStart(2, '0')}-${String(safeBirthDay).padStart(2, '0')}`,
     yearMaha: yearDasha.maha,
     yearAntar: yearDasha.antar,
     majorTransits,
   };
 }
 
-/**
- * Full 120-Year Lifetime Vimshottari Mahadasha Roadmap.
- */
+/** Every Mahadasha of the 120 years with all its Antardashas, dates and ages. */
 export function buildLifetimeRoadmap(chartData: BirthChartData): LifetimeDashaPhase[] {
-  const birthYear = Number(chartData.dateTime.slice(0, 4)) || 1998;
-  return chartData.dashas.map(d => {
-    const startYear = Number(d.startDate.slice(0, 4)) || birthYear;
-    const endYear = Number(d.endDate.slice(0, 4)) || birthYear;
-    const ageStart = Math.max(0, startYear - birthYear);
-    const ageEnd = Math.max(ageStart, endYear - birthYear);
-    const planetPos = chartData.planets[d.planet];
-    const shad = chartData.shadbala.planets[d.planet]?.strengthPercentage ?? 100;
-    // The Mahadasha running at birth began before it: only the Antardashas from birth on are named.
-    const birthIso = chartData.dateTime.slice(0, 10);
-    const topAntars = (d.subDashas || []).filter(sd => sd.endDate.slice(0, 10) > birthIso).slice(0, 3).map(sd => ({
-      planet: sd.planet,
-      startDate: (sd.startDate.slice(0, 10) < birthIso ? birthIso : sd.startDate).slice(0, 4),
-      endDate: sd.endDate.slice(0, 4),
-    }));
-
-    const basePhala = getDashaPhala(d.planet);
-    const pEn = getLocalizedPlanet(d.planet, 'en');
-    const pHi = getLocalizedPlanet(d.planet, 'hi');
-    const pOr = getLocalizedPlanet(d.planet, 'or');
-    const dignityMap: Record<string, { hi: string; or: string }> = {
-      Exalted: { hi: 'उच्च', or: 'ଉଚ୍ଚ' },
-      Moolatrikona: { hi: 'मूलत्रिकोण', or: 'ମୂଳତ୍ରିକୋଣ' },
-      Own: { hi: 'स्वराशि', or: 'ସ୍ୱଗୃହୀ' },
-      'Own Sign': { hi: 'स्वराशि', or: 'ସ୍ୱଗୃହୀ' },
-      Friendly: { hi: 'मित्र राशि', or: 'ମିତ୍ର ରାଶି' },
-      Neutral: { hi: 'सम', or: 'ସମ' },
-      Enemy: { hi: 'शत्रु राशि', or: 'ଶତ୍ରୁ ରାଶି' },
-      Debilitated: { hi: 'नीच', or: 'ନୀଚ' },
-    };
-    const locDignity = dignityMap[planetPos.dignity] || { hi: 'सम', or: 'ସମ' };
-
+  const birthMs = new Date(chartData.dateTime).getTime();
+  const at = (ms: number | undefined, iso: string) => ms ?? Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+  return chartData.dashas.map((d) => {
+    const startMs = Math.max(birthMs, at(d.startMs, d.startDate));
+    const endMs = at(d.endMs, d.endDate);
+    const house = chartData.planets[d.planet].house;
+    const node = d.planet === 'Rahu' || d.planet === 'Ketu';
+    const pct = node ? undefined : chartData.shadbala.planets[d.planet]?.strengthPercentage;
     return {
       planet: d.planet,
-      startDate: d.startDate.slice(0, 4),
-      endDate: d.endDate.slice(0, 4),
-      durationYears: Number(d.durationYears.toFixed(1)),
-      ageStart,
-      ageEnd,
-      natalHouse: planetPos.house,
-      natalSign: planetPos.sign,
-      dignity: planetPos.dignity,
-      shadbalaPct: Math.round(shad),
-      topAntars,
-      whatHappens: {
-        en: `${pEn} sits in ${formatHouseOrdinal(planetPos.house, 'en')} house (${planetPos.dignity}, ${Math.round(shad)}% Shadbala). ${basePhala.en}`,
-        hi: `${pHi} कुण्डली के ${formatHouseOrdinal(planetPos.house, 'hi')} भाव में (${locDignity.hi}, ${Math.round(shad)}% षड्बल)। ${basePhala.hi}`,
-        or: `${pOr} ଜନ୍ମ କୁଣ୍ଡଳୀର ${formatHouseOrdinal(planetPos.house, 'or')} ଭାବରେ (${locDignity.or}, ${Math.round(shad)}% ଷଡ଼ବଳ). ${basePhala.or}`,
-      },
-      houseMatters: HOUSE_MATTERS[planetPos.house - 1],
+      startMs,
+      endMs,
+      ageStart: ageOn(birthMs, startMs),
+      ageEnd: ageOn(birthMs, endMs),
+      shadbalaPct: pct === undefined ? null : Math.round(pct),
+      antars: (d.subDashas ?? [])
+        .map((a) => ({ planet: a.planet, startMs: Math.max(birthMs, at(a.startMs, a.startDate)), endMs: at(a.endMs, a.endDate) }))
+        .filter((a) => a.endMs > birthMs),
+      place: placeOf(d.planet, chartData.planets),
+      matters: DASHA_SUBJECTS[d.planet],
+      houseMatters: HOUSE_MATTERS[house - 1],
     };
   });
 }

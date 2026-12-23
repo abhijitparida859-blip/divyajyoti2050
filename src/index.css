@@ -992,7 +992,9 @@ select optgroup {
 .book-chart-box { border: 1px solid #d97706; border-radius: 6px; padding: 7px 9px; background: #fffdf7; }
 /* One page of graphs: a height of their own, or they would grow with the width when the page is fitted */
 .book-graphs-page .book-chart-box svg { max-height: 236px; }
-.kundali-orient-landscape .book-graphs-page .book-chart-box svg { max-height: 172px; }
+.kundali-orient-landscape .book-graphs-body { display: grid; grid-template-columns: 1.75fr 1fr; gap: 14px; align-items: start; }
+.kundali-orient-landscape .book-graphs-page .book-charts-grid { grid-template-columns: 1fr 1fr; }
+.kundali-orient-landscape .book-graphs-page .book-chart-box svg { max-height: 186px; }
 .book-chart-title { font-size: 10.8px; font-weight: 800; color: #92400e; border-bottom: 1px dotted #d6d3d1; padding-bottom: 3px; margin-bottom: 3px; }
 .book-chart-sub { font-size: 8.5px; color: #57534e; margin-bottom: 3px; }
 .kundali-chouka-mini[data-east] { display: block; position: relative; }
@@ -1206,6 +1208,11 @@ select optgroup {
 
 .milan-page-content-fit {
   transform-origin: top left;
+}
+.milan-yoga-item .status-badge {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  flex-shrink: 0;
 }
 
 .milan-preview-mode .milan-sheet-page {
@@ -2373,6 +2380,8 @@ html[data-dj-motion='calm'] .dj-diya-spark { animation: none; }
   background: rgb(var(--dj-bg));
   box-shadow: 0 -8px 26px rgb(5 5 30 / 0.4);
 }
+/* No picture above it (a locked tool, the chart): the sheet reaches down to the buttons */
+.dj-hub-row + .dj-night-sheet { min-height: calc(100dvh - 11.9rem); }
 /* The heavy display letters are hard to read at card size */
 .dj-night-sheet .font-serif { font-family: inherit; font-weight: 700; }
 @media (min-width: 720px) { .dj-night-sheet { margin-left: 0; margin-right: 0; } }

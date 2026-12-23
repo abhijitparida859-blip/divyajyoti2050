@@ -3,6 +3,7 @@ import { useI18n } from '../../localization/i18n';
 import { FullAshtakavargaData, PlanetName } from '../../types/jataka';
 import { ZODIAC_SIGNS } from '../../core/jataka/kundali_engine';
 import { Layers } from 'lucide-react';
+import { LockCard, useToolOpen } from '../commerce/ToolLock';
 
 interface Props {
   ashtakavarga: FullAshtakavargaData;
@@ -11,7 +12,10 @@ interface Props {
 
 export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendantSignIndex = 0 }) => {
   const { formatNumber, tGraha, tRashi, language } = useI18n();
-  const [activeReduction, setActiveReduction] = useState<'none' | 'trikona' | 'ekadhipatya'>('none');
+  const [reduction, setActiveReduction] = useState<'none' | 'trikona' | 'ekadhipatya'>('none');
+  // Free: the total of the 12 houses. Each graha's own table and the reductions are behind the lock.
+  const open = useToolOpen('kundali:ashtakavarga');
+  const activeReduction = open ? reduction : 'none';
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
@@ -59,6 +63,7 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
         </div>
 
         {/* Reduction Switcher */}
+        {open && (
         <div className="flex flex-wrap items-center gap-1.5 bg-dj-surface p-1 rounded-xl border border-dj-line">
           <button
             type="button"
@@ -88,6 +93,7 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
             {L('ଏକାଧିପତ୍ୟ', 'एकाधिपत्य', 'Ekadhipatya')}
           </button>
         </div>
+        )}
       </div>
 
       {/* Mobile Card Summary & 12-House Grid (zero 700px horizontal table overflow) */}
@@ -129,6 +135,7 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
           })}
         </div>
 
+        {open && (
         <div className="rounded-2xl border border-dj-line bg-dj-surface/75 p-3 space-y-2">
           <div className="text-[0.6875rem] font-bold text-dj-muted uppercase tracking-wider">
             {L('ଭିନ୍ନାଷ୍ଟକବର୍ଗ (ଗ୍ରହ ଅନୁସାରେ)', 'भिन्नाष्टकवर्ग (ग्रहवार)', 'Bhinnashtakavarga (By Graha)')}
@@ -147,6 +154,7 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
             })}
           </div>
         </div>
+        )}
       </div>
 
       {/* Desktop 8x12 Matrix Table (House-aligned to Native Ascendant) */}
@@ -167,7 +175,7 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
             </tr>
           </thead>
           <tbody className="divide-y divide-dj-line/60 font-mono">
-            {planets.map(p => {
+            {open && planets.map(p => {
               const bav = ashtakavarga.bav[p];
               return (
                 <tr key={p} className="hover:bg-dj-text/5 transition-colors">
@@ -215,6 +223,7 @@ export const AshtakavargaMatrixView: React.FC<Props> = ({ ashtakavarga, ascendan
           </tbody>
         </table>
       </div>
+      {!open && <LockCard id="kundali:ashtakavarga" />}
     </div>
   );
 };

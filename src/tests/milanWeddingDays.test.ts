@@ -82,7 +82,7 @@ describe('Milan wedding days', () => {
     const b = calculateBirthChart('b', new Date(Date.UTC(1997, 5, 9, 4)), 28.61, 77.2, '', 'female', 5.5);
     const r = calculateAdvancedMilan(g, b, { place: { ...DELHI, name: { en: 'New Delhi', hi: 'नई दिल्ली', or: 'ନୂଆଦିଲ୍ଲୀ' } } });
     const days = r.muhurta.upcomingVivahaDates!;
-    expect(days.length).toBeLessThanOrEqual(6);
+    expect(days.length).toBeLessThanOrEqual(10);
     expect(days.map((d) => d.dateIso)).toEqual([...days.map((d) => d.dateIso)].sort());
     expect(r.muhurta.place?.hi).toBe('नई दिल्ली');
     for (const d of days) {

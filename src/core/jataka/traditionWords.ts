@@ -101,14 +101,17 @@ export const AREA_RULE: Record<'nature' | 'career' | 'wealth' | 'marriage' | 'he
   },
 };
 
-const dashaRow = (en: string, hi: string, or: string): Tri => ({
-  en: `${en} How it turns out is judged by the house, sign and strength of the planet in your own chart.`,
-  hi: `${hi} फल का विचार आपकी कुंडली में इस ग्रह के भाव, राशि और बल से होता है।`,
-  or: `${or} ଫଳର ବିଚାର ଆପଣଙ୍କ କୁଣ୍ଡଳୀରେ ଏହି ଗ୍ରହର ଭାବ, ରାଶି ଓ ବଳରୁ ହୁଏ।`,
-});
+const dashaRow = (en: string, hi: string, or: string): Tri => ({ en, hi, or });
+
+/** Said after the matters of a dasha; in a list of dashas only once. */
+export const DASHA_JUDGED: Tri = {
+  en: 'How it turns out is judged by the house, sign and strength of the planet in your own chart.',
+  hi: 'फल का विचार आपकी कुंडली में इस ग्रह के भाव, राशि और बल से होता है।',
+  or: 'ଫଳର ବିଚାର ଆପଣଙ୍କ କୁଣ୍ଡଳୀରେ ଏହି ଗ୍ରହର ଭାବ, ରାଶି ଓ ବଳରୁ ହୁଏ।',
+};
 
 /** What the tradition links with the period of each planet: the natural matters (karaka) of the planet. */
-export const DASHA_MATTERS: Record<PlanetName, Tri> = {
+export const DASHA_SUBJECTS: Record<PlanetName, Tri> = {
   Surya: dashaRow(
     'By tradition the period of the Sun brings up the matters of the Sun: the self, the father, office and honour. Worship named for it: water to the rising Sun, Aditya Hridaya.',
     'परंपरा में सूर्य की दशा सूर्य के विषयों से जुड़ी है: आत्मबल, पिता, पद और मान। इसकी उपासना: उगते सूर्य को अर्घ्य, आदित्य हृदय स्तोत्र।',
@@ -155,6 +158,11 @@ export const DASHA_MATTERS: Record<PlanetName, Tri> = {
     'ପରମ୍ପରାରେ କେତୁଙ୍କ ଦଶା ବୈରାଗ୍ୟ, ଆତ୍ମଚିନ୍ତନ ଓ ମୋକ୍ଷ ସହ ଜଡ଼ିତ ବୋଲି ମାନନ୍ତି। ଏହାର ଉପାସନା: ଶ୍ରୀ ଗଣେଶ।'
   ),
 };
+
+/** The same with the closing sentence, for a place that speaks of one dasha only. */
+export const DASHA_MATTERS = Object.fromEntries(
+  Object.entries(DASHA_SUBJECTS).map(([p, t]) => [p, { en: `${t.en} ${DASHA_JUDGED.en}`, hi: `${t.hi} ${DASHA_JUDGED.hi}`, or: `${t.or} ${DASHA_JUDGED.or}` }])
+) as Record<PlanetName, Tri>;
 
 /** Said once, before the yogas and the Nadi links. */
 export const TRADITION_NOTE: Tri = {

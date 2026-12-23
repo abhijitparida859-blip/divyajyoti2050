@@ -46,9 +46,9 @@ export function milanCoverContents(edition: MilanPdfEdition, lang: Lang): { page
   }
   return [
     { page: 1, title: T(lang, 'ଦୁହିଁଙ୍କ କୁଣ୍ଡଳୀ ଓ ଅଷ୍ଟକୂଟ ଗୁଣ ମେଳକ', 'दोनों की कुण्डली व अष्टकूट गुण मिलान', 'Both charts & Ashtakoota Guna match') },
-    { page: 2, title: T(lang, 'ଗ୍ରହ ମଣ୍ଡଳ, ରଜ୍ଜୁ-ବେଧ, ଗୋତ୍ର ଓ ଗ୍ରାଫ୍', 'ग्रह मंडल, रज्जु-वेध, गोत्र व ग्राफ़', 'Mandala, Rajju-Vedha, Gotra & graphs') },
-    { page: 3, title: T(lang, 'ଦୋଷ, ଗ୍ରହ, ବିବାହ ମୁହୂର୍ତ୍ତ ଓ ଉପାୟ', 'दोष, ग्रह, विवाह मुहूर्त व उपाय', 'Doshas, planets, wedding days & remedies') },
-    { page: 4, title: T(lang, 'ଚନ୍ଦ୍ର ଓ ନବାଂଶ ଚକ୍ର, ପରମ୍ପରାରୁ ଉପାୟ', 'चंद्र व नवांश चक्र, परंपरा के उपाय', 'Moon & Navamsha charts, traditional remedies') },
+    { page: 2, title: T(lang, 'ଗ୍ରହ ମଣ୍ଡଳ, ରଜ୍ଜୁ-ବେଧ, ଚନ୍ଦ୍ର ଓ ନବାଂଶ ଚକ୍ର', 'ग्रह मंडल, रज्जु-वेध, चंद्र व नवांश चक्र', 'Mandala, Rajju-Vedha, Moon & Navamsha charts') },
+    { page: 3, title: T(lang, 'ଦୋଷ ଯାଞ୍ଚ, ମଙ୍ଗଳଙ୍କ ସ୍ଥାନ ଓ ଦୁହିଁଙ୍କ ନବଗ୍ରହ', 'दोष जाँच, मंगल का स्थान और दोनों के नवग्रह', 'Dosha check, place of Mars, nine planets of both') },
+    { page: 4, title: T(lang, 'ଶୁଭ ବିବାହ ଦିନ, ଦୁହିଁଙ୍କ ଦଶା, ପରମ୍ପରାରୁ ଉପାୟ', 'शुभ विवाह दिन, दोनों की दशा, परंपरा के उपाय', 'Good wedding days, dasha of both, traditional remedies') },
   ];
 }
 
@@ -186,14 +186,14 @@ export const MilanPdfCover: React.FC<MilanCoverProps> = ({
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, width: '100%' }}>
         <div style={{ flex: 1, textAlign: 'right' }}>
           <div data-testid="milan-cover-groom" style={{ fontSize: 30, fontWeight: 900, color: p.ink, lineHeight: 1.2 }}>{result.groomName}</div>
-          <div style={{ fontSize: 13, color: p.inkSoft, marginTop: 4, lineHeight: 1.4 }}>{groomLine}</div>
+          <div style={{ fontSize: 13, color: p.inkSoft, marginTop: 4, lineHeight: 1.4 }}>{formatNumber(groomLine)}</div>
         </div>
         <svg width="48" height="48" viewBox="0 0 40 40" aria-hidden="true">
           <path d="M20 34 C8 25 3 18 3 12 a8 8 0 0 1 17 -3 a8 8 0 0 1 17 3 c0 6 -5 13 -17 22z" fill={p.gold} />
         </svg>
         <div style={{ flex: 1, textAlign: 'left' }}>
           <div data-testid="milan-cover-bride" style={{ fontSize: 30, fontWeight: 900, color: p.ink, lineHeight: 1.2 }}>{result.brideName}</div>
-          <div style={{ fontSize: 13, color: p.inkSoft, marginTop: 4, lineHeight: 1.4 }}>{brideLine}</div>
+          <div style={{ fontSize: 13, color: p.inkSoft, marginTop: 4, lineHeight: 1.4 }}>{formatNumber(brideLine)}</div>
         </div>
       </div>
 

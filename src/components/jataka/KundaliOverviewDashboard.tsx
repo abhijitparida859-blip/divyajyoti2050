@@ -19,7 +19,6 @@ interface Props {
   chartData: BirthChartData;
   onGo: (tab: string) => void;
   onGo3D?: () => void;
-  onUnlockViaAd?: (passKey: string, title: string) => void;
   activeHouses?: HouseInfo[];
   selectedVarga?: VargaType;
   chartStyle?: 'north' | 'south' | 'east' | 'west' | '3d';
@@ -34,7 +33,6 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
   chartData,
   onGo,
   onGo3D,
-  onUnlockViaAd,
   activeHouses,
   selectedVarga = 'D1',
   chartStyle = 'north',

@@ -27,7 +27,7 @@ import { JatakaInputForm } from './JatakaInputForm';
 import { DailyDestinyWidget } from './DailyDestinyWidget';
 import { KundaliCharts } from './KundaliCharts';
 import { NavagrahaTable } from './NavagrahaTable';
-import { ShodashavargaSelector } from './ShodashavargaSelector';
+import { FREE_VARGAS, ShodashavargaSelector } from './ShodashavargaSelector';
 import { ShadbalaView } from './ShadbalaView';
 import { AshtakavargaMatrixView } from './AshtakavargaMatrixView';
 import { PratyantardashaTimeline } from './PratyantardashaTimeline';
@@ -57,8 +57,9 @@ import { ViralKundaliCardModal } from './ViralKundaliCardModal';
 import { KundaliChartsView } from './KundaliChartsView';
 import { VargottamaPowerMatrixView } from './VargottamaPowerMatrixView';
 import { useCommerce } from '../../core/commerce/useCommerce';
-import { entitlementService } from '../../core/commerce/entitlementService';
-import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
+import { buildProfileKey, entitlementService } from '../../core/commerce/entitlementService';
+import { BOOK_SKU, openKundaliBooks, priceOf } from '../../core/commerce/bookShop';
+import { FREE_BOOK_PAGES, WHOLE_TAB_LOCK, type ToolLockId } from '../../core/commerce/toolLocks';
 import { JatakaMobileEditSheet } from './JatakaMobileHub';
 import {
   JatakaPhoneHome,
@@ -78,7 +79,7 @@ import { DetailScreen } from '../ui/DetailScreen';
 import { ToolArt } from './look/ToolArt';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { loadLastKundali, saveLastKundali } from '../../core/jataka/lastKundali';
-import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { BookWall, LockCard, ToolLockProvider } from '../commerce/ToolLock';
 import { triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { localizeGeoText } from '../../core/geo/indiaOfflineSearch';
 import type { NavTab } from '../layout/navTab';
@@ -88,7 +89,7 @@ import {
   BookOpen, Layers, Zap, Eye, Printer, HeartHandshake,
   Building2, Star, TreePine, Orbit, Shield, Briefcase,
   ChevronLeft, ChevronRight, Grid, Coins, X, CalendarDays, BarChart3, Gem,
-  Share2, BookmarkPlus, Lock, Crown, Play, MessageCircle, RotateCcw, Users
+  Share2, BookmarkPlus, Lock, MessageCircle, RotateCcw, Users
 } from 'lucide-react';
 
 export function inferRegionalChartStyle(stateEn: string): 'north' | 'south' | 'east' {
@@ -166,17 +167,12 @@ interface TabCategory {
 
 export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> = ({ onNavigate }) => {
   const { t, formatNumber, tRashi, tGraha, tNakshatra, language } = useI18n();
-  const commerce = useCommerce();
+  useCommerce(); // draws the page again after a pass or a purchase
   const [vaultToast, setVaultToast] = useState('');
   const [mobileFormOpen, setMobileFormOpen] = useState(false);
   // A new user fills the phone form first: date, time and place must each be picked
   // before the Kundali is made, so nobody gets a chart of "today 06:30" by accident.
   const [freshDone, setFreshDone] = useState({ date: false, time: false, place: false });
-  const [rewardModalState, setRewardModalState] = useState<{ open: boolean; passKey: string; title: string }>({
-    open: false,
-    passKey: '',
-    title: '',
-  });
 
   const [savedPrimaryProfile, setSavedPrimaryProfile] = useState<PrimaryDailyProfile | null>(() =>
     loadPrimaryDailyProfile()
@@ -668,7 +664,17 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
     };
   }, [isQuickJumpOpen, isViralCardOpen]);
 
-  const activeHouses = chartData.vargas[selectedVarga]?.houses || chartData.houses;
+  // ── What is open for this Kundali (core/commerce/toolLocks.ts). The sample shows everything. ──
+  const profileKey = buildProfileKey(chartData.nativeName, birthDateStr, birthTimeStr);
+  const toolOpen = (id: ToolLockId) => isSampleActive || entitlementService.isToolOpen(id, profileKey);
+  const tabOpen = (id: string) => !WHOLE_TAB_LOCK[id] || toolOpen(WHOLE_TAB_LOCK[id]);
+  /** A chart picked while it was open is not drawn any more once it is closed. */
+  const vargaOpen = FREE_VARGAS.includes(selectedVarga) || toolOpen('kundali:varga');
+  const shownVarga = vargaOpen ? selectedVarga : 'D1';
+  const activeHouses = chartData.vargas[shownVarga]?.houses || chartData.houses;
+  /** A book that is not bought: its first pages can be read, then one page says how to get it. */
+  const bookClosed =
+    printMode !== 'short' && !isSampleActive && !entitlementService.canExportKundaliPdf(printMode, profileKey, printYear).allowed;
 
   const handlePrint = () => {
     // Open the modern full-screen Print Preview modal instead of raw window.print()
@@ -983,9 +989,8 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
               setChartStyle('3d');
               goTab('chart');
             }}
-            onUnlockViaAd={(passKey, title) => setRewardModalState({ open: true, passKey, title })}
             activeHouses={activeHouses}
-            selectedVarga={selectedVarga}
+            selectedVarga={shownVarga}
             chartStyle={chartStyle}
             onChangeChartStyle={(s) => {
               userPickedChartStyleRef.current = true;
@@ -1044,7 +1049,9 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           />
 
           {/* Conditional Layout: Full-Width Cinema Mode for 3D, Balanced 2-Column for 2D Charts */}
-          {chartStyle === '3d' ? (
+          {!vargaOpen ? (
+            <LockCard id="kundali:varga" />
+          ) : chartStyle === '3d' ? (
             <div className="space-y-6">
               {/* Full-Width 3D Cosmos Card */}
               <div className="bg-dj-surface border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl">
@@ -1134,7 +1141,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                       {tGraha(chartData.currentDasha.mahadasha)}
                     </span>
                     <span className="text-[0.6875rem] text-dj-muted truncate mt-0.5">
-                      {tGraha(chartData.currentDasha.antardasha)}{chartData.currentDasha.pratyantardasha ? ` / ${tGraha(chartData.currentDasha.pratyantardasha)}` : ''}
+                      {tGraha(chartData.currentDasha.antardasha)}{toolOpen('kundali:dasha') && chartData.currentDasha.pratyantardasha ? ` / ${tGraha(chartData.currentDasha.pratyantardasha)}` : ''}
                     </span>
                   </div>
 
@@ -1229,7 +1236,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                       <span className="text-dj-muted">{language === 'or' ? 'ସାମ୍ପ୍ରତିକ ବିଂଶୋତ୍ତରୀ ଦଶା' : language === 'hi' ? 'वर्तमान विंशोत्तरी दशा' : 'Current Vimshottari Period'}</span>
                       <span className="font-bold text-dj-accent">
                         {tGraha(chartData.currentDasha.mahadasha)} / {tGraha(chartData.currentDasha.antardasha)}
-                        {chartData.currentDasha.pratyantardasha && ` / ${tGraha(chartData.currentDasha.pratyantardasha)}`}
+                        {toolOpen('kundali:dasha') && chartData.currentDasha.pratyantardasha && ` / ${tGraha(chartData.currentDasha.pratyantardasha)}`}
                       </span>
                     </div>
 
@@ -1265,70 +1272,16 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       {tab === 'planets' && (
         <NavagrahaTable
           planets={chartData.planets}
-          kpSystem={chartData.kpSystem}
-          jaimini={chartData.jaimini}
-          vimsopakaBala={chartData.vimsopakaBala}
+          // What belongs to a locked tool is not shown here either
+          kpSystem={toolOpen('kundali:kp') ? chartData.kpSystem : undefined}
+          jaimini={toolOpen('kundali:jaimini') ? chartData.jaimini : { ...chartData.jaimini, charaKarakas: chartData.jaimini.charaKarakas.slice(0, 1) }}
+          vimsopakaBala={toolOpen('kundali:vimsopaka') ? chartData.vimsopakaBala : undefined}
         />
       )}
 
-      {/* Advance PRO Tab Gate (Shown ONLY for locked advance modules when Free & without active 24h Rewarded Pass) */}
-      {!entitlementService.canAccessJatakaTab(tab) ? (
-        <div className="rounded-3xl border border-dj-accent/40 bg-gradient-to-br from-dj-surface via-dj-surface to-dj-surface p-6 sm:p-10 text-center shadow-2xl space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-dj-accent/15 border border-dj-accent/45 flex items-center justify-center text-dj-accent shadow-lg">
-            <Crown className="w-7 h-7" />
-          </div>
-          <div className="space-y-1.5 max-w-lg mx-auto">
-            <span className="inline-block text-[0.6875rem] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-dj-accent/20 border border-dj-accent/40 text-dj-accent">
-              {language === 'or' ? 'ଆଡଭାନ୍ସ ବୈଦିକ ଜ୍ୟୋତିଷ ବିଭାଗ' : language === 'hi' ? 'एडवांस वैदिक ज्योतिष विभाग' : 'Advance Jyotish Module'}
-            </span>
-            <h3 className="text-lg sm:text-xl font-extrabold text-dj-accent">
-              {TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === tab)?.label[language]}
-            </h3>
-            <p className="text-xs text-dj-muted leading-relaxed">
-              {language === 'or'
-                ? 'ଏକ ଛୋଟ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ପାଇଁ ମାଗଣାରେ ଦେଖନ୍ତୁ, କିମ୍ବା ଦିବ୍ୟଜ୍ୟୋତି PRO ନେଇ ସମସ୍ତ ୨୭ ବିଭାଗ, ସମ୍ପୂର୍ଣ୍ଣ A4 ଗ୍ରନ୍ଥ PDF ଏବଂ ୧୫ ପରିବାର ଭଲ୍ଟ ଅନଲକ୍ କରନ୍ତୁ।'
-                : language === 'hi'
-                ? 'एक छोटा विज्ञापन देखकर २४ घंटे के लिए मुफ्त पूर्वावलोकन करें, या दिव्यज्योति PRO लेकर सभी २७ विभाग, संपूर्ण A4 ग्रंथ PDF और १५ परिवार वॉल्ट अनलॉक करें।'
-                : 'Watch one short opt-in ad to unlock a free 24-hour preview, or upgrade to DivyaJyoti PRO for all 27 modules, unlimited A4 Grantha PDFs, and 15 Family Profiles.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() =>
-                setRewardModalState({
-                  open: true,
-                  passKey: `jataka_tab:${tab}`,
-                  title:
-                    TAB_CATEGORIES.flatMap(c => c.tabs).find(tb => tb.id === tab)?.label[language] ||
-                    tab,
-                })
-              }
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-dj-good to-dj-good text-dj-on-accent font-black text-xs shadow-lg cursor-pointer hover:brightness-105"
-            >
-              <Play className="w-3.5 h-3.5 fill-dj-on-accent" />
-              <span>{language === 'or' ? 'ଛୋଟ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ଅନଲକ୍' : language === 'hi' ? 'विज्ञापन देखकर २४ घंटे मुफ्त अनलॉक' : 'Watch Short Ad (24h Free)'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => entitlementService.openModal({ tab: 'plans', focusSku: 'pro_annual' })}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-black text-xs shadow-lg cursor-pointer hover:brightness-105"
-            >
-              <Crown className="w-3.5 h-3.5" />
-              <span>
-                {(() => {
-                  const proPlan = getPlanBySku('pro_annual');
-                  const pStr = proPlan ? formatPlanPrice(proPlan, commerce.currency) : '';
-                  return language === 'or'
-                    ? `PRO ଅନଲକ୍ (${pStr}/ବର୍ଷ)`
-                    : language === 'hi'
-                    ? `PRO अनलॉक (${pStr}/वर्ष)`
-                    : `Go PRO (${pStr}/yr)`;
-                })()}
-              </span>
-            </button>
-          </div>
-        </div>
+      {/* A section that is locked as a whole (core/commerce/toolLocks.ts) */}
+      {!tabOpen(tab) ? (
+        <LockCard id={WHOLE_TAB_LOCK[tab]} />
       ) : (
         <>
       {/* Tab 3: Special Lagnas & Upagrahas (Śrī, Indu, Hora, Ghāti, Mandi, Gulika) */}
@@ -1444,10 +1397,10 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
             </h3>
             <p className="text-xs text-dj-muted mt-1 mb-3">
               {language === 'or'
-                ? 'ସଂକ୍ଷିପ୍ତ (୬ ପୃଷ୍ଠା) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ବଛା ବର୍ଷର ପ୍ରତିଟି ଦିନ) • ମହା ଗ୍ରନ୍ଥ (ପ୍ରତି ଫଳର ସ୍ରୋତ ସହ, ୪୦ରୁ ଅଧିକ ପୃଷ୍ଠା)'
+                ? 'ସଂକ୍ଷିପ୍ତ (୬ ପୃଷ୍ଠା) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ବଛା ବର୍ଷର ପ୍ରତିଟି ଦିନ) • ମହା ଗ୍ରନ୍ଥ (ପ୍ରତି ଫଳର ସ୍ରୋତ ସହ, ୩୮ ପୃଷ୍ଠା)'
                 : language === 'hi'
-                ? 'संक्षिप्त (६ पृष्ठ) • संपूर्ण जीवन (१८ अध्याय) • वर्ष (चुने वर्ष का हर दिन) • महा ग्रंथ (हर फल के स्रोत के साथ, ४० से अधिक पृष्ठ)'
-                : 'Short (6 pages) • Full Life (18 chapters) • Year (every day of a year) • Great Book (each reading with its source, over 40 pages)'}
+                ? 'संक्षिप्त (६ पृष्ठ) • संपूर्ण जीवन (१८ अध्याय) • वर्ष (चुने वर्ष का हर दिन) • महा ग्रंथ (हर फल के स्रोत के साथ, ३८ पृष्ठ)'
+                : 'Short (6 pages) • Full Life (18 chapters) • Year (every day of a year) • Great Book (each reading with its source, 38 pages)'}
             </p>
             <PrintControls
               chartData={chartData}
@@ -1461,6 +1414,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
               onPdfThemeChange={handlePdfThemeChange}
               onOpenViralCard={() => setIsViralCardOpen(true)}
               onPrint={handlePrint}
+              isSample={isSampleActive}
               shareProfile={shareProfileMeta}
               ensureOffscreenSheet={ensureOffscreenSheet}
               releaseOffscreenSheet={releaseOffscreenSheet}
@@ -1478,7 +1432,13 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                 {language === 'or' ? 'ବହି ଭଳି ପଢ଼ନ୍ତୁ' : language === 'hi' ? 'किताब की तरह पढ़ें' : 'Read it like a book'}
               </span>
               <span className="mt-1 block text-sm text-dj-muted">
-                {language === 'or'
+                {bookClosed
+                  ? language === 'or'
+                    ? 'ପୃଷ୍ଠା ଓଲଟାନ୍ତୁ, ସୂଚୀପତ୍ର ଦେଖନ୍ତୁ; ପ୍ରଥମ ପୃଷ୍ଠାଗୁଡ଼ିକ ମାଗଣା'
+                    : language === 'hi'
+                    ? 'पन्ने पलटें, विषय-सूची देखें; पहले पृष्ठ मुफ़्त हैं'
+                    : 'Turn the pages and see the contents; the first pages are free'
+                  : language === 'or'
                   ? 'ପୃଷ୍ଠା ଓଲଟାନ୍ତୁ, ସୂଚୀପତ୍ରରୁ ଅଧ୍ୟାୟ ଖୋଲନ୍ତୁ; ପଢ଼ିବା ମାଗଣା'
                   : language === 'hi'
                   ? 'पन्ने पलटें, विषय-सूची से अध्याय खोलें; पढ़ना मुफ़्त है'
@@ -1529,7 +1489,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
       {tab === 'chalit' && <BhavaChalitView bhavaChalit={chartData.bhavaChalit} />}
 
       {/* Tab: Live Gochara Transits */}
-      {tab === 'gochara' && <GocharaTransitView gochara={chartData.gochara} />}
+      {tab === 'gochara' && <GocharaTransitView gochara={chartData.gochara} birthMs={new Date(chartData.dateTime).getTime()} moonSign={chartData.planets.Chandra.signIndex} tz={chartData.timezone} />}
 
       {/* Tab: Vedic Remedies & Srimandir Seva */}
       {tab === 'remedies' && <VedicRemediesView remedies={chartData.remedies} onNavigate={onNavigate} />}
@@ -1557,6 +1517,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   );
 
   return (
+    <ToolLockProvider page="kundali" ownerKey={profileKey} sample={isSampleActive}>
     <div className="w-full min-w-0 space-y-3 sm:space-y-5 max-w-5xl mx-auto pb-0 lg:pb-12 print:p-0 print:max-w-none">
       {/* Phone (<1024px): who it is for, the chart, and every part of the Kundali as small tools */}
       <JatakaPhoneHome
@@ -1598,7 +1559,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
               onGo={(tb) => openPhoneTool(tb as KundaliToolId)}
               onGo3D={() => openPhoneTool('chart3d')}
               activeHouses={activeHouses}
-              selectedVarga={selectedVarga}
+              selectedVarga={shownVarga}
               chartStyle={chartStyle}
               onChangeChartStyle={(st) => {
                 userPickedChartStyleRef.current = true;
@@ -1683,6 +1644,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                       >
                         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {tl.label[language]}
+                        {!tabOpen(tl.id) && <Lock className="h-3.5 w-3.5 shrink-0" aria-label={language === 'or' ? 'ବନ୍ଦ' : language === 'hi' ? 'बंद' : 'locked'} />}
                       </button>
                     );
                   })}
@@ -1842,7 +1804,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
             {TAB_CATEGORIES.flatMap(cat => cat.tabs).map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
-              const isLocked = !entitlementService.canAccessJatakaTab(tab.id);
+              const isLocked = !tabOpen(tab.id);
 
               return (
                 <button
@@ -1978,7 +1940,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                     {cat.tabs.map((tab) => {
                       const Icon = tab.icon;
                       const isActive = activeTab === tab.id;
-                      const isLocked = !entitlementService.canAccessJatakaTab(tab.id);
+                      const isLocked = !tabOpen(tab.id);
                       return (
                         <button
                           key={tab.id}
@@ -2041,7 +2003,31 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         backKey="djKundaliBook"
         rememberKey={`kundali|${nativeName.trim()}|${effectiveBirthDateStr}|${birthTimeStr}|${printMode}|${printMode === 'year' ? printYear : ''}|${printOrientation}`}
         pageSelector=".kundali-sheet-page"
-        headingSelector=".book-chapter-head, .book-month-head"
+        headingSelector="[data-book-head]"
+        wall={
+          bookClosed
+            ? {
+                free: FREE_BOOK_PAGES[printMode],
+                render: (hidden) => (
+                  <BookWall
+                    hidden={hidden}
+                    opensTools
+                    buyLabel={
+                      {
+                        full: { or: 'ପୂରା ଜୀବନର ପୁସ୍ତକ', hi: 'पूरे जीवन की किताब', en: 'The whole-life book' },
+                        year: { or: `${formatNumber(printYear)}ର ପୁସ୍ତକ`, hi: `${formatNumber(printYear)} की किताब`, en: `The ${printYear} book` },
+                        maha: { or: 'ମହା ଗ୍ରନ୍ଥ', hi: 'महा ग्रंथ', en: 'The Great Book' },
+                      }[printMode][language]
+                    }
+                    price={priceOf(BOOK_SKU[printMode], (v) => formatNumber(v))}
+                    onBuy={() => openKundaliBooks({ profileKey, book: printMode, year: printMode === 'year' ? printYear : undefined, language })}
+                    allPrice={priceOf('pdf_three_299', (v) => formatNumber(v))}
+                    onAll={() => openKundaliBooks({ profileKey, year: printMode === 'year' ? printYear : undefined, language })}
+                  />
+                ),
+              }
+            : null
+        }
         source={
           isPrintPreviewOpen ? (
             <KundaliPrintView
@@ -2079,6 +2065,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                 }}
                 onPrint={executePrint}
                 isPreviewModal
+                isSample={isSampleActive}
                 shareProfile={shareProfileMeta}
                 ensureOffscreenSheet={ensureOffscreenSheet}
                 releaseOffscreenSheet={releaseOffscreenSheet}
@@ -2095,14 +2082,6 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         onClose={() => setIsViralCardOpen(false)}
         chartData={chartData}
         birthPlaceLabel={activeBirthPlaceLabel}
-      />
-
-      <RewardedAdModal
-        open={rewardModalState.open}
-        passKey={rewardModalState.passKey}
-        rewardTitle={rewardModalState.title}
-        onClose={() => setRewardModalState(prev => ({ ...prev, open: false }))}
-        onUnlocked={() => { /* reactive useCommerce updates tab automatically */ }}
       />
 
       <style>{`@media print { @page { size: A4 ${printOrientation}; margin: 4mm; } }`}</style>
@@ -2139,5 +2118,6 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         document.body
       )}
     </div>
+    </ToolLockProvider>
   );
 };

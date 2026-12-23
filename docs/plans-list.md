@@ -63,12 +63,12 @@ Ad: Pehle panne ke sabse neeche aur "Varsh phal" ke neeche ek-ek patti. Janm ke 
 | Feature | Kya | Plan | Aaj code mein / note |
 |---|---|---|---|
 | Janm patri screen par, teeno look, 3D | Free | Free |  |
-| Sabhi 22 tool (varg, dasha, KP, Jaimini, bal, phal granth, upay) | Free | Free | Code mein 16 tool band hain: "ad dekho ya PRO ₹499". Ye taala hatega. |
+| 22 tool (varg, dasha, KP, Jaimini, bal, phal granth, upay) | Free + ad | 9 poore free; 10 mein mukhya baat free aur gehra hisaab lock; 3 poore lock. 1 ad = 1 tool, 24 ghante; us vyakti ki koi bhi kitaab = sab hamesha | Ban gaya, 23 Dec 2026. Kaunsa tool kaise: `docs/free-ya-lock.md`. |
 | WhatsApp card (app ke naam ke saath) | Free | Free |  |
 | Chhoti PDF, 6 panne | Ad | 1 ad = 1 PDF | Code mein ₹29 bhi likha hai, wo hatega. |
-| Varsh ki kitaab (27 panne) | Paid | ₹99 | Code mein ₹49. |
-| Poore jeevan ki kitaab (42 panne) | Paid | ₹149, varsh ke saath ₹199, teeno kitaab ₹299 | Code mein ₹99. |
-| Maha Granth, badi kitaab (38 panne) | Paid | ₹199 | Code mein daam laga hi nahi hai. |
+| Varsh ki kitaab (27 panne) | Paid | ₹99, us kundali ke saare tool bhi khule | Ban gaya. |
+| Poore jeevan ki kitaab (44 panne) | Paid | ₹149, varsh ke saath ₹199, teeno kitaab ₹299 | Ban gaya. |
+| Maha Granth, badi kitaab (38 panne) | Paid | ₹199 | Ban gaya. |
 | Parivar pack: 5 logon ki dono kitaab, 1 saal | Paid | ₹499, Maha Granth ke saath ₹699 |  |
 | Pandit pass: apne naam se, jitni chaho | Paid | ₹199 try (5 kitaab), ₹399, ₹999, ₹1,799, ₹2,999 | Code mein "5 print ₹99", wo hatega. |
 | Kundaliyan save karna | Free | Free, koi seema nahi | Code mein free wale ko sirf 1. |
@@ -79,7 +79,8 @@ Ad: Nateeje ke vikalpon ke neeche ek patti. Poore screen ka ad session mein ek b
 
 | Feature | Kya | Plan | Aaj code mein / note |
 |---|---|---|---|
-| 36 gun, dosh, dono ki kundali, 3D, shubh din | Free | Free |  |
+| 36 gun, dosh aur parihar, dono ki kundali, 3D, pehle 2 shubh din | Free | Free |  |
+| Rajju-Vedha-Gotra ka vivaran, dono ke grah, baaki shubh din | Ad | 1 ad = 1 tool, 24 ghante; Milan ke pass mein khula | Ad wala taala ban gaya; pass daam ke saath banenge. |
 | Milan ka WhatsApp card (app ke naam ke saath) | Free | Free |  |
 | Chhoti Milan PDF (1 panna) | Ad | 1 ad = 1 PDF | Code mein 1 ad se milti hai. Aapke faisle mein iska zikr nahi tha. |
 | Milan ki PDF kitaab (saadharan log) | Paid | ₹51 ke pass se shuru | Code mein ₹29 aur ₹79 ek-ek PDF ke. |

@@ -5,6 +5,9 @@ export type SubscriptionTier = 'free' | 'pro' | 'acharya';
 export type PlanSku =
   | 'pdf_full_life'
   | 'pdf_year_365'
+  | 'pdf_maha_199'
+  | 'pdf_year_life_199'
+  | 'pdf_three_299'
   | 'pdf_milan_3p'
   | 'muhurta_pack'
   | 'calendar_print_personal_5'
@@ -64,6 +67,17 @@ export interface CommercialPlan {
   features: TrilingualText[];
 }
 
+const BOOK_AGAIN: TrilingualText = {
+  or: 'ନାମ, ତାରିଖ ବା ସମୟ ଠିକ୍ କଲେ ପୁଣି ଟଙ୍କା ଲାଗେ ନାହିଁ',
+  hi: 'नाम, तारीख या समय ठीक करने पर दोबारा पैसा नहीं लगता',
+  en: 'Correcting the name, date or time costs nothing more',
+};
+const BOOK_OPENS_TOOLS: TrilingualText = {
+  or: 'ଏହି କୁଣ୍ଡଳୀର ସବୁ ଟୁଲ୍ ମଧ୍ୟ ଖୋଲେ',
+  hi: 'इस कुण्डली के सारे टूल भी खुलते हैं',
+  en: 'Opens every tool of this Kundali too',
+};
+
 export const COMMERCIAL_PLANS: CommercialPlan[] = [
   // ---- SACHET ONE-TIME UNLOCKS (UPI Impulse Buyers) ----
   {
@@ -72,21 +86,23 @@ export const COMMERCIAL_PLANS: CommercialPlan[] = [
     category: 'sachet',
     isSubscription: false,
     durationDays: null,
-    priceInr: 99,
-    priceUsd: 4.99,
+    // The rupee prices are the owner's (23 Dec 2026); the dollar prices are not decided yet.
+    priceInr: 149,
+    priceUsd: 6.99,
     title: {
       or: 'ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ ଜାତକ ଗ୍ରନ୍ଥ PDF',
       hi: 'संपूर्ण जीवन जन्म कुण्डली ग्रंथ PDF',
       en: 'Full Life Kundali Grantha PDF',
     },
     subtitle: {
-      or: '୧୮ ଅଧ୍ୟାୟ • ଜୀବନବ୍ୟାପୀ ଡାଉନଲୋଡ୍ • ବିନା ୱାଟରମାର୍କ',
-      hi: '१८ अध्याय • लाइफटाइम डाउनलोड • बिना वॉटरमार्क',
-      en: '18 Chapters • Lifetime Re-Download • Zero Watermark',
+      or: '୧୮ ଅଧ୍ୟାୟ • ଏହି କୁଣ୍ଡଳୀର ସବୁ ଟୁଲ୍ ମଧ୍ୟ ଖୋଲେ',
+      hi: '१८ अध्याय • इस कुण्डली के सारे टूल भी खुलते हैं',
+      en: '18 chapters • opens every tool of this Kundali too',
     },
     features: [
       { or: 'ସମ୍ପୂର୍ଣ୍ଣ ୧୮ ଅଧ୍ୟାୟ + ଗ୍ରାଫ୍ + ୩୬୫ ଦିନ', hi: 'सभी १८ अध्याय + ग्राफ + ३६५ दिन', en: 'All 18 Chapters + graphs + 365 days' },
       { or: 'ଭୂଲମ୍ବ ଓ ଭୂସମାନ୍ତର A4 ପ୍ରିଣ୍ଟ ଫିଟ୍', hi: 'पोर्ट्रेट व लैंडस्केप A4 प्रिंट फिट', en: 'Portrait & Landscape crisp A4 fit' },
+      BOOK_AGAIN,
     ],
   },
   {
@@ -95,8 +111,8 @@ export const COMMERCIAL_PLANS: CommercialPlan[] = [
     category: 'sachet',
     isSubscription: false,
     durationDays: null,
-    priceInr: 49,
-    priceUsd: 2.99,
+    priceInr: 99,
+    priceUsd: 4.99,
     title: {
       or: '୩୬୫-ଦିନ ବାର୍ଷିକ ଫଳ PDF',
       hi: '३६५-दिन वार्षिक फल PDF',
@@ -109,6 +125,8 @@ export const COMMERCIAL_PLANS: CommercialPlan[] = [
     },
     features: [
       { or: '୧୨ ମାସର ଦୈନିକ ଶୁଭ-ଅଶୁଭ ତାଲିକା', hi: '१२ माह की दैनिक शुभ-अशुभ तालिका', en: 'Good and other days of all 12 months' },
+      BOOK_OPENS_TOOLS,
+      BOOK_AGAIN,
     ],
   },
   {
@@ -256,18 +274,6 @@ export const COMMERCIAL_PLANS: CommercialPlan[] = [
     ],
   },
 ];
-
-// Core Jataka Tabs remain 100% Free forever (Traffic Engine); Advance Deep Analysis tabs are PRO / Rewarded Preview
-export const FREE_JATAKA_TABS = new Set<string>([
-  'overview',
-  'chart',
-  'planets',
-  'panchanga',
-  'dashas',
-  'yogas',
-  'gochara',
-  'print',
-]);
 
 export const VAULT_LIMITS: Record<SubscriptionTier, number> = {
   free: 1,
@@ -475,6 +481,63 @@ export const STATUS_STUDIO_PACKS: CommercialPlan[] = [
     features: [
       { or: '୧୯୦୦–୨୧୫୦ ଯେକୌଣସି ବର୍ଷ ପାଇଁ ସ୍ୱୟଂକ୍ରିୟ ଗଣନା ଓ A4 PDF ପ୍ରିଣ୍ଟ', hi: '१९००–२१५० किसी भी वर्ष हेतु स्वतः गणना व A4 PDF प्रिंट', en: 'Instant 1900–2150 Astronomical Calculation + WhatsApp PDF Share' },
     ],
+  },
+];
+
+/** Books of one person that are sold beside the life book and the year book (docs/plans-list.md). */
+export const KUNDALI_BOOK_PACKS: CommercialPlan[] = [
+  {
+    sku: 'pdf_maha_199',
+    playProductId: 'dj_pdf_maha_199',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 199,
+    priceUsd: 8.99,
+    title: { or: 'ମହା ଗ୍ରନ୍ଥ PDF', hi: 'महा ग्रंथ PDF', en: 'The Great Book PDF' },
+    subtitle: {
+      or: '୩୮ ପୃଷ୍ଠା • ପ୍ରତି ଫଳ ସହ ପୁରୁଣା ପୁସ୍ତକର ଅଧ୍ୟାୟ ଓ ଶ୍ଳୋକ',
+      hi: '३८ पृष्ठ • हर फल के साथ पुरानी पुस्तक का अध्याय और श्लोक',
+      en: '38 pages • every reading with the chapter and verse of the old book',
+    },
+    features: [
+      { or: '୧୬ ବର୍ଗ ଚକ୍ର, ସବୁ ଦଶା, ୧୦୦ ବର୍ଷର ଶନି ଓ ଗୁରୁ', hi: '१६ वर्ग चक्र, सभी दशाएँ, १०० वर्ष के शनि और गुरु', en: '16 divisional charts, every dasha, Shani and Guru for 100 years' },
+      BOOK_OPENS_TOOLS,
+      BOOK_AGAIN,
+    ],
+  },
+  {
+    sku: 'pdf_year_life_199',
+    playProductId: 'dj_pdf_year_life_199',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 199,
+    priceUsd: 8.99,
+    title: { or: 'ବର୍ଷ + ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ: ଦୁଇ ପୁସ୍ତକ', hi: 'वर्ष + संपूर्ण जीवन: दो किताबें', en: 'Year + whole life: two books' },
+    subtitle: {
+      or: 'ଗୋଟିଏ ବର୍ଷର ୩୬୫ ଦିନ ଓ ଜୀବନର ୧୮ ଅଧ୍ୟାୟ',
+      hi: 'एक वर्ष के ३६५ दिन और जीवन के १८ अध्याय',
+      en: 'The 365 days of one year and the 18 chapters of the life book',
+    },
+    features: [BOOK_OPENS_TOOLS, BOOK_AGAIN],
+  },
+  {
+    sku: 'pdf_three_299',
+    playProductId: 'dj_pdf_three_299',
+    category: 'sachet',
+    isSubscription: false,
+    durationDays: null,
+    priceInr: 299,
+    priceUsd: 12.99,
+    highlight: true,
+    title: { or: 'ତିନୋଟି ଯାକ ପୁସ୍ତକ', hi: 'तीनों किताबें', en: 'All three books' },
+    subtitle: {
+      or: 'ବର୍ଷ + ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ + ମହା ଗ୍ରନ୍ଥ',
+      hi: 'वर्ष + संपूर्ण जीवन + महा ग्रंथ',
+      en: 'Year + whole life + the Great Book',
+    },
+    features: [BOOK_OPENS_TOOLS, BOOK_AGAIN],
   },
 ];
 
@@ -837,6 +900,8 @@ export const NOT_ON_SALE: ReadonlySet<string> = new Set([
   'palm_cert_19',
   'palm_studio_29',
   'palm_couple_kundali_49',
+  // The short Kundali PDF is given for one ad now, never for money (owner, 23 Dec 2026)
+  'kundali_short_pdf_29',
 ]);
 
 export function getAllBillingPlans(): CommercialPlan[] {
@@ -844,6 +909,7 @@ export function getAllBillingPlans(): CommercialPlan[] {
     ...COMMERCIAL_PLANS,
     ...CALENDAR_PRINT_PACKS,
     ...STATUS_STUDIO_PACKS,
+    ...KUNDALI_BOOK_PACKS,
     ...KUNDALI_PRINT_PACKS,
     ...MILAN_PRINT_PACKS,
     ...MUHURTA_PRINT_PACKS,

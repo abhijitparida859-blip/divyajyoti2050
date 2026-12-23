@@ -3,7 +3,7 @@
 //  Too much on a page: it gets smaller. Free space: letters and graphs grow (up to 1.4x),
 //  so there is no empty half page. The covers ('front' and 'cover') lay themselves out and only ever shrink.
 //  Every step writes to all pages first and measures after, so the browser lays the book out
-//  about ten times in all, not ten times per page (the full edition has 43 pages).
+//  about ten times in all, not ten times per page (the full edition has more than 40 pages).
 // ============================================================================
 interface SheetNames {
   page: string;
@@ -92,7 +92,7 @@ function fitPages(sheets: HTMLElement[], names: SheetNames): void {
   // Free space: bigger letters and graphs (up to 1.4x) instead of an empty half page.
   const growing = live
     .filter((p) => !p.cover && p.inner.scrollHeight * p.scale < p.availH * 0.985)
-    .map((p) => ({ p, lo: p.scale, hi: 1.4, k: 1.4, best: p.scale, margin: p.fit.style.marginBottom }));
+    .map((p) => ({ p, lo: p.scale, hi: 1.4, k: 1.4, best: p.scale }));
   for (let round = 0; round < 6; round++) {
     growing.forEach((g) => {
       g.p.fit.style.marginBottom = '';
@@ -105,8 +105,10 @@ function fitPages(sheets: HTMLElement[], names: SheetNames): void {
       g.k = fits[i] && g.k === 1.4 ? 1.4 : (g.lo + g.hi) / 2;
     });
   }
-  growing.forEach(({ p, best, margin }) => {
-    setScale(p.fit, best);
-    if (best === p.scale) p.fit.style.marginBottom = margin;
+  growing.forEach(({ p, best }) => setScale(p.fit, best));
+  // A page that stays below full size takes less room than its layout box: without this the footer slips off the sheet.
+  const grown = growing.map(({ p }) => p.fit.scrollHeight);
+  growing.forEach(({ p, best }, i) => {
+    p.fit.style.marginBottom = best < 1 ? `-${Math.ceil(grown[i] * (1 - best))}px` : '';
   });
 }

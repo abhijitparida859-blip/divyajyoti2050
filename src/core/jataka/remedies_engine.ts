@@ -166,6 +166,13 @@ const DAANA_BY_PLANET: Record<PlanetName, { item: { en: string; hi: string; or: 
   }
 };
 
+/** How the three planets of the Rudraksha and the gifts are picked (`priorityPlanets` below). */
+export const SUPPORT_RULE: { en: string; hi: string; or: string } = {
+  en: 'Three planets are taken in this order: Rahu for Kala Sarpa, Saturn for Sade Sati or Dhaiya, Mars for Manglik; then debilitated or combust planets; then those with the least Shadbala for what they need.',
+  hi: 'तीन ग्रह इस क्रम से लिए गए हैं: कालसर्प में राहु, साढ़ेसाती या ढैया में शनि, मांगलिक में मंगल; फिर नीच या अस्त ग्रह; फिर वे जिनका षड्बल ज़रूरत के मुकाबले सबसे कम है।',
+  or: 'ତିନି ଗ୍ରହ ଏହି କ୍ରମରେ ନିଆଯାଇଛି: କାଳସର୍ପରେ ରାହୁ, ସାଢ଼େସାତୀ ବା ଢାୟାରେ ଶନି, ମାଙ୍ଗଳିକରେ ମଙ୍ଗଳ; ତା’ପରେ ନୀଚ ବା ଅସ୍ତ ଗ୍ରହ; ତା’ପରେ ଯାହାର ଷଡ଼ବଳ ଆବଶ୍ୟକତା ତୁଳନାରେ ସବୁଠୁ କମ୍।',
+};
+
 export function calculateVedicRemedies(
   ascSignIndex: number,
   planets: Record<PlanetName, PlanetPosition>,
@@ -202,20 +209,25 @@ export function calculateVedicRemedies(
     const pEn = getLocalizedPlanet(lord, 'en');
     const pHi = getLocalizedPlanet(lord, 'hi');
     const pOr = getLocalizedPlanet(lord, 'or');
-    const hOrdEn = pos ? formatHouseOrdinal(pos.house, 'en') : '';
-    const hOrdHi = pos ? formatHouseOrdinal(pos.house, 'hi') : '';
-    const hOrdOr = pos ? formatHouseOrdinal(pos.house, 'or') : '';
+    const h = (l: 'en' | 'hi' | 'or') => (pos ? formatHouseOrdinal(pos.house, l) : '');
+    // The house among the 6th, 8th and 12th that this lord rules besides its Trikona
+    const alsoRules = coRulesDusthana ? (lord === h6Lord ? 6 : lord === h8Lord ? 8 : 12) : 0;
+    const why = {
+      en: [inDusthana && `is in the ${h('en')} house`, isDebil && 'is debilitated', alsoRules && `also rules the ${formatHouseOrdinal(alsoRules, 'en')} house`].filter(Boolean).join(' and '),
+      hi: [inDusthana && `${h('hi')} भाव में हैं`, isDebil && 'नीच राशि में हैं', alsoRules && `${formatHouseOrdinal(alsoRules, 'hi')} भाव के भी स्वामी हैं`].filter(Boolean).join(' और '),
+      or: [inDusthana && `${h('or')} ଭାବରେ ଅଛନ୍ତି`, isDebil && 'ନୀଚ ରାଶିରେ ଅଛନ୍ତି', alsoRules && `${formatHouseOrdinal(alsoRules, 'or')} ଭାବର ମଧ୍ୟ ସ୍ୱାମୀ`].filter(Boolean).join(' ଓ '),
+    };
 
     const safetyNote = needsTrialOrMantra
       ? {
-          en: `${pEn} is in the ${hOrdEn} house${isDebil ? ' (debilitated)' : ''}: by tradition this gem is worn only on the advice of an astrologer you trust; mantra is the usual choice.`,
-          hi: `${pHi} ${hOrdHi} भाव${isDebil ? ' (नीच राशि)' : ''} में हैं: परंपरा में यह रत्न केवल अपने भरोसे के ज्योतिषी की सलाह से पहनते हैं; मंत्र जप सामान्य विकल्प है।`,
-          or: `${pOr} ${hOrdOr} ଭାବରେ${isDebil ? ' (ନୀଚ ରାଶି)' : ''} ଅଛନ୍ତି: ପରମ୍ପରାରେ ଏହି ରତ୍ନ କେବଳ ନିଜ ଭରସାର ଜ୍ୟୋତିଷଙ୍କ ପରାମର୍ଶରେ ପିନ୍ଧନ୍ତି; ମନ୍ତ୍ର ଜପ ସାଧାରଣ ବିକଳ୍ପ।`,
+          en: `${pEn} ${why.en}: by tradition this gem is worn only on the advice of an astrologer you trust; mantra is the usual choice.`,
+          hi: `${pHi} ${why.hi}: परंपरा में यह रत्न केवल अपने भरोसे के ज्योतिषी की सलाह से पहनते हैं; मंत्र जप सामान्य विकल्प है।`,
+          or: `${pOr} ${why.or}: ପରମ୍ପରାରେ ଏହି ରତ୍ନ କେବଳ ନିଜ ଭରସାର ଜ୍ୟୋତିଷଙ୍କ ପରାମର୍ଶରେ ପିନ୍ଧନ୍ତି; ମନ୍ତ୍ର ଜପ ସାଧାରଣ ବିକଳ୍ପ।`,
         }
       : {
-          en: `${pEn} is in the ${hOrdEn} house, a good house for it: by tradition this gem suits you.`,
-          hi: `${pHi} ${hOrdHi} भाव में अनुकूल स्थित हैं: परंपरा के अनुसार यह रत्न आपके लिए शुभ माना जाता है।`,
-          or: `${pOr} ${hOrdOr} ଭାବରେ ଅନୁକୂଳ ସ୍ଥିତ: ପରମ୍ପରା ଅନୁସାରେ ଏହି ରତ୍ନ ଆପଣଙ୍କ ପାଇଁ ଶୁଭ ମାନାଯାଏ।`,
+          en: `${pEn} is in the ${h('en')} house, outside the 6th, 8th and 12th: by tradition this gem suits you.`,
+          hi: `${pHi} ${h('hi')} भाव में हैं, 6, 8 और 12 भाव से बाहर: परंपरा में यह रत्न आपके लिए शुभ माना जाता है।`,
+          or: `${pOr} ${h('or')} ଭାବରେ ଅଛନ୍ତି, 6, 8 ଓ 12 ଭାବ ବାହାରେ: ପରମ୍ପରାରେ ଏହି ରତ୍ନ ଆପଣଙ୍କ ପାଇଁ ଶୁଭ ମାନାଯାଏ।`,
         };
 
     return {
@@ -458,7 +470,7 @@ export function calculateLiveGochara(
     // Note: Ashtakavarga array is strictly indexed 0..11 by zodiac signIndex (Mesha=0..Meena=11)
     const savPoints = sarvashtakavarga[signIndex] ?? 28;
     const isMoonHouseGood = GOCHARA_FAVOURABLE_FROM_MOON[p.name].includes(houseFromMoon);
-    const isCriticalShaniTest = p.name === 'Shani' && [1, 4, 8, 12].includes(houseFromMoon);
+    const isCriticalShaniTest = p.name === 'Shani' && [12, 1, 2, 4, 8].includes(houseFromMoon);
     const isAshtamaChandra = p.name === 'Chandra' && houseFromMoon === 8;
 
     let transitEffect: 'Auspicious' | 'Neutral' | 'Inauspicious' = 'Neutral';

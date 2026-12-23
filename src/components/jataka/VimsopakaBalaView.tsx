@@ -2,6 +2,7 @@ import React from 'react';
 import { useI18n } from '../../localization/i18n';
 import { VimsopakaBalaData, PlanetName } from '../../types/jataka';
 import { Shield, Award, Sparkles, Info } from 'lucide-react';
+import { LockedPart } from '../commerce/ToolLock';
 
 interface Props {
   vimsopakaBala: VimsopakaBalaData;
@@ -14,6 +15,10 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
   const planetList: PlanetName[] = [
     'Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'
   ];
+
+  const lowest = planetList
+    .filter((p) => vimsopakaBala.planets[p])
+    .reduce((a, b) => (vimsopakaBala.planets[b].vimsopakaScore < vimsopakaBala.planets[a].vimsopakaScore ? b : a));
 
   return (
     <div className="bg-dj-surface-2/85 border border-dj-accent/30 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
@@ -43,6 +48,9 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
             <Award className="w-3.5 h-3.5 text-dj-good" />
             <span>{pick({ en: 'Apex Vimsopaka', hi: 'सर्वोच्च विंशोपक', or: 'ସର୍ବୋଚ୍ଚ ବିଂଶୋପକ' })}: {tGraha(vimsopakaBala.highestVimsopakaPlanet)}</span>
           </div>
+          <div data-testid="vimsopaka-lowest" className="bg-dj-surface border border-dj-line text-dj-text px-3 py-1 rounded-xl flex items-center gap-1.5 font-medium">
+            <span>{pick({ en: 'Lowest Vimsopaka', hi: 'सबसे कम विंशोपक', or: 'ସବୁଠୁ କମ୍ ବିଂଶୋପକ' })}: {tGraha(lowest)}</span>
+          </div>
           <div className="bg-dj-accent/10 border border-dj-accent/40 text-dj-accent px-3 py-1 rounded-xl flex items-center gap-1.5 font-medium">
             <Sparkles className="w-3.5 h-3.5 text-dj-accent" />
             <span>{pick({ en: 'Apex Ishta', hi: 'सर्वोच्च इष्ट फल', or: 'ସର୍ବୋଚ୍ଚ ଇଷ୍ଟ ଫଳ' })}: {tGraha(vimsopakaBala.highestIshtaPlanet)}</span>
@@ -51,6 +59,7 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
       </div>
 
       {/* The seven planets: the old rule gives no points to Rahu and Ketu */}
+      <LockedPart id="kundali:vimsopaka">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {planetList.map((pName) => {
           const p = vimsopakaBala.planets[pName];
@@ -129,6 +138,7 @@ export const VimsopakaBalaView: React.FC<Props> = ({ vimsopakaBala }) => {
           );
         })}
       </div>
+      </LockedPart>
 
       {/* Informational Guidance */}
       <div className="bg-dj-surface/85 border border-dj-line rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-dj-muted leading-relaxed">
