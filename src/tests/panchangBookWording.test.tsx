@@ -7,6 +7,7 @@ import { calculateOdiaCalendarDay } from '../core/panjika/odia_calendar_engine';
 import { getRecommendedPanjikaForState } from '../core/panjika/indianStateFestivals';
 import { civilDate } from '../core/astronomy/istTime';
 import { buildPanchangBook, type BookRow, type PanchangBookData } from '../components/panjika/panchangBook';
+import { buildShubhAshubhItems } from '../components/panjika/PanjikaTodayCards';
 import { MoonPhaseDisc, litMoonPath } from '../components/home/SunMoonPicture';
 
 const PREFERRED: Record<string, string> = {
@@ -144,6 +145,47 @@ describe('Panchang book wording', () => {
       const palas = (dayLen.danda + night.danda) * 60 + dayLen.pala + night.pala;
       expect(Math.abs(palas - 3600), day).toBeLessThanOrEqual(Math.abs(dayLen.totalMinutes + night.totalMinutes - 1440) * 3);
     }
+  });
+});
+
+describe('The night ends at the next sunrise', () => {
+  it('for the last Hora and the last Choghadiya alike', () => {
+    for (const [stateEn, lat, lon] of [['Ladakh', 34.15, 77.58], ['Kerala', 8.52, 76.94], ['Assam', 26.14, 91.74]] as const) {
+      for (const month of [2, 5, 8, 11]) {
+        for (let day = 1; day <= 28; day += 9) {
+          const today = calculateOdiaCalendarDay(civilDate(2026, month, day), lat, lon, undefined, stateEn);
+          const next = calculateOdiaCalendarDay(civilDate(2026, month, day + 1), lat, lon, undefined, stateEn);
+          const [, h, m] = /(\d+):(\d+)/.exec(next.panjika.sunrise)!;
+          const sunrise = Number(h) * 60 + Number(m);
+          const tag = `${stateEn} ${month + 1}/${day}`;
+          expect(today.planetaryHoras!.at(-1)!.endMinutes, `${tag} hora`).toBe(sunrise);
+          expect(today.choghadiya!.nightChoghadiya.at(-1)!.endMinutes, `${tag} choghadiya`).toBe(sunrise);
+        }
+      }
+    }
+  });
+});
+
+describe('A good time that lies in Rahu Kaal', () => {
+  const at = (startMin: number, endMin: number) => ({ or: 'x', hi: 'x', en: 'x', startMin, endMin });
+  const noteOf = (vijaya: ReturnType<typeof at>) =>
+    buildShubhAshubhItems({
+      language: 'en',
+      adv: { vijaya, rahuKaal: at(828, 916) },
+      mu: {
+        abhijit: { start: '11:58 AM', end: '12:44 PM' },
+        rahuKaal: { start: '01:48 PM', end: '03:16 PM' },
+        yamaganda: { start: '06:32 AM', end: '07:59 AM' },
+        gulika: { start: '09:27 AM', end: '10:54 AM' },
+      },
+      isAbhijitAuspicious: true,
+      formatTime: (s) => s,
+    }).find((i) => i.key === 'vijaya')?.note;
+
+  it('says all of it when nothing is left, and names the part otherwise', () => {
+    expect(noteOf(at(857, 904))).toBe('All of it is in Rahu Kaal: start nothing new');
+    expect(noteOf(at(800, 850))).toMatch(/01:48.*leave that part out/);
+    expect(noteOf(at(700, 750))).toBeUndefined();
   });
 });
 

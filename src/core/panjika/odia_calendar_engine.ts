@@ -3576,7 +3576,7 @@ export function calculateOdiaCalendarDay(
       enumerable: true,
       configurable: true,
       get() {
-        if (!_choghadiya) _choghadiya = calculateChoghadiya(sunriseMinutes, sunsetMinutes, weekday);
+        if (!_choghadiya) _choghadiya = calculateChoghadiya(sunriseMinutes, sunsetMinutes, weekday, undefined, nextSunriseMinutes);
         return _choghadiya;
       },
       set(v) { _choghadiya = v; }
@@ -3585,7 +3585,7 @@ export function calculateOdiaCalendarDay(
       enumerable: true,
       configurable: true,
       get() {
-        if (!_planetaryHoras) _planetaryHoras = calculatePlanetaryHoras(sunriseMinutes, sunsetMinutes, weekday);
+        if (!_planetaryHoras) _planetaryHoras = calculatePlanetaryHoras(sunriseMinutes, sunsetMinutes, weekday, undefined, nextSunriseMinutes);
         return _planetaryHoras;
       },
       set(v) { _planetaryHoras = v; }
@@ -4495,11 +4495,13 @@ export function calculateChoghadiya(
   sunriseMinutes: number,
   sunsetMinutes: number,
   weekdayIdx: number,
-  currentTimeMinutes?: number
+  currentTimeMinutes?: number,
+  /** The next day's sunrise, where the night ends; today's stands in for it when not given. */
+  nextSunriseMinutes: number = sunriseMinutes
 ): ChoghadiyaDayNight {
   const daySpan = sunsetMinutes - sunriseMinutes;
   const daySlotDuration = daySpan / 8;
-  const nightSpan = (sunriseMinutes + 1440) - sunsetMinutes;
+  const nightSpan = (nextSunriseMinutes + 1440) - sunsetMinutes;
   const nightSlotDuration = nightSpan / 8;
 
   const dayOrder = DAY_CHOGHADIYA_ORDER[weekdayIdx % 7];
@@ -4658,11 +4660,13 @@ export function calculatePlanetaryHoras(
   sunriseMinutes: number,
   sunsetMinutes: number,
   weekdayIdx: number,
-  currentTimeMinutes?: number
+  currentTimeMinutes?: number,
+  /** The next day's sunrise, where the night ends; today's stands in for it when not given. */
+  nextSunriseMinutes: number = sunriseMinutes
 ): PlanetaryHoraSlot[] {
   const daySpan = sunsetMinutes - sunriseMinutes;
   const dayHoraDuration = daySpan / 12;
-  const nightSpan = (sunriseMinutes + 1440) - sunsetMinutes;
+  const nightSpan = (nextSunriseMinutes + 1440) - sunsetMinutes;
   const nightHoraDuration = nightSpan / 12;
 
   const nowMin = currentTimeMinutes !== undefined

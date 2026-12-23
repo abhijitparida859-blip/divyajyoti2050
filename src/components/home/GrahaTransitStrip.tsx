@@ -1764,7 +1764,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
       {selPrev && (
         <div>
           <dt className="text-xs text-dj-muted">
-            {L(`${tRashi(item.rashiKey)} ରେ କେବେଠାରୁ`, `${tRashi(item.rashiKey)} में कब से`, `In ${tRashi(item.rashiKey)} since`)}
+            {L(`${tRashi(item.rashiKey)}ରେ କେବେଠାରୁ`, `${tRashi(item.rashiKey)} में कब से`, `In ${tRashi(item.rashiKey)} since`)}
           </dt>
           <dd className="font-semibold">{fmtWhen(selPrev.at, field)}</dd>
         </div>

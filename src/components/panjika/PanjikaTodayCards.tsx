@@ -414,6 +414,14 @@ function withAvoidNotes(items: TimingItem[], avoid: AvoidWindow[], language: Lan
     if (!parts.length) return it;
     const text = parts
       .map((w) => {
+        // Vijaya Muhurta on a Thursday, for one: nothing of it is left, so do not say "that part"
+        if (w.startMin <= (it.startMin ?? 0) + 2 && w.endMin >= (it.endMin ?? 0) - 2) {
+          return pick(language, {
+            or: `ଏହି ପୂରା ସମୟ ${w.label}ରେ ପଡ଼େ, ନୂଆ କାମ ଟାଳନ୍ତୁ`,
+            hi: `यह पूरा समय ${w.label} में है, नया काम टालें`,
+            en: `All of it is in ${w.label}: start nothing new`,
+          });
+        }
         const when = timeRange(formatTime(istMinutesToClock(w.startMin)), formatTime(istMinutesToClock(w.endMin)));
         return pick(language, { or: `${when} ${w.label}, ସେତିକି ଛାଡ଼ନ୍ତୁ`, hi: `${when} ${w.label} है, उतना छोड़ दें`, en: `${w.label} ${when}: leave that part out` });
       })
@@ -907,7 +915,7 @@ export const PanjikaNextFestivalsCard: React.FC<NextFestivalsProps> = ({
       : pick(language, {
           or: `${formatNumber(n)} ଦିନ ପରେ`,
           hi: `${formatNumber(n)} दिन बाद`,
-          en: `in ${n} days`,
+          en: `in ${n} ${n === 1 ? 'day' : 'days'}`,
         });
 
   return (
