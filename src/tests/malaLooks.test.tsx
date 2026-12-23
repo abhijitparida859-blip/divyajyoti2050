@@ -157,7 +157,8 @@ describe('the three looks of the Jap Mala phone page', () => {
       expect(read(p), p).not.toMatch(/\.filter\s*=|blur-|shadowBlur|drop-shadow/);
     }
     const css = read('index.css');
-    const mine = css.slice(css.indexOf('The three looks of the phone page of Jap Mala'));
+    const mine = css.slice(css.indexOf('The three looks of the phone page of Jap Mala'), css.indexOf('/* Planner, look "Rajsi Ghadi"'));
+    expect(mine.length).toBeGreaterThan(1000);
     expect(mine).not.toMatch(/blur\(|filter:|animation:/);
     expect(read('components/mala/look/MalaScene.tsx')).toContain('prefers-reduced-motion');
   });

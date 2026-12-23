@@ -34,7 +34,7 @@ describe('an alarm in the open app', () => {
 
   it('lies over every other window, the place picker included', () => {
     const z = (f: string, re: RegExp) => Number(readFileSync(f, 'utf8').match(re)?.[1]);
-    const alarm = z('src/components/todo/SmartVedicTodo.tsx', /todo-ringing-alarm" className="fixed inset-0 z-\[(\d+)\]/);
+    const alarm = z('src/components/todo/SmartVedicTodo.tsx', /todo-ringing-alarm" className=\{`fixed inset-0 z-\[(\d+)\]/);
     expect(alarm).toBeGreaterThan(z('src/components/calendar/AllIndiaLocationPickerModal.tsx', /fixed inset-0 z-\[(\d+)\]/));
     expect(alarm).toBeGreaterThan(z('src/components/commerce/AccountVaultModal.tsx', /z-\[(\d+)\]/));
   });

@@ -28,10 +28,10 @@ export const DayArc: React.FC<DayArcProps> = ({ windows, nowMinutes, label, fmtT
     .map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
     .join(' ');
   return (
-    <div data-testid="todo-day-arc" className="rounded-2xl border border-dj-line bg-dj-surface-2 px-3 pt-3 pb-1">
-      <p className="text-[0.8125rem] font-semibold text-dj-accent">{title}</p>
-      <svg viewBox="0 0 330 112" className="w-full h-auto" role="img" aria-label={marks.map(m => `${label(m.key)} ${fmtT(m.time)}`).join(', ')}>
-        <path d={`M${X0} ${Y0} Q${XC} ${YC} ${X1} ${Y1}`} fill="none" strokeWidth="2" strokeDasharray="4 5" style={{ stroke: 'rgb(var(--dj-line))' }} />
+    <div data-testid="todo-day-arc" className="space-y-2">
+      <p className="text-[0.9375rem] font-bold text-dj-text">{title}</p>
+      <svg viewBox="0 0 330 104" className="h-auto w-full" role="img" aria-label={marks.map(m => `${label(m.key)} ${fmtT(m.time)}`).join(', ')}>
+        <path d={`M${X0} ${Y0} Q${XC} ${YC} ${X1} ${Y1}`} fill="none" strokeWidth="2" strokeDasharray="4 5" style={{ stroke: 'rgb(var(--dj-muted))' }} />
         {tNow > 0 && <path d={lit} fill="none" stroke="#E8B64C" strokeWidth="3" />}
         <line x1="0" y1={Y0} x2="330" y2={Y0} strokeWidth="1" style={{ stroke: 'rgb(var(--dj-line))' }} />
         {tNow > 0 && tNow < 1 && (
@@ -40,26 +40,19 @@ export const DayArc: React.FC<DayArcProps> = ({ windows, nowMinutes, label, fmtT
             <circle cx={sun.x} cy={sun.y} r="9" fill="#FFD36B" />
           </g>
         )}
-        {marks.map((m, i) => {
+        {marks.map(m => {
           const p = pointOnArc(fractionOfDay(m.minutes, start, end), X0, Y0, XC, YC, X1, Y1);
-          const below = m.key === 'brahma' || m.key === 'sunrise' || m.key === 'godhuli';
-          const anchor = m.key === 'abhijit' || m.key === 'godhuli' ? 'end' : 'start';
-          return (
-            <g key={m.key}>
-              <circle cx={p.x} cy={p.y} r="5" fill={COLORS[m.key]} />
-              <text
-                x={p.x + (m.key === 'abhijit' ? -6 : m.key === 'sunrise' || m.key === 'vijaya' ? 6 : 0)}
-                y={below ? Math.min(108, p.y + 16) : p.y - 9}
-                fontSize="11"
-                textAnchor={anchor}
-                style={{ fill: 'rgb(var(--dj-text))' }}
-              >
-                {label(m.key)} {fmtT(m.time)}
-              </text>
-            </g>
-          );
+          return <circle key={m.key} cx={p.x} cy={p.y} r="6" fill={COLORS[m.key]} stroke="#fff" strokeWidth="1.5" />;
         })}
       </svg>
+      <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.8125rem] text-dj-text">
+        {marks.map(m => (
+          <li key={m.key} className="flex items-center gap-1.5 whitespace-nowrap">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: COLORS[m.key] }} />
+            {label(m.key)} <b className="font-semibold text-dj-accent">{fmtT(m.time)}</b>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 };

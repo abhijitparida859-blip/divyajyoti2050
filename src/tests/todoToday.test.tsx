@@ -12,7 +12,7 @@ import {
 import { dayKey, isTaskScheduledForDate, toggleTaskCompletionOnDate } from '../core/todo/todoPlanner';
 import { SmartVedicTodo } from '../components/todo/SmartVedicTodo';
 import { TodoTodayCard, TODAY_CARD_MAX_ROWS } from '../components/todo/TodoTodayCard';
-import { getTodayWindows, getLiveAstroChronometry } from '../core/todo/todoPlanner';
+import { getTodayWindows } from '../core/todo/todoPlanner';
 
 function installMemoryStorage() {
   const store = new Map<string, string>();
@@ -103,7 +103,7 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
     expect(nextOpenTimedTask(agenda, new Date(2026, 11, 14, 22, 0))).toBeNull();
   });
 
-  it('renders the watch, then the today card with the one-line add, and every other tool in a closed fold', () => {
+  it('renders the watch, then the closed tools, the one-line add and the today card', () => {
     localStorage.setItem('divyajyoti_lang', 'hi');
     const html = renderToStaticMarkup(
       <I18nProvider>
@@ -117,14 +117,14 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
 
     for (const id of ['all', 'new', 'presets', 'focus', 'stats']) {
       const foldAt = html.indexOf(`data-testid="todo-fold-${id}"`);
-      expect(foldAt, id).toBeGreaterThan(cardAt);
+      expect(foldAt, id).toBeGreaterThan(html.indexOf('data-testid="vedic-watch-canvas"'));
+      expect(foldAt, id).toBeLessThan(cardAt);
       expect(html).toContain(`id="todo-fold-body-${id}" hidden=""`);
     }
     // The 3D Vedic watch is the first thing on the Planner, above the today card (owner's ask)
-    const watchAt = html.indexOf('data-testid="vedic-pala-vighati-card"');
+    const watchAt = html.indexOf('data-testid="vedic-watch-canvas"');
     expect(watchAt).toBeGreaterThan(-1);
     expect(watchAt).toBeLessThan(cardAt);
-    expect(cardAt).toBeLessThan(html.indexOf('data-testid="todo-fold-all"'));
     expect(html).not.toContain('data-testid="todo-fold-watch"');
     // Good times and the muhurta finder live on their own pages now; the Planner only links to them
     expect(html).not.toContain('data-testid="todo-fold-shubh"');
@@ -142,14 +142,14 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
     const at = (needle: string) => html.indexOf(needle);
     expect(html).not.toContain('todo-jump-bar');
     // Short page: tools are one grid of 3D tiles, each opens its own screen; watch details fold away
-    expect(at('data-testid="todo-tool-grid"')).toBeGreaterThan(at('vedic-pala-vighati-card'));
+    expect(at('data-testid="todo-tool-grid"')).toBeGreaterThan(at('vedic-watch-canvas'));
     expect(html).toMatch(/id="todo-fold-body-all" hidden="" role="dialog"/);
     expect(html).toMatch(/data-testid="todo-fold-back-all"/);
     expect(html).toMatch(/id="vedic-watch-details" hidden=""/);
     expect(html).toContain('data-testid="vedic-watch-details-btn"');
     expect(html).toContain('data-testid="todo-week-strip"');
     expect(TODAY_CARD_MAX_ROWS).toBe(4);
-    expect(at('data-testid="todo-fold-all"')).toBeGreaterThan(at('vedic-pala-vighati-card'));
+    expect(at('data-testid="todo-fold-all"')).toBeGreaterThan(at('vedic-watch-canvas'));
     const order = ['all', 'presets', 'focus', 'stats', 'new'].map(id => at(`data-testid="todo-fold-${id}"`));
     expect(order.every(n => n > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -160,10 +160,8 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
     expect(at('data-testid="todo-elsewhere"')).toBeGreaterThan(at('data-testid="todo-fold-new"'));
   });
 
-  it('warns when the chosen time falls in Rahu Kaal and offers the nearest good time', () => {
-    const now = new Date(2026, 11, 14, 7, 0); // Monday
-    const windows = getTodayWindows(now, 'hi');
-    const chrono = getLiveAstroChronometry(now, windows);
+  it('says so plainly when nothing is planned and names tomorrow\'s Brahma Muhurta', () => {
+    const now = new Date(2026, 11, 14, 7, 0);
     localStorage.setItem('divyajyoti_lang', 'en');
     const html = renderToStaticMarkup(
       <I18nProvider>
@@ -171,22 +169,18 @@ describe('To-do "Aaj ke kaam" (phone-first top card)', () => {
           now={now}
           agenda={[]}
           progress={{ done: 0, total: 0, pct: 0 }}
-          streak={3}
+          streak={1}
           upcoming={null}
-          windows={windows}
-          chronometry={chrono}
+          windows={getTodayWindows(now, 'en')}
           getTitle={t => t.title}
           onToggle={() => {}}
-          onQuickAdd={() => {}}
-          onOpenFullForm={() => {}}
           onOpenAll={() => {}}
+          onOpenRoutines={() => {}}
         />
       </I18nProvider>
     );
     expect(html).toContain('Tomorrow, Brahma Muhurta');
     expect(html).toContain('Nothing for today yet');
-    expect(html).toContain('data-testid="todo-today-streak"');
-    // no time chosen yet, so no warning
-    expect(html).not.toContain('todo-quick-time-warning');
+    expect(html).toContain('1 day in a row');
   });
 });

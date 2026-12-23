@@ -1,11 +1,16 @@
+// Today's good and bad times as a picture to send. Every time comes from the day's own windows.
 import React, { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useI18n } from '../../localization/i18n';
 import { DayPanchangaSummary, DayWindows, LiveAstroChronometry } from '../../core/todo/todoPlanner';
 import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
-import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
+import { Download, Share2 } from 'lucide-react';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
+import { savePosterImage, sharePosterImage } from '../../core/share/mobilePosterShare';
+import { goodPart } from '../../core/todo/dayRing';
+import { formatMinutesTo12hTime, timeStrToMinutes } from '../../core/todo/todoPlanner';
+import { BottomSheet } from '../ui/BottomSheet';
+import { plannerSkin, usePlannerLook } from './plannerSkin';
 
 export type ViralMuhurtaTheme = 'surya_saffron' | 'sindoor_royal' | 'neelam_gold';
 
@@ -82,12 +87,15 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
   dateLabel,
 }) => {
   const { language, formatTime, formatNumber } = useI18n();
+  const skin = plannerSkin(usePlannerLook());
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
-  const [theme, setTheme] = useState<ViralMuhurtaTheme>('surya_saffron');
+  const [theme, setTheme] = useState<ViralMuhurtaTheme>('neelam_gold');
   const [dataUrl, setDataUrl] = useState<string>('');
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => setSaved(false), [theme, language, open]);
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
@@ -169,11 +177,11 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fde68a';
       drawFittedText(
-        L('॥ ଶୁଭ ସୁପ୍ରଭାତ • ଆଜିର ଶୁଭ ସମୟ ଓ ପଞ୍ଚାଙ୍ଗ ॥', '॥ शुभ सुप्रभात • आज का शुभ मुहूर्त व पंचांग ॥', '|| AUSPICIOUS DAILY MUHURTA & PANCHANG ||'),
+        L('॥ ଆଜିର ଶୁଭ ସମୟ ॥', '॥ आज का शुभ समय ॥', '|| Good times of the day ||'),
         W / 2,
         228,
         W - 140,
-        24,
+        30,
         700,
         fontSans
       );
@@ -210,7 +218,7 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
       );
       ctx.fillStyle = '#e2e8f0';
       drawFittedText(
-        `☀️ ${L('ସୂର୍ଯ୍ୟୋଦୟ:', 'सूर्योदय:', 'Sunrise:')} ${formatTime(windows.sunrise)}   •   🌇 ${L('ସୂର୍ଯ୍ୟାସ୍ତ:', 'सूर्यास्त:', 'Sunset:')} ${formatTime(windows.sunset)}   •   ${L('ଯୋଗ:', 'योग:', 'Yoga:')} ${panchanga.yogaLabel[language]}`,
+        `${L('ସୂର୍ଯ୍ୟୋଦୟ:', 'सूर्योदय:', 'Sunrise:')} ${formatTime(windows.sunrise)}   •   ${L('ସୂର୍ଯ୍ୟାସ୍ତ:', 'सूर्यास्त:', 'Sunset:')} ${formatTime(windows.sunset)}   •   ${L('ଯୋଗ:', 'योग:', 'Yoga:')} ${panchanga.yogaLabel[language]}`,
         W / 2,
         432,
         innerSafeW,
@@ -223,7 +231,7 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
       drawBox(72, 500, W - 144, 290, 'rgba(52, 211, 153, 0.65)', 'rgba(6, 55, 42, 0.72)');
       ctx.fillStyle = '#6ee7b7';
       drawFittedText(
-        L('✨ ଆଜିର ସର୍ବଶ୍ରେଷ୍ଠ ଶୁଭ ମୁହୂର୍ତ୍ତ ଓ ଚୌଘଡ଼ିଆ', '✨ आज के सर्वश्रेष्ठ शुभ मुहूर्त व चौघड़िया', '✨ TODAY’S GOLDEN AUSPICIOUS WINDOWS'),
+        L('ଶୁଭ ମୁହୂର୍ତ୍ତ ଓ ଚୌଘଡ଼ିଆ', 'शुभ मुहूर्त और चौघड़िया', 'Good muhurtas and Choghadiya'),
         W / 2,
         548,
         innerSafeW,
@@ -232,53 +240,34 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
         fontSans
       );
 
-      const shubhaList = chronometry.dayChoghadiya
-        .filter(c => c.kind === 'auspicious')
-        .slice(0, 4)
-        .map(c => `${c.name[language]} (${formatTime(c.startTime)}–${formatTime(c.endTime)})`);
-      const chogRow1 = shubhaList.slice(0, 2).join('   •   ');
-      const chogRow2 = shubhaList.slice(2, 4).join('   •   ');
-
-      ctx.fillStyle = '#ffffff';
-      drawFittedText(
-        `${L('ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ:', 'अभिजित मुहूर्त:', 'Abhijit Muhurta:')} ${
-          windows.abhijit.isAuspicious
-            ? `${formatTime(windows.abhijit.start)} – ${formatTime(windows.abhijit.end)}`
-            : L('ବୁଧବାର ବର୍ଜିତ', 'बुधवार वर्जित', 'Avoided Today')
-        }   |   ${L('ବିଜୟ:', 'विजय:', 'Vijaya:')} ${formatTime(windows.vijaya.start)} – ${formatTime(windows.vijaya.end)}`,
-        W / 2,
-        604,
-        innerSafeW,
-        25,
-        800,
-        fontSans
-      );
-
-      ctx.fillStyle = '#fde68a';
-      drawFittedText(
-        `${L('ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ:', 'ब्रह्म मुहूर्त:', 'Brahma Muhurta:')} ${formatTime(windows.brahma.start)} – ${formatTime(windows.brahma.end)}`,
-        W / 2,
-        654,
-        innerSafeW,
-        23,
-        700,
-        fontSans
-      );
-
-      if (chogRow1) {
-        ctx.fillStyle = '#a7f3d0';
-        drawFittedText(chogRow1, W / 2, 710, innerSafeW, 22, 700, fontSans);
+      // A good time that Rahu Kaal or Yamagandam covers is left out or cut to its free part
+      const cells: Array<{ name: string; from: number; to: number }> = [];
+      const addGood = (name: string, from: number, to: number) => {
+        const free = goodPart(windows, from, to);
+        if (free) cells.push({ name, ...free });
+      };
+      const span = (w: { start: string; end: string }): [number, number] => [timeStrToMinutes(w.start), timeStrToMinutes(w.end)];
+      addGood(L('ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', 'ब्रह्म मुहूर्त', 'Brahma Muhurta'), ...span(windows.brahma));
+      if (windows.abhijit.isAuspicious) addGood(L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit'), ...span(windows.abhijit));
+      addGood(L('ବିଜୟ', 'विजय', 'Vijaya'), ...span(windows.vijaya));
+      addGood(L('ଗୋଧୂଳି', 'गोधूलि', 'Godhuli'), ...span(windows.godhuli));
+      for (const c of chronometry.dayChoghadiya) {
+        if (c.kind === 'auspicious' && cells.length < 8) addGood(`${c.name[language]} ${L('ଚୌଘଡ଼ିଆ', 'चौघड़िया', 'Choghadiya')}`, c.startMin, c.endMin);
       }
-      if (chogRow2) {
-        ctx.fillStyle = '#a7f3d0';
-        drawFittedText(chogRow2, W / 2, 752, innerSafeW, 22, 700, fontSans);
-      }
+      const colW = (W - 144) / 2;
+      cells.forEach((c, i) => {
+        const x = 72 + colW * (i % 2) + colW / 2;
+        const y = 602 + Math.floor(i / 2) * 50;
+        ctx.fillStyle = i < 4 ? '#ffffff' : '#bff5dc';
+        const at = (m: number) => formatTime(formatMinutesTo12hTime(m));
+        drawFittedText(`${c.name}: ${at(c.from)} – ${at(c.to)}`, x, y, colW - 40, 25, 700, fontSans);
+      });
 
       // Rahu Kaal + Dishashool Caution Box
       drawBox(72, 816, W - 144, 240, 'rgba(251, 113, 133, 0.65)', 'rgba(76, 12, 28, 0.72)');
       ctx.fillStyle = '#fda4af';
       drawFittedText(
-        L('⚠️ ଆଜିର ରାହୁ କାଳ ଓ ଦିଶାଶୂଳ ସତର୍କତା', '⚠️ आज का राहु काल एवं दिशाशूल सावधानी', '⚠️ RAHU KAAL & TRAVEL DISHASHOOL'),
+        L('ରାହୁ କାଳ ଓ ଦିଶାଶୂଳ', 'राहु काल और दिशाशूल', 'Rahu Kaal and Dishashool'),
         W / 2,
         866,
         innerSafeW,
@@ -300,7 +289,7 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
 
       ctx.fillStyle = '#fde68a';
       drawFittedText(
-        `🧭 ${L('ଦିଶାଶୂଳ:', 'दिशाशूल:', 'Dishashool:')} ${chronometry.dishashool.avoidDirection[language]} (${chronometry.dishashool.safeDirections[language]})`,
+        `${L('ଦିଶାଶୂଳ:', 'दिशाशूल:', 'Dishashool:')} ${chronometry.dishashool.avoidDirection[language]} (${chronometry.dishashool.safeDirections[language]})`,
         W / 2,
         978,
         innerSafeW,
@@ -336,7 +325,7 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
       );
       ctx.fillStyle = '#e2e8f0';
       drawFittedText(
-        L('୩୬ ରାଜ୍ୟ • ଦୈନିକ ଚୌଘଡ଼ିଆ • କୁଣ୍ଡଳୀ • ଯୋଟକ ମେଳକ (୧୯୦୦–୨୧୫୦)', '३६ राज्य • दैनिक चौघड़िया • कुण्डली • मिलान (१९००–२१५०)', '36 States • Live Choghadiya • Kundali • Milan (1900–2150)'),
+        L('ପାଞ୍ଜି • ଚୌଘଡ଼ିଆ • କୁଣ୍ଡଳୀ • ମେଳକ', 'पंचांग • चौघड़िया • कुण्डली • मिलान', 'Panchang • Choghadiya • Kundali • Milan'),
         106,
         1196,
         coBrandMaxW,
@@ -346,7 +335,7 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
       );
       ctx.fillStyle = '#6ee7b7';
       drawFittedText(
-        L('📲 ମାଗଣା ଆପ୍ ପାଇଁ ଡାହାଣ QR ସ୍କାନ୍ କରନ୍ତୁ →', '📲 निःशुल्क ऐप हेतु दाईं ओर QR स्कैन करें →', '📲 Scan QR on right to get the FREE App →'),
+        L('ଆପ୍ ପାଇଁ QR ସ୍କାନ୍ କରନ୍ତୁ', 'ऐप के लिए QR स्कैन करें', 'Scan the QR for the app'),
         106,
         1240,
         coBrandMaxW,
@@ -385,127 +374,71 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, theme, language, windows, panchanga, chronometry, dateLabel, formatTime, formatNumber]);
+    // the words and digits follow the language
+  }, [open, theme, language, windows, panchanga, chronometry, dateLabel]);
 
   if (!open || typeof document === 'undefined') return null;
 
-  const downloadPng = () => {
-    if (!dataUrl) return;
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = `DivyaJyoti-Shubha-Samay-${panchanga.dateKey}.png`;
-    a.click();
-  };
-
-  const shareWhatsApp = async () => {
+  const fileName = `DivyaJyoti-Shubha-Samay-${panchanga.dateKey}.png`;
+  const share = async () => {
     if (!dataUrl || busy) return;
     setBusy(true);
     try {
-      const res = await fetch(dataUrl);
-      const blob = await res.blob();
-      const file = new File([blob], `DivyaJyoti-Shubha-Samay-${panchanga.dateKey}.png`, {
-        type: 'image/png',
+      await sharePosterImage({
+        dataUrl,
+        fileName,
+        title: L('ଆଜିର ଶୁଭ ସମୟ', 'आज का शुभ समय', 'Good times of the day'),
+        caption: `${L('ଆଜିର ଶୁଭ ସମୟ', 'आज का शुभ समय', 'Good times of the day')}, ${formatNumber(dateLabel)}, ${windows.locationName[language]}. ${panchanga.tithiLabel[language]}. ${L('ଦିବ୍ୟଜ୍ୟୋତି', 'दिव्यज्योति', 'DivyaJyoti')}: ${PLAY_STORE_URL}`,
       });
-      const caption = L(
-        `🌅 ଆଜିର ଶୁଭ ସମୟ, ଚୌଘଡ଼ିଆ ଓ ଦିଶାଶୂଳ (${panchanga.tithiLabel.or}) — ଦିବ୍ୟଜ୍ୟୋତି ଆପ୍: ${PLAY_STORE_URL}`,
-        `🌅 आज का शुभ मुहूर्त, चौघड़िया व दिशाशूल (${panchanga.tithiLabel.hi}) — दिव्यज्योति ऐप: ${PLAY_STORE_URL}`,
-        `🌅 Today's Auspicious Muhurta, Choghadiya & Dishashool (${panchanga.tithiLabel.en}) — DivyaJyoti App: ${PLAY_STORE_URL}`
-      );
-      const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
-      if (typeof navigator.share === 'function' && nav.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'DivyaJyoti Shubha Muhurta', text: caption });
-        return;
-      }
-      downloadPng();
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(caption)}`, '_blank', 'noopener,noreferrer');
-    } catch {
-      downloadPng();
     } finally {
       setBusy(false);
     }
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[10020] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div className="w-full max-w-lg rounded-3xl border border-amber-400/40 bg-gradient-to-b from-[#121830] via-[#090d1f] to-[#050814] p-4 sm:p-5 shadow-2xl space-y-4">
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-            <h3 className="text-sm sm:text-base font-black text-amber-100 truncate">
-              {L(
-                'WhatsApp ଆଜିର ଶୁଭ ସମୟ ଓ ଦିଶାଶୂଳ କାର୍ଡ',
-                'WhatsApp आज का शुभ समय व दिशाशूल कार्ड',
-                'WhatsApp Daily Shubha Muhurta Status Card'
-              )}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-300 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      title={L('ଆଜିର ଶୁଭ ସମୟ ପଠାନ୍ତୁ', 'आज का शुभ समय भेजें', 'Send today’s good times')}
+      closeLabel={L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close')}
+      testId="planner-share-card"
+      backKey="djPlannerShare"
+      skin={skin}
+      footer={
+        <div className="grid grid-cols-2 gap-2.5">
+          <button type="button" data-testid="planner-share-send" onClick={() => void share()} disabled={!dataUrl || busy} className="dj-pl-gold flex min-h-[3rem] cursor-pointer items-center justify-center gap-2 rounded-2xl text-[0.9375rem] font-bold">
+            <Share2 className="h-5 w-5" aria-hidden="true" />
+            {L('ପଠାନ୍ତୁ', 'भेजें', 'Send')}
+          </button>
+          <button type="button" data-testid="planner-share-save" onClick={() => void savePosterImage(dataUrl, fileName).then(() => setSaved(true))} disabled={!dataUrl} className="dj-pl-card flex min-h-[3rem] cursor-pointer items-center justify-center gap-2 text-[0.9375rem] font-semibold text-dj-text">
+            <Download className="h-5 w-5" aria-hidden="true" />
+            {saved ? L('ସେଭ୍ ହେଲା', 'सेव हो गया', 'Saved') : L('ଫୋନ୍‌ରେ ରଖନ୍ତୁ', 'फ़ोन में रखें', 'Save on phone')}
           </button>
         </div>
-
-        <div className="flex items-center justify-center gap-2">
-          {(Object.keys(CARD_THEMES) as ViralMuhurtaTheme[]).map(k => {
-            const item = CARD_THEMES[k];
-            return (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setTheme(k)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition ${
-                  theme === k
-                    ? 'border-amber-300 bg-amber-400/20 text-amber-100'
-                    : 'border-white/15 bg-white/5 text-slate-300'
-                }`}
-              >
-                <span className={`w-3 h-3 rounded-full bg-gradient-to-br ${item.swatch}`} />
-                <span>{item.label[language]}</span>
-              </button>
-            );
-          })}
+      }
+    >
+      <div className="space-y-3">
+        <div className="flex flex-wrap justify-center gap-1.5">
+          {(Object.keys(CARD_THEMES) as ViralMuhurtaTheme[]).map(k => (
+            <button key={k} type="button" aria-pressed={theme === k} onClick={() => setTheme(k)} className="dj-pl-chip flex items-center gap-1.5">
+              <span aria-hidden="true" className={`h-3.5 w-3.5 rounded-full bg-gradient-to-br ${CARD_THEMES[k].swatch}`} />
+              {CARD_THEMES[k].label[language]}
+            </button>
+          ))}
         </div>
-
         <div className="flex justify-center">
           {dataUrl ? (
             <img
               src={dataUrl}
-              alt="Daily Shubha Muhurta Card"
-              className="max-h-[54vh] w-auto rounded-2xl border border-amber-400/35 shadow-xl"
+              alt={L('ଆଜିର ଶୁଭ ସମୟର କାର୍ଡ', 'आज के शुभ समय का कार्ड', 'Card with the good times of today')}
+              className="max-h-[54vh] w-auto rounded-2xl border border-dj-line shadow-xl"
             />
           ) : (
-            <div className="h-72 w-56 rounded-2xl bg-slate-900/80 animate-pulse" />
+            <div className="h-72 w-56 rounded-2xl bg-dj-surface animate-pulse" />
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => void shareWhatsApp()}
-            disabled={!dataUrl || busy}
-            className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-lg cursor-pointer hover:brightness-110"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>{L('WhatsApp ସେୟାର', 'WhatsApp शेयर करें', 'Share on WhatsApp')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={downloadPng}
-            disabled={!dataUrl}
-            className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-lg cursor-pointer hover:brightness-110"
-          >
-            <Download className="w-4 h-4" />
-            <span>{L('HD PNG ଡାଉନଲୋଡ୍', 'HD PNG डाउनलोड', 'Download HD PNG')}</span>
-          </button>
-        </div>
       </div>
-    </div>,
-    document.body
+    </BottomSheet>
   );
 };

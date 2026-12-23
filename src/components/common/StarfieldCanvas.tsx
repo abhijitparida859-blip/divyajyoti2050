@@ -34,9 +34,10 @@ export interface StarfieldCanvasProps {
 
 const FRAME_MS = 1000 / 30;
 
-function readStarColour(): string {
-  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return '255 233 168';
-  const v = getComputedStyle(document.documentElement).getPropertyValue('--dj-star').trim();
+/** Read on the canvas itself: a page look (velvet, night) sets its own star colour. */
+function readStarColour(el: Element): string {
+  if (typeof getComputedStyle !== 'function') return '255 233 168';
+  const v = getComputedStyle(el).getPropertyValue('--dj-star').trim();
   return v || '255 233 168';
 }
 
@@ -48,8 +49,8 @@ function motionIsCalm(): boolean {
     : false;
 }
 
-function isLightMode(): boolean {
-  return typeof document !== 'undefined' && document.documentElement.getAttribute('data-dj-mode') === 'light';
+function isLightMode(el: Element): boolean {
+  return document.documentElement.getAttribute('data-dj-mode') === 'light' && !el.closest('.dj-ghadi');
 }
 
 export const StarfieldCanvas: React.FC<StarfieldCanvasProps> = ({
@@ -76,9 +77,9 @@ export const StarfieldCanvas: React.FC<StarfieldCanvasProps> = ({
     let meteors: Meteor[] = [];
     const rnd = seededRandom(seed * 31 + 5);
     let nextMeteorAt = 1.5 + rnd() * 2;
-    let colour = readStarColour();
+    let colour = readStarColour(canvas);
     let calm = motionIsCalm();
-    let light = isLightMode();
+    let light = isLightMode(canvas);
     let visible = true;
     let raf = 0;
     let last = 0;
@@ -170,8 +171,8 @@ export const StarfieldCanvas: React.FC<StarfieldCanvasProps> = ({
     const mo =
       typeof MutationObserver === 'function'
         ? new MutationObserver(() => {
-            colour = readStarColour();
-            light = isLightMode();
+            colour = readStarColour(canvas);
+            light = isLightMode(canvas);
             const nowCalm = motionIsCalm();
             if (nowCalm !== calm) {
               calm = nowCalm;
